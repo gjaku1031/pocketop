@@ -80,7 +80,7 @@ public final class GuestInstall {
     private long guestMark() { return LinuxRuntime.generation() * 2L + (active ? 1 : 0); }
 
     /**
-     * 게스트 프로그램을 띄워 쓰는 쪽 (데스크탑·로컬 셸·herdr ssh). 1단계가 쓰던 rootfs 를 갈아 끼우기 직전에 멈추고, 끝나면(실패해도) 다시 띄운다.
+     * 게스트 프로그램을 띄워 쓰는 쪽 (데스크탑·로컬 셸). 1단계가 쓰던 rootfs 를 갈아 끼우기 직전에 멈추고, 끝나면(실패해도) 다시 띄운다.
      * 모두 메인 스레드에서 불린다. PocketopActivity 가 단다
      */
     public interface GuestUsers {
@@ -535,7 +535,7 @@ public final class GuestInstall {
             new JobRecord(Job.REFRESH, true, rec.tries()).write(files);
             if (hadOld) Files.delete(mark.toPath());
         } finally {
-            // 새 rootfs 에서 다시 띄운다 (로컬 셸은 bash 로 바로, herdr 는 pocketop-guest-setup 이 ssh 를 깔 때까지 3초마다 다시 붙는다)
+            // 새 rootfs 에서 다시 띄운다 (로컬 셸은 bash 로 바로)
             if (hadOld) resumeGuest();
         }
         tar.delete();

@@ -102,8 +102,6 @@
     <!-- 확장의 위젯이 데스크탑 막대에서 여는 창에 줄이 하나도 없을 때 -->
     <string name="bar_widget_empty">Nothing to show</string>
     <string name="widget_clock">Clock</string>
-    <string name="widget_bar_connect">Connection</string>
-    <string name="widget_bar_machine">Machine</string>
     <string name="widget_bar_camera">Camera</string>
     <string name="widget_bar_mic">Microphone</string>
     <string name="widget_battery">Battery</string>
@@ -838,26 +836,11 @@
     <string name="stream_menu_bitrate_hint">0–500 Mbps (for example 60)</string>
     <string name="stream_menu_app_hint">Name of an app on the PC</string>
 
-    <!-- 모니터의 막대와 펼친 창 (ui/MachineDetail, ConnectDetail, DesktopBar, TopBarLine) -->
-    <string name="bar_connect">Connect</string>
+    <!-- 데스크탑의 막대 (ui/DesktopBar) -->
     <string name="bar_camera_live">Camera in use</string>
     <string name="bar_camera_off">Camera off</string>
     <string name="bar_mic_live">Microphone in use</string>
     <string name="bar_mic_off">Microphone muted</string>
-    <string name="bar_loading">Loading</string>
-    <string name="bar_no_machine">Not connected</string>
-    <string name="bar_failed">no data</string>
-    <string name="bar_uptime">up %1$s</string>
-    <string name="bar_local">Local</string>
-    <string name="bar_cores">%1$s · %2$d cores</string>
-    <string name="bar_memory">Memory</string>
-    <string name="bar_swap">Swap</string>
-    <string name="bar_disk">Disk</string>
-    <string name="bar_network">Net</string>
-    <string name="bar_no_hosts">No machines (~/.ssh/config)</string>
-    <string name="bar_here">connected</string>
-    <string name="bar_more">%1$d more</string>
-    <string name="bar_checking">checking</string>
 
     <!-- 저장하는 로그 파일 (report/AndroidReport) -->
     <string name="export_no_file">Couldn’t create a file in the Download folder</string>
@@ -945,15 +928,6 @@
     <string name="setup_local_network_why">For wireless debugging pairing and game streaming at home. On by default (app info &gt; Permissions &gt; Nearby devices)</string>
     <string name="setup_granted">"%1$s  ✓ Allowed"</string>
     <string name="setup_allow">Allow: %1$s</string>
-
-    <!-- 머신 연결 상태 (connect/SshCheck, MachineStats) -->
-    <string name="ssh_checking">Checking</string>
-    <string name="ssh_ok">OK</string>
-    <string name="ssh_auth">Sign-in failed</string>
-    <string name="ssh_unreachable">Unreachable</string>
-    <string name="ssh_host_key">Host key problem</string>
-    <string name="path_direct">direct</string>
-    <string name="path_relay">relay</string>
 
     <!-- 게스트가 연 주소 (web/BrowserOpen 은 폰 화면 머리줄, web/GuestOpen 은 게스트 터미널의 pocketop-open 이 보인다) -->
     <string name="web_refused">The browser can’t open this address: %1$s</string>

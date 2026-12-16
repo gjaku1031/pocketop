@@ -88,14 +88,12 @@ public final class LinuxRuntime {
         }
         syncTimeZone();
         for (GuestScripts.Script g : GuestScripts.BASE) installScript(r, g);
-        // 붙은 표시(connect/HerdrTarget)를 쓰던 pocketop-herdr 는 앱에서 빠졌다 (#187, 깔린 것은 retired-files.list 가 치운다).
+        // 붙은 머신 표시를 쓰던 pocketop-herdr 는 앱에서 빠졌다 (#187, 깔린 것은 retired-files.list 가 치운다).
         // 남은 줄의 pid 를 다른 프로세스가 다시 쓰면 붙지도 않은 머신이 붙은 것으로 보이니 지운다
         guestRun("herdr-target").delete();
         prepared = true;
     }
 
-    /** 앱이 머신 붙기(herdr)를 준비해 주는 우분투인가 ({@link HerdrHome}, #144). 파일을 읽는다. 우분투가 없으면 false */
-    public static boolean herdrHome() { return available() && HerdrHome.of(new File(hostHome())); }
 
     /** 우분투의 시간대 파일을 폰의 시간대로 ({@link GuestTimeZone}, #61). 우분투가 없으면 아무것도 하지 않는다 */
     public static synchronized void syncTimeZone() {

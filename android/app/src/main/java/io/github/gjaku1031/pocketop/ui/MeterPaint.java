@@ -30,11 +30,11 @@ public final class MeterPaint {
         p.fillRound(l, top, l + Math.max(h, w), top + h, rad, fill);
     }
 
-    /** 머신 칩 톱니바퀴의 조각 이름: 위젯이 CPU 가 바쁠 때 돌린다 (#429) */
+    /** 톱니바퀴의 조각 이름: 위젯이 CPU 가 바쁠 때 돌린다 (#429) */
     static final String SPIN = "spin";
 
     /**
-     * 톱니바퀴 (머신 칩 머리, 사용자 12-07: 예전 프로세서 칩 대신): 너비 1 인 아이콘의 가운데 기준 (scale = 지름).
+     * 톱니바퀴 (확장의 칩 머리, 사용자 12-07: 예전 프로세서 칩 대신): 너비 1 인 아이콘의 가운데 기준 (scale = 지름).
      * 이빨 {@value #GEAR_TEETH} 개 + 가운데 구멍 (evenodd). 한 번 만들어 두고 같은 배열을 쓴다
      */
     static final int GEAR_TEETH = 8;
@@ -61,7 +61,7 @@ public final class MeterPaint {
     }
 
     /**
-     * 톱니바퀴 아이콘 (머신 칩 머리): 가운데 cx·cy, 지름 s. 통째로 한 조각({@link #SPIN}, #429): 데스크탑 위 막대 위젯이
+     * 톱니바퀴 아이콘 (확장의 칩 머리): 가운데 cx·cy, 지름 s. 통째로 한 조각({@link #SPIN}, #429): 데스크탑 위 막대 위젯이
      * CPU 가 바쁠 때 가운데를 축으로 천천히 돌린다
      */
     public static void gear(PaintOps p, float cx, float cy, float s, int color) {

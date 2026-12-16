@@ -14,21 +14,19 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * 데스크탑 위 막대(#418, #421)에 넘길 값: 칩과, 칩을 누르면 뜨는 창 셋(연결 목록·모니터링·사용량)의 그리기 목록.
- * 연결 창은 보기만 한다 (#412 ②, 사용자 12-07): 줄을 눌러 머신을 고르지 않아 누를 줄의 자리(rows·host)를 싣지 않는다.
+ * 데스크탑 위 막대(#418, #421)에 넘길 값: 칩과, 확장의 칩을 누르면 뜨는 창의 그리기 목록.
+ * 앱의 연결 칩과 머신 칩은 머신 붙기(herdr)와 함께 뺐다 (#187): 서버 연결 칩은 확장이 단다.
  * Pocketop 이 게스트 {@code /run/pocketop/}{@value #FILE} (앱 files/.wayland-rt) 에 쓰고, 게스트 KDE 위 막대의 Pocketop 위젯 둘
- * (원본 {@code guest/rootfs/usr/share/plasma/plasmoids/io.github.gjaku1031.pocketop.bar}: 왼쪽 = 연결 칩, 오른쪽 = 머신·사용량·카메라·마이크·시계)이 읽는다.
- * 칩과 창은 옛 모니터 상단 바와 같은 그리기 코드({@link TopBarPaint}, {@link ConnectDetail#render}, {@link MachineDetail#render})를
+ * (원본 {@code guest/rootfs/usr/share/plasma/plasmoids/io.github.gjaku1031.pocketop.bar}: 왼쪽 = 확장의 start 칩, 오른쪽 = 카메라·마이크·시계와 확장의 end 칩)이 읽는다.
+ * 칩과 창은 옛 모니터 상단 바와 같은 그리기 코드({@link TopBarPaint}, {@link Panel})를
  * {@link PaintOps} 로 받아 적은 것이라, 위젯은 자리를 셈하지 않고 그대로 그린다 (글꼴은 같은 Pretendard).
  * <pre>{"v":2, "at":쓴 때 ms,
  *  "bar":{"h":34, "gap":6, "bg":"#11111b", "line":"#181825"},              막대 높이·칩 사이·바탕·아래 1px 선
- *  "link":{"name":"dev"|null, "ok":bool},
- *  "chips":[{"id":"connect"|"machine"|"camera"|"mic"|"clock", "w":너비, "ops":[…], "tip":글|null,
- *            "short":{"w","ops"}|null}, …],                                  short = 덧붙임 글을 뺀 모양 (좁을 때)
+ *  "chips":[{"id":"camera"|"mic"|"clock", "w":너비, "ops":[…], "tip":글|null}, …],
  *  확장의 칩(id 에 빗금) "side":"start"|"end", "press":bool                    자리와, 창이 없을 때 누르면 앱에 알릴지 ({@link WidgetChip})
- *  머신 칩과 확장의 칩 "anim":{"spin":bool}   아이콘 움직임 상태 (#429, {@link Anim})
+ *  확장의 칩 "anim":{"spin":bool}   아이콘 움직임 상태 (#429, {@link Anim})
  *  "desk":{"seen":bool, "cards":[{"id","w","h","ops","press"}, …]}            바탕 위 위젯 (#160, {@link DeskCard}). 바탕에 놓이지 않았으면 없다
- *  "panels":{"connect":{"w","h","ops","at"}, "machine":{…}}}  at = 그 값을 받은 때 (ms, 모르면 0)</pre>
+ *  "panels":{확장 칩·바탕 위젯 id:{"w","h","ops","at"}, …}}  at = 그 값을 받은 때 (ms, 모르면 0)</pre>
  * 칩은 보일 차례대로 든다: 켜고 끄기와 차례는 설정의 위젯 배치가 정한다 ({@code widget.WidgetLayout}, #159).
  * 카메라·마이크 칩은 게스트가 그것을 열어 둔 동안만 있다 (기획서 8.1, #159). 폰 머리줄의 표시({@code PhoneHeadline})와 같은 값이고, 둘 다 보인다.
  * 칩 ops 는 칩 왼쪽 위가 (0,0), 창 ops 는 창 왼쪽 위가 (0,0) 이고 틀({@link Panel#frame})과 그림자를 담는다.
@@ -45,27 +43,19 @@ public final class DesktopBar {
     private DesktopBar() { }
 
     /**
-     * 칩 아이콘의 움직임 상태 (#429): 값만 싣고 움직임은 위젯(PocketopMotion.qml)이 돌린다. 머신 칩의 톱니바퀴는 CPU 가 바쁘면(30% 부터) 천천히 돌고,
-     * 확장의 칩은 확장이 켠 동안 아이콘이 돈다 ({@link WidgetChip#spin}, 이 저장소 #179).
+     * 칩 아이콘의 움직임 상태 (#429): 값만 싣고 움직임은 위젯(PocketopMotion.qml)이 돌린다.
+     * 확장의 칩은 확장이 켠 동안 아이콘이 돈다 ({@link WidgetChip#spin}, 이 저장소 #179). 데스크탑이 앞이 아니면 모두 멈춘다.
      * 아무것도 아니면 위젯은 다시 그리지 않는다
      */
     public static final class Anim {
         /** 데스크탑이 앞이 아니다: 확장의 칩까지 모두 멈춘다 */
-        public static final Anim NONE = new Anim(false, false);
-        /** 이 CPU % 부터 돈다 */
-        static final double BUSY = 30;
-        /** 톱니바퀴가 돈다 (빠르기는 늘 같다, 사용자 12-07) */
-        public final boolean spin;
+        public static final Anim NONE = new Anim(false);
+        /** 데스크탑이 앞이다 */
+        public static final Anim FRONT = new Anim(true);
         /** 데스크탑이 앞이다 */
         final boolean front;
 
-        private Anim(boolean spin, boolean front) { this.spin = spin; this.front = front; }
-
-        /** cpuPct = 붙은 머신 CPU % (모르면 NaN) */
-        public static Anim of(double cpuPct) { return new Anim(spin(cpuPct), true); }
-
-        /** {@link #BUSY}% 부터 돈다 (모르면 멈춤) */
-        static boolean spin(double cpuPct) { return !Double.isNaN(cpuPct) && cpuPct >= BUSY; }
+        private Anim(boolean front) { this.front = front; }
     }
 
     /** 창 하나의 그리기 (위젯용) */
@@ -92,30 +82,24 @@ public final class DesktopBar {
     }
 
     /**
-     * @param p       글을 재는 붓 (기기 = {@link CanvasPaint}, 그리지 않음)
-     * @param target  붙은 머신 (없으면 null)
-     * @param failing 붙은 머신의 마지막 들여다보기가 실패했다
-     * @param machine 머신 칩 모양 ({@link TopBarLine#machine}, 숨김이면 null)
-     * @param clock   지금 시계 글 ({@link TopBarLine#clock}: 칩 너비를 잰다. 글은 위젯이 매분 채운다)
-     * @param panels  창 둘 (연결·모니터링, 이 차례. 없는 것은 null). 연결 창이 없으면 연결 칩도 없다
-     * @param nowMs   쓴 때 (벽시계). 위젯은 오래된 값을 흐리게 보인다
+     * @param p     글을 재는 붓 (기기 = {@link CanvasPaint}, 그리지 않음)
+     * @param clock 지금 시계 글 ({@link TopBarLine#clock}: 칩 너비를 잰다. 글은 위젯이 매분 채운다)
+     * @param nowMs 쓴 때 (벽시계). 위젯은 오래된 값을 흐리게 보인다
      */
-    public static String json(PocketopPaint p, String target, boolean failing, TopBarMeter machine, String clock,
-                              PanelOps[] panels, long nowMs) {
-        return stamp(body(p, target, failing, machine, clock, TopBarLine.zone(nowMs), panels, Anim.NONE, MediaInUse.Snapshot.NONE,
+    public static String json(PocketopPaint p, String clock, long nowMs) {
+        return stamp(body(p, clock, TopBarLine.zone(nowMs), Anim.NONE, MediaInUse.Snapshot.NONE,
                 BuiltinWidgets.ids(BuiltinWidgets.BAR), List.of()), nowMs);
     }
 
     /**
      * {@link #json} 에서 쓴 때({@code "at"})만 뺀 글: 값이 같은지 이것으로 견준다 (DesktopBarFile, #421 B11).
-     * media = 게스트가 카메라·마이크를 쓰는지. order = 보일 칩의 위젯 id 를 차례대로 ({@link BuiltinWidgets#BAR} 와 확장의 것): 여기 없는 칩은 그리지 않고 창도 싣지 않는다.
+     * media = 게스트가 카메라·마이크를 쓰는지. order = 보일 칩의 위젯 id 를 차례대로 ({@link BuiltinWidgets#BAR} 와 확장의 것): 여기 없는 칩은 그리지 않는다.
      * extra = 확장의 칩들.
-     * zone = 시계가 셈할 시간대 ({@link TopBarLine#zone}), days = 앱 언어의 요일. 창마다 값 시각 {@code at} 은 그대로 들어 있다 (그 값이 바뀌면 다른 글). anim = 아이콘 움직임 상태 (#429)
+     * zone = 시계가 셈할 시간대 ({@link TopBarLine#zone}). 창마다 값 시각 {@code at} 은 그대로 들어 있다 (그 값이 바뀌면 다른 글). anim = 아이콘 움직임 상태 (#429)
      */
-    public static String body(PocketopPaint p, String target, boolean failing, TopBarMeter machine, String clock,
-                              long[] zone, PanelOps[] panels, Anim anim, MediaInUse.Snapshot media,
+    public static String body(PocketopPaint p, String clock, long[] zone, Anim anim, MediaInUse.Snapshot media,
                               List<String> order, List<WidgetChip> extra) {
-        return body(p, target, failing, machine, clock, zone, panels, anim, media, order, extra, null);
+        return body(p, clock, zone, anim, media, order, extra, null);
     }
 
     /**
@@ -126,8 +110,7 @@ public final class DesktopBar {
     public record Desk(boolean seen, List<DeskCard> cards) { }
 
     /** desk = 바탕에 위젯이 놓이지 않았으면 null */
-    public static String body(PocketopPaint p, String target, boolean failing, TopBarMeter machine, String clock,
-                              long[] zone, PanelOps[] panels, Anim anim, MediaInUse.Snapshot media,
+    public static String body(PocketopPaint p, String clock, long[] zone, Anim anim, MediaInUse.Snapshot media,
                               List<String> order, List<WidgetChip> extra, Desk desk) {
         try {
             JSONObject o = new JSONObject();
@@ -136,13 +119,9 @@ public final class DesktopBar {
             o.put("days", new JSONArray(TopBarLine.days()));
             o.put("bar", new JSONObject().put("h", TopBarLayout.HEIGHT).put("gap", PaintOps.n(TopBarLayout.CHIP_GAP))
                     .put("bg", Palette.hex(Palette.CRUST)).put("line", Palette.hex(Palette.MANTLE)));
-            o.put("link", new JSONObject().put("name", target == null ? JSONObject.NULL : target).put("ok", target != null && !failing));
             Map<String, JSONObject> made = new HashMap<>();
-            // 창이 없으면 칩도 없다: 확장 ssh 가 깔린 동안 서버 칩은 확장의 것 하나다 (깔기 전에 연 herdr 가 아직 붙어 있어도)
-            if (panels[0] != null) made.put(BuiltinWidgets.barId("connect"), connectChip(p, target));
             for (WidgetChip c : extra) made.put(c.id(), chip(c.id(), c.w(), c.ops(), c.tip()).put("side", c.start() ? "start" : "end").put("press", c.press())
                     .put("anim", new JSONObject().put("spin", anim.front && c.spin())));
-            if (machine != null) made.put(BuiltinWidgets.barId("machine"), meterChip(p, "machine", machine).put("anim", new JSONObject().put("spin", anim.spin)));
             made.put(BuiltinWidgets.barId("camera"), mediaChip(p, "camera", MediaInUse.Kind.CAMERA, media));
             made.put(BuiltinWidgets.barId("mic"), mediaChip(p, "mic", MediaInUse.Kind.MIC, media));
             made.put(BuiltinWidgets.barId("clock"), clockChip(p, clock));
@@ -150,8 +129,6 @@ public final class DesktopBar {
             for (String id : order) if (made.get(id) != null) chips.put(made.get(id));
             o.put("chips", chips);
             JSONObject ps = new JSONObject();
-            String[] ids = {"connect", "machine"};
-            for (int i = 0; i < ids.length && i < panels.length; i++) if (panels[i] != null && order.contains(BuiltinWidgets.barId(ids[i]))) ps.put(ids[i], panel(panels[i]));
             for (WidgetChip c : extra) if (c.panel() != null) ps.put(c.id(), panel(c.panel()));
             if (desk != null) {
                 JSONArray cards = new JSONArray();
@@ -171,30 +148,6 @@ public final class DesktopBar {
     /** {@link #body} 에 쓴 때를 넣은 파일 글: 맨 앞 '{' 바로 뒤에 "at":쓴 때 (body 는 늘 칸이 있는 객체라 쉼표를 붙여도 된다) */
     public static String stamp(String body, long at) {
         return "{\"at\":" + at + "," + body.substring(1);
-    }
-
-    /** 연결 칩: 붙은 머신 이름 (없으면 '연결'). 누르면 연결 목록 창 (보기만, {@link ConnectDetail}) */
-    static JSONObject connectChip(PocketopPaint p, String target) throws JSONException {
-        PaintOps ops = new PaintOps(p);
-        float w = TopBarPaint.chip(ops, 0, target == null ? Texts.get(R.string.bar_connect) : target, false);
-        return chip("connect", w, ops, null);
-    }
-
-    /** 막대 칩 (머신). 덧붙임 글이 있으면 그것을 뺀 짧은 모양도 (좁은 막대에서 먼저 뺀다, #421 B10) */
-    static JSONObject meterChip(PocketopPaint p, String id, TopBarMeter m) throws JSONException {
-        JSONObject c = meter(p, id, m);
-        if (m.note != null) {
-            JSONObject s = meter(p, id, new TopBarMeter(m.title, m.gauges, null, false));
-            c.put("short", new JSONObject().put("w", s.get("w")).put("ops", s.get("ops")));
-        }
-        return c;
-    }
-
-    private static JSONObject meter(PocketopPaint p, String id, TopBarMeter m) throws JSONException {
-        PaintOps ops = new PaintOps(p);
-        float w = TopBarPaint.meterWidth(ops, m);
-        TopBarPaint.meter(ops, 0, w, m);
-        return chip(id, w, ops, null);
     }
 
     /** 시계 칩: 바탕 칩 안에 시계 글 자리 (사용자 12-06: KDE 시계 대신, 칩마다 자기 자리) */

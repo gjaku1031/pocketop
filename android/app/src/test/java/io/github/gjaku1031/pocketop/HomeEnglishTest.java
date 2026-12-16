@@ -4,9 +4,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 
 import io.github.gjaku1031.pocketop.camera.CameraList;
-import io.github.gjaku1031.pocketop.connect.MachineLines;
-import io.github.gjaku1031.pocketop.connect.MachineStats;
-import io.github.gjaku1031.pocketop.connect.SshCheck;
 import io.github.gjaku1031.pocketop.media.BlockReasons;
 import io.github.gjaku1031.pocketop.media.MediaInUse;
 import io.github.gjaku1031.pocketop.media.MicChoice;
@@ -73,13 +70,6 @@ class HomeEnglishTest {
         noHangul(out);
         assertEquals(List.of("Front", "Front ultra-wide", "Front telephoto 3×", "Back", "Back ultra-wide", "Back telephoto 3×", "Back 2", "USB camera", "USB camera 2", "Off"),
                 CameraList.list(cams).stream().map(e -> e.label).toList());
-    }
-
-    @Test void 머신과_동기화() {
-        List<String> out = new ArrayList<>();
-        for (SshCheck.State s : SshCheck.State.values()) out.add(MachineLines.right(s, -1));
-        for (MachineStats.Path p : MachineStats.Path.values()) out.add(p.text());
-        noHangul(out);
     }
 
     @Test void 사용량과_시계() {

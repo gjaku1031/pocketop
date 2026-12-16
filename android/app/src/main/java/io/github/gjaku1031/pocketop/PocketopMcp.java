@@ -635,7 +635,7 @@ final class PocketopMcp {
         @Override public String error() { return gi().error(); }
 
         @Override public String startReplace(boolean keepHome) {
-            // 쓰던 rootfs 를 갈아 끼우기 전에 게스트 프로그램(데스크탑·로컬 셸·herdr ssh)을 멈추는 것은 화면이 단 GuestUsers 다
+            // 쓰던 rootfs 를 갈아 끼우기 전에 게스트 프로그램(데스크탑·로컬 셸)을 멈추는 것은 화면이 단 GuestUsers 다
             if (onMain(() -> activity == null)) return Texts.get(R.string.backup_needs_screen);   // 우분투 교체도 데스크탑을 끄는 길이 화면에 있다 (백업과 같은 글)
             return gi().start(GuestInstall.Job.BASE, keepHome) ? null : Texts.get(R.string.ubuntu_busy, status());
         }

@@ -9,7 +9,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import io.github.gjaku1031.pocketop.moonlight.FakeStreamEngine;
 import io.github.gjaku1031.pocketop.moonlight.MoonlightStream;
 import io.github.gjaku1031.pocketop.terminal.TerminalBackend;
-import io.github.gjaku1031.pocketop.ui.TopBarMeter;
 
 import org.junit.jupiter.api.Test;
 

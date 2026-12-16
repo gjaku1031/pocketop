@@ -20,7 +20,7 @@ import io.github.gjaku1031.pocketop.text.Texts;
 
 /**
  * 세션 유지용 포그라운드 서비스. 프로세스를 붙잡아 두어, 화면이 닫히거나 최근 앱에서 지워도
- * 세션({@link Session}: 셸·ssh·herdr 연결)이 이어진다. (앱 재설치·강제 종료 시엔 끊김)
+ * 세션({@link Session}: 셸·ssh)이 이어진다. (앱 재설치·강제 종료 시엔 끊김)
  * 업데이트·재부팅 뒤에는 {@link AutoStartReceiver} 가, 그래도 꺼져 있으면 {@link WatchdogJob} 이 다시 띄운다.
  */
 public class PocketopService extends Service {

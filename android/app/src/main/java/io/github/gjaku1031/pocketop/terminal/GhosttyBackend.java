@@ -63,11 +63,6 @@ public class GhosttyBackend implements TerminalBackend {
     private FileOutputStream out;
     private int generation;
 
-    /** 게스트 셸 환경에 더할 "K=V" (어느 Pocketop 터미널인지 POCKETOP_TERM, #377). start 전에 */
-    private String[] shellEnv = new String[0];
-
-    public void setShellEnv(String... kv) { shellEnv = kv.clone(); }
-
     /** 셸 대신 돌릴 게스트 프로그램 (#40): 로더까지 붙은 argv 와 환경 전부. start 전에 */
     private String[] program, programEnv;
 
@@ -101,7 +96,7 @@ public class GhosttyBackend implements TerminalBackend {
             // 내장 우분투의 bash (로그인 셸)
             String[] argv = io.github.gjaku1031.pocketop.guest.LinuxRuntime.argv("/usr/bin/bash", "-bash");
             fd = Pty.create(argv[0], io.github.gjaku1031.pocketop.guest.LinuxRuntime.hostHome(), argv,
-                    io.github.gjaku1031.pocketop.guest.LinuxRuntime.env("/usr/bin/bash", shellEnv), pidOut, rows, cols, cellW, cellH);
+                    io.github.gjaku1031.pocketop.guest.LinuxRuntime.env("/usr/bin/bash"), pidOut, rows, cols, cellW, cellH);
         } else {
             // 우분투 런타임이 아직 없으면 Android 기본 셸
             fd = Pty.create("/system/bin/sh", "/", new String[]{"sh"},

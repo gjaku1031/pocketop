@@ -128,7 +128,7 @@ class GuestFilesTest {
         for (GuestScripts.Script g : GuestScripts.BASE) table.add(g.asset());
         for (GuestScripts.Script g : GuestScripts.DESKTOP) table.add(g.asset());
         for (String name : new File("../../guest/assets/linux").list())
-            if (!name.equals("pocketop-machine-probe")) assertTrue(table.contains(name), name);   // 붙은 머신으로 보내는 것이라 게스트에 넣지 않는다
+            assertTrue(table.contains(name), name);
     }
 
     /** 앱은 게스트 프로그램을 띄울 때마다 가짜 GPU 장치 파일을 둔다. 그때 다른 프로그램이 빈 파일을 읽으면 GPU 를 못 찾는다 (F-154) */

@@ -2,11 +2,8 @@ package io.github.gjaku1031.pocketop.ui;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import io.github.gjaku1031.pocketop.connect.MachineStats;
-import io.github.gjaku1031.pocketop.connect.MachineStatsTest;
 
 
 import java.util.List;
@@ -15,16 +12,8 @@ import org.junit.jupiter.api.Test;
 
 import java.util.TimeZone;
 
-/** 모니터 상단 바 한 줄의 값 (#334, ADR-0029 결정 3, #372): 오른쪽의 머신 칩과 시계 */
+/** 모니터 상단 바 한 줄의 값 (#334, ADR-0029 결정 3, #372): 시계와 막대 색 */
 class TopBarLineTest {
-    @Test
-    void 머신_칩은_붙은_머신이_있을_때만_CPU_RAM() {
-        assertNull(TopBarLine.machine(null, null, false), "로컬 셸·로컬 herdr: 숨김");
-        assertEquals("dev CPU — RAM —", TopBarLine.machine("dev", null, false).toString(), "값이 오기 전엔 빈 막대");
-        MachineStats s = MachineStats.parse(MachineStatsTest.SAMPLE);
-        assertEquals("dev CPU 20% RAM 41% ?", TopBarLine.machine("dev", s, true).toString());
-    }
-
     @Test
     void 막대_색은_60_85_에서_넘어간다() {
         assertEquals(0, TopBarMeter.level(Double.NaN));

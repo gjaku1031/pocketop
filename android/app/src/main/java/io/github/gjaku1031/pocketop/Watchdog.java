@@ -2,7 +2,7 @@ package io.github.gjaku1031.pocketop;
 
 /**
  * 감시 작업({@link WatchdogJob})·자동 시작({@link AutoStartReceiver})의 판단. 안드로이드 API 없이 단위 테스트한다 (#65).
- * 세션(터미널·herdr 연결)은 PocketopService 가 붙잡는다: 서비스가 꺼진 채 남지 않게 한다.
+ * 세션(터미널)은 PocketopService 가 붙잡는다: 서비스가 꺼진 채 남지 않게 한다.
  * 다만 사용자가 끈 Pocketop 은 띄우지 않는다: 자동 시작 설정을 껐거나(#230) 종료 타일로 껐을 때(꺼둠 표시 {@link PocketopOff}, #496).
  * VM 의 adb 통로는 공식 Tailscale 앱 몫이라 여기서 보지 않는다 (ADR-0017).
  */

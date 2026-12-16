@@ -1,31 +1,19 @@
 package io.github.gjaku1031.pocketop.ui;
 
 import io.github.gjaku1031.pocketop.R;
-import io.github.gjaku1031.pocketop.connect.MachineStats;
 import io.github.gjaku1031.pocketop.text.Texts;
 
-import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.List;
 import java.util.Locale;
 import java.util.TimeZone;
 
 /**
- * 모니터 상단 바 한 줄의 값 (#334, ADR-0029 결정 3, #372): 오른쪽 [머신 CPU·RAM] [시계].
+ * 모니터 상단 바 한 줄의 값 (#334, ADR-0029 결정 3, #372): 시계. 머신 칩은 머신 붙기와 함께 뺐다 (#187).
  * 안드로이드 API 를 쓰지 않는다 (TopBarLineTest).
  */
 public final class TopBarLine {
     private TopBarLine() { }
-
-    /** 머신 칩: 붙은 머신 이름과 CPU·RAM 막대. 붙은 머신이 없으면 null (칩을 숨긴다). 값이 아직 없으면 빈 막대, 마지막 갱신이 실패면 ? */
-    public static TopBarMeter machine(String target, MachineStats s, boolean failing) {
-        if (target == null) return null;
-        double cpu = s == null ? Double.NaN : s.cpu * 100, ram = s == null ? Double.NaN : s.memFrac() * 100;
-        List<TopBarMeter.Gauge> g = new ArrayList<>();
-        g.add(new TopBarMeter.Gauge("CPU", cpu));
-        g.add(new TopBarMeter.Gauge("RAM", ram));
-        return new TopBarMeter(target, g, failing ? "?" : null, false);
-    }
 
     /** "12.05 20:10 (토)": 폰의 시간대로 월.일 24시간, 앱 언어의 짧은 요일 (#61). 모니터에서는 데스크탑의 위젯이 같은 꼴로 채운다 */
     public static String clock(long ms) {

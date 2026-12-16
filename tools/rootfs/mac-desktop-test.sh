@@ -121,12 +121,7 @@ eq "pocketop-bar-say: 모르는 창은 거절 (2)" 2 "$(XDG_RUNTIME_DIR=$tmp pyt
 eq "pocketop-bar-say: 확장의 위젯 id 가 아니면 누름도 거절 (2)" 2 "$(XDG_RUNTIME_DIR=$tmp python3 "$say" press 'a/b;c' 2>/dev/null; echo $?)"
 eq "main.qml 은 연결 칩과 앱이 창을 보낸 칩을 누르면 창을 연다 (확장의 칩은 누를 것이 있을 때)" 1 "$(grep -c 'readonly property bool opens: modelData.id === "connect" || !!(root.bar && root.bar.panels && root.bar.panels\[modelData.id\]) || modelData.press === true$' "$qml/main.qml")"
 eq "main.qml·PocketopPopup 에 고르기(hover·rows·pick)가 없다" 0 "$(grep -cE 'hover|\.rows|pick\(|"connect " *\+' "$qml/main.qml" "$qml/PocketopPopup.qml" | awk -F: '{s+=$2} END {print s}')"
-eq "Java 위젯 소식 받기가 open connect 를 받는다" 1 "$(grep -c '"connect"' "$root/android/app/src/main/java/io/github/gjaku1031/pocketop/DesktopBarLink.java")"
-# 데스크탑의 터미널에서 붙은 머신을 Pocketop 이 받는지 (#412): 세션이 주는 POCKETOP_TERM = HerdrTarget.DESKTOP, parse 가 desktop 줄을 받음
-herdr=$root/android/app/src/main/java/io/github/gjaku1031/pocketop/connect/HerdrTarget.java
-eq "데스크탑의 POCKETOP_TERM = HerdrTarget.DESKTOP (#412)" "$(sed -n 's/.*String DESKTOP = "\([^"]*\)".*/\1/p' "$herdr")" \
-  "$(sed -n 's/^export POCKETOP_TERM=\(.*\)$/\1/p' "$root/guest/assets/linux/pocketop-desktop.sh")"
-eq "HerdrTarget.parse 가 데스크탑 줄을 받음 (#412)" 1 "$(grep -c 'f\[2\]\.equals(DESKTOP)' "$herdr")"
+eq "Java 위젯 소식 받기는 확장의 위젯 id(빗금)만 연다 (#187)" 1 "$(grep -c "want.indexOf('/') < 0" "$root/android/app/src/main/java/io/github/gjaku1031/pocketop/DesktopBarLink.java")"
 # 가짜 Pocketop: 첫 줄에 ok 로 답하고 끊는다 → open 은 곧 끝나야 한다 (창이 닫히면 Pocketop 이 그 연결을 끊는다)
 python3 - "$tmp/pocketop-bar.sock" > "$tmp/server.out" <<'PY' &
 import socket, sys

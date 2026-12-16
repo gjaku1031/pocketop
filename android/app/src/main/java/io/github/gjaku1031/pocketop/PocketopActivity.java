@@ -553,8 +553,6 @@ public class PocketopActivity extends Activity implements Session.Ui, MouseContr
     @Override public TerminalBackend newLocalTerminal() {
         GhosttyBackend b = new GhosttyBackend(this, settings.phoneTextSize());
         configure(b);
-        // pocketop-herdr 가 붙은 herdr 표시에 적는다: 위 막대는 여기서 붙은 머신도 본다 (#377·#412)
-        b.setShellEnv("POCKETOP_TERM=" + io.github.gjaku1031.pocketop.connect.HerdrTarget.PHONE);
         Log.i(TAG, "로컬 터미널 새로 만듦 (ghostty)");
         return b;
     }
