@@ -319,24 +319,6 @@ public class PocketopApp extends Application {
         });
     }
 
-    private io.github.gjaku1031.pocketop.extension.ChromeMove chromeMove;
-
-    /** 앱이 깔던 Chrome 을 쓰던 사람에게 확장 chrome 을 권할 때인지 본다 (#187). 0.6 에서 뺀다 */
-    synchronized void lookChromeMove() {
-        if (chromeMove == null) chromeMove = new io.github.gjaku1031.pocketop.extension.ChromeMove(new io.github.gjaku1031.pocketop.extension.ChromeMove.Port() {
-            @Override public boolean chromeThere() { return new java.io.File(io.github.gjaku1031.pocketop.guest.LinuxRuntime.root(), "opt/google/chrome/google-chrome").exists(); }
-            @Override public boolean answered() { return io.github.gjaku1031.pocketop.settings.PocketopSettings.chromeMoveAnswered(PocketopApp.this); }
-            @Override public void keepAnswered() { io.github.gjaku1031.pocketop.settings.PocketopSettings.keepChromeMoveAnswered(PocketopApp.this); }
-            @Override public io.github.gjaku1031.pocketop.extension.CatalogOffers offer() {
-                io.github.gjaku1031.pocketop.catalog.Catalog c = io.github.gjaku1031.pocketop.catalog.Catalogs.catalog(PocketopApp.this);
-                io.github.gjaku1031.pocketop.catalog.Catalog.View v = c.view();
-                for (io.github.gjaku1031.pocketop.catalog.ExtensionEntry e : v.official()) if (e.id.equals(io.github.gjaku1031.pocketop.extension.ChromeMove.ID)) return new io.github.gjaku1031.pocketop.extension.CatalogOffers(v, e, c::archive);
-                return null;
-            }
-        }, extensions(), io.github.gjaku1031.pocketop.notice.AndroidNotices.of(this).notices, java.util.concurrent.Executors.newSingleThreadExecutor(r -> new Thread(r, "pocketop-chrome-move")));
-        chromeMove.look();
-    }
-
     /** 우분투를 통째로 다루는 일(우분투 설치, 백업)이 돌고 있으면 그 이름. 그동안 확장을 깔지 않는다: 우분투를 갈아 끼우거나 홈을 옮긴다 */
     String guestWork() {
         if (io.github.gjaku1031.pocketop.guest.GuestInstall.get(this).running()) return io.github.gjaku1031.pocketop.text.Texts.get(R.string.pocketop_quit_ubuntu);

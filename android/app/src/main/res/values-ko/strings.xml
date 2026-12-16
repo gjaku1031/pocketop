@@ -1965,8 +1965,4 @@
     <string name="search_words_stream">스트리밍 게임 streaming game moonlight</string>
     <string name="search_words_settings">설정 settings pocketop</string>
     <string name="search_words_market">마켓 확장 market extensions</string>
-    <string name="chrome_move_title">Chrome은 이제 확장</string>
-    <string name="chrome_move_body">쓰던 Chrome은 그대로 동작합니다. 확장 Chrome을 설치하면 메뉴 항목과 GPU·언어 설정이 계속 맞춰집니다.</string>
-    <string name="chrome_move_yes">설치</string>
-    <string name="chrome_move_no">나중에</string>
 </resources>

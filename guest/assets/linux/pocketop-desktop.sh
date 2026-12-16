@@ -56,7 +56,7 @@ drop_desktop_term() {
   else for k in rules count; do kwriteconfig6 --file kwinrulesrc --group General --key $k --delete; done; fi
 }
 drop_desktop_term
-# Chrome 의 실행 항목: 앱 0.5.4 까지 앱이 앱의 pocketop-chrome 을 가리키게 쓰던 것을 치운다. Chrome 은 확장 chrome 이 맡는다 (#187)
+# Chrome 의 실행 항목: 앱 0.5.4 까지 앱이 앱의 pocketop-chrome 을 가리키게 쓰던 것을 치운다. Pocketop 은 Chrome 을 깔지 않는다 (결정 105)
 grep -qs '^Exec=/usr/local/bin/pocketop-chrome' $A/google-chrome.desktop && rm -f $A/google-chrome.desktop
 # 데스크탑 안 프로그램이 BROWSER 로 여는 주소는 바로 기본 브라우저로 (데스크탑 밖 게스트의 BROWSER 는 pocketop-open: 앱이 받아 모니터를 데스크탑으로 바꾼다, #355)
 export BROWSER=/usr/local/bin/pocketop-browser

@@ -196,7 +196,7 @@ PocketopActivity.dispatchKeyEvent ─▶ InputCapture ─▶ KeyRoute ─▶ 폰
 - 데스크탑을 다시 깔면 `desktop_pack.py` 가 그 패키지를 상태에 넣지 않고, 앱이 푼 그 파일을 팩의 파일 목록(앱이 `var/lib/pocketop/pack/lists/` 로 꺼내 둔다)대로 걷는다. Firefox 를 사람이 지웠으면 `pocketop-firefox-install` 도 부르지 않는다.
 - 데스크탑 지우기는 목록과 규칙도 지운다.
 
-사용자가 고칠 수 있는 자리는 `~/.config/pocketop/` 이다: `chrome-flags`(확장 `chrome` 이 읽는다), `desktop-env`(환경 변수), `desktop-software`(KDE 를 소프트웨어로), `desktop-no-gpu`.
+사용자가 고칠 수 있는 자리는 `~/.config/pocketop/` 이다: `desktop-env`(환경 변수), `desktop-software`(KDE 를 소프트웨어로), `desktop-no-gpu`.
 
 **데스크탑** (`pocketop-desktop.sh`): KDE 환경을 맞추고 `startplasma-wayland` 를 띄운다. plasmashell 이나 클립보드 다리가 죽으면 `pocketop-plasmashell-keeper.sh` 가 다시 띄운다. KWin 이 죽으면 `pocketop-kwin.sh` 가 데스크탑째 끝낸다: 다시 띄울지는 앱의 `gui/DesktopOwner` 하나가 정한다 ([F-61](FINDINGS.md#f-61)). KWin 이 GPU 를 못 얻었을 때도 한 번 그렇게 한다 ([F-154](FINDINGS.md#f-154)). 시험은 `tools/rootfs/kwin-death-test.sh`. 새로 깐 데스크탑은 KDE 기본에 Breeze Dark, Firefox, Konsole 이다 (결정 60·93). 게스트에서 돌지 않는 것(Discover·snapd·파티션 관리자·bluedevil·태블릿 설정)은 넣지 않는다 (결정 104, 아래 '지운 앱').
 

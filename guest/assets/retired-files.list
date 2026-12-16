@@ -375,7 +375,7 @@ usr/share/plasma/plasmoids/io.github.gjaku1031.pocketop.bar/contents/config/
 usr/share/plasma/plasmoids/io.github.gjaku1031.pocketop.bar/contents/
 usr/share/plasma/plasmoids/io.github.gjaku1031.pocketop.bar/
 
-# 앱이 깔던 Chrome 의 실행기·설치 스크립트·메모리 정책 (#187, 앱 0.5.5): 확장 chrome 이 맡는다. 정책은 pocketop-chrome 이 /etc/opt 에 옮겨 두던 것도
+# 앱이 깔던 Chrome 의 실행기·설치 스크립트·메모리 정책 (#187, 앱 0.5.5): Pocketop 은 Chrome 을 깔지 않는다 (결정 105). 정책은 pocketop-chrome 이 /etc/opt 에 옮겨 두던 것도
 21bcdfc25d9ba4cfce52eea93776fc4e99e60284ea95be7666d4f94929bdb189 usr/local/bin/pocketop-chrome
 393d9e22e219529d18e8b89d136fbdf8b1742ed87a713c148472fdfcb108d7bb usr/local/bin/pocketop-chrome
 602c071b10826f6f24b01596bcce7a13a7aa47b2ae9cfcd8bcb91b128b896750 usr/local/bin/pocketop-chrome

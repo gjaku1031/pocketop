@@ -1,6 +1,6 @@
 # shellcheck shell=bash
 # 우분투의 시간대를 폰과 같게 (#61). 원본: 저장소 guest/assets/linux/pocketop-timezone — 앱이 켤 때마다 /usr/local/lib/pocketop/timezone.sh 로 덮어쓴다.
-# /etc/bash.bashrc(대화형 셸, pocketop-guest-setup 이 줄을 넣는다)와 확장 chrome 의 실행기·pocketop-browser 가 읽는다. 예전 홈에서는 ~/.bashrc 끝의 Pocketop 블록도.
+# /etc/bash.bashrc(대화형 셸, pocketop-guest-setup 이 줄을 넣는다)와 pocketop-browser 가 읽는다. 예전 홈에서는 ~/.bashrc 끝의 Pocketop 블록도.
 # 앱은 게스트를 띄울 때 TZ 를 주고, 폰의 시간대가 바뀌면 /etc/timezone 을 고친다 (guest/GuestTimeZone). 환경 변수는 프로세스가 뜰 때
 # 굳으므로, 켜 둔 셸은 명령을 실행할 때마다(PS0) 그 파일을 다시 읽는다. TZ 를 비우고 /etc/localtime 에 맡길 수는 없다:
 # glibc 는 그 파일을 훅을 거치지 않고 열어 rootfs 가 아니라 폰의 /etc 를 본다.

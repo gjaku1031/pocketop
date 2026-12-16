@@ -1964,8 +1964,4 @@
     <string name="search_words_stream">streaming game moonlight</string>
     <string name="search_words_settings">settings pocketop</string>
     <string name="search_words_market">market extensions</string>
-    <string name="chrome_move_title">Chrome is now an extension</string>
-    <string name="chrome_move_body">The Chrome you use keeps working. Install the Chrome extension to keep its menu entry, GPU and language settings up to date.</string>
-    <string name="chrome_move_yes">Install</string>
-    <string name="chrome_move_no">Not now</string>
 </resources>
