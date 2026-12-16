@@ -10,6 +10,7 @@ android/app/src/test/java/io/github/gjaku1031/pocketop/settings/OldNamesTest.jav
 android/app/src/main/java/io/github/gjaku1031/pocketop/extension/OldNamesInBundle.java	deck	옛 판 확장을 알아보는 표
 android/app/src/test/java/io/github/gjaku1031/pocketop/extension/OldNamesInBundleTest.java	deck	옛 판 확장을 알아보는 시험
 guest/assets/retired-files.list	deck	물러난 게스트 파일: 옛 자리를 적은 목록
+android/app/src/main/java/io/github/gjaku1031/pocketop/update/UpdateToken.java	deck-update-token	갈아타기: 이름을 바꾸기 전의 Keystore 키로 넣은 업데이트 토큰을 옮긴다 (0.6 에서 걷음)
 
 # 이미 만든 백업과 설정 파일은 계속 읽는다 (#191 정한 것)
 android/app/src/main/java/io/github/gjaku1031/pocketop/guest/Backup.java	deck-backup-[^ ]*|\.deckbak|다운로드/Deck	옛 백업 읽기
