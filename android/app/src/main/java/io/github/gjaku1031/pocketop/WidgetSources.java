@@ -23,7 +23,7 @@ import java.util.Map;
 import java.util.function.Consumer;
 
 /**
- * 앱에 든 위젯 원천 넷 ({@link BuiltinWidgets}): 시계, 배터리, 폰 사용량, 패널({@link PaneSource}). 그 값을 쓰는 위젯이 보이는 동안만 엔진이 열어 둔다.
+ * 앱에 든 위젯 원천 ({@link BuiltinWidgets}): 시계, 배터리, 폰 사용량, 알림 목록. 그 값을 쓰는 위젯이 보이는 동안만 엔진이 열어 둔다.
  * 폰 화면 상태 묶음 밖에서 따로 돈다 (2초마다 묶음을 다시 모으지 않게, #464). 프로세스에 하나이고 폰 화면과 데스크탑의 엔진이 함께 쓴다
  * ({@link SharedSources}). 메인 스레드 전용
  */
@@ -42,7 +42,7 @@ final class WidgetSources {
     private final Session session;
     private final Handler h = new Handler(Looper.getMainLooper());
     private final Map<String, WidgetEngine.Source> all = SharedSources.of(Map.of(BuiltinWidgets.CLOCK, this::openClock, BuiltinWidgets.BATTERY, this::openBattery,
-            BuiltinWidgets.PHONE_USAGE, this::openUsage, BuiltinWidgets.PANES, new PaneSource(h), BuiltinWidgets.ALERTS, this::openAlerts));
+            BuiltinWidgets.PHONE_USAGE, this::openUsage, BuiltinWidgets.ALERTS, this::openAlerts));
 
     private final UsageSampler sampler;
     /** 열려 있는 원천이 값을 내는 곳. 닫혔으면 null */

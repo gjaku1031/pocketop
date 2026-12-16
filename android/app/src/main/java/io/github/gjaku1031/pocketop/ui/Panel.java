@@ -2,7 +2,7 @@ package io.github.gjaku1031.pocketop.ui;
 
 /**
  * 칩을 누르면 그 아래에 뜨는 창의 틀 (#372, 데스크탑 위 막대의 창 #421: 연결 목록·모니터링·사용량). 안쪽은 {@link ConnectDetail}·
- * {@link MachineDetail}·{@link UsageDetail} 이 그리고, 열고 닫기는 게스트 위젯이 한다. 안드로이드 API 를 쓰지 않는다.
+ * {@link MachineDetail} 가 그리고, 열고 닫기는 게스트 위젯이 한다. 안드로이드 API 를 쓰지 않는다.
  */
 public final class Panel {
     private Panel() { }

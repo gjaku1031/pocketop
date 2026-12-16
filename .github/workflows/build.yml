@@ -67,10 +67,6 @@ jobs:
       - name: 폰 도구 시험 (tools/dev, tools/debug)
         run: bash tools/dev/phone-tools-test.sh
 
-      # 사용량 스크립트의 토큰 갱신(#332): 가짜 토큰 서버(로컬 HTTP)와 임시 credentials 로, 1초 안
-      - name: tools/usage 시험 (사용량 스크립트의 토큰 갱신)
-        run: python3 tools/usage/test.py
-
       # 크래시 보고를 받는 서버(#22): 127.0.0.1 의 빈 포트에 띄워 번호·30일 정리·413·429·지우기·깨진 JSON·gzip 폭탄·동시 요청을, 6초
       - name: 보고 서버 시험 (server/report)
         run: python3 server/report/report_server_test.py

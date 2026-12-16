@@ -14,7 +14,6 @@ import io.github.gjaku1031.pocketop.moonlight.StreamUsage;
 import io.github.gjaku1031.pocketop.pacesetter.PacesetterStatus;
 import io.github.gjaku1031.pocketop.text.TestTexts;
 import io.github.gjaku1031.pocketop.ui.TileGrid;
-import io.github.gjaku1031.pocketop.usage.ClaudeUsage;
 import io.github.gjaku1031.pocketop.usage.UsageRows;
 import io.github.gjaku1031.pocketop.usage.UsageSnapshot;
 import io.github.gjaku1031.pocketop.widget.WidgetValue;
@@ -80,9 +79,7 @@ class HomeEnglishTest {
         List<String> out = new ArrayList<>();
         for (SshCheck.State s : SshCheck.State.values()) out.add(MachineLines.right(s, -1));
         for (MachineStats.Path p : MachineStats.Path.values()) out.add(p.text());
-        for (long sec : new long[]{-1, 5, 300, 7_300, 200_000}) out.add(ClaudeUsage.synced(sec, "ok"));
         noHangul(out);
-        assertEquals("5m ago · 429", ClaudeUsage.synced(300, "429"));
     }
 
     @Test void 사용량과_시계() {

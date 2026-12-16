@@ -216,7 +216,7 @@ PocketopSettings.WIDGETS ─▶ WidgetLayout (켠 것과 차례) ─▶ PhoneWid
 
 - 데스크탑 막대의 확장 위젯은 엔진을 하나 더 둔 `DesktopBarWidgets` 가 읽고 `WidgetChip` → `DesktopBarFeed` 로 나간다. 게스트 명령을 띄우는 법은 폰 화면과 같다 (`GuestWidgets`). 앱의 칩(연결·머신·사용량·카메라·마이크·시계)은 `ui/DesktopBar` 가 그리고, 켜고 끄기와 차례만 같은 배치에서 온다 (`BuiltinWidgets.BAR`).
 - 같은 막대 위젯을 바탕에 놓으면 바탕 위 카드가 된다 ([ADR-0062](adr/0062-widget-pack-and-desktop-cards.md)). `DesktopBarWidgets` 의 둘째 엔진이 읽고 `ui/DeskCard` → `pocketop-bar.json` 의 `desk` → `PocketopDesk.qml` 로 간다. 창이 바탕을 덮으면 `PocketopCover.qml` 이 `pocketop-bar-say desk covered` 로 알리고 엔진이 쉰다. 어디에 놓였는지는 `guest/DesktopBarWidget.where` 가 KDE 의 배치 파일에서 본다.
-- 앱에 든 원천(`WidgetSources`)은 폰 화면과 데스크탑의 엔진이 나눠 쓴다 (`widget/SharedSources`). 원천 `panes`(에이전트 패널 목록)는 `PaneSource` 가 붙은 머신의 herdr 에서 읽는다. 앱의 패널 목록 위젯은 0.5.4 에 오른쪽 칸과 바탕 모두에서 뺐고(`WidgetLayout.RETIRED`), 원천은 확장의 위젯이 쓸 수 있게 남는다. 데스크탑 막대의 사용량 칩에 있는 마스코트도 이 원천을 쓴다: 칩이 보이는 동안만 열고(`DesktopBarFeed.agentsShown`), 일하는 에이전트가 있으면 움직인다. 막대의 움직임은 값 파일의 `anim` 이 켜고 끄고, 박자는 위젯의 `PocketopMotion.qml` 이 정한다.
+- 앱에 든 원천(`WidgetSources`)은 폰 화면과 데스크탑의 엔진이 나눠 쓴다 (`widget/SharedSources`). 에이전트 패널 목록(위젯 0.5.4, 원천 `panes` 0.5.5)과 데스크탑 막대의 Claude 사용량 칩·마스코트(0.5.5)는 뺐다 (#187, `WidgetLayout.RETIRED`). Claude·Codex 사용량은 개인 확장의 칩이 보인다. 막대의 움직임은 값 파일의 `anim` 이 켜고 끄고, 박자는 위젯의 `PocketopMotion.qml` 이 정한다.
 - 위젯 묶음(`widgetLayout`)은 `extension/WidgetPresets` 가 확장을 깔거나 지운 뒤에 배치(`WidgetLayout.front`·`undo`)를 고치고 기록(`PocketopSettings.WIDGET_PRESETS`)을 남긴다. 다른 확장이 이어받으면 그 기록을 넘긴다 (`WidgetPresets.handOver`).
 - 언제 읽고 멈추는지는 `WidgetEngine` 하나가 정한다. 안드로이드 클래스를 쓰지 않아 단위 시험이 시계를 손으로 돌린다.
 - 폰 사용량은 폰 전체 CPU·GPU·표면 온도를 앱이 읽을 수 없어 셸 권한으로 읽는다 (`usage/UsageSampler`). 그 값을 쓰는 위젯이 보일 때만 돈다.
@@ -311,4 +311,3 @@ main 의 extensions/index.json ─▶ CI (ext-index.yml): manifest 끼우기·�
 
 - 데스크탑 손질 `pocketop-desktop-tweaks.sh` 전부: 데스크탑 위 막대(`ui/DesktopBar`, `DesktopBarFeed`), 맥 배치 (앱 토글 단축키는 #199 에서 확장으로 옮겼다). 새 데스크탑의 것은 `extensions/starter` 이고 (어두운 색과 단색 바탕은 그 안의 테마다. 터미널은 #216 에서 개인 확장으로 옮겼다), 앱 안의 것은 손질을 쓰던 홈에만 남아 있다 (`guest/TweakedHome`)
 - 터미널 머신과 herdr (`connect/`, `herdr/`, `guest/assets/linux/pocketop-herdr*`, 안내글 `assets/mcp/instructions-herdr.md`·`mcp-skills/herdr`). 공식 확장 `ssh` 는 #216 에서 개인 확장으로 옮겼다. 새 우분투에는 앱의 것을 넣지 않고, 앱이 준비해 주던 홈에서만 이어 간다 (`guest/HerdrHome`). 앱은 확장의 id 를 알지 않는다: 확장을 권하던 `SshMove` 와 그 확장의 상태를 읽던 길은 뺐다 (#187 이 나머지를 걷는다)
-- Claude 사용량 (`usage/GuestClaudeUsage`, `tools/usage`). 위 막대에 그 칩이나 창이 보이는 동안만 조회한다 (`DesktopBarFeed.usageShown`)

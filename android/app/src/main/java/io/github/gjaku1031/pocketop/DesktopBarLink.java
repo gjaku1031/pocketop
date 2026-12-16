@@ -23,7 +23,7 @@ import java.util.function.Consumer;
  * {@code /run/pocketop/pocketop-bar.sock}. 폴더가 앱 전용이라 Pocketop 의 uid 만 붙고, 붙은 쪽 uid 를 한 번 더 본다 (McpSocket 과 같은 길).
  * 게스트 {@code pocketop-bar-say} 가 줄을 보낸다 (줄마다 "ok" 로 답한다):
  * <ul>
- * <li>{@code open <connect|machine|usage>}: 창을 연 위젯이 띄운 pocketop-bar-say 가 연결을 쥔 채 5초마다 보낸다 ('살아 있음').
+ * <li>{@code open <connect|machine>}: 창을 연 위젯이 띄운 pocketop-bar-say 가 연결을 쥔 채 5초마다 보낸다 ('살아 있음').
  *     그 연결이 창의 주인이다. 주인이 바뀌거나(다른 창) 닫히면 Pocketop 이 옛 연결을 끊어 그 프로세스가 끝난다.</li>
  * <li>{@code open <확장의 위젯 id>}: 확장의 칩이 연 창 (#144). 값은 확장이 적은 간격대로 온다.</li>
  * <li>{@code press <확장의 위젯 id>}: 창이 없는 확장의 칩을 눌렀다 (짧은 연결).</li>
@@ -45,7 +45,7 @@ final class DesktopBarLink {
     static final int MAX_CONN = 8;
     private static final int MAX = 256;
 
-    /** 메인 스레드: 열린 창 (connect·machine·usage 나 확장의 위젯 id, 닫히면 null). 바뀔 때와 열린 동안 박자마다 */
+    /** 메인 스레드: 열린 창 (connect·machine 이나 확장의 위젯 id, 닫히면 null). 바뀔 때와 열린 동안 박자마다 */
     private final Consumer<String> panel;
     /** 메인 스레드: 눌린 확장의 위젯 */
     private final Consumer<String> pressed;
@@ -142,7 +142,7 @@ final class DesktopBarLink {
         if (line.startsWith("open ")) {
             want = line.substring(5).trim();
             // 연결 창은 보기만 한다 (#412 ②): 여는 것만 받고, 머신 고르기 같은 말은 없다
-            if (!want.equals("connect") && !want.equals("machine") && !want.equals("usage") && want.indexOf('/') < 0) { Log.w(TAG, "모르는 창: " + want); return; }
+            if (!want.equals("connect") && !want.equals("machine") && want.indexOf('/') < 0) { Log.w(TAG, "모르는 창: " + want); return; }
         } else if (!line.equals("close")) { Log.w(TAG, "모르는 말: " + line); return; }
         heardAt = SystemClock.elapsedRealtime();
         if (want != null && from == owner && want.equals(open)) return;   // 살아 있음

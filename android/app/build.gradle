@@ -160,8 +160,7 @@ android {
     //   그 API 에 기대는 경로를 지나도 실패하지 않고 가짜 값으로 계속 간다. 시험할 코드는 안드로이드 API 를 seam(Session.Platform 등) 뒤로 빼 둔다.
     testOptions { unitTests.all { useJUnitPlatform() }; unitTests.returnDefaultValues = true }
     // 앱이 게스트 우분투에 깔아 주는 파일(pocketop-ime 등)은 저장소 guest/assets 에 두고 assets 로 묶는다
-    // 게스트에서 도는 사용량 스크립트(상단 바, usage/GuestClaudeUsage)는 tools/usage 의 원본을 빌드 때 assets/linux 로 복사한다 (copyGuestUsage)
-    sourceSets { main { assets.srcDirs += ['../../guest/assets', layout.buildDirectory.dir('generated/guest-usage-assets'),
+    sourceSets { main { assets.srcDirs += ['../../guest/assets',
                                         layout.buildDirectory.dir('generated/extension-assets')] } }
     packaging {
         jniLibs { useLegacyPackaging true }
@@ -184,14 +183,6 @@ dependencies {
     // 단위 테스트의 android.jar 에는 org.json 이 껍데기뿐이라 진짜 구현을 넣는다 (herdr 프로토콜 시험 #46, 릴리스 JSON 해석 #6)
     testImplementation 'org.json:json:20240303'
 }
-
-// 상단 바 Claude 사용량 스크립트 (#332 단순화: 게스트에서 돈다). 원본은 tools/usage (터미널 머신의 herdr 탭 바도 같은 파일을 쓴다).
-// 앱이 켤 때마다 게스트 /usr/local/lib/pocketop/claude-usage-store.py 로 쓴다 (guest/LinuxRuntime)
-def copyGuestUsage = tasks.register('copyGuestUsage', Sync) {
-    from('../../tools/usage/claude-usage-store.py') { rename { 'pocketop-claude-usage' } }
-    into(layout.buildDirectory.dir('generated/guest-usage-assets/linux'))
-}
-tasks.named('preBuild') { dependsOn copyGuestUsage }
 
 // 확장 manifest 의 스키마 (#34): 앱이 설치 전에 이 파일로 검사한다 (extension/ManifestSchema). 검사 도구와 같은 파일이다
 def copyExtensionSchema = tasks.register('copyExtensionSchema', Sync) {

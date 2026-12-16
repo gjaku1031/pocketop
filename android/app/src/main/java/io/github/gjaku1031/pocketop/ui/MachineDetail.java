@@ -4,7 +4,6 @@ import io.github.gjaku1031.pocketop.R;
 import io.github.gjaku1031.pocketop.connect.MachineStats;
 import io.github.gjaku1031.pocketop.connect.MachineWatch;
 import io.github.gjaku1031.pocketop.text.Texts;
-import io.github.gjaku1031.pocketop.usage.ClaudeUsage;
 
 /**
  * 머신 칩을 누르면 뜨는 모니터링 창 (#372, 사용자 12-05 줄임: 그래프·코어별·load 없음). 머리줄 = 머신 · OS · 가동,
@@ -33,7 +32,7 @@ public final class MachineDetail {
         y += 20;
         if (s != null) {
             String sub = s.os + (s.os.isEmpty() || Double.isNaN(s.uptimeSec) ? "" : "  ·  ")
-                    + (Double.isNaN(s.uptimeSec) ? "" : Texts.get(R.string.bar_uptime, ClaudeUsage.remaining((long) s.uptimeSec)));
+                    + (Double.isNaN(s.uptimeSec) ? "" : Texts.get(R.string.bar_uptime, TopBarLine.span((long) s.uptimeSec)));
             text(c, sub, x, y + 12, 12, REG, Palette.OVERLAY0, false);
             y += 20;
         }

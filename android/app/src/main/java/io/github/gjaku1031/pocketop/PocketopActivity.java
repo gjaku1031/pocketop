@@ -288,7 +288,6 @@ public class PocketopActivity extends Activity implements Session.Ui, MouseContr
         settings = new PocketopSettings(this);   // applyLook·applyHangulToggle 이 읽는다: 그 전에 (#229, 첫 실행 NPE)
         applyLook(false);   // 터미널을 만들기 전에: 새 터미널은 지금 모양으로 태어난다
         applyHangulToggle();
-        session.onUsageChanged(DesktopBarFeed.of(session)::changed);   // 위 막대의 사용량 칩 (ADR-0031 결정 5)
         prefs = getSharedPreferences("pocketop", MODE_PRIVATE);
         audioTarget = prefs.getString(io.github.gjaku1031.pocketop.gui.AudioOut.PREF_TARGET, io.github.gjaku1031.pocketop.gui.AudioOut.AUTO);
         gui.audioTarget(audioTarget);

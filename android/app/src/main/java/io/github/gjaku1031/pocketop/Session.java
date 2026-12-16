@@ -7,7 +7,6 @@ import io.github.gjaku1031.pocketop.connect.AgentList;
 import io.github.gjaku1031.pocketop.connect.HerdrAlert;
 import io.github.gjaku1031.pocketop.moonlight.MoonlightStream;
 import io.github.gjaku1031.pocketop.terminal.TerminalBackend;
-import io.github.gjaku1031.pocketop.usage.ClaudeUsage;
 
 /**
  * 세션: 로컬 터미널(폰 터미널의 셸), 위 막대의 Claude 사용량, 모니터 앱, 문라이트 스트림, 게스트 브라우저에 주소 열기를
@@ -50,11 +49,6 @@ final class Session {
          * 메인 스레드 밖에서 하고 결과는 로그로만: 셸은 기다리지 않는다 (herdr 가 없으면 pocketop-herdr 가 셸에 그렇게 말한다)
          */
         void prepareGuest();
-        /**
-         * 위 막대의 Claude 사용량을 받을 준비를 한다. 세션에 한 번. 돌려준 것에 true 를 주면 바로 한 번과 그 뒤 30초마다 받고, false 면 멈춘다
-         * (처음에는 멈춰 있다). got 은 메인 스레드로
-         */
-        java.util.function.Consumer<Boolean> watchUsage(java.util.function.Consumer<ClaudeUsage> got);
         /** 게스트 herdr 의 알림(소켓 @pocketop-alert, #412)을 받기 시작한다. got(머신, 제목, 본문)은 메인 스레드에서. 세션에 한 번 ({@link #listenAlerts}) */
         void listenAlerts(io.github.gjaku1031.pocketop.herdr.GuestAlerts.Listener got);
         /** 폰 게스트의 xdg-open·BROWSER 가 붙는 소켓 {@code @pocketop-open} 을 연다. 받은 주소는 메인 스레드에서 open 에. 세션에 한 번 */
@@ -88,13 +82,8 @@ final class Session {
     private TerminalBackend local;
     /** 폰 터미널에서 도는 확장의 프로그램들 (#40) */
     final CommandTerminals commands = new CommandTerminals(() -> System.nanoTime() / 1_000_000);
-    /** 위 막대의 Claude 사용량 (아직 못 받았으면 null) */
-    private ClaudeUsage usage;
-    /** 사용량 받기를 켜고 끈다 (처음 붙기 전에는 null). 보이는 곳이 있나 ({@link #showUsage}) */
-    private java.util.function.Consumer<Boolean> usageWatch;
-    private boolean usageShown;
-    /** 사용량이 바뀌면 (위 막대, DesktopBarFeed) */
-    private Runnable usageChanged;
+    /** 게스트가 연 주소를 받는 소켓을 열었다 (처음 붙을 때 한 번) */
+    private boolean openListened;
     /** 게스트 herdr 알림 소켓을 열었다 ({@link #listenAlerts}) */
     private boolean alertsStarted;
     /** 게스트가 연 주소를 브라우저에 (붙은 화면이 port) */
@@ -156,9 +145,8 @@ final class Session {
         if (attached != null && attached != ui) attached.releasePresentation();
         attached = ui;
         browser.attach(ui);
-        if (usageWatch == null) {
-            usageWatch = platform.watchUsage(u -> { usage = u; if (usageChanged != null) usageChanged.run(); });
-            if (usageShown) usageWatch.accept(true);
+        if (!openListened) {
+            openListened = true;
             platform.listenOpen(browser::open);
         }
     }
@@ -237,16 +225,6 @@ final class Session {
         if (attached != null) attached.onHerdrNotification(title, body);
     }
 
-    /** 사용량이 바뀌면 부른다 (위 막대). 하나만 (다시 부르면 바꾼다) */
-    void onUsageChanged(Runnable r) { usageChanged = r; }
-
-    /** Claude 사용량을 보이는 곳이 있나 (DesktopBarFeed). 없는 동안은 받지 않고, 생기면 바로 한 번 받는다 (이 저장소 #172) */
-    void showUsage(boolean on) {
-        if (on == usageShown) return;
-        usageShown = on;
-        if (usageWatch != null) usageWatch.accept(on);
-    }
-
     /**
      * 게스트 rootfs 가 새로 깔렸으면(설치 화면의 1단계·다시 설치, #230) 로컬 터미널의 셸을 새 게스트에서 다시 띄운다.
      * 우분투가 없을 때 뜬 안드로이드 셸, 지워진 옛 rootfs 의 셸을 그대로 두지 않는다. 화면이 앞으로 올 때 부른다
@@ -298,9 +276,6 @@ final class Session {
     // ================= 세션이 쥔 것 =================
     /** 로컬 터미널. 한 번도 붙지 않았으면 null */
     TerminalBackend local() { return local; }
-
-    /** 위 막대의 Claude 사용량 (아직 못 받았으면 null) */
-    ClaudeUsage claudeUsage() { return usage; }
 
     /** 게스트 브라우저에 주소 열기 (디버그 web open 도 이 길) */
     io.github.gjaku1031.pocketop.web.BrowserOpen browser() { return browser; }
