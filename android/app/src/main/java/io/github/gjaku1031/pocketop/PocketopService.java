@@ -112,6 +112,7 @@ public class PocketopService extends Service {
             ((PocketopApp) app).extensions().recoverAndTell();
             ((PocketopApp) app).services().on();
             ((PocketopApp) app).extensionsAgain();   // 우분투가 바뀌었으면 묻는다 (#35)
+            ((PocketopApp) app).lookChromeMove();
         }, "pocketop-resume-cut").start();
         ((PocketopApp) app).listenExtensions();   // 확장의 부탁 (#70): 게스트의 pocketop-ext 가 /run/pocketop/ext.sock 으로 붙는다
         // 게스트 웹캠 (#420): 게스트 /dev/video0 이 붙는 /run/pocketop/camera.sock. 카메라는 게스트가 스트림을 켤 때만 연다
@@ -181,6 +182,7 @@ public class PocketopService extends Service {
         startForeground(NOTICE, build(now()), mediaTypes());
         if (intent != null && ACTION_MEDIA.equals(intent.getAction())) {
             ((PocketopApp) getApplication()).extensionsAgain();   // 화면이 보일 때마다 이 길로 온다: 전에 답이 없었던 물음도 여기서 다시 묻는다
+            ((PocketopApp) getApplication()).lookChromeMove();
         }
         applyAwake();
         return START_STICKY;

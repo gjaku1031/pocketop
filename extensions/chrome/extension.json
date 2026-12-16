@@ -1,0 +1,32 @@
+{
+  "$schema": "../schema/extension-v1.schema.json",
+  "apiVersion": 1,
+  "id": "chrome",
+  "name": { "en": "Chrome", "ko": "Chrome" },
+  "summary": { "en": "Google Chrome on the desktop (600 MB)", "ko": "데스크톱에서 Google Chrome (600MB)" },
+  "description": {
+    "en": "Installs Google Chrome from Google’s official package repository and sets it up to run on the desktop: GPU drawing, Korean input and memory saving.\n• You read and accept Google’s terms the first time you open Chrome\n• About 140 MB download, 460 MB installed\n• The version isn’t pinned: you get the one Google offers now, and after that apt updates Chrome from Google’s repository\n• Removing the extension removes Chrome only if this extension installed it. Your profile, sign-in and bookmarks (~/.config/google-chrome) stay\n• Chrome is made by Google; this extension isn’t",
+    "ko": "Google의 공식 패키지 저장소에서 Google Chrome을 설치하고 데스크톱에서 실행되도록 맞춥니다: GPU 그리기, 한글 입력, 메모리 절약.\n• Chrome을 처음 열 때 Google의 약관을 읽고 동의\n• 다운로드 약 140MB, 설치 후 약 460MB\n• 버전은 고정되지 않음: 지금 Google이 주는 버전을 받고, 그 뒤로는 apt가 Google 저장소에서 업데이트\n• 확장을 제거하면 이 확장이 설치한 Chrome만 제거. 프로필·로그인·북마크(~/.config/google-chrome)는 남음\n• Chrome은 Google이 만들며 이 확장은 Google이 만들지 않음"
+  },
+  "icon": "nf:f0ac",
+  "author": { "name": "Pocketop maintainers" },
+  "version": "1.0.0",
+  "license": "GPL-3.0-only",
+  "minAppVersion": "0.5.5",
+  "platforms": ["arm64-v8a"],
+  "needs": { "ubuntu": "desktop" },
+  "permissions": {
+    "apt": ["ca-certificates", "kdialog"],
+    "scriptPackages": ["google-chrome-stable"],
+    "network": true,
+    "camera": true,
+    "microphone": true,
+    "files": [
+      { "path": "~/.local/share/applications/google-chrome.desktop" },
+      { "path": "/etc/opt/chrome/policies/managed/pocketop-chrome.json" }
+    ]
+  },
+  "install": "install.sh",
+  "reload": "reload.sh",
+  "commands": ["chrome"]
+}

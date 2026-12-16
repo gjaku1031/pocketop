@@ -3,6 +3,7 @@ package io.github.gjaku1031.pocketop.mcp;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertNull;
 
 import org.json.JSONObject;
 import org.junit.jupiter.api.Test;
@@ -32,7 +33,6 @@ class GuestCommandsTest {
             @Override public boolean startDesktop() { return start("desktop"); }
             @Override public String startReplace(boolean keepHome) { start("replace " + keepHome); return null; }
             @Override public boolean startDesktopRemove() { return start("remove"); }
-            @Override public boolean startChrome() { return start("chrome"); }
             @Override public void closeDesktop() { did.add("close"); }
             @Override public void reopenDesktop() { did.add("reopen"); }
             @Override public String busy() { return busy; }
@@ -63,7 +63,7 @@ class GuestCommandsTest {
     @Test void 다른_일이_돌면_허용을_묻지_않고_거절한다() {
         phone.allow = true;
         busy = "Pocketop 백업 내보내기";
-        for (String c : List.of("ubuntu_refresh", "ubuntu_desktop_install", "ubuntu_desktop_remove", "chrome_install")) {
+        for (String c : List.of("ubuntu_refresh", "ubuntu_desktop_install", "ubuntu_desktop_remove")) {
             Reply r = run(c, Map.of());
             assertTrue(r.error && r.text.contains("Pocketop 백업 내보내기"), c + ": " + r.text);
         }
@@ -72,18 +72,8 @@ class GuestCommandsTest {
         assertEquals(List.of(), did);
     }
 
-    @Test void Chrome_은_데스크탑이_없으면_까닭을_알리고_있으면_약관을_보인_뒤_깐다() {
-        phone.allow = true;
-        desktop = false;
-        assertTrue(run("chrome_install", Map.of()).text.contains("데스크톱 설치 필요"));
-        assertEquals(List.of(), phone.asked);
-        desktop = true;
-        assertFalse(run("chrome_install", Map.of()).error);
-        assertTrue(phone.asked.get(0).contains("https://www.google.com/chrome/terms/"), phone.asked.get(0));
-        assertEquals(List.of("chrome"), did);
-        phone.allow = false;
-        assertTrue(run("chrome_install", Map.of()).error);
-        assertEquals(1, did.size(), "동의하지 않으면 깔지 않는다");
+    @Test void Chrome_설치는_확장이_맡아_명령이_없다() {
+        assertNull(cs.find("chrome_install"));
     }
 
     @Test void 데스크탑_지우기는_내리고_지운_뒤_실패해도_다시_놓는다() {

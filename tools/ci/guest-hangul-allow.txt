@@ -2,7 +2,6 @@
 # --- 옮기지 않는 것: 앱 답과 견주는 값, 한국어로 친 대답, 언어를 이미 가른 자리
 guest/assets/linux/pocketop-open	Pocketop 에 보냄
 guest/rootfs/usr/local/bin/sudo	Pocketop sudo: 게스트는 이미 root 라 명령을 그대로 실행합니다
-guest/rootfs/usr/local/sbin/pocketop-chrome-install	예|yes|YES|Yes|y|Y) ;;
 # --- 로그: 사람에게 보이는 자리에 나가지 않는다
 guest/assets/linux/pocketop-clip-bridge.py	): 다리 안 놓음
 guest/assets/linux/pocketop-clip-bridge.py	: data-control 기기가 끝남

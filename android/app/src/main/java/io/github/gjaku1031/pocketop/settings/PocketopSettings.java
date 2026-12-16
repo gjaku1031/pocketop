@@ -152,6 +152,8 @@ public final class PocketopSettings {
     /** 입힌 테마의 기록 ({@code extension.WornTheme}, #43): 무엇을 입었고 입히기 전의 값이 무엇이었나. 쓰는 것은 {@code extension.Themes} 뿐이다 */
     public static final String THEME = "theme";
     /** 홈 타일의 자리 ({@link HomeSlots}, #27). ITEMS 에 없다: 폰에서 끌어서 바꾼다. 없으면 처음 배치 */
+    /** 확장 chrome 을 권해서 답을 받았다 (#187, {@code extension.ChromeMove}): "yes". ITEMS 에 없다. 0.6 에서 뺀다 */
+    private static final String CHROME_MOVE_ANSWERED = "chromeMoveAnswered";
     public static final String HOME_TILES = "homeTiles";
     /** 데스크탑 페이지 타일의 자리 (#129). 홈과 같은 규칙이다 ({@link HomeSlots.Area}) */
     public static final String DESKTOP_PAGE_TILES = "desktopPageTiles";
@@ -321,6 +323,10 @@ public final class PocketopSettings {
     public static boolean autoStart(Context c) { return switchedOn(c, AUTO_START); }
 
     /** {@link #CRASH_REPORTS}. 아무 스레드에서 */
+    public static boolean chromeMoveAnswered(Context c) { return c.getSharedPreferences("pocketop", Context.MODE_PRIVATE).contains(CHROME_MOVE_ANSWERED); }
+
+    public static void keepChromeMoveAnswered(Context c) { c.getSharedPreferences("pocketop", Context.MODE_PRIVATE).edit().putString(CHROME_MOVE_ANSWERED, "yes").apply(); }
+
     public static boolean crashReports(Context c) { return c.getSharedPreferences("pocketop", Context.MODE_PRIVATE).getBoolean(CRASH_REPORTS, false); }
 
     /** 사람이 보낼지 말지를 고른 적이 있다 */

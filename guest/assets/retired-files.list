@@ -374,3 +374,22 @@ usr/share/plasma/plasmoids/io.github.gjaku1031.pocketop.bar/contents/ui/
 usr/share/plasma/plasmoids/io.github.gjaku1031.pocketop.bar/contents/config/
 usr/share/plasma/plasmoids/io.github.gjaku1031.pocketop.bar/contents/
 usr/share/plasma/plasmoids/io.github.gjaku1031.pocketop.bar/
+
+# 앱이 깔던 Chrome 의 실행기·설치 스크립트·메모리 정책 (#187, 앱 0.5.5): 확장 chrome 이 맡는다. 정책은 pocketop-chrome 이 /etc/opt 에 옮겨 두던 것도
+21bcdfc25d9ba4cfce52eea93776fc4e99e60284ea95be7666d4f94929bdb189 usr/local/bin/pocketop-chrome
+393d9e22e219529d18e8b89d136fbdf8b1742ed87a713c148472fdfcb108d7bb usr/local/bin/pocketop-chrome
+602c071b10826f6f24b01596bcce7a13a7aa47b2ae9cfcd8bcb91b128b896750 usr/local/bin/pocketop-chrome
+d6fa47c837589d47f50eeffe825c5c29ff75d5f180aa8d34dd2307a2de59b19a usr/local/bin/pocketop-chrome
+fd9acb8b740839675dca948eb12296f6efa86e4a97e18d04cf746da9857c1a8f usr/local/bin/pocketop-chrome
+0011bb88556c45c7a0fce6a8ddaa86eb04620d26e713cf03c9b9009059c762c0 usr/local/sbin/pocketop-chrome-install
+309e4c58b7970266e9768b24b46d4a4c25dcbdbbb2886ad3f6ce26f64b985221 usr/local/sbin/pocketop-chrome-install
+53ff856275d3eea9bfed9172c5d6484400d0edbafd441c1ec94fdf60e3dd0634 usr/local/sbin/pocketop-chrome-install
+772d36df09a9b7a528325b711e2275fe0f351114c661d13ac1848795a5122589 usr/local/sbin/pocketop-chrome-install
+8fee3bcf934ccbb6aa4dc39614915733341f656c7104eb98369cddc55d9fbf54 usr/local/sbin/pocketop-chrome-install
+9b8012a30683f2366e47a9a862cf8dc966259fb4d878cb4731d6b4248f8c38a6 usr/local/sbin/pocketop-chrome-install
+d83b74840296d6e9060edca8ca16f96460fba6994b9dd18474332f8631ec58e6 usr/local/sbin/pocketop-chrome-install
+5b8f47cc00abcc9d6f6e63355e8f5946af3ab97ceed36245e2d0afdf145a530a usr/local/share/pocketop/chrome-policy.json
+5b8f47cc00abcc9d6f6e63355e8f5946af3ab97ceed36245e2d0afdf145a530a etc/opt/chrome/policies/managed/pocketop-memory.json
+etc/opt/chrome/policies/managed/
+etc/opt/chrome/policies/
+etc/opt/chrome/

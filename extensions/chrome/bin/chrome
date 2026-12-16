@@ -1,0 +1,48 @@
+#!/bin/bash
+# Pocketop 데스크탑에서 Chrome 을 띄운다 (앱 0.5.4 까지 앱의 /usr/local/bin/pocketop-chrome 이던 것, #187).
+# 처음 열 때 Google 의 약관을 보이고 동의를 받는다: Chrome 은 오픈소스가 아니고, Google 의 약관에 동의한 사람이 쓴다 (결정 93·105).
+# GPU: 우분투 Mesa zink(OpenGL) → DD-Turnip(Vulkan, KGSL) → dmabuf → 중첩 KWin(wayland-1) → Pocketop 컴포지터(Turnip)
+# 고치기: ~/.config/pocketop/chrome-flags (더할 플래그), ~/.config/pocketop/no-gpu (있으면 GPU 끔)
+case ${POCKETOP_LANG:-${LC_ALL:-${LC_MESSAGES:-${LANG:-}}}} in ko*) ko=1 ;; *) ko='' ;; esac
+t() { if [ -n "$ko" ]; then printf '%s\n' "$1"; else printf '%s\n' "$2"; fi; }
+agreed=${POCKETOP_EXT_STATE:?}/agreed
+if [ ! -e "$agreed" ]; then
+  kdialog --title Chrome --yes-label "$(t 동의 Agree)" --no-label "$(t 취소 Cancel)" --yesno "$(t \
+"Chrome은 Google의 프로그램이며 오픈소스가 아니고 Pocketop의 일부가 아닙니다.
+쓰려면 Google의 약관에 동의해야 합니다:
+
+Google 서비스 약관: https://policies.google.com/terms
+Chrome 및 ChromeOS 추가 서비스 약관: https://www.google.com/chrome/terms/
+
+약관을 읽고 동의하면 ‘동의’를 누르십시오." \
+"Chrome is made by Google. It isn’t open source and isn’t part of Pocketop.
+To use it you must agree to Google’s terms:
+
+Google Terms of Service: https://policies.google.com/terms
+Google Chrome and ChromeOS Additional Terms of Service: https://www.google.com/chrome/terms/
+
+Press Agree if you have read the terms and agree.")" || exit 0
+  mkdir -p "${agreed%/*}" && : > "$agreed"
+fi
+# 드라이버: 앱이 넣은 DD-Turnip 의 ICD 가 있으면 그것, 없으면 패키지 것
+ICD=/usr/local/share/vulkan/icd.d/ddturnip1_icd.json; [ -f $ICD ] || ICD=/usr/share/vulkan/icd.d/freedreno_icd.json
+export VK_ICD_FILENAMES=$ICD
+export MESA_LOADER_DRIVER_OVERRIDE=zink GALLIUM_DRIVER=zink LIBGL_KOPPER_DRI2=true MESA_DISK_CACHE_DATABASE=1
+# KGSL 가짜 렌더 노드용 보조 (drmGetVersion·dmabuf 핸들, 앱이 넣는다)
+[ -e /usr/local/lib/libpocketopgpu.so ] && export LD_PRELOAD="${LD_PRELOAD:+$LD_PRELOAD:}/usr/local/lib/libpocketopgpu.so"
+# 데스크탑이 뜬 뒤 폰의 시간대가 바뀌었을 수 있다 (앱이 넣는다, #61)
+# shellcheck source=/dev/null
+[ -r /usr/local/lib/pocketop/timezone.sh ] && . /usr/local/lib/pocketop/timezone.sh
+# 화면 글은 앱의 언어로 (#12)
+case ${POCKETOP_LANG:-${LANG:-}} in ko*) L=ko ;; *) L=en-US ;; esac
+# 게스트에서는 Chrome 의 샌드박스가 돌지 않는다 (앱 0.5.4 까지와 같은 플래그)
+FLAGS=(--ozone-platform=wayland --no-sandbox --test-type --no-first-run --no-default-browser-check
+       --password-store=basic --start-maximized --lang="$L" --enable-wayland-ime --wayland-text-input-version=3)
+GPU=(--ignore-gpu-blocklist --enable-gpu-rasterization --use-gl=angle --use-angle=gl)
+[ -e ~/.config/pocketop/no-gpu ] && GPU=(--disable-gpu)
+# 데스크탑 안전 모드(desktop-software)면 GPU 를 끈다
+[ -e ~/.config/pocketop/desktop-software ] && GPU=(--disable-gpu)
+EXTRA=$(cat ~/.config/pocketop/chrome-flags 2>/dev/null)
+# chrome-flags 는 공백으로 나뉜 여러 플래그라 일부러 따옴표 없이 펼친다
+# shellcheck disable=SC2086
+exec /opt/google/chrome/google-chrome "${FLAGS[@]}" "${GPU[@]}" $EXTRA "$@"

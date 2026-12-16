@@ -24,9 +24,6 @@ public final class GuestScripts {
 
     /** 컴포지터가 뜰 때마다 (gui/GuiService) */
     public static final List<Script> DESKTOP = List.of(
-            // Chrome 을 깐 사람에게만 쓰인다: pocketop-desktop.sh 가 google-chrome.desktop 을 이것으로 바꾼다. Chrome 플래그·GPU 환경을 한곳에.
-            // 사용자 조정: ~/.config/pocketop/chrome-flags (추가 플래그), ~/.config/pocketop/no-gpu (있으면 GPU 끔)
-            new Script("pocketop-chrome.sh", "usr/local/bin/pocketop-chrome"),
             new Script("pocketop-ime", "usr/local/bin/pocketop-ime"),
             // KDE Plasma: KWin 이 Pocketop 컴포지터(wayland-0) 위에 중첩되어 wayland-1 을 연다.
             // 사용자 조정: ~/.config/pocketop/desktop-no-gpu (있으면 GPU 대신 소프트웨어)

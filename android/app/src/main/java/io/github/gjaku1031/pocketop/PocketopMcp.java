@@ -616,7 +616,6 @@ final class PocketopMcp {
         @Override public boolean startRefresh() { return start(GuestInstall.Job.REFRESH); }
         @Override public boolean startDesktop() { return start(GuestInstall.Job.DESKTOP); }
         @Override public boolean startDesktopRemove() { return start(GuestInstall.Job.DESKTOP_REMOVE); }
-        @Override public boolean startChrome() { return start(GuestInstall.Job.CHROME); }
         @Override public void closeDesktop() { onMainRun(() -> { Session s = Session.ifMade(); if (s != null) s.apps().hold(R.string.notice_changing_ubuntu, null); }); }
         @Override public void reopenDesktop() { onMainRun(() -> { Session s = Session.ifMade(); if (s != null) s.apps().release(R.string.notice_changing_ubuntu); }); }
         @Override public String busy() {

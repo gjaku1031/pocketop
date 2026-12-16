@@ -30,10 +30,11 @@ for s in pocketop-guest-setup pocketop-desktop-install; do
   both "$s" "== 1/6 가" "== 1/6 a" bash "$t/$s"
 done
 both "pocketop-firefox-install" "데스크톱 필요" "Requires the desktop" bash "$S/pocketop-firefox-install"
-# Chrome 은 언어를 인자로 받는다: 실행하는 줄을 글로 바꿔 본다
-sed 's#^exec /opt/google/chrome/google-chrome#echo#' "$A/pocketop-chrome.sh" > "$t/pocketop-chrome"
-has "pocketop-chrome: 앱이 한국어" "--lang=ko " "$(run POCKETOP_LANG=ko LANG=en_US.UTF-8 HOME="$t" -- bash "$t/pocketop-chrome")"
-has "pocketop-chrome: 앱이 영어" "--lang=en-US " "$(run POCKETOP_LANG=en LANG=ko_KR.UTF-8 HOME="$t" -- bash "$t/pocketop-chrome")"
+# Chrome(확장 chrome, #187)은 언어를 인자로 받는다: 실행하는 줄을 글로 바꿔 본다. 약관에는 동의한 것으로 둔다
+sed 's#^exec /opt/google/chrome/google-chrome#echo#' "$root/extensions/chrome/bin/chrome" > "$t/chrome"
+mkdir -p "$t/chrome-state" && : > "$t/chrome-state/agreed"
+has "chrome: 앱이 한국어" "--lang=ko " "$(run POCKETOP_LANG=ko LANG=en_US.UTF-8 HOME="$t" POCKETOP_EXT_STATE="$t/chrome-state" -- bash "$t/chrome")"
+has "chrome: 앱이 영어" "--lang=en-US " "$(run POCKETOP_LANG=en LANG=ko_KR.UTF-8 HOME="$t" POCKETOP_EXT_STATE="$t/chrome-state" -- bash "$t/chrome")"
 both "pocketop-open" "사용법: pocketop-open" "usage: pocketop-open" python3 "$A/pocketop-open"
 both "desktop_pack.py" "팩을 먼저 풀어야" "unpack the pack first" python3 "$L/desktop_pack.py" merge "$t"
 both "pocketop-desktop-remove" "목록 없음" "list from the desktop install is missing" env POCKETOP_STATE="$t" bash "$S/pocketop-desktop-remove"

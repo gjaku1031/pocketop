@@ -1287,7 +1287,6 @@
     <string name="backup_no_picker">이 폰에 파일 선택 화면 없음</string>
     <string name="backup_saved_to">백업 저장됨: %1$s. 비밀번호 없이는 열 수 없음</string>
     <string name="backup_import_warn">가져올 백업: %1$s\n\n삭제: 지금 폰의 우분투(홈 포함)와 앱 설정. 백업의 것으로 바뀜\n유지: Pocketop 밖의 파일\n마지막 백업: %2$s\n\n백업을 끝까지 확인한 뒤에 바꿈</string>
-    <string name="install_chrome">Chrome 설치 중</string>
     <string name="install_removing_desktop">데스크톱 삭제 중</string>
     <string name="install_gave_up">여러 번 끊겨 중지됨. 다시 시작하십시오</string>
     <string name="install_cut_before_swap">우분투를 바꾸기 전에 끊김. 삭제된 것 없음. 다시 시작하십시오</string>
@@ -1311,10 +1310,6 @@
     <string name="ubuntu_replace_stop_desc">도는 우분투 다시 설치(ubuntu_replace)를 멈춘다. 새 우분투를 받고 푸는 동안만 되고, 쓰던 우분투는 그대로 남는다. 바꿔 넣기 시작한 뒤에는 멈출 수 없다.</string>
     <string name="ubuntu_replace_stopping">중지됨. 삭제된 것 없음</string>
     <string name="ubuntu_replace_no_stop">지금은 멈출 수 없습니다. 다시 설치 중이 아니거나 이미 바꿔 넣기를 시작했습니다</string>
-    <string name="chrome_install_title">Chrome 설치</string>
-    <string name="chrome_install_desc">게스트에 Google의 공식 패키지로 Chrome을 설치한다. Chrome 약관은 사용자가 폰에서 읽고 동의한다. 데스크톱이 있어야 한다 (ubuntu_desktop_install).</string>
-    <string name="chrome_install_warn">Chrome은 Google의 프로그램입니다. Google에서 받아 설치하며, 허용하면 아래 약관에 동의하게 됩니다.\n\nhttps://policies.google.com/terms\nhttps://www.google.com/chrome/terms/</string>
-    <string name="chrome_needs_desktop">Chrome은 데스크톱에서 열림. 우분투 데스크톱 설치 필요</string>
     <string name="later_now">지금 하기</string>
     <string name="later_quit">나중에 (종료 때)</string>
     <string name="later_cancel">종료 때 할 작업 취소</string>
@@ -1970,4 +1965,8 @@
     <string name="search_words_stream">스트리밍 게임 streaming game moonlight</string>
     <string name="search_words_settings">설정 settings pocketop</string>
     <string name="search_words_market">마켓 확장 market extensions</string>
+    <string name="chrome_move_title">Chrome은 이제 확장</string>
+    <string name="chrome_move_body">쓰던 Chrome은 그대로 동작합니다. 확장 Chrome을 설치하면 메뉴 항목과 GPU·언어 설정이 계속 맞춰집니다.</string>
+    <string name="chrome_move_yes">설치</string>
+    <string name="chrome_move_no">나중에</string>
 </resources>
