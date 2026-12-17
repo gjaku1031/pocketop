@@ -1691,8 +1691,6 @@
     <string name="ask_via">이것을 띄운 확장: %1$s</string>
     <string name="ask_theirs">아래는 Pocketop이 아니라 확장이 쓴 글</string>
     <string name="ask_block">이 확장의 요청 받지 않기</string>
-    <string name="setting_extension_asks">확장의 요청 받기</string>
-    <string name="settings_extension_asks_sub">확장의 질문·비밀값·공유·알림. 끄면 모두 거부</string>
     <string name="settings_extensions_blocked">요청을 막은 확장</string>
     <string name="settings_extensions_blocked_sub">누르면 다시 요청 받음</string>
     <string name="settings_extensions_muted">알림을 끈 확장</string>

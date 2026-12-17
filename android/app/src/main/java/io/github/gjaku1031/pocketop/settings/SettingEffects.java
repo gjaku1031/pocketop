@@ -101,7 +101,6 @@ public final class SettingEffects {
         row(PocketopSettings.FAVOURITES,          null,                  null);
         row(PocketopSettings.TILE_ICONS,          null,                  null);
         row(PocketopSettings.SIDE_COLUMN,         null,                  null);
-        row(PocketopSettings.EXTENSION_ASKS,      null,                  null);   // 확장이 부탁할 때 읽는다
         row(PocketopSettings.EXTENSIONS_BLOCKED,  null,                  null);
         row(PocketopSettings.EXTENSIONS_MUTED,    null,                  null);
         row(PocketopSettings.EXTENSION_TARGETS_MUTED, null,              null);

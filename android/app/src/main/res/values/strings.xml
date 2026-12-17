@@ -1691,8 +1691,6 @@
     <string name="ask_via">Started by the extension %1$s</string>
     <string name="ask_theirs">Written by the extension, not by Pocketop:</string>
     <string name="ask_block">Block requests from this extension</string>
-    <string name="setting_extension_asks">Let extensions ask you</string>
-    <string name="settings_extension_asks_sub">Questions, secrets, sharing and notifications from extensions. When off, all are refused</string>
     <string name="settings_extensions_blocked">Blocked extensions</string>
     <string name="settings_extensions_blocked_sub">Tap to accept requests again</string>
     <string name="settings_extensions_muted">Extensions with notifications off</string>

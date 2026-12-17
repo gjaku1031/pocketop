@@ -213,8 +213,6 @@ final class SettingsPage {
         out.add(new Row(auto.id, auto.kind, auto.label, null, Texts.get(R.string.settings_auto_start_sub), auto.on));
         Row awake = toggle(PocketopSettings.KEEP_AWAKE, v);
         out.add(new Row(awake.id, awake.kind, awake.label, null, Texts.get(R.string.settings_keep_awake_sub), awake.on));
-        Row asks = toggle(PocketopSettings.EXTENSION_ASKS, v);
-        out.add(new Row(asks.id, asks.kind, asks.label, null, Texts.get(R.string.settings_extension_asks_sub), asks.on));
         refused(out, v, PocketopSettings.EXTENSIONS_BLOCKED, R.string.settings_extensions_blocked, R.string.settings_extensions_blocked_sub);
         refused(out, v, PocketopSettings.EXTENSIONS_MUTED, R.string.settings_extensions_muted, R.string.settings_extensions_muted_sub);
         Object targets = v.stored.get(PocketopSettings.EXTENSION_TARGETS_MUTED);
@@ -327,7 +325,7 @@ final class SettingsPage {
             case FONT_FILE: case THEME_FILE: return new Press(Press.What.FILE, r.id, Map.of());
             case TOKEN: return r.kind == Kind.PICK ? Press.of(Press.What.OPTIONS) : Press.command(TOKEN_SET, Map.of());
             case PACER_AGAIN: return Press.command(PACER_COMMAND, Map.of());
-            case PocketopSettings.WIRELESS_USE: case PocketopSettings.AUTO_START: case PocketopSettings.PACESETTER: case PocketopSettings.KEEP_AWAKE: case PocketopSettings.EXTENSION_ASKS: case PocketopSettings.SHELL_INPUT: return Press.command(SET, set(r.id, r.on ? "off" : "on"));
+            case PocketopSettings.WIRELESS_USE: case PocketopSettings.AUTO_START: case PocketopSettings.PACESETTER: case PocketopSettings.KEEP_AWAKE: case PocketopSettings.SHELL_INPUT: return Press.command(SET, set(r.id, r.on ? "off" : "on"));
             case PocketopSettings.EXTENSIONS_BLOCKED: case PocketopSettings.EXTENSIONS_MUTED: return Press.of(Press.What.UNBLOCK);
             case PAIR: return Press.command(PAIR_COMMAND, Map.of());
             case PERMISSIONS: return Press.of(Press.What.PERMISSIONS);

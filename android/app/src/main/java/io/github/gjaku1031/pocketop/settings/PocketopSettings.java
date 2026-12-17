@@ -99,8 +99,6 @@ public final class PocketopSettings {
      * 디버그 명령 {@code gui "shellinput on|off"} 도 이 값을 바꾼다
      */
     public static final String SHELL_INPUT = "shellInput";
-    /** 확장의 요청 받기 "on"/"off" (#70, ADR-0048, 기본 켬): 끄면 확장이 폰 모달·알림·공유 시트를 부탁해도 받지 않는다 */
-    public static final String EXTENSION_ASKS = "extensionAsks";
     /** 요청을 받지 않기로 한 확장의 id 들, 빈칸으로 이어서. ITEMS 에 없다: 확장의 모달에서 막고 설정 화면에서 푼다 */
     public static final String EXTENSIONS_BLOCKED = "extensionsBlocked";
     /** 알림을 끈 확장의 id 들. 꼴은 {@link #EXTENSIONS_BLOCKED} 와 같다. ITEMS 에 없다: 확장의 알림에서 끄고 설정 화면에서 켠다 */
@@ -251,8 +249,7 @@ public final class PocketopSettings {
             new Choice(WIRELESS_USE, R.string.setting_wireless_use, new String[]{"on", "off"}, new Object[]{R.string.setting_on, R.string.setting_off}, "on"),
             new Choice(AUTO_START, R.string.setting_auto_start, new String[]{"on", "off"}, new Object[]{R.string.setting_on, R.string.setting_off}, "on"),
             new Choice(UPDATE_CHANNEL, R.string.settings_channel, new String[]{"stable", "dev"},
-                    new Object[]{R.string.settings_channel_stable, R.string.settings_channel_dev}, "stable"),
-            new Choice(EXTENSION_ASKS, R.string.setting_extension_asks, new String[]{"on", "off"}, new Object[]{R.string.setting_on, R.string.setting_off}, "on")
+                    new Object[]{R.string.settings_channel_stable, R.string.settings_channel_dev}, "stable")
     );
 
     /** 저장된 언어. 우분투 프로세스에서도 부르므로 저장소를 고치는 생성자를 거치지 않는다 */
@@ -279,8 +276,6 @@ public final class PocketopSettings {
     /** 화면에서 사람이 답했다. 저장한 뒤 {@link SettingEffects#changed} 를 부르는 것은 부른 쪽의 몫이다 */
     public static void setCrashReports(Context c, boolean on) { c.getSharedPreferences("pocketop", Context.MODE_PRIVATE).edit().putBoolean(CRASH_REPORTS, on).apply(); }
 
-    /** {@link #EXTENSION_ASKS}. 아무 스레드에서 */
-    public static boolean extensionAsks(Context c) { return switchedOn(c, EXTENSION_ASKS); }
 
     /** {@link #EXTENSIONS_BLOCKED}. 아무 스레드에서 */
     public static Set<String> extensionsBlocked(Context c) { return extensions(c, EXTENSIONS_BLOCKED); }

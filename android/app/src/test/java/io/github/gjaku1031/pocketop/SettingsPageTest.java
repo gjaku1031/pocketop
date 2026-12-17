@@ -357,7 +357,6 @@ class SettingsPageTest {
             assertEquals("example.a, example.b", r.value());
             assertEquals(SettingsPage.Press.What.UNBLOCK, SettingsPage.press(r).what());
         }
-        assertEquals(SettingsPage.set(PocketopSettings.EXTENSION_ASKS, "off"), SettingsPage.press(row(PocketopSettings.EXTENSION_ASKS, values(Map.of(), false, false))).args());
     }
 
     @Test void 알림을_끈_대상은_하나씩_켠다() {

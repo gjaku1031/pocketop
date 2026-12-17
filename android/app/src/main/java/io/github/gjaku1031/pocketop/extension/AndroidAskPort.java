@@ -32,7 +32,6 @@ public final class AndroidAskPort implements Asks.Port {
     }
 
     @Override public String name(String id) { return Installed.name(LinuxRuntime.root(), new File(LinuxRuntime.hostHome()), id, Texts.locale().getLanguage()); }
-    @Override public boolean on() { return PocketopSettings.extensionAsks(app); }
     @Override public boolean blocked(String id) { return PocketopSettings.extensionsBlocked(app).contains(id); }
     @Override public void block(String id) { blocked.accept(id); }
     @Override public Set<String> muted() { return PocketopSettings.extensionsMuted(app); }
