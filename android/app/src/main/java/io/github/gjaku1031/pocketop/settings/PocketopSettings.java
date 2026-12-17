@@ -34,23 +34,13 @@ public final class PocketopSettings {
             CURSOR_SHAPE = "cursorShape", CURSOR_BLINK = "cursorBlink",
             /** 한/영 바꾸기 키 ({@code input.HangulInput.ToggleKey}, "auto" = 폰 언어로, #229) */
             HANGUL_TOGGLE = "hangulToggle",
-            /** 터미널 글꼴 "openmono"·"d2coding"·"mono"(시스템 고정폭)·"file"(filesDir/font.ttf) 과 한글 글꼴 ({@code ui.Fonts.Hangul} 이름 소문자) (#229) */
-            TERM_FONT = "termFont", HANGUL_FONT = "hangulFont";
+            /** 터미널 글꼴 "openmono"·"d2coding"·"mono"(시스템 고정폭)·"file"(filesDir/font.ttf) (#229) */
+            TERM_FONT = "termFont";
     /**
      * 모니터를 꽂을 때마다 기준 화면을 모니터로 거는지 "on"/"off" (#242, 기본 켬, ADR-0025). ITEMS 의 선택 항목.
      * 페어링·상태는 설정의 연결과 권한과 MCP 로, 모니터가 아니면 폰 머리줄이 알린다 (#303). 페어링 여부·포트는 기기 것이라 이 저장소가 아니라 {@code pocketop-pacesetter} 에 둔다 (내보내지 않는다)
      */
     public static final String PACESETTER = "pacesetter";
-    /**
-     * 모니터에서도 알림 받기 "on"/"off" (#19, 기본 켬, 결정 41): 켜면 기다리는 요청이 모니터 모달로, 잠깐 알림이 모니터 구석에도 뜬다.
-     * 끄면 폰에만 뜬다. ITEMS 의 선택 항목
-     */
-    public static final String MONITOR_NOTICES = "monitorNotices";
-    /**
-     * 게스트 데스크탑이 키를 푸는 키보드 배열 (#30, 결정 73·91): "auto"(기본, 안드로이드의 물리 키보드 배열을 따름. 읽지 못하는 폰에서는
-     * 미국 배열)나 {@code input.KeyboardLayout} 의 값. 고른 값이 늘 먼저다. ITEMS 의 선택 항목
-     */
-    public static final String KEYBOARD_LAYOUT = "keyboardLayout";
     /**
      * 모니터 주사율: 정수 Hz 글 "60"·"120"·"144" 또는 커스텀({@value #MONITOR_HZ_MIN}~{@value #MONITOR_HZ_MAX} 정수) (#270·#389, 기본 120,
      * ADR-0030 개정). 60 이 아니면 모니터를 꽂는 순간 연결 순간 경주로 그 주사율의 모드를 건다 (셸 uid 의 상주, 무선 디버깅이 켜져 있어야
@@ -86,8 +76,8 @@ public final class PocketopSettings {
     /** 앱 글과 게스트 {@code LANG} 의 언어 "auto"(기기 따라)·"en"·"ko", 폰 화면 배경색 ({@code ui.Palette#pocketop}) (#15) */
     public static final String LANGUAGE = "language", PHONE_COLOR = "phoneColor";
     /**
-     * 무선 디버깅 쓰기 "on"/"off" (#18, 결정 50·69, 기본 켬). 끄면 Pocketop 이 이 폰의 무선 디버깅에 붙지 않고 켜 달라고도 하지 않는다.
-     * 폰의 무선 디버깅 스위치({@code pacesetter.WirelessDebugging})와는 다른 것이다: 그것은 다른 컴퓨터도 쓴다
+     * 무선 디버깅 "on"/"off" (#18, 결정 50·69, 기본 켬). 0.5.5 부터 설정의 스위치 하나가 이 값과 폰의 무선 디버깅
+     * ({@code pacesetter.WirelessDebugging}, {@code adb_wifi_enabled})을 함께 켜고 끈다. 끄면 Pocketop 이 붙지 않고 켜 달라고도 하지 않는다
      */
     public static final String WIRELESS_USE = "wirelessDebugging";
     /** 자동 시작 "on"/"off": 폰을 켜거나 Pocketop 을 업데이트한 뒤, 그리고 Pocketop 이 꺼진 채 남았을 때 세션을 스스로 띄운다 (#28, #65, 기본 켬). 끄면 Pocketop 을 열 때만 돈다 */
@@ -97,11 +87,6 @@ public final class PocketopSettings {
      * 명령 {@code developer_on} 만 바꾼다
      */
     public static final String DEVELOPER = "developer";
-    /**
-     * 서버의 에이전트가 Pocketop 쓰기 (참·거짓, #210, 기본 끔). 개발자 옵션 안의 스위치이고 그것이 꺼져 있으면 꺼진 것이다 ({@link #serverAgents}).
-     * ITEMS 에 없다: 켜기는 명령 {@code server_agents_on} 만 (본인 확인과 경고). 개발자 옵션을 끄면 이것도 끈다
-     */
-    public static final String SERVER_AGENTS = "serverAgents";
     /**
      * 크래시 자동 보고에 동의했다 (참·거짓, #23, 기본 끔). ITEMS 에 없다: 폰 밖으로 보내는 동의라 사람이 화면(설정, 설치 가이드)에서만 켠다.
      * {@code settings_set} 과 설정 가져오기는 바꾸지 못한다 (ADR-0056)
@@ -114,8 +99,6 @@ public final class PocketopSettings {
      * 디버그 명령 {@code gui "shellinput on|off"} 도 이 값을 바꾼다
      */
     public static final String SHELL_INPUT = "shellInput";
-    /** 확장의 요청 받기 "on"/"off" (#70, ADR-0048, 기본 켬): 끄면 확장이 폰 모달·알림·공유 시트를 부탁해도 받지 않는다 */
-    public static final String EXTENSION_ASKS = "extensionAsks";
     /** 요청을 받지 않기로 한 확장의 id 들, 빈칸으로 이어서. ITEMS 에 없다: 확장의 모달에서 막고 설정 화면에서 푼다 */
     public static final String EXTENSIONS_BLOCKED = "extensionsBlocked";
     /** 알림을 끈 확장의 id 들. 꼴은 {@link #EXTENSIONS_BLOCKED} 와 같다. ITEMS 에 없다: 확장의 알림에서 끄고 설정 화면에서 켠다 */
@@ -243,15 +226,12 @@ public final class PocketopSettings {
             new Slider(MOUSE_SPEED, R.string.setting_mouse_speed, 0.3f, 4.0f, 0.1f, 1.6f, false, "×"),
             new Choice(TERM_FONT, R.string.setting_term_font, new String[]{"openmono", "d2coding", "mono", "file"},
                     new Object[]{"OpenMono Nerd", "D2Coding", R.string.setting_font_mono, R.string.setting_font_file}, "openmono"),
-            new Choice(HANGUL_FONT, R.string.setting_hangul_font, new String[]{"pretendard", "d2coding", "system"},
-                    new Object[]{"Pretendard", "D2Coding", R.string.setting_font_system}, "pretendard"),
             new Choice(CURSOR_SHAPE, R.string.setting_cursor_shape, new String[]{"block", "bar", "underline"}, new Object[]{R.string.setting_cursor_block, R.string.setting_cursor_bar, R.string.setting_cursor_underline}, "block"),
             new Choice(CURSOR_BLINK, R.string.setting_cursor_blink, new String[]{"off", "on"}, new Object[]{R.string.setting_blink_off, R.string.setting_blink_on}, "off"),
             new Choice(HANGUL_TOGGLE, R.string.setting_hangul_toggle, new String[]{"auto", "ctrl-space", "shift-space", "lang-key", "off"},
                     new Object[]{R.string.setting_toggle_auto, "Ctrl+Space", "Shift+Space", R.string.setting_toggle_lang_key, R.string.setting_off}, "auto"),
             new Choice(KEEP_AWAKE, R.string.setting_keep_awake, new String[]{"on", "off"}, new Object[]{R.string.setting_on, R.string.setting_off}, "on"),
             new Choice(PACESETTER, R.string.setting_pacesetter, new String[]{"on", "off"}, new Object[]{R.string.setting_on, R.string.setting_off}, "on"),
-            new Choice(MONITOR_NOTICES, R.string.setting_monitor_notices, new String[]{"on", "off"}, new Object[]{R.string.setting_on, R.string.setting_off}, "on"),
             new Choice(MONITOR_HZ, R.string.setting_monitor_hz, new String[]{"60", "120", "144"},
                     new Object[]{R.string.setting_hz_60, "120Hz", "144Hz"}, "120", MONITOR_HZ_MIN, MONITOR_HZ_MAX),
             new Choice(CAMERA_FACING, R.string.setting_camera, new String[]{"front", "back", "off"},
@@ -265,25 +245,12 @@ public final class PocketopSettings {
                             R.string.settings_color_forest, R.string.settings_color_plum}, "navy"),
             new Choice(LANGUAGE, R.string.settings_language, new String[]{"auto", "en", "ko"},
                     new Object[]{R.string.settings_language_auto, Locale.ENGLISH.getDisplayLanguage(Locale.ENGLISH), Locale.KOREAN.getDisplayLanguage(Locale.KOREAN)}, "auto"),
-            keyboardLayouts(),
             new Choice(SHELL_INPUT, R.string.setting_shell_input, new String[]{"on", "off"}, new Object[]{R.string.setting_on, R.string.setting_off}, "off"),
             new Choice(WIRELESS_USE, R.string.setting_wireless_use, new String[]{"on", "off"}, new Object[]{R.string.setting_on, R.string.setting_off}, "on"),
             new Choice(AUTO_START, R.string.setting_auto_start, new String[]{"on", "off"}, new Object[]{R.string.setting_on, R.string.setting_off}, "on"),
             new Choice(UPDATE_CHANNEL, R.string.settings_channel, new String[]{"stable", "dev"},
-                    new Object[]{R.string.settings_channel_stable, R.string.settings_channel_dev}, "stable"),
-            new Choice(EXTENSION_ASKS, R.string.setting_extension_asks, new String[]{"on", "off"}, new Object[]{R.string.setting_on, R.string.setting_off}, "on")
+                    new Object[]{R.string.settings_channel_stable, R.string.settings_channel_dev}, "stable")
     );
-
-    /** {@link #KEYBOARD_LAYOUT} 의 고를 값: 따름 + 배열 표의 차례 그대로 */
-    private static Choice keyboardLayouts() {
-        io.github.gjaku1031.pocketop.input.KeyboardLayout[] all = io.github.gjaku1031.pocketop.input.KeyboardLayout.values();
-        String[] values = new String[all.length + 1];
-        Object[] labels = new Object[all.length + 1];
-        values[0] = io.github.gjaku1031.pocketop.input.KeyboardLayout.AUTO;
-        labels[0] = R.string.keyboard_layout_auto;
-        for (int n = 0; n < all.length; n++) { values[n + 1] = all[n].id; labels[n + 1] = all[n].label; }
-        return new Choice(KEYBOARD_LAYOUT, R.string.setting_keyboard_layout, values, labels, values[0]);
-    }
 
     /** 저장된 언어. 우분투 프로세스에서도 부르므로 저장소를 고치는 생성자를 거치지 않는다 */
     public static String language(Context c) { return c.getSharedPreferences("pocketop", Context.MODE_PRIVATE).getString(LANGUAGE, "auto"); }
@@ -309,8 +276,6 @@ public final class PocketopSettings {
     /** 화면에서 사람이 답했다. 저장한 뒤 {@link SettingEffects#changed} 를 부르는 것은 부른 쪽의 몫이다 */
     public static void setCrashReports(Context c, boolean on) { c.getSharedPreferences("pocketop", Context.MODE_PRIVATE).edit().putBoolean(CRASH_REPORTS, on).apply(); }
 
-    /** {@link #EXTENSION_ASKS}. 아무 스레드에서 */
-    public static boolean extensionAsks(Context c) { return switchedOn(c, EXTENSION_ASKS); }
 
     /** {@link #EXTENSIONS_BLOCKED}. 아무 스레드에서 */
     public static Set<String> extensionsBlocked(Context c) { return extensions(c, EXTENSIONS_BLOCKED); }
@@ -572,7 +537,8 @@ public final class PocketopSettings {
     public void setWidgets(WidgetLayout v) { p.edit().putString(WIDGETS, v.save()).apply(); }
 
     public boolean developer() { return p.getBoolean(DEVELOPER, false); }
-    public boolean serverAgents() { return developer() && p.getBoolean(SERVER_AGENTS, false); }
+    /** 서버의 에이전트가 Pocketop 을 쓴다 (#210): 개발자 옵션과 같다 (0.5.5 에서 따로 된 스위치를 합쳤다) */
+    public boolean serverAgents() { return developer(); }
 
     /** 저장된 적이 있는지 (기본값과 구별: 예전 판에서 올라온 값 옮기기) */
     public boolean has(String key) { return p.contains(key); }

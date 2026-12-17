@@ -57,7 +57,8 @@ public final class AndroidReport {
         s.add(Report.Section.facts(Texts.get(R.string.report_monitor), monitor));
         s.add(Report.Section.facts(Texts.get(R.string.report_settings), Report.settings(app.getSharedPreferences("pocketop", Context.MODE_PRIVATE).getAll())));
         s.add(Report.Section.facts(Texts.get(R.string.report_extensions), extensions));
-        s.add(new Report.Section(Texts.get(R.string.report_app_log), logcat(LogPick::app, "-T", stamp(System.currentTimeMillis() - RECENT_MS))));
+        List<String> kept = keptLog(files);
+        s.add(new Report.Section(Texts.get(R.string.report_app_log), kept.isEmpty() ? logcat(LogPick::app, "-T", stamp(System.currentTimeMillis() - RECENT_MS)) : kept));
         List<String> stream = new ArrayList<>();
         for (File f : AndroidStreamEngine.recentLogs(files)) stream.addAll(GuestLogs.tail(f, STREAM_TAIL_BYTES, LogPick::stream));
         s.add(new Report.Section(Texts.get(R.string.report_stream_log), stream));
@@ -65,8 +66,6 @@ public final class AndroidReport {
         s.add(new Report.Section(Texts.get(R.string.report_desktop_log), GuestLogs.desktop(files)));
         s.add(new Report.Section(Texts.get(R.string.report_compositor_log), GuestLogs.compositor(files)));
         s.add(new Report.Section(Texts.get(R.string.report_extension_log), GuestLogs.scripts(home, ext)));
-        List<String> deep = DeepDiagnosis.of(app).collected();
-        if (!deep.isEmpty()) s.add(new Report.Section(Texts.get(R.string.report_deep), deep));
         // 판 번호는 여섯 자리라 그냥 적으면 페어링 코드로 보고 지운다
         String head = "Pocketop " + BuildConfig.VERSION_NAME + " (build-" + BuildConfig.VERSION_CODE + ", " + BuildConfig.BUILD_TYPE + ")\n" + Capabilities.of(app).report();
         return Report.of(head, s, redactor(app));
@@ -79,6 +78,43 @@ public final class AndroidReport {
 
     /** logcat 이 받는 시각 */
     static String stamp(long at) { return new SimpleDateFormat("MM-dd HH:mm:ss.SSS", Locale.US).format(new Date(at)); }
+
+    // ================= 늘 쓰는 앱 로그 (#191) =================
+    /** files/log 의 app.log 에 2.5MB 씩 넷, 10MB 쯤을 돌려 가며 쓴다. 폰 밖으로는 문제 보고를 지나서만 나간다 */
+    static final String LOG_DIR = "log", LOG_FILE = "app.log";
+    /** 보고에 담는 앞 파일과 지금 파일의 끝 */
+    private static final int KEPT_BEFORE_BYTES = 1 << 20, KEPT_NOW_BYTES = 2 << 20;
+
+    /** 프로세스가 뜰 때 한 번. 앞 프로세스의 logcat 이 아직 쓰고 있으면 둔다 */
+    public static void keepLog(Context c) {
+        File dir = new File(c.getApplicationContext().getFilesDir(), LOG_DIR), pid = new File(dir, "logcat.pid");
+        if (!dir.isDirectory() && !dir.mkdirs()) { Log.w(TAG, "로그 폴더를 만들지 못함"); return; }
+        if (writing(pid)) return;
+        try {
+            // -T 1: 버퍼에 남은 앞의 줄을 다시 쓰지 않는다. 셸이 제 번호를 적고 logcat 이 된다
+            new ProcessBuilder("sh", "-c", "echo $$ > \"$0\"; exec logcat -v threadtime -T 1 -f \"$1\" -r 2500 -n 3", pid.getPath(), new File(dir, LOG_FILE).getPath())
+                    .redirectErrorStream(true).redirectOutput(new File("/dev/null")).start();
+        } catch (IOException e) {
+            Log.w(TAG, "앱 로그를 파일로 쓰지 못함", e);
+        }
+    }
+
+    private static boolean writing(File pid) {
+        try {
+            String n = new String(java.nio.file.Files.readAllBytes(pid.toPath()), StandardCharsets.UTF_8).trim();
+            return n.matches("\\d+") && new String(java.nio.file.Files.readAllBytes(new File("/proc/" + n + "/cmdline").toPath()), StandardCharsets.UTF_8).startsWith("logcat");
+        } catch (IOException e) {
+            return false;
+        }
+    }
+
+    /** 파일로 쓴 앱 로그의 끝. 아직 없으면 빈 목록 */
+    static List<String> keptLog(File files) {
+        File dir = new File(files, LOG_DIR);
+        List<String> out = new ArrayList<>(GuestLogs.tail(new File(dir, LOG_FILE + ".1"), KEPT_BEFORE_BYTES, LogPick::app));
+        out.addAll(GuestLogs.tail(new File(dir, LOG_FILE), KEPT_NOW_BYTES, LogPick::app));
+        return out;
+    }
 
     /** 이 앱의 logcat (다른 uid 의 줄은 앱에 오지 않는다) */
     static List<String> logcat(Predicate<String> pick, String... more) {
@@ -107,7 +143,7 @@ public final class AndroidReport {
         return out;
     }
 
-    /** 이 폰이 아는 이름으로 거르는 것. 문제 보고, 깊은 진단, 크래시 보고가 모두 이것을 쓴다 */
+    /** 이 폰이 아는 이름으로 거르는 것. 문제 보고와 크래시 보고가 이것을 쓴다 */
     static Redactor redactor(Context app) { return KnownNames.redactor(AndroidNames.sources(app), KnownNames.WAIT_MS); }
 
     // ================= 파일로 =================

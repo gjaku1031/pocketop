@@ -100,9 +100,8 @@ public class PocketopService extends Service {
         io.github.gjaku1031.pocketop.pacesetter.AndroidWirelessReturn.of(app).start();
         // MCP 서버 (#302): 게스트의 Claude Code 가 /run/pocketop/mcp.sock 으로 붙는다. 화면이 없어도 세션이 사는 동안 듣는다
         PocketopMcp.get(app).start();
-        // 깊은 진단 (#29): 앞 프로세스가 켜 두고 죽었으면 남은 시간만큼 잇는다
-        io.github.gjaku1031.pocketop.report.DeepDiagnosis.of(app).follow(() -> io.github.gjaku1031.pocketop.pacesetter.MonitorFeed.of(app).monitor().describe()
-                + " | " + io.github.gjaku1031.pocketop.pacesetter.ActualRefreshFeed.of(app).describe() + " | " + Session.get(app).moonlight().debug("frames"));
+        // 앱 로그는 늘 파일로 돌려 가며 쓴다 (#191): 문제 보고가 지난 일을 담는다
+        io.github.gjaku1031.pocketop.report.AndroidReport.keepLog(app);
         // 앞 프로세스가 하다 죽은 일을 차례로 잇는다 (#127). 우분투 일이 먼저다: 확장을 되돌리려면 우분투와 dpkg 가 성해야 한다.
         // 우분투 일이 이어졌으면 확장 일(#34)은 여기서 물러나고 우분투 일이 끝날 때 한다 (GuestInstall.Programs.workDone)
         // 그다음에 확장의 서비스를 띄운다 (#36): 되돌린 뒤라야 어느 판의 것을 띄울지 안다

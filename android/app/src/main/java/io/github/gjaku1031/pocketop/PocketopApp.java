@@ -75,18 +75,19 @@ public class PocketopApp extends Application {
                 if (settings().developer()) return;
                 io.github.gjaku1031.pocketop.notice.AndroidNotices.of(PocketopApp.this).skip.set(false);
                 DebugFiles.clear(PocketopApp.this);
-                io.github.gjaku1031.pocketop.extension.MarketDesk m;
-                synchronized (PocketopApp.this) { m = market; }
-                if (m != null) m.forgetAdded();   // 아직 만들지 않았으면 더한 것도 없다
             }
-            @Override public void serverAgents() { PocketopMcp.get(PocketopApp.this).serverAgentsChanged(); }
             @Override public void gameStreaming() { Session s = Session.ifMade(); if (s != null) s.gameStreamingChanged(); }
             @Override public void clipHistory() { turnClipHistory(); }
             @Override public void crashReports() { io.github.gjaku1031.pocketop.report.AndroidCrash.of(PocketopApp.this).changed(); }
             @Override public void updateChannel() { io.github.gjaku1031.pocketop.update.Updater.get(PocketopApp.this).channelChanged(); }
             @Override public void shellInput() { io.github.gjaku1031.pocketop.shellinput.ShellInput.of(PocketopApp.this).switched(); }
-            // 무선 디버깅 쓰기 (#18): 붙은 것을 치우거나 다시 붙는다. 되풀이로 붙는 다른 일(메모리 정리 등)은 붙을 때마다 값을 읽는다
+            // 무선 디버깅 (#18): 폰의 무선 디버깅도 같이 켜고 끈 뒤, 붙은 것을 치우거나 다시 붙는다. 되풀이로 붙는 다른 일(메모리 정리 등)은
+            // 붙을 때마다 값을 읽는다. 켜지 못하면(권한 없음 등) 켜 달라고 알린다
             @Override public void wirelessUse() {
+                boolean use = io.github.gjaku1031.pocketop.settings.PocketopSettings.wirelessUse(PocketopApp.this);
+                io.github.gjaku1031.pocketop.pacesetter.WirelessDebugging.Failure why = io.github.gjaku1031.pocketop.pacesetter.WirelessDebugging.set(PocketopApp.this, use);
+                android.util.Log.i("Pocketop", "무선 디버깅 스위치 → " + (use ? "켬" : "끔") + (why == null ? "" : " (폰의 스위치는 바꾸지 못함: " + why + ")"));
+                if (use && why != null) PocketopApp.this.pacesetter().remindWireless();
                 PocketopApp.this.pacesetter().useChanged();
                 io.github.gjaku1031.pocketop.connectrace.ConnectRace.of(PocketopApp.this).useChanged();
                 io.github.gjaku1031.pocketop.shellinput.ShellInput.of(PocketopApp.this).useChanged();

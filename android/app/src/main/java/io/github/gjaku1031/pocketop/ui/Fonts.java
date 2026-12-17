@@ -17,32 +17,14 @@ public final class Fonts {
     private static final String DIR = "fonts/";
     private static final String TERM_PREFIX = "OpenMonoNerd-", UI_PREFIX = "Pretendard-";
     /**
-     * 터미널 주 글꼴 뒤에 차례로 붙는 기호 글꼴. 그다음 한글 글꼴({@link Hangul}), 그다음 시스템(이모지 등).
+     * 터미널 주 글꼴 뒤에 차례로 붙는 기호 글꼴. 그다음 한글 글꼴({@link #HANGUL}), 그다음 시스템(이모지 등).
      * Claude Code 기호(⏵ ⏺ ⎿ ✻ 등)는 폰 기본 폰트에 없거나 컬러 이모지뿐이라 기호 폰트를 먼저 두고,
      * 한글은 앱에 든 Pretendard 로 그린다 (폰 글꼴 설정과 무관하게 같은 모양, #222). 2칸에 맞추는 것은 GhosttyView.
      */
     private static final String[] TERM_SYMBOLS = {"NotoSansSymbols2-Regular.ttf", "NotoSansSymbols-Regular.ttf"};
 
-    /** 터미널 한글 글꼴 (#222). SYSTEM 은 대체 글꼴을 두지 않고 폰 시스템 글꼴로 */
-    public enum Hangul {
-        D2CODING("D2Coding-Regular.ttf"), PRETENDARD("Pretendard-Regular.otf"), SYSTEM(null);
-        final String file;
-        Hangul(String file) { this.file = file; }
-
-        /** 이름(대소문자 무시)으로. 모르면 null */
-        public static Hangul of(String name) {
-            for (Hangul h : values()) if (h.name().equalsIgnoreCase(name)) return h;
-            return null;
-        }
-    }
-
-    /** 기본 Pretendard (#222, 사용자가 모니터 캡처 비교로 고름): D2Coding 보다 획이 둥글어 맥 Apple SD Gothic Neo 에 가깝다 */
-    private static volatile Hangul hangul = Hangul.PRETENDARD;
-
-    public static Hangul hangul() { return hangul; }
-
-    /** 다음에 만드는 터미널 Typeface 부터 이 한글 글꼴 */
-    public static void setHangul(Hangul h) { hangul = h; }
+    /** 터미널 한글 글꼴: 늘 Pretendard (#222, 사용자가 모니터 캡처 비교로 고름. 0.5.5 에서 설정을 뺐다) */
+    private static final String HANGUL = "Pretendard-Regular.otf";
 
     /** 터미널 글꼴 스타일 (OpenMonoNerd-{file}.ttf) */
     public enum TermStyle {
@@ -140,7 +122,7 @@ public final class Fonts {
             return null;
         }
         java.util.List<String> fallbacks = new java.util.ArrayList<>(java.util.Arrays.asList(TERM_SYMBOLS));
-        if (hangul.file != null) fallbacks.add(hangul.file);
+        fallbacks.add(HANGUL);
         for (String fb : fallbacks) {
             Font.Builder f = asset(fb);
             if (f == null) continue;

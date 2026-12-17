@@ -32,3 +32,7 @@
 ## 결과
 - 확장 규격 3.3 의 `permissions.mcp` 에 값 `servers` 가 생긴다 (공식만, 앱 0.5.4 부터).
 - 시험: `McpAuthTest`, `McpServerTest`, `DeveloperCommandsTest`, `AgainTest`, `SettingsPageTest`, `tools/rootfs/ssh-ext-test.py` 의 `PhoneMcp`.
+
+## 0.5.5 개정
+
+따로 된 스위치 '서버의 에이전트가 Pocketop 쓰기'와 명령 `server_agents_on`/`server_agents_off` 를 뺐다. 개발자 옵션을 켜면 서버의 에이전트도 쓴다: `developer_on` 이 폰 모달에 같은 경고를 보이고 본인 확인을 받는다. 개발자 옵션은 원래 `settings_set`, 설정 가져오기로 켜지 못한다.

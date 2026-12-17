@@ -193,30 +193,6 @@ public final class AndroidCrash {
         return AndroidReport.logcat(l -> pick.test(l) && LogPick.between(LogPick.time(l), from, to), more);
     }
 
-    // ================= 화면 =================
-    /** 보낸 보고(새것이 앞)와 아직 보내지 못한 수를 읽어 메인 스레드에서 건넨다 */
-    public void mine(BiConsumer<List<SentCrash>, Integer> done) {
-        // 읽기만 한다: 일꾼에 맡기면 서버가 답하지 않는 동안 화면이 빈다
-        new Thread(() -> {
-            CrashSender.Mine m = sender().mine();
-            main.post(() -> done.accept(m.sent(), m.waiting()));
-        }, "pocketop-crash-list").start();
-    }
-
-    /** 서버에서 지우고, 됐는지를 메인 스레드에서 건넨다 */
-    public void delete(String id, Consumer<Boolean> done) {
-        worker.execute(() -> {
-            boolean gone = false;
-            try {
-                gone = sender().delete(id);
-            } catch (IOException | RuntimeException e) {
-                Log.w(AndroidReport.TAG, "보낸 크래시 보고를 지우지 못함", e);
-            }
-            boolean ok = gone;
-            main.post(() -> done.accept(ok));
-        });
-    }
-
     // ================= 디버그 =================
     /**
      * {@code gui "crash …"} (docs/DEBUGGING.md): {@code java}·{@code native} 는 앱을 죽인다. {@code server} 는 debug 종류에서만, 이 기계 안의 주소만 받는다:

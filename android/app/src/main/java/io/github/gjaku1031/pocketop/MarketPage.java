@@ -10,7 +10,6 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
-import io.github.gjaku1031.pocketop.catalog.Repository;
 import io.github.gjaku1031.pocketop.extension.ExtensionSettings;
 import io.github.gjaku1031.pocketop.extension.Extensions;
 import io.github.gjaku1031.pocketop.extension.Market;
@@ -113,14 +112,6 @@ final class MarketPage {
         asked = old.asked;
         purge = old.purge;
         keep = old.keep;
-    }
-
-    /** 연 다음에: 개발자 옵션에서 넣은 주소의 저장소를 커뮤니티 칸에 더하고 그 칸을 보인다 (결정 92). 다른 일을 하는 중이라 못 하면 false */
-    boolean add(Repository from) {
-        tab = Market.Tab.COMMUNITY;
-        boolean begun = desk.add(from);
-        show(desk.state(), settings);
-        return begun;
     }
 
     /** 연 다음에: 파일 창에서 고른 꾸러미를 깐다 (이 저장소 #171). 끝나면 보일 칸으로 간다. 다른 일을 하는 중이라 못 하면 false */

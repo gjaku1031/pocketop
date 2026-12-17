@@ -321,7 +321,7 @@ public class PocketopActivity extends Activity implements Session.Ui, MouseContr
         PocketopService.opened(this);
         WatchdogJob.schedule(this);   // 감시 작업: 이미 있으면 그대로 (#65)
         getSystemService(android.hardware.input.InputManager.class).registerInputDeviceListener(inputDevices, main);
-        keyboardLayouts = new KeyboardLayoutWatch(this, settings, gui::keyboardLayout);
+        keyboardLayouts = new KeyboardLayoutWatch(this, gui::keyboardLayout);
         keyboardLayouts.start();
         monitor.monitor().listen(monitorObserver);
         show.seen(monitor.monitor());
@@ -509,8 +509,6 @@ public class PocketopActivity extends Activity implements Session.Ui, MouseContr
      * 설정의 터미널 글꼴 (#229). 못 읽으면 내장 OpenMono Nerd (opencode 가 권하는 글꼴). 내장 글꼴만 굵게·기울임 글꼴이 따로 있다 (customFont = false).
      */
     Typeface loadTypeface() {
-        Fonts.Hangul h = Fonts.Hangul.of(settings.getString(PocketopSettings.HANGUL_FONT));
-        if (h != null) Fonts.setHangul(h);
         String f = settings.getString(PocketopSettings.TERM_FONT);
         io.github.gjaku1031.pocketop.ui.FontChoice choice = io.github.gjaku1031.pocketop.ui.FontChoice.of(f);   // 아이콘 글꼴은 여기와 무관 (iconTypeface, #462)
         Typeface t = null;
@@ -652,13 +650,10 @@ public class PocketopActivity extends Activity implements Session.Ui, MouseContr
             }
             reloadFonts();
         }
-        @Override public void hangulFont() { reloadFonts(); }
         @Override public void look() { applyLook(true); }
         @Override public void hangulToggle() { applyHangulToggle(); }
         @Override public void pocketopLook() { dress(); }
-        @Override public void monitorNotices() { if (presentation != null) presentation.modal.settingChanged(); }
         @Override public void search() { readSearchKey(); }
-        @Override public void keyboardLayout() { keyboardLayouts.look(KeyboardLayoutWatch.Why.SETTING); }
         @Override public void language() {
             pocketop.relabel();
             phoneTerminal.relabel();
@@ -668,7 +663,7 @@ public class PocketopActivity extends Activity implements Session.Ui, MouseContr
 
     @Override public void guiBeforeClick() { guiText.flush(); desktopText.clicked(); }
 
-    /** font 디버그 명령 (#222): thicken &lt;px&gt; | hangul d2coding|pretendard|system | (빈 값이면 지금 값) */
+    /** font 디버그 명령 (#222): thicken &lt;px&gt; | (빈 값이면 지금 값) */
     @NotShown("디버그 인텐트의 답")
     String fontDebug(String c) {
         String[] a = c.trim().split("\\s+");
@@ -678,17 +673,10 @@ public class PocketopActivity extends Activity implements Session.Ui, MouseContr
                 thicken = Float.parseFloat(a[1]);
                 applyToLocal(b -> { if (b instanceof GhosttyBackend) ((GhosttyBackend) b).setThicken(thicken); });
                 break;
-            case "hangul": {
-                Fonts.Hangul h = a.length < 2 ? null : Fonts.Hangul.of(a[1]);
-                if (h == null) return "쓰는 법: hangul d2coding|pretendard|system";
-                settings.setString(PocketopSettings.HANGUL_FONT, h.name().toLowerCase(java.util.Locale.ROOT));   // 설정 값과 같은 꼴 (#229)
-                reloadFonts();
-                break;
-            }
             case "": break;
-            default: return "모르는 명령: " + a[0] + " (thicken·hangul)";
+            default: return "모르는 명령: " + a[0] + " (thicken)";
         }
-        return "hangul " + Fonts.hangul().name().toLowerCase(java.util.Locale.ROOT) + " · thicken " + thicken;
+        return "thicken " + thicken;
     }
 
     /** 디버그 명령 {@code web} (#355): 게스트 브라우저에 열기 ({@link io.github.gjaku1031.pocketop.web.BrowserOpen#debug}) */

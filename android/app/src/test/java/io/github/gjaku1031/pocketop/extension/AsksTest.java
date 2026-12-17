@@ -30,9 +30,8 @@ class AsksTest {
         final TreeSet<String> blocked = new TreeSet<>(), muted = new TreeSet<>();
         final List<ExtensionAlerts.Alert> alerts = new ArrayList<>();
         final List<String> toasts = new ArrayList<>(), shared = new ArrayList<>();
-        boolean on = true, shares = true;
+        boolean shares = true;
         @Override public String name(String id) { return names.get(id); }
-        @Override public boolean on() { return on; }
         @Override public boolean blocked(String id) { return blocked.contains(id); }
         @Override public void block(String id) { blocked.add(id); }
         @Override public java.util.Set<String> muted() { return muted; }
@@ -201,7 +200,6 @@ class AsksTest {
         for (Object bad : List.of(new org.json.JSONArray(), new org.json.JSONArray(List.of("/bin/sh")), new org.json.JSONArray(List.of("A")), "pocketop-ssh"))
             assertEquals(Asks.BAD, code(A, json("do", "notify", "open", bad, "text", "x")), bad.toString());
         assertEquals(Asks.BAD, code(A, json("do", "notify", "agent", "gpt", "text", "x")));
-        phone.on = false;   // 사람에게 가는 것이 없다
         assertEquals(Asks.DONE, code(A, json("do", "clear", "tag", "dev w1:p2")));
         assertEquals(Asks.BAD, code(A, json("do", "clear", "tag", "")));
         assertEquals(List.of("example.a/dev w1:p2"), phone.cleared, "부른 확장의 것만");
@@ -352,7 +350,6 @@ class AsksTest {
     }
 
     @Test void 요청을_막아도_설정값은_쓴다() throws Exception {
-        phone.on = false;
         phone.blocked.add("example.a");
         assertEquals(Asks.DONE, code(A, json("do", "get", "setting", "size")));
         assertEquals(Asks.DONE, code(A, json("do", "set", "setting", "size", "value", "4")));
@@ -374,11 +371,6 @@ class AsksTest {
         assertEquals(List.of("example.a", "example.b"), List.copyOf(phone.blocked));
     }
 
-    @Test void 설정에서_끄면_모두_받지_않는다() throws Exception {
-        phone.on = false;
-        assertEquals(Asks.REFUSED, code(A, SECRET));
-        assertEquals(Asks.REFUSED, code(A, json("do", "notify", "text", "x")));
-    }
 
     // ================= 쏟아내기 =================
     @Test void 확장의_모달은_한_번에_하나() throws Exception {

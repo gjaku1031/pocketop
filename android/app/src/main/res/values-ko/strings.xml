@@ -554,8 +554,6 @@
     <string name="setting_term_font">터미널 글꼴</string>
     <string name="setting_font_mono">시스템 고정폭</string>
     <string name="setting_font_file">고른 파일</string>
-    <string name="setting_hangul_font">터미널 한글 글꼴</string>
-    <string name="setting_font_system">폰 시스템</string>
     <string name="setting_cursor_shape">터미널 커서 모양</string>
     <string name="setting_cursor_block">블록</string>
     <string name="setting_cursor_bar">막대</string>
@@ -568,11 +566,10 @@
     <string name="setting_toggle_lang_key">한/영 키만</string>
     <string name="setting_on">켬</string>
     <string name="setting_off">끔</string>
-    <string name="setting_wireless_use">무선 디버깅 쓰기</string>
+    <string name="setting_wireless_use">무선 디버깅</string>
     <string name="setting_auto_start">자동 시작</string>
     <string name="setting_keep_awake">화면 꺼져도 세션 유지</string>
     <string name="setting_pacesetter">모니터를 기준 화면으로 (무선 디버깅)</string>
-    <string name="setting_monitor_notices">모니터에서도 알림 받기</string>
     <string name="setting_monitor_hz">모니터 주사율 (60이 아니면 연결 순간에 걸기, 무선 디버깅 필요, 다음 연결부터)</string>
     <string name="setting_hz_60">60Hz (경주 끔)</string>
     <string name="setting_camera">웹캠 카메라 (사용 중에도 바로 변경, 다른 렌즈·USB는 폰 타일에서)</string>
@@ -975,7 +972,6 @@
     <string name="settings_text_size">글자 크기</string>
     <string name="settings_term_theme">색 테마</string>
     <string name="settings_term_font">글꼴</string>
-    <string name="settings_hangul_font">한글 글꼴</string>
     <string name="settings_cursor_shape">커서 모양</string>
     <string name="settings_cursor_blink">커서 깜박임</string>
     <string name="settings_theme_file">색 테마 파일 가져오기</string>
@@ -1000,18 +996,13 @@
     <string name="settings_token_days">설정됨 · %1$d일 남음</string>
     <string name="settings_token_again">다시 넣기</string>
     <string name="settings_token_clear">지우기</string>
-    <string name="settings_export">로그 내보내기</string>
-    <string name="settings_export_sub">문제 보고와 같은 내용을 다운로드/Pocketop에 저장</string>
     <string name="settings_licenses">라이선스와 고지</string>
     <string name="settings_developer">개발자 옵션</string>
-    <string name="settings_developer_sub">개발·시험용 기능. 켜 두면 adb로 연결된 컴퓨터와 다른 앱이 Pocketop을 제어할 수 있음. 켤 때 본인 확인</string>
-    <string name="settings_extension_add">저장소 주소로 확장 추가</string>
-    <string name="settings_extension_add_sub">GitHub 저장소의 확장을 커뮤니티 칸에 추가. 검토되지 않은 확장이며 앱을 다시 시작하면 사라짐</string>
-    <string name="settings_extension_add_yes">찾아보기</string>
+    <string name="settings_developer_sub">개발·시험용 기능. 켜 두면 adb로 연결된 컴퓨터와 다른 앱, 서버 연결 확장으로 연결한 서버의 에이전트가 Pocketop을 제어할 수 있음. 켤 때 경고와 본인 확인</string>
     <string name="settings_skip">생체 확인 건너뛰기</string>
     <string name="settings_skip_sub">시험용 빌드 전용. 앱을 다시 시작하면 꺼짐</string>
-    <string name="settings_wireless_use_on">데스크톱 앱 종료 방지, 고주사율·기준 화면에 필요. 폰을 다시 시작하면 자동으로 다시 켬</string>
-    <string name="settings_wireless_use_off">연결하지 않고 켜기 알림도 없음. 데스크톱 앱이 종료될 수 있고 모니터는 기본 주사율. 폰 터미널과 게임 스트리밍은 그대로</string>
+    <string name="settings_wireless_use_on">켜면 폰의 무선 디버깅도 켬. 데스크톱 앱 종료 방지, 고주사율·기준 화면에 필요. 폰을 다시 시작하면 자동으로 다시 켬</string>
+    <string name="settings_wireless_use_off">끄면 폰의 무선 디버깅도 끔. 데스크톱 앱이 종료될 수 있고 모니터는 기본 주사율. 폰 터미널과 게임 스트리밍은 그대로</string>
     <string name="settings_pair">페어링</string>
     <string name="settings_pair_done">페어링됨</string>
     <string name="settings_pair_lost">페어링 해제됨 — 다시 페어링 필요</string>
@@ -1021,10 +1012,6 @@
     <string name="settings_pacesetter_again">기준 화면 다시 걸기</string>
     <string name="settings_auto_start_sub">폰을 다시 시작하거나 업데이트하면 자동 실행. 끄면 앱을 열 때만</string>
     <string name="settings_keep_awake_sub">끄면 화면이 꺼진 동안 터미널 작업이 느려지거나 멈출 수 있음. 배터리 사용 감소</string>
-    <string name="settings_monitor_notices_sub">요청은 모니터 가운데, 잠깐 알림은 구석에 표시. 허용은 폰에서만. 끄면 폰에만 표시</string>
-    <string name="settings_permissions">권한 다시 확인</string>
-    <string name="settings_permissions_ok">모두 허용됨</string>
-    <string name="settings_permissions_missing">허용하지 않은 것: %1$s</string>
     <string name="settings_change">변경 ▾</string>
     <string name="settings_view_list">목록 보기</string>
     <string name="settings_on">켬</string>
@@ -1038,16 +1025,7 @@
     <string name="developer_off_title">개발자 옵션 끄기</string>
     <string name="developer_off_desc">개발자 옵션을 끈다. 그 안에서 켠 것도 꺼진다.</string>
     <string name="developer_off_done">개발자 옵션 꺼짐</string>
-    <string name="settings_server_agents">서버의 에이전트가 Pocketop 쓰기</string>
-    <string name="settings_server_agents_sub">서버 연결 확장으로 연결한 서버에서 내 계정으로 도는 에이전트(그 계정의 모든 프로그램)가 폰 제어를 포함한 모든 Pocketop 도구를 사용. 그 서버가 뚫리면 폰도 위험</string>
-    <string name="server_agents_on_title">서버의 에이전트가 Pocketop 쓰기 켜기</string>
-    <string name="server_agents_on_desc">서버 연결 확장으로 연결한 서버의 에이전트(Claude Code 등)가 Pocketop MCP의 모든 도구를 쓰게 한다. 개발자 옵션 안의 것이다. 사람이 폰에서 경고를 보고 허용해야 켜진다.</string>
-    <string name="server_agents_on_done">서버의 에이전트가 Pocketop 사용 가능. 서버 연결 확장이 연결한 서버에 이어짐</string>
-    <string name="server_agents_off_title">서버의 에이전트가 Pocketop 쓰기 끄기</string>
-    <string name="server_agents_off_desc">서버에서 온 MCP 연결을 바로 끊고 다시 받지 않는다. 서버 연결 확장이 서버에 넣은 항목을 뺀다.</string>
-    <string name="server_agents_off_done">서버의 에이전트 연결 끊음</string>
-    <string name="server_agents_developer">개발자 옵션을 먼저 켤 것</string>
-    <string name="server_agents_warn">켜면 서버 연결 확장으로 연결한 서버(‘서버 지켜보기’가 켜져 있으면 목록의 모든 서버)에서 내 계정으로 도는 모든 프로그램이 이 폰의 Pocketop을 제어할 수 있습니다: 알림, 설정, 확장 설치 요청, 폰 제어. 그 서버가 뚫리면 폰 제어도 넘어갑니다. 위험한 작업은 계속 폰에서 허용해야 합니다. 믿을 수 있는 서버만 두십시오.</string>
+    <string name="server_agents_warn">켜면 서버 연결 확장으로 연결한 서버(목록의 모든 서버)에서 내 계정으로 도는 모든 프로그램이 이 폰의 Pocketop을 제어할 수 있습니다: 알림, 설정, 확장 설치 요청, 폰 제어. 그 서버가 뚫리면 폰 제어도 넘어갑니다. 위험한 작업은 계속 폰에서 허용해야 합니다. 믿을 수 있는 서버만 두십시오.</string>
 
     <!-- 우분투 설치 (guest/): 상태, 하는 단계, 설치 로그, 실패 -->
     <string name="install_status">우분투=%1$s 버전=%2$d/%3$d 데스크톱=%4$s</string>
@@ -1340,15 +1318,10 @@
     <string name="settings_ubuntu_later">종료할 때</string>
 
     <!-- 키보드 배열 (input/KeyboardLayout, #30) -->
-    <string name="setting_keyboard_layout">키보드 배열</string>
-    <string name="settings_keyboard_layout_following">안드로이드 설정 따름 · %1$s</string>
-    <string name="settings_keyboard_layout_sub">우분투 데스크톱의 키보드 배열. 안드로이드의 물리 키보드 배열을 따르며 여기서 고른 값이 우선</string>
-    <string name="settings_keyboard_layout_sub_manual">우분투 데스크톱의 키보드 배열. 이 폰은 안드로이드의 배열을 읽을 수 없음(안드로이드 13부터). 미국·한국 배열이 아니면 여기서 선택</string>
     <string name="setting_shell_input">다른 앱을 열어도 모니터로</string>
     <string name="settings_shell_input_sub">폰에서 다른 앱을 열어도 키보드·마우스를 모니터에서 계속 사용. 키보드를 폰으로 보내려면 Ctrl+Alt+Shift+K. 폰이 잠기거나 화면이 꺼지면 폰으로</string>
     <string name="settings_shell_input_unable">지금 사용 불가: %1$s</string>
     <string name="shell_input_not_started">입력을 읽는 프로그램이 시작되지 않음 — 스위치를 껐다 켜기</string>
-    <string name="keyboard_layout_auto">안드로이드 설정 따름</string>
     <string name="keyboard_layout_us">영어 (미국) · 한국어</string>
     <string name="keyboard_layout_us_intl">영어 (미국, 국제)</string>
     <string name="keyboard_layout_gb">영어 (영국)</string>
@@ -1468,13 +1441,13 @@
 
     <!-- 문제 보고와 깊은 진단 (#29) -->
     <string name="settings_report">문제 보고</string>
-    <string name="settings_report_sub">문제를 알릴 때 쓸 내용과 깊은 진단</string>
-    <string name="report_deep_on">깊은 진단 켜짐 · %1$d분 뒤 꺼짐</string>
-    <string name="report_deep_off">깊은 진단 켜기 (10분)</string>
+    <string name="settings_report_sub">저장·공유할 보고와 크래시 자동 보고</string>
+    <string name="report_crash_on">크래시 자동 보고 켜짐</string>
+    <string name="report_crash_off">크래시 자동 보고 꺼짐</string>
     <string name="report_save">파일로 저장</string>
     <string name="report_share">공유</string>
     <string name="report_collecting">보고 내용 모으는 중…</string>
-    <string name="report_note">아래가 보고의 전부입니다. 비밀번호·주소·이름 등은 가렸고, 저장하거나 공유하기 전에는 폰 밖으로 나가지 않습니다. 문제를 다시 일으킬 수 있으면 깊은 진단을 켜고 다시 해 본 뒤 이 화면을 다시 여십시오.</string>
+    <string name="report_note">아래가 보고의 전부입니다. 비밀번호·주소·이름 등은 가렸고, 저장하거나 공유하기 전에는 폰 밖으로 나가지 않습니다. 앱 로그는 늘 폰 안에 10MB까지 남겨 두므로, 문제가 난 뒤에 이 화면을 열면 됩니다.</string>
     <string name="report_saved">보고를 다운로드/Pocketop에 저장함</string>
     <string name="report_not_saved">보고를 저장할 수 없습니다</string>
     <string name="report_not_shared">보고를 공유할 앱 없음</string>
@@ -1493,22 +1466,12 @@
     <string name="report_desktop_log">데스크톱 로그</string>
     <string name="report_compositor_log">모니터 화면 로그</string>
     <string name="report_extension_log">확장 스크립트 로그</string>
-    <string name="report_deep">깊은 진단</string>
 
     <!-- 크래시 자동 보고 (#23) -->
-    <string name="crash_notice">보내는 것: 앱이 종료된 때와 코드의 자리(프로세스·스레드 이름, 남긴 글), 앱 버전과 업데이트 채널, 안드로이드·One UI 버전, 기기 모델·칩·GPU, 능력표, 종료 전 앱 로그. IP와 호스트·머신·사용자·이어폰·모니터 이름은 가리고, 입력한 글·클립보드·파일은 담지 않음\n보고는 Cloudflare를 거쳐 메인테이너 서버로 전송\n30일 뒤 삭제. 보고마다 번호가 붙고 설정 › 업데이트와 정보 › ‘보낸 크래시 보고’에서 바로 삭제 가능</string>
+    <string name="crash_notice">보내는 것: 앱이 종료된 때와 코드의 자리(프로세스·스레드 이름, 남긴 글), 앱 버전과 업데이트 채널, 안드로이드·One UI 버전, 기기 모델·칩·GPU, 능력표, 종료 전 앱 로그. IP와 호스트·머신·사용자·이어폰·모니터 이름은 가리고, 입력한 글·클립보드·파일은 담지 않음\n보고는 Cloudflare를 거쳐 메인테이너 서버로 전송\n30일 뒤 삭제</string>
     <string name="crash_ask">비정상 종료를 자동으로 보고하시겠습니까?</string>
     <string name="setting_crash_reports">크래시 자동 보고</string>
     <string name="setting_crash_reports_sub">비정상 종료 이유를 메인테이너에게 전송. 개인 정보는 가림</string>
-    <string name="crashes_title">보낸 크래시 보고</string>
-    <string name="crashes_sub">보고 번호 확인과 서버에서 삭제</string>
-    <string name="crashes_number_note">보고 번호를 아는 사람은 그 보고를 삭제할 수 있지만 내용은 볼 수 없음</string>
-    <string name="crashes_none">보낸 보고 없음</string>
-    <string name="crashes_waiting">아직 보내지 못한 보고: %1$d</string>
-    <string name="crashes_number">보고 번호 %1$s</string>
-    <string name="crashes_delete">지우기</string>
-    <string name="crashes_deleted">보고를 서버에서 삭제함</string>
-    <string name="crashes_not_deleted">보고를 삭제할 수 없습니다. 인터넷 연결을 확인하고 다시 시도하십시오</string>
 
     <!-- 확장 설치 확인창 (#34, extension/Consent) -->
     <string name="ext_install_title">%1$s 확장을 설치하시겠습니까?</string>
@@ -1713,8 +1676,6 @@
     <string name="ask_via">이것을 띄운 확장: %1$s</string>
     <string name="ask_theirs">아래는 Pocketop이 아니라 확장이 쓴 글</string>
     <string name="ask_block">이 확장의 요청 받지 않기</string>
-    <string name="setting_extension_asks">확장의 요청 받기</string>
-    <string name="settings_extension_asks_sub">확장의 질문·비밀값·공유·알림. 끄면 모두 거부</string>
     <string name="settings_extensions_blocked">요청을 막은 확장</string>
     <string name="settings_extensions_blocked_sub">누르면 다시 요청 받음</string>
     <string name="settings_extensions_muted">알림을 끈 확장</string>
@@ -1789,15 +1750,6 @@
     <string name="market_stage_installing">설치하는 중</string>
     <string name="market_stage_updating">업데이트하는 중</string>
     <string name="market_stage_removing">제거하는 중</string>
-    <string name="market_add_done">저장소의 확장 %1$d개를 커뮤니티에 추가함</string>
-    <string name="market_add_failed">저장소의 확장을 추가할 수 없습니다. %1$s</string>
-    <string name="market_add_none">세 단계 안의 폴더에 extension.json 없음</string>
-    <string name="market_add_unusable">쓸 수 있는 확장 없음</string>
-    <string name="market_add_big">저장소가 너무 큼 (%1$d MB까지)</string>
-    <string name="market_add_owner">%1$s: id가 %2$s.(으)로 시작해야 함</string>
-    <string name="market_add_bad">%1$s: 확장 규격에 맞지 않음</string>
-    <string name="market_add_many">한 저장소에서 확장은 %1$d개까지만 확인. %2$d개 건너뜀</string>
-    <string name="market_add_hidden">%1$s: 공식 목록에 있거나 거기서 내려간 확장이라 추가하지 않음</string>
     <string name="market_file">파일에서 설치</string>
     <string name="market_file_note">설치된 확장의 새 파일을 고르면 업데이트. 파일로 설치하는 확장은 검토되지 않음</string>
     <string name="market_file_name">고른 파일</string>

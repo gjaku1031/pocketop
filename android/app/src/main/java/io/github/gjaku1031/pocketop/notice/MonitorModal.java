@@ -36,8 +36,6 @@ public final class MonitorModal {
 
     /** 모니터 화면 쪽 */
     public interface Host {
-        /** 설정 '모니터에서도 알림 받기' 가 켜져 있다 */
-        boolean enabled();
         /** 창이 뜨거나 닫혔다 (바뀔 때만): 떠 있는 동안 모니터 앱으로 가던 키와 마우스를 이쪽으로 돌린다 */
         void shown(boolean up);
         /** 앱의 화면이 포커스를 쥐고 있다: 키와 마우스가 {@link #key}·{@link #pointer} 로 올 수 있다. 바뀌면 {@link #focusChanged} */
@@ -76,7 +74,7 @@ public final class MonitorModal {
         this.notices = n.notices;
         this.host = host;
         flow = new MonitorModalFlow(notices, new MonitorModalFlow.Screen() {
-            @Override public boolean enabled() { return host.enabled(); }
+            @Override public boolean enabled() { return true; }   // 모니터에도 늘 띄운다: 끄는 설정은 0.5.5 에 뺐다
             @Override public void open(MonitorModalRule.Card c) { openCard(c); }
             @Override public void count(String count) { showCount(count); }
             @Override public void close() { closeCard(); }
@@ -113,12 +111,6 @@ public final class MonitorModal {
 
     /** 창이 떠 있다 */
     public boolean up() { return flow.up(); }
-
-    /** 설정 '모니터에서도 알림 받기' 가 바뀌었다 */
-    public void settingChanged() {
-        refresh();
-        showCorner();
-    }
 
     /** 앱의 화면이 포커스를 얻거나 잃었다 (폰의 비밀값 창이 가져간다). 폰 터미널이 열리거나 닫혔다 */
     public void focusChanged() {
@@ -230,7 +222,7 @@ public final class MonitorModal {
     }
 
     private void showCorner() {
-        boolean show = started && cornerText != null && host.enabled();
+        boolean show = started && cornerText != null;
         if (show) {
             corner.setText(cornerText);
             corner.setTextColor(cornerWarn ? Theme.YELLOW : Theme.TEXT);

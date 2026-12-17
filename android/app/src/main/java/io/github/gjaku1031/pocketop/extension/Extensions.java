@@ -806,12 +806,6 @@ public final class Extensions {
         return new Market(view, port, phone.read().values().stream().filter(PhoneRecords.Entry::broken).collect(Collectors.toList()), busy());
     }
 
-    /** 개발자 옵션에서 넣은 주소의 저장소에 어떤 확장이 있나 (결정 92). 깔지는 않는다: 깔 때 {@link #install} 이 다시 받아 처음부터 본다 */
-    RepositoryLook look(Catalog from, Repository r, BooleanSupplier stopped) throws IOException {
-        Runnable release = port.awake();
-        try { return RepositoryLook.at(from, r, new File(port.work() + "-look"), stopped); } finally { release.run(); }
-    }
-
     // ================= 제거 =================
     /** 제거하기 전에 사람에게 물을 것. 알 수 없으면 까닭을 {@link ShownFailure} 로 던진다 */
     public Removal planRemoval(String id) throws IOException, InterruptedException {

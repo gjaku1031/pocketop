@@ -18,6 +18,7 @@
 #include <linux/netlink.h>
 #include <linux/rtnetlink.h>
 #include <net/if_arp.h>
+#include <net/route.h>
 #include <sys/ioctl.h>
 
 struct pif_entry {
@@ -349,6 +350,153 @@ static int pif_hwaddr(int fd, void *arg) {
     memset(&ifr->ifr_hwaddr, 0, sizeof(ifr->ifr_hwaddr));
     ifr->ifr_hwaddr.sa_family = (sa_family_t)type;
     return 0;
+}
+
+// ================= 경로 표 /proc/net/route (F-174) =================
+// 앱은 /proc/net/* 도 못 읽는다 (F-08). Wine 의 nsiproxy 는 이 파일로 경로 표를 만들고 GetAdaptersInfo 의 기본 게이트웨이를 거기서 채운다.
+//   비면 카카오톡은 망이 없다며 10초마다 GetAdaptersInfo 를 다시 부르며 로그인을 미룬다.
+// 어떻게: 진짜 파일이 EACCES·EPERM 일 때만 bind 없는 RTM_GETROUTE 덤프(nlmsg_read, 앱도 된다)로 커널과 같은 꼴의 글을 메모리 파일로 준다.
+//   안드로이드는 경로를 장치마다 다른 표에 둔다 (정책 라우팅): local(255) 을 뺀 모든 표의 유니캐스트 IPv4 경로를 담는다. 커널의 파일은 main 표만이다.
+// 진짜 파일은 O_NOCTTY 를 더해 연다: 시험(test/ifaddrs-test.sh)이 seccomp 로 이 열기만 막아 폰을 흉내 낸다.
+#include <sys/mman.h>
+#define PIF_ROUTE_PATH "/proc/net/route"
+#define PIF_ROUTE_FLAGS (O_RDONLY | O_CLOEXEC | O_NOCTTY)
+
+struct pif_text {
+    char *v;
+    size_t n, cap;
+};
+
+// 커널처럼 줄마다 127자에 맞춰 공백을 채운다
+static int pif_line(struct pif_text *t, const char *fmt, ...) {
+    if (t->cap - t->n < 129) {
+        size_t cap = t->cap ? t->cap * 2 : 4096;
+        char *v = realloc(t->v, cap);
+        if (!v) return -1;
+        t->v = v;
+        t->cap = cap;
+    }
+    va_list ap;
+    va_start(ap, fmt);
+    int n = vsnprintf(t->v + t->n, 128, fmt, ap);
+    va_end(ap);
+    if (n < 0) return -1;
+    if (n > 127) n = 127;
+    memset(t->v + t->n + n, ' ', (size_t)(127 - n));
+    t->v[t->n + 127] = '\n';
+    t->n += 128;
+    return 0;
+}
+
+// 0 이면 t 에 파일의 글. 실패면 -1
+static int pif_route_text(struct pif_text *t) {
+    int fd = socket(AF_NETLINK, SOCK_RAW | SOCK_CLOEXEC, NETLINK_ROUTE);
+    if (fd < 0) return -1;
+    int sock = pif_inet_socket();
+    struct {
+        struct nlmsghdr nh;
+        struct rtmsg rt;
+    } req;
+    memset(&req, 0, sizeof(req));
+    req.nh.nlmsg_len = sizeof(req);
+    req.nh.nlmsg_type = RTM_GETROUTE;
+    req.nh.nlmsg_flags = NLM_F_REQUEST | NLM_F_DUMP;
+    req.nh.nlmsg_seq = (unsigned int)time(NULL);
+    req.rt.rtm_family = AF_INET;
+    struct sockaddr_nl kernel = { .nl_family = AF_NETLINK };
+    size_t size = 65536;
+    char *buf = malloc(size);
+    int rc = -1;
+    if (sock < 0 || !buf || pif_line(t, "Iface\tDestination\tGateway \tFlags\tRefCnt\tUse\tMetric\tMask\t\tMTU\tWindow\tIRTT") != 0) goto out;
+    if (sendto(fd, &req, sizeof(req), 0, (struct sockaddr *)&kernel, sizeof(kernel)) != (ssize_t)sizeof(req)) goto out;
+    for (;;) {
+        struct sockaddr_nl from;
+        struct iovec iov = { buf, size };
+        struct msghdr msg = { .msg_name = &from, .msg_namelen = sizeof(from), .msg_iov = &iov, .msg_iovlen = 1 };
+        ssize_t got = recvmsg(fd, &msg, 0);
+        if (got < 0 && errno == EINTR) continue;
+        if (got <= 0 || (msg.msg_flags & MSG_TRUNC)) goto out;
+        if (from.nl_pid != 0) continue;
+        int len = (int)got;
+        for (struct nlmsghdr *nh = (struct nlmsghdr *)buf; NLMSG_OK(nh, len); nh = NLMSG_NEXT(nh, len)) {
+            if (nh->nlmsg_seq != req.nh.nlmsg_seq) continue;
+            if (nh->nlmsg_type == NLMSG_DONE) {
+                rc = 0;
+                goto out;
+            }
+            if (nh->nlmsg_type == NLMSG_ERROR) goto out;
+            if (nh->nlmsg_type != RTM_NEWROUTE) continue;
+            struct rtmsg *rt = NLMSG_DATA(nh);
+            if (rt->rtm_family != AF_INET || rt->rtm_type != RTN_UNICAST || rt->rtm_dst_len > 32) continue;
+            uint32_t dst = 0, gw = 0, table = rt->rtm_table, metric = 0;
+            int oif = 0, has_gw = 0;
+            int rlen = (int)RTM_PAYLOAD(nh);
+            for (struct rtattr *rta = RTM_RTA(rt); RTA_OK(rta, rlen); rta = RTA_NEXT(rta, rlen)) {
+                size_t plen = RTA_PAYLOAD(rta);
+                if (plen < 4) continue;
+                if (rta->rta_type == RTA_DST) memcpy(&dst, RTA_DATA(rta), 4);
+                else if (rta->rta_type == RTA_GATEWAY) { memcpy(&gw, RTA_DATA(rta), 4); has_gw = 1; }
+                else if (rta->rta_type == RTA_OIF) memcpy(&oif, RTA_DATA(rta), 4);
+                else if (rta->rta_type == RTA_PRIORITY) memcpy(&metric, RTA_DATA(rta), 4);
+                else if (rta->rta_type == RTA_TABLE) memcpy(&table, RTA_DATA(rta), 4);
+            }
+            // 커널의 파일은 main 표만 쓴다. Android 는 기본 경로를 망마다 따로 둔 표에 두므로
+            // 다른 표에서는 게이트웨이가 있는 기본 경로만 더한다 (Wine 이 바라는 것은 게이트웨이)
+            if (oif <= 0) continue;
+            if (table != RT_TABLE_MAIN && !(table != RT_TABLE_LOCAL && rt->rtm_dst_len == 0 && has_gw)) continue;
+            struct ifreq ifr;
+            memset(&ifr, 0, sizeof(ifr));
+            ifr.ifr_ifindex = oif;
+            if (ioctl(sock, SIOCGIFNAME, &ifr) != 0) continue;
+            ifr.ifr_name[IF_NAMESIZE - 1] = '\0';
+            uint32_t mask = rt->rtm_dst_len ? htonl(~0u << (32 - rt->rtm_dst_len)) : 0;
+            unsigned int flags = RTF_UP | (has_gw ? RTF_GATEWAY : 0) | (rt->rtm_dst_len == 32 ? RTF_HOST : 0);
+            // 주소는 커널처럼 망 차례의 4바이트를 그대로 16진수로 (리틀 엔디언에서는 뒤집혀 보인다)
+            if (pif_line(t, "%s\t%08X\t%08X\t%04X\t%d\t%u\t%d\t%08X\t%d\t%u\t%u", ifr.ifr_name, dst, gw, flags, 0, 0u, (int)metric, mask, 0, 0u, 0u) != 0) goto out;
+        }
+    }
+out:
+    free(buf);
+    if (sock >= 0) close(sock);
+    close(fd);
+    return rc;
+}
+
+// files.c 의 open_proc_status 가 맨 앞에서 부른다. 이 파일이 아니거나 진짜 파일을 읽을 수 있으면 -2 (평소 길로).
+// 메모리 파일, 또는 -1 과 진짜 errno.
+// 훅은 syscall() 도 받아 SYS_openat 을 openat 훅으로 돌리므로, 진짜 파일을 여는 동안 다시 들어오면 평소 길로 보낸다
+static __thread int g_pif_route_busy;
+
+static int pif_open_route(const char *path, int flags) {
+    if (g_pif_route_busy || !path || strcmp(path, PIF_ROUTE_PATH) != 0 || (flags & O_ACCMODE) != O_RDONLY) return -2;
+    g_pif_route_busy = 1;
+    int fd = (int)syscall(SYS_openat, AT_FDCWD, PIF_ROUTE_PATH, PIF_ROUTE_FLAGS);
+    g_pif_route_busy = 0;
+    if (fd >= 0) {
+        syscall(SYS_close, fd);
+        return -2;
+    }
+    int err = errno;
+    if (!pif_denied(err)) return -2;
+    struct pif_text t = {0};
+    int mfd = -1;
+    if (pif_route_text(&t) == 0) mfd = (int)syscall(SYS_memfd_create, "route", (flags & O_CLOEXEC) ? MFD_CLOEXEC : 0);
+    for (size_t done = 0; mfd >= 0 && done < t.n; ) {
+        ssize_t n = (ssize_t)syscall(SYS_write, mfd, t.v + done, t.n - done);
+        if (n <= 0) {
+            syscall(SYS_close, mfd);
+            mfd = -1;
+            break;
+        }
+        done += (size_t)n;
+    }
+    free(t.v);
+    if (mfd < 0) {
+        errno = err;
+        return -1;
+    }
+    syscall(SYS_lseek, mfd, 0, SEEK_SET);
+    return mfd;
 }
 
 #endif /* !DDNATV_HOST_TEST */

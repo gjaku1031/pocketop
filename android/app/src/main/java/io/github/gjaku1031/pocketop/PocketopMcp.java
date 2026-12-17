@@ -180,7 +180,6 @@ final class PocketopMcp {
         DeveloperCommands.add(commands, new DeveloperCommands.Port() {
             @Override public void set(boolean on) { developer(on); }
             @Override public boolean on() { return settings().developer(); }
-            @Override public void serverAgents(boolean on) { PocketopMcp.this.serverAgents(on); }
         });
         ExtensionCommands.add(commands, new AgentExtensions(((PocketopApp) app).extensions(), () -> Catalogs.catalog(app).refresh(), e -> Catalogs.catalog(app).archive(e), GuestTar::folder));
     }
@@ -385,23 +384,12 @@ final class PocketopMcp {
     @android.annotation.SuppressLint("ApplySharedPref")   // 바로 뒤에 화면이 이 값을 다시 읽는다
     private void developer(boolean on) {
         android.content.SharedPreferences.Editor e = app.getSharedPreferences("pocketop", Context.MODE_PRIVATE).edit().putBoolean(PocketopSettings.DEVELOPER, on);
-        // 그 안의 '서버의 에이전트가 Pocketop 쓰기' 도 끈다: 다시 켤 때 저절로 서버에 열리지 않게 (#210)
-        if (!on) e.putBoolean(PocketopSettings.SERVER_AGENTS, false);
         e.commit();
-        onMainRun(() -> {
-            io.github.gjaku1031.pocketop.settings.SettingEffects.of(app).changed(PocketopSettings.DEVELOPER);
-            if (!on) io.github.gjaku1031.pocketop.settings.SettingEffects.of(app).changed(PocketopSettings.SERVER_AGENTS);
-        });
+        serverAgentsChanged();   // 서버의 에이전트도 따라 열고 닫는다 (#210): 끄면 바로 끊는다, 메인 스레드를 기다리지 않는다
+        onMainRun(() -> io.github.gjaku1031.pocketop.settings.SettingEffects.of(app).changed(PocketopSettings.DEVELOPER));
     }
 
-    @android.annotation.SuppressLint("ApplySharedPref")   // 바로 뒤에 소켓과 화면이 이 값을 다시 읽는다
-    private void serverAgents(boolean on) {
-        app.getSharedPreferences("pocketop", Context.MODE_PRIVATE).edit().putBoolean(PocketopSettings.SERVER_AGENTS, on).commit();
-        serverAgentsChanged();   // 끄면 바로 끊는다: 메인 스레드를 기다리지 않는다
-        onMainRun(() -> io.github.gjaku1031.pocketop.settings.SettingEffects.of(app).changed(PocketopSettings.SERVER_AGENTS));
-    }
-
-    /** 서버의 에이전트가 Pocketop 쓰기가 바뀌었다 (#210): 끄면 서버의 연결을 그 자리에서 끊는다. 개발자 옵션이 꺼져 있으면 꺼진 것이다 */
+    /** 개발자 옵션이 바뀌었다 (#210): 서버의 에이전트도 따라 쓴다. 끄면 서버의 연결을 그 자리에서 끊는다 */
     void serverAgentsChanged() { socket.servers(settings().serverAgents()); }
 
     // ================= 파일로 주고받는 설정 =================

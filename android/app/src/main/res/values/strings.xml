@@ -554,8 +554,6 @@
     <string name="setting_term_font">Terminal font</string>
     <string name="setting_font_mono">System monospace</string>
     <string name="setting_font_file">Imported file</string>
-    <string name="setting_hangul_font">Terminal Korean font</string>
-    <string name="setting_font_system">Phone system</string>
     <string name="setting_cursor_shape">Terminal cursor shape</string>
     <string name="setting_cursor_block">Block</string>
     <string name="setting_cursor_bar">Bar</string>
@@ -568,11 +566,10 @@
     <string name="setting_toggle_lang_key">Korean/English key only</string>
     <string name="setting_on">On</string>
     <string name="setting_off">Off</string>
-    <string name="setting_wireless_use">Use wireless debugging</string>
+    <string name="setting_wireless_use">Wireless debugging</string>
     <string name="setting_auto_start">Start automatically</string>
     <string name="setting_keep_awake">Keep the session when the screen is off</string>
     <string name="setting_pacesetter">Make the monitor the reference display (wireless debugging)</string>
-    <string name="setting_monitor_notices">Show notifications on the monitor too</string>
     <string name="setting_monitor_hz">Monitor refresh rate (other than 60 needs wireless debugging; from the next connection)</string>
     <string name="setting_hz_60">60Hz (race off)</string>
     <string name="setting_camera">Webcam camera (changes right away; other lenses and USB on the phone tile)</string>
@@ -975,7 +972,6 @@
     <string name="settings_text_size">Text size</string>
     <string name="settings_term_theme">Color theme</string>
     <string name="settings_term_font">Font</string>
-    <string name="settings_hangul_font">Korean font</string>
     <string name="settings_cursor_shape">Cursor shape</string>
     <string name="settings_cursor_blink">Cursor blinking</string>
     <string name="settings_theme_file">Import color theme file</string>
@@ -1000,18 +996,13 @@
     <string name="settings_token_days">Set · %1$d days left</string>
     <string name="settings_token_again">Enter again</string>
     <string name="settings_token_clear">Remove</string>
-    <string name="settings_export">Export logs</string>
-    <string name="settings_export_sub">Saves a problem report to Download/Pocketop</string>
     <string name="settings_licenses">Licenses and notices</string>
     <string name="settings_developer">Developer options</string>
-    <string name="settings_developer_sub">Development and testing features. While on, connected computers and other apps can control Pocketop</string>
-    <string name="settings_extension_add">Add an extension by repository address</string>
-    <string name="settings_extension_add_sub">Adds a GitHub repository’s extensions to Community. Not reviewed; removed when the app restarts</string>
-    <string name="settings_extension_add_yes">Look</string>
+    <string name="settings_developer_sub">Development and testing features. While on, connected computers, other apps and agents on servers connected through Server connections can control Pocketop. Asks for a warning and your confirmation to turn on</string>
     <string name="settings_skip">Skip the fingerprint check</string>
     <string name="settings_skip_sub">Test builds only. Turns off when the app restarts</string>
-    <string name="settings_wireless_use_on">Keeps desktop apps running and enables high refresh rate. Turned back on after a restart</string>
-    <string name="settings_wireless_use_off">Not used. Desktop apps may be closed and the monitor runs at its default rate. Phone terminal and game streaming still work</string>
+    <string name="settings_wireless_use_on">Also turns on the phone’s wireless debugging. Keeps desktop apps running and enables high refresh rate. Turned back on after a restart</string>
+    <string name="settings_wireless_use_off">Also turns off the phone’s wireless debugging. Desktop apps may be closed and the monitor runs at its default rate. Phone terminal and game streaming still work</string>
     <string name="settings_pair">Pairing</string>
     <string name="settings_pair_done">Paired</string>
     <string name="settings_pair_lost">Unpaired — pair again</string>
@@ -1021,10 +1012,6 @@
     <string name="settings_pacesetter_again">Set reference display again</string>
     <string name="settings_auto_start_sub">Starts after a phone restart or update. When off, only after you open it</string>
     <string name="settings_keep_awake_sub">When off, terminal work may slow down or stop while the screen is off. Uses less battery</string>
-    <string name="settings_monitor_notices_sub">Requests in the middle of the monitor, brief notices in a corner. Allow still happens on the phone</string>
-    <string name="settings_permissions">Check permissions</string>
-    <string name="settings_permissions_ok">All allowed</string>
-    <string name="settings_permissions_missing">Not allowed: %1$s</string>
     <string name="settings_change">Change ▾</string>
     <string name="settings_view_list">View list</string>
     <string name="settings_on">On</string>
@@ -1038,16 +1025,7 @@
     <string name="developer_off_title">Turn off developer options</string>
     <string name="developer_off_desc">Turn off developer options, along with anything turned on inside them.</string>
     <string name="developer_off_done">Developer options are off</string>
-    <string name="settings_server_agents">Agents on servers can use Pocketop</string>
-    <string name="settings_server_agents_sub">Programs under your account on connected servers can use every Pocketop tool, including phone control. If a server is compromised, so is your phone</string>
-    <string name="server_agents_on_title">Let agents on servers use Pocketop</string>
-    <string name="server_agents_on_desc">Let agents (such as Claude Code) on servers connected through the Server connections extension use every Pocketop MCP tool. Part of developer options. Turns on only after the user reads the warning and allows it on the phone.</string>
-    <string name="server_agents_on_done">Agents on servers can use Pocketop. Server connections links the servers you connect to</string>
-    <string name="server_agents_off_title">Stop agents on servers using Pocketop</string>
-    <string name="server_agents_off_desc">Cut MCP connections from servers at once and stop accepting them. Server connections removes what it added on the servers.</string>
-    <string name="server_agents_off_done">Agents on servers are cut off</string>
-    <string name="server_agents_developer">Turn on developer options first</string>
-    <string name="server_agents_warn">Every program under your account on servers connected through Server connections (all listed servers if “Watch servers” is on) can control Pocketop on this phone: notifications, settings, extension install requests, phone control. If a server is compromised, so is your phone. Dangerous actions still need Allow on the phone. Keep only trusted servers.</string>
+    <string name="server_agents_warn">Every program under your account on servers connected through Server connections (all listed servers) can control Pocketop on this phone: notifications, settings, extension install requests, phone control. If a server is compromised, so is your phone. Dangerous actions still need Allow on the phone. Keep only trusted servers.</string>
 
     <!-- 우분투 설치 (guest/): 상태, 하는 단계, 설치 로그, 실패 -->
     <string name="install_status">Ubuntu=%1$s revision=%2$d/%3$d desktop=%4$s</string>
@@ -1340,15 +1318,10 @@
     <string name="settings_ubuntu_later">When quitting</string>
 
     <!-- 키보드 배열 (input/KeyboardLayout, #30) -->
-    <string name="setting_keyboard_layout">Keyboard layout</string>
-    <string name="settings_keyboard_layout_following">Following Android · %1$s</string>
-    <string name="settings_keyboard_layout_sub">Keyboard layout on the Ubuntu desktop. Follows Android’s physical keyboard layout; a choice here comes first</string>
-    <string name="settings_keyboard_layout_sub_manual">Keyboard layout on the Ubuntu desktop. This phone can’t read it from Android (needs Android 13), so pick it here unless it’s US or Korean</string>
     <string name="setting_shell_input">Stay on the monitor when another app is open</string>
     <string name="settings_shell_input_sub">Keyboard and mouse keep working on the monitor while another app is open. Ctrl+Alt+Shift+K sends the keyboard to the phone</string>
     <string name="settings_shell_input_unable">Not available now: %1$s</string>
     <string name="shell_input_not_started">the input program didn’t start — turn this off and on</string>
-    <string name="keyboard_layout_auto">Follow Android</string>
     <string name="keyboard_layout_us">English (US) · Korean</string>
     <string name="keyboard_layout_us_intl">English (US, international)</string>
     <string name="keyboard_layout_gb">English (UK)</string>
@@ -1468,13 +1441,13 @@
 
     <!-- 문제 보고와 깊은 진단 (#29) -->
     <string name="settings_report">Report a problem</string>
-    <string name="settings_report_sub">What helps explain a problem, and deep diagnosis</string>
-    <string name="report_deep_on">Deep diagnosis is on · turns off in %1$d min</string>
-    <string name="report_deep_off">Turn on deep diagnosis (10 min)</string>
+    <string name="settings_report_sub">A report to save or share, and automatic crash reports</string>
+    <string name="report_crash_on">Automatic crash reports are on</string>
+    <string name="report_crash_off">Automatic crash reports are off</string>
     <string name="report_save">Save to file</string>
     <string name="report_share">Share</string>
     <string name="report_collecting">Collecting the report…</string>
-    <string name="report_note">This is the whole report. Passwords, addresses and names are hidden, and nothing leaves the phone until you save or share it. If you can reproduce the problem, turn on deep diagnosis, try again and reopen this page.</string>
+    <string name="report_note">This is the whole report. Passwords, addresses and names are hidden, and nothing leaves the phone until you save or share it. The app keeps up to 10 MB of its log on the phone, so you can open this page after the problem happens.</string>
     <string name="report_saved">Report saved to Download/Pocketop</string>
     <string name="report_not_saved">Couldn’t save the report</string>
     <string name="report_not_shared">No app to share the report with</string>
@@ -1493,22 +1466,12 @@
     <string name="report_desktop_log">Desktop log</string>
     <string name="report_compositor_log">Monitor display log</string>
     <string name="report_extension_log">Extension script logs</string>
-    <string name="report_deep">Deep diagnosis</string>
 
     <!-- 크래시 자동 보고 (#23) -->
-    <string name="crash_notice">What is sent: when and where the app crashed (process and thread names, the message left), app version and update channel, Android and One UI versions, device model, chip, GPU, supported features, and the recent app log. IP addresses and host, machine, user, earphone and monitor names are hidden. Typed text, clipboard and files are never included.\nReports go through Cloudflare to the maintainer’s server.\nDeleted after 30 days. Each has a number you can delete in Settings › Updates and about › Sent crash reports.</string>
+    <string name="crash_notice">What is sent: when and where the app crashed (process and thread names, the message left), app version and update channel, Android and One UI versions, device model, chip, GPU, supported features, and the recent app log. IP addresses and host, machine, user, earphone and monitor names are hidden. Typed text, clipboard and files are never included.\nReports go through Cloudflare to the maintainer’s server.\nDeleted after 30 days.</string>
     <string name="crash_ask">Report crashes automatically?</string>
     <string name="setting_crash_reports">Automatic crash reports</string>
     <string name="setting_crash_reports_sub">Sends crash details to the maintainer. Personal details hidden</string>
-    <string name="crashes_title">Sent crash reports</string>
-    <string name="crashes_sub">Report numbers and deleting them from the server</string>
-    <string name="crashes_number_note">Anyone with a report number can delete that report but can’t read it</string>
-    <string name="crashes_none">No reports sent</string>
-    <string name="crashes_waiting">Reports not sent yet: %1$d</string>
-    <string name="crashes_number">Report number %1$s</string>
-    <string name="crashes_delete">Delete</string>
-    <string name="crashes_deleted">Report deleted from the server</string>
-    <string name="crashes_not_deleted">Couldn’t delete the report. Check your connection and try again</string>
 
     <!-- 확장 설치 확인창 (#34, extension/Consent) -->
     <string name="ext_install_title">Install %1$s?</string>
@@ -1713,8 +1676,6 @@
     <string name="ask_via">Started by the extension %1$s</string>
     <string name="ask_theirs">Written by the extension, not by Pocketop:</string>
     <string name="ask_block">Block requests from this extension</string>
-    <string name="setting_extension_asks">Let extensions ask you</string>
-    <string name="settings_extension_asks_sub">Questions, secrets, sharing and notifications from extensions. When off, all are refused</string>
     <string name="settings_extensions_blocked">Blocked extensions</string>
     <string name="settings_extensions_blocked_sub">Tap to accept requests again</string>
     <string name="settings_extensions_muted">Extensions with notifications off</string>
@@ -1789,15 +1750,6 @@
     <string name="market_stage_installing">installing</string>
     <string name="market_stage_updating">updating</string>
     <string name="market_stage_removing">removing</string>
-    <string name="market_add_done">Added %1$d extensions to Community</string>
-    <string name="market_add_failed">Couldn’t add extensions from the repository. %1$s</string>
-    <string name="market_add_none">no extension.json within three folder levels</string>
-    <string name="market_add_unusable">no usable extension</string>
-    <string name="market_add_big">the repository is too big (up to %1$d MB)</string>
-    <string name="market_add_owner">%1$s: the id must start with %2$s.</string>
-    <string name="market_add_bad">%1$s: doesn’t follow the extension spec</string>
-    <string name="market_add_many">Only the first %1$d extensions are checked. Skipped: %2$d</string>
-    <string name="market_add_hidden">%1$s: not added because it is or was in the official list</string>
     <string name="market_file">Install from a file</string>
     <string name="market_file_note">Pick a newer file of an installed extension to update it. Extensions from files aren’t reviewed</string>
     <string name="market_file_name">Chosen file</string>

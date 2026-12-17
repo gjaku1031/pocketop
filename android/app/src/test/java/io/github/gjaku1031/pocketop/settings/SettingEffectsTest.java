@@ -26,7 +26,6 @@ class SettingEffectsTest {
         @Override public void shellInput() { did.add("shellInput"); }
         @Override public void gameStreaming() { did.add("gameStreaming"); }
         @Override public void clipHistory() { did.add("clipHistory"); }
-        @Override public void serverAgents() { did.add("serverAgents"); }
     };
 
     private final SettingEffects.Screen screen = new SettingEffects.Screen() {
@@ -35,13 +34,10 @@ class SettingEffectsTest {
         @Override public void cursorScale() { did.add("화면:cursorScale"); }
         @Override public void mouseSpeed() { did.add("화면:mouseSpeed"); }
         @Override public void termFont() { did.add("화면:termFont"); }
-        @Override public void hangulFont() { did.add("화면:hangulFont"); }
         @Override public void look() { did.add("화면:look"); }
         @Override public void hangulToggle() { did.add("화면:hangulToggle"); }
         @Override public void pocketopLook() { did.add("화면:pocketopLook"); }
         @Override public void language() { did.add("화면:language"); }
-        @Override public void monitorNotices() { did.add("화면:monitorNotices"); }
-        @Override public void keyboardLayout() { did.add("화면:keyboardLayout"); }
         @Override public void search() { did.add("화면:search"); }
     };
 
@@ -93,9 +89,9 @@ class SettingEffectsTest {
         e.attach(screen);
         e.detach(new SettingEffects.Screen() {
             @Override public void phoneTextSize() { } @Override public void spacing() { } @Override public void cursorScale() { }
-            @Override public void mouseSpeed() { } @Override public void termFont() { } @Override public void hangulFont() { }
+            @Override public void mouseSpeed() { } @Override public void termFont() { }
             @Override public void look() { } @Override public void hangulToggle() { }
-            @Override public void pocketopLook() { } @Override public void language() { } @Override public void monitorNotices() { } @Override public void keyboardLayout() { } @Override public void search() { }
+            @Override public void pocketopLook() { } @Override public void language() { } @Override public void search() { }
         });
         e.changed(PocketopSettings.MOUSE_SPEED);
         assertEquals(List.of("화면:mouseSpeed"), did);
@@ -108,7 +104,7 @@ class SettingEffectsTest {
         if (!SettingEffects.keys().contains(PocketopSettings.TERM_THEME)) missing.add(PocketopSettings.TERM_THEME);
         assertEquals(List.of(), missing);
         for (String k : SettingEffects.keys()) {
-            if (List.of(PocketopSettings.AUTO_START, PocketopSettings.HOME_TILES, PocketopSettings.DESKTOP_PAGE_TILES, PocketopSettings.HOME_TILES_WIDE, PocketopSettings.DESKTOP_PAGE_TILES_WIDE, PocketopSettings.FAVOURITES, PocketopSettings.TILE_ICONS, PocketopSettings.SIDE_COLUMN, PocketopSettings.SEARCH_FIND, PocketopSettings.EXTENSION_ASKS, PocketopSettings.EXTENSIONS_BLOCKED, PocketopSettings.EXTENSIONS_MUTED, PocketopSettings.EXTENSION_TARGETS_MUTED, PocketopSettings.WIDGETS, PocketopSettings.WIDGET_PRESETS, PocketopSettings.THEME, PocketopSettings.PHONE_WALLPAPERS).contains(k)) continue;   // 바꿀 때 할 일이 없다: 폰을 켤 때, 듣는 쪽(폰 화면)이 다시 그릴 때 읽는다
+            if (List.of(PocketopSettings.AUTO_START, PocketopSettings.HOME_TILES, PocketopSettings.DESKTOP_PAGE_TILES, PocketopSettings.HOME_TILES_WIDE, PocketopSettings.DESKTOP_PAGE_TILES_WIDE, PocketopSettings.FAVOURITES, PocketopSettings.TILE_ICONS, PocketopSettings.SIDE_COLUMN, PocketopSettings.SEARCH_FIND, PocketopSettings.EXTENSIONS_BLOCKED, PocketopSettings.EXTENSIONS_MUTED, PocketopSettings.EXTENSION_TARGETS_MUTED, PocketopSettings.WIDGETS, PocketopSettings.WIDGET_PRESETS, PocketopSettings.THEME, PocketopSettings.PHONE_WALLPAPERS).contains(k)) continue;   // 바꿀 때 할 일이 없다: 폰을 켤 때, 듣는 쪽(폰 화면)이 다시 그릴 때 읽는다
             did.clear();
             SettingEffects e = new SettingEffects(apps);
             e.attach(screen);

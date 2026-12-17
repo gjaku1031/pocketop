@@ -22,12 +22,6 @@ public final class Repository {
         return new Repository(m.group(1), m.group(2));
     }
 
-    /** 사람이 넣은 주소. 브라우저에서 베낀 것의 꼬리(/, .git)와 빠진 https:// 는 봐준다. GitHub 저장소의 주소가 아니면 null */
-    public static Repository typed(String text) {
-        String s = text.trim().replaceFirst("/+$", "").replaceFirst("\\.git$", "");
-        return of(s.replaceFirst("(?i)^(https://)?(www\\.)?github\\.com/", "https://github.com/"));
-    }
-
     /**
      * 폰에서 만든 확장의 id 앞부분 (ADR-0064, 규격 3.1 "id"). GitHub 에 이 이름의 계정이 있어도 그 저장소의 확장은 받지 않는다:
      * 그래야 목록을 보지 않고도 만든 것이 남의 id 를 쓰거나 덮지 않는다. 색인 도구(tools/ci/ext-index.py)의 MADE 와 같다

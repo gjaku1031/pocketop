@@ -47,7 +47,6 @@ class ScreenCallsTest {
         DeveloperCommands.add(cs, new DeveloperCommands.Port() {
             @Override public void set(boolean on) { store.put(PocketopSettings.DEVELOPER, on); }
             @Override public boolean on() { return Boolean.TRUE.equals(store.get(PocketopSettings.DEVELOPER)); }
-            @Override public void serverAgents(boolean on) { store.put(PocketopSettings.SERVER_AGENTS, on); }
         });
     }
 
