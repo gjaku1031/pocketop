@@ -42,7 +42,7 @@ class NoSecretToolTest {
         BackupCommands.add(cs, null, () -> { }, jobs, port(UbuntuFacts.class));
         MoonlightCommands.add(cs, port(MoonlightCommands.Port.class));
         PacesetterCommands.add(cs, port(PacesetterCommands.Port.class));
-        AlertCommands.add(cs, port(AlertCommands.Targets.class), port(AlertCommands.Port.class));
+        AlertCommands.add(cs, port(AlertCommands.Targets.class));
         DeveloperCommands.add(cs, port(DeveloperCommands.Port.class));
         ExtensionCommands.add(cs, port(ExtensionCommands.Port.class));
         return cs;

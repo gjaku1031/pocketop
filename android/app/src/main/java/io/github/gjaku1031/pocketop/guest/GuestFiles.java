@@ -100,15 +100,13 @@ public final class GuestFiles {
 
     /**
      * 앱의 파일 전부를 게스트 경로로, 한 줄에 하나. 확장이 이 경로를 선언하면 엔진이 거절한다 (규격 6장)
-     * @param herdr 앱이 머신 붙기를 준비해 주는 홈인가: 아니면 그 자리는 앱의 것이 아니다 ({@link GuestScripts#HERDR})
      */
-    static void writeOwned(Source src, File root, boolean herdr) throws IOException {
+    static void writeOwned(Source src, File root) throws IOException {
         TreeSet<String> all = new TreeSet<>(GuestScripts.WRITTEN);
         all.add(OWNED);
         for (Entry e : index(src)) all.add(e.path);
         for (GuestScripts.Script g : GuestScripts.BASE) all.add(g.at());
         for (GuestScripts.Script g : GuestScripts.DESKTOP) all.add(g.at());
-        if (herdr) for (GuestScripts.Script g : GuestScripts.HERDR) all.add(g.at());
         for (String name : GuestScripts.FONT_FILES) all.add(GuestScripts.FONTS + "/" + name);
         StringBuilder text = new StringBuilder();
         for (String path : all) text.append('/').append(path).append('\n');

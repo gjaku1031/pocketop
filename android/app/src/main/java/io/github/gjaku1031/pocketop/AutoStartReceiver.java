@@ -7,7 +7,7 @@ import android.util.Log;
 
 /**
  * 앱 업데이트(MY_PACKAGE_REPLACED)·폰 재부팅(BOOT_COMPLETED) 뒤 PocketopService 를 다시 띄운다.
- * 화면을 열지 않아도 세션(터미널·herdr 연결)이 다시 선다 (#28). 종료 타일로 껐으면 띄우지 않는다 (꺼둠 표시 {@link PocketopOff}, #496).
+ * 화면을 열지 않아도 세션(터미널)이 다시 선다 (#28). 종료 타일로 껐으면 띄우지 않는다 (꺼둠 표시 {@link PocketopOff}, #496).
  * 이것이 빠지는 경우(설치 타이밍)는 {@link WatchdogJob} 이 받친다 (#65).
  * targetSdk 28 이라 백그라운드 포그라운드 서비스 시작 제한(API 31+)·FGS 타입 요구(API 34+)를 받지 않는다:
  * targetSdk 를 올리면 여기서 startForegroundService 가 막히는지 다시 봐야 한다.

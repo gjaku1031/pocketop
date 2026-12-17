@@ -102,8 +102,6 @@
     <!-- 확장의 위젯이 데스크탑 막대에서 여는 창에 줄이 하나도 없을 때 -->
     <string name="bar_widget_empty">Nothing to show</string>
     <string name="widget_clock">Clock</string>
-    <string name="widget_bar_connect">Connection</string>
-    <string name="widget_bar_machine">Machine</string>
     <string name="widget_bar_camera">Camera</string>
     <string name="widget_bar_mic">Microphone</string>
     <string name="widget_battery">Battery</string>
@@ -136,14 +134,11 @@
     <string name="shell_pairing_lost">unpaired — tap “Pairing” in Settings &gt; Connections and permissions</string>
     <string name="shell_stopped">stopped</string>
     <string name="shell_ended">shell ended (reconnecting)</string>
-    <!-- 패인 알림 명령 alerts_list·alerts_mute·alerts_unmute 의 설명과 답 (mcp/AlertCommands, connect/AlertMute·MachineLink).
+    <!-- 알림 명령 alerts_list·alerts_mute·alerts_unmute 의 설명과 답 (mcp/AlertCommands).
          '. ' 로 시작하는 글은 앞 글 뒤에 이어 붙는다 -->
     <string name="alerts_list_title">Show notification targets</string>
-    <string name="alerts_list_desc">For each herdr machine, show its agent panes, whether each pane’s phone alerts (vibration and notification) are off, and the names in the machine’s mute list (~/.config/deck/alert-mute).</string>
     <string name="alerts_mute_title">Turn off notifications for a target</string>
-    <string name="alerts_mute_desc">Turn off phone alerts (vibration and notification) for a herdr pane, starting with the next alert. Use a pane name shown by alerts_list, or a pattern with * such as worker-*. Undo with alerts_unmute.</string>
     <string name="alerts_unmute_title">Turn on notifications for a target</string>
-    <string name="alerts_unmute_desc">Remove a name muted with alerts_mute from the list so its phone alerts come back. Give it exactly as listed (worker-* if it was muted as worker-*).</string>
     <string name="alerts_list_targets_desc">For each extension, show its notification targets (what a notification is about, such as a pane on a server, a job, or a kind of news) and whether each is off. Lists targets that sent a notification since Pocketop started, and targets that are off.</string>
     <string name="alerts_mute_targets_desc">Stop notifications about one target of an extension (sound, vibration and the corner notice on the monitor too), starting with the next one. Give the extension ID and the target exactly as alerts_list shows them. Undo with alerts_unmute.</string>
     <string name="alerts_unmute_targets_desc">Receive notifications about a target again. Give the extension ID and the target exactly as alerts_list shows them.</string>
@@ -159,43 +154,9 @@
     <string name="alerts_unknown_extension">Not an installed extension: %1$s. Nothing changed (see extension_list for IDs)</string>
     <string name="alerts_bad_target">A target is one line of visible text, up to %1$d characters. Nothing changed</string>
     <string name="alerts_need_target">extension and target are required. Nothing changed</string>
-    <string name="alerts_arg_machine">Machine name (a Host in the guest’s ~/.ssh/config)</string>
-    <string name="alerts_arg_machine_optional">Machine name (a Host in the guest’s ~/.ssh/config). Leave empty for all machines</string>
-    <string name="alerts_mute_arg_pane">Pane name or pattern (worker-*)</string>
-    <string name="alerts_unmute_arg_pane">Name as listed (“Mute list” in alerts_list)</string>
-    <string name="alerts_no_machine">No machines (no Host in the guest’s ~/.ssh/config)</string>
-    <string name="alerts_unknown_machine">Unknown machine: %1$s (available: %2$s)</string>
-    <string name="alerts_none">none</string>
-    <string name="alerts_unread">Couldn’t read</string>
-    <string name="alerts_panes_unread">Couldn’t read the panes (herdr is missing or not running)</string>
-    <string name="alerts_no_panes">No agent panes</string>
-    <string name="alerts_unnamed">%1$s (no name)</string>
     <string name="alerts_on">on</string>
-    <string name="alerts_off">off (%1$s)</string>
-    <string name="alerts_muted">Mute list: %1$s</string>
-    <string name="alerts_muted_empty">empty</string>
     <string name="alerts_turned_off">%1$s: alerts for “%2$s” off</string>
     <string name="alerts_already_off">%1$s: alerts for “%2$s” were already off</string>
-    <string name="alerts_match">. Matching panes now: %1$s</string>
-    <string name="alerts_no_match">. No agent pane matches this name now (see alerts_list for names)</string>
-    <string name="alerts_removed">%1$s: removed “%2$s” from the mute list</string>
-    <string name="alerts_not_listed">%1$s: “%2$s” isn’t in the mute list. Nothing changed</string>
-    <string name="alerts_back_on">. Alerts resume from the next one</string>
-    <string name="alerts_was_on">. Alerts for this name aren’t off</string>
-    <string name="alerts_still_off">. But alerts for %1$s are still off because of other entries: %2$s (alerts_unmute those)</string>
-    <string name="alerts_this_name">this name</string>
-    <string name="alerts_full">The mute list on %1$s is full (200 lines). Nothing changed</string>
-    <string name="alerts_not_written">Couldn’t edit ~/.config/deck/alert-mute on %1$s (check permissions). Nothing changed</string>
-    <string name="alerts_name_empty">The pane name is empty. Nothing changed</string>
-    <string name="alerts_name_long">The pane name is too long (limit: %1$d). Nothing changed</string>
-    <string name="alerts_name_control">Pane names can’t contain control characters. Nothing changed</string>
-    <string name="alerts_name_mark">Names starting with # or @ can’t be listed (use * first). Nothing changed</string>
-    <string name="alerts_unreachable">Couldn’t connect to %1$s (%2$s)</string>
-    <string name="alerts_windows">%1$s runs Windows, so no herdr alerts</string>
-    <string name="alerts_dropped">Disconnected from %1$s</string>
-    <string name="alerts_no_answer">No answer from %1$s</string>
-    <string name="alerts_no_answer_edit">No answer from %1$s. Check alerts_list to see whether it changed</string>
-    <string name="alerts_untouched">. Nothing changed</string>
 
     <!-- 문라이트가 PC 와 이야기하지 못한 까닭 (StreamFailure) -->
     <string name="stream_address">Invalid PC address (for example %1$s, pc.local, pc.local:47989)</string>
@@ -875,26 +836,11 @@
     <string name="stream_menu_bitrate_hint">0–500 Mbps (for example 60)</string>
     <string name="stream_menu_app_hint">Name of an app on the PC</string>
 
-    <!-- 모니터의 막대와 펼친 창 (ui/MachineDetail, ConnectDetail, DesktopBar, TopBarLine) -->
-    <string name="bar_connect">Connect</string>
+    <!-- 데스크탑의 막대 (ui/DesktopBar) -->
     <string name="bar_camera_live">Camera in use</string>
     <string name="bar_camera_off">Camera off</string>
     <string name="bar_mic_live">Microphone in use</string>
     <string name="bar_mic_off">Microphone muted</string>
-    <string name="bar_loading">Loading</string>
-    <string name="bar_no_machine">Not connected</string>
-    <string name="bar_failed">no data</string>
-    <string name="bar_uptime">up %1$s</string>
-    <string name="bar_local">Local</string>
-    <string name="bar_cores">%1$s · %2$d cores</string>
-    <string name="bar_memory">Memory</string>
-    <string name="bar_swap">Swap</string>
-    <string name="bar_disk">Disk</string>
-    <string name="bar_network">Net</string>
-    <string name="bar_no_hosts">No machines (~/.ssh/config)</string>
-    <string name="bar_here">connected</string>
-    <string name="bar_more">%1$d more</string>
-    <string name="bar_checking">checking</string>
 
     <!-- 저장하는 로그 파일 (report/AndroidReport) -->
     <string name="export_no_file">Couldn’t create a file in the Download folder</string>
@@ -982,17 +928,6 @@
     <string name="setup_local_network_why">For wireless debugging pairing and game streaming at home. On by default (app info &gt; Permissions &gt; Nearby devices)</string>
     <string name="setup_granted">"%1$s  ✓ Allowed"</string>
     <string name="setup_allow">Allow: %1$s</string>
-
-    <!-- 머신 연결 상태 (connect/SshCheck, MachineStats)와 herdr 알림의 본문 (connect/HerdrAlert: 뒤에 스페이스 이름이 붙는다) -->
-    <string name="ssh_checking">Checking</string>
-    <string name="ssh_ok">OK</string>
-    <string name="ssh_auth">Sign-in failed</string>
-    <string name="ssh_unreachable">Unreachable</string>
-    <string name="ssh_host_key">Host key problem</string>
-    <string name="path_direct">direct</string>
-    <string name="path_relay">relay</string>
-    <string name="agent_blocked">Needs you</string>
-    <string name="agent_done">Done</string>
 
     <!-- 게스트가 연 주소 (web/BrowserOpen 은 폰 화면 머리줄, web/GuestOpen 은 게스트 터미널의 pocketop-open 이 보인다) -->
     <string name="web_refused">The browser can’t open this address: %1$s</string>

@@ -5,8 +5,6 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.gjaku1031.pocketop.R;
-import io.github.gjaku1031.pocketop.connect.MachineStats;
-import io.github.gjaku1031.pocketop.connect.MachineStatsTest;
 import io.github.gjaku1031.pocketop.media.MediaInUse;
 import io.github.gjaku1031.pocketop.text.ShownText;
 import io.github.gjaku1031.pocketop.widget.BuiltinWidgets;
@@ -32,11 +30,8 @@ class DesktopBarTest {
         @Override public float[][] icon(String glyph, float size) { return new float[][]{{-size / 2, 0, 0, -size / 2, size / 2, 0}}; }
     };
 
-    private static JSONObject bar(String target, TopBarMeter machine) throws Exception {
-        DesktopBar.PanelOps m = DesktopBar.panel(FAKE, MachineDetail.W,
-                p -> MachineDetail.render(p, 0, 0, target, MachineStats.parse(MachineStatsTest.SAMPLE), false, 1796469000000L), 1796469000000L);
-        return new JSONObject(DesktopBar.json(FAKE, target, false, machine, "12.06 17:13 (일)",
-                new DesktopBar.PanelOps[]{DesktopBar.panel(FAKE, ConnectDetail.W, p -> ConnectDetail.render(p, 0, 0, List.of(), 0, 0), 0), m}, 5));
+    private static JSONObject bar() throws Exception {
+        return new JSONObject(DesktopBar.json(FAKE, "12.06 17:13 (일)", 5));
     }
 
     private static List<String> ids(JSONObject o) throws Exception {
@@ -65,55 +60,28 @@ class DesktopBarTest {
     private static final long[] ZONE = {32_400_000, 0, 32_400_000};
 
     @Test
-    void 칩은_연결_머신_시계_차례_막대는_터미널_색과_높이() throws Exception {
-        MachineStats s = MachineStats.parse(MachineStatsTest.SAMPLE);
-        JSONObject o = bar("dev", TopBarLine.machine("dev", s, false));
+    void 처음_막대는_시계_칩_하나_막대는_터미널_색과_높이() throws Exception {
+        JSONObject o = bar();
         assertEquals(2, o.getInt("v"));
         assertEquals("[\"일\",\"월\",\"화\",\"수\",\"목\",\"금\",\"토\"]", o.getJSONArray("days").toString());
-        assertEquals(List.of("connect", "machine", "clock"), ids(o));
+        assertEquals(List.of("clock"), ids(o), "연결·머신 칩은 머신 붙기와 함께 뺐다 (#187)");
+        assertFalse(o.has("link"));
+        assertEquals(0, o.getJSONObject("panels").length());
         JSONObject b = o.getJSONObject("bar");
         assertEquals(TopBarLayout.HEIGHT, b.getInt("h"));
         assertEquals("#11111b", b.getString("bg"), "CRUST");
         assertEquals("#181825", b.getString("line"), "MANTLE");
-        assertEquals(List.of("dev"), texts(chip(o, "connect").getJSONArray("ops")), "연결 칩은 붙은 머신 이름");
-        assertEquals(List.of("CPU", "20%", "RAM", "41%"), texts(chip(o, "machine").getJSONArray("ops")));
     }
 
     @Test
-    void 칩_너비와_모양은_모니터_상단_바와_같은_코드() throws Exception {
-        TopBarMeter m = TopBarLine.machine("dev", MachineStats.parse(MachineStatsTest.SAMPLE), false);
-        JSONObject o = bar("dev", m);
-        JSONObject u = chip(o, "machine");
-        assertEquals(TopBarPaint.meterWidth(FAKE, m), (float) u.getDouble("w"), 0.01);
-        JSONArray ops = u.getJSONArray("ops");
-        // 바탕 칩: 높이 34 안 위아래 4, 반지름 7, SURFACE0
-        assertEquals("[\"r\",0," + (int) TopBarLayout.pillTop() + "," + PaintOps.n(TopBarPaint.meterWidth(FAKE, m)) + "," + (int) TopBarLayout.pillBottom()
-                + ",7,\"#313244\"]", ops.getJSONArray(0).toString());
-    }
-
-    @Test
-    void 머신이_없으면_연결_칩은_연결_머신_칩은_없음() throws Exception {
-        JSONObject o = bar(null, null);
-        assertEquals(List.of("connect", "clock"), ids(o));
-        assertEquals(List.of("연결"), texts(chip(o, "connect").getJSONArray("ops")));
-        assertEquals(JSONObject.NULL, o.getJSONObject("link").get("name"));
-    }
-
-    @Test
-    void 연결_창이_없으면_붙은_머신이_있어도_연결_칩이_없다() throws Exception {
-        // 확장 ssh 를 깔기 전에 연 herdr 가 아직 붙어 있는 때: 서버 칩은 확장의 것 하나다. 창이 없는 앱의 칩은 눌러도 아무 일이 없었다
-        WidgetChip link = new WidgetChip("ssh/link", true, 40, new PaintOps(FAKE), false, true, null, null);
-        JSONObject o = new JSONObject(DesktopBar.body(FAKE, "dev", false, TopBarLine.machine("dev", MachineStats.parse(MachineStatsTest.SAMPLE), false),
-                "12.06 17:13 (일)", ZONE, new DesktopBar.PanelOps[]{null, panel()}, DesktopBar.Anim.NONE, NO_MEDIA,
-                List.of("pocketop/bar-connect", "ssh/link", "pocketop/bar-machine", "pocketop/bar-clock"), List.of(link)));
-        assertEquals(List.of("ssh/link", "machine", "clock"), ids(o));
-        for (String id : List.of("connect", "machine"))   // main.qml 이 늘 눌린다고 보는 칩들
-            assertTrue(!ids(o).contains(id) || o.getJSONObject("panels").has(id), id + " 칩에 창이 없다");
+    void 옛_연결_머신_칩의_id_는_배치에_있어도_그리지_않는다() throws Exception {
+        JSONObject o = body(NO_MEDIA, List.of("pocketop/bar-connect", "pocketop/bar-machine", "pocketop/bar-clock"), List.of());
+        assertEquals(List.of("clock"), ids(o));
     }
 
     @Test
     void 시계_칩은_바탕과_시계_자리() throws Exception {
-        JSONObject c = chip(bar(null, null), "clock");
+        JSONObject c = chip(bar(), "clock");
         JSONArray ops = c.getJSONArray("ops");
         assertEquals("r", ops.getJSONArray(0).getString(0));
         assertEquals("c", ops.getJSONArray(1).getString(0), "글은 위젯이 매분 채운다");
@@ -121,19 +89,8 @@ class DesktopBarTest {
                 (float) c.getDouble("w"), 0.01);
     }
 
-    @Test
-    void 덧붙임이_있으면_뺀_짧은_모양도() throws Exception {
-        TopBarMeter m = TopBarLine.machine("dev", MachineStats.parse(MachineStatsTest.SAMPLE), true);   // 오래된 값 → "?"
-        JSONObject u = chip(bar("dev", m), "machine");
-        assertTrue(texts(u.getJSONArray("ops")).contains("?"));
-        JSONObject s = u.getJSONObject("short");
-        assertFalse(texts(s.getJSONArray("ops")).contains("?"));
-        assertTrue(s.getDouble("w") < u.getDouble("w"));
-    }
-
     private static JSONObject body(MediaInUse.Snapshot media, List<String> order, List<WidgetChip> extra) throws Exception {
-        return new JSONObject(DesktopBar.body(FAKE, "dev", false, TopBarLine.machine("dev", MachineStats.parse(MachineStatsTest.SAMPLE), false),
-                "12.06 17:13 (일)", ZONE, new DesktopBar.PanelOps[]{panel(), panel()}, DesktopBar.Anim.NONE, media, order, extra));
+        return new JSONObject(DesktopBar.body(FAKE, "12.06 17:13 (일)", ZONE, DesktopBar.Anim.NONE, media, order, extra));
     }
 
     private static DesktopBar.PanelOps panel() { return DesktopBar.panel(FAKE, 100, p -> 10, 0); }
@@ -143,14 +100,14 @@ class DesktopBarTest {
 
     @Test
     void 카메라_마이크_칩은_쓰는_동안에만_시계_앞에_있다() throws Exception {
-        assertEquals(List.of("connect", "machine", "clock"), ids(body(NO_MEDIA, ALL, List.of())));
+        assertEquals(List.of("clock"), ids(body(NO_MEDIA, ALL, List.of())));
         JSONObject o = body(new MediaInUse.Snapshot(true, true, "chrome", null, null, null), ALL, List.of());
-        assertEquals(List.of("connect", "machine", "camera", "mic", "clock"), ids(o));
+        assertEquals(List.of("camera", "mic", "clock"), ids(o));
         assertEquals("카메라 사용 중 · chrome", chip(o, "camera").getString("tip"));
         assertEquals("마이크 사용 중", chip(o, "mic").getString("tip"));
         assertEquals(Palette.hex(Palette.GREEN), tone(chip(o, "camera")));
         assertEquals(TopBarLayout.CHIP_MIN_W, (float) chip(o, "mic").getDouble("w"), 0.01);
-        assertEquals(List.of("connect", "machine", "mic", "clock"), ids(body(new MediaInUse.Snapshot(false, true, null, "zoom", null, null), ALL, List.of())));
+        assertEquals(List.of("mic", "clock"), ids(body(new MediaInUse.Snapshot(false, true, null, "zoom", null, null), ALL, List.of())));
     }
 
     @Test
@@ -169,42 +126,28 @@ class DesktopBarTest {
     void 칩은_배치에_적힌_것만_그_차례로() throws Exception {
         WidgetChip x = new WidgetChip("example.a/x", false, 40, new PaintOps(FAKE), false, false, panel(), null), y = new WidgetChip("example.a/y", true, 40, new PaintOps(FAKE), false, false, null, null);
         JSONObject o = body(new MediaInUse.Snapshot(true, true, null, null, null, null),
-                List.of("example.a/y", "pocketop/bar-connect", "pocketop/bar-clock", "pocketop/bar-mic", "example.a/x", "pocketop/bar-machine"), List.of(x, y));
-        assertEquals(List.of("example.a/y", "connect", "clock", "mic", "example.a/x", "machine"), ids(o));
-        assertTrue(o.getJSONObject("panels").has("machine"));
-        assertFalse(body(NO_MEDIA, List.of("pocketop/bar-clock"), List.of()).getJSONObject("panels").has("machine"), "끈 칩의 창은 싣지 않는다");
+                List.of("example.a/y", "pocketop/bar-clock", "pocketop/bar-mic", "example.a/x"), List.of(x, y));
+        assertEquals(List.of("example.a/y", "clock", "mic", "example.a/x"), ids(o));
+        assertTrue(o.getJSONObject("panels").has("example.a/x"), "확장의 칩이 낸 창");
+        assertEquals("start", chip(o, "example.a/y").getString("side"));
         assertEquals(List.of(), ids(body(NO_MEDIA, List.of(), List.of())), "모두 꺼도 된다");
     }
 
     @Test
     void 창은_틀과_안쪽_높이는_잰_값() throws Exception {
-        JSONObject p = bar("dev", null).getJSONObject("panels").getJSONObject("machine");
-        assertEquals(MachineDetail.W, (float) p.getDouble("w"), 0.01);
+        DesktopBar.PanelOps x = DesktopBar.panel(FAKE, 360, q -> { q.text("dev", 10, 20, 12, PocketopPaint.Weight.REGULAR, Palette.TEXT, false); return 40; }, 1796469000000L);
+        JSONObject p = body(NO_MEDIA, List.of("example.a/x"), List.of(new WidgetChip("example.a/x", false, 40, new PaintOps(FAKE), false, false, x, null)))
+                .getJSONObject("panels").getJSONObject("example.a/x");
+        assertEquals(360, (float) p.getDouble("w"), 0.01);
+        assertEquals(40, (float) p.getDouble("h"), 0.01, "안쪽이 잰 높이");
         assertEquals(1796469000000L, p.getLong("at"));
+        assertEquals(List.of("w", "h", "ops", "at"), keys(p));
         JSONArray ops = p.getJSONArray("ops");
         // 틀: 그림자 · BASE · SURFACE1 테두리 1.5
         assertEquals("rgba(0,0,0,0.353)", ops.getJSONArray(0).getString(6));
         assertEquals("#1e1e2e", ops.getJSONArray(1).getString(6));
-        assertEquals("[\"s\",0,0,360," + PaintOps.n((float) p.getDouble("h")) + ",12,1.5,\"#45475a\"]", ops.getJSONArray(2).toString());
-        assertTrue(texts(ops).containsAll(List.of("dev", "CPU", "메모리")));
-    }
-
-    @Test
-    void 연결_창은_머신_줄을_그리되_누를_자리는_싣지_않는다() throws Exception {
-        // #412 ②·사용자 12-07: 연결 칩을 누르면 목록 창이 뜬다. 보기만 한다 (고르기·hover 없음)
-        List<ConnectDetail.Row> rows = List.of(ConnectDetail.Row.of("dev", null, "dev"), ConnectDetail.Row.of("arch", null, "dev"));
-        DesktopBar.PanelOps c = DesktopBar.panel(FAKE, ConnectDetail.W, q -> ConnectDetail.render(q, 0, 0, rows, 0, 0), 0);
-        JSONObject o = new JSONObject(DesktopBar.json(FAKE, "dev", false, null, "12.06 17:13 (일)",
-                new DesktopBar.PanelOps[]{c, null}, 5));
-        JSONObject p = o.getJSONObject("panels").getJSONObject("connect");
-        assertEquals(ConnectDetail.W, (float) p.getDouble("w"), 0.01);
-        assertEquals(List.of("w", "h", "ops", "at"), keys(p), "rows·host 같은 누를 자리가 없다");
-        assertTrue(texts(p.getJSONArray("ops")).containsAll(List.of("dev", "연결됨", "arch", "확인 중")));
-        float h = (float) p.getDouble("h");
-        assertEquals(2 * ConnectDetail.PAD + 2 * ConnectDetail.ROW_H + ConnectDetail.FOOT_H, h, 0.01);
-        JSONObject empty = new JSONObject(DesktopBar.json(FAKE, null, false, null, "",
-                new DesktopBar.PanelOps[]{DesktopBar.panel(FAKE, ConnectDetail.W, q -> ConnectDetail.render(q, 0, 0, List.of(), 0, 0), 0), null}, 5));
-        assertTrue(texts(empty.getJSONObject("panels").getJSONObject("connect").getJSONArray("ops")).contains("머신 없음 (~/.ssh/config)"));
+        assertEquals("[\"s\",0,0,360,40,12,1.5,\"#45475a\"]", ops.getJSONArray(2).toString());
+        assertTrue(texts(ops).contains("dev"));
     }
 
     private static List<String> keys(JSONObject o) {
@@ -215,72 +158,17 @@ class DesktopBarTest {
     }
 
     @Test
-    void 따옴표와_제어_문자는_JSON_이_막는다() throws Exception {
-        JSONObject o = bar("a\"b\\c\n", null);
-        assertEquals("a\"b\\c\n", o.getJSONObject("link").getString("name"));
-    }
-
-    @Test
     void 쓴_때만_다른_값은_같은_글_파일에는_맨_앞에_쓴_때() throws Exception {
-        String a = DesktopBar.body(FAKE, "dev", false, null, "12.06 17:13 (일)", ZONE, new DesktopBar.PanelOps[2], DesktopBar.Anim.NONE, NO_MEDIA, ALL, List.of());
-        String b = DesktopBar.body(FAKE, "dev", false, null, "12.06 17:13 (일)", ZONE, new DesktopBar.PanelOps[2], DesktopBar.Anim.NONE, NO_MEDIA, ALL, List.of());
+        String a = DesktopBar.body(FAKE, "12.06 17:13 (일)", ZONE, DesktopBar.Anim.NONE, NO_MEDIA, ALL, List.of());
+        String b = DesktopBar.body(FAKE, "12.06 17:13 (일)", ZONE, DesktopBar.Anim.NONE, NO_MEDIA, ALL, List.of());
         assertEquals(a, b, "DesktopBarFile 은 이 글로 견준다 (B11)");
         assertFalse(new JSONObject(a).has("at"));
         assertEquals("[32400000,0,32400000]", new JSONObject(a).getJSONArray("zone").toString(), "위젯의 시계가 셈할 시간대 (#61)");
-        assertFalse(a.equals(DesktopBar.body(FAKE, "dev", false, null, "12.06 17:13 (일)", new long[]{-18_000_000, 0, 0},
-                new DesktopBar.PanelOps[2], DesktopBar.Anim.NONE, NO_MEDIA, ALL, List.of())), "시간대가 바뀌면 새로 쓴다");
+        assertFalse(a.equals(DesktopBar.body(FAKE, "12.06 17:13 (일)", new long[]{-18_000_000, 0, 0},
+                DesktopBar.Anim.NONE, NO_MEDIA, ALL, List.of())), "시간대가 바뀌면 새로 쓴다");
         JSONObject f = new JSONObject(DesktopBar.stamp(a, 1796469000123L));
         assertEquals(1796469000123L, f.getLong("at"));
         assertEquals(2, f.getInt("v"));
-    }
-
-    /** 칩 ops 를 조각(["k", 이름, cx, cy])마다 나눈다: "" = 움직이지 않는 그림. 차례대로 */
-    private static java.util.LinkedHashMap<String, List<JSONArray>> parts(JSONArray ops) throws Exception {
-        java.util.LinkedHashMap<String, List<JSONArray>> out = new java.util.LinkedHashMap<>();
-        String cur = "";
-        out.put(cur, new ArrayList<>());
-        for (int i = 0; i < ops.length(); i++) {
-            JSONArray o = ops.getJSONArray(i);
-            if (o.getString(0).equals("k")) { cur = o.getString(1); out.putIfAbsent(cur, new ArrayList<>()); }
-            else out.get(cur).add(o);
-        }
-        return out;
-    }
-
-    @Test
-    void 아이콘_움직임_상태는_칩마다_anim() throws Exception {
-        MachineStats s = MachineStats.parse(MachineStatsTest.SAMPLE);
-        JSONObject o = new JSONObject(DesktopBar.body(FAKE, "dev", false, TopBarLine.machine("dev", s, false),
-                "12.06 17:13 (일)", ZONE, new DesktopBar.PanelOps[]{panel(), panel()}, DesktopBar.Anim.of(65), NO_MEDIA, ALL, List.of()));
-        assertTrue(chip(o, "machine").getJSONObject("anim").getBoolean("spin"), "65% ≥ 30%");
-        assertFalse(chip(o, "connect").has("anim"));
-        assertFalse(chip(o, "clock").has("anim"));
-        JSONObject still = new JSONObject(DesktopBar.body(FAKE, "dev", false, TopBarLine.machine("dev", s, false),
-                "12.06 17:13 (일)", ZONE, new DesktopBar.PanelOps[2], DesktopBar.Anim.NONE, NO_MEDIA, ALL, List.of()));
-        assertFalse(chip(still, "machine").getJSONObject("anim").getBoolean("spin"));
-    }
-
-    @Test
-    void 톱니바퀴는_CPU_30퍼센트부터_돈다_빠르기는_늘_같다() {
-        assertFalse(DesktopBar.Anim.spin(Double.NaN), "모름");
-        assertFalse(DesktopBar.Anim.spin(29.9), "한가");
-        assertTrue(DesktopBar.Anim.spin(30));
-        assertTrue(DesktopBar.Anim.spin(100));
-    }
-
-    @Test
-    void 톱니바퀴는_움직일_조각으로_적는다() throws Exception {
-        MachineStats s = MachineStats.parse(MachineStatsTest.SAMPLE);
-        JSONObject o = bar("dev", TopBarLine.machine("dev", s, false));
-        java.util.LinkedHashMap<String, List<JSONArray>> m = parts(chip(o, "machine").getJSONArray("ops"));
-        assertEquals(List.of("", "spin"), new ArrayList<>(m.keySet()));
-        assertEquals(1, m.get("spin").size(), "톱니바퀴 통째로: 다각형 하나");
-        JSONArray g = m.get("spin").get(0);
-        assertEquals("p", g.getString(0));
-        assertEquals(2, g.getJSONArray(1).length(), "바퀴 테두리 + 가운데 구멍");
-        assertEquals(MeterPaint.GEAR_TEETH * 5 * 2, g.getJSONArray(1).getJSONArray(0).length(), "이빨 8 × 점 5");
-        assertEquals(14, g.getDouble(4), 0, "지름 = 예전 프로세서 한 변 (같은 칩 자리)");
-        assertEquals(List.of("CPU", "20%", "RAM", "41%"), texts(new JSONArray(m.get(""))), "글은 움직이지 않는 그림에");
     }
 
     @Test

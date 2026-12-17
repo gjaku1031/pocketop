@@ -34,9 +34,7 @@ both "pocketop-firefox-install" "데스크톱 필요" "Requires the desktop" bas
 sed 's#^exec /opt/google/chrome/google-chrome#echo#' "$A/pocketop-chrome.sh" > "$t/pocketop-chrome"
 has "pocketop-chrome: 앱이 한국어" "--lang=ko " "$(run POCKETOP_LANG=ko LANG=en_US.UTF-8 HOME="$t" -- bash "$t/pocketop-chrome")"
 has "pocketop-chrome: 앱이 영어" "--lang=en-US " "$(run POCKETOP_LANG=en LANG=ko_KR.UTF-8 HOME="$t" -- bash "$t/pocketop-chrome")"
-both "pocketop-herdr (sh)" "사용법: pocketop-herdr" "usage: pocketop-herdr" sh "$A/pocketop-herdr" ""
 both "pocketop-open" "사용법: pocketop-open" "usage: pocketop-open" python3 "$A/pocketop-open"
-both "pocketop-herdr-pty" "사용법: pocketop-herdr-pty" "usage: pocketop-herdr-pty" python3 "$A/pocketop-herdr-pty"
 both "desktop_pack.py" "팩을 먼저 풀어야" "unpack the pack first" python3 "$L/desktop_pack.py" merge "$t"
 both "pocketop-desktop-remove" "목록 없음" "list from the desktop install is missing" env POCKETOP_STATE="$t" bash "$S/pocketop-desktop-remove"
 # 확장의 로그 (#36): 없는 명령을 적은 서비스를 띄우면 그 확장의 로그에 까닭이 남는다

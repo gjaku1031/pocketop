@@ -2,7 +2,6 @@ package io.github.gjaku1031.pocketop.connectrace;
 
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import io.github.gjaku1031.pocketop.herdr.GuestAlerts;
 import io.github.gjaku1031.pocketop.shellinput.InputDoor;
 import io.github.gjaku1031.pocketop.web.GuestOpen;
 
@@ -29,7 +28,6 @@ class PhoneWideNamesTest {
 
     @Test void 게스트가_붙는_소켓은_이름이_앱과_같다() throws IOException {
         assertGuestUses("pocketop-open", GuestOpen.SOCKET);
-        assertGuestUses("pocketop-herdr-pty", GuestAlerts.SOCKET);
     }
 
     private static void assertGuestUses(String script, String socket) throws IOException {

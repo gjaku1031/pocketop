@@ -31,7 +31,7 @@ public final class ExtensionAlerts {
     private static final String TAG = "PocketopExtension", CHANNEL = "pocketop-extension";
     /** 앱의 다른 알림과 겹치지 않게. 확장의 줄은 안드로이드의 알림 이름표로 가른다 */
     private static final int ID = 7400;
-    /** 두 번 짧게 떤다: 앱이 herdr 알림에 쓰던 것과 같다 (ADR-0029 결정 5) */
+    /** 두 번 짧게 떤다: 앱이 옛 herdr 알림에 쓰던 것과 같다 (ADR-0029 결정 5, 앱의 길은 #187 에 뺐다) */
     private static final long[] BUZZ = {0, 120, 80, 120};
     /** 모든 확장의 줄을 합친 수. 안드로이드는 앱 하나의 알림이 50 을 넘으면 새 것을 버린다: 앱의 몫을 남기고, 넘치면 우리가 오래된 것부터 거둔다 */
     static final int LINES = 40;

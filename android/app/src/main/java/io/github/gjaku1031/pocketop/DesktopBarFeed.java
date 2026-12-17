@@ -4,32 +4,17 @@ import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
 
-import io.github.gjaku1031.pocketop.connect.MachineCheck;
-import io.github.gjaku1031.pocketop.connect.MachineDirectory;
-import io.github.gjaku1031.pocketop.connect.MachineStats;
-import io.github.gjaku1031.pocketop.connect.MachineWatch;
 import io.github.gjaku1031.pocketop.media.MediaInUse;
 import io.github.gjaku1031.pocketop.text.NotShown;
 import io.github.gjaku1031.pocketop.ui.CanvasPaint;
-import io.github.gjaku1031.pocketop.ui.ConnectDetail;
 import io.github.gjaku1031.pocketop.ui.DesktopBar;
-import io.github.gjaku1031.pocketop.ui.MachineDetail;
 import io.github.gjaku1031.pocketop.ui.TopBarLine;
-import io.github.gjaku1031.pocketop.widget.BuiltinWidgets;
-
-import java.util.ArrayList;
-import java.util.List;
 
 /**
- * 데스크탑 위 막대에 넘길 값 (ADR-0031 결정 5, #412 ② 에서 옛 모니터 상단 바의 칩·연결 창이 하던 값 모으기를 옮겼다).
- * 칩(연결·머신 CPU·RAM·카메라와 마이크 사용 중·시계)과 칩 아래 창 둘(연결 목록·머신 상세)을 같은 그리기 코드로 적어
+ * 데스크탑 위 막대에 넘길 값 (ADR-0031 결정 5, #412 ② 에서 옛 모니터 상단 바의 칩이 하던 값 모으기를 옮겼다).
+ * 칩(카메라와 마이크 사용 중·시계·확장의 칩)과 확장의 칩 아래 창을 같은 그리기 코드로 적어
  * {@code /run/pocketop/pocketop-bar.json} 에 쓴다 ({@link DesktopBarFile}, 같은 값이면 다시 쓰지 않음). 위젯이 창을 열고 닫은 것은
- * {@link DesktopBarLink} 로 듣는다.
- * <p>
- * 들여다보기 (ADR-0029 결정 7 의 예외, ADR-0031 결정 5): 모니터 화면이 있는 동안만 ({@link #start}·{@link #stop}, 모니터 화면이 부른다).
- * 붙은 머신은 데스크탑이 모니터 앱일 때 10초(머신 창이 열리면 2초)마다 ({@link MachineWatch}).
- * 연결 목록의 머신들은 뒤에서 45초(연결 창이 열리면 5초)마다 ({@link MachineDirectory}): 창은 마지막 값을 바로 그린다.
- * 연결 창은 보기만 한다: 줄을 눌러 붙지 않는다 (사용자 12-07).
+ * {@link DesktopBarLink} 로 듣는다. 앱의 연결 칩과 머신 칩(붙은 머신 들여다보기)은 머신 붙기와 함께 뺐다 (#187).
  * <p>
  * 프로세스에 하나 ({@link #of}): Activity 가 다시 만들어져도 값·연결이 이어진다. Activity 를 모른다. 메인 스레드 전용.
  */
@@ -45,10 +30,6 @@ final class DesktopBarFeed {
 
     private final Session session;
     private final Handler main = new Handler(Looper.getMainLooper());
-    /** 붙은 머신 (데스크탑 터미널·폰 터미널의 pocketop-herdr 가 적은 것) */
-    final MachineWatch watch;
-    /** 연결 목록의 머신들과 마지막 확인 값 */
-    private final MachineDirectory directory;
     private final DesktopBarFile file = new DesktopBarFile();
     private final DesktopBarLink link;
     /** 확장이 낸 칩 */
@@ -61,68 +42,39 @@ final class DesktopBarFeed {
     private Runnable zoneOff;
     /** 카메라·마이크를 열고 닫은 것 (#159). 바꾼 스레드에서 온다 */
     private final Runnable media = () -> main.post(this::changed);
-    /** 위젯에 열린 창 (connect·machine, 확장의 위젯이면 그 id, 없으면 null) */
+    /** 위젯에 열린 창 (확장의 위젯 id, 없으면 null) */
     private String open;
-    /** 연결 창이 열린 동안의 줄 차례 (열 때 정한다, 닫혔으면 null) */
-    private List<String> connectOrder;
-
-    /** 창 둘(connect·machine)의 마지막 그림과 그 값: 값이 바뀔 때만 다시 그린다 (메인 스레드의 글 재기를 줄인다) */
-    private final DesktopBar.PanelOps[] panels = new DesktopBar.PanelOps[2];
-    private String connectKey;
-    private Object[] machineKey;
 
     private DesktopBarFeed(Session session) {
         this.session = session;
-        // 위 막대가 보이는 동안만 붙은 머신을 들여다본다: 문라이트 때는 보일 곳이 없다
-        watch = new MachineWatch(() -> session.monitorApp() == MonitorApp.DESKTOP, this::changed);
-        directory = new MachineDirectory(this::changed);
         widgets = new DesktopBarWidgets(session, this::changed);
         link = new DesktopBarLink(this::panel, widgets::press, widgets::deskSeen);
     }
 
-    /** 모니터 화면이 생김: 들여다보기를 시작하고 위젯의 창 소식을 듣는다 */
+    /** 모니터 화면이 생김: 위젯의 창 소식을 듣는다 */
     void start(android.content.Context app, DesktopBarWidgets.Host host) {
         this.app = app;
         widgets.start(app, host);
         if (started) return;
         started = true;
-        watch.start();
-        directory.start();
         link.start();
-        zoneOff = TimeZoneWatch.on(app, this::zoneChanged);
+        zoneOff = TimeZoneWatch.on(app, this::changed);
         MediaInUse.addObserver(media);
         changed();
     }
 
-    /** 폰의 시간대가 바뀜 (#61): 창의 '확인 20:10:05' 같은 시각도 다시 그린다 */
-    private void zoneChanged() {
-        connectKey = null;
-        machineKey = null;
-        changed();
-    }
-
-    /** 모니터 화면이 닫힘 (모니터를 뽑음): 머신을 들여다보지 않는다. 위 막대에는 마지막 값이 남는다 (위젯이 오래됨을 보인다) */
+    /** 모니터 화면이 닫힘 (모니터를 뽑음): 위 막대에는 마지막 값이 남는다 (위젯이 오래됨을 보인다) */
     void stop() {
         if (!started) return;
         started = false;
         widgets.stop();
-        watch.stop();
-        watch.setFast(false);
-        directory.stop();
-        directory.setFast(false);
         zoneOff.run();
         MediaInUse.removeObserver(media);
     }
 
-    /** 위젯의 창이 열림·닫힘 ({@link DesktopBarLink}, 바뀔 때와 열린 동안 박자마다). which = connect·machine 이나 확장의 위젯 id, 닫히면 null */
+    /** 위젯의 창이 열림·닫힘 ({@link DesktopBarLink}, 바뀔 때와 열린 동안 박자마다). which = 확장의 위젯 id, 닫히면 null */
     private void panel(String which) {
-        if (!java.util.Objects.equals(which, open)) {
-            open = which;
-            watch.setFast("machine".equals(which));
-            boolean connect = "connect".equals(which);
-            connectOrder = connect ? ConnectDetail.order(directory.hosts(), directory::get, watch.target()) : null;
-            directory.setFast(connect);
-        }
+        open = which;
         changed();
     }
 
@@ -132,55 +84,13 @@ final class DesktopBarFeed {
         changed();
     }
 
-    /** 값이 바뀜 (붙은 머신·머신 목록·카메라와 마이크·확장의 칩·칩의 차례): 위 막대 값을 다시 적는다. 같은 글이면 쓰지 않는다 */
+    /** 값이 바뀜 (카메라와 마이크·확장의 칩·칩의 차례·시간대): 위 막대 값을 다시 적는다. 같은 글이면 쓰지 않는다 */
     void changed() {
         long now = System.currentTimeMillis();
-        String target = watch.target();
-        MachineStats stats = watch.stats();
-        boolean failing = watch.failing();
-        long statsAt = watch.statsAt();
-
-        List<String> hosts = directory.hosts();
-        List<ConnectDetail.Row> rows = new ArrayList<>();
-        for (String h : connectOrder != null ? connectOrder : ConnectDetail.order(hosts, directory::get, target))
-            rows.add(ConnectDetail.Row.of(h, directory.get(h), target));
-        int hidden = Math.max(0, hosts.size() - ConnectDetail.MAX_ROWS);
-        long checked = checkedAt(hosts);
-        String ck = ConnectDetail.key(rows, hidden, checked);
-        if (!ck.equals(connectKey)) {
-            connectKey = ck;
-            panels[0] = DesktopBar.panel(measure, ConnectDetail.W, p -> ConnectDetail.render(p, 0, 0, rows, hidden, checked), checked);
-        }
-        if (!directory.on()) {   // 확장의 것이거나 없는 것이다 (#144)
-            panels[0] = null;
-            connectKey = null;
-        }
-        Object[] mk = {target, stats, failing, statsAt};
-        if (!java.util.Arrays.equals(mk, machineKey)) {   // stats 는 받을 때마다 새 객체 (같은 객체 = 같은 값)
-            machineKey = mk;
-            panels[1] = DesktopBar.panel(measure, MachineDetail.W, p -> MachineDetail.render(p, 0, 0, target, stats, failing, statsAt), statsAt);
-        }
-        file.write(DesktopBar.body(measure, target, failing, TopBarLine.machine(target, stats, failing),
-                TopBarLine.clock(now), TopBarLine.zone(now), panels, anim(stats, failing), MediaInUse.now(),
+        // 아이콘의 움직임 (#429): 데스크탑이 모니터 앱일 때만 (뒤에 있는 데스크탑이 다시 그리지 않게)
+        DesktopBar.Anim anim = session.monitorApp() == MonitorApp.DESKTOP ? DesktopBar.Anim.FRONT : DesktopBar.Anim.NONE;
+        file.write(DesktopBar.body(measure, TopBarLine.clock(now), TopBarLine.zone(now), anim, MediaInUse.now(),
                 widgets.order(), widgets.chips(measure), widgets.desk(measure)), now);
-    }
-
-    /**
-     * 위 막대 아이콘의 움직임 (#429): 데스크탑이 모니터 앱일 때만 (뒤에 있는 데스크탑이 다시 그리지 않게). 톱니바퀴는 붙은 머신 CPU 30% 부터
-     */
-    private DesktopBar.Anim anim(MachineStats s, boolean failing) {
-        if (session.monitorApp() != MonitorApp.DESKTOP) return DesktopBar.Anim.NONE;
-        return DesktopBar.Anim.of(s == null || failing ? Double.NaN : s.cpu * 100);
-    }
-
-    /** 마지막으로 머신 목록을 확인한 때 (벽시계 ms, 아직이면 0) */
-    private long checkedAt(List<String> hosts) {
-        long at = 0;
-        for (String h : hosts) {
-            MachineCheck.Info i = directory.get(h);
-            if (i != null) at = Math.max(at, i.checkedAt);
-        }
-        return at;
     }
 
     /**
@@ -207,7 +117,7 @@ final class DesktopBarFeed {
                 b.append(' ').append(k).append('=').append(ps.getJSONObject(k).get("w")).append('x').append(ps.getJSONObject(k).get("h"));
             }
             long ago = SystemClock.elapsedRealtime() - file.lastAt();
-            return b.append(" · 열린 창 ").append(open == null ? "없음" : open).append(" · 들여다보기 ").append(started ? "켬" : "끔")
+            return b.append(" · 열린 창 ").append(open == null ? "없음" : open).append(" · 듣기 ").append(started ? "켬" : "끔")
                     .append(" · 바탕 ").append(widgets.deskState()).append(" · 마지막 씀 ").append(ago / 1000).append("초 전").append(" · ").append(j.length()).append("바이트").toString();
         } catch (org.json.JSONException e) {
             return "값을 읽지 못함";

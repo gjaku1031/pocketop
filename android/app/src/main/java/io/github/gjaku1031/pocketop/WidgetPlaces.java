@@ -19,7 +19,6 @@ final class WidgetPlaces {
             Map.entry("pocketop/usage", R.string.widget_usage), Map.entry("pocketop/usage-detail", R.string.widget_usage_detail),
             Map.entry("pocketop/alerts", R.string.widget_alerts),
             Map.entry("pocketop/top-clock", R.string.widget_clock), Map.entry("pocketop/top-battery", R.string.widget_battery),
-            Map.entry("pocketop/bar-connect", R.string.widget_bar_connect), Map.entry("pocketop/bar-machine", R.string.widget_bar_machine),
             Map.entry("pocketop/bar-camera", R.string.widget_bar_camera),
             Map.entry("pocketop/bar-mic", R.string.widget_bar_mic), Map.entry("pocketop/bar-clock", R.string.widget_clock),
             Map.entry("pocketop/desk-usage", R.string.widget_usage));

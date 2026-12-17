@@ -310,4 +310,4 @@ main 의 extensions/index.json ─▶ CI (ext-index.yml): manifest 끼우기·�
 아래는 지금 앱에 들어 있지만 확장이 된다 (기획서 7·8장). 새 코드가 여기에 기대지 않게 한다.
 
 - 데스크탑 손질 `pocketop-desktop-tweaks.sh` 전부: 데스크탑 위 막대(`ui/DesktopBar`, `DesktopBarFeed`), 맥 배치 (앱 토글 단축키는 #199 에서 확장으로 옮겼다). 새 데스크탑의 것은 `extensions/starter` 이고 (어두운 색과 단색 바탕은 그 안의 테마다. 터미널은 #216 에서 개인 확장으로 옮겼다), 앱 안의 것은 손질을 쓰던 홈에만 남아 있다 (`guest/TweakedHome`)
-- 터미널 머신과 herdr (`connect/`, `herdr/`, `guest/assets/linux/pocketop-herdr*`, 안내글 `assets/mcp/instructions-herdr.md`·`mcp-skills/herdr`). 공식 확장 `ssh` 는 #216 에서 개인 확장으로 옮겼다. 새 우분투에는 앱의 것을 넣지 않고, 앱이 준비해 주던 홈에서만 이어 간다 (`guest/HerdrHome`). 앱은 확장의 id 를 알지 않는다: 확장을 권하던 `SshMove` 와 그 확장의 상태를 읽던 길은 뺐다 (#187 이 나머지를 걷는다)
+- 터미널 머신과 herdr: 0.5.5 에 앱에서 모두 뺐다 (#187). 앱의 머신 붙기(`connect/`, `herdr/`, `pocketop-herdr*`, `pocketop-machine-probe`, herdr 안내글)와 막대의 연결·머신 칩이 없다. 깔린 게스트 파일은 `retired-files.list` 가 치운다. 서버 연결과 그 칩은 공식 확장 `ssh` 였다가 #216 에서 개인 확장으로 옮겼다

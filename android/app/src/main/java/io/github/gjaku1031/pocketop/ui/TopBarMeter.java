@@ -6,7 +6,7 @@ import java.util.List;
 
 /**
  * 상단 바 오른쪽 막대 칩 하나의 모양 (#372): [아이콘] [이름 ▰▰▱ 42%] [이름 ▰▱▱ 18%] [덧붙임]. 아이콘은 톱니바퀴 (사용자 12-07).
- * 머신 칩(dev · CPU · RAM)이 쓴다. 막대 색은 {@link #level} 로 초록 → 노랑 → 빨강.
+ * 확장의 막대 칩(서버 · CPU · RAM)이 쓴다. 막대 색은 {@link #level} 로 초록 → 노랑 → 빨강.
  * 안드로이드 API 를 쓰지 않는다 (TopBarLineTest). 그리기는 {@link TopBarPaint}.
  */
 public final class TopBarMeter {

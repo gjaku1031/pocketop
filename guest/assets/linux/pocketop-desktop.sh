@@ -77,9 +77,6 @@ kwriteconfig6 --file plasma-localerc --group Translations --key LANGUAGE "${LANG
 # 키보드 배열 (#30): 앱이 고른 XKB 배열을 KWin 설정에 옮긴다 (중첩 KWin 은 컴포지터의 키맵을 쓰지 않는다).
 # 고른 것이 그대로면 건드리지 않는다: /usr/local/bin/pocketop-keyboard-layout (assets/linux/pocketop-keyboard-layout.sh)
 [ -n "${POCKETOP_KEYBOARD_LAYOUT:-}" ] && /usr/local/bin/pocketop-keyboard-layout "$POCKETOP_KEYBOARD_LAYOUT"
-# 데스크탑 안 셸의 표시 (#412): pocketop-herdr 가 붙은 herdr 표시(/run/pocketop/herdr-target)에 desktop 으로 적는다.
-# Pocketop 의 머신 값·알림 패인 찾기가 데스크탑 ghostty 에서 붙은 머신도 본다 (마지막으로 붙은 것이 이긴다)
-export POCKETOP_TERM=desktop
 # 한글: Pocketop 이 조합하고(Ctrl+Space, 터미널과 같음) KWin 입력기 자리의 pocketop-ime 가 입력란에 넣는다.
 # (중첩 KWin 은 입력기에 키를 넘기지 않아 fcitx5 로는 Chrome 등 Wayland 입력란에 한글이 안 들어갔다)
 printf '[Desktop Entry]\nType=Application\nName=Pocketop input method\nName[ko]=Pocketop 입력기\nExec=/usr/local/bin/pocketop-ime\nNoDisplay=true\nX-KDE-Wayland-VirtualKeyboard=true\n' > /usr/local/share/applications/pocketop-ime.desktop

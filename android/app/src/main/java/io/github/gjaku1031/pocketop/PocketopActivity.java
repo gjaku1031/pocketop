@@ -553,8 +553,6 @@ public class PocketopActivity extends Activity implements Session.Ui, MouseContr
     @Override public TerminalBackend newLocalTerminal() {
         GhosttyBackend b = new GhosttyBackend(this, settings.phoneTextSize());
         configure(b);
-        // pocketop-herdr 가 붙은 herdr 표시에 적는다: 위 막대는 여기서 붙은 머신도 본다 (#377·#412)
-        b.setShellEnv("POCKETOP_TERM=" + io.github.gjaku1031.pocketop.connect.HerdrTarget.PHONE);
         Log.i(TAG, "로컬 터미널 새로 만듦 (ghostty)");
         return b;
     }
@@ -608,13 +606,7 @@ public class PocketopActivity extends Activity implements Session.Ui, MouseContr
         session.headline().toast(kind, s);
     }
 
-    /** 폰 터미널(로컬 터미널)에 바로 온 데스크탑 알림 (OSC 9·777): herdr 의 에이전트 알림만 폰 알림으로 (#412, Session.phoneTerminalNotification) */
-    @Override public void onNotification(String title, String body) { session.phoneTerminalNotification(title, body); }
 
-    /** herdr 알림을 상태 글로도 (진동·시스템 알림은 세션이 이미 했다, ADR-0029 결정 5) */
-    @Override public void onHerdrNotification(String title, String body) {
-        toast(PhoneHeadline.Toast.WARN, "⚠ " + (title.isEmpty() ? body : body.isEmpty() ? title : title + " — " + body));
-    }
 
     /**
      * 모니터 화면을 닫는다: 세션이 다음 Activity 를 붙이기 직전, 모니터가 빠지거나 다시 띄울 때, 이 Activity 가 끝날 때.
