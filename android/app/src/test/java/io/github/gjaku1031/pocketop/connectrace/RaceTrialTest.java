@@ -22,16 +22,6 @@ class RaceTrialTest {
     };
 
     @Test
-    void 예전_켬끔_키는_열_때_지운다() {
-        // #270 전에는 이 저장소의 on 이 켬·끔이었다. 이제 Pocketop 설정 monitorHz (기본 120 = 켬): 예전에 꺼 둔 기기도 켜진다 (ADR-0030)
-        prefs.put(RaceTrial.OLD_ON, 0);
-        prefs.put(RaceTrial.HZ, 144);
-        new RaceTrial(store, () -> settingHz);
-        assertFalse(prefs.containsKey(RaceTrial.OLD_ON));
-        assertEquals(144, prefs.get(RaceTrial.HZ), "시험 값은 그대로 (설정이 바뀔 때 지운다)");
-    }
-
-    @Test
     void 정하지_않았으면_기본값() {
         RaceTrial t = new RaceTrial(store, () -> settingHz);
         assertEquals(120, t.hz(), "Pocketop 설정의 주사율");

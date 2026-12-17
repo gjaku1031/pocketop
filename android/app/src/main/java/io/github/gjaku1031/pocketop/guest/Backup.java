@@ -195,12 +195,11 @@ public final class Backup {
     }
 
     /**
-     * Pocketop 백업 파일 이름 (같은 이름이 있으면 MediaStore 가 " (1)" 을 붙인다). 이름을 바꾸기 전(앱 0.5.4 전)에 만든 것은
-     * deck-backup-날짜.deckbak 이고 다운로드/Deck 에 있다 (#201): 읽기만 한다
+     * Pocketop 백업 파일 이름 (같은 이름이 있으면 MediaStore 가 " (1)" 을 붙인다)
      */
-    private static final java.util.regex.Pattern BACKUP_NAME = java.util.regex.Pattern.compile("(pocketop-backup-\\d{8}-\\d{4}( \\(\\d+\\))?\\.pocketopbak|deck-backup-\\d{8}-\\d{4}( \\(\\d+\\))?\\.deckbak)");
+    private static final java.util.regex.Pattern BACKUP_NAME = java.util.regex.Pattern.compile("(pocketop-backup-\\d{8}-\\d{4}( \\(\\d+\\))?\\.pocketopbak)");
     /** 그 이름을 MediaStore 에서 찾는 조건 */
-    private static final String BACKUP_LIKE = "(" + MediaStore.MediaColumns.DISPLAY_NAME + " LIKE 'pocketop-backup-%' OR " + MediaStore.MediaColumns.DISPLAY_NAME + " LIKE 'deck-backup-%')";
+    private static final String BACKUP_LIKE = "(" + MediaStore.MediaColumns.DISPLAY_NAME + " LIKE 'pocketop-backup-%')";
 
     /** 가장 늦게 더한 Pocketop 백업 (같으면 id 가 큰 것). 없으면 null */
     static Found newestBackup(List<Found> all) {

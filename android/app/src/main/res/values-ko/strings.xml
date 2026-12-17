@@ -1748,7 +1748,6 @@
     <string name="market_conflict">%1$s과(와) 함께 사용 불가</string>
     <string name="market_update_waits">업데이트 대기 중: %1$s</string>
     <string name="market_broken">반복 종료로 중지됨</string>
-    <string name="market_needs_update">업데이트 필요 (이전 Pocketop용)</string>
     <string name="market_lost">우분투 변경 후 다시 설치되지 않음</string>
     <string name="market_awaits_desktop">우분투 변경으로 없음. 데스크톱을 설치하면 다시 설치 여부를 물음</string>
     <string name="market_awaits_answer">우분투 변경으로 없음. 다시 설치를 허용하면 돌아옴</string>

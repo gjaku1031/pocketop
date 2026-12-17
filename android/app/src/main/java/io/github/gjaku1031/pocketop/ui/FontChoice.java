@@ -20,7 +20,7 @@ public record FontChoice(Term terminal, String terminalAsset, String iconAsset) 
     public static final String ICON_ASSET = "OpenMonoNerd-Regular.ttf";
     static final String D2CODING_ASSET = "D2Coding-Regular.ttf";
 
-    /** 설정 값(openmono·d2coding·mono·file, 옛 meslo)으로. 모르는 값은 기본(OpenMono) */
+    /** 설정 값(openmono·d2coding·mono·file)으로. 모르는 값은 기본(OpenMono) */
     public static FontChoice of(String termFont) {
         Term t = term(termFont);
         return new FontChoice(t, t == Term.D2CODING ? D2CODING_ASSET : null, ICON_ASSET);
@@ -32,7 +32,7 @@ public record FontChoice(Term terminal, String terminalAsset, String iconAsset) 
             case "d2coding": return Term.D2CODING;
             case "mono": return Term.MONO;
             case "file": return Term.FILE;
-            default: return Term.OPENMONO;   // openmono, 옛 meslo(12-05 바꿈), 모르는 값
+            default: return Term.OPENMONO;   // openmono, 모르는 값
         }
     }
 }

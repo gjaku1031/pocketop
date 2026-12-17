@@ -34,7 +34,7 @@ public final class PocketopSettings {
             CURSOR_SHAPE = "cursorShape", CURSOR_BLINK = "cursorBlink",
             /** 한/영 바꾸기 키 ({@code input.HangulInput.ToggleKey}, "auto" = 폰 언어로, #229) */
             HANGUL_TOGGLE = "hangulToggle",
-            /** 터미널 글꼴 "openmono"(예전 "meslo" 는 PocketopActivity.loadTypeface 가 옮김)·"d2coding"·"mono"(시스템 고정폭)·"file"(filesDir/font.ttf) 과 한글 글꼴 ({@code ui.Fonts.Hangul} 이름 소문자) (#229) */
+            /** 터미널 글꼴 "openmono"·"d2coding"·"mono"(시스템 고정폭)·"file"(filesDir/font.ttf) 과 한글 글꼴 ({@code ui.Fonts.Hangul} 이름 소문자) (#229) */
             TERM_FONT = "termFont", HANGUL_FONT = "hangulFont";
     /**
      * 모니터를 꽂을 때마다 기준 화면을 모니터로 거는지 "on"/"off" (#242, 기본 켬, ADR-0025). ITEMS 의 선택 항목.
@@ -79,26 +79,6 @@ public final class PocketopSettings {
     public static final int MONITOR_HZ_MIN = io.github.gjaku1031.pocketop.connectrace.ConnectRace.MIN_HZ, MONITOR_HZ_MAX = io.github.gjaku1031.pocketop.connectrace.ConnectRace.MAX_HZ;
     /** {@link #MONITOR_HZ} 가 이 값이면 연결 순간 경주를 끈다 */
     public static final int MONITOR_HZ_OFF = 60;
-    /** 없앤 모니터 터미널 글자 크기의 키 ({@link #RETIRED}, 값은 {@link #PHONE_TEXT_SIZE} 로 옮긴다) */
-    static final String OLD_TEXT_SIZE = "textSize";
-    /**
-     * 없앤 설정 키: 저장소에 남은 값은 지우고, 설정 파일(Pocketop 백업)에 든 것은 말없이 건너뛴다.
-     * <ul>
-     * <li>"cursorPredict": 그려지는 커서의 움직임 예측(#244) — 게임에서 클릭 자리와 보이는 커서가 어긋나고 커서가 떨려 #256 에서 뺐다 (사용자 12-01)</li>
-     * <li>"panelBrightness"·"screensaver": Pocketop 이 정하던 폰 화면 밝기(기본 0.3)와 폰 화면 보호기(#265) — 폰 밝기는 안드로이드 설정을
-     *     그대로 따르기로 하고 둘 다 뺐다 (#284, 사용자 12-01)</li>
-     * <li>"sidebarWidth"·"sidebarFolded"·"usageProviders": 모니터 사이드바의 너비·접은 줄·USAGE 제공자 순서 — 모니터가 herdr TUI 가 되며
-     *     사이드바와 다른 사용량 펼침을 없앴다 (#337, ADR-0029)</li>
-     * <li>"machines"·"machine"·"herdrTarget": 터미널 머신 기록(주소·키·프록시)·고른 머신과, 잠깐 둔 모니터 herdr 의 붙을 대상 —
-     *     모니터 터미널이 게스트 셸이 되고 사용자가 셸에서 머신 이름을 쳐서 붙으며 없앴다 (#332, 사용자 12-05)</li>
-     * <li>"guestUrls"·"webUrl"·"webZoom": 게스트가 연 주소의 행선지(웹 칸 / 데스크탑 Chrome), 웹 칸의 마지막 주소·호스트별 배율 —
-     *     WebView 웹 칸을 없애고 웹은 게스트 Chrome 하나가 되었다 (#355, 사용자 12-05)</li>
-     * <li>"textSize": 모니터 터미널의 글자 크기 — 모니터 터미널을 없앴다 (#412 ②, ADR-0031). 저장소에 남은 값은 지우기 전에
-     *     {@link #PHONE_TEXT_SIZE} 가 없을 때 그리로 옮긴다 (예전 폰 터미널의 처음 크기가 이 값이었다)</li>
-     * </ul>
-     */
-    public static final Set<String> RETIRED = Collections.unmodifiableSet(new HashSet<>(Arrays.asList("cursorPredict", "panelBrightness", "screensaver",
-            "sidebarWidth", "sidebarFolded", "usageProviders", "machines", "machine", "herdrTarget", "guestUrls", "webUrl", "webZoom", OLD_TEXT_SIZE)));
     /** 폰 터미널의 글자 크기 (ITEMS 의 슬라이더, Ctrl + / − / 0 으로도, #101) */
     public static final String PHONE_TEXT_SIZE = "phoneTextSize";
     /** 터미널 색 테마 이름과 가져온 테마들 ({@code terminal.TermTheme#encode} 저장 글자) (ITEMS 밖, #229) */
@@ -396,8 +376,6 @@ public final class PocketopSettings {
             }
         }
 
-        @Override public boolean retired(String store, String key) { return store.equals("pocketop") && RETIRED.contains(key); }
-
         @Override public boolean valid(String store, String key, Object v) {
             if (store.equals("moonlight")) {
                 String s = (String) v;
@@ -439,10 +417,7 @@ public final class PocketopSettings {
     public PocketopSettings(Context c) {
         p = c.getSharedPreferences("pocketop", Context.MODE_PRIVATE);
         firstValues(p, c.getFilesDir());
-        migrateTextSize(p);
         dropRetiredWidgets(p);
-        // 없앤 키가 저장소에 남아 내보내기에 실려 다니지 않게
-        for (String key : RETIRED) if (p.contains(key)) p.edit().remove(key).apply();
     }
 
     /**
@@ -527,18 +502,6 @@ public final class PocketopSettings {
         Slider s = (Slider) item(key);
         v = Math.max(s.min, Math.min(s.max, v));
         if (s.integer) p.edit().putInt(key, Math.round(v)).apply(); else p.edit().putFloat(key, v).apply();
-    }
-
-    /**
-     * 모니터 터미널의 글자 크기(textSize, #412 ② 에서 없앰)를 폰 터미널 글자 크기로 옮긴다: 폰 터미널 크기를 따로 정한 적이 없으면
-     * 그 크기가 처음 값이었다. 따로 정했으면 그대로 둔다. 옛 키는 {@link #RETIRED} 로 지운다
-     */
-    static void migrateTextSize(SharedPreferences p) {
-        if (!p.contains(OLD_TEXT_SIZE) || p.contains(PHONE_TEXT_SIZE)) return;
-        Slider s = (Slider) item(PHONE_TEXT_SIZE);
-        int v;
-        try { v = p.getInt(OLD_TEXT_SIZE, (int) s.def); } catch (ClassCastException e) { return; }
-        p.edit().putInt(PHONE_TEXT_SIZE, Math.round(Math.max(s.min, Math.min(s.max, v)))).apply();
     }
 
     /** 폰 터미널 글자 크기 (px) */

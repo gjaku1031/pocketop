@@ -312,17 +312,6 @@ class MonitorAppsTest {
     }
 
     @Test
-    void 옛_이름_terminal_browser_는_데스크탑으로_연다() {
-        stream();
-        for (String old : new String[]{"terminal", "browser"}) {
-            apps.open(MonitorApp.MOONLIGHT);
-            apps.open(MonitorApp.of(old));
-            assertEquals(MonitorApp.DESKTOP, apps.app(), old);
-            assertEquals(MonitorApps.Front.DESKTOP, apps.front(), old);
-        }
-    }
-
-    @Test
     void 백업_동안_데스크탑을_내리고_끝나면_다시_띄운다() {
         apps.key(KeyRoute.Kind.GUI, guiKey(29, true));
         log.clear();

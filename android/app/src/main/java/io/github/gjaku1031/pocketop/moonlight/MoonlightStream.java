@@ -516,7 +516,6 @@ public final class MoonlightStream {
     public void forget(StreamPc target) {
         if (pc != null && pc.uuid.equals(target.uuid)) dropConnection(NO_MESSAGE);
         store.removePc(target.uuid);
-        StreamInput.forgetOld(store, target.uuid);   // #400 전의 마우스 모드·커서 기억
         changed();
     }
 

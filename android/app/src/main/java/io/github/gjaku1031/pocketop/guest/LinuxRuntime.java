@@ -73,7 +73,6 @@ public final class LinuxRuntime {
         // apt 가 libc6 를 패치 없이 덮어썼을 때를 대비 (보통은 게스트의 pocketop-glibc-patch 가 처리)
         GlibcPatch.ensure(r);
         retireGuestFiles(r);
-        renamedGuest(r);
         syncGuestFilesLater(r);
         // 호스트 이름: uname 은 훅이 DDNATV_HOSTNAME 으로, 정적 Go 프로그램(oh-my-posh 등)이 읽는
         // /proc/sys/kernel/hostname 은 이 파일을 마운트해서
@@ -162,26 +161,6 @@ public final class LinuxRuntime {
         } catch (Exception e) {
             // 게스트 파일이 안 든 APK(로컬 빌드)이거나 쓰지 못함: 지금 있는 파일로 계속 간다
             Log.w(TAG, "게스트 파일 맞추기 실패", e);
-        }
-    }
-
-    /**
-     * 이름을 바꾸기 전(앱 0.5.4 전)의 우분투를 한 번 옮긴다 ({@link GuestRename}, #201). 옮긴 것이 있었으면 새 자리의 게스트 파일을 지금 놓는다:
-     * 옛 자리의 것은 방금 {@link #retireGuestFiles} 가 치웠고, 뒷 스레드의 맞추기({@link #syncGuestFilesLater})를 기다리면 그새 뜬
-     * 데스크탑과 확장 엔진이 새 자리에서 아무것도 찾지 못한다. 훅은 바꾸지 않는다 (새 훅의 시험은 뒷 스레드가 한다). 한 번이라 UI 스레드여도 된다
-     */
-    private static void renamedGuest(File r) {
-        List<String> log = new java.util.ArrayList<>();
-        try {
-            boolean moved = GuestRename.run(r, USER, new File(app.getFilesDir(), ".wayland-rt"), log);
-            if (!log.isEmpty()) Log.i(TAG, "이름 바꾸기 전의 우분투를 옮김: " + log);
-            if (!moved) return;
-            List<String> placed = GuestFiles.sync(path -> app.getAssets().open(path), r, staged -> false);
-            Log.i(TAG, "새 자리의 게스트 파일을 놓음: " + placed.size() + "개");
-            installFonts(r);
-            retireGuestFiles(r);
-        } catch (IOException e) {
-            Log.w(TAG, "이름 바꾸기 전의 우분투 옮기기 실패: 다음에 다시 (" + log + ")", e);
         }
     }
 

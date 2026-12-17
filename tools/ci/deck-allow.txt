@@ -1,28 +1,7 @@
 # 옛 이름 검사(tools/ci/deck-check.py)의 허용 목록 (#201). 형식: 경로 glob<탭>정규식<탭>까닭. 정규식이 맞는 범위 안의 deck 만 지나간다.
-# 줄기만 한다. 갈아타기 코드는 0.6 에서 걷으며 여기서도 지운다.
 
-# 쓰던 폰을 옮기는 코드: 옮길 옛 이름을 적어야 한다
-android/app/src/main/java/io/github/gjaku1031/pocketop/guest/GuestRename.java	deck	갈아타기: 이름을 바꾸기 전의 우분투를 옮긴다 (0.6 에서 걷음)
-android/app/src/test/java/io/github/gjaku1031/pocketop/guest/GuestRenameTest.java	deck	갈아타기의 시험
-android/app/src/main/java/io/github/gjaku1031/pocketop/settings/OldNames.java	deck	갈아타기: 이름을 바꾸기 전의 설정을 옮긴다 (0.6 에서 걷음)
-android/app/src/main/java/io/github/gjaku1031/pocketop/settings/PrefsRename.java	deck	갈아타기: 옛 설정 파일과 알림 채널
-android/app/src/test/java/io/github/gjaku1031/pocketop/settings/OldNamesTest.java	deck	갈아타기의 시험
-android/app/src/main/java/io/github/gjaku1031/pocketop/extension/OldNamesInBundle.java	deck	옛 판 확장을 알아보는 표
-android/app/src/test/java/io/github/gjaku1031/pocketop/extension/OldNamesInBundleTest.java	deck	옛 판 확장을 알아보는 시험
+# 물러난 게스트 파일
 guest/assets/retired-files.list	deck	물러난 게스트 파일: 옛 자리를 적은 목록
-
-# 이미 만든 백업과 설정 파일은 계속 읽는다 (#191 정한 것)
-android/app/src/main/java/io/github/gjaku1031/pocketop/guest/Backup.java	deck-backup-[^ ]*|\.deckbak|다운로드/Deck	옛 백업 읽기
-android/app/src/main/java/io/github/gjaku1031/pocketop/guest/BackupCipher.java	DECKBK01	옛 백업 머리 읽기
-android/app/src/main/java/io/github/gjaku1031/pocketop/guest/BackupEntries.java	deck/(prefs|manifest)\.json	옛 백업 안의 이름 읽기
-android/app/src/main/java/io/github/gjaku1031/pocketop/guest/BackupPrefs.java	"deck…"	옛 백업 설명
-android/app/src/main/java/io/github/gjaku1031/pocketop/settings/SettingsFile.java	"deck(-settings)?"	옛 설정 파일 읽기
-android/app/src/test/java/io/github/gjaku1031/pocketop/guest/BackupLatestTest.java	deck-backup-[^"]*	옛 백업 읽기의 시험
-docs/adr/0023-pocketop-backup-encrypted.md	다운로드/Deck/deck-backup-<날짜>\.deckbak|DECKBK01|`deck/…`	옛 백업 읽기
-
-# 다른 컴퓨터(herdr 머신)의 파일: 이름을 바꾸지 않기로 했다 (#191)
-*	\.config/deck/alert-mute	다른 컴퓨터의 파일
-README*.md	mkdir -p ~/\.config/deck 	다른 컴퓨터의 파일
 
 # 미리 빌드한 라이브러리에 박힌 판 이름
 android/third_party/ghostty-vt/UPSTREAM.md	\+deck\.1|`deck\.N`	libghostty-vt.a 의 판 이름 (다시 빌드할 때 바꾼다)

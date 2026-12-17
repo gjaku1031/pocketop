@@ -29,7 +29,6 @@ public final class AndroidServicesPort implements Services.Port {
 
     @Override public Map<String, Records.Entry> records() { return Records.read(new File(LinuxRuntime.hostHome())); }
     @Override public boolean placed(Records.Entry e) { return new File(LinuxRuntime.root(), e.dir()).isDirectory(); }
-    @Override public boolean outdated(Records.Entry e) { return OldNamesInBundle.find(new File(LinuxRuntime.root(), e.dir()).toPath(), e.digest()) != null; }
     @Override public Fit.Ubuntu ubuntu() { return AndroidExtensionPort.ubuntu(); }
     @Override public boolean desktopUp() { return GuiService.desktopListening(); }
 

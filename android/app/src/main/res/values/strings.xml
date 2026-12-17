@@ -1748,7 +1748,6 @@
     <string name="market_conflict">Can’t be used with %1$s</string>
     <string name="market_update_waits">Update on hold: %1$s</string>
     <string name="market_broken">Stopped after repeated crashes</string>
-    <string name="market_needs_update">Update required (made for an earlier Pocketop)</string>
     <string name="market_lost">Not reinstalled after Ubuntu changed</string>
     <string name="market_awaits_desktop">Missing since Ubuntu changed. You’ll be asked again once the desktop is installed</string>
     <string name="market_awaits_answer">Missing since Ubuntu changed. Comes back when you allow reinstalling</string>

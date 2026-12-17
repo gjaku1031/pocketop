@@ -57,43 +57,15 @@ class StreamInputTest {
 
     // ================= 시작 =================
     @Test
-    void 붙을_때는_PC_커서를_건드리지_않고_예전_마우스_모드_기억을_지운다() {
+    void 붙을_때는_PC_커서를_건드리지_않는다() {
         engine.pc = FakeStreamEngine.pc("집PC", "192.0.2.10");
-        engine.values.put(StreamInput.KEY_OLD_MOUSE_MODE + engine.pc.uuid, "absolute");
-        engine.values.put(StreamInput.KEY_OLD_PC_VIEW + engine.pc.uuid, "true");
-        engine.values.put(StreamInput.KEY_PC_CURSOR_HIDDEN, engine.pc.uuid);
-        engine.values.put(StreamInput.KEY_PC_SESSION_QUIT, engine.pc.uuid);
         stream.surfaceReady("모니터", null, 2560, 1440);
         stream.enter();
 
         engine.events.started();
 
         assertEquals(0, flips(), "PC 커서는 기억으로 뒤집지 않는다: 꺼져 있는지는 영상으로 본다");
-        assertNull(engine.values.get(StreamInput.KEY_OLD_MOUSE_MODE + engine.pc.uuid));
-        assertNull(engine.values.get(StreamInput.KEY_OLD_PC_VIEW + engine.pc.uuid));
-        assertNull(engine.values.get(StreamInput.KEY_PC_CURSOR_HIDDEN));
-        assertNull(engine.values.get(StreamInput.KEY_PC_SESSION_QUIT));
         assertFalse(input.pocketopCursor(), "영상이 오는 동안 커서는 영상 속 PC 커서 하나");
-    }
-
-    @Test
-    void 다른_PC_의_예전_기억은_그대로_둔다() {
-        engine.values.put(StreamInput.KEY_PC_CURSOR_HIDDEN, "uuid-다른PC");
-        streaming();
-        assertEquals("uuid-다른PC", engine.values.get(StreamInput.KEY_PC_CURSOR_HIDDEN), "그 PC 에 붙을 때 지운다");
-    }
-
-    @Test
-    void PC_를_지우면_그_PC_의_예전_기억도_지운다() {
-        streaming();
-        String uuid = engine.pc.uuid;
-        engine.values.put(StreamInput.KEY_OLD_MOUSE_MODE + uuid, "absolute");
-        engine.values.put(StreamInput.KEY_PC_CURSOR_HIDDEN, uuid);
-
-        stream.forget(engine.pc);
-
-        assertNull(engine.values.get(StreamInput.KEY_OLD_MOUSE_MODE + uuid));
-        assertNull(engine.values.get(StreamInput.KEY_PC_CURSOR_HIDDEN));
     }
 
     // ================= 키 =================
