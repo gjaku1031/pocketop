@@ -1470,8 +1470,6 @@
     <!-- 크래시 자동 보고 (#23) -->
     <string name="crash_notice">What is sent: when and where the app crashed (process and thread names, the message left), app version and update channel, Android and One UI versions, device model, chip, GPU, supported features, and the recent app log. IP addresses and host, machine, user, earphone and monitor names are hidden. Typed text, clipboard and files are never included.\nReports go through Cloudflare to the maintainer’s server.\nDeleted after 30 days.</string>
     <string name="crash_ask">Report crashes automatically?</string>
-    <string name="setting_crash_reports">Automatic crash reports</string>
-    <string name="setting_crash_reports_sub">Sends crash details to the maintainer. Personal details hidden</string>
 
     <!-- 확장 설치 확인창 (#34, extension/Consent) -->
     <string name="ext_install_title">Install %1$s?</string>
