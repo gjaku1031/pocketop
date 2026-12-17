@@ -7,7 +7,6 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.gjaku1031.pocketop.connect.AgentList;
-import io.github.gjaku1031.pocketop.usage.ClaudeUsage;
 
 import io.github.gjaku1031.pocketop.moonlight.FakeStreamEngine;
 import io.github.gjaku1031.pocketop.moonlight.MoonlightStream;
@@ -59,13 +58,6 @@ class SessionTest {
         final List<Long> delays = new ArrayList<>();
 
         @Override public void prepareGuest() { prepares++; }
-        /** 사용량을 받는 쪽 (세션이 건 것) */
-        final List<java.util.function.Consumer<ClaudeUsage>> usage = new ArrayList<>();
-        final List<Boolean> usageWatch = new ArrayList<>();
-        @Override public java.util.function.Consumer<Boolean> watchUsage(java.util.function.Consumer<ClaudeUsage> got) {
-            usage.add(got);
-            return usageWatch::add;
-        }
         /** 게스트 herdr 알림 소켓을 듣는 쪽 (세션이 건 것, #412) */
         final List<io.github.gjaku1031.pocketop.herdr.GuestAlerts.Listener> guestAlerts = new ArrayList<>();
         @Override public void listenAlerts(io.github.gjaku1031.pocketop.herdr.GuestAlerts.Listener got) { guestAlerts.add(got); }
@@ -194,7 +186,6 @@ class SessionTest {
         session.detach(first);
         session.attach(second);
         assertEquals(1, platform.prepares);
-        assertEquals(1, platform.usage.size(), "사용량도 세션에 한 번만 건다");
         assertEquals(1, platform.opens.size(), "@pocketop-open 도 한 번");
         assertEquals(1, first.made.size() + second.made.size(), "폰 터미널 셸 하나 (모니터 터미널은 없다, #412 ②)");
     }
@@ -368,60 +359,6 @@ class SessionTest {
         session.herdrNotification(null, "", "빌드: 끝남");
         assertEquals(List.of("빌드 | 끝남"), platform.alerts);
         assertEquals(0, platform.agentReads.size());
-    }
-
-    @Test
-    void 사용량을_받으면_위_막대에_알린다() {
-        int[] changes = {0};
-        session.onUsageChanged(() -> changes[0]++);
-        session.attach(first);
-        ClaudeUsage u = new ClaudeUsage(List.of(), 0, 0, "ok", 0, false);
-        platform.usage.get(0).accept(u);
-        assertSame(u, session.claudeUsage());
-        assertEquals(1, changes[0]);
-    }
-
-    @Test
-    void 사용량은_보이는_곳이_있는_동안만_받는다() {
-        session.attach(first);
-        assertEquals(List.of(), platform.usageWatch, "보이는 곳이 없으면 시작하지 않는다");
-        for (boolean on : new boolean[]{true, true, false, false, true}) session.showUsage(on);
-        assertEquals(List.of(true, false, true), platform.usageWatch);
-        session.detach(first);
-        session.attach(second);
-        assertEquals(List.of(true, false, true), platform.usageWatch, "다시 붙어도 두 번 시작하지 않는다");
-    }
-
-    @Test
-    void 붙기_전에_보이는_곳이_생겼으면_붙을_때_사용량을_받는다() {
-        session.showUsage(true);
-        session.attach(first);
-        assertEquals(List.of(true), platform.usageWatch);
-    }
-
-    @Test
-    void 사용량을_보이는_곳은_앞에_있는_데스크탑의_칩과_창이다() {
-        List<String> on = List.of("pocketop/bar-usage", "pocketop/bar-clock"), off = List.of("pocketop/bar-clock");
-        assertTrue(DesktopBarFeed.usageShown(true, MonitorApp.DESKTOP, on, null));
-        assertTrue(DesktopBarFeed.usageShown(true, MonitorApp.DESKTOP, off, "usage"), "칩을 껐어도 열려 있는 창");
-        assertFalse(DesktopBarFeed.usageShown(true, MonitorApp.DESKTOP, off, "machine"));
-        assertFalse(DesktopBarFeed.usageShown(false, MonitorApp.DESKTOP, on, null), "모니터가 없다");
-        assertFalse(DesktopBarFeed.usageShown(true, MonitorApp.MOONLIGHT, on, null), "데스크탑이 뒤에 있다");
-    }
-
-    @Test
-    void 에이전트는_마스코트가_막대에_보이는_동안만_본다() {
-        List<String> on = List.of("pocketop/bar-usage", "pocketop/bar-clock"), off = List.of("pocketop/bar-clock");
-        TopBarMeter chip = new TopBarMeter(null, new TopBarMeter.Gauge("5h", 10));
-        assertTrue(DesktopBarFeed.agentsShown(true, on, chip));
-        assertFalse(DesktopBarFeed.agentsShown(false, on, chip), "데스크탑이 뒤에 있거나 막대 위젯이 없다");
-        assertFalse(DesktopBarFeed.agentsShown(true, off, chip), "칩을 껐다");
-        assertFalse(DesktopBarFeed.agentsShown(true, on, null), "보일 사용량이 없어 칩이 없다");
-    }
-
-    @Test
-    void 패널을_못_읽은_서버에는_갈수록_드물게_묻는다() {
-        assertEquals(List.of(20_000L, 40_000L, 80_000L, 600_000L, 600_000L), java.util.stream.Stream.of(1, 2, 3, 6, 1000).map(PaneSource::pause).toList());
     }
 
     @Test

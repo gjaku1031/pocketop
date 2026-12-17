@@ -29,6 +29,10 @@ c8b11c7a9a13aad6463af1e6b0912023c59953452fd5d7e5dcab667bb2569e95 ~/.config/autos
 3283175ba09609688f21ef99f868c9a8959eff1250ce63b8bb75168994774ac9 ~/.config/autostart/deck-clip-bridge.desktop
 c3ce9612e15464a86ee05ea075098a1a0929148837eb98bc87a8ad1ecf1bd86c ~/.config/autostart/deck-clip-bridge.desktop
 
+# 위 막대의 Claude 사용량 칩 (#187, 앱 0.5.5): 앱이 켤 때마다 쓰던 사용량 스크립트. 해시는 tools/usage/claude-usage-store.py 의 모든 판
+127b4007bb159934aa51ebd38029bbae711ec301a5f3199eaa2a9a255d1e6c78 usr/local/lib/pocketop/claude-usage-store.py
+3529943e01490bfc9d92aeb3e0cea4796f72b372f4ff56e05c87e8dc970b9a20 usr/local/lib/pocketop/claude-usage-store.py
+
 # 이름 바꾸기 (#201, 앱 0.5.4): 옛 이름 deck 의 자리. 새 자리(pocketop)에 같은 파일을 놓는다. 해시는 이 저장소 이력의 모든 판
 # (guest/rootfs, guest/assets/linux 의 스크립트, tools/usage/claude-usage-store.py, 글꼴). 앱이 만들어 쓰는 것(libdeckgpu.so·pulse.pa 등)과
 # 사람의 설정은 guest/GuestRename 이 옮기거나 치운다

@@ -25,7 +25,7 @@ public final class WidgetLayout {
      * 오른쪽 칸과 바탕의 패널 목록은 0.5.4 에 뺐다
      */
     // 아래 FIRST 보다 먼저 있어야 한다: of 가 쓴다
-    static final java.util.Set<String> RETIRED = java.util.Set.of("pocketop/panes", "pocketop/desk-panes");
+    static final java.util.Set<String> RETIRED = java.util.Set.of("pocketop/panes", "pocketop/desk-panes", "pocketop/bar-usage");
 
     /** 처음 설치 (결정 23) */
     public static final WidgetLayout FIRST = of("pocketop/clock,pocketop/battery");

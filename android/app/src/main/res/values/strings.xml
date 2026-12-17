@@ -94,7 +94,7 @@
     <string name="widgets_bar_start">Desktop panel, start</string>
     <string name="widgets_bar_end">Desktop panel, end</string>
     <string name="widgets_bar_note">Shown only when the Pocketop status widget is on the desktop panel</string>
-    <string name="widgets_bar_end_note">Machine and usage show when they have a value; camera and mic only while in use</string>
+    <string name="widgets_bar_end_note">The machine chip shows when it has a value; camera and mic only while in use</string>
     <string name="widgets_desk">Desktop background</string>
     <string name="widgets_desk_note">Right-click the desktop &gt; Enter Edit Mode &gt; Add or Manage Widgets…, then drag “Pocketop status” onto the desktop. Pauses while covered by a window</string>
     <!-- 바탕에 놓았는데 켠 위젯이 없을 때의 카드 (ui/DeskCard). 두 줄 -->
@@ -104,7 +104,6 @@
     <string name="widget_clock">Clock</string>
     <string name="widget_bar_connect">Connection</string>
     <string name="widget_bar_machine">Machine</string>
-    <string name="widget_bar_usage">Claude usage</string>
     <string name="widget_bar_camera">Camera</string>
     <string name="widget_bar_mic">Microphone</string>
     <string name="widget_battery">Battery</string>
@@ -116,13 +115,6 @@
     <string name="side_alerts_minutes">%1$d min ago</string>
     <string name="side_alerts_hours">%1$d h ago</string>
     <string name="side_alerts_days">%1$d d ago</string>
-    <!-- 패널 목록 위젯의 줄 (connect/PaneRows): 머신의 에이전트 패널마다 하나 -->
-    <string name="panes_detached">No machine connected</string>
-    <string name="panes_none">No agent panes</string>
-    <string name="panes_unread">Couldn’t read the panes</string>
-    <string name="panes_more">+%1$d more</string>
-    <string name="panes_working">working</string>
-    <string name="panes_idle">idle</string>
     <!-- 이름은 제작자가 지은 것 -->
     <string name="widgets_owner">Extension %1$s</string>
     <string name="widgets_why_timeout">Stopped: the command took longer than 2 seconds</string>
@@ -883,14 +875,12 @@
     <string name="stream_menu_bitrate_hint">0–500 Mbps (for example 60)</string>
     <string name="stream_menu_app_hint">Name of an app on the PC</string>
 
-    <!-- 모니터의 막대와 펼친 창 (ui/MachineDetail, UsageDetail, ConnectDetail, DesktopBar, TopBarLine) -->
+    <!-- 모니터의 막대와 펼친 창 (ui/MachineDetail, ConnectDetail, DesktopBar, TopBarLine) -->
     <string name="bar_connect">Connect</string>
     <string name="bar_camera_live">Camera in use</string>
     <string name="bar_camera_off">Camera off</string>
     <string name="bar_mic_live">Microphone in use</string>
     <string name="bar_mic_off">Microphone muted</string>
-    <string name="bar_login">Login needed</string>
-    <string name="bar_login_how">Login needed: claude /login</string>
     <string name="bar_loading">Loading</string>
     <string name="bar_no_machine">Not connected</string>
     <string name="bar_failed">no data</string>
@@ -901,9 +891,6 @@
     <string name="bar_swap">Swap</string>
     <string name="bar_disk">Disk</string>
     <string name="bar_network">Net</string>
-    <string name="bar_5h">5 h</string>
-    <string name="bar_7d">Week</string>
-    <string name="bar_models">Weekly by model</string>
     <string name="bar_no_hosts">No machines (~/.ssh/config)</string>
     <string name="bar_here">connected</string>
     <string name="bar_more">%1$d more</string>
@@ -1006,14 +993,6 @@
     <string name="path_relay">relay</string>
     <string name="agent_blocked">Needs you</string>
     <string name="agent_done">Done</string>
-
-    <!-- Claude 사용량을 마지막으로 받은 때 (usage/ClaudeUsage). 막대의 펼친 창 -->
-    <string name="synced_failed">Failed</string>
-    <string name="synced_never">No record</string>
-    <string name="synced_now">Just now</string>
-    <string name="synced_minutes">%1$dm ago</string>
-    <string name="synced_hours">%1$dh ago</string>
-    <string name="synced_days">%1$dd ago</string>
 
     <!-- 게스트가 연 주소 (web/BrowserOpen 은 폰 화면 머리줄, web/GuestOpen 은 게스트 터미널의 pocketop-open 이 보인다) -->
     <string name="web_refused">The browser can’t open this address: %1$s</string>

@@ -20,9 +20,7 @@ public final class GuestScripts {
             new Script("pocketop-mcp", "usr/local/bin/pocketop-mcp"),
             new Script("pocketop-ext", "usr/local/bin/pocketop-ext"),
             // 즐겨찾기 타일의 앱 목록·앱 열기·명령 (#157, favourite/AndroidFavouritePort)
-            new Script("pocketop-favourite.py", "usr/local/lib/pocketop/pocketop-favourite.py"),
-            // 상단 바 Claude 사용량 (원본 tools/usage/claude-usage-store.py, usage/GuestClaudeUsage)
-            new Script("pocketop-claude-usage", "usr/local/lib/pocketop/claude-usage-store.py"));
+            new Script("pocketop-favourite.py", "usr/local/lib/pocketop/pocketop-favourite.py"));
 
     /**
      * 머신 붙기(herdr): 앱이 준비해 주던 홈에서만 우분투를 쓸 때마다 ({@link HerdrHome}, #144). 다른 홈에서는 우리가 넣은 것을 치운다.

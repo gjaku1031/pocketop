@@ -92,7 +92,7 @@ final class DesktopBarWidgets {
         this.onChange = onChange;
         // 원천은 보일 때 연다: 여기서는 아직 앱의 Context 가 없다
         Map<String, WidgetEngine.Source> sources = new HashMap<>();
-        for (String name : List.of(BuiltinWidgets.CLOCK, BuiltinWidgets.BATTERY, BuiltinWidgets.PHONE_USAGE, BuiltinWidgets.PANES))
+        for (String name : List.of(BuiltinWidgets.CLOCK, BuiltinWidgets.BATTERY, BuiltinWidgets.PHONE_USAGE))
             sources.put(name, out -> WidgetSources.of(app, session).all().get(name).open(out));
         engine = GuestWidgets.engine(h, sources, () -> host != null && host.desktopUp(), s -> changed());
         desk = GuestWidgets.engine(h, sources, () -> host != null && host.desktopUp(), this::deskChanged);

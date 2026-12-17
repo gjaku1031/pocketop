@@ -41,14 +41,8 @@ public final class TopBarPaint {
     public static void meter(PaintOps p, float l, float r, TopBarMeter m) {
         p.fillRound(l, TopBarLayout.pillTop(), r, TopBarLayout.pillBottom(), TopBarLayout.RADIUS, Palette.SURFACE0);
         float x = l + TopBarLayout.METER_PAD;
-        // 맨 앞 아이콘 하나 (사용자 12-05): 사용량은 Claude 마스코트(주황), 머신은 톱니바퀴(12-07). 머신 이름은 창에만
-        float cy = TopBarLayout.HEIGHT / 2f;
-        if (m.claude) {
-            float iw = TopBarLayout.ICON_H * MeterPaint.MASCOT_ASPECT;
-            MeterPaint.claudeMascot(p, x + (TopBarLayout.ICON_W - iw) / 2f, cy, TopBarLayout.ICON_H, MeterPaint.CLAUDE);
-        } else {
-            MeterPaint.gear(p, x + TopBarLayout.ICON_W / 2f, cy, 14, Palette.SUBTEXT0);
-        }
+        // 맨 앞 아이콘 하나 (사용자 12-05): 톱니바퀴(12-07). 머신 이름은 창에만
+        MeterPaint.gear(p, x + TopBarLayout.ICON_W / 2f, TopBarLayout.HEIGHT / 2f, 14, Palette.SUBTEXT0);
         x += TopBarLayout.ICON_W + TopBarLayout.METER_INNER * 2;
         float barTop = (TopBarLayout.HEIGHT - TopBarLayout.METER_BAR_H) / 2f, size = TopBarLayout.METER_TEXT;
         for (int i = 0; i < m.gauges.size(); i++) {
@@ -56,8 +50,7 @@ public final class TopBarPaint {
             if (i > 0) x += TopBarLayout.METER_GAP;
             p.text(g.name, x, base(p, size, R), size, R, Palette.OVERLAY0, false);
             x += p.measure(g.name, size, R) + TopBarLayout.METER_INNER;
-            MeterPaint.bar(p, x, barTop, x + TopBarLayout.METER_BAR_W, TopBarLayout.METER_BAR_H, g.pct,
-                    m.claude ? MeterPaint.claudeColor(g.pct) : MeterPaint.color(g.pct));
+            MeterPaint.bar(p, x, barTop, x + TopBarLayout.METER_BAR_W, TopBarLayout.METER_BAR_H, g.pct);
             x += TopBarLayout.METER_BAR_W + TopBarLayout.METER_INNER;
             float pw = p.measure("100%", size, M);
             p.text(g.text(), x + pw, base(p, size, M), size, M, Double.isNaN(g.pct) ? Palette.OVERLAY0 : Palette.TEXT, true);
