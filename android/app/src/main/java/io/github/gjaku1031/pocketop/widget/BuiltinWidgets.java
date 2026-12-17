@@ -7,10 +7,10 @@ import java.util.List;
 /** 앱의 기본 위젯 (결정 23). 값은 앱에 든 원천이 낸다 */
 public final class BuiltinWidgets {
     /**
-     * 앱에 든 원천의 이름. 확장도 manifest 의 {@code builtin} 에 쓰므로 바꾸지 않는다. {@code panes} 는 앱의 패널 목록 위젯을 모두 뺀 뒤에도(0.5.4)
-     * 막대의 마스코트와 확장의 위젯이 쓴다
+     * 앱에 든 원천의 이름. 확장도 manifest 의 {@code builtin} 에 쓰므로 바꾸지 않는다. 에이전트 패널 목록 {@code panes} 는 0.5.5 에 뺐다 (#187):
+     * 확장의 위젯이 적어도 앱이 모르는 원천처럼 "—" 로 보인다
      */
-    public static final String CLOCK = "clock", BATTERY = "battery", PHONE_USAGE = "phone-usage", PANES = "panes";
+    public static final String CLOCK = "clock", BATTERY = "battery", PHONE_USAGE = "phone-usage";
     /** 오른쪽 칸의 알림 목록 (#195). 앱만 그린다: 확장의 manifest 가 쓸 수 있는 원천이 아니다 (값은 엔진에 바뀐 때만 알리고, 줄은 {@code PhoneWidgets} 가 목록에서 읽는다) */
     public static final String ALERTS = "alerts";
 
@@ -38,8 +38,7 @@ public final class BuiltinWidgets {
      * 데스크탑 막대에 앱이 그리는 칩 (기획서 8.1, #159). 값과 모양은 {@code ui.DesktopBar} 가 내고 여기서는 켬·끔과 차례만 맡는다: 엔진에 넘기지 않는다.
      * 원천의 이름은 확장이 쓸 수 있는 것이 아니다. 배치에 없으면 켜진 것이다: 업데이트 전의 막대가 그대로 보인다
      */
-    public static final List<Widget> BAR = List.of(bar("connect", Widget.Slot.BAR_START), bar("machine", Widget.Slot.BAR_END), bar("usage", Widget.Slot.BAR_END),
-            bar("camera", Widget.Slot.BAR_END), bar("mic", Widget.Slot.BAR_END), bar("clock", Widget.Slot.BAR_END));
+    public static final List<Widget> BAR = List.of(bar("camera", Widget.Slot.BAR_END), bar("mic", Widget.Slot.BAR_END), bar("clock", Widget.Slot.BAR_END));
 
     /** 데스크탑 바탕의 앱 위젯 (#160). 막대의 칩처럼 배치에 없으면 켜진 것이다: 사람이 바탕에 위젯을 놓아야 보이는 자리라, 놓자마자 볼 것이 있게 */
     public static final List<Widget> DESK = List.of(
@@ -73,7 +72,7 @@ public final class BuiltinWidgets {
         return all;
     }
 
-    /** 막대 칩의 위젯 id. name = pocketop-bar.json 의 칩 id ({@code connect}, {@code machine}, …) */
+    /** 막대 칩의 위젯 id. name = pocketop-bar.json 의 칩 id ({@code camera}, {@code clock}, …) */
     public static String barId(String name) { return OWNER + "bar-" + name; }
 
     /** 위젯의 id 를 차례대로 */

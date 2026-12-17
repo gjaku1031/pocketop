@@ -5,7 +5,6 @@ import io.github.gjaku1031.pocketop.failure.ShownFailure;
 import io.github.gjaku1031.pocketop.settings.PocketopSettings;
 import io.github.gjaku1031.pocketop.text.Texts;
 
-import io.github.gjaku1031.pocketop.settings.OldNames;
 
 import org.json.JSONArray;
 import org.json.JSONException;
@@ -34,9 +33,9 @@ public final class BackupPrefs {
     static final String[] EXCLUDED = {"pocketop-update", LastBackup.PREFS, "pocketop-later", io.github.gjaku1031.pocketop.setup.Guide.PREFS};
     /**
      * 사람이 이 폰의 화면에서만 바꾸는 값. 담지도, 백업에서 넣지도 않는다: 크래시 보고의 동의 (ADR-0056),
-     * 서버의 에이전트가 Pocketop 쓰기 (켜기는 경고와 본인 확인, #210)
+     * 개발자 옵션 (켜면 서버의 에이전트도 쓴다. 켜기는 경고와 본인 확인, #15·#210)
      */
-    private static final Map<String, Set<String>> BY_HAND = Map.of("pocketop", Set.of(PocketopSettings.CRASH_REPORTS, PocketopSettings.SERVER_AGENTS));
+    private static final Map<String, Set<String>> BY_HAND = Map.of("pocketop", Set.of(PocketopSettings.CRASH_REPORTS, PocketopSettings.DEVELOPER));
     private static final Pattern NAME = Pattern.compile("[A-Za-z0-9._-]{1,100}");
 
     private BackupPrefs() { }
@@ -109,9 +108,7 @@ public final class BackupPrefs {
                     String k = ks.next();
                     values.put(k, parse(o.getJSONObject(k), k));
                 }
-                // 이름을 바꾸기 전(0.5.4 전)의 백업: 설정 파일 "deck…" 과 그 안의 이전 이름 (#201)
-                Map<String, Object> into = out.computeIfAbsent(OldNames.store(name), n -> new LinkedHashMap<>());
-                OldNames.move(name, values, into);
+                out.put(name, values);
             }
             return out;
         } catch (JSONException e) {

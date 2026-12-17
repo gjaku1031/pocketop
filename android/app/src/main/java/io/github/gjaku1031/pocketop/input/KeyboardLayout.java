@@ -65,18 +65,10 @@ public enum KeyboardLayout {
     }
 
     /**
-     * 게스트에 넘길 배열: 사용자가 고른 값이 늘 먼저다 (결정 91). 고르지 않았으면({@link #AUTO}) 안드로이드에서 읽은 것,
-     * 읽지 못했으면 미국 배열.
-     * @param setting  설정 값 ({@link #AUTO} 나 {@link #id})
+     * 게스트에 넘길 배열: 안드로이드에서 읽은 것, 읽지 못했으면 미국 배열. 앱에서 따로 고르는 설정은 0.5.5 에 뺐다
      * @param detected 안드로이드의 배열에서 알아낸 것 ({@link KeyboardLayoutMatch}), 모르면 null
      */
-    public static KeyboardLayout effective(String setting, KeyboardLayout detected) {
-        KeyboardLayout chosen = of(setting);
-        return chosen != null ? chosen : detected != null ? detected : US;
-    }
-
-    /** 설정 값: 안드로이드의 물리 키보드 배열을 따른다 */
-    public static final String AUTO = "auto";
+    public static KeyboardLayout effective(KeyboardLayout detected) { return detected != null ? detected : US; }
 
     /** 게스트 도우미({@code pocketop-keyboard-layout})와 컴포지터 프로세스에 넘기는 꼴: "de", "ch:fr" */
     public String xkb() { return xkbVariant.isEmpty() ? xkbLayout : xkbLayout + ":" + xkbVariant; }

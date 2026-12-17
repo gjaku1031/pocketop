@@ -34,8 +34,6 @@ public final class Asks {
     public interface Port {
         /** 깔린 확장의 이름 (다듬기 전의 것). 깔려 있지 않으면 null */
         String name(String id);
-        /** 확장의 요청을 받는다 (설정) */
-        boolean on();
         boolean blocked(String id);
         void block(String id);
         /** 사람이 알림을 통째로 끈 확장들 */
@@ -105,7 +103,6 @@ public final class Asks {
         if (given == null) return new Reply(REFUSED);
         Reply value = value(id, request);
         if (value != null) return value;
-        if (!port.on()) return new Reply(REFUSED);
         for (String c : callers) if (port.blocked(c)) return new Reply(REFUSED);
         String name = shown(id, given);
         try {

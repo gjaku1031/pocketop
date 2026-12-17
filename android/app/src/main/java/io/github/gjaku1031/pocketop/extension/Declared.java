@@ -96,11 +96,6 @@ public final class Declared {
                 if (reader == null) reader = new ManifestReader(port.schema());
                 Manifest m = reader.full(StrictJson.parse(Files.readAllBytes(new File(folder, Bundle.MANIFEST).toPath())));
                 if (!m.id().equals(e.id()) || !m.version().equals(e.version())) throw new BadManifestException("identity", m.id() + " " + m.version());
-                String old = OldNamesInBundle.find(folder.toPath(), e.digest());
-                if (old != null) {
-                    Log.w(Extensions.TAG, "깔린 " + e.id() + " " + e.version() + " 은 앱 0.5.4 전의 이름을 써서 업데이트할 때까지 그 타일·위젯·테마를 뺌: " + old);
-                    continue;
-                }
                 read.add(new Item(e, m, e.ubuntu().equals("desktop") && ubuntu != Fit.Ubuntu.DESKTOP, allowed(port, reader, e, m)));
             } catch (IOException bad) {
                 Log.w(Extensions.TAG, "깔린 " + e.id() + " 의 manifest 를 쓸 수 없어 그 타일·위젯·테마를 뺌", bad);

@@ -22,10 +22,11 @@ import java.util.Set;
 public final class WidgetLayout {
     /**
      * 앱에서 뺀 위젯. 저장된 배치·테마·위젯 묶음의 기록에 남아 있어도 읽을 때 버린다: 다시 쓸 때 글에서도 빠진다.
-     * 오른쪽 칸과 바탕의 패널 목록은 0.5.4 에 뺐다
+     * 오른쪽 칸과 바탕의 패널 목록은 0.5.4 에, 막대의 연결·머신 칩은 0.5.5 에 뺐다 (#187)
      */
     // 아래 FIRST 보다 먼저 있어야 한다: of 가 쓴다
-    static final java.util.Set<String> RETIRED = java.util.Set.of("pocketop/panes", "pocketop/desk-panes");
+    static final java.util.Set<String> RETIRED = java.util.Set.of("pocketop/panes", "pocketop/desk-panes", "pocketop/bar-usage",
+            "pocketop/bar-connect", "pocketop/bar-machine");
 
     /** 처음 설치 (결정 23) */
     public static final WidgetLayout FIRST = of("pocketop/clock,pocketop/battery");

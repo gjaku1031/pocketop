@@ -67,10 +67,6 @@ jobs:
       - name: 폰 도구 시험 (tools/dev, tools/debug)
         run: bash tools/dev/phone-tools-test.sh
 
-      # 사용량 스크립트의 토큰 갱신(#332): 가짜 토큰 서버(로컬 HTTP)와 임시 credentials 로, 1초 안
-      - name: tools/usage 시험 (사용량 스크립트의 토큰 갱신)
-        run: python3 tools/usage/test.py
-
       # 크래시 보고를 받는 서버(#22): 127.0.0.1 의 빈 포트에 띄워 번호·30일 정리·413·429·지우기·깨진 JSON·gzip 폭탄·동시 요청을, 6초
       - name: 보고 서버 시험 (server/report)
         run: python3 server/report/report_server_test.py
@@ -201,16 +197,16 @@ jobs:
       - name: guest sysusers 시험
         run: python3 tools/rootfs/sysusers_test.py
 
-      # 데스크탑 맥 배치(#418): 위젯·값 파일 이름이 맞는지, 배치 스크립트를 가짜 Plasma API 로, 위젯 QML 이 읽히는지(#422, qmllint), 1초 (runner 에서 처음 한 번은 qmllint 받기로 1~2분).
-      # 배치 스크립트는 node 로 돌린다: runner 마다 node 가 있다고 기대하지 않아 setup-node 로 갖춘다 (CI 에서 node 가 없으면 시험이 실패한다)
+      # 데스크탑 위 막대 위젯(확장 starter, #421): 값 파일 이름이 맞는지, 위젯 QML 이 읽히는지(#422, qmllint), 1초 (runner 에서 처음 한 번은 qmllint 받기로 1~2분).
+      # 칩 고르기는 node 로 돌린다: runner 마다 node 가 있다고 기대하지 않아 setup-node 로 갖춘다
       - uses: actions/setup-node@v4
         with:
           node-version: 22
       # 위젯 QML 시험(#422)이 쓰는 qmllint: runner 에 Qt 도구가 없어 PySide6 휠을 받아 사용자 캐시에 한 번 푼다 (tools/ci/qmllint.sh, pip·venv 없이)
-      - name: 데스크탑 맥 배치·위젯 QML 시험
+      - name: 데스크탑 위 막대 위젯 시험
         run: bash tools/rootfs/mac-desktop-test.sh
 
-      # 기본 데스크탑(#25): 새로 깔면 KDE 기본, 손질을 쓰던 데스크탑은 그대로, Firefox 저장소와 키, 주소 열기. 가짜 KDE 명령으로, 몇 초
+      # 기본 데스크탑(#25): 새로 깔아도 예전 손질 홈이어도 KDE 기본 (#187), Firefox 저장소와 키, 주소 열기. 가짜 KDE 명령으로, 몇 초
       - name: 기본 데스크탑 시험
         run: bash tools/rootfs/desktop-default-test.sh
 
@@ -226,18 +222,13 @@ jobs:
       - name: 데스크탑 지우기 시험
         run: bash tools/rootfs/desktop-remove-test.sh
 
-      # 두 벌로 저장된 상단바 칩·독을 하나로(#47): 똑같은 것만 지우고 사용자가 바꾼 배치는 그대로인지, 1초
-      - name: 데스크탑 배치 정리 시험
-        run: python3 tools/rootfs/layout-dedupe-test.py
-
       # 게스트 데스크탑의 키보드 배열(#30): 고른 배열을 KWin 설정에 쓰는 도우미를 가짜 kwriteconfig6 로. 같은 값이면 건드리지 않는지, 1초
       - name: 게스트 키보드 배열 시험
         run: bash tools/rootfs/keyboard-layout-test.sh
 
-      # herdr 알림 거르개(#412): OSC 9·99 빼내기(잘려 온 조각)·창 제목 머신 표시·pty 크기·SIGWINCH·종료 코드·큰 붙여넣기·나뉘어 온 붙여넣기 시작 표시(#109)·pocketop-herdr 껍데기·지연,
-      # Alt+T 가 터미널을 열고 앞뒤로 바꾸는 길(#151), herdr 가 끝난 뒤 터미널 되돌리기(#445). 1분
-      - name: 게스트 herdr 알림 거르개·터미널 부르기 시험
-        run: python3 tools/rootfs/herdr-pty-test.py && bash tools/rootfs/herdr-front-test.sh && bash tools/rootfs/pocketop-herdr-test.sh
+      # Alt+T 가 터미널을 열고 앞뒤로 바꾸는 길(#151). 1초
+      - name: 게스트 터미널 부르기 시험
+        run: bash tools/rootfs/terminal-toggle-test.sh
 
       # Firefox 감싸개(F-58): 공유 메모리 봉인 끄기가 Firefox 에만 들어가는지, 인자와 끝난 값이 그대로인지. 1초
       - name: Firefox 감싸개 시험

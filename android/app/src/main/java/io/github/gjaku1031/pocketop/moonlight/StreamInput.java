@@ -30,11 +30,6 @@ import java.util.Set;
  */
 @NotShown("디버그 인텐트의 답과 로그")
 public final class StreamInput {
-    /** 예전(#400 전) 저장 키: PC 커서를 꺼 둔 PC 의 UUID, Pocketop 이 PC 세션을 끝낸 PC 의 UUID. 더는 쓰지 않고 붙을 때 지운다 */
-    static final String KEY_PC_CURSOR_HIDDEN = "pcCursorHidden", KEY_PC_SESSION_QUIT = "pcSessionQuit";
-    /** 예전(#400 전) 저장 키 앞부분 (뒤에 PC 의 UUID): 마지막 마우스 모드(#279), 절대 모드의 커서(#281). 붙을 때·PC 를 지울 때 지운다 */
-    static final String KEY_OLD_MOUSE_MODE = "mouseMode.", KEY_OLD_PC_VIEW = "pcCursorView.";
-
     /** 수식키 비트. 프로토콜 값 그대로다 (상류 KeyboardPacket.MODIFIER_*) */
     public static final int MOD_SHIFT = 1, MOD_CTRL = 2, MOD_ALT = 4, MOD_META = 8;
     /** 마우스 버튼. 프로토콜 값 그대로다 (상류 MouseButtonPacket.BUTTON_*) */
@@ -92,7 +87,6 @@ public final class StreamInput {
         this.pc = pc;
         restX = restY = 0;
         still = true;
-        forgetOld(store, pc.uuid);
         if (!seen.contains(pc.uuid)) wantAutoCheck();
     }
 
@@ -112,17 +106,6 @@ public final class StreamInput {
         keys.clear();
         buttons.clear();
         pc = null;
-    }
-
-    /**
-     * #400 전의 저장 값을 지운다 (붙을 때, PC 를 지울 때). 꺼 둔 PC 커서의 기억은 믿지 않는다:
-     * 꺼진 채인지는 붙은 뒤 영상으로 본다 ({@link #started})
-     */
-    static void forgetOld(MoonlightStream.Store store, String uuid) {
-        store.setSetting(KEY_OLD_MOUSE_MODE + uuid, null);
-        store.setSetting(KEY_OLD_PC_VIEW + uuid, null);
-        if (uuid.equals(store.setting(KEY_PC_CURSOR_HIDDEN))) store.setSetting(KEY_PC_CURSOR_HIDDEN, null);
-        if (uuid.equals(store.setting(KEY_PC_SESSION_QUIT))) store.setSetting(KEY_PC_SESSION_QUIT, null);
     }
 
     // ================= 키 =================

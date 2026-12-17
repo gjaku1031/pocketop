@@ -21,7 +21,7 @@ import io.github.gjaku1031.pocketop.widget.WidgetValue.Tone;
  * @param tip   마우스를 올리면 보이는 글: 값이 {@code "label": false} 로 칩에서 뺀 위젯의 이름. 없으면 null
  */
 public record WidgetChip(String id, boolean start, float w, PaintOps ops, boolean spin, boolean press, DesktopBar.PanelOps panel, String tip) {
-    /** 이 아이콘은 글꼴의 것 대신 앱의 머신 칩과 같은 톱니바퀴로 그린다 */
+    /** 이 아이콘은 글꼴의 것 대신 앱의 톱니바퀴 그림({@link MeterPaint#gear})으로 그린다 */
     private static final String GEAR = "\uf013";
     private static final PocketopPaint.Weight REG = PocketopPaint.Weight.REGULAR, M = PocketopPaint.Weight.MEDIUM, B = PocketopPaint.Weight.BOLD;
     /** 칩의 글이 차지하는 가장 넓은 폭: 한 확장이 막대를 다 쓰지 못하게 (열여섯 글자쯤) */

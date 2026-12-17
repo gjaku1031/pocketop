@@ -1,11 +1,14 @@
 // ifaddrs-test.sh 가 훅 아래에서 띄우는 프로그램 (pocketop/ifaddrs.c, F-174). 두 번 빌드한다:
 //   ifaddrs-test <할 일>: dump (getifaddrs 의 IPv4·IPv6 항목과 if_nameindex 를 한 줄씩), hw (장치마다 SIOCGIFHWADDR 의 종류),
+//     route (/proc/net/route 의 줄마다 장치·목적지·게이트웨이·플래그·메트릭·마스크),
 //     memory (되풀이해도 메모리가 늘지 않는지)
 //   -DFILTER -static 으로 ifaddrs-filter <막기> <프로그램> [인자…]: seccomp 필터를 달고 프로그램을 띄운다. 훅의 prctl 은 필터를 달지 못하게 해서
 //     훅이 올라오기 전에 단다. 막기: android (NETLINK_ROUTE 의 bind 와 SIOCGIFHWADDR 가 EACCES: 폰의 SELinux 흉내) |
-//     nonetlink (android 에 더해 netlink 소켓도 EACCES) | none. bind 의 주소 길이가 12(sockaddr_nl)인 것만 막으면 netlink 의 bind 만 막힌다.
+//     nonetlink (android 에 더해 netlink 소켓도 EACCES) | noroute (android 에 더해 훅이 /proc/net/route 를 여는 꼴의 openat 이 EACCES:
+//     훅만 O_RDONLY|O_CLOEXEC|O_NOCTTY 로 연다) | none. bind 의 주소 길이가 12(sockaddr_nl)인 것만 막으면 netlink 의 bind 만 막힌다.
 #include <arpa/inet.h>
 #include <errno.h>
+#include <fcntl.h>
 #include <ifaddrs.h>
 #include <linux/audit.h>
 #include <linux/filter.h>
@@ -30,13 +33,14 @@
 #ifdef FILTER
 static void block(const char *how) {
     if (strcmp(how, "none") == 0) return;
-    int netlink = strcmp(how, "nonetlink") == 0;
+    int netlink = strcmp(how, "nonetlink") == 0, route = strcmp(how, "noroute") == 0;
     struct sock_filter f[] = {
         BPF_STMT(BPF_LD | BPF_W | BPF_ABS, offsetof(struct seccomp_data, arch)),
         BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, AUDIT_ARCH_AARCH64, 1, 0),
         BPF_STMT(BPF_RET | BPF_K, SECCOMP_RET_ALLOW),
         CALL(__NR_bind, 2, 12, DENY),
         CALL(__NR_ioctl, 1, SIOCGIFHWADDR, DENY),
+        CALL(__NR_openat, 2, O_RDONLY | O_CLOEXEC | O_NOCTTY, BPF_STMT(BPF_RET | BPF_K, route ? SECCOMP_RET_ERRNO | EACCES : SECCOMP_RET_ALLOW)),
         CALL(__NR_socket, 0, AF_NETLINK, BPF_STMT(BPF_RET | BPF_K, netlink ? SECCOMP_RET_ERRNO | EACCES : SECCOMP_RET_ALLOW)),
         BPF_STMT(BPF_RET | BPF_K, SECCOMP_RET_ALLOW),
     };
@@ -125,6 +129,26 @@ static int hw(void) {
     return 0;
 }
 
+static int route(void) {
+    // noroute 가 막는 꼴로 연다: 훅 없이 막혔음을 보이려고. 훅의 fopen·open 은 같은 open_proc_status 를 지난다
+    int fd = open("/proc/net/route", O_RDONLY | O_CLOEXEC | O_NOCTTY);
+    FILE *f = fd >= 0 ? fdopen(fd, "r") : NULL;
+    if (!f) {
+        printf("route: %s\n", strerror(errno));
+        return 1;
+    }
+    char line[512], name[64];
+    unsigned int dst, gw, flags, refs, use, mask;
+    int metric;
+    if (!fgets(line, sizeof(line), f) || strncmp(line, "Iface\t", 6) != 0) printf("route: 머리 줄이 다르다\n");
+    while (fgets(line, sizeof(line), f)) {
+        if (sscanf(line, "%63s %x %x %x %u %u %d %x", name, &dst, &gw, &flags, &refs, &use, &metric, &mask) != 8) printf("route: 읽지 못한 줄 %s", line);
+        else printf("route %s %08X %08X %04X %d %08X\n", name, dst, gw, flags, metric, mask);
+    }
+    fclose(f);
+    return 0;
+}
+
 static long rss(void) {
     long pages = 0, resident = 0;
     FILE *f = fopen("/proc/self/statm", "r");
@@ -159,6 +183,7 @@ int main(int argc, char **argv) {
     if (strcmp(argv[1], "dump") == 0) return dump();
     if (strcmp(argv[1], "hw") == 0) return hw();
     if (strcmp(argv[1], "memory") == 0) return memory();
+    if (strcmp(argv[1], "route") == 0) return route();
     return 2;
 }
 #endif

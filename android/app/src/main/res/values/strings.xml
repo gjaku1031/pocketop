@@ -94,7 +94,7 @@
     <string name="widgets_bar_start">Desktop panel, start</string>
     <string name="widgets_bar_end">Desktop panel, end</string>
     <string name="widgets_bar_note">Shown only when the Pocketop status widget is on the desktop panel</string>
-    <string name="widgets_bar_end_note">Machine and usage show when they have a value; camera and mic only while in use</string>
+    <string name="widgets_bar_end_note">The machine chip shows when it has a value; camera and mic only while in use</string>
     <string name="widgets_desk">Desktop background</string>
     <string name="widgets_desk_note">Right-click the desktop &gt; Enter Edit Mode &gt; Add or Manage Widgets…, then drag “Pocketop status” onto the desktop. Pauses while covered by a window</string>
     <!-- 바탕에 놓았는데 켠 위젯이 없을 때의 카드 (ui/DeskCard). 두 줄 -->
@@ -102,9 +102,6 @@
     <!-- 확장의 위젯이 데스크탑 막대에서 여는 창에 줄이 하나도 없을 때 -->
     <string name="bar_widget_empty">Nothing to show</string>
     <string name="widget_clock">Clock</string>
-    <string name="widget_bar_connect">Connection</string>
-    <string name="widget_bar_machine">Machine</string>
-    <string name="widget_bar_usage">Claude usage</string>
     <string name="widget_bar_camera">Camera</string>
     <string name="widget_bar_mic">Microphone</string>
     <string name="widget_battery">Battery</string>
@@ -116,13 +113,6 @@
     <string name="side_alerts_minutes">%1$d min ago</string>
     <string name="side_alerts_hours">%1$d h ago</string>
     <string name="side_alerts_days">%1$d d ago</string>
-    <!-- 패널 목록 위젯의 줄 (connect/PaneRows): 머신의 에이전트 패널마다 하나 -->
-    <string name="panes_detached">No machine connected</string>
-    <string name="panes_none">No agent panes</string>
-    <string name="panes_unread">Couldn’t read the panes</string>
-    <string name="panes_more">+%1$d more</string>
-    <string name="panes_working">working</string>
-    <string name="panes_idle">idle</string>
     <!-- 이름은 제작자가 지은 것 -->
     <string name="widgets_owner">Extension %1$s</string>
     <string name="widgets_why_timeout">Stopped: the command took longer than 2 seconds</string>
@@ -144,14 +134,11 @@
     <string name="shell_pairing_lost">unpaired — tap “Pairing” in Settings &gt; Connections and permissions</string>
     <string name="shell_stopped">stopped</string>
     <string name="shell_ended">shell ended (reconnecting)</string>
-    <!-- 패인 알림 명령 alerts_list·alerts_mute·alerts_unmute 의 설명과 답 (mcp/AlertCommands, connect/AlertMute·MachineLink).
+    <!-- 알림 명령 alerts_list·alerts_mute·alerts_unmute 의 설명과 답 (mcp/AlertCommands).
          '. ' 로 시작하는 글은 앞 글 뒤에 이어 붙는다 -->
     <string name="alerts_list_title">Show notification targets</string>
-    <string name="alerts_list_desc">For each herdr machine, show its agent panes, whether each pane’s phone alerts (vibration and notification) are off, and the names in the machine’s mute list (~/.config/deck/alert-mute).</string>
     <string name="alerts_mute_title">Turn off notifications for a target</string>
-    <string name="alerts_mute_desc">Turn off phone alerts (vibration and notification) for a herdr pane, starting with the next alert. Use a pane name shown by alerts_list, or a pattern with * such as worker-*. Undo with alerts_unmute.</string>
     <string name="alerts_unmute_title">Turn on notifications for a target</string>
-    <string name="alerts_unmute_desc">Remove a name muted with alerts_mute from the list so its phone alerts come back. Give it exactly as listed (worker-* if it was muted as worker-*).</string>
     <string name="alerts_list_targets_desc">For each extension, show its notification targets (what a notification is about, such as a pane on a server, a job, or a kind of news) and whether each is off. Lists targets that sent a notification since Pocketop started, and targets that are off.</string>
     <string name="alerts_mute_targets_desc">Stop notifications about one target of an extension (sound, vibration and the corner notice on the monitor too), starting with the next one. Give the extension ID and the target exactly as alerts_list shows them. Undo with alerts_unmute.</string>
     <string name="alerts_unmute_targets_desc">Receive notifications about a target again. Give the extension ID and the target exactly as alerts_list shows them.</string>
@@ -167,43 +154,9 @@
     <string name="alerts_unknown_extension">Not an installed extension: %1$s. Nothing changed (see extension_list for IDs)</string>
     <string name="alerts_bad_target">A target is one line of visible text, up to %1$d characters. Nothing changed</string>
     <string name="alerts_need_target">extension and target are required. Nothing changed</string>
-    <string name="alerts_arg_machine">Machine name (a Host in the guest’s ~/.ssh/config)</string>
-    <string name="alerts_arg_machine_optional">Machine name (a Host in the guest’s ~/.ssh/config). Leave empty for all machines</string>
-    <string name="alerts_mute_arg_pane">Pane name or pattern (worker-*)</string>
-    <string name="alerts_unmute_arg_pane">Name as listed (“Mute list” in alerts_list)</string>
-    <string name="alerts_no_machine">No machines (no Host in the guest’s ~/.ssh/config)</string>
-    <string name="alerts_unknown_machine">Unknown machine: %1$s (available: %2$s)</string>
-    <string name="alerts_none">none</string>
-    <string name="alerts_unread">Couldn’t read</string>
-    <string name="alerts_panes_unread">Couldn’t read the panes (herdr is missing or not running)</string>
-    <string name="alerts_no_panes">No agent panes</string>
-    <string name="alerts_unnamed">%1$s (no name)</string>
     <string name="alerts_on">on</string>
-    <string name="alerts_off">off (%1$s)</string>
-    <string name="alerts_muted">Mute list: %1$s</string>
-    <string name="alerts_muted_empty">empty</string>
     <string name="alerts_turned_off">%1$s: alerts for “%2$s” off</string>
     <string name="alerts_already_off">%1$s: alerts for “%2$s” were already off</string>
-    <string name="alerts_match">. Matching panes now: %1$s</string>
-    <string name="alerts_no_match">. No agent pane matches this name now (see alerts_list for names)</string>
-    <string name="alerts_removed">%1$s: removed “%2$s” from the mute list</string>
-    <string name="alerts_not_listed">%1$s: “%2$s” isn’t in the mute list. Nothing changed</string>
-    <string name="alerts_back_on">. Alerts resume from the next one</string>
-    <string name="alerts_was_on">. Alerts for this name aren’t off</string>
-    <string name="alerts_still_off">. But alerts for %1$s are still off because of other entries: %2$s (alerts_unmute those)</string>
-    <string name="alerts_this_name">this name</string>
-    <string name="alerts_full">The mute list on %1$s is full (200 lines). Nothing changed</string>
-    <string name="alerts_not_written">Couldn’t edit ~/.config/deck/alert-mute on %1$s (check permissions). Nothing changed</string>
-    <string name="alerts_name_empty">The pane name is empty. Nothing changed</string>
-    <string name="alerts_name_long">The pane name is too long (limit: %1$d). Nothing changed</string>
-    <string name="alerts_name_control">Pane names can’t contain control characters. Nothing changed</string>
-    <string name="alerts_name_mark">Names starting with # or @ can’t be listed (use * first). Nothing changed</string>
-    <string name="alerts_unreachable">Couldn’t connect to %1$s (%2$s)</string>
-    <string name="alerts_windows">%1$s runs Windows, so no herdr alerts</string>
-    <string name="alerts_dropped">Disconnected from %1$s</string>
-    <string name="alerts_no_answer">No answer from %1$s</string>
-    <string name="alerts_no_answer_edit">No answer from %1$s. Check alerts_list to see whether it changed</string>
-    <string name="alerts_untouched">. Nothing changed</string>
 
     <!-- 문라이트가 PC 와 이야기하지 못한 까닭 (StreamFailure) -->
     <string name="stream_address">Invalid PC address (for example %1$s, pc.local, pc.local:47989)</string>
@@ -601,8 +554,6 @@
     <string name="setting_term_font">Terminal font</string>
     <string name="setting_font_mono">System monospace</string>
     <string name="setting_font_file">Imported file</string>
-    <string name="setting_hangul_font">Terminal Korean font</string>
-    <string name="setting_font_system">Phone system</string>
     <string name="setting_cursor_shape">Terminal cursor shape</string>
     <string name="setting_cursor_block">Block</string>
     <string name="setting_cursor_bar">Bar</string>
@@ -615,11 +566,10 @@
     <string name="setting_toggle_lang_key">Korean/English key only</string>
     <string name="setting_on">On</string>
     <string name="setting_off">Off</string>
-    <string name="setting_wireless_use">Use wireless debugging</string>
+    <string name="setting_wireless_use">Wireless debugging</string>
     <string name="setting_auto_start">Start automatically</string>
     <string name="setting_keep_awake">Keep the session when the screen is off</string>
     <string name="setting_pacesetter">Make the monitor the reference display (wireless debugging)</string>
-    <string name="setting_monitor_notices">Show notifications on the monitor too</string>
     <string name="setting_monitor_hz">Monitor refresh rate (other than 60 needs wireless debugging; from the next connection)</string>
     <string name="setting_hz_60">60Hz (race off)</string>
     <string name="setting_camera">Webcam camera (changes right away; other lenses and USB on the phone tile)</string>
@@ -883,31 +833,11 @@
     <string name="stream_menu_bitrate_hint">0–500 Mbps (for example 60)</string>
     <string name="stream_menu_app_hint">Name of an app on the PC</string>
 
-    <!-- 모니터의 막대와 펼친 창 (ui/MachineDetail, UsageDetail, ConnectDetail, DesktopBar, TopBarLine) -->
-    <string name="bar_connect">Connect</string>
+    <!-- 데스크탑의 막대 (ui/DesktopBar) -->
     <string name="bar_camera_live">Camera in use</string>
     <string name="bar_camera_off">Camera off</string>
     <string name="bar_mic_live">Microphone in use</string>
     <string name="bar_mic_off">Microphone muted</string>
-    <string name="bar_login">Login needed</string>
-    <string name="bar_login_how">Login needed: claude /login</string>
-    <string name="bar_loading">Loading</string>
-    <string name="bar_no_machine">Not connected</string>
-    <string name="bar_failed">no data</string>
-    <string name="bar_uptime">up %1$s</string>
-    <string name="bar_local">Local</string>
-    <string name="bar_cores">%1$s · %2$d cores</string>
-    <string name="bar_memory">Memory</string>
-    <string name="bar_swap">Swap</string>
-    <string name="bar_disk">Disk</string>
-    <string name="bar_network">Net</string>
-    <string name="bar_5h">5 h</string>
-    <string name="bar_7d">Week</string>
-    <string name="bar_models">Weekly by model</string>
-    <string name="bar_no_hosts">No machines (~/.ssh/config)</string>
-    <string name="bar_here">connected</string>
-    <string name="bar_more">%1$d more</string>
-    <string name="bar_checking">checking</string>
 
     <!-- 저장하는 로그 파일 (report/AndroidReport) -->
     <string name="export_no_file">Couldn’t create a file in the Download folder</string>
@@ -996,25 +926,6 @@
     <string name="setup_granted">"%1$s  ✓ Allowed"</string>
     <string name="setup_allow">Allow: %1$s</string>
 
-    <!-- 머신 연결 상태 (connect/SshCheck, MachineStats)와 herdr 알림의 본문 (connect/HerdrAlert: 뒤에 스페이스 이름이 붙는다) -->
-    <string name="ssh_checking">Checking</string>
-    <string name="ssh_ok">OK</string>
-    <string name="ssh_auth">Sign-in failed</string>
-    <string name="ssh_unreachable">Unreachable</string>
-    <string name="ssh_host_key">Host key problem</string>
-    <string name="path_direct">direct</string>
-    <string name="path_relay">relay</string>
-    <string name="agent_blocked">Needs you</string>
-    <string name="agent_done">Done</string>
-
-    <!-- Claude 사용량을 마지막으로 받은 때 (usage/ClaudeUsage). 막대의 펼친 창 -->
-    <string name="synced_failed">Failed</string>
-    <string name="synced_never">No record</string>
-    <string name="synced_now">Just now</string>
-    <string name="synced_minutes">%1$dm ago</string>
-    <string name="synced_hours">%1$dh ago</string>
-    <string name="synced_days">%1$dd ago</string>
-
     <!-- 게스트가 연 주소 (web/BrowserOpen 은 폰 화면 머리줄, web/GuestOpen 은 게스트 터미널의 pocketop-open 이 보인다) -->
     <string name="web_refused">The browser can’t open this address: %1$s</string>
     <string name="web_opened_behind">Opened in the browser: %1$s (shown when game streaming is disconnected)</string>
@@ -1061,7 +972,6 @@
     <string name="settings_text_size">Text size</string>
     <string name="settings_term_theme">Color theme</string>
     <string name="settings_term_font">Font</string>
-    <string name="settings_hangul_font">Korean font</string>
     <string name="settings_cursor_shape">Cursor shape</string>
     <string name="settings_cursor_blink">Cursor blinking</string>
     <string name="settings_theme_file">Import color theme file</string>
@@ -1086,18 +996,13 @@
     <string name="settings_token_days">Set · %1$d days left</string>
     <string name="settings_token_again">Enter again</string>
     <string name="settings_token_clear">Remove</string>
-    <string name="settings_export">Export logs</string>
-    <string name="settings_export_sub">Saves a problem report to Download/Pocketop</string>
     <string name="settings_licenses">Licenses and notices</string>
     <string name="settings_developer">Developer options</string>
-    <string name="settings_developer_sub">Development and testing features. While on, connected computers and other apps can control Pocketop</string>
-    <string name="settings_extension_add">Add an extension by repository address</string>
-    <string name="settings_extension_add_sub">Adds a GitHub repository’s extensions to Community. Not reviewed; removed when the app restarts</string>
-    <string name="settings_extension_add_yes">Look</string>
+    <string name="settings_developer_sub">Development and testing features. While on, connected computers, other apps and agents on servers connected through Server connections can control Pocketop. Asks for a warning and your confirmation to turn on</string>
     <string name="settings_skip">Skip the fingerprint check</string>
     <string name="settings_skip_sub">Test builds only. Turns off when the app restarts</string>
-    <string name="settings_wireless_use_on">Keeps desktop apps running and enables high refresh rate. Turned back on after a restart</string>
-    <string name="settings_wireless_use_off">Not used. Desktop apps may be closed and the monitor runs at its default rate. Phone terminal and game streaming still work</string>
+    <string name="settings_wireless_use_on">Also turns on the phone’s wireless debugging. Keeps desktop apps running and enables high refresh rate. Turned back on after a restart</string>
+    <string name="settings_wireless_use_off">Also turns off the phone’s wireless debugging. Desktop apps may be closed and the monitor runs at its default rate. Phone terminal and game streaming still work</string>
     <string name="settings_pair">Pairing</string>
     <string name="settings_pair_done">Paired</string>
     <string name="settings_pair_lost">Unpaired — pair again</string>
@@ -1107,10 +1012,6 @@
     <string name="settings_pacesetter_again">Set reference display again</string>
     <string name="settings_auto_start_sub">Starts after a phone restart or update. When off, only after you open it</string>
     <string name="settings_keep_awake_sub">When off, terminal work may slow down or stop while the screen is off. Uses less battery</string>
-    <string name="settings_monitor_notices_sub">Requests in the middle of the monitor, brief notices in a corner. Allow still happens on the phone</string>
-    <string name="settings_permissions">Check permissions</string>
-    <string name="settings_permissions_ok">All allowed</string>
-    <string name="settings_permissions_missing">Not allowed: %1$s</string>
     <string name="settings_change">Change ▾</string>
     <string name="settings_view_list">View list</string>
     <string name="settings_on">On</string>
@@ -1124,16 +1025,7 @@
     <string name="developer_off_title">Turn off developer options</string>
     <string name="developer_off_desc">Turn off developer options, along with anything turned on inside them.</string>
     <string name="developer_off_done">Developer options are off</string>
-    <string name="settings_server_agents">Agents on servers can use Pocketop</string>
-    <string name="settings_server_agents_sub">Programs under your account on connected servers can use every Pocketop tool, including phone control. If a server is compromised, so is your phone</string>
-    <string name="server_agents_on_title">Let agents on servers use Pocketop</string>
-    <string name="server_agents_on_desc">Let agents (such as Claude Code) on servers connected through the Server connections extension use every Pocketop MCP tool. Part of developer options. Turns on only after the user reads the warning and allows it on the phone.</string>
-    <string name="server_agents_on_done">Agents on servers can use Pocketop. Server connections links the servers you connect to</string>
-    <string name="server_agents_off_title">Stop agents on servers using Pocketop</string>
-    <string name="server_agents_off_desc">Cut MCP connections from servers at once and stop accepting them. Server connections removes what it added on the servers.</string>
-    <string name="server_agents_off_done">Agents on servers are cut off</string>
-    <string name="server_agents_developer">Turn on developer options first</string>
-    <string name="server_agents_warn">Every program under your account on servers connected through Server connections (all listed servers if “Watch servers” is on) can control Pocketop on this phone: notifications, settings, extension install requests, phone control. If a server is compromised, so is your phone. Dangerous actions still need Allow on the phone. Keep only trusted servers.</string>
+    <string name="server_agents_warn">Every program under your account on servers connected through Server connections (all listed servers) can control Pocketop on this phone: notifications, settings, extension install requests, phone control. If a server is compromised, so is your phone. Dangerous actions still need Allow on the phone. Keep only trusted servers.</string>
 
     <!-- 우분투 설치 (guest/): 상태, 하는 단계, 설치 로그, 실패 -->
     <string name="install_status">Ubuntu=%1$s revision=%2$d/%3$d desktop=%4$s</string>
@@ -1373,7 +1265,6 @@
     <string name="backup_no_picker">This phone has no file picker</string>
     <string name="backup_saved_to">Backup saved: %1$s. It can’t be opened without the password</string>
     <string name="backup_import_warn">Restoring from: %1$s\n\nErased: this phone’s Ubuntu (home included) and app settings\nKept: files outside Pocketop\nLast backup: %2$s\n\nNothing is replaced until the whole backup is checked</string>
-    <string name="install_chrome">Installing Chrome</string>
     <string name="install_removing_desktop">Removing the desktop</string>
     <string name="install_gave_up">Cut off several times and stopped. Start it again</string>
     <string name="install_cut_before_swap">Cut off before Ubuntu was replaced. Nothing was erased. Start it again</string>
@@ -1397,10 +1288,6 @@
     <string name="ubuntu_replace_stop_desc">Stop a running Ubuntu reinstall (ubuntu_replace). Works only while the new Ubuntu is being downloaded and unpacked; the current Ubuntu is kept. Once swapping has started it cannot be stopped.</string>
     <string name="ubuntu_replace_stopping">Stopped. Nothing was erased</string>
     <string name="ubuntu_replace_no_stop">Can’t stop now. Ubuntu isn’t being reinstalled, or swapping has started</string>
-    <string name="chrome_install_title">Install Chrome</string>
-    <string name="chrome_install_desc">Install Google Chrome in the guest from Google\'s official package. The user reads and accepts the Chrome terms on the phone. Needs the desktop (ubuntu_desktop_install).</string>
-    <string name="chrome_install_warn">Chrome is made by Google and downloaded from Google. Allowing this means you accept the terms:\n\nhttps://policies.google.com/terms\nhttps://www.google.com/chrome/terms/</string>
-    <string name="chrome_needs_desktop">Chrome opens on the desktop. Install the Ubuntu desktop first</string>
     <string name="later_now">Do it now</string>
     <string name="later_quit">Later (when quitting)</string>
     <string name="later_cancel">Cancel the job set for quitting</string>
@@ -1431,15 +1318,10 @@
     <string name="settings_ubuntu_later">When quitting</string>
 
     <!-- 키보드 배열 (input/KeyboardLayout, #30) -->
-    <string name="setting_keyboard_layout">Keyboard layout</string>
-    <string name="settings_keyboard_layout_following">Following Android · %1$s</string>
-    <string name="settings_keyboard_layout_sub">Keyboard layout on the Ubuntu desktop. Follows Android’s physical keyboard layout; a choice here comes first</string>
-    <string name="settings_keyboard_layout_sub_manual">Keyboard layout on the Ubuntu desktop. This phone can’t read it from Android (needs Android 13), so pick it here unless it’s US or Korean</string>
     <string name="setting_shell_input">Stay on the monitor when another app is open</string>
     <string name="settings_shell_input_sub">Keyboard and mouse keep working on the monitor while another app is open. Ctrl+Alt+Shift+K sends the keyboard to the phone</string>
     <string name="settings_shell_input_unable">Not available now: %1$s</string>
     <string name="shell_input_not_started">the input program didn’t start — turn this off and on</string>
-    <string name="keyboard_layout_auto">Follow Android</string>
     <string name="keyboard_layout_us">English (US) · Korean</string>
     <string name="keyboard_layout_us_intl">English (US, international)</string>
     <string name="keyboard_layout_gb">English (UK)</string>
@@ -1559,13 +1441,13 @@
 
     <!-- 문제 보고와 깊은 진단 (#29) -->
     <string name="settings_report">Report a problem</string>
-    <string name="settings_report_sub">What helps explain a problem, and deep diagnosis</string>
-    <string name="report_deep_on">Deep diagnosis is on · turns off in %1$d min</string>
-    <string name="report_deep_off">Turn on deep diagnosis (10 min)</string>
+    <string name="settings_report_sub">A report to save or share, and automatic crash reports</string>
+    <string name="report_crash_on">Automatic crash reports are on</string>
+    <string name="report_crash_off">Automatic crash reports are off</string>
     <string name="report_save">Save to file</string>
     <string name="report_share">Share</string>
     <string name="report_collecting">Collecting the report…</string>
-    <string name="report_note">This is the whole report. Passwords, addresses and names are hidden, and nothing leaves the phone until you save or share it. If you can reproduce the problem, turn on deep diagnosis, try again and reopen this page.</string>
+    <string name="report_note">This is the whole report. Passwords, addresses and names are hidden, and nothing leaves the phone until you save or share it. The app keeps up to 10 MB of its log on the phone, so you can open this page after the problem happens.</string>
     <string name="report_saved">Report saved to Download/Pocketop</string>
     <string name="report_not_saved">Couldn’t save the report</string>
     <string name="report_not_shared">No app to share the report with</string>
@@ -1584,22 +1466,10 @@
     <string name="report_desktop_log">Desktop log</string>
     <string name="report_compositor_log">Monitor display log</string>
     <string name="report_extension_log">Extension script logs</string>
-    <string name="report_deep">Deep diagnosis</string>
 
     <!-- 크래시 자동 보고 (#23) -->
-    <string name="crash_notice">What is sent: when and where the app crashed (process and thread names, the message left), app version and update channel, Android and One UI versions, device model, chip, GPU, supported features, and the recent app log. IP addresses and host, machine, user, earphone and monitor names are hidden. Typed text, clipboard and files are never included.\nReports go through Cloudflare to the maintainer’s server.\nDeleted after 30 days. Each has a number you can delete in Settings › Updates and about › Sent crash reports.</string>
+    <string name="crash_notice">What is sent: when and where the app crashed (process and thread names, the message left), app version and update channel, Android and One UI versions, device model, chip, GPU, supported features, and the recent app log. IP addresses and host, machine, user, earphone and monitor names are hidden. Typed text, clipboard and files are never included.\nReports go through Cloudflare to the maintainer’s server.\nDeleted after 30 days.</string>
     <string name="crash_ask">Report crashes automatically?</string>
-    <string name="setting_crash_reports">Automatic crash reports</string>
-    <string name="setting_crash_reports_sub">Sends crash details to the maintainer. Personal details hidden</string>
-    <string name="crashes_title">Sent crash reports</string>
-    <string name="crashes_sub">Report numbers and deleting them from the server</string>
-    <string name="crashes_number_note">Anyone with a report number can delete that report but can’t read it</string>
-    <string name="crashes_none">No reports sent</string>
-    <string name="crashes_waiting">Reports not sent yet: %1$d</string>
-    <string name="crashes_number">Report number %1$s</string>
-    <string name="crashes_delete">Delete</string>
-    <string name="crashes_deleted">Report deleted from the server</string>
-    <string name="crashes_not_deleted">Couldn’t delete the report. Check your connection and try again</string>
 
     <!-- 확장 설치 확인창 (#34, extension/Consent) -->
     <string name="ext_install_title">Install %1$s?</string>
@@ -1804,8 +1674,6 @@
     <string name="ask_via">Started by the extension %1$s</string>
     <string name="ask_theirs">Written by the extension, not by Pocketop:</string>
     <string name="ask_block">Block requests from this extension</string>
-    <string name="setting_extension_asks">Let extensions ask you</string>
-    <string name="settings_extension_asks_sub">Questions, secrets, sharing and notifications from extensions. When off, all are refused</string>
     <string name="settings_extensions_blocked">Blocked extensions</string>
     <string name="settings_extensions_blocked_sub">Tap to accept requests again</string>
     <string name="settings_extensions_muted">Extensions with notifications off</string>
@@ -1839,7 +1707,6 @@
     <string name="market_conflict">Can’t be used with %1$s</string>
     <string name="market_update_waits">Update on hold: %1$s</string>
     <string name="market_broken">Stopped after repeated crashes</string>
-    <string name="market_needs_update">Update required (made for an earlier Pocketop)</string>
     <string name="market_lost">Not reinstalled after Ubuntu changed</string>
     <string name="market_awaits_desktop">Missing since Ubuntu changed. You’ll be asked again once the desktop is installed</string>
     <string name="market_awaits_answer">Missing since Ubuntu changed. Comes back when you allow reinstalling</string>
@@ -1881,15 +1748,6 @@
     <string name="market_stage_installing">installing</string>
     <string name="market_stage_updating">updating</string>
     <string name="market_stage_removing">removing</string>
-    <string name="market_add_done">Added %1$d extensions to Community</string>
-    <string name="market_add_failed">Couldn’t add extensions from the repository. %1$s</string>
-    <string name="market_add_none">no extension.json within three folder levels</string>
-    <string name="market_add_unusable">no usable extension</string>
-    <string name="market_add_big">the repository is too big (up to %1$d MB)</string>
-    <string name="market_add_owner">%1$s: the id must start with %2$s.</string>
-    <string name="market_add_bad">%1$s: doesn’t follow the extension spec</string>
-    <string name="market_add_many">Only the first %1$d extensions are checked. Skipped: %2$d</string>
-    <string name="market_add_hidden">%1$s: not added because it is or was in the official list</string>
     <string name="market_file">Install from a file</string>
     <string name="market_file_note">Pick a newer file of an installed extension to update it. Extensions from files aren’t reviewed</string>
     <string name="market_file_name">Chosen file</string>

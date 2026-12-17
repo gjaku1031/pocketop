@@ -35,8 +35,8 @@ class ImportPrefsTest {
         assertEquals(List.of("pocketop/developer"), p.left);
     }
 
-    @Test void 없앤_설정과_그_앱에만_맞는_값은_말없이_두고_온다() {
-        ImportPrefs p = new ImportPrefs(Map.of("pocketop", Map.of("screensaver", "on"), "pocketop-pacesetter", Map.of("paired", true),
+    @Test void 그_앱에만_맞는_값은_말없이_두고_온다() {
+        ImportPrefs p = new ImportPrefs(Map.of("pocketop-pacesetter", Map.of("paired", true),
                 "setup", Map.of("asked.x", true), "pocketop-off", Map.of("off", true), "pocketop-connect-race", Map.of("hz", 120)));
         assertEquals(Map.of(), p.kept);
         assertEquals(List.of(), p.left);

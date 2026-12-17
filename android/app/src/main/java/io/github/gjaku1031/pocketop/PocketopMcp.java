@@ -7,9 +7,6 @@ import android.os.Looper;
 import android.util.Log;
 
 import io.github.gjaku1031.pocketop.catalog.Catalogs;
-import io.github.gjaku1031.pocketop.connect.MachineAlerts;
-import io.github.gjaku1031.pocketop.connect.MachineCheck;
-import io.github.gjaku1031.pocketop.connect.MachineLink;
 import io.github.gjaku1031.pocketop.extension.AgentExtensions;
 import io.github.gjaku1031.pocketop.failure.ShownFailure;
 import io.github.gjaku1031.pocketop.guest.GuestInstall;
@@ -121,15 +118,8 @@ final class PocketopMcp {
     /** 지금 살아 있는 화면 (없으면 null). 메인 스레드에서만 읽고 쓴다 */
     private PocketopActivity activity;
 
-    /**
-     * 머신 붙기(herdr)의 명령·안내글·스킬을 내놓는가 (#144): 앱이 그것을 준비해 주는 우분투에서만. 앱이 뜰 때 한 번 본다: 켜진 채 바뀌는 일은
-     * 초기화(없어진다)뿐이고, 백업을 가져오면 앱이 다시 뜬다
-     */
-    private final boolean herdr;
-
     private PocketopMcp(Context app) {
         this.app = app;
-        herdr = LinuxRuntime.herdrHome();
         notices = AndroidNotices.of(app).notices;
         phone = new NoticePhone(notices);
         jobs = new Jobs(new File(app.getFilesDir(), "mcp"), work -> pool.execute(() -> {
@@ -143,7 +133,7 @@ final class PocketopMcp {
             return t;
         }), pool);
         McpServer server = new McpServer(commands, phone, skills(), BuildConfig.VERSION_NAME,
-                text("mcp/instructions.md") + (herdr ? text("mcp/instructions-herdr.md") : ""),
+                text("mcp/instructions.md"),
                 pool, (s, t) -> Log.w(TAG, s, t));
         socket = new McpSocket(server, new File(app.getFilesDir(), ".wayland-rt/mcp.sock"),
                 by -> ((PocketopApp) app).extensions().mayUseMcp(by, settings().developer()), by -> settings().serverAgents() && ((PocketopApp) app).extensions().mayServeServers(by, true));
@@ -186,11 +176,10 @@ final class PocketopMcp {
         BackupCommands.add(commands, ((PocketopApp) app).backups(), this::restartPocketop, jobs, facts);
         MoonlightCommands.add(commands, new MoonlightPort());
         PacesetterCommands.add(commands, new PacesetterPort());
-        AlertCommands.add(commands, ((PocketopApp) app).asks().targets(), herdr ? new AlertPort() : null);
+        AlertCommands.add(commands, ((PocketopApp) app).asks().targets());
         DeveloperCommands.add(commands, new DeveloperCommands.Port() {
             @Override public void set(boolean on) { developer(on); }
             @Override public boolean on() { return settings().developer(); }
-            @Override public void serverAgents(boolean on) { PocketopMcp.this.serverAgents(on); }
         });
         ExtensionCommands.add(commands, new AgentExtensions(((PocketopApp) app).extensions(), () -> Catalogs.catalog(app).refresh(), e -> Catalogs.catalog(app).archive(e), GuestTar::folder));
     }
@@ -325,7 +314,6 @@ final class PocketopMcp {
             String[] names = app.getAssets().list("mcp-skills");
             if (names == null) return out;
             for (String name : names) {
-                if (name.equals("herdr") && !herdr) continue;
                 Map<String, byte[]> files = new LinkedHashMap<>();
                 collect("mcp-skills/" + name, "", files);
                 if (files.containsKey("SKILL.md")) out.add(name, files);
@@ -396,23 +384,12 @@ final class PocketopMcp {
     @android.annotation.SuppressLint("ApplySharedPref")   // 바로 뒤에 화면이 이 값을 다시 읽는다
     private void developer(boolean on) {
         android.content.SharedPreferences.Editor e = app.getSharedPreferences("pocketop", Context.MODE_PRIVATE).edit().putBoolean(PocketopSettings.DEVELOPER, on);
-        // 그 안의 '서버의 에이전트가 Pocketop 쓰기' 도 끈다: 다시 켤 때 저절로 서버에 열리지 않게 (#210)
-        if (!on) e.putBoolean(PocketopSettings.SERVER_AGENTS, false);
         e.commit();
-        onMainRun(() -> {
-            io.github.gjaku1031.pocketop.settings.SettingEffects.of(app).changed(PocketopSettings.DEVELOPER);
-            if (!on) io.github.gjaku1031.pocketop.settings.SettingEffects.of(app).changed(PocketopSettings.SERVER_AGENTS);
-        });
+        serverAgentsChanged();   // 서버의 에이전트도 따라 열고 닫는다 (#210): 끄면 바로 끊는다, 메인 스레드를 기다리지 않는다
+        onMainRun(() -> io.github.gjaku1031.pocketop.settings.SettingEffects.of(app).changed(PocketopSettings.DEVELOPER));
     }
 
-    @android.annotation.SuppressLint("ApplySharedPref")   // 바로 뒤에 소켓과 화면이 이 값을 다시 읽는다
-    private void serverAgents(boolean on) {
-        app.getSharedPreferences("pocketop", Context.MODE_PRIVATE).edit().putBoolean(PocketopSettings.SERVER_AGENTS, on).commit();
-        serverAgentsChanged();   // 끄면 바로 끊는다: 메인 스레드를 기다리지 않는다
-        onMainRun(() -> io.github.gjaku1031.pocketop.settings.SettingEffects.of(app).changed(PocketopSettings.SERVER_AGENTS));
-    }
-
-    /** 서버의 에이전트가 Pocketop 쓰기가 바뀌었다 (#210): 끄면 서버의 연결을 그 자리에서 끊는다. 개발자 옵션이 꺼져 있으면 꺼진 것이다 */
+    /** 개발자 옵션이 바뀌었다 (#210): 서버의 에이전트도 따라 쓴다. 끄면 서버의 연결을 그 자리에서 끊는다 */
     void serverAgentsChanged() { socket.servers(settings().serverAgents()); }
 
     // ================= 파일로 주고받는 설정 =================
@@ -627,7 +604,6 @@ final class PocketopMcp {
         @Override public boolean startRefresh() { return start(GuestInstall.Job.REFRESH); }
         @Override public boolean startDesktop() { return start(GuestInstall.Job.DESKTOP); }
         @Override public boolean startDesktopRemove() { return start(GuestInstall.Job.DESKTOP_REMOVE); }
-        @Override public boolean startChrome() { return start(GuestInstall.Job.CHROME); }
         @Override public void closeDesktop() { onMainRun(() -> { Session s = Session.ifMade(); if (s != null) s.apps().hold(R.string.notice_changing_ubuntu, null); }); }
         @Override public void reopenDesktop() { onMainRun(() -> { Session s = Session.ifMade(); if (s != null) s.apps().release(R.string.notice_changing_ubuntu); }); }
         @Override public String busy() {
@@ -646,7 +622,7 @@ final class PocketopMcp {
         @Override public String error() { return gi().error(); }
 
         @Override public String startReplace(boolean keepHome) {
-            // 쓰던 rootfs 를 갈아 끼우기 전에 게스트 프로그램(데스크탑·로컬 셸·herdr ssh)을 멈추는 것은 화면이 단 GuestUsers 다
+            // 쓰던 rootfs 를 갈아 끼우기 전에 게스트 프로그램(데스크탑·로컬 셸)을 멈추는 것은 화면이 단 GuestUsers 다
             if (onMain(() -> activity == null)) return Texts.get(R.string.backup_needs_screen);   // 우분투 교체도 데스크탑을 끄는 길이 화면에 있다 (백업과 같은 글)
             return gi().start(GuestInstall.Job.BASE, keepHome) ? null : Texts.get(R.string.ubuntu_busy, status());
         }
@@ -655,13 +631,6 @@ final class PocketopMcp {
             List<String> all = gi().logLines();
             return String.join("\n", all.subList(Math.max(0, all.size() - lines), all.size()));
         }
-    }
-
-    // ================= 패인 알림 =================
-    private static final class AlertPort implements AlertCommands.Port {
-        @Override public List<String> machines() { return MachineCheck.hosts(); }
-        @Override public MachineAlerts read(String machine) throws IOException { return MachineLink.alerts(machine); }
-        @Override public MachineAlerts edit(String machine, boolean mute, String name) throws IOException { return MachineLink.muteAlerts(machine, mute, name); }
     }
 
     // ================= 기준 화면 =================

@@ -17,7 +17,6 @@ import io.github.gjaku1031.pocketop.R;
 import io.github.gjaku1031.pocketop.guest.GuestFiles;
 import io.github.gjaku1031.pocketop.guest.GuestScripts;
 import io.github.gjaku1031.pocketop.guest.LinuxRuntime;
-import io.github.gjaku1031.pocketop.guest.TweakedHome;
 import io.github.gjaku1031.pocketop.text.NotShown;
 import io.github.gjaku1031.pocketop.text.Texts;
 
@@ -385,9 +384,7 @@ public class GuiService extends Service {
     /** 게스트의 데스크탑 프로그램들 ({@link GuestScripts#DESKTOP}): 켤 때마다 최신으로 쓴다 */
     private void writeDesktopScripts() {
         for (String dir : new String[] {"usr/local/bin", "usr/local/share/applications"}) new File(LinuxRuntime.root(), dir).mkdirs();
-        boolean tweaked = TweakedHome.of(LinuxRuntime.root());
         for (GuestScripts.Script g : GuestScripts.DESKTOP) {
-            if (!tweaked && TweakedHome.only(g.at())) continue;
             File f = new File(LinuxRuntime.root(), g.at());
             copyAsset("linux/" + g.asset(), f);
             f.setExecutable(true, false);

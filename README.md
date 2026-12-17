@@ -137,10 +137,10 @@ Pocketop is licensed under the [GNU General Public License v3.0](LICENSE). Contr
 
 This works with the “Server connections” extension, and in Ubuntu homes that an earlier version set up for [herdr](https://github.com/herdrdev/herdr). With the extension, `/opt/pocketop/bin/pocketop-ssh mute <machine> '<pane name>'` edits the list for you.
 
-On the machine where herdr runs, put pane names in `~/.config/deck/alert-mute`, one per line. `*` matches anything and `#` starts a comment line. The phone then neither vibrates nor notifies for those panes, from the next alert on:
+On the machine where herdr runs, put pane names in `~/.config/pocketop/alert-mute`, one per line. `*` matches anything and `#` starts a comment line. The phone then neither vibrates nor notifies for those panes, from the next alert on:
 
 ```sh
-mkdir -p ~/.config/deck && echo 'worker-*' >> ~/.config/deck/alert-mute
+mkdir -p ~/.config/pocketop && echo 'worker-*' >> ~/.config/pocketop/alert-mute
 ```
 
 You can also just ask. An agent on that machine can edit the file. Claude Code in Ubuntu on the phone has the MCP tools `alerts_list`, `alerts_mute` and `alerts_unmute`: from Pocketop 0.5.1 they work for any extension whose notifications say what they are about, and they mute on that phone only. Targets that are off are listed in Settings › Connections and permissions, where a tap turns them back on. `/opt/pocketop/bin/pocketop-ssh alerts` shows both lists, and `unmute` there clears both.

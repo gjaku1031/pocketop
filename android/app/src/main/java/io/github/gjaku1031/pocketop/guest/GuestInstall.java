@@ -43,7 +43,7 @@ import java.util.zip.ZipInputStream;
  * <li>{@link Job#REFRESH}: pocketop-guest-setup 만 다시 (1단계가 끊겼거나 게스트 판이 올랐을 때).</li>
  * <li>2단계 {@link Job#DESKTOP}: 데스크탑 팩·DD-Turnip 받기 → 게스트 zstd 의 출력을 {@link TarExtract} 로 풀기 → pocketop-desktop-install.</li>
  * </ul>
- * 그 밖에 {@link Job#DESKTOP_REMOVE}·{@link Job#CHROME} 은 게스트 스크립트 하나다 (#17).
+ * 그 밖에 {@link Job#DESKTOP_REMOVE} 는 게스트 스크립트 하나다 (#17). Chrome 은 깔지 않는다 (결정 105).
  * 프로세스에 하나이고 한 번에 한 가지만 돈다. 백업과도 겹치지 않는다 ({@link GuestWork}). 부르는 쪽(디버그 인텐트·MCP)은 붙었다 떨어질 수 있어, 상태는 여기에 두고 그쪽은 읽기만 한다.
  * 앱이 죽으면 다음에 뜬 앱이 {@link #resume} 으로 이어서 한다 ({@link JobRecord}): 받던 파일은 이어받고, 스크립트는 다시 돌려도 된다.
  * 쓰던 우분투를 아직 바꾸지 않은 다시 설치만은 이어서 하지 않는다: 지우는 일을 옛 허락으로 다시 시작하지 않는다.
@@ -55,7 +55,7 @@ public final class GuestInstall {
 
     public enum Job {
         BASE(R.string.job_name_base), REFRESH(R.string.ubuntu_refresh_title), DESKTOP(R.string.ubuntu_desktop_title),
-        DESKTOP_REMOVE(R.string.ubuntu_desktop_remove_title), CHROME(R.string.chrome_install_title);
+        DESKTOP_REMOVE(R.string.ubuntu_desktop_remove_title);
 
         private final int title;
         Job(int title) { this.title = title; }
@@ -80,7 +80,7 @@ public final class GuestInstall {
     private long guestMark() { return LinuxRuntime.generation() * 2L + (active ? 1 : 0); }
 
     /**
-     * 게스트 프로그램을 띄워 쓰는 쪽 (데스크탑·로컬 셸·herdr ssh). 1단계가 쓰던 rootfs 를 갈아 끼우기 직전에 멈추고, 끝나면(실패해도) 다시 띄운다.
+     * 게스트 프로그램을 띄워 쓰는 쪽 (데스크탑·로컬 셸). 1단계가 쓰던 rootfs 를 갈아 끼우기 직전에 멈추고, 끝나면(실패해도) 다시 띄운다.
      * 모두 메인 스레드에서 불린다. PocketopActivity 가 단다
      */
     public interface GuestUsers {
@@ -420,10 +420,6 @@ public final class GuestInstall {
                     programsBack = programs.hold();   // 도는 확장이 쓰는 패키지를 지운다. 데스크탑이 있어야 하는 것은 끝나고 뜨지 않는다
                     guest("/usr/local/sbin/pocketop-desktop-remove");
                     break;
-                case CHROME:
-                    step(ShownText.of(R.string.install_chrome));
-                    guest("/usr/local/sbin/pocketop-chrome-install", "--agreed");
-                    break;
             }
             finishedOk = true;
             line("== " + Texts.get(R.string.install_end));
@@ -535,7 +531,7 @@ public final class GuestInstall {
             new JobRecord(Job.REFRESH, true, rec.tries()).write(files);
             if (hadOld) Files.delete(mark.toPath());
         } finally {
-            // 새 rootfs 에서 다시 띄운다 (로컬 셸은 bash 로 바로, herdr 는 pocketop-guest-setup 이 ssh 를 깔 때까지 3초마다 다시 붙는다)
+            // 새 rootfs 에서 다시 띄운다 (로컬 셸은 bash 로 바로)
             if (hadOld) resumeGuest();
         }
         tar.delete();
@@ -677,7 +673,7 @@ public final class GuestInstall {
 
     /**
      * DD-Turnip zip 에서 리눅스(glibc)용 드라이버와 라이선스만 꺼내고, 그 드라이버를 가리키는 ICD 파일을 넣는다 (ADR-0006).
-     * ICD 는 드라이버와 함께만 넣는다: 1단계 rootfs 에 ICD 만 있으면 pocketop-desktop.sh·pocketop-chrome.sh 가 없는 드라이버를 고른다.
+     * ICD 는 드라이버와 함께만 넣는다: 1단계 rootfs 에 ICD 만 있으면 pocketop-desktop.sh 가 없는 드라이버를 고른다.
      * 이미 깐 게스트(2단계 다시)에서도 늘 덮어쓴다 — 판을 비교하지 않는다: 받은 zip 은 고정 sha256 을 거친 이번 판뿐이다.
      * 순서는 드라이버 → ICD → 옛 폴더 지우기: 중간에 끊겨도 ICD 는 늘 있는 드라이버를 가리킨다.
      * @return 지우지 못한 옛 폴더 (root 기준). 아무도 가리키지 않으니 2단계를 실패로 만들지 않는다

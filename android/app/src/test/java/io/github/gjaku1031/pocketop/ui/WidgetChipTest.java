@@ -40,9 +40,9 @@ class WidgetChipTest {
 
     private static List<String> texts(WidgetChip c) throws Exception { return all(c.ops().ops(), "t", 1); }
 
-    @Test void 연결_칩의_글은_앱의_연결_칩과_같은_그림이다() throws Exception {
+    @Test void 연결_칩의_글은_머신_이름이다() throws Exception {
         WidgetChip c = chip(Shape.CHIP, null, "dev");
-        assertEquals(DesktopBar.connectChip(DesktopBarTest.FAKE, "dev").getJSONArray("ops").toString(), c.ops().ops().toString());
+        assertEquals(List.of("dev"), texts(c));
         assertTrue(c.start());
         assertFalse(c.press(), "누르면 할 일이 없다");
         assertNull(c.panel());
@@ -90,15 +90,15 @@ class WidgetChipTest {
         WidgetChip start = chip(Shape.CHIP, null, "{\"text\":\"dev\",\"detail\":{}}");
         WidgetChip e = WidgetChip.of(DesktopBarTest.FAKE, shown(Slot.BAR_END, Shape.TEXT, null, null, null), true);
         WidgetChip end = new WidgetChip("ssh/other", e.start(), e.w(), e.ops(), e.spin(), e.press(), e.panel(), "Other");
-        JSONObject o = new JSONObject(DesktopBar.body(DesktopBarTest.FAKE, "dev", false, null, null, "12:00", new long[3], new DesktopBar.PanelOps[]{start.panel(), null, null}, DesktopBar.Anim.NONE, MediaInUse.Snapshot.NONE, List.of("pocketop/bar-connect", start.id(), end.id(), "pocketop/bar-clock"), List.of(start, end)));
+        JSONObject o = new JSONObject(DesktopBar.body(DesktopBarTest.FAKE, "12:00", new long[3], DesktopBar.Anim.NONE, MediaInUse.Snapshot.NONE, List.of("pocketop/bar-connect", start.id(), end.id(), "pocketop/bar-clock"), List.of(start, end)));
         JSONArray c = o.getJSONArray("chips");
-        assertEquals("connect", c.getJSONObject(0).getString("id"));
-        assertEquals("ssh/link start true", c.getJSONObject(1).getString("id") + " " + c.getJSONObject(1).getString("side") + " " + c.getJSONObject(1).getBoolean("press"));
-        assertEquals("end true", c.getJSONObject(2).getString("side") + " " + c.getJSONObject(2).getBoolean("press"));
-        assertEquals("clock", c.getJSONObject(3).getString("id"));
+        assertEquals("ssh/link start true", c.getJSONObject(0).getString("id") + " " + c.getJSONObject(0).getString("side") + " " + c.getJSONObject(0).getBoolean("press"),
+                "옛 연결 칩 자리(배치의 bar-connect)는 비어 있다 (#187)");
+        assertEquals("end true", c.getJSONObject(1).getString("side") + " " + c.getJSONObject(1).getBoolean("press"));
+        assertEquals("clock", c.getJSONObject(2).getString("id"));
         assertTrue(o.getJSONObject("panels").has("ssh/link"));
-        assertTrue(c.getJSONObject(1).isNull("tip"));
-        assertEquals("Other", c.getJSONObject(2).getString("tip"));
+        assertTrue(c.getJSONObject(0).isNull("tip"));
+        assertEquals("Other", c.getJSONObject(1).getString("tip"));
     }
 
     /** 서버 칩과 서버 상태 칩 (#ssh): 이름 없이 값만, 이름은 마우스를 올리면 */
@@ -117,17 +117,12 @@ class WidgetChipTest {
         assertEquals(List.of("서버", "!"), texts(stopped), "멈추면 무엇이 멈췄는지 이름을 쓴다");
     }
 
-    @Test void 앱이_머신을_보지_않으면_연결_칩이_없다() throws Exception {
-        JSONObject o = new JSONObject(DesktopBar.body(DesktopBarTest.FAKE, null, false, null, null, "12:00", new long[3], new DesktopBar.PanelOps[3], DesktopBar.Anim.NONE, MediaInUse.Snapshot.NONE, List.of("pocketop/bar-connect", "pocketop/bar-clock"), List.of()));
-        assertEquals("clock", o.getJSONArray("chips").getJSONObject(0).getString("id"));
-    }
-
     private static JSONObject barChip(WidgetChip c, DesktopBar.Anim anim) throws Exception {
-        JSONObject o = new JSONObject(DesktopBar.body(DesktopBarTest.FAKE, null, false, null, null, "12:00", new long[3], new DesktopBar.PanelOps[3], anim, MediaInUse.Snapshot.NONE, List.of(c.id()), List.of(c)));
+        JSONObject o = new JSONObject(DesktopBar.body(DesktopBarTest.FAKE, "12:00", new long[3], anim, MediaInUse.Snapshot.NONE, List.of(c.id()), List.of(c)));
         return o.getJSONArray("chips").getJSONObject(0);
     }
 
-    private static final DesktopBar.Anim FRONT = DesktopBar.Anim.of(Double.NaN, false);
+    private static final DesktopBar.Anim FRONT = DesktopBar.Anim.FRONT;
 
     /** 확장 ssh 의 서버 칩: 이전의 머신 칩처럼 맨 앞에 톱니바퀴 */
     @Test void 막대_칩의_아이콘은_이름보다_앞이고_톱니바퀴는_앱의_그림이다() throws Exception {
@@ -161,8 +156,8 @@ class WidgetChipTest {
     @Test void 움직임_시험의_값_파일은_앱이_쓴_것이다() throws Exception {
         WidgetChip gear = WidgetChip.of(DesktopBarTest.FAKE, shown(Slot.BAR_END, Shape.BARS, "서버 상태",
                 "{\"icon\":\"nf:f013\",\"spin\":true,\"items\":[{\"label\":\"CPU\",\"value\":0.4},{\"label\":\"메모리\",\"value\":0.5}]}", null), false);
-        String now = DesktopBar.body(DesktopBarTest.FAKE, null, false, null, TopBarLine.usage(DesktopBarTest.USAGE), "12.06 17:13 (일)", new long[]{0, 0, 0}, new DesktopBar.PanelOps[3],
-                DesktopBar.Anim.of(Double.NaN, true), MediaInUse.Snapshot.NONE, List.of(gear.id(), "pocketop/bar-usage", "pocketop/bar-clock"), List.of(gear));
+        String now = DesktopBar.body(DesktopBarTest.FAKE, "12.06 17:13 (일)", new long[]{0, 0, 0},
+                DesktopBar.Anim.FRONT, MediaInUse.Snapshot.NONE, List.of(gear.id(), "pocketop/bar-clock"), List.of(gear));
         JSONObject kept = new JSONObject(java.nio.file.Files.readString(java.nio.file.Path.of("../../tools/rootfs/plasma-container/motion.json")));
         assertEquals(new JSONObject(now).toString(), kept.toString());
     }

@@ -22,8 +22,6 @@ public final class GuestCommands {
         boolean startDesktop();
         /** 데스크탑 지우기를 시작한다. 이미 다른 일이 돌면 false */
         boolean startDesktopRemove();
-        /** Chrome 설치를 시작한다 (약관 동의는 명령이 이미 받았다). 이미 다른 일이 돌면 false */
-        boolean startChrome();
         /** 데스크탑을 내린다 / 내린 것을 다시 띄운다 */
         void closeDesktop();
         void reopenDesktop();
@@ -92,17 +90,6 @@ public final class GuestCommands {
                     try { return finish(port, job, port.startDesktopRemove() ? null : Texts.get(R.string.ubuntu_busy, port.status())); }
                     finally { port.reopenDesktop(); }
                 })));
-        // Chrome 의 약관은 사람이 폰에서 읽고 동의해야 한다 (결정 93). 허용 모달이 그 자리다: MCP 로 불러도 Claude 가 대신 동의하지 못한다
-        cs.add(Command.of("chrome_install", Texts.get(R.string.chrome_install_title))
-                .desc(Texts.get(R.string.chrome_install_desc))
-                .dangerous()
-                .task()
-                .check(call -> {
-                    String why = cannot(port, true);
-                    return why != null ? why : port.hasDesktop() ? null : Texts.get(R.string.chrome_needs_desktop);
-                })
-                .warn(call -> Texts.get(R.string.chrome_install_warn))
-                .body(call -> wait(port, call, port.startChrome(), Texts.get(R.string.chrome_install_title))));
         cs.add(Command.of("ubuntu_replace", Texts.get(R.string.ubuntu_replace_title))
                 .desc(Texts.get(R.string.ubuntu_replace_desc))
                 .bool("keep_home", Texts.get(R.string.ubuntu_replace_arg))

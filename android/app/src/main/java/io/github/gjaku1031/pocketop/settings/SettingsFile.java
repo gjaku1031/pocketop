@@ -27,8 +27,6 @@ import java.util.TreeMap;
  */
 public final class SettingsFile {
     public static final String FORMAT = "pocketop-settings";
-    /** 이름을 바꾸기 전(앱 0.5.4 전)에 내보낸 설정 파일의 꼴과 저장소 이름 (#201). 읽기만 한다 */
-    static final String OLD_FORMAT = "deck-settings";
     public static final int VERSION = 1;
     /** 옮기는 저장소 이름 (SharedPreferences) */
     public static final List<String> STORES = Collections.unmodifiableList(Arrays.asList("pocketop", "moonlight"));
@@ -36,13 +34,12 @@ public final class SettingsFile {
     /**
      * 기기에 묶인 값 (옮기지 않는다): 문라이트 기기 ID, 개발자 옵션(파일로 켜면 본인 확인을 건너뛴다), 크래시 보고의 동의(사람이 화면에서 한다),
      * 입힌 테마와 그것만 바꾸는 값, 켜 둔 위젯 묶음, 폰 화면의 배경(확장과 게스트의 파일이 이 기기에 있다. 값만 옮기면 벗길 수 없는 모습이 된다, #43),
-     * 즐겨찾기(명령이 들었다)와 클립보드 기록 켜기(사람이 화면에서 한다), 홈 타일의 아이콘 이미지(그림 파일이 이 기기에 있다),
-     * 서버의 에이전트가 Pocketop 쓰기(켜기는 경고와 본인 확인, #210)
+     * 즐겨찾기(명령이 들었다)와 클립보드 기록 켜기(사람이 화면에서 한다), 홈 타일의 아이콘 이미지(그림 파일이 이 기기에 있다)
      */
     static final Set<String> DEVICE_ONLY = Set.of("moonlight/uniqueId", "pocketop/" + PocketopSettings.DEVELOPER, "pocketop/" + PocketopSettings.CRASH_REPORTS, "pocketop/" + PocketopSettings.THEME,
             "pocketop/" + PocketopSettings.PHONE_COLORS, "pocketop/" + PocketopSettings.PHONE_FONT, "pocketop/" + PocketopSettings.PHONE_WALLPAPER, "pocketop/" + PocketopSettings.PHONE_WALLPAPERS,
             "pocketop/" + PocketopSettings.WIDGET_PRESETS, "pocketop/" + PocketopSettings.FAVOURITES, "pocketop/" + PocketopSettings.CLIP_HISTORY,
-            "pocketop/" + PocketopSettings.TILE_ICONS, "pocketop/" + PocketopSettings.SERVER_AGENTS);
+            "pocketop/" + PocketopSettings.TILE_ICONS);
 
     /** 기기에 묶인 값인지: 내보내지 않고, 가져올 때 지우지도 않는다 */
     public static boolean deviceOnly(String store, String key) { return DEVICE_ONLY.contains(store + "/" + key); }
@@ -86,16 +83,14 @@ public final class SettingsFile {
     public static Map<String, Map<String, Object>> decode(String text) throws ShownFailure {
         JSONObject root;
         try { root = new JSONObject(text); } catch (JSONException e) { throw new ShownFailure(Texts.get(R.string.settings_file_wrong), e); }
-        boolean old = OLD_FORMAT.equals(root.optString("format"));
-        if (!old && !FORMAT.equals(root.optString("format"))) throw new ShownFailure(Texts.get(R.string.settings_file_wrong));
+        if (!FORMAT.equals(root.optString("format"))) throw new ShownFailure(Texts.get(R.string.settings_file_wrong));
         if (root.optInt("version") > VERSION)
             throw new ShownFailure(Texts.get(R.string.settings_file_newer, root.optInt("version")));
         Map<String, Map<String, Object>> out = new LinkedHashMap<>();
         JSONObject all = root.optJSONObject("stores");
         if (all == null) return out;
         for (String store : STORES) {
-            String named = old && store.equals("pocketop") ? "deck" : store;
-            JSONObject o = all.optJSONObject(named);
+            JSONObject o = all.optJSONObject(store);
             if (o == null) continue;
             Map<String, Object> m = new LinkedHashMap<>();
             for (Iterator<String> it = o.keys(); it.hasNext(); ) {
@@ -104,13 +99,7 @@ public final class SettingsFile {
                 Object x = v == null ? null : untyped(v);
                 if (x != null) m.put(k, x);
             }
-            if (!old) {
-                out.put(store, m);
-                continue;
-            }
-            Map<String, Object> now = new LinkedHashMap<>();
-            OldNames.move(named, m, now);
-            out.put(store, now);
+            out.put(store, m);
         }
         return out;
     }
@@ -121,8 +110,6 @@ public final class SettingsFile {
         Class<?> type(String store, String key);
         /** 꼴이 맞은 값이 쓸 수 있는 값인지 (범위·고를 값 등) */
         default boolean valid(String store, String key, Object value) { return true; }
-        /** 없앤 설정 키인가: 옛 Pocketop 이 내보낸 파일에 남아 있어도 가져오지 않고, 버린 것으로 알리지도 않는다 */
-        default boolean retired(String store, String key) { return false; }
     }
 
     /** 가져올 것과 버린 것 */
@@ -147,7 +134,6 @@ public final class SettingsFile {
             Map<String, Object> keep = new LinkedHashMap<>();
             for (Map.Entry<String, Object> kv : st.getValue().entrySet()) {
                 if (deviceOnly(st.getKey(), kv.getKey())) continue;   // 손으로 만든 파일
-                if (rule.retired(st.getKey(), kv.getKey())) continue;
                 Class<?> want = rule.type(st.getKey(), kv.getKey());
                 if (want == null && now != null && now.get(kv.getKey()) != null) want = now.get(kv.getKey()).getClass();
                 Object v = kv.getValue();

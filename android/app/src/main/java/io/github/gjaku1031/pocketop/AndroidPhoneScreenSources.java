@@ -236,13 +236,9 @@ final class AndroidPhoneScreenSources {
         return new SettingsPage.Values(act.getSharedPreferences("pocketop", android.content.Context.MODE_PRIVATE).getAll(), themes,
                 skip.devBuild(), skip.on(), BuildConfig.VERSION_NAME, io.github.gjaku1031.pocketop.update.Updater.get(act).line(),
                 new SettingsPage.Connection(WirelessDebugging.on(act), io.github.gjaku1031.pocketop.pacesetter.MonitorPacesetter.of(act).pairing(),
-                        io.github.gjaku1031.pocketop.setup.SetupActivity.missingNames(act),
                         io.github.gjaku1031.pocketop.pacesetter.MonitorPacesetter.of(act).status(),
                         io.github.gjaku1031.pocketop.shellinput.ShellInput.of(act).failure()),
                 UbuntuInfo.of(act).read(),
-                new SettingsPage.Keyboard(!io.github.gjaku1031.pocketop.capability.Capabilities.of(act).table()
-                        .get(io.github.gjaku1031.pocketop.capability.Capability.KEYBOARD_LAYOUT).no(),
-                        act.keyboardLayouts == null ? null : act.keyboardLayouts.detected()),
                 token(io.github.gjaku1031.pocketop.update.Updater.get(act)), ThemePage.now(act));
     }
 

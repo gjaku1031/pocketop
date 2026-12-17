@@ -113,6 +113,9 @@ public final class AndroidStreamEngine implements MoonlightStream.Engine {
     private static final long PAIR_TIMEOUT_MS = 5 * 60_000, CONNECT_TIMEOUT_MS = 30_000, QUIT_TIMEOUT_MS = 10_000;
 
     private final Context app;
+    /** 망 정보와 고르기 (#64) */
+    private final AndroidLans net;
+    private final StreamLans<Network> lans;
     private final SharedPreferences prefs;
     private final Handler main = new Handler(Looper.getMainLooper());
     private final ExecutorService worker = Executors.newSingleThreadExecutor(r -> {
@@ -195,6 +198,14 @@ public final class AndroidStreamEngine implements MoonlightStream.Engine {
         this.prefs = this.app.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
         this.offMonitor = offMonitor;
         this.rate = rate;
+        this.net = new AndroidLans(this.app, new AndroidLans.Log() {
+            @Override public void info(String line) { AndroidStreamEngine.this.info(line); }
+            @Override public void warn(String line, Throwable e) {
+                if (e == null) AndroidStreamEngine.this.warn(line);
+                else AndroidStreamEngine.this.warn(line, e);
+            }
+        });
+        this.lans = new StreamLans<>(net);
         this.file = new StreamLog(new File(this.app.getFilesDir(), STREAM_LOG), StreamLog.MAX_DAY_BYTES, System::currentTimeMillis, fileLog);
         // 예전 판의 기록에는 PC 이름과 주소가 그대로 있다
         fileLog.execute(() -> {
@@ -857,7 +868,7 @@ public final class AndroidStreamEngine implements MoonlightStream.Engine {
 
             // 같은 망인지 먼 길인지는 PC 주소로 정한다 (StreamRoute). 상류의 자동 판단은 활성 망이 VPN 이면 늘 원격이다
             // 같은 망으로 보이는 주소인데 와이파이로는 PC 가 없었으면(카페 와이파이와 회사 망의 대역이 같은 때) VPN 너머다
-            StreamRoute route = StreamRoute.decide(resolve(pc.address), wifiMissed ? new ArrayList<>() : onLinkPrefixes());
+            StreamRoute route = lans.route(pc.address, wifiMissed);
             info("연결 시작: " + pc + " " + settings + " | 앱 " + pcApp.getAppName() + " (ID " + pcApp.getAppId() + ", UUID " + pcApp.getAppUUID() + ")"
                     + " | 경로 " + route + ", " + (network != null ? "와이파이에 묶음" : "원래 길") + " | " + vpn);
 
@@ -949,18 +960,18 @@ public final class AndroidStreamEngine implements MoonlightStream.Engine {
          */
         private java.util.List<NvApp> open(X509Certificate cert) throws Exception {
             List<StreamPc.Endpoint> routes = pc.routes();
-            List<Network> aside = lansAside();
+            List<Network> aside = lans.aside();
             List<StreamWay> ways = StreamWay.of(routes, !aside.isEmpty());
             boolean denied = false;
             for (int i = 0; ; i++) {
                 StreamWay way = ways.get(i);
                 StreamPc.Endpoint e = way.to;
                 boolean last = i == ways.size() - 1;
-                Network bound = way.direct ? lanFor(e, aside) : null;
+                Network bound = way.direct ? lans.lanFor(e, aside) : null;
                 if (way.direct) wifiMissed = false;   // 이 주소의 것을 새로 본다
-                Knock heard = last ? Knock.ANSWERED : knock(e, bound);
-                if (heard != Knock.ANSWERED) {
-                    if (heard == Knock.DENIED) denied = true;
+                AndroidLans.Knock heard = last ? AndroidLans.Knock.ANSWERED : net.knock(e, bound);
+                if (heard != AndroidLans.Knock.ANSWERED) {
+                    if (heard == AndroidLans.Knock.DENIED) denied = true;
                     else if (way.direct) wifiMissed = true;
                     continue;
                 }
@@ -975,10 +986,10 @@ public final class AndroidStreamEngine implements MoonlightStream.Engine {
                     network = bound;
                     if (!e.near()) wifiMissed = false;   // 앞의 사설 주소에서 본 것이다
                     // 집 대역을 비켜 가게 둔 VPN 이면 묶지 못해도 와이파이로 바로 간다: 지나는지 실제로 본다
-                    boolean through = bound == null && throughVpn(e);
+                    boolean through = bound == null && net.throughVpn(e);
                     stuckInVpn = denied && e.near() && through;
-                    vpn = vpnLine(through);
-                    info("스트림 길: " + (bound != null ? "와이파이에 묶음" : "원래 길") + " | " + vpn + " | " + wifiLine());
+                    vpn = net.vpnLine(through);
+                    info("스트림 길: " + (bound != null ? "와이파이에 묶음" : "원래 길") + " | " + vpn + " | " + net.wifiLine());
                     if (denied && e.near()) warn("VPN 앱이 우회를 허락하지 않아 와이파이에 묶지 못함: 원래 길로 (그 길은 VPN 을 " + (stuckInVpn ? "지난다)" : "지나지 않는다)"));
                     return apps;
                 } catch (HostHttpResponseException ex) {
@@ -1177,7 +1188,7 @@ public final class AndroidStreamEngine implements MoonlightStream.Engine {
 
         /** 나빠진 때 한 줄. keep 이 있으면 최근 68초의 프레임 기록도 파일로 */
         private void bad(@NotShown("로그") Map<BadSpell.Cause, String> causes, BadSpell.Cause keep) {
-            warn("나빠짐: " + BadSpell.text(causes) + " | " + wifiLine() + " | " + vpn + " | 열 상태 " + thermal()
+            warn("나빠짐: " + BadSpell.text(causes) + " | " + net.wifiLine() + " | " + vpn + " | 열 상태 " + thermal()
                     + (keep == null ? "" : " | 프레임 기록 " + file.bad(keep.file, frames::csv)));
         }
 
@@ -1277,167 +1288,20 @@ public final class AndroidStreamEngine implements MoonlightStream.Engine {
         return id;
     }
 
-    // ================= 망 =================
-    /**
-     * 가까운 주소를 두드려 보는 시간 (ms). 같은 집의 PC 는 수 ms 에 답하고, 와이파이가 쉬는 0.2초(F-36)와 겹쳐도 이 안에 든다.
-     * 밖에서는 이만큼 기다리고 다음 길로 간다: 묶은 길(#64)이 더하는 기다림도 사설 주소마다 많아야 이만큼이고, VPN 이 막으면 바로 돌아온다
-     */
-    private static final int KNOCK_TIMEOUT_MS = 400;
-
+    // ================= 망 ({@link AndroidLans}, 고르기는 {@link StreamLans}) =================
     /** 주소가 여럿인 PC 에서 두드려 답하는 첫 주소의 것 (가까운 것부터, 마지막 주소는 두드리지 않고 고른다). 하나뿐이면 그대로 */
     private StreamPc nearest(StreamPc pc) {
         List<StreamPc.Endpoint> routes = pc.routes();
         for (int i = 0; i < routes.size() - 1; i++) {
             StreamPc.Endpoint e = routes.get(i);
-            if (knock(e, null) == Knock.ANSWERED) return pc.at(e.address, e.port);
+            if (net.knock(e, null) == AndroidLans.Knock.ANSWERED) return pc.at(e.address, e.port);
         }
         StreamPc.Endpoint e = routes.get(routes.size() - 1);
         return pc.at(e.address, e.port);
     }
 
-    private enum Knock {
-        ANSWERED, SILENT,
-        /** 소켓을 망에 묶지 못했다: 우회를 허락하지 않는 VPN 이 켜져 있다 (netd 가 EPERM 을 준다) */
-        DENIED
-    }
-
-    /** 그 주소의 HTTP 포트가 TCP 로 답하는가 (일꾼 스레드). bound 가 있으면 그 망에 묶은 소켓으로 */
-    private Knock knock(StreamPc.Endpoint e, Network bound) {
-        long t0 = SystemClock.uptimeMillis();
-        try (Socket s = new Socket()) {
-            if (bound != null) bound.bindSocket(s);
-            s.connect(new InetSocketAddress(e.address, e.port), KNOCK_TIMEOUT_MS);
-            return Knock.ANSWERED;
-        } catch (IOException | RuntimeException ex) {
-            if (bound != null && ex.getCause() instanceof ErrnoException errno && errno.errno == OsConstants.EPERM) return Knock.DENIED;
-            info("PC 주소 " + e.spec() + (bound != null ? " (와이파이에 묶음)" : "") + " 는 답이 없다 ("
-                    + (SystemClock.uptimeMillis() - t0) + "ms): 다음 길로");
-            return Knock.SILENT;
-        }
-    }
-
-    /** PC 주소(숫자 주소나 이름)를 풀어 낸다. 못 풀면 빈 목록 (일꾼 스레드) */
-    private List<InetAddress> resolve(String address) {
-        try {
-            return Arrays.asList(InetAddress.getAllByName(address));
-        } catch (UnknownHostException e) {
-            warn("PC 주소를 풀지 못함: " + address);
-            return new ArrayList<>();
-        }
-    }
-
-    /**
-     * 와이파이(와 유선 랜)에서 게이트웨이 없이 바로 닿는 주소 묶음. VPN 망은 뺀다: tailnet 은 "바로 닿는" 길로 보여도 터널이다.
-     * 활성 망만 보지 않고 모든 망을 본다: 활성 망이 VPN(exit node)이어도 와이파이는 그 아래에 붙어 있다
-     */
-    private List<StreamRoute.Prefix> onLinkPrefixes() {
-        List<StreamRoute.Prefix> out = new ArrayList<>();
-        for (Network n : lans()) out.addAll(onLinkPrefixes(n));
-        return out;
-    }
-
-    /** 그 망에서 게이트웨이 없이 바로 닿는 주소 묶음 */
-    private List<StreamRoute.Prefix> onLinkPrefixes(Network n) {
-        List<StreamRoute.Prefix> out = new ArrayList<>();
-        try {
-            LinkProperties lp = app.getSystemService(ConnectivityManager.class).getLinkProperties(n);
-            if (lp == null) return out;
-            for (RouteInfo r : lp.getRoutes()) {
-                if (r.hasGateway()) continue;
-                if (Api.android13() && r.getType() != RouteInfo.RTN_UNICAST) continue;
-                IpPrefix dest = r.getDestination();
-                if (dest.getPrefixLength() == 0) continue;   // 기본 경로는 "같은 망" 이 아니다
-                out.add(new StreamRoute.Prefix(dest.getAddress().getAddress(), dest.getPrefixLength()));
-            }
-        } catch (RuntimeException e) {
-            warn("망 정보를 읽지 못함", e);
-        }
-        return out;
-    }
-
-    /** 붙어 있는 와이파이·유선 망. VPN 은 뺀다 (VPN 망은 밑에 깔린 와이파이의 표시도 함께 단다) */
-    private List<Network> lans() {
-        List<Network> out = new ArrayList<>();
-        try {
-            ConnectivityManager cm = app.getSystemService(ConnectivityManager.class);
-            for (Network n : cm.getAllNetworks()) {
-                NetworkCapabilities caps = cm.getNetworkCapabilities(n);
-                if (caps == null || caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN)) continue;
-                if (caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) || caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)) out.add(n);
-            }
-        } catch (RuntimeException e) {
-            warn("망 정보를 읽지 못함", e);
-        }
-        return out;
-    }
-
-    /** 이 앱의 활성 망이 아닌 와이파이·유선 망 (#64). 활성 망이 와이파이 자신이면 소켓을 묶어도 달라지는 것이 없어 뺀다 */
-    private List<Network> lansAside() {
-        List<Network> out = lans();
-        if (!out.isEmpty()) out.remove(app.getSystemService(ConnectivityManager.class).getActiveNetwork());
-        return out;
-    }
-
-    @NotShown("로그")
-    private String vpnLine(boolean through) {
-        return !vpnOn() ? "VPN 꺼짐" : through ? "VPN 을 지남" : "VPN 은 켜져 있고 이 스트림은 지나지 않음";
-    }
-
-    /** 이 앱이 VPN 을 쓰고 있는지 (VPN 앱이 이 앱을 빼 두었으면 아니다) */
-    private boolean vpnOn() {
-        try {
-            ConnectivityManager cm = app.getSystemService(ConnectivityManager.class);
-            NetworkCapabilities caps = cm.getNetworkCapabilities(cm.getActiveNetwork());
-            return caps != null && caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN);
-        } catch (RuntimeException e) {
-            warn("VPN 이 켜졌는지 보지 못함", e);
-            return false;
-        }
-    }
-
-    // 안드로이드 12 부터는 NetworkCapabilities 로도 주지만 11 에서는 이것뿐이다. 세기·속도·채널은 ACCESS_WIFI_STATE 만 있으면 위치 권한 없이 나온다
-    @NotShown("로그")
-    @SuppressWarnings("deprecation")
-    private String wifiLine() {
-        try {
-            WifiInfo w = app.getSystemService(WifiManager.class).getConnectionInfo();
-            return BadSpell.wifi(w.getRssi(), w.getTxLinkSpeedMbps(), w.getRxLinkSpeedMbps(), w.getFrequency());
-        } catch (RuntimeException e) {
-            warn("와이파이 세기를 읽지 못함", e);
-            return "와이파이 모름";
-        }
-    }
-
     /** 폰의 열 상태: 0 보통 ~ 6 곧 꺼짐 (PowerManager.THERMAL_STATUS_*). 3 부터는 폰이 느려진다 */
     private int thermal() { return app.getSystemService(PowerManager.class).getCurrentThermalStatus(); }
-
-    /**
-     * 묶지 않은 소켓이 그 주소로 갈 때 VPN 을 지나는지: UDP 소켓을 연결해(패킷은 나가지 않는다) 안드로이드가 고른 내 주소가 VPN 망의 것인지 본다.
-     * VPN 이 그 대역을 빼 두었으면 와이파이의 주소가 나온다 (일꾼 스레드)
-     */
-    private boolean throughVpn(StreamPc.Endpoint e) {
-        try (DatagramSocket s = new DatagramSocket()) {
-            s.connect(new InetSocketAddress(e.address, e.port));
-            InetAddress mine = s.getLocalAddress();
-            ConnectivityManager cm = app.getSystemService(ConnectivityManager.class);
-            for (Network n : cm.getAllNetworks()) {
-                NetworkCapabilities caps = cm.getNetworkCapabilities(n);
-                LinkProperties lp = cm.getLinkProperties(n);
-                if (caps == null || lp == null || !caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN)) continue;
-                for (LinkAddress a : lp.getLinkAddresses()) if (a.getAddress().equals(mine)) return true;
-            }
-        } catch (IOException | RuntimeException ex) {
-            warn("VPN 을 지나는지 보지 못함", ex);
-        }
-        return false;
-    }
-
-    /** 그 주소로 갈 때 묶을 망: 게이트웨이 없이 바로 닿는 망, 없으면 처음 것 (공유기 너머의 다른 사설 대역) */
-    private Network lanFor(StreamPc.Endpoint e, List<Network> lans) {
-        for (Network n : lans)
-            if (StreamRoute.decide(resolve(e.address), onLinkPrefixes(n)).local) return n;
-        return lans.get(0);
-    }
 
     // ================= 와이파이 =================
     /**

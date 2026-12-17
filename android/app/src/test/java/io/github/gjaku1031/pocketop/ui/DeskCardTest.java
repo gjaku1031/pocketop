@@ -75,7 +75,7 @@ class DeskCardTest {
     }
 
     private static JSONObject body(DesktopBar.Desk desk) throws Exception {
-        return new JSONObject(DesktopBar.body(DesktopBarTest.FAKE, "dev", false, null, null, "", new long[]{0, 0, 0}, new DesktopBar.PanelOps[3], DesktopBar.Anim.NONE,
+        return new JSONObject(DesktopBar.body(DesktopBarTest.FAKE, "", new long[]{0, 0, 0}, DesktopBar.Anim.NONE,
                 MediaInUse.Snapshot.NONE, List.of(), List.of(), desk));
     }
 

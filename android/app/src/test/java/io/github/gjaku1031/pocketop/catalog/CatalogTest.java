@@ -291,34 +291,11 @@ class CatalogTest {
         assertEquals(new Catalog.Pin("f".repeat(40), null), open().pin(alice));
     }
 
-    @Test void 주소로_더한_것은_색인의_같은_것을_가리지만_공식과_내린_것은_못_가린다() throws Exception {
-        byte[] index = utf8(new JSONObject().put("format", 1).put("extensions", new JSONArray().put(entry("alice.star", "1.0.0", ALICE)))
-                .put("removed", new JSONArray().put(new JSONObject().put("id", "alice.spy").put("repository", ALICE).put("reason", new JSONObject().put("en", "Bad.")))));
-        source.publish("c1", index, ci.index(index, 100), list(entry("alice.note", "1.0.0", ALICE), entry("bob.x", "1.0.0", "https://github.com/bob/x")));
-        Catalog c = open();
-        c.refresh();
-        List<ExtensionEntry> found = new java.util.ArrayList<>();
-        for (String id : List.of("alice.note", "alice.star", "alice.spy"))
-            found.add(ExtensionEntry.added(Repository.of(ALICE), "", new Catalog.Pin("d".repeat(40), null), "e".repeat(64), new JSONObject().put("id", id).put("version", "2.0.0")));
-        assertEquals("alice.note 2.0.0, bob.x 1.0.0", ids(c.add(Repository.of(ALICE), found).community()));
-        assertEquals("alice.note 2.0.0, bob.x 1.0.0", ids(c.refresh().community()), "목록을 새로 받아도 남는다");
-        assertFalse(c.view().community().get(0).official);
-        assertEquals("alice.note 1.0.0, bob.x 1.0.0", ids(c.add(Repository.of(ALICE), List.of()).community()), "그 저장소를 다시 보면 갈아 끼운다");
-        assertEquals("alice.note 1.0.0, bob.x 1.0.0", ids(open().view().community()), "캐시에는 담기지 않는다");
-    }
-
     /** 태그 없는 것은 같은 판 번호로 바뀌어도 되는 것이라, 목록이 그런 척하지 못해야 한다 */
     @Test void 커뮤니티_목록의_빈_태그는_받지_않는다() throws Exception {
         byte[] index = list();
         source.publish("c1", index, ci.index(index, 100), list(entry("alice.note", "1.0.0", ALICE).put("tag", "")));
         assertEquals(List.of(), open().refresh().community());
-    }
-
-    @Test void 사람이_넣은_주소는_꼬리를_봐준다() {
-        for (String s : List.of("https://github.com/alice/note", " github.com/alice/note/ ", "https://www.GitHub.com/alice/note.git"))
-            assertEquals("https://github.com/alice/note", String.valueOf(Repository.typed(s)), s);
-        for (String s : List.of("", "alice/note", "http://github.com/alice/note", "https://example.com/alice/note", "https://github.com/alice", "https://github.com/alice/note/tree/main/x", "https://github.com/alice/.."))
-            assertNull(Repository.typed(s), s);
     }
 
     @Test void 공식으로_오른_것과_내린_것은_커뮤니티에서_뺀다() throws Exception {

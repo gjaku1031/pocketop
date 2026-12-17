@@ -348,9 +348,6 @@ class PhoneScreenTilesTest {
         // ADR-0031 결정 1: 처음 모니터 앱은 데스크탑
         assertEquals(PhoneScreenTiles.Page.DESKTOP, PhoneScreenTiles.startPage(new Session(null).monitorApp()));
         assertEquals(PhoneScreenTiles.Page.DESKTOP, PhoneScreenTiles.startPage(MonitorApp.DESKTOP));
-        // #153 브라우저 타일, #412 ② 모니터 터미널: 옛 도구가 보내도 데스크탑과 그 페이지
-        assertEquals(PhoneScreenTiles.Page.DESKTOP, PhoneScreenTiles.startPage(MonitorApp.of("browser")));
-        assertEquals(PhoneScreenTiles.Page.DESKTOP, PhoneScreenTiles.startPage(MonitorApp.of("terminal")));
         assertEquals(PhoneScreenTiles.Page.HOME, PhoneScreenTiles.startPage(MonitorApp.MOONLIGHT));
     }
 

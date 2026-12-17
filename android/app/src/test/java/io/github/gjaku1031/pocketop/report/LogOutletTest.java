@@ -49,7 +49,7 @@ class LogOutletTest {
 
     @Test void logcat_을_읽는_곳은_보고와_log_read_뿐이다() throws IOException {
         assertEquals(Set.of("AndroidReport.java", "PocketopMcp.java"), having("\"logcat\""));
-        assertEquals(Set.of("DeepDiagnosis.java"), having("\"logcat -"));
+        assertEquals(Set.of(), having("\"logcat -"));
     }
 
     /** 기기의 이름을 얻는 부름 */
@@ -126,11 +126,11 @@ class LogOutletTest {
                 "MonitorPresentation.java"), having("(?s)\\b(?:Display|InputDevice)\\b.*\\.getName\\(\\)"));
     }
 
-    /** 문제 보고, 깊은 진단, 크래시 보고가 같은 거름을 쓴다 */
+    /** 문제 보고와 크래시 보고가 같은 거름을 쓴다 */
     @Test void 거르는_것을_만드는_곳은_하나다() throws IOException {
         assertEquals(Set.of("KnownNames.java", "Redactor.java"), having("new Redactor\\("));
         assertEquals(Set.of("AndroidReport.java"), having("KnownNames\\.redactor\\("));
-        assertEquals(Set.of("AndroidCrash.java", "DeepDiagnosis.java"), having("AndroidReport\\.redactor\\("));
+        assertEquals(Set.of("AndroidCrash.java"), having("AndroidReport\\.redactor\\("));
         assertTrue(Files.readString(SRC.resolve("report/AndroidReport.java")).contains("return Report.of(head, s, redactor(app));"));
     }
 

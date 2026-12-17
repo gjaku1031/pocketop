@@ -16,7 +16,7 @@ if [ "$1" = dock ]; then
   exit
 fi
 RUN=${XDG_RUNTIME_DIR:-/run/pocketop}
-# 터미널 창의 이름(app id). 독의 항목(pocketop-desktop-tweaks)의 StartupWMClass 와 같다
+# 터미널 창의 이름(app id)
 TERM_CLASS=pocketop.ghostty TERM_LOCK=$RUN/pocketop-term-window.lock
 case $1 in
   browser)
@@ -27,7 +27,6 @@ case $1 in
     if command -v ghostty >/dev/null; then
       # 시작 메뉴에서 연 ghostty 도 터미널이다. flock -o: 잠금은 flock 만 쥔다 (터미널 안에서 뒤로 간 tmux 서버가 물려받으면 풀리지 않는다)
       # ⌘N 은 새 창, ⌘K 는 무시 (ghostty 기본은 'k' 로 찍힌다, #439)
-      export POCKETOP_TERM=desktop
       APP="com.mitchellh.ghostty|$TERM_CLASS" Q=ghostty
       CMD=(flock -n -o "$TERM_LOCK" ghostty "--class=$TERM_CLASS" --gtk-single-instance=false --quit-after-last-window-closed=true
         --working-directory=home --keybind=super+n=new_window --keybind=super+k=ignore)

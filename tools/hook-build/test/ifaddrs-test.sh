@@ -1,6 +1,6 @@
 #!/bin/bash
 # 안드로이드가 앱의 netlink 장치 목록을 막아도 훅 아래의 getifaddrs·if_nameindex 가 장치를 돌려주는지 시험 (pocketop/ifaddrs.c, patches/pocketop-ifaddrs.patch, F-174).
-# 폰의 SELinux 는 seccomp 로 흉내 낸다 (ifaddrs-test.c 머리): NETLINK_ROUTE 의 bind 와 SIOCGIFHWADDR 가 EACCES. 그러면 훅 없는 glibc 는 Wine 처럼 errno 13 으로 끝난다.
+# 폰의 SELinux 는 seccomp 로 흉내 낸다 (ifaddrs-test.c 머리): NETLINK_ROUTE 의 bind 와 SIOCGIFHWADDR 가 EACCES, /proc/net/route 도 EACCES. 그러면 훅 없는 glibc 는 Wine 처럼 errno 13 으로 끝난다.
 # 막지 않았을 때 glibc 가 준 목록을 답으로 놓고 견준다. 이 기계에 있는 장치가 무엇이든 된다.
 # CI 의 가상 머신에는 lo 뿐이다 (cross-setup.sh 의 init 이 켠다). 별칭(lo:1)·주소 없는 장치·브로드캐스트 장치는 12-15 에
 # 망 이름공간에서 dummy 장치와 별칭을 만들어 이 시험으로 확인했다 (sudo unshare -nm; 저장소에는 root 가 드는 시험을 두지 않는다).
@@ -64,6 +64,13 @@ want_hw=$(keep "$(grep '^addr' <<< "$want")" "$(guest none hw)" 2 | while read -
   echo "hw $name $kind $flags"
 done | sort)
 same "SIOCGIFHWADDR 가 막히면 장치의 종류만 (Wine 이 lo 를 루프백으로 안다)" "$want_hw" "$(guest android hw)"
+
+# 경로 표: 앱은 /proc/net/route 를 못 연다 (F-08). 훅이 bind 없는 RTM_GETROUTE 로 같은 줄을 만든다. 커널 파일은 main 표만이라 이 기계(표가 main 뿐)에서 견준다
+want_route=$(guest none route)
+grep -q '^route ' <<< "$want_route" || echo "알림: 이 기계는 경로가 없다 (CI 의 격리된 망). 빈 표끼리 견준다"
+preload=; got=$(guest noroute route) || true; preload=$root/usr/lib/libddnatv-hook.so
+case $got in *"route: Permission denied"*) verdict "흉내가 폰과 같다: 훅 없이는 /proc/net/route 가 EACCES" 0 "" ;; *) verdict "흉내가 폰과 같다: 훅 없이는 /proc/net/route 가 EACCES" 1 "$got" ;; esac
+same "/proc/net/route 가 막히면: 장치·목적지·게이트웨이·플래그·메트릭·마스크가 커널의 파일과 같다" "$want_route" "$(guest noroute route)"
 
 rc=0; got=$(guest android memory) || rc=$?; verdict "되풀이해도 메모리가 늘지 않는다 (freeifaddrs·if_freenameindex 가 다 푼다)" "$rc" "$got"
 

@@ -33,8 +33,6 @@ public final class SettingEffects {
         void gameStreaming();
         /** 클립보드 기록 (#160): 꺼졌거나 검색창을 쓰지 않게 되면 담은 것을 바로 비운다 */
         void clipHistory();
-        /** 서버의 에이전트가 Pocketop 쓰기 (#210): 끄면 서버에서 온 MCP 연결을 바로 끊는다 */
-        void serverAgents();
     }
 
     /** 화면(PocketopActivity)이 떠 있으면 하는 일. 각자 저장된 값을 읽는다 */
@@ -44,16 +42,11 @@ public final class SettingEffects {
         void cursorScale();
         void mouseSpeed();
         void termFont();
-        void hangulFont();
         void look();
         void hangulToggle();
         /** 폰 화면의 색·글꼴·배경 그림 */
         void pocketopLook();
         void language();
-        /** 모니터에서도 알림 받기 (#19): 끄면 떠 있는 모니터 모달과 구석 알림을 닫고, 켜면 기다리는 요청을 띄운다 */
-        void monitorNotices();
-        /** 키보드 배열 (#30): 다시 정해 게스트 데스크탑에 알린다. 화면이 없으면 데스크탑도 없어 다음에 뜰 때 읽는다 */
-        void keyboardLayout();
         /** 검색창 (#160): 여는 키를 다시 읽는다. 쓰지 않게 되었으면 열린 것을 닫는다 */
         void search();
     }
@@ -80,7 +73,6 @@ public final class SettingEffects {
         row(PocketopSettings.CURSOR_SCALE,        null,                  Screen::cursorScale);
         row(PocketopSettings.MOUSE_SPEED,         null,                  Screen::mouseSpeed);
         row(PocketopSettings.TERM_FONT,           null,                  Screen::termFont);
-        row(PocketopSettings.HANGUL_FONT,         null,                  Screen::hangulFont);
         row(PocketopSettings.CURSOR_SHAPE,        null,                  Screen::look);
         row(PocketopSettings.CURSOR_BLINK,        null,                  Screen::look);
         row(PocketopSettings.TERM_THEME,          null,                  Screen::look);
@@ -88,8 +80,6 @@ public final class SettingEffects {
         row(PocketopSettings.KEEP_AWAKE,          Apps::keepAwake,       null);
         row(PocketopSettings.PACESETTER,          Apps::pacesetter,      null);
         row(PocketopSettings.MONITOR_HZ,          Apps::monitorHz,       null);
-        row(PocketopSettings.MONITOR_NOTICES,     null,                  Screen::monitorNotices);
-        row(PocketopSettings.KEYBOARD_LAYOUT,     null,                  Screen::keyboardLayout);
         row(PocketopSettings.MIC_DEVICE,          Apps::mic,             null);
         row(PocketopSettings.CAMERA_FACING,       Apps::camera,          null);
         row(PocketopSettings.CAMERA_ORIENTATION,  Apps::camera,          null);
@@ -99,7 +89,6 @@ public final class SettingEffects {
         row(PocketopSettings.PHONE_WALLPAPER,      null,                  Screen::pocketopLook);
         row(PocketopSettings.LANGUAGE,            Apps::language,        Screen::language);
         row(PocketopSettings.DEVELOPER,           Apps::developer,       null);
-        row(PocketopSettings.SERVER_AGENTS,       Apps::serverAgents,    null);
         row(PocketopSettings.WIRELESS_USE,        Apps::wirelessUse,     null);
         row(PocketopSettings.SHELL_INPUT,         Apps::shellInput,      null);
         row(PocketopSettings.CRASH_REPORTS,       Apps::crashReports,    null);
@@ -112,7 +101,6 @@ public final class SettingEffects {
         row(PocketopSettings.FAVOURITES,          null,                  null);
         row(PocketopSettings.TILE_ICONS,          null,                  null);
         row(PocketopSettings.SIDE_COLUMN,         null,                  null);
-        row(PocketopSettings.EXTENSION_ASKS,      null,                  null);   // 확장이 부탁할 때 읽는다
         row(PocketopSettings.EXTENSIONS_BLOCKED,  null,                  null);
         row(PocketopSettings.EXTENSIONS_MUTED,    null,                  null);
         row(PocketopSettings.EXTENSION_TARGETS_MUTED, null,              null);

@@ -73,7 +73,6 @@ public final class LinuxRuntime {
         // apt 가 libc6 를 패치 없이 덮어썼을 때를 대비 (보통은 게스트의 pocketop-glibc-patch 가 처리)
         GlibcPatch.ensure(r);
         retireGuestFiles(r);
-        renamedGuest(r);
         syncGuestFilesLater(r);
         // 호스트 이름: uname 은 훅이 DDNATV_HOSTNAME 으로, 정적 Go 프로그램(oh-my-posh 등)이 읽는
         // /proc/sys/kernel/hostname 은 이 파일을 마운트해서
@@ -88,19 +87,12 @@ public final class LinuxRuntime {
         }
         syncTimeZone();
         for (GuestScripts.Script g : GuestScripts.BASE) installScript(r, g);
-        boolean herdr = herdrHome();
-        for (GuestScripts.Script g : GuestScripts.HERDR) {
-            if (herdr) installScript(r, g);
-            else removeScript(r, g);
-        }
-        // 붙은 표시(connect/HerdrTarget)에서 죽은 줄을 치우는 것은 pocketop-herdr 다. 그것을 치운 우분투에서는 남은 줄의 pid 를 다른 프로세스나
-        // 스레드가 다시 쓰면 붙지도 않은 머신이 붙은 것으로 보인다
-        if (!herdr) guestRun("herdr-target").delete();
+        // 붙은 머신 표시를 쓰던 pocketop-herdr 는 앱에서 빠졌다 (#187, 깔린 것은 retired-files.list 가 치운다).
+        // 남은 줄의 pid 를 다른 프로세스가 다시 쓰면 붙지도 않은 머신이 붙은 것으로 보이니 지운다
+        guestRun("herdr-target").delete();
         prepared = true;
     }
 
-    /** 앱이 머신 붙기(herdr)를 준비해 주는 우분투인가 ({@link HerdrHome}, #144). 파일을 읽는다. 우분투가 없으면 false */
-    public static boolean herdrHome() { return available() && HerdrHome.of(new File(hostHome())); }
 
     /** 우분투의 시간대 파일을 폰의 시간대로 ({@link GuestTimeZone}, #61). 우분투가 없으면 아무것도 하지 않는다 */
     public static synchronized void syncTimeZone() {
@@ -173,26 +165,6 @@ public final class LinuxRuntime {
     }
 
     /**
-     * 이름을 바꾸기 전(앱 0.5.4 전)의 우분투를 한 번 옮긴다 ({@link GuestRename}, #201). 옮긴 것이 있었으면 새 자리의 게스트 파일을 지금 놓는다:
-     * 옛 자리의 것은 방금 {@link #retireGuestFiles} 가 치웠고, 뒷 스레드의 맞추기({@link #syncGuestFilesLater})를 기다리면 그새 뜬
-     * 데스크탑과 확장 엔진이 새 자리에서 아무것도 찾지 못한다. 훅은 바꾸지 않는다 (새 훅의 시험은 뒷 스레드가 한다). 한 번이라 UI 스레드여도 된다
-     */
-    private static void renamedGuest(File r) {
-        List<String> log = new java.util.ArrayList<>();
-        try {
-            boolean moved = GuestRename.run(r, USER, new File(app.getFilesDir(), ".wayland-rt"), log);
-            if (!log.isEmpty()) Log.i(TAG, "이름 바꾸기 전의 우분투를 옮김: " + log);
-            if (!moved) return;
-            List<String> placed = GuestFiles.sync(path -> app.getAssets().open(path), r, staged -> false);
-            Log.i(TAG, "새 자리의 게스트 파일을 놓음: " + placed.size() + "개");
-            installFonts(r);
-            retireGuestFiles(r);
-        } catch (IOException e) {
-            Log.w(TAG, "이름 바꾸기 전의 우분투 옮기기 실패: 다음에 다시 (" + log + ")", e);
-        }
-    }
-
-    /**
      * 앱이 이제 놓지 않는 게스트 파일을 치운다 ({@link RetiredFiles}). 프로세스마다 한 번, 이 프로세스가 게스트 프로그램을 띄우기 전에:
      * 옛 자동 시작이 데스크탑보다 먼저 사라진다. 몇 개의 작은 파일만 보므로 UI 스레드에서 불려도 된다
      */
@@ -232,7 +204,7 @@ public final class LinuxRuntime {
     }
 
     /** 앱의 파일의 목록을 게스트에 쓴다 ({@link GuestFiles#writeOwned}). 확장을 깔기 전에 부른다 */
-    public static void writeOwnedFiles() throws IOException { GuestFiles.writeOwned(path -> app.getAssets().open(path), root(), herdrHome()); }
+    public static void writeOwnedFiles() throws IOException { GuestFiles.writeOwned(path -> app.getAssets().open(path), root()); }
 
     /**
      * 앱이 켤 때마다 최신으로 쓰는 게스트 프로그램 하나 ({@link GuestScripts#BASE}).
@@ -251,16 +223,6 @@ public final class LinuxRuntime {
             if (!tmp.renameTo(f)) throw new IOException("rename " + f);
         } catch (IOException e) {
             Log.w(TAG, name + " 설치 실패", e);
-        }
-    }
-
-    /** 앱이 넣었던 게스트 프로그램을 치운다. 내용이 우리 것과 같을 때만: 사용자나 확장이 같은 자리에 둔 것은 그대로 둔다 */
-    private static void removeScript(File r, GuestScripts.Script g) {
-        if (!new File(r, g.at()).isFile()) return;
-        try (java.io.InputStream in = app.getAssets().open("linux/" + g.asset())) {
-            RetiredFiles.dropIfSame(r, g.at(), readAll(in));
-        } catch (IOException e) {
-            Log.w(TAG, g.at() + " 치우기 실패", e);
         }
     }
 

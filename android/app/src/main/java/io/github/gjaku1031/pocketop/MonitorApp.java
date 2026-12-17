@@ -19,15 +19,8 @@ enum MonitorApp {
 
     MonitorApp(String id) { this.id = id; }
 
-    /**
-     * 없앤 모니터 앱의 옛 이름: 브라우저 타일(#153)과 모니터 터미널(#412 ②). 옛 도구·기록(폰 관문 RESTORE_APP 등)이 보내면
-     * 데스크탑으로 연다 (ADR-0031 결정 1)
-     */
-    static final String OLD_BROWSER = "browser", OLD_TERMINAL = "terminal";
-
-    /** 이름으로 찾는다. 옛 이름(terminal·browser)은 데스크탑, 없거나 모르는 이름이면 null (열지 않는다). 확장의 프로그램은 이름만으로 열 수 없다 */
+    /** 이름으로 찾는다. 없거나 모르는 이름이면 null (열지 않는다). 확장의 프로그램은 이름만으로 열 수 없다 */
     static MonitorApp of(String id) {
-        if (OLD_BROWSER.equals(id) || OLD_TERMINAL.equals(id)) return DESKTOP;
         for (MonitorApp a : values()) if (a != PROGRAM && a.id.equals(id)) return a;
         return null;
     }

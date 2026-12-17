@@ -126,7 +126,6 @@ Bannerlator 는 [The412Banner/Bannerlator](https://github.com/The412Banner/Banne
 | DD-Turnip v1.4.0 | Droid-Deck/Drivers | GPL-3.0 과 Mesa 의 MIT 등 (zip 안 `LICENSES/`, `NOTICE`) | 그대로 |
 | herdr | herdrdev/herdr 의 릴리스. 예전 판이 준비한 우분투는 앱이 최신 것을 받는다. 이것을 고정해 받던 확장 ssh 는 #216 에서 저장소를 떠났다 | Apache-2.0 | 그대로 |
 | Firefox 와 한국어 언어팩 | Mozilla 의 apt 저장소 (`pocketop-firefox-install`). 고치지 않은 공식 판 | MPL-2.0. 이름과 로고는 Mozilla 의 상표 | 그대로 |
-| Google Chrome | Google. 사용자가 약관에 동의해야 받는다 | 오픈소스 아님 | 그대로 (우리가 싣지 않음) |
 | Hangover 11.16 (확장 `wine`) | [AndreRH/hangover](https://github.com/AndreRH/hangover) 의 Release, sha256 고정 (`extensions/wine/install.sh`). 폰에서 디버그 정보와 개발 파일만 빼고 다시 묶어 깐다 | Wine·Hangover LGPL-2.1-or-later, FEX·Box64 MIT | 그대로 (우리가 싣지 않음) |
 | 카카오톡 PC 판 (확장 `kakaotalk`) | 카카오의 공식 주소. 늘 새 판이라 해시 대신 카카오의 서명을 확인한다 (`extensions/kakaotalk/bin/kakaotalk`). 사용자가 카카오의 설치 창에서 약관에 동의해야 깔린다 | 오픈소스 아님. 이름은 카카오의 상표 | 그대로 (우리가 싣지 않음) |
 
@@ -150,7 +149,7 @@ Bannerlator 는 [The412Banner/Bannerlator](https://github.com/The412Banner/Banne
 | 테마 | `usr/share/plasma/`, `themes/`, `color-schemes/` | `plasma-desktoptheme`, `plasma-workspace-data`, `breeze-gtk-theme`, `plasma-theme-oxygen`, `gnome-themes-extra-data`, `kubuntu-settings-desktop` | LGPL·GPL·CC0 등 | 그대로 |
 | | Vapor 색·테마·모양 묶음·Konsole 프로필 | `droiddeck-desktop` (Valve steamdeck-kde-presets) | GPL-2.0-or-later, GPL-3.0 | 이미 풀지 않음 |
 | 배경 | `usr/share/wallpapers/` | `breeze-wallpaper` | LGPL-3+ | 그대로 |
-| | | `kubuntu-wallpapers` | CC-BY-SA-4.0 등 | 그대로. 손질을 켠 데스크탑에서만 우리 스크립트가 단색으로 바꾼다 |
+| | | `kubuntu-wallpapers` | CC-BY-SA-4.0 등 | 그대로 |
 | | `wallpapers/DroidDeck/` | `droiddeck-desktop` | GPL-3.0-or-later | 풀지 않음. DroidDeck 로고가 든 그림이라 "관계없음" 과 어긋나 보인다 |
 | | `usr/share/droiddeck/fastfetch/logo.txt` | `droiddeck-desktop` | GPL-3.0 | 풀지 않음. 같은 로고의 글자 그림 |
 | 소리 | `usr/share/sounds/` | `ocean-sound-theme` | CC-BY-SA-4.0 | 그대로 |

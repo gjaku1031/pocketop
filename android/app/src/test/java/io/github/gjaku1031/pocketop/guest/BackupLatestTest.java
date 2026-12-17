@@ -31,14 +31,6 @@ class BackupLatestTest {
     }
 
     @Test
-    void 이름을_바꾸기_전에_만든_백업도_고른다() {
-        Backup.Found pick = Backup.newestBackup(List.of(
-                f(1, "pocketop-backup-20261130-1820.pocketopbak", 1_764_500_000),
-                f(2, "deck-backup-20261201-0443.deckbak", 1_764_563_000)));
-        assertEquals(2, pick.id);
-    }
-
-    @Test
     void 없으면_null() {
         assertNull(Backup.newestBackup(List.of(f(1, "pocketop-log-20261201-044300.txt", 1))));
     }

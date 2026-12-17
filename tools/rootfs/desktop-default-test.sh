@@ -1,8 +1,8 @@
 #!/bin/bash
-# 기본 데스크탑 시험 (#25, 결정 60·93): 우분투·폰 없이, 몇 초. 새로 깔면 KDE 기본이고, 손질을 쓰던 데스크탑은 그대로인지.
-#  1. pocketop-desktop 을 가짜 KDE 명령으로 끝까지 돌린다: 새 홈, 예전 홈, 예전에 깐 데스크탑, 다시 켠 새 홈
+# 기본 데스크탑 시험 (#25, 결정 60·93): 우분투·폰 없이, 몇 초. 새로 깔아도 예전 손질을 쓰던 홈이어도 KDE 기본인지 (손질은 앱 0.5.5 에서 뺐다, #187).
+#  1. pocketop-desktop 을 가짜 KDE 명령으로 끝까지 돌린다: 새 홈, 예전 손질 홈, 예전에 깐 데스크탑, 다시 켠 새 홈
 #     앱 0.5.0 까지의 바탕 터미널이 설정에 남긴 것을 치우고 사람의 설정은 두는지 (#188). 그 파일은 앱이 치운다 (RetiredFilesTest)
-#  2. pocketop-desktop-install 의 같은 판정, Firefox 설치가 실패해도 설치가 이어지는지 (규칙 글)
+#  2. pocketop-desktop-install: Firefox 설치가 실패해도 설치가 이어지는지 (규칙 글)
 #  3. pocketop-firefox-install: 저장소·키·우분투의 snap 껍데기 막기, 실패하면 1
 #  4. pocketop-browser: 앱이 데스크탑 밖에서 불러도 세션 환경으로 열고, BROWSER 로 되돌아오지 않는다. 주소 없이 부르면 기본 브라우저를 띄우고
 #     끝나지 않는 kstart 를 남기지 않는다 (F-156. 진짜 kstart 로는 browser-test.sh)
@@ -31,9 +31,7 @@ UPD=$G/usr/share/plasma/shells/org.kde.plasma.desktop/contents/updates
 fresh() { # 깨끗한 게스트: 예전 앱이 남긴 갱신 스크립트 하나와 남의 스크립트 하나
   rm -rf "${G:?}"/{usr,etc,var,opt} "${t:?}/home"
   mkdir -p "$UPD" "$G/usr/local/bin" "$G/usr/local/share/applications" "$G/usr/local/share/pocketop" "$G/usr/share/plasma/desktoptheme/pocketop" "$G/etc" "$G/tmp" "$G/run" "$G/var/lib/pocketop" "$t/home"
-  cp -r "$R/usr/local/share/pocketop/desktop-tweaks" "$G/usr/local/share/pocketop/"
   : > "$UPD/pocketop-old.js"; : > "$UPD/kde.js"
-  moved "$A/pocketop-desktop-tweaks.sh" > "$G/usr/local/bin/pocketop-desktop-tweaks"
   moved "$A/pocketop-desktop.sh" > "$t/pocketop-desktop"
 }
 start() { # start: pocketop-desktop 한 번. 부른 것은 $t/calls
@@ -43,7 +41,6 @@ start() { # start: pocketop-desktop 한 번. 부른 것은 $t/calls
 }
 pocketop_updates() { find "$UPD" -name 'pocketop-*.js' | wc -l | tr -d ' '; }
 tweaked() { grep -cE 'TerminalApplication|pocketop-toggle|key name pocketop|pocketop-desktop-term|ModifierOnlyShortcuts|ElectricBorders|show-on-mouse-pos' "$t/calls"; }
-want=$(find "$R/usr/local/share/pocketop/desktop-tweaks/updates" -name 'pocketop-*.js' | wc -l | tr -d ' ')
 
 # 1. pocketop-desktop
 fresh; start "새 홈"
@@ -58,14 +55,13 @@ eq "새로 깐 표시가 있으면 다음에도 기본 그대로" 0 "$(tweaked)"
 
 fresh; mkdir -p "$t/home/.local/share/applications"; : > "$t/home/.local/share/applications/pocketop-toggle-browser.desktop"
 printf 'pack=x\nlook=ubuntu\n' > "$G/var/lib/pocketop/desktop-installed"
-start "예전 홈"
-eq "예전 홈(우분투를 새로 깔아도): 손질이 그대로" yes "$([ "$(tweaked)" -gt 10 ] && echo yes)"
-eq "예전 홈: 갱신 스크립트를 넣는다" "$((want + 1))" "$(pocketop_updates)"
-eq "예전 홈: 켜 둔 표시를 남긴다" yes "$([ -e "$t/home/.config/pocketop/desktop-tweaks" ] && echo yes)"
+start "예전 손질 홈"
+eq "예전 손질 홈: 손질을 하나도 쓰지 않는다 (#187)" 0 "$(tweaked)"
+eq "예전 손질 홈: 손질이 넣던 갱신 스크립트를 치우고 KDE 것은 둔다" "0 yes" "$(pocketop_updates) $([ -e "$UPD/kde.js" ] && echo yes)"
 
 fresh; printf 'pack=x\nkde=x\n' > "$G/var/lib/pocketop/desktop-installed"
 start "예전에 깐 데스크탑"
-eq "예전에 깔고 아직 켜지 않은 데스크탑(Konsole 이 없다)도 손질 그대로" yes "$([ "$(tweaked)" -gt 10 ] && echo yes)"
+eq "예전에 깐 데스크탑(표시에 look 이 없다)도 손질을 쓰지 않는다" 0 "$(tweaked)"
 
 # 바탕 터미널 치우기 (#188): 앱 0.5.0 까지가 설정에 남긴 것만 걷고 사람의 것은 둔다. 여기서만 kwriteconfig6 이 파일을 정말 고친다.
 # 지킴이·KWin 스크립트·자동 시작 파일은 앱이 pocketop-desktop 보다 먼저 치운다 (guest/assets/retired-files.list, RetiredFilesTest)
@@ -122,9 +118,6 @@ for old in "손질" "손질, 끄는 표시" "새 모양"; do
   eq "$old: 바탕 터미널이 남긴 것을 모두 치운다" "" "$(term_left)"
   eq "$old: 사람의 KWin 규칙은 차례까지 그대로다" "1,9bd6 2 above=true 둘째" "$(conf kwinrulesrc | sed -n 's/^rules=//p') $(conf kwinrulesrc | sed -n 's/^count=//p') $(conf kwinrulesrc | grep ^above=) $(conf kwinrulesrc | sed -n '/^\[9bd6\]$/,$s/^Description=//p')"
   eq "$old: 사람의 자동 시작, KWin 스크립트, 단축키를 두고 간다" "yes 1 1" "$([ -e "$t/home/.config/autostart/mine.desktop" ] && echo yes) $(conf kwinrc | grep -c '^mineEnabled=true$') $(conf kglobalshortcutsrc | grep -c '^Overview=Meta+W')"
-  case $old in
-    손질*) eq "$old: 손질도 앱 토글 단축키를 걸지 않는다 (#199)" "/0" "$(cd "$t/home/.local/share/applications" && ls pocketop-toggle-* 2> /dev/null)/$(conf kglobalshortcutsrc | grep -c pocketop-toggle)" ;;
-  esac
   before=$(cat "$t/home/.config/kwinrulesrc" "$t/home/.config/kwinrc" | sort); start "$old, 다시"
   eq "$old: 다시 켜도 그대로다" "$before" "$(cat "$t/home/.config/kwinrulesrc" "$t/home/.config/kwinrc" | sort)"
 done
@@ -133,53 +126,11 @@ eq "우리 규칙뿐이면 목록도 개수도 남기지 않는다" "" "$(conf k
 fresh; old_term 1; legacy_home; mkdir "$t/dot"; mv "$t/home/.config/kwinrulesrc" "$t/dot/"; ln -s "$t/dot/kwinrulesrc" "$t/home/.config/kwinrulesrc"; start "설정이 링크인 홈"
 eq "설정 파일이 링크면 링크로 남는다" "yes 0" "$([ -L "$t/home/.config/kwinrulesrc" ] && echo yes) $(grep -c pocketop "$t/dot/kwinrulesrc")"
 
-# 앱 토글 단축키를 확장으로 넘기기 (#199): 손질이 걸던 것을 치우고, 런처가 있으면 그 넷을 런처의 앱 단축키로 한 번 넘긴다
-APPS=$t/home/.local/share/applications LAUNCHER=$t/home/.config/pocketop/ext/launcher LSTATE=$t/home/.local/state/pocketop/ext/launcher
-toggle_home() { # 앱이 단축키를 걸던 때의 손질 홈: 토글 항목, 단축키 기록, 독의 고정 아이콘, 로그아웃 때 적힌 터미널
-  local k=$t/home/.config n
-  fresh; legacy_home; mkdir -p "$APPS" "$G/usr/local/lib/pocketop" "$t/home/.local/state"
-  for n in browser terminal files settings dock; do printf '[Desktop Entry]\nExec=/usr/local/bin/pocketop-toggle %s\n' $n > "$APPS/pocketop-toggle-$n.desktop"; done
-  printf '[kwin]\nOverview=Meta+W,Meta+W,x\n\n[services][pocketop-toggle-browser.desktop]\n_launch=Alt+1\n\n[services][pocketop-toggle-dock.desktop]\n_launch=Meta+Alt+D\n\n[services][pocketop-toggle-files.desktop]\n_launch=Alt+F\n\n[services][pocketop-toggle-settings.desktop]\n_launch=Alt+,\n\n[services][pocketop-toggle-terminal.desktop]\n_launch=Alt+T\n\n[services][org.kde.dolphin.desktop]\n_launch=Meta+E\n\n[services][pocketop-launcher-key-1.desktop]\n_launch=\n\n[services][pocketop-launcher-key-2.desktop]\n_launch=Alt+2\n' > "$k/kglobalshortcutsrc"
-  printf '[Containments][2][Applets][5][Configuration][General]\nlaunchers=applications:google-chrome.desktop,applications:pocketop-toggle-terminal.desktop\n' > "$k/plasma-org.kde.plasma.desktop-appletsrc"
-  printf '[1]\nappId=pocketop-toggle-terminal.desktop\n[2]\nappId=org.kde.kate.desktop\n' > "$t/home/.local/state/plasmasessionrestorestaterc"
-}
-launcher_on() { mkdir -p "$G/opt/pocketop/bin" "$LAUNCHER"; printf '#!/bin/sh\n' > "$G/opt/pocketop/bin/launcher"; chmod +x "$G/opt/pocketop/bin/launcher"; }
-keys_now() { python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))["keys"].replace("\n", " "))' "$LAUNCHER/settings.json" 2>&1; }
-groups() { conf kglobalshortcutsrc | grep '^\[' | paste -sd' '; }
-toggle_home; launcher_on
-python3 -c 'import json, sys; print(json.dumps({"search": "x", "keys": "Alt+2=org.kde.kate\nAlt+T=org.kde.konsole"}))' > "$LAUNCHER/settings.json"
-: > "$APPS/pocketop-terminal.desktop"
-start "토글을 걸던 손질 홈, 런처와 터미널 확장이 있다"
-eq "넘기기: 토글 항목이 없다" "" "$(cd "$APPS" && ls pocketop-toggle-* 2> /dev/null)"
-eq "넘기기: 토글과 빈 키로 굳은 런처의 기록만 지우고 나머지는 둔다" "[kwin] [services][org.kde.dolphin.desktop] [services][pocketop-launcher-key-2.desktop] [plasmashell]" "$(groups)"
-eq "넘기기: 남긴 기록의 값도 그대로다" "Meta+E Alt+2" "$(conf kglobalshortcutsrc | sed -n 's/^_launch=//p' | paste -sd' ')"
-eq "넘기기: 런처의 짝에 없던 키만 더하고, 사람이 고른 값으로 표시한다" "Alt+2=org.kde.kate Alt+T=org.kde.konsole Alt+1=browser Alt+F=files Alt+,=settings/x/yes" \
-  "$(keys_now)/$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))["search"])' "$LAUNCHER/settings.json")/$([ -e "$LSTATE/keys-chosen" ] && echo yes)"
-eq "넘기기: 독의 터미널은 터미널 확장의 것, 로그아웃 때 적힌 예전 터미널은 지운다" "applications:google-chrome.desktop,applications:pocketop-terminal.desktop/org.kde.kate.desktop" \
-  "$(conf plasma-org.kde.plasma.desktop-appletsrc | sed -n 's/^launchers=//p')/$(sed -n 's/^appId=//p' "$t/home/.local/state/plasmasessionrestorestaterc" | paste -sd' ')"
-eq "넘기기: 표시를 남긴다" yes "$([ -e "$t/home/.config/pocketop/toggles-moved" ] && echo yes)"
-python3 -c 'import json, sys; print(json.dumps({"keys": "Alt+F=files"}))' > "$LAUNCHER/settings.json"; rm "$LSTATE/keys-chosen"
-printf '[services][pocketop-launcher-key-3.desktop]\n_launch=\n' >> "$t/home/.config/kglobalshortcutsrc"
-start "넘긴 뒤 다시"
-eq "넘긴 뒤: 사람이 지운 키를 다시 넣지 않고 다른 기록도 건드리지 않는다" "Alt+F=files/no/1" "$(keys_now)/$([ -e "$LSTATE/keys-chosen" ] && echo yes || echo no)/$(conf kglobalshortcutsrc | grep -c 'launcher-key-3')"
-
-toggle_home; rm -f "$APPS/pocketop-terminal.desktop"
-start "토글을 걸던 손질 홈, 런처가 없다"
-eq "런처 없음: 토글은 치우고 독의 터미널은 ghostty, 넘기기는 미룬다" "0/applications:google-chrome.desktop,applications:com.mitchellh.ghostty.desktop/no" \
-  "$(groups | grep -c pocketop-toggle)/$(conf plasma-org.kde.plasma.desktop-appletsrc | sed -n 's/^launchers=//p')/$([ -e "$t/home/.config/pocketop/toggles-moved" ] && echo yes || echo no)"
-eq "런처 없음: 손질은 이어 간다 (토글 항목이 없어도 표시가 있다)" yes "$([ "$(tweaked)" -gt 10 ] && echo yes)"
-launcher_on; start "그 뒤에 런처를 깔았다"
-eq "나중에 깐 런처에 넘긴다 (설정 파일이 없어도)" "Alt+1=browser Alt+T=terminal Alt+F=files Alt+,=settings/yes/0" "$(keys_now)/$([ -e "$LSTATE/keys-chosen" ] && echo yes)/$(conf kglobalshortcutsrc | grep -c 'launcher-key-1')"
-
-toggle_home; mkdir -p "$t/dot"; mv "$t/home/.config/kglobalshortcutsrc" "$t/dot/"; ln -s "$t/dot/kglobalshortcutsrc" "$t/home/.config/kglobalshortcutsrc"
-start "단축키 설정이 링크인 손질 홈"
-eq "단축키 설정이 링크면 링크로 남고 너머의 파일이 고쳐진다" "yes 0" "$([ -L "$t/home/.config/kglobalshortcutsrc" ] && echo yes) $(grep -c pocketop-toggle "$t/dot/kglobalshortcutsrc")"
 real_kconf off
 
-# Chrome: 깔았을 때만 실행 항목을 바꾸고, 없으면 정책 파일을 치운다
-fresh; mkdir -p "$G/etc/opt/chrome/policies/managed"; : > "$G/etc/opt/chrome/policies/managed/pocketop-memory.json"
-start "Chrome 없음"
-eq "Chrome 이 없으면 정책 파일도 빈 실행 항목도 없다" "" "$(find "$G/etc/opt/chrome" "$t/home/.local/share/applications" -type f)"
+# Chrome: 앱은 Chrome 을 건드리지 않는다 (결정 105). 예전 정책 파일은 앱이 retired-files 로 치운다 (RetiredFilesTest)
+fresh; start "Chrome 없음"
+eq "Chrome 이 없어도 빈 실행 항목을 만들지 않는다" "" "$(find "$t/home/.local/share/applications" -type f 2>/dev/null)"
 eq "앱이 맞추는 파일에 /etc/opt/chrome 이 없다" "" "$(cd "$root" && git ls-files guest/rootfs/etc/opt)"
 
 # 가볍게 하기: 상주 프로그램·접근성·화면 효과는 모두 처음 한 번만 끄는 기본값이다 (#144)
@@ -203,9 +154,6 @@ rm "$t/home/.config/pocketop/desktop-light-defaults"; light
 eq "가볍게: 예전 데스크탑(표시가 없다)도 사용자가 바꾼 것을 둔다" "no 0" "$([ -e "$au/kaccess.desktop" ] && echo yes || echo no) $(effects)"
 
 # 2. 설치 스크립트
-fn() { sed -n '/^tweaks_wanted() {$/,/^}$/p' "$1"; }
-eq "판정 함수가 pocketop-desktop 과 pocketop-desktop-install 에서 같다" "$(fn "$A/pocketop-desktop.sh")" "$(fn "$R/usr/local/sbin/pocketop-desktop-install")"
-eq "판정 함수가 있다" 4 "$(fn "$A/pocketop-desktop.sh" | wc -l | tr -d ' ')"
 eq "Firefox 를 못 받아도 설치는 이어진다" 1 "$(grep -c '^ */usr/local/sbin/pocketop-firefox-install || true$' "$R/usr/local/sbin/pocketop-desktop-install")"
 over=$R/usr/local/share/pocketop/desktop-overlay/etc/xdg
 eq "기본 모양은 Breeze Dark" "ColorScheme=BreezeDark" "$(grep '^ColorScheme=' "$over/kdeglobals")"
@@ -278,5 +226,5 @@ eq "pocketop-browser: 기본이 Chrome 이면 Chrome 을 띄운다" "google-chro
 eq "pocketop-browser: 기본을 모르면 Firefox" "firefox" "$(opens '')"
 eq "pocketop-browser: 없는 프로그램이어도 kstart 가 남지 않는다" "" "$(opens gone.desktop)"
 eq "pocketop-browser 가 기다리는 파일을 지킴이가 남긴다" 1 "$(grep -c '^E=${XDG_RUNTIME_DIR:-/run/pocketop}/pocketop-session-env$' "$A/pocketop-plasmashell-keeper.sh")"
-eq "앱이 넣는 스크립트에 pocketop-browser·pocketop-desktop-tweaks 가 있다" 2 "$(grep -cE 'new Script\("(pocketop-browser|pocketop-desktop-tweaks)\.sh", "usr/local/bin/\1"\)' "$root/android/app/src/main/java/io/github/gjaku1031/pocketop/guest/GuestScripts.java")"
+eq "앱이 넣는 스크립트에 pocketop-browser 가 있고 손질은 없다 (#187)" 1 "$(grep -cE 'new Script\("(pocketop-browser|pocketop-desktop-tweaks)\.sh", "usr/local/bin/\1"\)' "$root/android/app/src/main/java/io/github/gjaku1031/pocketop/guest/GuestScripts.java")"
 exit $fail

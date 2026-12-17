@@ -62,17 +62,6 @@ class BackupCipherTest {
     }
 
     @Test
-    void 이름을_바꾸기_전의_머리로_만든_백업도_풀린다() throws IOException {
-        byte[] plain = data(SMALL * 2 + 3);
-        ByteArrayOutputStream file = new ByteArrayOutputStream();
-        try (OutputStream out = BackupCipher.encrypt(file, "pw".toCharArray(), FAST, SMALL, BackupCipher.OLD_MAGIC)) {
-            out.write(plain);
-        }
-        assertTrue(BackupCipher.isEncrypted(file.toByteArray()));
-        assertArrayEquals(plain, decrypt(file.toByteArray(), "pw"));
-    }
-
-    @Test
     void 파일_머리로_암호화된_백업인지_안다() throws IOException {
         assertTrue(BackupCipher.isEncrypted(encrypt(data(10), "pw")));
         byte[] gzip = {(byte) 0x1f, (byte) 0x8b, 8, 0, 0, 0, 0, 0};

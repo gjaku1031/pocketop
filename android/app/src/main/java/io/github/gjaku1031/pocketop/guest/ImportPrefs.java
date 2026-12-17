@@ -30,7 +30,6 @@ final class ImportPrefs {
             if (OWN.contains(store) || !BackupPrefs.included(store)) continue;
             for (Map.Entry<String, Object> e : (store.equals("pocketop") ? WornTheme.without(file.getValue()) : file.getValue()).entrySet()) {
                 String key = e.getKey();
-                if (PocketopSettings.IMPORT_RULE.retired(store, key)) continue;
                 Object v = translate(store, key, e.getValue());
                 if (fits(store, key, v)) kept.computeIfAbsent(store, s -> new LinkedHashMap<>()).put(key, v);
                 else left.add(store + "/" + key);

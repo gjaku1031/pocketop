@@ -58,18 +58,15 @@ class PhoneScreen implements TileGrid.Listener {
     private final TileGrid mic;
     /** 웹캠 고르기 (#420): 열 수 있는 카메라 전부 + 끄기, 가로·세로 */
     private final TileGrid camera;
-    private final LinearLayout audioPage;
+    private final AudioPage audioPage;
     /** 지난 알림 페이지 (#16): 알림 타일로 연다 */
-    private final LinearLayout noticePage;
-    private final ScrollView noticeScroll;
+    private final NoticePage noticePage;
     /** 지난 알림 페이지의 머리줄 끝 '모두 비우기' (#132): 지울 것이 있을 때만 */
     private final TextView noticeClear;
     /** 설정 페이지 (#15) 와 그 안의 라이선스 목록·글 */
     private final SettingsView settingsView;
-    private final ScrollView licensesScroll, licenseScroll;
-    private Legal.Doc license;
+    private final LicensePage licensePage;
     private final ReportPage reportPage;
-    private final CrashPage crashPage;
     private final WidgetPage widgetPage;
     private final SearchPage searchPage;
     /** 마켓 페이지 (#38) */
@@ -122,8 +119,8 @@ class PhoneScreen implements TileGrid.Listener {
         @Override public void desktop(List<TileGrid.Tile> tiles) { desktop.set(tiles); }
         @Override public void mic(List<TileGrid.Tile> tiles) { mic.set(tiles); }
         @Override public void camera(List<TileGrid.Tile> tiles) { camera.set(tiles); }
-        @Override public void audio(List<PhoneScreenState.AudioRow> rows) { buildAudio(rows); }
-        @Override public void notices(List<NoticeBoard.Row> rows) { buildNotices(rows); }
+        @Override public void audio(List<PhoneScreenState.AudioRow> rows) { audioPage.show(rows); }
+        @Override public void notices(List<NoticeBoard.Row> rows) { noticePage.show(rows); }
         @Override public void market(io.github.gjaku1031.pocketop.extension.MarketDesk.State s, List<ExtensionSettings.Shown> settings) { marketPage.show(s, settings); }
         @Override public void settings(SettingsPage.Values v) { settingsView.show(v); }
     });
@@ -222,17 +219,10 @@ class PhoneScreen implements TileGrid.Listener {
         mic = grid(iconFace);
         camera = grid(iconFace);
         widgets.beforeOff(() -> { fill(HomeSlots.Area.HOME_WIDE, home); fill(HomeSlots.Area.DESKTOP_WIDE, desktop); });
-        audioPage = new LinearLayout(act);
-        audioPage.setOrientation(LinearLayout.HORIZONTAL);
-        audioPage.setPadding(28, 8, 28, 20);
-        pages.addView(audioPage, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
-        noticePage = new LinearLayout(act);
-        noticePage.setOrientation(LinearLayout.VERTICAL);
-        noticePage.setPadding(28, 8, 28, 20);
-        noticeScroll = new ScrollView(act);
-        noticeScroll.setFocusable(false);
-        noticeScroll.addView(noticePage);
-        pages.addView(noticeScroll, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        audioPage = new AudioPage(act, drawn::renewAudio);
+        pages.addView(audioPage.view, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        noticePage = new NoticePage(act, this::openFrom);
+        pages.addView(noticePage.view, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         SettingsView.Listener pressed = new SettingsView.Listener() {
             @Override public void press(SettingsPage.Row r) { pressSetting(r); }
             @Override public void step(SettingsPage.Row r, int dir) {
@@ -242,11 +232,8 @@ class PhoneScreen implements TileGrid.Listener {
         };
         settingsView = new SettingsView(act, iconFace, pressed);
         pages.addView(settingsView.view, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
-        licensesScroll = emptyScroll();
-        licenseScroll = emptyScroll();
+        licensePage = new LicensePage(act, emptyScroll(), emptyScroll(), () -> show(Page.LICENSE));
         reportPage = new ReportPage(act);
-        ScrollView crashes = emptyScroll();
-        crashPage = new CrashPage(act, crashes);
         pages.addView(reportPage.view, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         widgetPage = new WidgetPage(act, widgets);
         pages.addView(widgetPage.view, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
@@ -411,21 +398,19 @@ class PhoneScreen implements TileGrid.Listener {
         desktop.setVisibility(p == Page.DESKTOP ? View.VISIBLE : View.GONE);
         mic.setVisibility(p == Page.MIC ? View.VISIBLE : View.GONE);
         camera.setVisibility(p == Page.CAMERA ? View.VISIBLE : View.GONE);
-        audioPage.setVisibility(p == Page.AUDIO ? View.VISIBLE : View.GONE);
+        audioPage.view.setVisibility(p == Page.AUDIO ? View.VISIBLE : View.GONE);
         if (p == Page.AUDIO) drawn.renewAudio();   // 새로 열면 음량 글도 지금 값으로
-        noticeScroll.setVisibility(p == Page.NOTICES ? View.VISIBLE : View.GONE);
+        noticePage.view.setVisibility(p == Page.NOTICES ? View.VISIBLE : View.GONE);
         moonPage.view.setVisibility(p == Page.MOONLIGHT ? View.VISIBLE : View.GONE);
         if (p == Page.MOONLIGHT) moonPage.shown();
         settingsView.view.setVisibility(p == Page.SETTINGS ? View.VISIBLE : View.GONE);
         if (p != Page.SETTINGS) hidePick();   // 즐겨찾기의 창도 다른 페이지로 가면 닫힌다
         if (!CableHelp.on(p)) cablePopup.setVisibility(View.GONE);
-        licensesScroll.setVisibility(p == Page.LICENSES ? View.VISIBLE : View.GONE);
-        if (p == Page.LICENSES) buildLicenses();
-        licenseScroll.setVisibility(p == Page.LICENSE ? View.VISIBLE : View.GONE);
+        licensePage.list.setVisibility(p == Page.LICENSES ? View.VISIBLE : View.GONE);
+        if (p == Page.LICENSES) licensePage.drawList();
+        licensePage.doc.setVisibility(p == Page.LICENSE ? View.VISIBLE : View.GONE);
         reportPage.view.setVisibility(p == Page.REPORT ? View.VISIBLE : View.GONE);
         if (p == Page.REPORT) reportPage.shown();
-        crashPage.view.setVisibility(p == Page.CRASHES ? View.VISIBLE : View.GONE);
-        if (p == Page.CRASHES) crashPage.shown();
         widgetPage.view.setVisibility(p == Page.WIDGETS ? View.VISIBLE : View.GONE);
         if (p == Page.WIDGETS) widgetPage.draw();
         searchPage.view.setVisibility(p == Page.SEARCH ? View.VISIBLE : View.GONE);
@@ -436,7 +421,10 @@ class PhoneScreen implements TileGrid.Listener {
         if (p == Page.THEMES) themePage.draw();
         back.setVisibility(p == Page.HOME ? View.GONE : View.VISIBLE);
         title.setText(PhoneScreenTiles.title(p));
-        if (p == Page.LICENSE) buildLicense();
+        if (p == Page.LICENSE) {
+            String name = licensePage.drawDoc();
+            if (name != null) title.setText(name);
+        }
         redraw();
         act.recapture();
     }
@@ -543,10 +531,9 @@ class PhoneScreen implements TileGrid.Listener {
             case AUDIO: body = gather.state().audioRows().toString(); break;
             case NOTICES: body = gather.state().notices.rows().toString(); break;
             case SETTINGS: body = settingsView.describe(); break;
-            case LICENSES: body = legal().toString(); break;
-            case LICENSE: body = String.valueOf(license); break;
+            case LICENSES: body = licensePage.describeList(); break;
+            case LICENSE: body = licensePage.describeDoc(); break;
             case REPORT: body = reportPage.describe(); break;
-            case CRASHES: body = crashPage.describe(); break;
             case WIDGETS: body = widgetPage.describe(); break;
             case SEARCH: body = searchPage.describe(); break;
             case MARKET: body = marketPage.describe(); break;
@@ -691,95 +678,6 @@ class PhoneScreen implements TileGrid.Listener {
 
     private static android.graphics.drawable.Drawable round(int color) { return TileGrid.card(color, 18); }
 
-    // ================= 소리 (왼쪽: 출력 장치, 오른쪽: 음량) =================
-    android.media.AudioManager audioManager() { return (android.media.AudioManager) act.getSystemService(android.content.Context.AUDIO_SERVICE); }
-
-    /** 오디오 출력 페이지를 그 줄들로 새로 만든다 ({@link PhoneScreenPages} 가 줄이 바뀔 때만 부른다) */
-    private void buildAudio(List<PhoneScreenState.AudioRow> rows) {
-        audioPage.removeAllViews();
-        android.media.AudioManager am = audioManager();
-
-        // 왼쪽 절반: 출력 장치 목록
-        LinearLayout list = new LinearLayout(act);
-        list.setOrientation(LinearLayout.VERTICAL);
-        list.addView(label(Texts.get(R.string.pocketop_audio_outputs), 15, TileGrid.SUB, true));
-        for (PhoneScreenState.AudioRow r : rows) {
-            boolean on = r.on;
-            LinearLayout row = new LinearLayout(act);
-            row.setOrientation(LinearLayout.VERTICAL);
-            row.setPadding(28, 16, 28, 16);
-            row.setBackground(round(on ? TileGrid.PRESSED : TileGrid.TILE));
-            row.addView(label((on ? "● " : "○ ") + r.label, 17, on ? TileGrid.ON : TileGrid.TEXT, true));
-            if (r.sub != null) row.addView(label(r.sub, 13, TileGrid.SUB, false));
-            row.setFocusable(false);
-            row.setOnClickListener(v -> { drawn.renewAudio(); act.setAudioTarget(r.key); act.recapture(); });   // Activity 가 모으기에 알려 다시 그린다
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-            lp.setMargins(0, 10, 0, 0);
-            list.addView(row, lp);
-        }
-        ScrollView ls = new ScrollView(act);
-        ls.setFocusable(false);
-        ls.addView(list);
-        LinearLayout.LayoutParams half = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f);
-        half.setMargins(0, 0, 24, 0);
-        audioPage.addView(ls, half);
-
-        // 오른쪽 절반: 음량 (Android 미디어 음량 — 지금 출력 장치에 적용)
-        LinearLayout vol = new LinearLayout(act);
-        vol.setOrientation(LinearLayout.VERTICAL);
-        vol.setPadding(36, 24, 36, 24);
-        vol.setBackground(round(TileGrid.TILE));
-        vol.setGravity(Gravity.CENTER_HORIZONTAL);
-        int max = am.getStreamMaxVolume(android.media.AudioManager.STREAM_MUSIC);
-        TextView title = label(Texts.get(R.string.pocketop_volume), 15, TileGrid.SUB, true);
-        TextView pct = label("", 44, TileGrid.TEXT, true);
-        pct.setGravity(Gravity.CENTER);
-        android.widget.SeekBar bar = new android.widget.SeekBar(act);
-        bar.setMax(max);
-        bar.setProgress(am.getStreamVolume(android.media.AudioManager.STREAM_MUSIC));
-        bar.setScaleY(2.2f);
-        bar.setFocusable(false);
-        Runnable show = () -> {
-            int v = am.getStreamVolume(android.media.AudioManager.STREAM_MUSIC);
-            pct.setText(Math.round(v * 100f / max) + "%");
-            if (bar.getProgress() != v) bar.setProgress(v);
-        };
-        bar.setOnSeekBarChangeListener(new android.widget.SeekBar.OnSeekBarChangeListener() {
-            @Override public void onProgressChanged(android.widget.SeekBar s, int v, boolean user) {
-                if (user) am.setStreamVolume(android.media.AudioManager.STREAM_MUSIC, v, 0);
-                show.run();
-            }
-            @Override public void onStartTrackingTouch(android.widget.SeekBar s) { }
-            @Override public void onStopTrackingTouch(android.widget.SeekBar s) { act.recapture(); }
-        });
-        LinearLayout btns = new LinearLayout(act);
-        btns.setGravity(Gravity.CENTER);
-        for (int dir : new int[]{-1, 1}) {
-            TextView b = label(dir < 0 ? "－" : "＋", 34, TileGrid.TEXT, true);
-            b.setGravity(Gravity.CENTER);
-            b.setBackground(round(TileGrid.PRESSED));
-            b.setOnClickListener(v -> {
-                am.adjustStreamVolume(android.media.AudioManager.STREAM_MUSIC,
-                        dir < 0 ? android.media.AudioManager.ADJUST_LOWER : android.media.AudioManager.ADJUST_RAISE, 0);
-                show.run();
-                act.recapture();
-            });
-            b.setFocusable(false);
-            LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(0, 130, 1f);
-            bl.setMargins(12, 0, 12, 0);
-            btns.addView(b, bl);
-        }
-        vol.addView(title, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
-        LinearLayout.LayoutParams pl = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f);
-        vol.addView(pct, pl);
-        LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        sl.setMargins(0, 0, 0, 40);
-        vol.addView(bar, sl);
-        vol.addView(btns, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
-        audioPage.addView(vol, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f));
-        show.run();
-    }
-
     // ================= 알림 (#16) =================
     /** 알림 타일·시스템 알림 누름: 기다리는 요청이 있으면 폰 모달이 차례로, 없으면 지난 알림 목록 (결정 41) */
     void openNotices() {
@@ -791,45 +689,8 @@ class PhoneScreen implements TileGrid.Listener {
     private void openFrom(io.github.gjaku1031.pocketop.notice.Notices.Opens to) {
         switch (to) {
             case CRASH_REPORTS:
-                settingsView.open(SettingsPage.Group.ABOUT, SettingsPage.CRASH_NOTE);
-                show(Page.SETTINGS);
+                show(Page.REPORT);
                 break;
-        }
-    }
-
-    /** 지난 알림 페이지를 그 줄들로 새로 만든다 ({@link PhoneScreenPages} 가 줄이 바뀔 때만 부른다): 제목, 아래에 결과와 때, 오른쪽에 지우기. 여는 자리가 있는 줄은 누를 수 있다 */
-    private void buildNotices(List<NoticeBoard.Row> rows) {
-        noticePage.removeAllViews();
-        if (rows.isEmpty()) noticePage.addView(label(io.github.gjaku1031.pocketop.text.Texts.get(R.string.notice_none), 18, TileGrid.SUB, false));
-        for (NoticeBoard.Row r : rows) {
-            LinearLayout line = new LinearLayout(act);
-            line.setGravity(Gravity.CENTER_VERTICAL);
-            line.setBackground(round(TileGrid.TILE));
-            LinearLayout words = new LinearLayout(act);
-            words.setOrientation(LinearLayout.VERTICAL);
-            words.setPadding(28, 14, 0, 14);
-            for (TextView t : new TextView[]{label(r.title(), 18, TileGrid.TEXT, true), label(r.sub(), 13, TileGrid.SUB, false)}) {
-                t.setSingleLine(false);
-                t.setEllipsize(null);
-                words.addView(t);
-            }
-            line.addView(words, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
-            if (r.past().opens() != null) {
-                SettingsView.press(act, line, TileGrid.TILE, () -> openFrom(r.past().opens()));
-                line.setPadding(0, 0, 0, 0);   // 여백은 글과 지우기가 저마다 갖고 있다
-                line.addView(label("›", 24, TileGrid.SUB, true));
-            }
-            TextView remove = label("×", 24, TileGrid.SUB, true);
-            remove.setGravity(Gravity.CENTER);
-            remove.setContentDescription(Texts.get(R.string.notice_remove, r.title()));
-            SettingsView.press(act, remove, TileGrid.TILE, () -> {
-                io.github.gjaku1031.pocketop.notice.AndroidNotices.of(act).notices.removePast(r.past());
-                act.recapture();
-            });
-            line.addView(remove);
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-            lp.setMargins(0, 10, 0, 0);
-            noticePage.addView(line, lp);
         }
     }
 
@@ -857,7 +718,7 @@ class PhoneScreen implements TileGrid.Listener {
         widgets.relabel();
         drawn.renewAudio();
         drawn.renewMarket();   // 목록의 이름은 MarketDesk 가 새 언어로 다시 견준 뒤에 또 그린다
-        if (tiles.page() == Page.LICENSE || tiles.page() == Page.LICENSES || tiles.page() == Page.REPORT || tiles.page() == Page.CRASHES || tiles.page() == Page.WIDGETS || tiles.page() == Page.SEARCH || tiles.page() == Page.THEMES) show(tiles.page());
+        if (tiles.page() == Page.LICENSE || tiles.page() == Page.LICENSES || tiles.page() == Page.REPORT || tiles.page() == Page.WIDGETS || tiles.page() == Page.SEARCH || tiles.page() == Page.THEMES) show(tiles.page());
     }
 
     private void pressSetting(SettingsPage.Row r) {
@@ -867,15 +728,8 @@ class PhoneScreen implements TileGrid.Listener {
             case OPTIONS: showPick(r); break;
             case LICENSES: show(Page.LICENSES); break;
             case REPORT: show(Page.REPORT); break;
-            case CRASH_REPORTS:
-                PocketopSettings.setCrashReports(act, !r.on());
-                io.github.gjaku1031.pocketop.settings.SettingEffects.of(act).changed(PocketopSettings.CRASH_REPORTS);   // 바뀜으로 다시 그린다
-                break;
-            case CRASHES: show(Page.CRASHES); break;
             case WIDGETS: show(Page.WIDGETS); break;
             case THEMES: show(Page.THEMES); break;
-            case WIRELESS: act.toggleWireless(); break;
-            case PERMISSIONS: act.startActivity(io.github.gjaku1031.pocketop.setup.SetupActivity.intent(act)); break;
             case UNBLOCK:
                 PocketopSettings.putExtension(act, r.id(), null);
                 io.github.gjaku1031.pocketop.settings.SettingEffects.of(act).changed(r.id());   // 바뀜으로 다시 그린다
@@ -893,7 +747,6 @@ class PhoneScreen implements TileGrid.Listener {
             case RESTORE:
                 if (QuitLater.of(act).command() != null) nowOrLater(r, null, null); else if (free()) act.pickBackup(true);
                 break;
-            case EXTENSION_ADD: askRepository(); break;
             case EXTENSION: extensionSetting(r, settingPresses::press); break;
             case SKIP: io.github.gjaku1031.pocketop.notice.AndroidNotices.of(act).skip.set(!r.on()); break;
             default: break;
@@ -971,15 +824,6 @@ class PhoneScreen implements TileGrid.Listener {
         ExtensionSettings.Shown s = SettingsExtensions.find(r, ((PocketopApp) act.getApplication()).extensionSettings().all());
         if (s != null) then.accept(s);
         act.recapture();
-    }
-
-    /** 저장소 주소로 확장 추가 (결정 92): 마켓의 커뮤니티 칸에 더하고 거기를 보인다. 까는 것은 거기서 고른 뒤다 */
-    private void askRepository() {
-        moonPage.type(Texts.get(R.string.settings_extension_add), Texts.get(R.string.settings_extension_add_sub), "https://github.com/example/extension", Texts.get(R.string.settings_extension_add_yes),
-                text -> Repository.typed(text) == null ? null : text, text -> {
-                    show(Page.MARKET);
-                    if (!marketPage.add(Repository.typed(text))) act.toast(PhoneHeadline.Toast.WARN, Texts.get(R.string.market_busy));
-                });
     }
 
     /** 마켓의 '파일에서 깔기' (이 저장소 #171). 화면이 그려진 뒤에 개발자 옵션이 꺼졌을 수 있어 누를 때와 고른 뒤에 다시 본다 */
@@ -1176,40 +1020,6 @@ class PhoneScreen implements TileGrid.Listener {
         pickRows.removeAllViews();
     }
 
-    private List<Legal.Doc> legal() {
-        try {
-            return Legal.list(act.getAssets());
-        } catch (java.io.IOException e) {
-            android.util.Log.w(PocketopActivity.TAG, "라이선스 목록을 읽지 못함", e);
-            return List.of();
-        }
-    }
-
-    private void buildLicenses() {
-        LinearLayout list = SettingsView.column(act);
-        for (Legal.Doc d : legal()) {
-            LinearLayout row = SettingsView.column(act);
-            row.addView(SettingsView.text(act, d.name(), 17, TileGrid.TEXT, true));
-            row.addView(SettingsView.text(act, d.path(), 13, TileGrid.SUB, false));
-            SettingsView.press(act, row, TileGrid.TILE, () -> { license = d; show(Page.LICENSE); });
-            list.addView(row, SettingsView.gap(act));
-        }
-        licensesScroll.removeAllViews();
-        licensesScroll.addView(list);
-    }
-
-    private void buildLicense() {
-        licenseScroll.removeAllViews();
-        if (license == null) return;   // 디버그로 바로 연 때
-        title.setText(license.name());
-        try {
-            licenseScroll.addView(SettingsView.text(act, Legal.text(act.getAssets(), license), 13, TileGrid.TEXT, false));
-        } catch (java.io.IOException e) {
-            android.util.Log.w(PocketopActivity.TAG, "라이선스를 읽지 못함: " + license.path(), e);
-        }
-        licenseScroll.scrollTo(0, 0);
-    }
-
     /**
      * 디버그 {@code gui "notice ask <종류>"} (#19): 그 종류의 요청 하나를 줄에 세운다. 폰 모달과 모니터 모달이 같은 요청을 띄우고
      * 한쪽의 답으로 둘 다 닫히는지, 종류마다 모니터에서 무엇이 되는지를 실기에서 본다. 아무 일도 하지 않는 요청이다. 모르는 종류면 null
@@ -1289,7 +1099,7 @@ class PhoneScreen implements TileGrid.Listener {
     void succeed(PhoneScreen old) {
         boolean shown = old.started;
         if (shown) old.stop();
-        license = old.license;
+        licensePage.succeed(old.licensePage);
         settingsView.open(old.settingsView.group());
         gather.monitorProblem(old.gather.monitorProblem());
         // 같은 문제를 새로 생긴 것처럼 다시 띄우지 않는다. 떠 있던 창은 그대로 떠 있다

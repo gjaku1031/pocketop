@@ -2,13 +2,9 @@ package io.github.gjaku1031.pocketop.ui;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import io.github.gjaku1031.pocketop.connect.MachineStats;
-import io.github.gjaku1031.pocketop.connect.MachineStatsTest;
 
-import io.github.gjaku1031.pocketop.usage.ClaudeUsage;
 
 import java.util.List;
 
@@ -16,46 +12,8 @@ import org.junit.jupiter.api.Test;
 
 import java.util.TimeZone;
 
-/** 모니터 상단 바 한 줄의 값 (#334, ADR-0029 결정 3, #372): 오른쪽의 머신 칩, Claude 사용량(5h·7d) 칩, 시계 */
+/** 모니터 상단 바 한 줄의 값 (#334, ADR-0029 결정 3, #372): 시계와 막대 색 */
 class TopBarLineTest {
-    private static ClaudeUsage usage(boolean failed, ClaudeUsage.Limit... ls) { return new ClaudeUsage(List.of(ls), 0, 0, "ok", 0, failed); }
-
-    @Test
-    void Claude_의_5h_7d_만_막대로_보이고_다른_한도는_뺀다() {
-        ClaudeUsage u = usage(false,
-                new ClaudeUsage.Limit("claude", "5h", 41.6, -1),
-                new ClaudeUsage.Limit("claude", "Fable 7d", 90, -1),
-                new ClaudeUsage.Limit("other", "5h", 12, -1),
-                new ClaudeUsage.Limit("claude", "7d", 18.2, -1));
-        TopBarMeter m = TopBarLine.usage(u);
-        assertEquals("5h 42% 7d 18%", m.toString());
-        assertEquals(41.6, m.gauges.get(0).pct, 0);
-        assertNull(m.note);
-        assertTrue(m.claude, "Claude 칩: 마스코트·주황 막대");
-    }
-
-    @Test
-    void 받지_못했으면_없음_실패한_폴링은_옛_값에_물음표() {
-        assertNull(TopBarLine.usage(null));
-        assertNull(TopBarLine.usage(usage(false, new ClaudeUsage.Limit("other", "5h", 1, -1))));
-        assertEquals("5h 42% ?", TopBarLine.usage(usage(true, new ClaudeUsage.Limit("claude", "5h", 42, -1))).toString());
-        // 토큰을 갱신하지 못함(tools/usage "expired")·로그인 없음("no-token"): 값이 없어도 알린다 (노랑)
-        TopBarMeter login = TopBarLine.usage(new ClaudeUsage(List.of(), 0, -1, "expired", 0, false));
-        assertEquals("로그인 필요", login.toString());
-        assertTrue(login.warn);
-        assertEquals("로그인 필요", TopBarLine.usage(new ClaudeUsage(List.of(), 0, -1, "no-token", 0, false)).toString());
-        assertEquals("5h 42% 로그인 필요", TopBarLine.usage(new ClaudeUsage(List.of(new ClaudeUsage.Limit("claude", "5h", 42, -1)), 0, 0, "expired", 0, false)).toString());
-        assertNull(TopBarLine.usage(new ClaudeUsage(List.of(), 0, -1, "URLError", 0, false)), "다른 실패는 조용히");
-    }
-
-    @Test
-    void 머신_칩은_붙은_머신이_있을_때만_CPU_RAM() {
-        assertNull(TopBarLine.machine(null, null, false), "로컬 셸·로컬 herdr: 숨김");
-        assertEquals("dev CPU — RAM —", TopBarLine.machine("dev", null, false).toString(), "값이 오기 전엔 빈 막대");
-        MachineStats s = MachineStats.parse(MachineStatsTest.SAMPLE);
-        assertEquals("dev CPU 20% RAM 41% ?", TopBarLine.machine("dev", s, true).toString());
-    }
-
     @Test
     void 막대_색은_60_85_에서_넘어간다() {
         assertEquals(0, TopBarMeter.level(Double.NaN));

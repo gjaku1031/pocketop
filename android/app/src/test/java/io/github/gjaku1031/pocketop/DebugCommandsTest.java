@@ -226,14 +226,7 @@ class DebugCommandsTest {
     }
 
     @Test
-    void 옛_이름_terminal_browser_는_데스크탑_모르는_이름은_열지_않는다() {
-        // #412 ②: 모니터 터미널을 없앴다. 옛 도구가 app terminal 을 보내도 데스크탑을 연다 (ADR-0031 결정 1)
-        app = MonitorApp.MOONLIGHT;
-        assertEquals("gui app → 모니터 앱 ubuntu", debug.run("gui", "app terminal"));
-        assertEquals(MonitorApp.DESKTOP, app);
-        app = MonitorApp.MOONLIGHT;
-        assertEquals("gui app → 모니터 앱 ubuntu", debug.run("gui", "app browser"));
-        did.clear();
+    void 모르는_이름은_열지_않는다() {
         app = MonitorApp.MOONLIGHT;
         assertEquals("gui app → 모르는 값: nope — ubuntu|moonlight (열지 않음)", debug.run("gui", "app nope"));
         assertEquals("gui app → 모르는 값: (이름 없음) — ubuntu|moonlight (열지 않음)", debug.run("gui", "app"));

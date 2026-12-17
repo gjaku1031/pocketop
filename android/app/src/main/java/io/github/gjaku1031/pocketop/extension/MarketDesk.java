@@ -5,7 +5,6 @@ import android.util.Log;
 import io.github.gjaku1031.pocketop.R;
 import io.github.gjaku1031.pocketop.catalog.Catalog;
 import io.github.gjaku1031.pocketop.catalog.ExtensionEntry;
-import io.github.gjaku1031.pocketop.catalog.Repository;
 import io.github.gjaku1031.pocketop.failure.FailureText;
 import io.github.gjaku1031.pocketop.text.Texts;
 
@@ -257,34 +256,6 @@ public final class MarketDesk {
         });
     }
 
-    /**
-     * 개발자 옵션에서 넣은 주소의 저장소를 살펴 커뮤니티 칸에 더한다 (결정 92). 깔지는 않는다: 고르고 묻고 까는 길은 다른 확장과 같다.
-     *
-     * @return 다른 일을 시켜 둔 동안이라 하지 않았으면 false
-     */
-    public boolean add(Repository from) { return begin(Market.Act.INSTALL, from.owner + "/" + from.name, 1, () -> result(added(from))); }
-
-    private Extensions.Result added(Repository from) {
-        try {
-            RepositoryLook found = extensions.look(catalog.get(), from, () -> { synchronized (this) { return stopping; } });
-            List<ExtensionEntry> community = catalog.get().add(from, found.entries()).community();
-            List<String> lines = new ArrayList<>();
-            int shown = 0;
-            for (ExtensionEntry e : found.entries()) {
-                boolean in = community.contains(e);   // 공식 목록에 있거나 거기서 내린 id 는 커뮤니티 칸에 나오지 않는다
-                if (in) shown++;
-                lines.add(in ? e.id + " " + e.version : Texts.get(R.string.market_add_hidden, e.id));
-            }
-            lines.addAll(found.notes());
-            return new Extensions.Result(shown > 0, shown > 0 ? Texts.get(R.string.market_add_done, shown) : Texts.get(R.string.market_add_failed, Texts.get(R.string.market_add_unusable)), lines);
-        } catch (BundleArchive.Stopped e) {
-            return new Extensions.Result(false, Texts.get(R.string.market_add_failed, Texts.get(R.string.ext_why_cancelled)), List.of());
-        } catch (IOException e) {
-            Log.w(Extensions.TAG, from + " 을(를) 더하지 못함", e);
-            return new Extensions.Result(false, Texts.get(R.string.market_add_failed, e instanceof BadManifestException ? Fit.BROKEN.get() : FailureText.text(e)), List.of());
-        }
-    }
-
     /** 사람이 고른 파일. 앞의 앱이 무엇을 던지든 IOException 으로 낸다. 연 쪽이 닫는다 */
     public interface Picked { InputStream open() throws IOException; }
 
@@ -300,14 +271,6 @@ public final class MarketDesk {
                 for (ExtensionEntry e : view.official()) if (e.id.equals(id)) return Offer.listed(e, () -> catalog.get().archive(e));
                 return null;
             }));
-        });
-    }
-
-    /** 개발자 옵션을 껐다: 주소로 더한 것을 커뮤니티 칸에서 뺀다 (결정 92). 깐 것은 남는다 */
-    public void forgetAdded() {
-        look.execute(() -> {
-            catalog.get().forgetAdded();
-            compare();
         });
     }
 
