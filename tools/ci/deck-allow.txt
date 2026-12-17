@@ -2,6 +2,7 @@
 
 # 물러난 게스트 파일
 guest/assets/retired-files.list	deck	물러난 게스트 파일: 옛 자리를 적은 목록
+android/app/src/main/java/io/github/gjaku1031/pocketop/update/UpdateToken.java	deck-update-token	갈아타기: 이름을 바꾸기 전의 Keystore 키로 넣은 업데이트 토큰을 옮긴다 (0.6 에서 걷음)
 
 # 미리 빌드한 라이브러리에 박힌 판 이름
 android/third_party/ghostty-vt/UPSTREAM.md	\+deck\.1|`deck\.N`	libghostty-vt.a 의 판 이름 (다시 빌드할 때 바꾼다)
