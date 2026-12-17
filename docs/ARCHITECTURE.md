@@ -200,7 +200,7 @@ PocketopActivity.dispatchKeyEvent ─▶ InputCapture ─▶ KeyRoute ─▶ 폰
 
 **데스크탑** (`pocketop-desktop.sh`): KDE 환경을 맞추고 `startplasma-wayland` 를 띄운다. plasmashell 이나 클립보드 다리가 죽으면 `pocketop-plasmashell-keeper.sh` 가 다시 띄운다. KWin 이 죽으면 `pocketop-kwin.sh` 가 데스크탑째 끝낸다: 다시 띄울지는 앱의 `gui/DesktopOwner` 하나가 정한다 ([F-61](FINDINGS.md#f-61)). KWin 이 GPU 를 못 얻었을 때도 한 번 그렇게 한다 ([F-154](FINDINGS.md#f-154)). 시험은 `tools/rootfs/kwin-death-test.sh`. 새로 깐 데스크탑은 KDE 기본에 Breeze Dark, Firefox, Konsole 이다 (결정 60·93). 게스트에서 돌지 않는 것(Discover·snapd·파티션 관리자·bluedevil·태블릿 설정)은 넣지 않는다 (결정 104, 아래 '지운 앱').
 
-**손질** (`pocketop-desktop-tweaks.sh`): 맥 배치, 상단바, 패널 테마, ghostty. 예전 데스크탑을 쓰던 홈에서만 `pocketop-desktop` 이 읽는다. 앱 토글 단축키(Alt+1·T·F·, ⌘⌥D)는 걸지 않는다: 예전에 건 `pocketop-toggle-*` 항목과 KDE 기록은 KWin 이 뜨기 전에 치우고, 런처 확장이 깔려 있으면 Alt+1·T·F·, 를 그 앱 단축키로 한 번 넘긴다 (표시 `~/.config/pocketop/toggles-moved`, #199). ⌘⌥D 는 `starter-mac` 이 맡는다. 앱 0.5.0 까지 바탕에 깔던 터미널이 남긴 파일은 앱이 위의 목록으로, KDE 설정 속의 줄은 `pocketop-desktop` 이 켤 때 치운다 (`drop_desktop_term`, #188). 가르는 것은 두 스크립트에 같은 글로 있는 `tweaks_wanted` 이고, 켜 둔 표시는 `~/.config/pocketop/desktop-tweaks` 다. 깐 쪽의 표시는 `var/lib/pocketop/desktop-installed` 의 `look=` 이다. 패널 배치 스크립트(`usr/local/share/pocketop/desktop-tweaks/updates/*.js`)는 손질을 켰을 때만 Plasma 의 갱신 폴더에 넣고, Plasma 가 사용자마다 한 번만 돌린다. 배치를 또 바꾸려면 새 이름의 스크립트를 더한다.
+**예전 손질**: 맥 배치, 상단바, 패널 테마, ghostty 를 예전 데스크탑을 쓰던 홈에만 얹던 묶음이다. 0.5.5 에서 앱에서 뺐다 (#187, #191): 그런 홈도 이제 KDE 기본으로 뜨고, 같은 모양은 확장 `starter` 가 맡는다. 깔린 파일은 `retired-files.list` 가 치우고, `pocketop-desktop` 은 손질이 Plasma 갱신 폴더에 넣던 `pocketop-*.js` 만 치운다. 앱 0.5.0 까지 바탕에 깔던 터미널이 남긴 KDE 설정 속의 줄은 `pocketop-desktop` 이 켤 때 치운다 (`drop_desktop_term`, #188). 깐 쪽의 표시 `var/lib/pocketop/desktop-installed` 의 `look=` 은 이제 늘 `ubuntu` 다.
 
 **웹**: 게스트가 연 주소는 `pocketop-open` → `@pocketop-open` 소켓 → `web/GuestOpen` → `web/BrowserOpen` 을 거쳐 데스크탑 기본 브라우저의 새 탭이 된다 (`pocketop-browser` → `xdg-open`). 앱은 데스크탑 세션 밖에 있어서, 지킴이가 세션 안에서 남긴 `/run/pocketop/pocketop-session-env` 를 읽고 연다.
 
@@ -309,5 +309,5 @@ main 의 extensions/index.json ─▶ CI (ext-index.yml): manifest 끼우기·�
 
 아래는 지금 앱에 들어 있지만 확장이 된다 (기획서 7·8장). 새 코드가 여기에 기대지 않게 한다.
 
-- 데스크탑 손질 `pocketop-desktop-tweaks.sh` 전부: 데스크탑 위 막대(`ui/DesktopBar`, `DesktopBarFeed`), 맥 배치 (앱 토글 단축키는 #199 에서 확장으로 옮겼다). 새 데스크탑의 것은 `extensions/starter` 이고 (어두운 색과 단색 바탕은 그 안의 테마다. 터미널은 #216 에서 개인 확장으로 옮겼다), 앱 안의 것은 손질을 쓰던 홈에만 남아 있다 (`guest/TweakedHome`)
+- 데스크탑 손질: 0.5.5 에 앱에서 모두 뺐다 (#187). 맥 배치·패널 테마·막대 위젯은 `extensions/starter` 의 것이고, 앱은 막대에 보일 값(`ui/DesktopBar`, `DesktopBarFeed`)만 쓴다. 깔린 게스트 파일은 `retired-files.list` 가 치운다
 - 터미널 머신과 herdr: 0.5.5 에 앱에서 모두 뺐다 (#187). 앱의 머신 붙기(`connect/`, `herdr/`, `pocketop-herdr*`, `pocketop-machine-probe`, herdr 안내글)와 막대의 연결·머신 칩이 없다. 깔린 게스트 파일은 `retired-files.list` 가 치운다. 서버 연결과 그 칩은 공식 확장 `ssh` 였다가 #216 에서 개인 확장으로 옮겼다

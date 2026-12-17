@@ -9,7 +9,7 @@
 #  - KWin 이 GPU 를 얻지 못하면 데스크탑을 한 번만 끝낸다 (F-154)
 # 컨테이너는 게스트와 같은 우분투 26.04 이고, ext-engine-test.sh 처럼 사용자 네임스페이스 + chroot 다 (CI runner 에는 docker 가 없다).
 # 처음 한 번은 우분투 base 와 Plasma 를 받아 ~/.cache/pocketop-kwin-test/<이 파일의 해시>/ 에 둔다 (몇 분). 시험은 1분쯤.
-# 사용자 네임스페이스를 막아 둔 기계에서는 docker 로, plasma-container-test.sh 와 같은 이미지에서 돈다.
+# 사용자 네임스페이스를 막아 둔 기계에서는 docker 로, plasma-container/Dockerfile 의 이미지에서 돈다.
 # usage: tools/rootfs/kwin-death-test.sh   (게스트 로그까지 보려면 SHOW=1)
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd); repo=$(cd "$here/../.." && pwd)

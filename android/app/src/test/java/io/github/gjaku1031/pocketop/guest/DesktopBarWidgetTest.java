@@ -41,7 +41,8 @@ class DesktopBarWidgetTest {
         assertEquals(NONE, with(desk + "[Containments][1][Applets][30][Configuration]\nplugin=io.github.gjaku1031.pocketop.bar\n"), "설정 안의 같은 글은 위젯이 아니다");
     }
 
-    @Test void 위젯_이름이_게스트에_까는_것과_같다() {
-        assertTrue(new File("../../guest/rootfs/usr/share/plasma/plasmoids/" + DesktopBarWidget.ID + "/metadata.json").isFile());
+    @Test void 위젯_이름이_확장_starter_의_것과_같다() throws IOException {
+        String meta = new String(Files.readAllBytes(new File("../../extensions/starter/plasmoid/metadata.json").toPath()), StandardCharsets.UTF_8);
+        assertTrue(meta.contains("\"Id\": \"" + DesktopBarWidget.ID + "\""), meta);
     }
 }

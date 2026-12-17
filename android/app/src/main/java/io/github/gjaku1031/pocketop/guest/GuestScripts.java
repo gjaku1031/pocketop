@@ -35,13 +35,10 @@ public final class GuestScripts {
             new Script("pocketop-browser.sh", "usr/local/bin/pocketop-browser"),
             new Script("pocketop-toggle.sh", "usr/local/bin/pocketop-toggle"),
             new Script("pocketop-plasmashell-keeper.sh", "usr/local/bin/pocketop-plasmashell-keeper"),
-            new Script("pocketop-desktop-tweaks.sh", "usr/local/bin/pocketop-desktop-tweaks"),
             new Script("pocketop-keyboard-layout.sh", "usr/local/bin/pocketop-keyboard-layout"),
             new Script("pocketop-kwin.sh", "usr/local/bin/pocketop-kwin"),
             // 클립보드 다리 (#87): Pocketop 합성기(wayland-0) ↔ 중첩 KWin(wayland-1). pocketop-desktop.sh 가 세션 autostart 로 띄운다
-            new Script("pocketop-clip-bridge.py", "usr/local/bin/pocketop-clip-bridge"),
-            // 두 벌로 저장된 배치 고치기 (pocketop #47): pocketop-desktop-tweaks.sh 가 plasmashell 전에 한 번 부른다
-            new Script("pocketop-layout-dedupe.py", "usr/local/bin/pocketop-layout-dedupe"));
+            new Script("pocketop-clip-bridge.py", "usr/local/bin/pocketop-clip-bridge"));
 
     /** 데스크탑 위 막대 위젯이 FontLoader 로 읽는 화면 틀 글꼴 자리 (#421, 위젯 main.qml 과 같아야 한다) */
     static final String FONTS = "usr/local/share/pocketop/fonts";

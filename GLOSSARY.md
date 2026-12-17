@@ -47,7 +47,7 @@
 - **데스크탑 팩**: DroidDeck 이 배포하는 KDE 묶음.
 - **지운 앱** (`removed_apps.py`, `/var/lib/pocketop/removed-apps`): 기본 데스크탑에 넣었는데 지금 없는 앱. 사람이 지운 것과 게스트에서 돌지 않아 처음부터 넣지 않은 것. apt 도 데스크탑 다시 설치도 되살리지 않고, 사람이 `apt install` 로 깔면 풀린다 (결정 104). 숨긴 앱과 다르다: 숨기지 않는다.
 - **바탕 터미널**: 앱 0.5.0 까지 예전 데스크탑(손질)의 바탕을 늘 덮던 ghostty (창 이름 `pocketop.desktop-term`). 0.5.1 에서 없앴고 터미널은 보통 창 `pocketop.ghostty` 하나다 (#188).
-- **손질** (`pocketop-desktop-tweaks`): 예전 앱이 데스크탑에 더하던 모양과 단축키 (맥 배치, 상단바, ghostty, 앱 토글). 새로 깐 데스크탑에는 없고 확장으로 나간다.
+- **손질** (`pocketop-desktop-tweaks`): 예전 앱이 데스크탑에 더하던 모양과 단축키 (맥 배치, 상단바, ghostty, 앱 토글). 0.5.5 에서 앱에서 뺐고 같은 모양은 확장 `starter` 가 맡는다 (#187).
 - **Pocketop 백업** (`.pocketopbak`): 설정, 앱 파일, 우분투를 담아 암호화한 파일.
 
 ## 화면 경로와 GPU

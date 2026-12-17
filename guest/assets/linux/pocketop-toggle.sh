@@ -16,7 +16,7 @@ if [ "$1" = dock ]; then
   exit
 fi
 RUN=${XDG_RUNTIME_DIR:-/run/pocketop}
-# 터미널 창의 이름(app id). 독의 항목(pocketop-desktop-tweaks)의 StartupWMClass 와 같다
+# 터미널 창의 이름(app id)
 TERM_CLASS=pocketop.ghostty TERM_LOCK=$RUN/pocketop-term-window.lock
 case $1 in
   browser)

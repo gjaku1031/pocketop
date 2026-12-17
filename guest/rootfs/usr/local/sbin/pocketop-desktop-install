@@ -31,12 +31,6 @@ EXTRA=(pulseaudio pulseaudio-utils dbus-x11 xdg-utils fonts-noto-color-emoji)
 # +droiddeck 판으로 묶어 둘 패키지: 우분투가 새 판을 내도 apt upgrade 가 패치 없는 것으로 바꾸지 않게
 HOLD=(kwin-common kwin-data kwin-wayland libkwin6 libegl-mesa0 libgbm1 libgl1-mesa-dri libglx-mesa0 mesa-libgallium)
 
-# 새로 깔면 우분투(KDE) 기본이고, 손질(ghostty 기본·맥 배치…)을 쓰던 데스크탑은 그대로 둔다 (#25). pocketop-desktop 의 것과 같은 함수
-tweaks_wanted() {
-  [ -e ~/.config/pocketop/desktop-tweaks ] || [ -e ~/.local/share/applications/pocketop-toggle-browser.desktop ] ||
-    { [ -s /var/lib/pocketop/desktop-installed ] && ! grep -q '^look=ubuntu$' /var/lib/pocketop/desktop-installed; }
-}
-if tweaks_wanted; then LOOK=tweaks; else LOOK=ubuntu; fi
 # 번역 (#121): 새로 깔 때 앱의 언어가 한국어면 넣는다. 영어면 아무것도 더 받지 않고, 이미 깔린 데스크탑은 바꾸지 않는다
 # (한국어로 깔던 것을 다시 돌리면 빠진 것만 채운다). 공식 base 의 dpkg.cfg.d/excludes 가 .mo 를 빼고 팩도 그렇게 만든 것이라
 # KDE 글이 영어로 나왔다. 아래 파일은 excludes 보다 뒤에 읽혀, 앞으로 apt 가 올리는 패키지의 한국어도 남긴다
@@ -150,17 +144,6 @@ if grep -qx firefox /var/lib/pocketop/removed-apps 2>/dev/null; then
 else
   /usr/local/sbin/pocketop-firefox-install || true
 fi
-# 새로 깐 데스크탑의 터미널은 팩에 든 Konsole 이다. 손질을 쓰던 데스크탑만 ghostty 하나로 (#25): Konsole(#209, konsole-kpart 는
-# Dolphin·Kate 터미널 패널용으로 남김)과 처음 rootfs 에 있던 foot(#277) 을 지운다
-if [ $LOOK = tweaks ]; then
-  if apt-get install -y --no-install-recommends ghostty >/dev/null; then
-    for p in konsole foot; do apt-get purge -y "$p" >/dev/null 2>&1 || true; done
-    update-alternatives --install /usr/bin/x-terminal-emulator x-terminal-emulator /usr/bin/ghostty 60 >/dev/null
-  else
-    t "   ghostty 설치 실패: 나중에 apt-get install ghostty" "   Couldn’t install ghostty: run apt-get install ghostty later"
-  fi
-fi
-
 if [ -n "$TRANSLATE" ]; then
   say "   한국어 번역 받기 (약 135 MB)" "   Downloading Korean translations (about 135 MB)"
   # 번역을 못 받아도 데스크탑은 쓸 수 있다. 다시 설치하면 빠진 것만 받는다
@@ -178,7 +161,7 @@ rm -rf "$DEBS"
 # 표시 (앱의 GuestState·guest status 가 읽는다). 팩을 풀 때 이미 있는 파일은 덮지 않아, 이미 깐 게스트에 새 판 팩으로
 # 다시 설치하면 KDE·KWin 은 처음 깐 팩의 것 그대로이고 Mesa 와 새 패키지만 바뀐다 (ADR-0024): 그래서 둘을 따로 적는다.
 #   pack = 이번에 돌린 팩, kde = KDE 파일을 깐 팩 (처음 설치), kwin = 깔린 kwin-wayland 판, mesa = Mesa deb 를 받은 릴리스,
-#   look = ubuntu(기본 그대로) · tweaks(손질을 쓰던 데스크탑, #25)
+#   look = ubuntu (KDE 기본 그대로. 예전 손질 시절의 tweaks 는 앱 0.5.5 에서 없앴다, #187)
 # 예전 표시는 팩 이름(또는 날짜) 한 줄이었다
 mkdir -p /var/lib/pocketop
 MARK=/var/lib/pocketop/desktop-installed
@@ -186,7 +169,7 @@ kde=$PACK_ID
 if [ -s "$MARK" ]; then
   if grep -q '^kde=' "$MARK"; then kde=$(sed -n 's/^kde=//p' "$MARK" | head -1); else kde=$(head -1 "$MARK"); fi
 fi
-printf 'pack=%s\nlook=%s\nkde=%s\nkwin=%s\nmesa=%s\n' "$PACK_ID" "$LOOK" "$kde" "$(dpkg-query -W -f='${Version}' kwin-wayland 2>/dev/null)" "${MESA_URL##*/}" > "$MARK.new"
+printf 'pack=%s\nlook=ubuntu\nkde=%s\nkwin=%s\nmesa=%s\n' "$PACK_ID" "$kde" "$(dpkg-query -W -f='${Version}' kwin-wayland 2>/dev/null)" "${MESA_URL##*/}" > "$MARK.new"
 mv "$MARK.new" "$MARK"
 # 기본에 넣지 않은 것과 지운 앱을 적고 apt 가 다시 깔지 않게 막는다 (결정 104). 표시가 있어야 돈다
 /usr/local/sbin/pocketop-removed-apps sync

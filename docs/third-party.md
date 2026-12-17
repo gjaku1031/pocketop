@@ -150,7 +150,7 @@ Bannerlator 는 [The412Banner/Bannerlator](https://github.com/The412Banner/Banne
 | 테마 | `usr/share/plasma/`, `themes/`, `color-schemes/` | `plasma-desktoptheme`, `plasma-workspace-data`, `breeze-gtk-theme`, `plasma-theme-oxygen`, `gnome-themes-extra-data`, `kubuntu-settings-desktop` | LGPL·GPL·CC0 등 | 그대로 |
 | | Vapor 색·테마·모양 묶음·Konsole 프로필 | `droiddeck-desktop` (Valve steamdeck-kde-presets) | GPL-2.0-or-later, GPL-3.0 | 이미 풀지 않음 |
 | 배경 | `usr/share/wallpapers/` | `breeze-wallpaper` | LGPL-3+ | 그대로 |
-| | | `kubuntu-wallpapers` | CC-BY-SA-4.0 등 | 그대로. 손질을 켠 데스크탑에서만 우리 스크립트가 단색으로 바꾼다 |
+| | | `kubuntu-wallpapers` | CC-BY-SA-4.0 등 | 그대로 |
 | | `wallpapers/DroidDeck/` | `droiddeck-desktop` | GPL-3.0-or-later | 풀지 않음. DroidDeck 로고가 든 그림이라 "관계없음" 과 어긋나 보인다 |
 | | `usr/share/droiddeck/fastfetch/logo.txt` | `droiddeck-desktop` | GPL-3.0 | 풀지 않음. 같은 로고의 글자 그림 |
 | 소리 | `usr/share/sounds/` | `ocean-sound-theme` | CC-BY-SA-4.0 | 그대로 |

@@ -38,13 +38,6 @@ printf '#!/bin/sh\nexec /usr/bin/kwin_wayland_wrapper --wayland-display wayland-
 rm -f "$XDG_RUNTIME_DIR/pocketop-kwin-started"
 printf '#!/bin/sh\n%s\nGALLIUM_THREAD=0 exec /usr/local/bin/pocketop-kwin %s "$@"\n' "$KWIN_GPU" $$ > $B/kwin_wayland
 chmod 755 $B/*; export PATH=$B:$PATH
-# 손질(맥 배치·상단바·ghostty)은 예전 데스크탑을 쓰던 홈에만 (#25, 결정 60). 새로 깐 데스크탑은 KDE 기본 그대로다.
-# 켜짐: 켜 둔 표시가 있다 · 예전 pocketop-desktop 이 만든 토글 항목이 있다 (표시가 생기기 전의 홈. 손질이 그 항목을 지운 뒤에는 표시가 있다, #199) · 손질 시절에 깐 데스크탑이다 (표시에 look=ubuntu 가 없다).
-# 같은 함수가 pocketop-desktop-install 에도 있다: 앱이 파일을 맞추는 중이면 나눠 둔 파일이 아직 없을 수 있다. 같은지는 desktop-default-test 가 본다
-tweaks_wanted() {
-  [ -e ~/.config/pocketop/desktop-tweaks ] || [ -e ~/.local/share/applications/pocketop-toggle-browser.desktop ] ||
-    { [ -s /var/lib/pocketop/desktop-installed ] && ! grep -q '^look=ubuntu$' /var/lib/pocketop/desktop-installed; }
-}
 A=~/.local/share/applications; mkdir -p $A
 # 앱 0.5.0 까지의 바탕 터미널(늘 바탕을 덮던 ghostty)이 남긴 설정을 치운다 (#188). KWin 이 뜨기 전에, 우리가 쓴 이름만. 떠 있는 것은 닫지 않는다.
 # 지킴이·KWin 스크립트·자동 시작 파일은 앱이 이 앞에 치운다 (guest/assets/retired-files.list, #191). 여기는 설정 글 속의 줄과 끄는 표시만
@@ -82,19 +75,11 @@ kwriteconfig6 --file plasma-localerc --group Translations --key LANGUAGE "${LANG
 printf '[Desktop Entry]\nType=Application\nName=Pocketop input method\nName[ko]=Pocketop 입력기\nExec=/usr/local/bin/pocketop-ime\nNoDisplay=true\nX-KDE-Wayland-VirtualKeyboard=true\n' > /usr/local/share/applications/pocketop-ime.desktop
 kwriteconfig6 --file kwinrc --group Wayland --key InputMethod /usr/local/share/applications/pocketop-ime.desktop
 unset QT_IM_MODULE GTK_IM_MODULE XMODIFIERS
-# 위 막대의 칩 위젯(확장 topbar-chips, 예전 손질)은 앱이 쓴 /run/pocketop/pocketop-bar.json 을 QML XMLHttpRequest 로 읽는다: Qt 6 은 이 값이 있어야
+# 위 막대의 칩 위젯(확장 starter)은 앱이 쓴 /run/pocketop/pocketop-bar.json 을 QML XMLHttpRequest 로 읽는다: Qt 6 은 이 값이 있어야
 # file:// 를 읽는다. 떠 있는 데스크탑에 확장을 깔아도 값이 보이게 늘 켠다
 export QML_XHR_ALLOW_FILE_READ=1
-# Plasma 갱신 스크립트 (배치·트레이·바탕화면): 여기 있는 것은 plasmashell 이 사용자마다 한 번씩 돌린다. 손질을 켠 데스크탑에만 둔다
-UPD=/usr/share/plasma/shells/org.kde.plasma.desktop/contents/updates
-if tweaks_wanted; then
-  mkdir -p $UPD ~/.config/pocketop && : > ~/.config/pocketop/desktop-tweaks
-  cp /usr/local/share/pocketop/desktop-tweaks/updates/pocketop-*.js $UPD/ 2>/dev/null
-  # shellcheck source=guest/assets/linux/pocketop-desktop-tweaks.sh
-  . /usr/local/bin/pocketop-desktop-tweaks
-else
-  rm -f $UPD/pocketop-*.js
-fi
+# 예전 손질(맥 배치·상단바·ghostty, 앱 0.5.5 에서 뺐다, #187)이 Plasma 갱신 폴더에 넣던 스크립트를 치운다. 손질의 모양은 확장(starter)이 맡는다
+rm -f /usr/share/plasma/shells/org.kde.plasma.desktop/contents/updates/pocketop-*.js
 # plasmashell 지킴이(/usr/local/bin/pocketop-plasmashell-keeper): 세션이 처음 띄운 것이 사라지는 경우가 있어, 없으면 다시 띄운다
 mkdir -p ~/.config/autostart
 printf '[Desktop Entry]\nType=Application\nName=Pocketop plasmashell keeper\nExec=/usr/local/bin/pocketop-plasmashell-keeper\nNoDisplay=true\n' > ~/.config/autostart/pocketop-plasmashell-keeper.desktop

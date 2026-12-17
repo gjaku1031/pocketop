@@ -138,8 +138,6 @@ class RetiredFilesTest {
         for (String path : all) {
             assertFalse(placed.contains(path), path);
             assertFalse(new File(rootfs, path).exists(), "guest/rootfs 에 있다: " + path);
-            // 손질의 폴더(막대 위젯) 아래에 있던 옛 이름의 파일도 적는다 (#201): 그 이름의 파일을 놓지 않는 것은 위의 rootfs 검사가 본다
-            assertFalse(TweakedHome.only(path) && !path.endsWith("/") && new File(rootfs, path).exists(), "손질을 쓰는 우분투에 놓는다: " + path);
         }
     }
 }

@@ -8,7 +8,7 @@
 #  - 맥 스타일 스타터와 함께: 어느 것을 먼저 하고 어느 것을 먼저 그만두어도 남은 것은 그대로다 (배경화면이 있는 테마마다)
 #  - 스타터에 든 어두운 테마(extensions/starter 를 주면): 깐다고 입혀지지 않고, 입은 채 스타터를 지우면 막대와 색이 함께 돌아온다
 #  - 창 제목줄(KWin 이 그린다)도 바로 테마의 밝기가 되고, 해제하면 돌아온다 (F-163)
-# 이미지는 plasma-container-test.sh 의 것(plasma-container/Dockerfile)에 gdbus, 제목줄을 볼 창 하나, 그림으로 된 창틀을 그리는 부품을 더한 것이다. 없으면 몇 분 걸려 만든다.
+# 이미지는 plasma-container/Dockerfile 의 것에 gdbus, 제목줄을 볼 창 하나, 그림으로 된 창틀을 그리는 부품을 더한 것이다. 없으면 몇 분 걸려 만든다.
 # --session 은 위 대신 startplasma 로 KWin(Wayland)까지 띄운 온 세션에서 본다 (theme-session.py): 입은 채 껐다 켜도 테마가 그대로이고, 해제하고
 # 껐다 켜면 KDE 의 기본값 층(~/.config/kdedefaults)과 GTK 앱의 설정까지 입히기 전과 같다 (F-160). 테마마다 화면을 찍는다
 # 사람의 kwinrc 에 적힌 창틀과 KWin 이 그리는 창틀이 그대로인지도 본다. 밝은 KDE 쪽은 한국어로 띄운다

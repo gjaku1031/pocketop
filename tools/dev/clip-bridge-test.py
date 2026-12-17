@@ -5,7 +5,7 @@
 (pocketop-plasmashell-keeper.sh, 5초 바퀴만 줄인 것)가 되살리는지, 옛 글이 새 글을 덮지 않는지도 본다.
 가짜 합성기는 다리의 encode/decode 를 빌려 쓴다: 선 꼴이 맞는지는 --kwin 이 본다.
 usage: python3 tools/dev/clip-bridge-test.py            40초
-       python3 tools/dev/clip-bridge-test.py --kwin     안쪽을 진짜 KWin + Klipper 로 (docker, plasma-container-test.sh 의 이미지). 1분쯤
+       python3 tools/dev/clip-bridge-test.py --kwin     안쪽을 진짜 KWin + Klipper 로 (docker, plasma-container/Dockerfile 의 이미지). 1분쯤
 """
 import hashlib
 import importlib.machinery

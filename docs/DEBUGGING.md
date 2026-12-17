@@ -258,11 +258,11 @@ SurfaceFlinger 의 `--timestats` 와 `moon "frames"` 의 기록(최근 68초의 
 - `DisplayManager` 와 앱의 `Display` 는 이겨도 60Hz 라고 한다 ([F-39](FINDINGS.md#f-39)).
 - 화면이 검으면 `race "off"` 뒤 다시 꽂는다. 앱이 안 뜨면 `adb shell "pkill -f 'ConnectRaceMai[n] run'"`.
 
-## 기본 데스크탑과 손질
+## 기본 데스크탑
 
 새로 깐 데스크탑은 KDE 기본이어야 한다: 아래 패널 하나, Breeze Dark, 작업 표시줄에 Firefox, 터미널은 Konsole, Welcome Center 없음.
 
-- 어느 쪽인지: 게스트의 `/var/lib/pocketop/desktop-installed` 에 `look=ubuntu`(기본) 또는 `look=tweaks`(예전 손질). `~/.config/pocketop/desktop-tweaks` 가 있으면 손질이 켜진 홈이다. 새로 깐 데스크탑에서 손질을 시험하려면 그 파일을 만들고, 게스트의 `/var/lib/pocketop/files-stamp` 를 지운 뒤 앱과 데스크탑을 다시 띄운다 (손질 파일은 쓰던 우분투에만 들어간다: `guest/TweakedHome`).
+- 예전 손질(맥 배치·상단바)을 쓰던 홈도 0.5.5 부터는 KDE 기본으로 뜬다 (#187). 그 모양은 확장 `starter` 를 깔면 돌아온다. 손질 파일이 남아 있으면 내용이 바뀐 것이다: `retired-files.list` 는 낸 적이 있는 판만 지운다.
 - 주소 열기: 폰 터미널에서 `pocketop-open https://example.com`. 안 열리면 `gui/browser.log` 와 게스트의 `/run/pocketop/pocketop-session-env` 가 있는지 본다. KDE 가 '앱 고르기' 창을 띄우면 그 파일에 `XDG_CONFIG_DIRS` 가 빠진 것이다.
 - Firefox 를 못 받았으면 폰 터미널에서 `pocketop-firefox-install` 을 다시 돌린다.
 - 폰 없이: `tools/rootfs/desktop-default-test.sh`.

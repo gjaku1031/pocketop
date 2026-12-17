@@ -54,7 +54,7 @@ else
 fi
 
 if command -v node >/dev/null; then
-  python3 - "$root/guest/rootfs/usr/share/plasma/plasmoids/io.github.gjaku1031.pocketop.bar/contents/ui/main.qml" > "$t/clock.js" <<'P'
+  python3 - "$root/extensions/starter/plasmoid/contents/ui/main.qml" > "$t/clock.js" <<'P'
 import re, sys
 s = open(sys.argv[1], encoding="utf-8").read()
 m = re.search(r"^    function clock\(ms\) \{\n.*?^    \}\n", s, re.S | re.M)
