@@ -75,15 +75,6 @@ class SettingsFileTest {
     }
 
     @Test
-    void 옛_설정_파일의_모니터_글자_크기는_말없이_건너뛴다() {
-        // #412 ②·ADR-0031 결정 9: textSize(모니터 터미널)는 없앴다. 저장소에 남은 값만 처음 실행 때 phoneTextSize 로 옮긴다 (PocketopSettings.migrateTextSize)
-        SettingsFile.Checked c = SettingsFile.check(pocketop("textSize", 28, PocketopSettings.PHONE_TEXT_SIZE, 20), new LinkedHashMap<>(), PocketopSettings.IMPORT_RULE);
-        assertEquals(Set.of(PocketopSettings.PHONE_TEXT_SIZE), c.accepted.get("pocketop").keySet());
-        assertTrue(c.rejected.isEmpty(), "버린 것으로 알리지 않는다 (없앤 키)");
-        assertTrue(PocketopSettings.RETIRED.contains("textSize"));
-    }
-
-    @Test
     void 웹캠_카메라_방향은_고를_값만_받고_기본은_전면_가로() {
         // #420: 옛 백업에는 이 키가 없다 → 가져오기가 지금 값을 지워 기본값(전면·가로)이 된다 (SettingsTransfer.apply)
         PocketopSettings.Choice f = (PocketopSettings.Choice) PocketopSettings.item(PocketopSettings.CAMERA_FACING);
@@ -122,30 +113,6 @@ class SettingsFileTest {
         assertEquals("builtin", m.def);
         assertEquals("mute", m.pick("무음"));
         assertEquals("off", ((PocketopSettings.Choice) PocketopSettings.item(PocketopSettings.CAMERA_FACING)).pick("끄기"));
-    }
-
-    @Test
-    void 없앤_설정_키는_말없이_건너뛴다() {
-        // #256: 커서 예측(cursorPredict)을 뺐다. #284: Pocketop 의 폰 밝기(panelBrightness)·폰 화면 보호기(screensaver)를 뺐다.
-        // #337: 모니터 사이드바(너비·접은 줄·USAGE 제공자 순서)를 뺐다.
-        // 옛 Pocketop 이 내보낸 파일에 남아 있어도 가져오지 않고 버린 것으로 알리지도 않는다
-        Map<String, Map<String, Object>> in = new java.util.LinkedHashMap<>();
-        Map<String, Object> pocketop = new java.util.LinkedHashMap<>();
-        pocketop.put("cursorPredict", "on");
-        pocketop.put("panelBrightness", 0.3f);
-        pocketop.put("screensaver", "30");
-        pocketop.put("sidebarWidth", 440);
-        pocketop.put("sidebarFolded", Set.of("s0"));
-        pocketop.put("usageProviders", "claude,-other");
-        pocketop.put(PocketopSettings.KEEP_AWAKE, "off");
-        in.put("pocketop", pocketop);
-        // 옛 값이 저장소에 아직 남아 있어도 (꼴을 그것에서 따오지 않는다)
-        Map<String, Map<String, Object>> now = Map.of("pocketop", Map.of("cursorPredict", "on"));
-
-        SettingsFile.Checked c = SettingsFile.check(in, now, PocketopSettings.IMPORT_RULE);
-
-        assertEquals(Map.of(PocketopSettings.KEEP_AWAKE, "off"), c.accepted.get("pocketop"));
-        assertTrue(c.rejected.isEmpty(), c.rejected.toString());
     }
 
     @Test

@@ -15,7 +15,7 @@ class FontChoiceTest {
     }
 
     @Test void 어떤_설정이든_아이콘은_같은_Nerd_글꼴() {
-        for (String f : new String[]{"openmono", "d2coding", "mono", "file", "meslo", "모름", null})
+        for (String f : new String[]{"openmono", "d2coding", "mono", "file", "모름", null})
             assertEquals(FontChoice.ICON_ASSET, FontChoice.of(f).iconAsset(), String.valueOf(f));
     }
 
@@ -23,7 +23,7 @@ class FontChoiceTest {
         assertEquals(FontChoice.Term.D2CODING, FontChoice.of("d2coding").terminal());
         assertEquals("D2Coding-Regular.ttf", FontChoice.of("d2coding").terminalAsset());
         assertEquals(FontChoice.Term.FILE, FontChoice.of("file").terminal());
-        assertEquals(FontChoice.Term.OPENMONO, FontChoice.of("meslo").terminal(), "옛 이름은 기본으로");
+        assertEquals(FontChoice.Term.OPENMONO, FontChoice.of("모름").terminal(), "모르는 값은 기본으로");
         assertEquals(FontChoice.Term.OPENMONO, FontChoice.of(null).terminal());
         assertNull(FontChoice.of("openmono").terminalAsset(), "OpenMono 는 스타일 넷 짝이라 Fonts.terminal 이 읽는다");
     }

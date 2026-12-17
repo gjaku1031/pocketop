@@ -506,13 +506,9 @@ public class PocketopActivity extends Activity implements Session.Ui, MouseContr
     java.io.File userFontFile() { return new java.io.File(getFilesDir(), "font.ttf"); }
 
     /**
-     * 설정의 터미널 글꼴 (#229). 못 읽으면 내장 OpenMono Nerd (opencode 가 권하는 글꼴, 12-05 Meslo 에서 바꿈). 내장 글꼴만 굵게·기울임 글꼴이 따로 있다 (customFont = false).
-     * 예전 판은 filesDir/font.ttf 가 있으면 그것을 썼다: 설정이 저장된 적 없고 파일이 있으면 "file" 로 옮긴다
+     * 설정의 터미널 글꼴 (#229). 못 읽으면 내장 OpenMono Nerd (opencode 가 권하는 글꼴). 내장 글꼴만 굵게·기울임 글꼴이 따로 있다 (customFont = false).
      */
     Typeface loadTypeface() {
-        if (!settings.has(PocketopSettings.TERM_FONT) && userFontFile().exists()) settings.setString(PocketopSettings.TERM_FONT, "file");
-        // 내장 글꼴이 Meslo 에서 OpenMono Nerd 로 바뀜 (12-05): 예전 값은 새 이름으로 옮겨 MCP 설정 목록과 맞춘다
-        if ("meslo".equals(settings.getString(PocketopSettings.TERM_FONT))) settings.setString(PocketopSettings.TERM_FONT, "openmono");
         Fonts.Hangul h = Fonts.Hangul.of(settings.getString(PocketopSettings.HANGUL_FONT));
         if (h != null) Fonts.setHangul(h);
         String f = settings.getString(PocketopSettings.TERM_FONT);

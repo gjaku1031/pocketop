@@ -16,19 +16,8 @@ class MonitorAppTest {
     }
 
     @Test
-    void 없앤_브라우저와_모니터_터미널의_이름이면_데스크탑으로_연다() {
-        // #153 브라우저 타일, #412 ② 모니터 터미널: 옛 이름이 와도(폰 관문 RESTORE_APP·gui "app terminal") 처음 화면인 데스크탑
-        assertEquals(MonitorApp.DESKTOP, MonitorApp.of("browser"));
-        assertEquals(MonitorApp.DESKTOP, MonitorApp.of("terminal"));
-    }
-
-    @Test
     void 모니터_앱은_데스크탑과_문라이트와_확장의_프로그램() {
         assertEquals(java.util.List.of(MonitorApp.DESKTOP, MonitorApp.MOONLIGHT, MonitorApp.PROGRAM), java.util.List.of(MonitorApp.values()));
-        for (MonitorApp a : MonitorApp.values()) {
-            assertNotEquals(MonitorApp.OLD_BROWSER, a.id, a.name());
-            assertNotEquals(MonitorApp.OLD_TERMINAL, a.id, a.name());
-        }
     }
 
     @Test

@@ -27,8 +27,6 @@ import java.util.TreeMap;
  */
 public final class SettingsFile {
     public static final String FORMAT = "pocketop-settings";
-    /** 이름을 바꾸기 전(앱 0.5.4 전)에 내보낸 설정 파일의 꼴과 저장소 이름 (#201). 읽기만 한다 */
-    static final String OLD_FORMAT = "deck-settings";
     public static final int VERSION = 1;
     /** 옮기는 저장소 이름 (SharedPreferences) */
     public static final List<String> STORES = Collections.unmodifiableList(Arrays.asList("pocketop", "moonlight"));
@@ -86,16 +84,14 @@ public final class SettingsFile {
     public static Map<String, Map<String, Object>> decode(String text) throws ShownFailure {
         JSONObject root;
         try { root = new JSONObject(text); } catch (JSONException e) { throw new ShownFailure(Texts.get(R.string.settings_file_wrong), e); }
-        boolean old = OLD_FORMAT.equals(root.optString("format"));
-        if (!old && !FORMAT.equals(root.optString("format"))) throw new ShownFailure(Texts.get(R.string.settings_file_wrong));
+        if (!FORMAT.equals(root.optString("format"))) throw new ShownFailure(Texts.get(R.string.settings_file_wrong));
         if (root.optInt("version") > VERSION)
             throw new ShownFailure(Texts.get(R.string.settings_file_newer, root.optInt("version")));
         Map<String, Map<String, Object>> out = new LinkedHashMap<>();
         JSONObject all = root.optJSONObject("stores");
         if (all == null) return out;
         for (String store : STORES) {
-            String named = old && store.equals("pocketop") ? "deck" : store;
-            JSONObject o = all.optJSONObject(named);
+            JSONObject o = all.optJSONObject(store);
             if (o == null) continue;
             Map<String, Object> m = new LinkedHashMap<>();
             for (Iterator<String> it = o.keys(); it.hasNext(); ) {
@@ -104,13 +100,7 @@ public final class SettingsFile {
                 Object x = v == null ? null : untyped(v);
                 if (x != null) m.put(k, x);
             }
-            if (!old) {
-                out.put(store, m);
-                continue;
-            }
-            Map<String, Object> now = new LinkedHashMap<>();
-            OldNames.move(named, m, now);
-            out.put(store, now);
+            out.put(store, m);
         }
         return out;
     }
@@ -121,8 +111,6 @@ public final class SettingsFile {
         Class<?> type(String store, String key);
         /** 꼴이 맞은 값이 쓸 수 있는 값인지 (범위·고를 값 등) */
         default boolean valid(String store, String key, Object value) { return true; }
-        /** 없앤 설정 키인가: 옛 Pocketop 이 내보낸 파일에 남아 있어도 가져오지 않고, 버린 것으로 알리지도 않는다 */
-        default boolean retired(String store, String key) { return false; }
     }
 
     /** 가져올 것과 버린 것 */
@@ -147,7 +135,6 @@ public final class SettingsFile {
             Map<String, Object> keep = new LinkedHashMap<>();
             for (Map.Entry<String, Object> kv : st.getValue().entrySet()) {
                 if (deviceOnly(st.getKey(), kv.getKey())) continue;   // 손으로 만든 파일
-                if (rule.retired(st.getKey(), kv.getKey())) continue;
                 Class<?> want = rule.type(st.getKey(), kv.getKey());
                 if (want == null && now != null && now.get(kv.getKey()) != null) want = now.get(kv.getKey()).getClass();
                 Object v = kv.getValue();
