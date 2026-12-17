@@ -76,8 +76,8 @@ public final class PocketopSettings {
     /** 앱 글과 게스트 {@code LANG} 의 언어 "auto"(기기 따라)·"en"·"ko", 폰 화면 배경색 ({@code ui.Palette#pocketop}) (#15) */
     public static final String LANGUAGE = "language", PHONE_COLOR = "phoneColor";
     /**
-     * 무선 디버깅 쓰기 "on"/"off" (#18, 결정 50·69, 기본 켬). 끄면 Pocketop 이 이 폰의 무선 디버깅에 붙지 않고 켜 달라고도 하지 않는다.
-     * 폰의 무선 디버깅 스위치({@code pacesetter.WirelessDebugging})와는 다른 것이다: 그것은 다른 컴퓨터도 쓴다
+     * 무선 디버깅 "on"/"off" (#18, 결정 50·69, 기본 켬). 0.5.5 부터 설정의 스위치 하나가 이 값과 폰의 무선 디버깅
+     * ({@code pacesetter.WirelessDebugging}, {@code adb_wifi_enabled})을 함께 켜고 끈다. 끄면 Pocketop 이 붙지 않고 켜 달라고도 하지 않는다
      */
     public static final String WIRELESS_USE = "wirelessDebugging";
     /** 자동 시작 "on"/"off": 폰을 켜거나 Pocketop 을 업데이트한 뒤, 그리고 Pocketop 이 꺼진 채 남았을 때 세션을 스스로 띄운다 (#28, #65, 기본 켬). 끄면 Pocketop 을 열 때만 돈다 */

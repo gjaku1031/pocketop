@@ -566,7 +566,7 @@
     <string name="setting_toggle_lang_key">한/영 키만</string>
     <string name="setting_on">켬</string>
     <string name="setting_off">끔</string>
-    <string name="setting_wireless_use">무선 디버깅 쓰기</string>
+    <string name="setting_wireless_use">무선 디버깅</string>
     <string name="setting_auto_start">자동 시작</string>
     <string name="setting_keep_awake">화면 꺼져도 세션 유지</string>
     <string name="setting_pacesetter">모니터를 기준 화면으로 (무선 디버깅)</string>
@@ -1003,8 +1003,8 @@
     <string name="settings_developer_sub">개발·시험용 기능. 켜 두면 adb로 연결된 컴퓨터와 다른 앱이 Pocketop을 제어할 수 있음. 켤 때 본인 확인</string>
     <string name="settings_skip">생체 확인 건너뛰기</string>
     <string name="settings_skip_sub">시험용 빌드 전용. 앱을 다시 시작하면 꺼짐</string>
-    <string name="settings_wireless_use_on">데스크톱 앱 종료 방지, 고주사율·기준 화면에 필요. 폰을 다시 시작하면 자동으로 다시 켬</string>
-    <string name="settings_wireless_use_off">연결하지 않고 켜기 알림도 없음. 데스크톱 앱이 종료될 수 있고 모니터는 기본 주사율. 폰 터미널과 게임 스트리밍은 그대로</string>
+    <string name="settings_wireless_use_on">켜면 폰의 무선 디버깅도 켬. 데스크톱 앱 종료 방지, 고주사율·기준 화면에 필요. 폰을 다시 시작하면 자동으로 다시 켬</string>
+    <string name="settings_wireless_use_off">끄면 폰의 무선 디버깅도 끔. 데스크톱 앱이 종료될 수 있고 모니터는 기본 주사율. 폰 터미널과 게임 스트리밍은 그대로</string>
     <string name="settings_pair">페어링</string>
     <string name="settings_pair_done">페어링됨</string>
     <string name="settings_pair_lost">페어링 해제됨 — 다시 페어링 필요</string>

@@ -260,12 +260,11 @@ class SettingsPageTest {
         assertFalse(shellInput(Map.of(), UBUNTU, true, Pairing.PAIRED, "뜨지 않음").sub().contains("뜨지 않음"), "꺼 두었으면 띄우지 않는다");
     }
 
-    @Test void 쓰지_않으면_페어링_줄이_없고_빠른_타일은_남는다() {
-        // 타일은 폰의 무선 디버깅이다: Pocketop 이 쓰지 않아도 폰에서는 켜져 있을 수 있다
+    @Test void 무선_디버깅을_끄면_페어링_줄이_없고_따로_된_타일도_없다() {
         Values off = values(Map.of(PocketopSettings.WIRELESS_USE, "off"), false, false, new SettingsPage.Connection(true, Pairing.PAIRED, List.of(), PacesetterStatus.APPLIED));
         assertEquals(null, row("pair", off));
-        assertTrue(row("wireless", off).on());
-        assertEquals(SettingsPage.Press.What.WIRELESS, SettingsPage.press(row("wireless", off)).what());
+        assertEquals(null, row("wireless", off), "스위치 하나가 폰의 무선 디버깅도 켜고 끈다 (0.5.5)");
+        assertFalse(row(PocketopSettings.WIRELESS_USE, off).on());
     }
 
     @Test void 페어링과_권한은_지금_상태를_보인다() {

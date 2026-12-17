@@ -566,7 +566,7 @@
     <string name="setting_toggle_lang_key">Korean/English key only</string>
     <string name="setting_on">On</string>
     <string name="setting_off">Off</string>
-    <string name="setting_wireless_use">Use wireless debugging</string>
+    <string name="setting_wireless_use">Wireless debugging</string>
     <string name="setting_auto_start">Start automatically</string>
     <string name="setting_keep_awake">Keep the session when the screen is off</string>
     <string name="setting_pacesetter">Make the monitor the reference display (wireless debugging)</string>
@@ -1003,8 +1003,8 @@
     <string name="settings_developer_sub">Development and testing features. While on, connected computers and other apps can control Pocketop</string>
     <string name="settings_skip">Skip the fingerprint check</string>
     <string name="settings_skip_sub">Test builds only. Turns off when the app restarts</string>
-    <string name="settings_wireless_use_on">Keeps desktop apps running and enables high refresh rate. Turned back on after a restart</string>
-    <string name="settings_wireless_use_off">Not used. Desktop apps may be closed and the monitor runs at its default rate. Phone terminal and game streaming still work</string>
+    <string name="settings_wireless_use_on">Also turns on the phone’s wireless debugging. Keeps desktop apps running and enables high refresh rate. Turned back on after a restart</string>
+    <string name="settings_wireless_use_off">Also turns off the phone’s wireless debugging. Desktop apps may be closed and the monitor runs at its default rate. Phone terminal and game streaming still work</string>
     <string name="settings_pair">Pairing</string>
     <string name="settings_pair_done">Paired</string>
     <string name="settings_pair_lost">Unpaired — pair again</string>
