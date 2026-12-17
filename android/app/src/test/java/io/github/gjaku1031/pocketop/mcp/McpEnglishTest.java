@@ -63,7 +63,6 @@ class McpEnglishTest {
         DeveloperCommands.add(cs, new DeveloperCommands.Port() {
             @Override public void set(boolean on) { }
             @Override public boolean on() { return true; }
-            @Override public void serverAgents(boolean on) { }
         });
         ExtensionCommands.add(cs, null);
         assertTrue(cs.all().size() > 25);

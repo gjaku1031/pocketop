@@ -76,7 +76,6 @@ public class PocketopApp extends Application {
                 io.github.gjaku1031.pocketop.notice.AndroidNotices.of(PocketopApp.this).skip.set(false);
                 DebugFiles.clear(PocketopApp.this);
             }
-            @Override public void serverAgents() { PocketopMcp.get(PocketopApp.this).serverAgentsChanged(); }
             @Override public void gameStreaming() { Session s = Session.ifMade(); if (s != null) s.gameStreamingChanged(); }
             @Override public void clipHistory() { turnClipHistory(); }
             @Override public void crashReports() { io.github.gjaku1031.pocketop.report.AndroidCrash.of(PocketopApp.this).changed(); }

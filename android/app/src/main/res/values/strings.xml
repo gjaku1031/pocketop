@@ -1000,7 +1000,7 @@
     <string name="settings_export_sub">Saves a problem report to Download/Pocketop</string>
     <string name="settings_licenses">Licenses and notices</string>
     <string name="settings_developer">Developer options</string>
-    <string name="settings_developer_sub">Development and testing features. While on, connected computers and other apps can control Pocketop</string>
+    <string name="settings_developer_sub">Development and testing features. While on, connected computers, other apps and agents on servers connected through Server connections can control Pocketop. Asks for a warning and your confirmation to turn on</string>
     <string name="settings_skip">Skip the fingerprint check</string>
     <string name="settings_skip_sub">Test builds only. Turns off when the app restarts</string>
     <string name="settings_wireless_use_on">Also turns on the phone’s wireless debugging. Keeps desktop apps running and enables high refresh rate. Turned back on after a restart</string>
@@ -1030,16 +1030,7 @@
     <string name="developer_off_title">Turn off developer options</string>
     <string name="developer_off_desc">Turn off developer options, along with anything turned on inside them.</string>
     <string name="developer_off_done">Developer options are off</string>
-    <string name="settings_server_agents">Agents on servers can use Pocketop</string>
-    <string name="settings_server_agents_sub">Programs under your account on connected servers can use every Pocketop tool, including phone control. If a server is compromised, so is your phone</string>
-    <string name="server_agents_on_title">Let agents on servers use Pocketop</string>
-    <string name="server_agents_on_desc">Let agents (such as Claude Code) on servers connected through the Server connections extension use every Pocketop MCP tool. Part of developer options. Turns on only after the user reads the warning and allows it on the phone.</string>
-    <string name="server_agents_on_done">Agents on servers can use Pocketop. Server connections links the servers you connect to</string>
-    <string name="server_agents_off_title">Stop agents on servers using Pocketop</string>
-    <string name="server_agents_off_desc">Cut MCP connections from servers at once and stop accepting them. Server connections removes what it added on the servers.</string>
-    <string name="server_agents_off_done">Agents on servers are cut off</string>
-    <string name="server_agents_developer">Turn on developer options first</string>
-    <string name="server_agents_warn">Every program under your account on servers connected through Server connections (all listed servers if “Watch servers” is on) can control Pocketop on this phone: notifications, settings, extension install requests, phone control. If a server is compromised, so is your phone. Dangerous actions still need Allow on the phone. Keep only trusted servers.</string>
+    <string name="server_agents_warn">Every program under your account on servers connected through Server connections (all listed servers) can control Pocketop on this phone: notifications, settings, extension install requests, phone control. If a server is compromised, so is your phone. Dangerous actions still need Allow on the phone. Keep only trusted servers.</string>
 
     <!-- 우분투 설치 (guest/): 상태, 하는 단계, 설치 로그, 실패 -->
     <string name="install_status">Ubuntu=%1$s revision=%2$d/%3$d desktop=%4$s</string>

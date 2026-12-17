@@ -1000,7 +1000,7 @@
     <string name="settings_export_sub">문제 보고와 같은 내용을 다운로드/Pocketop에 저장</string>
     <string name="settings_licenses">라이선스와 고지</string>
     <string name="settings_developer">개발자 옵션</string>
-    <string name="settings_developer_sub">개발·시험용 기능. 켜 두면 adb로 연결된 컴퓨터와 다른 앱이 Pocketop을 제어할 수 있음. 켤 때 본인 확인</string>
+    <string name="settings_developer_sub">개발·시험용 기능. 켜 두면 adb로 연결된 컴퓨터와 다른 앱, 서버 연결 확장으로 연결한 서버의 에이전트가 Pocketop을 제어할 수 있음. 켤 때 경고와 본인 확인</string>
     <string name="settings_skip">생체 확인 건너뛰기</string>
     <string name="settings_skip_sub">시험용 빌드 전용. 앱을 다시 시작하면 꺼짐</string>
     <string name="settings_wireless_use_on">켜면 폰의 무선 디버깅도 켬. 데스크톱 앱 종료 방지, 고주사율·기준 화면에 필요. 폰을 다시 시작하면 자동으로 다시 켬</string>
@@ -1030,16 +1030,7 @@
     <string name="developer_off_title">개발자 옵션 끄기</string>
     <string name="developer_off_desc">개발자 옵션을 끈다. 그 안에서 켠 것도 꺼진다.</string>
     <string name="developer_off_done">개발자 옵션 꺼짐</string>
-    <string name="settings_server_agents">서버의 에이전트가 Pocketop 쓰기</string>
-    <string name="settings_server_agents_sub">서버 연결 확장으로 연결한 서버에서 내 계정으로 도는 에이전트(그 계정의 모든 프로그램)가 폰 제어를 포함한 모든 Pocketop 도구를 사용. 그 서버가 뚫리면 폰도 위험</string>
-    <string name="server_agents_on_title">서버의 에이전트가 Pocketop 쓰기 켜기</string>
-    <string name="server_agents_on_desc">서버 연결 확장으로 연결한 서버의 에이전트(Claude Code 등)가 Pocketop MCP의 모든 도구를 쓰게 한다. 개발자 옵션 안의 것이다. 사람이 폰에서 경고를 보고 허용해야 켜진다.</string>
-    <string name="server_agents_on_done">서버의 에이전트가 Pocketop 사용 가능. 서버 연결 확장이 연결한 서버에 이어짐</string>
-    <string name="server_agents_off_title">서버의 에이전트가 Pocketop 쓰기 끄기</string>
-    <string name="server_agents_off_desc">서버에서 온 MCP 연결을 바로 끊고 다시 받지 않는다. 서버 연결 확장이 서버에 넣은 항목을 뺀다.</string>
-    <string name="server_agents_off_done">서버의 에이전트 연결 끊음</string>
-    <string name="server_agents_developer">개발자 옵션을 먼저 켤 것</string>
-    <string name="server_agents_warn">켜면 서버 연결 확장으로 연결한 서버(‘서버 지켜보기’가 켜져 있으면 목록의 모든 서버)에서 내 계정으로 도는 모든 프로그램이 이 폰의 Pocketop을 제어할 수 있습니다: 알림, 설정, 확장 설치 요청, 폰 제어. 그 서버가 뚫리면 폰 제어도 넘어갑니다. 위험한 작업은 계속 폰에서 허용해야 합니다. 믿을 수 있는 서버만 두십시오.</string>
+    <string name="server_agents_warn">켜면 서버 연결 확장으로 연결한 서버(목록의 모든 서버)에서 내 계정으로 도는 모든 프로그램이 이 폰의 Pocketop을 제어할 수 있습니다: 알림, 설정, 확장 설치 요청, 폰 제어. 그 서버가 뚫리면 폰 제어도 넘어갑니다. 위험한 작업은 계속 폰에서 허용해야 합니다. 믿을 수 있는 서버만 두십시오.</string>
 
     <!-- 우분투 설치 (guest/): 상태, 하는 단계, 설치 로그, 실패 -->
     <string name="install_status">우분투=%1$s 버전=%2$d/%3$d 데스크톱=%4$s</string>

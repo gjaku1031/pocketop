@@ -11,9 +11,9 @@ import org.junit.jupiter.api.Test;
 import java.util.ArrayList;
 import java.util.List;
 
-/** 개발자 옵션 안의 '서버의 에이전트가 Pocketop 쓰기' (#210) */
+/** 개발자 옵션 (#15). 켜면 서버의 에이전트도 Pocketop 을 쓴다 (#210, 0.5.5) */
 class DeveloperCommandsTest {
-    private boolean developer, agents, allow;
+    private boolean developer, allow;
     private final List<String> asked = new ArrayList<>();
     private final Commands cs = new Commands();
     private final Call.Io io = new Call.Io() {
@@ -28,29 +28,25 @@ class DeveloperCommandsTest {
         DeveloperCommands.add(cs, new DeveloperCommands.Port() {
             @Override public void set(boolean on) { developer = on; }
             @Override public boolean on() { return developer; }
-            @Override public void serverAgents(boolean on) { agents = on; }
         });
     }
 
     private Reply run(String name) { return cs.run(new Call(cs.find(name), new JSONObject(), io)); }
 
-    @Test void 켜기는_개발자_옵션_안에서_경고를_보이고_폰의_허용을_받는다() {
-        assertTrue(run("server_agents_on").error, "개발자 옵션이 꺼져 있다");
-        assertTrue(asked.isEmpty());
-        developer = true;
-        assertTrue(run("server_agents_on").error);
-        assertFalse(agents);
+    @Test void 켜기는_서버의_에이전트_경고를_보이고_폰의_허용을_받는다() {
+        assertTrue(run("developer_on").error);
+        assertFalse(developer);
         assertEquals(1, asked.size());
         assertTrue(asked.get(0).contains(Texts.get(R.string.server_agents_warn)), asked.get(0));
         allow = true;
-        assertFalse(run("server_agents_on").error);
-        assertTrue(agents);
+        assertFalse(run("developer_on").error);
+        assertTrue(developer);
     }
 
     @Test void 끄기는_묻지_않는다() {
-        agents = true;
-        assertFalse(run("server_agents_off").error);
-        assertFalse(agents);
+        developer = true;
+        assertFalse(run("developer_off").error);
+        assertFalse(developer);
         assertTrue(asked.isEmpty());
     }
 }

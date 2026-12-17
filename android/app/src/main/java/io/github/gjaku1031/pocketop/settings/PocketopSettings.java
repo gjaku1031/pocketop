@@ -88,11 +88,6 @@ public final class PocketopSettings {
      */
     public static final String DEVELOPER = "developer";
     /**
-     * 서버의 에이전트가 Pocketop 쓰기 (참·거짓, #210, 기본 끔). 개발자 옵션 안의 스위치이고 그것이 꺼져 있으면 꺼진 것이다 ({@link #serverAgents}).
-     * ITEMS 에 없다: 켜기는 명령 {@code server_agents_on} 만 (본인 확인과 경고). 개발자 옵션을 끄면 이것도 끈다
-     */
-    public static final String SERVER_AGENTS = "serverAgents";
-    /**
      * 크래시 자동 보고에 동의했다 (참·거짓, #23, 기본 끔). ITEMS 에 없다: 폰 밖으로 보내는 동의라 사람이 화면(설정, 설치 가이드)에서만 켠다.
      * {@code settings_set} 과 설정 가져오기는 바꾸지 못한다 (ADR-0056)
      */
@@ -547,7 +542,8 @@ public final class PocketopSettings {
     public void setWidgets(WidgetLayout v) { p.edit().putString(WIDGETS, v.save()).apply(); }
 
     public boolean developer() { return p.getBoolean(DEVELOPER, false); }
-    public boolean serverAgents() { return developer() && p.getBoolean(SERVER_AGENTS, false); }
+    /** 서버의 에이전트가 Pocketop 을 쓴다 (#210): 개발자 옵션과 같다 (0.5.5 에서 따로 된 스위치를 합쳤다) */
+    public boolean serverAgents() { return developer(); }
 
     /** 저장된 적이 있는지 (기본값과 구별: 예전 판에서 올라온 값 옮기기) */
     public boolean has(String key) { return p.contains(key); }
