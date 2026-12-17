@@ -163,7 +163,7 @@ public final class Extensions {
     }
 
     /** 지금 하는 일의 글 */
-    private enum Work {
+    enum Work {
         INSTALL(R.string.ext_done, R.string.ext_failed), UPDATE(R.string.ext_updated, R.string.ext_update_failed),
         /** 고장난 확장을 깔려 있는 그 묶음으로 다시 (규격 5.5), 또는 태그 없는 저장소의 새 끝 커밋으로. 엔진에는 같은 판으로의 업데이트다 */
         AGAIN(R.string.ext_again_done, R.string.ext_again_failed),
@@ -177,12 +177,12 @@ public final class Extensions {
     }
 
     /** 풀고 검사를 마친 묶음 하나. 이 뒤에 바뀐 파일은 엔진이 digest 와 견주어 알아챈다. manifest 는 그 해시에 든 바이트에서, 출처는 그 해시를 목록과 견주어 나온 것이다 */
-    private record Ready(Dependencies.Candidate candidate, Bundle bundle, String digest) { }
+    record Ready(Dependencies.Candidate candidate, Bundle bundle, String digest) { }
 
-    private final Port port;
+    final Port port;
     private final Notices notices;
     private final GuestEngine engine;
-    private final PhoneRecords phone;
+    final PhoneRecords phone;
     private final Themes themes;
     private final WidgetPresets presets;
     /** 아래 넷은 this 잠금 */
@@ -194,13 +194,13 @@ public final class Extensions {
     private volatile Stage stage;
     private volatile Runnable onStage = () -> { };
     /** 아래 둘은 일하는 스레드만 */
-    private Work work;
+    Work work;
     /** 이번 일을 청한 것이 Claude 면 그 일, 사람이면 null. 쓰는 것은 일하는 스레드, 읽는 것은 잠금 안에서도 */
     private ByAgent by;
     /** 이번에 까는 확장이 이어받아 지울 깔린 옛 확장 (목록의 replaces, #216). 일하는 스레드만 */
     private List<Records.Entry> adopting = List.of();
     /** 이번 일을 시작하며 정리한, 전에 끊긴 일의 알림 */
-    private List<String> before = List.of();
+    List<String> before = List.of();
 
     public Extensions(Port port, Notices notices) {
         this.port = port;
@@ -276,10 +276,10 @@ public final class Extensions {
 
     private synchronized boolean cancelled() { return cancelled; }
 
-    private synchronized void checkCancelled() throws InterruptedException { if (cancelled) throw new InterruptedException("그만둠"); }
+    synchronized void checkCancelled() throws InterruptedException { if (cancelled) throw new InterruptedException("그만둠"); }
 
     /** 묻고 답을 기다린다 */
-    private Notices.Answer ask(PocketopRequest r) throws InterruptedException {
+    Notices.Answer ask(PocketopRequest r) throws InterruptedException {
         synchronized (this) {
             checkCancelled();
             asking = Thread.currentThread();
@@ -309,7 +309,7 @@ public final class Extensions {
     }
 
     /** 그만둘 수 있는 엔진 일 */
-    private GuestEngine.Answer engine(String... args) throws IOException, InterruptedException {
+    GuestEngine.Answer engine(String... args) throws IOException, InterruptedException {
         checkCancelled();
         try {
             return engine.run(out(), p -> {
@@ -362,7 +362,7 @@ public final class Extensions {
         }
     }
 
-    private Result refused(String why) { return new Result(false, Texts.get(work.failed, why), before); }
+    Result refused(String why) { return new Result(false, Texts.get(work.failed, why), before); }
 
     // ================= 설치와 업데이트 =================
     /**
@@ -387,7 +387,7 @@ public final class Extensions {
     }
 
     /** 공식 목록이 그 확장을 내렸으면 내린 까닭. 아니면 null */
-    private static String withdrawn(Catalog.View list, PhoneRecords.Entry e) { return Market.withdrawn(list, e.id(), e.version(), e.origin()); }
+    static String withdrawn(Catalog.View list, PhoneRecords.Entry e) { return Market.withdrawn(list, e.id(), e.version(), e.origin()); }
 
     /** {@link #install(CatalogOffers, Set)}  과 같되 Claude 가 청한 것 */
     Result install(ByAgent agent, CatalogOffers choice, Set<String> optional) { return install(agent, choice.root(), optional, choice); }
@@ -528,9 +528,9 @@ public final class Extensions {
     }
 
     /** 받으려던 그 확장인지 보는 것. 아니면 던진다 */
-    private interface Expected { void confirm(ManifestReader.Head head) throws IOException; }
+    interface Expected { void confirm(ManifestReader.Head head) throws IOException; }
 
-    private Ready ready(Offer.Received got, Expected expected) throws IOException {
+    Ready ready(Offer.Received got, Expected expected) throws IOException {
         Bundle bundle = got.bundle();
         ManifestReader reader = new ManifestReader(port.schema());
         Object json = StrictJson.parse(bundle.manifest());
@@ -552,7 +552,7 @@ public final class Extensions {
         return new Ready(new Dependencies.Candidate(m, got.origin()), bundle, got.digest());
     }
 
-    private Consent.Item item(Ready r, Map<String, Records.Entry> installed) {
+    Consent.Item item(Ready r, Map<String, Records.Entry> installed) {
         Records.Entry old = installed.get(r.candidate.id());
         return new Consent.Item(r.candidate.manifest(), r.candidate.origin(), old == null ? null : old.version(), port.device().debug());
     }
@@ -628,7 +628,7 @@ public final class Extensions {
     private Stream<String> again(Ready r, Ready root) { return r == root && work == Work.AGAIN ? Stream.of("--again") : Stream.empty(); }
 
     /** 사람이 허용했다: 여기서만 게스트를 바꾼다. all 은 의존이 먼저다. old 는 고른 확장의 하기 전 기록, 새로 깔면 null. auto 면 root 도 의존으로 따라왔던 것이다 */
-    private Result allowed(Ready root, List<Ready> all, Records.Entry old, boolean auto) throws IOException, InterruptedException {
+    Result allowed(Ready root, List<Ready> all, Records.Entry old, boolean auto) throws IOException, InterruptedException {
         String id = root.candidate.id();
         Map<String, File> assets = assets(all);
         if (bare()) return shelve(root, all, assets);
@@ -671,7 +671,7 @@ public final class Extensions {
     }
 
     /** 자산을 받지 못했다: 아직 아무것도 바꾸지 않았다 */
-    private static final class NotReceived extends IOException {
+    static final class NotReceived extends IOException {
         NotReceived(IOException e) { super(null, e); }   // 글은 까닭의 것
     }
 
@@ -1049,7 +1049,7 @@ public final class Extensions {
         return port.device().ubuntu() != Fit.Ubuntu.NONE && !Records.settled(port.guestRoot()) && records.values().stream().noneMatch(this::placed);
     }
 
-    private boolean placed(Records.Entry e) { return new File(port.guestRoot(), e.dir()).isDirectory(); }
+    boolean placed(Records.Entry e) { return new File(port.guestRoot(), e.dir()).isDirectory(); }
 
     /** 우분투가 바뀌었는데 아직 장부에 옮기지 않았다 */
     private boolean unsettled() {
@@ -1110,7 +1110,7 @@ public final class Extensions {
      */
     public Result again() {
         if (!unsettled() && phone.read().values().stream().noneMatch(PhoneRecords.Entry::due) || busy() || port.otherWork() != null) return null;
-        return one(Work.BACK, null, () -> new Back().run());
+        return one(Work.BACK, null, () -> new ExtensionsBack(this).run());
     }
 
     public void againAndTell() {
@@ -1118,175 +1118,6 @@ public final class Extensions {
         if (r == null) return;
         Log.i(TAG, "우분투가 바뀐 뒤: " + r);
         notices.post(PocketopRequest.act("ext-back", r.title, String.join("\n", r.lines), Texts.get(R.string.page_ok)), a -> { });
-    }
-
-    /** {@link #again} 한 번 */
-    private final class Back {
-        private final Map<String, Records.Entry> records = Records.read(port.guestHome());
-        private final Map<String, PhoneRecords.Entry> due = phone.read();
-        private final Map<String, Ready> ready = new TreeMap<>();
-        /** 데스크탑을 기다리는 것 · 다시 깔 수 없는 것 */
-        private final Set<String> waiting = new HashSet<>(), bad = new HashSet<>();
-        private final List<String> lines = new ArrayList<>(before);
-        /** 공식 목록이 내려서 뺀 것: 확인창에 보일 줄 */
-        private final List<String> left = new ArrayList<>();
-        /** 다시 깔기를 허용받았다 */
-        private boolean allowed;
-
-        Result run() throws IOException, InterruptedException {
-            due.values().removeIf(e -> !e.due());
-            Fit.Ubuntu have = port.device().ubuntu();
-            if (have == Fit.Ubuntu.NONE) return null;
-            before = List.of();   // lines 에 옮겼다
-            for (PhoneRecords.Entry e : due.values()) {
-                if (e.ubuntu().equals("desktop") && have != Fit.Ubuntu.DESKTOP) waiting.add(e.id());
-                else try { ready.put(e.id(), open(e)); } catch (BadManifestException x) {
-                    Log.w(TAG, e.id() + " 의 남겨 둔 묶음이 규격에 맞지 않음", x);
-                    bad(e.id(), Fit.BROKEN.get());
-                } catch (IOException x) { bad(e.id(), FailureText.text(x)); }
-            }
-            leaveWithdrawn();
-            List<Ready> order = checked();
-            if (order == null) return refused(Texts.get(R.string.ext_why_lost));
-            if (order.isEmpty()) return bad.isEmpty() && lines.isEmpty() ? null : result(0);
-            List<String> ids = order.stream().map(r -> r.candidate.id()).collect(Collectors.toList());
-            Log.i(TAG, "우분투가 바뀌어 다시 깔지 물음: " + ids);
-            Outcome answer = ask(Consent.again(order.stream().map(r -> item(r, Map.of())).collect(Collectors.toList()), left)).outcome();
-            Log.i(TAG, "다시 깔기 → " + answer);
-            if (answer == Outcome.DENIED) for (String id : ids) phone.settled(List.of(id), !here(id));   // 가져온 우분투에 멀쩡히 있는 것은 고장이 아니다
-            if (answer != Outcome.ALLOWED) return bad.isEmpty() && lines.isEmpty() ? null : result(0);
-            allowed = true;
-            port.catalog(true);   // 답을 기다린 것이 몇 분일 수 있다
-            return install(order);
-        }
-
-        /** 공식 목록이 내린 것을 뺀다. 망이 없으면 마지막으로 받은 목록으로 보고, 그것도 없으면 아무것도 빼지 않는다 */
-        private void leaveWithdrawn() throws IOException {
-            if (ready.isEmpty()) return;   // 물을 것이 없으면 망을 쓰지 않는다: 화면이 보일 때마다 온다
-            Catalog.View list = port.catalog(true);
-            for (Ready r : List.copyOf(ready.values())) {
-                String id = r.candidate.id(), why = withdrawn(list, due.get(id));
-                if (why == null) continue;
-                left.add(Texts.get(R.string.ext_back_withdrawn, Consent.name(r.candidate.manifest()), why.replace('\n', ' ')));
-                bad(id, Texts.get(R.string.market_gone, why));
-            }
-        }
-
-        private Result install(List<Ready> order) throws IOException, InterruptedException {
-            int done = 0;
-            for (Ready r : order) {
-                String id = r.candidate.id(), withdrawn = withdrawn(port.catalog(false), due.get(id)), missing = missing(r);
-                if (withdrawn != null) {
-                    bad(id, Texts.get(R.string.market_gone, withdrawn));
-                    continue;
-                }
-                if (missing != null) {
-                    bad(id, Texts.get(R.string.ext_back_needs, missing));
-                    continue;
-                }
-                Records.Entry old = records.get(id);
-                work = old == null ? Work.INSTALL : Work.AGAIN;
-                Result one;
-                try {
-                    one = allowed(r, List.of(r), old, due.get(id).auto());
-                } catch (InterruptedException e) {   // 사람이 그만뒀다: 남은 것은 다시 묻지 않는다
-                    bad(id, Texts.get(R.string.ext_why_cancelled));
-                    continue;
-                } catch (NotReceived e) {   // 바꾼 것이 없다. 나머지는 깐다
-                    Log.w(TAG, id + " 의 자산을 받지 못함", e);
-                    bad(id, FailureText.text(e));
-                    continue;
-                }
-                if (one.done) done++;
-                else bad(id, one.title);
-                lines.addAll(one.lines);
-            }
-            return result(done);
-        }
-
-        private Result result(int done) {
-            return bad.isEmpty() ? new Result(true, Texts.get(R.string.ext_back_done, done), lines) : new Result(false, Texts.get(R.string.ext_back_failed, bad.size()), lines);
-        }
-
-        /** 남겨 둔 묶음을 연다. 없거나 그 묶음이 아니면 다시 받아야 하는 것이다 */
-        private Ready open(PhoneRecords.Entry e) throws IOException {
-            File dir = phone.bundle(e.digest());
-            if (e.digest().isEmpty() || !dir.isDirectory()) throw new ShownFailure(Texts.get(R.string.ext_back_no_bundle));
-            return ready(Offer.kept(Bundle.kept(dir), e), head -> {
-                if (!head.id().equals(e.id()) || !head.version().equals(e.version())) throw new ShownFailure(Texts.get(R.string.ext_back_no_bundle));
-            });
-        }
-
-        /** 다시 깔지 못한다. 가져온 우분투에 멀쩡히 있는 것은 고장이 아니라 그대로 쓰고, 허용받기 전이면 알릴 것도 없다 */
-        private void bad(String id, String why) throws IOException {
-            boolean here = here(id);
-            ready.remove(id);
-            phone.settled(List.of(id), !here);
-            if (here && !allowed) {
-                Log.i(TAG, id + " 은(는) 다시 깔 수 없지만 멀쩡해 그대로 씀: " + why);
-                return;
-            }
-            bad.add(id);
-            lines.add(id + ": " + why);
-        }
-
-        /** 게스트에 제대로 있다. 깔다가 실패하면 바뀌므로 지금의 기록을 본다 */
-        private boolean here(String id) {
-            Records.Entry e = Records.read(port.guestHome()).get(id);
-            return e != null && e.installed() && placed(e);
-        }
-
-        /** 꼭 있어야 하는데 없는 의존의 id. 없으면 null */
-        private String missing(Ready r) {
-            for (Depend d : Depend.of(r.candidate.manifest())) if (!d.optional() && !ready.containsKey(d.id()) && !here(d.id())) return d.id();
-            return null;
-        }
-
-        /** 깔 차례로, 엔진도 된다고 한 것만. 안 되는 것은 {@link #bad} 로 뺀다. 엔진이 답 없이 꺼졌으면 null */
-        private List<Ready> checked() throws IOException, InterruptedException {
-            port.writeOwnedFiles();
-            while (true) {
-                List<Ready> order = order();
-                if (order.isEmpty()) return order;
-                List<String> args = new ArrayList<>(List.of("check"));
-                for (Ready r : order) {
-                    args.add(r.bundle.dir.getPath());
-                    if (records.containsKey(r.candidate.id())) args.add("--again");
-                }
-                GuestEngine.Answer a = engine(args.toArray(new String[0]));
-                checkCancelled();
-                if (a.end() == GuestEngine.End.DONE) return order;
-                String ext = a.error() == null ? "" : a.error().optString("ext");
-                if (!ready.containsKey(ext)) {
-                    if (a.end() == GuestEngine.End.LOST || a.end() == GuestEngine.End.BUSY) return null;
-                    throw new ShownFailure(EngineText.reason(a.error()));
-                }
-                bad(ext, EngineText.reason(a.error()));
-            }
-        }
-
-        private List<Ready> order() throws IOException {
-            List<Ready> out = new ArrayList<>();
-            Set<String> seen = new HashSet<>();
-            for (String id : List.copyOf(ready.keySet())) visit(id, seen, out);
-            return out;
-        }
-
-        /** 의존이 먼저 (권하는 것도). 기다리는 것에 기대면 함께 기다린다 */
-        private void visit(String id, Set<String> seen, List<Ready> out) throws IOException {
-            Ready r = ready.get(id);
-            if (r == null || !seen.add(id)) return;
-            List<Depend> depends = Depend.of(r.candidate.manifest());
-            for (Depend d : depends) visit(d.id(), seen, out);
-            if (depends.stream().anyMatch(d -> !d.optional() && waiting.contains(d.id()))) {
-                waiting.add(id);
-                ready.remove(id);
-                return;
-            }
-            String missing = missing(r);
-            if (missing != null) bad(id, Texts.get(R.string.ext_back_needs, missing));
-            else out.add(r);
-        }
     }
 
     // ================= 테마 (규격 3.7) =================
