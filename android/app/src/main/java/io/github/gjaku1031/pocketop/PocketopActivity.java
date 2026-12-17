@@ -321,7 +321,7 @@ public class PocketopActivity extends Activity implements Session.Ui, MouseContr
         PocketopService.opened(this);
         WatchdogJob.schedule(this);   // 감시 작업: 이미 있으면 그대로 (#65)
         getSystemService(android.hardware.input.InputManager.class).registerInputDeviceListener(inputDevices, main);
-        keyboardLayouts = new KeyboardLayoutWatch(this, settings, gui::keyboardLayout);
+        keyboardLayouts = new KeyboardLayoutWatch(this, gui::keyboardLayout);
         keyboardLayouts.start();
         monitor.monitor().listen(monitorObserver);
         show.seen(monitor.monitor());
@@ -653,9 +653,7 @@ public class PocketopActivity extends Activity implements Session.Ui, MouseContr
         @Override public void look() { applyLook(true); }
         @Override public void hangulToggle() { applyHangulToggle(); }
         @Override public void pocketopLook() { dress(); }
-        @Override public void monitorNotices() { if (presentation != null) presentation.modal.settingChanged(); }
         @Override public void search() { readSearchKey(); }
-        @Override public void keyboardLayout() { keyboardLayouts.look(KeyboardLayoutWatch.Why.SETTING); }
         @Override public void language() {
             pocketop.relabel();
             phoneTerminal.relabel();

@@ -114,9 +114,6 @@ public class MonitorPresentation extends Presentation {
         // 모니터 모달: 모니터 앱의 화면과 안내 위, 커서 아래. 떠 있지 않으면 그리는 것이 없어 창의 투명 영역을 막지 않는다 (F-23)
         modal = new io.github.gjaku1031.pocketop.notice.MonitorModal(getContext(), io.github.gjaku1031.pocketop.notice.AndroidNotices.of(act),
                 new io.github.gjaku1031.pocketop.notice.MonitorModal.Host() {
-                    @Override public boolean enabled() {
-                        return "on".equals(act.settings.getString(io.github.gjaku1031.pocketop.settings.PocketopSettings.MONITOR_NOTICES));
-                    }
                     @Override public void shown(boolean up) {
                         act.capture.monitorModal(up);
                         sendScreen();   // 커서를 맡는 쪽이 바뀐다: 커서 레이어는 모니터 창 아래라 모달에 가린다

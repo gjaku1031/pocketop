@@ -39,8 +39,6 @@ class SettingEffectsTest {
         @Override public void hangulToggle() { did.add("화면:hangulToggle"); }
         @Override public void pocketopLook() { did.add("화면:pocketopLook"); }
         @Override public void language() { did.add("화면:language"); }
-        @Override public void monitorNotices() { did.add("화면:monitorNotices"); }
-        @Override public void keyboardLayout() { did.add("화면:keyboardLayout"); }
         @Override public void search() { did.add("화면:search"); }
     };
 
@@ -94,7 +92,7 @@ class SettingEffectsTest {
             @Override public void phoneTextSize() { } @Override public void spacing() { } @Override public void cursorScale() { }
             @Override public void mouseSpeed() { } @Override public void termFont() { }
             @Override public void look() { } @Override public void hangulToggle() { }
-            @Override public void pocketopLook() { } @Override public void language() { } @Override public void monitorNotices() { } @Override public void keyboardLayout() { } @Override public void search() { }
+            @Override public void pocketopLook() { } @Override public void language() { } @Override public void search() { }
         });
         e.changed(PocketopSettings.MOUSE_SPEED);
         assertEquals(List.of("화면:mouseSpeed"), did);

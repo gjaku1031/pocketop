@@ -570,7 +570,6 @@
     <string name="setting_auto_start">Start automatically</string>
     <string name="setting_keep_awake">Keep the session when the screen is off</string>
     <string name="setting_pacesetter">Make the monitor the reference display (wireless debugging)</string>
-    <string name="setting_monitor_notices">Show notifications on the monitor too</string>
     <string name="setting_monitor_hz">Monitor refresh rate (other than 60 needs wireless debugging; from the next connection)</string>
     <string name="setting_hz_60">60Hz (race off)</string>
     <string name="setting_camera">Webcam camera (changes right away; other lenses and USB on the phone tile)</string>
@@ -1015,7 +1014,6 @@
     <string name="settings_pacesetter_again">Set reference display again</string>
     <string name="settings_auto_start_sub">Starts after a phone restart or update. When off, only after you open it</string>
     <string name="settings_keep_awake_sub">When off, terminal work may slow down or stop while the screen is off. Uses less battery</string>
-    <string name="settings_monitor_notices_sub">Requests in the middle of the monitor, brief notices in a corner. Allow still happens on the phone</string>
     <string name="settings_permissions">Check permissions</string>
     <string name="settings_permissions_ok">All allowed</string>
     <string name="settings_permissions_missing">Not allowed: %1$s</string>
@@ -1334,15 +1332,10 @@
     <string name="settings_ubuntu_later">When quitting</string>
 
     <!-- 키보드 배열 (input/KeyboardLayout, #30) -->
-    <string name="setting_keyboard_layout">Keyboard layout</string>
-    <string name="settings_keyboard_layout_following">Following Android · %1$s</string>
-    <string name="settings_keyboard_layout_sub">Keyboard layout on the Ubuntu desktop. Follows Android’s physical keyboard layout; a choice here comes first</string>
-    <string name="settings_keyboard_layout_sub_manual">Keyboard layout on the Ubuntu desktop. This phone can’t read it from Android (needs Android 13), so pick it here unless it’s US or Korean</string>
     <string name="setting_shell_input">Stay on the monitor when another app is open</string>
     <string name="settings_shell_input_sub">Keyboard and mouse keep working on the monitor while another app is open. Ctrl+Alt+Shift+K sends the keyboard to the phone</string>
     <string name="settings_shell_input_unable">Not available now: %1$s</string>
     <string name="shell_input_not_started">the input program didn’t start — turn this off and on</string>
-    <string name="keyboard_layout_auto">Follow Android</string>
     <string name="keyboard_layout_us">English (US) · Korean</string>
     <string name="keyboard_layout_us_intl">English (US, international)</string>
     <string name="keyboard_layout_gb">English (UK)</string>

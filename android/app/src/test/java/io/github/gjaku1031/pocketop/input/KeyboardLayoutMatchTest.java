@@ -104,11 +104,9 @@ class KeyboardLayoutMatchTest {
         assertEquals(NONE, KeyLocations.glyph(0x1F600));
     }
 
-    @Test void 고른_값이_읽은_것보다_먼저고_둘_다_없으면_미국이다() {
-        assertEquals(KeyboardLayout.FR, KeyboardLayout.effective("fr", KeyboardLayout.DE));
-        assertEquals(KeyboardLayout.DE, KeyboardLayout.effective(KeyboardLayout.AUTO, KeyboardLayout.DE));
-        assertEquals(KeyboardLayout.US, KeyboardLayout.effective(KeyboardLayout.AUTO, null));
-        assertEquals(KeyboardLayout.US, KeyboardLayout.effective("없는 값", null));
+    @Test void 읽은_배열을_쓰고_없으면_미국이다() {
+        assertEquals(KeyboardLayout.DE, KeyboardLayout.effective(KeyboardLayout.DE));
+        assertEquals(KeyboardLayout.US, KeyboardLayout.effective(null));
         assertEquals("ch:fr", KeyboardLayout.CH_FR.xkb());
         assertEquals("de", KeyboardLayout.DE.xkb());
     }

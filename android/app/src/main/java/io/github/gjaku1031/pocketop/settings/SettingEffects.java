@@ -49,10 +49,6 @@ public final class SettingEffects {
         /** 폰 화면의 색·글꼴·배경 그림 */
         void pocketopLook();
         void language();
-        /** 모니터에서도 알림 받기 (#19): 끄면 떠 있는 모니터 모달과 구석 알림을 닫고, 켜면 기다리는 요청을 띄운다 */
-        void monitorNotices();
-        /** 키보드 배열 (#30): 다시 정해 게스트 데스크탑에 알린다. 화면이 없으면 데스크탑도 없어 다음에 뜰 때 읽는다 */
-        void keyboardLayout();
         /** 검색창 (#160): 여는 키를 다시 읽는다. 쓰지 않게 되었으면 열린 것을 닫는다 */
         void search();
     }
@@ -86,8 +82,6 @@ public final class SettingEffects {
         row(PocketopSettings.KEEP_AWAKE,          Apps::keepAwake,       null);
         row(PocketopSettings.PACESETTER,          Apps::pacesetter,      null);
         row(PocketopSettings.MONITOR_HZ,          Apps::monitorHz,       null);
-        row(PocketopSettings.MONITOR_NOTICES,     null,                  Screen::monitorNotices);
-        row(PocketopSettings.KEYBOARD_LAYOUT,     null,                  Screen::keyboardLayout);
         row(PocketopSettings.MIC_DEVICE,          Apps::mic,             null);
         row(PocketopSettings.CAMERA_FACING,       Apps::camera,          null);
         row(PocketopSettings.CAMERA_ORIENTATION,  Apps::camera,          null);

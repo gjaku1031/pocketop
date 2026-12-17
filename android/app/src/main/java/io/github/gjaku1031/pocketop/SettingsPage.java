@@ -2,7 +2,6 @@ package io.github.gjaku1031.pocketop;
 
 import io.github.gjaku1031.pocketop.extension.ExtensionSettings;
 import io.github.gjaku1031.pocketop.extension.MutedTargets;
-import io.github.gjaku1031.pocketop.input.KeyboardLayout;
 import io.github.gjaku1031.pocketop.pacesetter.MonitorPacesetter.Pairing;
 import io.github.gjaku1031.pocketop.pacesetter.PacesetterStatus;
 import io.github.gjaku1031.pocketop.settings.PocketopSettings;
@@ -44,23 +43,22 @@ final class SettingsPage {
      * @param update   업데이트 상태 한 줄
      * @param connection 저장된 설정이 아니라 폰에서 읽는 것
      * @param ubuntu   우분투 묶음의 값
-     * @param keyboard 바깥 키보드에서 읽은 것
      * @param token    업데이트 토큰
      * @param theme    지금 테마의 이름
      * @param monitor  모니터 요약. 폰 화면 상태 모으기가 끼운다 ({@link #monitor(MonitorSummary)})
      * @param extensions 앱의 배경 사진과 확장이 더한 항목. 위와 같이 끼운다 ({@link #extensions(List)})
      */
     record Values(Map<String, ?> stored, List<TermTheme> themes, boolean devBuild, boolean skip, String version, String update, Connection connection,
-            SettingsUbuntu.Ubuntu ubuntu, Keyboard keyboard, Token token, String theme, MonitorSummary monitor, List<ExtensionSettings.Shown> extensions) {
-        static final Values NONE = new Values(Map.of(), List.of(), false, false, "", "", Connection.NONE, SettingsUbuntu.Ubuntu.NONE, Keyboard.NONE, Token.NONE, "");
+            SettingsUbuntu.Ubuntu ubuntu, Token token, String theme, MonitorSummary monitor, List<ExtensionSettings.Shown> extensions) {
+        static final Values NONE = new Values(Map.of(), List.of(), false, false, "", "", Connection.NONE, SettingsUbuntu.Ubuntu.NONE, Token.NONE, "");
 
         Values(Map<String, ?> stored, List<TermTheme> themes, boolean devBuild, boolean skip, String version, String update, Connection connection,
-                SettingsUbuntu.Ubuntu ubuntu, Keyboard keyboard, Token token, String theme) {
-            this(stored, themes, devBuild, skip, version, update, connection, ubuntu, keyboard, token, theme, MonitorSummary.NONE, List.of());
+                SettingsUbuntu.Ubuntu ubuntu, Token token, String theme) {
+            this(stored, themes, devBuild, skip, version, update, connection, ubuntu, token, theme, MonitorSummary.NONE, List.of());
         }
 
-        Values monitor(MonitorSummary m) { return new Values(stored, themes, devBuild, skip, version, update, connection, ubuntu, keyboard, token, theme, m, extensions); }
-        Values extensions(List<ExtensionSettings.Shown> e) { return new Values(stored, themes, devBuild, skip, version, update, connection, ubuntu, keyboard, token, theme, monitor, e); }
+        Values monitor(MonitorSummary m) { return new Values(stored, themes, devBuild, skip, version, update, connection, ubuntu, token, theme, m, extensions); }
+        Values extensions(List<ExtensionSettings.Shown> e) { return new Values(stored, themes, devBuild, skip, version, update, connection, ubuntu, token, theme, monitor, e); }
 
         boolean developer() { return Boolean.TRUE.equals(stored.get(PocketopSettings.DEVELOPER)); }
         boolean serverAgents() { return developer() && Boolean.TRUE.equals(stored.get(PocketopSettings.SERVER_AGENTS)); }
@@ -86,15 +84,6 @@ final class SettingsPage {
         Connection(boolean wireless, Pairing pairing, List<String> missing, PacesetterStatus pacesetter) { this(wireless, pairing, missing, pacesetter, null); }
 
         static final Connection NONE = new Connection(false, Pairing.NONE, List.of(), PacesetterStatus.OFF);
-    }
-
-    /**
-     * 키보드 배열 줄이 읽는 것 (#30).
-     * @param readable 이 폰이 안드로이드의 물리 키보드 배열을 읽을 수 있다 (능력표의 키보드 배열 칸)
-     * @param detected 읽어서 알아낸 배열. 바깥 키보드가 없거나 알아내지 못했으면 null
-     */
-    record Keyboard(boolean readable, KeyboardLayout detected) {
-        static final Keyboard NONE = new Keyboard(false, null);
     }
 
     enum Kind { /** 홈과 같은 타일: 누르면 바로 뒤집는다 (결정 66) */ TILE, /** 누르면 고를 것이 뜬다 */ PICK, /** － 와 ＋ */ STEP, /** 켬·끔 */ SWITCH, /** 바로 한다 */ RUN, /** 다른 페이지로 */ OPEN, /** 보기만 */ INFO, /** 보기만, 값이 문제를 알린다 */ PROBLEM, /** 묶음을 설명하는 글 한 줄 (label) */ NOTE,
@@ -145,7 +134,6 @@ final class SettingsPage {
                 out.add(pick(PocketopSettings.CURSOR_BLINK, Texts.get(R.string.settings_cursor_blink), null, v));
                 break;
             case INPUT:
-                out.add(keyboardLayout(v));
                 out.add(pick(PocketopSettings.HANGUL_TOGGLE, null, v));
                 for (String key : List.of(PocketopSettings.MOUSE_SPEED, PocketopSettings.CURSOR_SCALE)) out.add(steps(key, slider(key).label(), v));
                 out.add(shellInput(v));
@@ -196,8 +184,6 @@ final class SettingsPage {
             out.add(new Row(PACER_AGAIN, Kind.RUN, Texts.get(R.string.settings_pacesetter_again), c.pacesetter.sub(), c.pacesetter.message(), false));
         else if (!use || pacer.on)
             out.add(new Row(PACER_STATE, Kind.INFO, Texts.get(R.string.monitor_pacesetter), c.pacesetter.sub(), c.pacesetter.message(), false));
-        Row notices = toggle(PocketopSettings.MONITOR_NOTICES, v);
-        out.add(new Row(notices.id, notices.kind, notices.label, null, Texts.get(R.string.settings_monitor_notices_sub), notices.on));
     }
 
     /** 쓸 수 없어도 켜고 끌 수 있다: 까닭이 풀리면 저절로 된다 */
@@ -254,17 +240,6 @@ final class SettingsPage {
     static MutedTargets.Target mutedTarget(Row r) {
         String[] id = r.id.split("\n", 3);
         return new MutedTargets.Target(id[1], id[2]);
-    }
-
-    /** 따름이면 지금 무엇으로 정해졌는지까지 보인다: 고르지 않아도 맞는지 알 수 있게 */
-    private static Row keyboardLayout(Values v) {
-        Row r = pick(PocketopSettings.KEYBOARD_LAYOUT, null, v);
-        Object stored = v.stored.get(PocketopSettings.KEYBOARD_LAYOUT);
-        boolean follows = KeyboardLayout.of(stored == null ? null : String.valueOf(stored)) == null;
-        String now = Texts.get(KeyboardLayout.effective(KeyboardLayout.AUTO, v.keyboard.detected).label);
-        String value = !follows ? r.value : v.keyboard.readable ? Texts.get(R.string.settings_keyboard_layout_following, now) : now;
-        return new Row(r.id, r.kind, r.label, value,
-                Texts.get(v.keyboard.readable ? R.string.settings_keyboard_layout_sub : R.string.settings_keyboard_layout_sub_manual), false);
     }
 
     /** 확인이 토큰 때문에 안 되면 그 까닭이 먼저다: 넣은 토큰이 틀렸는지 여기서 안다 */
@@ -357,7 +332,7 @@ final class SettingsPage {
             case FONT_FILE: case THEME_FILE: return new Press(Press.What.FILE, r.id, Map.of());
             case TOKEN: return r.kind == Kind.PICK ? Press.of(Press.What.OPTIONS) : Press.command(TOKEN_SET, Map.of());
             case PACER_AGAIN: return Press.command(PACER_COMMAND, Map.of());
-            case PocketopSettings.WIRELESS_USE: case PocketopSettings.AUTO_START: case PocketopSettings.MONITOR_NOTICES: case PocketopSettings.PACESETTER: case PocketopSettings.KEEP_AWAKE: case PocketopSettings.EXTENSION_ASKS: case PocketopSettings.SHELL_INPUT: return Press.command(SET, set(r.id, r.on ? "off" : "on"));
+            case PocketopSettings.WIRELESS_USE: case PocketopSettings.AUTO_START: case PocketopSettings.PACESETTER: case PocketopSettings.KEEP_AWAKE: case PocketopSettings.EXTENSION_ASKS: case PocketopSettings.SHELL_INPUT: return Press.command(SET, set(r.id, r.on ? "off" : "on"));
             case PocketopSettings.EXTENSIONS_BLOCKED: case PocketopSettings.EXTENSIONS_MUTED: return Press.of(Press.What.UNBLOCK);
             case PAIR: return Press.command(PAIR_COMMAND, Map.of());
             case WIRELESS: return Press.of(Press.What.WIRELESS);
