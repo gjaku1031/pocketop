@@ -324,7 +324,8 @@
 - 원인 (SELinux 정책과 위 기록으로 확인, 폰에서 시스템 콜을 찍어 보지는 않음): 앱은 `targetSdk 28` 이라 SELinux 의 `untrusted_app_27` 이다. 안드로이드 13 부터 그 도메인에서 `NETLINK_ROUTE` 소켓의 `bind` 와 `RTM_GETLINK`(`nlmsg_readpriv`)가 빠졌다 (12 까지는 있었다, b/141455849). glibc 의 `if_nameindex`·`getifaddrs` 는 bind 한 뒤 `RTM_GETLINK` 를 보내므로 bind 에서 EACCES 로 끝난다. Wine 의 nsiproxy 는 `if_nameindex` 로 장치 표를 만들어 `GetAdaptersInfo` 가 빈 목록이다.
   같은 까닭으로 `SIOCGIFHWADDR` ioctl(앱에 열린 ioctl 목록 `unpriv_sock_ioctls` 에 없다), `/proc/net/*`(F-08), `/sys/class/net/*/` 의 파일도 앱은 못 읽는다.
 - 대처: 진짜 함수가 EACCES·EPERM 일 때만 훅이 bionic 처럼 bind 없이 `RTM_GETADDR` 를 보내 주소를 받고(이것은 앱도 된다), 이름과 플래그는 `SIOCGIFNAME`·`SIOCGIFFLAGS` 로 채운다. netlink 가 아예 안 되면 `SIOCGIFCONF` 로 IPv4 만. `SIOCGIFHWADDR` 가 막히면 장치의 종류만 답한다: 루프백, 또는 0 주소의 이더넷(브로드캐스트 장치). 그래야 Wine 이 lo 를 어댑터 목록에서 뺀다 (`tools/hook-build/pocketop/ifaddrs.c`).
-- 남은 것: 주소가 없는 장치, `AF_PACKET` 항목(MAC·통계), MAC 주소, 기본 게이트웨이(`/proc/net/route`), 장치가 바뀌었다는 알림(Wine 의 `poll_events`)은 여전히 없다. 프로그램이 직접 여는 netlink(Chrome·Firefox 의 망 상태 감시)는 훅이 거치지 않는다.
+- 기본 게이트웨이(0.5.5): 앱이 `/proc/net/route` 를 못 읽으면(EACCES) 훅이 netlink 경로 표로 같은 꼴의 파일을 만들어 준다. main 표에 더해, Android 가 망마다 따로 둔 표의 게이트웨이 있는 기본 경로도 넣는다. 카카오톡이 10초마다 `GetAdaptersInfo` 를 부르며 게이트웨이를 찾던 것(로그인이 느림) 때문이며, 폰에서 확인은 아직이다.
+- 남은 것: 주소가 없는 장치, `AF_PACKET` 항목(MAC·통계), MAC 주소, 장치가 바뀌었다는 알림(Wine 의 `poll_events`)은 여전히 없다. 프로그램이 직접 여는 netlink(Chrome·Firefox 의 망 상태 감시)는 훅이 거치지 않는다.
 - 시험: `tools/hook-build/test/ifaddrs-test.sh` (seccomp 로 netlink 의 bind 와 `SIOCGIFHWADDR` 를 막고, 막지 않은 glibc 의 목록과 견준다).
 
 <a id="f-12"></a>
