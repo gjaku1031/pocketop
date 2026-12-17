@@ -3,7 +3,6 @@
 # pocketop-desktop 이 데스크탑을 띄울 때마다 부르지만, 모두 처음 한 번만 끄는 기본값이다: 그 뒤로는 사용자가 정한 대로 둔다 (#25, #144).
 # 한 번 했다는 표시는 ~/.config/pocketop/desktop-light-defaults.
 # 여러 번 돌려도 된다. usage: pocketop-desktop-light [홈 폴더]  (없으면 $HOME)
-# Chrome 메모리 절약은 정책 파일 /etc/opt/chrome/policies/managed/pocketop-memory.json (pocketop-chrome 이 Chrome 을 띄울 때 넣는다).
 # 소리(pulseaudio)·권한 창(polkit)·kwallet·전원(powerdevil)·단축키(kglobalacceld) 는 데스크탑이 쓰므로 건드리지 않는다.
 set -u
 home=${1:-$HOME}

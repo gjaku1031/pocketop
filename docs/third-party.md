@@ -126,7 +126,6 @@ Bannerlator 는 [The412Banner/Bannerlator](https://github.com/The412Banner/Banne
 | DD-Turnip v1.4.0 | Droid-Deck/Drivers | GPL-3.0 과 Mesa 의 MIT 등 (zip 안 `LICENSES/`, `NOTICE`) | 그대로 |
 | herdr | herdrdev/herdr 의 릴리스. 예전 판이 준비한 우분투는 앱이 최신 것을 받는다. 이것을 고정해 받던 확장 ssh 는 #216 에서 저장소를 떠났다 | Apache-2.0 | 그대로 |
 | Firefox 와 한국어 언어팩 | Mozilla 의 apt 저장소 (`pocketop-firefox-install`). 고치지 않은 공식 판 | MPL-2.0. 이름과 로고는 Mozilla 의 상표 | 그대로 |
-| Google Chrome | Google. 사용자가 약관에 동의해야 받는다 | 오픈소스 아님 | 그대로 (우리가 싣지 않음) |
 | Hangover 11.16 (확장 `wine`) | [AndreRH/hangover](https://github.com/AndreRH/hangover) 의 Release, sha256 고정 (`extensions/wine/install.sh`). 폰에서 디버그 정보와 개발 파일만 빼고 다시 묶어 깐다 | Wine·Hangover LGPL-2.1-or-later, FEX·Box64 MIT | 그대로 (우리가 싣지 않음) |
 | 카카오톡 PC 판 (확장 `kakaotalk`) | 카카오의 공식 주소. 늘 새 판이라 해시 대신 카카오의 서명을 확인한다 (`extensions/kakaotalk/bin/kakaotalk`). 사용자가 카카오의 설치 창에서 약관에 동의해야 깔린다 | 오픈소스 아님. 이름은 카카오의 상표 | 그대로 (우리가 싣지 않음) |
 

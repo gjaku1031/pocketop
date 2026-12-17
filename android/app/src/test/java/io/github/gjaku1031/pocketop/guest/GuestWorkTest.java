@@ -48,10 +48,10 @@ class GuestWorkTest {
     @Test void 일이_시작되고_끝나면_알린다() {
         List<String> told = new ArrayList<>();
         work.addObserver(() -> told.add(String.valueOf(work.now())));
-        work.take(io.github.gjaku1031.pocketop.R.string.chrome_install_title);
-        work.take(io.github.gjaku1031.pocketop.R.string.chrome_install_title);
+        work.take(io.github.gjaku1031.pocketop.R.string.ubuntu_refresh_title);
+        work.take(io.github.gjaku1031.pocketop.R.string.ubuntu_refresh_title);
         work.free();
-        assertEquals(List.of("Chrome 설치", "null"), told);
+        assertEquals(List.of("우분투 갱신", "null"), told);
     }
 
     @Test void 안_된_까닭은_끝을_알릴_때_읽히고_다음_일이_시작되면_없어진다() throws Exception {
