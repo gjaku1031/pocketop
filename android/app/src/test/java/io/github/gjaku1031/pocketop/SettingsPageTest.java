@@ -108,7 +108,7 @@ class SettingsPageTest {
     /** 설정 항목마다 사람이 바꿀 화면이 있어야 한다 (#31). 여기 적은 것은 다른 화면에 있다 */
     @Test void 설정_화면에_없는_항목은_까닭이_있다() {
         java.util.Set<String> elsewhere = java.util.Set.of(PocketopSettings.CAMERA_FACING, PocketopSettings.CAMERA_ORIENTATION, PocketopSettings.MIC_DEVICE);   // 데스크탑 페이지의 타일
-        Values v = values(Map.of(), false, false, new SettingsPage.Connection(true, Pairing.PAIRED, List.of(), PacesetterStatus.APPLIED)).monitor(dell(120, 120));
+        Values v = values(Map.of(), false, false, new SettingsPage.Connection(true, Pairing.PAIRED, PacesetterStatus.APPLIED)).monitor(dell(120, 120));
         for (PocketopSettings.Item i : PocketopSettings.ITEMS) assertEquals(!elsewhere.contains(i.key), row(i.key, v) != null, i.key);
     }
 
@@ -133,7 +133,7 @@ class SettingsPageTest {
         assertEquals(SettingsPage.Press.What.RATES, SettingsPage.press(r).what());
     }
 
-    private static final SettingsPage.Connection PAIRED = new SettingsPage.Connection(true, Pairing.PAIRED, List.of(), PacesetterStatus.APPLIED);
+    private static final SettingsPage.Connection PAIRED = new SettingsPage.Connection(true, Pairing.PAIRED, PacesetterStatus.APPLIED);
 
     private static List<String> monitorRows(Values v) { return SettingsPage.rows(Group.MONITOR, v).stream().map(Row::id).toList(); }
 
@@ -166,10 +166,10 @@ class SettingsPageTest {
     }
 
     @Test void 기준_화면의_지금은_켜고_끄는_줄이_없거나_다시_걸_수_없어도_보인다() {
-        Values notUsed = values(Map.of(PocketopSettings.WIRELESS_USE, "off"), false, false, new SettingsPage.Connection(false, Pairing.PAIRED, List.of(), PacesetterStatus.NOT_USED));
+        Values notUsed = values(Map.of(PocketopSettings.WIRELESS_USE, "off"), false, false, new SettingsPage.Connection(false, Pairing.PAIRED, PacesetterStatus.NOT_USED));
         assertEquals(List.of("cable_help", "monitor_name", "pacesetter_state"), monitorRows(notUsed));
         assertTrue(row("pacesetter_state", notUsed).sub().contains("무선 디버깅 사용"), "무엇을 하면 되는지");
-        Values notPaired = values(Map.of(), false, false, new SettingsPage.Connection(true, Pairing.NONE, List.of(), PacesetterStatus.NOT_PAIRED));
+        Values notPaired = values(Map.of(), false, false, new SettingsPage.Connection(true, Pairing.NONE, PacesetterStatus.NOT_PAIRED));
         assertEquals(List.of("cable_help", "monitor_name", PocketopSettings.PACESETTER, "pacesetter_state"), monitorRows(notPaired));
         Values off = values(Map.of(PocketopSettings.PACESETTER, "off"), false, false, PAIRED);
         assertEquals(List.of("cable_help", "monitor_name", PocketopSettings.PACESETTER), monitorRows(off), "끈 것은 스위치가 말한다");
@@ -212,7 +212,7 @@ class SettingsPageTest {
 
     private static Row shellInput(Map<String, ?> stored, SettingsUbuntu.Ubuntu u, boolean wireless, Pairing p, String failure) {
         return row("shellInput", new Values(stored, TermTheme.BUILT_IN, false, false, "0.1", "",
-                new SettingsPage.Connection(wireless, p, List.of(), PacesetterStatus.APPLIED, failure), u, SettingsPage.Token.NONE, "Mac light"));
+                new SettingsPage.Connection(wireless, p, PacesetterStatus.APPLIED, failure), u, SettingsPage.Token.NONE, "Mac light"));
     }
 
     @Test void 다른_앱을_열어도_모니터로는_처음에_꺼져_있고_누르면_뒤집는다() {
@@ -251,18 +251,16 @@ class SettingsPageTest {
     }
 
     @Test void 무선_디버깅을_끄면_페어링_줄이_없고_따로_된_타일도_없다() {
-        Values off = values(Map.of(PocketopSettings.WIRELESS_USE, "off"), false, false, new SettingsPage.Connection(true, Pairing.PAIRED, List.of(), PacesetterStatus.APPLIED));
+        Values off = values(Map.of(PocketopSettings.WIRELESS_USE, "off"), false, false, new SettingsPage.Connection(true, Pairing.PAIRED, PacesetterStatus.APPLIED));
         assertEquals(null, row("pair", off));
         assertEquals(null, row("wireless", off), "스위치 하나가 폰의 무선 디버깅도 켜고 끈다 (0.5.5)");
         assertFalse(row(PocketopSettings.WIRELESS_USE, off).on());
     }
 
-    @Test void 페어링과_권한은_지금_상태를_보인다() {
-        Values v = values(Map.of(), false, false, new SettingsPage.Connection(false, Pairing.LOST, List.of("알림", "앱 설치"), PacesetterStatus.NOT_PAIRED));
+    @Test void 페어링은_지금_상태를_보인다() {
+        Values v = values(Map.of(), false, false, new SettingsPage.Connection(false, Pairing.LOST, PacesetterStatus.NOT_PAIRED));
         assertEquals("페어링 해제됨 — 다시 페어링 필요", row("pair", v).value());
         assertEquals("pacesetter_pair", SettingsPage.press(row("pair", v)).command());
-        assertEquals("허용하지 않은 것: 알림, 앱 설치", row("permissions", v).value());
-        assertEquals("모두 허용됨", row("permissions", values(Map.of(), false, false)).value());
     }
 
     private static Values token(SettingsPage.Token t) {
@@ -302,7 +300,7 @@ class SettingsPageTest {
     }
 
     @Test void 기준_화면은_페어링했고_켜_두었을_때만_다시_걸_수_있다() {
-        SettingsPage.Connection paired = new SettingsPage.Connection(true, Pairing.PAIRED, List.of(), PacesetterStatus.FAILED);
+        SettingsPage.Connection paired = new SettingsPage.Connection(true, Pairing.PAIRED, PacesetterStatus.FAILED);
         Values v = values(Map.of(), false, false, paired);
         assertEquals(SettingsPage.set(PocketopSettings.PACESETTER, "off"), SettingsPage.press(row(PocketopSettings.PACESETTER, v)).args());
         assertEquals("실패", row("pacesetter_again", v).value());

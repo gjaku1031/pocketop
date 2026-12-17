@@ -1014,9 +1014,6 @@
     <string name="settings_pacesetter_again">Set reference display again</string>
     <string name="settings_auto_start_sub">Starts after a phone restart or update. When off, only after you open it</string>
     <string name="settings_keep_awake_sub">When off, terminal work may slow down or stop while the screen is off. Uses less battery</string>
-    <string name="settings_permissions">Check permissions</string>
-    <string name="settings_permissions_ok">All allowed</string>
-    <string name="settings_permissions_missing">Not allowed: %1$s</string>
     <string name="settings_change">Change ▾</string>
     <string name="settings_view_list">View list</string>
     <string name="settings_on">On</string>

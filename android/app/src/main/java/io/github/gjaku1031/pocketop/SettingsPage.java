@@ -76,13 +76,12 @@ final class SettingsPage {
     /**
      * 연결과 권한 묶음이 읽는 것 (#18).
      * @param wireless  폰의 무선 디버깅이 켜져 있다 (Pocketop 이 쓰기로 했는지와 따로)
-     * @param missing   아직 허용하지 않은 권한의 이름
      * @param inputFailure 켜 둔 '다른 앱을 열어도 모니터로' 가 되지 않는 까닭 ({@code shellinput.ShellInput#failure}). 없으면 null
      */
-    record Connection(boolean wireless, Pairing pairing, List<String> missing, PacesetterStatus pacesetter, String inputFailure) {
-        Connection(boolean wireless, Pairing pairing, List<String> missing, PacesetterStatus pacesetter) { this(wireless, pairing, missing, pacesetter, null); }
+    record Connection(boolean wireless, Pairing pairing, PacesetterStatus pacesetter, String inputFailure) {
+        Connection(boolean wireless, Pairing pairing, PacesetterStatus pacesetter) { this(wireless, pairing, pacesetter, null); }
 
-        static final Connection NONE = new Connection(false, Pairing.NONE, List.of(), PacesetterStatus.OFF);
+        static final Connection NONE = new Connection(false, Pairing.NONE, PacesetterStatus.OFF);
     }
 
     enum Kind { /** 홈과 같은 타일: 누르면 바로 뒤집는다 (결정 66) */ TILE, /** 누르면 고를 것이 뜬다 */ PICK, /** － 와 ＋ */ STEP, /** 켬·끔 */ SWITCH, /** 바로 한다 */ RUN, /** 다른 페이지로 */ OPEN, /** 보기만 */ INFO, /** 보기만, 값이 문제를 알린다 */ PROBLEM, /** 묶음을 설명하는 글 한 줄 (label) */ NOTE,
@@ -97,7 +96,7 @@ final class SettingsPage {
     /** 크래시 자동 보고가 무엇을 보내는지. 바로 아래가 켜는 스위치다 */
     static final String CRASH_NOTE = "crash_note";
     private static final String VERSION = "version", EXPORT = "export", LICENSES = "licenses", REPORT = "report", CRASHES = "crashes", UPDATE = "update", SKIP = "skip",
-            PAIR = "pair", PERMISSIONS = "permissions", GUIDE = "guide", TOKEN = "token", PACER_AGAIN = "pacesetter_again",
+            PAIR = "pair", GUIDE = "guide", TOKEN = "token", PACER_AGAIN = "pacesetter_again",
             PACER_STATE = "pacesetter_state", TERMINAL_NOTE = "terminal_note", MONITOR_STATE = "monitor_state", CABLE_HELP = "cable_help", MONITOR_NAME = "monitor_name", MONITOR_RESOLUTION = "monitor_resolution",
             /** 파일을 골라 부르는 줄: 줄의 이름이 곧 명령이다 */
             FONT_FILE = "font_import", THEME_FILE = "theme_import";
@@ -218,8 +217,6 @@ final class SettingsPage {
         Object targets = v.stored.get(PocketopSettings.EXTENSION_TARGETS_MUTED);
         for (MutedTargets.Target t : MutedTargets.read(targets == null ? "" : String.valueOf(targets)).all())
             out.add(new Row(PocketopSettings.EXTENSION_TARGETS_MUTED + "\n" + t.ext() + "\n" + t.target(), Kind.RUN, Texts.get(R.string.settings_targets_muted), t.ext() + ": " + t.shown(), Texts.get(R.string.settings_extensions_muted_sub), false));
-        out.add(new Row(PERMISSIONS, Kind.OPEN, Texts.get(R.string.settings_permissions),
-                c.missing.isEmpty() ? Texts.get(R.string.settings_permissions_ok) : Texts.get(R.string.settings_permissions_missing, String.join(", ", c.missing)), null, false));
         out.add(new Row(GUIDE, Kind.OPEN, Texts.get(R.string.settings_guide), null, null, false));
     }
 
@@ -298,7 +295,7 @@ final class SettingsPage {
     // ================= 누름 → 할 일 =================
     /** 부를 명령과 인자. 명령이 아닌 것은 command 가 null 이고 what 으로 가른다 */
     record Press(What what, String command, Map<String, String> args) {
-        enum What { NONE, COMMAND, OPTIONS, LICENSES, REPORT, /** 크래시 자동 보고를 켜고 끄기: 명령이 아니다 (ADR-0056) */ CRASH_REPORTS, CRASHES, WIDGETS, THEMES, SKIP, PERMISSIONS, GUIDE, UNBLOCK, /** 대상 하나의 알림을 켠다 ({@link #mutedTarget}) */ UNMUTE, /** 주사율 창 */ RATES, /** 케이블 안내 */ CABLE_HELP, REFRESH, BACKUP, RESTORE, /** 앱의 배경 사진과 확장이 더한 줄 ({@link ExtensionSettingPresses}) */ EXTENSION, /** 파일을 고른 뒤 command 를 부른다 */ FILE }
+        enum What { NONE, COMMAND, OPTIONS, LICENSES, REPORT, /** 크래시 자동 보고를 켜고 끄기: 명령이 아니다 (ADR-0056) */ CRASH_REPORTS, CRASHES, WIDGETS, THEMES, SKIP, GUIDE, UNBLOCK, /** 대상 하나의 알림을 켠다 ({@link #mutedTarget}) */ UNMUTE, /** 주사율 창 */ RATES, /** 케이블 안내 */ CABLE_HELP, REFRESH, BACKUP, RESTORE, /** 앱의 배경 사진과 확장이 더한 줄 ({@link ExtensionSettingPresses}) */ EXTENSION, /** 파일을 고른 뒤 command 를 부른다 */ FILE }
 
         static Press of(What w) { return new Press(w, null, Map.of()); }
         static Press command(String name, Map<String, String> args) { return new Press(What.COMMAND, name, args); }
@@ -328,7 +325,6 @@ final class SettingsPage {
             case PocketopSettings.WIRELESS_USE: case PocketopSettings.AUTO_START: case PocketopSettings.PACESETTER: case PocketopSettings.KEEP_AWAKE: case PocketopSettings.SHELL_INPUT: return Press.command(SET, set(r.id, r.on ? "off" : "on"));
             case PocketopSettings.EXTENSIONS_BLOCKED: case PocketopSettings.EXTENSIONS_MUTED: return Press.of(Press.What.UNBLOCK);
             case PAIR: return Press.command(PAIR_COMMAND, Map.of());
-            case PERMISSIONS: return Press.of(Press.What.PERMISSIONS);
             case GUIDE: return Press.of(Press.What.GUIDE);
             default: return Press.of(r.kind == Kind.PICK ? Press.What.OPTIONS : Press.What.NONE);
         }

@@ -874,7 +874,6 @@ class PhoneScreen implements TileGrid.Listener {
             case CRASHES: show(Page.CRASHES); break;
             case WIDGETS: show(Page.WIDGETS); break;
             case THEMES: show(Page.THEMES); break;
-            case PERMISSIONS: act.startActivity(io.github.gjaku1031.pocketop.setup.SetupActivity.intent(act)); break;
             case UNBLOCK:
                 PocketopSettings.putExtension(act, r.id(), null);
                 io.github.gjaku1031.pocketop.settings.SettingEffects.of(act).changed(r.id());   // 바뀜으로 다시 그린다

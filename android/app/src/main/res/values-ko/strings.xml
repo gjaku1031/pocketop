@@ -1014,9 +1014,6 @@
     <string name="settings_pacesetter_again">기준 화면 다시 걸기</string>
     <string name="settings_auto_start_sub">폰을 다시 시작하거나 업데이트하면 자동 실행. 끄면 앱을 열 때만</string>
     <string name="settings_keep_awake_sub">끄면 화면이 꺼진 동안 터미널 작업이 느려지거나 멈출 수 있음. 배터리 사용 감소</string>
-    <string name="settings_permissions">권한 다시 확인</string>
-    <string name="settings_permissions_ok">모두 허용됨</string>
-    <string name="settings_permissions_missing">허용하지 않은 것: %1$s</string>
     <string name="settings_change">변경 ▾</string>
     <string name="settings_view_list">목록 보기</string>
     <string name="settings_on">켬</string>
