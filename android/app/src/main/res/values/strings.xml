@@ -996,8 +996,6 @@
     <string name="settings_token_days">Set · %1$d days left</string>
     <string name="settings_token_again">Enter again</string>
     <string name="settings_token_clear">Remove</string>
-    <string name="settings_export">Export logs</string>
-    <string name="settings_export_sub">Saves a problem report to Download/Pocketop</string>
     <string name="settings_licenses">Licenses and notices</string>
     <string name="settings_developer">Developer options</string>
     <string name="settings_developer_sub">Development and testing features. While on, connected computers, other apps and agents on servers connected through Server connections can control Pocketop. Asks for a warning and your confirmation to turn on</string>
@@ -1443,13 +1441,13 @@
 
     <!-- 문제 보고와 깊은 진단 (#29) -->
     <string name="settings_report">Report a problem</string>
-    <string name="settings_report_sub">What helps explain a problem, and deep diagnosis</string>
-    <string name="report_deep_on">Deep diagnosis is on · turns off in %1$d min</string>
-    <string name="report_deep_off">Turn on deep diagnosis (10 min)</string>
+    <string name="settings_report_sub">A report to save or share, and automatic crash reports</string>
+    <string name="report_crash_on">Automatic crash reports are on</string>
+    <string name="report_crash_off">Automatic crash reports are off</string>
     <string name="report_save">Save to file</string>
     <string name="report_share">Share</string>
     <string name="report_collecting">Collecting the report…</string>
-    <string name="report_note">This is the whole report. Passwords, addresses and names are hidden, and nothing leaves the phone until you save or share it. If you can reproduce the problem, turn on deep diagnosis, try again and reopen this page.</string>
+    <string name="report_note">This is the whole report. Passwords, addresses and names are hidden, and nothing leaves the phone until you save or share it. The app keeps up to 10 MB of its log on the phone, so you can open this page after the problem happens.</string>
     <string name="report_saved">Report saved to Download/Pocketop</string>
     <string name="report_not_saved">Couldn’t save the report</string>
     <string name="report_not_shared">No app to share the report with</string>
@@ -1468,22 +1466,12 @@
     <string name="report_desktop_log">Desktop log</string>
     <string name="report_compositor_log">Monitor display log</string>
     <string name="report_extension_log">Extension script logs</string>
-    <string name="report_deep">Deep diagnosis</string>
 
     <!-- 크래시 자동 보고 (#23) -->
-    <string name="crash_notice">What is sent: when and where the app crashed (process and thread names, the message left), app version and update channel, Android and One UI versions, device model, chip, GPU, supported features, and the recent app log. IP addresses and host, machine, user, earphone and monitor names are hidden. Typed text, clipboard and files are never included.\nReports go through Cloudflare to the maintainer’s server.\nDeleted after 30 days. Each has a number you can delete in Settings › Updates and about › Sent crash reports.</string>
+    <string name="crash_notice">What is sent: when and where the app crashed (process and thread names, the message left), app version and update channel, Android and One UI versions, device model, chip, GPU, supported features, and the recent app log. IP addresses and host, machine, user, earphone and monitor names are hidden. Typed text, clipboard and files are never included.\nReports go through Cloudflare to the maintainer’s server.\nDeleted after 30 days.</string>
     <string name="crash_ask">Report crashes automatically?</string>
     <string name="setting_crash_reports">Automatic crash reports</string>
     <string name="setting_crash_reports_sub">Sends crash details to the maintainer. Personal details hidden</string>
-    <string name="crashes_title">Sent crash reports</string>
-    <string name="crashes_sub">Report numbers and deleting them from the server</string>
-    <string name="crashes_number_note">Anyone with a report number can delete that report but can’t read it</string>
-    <string name="crashes_none">No reports sent</string>
-    <string name="crashes_waiting">Reports not sent yet: %1$d</string>
-    <string name="crashes_number">Report number %1$s</string>
-    <string name="crashes_delete">Delete</string>
-    <string name="crashes_deleted">Report deleted from the server</string>
-    <string name="crashes_not_deleted">Couldn’t delete the report. Check your connection and try again</string>
 
     <!-- 확장 설치 확인창 (#34, extension/Consent) -->
     <string name="ext_install_title">Install %1$s?</string>

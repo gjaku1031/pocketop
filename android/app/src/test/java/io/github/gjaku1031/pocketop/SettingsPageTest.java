@@ -193,7 +193,6 @@ class SettingsPageTest {
     @Test void 개발자_옵션은_켜고_끄는_명령을_부른다() {
         assertEquals("developer_on", SettingsPage.press(row(PocketopSettings.DEVELOPER, values(Map.of(), false, false))).command());
         assertEquals("developer_off", SettingsPage.press(row(PocketopSettings.DEVELOPER, values(Map.of(PocketopSettings.DEVELOPER, true), false, false))).command());
-        assertEquals("log_export", SettingsPage.press(row("export", values(Map.of(), false, false))).command());
         assertEquals(SettingsPage.Press.What.WIDGETS, SettingsPage.press(row("widgets", values(Map.of(), false, false))).what());
         assertEquals(SettingsPage.Press.What.REPORT, SettingsPage.press(row("report", values(Map.of(), false, false))).what());
     }
@@ -310,21 +309,12 @@ class SettingsPageTest {
         assertEquals(null, row(PocketopSettings.PACESETTER, values(Map.of(PocketopSettings.WIRELESS_USE, "off"), false, false, paired)));
     }
 
-    @Test void 크래시_보고는_꺼진_채_시작하고_명령이_아니라_화면이_켠다() {
-        Row off = row(PocketopSettings.CRASH_REPORTS, values(Map.of(), false, false));
-        assertFalse(off.on());
-        assertTrue(row(PocketopSettings.CRASH_REPORTS, values(Map.of(PocketopSettings.CRASH_REPORTS, true), false, false)).on());
-        assertEquals(SettingsPage.Press.of(SettingsPage.Press.What.CRASH_REPORTS), SettingsPage.press(off));
-        assertFalse(io.github.gjaku1031.pocketop.mcp.SettingsCommands.keys().contains(PocketopSettings.CRASH_REPORTS), "에이전트가 사람 대신 동의하지 못한다");
-        assertEquals(SettingsPage.Press.What.CRASHES, SettingsPage.press(row("crashes", values(Map.of(), false, false))).what());
-    }
-
-    @Test void 크래시_보고를_켜는_자리_바로_위에_무엇을_보내는지_보인다() {
+    @Test void 문제_보고는_한_줄이고_크래시_보고는_그_안에서_사람이_켠다() {
         List<String> ids = SettingsPage.rows(SettingsPage.Group.ABOUT, values(Map.of(), false, false)).stream().map(Row::id).toList();
-        int note = ids.indexOf(SettingsPage.CRASH_NOTE);
-        assertTrue(note >= 0, ids.toString());
-        assertEquals(PocketopSettings.CRASH_REPORTS, ids.get(note + 1));
-        assertTrue(row(SettingsPage.CRASH_NOTE, values(Map.of(), false, false)).label().startsWith("보내는 것: "));
+        assertTrue(ids.contains("report"), ids.toString());
+        assertFalse(ids.contains(PocketopSettings.CRASH_REPORTS), ids.toString());
+        assertEquals(SettingsPage.Press.What.REPORT, SettingsPage.press(row("report", values(Map.of(), false, false))).what());
+        assertFalse(io.github.gjaku1031.pocketop.mcp.SettingsCommands.keys().contains(PocketopSettings.CRASH_REPORTS), "에이전트가 사람 대신 동의하지 못한다");
     }
 
     @Test void 설치_가이드를_다시_볼_수_있다() {

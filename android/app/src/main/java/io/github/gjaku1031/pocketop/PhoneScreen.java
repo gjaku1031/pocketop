@@ -69,7 +69,6 @@ class PhoneScreen implements TileGrid.Listener {
     private final ScrollView licensesScroll, licenseScroll;
     private Legal.Doc license;
     private final ReportPage reportPage;
-    private final CrashPage crashPage;
     private final WidgetPage widgetPage;
     private final SearchPage searchPage;
     /** 마켓 페이지 (#38) */
@@ -245,8 +244,6 @@ class PhoneScreen implements TileGrid.Listener {
         licensesScroll = emptyScroll();
         licenseScroll = emptyScroll();
         reportPage = new ReportPage(act);
-        ScrollView crashes = emptyScroll();
-        crashPage = new CrashPage(act, crashes);
         pages.addView(reportPage.view, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         widgetPage = new WidgetPage(act, widgets);
         pages.addView(widgetPage.view, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
@@ -424,8 +421,6 @@ class PhoneScreen implements TileGrid.Listener {
         licenseScroll.setVisibility(p == Page.LICENSE ? View.VISIBLE : View.GONE);
         reportPage.view.setVisibility(p == Page.REPORT ? View.VISIBLE : View.GONE);
         if (p == Page.REPORT) reportPage.shown();
-        crashPage.view.setVisibility(p == Page.CRASHES ? View.VISIBLE : View.GONE);
-        if (p == Page.CRASHES) crashPage.shown();
         widgetPage.view.setVisibility(p == Page.WIDGETS ? View.VISIBLE : View.GONE);
         if (p == Page.WIDGETS) widgetPage.draw();
         searchPage.view.setVisibility(p == Page.SEARCH ? View.VISIBLE : View.GONE);
@@ -546,7 +541,6 @@ class PhoneScreen implements TileGrid.Listener {
             case LICENSES: body = legal().toString(); break;
             case LICENSE: body = String.valueOf(license); break;
             case REPORT: body = reportPage.describe(); break;
-            case CRASHES: body = crashPage.describe(); break;
             case WIDGETS: body = widgetPage.describe(); break;
             case SEARCH: body = searchPage.describe(); break;
             case MARKET: body = marketPage.describe(); break;
@@ -791,8 +785,7 @@ class PhoneScreen implements TileGrid.Listener {
     private void openFrom(io.github.gjaku1031.pocketop.notice.Notices.Opens to) {
         switch (to) {
             case CRASH_REPORTS:
-                settingsView.open(SettingsPage.Group.ABOUT, SettingsPage.CRASH_NOTE);
-                show(Page.SETTINGS);
+                show(Page.REPORT);
                 break;
         }
     }
@@ -857,7 +850,7 @@ class PhoneScreen implements TileGrid.Listener {
         widgets.relabel();
         drawn.renewAudio();
         drawn.renewMarket();   // 목록의 이름은 MarketDesk 가 새 언어로 다시 견준 뒤에 또 그린다
-        if (tiles.page() == Page.LICENSE || tiles.page() == Page.LICENSES || tiles.page() == Page.REPORT || tiles.page() == Page.CRASHES || tiles.page() == Page.WIDGETS || tiles.page() == Page.SEARCH || tiles.page() == Page.THEMES) show(tiles.page());
+        if (tiles.page() == Page.LICENSE || tiles.page() == Page.LICENSES || tiles.page() == Page.REPORT || tiles.page() == Page.WIDGETS || tiles.page() == Page.SEARCH || tiles.page() == Page.THEMES) show(tiles.page());
     }
 
     private void pressSetting(SettingsPage.Row r) {
@@ -867,11 +860,6 @@ class PhoneScreen implements TileGrid.Listener {
             case OPTIONS: showPick(r); break;
             case LICENSES: show(Page.LICENSES); break;
             case REPORT: show(Page.REPORT); break;
-            case CRASH_REPORTS:
-                PocketopSettings.setCrashReports(act, !r.on());
-                io.github.gjaku1031.pocketop.settings.SettingEffects.of(act).changed(PocketopSettings.CRASH_REPORTS);   // 바뀜으로 다시 그린다
-                break;
-            case CRASHES: show(Page.CRASHES); break;
             case WIDGETS: show(Page.WIDGETS); break;
             case THEMES: show(Page.THEMES); break;
             case UNBLOCK:

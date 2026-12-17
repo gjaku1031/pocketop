@@ -94,8 +94,7 @@ final class SettingsPage {
     record Option(String value, String label, boolean on) { }
 
     /** 크래시 자동 보고가 무엇을 보내는지. 바로 아래가 켜는 스위치다 */
-    static final String CRASH_NOTE = "crash_note";
-    private static final String VERSION = "version", EXPORT = "export", LICENSES = "licenses", REPORT = "report", CRASHES = "crashes", UPDATE = "update", SKIP = "skip",
+    private static final String VERSION = "version", LICENSES = "licenses", REPORT = "report", UPDATE = "update", SKIP = "skip",
             PAIR = "pair", GUIDE = "guide", TOKEN = "token", PACER_AGAIN = "pacesetter_again",
             PACER_STATE = "pacesetter_state", TERMINAL_NOTE = "terminal_note", MONITOR_STATE = "monitor_state", CABLE_HELP = "cable_help", MONITOR_NAME = "monitor_name", MONITOR_RESOLUTION = "monitor_resolution",
             /** 파일을 골라 부르는 줄: 줄의 이름이 곧 명령이다 */
@@ -144,11 +143,7 @@ final class SettingsPage {
                 out.add(new Row(UPDATE, Kind.RUN, Texts.get(R.string.settings_update), v.update, Texts.get(R.string.settings_update_sub), false));
                 out.add(pick(PocketopSettings.UPDATE_CHANNEL, Texts.get(R.string.settings_channel_sub), v));
                 out.add(new Row(TOKEN, v.token.stored ? Kind.PICK : Kind.RUN, Texts.get(R.string.settings_token), token(v.token), Texts.get(R.string.settings_token_sub), false));
-                out.add(new Row(EXPORT, Kind.RUN, Texts.get(R.string.settings_export), null, Texts.get(R.string.settings_export_sub), false));
                 out.add(new Row(REPORT, Kind.OPEN, Texts.get(R.string.settings_report), null, Texts.get(R.string.settings_report_sub), false));
-                out.add(new Row(CRASH_NOTE, Kind.NOTE, Texts.get(R.string.crash_notice), null, null, false));
-                out.add(new Row(PocketopSettings.CRASH_REPORTS, Kind.SWITCH, Texts.get(R.string.setting_crash_reports), null, Texts.get(R.string.setting_crash_reports_sub), Boolean.TRUE.equals(v.stored.get(PocketopSettings.CRASH_REPORTS))));
-                out.add(new Row(CRASHES, Kind.OPEN, Texts.get(R.string.crashes_title), null, Texts.get(R.string.crashes_sub), false));
                 out.add(new Row(LICENSES, Kind.OPEN, Texts.get(R.string.settings_licenses), null, null, false));
                 out.add(new Row(PocketopSettings.DEVELOPER, Kind.SWITCH, Texts.get(R.string.settings_developer), null, Texts.get(R.string.settings_developer_sub), v.developer()));
                 // 결정 92: 개발자 옵션 안에만
@@ -295,7 +290,7 @@ final class SettingsPage {
     // ================= 누름 → 할 일 =================
     /** 부를 명령과 인자. 명령이 아닌 것은 command 가 null 이고 what 으로 가른다 */
     record Press(What what, String command, Map<String, String> args) {
-        enum What { NONE, COMMAND, OPTIONS, LICENSES, REPORT, /** 크래시 자동 보고를 켜고 끄기: 명령이 아니다 (ADR-0056) */ CRASH_REPORTS, CRASHES, WIDGETS, THEMES, SKIP, GUIDE, UNBLOCK, /** 대상 하나의 알림을 켠다 ({@link #mutedTarget}) */ UNMUTE, /** 주사율 창 */ RATES, /** 케이블 안내 */ CABLE_HELP, REFRESH, BACKUP, RESTORE, /** 앱의 배경 사진과 확장이 더한 줄 ({@link ExtensionSettingPresses}) */ EXTENSION, /** 파일을 고른 뒤 command 를 부른다 */ FILE }
+        enum What { NONE, COMMAND, OPTIONS, LICENSES, REPORT, WIDGETS, THEMES, SKIP, GUIDE, UNBLOCK, /** 대상 하나의 알림을 켠다 ({@link #mutedTarget}) */ UNMUTE, /** 주사율 창 */ RATES, /** 케이블 안내 */ CABLE_HELP, REFRESH, BACKUP, RESTORE, /** 앱의 배경 사진과 확장이 더한 줄 ({@link ExtensionSettingPresses}) */ EXTENSION, /** 파일을 고른 뒤 command 를 부른다 */ FILE }
 
         static Press of(What w) { return new Press(w, null, Map.of()); }
         static Press command(String name, Map<String, String> args) { return new Press(What.COMMAND, name, args); }
@@ -310,12 +305,9 @@ final class SettingsPage {
             case UPDATE: return Press.command(UPDATE_COMMAND, Map.of());
             case PocketopSettings.MONITOR_HZ: return Press.of(Press.What.RATES);
             case CABLE_HELP: return Press.of(Press.What.CABLE_HELP);
-            case EXPORT: return Press.command("log_export", Map.of());
             case PocketopSettings.DEVELOPER: return Press.command(r.on ? "developer_off" : "developer_on", Map.of());
             case LICENSES: return Press.of(Press.What.LICENSES);
             case REPORT: return Press.of(Press.What.REPORT);
-            case PocketopSettings.CRASH_REPORTS: return Press.of(Press.What.CRASH_REPORTS);
-            case CRASHES: return Press.of(Press.What.CRASHES);
             case PocketopSettings.WIDGETS: return Press.of(Press.What.WIDGETS);
             case PocketopSettings.THEME: return Press.of(Press.What.THEMES);
             case SKIP: return Press.of(Press.What.SKIP);
