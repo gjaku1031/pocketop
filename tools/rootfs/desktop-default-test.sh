@@ -128,10 +128,9 @@ eq "설정 파일이 링크면 링크로 남는다" "yes 0" "$([ -L "$t/home/.co
 
 real_kconf off
 
-# Chrome: 깔았을 때만 실행 항목을 바꾸고, 없으면 정책 파일을 치운다
-fresh; mkdir -p "$G/etc/opt/chrome/policies/managed"; : > "$G/etc/opt/chrome/policies/managed/pocketop-memory.json"
-start "Chrome 없음"
-eq "Chrome 이 없으면 정책 파일도 빈 실행 항목도 없다" "" "$(find "$G/etc/opt/chrome" "$t/home/.local/share/applications" -type f)"
+# Chrome: 앱은 Chrome 을 건드리지 않는다 (결정 105). 예전 정책 파일은 앱이 retired-files 로 치운다 (RetiredFilesTest)
+fresh; start "Chrome 없음"
+eq "Chrome 이 없어도 빈 실행 항목을 만들지 않는다" "" "$(find "$t/home/.local/share/applications" -type f 2>/dev/null)"
 eq "앱이 맞추는 파일에 /etc/opt/chrome 이 없다" "" "$(cd "$root" && git ls-files guest/rootfs/etc/opt)"
 
 # 가볍게 하기: 상주 프로그램·접근성·화면 효과는 모두 처음 한 번만 끄는 기본값이다 (#144)
