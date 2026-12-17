@@ -35,7 +35,6 @@ class SettingEffectsTest {
         @Override public void cursorScale() { did.add("화면:cursorScale"); }
         @Override public void mouseSpeed() { did.add("화면:mouseSpeed"); }
         @Override public void termFont() { did.add("화면:termFont"); }
-        @Override public void hangulFont() { did.add("화면:hangulFont"); }
         @Override public void look() { did.add("화면:look"); }
         @Override public void hangulToggle() { did.add("화면:hangulToggle"); }
         @Override public void pocketopLook() { did.add("화면:pocketopLook"); }
@@ -93,7 +92,7 @@ class SettingEffectsTest {
         e.attach(screen);
         e.detach(new SettingEffects.Screen() {
             @Override public void phoneTextSize() { } @Override public void spacing() { } @Override public void cursorScale() { }
-            @Override public void mouseSpeed() { } @Override public void termFont() { } @Override public void hangulFont() { }
+            @Override public void mouseSpeed() { } @Override public void termFont() { }
             @Override public void look() { } @Override public void hangulToggle() { }
             @Override public void pocketopLook() { } @Override public void language() { } @Override public void monitorNotices() { } @Override public void keyboardLayout() { } @Override public void search() { }
         });

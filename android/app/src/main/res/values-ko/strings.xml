@@ -554,8 +554,6 @@
     <string name="setting_term_font">터미널 글꼴</string>
     <string name="setting_font_mono">시스템 고정폭</string>
     <string name="setting_font_file">고른 파일</string>
-    <string name="setting_hangul_font">터미널 한글 글꼴</string>
-    <string name="setting_font_system">폰 시스템</string>
     <string name="setting_cursor_shape">터미널 커서 모양</string>
     <string name="setting_cursor_block">블록</string>
     <string name="setting_cursor_bar">막대</string>
@@ -975,7 +973,6 @@
     <string name="settings_text_size">글자 크기</string>
     <string name="settings_term_theme">색 테마</string>
     <string name="settings_term_font">글꼴</string>
-    <string name="settings_hangul_font">한글 글꼴</string>
     <string name="settings_cursor_shape">커서 모양</string>
     <string name="settings_cursor_blink">커서 깜박임</string>
     <string name="settings_theme_file">색 테마 파일 가져오기</string>
@@ -1005,9 +1002,6 @@
     <string name="settings_licenses">라이선스와 고지</string>
     <string name="settings_developer">개발자 옵션</string>
     <string name="settings_developer_sub">개발·시험용 기능. 켜 두면 adb로 연결된 컴퓨터와 다른 앱이 Pocketop을 제어할 수 있음. 켤 때 본인 확인</string>
-    <string name="settings_extension_add">저장소 주소로 확장 추가</string>
-    <string name="settings_extension_add_sub">GitHub 저장소의 확장을 커뮤니티 칸에 추가. 검토되지 않은 확장이며 앱을 다시 시작하면 사라짐</string>
-    <string name="settings_extension_add_yes">찾아보기</string>
     <string name="settings_skip">생체 확인 건너뛰기</string>
     <string name="settings_skip_sub">시험용 빌드 전용. 앱을 다시 시작하면 꺼짐</string>
     <string name="settings_wireless_use_on">데스크톱 앱 종료 방지, 고주사율·기준 화면에 필요. 폰을 다시 시작하면 자동으로 다시 켬</string>
@@ -1789,15 +1783,6 @@
     <string name="market_stage_installing">설치하는 중</string>
     <string name="market_stage_updating">업데이트하는 중</string>
     <string name="market_stage_removing">제거하는 중</string>
-    <string name="market_add_done">저장소의 확장 %1$d개를 커뮤니티에 추가함</string>
-    <string name="market_add_failed">저장소의 확장을 추가할 수 없습니다. %1$s</string>
-    <string name="market_add_none">세 단계 안의 폴더에 extension.json 없음</string>
-    <string name="market_add_unusable">쓸 수 있는 확장 없음</string>
-    <string name="market_add_big">저장소가 너무 큼 (%1$d MB까지)</string>
-    <string name="market_add_owner">%1$s: id가 %2$s.(으)로 시작해야 함</string>
-    <string name="market_add_bad">%1$s: 확장 규격에 맞지 않음</string>
-    <string name="market_add_many">한 저장소에서 확장은 %1$d개까지만 확인. %2$d개 건너뜀</string>
-    <string name="market_add_hidden">%1$s: 공식 목록에 있거나 거기서 내려간 확장이라 추가하지 않음</string>
     <string name="market_file">파일에서 설치</string>
     <string name="market_file_note">설치된 확장의 새 파일을 고르면 업데이트. 파일로 설치하는 확장은 검토되지 않음</string>
     <string name="market_file_name">고른 파일</string>

@@ -44,7 +44,6 @@ public final class SettingEffects {
         void cursorScale();
         void mouseSpeed();
         void termFont();
-        void hangulFont();
         void look();
         void hangulToggle();
         /** 폰 화면의 색·글꼴·배경 그림 */
@@ -80,7 +79,6 @@ public final class SettingEffects {
         row(PocketopSettings.CURSOR_SCALE,        null,                  Screen::cursorScale);
         row(PocketopSettings.MOUSE_SPEED,         null,                  Screen::mouseSpeed);
         row(PocketopSettings.TERM_FONT,           null,                  Screen::termFont);
-        row(PocketopSettings.HANGUL_FONT,         null,                  Screen::hangulFont);
         row(PocketopSettings.CURSOR_SHAPE,        null,                  Screen::look);
         row(PocketopSettings.CURSOR_BLINK,        null,                  Screen::look);
         row(PocketopSettings.TERM_THEME,          null,                  Screen::look);

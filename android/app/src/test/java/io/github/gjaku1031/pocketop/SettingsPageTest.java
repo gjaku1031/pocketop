@@ -39,7 +39,7 @@ class SettingsPageTest {
     @Test void 예전_모양의_줄은_셋으로_나뉘어_빠짐없이_있다() {
         Values v = values(Map.of(), false, false);
         assertEquals(List.of("theme", "phoneColor", "widgets", "language"), ids(Group.LOOK, v));
-        assertEquals(List.of("terminal_note", "phoneTextSize", "termTheme", "theme_import", "termFont", "hangulFont", "font_import", "lineHeight", "cellWidth", "cursorShape", "cursorBlink"),
+        assertEquals(List.of("terminal_note", "phoneTextSize", "termTheme", "theme_import", "termFont", "font_import", "lineHeight", "cellWidth", "cursorShape", "cursorBlink"),
                 ids(Group.TERMINAL, v));
         assertEquals(List.of("keyboardLayout", "hangulToggle", "mouseSpeed", "cursorScale", "shellInput"), ids(Group.INPUT, v));
     }
@@ -57,12 +57,11 @@ class SettingsPageTest {
     /** 저장 열쇠와 값은 글 그대로 적는다: 상수를 쓰면 열쇠가 바뀌어도 이 시험이 모른다 */
     @Test void 묶음을_나누기_앞에_고른_값이_그대로_보인다() {
         TermTheme theme = TermTheme.BUILT_IN.get(1);
-        Values v = values(Map.of("phoneTextSize", 28, "termTheme", theme.name, "termFont", "d2coding", "hangulFont", "system", "mouseSpeed", 2.5f,
+        Values v = values(Map.of("phoneTextSize", 28, "termTheme", theme.name, "termFont", "d2coding", "mouseSpeed", 2.5f,
                 "cursorScale", 1.5f, "cursorShape", "bar", "keyboardLayout", "de", "phoneColor", "plum", "language", "en"), false, false);
         assertEquals("28px", row("phoneTextSize", v).value());
         assertEquals(theme.label(), row("termTheme", v).value());
         assertEquals("D2Coding", row("termFont", v).value());
-        assertEquals("폰 시스템", row("hangulFont", v).value());
         assertEquals("2.5×", row("mouseSpeed", v).value());
         assertEquals("1.5×", row("cursorScale", v).value());
         assertEquals("막대", row("cursorShape", v).value());
@@ -189,9 +188,6 @@ class SettingsPageTest {
         assertEquals(null, row("skip", values(Map.of(), true, false)));
         assertEquals(null, row("skip", values(Map.of(PocketopSettings.DEVELOPER, true), false, false)));
         Row r = row("skip", values(Map.of(PocketopSettings.DEVELOPER, true), true, true));
-        // 확장을 저장소 주소로 더하는 것은 정식판에도 있지만 개발자 옵션 안에만 (결정 92)
-        assertEquals(null, row("extension_add", values(Map.of(), true, false)));
-        assertEquals(SettingsPage.Press.What.EXTENSION_ADD, SettingsPage.press(row("extension_add", values(Map.of(PocketopSettings.DEVELOPER, true), false, false))).what());
         assertTrue(r.on());
         assertEquals(SettingsPage.Press.What.SKIP, SettingsPage.press(r).what());
     }
@@ -352,7 +348,6 @@ class SettingsPageTest {
     @Test void 글꼴과_테마는_고르거나_파일로_가져온다() {
         Values v = values(Map.of(PocketopSettings.TERM_FONT, "d2coding"), false, false);
         assertEquals("D2Coding", row(PocketopSettings.TERM_FONT, v).value());
-        assertEquals(SettingsPage.Press.What.OPTIONS, SettingsPage.press(row(PocketopSettings.HANGUL_FONT, v)).what());
         for (String command : SettingsPage.FILE_COMMANDS)
             assertEquals(new SettingsPage.Press(SettingsPage.Press.What.FILE, command, Map.of()), SettingsPage.press(row(command, v)));
     }

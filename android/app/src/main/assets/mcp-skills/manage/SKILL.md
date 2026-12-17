@@ -24,7 +24,7 @@ Pocketop 의 설정·관리는 폰 화면(홈의 '설정' 타일, 문라이트 �
 ## 설정
 - `settings_list` 가 모든 키, 지금 값, 기본값, 넣을 수 있는 값을 준다.
 - `settings_set key value` 는 바로 화면에 반영된다. `settings_reset key` 는 그 설정만, `settings_reset` 은 전부 기본값으로.
-- 자주 쓰는 키: `phoneTextSize`(폰 터미널 글자 크기 px), `lineHeight`, `cellWidth`, `termFont`, `hangulFont`, `termTheme`, `cursorShape`, `cursorBlink`, `cursorScale`, `mouseSpeed`, `hangulToggle`(한/영 키), `keepAwake`(화면 꺼져도 세션 유지), `pacesetter`(모니터를 기준 화면으로), `language`(앱 글의 언어), `phoneColor`(폰 화면 배경색).
+- 자주 쓰는 키: `phoneTextSize`(폰 터미널 글자 크기 px), `lineHeight`, `cellWidth`, `termFont`, `termTheme`, `cursorShape`, `cursorBlink`, `cursorScale`, `mouseSpeed`, `hangulToggle`(한/영 키), `keepAwake`(화면 꺼져도 세션 유지), `pacesetter`(모니터를 기준 화면으로), `language`(앱 글의 언어), `phoneColor`(폰 화면 배경색).
 - `developer_on`(`[위험]`)·`developer_off` 가 개발자 옵션을 켜고 끈다. 생체 확인 건너뛰기는 도구로 켤 수 없다.
 
 ## 우분투

@@ -34,8 +34,8 @@ public final class PocketopSettings {
             CURSOR_SHAPE = "cursorShape", CURSOR_BLINK = "cursorBlink",
             /** 한/영 바꾸기 키 ({@code input.HangulInput.ToggleKey}, "auto" = 폰 언어로, #229) */
             HANGUL_TOGGLE = "hangulToggle",
-            /** 터미널 글꼴 "openmono"·"d2coding"·"mono"(시스템 고정폭)·"file"(filesDir/font.ttf) 과 한글 글꼴 ({@code ui.Fonts.Hangul} 이름 소문자) (#229) */
-            TERM_FONT = "termFont", HANGUL_FONT = "hangulFont";
+            /** 터미널 글꼴 "openmono"·"d2coding"·"mono"(시스템 고정폭)·"file"(filesDir/font.ttf) (#229) */
+            TERM_FONT = "termFont";
     /**
      * 모니터를 꽂을 때마다 기준 화면을 모니터로 거는지 "on"/"off" (#242, 기본 켬, ADR-0025). ITEMS 의 선택 항목.
      * 페어링·상태는 설정의 연결과 권한과 MCP 로, 모니터가 아니면 폰 머리줄이 알린다 (#303). 페어링 여부·포트는 기기 것이라 이 저장소가 아니라 {@code pocketop-pacesetter} 에 둔다 (내보내지 않는다)
@@ -243,8 +243,6 @@ public final class PocketopSettings {
             new Slider(MOUSE_SPEED, R.string.setting_mouse_speed, 0.3f, 4.0f, 0.1f, 1.6f, false, "×"),
             new Choice(TERM_FONT, R.string.setting_term_font, new String[]{"openmono", "d2coding", "mono", "file"},
                     new Object[]{"OpenMono Nerd", "D2Coding", R.string.setting_font_mono, R.string.setting_font_file}, "openmono"),
-            new Choice(HANGUL_FONT, R.string.setting_hangul_font, new String[]{"pretendard", "d2coding", "system"},
-                    new Object[]{"Pretendard", "D2Coding", R.string.setting_font_system}, "pretendard"),
             new Choice(CURSOR_SHAPE, R.string.setting_cursor_shape, new String[]{"block", "bar", "underline"}, new Object[]{R.string.setting_cursor_block, R.string.setting_cursor_bar, R.string.setting_cursor_underline}, "block"),
             new Choice(CURSOR_BLINK, R.string.setting_cursor_blink, new String[]{"off", "on"}, new Object[]{R.string.setting_blink_off, R.string.setting_blink_on}, "off"),
             new Choice(HANGUL_TOGGLE, R.string.setting_hangul_toggle, new String[]{"auto", "ctrl-space", "shift-space", "lang-key", "off"},

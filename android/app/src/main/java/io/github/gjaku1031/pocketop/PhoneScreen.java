@@ -893,7 +893,6 @@ class PhoneScreen implements TileGrid.Listener {
             case RESTORE:
                 if (QuitLater.of(act).command() != null) nowOrLater(r, null, null); else if (free()) act.pickBackup(true);
                 break;
-            case EXTENSION_ADD: askRepository(); break;
             case EXTENSION: extensionSetting(r, settingPresses::press); break;
             case SKIP: io.github.gjaku1031.pocketop.notice.AndroidNotices.of(act).skip.set(!r.on()); break;
             default: break;
@@ -971,15 +970,6 @@ class PhoneScreen implements TileGrid.Listener {
         ExtensionSettings.Shown s = SettingsExtensions.find(r, ((PocketopApp) act.getApplication()).extensionSettings().all());
         if (s != null) then.accept(s);
         act.recapture();
-    }
-
-    /** 저장소 주소로 확장 추가 (결정 92): 마켓의 커뮤니티 칸에 더하고 거기를 보인다. 까는 것은 거기서 고른 뒤다 */
-    private void askRepository() {
-        moonPage.type(Texts.get(R.string.settings_extension_add), Texts.get(R.string.settings_extension_add_sub), "https://github.com/example/extension", Texts.get(R.string.settings_extension_add_yes),
-                text -> Repository.typed(text) == null ? null : text, text -> {
-                    show(Page.MARKET);
-                    if (!marketPage.add(Repository.typed(text))) act.toast(PhoneHeadline.Toast.WARN, Texts.get(R.string.market_busy));
-                });
     }
 
     /** 마켓의 '파일에서 깔기' (이 저장소 #171). 화면이 그려진 뒤에 개발자 옵션이 꺼졌을 수 있어 누를 때와 고른 뒤에 다시 본다 */

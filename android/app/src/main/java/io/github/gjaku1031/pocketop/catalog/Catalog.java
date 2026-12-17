@@ -34,13 +34,11 @@ public final class Catalog {
         /** 마지막 {@link Catalog#refresh} 가 새것을 다 쓰지 못한 까닭 (FailureText 로 보인다). 다 썼으면 null */
         public final IOException problem;
         private final ExtensionList communityRaw;
-        private final List<ExtensionEntry> added;
 
-        View(ExtensionList official, long signedAt, ExtensionList communityRaw, List<ExtensionEntry> added, long checkedAt, IOException problem) {
+        View(ExtensionList official, long signedAt, ExtensionList communityRaw, long checkedAt, IOException problem) {
             this.official = official;
             this.signedAt = signedAt;
             this.communityRaw = communityRaw;
-            this.added = added;
             this.checkedAt = checkedAt;
             this.problem = problem;
         }
@@ -48,13 +46,10 @@ public final class Catalog {
         /** 공식 칸 */
         public List<ExtensionEntry> official() { return official == null ? List.of() : official.extensions; }
 
-        /**
-         * 커뮤니티 칸. 주소로 더한 것({@link Catalog#add})이 먼저이고, 색인에 있는 같은 id 를 가린다.
-         * 공식으로 오른 것과 내린 것은 어디서 왔든 뺀다 (색인은 몇 시간마다 돌지만 공식 목록은 바로 바뀐다)
-         */
+        /** 커뮤니티 칸. 공식으로 오른 것과 내린 것은 뺀다 (색인은 몇 시간마다 돌지만 공식 목록은 바로 바뀐다) */
         public List<ExtensionEntry> community() {
-            List<ExtensionEntry> out = new ArrayList<>(added);
-            if (communityRaw != null) for (ExtensionEntry e : communityRaw.extensions) if (added.stream().noneMatch(a -> a.id.equals(e.id))) out.add(e);
+            List<ExtensionEntry> out = new ArrayList<>();
+            if (communityRaw != null) out.addAll(communityRaw.extensions);
             if (official != null) out.removeIf(e -> official.find(e.id) != null || official.removed(e.id, e.repository) != null);
             return out;
         }
@@ -121,7 +116,6 @@ public final class Catalog {
     private final LongSupplier now;
     private CatalogCache.Stored stored;
     private Signed signed;
-    private List<ExtensionEntry> added = List.of();
     private volatile View view;
 
     /** 캐시를 읽는다 (망은 쓰지 않는다). 파일을 읽으므로 뒷 스레드에서 */
@@ -224,22 +218,8 @@ public final class Catalog {
     /** 그 저장소를 그 커밋에서 통째로 묶은 tar.gz. {@link #archive(ExtensionEntry)} 처럼 확인되지 않은 것이다 */
     public InputStream archive(Repository r, Pin pin) throws IOException { return source.archive(r, pin.commit()); }
 
-    /** 그 저장소에서 찾은 것을 커뮤니티 칸에 더한다. 전에 더한 것은 갈아 끼운다. 앱이 떠 있는 동안만 있고 캐시에 담지 않는다 */
-    public synchronized View add(Repository from, List<ExtensionEntry> entries) {
-        List<ExtensionEntry> all = new ArrayList<>(entries);
-        for (ExtensionEntry e : added) if (!e.repository.equals(from) && entries.stream().noneMatch(n -> n.id.equals(e.id))) all.add(e);
-        added = List.copyOf(all);
-        return view = view(view.communityRaw, view.problem);
-    }
-
-    /** 주소로 더한 것을 모두 뺀다 */
-    public synchronized void forgetAdded() {
-        added = List.of();
-        view = view(view.communityRaw, view.problem);
-    }
-
     private View view(ExtensionList community, IOException problem) {
-        return new View(signed == null ? null : signed.list, signed == null ? 0 : signed.at, community, added, stored.checkedAt, problem);
+        return new View(signed == null ? null : signed.list, signed == null ? 0 : signed.at, community, stored.checkedAt, problem);
     }
 
     private Signed accept(byte[] index, byte[] signature) throws CatalogFailure {

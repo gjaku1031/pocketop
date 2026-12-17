@@ -554,8 +554,6 @@
     <string name="setting_term_font">Terminal font</string>
     <string name="setting_font_mono">System monospace</string>
     <string name="setting_font_file">Imported file</string>
-    <string name="setting_hangul_font">Terminal Korean font</string>
-    <string name="setting_font_system">Phone system</string>
     <string name="setting_cursor_shape">Terminal cursor shape</string>
     <string name="setting_cursor_block">Block</string>
     <string name="setting_cursor_bar">Bar</string>
@@ -975,7 +973,6 @@
     <string name="settings_text_size">Text size</string>
     <string name="settings_term_theme">Color theme</string>
     <string name="settings_term_font">Font</string>
-    <string name="settings_hangul_font">Korean font</string>
     <string name="settings_cursor_shape">Cursor shape</string>
     <string name="settings_cursor_blink">Cursor blinking</string>
     <string name="settings_theme_file">Import color theme file</string>
@@ -1005,9 +1002,6 @@
     <string name="settings_licenses">Licenses and notices</string>
     <string name="settings_developer">Developer options</string>
     <string name="settings_developer_sub">Development and testing features. While on, connected computers and other apps can control Pocketop</string>
-    <string name="settings_extension_add">Add an extension by repository address</string>
-    <string name="settings_extension_add_sub">Adds a GitHub repository’s extensions to Community. Not reviewed; removed when the app restarts</string>
-    <string name="settings_extension_add_yes">Look</string>
     <string name="settings_skip">Skip the fingerprint check</string>
     <string name="settings_skip_sub">Test builds only. Turns off when the app restarts</string>
     <string name="settings_wireless_use_on">Keeps desktop apps running and enables high refresh rate. Turned back on after a restart</string>
@@ -1789,15 +1783,6 @@
     <string name="market_stage_installing">installing</string>
     <string name="market_stage_updating">updating</string>
     <string name="market_stage_removing">removing</string>
-    <string name="market_add_done">Added %1$d extensions to Community</string>
-    <string name="market_add_failed">Couldn’t add extensions from the repository. %1$s</string>
-    <string name="market_add_none">no extension.json within three folder levels</string>
-    <string name="market_add_unusable">no usable extension</string>
-    <string name="market_add_big">the repository is too big (up to %1$d MB)</string>
-    <string name="market_add_owner">%1$s: the id must start with %2$s.</string>
-    <string name="market_add_bad">%1$s: doesn’t follow the extension spec</string>
-    <string name="market_add_many">Only the first %1$d extensions are checked. Skipped: %2$d</string>
-    <string name="market_add_hidden">%1$s: not added because it is or was in the official list</string>
     <string name="market_file">Install from a file</string>
     <string name="market_file_note">Pick a newer file of an installed extension to update it. Extensions from files aren’t reviewed</string>
     <string name="market_file_name">Chosen file</string>

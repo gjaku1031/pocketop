@@ -75,9 +75,6 @@ public class PocketopApp extends Application {
                 if (settings().developer()) return;
                 io.github.gjaku1031.pocketop.notice.AndroidNotices.of(PocketopApp.this).skip.set(false);
                 DebugFiles.clear(PocketopApp.this);
-                io.github.gjaku1031.pocketop.extension.MarketDesk m;
-                synchronized (PocketopApp.this) { m = market; }
-                if (m != null) m.forgetAdded();   // 아직 만들지 않았으면 더한 것도 없다
             }
             @Override public void serverAgents() { PocketopMcp.get(PocketopApp.this).serverAgentsChanged(); }
             @Override public void gameStreaming() { Session s = Session.ifMade(); if (s != null) s.gameStreamingChanged(); }
