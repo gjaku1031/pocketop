@@ -22,7 +22,7 @@ import java.util.Map;
 class SettingsPageTest {
     private static Values values(Map<String, ?> stored, boolean dev, boolean skip) { return values(stored, dev, skip, SettingsPage.Connection.NONE); }
 
-    private static Values values(Map<String, ?> stored, boolean dev, boolean skip, SettingsPage.Connection c) { return new Values(stored, TermTheme.BUILT_IN, dev, skip, "0.1", "", c, SettingsUbuntu.Ubuntu.NONE, SettingsPage.Token.NONE, "Mac light"); }
+    private static Values values(Map<String, ?> stored, boolean dev, boolean skip, SettingsPage.Connection c) { return new Values(stored, TermTheme.BUILT_IN, dev, skip, "0.1", "", c, SettingsUbuntu.Ubuntu.NONE, SettingsPage.Token.NONE); }
 
     private static Row row(String id, Values v) {
         for (Group g : Group.values()) for (Row r : SettingsPage.rows(g, v)) if (r.id().equals(id)) return r;
@@ -37,7 +37,7 @@ class SettingsPageTest {
 
     @Test void 예전_모양의_줄은_셋으로_나뉘어_빠짐없이_있다() {
         Values v = values(Map.of(), false, false);
-        assertEquals(List.of("theme", "phoneColor", "widgets", "language"), ids(Group.LOOK, v));
+        assertEquals(List.of("phoneColor", "widgets", "language"), ids(Group.LOOK, v));
         assertEquals(List.of("terminal_note", "phoneTextSize", "termTheme", "theme_import", "termFont", "font_import", "lineHeight", "cellWidth", "cursorShape", "cursorBlink"),
                 ids(Group.TERMINAL, v));
         assertEquals(List.of("hangulToggle", "mouseSpeed", "cursorScale", "shellInput"), ids(Group.INPUT, v));
@@ -81,10 +81,8 @@ class SettingsPageTest {
         assertEquals(List.of("plum"), SettingsPage.options(PocketopSettings.PHONE_COLOR, v).stream().filter(SettingsPage.Option::on).map(SettingsPage.Option::value).toList());
     }
 
-    @Test void 테마_줄은_지금_테마를_보이고_테마의_배경색은_고른_것과_가린다() {
+    @Test void 색_코드로_적힌_배경색은_고른_것과_가린다() {
         Values v = values(Map.of(PocketopSettings.PHONE_COLOR, "#ececec"), false, false);
-        assertEquals("Mac light", row(PocketopSettings.THEME, v).value());
-        assertEquals(SettingsPage.Press.What.THEMES, SettingsPage.press(row(PocketopSettings.THEME, v)).what());
         assertEquals("테마의 색 #ececec", row(PocketopSettings.PHONE_COLOR, v).value());
         assertEquals(List.of(), SettingsPage.options(PocketopSettings.PHONE_COLOR, v).stream().filter(SettingsPage.Option::on).toList());
     }
@@ -211,7 +209,7 @@ class SettingsPageTest {
 
     private static Row shellInput(Map<String, ?> stored, SettingsUbuntu.Ubuntu u, boolean wireless, Pairing p, String failure) {
         return row("shellInput", new Values(stored, TermTheme.BUILT_IN, false, false, "0.1", "",
-                new SettingsPage.Connection(wireless, p, PacesetterStatus.APPLIED, failure), u, SettingsPage.Token.NONE, "Mac light"));
+                new SettingsPage.Connection(wireless, p, PacesetterStatus.APPLIED, failure), u, SettingsPage.Token.NONE));
     }
 
     @Test void 다른_앱을_열어도_모니터로는_처음에_꺼져_있고_누르면_뒤집는다() {
@@ -263,7 +261,7 @@ class SettingsPageTest {
     }
 
     private static Values token(SettingsPage.Token t) {
-        return new Values(Map.of(), TermTheme.BUILT_IN, false, false, "0.1", "", SettingsPage.Connection.NONE, SettingsUbuntu.Ubuntu.NONE, t, "Mac light");
+        return new Values(Map.of(), TermTheme.BUILT_IN, false, false, "0.1", "", SettingsPage.Connection.NONE, SettingsUbuntu.Ubuntu.NONE, t);
     }
 
     @Test void 토큰이_없으면_바로_넣고_있으면_다시_넣기와_지우기를_고른다() {

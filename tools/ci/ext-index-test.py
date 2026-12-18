@@ -132,15 +132,13 @@ class 고정한_커밋(Case):
 
     def test_그림만_든_확장은_그림의_라이선스만으로_된다(self):
         r = self.repo(ALICE)
-        phone = {"id": "light", "name": {"en": "Light"}, "phone": {"wallpaper": "phone.jpg"}}
-        files = {"phone.jpg": b"jpg", "apply.sh": "#!/bin/sh\n"}
-        c = r.commit({**files, "extension.json": manifest("note", license="CC-BY-SA-4.0", themes=[phone])})
+        phone = {"id": "light", "type": "image", "label": {"en": "Light"}, "choices": [{"image": "phone.jpg"}], "phone": "wallpaper"}
+        c = r.commit({"phone.jpg": b"jpg", "extension.json": manifest("note", license="CC-BY-SA-4.0", settings=[phone])})
         self.assertEqual("CC-BY-SA-4.0", self.checker.manifest(self.entry(ALICE, c))["license"])
-        desktop = {**phone, "id": "full", "desktop": {"apply": "apply.sh"}}
-        (r.dir / "apply.sh").chmod(0o755)
-        c = r.commit({"extension.json": manifest("note", license="CC-BY-SA-4.0", themes=[phone, desktop])})
-        self.refuses("실행되는 것이 있다 (/themes/1/desktop)", self.entry(ALICE, c))
-        c = r.commit({"extension.json": manifest("note", license="MIT AND CC-BY-SA-4.0", themes=[phone, desktop])})
+        run = {"id": "full", "type": "toggle", "label": {"en": "Full"}, "default": True, "apply": ["true"]}
+        c = r.commit({"extension.json": manifest("note", license="CC-BY-SA-4.0", settings=[phone, run])})
+        self.refuses("실행되는 것이 있다 (/settings/1/apply)", self.entry(ALICE, c))
+        c = r.commit({"extension.json": manifest("note", license="MIT AND CC-BY-SA-4.0", settings=[phone, run])})
         self.checker.manifest(self.entry(ALICE, c))
 
     def test_링크와_하위_모듈은_거절(self):
@@ -286,13 +284,11 @@ class 라이선스(unittest.TestCase):
     def test_실행되는_것을_선언한_자리(self):
         argv, say = ["true"], {"en": "Sample"}
         setting = {"id": "a", "type": "toggle", "label": say, "default": True}
-        theme = {"id": "a", "name": say, "phone": {"colors": {"text": "#000000"}, "font": "mono", "wallpaper": "a.png", "widgets": {"phone-top": ["pocketop/clock"]}}}
         for at, value in {
             "/tiles": [{"id": "a", "icon": "nf:f000", "label": say, "action": {"builtin": "x"}}],
             "/widgets": [{"id": "a", "slot": "phone-top", "shape": "text", "source": {"builtin": "x"}}],
             "/services": [{"id": "a", "cmd": argv, "when": "base"}], "/startup": [{"id": "a", "cmd": argv, "when": "base"}],
             "/install": "a.sh", "/uninstall": "a.sh", "/reload": "a.sh", "/commands": ["a"],
-            "/themes/1/desktop": [theme, {**theme, "desktop": {"apply": "a.sh"}}],
             "/settings/0/apply": [{**setting, "apply": argv}], "/settings/0/run": [{"id": "a", "type": "action", "label": say, "run": argv}],
             "/settings/1/builtin": [setting, {"id": "b", "type": "builtin", "builtin": "x"}],
             "/permissions/apt": {"apt": ["jq"], "network": False}, "/permissions/adb": {"adb": True},
@@ -302,7 +298,7 @@ class 라이선스(unittest.TestCase):
                 self.assertEqual([at], tool.running(manifest("note", **{at.split("/")[1]: value})))
         self.assertEqual([], tool.running(manifest(
             "note", **{"$schema": "x", "x-memo": argv}, description=say, icon="a.png", homepage="https://example.com", capabilities=["gpu-accel"], conflicts=["b"],
-            permissions={"network": False, "apt": []}, tiles=[], depends=[{"id": "b", "version": "^1.0.0"}], themes=[theme], data=["~/a"],
+            permissions={"network": False, "apt": []}, tiles=[], depends=[{"id": "b", "version": "^1.0.0"}], data=["~/a"],
             settings=[setting, {"id": "b", "type": "image", "label": say, "group": "look", "choices": [{"image": "a.png"}], "phone": "wallpaper", "desktop": "wallpaper"}],
             assets=[{"name": "a.jpg", "url": "https://example.com/a.jpg", "sha256": "a" * 64, "size": 1}])))
 
@@ -310,7 +306,6 @@ class 라이선스(unittest.TestCase):
         """규격에 항목을 더한 사람이 실행되는 것인지 정하게 한다"""
         d = tool.manifest_check.load(tool.manifest_check.SCHEMA)
         kinds = {"": (d["properties"], tool.INERT, {"tiles", "widgets", "services", "startup", "install", "uninstall", "reload", "commands"}),
-                 "themes": (d["properties"]["themes"]["items"]["properties"], tool.INERT_IN["themes"], {"desktop"}),
                  "settings": ({k: 1 for kind in d["$defs"]["setting"]["oneOf"] for k in kind["properties"]}, tool.INERT_IN["settings"], {"apply", "run", "builtin"})}
         for where, (have, inert, runs) in kinds.items():
             with self.subTest(where):

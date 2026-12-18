@@ -24,7 +24,7 @@ import java.util.stream.Stream;
 
 /**
  * 설치 확인창의 글 (규격 3.3 의 표, 결정 18·33·68). manifest 에 적힌 권한과 명령을 빠짐없이 늘어놓는다.
- * 문구는 모두 앱의 것이다: 제작자가 쓴 설명은 넣지 않고, 테마의 이름만 따옴표 안에 보인다. 경로와 명령은 {@link UntrustedText} 를 거친다.
+ * 문구는 모두 앱의 것이다: 제작자가 쓴 설명은 넣지 않는다. 경로와 명령은 {@link UntrustedText} 를 거친다.
  * 업데이트가 다시 물어야 하는지({@link #grown})도 이 줄들로 정한다: 보인 적 없는 것이 생기면 다시 묻는다.
  * 안드로이드 화면을 쓰지 않는다 (단위 시험).
  */
@@ -230,7 +230,6 @@ final class Consent {
         c.packages();
         c.files();
         c.scripts();
-        c.themes();
         c.commands();
         return c;
     }
@@ -287,7 +286,6 @@ final class Consent {
             (path.startsWith("~/") ? home : system).add(word(path) + " — " + Texts.get(mode));
             paths.add(path);
         }
-        for (Map<String, Object> t : m.items("themes")) for (String path : strings(map(t.get("desktop")), "files")) paths.add(path);
         show(R.string.ext_home_files, home, false);
         show(R.string.ext_system_files, system, false);
         for (Spot s : SPOTS) show(s.title, paths.stream().filter(s::touched).map(UntrustedText::word).collect(Collectors.toList()), true);
@@ -304,20 +302,6 @@ final class Consent {
 
     private static void script(List<String> out, Map<String, Object> from, String key, @StringRes int when) {
         if (from.containsKey(key)) out.add(Texts.get(when, word((String) from.get(key))));
-    }
-
-    private void themes() {
-        for (Map<String, Object> t : m.items("themes")) {
-            String name = UntrustedText.name(Manifest.localized(t.get("name"), Texts.locale().getLanguage()), (String) t.get("id"));
-            Map<String, Object> desktop = map(t.get("desktop"));
-            List<String> files = new ArrayList<>(), scripts = new ArrayList<>();
-            for (String path : strings(desktop, "files"))
-                files.add(Texts.get(path.startsWith("~/") ? R.string.ext_theme_home : R.string.ext_theme_system, word(path)));
-            script(scripts, desktop, "apply", R.string.ext_when_apply);
-            script(scripts, desktop, "revert", R.string.ext_when_revert);
-            add(Texts.get(R.string.ext_theme_files, name), files, false);
-            add(Texts.get(R.string.ext_theme_scripts, name), scripts, false);
-        }
     }
 
     // ================= 명령 =================

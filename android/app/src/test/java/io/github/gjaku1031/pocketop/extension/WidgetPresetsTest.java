@@ -139,24 +139,6 @@ class WidgetPresetsTest {
         }
     }
 
-    @Test void 위젯을_정한_테마를_입고_있으면_벗은_뒤에_보인다() throws Exception {
-        Map<String, Object> look = FakeExtensionPort.manifest("look", "1.0.0");
-        look.put("needs", Examples.object("ubuntu", "none"));
-        look.put("themes", Examples.array(Examples.object("id", "t", "name", Examples.object("en", "T"), "phone",
-                Examples.object("widgets", Examples.object("phone-side", Examples.array("pocketop/clock"))))));
-        install(look);
-        assertTrue(extensions.wear("look/t", false).done());
-        assertEquals(List.of("지금은 테마의 위젯 배치 표시 중. 테마를 해제하면 새 배치 표시"), install(official()));
-        assertEquals(List.of("clock"), side());
-        assertTrue(extensions.undress(false).done());
-        assertEquals(List.of("clock", "battery", "usage", "usage-detail"), side());
-        assertTrue(extensions.wear("look/t", false).done());
-        remove("widget-pack");
-        assertEquals(List.of("clock"), side(), "보이는 것은 테마의 것");
-        assertTrue(extensions.undress(false).done());
-        assertEquals(FIRST, saved());
-    }
-
     @Test void 오른쪽_칸을_끈_사람에게_알린다() throws Exception {
         port.pocketop.saved.put(PocketopSettings.SIDE_COLUMN, "off");
         assertEquals(2, install(official()).size());
@@ -164,7 +146,7 @@ class WidgetPresetsTest {
 
     @Test void 설정을_옮길_때는_깔기_전의_배치다() throws Exception {
         install(official());
-        Map<String, Object> out = WornTheme.without(new TreeMap<>(port.pocketop.saved));
+        Map<String, Object> out = PhoneStore.portable(new TreeMap<>(port.pocketop.saved));
         assertEquals(FIRST, out.get(PocketopSettings.WIDGETS));
         assertFalse(out.containsKey(PocketopSettings.WIDGET_PRESETS));
     }

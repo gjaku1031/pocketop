@@ -171,7 +171,7 @@ final class AndroidPhoneScreenSources {
                     io.github.gjaku1031.pocketop.guest.GuestInstall install = io.github.gjaku1031.pocketop.guest.GuestInstall.get(act);
                     io.github.gjaku1031.pocketop.guest.GuestInstall.Listener l = slow(h, c);
                     install.addListener(l);
-                    io.github.gjaku1031.pocketop.extension.Declared extensions = ((PocketopApp) act.getApplicationContext()).declared();   // 테마의 이름
+                    io.github.gjaku1031.pocketop.extension.Declared extensions = ((PocketopApp) act.getApplicationContext()).declared();   // 확장이 더한 설정 줄
                     extensions.addObserver(c);
                     io.github.gjaku1031.pocketop.shellinput.ShellInput input = io.github.gjaku1031.pocketop.shellinput.ShellInput.of(act);
                     input.watchNotice(c);
@@ -239,7 +239,7 @@ final class AndroidPhoneScreenSources {
                         io.github.gjaku1031.pocketop.pacesetter.MonitorPacesetter.of(act).status(),
                         io.github.gjaku1031.pocketop.shellinput.ShellInput.of(act).failure()),
                 UbuntuInfo.of(act).read(),
-                token(io.github.gjaku1031.pocketop.update.Updater.get(act)), ThemePage.now(act));
+                token(io.github.gjaku1031.pocketop.update.Updater.get(act)));
     }
 
     private static SettingsPage.Token token(io.github.gjaku1031.pocketop.update.Updater u) {

@@ -159,79 +159,6 @@
         "desktop": { "$ref": "#/$defs/widgetOrder" }
       }
     },
-    "themes": {
-      "type": "array",
-      "maxItems": 8,
-      "items": {
-        "type": "object",
-        "required": ["id", "name"],
-        "additionalProperties": false,
-        "anyOf": [{ "required": ["phone"] }, { "required": ["desktop"] }],
-        "properties": {
-          "id": { "$ref": "#/$defs/name" },
-          "name": { "$ref": "#/$defs/text40" },
-          "phone": {
-            "type": "object",
-            "minProperties": 1,
-            "additionalProperties": false,
-            "properties": {
-              "colors": {
-                "type": "object",
-                "minProperties": 1,
-                "additionalProperties": false,
-                "properties": {
-                  "background": { "$ref": "#/$defs/color" },
-                  "bar": { "$ref": "#/$defs/color" },
-                  "card": { "$ref": "#/$defs/color" },
-                  "selected": { "$ref": "#/$defs/color" },
-                  "border": { "$ref": "#/$defs/color" },
-                  "subtext": { "$ref": "#/$defs/color" },
-                  "text": { "$ref": "#/$defs/color" },
-                  "accent": { "$ref": "#/$defs/color" },
-                  "link": { "$ref": "#/$defs/color" },
-                  "ok": { "$ref": "#/$defs/color" },
-                  "warn": { "$ref": "#/$defs/color" },
-                  "bad": { "$ref": "#/$defs/color" },
-                  "special": { "$ref": "#/$defs/color" }
-                }
-              },
-              "font": { "$ref": "#/$defs/name" },
-              "wallpaper": { "$ref": "#/$defs/imagePath" },
-              "widgets": {
-                "type": "object",
-                "minProperties": 1,
-                "additionalProperties": false,
-                "properties": {
-                  "phone-side": { "$ref": "#/$defs/widgetOrder" },
-                  "phone-top": { "$ref": "#/$defs/widgetOrder" }
-                }
-              }
-            }
-          },
-          "desktop": {
-            "type": "object",
-            "anyOf": [{ "required": ["apply"] }, { "required": ["wallpaper"] }],
-            "additionalProperties": false,
-            "properties": {
-              "wallpaper": {
-                "description": "데스크탑의 배경화면: 묶음의 그림(png·jpg) 이나 한 가지 색(#rrggbb). 거는 것도 되돌리는 것도 엔진이 한다",
-                "type": "string",
-                "pattern": "^(#[0-9a-fA-F]{6}|(?!.*(^|/)\\.\\.?(/|$))[A-Za-z0-9_.-]+(/[A-Za-z0-9_.-]+)*\\.(png|jpg|jpeg))$",
-                "maxLength": 200
-              },
-              "apply": { "$ref": "#/$defs/bundlePath" },
-              "revert": { "$ref": "#/$defs/bundlePath" },
-              "files": {
-                "type": "array",
-                "maxItems": 32,
-                "uniqueItems": true,
-                "items": { "$ref": "#/$defs/guestFile" }
-              }
-            }
-          }
-        }
-      }
-    },
     "settings": {
       "type": "array",
       "maxItems": 32,
@@ -350,7 +277,6 @@
       "pattern": "^https://[A-Za-z0-9.-]+(:[0-9]{1,5})?(/[!-~]*)?$",
       "maxLength": 2000
     },
-    "color": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" },
     "argv": {
       "description": "셸을 거치지 않는 명령. 첫 칸이 프로그램 (PATH 에서 찾는 이름 또는 절대 경로)",
       "type": "array",

@@ -14,7 +14,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
 
-/** 폰 화면의 배경을 테마와 확장들이 바꾸고 빠질 때 (#40, 규격 6장) */
+/** 폰 화면의 배경을 확장들이 바꾸고 빠질 때 (#40, 규격 6장) */
 class WallpaperTurnsTest {
     private final FakePocketop phone = new FakePocketop();
     private final WallpaperTurns turns = new WallpaperTurns(phone);
@@ -25,39 +25,39 @@ class WallpaperTurnsTest {
     private String seen() { return phone.get(PocketopSettings.PHONE_WALLPAPER); }
 
     @Test void 나중에_고른_것이_보이고_빠지면_바로_앞의_것이_보인다() throws Exception {
-        choose(WallpaperTurns.THEME, "theme.png");
+        choose("e.f", "three.png");
         choose("a.b", "one.png");
         choose("c.d", "two.png");
         assertEquals("kept-two.png", seen());
         leave("c.d");
         assertEquals("kept-one.png", seen());
         leave("a.b");
-        assertEquals("kept-theme.png", seen());
-        leave(WallpaperTurns.THEME);
+        assertEquals("kept-three.png", seen());
+        leave("e.f");
         assertEquals(Map.of(), phone.saved, "아무도 없으면 처음과 같다");
         assertEquals(Set.of(), phone.pictures);
     }
 
     @Test void 먼저_고른_쪽이_먼저_빠져도_보이는_것은_그대로다() throws Exception {
-        choose(WallpaperTurns.THEME, "theme.png");
+        choose("e.f", "three.png");
         choose("a.b", "one.png");
-        leave(WallpaperTurns.THEME);
+        leave("e.f");
         assertEquals("kept-one.png", seen());
         leave("a.b");
-        assertNull(seen(), "해제한 테마의 배경으로 돌아가지 않는다");
+        assertNull(seen(), "먼저 빠진 쪽의 배경으로 돌아가지 않는다");
     }
 
     @Test void 다시_고르면_맨_뒤로_가고_사람이_고르지_않은_바뀜은_제자리다() throws Exception {
         choose("a.b", "one.png");
-        choose(WallpaperTurns.THEME, "theme.png");
+        choose("e.f", "three.png");
         again("a.b", "new.png");
-        assertEquals("kept-theme.png", seen(), "우분투와 함께 돌아온 값이 보이던 것을 가리지 않는다");
+        assertEquals("kept-three.png", seen(), "우분투와 함께 돌아온 값이 보이던 것을 가리지 않는다");
         again("c.d", "two.png");
-        assertEquals("kept-theme.png", seen(), "차례에 없던 쪽은 맨 앞으로");
+        assertEquals("kept-three.png", seen(), "차례에 없던 쪽은 맨 앞으로");
         choose("a.b", "one.png");
         assertEquals("kept-one.png", seen());
-        assertEquals(Map.of("a.b", "/one.png", "c.d", "/two.png", WallpaperTurns.THEME, "/theme.png"), turns.sources());
-        assertEquals(Set.of("kept-one.png", "kept-two.png", "kept-theme.png"), phone.pictures, "쓰지 않는 그림만 치운다");
+        assertEquals(Map.of("a.b", "/one.png", "c.d", "/two.png", "e.f", "/three.png"), turns.sources());
+        assertEquals(Set.of("kept-one.png", "kept-two.png", "kept-three.png"), phone.pictures, "쓰지 않는 그림만 치운다");
         again("a.b", "newer.png");
         assertEquals("kept-newer.png", seen(), "보이던 쪽이 새 판으로 바뀌면 그것이 보인다");
     }

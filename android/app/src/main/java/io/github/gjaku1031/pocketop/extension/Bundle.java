@@ -1,6 +1,5 @@
 package io.github.gjaku1031.pocketop.extension;
 
-import static io.github.gjaku1031.pocketop.extension.Manifest.map;
 import static io.github.gjaku1031.pocketop.extension.Manifest.maps;
 import static io.github.gjaku1031.pocketop.extension.Manifest.strings;
 
@@ -151,14 +150,8 @@ final class Bundle {
         List<String> commands = strings(m.json(), "commands");
         for (int i = 0; i < commands.size(); i++) script(out, "/commands/" + i, "bin/" + commands.get(i));
         icon(out, "/icon", m.json().get("icon"), images);
-        List<Map<String, Object>> tiles = m.items("tiles"), themes = m.items("themes"), settings = m.items("settings");
+        List<Map<String, Object>> tiles = m.items("tiles"), settings = m.items("settings");
         for (int i = 0; i < tiles.size(); i++) icon(out, "/tiles/" + i + "/icon", tiles.get(i).get("icon"), images);
-        for (int t = 0; t < themes.size(); t++) {
-            for (String k : List.of("apply", "revert")) script(out, "/themes/" + t + "/desktop/" + k, map(themes.get(t).get("desktop")).get(k));
-            image(out, "/themes/" + t + "/phone/wallpaper", map(themes.get(t).get("phone")).get("wallpaper"), assets, MAX_IMAGE, images);
-            String desktop = (String) map(themes.get(t).get("desktop")).get("wallpaper");
-            if (desktop != null && !desktop.startsWith("#")) image(out, "/themes/" + t + "/desktop/wallpaper", desktop, assets, MAX_IMAGE, images);
-        }
         for (int s = 0; s < settings.size(); s++) {
             List<Map<String, Object>> choices = maps(settings.get(s), "choices");
             for (int i = 0; i < choices.size(); i++) image(out, "/settings/" + s + "/choices/" + i + "/image", choices.get(i).get("image"), assets, MAX_IMAGE, images);

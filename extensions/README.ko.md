@@ -5,7 +5,7 @@
 확장은 폴더 하나다. 무엇을 하는지 적은 `extension.json`(manifest)과 우분투 안에서 도는 스크립트가 든다. 안드로이드 코드는 넣을 수 없다.
 여기서는 첫 확장을 만들어 공식 목록에 올리기까지를 다룬다. 항목 하나하나의 뜻은 [확장 규격](../docs/extension-spec.md)에 있다.
 
-**지금 앱이 하는 일.** 마켓에서 확장을 깔고, 올리고, 지운다. `services` 와 `startup` 을 띄우고, `pocketop-ext` 에 답하고, 위젯을 폰 화면과 데스크탑의 막대와 바탕에 보인다 (설정 › 모양 › 위젯 배치). 타일은 홈에 붙고, 설정 항목은 마켓의 그 확장 화면과 `group` 을 적은 설정의 묶음에 보인다. 테마를 입히고 해제한다 (설정 › 모양 › 테마). `image` 항목은 확장의 후보나 폰의 갤러리에서 고르고, `phone` 을 적으면 그 그림이 폰 화면의 배경도, `desktop` 을 적으면 모니터의 배경도 된다 (예제 `sky` 가 둘을 함께 쓴다).
+**지금 앱이 하는 일.** 마켓에서 확장을 깔고, 올리고, 지운다. `services` 와 `startup` 을 띄우고, `pocketop-ext` 에 답하고, 위젯을 폰 화면과 데스크탑의 막대와 바탕에 보인다 (설정 › 모양 › 위젯 배치). 타일은 홈에 붙고, 설정 항목은 마켓의 그 확장 화면과 `group` 을 적은 설정의 묶음에 보인다. `image` 항목은 확장의 후보나 폰의 갤러리에서 고르고, `phone` 을 적으면 그 그림이 폰 화면의 배경도, `desktop` 을 적으면 모니터의 배경도 된다 (예제 `sky` 가 둘을 함께 쓴다).
 
 ## 첫 확장
 
@@ -44,7 +44,7 @@ tools/ci/ext-manifest-check.py extensions/examples/tea
 tools/rootfs/ext-engine-test.sh -k installable_examples
 ```
 
-앞의 것은 manifest 와 파일을 본다. 테마라면 앱이 바꿔 쓸 색과 흐린 색도 "참고" 로 알린다. 뒤의 것은 `extensions/examples/` 의 확장을 모두 버리는 우분투에 깔았다 지우고, 깔기 전과 달라진 것이 있으면 실패한다. 네트워크는 쓰지 않고 apt 패키지는 빈 것으로 대신하므로, 패키지의 프로그램이 정말 도는지는 폰에서 본다.
+앞의 것은 manifest 와 파일을 본다. 뒤의 것은 `extensions/examples/` 의 확장을 모두 버리는 우분투에 깔았다 지우고, 깔기 전과 달라진 것이 있으면 실패한다. 네트워크는 쓰지 않고 apt 패키지는 빈 것으로 대신하므로, 패키지의 프로그램이 정말 도는지는 폰에서 본다.
 
 **4. 폰에 깐다.** 폰에는 우분투가 깔려 있고 화면 잠금이 있어야 한다. 길은 둘이다.
 
@@ -78,7 +78,6 @@ tools/debug/gui.sh ext 'remove alice.tea'
 | [`notes`](examples/notes) | 타일의 네 동작(화면 없이, 폰 터미널, 모니터, 앱에 든 기능)과 설정 항목. 설정값 읽기, `apply` |
 | [`ssh`](examples/ssh) | 사람에게 묻기: 폰에서 비밀값 받기, 공유 시트, 남겨야 하는 데이터 |
 | [`sky`](examples/sky) | 그림만 든 확장: 폰 화면과 모니터의 배경을 함께, 또는 모니터만 따로 고른다. 스크립트가 없고 우분투 없이도 된다 (그때는 폰 화면만) |
-| [`paper`](examples/paper) | 테마: 폰의 색과 KDE 데스크탑의 색을 함께 바꾸고, 해제하면 되돌린다. 우분투가 없어도 폰 부분은 쓴다 |
 
 깔 수는 없고 manifest 만 있는 예제는 [`schema/examples`](schema/examples) 에 더 있다.
 
@@ -92,7 +91,6 @@ tools/debug/gui.sh ext 'remove alice.tea'
 | 제 폴더 밖에 파일 쓰기 | [`permissions.files`](../docs/extension-spec.md#33-권한-permissions) 와 `install` |
 | 홈에 타일 | [`tiles`](../docs/extension-spec.md#35-타일-tiles) |
 | 사람이 고르는 값 | [`settings`](../docs/extension-spec.md#38-설정-항목-settings). 스크립트는 `$POCKETOP_EXT_CONFIG/settings.json` 에서 읽는다 |
-| 폰과 데스크탑의 색·배경 | [`themes`](../docs/extension-spec.md#37-테마-themes) |
 | 값 보이기 | [`widgets`](../docs/extension-spec.md#36-위젯-widgets) |
 | 프로그램을 띄워 두기, 켜질 때 한 번 돌리기 | [`services`, `startup`](../docs/extension-spec.md#39-자동-실행-services-startup) |
 | 사용자의 셸에 명령 내놓기 | [`commands`](../docs/extension-spec.md#310-스크립트명령자산데이터) |

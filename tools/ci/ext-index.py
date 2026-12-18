@@ -318,9 +318,8 @@ class Forge:
 # ---------- 라이선스 ----------
 # 실행되지 않는 것으로 확인한 항목. 여기 없는 것은 실행되는 것으로 친다: 규격에 항목이 늘어도 말없이 지나가지 않는다
 INERT = {"$schema", "apiVersion", "id", "name", "summary", "description", "icon", "author", "homepage", "version", "license", "minAppVersion",
-         "platforms", "needs", "capabilities", "permissions", "depends", "conflicts", "widgetLayout", "themes", "settings", "assets", "data"}
-INERT_IN = {"themes": {"id", "name", "phone"},
-            "settings": {"id", "type", "label", "sub", "group", "choices", "default", "min", "max", "step", "maxLength", "phone", "desktop"}}
+         "platforms", "needs", "capabilities", "permissions", "depends", "conflicts", "widgetLayout", "settings", "assets", "data"}
+INERT_IN = {"settings": {"id", "type", "label", "sub", "group", "choices", "default", "min", "max", "step", "maxLength", "phone", "desktop"}}
 
 
 def running(manifest):

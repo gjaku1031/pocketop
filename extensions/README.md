@@ -5,7 +5,7 @@
 An extension is one folder: an `extension.json` (the manifest) that says what it does, and scripts that run inside Ubuntu. It cannot contain Android code.
 This page takes you from a first extension to the official list. Every manifest field is defined in the [extension spec](../docs/extension-spec.md) (Korean).
 
-**What the app does today.** It installs, updates and removes extensions from the market. It runs `services` and `startup`, answers `pocketop-ext`, and shows widgets on the phone screen, on the desktop panel and on the desktop itself (Settings › Appearance › Widgets). Tiles go on the home screen. Settings appear on the extension's page in the market, and also in a settings group if you name one in `group`. It puts themes on and takes them off (Settings › Appearance › Themes). For `image` settings people pick one of your pictures or one from the phone’s gallery, and with `phone` the picture also becomes the phone screen’s background. With `desktop` it becomes the monitor’s background too (the `sky` example uses both).
+**What the app does today.** It installs, updates and removes extensions from the market. It runs `services` and `startup`, answers `pocketop-ext`, and shows widgets on the phone screen, on the desktop panel and on the desktop itself (Settings › Appearance › Widgets). Tiles go on the home screen. Settings appear on the extension's page in the market, and also in a settings group if you name one in `group`. For `image` settings people pick one of your pictures or one from the phone’s gallery, and with `phone` the picture also becomes the phone screen’s background. With `desktop` it becomes the monitor’s background too (the `sky` example uses both).
 
 ## Your first extension
 
@@ -44,7 +44,7 @@ tools/ci/ext-manifest-check.py extensions/examples/tea
 tools/rootfs/ext-engine-test.sh -k installable_examples
 ```
 
-The first checks the manifest and the files. For a theme it also lists, marked "참고" (note), the colours the app would replace and the ones that are hard to see. The second installs and removes every extension in `extensions/examples/` in a throwaway Ubuntu, and fails if anything is different from before. It uses no network and replaces apt packages with empty ones, so check on a phone that the programs from your packages really run.
+The first checks the manifest and the files. The second installs and removes every extension in `extensions/examples/` in a throwaway Ubuntu, and fails if anything is different from before. It uses no network and replaces apt packages with empty ones, so check on a phone that the programs from your packages really run.
 
 **4. Install it on a phone.** The phone needs Ubuntu installed in the app and a screen lock. There are two ways.
 
@@ -78,7 +78,6 @@ Raise `version` before you install a changed copy from a file. The [debugging gu
 | [`notes`](examples/notes) | The four tile actions (in the background, in the phone terminal, on the monitor, a feature of the app) and settings. Reading a setting, `apply` |
 | [`ssh`](examples/ssh) | Asking the person: a secret typed on the phone, the share sheet, data that must be kept |
 | [`sky`](examples/sky) | Pictures only: pick one background for the phone screen and the monitor, or a different one for the monitor. No scripts, works without Ubuntu (phone screen only) |
-| [`paper`](examples/paper) | A theme: changes the phone and the KDE desktop together and puts both back when removed. The phone part works without Ubuntu |
 
 [`schema/examples`](schema/examples) has more manifests. Those are manifests only and cannot be installed.
 
@@ -92,7 +91,6 @@ Required: `apiVersion`, `id`, `name`, `summary`, `author`, `version`, `license`,
 | Write files outside your own folders | [`permissions.files`](../docs/extension-spec.md#33-권한-permissions) and `install` |
 | Put a tile on the home screen | [`tiles`](../docs/extension-spec.md#35-타일-tiles) |
 | Let the person choose a value | [`settings`](../docs/extension-spec.md#38-설정-항목-settings). Scripts read it from `$POCKETOP_EXT_CONFIG/settings.json` |
-| Change the colours and background of the phone and desktop | [`themes`](../docs/extension-spec.md#37-테마-themes) |
 | Show a value | [`widgets`](../docs/extension-spec.md#36-위젯-widgets) |
 | Keep a program running, or run one at start | [`services`, `startup`](../docs/extension-spec.md#39-자동-실행-services-startup) |
 | Offer a command in the person's shell | [`commands`](../docs/extension-spec.md#310-스크립트명령자산데이터) |

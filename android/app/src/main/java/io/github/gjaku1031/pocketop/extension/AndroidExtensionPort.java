@@ -53,10 +53,10 @@ public final class AndroidExtensionPort implements Extensions.Port {
     private final Context app;
     private final Supplier<String> otherWork;
     private final Services services;
-    private final Themes.Phone pocketop;
+    private final PhoneStore pocketop;
 
     /** @param otherWork {@link Extensions.Port#otherWork} */
-    public AndroidExtensionPort(Context app, Supplier<String> otherWork, Services services, AndroidThemePhone pocketop) {
+    public AndroidExtensionPort(Context app, Supplier<String> otherWork, Services services, AndroidPhoneStore pocketop) {
         this.app = app.getApplicationContext();
         this.otherWork = otherWork;
         this.services = services;
@@ -188,7 +188,7 @@ public final class AndroidExtensionPort implements Extensions.Port {
     }
 
     @Override public Runnable hold(Collection<String> ids) { return services.hold(ids); }
-    @Override public Themes.Phone pocketop() { return pocketop; }
+    @Override public PhoneStore pocketop() { return pocketop; }
     @Override public List<String> open(Collection<String> ids) {
         return ids.stream().filter(id -> !MarkedProcesses.find(java.nio.file.Paths.get("/proc"), m -> ExtensionRun.opened(m) && ExtensionRun.ext(m).equals(id)).isEmpty()).collect(java.util.stream.Collectors.toList());
     }

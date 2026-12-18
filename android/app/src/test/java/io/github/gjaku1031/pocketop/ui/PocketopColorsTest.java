@@ -86,8 +86,8 @@ class PocketopColorsTest {
         }
     }
 
-    /** 확장을 만드는 사람에게 미리 알리는 도구(tools/ci/ext-manifest-check.py)와 같은 답을 낸다 */
-    @Test void 검사_도구와_같은_색을_바꾸고_같은_색을_흐리다고_본다() throws Exception {
+    /** 예제 colors.json 의 줄마다 적힌 대로 바꾸고 흐리다고 본다 */
+    @Test void 예제와_같은_색을_바꾸고_같은_색을_흐리다고_본다() throws Exception {
         JSONArray rows = new JSONArray(Files.readString(Path.of("../../extensions/schema/examples/colors.json")));
         for (int i = 0; i < rows.length(); i++) {
             JSONObject row = rows.getJSONObject(i), colors = row.getJSONObject("colors");

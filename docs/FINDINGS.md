@@ -660,7 +660,7 @@ Plasma 6.6 을 컨테이너(X11)에서 띄워 쟀다 (2026-12-13, `tools/rootfs/
 - 창틀이 사라진다: 테마를 입은 채 껐다 켜고 해제하면 모든 창의 제목줄과 단추가 없다. 다시 켜도, 다른 테마를 입혀도 그대로다 (노트20 에서 두 번 다, 컨테이너에서도).
   - 원인: KWin 은 켜질 때 창틀이 `library=org.kde.kwin.aurorae` 에 `theme=__aurorae__svg__…` 이면 새 부품으로 옮긴다 (KWin 6.6 `decorationbridge.cpp` 의 `migrateAuroraeTheme`). 읽는 것은 기본값 층까지인데 쓰는 곳은 사람의 `~/.config/kwinrc` 라, 거기에 `library=org.kde.kwin.aurorae.v2` 한 줄이 남는다.
     해제하면 층의 `theme` 만 사라져 이름 없는 그림 창틀이 된다.
-  - 대처 (지금은 내린 `theme-pebble` 의 [`frame.sh`](https://github.com/gjaku1031/pocketop/blob/87d70fc6cf369bd5ca7c7afd7bc84937c690c26b/extensions/theme-pebble/theme/frame.sh). 같은 법이 [규격 3.7](extension-spec.md#37-테마-themes) 에 있다): 처음부터 `.v2` 로 적는다. 입힐 때와 해제할 때 사람의 `kwinrc` 에서 이름 없는 그림 창틀(`org.kde.kwin.aurorae…` 인데 `theme` 이 없거나 이 테마의 것)과 `library[$d]` 를 지운다. 시스템 설정은 그림 창틀을 늘 이름과 함께 적으므로 사람이 고른 것이 아니다. 이미 줄이 남은 우분투도 다시 입히거나 해제하면 낫는다.
+  - 대처 (지금은 내린 `theme-pebble` 의 [`frame.sh`](https://github.com/gjaku1031/pocketop/blob/87d70fc6cf369bd5ca7c7afd7bc84937c690c26b/extensions/theme-pebble/theme/frame.sh). 같은 법이 규격 3.7 (0.5.6 에 뺐다) 에 있다): 처음부터 `.v2` 로 적는다. 입힐 때와 해제할 때 사람의 `kwinrc` 에서 이름 없는 그림 창틀(`org.kde.kwin.aurorae…` 인데 `theme` 이 없거나 이 테마의 것)과 `library[$d]` 를 지운다. 시스템 설정은 그림 창틀을 늘 이름과 함께 적으므로 사람이 고른 것이 아니다. 이미 줄이 남은 우분투도 다시 입히거나 해제하면 낫는다.
   - `kwriteconfig6 --delete` 로 지우지 않는다. 기본값 층에 값이 있으면 `library[$d]`("기본값도 쓰지 않는다")를 남겨 다음에 입힐 때 테마의 창틀을 막는다.
   - KDE 는 고른 값이 기본값 층과 같으면 적지 않는다. 층이 `.v2` 인 동안 다른 그림 창틀을 고르면 `theme` 만 적히므로, 해제할 때 `library` 를 채워 고른 창틀을 남긴다.
   - `--session` 시험이 놓친 까닭: 사람의 `kwinrc` 를 견주지 않았고, KWin 이 그리는 창틀도 묻지 않았다 (화면은 찍기만 했다). 게다가 처음에 입혔다 해제하며 남긴 줄이 그 뒤의 모든 "입히기 전" 에 들어, 견줘도 같아 보인다. 이제 둘 다 보고, 처음의 해제 뒤를 KDE 의 창틀과 바로 견준다. 색만 바꾸는 `theme-dark` 와 `paper` 는 창틀을 적지 않아 이 길이 없다.

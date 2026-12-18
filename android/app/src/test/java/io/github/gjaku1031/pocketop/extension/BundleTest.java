@@ -110,21 +110,6 @@ class BundleTest {
         assertEquals(List.of("/settings/0/choices/3/image", "/settings/0/choices/4/image"), b.check(m, NO_IMAGES).stream().map(Problem::at).toList());
     }
 
-    @Test void 테마의_데스크탑_배경화면은_그림이면_묶음에_있어야_하고_색이면_보지_않는다() throws IOException {
-        Map<String, Object> json = Examples.one("tiles");
-        Map<String, Object> desktop = Examples.object("wallpaper", "theme/desk.png");
-        Examples.set(json, "/themes", Examples.array(Examples.object("id", "t", "name", Examples.object("en", "T"), "desktop", desktop)));
-        tiles();
-        Manifest m = Examples.manifest(json);
-        assertEquals(List.of("/themes/0/desktop/wallpaper"), wrong(m), "파일이 없다");
-        write("theme/desk.png", png(Bundle.MAX_IMAGE, 100), false);
-        assertEquals(List.of(), wrong(m));
-        write("theme/desk.png", png(Bundle.MAX_IMAGE + 1, 100), false);
-        assertEquals(List.of("/themes/0/desktop/wallpaper"), wrong(m), "너무 크다");
-        desktop.put("wallpaper", "#282c34");
-        assertEquals(List.of(), wrong(Examples.manifest(json)));
-    }
-
     @Test void 링크와_못_쓰는_이름과_자산_자리를_거절한다() throws IOException {
         tiles();
         for (String link : List.of("link", "icons/link")) {

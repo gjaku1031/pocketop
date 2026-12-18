@@ -426,11 +426,9 @@ class ExtensionSettingsTest {
         assertFalse(settings.set(EXT, "both", "in/dusk.png"), "사람이 아무것도 고르지 않았다");
         settings.choose(EXT, "both", "in/dawn.png");
         hanging.accept(0);
-        turns.set(WallpaperTurns.THEME, "x", new File("theme.png"), true, Map.of());
         assertTrue(settings.set(EXT, "both", "in/dusk.png"));
         assertEquals("in+dusk.png", hung.get(1), "맨 위로 올리지 않는다");
         hanging.accept(0);
-        assertEquals("kept-theme.png", seen(), "그 위에 고른 것은 그대로");
         assertTrue(settings.get(EXT, "both").endsWith("/in+dusk.png"));
         for (String bad : List.of("", "in/none.png", settings.get(EXT, "both"), "/etc/passwd")) assertFalse(settings.set(EXT, "both", bad), bad);
         settings.photo(EXT, "both", "하나");
@@ -461,24 +459,23 @@ class ExtensionSettingsTest {
 
     private String seen() { return pocketop.get(io.github.gjaku1031.pocketop.settings.PocketopSettings.PHONE_WALLPAPER); }
 
-    @Test void 고른_그림이_폰_화면의_배경도_되고_지우면_앞의_것으로_돌아간다() throws Exception {
-        turns.set(WallpaperTurns.THEME, "", new File("theme.png"), true, Map.of());
+    @Test void 고른_그림이_폰_화면의_배경도_되고_지우면_처음으로_돌아간다() throws Exception {
         install("1.1.0", List.of(WALL, PICTURE));
-        assertEquals("kept-theme.png", seen());
+        assertNull(seen());
         bundle("in/dawn.png", "새벽");
         assertTrue(settings.choose(EXT, "wall", "in/dawn.png"));
         assertEquals("kept-in+dawn.png", seen());
         settings.photo(EXT, "picture", "하나");
         assertEquals("kept-in+dawn.png", seen(), "pocketop 을 적지 않은 항목은 배경과 상관없다");
         change("wall", "");
-        assertEquals("kept-theme.png", seen());
+        assertNull(seen());
         settings.choose(EXT, "wall", "in/dawn.png");
         removing();
         settled();
         records.remove(EXT);
         settled();
-        assertEquals("kept-theme.png", seen());
-        assertEquals(Set.of("kept-theme.png"), pocketop.pictures);
+        assertNull(seen());
+        assertEquals(Set.of(), pocketop.pictures);
     }
 
     @Test void 배경은_값이_달라졌을_때만_다시_맞춘다() throws Exception {
@@ -568,7 +565,6 @@ class ExtensionSettingsTest {
 
     @Test void 확장이_없어도_고른_사진이_두_화면에_걸리고_다시_켜도_같고_고르지_않음이면_앞의_것이다() throws Exception {
         bare();
-        turns.set(WallpaperTurns.THEME, "", new File("theme.png"), true, Map.of());
         assertEquals(List.of("picture=", "monitor="), app());
         assertEquals(List.of(), hung, "고른 적이 없으면 엔진을 부르지 않는다");
         choose("picture", "바다");
@@ -584,7 +580,7 @@ class ExtensionSettingsTest {
         assertEquals(before, pocketop.saved);
         assertEquals(1, hung.size(), "이미 걸려 있다");
         clear("picture");
-        assertEquals("kept-theme.png", seen());
+        assertNull(seen());
         assertEquals("", hung.get(1));
         hanging.accept(0);
         assertEquals(Set.of(), pending);

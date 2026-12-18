@@ -63,24 +63,6 @@
     <!-- 명령이 거듭 실패해 멈춘 위젯 (#42) -->
     <string name="widget_stopped">stopped · tap to retry</string>
     <!-- 위젯 배치 화면 (#120) -->
-    <string name="themes_title">Theme</string>
-    <string name="themes_sub">Colors, wallpaper and widgets for the phone screen and desktop</string>
-    <string name="themes_none">Default</string>
-    <string name="themes_none_sub">As set in Settings</string>
-    <string name="themes_off_sub">Remove the theme and restore the previous look</string>
-    <string name="themes_empty">No themes installed</string>
-    <string name="themes_gone">The extension with this theme isn’t installed</string>
-    <string name="themes_on">In use</string>
-    <string name="themes_putting_on">Applying…</string>
-    <string name="themes_taking_off">Removing…</string>
-    <string name="themes_phone">Changes the phone screen</string>
-    <string name="themes_both">Changes the phone screen and desktop</string>
-    <string name="themes_both_no_desktop">Changes the phone screen, and the desktop once installed</string>
-    <string name="themes_desktop">Changes the desktop</string>
-    <string name="themes_desktop_missing">Changes the desktop. Requires the desktop</string>
-    <string name="themes_ask_title">Some settings changed after the theme was applied</string>
-    <string name="themes_ask_restore">Go back to before the theme</string>
-    <string name="themes_ask_keep">Leave them as they are now</string>
     <string name="settings_pocketop_color_theme">Theme color %1$s</string>
     <string name="widgets_title">Widgets</string>
     <string name="widgets_sub">Widgets and order on the phone screen and desktop panel</string>
@@ -1528,12 +1510,6 @@
     <string name="ext_when_install">On install: %1$s</string>
     <string name="ext_when_uninstall">On removal: %1$s</string>
     <string name="ext_when_reload">After install, removal or undo: %1$s</string>
-    <string name="ext_theme_files">Files changed when the theme %1$s is applied</string>
-    <string name="ext_theme_home">Home folder: %1$s</string>
-    <string name="ext_theme_system">System: %1$s</string>
-    <string name="ext_theme_scripts">Scripts run when the theme %1$s is applied or removed</string>
-    <string name="ext_when_apply">On apply: %1$s</string>
-    <string name="ext_when_revert">After taking it off: %1$s</string>
     <string name="ext_auto">Commands that run by themselves</string>
     <string name="ext_service_base">While Ubuntu is on: %1$s</string>
     <string name="ext_service_desktop">While the desktop is up: %1$s</string>
@@ -1577,7 +1553,6 @@
     <string name="ext_with_removed">Also removed: %1$s</string>
     <!-- 위젯 묶음 확장(widgetLayout)을 깔거나 지운 결과 (extension/WidgetPresets) -->
     <string name="ext_layout_done">Widget layout changed. Removing this extension restores the previous one</string>
-    <string name="ext_layout_under_theme">The theme’s widget layout is showing. The new one appears when you remove the theme</string>
     <string name="ext_layout_side_off">The right column is off, so its widgets are hidden. Turn it on in Settings &gt; Widgets</string>
     <string name="ext_layout_undone">Widget layout restored. Your own changes were kept</string>
     <string name="ext_failed">Couldn’t install the extension. %1$s</string>
@@ -1626,18 +1601,7 @@
     <string name="ext_note_package_back">Packages installed again: %1$s</string>
     <string name="ext_note_package_lost">Packages that could not be put back: %1$s</string>
     <string name="ext_note_packages_unknown">Packages left alone: no list from before the install</string>
-    <string name="theme_done">Theme applied</string>
-    <string name="theme_failed">Couldn’t apply the theme. %1$s</string>
-    <string name="theme_off_done">Theme removed</string>
-    <string name="theme_off_failed">Couldn’t remove the theme. %1$s</string>
-    <string name="theme_gone">The extension with that theme isn’t installed</string>
-    <string name="theme_desktop_left">The phone is restored, but not the desktop yet (%1$s). Pocketop tries again next time</string>
-    <string name="theme_not_again">Couldn’t reapply the theme %1$s, so it was removed. %2$s</string>
-    <string name="theme_note_wallpaper">The desktop didn’t answer, so the wallpaper hasn’t changed yet. Restart the desktop</string>
-    <string name="theme_note_revert">The theme’s reload script failed (code %1$s). Restart the desktop to see the restored look</string>
-    <string name="theme_part_colors">Colors on the phone</string>
-    <string name="theme_part_font">Font on the phone</string>
-    <string name="theme_part_widgets">Widget layout</string>
+    <string name="ext_note_wallpaper_later">The desktop didn’t answer, so the wallpaper hasn’t changed yet. Restart the desktop</string>
     <string name="ext_note_reload">The extension’s reload script failed (code %1$s)</string>
     <string name="ext_note_uninstall">The extension’s uninstall script failed (code %1$s)</string>
     <string name="ext_note_step">Part of the removal couldn’t be finished</string>
@@ -1726,7 +1690,6 @@
     <string name="market_depends">Requires: %1$s</string>
     <string name="market_tiles">Tiles: %1$d</string>
     <string name="market_widgets">Widgets: %1$d</string>
-    <string name="market_themes">Themes: %1$d</string>
     <string name="market_optional">Install together</string>
     <string name="market_parts">What’s included</string>
     <string name="market_part_of">Included in %1$s</string>

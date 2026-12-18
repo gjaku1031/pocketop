@@ -22,13 +22,6 @@ class ImportPrefsTest {
         assertEquals(Map.of("autoStart", "on"), of("pocketop", Map.of("autoStart", true)).kept.get("pocketop"));
     }
 
-    @Test void 테마를_입은_채_만든_백업은_입기_전의_값을_옮긴다() {
-        String worn = "{\"theme\":\"look/light\",\"state\":\"ON\",\"keep\":false,\"desktop\":false,\"was\":{\"phoneColor\":\"black\",\"phoneFont\":null},\"set\":{\"phoneColor\":\"#ffffff\",\"phoneFont\":\"mono\"}}";
-        ImportPrefs p = of("pocketop", Map.of("theme", worn, "phoneColor", "#ffffff", "phoneFont", "mono"));
-        assertEquals(Map.of("pocketop", Map.of("phoneColor", "black")), p.kept);
-        assertEquals(List.of(), p.left);
-    }
-
     @Test void 개발자_옵션은_백업으로_켜지지_않는다() {
         ImportPrefs p = of("pocketop", Map.of("developer", true));
         assertEquals(Map.of(), p.kept);

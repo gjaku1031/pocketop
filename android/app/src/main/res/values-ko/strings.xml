@@ -63,24 +63,6 @@
     <!-- 명령이 거듭 실패해 멈춘 위젯 (#42) -->
     <string name="widget_stopped">멈춤 · 누르면 다시</string>
     <!-- 위젯 배치 화면 (#120) -->
-    <string name="themes_title">테마</string>
-    <string name="themes_sub">폰 화면과 데스크톱의 색·배경·위젯 배치</string>
-    <string name="themes_none">기본</string>
-    <string name="themes_none_sub">설정에서 고른 모습</string>
-    <string name="themes_off_sub">테마를 해제하고 이전 모습으로</string>
-    <string name="themes_empty">설치된 테마 없음</string>
-    <string name="themes_gone">이 테마의 확장이 설치되어 있지 않음</string>
-    <string name="themes_on">쓰는 중</string>
-    <string name="themes_putting_on">입히는 중…</string>
-    <string name="themes_taking_off">해제하는 중…</string>
-    <string name="themes_phone">폰 화면 변경</string>
-    <string name="themes_both">폰 화면과 데스크톱 변경</string>
-    <string name="themes_both_no_desktop">폰 화면 변경. 데스크톱을 설치하면 데스크톱도 변경</string>
-    <string name="themes_desktop">데스크톱 변경</string>
-    <string name="themes_desktop_missing">데스크톱 변경. 데스크톱 설치 필요</string>
-    <string name="themes_ask_title">테마를 입힌 뒤 바뀐 설정이 있습니다</string>
-    <string name="themes_ask_restore">입히기 전으로 되돌리기</string>
-    <string name="themes_ask_keep">지금 그대로 두기</string>
     <string name="settings_pocketop_color_theme">테마의 색 %1$s</string>
     <string name="widgets_title">위젯 배치</string>
     <string name="widgets_sub">폰 화면과 데스크톱 막대의 위젯·순서, 오른쪽 칸</string>
@@ -1528,12 +1510,6 @@
     <string name="ext_when_install">설치할 때: %1$s</string>
     <string name="ext_when_uninstall">제거할 때: %1$s</string>
     <string name="ext_when_reload">설치·제거·되돌리기 뒤: %1$s</string>
-    <string name="ext_theme_files">%1$s 테마를 입힐 때 바꾸는 파일</string>
-    <string name="ext_theme_home">홈 폴더: %1$s</string>
-    <string name="ext_theme_system">시스템: %1$s</string>
-    <string name="ext_theme_scripts">%1$s 테마를 입히고 해제할 때 스크립트 실행</string>
-    <string name="ext_when_apply">입힐 때: %1$s</string>
-    <string name="ext_when_revert">풀고 나서: %1$s</string>
     <string name="ext_auto">자동으로 실행되는 명령</string>
     <string name="ext_service_base">우분투가 켜져 있는 동안: %1$s</string>
     <string name="ext_service_desktop">데스크톱이 떠 있는 동안: %1$s</string>
@@ -1577,7 +1553,6 @@
     <string name="ext_with_removed">함께 제거한 확장: %1$s</string>
     <!-- 위젯 묶음 확장(widgetLayout)을 깔거나 지운 결과 (extension/WidgetPresets) -->
     <string name="ext_layout_done">위젯 배치 변경됨. 이 확장을 제거하면 이전 배치로 돌아옴</string>
-    <string name="ext_layout_under_theme">지금은 테마의 위젯 배치 표시 중. 테마를 해제하면 새 배치 표시</string>
     <string name="ext_layout_side_off">오른쪽 칸이 꺼져 있어 그 칸의 위젯은 보이지 않음. 설정 &gt; 위젯 배치에서 켜기</string>
     <string name="ext_layout_undone">위젯 배치를 확장 설치 전으로 되돌림. 직접 바꾼 것은 유지</string>
     <string name="ext_failed">확장을 설치할 수 없습니다. %1$s</string>
@@ -1626,18 +1601,7 @@
     <string name="ext_note_package_back">다시 설치한 패키지: %1$s</string>
     <string name="ext_note_package_lost">되돌리지 못한 패키지: %1$s</string>
     <string name="ext_note_packages_unknown">설치 전 패키지 목록이 없어 패키지는 그대로 둠</string>
-    <string name="theme_done">테마 적용됨</string>
-    <string name="theme_failed">테마를 적용할 수 없습니다. %1$s</string>
-    <string name="theme_off_done">테마 해제됨</string>
-    <string name="theme_off_failed">테마를 해제할 수 없습니다. %1$s</string>
-    <string name="theme_gone">그 테마의 확장이 설치되어 있지 않음</string>
-    <string name="theme_desktop_left">폰은 되돌렸지만 데스크톱은 아직 (%1$s). 다음에 Pocketop을 켤 때 다시 시도</string>
-    <string name="theme_not_again">%1$s 테마를 다시 적용할 수 없어 해제했습니다. %2$s</string>
-    <string name="theme_note_wallpaper">데스크톱이 응답하지 않아 배경화면이 아직 바뀌지 않음. 데스크톱을 다시 시작하면 적용</string>
-    <string name="theme_note_revert">테마의 다시 읽기 스크립트 실패 (코드 %1$s). 데스크톱을 다시 시작하면 되돌린 모습 표시</string>
-    <string name="theme_part_colors">폰 화면의 색</string>
-    <string name="theme_part_font">폰 화면의 글꼴</string>
-    <string name="theme_part_widgets">위젯 배치</string>
+    <string name="ext_note_wallpaper_later">데스크톱이 응답하지 않아 배경화면이 아직 바뀌지 않음. 데스크톱을 다시 시작하면 적용</string>
     <string name="ext_note_reload">확장의 다시 읽기 스크립트 실패 (코드 %1$s)</string>
     <string name="ext_note_uninstall">확장의 제거 스크립트 실패 (코드 %1$s)</string>
     <string name="ext_note_step">제거 중 끝내지 못한 부분 있음</string>
@@ -1726,7 +1690,6 @@
     <string name="market_depends">함께 있어야 하는 확장: %1$s</string>
     <string name="market_tiles">타일 %1$d</string>
     <string name="market_widgets">위젯 %1$d</string>
-    <string name="market_themes">테마 %1$d</string>
     <string name="market_optional">함께 설치</string>
     <string name="market_parts">들어 있는 것</string>
     <string name="market_part_of">%1$s에 포함</string>

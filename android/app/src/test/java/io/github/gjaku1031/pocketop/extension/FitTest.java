@@ -64,7 +64,6 @@ class FitTest {
     @Test void 공식_예제는_맞는_폰에_깔린다() {
         assertNull(rest(Examples.one("ssh"), FakeExtensionPort.OFFICIAL));
         assertNull(rest(Examples.one("widgets"), community("Example")), "소유자는 소문자로 견준다");
-        assertNull(rest(Examples.one("theme-mac"), FakeExtensionPort.OFFICIAL));
     }
 
     @Test void 목록_밖의_저장소는_소유자의_이름표만_쓴다() {
@@ -109,8 +108,8 @@ class FitTest {
 
     @Test void 우분투가_없어도_되는_확장은_우분투_없이_깔린다() {
         phone.ubuntu = Fit.Ubuntu.NONE;
-        assertNull(rest(Examples.one("theme-mac"), FakeExtensionPort.OFFICIAL));
-        assertEquals("우분투 필요", rest(Examples.set(Examples.one("theme-mac"), "/needs/ubuntu", "base"), FakeExtensionPort.OFFICIAL));
+        assertNull(rest(Examples.one("wallpaper"), FakeExtensionPort.OFFICIAL));
+        assertEquals("우분투 필요", rest(Examples.set(Examples.one("wallpaper"), "/needs/ubuntu", "base"), FakeExtensionPort.OFFICIAL));
     }
 
     @Test void 따로_받을_파일이_있는_확장도_된다() { assertNull(rest(Examples.one("wallpaper"), FakeExtensionPort.OFFICIAL)); }

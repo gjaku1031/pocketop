@@ -85,7 +85,7 @@ class SettingsExtensionsTest {
     @Test void 앱의_배경_사진은_배경색_다음에_앱의_줄로_있다() {
         ExtensionSetting s = new ExtensionSetting("_app", "", "picture", Type.IMAGE, "배경 사진", "설명", ExtensionSetting.Group.LOOK, List.of(), "", 0, 0, 1, 0, false, true, true, null);
         List<Row> rows = SettingsPage.rows(Group.LOOK, SettingsPage.Values.NONE.extensions(List.of(new Shown(s, "/x/photo-1.jpg", false), HIDE)));
-        assertEquals(List.of("theme", "phoneColor", "extension:_app/picture", "widgets", "language", "extension:a.b/hide"), rows.stream().map(Row::id).toList());
+        assertEquals(List.of("phoneColor", "extension:_app/picture", "widgets", "language", "extension:a.b/hide"), rows.stream().map(Row::id).toList());
         Row r = rows.get(2);
         assertEquals(List.of("배경 사진", "갤러리에서 고른 그림", "설명"), List.of(r.label(), r.value(), r.sub()), "확장의 것이라고 하지 않는다");
         assertEquals(SettingsPage.Press.What.EXTENSION, SettingsPage.press(r).what());

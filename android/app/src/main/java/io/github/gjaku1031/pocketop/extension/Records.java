@@ -102,10 +102,10 @@ final class Records {
         return read(guestHome).values().stream().anyMatch(e -> HALF.contains(e.state));
     }
 
-    /** 테마나 확장의 배경화면이 데스크탑이 처음 뜨기를 기다린다 */
+    /** 확장의 배경화면이 데스크탑이 처음 뜨기를 기다린다 */
     static boolean wallpaperWaits(File guestHome) {
-        JSONObject worn = engine(guestHome, "theme.json").optJSONObject("wallpaper"), hung = engine(guestHome, "wallpapers.json");
-        boolean waits = worn != null && worn.optBoolean("waiting");
+        JSONObject hung = engine(guestHome, "wallpapers.json");
+        boolean waits = false;
         for (Iterator<String> ext = hung.keys(); ext.hasNext(); ) {
             JSONObject w = hung.optJSONObject(ext.next());
             waits |= w != null && w.optBoolean("waiting");

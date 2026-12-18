@@ -35,10 +35,7 @@ public final class FakeExtensionPort implements Extensions.Port {
             "install", "echo '{\"ok\": true, \"result\": {\"id\": \"x\"}}'",
             "uninstall", "echo '{\"ok\": true, \"result\": {\"id\": \"x\"}}'",
             "plan-uninstall", "echo '{\"ok\": true, \"result\": {}}'",
-            "theme-on", "echo '{\"ok\": true, \"result\": {}}'",
-            "theme-changed", "echo '{\"ok\": true, \"result\": {\"changed\": []}}'",
-            "theme-off", "echo '{\"ok\": true, \"result\": {}}'",
-            "theme-wallpaper", "echo '{\"ok\": true, \"result\": {}}'",
+            "desktop-up", "echo '{\"ok\": true, \"result\": {}}'",
             "recover", "echo '{\"ok\": true, \"result\": {\"recovered\": []}}'"));
     /** 부른 차례 */
     final List<List<String>> calls = Collections.synchronizedList(new ArrayList<>());
@@ -235,7 +232,7 @@ public final class FakeExtensionPort implements Extensions.Port {
     /** {@link #removed} 로 알린 지운 확장들 */
     public final List<List<String>> removed = new ArrayList<>();
     @Override public void removed(List<String> ids) { removed.add(List.copyOf(ids)); }
-    @Override public Themes.Phone pocketop() { return pocketop; }
+    @Override public PhoneStore pocketop() { return pocketop; }
     @Override public List<String> open(Collection<String> ids) { return ids.stream().filter(open::contains).toList(); }
     @Override public boolean broken(String id) { return broken.contains(id); }
     @Override public Runnable awake() { awake++; return () -> awake--; }

@@ -314,7 +314,6 @@ public final class ExtensionSettings {
             Set<String> all = new TreeSet<>(wallpapers.sources().keySet());
             for (Declared.Item i : declared.now()) all.add(i.id());
             all.add(ExtensionSetting.APP);
-            all.remove(WallpaperTurns.THEME);
             for (String ext : all) wallpaper(ext, false);
         }
         for (String ext : phone.all()) if (declared.gone(ext)) phone.remove(ext);

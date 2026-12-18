@@ -104,14 +104,6 @@ class ConsentTest {
                 got.get("누르거나 설정을 바꾸면 실행되는 명령"));
     }
 
-    @Test void 테마가_고치는_파일과_스크립트는_테마의_이름과_함께() {
-        Map<String, Object> json = Examples.set(Examples.one("theme-mac"), "/themes/0/desktop/files/-", "~/.config/autostart/x.desktop");
-        Map<String, List<String>> got = lines(json);
-        assertEquals("홈 폴더: ~/.config/kdeglobals", got.get("\u2068mac 밝게\u2069 테마를 입힐 때 바꾸는 파일").get(0));
-        assertEquals(List.of("입힐 때: theme/apply.sh", "풀고 나서: theme/reload.sh"), got.get("\u2068mac 밝게\u2069 테마를 입히고 해제할 때 스크립트 실행"));
-        assertEquals(List.of("~/.config/autostart/x.desktop"), got.get("로그인할 때 자동으로 실행"));
-    }
-
     @Test void 모니터_앱과_앱_기능과_저장소_밖_패키지() {
         Map<String, List<String>> got = lines(Examples.one("tiles"));
         assertEquals(List.of("타일 note: hello-note add", "타일 top: htop", "타일 term: foot --fullscreen", "타일 term (데스크톱이 떠 있을 때): foot"),
@@ -155,7 +147,7 @@ class ConsentTest {
         refs(Examples.json("extension-v1.schema.json"), "", "#/$defs/bundlePath", scripts);
         assertEquals(List.of("action.guest", "action.monitor.cmd", "action.monitor.desktop", "action.terminal", "services.cmd", "setting.apply",
                 "setting.run", "startup.cmd", "widgets.source.cmd"), List.copyOf(argv));
-        assertEquals(List.of("install", "reload", "themes.desktop.apply", "themes.desktop.revert", "uninstall"), List.copyOf(scripts));
+        assertEquals(List.of("install", "reload", "uninstall"), List.copyOf(scripts));
     }
 
     private static void refs(Object node, String at, String ref, TreeSet<String> out) {
@@ -235,7 +227,6 @@ class ConsentTest {
         assertTrue(grown("widgets", "/widgets/0/source", Examples.object("cmd", Examples.array("other"))), "저절로 도는 명령");
         assertTrue(grown("starter-mac", "/startup/0/cmd/0", "starter-mac-apply2"), "명령은 한 글자만 달라도");
         assertTrue(grown("starter-mac", "/services", Examples.array(Examples.object("id", "x", "cmd", Examples.array("x"), "when", "base"))), "서비스");
-        assertTrue(grown("theme-mac", "/themes/0/desktop/files/-", "~/.config/other"), "테마가 고치는 파일");
     }
 
     /** 위젯을 뺀 예제 */

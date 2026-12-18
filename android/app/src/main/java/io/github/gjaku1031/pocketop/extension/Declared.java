@@ -13,7 +13,7 @@ import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
- * 깔려 있는 확장이 선언한 것 (규격 3장): 타일·위젯·테마처럼 앱이 그리는 것은 모두 여기서 읽는다. 읽은 목록을 쥐고 있어 {@link #now} 는 아무 스레드에서나 바로 답한다.
+ * 깔려 있는 확장이 선언한 것 (규격 3장): 타일·위젯처럼 앱이 그리는 것은 모두 여기서 읽는다. 읽은 목록을 쥐고 있어 {@link #now} 는 아무 스레드에서나 바로 답한다.
  * <p>
  * 설치 폴더의 manifest 는 깔린 뒤에 게스트의 프로그램이 고칠 수 있다. 그래서 깔 때와 같은 검사를 다시 지나고 기록과 id·판이 같은 것만 낸다.
  * 그 안에서 명령을 바꿔 치는 것까지는 막지 못한다: 같은 계정의 프로그램이 이미 무엇이든 돌릴 수 있다 (규격 8장).
@@ -93,7 +93,7 @@ public final class Declared {
                 if (!m.id().equals(e.id()) || !m.version().equals(e.version())) throw new BadManifestException("identity", m.id() + " " + m.version());
                 read.add(new Item(e, m, e.ubuntu().equals("desktop") && ubuntu != Fit.Ubuntu.DESKTOP));
             } catch (IOException bad) {
-                Log.w(Extensions.TAG, "깔린 " + e.id() + " 의 manifest 를 쓸 수 없어 그 타일·위젯·테마를 뺌", bad);
+                Log.w(Extensions.TAG, "깔린 " + e.id() + " 의 manifest 를 쓸 수 없어 그 타일·위젯을 뺌", bad);
             }
         }
         return read;

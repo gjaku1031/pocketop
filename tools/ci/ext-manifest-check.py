@@ -62,8 +62,7 @@ RULES = {
     "keep-app-version": "keep 을 쓰면 minAppVersion 이 0.4.0 이상이어야 함: 그 앞의 앱은 이 방식을 모른다",
     "setting-default": "설정 항목의 기본값·범위가 맞지 않음",
     "widget-every": "앱 내장 원천(builtin)의 위젯에는 every 를 쓸 수 없음",
-    "layout-reference": "테마나 위젯 묶음의 배치가 없는 위젯이나 의존하지 않는 확장을 가리킴",
-    "theme-layout": "테마는 막대 배치가 든 파일을 files 에 적을 수 없음: 되돌리면 입힌 뒤에 고친 막대까지 사라진다 (배경화면은 desktop.wallpaper)",
+    "layout-reference": "위젯 묶음의 배치가 없는 위젯이나 의존하지 않는 확장을 가리킴",
     "desktop-app-version": "설정 항목에 desktop 을 쓰면 minAppVersion 이 0.5.0 이상이어야 함: 그 앞의 앱은 이 항목을 모른다",
     "widgets-app-version": "데스크탑 바탕의 위젯(slot desktop)이나 widgetLayout 을 쓰면 minAppVersion 이 0.5.0 이상이어야 함: 그 앞의 앱은 이것을 모른다",
     "keys-app-version": "설정 종류 keys 를 쓰면 minAppVersion 이 0.5.0 이상이어야 함: 그 앞의 앱은 이 종류를 모른다",
@@ -76,9 +75,6 @@ RULES = {
 # 엔진과 앱의 자리, 게스트에 없는 것처럼 다뤄야 하는 자리. 홈은 '~' 로만 쓴다 (/home·/root 로 쓰면 같은 파일이 두 이름을 가진다)
 RESERVED = ["/opt/pocketop", "~/.config/pocketop", "~/.local/state/pocketop",
             "/proc", "/sys", "/dev", "/run", "/tmp", "/sdcard", "/storage", "/data", "/mnt", "/home", "/root"]
-
-# KDE 가 막대 배치와 배경화면을 함께 두는 파일
-LAYOUT = "~/.config/plasma-org.kde.plasma.desktop-appletsrc"
 
 KEEP_SINCE = (0, 4, 0)   # 파일 방식 keep 을 아는 첫 앱
 DESKTOP_SINCE = (0, 5, 0)   # 설정 항목의 desktop 을 아는 첫 앱
@@ -372,7 +368,7 @@ def cross(m):
     add = lambda at, rule, msg: out.append((at, rule, msg))
     me = m["id"]
 
-    for field, key in (("tiles", "id"), ("widgets", "id"), ("themes", "id"), ("settings", "id"),
+    for field, key in (("tiles", "id"), ("widgets", "id"), ("settings", "id"),
                        ("services", "id"), ("startup", "id"), ("assets", "name")):
         seen = set()
         for i, item in enumerate(m.get(field, [])):
@@ -413,18 +409,11 @@ def cross(m):
 
     declared = [(f"/permissions/files/{i}/path", f["path"]) for i, f in enumerate(perms.get("files", []))]
     declared += [(f"/data/{i}", p) for i, p in enumerate(m.get("data", []))]
-    for t, theme in enumerate(m.get("themes", [])):
-        declared += [(f"/themes/{t}/desktop/files/{i}", p) for i, p in enumerate(theme.get("desktop", {}).get("files", []))]
     for i, (at, path) in enumerate(declared):
         why = reserved(path)
         if why:
             add(at, "reserved-path", why)
-        if path == LAYOUT and at.startswith("/themes/"):
-            add(at, "theme-layout", RULES["theme-layout"])
         for other_at, other in declared[:i]:
-            # 두 테마가 같은 파일을 적는 것은 된다: 한 번에 한 테마만 입는다
-            if at.startswith("/themes/") and other_at.startswith("/themes/") and at.split("/")[2] != other_at.split("/")[2]:
-                continue
             if overlap(path, other):
                 add(at, "path-overlap", f"{other_at} 의 {other} 와(과) 겹침")
 
@@ -484,25 +473,20 @@ def cross(m):
             add(f"/widgets/{i}/every", "widget-every", RULES["widget-every"])
     if ("widgetLayout" in m or any(w["slot"] == "desktop" for w in widgets.values())) and tuple(int(n) for n in m["minAppVersion"].split(".")) < WIDGETS_SINCE:
         add("/minAppVersion", "widgets-app-version", RULES["widgets-app-version"])
-    layouts = [("/widgetLayout", m.get("widgetLayout", {}))]
-    layouts += [(f"/themes/{t}/phone/widgets", theme.get("phone", {}).get("widgets", {})) for t, theme in enumerate(m.get("themes", []))]
-    for where, places in layouts:
-        for slot, order in places.items():
-            for i, ref in enumerate(order):
-                at = f"{where}/{slot}/{i}"
-                owner, _, name = ref.partition("/")
-                if owner == me:
-                    if name not in widgets:
-                        add(at, "layout-reference", f"위젯 {name} 이(가) 없음")
-                    elif widgets[name]["slot"] != slot:
-                        add(at, "layout-reference", f"위젯 {name} 의 자리는 {widgets[name]['slot']}")
-                elif owner != "pocketop" and owner not in depends:
-                    add(at, "layout-reference", f"{owner} 에 의존하지 않음 (depends 에 넣는다. optional 이어도 된다)")
+    for slot, order in m.get("widgetLayout", {}).items():
+        for i, ref in enumerate(order):
+            at = f"/widgetLayout/{slot}/{i}"
+            owner, _, name = ref.partition("/")
+            if owner == me:
+                if name not in widgets:
+                    add(at, "layout-reference", f"위젯 {name} 이(가) 없음")
+                elif widgets[name]["slot"] != slot:
+                    add(at, "layout-reference", f"위젯 {name} 의 자리는 {widgets[name]['slot']}")
+            elif owner != "pocketop" and owner not in depends:
+                add(at, "layout-reference", f"{owner} 에 의존하지 않음 (depends 에 넣는다. optional 이어도 된다)")
 
     scripts = [("/install", m.get("install")), ("/uninstall", m.get("uninstall")), ("/reload", m.get("reload")), ("/icon", m.get("icon"))]
     scripts += [(f"/tiles/{i}/icon", t["icon"]) for i, t in enumerate(m.get("tiles", []))]
-    for t, theme in enumerate(m.get("themes", [])):
-        scripts += [(f"/themes/{t}/desktop/{k}", theme.get("desktop", {}).get(k)) for k in ("apply", "revert")]
     for at, path in scripts:
         if path and path.split("/")[0] == ASSETS:
             add(at, "script-in-bundle", RULES["script-in-bundle"])
@@ -522,57 +506,6 @@ def check_manifest(schema, path):
 def check_value(schema, m):
     """[(자리, 규칙, 글)]. 읽어 둔 manifest 를 본다"""
     return [(at, "schema", msg) for at, msg in schema.check(m)] or cross(m)
-
-
-# ---------- 테마의 색 (규격 3.7) ----------
-# 규칙과 처음 색은 앱의 ui/PocketopColors 와 같다. 한쪽만 고치면 이 도구의 --selftest 나 PocketopColorsTest 가 걸린다 (둘 다 examples/colors.json 을 읽는다)
-READABLE, READABLE_ON_BACKGROUND, VISIBLE = 3, 4.5, 2.5
-POCKETOP = {"background": "#11111b", "text": "#cdd6f4", "card": "#1e1e2e"}
-
-
-def rgb(color):
-    return tuple(bytes.fromhex(color[1:]))
-
-
-def contrast(a, b):
-    """WCAG 2 의 명암비 1~21"""
-    def luminance(c):
-        r, g, b = (v / 255 / 12.92 if v / 255 <= 0.04045 else ((v / 255 + 0.055) / 1.055) ** 2.4 for v in c)
-        return 0.2126 * r + 0.7152 * g + 0.0722 * b
-    x, y = luminance(a), luminance(b)
-    return (max(x, y) + 0.05) / (min(x, y) + 0.05)
-
-
-def color_notes(colors):
-    """테마가 적은 색에서 (앱이 바꿔 쓰는 것, 그대로 쓰지만 잘 안 보이는 것). 둘 다 {이름: 글}"""
-    get = lambda name: rgb(colors.get(name, POCKETOP[name]))
-    fixed, faint = {}, {}
-    back, text, card = get("background"), get("text"), get("card")
-    if (c := contrast(text, back)) < READABLE_ON_BACKGROUND:
-        fixed["text"] = f"바탕 위에서 읽히지 않아 앱이 흰색이나 검은색으로 바꾼다 (명암비 {c:.2f}, {READABLE_ON_BACKGROUND} 이상)"
-        text = max((255, 255, 255), (0, 0, 0), key=lambda ink: contrast(ink, back))
-    for name in ("card", "selected", "bar"):
-        if name in colors and (c := contrast(text, rgb(colors[name]))) < READABLE:
-            does = "칠하지 않는다" if name == "bar" else "다른 색으로 바꾼다"
-            fixed[name] = f"그 위의 글이 읽히지 않아 앱이 {does} (명암비 {c:.2f}, {READABLE} 이상)"
-    if contrast(text, card) < READABLE:
-        card = tuple(round(b * 0.94 + t * 0.06) for b, t in zip(back, text))
-    for name in ("warn", "bad", "subtext", "accent", "ok", "special"):
-        if name in colors and (c := min(contrast(rgb(colors[name]), on) for on in (card, back))) < VISIBLE:
-            if name in ("warn", "bad"):
-                fixed[name] = f"알림이 묻혀 앱이 더 잘 보이는 색으로 바꾼다 (타일이나 바탕과의 명암비 {c:.2f}, {VISIBLE} 이상)"
-            else:
-                faint[name] = f"앱이 그대로 쓰지만 잘 안 보인다 (타일이나 바탕과의 명암비 {c:.2f}, {VISIBLE} 이상이 좋다)"
-    return {k: v for k, v in fixed.items() if k in colors}, faint
-
-
-def notes(m):
-    """[(자리, 글)]. 틀린 것은 아니지만 만든 사람이 알아야 하는 것"""
-    out = []
-    for t, theme in enumerate(m.get("themes", [])):
-        for found in color_notes(theme.get("phone", {}).get("colors", {})):
-            out += [(f"/themes/{t}/phone/colors/{name}", text) for name, text in found.items()]
-    return out
 
 
 # ---------- 묶음 ----------
@@ -646,12 +579,6 @@ def check_bundle(schema, folder):
         icons = [("/icon", m["icon"])] if "icon" in m else []
         icons += [(f"/tiles/{i}/icon", t["icon"]) for i, t in enumerate(m.get("tiles", []))]
         need += [(at, icon, False) for at, icon in icons if not icon.startswith("nf:")]
-        for t, theme in enumerate(m.get("themes", [])):
-            need += [(f"/themes/{t}/desktop/{k}", theme["desktop"][k], True) for k in ("apply", "revert") if k in theme.get("desktop", {})]
-            for part in ("phone", "desktop"):
-                picture = theme.get(part, {}).get("wallpaper")
-                if picture and not picture.startswith("#"):
-                    need.append((f"/themes/{t}/{part}/wallpaper", picture, False))
         for s, setting in enumerate(m.get("settings", [])):
             need += [(f"/settings/{s}/choices/{i}/image", c["image"], False) for i, c in enumerate(setting.get("choices", [])) if "image" in c]
         assets = {a["name"] for a in m.get("assets", [])}
@@ -754,7 +681,7 @@ def selftest():
         examples[path.parent.name] = m
         if reference and not reference.is_valid(m):
             fail(f"예제 {path.parent.name}: jsonschema 는 틀리다고 함 ({[e.message for e in reference.iter_errors(m)][:3]})")
-    wanted = {"tiles", "widgets", "ssh", "starter-mac", "theme-mac", "game-streaming", "wallpaper"}
+    wanted = {"tiles", "widgets", "ssh", "starter-mac", "game-streaming", "wallpaper"}
     if set(examples) != wanted:
         fail(f"예제가 다름: {sorted(set(examples) ^ wanted)}")
 
@@ -807,16 +734,6 @@ def selftest():
     never = load(EXAMPLES / "keep-never.json")
     if sorted(never) != sorted(KEEP_NEVER):
         fail(f"keep-never.json 과 KEEP_NEVER 가 다름: {sorted(set(never) ^ set(KEEP_NEVER))}")
-
-    # 테마의 색: 앱과 같은 답인지, 그리고 우리가 내놓는 테마에는 알릴 것이 없는지
-    colors = load(EXAMPLES / "colors.json")
-    for row in colors:
-        got = [sorted(found) for found in color_notes(row["colors"])]
-        if got != [sorted(row["fixed"]), sorted(row["faint"])]:
-            fail(f"색 '{row['name']}': 바꿀 색·흐린 색이 {row['fixed']}·{row['faint']} 이어야 하는데 {got}")
-    for path in sorted(p for d in (EXAMPLES, INSTALLABLE, INSTALLABLE.parent) for p in d.glob(f"*/{MANIFEST}")):
-        for at, text in notes(load(path)):
-            fail(f"{path.relative_to(ROOT)}: {at}: {text}")
 
     # 파일 겹: BOM, 같은 키, UTF-8, NaN
     with tempfile.TemporaryDirectory() as tmp:
@@ -943,7 +860,7 @@ def selftest():
         print("FAIL", f)
     if failures:
         return 1
-    print(f"ok: 예제 {len(examples)}, 틀린 예제 {len(cases)}, 판 범위 {len(ranges)} 줄, 색 {len(colors)}"
+    print(f"ok: 예제 {len(examples)}, 틀린 예제 {len(cases)}, 판 범위 {len(ranges)} 줄"
           + ("" if reference else " (jsonschema 가 없어 견주기는 건너뜀)")
           + ("" if fields is not None else f" ({SPEC.name} 가 없어 필드 표 견주기는 건너뜀)"))
     return 0
@@ -975,8 +892,6 @@ def main(argv):
         if errors:
             bad += 1
             continue
-        for at, msg in notes(load(Path(target) / MANIFEST if os.path.isdir(target) else target)):
-            print(f"{target}: {at}: 참고: {msg}")
         if os.path.isdir(target):
             print(f"{target}: ok, 묶음 해시 {value}")
         else:

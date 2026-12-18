@@ -7,7 +7,7 @@
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd); repo=$(cd "$here/../.." && pwd)
 # PATH 는 앱이 게스트의 명령에 주는 것과 같다 (LinuxRuntime.PATH). 정하지 않으면 docker 와 cross-run.sh 가 저마다 다른 것을 준다: 뒤의 것에는 /usr/local/bin 이 없다
-run=(env PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin PYTHONPATH=/repo/tools/rootfs PYTHONDONTWRITEBYTECODE=1 python3 -m unittest -v "$@" ext_engine_test ext_engine_update_test ext_engine_fresh_test ext_engine_theme_test ext_wine_test)
+run=(env PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin PYTHONPATH=/repo/tools/rootfs PYTHONDONTWRITEBYTECODE=1 python3 -m unittest -v "$@" ext_engine_test ext_engine_update_test ext_engine_fresh_test ext_engine_wallpaper_test ext_wine_test)
 if ! unshare --user --map-root-user true 2> /dev/null; then
   command -v docker > /dev/null || { echo "ext-engine-test.sh: 사용자 네임스페이스도 docker 도 쓸 수 없음" >&2; exit 1; }
   # shellcheck disable=SC2016  # 컨테이너 안의 셸에서 풀린다

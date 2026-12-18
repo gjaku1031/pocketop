@@ -41,9 +41,9 @@ final class WidgetPresets {
         }
     }
 
-    private final Themes.Phone phone;
+    private final PhoneStore phone;
 
-    WidgetPresets(Themes.Phone phone) { this.phone = phone; }
+    WidgetPresets(PhoneStore phone) { this.phone = phone; }
 
     /** 지웠는데 배치를 아직 되돌리지 않은 묶음이 있다 */
     boolean unfinished(Set<String> installed) { return read(phone.get(PocketopSettings.WIDGET_PRESETS)).stream().anyMatch(p -> !installed.contains(p.ext)); }
@@ -60,11 +60,7 @@ final class WidgetPresets {
     List<String> follow(Set<String> had, Set<String> installed, List<Declared.Item> declared, Collection<Widget> all) throws IOException {
         List<Preset> on = read(phone.get(PocketopSettings.WIDGET_PRESETS));
         List<String> lines = new ArrayList<>();
-        // 위젯 배치를 정한 테마를 입고 있으면 그 밑의 배치를 바꾼다: 보이는 것은 테마의 것이고, 벗기면 이 묶음의 것이 보인다
-        WornTheme worn = WornTheme.read(phone.get(PocketopSettings.THEME));
-        boolean under = worn != null && worn.set().containsKey(PocketopSettings.WIDGETS) && !worn.changed(PocketopSettings.WIDGETS, phone.get(PocketopSettings.WIDGETS));
-        String saved = under ? worn.was().get(PocketopSettings.WIDGETS) : phone.get(PocketopSettings.WIDGETS);
-        WidgetLayout layout = WidgetLayout.of(saved);
+        WidgetLayout layout = WidgetLayout.of(phone.get(PocketopSettings.WIDGETS));
         boolean changed = false;
         for (int i = on.size() - 1; i >= 0; i--) if (!installed.contains(on.get(i).ext)) {
             Preset gone = on.remove(i);
@@ -90,16 +86,12 @@ final class WidgetPresets {
             }
             on.add(new Preset(item.id(), ids, slots));
             changed = true;
-            lines.add(Texts.get(under ? R.string.ext_layout_under_theme : R.string.ext_layout_done));
+            lines.add(Texts.get(R.string.ext_layout_done));
             if (places.containsKey(Widget.Slot.PHONE_SIDE) && "off".equals(phone.get(PocketopSettings.SIDE_COLUMN))) lines.add(Texts.get(R.string.ext_layout_side_off));
         }
         if (!changed) return lines;
         Map<String, String> put = new TreeMap<>();
-        if (under) {
-            Map<String, String> was = new TreeMap<>(worn.was());
-            was.put(PocketopSettings.WIDGETS, layout.save());
-            put.put(PocketopSettings.THEME, new WornTheme(worn.theme(), worn.state(), worn.keep(), worn.desktop(), was, worn.set()).write());
-        } else put.put(PocketopSettings.WIDGETS, layout.save());
+        put.put(PocketopSettings.WIDGETS, layout.save());
         put.put(PocketopSettings.WIDGET_PRESETS, on.isEmpty() ? null : write(on));
         phone.put(put);
         return lines;

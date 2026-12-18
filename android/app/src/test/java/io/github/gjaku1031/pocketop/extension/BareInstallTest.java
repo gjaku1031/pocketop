@@ -31,7 +31,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Supplier;
 
-/** 우분투 없는 폰에 확장을 깔고, 테마를 입히고, 우분투가 생기면 그리로 옮긴다 (#43, 규격 3.2 의 none, ADR-0051) */
+/** 우분투 없는 폰에 확장을 깔고, 우분투가 생기면 그리로 옮긴다 (#43, 규격 3.2 의 none, ADR-0051) */
 @Timeout(30)
 class BareInstallTest {
     @TempDir Path dir;
@@ -56,11 +56,10 @@ class BareInstallTest {
 
     @AfterEach void 깨워_둔_채_끝나지_않는다() { assertEquals(0, port.awake); }
 
-    private static Map<String, Object> look(String version, String font) {
+    private static Map<String, Object> look(String version) {
         Map<String, Object> m = FakeExtensionPort.manifest("look", version);
         m.put("needs", Examples.object("ubuntu", "none"));
-        m.put("themes", Examples.array(Examples.object("id", "light", "name", Examples.object("en", "Light", "ko", "밝게"),
-                "phone", Examples.object("font", font, "colors", Examples.object("background", "#ececec")), "desktop", Examples.object("apply", "apply.sh"))));
+        m.put("widgets", Examples.array(Examples.object("id", "now", "slot", "phone-side", "shape", "text", "source", Examples.object("builtin", "clock"))));
         return m;
     }
 
@@ -107,32 +106,24 @@ class BareInstallTest {
     private List<String> names() { return declared.now().stream().map(i -> i.id() + " " + i.manifest().version()).toList(); }
     private int bundles() { String[] all = new File(port.phone(), "bundles").list(); return all == null ? 0 : all.length; }
 
-    @Test void 테마를_깔고_입히고_벗기고_지우면_처음과_같다() throws Exception {
+    @Test void 깔고_지우면_처음과_같다() throws Exception {
         Map<String, String> before = new TreeMap<>(port.pocketop.saved);
-        install(look("1.0.0", "mono"), Map.of());
+        install(look("1.0.0"), Map.of());
         assertEquals(List.of("look 1.0.0"), names());
-        assertTrue(Theme.of(declared).get(0).label().contains("밝게"));
-        assertEquals(before, port.pocketop.saved, "깐다고 입혀지지 않는다");
+        assertEquals(List.of(new Widget.Builtin("clock")), DeclaredWidgets.of(declared).stream().map(Widget::source).toList());
 
-        assertTrue(extensions.wear("look/light", false).done());
-        assertEquals("#ececec", port.pocketop.get(PocketopSettings.PHONE_COLOR));
-        assertEquals(List.of(), extensions.planTheme());
-        assertTrue(extensions.undress(false).done());
-        assertEquals(before, port.pocketop.saved);
-
-        assertTrue(extensions.wear("look/light", false).done());
         Extensions.Removal plan = extensions.planRemoval("look");
         assertEquals(List.of(), plan.changed());
         assertTrue(extensions.remove("look", false, false, false).done());
         declared.refresh();
         assertEquals(List.of(), names());
-        assertEquals(before, port.pocketop.saved, "지우면 벗긴다");
+        assertEquals(before, port.pocketop.saved);
         assertEquals(0, bundles());
         assertEquals(List.of(), port.calls, "엔진은 우분투에 있다");
     }
 
     @Test void 허용하지_않으면_폰에도_남지_않는다() throws Exception {
-        CompletableFuture<Extensions.Result> f = start(() -> extensions.install(offer(look("1.0.0", "mono")), Set.of(), (id, from) -> null));
+        CompletableFuture<Extensions.Result> f = start(() -> extensions.install(offer(look("1.0.0")), Set.of(), (id, from) -> null));
         notices.deny(TestNotices.first(notices).id());
         assertFalse(f.get(20, TimeUnit.SECONDS).done());
         declared.refresh();
@@ -140,22 +131,19 @@ class BareInstallTest {
         assertEquals(0, bundles());
     }
 
-    @Test void 올리면_입은_테마도_새_판이_된다() throws Exception {
-        install(look("1.0.0", "mono"), Map.of());
-        assertTrue(extensions.wear("look/light", false).done());
-        Extensions.Result r = extensions.install(offer(look("1.1.0", "system")), Set.of(), (id, from) -> null);
+    @Test void 올리면_새_판이_된다() throws Exception {
+        install(look("1.0.0"), Map.of());
+        Extensions.Result r = extensions.install(offer(look("1.1.0")), Set.of(), (id, from) -> null);
         assertTrue(r.done(), "권한이 늘지 않은 공식 업데이트라 묻지 않는다: " + r);
-        assertEquals("system", port.pocketop.get(PocketopSettings.PHONE_FONT));
+        assertEquals(List.of("look 1.1.0"), names());
         assertEquals(1, bundles(), "앞 판의 묶음은 치운다");
-        assertEquals("확장을 업데이트할 수 없습니다. 이미 설치됨 (1.1.0)", extensions.install(offer(look("1.1.0", "system")), Set.of(), (id, from) -> null).title());
-        assertTrue(extensions.undress(false).done());
-        assertEquals(Map.of(PocketopSettings.PHONE_COLOR, "black"), port.pocketop.saved);
+        assertEquals("확장을 업데이트할 수 없습니다. 이미 설치됨 (1.1.0)", extensions.install(offer(look("1.1.0")), Set.of(), (id, from) -> null).title());
     }
 
     @Test void 마켓도_폰에_깐_것을_깔린_것으로_본다() throws Exception {
-        install(look("1.0.0", "mono"), Map.of());
+        install(look("1.0.0"), Map.of());
         TestCatalog list = new TestCatalog();
-        Map<String, Object> next = look("1.1.0", "system");
+        Map<String, Object> next = look("1.1.0");
         list.official(next, REPOSITORY, "", "a".repeat(40), FakeExtensionPort.digest(archive(next)));
         Market.Item i = extensions.market(list.received(dir.resolve("list").toFile())).find(Market.Tab.OFFICIAL, "look");
         assertEquals(Market.Mark.UPDATE, i.mark, i.why);
@@ -206,11 +194,10 @@ class BareInstallTest {
         assertEquals(List.of(new Widget.Builtin(""), new Widget.Builtin("clock")), DeclaredWidgets.of(declared).stream().map(Widget::source).toList());
     }
 
-    @Test void 우분투가_생기면_묻고_옮기고_데스크탑까지_입힌다() throws Exception {
-        Map<String, Object> m = look("1.0.0", "mono");
+    @Test void 우분투가_생기면_묻고_옮긴다() throws Exception {
+        Map<String, Object> m = look("1.0.0");
         install(m, Map.of());
-        assertTrue(extensions.wear("look/light", false).done());
-        Map<String, String> worn = new TreeMap<>(port.pocketop.saved);
+        Map<String, String> before = new TreeMap<>(port.pocketop.saved);
         assertNull(extensions.again());
 
         port.freshUbuntu(false);
@@ -218,25 +205,18 @@ class BareInstallTest {
         extensions = new Extensions(port, notices);
         CompletableFuture<Extensions.Result> f = start(extensions::again);
         declared.refresh();
-        assertEquals(List.of("look 1.0.0"), names(), "옮기기 전에도 테마는 그대로 있다");
-        assertEquals(worn, port.pocketop.saved);
+        assertEquals(List.of("look 1.0.0"), names(), "옮기기 전에도 폰에 깐 것은 그대로 있다");
+        assertEquals(before, port.pocketop.saved);
         port.installed(m, "official");   // 가짜 엔진은 기록을 쓰지 않는다
         allow();
         Extensions.Result r = f.get(20, TimeUnit.SECONDS);
         assertTrue(r.done(), r.toString());
-        assertEquals(List.of("install", "theme-on"), port.commands().stream().filter(c -> c.matches("install|theme-on")).toList());
-        assertTrue(WornTheme.read(port.pocketop.get(PocketopSettings.THEME)).desktop());
-        assertEquals(List.of("theme-off", "--changed", "restore"), undressed());
+        assertEquals(List.of("install"), port.commands().stream().filter(c -> c.matches("install")).toList());
         assertEquals(Map.of(PocketopSettings.PHONE_COLOR, "black"), port.pocketop.saved);
     }
 
-    private List<String> undressed() {
-        assertTrue(extensions.undress(false).done());
-        return port.calls.get(port.calls.size() - 1);
-    }
-
-    @Test void 옮기기를_거절해도_폰의_테마는_쓸_수_있다() throws Exception {
-        Map<String, Object> m = look("1.0.0", "mono");
+    @Test void 옮기기를_거절해도_폰에서는_쓸_수_있다() throws Exception {
+        Map<String, Object> m = look("1.0.0");
         install(m, Map.of());
         port.freshUbuntu(false);
         port.phone.ubuntu = Fit.Ubuntu.BASE;
@@ -251,8 +231,6 @@ class BareInstallTest {
         assertEquals(Market.Mark.INSTALLED, i.mark, "폰에서 쓸 수 있는 것을 고장이라고 하지 않는다");
         assertEquals("폰에서는 사용 가능, 우분투에는 아직 미설치", i.why);
         assertEquals(List.of(Market.Act.AGAIN, Market.Act.REMOVE), i.acts);
-        assertTrue(extensions.wear("look/light", false).done());
-        assertTrue(extensions.undress(false).done());
         assertTrue(extensions.remove("look", false, false, false).done());
         declared.refresh();
         assertEquals(List.of(), names());

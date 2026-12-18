@@ -104,14 +104,12 @@ public final class PocketopSettings {
     /** 알림을 끈 대상들 ({@link MutedTargets}). ITEMS 에 없다: MCP 의 {@code alerts_mute} 나 확장의 명령으로 끄고, 설정 화면에서도 켠다 */
     public static final String EXTENSION_TARGETS_MUTED = "extensionTargetsMuted";
     /**
-     * 테마가 적은 폰 화면의 색({@link PocketopColors#write} 의 글), 글꼴의 이름, 배경 그림의 이름({@code ui.Wallpaper}) (#43). ITEMS 에 없다: 따로 고르는 화면이 없다.
-     * 바탕색은 사람이 고르는 {@link #PHONE_COLOR} 하나이고, 테마는 거기에 {@code #rrggbb} 를 적는다
+     * 폰 화면의 색({@link PocketopColors#write} 의 글), 글꼴의 이름, 배경 그림의 이름({@code ui.Wallpaper}) (#43). ITEMS 에 없다: 따로 고르는 화면이 없다.
+     * 바탕색은 사람이 고르는 {@link #PHONE_COLOR} 하나이고, 거기에는 {@code #rrggbb} 도 들 수 있다
      */
     public static final String PHONE_COLORS = "phoneColors", PHONE_FONT = "phoneFont", PHONE_WALLPAPER = "phoneWallpaper";
-    /** 배경 그림을 정한 테마와 확장들의 차례 ({@code extension.WallpaperTurns}, #40). {@link #PHONE_WALLPAPER} 는 그 맨 뒤의 그림이고, 둘 다 거기서만 쓴다 */
+    /** 배경 그림을 정한 확장들의 차례 ({@code extension.WallpaperTurns}, #40). {@link #PHONE_WALLPAPER} 는 그 맨 뒤의 그림이고, 둘 다 거기서만 쓴다 */
     public static final String PHONE_WALLPAPERS = "phoneWallpapers";
-    /** 입힌 테마의 기록 ({@code extension.WornTheme}, #43): 무엇을 입었고 입히기 전의 값이 무엇이었나. 쓰는 것은 {@code extension.Themes} 뿐이다 */
-    public static final String THEME = "theme";
     /** 홈 타일의 자리 ({@link HomeSlots}, #27). ITEMS 에 없다: 폰에서 끌어서 바꾼다. 없으면 처음 배치 */
     public static final String HOME_TILES = "homeTiles";
     /** 데스크탑 페이지 타일의 자리 (#129). 홈과 같은 규칙이다 ({@link HomeSlots.Area}) */
@@ -483,9 +481,6 @@ public final class PocketopSettings {
 
     /** 배경 그림을 두는 폴더 */
     public static File wallpapers(Context c) { return new File(c.getFilesDir(), "wallpaper"); }
-
-    /** 입힌 테마의 기록 ({@code WornTheme}). 없으면 null */
-    public String theme() { return p.getString(THEME, null); }
 
     public WidgetLayout widgets() { return WidgetLayout.of(p.getString(WIDGETS, null)); }
     public void setWidgets(WidgetLayout v) { p.edit().putString(WIDGETS, v.save()).apply(); }

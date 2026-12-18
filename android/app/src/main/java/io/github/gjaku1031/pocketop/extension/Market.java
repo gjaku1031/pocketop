@@ -631,7 +631,6 @@ public final class Market {
         List<String> adds = new ArrayList<>();
         adds(adds, m, "tiles", R.string.market_tiles);
         adds(adds, m, "widgets", R.string.market_widgets);
-        adds(adds, m, "themes", R.string.market_themes);
         if (!adds.isEmpty()) facts.add(String.join(" · ", adds));
         Object about = m.json().get("description");
         return new Detail(i, warning, facts, about == null ? "" : UntrustedText.prose(local(about)), Consent.groups(m, i.official, Origin.FILE.text().equals(i.origin)), choices, whole(i), parts(i), components(i));

@@ -155,14 +155,14 @@ class SettingsFileTest {
     }
 
     @Test
-    void 테마만_바꾸는_값은_옮기지_않는다() {
-        Map<String, Object> m = Map.of(PocketopSettings.PHONE_COLOR, "#ececec", PocketopSettings.THEME, "{}", PocketopSettings.PHONE_COLORS, "card=#ffffff", PocketopSettings.PHONE_FONT, "mono",
+    void 이_폰의_화면만_바꾸는_값은_옮기지_않는다() {
+        Map<String, Object> m = Map.of(PocketopSettings.PHONE_COLOR, "#ececec", PocketopSettings.PHONE_COLORS, "card=#ffffff", PocketopSettings.PHONE_FONT, "mono",
                 PocketopSettings.PHONE_WALLPAPER, "x.png");
         SettingsFile.Checked c = SettingsFile.check(Map.of("pocketop", m), new LinkedHashMap<>(), PocketopSettings.IMPORT_RULE);
         assertEquals(Map.of(PocketopSettings.PHONE_COLOR, "#ececec"), c.accepted.get("pocketop"));
         c = SettingsFile.check(Map.of("pocketop", Map.of(PocketopSettings.PHONE_COLOR, "#ecec")), new LinkedHashMap<>(), PocketopSettings.IMPORT_RULE);
         assertEquals(1, c.rejected.size());
-        for (String key : new String[] {PocketopSettings.THEME, PocketopSettings.PHONE_COLORS, PocketopSettings.PHONE_FONT, PocketopSettings.PHONE_WALLPAPER, PocketopSettings.PHONE_WALLPAPERS}) assertTrue(SettingsFile.deviceOnly("pocketop", key));
+        for (String key : new String[] {PocketopSettings.PHONE_COLORS, PocketopSettings.PHONE_FONT, PocketopSettings.PHONE_WALLPAPER, PocketopSettings.PHONE_WALLPAPERS}) assertTrue(SettingsFile.deviceOnly("pocketop", key));
     }
 
     @Test

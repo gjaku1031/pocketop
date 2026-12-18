@@ -44,21 +44,20 @@ final class SettingsPage {
      * @param connection 저장된 설정이 아니라 폰에서 읽는 것
      * @param ubuntu   우분투 묶음의 값
      * @param token    업데이트 토큰
-     * @param theme    지금 테마의 이름
      * @param monitor  모니터 요약. 폰 화면 상태 모으기가 끼운다 ({@link #monitor(MonitorSummary)})
      * @param extensions 앱의 배경 사진과 확장이 더한 항목. 위와 같이 끼운다 ({@link #extensions(List)})
      */
     record Values(Map<String, ?> stored, List<TermTheme> themes, boolean devBuild, boolean skip, String version, String update, Connection connection,
-            SettingsUbuntu.Ubuntu ubuntu, Token token, String theme, MonitorSummary monitor, List<ExtensionSettings.Shown> extensions) {
-        static final Values NONE = new Values(Map.of(), List.of(), false, false, "", "", Connection.NONE, SettingsUbuntu.Ubuntu.NONE, Token.NONE, "");
+            SettingsUbuntu.Ubuntu ubuntu, Token token, MonitorSummary monitor, List<ExtensionSettings.Shown> extensions) {
+        static final Values NONE = new Values(Map.of(), List.of(), false, false, "", "", Connection.NONE, SettingsUbuntu.Ubuntu.NONE, Token.NONE);
 
         Values(Map<String, ?> stored, List<TermTheme> themes, boolean devBuild, boolean skip, String version, String update, Connection connection,
-                SettingsUbuntu.Ubuntu ubuntu, Token token, String theme) {
-            this(stored, themes, devBuild, skip, version, update, connection, ubuntu, token, theme, MonitorSummary.NONE, List.of());
+                SettingsUbuntu.Ubuntu ubuntu, Token token) {
+            this(stored, themes, devBuild, skip, version, update, connection, ubuntu, token, MonitorSummary.NONE, List.of());
         }
 
-        Values monitor(MonitorSummary m) { return new Values(stored, themes, devBuild, skip, version, update, connection, ubuntu, token, theme, m, extensions); }
-        Values extensions(List<ExtensionSettings.Shown> e) { return new Values(stored, themes, devBuild, skip, version, update, connection, ubuntu, token, theme, monitor, e); }
+        Values monitor(MonitorSummary m) { return new Values(stored, themes, devBuild, skip, version, update, connection, ubuntu, token, m, extensions); }
+        Values extensions(List<ExtensionSettings.Shown> e) { return new Values(stored, themes, devBuild, skip, version, update, connection, ubuntu, token, monitor, e); }
 
         boolean developer() { return Boolean.TRUE.equals(stored.get(PocketopSettings.DEVELOPER)); }
     }
@@ -112,7 +111,6 @@ final class SettingsPage {
         List<Row> out = new ArrayList<>();
         switch (g) {
             case LOOK:
-                out.add(new Row(PocketopSettings.THEME, Kind.OPEN, Texts.get(R.string.themes_title), v.theme, Texts.get(R.string.themes_sub), false));
                 out.add(pick(PocketopSettings.PHONE_COLOR, null, v));
                 out.addAll(SettingsExtensions.app(v.extensions));
                 out.add(new Row(PocketopSettings.WIDGETS, Kind.OPEN, Texts.get(R.string.widgets_title), null, Texts.get(R.string.widgets_sub), false));
@@ -290,7 +288,7 @@ final class SettingsPage {
     // ================= 누름 → 할 일 =================
     /** 부를 명령과 인자. 명령이 아닌 것은 command 가 null 이고 what 으로 가른다 */
     record Press(What what, String command, Map<String, String> args) {
-        enum What { NONE, COMMAND, OPTIONS, LICENSES, REPORT, WIDGETS, THEMES, SKIP, GUIDE, UNBLOCK, /** 대상 하나의 알림을 켠다 ({@link #mutedTarget}) */ UNMUTE, /** 주사율 창 */ RATES, /** 케이블 안내 */ CABLE_HELP, REFRESH, BACKUP, RESTORE, /** 앱의 배경 사진과 확장이 더한 줄 ({@link ExtensionSettingPresses}) */ EXTENSION, /** 파일을 고른 뒤 command 를 부른다 */ FILE }
+        enum What { NONE, COMMAND, OPTIONS, LICENSES, REPORT, WIDGETS, SKIP, GUIDE, UNBLOCK, /** 대상 하나의 알림을 켠다 ({@link #mutedTarget}) */ UNMUTE, /** 주사율 창 */ RATES, /** 케이블 안내 */ CABLE_HELP, REFRESH, BACKUP, RESTORE, /** 앱의 배경 사진과 확장이 더한 줄 ({@link ExtensionSettingPresses}) */ EXTENSION, /** 파일을 고른 뒤 command 를 부른다 */ FILE }
 
         static Press of(What w) { return new Press(w, null, Map.of()); }
         static Press command(String name, Map<String, String> args) { return new Press(What.COMMAND, name, args); }
@@ -309,7 +307,6 @@ final class SettingsPage {
             case LICENSES: return Press.of(Press.What.LICENSES);
             case REPORT: return Press.of(Press.What.REPORT);
             case PocketopSettings.WIDGETS: return Press.of(Press.What.WIDGETS);
-            case PocketopSettings.THEME: return Press.of(Press.What.THEMES);
             case SKIP: return Press.of(Press.What.SKIP);
             case FONT_FILE: case THEME_FILE: return new Press(Press.What.FILE, r.id, Map.of());
             case TOKEN: return r.kind == Kind.PICK ? Press.of(Press.What.OPTIONS) : Press.command(TOKEN_SET, Map.of());

@@ -578,91 +578,18 @@ class ExtensionsTest {
         assertEquals("확장을 제거할 수 없습니다. 설치되어 있지 않음", remove(false).title());
     }
 
-    // ----- 테마 (규격 3.7) -----
-    private void themeInstalled(String version) {
-        Map<String, Object> m = manifest("look", version);
-        m.put("themes", Examples.array(Examples.object("id", "light", "name", Examples.object("en", "Light"),
-                "phone", Examples.object("font", "mono"), "desktop", Examples.object("apply", "apply.sh"))));
-        port.installed(m, "file");
-        port.phone.ubuntu = Fit.Ubuntu.DESKTOP;
-    }
-
-    @Test void 테마를_입히고_벗기는_것도_한_번에_하나인_일이다() throws Exception {
-        themeInstalled("1.0.0");
-        Extensions.Result r = extensions.wear("look/light", false);
-        assertTrue(r.done(), r.title());
-        assertEquals("mono", port.pocketop.get(io.github.gjaku1031.pocketop.settings.PocketopSettings.PHONE_FONT));
-        assertEquals(List.of("theme-on", "look", "light"), port.calls.get(0));
-        assertEquals(List.of(), extensions.planTheme());
-        assertTrue(extensions.undress(true).done());
-        assertEquals(List.of("theme-off", "--changed", "keep"), port.calls.get(port.calls.size() - 1));
-        assertTrue(port.pocketop.saved.isEmpty());
-        nothingLeft();
-    }
-
-    @Test void 데스크탑이_입지_못하면_폰_화면도_그대로다() throws Exception {
-        themeInstalled("1.0.0");
-        port.engine.put("theme-on", "echo '{\"ok\": false, \"error\": {\"code\": \"script-failed\", \"script\": \"apply\", \"exit\": 7}}'; exit 1");
-        assertFalse(extensions.wear("look/light", false).done());
-        assertTrue(port.pocketop.saved.isEmpty(), port.pocketop.saved.toString());
-        nothingLeft();
-    }
-
+    // ----- 배경화면 (규격 3.8 의 desktop) -----
     @Test void 미뤄_둔_배경화면은_데스크탑이_뜰_때_건다() throws Exception {
-        themeInstalled("1.0.0");
-        assertTrue(extensions.wear("look/light", false).done());
-        port.calls.clear();
-        Path worn = port.guestHome().toPath().resolve(".local/state/pocketop/engine/theme.json");
-        Files.createDirectories(worn.getParent());
-        for (String none : List.of("{}", "{\"wallpaper\": {\"waiting\": false}}", "깨진 글")) {
-            Files.writeString(worn, none);
+        Path book = port.guestHome().toPath().resolve(".local/state/pocketop/engine/wallpapers.json");
+        Files.createDirectories(book.getParent());
+        for (String none : List.of("{}", "{\"a.b\": {\"waiting\": false}}", "깨진 글")) {
+            Files.writeString(book, none);
             extensions.desktopUp();
         }
         assertEquals(List.of(), port.commands(), "미룬 것이 없으면 엔진을 부르지 않는다");
-        Files.writeString(worn, "{\"wallpaper\": {\"waiting\": true}}");
+        Files.writeString(book, "{\"a.b\": {\"waiting\": true}}");
         extensions.desktopUp();
-        assertEquals(List.of("theme-wallpaper"), port.commands());
-        nothingLeft();
-    }
-
-    @Test void 입은_테마의_확장을_지우면_먼저_벗긴다() throws Exception {
-        themeInstalled("1.0.0");
-        assertTrue(extensions.wear("look/light", false).done());
-        File record = new File(port.guestHome(), ".local/state/pocketop/engine/records/look.json");
-        port.engine.put("uninstall", "rm '" + record + "'; echo '{\"ok\": true, \"result\": {\"id\": \"look\"}}'");
-        port.events.clear();
-        Extensions.Result r = extensions.remove("look", false, false, false);
-        assertTrue(r.done(), r.title());
-        assertTrue(port.events.indexOf("theme-off") < port.events.indexOf("uninstall"), port.events.toString());
-        assertTrue(port.pocketop.saved.isEmpty(), port.pocketop.saved.toString());
-        nothingLeft();
-    }
-
-    @Test void 끊긴_테마_일은_앱이_뜰_때_확장을_다_정리한_뒤에_끝낸다() throws Exception {
-        themeInstalled("1.0.0");
-        assertTrue(extensions.wear("look/light", false).done());
-        Map<String, String> worn = new java.util.TreeMap<>(port.pocketop.saved);
-        // 확장을 올리려고 벗겨 둔 채 꺼졌고, 확장의 일도 하다 말았다
-        WornTheme w = WornTheme.read(port.pocketop.get("theme"));
-        port.pocketop.saved.put("theme", w.with(WornTheme.State.AGAIN, false).write());
-        Files.writeString(port.guestHome().toPath().resolve(".local/state/pocketop/engine/commit.json"), "{}");
-        port.engine.put("recover", "rm '" + port.guestHome() + "/.local/state/pocketop/engine/commit.json'; echo '{\"ok\": true, \"result\": {\"recovered\": []}}'");
-        port.calls.clear();
-        assertEquals(List.of(), new Extensions(port, notices).recover());
-        assertEquals(List.of("recover", "theme-off", "theme-on"), port.commands());
-        assertEquals(worn, port.pocketop.saved, "입고 있던 그대로");
-        port.calls.clear();
-        assertEquals(List.of(), extensions.recover());
-        assertEquals(List.of(), port.commands(), "끝난 뒤에는 엔진을 부르지 않는다");
-        // 처음 입히다 꺼졌으면 입히기 전으로. 엔진이 안 되면 그대로 두고 다음에 다시
-        port.pocketop.saved.clear();
-        port.pocketop.saved.put("theme", new WornTheme("look/light", WornTheme.State.PUTTING, false, true, Map.of(), Map.of()).write());
-        String off = port.engine.put("theme-off", "kill -9 $$");
-        extensions.recover();
-        assertFalse(port.pocketop.saved.isEmpty());
-        port.engine.put("theme-off", off);
-        extensions.recover();
-        assertTrue(port.pocketop.saved.isEmpty(), port.pocketop.saved.toString());
+        assertEquals(List.of("desktop-up"), port.commands());
         nothingLeft();
     }
 }

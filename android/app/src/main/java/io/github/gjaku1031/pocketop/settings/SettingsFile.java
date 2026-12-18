@@ -33,10 +33,10 @@ public final class SettingsFile {
 
     /**
      * 기기에 묶인 값 (옮기지 않는다): 문라이트 기기 ID, 개발자 옵션(파일로 켜면 본인 확인을 건너뛴다), 크래시 보고의 동의(사람이 화면에서 한다),
-     * 입힌 테마와 그것만 바꾸는 값, 켜 둔 위젯 묶음, 폰 화면의 배경(확장과 게스트의 파일이 이 기기에 있다. 값만 옮기면 벗길 수 없는 모습이 된다, #43),
+     * 폰 화면의 색과 글꼴, 켜 둔 위젯 묶음, 폰 화면의 배경(확장과 게스트의 파일이 이 기기에 있다. 값만 옮기면 되돌릴 수 없는 모습이 된다, #43),
      * 즐겨찾기(명령이 들었다), 홈 타일의 아이콘 이미지(그림 파일이 이 기기에 있다)
      */
-    static final Set<String> DEVICE_ONLY = Set.of("moonlight/uniqueId", "pocketop/" + PocketopSettings.DEVELOPER, "pocketop/" + PocketopSettings.CRASH_REPORTS, "pocketop/" + PocketopSettings.THEME,
+    static final Set<String> DEVICE_ONLY = Set.of("moonlight/uniqueId", "pocketop/" + PocketopSettings.DEVELOPER, "pocketop/" + PocketopSettings.CRASH_REPORTS,
             "pocketop/" + PocketopSettings.PHONE_COLORS, "pocketop/" + PocketopSettings.PHONE_FONT, "pocketop/" + PocketopSettings.PHONE_WALLPAPER, "pocketop/" + PocketopSettings.PHONE_WALLPAPERS,
             "pocketop/" + PocketopSettings.WIDGET_PRESETS, "pocketop/" + PocketopSettings.FAVOURITES,
             "pocketop/" + PocketopSettings.TILE_ICONS);

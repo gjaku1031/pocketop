@@ -8,7 +8,7 @@ import java.util.TreeMap;
 import java.util.TreeSet;
 
 /** 화면 없는 폰 화면: 설정 저장소와 배경 그림의 이름뿐이다 */
-final class FakePocketop implements Themes.Phone {
+final class FakePocketop implements PhoneStore {
     final Map<String, String> saved = new TreeMap<>();
     final Set<String> pictures = new TreeSet<>();
     /** 어떤 그림도 읽지 못한다 */

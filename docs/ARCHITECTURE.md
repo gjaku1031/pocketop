@@ -259,7 +259,7 @@ PhoneScreenTiles.imaged (Tile.image) ─▶ TileGrid.Images = TileIconImages (�
       ─▶ Services.hold ─▶ 엔진 install --digest ─▶ 놓기 ─▶ EngineText (결과의 글)
 ```
 
-- 순서는 `Extensions` 가, 폰의 것(게스트의 파이썬, 능력표)은 `AndroidExtensionPort` 가 맡는다. 엔진의 `install` 을 부르는 자리는 `Extensions.allowed` 하나다. 공식 목록이 깔린 옛 확장을 잇는다고 적었으면(`replaces`) 거기서 `--adopt` 로 엔진에 넘기고, 끝나면 위젯 묶음·입은 테마·폰의 장부를 옮긴다 (`Extensions.adoptable`·`took`, [ADR-0067](adr/0067-one-starter-and-taking-over.md)). 마켓은 옛것의 줄에 '업데이트' 로 보인다 (`Market.replaced`). 다른 화면과 명령은 `Extensions.install` 을 부르고, 허용을 건너뛰는 길을 더하지 않는다. 묻지 않는 것은 권한이 늘지 않은 공식 업데이트뿐이다 (`Extensions.mustAsk`). 고장난 확장의 다시 설치는 같은 판으로의 업데이트다.
+- 순서는 `Extensions` 가, 폰의 것(게스트의 파이썬, 능력표)은 `AndroidExtensionPort` 가 맡는다. 엔진의 `install` 을 부르는 자리는 `Extensions.allowed` 하나다. 공식 목록이 깔린 옛 확장을 잇는다고 적었으면(`replaces`) 거기서 `--adopt` 로 엔진에 넘기고, 끝나면 위젯 묶음·폰의 장부를 옮긴다 (`Extensions.adoptable`·`took`, [ADR-0067](adr/0067-one-starter-and-taking-over.md)). 마켓은 옛것의 줄에 '업데이트' 로 보인다 (`Market.replaced`). 다른 화면과 명령은 `Extensions.install` 을 부르고, 허용을 건너뛰는 길을 더하지 않는다. 묻지 않는 것은 권한이 늘지 않은 공식 업데이트뿐이다 (`Extensions.mustAsk`). 고장난 확장의 다시 설치는 같은 판으로의 업데이트다.
 - 마켓(#38): 확장마다의 상태와 할 수 있는 일은 `Market` 이 목록(`Catalog.View`)과 깔린 것의 기록(`Records`)을 견주어 정한다. 시킨 일은 `MarketDesk` 가 프로세스에 하나로 쥐니 화면이 닫혀도 이어진다. 폰 화면의 `MarketPage` 는 그것을 그리기만 한다. 까는 때에는 고른 항목을 지금 목록에서 id 와 해시로 다시 찾는다: 그새 내려간 확장을 깔지 않게. 설치 가이드의 추천 단계(`setup/ExtensionPicks`)와 개발자 옵션의 주소 추가(`RepositoryLook` → `Catalog.add`)도 같은 `MarketDesk` 에 시킨다 ([ADR-0053](adr/0053-market-compares-desk-orders.md)).
 - 깔린 확장은 엔진의 기록을 바로 읽어 안다 (`Records`). 쓰는 것은 엔진뿐이다. 제거는 `planRemoval` 로 물을 것을 받아 묻고 `remove` 를 부른다.
 - 우분투가 바뀐 뒤 다시 까는 것은 `Extensions.again` 이다 ([ADR-0052](adr/0052-extensions-return-after-ubuntu-changes.md)). 무엇이 깔려 있었는지는 폰의 장부(`PhoneRecords`, `files/extensions/`)가 안다. 부르는 자리는 `PocketopApp.extensionsAgain` 하나이고, 앱이 뜰 때·화면이 보일 때·우분투 설치가 끝났을 때 온다.
@@ -281,10 +281,9 @@ PhoneScreenTiles.imaged (Tile.image) ─▶ TileGrid.Images = TileIconImages (�
 - 우분투의 파일을 통째로 다루는 일을 새로 만들면 `holdAll` 로 감싼다. 서비스는 화면이 없어도 돌아서 `GuestUsers` 로는 내려가지 않는다.
 - 띄우는 것은 엔진의 `run` 이고(`AndroidServicesPort`), 내릴 프로세스는 환경의 `POCKETOP_RUN` 으로 찾는다(`MarkedProcesses`).
 
-**테마** (`extension/Themes`, 규격 3.7, [ADR-0051](adr/0051-themes-phone-values-desktop-copies.md)): 폰 화면의 값은 `Themes` 가, 데스크탑의 것은 엔진이 바꾸고 되돌린다.
-- 부르는 곳은 `Extensions` 뿐이다 (`wear`·`undress`, 확장을 올리고 지우는 `around`). 입은 것과 입기 전의 값은 `WornTheme` 하나에 있다.
-- 화면의 색은 `ui/PocketopColors` 에서 꺼낸다. 읽히지 않는 색을 고치는 것도 여기다. 새 화면에 `Palette` 의 색을 바로 쓰면 테마를 따르지 않는다.
-- 데스크탑이 뜨면 `GuiClient` 가 `Extensions.desktopUp` 을 부른다: 처음 뜰 때까지 미룬 배경화면을 건다.
+**폰 화면의 색과 배경** (`ui/PocketopColors`, `extension/WallpaperTurns`): 테마는 0.5.6 에 뺐다 (엔진의 `theme-*`, 설정 › 모양 › 테마).
+- 화면의 색은 `ui/PocketopColors` 에서 꺼낸다. 읽히지 않는 색을 고치는 것도 여기다. 새 화면에 `Palette` 의 색을 바로 쓰면 설정의 배경색을 따르지 않는다.
+- 데스크탑이 뜨면 `GuiClient` 가 `Extensions.desktopUp` 을 부른다: 엔진의 `desktop-up` 이 처음 뜰 때까지 미룬 배경화면을 건다.
 - 확장의 `image` 항목에서 고른 모니터 배경은 `ExtensionSettings` 가 엔진의 `wallpaper` 로 건다. 걸린 것은 엔진의 장부 `wallpapers.json` 에 있고, 앱은 값과 견주어 다르면 다시 청한다 ([ADR-0060](adr/0060-extension-desktop-wallpaper-by-engine.md)).
 - 설정 › 모양의 배경 사진도 `ExtensionSettings` 를 지난다 (`ExtensionSetting.app`, 이름 `_app`). 폰 화면의 차례(`WallpaperTurns`)와 엔진의 장부에 확장과 나란히 들고, 사진과 값의 원본은 폰의 `files/background/` 에 있다. 우분투에는 모니터에 걸 사본만 간다.
 - 확장의 자산은 `Assets` 가 허용받은 뒤 `Fetch` 로 앱의 임시 폴더에 받고, 엔진이 `--assets` 로 넘겨받아 놓는다 ([ADR-0059](adr/0059-extension-assets-after-consent.md)).

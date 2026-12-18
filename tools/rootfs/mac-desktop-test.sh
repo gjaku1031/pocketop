@@ -4,7 +4,7 @@
 #     글꼴 자리(Java GuestScripts.FONTS ↔ main.qml), pocketop-desktop 이 file:// 읽기를 켜는지 (QML_XHR_ALLOW_FILE_READ)
 #  2. 모니터 상단 바와 같은 값인지 (#421 B1): QML·패널 테마의 색·크기 상수 ↔ android ui/Palette·TopBarLayout
 #  3. 위젯 QML 이 플라즈마에서 읽히는지 (#422, qmllint), pocketop-bar-say, 확장의 칩 고르기 (node 가 없으면 그 부분만 건너뛴다)
-# 진짜 plasmashell 로 보는 것은 tools/rootfs/plasma-container/starter.sh (theme-plasma-test.sh). 그 밖의 확인은 docs/DEBUGGING.md
+# 진짜 plasmashell 로 보는 것은 tools/rootfs/plasma-container/starter.sh (starter-test.sh). 그 밖의 확인은 docs/DEBUGGING.md
 # usage: tools/rootfs/mac-desktop-test.sh
 set -euo pipefail
 root=$(cd "$(dirname "$0")/../.." && pwd)

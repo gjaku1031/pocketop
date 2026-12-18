@@ -206,7 +206,7 @@ public final class PhoneRecords {
     // ================= 우분투 없이 깔린 것 =================
     /**
      * 깔린 확장 모두: 게스트의 기록에, 게스트에는 없고 여기의 묶음만으로 쓰는 것을 더한다 (규격 3.2 의 none, ADR-0051).
-     * 우분투가 생긴 뒤에도 그리로 옮길 때까지는 여기 것을 쓴다: 입은 테마가 그동안 사라지지 않는다
+     * 우분투가 생긴 뒤에도 그리로 옮길 때까지는 여기 것을 쓴다: 그 확장의 타일과 위젯이 그동안 사라지지 않는다
      */
     Map<String, Records.Entry> with(Map<String, Records.Entry> guest) {
         Map<String, Records.Entry> out = alone(guest);

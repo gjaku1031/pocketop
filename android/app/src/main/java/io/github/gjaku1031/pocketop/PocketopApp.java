@@ -114,11 +114,11 @@ public class PocketopApp extends Application {
         return services;
     }
 
-    private io.github.gjaku1031.pocketop.extension.AndroidThemePhone pocketopPhone;
+    private io.github.gjaku1031.pocketop.extension.AndroidPhoneStore pocketopPhone;
 
-    /** 테마와 확장의 설정이 함께 바꾸는 폰 화면의 것 (#43, #40) */
-    private synchronized io.github.gjaku1031.pocketop.extension.AndroidThemePhone pocketopPhone() {
-        if (pocketopPhone == null) pocketopPhone = new io.github.gjaku1031.pocketop.extension.AndroidThemePhone(this);
+    /** 확장의 일과 확장의 설정이 함께 바꾸는 폰 화면의 것: 위젯 묶음과 배경의 차례 (#40) */
+    private synchronized io.github.gjaku1031.pocketop.extension.AndroidPhoneStore pocketopPhone() {
+        if (pocketopPhone == null) pocketopPhone = new io.github.gjaku1031.pocketop.extension.AndroidPhoneStore(this);
         return pocketopPhone;
     }
 
@@ -128,21 +128,6 @@ public class PocketopApp extends Application {
                 new io.github.gjaku1031.pocketop.extension.AndroidExtensionPort(this, this::guestWork, services(), pocketopPhone()),
                 io.github.gjaku1031.pocketop.notice.AndroidNotices.of(this).notices);
         return extensions;
-    }
-
-    private io.github.gjaku1031.pocketop.extension.ThemeWork themeWork;
-
-    /** 화면에서 고른 테마를 입히고 벗기는 일 (#43). 메인 스레드에서 */
-    public io.github.gjaku1031.pocketop.extension.ThemeWork themeWork() {
-        android.os.Handler main = new android.os.Handler(android.os.Looper.getMainLooper());
-        if (themeWork == null) themeWork = new io.github.gjaku1031.pocketop.extension.ThemeWork(extensions(), r -> new Thread(r, "pocketop-theme").start(), main::post, r -> {
-            // 안 된 까닭과 알릴 줄은 몇 분 뒤에 올 수 있다: 다른 화면을 보고 있어도 남게 알림으로
-            if (!r.done() || !r.lines().isEmpty())
-                io.github.gjaku1031.pocketop.notice.AndroidNotices.of(this).notices.post(io.github.gjaku1031.pocketop.notice.PocketopRequest.act("theme", r.title(), String.join("\n", r.lines()),
-                        io.github.gjaku1031.pocketop.text.Texts.get(R.string.page_ok)), a -> { });
-            else { Session s = Session.ifMade(); if (s != null) s.headline().toast(PhoneHeadline.Toast.INFO, r.title()); }
-        });
-        return themeWork;
     }
 
     private io.github.gjaku1031.pocketop.extension.Declared declared;

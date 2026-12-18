@@ -79,7 +79,7 @@ public final class PocketopColors {
         return c;
     }
 
-    /** 테마가 적었지만 읽히지 않아 {@link #of} 가 바꿔 쓰는 색의 이름. 확장을 만드는 사람에게는 tools/ci/ext-manifest-check.py 가 같은 규칙으로 미리 알린다 (공통 예제 colors.json) */
+    /** 적었지만 읽히지 않아 {@link #of} 가 바꿔 쓰는 색의 이름 (예제 colors.json) */
     public static List<String> fixed(Map<String, Integer> declared, int background) {
         PocketopColors c = of(declared, background);
         List<String> out = new ArrayList<>();

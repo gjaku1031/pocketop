@@ -24,8 +24,6 @@ final class ManifestRules {
     private static final List<String> RESERVED = List.of("/opt/pocketop", "~/.config/pocketop", "~/.local/state/pocketop",
             "/proc", "/sys", "/dev", "/run", "/tmp", "/sdcard", "/storage", "/data", "/mnt", "/home", "/root");
     static final String ASSETS = "assets";
-    /** KDE 가 막대 배치와 배경화면을 함께 두는 파일. 테마가 사본으로 되돌리면 입힌 뒤에 사람이 고친 막대까지 사라진다 (ADR-0051) */
-    private static final String LAYOUT = "~/.config/plasma-org.kde.plasma.desktop-appletsrc";
 
     /** 파일 방식 keep 을 아는 첫 앱. 그 앞의 앱이 "업데이트해야 해요" 로 답하려면 확장이 이 판을 적어야 한다 (규격 7장) */
     private static final String KEEP_SINCE = "0.4.0";
@@ -45,8 +43,8 @@ final class ManifestRules {
     private static final List<String> KEEP_NEVER = List.of("~/.ssh", "~/.gnupg", "~/.gitconfig", "~/.config/git", "~/.claude", "~/.claude.json", "~/.tmux.conf", "~/.config/tmux",
             "~/.config/systemd", "~/.local/share/dbus-1", "~/.local/share/kwin", "~/.local/share/plasma", "~/.local/lib");
 
-    /** 선언한 경로 하나. theme 은 테마의 것일 때 그 차례, 아니면 -1 */
-    private record Declared(String at, String path, int theme) { }
+    /** 선언한 경로 하나 */
+    private record Declared(String at, String path) { }
 
     private final Manifest m;
     private final List<Problem> out = new ArrayList<>();
@@ -71,7 +69,7 @@ final class ManifestRules {
     private void add(String at, String rule, String text) { out.add(new Problem(at, rule, text)); }
 
     private void names() {
-        for (String field : List.of("tiles", "widgets", "themes", "settings", "services", "startup", "assets")) {
+        for (String field : List.of("tiles", "widgets", "settings", "services", "startup", "assets")) {
             String key = field.equals("assets") ? "name" : "id";
             Set<Object> seen = new HashSet<>();
             List<Map<String, Object>> items = m.items(field);
@@ -114,22 +112,15 @@ final class ManifestRules {
     // ================= 경로 =================
     private void paths() {
         List<Declared> all = new ArrayList<>();
-        List<Map<String, Object>> files = maps(m.permissions(), "files"), themes = m.items("themes");
-        for (int i = 0; i < files.size(); i++) all.add(new Declared("/permissions/files/" + i + "/path", (String) files.get(i).get("path"), -1));
+        List<Map<String, Object>> files = maps(m.permissions(), "files");
+        for (int i = 0; i < files.size(); i++) all.add(new Declared("/permissions/files/" + i + "/path", (String) files.get(i).get("path")));
         List<String> data = strings(m.json(), "data");
-        for (int i = 0; i < data.size(); i++) all.add(new Declared("/data/" + i, data.get(i), -1));
-        for (int t = 0; t < themes.size(); t++) {
-            List<String> own = strings(map(themes.get(t).get("desktop")), "files");
-            for (int i = 0; i < own.size(); i++) all.add(new Declared("/themes/" + t + "/desktop/files/" + i, own.get(i), t));
-        }
+        for (int i = 0; i < data.size(); i++) all.add(new Declared("/data/" + i, data.get(i)));
         for (int i = 0; i < all.size(); i++) {
             Declared d = all.get(i);
             String why = reserved(d.path);
             if (why != null) add(d.at, "reserved-path", why);
-            if (d.theme >= 0 && d.path.equals(LAYOUT)) add(d.at, "theme-layout", "막대 배치가 든 파일. 배경화면은 desktop.wallpaper 로");
             for (Declared o : all.subList(0, i)) {
-                // 두 테마가 같은 파일을 적는 것은 된다: 한 번에 한 테마만 입는다
-                if (d.theme >= 0 && o.theme >= 0 && d.theme != o.theme) continue;
                 if (covers(d.path, o.path) || covers(o.path, d.path)) add(d.at, "path-overlap", o.at + " 의 " + o.path + " 와(과) 겹침");
             }
         }
@@ -232,7 +223,7 @@ final class ManifestRules {
 
     private void widgets() {
         Map<String, Object> slots = new HashMap<>();
-        List<Map<String, Object>> widgets = m.items("widgets"), themes = m.items("themes");
+        List<Map<String, Object>> widgets = m.items("widgets");
         for (int i = 0; i < widgets.size(); i++) {
             Map<String, Object> w = widgets.get(i);
             slots.put((String) w.get("id"), w.get("slot"));
@@ -240,7 +231,6 @@ final class ManifestRules {
         }
         List<Object> depends = new ArrayList<>();
         for (Map<String, Object> d : m.items("depends")) depends.add(d.get("id"));
-        for (int t = 0; t < themes.size(); t++) layout("/themes/" + t + "/phone/widgets/", map(map(themes.get(t).get("phone")).get("widgets")), slots, depends);
         layout("/widgetLayout/", map(m.json().get("widgetLayout")), slots, depends);
         if ((m.json().containsKey("widgetLayout") || slots.containsValue("desktop")) && Versions.compare((String) m.json().get("minAppVersion"), WIDGETS_SINCE) < 0)
             add("/minAppVersion", "widgets-app-version", "바탕의 위젯과 widgetLayout 은 " + WIDGETS_SINCE + " 부터");
@@ -265,10 +255,8 @@ final class ManifestRules {
 
     private void scripts() {
         for (String k : List.of("install", "uninstall", "reload", "icon")) inBundle("/" + k, m.json().get(k));
-        List<Map<String, Object>> tiles = m.items("tiles"), themes = m.items("themes");
+        List<Map<String, Object>> tiles = m.items("tiles");
         for (int i = 0; i < tiles.size(); i++) inBundle("/tiles/" + i + "/icon", tiles.get(i).get("icon"));
-        for (int t = 0; t < themes.size(); t++)
-            for (String k : List.of("apply", "revert")) inBundle("/themes/" + t + "/desktop/" + k, map(themes.get(t).get("desktop")).get(k));
     }
 
     private void inBundle(String at, Object path) {

@@ -103,7 +103,6 @@ public final class SettingEffects {
         row(PocketopSettings.WIDGETS,             null,                  null);
         row(PocketopSettings.WIDGET_PRESETS,      null,                  null);
         row(PocketopSettings.GAME_STREAMING,      Apps::gameStreaming,   null);
-        row(PocketopSettings.THEME,               null,                  null);
         row(PocketopSettings.PHONE_WALLPAPERS,     null,                  null);
         // 폰 화면(타일 자리·위젯·부제·설정 화면)은 표가 아니라 듣는 쪽({@link #addObserver}, 폰 화면 상태 모으기 #485)이 다시 그린다
     }

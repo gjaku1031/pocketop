@@ -464,8 +464,6 @@ class EngineTest(EngineBase):
                     self.check_water()
                 if m["id"] == "example.notes":
                     self.check_notes()
-                for t in m.get("themes", []):
-                    self.check_theme(m["id"], t)
                 engine("uninstall", m["id"], "--purge", check=0)
                 self.same(m["id"])
 
@@ -525,37 +523,6 @@ class EngineTest(EngineBase):
             self.assertEqual("path-overlap", engine("check", bundle("t-keep", files=keep), check=2)[1]["error"]["code"])
             engine("uninstall", "t-other", "--purge", check=0)
         self.same()
-
-    def check_theme(self, ext, theme):
-        """입혔다 해제하면 설정 파일이 입히기 전과 같다. KDE 의 도구는 여기 없어 진짜가 쓰는 파일을 대신 쓴다. 진짜로는 theme-plasma-test.sh 가 본다"""
-        tools = {
-            "plasma-apply-colorscheme": '[ "$QT_QPA_PLATFORM" = offscreen ]\ncd ~/.config; for f in kdeglobals gtkrc gtkrc-2.0 Trolltech.conf; do echo "$1" > $f; done\n',
-            # 파일 이름만 주면 ~/.config 의 것이다. 값은 덧붙이기만 한다
-            "kwriteconfig6": '[ "$1 $3 $5" = "--file --group --key" ]\ncd ~/.config; echo "[$4] $6=$7" >> "$2"\n',
-        }
-        for name, body in tools.items():
-            self.assertFalse(os.path.lexists("/usr/local/bin/" + name))
-            with open("/usr/local/bin/" + name, "w") as f:
-                f.write("#!/bin/sh\nset -eu\n" + body)
-            os.chmod("/usr/local/bin/" + name, 0o755)
-        schemes = "/usr/share/color-schemes"   # KDE 의 색 구성. 테마가 지문을 잰다
-        os.mkdir(schemes)
-        for name in ("BreezeLight", "BreezeDark"):
-            with open("%s/%s.colors" % (schemes, name), "w") as f:
-                f.write(name)
-        try:
-            before = snapshot()[1]
-            engine("theme-on", ext, theme["id"], check=0)
-            self.assertRegex(read(HOME + "/.config/kdeglobals"), r"^Breeze(Light|Dark)\n\[General\] ColorSchemeHash=[0-9a-f]{40}\n")
-            self.assertEqual([], engine("theme-changed", check=0)[1]["result"]["changed"])
-            self.assertEqual([], engine("theme-off", check=0)[1]["result"]["notes"])
-            after = snapshot()[1]
-            # 확장의 설정 폴더는 엔진이 스크립트를 돌릴 때 만든다 (규격 4.2). --purge 가 지우고 same() 이 그것까지 본다
-            self.assertEqual([], [p for p in set(before) | set(after) if p.startswith(HOME + "/.config/") and not p.startswith(CONFIG) and before.get(p) != after.get(p)])
-        finally:
-            for name in tools:
-                os.unlink("/usr/local/bin/" + name)
-            shutil.rmtree(schemes)
 
     def check_hello(self):
         """위젯의 값은 켜질 때 도는 명령이 적은 때이고, 인사말은 기기의 언어를 따른다"""
