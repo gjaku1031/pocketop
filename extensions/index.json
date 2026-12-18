@@ -6,9 +6,9 @@
       "id": "starter",
       "repository": "https://github.com/gjaku1031/pocketop",
       "path": "extensions/starter",
-      "version": "2.0.0",
-      "commit": "40607c40282a8f439bb708f2653905f332a1b0e9",
-      "sha256": "3845ca5622625c13b63e3afa1e6b75a3232cbe2e9076f622412da594f6696832",
+      "version": "2.1.0",
+      "commit": "cb147c3d483dc352b586cbf9a8272cd2e10025bf",
+      "sha256": "7453ce51277a3e07017a655b82bd752a44ef0f7fdd3ab3f89c2bc94dc86dda76",
       "recommended": "starter",
       "replaces": [
         {
