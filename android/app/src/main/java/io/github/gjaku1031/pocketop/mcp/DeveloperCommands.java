@@ -6,7 +6,7 @@ import io.github.gjaku1031.pocketop.text.Texts;
 /**
  * 개발자 옵션 스위치 (#15, 결정 35·93). 켜기는 위험한 명령이라 어느 입구로 와도 본인 확인을 지난다.
  * 그 안의 '생체 확인 건너뛰기' 는 명령으로 두지 않는다: 에이전트가 제 관문을 여는 길이 된다.
- * 개발자 옵션을 켜면 서버의 에이전트도 Pocketop 을 쓴다 (#210, 0.5.5 에서 따로 된 스위치를 합쳤다): 켤 때 폰 모달에 그 경고를 보인다.
+ * 개발자 옵션을 켜면 서버의 에이전트도 Pocketop 을 쓰고 우분투의 Claude Code 에 MCP 가 들어간다 (#210, {@link McpLink}): 켤 때 폰 모달에 그 경고를 보인다.
  */
 public final class DeveloperCommands {
     public interface Port {

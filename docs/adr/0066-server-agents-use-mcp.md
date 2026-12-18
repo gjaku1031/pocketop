@@ -36,3 +36,16 @@
 ## 0.5.5 개정
 
 따로 된 스위치 '서버의 에이전트가 Pocketop 쓰기'와 명령 `server_agents_on`/`server_agents_off` 를 뺐다. 개발자 옵션을 켜면 서버의 에이전트도 쓴다: `developer_on` 이 폰 모달에 같은 경고를 보이고 본인 확인을 받는다. 개발자 옵션은 원래 `settings_set`, 설정 가져오기로 켜지 못한다.
+
+## 0.5.6 개정
+
+서버 연결 확장은 개인 확장으로 갔다가 0.5.6 에서 개인 확장째 없어졌다. 통로와 우분투 Claude Code 등록은 앱이 맡는다 (사용자 결정 12-17: "폰 MCP 통로를 앱으로, 개발자 옵션 스위치 하나로 서버 에이전트 + 우분투 Claude Code MCP 를 함께 켜고 끔").
+
+1. **개발자 옵션 하나가 둘을 함께 켜고 끈다**: 서버의 에이전트(아래 통로)와 우분투의 Claude Code 에 MCP 서버 `pocketop` 넣기. 따로 된 행은 두지 않는다 (0.5.5 개정 그대로). 경고(`server_agents_warn`)는 "우분투 `~/.ssh/config` 의 모든 서버" 로 바뀌었다.
+2. **통로는 앱이 띄우는 게스트 프로그램 `pocketop-mcp-link` 가 연다** (`guest/assets/linux/`, `/usr/local/bin` 에 놓임). 앱의 `mcp.McpLink` 가 개발자 옵션이 켜진 동안 `run` 을 띄워 두고 죽으면 1초부터 60초까지 늘려 가며 다시 띄운다. 끄면 내린 뒤 `off` 를 한 번 돌린다. 앱이 뜰 때 꺼져 있어도 한 번 돌린다 (앞 프로세스가 빼지 못한 것). 하는 일은 옛 확장의 `phone_mcp.py` 와 같다: 결정 3·4 의 통로, 서버 쪽 다리, 서버 `~/.claude.json` 넣고 빼기, 중계 소켓의 `SO_PEERCRED` 검사.
+3. **어느 서버에 여나: 우분투 `~/.ssh/config` 의 Host 줄의 이름 모두** (와일드카드·부정 제외, `Include` 는 읽지 않음). 옛 확장의 "목록의 모든 서버(지켜보기 늘 켜짐)" 와 같고, 서버 목록은 사용자의 ssh 설정일 뿐 앱 기능이 아니다. 접속은 그 설정 그대로(`BatchMode=yes`), 열쇠도 사용자의 것이다. `~/.ssh/config` 에서 빠진 서버는 이름만으로 붙으면 다른 기계일 수 있어 서버에 넣은 것을 빼지 않고 잊는다.
+4. **앱은 서버 이름을 댄 첫 줄을, 개발자 옵션이 켜져 있고 붙은 프로그램의 조상을 끝까지 읽었으며 그 가운데 확장이 없을 때만 받는다** (결정 5 를 바꿈). 같은 uid 의 사람 프로그램이 이름을 대도 받지만, 그것은 이미 이름 없이 모든 도구를 쓴다: 달라지는 것은 폰 모달의 "서버 <이름> 의 에이전트가" 와 끌 때 끊기는 것뿐이다. 확장은 앱의 조상 검사에서, 확장이 중계 소켓에 바로 붙는 길은 중계의 `SO_PEERCRED` 검사(그 통로의 `ssh` 와 그 후손만)에서 막힌다.
+5. **표시 파일 `mcp-servers` 는 없앴다** (결정 6): 앱이 프로그램을 띄우고 내리므로 알릴 것이 없다. 확장 규격의 `permissions.mcp: "servers"`, `Extensions.mayServeServers`, 검사 규칙 `mcp-servers-app-version`, 확인창의 `servers` 줄도 뺐다: 그 값을 쓰던 확장이 없다.
+6. **우분투의 Claude Code**: `~/.claude.json` 맨 위 `mcpServers.pocketop` 에 `{"type": "stdio", "command": "/usr/local/bin/pocketop-mcp", "args": []}` 를 없을 때만 넣고, 끌 때는 command 가 그 다리인 항목만 뺀다. 같은 이름을 사람이 다른 명령으로 넣어 두었으면 그대로 둔다. 읽은 뒤 Claude Code 가 고쳤으면 쓰지 않고 다시 읽는다. Claude Code 가 아직 없으면 run 이 15초마다 보다가 깔리면 넣는다.
+
+시험: `tools/rootfs/mcp-link-test.py`(가짜 ssh 와 앱 소켓), `McpLinkTest`, `McpAuthTest`.

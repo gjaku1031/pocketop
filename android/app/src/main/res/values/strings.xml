@@ -974,7 +974,7 @@
     <string name="settings_token_clear">Remove</string>
     <string name="settings_licenses">Licenses and notices</string>
     <string name="settings_developer">Developer options</string>
-    <string name="settings_developer_sub">Development and testing features. While on, connected computers, other apps and agents on servers connected through Server connections can control Pocketop. Asks for a warning and your confirmation to turn on</string>
+    <string name="settings_developer_sub">Development and testing features. While on, connected computers, other apps and agents on the servers in Ubuntu’s ~/.ssh/config can control Pocketop, and Claude Code in Ubuntu gets the Pocketop MCP server. Asks for a warning and your confirmation to turn on</string>
     <string name="settings_skip">Skip the fingerprint check</string>
     <string name="settings_skip_sub">Test builds only. Turns off when the app restarts</string>
     <string name="settings_wireless_use_on">Also turns on the phone’s wireless debugging. Keeps desktop apps running and enables high refresh rate. Turned back on after a restart</string>
@@ -996,12 +996,12 @@
     <string name="settings_more">Increase</string>
     <string name="ask_text_hand">Allow “%1$s”?</string>
     <string name="developer_on_title">Turn on developer options</string>
-    <string name="developer_on_desc">Open the features for fixing and testing. While on, a computer connected with adb and other apps on the phone can send Pocketop commands. Same as Developer options on the settings screen.</string>
+    <string name="developer_on_desc">Open the features for fixing and testing. While on, a computer connected with adb and other apps on the phone can send Pocketop commands. Opens a tunnel to each server in Ubuntu’s ~/.ssh/config and adds the Pocketop MCP server to Claude Code in Ubuntu and on those servers. Same as Developer options on the settings screen.</string>
     <string name="developer_on_done">Developer options are on</string>
     <string name="developer_off_title">Turn off developer options</string>
-    <string name="developer_off_desc">Turn off developer options, along with anything turned on inside them.</string>
+    <string name="developer_off_desc">Turn off developer options, along with anything turned on inside them. Closes the tunnels to servers and removes the Pocketop MCP server added to Claude Code.</string>
     <string name="developer_off_done">Developer options are off</string>
-    <string name="server_agents_warn">Every program under your account on servers connected through Server connections (all listed servers) can control Pocketop on this phone: notifications, settings, extension install requests, phone control. If a server is compromised, so is your phone. Dangerous actions still need Allow on the phone. Keep only trusted servers.</string>
+    <string name="server_agents_warn">Pocketop opens a tunnel to every server in Ubuntu’s ~/.ssh/config, and every program under your account on those servers can control Pocketop on this phone: notifications, settings, extension install requests, phone control. If a server is compromised, so is your phone. Dangerous actions still need Allow on the phone. Keep only trusted servers in ~/.ssh/config.</string>
 
     <!-- 우분투 설치 (guest/): 상태, 하는 단계, 설치 로그, 실패 -->
     <string name="install_status">Ubuntu=%1$s revision=%2$d/%3$d desktop=%4$s</string>
@@ -1482,8 +1482,6 @@
     <string name="ext_mcp">Pocketop features (such as notifications and settings)</string>
     <string name="ext_mcp_terminal">Programs opened in this terminal can use Pocketop features</string>
     <string name="ext_mcp_official_only">Requested, but only official and file-installed extensions get it. Programs in this terminal can’t use Pocketop features</string>
-    <string name="ext_mcp_servers">With “Agents on servers can use Pocketop” on, programs under your account on connected servers control Pocketop on this phone: notifications, settings, extension install requests, phone control. If a server is compromised, so is your phone. Dangerous actions still need Allow on the phone</string>
-    <string name="ext_mcp_servers_official_only">Requested, but only official and file-installed extensions get it. Agents on servers can’t use Pocketop features</string>
     <string name="ext_mcp_terminal_file">While developer options are on, programs in this terminal can use Pocketop features</string>
     <string name="ext_adopt_title">Takes over and removes</string>
     <string name="ext_adopted">Took over %1$s: settings and keys moved here, and it was removed</string>

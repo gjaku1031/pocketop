@@ -17,8 +17,7 @@ import java.util.List;
 /** MCP 소켓의 첫 줄 (ADR-0048) */
 class McpAuthTest {
     @TempDir File dir;
-    private final McpAuth auth = new McpAuth(by -> by.terminal() != null && by.terminal().extension().equals("terminal"),
-            by -> by.terminal() == null && by.extensions().equals(List.of("ssh")));
+    private final McpAuth auth = new McpAuth(by -> by.terminal() != null && by.terminal().extension().equals("terminal"));
 
     private String token() throws IOException {
         File f = new File(dir, "mcp.token");
@@ -41,7 +40,7 @@ class McpAuthTest {
     }
 
     @Test void 지난_프로세스의_토큰은_쓰지_못한다() throws IOException {
-        assertFalse(new McpAuth(by -> true, by -> true).check("pocketop-mcp 1 " + token(), () -> by(null)).ok());
+        assertFalse(new McpAuth(by -> true).check("pocketop-mcp 1 " + token(), () -> by(null)).ok());
     }
 
     @Test void 확장이_띄운_것이면_토큰이_맞아도_거절한다() throws IOException {
@@ -64,20 +63,19 @@ class McpAuthTest {
         assertEquals(McpAuth.NO_TOKEN, auth.check("pocketop-mcp 1 x", () -> by("terminal", "terminal")).line());
     }
 
-    @Test void 서버의_에이전트는_허락받은_확장의_중계로만_붙는다() throws IOException {
+    @Test void 서버의_에이전트는_확장이_아닌_중계로만_붙는다() throws IOException {
         String hello = "pocketop-mcp 1 " + token() + " server dev-1";
-        McpAuth.Answer a = auth.check(hello, () -> by(null, "ssh"));
-        assertTrue(a.ok());
+        McpAuth.Answer a = auth.check(hello, () -> by(null));
+        assertTrue(a.ok(), "앱이 띄운 pocketop-mcp-link");
         assertEquals("dev-1", a.server());
         assertNull(auth.check("pocketop-mcp 1 " + token(), () -> by(null)).server(), "우분투의 Claude 는 서버가 아니다");
-        assertEquals(McpAuth.EXTENSION, auth.check(hello, () -> by(null)).line(), "사람의 프로그램이 서버 이름을 댐");
-        assertEquals(McpAuth.EXTENSION, auth.check(hello, () -> by(null, "example.a")).line(), "허락받지 않은 확장");
+        assertEquals(McpAuth.EXTENSION, auth.check(hello, () -> by(null, "example.a")).line(), "확장이 띄운 것");
         assertEquals(McpAuth.EXTENSION, auth.check(hello, () -> by("terminal", "terminal")).line(), "터미널의 허락으로는 서버를 대지 못한다");
-        assertEquals(McpAuth.EXTENSION, auth.check("pocketop-mcp 1 " + token(), () -> by(null, "ssh")).line(), "그 확장도 서버 이름 없이는 거절");
+        assertEquals(McpAuth.EXTENSION, auth.check(hello, () -> new GuestCaller.Callers(List.of(), null, false)).line(), "조상을 끝까지 읽지 못함");
         McpAuth.Answer unread = auth.check(hello, () -> { throw new IOException("막힘"); });
         assertFalse(unread.ok(), "조상을 못 읽으면 받지 않는다");
         for (String bad : new String[] {" server ", " server -x", " server a b", " server " + "a".repeat(65), " servers dev", "x"})
-            assertEquals(McpAuth.NO_TOKEN, auth.check("pocketop-mcp 1 " + token() + bad, () -> by(null, "ssh")).line(), bad);
+            assertEquals(McpAuth.NO_TOKEN, auth.check("pocketop-mcp 1 " + token() + bad, () -> by(null)).line(), bad);
         assertEquals(McpAuth.NO_TOKEN, auth.check("pocketop-mcp 1 " + "0".repeat(64) + " server dev", () -> fail("토큰이 틀리면 보지 않는다")).line());
     }
 }

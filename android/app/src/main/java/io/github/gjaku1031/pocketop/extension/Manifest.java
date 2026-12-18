@@ -17,8 +17,6 @@ record Manifest(Map<String, Object> json) {
     String mcp() { return (String) permissions().get("mcp"); }
     /** {@link #mcp} 의 값: 이 확장이 연 터미널 안 */
     static final String TERMINAL = "terminal";
-    /** {@link #mcp} 의 값: 이 확장의 서비스가 사람이 허용한 서버의 에이전트를 잇는다 (#210) */
-    static final String SERVERS = "servers";
     /** 객체의 배열인 맨 위 항목 (tiles, widgets, …). 없으면 빈 목록 */
     List<Map<String, Object>> items(String field) { return maps(json, field); }
 

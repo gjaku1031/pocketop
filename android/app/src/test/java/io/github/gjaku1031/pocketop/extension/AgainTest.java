@@ -173,42 +173,14 @@ class AgainTest {
         for (String id : List.of("other", "none", "../term", "")) assertFalse(mcp(id), id);
     }
 
-    // ================= 서버의 에이전트 (#210) =================
-    private static Map<String, Object> servers(String id) {
-        Map<String, Object> m = manifest(id);
-        m.put("permissions", Examples.object("mcp", "servers"));
-        return m;
-    }
-
-    private boolean serves(boolean whole, String... ids) { return extensions.mayServeServers(new GuestCaller.Callers(List.of(ids), null, whole), false); }
-
-    @Test void 서버를_잇는_허락은_그_확장의_프로그램_하나에만() throws Exception {
-        install(servers("ssh"));
-        install(terminal("term"));
-        port.installed(servers("example.b"), "https://github.com/example/b");
-        assertTrue(serves(true, "ssh"));
-        assertFalse(serves(false, "ssh"), "조상을 다 읽지 못했다");
-        assertFalse(serves(true, "ssh", "term"), "다른 확장이 띄웠다");
-        assertFalse(serves(true, "term", "ssh"));
-        assertFalse(serves(true), "확장이 띄운 것이 아니다");
-        assertFalse(serves(true, "term"), "터미널만 허락받았다");
-        assertFalse(serves(true, "example.b"), "공식이 아니다");
-        assertFalse(extensions.mayServeServers(new GuestCaller.Callers(List.of("ssh"), new GuestCaller.Terminal("ssh", List.of()), true), true), "터미널 안");
-        assertFalse(mcp("ssh"), "서버를 잇는 허락으로 터미널을 열지 않는다");
-    }
-
     /** 개인 확장의 길 (#216): 개발자 옵션에서 파일로 깐 확장은 그 옵션이 켜져 있는 동안 공식 확장처럼 MCP 를 받는다. 목록 밖 저장소의 것은 아니다 */
     @Test void 파일에서_깐_확장은_개발자_옵션이_켜진_동안만_MCP_를_쓴다() throws Exception {
         install(terminal("me.term"), Origin.FILE);
-        install(servers("me.ssh"), Origin.FILE);
         install(manifest("starter"));
         port.installed(terminal("example.b"), "https://github.com/example/b");
         assertTrue(mcp(true, "me.term", "starter"), "공식 확장의 단축키로 연 개인 터미널");
         assertFalse(mcp(false, "me.term"), "개발자 옵션이 꺼져 있다");
         assertFalse(mcp(true, "example.b"), "목록 밖 저장소의 것");
-        assertTrue(extensions.mayServeServers(new GuestCaller.Callers(List.of("me.ssh"), null, true), true));
-        assertFalse(extensions.mayServeServers(new GuestCaller.Callers(List.of("me.ssh"), null, true), false), "개발자 옵션이 꺼져 있다");
-        assertFalse(mcp(true, "me.ssh"), "서버를 잇는 허락으로 터미널을 열지 않는다");
     }
 
     @Test void 깔린_뒤에_고친_manifest_는_보지_않는다() throws Exception {

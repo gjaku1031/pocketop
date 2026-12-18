@@ -19,7 +19,8 @@ import java.util.regex.Pattern;
  * MCP 소켓의 첫 줄 (ADR-0048). 다리 {@code pocketop-mcp} 가 {@code pocketop-mcp 1 <토큰>} 을 보내고 {@value #OK} 를 받은 뒤에야 JSON-RPC 가 오간다.
  * 토큰은 앱이 뜰 때마다 새로 짓고 소켓 옆의 파일로 준다. 같은 uid 의 확장은 그 파일을 읽거나 다리를 그대로 부를 수 있으므로,
  * 토큰이 맞아도 확장이 띄운 프로그램이면 받지 않는다. 다만 허락받은 공식 터미널 안에서 사람이 띄운 것은 받는다 (#148).
- * 서버의 에이전트를 잇는 중계는 첫 줄 끝에 {@code server <이름>} 을 붙인다 (#210): 그 확장 하나가 띄웠고 그것을 허락받았을 때만 받는다.
+ * 서버의 에이전트를 잇는 중계(게스트의 {@code pocketop-mcp-link}, {@link McpLink})는 첫 줄 끝에 {@code server <이름>} 을 붙인다 (#210):
+ * 조상을 끝까지 읽었고 그 가운데 확장이 없을 때만 받는다. 앱이 그것을 받을지(개발자 옵션)는 {@link McpSocket} 이 본다.
  * 안드로이드 API 를 쓰지 않는다 (단위 시험).
  */
 final class McpAuth {
@@ -28,7 +29,7 @@ final class McpAuth {
 
     static final String OK = "ok", EXTENSION = "no extension";
     private static final String HELLO = "pocketop-mcp 1 ";
-    /** 토큰 뒤에 오는 서버 이름. 서버 연결 확장의 이름 규칙과 같다 (extensions/ssh/py/machines.py 의 NAME) */
+    /** 토큰 뒤에 오는 서버 이름: ~/.ssh/config 의 Host 가운데 셸에 그대로 칠 수 있는 것 (pocketop-mcp-link 의 HOST 와 같다) */
     private static final Pattern SERVER = Pattern.compile(" server ([A-Za-z0-9_][A-Za-z0-9_.-]{0,63})");
     /** 첫 줄이 다리의 것이 아니다: 소켓에 바로 JSON-RPC 를 보낸 프로그램도 읽을 수 있는 답 */
     static final String NO_TOKEN = "{\"jsonrpc\":\"2.0\",\"id\":null,\"error\":{\"code\":-32001,\"message\":\"Not authorized. Use /usr/local/bin/pocketop-mcp\"}}";
@@ -43,15 +44,11 @@ final class McpAuth {
     }
 
     private final String token;
-    private final Predicate<GuestCaller.Callers> granted, serves;
+    private final Predicate<GuestCaller.Callers> granted;
 
-    /**
-     * @param granted 확장이 띄운 것이지만 써도 되나 (사람이 설치할 때 허락했다)
-     * @param serves  서버의 에이전트를 잇는 확장의 프로그램인가 (설치할 때 허락했다)
-     */
-    McpAuth(Predicate<GuestCaller.Callers> granted, Predicate<GuestCaller.Callers> serves) {
+    /** @param granted 확장이 띄운 것이지만 써도 되나 (사람이 설치할 때 허락했다) */
+    McpAuth(Predicate<GuestCaller.Callers> granted) {
         this.granted = granted;
-        this.serves = serves;
         byte[] b = new byte[32];
         new SecureRandom().nextBytes(b);
         StringBuilder s = new StringBuilder();
@@ -77,9 +74,11 @@ final class McpAuth {
         if (!rest.isEmpty()) {
             Matcher m = SERVER.matcher(rest);
             if (!m.matches()) return new Answer(NO_TOKEN, null);
-            // 사람이 앞에 있지 않은 길이다: 조상을 못 읽으면 받지 않는다
-            try { return serves.test(callers.get()) ? new Answer(OK, null, m.group(1)) : new Answer(EXTENSION, null); }
-            catch (IOException e) { return new Answer(EXTENSION, e); }
+            // 사람이 앞에 있지 않은 길이다: 조상을 못 읽으면 받지 않는다. 확장의 터미널 허락(terminal)으로도 받지 않는다
+            try {
+                GuestCaller.Callers by = callers.get();
+                return by.whole() && by.extensions().isEmpty() && by.terminal() == null ? new Answer(OK, null, m.group(1)) : new Answer(EXTENSION, null);
+            } catch (IOException e) { return new Answer(EXTENSION, e); }
         }
         try {
             GuestCaller.Callers by = callers.get();

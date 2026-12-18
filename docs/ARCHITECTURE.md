@@ -100,6 +100,7 @@ PocketopActivity.dispatchKeyEvent ─▶ InputCapture ─▶ KeyRoute ─▶ 폰
 
 ```
 게스트의 MCP 클라이언트 ─ pocketop-mcp ─ /run/pocketop/mcp.sock ─ McpServer ─┐
+서버의 Claude Code ─ ~/.pocketop/mcp-bridge ─ ssh -R ─ pocketop-mcp-link ─┤ (같은 소켓)
 개발 컴퓨터 ─ adb ─ --es pocketop "<명령>" ─ DebugCommands ───────────────┴▶ mcp.Commands ─▶ 포트 ─▶ PocketopMcp
 ```
 
@@ -111,7 +112,7 @@ PocketopActivity.dispatchKeyEvent ─▶ InputCapture ─▶ KeyRoute ─▶ 폰
 - 게임 스트리밍의 PC 추가·관리·화질은 설정이 아니라 `MoonlightPage` 에 있고, 무엇을 보이는지는 `moonlight/StreamMenu` 다. 같은 명령 코어를 부른다.
 - 라이선스와 고지는 빌드의 `legalAssets` 가 저장소에서 골라 APK 에 담고 앱의 `Legal` 이 읽는다. 빠진 것은 `tools/ci/legal-check.py` 가 잡는다.
 - 소켓은 다리가 보낸 토큰을 받고, 확장이 띄운 프로그램이면 거절한다. 허락받은 공식 터미널의 안만 예외다. 개발자 옵션이 켜진 동안은 파일로 깐 확장의 터미널도 그렇다 (`McpAuth`, `Extensions.mayUseMcp`, [ADR-0048](adr/0048-extension-asks-caller-from-process.md), [ADR-0067](adr/0067-one-starter-and-taking-over.md)).
-- 서버의 에이전트는 `permissions.mcp: servers` 를 허락받은 확장(지금은 메인테이너 개인 확장)의 ssh 통로와 중계로 같은 소켓에 닿는다. 개발자 옵션의 '서버의 에이전트가 Pocketop 쓰기' 가 켜져 있을 때만 받고, 끄면 `McpSocket.servers` 가 그 연결을 끊는다 (`Extensions.mayServeServers`, [ADR-0066](adr/0066-server-agents-use-mcp.md)).
+- 개발자 옵션이 켜진 동안 앱은 게스트 프로그램 `pocketop-mcp-link run` 을 띄워 둔다 (`mcp/McpLink`, 죽으면 늘려 가며 다시). 그것이 우분투의 `~/.claude.json` 에 MCP 서버 `pocketop` 을 넣고, 우분투 `~/.ssh/config` 의 Host 마다 `ssh -N -R` 통로를 연다. 서버 쪽 다리(`~/.pocketop/mcp-bridge`)와 서버의 `~/.claude.json` 항목은 붙을 때마다 `ssh <서버> python3 -` 로 놓는다 (원본 `guest/assets/linux/pocketop-mcp-server-*`). 중계는 첫 줄에 `server <이름>` 을 붙이고, 앱은 조상에 확장이 없고 개발자 옵션이 켜져 있을 때만 받는다 (`McpAuth`). 끄면 `McpSocket.servers` 가 서버의 연결을 그 자리에서 끊고, `McpLink` 가 run 을 내린 뒤 `pocketop-mcp-link off` 로 우분투와 서버에 넣은 것을 뺀다 ([ADR-0066](adr/0066-server-agents-use-mcp.md)).
 - 까닭은 [ADR-0027](adr/0027-pocketop-mcp-server-in-app.md).
 
 ## Pocketop 알림 (`notice/`)

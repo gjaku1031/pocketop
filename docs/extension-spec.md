@@ -271,7 +271,7 @@
 | `network` | 참·거짓 | 네트워크를 쓴다 |
 | `camera`, `microphone` | 참·거짓 | 카메라·마이크를 쓴다. 앱은 이 둘을 게스트 전체 단위로만 끈다 (결정 33) |
 | `adb` | 참·거짓 | 무선 디버깅으로 폰 셸을 쓴다 |
-| `mcp` | `terminal` 또는 `servers` | **공식 목록의 확장과 파일에서 깐 확장만.** `servers`(앱 0.5.4 부터)는 이 확장의 서비스가 서버의 에이전트를 Pocketop 의 MCP 에 잇는다: 사람이 앱의 개발자 옵션에서 '서버의 에이전트가 Pocketop 쓰기' 를 켰을 때만 받고, 조상에 다른 확장이 없어야 한다 ([ADR-0066](adr/0066-server-agents-use-mcp.md)). `terminal` 은 이 확장이 연 터미널 안에서 사람이 띄운 프로그램(Claude Code 등)이 Pocketop 의 MCP 를 쓴다. 확장의 서비스·위젯·타일의 명령에는 열리지 않는다 ([ADR-0048](adr/0048-extension-asks-caller-from-process.md) 결정 8). 목록 밖 확장과 만든 확장이 적으면 설치를 거절한다. 개발자 옵션에서 파일로 깐 것은 개발자 옵션이 켜져 있는 동안만 쓴다 (Pocketop 0.5.4 부터, 그 앞의 앱에서는 쓰지 못한다. [ADR-0067](adr/0067-one-starter-and-taking-over.md)) |
+| `mcp` | `terminal` | **공식 목록의 확장과 파일에서 깐 확장만.** `terminal` 은 이 확장이 연 터미널 안에서 사람이 띄운 프로그램(Claude Code 등)이 Pocketop 의 MCP 를 쓴다. 확장의 서비스·위젯·타일의 명령에는 열리지 않는다 ([ADR-0048](adr/0048-extension-asks-caller-from-process.md) 결정 8). 목록 밖 확장과 만든 확장이 적으면 설치를 거절한다. 개발자 옵션에서 파일로 깐 것은 개발자 옵션이 켜져 있는 동안만 쓴다 (Pocketop 0.5.4 부터, 그 앞의 앱에서는 쓰지 못한다. [ADR-0067](adr/0067-one-starter-and-taking-over.md)). 0.5.4·0.5.5 에 있던 `servers` 는 0.5.6 에서 뺐다: 서버의 에이전트는 앱이 잇는다 ([ADR-0066](adr/0066-server-agents-use-mcp.md) 0.5.6 개정) |
 | `scriptPackages` | 패키지 이름들 | 설치 스크립트가 우분투 저장소 밖에서 가져와 까는 패키지 (공식 deb, 다른 apt 저장소). `install` 이 있어야 적을 수 있다 |
 | `files` | 파일 선언들 | 확장이 자기 폴더 밖에 만들거나 고치는 게스트 경로. 아래 |
 
@@ -327,7 +327,7 @@
 | `permissions.apt` | apt 설치: 패키지 이름들 |
 | `permissions.scriptPackages` | 스크립트가 설치 (우분투 저장소 밖): 패키지 이름들 |
 | `network`·`camera`·`microphone`·`adb` | 네트워크 · 카메라 · 마이크 · 폰 셸(무선 디버깅) |
-| `mcp` | Pocketop 기능 (알림, 설정 등): 이 터미널에서 연 프로그램은 Pocketop 기능을 쓸 수 있어요. `servers` 면 개발자 옵션에서 켜면 붙은 서버의 에이전트가 폰 제어까지 쓰고, 그 서버가 털리면 폰도 넘어간다는 경고. 파일에서 깐 것이면 개발자 옵션이 켜져 있는 동안 쓴다고 보인다 |
+| `mcp` | Pocketop 기능 (알림, 설정 등): 이 터미널에서 연 프로그램은 Pocketop 기능을 쓸 수 있어요. 파일에서 깐 것이면 개발자 옵션이 켜져 있는 동안 쓴다고 보인다 |
 | `files` 의 `~/…` | 홈 폴더: 경로 (방식) |
 | `files` 의 그 밖 | 시스템 파일: 경로 (방식) |
 | `files` 가 셸·로그인·데스크탑의 자동 실행 자리(`~/.bashrc`, `~/.bash_aliases`, `~/.profile`, `/etc/profile.d/`, `~/.config/autostart/`, `/etc/xdg/autostart/`, 터미널이 뜰 때 읽는 `~/.config/ghostty/config` 등)에 닿음 | 로그인할 때 자동으로 실행 |
@@ -621,7 +621,7 @@
 | `DBUS_SESSION_BUS_ADDRESS`, `XDG_RUNTIME_DIR` | 떠 있는 데스크탑의 D-Bus 에 닿는 값. 설정을 다시 읽으라고 알릴 때 쓴다 | 데스크탑이 떠 있을 때의 설치·제거·`reload` 스크립트 |
 | 데스크탑 세션의 변수 (`WAYLAND_DISPLAY` 등) | | `when: desktop`, `monitor`, 데스크탑이 떠 있을 때의 `guest`·`tap` |
 
-**확장의 환경에는 MCP 의 것을 넣지 않는다** (결정 33, 기술 4차). 확장은 MCP 소켓에 붙어서는 안 된다. 소켓은 토큰을 받고, 앱은 확장이 띄운 프로그램이면 토큰이 맞아도 거절한다 ([ADR-0048](adr/0048-extension-asks-caller-from-process.md)). 같은 계정이라 일부러 피하는 것까지 막지는 못한다 ([8장](#8-나쁜-확장이-하려-들-일)). 확장이 연 터미널에서 사람이 띄운 Claude Code 도 같은 까닭으로 MCP 를 쓰지 못한다. `permissions.mcp` 를 허락받은 공식 확장의 터미널만 예외다 ([3.3](#33-권한-permissions)). `servers` 를 허락받은 확장은 서버의 에이전트를 잇는 중계가 앱의 토큰 파일을 읽어 붙는다. 사람이 개발자 옵션에서 켰을 때만 받는다 ([ADR-0066](adr/0066-server-agents-use-mcp.md)). 두 예외는 개발자 옵션에서 파일로 깐 확장도 그 옵션이 켜진 동안 받는다 ([ADR-0067](adr/0067-one-starter-and-taking-over.md)).
+**확장의 환경에는 MCP 의 것을 넣지 않는다** (결정 33, 기술 4차). 확장은 MCP 소켓에 붙어서는 안 된다. 소켓은 토큰을 받고, 앱은 확장이 띄운 프로그램이면 토큰이 맞아도 거절한다 ([ADR-0048](adr/0048-extension-asks-caller-from-process.md)). 같은 계정이라 일부러 피하는 것까지 막지는 못한다 ([8장](#8-나쁜-확장이-하려-들-일)). 확장이 연 터미널에서 사람이 띄운 Claude Code 도 같은 까닭으로 MCP 를 쓰지 못한다. `permissions.mcp` 를 허락받은 공식 확장의 터미널만 예외다 ([3.3](#33-권한-permissions)). 이 예외는 개발자 옵션에서 파일로 깐 확장도 그 옵션이 켜진 동안 받는다 ([ADR-0067](adr/0067-one-starter-and-taking-over.md)).
 
 `commands` 로 내놓은 명령을 사용자가 셸에서 치면 id·판, 폴더, 규격의 판이 채워진 채로 돈다.
 

@@ -1,0 +1,580 @@
+#!/usr/bin/python3
+"""서버의 에이전트와 우분투의 Claude Code 를 Pocketop 의 MCP 에 잇는다 (#210, ADR-0066). 원본: 저장소 guest/assets/linux/pocketop-mcp-link — 앱이 켤 때마다 덮어쓰니 여기서 고치지 마세요.
+
+켜고 끄는 것은 앱의 개발자 옵션 하나다. 앱이 켜져 있는 동안 `run` 으로 띄워 두고, 끄면 내린 뒤 `off` 를 한 번 부른다.
+
+run: 1) 우분투의 Claude Code 설정(~/.claude.json)에 MCP 서버 pocketop(/usr/local/bin/pocketop-mcp)을 넣는다.
+     2) ~/.ssh/config 의 Host 마다 통로를 연다: `ssh -N -R <서버의 ~/.pocketop/mcp.sock>:<우분투의 중계 소켓>`.
+        서버의 Claude Code 는 다리 ~/.pocketop/mcp-bridge 로 그 소켓에 붙는다. 다리를 놓고 서버의 ~/.claude.json 에 넣는 일은
+        /usr/local/lib/pocketop/mcp-server-setup.py 를 서버의 python3 으로 돌린다. 한 번 연 통로는 끄거나 우분투가 내려갈 때까지 둔다:
+        사람이 끊고 나간 뒤에도 서버에서 혼자 도는 에이전트가 쓰게.
+     중계는 앱의 MCP 소켓에 pocketop-mcp 와 같은 첫 줄 뒤에 `server <이름>` 을 붙여 보낸 뒤 바이트만 옮긴다.
+     앱은 개발자 옵션이 켜져 있고 붙은 프로그램의 조상에 확장이 없을 때만 받는다 (mcp.McpAuth).
+off: 떠 있는 run 을 내리고, 우분투의 ~/.claude.json 과 서버에 넣은 것을 뺀다. 넣은 것이 아니면(사람이 넣은 같은 이름) 두고, 닿지 않은 서버는 다음 off 때 다시 본다.
+
+서버에는 비밀값을 두지 않는다: 그 소켓(0600, 0700 폴더)에 닿는 것은 그 서버의 그 계정과 root 뿐이다. TCP 포트는 쓰지 않는다.
+usage: pocketop-mcp-link run | off
+"""
+import fcntl
+import hashlib
+import json
+import os
+import re
+import signal
+import socket
+import struct
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+
+HOME = os.path.expanduser("~")
+LIB = os.environ.get("POCKETOP_MCP_LIB", "/usr/local/lib/pocketop")
+STATE = os.path.join(HOME, ".local/state/pocketop/mcp")
+PLACED = os.path.join(STATE, "placed")   # 다리를 놓은 서버들 (json 목록): 끌 때 뺀다
+SOCKETS = os.path.join(STATE, "s")
+LOCK = os.path.join(STATE, "run.lock")   # run 은 하나만. 안에 그 pid
+SSH_CONFIG = os.path.join(HOME, ".ssh/config")
+CLAUDE = os.path.join(HOME, ".claude.json")
+BRIDGE = os.environ.get("POCKETOP_MCP_BRIDGE", "/usr/local/bin/pocketop-mcp")
+NAME = "pocketop"   # 앱의 MCP 서버가 스스로 대는 이름
+APP_SOCKET = os.environ.get("POCKETOP_MCP_SOCKET", "/run/pocketop/mcp.sock")
+APP_TOKEN = os.environ.get("POCKETOP_MCP_TOKEN", os.path.join(os.path.dirname(APP_SOCKET), "mcp.token"))
+# 셸에 그대로 쳐도 되는 서버 이름. 앱의 McpAuth.SERVER 와 같다
+HOST = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_.-]{0,63}")
+SSH = ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=8", "-o", "ServerAliveInterval=15", "-o", "ServerAliveCountMax=2", "-o", "LogLevel=ERROR"]
+# 거쳐 갈 서버에 붙는 ssh 는 BatchMode 를 물려받지 않는다: 그것이 묻는 것도 답 없이 실패하게 한다
+SILENT = {"SSH_ASKPASS": "/usr/bin/false", "SSH_ASKPASS_REQUIRE": "force"}
+# 다시 붙는 간격(초): 늘려 가며. 이만큼 붙어 있었으면 처음부터
+BACKOFF, STEADY_S = (30, 60, 120, 240, 300), 60
+# ~/.ssh/config 와 우분투의 Claude Code 를 보는 간격
+LOOK_S = 15
+
+
+# 글은 앱의 언어로 (#12): 앱이 POCKETOP_LANG 을 넘긴다. 이 프로그램의 글은 앱 로그로 간다 (mcp/McpLink)
+KO = next((v for v in map(os.environ.get, ("POCKETOP_LANG", "LC_ALL", "LC_MESSAGES", "LANG")) if v), "").startswith("ko")
+
+
+def t(ko, en):
+    return ko if KO else en
+
+
+def say(text):
+    print("pocketop-mcp-link: " + text, flush=True)
+
+
+# ---- ~/.ssh/config ----
+def servers():
+    """Host 줄의 이름들, 나온 차례대로. 와일드카드와 부정, 셸에 칠 수 없는 이름은 뺀다. Include 한 파일은 읽지 않는다"""
+    try:
+        with open(SSH_CONFIG, encoding="utf-8", errors="replace") as f:
+            lines = f.read().splitlines()
+    except OSError:
+        return []
+    out = []
+    for line in lines:
+        m = re.match(r"\s*host(?:\s*=\s*|\s+)(.*)", line.split("#")[0].rstrip(), re.I)
+        for name in m.group(1).split() if m else ():
+            if HOST.fullmatch(name) and name not in out:
+                out.append(name)
+    return out
+
+
+# ---- 고쳐 쓰는 JSON 파일 (~/.claude.json 은 Claude Code 의 상태 파일이기도 하다) ----
+def load(path):
+    """(파일의 JSON, 읽은 때의 표시). 없으면 ({}, None), 모르는 꼴이면 ValueError"""
+    try:
+        with open(path, encoding="utf-8") as f:
+            st, text = os.fstat(f.fileno()), f.read()
+    except FileNotFoundError:
+        return {}, None
+    root = json.loads(text) if text.strip() else {}
+    if not isinstance(root, dict) or not isinstance(root.get("mcpServers") or {}, dict):
+        raise ValueError(t("모르는 꼴", "unknown shape"))
+    return root, (st.st_mtime_ns, st.st_size, st.st_ino)
+
+
+def save(path, root, seen):
+    """읽은 뒤에 다른 프로그램이 고쳤으면 쓰지 않는다 → 썼나"""
+    real = os.path.realpath(path)
+    fd, tmp = tempfile.mkstemp(dir=os.path.dirname(real), prefix=".claude.json.")   # 0600
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            json.dump(root, f, ensure_ascii=False, indent=2)
+            f.write("\n")
+        try:
+            st = os.stat(real)
+            now = (st.st_mtime_ns, st.st_size, st.st_ino)
+        except FileNotFoundError:
+            now = None
+        if now != seen:
+            return False
+        os.replace(tmp, real)
+        return True
+    finally:
+        if os.path.exists(tmp):
+            os.unlink(tmp)
+
+
+def change(path, edit):
+    """edit(root) 가 고쳤으면 쓴다 → 바꿨나. 계속 고쳐지고 있으면 OSError"""
+    for _ in range(5):
+        root, seen = load(path)
+        if not edit(root):
+            return False
+        if save(path, root, seen):
+            return True
+    raise OSError(path + t(" 이 계속 바뀌고 있어 쓰지 못함", " keeps changing, not written"))
+
+
+# ---- 우분투의 Claude Code ----
+def claude_here():
+    return os.path.exists(CLAUDE) or os.path.isdir(os.path.join(HOME, ".claude"))
+
+
+def link_claude():
+    """→ 한 일 한 낱말: linked, theirs(같은 이름을 사람이 넣었다), none(Claude Code 가 없다)"""
+    if not claude_here():
+        return "none"
+    state = []
+
+    def put(root):
+        servers_ = root.get("mcpServers") or {}
+        now = servers_.get(NAME)
+        if now is not None:
+            state.append("linked" if isinstance(now, dict) and now.get("command") == BRIDGE else "theirs")
+            return False
+        root["mcpServers"] = dict(servers_, **{NAME: {"type": "stdio", "command": BRIDGE, "args": []}})
+        return True
+    change(CLAUDE, put)
+    return state[0] if state else "linked"
+
+
+def unlink_claude():
+    """우리 항목(command 가 우리 다리)만 뺀다 → 뺐나"""
+    def cut(root):
+        servers_ = root.get("mcpServers") or {}
+        now = servers_.get(NAME)
+        if not (isinstance(now, dict) and now.get("command") == BRIDGE):
+            return False
+        del servers_[NAME]
+        return True
+    return change(CLAUDE, cut)
+
+
+# ---- 다리를 놓은 서버들 ----
+_placed_lock = threading.Lock()
+
+
+def placed():
+    try:
+        with open(PLACED, encoding="utf-8") as f:
+            v = json.load(f)
+        return [n for n in v if isinstance(n, str) and HOST.fullmatch(n)] if isinstance(v, list) else []
+    except (OSError, ValueError):
+        return []
+
+
+def mark(name, on):
+    with _placed_lock:
+        now = [n for n in placed() if n != name]
+        os.makedirs(STATE, mode=0o700, exist_ok=True)
+        with open(PLACED + ".new", "w", encoding="utf-8") as f:
+            json.dump(now + [name] if on else now, f, ensure_ascii=False)
+        os.replace(PLACED + ".new", PLACED)
+
+
+# ---- 서버에서 할 일 ----
+def ssh_failed(code, said):
+    """서버에서 할 일이 끝나지 못한 까닭 (로그에 남는 낱말)"""
+    said = said.lower()
+    if code == 127 or "python3: not found" in said or "python3: command not found" in said:
+        return "no-python"
+    if "permission denied" in said or "host key" in said:
+        return "denied"
+    if "forwarding failed" in said:
+        return "forward"
+    return "away"
+
+
+# 서버가 알려 준 홈: -R 의 "<서버 경로>:<우분투 경로>" 에 그대로 들어가므로 절대 경로이고 : 와 빈칸·제어 문자가 없어야 한다
+HOME_PATH = re.compile(r"/[^\s:\x00-\x1f\x7f]{0,200}")
+
+
+def answer(text):
+    """서버 쪽 스크립트가 낸 글에서 마지막 "@pocketop-mcp <결과> <홈>" → (결과, 홈). 없으면 None, 홈이 이상하면 ("bad-home", None)"""
+    for line in reversed(text.splitlines()):
+        if line.startswith("@pocketop-mcp "):
+            parts = line.split(" ", 2)
+            if len(parts) < 3 or not HOME_PATH.fullmatch(parts[2]):
+                return "bad-home", None
+            return parts[1], parts[2]
+    return None
+
+
+def remote(name, action, timeout=30):
+    """서버에서 할 일 하나 (add 나 remove) → (결과 낱말, 서버의 홈 또는 None)"""
+    with open(os.path.join(LIB, "mcp-server-setup.py"), encoding="utf-8") as f:
+        script = f.read()
+    bridge = ""
+    if action == "add":
+        with open(os.path.join(LIB, "mcp-server-bridge"), encoding="utf-8") as f:
+            bridge = f.read()
+    script += "\nmain(%r, %r)\n" % (action, bridge)
+    try:
+        p = subprocess.run(SSH + [name, "python3 -"], input=script.encode(), env=dict(os.environ, **SILENT),
+                           stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=timeout, check=False)
+    except subprocess.TimeoutExpired:
+        return "away", None
+    except OSError:
+        return "no-ssh", None
+    got = answer(p.stdout.decode("utf-8", "replace"))
+    if got:
+        return got
+    return ssh_failed(p.returncode, p.stderr.decode("utf-8", "replace")), None
+
+
+def local_socket(name):
+    """우분투 쪽 중계 소켓. 유닉스 소켓 경로의 한도(108)를 넘지 않게 이름을 줄인다"""
+    return os.path.join(SOCKETS, hashlib.sha256(name.encode()).hexdigest()[:16] + ".sock")
+
+
+# ---- 중계 ----
+def pump(src, dst):
+    try:
+        while True:
+            data = src.recv(65536)
+            if not data:
+                break
+            dst.sendall(data)
+    except OSError:
+        pass
+    try:
+        dst.shutdown(socket.SHUT_WR)
+    except OSError:
+        pass
+
+
+def hello(name):
+    """앱의 MCP 소켓에 붙어 첫 줄을 주고받는다 → 붙은 소켓. 앱이 받지 않으면 OSError"""
+    with open(APP_TOKEN, encoding="ascii") as f:
+        token = f.read().strip()
+    app = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    try:
+        app.settimeout(10)
+        app.connect(APP_SOCKET)
+        app.sendall(("pocketop-mcp 1 %s server %s\n" % (token, name)).encode())
+        line = b""
+        while not line.endswith(b"\n") and len(line) < 4096:
+            c = app.recv(1)   # 뒤에 오는 JSON 을 먹지 않게 하나씩
+            if not c:
+                break
+            line += c
+        if line.strip() != b"ok":
+            raise OSError(t("앱이 받지 않음: ", "the app refused: ") + line.decode("utf-8", "replace").strip()[:200])
+        app.settimeout(None)
+        return app
+    except BaseException:
+        app.close()
+        raise
+
+
+def peer_pid(s):
+    return struct.unpack("3i", s.getsockopt(socket.SOL_SOCKET, socket.SO_PEERCRED, 12))[0]
+
+
+def descends(pid, root):
+    """pid 가 root 이거나 그 후손인가: /proc 의 부모를 따라 올라간다"""
+    for _ in range(32):
+        if pid == root:
+            return True
+        if pid <= 1:
+            return False
+        try:
+            with open("/proc/%d/stat" % pid, "rb") as f:
+                stat = f.read()
+            pid = int(stat[stat.rindex(b")") + 2:].split()[1])   # 이름에 빈칸과 괄호가 들 수 있다
+        except (OSError, ValueError, IndexError):
+            return False
+    return False
+
+
+class Tunnel:
+    """서버 하나의 통로: 중계 소켓과 그것을 서버로 잇는 ssh"""
+
+    def __init__(self, name):
+        self.name = name
+        self.stopped = threading.Event()
+        self.lock = threading.Lock()
+        self.proc = None
+        self.server = None
+        self.open = set()   # 열린 중계 연결 (양쪽 소켓)
+        self.thread = threading.Thread(target=self._run, daemon=True)
+
+    def start(self):
+        self.thread.start()
+
+    def stop(self):
+        """그 자리에서 끊는다: ssh, 중계 소켓, 열린 연결 모두"""
+        self.stopped.set()
+        with self.lock:
+            proc, server, conns = self.proc, self.server, list(self.open)
+            self.open.clear()
+        if proc and proc.poll() is None:
+            proc.terminate()
+            try:
+                proc.wait(3)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+        for s in [server] + conns:
+            if s is None:
+                continue
+            try:
+                s.shutdown(socket.SHUT_RDWR)
+            except OSError:
+                pass
+            s.close()
+        try:
+            os.unlink(local_socket(self.name))
+        except OSError:
+            pass
+        say(t("%s 통로를 닫음", "%s: tunnel closed") % self.name)
+
+    def _listen(self):
+        os.makedirs(SOCKETS, mode=0o700, exist_ok=True)
+        os.chmod(SOCKETS, 0o700)
+        path = local_socket(self.name)
+        try:
+            os.unlink(path)
+        except FileNotFoundError:
+            pass
+        s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        s.bind(path)
+        s.listen(8)
+        with self.lock:
+            if self.stopped.is_set():
+                s.close()
+                return
+            self.server = s
+        threading.Thread(target=self._accept, args=(s,), daemon=True).start()
+
+    def _accept(self, server):
+        while not self.stopped.is_set():
+            try:
+                client, _ = server.accept()
+            except OSError:
+                return
+            threading.Thread(target=self._relay, args=(client,), daemon=True).start()
+
+    def _relay(self, client):
+        # 중계 소켓은 0700 폴더에 있어도 우분투의 같은 uid 프로그램(확장 포함)이 붙을 수 있다. 앱은 이 중계를 확장이 아닌 것으로 받으므로
+        # 그대로 이으면 확장이 앱의 조상 검사(ADR-0048)를 건너뛴다: 이 통로의 ssh(와 그 후손)가 연 연결만 잇는다
+        with self.lock:
+            proc = self.proc
+        try:
+            peer = peer_pid(client)
+        except OSError:
+            peer = 0
+        if proc is None or proc.poll() is not None or not descends(peer, proc.pid):
+            say(t("%s 의 중계 소켓에 통로 밖의 프로그램(pid %d)이 붙어 거절함", "%s: refused a program outside the tunnel (pid %d) on the relay socket") % (self.name, peer))
+            client.close()
+            return
+        try:
+            app = hello(self.name)
+        except OSError as e:
+            say(t("%s 의 연결을 앱에 잇지 못함: %s", "%s: could not connect to the app: %s") % (self.name, e))
+            client.close()
+            return
+        with self.lock:
+            if self.stopped.is_set():
+                app.close()
+                client.close()
+                return
+            self.open.update((client, app))
+        say(t("%s 의 에이전트가 붙음", "%s: agent connected") % self.name)
+        t1 = threading.Thread(target=pump, args=(client, app), daemon=True)
+        t1.start()
+        pump(app, client)
+        t1.join()
+        with self.lock:
+            self.open.discard(client)
+            self.open.discard(app)
+        client.close()
+        app.close()
+        say(t("%s 의 에이전트가 끊음", "%s: agent disconnected") % self.name)
+
+    def _run(self):
+        tries = 0
+        try:
+            self._listen()
+        except OSError as e:
+            say(t("%s 의 중계 소켓을 열지 못함: %s", "%s: could not open the relay socket: %s") % (self.name, e))
+            return
+        while not self.stopped.is_set():
+            began = time.monotonic()
+            why = self._once()
+            if self.stopped.is_set():
+                return
+            say(t("%s 통로가 끊김 (%s)", "%s: tunnel down (%s)") % (self.name, why))
+            tries = 0 if time.monotonic() - began >= STEADY_S else tries + 1
+            self.stopped.wait(BACKOFF[min(tries, len(BACKOFF) - 1)])
+
+    def _once(self):
+        """서버를 준비하고 ssh 를 띄워 끝날 때까지 → 끊긴 까닭 낱말"""
+        mark(self.name, True)   # 먼저 적는다: 답을 못 받아도 끌 때 빼 보게
+        got, home = remote(self.name, "add")   # 홈의 꼴은 answer 가 보았다
+        if home is None or got == "unwritable":
+            return got
+        argv = SSH + ["-N", "-T", "-o", "ExitOnForwardFailure=yes", "-R", "%s/.pocketop/mcp.sock:%s" % (home, local_socket(self.name)), self.name]
+        with self.lock:
+            if self.stopped.is_set():
+                return "stopped"
+            try:
+                self.proc = subprocess.Popen(argv, env=dict(os.environ, **SILENT), stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+            except OSError:
+                return "no-ssh"
+        proc = self.proc
+        say(t("%s 통로를 엶 (%s)", "%s: tunnel open (%s)") % (self.name, got))
+        said = proc.stderr.read().decode("utf-8", "replace")
+        code = proc.wait()
+        proc.stderr.close()
+        return ssh_failed(code, said)
+
+
+class Link:
+    """run 의 몸: 서버마다 통로 하나, 우분투의 Claude Code 에 한 번 넣기"""
+
+    def __init__(self):
+        self.tunnels = {}
+        self.claude = None   # 이번 run 에서 넣었거나 사람의 것을 보았나
+
+    def look(self):
+        """~/.ssh/config 와 우분투의 Claude Code 를 보고 맞춘다"""
+        if self.claude is None:
+            try:
+                got = link_claude()
+                if got != "none":
+                    self.claude = got
+                    say({"linked": t("우분투의 Claude Code 에 MCP 서버 pocketop 이 들어 있음", "Claude Code in Ubuntu has the MCP server pocketop"),
+                         "theirs": t("우분투의 Claude Code 에 같은 이름(pocketop)을 사람이 넣어 두어 그대로 둠", "Claude Code in Ubuntu already has a pocketop entry added by hand: left as is")}[got])
+            except (OSError, ValueError) as e:
+                say(t("우분투의 ~/.claude.json 에 넣지 못함: %s", "could not add to ~/.claude.json in Ubuntu: %s") % e)
+        names = servers()
+        for n in [n for n in self.tunnels if n not in names]:
+            self.tunnels.pop(n).stop()
+        for n in names:
+            if n not in self.tunnels:
+                say(t("%s 통로를 준비함", "%s: preparing the tunnel") % n)
+                self.tunnels[n] = Tunnel(n)
+                self.tunnels[n].start()
+        for n in placed():
+            if n not in names:
+                left(n)
+
+    def stop(self):
+        for t in self.tunnels.values():
+            t.stop()
+        self.tunnels = {}
+
+
+def left(name):
+    """~/.ssh/config 에서 빠진 서버: 이름만으로 붙으면 다른 기계일 수 있어 붙지 않고 잊는다"""
+    say(t("%s 이(가) ~/.ssh/config 에 없어 서버에 넣은 것(~/.pocketop, ~/.claude.json 의 pocketop)을 빼지 못한 채 잊음",
+          "%s is no longer in ~/.ssh/config: forgotten without removing ~/.pocketop and the pocketop entry of ~/.claude.json there") % name)
+    mark(name, False)
+
+
+def forget(name, timeout=30):
+    """서버에 놓은 다리와 서버의 Claude Code 설정을 뺀다 → 다 됐나"""
+    got, _ = remote(name, "remove", timeout)
+    say(t("%s 에서 뺌: %s", "%s: removed: %s") % (name, got))
+    if got == "removed":
+        mark(name, False)
+    return got == "removed"
+
+
+def run():
+    os.makedirs(STATE, mode=0o700, exist_ok=True)
+    lock = open(LOCK, "a+", encoding="ascii")
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        say(t("이미 떠 있음", "already running"))
+        return 3
+    lock.seek(0)
+    lock.truncate()
+    lock.write("%d\n" % os.getpid())
+    lock.flush()
+    done = threading.Event()
+    signal.signal(signal.SIGTERM, lambda *_: done.set())
+    signal.signal(signal.SIGINT, lambda *_: done.set())
+    link = Link()
+    say(t("켬", "on"))
+    while not done.is_set():
+        try:
+            link.look()
+        except Exception as e:   # 이 바퀴가 죽으면 서버가 늘고 줄어도 따라가지 않는다
+            say(t("보지 못함: %s", "look failed: %s") % e)
+        done.wait(LOOK_S)
+    link.stop()
+    say(t("끔", "off"))
+    return 0
+
+
+def stop_run():
+    """떠 있는 run 을 내리고 끝날 때까지 (5초) 기다린다"""
+    try:
+        lock = open(LOCK, "r+", encoding="ascii")
+    except FileNotFoundError:
+        return
+    with lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            return   # 떠 있지 않다
+        except OSError:
+            pass
+        try:
+            os.kill(int(lock.read().strip()), signal.SIGTERM)
+        except (OSError, ValueError):
+            pass
+        end = time.monotonic() + 5
+        while time.monotonic() < end:
+            try:
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                return
+            except OSError:
+                time.sleep(0.1)
+        say(t("떠 있는 것이 5초 안에 끝나지 않음", "the running one did not stop within 5 seconds"))
+
+
+def off():
+    """→ 끝 코드: 0 = 다 뺐다, 1 = 남은 것이 있다 (다음 off 때 다시)"""
+    stop_run()
+    ok = True
+    try:
+        if unlink_claude():
+            say(t("우분투의 Claude Code 에서 MCP 서버 pocketop 을 뺌", "removed the MCP server pocketop from Claude Code in Ubuntu"))
+    except (OSError, ValueError) as e:
+        say(t("우분투의 ~/.claude.json 에서 빼지 못함: %s", "could not remove from ~/.claude.json in Ubuntu: %s") % e)
+        ok = False
+    known = servers()
+    for n in placed():
+        if n not in known:
+            left(n)
+            continue
+        ok = forget(n, 20) and ok
+    return 0 if ok else 1
+
+
+def main(argv):
+    if argv[1:] == ["run"]:
+        return run()
+    if argv[1:] == ["off"]:
+        return off()
+    print(__doc__.strip().splitlines()[-1], file=sys.stderr)
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

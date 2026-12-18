@@ -293,5 +293,6 @@ SurfaceFlinger 의 `--timestats` 와 `moon "frames"` 의 기록(최근 68초의 
 - 실시간 스케줄링 한도: `run-as … cat /proc/<pid>/limits | grep realtime` (debug 종류만) ([F-04](FINDINGS.md#f-04)).
 - KWin 이 쓰는 GPU 드라이버: `/proc/<kwin pid>/maps` 에 `dd-turnip` 이 있는지.
 - 게스트에서 MCP 가 닿는지: `pocketop-mcp --check`.
+- 서버의 에이전트가 MCP 에 닿지 않으면: 앱 로그의 태그 `PocketopMcpLink` (서버마다 `통로를 엶`·`통로가 끊김 (까닭)`). 까닭 낱말은 `away`(닿지 않음), `denied`(로그인·호스트 키), `no-python`(서버에 python3 없음), `forward`(서버에 남은 소켓). 개발자 옵션이 켜져 있는지, 우분투 `~/.ssh/config` 에 그 서버의 Host 가 있고 비밀번호 없이(`BatchMode`) 붙는지(`ssh -o BatchMode=yes <이름> true`) 본다. 서버에서는 `python3 -c 'import socket;s=socket.socket(socket.AF_UNIX);s.connect("'$HOME'/.pocketop/mcp.sock")'` 로 소켓이 살아 있는지.
 - 브라우저가 주소를 안 열면: `gui/browser.log`, 게스트의 `/run/pocketop/pocketop-session-bus` 가 있는지.
 - 죽은 기록: `tools/debug/logs.sh` 의 `crash.txt` 와 `tombstone.txt`. crash 버퍼가 비어 있고 tombstone 에만 남는 폰이 있다.

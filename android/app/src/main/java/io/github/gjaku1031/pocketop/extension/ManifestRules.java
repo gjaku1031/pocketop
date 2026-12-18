@@ -33,8 +33,6 @@ final class ManifestRules {
     private static final String WIDGETS_SINCE = "0.5.0";
     /** 설정 종류 keys 를 아는 첫 앱 */
     private static final String KEYS_SINCE = "0.5.0";
-    /** {@code permissions.mcp} 의 {@code servers} 를 아는 첫 앱 (#210). 검사 도구의 mcp-servers-app-version 과 같다 */
-    private static final String SERVERS_SINCE = "0.5.4";
 
     /**
      * 확장을 지운 뒤에도 남으면 위험한 자리. 저절로 도는 자리({@link Consent#selfStarting})에 더해 본다: 누가 들어올 수 있는지(ssh, gpg), 다른 프로그램이 뜰 때
@@ -59,7 +57,6 @@ final class ManifestRules {
         r.ubuntu();
         r.paths();
         r.keeps();
-        r.mcp();
         r.settings();
         r.widgets();
         r.scripts();
@@ -127,11 +124,6 @@ final class ManifestRules {
     }
 
     /** 지워도 남는 파일 (ADR-0057): 홈에만, 이 방식을 아는 앱에만 */
-    private void mcp() {
-        if (Manifest.SERVERS.equals(m.mcp()) && Versions.compare((String) m.json().get("minAppVersion"), SERVERS_SINCE) < 0)
-            add("/minAppVersion", "mcp-servers-app-version", "permissions.mcp 의 servers 는 " + SERVERS_SINCE + " 부터");
-    }
-
     private void keeps() {
         List<Map<String, Object>> files = maps(m.permissions(), "files");
         for (int i = 0; i < files.size(); i++) {

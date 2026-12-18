@@ -24,6 +24,7 @@ import io.github.gjaku1031.pocketop.mcp.GuestCommands;
 import io.github.gjaku1031.pocketop.mcp.GuestPath;
 import io.github.gjaku1031.pocketop.mcp.Jobs;
 import io.github.gjaku1031.pocketop.mcp.LogCommands;
+import io.github.gjaku1031.pocketop.mcp.McpLink;
 import io.github.gjaku1031.pocketop.mcp.McpServer;
 import io.github.gjaku1031.pocketop.mcp.McpSocket;
 import io.github.gjaku1031.pocketop.mcp.McpStatus;
@@ -110,6 +111,8 @@ final class PocketopMcp {
     /** 예약한 일 (부른 쪽을 끝내는 명령): 답이 닿을 틈을 두고 뒷 스레드에서 */
     private final Jobs jobs;
     private final McpSocket socket;
+    /** 서버의 에이전트와 우분투의 Claude Code 를 잇는 게스트 프로그램 (#210): 개발자 옵션을 따른다 */
+    private final McpLink link = new McpLink(new LinkPort());
     /** Pocketop 알림 (#16) 과, 명령이 사람에게 묻는 길 */
     private final Notices notices;
     private final NoticePhone phone;
@@ -136,7 +139,7 @@ final class PocketopMcp {
                 text("mcp/instructions.md"),
                 pool, (s, t) -> Log.w(TAG, s, t));
         socket = new McpSocket(server, new File(app.getFilesDir(), ".wayland-rt/mcp.sock"),
-                by -> ((PocketopApp) app).extensions().mayUseMcp(by, settings().developer()), by -> settings().serverAgents() && ((PocketopApp) app).extensions().mayServeServers(by, true));
+                by -> ((PocketopApp) app).extensions().mayUseMcp(by, settings().developer()));
     }
 
     // ================= 새 버전 묻기 (#28) =================
@@ -184,11 +187,20 @@ final class PocketopMcp {
         ExtensionCommands.add(commands, new AgentExtensions(((PocketopApp) app).extensions(), () -> Catalogs.catalog(app).refresh(), e -> Catalogs.catalog(app).archive(e), GuestTar::folder));
     }
 
-    /** 소켓을 연다. 여러 번 불러도 된다. 게스트의 MCP 클라이언트에는 사용자가 /usr/local/bin/pocketop-mcp 를 stdio 서버로 넣는다 */
+    private boolean linkStarted;
+
+    /**
+     * 소켓을 연다. 여러 번 불러도 된다. 우분투의 Claude Code 에는 개발자 옵션을 켜면 /usr/local/bin/pocketop-mcp 가 stdio 서버로 들어간다
+     * ({@link McpLink}). 사람이 손으로 넣어도 된다
+     */
     void start() {
         main.post(this::offerUpdates);
         socket.start();
-        serverAgentsChanged();   // 앞 프로세스가 남긴 표시 파일을 지금 값에 맞춘다
+        synchronized (this) {
+            if (!linkStarted) link.start("pocketop-mcp-link");
+            linkStarted = true;
+        }
+        serverAgentsChanged();
     }
 
     /** 앞 프로세스가 남긴 일. 앱이 뜰 때 한 번, 뒷 스레드에서. 이어서 할 우분투 일이 있으면 돌아올 때는 이미 시작돼 있다 */
@@ -389,8 +401,76 @@ final class PocketopMcp {
         onMainRun(() -> io.github.gjaku1031.pocketop.settings.SettingEffects.of(app).changed(PocketopSettings.DEVELOPER));
     }
 
-    /** 개발자 옵션이 바뀌었다 (#210): 서버의 에이전트도 따라 쓴다. 끄면 서버의 연결을 그 자리에서 끊는다 */
-    void serverAgentsChanged() { socket.servers(settings().serverAgents()); }
+    /**
+     * 개발자 옵션이 바뀌었다 (#210): 서버의 에이전트도 따라 쓴다. 끄면 서버의 연결을 그 자리에서 끊고,
+     * 통로와 우분투·서버의 Claude Code 설정에 넣은 것은 {@link McpLink} 가 뺀다
+     */
+    void serverAgentsChanged() {
+        boolean on = settings().serverAgents();
+        socket.servers(on);
+        link.set(on);
+    }
+
+    /** {@link McpLink} 의 폰 쪽: 게스트의 pocketop-mcp-link 를 띄우고 그 출력은 앱 로그로 */
+    private static final class LinkPort implements McpLink.Port {
+        private static final String LINK_TAG = "PocketopMcpLink";
+        private static final String PROGRAM = "/usr/local/bin/pocketop-mcp-link";
+        /** off 는 닿지 않는 서버마다 20초까지 기다린다 */
+        private static final long OFF_MAX_S = 180;
+
+        @Override public boolean ready() { return LinuxRuntime.available() && LinuxRuntime.prepared(); }
+
+        @Override public McpLink.Running start() throws IOException {
+            Process p = launch("run");
+            Log.i(LINK_TAG, "띄움");
+            return new McpLink.Running() {
+                @Override public boolean alive() { return p.isAlive(); }
+                @Override public void stop() {
+                    p.destroy();   // SIGTERM: 통로를 닫고 끝낸다
+                    try {
+                        if (!p.waitFor(5, java.util.concurrent.TimeUnit.SECONDS)) p.destroyForcibly();
+                    } catch (InterruptedException e) {
+                        Thread.currentThread().interrupt();
+                        p.destroyForcibly();
+                    }
+                }
+            };
+        }
+
+        @Override public boolean off() {
+            try {
+                Process p = launch("off");
+                if (!p.waitFor(OFF_MAX_S, java.util.concurrent.TimeUnit.SECONDS)) {
+                    p.destroyForcibly();
+                    Log.w(LINK_TAG, "off 가 " + OFF_MAX_S + "초 안에 끝나지 않음");
+                    return false;
+                }
+                return p.exitValue() == 0;
+            } catch (IOException e) {
+                Log.w(LINK_TAG, "off 를 띄우지 못함", e);
+                return false;
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                return false;
+            }
+        }
+
+        @Override public long now() { return android.os.SystemClock.elapsedRealtime(); }
+
+        private static Process launch(String what) throws IOException {
+            Process p = LinuxRuntime.process("/usr/bin/python3", PROGRAM, what).redirectErrorStream(true).redirectInput(new File("/dev/null")).start();
+            Thread t = new Thread(() -> {
+                try (BufferedReader in = new BufferedReader(new InputStreamReader(p.getInputStream(), StandardCharsets.UTF_8))) {
+                    for (String line; (line = in.readLine()) != null; ) Log.i(LINK_TAG, line);
+                } catch (IOException e) {
+                    Log.i(LINK_TAG, "출력을 다 읽지 못함 (" + what + " 가 끝남)");
+                }
+            }, "pocketop-mcp-link-" + what);
+            t.setDaemon(true);
+            t.start();
+            return p;
+        }
+    }
 
     // ================= 파일로 주고받는 설정 =================
     private final class FilePort implements FileCommands.Port {

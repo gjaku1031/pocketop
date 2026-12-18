@@ -72,7 +72,7 @@
   {"name": "keys-command-for-app", "base": "tiles", "set": {"/settings/1/default": "Alt+N=sh -c id"}, "rule": "schema", "at": "/settings/1"},
   {"name": "keys-modifier-order", "base": "tiles", "set": {"/settings/1/default": "Alt+Ctrl+N=files"}, "rule": "schema", "at": "/settings/1"},
   {"name": "keys-old-app", "base": "tiles", "set": {"/minAppVersion": "0.4.9"}, "rule": "keys-app-version", "at": "/minAppVersion"},
-  {"name": "mcp-servers-old-app", "base": "ssh", "set": {"/permissions/mcp": "servers", "/minAppVersion": "0.5.3"}, "rule": "mcp-servers-app-version", "at": "/minAppVersion"},
+  {"name": "mcp-servers-gone", "base": "ssh", "set": {"/permissions/mcp": "servers"}, "rule": "schema", "at": "/permissions/mcp"},
   {"name": "widget-builtin-with-every", "base": "widgets", "set": {"/widgets/4/every": 10}, "rule": "widget-every", "at": "/widgets/4/every"},
   {"name": "widget-layout-without-dependency", "base": "widgets", "set": {"/widgetLayout/phone-side/2": "ssh/link"}, "rule": "layout-reference", "at": "/widgetLayout/phone-side/2"},
   {"name": "widget-layout-wrong-slot", "base": "widgets", "set": {"/widgetLayout/desktop/0": "example.hello-widgets/hosts"}, "rule": "layout-reference", "at": "/widgetLayout/desktop/0"},

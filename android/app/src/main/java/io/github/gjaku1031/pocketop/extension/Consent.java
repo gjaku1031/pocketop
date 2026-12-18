@@ -244,7 +244,6 @@ final class Consent {
 
     /** 확인창의 MCP 줄: 어디서 띄운 것이 쓰는지, 공식도 파일에서 깐 것도 아니면 얻지 못한다는 것 */
     @StringRes private static int mcpLine(String mcp, boolean official, boolean filed) {
-        if (Manifest.SERVERS.equals(mcp)) return official || filed ? R.string.ext_mcp_servers : R.string.ext_mcp_servers_official_only;
         return official ? R.string.ext_mcp_terminal : filed ? R.string.ext_mcp_terminal_file : R.string.ext_mcp_official_only;
     }
 

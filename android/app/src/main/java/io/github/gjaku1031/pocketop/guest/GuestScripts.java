@@ -18,6 +18,11 @@ public final class GuestScripts {
             new Script("pocketop-timezone", "usr/local/lib/pocketop/timezone.sh"),
             new Script("pocketop-open", "usr/local/bin/pocketop-open"),
             new Script("pocketop-mcp", "usr/local/bin/pocketop-mcp"),
+            // 서버의 에이전트와 우분투의 Claude Code 를 MCP 에 잇는 것 (#210, ADR-0066): 개발자 옵션이 켜진 동안 앱이 띄운다 (mcp/McpLink).
+            // 서버 쪽 두 파일은 우분투에서 쓰지 않고 ssh 로 서버에 보낸다
+            new Script("pocketop-mcp-link", "usr/local/bin/pocketop-mcp-link"),
+            new Script("pocketop-mcp-server-bridge", "usr/local/lib/pocketop/mcp-server-bridge"),
+            new Script("pocketop-mcp-server-setup.py", "usr/local/lib/pocketop/mcp-server-setup.py"),
             new Script("pocketop-ext", "usr/local/bin/pocketop-ext"),
             // 즐겨찾기 타일의 앱 목록·앱 열기·명령 (#157, favourite/AndroidFavouritePort)
             new Script("pocketop-favourite.py", "usr/local/lib/pocketop/pocketop-favourite.py"));
