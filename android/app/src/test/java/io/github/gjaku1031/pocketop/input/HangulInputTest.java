@@ -206,7 +206,7 @@ class HangulInputTest {
         assertFalse(comp.key(ctrlB));
         assertFalse(comp.key(ctrlB.up()));
         assertFalse(comp.key(HangulInput.Key.MODIFIER.up()), "Ctrl 을 뗀 것은 접두키 뒤 상태를 바꾸지 않는다");
-        assertFalse(comp.key(HangulInput.Key.letter('q')), "herdr 접두키 다음 q 는 ㅂ 이 아니라 q 로");
+        assertFalse(comp.key(HangulInput.Key.letter('q')), "tmux 접두키 다음 q 는 ㅂ 이 아니라 q 로");
         comp.key(HangulInput.Key.letter('q').up());
         type("gks");
         assertEquals("", out.committed.toString());

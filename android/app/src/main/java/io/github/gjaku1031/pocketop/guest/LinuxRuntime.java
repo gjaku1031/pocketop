@@ -87,9 +87,6 @@ public final class LinuxRuntime {
         }
         syncTimeZone();
         for (GuestScripts.Script g : GuestScripts.BASE) installScript(r, g);
-        // 붙은 머신 표시를 쓰던 pocketop-herdr 는 앱에서 빠졌다 (#187, 깔린 것은 retired-files.list 가 치운다).
-        // 남은 줄의 pid 를 다른 프로세스가 다시 쓰면 붙지도 않은 머신이 붙은 것으로 보이니 지운다
-        guestRun("herdr-target").delete();
         prepared = true;
     }
 

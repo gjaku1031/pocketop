@@ -52,7 +52,7 @@ class ManifestReaderTest {
             assertEquals(List.of("keep-place"), assertThrows(BadManifestException.class, () -> reader.full(json), file).problems.stream().map(Problem::rule).toList(), file);
         }
         assertEquals(new java.util.TreeSet<>(never), new java.util.TreeSet<>(ManifestRules.keepNever()));
-        for (String fine : List.of("~/.local/bin/herdr", "~/.config/herdr/config.toml", "~/.sshx", "~/.config/autostarted"))
+        for (String fine : List.of("~/.local/bin/tool", "~/.config/tool/config.toml", "~/.sshx", "~/.config/autostarted"))
             assertFalse(ManifestRules.neverKeeps(fine), fine);
     }
 

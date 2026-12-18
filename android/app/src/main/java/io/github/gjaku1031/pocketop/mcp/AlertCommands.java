@@ -8,7 +8,7 @@ import java.util.List;
 
 /**
  * 알림을 보고 끄고 켜는 명령 (ADR-0063). 사람이 "그 알림 좀 꺼 줘" 라고 시키면 Claude 가 부른다. 되돌릴 수 있어 폰 허용을 받지 않는다.
- * 확장의 알림을 대상마다 끄고 켠다 ({@link Targets}). 머신과 패인으로 부르던 길은 앱의 herdr 와 함께 없어졌다 (#187).
+ * 확장의 알림을 대상마다 끄고 켠다 ({@link Targets}).
  */
 public final class AlertCommands {
     /** 확장의 알림의 대상. 운영은 extension.AlertTargets */

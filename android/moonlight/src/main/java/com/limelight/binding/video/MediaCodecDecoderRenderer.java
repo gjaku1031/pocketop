@@ -472,7 +472,7 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
 
     /**
      * Pocketop: 디코더 오류를 프로세스 충돌로 만들지 않는다. 상류는 RendererException 을 던져 앱을 죽이는데(충돌 보고용),
-     * Pocketop 에서 프로세스가 죽으면 세션(터미널·ssh·herdr 연결)이 함께 끊긴다. 디코더만 멈추고 crashListener 에 알린다.
+     * Pocketop 에서 프로세스가 죽으면 세션(터미널·ssh 연결)이 함께 끊긴다. 디코더만 멈추고 crashListener 에 알린다.
      */
     private void pocketopDecoderFailed(RuntimeException e) {
         LimeLog.severe("Pocketop: 디코더 오류로 영상을 멈춤: " + e);

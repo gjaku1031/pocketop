@@ -180,7 +180,7 @@ dependencies {
     testImplementation 'org.junit.jupiter:junit-jupiter'
     // Gradle 이 JUnit Platform 으로 테스트를 띄울 때 쓰는 launcher. Gradle 9 부터 자동으로 넣어 주지 않아 직접 둔다
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
-    // 단위 테스트의 android.jar 에는 org.json 이 껍데기뿐이라 진짜 구현을 넣는다 (herdr 프로토콜 시험 #46, 릴리스 JSON 해석 #6)
+    // 단위 테스트의 android.jar 에는 org.json 이 껍데기뿐이라 진짜 구현을 넣는다 (릴리스 JSON 해석 #6)
     testImplementation 'org.json:json:20240303'
 }
 

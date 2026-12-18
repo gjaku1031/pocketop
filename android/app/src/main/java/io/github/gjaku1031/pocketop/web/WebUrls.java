@@ -4,7 +4,7 @@ import java.util.Locale;
 
 /**
  * 게스트 브라우저에 넘기는 주소 규칙 (#137, #355). 안드로이드 타입을 쓰지 않아 JVM 시험으로 본다.
- * 주소는 믿지 않는 곳에서도 온다: 게스트 프로그램(@pocketop-open, herdr 패널 링크 포함). 그래서 열기 전에 {@link #allowed} 를 거친다.
+ * 주소는 믿지 않는 곳에서도 온다: 게스트 프로그램(@pocketop-open, 터미널 링크 포함). 그래서 열기 전에 {@link #allowed} 를 거친다.
  */
 public final class WebUrls {
     private WebUrls() {}

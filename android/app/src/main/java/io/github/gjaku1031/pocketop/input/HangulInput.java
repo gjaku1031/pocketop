@@ -87,8 +87,8 @@ public final class HangulInput {
         private final HangulComposer composer = new HangulComposer();
         private final Output out;
         /**
-         * 직전에 접두키 Ctrl+B(herdr·tmux 기본)를 눌렀다: 다음 글자 하나는 한글로 조합하지 않고 영문 키 그대로 흘린다.
-         * herdr 의 Ctrl+B 다음 q(detach)가 한글 모드에서도 되게 (사용자 12-05: "한글로 되어있으면 이 단축키들이 안되는데").
+         * 직전에 접두키 Ctrl+B(tmux 기본)를 눌렀다: 다음 글자 하나는 한글로 조합하지 않고 영문 키 그대로 흘린다.
+         * 터미널 프로그램의 Ctrl+B 다음 단축키가 한글 모드에서도 되게 (사용자 12-05: "한글로 되어있으면 이 단축키들이 안되는데").
          * 모든 Ctrl 조합으로 넓히면 Ctrl+V·Ctrl+A 뒤 첫 한글 자모가 영문으로 나간다 (12-05 리뷰).
          */
         private boolean latinNext;

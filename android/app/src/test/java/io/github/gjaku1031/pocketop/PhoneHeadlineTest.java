@@ -125,7 +125,7 @@ class PhoneHeadlineTest {
     }
 
     @Test void 터미널_머신_연결은_머리줄에_없다() {
-        // #332 단순화: 끊김·다시 붙기는 herdr 가 제 화면에 그린다
+        // #332 단순화: 끊김·다시 붙기는 터미널 프로그램이 제 화면에 그린다
         assertNull(State.fake("machine"));
     }
 

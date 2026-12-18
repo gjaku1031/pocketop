@@ -97,7 +97,7 @@ final class AndroidPocketopQuit implements PocketopQuit.Device {
             case PROCESS: {
                 // 그 사이 다시 뜬 게스트 프로그램(사용량 읽기 등)이 남지 않게 한 번 더
                 String last = signal(PocketopQuit.guests(procs(), self, uid, null), 9, "SIGKILL");
-                // 알림도 한 번 더 (#496 리뷰): 알림 단계 뒤에 온 알림(herdr·MCP 확인)이 남아 그 단추가 Pocketop 을 다시 깨우지 않게
+                // 알림도 한 번 더 (#496 리뷰): 알림 단계 뒤에 온 알림(확장·MCP 확인)이 남아 그 단추가 Pocketop 을 다시 깨우지 않게
                 app.getSystemService(android.app.NotificationManager.class).cancelAll();
                 Log.i(TAG, "프로세스 내림 (" + last + ", 알림 다시 지움)");
                 android.os.Process.killProcess(self);

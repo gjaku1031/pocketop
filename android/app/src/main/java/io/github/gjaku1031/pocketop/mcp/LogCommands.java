@@ -38,7 +38,7 @@ public final class LogCommands {
     static final Map<String, Source> SOURCES = new LinkedHashMap<>();
     static {
         SOURCES.put("app", new Source(R.string.log_app, null));
-        SOURCES.put("terminal", new Source(R.string.log_terminal, "Pocketop(Herdr|Keys|Ghostty|Session)"));
+        SOURCES.put("terminal", new Source(R.string.log_terminal, "Pocketop(Keys|Ghostty|Session)"));
         SOURCES.put("desktop", new Source(R.string.log_desktop, "PocketopGui|PocketopAudio|DroidDeckWayland"));
         SOURCES.put("moonlight", new Source(R.string.log_moonlight, "PocketopMoonlight"));
         SOURCES.put("moonlight_file", new Source(R.string.log_moonlight_file, "file:moonlight/log/"));

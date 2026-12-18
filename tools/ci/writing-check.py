@@ -40,7 +40,7 @@ SENTENCE_OK_KEY = re.compile(r"(error|fail|confirm|ask|warn|wrong|denied|_q$|_qu
 PROPER = {"Pocketop", "Ubuntu", "Claude", "Code", "Moonlight", "Apollo", "Wi-Fi", "VPN", "PC", "Chrome", "Ghostty", "KWin", "Android",
           "Google", "Samsung", "DeX", "Mac", "Linux", "GPU", "USB", "SSH", "MCP", "KakaoTalk", "LibreOffice", "Wine", "Termux", "Hz",
           "CPU", "HDMI", "ADB", "OK", "ID", "URL", "API", "KDE", "Plasma", "GitHub", "Windows", "Bluetooth", "Kakao", "Steam",
-          "Sunshine", "Firefox", "Play", "Store", "One", "UI", "Codex", "Tailscale", "Hangover", "Breeze", "Office", "Herdr",
+          "Sunshine", "Firefox", "Play", "Store", "One", "UI", "Codex", "Tailscale", "Hangover", "Breeze", "Office",
           "Pretendard", "D2Coding", "Nerd", "Font", "OpenMono", "Noto", "Sans", "Mono", "Galaxy", "Note", "Ultra", "Apple", "I",
           "Wayland", "Xwayland", "Konsole", "Dolphin", "Discord", "Slack", "Zoom", "Telegram", "Spotify", "Mesa", "Turnip", "DD-Turnip"}
 CHATTY = re.compile(r"\b(please|just(?! now)|simply|easily|feel free|don[’']t worry|go ahead|let[’']s|awesome)\b|!(?!=)", re.I)

@@ -21,8 +21,7 @@ import java.util.concurrent.Executors;
 
 /**
  * libghostty-vt 엔진 + 내장 우분투 bash(로컬 PTY). GhosttyVt 는 메인 스레드에서만 만진다.
- * 입출력 통로(start/finish/writeBytes/sendReply/transportResize)만 바꾸면 다른 연결(herdr 원격 등)에도 쓴다.
- * {@link #run} 으로 셸 대신 게스트 명령 하나를 돌릴 수 있다 (모니터의 herdr TUI, #334).
+ * 입출력 통로(start/finish/writeBytes/sendReply/transportResize)만 바꾸면 다른 연결에도 쓴다.
  */
 public class GhosttyBackend implements TerminalBackend {
     static final String TAG = "PocketopGhostty";
@@ -151,9 +150,6 @@ public class GhosttyBackend implements TerminalBackend {
         if ((ev & GhosttyVt.EV_CLIPBOARD) != 0) {
             String clip = vt.takeClipboard();
             if (clip != null && !clip.isEmpty()) listener.onCopyRequested(clip);
-        }
-        if ((ev & GhosttyVt.EV_NOTIFY) != 0) {
-            for (String[] n; (n = vt.takeNotification()) != null; ) listener.onNotification(n[0], n[1]);
         }
         if (view != null) view.requestRender(false);
     }

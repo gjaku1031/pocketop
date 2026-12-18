@@ -20,10 +20,10 @@ class McpGuideTest {
         return new String(Files.readAllBytes(new File(ASSETS, path).toPath()), StandardCharsets.UTF_8);
     }
 
-    /** 앱의 herdr 와 함께 없어진 머신 붙기의 낱말이 남지 않는다 (#144, #187) */
+    /** 앱에서 없어진 머신 붙기의 낱말이 남지 않는다 (#144, #187) */
     @Test void 머신_붙기의_낱말이_없다() throws IOException {
         for (String path : new String[]{"mcp/instructions.md", "mcp-skills/manage/SKILL.md", "mcp-skills/make-extension/SKILL.md"})
-            for (String word : new String[]{"herdr", "패인", "머신"}) assertFalse(read(path).contains(word), path + ": " + word);
+            for (String word : new String[]{"패인", "머신"}) assertFalse(read(path).contains(word), path + ": " + word);
         for (String path : new String[]{"mcp/instructions.md", "mcp-skills/manage/SKILL.md"}) assertTrue(read(path).contains("alerts_mute"), path);
     }
 

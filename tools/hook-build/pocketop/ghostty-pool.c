@@ -1,9 +1,9 @@
-// Pocketop: 상류에 없는 Pocketop 의 고침 (pocketop#150, F-155). 터미널(ghostty)이 머신의 herdr 에 처음 붙을 때 드물게 죽는 것을 막는다.
+// Pocketop: 상류에 없는 Pocketop 의 고침 (pocketop#150, F-155). 터미널(ghostty)이 색을 한꺼번에 많이 묻는 프로그램을 처음 띄울 때 드물게 죽는 것을 막는다.
 // build-hook.sh 가 상류 사본의 hook/pocketop/ 에 넣고, patches/pocketop-60-ghostty-pool.patch 가 부르는 줄을 단다 (pidfd.c 바로 뒤: 그 함수를 쓴다).
 //
 // 왜: ghostty 1.3.x 는 셸에 보낼 글을 64바이트 칸에 담아 줄 세우고, 칸은 돌려쓴다 (src/datastruct/segmented_pool.zig). 32칸이 다 차면
 //   두 배로 늘리는데, 그때 줄의 맨 앞이 0번 칸이 아니면 새 32칸을 쓴 뒤 **아직 줄에 있는 0번 칸을 다시 내준다**. 줄이 끊겨 답을 잃고,
-//   epoll 을 쓸 때는 죽은 등록이 남아 빈 줄을 꺼내다 죽는다 (널에서 0x108, libxev 의 queue.zig pop). herdr 는 붙을 때 256색을
+//   epoll 을 쓸 때는 죽은 등록이 남아 빈 줄을 꺼내다 죽는다 (널에서 0x108, libxev 의 queue.zig pop). 어떤 터미널 프로그램은 뜰 때 256색을
 //   한꺼번에 물어 답 260개쯤이 밀리므로 새로 뜬 ghostty 의 첫 붙기에서 난다. 안드로이드는 io_uring 을 막아 늘 epoll 이다.
 // 어떻게: 두 배(lsl #1)를 네 배(lsl #2)로 바꾼다. 늘린 뒤 쓸 수 있다고 세는 수는 원래 길이 그대로라, 새 칸(원래 길이의 세 배)을 다 쓰고
 //   0번으로 돌아올 때는 적어도 두 배만큼이 이미 나간 뒤다: 늘릴 때 줄에 있던 칸(많아야 원래 길이)은 모두 비어 있다. 몇 번을 늘려도 같다.

@@ -7,7 +7,6 @@
 #include <android/log.h>
 #include <cstdint>
 #include <cstring>
-#include <deque>
 #include <vector>
 #include <ghostty/vt.h>
 #include "pocketop_jni.h"
@@ -25,9 +24,7 @@ constexpr size_t ROW_HEADER_INTS = 4;
 constexpr size_t CELL_BYTES = 16;
 constexpr uint32_t MAX_CELL_UNITS = 32;
 
-constexpr jint EV_BELL = 1, EV_TITLE = 2, EV_CLIPBOARD = 4, EV_NOTIFY = 8;
-// 쌓아 둘 알림 상한: Java 가 feed 마다 가져가므로 넘칠 일은 거의 없다 (넘치면 오래된 것부터 버린다)
-constexpr size_t MAX_NOTIFY = 16, MAX_NOTIFY_BYTES = 4096;
+constexpr jint EV_BELL = 1, EV_TITLE = 2, EV_CLIPBOARD = 4;
 
 struct Session {
   GhosttyTerminal term = nullptr;
@@ -40,8 +37,6 @@ struct Session {
   GhosttyMouseEvent mouseEv = nullptr;
   std::vector<uint8_t> reply;
   std::vector<uint8_t> clip;
-  /** 받은 데스크탑 알림들: 제목 NUL 본문 (Java GhosttyVt.takeNotification) */
-  std::deque<std::vector<uint8_t>> notes;
   jint events = 0;
 };
 
@@ -74,23 +69,6 @@ void onClipboardWrite(GhosttyTerminal, void* ud, const GhosttyClipboardWrite* w)
     r.result = GHOSTTY_CLIPBOARD_WRITE_RESULT_UNSUPPORTED;
   }
   if (w->reply) w->reply(w, &r);
-}
-
-/**
- * OSC 9·777 데스크탑 알림 → 제목 NUL 본문 으로 쌓고 Java 가 가져감 (ADR-0029 결정 5: 모니터 herdr 의 [ui.toast] delivery = "terminal").
- * 글은 콜백이 끝나면 사라지므로 복사한다. 너무 긴 글은 자른다 (UTF-8 중간이 잘려도 Java 가 대체 문자로 읽는다)
- */
-void onDesktopNotification(GhosttyTerminal, void* ud, const GhosttyTerminalDesktopNotification* n) {
-  auto* s = static_cast<Session*>(ud);
-  std::vector<uint8_t> v;
-  size_t tl = n->title.len < MAX_NOTIFY_BYTES ? n->title.len : MAX_NOTIFY_BYTES;
-  size_t bl = n->body.len < MAX_NOTIFY_BYTES ? n->body.len : MAX_NOTIFY_BYTES;
-  if (tl) v.insert(v.end(), n->title.ptr, n->title.ptr + tl);
-  v.push_back(0);
-  if (bl) v.insert(v.end(), n->body.ptr, n->body.ptr + bl);
-  if (s->notes.size() >= MAX_NOTIFY) s->notes.pop_front();
-  s->notes.push_back(std::move(v));
-  s->events |= EV_NOTIFY;
 }
 
 int32_t argb(GhosttyColorRgb c) {
@@ -226,7 +204,6 @@ JNIEXPORT jlong JNICALL FN(nCreate)(JNIEnv*, jclass, jint cols, jint rows, jint 
   ghostty_terminal_set(s->term, GHOSTTY_TERMINAL_OPT_BELL, reinterpret_cast<const void*>(&onBell));
   ghostty_terminal_set(s->term, GHOSTTY_TERMINAL_OPT_TITLE_CHANGED, reinterpret_cast<const void*>(&onTitle));
   ghostty_terminal_set(s->term, GHOSTTY_TERMINAL_OPT_CLIPBOARD_WRITE, reinterpret_cast<const void*>(&onClipboardWrite));
-  ghostty_terminal_set(s->term, GHOSTTY_TERMINAL_OPT_DESKTOP_NOTIFICATION, reinterpret_cast<const void*>(&onDesktopNotification));
   size_t sb = size_t(scrollback);
   ghostty_terminal_set(s->term, GHOSTTY_TERMINAL_OPT_SCROLLBACK_MAX_LINES, &sb);
   GhosttyColorRgb bg{0x00, 0x00, 0x00}, fg{0xE6, 0xE6, 0xE6};
@@ -309,16 +286,6 @@ JNIEXPORT jbyteArray JNICALL FN(nTakeClipboard)(JNIEnv* env, jclass, jlong h) {
   if (!s || s->clip.empty()) return nullptr;
   jbyteArray a = toJava(env, s->clip.data(), s->clip.size());
   s->clip.clear();
-  return a;
-}
-
-JNIEXPORT jbyteArray JNICALL FN(nTakeNotification)(JNIEnv* env, jclass, jlong h) {
-  Session* s = S(h);
-  if (!s || s->notes.empty()) return nullptr;
-  const std::vector<uint8_t>& v = s->notes.front();
-  jbyteArray a = env->NewByteArray(jsize(v.size()));
-  if (a) env->SetByteArrayRegion(a, 0, jsize(v.size()), reinterpret_cast<const jbyte*>(v.data()));
-  s->notes.pop_front();
   return a;
 }
 

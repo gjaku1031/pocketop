@@ -11,7 +11,7 @@ public final class GhosttyVt implements AutoCloseable {
     public static final int F_BOLD = 1, F_ITALIC = 1 << 1, F_FAINT = 1 << 2, F_UNDERLINE = 1 << 3, F_STRIKE = 1 << 4,
             F_INVERSE = 1 << 5, F_INVISIBLE = 1 << 6, F_WIDE = 1 << 7, F_SPACER = 1 << 8, F_FG_DEFAULT = 1 << 9,
             F_BG_NONE = 1 << 10, F_SELECTED = 1 << 11;
-    public static final int EV_BELL = 1, EV_TITLE = 2, EV_CLIPBOARD = 4, EV_NOTIFY = 8;
+    public static final int EV_BELL = 1, EV_TITLE = 2, EV_CLIPBOARD = 4;
     public static final int MODE_MOUSE = 1, MODE_BRACKETED = 2, MODE_ALT_SCREEN = 4, MODE_CURSOR_KEYS = 8,
             MODE_FOCUS = 16, MODE_SYNC = 32;
     public static final int HEADER_INTS = 12, ROW_HEADER_INTS = 4, CELL_BYTES = 16;
@@ -42,16 +42,6 @@ public final class GhosttyVt implements AutoCloseable {
     /** action 0=press 1=release 2=motion, button 0=없음 1=L 2=M 3=R 4=휠↑ 5=휠↓ */
     public byte[] encodeMouse(int action, int button, float x, float y, int meta, int w, int hgt, int cw, int ch, boolean anyPressed) {
         return nEncodeMouse(h, action, button, x, y, meta, w, hgt, cw, ch, anyPressed);
-    }
-    /**
-     * 프로그램이 낸 데스크탑 알림 하나 {제목, 본문} (OSC 9·777, 받은 차례로). 없으면 null. 제목이 없는 OSC 9 는 제목 "" (ADR-0029 결정 5)
-     */
-    public String[] takeNotification() {
-        byte[] b = nTakeNotification(h);
-        if (b == null) return null;
-        String s = new String(b, java.nio.charset.StandardCharsets.UTF_8);
-        int i = s.indexOf('\0');
-        return i < 0 ? new String[]{"", s} : new String[]{s.substring(0, i), s.substring(i + 1)};
     }
     /** OSC 52 로 프로그램이 쓴 클립보드 텍스트 (없으면 null) */
     public String takeClipboard() { byte[] b = nTakeClipboard(h); return b == null ? null : new String(b, java.nio.charset.StandardCharsets.UTF_8); }
@@ -117,5 +107,4 @@ public final class GhosttyVt implements AutoCloseable {
     private static native byte[] nEncodeMouse(long h, int action, int button, float x, float y, int meta, int w, int hgt, int cw, int ch, boolean any);
     private static native byte[] nSelectionText(long h, int c1, int r1, int c2, int r2, boolean screen);
     private static native byte[] nTakeClipboard(long h);
-    private static native byte[] nTakeNotification(long h);
 }

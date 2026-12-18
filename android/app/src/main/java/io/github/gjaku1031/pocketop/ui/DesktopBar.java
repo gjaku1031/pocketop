@@ -15,7 +15,6 @@ import java.util.Map;
 
 /**
  * 데스크탑 위 막대(#418, #421)에 넘길 값: 칩과, 확장의 칩을 누르면 뜨는 창의 그리기 목록.
- * 앱의 연결 칩과 머신 칩은 머신 붙기(herdr)와 함께 뺐다 (#187): 서버 연결 칩은 확장이 단다.
  * Pocketop 이 게스트 {@code /run/pocketop/}{@value #FILE} (앱 files/.wayland-rt) 에 쓰고, 게스트 KDE 위 막대의 Pocketop 위젯 둘
  * (원본 {@code guest/rootfs/usr/share/plasma/plasmoids/io.github.gjaku1031.pocketop.bar}: 왼쪽 = 확장의 start 칩, 오른쪽 = 카메라·마이크·시계와 확장의 end 칩)이 읽는다.
  * 칩과 창은 옛 모니터 상단 바와 같은 그리기 코드({@link TopBarPaint}, {@link Panel})를

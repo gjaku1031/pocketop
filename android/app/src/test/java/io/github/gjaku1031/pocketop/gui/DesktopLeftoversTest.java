@@ -28,7 +28,7 @@ class DesktopLeftoversTest {
         // 데스크탑 터미널에서 사용자가 띄운 것
         process(20, true, "bash");
         process(21, true, "python3", "/home/ubuntu/server.py");
-        process(22, true, "herdr", "server");
+        process(22, true, "tmux", "attach");
         // 폰 터미널 쪽: 데스크탑 환경이 아니다
         process(30, false, "dbus-daemon", "--session");
         process(31, false, "bash", "-l");
@@ -63,7 +63,7 @@ class DesktopLeftoversTest {
     @Test void 앞_데스크탑에_이어져_있던_화면_프로그램도() throws Exception {
         String desktop = "DD_DESKTOP=1\0WAYLAND_DISPLAY=wayland-1", qt = DesktopLeftovers.QT_WAYLAND_THREAD;
         program(10, qt, desktop, "dolphin");
-        // 데스크탑 터미널에서 띄운 일: 환경은 같아도 화면에 이어진 적이 없다. 폰 터미널에서 이어 쓰는 tmux·herdr 도 이것이다
+        // 데스크탑 터미널에서 띄운 일: 환경은 같아도 화면에 이어진 적이 없다. 폰 터미널에서 이어 쓰는 tmux 도 이것이다
         program(20, "QDBusConnection", desktop, "tmux", "new", "-d");
         program(21, "av:h264:df0", desktop, "ffmpeg", "-i", "a.mkv", "b.mp4");
         // 폰 터미널이나 앱이 데스크탑 밖에서 띄운 것, 컴포지터에 바로 이은 것, 사용자가 안에서 띄운 다른 컴포지터에 이은 것

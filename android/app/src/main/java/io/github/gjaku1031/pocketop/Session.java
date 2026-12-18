@@ -12,8 +12,7 @@ import io.github.gjaku1031.pocketop.terminal.TerminalBackend;
  * 프로세스에 하나이고 Activity 보다 오래 산다 ({@link PocketopService} 가 프로세스를 붙잡아 둔다):
  * 화면이 닫히거나 최근 앱에서 지워도 셸이 이어진다. 앱 재설치·강제 종료 때는 끊긴다.
  * <p>
- * 터미널은 데스크탑의 터미널과 폰 터미널이다 (ADR-0031 결정 4). 터미널의 알림을 폰 알림으로 넘기던 herdr 의 길은 0.5.5 에 뺐다 (#187):
- * 폰 알림은 확장 공통 알림(pocketop-ext notify)만 낸다.
+ * 터미널은 데스크탑의 터미널과 폰 터미널이다 (ADR-0031 결정 4). 폰 알림은 확장 공통 알림(pocketop-ext notify)만 낸다.
  * Activity 는 {@link #attach} 와 {@link #detach} 만 알린다. 새 Activity 의 onCreate 가 옛 Activity 의 onDestroy 보다
  * 먼저 올 수 있어서, 누가 지금 붙어 있는지는 여기서만 정한다. 메인 스레드 전용.
  */

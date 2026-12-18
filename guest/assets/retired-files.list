@@ -12,22 +12,6 @@
 127b4007bb159934aa51ebd38029bbae711ec301a5f3199eaa2a9a255d1e6c78 usr/local/lib/pocketop/claude-usage-store.py
 3529943e01490bfc9d92aeb3e0cea4796f72b372f4ff56e05c87e8dc970b9a20 usr/local/lib/pocketop/claude-usage-store.py
 
-# 앱의 herdr 머신 붙기 (#187, 앱 0.5.5): 앱이 쓰던 우분투에서만 켤 때마다 놓던 것. 해시는 guest/assets/linux/pocketop-herdr* 의 모든 판
-# (usr/local/bin/herdr 는 이름을 바꾸기 전 deck-herdr 의 판도). 머신 붙기는 확장이 맡는다
-1625647e0c3b76998f544e5966981f51b8d3e8b315775d4b31d4c262c40fca7b usr/local/bin/pocketop-herdr
-1625647e0c3b76998f544e5966981f51b8d3e8b315775d4b31d4c262c40fca7b usr/local/bin/herdr
-30517fbcc88452864d460b1d65227d1c34b9531aa052f8c8672ea66be3496121 usr/local/bin/herdr
-8b8510141b806e9d1cb1aa678cfcf1030ff7975da8e0a41d04809510374c0d6c usr/local/bin/herdr
-a530a8a3d564462c8b8b6128ed15a80656c9819d60efcf2e4f491dd54521f927 usr/local/bin/herdr
-bd04779e3205d91d49ba4901727d299e5a3cac0426c218dd8e764f1a551158ec usr/local/bin/herdr
-e085ec4bd2d586decc87395a367a9064d7dfdfeed2031180aa5b91144b9c0387 usr/local/bin/herdr
-6c24c34c1855f048334b62cea5f5dcac466777a6a6d904419be2e10f28d2d6b5 usr/local/lib/pocketop/herdr-aliases.sh
-b6b0d34df5e3478de7a9e86e34e71447d3df837c4c3e71e142df36dc902d3e4b usr/local/lib/pocketop/herdr-bin/bash
-a31cf713e8e32540b77939495cf6bec684ae79a709542ac1641c044c88a20123 usr/local/lib/pocketop/herdr-bin/ssh
-44b11c0485a3bc04264f32a4b6b72b7e963993f86a8fcee6669d5f1970cd8b65 usr/local/lib/pocketop/herdr-bin/xdg-open
-34b4a6f6b72ba35dbb094c6636a3c161ac874b98a32ce329fe19b8da2456adf6 usr/local/lib/pocketop/herdr-pty
-usr/local/lib/pocketop/herdr-bin/
-
 # 예전 손질 (#187, 앱 0.5.5): 맥 배치·상단바·패널 테마·ghostty 설정. 예전 데스크탑을 쓰던 우분투에만 놓던 것이다. 같은 모양은 확장 starter 가
 # 게스트 홈(~/.local/share/plasma)에 따로 둔다. 해시는 guest/assets/linux/pocketop-desktop-tweaks.sh·pocketop-layout-dedupe.py 와 guest/rootfs 의 그 파일들의 모든 판
 11ad136fb250983699e0fe69815410053ef4004bfc02a421d6c33517dce45d8e usr/local/bin/pocketop-desktop-tweaks

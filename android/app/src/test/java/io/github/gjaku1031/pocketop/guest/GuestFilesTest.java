@@ -119,7 +119,6 @@ class GuestFilesTest {
             assertTrue(owned.contains(path), path);
         assertTrue(owned.stream().allMatch(p -> p.startsWith("/") && !p.startsWith("//")), owned.toString());
         assertFalse(new File(root(), "usr/local/share/pocketop/guest-files.list.new").exists());
-        assertTrue(owned.stream().noneMatch(p -> p.contains("herdr")), "앱의 herdr 는 없어졌다: 그 자리는 확장의 것이다 (#187)");
     }
 
     /** 표에 없는 파일을 넣으면 확장이 그 자리를 가로챌 수 있다: guest/assets/linux 의 것은 모두 표에 있어야 한다 */

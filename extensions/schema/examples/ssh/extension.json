@@ -118,12 +118,6 @@
           }
         },
         {
-          "value": "herdr",
-          "label": {
-            "en": "herdr"
-          }
-        },
-        {
           "value": "tmux",
           "label": {
             "en": "tmux"

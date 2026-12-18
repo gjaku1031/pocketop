@@ -65,9 +65,9 @@ class AlertCommandsTest {
         throw new AssertionError(name);
     }
 
-    /** 도구의 설명만 읽고 쓸 수 있어야 한다: 앱의 herdr 와 함께 없어진 머신·패인 말이 남지 않는다 (#187) */
+    /** 도구의 설명만 읽고 쓸 수 있어야 한다: 앱에서 없어진 머신·패인 말이 남지 않는다 (#187) */
     @Test void 설명에_모르는_낱말이_없다() {
-        for (Command c : plain.all()) for (String word : List.of("herdr", "패인", "머신", "machine", "pane", "alert-mute"))
+        for (Command c : plain.all()) for (String word : List.of("패인", "머신", "machine", "pane", "alert-mute"))
             assertFalse((c.title + c.description() + c.inputSchema()).contains(word), c.name + ": " + word);
         assertEquals(List.of("extension", "target"), plain.all().stream().filter(c -> c.name.equals("alerts_mute")).findFirst().orElseThrow().params().stream().map(p -> p.name).toList());
     }

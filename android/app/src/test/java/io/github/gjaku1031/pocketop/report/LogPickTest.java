@@ -23,7 +23,7 @@ class LogPickTest {
         assertTrue(LogPick.app(line("PocketopPacesetter", "상태 APPLIED")));
         assertTrue(LogPick.app(line("PocketopGui     ", "컴포지터 시작")));
         // 친 키, 터미널 글, 알림 제목, 명령의 답
-        for (String tag : new String[]{"Pocketop", "PocketopKeys", "PocketopPhoneTerm", "PocketopGhostty", "PocketopHerdr", "PocketopSession", "PocketopNotice", "PocketopMcp", "PocketopClip", "PocketopWeb", "chromium"})
+        for (String tag : new String[]{"Pocketop", "PocketopKeys", "PocketopPhoneTerm", "PocketopGhostty", "PocketopSession", "PocketopNotice", "PocketopMcp", "PocketopClip", "PocketopWeb", "chromium"})
             assertFalse(LogPick.app(line(tag, "지어낸 글")), tag);
         assertFalse(LogPick.app("--------- beginning of main"));
         // 글에 태그를 흉내 낸 줄

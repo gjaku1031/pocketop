@@ -31,7 +31,7 @@ public final class ExtensionAlerts {
     private static final String TAG = "PocketopExtension", CHANNEL = "pocketop-extension";
     /** 앱의 다른 알림과 겹치지 않게. 확장의 줄은 안드로이드의 알림 이름표로 가른다 */
     private static final int ID = 7400;
-    /** 두 번 짧게 떤다: 앱이 옛 herdr 알림에 쓰던 것과 같다 (ADR-0029 결정 5, 앱의 길은 #187 에 뺐다) */
+    /** 두 번 짧게 떤다 */
     private static final long[] BUZZ = {0, 120, 80, 120};
     /** 모든 확장의 줄을 합친 수. 안드로이드는 앱 하나의 알림이 50 을 넘으면 새 것을 버린다: 앱의 몫을 남기고, 넘치면 우리가 오래된 것부터 거둔다 */
     static final int LINES = 40;
@@ -73,7 +73,7 @@ public final class ExtensionAlerts {
                     .setPublicVersion(new Notification.Builder(app, CHANNEL).setSmallIcon(android.R.drawable.ic_dialog_info).setContentTitle(told).build())
                     .setAutoCancel(true)
                     .setContentIntent(PendingIntent.getActivity(app, ID, app.getPackageManager().getLaunchIntentForPackage(app.getPackageName()), PendingIntent.FLAG_IMMUTABLE));
-            if (!a.ext().isEmpty()) b.addAction(new Notification.Action.Builder(null, Texts.get(R.string.extension_alert_mute), mute(app, a.ext())).build());   // 앱의 옛 herdr 길(빈 id)은 끌 확장이 없다
+            if (!a.ext().isEmpty()) b.addAction(new Notification.Action.Builder(null, Texts.get(R.string.extension_alert_mute), mute(app, a.ext())).build());   // 확장 id가 비어 있으면 끌 확장이 없다
             // 채널이 정한 소리를 이 알림만 내지 않게 하는 길: 묶음의 대표만 소리 내기로 하고 대표를 두지 않는다
             if (!a.aloud()) b.setGroup(CHANNEL + "-quiet").setGroupAlertBehavior(Notification.GROUP_ALERT_SUMMARY);
             for (String old : over(lines(nm), key)) nm.cancel(old, ID);
