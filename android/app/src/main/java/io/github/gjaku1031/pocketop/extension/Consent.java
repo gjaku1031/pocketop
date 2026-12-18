@@ -202,8 +202,8 @@ final class Consent {
     /** 권한이 늘었다 (규격 3.3): 새 판의 확인창에 옛 판에 없던 줄이 생겼다. 줄어든 것은 아니다. 명령은 한 글자만 달라도 늘어난 것이다 */
     static boolean grown(Manifest before, Manifest now) {
         Map<String, Set<String>> seen = new HashMap<>();
-        for (PocketopRequest.Group g : of(before, true, true, false).compared) seen.computeIfAbsent(g.title(), t -> new HashSet<>()).addAll(g.lines());
-        for (PocketopRequest.Group g : of(now, true, true, false).compared) if (!seen.getOrDefault(g.title(), Set.of()).containsAll(g.lines())) return true;
+        for (PocketopRequest.Group g : of(before, true, false).compared) seen.computeIfAbsent(g.title(), t -> new HashSet<>()).addAll(g.lines());
+        for (PocketopRequest.Group g : of(now, true, false).compared) if (!seen.getOrDefault(g.title(), Set.of()).containsAll(g.lines())) return true;
         List<Map<String, Object>> old = maps(before.permissions(), "files");
         return maps(now.permissions(), "files").stream().anyMatch(f -> old.stream().noneMatch(o -> holds(o, f)));
     }
