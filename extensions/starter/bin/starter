@@ -1,7 +1,6 @@
 #!/bin/bash
 # 스타터. usage: starter place            맥 스타일 배치를 한 번 놓는다(설정 layout 이 켜져 있을 때), ⌘⌥D 가 없으면 놓는다 (데스크탑이 뜰 때, startup)
 #                starter layout           설정 layout 대로: 켜면 배치를 놓고, 끄면 스타터의 막대와 독을 걷고 KDE 의 아래 막대 하나로 (설정의 apply)
-#                starter menu-key off|on  ⌘ 만 눌러 시작 메뉴가 열리는 것을 끈다, 되돌린다 (menu-key.sh)
 #                starter dock [toggle]    독의 자동 숨김을 설정값대로 맞춘다. toggle 은 뒤집는다 (⌘⌥D)
 #                starter bar              위 막대의 높이를 설정값대로 맞춘다
 #                starter open <앱>        앱 단축키가 부른다: 앱을 열거나 앞뒤로 (launcher.sh)
@@ -107,12 +106,10 @@ case ${1:-} in
   place)
     dock_key
     # 데스크탑이 꺼진 동안 layout 을 껐다: 지금 걷는다
-    if [ -e "$POCKETOP_EXT_STATE/unplace" ]; then POCKETOP_DESKTOP_UP=1 layout; rc=$?; else place; rc=$?; fi
-    "$POCKETOP_EXT_DIR/menu-key.sh" off; exit $rc ;;
+    if [ -e "$POCKETOP_EXT_STATE/unplace" ]; then POCKETOP_DESKTOP_UP=1 layout; else place; fi ;;
   layout) layout ;;
-  menu-key) exec "$POCKETOP_EXT_DIR/menu-key.sh" "${2:-}" ;;
   dock) dock "${2:-}" ;;
   bar) bar ;;
   open | keys | entries) exec "$POCKETOP_EXT_DIR/launcher.sh" "$@" ;;
-  *) echo "usage: starter place | layout | menu-key off|on | dock [toggle] | bar | open <app> | keys | entries" >&2; exit 2 ;;
+  *) echo "usage: starter place | layout | dock [toggle] | bar | open <app> | keys | entries" >&2; exit 2 ;;
 esac

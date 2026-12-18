@@ -9,7 +9,6 @@
 if [ "$POCKETOP_ACTION" = uninstall ] || [ "${POCKETOP_ROLLBACK:-}" = 1 ]; then
   pkill -9 -x plasmashell
 else
-  [ "$POCKETOP_ACTION" != update ] || bin/starter menu-key off
   bin/starter keys
   ! grep -qsxF plugin=io.github.gjaku1031.pocketop.bar "$HOME/.config/plasma-org.kde.plasma.desktop-appletsrc" || pkill -x plasmashell
 fi
