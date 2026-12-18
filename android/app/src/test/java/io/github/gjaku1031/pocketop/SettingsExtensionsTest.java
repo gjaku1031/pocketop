@@ -61,7 +61,7 @@ class SettingsExtensionsTest {
 
     private static Shown picture(String value) {
         return new Shown(new ExtensionSetting("a.b", "예제", "picture", Type.IMAGE, "그림", null, ExtensionSetting.Group.LOOK,
-                List.of(new ExtensionSetting.Choice("in/dawn.png", "새벽"), new ExtensionSetting.Choice("night.png", "밤")), "", 0, 0, 1, 0, true, false, false, null), value, false);
+                List.of(new ExtensionSetting.Choice("in/dawn.png", "새벽"), new ExtensionSetting.Choice("night.png", "밤")), "", 0, 0, 1, 0, true, false, false), value, false);
     }
 
     @Test void 그림_줄은_고른_것을_보인다() {
@@ -82,7 +82,7 @@ class SettingsExtensionsTest {
     }
 
     @Test void 앱의_배경_사진은_배경색_다음에_앱의_줄로_있다() {
-        ExtensionSetting s = new ExtensionSetting("_app", "", "picture", Type.IMAGE, "배경 사진", "설명", ExtensionSetting.Group.LOOK, List.of(), "", 0, 0, 1, 0, false, true, true, null);
+        ExtensionSetting s = new ExtensionSetting("_app", "", "picture", Type.IMAGE, "배경 사진", "설명", ExtensionSetting.Group.LOOK, List.of(), "", 0, 0, 1, 0, false, true, true);
         List<Row> rows = SettingsPage.rows(Group.LOOK, SettingsPage.Values.NONE.extensions(List.of(new Shown(s, "/x/photo-1.jpg", false), HIDE)));
         assertEquals(List.of("phoneColor", "extension:_app/picture", "widgets", "language", "extension:a.b/hide"), rows.stream().map(Row::id).toList());
         Row r = rows.get(1);
