@@ -5,6 +5,7 @@
 #  - 지우면 배치 파일이 깔기 전 사본과 같고 기본 막대가 돌아온다
 #  - 앱의 옛 손질을 쓰던 막대는 건드리지 않는다. 지운 뒤에 그 막대의 칩이 깨진 그림으로 남지 않는다 (F-157)
 #  - KWin 이 더한 기본값(모서리, 흔들기)을 읽는 길에 두고, ⌘⌥D 가 등록되고, 지우면 풀린다
+#  - Chrome 을 Google 저장소에서 깔고(네트워크와 arm64 가 필요하다), 실행 줄마다 --no-sandbox, 기본 브라우저로 둔다
 # 엔진이 하는 일(사본, 허락, 기록)은 ext-engine-test.sh 가 본다. 여기서는 시험이 사본을 뜨고 되돌린다.
 # usage: tools/rootfs/starter-test.sh   스크린샷과 로그는 끝에 알리는 폴더에. 이미지를 고르려면 POCKETOP_PLASMA_IMAGE
 set -uo pipefail
@@ -26,6 +27,7 @@ placed="top:org.kde.plasma.kickoff,connect,org.kde.plasma.appmenu,org.kde.plasma
 eq "깐 뒤: 위 막대와 왼쪽 독" "$placed" "$(v placed)"
 eq "고른 것이 없으면 독에 기본 넷" "preferred://browser,preferred://filemanager,applications:org.kde.konsole.desktop,applications:systemsettings.desktop" "$(v launchers)"
 eq "막대 테마" "pocketop" "$(v theme)"
+eq "Chrome: 실행 줄 셋에 --no-sandbox, 기본 브라우저" "3 google-chrome.desktop" "$(v chrome)"
 eq "독은 저절로 숨는다" "autohide" "$(v hiding)"
 eq "⌘⌥D 두 번: 보임, 숨김" "none autohide" "$(v toggled)"
 eq "설정에서 끄면 보인다" "none" "$(v setting)"

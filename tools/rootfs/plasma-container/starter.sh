@@ -14,6 +14,8 @@ fi
 printf '%s\n' "$DBUS_SESSION_BUS_ADDRESS" > "$XDG_RUNTIME_DIR/pocketop-session-bus"
 export -p > "$XDG_RUNTIME_DIR/pocketop-session-env"
 R=/out/result.txt
+# 엔진처럼 permissions.apt 를 먼저 깐다: 스타터의 Chrome 은 Google 저장소를 https 로 읽는다 (받기에 네트워크와 arm64 가 필요하다)
+apt-get update -qq > /dev/null 2>&1; apt-get install -y -qq --no-install-recommends ca-certificates > /dev/null 2>&1
 KEPT=(plasma-org.kde.plasma.desktop-appletsrc plasmashellrc plasmarc)
 say() { echo "$1=$2" >> $R; }
 js() { qdbus6 org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript "$1"; }
@@ -62,6 +64,7 @@ install > /out/install.log 2>&1
 sleep 3
 say placed "$(layout)"; say launchers "$(dock 't.readConfig("launchers")')"; say hiding "$(dock p.hiding)"
 say theme "$(kreadconfig6 --file plasmarc --group Theme --key name)"
+say chrome "$(grep -c -- '^Exec=[^ ]* --no-sandbox' ~/.local/share/applications/google-chrome.desktop) $(sed -n 's/^x-scheme-handler\/https=//p' /etc/xdg/kde-mimeapps.list)"
 run starter install starter dock toggle; a=$(dock p.hiding); sleep 1
 import -display :1 -window root /out/2-dock.png
 run starter install starter dock toggle; say toggled "$a $(dock p.hiding)"
