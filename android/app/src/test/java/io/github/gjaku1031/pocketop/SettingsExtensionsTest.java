@@ -86,7 +86,7 @@ class SettingsExtensionsTest {
         ExtensionSetting s = new ExtensionSetting("_app", "", "picture", Type.IMAGE, "배경 사진", "설명", ExtensionSetting.Group.LOOK, List.of(), "", 0, 0, 1, 0, false, true, true, null);
         List<Row> rows = SettingsPage.rows(Group.LOOK, SettingsPage.Values.NONE.extensions(List.of(new Shown(s, "/x/photo-1.jpg", false), HIDE)));
         assertEquals(List.of("phoneColor", "extension:_app/picture", "widgets", "language", "extension:a.b/hide"), rows.stream().map(Row::id).toList());
-        Row r = rows.get(2);
+        Row r = rows.get(1);
         assertEquals(List.of("배경 사진", "갤러리에서 고른 그림", "설명"), List.of(r.label(), r.value(), r.sub()), "확장의 것이라고 하지 않는다");
         assertEquals(SettingsPage.Press.What.EXTENSION, SettingsPage.press(r).what());
         presses.press(new Shown(s, "", false));

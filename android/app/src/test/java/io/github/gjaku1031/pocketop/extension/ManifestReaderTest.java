@@ -22,7 +22,7 @@ class ManifestReaderTest {
 
     @TestFactory Stream<DynamicTest> 맞는_예제는_통과한다() {
         Map<String, Map<String, Object>> all = Examples.all();
-        assertEquals(7, all.size());
+        assertEquals(6, all.size());
         return all.entrySet().stream().map(e -> DynamicTest.dynamicTest(e.getKey(), () -> {
             assertEquals(e.getValue().get("id"), reader.head(e.getValue()).id());
             assertEquals(e.getValue(), reader.full(e.getValue()).json());

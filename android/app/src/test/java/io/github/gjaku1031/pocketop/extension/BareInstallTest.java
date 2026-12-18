@@ -135,6 +135,7 @@ class BareInstallTest {
         install(look("1.0.0"), Map.of());
         Extensions.Result r = extensions.install(offer(look("1.1.0")), Set.of(), (id, from) -> null);
         assertTrue(r.done(), "권한이 늘지 않은 공식 업데이트라 묻지 않는다: " + r);
+        declared.refresh();
         assertEquals(List.of("look 1.1.0"), names());
         assertEquals(1, bundles(), "앞 판의 묶음은 치운다");
         assertEquals("확장을 업데이트할 수 없습니다. 이미 설치됨 (1.1.0)", extensions.install(offer(look("1.1.0")), Set.of(), (id, from) -> null).title());
