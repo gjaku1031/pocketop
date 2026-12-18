@@ -39,8 +39,6 @@ final class MonitorApps {
         boolean switchable();
         /** 진짜 뗌이 오지 않을 때 이 앱에 눌러 둔 것을 뗀다 ({@link MonitorApps#releaseInput}). 앞이 아니어도 부른다 */
         void releaseInput();
-        /** 이 앱에 눌린 ⌘·Alt 가 혼자 눌렸다 떼인 것으로 보이지 않게 한다 ({@link MonitorApps#coverModifiers}) */
-        default void coverModifiers() { }
         /** 단축키 하나를 치고 뗀다 (즐겨찾기 타일, #157). 지금 받을 곳이 없으면 false. layout 은 데스크탑이 자리를 푸는 배열 */
         default boolean strike(io.github.gjaku1031.pocketop.favourite.Shortcut s, io.github.gjaku1031.pocketop.input.KeyboardLayout layout) { return false; }
         /** 이 모니터 앱 안의 다음 것으로 (확장의 프로그램이 여럿). 더 없으면 false: 전환이 다음 모니터 앱으로 간다 */
@@ -300,14 +298,6 @@ final class MonitorApps {
      */
     void releaseInput() {
         for (Adapter a : adapters.values()) a.releaseInput();
-    }
-
-    /**
-     * {@link #releaseInput} 이 ⌘·Alt 를 떼기 전에 Ctrl 을 한 번 쳐서 가린다 (#160, 검색창). KDE 와 Windows 는 ⌘ 를 누른 사이 다른 키가
-     * 있었으면 시작 메뉴를, Alt 사이에 있었으면 메뉴 막대를 열지 않는다
-     */
-    void coverModifiers() {
-        for (Adapter a : adapters.values()) a.coverModifiers();
     }
 
     /** 모니터의 앞에 단축키를 친다 (#157). 안내가 떠 있거나 PC 에 붙어 있지 않으면 아무것도 보내지 않고 false */

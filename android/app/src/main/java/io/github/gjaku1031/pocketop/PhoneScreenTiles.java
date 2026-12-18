@@ -24,7 +24,7 @@ import java.util.List;
  */
 final class PhoneScreenTiles {
     /** LICENSES 는 설정 안의 라이선스 목록, LICENSE 는 그 가운데 하나의 글 (#15), REPORT 는 문제 보고와 크래시 자동 보고 (#29, #191) */
-    enum Page { HOME, DESKTOP, AUDIO, MOONLIGHT, MIC, CAMERA, NOTICES, SETTINGS, LICENSES, LICENSE, REPORT, WIDGETS, MARKET, THEMES, /** 모니터의 검색창 (#160) */ SEARCH }
+    enum Page { HOME, DESKTOP, AUDIO, MOONLIGHT, MIC, CAMERA, NOTICES, SETTINGS, LICENSES, LICENSE, REPORT, WIDGETS, MARKET, THEMES }
 
     static final String I_POWER = "\uf011", I_SOUND = "\uf028";
     /** 카메라·마이크와 빗금(골라서 끔): 머리줄과 같은 글리프 ({@link MediaInUse#glyph}, 사용자 12-06) */
@@ -60,7 +60,7 @@ final class PhoneScreenTiles {
     Page back() {
         switch (page) {
             case DESKTOP: case MOONLIGHT: case NOTICES: case SETTINGS: case MARKET: return Page.HOME;
-            case LICENSES: case REPORT: case WIDGETS: case THEMES: case SEARCH: return Page.SETTINGS;
+            case LICENSES: case REPORT: case WIDGETS: case THEMES: return Page.SETTINGS;
             case LICENSE: return Page.LICENSES;
             case AUDIO: case MIC: case CAMERA: return Page.DESKTOP;
             default: return null;
@@ -85,7 +85,6 @@ final class PhoneScreenTiles {
             case LICENSES: case LICENSE: return Texts.get(R.string.settings_licenses);
             case REPORT: return Texts.get(R.string.settings_report);
             case WIDGETS: return Texts.get(R.string.widgets_title);
-            case SEARCH: return AppFeatures.Feature.SEARCH_BOX.title();
             case MARKET: return Texts.get(R.string.home_market);
             case THEMES: return Texts.get(R.string.themes_title);
             default: return "Pocketop";
@@ -356,7 +355,7 @@ final class PhoneScreenTiles {
     /** 앱에 든 기능의 화면 (규격 3.5·3.8 의 builtin). 없는 기능이면 null */
     static Page page(String builtin) {
         AppFeatures.Feature f = AppFeatures.Feature.of(builtin);
-        return f == null ? null : f == AppFeatures.Feature.SEARCH_BOX ? Page.SEARCH : Page.MOONLIGHT;
+        return f == null ? null : Page.MOONLIGHT;
     }
 
     /** 그 타일을 누르면 할 일 */

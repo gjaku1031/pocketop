@@ -10,7 +10,6 @@ import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
@@ -25,8 +24,6 @@ public final class Declared {
     interface Port {
         /** 깔린 확장 모두 ({@link PhoneRecords#with}) */
         Map<String, Records.Entry> records();
-        /** 폰의 장부와 남겨 둔 묶음 */
-        PhoneRecords phone();
         Fit.Ubuntu ubuntu();
         /** 게스트 최상단의 폰 쪽 자리 */
         File guestRoot();
@@ -37,11 +34,9 @@ public final class Declared {
     /**
      * 확장 하나.
      *
-     * @param rests   깔린 뒤에 조건이 사라져 쉰다 (규격 3.2)
-     * @param allowed 깔 때 허락받은 묶음이 청한, 공식 확장만 켜는 앱 기능. 기록과 장부와 묶음이 어긋나면 비어 있다 ({@link PhoneRecords#agree}).
-     *                묶음의 해시를 내는 일이라 목록을 읽을 때 한 번 정해 두고, 볼 때는 이것만 본다
+     * @param rests 깔린 뒤에 조건이 사라져 쉰다 (규격 3.2)
      */
-    record Item(Records.Entry entry, Manifest manifest, boolean rests, Set<String> allowed) {
+    record Item(Records.Entry entry, Manifest manifest, boolean rests) {
         String id() { return entry.id(); }
         /** 기기 언어의 이름 (화면에 보일 글). 언어가 바뀌면 달라진다 */
         String name() { return UntrustedText.name(Manifest.localized(manifest.json().get("name"), Texts.locale().getLanguage()), id()); }
@@ -96,28 +91,11 @@ public final class Declared {
                 if (reader == null) reader = new ManifestReader(port.schema());
                 Manifest m = reader.full(StrictJson.parse(Files.readAllBytes(new File(folder, Bundle.MANIFEST).toPath())));
                 if (!m.id().equals(e.id()) || !m.version().equals(e.version())) throw new BadManifestException("identity", m.id() + " " + m.version());
-                read.add(new Item(e, m, e.ubuntu().equals("desktop") && ubuntu != Fit.Ubuntu.DESKTOP, allowed(port, reader, e, m)));
+                read.add(new Item(e, m, e.ubuntu().equals("desktop") && ubuntu != Fit.Ubuntu.DESKTOP));
             } catch (IOException bad) {
                 Log.w(Extensions.TAG, "깔린 " + e.id() + " 의 manifest 를 쓸 수 없어 그 타일·위젯·테마를 뺌", bad);
             }
         }
         return read;
-    }
-
-    /** 대부분의 확장은 청하지 않는다: 그때는 장부도 묶음도 읽지 않는다 */
-    private static Set<String> allowed(Port port, ManifestReader reader, Records.Entry e, Manifest m) {
-        if (AppFeatures.official(m).isEmpty()) return Set.of();
-        PhoneRecords phone = port.phone();
-        PhoneRecords.Entry kept = phone.read().get(e.id());
-        if (!PhoneRecords.agree(e, kept)) {
-            Log.w(Extensions.TAG, e.id() + " 의 기록이 폰의 장부와 달라 공식 확장만 켜는 기능을 막음");
-            return Set.of();
-        }
-        try {
-            return AppFeatures.official(phone.allowed(kept, reader));
-        } catch (IOException bad) {
-            Log.w(Extensions.TAG, e.id() + " 의 남겨 둔 묶음을 읽지 못해 공식 확장만 켜는 기능을 막음", bad);
-            return Set.of();
-        }
     }
 }

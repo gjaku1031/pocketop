@@ -50,11 +50,6 @@ public final class ClipRelay {
          * @param secret 복사한 앱이 비밀로 표시했다: 폰에서도 같은 표시로 넣는다
          */
         void toPhone(String text, boolean secret);
-        /**
-         * 어느 쪽에서든 새로 복사했다 (검색창의 클립보드 기록, #160). 한 복사에 한 번: 이 module 이 넣은 글의 메아리와, Pocketop 이 뜨기 전부터
-         * 있던 글은 오지 않는다. secret 은 복사한 앱이 비밀로 표시했다는 뜻이고, 이미 있던 글이 비밀로 다시 복사되어도 온다
-         */
-        default void copied(String text, boolean secret) { }
         /** 로그 한 줄 (글 내용 없음) */
         void log(String line);
     }
@@ -80,10 +75,7 @@ public final class ClipRelay {
      * 폰 클립보드의 글이 이것이다 (바뀜 알림, 또는 포커스를 다시 얻어 읽음). 글이 아니거나 비었으면 null·"".
      * 마지막으로 본 폰 글과 다른 새 글이었으면 true (포커스 계기가 이번엔 PC 에서 가져오지 않는 데 쓴다, #394)
      */
-    public boolean phoneChanged(String text) { return phoneChanged(text, false); }
-
-    /** @param secret 복사한 앱이 비밀로 표시했다 ({@code ClipDescription.EXTRA_IS_SENSITIVE}) */
-    public boolean phoneChanged(String text, boolean secret) {
+    public boolean phoneChanged(String text) {
         if (text == null || text.isEmpty()) return false;
         if (!putting.isEmpty() && !text.equals(putting.peekLast())) {
             out.log("폰 클립보드 바뀜 " + text.length() + "자: Pocketop 이 넣는 중이라 옛 글로 보고 건너뜀");
@@ -91,24 +83,9 @@ public final class ClipRelay {
         }
         if (tooBig(text, "폰 클립보드")) return false;
         boolean fresh = !text.equals(phone);
-        // 처음 읽은 글은 언제 누가 복사했는지 모른다: 새 복사로 알리지 않는다
-        if (fresh && phone != null || secret) out.copied(text, secret);
         phone = text;
         for (Side s : Side.values()) offer(s, text);
         return fresh;
-    }
-
-    /**
-     * 앱의 화면에서 복사했다 (검색창의 답과 기록, #160): 폰과 데스크탑과 PC 에 모두. 폰의 바뀜 알림은 Pocketop 이 포커스를 갖지 않으면
-     * 읽지 못해 그것에 기대지 않는다 ({@link #fromPc} 와 같은 까닭)
-     */
-    public void fromPocketop(String text) {
-        if (text == null || text.isEmpty() || tooBig(text, "앱 화면의 복사")) return;
-        out.copied(text, false);
-        out.log("앱 화면 → 폰 클립보드 " + text.length() + "자");
-        phone = text;
-        toPhone(text, false);
-        for (Side s : Side.values()) offer(s, text);
     }
 
     /** 데스크탑에서 복사했다: 폰 클립보드에 넣는다 */
@@ -119,7 +96,6 @@ public final class ClipRelay {
         if (text == null || text.isEmpty()) return;
         if (tooBig(text, "데스크탑 복사")) return;
         known.put(Side.DESKTOP, text);
-        if (secret || !text.equals(phone)) out.copied(text, secret);
         if (text.equals(phone)) { out.log("데스크탑 복사 " + text.length() + "자: 폰 클립보드와 같아 넣지 않음"); return; }
         phone = text;
         out.log("데스크탑 → 폰 클립보드 " + text.length() + "자" + (secret ? " (비밀로 표시됨)" : ""));
@@ -143,7 +119,6 @@ public final class ClipRelay {
         if (text.equals(phone)) { out.log("PC 클립보드 " + text.length() + "자: 폰 클립보드와 같아 넣지 않음"); return; }
         phone = text;
         out.log("PC → 폰 클립보드 " + text.length() + "자");
-        out.copied(text, false);   // 스트림 프로토콜이 비밀 표시를 나르지 않아 알 수 없다
         toPhone(text, false);
         offer(Side.DESKTOP, text);
     }
@@ -168,12 +143,11 @@ public final class ClipRelay {
     /**
      * 그 쪽이 새로 붙었다 (스트림 시작): 무엇을 갖는지 모르게 됐으니 폰 글을 한 번 보낸다.
      * current 는 방금 읽은 폰 글 (못 읽었으면 null: 마지막으로 본 글을 보낸다, 그것도 모르면 아무 일도 없다)
-     * @param secret current 를 복사한 앱이 비밀로 표시했다. 그사이 건너뛴 바뀜이면 여기서 처음 보는 글이라 표시도 여기서 지켜야 한다
      */
-    public void sideUp(Side s, String current, boolean secret) {
+    public void sideUp(Side s, String current) {
         known.remove(s);
         epoch.merge(s, 1, Integer::sum);
-        if (current != null && !current.isEmpty()) phoneChanged(current, secret);
+        if (current != null && !current.isEmpty()) phoneChanged(current);
         else if (phone != null) offer(s, phone);
     }
 

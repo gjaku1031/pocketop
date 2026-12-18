@@ -1513,8 +1513,6 @@
     <string name="ext_adopted">Took over %1$s: settings and keys moved here, and it was removed</string>
     <string name="market_replaced">Now part of %1$s. Updating moves your settings and keys there and removes this one</string>
     <string name="market_replaced_done">%1$s does this now. You can remove this one</string>
-    <string name="ext_search_opens">Opens a search box on the monitor. Keys go to it while it’s open</string>
-    <string name="ext_search_official_only">Requested, but only official extensions get it. Monitor search and clipboard history stay off</string>
     <string name="ext_home_files">Files in the home folder</string>
     <string name="ext_system_files">System files</string>
     <string name="ext_mode_own">creates it</string>
@@ -1851,50 +1849,7 @@
     <string name="favourite_command_code">Failed (exit code %1$d)</string>
     <string name="favourite_streaming_off">Game streaming is off</string>
     <string name="favourite_pc_gone">This PC isn’t paired</string>
-    <!-- 모니터의 검색창과 단축키 짝 (#160) -->
-    <string name="feature_search">Monitor search</string>
-    <string name="feature_search_summary">Find apps, windows and actions on the monitor</string>
-    <string name="feature_search_about">A key opens a search box over Ubuntu and game streaming for apps, windows, actions and sums. Built in</string>
-    <string name="feature_search_needs">a keyboard</string>
-    <string name="feature_search_data">search settings and clipboard history</string>
-    <string name="search_hint">Search apps, windows, actions or a sum</string>
-    <string name="search_hint_clips">Search clipboard history</string>
-    <string name="search_keys">↑↓ move · Enter open · Esc close</string>
-    <string name="search_none">Nothing found</string>
-    <string name="search_no_clips">Nothing copied</string>
-    <string name="search_clips">Clipboard history</string>
-    <string name="search_clips_count">%1$d copied</string>
-    <string name="search_clips_clear">Clear clipboard history</string>
-    <string name="search_clips_cleared">Clipboard history cleared</string>
-    <string name="search_clip_now">just now</string>
-    <string name="search_clip_minutes">%1$d min ago</string>
-    <string name="search_desktop">Open the Ubuntu desktop</string>
-    <string name="search_stream">Open streaming: %1$s</string>
-    <string name="search_settings">Open Pocketop settings</string>
-    <string name="search_market">Open the Market</string>
-    <string name="search_on_phone">on the phone</string>
-    <string name="search_calc_hint">Enter to copy</string>
-    <string name="search_copied">Copied</string>
-    <string name="search_use">Use monitor search</string>
-    <string name="search_use_sub">Opens over Ubuntu and game streaming</string>
-    <string name="search_key">Key to open it</string>
-    <string name="search_key_sub">Press again to close</string>
-    <string name="search_key_other">Type another key</string>
-    <string name="search_key_type">Ctrl, Alt, Shift or Meta with a key, joined with +. Example: Meta+Space</string>
-    <string name="search_key_hangul">That key already switches Korean and English</string>
-    <string name="search_find">What it finds</string>
-    <string name="search_find_apps">Apps</string>
-    <string name="search_find_apps_sub">Apps installed in Ubuntu</string>
-    <string name="search_find_windows">Open windows</string>
-    <string name="search_find_windows_sub">Ubuntu windows, most recent first. Choosing one brings it to the front</string>
-    <string name="search_window_gone">That window is already closed</string>
-    <string name="search_window_failed">Couldn’t bring the window to the front</string>
-    <string name="search_find_actions">Actions</string>
-    <string name="search_find_actions_sub">Open streaming, favourites, settings and more</string>
-    <string name="search_find_calc">Sums</string>
-    <string name="search_find_calc_sub">Type 12*3 and press Enter to copy the answer</string>
-    <string name="search_clips_use">Keep clipboard history</string>
-    <string name="search_clips_use_sub">The last 30 texts for up to an hour, in memory only. Passwords are left out</string>
+    <!-- 앱 단축키 짝 -->
     <string name="setting_keys_none">None</string>
     <string name="setting_keys_add">+ Add a key</string>
     <string name="setting_keys_app">App to open</string>
@@ -1902,15 +1857,8 @@
     <string name="setting_keys_remove">Remove</string>
     <string name="setting_keys_type">Ctrl, Alt, Shift or Meta with a key, joined with +. Example: Alt+2</string>
     <string name="setting_keys_taken">%1$s is already used by another app</string>
-    <string name="setting_keys_search">%1$s already opens monitor search</string>
     <string name="setting_keys_browser">Web browser</string>
     <string name="setting_keys_terminal">Terminal</string>
     <string name="setting_keys_files">Files</string>
     <string name="setting_keys_settings">Ubuntu settings</string>
-    <!-- 이름에 없지만 이렇게 쳐도 찾는 낱말들. 화면에는 나오지 않는다 -->
-    <string name="search_words_clips">clipboard history</string>
-    <string name="search_words_desktop">ubuntu desktop</string>
-    <string name="search_words_stream">streaming game moonlight</string>
-    <string name="search_words_settings">settings pocketop</string>
-    <string name="search_words_market">market extensions</string>
 </resources>

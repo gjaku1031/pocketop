@@ -33,9 +33,8 @@ final class Consent {
      * 확인창 하나에 보일 확장 하나.
      *
      * @param before 깔려 있는 판. 새로 깔면 null
-     * @param debug  debug 종류의 앱이다 ({@link AppFeatures#opens})
      */
-    record Item(Manifest manifest, Origin from, String before, boolean debug) {
+    record Item(Manifest manifest, Origin from, String before) {
         /** 고장난 확장의 같은 판을 다시 깐다 (규격 5.5) */
         private boolean again() { return manifest.version().equals(before); }
         private String name() { return Consent.name(manifest); }
@@ -85,12 +84,12 @@ final class Consent {
     private static final List<Spot> SPOTS = List.of(LOGIN, CRON, APT_SOURCES, APT_CONF, SUDO);
 
     private final Manifest m;
-    private final boolean official, search, filed;
+    private final boolean official, filed;
     private final List<PocketopRequest.Group> groups = new ArrayList<>();
     /** groups 가운데 줄끼리 견주어 "늘었다" 를 아는 것. 파일은 경로와 방식으로 따로 견주고, 받을 파일은 권한이 아니다 (규격 3.3) */
     private final List<PocketopRequest.Group> compared = new ArrayList<>();
 
-    private Consent(Manifest m, boolean official, boolean search, boolean filed) { this.m = m; this.official = official; this.search = search; this.filed = filed; }
+    private Consent(Manifest m, boolean official, boolean filed) { this.m = m; this.official = official; this.filed = filed; }
 
     /** 사람이 고른 확장의 이름 (화면에 보일 글) */
     static String name(Manifest m) { return UntrustedText.name(Manifest.localized(m.json().get("name"), Texts.locale().getLanguage()), m.id()); }
@@ -219,16 +218,15 @@ final class Consent {
      * 확인창의 줄들, 규격의 표 차례. 빈 묶음은 없다
      *
      * @param official 공식 목록의 것이다. 아니면 적어 두어도 얻지 못하는 권한이 있다 ({@link Extensions#mayUseMcp})
-     * @param search   적어 둔 검색창이 켜진다 ({@link AppFeatures#opens})
      */
-    static List<PocketopRequest.Group> groups(Manifest m, boolean official, boolean search) { return groups(m, official, search, false); }
+    static List<PocketopRequest.Group> groups(Manifest m, boolean official) { return groups(m, official, false); }
 
     /** @param filed 개발자 옵션에서 파일로 깐 것이다: MCP 는 개발자 옵션이 켜져 있는 동안 쓴다 ({@link Extensions#mayUseMcp}, #216) */
-    static List<PocketopRequest.Group> groups(Manifest m, boolean official, boolean search, boolean filed) { return of(m, official, search, filed).groups; }
-    private static List<PocketopRequest.Group> groups(Item i) { return groups(i.manifest, i.from.kind() == Origin.Kind.OFFICIAL, AppFeatures.opens(i.from.text(), i.debug), i.from.kind() == Origin.Kind.FILE); }
+    static List<PocketopRequest.Group> groups(Manifest m, boolean official, boolean filed) { return of(m, official, filed).groups; }
+    private static List<PocketopRequest.Group> groups(Item i) { return groups(i.manifest, i.from.kind() == Origin.Kind.OFFICIAL, i.from.kind() == Origin.Kind.FILE); }
 
-    private static Consent of(Manifest m, boolean official, boolean search, boolean filed) {
-        Consent c = new Consent(m, official, search, filed);
+    private static Consent of(Manifest m, boolean official, boolean filed) {
+        Consent c = new Consent(m, official, filed);
         c.packages();
         c.files();
         c.scripts();
@@ -269,8 +267,6 @@ final class Consent {
         if (Boolean.TRUE.equals(p.get("adb"))) uses.add(Texts.get(R.string.ext_adb));
         add(R.string.ext_uses, uses, false);
         add(R.string.ext_mcp, m.mcp() == null ? List.of() : List.of(Texts.get(mcpLine(m.mcp(), official, filed))), official || filed);
-        boolean asks = Fit.builtins(m).contains(AppFeatures.Feature.SEARCH_BOX.id);
-        add(R.string.feature_search, !asks ? List.of() : List.of(Texts.get(search ? R.string.ext_search_opens : R.string.ext_search_official_only)), search);
     }
 
     /** 사람이 받을 크기: 1 MB 아래는 KB 로 올림 */

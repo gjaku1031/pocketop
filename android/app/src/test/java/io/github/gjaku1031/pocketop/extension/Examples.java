@@ -40,9 +40,6 @@ final class Examples {
 
     static Map<String, Object> one(String name) { return all().get(name); }
 
-    /** 모니터 검색창을 청하는 확장 */
-    static Map<String, Object> searchBox() { return set(one("widgets"), "/settings", array(object("id", "s", "type", "builtin", "builtin", "search-box"))); }
-
     /** 통과하는 manifest 로 만든다 */
     static Manifest manifest(Map<String, Object> json) {
         try { return reader().full(json); } catch (BadManifestException e) { throw new UncheckedIOException(e); }

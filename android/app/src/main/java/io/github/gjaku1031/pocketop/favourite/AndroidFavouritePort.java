@@ -30,8 +30,8 @@ import java.util.function.Consumer;
 import java.util.function.Predicate;
 
 /**
- * {@link FavouriteRuns} 와 모니터 검색창({@code SearchDesk})의 우분투 쪽: 게스트의 {@code pocketop-favourite.py} 를 띄운다.
- * 명령의 글과 창의 제목은 로그에 남기지 않는다: 비밀번호나 주소가 들었을 수 있고 문제 보고에 로그가 실린다.
+ * {@link FavouriteRuns} 의 우분투 쪽: 게스트의 {@code pocketop-favourite.py} 를 띄운다.
+ * 명령의 글은 로그에 남기지 않는다: 비밀번호나 주소가 들었을 수 있고 문제 보고에 로그가 실린다.
  */
 public final class AndroidFavouritePort implements FavouriteRuns.Port {
     private static final String TAG = "PocketopFavourite", SCRIPT = "/usr/local/lib/pocketop/pocketop-favourite.py";
@@ -44,11 +44,6 @@ public final class AndroidFavouritePort implements FavouriteRuns.Port {
 
     /** 고를 앱 하나. picture 는 그림의 게스트 경로나 빈 글 */
     public record App(String id, String name, String picture) { }
-
-    /** 열린 창 하나. app 은 앱 이름, appId 는 앱의 실행 항목이나 창의 클래스 */
-    public record Window(String id, String title, String app, String appId) {
-        @Override public String toString() { return "Window"; }
-    }
 
     private final Handler main = new Handler(Looper.getMainLooper());
     private final Consumer<String> tell;
@@ -104,30 +99,6 @@ public final class AndroidFavouritePort implements FavouriteRuns.Port {
             }
             return null;
         }, why -> done.accept(why == null ? out : null, why));
-    }
-
-    /** 데스크탑에 열린 창들, 최근에 쓴 것부터. done 은 메인 스레드에서: 데스크탑이 꺼져 있거나 읽지 못했으면 빈 목록 */
-    public void windows(Consumer<List<Window>> done) {
-        List<Window> out = new ArrayList<>();
-        start("windows", () -> {
-            if (blocked(true) != null) return null;
-            for (String[] c : rows("windows", 4)) out.add(new Window(c[0], c[1].isEmpty() ? c[2] : c[1], c[2], c[3]));
-            return null;
-        }, why -> done.accept(out));
-    }
-
-    /** {@link Window#id} 의 창을 앞으로. 다른 가상 데스크탑에 있으면 그리로 간다 */
-    public void focus(String window, Consumer<String> ended) {
-        start("focus", () -> {
-            String why = blocked(true);
-            if (why != null) return why;
-            switch (new Guest(List.of("focus", window), "").end().code()) {
-                case 0: return null;
-                case 3: return Texts.get(R.string.search_window_gone);
-                case 6: return Texts.get(R.string.favourite_no_desktop);
-                default: return Texts.get(R.string.search_window_failed);
-            }
-        }, ended);
     }
 
     /** 스크립트가 찍은 줄들을 탭으로 나눈 것. 칸의 수가 다른 줄은 버린다 */

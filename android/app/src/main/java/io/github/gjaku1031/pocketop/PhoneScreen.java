@@ -13,7 +13,6 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 
 import io.github.gjaku1031.pocketop.PhoneScreenTiles.Page;
-import io.github.gjaku1031.pocketop.catalog.Repository;
 import io.github.gjaku1031.pocketop.favourite.Favourite;
 import io.github.gjaku1031.pocketop.moonlight.StreamMenu;
 import io.github.gjaku1031.pocketop.settings.PocketopSettings;
@@ -68,7 +67,6 @@ class PhoneScreen implements TileGrid.Listener {
     private final LicensePage licensePage;
     private final ReportPage reportPage;
     private final WidgetPage widgetPage;
-    private final SearchPage searchPage;
     /** 마켓 페이지 (#38) */
     private final MarketPage marketPage;
     private final ThemePage themePage;
@@ -237,8 +235,6 @@ class PhoneScreen implements TileGrid.Listener {
         pages.addView(reportPage.view, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         widgetPage = new WidgetPage(act, widgets);
         pages.addView(widgetPage.view, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
-        searchPage = new SearchPage(act, this);
-        pages.addView(searchPage.view, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         marketPage = new MarketPage(act, iconFace, ((PocketopApp) act.getApplication()).market(), pressed, () -> new PocketopSettings(act).developer(), this::askExtensionFile);
         pages.addView(marketPage.view, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         themePage = new ThemePage(act, this::pickTheme);
@@ -413,8 +409,6 @@ class PhoneScreen implements TileGrid.Listener {
         if (p == Page.REPORT) reportPage.shown();
         widgetPage.view.setVisibility(p == Page.WIDGETS ? View.VISIBLE : View.GONE);
         if (p == Page.WIDGETS) widgetPage.draw();
-        searchPage.view.setVisibility(p == Page.SEARCH ? View.VISIBLE : View.GONE);
-        if (p == Page.SEARCH) searchPage.draw();
         marketPage.view.setVisibility(p == Page.MARKET ? View.VISIBLE : View.GONE);
         if (p == Page.MARKET && anew) marketPage.opened();
         themePage.view.setVisibility(p == Page.THEMES ? View.VISIBLE : View.GONE);
@@ -535,7 +529,6 @@ class PhoneScreen implements TileGrid.Listener {
             case LICENSE: body = licensePage.describeDoc(); break;
             case REPORT: body = reportPage.describe(); break;
             case WIDGETS: body = widgetPage.describe(); break;
-            case SEARCH: body = searchPage.describe(); break;
             case MARKET: body = marketPage.describe(); break;
             case THEMES: body = themePage.describe(); break;
             default: body = "";
@@ -645,9 +638,6 @@ class PhoneScreen implements TileGrid.Listener {
     /** 확장의 위젯 누름 (#40) */
     void press(ExtensionPress p) { act(PhoneScreenTiles.press(p), p); }
 
-    /** 즐겨찾기 타일을 누른 것과 같다 (모니터의 검색창) */
-    void favourite(String id) { favourites.press(id); }
-
     /** @param p 확장의 것을 눌렀으면 그 할 일, 아니면 null */
     private void act(PhoneScreenTiles.Action a, ExtensionPress p) {
         switch (a.kind()) {
@@ -718,7 +708,7 @@ class PhoneScreen implements TileGrid.Listener {
         widgets.relabel();
         drawn.renewAudio();
         drawn.renewMarket();   // 목록의 이름은 MarketDesk 가 새 언어로 다시 견준 뒤에 또 그린다
-        if (tiles.page() == Page.LICENSE || tiles.page() == Page.LICENSES || tiles.page() == Page.REPORT || tiles.page() == Page.WIDGETS || tiles.page() == Page.SEARCH || tiles.page() == Page.THEMES) show(tiles.page());
+        if (tiles.page() == Page.LICENSE || tiles.page() == Page.LICENSES || tiles.page() == Page.REPORT || tiles.page() == Page.WIDGETS || tiles.page() == Page.THEMES) show(tiles.page());
     }
 
     private void pressSetting(SettingsPage.Row r) {

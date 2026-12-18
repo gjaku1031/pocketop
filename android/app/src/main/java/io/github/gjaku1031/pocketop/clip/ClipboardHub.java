@@ -55,8 +55,7 @@ public final class ClipboardHub {
     /** 스트림 PC 에서 가져온 글 (#394). 건너뛴 까닭은 로그 한 줄 */
     private final MoonlightStream.PcClipboard fromPc;
 
-    /** @param history 검색창의 클립보드 기록 (#160): 꺼져 있으면 아무것도 담지 않는다 */
-    public ClipboardHub(Context ctx, GuiClient gui, MoonlightStream stream, io.github.gjaku1031.pocketop.search.ClipHistory history) {
+    public ClipboardHub(Context ctx, GuiClient gui, MoonlightStream stream) {
         this.ctx = ctx;
         this.cm = ctx.getSystemService(ClipboardManager.class);
         this.gui = gui;
@@ -69,11 +68,10 @@ public final class ClipboardHub {
                 else stream.sendClipboard(text, delivered);
             }
             @Override public void toPhone(String text, boolean secret) { put(text, secret, "넣기"); }
-            @Override public void copied(String text, boolean secret) { history.copied(text, secret); }
             @Override public void log(String line) { Log.i(TAG, line); }
         });
         // 스트림이 붙으면 PC 가 무엇을 갖는지 모른다: 지금 폰 글을 읽어 한 번 보낸다 (못 읽으면 마지막으로 본 글)
-        this.streamStarted = () -> { Read r = read(); relay.sideUp(ClipRelay.Side.PC, r == null ? null : r.text(), r != null && r.secret()); };
+        this.streamStarted = () -> relay.sideUp(ClipRelay.Side.PC, read());
         this.fromPc = new MoonlightStream.PcClipboard() {
             @Override public void got(String text) { relay.fromPc(text); }
             @Override public void skipped(String why) { Log.i(TAG, why); }
@@ -110,9 +108,6 @@ public final class ClipboardHub {
         if (text == null || text.isEmpty()) return;
         put(text, false, "폰 화면 → 폰 클립보드");
     }
-
-    /** 검색창에서 고른 글을 폰과 데스크탑과 스트림 PC 에 (#160) */
-    public void give(String text) { relay.fromPocketop(text); }
 
     /**
      * 디버그 {@code gui "clip [put]"} (#407): put 이면 시험 글 하나를 같은 길로 넣는다 (데스크탑 복사 없이 팝업이 뜨는지 센다.
@@ -175,25 +170,19 @@ public final class ClipboardHub {
 
     /** 지금 폰 클립보드를 읽어 퍼뜨린다. 못 읽으면(포커스 없음·글 아님) 아무 일도 없다. 마지막으로 본 것과 다른 새 글이었으면 true */
     private boolean sync() {
-        Read r = read();
-        return r != null && relay.phoneChanged(r.text(), r.secret());
-    }
-
-    /** 읽은 글과, 복사한 앱이 비밀로 표시했는지. 표시를 볼 설명이 없으면 비밀로 친다: 클립보드 기록에 담지 않는 쪽이다 */
-    private record Read(String text, boolean secret) {
-        @Override @NotShown("로그") public String toString() { return "Read[" + text.length() + "자]"; }
+        String t = read();
+        return t != null && relay.phoneChanged(t);
     }
 
     /** 폰 클립보드의 글. 글이 아니거나(그림·파일) 못 읽으면 null */
-    private Read read() {
+    private String read() {
         try {
             ClipData c = cm.getPrimaryClip();   // 포커스가 없으면 안드로이드 10+ 은 null 을 준다
             if (c == null || c.getItemCount() == 0) return null;
             ClipDescription d = c.getDescription();
             if (d != null && !d.hasMimeType("text/*")) return null;   // 텍스트만 (#87)
             CharSequence t = c.getItemAt(0).coerceToText(ctx);
-            PersistableBundle extras = d == null ? null : d.getExtras();
-            return t == null ? null : new Read(t.toString(), d == null || extras != null && extras.getBoolean(ClipDoor.SENSITIVE));
+            return t == null ? null : t.toString();
         } catch (RuntimeException e) {
             Log.w(TAG, "폰 클립보드 읽기 실패: " + e.getClass().getSimpleName());
             return null;

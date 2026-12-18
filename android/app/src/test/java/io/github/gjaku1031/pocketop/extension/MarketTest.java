@@ -374,7 +374,7 @@ class MarketTest {
         note.put("permissions", mcp);
         Market m = official(term).community(note).market();
         check(m.find(Tab.OFFICIAL, "term"), Mark.NONE, null, Act.INSTALL);
-        check(m.find(Tab.COMMUNITY, "alice.note"), Mark.NONE, "공식 확장만 받을 수 있는 권한 요구: 터미널에서 Pocketop 기능 사용 또는 모니터 검색창");
+        check(m.find(Tab.COMMUNITY, "alice.note"), Mark.NONE, "공식 확장만 받을 수 있는 권한 요구: 터미널에서 Pocketop 기능 사용");
     }
 
     /** 우분투 없는 폰에서 테마(none)가 권하는 스타터(desktop)를 고른 채로 두면 테마까지 거절된다 */
@@ -584,7 +584,7 @@ class MarketTest {
         official(ssh);
         Market m = market();
         Market.Detail d = m.detail(m.find(Tab.OFFICIAL, "ssh"));
-        assertEquals(Consent.groups(Examples.manifest(ssh), true, true), d.groups());
+        assertEquals(Consent.groups(Examples.manifest(ssh), true), d.groups());
         assertNull(d.warning());
         assertFalse(d.groups().isEmpty());
     }
@@ -596,18 +596,5 @@ class MarketTest {
         Market m = market();
         assertEquals(List.of("개발자 옵션이 켜져 있는 동안 이 터미널의 프로그램이 Pocketop 기능(알림, 설정 등) 사용 가능"),
                 m.detail(m.find(Tab.INSTALLED, "alice.note")).groups().get(0).lines());
-    }
-
-    @Test void 파일에서_깐_확장의_상세에_검색창이_켜지는지_앱의_종류대로_보인다() throws Exception {
-        Map<String, Object> box = ext("alice.box", "1.0.0");
-        box.put("settings", Examples.searchBox().get("settings"));
-        port.phone.builtins = AppFeatures.Feature.ids();
-        port.installed(box, "file");
-        for (boolean debug : new boolean[] {false, true}) {
-            port.phone.debug = debug;
-            Market m = market();
-            assertEquals(debug ? "모니터에 검색창 표시. 떠 있는 동안 키 입력은 검색창으로" : "요청했지만 공식 확장만 허용. 이 확장으로는 모니터 검색창과 클립보드 기록이 켜지지 않음",
-                    m.detail(m.find(Tab.INSTALLED, "alice.box")).groups().stream().filter(g -> g.title().equals("모니터 검색창")).findFirst().orElseThrow().lines().get(0));
-        }
     }
 }

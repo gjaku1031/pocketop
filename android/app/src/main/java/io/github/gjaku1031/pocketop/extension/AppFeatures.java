@@ -24,9 +24,7 @@ import java.util.stream.Stream;
 public final class AppFeatures {
     public enum Feature {
         /** PC 화면을 모니터로 ({@code moonlight} 패키지) */
-        GAME_STREAMING("game-streaming", "\uf11b", R.string.feature_streaming, R.string.feature_streaming_summary, R.string.feature_streaming_about, R.string.feature_streaming_needs, R.string.feature_streaming_data),
-        /** 모니터의 검색창 ({@code search} 패키지, ADR-0061). 이것만 켜는 실린 확장은 없다: 런처 확장이 깔려 있는 동안 켜진다 */
-        SEARCH_BOX("search-box", "\uf002", R.string.feature_search, R.string.feature_search_summary, R.string.feature_search_about, R.string.feature_search_needs, R.string.feature_search_data);
+        GAME_STREAMING("game-streaming", "\uf11b", R.string.feature_streaming, R.string.feature_streaming_summary, R.string.feature_streaming_about, R.string.feature_streaming_needs, R.string.feature_streaming_data);
 
         /** manifest 의 {@code builtin} 에 적는 이름. 앱에 실려 나오는 확장의 id 도 이것이다 */
         public final String id;
@@ -38,9 +36,6 @@ public final class AppFeatures {
 
         /** 앱에 이것만의 확장이 실려 나와 마켓에서 깔고 지운다 */
         public boolean carried() { return this == GAME_STREAMING; }
-
-        /** 공식 목록의 확장만 켤 수 있다: 켜져 있는 동안 모니터의 키를 가로채고, 우분투 밖의 화면 위에 그린다 */
-        boolean official() { return this == SEARCH_BOX; }
 
         public String title() { return Texts.get(title); }
         /** 목록의 한 줄 */
@@ -124,26 +119,10 @@ public final class AppFeatures {
     /** 그 기능을 쓰던 다른 확장을 '같이 지우기' 로 모두 지웠다 ({@link Extensions#remove}). 앱에 실려 나오는 확장이 깔려 있으면 남긴다. 메인 스레드 */
     void usersErased(Feature f) { if (!port.switched(f)) port.erase(f); }
 
-    /**
-     * 깔린 확장 가운데 그 기능을 가리키는 것의 이름 ({@link Port#users}). 조건이 사라져 쉬는 확장도 깔려 있는 것이다
-     *
-     * @param debug debug 종류의 앱이다 ({@link #opens})
-     */
-    public static List<String> users(Declared declared, Feature f, boolean debug) {
-        // 설치 폴더의 manifest 와 게스트의 기록은 깔린 뒤에 확장이 고칠 수 있다: 공식 확장만 켜는 기능은 폰의 장부와 남겨 둔 묶음까지 맞아야 한다 (MCP 와 같은 판단)
-        return declared.now().stream().filter(i -> Fit.builtins(i.manifest()).contains(f.id) && (!f.official() || i.allowed().contains(f.id) && opens(i.entry().origin(), debug))).map(Declared.Item::name).collect(Collectors.toList());
+    /** 깔린 확장 가운데 그 기능을 가리키는 것의 이름 ({@link Port#users}). 조건이 사라져 쉬는 확장도 깔려 있는 것이다 */
+    public static List<String> users(Declared declared, Feature f) {
+        return declared.now().stream().filter(i -> Fit.builtins(i.manifest()).contains(f.id)).map(Declared.Item::name).collect(Collectors.toList());
     }
-
-    /** 그 manifest 가 청하는, 공식 확장만 켜는 기능 */
-    static Set<String> official(Manifest m) { return Fit.builtins(m).stream().filter(b -> Feature.of(b) != null && Feature.of(b).official()).collect(Collectors.toSet()); }
-
-    /**
-     * 여기서 온 확장이 {@link Feature#official} 인 기능을 켜나: 공식 목록의 것이거나, debug 종류의 앱에 파일로 깐 것.
-     * 정식판도 개발자 옵션을 켜면 아무 파일이나 깔 수 있다 (#171). 그 파일이 모니터의 키를 가로채게 두지 않고, 만드는 사람은 debug 종류에서 본다
-     *
-     * @param origin 장부나 기록의 출처 ({@link Origin#text}). 모르면 null
-     */
-    static boolean opens(String origin, boolean debug) { return Origin.OFFICIAL_TEXT.equals(origin) || debug && Origin.FILE.text().equals(origin); }
 
     /**
      * 이 묶음이 앱에 실려 나오는 확장이면 그 기능. 공식 목록의 것이고, id 가 기능의 이름이고, 그 기능을 켜는 것 말고는 하는 일이 없을 때만이다.

@@ -157,7 +157,6 @@ public final class AndroidExtensionPort implements Extensions.Port {
                 return v != null && !v.no();   // 아직 모르는 것은 막지 않는다 (Verdict.State.MAYBE)
             }
             @Override public Set<String> builtins() { return AppFeatures.Feature.ids(); }
-            @Override public boolean debug() { return BuildConfig.DEBUG; }
         };
     }
 

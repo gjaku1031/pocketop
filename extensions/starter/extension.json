@@ -7,18 +7,18 @@
     "ko": "스타터"
   },
   "summary": {
-    "en": "Menu bar, dock, chips, search box, app keys and phone widgets",
-    "ko": "메뉴 막대·독·칩·검색창·앱 단축키·폰 위젯"
+    "en": "Menu bar, dock, chips, app keys and phone widgets",
+    "ko": "메뉴 막대·독·칩·앱 단축키·폰 위젯"
   },
   "description": {
-    "en": "A desktop to start from: menu bar, dock, chips, search box, app keys and phone widgets.\n• Menu bar and dock: the KDE panel becomes a top menu bar and an auto-hiding dock (⌘⌥D toggles hiding)\n• Chips: the “Pocketop status” widget shows the clock, phone usage, camera, mic and other extensions’ chips\n• Search box: ⌘Space finds apps, windows, actions and sums over Ubuntu and game streaming\n• App keys: give apps their own keys (keys already in use are reported)\n• Phone widgets and a dark theme. Removing it restores your panels and widgets",
-    "ko": "메뉴 막대·독·칩·검색창·앱 단축키·폰 위젯을 갖춘 기본 데스크톱입니다.\n• 메뉴 막대와 독: KDE 막대를 위 메뉴 막대와 자동으로 숨는 왼쪽 독으로 (⌘⌥D로 숨김 켜고 끄기)\n• 칩: ‘Pocketop 상태’ 위젯에 시계·폰 사용량·카메라·마이크와 다른 확장의 칩\n• 검색창: ⌘Space로 우분투와 게임 스트리밍 위에서 앱·창·할 일·계산 검색\n• 앱 단축키: 앱마다 여는 키 지정 (다른 것이 쓰는 키는 알림)\n• 폰 위젯과 어두운 테마. 제거하면 막대와 위젯이 설치 전으로 돌아옴"
+    "en": "A desktop to start from: menu bar, dock, chips, app keys and phone widgets.\n• Menu bar and dock: the KDE panel becomes a top menu bar and an auto-hiding dock (⌘⌥D toggles hiding)\n• Chips: the “Pocketop status” widget shows the clock, phone usage, camera, mic and other extensions’ chips\n• App keys: give apps their own keys (keys already in use are reported)\n• Phone widgets and a dark theme. Removing it restores your panels and widgets",
+    "ko": "메뉴 막대·독·칩·앱 단축키·폰 위젯을 갖춘 기본 데스크톱입니다.\n• 메뉴 막대와 독: KDE 막대를 위 메뉴 막대와 자동으로 숨는 왼쪽 독으로 (⌘⌥D로 숨김 켜고 끄기)\n• 칩: ‘Pocketop 상태’ 위젯에 시계·폰 사용량·카메라·마이크와 다른 확장의 칩\n• 앱 단축키: 앱마다 여는 키 지정 (다른 것이 쓰는 키는 알림)\n• 폰 위젯과 어두운 테마. 제거하면 막대와 위젯이 설치 전으로 돌아옴"
   },
   "icon": "nf:f108",
   "author": {
     "name": "Pocketop maintainers"
   },
-  "version": "2.0.0",
+  "version": "2.1.0",
   "license": "GPL-3.0-only AND GPL-2.0-or-later AND LGPL-2.0-or-later",
   "minAppVersion": "0.5.4",
   "platforms": [
@@ -163,11 +163,6 @@
         "starter",
         "bar"
       ]
-    },
-    {
-      "id": "search",
-      "type": "builtin",
-      "builtin": "search-box"
     },
     {
       "id": "keys",

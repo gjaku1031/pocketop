@@ -22,10 +22,6 @@ final class KeyRoute {
         PHONE_BACK,
         /** 모니터 모달이 떠 있다 (#19): 모니터 앱으로 갈 키는 모두 모달이 받는다. 답이 아닌 키는 모달이 삼킨다 */
         MONITOR_MODAL,
-        /** 검색창을 여닫는 키 (#160, ADR-0061). 뗌과 반복은 {@link #CONSUME} */
-        SEARCH_TOGGLE,
-        /** 검색창이 열려 있다: 모니터 앱으로 갈 키는 모두 검색창이 받는다 (글자, 누름과 뗌). 쓰지 않는 키도 여기서 끝난다 */
-        SEARCH,
         /** Ctrl+Alt+Shift+K / M: 키보드·마우스 잡기 토글 (놓은 상태에서도) */
         TOGGLE_KEYBOARD,
         TOGGLE_MOUSE,
@@ -80,12 +76,6 @@ final class KeyRoute {
         boolean monitorModal;
         /** 모니터 모달이 삼킨 키가 모달이 닫힌 뒤에도 아직 눌려 있다 */
         boolean heldSinceModal;
-        /** 검색창이 열려 있다 (#160) */
-        boolean searchBox;
-        /** 검색창이 삼킨 키가 검색창이 닫힌 뒤에도 아직 눌려 있다 */
-        boolean heldSinceSearch;
-        /** 이 키가 검색창을 여닫는 키다. 검색창을 쓰지 않으면(런처 확장이 없거나 껐거나 모니터 화면이 없다) 늘 거짓 */
-        boolean searchKey;
         /** 한/영 토글 키인지 (HangulKeys 가 만든 키의 isToggle: 눌러 둔 Ctrl 타일 포함) */
         boolean hangulToggle;
 
@@ -121,8 +111,6 @@ final class KeyRoute {
         if (in.heldSinceSwitch) return to(Kind.CONSUME);
         // 모니터 모달에 답한 ⏎ 를 누르고 있다 (#19): 모달이 닫힌 뒤의 반복과 뗌이 모니터 앱에 가지 않게 뗄 때까지 먹는다
         if (in.heldSinceModal) return to(Kind.CONSUME);
-        // 검색창에서 고른 ⏎ 나 닫은 Esc 를 누르고 있다 (#160): 위와 같은 까닭
-        if (in.heldSinceSearch) return to(Kind.CONSUME);
         // 모니터 앱 전환. 갈 곳이 없으면 다른 조합처럼 지금 앱으로 간다
         if (k == KeyEvent.KEYCODE_Q && in.ctrl && in.alt && in.shift && in.down() && in.canSwitch.getAsBoolean()) return to(in.firstDown() ? Kind.SWITCH_APP : Kind.CONSUME);
         // 문라이트의 Pocketop 단축키 (#85): K 키보드·마우스 잡기. 아래 잡기 토글보다 먼저 — 같은 K 가 문라이트에서는 뜻이 다르다.
@@ -139,10 +127,6 @@ final class KeyRoute {
         // 위의 Pocketop 단축키(잡기 바꿈, 모니터 앱 전환)는 그대로다: 모달이 떠 있어도 키보드를 폰으로 돌릴 수 있어야 한다.
         // 키보드를 놓았으면 키는 폰 것이라 모달도 받지 않는다 (폰 모달로 답한다)
         if (in.monitorModal) return to(systemKey(k) ? Kind.SYSTEM : Kind.MONITOR_MODAL);
-        // 검색창 (#160, ADR-0061): 데스크탑과 스트림 PC 위에서 같은 키로 연다. 한/영 키와 겹치면 한/영이다.
-        // 열려 있는 동안 모니터 앱으로 갈 키는 하나도 가지 않는다 (모달이 떠 있으면 모달이 먼저다)
-        if (in.searchKey && !in.hangulToggle && in.down()) return to(in.firstDown() ? Kind.SEARCH_TOGGLE : Kind.CONSUME);
-        if (in.searchBox) return to(systemKey(k) ? Kind.SYSTEM : Kind.SEARCH);
         // 문라이트: 스트림 PC 로 (Win, Alt+Tab 까지, #15 정한 것 6). Pocketop 의 Cmd 단축키·한글 조합은 쓰지 않는다.
         // 볼륨·전원은 폰이 하고, 홈·최근 앱 키는 PC 키 표(상류 KeyboardTranslator)에 없어 보내도 버려지므로 안드로이드에 둔다
         if (in.moonlightApp) {

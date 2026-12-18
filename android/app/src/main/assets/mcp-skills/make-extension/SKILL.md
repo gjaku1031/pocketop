@@ -227,4 +227,4 @@ esac
 | `bundle` | 폴더의 파일: 가리킨 파일이 없다, 실행 권한이 없다, 링크나 못 쓰는 이름이 있다, 8 MiB 나 2000개를 넘는다 |
 | `unique-id`, `setting-default`, `reserved-…` | 같은 `id` 가 두 번, 기본값이 `choices` 나 `min`·`max` 밖, 앱이나 시스템의 이름·자리 |
 
-"공식 확장만 받을 수 있는 권한" 이라고 하면 `permissions.mcp` 나 모니터 검색창을 뺀다. 여기 없는 것(테마, 설치 스크립트)이 꼭 필요하면 먼저 사용자에게 말하고, 규격 https://github.com/gjaku1031/pocketop/blob/main/docs/extension-spec.md 를 읽는다. 게스트에서 엔진(`ext_engine.py`)을 바로 부르거나 `/opt/pocketop` 에 파일을 두어 설치하지 않는다. 사용자의 허용은 `extension_make` 로만 받는다.
+"공식 확장만 받을 수 있는 권한" 이라고 하면 `permissions.mcp` 를 뺀다. 여기 없는 것(테마, 설치 스크립트)이 꼭 필요하면 먼저 사용자에게 말하고, 규격 https://github.com/gjaku1031/pocketop/blob/main/docs/extension-spec.md 를 읽는다. 게스트에서 엔진(`ext_engine.py`)을 바로 부르거나 `/opt/pocketop` 에 파일을 두어 설치하지 않는다. 사용자의 허용은 `extension_make` 로만 받는다.

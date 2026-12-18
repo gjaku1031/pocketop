@@ -13,8 +13,6 @@ import io.github.gjaku1031.pocketop.widget.WidgetLayout;
 
 import java.io.File;
 import java.util.Arrays;
-import java.util.Collections;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
@@ -143,24 +141,6 @@ public final class PocketopSettings {
      * 그림 파일은 이 폰에만 있다. 전체 백업에는 그림 파일({@link TileIcons#DIR})과 함께 든다
      */
     public static final String TILE_ICONS = "tileIcons";
-    /**
-     * 모니터의 검색창 (#160, ADR-0061): 쓰기 "on"/"off", 여닫는 키({@code search.SearchKey#read} 의 글), 찾을 것({@link Find} 의 낱말을 빈칸으로 이어서).
-     * ITEMS 에 없다: 런처 확장이 깔려 있을 때만 있는 기능이라 그 확장의 설정이 연 화면에서만 바꾼다
-     */
-    public static final String SEARCH_BOX = "searchBox", SEARCH_KEY = "searchKey", SEARCH_FIND = "searchFind";
-    /**
-     * 클립보드 기록 "on"/"off" (#160, 처음 값 끔). 복사한 글을 모으는 일이라 사람이 폰의 화면에서만 켠다: ITEMS 에 없고
-     * 설정 파일로도 오가지 않는다 ({@link SettingsFile#DEVICE_ONLY}). 글 자체는 어디에도 저장하지 않는다 ({@code search.ClipHistory})
-     */
-    public static final String CLIP_HISTORY = "clipHistory";
-
-    /** 검색창이 찾는 것 */
-    public enum Find {
-        APPS, WINDOWS, ACTIONS, CALC;
-        final String word = name().toLowerCase(Locale.ROOT);
-        private static final String ALL = "apps windows actions calc";
-    }
-
     /** 게임 스트리밍의 홈 타일. 저장된 자리({@link #HOME_TILES})에 남는 이름이라 바꾸면 자리가 끊긴다 */
     public static final String STREAMING_TILE = "moonlight";
 
@@ -334,7 +314,6 @@ public final class PocketopSettings {
             switch (key) {
                 case TERM_THEME: case TERM_THEMES: case HOME_TILES: case DESKTOP_PAGE_TILES: case HOME_TILES_WIDE: case DESKTOP_PAGE_TILES_WIDE:
                 case EXTENSIONS_BLOCKED: case EXTENSIONS_MUTED: case EXTENSION_TARGETS_MUTED: case WIDGETS: case SIDE_COLUMN: case GAME_STREAMING: case FAVOURITES: case TILE_ICONS:
-                case SEARCH_BOX: case SEARCH_KEY: case SEARCH_FIND:
                 case io.github.gjaku1031.pocketop.gui.AudioOut.PREF_TARGET:
                     return String.class;
                 default: return null;
@@ -354,9 +333,7 @@ public final class PocketopSettings {
             if (key.equals(FAVOURITES)) return io.github.gjaku1031.pocketop.favourite.Favourites.valid((String) v);
             if (key.equals(TILE_ICONS)) return TileIcons.valid((String) v);
             if (key.equals(WIDGETS)) return WidgetLayout.valid((String) v);
-            if (key.equals(SEARCH_KEY)) return v.equals(io.github.gjaku1031.pocketop.search.SearchKey.read((String) v));
-            if (key.equals(SEARCH_FIND)) return ((String) v).matches("[a-z ]{0,100}");
-            if (key.equals(GAME_STREAMING) || key.equals(SIDE_COLUMN) || key.equals(SEARCH_BOX)) return v.equals("on") || v.equals("off");
+            if (key.equals(GAME_STREAMING) || key.equals(SIDE_COLUMN)) return v.equals("on") || v.equals("off");
             if (key.equals(PHONE_COLOR) && PocketopColors.parse((String) v) != null) return true;
             for (Item i : ITEMS) {
                 if (!i.key.equals(key)) continue;
@@ -498,29 +475,6 @@ public final class PocketopSettings {
     /** 폰 화면의 오른쪽 칸을 보인다 ({@link #SIDE_COLUMN}) */
     public boolean sideColumn() { return !"off".equals(p.getString(SIDE_COLUMN, "on")); }
     public void setSideColumn(boolean on) { p.edit().putString(SIDE_COLUMN, on ? "on" : "off").apply(); }
-
-    public boolean searchBox() { return !"off".equals(p.getString(SEARCH_BOX, "on")); }
-
-    /** 검색창을 여닫는 키 */
-    public String searchKey() {
-        String key = io.github.gjaku1031.pocketop.search.SearchKey.read(p.getString(SEARCH_KEY, ""));
-        return key == null ? io.github.gjaku1031.pocketop.search.SearchKey.DEFAULT : key;
-    }
-
-    /** 검색창이 이것을 찾는다 */
-    public boolean finds(Find f) { return Arrays.asList(p.getString(SEARCH_FIND, Find.ALL).split(" ")).contains(f.word); }
-
-    public void setFinds(Find f, boolean on) {
-        List<String> out = new java.util.ArrayList<>();
-        for (Find x : Find.values()) if (x == f ? on : finds(x)) out.add(x.word);
-        setString(SEARCH_FIND, String.join(" ", out));
-    }
-
-    /** 사람이 켰다. 검색창을 쓰는 동안에만 모은다 ({@code PocketopApp.clipHistory}) */
-    public boolean clipHistory() { return "on".equals(p.getString(CLIP_HISTORY, "off")); }
-
-    /** 검색창의 값을 모두 처음으로 (런처를 '같이 지우기' 로 지웠다) */
-    public void eraseSearch() { p.edit().remove(SEARCH_BOX).remove(SEARCH_KEY).remove(SEARCH_FIND).remove(CLIP_HISTORY).apply(); }
 
     public PocketopLook pocketopLook() {
         return new PocketopLook(PocketopColors.of(PocketopColors.read(p.getString(PHONE_COLORS, "")), Palette.pocketop(getString(PHONE_COLOR))),

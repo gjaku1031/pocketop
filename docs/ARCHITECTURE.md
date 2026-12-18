@@ -27,7 +27,7 @@
 - 게스트 GPU 는 zink → DD-Turnip → KGSL 이다. 컴포지터는 따로 adrenotools 로 올린 Turnip 을 쓴다 ([ADR-0006](adr/0006-guest-gpu-path.md)).
 - 컴포지터를 켤 때 `nativeSetFpsLimit(-1)`·`nativeSetZeroCopy(true)`·`nativeSetDisplayBufferDriver(true)` 를 빠뜨리면 안 된다.
 - 레이어는 위에서부터 모니터 창(평소 비어 합성에서 빠진다), 커서 레이어, 화면 레이어다. 셋이 다 보이면 GPU 합성으로 떨어져 느려진다 ([F-23](FINDINGS.md#f-23)).
-- 모니터 창에 그리는 것은 모니터 안내, 모니터 모달, 검색창, 구석 알림뿐이고 모두 떠 있는 동안만 뷰가 있다. 늘 보이는 것을 모니터 창에 더하지 않는다.
+- 모니터 창에 그리는 것은 모니터 안내, 모니터 모달, 구석 알림뿐이고 모두 떠 있는 동안만 뷰가 있다. 늘 보이는 것을 모니터 창에 더하지 않는다.
 - 게스트의 `/run/pocketop` 은 앱의 `files/.wayland-rt` 다. 소켓과 파이프가 여기 있다.
 
 **모니터 앱**(`MonitorApps`)은 데스크탑과 문라이트 중 무엇이 앞인지 정한다. 앱마다 다른 일은 `DesktopApp`·`MoonlightApp` 이 한다. Ctrl+Alt+Shift+Q 는 켜져 있는 다음 앱으로 간다. 켜져 있는지는 앱마다 답한다 (`Adapter.switchable`, [ADR-0031](adr/0031-monitor-is-desktop-and-moonlight.md)). 데스크탑을 보일 수 없으면 `MonitorNotice` 가 까닭을 정해 안내 화면을 띄운다. 백업이나 우분투 다시 깔기는 `MonitorApps.hold(까닭)` 으로 데스크탑을 내린다.
@@ -51,8 +51,8 @@ DisplayManager ─┐
 ## 입력
 
 ```
-PocketopActivity.dispatchKeyEvent ─▶ InputCapture ─▶ KeyRoute ─▶ 폰 터미널 · 모니터 모달 · 검색창 · 데스크탑 · 스트림 PC · 폰
-포인터 캡처 ─▶ MouseController ─▶ 모니터 모달·검색창(왼쪽 버튼) · 데스크탑(절대 좌표) · 스트림 PC(이동량)
+PocketopActivity.dispatchKeyEvent ─▶ InputCapture ─▶ KeyRoute ─▶ 폰 터미널 · 모니터 모달 · 데스크탑 · 스트림 PC · 폰
+포인터 캡처 ─▶ MouseController ─▶ 모니터 모달(왼쪽 버튼) · 데스크탑(절대 좌표) · 스트림 PC(이동량)
 ```
 
 - `KeyRoute` 는 키를 어디로 보낼지만 정하는 순수 함수다. **규칙의 순서가 곧 뜻이다.** 폰 터미널이 열려 있으면 가장 먼저 받는다.
@@ -64,7 +64,6 @@ PocketopActivity.dispatchKeyEvent ─▶ InputCapture ─▶ KeyRoute ─▶ 폰
 - **보이는 커서의 자리는 늘 누르는 자리다.** 앞당겨 그리지 않는다 ([F-31](FINDINGS.md#f-31)).
 - 잡기를 놓거나 화면이 꺼지면 눌러 둔 키와 버튼을 모두 뗀다.
 - 모니터 모달이 떠 있는 동안 모니터 앱으로 가던 키와 마우스는 모두 모달로 간다 (`KeyRoute` 의 `MONITOR_MODAL` 칸, `MouseController.Host.modal`). 뜰 때 앱에 눌러 둔 것을 떼고, 모달이 삼킨 것은 닫힌 뒤에도 손을 뗄 때까지 앱에 가지 않는다. 모니터 앱으로 가는 새 입력 길을 만들면 이 둘을 지나게 한다. 창을 여닫는 일과 입력을 쥐고 놓는 일은 `MonitorModalFlow` 한 곳에서 같이 한다.
-- 검색창(`search/SearchBox`, 런처 확장이 깔려 있을 때)도 같은 규칙이다 (`KeyRoute` 의 `SEARCH` 칸). 여는 키는 앱이 가로채므로 데스크탑과 스트리밍에서 같다. 열 때 앱에 눌린 ⌘·Alt 를 Ctrl 로 가린 뒤 뗀다 (`MonitorApps.coverModifiers`). 키가 오지 않게 되는 일(키보드 놓기, 폰 터미널, 포커스 잃기, 모니터 앱 전환)이 생기면 닫는다. 무엇을 찾고 하는지는 `SearchDesk` 다. 앱과 열린 창은 `AndroidFavouritePort` 가 게스트의 `pocketop-favourite.py` 에 묻는다 ([ADR-0061](adr/0061-search-box-app-feature-for-official.md)).
 - 위 그림은 Pocketop 의 창이 포커스를 가질 때의 길이다. 다른 앱이 앞에 있어도 받으려고 입력 상주가 장치를 직접 읽는다 (`shellinput`, [ADR-0037](adr/0037-input-read-in-shell.md)): 판단은 `InputRelay`, 오가는 바이트는 `InputWire`, 문은 `InputDoor` 다. 메인 쪽은 `ShellInput` 이 상주를 띄우고 붙어, 받은 것을 `InputClient` 가 안드로이드가 주던 값으로 풀어(`ShellKeyboard`·`ShellMouse`) 위 그림과 같은 입구(`PocketopActivity.keyIn`, `MouseController`)에 넣는다. 무엇을 쥘지는 `InputCapture` 가, 언제 쥘지(폰 화면이 켜져 있고 풀려 있을 때)는 `PocketopService` 와 함께 사는 `ShellInput` 이 정한다. 폰의 키(볼륨·전원·홈 등)는 안드로이드로 돌려준다. 기본은 끔이다.
 
 ## 게임 스트리밍 (`moonlight/`)
@@ -204,7 +203,7 @@ PocketopActivity.dispatchKeyEvent ─▶ InputCapture ─▶ KeyRoute ─▶ 폰
 
 **웹**: 게스트가 연 주소는 `pocketop-open` → `@pocketop-open` 소켓 → `web/GuestOpen` → `web/BrowserOpen` 을 거쳐 데스크탑 기본 브라우저의 새 탭이 된다 (`pocketop-browser` → `xdg-open`). 앱은 데스크탑 세션 밖에 있어서, 지킴이가 세션 안에서 남긴 `/run/pocketop/pocketop-session-env` 를 읽고 연다.
 
-**클립보드** (`clip/ClipboardHub`): 폰 클립보드를 가운데 두고 데스크탑과 스트림 PC 를 잇는다. 데스크탑 쪽은 게스트의 클립보드 다리(`pocketop-clip-bridge.py`)가 Pocketop 의 컴포지터와 KWin 사이를 잇고, 지킴이가 띄우고 되살린다 ([F-170](FINDINGS.md#f-170)). PC 의 글은 바뀜을 알려 주지 않아, 스트리밍을 떠날 때와 앱이 포커스를 다시 얻을 때 가져온다. 데스크탑의 암호 관리자가 비밀로 표시한 글은 표시째 폰까지 나른다. 클립보드 기록(`search/ClipHistory`)은 사람이 켠 동안의 새 복사만 메모리에 둔다: 글을 로그·파일·보고에 적는 길을 만들지 않는다.
+**클립보드** (`clip/ClipboardHub`): 폰 클립보드를 가운데 두고 데스크탑과 스트림 PC 를 잇는다. 데스크탑 쪽은 게스트의 클립보드 다리(`pocketop-clip-bridge.py`)가 Pocketop 의 컴포지터와 KWin 사이를 잇고, 지킴이가 띄우고 되살린다 ([F-170](FINDINGS.md#f-170)). PC 의 글은 바뀜을 알려 주지 않아, 스트리밍을 떠날 때와 앱이 포커스를 다시 얻을 때 가져온다. 데스크탑의 암호 관리자가 비밀로 표시한 글은 표시째 폰까지 나른다. 클립보드의 글을 로그·파일·보고에 적는 길을 만들지 않는다.
 
 **위젯** (`widget/`, [규격](extension-spec.md) 3.6, [ADR-0045](adr/0045-widgets-engine-parts-and-layout.md)): 폰 화면 오른쪽 칸과 머리줄 끝의 값. 앱의 것과 확장의 것이 같은 선언(`Widget`)이다. 오른쪽 칸을 끄면(`PocketopSettings.SIDE_COLUMN`) 그 칸의 위젯은 엔진에 넘어가지 않고, 타일 격자가 화면 전체를 쓴다(`TileLayout`, 자리는 `HomeSlots.Area` 의 다른 열쇠). 마켓에 있는 동안에는 켜 두었어도 같은 길로 비켜 준다(`PhoneWidgets.wholeWidth`).
 

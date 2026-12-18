@@ -6,7 +6,7 @@ import android.util.DisplayMetrics;
 import android.util.TypedValue;
 import android.widget.TextView;
 
-/** 모니터 위에 앱이 그리는 창(모달, 검색창)이 함께 쓰는 크기와 모양 */
+/** 모니터 위에 앱이 그리는 창(모달)이 함께 쓰는 크기와 모양 */
 public final class MonitorDraw {
     private final Context ctx;
 

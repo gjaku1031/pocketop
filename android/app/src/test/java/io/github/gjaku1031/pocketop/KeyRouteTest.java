@@ -4,7 +4,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import android.view.KeyEvent;
 
-import io.github.gjaku1031.pocketop.KeyRoute.Kind;
 
 import org.junit.jupiter.api.Test;
 
@@ -358,46 +357,6 @@ class KeyRouteTest {
         KeyRoute.Input in = key(KeyEvent.KEYCODE_ENTER);
         in.heldSinceModal = true;
         in.repeat = 3;
-        assertEquals("CONSUME", route(in));
-        assertEquals("CONSUME", route(up(in)));
-    }
-
-    // ================= 검색창 (#160) =================
-    private static KeyRoute.Input searching(KeyRoute.Input in) { in.searchBox = true; return in; }
-
-    @Test void 검색창이_떠_있으면_키의_누름과_뗌이_모두_검색창으로_간다() {
-        for (int k : new int[]{KeyEvent.KEYCODE_A, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_ESCAPE, KeyEvent.KEYCODE_SHIFT_LEFT, KeyEvent.KEYCODE_F2}) {
-            assertEquals("SEARCH", route(searching(key(k))));
-            assertEquals("SEARCH", route(up(searching(key(k)))));
-            assertEquals("SEARCH", route(searching(moon(key(k)))), "PC 로도 가지 않는다");
-        }
-        assertEquals("SEARCH", route(searching(meta(key(KeyEvent.KEYCODE_E)))));
-        assertEquals("SYSTEM", route(searching(key(KeyEvent.KEYCODE_VOLUME_UP))));
-        assertEquals("MONITOR_MODAL", route(modal(searching(key(KeyEvent.KEYCODE_ENTER)))), "모달이 먼저다");
-    }
-
-    @Test void 여는_키는_새로_누를_때만_여닫고_한영이_먼저다() {
-        for (boolean open : new boolean[]{false, true}) {
-            KeyRoute.Input in = meta(key(KeyEvent.KEYCODE_SPACE));
-            in.searchKey = true;
-            in.searchBox = open;
-            assertEquals("SEARCH_TOGGLE", route(in));
-            in.repeat = 1;
-            assertEquals("CONSUME", route(in));
-            in.repeat = 0;
-            in.hangulToggle = true;
-            assertEquals(open ? "SEARCH" : "GUI", route(in));
-        }
-        KeyRoute.Input off = meta(key(KeyEvent.KEYCODE_SPACE));
-        off.searchKey = true;
-        off.keyboardCapture = false;
-        assertEquals("SYSTEM", route(off), "키보드를 놓았으면 검색창도 열지 않는다");
-    }
-
-    @Test void 검색창에서_누른_키는_닫힌_뒤_뗄_때까지_먹는다() {
-        KeyRoute.Input in = key(KeyEvent.KEYCODE_ENTER);
-        in.heldSinceSearch = true;
-        in.repeat = 2;
         assertEquals("CONSUME", route(in));
         assertEquals("CONSUME", route(up(in)));
     }

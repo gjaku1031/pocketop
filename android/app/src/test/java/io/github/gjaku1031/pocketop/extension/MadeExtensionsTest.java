@@ -326,16 +326,13 @@ class MadeExtensionsTest {
     }
 
     @Test void 공식_확장만_쓰는_것은_청할_수_없다() throws Exception {
-        Map<String, Object> mcp = todo("1.0.0"), search = todo("1.0.0");
+        Map<String, Object> mcp = todo("1.0.0");
         mcp.put("permissions", Examples.object("mcp", "terminal"));
-        search.put("settings", Examples.searchBox().get("settings"));
-        for (Map<String, Object> m : List.of(mcp, search)) {
-            write(m);
-            Reply r = get(call("extension make " + FOLDER));
-            assertTrue(r.error);
-            assertFalse(port.commands().contains("install"));
-            nothingLeft();
-        }
+        write(mcp);
+        Reply r = get(call("extension make " + FOLDER));
+        assertTrue(r.error);
+        assertFalse(port.commands().contains("install"));
+        nothingLeft();
     }
 
     @Test void 같은_판_번호로는_바꾸지_못한다() throws Exception {

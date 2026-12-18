@@ -35,8 +35,6 @@ final class Fit {
         boolean has(String capability);
         /** 앱에 든 기능 가운데 확장으로 켤 수 있는 것의 이름 */
         Set<String> builtins();
-        /** debug 종류의 앱이다 ({@link AppFeatures#opens}) */
-        boolean debug();
     }
 
     private static final Pattern APP_VERSION = Pattern.compile("([0-9]+\\.[0-9]+\\.[0-9]+)(-.*)?");
@@ -63,12 +61,11 @@ final class Fit {
     }
 
     /**
-     * 목록 밖의 확장이 공식 확장만 청할 수 있는 권한이나 앱 기능을 청하나. 파일에서 깐 것은 받는다: 목록에 올리기 전에 폰에서 써 볼 수 있게.
-     * MCP 는 개발자 옵션이 켜져 있는 동안 쓰고 ({@link Extensions#mayUseMcp}, #216), 검색창은 debug 종류의 앱에서만 켜진다 ({@link AppFeatures#opens})
+     * 목록 밖의 확장이 공식 확장만 청할 수 있는 권한을 청하나. 파일에서 깐 것은 받는다: 목록에 올리기 전에 폰에서 써 볼 수 있게.
+     * MCP 는 개발자 옵션이 켜져 있는 동안 쓴다 ({@link Extensions#mayUseMcp}, #216)
      */
     static ShownText trusted(Manifest m, boolean outside) {
-        boolean asks = m.mcp() != null || !AppFeatures.official(m).isEmpty();
-        return asks && outside ? ShownText.of(R.string.ext_fit_official) : null;
+        return m.mcp() != null && outside ? ShownText.of(R.string.ext_fit_official) : null;
     }
 
     /** {@link #rest} 에서 출처를 뺀 것: 아직 받지 않은 목록의 항목이나 이미 깔린 것이 이 폰에 맞나 */

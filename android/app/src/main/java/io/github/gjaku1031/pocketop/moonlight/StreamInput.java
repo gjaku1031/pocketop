@@ -179,19 +179,6 @@ public final class StreamInput {
         return sent;
     }
 
-    /**
-     * 검색창을 열기 앞 (#160): PC 에 눌린 Win·Alt 를 곧 뗀다({@link #releaseAll}). Ctrl 을 한 번 쳐 두면 Windows 가 그 키만 눌렀다 뗀
-     * 것으로 보지 않아 시작 메뉴와 메뉴 막대가 열리지 않는다. Ctrl 이 눌려 있으면 이미 혼자가 아니다
-     */
-    public void coverModifiers() {
-        if (pc == null) return;
-        int bits = 0;
-        for (int keyCode : keys.keySet()) bits |= modifierBit(keyCode);
-        if ((bits & (MOD_META | MOD_ALT)) == 0 || (bits & MOD_CTRL) != 0) return;
-        engine.sendKey(KeyEvent.KEYCODE_CTRL_LEFT, 29, NO_DEVICE, true, bits | MOD_CTRL);
-        engine.sendKey(KeyEvent.KEYCODE_CTRL_LEFT, 29, NO_DEVICE, false, bits);
-    }
-
     // ================= 마우스 =================
     /**
      * Pocketop 마우스가 모니터의 (x, y) 에 있다 (left·top·width·height 는 영상이 그려진 사각형, 모니터 좌표). PC 로는 보내지 않고

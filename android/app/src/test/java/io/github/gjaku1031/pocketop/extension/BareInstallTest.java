@@ -48,7 +48,6 @@ class BareInstallTest {
         extensions = new Extensions(port, notices);
         declared = new Declared(new Declared.Port() {
             @Override public Map<String, Records.Entry> records() { return new PhoneRecords(port.phone()).with(Records.read(port.guestHome())); }
-            @Override public PhoneRecords phone() { return new PhoneRecords(port.phone()); }
             @Override public Fit.Ubuntu ubuntu() { return port.phone.ubuntu; }
             @Override public File guestRoot() { return port.guestRoot(); }
             @Override public byte[] schema() { return port.schema(); }

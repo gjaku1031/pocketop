@@ -31,8 +31,6 @@ public final class SettingEffects {
         void crashReports();
         /** 게임 스트리밍을 깔거나 지웠다 (#41): 꺼졌으면 하던 스트리밍을 멈춘다 */
         void gameStreaming();
-        /** 클립보드 기록 (#160): 꺼졌거나 검색창을 쓰지 않게 되면 담은 것을 바로 비운다 */
-        void clipHistory();
     }
 
     /** 화면(PocketopActivity)이 떠 있으면 하는 일. 각자 저장된 값을 읽는다 */
@@ -47,8 +45,6 @@ public final class SettingEffects {
         /** 폰 화면의 색·글꼴·배경 그림 */
         void pocketopLook();
         void language();
-        /** 검색창 (#160): 여는 키를 다시 읽는다. 쓰지 않게 되었으면 열린 것을 닫는다 */
-        void search();
     }
 
     /**
@@ -107,10 +103,6 @@ public final class SettingEffects {
         row(PocketopSettings.WIDGETS,             null,                  null);
         row(PocketopSettings.WIDGET_PRESETS,      null,                  null);
         row(PocketopSettings.GAME_STREAMING,      Apps::gameStreaming,   null);
-        row(PocketopSettings.SEARCH_BOX,          Apps::clipHistory,     Screen::search);
-        row(PocketopSettings.SEARCH_KEY,          null,                  Screen::search);
-        row(PocketopSettings.SEARCH_FIND,         null,                  null);   // 검색창을 열 때 읽는다
-        row(PocketopSettings.CLIP_HISTORY,        Apps::clipHistory,     null);
         row(PocketopSettings.THEME,               null,                  null);
         row(PocketopSettings.PHONE_WALLPAPERS,     null,                  null);
         // 폰 화면(타일 자리·위젯·부제·설정 화면)은 표가 아니라 듣는 쪽({@link #addObserver}, 폰 화면 상태 모으기 #485)이 다시 그린다

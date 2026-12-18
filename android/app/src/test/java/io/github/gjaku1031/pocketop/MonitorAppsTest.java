@@ -465,20 +465,4 @@ class MonitorAppsTest {
         // KEYCODE_CTRL_LEFT 113, KEYCODE_Z 54: PC 로는 글자를 보낸다
         assertEquals(List.of("key 113 ↓ mod=2", "key 54 ↓ mod=2", "key 54 ↑ mod=2", "key 113 ↑"), engine.log);
     }
-
-    @Test
-    void 검색창을_열기_앞에_눌린_수식키를_Ctrl_로_가린다() {
-        apps.key(KeyRoute.Kind.GUI, guiKey(125, true));   // ⌘
-        log.clear();
-        apps.coverModifiers();
-        assertEquals(List.of("gui key 29 ↓", "gui key 29 ↑"), log);
-        apps.key(KeyRoute.Kind.GUI, guiKey(29, true));
-        log.clear();
-        apps.coverModifiers();
-        assertEquals(List.of(), log, "Ctrl 이 이미 눌려 있다");
-        apps.releaseInput();
-        log.clear();
-        apps.coverModifiers();
-        assertEquals(List.of(), log, "눌린 것이 없다");
-    }
 }

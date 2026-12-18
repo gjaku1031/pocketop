@@ -38,9 +38,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.TreeMap;
 import java.util.concurrent.TimeUnit;
-import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Predicate;
@@ -554,7 +552,7 @@ public final class Extensions {
 
     Consent.Item item(Ready r, Map<String, Records.Entry> installed) {
         Records.Entry old = installed.get(r.candidate.id());
-        return new Consent.Item(r.candidate.manifest(), r.candidate.origin(), old == null ? null : old.version(), port.device().debug());
+        return new Consent.Item(r.candidate.manifest(), r.candidate.origin(), old == null ? null : old.version());
     }
 
     /**
@@ -1064,7 +1062,7 @@ public final class Extensions {
 
     /**
      * 엔진의 일이 끝났다. 놓아 주기({@link Port#hold}) 전에 맞춘다: 놓으면 앱이 쥔 목록({@link Declared})을 다시 읽고, 거기서 장부와 견준다.
-     * 뒤에 맞추면 방금 깐 확장이 장부에 없어 검색창이 켜지지 않는다. 안 되더라도 하던 일은 된 것이고, 다음 일이 시작할 때 다시 맞춘다
+     * 뒤에 맞추면 그 목록을 읽을 때 방금 깐 확장이 장부에 없다. 안 되더라도 하던 일은 된 것이고, 다음 일이 시작할 때 다시 맞춘다
      */
     private void followed() { try { follow(); } catch (IOException e) { Log.w(TAG, "폰의 확장 장부를 고치지 못함", e); } }
 
@@ -1077,7 +1075,7 @@ public final class Extensions {
         try {
             if (port.otherWork() != null) return;
             followed();
-            port.hold(List.of()).run();   // 내릴 것은 없다: 앱이 쥔 목록을 다시 읽어 검색창이 켜지게
+            port.hold(List.of()).run();   // 내릴 것은 없다: 앱이 쥔 목록을 다시 읽게
         } finally {
             end();
         }
@@ -1119,7 +1117,6 @@ public final class Extensions {
     private List<Declared.Item> declared() {
         return Declared.read(new Declared.Port() {
             @Override public Map<String, Records.Entry> records() { return installed(); }
-            @Override public PhoneRecords phone() { return phone; }
             @Override public Fit.Ubuntu ubuntu() { return port.device().ubuntu(); }
             @Override public File guestRoot() { return port.guestRoot(); }
             @Override public byte[] schema() throws IOException { return port.schema(); }

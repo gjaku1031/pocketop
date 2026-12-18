@@ -73,12 +73,4 @@ class AppFeaturesTest {
         Map<String, Object> apt = Examples.set(streaming(), "/needs/ubuntu", "base");
         assertNull(carried(Examples.set(apt, "/permissions/apt", Examples.array("curl")), FakeExtensionPort.OFFICIAL));
     }
-
-    @Test void 검색창은_혼자_깔리지_않고_쓰는_확장이_있을_때만_켜진다() {
-        assertNull(Feature.carried(Feature.SEARCH_BOX.id));
-        assertEquals(F, Feature.carried(F.id));
-        assertFalse(features.on(Feature.SEARCH_BOX));
-        users = List.of("런처");
-        assertTrue(features.on(Feature.SEARCH_BOX));
-    }
 }

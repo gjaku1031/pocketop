@@ -233,22 +233,10 @@ class AgainTest {
     private Declared.Port declaredPort() {
         return new Declared.Port() {
             @Override public Map<String, Records.Entry> records() { return phone.with(Records.read(port.guestHome())); }
-            @Override public PhoneRecords phone() { return phone; }
             @Override public Fit.Ubuntu ubuntu() { return port.phone.ubuntu; }
             @Override public File guestRoot() { return port.guestRoot(); }
             @Override public byte[] schema() { return port.schema(); }
         };
-    }
-
-    /** 폰에서는 놓아 주기(Port.hold)가 앱이 쥔 목록을 다시 읽는다. 그때 장부가 이미 맞아 있어야 한다 */
-    @Test void 깔자마자_장부와_견주어_검색창이_켜진다() throws Exception {
-        Declared declared = new Declared(declaredPort());
-        port.phone.builtins = AppFeatures.Feature.ids();
-        port.services = ids -> declared::refresh;
-        Map<String, Object> m = manifest("box");
-        m.put("settings", Examples.searchBox().get("settings"));
-        install(m);
-        assertEquals(1, AppFeatures.users(declared, AppFeatures.Feature.SEARCH_BOX, false).size());
     }
 
     @Test void 설치_폴더의_manifest_를_고쳐도_늘어난_권한은_다시_묻는다() throws Exception {
@@ -643,8 +631,6 @@ class AgainTest {
 
     @Test void 기록의_출처를_공식으로_고치고_다른_확장을_깔거나_지워도_공식이_되지_않는다() throws Exception {
         Map<String, Object> m = terminal("term");
-        m.put("settings", Examples.searchBox().get("settings"));
-        port.phone.builtins = AppFeatures.Feature.ids();
         for (boolean old : new boolean[] {false, true}) {
             installFrom(m, Origin.FILE);
             if (old) forgetOrigins();
@@ -658,7 +644,6 @@ class AgainTest {
             Declared declared = new Declared(declaredPort());
             declared.refresh();
             assertEquals(Set.of("term"), declared.now().stream().map(i -> i.manifest().id()).collect(java.util.stream.Collectors.toSet()));
-            assertEquals(List.of(), AppFeatures.users(declared, AppFeatures.Feature.SEARCH_BOX, false));
             remove("term");
         }
     }

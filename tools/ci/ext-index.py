@@ -69,7 +69,6 @@ REPOSITORY = re.compile(r"https://github\.com/([A-Za-z0-9][A-Za-z0-9-]{0,38})/(?
 VERSION_TAG = re.compile(r"refs/tags/v?((?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*))\Z")
 PINS = ("id", "repository", "path", "version", "commit", "sha256")
 COMMUNITY_KEYS = {*PINS, "tag", "manifest"}
-OFFICIAL_BUILTINS = {"search-box"}   # 앱의 AppFeatures.Feature.official 과 같은 것
 
 MAX_SOURCE = 4 << 20
 MAX_LIST = 8 << 20          # 올리는 목록 하나. 앱은 16 MiB 까지 받는다 (catalog/GitHubCatalog)
@@ -522,19 +521,10 @@ class Checker:
             errors.append(f"id 가 {e['id']}: {MADE} 은(는) 폰에서 만든 확장의 것")
         if e["manifest"]["permissions"].get("mcp"):   # 앱도 깔 때 거절한다 (extension/Fit)
             errors.append("permissions/mcp 는 공식 목록의 확장만 적을 수 있음")
-        errors += [f"앱의 기능 {b} 은(는) 공식 목록의 확장만 켤 수 있음" for b in sorted(builtins(e["manifest"]) & OFFICIAL_BUILTINS)]
         errors += [f"manifest 의 {k} 이(가) 항목과 다름" for k in ("id", "version") if e["manifest"][k] != e[k]]
         if not isinstance(e["tag"], str) or len(e["tag"]) > 33 or not VERSION_TAG.match("refs/tags/" + e["tag"]):
             errors.append("판 번호 꼴의 태그가 아님")
         return errors
-
-
-def builtins(m):
-    """가리키는 앱 기능의 이름 (앱의 Fit.builtins 와 같은 것)"""
-    uses = [t["action"] for t in m.get("tiles", [])] + m.get("settings", [])
-    for w in m.get("widgets", []):
-        uses += [w["source"], w.get("tap", {})]
-    return {u["builtin"] for u in uses if "builtin" in u}
 
 
 def check(root, base_ref, checker):

@@ -77,7 +77,6 @@ public class PocketopApp extends Application {
                 DebugFiles.clear(PocketopApp.this);
             }
             @Override public void gameStreaming() { Session s = Session.ifMade(); if (s != null) s.gameStreamingChanged(); }
-            @Override public void clipHistory() { turnClipHistory(); }
             @Override public void crashReports() { io.github.gjaku1031.pocketop.report.AndroidCrash.of(PocketopApp.this).changed(); }
             @Override public void updateChannel() { io.github.gjaku1031.pocketop.update.Updater.get(PocketopApp.this).channelChanged(); }
             @Override public void shellInput() { io.github.gjaku1031.pocketop.shellinput.ShellInput.of(PocketopApp.this).switched(); }
@@ -181,11 +180,9 @@ public class PocketopApp extends Application {
             settings().setGameStreaming(on);
             settingEffects().changed(io.github.gjaku1031.pocketop.settings.PocketopSettings.GAME_STREAMING);
         }
-        @Override public java.util.List<String> users(io.github.gjaku1031.pocketop.extension.AppFeatures.Feature f) { return io.github.gjaku1031.pocketop.extension.AppFeatures.users(declared(), f, BuildConfig.DEBUG); }
+        @Override public java.util.List<String> users(io.github.gjaku1031.pocketop.extension.AppFeatures.Feature f) { return io.github.gjaku1031.pocketop.extension.AppFeatures.users(declared(), f); }
         @Override public void erase(io.github.gjaku1031.pocketop.extension.AppFeatures.Feature f) {
-            if (f == io.github.gjaku1031.pocketop.extension.AppFeatures.Feature.GAME_STREAMING) { Session.get(PocketopApp.this).moonlight().erase(); return; }
-            settings().eraseSearch();
-            settingEffects().changed(io.github.gjaku1031.pocketop.settings.PocketopSettings.SEARCH_BOX);
+            if (f == io.github.gjaku1031.pocketop.extension.AppFeatures.Feature.GAME_STREAMING) Session.get(PocketopApp.this).moonlight().erase();
         }
     });
 
@@ -199,28 +196,7 @@ public class PocketopApp extends Application {
         ExtensionHome.placed(settings::tiles, io.github.gjaku1031.pocketop.extension.ExtensionTile.all(declared())).forEach(settings::setTiles);
         settingEffects().changed(io.github.gjaku1031.pocketop.settings.PocketopSettings.GAME_STREAMING);
         settingEffects().changed(io.github.gjaku1031.pocketop.settings.PocketopSettings.HOME_TILES);
-        settingEffects().changed(io.github.gjaku1031.pocketop.settings.PocketopSettings.SEARCH_BOX);
     }
-
-    /** 모니터의 검색창을 쓴다 (#160): 그것을 켜는 확장(런처)이 깔려 있고 사람이 끄지 않았다 */
-    boolean searchBox() { return features.on(io.github.gjaku1031.pocketop.extension.AppFeatures.Feature.SEARCH_BOX) && new io.github.gjaku1031.pocketop.settings.PocketopSettings(this).searchBox(); }
-
-    private io.github.gjaku1031.pocketop.search.ClipHistory clipHistory;
-
-    /** 검색창의 클립보드 기록 (#160). 메모리에만 있다: 앱이 꺼지면 없다. 메인 스레드에서 */
-    io.github.gjaku1031.pocketop.search.ClipHistory clipHistory() {
-        if (clipHistory == null) {
-            android.os.Handler main = new android.os.Handler(android.os.Looper.getMainLooper());
-            clipHistory = new io.github.gjaku1031.pocketop.search.ClipHistory(android.os.SystemClock::elapsedRealtime, new io.github.gjaku1031.pocketop.search.ClipHistory.Alarm() {
-                @Override public void in(long ms, Runnable r) { cancel(); main.postDelayed(r, ms); }
-                @Override public void cancel() { main.removeCallbacksAndMessages(null); }
-            });
-            turnClipHistory();
-        }
-        return clipHistory;
-    }
-
-    private void turnClipHistory() { clipHistory().turn(searchBox() && new io.github.gjaku1031.pocketop.settings.PocketopSettings(this).clipHistory()); }
 
     private io.github.gjaku1031.pocketop.extension.Actions actions;
 

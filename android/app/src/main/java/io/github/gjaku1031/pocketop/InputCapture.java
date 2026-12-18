@@ -48,16 +48,12 @@ final class InputCapture {
         void updateCursor();
         /** 마우스가 갈 곳이 곧 바뀐다 (모니터 모달, #19): 누르고 있던 버튼을 지금 갈 곳에서 뗀다 ({@code MouseController.retarget}) */
         void liftMouse();
-        /** 검색창을 닫는다 (#160): 키가 검색창으로 오지 않게 된다. 닫히면 {@link #searchBox} 로 알려 온다 */
-        void closeSearch();
     }
 
     /** 모니터 앱 쪽 ({@link MonitorApps}) */
     interface Apps {
         /** 진짜 뗌이 오지 않을 때 데스크탑과 스트림 PC 에 눌러 둔 것을 뗀다 ({@link MonitorApps#releaseInput}) */
         void releaseInput();
-        /** 눌린 ⌘·Alt 를 떼기 전에: 앱이 그 키만 눌렀다 뗀 것으로 보지 않게 가린다 ({@link MonitorApps#coverModifiers}) */
-        void coverModifiers();
         /** 키 갈래 판단에 지금 모니터 앱을 적는다 ({@link MonitorApps#fillRoute}) */
         void fillRoute(KeyRoute.Input in);
         /** Ctrl+Alt+Shift+Q: 다음 모니터 앱으로 ({@link MonitorApps#switchNext}) */
@@ -109,10 +105,6 @@ final class InputCapture {
     private boolean monitorModal;
     /** 모니터 모달이 삼킨 키 가운데 아직 눌려 있는 것: 모달이 닫힌 뒤의 반복과 뗌도 먹는다 */
     private final java.util.Set<Integer> modalKeys = new java.util.HashSet<>();
-    /** 검색창이 열려 있다 (#160): 모니터 앱으로 가던 키와 마우스가 검색창으로 간다 */
-    private boolean searchBox;
-    /** 검색창이 삼킨 키 가운데 아직 눌려 있는 것 ({@link #modalKeys} 와 같은 까닭) */
-    private final java.util.Set<Integer> searchKeys = new java.util.HashSet<>();
     /** 키 갈래를 종류만 센다 (#391): 10초마다·잡기를 바꾸기 직전에 한 줄 */
     private final RouteTally routeTally = new RouteTally();
 
@@ -139,13 +131,11 @@ final class InputCapture {
 
     /**
      * Pocketop 커서를 보일 수 있다: 마우스 잡기 && 문라이트 PC 커서가 아님 (#281·#400). 보임은 이 규칙으로만 정한다.
-     * 모니터 모달이나 검색창(#160)이 떠 있으면 문라이트에서도 보인다 (#19): 마우스가 PC 로 가지 않아 PC 커서는 서 있고, 모달의 버튼을 가리킬 것이 있어야 한다
+     * 모니터 모달이 떠 있으면 문라이트에서도 보인다 (#19): 마우스가 PC 로 가지 않아 PC 커서는 서 있고, 모달의 버튼을 가리킬 것이 있어야 한다
      */
-    boolean pocketopCursor() { return mouse && (monitorModal || searchBox || !apps.pcCursor()); }
+    boolean pocketopCursor() { return mouse && (monitorModal || !apps.pcCursor()); }
 
     boolean monitorModal() { return monitorModal; }
-
-    boolean searchBox() { return searchBox; }
 
     /** 디버그 답·로그용 */
     @NotShown("디버그 인텐트의 답")
@@ -179,7 +169,7 @@ final class InputCapture {
         logRoutes(routeTally.flush(clock.getAsLong()));
         // 끄기 전에: 셸 길로 눌러 둔 키의 뗌이 아직 켜진 잡기를 지나 모니터 앱에 닿는다 (끈 뒤의 뗌은 안드로이드 몫이라 닿지 않는다).
         // 한글 조합기가 그 뗌을 보고, 그 길의 눌린 표와 반복도 같이 비워진다
-        if (keyboard) { dropSearch(); shell.lift(InputWire.KEYBOARD); }
+        if (keyboard) shell.lift(InputWire.KEYBOARD);
         keyboard = !keyboard;
         Log.i(TAG, "키보드 잡기 " + (keyboard ? "켬" : "끔") + " (" + why.label + ")");
         if (!keyboard) { host.flushText(); apps.releaseInput(); }
@@ -207,7 +197,7 @@ final class InputCapture {
      */
     void paused() {
         keys.set(false);
-        if (!relayHolds) { dropSearch(); apps.releaseInput(); }
+        if (!relayHolds) apps.releaseInput();
     }
 
     /**
@@ -226,8 +216,7 @@ final class InputCapture {
             if (mouse) capturePointer();
             if (keyboard) keys.set(true);
         } else {
-            // 포커스를 잃으면 키가 오지 않는다: 열린 채 두면 닫을 수 없는 검색창이 모니터를 가린다
-            if (!relayHolds) { dropSearch(); apps.releaseInput(); }   // 상주가 키보드를 쥐고 있으면 그대로 ({@link #paused} 와 같은 까닭)
+            if (!relayHolds) apps.releaseInput();   // 상주가 키보드를 쥐고 있으면 그대로 ({@link #paused} 와 같은 까닭)
             host.stopCircle("포커스 잃음");
         }
     }
@@ -255,7 +244,7 @@ final class InputCapture {
      */
     void phoneTerminal(boolean open) {
         // 열기 전에: 셸 길로 눌러 둔 것의 뗌이 폰 터미널이 아니라 모니터 앱에 닿게
-        if (open) { dropSearch(); shell.lift(InputWire.KEYBOARD | InputWire.MOUSE); }
+        if (open) shell.lift(InputWire.KEYBOARD | InputWire.MOUSE);
         phoneTerminal = open;
         if (mouse) {
             if (open) host.releasePointer();
@@ -280,22 +269,6 @@ final class InputCapture {
         changed();
     }
 
-    /**
-     * 검색창이 열리거나 닫혔다 (#160, ADR-0061). 모달과 같은 규칙이고, 열 때 하나를 더 한다: 여는 키가 ⌘ 조합이라 앱에는 이미 ⌘ 가
-     * 눌려 있다. 그냥 떼면 게스트 KDE 와 Windows 는 ⌘ 만 눌렀다 뗀 것으로 보고 시작 메뉴를 연다
-     */
-    void searchBox(boolean up) {
-        if (up == searchBox) return;
-        host.liftMouse();
-        if (up) { apps.coverModifiers(); apps.releaseInput(); }
-        searchBox = up;
-        Log.i(TAG, "검색창 " + (up ? "열림: 키와 마우스는 검색창으로" : "닫힘: 키와 마우스는 모니터 앱으로"));
-        host.updateCursor();
-        changed();
-    }
-
-    private void dropSearch() { if (searchBox) host.closeSearch(); }
-
     // ================= 입력을 셸에서 읽는 길 =================
     /** 셸 길을 잇는다 (Activity 가 만들어질 때 한 번) */
     void shell(Shell s) { shell = s; }
@@ -306,9 +279,6 @@ final class InputCapture {
      * 아니라 그 값으로 놓는 것이라 두 번 와도 같다. 그 밖의 바뀜(연결이 끊김, 화면이 잠겨 놓음)에는 잡기가 그대로다
      */
     void shellState(boolean seesKeyboard, boolean holdsKeyboard, InputClient.Chord chord) {
-        // 폰이 잠기거나 상주가 죽어 키보드를 놓았다. 쥐고 있어서 {@link #paused}·{@link #focus} 가 열어 둔 검색창에 이제 키가 오지 않을 수 있다:
-        // 클립보드 기록을 펼친 채 폰을 잠그면 잠긴 동안 모니터에 남는다
-        if (relayHolds && !holdsKeyboard) dropSearch();
         relaySees = seesKeyboard;
         relayHolds = holdsKeyboard;
         if (chord == InputClient.Chord.NONE) return;
@@ -357,18 +327,12 @@ final class InputCapture {
         in.monitorModal = monitorModal;
         in.heldSinceModal = !monitorModal && modalKeys.contains(k);
         if (in.action == KeyEvent.ACTION_UP) modalKeys.remove(k);
-        // 검색창도 같다 (#160)
-        if (first) searchKeys.remove(k);
-        in.searchBox = searchBox;
-        in.heldSinceSearch = !searchBox && searchKeys.contains(k);
-        if (in.action == KeyEvent.ACTION_UP) searchKeys.remove(k);
         in.mouseCapture = mouse;
         in.keyboardCapture = keyboard;
         in.phoneTerminal = phoneTerminal;
         apps.fillRoute(in);
         KeyRoute.Route r = KeyRoute.route(in);
         if (r.kind == KeyRoute.Kind.MONITOR_MODAL && first) modalKeys.add(k);
-        if (r.kind == KeyRoute.Kind.SEARCH && first) searchKeys.add(k);
         if (first) logRoutes(routeTally.count(r.kind, clock.getAsLong()));
         switch (r.kind) {
             // K 는 상주가 키보드를 보고 있으면 먹기만 한다: 상주가 같은 K 를 보고 상태로 알린다 ({@link #shellState}). 둘 다 뒤집으면 제자리다.
@@ -376,9 +340,7 @@ final class InputCapture {
             case TOGGLE_KEYBOARD: if (!relaySees || in.virtualKeyboard) toggleKeyboard(Cause.SHORTCUT); break;
             case TOGGLE_MOUSE: toggleMouse(Cause.SHORTCUT); break;
             case STREAM_GRAB: if (!relaySees || in.virtualKeyboard) toggleBoth(Cause.SHORTCUT); break;
-            case SEARCH_TOGGLE: switchKey = k; break;   // 여닫는 일은 부르는 쪽이. 누르고 있는 글자 키는 뗄 때까지 먹는다
             case SWITCH_APP:
-                dropSearch();
                 switchKey = k;   // 누르고 있는 Q 의 반복이 바꾼 앱에 글자로 들어가지 않게
                 apps.switchNext();
                 // K 로 놓은 채 나왔어도 바꾼 앱에서는 키보드·마우스를 잡은 상태로 시작한다

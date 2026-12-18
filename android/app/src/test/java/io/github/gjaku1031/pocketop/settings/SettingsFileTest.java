@@ -176,12 +176,4 @@ class SettingsFileTest {
         assertFalse(SettingsFile.encode(now).contains(PocketopSettings.FAVOURITES));
         assertTrue(SettingsFile.deviceOnly("pocketop", PocketopSettings.FAVOURITES), "가져올 때 지금 것을 지우지도 않는다");
     }
-
-    @Test void 클립보드_기록은_파일로_켜지_못하고_검색창의_값은_꼴을_본다() {
-        assertTrue(SettingsFile.deviceOnly("pocketop", PocketopSettings.CLIP_HISTORY));
-        Map<String, Object> bad = Map.of(PocketopSettings.SEARCH_KEY, "a", PocketopSettings.SEARCH_BOX, "maybe", PocketopSettings.SEARCH_FIND, "apps;rm");
-        Map<String, Object> good = Map.of(PocketopSettings.SEARCH_KEY, "Alt+Space", PocketopSettings.SEARCH_BOX, "off", PocketopSettings.SEARCH_FIND, "apps windows calc");
-        bad.forEach((k, v) -> assertFalse(PocketopSettings.IMPORT_RULE.valid("pocketop", k, v), k));
-        good.forEach((k, v) -> assertTrue(PocketopSettings.IMPORT_RULE.valid("pocketop", k, v), k));
-    }
 }

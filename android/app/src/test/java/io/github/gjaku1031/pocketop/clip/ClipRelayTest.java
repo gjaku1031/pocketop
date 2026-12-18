@@ -15,7 +15,6 @@ class ClipRelayTest {
     static final class FakeOut implements ClipRelay.Out {
         final List<String> sent = new ArrayList<>();
         final List<String> logs = new ArrayList<>();
-        final List<String> copied = new ArrayList<>();
         /** 스트림 중인가 (PC 에 보낼 수 있나) */
         boolean streaming;
         /** 데스크탑 보내기가 실패한다 (너무 큰 글이 Binder 한도에 걸림 등, #371) */
@@ -35,7 +34,6 @@ class ClipRelayTest {
             if (to == ClipRelay.Side.PC && pcLater) pcPending.add(delivered);
             else delivered.run();
         }
-        @Override public void copied(String text, boolean secret) { copied.add(text + (secret ? " (비밀)" : "")); }
         @Override public void toPhone(String text, boolean secret) {
             sent.add("PHONE " + text + (secret ? " (비밀)" : ""));
             if (phoneLater) { phonePending.add(text); return; }
@@ -57,7 +55,7 @@ class ClipRelayTest {
         relay.phoneChanged("안녕 hello");
         assertEquals(List.of("DESKTOP 안녕 hello"), out.sent);
         out.streaming = true;
-        relay.sideUp(ClipRelay.Side.PC, null, false);   // 스트림 시작, 못 읽음: 마지막으로 본 것을 한 번
+        relay.sideUp(ClipRelay.Side.PC, null);   // 스트림 시작, 못 읽음: 마지막으로 본 것을 한 번
         assertEquals(List.of("DESKTOP 안녕 hello", "PC 안녕 hello"), out.sent);
     }
 
@@ -82,28 +80,21 @@ class ClipRelayTest {
         relay.phoneChanged("x");
         relay.phoneChanged("y");
         out.streaming = true;
-        relay.sideUp(ClipRelay.Side.PC, "y", false);
+        relay.sideUp(ClipRelay.Side.PC, "y");
         assertEquals(List.of("DESKTOP x", "DESKTOP y", "PC y"), out.sent);
     }
 
     @Test void 스트림_시작때_읽은_글이_새것이면_그것만_간다() {
         relay.phoneChanged("옛 글");
         out.streaming = true;
-        relay.sideUp(ClipRelay.Side.PC, "새 글", false);   // Pocketop 이 뒤에 있는 동안 바뀌었다
+        relay.sideUp(ClipRelay.Side.PC, "새 글");   // Pocketop 이 뒤에 있는 동안 바뀌었다
         assertEquals(List.of("DESKTOP 옛 글", "DESKTOP 새 글", "PC 새 글"), out.sent);
-    }
-
-    @Test void 스트림_시작때_읽은_글의_비밀_표시를_지킨다() {
-        relay.phoneChanged("옛 글");
-        relay.sideUp(ClipRelay.Side.PC, "암호", true);
-        relay.sideUp(ClipRelay.Side.PC, "새 글", false);
-        assertEquals(List.of("암호 (비밀)", "새 글"), out.copied);
     }
 
     @Test void 다시_붙으면_같은_글이라도_한번_보낸다() {
         out.streaming = true;
         relay.phoneChanged("z");
-        relay.sideUp(ClipRelay.Side.PC, "z", false);   // 새 스트림: PC 가 무엇을 갖는지 모른다
+        relay.sideUp(ClipRelay.Side.PC, "z");   // 새 스트림: PC 가 무엇을 갖는지 모른다
         assertEquals(List.of("DESKTOP z", "PC z", "PC z"), out.sent);
     }
 
@@ -207,7 +198,7 @@ class ClipRelayTest {
         out.pcLater = true;
         relay.phoneChanged("글");
         Runnable old = out.pcPending.remove(0);
-        relay.sideUp(ClipRelay.Side.PC, null, false);    // 스트림이 다시 붙었다: 폰 글을 다시 보낸다
+        relay.sideUp(ClipRelay.Side.PC, null);    // 스트림이 다시 붙었다: 폰 글을 다시 보낸다
         old.run();                                // 앞 스트림으로 보낸 것의 늦은 알림
         out.sent.clear();
         relay.phoneChanged("글");
@@ -292,26 +283,10 @@ class ClipRelayTest {
         }
     }
 
-    // ================= 클립보드 기록에 알리기와 비밀 표시 (#160) =================
-    @Test void 새_복사만_한_번씩_알린다() {
-        relay.phoneChanged("처음부터 있던 글");
-        assertEquals(List.of(), out.copied, "앱이 켜질 때 들어 있던 글은 새 복사가 아니다");
-        relay.phoneChanged("폰");
-        relay.fromDesktop("데스크탑");
-        relay.phoneChanged("데스크탑");
-        assertEquals(List.of("폰", "데스크탑"), out.copied);
-    }
-
+    // ================= 비밀 표시 =================
     @Test void 비밀이라는_표시를_폰까지_나른다() {
         relay.fromDesktop("암호", true);
         assertEquals("PHONE 암호 (비밀)", out.sent.get(0));
-        assertEquals(List.of("암호 (비밀)"), out.copied);
         assertTrue(out.logs.stream().noneMatch(l -> l.contains("암호")));
-    }
-
-    @Test void 검색창에서_고른_글은_세_곳에_모두_간다() {
-        out.streaming = true;
-        relay.fromPocketop("42");
-        assertEquals(List.of("DESKTOP 42", "PC 42", "PHONE 42"), out.sent.stream().sorted().toList());
     }
 }

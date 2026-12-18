@@ -1513,8 +1513,6 @@
     <string name="ext_adopted">이어받음: %1$s. 설정과 단축키를 옮기고 삭제함</string>
     <string name="market_replaced">%1$s에 합쳐짐. 업데이트하면 설정과 단축키를 옮기고 이 확장은 삭제</string>
     <string name="market_replaced_done">이제 %1$s 확장이 이 기능을 담당. 삭제 가능</string>
-    <string name="ext_search_opens">모니터에 검색창 표시. 떠 있는 동안 키 입력은 검색창으로</string>
-    <string name="ext_search_official_only">요청했지만 공식 확장만 허용. 이 확장으로는 모니터 검색창과 클립보드 기록이 켜지지 않음</string>
     <string name="ext_home_files">홈 폴더의 파일</string>
     <string name="ext_system_files">시스템 파일</string>
     <string name="ext_mode_own">새로 만듦</string>
@@ -1562,7 +1560,7 @@
     <string name="ext_fit_capability">이 기기에서 지원 안 함: %1$s</string>
     <string name="ext_fit_wireless">무선 디버깅 필요 (개발자 옵션에서 켜고 Pocketop과 페어링)</string>
     <string name="ext_fit_carried">Pocketop 내장 확장이라 따로 설치하지 않음</string>
-    <string name="ext_fit_official">공식 확장만 받을 수 있는 권한 요구: 터미널에서 Pocketop 기능 사용 또는 모니터 검색창</string>
+    <string name="ext_fit_official">공식 확장만 받을 수 있는 권한 요구: 터미널에서 Pocketop 기능 사용</string>
     <string name="ext_dep_missing">%1$s에 필요한 확장을 찾을 수 없습니다: %2$s (%3$s)</string>
     <string name="ext_dep_range">%1$s에는 %2$s의 %3$s 버전이 필요하지만 쓸 수 있는 버전은 %4$s입니다</string>
     <string name="ext_dep_cycle">확장들이 서로를 순환해서 필요로 함: %1$s</string>
@@ -1851,50 +1849,7 @@
     <string name="favourite_command_code">실패 (종료 코드 %1$d)</string>
     <string name="favourite_streaming_off">게임 스트리밍 꺼짐</string>
     <string name="favourite_pc_gone">페어링한 PC가 아님</string>
-    <!-- 모니터의 검색창과 단축키 짝 (#160) -->
-    <string name="feature_search">모니터 검색창</string>
-    <string name="feature_search_summary">모니터에서 앱·창·할 일 검색</string>
-    <string name="feature_search_about">키를 누르면 우분투와 게임 스트리밍 위에 검색창 표시. 앱, 열린 창, 할 일, 계산 검색. Pocketop 내장</string>
-    <string name="feature_search_needs">키보드</string>
-    <string name="feature_search_data">검색창 설정과 클립보드 기록</string>
-    <string name="search_hint">앱, 창, 할 일, 계산 찾기</string>
-    <string name="search_hint_clips">클립보드 기록에서 찾기</string>
-    <string name="search_keys">↑↓ 고르기 · Enter 열기 · Esc 닫기</string>
-    <string name="search_none">결과 없음</string>
-    <string name="search_no_clips">복사한 항목 없음</string>
-    <string name="search_clips">클립보드 기록</string>
-    <string name="search_clips_count">%1$d개</string>
-    <string name="search_clips_clear">클립보드 기록 모두 지우기</string>
-    <string name="search_clips_cleared">클립보드 기록 삭제됨</string>
-    <string name="search_clip_now">방금</string>
-    <string name="search_clip_minutes">%1$d분 전</string>
-    <string name="search_desktop">우분투 데스크톱 열기</string>
-    <string name="search_stream">스트리밍 열기: %1$s</string>
-    <string name="search_settings">Pocketop 설정 열기</string>
-    <string name="search_market">마켓 열기</string>
-    <string name="search_on_phone">폰에서</string>
-    <string name="search_calc_hint">Enter로 복사</string>
-    <string name="search_copied">복사됨</string>
-    <string name="search_use">모니터 검색창 쓰기</string>
-    <string name="search_use_sub">우분투와 게임 스트리밍 위에 표시</string>
-    <string name="search_key">여는 키</string>
-    <string name="search_key_sub">다시 누르면 닫힘</string>
-    <string name="search_key_other">다른 키 적기</string>
-    <string name="search_key_type">Ctrl·Alt·Shift·Meta와 키를 +로 연결. 예: Meta+Space</string>
-    <string name="search_key_hangul">이미 한/영 전환에 쓰는 키</string>
-    <string name="search_find">찾을 것</string>
-    <string name="search_find_apps">앱</string>
-    <string name="search_find_apps_sub">우분투에 설치된 앱</string>
-    <string name="search_find_windows">열린 창</string>
-    <string name="search_find_windows_sub">우분투에 열린 창, 최근 사용 순. 고르면 다른 가상 데스크톱에 있어도 앞으로</string>
-    <string name="search_window_gone">이미 닫힌 창</string>
-    <string name="search_window_failed">창을 앞으로 가져올 수 없음</string>
-    <string name="search_find_actions">할 일</string>
-    <string name="search_find_actions_sub">스트리밍 열기, 즐겨찾기, 설정 열기 등</string>
-    <string name="search_find_calc">계산</string>
-    <string name="search_find_calc_sub">12*3처럼 입력하고 Enter를 누르면 답 복사</string>
-    <string name="search_clips_use">클립보드 기록 모으기</string>
-    <string name="search_clips_use_sub">마지막 30개를 1시간까지 메모리에만 보관. 앱이 비밀번호로 표시한 것은 제외</string>
+    <!-- 앱 단축키 짝 -->
     <string name="setting_keys_none">없음</string>
     <string name="setting_keys_add">+ 키 추가</string>
     <string name="setting_keys_app">열 앱</string>
@@ -1902,16 +1857,8 @@
     <string name="setting_keys_remove">지우기</string>
     <string name="setting_keys_type">Ctrl·Alt·Shift·Meta와 키를 +로 연결. 예: Alt+2</string>
     <string name="setting_keys_taken">%1$s은(는) 이미 다른 앱의 키</string>
-    <string name="setting_keys_search">%1$s은(는) 모니터 검색창을 여는 키</string>
     <string name="setting_keys_browser">웹 브라우저</string>
     <string name="setting_keys_terminal">터미널</string>
     <string name="setting_keys_files">파일</string>
     <string name="setting_keys_settings">우분투 설정</string>
-    <!-- 이름에 없지만 이렇게 쳐도 찾는 낱말들. 화면에는 나오지 않는다 -->
-    <string name="search_words_clips">클립보드 기록 clipboard history</string>
-    <!-- writing: allow 금지 표현 (검색어: 예전 표기로 찾아도 나오게) -->
-    <string name="search_words_desktop">우분투 데스크톱 데스크탑 ubuntu desktop</string>
-    <string name="search_words_stream">스트리밍 게임 streaming game moonlight</string>
-    <string name="search_words_settings">설정 settings pocketop</string>
-    <string name="search_words_market">마켓 확장 market extensions</string>
 </resources>

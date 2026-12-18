@@ -252,7 +252,7 @@ public final class PhoneRecords {
     // ================= 깔 때 허락받은 것 =================
     /**
      * 깔려 있고, 게스트의 기록과 폰의 장부가 같은 출처와 같은 묶음을 말한다. 한쪽만 고친 것을 거른다.
-     * 공식 확장만 받는 것(MCP, 모니터 검색창)은 이것과 {@link #allowed} 를 함께 본다 (ADR-0048)
+     * 공식 확장만 받는 것(MCP)은 이것과 {@link #allowed} 를 함께 본다 (ADR-0048)
      */
     static boolean agree(Records.Entry now, Entry kept) {
         return now != null && kept != null && now.installed() && now.origin().equals(kept.origin) && now.digest() != null && now.digest().equals(kept.digest);

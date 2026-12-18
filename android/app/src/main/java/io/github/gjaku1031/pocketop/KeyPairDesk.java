@@ -45,12 +45,11 @@ final class KeyPairDesk {
     /** 바꾼 뒤의 값이 짝의 규칙에 맞지 않으면 저장하는 쪽이 버린다 */
     private void change(ExtensionSetting s, UnaryOperator<KeyPairs> to) { pocketop.changeSetting(s, v -> to.apply(KeyPairs.of((String) v)).text()); }
 
-    /** 쓸 수 없는 키면 창을 닫지 않고 칸에 알린다 ({@code MoonlightPage.type}). 이미 짝지은 키와 검색창의 키는 까닭을 알린다 */
+    /** 쓸 수 없는 키면 창을 닫지 않고 칸에 알린다 ({@code MoonlightPage.type}). 이미 짝지은 키는 까닭을 알린다 */
     private void key(String was, KeyPairs now, Consumer<String> done) {
         pocketop.moonPage.type(Texts.get(R.string.setting_keys_key), Texts.get(R.string.setting_keys_type), "Alt+2", Texts.get(R.string.page_ok), KeyPairs::key, key -> {
             if (key.equals(was)) return;
             if (now.find(key) != null) { act.toast(PhoneHeadline.Toast.WARN, Texts.get(R.string.setting_keys_taken, key)); return; }
-            if (((PocketopApp) act.getApplication()).searchBox() && key.equals(act.settings.searchKey())) { act.toast(PhoneHeadline.Toast.WARN, Texts.get(R.string.setting_keys_search, key)); return; }
             done.accept(key);
         }, e -> {
             e.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);

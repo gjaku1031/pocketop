@@ -44,7 +44,7 @@ up; down; up; held > /tmp/before   # KDE 는 두 번째 로그인에서 제 단�
 echo "(깔기 전에 쥔 키 $(wc -l < /tmp/before)개)"
 
 # ---------- 새 데스크탑에 깐다 ----------
-install_ $L; setup; clean "새로 깔면 ⌘⌥D 말고는 전역 단축키가 늘지 않고 KDE 의 것도 그대로다 (검색창의 키는 앱이 받는다)"
+install_ $L; setup; clean "새로 깔면 ⌘⌥D 말고는 전역 단축키가 늘지 않고 KDE 의 것도 그대로다"
 eq "⌘⌥D 는 독의 것" 1 "$(held | grep -c '^pocketop-dock.desktop ')"
 down; up; setup; clean "다시 로그인해도"
 l_remove; wipe; sleep 2

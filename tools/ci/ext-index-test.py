@@ -604,7 +604,6 @@ class 커뮤니티(Case):
             "모르는 항목": {"manifest": {**good["manifest"], "wat": 1}},
             "항목과 다름": {"manifest": {**good["manifest"], "version": "9.0.0"}},
             "permissions/mcp 는 공식": {"manifest": {**good["manifest"], "permissions": {"mcp": "terminal"}}},
-            "앱의 기능 search-box": {"manifest": {**good["manifest"], "settings": [{"id": "s", "type": "builtin", "builtin": "search-box"}]}},
             "alice.<이름>": {"id": "bob.note", "manifest": {**good["manifest"], "id": "bob.note"}},
             "목록 밖 확장의 저장소가 아님": {"repository": tool.HOME},
             "판 번호 꼴의 태그": {"tag": "nightly"},

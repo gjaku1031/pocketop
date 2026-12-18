@@ -54,7 +54,7 @@
 | [0058](0058-favourite-tiles-written-on-the-phone.md) | 즐겨찾기 타일: 쓰는 길은 폰의 화면 하나, 할 일은 앱이 알고 우분투의 일은 스크립트 하나 | 채택 |
 | [0059](0059-extension-assets-after-consent.md) | 확장이 따로 받는 파일: 허용한 뒤에 앱이 받고, 앱과 엔진이 저마다 견준다 | 채택 |
 | [0060](0060-extension-desktop-wallpaper-by-engine.md) | 확장이 거는 모니터 배경: 선언하면 엔진이 걸고, 걷을 때 앞의 것으로 | 채택 |
-| [0061](0061-search-box-app-feature-for-official.md) | 모니터 검색창: 앱에 든 기능이고 공식 확장만 켠다, 키는 앱이 가로채고 클립보드 기록은 메모리에만 | 채택 |
+| [0061](0061-search-box-app-feature-for-official.md) | 모니터 검색창: 앱에 든 기능이고 공식 확장만 켠다, 키는 앱이 가로채고 클립보드 기록은 메모리에만 | 대체됨 (0.5.6 에서 검색창을 뺐다) |
 | [0062](0062-widget-pack-and-desktop-cards.md) | 위젯 묶음은 깔 때 한 번 배치를 바꾸고, 바탕 위 위젯은 막대와 같은 길로 그린다 | 채택 |
 | [0063](0063-alert-targets.md) | 알림의 대상: 확장이 적고, 사람이 시킨 에이전트가 끈다 | 채택 |
 | [0064](0064-extensions-made-in-ubuntu.md) | 우분투의 Claude 가 만든 확장: 새 출처 `made`, id 는 `my.*`, 폴더는 한 번 떠서 그 사본만 본다 | 채택 |

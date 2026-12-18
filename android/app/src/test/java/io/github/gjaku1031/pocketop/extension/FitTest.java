@@ -5,8 +5,6 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 
 import org.junit.jupiter.api.Test;
 
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -19,14 +17,12 @@ class FitTest {
         List<String> abis = List.of("arm64-v8a", "armeabi-v7a");
         Fit.Ubuntu ubuntu = Fit.Ubuntu.DESKTOP;
         Set<String> capabilities = Set.of(), builtins = Set.of();
-        boolean debug;
 
         @Override public String appVersion() { return version; }
         @Override public List<String> abis() { return abis; }
         @Override public Fit.Ubuntu ubuntu() { return ubuntu; }
         @Override public boolean has(String capability) { return capabilities.contains(capability); }
         @Override public Set<String> builtins() { return builtins; }
-        @Override public boolean debug() { return debug; }
     }
 
     private final Phone phone = new Phone();
@@ -79,7 +75,7 @@ class FitTest {
     }
 
     @Test void 터미널의_MCP_는_공식_확장만_청한다() {
-        String why = "공식 확장만 받을 수 있는 권한 요구: 터미널에서 Pocketop 기능 사용 또는 모니터 검색창";
+        String why = "공식 확장만 받을 수 있는 권한 요구: 터미널에서 Pocketop 기능 사용";
         assertNull(rest(Examples.set(Examples.one("ssh"), "/permissions/mcp", "terminal"), FakeExtensionPort.OFFICIAL));
         assertNull(rest(Examples.set(Examples.one("ssh"), "/permissions/mcp", "terminal"), Origin.FILE), "디버그로는 깔리지만 MCP 는 안 된다 (AgainTest)");
         assertEquals(why, rest(Examples.set(Examples.one("widgets"), "/permissions/mcp", "terminal"), community("example")));
@@ -118,11 +114,4 @@ class FitTest {
     }
 
     @Test void 따로_받을_파일이_있는_확장도_된다() { assertNull(rest(Examples.one("wallpaper"), FakeExtensionPort.OFFICIAL)); }
-
-    @Test void 검색창은_공식_확장만_켠다() {
-        phone.builtins = Set.of("search-box");
-        Map<String, Object> m = Examples.searchBox();
-        assertEquals("공식 확장만 받을 수 있는 권한 요구: 터미널에서 Pocketop 기능 사용 또는 모니터 검색창", rest(m, community("example")));
-        assertNull(rest(m, Origin.FILE), "깔리기는 한다. 켜지는지는 AppFeatures.opens 가 본다");
-    }
 }

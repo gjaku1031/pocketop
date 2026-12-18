@@ -18,8 +18,7 @@ public final class AndroidDeclaredPort implements Declared.Port {
 
     public static Declared declared(Context app) { return new Declared(new AndroidDeclaredPort(app)); }
 
-    @Override public Map<String, Records.Entry> records() { return phone().with(Records.read(new File(LinuxRuntime.hostHome()))); }
-    @Override public PhoneRecords phone() { return new PhoneRecords(new File(app.getFilesDir(), PhoneRecords.DIR)); }
+    @Override public Map<String, Records.Entry> records() { return new PhoneRecords(new File(app.getFilesDir(), PhoneRecords.DIR)).with(Records.read(new File(LinuxRuntime.hostHome()))); }
     /** 우분투 데스크탑이 깔려 있다: 테마가 데스크탑도 바꾼다 */
     public static boolean desktop() { return AndroidExtensionPort.ubuntu() == Fit.Ubuntu.DESKTOP; }
 

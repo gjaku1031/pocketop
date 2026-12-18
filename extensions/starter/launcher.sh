@@ -1,5 +1,5 @@
 #!/bin/bash
-# 스타터의 앱 단축키 (bin/starter 가 부른다). 검색창은 앱이 그린다 (manifest 의 search-box).
+# 스타터의 앱 단축키 (bin/starter 가 부른다).
 # usage: launcher.sh open <앱>  앱을 연다. 떠 있으면 앞으로, 앞에 있으면 내린다. 띄운 창이 뜨기 전의 누름은 버린다. 앱은 실행 항목의 id 나 browser·terminal·files·settings
 #        launcher.sh keys       설정의 짝대로 단축키를 맞춘다 (설정의 apply, 데스크탑이 뜰 때)
 #        launcher.sh entries    실행 항목만 쓴다 (install)
