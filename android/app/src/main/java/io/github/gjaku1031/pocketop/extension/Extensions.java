@@ -604,7 +604,7 @@ public final class Extensions {
         if (adopting.isEmpty()) return;
         List<String> ids = adoptedIds();
         presets.handOver(ids, root.candidate.id());
-        gone(ids, List.of());
+        gone(ids);
         Log.i(TAG, root.candidate.id() + " 가 이어받음: " + ids);
     }
 
