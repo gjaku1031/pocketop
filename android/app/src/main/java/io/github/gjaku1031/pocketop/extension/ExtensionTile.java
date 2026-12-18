@@ -32,18 +32,15 @@ public record ExtensionTile(String ext, String from, String id, String glyph, St
     /** 폰에만 있는 확장의 것으로. 그림은 게스트의 설치 폴더에서 읽으므로 기본 아이콘을 쓴다 */
     ExtensionTile onPhone() { return new ExtensionTile(ext, from, id, glyph, null, label, sub, press, desktop, true); }
 
-    /** 깔린 확장이 홈에 붙일 타일 모두. 앱에 든 기능을 켜는 것은 뺀다: 그 기능의 타일은 앱의 것 하나다. 글은 기기 언어로 옮기므로 언어가 바뀌면 다시 부른다 */
+    /** 깔린 확장이 홈에 붙일 타일 모두. 글은 기기 언어로 옮기므로 언어가 바뀌면 다시 부른다 */
     public static List<ExtensionTile> all(Declared declared) {
         List<ExtensionTile> out = new ArrayList<>();
-        for (Declared.Item i : declared.now()) for (ExtensionTile t : of(i.manifest(), i.name(), i.entry().dir())) if (t.press.how() != ExtensionPress.How.BUILTIN) out.add(i.entry().onPhone() ? t.onPhone() : t);
+        for (Declared.Item i : declared.now()) for (ExtensionTile t : of(i.manifest(), i.name(), i.entry().dir())) out.add(i.entry().onPhone() ? t.onPhone() : t);
         return List.copyOf(out);
     }
 
     /** 홈에서의 이름: 자리({@code HomeSlots})에 이것으로 남는다 */
     public String home() { return ext + "/" + id; }
-
-    /** 우분투가 있어야 움직인다 (규격 3.2). 앱에 든 기능은 확장이 바라는 단계가 아니면 우분투 없이도 된다 */
-    public boolean ubuntu() { return desktop || press.how() != ExtensionPress.How.BUILTIN; }
 
     /**
      * @param from 다듬은 확장의 이름
@@ -71,8 +68,8 @@ public record ExtensionTile(String ext, String from, String id, String glyph, St
 
     /** 움직일 수 없는 까닭, 움직이면 null */
     public String resting(boolean hasUbuntu, boolean hasDesktop) {
-        if (ubuntu() && !hasUbuntu) return Texts.get(R.string.ext_fit_ubuntu);
-        if (ubuntu() && phone) return Texts.get(R.string.home_extension_unmoved);
+        if (!hasUbuntu) return Texts.get(R.string.ext_fit_ubuntu);
+        if (phone) return Texts.get(R.string.home_extension_unmoved);
         return desktop && !hasDesktop ? Texts.get(R.string.ext_fit_desktop) : null;
     }
 }

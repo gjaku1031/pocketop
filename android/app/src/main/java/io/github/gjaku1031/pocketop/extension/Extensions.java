@@ -99,10 +99,6 @@ public final class Extensions {
         List<String> open(Collection<String> ids);
         /** 저절로 도는 프로그램이 거듭 죽어 멈춘 '고장' 인가 ({@link Services#broken}) */
         boolean broken(String id);
-        /** 앱에 실려 나오는 그 기능의 확장이 깔려 있나 ({@link AppFeatures#installed}) */
-        boolean carried(AppFeatures.Feature f);
-        /** 그 기능이 폰에 둔 데이터를 지운다 ({@link AppFeatures#usersErased}) */
-        void erase(AppFeatures.Feature f);
         /** 그 확장들을 지웠다: 그 타일에 사람이 둔 아이콘 이미지를 지운다 (사용자 12-15) */
         void removed(List<String> ids);
         /** 위젯 묶음과 배경의 차례가 바꾸는 폰 화면의 것 */
@@ -123,7 +119,7 @@ public final class Extensions {
      * @param dependents 이것이 꼭 있어야 해서 함께 지워야 하는 확장
      * @param orphans    의존으로 따라왔고 이제 아무도 기대지 않아 함께 지워질 확장
      * @param changed    설치 뒤에 바뀐, 되돌릴지 물어야 하는 파일
-     * @param data       '같이 지우기' 를 고르면 지워질 자리와, 앱 기능의 데이터
+     * @param data       '같이 지우기' 를 고르면 지워질 자리
      * @param open       사람이 연 프로그램이 돌고 있어 그것이 닫힐 확장
      */
     public record Removal(String id, List<String> dependents, List<String> orphans, List<String> changed, List<String> data, List<String> open) {
@@ -536,8 +532,6 @@ public final class Extensions {
         // Claude 가 chmod 를 빠뜨린 채 깔리면 사람이 허용한 뒤에야 눌러도 안 되는 타일로 드러난다
         if (got.origin() == Origin.MADE) problems.addAll(bundle.notExecutable());
         if (!problems.isEmpty()) throw new BadManifestException(problems);
-        // 여기로 깔면 '깔림' 이 앱 설정과 게스트에 두 벌이 된다 (ADR-0054). 다른 확장의 의존으로 와도 마찬가지다
-        if (AppFeatures.carried(m, got.origin()) != null) throw new Misfit(ShownText.of(R.string.ext_fit_carried));
         misfit = Fit.rest(m, got.origin(), device);
         if (misfit != null) throw new Misfit(misfit);
         return new Ready(new Dependencies.Candidate(m, got.origin()), bundle, got.digest());
@@ -824,7 +818,6 @@ public final class Extensions {
 
     private Removal plan(String id) throws IOException, InterruptedException {
         Removal plan = onlyOnPhone(id) ? phonePlan(id) : enginePlan(id);
-        for (AppFeatures.Feature f : unused(plan.all())) plan.data.add(f.data());
         plan.open.addAll(port.open(plan.all()));
         return plan;
     }
@@ -848,22 +841,6 @@ public final class Extensions {
         if (a.end() != GuestEngine.End.DONE) throw new ShownFailure(why(a));
         JSONObject r = a.result();
         return new Removal(id, EngineText.strings(r, "dependents"), EngineText.strings(r, "orphans"), EngineText.strings(r, "changed"), new ArrayList<>(EngineText.strings(r, "data")), new ArrayList<>());
-    }
-
-    /** 이것들을 지우면 아무도 쓰지 않게 되는 앱 기능. 남는 확장의 manifest 를 읽지 못하면 쓰는 것으로 친다 (규격 5.3: 확실하지 않으면 지우지 않는다) */
-    private List<AppFeatures.Feature> unused(Collection<String> removing) {
-        Set<String> gone = new HashSet<>(), kept = new HashSet<>();
-        for (Records.Entry e : installed().values()) {
-            boolean goes = removing.contains(e.id());
-            try {
-                (goes ? gone : kept).addAll(Fit.builtins(manifest(e)));
-            } catch (IOException bad) {
-                Log.w(TAG, e.id() + " 이 쓰는 앱 기능을 알 수 없음", bad);
-                if (!goes) return List.of();
-            }
-        }
-        gone.removeAll(kept);
-        return gone.stream().map(AppFeatures.Feature::of).filter(f -> f != null && !port.carried(f)).collect(Collectors.toList());
     }
 
     /**
@@ -931,9 +908,8 @@ public final class Extensions {
     /** 물을 것을 다 물었다: 여기서만 지운다. name 은 지우면 읽을 곳이 없어 미리 받는다 */
     private Result uninstall(Removal plan, String name, boolean dependents, boolean purge, boolean keepChanged) throws IOException, InterruptedException {
         String id = plan.id;
-        List<AppFeatures.Feature> unused = purge ? unused(plan.all()) : List.of();
         if (onlyOnPhone(id)) return around(plan.all(), () -> {
-            gone(plan.all(), unused);
+            gone(plan.all());
             List<String> lines = new ArrayList<>(before);
             if (plan.all().size() > 1) lines.add(Texts.get(R.string.ext_with_removed, String.join(", ", plan.all().subList(1, plan.all().size()))));
             return new Result(true, Texts.get(work.done, name), lines);
@@ -947,10 +923,10 @@ public final class Extensions {
                 Result r = failed(a, id);
                 // 엔진이 도중에 꺼졌으면 recover 가 마저 지웠다
                 if (a.end() != GuestEngine.End.LOST || Records.read(port.guestHome()).containsKey(id)) return r;
-                gone(plan.all(), unused);
+                gone(plan.all());
                 return new Result(true, Texts.get(work.done, name), r.lines);
             }
-            gone(plan.all(), unused);
+            gone(plan.all());
             List<String> lines = new ArrayList<>(before);
             String with = EngineText.with(a.result());
             if (!with.isEmpty()) lines.add(Texts.get(R.string.ext_with_removed, with));
@@ -959,10 +935,9 @@ public final class Extensions {
         });
     }
 
-    /** 지웠다: 폰의 장부에서 빼고, 같이 지우기로 한 앱 기능의 데이터와 그 확장들의 타일에 둔 아이콘 이미지를 지운다 */
-    private void gone(List<String> all, List<AppFeatures.Feature> unused) throws IOException {
+    /** 지웠다: 폰의 장부에서 빼고, 그 확장들의 타일에 둔 아이콘 이미지를 지운다 */
+    private void gone(List<String> all) throws IOException {
         phone.drop(all);
-        unused.forEach(port::erase);
         port.removed(all);
     }
 

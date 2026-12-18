@@ -47,17 +47,17 @@ class ExtensionPicksTest {
     @Test void 처음에는_스타터_없이_큰_것만_빼고_골라져_있다() throws Exception {
         Market m = market();
         assertEquals(List.of("starter-mac", "starter-windows"), ids(ExtensionPicks.starters(m)));
-        assertEquals(List.of("game-streaming", "ssh", "office"), ids(ExtensionPicks.others(m)), "권하지 않는 것은 나오지 않는다");
-        assertEquals(List.of("game-streaming", "ssh"), ids(picks.chosen(m)));
+        assertEquals(List.of("ssh", "office"), ids(ExtensionPicks.others(m)), "권하지 않는 것은 나오지 않는다");
+        assertEquals(List.of("ssh"), ids(picks.chosen(m)));
     }
 
     @Test void 스타터는_하나만_골라지고_먼저_깔린다() throws Exception {
         Market m = market();
         picks.press(item(m, "starter-mac"));
         picks.press(item(m, "starter-windows"));
-        assertEquals(List.of("starter-windows", "game-streaming", "ssh"), ids(picks.chosen(m)));
+        assertEquals(List.of("starter-windows", "ssh"), ids(picks.chosen(m)));
         picks.press(item(m, "starter-windows"));
-        assertEquals(List.of("game-streaming", "ssh"), ids(picks.chosen(m)));
+        assertEquals(List.of("ssh"), ids(picks.chosen(m)));
         picks.press(item(m, "starter-mac"));
         picks.noStarter();
         assertFalse(picks.on(item(m, "starter-mac")));
@@ -67,7 +67,7 @@ class ExtensionPicksTest {
         Market m = market();
         picks.press(item(m, "ssh"));
         picks.press(item(m, "office"));
-        assertEquals(List.of("game-streaming", "office"), ids(picks.chosen(m)));
+        assertEquals(List.of("office"), ids(picks.chosen(m)));
         picks.press(item(m, "ssh"));
         assertTrue(picks.on(item(m, "ssh")));
     }
@@ -78,9 +78,8 @@ class ExtensionPicksTest {
         desk.put("platforms", new java.util.ArrayList<>(List.of("x86_64")));
         add(desk, "checked");
         port.installed(FakeExtensionPort.manifest("ssh", "1.0.0"), "official");
-        port.carried = true;
         Market m = market();
-        assertEquals(List.of("game-streaming", "ssh", "office", "wall"), ids(ExtensionPicks.others(m)), "까닭과 함께 보이기는 한다");
+        assertEquals(List.of("ssh", "office", "wall"), ids(ExtensionPicks.others(m)), "까닭과 함께 보이기는 한다");
         assertEquals(List.of(), ids(picks.chosen(m)));
     }
 }

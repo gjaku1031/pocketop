@@ -76,7 +76,6 @@ public class PocketopApp extends Application {
                 io.github.gjaku1031.pocketop.notice.AndroidNotices.of(PocketopApp.this).skip.set(false);
                 DebugFiles.clear(PocketopApp.this);
             }
-            @Override public void gameStreaming() { Session s = Session.ifMade(); if (s != null) s.gameStreamingChanged(); }
             @Override public void crashReports() { io.github.gjaku1031.pocketop.report.AndroidCrash.of(PocketopApp.this).changed(); }
             @Override public void updateChannel() { io.github.gjaku1031.pocketop.update.Updater.get(PocketopApp.this).channelChanged(); }
             @Override public void shellInput() { io.github.gjaku1031.pocketop.shellinput.ShellInput.of(PocketopApp.this).switched(); }
@@ -145,41 +144,16 @@ public class PocketopApp extends Application {
 
     /** 마켓에서 시킨 일 (#38). 아무 스레드에서 */
     synchronized io.github.gjaku1031.pocketop.extension.MarketDesk market() {
-        if (market == null) market = new io.github.gjaku1031.pocketop.extension.MarketDesk(() -> io.github.gjaku1031.pocketop.catalog.Catalogs.catalog(this), extensions(), features,
+        if (market == null) market = new io.github.gjaku1031.pocketop.extension.MarketDesk(() -> io.github.gjaku1031.pocketop.catalog.Catalogs.catalog(this), extensions(),
                 java.util.concurrent.Executors.newSingleThreadExecutor(r -> new Thread(r, "pocketop-market-list")),
-                java.util.concurrent.Executors.newSingleThreadExecutor(r -> new Thread(r, "pocketop-market")), new android.os.Handler(android.os.Looper.getMainLooper())::post, System::currentTimeMillis);
+                java.util.concurrent.Executors.newSingleThreadExecutor(r -> new Thread(r, "pocketop-market")), System::currentTimeMillis);
         return market;
     }
 
-    /** 앱에 든 기능의 스위치 (#41). 값은 설정에 있어 쥘 것이 없다 */
-    private final io.github.gjaku1031.pocketop.extension.AppFeatures features = new io.github.gjaku1031.pocketop.extension.AppFeatures(new io.github.gjaku1031.pocketop.extension.AppFeatures.Port() {
-        // 깔림을 앱의 설정이 쥐는 기능은 게임 스트리밍 하나다 (Feature.carried)
-        private io.github.gjaku1031.pocketop.settings.PocketopSettings settings;
-        private synchronized io.github.gjaku1031.pocketop.settings.PocketopSettings settings() {
-            if (settings == null) settings = new io.github.gjaku1031.pocketop.settings.PocketopSettings(PocketopApp.this);
-            return settings;
-        }
-        @Override public boolean switched(io.github.gjaku1031.pocketop.extension.AppFeatures.Feature f) { return f == io.github.gjaku1031.pocketop.extension.AppFeatures.Feature.GAME_STREAMING && settings().gameStreaming(); }
-        @Override public void turn(io.github.gjaku1031.pocketop.extension.AppFeatures.Feature f, boolean on) {
-            if (!f.carried()) return;
-            settings().setGameStreaming(on);
-            settingEffects().changed(io.github.gjaku1031.pocketop.settings.PocketopSettings.GAME_STREAMING);
-        }
-        @Override public java.util.List<String> users(io.github.gjaku1031.pocketop.extension.AppFeatures.Feature f) { return io.github.gjaku1031.pocketop.extension.AppFeatures.users(declared(), f); }
-        @Override public void erase(io.github.gjaku1031.pocketop.extension.AppFeatures.Feature f) {
-            if (f == io.github.gjaku1031.pocketop.extension.AppFeatures.Feature.GAME_STREAMING) Session.get(PocketopApp.this).moonlight().erase();
-        }
-    });
-
-    /** 아무 스레드에서 */
-    public io.github.gjaku1031.pocketop.extension.AppFeatures features() { return features; }
-
-    /** 깔린 확장이 달라졌다: 앱 기능이 켜지거나 꺼졌을 수 있고 (#41), 새로 붙은 타일의 홈 자리를 저장한다 (#40) */
+    /** 깔린 확장이 달라졌다: 새로 붙은 타일의 홈 자리를 저장한다 (#40) */
     private void extensionsChanged() {
         io.github.gjaku1031.pocketop.settings.PocketopSettings settings = new io.github.gjaku1031.pocketop.settings.PocketopSettings(this);
-        if (features.on(io.github.gjaku1031.pocketop.extension.AppFeatures.Feature.GAME_STREAMING)) settings.placeStreamingTile();
         ExtensionHome.placed(settings::tiles, io.github.gjaku1031.pocketop.extension.ExtensionTile.all(declared())).forEach(settings::setTiles);
-        settingEffects().changed(io.github.gjaku1031.pocketop.settings.PocketopSettings.GAME_STREAMING);
         settingEffects().changed(io.github.gjaku1031.pocketop.settings.PocketopSettings.HOME_TILES);
     }
 

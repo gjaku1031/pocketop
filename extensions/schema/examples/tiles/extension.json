@@ -87,17 +87,6 @@
           ]
         }
       }
-    },
-    {
-      "id": "stream",
-      "icon": "nf:f11b",
-      "label": {
-        "en": "Streaming",
-        "ko": "스트리밍"
-      },
-      "action": {
-        "builtin": "game-streaming"
-      }
     }
   ],
   "settings": [
@@ -123,12 +112,6 @@
         "ko": "앱 단축키"
       },
       "default": "Alt+N=org.kde.kate\nF9=terminal"
-    },
-    {
-      "id": "stream",
-      "type": "builtin",
-      "group": "connection",
-      "builtin": "game-streaming"
     }
   ],
   "install": "install.sh",

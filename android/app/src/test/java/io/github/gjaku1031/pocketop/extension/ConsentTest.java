@@ -104,11 +104,10 @@ class ConsentTest {
                 got.get("누르거나 설정을 바꾸면 실행되는 명령"));
     }
 
-    @Test void 모니터_앱과_앱_기능과_저장소_밖_패키지() {
+    @Test void 모니터_앱과_저장소_밖_패키지() {
         Map<String, List<String>> got = lines(Examples.one("tiles"));
         assertEquals(List.of("타일 note: hello-note add", "타일 top: htop", "타일 term: foot --fullscreen", "타일 term (데스크톱이 떠 있을 때): foot"),
                 got.get("누르거나 설정을 바꾸면 실행되는 명령"));
-        assertEquals(List.of("game-streaming"), got.get("켜는 앱 기능"));
         assertEquals(List.of("ghostty"), got.get("스크립트가 설치하는 패키지 (우분투 저장소 밖)"));
     }
 

@@ -2,8 +2,6 @@ package io.github.gjaku1031.pocketop;
 
 import io.github.gjaku1031.pocketop.camera.CameraChoice;
 import io.github.gjaku1031.pocketop.camera.CameraList;
-import io.github.gjaku1031.pocketop.extension.AppFeatures;
-import io.github.gjaku1031.pocketop.extension.ExtensionPress;
 import io.github.gjaku1031.pocketop.extension.ExtensionTile;
 import io.github.gjaku1031.pocketop.favourite.Favourite;
 import io.github.gjaku1031.pocketop.media.MediaInUse;
@@ -197,7 +195,6 @@ final class PhoneScreenTiles {
                 return s.desktopUsable() ? null : Texts.get(R.string.favourite_desktop_missing);
             case COMMAND: return s.headline.guest.unusable() ? Texts.get(R.string.favourite_no_ubuntu) : null;
             case PC:
-                if (s.mine.pcs() == null) return Texts.get(R.string.favourite_streaming_off);
                 return s.mine.pcs().contains(f.value()) ? null : Texts.get(R.string.favourite_pc_gone);
             default: return null;
         }
@@ -228,12 +225,12 @@ final class PhoneScreenTiles {
         return out;
     }
 
-    /** 확장이 붙인 타일 (#40, 규격 3.5). 앱에 든 기능의 타일은 앱의 것이라 확장 표시가 없다. 게임 스트리밍은 앱의 타일이 따로 있다 ({@link ExtensionTile#all}) */
+    /** 확장이 붙인 타일 (#40, 규격 3.5). 모두 게스트에서 돈다 */
     private static TileGrid.Tile extensionTile(ExtensionTile e, PhoneScreenState s) {
         TileGrid.Tile t = new TileGrid.Tile(e.home(), e.glyph() == null ? I_EXTENSION : e.glyph(), e.label());
         t.source = e;
         t.sub = e.sub();
-        t.guest = e.press().how() != ExtensionPress.How.BUILTIN;
+        t.guest = true;
         t.picture = e.picture();
         String resting = e.resting(!s.headline.guest.unusable(), s.desktopUsable());
         if (resting != null) {
@@ -344,25 +341,12 @@ final class PhoneScreenTiles {
         static Action pick(String key, String value) { return new Action(Kind.PICK, null, null, key, value); }
     }
 
-    /** 확장의 타일이나 위젯을 누르면 할 일. 앱에 든 기능은 그 기능의 타일과 같다 */
-    static Action press(ExtensionPress p) {
-        if (p.how() != ExtensionPress.How.BUILTIN) return Action.of(Action.Kind.EXTENSION);
-        Page to = page(p.builtin());
-        return to == null ? Action.NONE : to == Page.MOONLIGHT ? Action.open(MonitorApp.MOONLIGHT, to) : Action.page(to);
-    }
-
-    /** 앱에 든 기능의 화면 (규격 3.5·3.8 의 builtin). 없는 기능이면 null */
-    static Page page(String builtin) {
-        AppFeatures.Feature f = AppFeatures.Feature.of(builtin);
-        return f == null ? null : Page.MOONLIGHT;
-    }
+    /** 확장의 타일이나 위젯을 누르면 할 일: 모두 게스트의 명령이다 ({@link ExtensionPresses}) */
+    static final Action EXTENSION = Action.of(Action.Kind.EXTENSION);
 
     /** 그 타일을 누르면 할 일 */
     Action press(TileGrid.Tile t) {
-        if (t.source instanceof ExtensionTile e) {
-            if (t.dim) return Action.NONE;   // 까닭은 부제에 있다
-            return press(e.press());
-        }
+        if (t.source instanceof ExtensionTile) return t.dim ? Action.NONE : EXTENSION;   // 쉬는 까닭은 부제에 있다
         if (t.source instanceof Favourite) return new Action(Action.Kind.FAVOURITE, null, null, t.id, null);
         switch (t.id) {
             case "phoneterm": return Action.of(Action.Kind.PHONE_TERMINAL);

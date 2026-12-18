@@ -681,11 +681,11 @@ def selftest():
         examples[path.parent.name] = m
         if reference and not reference.is_valid(m):
             fail(f"예제 {path.parent.name}: jsonschema 는 틀리다고 함 ({[e.message for e in reference.iter_errors(m)][:3]})")
-    wanted = {"tiles", "widgets", "ssh", "starter-mac", "game-streaming", "wallpaper"}
+    wanted = {"tiles", "widgets", "ssh", "starter-mac", "wallpaper"}
     if set(examples) != wanted:
         fail(f"예제가 다름: {sorted(set(examples) ^ wanted)}")
 
-    # 예제가 규격의 갈래를 다 지나가는지: 동작 넷, 위젯 모양 다섯, 파일 방식 셋, 설정 종류 여덟, 우분투 단계 셋
+    # 예제가 규격의 갈래를 다 지나가는지: 동작 셋, 위젯 모양 일곱, 파일 방식 셋, 설정 종류 일곱, 우분투 단계 셋
     seen = {"action": set(), "shape": set(), "mode": set(), "setting": set(), "source": set(), "ubuntu": set()}
     for m in examples.values():
         seen["ubuntu"].add(m["needs"]["ubuntu"])
@@ -695,8 +695,8 @@ def selftest():
         seen["source"] |= {next(iter(w["source"])) for w in m.get("widgets", [])}
         seen["mode"] |= {f.get("mode", "own") for f in m["permissions"].get("files", [])}
         seen["setting"] |= {s["type"] for s in m.get("settings", [])}
-    want = {"action": {"guest", "terminal", "monitor", "builtin"}, "shape": {"text", "bar", "icon", "graph", "chip", "bars", "list"},
-            "mode": {"own", "block", "restore"}, "setting": {"toggle", "choice", "number", "text", "image", "keys", "action", "builtin"},
+    want = {"action": {"guest", "terminal", "monitor"}, "shape": {"text", "bar", "icon", "graph", "chip", "bars", "list"},
+            "mode": {"own", "block", "restore"}, "setting": {"toggle", "choice", "number", "text", "image", "keys", "action"},
             "source": {"cmd", "builtin"}, "ubuntu": {"none", "base", "desktop"}}
     for k in want:
         if not want[k] <= seen[k]:

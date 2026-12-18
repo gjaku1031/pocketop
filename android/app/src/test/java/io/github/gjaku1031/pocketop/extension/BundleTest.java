@@ -150,7 +150,6 @@ class BundleTest {
         File[] examples = new File("../../extensions/examples").listFiles(File::isDirectory);
         assertTrue(examples != null && examples.length > 0);
         FitTest.Phone phone = new FitTest.Phone();
-        phone.builtins = AppFeatures.Feature.ids();
         phone.ubuntu = Fit.Ubuntu.BASE;
         for (File example : examples) {
             phone.version = example.getName().equals("sky") ? "0.5.0" : "0.3.0";

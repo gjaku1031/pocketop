@@ -13,8 +13,6 @@ import java.util.function.Consumer;
 public final class MoonlightCommands {
     /** 문라이트 스트림. 운영은 Session 의 MoonlightStream (메인 스레드) */
     public interface Port {
-        /** 게임 스트리밍이 켜졌나 (#41). 꺼져 있으면 명령은 켜는 법만 답한다 */
-        boolean on();
         /** 상태 한 줄 (붙음·끊김·페어링 중, 고른 PC) */
         String status();
         /** 화질 설정: 키 → {지금 값(없으면 ""), 설명·넣을 수 있는 값} */
@@ -40,7 +38,7 @@ public final class MoonlightCommands {
     private MoonlightCommands() { }
 
     public static void add(Commands all, Port port) {
-        Consumer<Command> cs = c -> all.add(c.check(call -> port.on() ? null : Texts.get(R.string.moon_cmd_off)));
+        Consumer<Command> cs = all::add;
         cs.accept(Command.of("moonlight_status", Texts.get(R.string.moon_cmd_status_title))
                 .desc(Texts.get(R.string.moon_cmd_status_desc))
                 .readOnly()

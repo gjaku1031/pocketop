@@ -33,8 +33,6 @@ final class MonitorApps {
         void leave();
         /** 이 앱 몫의 키 갈래({@link KeyRoute.Kind#GUI}·{@code STREAM}·{@code STREAM_HANGUL}). 제 갈래가 아니면 false */
         boolean key(KeyRoute.Kind kind, Key k);
-        /** 이 앱으로 갈 수 있다. 꺼진 앱 기능이면 아니다 ({@code extension.AppFeatures}) */
-        default boolean usable() { return true; }
         /** 켜져 있어 전환({@link #switchNext})이 갈 수 있다. 데스크탑에는 묻지 않는다: 늘 갈 수 있다 */
         boolean switchable();
         /** 진짜 뗌이 오지 않을 때 이 앱에 눌러 둔 것을 뗀다 ({@link MonitorApps#releaseInput}). 앞이 아니어도 부른다 */
@@ -125,7 +123,6 @@ final class MonitorApps {
      * 데스크탑을 끈 뒤('데스크탑 꺼짐' 안내)에 데스크탑을 고르면 다시 띄운다. 뜨지 않거나 잇달아 죽어 멈춘 데스크탑도 그렇다 (#114). 백업·다시 설치 동안은 그대로 둔다 (끝나면 그쪽이 다시 띄운다)
      */
     void open(MonitorApp to) {
-        if (!usable(to)) { Log.i(TAG, "꺼진 모니터 앱 " + to.id + ": 열지 않음"); return; }
         enter(to);
         if (to == MonitorApp.DESKTOP && hold != null && hold == MonitorNotice.QUIT) setHold(null, null);
         else if (to == MonitorApp.DESKTOP && desktop != null && desktopFailed()) {
@@ -194,14 +191,6 @@ final class MonitorApps {
         changed();
         if (screen != null) screen.afterSwitch();
     }
-
-    private boolean usable(MonitorApp a) {
-        Adapter to = adapters.get(a);
-        return to == null || to.usable();
-    }
-
-    /** 앱 기능을 껐다: 그 앱이 앞이면 데스크탑으로 */
-    void turnedOff() { if (!usable(app)) open(MonitorApp.DESKTOP); }
 
     /** 데스크탑이 앞이 아니면 데스크탑으로 (게스트가 주소를 열었다, {@code BrowserOpen.Port}) */
     void showDesktop() { if (app != MonitorApp.DESKTOP) open(MonitorApp.DESKTOP); }

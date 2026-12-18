@@ -75,7 +75,7 @@ tools/debug/gui.sh ext 'remove alice.tea'
 |---|---|
 | [`water`](examples/water) | 타일이 값을 바꾸고 위젯이 막대로 보인다. 위젯의 JSON 출력, 상태 폴더, 대상을 적은 알림 |
 | [`hello`](examples/hello) | apt 패키지, 선언한 파일, 설치 스크립트, 켜질 때 도는 명령, 폰 터미널을 여는 타일, 데스크탑 막대에서 아이콘이 도는 위젯 |
-| [`notes`](examples/notes) | 타일의 네 동작(화면 없이, 폰 터미널, 모니터, 앱에 든 기능)과 설정 항목. 설정값 읽기, `apply` |
+| [`notes`](examples/notes) | 타일의 세 동작(화면 없이, 폰 터미널, 모니터)과 설정 항목. 설정값 읽기, `apply` |
 | [`ssh`](examples/ssh) | 사람에게 묻기: 폰에서 비밀값 받기, 공유 시트, 남겨야 하는 데이터 |
 | [`sky`](examples/sky) | 그림만 든 확장: 폰 화면과 모니터의 배경을 함께, 또는 모니터만 따로 고른다. 스크립트가 없고 우분투 없이도 된다 (그때는 폰 화면만) |
 

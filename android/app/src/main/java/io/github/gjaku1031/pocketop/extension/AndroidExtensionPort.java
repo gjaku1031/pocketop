@@ -3,14 +3,11 @@ package io.github.gjaku1031.pocketop.extension;
 import android.content.Context;
 import android.graphics.BitmapFactory;
 import android.os.Build;
-import android.os.Handler;
-import android.os.Looper;
 import android.os.PowerManager;
 import android.os.StatFs;
 import android.util.Log;
 
 import io.github.gjaku1031.pocketop.BuildConfig;
-import io.github.gjaku1031.pocketop.PocketopApp;
 import io.github.gjaku1031.pocketop.capability.Capabilities;
 import io.github.gjaku1031.pocketop.capability.Capability;
 import io.github.gjaku1031.pocketop.capability.Verdict;
@@ -35,7 +32,6 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Set;
 import java.util.function.IntConsumer;
 import java.util.function.Supplier;
 
@@ -156,7 +152,6 @@ public final class AndroidExtensionPort implements Extensions.Port {
                 Verdict v = c == null ? null : Capabilities.of(app).table().get(c);
                 return v != null && !v.no();   // 아직 모르는 것은 막지 않는다 (Verdict.State.MAYBE)
             }
-            @Override public Set<String> builtins() { return AppFeatures.Feature.ids(); }
         };
     }
 
@@ -193,11 +188,9 @@ public final class AndroidExtensionPort implements Extensions.Port {
         return ids.stream().filter(id -> !MarkedProcesses.find(java.nio.file.Paths.get("/proc"), m -> ExtensionRun.opened(m) && ExtensionRun.ext(m).equals(id)).isEmpty()).collect(java.util.stream.Collectors.toList());
     }
     @Override public boolean broken(String id) { return services.broken().contains(id); }
-    @Override public boolean carried(AppFeatures.Feature f) { return ((PocketopApp) app).features().installed(f); }
     @Override public Catalog.View catalog(boolean fresh) {
         Catalog list = Catalogs.catalog(app);
         return fresh ? list.refresh() : list.view();
     }
-    @Override public void erase(AppFeatures.Feature f) { new Handler(Looper.getMainLooper()).post(() -> ((PocketopApp) app).features().usersErased(f)); }
     @Override public void removed(List<String> ids) { io.github.gjaku1031.pocketop.TileIconFiles.dropExtensions(app, ids); }
 }

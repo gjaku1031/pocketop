@@ -125,11 +125,6 @@ public final class PocketopSettings {
     /** 배치를 바꾼 위젯 묶음의 기록 ({@code extension.WidgetPresets}, #160). ITEMS 에 없다: 거기서만 쓴다 */
     public static final String WIDGET_PRESETS = "widgetPresets";
     /**
-     * 앱에 실려 나오는 확장 '게임 스트리밍' 이 깔렸는지 "on"/"off" (#41, ADR-0054). ITEMS 에 없다: 확장이라 마켓에서 깔고 지운다.
-     * 없으면 생성자가 한 번 정해 적는다. 켜졌는지는 이 값이 아니라 {@code extension.AppFeatures} 에 묻는다
-     */
-    public static final String GAME_STREAMING = "gameStreaming";
-    /**
      * 즐겨찾기 타일의 목록 ({@code favourite.Favourites}, #157, ADR-0058). ITEMS 에 없고 설정 파일로도 오가지 않는다({@link SettingsFile#DEVICE_ONLY}):
      * 명령을 담으므로, 만들고 고치는 길은 폰의 화면뿐이다. 사람이 폰에서 허용하는 전체 백업에는 든다
      */
@@ -311,7 +306,7 @@ public final class PocketopSettings {
             }
             switch (key) {
                 case TERM_THEME: case TERM_THEMES: case HOME_TILES: case DESKTOP_PAGE_TILES: case HOME_TILES_WIDE: case DESKTOP_PAGE_TILES_WIDE:
-                case EXTENSIONS_BLOCKED: case EXTENSIONS_MUTED: case EXTENSION_TARGETS_MUTED: case WIDGETS: case SIDE_COLUMN: case GAME_STREAMING: case FAVOURITES: case TILE_ICONS:
+                case EXTENSIONS_BLOCKED: case EXTENSIONS_MUTED: case EXTENSION_TARGETS_MUTED: case WIDGETS: case SIDE_COLUMN: case FAVOURITES: case TILE_ICONS:
                 case io.github.gjaku1031.pocketop.gui.AudioOut.PREF_TARGET:
                     return String.class;
                 default: return null;
@@ -331,7 +326,7 @@ public final class PocketopSettings {
             if (key.equals(FAVOURITES)) return io.github.gjaku1031.pocketop.favourite.Favourites.valid((String) v);
             if (key.equals(TILE_ICONS)) return TileIcons.valid((String) v);
             if (key.equals(WIDGETS)) return WidgetLayout.valid((String) v);
-            if (key.equals(GAME_STREAMING) || key.equals(SIDE_COLUMN)) return v.equals("on") || v.equals("off");
+            if (key.equals(SIDE_COLUMN)) return v.equals("on") || v.equals("off");
             if (key.equals(PHONE_COLOR) && PocketopColors.parse((String) v) != null) return true;
             for (Item i : ITEMS) {
                 if (!i.key.equals(key)) continue;
@@ -365,23 +360,20 @@ public final class PocketopSettings {
      * <ul>
      * <li>위젯 (#42): 쓰던 사람은 위젯이 생기기 전의 오른쪽 칸, 처음 깐 사람은 시계·배터리만 (결정 23).</li>
      * <li>홈 타일 (#134): 쓰던 사람은 모니터 타일이 있던 때의 자리. 처음 깐 사람은 빈 글 = {@link HomeSlots} 의 처음 배치.</li>
-     * <li>게임 스트리밍 (#41): 쓰던 사람은 켜진 채 제자리에, 처음 깐 사람은 깔지 않은 채.</li>
      * </ul>
      * 앞 판이 남긴 것이 있으면 쓰던 사람이다: 저장된 설정 하나, 또는 {@link #RUN_DIR}. 설정을 바꾼 적이 없어도 v0.1.0 부터는 위젯 배치가 적혀 있고,
      * 그 앞의 판은 폴더만 남긴다. 설치 시각은 보지 않는다: 앱 데이터를 지운 사람은 처음 깐 사람인데 시각은 남는다.
      * 한 번 정해 적어야 한다: 나중에 보면 누구나 쓰던 사람이다. 그래서 {@code PocketopApp} 이 이 앱이 폴더를 만들기 전에 저장소를 열고,
-     * 생성자가 다른 설정보다 먼저 셋을 함께 정한다. 이 값들이 없던 때의 백업을 복원해도 이리로 와서 그때의 모습이 된다
+     * 생성자가 다른 설정보다 먼저 둘을 함께 정한다. 이 값들이 없던 때의 백업을 복원해도 이리로 와서 그때의 모습이 된다
      */
     static void firstValues(SharedPreferences p, File files) {
-        boolean widgets = !p.contains(WIDGETS), home = !p.contains(HOME_TILES), streaming = !p.contains(GAME_STREAMING);
-        if (!widgets && !home && !streaming) return;
+        boolean widgets = !p.contains(WIDGETS), home = !p.contains(HOME_TILES);
+        if (!widgets && !home) return;
         boolean used = !p.getAll().isEmpty() || new File(files, RUN_DIR).isDirectory();
-        String tiles = !home ? p.getString(HOME_TILES, "") : used ? HomeSlots.HOME_WITH_MONITOR : "";
         // 한 번에 적는다: 나눠 적으면 그 사이에 이 저장소를 연 다른 스레드가 처음 깐 사람을 쓰던 사람으로 본다
         SharedPreferences.Editor e = p.edit();
         if (widgets) e.putString(WIDGETS, (used ? WidgetLayout.BEFORE_WIDGETS : WidgetLayout.FIRST).save());
-        if (home) e.putString(HOME_TILES, tiles);
-        if (streaming) streaming(p, tiles, e, used);
+        if (home) e.putString(HOME_TILES, used ? HomeSlots.HOME_WITH_MONITOR : "");
         e.apply();
     }
 
@@ -397,35 +389,6 @@ public final class PocketopSettings {
         if (!WidgetLayout.valid(saved)) return null;
         String now = WidgetLayout.of(saved).save();
         return now.equals(saved) ? null : now;
-    }
-
-    /** 켤 때 타일의 자리도 적는다: 적지 않으면 그 뒤에 깐 확장의 타일이 그 칸에 선다 */
-    private static void streaming(SharedPreferences p, String tiles, SharedPreferences.Editor e, boolean on) {
-        e.putString(GAME_STREAMING, on ? "on" : "off");
-        if (on) placeStreaming(p, tiles, e);
-    }
-
-    /** 오른쪽 칸을 끈 적이 없으면 그때의 자리는 아직 없다: 처음 끌 때 홈의 차례대로 생긴다 */
-    private static void placeStreaming(SharedPreferences p, String tiles, SharedPreferences.Editor e) {
-        e.putString(HOME_TILES, withStreaming(HomeSlots.Area.HOME, tiles));
-        String wide = p.getString(HOME_TILES_WIDE, "");
-        if (!wide.isEmpty()) e.putString(HOME_TILES_WIDE, withStreaming(HomeSlots.Area.HOME_WIDE, wide));
-    }
-
-    private static String withStreaming(HomeSlots.Area area, String tiles) { return HomeSlots.of(area, tiles).and(STREAMING_TILE).save(); }
-
-    /** 스위치가 아니라 다른 확장이 게임 스트리밍을 켰을 때도 타일의 자리를 적는다. 이미 있으면 그 자리다 */
-    public void placeStreamingTile() {
-        SharedPreferences.Editor e = p.edit();
-        placeStreaming(p, p.getString(HOME_TILES, ""), e);
-        e.apply();
-    }
-
-    public boolean gameStreaming() { return "on".equals(p.getString(GAME_STREAMING, "off")); }
-    public void setGameStreaming(boolean on) {
-        SharedPreferences.Editor e = p.edit();
-        streaming(p, p.getString(HOME_TILES, ""), e, on);
-        e.apply();
     }
 
     public static Item item(String key) {

@@ -29,8 +29,6 @@ public final class SettingEffects {
         void updateChannel();
         /** 크래시 자동 보고 (#23): 끄면 폰에 남은 것을 지운다 */
         void crashReports();
-        /** 게임 스트리밍을 깔거나 지웠다 (#41): 꺼졌으면 하던 스트리밍을 멈춘다 */
-        void gameStreaming();
     }
 
     /** 화면(PocketopActivity)이 떠 있으면 하는 일. 각자 저장된 값을 읽는다 */
@@ -102,7 +100,6 @@ public final class SettingEffects {
         row(PocketopSettings.EXTENSION_TARGETS_MUTED, null,              null);
         row(PocketopSettings.WIDGETS,             null,                  null);
         row(PocketopSettings.WIDGET_PRESETS,      null,                  null);
-        row(PocketopSettings.GAME_STREAMING,      Apps::gameStreaming,   null);
         row(PocketopSettings.PHONE_WALLPAPERS,     null,                  null);
         // 폰 화면(타일 자리·위젯·부제·설정 화면)은 표가 아니라 듣는 쪽({@link #addObserver}, 폰 화면 상태 모으기 #485)이 다시 그린다
     }

@@ -381,14 +381,4 @@ class AgentExtensionsTest {
         assertFalse(get(call("extension list hosts")).text.contains("alice.note"));
         assertEquals(List.of(), port.commands(), "엔진을 부르지 않는다");
     }
-
-    /** 앱 설정의 스위치라 확인창을 지나지 않는다: Claude 의 청으로는 바꾸지 않는다 */
-    @Test void 게임_스트리밍은_목록에_보이지만_명령으로_켜고_끄지_않는다() throws Exception {
-        assertTrue(get(call("extension list")).text.contains("- game-streaming · Pocketop 내장"));
-        for (String line : List.of("extension install game-streaming", "extension remove game-streaming")) {
-            Reply r = get(call(line));
-            assertTrue(r.error && r.text.contains("폰의 마켓에서"), r.text);
-        }
-        assertEquals(List.of(), port.commands());
-    }
 }

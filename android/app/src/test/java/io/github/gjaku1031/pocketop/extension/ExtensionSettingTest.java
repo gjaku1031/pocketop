@@ -31,8 +31,7 @@ class ExtensionSettingTest {
                 Map.of("id", "prefix", "type", "text", "label", Map.of("en", "Prefix"), "default", "", "maxLength", 5L),
                 Map.of("id", "picture", "type", "image", "label", Map.of("en", "Picture"), "choices", List.of(Map.of("image", "pictures/dawn.png", "label", Map.of("en", "Dawn")), Map.of("image", "night.jpg"), Map.of("image", "photo-sea.jpg", "label", Map.of("en", "Sea")))),
                 Map.of("id", "keys", "type", "keys", "label", Map.of("en", "Keys"), "default", "Alt+N=files"),
-                Map.of("id", "now", "type", "action", "label", Map.of("en", "Now"), "run", List.of("now")),
-                Map.of("id", "card", "type", "builtin", "builtin", "game-streaming")));
+                Map.of("id", "now", "type", "action", "label", Map.of("en", "Now"), "run", List.of("now"))));
         return settings(json);
     }
 
@@ -46,7 +45,6 @@ class ExtensionSettingTest {
         assertNull(one("shell").group());
         assertFalse(one("shell").command());
         assertEquals("Zsh", one("shell").shown("zsh").replaceAll("[⁨⁩]", ""));
-        assertEquals("card", one("card").label(), "앱의 카드에는 label 이 없다");
     }
 
     @Test void 항목이_받을_수_있는_글만_값이_된다() {

@@ -113,14 +113,6 @@ public final class HomeSlots {
         return new HomeSlots(area, s);
     }
 
-    /** 앱의 타일 하나가 자리를 가진 배치. 어느 확장이 깔려 있는지 모르는 곳에서 쓴다: 누가 쥐었든 쥔 자리는 건드리지 않는다 */
-    HomeSlots and(String id) {
-        if (slots.contains(id)) return this;
-        List<String> s = new ArrayList<>(slots);
-        add(s, id, s, area.free);
-        return new HomeSlots(area, s);
-    }
-
     /** 타일을 그 칸으로 옮긴다. 그 칸에 있던 것과 자리를 맞바꾼다 (나머지가 밀리지 않게) */
     public HomeSlots move(String id, int to) {
         int from = slots.indexOf(id);

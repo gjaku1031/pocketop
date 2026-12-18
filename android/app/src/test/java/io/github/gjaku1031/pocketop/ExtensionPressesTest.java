@@ -27,7 +27,7 @@ class ExtensionPressesTest {
     });
 
     private static ExtensionPress press(ExtensionRun.Kind kind, ExtensionPress.How how, boolean inDesktop) {
-        return new ExtensionPress("a.b", kind, "x", "이름", how, null, inDesktop);
+        return new ExtensionPress("a.b", kind, "x", "이름", how, inDesktop);
     }
 
     @Test void 적힌_곳에_띄운다() {

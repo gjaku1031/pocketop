@@ -110,11 +110,10 @@ adb logcat -d -s Pocketop | grep -F ' → ' | tail -1
 | `gui "keyboard"` | 데스크탑 키보드 배열 (#30): 지금 다시 읽고 답한다. `고른 값 auto, 바깥 키보드 1개 (de) → de` 꼴: 설정에서 고른 값, 바깥 키보드마다 안드로이드의 배열에서 알아낸 것(못 알아냈으면 `모름`), 데스크탑에 넘긴 XKB 배열. 로그 태그 `PocketopKeyboard`(정해진 것이 바뀔 때만 한 줄), 데스크탑에 넣은 것은 `PocketopGui` 의 `키보드 배열을 데스크탑에 넣음` 줄(안 되면 `넣지 못함` 과 도우미의 출력)과 게스트의 `~/.config/kxkbrc`·`~/.config/pocketop/keyboard-layout` |
 | `gui "widget"` | 놓인 위젯과 값, 우분투가 켜졌는지. `widget first`·`before` 는 처음 설치의 배치와 위젯이 생기기 전의 배치, `widget on\|off <id>` 는 하나만 켜고 끈다. `widget side on\|off` 는 오른쪽 칸을 칸째로 켜고 끈다 (끈 동안 놓인 위젯에 그 칸의 것이 없어야 한다. 마켓에 있는 동안에도 없고 "비켜 줌" 으로 나온다). `widget try text 5 echo hi` 는 그 게스트 명령을 글 위젯으로 끼워 본다 (`try top chip …` 은 머리줄 끝에, `try off` 로 뺀다). 배치 화면에 보일 것은 `gui "page widgets"`. 실패한 까닭은 로그 태그 `PocketopWidget`, 확장의 선언을 못 읽은 까닭은 `PocketopExtension` |
 | `gui "desktop-bar"` | 데스크탑 막대의 칩과 창, 마지막으로 쓴 때, 바탕 위 위젯이 도는지와 쉬는 까닭(놓이지 않음, 데스크탑이 뒤, 창이 덮음). `desktop-bar json` 은 게스트에 쓴 값 그대로 (바탕의 카드는 `desk`) |
-| `gui "feature game-streaming"` | 앱에 실려 나오는 확장(게임 스트리밍)이 켜졌는지. `on`·`off` 는 마켓의 설치·지우기와 같은 길이고, `erase` 는 PC 목록·페어링 키·화질·기록까지 지운다 (PC 를 다시 페어링해야 한다) |
 | `gui "extension"` | 확장이 홈에 붙인 타일과 설정 줄 모두. 쉬는 타일은 그 까닭, 막 실패한 타일은 `실패`, 친 글은 글자 수만. `extension tile <확장>/<타일>` 은 그 타일을 누르고, `extension setting <확장>/<항목>` 은 그 줄을 누른다 (스위치는 뒤집고, 고르기와 글은 창을 띄운다). 뒤에 값을 주면 그 값으로 바꾼다: `extension setting example.notes/keep 10`. 모두 화면에서 누른 것과 같은 길이라 `apply` 도 돈다. 띄우고 끝난 것은 `PocketopExtRun` 태그에, 프로그램의 출력은 아래의 `log/` 에 `tile-<이름>.log`·`setting-<이름>.log` 로 남는다 |
 | `gui "notice ask <종류>"` | 아무 일도 하지 않는 시험 요청을 줄에 세운다. 종류는 `act`(모니터에서 ⏎ 로 끝난다), `offer`(조용한 권유: `waiting` 만 늘고 폰에도 모니터에도 안 뜬다. `notice open` 뒤에 폰에 뜬다), `approve`·`secret`(모니터에는 "폰에서 …" 만), `show`(모니터에 안 뜬다). 끝은 `Pocketop` 의 `디버그 요청의 끝:` |
 
-**확장 깔아 보기** ([ADR-0041](adr/0041-extension-model-one-consent-gate.md)). 예제는 `extensions/examples/` 의 `hello`, `notes`(타일의 네 동작과 설정), `ssh`(폰 모달과 공유 시트), `water`(타일과 위젯) 다. `ext` 키와 건너뛰기는 debug 종류에만 있다: 안정판과 개발판은 개발자 옵션을 켜도 받지 않는다 (거기서는 마켓의 '파일에서 깔기' 로 고른다. 점 없는 id 는 깔 수 없다).
+**확장 깔아 보기** ([ADR-0041](adr/0041-extension-model-one-consent-gate.md)). 예제는 `extensions/examples/` 의 `hello`, `notes`(타일의 세 동작과 설정), `ssh`(폰 모달과 공유 시트), `water`(타일과 위젯) 다. `ext` 키와 건너뛰기는 debug 종류에만 있다: 안정판과 개발판은 개발자 옵션을 켜도 받지 않는다 (거기서는 마켓의 '파일에서 깔기' 로 고른다. 점 없는 id 는 깔 수 없다).
 
 ```bash
 tar -C extensions/examples -czf hello.tar.gz hello

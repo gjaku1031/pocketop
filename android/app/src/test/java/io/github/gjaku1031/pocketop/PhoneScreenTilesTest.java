@@ -44,7 +44,6 @@ class PhoneScreenTilesTest {
         assertEquals("PC", tile(home, "moonlight").sub);
         for (TileGrid.Tile t : home) assertFalse(t.dim, t.id);
         assertTrue(tile(tiles(new PhoneScreenState.Builder().app(MonitorApp.MOONLIGHT, "PC")).home(), "moonlight").on);
-        assertTrue(tiles(new PhoneScreenState.Builder().app(MonitorApp.DESKTOP, null)).home().stream().noneMatch(t -> "moonlight".equals(t.id)), "게임 스트리밍이 꺼져 있다 (#41)");
     }
 
     @Test void 아이콘_이미지를_고른_홈_타일에_그림_이름이_달린다() {
@@ -134,13 +133,13 @@ class PhoneScreenTilesTest {
     }
 
     // ================= 확장이 붙인 타일 (#40, 규격 3.5) =================
-    private static ExtensionTile extension(String id, ExtensionPress.How how, String builtin, boolean desktop) {
+    private static ExtensionTile extension(String id, ExtensionPress.How how, boolean desktop) {
         return new ExtensionTile("a.b", "예제", id, null, null, id, "부제",
-                new ExtensionPress("a.b", io.github.gjaku1031.pocketop.extension.ExtensionRun.Kind.TILE, id, id, how, builtin, false), desktop);
+                new ExtensionPress("a.b", io.github.gjaku1031.pocketop.extension.ExtensionRun.Kind.TILE, id, id, how, false), desktop);
     }
 
     @Test void 확장_타일은_셋째_줄부터_붙고_확장_표시를_단다() {
-        List<ExtensionTile> two = List.of(extension("note", ExtensionPress.How.GUEST, null, false), extension("top", ExtensionPress.How.TERMINAL, null, false));
+        List<ExtensionTile> two = List.of(extension("note", ExtensionPress.How.GUEST, false), extension("top", ExtensionPress.How.TERMINAL, false));
         List<TileGrid.Tile> home = tiles(new PhoneScreenState.Builder().app(MonitorApp.DESKTOP, "PC").extensions(two, java.util.Set.of(), List.of())).home();
         assertEquals(List.of("moonlight", "a.b/note", "a.b/top"), ids(home).subList(8, home.size()));
         TileGrid.Tile t = tile(home, "a.b/note");
@@ -151,14 +150,8 @@ class PhoneScreenTilesTest {
         assertEquals(PhoneScreenTiles.Action.Kind.EXTENSION, press(home, "a.b/note").kind());
     }
 
-    @Test void 앱에_든_기능을_누르면_그_기능의_타일과_같다() {
-        List<TileGrid.Tile> home = tiles(new PhoneScreenState.Builder().app(MonitorApp.DESKTOP, "PC")).home();
-        assertEquals(press(home, "moonlight"), PhoneScreenTiles.press(extension("w", ExtensionPress.How.BUILTIN, "game-streaming", false).press()));
-        assertEquals(PhoneScreenTiles.Action.NONE, PhoneScreenTiles.press(extension("w", ExtensionPress.How.BUILTIN, "no-such", false).press()));
-    }
-
     @Test void 조건이_없으면_까닭을_보이고_눌리지_않는다() {
-        List<ExtensionTile> two = List.of(extension("note", ExtensionPress.How.GUEST, null, false), extension("bar", ExtensionPress.How.GUEST, null, true));
+        List<ExtensionTile> two = List.of(extension("note", ExtensionPress.How.GUEST, false), extension("bar", ExtensionPress.How.GUEST, true));
         List<TileGrid.Tile> none = tiles(noGuest(PhoneHeadline.Guest.MISSING).extensions(two, java.util.Set.of(), List.of())).home();
         assertEquals("우분투 필요", tile(none, "a.b/note").sub);
         assertTrue(tile(none, "a.b/note").dim);
@@ -170,7 +163,7 @@ class PhoneScreenTilesTest {
     }
 
     @Test void 뜨자마자_실패한_타일은_잠깐_알리고_다시_눌린다() {
-        List<ExtensionTile> one = List.of(extension("note", ExtensionPress.How.GUEST, null, false));
+        List<ExtensionTile> one = List.of(extension("note", ExtensionPress.How.GUEST, false));
         TileGrid.Tile t = tile(tiles(new PhoneScreenState.Builder().extensions(one, java.util.Set.of("a.b/note"), List.of())).home(), "a.b/note");
         assertEquals("실행할 수 없음", t.sub);
         assertTrue(t.alert);
@@ -417,13 +410,12 @@ class PhoneScreenTilesTest {
 
     @Test void 즐겨찾기_타일은_도는_중과_안_된_까닭과_할_수_없는_까닭을_보인다() {
         FavouriteRuns.State runs = new FavouriteRuns.State(java.util.Set.of("fav:3"), java.util.Map.of("fav:2", "앱이 없음"));
-        List<TileGrid.Tile> home = tiles(new PhoneScreenState.Builder().mine(mine(runs, null))).home();
+        List<TileGrid.Tile> home = tiles(new PhoneScreenState.Builder().mine(mine(runs, java.util.Set.of()))).home();
         assertTrue(tile(home, "fav:3").on);
         assertEquals("앱이 없음", tile(home, "fav:2").sub);
         assertTrue(tile(home, "fav:2").alert);
-        assertTrue(tile(home, "fav:4").dim, "게임 스트리밍이 꺼졌다");
-        assertTrue(tile(tiles(new PhoneScreenState.Builder().mine(mine(FavouriteRuns.State.NONE, java.util.Set.of()))).home(), "fav:4").dim, "PC 를 지웠다");
-        home = tiles(new PhoneScreenState.Builder().desktopInstalled(false).mine(mine(FavouriteRuns.State.NONE, null))).home();
+        assertTrue(tile(home, "fav:4").dim, "PC 를 지웠다");
+        home = tiles(new PhoneScreenState.Builder().desktopInstalled(false).mine(mine(FavouriteRuns.State.NONE, java.util.Set.of()))).home();
         assertTrue(tile(home, "fav:2").dim);
         assertFalse(tile(home, "fav:3").dim, "명령은 데스크탑 없이도 돈다");
     }
@@ -439,7 +431,7 @@ class PhoneScreenTilesTest {
 
         stored.put(HomeSlots.Area.HOME_WIDE, "phoneterm,ubuntu,notices,settings,pocketopquit,market,fav:1");
         shown = tiles(new PhoneScreenState.Builder().side(false).homeTiles(stored.get(HomeSlots.Area.HOME_WIDE))
-                .mine(new PhoneScreenGather.Mine(Favourites.of("").with(KEYS), FavouriteRuns.State.NONE, null))).home();
+                .mine(new PhoneScreenGather.Mine(Favourites.of("").with(KEYS), FavouriteRuns.State.NONE, java.util.Set.of()))).home();
         stored.putAll(PhoneScreenTiles.added(saved, false, shown, "fav:2", 10));
         assertEquals("phoneterm,ubuntu,notices,settings,pocketopquit,market,fav:1,,,,fav:2", stored.get(HomeSlots.Area.HOME_WIDE));
         assertEquals("phoneterm,ubuntu,notices,settings,pocketopquit,market,,fav:1,fav:2", stored.get(HomeSlots.Area.HOME), "보이지 않는 쪽에도 자리를 정해 둔다");

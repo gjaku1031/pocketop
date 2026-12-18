@@ -74,8 +74,7 @@ public final class AgentExtensions implements ExtensionCommands.Port {
         boolean mine = tab == Market.Tab.INSTALLED;
         List<String> out = new ArrayList<>();
         out.add(("- " + i.id + " " + (mine ? i.installed : i.entry == null ? "" : i.entry.version)).strip());
-        if (i.feature != null) out.add(Texts.get(R.string.extension_feature));
-        else if (mine) out.add(i.official ? Texts.get(R.string.extension_official) : i.made ? Texts.get(R.string.market_mark_made) : i.origin.isEmpty() ? Texts.get(R.string.market_mark_unchecked) : i.origin);
+        if (mine) out.add(i.official ? Texts.get(R.string.extension_official) : i.made ? Texts.get(R.string.market_mark_made) : i.origin.isEmpty() ? Texts.get(R.string.market_mark_unchecked) : i.origin);
         else if (!i.official) out.add(String.valueOf(i.entry == null ? i.origin : i.entry.repository));
         if (!mine && i.official) {
             out.add(i.name);
@@ -108,7 +107,6 @@ public final class AgentExtensions implements ExtensionCommands.Port {
 
     // ================= 깔기와 지우기 =================
     @Override public Extensions.Result install(String id, boolean recommended, Supplier<Runnable> asking) {
-        if (AppFeatures.Feature.carried(id) != null) return new Extensions.Result(false, Texts.get(R.string.extension_feature_phone), List.of());
         return run(asking, by -> {
             Catalog.View v = catalog.get();
             ExtensionEntry e = find(v, id);
@@ -126,7 +124,6 @@ public final class AgentExtensions implements ExtensionCommands.Port {
     }
 
     @Override public Extensions.Result remove(String id, boolean dependents, boolean purge, Supplier<Runnable> asking) {
-        if (AppFeatures.Feature.carried(id) != null) return new Extensions.Result(false, Texts.get(R.string.extension_feature_phone), List.of());
         // 엔진에 낱말로 넘어간다: 깔린 것의 id 가 아니면 부르지 않는다
         if (!extensions.installed().containsKey(id)) return new Extensions.Result(false, Texts.get(R.string.ext_remove_failed, Texts.get(R.string.ext_why_not_installed)), List.of());
         return run(asking, by -> extensions.remove(by, id, dependents, purge));

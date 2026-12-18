@@ -20,10 +20,6 @@ final class AndroidSessionPlatform implements Session.Platform {
 
     @Override public void listenOpen(io.github.gjaku1031.pocketop.web.GuestOpen.Opener open) { new io.github.gjaku1031.pocketop.web.GuestOpen(open).start(); }
 
-    @Override public boolean gameStreaming() {
-        return ((PocketopApp) app).features().on(io.github.gjaku1031.pocketop.extension.AppFeatures.Feature.GAME_STREAMING);
-    }
-
     @Override public MoonlightStream newMoonlight() {
         // 문라이트의 자체 페이서와 스트림 주사율은 기준 화면이 모니터라는 전제로 돈다 (#217, ADR-0025). 모니터가 실제로 도는 주사율(#270,
         // F-39)은 기준 화면 옆의 도는 주사율 module 이 재고 알린다 (#408): 스트림은 그것만 본다

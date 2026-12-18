@@ -78,13 +78,6 @@ class HomeSlotsTest {
         assertEquals("a/1", cells(HomeSlots.of(moved).with(List.of("a/1")).save(), with(NOW, "a/1")).get(10));
     }
 
-    @Test void 나중에_켠_게임_스트리밍이_깔린_확장의_자리를_빼앗지_않는다() {
-        // 설정은 어느 확장이 깔려 있는지 모른다: 쥔 자리는 모두 지킨다
-        String saved = HomeSlots.of("").with(List.of("a/1", "a/2")).and("moonlight").save();
-        assertEquals(List.of("a/1", "a/2", "moonlight"), cells(saved, with(NOW, "a/1", "a/2", "moonlight")).subList(8, 11));
-        assertEquals(saved, HomeSlots.of(saved).and("moonlight").save());
-    }
-
     @Test void 마지막_타일_뒤의_없는_타일은_칸이_되지_않는다() {
         List<String> many = with(NOW, "a/1", "a/2", "a/3", "a/4");
         String saved = HomeSlots.of("").with(many).save();

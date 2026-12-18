@@ -61,10 +61,7 @@ final class PhoneScreenGather {
     /** 마우스·키보드 잡기 */
     record Capture(boolean mouse, boolean keyboard) { }
     /** 문라이트: 홈 타일 부제, 와이파이 쉼 (#305), VPN 탓 손실 (#64) */
-    record Moonlight(String label, boolean wifiNap, boolean napMobileData, boolean vpnLoss) {
-        /** 게임 스트리밍이 꺼져 있다 (#41): 타일도 머리줄 글도 없다 */
-        static final Moonlight OFF = new Moonlight(null, false, false, false);
-    }
+    record Moonlight(String label, boolean wifiNap, boolean napMobileData, boolean vpnLoss) { }
     /** 폰 화면이 읽는 설정: 고른 마이크·카메라·가로세로, 고른 주사율 (이 폰에서 안 되면 0), 홈과 데스크탑 페이지의 타일 자리, 오른쪽 칸 보이기 */
     record Settings(String mic, String camera, String orientation, int monitorHz, String homeTiles, String desktopTiles, boolean side) { }
     /** 소리 출력: 고른 것("auto" 또는 장치 열쇠), 지금 실제로 나가는 곳의 이름(null = 시스템 기본), 고를 장치 (같은 열쇠는 하나만) */
@@ -75,9 +72,9 @@ final class PhoneScreenGather {
     /** 확장이 붙인 홈 타일 (#40), 그 가운데 방금 뜨지 못한 것, 확장이 더한 설정 항목 */
     record Extensions(List<io.github.gjaku1031.pocketop.extension.ExtensionTile> tiles, java.util.Set<String> failed, List<io.github.gjaku1031.pocketop.extension.ExtensionSettings.Shown> settings) { }
 
-    /** 즐겨찾기 타일 (#157): 목록, 누른 뒤의 일, 페어링한 PC (게임 스트리밍이 꺼졌으면 null) */
+    /** 즐겨찾기 타일 (#157): 목록, 누른 뒤의 일, 페어링한 PC */
     record Mine(Favourites list, FavouriteRuns.State runs, java.util.Set<String> pcs) {
-        static final Mine NONE = new Mine(Favourites.of(""), FavouriteRuns.State.NONE, null);
+        static final Mine NONE = new Mine(Favourites.of(""), FavouriteRuns.State.NONE, java.util.Set.of());
     }
 
     /** 원천 전부 */

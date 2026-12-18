@@ -11,11 +11,11 @@ import java.util.Map;
 
 /** manifest 의 타일 → 홈이 그릴 타일 (#40, 규격 3.5) */
 class ExtensionTileTest {
-    @Test void 예제의_타일_넷을_꼴대로_읽는다() {
+    @Test void 예제의_타일_셋을_꼴대로_읽는다() {
         List<ExtensionTile> tiles = ExtensionTile.of(Examples.manifest(Examples.one("tiles")), "예제", "/opt/a");
-        assertEquals(List.of("example.hello-tiles/note", "example.hello-tiles/top", "example.hello-tiles/term", "example.hello-tiles/stream"),
+        assertEquals(List.of("example.hello-tiles/note", "example.hello-tiles/top", "example.hello-tiles/term"),
                 tiles.stream().map(ExtensionTile::home).toList());
-        assertEquals(List.of(ExtensionPress.How.GUEST, ExtensionPress.How.TERMINAL, ExtensionPress.How.MONITOR, ExtensionPress.How.BUILTIN),
+        assertEquals(List.of(ExtensionPress.How.GUEST, ExtensionPress.How.TERMINAL, ExtensionPress.How.MONITOR),
                 tiles.stream().map(t -> t.press().how()).toList());
         assertEquals("\uf040", tiles.get(0).glyph());
         assertTrue(tiles.get(0).label().contains("메모"));
@@ -23,7 +23,6 @@ class ExtensionTileTest {
         assertEquals("/opt/a/icons/term.png", tiles.get(2).picture());
         assertNull(tiles.get(2).glyph());
         assertTrue(tiles.get(2).press().inDesktop());
-        assertEquals("game-streaming", tiles.get(3).press().builtin());
     }
 
     @Test void 이름의_안_보이는_글자를_빼고_글꼴의_자리가_아닌_코드는_기본_아이콘이다() {
@@ -36,13 +35,12 @@ class ExtensionTileTest {
         assertNull(t.picture());
     }
 
-    @Test void 우분투를_쓰지_않는_기능은_우분투_없이도_움직인다() {
+    @Test void 타일은_우분투가_있어야_움직이고_데스크톱을_바라면_데스크톱도_있어야_한다() {
         List<ExtensionTile> tiles = ExtensionTile.of(Examples.manifest(Examples.one("tiles")), "예제", "/opt/a");
         assertEquals("우분투 필요", tiles.get(0).resting(false, false));
         assertNull(tiles.get(0).resting(true, false));
-        assertNull(tiles.get(3).resting(false, false));
         ExtensionTile desktop = new ExtensionTile("a.b", "", "x", null, null, "x", null,
-                new ExtensionPress("a.b", ExtensionRun.Kind.TILE, "x", "x", ExtensionPress.How.GUEST, null, false), true);
+                new ExtensionPress("a.b", ExtensionRun.Kind.TILE, "x", "x", ExtensionPress.How.GUEST, false), true);
         assertEquals("데스크톱 필요", desktop.resting(true, false));
         assertNull(desktop.resting(true, true));
     }
@@ -51,7 +49,6 @@ class ExtensionTileTest {
         List<ExtensionTile> tiles = ExtensionTile.of(Examples.manifest(Examples.one("tiles")), "예제", "/opt/a").stream().map(ExtensionTile::onPhone).toList();
         assertEquals("우분투 필요", tiles.get(0).resting(false, false));
         assertEquals("우분투에 설치되지 않음", tiles.get(0).resting(true, true));
-        assertNull(tiles.get(3).resting(false, false), "앱에 든 기능은 폰에서 된다");
         for (ExtensionTile t : tiles) assertNull(t.picture(), "그림의 자리는 게스트의 설치 폴더다");
     }
 }

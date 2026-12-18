@@ -47,7 +47,7 @@ class ProgramAppTest {
     private boolean failed;
     private final FakeStreamEngine engine = new FakeStreamEngine();
     private final MoonlightStream stream = new MoonlightStream(engine, engine, engine.refresh.rate);
-    private final MonitorApps apps = new MonitorApps(new MoonlightApp(() -> true, () -> stream, () -> stream), new MonitorPrograms(new MonitorPrograms.Port() {
+    private final MonitorApps apps = new MonitorApps(new MoonlightApp(() -> stream, () -> stream), new MonitorPrograms(new MonitorPrograms.Port() {
         @Override public void start(ExtensionRun run, IntConsumer ended) { ends.put(run, ended); }
         @Override public void stop(ExtensionRun run) { log.add("stop " + run.mark()); }
     }, () -> 60_000));

@@ -54,8 +54,6 @@ public final class FakeExtensionPort implements Extensions.Port {
     Set<String> broken = Set.of();
     /** 앱이 아는 목록. 처음에는 한 번도 받지 못한 것 */
     Catalog catalog;
-    /** 앱에 실려 나오는 확장이 깔려 있다 */
-    public boolean carried;
 
     public FakeExtensionPort(File dir) {
         this.dir = dir;
@@ -227,8 +225,6 @@ public final class FakeExtensionPort implements Extensions.Port {
     @Override public File guestHome() { return new File(guestRoot(), "root"); }
     @Override public String otherWork() { return other; }
     @Override public void writeOwnedFiles() { }
-    @Override public boolean carried(AppFeatures.Feature f) { return carried; }
-    @Override public void erase(AppFeatures.Feature f) { events.add("erase " + f.id); }
     /** {@link #removed} 로 알린 지운 확장들 */
     public final List<List<String>> removed = new ArrayList<>();
     @Override public void removed(List<String> ids) { removed.add(List.copyOf(ids)); }

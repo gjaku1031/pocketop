@@ -22,7 +22,7 @@ final class PocketopDebugWords {
         DebugWords.Delay delay = main::postDelayed;
 
         d.key(DebugCommands.GUICMD, DebugWords.guicmd(a.gui));
-        d.key(DebugCommands.MOON, DebugWords.moon(a.session::gameStreaming, () -> a.session.monitorApp(), a::openApp, c -> a.session.moonlight().debug(c)));
+        d.key(DebugCommands.MOON, DebugWords.moon(() -> a.session.monitorApp(), a::openApp, c -> a.session.moonlight().debug(c)));
         d.key(DebugCommands.WEB, a::webDebug);
         d.key(DebugCommands.FONT, a::fontDebug);
         d.key(DebugCommands.MOUSE, DebugWords.mouseInput(() -> a.session.monitorApp(), new DebugWords.MouseEntry() {
@@ -38,7 +38,6 @@ final class PocketopDebugWords {
         });
 
         d.attach("app", DebugWords.app(a::openApp));
-        d.attach("feature", DebugWords.feature(((PocketopApp) a.getApplication()).features()));
         d.attach("quit", DebugWords.quit(a::quitDesktop));
         // 종료 타일의 시험용 길 (#496): Pocketop 을 통째로 끈다. 무선 디버깅은 그대로 (VM 의 adb 가 끊기지 않게). 진행은 로그 PocketopQuit
         d.attach("pocketopquit", DebugWords.pocketopQuit(() -> a.quitPocketop(false)));

@@ -16,13 +16,12 @@ class FitTest {
         String version = "1.2.0";
         List<String> abis = List.of("arm64-v8a", "armeabi-v7a");
         Fit.Ubuntu ubuntu = Fit.Ubuntu.DESKTOP;
-        Set<String> capabilities = Set.of(), builtins = Set.of();
+        Set<String> capabilities = Set.of();
 
         @Override public String appVersion() { return version; }
         @Override public List<String> abis() { return abis; }
         @Override public Fit.Ubuntu ubuntu() { return ubuntu; }
         @Override public boolean has(String capability) { return capabilities.contains(capability); }
-        @Override public Set<String> builtins() { return builtins; }
     }
 
     private final Phone phone = new Phone();
@@ -80,19 +79,10 @@ class FitTest {
         assertEquals(why, rest(Examples.set(Examples.one("widgets"), "/permissions/mcp", "terminal"), community("example")));
     }
 
-    @Test void 앱에_없는_기능을_켜는_확장은_깔리지_않는다() {
-        assertEquals("확장 오류", rest(Examples.one("game-streaming"), FakeExtensionPort.OFFICIAL));
-        phone.builtins = Set.of("game-streaming");
-        assertNull(rest(Examples.one("game-streaming"), FakeExtensionPort.OFFICIAL));
-    }
-
     @Test void 까닭은_표의_차례로_하나다() {
         Map<String, Object> json = Examples.set(Examples.one("starter-mac"), "/capabilities", Examples.array("key-grab", "wireless-debugging"));
-        Examples.set(json, "/settings/-", Examples.object("id", "feature", "type", "builtin", "builtin", "game-streaming"));
         phone.abis = List.of("x86_64");
         phone.ubuntu = Fit.Ubuntu.NONE;
-        assertEquals("확장 오류", rest(json, FakeExtensionPort.OFFICIAL));
-        phone.builtins = Set.of("game-streaming");
         assertEquals("이 기기에서 지원 안 함", rest(json, FakeExtensionPort.OFFICIAL));
         phone.abis = List.of("arm64-v8a");
         assertEquals("우분투 필요", rest(json, FakeExtensionPort.OFFICIAL));

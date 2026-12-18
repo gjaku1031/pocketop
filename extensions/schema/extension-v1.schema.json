@@ -356,7 +356,7 @@
       ]
     },
     "action": {
-      "description": "타일·위젯을 눌렀을 때. 넷 가운데 하나",
+      "description": "타일·위젯을 눌렀을 때. 셋 가운데 하나",
       "oneOf": [
         {
           "type": "object",
@@ -385,12 +385,6 @@
               }
             }
           }
-        },
-        {
-          "type": "object",
-          "required": ["builtin"],
-          "additionalProperties": false,
-          "properties": { "builtin": { "$ref": "#/$defs/name" } }
         }
       ]
     },
@@ -531,17 +525,6 @@
             "sub": { "$ref": "#/$defs/text80" },
             "group": { "$ref": "#/$defs/settingGroup" },
             "run": { "$ref": "#/$defs/argv" }
-          }
-        },
-        {
-          "type": "object",
-          "required": ["id", "type", "builtin"],
-          "additionalProperties": false,
-          "properties": {
-            "id": { "$ref": "#/$defs/name" },
-            "type": { "const": "builtin" },
-            "group": { "$ref": "#/$defs/settingGroup" },
-            "builtin": { "$ref": "#/$defs/name" }
           }
         }
       ]

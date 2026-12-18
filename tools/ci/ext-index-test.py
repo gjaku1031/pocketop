@@ -285,12 +285,11 @@ class 라이선스(unittest.TestCase):
         argv, say = ["true"], {"en": "Sample"}
         setting = {"id": "a", "type": "toggle", "label": say, "default": True}
         for at, value in {
-            "/tiles": [{"id": "a", "icon": "nf:f000", "label": say, "action": {"builtin": "x"}}],
+            "/tiles": [{"id": "a", "icon": "nf:f000", "label": say, "action": {"guest": argv}}],
             "/widgets": [{"id": "a", "slot": "phone-top", "shape": "text", "source": {"builtin": "x"}}],
             "/services": [{"id": "a", "cmd": argv, "when": "base"}], "/startup": [{"id": "a", "cmd": argv, "when": "base"}],
             "/install": "a.sh", "/uninstall": "a.sh", "/reload": "a.sh", "/commands": ["a"],
             "/settings/0/apply": [{**setting, "apply": argv}], "/settings/0/run": [{"id": "a", "type": "action", "label": say, "run": argv}],
-            "/settings/1/builtin": [setting, {"id": "b", "type": "builtin", "builtin": "x"}],
             "/permissions/apt": {"apt": ["jq"], "network": False}, "/permissions/adb": {"adb": True},
             "/later": {"규격에": "새로 생긴 항목"},
         }.items():
@@ -306,7 +305,7 @@ class 라이선스(unittest.TestCase):
         """규격에 항목을 더한 사람이 실행되는 것인지 정하게 한다"""
         d = tool.manifest_check.load(tool.manifest_check.SCHEMA)
         kinds = {"": (d["properties"], tool.INERT, {"tiles", "widgets", "services", "startup", "install", "uninstall", "reload", "commands"}),
-                 "settings": ({k: 1 for kind in d["$defs"]["setting"]["oneOf"] for k in kind["properties"]}, tool.INERT_IN["settings"], {"apply", "run", "builtin"})}
+                 "settings": ({k: 1 for kind in d["$defs"]["setting"]["oneOf"] for k in kind["properties"]}, tool.INERT_IN["settings"], {"apply", "run"})}
         for where, (have, inert, runs) in kinds.items():
             with self.subTest(where):
                 self.assertEqual(sorted(inert | runs), sorted(have))

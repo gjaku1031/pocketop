@@ -247,11 +247,11 @@ public final class ExtensionSettings {
     }
 
     /**
-     * 폰에만 있는 확장의 것은 앱이 쓰는 것뿐이다: 앱에 든 기능을 여는 줄과 폰 화면의 배경. 나머지는 값을 읽을 프로그램이 게스트에서 돈다
+     * 폰에만 있는 확장의 것은 앱이 쓰는 것뿐이다: 폰 화면의 배경. 나머지는 값을 읽을 프로그램이 게스트에서 돈다
      */
     private static List<ExtensionSetting> items(Declared.Item i) {
         List<ExtensionSetting> all = ExtensionSetting.of(i.manifest(), i.name());
-        return i.entry().onPhone() ? all.stream().filter(s -> s.type() == ExtensionSetting.Type.BUILTIN || s.pocketop()).collect(java.util.stream.Collectors.toList()) : all;
+        return i.entry().onPhone() ? all.stream().filter(ExtensionSetting::pocketop).collect(java.util.stream.Collectors.toList()) : all;
     }
 
     private List<ExtensionSetting> items(String ext) {

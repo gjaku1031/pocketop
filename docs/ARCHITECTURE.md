@@ -70,7 +70,7 @@ PocketopActivity.dispatchKeyEvent ─▶ InputCapture ─▶ KeyRoute ─▶ 폰
 
 상류 코드는 Gradle 모듈 `:moonlight`(`com.limelight`)에 있고, 고친 곳은 [UPSTREAM.md](../android/moonlight/UPSTREAM.md) 에 적는다.
 
-- 켜고 끄는 기능이다. 켜졌는지는 `extension.AppFeatures` 에만 묻는다 ([ADR-0054](adr/0054-app-features-switch-in-app-settings.md)). 꺼져 있으면 타일·페이지·전환·MCP·디버그의 시작시키는 길이 막힌다. 새 길을 만들면 여기에 묻게 한다.
+- 늘 있는 앱 기능이다. 확장이 켜거나 가리키지 않는다 (0.5.6, [ADR-0054](adr/0054-app-features-switch-in-app-settings.md) 는 대체됨).
 - Apollo 에만 되는 것(클립보드, 소수 주사율 [F-145](FINDINGS.md#f-145))은 `StreamPc.apollo` 로 가른다.
 - `MoonlightStream` 이 순서를, `AndroidStreamEngine` 이 상류 코드와 기기를 맡는다. 둘 다 세션에 있다.
 - 모니터 화면은 Surface 를 빌려줄 뿐이다. Surface 가 사라지면 연결은 두고 디코더만 내린다. 새 Surface 가 오면 디코더를 다시 만들고 IDR 을 청한다.

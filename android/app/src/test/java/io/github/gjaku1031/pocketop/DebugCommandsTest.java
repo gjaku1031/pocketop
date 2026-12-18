@@ -31,8 +31,6 @@ class DebugCommandsTest {
     boolean guiConnected = true;
     boolean circling, captureOn = true;
     boolean open = true;
-    /** 게임 스트리밍이 켜졌다 (#41) */
-    boolean streaming = true;
     String mouseBlocked;
     /** 가짜 종료의 막은 까닭 (null = 끄는 중) */
     String quitBlocked;
@@ -58,7 +56,7 @@ class DebugCommandsTest {
 
     {
         debug.key(DebugCommands.GUICMD, DebugWords.guicmd(gui));
-        debug.key(DebugCommands.MOON, DebugWords.moon(() -> streaming, () -> app, this::open, c -> { did.add("moon " + c); return "가짜 답"; }));
+        debug.key(DebugCommands.MOON, DebugWords.moon(() -> app, this::open, c -> { did.add("moon " + c); return "가짜 답"; }));
         debug.key(DebugCommands.WEB, c -> { did.add("web " + c); return "가짜 웹 답"; });
         debug.key(DebugCommands.FONT, c -> { did.add("font " + c); return "가짜 글꼴 답"; });
         debug.key(DebugCommands.MOUSE, DebugWords.mouseInput(() -> app, new DebugWords.MouseEntry() {
@@ -282,9 +280,9 @@ class DebugCommandsTest {
         assertTrue(line.contains("pace"));
         // tools/debug 와 docs/DEBUGGING.md 가 읽는 목록: 낱말과 순서를 글자 그대로 (#483 등록표 전후 같음)
         assertEquals("gui hello → 모르는 명령: hello (app·quit·pocketopquit·wireless·pace·export·restoretest·guest·guide·move·click·rclick·key·combo"
-                + "·mouse·usage·headline·toast·mic·page·capture·monitor·desktop-bar·clip·camera·notice·keyboard·files·shellinput·widget·feature·extension·crash)", line);
+                + "·mouse·usage·headline·toast·mic·page·capture·monitor·desktop-bar·clip·camera·notice·keyboard·files·shellinput·widget·extension·crash)", line);
         assertEquals("gui  → 모르는 명령:  (app·quit·pocketopquit·wireless·pace·export·restoretest·guest·guide·move·click·rclick·key·combo"
-                + "·mouse·usage·headline·toast·mic·page·capture·monitor·desktop-bar·clip·camera·notice·keyboard·files·shellinput·widget·feature·extension·crash)", debug.run("gui", " "));
+                + "·mouse·usage·headline·toast·mic·page·capture·monitor·desktop-bar·clip·camera·notice·keyboard·files·shellinput·widget·extension·crash)", debug.run("gui", " "));
         assertEquals("mouse click → 모르는 명령: click (move X Y)", debug.run("mouse", "click 1 2"));
     }
 
@@ -359,10 +357,6 @@ class DebugCommandsTest {
         app = MonitorApp.DESKTOP;
         debug.run("moon", "status");
         assertEquals(List.of("moon status"), did, "상태 보기는 모니터 앱을 바꾸지 않는다");
-        did.clear();
-        streaming = false;
-        assertTrue(debug.run("moon", "connect").contains("꺼져 있다"));
-        assertEquals(List.of(), did, "꺼진 게임 스트리밍은 디버그로도 시작하지 않는다");
     }
 
     @Test
@@ -717,7 +711,7 @@ class DebugCommandsTest {
     }
 
     private static Shown setting(String id, ExtensionSetting.Type type, Object value) {
-        return new Shown(new ExtensionSetting("a.b", "예제", id, type, id, null, null, List.of(), value, 5, 20, 5, 20, true, false, false, null), value, false);
+        return new Shown(new ExtensionSetting("a.b", "예제", id, type, id, null, null, List.of(), value, 5, 20, 5, 20, true, false, false), value, false);
     }
 
     @Test

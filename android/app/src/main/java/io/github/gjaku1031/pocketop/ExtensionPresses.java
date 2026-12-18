@@ -11,7 +11,7 @@ import java.util.Set;
 
 /**
  * 확장의 타일과 위젯을 누른 뒤의 일 (#40, 규격 3.5·3.6): 어느 길로 띄울지 정하고, 뜨지 못한 것을 잠깐 보인다. 타일은 제 부제에,
- * 위젯은 자리가 없어 잠깐 알림에 보인다. 앱에 든 기능을 여는 것은 폰 화면이 한다 ({@link PhoneScreenTiles#press(ExtensionPress)}).
+ * 위젯은 자리가 없어 잠깐 알림에 보인다.
  * 안드로이드 클래스를 쓰지 않는다 (단위 시험). 메인 스레드 전용.
  */
 final class ExtensionPresses {
@@ -53,7 +53,6 @@ final class ExtensionPresses {
             case GUEST -> ExtensionRun.How.GUEST;
             case TERMINAL -> ExtensionRun.How.TERMINAL;
             case MONITOR -> desktop ? ExtensionRun.How.DESKTOP : ExtensionRun.How.MONITOR;
-            case BUILTIN -> throw new IllegalArgumentException("앱에 든 기능: " + p.builtin());
         });
         labels.put(run, p.label());
         if (failed.remove(home(run)) != null) port.changed();

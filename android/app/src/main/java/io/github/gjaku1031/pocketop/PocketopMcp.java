@@ -347,7 +347,7 @@ final class PocketopMcp {
             sb.append(Texts.get(R.string.pocketop_update, Updater.get(app).line())).append('\n');
             MonitorPacesetter p = MonitorPacesetter.of(app);
             sb.append(Texts.get(R.string.pace_line, p.status().sub())).append(p.detail().isEmpty() ? "" : " — " + p.detail()).append('\n');
-            sb.append(Texts.get(R.string.pocketop_moonlight, s.gameStreaming() ? s.moonlight().status() : Texts.get(R.string.setting_off))).append('\n');
+            sb.append(Texts.get(R.string.pocketop_moonlight, s.moonlight().status())).append('\n');
             String w = McpStatus.waiting(), j = McpStatus.lastJob();
             sb.append(Texts.get(R.string.pocketop_waiting, w == null ? Texts.get(R.string.pocketop_none) : w)).append('\n');
             sb.append(Texts.get(R.string.pocketop_last_job, j == null ? Texts.get(R.string.pocketop_none) : j));
@@ -675,8 +675,6 @@ final class PocketopMcp {
         private static final String SHOW_PIN = "moonlight-pin";
 
         private MoonlightStream moon() { return session().moonlight(); }
-
-        @Override public boolean on() { return onMain(() -> session().gameStreaming()); }
 
         @Override public String status() { return onMain(() -> moon().status()); }
 

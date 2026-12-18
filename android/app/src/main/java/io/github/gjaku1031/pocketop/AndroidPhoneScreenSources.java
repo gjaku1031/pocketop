@@ -73,7 +73,7 @@ final class AndroidPhoneScreenSources {
                     act.capture.addObserver(c);
                     return () -> act.capture.removeObserver(c);
                 }),
-                source(() -> !session.gameStreaming() ? PhoneScreenGather.Moonlight.OFF : new PhoneScreenGather.Moonlight(session.moonlight().label(), session.moonlight().wifiNapping(),
+                source(() -> new PhoneScreenGather.Moonlight(session.moonlight().label(), session.moonlight().wifiNapping(),
                         session.moonlight().napMobileData(), session.moonlight().vpnLosing()), c -> {
                     io.github.gjaku1031.pocketop.moonlight.MoonlightStream m = session.moonlight();
                     m.addListener(c);

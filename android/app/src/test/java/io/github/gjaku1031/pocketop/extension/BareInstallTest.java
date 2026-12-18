@@ -162,20 +162,6 @@ class BareInstallTest {
         assertEquals(List.of(), names());
     }
 
-    @Test void 게임_스트리밍을_쓰던_마지막_확장이면_같이_지우기가_그_데이터도_지운다() throws Exception {
-        port.phone.builtins = Set.of("game-streaming");
-        Map<String, Object> m = plain("pad");
-        m.put("permissions", Examples.object("network", true));
-        m.put("tiles", Examples.array(Examples.object("id", "play", "icon", "nf:f11b", "label", Examples.object("en", "Play"), "action", Examples.object("builtin", "game-streaming"))));
-        install(m, Map.of());
-        assertEquals(List.of(AppFeatures.Feature.GAME_STREAMING.data()), extensions.planRemoval("pad").data());
-        assertTrue(extensions.remove("pad", false, false, false).done());
-        assertFalse(port.events.contains("erase game-streaming"), "같이 지우기를 고르지 않았다");
-        install(m, Map.of());
-        assertTrue(extensions.remove("pad", false, true, false).done());
-        assertTrue(port.events.contains("erase game-streaming"), port.events.toString());
-    }
-
     @Test void 깨진_장부는_치워_두고_다시_깔_수_있다() throws Exception {
         install(plain("old"), Map.of());
         File list = new File(port.phone(), PhoneRecords.LIST);

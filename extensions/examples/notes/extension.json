@@ -3,10 +3,10 @@
   "apiVersion": 1,
   "id": "example.notes",
   "name": { "en": "Notes", "ko": "메모" },
-  "summary": { "en": "One tile for each of the four actions, and settings that change what they do", "ko": "타일의 네 동작을 하나씩, 그리고 그 일을 바꾸는 설정" },
+  "summary": { "en": "One tile for each of the three actions, and settings that change what they do", "ko": "타일의 세 동작을 하나씩, 그리고 그 일을 바꾸는 설정" },
   "description": {
-    "en": "Short notes you can stamp with one tap, type in the phone terminal, or keep open on the monitor. The fourth tile and the last setting switch on game streaming, which is part of Pocketop: they are here only to show how an extension does that.",
-    "ko": "한 번 눌러 시각을 적고, 폰 터미널에서 쓰고, 모니터에 띄워 두는 짧은 메모입니다. 넷째 타일과 마지막 설정은 Pocketop 에 든 게임 스트리밍을 켭니다: 확장이 앱의 기능을 켜는 법을 보이려고 넣었습니다."
+    "en": "Short notes you can stamp with one tap, type in the phone terminal, or keep open on the monitor.",
+    "ko": "한 번 눌러 시각을 적고, 폰 터미널에서 쓰고, 모니터에 띄워 두는 짧은 메모입니다."
   },
   "author": { "name": "Example Author", "url": "https://example.com" },
   "version": "1.0.0",
@@ -27,8 +27,7 @@
           "desktop": ["foot", "--font=DejaVu Sans Mono:size=14", "notes-example", "board"]
         }
       }
-    },
-    { "id": "stream", "icon": "nf:f11b", "label": { "en": "Streaming", "ko": "스트리밍" }, "action": { "builtin": "game-streaming" } }
+    }
   ],
   "settings": [
     {
@@ -53,7 +52,6 @@
       ],
       "apply": ["notes-example", "picture"]
     },
-    { "id": "clear", "type": "action", "label": { "en": "Delete all notes", "ko": "메모 모두 지우기" }, "run": ["notes-example", "clear"] },
-    { "id": "streaming", "type": "builtin", "builtin": "game-streaming" }
+    { "id": "clear", "type": "action", "label": { "en": "Delete all notes", "ko": "메모 모두 지우기" }, "run": ["notes-example", "clear"] }
   ]
 }

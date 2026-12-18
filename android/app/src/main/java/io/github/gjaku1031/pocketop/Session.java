@@ -38,8 +38,6 @@ final class Session {
         void listenOpen(io.github.gjaku1031.pocketop.web.GuestOpen.Opener open);
         /** 문라이트 스트림을 만든다 (아직 아무 데도 붙지 않은 상태로). 세션에 하나 */
         MoonlightStream newMoonlight();
-        /** 게임 스트리밍이 켜졌나 ({@code extension.AppFeatures}) */
-        boolean gameStreaming();
         /** 메인 스레드에서 ms 뒤에 */
         void later(long ms, Runnable r);
         /** 확장의 모니터 앱을 띄운다·내린다 (#40, {@link MonitorPrograms.Port}) */
@@ -58,7 +56,7 @@ final class Session {
     /** 머리줄 module (#461): 화면이 없어도 잠깐 알림을 온 때부터 센다. 단조 시계, 사라질 때 다시 그리기는 메인 스레드 예약 */
     private final PhoneHeadline headline = new PhoneHeadline(() -> System.nanoTime() / 1_000_000, this::headlineLater);
     /** 모니터 앱 module (#163): 지금 모니터 앱·Pocketop 이 데스크탑을 내린 까닭. 문라이트 adapter 는 이 세션의 스트림을 쓴다 */
-    private final MonitorApps apps = new MonitorApps(new MoonlightApp(this::gameStreaming, this::moonlight, this::moonlightIfMade), new MonitorPrograms(new MonitorPrograms.Port() {
+    private final MonitorApps apps = new MonitorApps(new MoonlightApp(this::moonlight, this::moonlightIfMade), new MonitorPrograms(new MonitorPrograms.Port() {
         @Override public void start(io.github.gjaku1031.pocketop.extension.ExtensionRun run, java.util.function.IntConsumer ended) { platform.startProgram(run, ended); }
         @Override public void stop(io.github.gjaku1031.pocketop.extension.ExtensionRun run) { platform.stopProgram(run); }
     }, () -> System.nanoTime() / 1_000_000));
@@ -185,16 +183,6 @@ final class Session {
     MoonlightStream moonlight() {
         if (moonlight == null) moonlight = platform.newMoonlight();
         return moonlight;
-    }
-
-    /** 게임 스트리밍이 켜졌나. 꺼져 있어도 {@link #moonlight} 는 답한다: 쉬고 있고, 시작시키는 길(타일·전환·명령)이 모두 막혀 있다 */
-    boolean gameStreaming() { return platform.gameStreaming(); }
-
-    /** 게임 스트리밍을 켜거나 껐다. 껐으면 하던 것을 멈춘다: 붙어 있으면 연결만 끊고(PC 세션은 남는다) 데스크탑으로, 페어링은 그만둔다 */
-    void gameStreamingChanged() {
-        if (gameStreaming()) return;
-        apps.turnedOff();
-        if (moonlight != null && moonlight.state() != MoonlightStream.State.IDLE) moonlight.disconnect();
     }
 
     /** 만들어 둔 문라이트 스트림. 아직 없으면 null (여기서 만들지 않는다: 엔진·박자 재기를 엿보기만 하는 곳이 쓴다) */

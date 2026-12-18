@@ -1,6 +1,5 @@
 package io.github.gjaku1031.pocketop.extension;
 
-import static io.github.gjaku1031.pocketop.extension.Manifest.map;
 import static io.github.gjaku1031.pocketop.extension.Manifest.strings;
 
 import io.github.gjaku1031.pocketop.R;
@@ -8,11 +7,7 @@ import io.github.gjaku1031.pocketop.catalog.Repository;
 import io.github.gjaku1031.pocketop.text.ShownText;
 
 import java.math.BigInteger;
-import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
-import java.util.Objects;
-import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -33,8 +28,6 @@ final class Fit {
         Ubuntu ubuntu();
         /** 규격의 능력 이름. 모르는 이름은 없는 것이다 */
         boolean has(String capability);
-        /** 앱에 든 기능 가운데 확장으로 켤 수 있는 것의 이름 */
-        Set<String> builtins();
     }
 
     private static final Pattern APP_VERSION = Pattern.compile("([0-9]+\\.[0-9]+\\.[0-9]+)(-.*)?");
@@ -70,7 +63,6 @@ final class Fit {
 
     /** {@link #rest} 에서 출처를 뺀 것: 아직 받지 않은 목록의 항목이나 이미 깔린 것이 이 폰에 맞나 */
     static ShownText phone(Manifest m, Device d) {
-        if (!d.builtins().containsAll(builtins(m))) return BROKEN;
         if (strings(m.json(), "platforms").stream().noneMatch(d.abis()::contains)) return ShownText.of(R.string.ext_fit_device);
         if (d.ubuntu() == Ubuntu.NONE && !m.ubuntu().equals("none")) return ShownText.of(R.string.ext_fit_ubuntu);
         if (m.ubuntu().equals("desktop") && d.ubuntu() != Ubuntu.DESKTOP) return ShownText.of(R.string.ext_fit_desktop);
@@ -89,15 +81,5 @@ final class Fit {
             case MADE -> Repository.made(id);
             default -> true;
         };
-    }
-
-    /** 확장이 켜려는 앱 기능. 위젯의 원천은 아니다: 모르는 원천은 "—" 로 보일 뿐이다 (규격 3.6) */
-    static List<String> builtins(Manifest m) {
-        List<String> out = new ArrayList<>();
-        for (Map<String, Object> t : m.items("tiles")) out.add((String) map(t.get("action")).get("builtin"));
-        for (Map<String, Object> w : m.items("widgets")) out.add((String) map(w.get("tap")).get("builtin"));
-        for (Map<String, Object> s : m.items("settings")) out.add((String) s.get("builtin"));
-        out.removeIf(Objects::isNull);
-        return out;
     }
 }

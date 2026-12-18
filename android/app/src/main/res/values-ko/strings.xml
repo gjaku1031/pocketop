@@ -405,12 +405,6 @@
     <string name="file_theme_done">색 테마를 가져와 적용: %1$s</string>
 
     <!-- 문라이트 명령의 설명과 답 (mcp/MoonlightCommands, PocketopMcp) -->
-    <string name="feature_streaming">게임 스트리밍 (Moonlight 호환)</string>
-    <string name="feature_streaming_summary">PC 화면을 모니터로</string>
-    <string name="feature_streaming_about">Sunshine이나 Apollo가 실행 중인 PC의 화면을 모니터로 스트리밍. Moonlight와 Artemis 기반, Pocketop에 내장</string>
-    <string name="feature_streaming_needs">PC에 Apollo 필요</string>
-    <string name="feature_streaming_data">게임 스트리밍의 PC 목록·페어링 키·화질·기록</string>
-    <string name="moon_cmd_off">게임 스트리밍 꺼짐. Pocketop 마켓에서 ‘게임 스트리밍’을 설치하면 켜짐</string>
     <string name="moon_cmd_status_title">게임 스트리밍 상태</string>
     <string name="moon_cmd_status_desc">게임 스트리밍의 상태(연결·끊김), 페어링한 스트림 PC 목록과 고른 PC, 화질 설정의 지금 값.</string>
     <string name="moon_cmd_status">%1$s\n\n스트림 PC:\n%2$s\n\n화질 설정 (moonlight_set):\n%3$s</string>
@@ -1523,7 +1517,6 @@
     <string name="ext_tap_desktop">%1$s (데스크톱이 떠 있을 때): %2$s</string>
     <string name="ext_setting_apply">%1$s 설정을 바꿀 때: %2$s</string>
     <string name="ext_setting_run">%1$s 설정을 누를 때: %2$s</string>
-    <string name="ext_builtin">켜는 앱 기능</string>
     <string name="ext_commands">터미널에 추가하는 명령</string>
     <!-- 확장을 깔 수 없는 까닭 (extension/Fit) -->
     <string name="ext_fit_update_to">Pocketop 업데이트 필요 (%1$s 이상)</string>
@@ -1535,7 +1528,6 @@
     <string name="ext_fit_desktop">데스크톱 필요</string>
     <string name="ext_fit_capability">이 기기에서 지원 안 함: %1$s</string>
     <string name="ext_fit_wireless">무선 디버깅 필요 (개발자 옵션에서 켜고 Pocketop과 페어링)</string>
-    <string name="ext_fit_carried">Pocketop 내장 확장이라 따로 설치하지 않음</string>
     <string name="ext_fit_official">공식 확장만 받을 수 있는 권한 요구: 터미널에서 Pocketop 기능 사용</string>
     <string name="ext_dep_missing">%1$s에 필요한 확장을 찾을 수 없습니다: %2$s (%3$s)</string>
     <string name="ext_dep_range">%1$s에는 %2$s의 %3$s 버전이 필요하지만 쓸 수 있는 버전은 %4$s입니다</string>
@@ -1679,12 +1671,9 @@
     <string name="market_version_installed">버전: %1$s (설치됨)</string>
     <string name="market_version_update">버전: %1$s 설치됨, 새 버전 %2$s</string>
     <string name="market_source_official">공식 · 검토된 커밋 %1$s</string>
-    <string name="market_source_app">내장</string>
     <string name="market_source_made">이 폰에서 만듦</string>
-    <string name="market_feature_used">이 기능을 쓰는 확장이 있어 제거 불가: %1$s</string>
     <string name="market_source">저장소: %1$s</string>
     <string name="market_license">라이선스: %1$s</string>
-    <string name="market_needs">필요한 것: %1$s</string>
     <string name="market_needs_ubuntu">우분투 필요</string>
     <string name="market_needs_desktop">우분투 데스크톱 필요</string>
     <string name="market_depends">함께 있어야 하는 확장: %1$s</string>
@@ -1766,8 +1755,6 @@
     <string name="extension_update">업데이트 있음 (%1$s)</string>
     <string name="extension_broken">고장</string>
     <string name="extension_unknown">목록에 그런 확장이 없음. extension_list로 id 확인</string>
-    <string name="extension_feature">Pocketop 내장</string>
-    <string name="extension_feature_phone">Pocketop 내장 기능이라 여기서는 바꿀 수 없음. 폰의 마켓에서 설치하거나 제거하도록 사용자에게 알릴 것</string>
 
     <!-- 즐겨찾기 타일 (FavouriteDesk, favourite/) -->
     <string name="favourite_add">타일 만들기</string>
@@ -1810,7 +1797,6 @@
     <string name="favourite_command_missing">명령 없음</string>
     <string name="favourite_command_denied">실행할 수 없는 명령</string>
     <string name="favourite_command_code">실패 (종료 코드 %1$d)</string>
-    <string name="favourite_streaming_off">게임 스트리밍 꺼짐</string>
     <string name="favourite_pc_gone">페어링한 PC가 아님</string>
     <!-- 앱 단축키 짝 -->
     <string name="setting_keys_none">없음</string>

@@ -61,7 +61,6 @@ final class DebugCommands {
         GUI_WORDS.put("files", NO_SCREEN);
         GUI_WORDS.put("shellinput", NO_SCREEN);
         GUI_WORDS.put("widget", NO_POCKETOP);
-        GUI_WORDS.put("feature", NO_SCREEN);
         GUI_WORDS.put("extension", NO_POCKETOP);
         GUI_WORDS.put("crash", NO_SCREEN);
     }

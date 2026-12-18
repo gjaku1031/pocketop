@@ -2,7 +2,6 @@ package io.github.gjaku1031.pocketop;
 
 import io.github.gjaku1031.pocketop.SettingsPage.Kind;
 import io.github.gjaku1031.pocketop.SettingsPage.Row;
-import io.github.gjaku1031.pocketop.extension.AppFeatures;
 import io.github.gjaku1031.pocketop.extension.ExtensionSetting;
 import io.github.gjaku1031.pocketop.extension.ExtensionSettings.Shown;
 import io.github.gjaku1031.pocketop.text.Texts;
@@ -56,13 +55,11 @@ final class SettingsExtensions {
             case NUMBER -> Kind.STEP;
             case CHOICE, TEXT, IMAGE, KEYS -> Kind.PICK;
             case ACTION -> Kind.RUN;
-            case BUILTIN -> Kind.OPEN;
         };
-        AppFeatures.Feature f = i.type() == ExtensionSetting.Type.BUILTIN ? AppFeatures.Feature.of(i.builtin()) : null;
         List<String> sub = new ArrayList<>();
         if (tagged) sub.add(Texts.get(R.string.settings_extension_from, i.from()));
         if (i.sub() != null) sub.add(i.sub());
         if (s.rests()) sub.add(Texts.get(R.string.ext_fit_desktop));   // 깔린 확장이 쉬는 까닭은 이것 하나다 (Declared)
-        return new Row(ID + s.key(), kind, f == null ? i.label() : f.title(), i.shown(s.value()), sub.isEmpty() ? null : String.join("\n", sub), Boolean.TRUE.equals(s.value()));
+        return new Row(ID + s.key(), kind, i.label(), i.shown(s.value()), sub.isEmpty() ? null : String.join("\n", sub), Boolean.TRUE.equals(s.value()));
     }
 }

@@ -353,20 +353,6 @@ class ExtensionsTest {
         nothingLeft();
     }
 
-    @Test void 앱에_실려_나오는_확장은_의존으로_와도_엔진으로_깔지_않는다() throws Exception {
-        port.phone.builtins = Set.of("game-streaming");
-        Map<String, Object> streaming = manifest("game-streaming", "1.0.0");
-        Examples.set(streaming, "/needs/ubuntu", "none");
-        Examples.set(streaming, "/tiles", Examples.one("game-streaming").get("tiles"));
-        Examples.set(streaming, "/tiles/0/icon", "nf:f11b");
-        assertEquals("확장을 설치할 수 없습니다. Pocketop 내장 확장이라 따로 설치하지 않음", get(start(official(streaming))).title());
-        list.put("game-streaming", official(streaming));
-        assertEquals("확장을 설치할 수 없습니다. 함께 설치할 game-streaming: Pocketop 내장 확장이라 따로 설치하지 않음",
-                get(start(official(manifest("aa", "1.0.0", "game-streaming *")))).title());
-        assertEquals(List.of(), port.commands(), "엔진에 닿지 않는다");
-        nothingLeft();
-    }
-
     @Test void 엔진이_의존_때문에_안_된다면_어느_확장인지_알린다() throws Exception {
         list.put("bb", official(manifest("bb", "1.2.0")));
         port.engine.put("check", "echo '{\"ok\": false, \"error\": {\"code\": \"command-exists\", \"name\": \"x\", \"ext\": \"bb\"}, \"notes\": []}'; exit 2");
@@ -539,31 +525,6 @@ class ExtensionsTest {
         assertEquals(List.of("uninstall", "aa", "--changed", "restore", "--purge", "--with-dependents"), port.calls.get(2));
         assertEquals(List.of(List.of("aa", "top", "low")), port.removed, "함께 지운 확장의 타일 아이콘 이미지도 지운다");
         nothingLeft();
-    }
-
-    private static Map<String, Object> couch(String id) {
-        return Examples.set(manifest(id, "1.0.0"), "/settings", Examples.array(Examples.object("id", "pcs", "type", "builtin", "builtin", "game-streaming")));
-    }
-
-    @Test void 앱_기능을_쓰던_마지막_확장을_같이_지우기로_지우면_그_데이터도_지운다() throws Exception {
-        String data = "게임 스트리밍의 PC 목록·페어링 키·화질·기록";
-        port.installed(couch("aa"), "official");
-        port.installed(couch("bb"), "official");
-        assertEquals(List.of(), extensions.planRemoval("aa").data(), "아직 쓰는 확장이 있다");
-        remove(false);
-        assertFalse(port.events.contains("erase game-streaming"), port.events.toString());
-        Files.delete(port.guestHome().toPath().resolve(".local/state/pocketop/engine/records/bb.json"));
-        port.carried = true;
-        assertEquals(List.of(), extensions.planRemoval("aa").data(), "앱에 실려 나오는 확장이 켜 두었다");
-        port.carried = false;
-        assertEquals(List.of(data), extensions.planRemoval("aa").data());
-        extensions.remove("aa", false, false, false);
-        assertFalse(port.events.contains("erase game-streaming"), "같이 지우기를 고르지 않았다");
-        remove(false);
-        assertEquals(List.of("uninstall", "erase game-streaming", "up"), port.events.subList(port.events.size() - 3, port.events.size()));
-        port.installed(couch("bb"), "official");
-        Files.writeString(port.guestRoot().toPath().resolve("opt/pocketop/ext/bb/1.0.0/extension.json"), "{}");
-        assertEquals(List.of(), extensions.planRemoval("aa").data(), "남는 확장을 읽을 수 없으면 지우지 않는다");
     }
 
     @Test void 제거가_끊기면_마저_지우고_된_것으로_알린다() throws Exception {

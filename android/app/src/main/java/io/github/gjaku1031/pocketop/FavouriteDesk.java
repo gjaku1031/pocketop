@@ -52,9 +52,8 @@ final class FavouriteDesk {
         this.iconFace = iconFace;
     }
 
-    /** 페어링한 PC 의 uuid. 게임 스트리밍이 꺼졌으면 null */
+    /** 페어링한 PC 의 uuid */
     static Set<String> pcs(Session session) {
-        if (!session.gameStreaming()) return null;
         Set<String> out = new HashSet<>();
         for (StreamPc p : session.moonlight().pcs()) out.add(p.uuid);
         return out;
@@ -71,7 +70,7 @@ final class FavouriteDesk {
         what.put(Favourite.Kind.APP.label(), () -> addApp(cell));
         what.put(Favourite.Kind.KEYS.label(), () -> keys("", keys -> name(auto(Favourite.Kind.KEYS, keys), n -> create(cell, Favourite.Kind.KEYS, n, keys, ""))));
         what.put(Favourite.Kind.COMMAND.label(), () -> command("", c -> name(auto(Favourite.Kind.COMMAND, c), n -> create(cell, Favourite.Kind.COMMAND, n, c, ""))));
-        if (session.gameStreaming() && !session.moonlight().pcs().isEmpty()) what.put(Favourite.Kind.PC.label(), () -> addPc(cell));
+        if (!session.moonlight().pcs().isEmpty()) what.put(Favourite.Kind.PC.label(), () -> addPc(cell));
         pocketop.ask(Texts.get(R.string.favourite_add), null, what);
     }
 

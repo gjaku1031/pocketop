@@ -306,39 +306,31 @@ final class Consent {
 
     // ================= 명령 =================
     private void commands() {
-        List<String> auto = new ArrayList<>(), tap = new ArrayList<>(), builtin = new ArrayList<>();
+        List<String> auto = new ArrayList<>(), tap = new ArrayList<>();
         for (Map<String, Object> s : m.items("services"))
             auto.add(Texts.get(s.get("when").equals("desktop") ? R.string.ext_service_desktop : R.string.ext_service_base, argv(strings(s, "cmd"))));
         for (Map<String, Object> s : m.items("startup"))
             auto.add(Texts.get(s.get("when").equals("desktop") ? R.string.ext_startup_desktop : R.string.ext_startup_base, argv(strings(s, "cmd"))));
-        for (Map<String, Object> t : m.items("tiles")) action(Texts.get(R.string.ext_tile, t.get("id")), map(t.get("action")), tap, builtin);
+        for (Map<String, Object> t : m.items("tiles")) action(Texts.get(R.string.ext_tile, t.get("id")), map(t.get("action")), tap);
         for (Map<String, Object> w : m.items("widgets")) {
             Map<String, Object> source = map(w.get("source"));
             if (source.containsKey("cmd")) auto.add(Texts.get(R.string.ext_widget_every, w.get("id"), w.getOrDefault("every", 30L), argv(strings(source, "cmd"))));
-            if (w.containsKey("tap")) action(Texts.get(R.string.ext_widget, w.get("id")), map(w.get("tap")), tap, builtin);
+            if (w.containsKey("tap")) action(Texts.get(R.string.ext_widget, w.get("id")), map(w.get("tap")), tap);
         }
         for (Map<String, Object> s : m.items("settings")) {
             if (s.containsKey("apply")) tap.add(Texts.get(R.string.ext_setting_apply, s.get("id"), argv(strings(s, "apply"))));
             if (s.containsKey("run")) tap.add(Texts.get(R.string.ext_setting_run, s.get("id"), argv(strings(s, "run"))));
-            builtin(s, builtin);
         }
         add(R.string.ext_auto, auto, true);
         add(R.string.ext_on_tap, tap, false);
-        add(R.string.ext_builtin, builtin, false);
         add(R.string.ext_commands, strings(m.json(), "commands"), false);
     }
 
-    private static void action(String who, Map<String, Object> action, List<String> tap, List<String> builtin) {
+    private static void action(String who, Map<String, Object> action, List<String> tap) {
         for (String kind : List.of("guest", "terminal"))
             if (action.containsKey(kind)) tap.add(Texts.get(R.string.ext_tap, who, argv(strings(action, kind))));
         Map<String, Object> monitor = map(action.get("monitor"));
         if (monitor.containsKey("cmd")) tap.add(Texts.get(R.string.ext_tap, who, argv(strings(monitor, "cmd"))));
         if (monitor.containsKey("desktop")) tap.add(Texts.get(R.string.ext_tap_desktop, who, argv(strings(monitor, "desktop"))));
-        builtin(action, builtin);
-    }
-
-    private static void builtin(Map<String, Object> from, List<String> out) {
-        String name = (String) from.get("builtin");
-        if (name != null && !out.contains(name)) out.add(name);
     }
 }

@@ -1,10 +1,8 @@
 package io.github.gjaku1031.pocketop;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.gjaku1031.pocketop.moonlight.FakeStreamEngine;
 import io.github.gjaku1031.pocketop.moonlight.MoonlightStream;
@@ -54,8 +52,6 @@ class SessionTest {
         @Override public void listenOpen(io.github.gjaku1031.pocketop.web.GuestOpen.Opener open) { opens.add(open); }
         final FakeStreamEngine stream = new FakeStreamEngine();
         int moonlightsMade;
-        boolean streaming = true;
-        @Override public boolean gameStreaming() { return streaming; }
         @Override public MoonlightStream newMoonlight() { moonlightsMade++; return new MoonlightStream(stream, stream, stream.refresh.rate); }
         @Override public void later(long ms, Runnable r) { delays.add(ms); timers.add(r); }
         @Override public void startProgram(io.github.gjaku1031.pocketop.extension.ExtensionRun run, java.util.function.IntConsumer ended) { }
@@ -250,34 +246,5 @@ class SessionTest {
 
         assertNull(session.local());
         assertEquals(List.of(), log);
-    }
-
-    // ================= 게임 스트리밍 끄기 (#41) =================
-    @Test
-    void 게임_스트리밍을_끄면_붙은_연결과_하던_페어링을_멈춘다() {
-        platform.stream.pc = FakeStreamEngine.pc("집PC", "192.0.2.10");
-        session.moonlight().surfaceReady(new Object(), null, 2560, 1440);
-        session.apps().open(MonitorApp.MOONLIGHT);
-        session.gameStreamingChanged();
-        assertEquals(MonitorApp.MOONLIGHT, session.monitorApp(), "켜져 있다");
-
-        platform.streaming = false;
-        session.gameStreamingChanged();
-        assertEquals(MonitorApp.DESKTOP, session.monitorApp());
-        assertEquals(MoonlightStream.State.IDLE, session.moonlight().state());
-        assertEquals(1, session.moonlight().pcs().size(), "PC 목록은 남는다");
-
-        platform.streaming = true;
-        session.moonlight().pair("192.0.2.10", "1234");   // 페어링은 모니터 앱이 데스크탑이어도 돈다
-        platform.streaming = false;
-        session.gameStreamingChanged();
-        assertEquals(MoonlightStream.State.IDLE, session.moonlight().state());
-    }
-
-    @Test
-    void 만든_적_없는_스트림은_끌_때도_만들지_않는다() {
-        platform.streaming = false;
-        session.gameStreamingChanged();
-        assertEquals(0, platform.moonlightsMade);
     }
 }

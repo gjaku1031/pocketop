@@ -117,28 +117,6 @@ class MarketTest {
         assertTrue(market().find(Tab.INSTALLED, "ssh").official);
     }
 
-    @Test void 앱에_든_게임_스트리밍이_공식_칸의_맨_앞이고_목록의_같은_것은_숨긴다() throws Exception {
-        official(ext("ssh", "1.0.0")).official(ext("game-streaming", "9.0.0"));
-        Market m = market();
-        assertEquals(List.of("game-streaming", "ssh"), m.items(Tab.OFFICIAL).stream().map(i -> i.id).toList());
-        check(m.find(Tab.OFFICIAL, "game-streaming"), Mark.NONE, null, Act.INSTALL);
-        assertNull(m.find(Tab.INSTALLED, "game-streaming"));
-        assertEquals(List.of(), m.detail(m.find(Tab.OFFICIAL, "game-streaming")).groups());
-        assertEquals(List.of("제작자: Pocketop", "내장", "필요한 것: PC에 Apollo 필요"),
-                m.detail(m.find(Tab.OFFICIAL, "game-streaming")).facts());
-        port.carried = true;
-        check(market().find(Tab.INSTALLED, "game-streaming"), Mark.INSTALLED, null, Act.REMOVE);
-    }
-
-    @Test void 게임_스트리밍을_쓰는_확장이_있으면_지우지_못하고_누가_쓰는지_보인다() throws Exception {
-        Map<String, Object> couch = Examples.set(ext("couch", "1.0.0"), "/settings", Examples.array(Examples.object("id", "x", "type", "builtin", "builtin", "game-streaming")));
-        port.installed(couch, "official");
-        port.carried = true;
-        Market.Item i = market().find(Tab.INSTALLED, "game-streaming");
-        assertEquals(List.of(), i.acts);
-        assertTrue(i.why.contains("couch"), i.why);
-    }
-
     private static PhoneRecords.Entry lost(String id, String origin) { return new PhoneRecords.Entry(id, "1.0.0", origin, SHA, false, "base", false, true); }
 
     /** 우분투를 다시 깐 뒤 거절했거나 못 깐 것 (규격 5.4·5.5) */
@@ -410,7 +388,7 @@ class MarketTest {
         official(ext("office", "1.0.0"));
         port.installed(ext("ssh", "1.0.0"), "official");
         Market m = market();
-        assertEquals(List.of("game-streaming", "pack", "office"), ids(m.rows(Tab.OFFICIAL)));
+        assertEquals(List.of("pack", "office"), ids(m.rows(Tab.OFFICIAL)));
         assertEquals(List.of("ssh"), ids(m.rows(Tab.INSTALLED)), "깔린 것은 그대로 보인다");
         Market.Detail d = m.detail(m.find(Tab.OFFICIAL, "pack"));
         assertEquals(List.of("ssh", "chips"), ids(d.parts()));
@@ -435,7 +413,7 @@ class MarketTest {
         list.partOf("loop-two");
         official(pack("loop-two", "loop"));
         list.partOf("loop");
-        assertEquals(List.of("game-streaming", "a", "b", "newer", "other", "c", "loop", "loop-two"), ids(market().rows(Tab.OFFICIAL)));
+        assertEquals(List.of("a", "b", "newer", "other", "c", "loop", "loop-two"), ids(market().rows(Tab.OFFICIAL)));
     }
 
     // ================= 부품 (#189) =================
@@ -450,11 +428,11 @@ class MarketTest {
 
     @Test void 부품은_어느_칸에도_줄이_없다() throws Exception {
         component(ext("wine", "1.0.0")).official(user("talk", "1.0.0", "^1.0.0", "wine")).official(ext("office", "1.0.0"));
-        assertEquals(List.of("game-streaming", "talk", "office"), ids(market().rows(Tab.OFFICIAL)));
+        assertEquals(List.of("talk", "office"), ids(market().rows(Tab.OFFICIAL)));
         port.installed(ext("wine", "1.0.0"), "official");
         port.installed(user("talk", "1.0.0", "^1.0.0", "wine"), "official");
         Market m = market();
-        assertEquals(List.of("game-streaming", "talk", "office"), ids(m.rows(Tab.OFFICIAL)));
+        assertEquals(List.of("talk", "office"), ids(m.rows(Tab.OFFICIAL)));
         assertEquals(List.of("talk"), ids(m.rows(Tab.INSTALLED)));
         check(m.find(Tab.INSTALLED, "talk"), Mark.INSTALLED, null, Act.REMOVE);
         assertEquals(List.of(), m.updates());
@@ -468,7 +446,7 @@ class MarketTest {
         component(ext("box", "1.0.0")).component(user("wine", "1.0.0", "^1.0.0", "box")).official(user("mac", "1.0.0", "^1.0.0", "wine", "chips")).official(ext("chips", "1.0.0"));
         for (Map<String, Object> m : List.of(ext("box", "1.0.0"), user("wine", "1.0.0", "^1.0.0", "box"), user("mac", "1.0.0", "^1.0.0", "wine", "chips"), ext("chips", "1.0.0"))) port.installed(m, "official");
         Market m = market();
-        assertEquals(List.of("game-streaming", "mac", "chips"), ids(m.rows(Tab.OFFICIAL)));
+        assertEquals(List.of("mac", "chips"), ids(m.rows(Tab.OFFICIAL)));
         assertEquals(List.of("chips", "mac"), ids(m.rows(Tab.INSTALLED)));
     }
 
@@ -497,7 +475,7 @@ class MarketTest {
         component(ext("wine", "1.1.0")).official(user("talk", "1.0.0", "^1.0.0", "wine"));
         port.installed(ext("wine", "1.0.0"), "official");
         Market m = market();
-        assertEquals(List.of("game-streaming", "talk"), ids(m.rows(Tab.OFFICIAL)));
+        assertEquals(List.of("talk"), ids(m.rows(Tab.OFFICIAL)));
         assertEquals(List.of("wine"), ids(m.rows(Tab.INSTALLED)));
         assertEquals(List.of("wine"), ids(m.updates()));
         check(m.find(Tab.INSTALLED, "wine"), Mark.UPDATE, null, Act.UPDATE, Act.REMOVE);
@@ -543,7 +521,7 @@ class MarketTest {
         port.installed(ext("my.wine", "1.0.0"), "made");
         port.installed(ext("my.ssh", "1.0.0"), "made");
         Market m = market();
-        assertEquals(List.of("game-streaming", "wine", "pack"), ids(m.rows(Tab.OFFICIAL)), "목록에 wine 을 쓰는 확장이 없다");
+        assertEquals(List.of("wine", "pack"), ids(m.rows(Tab.OFFICIAL)), "목록에 wine 을 쓰는 확장이 없다");
         assertEquals(List.of("my.ssh", "my.talk", "my.wine"), ids(m.rows(Tab.INSTALLED)));
         Market.Item talk = m.find(Tab.INSTALLED, "my.talk");
         assertTrue(talk.made, "부품의 업데이트를 얹은 줄도 만든 것이다");
@@ -567,16 +545,6 @@ class MarketTest {
         assertEquals("⁨xkcehc⁩", i.summary);
         assertEquals("⁨first⁩\n⁨second⁩", market.detail(i).description());
         assertTrue(market.detail(i).warning().startsWith("확인 안 됨"));
-    }
-
-    @Test void 앱에_든_기능은_목록에_한_줄만_보이고_판과_설명은_상세에_있다() throws Exception {
-        port.carried = true;
-        Market m = market();
-        Market.Item i = m.find(Tab.INSTALLED, "game-streaming");
-        assertEquals("PC 화면을 모니터로", i.summary);
-        Market.Detail d = m.detail(i);
-        assertTrue(d.description().contains("Moonlight"), "바탕으로 한 것의 이름은 상세에 남는다 (결정 74)");
-        assertTrue(d.facts().contains("버전: " + i.installed + " (설치됨)"), d.facts().toString());
     }
 
     @Test void 예제_확장의_상세에는_확인창과_같은_줄이_보인다() throws Exception {

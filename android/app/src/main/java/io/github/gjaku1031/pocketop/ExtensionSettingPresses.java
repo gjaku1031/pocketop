@@ -28,8 +28,6 @@ final class ExtensionSettingPresses {
         void pairs(ExtensionSetting s, String now);
         /** 화면 없이 띄운다 */
         void run(ExtensionRun run, Runnable failed);
-        /** 앱에 든 기능의 화면을 연다 */
-        void open(String builtin);
         void tell(String text);
     }
 
@@ -52,7 +50,6 @@ final class ExtensionSettingPresses {
             case TEXT -> port.type(i, (String) s.value(), text -> port.change(i, now -> text));
             case KEYS -> port.pairs(i, (String) s.value());
             case ACTION -> port.run(new ExtensionRun(i.ext(), ExtensionRun.Kind.SETTING, i.id(), ExtensionRun.How.RUN), () -> port.tell(i.label() + ": " + Texts.get(R.string.home_extension_failed)));
-            case BUILTIN -> port.open(i.builtin());
             case IMAGE -> {
                 List<Choice> out = new ArrayList<>();
                 for (ExtensionSetting.Choice c : i.choices()) out.add(new Choice(c.label(), i.picked(s.value(), c), () -> port.choose(i, c.value())));

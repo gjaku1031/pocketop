@@ -18,7 +18,7 @@ import java.util.Set;
 /** 확장 타일의 홈 자리 (#40, 규격 3.5) */
 class ExtensionHomeTest {
     private static ExtensionTile tile(String ext) {
-        return new ExtensionTile(ext, "예제", "t", null, null, "t", null, new ExtensionPress(ext, ExtensionRun.Kind.TILE, "t", "t", ExtensionPress.How.GUEST, null, false), false);
+        return new ExtensionTile(ext, "예제", "t", null, null, "t", null, new ExtensionPress(ext, ExtensionRun.Kind.TILE, "t", "t", ExtensionPress.How.GUEST, false), false);
     }
 
     private final Map<HomeSlots.Area, String> saved = new EnumMap<>(HomeSlots.Area.class);

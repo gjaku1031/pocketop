@@ -610,10 +610,7 @@ class PhoneScreen implements TileGrid.Listener {
      */
     private void redraw() {
         PhoneScreenState s = gather.state();
-        if (tiles.page() == Page.MOONLIGHT) {
-            if (s.moonLabel == null) { show(Page.HOME); return; }   // 보는 사이에 게임 스트리밍을 껐다 (#41)
-            moonPage.refresh();
-        }
+        if (tiles.page() == Page.MOONLIGHT) moonPage.refresh();
         for (TileGrid g : new TileGrid[]{home, desktop, mic, camera}) g.setWide(!s.side);
         drawn.draw(s);
         noticeClear.setVisibility(tiles.page() == Page.NOTICES && !s.notices.past().isEmpty() ? View.VISIBLE : View.GONE);
@@ -627,7 +624,7 @@ class PhoneScreen implements TileGrid.Listener {
     @Override public void onTile(TileGrid.Tile t) { act(tiles.press(t), t.source instanceof ExtensionTile e ? e.press() : null); }
 
     /** 확장의 위젯 누름 (#40) */
-    void press(ExtensionPress p) { act(PhoneScreenTiles.press(p), p); }
+    void press(ExtensionPress p) { act(PhoneScreenTiles.EXTENSION, p); }
 
     /** @param p 확장의 것을 눌렀으면 그 할 일, 아니면 null */
     private void act(PhoneScreenTiles.Action a, ExtensionPress p) {
@@ -758,10 +755,6 @@ class PhoneScreen implements TileGrid.Listener {
         }
         @Override public void pairs(ExtensionSetting s, String now) { keyPairs.open(s, now); }
         @Override public void run(ExtensionRun run, Runnable failed) { ((PocketopApp) act.getApplication()).actions().press(run, () -> h.post(failed)); }
-        @Override public void open(String builtin) {
-            PhoneScreenTiles.Page p = PhoneScreenTiles.page(builtin);
-            if (p != null) show(p);
-        }
         @Override public void tell(String text) { act.toast(PhoneHeadline.Toast.WARN, text); }
     });
 

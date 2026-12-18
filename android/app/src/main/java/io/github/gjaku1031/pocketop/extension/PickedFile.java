@@ -50,7 +50,7 @@ final class PickedFile {
         }
         String id = reader.head(StrictJson.parse(bundle.manifest())).id();
         // 점이 없는 id 는 공식 확장의 것이다 (규격 3.1): 목록을 아직 받지 못한 폰에서도, 앞으로 오를 것도 차지하지 못한다
-        if (id.indexOf('.') < 0 || AppFeatures.Feature.of(id) != null || official.test(id)) throw new ShownFailure(Texts.get(R.string.ext_file_official, id));
+        if (id.indexOf('.') < 0 || official.test(id)) throw new ShownFailure(Texts.get(R.string.ext_file_official, id));
         return copy;
     }
 

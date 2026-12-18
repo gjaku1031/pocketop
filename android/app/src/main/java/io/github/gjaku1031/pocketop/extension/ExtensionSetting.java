@@ -17,14 +17,14 @@ import java.util.Map;
  * @param from    보일 꼴로 다듬은 확장의 이름
  * @param group   설정의 어느 묶음에도 보이나, 확장의 화면에만이면 null
  * @param choices 고를 것: choice 는 값과 이름, image 는 묶음 안의 그림과 이름
- * @param def     기본값 (action·builtin 은 null)
+ * @param def     기본값 (action 은 null)
  * @param command 값을 바꾸거나(apply) 누르면(run) 도는 게스트 명령이 있다
  * @param pocketop    고른 그림이 폰 화면 배경도 된다
  * @param desktop 고른 그림이 모니터 바탕화면의 배경도 된다
  */
 public record ExtensionSetting(String ext, String from, String id, Type type, String label, String sub, Group group, List<Choice> choices, Object def,
-                               long min, long max, long step, int maxLength, boolean command, boolean pocketop, boolean desktop, String builtin) {
-    public enum Type { TOGGLE, CHOICE, NUMBER, TEXT, IMAGE, /** 단축키와 앱의 짝 ({@link KeyPairs}) */ KEYS, ACTION, BUILTIN }
+                               long min, long max, long step, int maxLength, boolean command, boolean pocketop, boolean desktop) {
+    public enum Type { TOGGLE, CHOICE, NUMBER, TEXT, IMAGE, /** 단축키와 앱의 짝 ({@link KeyPairs}) */ KEYS, ACTION }
 
     public enum Group { LOOK, UBUNTU, CONNECTION }
 
@@ -53,7 +53,7 @@ public record ExtensionSetting(String ext, String from, String id, Type type, St
     }
 
     private static ExtensionSetting app(String id, String label, String sub, boolean pocketop) {
-        return new ExtensionSetting(APP, "", id, Type.IMAGE, label, sub, Group.LOOK, List.of(), "", 0, 0, 1, 0, false, pocketop, true, null);
+        return new ExtensionSetting(APP, "", id, Type.IMAGE, label, sub, Group.LOOK, List.of(), "", 0, 0, 1, 0, false, pocketop, true);
     }
 
     /** 값이 될 수 있는 그림을 앱이 두는 자리, 확장의 설정 폴더 기준 */
@@ -71,7 +71,7 @@ public record ExtensionSetting(String ext, String from, String id, Type type, St
     static String name(Object path) { return ((String) path).substring(((String) path).lastIndexOf('/') + 1); }
 
     /** 값이 있는 항목이다 */
-    public boolean valued() { return type != Type.ACTION && type != Type.BUILTIN; }
+    public boolean valued() { return type != Type.ACTION; }
 
     /** @param from 다듬은 확장의 이름 */
     static List<ExtensionSetting> of(Manifest m, String from) {
@@ -91,7 +91,7 @@ public record ExtensionSetting(String ext, String from, String id, Type type, St
                     sub.isEmpty() ? null : sub, s.containsKey("group") ? Group.valueOf(((String) s.get("group")).toUpperCase(java.util.Locale.ROOT)) : null,
                     List.copyOf(choices), type == Type.IMAGE ? "" : s.get("default"),
                     number(s, "min", 0), number(s, "max", 0), number(s, "step", 1), (int) number(s, "maxLength", MAX_TEXT),
-                    s.containsKey("apply") || s.containsKey("run"), s.containsKey("phone"), s.containsKey("desktop"), (String) s.get("builtin")));
+                    s.containsKey("apply") || s.containsKey("run"), s.containsKey("phone"), s.containsKey("desktop")));
         }
         return List.copyOf(out);
     }

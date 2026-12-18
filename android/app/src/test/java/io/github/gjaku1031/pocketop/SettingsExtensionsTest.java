@@ -23,13 +23,13 @@ import java.util.function.UnaryOperator;
 class SettingsExtensionsTest {
     private static Shown item(String ext, String id, Type type, ExtensionSetting.Group group, Object value) {
         List<ExtensionSetting.Choice> choices = type == Type.CHOICE ? List.of(new ExtensionSetting.Choice("a", "하나"), new ExtensionSetting.Choice("b", "둘")) : List.of();
-        return new Shown(new ExtensionSetting(ext, "예제", id, type, "이름 " + id, "도움말", group, choices, value, 0, 9, 2, 20, true, false, false, type == Type.BUILTIN ? "game-streaming" : null), value, false);
+        return new Shown(new ExtensionSetting(ext, "예제", id, type, "이름 " + id, "도움말", group, choices, value, 0, 9, 2, 20, true, false, false), value, false);
     }
 
     private static final Shown HIDE = item("a.b", "hide", Type.TOGGLE, ExtensionSetting.Group.LOOK, true), HEIGHT = item("a.b", "height", Type.NUMBER, null, 4L),
             SESSION = item("c.d", "session", Type.CHOICE, ExtensionSetting.Group.CONNECTION, "b"), PREFIX = item("c.d", "prefix", Type.TEXT, null, "x"),
-            RESET = item("c.d", "reset", Type.ACTION, ExtensionSetting.Group.UBUNTU, null), STREAM = item("c.d", "stream", Type.BUILTIN, null, null);
-    private static final List<Shown> ALL = List.of(HIDE, HEIGHT, SESSION, PREFIX, RESET, STREAM);
+            RESET = item("c.d", "reset", Type.ACTION, ExtensionSetting.Group.UBUNTU, null);
+    private static final List<Shown> ALL = List.of(HIDE, HEIGHT, SESSION, PREFIX, RESET);
 
     // ================= 줄 =================
     @Test void 묶음을_적은_것만_앱의_줄_뒤에_확장의_이름을_달고_끼어든다() {
@@ -53,10 +53,9 @@ class SettingsExtensionsTest {
 
     @Test void 마켓의_확장_화면에는_그_확장의_것이_모두_있다() {
         List<Row> rows = SettingsExtensions.of("c.d", ALL);
-        assertEquals(List.of(Kind.PICK, Kind.PICK, Kind.RUN, Kind.OPEN), rows.stream().map(Row::kind).toList());
+        assertEquals(List.of(Kind.PICK, Kind.PICK, Kind.RUN), rows.stream().map(Row::kind).toList());
         assertEquals("둘", rows.get(0).value());
         assertEquals("도움말", rows.get(0).sub(), "여기서는 어느 확장인지 말하지 않아도 안다");
-        assertEquals(io.github.gjaku1031.pocketop.text.Texts.get(R.string.feature_streaming), rows.get(3).label(), "앱의 기능은 그 기능의 이름으로");
         assertEquals("4", SettingsExtensions.of("a.b", ALL).get(1).value());
     }
 
@@ -115,13 +114,12 @@ class SettingsExtensionsTest {
         @Override public void type(ExtensionSetting s, String now, Consumer<String> done) { done.accept(now + "y"); }
         @Override public void pairs(ExtensionSetting s, String now) { did.add(s.id() + "=" + now); }
         @Override public void run(ExtensionRun run, Runnable f) { did.add(run.mark()); failed = f; }
-        @Override public void open(String builtin) { did.add(builtin); }
         @Override public void tell(String text) { did.add(text); }
     });
 
     @Test void 종류마다_할_일() {
         for (Shown s : ALL) presses.press(s);
-        assertEquals(List.of("hide=false", "prefix=xy", "setting-run:c.d/reset", "game-streaming"), did);
+        assertEquals(List.of("hide=false", "prefix=xy", "setting-run:c.d/reset"), did);
         assertEquals(List.of(false, true), choices.stream().map(ExtensionSettingPresses.Choice::on).toList());
         did.clear();
         choices.get(0).then().run();

@@ -14,9 +14,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
-import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Executor;
-import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
 import java.util.function.LongSupplier;
 import java.util.function.Supplier;
@@ -50,9 +48,8 @@ public final class MarketDesk {
      * @param changed 바뀐 파일을 되돌릴지 물어야 한다
      * @param then    지운 뒤에 깔 것 ('그것을 지우고 설치'). 없으면 null
      * @param name    지울 확장의 이름
-     * @param feature 앱에 실려 나오는 확장이면 그 기능. 아니면 null
      */
-    public record Question(String title, List<String> lines, boolean data, boolean changed, Market.Item then, Extensions.Removal plan, String name, Set<String> optional, AppFeatures.Feature feature) { }
+    public record Question(String title, List<String> lines, boolean data, boolean changed, Market.Item then, Extensions.Removal plan, String name, Set<String> optional) { }
 
     /**
      * 화면이 보일 것 모두.
@@ -69,8 +66,7 @@ public final class MarketDesk {
 
     private final Supplier<Catalog> catalog;
     private final Extensions extensions;
-    private final AppFeatures features;
-    private final Executor look, work, main;
+    private final Executor look, work;
     private final LongSupplier now;
     /** {@link #compare} 의 잠금 */
     private final Object comparing = new Object();
@@ -88,15 +84,12 @@ public final class MarketDesk {
      * @param catalog 처음 부를 때 파일을 읽는다: 두 스레드에서만 부른다
      * @param look    차례대로 하나씩 도는 스레드
      * @param work    차례대로 하나씩 도는 다른 스레드. 사람의 답을 몇 분씩 기다린다
-     * @param main    메인 스레드: 앱에 든 기능은 여기서만 켜고 끈다 ({@link AppFeatures})
      */
-    public MarketDesk(Supplier<Catalog> catalog, Extensions extensions, AppFeatures features, Executor look, Executor work, Executor main, LongSupplier now) {
+    public MarketDesk(Supplier<Catalog> catalog, Extensions extensions, Executor look, Executor work, LongSupplier now) {
         this.catalog = catalog;
         this.extensions = extensions;
-        this.features = features;
         this.look = look;
         this.work = work;
-        this.main = main;
         this.now = now;
         extensions.onStage(this::staged);
     }
@@ -221,10 +214,6 @@ public final class MarketDesk {
 
     /** 사람이 고른 그 묶음이 지금 목록에도 있을 때만: 일을 기다리는 사이에 내려갔으면 깔지 않는다 */
     private Extensions.Result take(Market.Item item, Set<String> optional) throws InterruptedException {
-        if (item.feature != null) {
-            onMain(() -> { features.install(item.feature); return null; });
-            return new Extensions.Result(true, Texts.get(R.string.ext_done, item.name), List.of());
-        }
         if (item.kept) return extensions.reinstall(item.id);
         Catalog.View view = catalog.get().view();
         for (ExtensionEntry e : item.entry.official ? view.official() : view.community())
@@ -276,11 +265,7 @@ public final class MarketDesk {
 
     /** 지우기 전에 물을 것을 알아본다. 답은 {@link State#question} 으로 온다 */
     public void askRemoval(Market seen, Market.Item item) {
-        if (item.feature == null) ask(seen, item.id, null, Set.of());
-        else begin(Market.Act.REMOVE, item.name, 1, () -> {
-            Question q = question(seen, new Extensions.Removal(item.id, List.of(), List.of(), List.of(), List.of(item.feature.data()), List.of()), null, Set.of(), item.feature);
-            synchronized (this) { question = q; }
-        });
+        ask(seen, item.id, null, Set.of());
     }
 
     /** 함께 쓸 수 없는 것을 지우고 깐다: 지우기부터 묻는다 */
@@ -288,12 +273,12 @@ public final class MarketDesk {
 
     private void ask(Market seen, String id, Market.Item then, Set<String> optional) {
         begin(Market.Act.REMOVE, seen.name(id), 1, () -> {
-            Question q = question(seen, extensions.planRemoval(id), then, optional, null);
+            Question q = question(seen, extensions.planRemoval(id), then, optional);
             synchronized (this) { question = q; }
         });
     }
 
-    private static Question question(Market seen, Extensions.Removal p, Market.Item then, Set<String> optional, AppFeatures.Feature feature) {
+    private static Question question(Market seen, Extensions.Removal p, Market.Item then, Set<String> optional) {
         List<String> lines = new ArrayList<>();
         if (!p.open().isEmpty()) lines.add(Texts.get(R.string.ext_closes, names(seen, p.open())));
         if (!p.dependents().isEmpty()) lines.add(Texts.get(R.string.market_remove_dependents, names(seen, p.dependents())));
@@ -303,7 +288,7 @@ public final class MarketDesk {
         if (then != null) lines.add(Texts.get(R.string.market_swap_note, then.name));
         String name = seen.name(p.id());
         return new Question(then == null ? Texts.get(R.string.market_remove_title, name) : Texts.get(R.string.market_swap_title, name, then.name),
-                lines, !p.data().isEmpty(), !p.changed().isEmpty(), then, p, name, optional, feature);
+                lines, !p.data().isEmpty(), !p.changed().isEmpty(), then, p, name, optional);
     }
 
     private static String names(Market seen, List<String> ids) { return ids.stream().map(seen::name).collect(Collectors.joining(", ")); }
@@ -331,12 +316,6 @@ public final class MarketDesk {
             question = null;
         }
         begin(Market.Act.REMOVE, q.name, 1, () -> {
-            if (q.feature != null) {
-                List<String> users = onMain(() -> features.remove(q.feature, purge));
-                result(users.isEmpty() ? new Extensions.Result(true, Texts.get(R.string.ext_removed, q.name), List.of())
-                        : new Extensions.Result(false, Texts.get(R.string.ext_remove_failed, Texts.get(R.string.market_feature_used, String.join(", ", users))), List.of()));
-                return;
-            }
             // 보인 것에 없던 기대는 확장이 그새 생겼으면 지우지 않고 까닭이 온다
             Extensions.Result r = extensions.remove(q.plan.id(), !q.plan.dependents().isEmpty(), purge, keepChanged);
             result(r);
@@ -356,16 +335,6 @@ public final class MarketDesk {
             stopping = true;
         }
         extensions.cancel();
-    }
-
-    private <T> T onMain(Supplier<T> s) throws InterruptedException {
-        FutureTask<T> t = new FutureTask<>(s::get);
-        main.execute(t);
-        try {
-            return t.get();
-        } catch (ExecutionException e) {
-            throw new IllegalStateException(e.getCause());
-        }
     }
 
     private interface Task { void run() throws IOException, InterruptedException; }
