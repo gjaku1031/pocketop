@@ -16,3 +16,10 @@ theme/ - LGPL-2.0-or-later, see theme/LICENSE
     plasmarc                       from Breeze Dark, unchanged except for a
                                    comment (2026-12-06)
     metadata.json                  written for this theme
+
+chrome/google-linux-signing-key.asc - Google's public signing key for its
+  Linux package repository, unchanged from
+  https://dl.google.com/linux/linux_signing_key.pub (fingerprint
+  EB4C 1BFD 4F04 2F6D DDCC EC91 7721 F63B D38B 4796). chrome/install.sh uses
+  it to install Google Chrome, which Google makes and licenses under its own
+  terms; Chrome isn't part of this extension.

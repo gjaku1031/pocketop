@@ -7,12 +7,12 @@
     "ko": "스타터"
   },
   "summary": {
-    "en": "Menu bar, dock, chips, app keys and phone widgets",
-    "ko": "메뉴 막대·독·칩·앱 단축키·폰 위젯"
+    "en": "Chrome, menu bar, dock, chips, app keys and phone widgets",
+    "ko": "Chrome·메뉴 막대·독·칩·앱 단축키·폰 위젯"
   },
   "description": {
-    "en": "A desktop to start from: menu bar, dock, chips, app keys and phone widgets.\n• Menu bar and dock: the KDE panel becomes a top menu bar and an auto-hiding dock (⌘⌥D toggles hiding)\n• Chips: the “Pocketop status” widget shows the clock, phone usage, camera, mic and other extensions’ chips\n• App keys: give apps their own keys (keys already in use are reported)\n• Phone widgets. Removing it restores your panels and widgets",
-    "ko": "메뉴 막대·독·칩·앱 단축키·폰 위젯을 갖춘 기본 데스크톱입니다.\n• 메뉴 막대와 독: KDE 막대를 위 메뉴 막대와 자동으로 숨는 왼쪽 독으로 (⌘⌥D로 숨김 켜고 끄기)\n• 칩: ‘Pocketop 상태’ 위젯에 시계·폰 사용량·카메라·마이크와 다른 확장의 칩\n• 앱 단축키: 앱마다 여는 키 지정 (다른 것이 쓰는 키는 알림)\n• 폰 위젯. 제거하면 막대와 위젯이 설치 전으로 돌아옴"
+    "en": "A desktop to start from: Chrome, menu bar, dock, chips, app keys and phone widgets.\n• Chrome: installs Google Chrome from Google’s official package repository without asking anything and makes it the default web browser (about 140 MB download). Chrome is made by Google, isn’t open source, and you use it under Google’s terms\n• Menu bar and dock: the KDE panel becomes a top menu bar and an auto-hiding dock (⌘⌥D toggles hiding)\n• Chips: the “Pocketop status” widget shows the clock, phone usage, camera, mic and other extensions’ chips\n• App keys: give apps their own keys (keys already in use are reported)\n• Phone widgets. Removing it restores your panels and widgets, and removes Chrome only if this extension installed it. Your Chrome profile (~/.config/google-chrome) stays",
+    "ko": "Chrome·메뉴 막대·독·칩·앱 단축키·폰 위젯을 갖춘 기본 데스크톱입니다.\n• Chrome: Google의 공식 패키지 저장소에서 Google Chrome을 묻지 않고 설치하고 기본 웹 브라우저로 지정 (다운로드 약 140MB). Chrome은 Google이 만들며 오픈소스가 아니고, Google의 약관에 따라 사용\n• 메뉴 막대와 독: KDE 막대를 위 메뉴 막대와 자동으로 숨는 왼쪽 독으로 (⌘⌥D로 숨김 켜고 끄기)\n• 칩: ‘Pocketop 상태’ 위젯에 시계·폰 사용량·카메라·마이크와 다른 확장의 칩\n• 앱 단축키: 앱마다 여는 키 지정 (다른 것이 쓰는 키는 알림)\n• 폰 위젯. 제거하면 막대와 위젯이 설치 전으로 돌아오고, 이 확장이 설치한 Chrome만 제거. Chrome 프로필(~/.config/google-chrome)은 남음"
   },
   "icon": "nf:f108",
   "author": {
@@ -28,6 +28,15 @@
     "ubuntu": "desktop"
   },
   "permissions": {
+    "apt": [
+      "ca-certificates"
+    ],
+    "scriptPackages": [
+      "google-chrome-stable"
+    ],
+    "network": true,
+    "camera": true,
+    "microphone": true,
     "files": [
       {
         "path": "~/.config/plasma-org.kde.plasma.desktop-appletsrc",
@@ -106,6 +115,14 @@
       },
       {
         "path": "~/.local/share/applications/pocketop-launcher-key-16.desktop"
+      },
+      {
+        "path": "~/.local/share/applications/google-chrome.desktop",
+        "mode": "restore"
+      },
+      {
+        "path": "/etc/xdg/kde-mimeapps.list",
+        "mode": "restore"
       }
     ]
   },
