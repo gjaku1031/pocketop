@@ -14,7 +14,7 @@ DIR=${POCKETOP_STATE:-/var/lib/pocketop}
 LIST=$DIR/desktop-packages
 KEEP=$DIR/desktop-remove.keep
 # pocketop-desktop-install 이 팩 밖에서 깐 것
-OURS=(pulseaudio pulseaudio-utils dbus-x11 xdg-utils fonts-noto-color-emoji ghostty firefox firefox-l10n-ko
+OURS=(pulseaudio pulseaudio-utils dbus-x11 xdg-utils fonts-noto-color-emoji ghostty
       language-pack-ko language-pack-ko-base language-pack-gnome-ko language-pack-gnome-ko-base
       libegl-mesa0 libgbm1 libgl1-mesa-dri libglx-mesa0 mesa-libgallium)
 HOLD=(kwin-common kwin-data kwin-wayland libkwin6 libegl-mesa0 libgbm1 libgl1-mesa-dri libglx-mesa0 mesa-libgallium)

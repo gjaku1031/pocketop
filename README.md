@@ -67,7 +67,7 @@ The wait exists to protect people from scammers who rush them. If someone is tel
 
 ## What it does
 
-- **Desktop on the monitor.** Ubuntu runs inside the app, without root and without proot, with GPU acceleration on Adreno phones. Firefox is included and `apt` works.
+- **Desktop on the monitor.** Ubuntu runs inside the app, without root and without proot, with GPU acceleration on Adreno phones. `apt` works, and the official Starter extension installs Chrome as the default browser.
 - **The phone is the control pocketop.** Tiles, a phone terminal, camera, microphone and sound controls, and the place where you allow or refuse risky actions. One key sends the keyboard and mouse to the monitor or to the phone.
 - **High refresh rate.** Some phones lock external monitors to 60 Hz. Pocketop can get 120 Hz or more on the ones where a way is known.
 - **Game streaming** from a Windows PC running Apollo (Moonlight compatible).
@@ -103,7 +103,7 @@ For ssh or game streaming, the phone and your computer have to reach each other.
 Pocketop sends no usage statistics. Automatic crash reports are off, and are sent only if you agree.
 
 - **Automatic crash reports:** if you turn them on, Pocketop sends the maintainer's server (through Cloudflare) where in the code the app crashed, details of the app and the device, and the app log from just before. Addresses and names are hidden on the phone before anything is sent. Reports are deleted after 30 days, and you can delete yours from the app before that. Turn this on or off any time in **Settings › Updates and about › Automatic crash reports**.
-- **What it connects to by itself:** GitHub, for updates, the extension list and parts of the desktop, and the package servers of Ubuntu and Mozilla (Firefox). They see your IP address, as with any download.
+- **What it connects to by itself:** GitHub, for updates, the extension list and parts of the desktop, and the package servers of Ubuntu. They see your IP address, as with any download.
 - **Camera and microphone** turn on only while a program in Ubuntu uses them, and go only to that program.
 - **Claude usage chip:** if you install the "Top bar chips" extension and place that chip, Pocketop uses the Claude Code login in your Ubuntu to ask Anthropic how much of your limit is left. Without the chip it does not.
 - **Extensions and programs you install in Ubuntu** follow their own rules.

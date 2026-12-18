@@ -118,3 +118,16 @@ d83b74840296d6e9060edca8ca16f96460fba6994b9dd18474332f8631ec58e6 usr/local/sbin/
 etc/opt/chrome/policies/managed/
 etc/opt/chrome/policies/
 etc/opt/chrome/
+
+# Firefox 감싸개와 설치 스크립트 (앱 0.5.6): Pocketop 은 Firefox 를 깔지도 띄우지도 않는다. 브라우저는 확장 starter 가 까는 Chrome 이다
+b545dc2f7a04251a903dabb783948f1c8d69e602a6732f58cebaaf76cb0fb916 usr/local/bin/firefox
+11117131ca8a305fd3248b80932db6d3e4a59a90390ff8ed3eefd19a5c3adbfb usr/local/sbin/pocketop-firefox-install
+a4846d7ba9cf1bc78cb95ec3bac3626f951f4c920fb52e53b50602928ba8dbe1 usr/local/sbin/pocketop-firefox-install
+c4098755e5e8cfddad6c62020d2b36a2fd32a93db4053bc47d6eec68e0178bad usr/local/sbin/pocketop-firefox-install
+# Firefox 를 받던 Mozilla 저장소: 키(앱이 맞추던 파일)와, pocketop-firefox-install 이 쓰던 목록·고르기 규칙 (같은 판의 heredoc)
+3ecc63922b7795eb23fdc449ff9396f9114cb3cf186d6f5b53ad4cc3ebfbb11f etc/apt/keyrings/packages.mozilla.org.asc
+a6aaec8aa3175a473bd21b740c028d863baa6fc28768b384ddad5fb9368b6f42 etc/apt/sources.list.d/mozilla.sources
+6303ceda182c91cd1f81126f843267f31406921a62809dab1d0202c2327d2136 etc/apt/preferences.d/mozilla
+# 데스크탑 설치가 /etc/xdg 에 두던 기본 브라우저(Firefox) 지정: 기본 브라우저는 확장이 정한다
+91fb8bd46e445f8b8e963517193a08138d4e8f5d00b85e7fa5fc709b567eca8f etc/xdg/mimeapps.list
+d08bbf8b3adddfdccece275aa7253acfc18f1302ab8acc7af783461570522cef etc/xdg/mimeapps.list

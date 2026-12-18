@@ -21,7 +21,9 @@ TERM_CLASS=pocketop.ghostty TERM_LOCK=$RUN/pocketop-term-window.lock
 case $1 in
   browser)
     # xdg-mime 은 KDE 의 설정 파일까지 봐야 답이 맞다: 앱이 부를 때는 이 표시가 없다
-    APP=$(XDG_CURRENT_DESKTOP=KDE KDE_SESSION_VERSION=6 xdg-mime query default x-scheme-handler/https 2>/dev/null); APP=${APP%.desktop}; APP=${APP:-firefox}
+    APP=$(XDG_CURRENT_DESKTOP=KDE KDE_SESSION_VERSION=6 xdg-mime query default x-scheme-handler/https 2>/dev/null); APP=${APP%.desktop}
+    # 기본 브라우저가 없으면 창을 찾을 것도 없다: pocketop-browser 가 까닭을 말하고 끝난다
+    [ -n "$APP" ] || exec /usr/local/bin/pocketop-browser
     Q=${APP##*.}; Q=${Q#google-}; CMD=(/usr/local/bin/pocketop-browser) ;;
   terminal)
     if command -v ghostty >/dev/null; then

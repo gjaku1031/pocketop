@@ -1394,7 +1394,7 @@
     <string name="guide_pair_notice">알림 › Pocketop 무선 디버깅 페어링</string>
     <string name="guide_pair_tap_code">6자리 코드 넣기</string>
     <string name="guide_pair_again">알림 다시 띄우기</string>
-    <string name="guide_desktop_intro">모니터에서 컴퓨터처럼 쓰는 화면(KDE Plasma). Firefox 포함</string>
+    <string name="guide_desktop_intro">모니터에서 컴퓨터처럼 쓰는 화면(KDE Plasma)</string>
     <string name="guide_cable">모니터에는 영상 지원 USB-C 케이블 필요. 제품 설명의 ‘영상 출력’ 또는 ‘DP Alt Mode’ 확인 (충전용 케이블은 안 됨)</string>
     <string name="guide_desktop_ready">데스크톱 준비됨. 모니터를 연결하고 홈의 ‘우분투 데스크톱’ 타일 누르기</string>
     <string name="guide_desktop_blocked">무선 디버깅 없이 설치하면 안드로이드가 데스크톱의 프로그램을 종료합니다.</string>

@@ -2,9 +2,8 @@
 # 기본 데스크탑 시험 (#25, 결정 60·93): 우분투·폰 없이, 몇 초. 새로 깔아도 예전 손질을 쓰던 홈이어도 KDE 기본인지 (손질은 앱 0.5.5 에서 뺐다, #187).
 #  1. pocketop-desktop 을 가짜 KDE 명령으로 끝까지 돌린다: 새 홈, 예전 손질 홈, 예전에 깐 데스크탑, 다시 켠 새 홈
 #     앱 0.5.0 까지의 바탕 터미널이 설정에 남긴 것을 치우고 사람의 설정은 두는지 (#188). 그 파일은 앱이 치운다 (RetiredFilesTest)
-#  2. pocketop-desktop-install: Firefox 설치가 실패해도 설치가 이어지는지 (규칙 글)
-#  3. pocketop-firefox-install: 저장소·키·우분투의 snap 껍데기 막기, 실패하면 1
-#  4. pocketop-browser: 앱이 데스크탑 밖에서 불러도 세션 환경으로 열고, BROWSER 로 되돌아오지 않는다. 주소 없이 부르면 기본 브라우저를 띄우고
+#  2. pocketop-desktop-install: 브라우저를 깔지도 기본으로 정하지도 않는지 (그것은 확장의 몫이다), 번역 (규칙 글)
+#  3. pocketop-browser: 앱이 데스크탑 밖에서 불러도 세션 환경으로 열고, BROWSER 로 되돌아오지 않는다. 주소 없이 부르면 기본 브라우저를 띄우고
 #     끝나지 않는 kstart 를 남기지 않는다 (F-156. 진짜 kstart 로는 browser-test.sh)
 # 진짜 데스크탑에서의 확인은 docs/DEBUGGING.md "기본 데스크탑".
 # usage: tools/rootfs/desktop-default-test.sh   하나라도 틀리면 1
@@ -154,10 +153,10 @@ rm "$t/home/.config/pocketop/desktop-light-defaults"; light
 eq "가볍게: 예전 데스크탑(표시가 없다)도 사용자가 바꾼 것을 둔다" "no 0" "$([ -e "$au/kaccess.desktop" ] && echo yes || echo no) $(effects)"
 
 # 2. 설치 스크립트
-eq "Firefox 를 못 받아도 설치는 이어진다" 1 "$(grep -c '^ */usr/local/sbin/pocketop-firefox-install || true$' "$R/usr/local/sbin/pocketop-desktop-install")"
+eq "데스크탑 설치는 브라우저를 깔지 않는다" 0 "$(grep -ciE 'firefox|google-chrome' "$R/usr/local/sbin/pocketop-desktop-install")"
 over=$R/usr/local/share/pocketop/desktop-overlay/etc/xdg
 eq "기본 모양은 Breeze Dark" "ColorScheme=BreezeDark" "$(grep '^ColorScheme=' "$over/kdeglobals")"
-eq "기본 브라우저는 Firefox deb" 2 "$(grep -c '^x-scheme-handler/https\{0,1\}=firefox.desktop$' "$over/mimeapps.list")"
+eq "기본 브라우저를 정하지 않는다" "no 0" "$([ -e "$over/mimeapps.list" ] && echo yes || echo no) $(grep -c '^BrowserApplication=' "$over/kdeglobals")"
 eq "Welcome Center 를 띄우지 않는다" "autoload=false" "$(sed -n '/^\[Module-kded_plasma_welcome\]$/{n;p}' "$over/kded5rc")"
 
 # 번역 (#121): 새로 까는 한국어에서만 켜지고, 한국어 .mo 가 빠진 패키지만 고른다. 진짜 deb 를 받는 것은 여기서 보지 않는다
@@ -178,26 +177,7 @@ echo "$G$mo/c.mo" > "$G/var/lib/dpkg/info/libx:arm64.list"
 echo "$G/usr/share/locale/de/LC_MESSAGES/d.mo" > "$G/var/lib/dpkg/info/german.list"
 eq "번역: 빠진 것이 있는 패키지만" "half libx" "$(env ko=1 bash -c '. "$1"; untranslated' _ "$t/lang" | tr '\n' ' ' | sed 's/ $//')"
 
-# 3. Firefox
-if command -v gpg > /dev/null; then
-  eq "저장소 키의 지문 = Mozilla 가 알리는 것" 35BAA0B33E9EB396F59CA838C0BA5CE6DC6315A3 \
-    "$(GNUPGHOME=$t gpg --show-keys --with-colons "$R/etc/apt/keyrings/packages.mozilla.org.asc" 2>/dev/null | sed -n 's/^fpr:*\([0-9A-F]*\):$/\1/p' | head -1)"
-else
-  eq "저장소 키의 sha256" 3ecc63922b7795eb23fdc449ff9396f9114cb3cf186d6f5b53ad4cc3ebfbb11f "$(sha256sum "$R/etc/apt/keyrings/packages.mozilla.org.asc" | cut -d' ' -f1)"
-fi
-fresh; mkdir -p "$G/etc/apt/sources.list.d" "$G/etc/apt/preferences.d" "$G/usr/bin"; : > "$G/usr/bin/startplasma-wayland"
-moved "$R/usr/local/sbin/pocketop-firefox-install" > "$t/ff"
-ff() { : > "$t/calls"; env -i PATH="$G/bin:$PATH" POCKETOP_LANG="$1" bash "$t/ff" > "$t/out" 2>&1; echo $?; }
-eq "Firefox: 깔리면 0" 0 "$(ff en)"
-eq "Firefox: 영어면 언어팩 없이" "apt-get install -y --no-install-recommends firefox" "$(grep install "$t/calls")"
-ff ko > /dev/null; has "Firefox: 한국어면 언어팩도" "firefox firefox-l10n-ko" "$(cat "$t/calls")"
-has "Firefox: 키를 정해 둔다" "Signed-By: $G/etc/apt/keyrings/packages.mozilla.org.asc" "$(cat "$G/etc/apt/sources.list.d/mozilla.sources")"
-has "Firefox: 우분투의 snap 껍데기를 막는다" $'Pin: release o=Ubuntu\nPin-Priority: -1' "$(cat "$G/etc/apt/preferences.d/mozilla")"
-printf '#!/bin/bash\nexit 100\n' > "$G/bin/apt-get"
-eq "Firefox: 저장소를 못 받으면 1" 1 "$(ff en)"
-has "Firefox: 어떻게 다시 하는지 말한다" "Run pocketop-firefox-install later" "$(cat "$t/out")"
-
-# 4. pocketop-browser
+# 3. pocketop-browser
 printf '#!/bin/bash\necho "$* BROWSER=${BROWSER-없음} DIRS=$XDG_CONFIG_DIRS W=$WAYLAND_DISPLAY"\n' > "$G/bin/xdg-open"
 printf 'declare -x DBUS_SESSION_BUS_ADDRESS="x"\ndeclare -x XDG_CONFIG_DIRS="/세션"\ndeclare -x WAYLAND_DISPLAY="wayland-1"\n' > "$G/run/pocketop-session-env"
 eq "pocketop-browser: 세션 환경으로 열고 BROWSER 는 비운다" "https://example.com/?a=1&b=2 BROWSER=없음 DIRS=/세션 W=wayland-1" \
@@ -206,7 +186,7 @@ eq "pocketop-browser: 세션 환경으로 열고 BROWSER 는 비운다" "https:/
 cat > "$G/bin/kstart" <<K
 #!/bin/bash
 case "\$*" in
-  '--application firefox'|'--application google-chrome') echo "\$2" ;;
+  '--application org.kde.konqueror'|'--application google-chrome') echo "\$2" ;;
   *) echo \$\$ > "$t/stuck"; exec sleep 600 ;;
 esac
 K
@@ -221,9 +201,9 @@ opens() { # opens <xdg-mime 의 답>: 띄운 이름, 그리고 5초 뒤에도 ks
   for _ in $(seq 20); do kill -0 $p 2>/dev/null || break; sleep 0.25; done
   echo "$(cat "$t/opened")$([ -e "$t/stuck" ] && kill -KILL "$(cat "$t/stuck")" 2>/dev/null && echo ' 남음')"
 }
-eq "pocketop-browser: 기본이 Firefox 면 Firefox 를 띄운다" "firefox" "$(opens firefox.desktop)"
+eq "pocketop-browser: 기본이 Konqueror 면 Konqueror 를 띄운다" "org.kde.konqueror" "$(opens org.kde.konqueror.desktop)"
 eq "pocketop-browser: 기본이 Chrome 이면 Chrome 을 띄운다" "google-chrome" "$(opens google-chrome.desktop)"
-eq "pocketop-browser: 기본을 모르면 Firefox" "firefox" "$(opens '')"
+eq "pocketop-browser: 기본 브라우저가 없으면 띄우지 않고 kstart 도 남지 않는다" "" "$(opens '')"
 eq "pocketop-browser: 없는 프로그램이어도 kstart 가 남지 않는다" "" "$(opens gone.desktop)"
 eq "pocketop-browser 가 기다리는 파일을 지킴이가 남긴다" 1 "$(grep -c '^E=${XDG_RUNTIME_DIR:-/run/pocketop}/pocketop-session-env$' "$A/pocketop-plasmashell-keeper.sh")"
 eq "앱이 넣는 스크립트에 pocketop-browser 가 있고 손질은 없다 (#187)" 1 "$(grep -cE 'new Script\("(pocketop-browser|pocketop-desktop-tweaks)\.sh", "usr/local/bin/\1"\)' "$root/android/app/src/main/java/io/github/gjaku1031/pocketop/guest/GuestScripts.java")"

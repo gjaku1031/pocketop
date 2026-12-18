@@ -72,7 +72,7 @@ with tarfile.open(fileobj=sys.stdin.buffer, mode="r|") as t:
   [ ${#left[@]} -eq 0 ] || t "   번역을 넣지 못한 패키지: ${left[*]}" "   Packages left without translations: ${left[*]}"
   [ ${#left[@]} -lt ${#pkgs[@]} ]
 }
-# 사용자가 더한 저장소나 Mozilla·Google 저장소가 고장 나도 우분투 목록은 받는다
+# 사용자가 더한 저장소나 Google 저장소가 고장 나도 우분투 목록은 받는다
 update() { apt-get update || apt-get update -o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources -o Dir::Etc::sourceparts=- -o APT::Get::List-Cleanup=0; }
 
 if [ -s "$ASIDE/status" ]; then
@@ -135,15 +135,9 @@ if [ "$(cat "$MESA_STAMP" 2>/dev/null)" != "$mesa_now" ]; then
 fi
 apt-mark hold "${HOLD[@]}" >/dev/null
 
-say "5/6 Firefox (Mozilla 저장소)" "5/6 Firefox (from the Mozilla repository)"
+say "5/6 자동 업데이트 끄기" "5/6 Turning off automatic updates"
 rm -f /etc/apt/apt.conf.d/20auto-upgrades /etc/apt/apt.conf.d/50unattended-upgrades
-# 저장소를 못 받아도 데스크탑 설치는 끝까지 간다: 팩에 든 Firefox 가 이미 있다.
-# 사람이 지운 Firefox 는 다시 깔지 않는다 (결정 104). 다시 쓰려면 apt install firefox 나 pocketop-firefox-install 을 손으로
-if grep -qx firefox /var/lib/pocketop/removed-apps 2>/dev/null; then
-  t "   Firefox는 삭제한 앱이라 설치하지 않음" "   Firefox was removed, so it isn’t installed again"
-else
-  /usr/local/sbin/pocketop-firefox-install || true
-fi
+# 브라우저는 데스크탑이 깔지 않는다 (확장의 몫이다)
 if [ -n "$TRANSLATE" ]; then
   say "   한국어 번역 받기 (약 135 MB)" "   Downloading Korean translations (about 135 MB)"
   # 번역을 못 받아도 데스크탑은 쓸 수 있다. 다시 설치하면 빠진 것만 받는다

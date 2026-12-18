@@ -29,7 +29,6 @@ for s in pocketop-guest-setup pocketop-desktop-install; do
   sed '/^say() /q' "$S/$s" > "$t/$s"; echo 'say "1/6 가" "1/6 a"' >> "$t/$s"
   both "$s" "== 1/6 가" "== 1/6 a" bash "$t/$s"
 done
-both "pocketop-firefox-install" "데스크톱 필요" "Requires the desktop" bash "$S/pocketop-firefox-install"
 both "pocketop-open" "사용법: pocketop-open" "usage: pocketop-open" python3 "$A/pocketop-open"
 both "desktop_pack.py" "팩을 먼저 풀어야" "unpack the pack first" python3 "$L/desktop_pack.py" merge "$t"
 both "pocketop-desktop-remove" "목록 없음" "list from the desktop install is missing" env POCKETOP_STATE="$t" bash "$S/pocketop-desktop-remove"

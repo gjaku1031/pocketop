@@ -1,5 +1,5 @@
 /**
- * 웹 여는 길 (#139, #355): 모니터의 웹은 게스트 Ubuntu 데스크탑의 기본 브라우저다 (ADR-0031 결정 4). 새로 깔면 Firefox 다 (#25).
+ * 웹 여는 길 (#139, #355): 모니터의 웹은 게스트 Ubuntu 데스크탑의 기본 브라우저다 (ADR-0031 결정 4). 무엇이 기본인지는 데스크탑의 설정이다 (#25).
  * 여기는 주소가 브라우저까지 가는 길만 둔다. 띄우기·앞으로 가져오기는 {@code gui.GuiService}(pocketop-browser·pocketop-toggle front).
  * <ul>
  * <li>{@link io.github.gjaku1031.pocketop.web.GuestOpen}: 폰 게스트의 xdg-open·BROWSER 가 붙는 abstract 소켓 {@code @pocketop-open}.</li>

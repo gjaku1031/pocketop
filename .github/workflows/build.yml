@@ -206,7 +206,7 @@ jobs:
       - name: 데스크탑 위 막대 위젯 시험
         run: bash tools/rootfs/mac-desktop-test.sh
 
-      # 기본 데스크탑(#25): 새로 깔아도 예전 손질 홈이어도 KDE 기본 (#187), Firefox 저장소와 키, 주소 열기. 가짜 KDE 명령으로, 몇 초
+      # 기본 데스크탑(#25): 새로 깔아도 예전 손질 홈이어도 KDE 기본 (#187), 브라우저는 깔지 않음, 주소 열기. 가짜 KDE 명령으로, 몇 초
       - name: 기본 데스크탑 시험
         run: bash tools/rootfs/desktop-default-test.sh
 
@@ -229,10 +229,6 @@ jobs:
       # Alt+T 가 터미널을 열고 앞뒤로 바꾸는 길(#151). 1초
       - name: 게스트 터미널 부르기 시험
         run: bash tools/rootfs/terminal-toggle-test.sh
-
-      # Firefox 감싸개(F-58): 공유 메모리 봉인 끄기가 Firefox 에만 들어가는지, 인자와 끝난 값이 그대로인지. 1초
-      - name: Firefox 감싸개 시험
-        run: bash tools/rootfs/firefox-wrapper-test.sh
 
       # 스타터의 앱 단축키가 사람이 고르지 않은 단축키를 쥐지 않는지, launcher 에서 갈아탄 뒤에도 (#175, #216). 가짜 KDE 로. 몇 초
       - name: 확장의 단축키 시험

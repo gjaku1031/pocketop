@@ -186,7 +186,7 @@ final class FavouriteDesk {
     }
 
     private void command(String now, Consumer<String> done) {
-        type(Favourite.Kind.COMMAND.label(), Texts.get(R.string.favourite_command_sub), "firefox https://example.com", Favourite::command, Favourite.MAX_COMMAND, now, done);
+        type(Favourite.Kind.COMMAND.label(), Texts.get(R.string.favourite_command_sub), "xdg-open https://example.com", Favourite::command, Favourite.MAX_COMMAND, now, done);
     }
 
     private void type(String title, String text, String hint, UnaryOperator<String> read, int max, String now, Consumer<String> done) {

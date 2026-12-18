@@ -15,7 +15,7 @@ for _ in $(seq 100); do [ -S "$XDG_RUNTIME_DIR/wayland-1" ] && break; sleep 0.1;
 export WAYLAND_DISPLAY=wayland-1
 export -p > "$XDG_RUNTIME_DIR/pocketop-session-env"
 apps=/usr/share/applications
-for b in firefox google-chrome; do
+for b in falkon google-chrome; do
   # 브라우저처럼 떠 있는다: kstart 와 xdg-open 은 그래도 끝나야 한다
   printf '#!/bin/bash\necho "%s($*)" > /tmp/ran\nexec sleep 100\n' "$b" > "/usr/bin/$b"; chmod +x "/usr/bin/$b"
   printf '[Desktop Entry]\nType=Application\nName=%s\nExec=%s %%u\nMimeType=x-scheme-handler/http;x-scheme-handler/https;\n' "$b" "$b" > "$apps/$b.desktop"
@@ -31,14 +31,14 @@ went() {
   echo "$([ -e /tmp/ran ] && echo "$(cat /tmp/ran) ")$s"
 }
 url='https://example.com/?a=1&b=2'
-default firefox
-echo "kstart_suffix=$(went 8 kstart --application firefox.desktop)"
-for b in firefox google-chrome; do
+default falkon
+echo "kstart_suffix=$(went 8 kstart --application falkon.desktop)"
+for b in falkon google-chrome; do
   default $b
   echo "$b=$(went 15 pocketop-browser)"
   echo "${b}_url=$(went 15 pocketop-browser "$url")"
   echo "${b}_outside=$(went 15 env -i HOME=$HOME PATH="$PATH" XDG_RUNTIME_DIR=$XDG_RUNTIME_DIR pocketop-browser "$url")"
 done
-rm $apps/{firefox,google-chrome}.desktop; default gone
+rm $apps/{falkon,google-chrome}.desktop; default gone
 echo "none=$(went 40 pocketop-browser)"
 echo "left=$(pgrep -xc kstart)"

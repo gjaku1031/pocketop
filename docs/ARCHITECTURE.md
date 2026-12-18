@@ -192,7 +192,7 @@ PocketopActivity.dispatchKeyEvent ─▶ InputCapture ─▶ KeyRoute ─▶ 폰
 - 후보는 팩이 넣은 앱(메뉴에 실행 항목이 있는 패키지, `usr/local/share/pocketop/desktop-apps.list`, 팩을 바꾸면 `tools/rootfs/desktop-apps-list.py` 로 다시 뽑는다)과, 게스트에서 돌지 않아 넣지 않는 것(`LEFT_OUT`)이다. 라이브러리는 적지 않는다: 막으면 나중에 까는 프로그램의 의존성이 깨진다.
 - 적는 때: dpkg 가 돈 뒤와 `apt update` 뒤(apt 훅 `70pocketop-removed`), 데스크탑 팩을 풀기 전(앱, 풀면 사람이 비운 자리가 다시 찬다), 데스크탑 설치 끝. 데스크탑 표시가 없거나 Plasma·KWin 이 없으면 적지 않는다.
 - 사람이 `apt install <이름>` 으로 깔면 풀린다. Pin -1 은 이름만 준 설치도 막아서, `/usr/local/sbin/apt`·`apt-get` 껍데기가 apt 가 고르기 전에 그 이름을 뺀다. 다른 길로 깔았으면 다음 apt 뒤에 빠진다.
-- 데스크탑을 다시 깔면 `desktop_pack.py` 가 그 패키지를 상태에 넣지 않고, 앱이 푼 그 파일을 팩의 파일 목록(앱이 `var/lib/pocketop/pack/lists/` 로 꺼내 둔다)대로 걷는다. Firefox 를 사람이 지웠으면 `pocketop-firefox-install` 도 부르지 않는다.
+- 데스크탑을 다시 깔면 `desktop_pack.py` 가 그 패키지를 상태에 넣지 않고, 앱이 푼 그 파일을 팩의 파일 목록(앱이 `var/lib/pocketop/pack/lists/` 로 꺼내 둔다)대로 걷는다.
 - 데스크탑 지우기는 목록과 규칙도 지운다.
 
 사용자가 고칠 수 있는 자리는 `~/.config/pocketop/` 이다: `desktop-env`(환경 변수), `desktop-software`(KDE 를 소프트웨어로), `desktop-no-gpu`.

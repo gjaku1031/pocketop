@@ -1394,7 +1394,7 @@
     <string name="guide_pair_notice">Notifications › Pocketop wireless debugging pairing</string>
     <string name="guide_pair_tap_code">Enter the 6-digit code</string>
     <string name="guide_pair_again">Show the notification again</string>
-    <string name="guide_desktop_intro">The desktop you use on a monitor (KDE Plasma). Firefox included</string>
+    <string name="guide_desktop_intro">The desktop you use on a monitor (KDE Plasma)</string>
     <string name="guide_cable">A monitor needs a USB-C cable with video support (“video output” or “DP Alt Mode”). Charging cables don’t work</string>
     <string name="guide_desktop_ready">The desktop is ready. Connect a monitor and tap the Ubuntu desktop tile</string>
     <string name="guide_desktop_blocked">Without wireless debugging, Android closes the desktop’s programs.</string>
