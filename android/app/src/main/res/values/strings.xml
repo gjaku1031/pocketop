@@ -1104,6 +1104,7 @@
     <string name="backup_no_stage">Couldn’t create the import folder</string>
     <string name="backup_checking_password">Checking the password…</string>
     <string name="backup_not_pocketopbak">Not a Pocketop backup file (choose a .pocketopbak file)</string>
+    <string name="backup_before_rename">This backup was made by Pocketop 0.5.3 or earlier and can’t be read.</string>
     <string name="backup_not_backup">Not a Pocketop backup file</string>
     <string name="backup_not_ours">Not a Pocketop backup, or the file is damaged</string>
     <string name="backup_links">Filled in %1$,d hard links as copies%2$s</string>
