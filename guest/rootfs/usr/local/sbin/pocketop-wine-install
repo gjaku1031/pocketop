@@ -91,8 +91,9 @@ if [ -n "$hangover$fex" ]; then
   for p in "${HANGOVER_FEX[@]}"; do [ -z "$(installed "$p")" ] || remove+=("$p-"); done
   plan=$(apt-get install -s -y --no-install-recommends -o DPkg::Lock::Timeout=60 "$work"/*.deb "${remove[@]}" 2>&1) || plan="Remv ?"
   other=$(sed -n 's/^Remv \([^ :]*\).*/\1/p' <<< "$plan" | grep -vxF -e "${HANGOVER_FEX[0]}" -e "${HANGOVER_FEX[1]}" || true)
-  [ -z "$other" ] && apt-get install -y --no-install-recommends -o DPkg::Lock::Timeout=60 "$work"/*.deb "${remove[@]}" ||
-    { t "Hangover를 설치할 수 없습니다. 우분투의 wine이 설치되어 있으면 먼저 제거하십시오" "Couldn’t install Hangover. If Ubuntu’s wine is installed, remove it first"; exit 1; }
+  if [ -n "$other" ] || ! apt-get install -y --no-install-recommends -o DPkg::Lock::Timeout=60 "$work"/*.deb "${remove[@]}"; then
+    t "Hangover를 설치할 수 없습니다. 우분투의 wine이 설치되어 있으면 먼저 제거하십시오" "Couldn’t install Hangover. If Ubuntu’s wine is installed, remove it first"; exit 1
+  fi
 fi
 
 say "4/4 마무리" "4/4 Finishing"
