@@ -9,6 +9,7 @@ add_library(droiddeckwayland SHARED
         src/spatialpose.c
         src/vk_loader.c
         src/sc_layer.c
+        src/phone_layout.c
         src/ahb_swapchain.c
         src/display_buffers.c
         src/waylandcomp_jni.c

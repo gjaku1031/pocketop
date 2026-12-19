@@ -68,6 +68,8 @@ public final class InputCapture {
         void fillRoute(KeyRoute.Input in);
         /** Ctrl+Alt+Shift+Q: 다음 모니터 앱으로 ({@link MonitorApps#switchNext}) */
         void switchNext();
+        /** 데스크탑의 Ctrl+Alt+Shift+D: 폰 출력을 켜고 끈다 */
+        default void togglePhoneOutput() { }
         /** @return 문라이트이고 보이는 커서가 영상 속 PC 커서인가 ({@code StreamInput.pocketopCursor()} 가 false) */
         boolean pcCursor();
         /** @return 로그에 붙일 지금 모니터 앱의 이름 */
@@ -414,6 +416,7 @@ public final class InputCapture {
             // 화면 키보드의 K 는 상주가 보지 못한다
             case TOGGLE_KEYBOARD: if (!relaySees || in.virtualKeyboard) toggleKeyboard(Cause.SHORTCUT); break;
             case TOGGLE_MOUSE: toggleMouse(Cause.SHORTCUT); break;
+            case TOGGLE_PHONE_OUTPUT: apps.togglePhoneOutput(); break;
             case STREAM_GRAB: if (!relaySees || in.virtualKeyboard) toggleBoth(Cause.SHORTCUT); break;
             case SWITCH_APP:
                 switchKey = k;   // 누르고 있는 Q 의 반복이 바꾼 앱에 글자로 들어가지 않게

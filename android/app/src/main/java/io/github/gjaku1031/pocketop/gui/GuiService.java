@@ -35,7 +35,9 @@ import java.nio.charset.StandardCharsets;
  */
 public class GuiService extends Service {
     static final String TAG = "PocketopGui";
-    public static final int T_SURFACE = 1, T_CLEAR = 2, T_MOVE = 3, T_BUTTON = 4, T_AXIS = 5, T_KEY = 6, T_QUIT = 7, T_COMMIT = 8, T_PREEDIT = 9, T_AUDIO = 10, T_CMD = 11, T_PACE = 13, T_REFRESH = 14, T_OPEN = 15, T_CURSOR_WATCH = 16, T_PACESETTER = 17, T_CLIPBOARD = 18, T_INSTALLED = 20, T_KEYBOARD_LAYOUT = 21, T_FRONT = 22, T_DESKTOP = 23, T_AWAIT_FIELD = 24, T_GUEST_VOLUME = 25;   // 12 는 없앤 T_APP(브라우저/데스크탑 고르기)
+    public static final int T_SURFACE = 1, T_CLEAR = 2, T_MOVE = 3, T_BUTTON = 4, T_AXIS = 5, T_KEY = 6, T_QUIT = 7, T_COMMIT = 8, T_PREEDIT = 9, T_AUDIO = 10, T_CMD = 11, T_PACE = 13, T_REFRESH = 14, T_OPEN = 15, T_CURSOR_WATCH = 16, T_PACESETTER = 17, T_CLIPBOARD = 18, T_INSTALLED = 20, T_KEYBOARD_LAYOUT = 21, T_FRONT = 22, T_DESKTOP = 23, T_AWAIT_FIELD = 24, T_GUEST_VOLUME = 25,
+            /** 폰 출력 (폰 화면을 데스크탑의 둘째 출력으로): 크기·배치 글, Surface, 터치와 폰 위의 마우스 이동(0 누름·1 뗌·2 움직임) */
+            T_PHONE_OUTPUT = 26, T_PHONE_SURFACE = 27, T_PHONE_DOWN = 28, T_PHONE_UP = 29, T_PHONE_MOVE = 30;   // 12 는 없앤 T_APP(브라우저/데스크탑 고르기)
     /**
      * 메인 프로세스의 받는 쪽 Binder({@link GuiClient}) 에 보내는 것: 게스트 커서 그림,
      * 데스크탑에서 복사한 글 (UTF-8 바이트), 브라우저 앞으로 끝남, 데스크탑 상태 ({@link #DESKTOP_UP} 등),
@@ -103,6 +105,15 @@ public class GuiService extends Service {
                         return true;
                     }
                     case T_REFRESH: guestRefresh(data.readFloat()); return true;
+                    case T_PHONE_OUTPUT: setPhoneOutput(data.readString()); return true;
+                    case T_PHONE_SURFACE: {
+                        Surface ps = data.readInt() != 0 ? Surface.CREATOR.createFromParcel(data) : null;
+                        WaylandCompositor.nativeSetPhoneSurface(ps != null && ps.isValid() ? ps : null);
+                        return true;
+                    }
+                    case T_PHONE_DOWN: if (started) WaylandCompositor.nativeSendPhoneTouch(0, data.readInt(), data.readInt()); return true;
+                    case T_PHONE_UP: if (started) WaylandCompositor.nativeSendPhoneTouch(1, data.readInt(), data.readInt()); return true;
+                    case T_PHONE_MOVE: if (started) WaylandCompositor.nativeSendPhoneTouch(2, data.readInt(), data.readInt()); return true;
                     case T_CLEAR: detach(); return true;
                     case T_MOVE: if (started) WaylandCompositor.nativeSendSceneInput(SCENE_MOVE, data.readInt(), data.readInt()); return true;
                     case T_BUTTON: if (started) WaylandCompositor.nativeSendSceneInput(SCENE_BUTTON, data.readInt(), data.readInt()); return true;
@@ -177,6 +188,49 @@ public class GuiService extends Service {
 
     File runtimeDir() { return new File(getFilesDir(), ".wayland-rt"); }
 
+    // ================= 폰 출력 (폰 화면을 데스크탑의 둘째 출력으로) =================
+    private static final String PHONE_PREFS = "gui-phone-output", PHONE_KEY = "size";
+
+    /**
+     * 메인 프로세스가 넘긴 폰 출력의 크기와 배치 ("너비 높이 모니터x 모니터y 폰x 폰y", 게스트 픽셀·KWin 전체 좌표)를
+     * 컴포지터에 넣고, 크기는 이 프로세스의 설정 파일에 남긴다: 다음에 데스크탑을 띄울 때 메인의 말보다 먼저 알아야
+     * KWin 을 출력 둘로 띄우고 둘째 창을 알아본다 ({@link #phoneOutputKnown})
+     *
+     * @param spec 숫자 여섯. 모자라거나 숫자가 아니면 버린다
+     */
+    private void setPhoneOutput(String spec) {
+        int[] v = phoneSpec(spec);
+        if (v == null) return;
+        WaylandCompositor.nativeSetPhoneOutput(v[0], v[1], v[2], v[3], v[4], v[5]);
+        getSharedPreferences(PHONE_PREFS, MODE_PRIVATE).edit().putString(PHONE_KEY, v[0] + " " + v[1] + " 0 0 0 0").apply();
+    }
+
+    /** @return 글을 숫자 여섯으로. 아니면 null */
+    private static int[] phoneSpec(String spec) {
+        if (spec == null) return null;
+        String[] f = spec.trim().split(" ");
+        if (f.length != 6) return null;
+        int[] v = new int[6];
+        try {
+            for (int i = 0; i < 6; i++) v[i] = Integer.parseInt(f[i]);
+        } catch (NumberFormatException e) {
+            return null;
+        }
+        return v[0] > 0 && v[1] > 0 ? v : null;
+    }
+
+    /**
+     * 남겨 둔 폰 출력의 크기를 컴포지터에 넣는다 (컴포지터를 띄우기 전과 데스크탑을 띄우기 전에).
+     *
+     * @return 폰 출력을 한 번이라도 켠 적이 있어 크기를 알면 true: 데스크탑을 출력 둘로 띄운다
+     */
+    private boolean phoneOutputKnown() {
+        int[] v = phoneSpec(getSharedPreferences(PHONE_PREFS, MODE_PRIVATE).getString(PHONE_KEY, null));
+        if (v == null) return false;
+        WaylandCompositor.nativeSetPhoneOutput(v[0], v[1], v[2], v[3], v[4], v[5]);
+        return true;
+    }
+
     private void attach(Surface s, int w, int h, OutputRefresh hz) {
         synchronized (lock) {
             if (s == null || !s.isValid()) return;
@@ -189,6 +243,7 @@ public class GuiService extends Service {
                 try { Os.setenv("DD_WAYLAND_LOG", new File(logs, "wayland.log").getPath(), true); } catch (Exception ignored) { }
                 WaylandCompositor.nativeSetScaleMode(1, 0);
                 WaylandCompositor.nativeSetOutputSize(w, h);
+                phoneOutputKnown();   // 폰 출력을 켠 적이 있으면 그 크기를 먼저: 컴포지터가 KWin 의 둘째 창을 알아본다
                 // 게스트에는 모니터가 지금 도는 주사율을 알린다. DroidDeck(CompositorHost.pace)은 한 값을 이 알림과 아래의
                 // 요청(nativeSetLayerFrameRate) 둘 다에 쓰지만 우리는 가른다: 삼성이 외부 모니터를 60Hz 에 묶어(F-01) 요청한 120 은
                 // 이뤄지지 않고, 그 값을 알리면 중첩 KWin 이 60Hz 모니터에 120fps 로 그려 절반이 버려진다 (F-26)
@@ -747,6 +802,8 @@ public class GuiService extends Service {
             synchronized (lock) { w = outW; h = outH; }
             ProcessBuilder pb = LinuxRuntime.process("/usr/bin/bash", "-c", "exec /usr/local/bin/pocketop-desktop " + w + " " + h);
             guestEnv(pb);
+            // 폰 출력을 켠 적이 있으면 KWin 을 출력 둘로 (pocketop-desktop.sh). 둘째 출력은 pocketop-phone-output 이 켜고 끈다
+            if (phoneOutputKnown()) pb.environment().put("POCKETOP_PHONE_OUTPUT", "1");
             pb.redirectErrorStream(true);
             pb.redirectOutput(new File(new File(getFilesDir(), "gui"), "app.log"));
             Process p = pb.start();

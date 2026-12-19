@@ -9,7 +9,8 @@ struct vkp_draw;
 struct droiddeck_color;
 struct vkp_hdr_frame;
 
-enum sc_layer_id { SC_LAYER_GAME = 0, SC_LAYER_OVERLAY = 1, SC_LAYER_COUNT = 2 };
+/* Pocketop: SC_LAYER_PHONE 은 폰 출력의 레이어다. 다른 둘과 달리 모니터의 창이 아니라 폰 화면의 창(sc_layer_set_phone_window)에 붙는다 */
+enum sc_layer_id { SC_LAYER_GAME = 0, SC_LAYER_OVERLAY = 1, SC_LAYER_PHONE = 2, SC_LAYER_COUNT = 3 };
 
 int sc_layer_available(void);
 #define SC_LAYER_AHB_USAGE_VENDOR_UBWC (1ULL << 28)
@@ -43,6 +44,13 @@ int sc_layer_queues(void);
 int sc_layer_present_overlay(struct vkp_image *src, const int geo[8], int translucent);
 
 void sc_layer_hide(void);
+/* Pocketop: 폰 출력 (폰 화면을 게스트 데스크탑의 둘째 출력으로). 설명은 sc_layer.c 의 "폰 출력" 절 */
+struct ANativeWindow;
+void sc_layer_set_phone_window(struct ANativeWindow *win);
+int sc_layer_phone_ready(void);
+int sc_layer_present_phone_ahb(AHardwareBuffer *ahb, int w, int h, int acquire_fd, void *token);
+int sc_layer_present_phone(struct vkp_image *src);
+void sc_layer_phone_hide(void);
 int sc_layer_base_black(int width, int height);
 void sc_layer_hide_base(void);
 void sc_layer_hide_overlay(void);

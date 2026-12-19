@@ -43,6 +43,10 @@ public class MouseController {
          * @return 모니터 모달이 떠 있으면 그 마우스 쪽, 아니면 null
          */
         default Modal modal() { return null; }
+        /**
+         * 폰 출력(폰 화면을 데스크탑의 둘째 출력으로)의 마우스 쪽. 없으면 null: 마우스는 모니터 안에서만 움직인다
+         */
+        default io.github.gjaku1031.pocketop.phoneoutput.PhoneOutputPointer phoneOutput() { return null; }
     }
 
     /** 모니터 모달의 마우스 쪽: 왼쪽 버튼의 누름과 뗌. (x, y) = 그때의 Pocketop 커서 자리 (모니터 px) */
@@ -74,7 +78,11 @@ public class MouseController {
     public boolean visible() { return visible; }
 
     /** Pocketop 커서 보임을 규칙({@link Host#pocketopCursor})대로 다시 정한다. 커서가 움직였을 때·잡기나 문라이트 커서가 바뀌었을 때 */
-    public void updateCursor() { visible = host.pocketopCursor(); }
+    public void updateCursor() {
+        // 마우스가 폰 출력으로 넘어가 있으면 모니터의 커서는 숨긴다 (폰 화면이 제 커서를 그린다)
+        io.github.gjaku1031.pocketop.phoneoutput.PhoneOutputPointer p = host.phoneOutput();
+        visible = host.pocketopCursor() && !(p != null && p.onPhone());
+    }
 
     /**
      * 디버그 {@code gui click·rclick}: 커서를 그 자리로. 보임은 규칙대로 (문라이트 PC 커서 모드면 숨긴 채).
@@ -300,8 +308,21 @@ public class MouseController {
     /** 우분투 GUI 앱: 커서 위치(모니터 픽셀)·버튼을 그대로 컴포지터로 */
     void guiMove(io.github.gjaku1031.pocketop.gui.GuiClient g, float dx, float dy, int buttons) {
         if (dx != 0 || dy != 0) {
-            moveBy(dx, dy);
-            g.move((int) x, (int) y);
+            // 폰 출력이 켜져 있으면 두 출력에 걸쳐 옮긴다: 맞닿은 가장자리에서 폰으로 넘어가고 돌아온다.
+            // 폰 위에 있는 동안 모니터 자리(x, y)는 넘어간 곳에 그대로 둔다. 버튼과 휠은 컴포지터가 포인터가 있는 출력으로 보낸다
+            io.github.gjaku1031.pocketop.phoneoutput.PhoneOutputPointer p = host.phoneOutput();
+            io.github.gjaku1031.pocketop.phoneoutput.PhoneOutputPointer.Spot s =
+                    p == null ? null : p.move(x, y, dx * sensitivity, dy * sensitivity);
+            if (s == null) {
+                moveBy(dx, dy);
+                g.move((int) x, (int) y);
+            } else if (s.phone) {
+                g.phoneTouch(2, (int) s.x, (int) s.y);
+            } else {
+                x = s.x;
+                y = s.y;
+                g.move((int) x, (int) y);
+            }
         }
         int changed = buttons ^ lastButtons;
         int[][] map = {{MotionEvent.BUTTON_PRIMARY, io.github.gjaku1031.pocketop.gui.GuiClient.BTN_LEFT},

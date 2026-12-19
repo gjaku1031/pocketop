@@ -85,6 +85,14 @@ public class PocketopActivity extends Activity implements Session.Ui, MouseContr
     public final PhoneTerminal phoneTerminal = new PhoneTerminal(this);
     /** 우분투 GUI 앱(데스크탑) 컴포지터 연결 */
     public final io.github.gjaku1031.pocketop.gui.GuiClient gui = new io.github.gjaku1031.pocketop.gui.GuiClient(this);
+    /** 폰 출력: 폰 화면을 데스크탑의 둘째 출력으로 (타일, Ctrl+Alt+Shift+D, 명령) */
+    public final io.github.gjaku1031.pocketop.phoneoutput.PhoneOutput phoneOutput =
+            new io.github.gjaku1031.pocketop.phoneoutput.PhoneOutput(new io.github.gjaku1031.pocketop.phoneoutput.PhoneOutput.Host() {
+                @Override public android.app.Activity activity() { return PocketopActivity.this; }
+                @Override public io.github.gjaku1031.pocketop.gui.GuiClient gui() { return gui; }
+                @Override public boolean desktopUp() { return session.monitorApp() == MonitorApp.DESKTOP && gui.desktopUp(); }
+                @Override public void cursorChanged() { mouse.updateCursor(); cursor.update(); }
+            });
     /** 게스트 데스크탑에 넘길 키보드 배열 */
     public KeyboardLayoutWatch keyboardLayouts;
     /** 폰 클립보드 ↔ 데스크탑·문라이트 PC */
@@ -120,7 +128,10 @@ public class PocketopActivity extends Activity implements Session.Ui, MouseContr
     private final MonitorApps.Screen appScreen = new MonitorApps.Screen() {
         @Override public void beforeSwitch() { mouse.stopCircle("모니터 앱 바꿈"); }
         @Override public void applyFront() { if (presentation != null) presentation.applyApp(); }
-        @Override public void afterSwitch() { cursor.update(); }
+        @Override public void afterSwitch() {
+            phoneOutput.appChanged();   // 데스크탑을 떠나면 폰 출력을 끈다 (게임 스트리밍에서는 쓰지 않는다)
+            cursor.update();
+        }
     };
     /**
      * 입력 잡기 module: 키보드·마우스 잡기, 키 갈래, 키 잡기(⌘ 조합을 Pocketop 창으로), Pocketop 커서 보임 규칙.
@@ -146,6 +157,7 @@ public class PocketopActivity extends Activity implements Session.Ui, MouseContr
         @Override public void releaseInput() { session.apps().releaseInput(); }
         @Override public void fillRoute(KeyRoute.Input in) { session.apps().fillRoute(in); }
         @Override public void switchNext() { session.apps().switchNext(); }
+        @Override public void togglePhoneOutput() { phoneOutput.toggle(); }
         @Override public boolean pcCursor() {
             io.github.gjaku1031.pocketop.moonlight.StreamInput s = session.apps().stream();   // 문라이트일 때만 있다
             return s != null && !s.pocketopCursor();
@@ -276,6 +288,7 @@ public class PocketopActivity extends Activity implements Session.Ui, MouseContr
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
+        phoneOutput.attach();   // 폰 출력: 컴포지터 연결의 알림을 받는다
         if (b != null) {
             tileIconFor = b.getString(TILE_ICON_FOR);
         }
@@ -403,6 +416,7 @@ public class PocketopActivity extends Activity implements Session.Ui, MouseContr
 
     @Override
     protected void onDestroy() {
+        phoneOutput.close();
         mouse.stopCircle("Activity 끝");   // 디버그 원 그리기의 박자가 사라진 화면에 남지 않게
         pocketop.detachDebug(debug);   // 이미 미뤄 둔 명령이 사라진 폰 화면을 부르지 않게 ('폰 화면 없음')
         show.cancel();
@@ -1137,7 +1151,8 @@ public class PocketopActivity extends Activity implements Session.Ui, MouseContr
     }
 
     /** 커서의 자리·보임이 바뀌었을 수 있다 (마우스 이동·휠·버튼, 원 그리기): Pocketop 커서 module 이 그릴 곳에 맞춘다 */
-    @Override public void cursorMoved() { cursor.update(); }
+    @Override public void cursorMoved() { cursor.update(); phoneOutput.cursorMoved(); }
+    @Override public io.github.gjaku1031.pocketop.phoneoutput.PhoneOutputPointer phoneOutput() { return phoneOutput.pointer(); }
 
     // ================= 외부 모니터 =================
     void showOnExternal() {

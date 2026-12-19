@@ -818,6 +818,8 @@
     <string name="guest_mic_name">Pocketop microphone</string>
     <!-- 설정 화면 (#15) -->
     <string name="home_settings">Settings</string>
+    <string name="home_phone_output">Phone as second screen</string>
+    <string name="home_phone_output_sub">Ctrl+Alt+Shift+D turns it off</string>
     <string name="setting_picture_bad">This picture can’t be read</string>
     <string name="settings_group_look">Appearance</string>
     <string name="settings_group_input">Keyboard and mouse</string>
