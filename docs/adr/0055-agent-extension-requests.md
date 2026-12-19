@@ -1,6 +1,6 @@
 # 0055. Claude 가 청한 확장 일: 물을지는 확장 쪽이 정하고, 묻지 않은 일은 알림에 남긴다
 
-- 상태: 채택 (2026-12-13, #39). 제품 결정은 기획서 36·68·72. [ADR-0041](0041-extension-model-one-consent-gate.md) 의 허용 하나와 [ADR-0046](0046-extension-update-commit-and-services.md) 의 업데이트 규칙 위에 선다
+- 상태: **[0.6.0: ADR-0069·0070 으로 물러남]** 채택 (2026-12-13, #39). 제품 결정은 기획서 36·68·72. [ADR-0041](0041-extension-model-one-consent-gate.md) 의 허용 하나와 [ADR-0046](0046-extension-update-commit-and-services.md) 의 업데이트 규칙 위에 선다
 
 ## 결정
 1. **도구는 셋이다**: `extension_list`, `extension_install`(업데이트와 다시 설치도 이것이다), `extension_remove`. 깔 수 있는 것은 목록의 id 뿐이다. 주소와 파일은 받지 않는다. 우분투에서 만든 확장은 넷째 도구 `extension_make` 로 받는다 ([ADR-0064](0064-extensions-made-in-ubuntu.md)).
