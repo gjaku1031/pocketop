@@ -1,3 +1,4 @@
+// 시험: 빠른 층 시간 재기 (머지하지 않는다)
 package io.github.gjaku1031.pocketop;
 
 import android.content.Context;
