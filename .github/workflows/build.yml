@@ -1,17 +1,20 @@
 # android/ 를 debug·release 두 종류로 빌드한다 (#3, #28). 밖에 내는 것은 release 뿐이고, debug 는 폰에서 시험할 아티팩트다 (ADR-0039).
 # PR 에서 통과해야 머지.
-# main push 에서는 이어서 개발판 Release build-<versionCode> 로, 태그 vX.Y.Z 를 올리면 안정판 Release 로 올린다. PR 빌드는 아티팩트만.
+# main push 에서는 이어서 개발판 Release build-<versionCode> 로, 태그 vX.Y.Z 를 올리면 안정판 Release 로 올린다. PR 은 APK 를 묶지 않는다 (아래 "세 층").
 # 안정판 내는 법: main 의 VERSION 과 같은 번호로 태그 vX.Y.Z 를 올린다. 그 뒤 main 의 VERSION 을 다음 번호로 올린다 (안 올리면 개발판 발행이 멈춘다).
 # versionCode 는 빌드 시각(분, tools/ci/version-code.sh. 안정판은 커밋 시각)이라 워크플로·저장소 이름이 바뀌어도 이어진다 (예전 run number 는 #231 에서 뗌).
 # 서명: 시크릿 POCKETOP_RELEASE_KEYSTORE_B64 가 있으면 그 키, 없으면 안드로이드 기본 debug 키 (build.gradle signingConfigs).
 #   시크릿을 넣는 순간이 서명 키 교체다. fork PR 에는 시크릿이 오지 않아 debug 키로 서명된다.
 # runner: 비공개 저장소인 동안은 self-hosted x64 (꺼져 있으면 기다리다 24시간 뒤 취소). 공개 저장소가 되면 모두 GitHub-hosted(ubuntu-latest, 공개 저장소는 무료):
 #   fork PR 이 self-hosted 에서 남의 코드를 돌리지 않게 (ADR-0022). 공개 전환 전에 할 일은 ADR-0022 "공개 전환 절차".
-# 무엇을 돌리나 (preflight job 이 정한다, tools/ci/ci-plan.sh):
-#   - 확장 엔진 시험(ext-engine, 26분)은 저절로 돌지 않는다: 손으로 돌릴 때 입력 ext_engine 을 켠다 (0.6.0 에서 지울 코드, 사용자 12-20)
-#   - KWin(kwin-death)·확장 목록 도구 시험은 그것이 읽는 경로를 고친 변경에서만, 초안 PR 에서는 KWin 을 건너뛴다.
-#     손으로 돌린 실행(workflow_dispatch), 이 파일이나 ci-plan.sh 를 고친 변경, 판단할 수 없을 때는 다 돈다. 경로 목록은 ci-plan.sh 에
-#   - PR 은 APK 를 끝까지 묶지 않고 android job 이 컴파일·단위 시험·lint 만 한다. 빌드 스크립트·네이티브·훅·라이선스를 고친 PR 과 main·태그는 apk job
+# 무엇을 돌리나: 세 층 (사용자 12-20, preflight job 이 정한다, tools/ci/ci-plan.sh)
+#   - 빠른 층 = PR 마다 (5분 안팎): preflight, shellcheck job(셸·글·규칙 검사들), android job(Java 컴파일 debug·release, 단위 시험 debug, lint,
+#     게스트 assets). 네이티브(C/JNI·CMake·gradle)를 고친 PR 만 네이티브도 컴파일한다. APK 묶기·훅 빌드와 시험·KWin 시험은 돌지 않는다
+#     (훅을 고친 PR 도). 이 파일이나 ci-plan.sh 를 고친 PR, 판단할 수 없을 때는 느린 층까지 모두 돈다.
+#   - 느린 층 = 손으로 (workflow_dispatch, 예: tools/gh workflow run build.yml --ref 060): 빠른 층의 검사 + apk job(debug·release 묶기, 단위 시험
+#     debug·release, lint, APK 검사) + guest-bin(훅 빌드·arm64 흉내 시험) + kwin-death. 입력 ext_engine 을 켜면 확장 엔진 시험도.
+#   - 릴리스 층 = main push·태그: 느린 층 전부 + 서명·개발판/안정판 publish.
+#   - 확장 엔진 시험(ext-engine, 26분)은 어느 층에서도 저절로 돌지 않는다 (0.6.0 에서 지울 코드)
 #   - 게스트 훅(guest-bin)은 입력(tools/guest-bin·tools/hook-build·guest/libpocketopgpu)이 같으면 캐시한 결과물을 쓰고 빌드·arm64 흉내 시험을 건너뛴다
 #   - 태그: 같은 커밋의 main build 가 끝나기를 GitHub 호스트 runner 에서 기다린다 (그동안 self-hosted 기계를 뺏지 않는다).
 #     main 에서 초록이었으면 시험을 건너뛰고 release APK 짓기·검사·Release 만, 아니면 모두 돈다
@@ -25,8 +28,7 @@ permissions:
 on:
   # 공식 확장 목록만 바꾼 PR 과 머지는 앱을 새로 만들지 않는다: ext-index.yml 이 본다 (#37)
   pull_request:
-    # ready_for_review: 초안에서 건너뛴 KWin 시험을 준비 완료로 바꿀 때 돈다
-    types: [opened, synchronize, reopened, ready_for_review]
+    types: [opened, synchronize, reopened]
     paths-ignore: ['**.md', 'docs/**', 'extensions/index.json']
   push:
     branches: [main]
@@ -65,9 +67,9 @@ jobs:
       actions: read # 태그: 같은 커밋의 main build 실행 보기
     outputs:
       tests: ${{ steps.tag.outputs.tests || 'true' }}
-      kwin: ${{ steps.plan.outputs.kwin }}
+      full: ${{ steps.plan.outputs.full }}
+      native: ${{ steps.plan.outputs.native }}
       ext_tools: ${{ steps.plan.outputs.ext_tools }}
-      apk: ${{ steps.plan.outputs.apk }}
     steps:
       # 이 저장소의 main·태그 push 에서 키가 없으면 실패한다: debug 키로 서명한 판이 나가면 쓰던 폰에 덮어 깔리지 않는다
       # (시크릿 이름을 바꾼 뒤 저장소 설정에 만들지 않은 때, #201·0.5.4). 값은 비었는지만 본다. 키를 푸는 것은 apk job
@@ -101,28 +103,24 @@ jobs:
           [[ $out =~ ^tests=(true|false)$ ]] || { echo "::warning::ci-plan.sh main-run 의 답이 이상함($out) → 시험을 다 돈다"; out=tests=true; }
           echo "$out" | tee -a "$GITHUB_OUTPUT"
 
-      - name: 확장 쪽 시험과 APK 묶기를 돌릴지 (바뀐 경로)
+      - name: 어느 층을 돌릴지 (PR 은 바뀐 경로)
         id: plan
         env:
           EVENT: ${{ github.event_name }}
-          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
-          HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
-          TAG_TESTS: ${{ steps.tag.outputs.tests }}
-        # 판단할 수 없으면(스크립트가 죽음, 답이 셋이 아님) 모두 돌리는 쪽으로. 받는 job 도 'false' 가 아니면 돈다 (android job 만 거꾸로).
-        # main·태그 push 는 개발판·안정판을 내야 하므로 늘 apk=true
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        # PR 이 아니면(손 실행·main·태그) 느린 층까지 모두. PR 은 ci-plan.sh 가 정하고, 판단할 수 없으면(스크립트가 죽음, 답이 셋이 아님) 모두.
+        # 받는 job 도 'false' 가 아니면 돈다 (android job 만 거꾸로: full 이 'false' 일 때만)
         run: |
-          all=$'kwin=true\next_tools=true\napk=true'
-          if [ "$EVENT" = workflow_dispatch ] || [ "$TAG_TESTS" = true ]; then
+          all=$'full=true\nnative=true\next_tools=true'
+          if [ "$EVENT" != pull_request ]; then
             plan=$all
-          elif [ "$TAG_TESTS" = false ]; then
-            plan=$'kwin=false\next_tools=false\napk=true'
           elif ! plan=$(tools/ci/ci-plan.sh paths "$BASE" "$HEAD"); then
             echo "::warning::ci-plan.sh paths 실패 → 모두 돌린다"; plan=$all
           fi
-          for k in kwin ext_tools apk; do
+          for k in full native ext_tools; do
             grep -qxE "$k=(true|false)" <<< "$plan" || { echo "::warning::ci-plan.sh 의 답에 $k 가 없음 → 모두 돌린다"; plan=$all; break; }
           done
-          if [ "$EVENT" = push ]; then plan=${plan//apk=false/apk=true}; fi
           printf '%s\n' "$plan" | tee -a "$GITHUB_OUTPUT"
 
   shellcheck:
@@ -363,10 +361,10 @@ jobs:
 
   # KWin 이 죽은 데스크탑(#114, F-61): 저장소의 pocketop-desktop·pocketop-kwin 을 진짜 Plasma 로 띄우고 KWin 을 죽여, 앱이 지켜보는 프로세스가 끝나는지 본다.
   # 컨테이너는 ext-engine 과 같은 길이다. 처음 한 번은 Plasma 를 받아 runner 사용자의 ~/.cache/pocketop-kwin-test 에 둔다 (1.6 GB, 5~10분). 그 뒤는 1분.
-  # 그 게스트 스크립트·컨테이너를 고친 변경에서만, 초안 PR 에서는 건너뛴다 (경로는 tools/ci/ci-plan.sh 의 kwin_path)
+  # 느린 층·릴리스 층에서 (PR 은 돌지 않는다). 태그에서 main 이 이미 초록이면 건너뛴다
   kwin-death:
     needs: preflight
-    if: needs.preflight.outputs.kwin != 'false' && !github.event.pull_request.draft
+    if: needs.preflight.outputs.full != 'false' && needs.preflight.outputs.tests != 'false'
     runs-on: ${{ github.event.repository.private && fromJSON('["self-hosted","linux","x64"]') || 'ubuntu-latest' }}
     timeout-minutes: 30
     steps:
@@ -383,8 +381,10 @@ jobs:
   #   hosted 이미지의 gcc·glibc 는 우분투 26.04 보다 옛 판이라 훅의 바이트가 달라진다 — 공개 전환 뒤 첫 빌드에서 폰으로 확인할 것
   # 결과물은 입력의 해시로 캐시한다: 맞으면 빌드·시험을 건너뛴다. 캐시는 시험까지 통과한 job 끝에만 저장되므로, 캐시에 든 것은 늘 시험을 지난 바이트다.
   #   PR 은 main 이 만든 캐시와 그 PR 이 만든 캐시를 읽는다. 키에 runner 종류를 넣어 공개 전환 뒤(arm64 hosted, 바이트가 다를 수 있음)에는 새로 짓는다
+  # 느린 층·릴리스 층에서 (PR 은 돌지 않는다, 훅을 고친 PR 도)
   guest-bin:
     needs: preflight
+    if: needs.preflight.outputs.full != 'false'
     runs-on: ${{ github.event.repository.private && fromJSON('["self-hosted","linux","x64"]') || 'ubuntu-24.04-arm' }}
     timeout-minutes: 30
     outputs:
@@ -428,12 +428,12 @@ jobs:
           if [ "${#b64}" -ge 900000 ]; then echo "::error::job output 한도(1 MB)에 가까움: ${#b64} 글자 — 넘기는 길을 바꿀 것"; exit 1; fi
           echo "tgz=$b64" >> "$GITHUB_OUTPUT"
 
-  # APK 를 묶지 않는 PR 의 앱 검사 (ci-apk): Java 컴파일(debug·release), 리소스·매니페스트(R 을 만드는 aapt2 링크), 단위 시험, :app lint, 게스트 assets.
-  # 네이티브 빌드·APK 묶기·APK 검사는 하지 않으므로 guest-bin 을 기다리지 않는다. 그것을 고친 PR 은 preflight 가 apk=true 로 아래 apk job 을 돌린다
-  # (경로는 tools/ci/ci-plan.sh 의 apk_path). preflight 의 답이 비거나 이상하면 apk job 쪽이 돈다 ('false' 일 때만 여기)
+  # 빠른 층(PR)의 앱 검사: Java 컴파일(debug·release), 리소스·매니페스트(R 을 만드는 aapt2 링크), 단위 시험 debug, :app lint, 게스트 assets.
+  # 네이티브(C/JNI·CMake·gradle, tools/ci/ci-plan.sh 의 native_path)를 고친 PR 은 debug 네이티브도 컴파일한다 (app·moonlight, 40초쯤).
+  # APK 묶기·APK 검사는 하지 않으므로 guest-bin 을 기다리지 않는다. preflight 의 답이 비거나 이상하면 이 job 대신 느린 층이 돈다 ('false' 일 때만 여기)
   android:
     needs: preflight
-    if: needs.preflight.outputs.apk == 'false'
+    if: needs.preflight.outputs.full == 'false'
     runs-on: ${{ github.event.repository.private && fromJSON('["self-hosted","linux","x64"]') || 'ubuntu-latest' }}
     timeout-minutes: 30
     env:
@@ -446,7 +446,7 @@ jobs:
           distribution: temurin
           java-version: '21'
 
-      # NDK·CMake 는 쓰지 않지만 AGP 가 설정 단계에서 찾을 수 있어 apk job 과 같은 목록
+      # NDK·CMake 는 네이티브를 고친 PR 만 쓰지만 AGP 가 설정 단계에서 찾을 수 있어 apk job 과 같은 목록
       - name: Android SDK 패키지 (러너에 없는 것만 받는다)
         run: |
           need=()
@@ -460,15 +460,21 @@ jobs:
             "$sdk" --install "${need[@]}"
           fi
 
-      - uses: gradle/actions/setup-gradle@v4 # ~/.gradle 캐시 (main 에서만 쓰고, PR 은 읽기만)
+      - uses: gradle/actions/setup-gradle@v4 # self-hosted 는 runner 사용자의 ~/.gradle 이 남아 있어 그것을 쓴다 (이 job 은 main 에서 돌지 않아 캐시를 쓰지 않는다)
 
       # gradle 을 한 번만 띄운다 (--no-daemon 은 띄울 때마다 설정에 20초쯤). release 는 컴파일만: debug 에만 있는 것을 main 코드가 부르면 여기서 깨진다.
-      # release 종류의 단위 시험(testRelease)은 build.gradle 을 고친 PR·main·태그의 apk job 에서. :moonlight 의 lint 는 관문이 아니라 뺀다.
+      # release 종류의 단위 시험(testRelease)은 느린 층·릴리스 층의 apk job 에서. :moonlight 의 lint 는 관문이 아니라 뺀다.
+      # :app:mergeDebugNativeLibs 는 app 과 moonlight 의 CMake 빌드를 부른다 (preflight 의 native).
       # :app:guestAssets 는 게스트 파일을 assets 꼴로 모으며 이름 규칙(. 이나 _ 로 시작하면 aapt 가 뺌)을 본다. 훅은 없어도 된다 (apk job 만 요구)
       - name: 컴파일 · 단위 시험 · lint · 게스트 assets
         id: check
         working-directory: android
-        run: ./gradlew testDebugUnitTest :app:compileReleaseJavaWithJavac :app:lint :app:guestAssets --continue --no-daemon
+        env:
+          NATIVE: ${{ needs.preflight.outputs.native }}
+        run: |
+          extra=()
+          if [ "$NATIVE" != false ]; then extra=(:app:mergeDebugNativeLibs); echo "네이티브도 컴파일한다"; fi
+          ./gradlew testDebugUnitTest :app:compileReleaseJavaWithJavac :app:lint :app:guestAssets "${extra[@]}" --continue --no-daemon
 
       - name: 단위 시험·lint 보고서 (실패할 때만)
         if: failure() && steps.check.outcome == 'failure'
@@ -482,10 +488,10 @@ jobs:
           retention-days: 7
 
   # 태그에서 main 이 이미 초록이면(preflight 의 tests=false) release APK 만 짓고 검사해 넘긴다: 단위 시험·lint·debug 빌드는 main 에서 돌았다.
-  # PR 에서는 빌드 스크립트·네이티브·훅·라이선스를 고쳤을 때만 (preflight 의 apk), 아니면 위 android job
+  # 느린 층(손 실행)·릴리스 층(main·태그)에서. PR 은 위 android job (이 파일·ci-plan.sh 를 고쳤거나 판단할 수 없으면 여기)
   apk:
     needs: [preflight, guest-bin]
-    if: needs.preflight.outputs.apk != 'false'
+    if: needs.preflight.outputs.full != 'false'
     # x64 runner(공식 도구)에서만 만든다. 꺼져 있으면 대기하다 24시간 뒤 취소된다.
     # 공개 저장소면 GitHub-hosted (x64, 공식 도구 — 폰에 깔아도 되는 빌드, ADR-0022)
     runs-on: ${{ github.event.repository.private && fromJSON('["self-hosted","linux","x64"]') || 'ubuntu-latest' }}

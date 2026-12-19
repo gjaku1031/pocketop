@@ -45,8 +45,8 @@ cd android && ./gradlew lint                  # lint-baseline.xml 밖의 경고�
 ## 머지 조건
 
 - CI 가 통과한다. 문서만 바꾼 PR 은 DCO 와 개인 정보 검사만 돈다.
-  확장 엔진 시험(26분)은 저절로 돌지 않는다: build 워크플로를 손으로 돌릴 때 `ext_engine` 을 켠다(0.6.0 에서 지울 코드). KWin 컨테이너 시험과 확장 목록 도구 시험은 그것이 읽는 경로를 고친 PR 에서만 돌고, 초안 PR 에서는 KWin 을 건너뛴다(준비 완료로 바꾸면 돈다). 경로 목록은 [tools/ci/ci-plan.sh](tools/ci/ci-plan.sh). build 워크플로나 그 스크립트를 고친 PR 과, 바뀐 파일을 셀 수 없을 때는 모두 돈다. 엔진 밖을 모두 돌리려면 build 워크플로를 손으로 돌린다.
-  PR 은 APK 를 끝까지 묶지 않고 컴파일(debug·release)·단위 시험·lint 만 본다. 빌드 스크립트·네이티브·훅·라이선스를 고친 PR 과 main·태그는 APK 를 묶고 APK 검사까지 한다. 그래서 PR 에는 폰에 깔 아티팩트가 없을 수 있다.
+  CI 는 세 층이다 ([build 워크플로](.github/workflows/build.yml) 머리). **PR** 은 빠른 층(5분 안팎)이라 Java 컴파일(debug·release)·단위 시험·lint·셸과 글 검사만 하고, 네이티브(C/JNI·CMake·gradle)를 고친 PR 만 네이티브도 컴파일한다. APK 묶기·게스트 훅 빌드와 시험·KWin 시험은 PR 에서 돌지 않는다(훅을 고친 PR 도). 그래서 PR 에는 폰에 깔 APK 가 없다. **손 실행**(느린 층)과 **main·태그**(릴리스 층)가 그것까지 모두 돈다. build 워크플로나 [tools/ci/ci-plan.sh](tools/ci/ci-plan.sh) 를 고친 PR 과, 바뀐 파일을 셀 수 없을 때도 모두 돈다. 확장 엔진 시험(26분)은 어디서도 저절로 돌지 않는다: 손 실행에서 `ext_engine` 을 켠다(0.6.0 에서 지울 코드).
+  한 PR 만 느린 층으로 보려면 그 브랜치에 손 실행을 건다: `tools/gh workflow run build.yml --ref <브랜치>` (엔진까지: `-f ext_engine=true`). 결과는 그 커밋의 검사로 PR 에 붙고, 폰에 깔 `app-debug` 아티팩트도 거기서 나온다.
 - 화면·GPU·입력·소리를 바꾸면 **폰에서 확인한 것**을 PR 에 적는다: 기기, 안드로이드 판, 잰 값이나 본 것. 확인하지 못했으면 못 했다고 적는다.
 - 되돌리기 어려운 것은 메인테이너가 먼저 동의해야 한다.
   - 서명 키, `applicationId`, `targetSdk` (28 이어야 게스트 프로그램을 실행할 수 있다)
