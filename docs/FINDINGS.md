@@ -374,8 +374,8 @@
 <a id="f-37"></a>
 ### F-37. 게스트의 Claude Code 가 있는 파일을 못 연다
 - 원인: 실행 파일이 `openat` 을 libc 를 거치지 않고 직접 불러, 훅이 경로를 바꾸지 못한다.
-- 대처: 그 시스템 콜을 seccomp 덫으로 받아 훅의 래퍼로 넘긴다 ([조사](research/hook-direct-syscall-2026-12.md)).
-- 새 판이 나오면 `tools/hook-build/count-svc.py` 로 덫에 없는 시스템 콜을 직접 부르는지 본다. 덫 끄기는 `DDNATV_NO_RAWTRAP=1`.
+- 대처: 훅이 동적 프로그램의 `svc` 자리를 메모리에서 스텁으로 가는 분기로 바꿔 훅의 래퍼로 넘긴다. Cortex 의 방식을 옮겼다 (`tools/hook-build/pocketop/rawsys.c`, [조사](research/hook-direct-syscall-2026-12.md)). 12-20 까지는 Bun 실행 파일만 seccomp 덫으로 받았다.
+- 새 판이 나오면 `tools/hook-build/count-svc.py` 로 훅이 못 받는 자리가 있는지 본다. 끄기는 `DDNATV_RAW_PATHS=0`, 걸린 호출 보기는 `DDNATV_RAW_LOG=<절대 경로>`.
 
 <a id="f-38"></a>
 ### F-38. S24U 는 안드로이드 가상 머신(AVF)을 못 쓴다
