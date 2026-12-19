@@ -82,7 +82,7 @@ This archive is the corresponding source for the APK in the same release.
 - 빌드하는 법: CONTRIBUTING.md
 - OpenSSL: $ssl/ 의 tar.gz 와 build.sh (있으면 다시 받지 않는다)
 - 게스트 훅: \`tools/hook-build/build-hook.sh third_party_sources/DroidDeck <출력.so>\`
-- 터미널(libghostty-vt): third_party_sources/ghostty, 만드는 법은 android/third_party/ghostty-vt/UPSTREAM.md (cherry-pick 은 이미 얹혀 있다)
+- 터미널(libghostty-vt): third_party_sources/ghostty, 만드는 법은 android/third_party/ghostty-vt/UPSTREAM.md
 - Opus, Wayland, libffi, Mesa(Turnip), Java 라이브러리: third_party_sources/
 - 화면 효과의 셰이더: android/app/src/main/cpp/shaders/ 의 .frag·.vert
 - 출처를 아직 다 확인하지 못한 것: docs/third-party.md 의 "확인 필요"

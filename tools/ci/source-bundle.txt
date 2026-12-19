@@ -6,8 +6,8 @@
 
 file 65c1d2f78b9f2fb20082c38cbe47c951ad5839345876e46941612ee87f9a7ce1 https://downloads.xiph.org/releases/opus/opus-1.5.2.tar.gz
 
-# android/third_party/ghostty-vt/UPSTREAM.md 의 표와 같은 순서
-git ghostty https://github.com/ghostty-org/ghostty.git 573c4a21e02311ae87844af26b6a7a179f82858e 7e87c995ddfc67c57adbb91c9a8ac77696c9dafc dd63f6986ebfa7e4c9fc9de0673f0df7fdd79b5f 9f5ca91112c9775dd7e6f288ee23b77c8b5ecaff dadd9bd857a4c75e795b4fc2d4b10d56c4ab38b9
+# android/third_party/ghostty-vt/UPSTREAM.md 의 태그 vt-1.1.0
+git ghostty https://github.com/ghostty-org/ghostty.git 58deb5fb92503433c9da25047f9e7932b0ef1a2c
 
 # libghostty-vt.a 에 들어가는 Zig 의존성과, 짓는 데 쓰는 aro (docs/third-party.md)
 file 9e574f5b72c07f426eb31e2604860f22ba0fc5f9ccb44ef44e3212a5e9001828 https://deps.files.ghostty.org/uucode-1fb73433bba5d93366c57f23ff2e9d7939746500.tar.gz

@@ -1,6 +1,6 @@
 // Pocketop <-> libghostty-vt JNI 브리지.
 // 화면 스냅샷 형식과 키 매핑은 expo-libghostty(MIT, arcboxlabs)의 ghostty_jni.cpp 를 참고해
-// libghostty-vt 1.0.2 API 에 맞춰 다시 작성했다.
+// libghostty-vt 1.0.2 API 에 맞춰 다시 작성했다 (1.1.0 은 더하기만 해서 그대로 쓴다).
 #include <jni.h>
 #include <android/keycodes.h>
 #include <android/input.h>
