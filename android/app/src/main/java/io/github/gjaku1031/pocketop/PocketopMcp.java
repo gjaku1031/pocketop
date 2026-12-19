@@ -209,6 +209,8 @@ final class PocketopMcp {
         if (cut != null) announceLater(cut);
         // 앱을 올린 뒤 깔린 데스크톱의 GPU 드라이버가 옛 판이면 그것만 받아 갈아 끼운다 (메인 결정 12-20)
         GuestInstall.get(app).driverCheck();
+        // 앞 판에서 켠 Wine 에 새 판의 몫(감싸개·FEX·글꼴)을 마저 깐다 (메인 결정 12-20, ADR-0071)
+        GuestInstall.get(app).wineFinishCheck();
     }
 
     /** 예약했거나 도는 일의 제목 (#301 {@link Jobs#running}), 없으면 null. 종료 타일이 그동안 끄지 않는다 (#496) */

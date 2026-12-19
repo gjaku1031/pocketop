@@ -747,6 +747,61 @@ public final class GuestInstall {
         });
     }
 
+    private final java.util.concurrent.atomic.AtomicBoolean wineFinishing = new java.util.concurrent.atomic.AtomicBoolean();
+
+    /**
+     * 이미 Wine 을 켠 폰에서 새 판의 설치를 마저 한다 (메인 결정 12-20, {@link WineFinish}): 켜짐 표시는 있고 감싸개 {@code /usr/local/bin/wine} 이 없으면
+     * {@code pocketop-wine-install --finish} 를 한 번 돌린다. 앱이 뜰 때 부른다. 우분투 일의 자리({@link Job}) 밖의 뒷일이라 데스크톱·터미널을 막지 않는다.
+     * 받는 것은 FEX(2 MB)와 나눔 글꼴뿐이다: Hangover 를 다시 받아야 하면 스크립트가 하지 않고 3 으로 끝난다.
+     * 망이 없거나 다른 우분투 일이 돌면 건너뛰고, 실패하면 다음 실행에 다시 하되 앱의 판마다 {@link WineFinish#MOST} 번까지. 결과는 로그 한 줄
+     */
+    public void wineFinishCheck() {
+        if (!LinuxRuntime.available()) return;
+        File root = LinuxRuntime.root();
+        boolean on = GuestState.read().wine;
+        // 감싸개는 게스트 경로를 가리키는 링크라 폰에서는 끊겨 보인다: 링크 자체를 본다
+        boolean wrapper = java.nio.file.Files.exists(new File(root, "usr/local/bin/wine").toPath(), java.nio.file.LinkOption.NOFOLLOW_LINKS);
+        android.content.SharedPreferences prefs = app.getSharedPreferences("wine-finish", Context.MODE_PRIVATE);
+        String key = "tries-" + io.github.gjaku1031.pocketop.BuildConfig.VERSION_CODE;
+        int tries = prefs.getInt(key, 0);
+        WineFinish.Plan plan = WineFinish.plan(on, wrapper, running(), online(), tries);
+        if (plan != WineFinish.Plan.RUN) {
+            if (plan == WineFinish.Plan.LATER) Log.i(TAG, "Wine 새 판의 설치 마저 하기: 망이 없거나 다른 일이 돌아 다음 실행에");
+            return;
+        }
+        if (!wineFinishing.compareAndSet(false, true)) return;
+        prefs.edit().putInt(key, tries + 1).apply();
+        new Thread(() -> {
+            int code = -1;
+            try {
+                ProcessBuilder pb = LinuxRuntime.process("/usr/bin/bash", "/usr/local/sbin/pocketop-wine-install", "--finish");
+                pb.redirectErrorStream(true);
+                pb.redirectInput(ProcessBuilder.Redirect.from(new File("/dev/null")));
+                pb.redirectOutput(new File(app.getFilesDir(), "wine-finish.log"));
+                code = pb.start().waitFor();
+            } catch (IOException | RuntimeException e) {
+                Log.w(TAG, "Wine 새 판의 설치 마저 하기를 띄우지 못함", e);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            } finally {
+                prefs.edit().putInt(key, WineFinish.after(tries + 1, code)).apply();
+                wineFinishing.set(false);
+            }
+            Log.i(TAG, "Wine 새 판의 설치 마저 하기 (" + (tries + 1) + "/" + WineFinish.MOST + "): 끝 코드 " + code + " (files/wine-finish.log)");
+        }, "pocketop-wine-finish").start();
+    }
+
+    /** 인터넷에 닿는 망이 있다 */
+    private boolean online() {
+        try {
+            android.net.ConnectivityManager cm = app.getSystemService(android.net.ConnectivityManager.class);
+            android.net.NetworkCapabilities caps = cm.getNetworkCapabilities(cm.getActiveNetwork());
+            return caps != null && caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET);
+        } catch (RuntimeException e) {
+            return false;
+        }
+    }
+
     /** 지금 할 일. 데스크톱이 도는지는 판이 다를 때만 본다 (/proc 을 훑는다) */
     private TurnipUpdate.Plan driverPlan() {
         File root = LinuxRuntime.root();

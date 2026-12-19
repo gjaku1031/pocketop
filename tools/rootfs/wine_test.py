@@ -363,8 +363,8 @@ class Switch(unittest.TestCase):
         os.makedirs(self.d + "/state")
         os.makedirs(self.d + "/bin")
 
-    def run_(self, script):
-        return subprocess.run([SBIN + "/" + script], env=self.env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    def run_(self, script, *args):
+        return subprocess.run([SBIN + "/" + script, *args], env=self.env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
 
     def test_someone_elses_command(self):
         """명령의 자리에 남의 것(사람이 둔 같은 이름의 명령)이 있으면 아무것도 건드리지 않고 까닭을 말한다"""
@@ -402,6 +402,26 @@ class Switch(unittest.TestCase):
                          tuple(status(n) or "not-installed" for n in ("hangover-wine", "fex-emu-wine", "pkt-wine-dep", "pkt-wine-had")))
         self.assertTrue(os.path.isdir(prefix), "윈도우 프로그램의 폴더는 그대로")
         self.assertEqual(0, self.run_("pocketop-wine-remove").returncode, "다시 돌려도 된다")
+
+    def test_finish_needs_wine_on(self):
+        """--finish (앱이 뜰 때 새 판의 몫을 마저 깔기): Wine 이 꺼져 있으면 아무것도 하지 않고 3"""
+        r = self.run_("pocketop-wine-install", "--finish")
+        self.assertEqual(3, r.returncode, r.stdout)
+        self.assertIn("Wine이 꺼져 있어", r.stdout)
+        self.assertEqual([], os.listdir(self.d + "/state"))
+        self.assertFalse(os.path.lexists(self.env["POCKETOP_WINE_LINK"]))
+
+    def test_finish_never_downloads_hangover(self):
+        """--finish: 깔린 Hangover 의 판이 다르면 (다시 받아야 하면) 받지 않고 3. 켜짐 표시는 그대로"""
+        deb(self, self.d, "hangover-wine", "1.0")
+        with open(self.d + "/state/wine-installed", "w") as f:
+            f.write("1.0\n")
+        r = self.run_("pocketop-wine-install", "--finish")
+        self.assertEqual(3, r.returncode, r.stdout)
+        self.assertIn("Hangover의 판이 달라", r.stdout)
+        self.assertNotIn("받기", r.stdout)
+        self.assertTrue(os.path.exists(self.d + "/state/wine-installed"), "켜짐 표시를 지우지 않는다")
+        self.assertFalse(os.path.lexists(self.env["POCKETOP_WINE_LINK"]))
 
     def test_off_leaves_someone_elses_command(self):
         with open(self.env["POCKETOP_WINE_LINK"], "w") as f:
