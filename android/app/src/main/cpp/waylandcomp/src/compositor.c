@@ -175,6 +175,19 @@ static void wl_log_to_session(const char *fmt, va_list ap) {
     droiddeck_log("program", "libwayland: %s", line);
 }
 
+/* Pocketop: DroidDeck 0f28cf1ab (#2422) 를 옮김. 프로그램이 프로토콜 오류로 끊길 때 어느 객체의 어떤 오류인지 남긴다 */
+static void log_protocol_error(void *data, enum wl_protocol_logger_type type,
+                               const struct wl_protocol_logger_message *m) {
+    if (type != WL_PROTOCOL_LOGGER_EVENT || m->message != &wl_display_interface.events[WL_DISPLAY_ERROR] ||
+        m->arguments_count < 3) return;
+    struct wl_resource *object = (struct wl_resource *)m->arguments[0].o;
+    const char *message = m->arguments[2].s;
+    droiddeck_log("program", "protocol error sent to %s: %s@%u error %u: %s",
+                  client_name(wl_resource_get_client(m->resource)),
+                  object ? wl_resource_get_class(object) : "?", object ? wl_resource_get_id(object) : 0,
+                  m->arguments[1].u, message ? message : "");
+}
+
 /* Pocketop: (Pocketop #40) 환경에서 실행 표시를 읽는다. 환경은 물려받으므로 확장의 프로그램이 다시 띄운 것도 같은 표시를 갖는다 */
 static void pocketop_read_run(pid_t pid, char *out, size_t size) {
     static const char key[] = "POCKETOP_RUN=";
@@ -5114,6 +5127,7 @@ int droiddeck_wayland_run(void) {
     }
     droiddeck_log("display", "Wayland compositor listening on %s/wayland-0", rt ? rt : "?");
     wl_log_set_handler_server(wl_log_to_session);
+    wl_display_add_protocol_logger(display, log_protocol_error, NULL); /* Pocketop: DroidDeck #2422 */
     /* A client that falls behind reading (gamescope at a few fps) must not be dropped for a full
      * event buffer: libwayland's default is 4 KB per direction. */
     wl_display_set_default_max_buffer_size(display, 1u << 20);
