@@ -1,5 +1,5 @@
 #!/usr/bin/python3
-"""확장 wine·kakaotalk 의 스크립트 시험 (#141). tools/rootfs/ext-engine-test.sh 가 우분투 26.04 컨테이너 안에서 돌린다. 네트워크는 쓰지 않는다.
+"""앱의 Wine(설정 › 우분투의 스위치)과 확장 kakaotalk 의 스크립트 시험 (#141). tools/rootfs/ext-engine-test.sh 가 우분투 26.04 컨테이너 안에서 돌린다. 네트워크는 쓰지 않는다.
 
 진짜 Hangover 와 카카오톡을 받아 깔고 띄우는 것은 손으로 본다: 400 MB 를 받고, 약관에 답할 사람이 있어야 한다.
 """
@@ -19,8 +19,9 @@ import zlib
 
 sys.dont_write_bytecode = True
 REPO = os.environ.get("POCKETOP_REPO", "/repo")
-WINE, KAKAO = REPO + "/extensions/wine", REPO + "/extensions/kakaotalk"
-spec = importlib.util.spec_from_file_location("slim", WINE + "/lib/slim.py")
+WINE, KAKAO = REPO + "/guest/rootfs/usr/local/lib/pocketop/wine", REPO + "/extensions/kakaotalk"
+SBIN = REPO + "/guest/rootfs/usr/local/sbin"
+spec = importlib.util.spec_from_file_location("slim", WINE + "/slim.py")
 slim = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(slim)
 spec = importlib.util.spec_from_file_location("icon", KAKAO + "/lib/icon.py")
@@ -87,7 +88,7 @@ class Slim(unittest.TestCase):
             t.add(d + "/pkt-wine.deb", "pkt-wine.deb")
             t.addfile(tarfile.TarInfo("README"), io.BytesIO())
         os.makedirs(d + "/out")
-        subprocess.run([WINE + "/lib/slim.py", d + "/all.tar", d + "/out"], check=True, stdout=subprocess.DEVNULL)
+        subprocess.run([WINE + "/slim.py", d + "/all.tar", d + "/out"], check=True, stdout=subprocess.DEVNULL)
         self.assertEqual(["pkt-wine.deb"], os.listdir(d + "/out"))
         self.assertFalse(os.path.exists(d + "/all.tar"), "받은 것은 지워 자리를 비운다")
         self.addCleanup(subprocess.run, ["dpkg", "--purge", "pkt-wine"], stdout=subprocess.DEVNULL)
@@ -102,6 +103,77 @@ class Slim(unittest.TestCase):
         self.assertNotIn("/usr/include/pkt.h", listed)
         self.assertNotIn("libpkt.a", listed)
         self.assertEqual(0x600, os.path.getsize("/usr/lib/wine/aarch64-windows/pkt.dll"))
+
+
+def deb(test, d, name, version="1.0"):
+    """깔 수 있는 빈 패키지 하나를 dpkg 로 깐다. 시험이 끝나면 (남았으면) 지운다"""
+    tree = os.path.join(d, name)
+    os.makedirs(tree + "/DEBIAN")
+    with open(tree + "/DEBIAN/control", "w") as f:
+        f.write("Package: %s\nVersion: %s\nArchitecture: all\nMaintainer: Test <test@example.com>\nDescription: test\n" % (name, version))
+    subprocess.run(["dpkg-deb", "--root-owner-group", "--build", tree, tree + ".deb"], check=True, stdout=subprocess.DEVNULL)
+    subprocess.run(["dpkg", "-i", tree + ".deb"], check=True, stdout=subprocess.DEVNULL)
+    test.addCleanup(subprocess.run, ["dpkg", "--purge", name], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
+def status(name):
+    return subprocess.run(["dpkg-query", "-W", "-f", "${db:Status-Status}", name], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True).stdout
+
+
+class Switch(unittest.TestCase):
+    """설정 › 우분투의 Wine 스위치가 부르는 pocketop-wine-install·pocketop-wine-remove. Hangover 를 받는 길은 손으로 본다 (wine-raise-test.sh)"""
+
+    def setUp(self):
+        self.d = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.d)
+        self.env = dict(os.environ, LANG="ko_KR.UTF-8", POCKETOP_STATE=self.d + "/state", POCKETOP_WINE_HOME=WINE,
+                        POCKETOP_WINE_LINK=self.d + "/bin/pocketop-wine", POCKETOP_WINE_HANGUL=self.d + "/hangul")
+        os.makedirs(self.d + "/state")
+        os.makedirs(self.d + "/bin")
+
+    def run_(self, script):
+        return subprocess.run([SBIN + "/" + script], env=self.env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+
+    def test_someone_elses_command(self):
+        """명령의 자리에 남의 것(같은 이름의 명령을 내놓은 확장)이 있으면 아무것도 건드리지 않고 까닭을 말한다"""
+        with open(self.env["POCKETOP_WINE_LINK"], "w") as f:
+            f.write("#!/bin/sh\n# 엔진이 둔 명령\n")
+        r = self.run_("pocketop-wine-install")
+        self.assertEqual(1, r.returncode, r.stdout)
+        self.assertIn("확장을 먼저 제거", r.stdout)
+        self.assertEqual([], os.listdir(self.d + "/state"), "아무것도 적지 않았다")
+        with open(self.env["POCKETOP_WINE_LINK"]) as f:
+            self.assertIn("엔진이 둔 명령", f.read())
+
+    def test_off_removes_what_on_added(self):
+        """끄면 명령·표시·Hangover·켤 때 들어온 패키지가 가고, 윈도우 프로그램의 폴더(확장의 데이터)와 전부터 있던 패키지는 남는다"""
+        deb(self, self.d, "hangover-wine")
+        deb(self, self.d, "pkt-wine-dep")
+        deb(self, self.d, "pkt-wine-had")
+        subprocess.run(["apt-mark", "manual", "pkt-wine-dep", "pkt-wine-had"], check=True, stdout=subprocess.DEVNULL)
+        os.symlink(WINE + "/pocketop-wine", self.env["POCKETOP_WINE_LINK"])
+        with open(self.d + "/state/wine-installed", "w") as f:
+            f.write("11.16~resolute+pocketop1\n")
+        with open(self.d + "/state/wine-packages", "w") as f:
+            f.write("pkt-wine-dep\n")
+        os.makedirs(self.d + "/hangul/rules")
+        prefix = self.d + "/home/.local/share/kakaotalk/drive_c"
+        os.makedirs(prefix)
+        r = self.run_("pocketop-wine-remove")
+        self.assertEqual(0, r.returncode, r.stdout)
+        self.assertIn("== 끝: Wine을 껐어요", r.stdout)
+        self.assertFalse(os.path.lexists(self.env["POCKETOP_WINE_LINK"]))
+        self.assertEqual([], os.listdir(self.d + "/state"))
+        self.assertFalse(os.path.exists(self.d + "/hangul"))
+        self.assertEqual(("not-installed", "not-installed", "installed"), tuple(status(n) or "not-installed" for n in ("hangover-wine", "pkt-wine-dep", "pkt-wine-had")))
+        self.assertTrue(os.path.isdir(prefix), "윈도우 프로그램의 폴더는 그대로")
+        self.assertEqual(0, self.run_("pocketop-wine-remove").returncode, "다시 돌려도 된다")
+
+    def test_off_leaves_someone_elses_command(self):
+        with open(self.env["POCKETOP_WINE_LINK"], "w") as f:
+            f.write("#!/bin/sh\n")
+        self.assertEqual(0, self.run_("pocketop-wine-remove").returncode)
+        self.assertTrue(os.path.isfile(self.env["POCKETOP_WINE_LINK"]))
 
 
 def resources(tree, rva):
@@ -400,6 +472,22 @@ sleep 3
         """거두기가 없는 앱에는 알리지 않는다: 거두지 못한 줄이 남는다"""
         open(self.d + "/old", "w").close()
         self.assertEqual(["clear opening"], self.launch(1))
+
+
+class WineOff(unittest.TestCase):
+    """Wine 을 끈 뒤에 카카오톡을 열면 아무것도 하지 않고 켤 곳을 말한다. 로그인과 대화는 건드리지 않는다"""
+
+    def test_says_where_to_turn_on(self):
+        if os.path.exists("/opt/pocketop/bin/pocketop-wine"):
+            self.skipTest("/opt/pocketop/bin/pocketop-wine 이 이미 있다")
+        home = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, home)
+        d = fakes(self, {"kdialog": 'echo "$*" >> $D/said'})
+        r = subprocess.run([KAKAO + "/bin/kakaotalk"], timeout=30, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+                           env=dict(os.environ, HOME=home, LANG="ko_KR.UTF-8", PATH=d + ":" + os.environ["PATH"]))
+        self.assertEqual(1, r.returncode, r.stderr)
+        self.assertIn("설정 › 우분투에서 Wine을 켜십시오", "".join(lines(d + "/said")))
+        self.assertFalse(os.path.exists(home + "/.local/share/kakaotalk"), "폴더를 만들지 않는다")
 
 
 SAID = """PE checksum   : 056FE1EC

@@ -3,6 +3,7 @@
 #  - 데스크탑 전부터 있던 것(status.before-desktop)과 전부터 autoremove 후보이던 것은 건드리지 않는다
 #  - 데스크탑과 Chrome 은 지우고, 끊겼다 다시 돌아도 처음에 적은 후보를 쓴다
 #  - 지운 앱 목록과 그 apt 규칙도 지운다 (결정 104)
+#  - 앱의 Wine 이 켜져 있으면(켜다 끊긴 것도) 먼저 끈다 (pocketop-wine-remove)
 # usage: tools/rootfs/desktop-remove-test.sh   하나라도 틀리면 1
 set -uo pipefail
 root=$(cd "$(dirname "$0")/../.." && pwd)
@@ -27,6 +28,9 @@ cat > "$t/bin/apt-mark" <<'S'
 [ "$1" != auto ] || { shift; echo "auto $*" >> "$T/did"; printf '%s\n' "$@" >> "$T/orphans"; sed -i '/^libused$/d' "$T/orphans"; }
 S
 printf '#!/bin/sh\n' > "$t/bin/dpkg"
+# 앱의 Wine 끄기 흉내: 부른 것을 적고, 스크립트처럼 끝에 제 목록을 지운다
+# shellcheck disable=SC2016  # 흉내 스크립트 안에서 풀린다
+printf '#!/bin/sh\necho wine-remove >> "$T/did"; rm -f "$POCKETOP_STATE/wine-packages"\n' > "$t/bin/wine-remove"
 chmod +x "$t/bin"/*
 setup() {
   printf '%s\n' bash jq kwin-wayland plasma-workspace google-chrome-stable dolphin libused oldorphan language-pack-ko > "$t/installed"
@@ -35,7 +39,7 @@ setup() {
   printf 'Package: bash\nStatus: install ok installed\n' > "$t/state/status.before-desktop"
   echo kate > "$t/state/removed-apps"; echo 'Package: kate' > "$t/pin"
 }
-run() { T=$t PATH=$t/bin:$PATH POCKETOP_STATE=$t/state POCKETOP_PIN=$t/pin POCKETOP_DESKTOP_BIN=$t/startplasma bash "$root/guest/rootfs/usr/local/sbin/pocketop-desktop-remove" > "$t/log" 2>&1; }
+run() { T=$t PATH=$t/bin:$PATH POCKETOP_WINE_REMOVE=$t/bin/wine-remove POCKETOP_STATE=$t/state POCKETOP_PIN=$t/pin POCKETOP_DESKTOP_BIN=$t/startplasma bash "$root/guest/rootfs/usr/local/sbin/pocketop-desktop-remove" > "$t/log" 2>&1; }
 same() { if [ "$2" = "$3" ]; then echo "ok   $1"; else echo "FAIL $1: '$3' (바란 것 '$2')"; cat "$t/log"; fail=1; fi; }
 left="bash jq libused oldorphan"
 
@@ -45,6 +49,11 @@ same "전부터 있던 것은 저절로 깔린 것으로 표시하지 않는다"
 same "표시와 목록을 지운다" "" "$(ls "$t/state")"
 same "지운 앱 목록과 apt 규칙을 지운다" ":" "$(test ! -e "$t/state/removed-apps" || echo removed-apps):$(ls "$t/pin" 2>/dev/null)"
 run; same "목록이 없으면 아무것도 하지 않고 1" 1 $?
+same "Wine 이 꺼져 있으면 Wine 끄기를 부르지 않는다" 0 "$(grep -c wine-remove "$t/did")"
+
+setup; echo pkt > "$t/state/wine-packages"
+run; same "Wine 이 켜져 있어도 끝까지 돈다" 0 $?
+same "Wine 을 먼저 끈다" "wine-remove" "$(head -1 "$t/did")"
 
 setup; sed -i '/^kwin-wayland$\|^plasma-workspace$\|^google-chrome-stable$/d' "$t/installed"; rm "$t/startplasma"; touch "$t/break"
 run; same "마지막 단계가 끊기면 실패" 100 $?

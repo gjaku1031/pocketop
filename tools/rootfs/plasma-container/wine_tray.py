@@ -1,5 +1,5 @@
 #!/usr/bin/python3
-"""컨테이너 안 (tools/rootfs/wine-tray-test.sh 가 부른다): /ext/lib/tray.py 를 흉내 Wine 으로 띄워 KDE 의 트레이 감시자에 무엇이 오르는지 본다."""
+"""컨테이너 안 (tools/rootfs/wine-tray-test.sh 가 부른다): /wine/tray.py 를 흉내 Wine 으로 띄워 KDE 의 트레이 감시자에 무엇이 오르는지 본다."""
 import os
 import shutil
 import signal
@@ -47,7 +47,7 @@ class WineTray(unittest.TestCase):
         self.until(lambda: self.file("program"), "프로그램이 뜬다")
 
     def start(self):
-        return subprocess.Popen(["/ext/bin/pocketop-wine", "run", "--tray", self.t, "C:\\app\\Example.exe", "-x"], env=self.env)
+        return subprocess.Popen(["/wine/pocketop-wine", "run", "--tray", self.t, "C:\\app\\Example.exe", "-x"], env=self.env)
 
     def say(self, line):
         with open(self.t + "/say", "a") as f:

@@ -172,9 +172,11 @@ PocketopActivity.dispatchKeyEvent ─▶ InputCapture ─▶ KeyRoute ─▶ 폰
 ```
 1단계  Ubuntu base 받기 ─▶ files/linuxfs.new 에 풀기 ─▶ glibc 패치 ─▶ files/linuxfs ─▶ pocketop-guest-setup
 2단계  데스크탑 팩·DD-Turnip 받기 ─▶ 풀기(있는 파일은 안 덮음) ─▶ pocketop-desktop-install
+Wine   설정 › 우분투의 스위치 ─▶ pocketop-wine-install (켜기) / pocketop-wine-remove (끄기, 데스크탑 지우기도 먼저 부름)
 ```
 
 - 어디까지 됐는지는 rootfs 의 표시 파일 `var/lib/pocketop/*` 로 안다 (`GuestState`). 앱이 죽어도 이어서 한다.
+- Wine 은 확장이 아니라 앱 기능이다 (PRD 결정 107). 켜면 Hangover 를 받아 깔고 `/opt/pocketop/bin/pocketop-wine` 을 `/usr/local/lib/pocketop/wine/` 의 명령에 잇는다. 켜져 있다는 표시는 `var/lib/pocketop/wine-installed`, 확장에게는 능력 `wine` 이다 (규격 2.4).
 - 처음 까는 사람에게는 **설치 가이드**(`GuideActivity`, 차례는 `setup/Guide`)가 기기 확인, 권한, 우분투 1단계, DeX 끄기, 무선 디버깅, 데스크탑을 묶어 보인다. 스스로 하는 일은 없고 있는 것을 부른다. 누구에게 뜨는지와 알림을 묻는 때는 [ADR-0043](adr/0043-setup-guide-chains-existing-parts.md), 무선 디버깅과 데스크탑의 순서는 [ADR-0044](adr/0044-setup-guide-wireless-before-desktop.md).
 - 까는 동안의 진행은 상시 알림에 보인다 (`SessionNotice`).
 - 다시 설치는 옛 rootfs 를 옆으로 치우고 한다. 중간에 끊기면 다음에 `GuestInstall.recoverSwap` 이 되돌리거나 마무리한다.

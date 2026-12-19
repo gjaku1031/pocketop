@@ -684,6 +684,9 @@ final class PocketopMcp {
         @Override public boolean startRefresh() { return start(GuestInstall.Job.REFRESH); }
         @Override public boolean startDesktop() { return start(GuestInstall.Job.DESKTOP); }
         @Override public boolean startDesktopRemove() { return start(GuestInstall.Job.DESKTOP_REMOVE); }
+        @Override public boolean startWine() { return start(GuestInstall.Job.WINE); }
+        @Override public boolean startWineRemove() { return start(GuestInstall.Job.WINE_REMOVE); }
+        @Override public boolean hasWine() { return io.github.gjaku1031.pocketop.guest.GuestState.read().wine; }
         @Override public void closeDesktop() { onMainRun(() -> { Session s = Session.ifMade(); if (s != null) s.apps().hold(R.string.notice_changing_ubuntu, null); }); }
         @Override public void reopenDesktop() { onMainRun(() -> { Session s = Session.ifMade(); if (s != null) s.apps().release(R.string.notice_changing_ubuntu); }); }
         @Override public String busy() {

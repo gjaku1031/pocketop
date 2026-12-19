@@ -10,7 +10,7 @@ trap 'chmod -R a+rwX /out' EXIT
 (unset WAYLAND_DISPLAY; KWIN_WAYLAND_NO_PERMISSION_CHECKS=1 KWIN_COMPOSE=Q exec kwin_wayland --virtual --socket wayland-5 --no-lockscreen) >> /out/kwin.log 2>&1 &
 until_ 20 test -S "$XDG_RUNTIME_DIR/wayland-5" || { echo "FAIL KWin 이 뜨지 않음"; exit 1; }
 
-# 시험 프로그램: extensions/wine/src/build.sh 와 같은 길로 빌드한다
+# 시험 프로그램: guest/wine-tray/build.sh 와 같은 길로 빌드한다
 w=$(mktemp -d)
 lib() { printf 'LIBRARY %s.dll\nEXPORTS\n' "$1" > "$w/$1.def"; printf '%s\n' "${@:2}" >> "$w/$1.def"; llvm-dlltool -m arm64 -d "$w/$1.def" -l "$w/$1.lib"; }
 lib kernel32 CreateFileW CreateThread ExitProcess GetStdHandle ReadFile WriteFile
@@ -20,7 +20,7 @@ if ! clang --target=aarch64-pc-windows-msvc -std=c11 -fshort-wchar -ffreestandin
   echo "FAIL 시험 프로그램 빌드"; exit 1
 fi
 
-W=/ext/bin/pocketop-wine P=/root/prefix
+W=/wine/pocketop-wine P=/root/prefix
 $W prepare --no-gpu "$P" > /out/prepare.log 2>&1 || { echo "FAIL prepare"; exit 1; }
 mkfifo /tmp/in; exec 7<> /tmp/in
 # 카카오톡 확장처럼 --tray 로: lib/tray.py 와 lib/tray.exe 가 같이 뜬다

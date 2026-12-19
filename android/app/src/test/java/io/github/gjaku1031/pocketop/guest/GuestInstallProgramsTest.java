@@ -52,6 +52,15 @@ class GuestInstallProgramsTest {
         assertEquals(List.of("changed", "work done"), programs.did);
     }
 
+    /** Wine 을 끄면 그것으로 도는 윈도우 프로그램(카카오톡의 트레이)도 끝나야 한다. 켤 때는 확장이 능력 wine 을 다시 보게 알린다 (결정 107) */
+    @Test void Wine_을_끄는_동안_내리고_켜면_바뀌었다고_알린다() {
+        finish(Job.WINE_REMOVE);
+        assertEquals(List.of("down", "up", "work done"), programs.did);
+        programs.did.clear();
+        finish(Job.WINE);
+        assertEquals(List.of("changed", "work done"), programs.did);
+    }
+
     @Test void 우분투를_멈추면_꺼졌다고_알린다() throws IOException {
         gi.stopGuest(files);
         assertEquals(List.of("ubuntu off"), programs.did);

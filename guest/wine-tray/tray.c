@@ -20,7 +20,7 @@
  * KWin 은 ext-data-control 만 주고 Wine 은 zwlr-data-control 만 알아서, Wine 은 키보드를 가진 프로세스가 Wayland 의 클립보드를 들인다:
  * 카카오톡 창에 들어갈 때마다 다시 들이고, 그때마다 다시 푼다.
  *
- * 빌드: src/build.sh. C 런타임 없이 만든다.
+ * 빌드: 같은 폴더의 build.sh. C 런타임 없이 만든다.
  */
 typedef unsigned int UINT, DWORD;
 typedef unsigned short WCHAR;

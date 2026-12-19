@@ -3,7 +3,7 @@
 
   tray.py <폴더> <프로그램> [인자…]    환경은 pocketop-wine 이 준 것 그대로. 이미 맡은 것이 있으면 그것에 알려 창을 부르고 끝난다
 
-아이콘은 lib/tray.exe 가 프로그램에게서 받는다 (src/tray.c). 누르면 그 프로그램에 왼쪽 누름을 전하고, 창을 앞으로 부른다.
+아이콘은 tray.exe 가 프로그램에게서 받는다 (소스는 저장소의 guest/wine-tray/tray.c). 누르면 그 프로그램에 왼쪽 누름을 전하고, 창을 앞으로 부른다.
 오른쪽 메뉴는 우리 것이다: 프로그램의 메뉴는 Wayland 에서 포인터 자리에 뜨지 못한다.
 프로그램이 제 창을 앞으로 부르면(이미 열린 카카오톡 채팅방을 다시 열 때) KWin 에 그 창을 앞으로 부르게 한다: Wayland 의 Wine 은 이를 KWin 에 알리지 못한다.
 사람이 그 프로그램의 창을 쓰는 중일 때만 한다. 다른 프로그램을 쓰는 사람의 입력을 빼앗지 않는다.
@@ -345,7 +345,7 @@ def main(folder, *command):
     tray.loop.run()
     tray.helper.stdin.close()
     if tray.quitting:
-        subprocess.run([os.path.join(HERE, "../bin/pocketop-wine"), "stop", folder])
+        subprocess.run([os.path.join(HERE, "pocketop-wine"), "stop", folder])
 
 
 if __name__ == "__main__":

@@ -22,6 +22,11 @@ public final class GuestCommands {
         boolean startDesktop();
         /** 데스크탑 지우기를 시작한다. 이미 다른 일이 돌면 false */
         boolean startDesktopRemove();
+        /** Wine 켜기(pocketop-wine-install) / 끄기를 시작한다. 이미 다른 일이 돌면 false */
+        boolean startWine();
+        boolean startWineRemove();
+        /** 앱의 Wine 이 켜져 있다 */
+        boolean hasWine();
         /** 데스크탑을 내린다 / 내린 것을 다시 띄운다 */
         void closeDesktop();
         void reopenDesktop();
@@ -90,6 +95,24 @@ public final class GuestCommands {
                     try { return finish(port, job, port.startDesktopRemove() ? null : Texts.get(R.string.ubuntu_busy, port.status())); }
                     finally { port.reopenDesktop(); }
                 })));
+        cs.add(Command.of("ubuntu_wine_on", Texts.get(R.string.wine_on_title))
+                .desc(Texts.get(R.string.wine_on_desc))
+                .task()
+                .check(call -> {
+                    String why = cannot(port, true);
+                    return why != null ? why : port.hasDesktop() ? null : Texts.get(R.string.ubuntu_no_desktop);
+                })
+                .body(call -> wait(port, call, port.startWine(), Texts.get(R.string.wine_on_title))));
+        cs.add(Command.of("ubuntu_wine_off", Texts.get(R.string.wine_off_title))
+                .desc(Texts.get(R.string.wine_off_desc))
+                .dangerous()
+                .task()
+                .check(call -> {
+                    String why = cannot(port, true);
+                    return why != null ? why : port.hasWine() ? null : Texts.get(R.string.wine_is_off);
+                })
+                .warn(call -> Texts.get(R.string.wine_off_warn))
+                .body(call -> wait(port, call, port.startWineRemove(), Texts.get(R.string.wine_off_title))));
         cs.add(Command.of("ubuntu_replace", Texts.get(R.string.ubuntu_replace_title))
                 .desc(Texts.get(R.string.ubuntu_replace_desc))
                 .bool("keep_home", Texts.get(R.string.ubuntu_replace_arg))

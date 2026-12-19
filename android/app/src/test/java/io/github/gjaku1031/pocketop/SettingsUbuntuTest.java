@@ -22,7 +22,7 @@ class SettingsUbuntuTest {
     private static final GuestSize SIZE = new GuestSize(9L << 30, 2L << 30, 40L << 30);
 
     private static Ubuntu full(boolean desktop, String doing, String failed, String later) {
-        return new Ubuntu(true, "26.04.1", 12, true, desktop, desktop, desktop, doing, false, failed, SIZE, "3일 전", later);
+        return new Ubuntu(true, "26.04.1", 12, true, desktop, desktop, desktop, false, doing, false, failed, SIZE, "3일 전", later);
     }
 
     private static Row row(String id, Ubuntu u) {
@@ -58,9 +58,22 @@ class SettingsUbuntuTest {
             for (Row r : SettingsUbuntu.rows(u)) assertFalse((r.id() + r.label()).toLowerCase(java.util.Locale.ROOT).contains("chrome"), r.id());
     }
 
+    /** Wine 은 확장이 아니라 앱 기능이다 (결정 107): 데스크탑이 끝까지 깔린 뒤에만 스위치가 보이고, 누르면 켜기·끄기 명령 */
+    @Test void Wine_스위치는_데스크탑이_있을_때만_켜고_끈다() {
+        assertNull(row("ubuntu_wine", full(false, null, null, null)));
+        assertNull(row("ubuntu_wine", Ubuntu.NONE));
+        Row off = row("ubuntu_wine", full(true, null, null, null));
+        assertEquals(Kind.SWITCH, off.kind());
+        assertFalse(off.on());
+        assertEquals(Press.command("ubuntu_wine_on", Map.of()), SettingsPage.press(off));
+        Row on = row("ubuntu_wine", new Ubuntu(true, "26.04", 1, false, true, true, true, true, null, false, null, SIZE, "오늘", null));
+        assertTrue(on.on());
+        assertEquals(Press.command("ubuntu_wine_off", Map.of()), SettingsPage.press(on));
+    }
+
     @Test void 데스크탑을_까는_중에는_끊겼다고_하지_않는다() {
         for (String doing : new String[]{null, "데스크탑 설치 · 푸는 중"}) {
-            Ubuntu u = new Ubuntu(true, "26.04", 1, false, true, false, true, doing, false, null, SIZE, "오늘", null);
+            Ubuntu u = new Ubuntu(true, "26.04", 1, false, true, false, true, false, doing, false, null, SIZE, "오늘", null);
             assertEquals(doing == null ? "끊김 — 누르면 이어서" : null, row("ubuntu_desktop_install", u).value());
         }
     }
@@ -73,7 +86,7 @@ class SettingsUbuntuTest {
     }
 
     @Test void 다시_설치는_멈출_수_있는_동안만_멈추기를_보인다() {
-        Row stop = row("ubuntu_replace_stop", new Ubuntu(true, "26.04", 1, false, true, true, true, "우분투 설치 · 받는 중", true, null, SIZE, "오늘", null));
+        Row stop = row("ubuntu_replace_stop", new Ubuntu(true, "26.04", 1, false, true, true, true, false, "우분투 설치 · 받는 중", true, null, SIZE, "오늘", null));
         assertEquals(Press.command("ubuntu_replace_stop", Map.of()), SettingsPage.press(stop));
         assertTrue(stop.sub().contains("쓰던 우분투는 그대로"), stop.sub());
         assertNull(row("ubuntu_replace_stop", full(true, "우분투 설치 · 제자리에 넣는 중", null, null)));
@@ -93,8 +106,8 @@ class SettingsUbuntuTest {
 
     @Test void 영어면_한글이_없다() {
         TestTexts.use("en");
-        for (Ubuntu u : List.of(Ubuntu.NONE, new Ubuntu(true, "26.04", 1, false, true, false, true, null, false, null, null, "none yet", null),
-                new Ubuntu(true, "26.04", 1, true, true, true, true, "x", true, null, SIZE, "today", "ubuntu_refresh")))
+        for (Ubuntu u : List.of(Ubuntu.NONE, new Ubuntu(true, "26.04", 1, false, true, false, true, false, null, false, null, null, "none yet", null),
+                new Ubuntu(true, "26.04", 1, true, true, true, true, false, "x", true, null, SIZE, "today", "ubuntu_refresh")))
             for (Row r : SettingsUbuntu.rows(u))
                 for (String s : new String[]{r.label(), r.sub(), r.value()}) assertFalse(s != null && s.matches("(?s).*[가-힣].*"), s);
         for (SettingsPage.Option o : SettingsUbuntu.options()) assertFalse(o.label().matches(".*[가-힣].*"), o.label());

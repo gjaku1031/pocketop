@@ -67,7 +67,11 @@ final class Fit {
         if (d.ubuntu() == Ubuntu.NONE && !m.ubuntu().equals("none")) return ShownText.of(R.string.ext_fit_ubuntu);
         if (m.ubuntu().equals("desktop") && d.ubuntu() != Ubuntu.DESKTOP) return ShownText.of(R.string.ext_fit_desktop);
         for (String c : strings(m.json(), "capabilities"))
-            if (!d.has(c)) return c.equals("wireless-debugging") ? ShownText.of(R.string.ext_fit_wireless) : ShownText.of(R.string.ext_fit_capability, c);
+            if (!d.has(c)) return switch (c) {
+                case "wireless-debugging" -> ShownText.of(R.string.ext_fit_wireless);
+                case "wine" -> ShownText.of(R.string.ext_fit_wine);
+                default -> ShownText.of(R.string.ext_fit_capability, c);
+            };
         return null;
     }
 

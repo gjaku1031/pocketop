@@ -30,6 +30,7 @@ Pocketop 의 설정·관리는 폰 화면(홈의 '설정' 타일, 문라이트 �
 ## 우분투
 - `ubuntu_status` 의 `판=적용/바람` 이 다르면 `ubuntu_refresh` (몇 분, 배경 task).
 - 데스크탑이 없으면 `ubuntu_desktop_install` (빠른 망에서 3분쯤, 1.1 GB 받음, 한국어면 1.2 GB). 지우기는 `ubuntu_desktop_remove` (`[위험]` `[예약]`: 홈과 사용자가 깐 패키지는 남는다).
+- Wine(윈도우 프로그램 바탕, 설정 › 우분투의 스위치)은 확장이 아니라 앱 기능이다. 켜기 `ubuntu_wine_on` (약 310 MB 받음, 묻는 것 없음), 끄기 `ubuntu_wine_off` (`[위험]`: 윈도우 프로그램의 데이터는 남는다). 카카오톡 같은 확장은 능력 `wine` 으로 요구한다.
 - Pocketop 은 Chrome 을 깔지 않는다. 쓰고 싶으면 사용자가 우분투에서 직접 깐다.
 - 우분투를 만지는 일(설치·갱신·지우기·백업·복원)은 하나씩만 돈다. "다른 일이 아직 돌고 있어요" 면 끝나기를 기다린다 (`ubuntu_status`).
 - 우분투가 망가졌으면 `ubuntu_replace keep_home=true` (`[위험]` `[예약]`: 홈은 지키고 base 를 새로 깐다. 이 세션도 끝난다). `keep_home=false` 는 초기화 — 홈까지 지운다. 사용자가 분명히 원할 때만.

@@ -148,6 +148,7 @@ public final class AndroidExtensionPort implements Extensions.Port {
             @Override public Fit.Ubuntu ubuntu() { return AndroidExtensionPort.ubuntu(); }
             @Override public boolean has(String name) {
                 if (name.equals("wireless-debugging")) return AndroidWirelessReturn.paired(app);
+                if (name.equals("wine")) return GuestState.read().wine;   // 설정 › 우분투의 Wine 스위치
                 Capability c = CAPABILITIES.get(name);
                 Verdict v = c == null ? null : Capabilities.of(app).table().get(c);
                 return v != null && !v.no();   // 아직 모르는 것은 막지 않는다 (Verdict.State.MAYBE)

@@ -109,9 +109,12 @@ def flat(value):
 def collect():
     found, names = collections.defaultdict(list), files()
     for f in names:
-        with open(os.path.join(ROOT, f), encoding="utf-8") as h:
-            for line, value in scan(f, h.read()):
-                found[f, flat(value)].append(line)
+        with open(os.path.join(ROOT, f), "rb") as h:
+            data = h.read()
+        if b"\0" in data:
+            continue   # 미리 빌드한 프로그램 (예: Wine 의 tray.exe). 글은 그 소스에서 본다
+        for line, value in scan(f, data.decode("utf-8")):
+            found[f, flat(value)].append(line)
     return found, len(names)
 
 

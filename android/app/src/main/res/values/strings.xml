@@ -1242,6 +1242,8 @@
     <string name="backup_saved_to">Backup saved: %1$s. It can’t be opened without the password</string>
     <string name="backup_import_warn">Restoring from: %1$s\n\nErased: this phone’s Ubuntu (home included) and app settings\nKept: files outside Pocketop\nLast backup: %2$s\n\nNothing is replaced until the whole backup is checked</string>
     <string name="install_removing_desktop">Removing the desktop</string>
+    <string name="install_wine_on">Turning on Wine</string>
+    <string name="install_wine_off">Turning off Wine</string>
     <string name="install_gave_up">Cut off several times and stopped. Start it again</string>
     <string name="install_cut_before_swap">Cut off before Ubuntu was replaced. Nothing was erased. Start it again</string>
     <string name="install_guest_alive">%1$d Ubuntu programs didn’t close, so nothing was replaced. Restart the phone and try again</string>
@@ -1255,8 +1257,14 @@
     <string name="ubuntu_no_desktop">The desktop isn’t installed</string>
     <string name="ubuntu_desktop_old">Installed by an older version without a package list, so it can’t be removed on its own. Reinstall Ubuntu keeping your home</string>
     <string name="ubuntu_desktop_remove_title">Remove Ubuntu desktop</string>
-    <string name="ubuntu_desktop_remove_desc">Remove the Ubuntu desktop (KDE Plasma) and Chrome. Home and packages the user installed are kept. The desktop closes. Install it again with ubuntu_desktop_install.</string>
-    <string name="ubuntu_desktop_remove_warn">Erased: the desktop (KDE Plasma), its programs and Chrome\nKept: your home (files, Chrome profile) and packages you installed</string>
+    <string name="ubuntu_desktop_remove_desc">Remove the Ubuntu desktop (KDE Plasma), Chrome and Wine. Home and packages the user installed are kept. The desktop closes. Install it again with ubuntu_desktop_install.</string>
+    <string name="ubuntu_desktop_remove_warn">Erased: the desktop (KDE Plasma), its programs, Chrome and Wine\nKept: your home (files, Chrome profile) and packages you installed</string>
+    <string name="wine_on_title">Turn on Wine</string>
+    <string name="wine_on_desc">Install Wine (Hangover), which runs Windows programs, on the Ubuntu desktop. Downloads about 310 MB, uses about 800 MB, and asks nothing. Extensions such as KakaoTalk use it (capability wine). An interrupted install resumes.</string>
+    <string name="wine_off_title">Turn off Wine</string>
+    <string name="wine_off_desc">Remove Wine (Hangover) and the packages installed with it. The data of Windows programs (extension folders, such as KakaoTalk’s sign-in and chats) is kept and used again when Wine is turned back on. Extensions that use Wine don’t open until then.</string>
+    <string name="wine_off_warn">Erased: Wine (Hangover) and the packages installed with it\nKept: the data of Windows programs (such as KakaoTalk’s sign-in and chats)\nExtensions that use Wine don’t open until you turn it back on</string>
+    <string name="wine_is_off">Wine is off</string>
     <string name="ubuntu_replace_warn_none">Downloads about 100 MB and installs Ubuntu. Nothing is erased</string>
     <string name="ubuntu_replace_warn_keep">Erased: installed packages, the desktop, Chrome and system settings\nKept: your home (files, ssh keys, Claude settings) and app settings\nLast backup: %1$s</string>
     <string name="ubuntu_replace_warn_wipe">Erased: all of Ubuntu, including your home (files, ssh keys, Claude settings). Can’t be undone\nKept: app settings only\nLast backup: %1$s</string>
@@ -1280,6 +1288,8 @@
     <string name="settings_ubuntu_cut">Interrupted — tap to resume</string>
     <string name="settings_ubuntu_desktop_sub">About 1.2 GB, about 3 minutes on a fast network</string>
     <string name="settings_ubuntu_desktop_remove_sub">Home and packages you installed are kept</string>
+    <string name="settings_wine">Wine</string>
+    <string name="settings_wine_sub">Runs Windows programs for extensions such as KakaoTalk. About 310 MB</string>
     <string name="settings_ubuntu_backup">Back up</string>
     <string name="settings_ubuntu_backup_sub">Ubuntu and app settings in one encrypted file. The desktop closes meanwhile</string>
     <string name="settings_ubuntu_restore">Restore</string>
@@ -1526,6 +1536,7 @@
     <string name="ext_fit_desktop">Requires the desktop</string>
     <string name="ext_fit_capability">Not supported on this device: %1$s</string>
     <string name="ext_fit_wireless">Requires wireless debugging (turn it on and pair with Pocketop)</string>
+    <string name="ext_fit_wine">Requires Wine (turn it on in Settings › Ubuntu)</string>
     <string name="ext_fit_official">Asks for something only official extensions can have</string>
     <string name="ext_dep_missing">Couldn’t find an extension %1$s needs: %2$s (%3$s)</string>
     <string name="ext_dep_range">%1$s needs %2$s %3$s, but the available version is %4$s</string>

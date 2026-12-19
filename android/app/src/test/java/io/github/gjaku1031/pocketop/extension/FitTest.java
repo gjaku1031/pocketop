@@ -96,6 +96,15 @@ class FitTest {
         assertNull(rest(json, FakeExtensionPort.OFFICIAL), "의존은 Dependencies 가 푼다");
     }
 
+    /** 앱의 Wine 은 설정 › 우분투의 스위치다 (결정 107): 꺼져 있으면 무엇을 켜면 되는지 말한다 */
+    @Test void Wine_이_꺼져_있으면_켤_곳을_말한다() {
+        Map<String, Object> json = Examples.set(Examples.one("starter-mac"), "/capabilities", Examples.array("wine"));
+        phone.ubuntu = Fit.Ubuntu.DESKTOP;
+        assertEquals("Wine 필요 (설정 › 우분투에서 켜기)", rest(json, FakeExtensionPort.OFFICIAL));
+        phone.capabilities = Set.of("wine");
+        assertNull(rest(json, FakeExtensionPort.OFFICIAL));
+    }
+
     @Test void 우분투가_없어도_되는_확장은_우분투_없이_깔린다() {
         phone.ubuntu = Fit.Ubuntu.NONE;
         assertNull(rest(Examples.one("wallpaper"), FakeExtensionPort.OFFICIAL));

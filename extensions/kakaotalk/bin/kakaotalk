@@ -13,7 +13,7 @@ exe="$folder/drive_c/Program Files/Kakao/KakaoTalk/KakaoTalk.exe"
 icon=$folder/pocketop-icon.png
 NEED=1800   # MB. 윈도우 환경을 만드는 동안 잠깐 드는 자리
 title=$(t 카카오톡 KakaoTalk)
-# 확장 'wine' 의 명령. 잠금(9)은 물려주지 않는다: 설치 창이 띄운 카카오톡이 쥐고 있으면 메뉴에서 다시 열 수 없다
+# 앱의 Wine 이 내놓은 명령 (설정 › 우분투의 Wine 스위치, 규격의 능력 wine). 잠금(9)은 물려주지 않는다: 설치 창이 띄운 카카오톡이 쥐고 있으면 메뉴에서 다시 열 수 없다
 wine() { /opt/pocketop/bin/pocketop-wine "$@" 9>&-; }
 
 progress=() work=''
@@ -126,6 +126,8 @@ case ${1:-} in
   verify) verify "${2:?}"; exit ;;
   *) echo "usage: kakaotalk [setup | verify <file>]" >&2; exit 2 ;;
 esac
+# 깐 뒤에 Wine 을 껐으면 명령이 없다: 무엇을 하면 되는지 말한다. 로그인과 대화는 그대로 남아 있다
+[ -x /opt/pocketop/bin/pocketop-wine ] || fail "$(t "Wine이 꺼져 있습니다. Pocketop의 설정 › 우분투에서 Wine을 켜십시오." "Wine is off. Turn on Wine in Pocketop’s Settings › Ubuntu.")"
 mkdir -p "$folder"
 exec 9> "$folder/.pocketop-lock"
 if ! flock -n 9; then exit 0; fi   # 준비하는 동안 또 눌렀다
@@ -140,7 +142,7 @@ finish; trap - EXIT
 # 앱 메뉴의 로고 (install.sh 가 가리키는 자리). 처음 깐 뒤와 카카오톡이 스스로 업데이트한 뒤에 다시 꺼낸다. 못 꺼내도 띄운다
 [ "$icon" -nt "$exe" ] || python3 "$(dirname "$(realpath "$0")")/../lib/icon.py" "$exe" "$icon"
 exec 9>&-
-# 이미 떠 있으면(트레이에 있음) 창은 곧바로 나온다 (wine 확장의 lib/tray.py 가 잠근다)
+# 이미 떠 있으면(트레이에 있음) 창은 곧바로 나온다 (앱의 Wine 의 tray.py 가 잠근다)
 if flock -n "$folder/.pocketop-tray" true; then
   opening "$(t "카카오톡 여는 중 (30초쯤)." "Opening KakaoTalk (about 30 seconds).")"
 fi

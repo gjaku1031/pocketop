@@ -32,5 +32,5 @@
 - 이어받는 옛것이 `block` 으로 넣은 줄은 옛 id 의 표시라 넘기며 지워진다. 새 확장이 제 표시로 다시 넣어야 한다 (이번 넷에는 없다).
 
 ## 결과
-- 공식 목록: 스타터, 게임 스트리밍, 카카오톡(+Wine 부품), LibreOffice. 저장소의 옛 여섯 폴더와 스타터팩은 지운다: 공식 목록이 고정한 커밋은 main 의 역사에 남아 옛 판을 다시 받을 수 있다.
+- 공식 목록: 스타터, 게임 스트리밍, 카카오톡(+Wine 부품. 0.5.6 에서 Wine 은 앱 기능이 되었다: PRD 결정 107), LibreOffice. 저장소의 옛 여섯 폴더와 스타터팩은 지운다: 공식 목록이 고정한 커밋은 main 의 역사에 남아 옛 판을 다시 받을 수 있다.
 - 시험: `tools/rootfs/ext_engine_update_test.py` 의 `AdoptTest` (끊기는 자리마다, 실패하면 옛것 그대로, 거절), `AgainTest`(마켓의 권유, 확인창, `--adopt`, 장부, 파일에서 깐 확장의 MCP), `ext-keys-test.sh`(launcher 에서 갈아탄 홈의 단축키), 컨테이너 시험 `starter-test.sh`·`desktop-ext-test.sh keys`·`theme-plasma-test.sh --moved`.

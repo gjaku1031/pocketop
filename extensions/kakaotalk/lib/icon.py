@@ -5,7 +5,7 @@
 
 윈도우 프로그램의 아이콘 자원(RT_GROUP_ICON 의 첫 묶음)에서 가장 큰 그림을 고른다. 큰 것은 보통 PNG 를 그대로 품고,
 아니면 BMP 라 PNG 로 바꾼다 (32·24 비트만. 더 낮은 것은 다음 크기로 넘어간다).
-Wine 의 winemenubuilder 가 하는 일이지만 그것은 꺼 두었다 (확장 wine 의 pocketop-wine): 메뉴와 바탕화면에 바로가기를 흩뿌린다.
+Wine 의 winemenubuilder 가 하는 일이지만 그것은 꺼 두었다 (앱의 Wine 의 pocketop-wine): 메뉴와 바탕화면에 바로가기를 흩뿌린다.
 꺼내지 못하면 아무것도 쓰지 않고 1 로 끝난다.
 """
 import mmap

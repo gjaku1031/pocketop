@@ -15,6 +15,7 @@ import java.nio.file.Files;
  * var/lib/pocketop/guest-rev          pocketop-guest-setup 이 끝까지 돈 게스트 판
  * usr/local/share/pocketop/guest-rev  이 APK 가 바라는 게스트 판 (GuestFiles 가 넣는다)
  * var/lib/pocketop/desktop-installed  pocketop-desktop-install 이 끝까지 돈 표시: 줄마다 pack=·kde=·kwin=·mesa= (예전 것은 팩 이름이나 날짜 한 줄)
+ * var/lib/pocketop/wine-installed     pocketop-wine-install 이 끝까지 돈 표시 (깔린 Hangover 의 판). pocketop-wine-remove 가 먼저 지운다
  * </pre>
  */
 public final class GuestState {
@@ -36,6 +37,8 @@ public final class GuestState {
     public final boolean desktopUnpacked;
     /** 데스크탑을 지울 수 있다: 깔 때 적은 패키지 목록이 있다 (pocketop-desktop-remove). 이 목록을 적기 전에 깐 데스크탑에는 없다 */
     public final boolean desktopRemovable;
+    /** 앱의 Wine 이 켜져 있다 (설정 › 우분투의 스위치, 확장의 능력 wine) */
+    public final boolean wine;
 
     private GuestState(File root, boolean installed) {
         this.installed = installed;
@@ -45,6 +48,7 @@ public final class GuestState {
         desktop = desktopLine(read(new File(root, "var/lib/pocketop/desktop-installed")));
         desktopUnpacked = new File(root, "usr/bin/startplasma-wayland").isFile();
         desktopRemovable = new File(root, "var/lib/pocketop/desktop-packages").isFile();
+        wine = new File(root, "var/lib/pocketop/wine-installed").isFile();
     }
 
     public static GuestState read() {

@@ -43,7 +43,8 @@ import java.util.zip.ZipInputStream;
  * <li>{@link Job#REFRESH}: pocketop-guest-setup 만 다시 (1단계가 끊겼거나 게스트 판이 올랐을 때).</li>
  * <li>2단계 {@link Job#DESKTOP}: 데스크탑 팩·DD-Turnip 받기 → 게스트 zstd 의 출력을 {@link TarExtract} 로 풀기 → pocketop-desktop-install.</li>
  * </ul>
- * 그 밖에 {@link Job#DESKTOP_REMOVE} 는 게스트 스크립트 하나다 (#17). Chrome 은 깔지 않는다 (결정 105).
+ * 그 밖에 {@link Job#DESKTOP_REMOVE} 와 Wine 켜기·끄기({@link Job#WINE}, {@link Job#WINE_REMOVE}: 설정 › 우분투의 스위치)는 게스트 스크립트 하나다 (#17).
+ * Chrome 은 깔지 않는다 (결정 105).
  * 프로세스에 하나이고 한 번에 한 가지만 돈다. 백업과도 겹치지 않는다 ({@link GuestWork}). 부르는 쪽(디버그 인텐트·MCP)은 붙었다 떨어질 수 있어, 상태는 여기에 두고 그쪽은 읽기만 한다.
  * 앱이 죽으면 다음에 뜬 앱이 {@link #resume} 으로 이어서 한다 ({@link JobRecord}): 받던 파일은 이어받고, 스크립트는 다시 돌려도 된다.
  * 쓰던 우분투를 아직 바꾸지 않은 다시 설치만은 이어서 하지 않는다: 지우는 일을 옛 허락으로 다시 시작하지 않는다.
@@ -55,7 +56,7 @@ public final class GuestInstall {
 
     public enum Job {
         BASE(R.string.job_name_base), REFRESH(R.string.ubuntu_refresh_title), DESKTOP(R.string.ubuntu_desktop_title),
-        DESKTOP_REMOVE(R.string.ubuntu_desktop_remove_title);
+        DESKTOP_REMOVE(R.string.ubuntu_desktop_remove_title), WINE(R.string.wine_on_title), WINE_REMOVE(R.string.wine_off_title);
 
         private final int title;
         Job(int title) { this.title = title; }
@@ -419,6 +420,16 @@ public final class GuestInstall {
                     step(ShownText.of(R.string.install_removing_desktop));
                     programsBack = programs.hold();   // 도는 확장이 쓰는 패키지를 지운다. 데스크탑이 있어야 하는 것은 끝나고 뜨지 않는다
                     guest("/usr/local/sbin/pocketop-desktop-remove");
+                    break;
+                case WINE:
+                    if (!GuestState.read().desktopUsable()) throw new ShownFailure(Texts.get(R.string.ubuntu_no_desktop));
+                    step(ShownText.of(R.string.install_wine_on));
+                    guest("/usr/local/sbin/pocketop-wine-install");
+                    break;
+                case WINE_REMOVE:
+                    step(ShownText.of(R.string.install_wine_off));
+                    programsBack = programs.hold();   // 확장의 서비스가 띄운 윈도우 프로그램도 끝낸다. 끝나면 다시 띄운다
+                    guest("/usr/local/sbin/pocketop-wine-remove");
                     break;
             }
             finishedOk = true;

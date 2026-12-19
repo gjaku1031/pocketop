@@ -1,0 +1,69 @@
+#!/bin/bash
+# Pocketop: Wine 켜기 (설정 › 우분투의 Wine 스위치). Hangover(arm64 Wine)를 공식 Release 에서 받아 확인하고, 줄여서 깐다. 우리는 주소와 sha256 만 갖고 있다.
+# 다 깔리면 /opt/pocketop/bin/pocketop-wine 을 둔다: 카카오톡 같은 확장이 이 명령으로 윈도우 프로그램을 띄운다 (규격의 능력 wine).
+# 묻는 것 없이 끝까지 간다. 여러 번 돌려도 된다 (끊기면 앱이 다시 돌린다). 끄는 것은 pocketop-wine-remove.
+set -euo pipefail
+# 글은 앱의 언어로 (#12): 앱이 POCKETOP_LANG 을 넘기고, 없으면 LANG. t·say 는 (한국어, 영어)
+case ${POCKETOP_LANG:-${LC_ALL:-${LC_MESSAGES:-${LANG:-}}}} in ko*) ko=1 ;; *) ko='' ;; esac
+t() { if [ -n "$ko" ]; then printf '%s\n' "$1"; else printf '%s\n' "$2"; fi; }
+say() { printf '== '; t "$@"; }
+export DEBIAN_FRONTEND=noninteractive
+DIR=${POCKETOP_STATE:-/var/lib/pocketop}
+HERE=${POCKETOP_WINE_HOME:-/usr/local/lib/pocketop/wine}
+LINK=${POCKETOP_WINE_LINK:-/opt/pocketop/bin/pocketop-wine}
+HANGUL=${POCKETOP_WINE_HANGUL:-/usr/local/share/pocketop/wine-hangul}
+# Hangover 밖에서 Wine 이 쓰는 우분투 패키지. 이 일 전부터 있던 것은 끌 때 남긴다 ($DIR/wine-packages 에 없는 것)
+APT=(ca-certificates curl libdbus-1-3 libfontconfig1 libfreetype6 libgnutls30t64 python3-gi xkb-data)
+VERSION=11.16 TAIL=+pocketop1
+FILE=hangover_${VERSION}_ubuntu2604_resolute_arm64.tar
+URL=https://github.com/AndreRH/hangover/releases/download/hangover-$VERSION/$FILE
+SHA=bdf7d91d67367a3dc6e856be3c6ab16e8d3b9049e7cd197844df20a7e4b45c52
+NEED=1500   # MB. 받은 것 + 줄인 deb + 깔린 것 (재 본 값에 여유를 더함)
+installed() { dpkg-query -W -f='${db:Status-Status} ${Package}\n' "$@" 2>/dev/null | sed -n 's/^installed //p' | sort -u || true; }
+update() { apt-get update || apt-get update -o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources -o Dir::Etc::sourceparts=- -o APT::Get::List-Cleanup=0; }
+
+# 명령의 자리는 우리 것이거나 비어 있어야 한다. 다른 것(예: 같은 이름의 명령을 내놓은 확장)이 있으면 건드리지 않고 멈춘다
+if [ -e "$LINK" ] || [ -L "$LINK" ]; then
+  [ "$(readlink "$LINK" || true)" = "$HERE/pocketop-wine" ] ||
+    { t "$LINK에 다른 것이 있어 Wine을 켜지 않았습니다. 그것을 내놓은 확장을 먼저 제거하십시오" "Something else is at $LINK, so Wine wasn't turned on. Remove the extension that put it there first"; exit 1; }
+fi
+
+say "1/4 필요한 패키지 설치" "1/4 Installing the packages Wine needs"
+rm -f "$DIR/wine-installed"
+mkdir -p "$DIR"
+# 처음 돌 때 없던 것만 적는다. 끊겼다 다시 돌 때는 처음 적은 것을 쓴다
+[ -e "$DIR/wine-packages" ] || { comm -23 <(printf '%s\n' "${APT[@]}" | sort -u) <(installed "${APT[@]}") > "$DIR/wine-packages.new"; mv "$DIR/wine-packages.new" "$DIR/wine-packages"; }
+dpkg --configure -a || true
+apt-get install -y --no-install-recommends -o DPkg::Lock::Timeout=60 "${APT[@]}" ||
+  { update && apt-get install -y --no-install-recommends -o DPkg::Lock::Timeout=60 "${APT[@]}"; }
+
+mkdir -p "$HANGUL"
+python3 "$HERE/hangul-keyboards.py" "$HANGUL"
+
+# 다시 돌 때: 이미 이 판이면 받지 않는다
+if [ "$(dpkg-query -W -f '${db:Status-Abbrev}${Version}' hangover-wine 2>/dev/null)" != "ii $VERSION~resolute$TAIL" ]; then
+  free=$(df -Pm / | awk 'NR == 2 { print $4 }')
+  [ "$free" -ge $NEED ] || { t "공간 부족: ${NEED} MB 필요, ${free} MB 남음" "Not enough space: ${NEED} MB needed, ${free} MB free"; exit 1; }
+  # 받은 것은 새 폴더에 둔다. 끝나면(실패해도) 지운다
+  mkdir -p /var/tmp
+  work=$(mktemp -d /var/tmp/pocketop-wine.XXXXXX)
+  trap 'rm -rf "${work:?}"' EXIT
+  say "2/4 Hangover $VERSION 받기 (308 MB)" "2/4 Downloading Hangover $VERSION (308 MB)"
+  curl -fsSL --retry 5 --proto '=https' --proto-redir '=https' -o "$work/$FILE" "$URL" ||
+    { t "Hangover를 받을 수 없습니다. 네트워크를 확인하고 다시 켜십시오" "Couldn’t download Hangover. Check the network and turn Wine on again"; exit 1; }
+  echo "$SHA  $work/$FILE" | sha256sum -c --quiet - ||
+    { t "받은 Hangover가 확인된 파일과 달라 설치하지 않았습니다" "The downloaded Hangover doesn’t match the checked file, so it wasn’t installed"; exit 1; }
+  say "3/4 줄이고 설치하기" "3/4 Trimming and installing"
+  python3 "$HERE/slim.py" "$work/$FILE" "$work"
+  # --no-remove: 우분투의 wine 과는 같이 깔 수 없다. 사람이 깐 것을 지우지 않고 멈춘다
+  apt-get install -y --no-install-recommends --no-remove -o DPkg::Lock::Timeout=60 "$work"/*.deb ||
+    { t "Hangover를 설치할 수 없습니다. 우분투의 wine이 설치되어 있으면 먼저 제거하십시오" "Couldn’t install Hangover. If Ubuntu’s wine is installed, remove it first"; exit 1; }
+fi
+
+say "4/4 마무리" "4/4 Finishing"
+mkdir -p "$(dirname "$LINK")"
+ln -sfn "$HERE/pocketop-wine" "$LINK"
+apt-get clean
+dpkg-query -W -f '${Version}\n' hangover-wine > "$DIR/wine-installed.new"
+mv "$DIR/wine-installed.new" "$DIR/wine-installed"
+say "끝: Wine을 켰어요" "Done: Wine is on"

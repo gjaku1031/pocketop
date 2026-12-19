@@ -1242,6 +1242,8 @@
     <string name="backup_saved_to">백업 저장됨: %1$s. 비밀번호 없이는 열 수 없음</string>
     <string name="backup_import_warn">가져올 백업: %1$s\n\n삭제: 지금 폰의 우분투(홈 포함)와 앱 설정. 백업의 것으로 바뀜\n유지: Pocketop 밖의 파일\n마지막 백업: %2$s\n\n백업을 끝까지 확인한 뒤에 바꿈</string>
     <string name="install_removing_desktop">데스크톱 삭제 중</string>
+    <string name="install_wine_on">Wine 켜는 중</string>
+    <string name="install_wine_off">Wine 끄는 중</string>
     <string name="install_gave_up">여러 번 끊겨 중지됨. 다시 시작하십시오</string>
     <string name="install_cut_before_swap">우분투를 바꾸기 전에 끊김. 삭제된 것 없음. 다시 시작하십시오</string>
     <string name="install_guest_alive">우분투 프로그램 %1$d개가 끝나지 않아 바꾸지 않았습니다 (쓰던 우분투 유지). 폰을 다시 시작한 뒤 다시 시도하십시오</string>
@@ -1255,8 +1257,14 @@
     <string name="ubuntu_no_desktop">데스크톱 미설치</string>
     <string name="ubuntu_desktop_old">패키지 목록을 기록하지 않던 이전 버전이 설치한 데스크톱이라 따로 지울 수 없습니다. 홈을 유지하고 우분투를 다시 설치하면 없어집니다</string>
     <string name="ubuntu_desktop_remove_title">우분투 데스크톱 삭제</string>
-    <string name="ubuntu_desktop_remove_desc">우분투 데스크톱(KDE Plasma)과 Chrome을 지운다. 홈과 사용자가 설치한 패키지는 남는다. 데스크톱이 닫힌다. 다시 설치할 때는 ubuntu_desktop_install.</string>
-    <string name="ubuntu_desktop_remove_warn">삭제: 데스크톱(KDE Plasma)과 함께 설치된 프로그램, Chrome\n유지: 홈(파일, Chrome 프로필)과 직접 설치한 패키지</string>
+    <string name="ubuntu_desktop_remove_desc">우분투 데스크톱(KDE Plasma)과 Chrome, Wine을 지운다. 홈과 사용자가 설치한 패키지는 남는다. 데스크톱이 닫힌다. 다시 설치할 때는 ubuntu_desktop_install.</string>
+    <string name="ubuntu_desktop_remove_warn">삭제: 데스크톱(KDE Plasma)과 함께 설치된 프로그램, Chrome, Wine\n유지: 홈(파일, Chrome 프로필)과 직접 설치한 패키지</string>
+    <string name="wine_on_title">Wine 켜기</string>
+    <string name="wine_on_desc">Windows 프로그램을 돌리는 Wine(Hangover)을 우분투 데스크톱에 설치한다. 약 310 MB를 받고 설치하면 약 800 MB를 쓴다. 묻는 것 없이 끝까지 간다. 카카오톡 같은 확장이 쓴다 (능력 wine). 끊긴 설치는 이어서 한다.</string>
+    <string name="wine_off_title">Wine 끄기</string>
+    <string name="wine_off_desc">Wine(Hangover)과 함께 설치된 패키지를 지운다. Windows 프로그램의 데이터(확장의 폴더, 예: 카카오톡의 로그인과 대화)는 남고 다시 켜면 그대로 쓴다. Wine을 쓰는 확장은 그때까지 열리지 않는다.</string>
+    <string name="wine_off_warn">삭제: Wine(Hangover)과 함께 설치된 패키지\n유지: Windows 프로그램의 데이터(카카오톡의 로그인과 대화 등)\nWine을 쓰는 확장은 다시 켤 때까지 열리지 않음</string>
+    <string name="wine_is_off">Wine 꺼짐</string>
     <string name="ubuntu_replace_warn_none">약 100MB를 받아 우분투 설치. 삭제되는 것 없음</string>
     <string name="ubuntu_replace_warn_keep">삭제: 설치한 패키지, 데스크톱, Chrome, 시스템 설정\n유지: 홈(파일·ssh 키·Claude 설정)과 앱 설정\n마지막 백업: %1$s</string>
     <string name="ubuntu_replace_warn_wipe">삭제: 우분투 전부, 홈(파일·ssh 키·Claude 설정) 포함. 되돌릴 수 없음\n유지: 앱 설정만\n마지막 백업: %1$s</string>
@@ -1280,6 +1288,8 @@
     <string name="settings_ubuntu_cut">끊김 — 누르면 이어서</string>
     <string name="settings_ubuntu_desktop_sub">약 1.2GB, 빠른 네트워크에서 3분쯤</string>
     <string name="settings_ubuntu_desktop_remove_sub">홈과 직접 설치한 패키지는 유지</string>
+    <string name="settings_wine">Wine</string>
+    <string name="settings_wine_sub">카카오톡 같은 확장의 Windows 프로그램 실행. 약 310MB</string>
     <string name="settings_ubuntu_backup">백업</string>
     <string name="settings_ubuntu_backup_sub">우분투와 앱 설정을 암호화한 파일 하나. 그동안 데스크톱이 닫힘</string>
     <string name="settings_ubuntu_restore">복원</string>
@@ -1526,6 +1536,7 @@
     <string name="ext_fit_desktop">데스크톱 필요</string>
     <string name="ext_fit_capability">이 기기에서 지원 안 함: %1$s</string>
     <string name="ext_fit_wireless">무선 디버깅 필요 (개발자 옵션에서 켜고 Pocketop과 페어링)</string>
+    <string name="ext_fit_wine">Wine 필요 (설정 › 우분투에서 켜기)</string>
     <string name="ext_fit_official">공식 확장만 받을 수 있는 권한 요구: 터미널에서 Pocketop 기능 사용</string>
     <string name="ext_dep_missing">%1$s에 필요한 확장을 찾을 수 없습니다: %2$s (%3$s)</string>
     <string name="ext_dep_range">%1$s에는 %2$s의 %3$s 버전이 필요하지만 쓸 수 있는 버전은 %4$s입니다</string>
