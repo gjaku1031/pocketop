@@ -2,12 +2,12 @@
 
 [한국어](README.ko.md)
 
-Plug a monitor into your Android phone and work on it like a computer: an Ubuntu desktop (KDE Plasma) on the monitor, and the phone becomes the control pocketop.
+Plug a monitor into your Android phone and work on it like a computer: an Ubuntu desktop (KDE Plasma) on the monitor, and the phone becomes the control panel.
 
 <!-- Photo 1: a monitor with the desktop and the phone screen, in one shot -->
 <!-- Video: plug in, the desktop appears, send the keyboard to the monitor -->
 
-![The phone while it is the control pocketop: tiles for the phone terminal, the Ubuntu desktop, notifications, settings, the market and game streaming](docs/images/home.en.png)
+![The phone while it is the control panel: tiles for the phone terminal, the Ubuntu desktop, notifications, settings, the market and game streaming](docs/images/home.en.png)
 
 **Early days.** It is made by one person and tested on two phones. Expect rough edges, and keep backups of anything you care about.
 
@@ -68,7 +68,7 @@ The wait exists to protect people from scammers who rush them. If someone is tel
 ## What it does
 
 - **Desktop on the monitor.** Ubuntu runs inside the app, without root and without proot, with GPU acceleration on Adreno phones. `apt` works, and the official Starter extension installs Chrome as the default browser.
-- **The phone is the control pocketop.** Tiles, a phone terminal, camera, microphone and sound controls, and the place where you allow or refuse risky actions. One key sends the keyboard and mouse to the monitor or to the phone.
+- **The phone is the control panel.** Tiles, a phone terminal, camera, microphone and sound controls, and the place where you allow or refuse risky actions. One key sends the keyboard and mouse to the monitor or to the phone.
 - **High refresh rate.** Some phones lock external monitors to 60 Hz. Pocketop can get 120 Hz or more on the ones where a way is known.
 - **Game streaming** from a Windows PC running Apollo (Moonlight compatible).
 - **MCP server in the app**, so an assistant in the Ubuntu guest can change settings, read logs, and make tiles and widgets for your home screen. Risky actions need your approval on the phone.
