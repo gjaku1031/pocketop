@@ -2,20 +2,22 @@ package io.github.gjaku1031.pocketop;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import io.github.gjaku1031.pocketop.extension.Extensions;
-import io.github.gjaku1031.pocketop.extension.FakeExtensionPort;
+import io.github.gjaku1031.pocketop.mcp.Call;
+import io.github.gjaku1031.pocketop.mcp.Command;
+import io.github.gjaku1031.pocketop.mcp.Commands;
+import io.github.gjaku1031.pocketop.mcp.Reply;
+import io.github.gjaku1031.pocketop.notice.NoticePhone;
 import io.github.gjaku1031.pocketop.notice.Notices;
 import io.github.gjaku1031.pocketop.notice.TestNotices;
 import io.github.gjaku1031.pocketop.notice.UnlockSkip;
 import io.github.gjaku1031.pocketop.settings.PocketopSettings;
 
+import org.json.JSONObject;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
-import org.junit.jupiter.api.io.TempDir;
 
-import java.io.File;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
@@ -31,30 +33,21 @@ class ReleaseBuildTest {
         assertFalse(SettingsPage.rows(SettingsPage.Group.ABOUT, v).stream().anyMatch(r -> r.id().equals("skip")));
     }
 
-    /** 확장은 앱의 모든 권한을 갖는다 (#34): 밖에 내는 종류에서는 사람이 잠금을 풀지 않으면 어느 길로도 깔리지 않는다 */
-    @Test void 밖에_내는_종류에서는_생체_확인_없이_확장이_깔리지_않는다(@TempDir File dir) throws Exception {
-        FakeExtensionPort port = new FakeExtensionPort(dir);
+    /** 위험한 명령은 앱의 큰 권한으로 돈다: 밖에 내는 종류에서는 건너뛰기를 켜려 해도 사람이 잠금을 풀지 않으면 돌지 않는다 */
+    @Test void 밖에_내는_종류에서는_생체_확인_없이_위험한_명령이_돌지_않는다() throws Exception {
         Notices notices = TestNotices.make();
-        Extensions extensions = new Extensions(port, notices);
+        int[] ran = {0};
+        Commands commands = new Commands().add(Command.of("wipe", "다 지우기").dangerous().body(c -> { ran[0]++; return Reply.ok("지움"); }));
         UnlockSkip skip = UnlockSkip.ofThisBuild();
         skip.set(true);
-        CompletableFuture<Extensions.Result> f = CompletableFuture.supplyAsync(() -> FakeExtensionPort.install(extensions));
+        CompletableFuture<Reply> f = CompletableFuture.supplyAsync(() -> commands.run(new Call(commands.find("wipe"), new JSONObject(),
+                Commands.phoneIo(new NoticePhone(notices), t -> { }))));
         long id = TestNotices.first(notices).id();
         assertEquals(Notices.Allow.UNLOCKING, notices.allow(id, TestNotices.locked(skip)), "허용을 눌러도 잠금 확인을 기다린다");
         assertEquals(1, notices.waiting().size());
-        assertEquals(List.of("check"), port.commands());
+        assertEquals(0, ran[0]);
         notices.deny(id);
-        assertFalse(f.get(20, TimeUnit.SECONDS).done());
-        assertEquals(List.of("check"), port.commands(), "설치가 시작됨");
-    }
-
-    /** 다른 앱도 보낼 수 있는 인텐트다 (PocketopActivity 는 exported). 파일에서 까는 길은 debug 종류에만 있다: 개발자 옵션을 켜도 안 된다 */
-    @Test void 밖에_내는_종류에서는_개발자_옵션을_켜도_디버그_명령으로_확장을_깔지_못한다() {
-        List<String> ran = new ArrayList<>(), said = new ArrayList<>();
-        DebugCommands d = new DebugCommands(Runnable::run, said::add, () -> true);
-        d.keyLater(DebugCommands.EXT, (command, answer) -> ran.add(command));
-        d.take(key -> key.equals(DebugCommands.EXT) ? "install ~/x.tar.gz" : null);
-        assertEquals(List.of(), ran);
-        assertEquals(List.of("ext install → " + DebugCommands.NOT_DEBUGGABLE), said);
+        assertTrue(f.get(20, TimeUnit.SECONDS).error);
+        assertEquals(0, ran[0], "명령이 돌았다");
     }
 }
