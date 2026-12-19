@@ -36,8 +36,8 @@ public final class Commands {
     private String language;
 
     private final Gate gate;
-    /** 화면 밖에서 온 폰 허용 요청의 쏟아짐 막기 (앱에 코어가 하나라 하나) */
-    private final io.github.gjaku1031.pocketop.command.ApprovalLimit approvals = new io.github.gjaku1031.pocketop.command.ApprovalLimit(() -> System.nanoTime() / 1_000_000);
+    /** 화면 밖에서 온 폰 허용 요청의 쏟아짐 막기: 입구마다 하나 (한 입구의 프로그램이 다른 입구의 허용을 막지 않게) */
+    private final Map<Entrance, io.github.gjaku1031.pocketop.command.ApprovalLimit> approvals = new java.util.EnumMap<>(Entrance.class);
 
     /** 빈 목록: {@link #add} 로 채운다. 시험·문서 만들기용이라 개발자 옵션이 켜진 것으로 본다 ({@link Gate#DEVELOPER_ON}) */
     public Commands() { this(null, Gate.DEVELOPER_ON); }
@@ -110,9 +110,12 @@ public final class Commands {
             if (why != null) return Reply.fail(why);
             if (c.isDangerous() && !c.isAskingItself()) {
                 // 화면 밖에서 온 허용 요청은 한 번에 하나, 잇단 거절 뒤에는 잠깐 묻지 않는다 (ApprovalLimit)
-                boolean limited = call.entrance() != Entrance.SCREEN;
-                if (limited) {
-                    String busy = approvals.take();
+                // 창에 다 보일 수 없는 인자는 받지 않는다: 허용한 것과 실행되는 것이 같게 (리뷰 B4 권고)
+                String tooLong = tooLongArg(call);
+                if (tooLong != null) return Reply.fail(Texts.get(R.string.ask_arg_long, tooLong, SHOWN_MAX), Exit.USAGE);
+                io.github.gjaku1031.pocketop.command.ApprovalLimit limit = call.entrance() == Entrance.SCREEN ? null : approvals(call.entrance());
+                if (limit != null) {
+                    String busy = limit.take(c.title);
                     if (busy != null) return Reply.fail(busy, Exit.TOO_OFTEN);
                 }
                 Boolean allowed = null;
@@ -120,7 +123,7 @@ public final class Commands {
                     call.progress(Texts.get(R.string.ask_waiting, c.title));
                     allowed = call.io().approveOnPhone(c.title, approvalText(call));
                 } finally {
-                    if (limited) approvals.done(allowed);
+                    if (limit != null) limit.done(allowed);
                 }
                 if (!allowed) return Reply.fail(Texts.get(R.string.ask_denied, c.title, Phone.WAIT_MINUTES), Exit.DENIED);
             }
@@ -142,8 +145,23 @@ public final class Commands {
         return null;
     }
 
-    /** 허용 창에 보이는 인자 값 하나의 글자 수 상한 (넘으면 잘라 … 을 단다) */
+    /** 허용 창에 보이는 글 인자 하나의 글자 수 상한. 위험한 명령은 넘는 인자를 받지 않는다 */
     static final int SHOWN_MAX = 200;
+
+    /** @return 이 입구의 허용 한도 (처음이면 만든다) */
+    private synchronized io.github.gjaku1031.pocketop.command.ApprovalLimit approvals(Entrance from) {
+        return approvals.computeIfAbsent(from, e -> new io.github.gjaku1031.pocketop.command.ApprovalLimit(() -> System.nanoTime() / 1_000_000));
+    }
+
+    /** @return {@link #SHOWN_MAX} 글자를 넘는 글 인자의 이름. 없으면 null */
+    private static String tooLongArg(Call call) {
+        for (java.util.Iterator<String> it = call.args.keys(); it.hasNext(); ) {
+            String k = it.next();
+            Object v = call.args.opt(k);
+            if (v instanceof String && ((String) v).codePointCount(0, ((String) v).length()) > SHOWN_MAX) return k;
+        }
+        return null;
+    }
 
     /**
      * 폰 허용 창의 글: 누가 무엇을 어떤 값으로 하려는지. 인자는 모두 {@link #shown} 을 지나 앱의 글과 눈으로 갈린다:
@@ -162,7 +180,7 @@ public final class Commands {
         return head(c, call.entrance(), call.server()) + "\n\n" + c.warning().text(call.withArgs(shownArgs));
     }
 
-    /** 누가 하려는지: 사람, 우분투의 프로그램, adb·폰의 다른 앱, 서버의 에이전트. 앱은 어느 프로그램이 불렀는지 모른다 */
+    /** 누가 하려는지: 사람, 우분투의 프로그램, adb, 서버. 앱은 어느 프로그램이 불렀는지 모른다 */
     private static String head(Command c, Entrance from, String server) {
         if (from == Entrance.SCREEN) return Texts.get(R.string.ask_text_hand, c.title);
         if (server != null) return Texts.get(R.string.ask_text_server, c.title, shown(server));
@@ -185,7 +203,7 @@ public final class Commands {
 
     /**
      * 허용 창에 넣는 인자 값 하나. 글이면 큰따옴표로 감싸고, 줄바꿈·제어 문자·방향 바꾸는 글자(RTL override 등)·줄 나눔 글자는
-     * {@code \n}·{@code \u202E} 처럼 보이는 꼴로 바꾼다. {@link #SHOWN_MAX} 글자를 넘으면 잘라 … 을 단다. 글이 아니면(수·참거짓) 그대로.
+     * {@code \n}·{@code \u202E} 처럼 보이는 꼴로 바꾼다. 자르지 않는다 (위험한 명령은 긴 인자를 미리 거절한다). 글이 아니면(수·참거짓) 그대로.
      * @param v 인자 값 (null 이면 "null")
      * @return 한 줄로 보이는 글
      */
@@ -193,11 +211,9 @@ public final class Commands {
         if (!(v instanceof String)) return String.valueOf(v);
         String s = (String) v;
         StringBuilder sb = new StringBuilder("\"");
-        int n = 0;
         for (int i = 0; i < s.length(); ) {
             int cp = s.codePointAt(i);
             i += Character.charCount(cp);
-            if (n++ == SHOWN_MAX) { sb.append('…'); break; }
             switch (cp) {
                 case '\n': sb.append("\\n"); break;
                 case '\r': sb.append("\\r"); break;

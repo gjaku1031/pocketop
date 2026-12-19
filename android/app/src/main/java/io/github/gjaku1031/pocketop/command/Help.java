@@ -113,7 +113,7 @@ public final class Help {
         sb.append("> CI 의 단위 시험 `CommandsDocTest` 가 선언에서 그린 글과 이 파일을 견준다.\n\n");
         sb.append("폰 안 우분투의 터미널에서 `pocketop <명령> [인자…]` 로 부른다. 같은 목록을 `pocketop help` 가 앱의 언어로 보이고, `pocketop help <명령>` 이 인자를 설명한다.\n");
         sb.append("인자는 차례대로 주거나 `--이름 값`·`이름=값` 으로 준다. 마지막 인자는 남은 낱말을 다 받는다. 개발 컴퓨터의 adb 디버그 인텐트도 같은 명령을 받는다: ");
-        sb.append("`adb shell am start -n io.github.gjaku1031.pocketop/.PocketopActivity --es pocketop \"<명령>\"` (답은 logcat 태그 `Pocketop`, [DEBUGGING](DEBUGGING.md)).\n\n");
+        sb.append("`adb shell am start -n io.github.gjaku1031.pocketop/.PocketopDebug --es pocketop \"<명령>\"` (답은 logcat 태그 `Pocketop`, [DEBUGGING](DEBUGGING.md)).\n\n");
         sb.append("## 등급\n\n| 등급 | 누가 언제 |\n|---|---|\n");
         sb.append("| ").append(Grade.ALWAYS.label()).append(" | 게스트의 아무 프로그램. 개발자 옵션과 상관없다 |\n");
         sb.append("| ").append(Grade.DEVELOPER.label()).append(" | 폰의 설정 › 업데이트와 정보 › 개발자 옵션이 켜져 있을 때 |\n");
@@ -121,7 +121,7 @@ public final class Help {
         sb.append("| ").append(Grade.SCREEN.label()).append(" | 어떤 명령으로도 하지 못한다. 폰 화면에서 사람이 한다 (아래 표) |\n\n");
         sb.append("등급은 실수로 부르는 것을 막는 문턱이다. 우분투(게스트)는 앱과 같은 사용자(uid)로 돌아 앱의 파일을 직접 읽고 고칠 수 있다. ");
         sb.append("그래서 뜻을 품은 프로그램까지 막는 것은 폰에서 사람이 누르는 '허용'(지문·화면 잠금)과 폰 화면뿐이다. ");
-        sb.append("adb 디버그 인텐트는 런처 화면(exported)으로 들어와 폰의 다른 앱도 보낼 수 있다: 같은 등급의 문을 지나므로 개발자 옵션이 켜져 있으면 그 등급의 명령이 다른 앱에도 열린다.\n\n");
+        sb.append("adb 디버그 인텐트는 shell 만 가진 권한(DUMP)을 단 입구 `.PocketopDebug` 로만 받아, 폰의 다른 앱은 보내지 못한다.\n\n");
         sb.append("## 명령\n\n");
         sb.append("| 명령 | 등급 | 오래·예약 | 하는 일 |\n|---|---|---|---|\n");
         for (Command c : listed(cs)) {

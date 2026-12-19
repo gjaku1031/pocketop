@@ -202,9 +202,10 @@
     <string name="notice_wireless_text">It turns off when the phone restarts. Turn it on for high refresh rate on the monitor. To stop using it, turn off “Use wireless debugging” in Settings &gt; Connections and permissions</string>
     <string name="notice_wireless_yes">Developer options</string>
     <string name="ask_text">A program in Ubuntu wants to run “%1$s”</string>
-    <string name="ask_busy">Already waiting for an answer on the phone. Try again after it</string>
+    <string name="ask_busy">Waiting on the phone to allow “%1$s”. Try again after it is answered</string>
+    <string name="ask_arg_long">Argument %1$s is longer than %2$d characters and cannot be shown in full on the phone. Use a shorter one</string>
     <string name="ask_paused">Denied on the phone several times in a row. Not asking again for %1$d s</string>
-    <string name="ask_text_adb">adb or another app on the phone wants to run “%1$s”</string>
+    <string name="ask_text_adb">adb wants to run “%1$s”</string>
     <string name="ask_text_server">The agent on server %2$s wants to run “%1$s”</string>
     <string name="ask_secret_server">Requested by the agent on server %1$s</string>
     <string name="mcp_instructions_server">This connection comes from server %1$s through the Server connections extension. Paths and programs the tools mention are in Pocketop’s Ubuntu on the phone, not on that server. Dangerous actions run only after the user allows them on the phone.</string>

@@ -140,11 +140,16 @@ class CommandsTest {
         assertFalse(msg.contains("\u202E") || msg.contains("\u2028") || msg.contains("\u0007"));
     }
 
-    @Test void 허용_창의_인자는_길이에_한도가_있고_머리글은_입구를_따른다() throws Exception {
-        runWith(new JSONObject().put("what", "가".repeat(500)), io.github.gjaku1031.pocketop.command.Entrance.ADB);
+    @Test void 창에_다_보일_수_없는_인자는_받지_않고_머리글은_입구를_따른다() throws Exception {
+        Reply r = runWith(new JSONObject().put("what", "가".repeat(Commands.SHOWN_MAX + 1)), io.github.gjaku1031.pocketop.command.Entrance.ADB);
+        assertEquals(io.github.gjaku1031.pocketop.command.Exit.USAGE, r.exit, r.text);
+        assertTrue(r.text.contains("what") && r.text.contains(String.valueOf(Commands.SHOWN_MAX)), r.text);
+        assertTrue(phone.asked.isEmpty(), "폰에 묻지도 않는다: 보이는 것과 실행되는 것이 같게");
+        assertFalse(ran.contains("wipe"));
+        runWith(new JSONObject().put("what", "가".repeat(Commands.SHOWN_MAX)), io.github.gjaku1031.pocketop.command.Entrance.ADB);
         String msg = phone.asked.get(0);
-        assertTrue(msg.contains("adb나 폰의 다른 앱이 이 작업을 하려고 함: 초기화"), msg);
-        assertTrue(msg.contains("what = \"" + "가".repeat(Commands.SHOWN_MAX) + "…\""), msg);
+        assertTrue(msg.contains("adb에서 이 작업을 하려고 함: 초기화"), msg);
+        assertTrue(msg.contains("what = \"" + "가".repeat(Commands.SHOWN_MAX) + "\""), "자르지 않고 다 보인다: " + msg);
         assertFalse(msg.contains("Claude"), msg);
         assertEquals("3", Commands.shown(3));
         assertEquals("true", Commands.shown(true));
@@ -157,6 +162,7 @@ class CommandsTest {
         assertEquals(io.github.gjaku1031.pocketop.command.Exit.TOO_OFTEN, r.exit, r.text);
         assertEquals(io.github.gjaku1031.pocketop.command.ApprovalLimit.DENIALS, phone.asked.size(), "폰에 묻지 않는다");
         phone.allow = true;
+        assertEquals(io.github.gjaku1031.pocketop.command.Exit.OK, runWith(new JSONObject(), io.github.gjaku1031.pocketop.command.Entrance.ADB).exit, "입구마다 따로: 게스트의 거절이 adb 를 막지 않는다");
         assertEquals(io.github.gjaku1031.pocketop.command.Exit.OK, runWith(new JSONObject(), io.github.gjaku1031.pocketop.command.Entrance.SCREEN).exit, "폰 화면에서 누른 것은 막지 않는다");
         assertTrue(ran.contains("wipe"));
     }

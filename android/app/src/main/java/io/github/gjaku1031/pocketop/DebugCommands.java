@@ -12,7 +12,7 @@ import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 
 /**
- * 디버그 명령 (docs/DEBUGGING.md "앱 디버그 인텐트"): {@code am start -n io.github.gjaku1031.pocketop/.PocketopActivity --es gui|guicmd|moon|web|font|mouse|pocketop|race|ext "<명령>"}.
+ * 디버그 명령 (docs/DEBUGGING.md "앱 디버그 인텐트"): {@code am start -n io.github.gjaku1031.pocketop/.PocketopDebug --es gui|guicmd|moon|web|font|mouse|pocketop|race|ext "<명령>"}.
  * 인텐트에서 명령을 꺼내 지우고, 실행하고, 답 한 줄을 남긴다 (logcat 태그 Pocketop, {@code <키> <첫 낱말> → <답>}).
  * <p>
  * PocketopActivity 의 두 진입점은 넘기기만 한다: Pocketop 이 떠 있지 않을 때 보낸 인텐트는 onCreate 로, 떠 있으면 onNewIntent 로 온다.
@@ -80,8 +80,8 @@ final class DebugCommands {
     /**
      * @param main 메인 스레드에서 다음 차례에 돌리기
      * @param reply 답 한 줄 남기기 (운영: logcat 태그 Pocketop)
-     * @param open 개발자 옵션이 켜졌거나 debug 종류인가 (ADR-0039). PocketopActivity 는 exported(런처)라 폰의 다른 앱도 이 인텐트를 보낼 수 있다:
-     *                   디버그 명령은 칸을 열고 누르고 글자를 치고 백업을 내보내므로 아무 때나 받지 않는다 (web #137, 모든 키 #231)
+     * @param open 개발자 옵션이 켜졌는가 (ADR-0039). 디버그 명령은 칸을 열고 누르고 글자를 치므로 아무 때나 받지 않는다.
+     *                   보내는 쪽은 DUMP 권한을 단 입구({@link #DOOR})로 가려 폰의 다른 앱은 막는다
      */
     DebugCommands(Executor main, Consumer<String> reply, BooleanSupplier open) {
         this.main = main;
@@ -114,13 +114,25 @@ final class DebugCommands {
     private static boolean isLater(String key) { return java.util.Arrays.asList(LATER_KEYS).contains(key); }
 
     // ================= 꺼내기 =================
+    /** adb 디버그 인텐트만 받는 입구의 이름 (매니페스트의 activity-alias, 부르려면 shell 만 가진 DUMP 권한이 든다) */
+    static final String DOOR = "io.github.gjaku1031.pocketop.PocketopDebug";
+
+    /**
+     * 디버그 명령을 읽어도 되는 인텐트인가. 런처 화면(PocketopActivity)은 폰의 다른 앱도 부를 수 있어, DUMP 권한을 단 입구로 온 것만 읽는다.
+     * @param component 인텐트가 가리킨 구성 요소의 클래스 이름 (없으면 null)
+     * @return 디버그 입구로 왔으면 true
+     */
+    static boolean door(String component) { return DOOR.equals(component); }
+
+    private static boolean door(Intent i) { return i.getComponent() != null && door(i.getComponent().getClassName()); }
+
     /** onCreate 에서 */
     void created(Intent i, boolean firstCreate) {
-        if (i != null) created(extras(i), fromHistory(i), firstCreate);
+        if (i != null && door(i)) created(extras(i), fromHistory(i), firstCreate);
     }
 
     /** onNewIntent 에서. 디버그 명령이었으면 true: 아니면(최근 앱 목록에서 다시 연 것 포함) PocketopActivity 가 폰 화면을 시작 페이지로 (#102) */
-    boolean newIntent(Intent i) { return newIntent(extras(i), fromHistory(i)); }
+    boolean newIntent(Intent i) { return door(i) && newIntent(extras(i), fromHistory(i)); }
 
     /**
      * onCreate: 처음 만들어질 때만. 복원(savedInstanceState 있음)에서 같은 명령을 다시 돌리지 않는다 (예: moon pair).

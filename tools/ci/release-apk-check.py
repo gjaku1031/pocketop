@@ -23,7 +23,9 @@ import zipfile
 PKG = "io.github.gjaku1031.pocketop"
 DEBUG_ONLY = {PKG + ".vt.VtTestActivity"}
 # 폰의 다른 앱이 부를 수 있는 것. 늘리려면 왜 안전한지 AndroidManifest.xml 에 적고 여기 더한다
-EXPORTED = {PKG + ".PocketopActivity", PKG + ".AutoStartReceiver"}
+EXPORTED = {PKG + ".PocketopActivity", PKG + ".PocketopDebug", PKG + ".AutoStartReceiver"}
+# exported 이되 권한을 가진 쪽만 부를 수 있어야 하는 것: adb 디버그 인텐트의 입구는 shell 만 가진 DUMP (docs/DEBUGGING.md)
+GUARDED = {PKG + ".PocketopDebug": "android.permission.DUMP"}
 # 안드로이드의 클래스. D8 이 debug 에만, 낮은 판에 없는 것의 빈 껍데기를 이 이름으로 넣는다 (폰에서는 안드로이드의 것이 이긴다)
 PLATFORM = ("Landroid/", "Ldalvik/")
 # D8 의 도우미. debug 에는 쓰지 않는 것까지 들어가니 release 의 코드가 가리키는 것만 본다 (annotations 는 실행에 쓰이지 않는다)
@@ -94,6 +96,22 @@ def manifest(tree):
     return app, {p.get("name"): p.get("exported") == "true" for p in parts.values()}
 
 
+def permissions(tree):
+    """aapt2 dump xmltree 의 글 → {구성 요소 이름: 부르는 데 드는 권한}"""
+    out, now = {}, None
+    for line in tree.splitlines():
+        e = re.match(r"\s*E: ([\w.-]+)", line)
+        if e:
+            now = {} if e.group(1) in PARTS else None
+            if now is not None:
+                out[len(out)] = now
+            continue
+        a = re.match(r'\s*A: (?:http://schemas\.android\.com/apk/res/android:)?(name|permission)(?:\(0x[0-9a-f]+\))?="([^"]*)"', line)
+        if a and now is not None:
+            now[a.group(1)] = a.group(2)
+    return {p.get("name"): p.get("permission") for p in out.values()}
+
+
 def check(debug, release):
     """둘 다 (manifest 글, 클래스, 네이티브, assets, 가리키는 D8 도우미). 돌려주는 값: 틀린 것들"""
     bad = []
@@ -109,6 +127,8 @@ def check(debug, release):
     bad += [f"시험 화면이 release 에 있음: {n}" for n in sorted(DEBUG_ONLY & set(parts))]
     bad += [f"release 에 없는 구성 요소: {n}" for n in sorted(set(debug_parts) - set(parts) - DEBUG_ONLY)]
     bad += [f"다른 앱이 부를 수 있는 구성 요소가 늘었음: {n}" for n in sorted(n for n, x in parts.items() if x and n not in EXPORTED)]
+    perms = permissions(release[0])
+    bad += [f"권한 없이 부를 수 있음: {n} (드는 권한 {p})" for n, p in sorted(GUARDED.items()) if n in parts and perms.get(n) != p]
 
     ours = {"L" + n.replace(".", "/") + ";" for n in DEBUG_ONLY}
     # 이름이 종류에 따라 바뀌는 것은 컴파일러가 만든 합성 클래스뿐이다
@@ -181,8 +201,10 @@ def selftest():
     def tree(parts, flags=""):
         ns = "http://schemas.android.com/apk/res/android:"
         out = f"E: manifest (line=2)\n  E: application (line=9)\n    A: {ns}allowBackup(0x01010280)=false\n{flags}"
-        for name, exported in parts:
+        for name, exported, *perm in parts:
             out += f'      E: activity (line=3)\n        A: {ns}name(0x01010003)="{PKG}.{name}" (Raw: "x")\n        A: {ns}exported(0x01010010)={exported}\n'
+            if perm:
+                out += f'        A: {ns}permission(0x01010006)="{perm[0]}" (Raw: "x")\n'
         return out
 
     main, vt = ("PocketopActivity", "true"), ("vt.VtTestActivity", "true")
@@ -191,6 +213,8 @@ def selftest():
     assert good[1] == {"lib/arm64-v8a/libx.so": {"Java_a_B_x", "JNI_OnLoad"}}, good
     debug = (tree([main, vt]), *good)
     assert check(debug, (tree([main]), *good)) == [], check(debug, (tree([main]), *good))
+    door = ("PocketopDebug", "true", "android.permission.DUMP")
+    assert check((tree([main, door, vt]), *good), (tree([main, door]), *good)) == [], "DUMP 를 단 디버그 입구를 틀렸다고 셌다"
     stubs = (tree([main, vt]), *apk(["La/B;", "La/C;", "Landroid/app/New;", "Ldalvik/New;", HELPER + "X;", HELPER_NOTE + "Y;"], ["Java_a_B_x", "JNI_OnLoad"], ["assets/x"]))
     assert check(stubs, (tree([main]), *good)) == [], "D8 의 껍데기를 빠진 것으로 셌다"
     androidx = (tree([main, vt]), *apk(["La/B;", "La/C;", "Landroidx/D;"], ["Java_a_B_x", "JNI_OnLoad"], ["assets/x"]))
@@ -200,6 +224,7 @@ def selftest():
         "debuggable": (tree([main], on), *good),
         "시험 화면": (tree([main, vt]), *good),
         "늘었음": (tree([main, ("Other", "true")]), *good),
+        "권한 없이": (tree([main, ("PocketopDebug", "true")]), *good),
         "없는 구성 요소": (tree([("Other", "false")]), *good),
         "없는 클래스": (tree([main]), *apk(["La/B;"], ["Java_a_B_x", "JNI_OnLoad"], ["assets/x"])),
         "싣지 않은 D8 도우미": (tree([main]), *apk(["La/B;", "La/C;"], ["Java_a_B_x", "JNI_OnLoad"], ["assets/x"], [HELPER + "X;", HELPER_NOTE + "Y;"])),
