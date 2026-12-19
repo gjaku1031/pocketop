@@ -6,7 +6,10 @@
 #     PPA 를 apt 원천으로 더하지 않는다: 판이 저절로 오르지 않게, 그리고 받은 것을 해시로 확인하게
 # 다 깔리면 /usr/local/bin/wine 을 감싸개(wine)로 잇는다: 게스트의 wine 이 모두 Pocketop 의 설정을 입는다.
 # 묻는 것 없이 끝까지 간다. 여러 번 돌려도 된다 (끊기면 앱이 다시 돌린다). 끄는 것은 pocketop-wine-remove.
+#   pocketop-wine-install --finish   앱이 뜰 때 (GuestInstall.wineFinishCheck, 메인 결정 12-20): 이미 켠 Wine 에 새 판의 몫(FEX·글꼴·감싸개)만 마저 깐다.
+#     Hangover 를 다시 받아야 하거나 Wine 이 꺼져 있으면 아무것도 하지 않고 3 으로 끝난다. 켜짐 표시는 하는 동안에도 지우지 않는다
 set -euo pipefail
+finish=''; [ "${1:-}" != --finish ] || finish=1
 # 글은 앱의 언어로 (#12): 앱이 POCKETOP_LANG 을 넘기고, 없으면 LANG. t·say 는 (한국어, 영어)
 case ${POCKETOP_LANG:-${LC_ALL:-${LC_MESSAGES:-${LANG:-}}}} in ko*) ko=1 ;; *) ko='' ;; esac
 t() { if [ -n "$ko" ]; then printf '%s\n' "$1"; else printf '%s\n' "$2"; fi; }
@@ -32,6 +35,7 @@ FEX_SHA=146bcf48276fd8d57bbf799ff0297113ff62972449cb0651694b48ce62de6532
 HANGOVER_FEX=(hangover-libarm64ecfex hangover-libwow64fex)
 NEED=1500   # MB. 받은 것 + 줄인 deb + 깔린 것 (재 본 값에 여유를 더함)
 installed() { dpkg-query -W -f='${db:Status-Status} ${Package}\n' "$@" 2>/dev/null | sed -n 's/^installed //p' | sort -u || true; }
+have() { [ "$(dpkg-query -W -f '${db:Status-Abbrev}${Version}' "$1" 2>/dev/null)" = "ii $2" ]; }
 update() { apt-get update || apt-get update -o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources -o Dir::Etc::sourceparts=- -o APT::Get::List-Cleanup=0; }
 
 # 명령의 자리는 우리 것이거나 비어 있어야 한다. 사람이 둔 다른 것이 있으면 건드리지 않고 멈춘다
@@ -40,9 +44,20 @@ if [ -e "$LINK" ] || [ -L "$LINK" ]; then
     { t "$LINK에 다른 것이 있어 Wine을 켜지 않았습니다. 그것을 치운 뒤 다시 켜십시오" "Something else is at $LINK, so Wine wasn't turned on. Move it away and turn Wine on again"; exit 1; }
 fi
 
+if [ -n "$finish" ]; then
+  [ -e "$DIR/wine-installed" ] || { t "Wine이 꺼져 있어 마저 깔지 않았습니다" "Wine is off, so nothing was finished"; exit 3; }
+  have hangover-wine "$VERSION~resolute$TAIL" ||
+    { t "깔린 Hangover의 판이 달라 마저 깔지 않았습니다. Wine을 껐다 켜십시오" "The installed Hangover is a different version, so nothing was finished. Turn Wine off and on"; exit 3; }
+fi
+
 say "1/4 필요한 패키지 설치" "1/4 Installing the packages Wine needs"
-rm -f "$DIR/wine-installed"
+[ -n "$finish" ] || rm -f "$DIR/wine-installed"
 mkdir -p "$DIR"
+# 마저 깔 때: 새 판이 더한 패키지 가운데 없던 것도 끌 때 지우게 적어 둔다
+if [ -n "$finish" ] && [ -e "$DIR/wine-packages" ]; then
+  comm -23 <(printf '%s\n' "${APT[@]}" | sort -u) <(installed "${APT[@]}") | cat "$DIR/wine-packages" - | sort -u > "$DIR/wine-packages.new"
+  mv "$DIR/wine-packages.new" "$DIR/wine-packages"
+fi
 # 처음 돌 때 없던 것만 적는다. 끊겼다 다시 돌 때는 처음 적은 것을 쓴다
 [ -e "$DIR/wine-packages" ] || { comm -23 <(printf '%s\n' "${APT[@]}" | sort -u) <(installed "${APT[@]}") > "$DIR/wine-packages.new"; mv "$DIR/wine-packages.new" "$DIR/wine-packages"; }
 dpkg --configure -a || true
@@ -53,7 +68,6 @@ mkdir -p "$HANGUL"
 python3 "$HERE/hangul-keyboards.py" "$HANGUL"
 
 # 다시 돌 때: 이미 이 판이면 받지 않는다
-have() { [ "$(dpkg-query -W -f '${db:Status-Abbrev}${Version}' "$1" 2>/dev/null)" = "ii $2" ]; }
 hangover='' fex=''
 have hangover-wine "$VERSION~resolute$TAIL" || hangover=1
 have fex-emu-wine "$FEX_VERSION" || fex=1
