@@ -32,4 +32,8 @@ run protocol_error_log "$tests/protocol_error_log_test.c"
 extract "$src/vk_present.c" 'static int record_bars_clear(' "$out/record_bars_clear.inc"
 run bars_clear "$tests/bars_clear_test.c"
 
+# 컴포지터 큐를 높은 GPU 우선순위로, 거절하면 기본으로 (DroidDeck #3378, #3808)
+extract "$src/vk_present.c" 'static VkResult create_device(' "$out/create_device.inc"
+run queue_priority "$tests/queue_priority_test.c"
+
 echo "compositor-test: 모두 통과"
