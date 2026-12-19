@@ -46,7 +46,7 @@ DisplayManager ─┐
 - **메모리 정리** (`memory/MemoryKeeper`): 모니터가 꽂히고 10초 뒤, 그 뒤 30분마다 셸 권한으로 `am kill-all` 을 한 번 부른다. 쉬는 앱만 내린다. 데스크탑이 쉬는 앱으로 보이지 않게, 화면 없이 되살아난 세션 서비스는 `:wayland` 를 묶어 둔다 (`gui/CompositorHold`, [F-150](FINDINGS.md#f-150)).
 - **무선 디버깅 연결** (`pacesetter/PhoneLink`): 셸을 쓰는 일은 모두 연결 하나를 나눠 쓴다. 모니터가 꽂힌 동안은 끊지 않고, 그 밖에는 쓰고 나서 30초 뒤에 닫는다. 일마다 따로 붙으면 안드로이드가 그때마다 알림을 띄운다 ([F-153](FINDINGS.md#f-153)). 메인 프로세스에서만 쓴다.
 - **무선 디버깅 쓰기** (설정 `wirelessDebugging`): 끄면 위의 일이 모두 붙지 않는다. 막는 자리는 `PhoneShell.blocked` 와 `PacesetterFlow.turnedOff` 둘이다. 새로 셸을 쓰는 일은 `PhoneCommand` 나 `PhoneShell` 로 붙어야 이 스위치를 따른다. 폰을 켠 뒤 다시 켜는 규칙은 `WirelessReturn`.
-- **자식 프로세스 한도** (`childlimit/ChildProcessLimitKeeper`): 안드로이드 12 부터 시스템은 앱의 자식 프로세스를 32개까지만 두고 넘으면 오래된 것부터 죽인다. KDE 는 쉴 때도 그쯤이라, 모니터가 꽂힐 때와 페어링 직후에 셸 권한으로 감시를 끈다. 설정은 폰에 남는다. 무선 디버깅을 한 번도 페어링하지 않았으면 풀지 못한다 (#73 이 그 경우를 다룬다).
+- **자식 프로세스 한도** (`childlimit/ChildProcessLimitKeeper`): 안드로이드 12 부터 시스템은 앱의 자식 프로세스를 32개까지만 두고 넘으면 오래된 것부터 죽인다. KDE 는 쉴 때도 그쯤이라, 모니터가 꽂힐 때와 페어링 직후에 감시를 끈다. 받아 둔 `WRITE_SECURE_SETTINGS` 가 있으면 앱이 `Settings.Global` 에 직접 쓰고 읽어 확인하며, 없거나 안 되면(안드로이드 12 는 늘) 셸로 쓴다 (`ChildProcessLimit.lift`). 설정은 폰에 남는다. 안드로이드 14 부터는 개발자 옵션 "자식 프로세스 제한 사용 중지" 로도 풀린다(시스템 속성). 데스크탑 설치 문턱은 "페어링했나 또는 풀렸다고 읽히나" 다 (`ChildProcessLimit.gate`): 값이 없으면(속성을 못 읽는 폰 포함) 막는다.
 
 ## 입력
 
@@ -146,16 +146,14 @@ PocketopActivity.dispatchKeyEvent ─▶ InputCapture ─▶ KeyRoute ─▶ 폰
 - 공개 API 가 있는지는 `Api.android13()` 처럼 묻는다. `SDK_INT` 를 이 패키지 밖에서 보면 `tools/ci/sdk-int-check.py` 가 막는다.
 - `DexWatch` 는 DeX 가 켜져 있고 앱에 모니터가 없으면 Pocketop 알림을 하나 낸다. DeX 가 꺼지면 거둔다. DeX 가 있는지와 켜졌는지를 무엇으로 아는지는 `DexSigns` 에 있다: 시스템 서비스 `desktopmode` 가 있는 폰(노트20)은 거기에, 없는 폰(One UI 9 의 S24U)은 삼성의 기능 목록과 설정값 `dex_on_external_display` 에 묻는다. 앱이 그 값을 읽지 못하면 무선 디버깅의 셸로 읽는다.
 
-## 문제 보고와 깊은 진단 (`report/`)
+## 문제 보고 (`report/`)
 
 ```
 앱 logcat · 꺼진 기록 · 모니터 · 설정 · 우분투 로그 ─▶ LogPick(담을 줄) ─▶ Redactor(가리기) ─▶ Report ─▶ 미리보기 · 파일 · 공유
-무선 디버깅(셸): 시스템 logcat · SurfaceFlinger ─▶ 같은 고르기와 가리기 ─▶ files/report/deep.log ─▲
 ```
 
 - 화면은 `ReportPage` (설정 › 업데이트와 정보 › 문제 보고). 문제 보고를 앱이 스스로 보내는 길은 없다.
 - 새 로그 태그는 `LogPick.APP` 에 적어야 보고에 들어간다. 사람의 이름이나 기기 이름을 로그에 적을 때는 `Masked.of` 로, 화면에도 보이는 글이면 `ShownText.Name` 으로 두른다. 새 종류의 기기를 다루면 `AndroidNames` 에도 더한다: 보고를 만들 때 이 폰이 아는 이름을 한 번 더 지운다 ([ADR-0047](adr/0047-problem-report-allowlist-and-preview.md)).
-- 깊은 진단이 켜진 동안 모니터·도는 주사율·스트림 프레임을 10초마다 `PocketopReport` 로 적고, 셸로는 1분마다 모은다. 남은 시간은 `DeepClock` 이 쥔다.
 
 **크래시 자동 보고** (#23, [ADR-0056](adr/0056-crash-reports-consent-and-stack-only.md))
 

@@ -108,7 +108,7 @@ public final class ConnectRaceMain {
             Log.w(TAG, "setsid 실패", e);
         }
         // 우선순위를 올리기 전에 띄운다: 새 스레드는 만든 스레드의 nice 를 물려받는다 (문은 급하지 않다)
-        String door = args.length >= 6 ? openClipDoor(args[4], Integer.parseInt(args[5])) : "클립보드 문 없음";
+        String door = args.length >= 6 ? openClipDoor(args[4], Integer.parseInt(args[5]), ClipDoor.describe(hz, Integer.parseInt(args[2]), args[3])) : "클립보드 문 없음";
         String priority;
         try {
             // 틈이 좁다: 폰이 바쁠 때 밀리지 않게 (셸 uid 로 안 되면 그대로 돈다)
@@ -163,7 +163,7 @@ public final class ConnectRaceMain {
      * 127.0.0.1 의 빈 포트에 문을 열고 포트를 {@link ClipDoor#PORT_FILE} 에 적는다. 연결은 한 번에 하나씩, 상대가 Pocketop 의 uid 일 때만
      * 받는다. 문이 열리지 않거나 문 스레드가 죽어도 경주는 돈다 (Pocketop 은 앱 이름으로 넣는다 — 팝업이 뜬다). 한 줄 (로그용)
      */
-    private static String openClipDoor(String token, int pocketopUid) {
+    private static String openClipDoor(String token, int pocketopUid, String about) {
         ServerSocket ss;
         try {
             ss = new ServerSocket(0, 4, InetAddress.getLoopbackAddress());
@@ -185,7 +185,7 @@ public final class ConnectRaceMain {
                     }
                     DoorAuth.Deadline d = new DoorAuth.Deadline(s, DOOR_AUTH_MS);
                     // 글 내용은 쓰지 않는다: 바이트 수만 (#87)
-                    Log.i(TAG, "클립보드 문: " + ClipDoor.serve(d.in(), s.getOutputStream(), token, clip, () -> d.extend(DOOR_TEXT_MS)));
+                    Log.i(TAG, "클립보드 문: " + ClipDoor.serve(d.in(), s.getOutputStream(), token, about, clip, () -> d.extend(DOOR_TEXT_MS)));
                 } catch (Throwable e) {
                     // 무엇이 나도(너무 큰 글의 OutOfMemoryError 포함) 이 연결만 버린다: 상주와 경주가 같이 죽지 않게
                     Log.w(TAG, "클립보드 문: 연결 하나 실패 (" + e.getClass().getSimpleName() + ")");

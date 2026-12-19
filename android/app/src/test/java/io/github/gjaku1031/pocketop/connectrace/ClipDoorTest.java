@@ -1,6 +1,7 @@
 package io.github.gjaku1031.pocketop.connectrace;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -19,6 +20,8 @@ import java.util.concurrent.TimeUnit;
 
 /** 클립보드 문 (#407): 토큰을 아는 쪽끼리만 글이 오가고, 상주는 받은 글을 넣기만 한다 */
 class ClipDoorTest {
+    private static final String APK = "/data/app/~~x==/io.example-y==/base.apk";
+    private static final String ABOUT = ClipDoor.describe(120, 1000, APK);
     private final List<String> put = new ArrayList<>();
     private final ClipDoor.Setter setter = (t, secret) -> { put.add(t + (secret ? " (비밀)" : "")); return null; };
 
@@ -30,7 +33,7 @@ class ClipDoorTest {
             CompletableFuture<String> server = CompletableFuture.supplyAsync(() -> {
                 try (Socket c = ss.accept()) {
                     c.setSoTimeout(3000);
-                    return ClipDoor.serve(c.getInputStream(), c.getOutputStream(), serverToken, s, () -> { });
+                    return ClipDoor.serve(c.getInputStream(), c.getOutputStream(), serverToken, ABOUT, s, () -> { });
                 } catch (IOException e) { return "IOException " + e.getMessage(); }
             });
             String client;
@@ -93,7 +96,7 @@ class ClipDoorTest {
             CompletableFuture<String> server = CompletableFuture.supplyAsync(() -> {
                 try (Socket c = ss.accept()) {
                     DoorAuth.Deadline d = new DoorAuth.Deadline(c, 1000);
-                    return ClipDoor.serve(d.in(), c.getOutputStream(), token, setter, () -> d.extend(1000));
+                    return ClipDoor.serve(d.in(), c.getOutputStream(), token, ABOUT, setter, () -> d.extend(1000));
                 } catch (IOException e) { return "IOException " + e.getClass().getSimpleName(); }
             });
             try (Socket c = new Socket(InetAddress.getLoopbackAddress(), ss.getLocalPort())) {
@@ -183,5 +186,62 @@ class ClipDoorTest {
         String big = "a".repeat(ClipDoor.MAX_BYTES + 1);
         String r = ClipDoor.send(new java.io.ByteArrayInputStream(new byte[0]), new java.io.ByteArrayOutputStream(), "t", big, false);
         assertTrue(r.startsWith("글이 커서"), r);
+    }
+
+    // ================= 상주에게 묻기: 모니터를 꽂을 때 셸 대신 =================
+    /** 127.0.0.1 에서 상주 한 연결(serverToken)에 Pocketop 이 묻는다 (clientToken). [Pocketop 이 받은 답, 상주 쪽 결과] */
+    private String[] askAgainst(String serverToken, String clientToken) throws Exception {
+        try (ServerSocket ss = new ServerSocket(0, 1, InetAddress.getLoopbackAddress())) {
+            CompletableFuture<String> server = CompletableFuture.supplyAsync(() -> {
+                try (Socket c = ss.accept()) {
+                    c.setSoTimeout(3000);
+                    return ClipDoor.serve(c.getInputStream(), c.getOutputStream(), serverToken, ABOUT, setter, () -> { });
+                } catch (IOException e) { return "IOException " + e.getMessage(); }
+            });
+            String about = ClipDoor.ask(ss.getLocalPort(), clientToken);
+            return new String[]{about, server.get(5, TimeUnit.SECONDS)};
+        }
+    }
+
+    @Test void 상주의_문이_답하면_시작_인자를_알려_주고_글은_넣지_않는다() throws Exception {
+        String token = DoorAuth.newToken();
+        String[] r = askAgainst(token, token);
+        assertEquals(ABOUT, r[0]);
+        assertEquals("물음에 답함", r[1]);
+        assertEquals(List.of(), put);
+        assertTrue(ClipDoor.same(r[0], 120, 1000, APK), "같으면 셸에 붙지 않는다");
+        assertFalse(ClipDoor.same(r[0], 144, 1000, APK), "목표가 바뀌었으면 셸로 다시 띄운다");
+        assertFalse(ClipDoor.same(r[0], 120, 1000, "/data/app/~~new==/base.apk"), "업데이트로 APK 가 바뀌었으면 셸로");
+    }
+
+    @Test void 토큰이_다르면_답을_믿지_않는다() throws Exception {
+        String[] r = askAgainst(DoorAuth.newToken(), DoorAuth.newToken());
+        assertNull(r[0]);
+        assertFalse(ClipDoor.same(r[0], 120, 1000, APK));
+    }
+
+    @Test void 문이_답하지_않으면_셸_길로() throws Exception {
+        assertNull(ClipDoor.ask(-1, "t"), "포트 파일이 없다");
+        int closed;
+        try (ServerSocket ss = new ServerSocket(0, 1, InetAddress.getLoopbackAddress())) { closed = ss.getLocalPort(); }
+        assertNull(ClipDoor.ask(closed, "t"), "상주가 죽어 아무도 듣지 않는다");
+    }
+
+    @Test void 묻는_말을_모르는_앞_판의_상주는_셸_길로() throws Exception {
+        // 앞 판의 상주: 확인 뒤 첫 줄을 길이로 읽다가 err 로 답한다
+        String token = DoorAuth.newToken();
+        try (ServerSocket ss = new ServerSocket(0, 1, InetAddress.getLoopbackAddress())) {
+            CompletableFuture<Void> old = CompletableFuture.runAsync(() -> {
+                try (Socket c = ss.accept()) {
+                    c.setSoTimeout(3000);
+                    if (DoorAuth.serve(c.getInputStream(), c.getOutputStream(), token, ClipDoor.HELLO, "") == null) {
+                        DoorAuth.readLine(c.getInputStream());
+                        DoorAuth.writeLine(c.getOutputStream(), "err 길이가 숫자가 아님");
+                    }
+                } catch (IOException e) { /* 끊김 */ }
+            });
+            assertNull(ClipDoor.ask(ss.getLocalPort(), token));
+            old.get(5, TimeUnit.SECONDS);
+        }
     }
 }

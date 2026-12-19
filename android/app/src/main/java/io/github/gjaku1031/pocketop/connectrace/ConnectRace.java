@@ -31,7 +31,8 @@ import java.util.function.Consumer;
  * 선호 모드로 붙는다 (상주 로그와 {@code race status} 의 한 줄).
  * <p>
  * 켜 둔 동안 상주가 떠 있게 한다 ({@link #ensure}): Pocketop 시작, 무선 디버깅이 켜질 때(재부팅 뒤·adbd 가 다시 떠 상주가 죽은 뒤), 페어링이 막 됐을 때,
- * 모니터가 붙은 뒤(죽어 있었으면 다음 연결을 위해). 이미 떠 있으면 새로 뜬 쪽이 물러나므로 되풀이해도 하나다 ({@link Residents}).
+ * 모니터가 붙은 뒤(죽어 있었으면 다음 연결을 위해). 상주의 문이 답하고 설정이 같으면 셸에 붙지 않는다. 셸로 띄울 때 이미 떠 있으면
+ * 새로 뜬 쪽이 물러나므로 되풀이해도 하나다 ({@link Residents}).
  * 꺼 둔(60) 채 Pocketop 이 시작하면 남아 있는 상주를 한 번 내린다: 상주는 Pocketop 보다 오래 살아서, 끄는 명령이 셸에 닿지 못했거나
  * (무선 디버깅이 꺼져 있었다) 설정이 지워진 뒤에도 돌고 있을 수 있다.
  * 프로세스에 하나 ({@link #of}), 셸 일은 뒷 스레드 하나에서 줄 서서.
@@ -196,13 +197,22 @@ public final class ConnectRace {
         });
     }
 
-    /** 켜 두었으면 상주가 떠 있게 한다. 결과는 로그로만 */
+    /**
+     * 켜 두었으면 상주가 떠 있게 한다. 먼저 상주의 문({@link ClipDoor#ask})에 묻는다: 살아 있고 목표·폴링·APK 가 지금 것과 같으면 셸
+     * (무선 디버깅)에 붙지 않는다. 문이 답하지 않거나 다르면 예전처럼 셸로 띄운다 (같은 것이 떠 있으면 새것이 물러난다). 결과는 로그로만
+     */
     private void ensure(String why) {
         if (!on() || quitting) return;
         int hz = trial.hz(), pollUs = trial.pollUs();
         worker.execute(() -> {
             if (quitting) return;   // 줄 서 있는 사이 Pocketop 종료가 시작됐다: 내린 상주를 다시 띄우지 않게
-            Log.i(TAG, why + ": 상주 확인 → " + shell(RaceShell.launch(apk(), hz, pollUs, clipToken(), android.os.Process.myUid())));
+            String about = ClipDoor.ask(DoorAuth.readPort(ClipDoor.PORT_FILE), clipToken());
+            if (ClipDoor.same(about, hz, pollUs, apk())) {
+                Log.i(TAG, why + ": 상주 확인 → 상주의 문이 답함 (목표 " + hz + "Hz, 셸에 붙지 않음)");
+                return;
+            }
+            Log.i(TAG, why + ": 상주 확인 (문: " + (about == null ? "답 없음" : "설정이 다름") + ") → "
+                    + shell(RaceShell.launch(apk(), hz, pollUs, clipToken(), android.os.Process.myUid())));
         });
     }
 

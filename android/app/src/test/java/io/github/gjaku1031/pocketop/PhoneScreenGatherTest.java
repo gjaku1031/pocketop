@@ -50,11 +50,11 @@ class PhoneScreenGatherTest {
     private final Fake<PhoneScreenGather.Display> display = new Fake<>(null);
     private final Fake<Double> hz = new Fake<>(0.0);
     private final Fake<Boolean> cable = new Fake<>(false);
-    private final Fake<Boolean> wireless = new Fake<>(true);
+    private final Fake<PhoneScreenGather.DesktopLimit> limit = new Fake<>(PhoneScreenGather.DesktopLimit.OPEN);
     private final Fake<NoticeBoard> notices = new Fake<>(NoticeBoard.NONE);
     private final Fake<PhoneScreenGather.Mine> mine = new Fake<>(PhoneScreenGather.Mine.NONE);
     private final Fake<SettingsPage.Values> settingsPage = new Fake<>(SettingsPage.Values.NONE);
-    private final List<Fake<?>> all = List.of(mcp, guest, pacer, capture, moonlight, media, toasts, app, desktopFailed, settings, audio, mics, cams, display, hz, cable, wireless, notices, mine, settingsPage);
+    private final List<Fake<?>> all = List.of(mcp, guest, pacer, capture, moonlight, media, toasts, app, desktopFailed, settings, audio, mics, cams, display, hz, cable, limit, notices, mine, settingsPage);
 
     private PhoneScreenTiles.Page page = PhoneScreenTiles.Page.HOME;
     /** 메인 스레드로 넘긴 일 (시험이 돌린다) */
@@ -63,7 +63,7 @@ class PhoneScreenGatherTest {
 
     private PhoneScreenGather gather() {
         PhoneScreenGather.Sources s = new PhoneScreenGather.Sources(mcp, guest, pacer, capture, moonlight, media, toasts, app, desktopFailed, settings,
-                audio, mics, cams, display, hz, cable, wireless, notices, mine, settingsPage);
+                audio, mics, cams, display, hz, cable, limit, notices, mine, settingsPage);
         return new PhoneScreenGather(s, () -> page, posted::add);
     }
 
@@ -143,7 +143,7 @@ class PhoneScreenGatherTest {
         assertEquals(1, posted.size(), "넘긴 알림이 돌기 전에는 더 넘기지 않는다");
         runMain();
         assertEquals(1, changes);
-        wireless.set(false);
+        limit.set(new PhoneScreenGather.DesktopLimit(io.github.gjaku1031.pocketop.childlimit.ChildProcessLimit.Gate.UNCONFIRMED, false));
         runMain();
         assertEquals(2, changes, "돈 뒤에 다시 바뀌면 또 알린다");
     }
