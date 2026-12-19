@@ -134,22 +134,32 @@ public final class GuestNames {
                     socketId = identity(socket);
                 }
                 Log.i(TAG, "이름 찾기 소켓 열림: 게스트의 /" + DIR + "/socket");
-                serve();
-            } catch (IOException e) {
+                LocalServerSocket l2;
+                LocalSocket b;
+                synchronized (this) {
+                    if (closed) return;
+                    l2 = listen;
+                    b = bound;
+                }
+                serve(l2, b);
+            } catch (IOException | RuntimeException e) {
+                // RuntimeException 도: 이 스레드에서 새면 앱이 죽는다
                 if (!closed) Log.w(TAG, "이름 찾기 소켓을 열지 못함: 게스트의 이름 찾기가 실패한다", e);
             } finally {
                 close();
             }
         }
 
-        private void serve() {
+        /** close() 가 필드를 비워도 여기서는 쥔 것을 쓴다 (이 스레드의 예외는 앱을 죽인다) */
+        private void serve(LocalServerSocket l, LocalSocket b) {
             int wait = 50;
             while (!closed) {
                 LocalSocket c;
                 try {
-                    c = listen.accept();
+                    c = l.accept();
                 } catch (IOException e) {
-                    if (closed || bound.getFileDescriptor() == null || !bound.getFileDescriptor().valid()) return;
+                    java.io.FileDescriptor fd = b.getFileDescriptor();
+                    if (closed || fd == null || !fd.valid()) return;
                     if (wait == 50) Log.w(TAG, "받기 실패: 다시 한다", e);
                     try { Thread.sleep(wait); } catch (InterruptedException ie) { return; }
                     wait = Math.min(wait * 2, 1000);
@@ -170,7 +180,7 @@ public final class GuestNames {
                 s.setSoTimeout(TIMEOUT_MS);
                 byte[] reply = GuestNameProtocol.respond(new DataInputStream(s.getInputStream()), this::find);
                 if (reply != null) s.getOutputStream().write(reply);
-            } catch (IOException e) {
+            } catch (IOException | RuntimeException e) {
                 // 묻는 쪽이 먼저 닫을 수 있다. 이름과 주소는 로그에 남기지 않는다
             }
         }
