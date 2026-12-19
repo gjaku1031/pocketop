@@ -49,7 +49,7 @@ class TurnipInstallTest {
 
     private boolean has(String rel) { return Files.exists(dir.resolve("linuxfs").resolve(rel)); }
 
-    /** 릴리스 zip 과 같은 모양 (v1.0.0·v1.4.0 모두 이 경로들) */
+    /** 릴리스 zip 과 같은 모양 (v1.0.0·v1.4.0·v1.7.0 모두 이 경로들) */
     private File zip(String version, boolean withLinux) throws IOException {
         File z = dir.resolve("DD-Turnip-" + version + ".zip").toFile();
         try (ZipOutputStream out = new ZipOutputStream(new FileOutputStream(z))) {
@@ -75,11 +75,11 @@ class TurnipInstallTest {
     private static InputStream icd(String content) { return new ByteArrayInputStream(content.getBytes(StandardCharsets.UTF_8)); }
 
     @Test void 처음_넣으면_드라이버_라이선스_ICD_가_생긴다() throws IOException {
-        GuestInstall.installTurnip(zip("v1.4.0", true), root(), icd("새 ICD"));
-        assertEquals("glibc v1.4.0", read(GuestInstall.TURNIP_LIB));
+        GuestInstall.installTurnip(zip("v1.7.0", true), root(), icd("새 ICD"));
+        assertEquals("glibc v1.7.0", read(GuestInstall.TURNIP_LIB));
         assertTrue(new File(root(), GuestInstall.TURNIP_LIB).canExecute());
-        assertEquals("{\"driverVersion\": \"DD-Turnip-v1.4.0\"}", read("usr/share/licenses/dd-turnip/linux/meta.json"));
-        assertEquals("mit v1.4.0", read("usr/share/licenses/dd-turnip/LICENSES/mesa/MIT"));
+        assertEquals("{\"driverVersion\": \"DD-Turnip-v1.7.0\"}", read("usr/share/licenses/dd-turnip/linux/meta.json"));
+        assertEquals("mit v1.7.0", read("usr/share/licenses/dd-turnip/LICENSES/mesa/MIT"));
         assertEquals("새 ICD", read(GuestInstall.TURNIP_ICD));
         assertFalse(has("usr/share/licenses/dd-turnip/android/libvulkan_freedreno.so"));   // 안드로이드용·manifest 는 넣지 않는다
         assertFalse(has("usr/share/licenses/dd-turnip/manifest.json"));
@@ -90,15 +90,15 @@ class TurnipInstallTest {
         put("usr/local/lib/dd-turnip-1.0/libvulkan_freedreno.so", "glibc v1.0.0");
         put(GuestInstall.TURNIP_ICD, "옛 ICD → dd-turnip-1.0");
         put("usr/share/licenses/dd-turnip/linux/meta.json", "{\"driverVersion\": \"DD-Turnip-v1.0.0\"}");
-        GuestInstall.installTurnip(zip("v1.4.0", true), root(), icd("새 ICD"));
-        assertEquals("glibc v1.4.0", read(GuestInstall.TURNIP_LIB));
+        GuestInstall.installTurnip(zip("v1.7.0", true), root(), icd("새 ICD"));
+        assertEquals("glibc v1.7.0", read(GuestInstall.TURNIP_LIB));
         assertEquals("새 ICD", read(GuestInstall.TURNIP_ICD));
-        assertEquals("{\"driverVersion\": \"DD-Turnip-v1.4.0\"}", read("usr/share/licenses/dd-turnip/linux/meta.json"));
+        assertEquals("{\"driverVersion\": \"DD-Turnip-v1.7.0\"}", read("usr/share/licenses/dd-turnip/linux/meta.json"));
         assertFalse(has("usr/local/lib/dd-turnip-1.0"));
     }
 
     @Test void 같은_자리에_다른_판이_있으면_판을_비교하지_않고_덮는다() throws IOException {
-        GuestInstall.installTurnip(zip("v1.4.0", true), root(), icd("ICD"));
+        GuestInstall.installTurnip(zip("v1.7.0", true), root(), icd("ICD"));
         GuestInstall.installTurnip(zip("v1.0.0", true), root(), icd("ICD"));   // 되돌리기(고정값을 옛 판으로)도 같은 길
         assertEquals("glibc v1.0.0", read(GuestInstall.TURNIP_LIB));
     }
@@ -120,9 +120,9 @@ class TurnipInstallTest {
         assertTrue(lib.setWritable(false, false));
         try {
             Assumptions.assumeFalse(new File(lib, "probe").mkdir(), "root 로 돌아 권한이 막히지 않음");
-            List<String> left = GuestInstall.installTurnip(zip("v1.4.0", true), root(), icd("새 ICD"));
+            List<String> left = GuestInstall.installTurnip(zip("v1.7.0", true), root(), icd("새 ICD"));
             assertEquals(Arrays.asList("usr/local/lib/dd-turnip-1.0"), left);
-            assertEquals("glibc v1.4.0", read(GuestInstall.TURNIP_LIB));
+            assertEquals("glibc v1.7.0", read(GuestInstall.TURNIP_LIB));
             assertEquals("새 ICD", read(GuestInstall.TURNIP_ICD));
         } finally {
             lib.setWritable(true, false);

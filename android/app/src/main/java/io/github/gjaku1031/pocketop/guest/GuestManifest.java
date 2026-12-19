@@ -32,9 +32,9 @@ public final class GuestManifest {
      * 2단계: 게스트 Vulkan 드라이버 DD-Turnip (Droid-Deck/Drivers 릴리스, zip 안의 linux/libvulkan_freedreno.so 만 쓴다, ADR-0006).
      * 값을 바꾸면 tools/ci/turnip-pin-check.py 가 CI 에서 받아 크기·sha256·zip 안 경로를 본다 (아래 세 줄의 모양을 지킬 것)
      */
-    public static final Pin TURNIP = new Pin("DD-Turnip-v1.4.0",
-            "https://github.com/Droid-Deck/Drivers/releases/download/DD-Turnip-v1.4.0/DD-Turnip-v1.4.0.zip",
-            "e3f264ce50708c1d520f06d35ab8dc9f42659f50395f2013a896ab9cc7a034be", 5891665L);
+    public static final Pin TURNIP = new Pin("DD-Turnip-v1.7.0",
+            "https://github.com/Droid-Deck/Drivers/releases/download/DD-Turnip-v1.7.0/DD-Turnip-v1.7.0.zip",
+            "88cb2f0664037da4cef29b27b60ca4848b571a596ac2389e1a1f67590f3b0e6c", 5926706L);
 
     /** 1단계가 받는 양 (base 35 MB + apt 로 채우는 것). 모바일 데이터면 시작 전에 보이고 묻는다 */
     public static final long STAGE1_DOWNLOAD = 100L << 20;
