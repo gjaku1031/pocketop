@@ -52,6 +52,11 @@ classify() {
   local native=false ext_tools=false f
   while IFS= read -r f; do
     [ -n "$f" ] || continue
+    # quotePath=false 여도 git 은 줄바꿈·따옴표·역빗금이 든 이름을 "…" 로 싼다: 무엇인지 모르니 모두
+    if [[ $f == '"'* ]]; then
+      echo "ci-plan.sh: 이름을 읽을 수 없는 파일($f) → 모두 돌린다" >&2
+      all; return
+    fi
     if plan_path "$f"; then
       echo "ci-plan.sh: $f 을(를) 고쳐 모두 돌린다" >&2
       all; return
@@ -72,8 +77,9 @@ paths() {
   fi
   local files
   # 세 점: 바탕과 끝이 갈라진 뒤 끝 쪽에서 바뀐 것 (PR 이 바꾼 것. main push 는 바탕이 끝의 조상이라 두 점과 같다).
-  # merge base 가 없으면(이력이 다른 force push) git 이 실패한다 → 모두
-  if ! files=$(git diff --name-only "$base...$head"); then
+  # merge base 가 없으면(이력이 다른 force push) git 이 실패한다 → 모두.
+  # core.quotePath=false: 한글 같은 비ASCII 이름을 8진수와 따옴표로 싸지 않고 그대로 (그래야 경로 목록에 맞는다)
+  if ! files=$(git -c core.quotePath=false diff --name-only "$base...$head"); then
     echo "ci-plan.sh: $base...$head 의 바뀐 파일을 못 셈 → 모두 돌린다" >&2
     all; return
   fi
@@ -135,6 +141,7 @@ selftest() (
   want "$(one 'extensions/schema/extension-v1.schema.json')" 'full=false native=false ext_tools=true ' '확장 스키마'
   want "$(one 'tools/ci/ext-publish.sh')" 'full=false native=false ext_tools=true ' '목록 도구'
   want "$(one 'extensions/index.json')" 'full=false native=false ext_tools=true ' '목록'
+  want "$(one '"android/app/src/main/cpp/a\nb.c"')" 'full=true native=true ext_tools=true ' '따옴표로 싼 이름'
   want "$(one 'android/app/src/main/cpp.txt')" 'full=false native=false ext_tools=false ' '이름이 비슷한 다른 파일'
 
   t=$(mktemp -d); trap 'rm -rf "$t"' EXIT
@@ -143,6 +150,10 @@ selftest() (
   g commit -q --allow-empty -m 첫; base=$(g rev-parse HEAD)
   mkdir -p "$t/r/android/app/src/main/cpp"; : > "$t/r/android/app/src/main/cpp/x.c"; g add -A; g commit -q -m 네이티브
   want "$(cd "$t/r" && paths "$base" HEAD 2> /dev/null | tr '\n' ' ')" 'full=false native=true ext_tools=false ' 'git diff'
+  b2=$(g rev-parse HEAD); : > "$t/r/android/app/src/main/cpp/한글.c"; g add -A; g commit -q -m 한글
+  want "$(cd "$t/r" && paths "$b2" HEAD 2> /dev/null | tr '\n' ' ')" 'full=false native=true ext_tools=false ' 'git diff 한글 이름'
+  b2=$(g rev-parse HEAD); : > "$t/r/README"$'\n'"x"; g add -A; g commit -q -m 줄바꿈
+  want "$(cd "$t/r" && paths "$b2" HEAD 2> /dev/null | tr '\n' ' ')" 'full=true native=true ext_tools=true ' 'git diff 줄바꿈 이름'
   want "$(cd "$t/r" && paths 0000000000000000000000000000000000000000 HEAD 2> /dev/null | tr '\n' ' ')" 'full=true native=true ext_tools=true ' '새 브랜치'
   want "$(cd "$t/r" && paths 1234567890123456789012345678901234567890 HEAD 2> /dev/null | tr '\n' ' ')" 'full=true native=true ext_tools=true ' '없는 바탕'
   g checkout -q --orphan other; g rm -rq --cached . ; g commit -q --allow-empty -m 딴; other=$(g rev-parse HEAD)
