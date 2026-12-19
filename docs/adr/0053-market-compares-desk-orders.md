@@ -1,6 +1,6 @@
 # 0053. 마켓: 견준 한 장을 보이고, 시킨 일은 프로세스에 하나, 깔 때는 지금 목록에서 다시 찾는다
 
-- 상태: 채택 (2026-12-13, #38). 제품 결정은 기획서 17·19·34·51·85·92·93·94. 묻고 까는 차례는 [ADR-0041](0041-extension-model-one-consent-gate.md), 목록의 확인은 [ADR-0042](0042-extension-index-signed-branch.md), 업데이트는 [ADR-0046](0046-extension-update-commit-and-services.md)
+- 상태: **[0.6.0: ADR-0069 로 물러남]** 채택 (2026-12-13, #38). 제품 결정은 기획서 17·19·34·51·85·92·93·94. 묻고 까는 차례는 [ADR-0041](0041-extension-model-one-consent-gate.md), 목록의 확인은 [ADR-0042](0042-extension-index-signed-branch.md), 업데이트는 [ADR-0046](0046-extension-update-commit-and-services.md)
 
 ## 결정
 1. **화면은 정하지 않는다.** 확장마다의 상태와 할 수 있는 일은 `Market` 이 목록과 엔진의 기록을 견주어 정한다. 바뀌지 않는 한 장이고, 바뀔 때마다 새로 만든다. 여기서 "깔 수 있다" 는 보이기 위한 것이다: 목록의 manifest 는 베껴 온 것이라, 깔 때는 `Extensions` 가 받은 묶음으로 처음부터 다시 본다.

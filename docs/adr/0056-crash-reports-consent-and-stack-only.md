@@ -1,6 +1,6 @@
 # 0056. 크래시 자동 보고: 사람이 켠 동의, 스택만, 하루 한도
 
-- 상태: 채택 (2026-12-13, #23). 제품 결정은 기획서 12장과 결정 44·56·75·89. 서버와의 약속은 `docs/report-api.md` (#22). [0043](0043-setup-guide-chains-existing-parts.md) 의 4 와 [0047](0047-problem-report-allowlist-and-preview.md) 의 6 을 크래시에 한해 바꾼다
+- 상태: **[0.6.0: 결정 115 로 물러남: 크래시 자동 보고 없앰]** 채택 (2026-12-13, #23). 제품 결정은 기획서 12장과 결정 44·56·75·89. 서버와의 약속은 `docs/report-api.md` (#22). [0043](0043-setup-guide-chains-existing-parts.md) 의 4 와 [0047](0047-problem-report-allowlist-and-preview.md) 의 6 을 크래시에 한해 바꾼다
 
 ## 결정
 1. **동의는 사람이 화면에서만 켠다** (설치 가이드의 크래시 단계, 설정 › 업데이트와 정보). 기본은 끔이다. 개발자 옵션처럼 `settings_set` 과 설정 가져오기로 바꿀 수 없다: 우분투 안의 에이전트가 사람 대신 동의하지 못한다. Pocketop 백업에도 담지 않고, 예전 백업에 들어 있어도 이 폰의 값을 지킨다 (`BackupPrefs.replaced`).
