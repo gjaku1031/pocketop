@@ -123,7 +123,7 @@ Bannerlator 는 [The412Banner/Bannerlator](https://github.com/The412Banner/Banne
 | Ubuntu base 26.04.1 과 apt 로 받는 패키지 | Canonical | 패키지마다 (`/usr/share/doc/*/copyright`) | 그대로 |
 | 데스크탑 팩 `ubuntu-r1-rc7` | Droid-Deck/DroidDeck-Components | 묶음은 GPL-3.0, 안의 패키지는 저마다 (아래) | 아래 표 |
 | 고친 KWin 과 Mesa (`+droiddeck1`) | 같은 릴리스. 소스는 우분투 소스 패키지와 DroidDeck `tools/ubuntu/patches/` | GPL-2.0-or-later, MIT 등 | 그대로 |
-| DD-Turnip v1.4.0 | Droid-Deck/Drivers | GPL-3.0 과 Mesa 의 MIT 등 (zip 안 `LICENSES/`, `NOTICE`) | 그대로 |
+| DD-Turnip v1.7.0 | Droid-Deck/Drivers | GPL-3.0 과 Mesa 의 MIT 등 (zip 안 `LICENSES/`, `NOTICE`) | 그대로 |
 | herdr | herdrdev/herdr 의 릴리스. 예전 판이 준비한 우분투는 앱이 최신 것을 받는다. 이것을 고정해 받던 확장 ssh 는 #216 에서 저장소를 떠났다 | Apache-2.0 | 그대로 |
 | Google Chrome (확장 `starter`) | Google 의 공식 apt 저장소 (`extensions/starter/chrome/install.sh`). 고치지 않은 공식 판, 판은 고정하지 않는다 | 오픈소스 아님. Google 의 약관. 이름은 Google 의 상표 | 그대로 (우리가 싣지 않음) |
 | Hangover 11.16 (설정 › 우분투의 Wine) | [AndreRH/hangover](https://github.com/AndreRH/hangover) 의 Release, sha256 고정 (`guest/rootfs/usr/local/sbin/pocketop-wine-install`). 폰에서 디버그 정보와 개발 파일만 빼고 다시 묶어 깐다 | Wine·Hangover LGPL-2.1-or-later, FEX·Box64 MIT | 그대로 (우리가 싣지 않음) |
