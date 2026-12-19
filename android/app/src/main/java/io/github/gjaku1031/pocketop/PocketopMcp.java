@@ -134,7 +134,9 @@ final class PocketopMcp {
                 text("mcp/instructions.md"),
                 pool, (s, t) -> Log.w(TAG, s, t));
         socket = new McpSocket(server, new File(app.getFilesDir(), ".wayland-rt/mcp.sock"),
-                by -> false);   // 확장 엔진을 없앴다 (ADR-0069): 확장이 띄운 것에 허락을 내줄 곳이 없다
+                // 확장 엔진을 없앴다 (ADR-0069 결정 3: 누가 보냈는지 가리지 않는다). 옛 폰에 남은 확장 감싸개가 연 터미널도 막지 않는다:
+                // 감싸개가 아직 POCKETOP_EXT_ID 를 넘겨도 막을 확장이 없다
+                by -> true);
     }
 
     // ================= 새 버전 묻기 (#28) =================
