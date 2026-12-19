@@ -137,7 +137,7 @@ apt-mark hold "${HOLD[@]}" >/dev/null
 
 say "5/6 자동 업데이트 끄기" "5/6 Turning off automatic updates"
 rm -f /etc/apt/apt.conf.d/20auto-upgrades /etc/apt/apt.conf.d/50unattended-upgrades
-# 브라우저는 데스크탑이 깔지 않는다 (확장의 몫이다)
+# 브라우저는 데스크탑이 깔지 않는다 (사람이 우분투에서 고른다, ADR-0069)
 if [ -n "$TRANSLATE" ]; then
   say "   한국어 번역 받기 (약 135 MB)" "   Downloading Korean translations (about 135 MB)"
   # 번역을 못 받아도 데스크탑은 쓸 수 있다. 다시 설치하면 빠진 것만 받는다

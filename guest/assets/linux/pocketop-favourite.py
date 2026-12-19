@@ -7,7 +7,7 @@ usage: pocketop-favourite.py apps               메뉴에 나오는 앱: 한 줄
 open 의 끝 코드: 0 됐다, 3 그 앱이 없다, 4 띄우지 못했다, 5 띄웠지만 창이 뜨지 않았다, 6 데스크탑 세션이 없다
 
 앱은 데스크탑 세션 밖에서 부른다: 세션의 환경은 지킴이가 남긴 파일(pocketop-session-env)에서 읽는다.
-창을 찾고 앞뒤를 바꾸는 법은 런처 확장(extensions/launcher)과 같다.
+창을 찾고 앞뒤를 바꾸는 법은 옛 런처 확장(0.6.0 에서 없앰)과 같다.
 """
 import os
 import re
@@ -24,7 +24,7 @@ NOT_FOUND, NOT_STARTED, NO_WINDOW, NO_SESSION = 3, 4, 5, 6
 # 세션이 환경을 남길 때까지, 띄운 앱의 창이 뜰 때까지 기다리는 상한 (초)
 SESSION_WAIT = float(os.environ.get("POCKETOP_SESSION_WAIT", "20"))
 WINDOW_WAIT = float(os.environ.get("POCKETOP_WINDOW_WAIT", "30"))
-MAX_ICON = 512   # 앱이 그려 주는 크기 (ExtensionPictures)
+MAX_ICON = 512   # 앱이 그려 주는 크기 (GuestPictures)
 
 PRESS = """(function () {
     const is = (w) => names.indexOf((w.desktopFileName || "").toLowerCase()) >= 0 || names.indexOf((w.resourceClass || "").toLowerCase()) >= 0;

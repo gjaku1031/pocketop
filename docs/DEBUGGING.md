@@ -88,7 +88,6 @@ adb logcat -d -s Pocketop | grep -F ' → ' | tail -1
 | `pocketop` | MCP 와 같은 명령. 목록은 `pocketop "help"` | `mcp.Commands` |
 | `race` | 연결 순간 경주: `status`, `on [Hz] [폴링us]`, `off` | `connectrace/RaceShell` |
 | `web`, `font`, `mouse` | 주소 열기, 폰 터미널 글꼴, 커서 옮기기 | `PocketopDebugWords` |
-| `ext` | 확장: `install <게스트 경로의 tar.gz> [함께 깔 권하는 의존의 id…]`, `plan <id>`, `remove <id> [with-dependents] [purge] [keep]`, `services`, `cancel`, `list`, `recover`, `again`(우분투가 바뀌었으면 다시 깔지 묻기), `theme [<id>/<테마>\|off] [keep]`(테마를 입히고 해제하기. 말이 없으면 지금 것과 있는 것). 끝나야 답한다 | `Extensions.debug`, `services` 는 `PocketopDebugWords` |
 
 자주 쓰는 것:
 
@@ -97,7 +96,6 @@ adb logcat -d -s Pocketop | grep -F ' → ' | tail -1
 | `gui "monitor"` | 모니터에 무엇이 떠 있는지 한 줄 |
 | `gui "monitor help"` | 폰에 케이블 안내 창을 띄운다 (모니터가 없을 때만) |
 | `gui "page home"` | 그 페이지로 가서 그린 타일을 칸 차례로. 홈의 빈칸은 `(빈칸)`, 알림 타일의 강조색과 배지는 `강조·배지 3`, 사람이 아이콘 이미지를 고른 타일은 `이미지` |
-| `gui "page market"` | 마켓을 열고 답한다: 칸, 확장마다 `id\|상태\|할 수 있는 일\|까닭`, 하는 일, 묻고 있는 것, 지난 결과. 목록을 받는 중이면 앞서 받아 둔 것이니 조금 뒤 한 번 더 부른다 |
 | `gui "guest status"` | 우분투가 어디까지 깔렸는지. `guest reinstall` 은 홈을 두고 다시 깐다. **`reinstall wipe` 는 홈까지 지운다**. `guest free 100` 은 남은 자리가 100 MB 인 척한다 (`guest free off` 나 앱이 다시 뜰 때까지) |
 | `gui "guide"` | 설치 가이드가 어디까지 갔는지 (`step=UBUNTU pending=true …`). `guide open` 은 지금 띄우고, `guide reset` 은 다음에 앱을 열 때 처음부터 뜨게 한다 (우분투가 있으면 그래도 뜨지 않는다). 다른 디버그 명령을 보내면 떠 있던 가이드가 닫히니 그 뒤에 `guide open` 으로 다시 띄운다 |
 | `gui "crash"` | 크래시 자동 보고: 동의, 기다리는 보고, 오늘 만든 보고, 보낸 보고의 수와 보낼 곳. `crash java` 와 `crash native` 는 **앱을 죽인다**. `crash look` 은 한 시간을 기다리지 않고 지금 본다. `crash server http://127.0.0.1:<포트>` 는 로컬 서버로 보내고 `off` 로 되돌린다 (debug 종류만, 컴퓨터의 서버는 `adb reverse tcp:<포트> tcp:<포트>`). 하는 일은 로그 태그 `PocketopReport`. 같은 크래시는 하루에 한 건이다 |
@@ -108,28 +106,8 @@ adb logcat -d -s Pocketop | grep -F ' → ' | tail -1
 | `gui "shellinput stats"` | 그 길의 사건 수와 걸린 시간을 단계마다: 상주가 보냄, 연결이 받음, 키보드·마우스가 냄. 붙어 있으면 답은 조금 뒤 `PocketopShellInput` 의 `shellinput stats →` 줄에 나온다. `stats reset` 은 지금부터 다시 센다. 키의 수가 드러나니 비밀번호를 친 뒤의 답은 남에게 보이지 않는다 |
 | `gui "notice"` | Pocketop 알림: 기다리는 요청 수, 떠 있는 폰 모달(`modal=`)과 모니터 모달(`monitor=`), 지난 알림. `notice open` 은 알림 타일을 누른 것과 같다. `notice skip on` 은 앱이 다시 뜰 때까지 생체 확인을 건너뛴다 (debug 종류만, 폰에 화면 잠금은 있어야 한다). `SECRET ENDING` 은 비밀값 요청이 저절로 끝나 치던 나머지를 버리는 중이다. 모달은 뜨고 0.7초 동안 누름을 받지 않으니 `input tap` 은 그 뒤에 보낸다 |
 | `gui "keyboard"` | 데스크탑 키보드 배열 (#30): 지금 다시 읽고 답한다. `고른 값 auto, 바깥 키보드 1개 (de) → de` 꼴: 설정에서 고른 값, 바깥 키보드마다 안드로이드의 배열에서 알아낸 것(못 알아냈으면 `모름`), 데스크탑에 넘긴 XKB 배열. 로그 태그 `PocketopKeyboard`(정해진 것이 바뀔 때만 한 줄), 데스크탑에 넣은 것은 `PocketopGui` 의 `키보드 배열을 데스크탑에 넣음` 줄(안 되면 `넣지 못함` 과 도우미의 출력)과 게스트의 `~/.config/kxkbrc`·`~/.config/pocketop/keyboard-layout` |
-| `gui "widget"` | 놓인 위젯과 값, 우분투가 켜졌는지. `widget first`·`before` 는 처음 설치의 배치와 위젯이 생기기 전의 배치, `widget on\|off <id>` 는 하나만 켜고 끈다. `widget side on\|off` 는 오른쪽 칸을 칸째로 켜고 끈다 (끈 동안 놓인 위젯에 그 칸의 것이 없어야 한다. 마켓에 있는 동안에도 없고 "비켜 줌" 으로 나온다). `widget try text 5 echo hi` 는 그 게스트 명령을 글 위젯으로 끼워 본다 (`try top chip …` 은 머리줄 끝에, `try off` 로 뺀다). 배치 화면에 보일 것은 `gui "page widgets"`. 실패한 까닭은 로그 태그 `PocketopWidget`, 확장의 선언을 못 읽은 까닭은 `PocketopExtension` |
-| `gui "desktop-bar"` | 데스크탑 막대의 칩과 창, 마지막으로 쓴 때, 바탕 위 위젯이 도는지와 쉬는 까닭(놓이지 않음, 데스크탑이 뒤, 창이 덮음). `desktop-bar json` 은 게스트에 쓴 값 그대로 (바탕의 카드는 `desk`) |
-| `gui "extension"` | 확장이 홈에 붙인 타일과 설정 줄 모두. 쉬는 타일은 그 까닭, 막 실패한 타일은 `실패`, 친 글은 글자 수만. `extension tile <확장>/<타일>` 은 그 타일을 누르고, `extension setting <확장>/<항목>` 은 그 줄을 누른다 (스위치는 뒤집고, 고르기와 글은 창을 띄운다). 뒤에 값을 주면 그 값으로 바꾼다: `extension setting example.notes/keep 10`. 모두 화면에서 누른 것과 같은 길이라 `apply` 도 돈다. 띄우고 끝난 것은 `PocketopExtRun` 태그에, 프로그램의 출력은 아래의 `log/` 에 `tile-<이름>.log`·`setting-<이름>.log` 로 남는다 |
+| `gui "widget"` | 오른쪽 칸이 보이는지와 놓인 위젯마다 값. `widget side on\|off` 는 오른쪽 칸을 칸째로 열고 닫는다 (닫으면 머리줄에 시계와 배터리가 나온다) |
 | `gui "notice ask <종류>"` | 아무 일도 하지 않는 시험 요청을 줄에 세운다. 종류는 `act`(모니터에서 ⏎ 로 끝난다), `offer`(조용한 권유: `waiting` 만 늘고 폰에도 모니터에도 안 뜬다. `notice open` 뒤에 폰에 뜬다), `approve`·`secret`(모니터에는 "폰에서 …" 만), `show`(모니터에 안 뜬다). 끝은 `Pocketop` 의 `디버그 요청의 끝:` |
-
-**확장 깔아 보기** ([ADR-0041](adr/0041-extension-model-one-consent-gate.md)). 예제는 `extensions/examples/` 의 `hello`, `notes`(타일의 세 동작과 설정), `ssh`(폰 모달과 공유 시트), `water`(타일과 위젯) 다. `ext` 키와 건너뛰기는 debug 종류에만 있다: 안정판과 개발판은 개발자 옵션을 켜도 받지 않는다 (거기서는 마켓의 '파일에서 깔기' 로 고른다. 점 없는 id 는 깔 수 없다).
-
-```bash
-tar -C extensions/examples -czf hello.tar.gz hello
-adb push hello.tar.gz /sdcard/Download/
-tools/debug/gui.sh gui 'notice skip on'        # 생체 확인 없이 허용하려면
-tools/debug/gui.sh ext 'install /sdcard/Download/hello.tar.gz' --wait 600   # 확인창에서 답하고 다 깔릴 때까지 답이 없다
-```
-
-- 확인창에서 하는 일: 목록을 끝까지 내리면 '더 보기' 가 '허용' 이 된다. 5분 안에 답하지 않으면 거둔다.
-- 앱 쪽의 차례는 `PocketopExtension` 태그에 남는다 (`확인을 기다림`, `엔진 install → 0 DONE`). 설치 스크립트의 출력은 게스트의 `~/.local/state/pocketop/ext/<id>/log/` 에 있다.
-- 업데이트: `version` 을 올려 묶은 tar.gz 를 같은 명령으로 넣는다. 파일로 넣은 것은 확인 안 된 확장이라 올릴 때마다 묻는다.
-- 의존이 있으면 그 묶음을 같은 폴더에 `<id>.tar.gz` 로 둔다.
-- tar 의 맨 위에는 폴더가 하나 있어야 한다 (위의 명령이나 `tar -C <묶음> -czf x.tar.gz .`). GitHub 이 저장소를 묶어 주는 꼴과 같고, 푸는 코드도 하나다.
-- 깐 것 보기: `ext 'list'`. 지우기: `ext 'plan example.hello'` 로 함께 지워질 것과 물을 것을 보고 `ext 'remove example.hello'`. `purge` 는 설정과 데이터까지, `keep` 은 바뀐 파일을 되돌리지 않고. 폰 터미널에서 엔진을 바로 부르지 않는다: 그 확장의 서비스가 뜬 채로 지워진다.
-- 저절로 도는 프로그램: `ext 'services'` 가 하나에 한 칸씩 `service:<id>/<이름> RUNNING 1번째` 로 답한다 (`WAITING` 다시 띄우기를 기다림, `ENDED` 끝남, `BROKEN` 거듭 죽어 멈춤). 띄우고 끝난 때와 끝 코드는 `PocketopExtRun` 태그에, 프로그램의 출력은 위의 `log/` 에 `service-<이름>.log` 로 남는다.
-- 명령은 `/opt/pocketop/bin/hello-example` 로 부른다.
 
 **한계**
 - `gui "click"`·`key`·`combo` 는 컴포지터로 바로 간다. 한글 조합과 키 갈래는 거치지 않는다.
@@ -259,11 +237,11 @@ SurfaceFlinger 의 `--timestats` 와 `moon "frames"` 의 기록(최근 68초의 
 
 ## 기본 데스크탑
 
-새로 깐 데스크탑은 KDE 기본이어야 한다: 아래 패널 하나, Breeze Dark, 터미널은 Konsole, Welcome Center 없음. 브라우저는 없다: 확장 `starter` 가 Chrome 을 깔고 기본 브라우저로 둔다.
+새로 깐 데스크탑은 KDE 기본이어야 한다: 아래 패널 하나, Breeze Dark, 터미널은 Konsole, Welcome Center 없음. 브라우저는 깔지 않는다: 브라우저와 꾸미기는 사람이 우분투에서 고른다 (ADR-0069).
 
-- 예전 손질(맥 배치·상단바)을 쓰던 홈도 0.5.5 부터는 KDE 기본으로 뜬다 (#187). 그 모양은 확장 `starter` 를 깔면 돌아온다. 손질 파일이 남아 있으면 내용이 바뀐 것이다: `retired-files.list` 는 낸 적이 있는 판만 지운다.
+- 예전 손질(맥 배치·상단바)을 쓰던 홈도 0.5.5 부터는 KDE 기본으로 뜬다 (#187). 손질 파일이 남아 있으면 내용이 바뀐 것이다: `retired-files.list` 는 낸 적이 있는 판만 지운다.
 - 주소 열기: 폰 터미널에서 `pocketop-open https://example.com`. 안 열리면 `gui/browser.log` 와 게스트의 `/run/pocketop/pocketop-session-env` 가 있는지 본다. KDE 가 '앱 고르기' 창을 띄우면 그 파일에 `XDG_CONFIG_DIRS` 가 빠진 것이다.
-- Chrome 이 뜨지 않으면 `~/.local/share/applications/google-chrome.desktop` 의 `Exec=` 줄마다 `--no-sandbox` 가 있는지 본다 (게스트는 root 로 돈다). 스타터를 다시 깔면 다시 쓴다.
+- 옛 확장 `starter` 로 깐 Chrome 이 뜨지 않으면 `~/.local/share/applications/google-chrome.desktop` 의 `Exec=` 줄마다 `--no-sandbox` 가 있는지 본다 (게스트는 root 로 돈다). 확장을 없앤 뒤로는 사람이 고친다.
 - 폰 없이: `tools/rootfs/desktop-default-test.sh`.
 
 ## 데스크탑이 갑자기 꺼질 때: 자식 프로세스 한도

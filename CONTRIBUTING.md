@@ -3,7 +3,6 @@
 *This guide is in Korean. Issues in English are welcome.*
 
 코드를 어떻게 쓰는지는 [CODING_STANDARDS.md](CODING_STANDARDS.md), 무엇을 만드는지는 [기획서](docs/PRD.md) 에 있다.
-확장을 만들거나 공식 목록에 올리려면 [확장 안내](extensions/README.ko.md) 를 본다 ([English](extensions/README.md)).
 
 ## 빌드
 

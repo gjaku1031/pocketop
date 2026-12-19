@@ -111,7 +111,7 @@ PocketopActivity.dispatchKeyEvent ─▶ InputCapture ─▶ KeyRoute ─▶ 폰
 - 설정 화면에 무엇이 있는지는 `SettingsPage`, 그리기는 `SettingsView` 다. 누르면 `mcp/ScreenCalls` 로 MCP 와 같은 명령을 부른다 (ADR-0035). 우분투 묶음은 `SettingsUbuntu`, 그 값은 `UbuntuInfo` 가 모은다.
 - 게임 스트리밍의 PC 추가·관리·화질은 설정이 아니라 `MoonlightPage` 에 있고, 무엇을 보이는지는 `moonlight/StreamMenu` 다. 같은 명령 코어를 부른다.
 - 라이선스와 고지는 빌드의 `legalAssets` 가 저장소에서 골라 APK 에 담고 앱의 `Legal` 이 읽는다. 빠진 것은 `tools/ci/legal-check.py` 가 잡는다.
-- 소켓은 다리가 보낸 토큰을 받고, 확장이 띄운 프로그램이면 거절한다. 허락받은 공식 터미널의 안만 예외다. 개발자 옵션이 켜진 동안은 파일로 깐 확장의 터미널도 그렇다 (`McpAuth`, `Extensions.mayUseMcp`, [ADR-0048](adr/0048-extension-asks-caller-from-process.md), [ADR-0067](adr/0067-one-starter-and-taking-over.md)).
+- 소켓은 다리가 보낸 토큰을 받고, 옛 확장 엔진이 띄운 프로그램이면 거절한다 (`McpAuth`, [ADR-0048](adr/0048-extension-asks-caller-from-process.md)). 확장을 없앤 뒤로 예외는 없다 (ADR-0069).
 - 개발자 옵션이 켜진 동안 앱은 게스트 프로그램 `pocketop-mcp-link run` 을 띄워 둔다 (`mcp/McpLink`, 죽으면 늘려 가며 다시). 그것이 우분투의 `~/.claude.json` 에 MCP 서버 `pocketop` 을 넣고, 우분투 `~/.ssh/config` 의 Host 마다 `ssh -N -R` 통로를 연다. 서버 쪽 다리(`~/.pocketop/mcp-bridge`)와 서버의 `~/.claude.json` 항목은 붙을 때마다 `ssh <서버> python3 -` 로 놓는다 (원본 `guest/assets/linux/pocketop-mcp-server-*`). 중계는 첫 줄에 `server <이름>` 을 붙이고, 앱은 조상에 확장이 없고 개발자 옵션이 켜져 있을 때만 받는다 (`McpAuth`). 끄면 `McpSocket.servers` 가 서버의 연결을 그 자리에서 끊고, `McpLink` 가 run 을 내린 뒤 `pocketop-mcp-link off` 로 우분투와 서버에 넣은 것을 뺀다 ([ADR-0066](adr/0066-server-agents-use-mcp.md)).
 - 까닭은 [ADR-0027](adr/0027-pocketop-mcp-server-in-app.md).
 
@@ -146,7 +146,7 @@ PocketopActivity.dispatchKeyEvent ─▶ InputCapture ─▶ KeyRoute ─▶ 폰
 ## 문제 보고와 깊은 진단 (`report/`)
 
 ```
-앱 logcat · 꺼진 기록 · 모니터 · 설정 · 우분투 로그 · 확장 ─▶ LogPick(담을 줄) ─▶ Redactor(가리기) ─▶ Report ─▶ 미리보기 · 파일 · 공유
+앱 logcat · 꺼진 기록 · 모니터 · 설정 · 우분투 로그 ─▶ LogPick(담을 줄) ─▶ Redactor(가리기) ─▶ Report ─▶ 미리보기 · 파일 · 공유
 무선 디버깅(셸): 시스템 logcat · SurfaceFlinger ─▶ 같은 고르기와 가리기 ─▶ files/report/deep.log ─▲
 ```
 
@@ -176,7 +176,7 @@ Wine   설정 › 우분투의 스위치 ─▶ pocketop-wine-install (켜기) /
 ```
 
 - 어디까지 됐는지는 rootfs 의 표시 파일 `var/lib/pocketop/*` 로 안다 (`GuestState`). 앱이 죽어도 이어서 한다.
-- Wine 은 확장이 아니라 앱 기능이다 (PRD 결정 107). 켜면 Hangover 를 받아 깔고 `/opt/pocketop/bin/pocketop-wine` 을 `/usr/local/lib/pocketop/wine/` 의 명령에 잇는다. 켜져 있다는 표시는 `var/lib/pocketop/wine-installed`, 확장에게는 능력 `wine` 이다 (규격 2.4).
+- Wine 은 확장이 아니라 앱 기능이다 (PRD 결정 107). 켜면 Hangover 를 받아 깔고 `/opt/pocketop/bin/pocketop-wine` 을 `/usr/local/lib/pocketop/wine/` 의 명령에 잇는다. 켜져 있다는 표시는 `var/lib/pocketop/wine-installed` 다.
 - 처음 까는 사람에게는 **설치 가이드**(`GuideActivity`, 차례는 `setup/Guide`)가 기기 확인, 권한, 우분투 1단계, DeX 끄기, 무선 디버깅, 데스크탑을 묶어 보인다. 스스로 하는 일은 없고 있는 것을 부른다. 누구에게 뜨는지와 알림을 묻는 때는 [ADR-0043](adr/0043-setup-guide-chains-existing-parts.md), 무선 디버깅과 데스크탑의 순서는 [ADR-0044](adr/0044-setup-guide-wireless-before-desktop.md).
 - 까는 동안의 진행은 상시 알림에 보인다 (`SessionNotice`).
 - 다시 설치는 옛 rootfs 를 옆으로 치우고 한다. 중간에 끊기면 다음에 `GuestInstall.recoverSwap` 이 되돌리거나 마무리한다.
@@ -188,7 +188,7 @@ Wine   설정 › 우분투의 스위치 ─▶ pocketop-wine-install (켜기) /
 | `guest/assets/linux/*` | `/usr/local/bin/pocketop-*`, `/usr/local/lib/pocketop/` | 켤 때마다 |
 | `guest/rootfs/**`, 빌드한 훅과 libpocketopgpu | 같은 경로 | APK 가 바뀐 뒤 처음 켤 때, 내용이 다른 것만 |
 
-앱이 이제 놓지 않는 파일은 `guest/assets/retired-files.list` 에 낸 적 있는 내용의 해시와 함께 적는다. 앱(`guest/RetiredFiles`)이 게스트 프로그램을 띄우기 전에 그 내용 그대로인 것만 지운다: 사람이 고친 것과 확장의 것은 남는다 ([ADR-0065](adr/0065-retired-guest-files-by-hash.md)). 파일을 빼거나 놓지 않게 바꿀 때 이 목록에 더한다.
+앱이 이제 놓지 않는 파일은 `guest/assets/retired-files.list` 에 낸 적 있는 내용의 해시와 함께 적는다. 앱(`guest/RetiredFiles`)이 게스트 프로그램을 띄우기 전에 그 내용 그대로인 것만 지운다: 사람이 고친 것과 확장이 기록에 가진 것은 남는다 ([ADR-0065](adr/0065-retired-guest-files-by-hash.md)). 파일을 빼거나 놓지 않게 바꿀 때 이 목록에 더한다.
 
 **지운 앱** (결정 104, `/usr/local/lib/pocketop/removed_apps.py`): 기본 데스크탑에 넣었는데 지금 없는 앱을 `/var/lib/pocketop/removed-apps` 에 적고, 그 이름을 `/etc/apt/preferences.d/pocketop-removed` 에 Pin-Priority -1 로 적는다.
 
@@ -202,28 +202,23 @@ Wine   설정 › 우분투의 스위치 ─▶ pocketop-wine-install (켜기) /
 
 **데스크탑** (`pocketop-desktop.sh`): KDE 환경을 맞추고 `startplasma-wayland` 를 띄운다. plasmashell 이나 클립보드 다리가 죽으면 `pocketop-plasmashell-keeper.sh` 가 다시 띄운다. KWin 이 죽으면 `pocketop-kwin.sh` 가 데스크탑째 끝낸다: 다시 띄울지는 앱의 `gui/DesktopOwner` 하나가 정한다 ([F-61](FINDINGS.md#f-61)). KWin 이 GPU 를 못 얻었을 때도 한 번 그렇게 한다 ([F-154](FINDINGS.md#f-154)). 시험은 `tools/rootfs/kwin-death-test.sh`. 새로 깐 데스크탑은 KDE 기본에 Breeze Dark, Firefox, Konsole 이다 (결정 60·93). 게스트에서 돌지 않는 것(Discover·snapd·파티션 관리자·bluedevil·태블릿 설정)은 넣지 않는다 (결정 104, 아래 '지운 앱').
 
-**예전 손질**: 맥 배치, 상단바, 패널 테마, ghostty 를 예전 데스크탑을 쓰던 홈에만 얹던 묶음이다. 0.5.5 에서 앱에서 뺐다 (#187, #191): 그런 홈도 이제 KDE 기본으로 뜨고, 같은 모양은 확장 `starter` 가 맡는다. 깔린 파일은 `retired-files.list` 가 치우고, `pocketop-desktop` 은 손질이 Plasma 갱신 폴더에 넣던 `pocketop-*.js` 만 치운다. 앱 0.5.0 까지 바탕에 깔던 터미널이 남긴 KDE 설정 속의 줄은 `pocketop-desktop` 이 켤 때 치운다 (`drop_desktop_term`, #188). 깐 쪽의 표시 `var/lib/pocketop/desktop-installed` 의 `look=` 은 이제 늘 `ubuntu` 다.
+**예전 손질**: 맥 배치, 상단바, 패널 테마, ghostty 를 예전 데스크탑을 쓰던 홈에만 얹던 묶음이다. 0.5.5 에서 앱에서 뺐다 (#187, #191): 그런 홈도 이제 KDE 기본으로 뜬다. 깔린 파일은 `retired-files.list` 가 치우고, `pocketop-desktop` 은 손질이 Plasma 갱신 폴더에 넣던 `pocketop-*.js` 만 치운다. 앱 0.5.0 까지 바탕에 깔던 터미널이 남긴 KDE 설정 속의 줄은 `pocketop-desktop` 이 켤 때 치운다 (`drop_desktop_term`, #188). 깐 쪽의 표시 `var/lib/pocketop/desktop-installed` 의 `look=` 은 이제 늘 `ubuntu` 다.
 
 **웹**: 게스트가 연 주소는 `pocketop-open` → `@pocketop-open` 소켓 → `web/GuestOpen` → `web/BrowserOpen` 을 거쳐 데스크탑 기본 브라우저의 새 탭이 된다 (`pocketop-browser` → `xdg-open`). 앱은 데스크탑 세션 밖에 있어서, 지킴이가 세션 안에서 남긴 `/run/pocketop/pocketop-session-env` 를 읽고 연다.
 
 **클립보드** (`clip/ClipboardHub`): 폰 클립보드를 가운데 두고 데스크탑과 스트림 PC 를 잇는다. 데스크탑 쪽은 게스트의 클립보드 다리(`pocketop-clip-bridge.py`)가 Pocketop 의 컴포지터와 KWin 사이를 잇고, 지킴이가 띄우고 되살린다 ([F-170](FINDINGS.md#f-170)). PC 의 글은 바뀜을 알려 주지 않아, 스트리밍을 떠날 때와 앱이 포커스를 다시 얻을 때 가져온다. 데스크탑의 암호 관리자가 비밀로 표시한 글은 표시째 폰까지 나른다. 클립보드의 글을 로그·파일·보고에 적는 길을 만들지 않는다.
 
-**위젯** (`widget/`, [규격](extension-spec.md) 3.6, [ADR-0045](adr/0045-widgets-engine-parts-and-layout.md)): 폰 화면 오른쪽 칸과 머리줄 끝의 값. 앱의 것과 확장의 것이 같은 선언(`Widget`)이다. 오른쪽 칸을 끄면(`PocketopSettings.SIDE_COLUMN`) 그 칸의 위젯은 엔진에 넘어가지 않고, 타일 격자가 화면 전체를 쓴다(`TileLayout`, 자리는 `HomeSlots.Area` 의 다른 열쇠). 마켓에 있는 동안에는 켜 두었어도 같은 길로 비켜 준다(`PhoneWidgets.wholeWidth`).
+**위젯** (`widget/`, [ADR-0045](adr/0045-widgets-engine-parts-and-layout.md), [ADR-0069](adr/0069-app-features-and-ubuntu-features.md)): 폰 화면 오른쪽 칸과 머리줄 끝의 값. 무엇을 어떤 차례로 보일지는 앱이 정해 둔 구성이다 (`BuiltinWidgets.SIDE`). 설정에서는 오른쪽 칸을 열고 닫기만 한다(`PocketopSettings.SIDE_COLUMN`). 닫으면 그 칸의 위젯은 엔진에 넘어가지 않고, 머리줄에 시계와 배터리가 나오며(`BuiltinWidgets.WITHOUT_SIDE`), 타일 격자가 화면 전체를 쓴다(`TileLayout`, 자리는 `HomeSlots.Area` 의 다른 열쇠).
 
 ```
-PocketopSettings.WIDGETS ─▶ WidgetLayout (켠 것과 차례) ─▶ PhoneWidgets ─▶ WidgetRows ─▶ 뷰 (TextView · UsageView · GraphView · BatteryView)
-                                                          ▲ 값
-앱에 든 원천 (WidgetSources: 시계 · 배터리 · 폰 사용량) ─▶ WidgetEngine ◀─ CommandRunner (게스트 명령) ─▶ GuestOutput
+BuiltinWidgets.shown(오른쪽 칸) ─▶ PhoneWidgets ─▶ WidgetRows ─▶ 뷰 (TextView · UsageView · BatteryView · 알림 줄)
+                                     ▲ 값
+앱에 든 원천 (WidgetSources: 시계 · 배터리 · 폰 사용량 · 알림) ─▶ WidgetEngine
 ```
 
-- 데스크탑 막대의 확장 위젯은 엔진을 하나 더 둔 `DesktopBarWidgets` 가 읽고 `WidgetChip` → `DesktopBarFeed` 로 나간다. 게스트 명령을 띄우는 법은 폰 화면과 같다 (`GuestWidgets`). 앱의 칩(연결·머신·사용량·카메라·마이크·시계)은 `ui/DesktopBar` 가 그리고, 켜고 끄기와 차례만 같은 배치에서 온다 (`BuiltinWidgets.BAR`).
-- 같은 막대 위젯을 바탕에 놓으면 바탕 위 카드가 된다 ([ADR-0062](adr/0062-widget-pack-and-desktop-cards.md)). `DesktopBarWidgets` 의 둘째 엔진이 읽고 `ui/DeskCard` → `pocketop-bar.json` 의 `desk` → `PocketopDesk.qml` 로 간다. 창이 바탕을 덮으면 `PocketopCover.qml` 이 `pocketop-bar-say desk covered` 로 알리고 엔진이 쉰다. 어디에 놓였는지는 `guest/DesktopBarWidget.where` 가 KDE 의 배치 파일에서 본다.
-- 앱에 든 원천(`WidgetSources`)은 폰 화면과 데스크탑의 엔진이 나눠 쓴다 (`widget/SharedSources`). 에이전트 패널 목록(위젯 0.5.4, 원천 `panes` 0.5.5)과 데스크탑 막대의 Claude 사용량 칩·마스코트(0.5.5)는 뺐다 (#187, `WidgetLayout.RETIRED`). Claude·Codex 사용량은 개인 확장의 칩이 보인다. 막대의 움직임은 값 파일의 `anim` 이 켜고 끄고, 박자는 위젯의 `PocketopMotion.qml` 이 정한다.
-- 위젯 묶음(`widgetLayout`)은 `extension/WidgetPresets` 가 확장을 깔거나 지운 뒤에 배치(`WidgetLayout.front`·`undo`)를 고치고 기록(`PocketopSettings.WIDGET_PRESETS`)을 남긴다. 다른 확장이 이어받으면 그 기록을 넘긴다 (`WidgetPresets.handOver`).
 - 언제 읽고 멈추는지는 `WidgetEngine` 하나가 정한다. 안드로이드 클래스를 쓰지 않아 단위 시험이 시계를 손으로 돌린다.
 - 폰 사용량은 폰 전체 CPU·GPU·표면 온도를 앱이 읽을 수 없어 셸 권한으로 읽는다 (`usage/UsageSampler`). 그 값을 쓰는 위젯이 보일 때만 돈다.
-- 확장이 선언한 위젯은 `extension/Declared` 가 읽어 쥔 목록에서 온다 (`DeclaredWidgets` 가 엔진의 꼴로 옮긴다). 깔린 확장의 타일·위젯처럼 앱이 그리는 것은 모두 이 목록에서 읽는다.
-- 켜고 끄고 차례를 바꾸는 화면은 설정 › 모양 › 위젯 배치다 (`WidgetPage`, 보일 것은 `WidgetPlaces`). 멈춘 위젯의 까닭과 다시 해 보기도 거기 있다.
+- 0.6.0 에서 확장의 위젯, 데스크탑 막대·바탕의 위젯, 위젯 배치 화면을 없앴다 (ADR-0069). 옛 폰에 남은 배치 설정은 읽지 않는다.
 
 **즐겨찾기 타일** (`favourite/`, [ADR-0058](adr/0058-favourite-tiles-written-on-the-phone.md)): 쓰는 사람이 홈의 빈칸에 만든 타일.
 
@@ -234,7 +229,7 @@ PocketopSettings.WIDGETS ─▶ WidgetLayout (켠 것과 차례) ─▶ PhoneWid
                             └ 앱 · 명령 ─▶ FavouriteRuns (도는 중, 안 된 까닭) ─▶ AndroidFavouritePort ─▶ 게스트 pocketop-favourite.py
 ```
 
-- 목록을 쓰는 자리는 `FavouriteDesk` 하나로 둔다. 다른 길(MCP, 확장, 디버그)을 더하지 않는다: 명령을 담은 값이다.
+- 목록을 쓰는 자리는 `FavouriteDesk` 하나로 둔다. 다른 길(MCP, 디버그)을 더하지 않는다: 명령을 담은 값이다.
 - `FavouriteRuns` 는 `PocketopApp` 이 쥔다. 폰 화면이 다시 세워져도 도는 중과 까닭이 남는다.
 - 시험은 `tools/rootfs/favourite-test.py` (가짜 KWin 으로).
 
@@ -248,67 +243,22 @@ PhoneScreenTiles.imaged (Tile.image) ─▶ TileGrid.Images = TileIconImages (�
 
 - 움직이는 GIF·WebP 는 받은 그대로(5MB 까지), 나머지는 타일의 두 배쯤으로 줄여 PNG·JPEG 로 다시 쓴다. 원본의 주소는 쥐지 않는다.
 - 움직임은 `AnimatedImageDrawable` 이 하고, 새 장은 `Drawable.Callback` 으로 격자에 온다. 격자·창이 안 보이거나 화면이 꺼지면 `TileGrid.awake` 가 멈춘다.
-- 파일과 짝을 바꾸는 일은 `TileIconFiles` 의 스레드 하나에서 차례로 한다. 지운 즐겨찾기와 확장(`Extensions.Port.removed`)의 그림은 지우고, 지금 안 보일 뿐인 타일의 그림은 자리처럼 남긴다. 폰 화면을 세울 때 짝 없는 파일과 파일 없는 짝을 치운다: 옛 백업을 복원한 뒤도 여기서 맞춰진다.
+- 파일과 짝을 바꾸는 일은 `TileIconFiles` 의 스레드 하나에서 차례로 한다. 지운 즐겨찾기의 그림은 지우고, 지금 안 보일 뿐인 타일의 그림은 자리처럼 남긴다. 폰 화면을 세울 때 짝 없는 파일과 파일 없는 짝을 치운다: 옛 백업을 복원한 뒤도 여기서 맞춰진다.
 - 백업에는 그림 폴더(`BackupEntries.APP_KEEP`)와 짝(설정)이 같이 든다. 설정 파일로는 옮기지 않는다 (`SettingsFile.DEVICE_ONLY`).
 
-**확장 엔진** (`/usr/local/lib/pocketop/ext_engine.py`, [규격](extension-spec.md) 5장, [ADR-0036](adr/0036-extension-engine-records-and-apt.md)): 확장을 깔고 지우는 일 가운데 우분투 안에서 하는 것. 하기 전에 기록부터 써서(`~/.local/state/pocketop/engine/`) 어디서 끊겨도 `recover` 가 되돌리거나 끝낸다. 업데이트와 여럿을 한 번에 까는 일은 `commit.json` 을 쓰는 순간이 경계다: 그 전이면 모두 하기 전으로, 뒤면 끝까지 ([ADR-0046](adr/0046-extension-update-commit-and-services.md)). 누구 것인지 확실하지 않은 파일(패키지의 파일, 설치 뒤 바뀐 파일, 링크 너머)은 지우지 않고 답에 알린다. 답은 JSON 한 줄이고 사람에게 보일 글은 없다. 시험은 `tools/rootfs/ext-engine-test.sh` (버리는 우분투 컨테이너에서 진짜 apt 로).
+**알림 목록** (`notify/SideAlerts`, #195): 우분투의 프로그램이 보낸 알림은 메모리의 목록 하나로 가고, 폰 화면 오른쪽 칸의 앱 위젯 `pocketop/alerts` 가 그린다(`PhoneWidgets.alerts`). 남이 쓴 글이라 파일과 로그에 남기지 않는다 (ADR-0063 결정 3). 폰의 알림창에 띄우는 일은 알림의 입구가 한다 (결정 111).
 
-**확장 설치와 업데이트** (`extension/`, [ADR-0041](adr/0041-extension-model-one-consent-gate.md)): 묶음을 검사하고, 함께 깔 것을 고르고, 사람에게 묻고, 허용받은 것만 엔진에 넘긴다.
-
-```
-목록의 항목 ─▶ CatalogOffers ─▶ Offer: BundleArchive·Bundle (files/ext-install 에 풀기, 해시를 목록과 견주기 = 출처) ─▶ ManifestReader (JSON·스키마·규칙) ─▶ Fit
-      ─▶ Dependencies (함께 깔거나 올릴 것마다 위를 다시) ─▶ 엔진 check
-      ─▶ Consent ─▶ Notices: 폰 모달과 잠금 확인 ─▶ 허용
-      ─▶ Services.hold ─▶ 엔진 install --digest ─▶ 놓기 ─▶ EngineText (결과의 글)
-```
-
-- 순서는 `Extensions` 가, 폰의 것(게스트의 파이썬, 능력표)은 `AndroidExtensionPort` 가 맡는다. 엔진의 `install` 을 부르는 자리는 `Extensions.allowed` 하나다. 공식 목록이 깔린 옛 확장을 잇는다고 적었으면(`replaces`) 거기서 `--adopt` 로 엔진에 넘기고, 끝나면 위젯 묶음·폰의 장부를 옮긴다 (`Extensions.adoptable`·`took`, [ADR-0067](adr/0067-one-starter-and-taking-over.md)). 마켓은 옛것의 줄에 '업데이트' 로 보인다 (`Market.replaced`). 다른 화면과 명령은 `Extensions.install` 을 부르고, 허용을 건너뛰는 길을 더하지 않는다. 묻지 않는 것은 권한이 늘지 않은 공식 업데이트뿐이다 (`Extensions.mustAsk`). 고장난 확장의 다시 설치는 같은 판으로의 업데이트다.
-- 마켓(#38): 확장마다의 상태와 할 수 있는 일은 `Market` 이 목록(`Catalog.View`)과 깔린 것의 기록(`Records`)을 견주어 정한다. 시킨 일은 `MarketDesk` 가 프로세스에 하나로 쥐니 화면이 닫혀도 이어진다. 폰 화면의 `MarketPage` 는 그것을 그리기만 한다. 까는 때에는 고른 항목을 지금 목록에서 id 와 해시로 다시 찾는다: 그새 내려간 확장을 깔지 않게. 설치 가이드의 추천 단계(`setup/ExtensionPicks`)와 개발자 옵션의 주소 추가(`RepositoryLook` → `Catalog.add`)도 같은 `MarketDesk` 에 시킨다 ([ADR-0053](adr/0053-market-compares-desk-orders.md)).
-- 깔린 확장은 엔진의 기록을 바로 읽어 안다 (`Records`). 쓰는 것은 엔진뿐이다. 제거는 `planRemoval` 로 물을 것을 받아 묻고 `remove` 를 부른다.
-- 우분투가 바뀐 뒤 다시 까는 것은 `Extensions.again` 이다 ([ADR-0052](adr/0052-extensions-return-after-ubuntu-changes.md)). 무엇이 깔려 있었는지는 폰의 장부(`PhoneRecords`, `files/extensions/`)가 안다. 부르는 자리는 `PocketopApp.extensionsAgain` 하나이고, 앱이 뜰 때·화면이 보일 때·우분투 설치가 끝났을 때 온다.
-- MCP 로 온 청은 `mcp/ExtensionCommands` → `AgentExtensions` → `Extensions` 다. `Extensions.ByAgent` 가 붙고, 물을지와 묻는 일은 `Extensions` 안에서 한다 ([ADR-0055](adr/0055-agent-extension-requests.md)). 우분투의 폴더에 만든 확장(`extension_make`)은 `guest/GuestTar.folder` 로 한 번 읽어 뜬 사본이 그 길을 간다 ([ADR-0064](adr/0064-extensions-made-in-ubuntu.md)).
-- 확장이 쓴 글을 화면에 낼 때는 `UntrustedText` 를 거친다.
-- 앱의 파일의 자리는 `guest/GuestScripts` 의 표에 적는다. 확장이 그 경로를 선언하지 못하게 하는 목록(`guest-files.list`)이 거기서 나온다. 표 밖에서 게스트에 파일을 쓰면 그 파일은 지켜지지 않는다.
-- 파일에서 까는 길은 마켓의 '파일에서 깔기'(개발자 옵션, `MarketDesk.installFile` → `PickedFile`)와 debug 종류의 디버그 명령 `ext` 다 ([DEBUGGING](DEBUGGING.md#앱-디버그-인텐트)). 타일과 위젯을 붙이는 일은 #40·#42 가 잇는다.
-
-**확장의 부탁** (`extension/Asks`, [ADR-0048](adr/0048-extension-asks-caller-from-process.md)): `pocketop-ext` ─ `/run/pocketop/ext.sock` ─ `AskSocket` ─ `Asks` ─ `Notices`. 누가 불렀는지는 `GuestCaller` 가 프로세스의 조상에서 찾고, 잦기는 `AskLimit` 이 센다.
-
-**알림 목록** (`extension/SideAlerts`, #195, 규격 4.3): 확장의 `notify` 는 메모리의 목록 하나로 가고, 폰 화면 오른쪽 칸의 앱 위젯 `pocketop/alerts` 가 그린다(`PhoneWidgets.alerts`). 폰의 알림창(`ExtensionAlerts`)에 띄울지와 지울지도 이 목록이 정한다: 에이전트의 알림만, 폰 화면이 안 보일 때만(`PocketopActivity` 의 onStart·onStop). 앱의 옛 herdr 길(`Session.herdrNotification`)도 여기로 온다. 줄을 누르면 `ExtensionRun.open` 을 엔진의 `run <id> open` 으로 돌린다.
-
-**확장의 저절로 도는 프로그램** (`extension/Services`, 규격 3.9, [ADR-0046](adr/0046-extension-update-commit-and-services.md)): 게스트에 systemd 가 없어 앱이 띄우고 지켜보고 내린다.
-
-- `settle()` 이 기록에서 떠 있어야 할 것을 다시 정하고, 떠 있는 것을 거기에 맞춘다. 무슨 일이 있었는지는 묻지 않는다. 상태는 서비스 스레드(`pocketop-ext-services`) 하나만 만진다.
-- 부르는 곳: 앱이 뜰 때 끊긴 일을 정리한 뒤(`PocketopService` → `on`), 종료 타일(`off`), 데스크탑이 뜨고 내려갈 때(`GuiClient` → `desktop`), 확장을 깔고 올리고 지울 때(`hold`), 우분투를 갈아 끼우거나 백업하거나 데스크탑을 지울 때(`holdAll`), 우분투의 프로그램을 모두 끝낼 때(`GuestInstall.stopGuest` → `ubuntuOff`. 이때만 startup 이 다시 돈다).
-- 앱이 뜰 때 끊긴 일은 우분투 일, 확장 일의 차례로 잇는다 (`PocketopService`). 우분투 일이 이어졌으면 확장 일은 그것이 끝난 뒤에 한다 (`GuestInstall.Programs.workDone`).
-- 켤 때(`on`) 데스크탑이 이미 떠 있는지는 직접 물어본다. 메인 프로세스만 다시 뜨면 화면이 붙기 전에는 `GuiClient` 가 말해 주지 않는다 ([F-150](FINDINGS.md#f-150)).
-- 우분투의 파일을 통째로 다루는 일을 새로 만들면 `holdAll` 로 감싼다. 서비스는 화면이 없어도 돌아서 `GuestUsers` 로는 내려가지 않는다.
-- 띄우는 것은 엔진의 `run` 이고(`AndroidServicesPort`), 내릴 프로세스는 환경의 `POCKETOP_RUN` 으로 찾는다(`MarkedProcesses`).
-
-**폰 화면의 색과 배경** (`ui/PocketopColors`, `extension/WallpaperTurns`): 테마는 0.5.6 에 뺐다 (엔진의 `theme-*`, 설정 › 모양 › 테마).
+**폰 화면의 색과 배경** (`ui/PocketopColors`, `PhoneWallpaper`): 테마는 0.5.6 에 뺐다 (엔진의 `theme-*`, 설정 › 모양 › 테마).
 - 화면의 색은 `ui/PocketopColors` 에서 꺼낸다. 읽히지 않는 색을 고치는 것도 여기다. 새 화면에 `Palette` 의 색을 바로 쓰면 설정의 배경색을 따르지 않는다.
-- 데스크탑이 뜨면 `GuiClient` 가 `Extensions.desktopUp` 을 부른다: 엔진의 `desktop-up` 이 처음 뜰 때까지 미룬 배경화면을 건다.
-- 확장의 `image` 항목에서 고른 모니터 배경은 `ExtensionSettings` 가 엔진의 `wallpaper` 로 건다. 걸린 것은 엔진의 장부 `wallpapers.json` 에 있고, 앱은 값과 견주어 다르면 다시 청한다 ([ADR-0060](adr/0060-extension-desktop-wallpaper-by-engine.md)).
-- 설정 › 모양의 배경 사진도 `ExtensionSettings` 를 지난다 (`ExtensionSetting.app`, 이름 `_app`). 폰 화면의 차례(`WallpaperTurns`)와 엔진의 장부에 확장과 나란히 들고, 사진과 값의 원본은 폰의 `files/background/` 에 있다. 우분투에는 모니터에 걸 사본만 간다.
-- 확장의 자산은 `Assets` 가 허용받은 뒤 `Fetch` 로 앱의 임시 폴더에 받고, 엔진이 `--assets` 로 넘겨받아 놓는다 ([ADR-0059](adr/0059-extension-assets-after-consent.md)).
+- 설정 › 모양의 배경 사진은 `PhoneWallpaper` 가 줄이고 흐려 앱의 폴더에 두고 `PocketopSettings.PHONE_WALLPAPER` 에 이름을 적는다. 모니터 바탕은 KDE 의 바탕화면 설정에서 한다 (결정 114).
 
-**확장의 타일과 설정** (`extension/Actions`·`ExtensionSettings`, 규격 3.5·3.8, [ADR-0050](adr/0050-extension-actions-and-settings.md)): 사람이 누르거나 값을 바꾸면 도는 것.
-- 누름은 `ExtensionRun` 하나로 온다. 홈 타일과 위젯은 `ExtensionPresses`, 설정 줄은 `ExtensionSettingPresses` 가 `Actions` 에 넘긴다.
-- 설정값은 화면도 `pocketop-ext get·set` 도 `ExtensionSettings` 를 지난다. 줄은 `SettingsExtensions` 가 만들어 설정 화면과 마켓의 확장 화면에 같이 쓴다.
-- 미룬 `apply` 는 `Services` 가 프로그램을 띄우기 바로 앞에서 부르는 `ExtensionSettings.settled` 가 돌린다.
+**없앤 것: 마켓과 확장** ([ADR-0069](adr/0069-app-features-and-ubuntu-features.md), 0.6.0): 마켓, 확장 엔진(`ext_engine.py`, `pocketop-ext`), 공식 확장, 확장 목록과 그 서명, 확장의 타일·위젯·설정·알림·저절로 도는 프로그램을 없앴다. 꾸미기와 특정 앱은 우분투에서 사람이 한다.
+- 옛 폰: 앱이 놓았던 엔진 파일은 `retired-files.list` 가 해시로 치운다 (사람이 고친 것은 남김). 확장이 깐 파일·패키지·자료(`/opt/pocketop/ext`, `/opt/pocketop/bin` 의 감싸개, 엔진 기록)는 건드리지 않고, `RetiredFiles` 는 엔진 기록에 든 경로를 계속 남긴다. 앱의 `files/extensions`·`catalog`·`ext-install` 은 `settings/RetiredAppFiles` 가 앱이 뜰 때 치운다. `files/background`(옛 배경 사진의 원본 사본)는 남긴다.
+- 옛 규격과 결정은 [확장 규격](extension-spec.md)과 ADR-0036~0067 에 기록으로 남는다.
 
-**확장 목록** (`catalog/`, [규격](extension-spec.md) 2장, [ADR-0042](adr/0042-extension-index-signed-branch.md)): 마켓이 보일 공식·커뮤니티 목록을 받아 확인하고, 항목의 저장소를 받는 길을 준다. 게스트에는 아무것도 하지 않는다.
+## 앱에서 뺀 것
 
-```
-main 의 extensions/index.json ─▶ CI (ext-index.yml): manifest 끼우기·서명 ─▶ ext-index 브랜치 ─▶ Catalog ─▶ 캐시 files/catalog/lists
-고른 항목 ─▶ Catalog.archive: 고정한 커밋의 tarball ─▶ extension/Offer (풀기와 해시는 설치 쪽이 한다)
-```
+아래는 예전에 앱에 들어 있다가 뺀 것이다. 새 코드가 여기에 기대지 않게 한다.
 
-- 확인되지 않은 공식 목록은 쓰지 않는다. 마지막으로 확인된 것을 계속 쓰고 까닭을 `Catalog.View.problem` 에 남긴다.
-- `extension` 이 여기를 부르고, 여기는 `extension` 을 모른다.
-
-## 확장으로 나갈 것
-
-아래는 지금 앱에 들어 있지만 확장이 된다 (기획서 7·8장). 새 코드가 여기에 기대지 않게 한다.
-
-- 데스크탑 손질: 0.5.5 에 앱에서 모두 뺐다 (#187). 맥 배치·패널 테마·막대 위젯은 `extensions/starter` 의 것이고, 앱은 막대에 보일 값(`ui/DesktopBar`, `DesktopBarFeed`)만 쓴다. 깔린 게스트 파일은 `retired-files.list` 가 치운다
-- 터미널 머신과 herdr: 0.5.5 에 앱에서 모두 뺐다 (#187). 앱의 머신 붙기(`connect/`, `herdr/`, `pocketop-herdr*`, `pocketop-machine-probe`, herdr 안내글)와 막대의 연결·머신 칩이 없다. 깔린 게스트 파일은 `retired-files.list` 가 치운다. 서버 연결과 그 칩은 공식 확장 `ssh` 였다가 #216 에서 개인 확장으로 옮겼다
+- 데스크탑 손질: 0.5.5 에 앱에서 모두 뺐다 (#187). 맥 배치·패널 테마·막대 위젯은 공식 확장 `starter` 로 갔다가 0.6.0 에 확장과 함께 저장소를 떠났다 (ADR-0069). 깔린 게스트 파일은 `retired-files.list` 가 치운다
+- 터미널 머신과 herdr: 0.5.5 에 앱에서 모두 뺐다 (#187). 앱의 머신 붙기(`connect/`, `herdr/`, `pocketop-herdr*`, `pocketop-machine-probe`, herdr 안내글)와 막대의 연결·머신 칩이 없다. 깔린 게스트 파일은 `retired-files.list` 가 치운다. 서버 연결과 그 칩은 공식 확장 `ssh` 였다가 #216 에서 저장소를 떠났다

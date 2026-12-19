@@ -67,24 +67,21 @@ The wait exists to protect people from scammers who rush them. If someone is tel
 
 ## What it does
 
-- **Desktop on the monitor.** Ubuntu runs inside the app, without root and without proot, with GPU acceleration on Adreno phones. `apt` works, and the official Starter extension installs Chrome as the default browser.
+- **Desktop on the monitor.** Ubuntu runs inside the app, without root and without proot, with GPU acceleration on Adreno phones. `apt` works, and turning on Wine in Settings › Ubuntu runs Windows programs too.
 - **The phone is the control pocketop.** Tiles, a phone terminal, camera, microphone and sound controls, and the place where you allow or refuse risky actions. One key sends the keyboard and mouse to the monitor or to the phone.
 - **High refresh rate.** Some phones lock external monitors to 60 Hz. Pocketop can get 120 Hz or more on the ones where a way is known.
 - **Game streaming** from a Windows PC running Apollo (Moonlight compatible).
-- **MCP server in the app**, so an assistant in the Ubuntu guest can change settings, read logs, and make tiles and widgets for your home screen. Risky actions need your approval on the phone.
-- **Extensions and a market.** See below.
+- **MCP server in the app**, so an assistant in the Ubuntu guest can change settings, read logs. Risky actions need your approval on the phone.
 
-<!-- Photos 2 to 5: the desktop with a few windows, the market, an approval dialog, the phone terminal -->
+<!-- Photos 2 to 4: the desktop with a few windows, an approval dialog, the phone terminal -->
 
 What comes next is in the [product requirements](docs/PRD.md) (Korean).
 
-## Extensions
+## Programs and looks
 
-Open **Market** on the home screen to install, update and remove extensions. The Official tab has a starter pack (the desktop exactly as the developer uses it: server connections, a terminal, a Mac-style starter with a dark theme, top bar chips, a launcher and a widget pack), game streaming, LibreOffice, and an unofficial extension that runs KakaoTalk for Windows on Wine. You can also install just one part of the starter pack. Some of them need Pocketop 0.5.0 or later. Before anything is installed you see what it can do and are asked to allow it.
+Pocketop takes care of the desktop, Wine, notifications and the phone screen. Programs such as a browser, and how the desktop looks, are up to you in Ubuntu, with `apt` and the KDE settings.
 
-An extension has the same access as the app, and the app can't hold it back. For the official list, a person has read the exact version you get. Extensions marked as not reviewed come straight from their authors; install those only if you trust the author.
-
-You can [make your own](extensions/README.md) with a manifest and a few scripts, no Android code.
+The market and extensions were removed in 0.6.0. Programs and settings that an installed extension put in Ubuntu stay there, and the app doesn't remove them. The app only cleans up the extension engine files it put there itself, and only those nobody changed.
 
 ## Updates
 
@@ -103,10 +100,9 @@ For ssh or game streaming, the phone and your computer have to reach each other.
 Pocketop sends no usage statistics. Automatic crash reports are off, and are sent only if you agree.
 
 - **Automatic crash reports:** if you turn them on, Pocketop sends the maintainer's server (through Cloudflare) where in the code the app crashed, details of the app and the device, and the app log from just before. Addresses and names are hidden on the phone before anything is sent. Reports are deleted after 30 days, and you can delete yours from the app before that. Turn this on or off any time in **Settings › Updates and about › Automatic crash reports**.
-- **What it connects to by itself:** GitHub, for updates, the extension list and parts of the desktop, and the package servers of Ubuntu. They see your IP address, as with any download.
+- **What it connects to by itself:** GitHub, for updates and parts of the desktop, and the package servers of Ubuntu. They see your IP address, as with any download.
 - **Camera and microphone** turn on only while a program in Ubuntu uses them, and go only to that program.
-- **Claude usage chip:** if you install the "Top bar chips" extension and place that chip, Pocketop uses the Claude Code login in your Ubuntu to ask Anthropic how much of your limit is left. Without the chip it does not.
-- **Extensions and programs you install in Ubuntu** follow their own rules.
+- **Programs you install in Ubuntu** follow their own rules.
 
 ## Report a problem
 
@@ -147,7 +143,6 @@ Third-party code in this repository. Every file and asset, with versions and ope
 | `android/moonlight/` | Artemis and moonlight-common-c, with enet, nanors, OpenSSL 3.5 (built from source) and opus | GPL-3.0; MIT, MIT, Apache-2.0, BSD. See [UPSTREAM.md](android/moonlight/UPSTREAM.md) |
 | `android/third_party/ghostty-vt/` | [Ghostty](https://github.com/ghostty-org/ghostty) libghostty-vt | MIT. See [UPSTREAM.md](android/third_party/ghostty-vt/UPSTREAM.md) |
 | `android/app/src/main/cpp/pocketopvt.cpp` (snapshot format and key mapping) | [expo-libghostty](https://github.com/arcboxlabs/expo-libghostty) | MIT |
-| `guest/rootfs/usr/share/plasma/desktoptheme/pocketop/`, `extensions/starter/theme/` | KDE Breeze, modified | LGPL-2.0-or-later (`LICENSE` in each folder) |
 | `android/app/src/main/assets/fonts/` | OpenMono Nerd, D2Coding, Pretendard, Noto Sans Symbols | OFL-1.1, icons in OpenMono Nerd under several licenses (`OFL-*` and `LICENSE-*` files in the folder) |
 
 The app also packs OkHttp, Okio, Kotlin, AndroidX Annotation (Apache-2.0), Bouncy Castle (MIT-style) and JCodec (BSD-2-Clause).

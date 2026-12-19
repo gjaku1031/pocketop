@@ -45,7 +45,7 @@ drop_desktop_term() {
   local c=~/.config rest k
   rm -f $c/pocketop/desktop-term-off
   ! grep -qs '^pocketop-desktop-termEnabled=' $c/kwinrc || kwriteconfig6 --file kwinrc --group Plugins --key pocketop-desktop-termEnabled --delete
-  # 단축키 PocketopDesktopTerm 은 터미널 확장도 같은 이름으로 쓴다: 우리 설명이 붙은 줄만
+  # 단축키 PocketopDesktopTerm 은 옛 터미널 확장도 같은 이름으로 썼다: 우리 설명이 붙은 줄만
   ! grep -qs '^PocketopDesktopTerm.*바탕 터미널' $c/kglobalshortcutsrc || sed -i --follow-symlinks '/^PocketopDesktopTerm\(Front\)\{0,1\}=.*바탕 터미널/d' $c/kglobalshortcutsrc
   grep -qs 'pocketop-desktop-term' $c/kwinrulesrc || return 0
   sed -i --follow-symlinks '/^\[pocketop-desktop-term\]$/,/^\[/{/^\[pocketop-desktop-term\]$/d;/^\[/!d}' $c/kwinrulesrc
@@ -83,7 +83,7 @@ printf '[Desktop Entry]\nType=Application\nName=Pocketop plasmashell keeper\nExe
 # 세션 D-Bus 주소를 $XDG_RUNTIME_DIR/pocketop-session-bus 에 남긴다: 앱이 세션 밖에서 부르는 pocketop-toggle 이 이것으로 KWin 에 닿는다 (#355).
 # dbus-run-session 이 만든 주소라 그 안에서만 알 수 있다. 세션의 환경 전체(pocketop-session-env)는 지킴이가 세션 안에서 남긴다 (#25): 앞 세션의 것을 치워 둔다
 rm -f "$XDG_RUNTIME_DIR/pocketop-session-env"
-# KDE 에서 로그아웃하면 떠 있던 프로그램을 적어 두었다가 다음에 연다 (메뉴에 숨긴 항목은 빼고). 확장의 터미널은 뺀다:
+# KDE 에서 로그아웃하면 떠 있던 프로그램을 적어 두었다가 다음에 연다 (메뉴에 숨긴 항목은 빼고). 옛 터미널 확장의 항목은 뺀다:
 # 데스크탑을 켤 때 저절로 뜨지 않는다 (pocketop #151)
 sed -i '/^appId=pocketop-terminal\.desktop$/d' ~/.local/state/plasmasessionrestorestaterc 2>/dev/null
 # SIGTERM 막힘 풀기 (F-61): 앱이 띄운 프로세스는 SIGTERM 이 막힌 채 뜨고 자식도 물려받는다. 그대로 두면 pocketop-kwin 의 kill 과 앱의 끄기가
