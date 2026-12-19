@@ -159,7 +159,7 @@ static int wait_until(unsigned run, int64_t until_ns) {
 
 static void *record_main(void *arg) {
     const unsigned run = (unsigned)(uintptr_t)arg;
-    pthread_setname_np(pthread_self(), "pocketop-pace-raw");
+    pthread_setname_np(pthread_self(), "pace-raw"); /* 리눅스 스레드 이름은 15바이트까지, 넘으면 붙지 않는다 */
     pthread_mutex_lock(&g_lock);
     /* g_start_ns 는 시작 때 "기다림이 끝나는 시각"으로 적어 둔다 */
     if (wait_until(run, g_start_ns)) {

@@ -58,12 +58,13 @@ D2Coding 과 Pretendard 는 글꼴 이름을 예약해 두었다(Reserved Font N
 
 | 경로 | 출처 | 라이선스 | 판정 |
 |---|---|---|---|
-| `android/app/src/main/cpp/waylandcomp/` | DroidDeck. 117개 가운데 107개는 상류 판과 바이트가 같고 8개를 고쳤다. `src/gpuload_busy.h`·`gpuload_ring.h` 는 상류의 `tools/gpuload/src/` 것 | GPL-3.0. `protocols/` 와 `generated/` 는 파일 머리의 MIT 계열 | 그대로 |
+| `android/app/src/main/cpp/waylandcomp/` | DroidDeck. 바탕은 `2ce1563b5` (2026-11-26) 즈음의 main 이다 (그때 적어 두지 않아, 고치지 않은 파일과 바이트가 같은 상류 commit 으로 거꾸로 찾았다). 그 뒤 상류 고침 다섯을 손으로 옮겼다: `0f28cf1ab` (#2422, 프로토콜 오류 로그), `40d0e756c` (#4291, 지우기 생략), `b596b83bd` (#3378, 큐 우선순위), `ef7b956a6` (#3808, KGSL 우선순위), `ff3b746e6` (#3810, 쉬는 레이어 버퍼 놓기). 117개 가운데 10개는 "Pocketop 이 고친 파일" 이고, `src/vk_loader.c` 는 상류 `ef7b956a6` 과 바이트가 같다. `src/gpuload_busy.h`·`gpuload_ring.h` 는 상류의 `tools/gpuload/src/` 것. 옮긴 고침의 시험은 상류 `tools/tests/` 에서 옮겨 `android/app/src/test/native/waylandcomp/` 에 두었다 | GPL-3.0. `protocols/` 와 `generated/` 는 파일 머리의 MIT 계열 | 그대로 |
 | `android/app/src/main/java/com/droiddeck/` | DroidDeck, 고침 | GPL-3.0 | 그대로 |
 | `.../pocketop/childlimit/ChildProcessLimit.java` | DroidDeck `31c9fed1c` 의 `core/PhantomProcessLimit.kt` 에서 명령과 판정을 Java 로 옮김 | GPL-3.0 | 그대로 |
+| `.../pocketop/guest/GuestNames.java`, `GuestNameServer.java`, `GuestNameProtocol.java` | DroidDeck `4e33cc20e` 의 `runtime/GuestNameService.kt` (이름 찾기 소켓과 nscd 답)를 Java 로 옮기고 고침 (물음마다 기한, 스스로 다시 열기). `GuestNameLookups.java` 는 Pocketop 의 것 | GPL-3.0 | 그대로 |
 | `android/app/src/main/cpp/shaders/` | DroidDeck 을 거쳐 온 셰이더 15개 (상류 `d40c962b3` 과 같음). 원본과 처음 지은이는 아래 [셰이더](#셰이더) | GPL-3.0. 안에 MIT (AMD, NVIDIA, Winlator, SweetFX)와 BSD-3-Clause (Qualcomm) | 그대로 |
 | `android/app/src/main/cpp/shaders/THIRD_PARTY_NOTICES.txt` | DroidDeck `e3ba2bc68` 의 것 그대로. 이 판부터 AMD CAS 고지가 있다. 글에 나오는 `cas_ffx.frag`·`nis3.frag`·`nis_luma.frag` 는 우리에게 없다 | — | 그대로 |
-| `android/app/src/main/cpp/adrenotools/` | libadrenotools 와 linkernsbypass, DroidDeck 을 거쳐 옴 (53개 모두 상류와 같음) | BSD-2-Clause. `src/hook/kgsl.h` 는 GPL-2.0 WITH Linux-syscall-note, `tools/qtimapper-shim/ext/` 는 BSD-3-Clause·Apache-2.0 (앱에 빌드하지 않음) | 그대로 |
+| `android/app/src/main/cpp/adrenotools/` | libadrenotools 와 linkernsbypass, DroidDeck 을 거쳐 옴. 54개 가운데 53개는 DroidDeck `ef7b956a6` (#3808, 컴포지터의 KGSL 우선순위 훅 `src/hook/kgsl_priority_hook.c` 를 더함)과 바이트가 같다. `lib/linkernsbypass/android_linker_ns.cpp` 는 그보다 앞의 판이다 (상류 `bef26eb39` 의 안드로이드 9 고침을 받지 않았다) | BSD-2-Clause. DroidDeck 이 더한 KGSL 우선순위 훅과 그 고침은 머리에 라이선스가 없어 DroidDeck 저장소의 GPL-3.0 으로 본다. `src/hook/kgsl.h` 는 GPL-2.0 WITH Linux-syscall-note, `tools/qtimapper-shim/ext/` 는 BSD-3-Clause·Apache-2.0 (앱에 빌드하지 않음) | 그대로 |
 | `android/app/src/main/jniLibs/arm64-v8a/libwayland-server.so`, `.../waylandcomp/prebuilt/` | Wayland **1.26.0**. The412Banner/Bannerlator `eb452874` 가 Termux 의 clang 21 로 API 30 용으로 지은 파일과 바이트가 같다. DroidDeck 을 거쳐 옴 | MIT (`licenses/wayland.txt`) | 그대로 |
 | `android/app/src/main/jniLibs/arm64-v8a/libffi.so` | libffi, 3.4.7 로 보인다. Bannerlator `88e2626e` 가 넣은 파일과 바이트가 같다. DroidDeck 을 거쳐 옴 | MIT (`licenses/libffi.txt`) | **확인 필요** (판) |
 | `android/app/src/main/assets/graphics_driver/turnip25.1.0/` | Mesa Turnip, K11MCH1/AdrenoToolsDrivers 의 릴리스 `v25.0.0_r8` (zip 안의 파일과 sha256 이 같다). 릴리스 글에 바탕이 Mesa `365cd04375baeb8c607c1a49e85e9a364e193a08` 이고 더한 패치가 없다고 적혀 있다. 빌드 옵션은 적혀 있지 않다. 폴더 이름의 25.1.0 은 상류의 틀린 이름이다. DroidDeck 을 거쳐 옴 | MIT (`licenses/mesa-MIT.txt`) | 그대로 |
@@ -105,7 +106,7 @@ Bannerlator 는 [The412Banner/Bannerlator](https://github.com/The412Banner/Banne
 
 | 경로 | 출처 | 라이선스 | 판정 |
 |---|---|---|---|
-| 훅 `libddnatv-hook.so` (`tools/hook-build/`) | 빌드할 때 DroidDeck `c0abf31a` 의 `tools/nativeguest` 를 받아 `patches/` 와 `pocketop/*.c` 를 얹는다 | Apache-2.0 | 그대로 |
+| 훅 `libddnatv-hook.so` (`tools/hook-build/`) | 빌드할 때 DroidDeck `ff0338b5` (12-19 의 main) 의 `tools/nativeguest` 와 `tools/linuxfs/preload/guest_dns.h` 를 받아 `patches/` 와 `pocketop/*.c` 를 얹는다. `guest_dns.h` 는 `patches/pocketop-names.patch` 가 고친다 (기다리는 기한). `pocketop/rawsys.c` 는 [Cortex](https://github.com/ssfuisu/cortex) 1.30.8 (`6e9d740a`) 의 `app/src/main/cpp/hook/bun_syscalls.c` 를 옮겨 고친 것이다 (다른 곳은 그 파일 머리에). DroidDeck 의 훅이 Cortex 의 훅에서 갈라져 나왔다 | `tools/nativeguest` 와 Cortex 는 Apache-2.0. `guest_dns.h` 는 저장소 전체의 GPL-3.0 이라 지은 라이브러리는 통째로 GPL-3.0 으로 본다 | 그대로 |
 | `guest/libpocketopgpu/drm.c` | DroidDeck `tools/linuxfs/preload/drm.c` (바이트 같음). `pocketopgpu.c` 는 우리 것 | GPL-3.0 | 그대로 |
 | `guest/rootfs/etc/droiddeck/` | DroidDeck `tools/ubuntu/proc/` (8개 모두 같음) | GPL-3.0 | 그대로 |
 | `guest/rootfs/usr/local/bin/sudo`, `pkexec` | DroidDeck `tools/ubuntu/overlay-runtime/`, 고침 | GPL-3.0 | 그대로 |

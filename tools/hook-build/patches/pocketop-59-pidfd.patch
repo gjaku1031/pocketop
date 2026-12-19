@@ -2,9 +2,15 @@ Pocketop: 상류에 없는 Pocketop 의 고침 (#59). 옛 커널에서 ghostty �
 코드와 까닭은 tools/hook-build/pocketop/pidfd.c 에 있고 build-hook.sh 가 hook/pocketop/pidfd.c 로 넣는다. 이 패치는 넣는 줄만 단다.
 시험은 test/pidfd-test.sh.
 
+diff --git a/tools/nativeguest/ddnatv-hook.c b/tools/nativeguest/ddnatv-hook.c
+index 765504319..0618b19ff 100644
 --- a/tools/nativeguest/ddnatv-hook.c
 +++ b/tools/nativeguest/ddnatv-hook.c
-@@ -85,3 +85,4 @@
- #include "hook/sysv_shm.c"
- #include "hook/posix_shm.c"
+@@ -89,6 +89,7 @@ _Static_assert(GOSYS_BLOB_SIZE <= 9216, "Pocketop: larger than upstream's, some
+ #include "hook/privileged.c"
+ #include "hook/env.c"
+ #include "hook/loader_patch.c"
 +#include "hook/pocketop/pidfd.c" // Pocketop: 옛 커널에서 ghostty 의 pidfd 호출을 대신 답한다 (#59)
+ #include "hook/exec_probe.c"
+ #include "hook/static_programs.c"
+ #include "hook/pocketop/gettext.c" // Pocketop: gettext 가 번역을 게스트에서 찾게

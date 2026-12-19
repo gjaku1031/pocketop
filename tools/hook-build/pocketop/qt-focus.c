@@ -1,4 +1,4 @@
-// Pocketop: 상류에 없는 우리의 고침 (pocketop#147, F-159). Qt 프로그램이 제 창의 포커스를 놓쳐 한글만 안 쳐지는 것을 막는다.
+// Pocketop: 상류에 없는 우리의 고침 (F-159). Qt 프로그램이 제 창의 포커스를 놓쳐 한글만 안 쳐지는 것을 막는다.
 // build-hook.sh 가 상류 사본의 hook/pocketop/ 에 넣고, patches/pocketop-147-qt-focus.patch 가 넣는 줄을 단다.
 //
 // 왜: Qt 의 Wayland 쪽(QWaylandDisplay::handleWaylandSync)은 포커스가 바뀌면 바뀐 창(또는 "없음")을 Qt 의 줄에 넣고, 줄은 나중에 풀린다.

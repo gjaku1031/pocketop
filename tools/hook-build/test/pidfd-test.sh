@@ -13,7 +13,7 @@ mkdir -p "$lib" "$root/usr/bin" "$root/tmp"
 ln -s usr/lib "$root/lib"; ln -s usr/bin "$root/bin"
 cp -L /lib/ld-linux-aarch64.so.1 /lib/aarch64-linux-gnu/libc.so.6 "$lib/"
 cp "$hook" "$root/usr/lib/libddnatv-hook.so"
-# 1.4 라고 적는다: 쓰기 칸 모음이 없는 프로그램이라, 아니면 pocketop/ghostty-pool.c 가 한 줄 알린다 (pocketop#150)
+# 1.4 라고 적는다: 쓰기 칸 모음이 없는 프로그램이라, 아니면 pocketop/ghostty-pool.c 가 한 줄 알린다
 gcc -O2 -pie -fPIE -Wl,--package-metadata='{"version":"1.4.0"}' -o "$root/usr/bin/ghostty" "$here/pidfd-test.c"
 cp "$root/usr/bin/ghostty" "$root/usr/bin/other"
 gcc -O2 -static -o "$t/old-kernel" "$here/old-kernel.c"

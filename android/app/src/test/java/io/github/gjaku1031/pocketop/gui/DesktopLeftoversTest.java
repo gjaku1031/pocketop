@@ -10,7 +10,7 @@ import java.util.TreeSet;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-/** 앞 데스크탑이 남긴 것만 고른다 (pocketop #47) */
+/** 앞 데스크탑이 남긴 것만 고른다 */
 class DesktopLeftoversTest {
     @TempDir Path proc;
 

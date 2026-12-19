@@ -1,5 +1,5 @@
 #!/bin/bash
-# 옛 커널에서 Qt 프로그램이 자식의 끝을 알게 하는 훅의 고침 시험 (pocketop/qt-vfork.c, patches/pocketop-122-qt-vfork.patch, pocketop#122).
+# 옛 커널에서 Qt 프로그램이 자식의 끝을 알게 하는 훅의 고침 시험 (pocketop/qt-vfork.c, patches/pocketop-122-qt-vfork.patch).
 # Qt 대신 같은 차례로 부르는 작은 프로그램을 쓴다 (qt-vfork-test.c). 임시 rootfs 와 옛 커널 흉내는 pidfd-test.sh 와 같다.
 # usage: tools/hook-build/test/qt-vfork-test.sh <libddnatv-hook.so>   (aarch64 리눅스, gcc 와 정적 libc)
 set -euo pipefail
@@ -32,7 +32,8 @@ check() {
 check "훅이 없으면 옛 커널에서 자식의 끝을 모른다 (고치려는 것)" "vfork 모른다" now no "$t/old-kernel" 22
 for p in now lazy; do
   check "플래그를 모르는 커널 (EINVAL, 노트20 의 4.19): fork 로 띄우고 끝을 안다 ($p)" "fork 알았다" $p yes "$t/old-kernel" 22
-  check "새 커널: 심볼이 없는 것처럼 보여 전처럼 vfork ($p)" "vfork 알았다" $p yes
+  # 상류 훅(#3594)이 syscall() 의 waitid(P_PIDFD) 를 늘 EINVAL 로 답해 Qt 는 새 커널에서도 pidfd 를 못 쓴다: 여기서도 fork 여야 한다
+  check "새 커널: 훅이 pidfd 를 숨기므로 여기서도 fork 로 띄우고 끝을 안다 ($p)" "fork 알았다" $p yes
 done
 if [ "$fail" != 0 ]; then echo "qt-vfork-test: 실패" >&2; exit 1; fi
 echo "qt-vfork-test: 모두 통과"

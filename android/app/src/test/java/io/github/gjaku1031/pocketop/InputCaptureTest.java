@@ -98,7 +98,7 @@ class InputCaptureTest {
         assertTrue(capture.mouse() && capture.keyboard());
     }
 
-    /** 캡처가 남거나 다시 잡히면 마우스 이동이 셸에 화살표 키로 들어간다 (pocketop #162) */
+    /** 캡처가 남거나 다시 잡히면 마우스 이동이 셸에 화살표 키로 들어간다 */
     @Test void 폰_터미널이_열려_있는_동안은_무슨_일이_있어도_포인터를_잡지_않는다() {
         capture.phoneTerminal(true);
         log.clear();

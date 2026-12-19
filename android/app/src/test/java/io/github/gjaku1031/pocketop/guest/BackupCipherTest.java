@@ -70,6 +70,15 @@ class BackupCipherTest {
     }
 
     @Test
+    void 이름을_바꾸기_전의_백업은_머리로_알아본다() throws IOException {
+        byte[] old = Arrays.copyOf(BackupCipher.OLD_MAGIC, 40);
+        assertTrue(BackupCipher.isBeforeRename(old));
+        assertFalse(BackupCipher.isEncrypted(old), "옛 백업은 지금 백업으로 읽지 않는다");
+        assertFalse(BackupCipher.isBeforeRename(encrypt(data(10), "pw")));
+        assertFalse(BackupCipher.isBeforeRename(new byte[3]));
+    }
+
+    @Test
     void 평문이_파일에_그대로_남지_않는다() throws IOException {
         byte[] plain = "ssh-ed25519 AAAA 비밀 키 내용".getBytes(java.nio.charset.StandardCharsets.UTF_8);
         byte[] file = encrypt(plain, "pw");

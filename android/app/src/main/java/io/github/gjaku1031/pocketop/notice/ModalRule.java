@@ -73,7 +73,7 @@ final class ModalRule {
     enum SecretFocus { FIELD, BUTTON, NONE }
 
     /**
-     * 비밀값 창에 온 물리 키보드의 키 (pocketop #155). 글은 포커스가 어디 있든 입력칸으로 가고, Enter 는 '입력' 이다 (빈 칸이면 부른 쪽이 아무 일도 하지 않는다).
+     * 비밀값 창에 온 물리 키보드의 키. 글은 포커스가 어디 있든 입력칸으로 가고, Enter 는 '입력' 이다 (빈 칸이면 부른 쪽이 아무 일도 하지 않는다).
      * Tab 으로 고른 버튼 위의 Enter 는 그 버튼의 것이다.
      * <p>
      * 창이 바뀐 직후에 온 키는 버리고, 그 키부터 다시 {@link #GUARD_MS} 를 센다 ({@link #typed}): 터미널에 글을 치던 중에 창이 뜨면

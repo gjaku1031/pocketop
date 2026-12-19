@@ -49,7 +49,7 @@ struct client_info {
     struct wl_listener destroy;
     pid_t pid;
     char name[64];
-    /* Pocketop: (Pocketop #40) 확장의 프로그램이면 그 실행 표시 "tile-monitor:<확장>/<타일>" (POCKETOP_RUN), 아니면 빈 글 */
+    /* Pocketop: 확장의 프로그램이면 그 실행 표시 "tile-monitor:<확장>/<타일>" (POCKETOP_RUN), 아니면 빈 글 */
     char run[160];
     unsigned asked_feedback : 1, shm_gl_said : 1;
     unsigned declares_opaque : 1;

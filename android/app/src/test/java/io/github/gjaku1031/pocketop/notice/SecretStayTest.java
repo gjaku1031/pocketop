@@ -9,7 +9,7 @@ import org.junit.jupiter.api.Test;
 import java.util.ArrayList;
 import java.util.List;
 
-/** 비밀값 창이 어떻게 닫히든 키보드가 돌아오고, 저절로 닫힐 때는 치던 나머지를 버린 뒤인지 (pocketop #155) */
+/** 비밀값 창이 어떻게 닫히든 키보드가 돌아오고, 저절로 닫힐 때는 치던 나머지를 버린 뒤인지 */
 class SecretStayTest {
     private static final long QUIET = SecretStay.QUIET_MS, MOST = SecretStay.MOST_MS;
 

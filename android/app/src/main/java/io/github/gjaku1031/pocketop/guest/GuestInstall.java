@@ -41,6 +41,8 @@ import java.util.zip.ZipInputStream;
  *     → 게스트 안에서 pocketop-guest-setup.</li>
  * <li>{@link Job#REFRESH}: pocketop-guest-setup 만 다시 (1단계가 끊겼거나 게스트 판이 올랐을 때).</li>
  * <li>2단계 {@link Job#DESKTOP}: 데스크탑 팩·DD-Turnip 받기 → 게스트 zstd 의 출력을 {@link TarExtract} 로 풀기 → pocketop-desktop-install.</li>
+ * <li>{@link Job#DRIVER}: 깔린 DD-Turnip 이 앱에 박힌 판과 다르면 드라이버만 갈아 끼운다 ({@link #driverCheck}, {@link TurnipUpdate}).
+ *     '우분투 갱신'({@link Job#REFRESH})도 끝에 같은 일을 한다.</li>
  * </ul>
  * 그 밖에 {@link Job#DESKTOP_REMOVE} 와 Wine 켜기·끄기({@link Job#WINE}, {@link Job#WINE_REMOVE}: 설정 › 우분투의 스위치)는 게스트 스크립트 하나다 (#17).
  * Chrome 은 깔지 않는다 (결정 105).
@@ -55,7 +57,8 @@ public final class GuestInstall {
 
     public enum Job {
         BASE(R.string.job_name_base), REFRESH(R.string.ubuntu_refresh_title), DESKTOP(R.string.ubuntu_desktop_title),
-        DESKTOP_REMOVE(R.string.ubuntu_desktop_remove_title), WINE(R.string.wine_on_title), WINE_REMOVE(R.string.wine_off_title);
+        DESKTOP_REMOVE(R.string.ubuntu_desktop_remove_title), WINE(R.string.wine_on_title), WINE_REMOVE(R.string.wine_off_title),
+        DRIVER(R.string.job_name_driver);
 
         private final int title;
         Job(int title) { this.title = title; }
@@ -86,7 +89,7 @@ public final class GuestInstall {
     public interface GuestUsers {
         void stop();
         void resume();
-        /** 설치 일 하나가 끝까지 됐다 (1단계·갱신·2단계): 깔리기를 기다리던 것을 띄운다 (pocketop #48) */
+        /** 설치 일 하나가 끝까지 됐다 (1단계·갱신·2단계): 깔리기를 기다리던 것을 띄운다 */
         void installed();
     }
 
@@ -346,6 +349,8 @@ public final class GuestInstall {
             sb.append(Texts.get(R.string.install_status_last, job))
                     .append(error != null ? Texts.get(R.string.install_status_failed, error) : finishedOk ? Texts.get(R.string.install_status_ok) : "");
         }
+        Supplier<String> note = driverNote;
+        if (note != null) sb.append('\n').append(note.get());
         return sb.toString();
     }
 
@@ -384,8 +389,12 @@ public final class GuestInstall {
             }
             switch (j) {
                 case BASE: base(rec); break;
-                case REFRESH: guestSetup(); break;
+                case REFRESH:
+                    guestSetup();
+                    driverAfterRefresh();
+                    break;
                 case DESKTOP: desktop(); break;
+                case DRIVER: driver(false); break;
                 case DESKTOP_REMOVE:
                     step(ShownText.of(R.string.install_removing_desktop));
                     guest("/usr/local/sbin/pocketop-desktop-remove");
@@ -471,7 +480,7 @@ public final class GuestInstall {
         mkdirs(new File(fresh, "etc/droiddeck/empty"));
         mkdirs(new File(fresh, "var/lib/pocketop"));
         mkdirs(new File(fresh, "home/" + LinuxRuntime.USER));
-        // 안드로이드에는 /etc/resolv.conf 가 없고 게스트 glibc 는 이 파일의 이름 서버로 직접 묻는다
+        // 안드로이드에는 /etc/resolv.conf 가 없다. 보통의 이름 찾기는 훅이 앱에 묻고 (GuestNames), 이 파일은 DNS 서버에 직접 묻는 프로그램(dig 등)이 읽는다
         File resolv = new File(fresh, "etc/resolv.conf");
         Files.deleteIfExists(resolv.toPath());
         Files.write(resolv.toPath(), "nameserver 1.1.1.1\nnameserver 8.8.8.8\n".getBytes(StandardCharsets.UTF_8));
@@ -649,12 +658,14 @@ public final class GuestInstall {
      * DD-Turnip zip 에서 리눅스(glibc)용 드라이버와 라이선스만 꺼내고, 그 드라이버를 가리키는 ICD 파일을 넣는다 (ADR-0006).
      * ICD 는 드라이버와 함께만 넣는다: 1단계 rootfs 에 ICD 만 있으면 pocketop-desktop.sh 가 없는 드라이버를 고른다.
      * 이미 깐 게스트(2단계 다시)에서도 늘 덮어쓴다 — 판을 비교하지 않는다: 받은 zip 은 고정 sha256 을 거친 이번 판뿐이다.
-     * 순서는 드라이버 → ICD → 옛 폴더 지우기: 중간에 끊겨도 ICD 는 늘 있는 드라이버를 가리킨다.
+     * 순서는 드라이버 → ICD → 판 표시(linux/meta.json) → 옛 폴더 지우기: 중간에 끊겨도 ICD 는 늘 있는 드라이버를 가리키고,
+     * 표시가 옛 판이면 {@link TurnipUpdate} 가 다음에 다시 넣는다.
      * @return 지우지 못한 옛 폴더 (root 기준). 아무도 가리키지 않으니 2단계를 실패로 만들지 않는다
      */
     static List<String> installTurnip(File zip, File root, InputStream icdAsset) throws IOException {
         File lib = new File(root, TURNIP_LIB);
         File licenses = new File(root, "usr/share/licenses/dd-turnip");
+        File meta = new File(root, TurnipUpdate.META), metaNew = null;
         boolean found = false;
         try (ZipInputStream z = new ZipInputStream(new FileInputStream(zip))) {
             for (ZipEntry e; (e = z.getNextEntry()) != null; ) {
@@ -671,15 +682,21 @@ public final class GuestInstall {
                     for (int n; (n = z.read(buf)) > 0; ) out.write(buf, 0, n);
                 }
                 if (to == lib) tmp.setExecutable(true, false);
+                if (to.equals(meta)) { metaNew = tmp; continue; }   // 판 표시는 맨 끝에 (아래)
                 if (!tmp.renameTo(to)) throw new IOException("넣지 못함: " + to);
             }
         }
-        if (!found) throw new ShownFailure(Texts.get(R.string.install_gpu_empty));
+        if (!found) {
+            if (metaNew != null) metaNew.delete();
+            throw new ShownFailure(Texts.get(R.string.install_gpu_empty));
+        }
         File icd = new File(root, TURNIP_ICD);
         mkdirs(icd.getParentFile());
         File tmp = new File(icd.getParentFile(), "." + icd.getName() + ".pocketop-new");
         Files.copy(icdAsset, tmp.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
         if (!tmp.renameTo(icd)) throw new IOException("넣지 못함: " + icd);
+        // 깔린 판의 표시({@link TurnipUpdate#installed})는 드라이버와 ICD 를 다 넣은 뒤에 바꾼다: 도중에 끊기면 옛 판으로 읽혀 다음에 다시 한다
+        if (metaNew != null && !metaNew.renameTo(meta)) throw new IOException("넣지 못함: " + meta);
         // 이제 아무도 가리키지 않는 옛 판: 남겨 두면 어느 판이 도는지 헷갈린다 (돌던 프로그램은 지운 파일을 그대로 쥐고 돈다)
         List<String> left = new ArrayList<>();
         for (String old : TURNIP_OLD_DIRS) {
@@ -691,6 +708,99 @@ public final class GuestInstall {
             }
         }
         return left;
+    }
+
+    // ================= 드라이버만 갈아 끼우기 =================
+    /** 드라이버만 받는 곳: 2단계가 받는 자리(guest-dl 바로 밑)와 따로 둔다. 2단계와 같은 .part 를 둘이 함께 쓰지 않게 */
+    private File driverZip() { return Fetch.file(new File(downloads(), "driver"), GuestManifest.TURNIP, ".zip"); }
+
+    /** 새 드라이버를 아직 넣지 못한 이유 (상태 글에 붙는다). 넣었거나 넣을 것이 없으면 null */
+    private volatile Supplier<String> driverNote;
+    private final java.util.concurrent.atomic.AtomicBoolean driverFetching = new java.util.concurrent.atomic.AtomicBoolean();
+
+    /**
+     * 깔린 DD-Turnip 이 앱에 박힌 판({@link GuestManifest#TURNIP})과 다르면 드라이버 zip 만 받아 갈아 끼운다 (메인 결정 12-20, {@link TurnipUpdate}).
+     * 앱이 뜰 때 한 번 부른다 (앱을 올린 뒤도 여기로 온다). 받기는 우분투 일의 자리 밖에서 한다: 망이 느리거나 없어도 데스크톱을 막지 않게.
+     * 다 받아 sha256·크기를 확인한 뒤 갈아 끼우기만 {@link Job#DRIVER} 로 한다. 안 되면 옛 드라이버를 그대로 쓰고 이유를 로그와 상태에 남긴다.
+     * 다음에 앱이 뜰 때나 '우분투 갱신' 때 다시 한다
+     */
+    public void driverCheck() {
+        if (!LinuxRuntime.available()) return;
+        TurnipUpdate.Plan plan = driverPlan();
+        if (plan == TurnipUpdate.Plan.CURRENT || plan == TurnipUpdate.Plan.NO_DESKTOP) driverZip().delete();   // 2단계가 새 판을 넣었으면 받아 둔 것은 필요 없다
+        if (plan != TurnipUpdate.Plan.REPLACE) return;
+        if (!driverFetching.compareAndSet(false, true)) return;
+        worker.execute(() -> {
+            try {
+                File zip = driverZip();
+                Fetch.prune(zip.getParentFile(), GuestManifest.TURNIP);
+                Fetch.download(GuestManifest.TURNIP, zip, null, null, 3000);
+                if (!start(new JobRecord(Job.DRIVER, false, 1))) {
+                    driverNote = ShownText.of(R.string.driver_busy)::get;
+                    Log.i(TAG, "새 DD-Turnip 을 받았지만 다른 일이 돌아 다음에 넣음");
+                }
+            } catch (IOException | RuntimeException e) {
+                driverFailed(e);
+            } finally {
+                driverFetching.set(false);
+            }
+        });
+    }
+
+    /** 지금 할 일. 데스크톱이 도는지는 판이 다를 때만 본다 (/proc 을 훑는다) */
+    private TurnipUpdate.Plan driverPlan() {
+        File root = LinuxRuntime.root();
+        String have = TurnipUpdate.installed(root), want = GuestManifest.TURNIP.name;
+        boolean desktop = GuestState.read().desktopUsable();
+        boolean running = desktop && !want.equals(have) && TurnipUpdate.desktopRunning(java.nio.file.Paths.get("/proc"), root);
+        TurnipUpdate.Plan plan = TurnipUpdate.plan(have, want, desktop, running);
+        if (plan == TurnipUpdate.Plan.DESKTOP_RUNNING) {
+            driverNote = ShownText.of(R.string.driver_wait_desktop)::get;
+            Log.i(TAG, "DD-Turnip " + have + " → " + want + ": 데스크톱이 돌고 있어 다음에");
+        } else if (plan != TurnipUpdate.Plan.REPLACE) {
+            driverNote = null;
+        }
+        return plan;
+    }
+
+    /**
+     * 판이 다르고 데스크톱이 돌지 않으면 드라이버만 갈아 끼운다 ({@link #installTurnip}: 새 파일을 다 놓은 뒤 바꾸고, 판 표시는 맨 끝).
+     * @param fetch 거짓이면 받아 둔 zip 만 쓴다 ({@link Job#DRIVER}: {@link #driverCheck} 가 받았다). 없으면 아무것도 하지 않는다
+     */
+    private void driver(boolean fetch) throws IOException {
+        File root = LinuxRuntime.root();
+        String from = TurnipUpdate.installed(root);
+        TurnipUpdate.Plan plan = driverPlan();
+        if (plan == TurnipUpdate.Plan.DESKTOP_RUNNING) line("   " + driverNote.get());
+        if (plan != TurnipUpdate.Plan.REPLACE) return;
+        File zip = driverZip();
+        if (fetch) fetch(GuestManifest.TURNIP, zip, ShownText.of(R.string.install_get_gpu));
+        else if (!zip.isFile()) return;   // 끊긴 일을 이어서 하는데 받은 것이 없다: 다음에 driverCheck 가 받는다
+        step(ShownText.of(R.string.install_put_gpu));
+        try (InputStream icd = app.getAssets().open(TURNIP_ICD_ASSET)) {
+            for (String left : installTurnip(zip, root, icd)) line("   " + Texts.get(R.string.install_old_gpu_left, left));
+        }
+        zip.delete();
+        driverNote = null;
+        String was = from == null ? "?" : from;
+        Log.i(TAG, "DD-Turnip 갈아 끼움: " + was + " → " + GuestManifest.TURNIP.name);
+        line("   " + Texts.get(R.string.driver_updated, was, GuestManifest.TURNIP.name));
+    }
+
+    /** '우분투 갱신' 끝에: 드라이버가 안 돼도 갱신은 된 것이다 (옛 드라이버로 뜬다) */
+    private void driverAfterRefresh() {
+        try {
+            driver(true);
+        } catch (IOException | RuntimeException e) {
+            driverFailed(e);
+            line("   " + driverNote.get());
+        }
+    }
+
+    private void driverFailed(Exception e) {
+        String why = FailureText.text(e);
+        driverNote = ShownText.of(R.string.driver_failed, why)::get;
+        Log.w(TAG, "새 DD-Turnip 을 넣지 못함: 옛 드라이버로 쓰고 다음에 다시", e);
     }
 
     // ================= 도구 =================

@@ -92,4 +92,5 @@ public int changeMouseSpeed(int step) {
 - 컴포지터 설정값(`nativeSetFpsLimit`, `nativeSetZeroCopy` 등): 앞뒤로 잰 값이 있어야 한다 ([재는 법](docs/DEBUGGING.md#끊김과-지연-재기))
 - 토큰, 키, 비밀번호가 코드·로그·assets 에 들어갔는지
 - 이전 이름(`deck`)을 새로 쓰지 않는다. CI 의 `tools/ci/deck-check.py` 가 막고, 남겨야 하면 까닭과 함께 `tools/ci/deck-allow.txt` 에 적는다 (#201).
+  같은 검사가 이름 바꾸기의 흉터(`pocketop#N`, 한 이름이 두 번 겹친 낱말)와 15바이트를 넘는 스레드 이름도 막는다.
 - `filesDir` 에 새로 둔 데이터를 옮겨야 하면 `guest/BackupEntries` 의 목록에 넣었는지 ([ADR-0023](docs/adr/0023-pocketop-backup-encrypted.md))

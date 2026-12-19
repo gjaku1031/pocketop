@@ -585,6 +585,7 @@ public final class Backup {
             byte[] head = new byte[BackupCipher.MAGIC.length];
             int got = readUpTo(peek, head);
             peek.reset();
+            if (BackupCipher.isBeforeRename(java.util.Arrays.copyOf(head, got))) throw new ShownFailure(Texts.get(R.string.backup_before_rename));
             InputStream plain;
             if (BackupCipher.isEncrypted(java.util.Arrays.copyOf(head, got))) {
                 if (password == null) throw new NeedsPassword();

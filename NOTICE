@@ -16,8 +16,12 @@ or in licenses/.
 
 DroidDeck (https://github.com/Droid-Deck/DroidDeck) - GPL-3.0, modified
   The Wayland compositor, its Java bridge, the GPU helper for the guest, the
-  child-process limit commands and some guest files. The guest hook built from DroidDeck's tools/nativeguest is
-  under the Apache License 2.0 (licenses/Apache-2.0.txt).
+  child-process limit commands, the guest name service and some guest files. The guest hook built from
+  DroidDeck's tools/nativeguest is under the Apache License 2.0 (licenses/Apache-2.0.txt); it also compiles
+  a modified copy of DroidDeck's tools/linuxfs/preload/guest_dns.h (GPL-3.0), so the built library as a whole is GPL-3.0.
+  The hook's handling of system calls that programs make directly (tools/hook-build/pocketop/rawsys.c)
+  is adapted from Cortex (https://github.com/ssfuisu/cortex) 1.30.8, app/src/main/cpp/hook/bun_syscalls.c,
+  Apache License 2.0 (licenses/Apache-2.0.txt), modified. DroidDeck's hook itself derives from Cortex's.
   Screen effect shaders adapted by DroidDeck from AMD FidelityFX, NVIDIA Image
   Scaling and Qualcomm Snapdragon GSR: see
   android/app/src/main/cpp/shaders/THIRD_PARTY_NOTICES.txt. They reached
@@ -40,6 +44,8 @@ moonlight-common-c (https://github.com/moonlight-stream/moonlight-common-c)
 
 libadrenotools and linkernsbypass - BSD-2-Clause
   Copyright (c) 2021, Billy Laws
+  The KGSL context priority hook that DroidDeck added to it (commit ef7b956a6)
+  carries no license header and is taken as GPL-3.0 with the rest of DroidDeck.
 
 libwayland-server 1.26.0 and Wayland protocols - MIT (licenses/wayland.txt; the
   protocol files carry their own notices)

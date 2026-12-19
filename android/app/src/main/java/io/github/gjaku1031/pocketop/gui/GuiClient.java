@@ -191,7 +191,7 @@ public class GuiClient implements GuiCommands {
 
     private void unbind() { try { app().unbindService(conn); } catch (Exception ignored) { } }
 
-    /** 우분투·데스크탑 설치 일이 끝났다: 깔리기 전에 붙은 컴포지터가 이제 데스크탑을 띄운다 (pocketop #48) */
+    /** 우분투·데스크탑 설치 일이 끝났다: 깔리기 전에 붙은 컴포지터가 이제 데스크탑을 띄운다 */
     public void desktopInstalled() {
         desktop.installed(now());
         link.desktopInstalled();

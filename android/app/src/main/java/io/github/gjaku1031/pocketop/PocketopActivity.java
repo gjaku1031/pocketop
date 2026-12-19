@@ -111,7 +111,7 @@ public class PocketopActivity extends Activity implements Session.Ui, MouseContr
                 if (pointer && !root.hasPointerCapture()) root.requestPointerCapture();
             });
         }
-        /** 잡은 것은 뷰가 아니라 창이다. 폰 터미널이 열려 있으면 root 는 창에서 떨어져 있어 root 로는 놓지 못한다 (pocketop #162) */
+        /** 잡은 것은 뷰가 아니라 창이다. 폰 터미널이 열려 있으면 root 는 창에서 떨어져 있어 root 로는 놓지 못한다 */
         @Override public void releasePointer() { getWindow().getDecorView().releasePointerCapture(); }
         @Override public void stopCircle(@NotShown("로그") String why) { mouse.stopCircle(why); }
         @Override public void flushText() { guiText.flush(); }
@@ -885,7 +885,7 @@ public class PocketopActivity extends Activity implements Session.Ui, MouseContr
     void recapture() { capture.touched(); }
 
     /**
-     * 잡은 마우스의 사건을 받은 뷰가 없으면 여기서 버린다 (pocketop #162, F-162): 안드로이드 14 까지는 남은 이동을 화살표 키로, 버튼을
+     * 잡은 마우스의 사건을 받은 뷰가 없으면 여기서 버린다 (F-162): 안드로이드 14 까지는 남은 이동을 화살표 키로, 버튼을
      * 가운데 키로 바꿔 넣어 폰 터미널의 셸이나 모니터 앱에 글자로 들어간다. 마우스를 놓으라고 한 뒤 늦게 온 사건도 여기로 온다
      */
     @Override

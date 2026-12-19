@@ -5,22 +5,28 @@
 # - glibc 2.43 이 fcntl.h 에 openat2 를 선언해 hook 의 openat2 정의와 충돌 → hook 컴파일 때만 이름을 바꿔 미리 포함(pre.h)
 # - patches/*.patch: 고정 commit 뒤의 상류 고침 가운데 그것만 당겨 온 것 (#330). 상류 저장소는 건드리지 않고 사본에 얹는다.
 #   고정 commit 이 이미 담고 있으면 건너뛰고 지우라고 알린다. 얹지도 되돌리지도 못하면 멈춘다.
-#   patches/pocketop-*.patch 는 상류에 없는 Pocketop 의 고침이다 (#308 의 Bun 덫). 시험은 test/rawtrap-test.sh.
-#   시험: test/readlink-test.sh 는 3386-readlink-nul.patch(readlink 답 끝의 NUL, #386).
+#   patches/pocketop-*.patch 는 상류에 없는 Pocketop 의 고침이다.
+#   pocketop/rawsys.c + patches/pocketop-rawsys.patch 는 프로그램이 직접 부르는 경로 시스템 콜(Bun·rustix·Zig)을 받는다: Cortex 의 방식(F-37). 시험은 test/rawsys-test.sh.
+#   지금은 당겨 온 상류 고침이 없다 (12-20 에 고정 commit 을 상류 main 으로 올려 셋 다 들어갔다). test/readlink-test.sh 는 그 가운데
+#   readlink 답 끝의 NUL(DroidDeck#3386, #386)을 계속 본다.
+#   pocketop-glibc-repatch-off.patch 는 상류의 libc 다시 패치(DroidDeck#4030)를 끈다: 우리는 ADR-0004 의 apt 훅이 한다.
+#   훅의 net.c 가 tools/linuxfs/preload/guest_dns.h 를 부른다 (DroidDeck#4013, 이름 찾기를 앱의 소켓에 묻는다). 그래서 그 파일도 옮긴다.
+#   앱 쪽 소켓은 android/app/.../pocketop/guest/GuestNames.java.
+#   pocketop/names.c + patches/pocketop-names.patch 는 앱의 소켓이 없을 때 hosts·localhost 를 망 없이 답하고, 답을 기다리는 기한을 5초로 늘린다.
+#   시험은 test/names-test.sh.
 #   pocketop/*.c 는 상류에 없는 Pocketop 의 새 파일: 사본의 hook/pocketop/ 에 넣고, pocketop-*.patch 가 부르는 줄만 단다 (#420 T3).
 #   pocketop/camera.c + patches/pocketop-420-camera.patch 는 게스트 Chrome 의 웹캠이 되는 가짜 V4L2 장치 /dev/video0 (#420). 시험은 test/camera-test.sh.
-#   pocketop/pidfd.c 는 옛 커널의 ghostty(#59), pocketop/qt-vfork.c 는 옛 커널의 Qt(pocketop#122). 시험은 test/pidfd-test.sh, test/qt-vfork-test.sh.
-#   pocketop/qt-focus.c 는 숨었다 바로 다시 뜬 창의 포커스를 Qt 가 놓쳐 한글만 안 쳐지는 것(pocketop#147). 시험은 test/qt-focus-test.sh.
-#   pocketop/ghostty-pool.c 는 ghostty 1.3 이 머신에 처음 붙을 때 죽는 것(pocketop#150). 시험은 test/ghostty-pool-test.sh.
-#   pocketop/gettext.c 는 gettext 가 번역을 게스트에서 찾게 한다(pocketop#121). 시험은 test/gettext-test.sh.
-#   pocketop/long-sock.c 는 긴 유닉스 소켓 이름도 제 이름의 자리에 파일로 있게 한다(pocketop#165). 시험은 test/long-sock-test.sh.
-#   pocketop-166-sendto.patch 는 sendto·sendmsg 의 유닉스 소켓 경로, pocketop-166-gosys.patch 는 정적 Go 프로그램에 넣는 코드의 유닉스 소켓(pocketop#166).
+#   pocketop/pidfd.c 는 옛 커널의 ghostty(#59), pocketop/qt-vfork.c 는 Qt 의 자식 끝. 시험은 test/pidfd-test.sh, test/qt-vfork-test.sh.
+#   pocketop/qt-focus.c 는 숨었다 바로 다시 뜬 창의 포커스를 Qt 가 놓쳐 한글만 안 쳐지는 것. 시험은 test/qt-focus-test.sh.
+#   pocketop/ghostty-pool.c 는 ghostty 1.3 이 머신에 처음 붙을 때 죽는 것. 시험은 test/ghostty-pool-test.sh.
+#   pocketop/gettext.c 는 gettext 가 번역을 게스트에서 찾게 한다. 시험은 test/gettext-test.sh.
+#   pocketop/long-sock.c 는 긴 유닉스 소켓 이름도 제 이름의 자리에 파일로 있게 한다. 시험은 test/long-sock-test.sh.
+#   pocketop-166-sendto.patch 는 sendto·sendmsg 의 유닉스 소켓 경로, pocketop-166-gosys.patch 는 정적 Go 프로그램에 넣는 코드의 유닉스 소켓.
 #   시험은 test/long-sock-test.sh, test/gosys-sock-test.sh.
-#   pocketop/getcwd.c 는 현재 폴더를 게스트 경로로 답한다(pocketop#168). 시험은 test/getcwd-test.sh.
-#   pocketop/sysusers.c 는 systemd-sysusers 대신 게스트의 계정 만들기를 띄운다(pocketop#167). 시험은 test/sysusers-test.sh.
+#   pocketop/getcwd.c 는 현재 폴더를 게스트 경로로 답한다. 시험은 test/getcwd-test.sh.
+#   pocketop/sysusers.c 는 systemd-sysusers 대신 게스트의 계정 만들기를 띄운다. 시험은 test/sysusers-test.sh.
 #   pocketop/openat2.c 는 안드로이드가 막는 openat2 의 RESOLVE_BENEATH 를 걸어서 지킨다: 우분투의 tar(guest-tar, F-11). 시험은 test/openat2-test.sh.
 #   pocketop/ifaddrs.c + patches/pocketop-ifaddrs.patch 는 안드로이드가 막은 netlink 대신 망 장치 목록과 /proc/net/route 를 준다(F-174). 시험은 test/ifaddrs-test.sh.
-#   (새 이름에는 pocketop 대신 pocketop 을 쓴다. pocketop/ 폴더 자리는 그대로)
 set -euo pipefail
 dd=${1:?DroidDeck repo}; out=${2:?output .so}
 here=$(cd "$(dirname "$0")" && pwd)
@@ -37,6 +43,8 @@ exec $gcc "\$@" -Wno-error
 W
 chmod +x "$bin"/*
 cp -a "$dd/tools/nativeguest" "$src/tools/"
+mkdir -p "$src/tools/linuxfs/preload"
+cp "$dd/tools/linuxfs/preload/guest_dns.h" "$src/tools/linuxfs/preload/"
 mkdir -p "$src/tools/nativeguest/hook/pocketop"
 cp "$here"/pocketop/*.c "$src/tools/nativeguest/hook/pocketop/"
 for p in "$here"/patches/*.patch; do

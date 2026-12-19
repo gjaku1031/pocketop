@@ -235,7 +235,8 @@
 - 증상: Dolphin 을 열거나, 파일 열기 창에 폴더가 보이거나, 바탕화면에 폴더가 생기면 그 프로그램의 주 스레드가 약 2분 멈춘다. 바탕화면이면 패널과 메뉴까지 멈춘다. `ps` 에 그 프로그램의 자식 `testparm` 과 `net` 이 좀비(`Z`)로 남는다. 노트20(커널 4.19)에서 쟀다.
 - 원인: Qt 의 결함이다 (6.10.2, 2026-12 의 dev 도 그대로). 커널이 `waitid(P_PIDFD)` 를 모르면(5.4 전) Qt 는 `SIGCHLD` 처리기로 자식의 끝을 안다. `QProcess::startDetached` 는 그 처리기를 `vfork` 한 자식 안에서 단다. 그러면 달았다는 표시는 부모와 나눠 쓰는 메모리에 남고 처리기는 자식에만 달린다. 그 뒤로 부모의 `QProcess` 는 자식의 끝을 모른다.
 - KDE 프로그램이 잘 걸리는 까닭: 파일을 읽는 KIO 워커를 `startDetached` 로 띄운다. 그다음 폴더가 공유된 것인지 보려고 `testparm` 과 `net` 을 부르며 30초씩 기다린다. `QProcess` 를 먼저 쓴 프로그램(Kate)은 걸리지 않는다.
-- 대처: 훅이 `__interceptor_vfork` 라는 이름을 옛 커널에서만 내놓는다 (`tools/hook-build/pocketop/qt-vfork.c`). Qt 는 이 이름이 보이면 `vfork` 대신 `fork` 를 쓴다. 새 커널에서는 전과 같다.
+- 대처: 훅이 `__interceptor_vfork` 라는 이름을 내놓는다 (`tools/hook-build/pocketop/qt-vfork.c`). Qt 는 이 이름이 보이면 `vfork` 대신 `fork` 를 쓴다.
+- 12-20 부터 모든 커널: 상류 훅(DroidDeck#3594)이 `syscall()` 로 부른 `waitid(P_PIDFD)` 를 커널과 상관없이 `EINVAL` 로 답한다. Qt 는 그렇게 묻으므로 새 커널(S24U)에서도 `SIGCHLD` 길로 가고 같은 결함에 걸린다. 그래서 이름을 늘 낸다. 전에는 커널이 `P_PIDFD` 를 알면 숨겨 Qt 가 pidfd 를 썼다.
 - 확인하는 법: `/proc/<pid>/status` 의 `SigCgt` 에 `0x10000`(SIGCHLD)이 있는지. 0 이면 아직 자식을 띄우지 않았거나 이것에 걸린 것이다.
 
 <a id="f-04"></a>
@@ -274,13 +275,14 @@
 - 원인: Firefox 는 memfd 봉인을 쓸 수 있으면 `/proc/self/fd/N` 을 다시 열어 읽기 전용 fd 를 만든다. 안드로이드의 SELinux 는 그 다시 열기를 거부한다 (게스트에서 해 보면 EACCES, 봉인 자체는 된다). Gecko 소스는 main 을 읽은 것이고 162.0 의 것과 맞대 보지 않았다.
 - 대처: `MOZ_SHM_NO_SEALS=1` 로 예전 길(`shm_open`)을 쓰게 한다. `/usr/local/bin/firefox` 감싸개가 Firefox 에만 준다. `/usr/bin/firefox` 를 바로 부르면 그대로 죽는다.
 - 잃는 것: 봉인. Gecko 는 읽기 전용 fd 가 본래의 막는 길이고 봉인은 겹쳐 두는 방어라고 적는다. 탭의 샌드박스는 켜진 채다. 샌드박스를 끄는 변수로 풀지 않는다.
+- 지금(12-20): 감싸개는 Firefox 를 공식 목록에서 내리며 이미 뺐다. 게스트 훅이 DroidDeck main(ff0338b5)으로 오르며 상류가 이 다시 열기를 풀었다: 거절된 읽기 전용 다시 열기에 같은 내용의 봉인한 memfd 를 준다 (DroidDeck#3734·#3905·#3942·#3767·#4279). 그래서 이 항목은 더는 해당하지 않는다. Chromium 158 계열 앱도 같은 고침을 받는다.
 
 <a id="f-155"></a>
 ### F-155. 새로 뜬 터미널(ghostty)이 머신의 herdr 에 처음 붙을 때 드물게 세그폴트로 죽는다
 - 증상: 붙은 지 몇 초 안에 종료 코드 139. 죽은 자리는 `io` 스레드, 주소 `0x108`, 우분투의 ghostty 1.3.0~us1-0ubuntu1.2 에서 `ghostty+0x14b63d4` ← `+0x148d7e4` (노트20, 2026-12-14). 죽지 않아도 herdr 가 물은 색의 답 일부가 사라질 수 있다. 백업 뒤에 처음 보였지만 백업과 상관없다.
 - 원인: ghostty 1.3.x 의 버그. 셸에 보낼 글을 담는 32칸이 다 차 두 배로 늘릴 때, 줄의 맨 앞이 0번 칸이 아니면 아직 줄에 있는 칸을 다시 내준다 (`src/datastruct/segmented_pool.zig`). herdr 는 붙을 때 256색을 한꺼번에 물어 답이 260개쯤 밀린다. 한 번 크게 늘어난 뒤에는 넘치지 않아 새로 뜬 ghostty 에서만 난다. 죽는 것은 epoll 을 쓸 때뿐인데, 안드로이드는 io_uring 을 막아 늘 epoll 이다. 게스트 훅은 까닭이 아니다: 컨테이너에서 훅 없이 60번 중 13번, 훅을 끼우고 60번 중 11번 죽었다.
 - 상류: [libxev#234](https://github.com/mitchellh/libxev/issues/234) 가 같은 죽음이다 (열려 있고, 칸 모음까지는 짚지 않았다). ghostty 1.4.0 은 이 모음을 없앴다 ([ghostty#13659](https://github.com/ghostty-org/ghostty/pull/13659)). 우분투 26.04 에는 1.4.0 이 없다 (2026-12-14).
-- 대처: 훅이 ghostty 의 기계어에서 늘리는 셈을 두 배에서 네 배로 바꾼다 (`tools/hook-build/pocketop/ghostty-pool.c`). 고칠 네 자리는 모두 바꾸거나 하나도 바꾸지 않는다. 자리를 찾지 못하거나 바꾸지 못하면 그대로 두고 로그에 `pocketop#150` 한 줄을 남긴다. 실행 파일에 적힌 꾸러미의 판이 1.4 이상이고 꼴이 없을 때만 조용하다 (우분투 꾸러미가 아니어서 판이 안 적힌 것은 1.4 여도 남긴다). 우분투의 ghostty 가 1.4 로 오르면 지운다.
+- 대처: 훅이 ghostty 의 기계어에서 늘리는 셈을 두 배에서 네 배로 바꾼다 (`tools/hook-build/pocketop/ghostty-pool.c`). 고칠 네 자리는 모두 바꾸거나 하나도 바꾸지 않는다. 자리를 찾지 못하거나 바꾸지 못하면 그대로 두고 로그에 한 줄을 남긴다. 실행 파일에 적힌 꾸러미의 판이 1.4 이상이고 꼴이 없을 때만 조용하다 (우분투 꾸러미가 아니어서 판이 안 적힌 것은 1.4 여도 남긴다). 우분투의 ghostty 가 1.4 로 오르면 지운다.
 - 다른 자리에서 죽으면: 우분투의 프로그램은 안드로이드의 tombstone 을 남기지 않으므로 `guest/libpocketopgpu/crash.c` 가 죽은 자리를 로그에 적는다. 문제 보고에 들어가고, 손으로는 `files/gui/app.log` 나 터미널 확장의 `~/.local/state/pocketop/ext/<확장>/log/` 에서 `pocketop-crash:` 를 찾는다.
   `#0` 의 파일이 `libgallium`·`libvulkan_*` 면 GPU 드라이버, `ghostty` 면 ghostty 다. 우분투는 ghostty 의 디버그 기호를 내지 않는다: 같은 판의 소스 꾸러미를 `-Dstrip=false` 로 빌드해 기계어를 맞대면 함수 이름이 나온다.
 
@@ -297,6 +299,7 @@
 - seccomp 이 `rseq`·`set_robust_list`·`clone3` 을 막는다 → glibc 를 패치한다 ([ADR-0004](adr/0004-glibc-patch-on-apt.md)).
 - SELinux 가 앱 pty 의 `TCGETS2` ioctl 을 막는다 → glibc 2.42 이상에서 `isatty` 가 실패해 bash 가 빈 화면이 된다. 옛 번호(`TCGETS`)로 패치한다.
 - `/sys/bus/pci/devices` 를 못 읽는다 → libpci 가 끝나 Chrome 의 GPU 프로세스가 죽는다. 빈 폴더를 묶어 준다.
+- 이름 찾기: 12-20 부터 게스트 훅은 `getaddrinfo`·`gethostbyname` 을 DNS 서버에 직접 묻지 않고 rootfs 의 `run/nscd/socket` 으로 앱에 묻는다 (DroidDeck#4013). 앱은 안드로이드의 해석기로 답한다 (`guest/GuestNames`): 비공개 DNS·VPN(Tailscale 이름)을 따른다. 소켓이 없으면 rootfs 의 `/etc/hosts` 와 `localhost` 만 답하고 나머지는 `EAI_AGAIN` 이다 (`tools/hook-build/pocketop/names.c`). 훅은 답을 5초 기다리고 앱은 4.5초 안에 답한다: 기한이 지난 물음은 안드로이드에 묻지 않고, 같은 이름은 한 번만 묻는다. 소켓 파일이 지워지거나 rootfs 를 바꿔 넣으면 앱이 1초 안에 알아채 다시 연다. `resolv.conf` 의 서버는 그것을 직접 읽는 프로그램(`dig` 등)만 쓴다.
 
 <a id="f-09"></a>
 ### F-09. dpkg 가 `Bad system call` 로 죽는다
@@ -371,8 +374,8 @@
 <a id="f-37"></a>
 ### F-37. 게스트의 Claude Code 가 있는 파일을 못 연다
 - 원인: 실행 파일이 `openat` 을 libc 를 거치지 않고 직접 불러, 훅이 경로를 바꾸지 못한다.
-- 대처: 그 시스템 콜을 seccomp 덫으로 받아 훅의 래퍼로 넘긴다 ([조사](research/hook-direct-syscall-2026-12.md)).
-- 새 판이 나오면 `tools/hook-build/count-svc.py` 로 덫에 없는 시스템 콜을 직접 부르는지 본다. 덫 끄기는 `DDNATV_NO_RAWTRAP=1`.
+- 대처: 훅이 동적 프로그램의 `svc` 자리를 메모리에서 스텁으로 가는 분기로 바꿔 훅의 래퍼로 넘긴다. Cortex 의 방식을 옮겼다 (`tools/hook-build/pocketop/rawsys.c`, [조사](research/hook-direct-syscall-2026-12.md)). 12-20 까지는 Bun 실행 파일만 seccomp 덫으로 받았다.
+- 새 판이 나오면 `tools/hook-build/count-svc.py` 로 훅이 못 받는 자리가 있는지 본다. 끄기는 `DDNATV_RAW_PATHS=0`, 걸린 호출 보기는 `DDNATV_RAW_LOG=<절대 경로>`.
 
 <a id="f-38"></a>
 ### F-38. S24U 는 안드로이드 가상 머신(AVF)을 못 쓴다
@@ -416,6 +419,7 @@
 ### F-168. 프롬프트와 파이썬의 현재 폴더가 폰의 긴 경로로 나온다
 - 증상: Konsole 의 프롬프트가 `~` 대신 `/data/user/0/…/files/linuxfs/home/ubuntu` 다. `env -u PWD bash -c pwd`, 파이썬의 `os.getcwd()` 도 같다 (v0.4.0 까지). 터미널이 `PWD` 를 넘기면 셸이 그 값을 믿어 드러나지 않는다.
 - 원인: 훅이 `realpath` 와 `/proc/self/cwd` 의 답에서는 rootfs 의 앞부분을 떼지만 `getcwd` 에서는 바인드한 폴더(`/sdcard` 등)만 바꿨다.
+- 상류(12-20 확인): DroidDeck#3481 은 `getcwd(NULL, …)` 의 바인드한 폴더만 고쳤고 rootfs 앞부분은 여전히 떼지 않는다. #3734 는 오히려 `/proc/self/cwd` 를 `getcwd` 처럼 긴 경로로 답하게 바꿨다. 우리는 둘을 함께 게스트 경로로 둔다 (Bun 실행 파일만 긴 경로, `pocketop-168-getcwd.patch`).
 - 대처: `getcwd`·`getwd`·`get_current_dir_name` 이 게스트 경로로 답한다 (`tools/hook-build/pocketop/getcwd.c`). 바인드한 폴더와 폰의 폴더(`/proc`)는 전과 같다.
 - **Bun 실행 파일(Claude Code)의 `getcwd` 에는 긴 경로를 그대로 준다.** Claude Code 는 현재 폴더의 이름으로 지난 대화를 찾는다(`~/.claude/projects/<경로>`). 바꿔 보니 2.1.346 이 새 폴더를 만들어 지난 대화가 안 보인다. Claude 가 띄운 셸과 프로그램은 게스트 경로를 본다.
 - **그 대신 Bun 실행 파일이 뜰 때 훅이 `PWD` 를 지금 폴더의 게스트 경로로 맞춘다.** 이미 지금 폴더를 가리키면(링크로 들어간 이름 포함) 그대로 둔다. 맞추지 않으면 폴더만 바꿔 띄운 Claude(파이썬의 `subprocess.run(["claude", …], cwd=…)`)가 제 작업 폴더를 긴 경로로만 알아, 셸의 `pwd` 가 준 경로의 파일을 "작업 폴더 밖" 이라며 읽기와 쓰기를 거절한다.

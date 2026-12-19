@@ -12,7 +12,7 @@ import io.github.gjaku1031.pocketop.notice.ModalRule.SecretKey;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-/** 비밀값 창에 온 물리 키보드의 키 (pocketop #155) */
+/** 비밀값 창에 온 물리 키보드의 키 */
 class SecretKeyTest {
     private static final long UP_AT = 10_000, GUARD = ModalRule.GUARD_MS;
     private static final int A = KeyEvent.KEYCODE_A, ENTER = KeyEvent.KEYCODE_ENTER, DOWN = KeyEvent.ACTION_DOWN, UP = KeyEvent.ACTION_UP;

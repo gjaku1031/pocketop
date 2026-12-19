@@ -84,7 +84,7 @@ printf '[Desktop Entry]\nType=Application\nName=Pocketop plasmashell keeper\nExe
 # dbus-run-session 이 만든 주소라 그 안에서만 알 수 있다. 세션의 환경 전체(pocketop-session-env)는 지킴이가 세션 안에서 남긴다 (#25): 앞 세션의 것을 치워 둔다
 rm -f "$XDG_RUNTIME_DIR/pocketop-session-env"
 # KDE 에서 로그아웃하면 떠 있던 프로그램을 적어 두었다가 다음에 연다 (메뉴에 숨긴 항목은 빼고). 옛 터미널 확장의 항목은 뺀다:
-# 데스크탑을 켤 때 저절로 뜨지 않는다 (pocketop #151)
+# 데스크탑을 켤 때 저절로 뜨지 않는다
 sed -i '/^appId=pocketop-terminal\.desktop$/d' ~/.local/state/plasmasessionrestorestaterc 2>/dev/null
 # SIGTERM 막힘 풀기 (F-61): 앱이 띄운 프로세스는 SIGTERM 이 막힌 채 뜨고 자식도 물려받는다. 그대로 두면 pocketop-kwin 의 kill 과 앱의 끄기가
 # 듣지 않고, 세션이 서로를 끝낼 때마다 5초씩 기다린다. bash 로는 풀 수 없어 perl 을 거친다 (perl-base 는 우분투에 늘 있다). pid 는 그대로다

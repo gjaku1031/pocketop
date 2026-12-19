@@ -25,7 +25,7 @@
 #include "linux-dmabuf-v1-server-protocol.h"
 #include "monitor_pace.h" /* Pocketop: 모니터 박자 (#13, ADR-0019) */
 #include "masked_title.h" /* Pocketop: 로그의 창 제목을 두른다 (#29) */
-#include "pace_record.h" /* Pocketop: 박자 원시 기록에 내용 길의 시각을 더한다 (Pocketop #99) */
+#include "pace_record.h" /* Pocketop: 박자 원시 기록에 내용 길의 시각을 더한다 */
 #include "sc_layer.h"
 #include "ahb_swapchain.h"
 #include "display_buffers.h"
@@ -175,7 +175,20 @@ static void wl_log_to_session(const char *fmt, va_list ap) {
     droiddeck_log("program", "libwayland: %s", line);
 }
 
-/* Pocketop: (Pocketop #40) 환경에서 실행 표시를 읽는다. 환경은 물려받으므로 확장의 프로그램이 다시 띄운 것도 같은 표시를 갖는다 */
+/* Pocketop: DroidDeck 0f28cf1ab (#2422) 를 옮김. 프로그램이 프로토콜 오류로 끊길 때 어느 객체의 어떤 오류인지 남긴다 */
+static void log_protocol_error(void *data, enum wl_protocol_logger_type type,
+                               const struct wl_protocol_logger_message *m) {
+    if (type != WL_PROTOCOL_LOGGER_EVENT || m->message != &wl_display_interface.events[WL_DISPLAY_ERROR] ||
+        m->arguments_count < 3) return;
+    struct wl_resource *object = (struct wl_resource *)m->arguments[0].o;
+    const char *message = m->arguments[2].s;
+    droiddeck_log("program", "protocol error sent to %s: %s@%u error %u: %s",
+                  client_name(wl_resource_get_client(m->resource)),
+                  object ? wl_resource_get_class(object) : "?", object ? wl_resource_get_id(object) : 0,
+                  m->arguments[1].u, message ? message : "");
+}
+
+/* Pocketop: 환경에서 실행 표시를 읽는다. 환경은 물려받으므로 확장의 프로그램이 다시 띄운 것도 같은 표시를 갖는다 */
 static void pocketop_read_run(pid_t pid, char *out, size_t size) {
     static const char key[] = "POCKETOP_RUN=";
     char path[64], *line = NULL;
@@ -264,7 +277,7 @@ struct surface {
     enum surface_role role;
     struct wl_resource *idle_buffer;
     struct wl_listener idle_buffer_destroy;
-    /* Pocketop: (Pocketop #114) 커서로 보이는 dmabuf. 다음 버퍼가 붙을 때까지 돌려주지 않는다 (cursor_hold_buffer) */
+    /* Pocketop: 커서로 보이는 dmabuf. 다음 버퍼가 붙을 때까지 돌려주지 않는다 (cursor_hold_buffer) */
     struct wl_resource *cursor_buffer;
     struct wl_listener cursor_buffer_destroy;
     struct surface_state *waiting;
@@ -811,7 +824,7 @@ static struct surface *toplevel_by_hwnd(uint32_t hwnd) {
     return NULL;
 }
 
-/* Pocketop: (Pocketop #40) 모니터의 앞. 확장의 모니터 앱은 데스크탑(중첩 KWin)과 같은 이 컴포지터에 붙고, 그 가운데 하나만 보인다.
+/* Pocketop: 모니터의 앞. 확장의 모니터 앱은 데스크탑(중첩 KWin)과 같은 이 컴포지터에 붙고, 그 가운데 하나만 보인다.
  * 빈 글이면 데스크탑, 아니면 그 실행 표시를 가진 프로그램. 앞이 아닌 것은 그리지 않고 입력도 주지 않는다: 창이 화면보다 작거나
  * 바탕이 비치는 프로그램 뒤로 데스크탑이 보이지 않고, 앞인 프로그램의 창이 아직 없을 때 친 글자가 안 보이는 데스크탑에 들어가지 않는다.
  * g_pocketop_front 는 컴포지터 스레드만 바꾼다 (다른 스레드는 잠그고 읽는다). 앱이 바라는 값은 g_pocketop_front_want 로 건너온다 */
@@ -1212,7 +1225,7 @@ static void take_dmabuf(struct surface *s, struct dmabuf_buffer *b, struct wl_re
     if (s == g_hud_surface && !is_steam_client_surface(s)) {
         g_hud_alive_ns = now_ns();
         if (!repeat) { g_hud_last_ns = g_hud_alive_ns; g_hud_fresh = 1; g_hud_new = 1; g_game_frames++; note_game_frame_gap(); droiddeck_on_game_frame(); }
-        /* Pocketop: (Pocketop #99) 박자 원시 기록: 게스트의 새 장이 온 시각. 기록 중이 아니면 원자 값 하나 읽기뿐이다 */
+        /* Pocketop: 박자 원시 기록: 게스트의 새 장이 온 시각. 기록 중이 아니면 원자 값 하나 읽기뿐이다 */
         if (!repeat && pace_record_on()) pace_record_add(PACE_RECORD_GUEST, 0, g_hud_alive_ns, 0, 0, NULL, 1);
     } else if (is_steam_client_surface(s) && !repeat &&
                (!g_hud_surface || now_ns() - g_hud_alive_ns > 1000000000LL)) {
@@ -1511,7 +1524,7 @@ static void surface_drop_idle(struct surface *s) {
     if (buffer) send_buffer_release(buffer);
 }
 
-/* Pocketop: (Pocketop #114, F-60) 커서 dmabuf 는 읽자마자 돌려주지 않고 다음 버퍼가 붙을 때까지 쥔다. 바로 돌려주면 중첩 KWin 이 다음 장을
+/* Pocketop: (F-60) 커서 dmabuf 는 읽자마자 돌려주지 않고 다음 버퍼가 붙을 때까지 쥔다. 바로 돌려주면 중첩 KWin 이 다음 장을
  * 같은 버퍼에 그리는데, KWin(6.6 WaylandCursor::update)은 버퍼가 같으면 commit 하지 않으면서 버퍼는 잠가 둔다. 돌려줄 commit 이
  * 없어 그 버퍼는 영영 잠기고 KWin 은 새 버퍼를 만든다: 두 장에 하나씩 새어 fd 한도에서 데스크탑이 죽고, 그 장의 커서 그림도 안 온다.
  * SHM 은 베껴 왔으니 그대로 바로 돌려준다 */
@@ -3329,7 +3342,7 @@ static void render_scene(void) {
     const int64_t scene_ns = now_ns() - t_scene;
     g_perf.scene_ns += scene_ns;
     if (scene_ns > g_perf.scene_max_ns) g_perf.scene_max_ns = scene_ns;
-    /* Pocketop: (Pocketop #99) 박자 원시 기록: 이 화면을 그리기 시작한 시각과 SurfaceFlinger 로 보낸 뒤의 시각 */
+    /* Pocketop: 박자 원시 기록: 이 화면을 그리기 시작한 시각과 SurfaceFlinger 로 보낸 뒤의 시각 */
     if (pace_record_on()) pace_record_add(PACE_RECORD_SCENE, 0, t_scene, t_scene + scene_ns, rendered ? (copy ? 2 : 1) : 0, NULL, 1);
 }
 
@@ -4224,7 +4237,7 @@ static void pointer_input(double x, double y, int relative, uint32_t button, int
     wl_fixed_t fx = wl_fixed_from_double(g_ptr_x - tx), fy = wl_fixed_from_double(g_ptr_y - ty);
     uint32_t t = now_ms();
 
-    /* Pocketop: (Pocketop #99) 박자 원시 기록: 포인터 이동을 게스트에 보내는 시각 (버튼만 바뀐 것은 뺀다) */
+    /* Pocketop: 박자 원시 기록: 포인터 이동을 게스트에 보내는 시각 (버튼만 바뀐 것은 뺀다) */
     if (!button && pace_record_on()) pace_record_add(PACE_RECORD_POINTER, 0, now_ns(), 0, relative ? 1 : 0, NULL, 1);
     pointer_focus(hit->resource, fx, fy);
     int rel_consumed = send_relative_motion(client, dx, dy);
@@ -4706,7 +4719,7 @@ static void output_resized(void) {
     wl_display_flush_clients(g_display);
 }
 
-/* Pocketop: (Pocketop #40) 앱이 정한 앞으로 바꾼다. 마우스를 묶어 둔 창(게임)이 뒤로 가면 풀어 준다: 돌아와 포인터가 들어가면 다시 묶인다.
+/* Pocketop: 앱이 정한 앞으로 바꾼다. 마우스를 묶어 둔 창(게임)이 뒤로 가면 풀어 준다: 돌아와 포인터가 들어가면 다시 묶인다.
  * 키 초점은 첫 글자를 기다리지 않고 바로 준다: 프로그램이 초점 없는 모양(빈 커서)으로 떠 있지 않게 */
 static void pocketop_take_front(void) {
     struct surface *top;
@@ -4857,7 +4870,7 @@ void droiddeck_wayland_send_scene_input(int type, int a, int b) {
     (void)n;
 }
 
-/* Pocketop: (Pocketop #40) 앞으로 낼 프로그램의 실행 표시, 빈 글이면 데스크탑 */
+/* Pocketop: 앞으로 낼 프로그램의 실행 표시, 빈 글이면 데스크탑 */
 void pocketop_wayland_set_front(const char *run) {
     pthread_mutex_lock(&g_pocketop_front_lock);
     snprintf(g_pocketop_front_want, sizeof(g_pocketop_front_want), "%s", run);
@@ -5114,6 +5127,7 @@ int droiddeck_wayland_run(void) {
     }
     droiddeck_log("display", "Wayland compositor listening on %s/wayland-0", rt ? rt : "?");
     wl_log_set_handler_server(wl_log_to_session);
+    wl_display_add_protocol_logger(display, log_protocol_error, NULL); /* Pocketop: DroidDeck #2422 */
     /* A client that falls behind reading (gamescope at a few fps) must not be dropped for a full
      * event buffer: libwayland's default is 4 KB per direction. */
     wl_display_set_default_max_buffer_size(display, 1u << 20);

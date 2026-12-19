@@ -50,10 +50,12 @@ public final class LinuxRuntime {
 
     /** 프로세스마다 한 번: 계정(root = 앱 uid), 공유 메모리 디렉터리 */
     static synchronized void prepare() {
-        if (prepared) return;
         // rootfs 가 아직 없으면 할 일이 없다 (없는 폴더에 계정 파일·pocketop-open 을 만들어 두지 않는다). 깔린 뒤에 다시 온다
         if (!available()) return;
         File r = root();
+        // 이름 찾기 소켓은 띄울 때마다 본다: rootfs 가 바뀌었거나 그것을 쥔 다른 프로세스가 끝났을 수 있다 (훅이 묻는 곳, GuestNames)
+        GuestNames.ensure(r);
+        if (prepared) return;
         try {
             // 훅은 언제나 uid 0 으로 보인다: uid 0 (와 앱 uid) 의 첫 이름을 ubuntu 로 (보통 우분투 서버처럼 ubuntu@...),
             // root 는 이름으로 찾는 apt/dpkg 를 위해 그대로 둔다

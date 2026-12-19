@@ -1,4 +1,4 @@
-// long-sock-test.sh 가 훅 아래에서 돌리는 프로그램 (pocketop#165). 유닉스 소켓의 이름을 프로그램이 하는 차례대로 다룬다.
+// long-sock-test.sh 가 훅 아래에서 돌리는 프로그램. 유닉스 소켓의 이름을 프로그램이 하는 차례대로 다룬다.
 //   same <폴더> <이름>    결과를 한 줄씩 적는다. 짧은 이름과 긴 이름으로 돌린 글이 같아야 한다 (이름은 적지 않는다)
 //   office <이름> [hold]  LibreOffice 가 하나만 뜨게 하는 차례 (sal 의 osl_createPipe). 되면 "opened", 이미 떠 있으면 "running". hold 면 죽을 때까지 쥔다
 //   alias <이름> <어떻게> 옛 훅과 Go 프로그램이 하는 대로 /tmp/.ctx_sock_<해시> 에 바로 묶는다. 어떻게: listen | bound(listen 전) | connect

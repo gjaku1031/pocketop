@@ -53,7 +53,7 @@ public class GuiService extends Service {
     private boolean started;
     private int outW, outH;
     private HandlerThread vsyncThread;
-    /** 데스크탑을 띄우고 지키는 곳은 여기 하나다 (pocketop #47) */
+    /** 데스크탑을 띄우고 지키는 곳은 여기 하나다 */
     private final DesktopOwner desktop = new DesktopOwner(new GuestDesktop(), RELAUNCH_DELAY_MS);
     private Thread desktopThread;
     /** 아래 둘은 {@link #startPulse} 만 만든다 */

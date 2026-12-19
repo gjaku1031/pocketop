@@ -13,6 +13,6 @@
  *     (모니터의 도는 주사율은 기준 화면 옆의 {@link io.github.gjaku1031.pocketop.pacesetter.ActualRefresh} 가 잰다, #408).</li>
  * <li>{@link io.github.gjaku1031.pocketop.moonlight.FrameTrace}: 프레임 흐름 기록 (#135) — 끊김이 어느 단계에서 생기는지 가른다.</li>
  * </ul>
- * 소리와 게임패드(#86)·클립보드(#87)·폰 화면 화면(#88)은 아직 없다. 붙일 자리는 각 클래스 주석에 적었다.
+ * 소리와 게임패드(#86)·클립보드(#87)·폰 화면(#88)은 아직 없다. 붙일 자리는 각 클래스 주석에 적었다.
  */
 package io.github.gjaku1031.pocketop.moonlight;

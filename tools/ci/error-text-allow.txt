@@ -28,3 +28,7 @@ android/app/src/main/java/io/github/gjaku1031/pocketop/connectrace/ShellClipboar
 android/app/src/main/java/io/github/gjaku1031/pocketop/connectrace/ShellClipboard.java: return "IClipboard 를 찾지 못함 (" + e.getClass().getSimpleName() + ")";
 # 크래시 보고 (#23): 폰의 파일에만 적고, 나가기 전에 report.Redactor 가 예외의 글을 지운다
 android/app/src/main/java/io/github/gjaku1031/pocketop/report/CrashText.java: sb.append(head(t.getClass().getName(), t.getMessage())).append('\n');
+# 이름 찾기 (GuestNames): 안드로이드의 해석 실패 글에서 오류 이름만 읽어 "없음/다시" 를 가른다. 화면에도 로그에도 내지 않는다
+android/app/src/main/java/io/github/gjaku1031/pocketop/guest/GuestNameProtocol.java: String m = cause.getMessage();
+# 위와 같다
+android/app/src/main/java/io/github/gjaku1031/pocketop/guest/GuestNameProtocol.java: String m = error.getMessage();

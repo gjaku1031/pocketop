@@ -968,6 +968,11 @@
     <string name="install_unpack_desktop_n">데스크톱 푸는 중 (%1$d개)</string>
     <string name="install_put_gpu">GPU 드라이버 넣는 중</string>
     <string name="install_old_gpu_left">옛 GPU 드라이버 폴더를 지우지 못함 (쓰지 않으니 그대로 둠): /%1$s</string>
+    <string name="job_name_driver">GPU 드라이버 갱신</string>
+    <string name="driver_updated">GPU 드라이버 %1$s → %2$s</string>
+    <string name="driver_failed">GPU 드라이버를 바꾸지 못함 (%1$s). 다음 시도까지 지금 드라이버 사용</string>
+    <string name="driver_wait_desktop">새 GPU 드라이버 대기 중 (데스크톱 실행 중)</string>
+    <string name="driver_busy">새 GPU 드라이버 대기 중 (다른 우분투 작업 중)</string>
     <string name="install_finish_desktop">데스크톱 마무리 중</string>
     <string name="install_gpu_empty">받은 GPU 드라이버(DD-Turnip) 묶음에 드라이버 파일이 없습니다. Pocketop 업데이트 필요</string>
     <string name="install_got">받음: %1$s (%2$d B, sha256 확인)</string>
@@ -1013,6 +1018,7 @@
     <string name="backup_no_stage">import 폴더를 만들 수 없습니다</string>
     <string name="backup_checking_password">비밀번호를 확인하는 중…</string>
     <string name="backup_not_pocketopbak">Pocketop 백업 파일이 아닙니다 (.pocketopbak 파일 필요)</string>
+    <string name="backup_before_rename">Pocketop 0.5.3 이하에서 만든 백업이라 읽을 수 없습니다</string>
     <string name="backup_not_backup">Pocketop 백업 파일이 아닙니다</string>
     <string name="backup_not_ours">Pocketop 백업 파일이 아니거나 손상되었습니다</string>
     <string name="backup_links">하드 링크 %1$,d개를 복사로 채움%2$s</string>

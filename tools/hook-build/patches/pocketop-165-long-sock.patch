@@ -1,59 +1,65 @@
-Pocketop: 상류에 없는 Pocketop 의 고침 (pocketop#165). 긴 유닉스 소켓 이름도 제 이름의 자리에 파일로 있게 한다: 강제로 죽은 뒤
+Pocketop: 상류에 없는 Pocketop 의 고침. 긴 유닉스 소켓 이름도 제 이름의 자리에 파일로 있게 한다: 강제로 죽은 뒤
 남은 소켓을 프로그램이 스스로 보고 지울 수 있다 (LibreOffice 가 말없이 안 열리던 것).
 코드와 까닭은 tools/hook-build/pocketop/long-sock.c 에 있고 build-hook.sh 가 hook/pocketop/long-sock.c 로 넣는다. 이 패치는 부르는 줄만 달고,
 그 코드가 대신하는 상류의 unlink_mapped_unix_socket 을 뺀다. 시험은 test/long-sock-test.sh.
 
+diff --git a/tools/nativeguest/ddnatv-hook.c b/tools/nativeguest/ddnatv-hook.c
+index 6655a0cd0..1964d5365 100644
 --- a/tools/nativeguest/ddnatv-hook.c
 +++ b/tools/nativeguest/ddnatv-hook.c
-@@ -76,6 +76,7 @@
+@@ -78,6 +78,7 @@
  #include "hook/setup.c"
- #include "hook/pocketop/camera.c" // Pocketop: 가짜 V4L2 카메라 /dev/video0, 파일은 tools/hook-build/pocketop/camera.c (#420)
  #include "hook/files.c"
-+#include "hook/pocketop/long-sock.c" // Pocketop: 긴 유닉스 소켓 이름도 제자리에 파일로 있게 한다 (pocketop#165)
+ #include "hook/watches.c"
++#include "hook/pocketop/long-sock.c" // Pocketop: 긴 유닉스 소켓 이름도 제자리에 파일로 있게 한다
  #include "hook/fileops.c"
- #include "hook/rawtrap.c" // Pocketop: Bun 이 직접 부르는 경로 시스템 콜의 덫 (이전 저장소 #308)
  #include "hook/identity.c"
+ #include "hook/kept.c"
+diff --git a/tools/nativeguest/hook/fileops.c b/tools/nativeguest/hook/fileops.c
+index b87747689..d2248110a 100644
 --- a/tools/nativeguest/hook/fileops.c
 +++ b/tools/nativeguest/hook/fileops.c
-@@ -113,7 +113,7 @@
+@@ -113,7 +113,7 @@ int unlink(const char *pathname) {
      if (!orig_unlink) orig_unlink = (int (*)(const char *))dlsym(RTLD_NEXT, "unlink");
      char buf[PATH_MAX];
      const char *target = rewrite_path(pathname, buf, sizeof(buf));
 -    unlink_mapped_unix_socket(target);
-+    dsock_unlink_named(target); // Pocketop: pocketop#165
++    dsock_unlink_named(target); // Pocketop: 긴 유닉스 소켓 이름
      dev_t hl_dev = 0;
      ino_t hl_ino = 0;
      int hardlinked = lookup_emulated_hardlink_at(AT_FDCWD, target, &hl_dev, &hl_ino);
-@@ -124,7 +124,7 @@
+@@ -124,7 +124,7 @@ int unlink(const char *pathname) {
          ret = orig_unlink(target);
      }
      if (ret == 0 && hardlinked) unregister_emulated_hardlink(hl_dev, hl_ino);
 -    return ret;
-+    return dsock_unlinked(target, ret); // Pocketop: pocketop#165
++    return dsock_unlinked(target, ret); // Pocketop: 긴 유닉스 소켓 이름
  }
  
  // Hook unlinkat
-@@ -138,7 +138,7 @@
+@@ -138,7 +138,7 @@ int unlinkat(int dirfd, const char *pathname, int flags) {
      ino_t hl_ino = 0;
      int hardlinked = 0;
      if (target) {
 -        unlink_mapped_unix_socket(target);
-+        if (!(flags & AT_REMOVEDIR)) dsock_unlink_named(target); // Pocketop: pocketop#165
++        if (!(flags & AT_REMOVEDIR)) dsock_unlink_named(target); // Pocketop: 긴 유닉스 소켓 이름
          hardlinked = lookup_emulated_hardlink_at(dirfd, target, &hl_dev, &hl_ino);
      }
      int ret = orig_unlinkat ? orig_unlinkat(dirfd, target, flags) : -1;
-@@ -147,7 +147,7 @@
+@@ -147,7 +147,7 @@ int unlinkat(int dirfd, const char *pathname, int flags) {
          ret = orig_unlinkat(dirfd, target, flags);
      }
      if (ret == 0 && hardlinked) unregister_emulated_hardlink(hl_dev, hl_ino);
 -    return ret;
-+    return flags & AT_REMOVEDIR ? ret : dsock_unlinked(target, ret); // Pocketop: pocketop#165
++    return flags & AT_REMOVEDIR ? ret : dsock_unlinked(target, ret); // Pocketop: 긴 유닉스 소켓 이름
  }
  
  // Hook rmdir
+diff --git a/tools/nativeguest/hook/setup.c b/tools/nativeguest/hook/setup.c
+index 71531c8f9..a3f87a3e0 100644
 --- a/tools/nativeguest/hook/setup.c
 +++ b/tools/nativeguest/hook/setup.c
-@@ -896,26 +896,4 @@
+@@ -927,26 +927,4 @@ static const char *rewrite_unix_socket_path(const char *sun_path, char *out_buf,
      return out_buf;
  }
  
@@ -80,23 +86,25 @@ Pocketop: 상류에 없는 Pocketop 의 고침 (pocketop#165). 긴 유닉스 소
 -}
 -
  #endif /* !DDNATV_HOST_TEST */
+diff --git a/tools/nativeguest/hook/sockets.c b/tools/nativeguest/hook/sockets.c
+index 8105acd7d..a7c339a46 100644
 --- a/tools/nativeguest/hook/sockets.c
 +++ b/tools/nativeguest/hook/sockets.c
-@@ -114,6 +114,8 @@
+@@ -114,6 +114,8 @@ int bind(int sockfd, const struct sockaddr *addr, socklen_t addrlen) {
              char guest[sizeof(sun->sun_path) + 1];
              copy_unix_path(sun, addrlen, guest);
              rewrite_unix_socket_path(guest, mod_sun.sun_path, sizeof(mod_sun.sun_path));
 +            int long_ret;
-+            if (dsock_bind(sockfd, guest, &mod_sun, orig_bind, &long_ret)) return long_ret; // Pocketop: pocketop#165
++            if (dsock_bind(sockfd, guest, &mod_sun, orig_bind, &long_ret)) return long_ret; // Pocketop: 긴 유닉스 소켓 이름
              return orig_bind ? orig_bind(sockfd, (struct sockaddr *)&mod_sun, sizeof(mod_sun)) : -1;
          }
      }
-@@ -146,6 +148,8 @@
+@@ -146,6 +148,8 @@ int connect(int sockfd, const struct sockaddr *addr, socklen_t addrlen) {
              char followed[PATH_MAX];
              const char *path = guest[0] == '/' ? follow_guest_link(guest, followed, sizeof(followed)) : guest;
              rewrite_unix_socket_path(path, mod_sun.sun_path, sizeof(mod_sun.sun_path));
 +            int long_ret;
-+            if (dsock_connect(sockfd, path, &mod_sun, orig_connect, &long_ret)) return long_ret; // Pocketop: pocketop#165
++            if (dsock_connect(sockfd, path, &mod_sun, orig_connect, &long_ret)) return long_ret; // Pocketop: 긴 유닉스 소켓 이름
              return orig_connect ? orig_connect(sockfd, (struct sockaddr *)&mod_sun, sizeof(mod_sun)) : -1;
          }
      }
