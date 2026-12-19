@@ -808,6 +808,8 @@
     <string name="guest_mic_name">Pocketop 마이크</string>
     <!-- 설정 화면 (#15) -->
     <string name="home_settings">설정</string>
+    <string name="home_phone_output">폰을 둘째 화면으로</string>
+    <string name="home_phone_output_sub">끄기: Ctrl+Alt+Shift+D</string>
     <string name="setting_picture_bad">읽을 수 없는 그림입니다</string>
     <string name="settings_group_look">모양</string>
     <string name="settings_group_input">키보드와 마우스</string>

@@ -38,6 +38,8 @@ public final class GuestScripts {
             new Script("pocketop-plasmashell-keeper.sh", "usr/local/bin/pocketop-plasmashell-keeper"),
             new Script("pocketop-keyboard-layout.sh", "usr/local/bin/pocketop-keyboard-layout"),
             new Script("pocketop-kwin.sh", "usr/local/bin/pocketop-kwin"),
+            // 폰 출력 (폰 화면을 데스크탑의 둘째 출력으로): KWin 의 둘째 출력을 켜고 끄고 배치를 앱에 알린다
+            new Script("pocketop-phone-output.sh", "usr/local/bin/pocketop-phone-output"),
             // 클립보드 다리: Pocketop 합성기(wayland-0) ↔ 중첩 KWin(wayland-1). pocketop-desktop.sh 가 세션 autostart 로 띄운다
             new Script("pocketop-clip-bridge.py", "usr/local/bin/pocketop-clip-bridge"));
 

@@ -243,6 +243,23 @@ int ahb_swapchain_present(struct dmabuf_buffer *b, struct surface *s, int scene_
     return 0;
 }
 
+/**
+ * Pocketop: 폰 출력의 창이 붙인 버퍼를 복사 없이 폰 화면의 레이어에 올린다 (ahb_swapchain_present 의 폰 출력판).
+ * 다 그렸다는 fence 를 못 뽑으면 올리지 않는다: 부르는 쪽이 복사 경로로 간다.
+ * @param b 폰 출력 창의 dmabuf
+ * @return 0 올림, -1 못 올림
+ */
+int ahb_swapchain_present_phone(struct dmabuf_buffer *b) {
+    struct ahb_buf *ab = b ? *droiddeck_dmabuf_ahb_slot(b) : NULL;
+    if (!ab) return -1;
+    const int dmabuf_fd = droiddeck_dmabuf_fd(b);
+    struct droiddeck_dma_buf_sync_file exp = {.flags = DROIDDECK_DMA_BUF_SYNC_READ, .fd = -1};
+    if (dmabuf_fd < 0 || ioctl(dmabuf_fd, DROIDDECK_DMA_BUF_IOCTL_EXPORT_SYNC_FILE, &exp) != 0 || exp.fd < 0) return -1;
+    if (sc_layer_present_phone_ahb(ab->ahb, ab->w, ab->h, exp.fd, (void *)(uintptr_t)ab->id) != 0) return -1;
+    ab->on_layer = 1; /* 다음 버퍼로 갈릴 때 화면이 놓을 때까지 반납을 미룬다 (ahb_swapchain_defer_release) */
+    return 0;
+}
+
 int ahb_swapchain_last_frame_age_ms(void) {
     int64_t t = g_last_zero_copy_ns;
     if (!t) return -1;

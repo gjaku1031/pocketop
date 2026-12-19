@@ -33,7 +33,10 @@ mkdir -p /tmp/.X11-unix /tmp/.ICE-unix && chmod 1777 /tmp/.X11-unix /tmp/.ICE-un
 mkdir -p /var/lib/dbus && ln -sf /etc/machine-id /var/lib/dbus/machine-id
 # startplasma-wayland 이 부르는 kwin_wayland_wrapper 를 가로채 중첩 옵션을 붙인다
 B=/usr/local/lib/pocketop/bin; mkdir -p $B
-printf '#!/bin/sh\nexec /usr/bin/kwin_wayland_wrapper --wayland-display wayland-0 --socket wayland-1 --width %s --height %s --no-lockscreen "$@"\n' "$W" "$H" > $B/kwin_wayland_wrapper
+# 폰 출력 (폰 화면을 둘째 출력으로): 앱이 POCKETOP_PHONE_OUTPUT=1 을 넘기면 KWin 을 출력 둘(WL-0 모니터, WL-1 폰)로 띄운다.
+# 둘째 출력의 크기는 컴포지터가 창을 configure 해서 정한다. 켜고 끄기와 배치는 pocketop-phone-output
+OUTPUTS=1; [ "${POCKETOP_PHONE_OUTPUT:-0}" = 1 ] && OUTPUTS=2
+printf '#!/bin/sh\nexec /usr/bin/kwin_wayland_wrapper --wayland-display wayland-0 --socket wayland-1 --width %s --height %s --output-count %s --no-lockscreen "$@"\n' "$W" "$H" "$OUTPUTS" > $B/kwin_wayland_wrapper
 # KWin 이 죽으면 데스크탑째 끝낸다 (pocketop-kwin, #114). $$ 는 아래 exec 로 dbus-run-session 이 되는, 앱이 지켜보는 pid 다
 rm -f "$XDG_RUNTIME_DIR/pocketop-kwin-started"
 printf '#!/bin/sh\n%s\nGALLIUM_THREAD=0 exec /usr/local/bin/pocketop-kwin %s "$@"\n' "$KWIN_GPU" $$ > $B/kwin_wayland

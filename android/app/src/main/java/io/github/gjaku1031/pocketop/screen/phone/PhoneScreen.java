@@ -625,6 +625,7 @@ public class PhoneScreen implements TileGrid.Listener {
                 if (QuitLater.of(act).run(act)) break;   // '나중에' 로 미룬 우분투 일부터
                 act.quitPocketop(true);
                 return;   // 확인 없이 바로. 화면이 곧 닫힌다: 다시 그리지 않는다
+            case PHONE_OUTPUT: act.phoneOutput.toggle(); break;
             case MOUSE: act.capture.toggleMouse(InputCapture.Cause.TILE); break;
             case KEYBOARD: act.capture.toggleKeyboard(InputCapture.Cause.TILE); break;
             case PICK:
