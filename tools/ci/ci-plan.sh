@@ -1,9 +1,10 @@
 #!/bin/bash
 # build 워크플로의 preflight job 이 이 실행에서 무엇을 돌릴지 정한다 (ci-quick). 답은 GITHUB_OUTPUT 꼴(이름=값) 줄로 표준 출력에.
 #
-# usage: tools/ci/ci-plan.sh paths <바탕 커밋> <끝 커밋>   바뀐 파일로 무엇을 돌릴지: kwin= ext_tools= apk= (true|false)
-#                                                         apk 는 PR 에서 APK 를 끝까지 묶을지다 (아니면 컴파일·단위 시험·lint 만, android job).
-#                                                         main·태그 push 는 워크플로가 apk=true 로 덮는다.
+# usage: tools/ci/ci-plan.sh paths <바탕 커밋> <끝 커밋>   PR(빠른 층)에서 바뀐 파일로 무엇을 더 돌릴지: full= native= ext_tools= (true|false)
+#                                                         full: 느린 층 전부(APK 묶기·훅·KWin). native: android job 이 네이티브(NDK·CMake)도 컴파일할지.
+#                                                         ext_tools: 확장 목록 도구 시험.
+#                                                         느린 층(손 실행)·릴리스 층(main·태그)은 워크플로가 모두 true 로 둔다.
 #                                                         바탕을 모르면(빈 값, 0000…, 저장소에 없음) 모두 true
 #        tools/ci/ci-plan.sh all                         모두 true (손으로 돌린 실행, 시험을 다 도는 태그)
 #        tools/ci/ci-plan.sh main-run <커밋>             태그 실행: 같은 커밋의 main push build 가 끝나기를 기다려 tests= 를 답한다.
@@ -16,15 +17,14 @@
 # 판단할 수 없으면(바탕을 모름, merge base 없음, 이 스크립트나 build.yml 을 고침) 늘 모두 돌리는 쪽으로 넘어진다.
 set -euo pipefail
 
-# 확장 엔진 시험(ext-engine job, 26분)은 여기서 고르지 않는다: 0.6.0 에서 지울 코드라 저절로 돌지 않고, build 워크플로를 손으로
-# 돌릴 때 입력 ext_engine 을 켜야 돈다 (사용자 12-20)
+# CI 의 세 층 (build.yml 머리): PR 은 빠른 층이라 APK 묶기·훅·KWin 시험을 돌지 않고, 손 실행(느린 층)과 main·태그(릴리스 층)가 돈다.
+# 확장 엔진 시험(ext-engine)은 어느 층에서도 저절로 돌지 않는다 (손 실행의 입력 ext_engine, 0.6.0 에서 지울 코드, 사용자 12-20).
 
-# KWin 이 죽은 데스크탑 시험(kwin-death job): plasma-container/kwin-death.sh 가 까는 게스트 스크립트 둘과 컨테이너
-kwin_path() {
+# 네이티브를 컴파일해야 드러나는 것 (PR 의 android job 이 :app:mergeDebugNativeLibs 를 더한다): C/C++·JNI, 남의 코드, CMake 를 부르는 gradle 설정
+native_path() {
   case $1 in
-    guest/assets/linux/pocketop-desktop.sh|guest/assets/linux/pocketop-kwin.sh) return 0 ;;
-    tools/rootfs/kwin-death-test.sh|tools/rootfs/plasma-container/*) return 0 ;;
-    tools/guest-bin/cross-run.sh|tools/guest-bin/cross-setup.sh) return 0 ;;
+    android/app/src/main/cpp/*|android/moonlight/src/main/jni/*|android/third_party/*) return 0 ;;
+    android/build.gradle|android/*/build.gradle|android/settings.gradle|android/gradle.properties|android/gradlew*|android/gradle/*) return 0 ;;
   esac
   return 1
 }
@@ -39,24 +39,7 @@ ext_tools_path() {
   return 1
 }
 
-# APK 를 끝까지 묶어야만 드러나는 것 (apk job): 빌드 스크립트·gradle(assets 를 만드는 guestAssets·legalAssets·copyExtensionSchema 도 여기),
-# 네이티브(NDK·CMake), APK 에 들어가는 훅 바이너리, 라이선스(legal-check 가 APK 를 본다), debug 에만 있는 것, release 종류만의 시험,
-# APK 를 보는 검사와 판 번호. Java·리소스·매니페스트는 PR 의 android job 이 컴파일로 잡는다.
-# assets 의 내용만 바뀐 것(guest/rootfs·guest/assets 의 스크립트, src/main/assets 의 글)은 묶어도 더 드러나는 것이 없어 넣지 않는다:
-# 게스트 파일 이름 규칙(. 이나 _ 로 시작하면 aapt 가 뺌)은 android job 이 :app:guestAssets 를 돌려 잡는다
-apk_path() {
-  case $1 in
-    android/build.gradle|android/*/build.gradle|android/settings.gradle|android/gradle.properties|android/gradlew*|android/gradle/*) return 0 ;;
-    android/app/src/main/cpp/*|android/moonlight/src/main/jni/*|android/third_party/*) return 0 ;;
-    android/app/src/debug/*|android/app/src/testRelease/*|android/*/proguard*) return 0 ;;
-    tools/guest-bin/*|tools/hook-build/*|guest/libpocketopgpu/*|extensions/schema/*) return 0 ;;
-    LICENSE*|NOTICE*|COPYING*|licenses/*|*/LICENSE|*/LICENSE.*|*/LICENSE-*|*/COPYING|*/COPYING.*|*/NOTICE|*/NOTICE.txt|*OFL*.txt|*THIRD_PARTY_NOTICES*) return 0 ;;
-    tools/ci/legal-check.py|tools/ci/release-apk-check.py|tools/ci/apk-align-check.py|tools/ci/version-code.sh|tools/ci/version-name.sh) return 0 ;;
-  esac
-  return 1
-}
-
-# 무엇을 돌릴지 정하는 것 자신: 고치면 job 정의나 경로 목록이 바뀌었을 수 있어 모두 돌린다
+# 무엇을 돌릴지 정하는 것 자신: 고치면 job 정의나 경로 목록이 바뀌었을 수 있어 PR 에서도 느린 층까지 모두 돌린다
 plan_path() {
   case $1 in
     .github/workflows/build.yml|tools/ci/ci-plan.sh) return 0 ;;
@@ -66,21 +49,20 @@ plan_path() {
 
 # 표준 입력의 파일 이름(한 줄에 하나)을 보고 셋을 답한다
 classify() {
-  local kwin=false ext_tools=false apk=false f
+  local native=false ext_tools=false f
   while IFS= read -r f; do
     [ -n "$f" ] || continue
     if plan_path "$f"; then
       echo "ci-plan.sh: $f 을(를) 고쳐 모두 돌린다" >&2
       all; return
     fi
-    if kwin_path "$f"; then kwin=true; fi
+    if native_path "$f"; then native=true; fi
     if ext_tools_path "$f"; then ext_tools=true; fi
-    if apk_path "$f"; then apk=true; fi
   done
-  printf 'kwin=%s\next_tools=%s\napk=%s\n' "$kwin" "$ext_tools" "$apk"
+  printf 'full=false\nnative=%s\next_tools=%s\n' "$native" "$ext_tools"
 }
 
-all() { printf 'kwin=true\next_tools=true\napk=true\n'; }
+all() { printf 'full=true\nnative=true\next_tools=true\n'; }
 
 paths() {
   local base=${1:-} head=${2:?끝 커밋}
@@ -135,41 +117,36 @@ selftest() (
   fail() { echo "selftest: $*" >&2; exit 1; }
   want() { [ "$1" = "$2" ] || fail "$3: 바란 것 '$2', 받은 것 '$1'"; }
   one() { classify <<< "$1" 2> /dev/null | tr '\n' ' '; }
-  want "$(one 'README.md')" 'kwin=false ext_tools=false apk=false ' '문서만'
-  want "$(one $'android/app/src/main/java/io/example/A.java\nandroid/app/src/main/res/values/strings.xml\nandroid/app/src/test/java/io/example/ATest.java\nandroid/moonlight/src/main/java/B.java')" 'kwin=false ext_tools=false apk=false ' 'Java·리소스·시험'
-  want "$(one $'guest/assets/linux/pocketop-open\nguest/rootfs/etc/profile.d/x.sh\nandroid/app/src/main/assets/mcp/instructions.md')" 'kwin=false ext_tools=false apk=false ' 'assets 의 내용'
-  want "$(one 'android/app/build.gradle')" 'kwin=false ext_tools=false apk=true ' 'gradle'
-  want "$(one 'android/gradle/wrapper/gradle-wrapper.properties')" 'kwin=false ext_tools=false apk=true ' 'gradle wrapper'
-  want "$(one 'android/app/src/main/cpp/pocketoppace/clock.c')" 'kwin=false ext_tools=false apk=true ' '네이티브'
-  want "$(one 'android/moonlight/src/main/jni/moonlight-core/openssl/build.sh')" 'kwin=false ext_tools=false apk=true ' '문라이트 네이티브'
-  want "$(one 'android/app/src/debug/AndroidManifest.xml')" 'kwin=false ext_tools=false apk=true ' 'debug 만'
-  want "$(one 'NOTICE')" 'kwin=false ext_tools=false apk=true ' '고지'
-  want "$(one 'android/third_party/x/LICENSE')" 'kwin=false ext_tools=false apk=true ' '남의 코드 라이선스'
-  want "$(one 'tools/hook-build/patches/a.patch')" 'kwin=false ext_tools=false apk=true ' '훅 패치'
-  want "$(one $'android/app/build.gradle\n.github/workflows/build.yml')" 'kwin=true ext_tools=true apk=true ' 'build 워크플로'
-  want "$(one 'tools/ci/ci-plan.sh')" 'kwin=true ext_tools=true apk=true ' '이 스크립트'
-  want "$(one '.github/workflows/ext-index.yml')" 'kwin=false ext_tools=true apk=false ' '목록 워크플로'
-  want "$(one 'extensions/wine/install.sh')" 'kwin=false ext_tools=false apk=false ' '확장'
-  want "$(one 'guest/rootfs/usr/local/lib/pocketop/ext_engine.py')" 'kwin=false ext_tools=false apk=false ' '엔진'
-  want "$(one 'tools/rootfs/ext_wine_test.py')" 'kwin=false ext_tools=false apk=false ' '엔진 시험'
-  want "$(one 'guest/assets/linux/pocketop-kwin.sh')" 'kwin=true ext_tools=false apk=false ' 'KWin 스크립트'
-  want "$(one 'tools/rootfs/plasma-container/Dockerfile')" 'kwin=true ext_tools=false apk=false ' 'Plasma 컨테이너'
-  want "$(one 'tools/guest-bin/cross-run.sh')" 'kwin=true ext_tools=false apk=true ' '컨테이너 도구'
-  want "$(one 'extensions/schema/extension-v1.schema.json')" 'kwin=false ext_tools=true apk=true ' '확장 스키마 (앱 assets)'
-  want "$(one 'tools/ci/ext-publish.sh')" 'kwin=false ext_tools=true apk=false ' '목록 도구'
-  want "$(one 'extensions/index.json')" 'kwin=false ext_tools=true apk=false ' '목록'
-  want "$(one 'guest/assets/linux/pocketop-desktop.sh.bak')" 'kwin=false ext_tools=false apk=false ' '이름이 비슷한 다른 파일'
+  want "$(one 'README.md')" 'full=false native=false ext_tools=false ' '문서만'
+  want "$(one $'android/app/src/main/java/io/example/A.java\nandroid/app/src/main/res/values/strings.xml\nandroid/app/src/test/java/io/example/ATest.java\nandroid/moonlight/src/main/java/B.java')" 'full=false native=false ext_tools=false ' 'Java·리소스·시험'
+  want "$(one $'guest/assets/linux/pocketop-open\nguest/rootfs/etc/profile.d/x.sh\nandroid/app/src/main/assets/mcp/instructions.md')" 'full=false native=false ext_tools=false ' 'assets 의 내용'
+  want "$(one $'tools/hook-build/patches/a.patch\ntools/guest-bin/build.sh\nguest/libpocketopgpu/drm.c')" 'full=false native=false ext_tools=false ' '훅 (느린 층이 본다)'
+  want "$(one $'guest/assets/linux/pocketop-kwin.sh\ntools/rootfs/plasma-container/Dockerfile')" 'full=false native=false ext_tools=false ' 'KWin (느린 층이 본다)'
+  want "$(one $'guest/rootfs/usr/local/lib/pocketop/ext_engine.py\nextensions/wine/install.sh\ntools/rootfs/ext_wine_test.py')" 'full=false native=false ext_tools=false ' '확장 엔진 (손으로만)'
+  want "$(one 'android/app/src/main/cpp/pocketoppace/clock.c')" 'full=false native=true ext_tools=false ' '네이티브'
+  want "$(one 'android/app/src/main/cpp/CMakeLists.txt')" 'full=false native=true ext_tools=false ' 'CMake'
+  want "$(one 'android/moonlight/src/main/jni/moonlight-core/openssl/build.sh')" 'full=false native=true ext_tools=false ' '문라이트 네이티브'
+  want "$(one 'android/third_party/x/LICENSE')" 'full=false native=true ext_tools=false ' '남의 코드'
+  want "$(one 'android/app/build.gradle')" 'full=false native=true ext_tools=false ' 'gradle'
+  want "$(one 'android/gradle/wrapper/gradle-wrapper.properties')" 'full=false native=true ext_tools=false ' 'gradle wrapper'
+  want "$(one $'android/app/build.gradle\n.github/workflows/build.yml')" 'full=true native=true ext_tools=true ' 'build 워크플로'
+  want "$(one 'tools/ci/ci-plan.sh')" 'full=true native=true ext_tools=true ' '이 스크립트'
+  want "$(one '.github/workflows/ext-index.yml')" 'full=false native=false ext_tools=true ' '목록 워크플로'
+  want "$(one 'extensions/schema/extension-v1.schema.json')" 'full=false native=false ext_tools=true ' '확장 스키마'
+  want "$(one 'tools/ci/ext-publish.sh')" 'full=false native=false ext_tools=true ' '목록 도구'
+  want "$(one 'extensions/index.json')" 'full=false native=false ext_tools=true ' '목록'
+  want "$(one 'android/app/src/main/cpp.txt')" 'full=false native=false ext_tools=false ' '이름이 비슷한 다른 파일'
 
   t=$(mktemp -d); trap 'rm -rf "$t"' EXIT
   git init -q "$t/r"
   g() { git -C "$t/r" -c user.name=t -c user.email=t@example.com "$@"; }
   g commit -q --allow-empty -m 첫; base=$(g rev-parse HEAD)
-  mkdir -p "$t/r/tools/rootfs/plasma-container"; : > "$t/r/tools/rootfs/plasma-container/x"; g add -A; g commit -q -m 컨테이너
-  want "$(cd "$t/r" && paths "$base" HEAD 2> /dev/null | tr '\n' ' ')" 'kwin=true ext_tools=false apk=false ' 'git diff'
-  want "$(cd "$t/r" && paths 0000000000000000000000000000000000000000 HEAD 2> /dev/null | tr '\n' ' ')" 'kwin=true ext_tools=true apk=true ' '새 브랜치'
-  want "$(cd "$t/r" && paths 1234567890123456789012345678901234567890 HEAD 2> /dev/null | tr '\n' ' ')" 'kwin=true ext_tools=true apk=true ' '없는 바탕'
+  mkdir -p "$t/r/android/app/src/main/cpp"; : > "$t/r/android/app/src/main/cpp/x.c"; g add -A; g commit -q -m 네이티브
+  want "$(cd "$t/r" && paths "$base" HEAD 2> /dev/null | tr '\n' ' ')" 'full=false native=true ext_tools=false ' 'git diff'
+  want "$(cd "$t/r" && paths 0000000000000000000000000000000000000000 HEAD 2> /dev/null | tr '\n' ' ')" 'full=true native=true ext_tools=true ' '새 브랜치'
+  want "$(cd "$t/r" && paths 1234567890123456789012345678901234567890 HEAD 2> /dev/null | tr '\n' ' ')" 'full=true native=true ext_tools=true ' '없는 바탕'
   g checkout -q --orphan other; g rm -rq --cached . ; g commit -q --allow-empty -m 딴; other=$(g rev-parse HEAD)
-  want "$(cd "$t/r" && paths "$other" "$base" 2> /dev/null | tr '\n' ' ')" 'kwin=true ext_tools=true apk=true ' 'merge base 없음'
+  want "$(cd "$t/r" && paths "$other" "$base" 2> /dev/null | tr '\n' ' ')" 'full=true native=true ext_tools=true ' 'merge base 없음'
 
   # main-run: 가짜 gh 가 차례로 답한다 (파일 한 줄 = 한 번의 답, 줄 안의 | 는 줄바꿈)
   export GH_REPO=example/repo CI_PLAN_POLL=0 CI_PLAN_NONE_WAIT=0 CI_PLAN_LIMIT=100
