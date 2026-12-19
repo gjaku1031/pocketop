@@ -1,6 +1,7 @@
 #!/bin/bash
 # usage: tools/ci/compositor-test.sh — 컴포지터(waylandcomp)에서 상류 DroidDeck 이 고친 함수를 떼어 호스트 컴파일러로 시험한다.
 # 컴포지터 파일은 안드로이드 헤더가 있어야 통째로 지어지므로, 함수 하나를 잘라 가짜 Vulkan·Wayland 형과 함께 짓는다.
+# Vulkan 형은 시험 폴더의 stub/vulkan/vulkan_core.h 에서 온다: 빌드 기계에는 Vulkan 헤더가 없다. 기계의 vulkan/·android/·EGL/·wayland 헤더에 기대지 않는다.
 # 상류의 tools/tests/ 시험을 옮긴 것이다 (android/app/src/test/native/waylandcomp/). native-test.sh 가 부른다.
 set -euo pipefail
 root=$(cd "$(dirname "$0")/../.." && pwd)
@@ -20,7 +21,7 @@ extract() {
 
 run() { # run <이름> <harness.c> [더할 인자...]
   local name=$1 harness=$2; shift 2
-  "${CC:-cc}" "${flags[@]}" -I"$out" "$@" -o "$out/$name" "$harness"
+  "${CC:-cc}" "${flags[@]}" -I"$tests/stub" -I"$out" "$@" -o "$out/$name" "$harness"
   "$out/$name"
 }
 
