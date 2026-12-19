@@ -10,7 +10,7 @@
 void Java_com_limelight_nvstream_jni_MoonBridge_pocketopSetNetwork(JNIEnv *env, jclass clazz, jlong networkHandle);
 
 // PlatformSockets.c 가 바라는 바깥 것
-CONNECTION_LISTENER_CALLBACKS ListenerCallbacks;
+LiLogMessage LogMessageCb;   // 본가 ec96ea0 부터 로그 콜백은 ListenerCallbacks 가 아니라 이것 (비워 두면 로그를 안 낸다)
 
 static int bound, refuse;
 static net_handle_t lastNetwork;

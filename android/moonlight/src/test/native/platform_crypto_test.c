@@ -3,6 +3,9 @@
 #include "Limelight-internal.h"
 #include <openssl/crypto.h>
 
+// PlatformCrypto.c 가 바라는 바깥 것 (본가 ec96ea0 부터 로그 콜백, 앱에서는 Connection.c 에 있다). 비워 두면 로그를 안 낸다
+LiLogMessage LogMessageCb;
+
 #define CHECK(x) do { if (!(x)) { fprintf(stderr, "%s:%d: 실패: %s\n", __FILE__, __LINE__, #x); exit(1); } } while (0)
 
 static int hex(const char* s, unsigned char* out) {
