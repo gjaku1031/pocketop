@@ -10,6 +10,7 @@
 # 무엇을 돌리나 (preflight job 이 정한다, tools/ci/ci-plan.sh):
 #   - 확장 엔진(ext-engine)·KWin(kwin-death)·확장 목록 도구 시험은 그것이 읽는 경로를 고친 변경에서만, 초안 PR 에서는 엔진·KWin 을 건너뛴다.
 #     손으로 돌린 실행(workflow_dispatch), 이 파일이나 ci-plan.sh 를 고친 변경, 판단할 수 없을 때는 다 돈다. 경로 목록은 ci-plan.sh 에
+#   - PR 은 APK 를 끝까지 묶지 않고 android job 이 컴파일·단위 시험·lint 만 한다. 빌드 스크립트·네이티브·훅·라이선스를 고친 PR 과 main·태그는 apk job
 #   - 게스트 훅(guest-bin)은 입력(tools/guest-bin·tools/hook-build·guest/libpocketopgpu)이 같으면 캐시한 결과물을 쓰고 빌드·arm64 흉내 시험을 건너뛴다
 #   - 태그: 같은 커밋의 main build 가 끝나기를 GitHub 호스트 runner 에서 기다린다 (그동안 self-hosted 기계를 뺏지 않는다).
 #     main 에서 초록이었으면 시험을 건너뛰고 release APK 짓기·검사·Release 만, 아니면 모두 돈다
@@ -60,6 +61,7 @@ jobs:
       engine: ${{ steps.plan.outputs.engine }}
       kwin: ${{ steps.plan.outputs.kwin }}
       ext_tools: ${{ steps.plan.outputs.ext_tools }}
+      apk: ${{ steps.plan.outputs.apk }}
     steps:
       # 이 저장소의 main·태그 push 에서 키가 없으면 실패한다: debug 키로 서명한 판이 나가면 쓰던 폰에 덮어 깔리지 않는다
       # (시크릿 이름을 바꾼 뒤 저장소 설정에 만들지 않은 때, #201·0.5.4). 값은 비었는지만 본다. 키를 푸는 것은 apk job
@@ -93,26 +95,28 @@ jobs:
           [[ $out =~ ^tests=(true|false)$ ]] || { echo "::warning::ci-plan.sh main-run 의 답이 이상함($out) → 시험을 다 돈다"; out=tests=true; }
           echo "$out" | tee -a "$GITHUB_OUTPUT"
 
-      - name: 확장 쪽 시험을 돌릴지 (바뀐 경로)
+      - name: 확장 쪽 시험과 APK 묶기를 돌릴지 (바뀐 경로)
         id: plan
         env:
           EVENT: ${{ github.event_name }}
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
           HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
           TAG_TESTS: ${{ steps.tag.outputs.tests }}
-        # 판단할 수 없으면(스크립트가 죽음, 답이 셋이 아님) 모두 돌리는 쪽으로. 받는 job 도 'false' 가 아니면 돈다
+        # 판단할 수 없으면(스크립트가 죽음, 답이 넷이 아님) 모두 돌리는 쪽으로. 받는 job 도 'false' 가 아니면 돈다 (android job 만 거꾸로).
+        # main·태그 push 는 개발판·안정판을 내야 하므로 늘 apk=true
         run: |
-          all=$'engine=true\nkwin=true\next_tools=true'
+          all=$'engine=true\nkwin=true\next_tools=true\napk=true'
           if [ "$EVENT" = workflow_dispatch ] || [ "$TAG_TESTS" = true ]; then
             plan=$all
           elif [ "$TAG_TESTS" = false ]; then
-            plan=$'engine=false\nkwin=false\next_tools=false'
+            plan=$'engine=false\nkwin=false\next_tools=false\napk=true'
           elif ! plan=$(tools/ci/ci-plan.sh paths "$BASE" "$HEAD"); then
             echo "::warning::ci-plan.sh paths 실패 → 모두 돌린다"; plan=$all
           fi
-          for k in engine kwin ext_tools; do
+          for k in engine kwin ext_tools apk; do
             grep -qxE "$k=(true|false)" <<< "$plan" || { echo "::warning::ci-plan.sh 의 답에 $k 가 없음 → 모두 돌린다"; plan=$all; break; }
           done
+          if [ "$EVENT" = push ]; then plan=${plan//apk=false/apk=true}; fi
           printf '%s\n' "$plan" | tee -a "$GITHUB_OUTPUT"
 
   shellcheck:
@@ -417,9 +421,64 @@ jobs:
           if [ "${#b64}" -ge 900000 ]; then echo "::error::job output 한도(1 MB)에 가까움: ${#b64} 글자 — 넘기는 길을 바꿀 것"; exit 1; fi
           echo "tgz=$b64" >> "$GITHUB_OUTPUT"
 
-  # 태그에서 main 이 이미 초록이면(preflight 의 tests=false) release APK 만 짓고 검사해 넘긴다: 단위 시험·lint·debug 빌드는 main 에서 돌았다
+  # APK 를 묶지 않는 PR 의 앱 검사 (ci-apk): Java 컴파일(debug·release), 리소스·매니페스트(R 을 만드는 aapt2 링크), 단위 시험, :app lint, 게스트 assets.
+  # 네이티브 빌드·APK 묶기·APK 검사는 하지 않으므로 guest-bin 을 기다리지 않는다. 그것을 고친 PR 은 preflight 가 apk=true 로 아래 apk job 을 돌린다
+  # (경로는 tools/ci/ci-plan.sh 의 apk_path). preflight 의 답이 비거나 이상하면 apk job 쪽이 돈다 ('false' 일 때만 여기)
+  android:
+    needs: preflight
+    if: needs.preflight.outputs.apk == 'false'
+    runs-on: ${{ github.event.repository.private && fromJSON('["self-hosted","linux","x64"]') || 'ubuntu-latest' }}
+    timeout-minutes: 30
+    env:
+      ORG_GRADLE_PROJECT_pocketopBranch: ${{ github.head_ref || github.ref_name }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      # NDK·CMake 는 쓰지 않지만 AGP 가 설정 단계에서 찾을 수 있어 apk job 과 같은 목록
+      - name: Android SDK 패키지 (러너에 없는 것만 받는다)
+        run: |
+          need=()
+          for p in "platforms;android-37.0" "build-tools;37.0.0" "ndk;27.1.12297006" "cmake;3.31.6"; do
+            [ -d "$ANDROID_HOME/${p//;//}" ] || need+=("$p")
+          done
+          echo "설치할 것: ${need[*]:-없음}"
+          if [ ${#need[@]} -gt 0 ]; then
+            sdk="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+            (yes || true) | "$sdk" --licenses > /dev/null
+            "$sdk" --install "${need[@]}"
+          fi
+
+      - uses: gradle/actions/setup-gradle@v4 # ~/.gradle 캐시 (main 에서만 쓰고, PR 은 읽기만)
+
+      # gradle 을 한 번만 띄운다 (--no-daemon 은 띄울 때마다 설정에 20초쯤). release 는 컴파일만: debug 에만 있는 것을 main 코드가 부르면 여기서 깨진다.
+      # release 종류의 단위 시험(testRelease)은 build.gradle 을 고친 PR·main·태그의 apk job 에서. :moonlight 의 lint 는 관문이 아니라 뺀다.
+      # :app:guestAssets 는 게스트 파일을 assets 꼴로 모으며 이름 규칙(. 이나 _ 로 시작하면 aapt 가 뺌)을 본다. 훅은 없어도 된다 (apk job 만 요구)
+      - name: 컴파일 · 단위 시험 · lint · 게스트 assets
+        id: check
+        working-directory: android
+        run: ./gradlew testDebugUnitTest :app:compileReleaseJavaWithJavac :app:lint :app:guestAssets --continue --no-daemon
+
+      - name: 단위 시험·lint 보고서 (실패할 때만)
+        if: failure() && steps.check.outcome == 'failure'
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-check-report
+          path: |
+            android/app/build/reports/tests
+            android/app/build/reports/lint-results-*
+          if-no-files-found: ignore
+          retention-days: 7
+
+  # 태그에서 main 이 이미 초록이면(preflight 의 tests=false) release APK 만 짓고 검사해 넘긴다: 단위 시험·lint·debug 빌드는 main 에서 돌았다.
+  # PR 에서는 빌드 스크립트·네이티브·훅·라이선스를 고쳤을 때만 (preflight 의 apk), 아니면 위 android job
   apk:
     needs: [preflight, guest-bin]
+    if: needs.preflight.outputs.apk != 'false'
     # x64 runner(공식 도구)에서만 만든다. 꺼져 있으면 대기하다 24시간 뒤 취소된다.
     # 공개 저장소면 GitHub-hosted (x64, 공식 도구 — 폰에 깔아도 되는 빌드, ADR-0022)
     runs-on: ${{ github.event.repository.private && fromJSON('["self-hosted","linux","x64"]') || 'ubuntu-latest' }}
