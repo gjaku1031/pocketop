@@ -18,7 +18,7 @@
 설정만 남은 앱)은 상태를 두고 /etc 밖의 다시 풀린 것만 걷는다.
 
 팩이 들여온 패키지의 이름은 /var/lib/pocketop/desktop-packages 에 적는다: pocketop-desktop-remove 가 이것을 보고 지운다 (#17).
-팩에 든 이름 전부는 /var/lib/pocketop/desktop-pack-names 에 적는다: 확장 엔진이 먼저 있던 데스크탑의 것을 알아본다 (#167, ext_engine.py 의 desktop).
+팩에 든 이름 전부는 /var/lib/pocketop/desktop-pack-names 에 적는다: 지운 앱 걷기(removed_apps.py)가 먼저 있던 데스크탑의 것을 알아본다 (#167).
 
 사용법: desktop_pack.py merge [rootfs 폴더, 기본 /]
 """

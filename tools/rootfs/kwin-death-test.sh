@@ -7,7 +7,7 @@
 #  - 죽은 지 1초 안에 끝난다: 그래야 모니터가 안내 없이 검게 남지 않는다. 폰처럼 SIGTERM 이 막힌 채 띄워서 잰다
 #  - 로그아웃과 끄기는 죽은 것으로 보지 않는다
 #  - KWin 이 GPU 를 얻지 못하면 데스크탑을 한 번만 끝낸다 (F-154)
-# 컨테이너는 게스트와 같은 우분투 26.04 이고, ext-engine-test.sh 처럼 사용자 네임스페이스 + chroot 다 (CI runner 에는 docker 가 없다).
+# 컨테이너는 게스트와 같은 우분투 26.04 이고, wine-script-test.sh 처럼 사용자 네임스페이스 + chroot 다 (CI runner 에는 docker 가 없다).
 # 처음 한 번은 우분투 base 와 Plasma 를 받아 ~/.cache/pocketop-kwin-test/<이 파일의 해시>/ 에 둔다 (몇 분). 시험은 1분쯤.
 # 사용자 네임스페이스를 막아 둔 기계에서는 docker 로, plasma-container/Dockerfile 의 이미지에서 돈다.
 # usage: tools/rootfs/kwin-death-test.sh   (게스트 로그까지 보려면 SHOW=1)

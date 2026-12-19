@@ -71,10 +71,7 @@ kwriteconfig6 --file plasma-localerc --group Translations --key LANGUAGE "${LANG
 printf '[Desktop Entry]\nType=Application\nName=Pocketop input method\nName[ko]=Pocketop 입력기\nExec=/usr/local/bin/pocketop-ime\nNoDisplay=true\nX-KDE-Wayland-VirtualKeyboard=true\n' > /usr/local/share/applications/pocketop-ime.desktop
 kwriteconfig6 --file kwinrc --group Wayland --key InputMethod /usr/local/share/applications/pocketop-ime.desktop
 unset QT_IM_MODULE GTK_IM_MODULE XMODIFIERS
-# 위 막대의 칩 위젯(확장 starter)은 앱이 쓴 /run/pocketop/pocketop-bar.json 을 QML XMLHttpRequest 로 읽는다: Qt 6 은 이 값이 있어야
-# file:// 를 읽는다. 떠 있는 데스크탑에 확장을 깔아도 값이 보이게 늘 켠다
-export QML_XHR_ALLOW_FILE_READ=1
-# 예전 손질(맥 배치·상단바·ghostty, 앱 0.5.5 에서 뺐다, #187)이 Plasma 갱신 폴더에 넣던 스크립트를 치운다. 손질의 모양은 확장(starter)이 맡는다
+# 예전 손질(맥 배치·상단바·ghostty, 앱 0.5.5 에서 뺐다, #187)이 Plasma 갱신 폴더에 넣던 스크립트를 치운다
 rm -f /usr/share/plasma/shells/org.kde.plasma.desktop/contents/updates/pocketop-*.js
 # plasmashell 지킴이(/usr/local/bin/pocketop-plasmashell-keeper): 세션이 처음 띄운 것이 사라지는 경우가 있어, 없으면 다시 띄운다
 mkdir -p ~/.config/autostart

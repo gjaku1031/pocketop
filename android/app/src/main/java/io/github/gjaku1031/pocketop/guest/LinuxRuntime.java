@@ -151,8 +151,6 @@ public final class LinuxRuntime {
             if (stamp.isFile() && java.util.Arrays.equals(Files.readAllBytes(stamp.toPath()), want)) return;
             List<String> changed = GuestFiles.sync(path -> app.getAssets().open(path), r, LinuxRuntime::hookWorks);
             if (!changed.isEmpty()) Log.i(TAG, "게스트 파일 맞춤: " + changed);
-            // 글꼴을 못 넣었으면 표시(stamp)를 쓰지 않는다: 다음에 Pocketop 이 게스트를 띄울 때 다시 맞춘다
-            if (!installFonts(r)) return;
             stamp.getParentFile().mkdirs();
             Files.write(stamp.toPath(), want);
         } catch (Exception e) {
@@ -200,9 +198,6 @@ public final class LinuxRuntime {
         }
     }
 
-    /** 앱의 파일의 목록을 게스트에 쓴다 ({@link GuestFiles#writeOwned}). 확장을 깔기 전에 부른다 */
-    public static void writeOwnedFiles() throws IOException { GuestFiles.writeOwned(path -> app.getAssets().open(path), root()); }
-
     /**
      * 앱이 켤 때마다 최신으로 쓰는 게스트 프로그램 하나 ({@link GuestScripts#BASE}).
      * 두 프로세스(메인·:wayland)가 함께 쓸 수 있어 다른 이름으로 쓴 뒤 바꿔 넣는다 (도는 스크립트가 반쯤 쓰인 파일을 읽지 않게)
@@ -221,30 +216,6 @@ public final class LinuxRuntime {
         } catch (IOException e) {
             Log.w(TAG, name + " 설치 실패", e);
         }
-    }
-
-    /**
-     * 화면 틀 글꼴 Pretendard 세 굵기를 게스트에 (#421): 데스크탑 위 막대가 모니터 상단 바와 같은 글꼴로 그린다.
-     * APK 의 assets/fonts 것을 그대로 옮긴다 (rootfs 에 따로 묶으면 APK 에 4.7MB 가 두 번 든다). 크기가 같으면 건너뛴다.
-     * APK 가 바뀐 뒤 한 번 ({@link #syncGuestFiles}, 뒷 스레드). 셋 다 있으면 true (하나라도 못 넣었으면 false)
-     */
-    private static boolean installFonts(File r) {
-        boolean ok = true;
-        for (String name : GuestScripts.FONT_FILES) {
-            File f = new File(r, GuestScripts.FONTS + "/" + name);
-            try (java.io.InputStream in = app.getAssets().open("fonts/" + name)) {
-                byte[] want = readAll(in);
-                if (f.isFile() && f.length() == want.length) continue;
-                f.getParentFile().mkdirs();
-                File tmp = new File(f.getParentFile(), "." + name + "." + android.os.Process.myPid());
-                Files.write(tmp.toPath(), want);
-                if (!tmp.renameTo(f)) throw new IOException("rename " + f);
-            } catch (IOException e) {
-                Log.w(TAG, name + " 게스트 글꼴 넣기 실패", e);
-                ok = false;
-            }
-        }
-        return ok;
     }
 
     private static byte[] readAll(java.io.InputStream in) throws IOException {

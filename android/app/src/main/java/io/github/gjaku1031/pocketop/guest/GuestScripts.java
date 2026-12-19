@@ -3,8 +3,8 @@ package io.github.gjaku1031.pocketop.guest;
 import java.util.List;
 
 /**
- * 앱이 우분투를 쓸 때마다 스스로 맞추는 게스트 파일의 표. {@link GuestFiles} 의 목록(assets/rootfs.index)과 합친 것이 "앱의 파일" 이고,
- * 확장은 그 경로를 선언하지 못한다 (규격 6장, {@link GuestFiles#writeOwned}). 그래서 넣는 쪽은 자리를 따로 적지 않고 이 표를 돈다.
+ * 앱이 우분투를 쓸 때마다 스스로 맞추는 게스트 파일의 표. {@link GuestFiles} 의 목록(assets/rootfs.index)과 합친 것이 "앱의 파일" 이다.
+ * 넣는 쪽은 자리를 따로 적지 않고 이 표를 돈다 (치울 것을 정하는 {@link RetiredFiles} 시험도 이 표를 본다).
  */
 public final class GuestScripts {
     /**
@@ -23,7 +23,6 @@ public final class GuestScripts {
             new Script("pocketop-mcp-link", "usr/local/bin/pocketop-mcp-link"),
             new Script("pocketop-mcp-server-bridge", "usr/local/lib/pocketop/mcp-server-bridge"),
             new Script("pocketop-mcp-server-setup.py", "usr/local/lib/pocketop/mcp-server-setup.py"),
-            new Script("pocketop-ext", "usr/local/bin/pocketop-ext"),
             // 즐겨찾기 타일의 앱 목록·앱 열기·명령 (#157, favourite/AndroidFavouritePort)
             new Script("pocketop-favourite.py", "usr/local/lib/pocketop/pocketop-favourite.py"));
 
@@ -41,10 +40,6 @@ public final class GuestScripts {
             new Script("pocketop-kwin.sh", "usr/local/bin/pocketop-kwin"),
             // 클립보드 다리 (#87): Pocketop 합성기(wayland-0) ↔ 중첩 KWin(wayland-1). pocketop-desktop.sh 가 세션 autostart 로 띄운다
             new Script("pocketop-clip-bridge.py", "usr/local/bin/pocketop-clip-bridge"));
-
-    /** 데스크탑 위 막대 위젯이 FontLoader 로 읽는 화면 틀 글꼴 자리 (#421, 위젯 main.qml 과 같아야 한다) */
-    static final String FONTS = "usr/local/share/pocketop/fonts";
-    static final List<String> FONT_FILES = List.of("Pretendard-Regular.otf", "Pretendard-Medium.otf", "Pretendard-Bold.otf");
 
     /** 게스트 PulseAudio 의 설정 (gui/GuiService) */
     public static final String PULSE = "etc/pocketop/pulse.pa";

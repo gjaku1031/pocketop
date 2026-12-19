@@ -1,8 +1,7 @@
 #!/bin/bash
-# 우분투와 데스크탑의 시계가 폰의 시간대를 따르는지 (#61). 폰 없이 1초.
+# 우분투의 시계가 폰의 시간대를 따르는지 (#61). 폰 없이 1초. 데스크탑의 시계는 KDE 의 것이다 (위젯 시계는 스타터 확장과 함께 없앴다, ADR-0069).
 #  1. 켜 둔 셸: guest/assets/linux/pocketop-timezone 을 읽은 대화형 bash 안에서 시간대 파일을 바꾸고 바로 다음 `date` 를 본다 (bash 5.3 이상만).
 #     새 홈은 pocketop-guest-setup 이 /etc/bash.bashrc 에 넣는 줄로, 예전 홈은 ~/.bashrc 의 블록까지 겹쳐서도
-#  2. 데스크탑 위젯의 시계: main.qml 의 clock() 을 node 로 돌린다 (여름 시간이 바뀌는 분 포함)
 # usage: tools/rootfs/timezone-test.sh   하나라도 틀리면 1
 set -uo pipefail
 root=$(cd "$(dirname "$0")/../.." && pwd)
@@ -53,25 +52,5 @@ else
   echo "건너뜀: 켜 둔 셸 (bash 5.3 이 없음, 우분투 26.04 의 것이 5.3)"
 fi
 
-if command -v node >/dev/null; then
-  python3 - "$root/extensions/starter/plasmoid/contents/ui/main.qml" > "$t/clock.js" <<'P'
-import re, sys
-s = open(sys.argv[1], encoding="utf-8").read()
-m = re.search(r"^    function clock\(ms\) \{\n.*?^    \}\n", s, re.S | re.M)
-print("let bar = null;\n" + m.group(0) + """
-const H = 3600e3, summer = 1772953200000, winter = 1793512800000, out = [];
-bar = { zone: [9 * H, 0, 9 * H] }; out.push(clock(1796469000000));
-bar = { zone: [-5 * H, summer, -4 * H] }; out.push(clock(1772949540000), clock(summer - 60000), clock(summer));
-bar = { zone: [-4 * H, winter, -5 * H] }; out.push(clock(winter - 60000), clock(winter));
-bar = { zone: [9 * H, 0, 9 * H], days: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] }; out.push(clock(1796469000000));
-bar = null; out.push(clock(1796469000000));
-console.log(out.join("|"));""")
-P
-  eq "위젯 시계: 서울 | 뉴욕 여름 시간 시작 앞뒤 | 끝 앞뒤 | 앱이 영어 | 값이 오기 전엔 이 기계의 시간대" \
-    "12.05 20:10 (토)|03.08 00:59 (일)|03.08 01:59 (일)|03.08 03:00 (일)|11.01 01:59 (일)|11.01 01:00 (일)|12.05 20:10 (Sat)|12.05 16:40 (토)" \
-    "$(TZ=Asia/Kolkata node "$t/clock.js")"
-else
-  echo "건너뜀: 위젯 시계 (node 가 없음)"
-fi
 if [ "$fail" != 0 ]; then echo "timezone-test: 실패" >&2; exit 1; fi
 echo "timezone-test: 통과"

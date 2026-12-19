@@ -38,5 +38,3 @@ guest/assets/linux/pocketop-desktop.sh	^PocketopDesktopTerm.*바탕 터미널
 # --- 기본에서 빠져 확장으로 나갈 것 (#25: 맥 배치·상단바·패널 테마·ghostty·앱 토글). 확장으로 옮길 때 두 언어로
 guest/assets/linux/pocketop-toggle.sh	// front: 보통 창(탭바·주소줄)을 화면 전체로 (전체화면 F11 은 아니다)
 guest/assets/linux/pocketop-toggle.sh	pocketop-toggle: $1 창이 뜨지 않음
-guest/rootfs/usr/local/lib/pocketop/pocketop-bar-say	pocketop-bar-say: Pocketop 에 닿지 못함 (
-guest/rootfs/usr/local/lib/pocketop/pocketop-bar-say	pocketop-bar-say: Pocketop 에 닿지 못함 (

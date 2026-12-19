@@ -109,19 +109,7 @@ class GuestFilesTest {
         assertThrows(IOException.class, () -> GuestFiles.sync(source, root(), null));
     }
 
-    /** 확장이 선언하지 못하는 경로 (규격 6장): 목록의 파일에 더해 앱이 따로 넣는 것까지 */
-    @Test void 앱의_파일_목록에_앱이_넣는_것이_모두_있다() throws IOException {
-        apk("hook-1");
-        GuestFiles.writeOwned(source, root());
-        List<String> owned = Arrays.asList(read("usr/local/share/pocketop/guest-files.list").split("\n"));
-        for (String path : List.of("/usr/local/sbin/pocketop-guest-setup", "/" + LinuxRuntime.HOOK, "/usr/local/bin/pocketop-open", "/usr/local/bin/pocketop-desktop",
-                "/usr/local/share/pocketop/fonts/Pretendard-Bold.otf", "/usr/local/lib/pocketop/timezone.sh", "/etc/passwd", "/etc/pocketop/pulse.pa", "/usr/local/share/pocketop/guest-files.list"))
-            assertTrue(owned.contains(path), path);
-        assertTrue(owned.stream().allMatch(p -> p.startsWith("/") && !p.startsWith("//")), owned.toString());
-        assertFalse(new File(root(), "usr/local/share/pocketop/guest-files.list.new").exists());
-    }
-
-    /** 표에 없는 파일을 넣으면 확장이 그 자리를 가로챌 수 있다: guest/assets/linux 의 것은 모두 표에 있어야 한다 */
+    /** 표에 없는 파일은 앱이 넣지도 치우지도 않는다: guest/assets/linux 의 것은 모두 표에 있어야 한다 */
     @Test void 묶는_게스트_프로그램은_모두_표에_있다() {
         List<String> table = new java.util.ArrayList<>();
         for (GuestScripts.Script g : GuestScripts.BASE) table.add(g.asset());

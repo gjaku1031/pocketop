@@ -1,6 +1,6 @@
 #!/bin/bash
 # guest/assets/linux/pocketop-toggle.sh terminal 시험 (#412, #151, #188): Alt+T·독이 터미널의 보통 창을 열고 앞뒤로 바꾸는 길.
-# 진짜 창으로는 tools/rootfs/desktop-ext-test.sh window. 가짜 gdbus·setsid 를 PATH 앞에 두고 부른 인자를 적는다.
+# 진짜 창은 폰에서 본다. 가짜 gdbus·setsid 를 PATH 앞에 두고 부른 인자를 적는다.
 # check 의 식은 나중에 eval 로 펼친다 (작은따옴표가 맞다), rc 는 run 이 남기고 check 가 읽는다
 # shellcheck disable=SC2016,SC2034,SC2317,SC2329  # SC2317·SC2329: check 의 eval 안에서 부르는 함수 (CI 의 0.9.0 은 SC2317, 새 판은 SC2329)
 set -u

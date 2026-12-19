@@ -32,13 +32,6 @@ done
 both "pocketop-open" "사용법: pocketop-open" "usage: pocketop-open" python3 "$A/pocketop-open"
 both "desktop_pack.py" "팩을 먼저 풀어야" "unpack the pack first" python3 "$L/desktop_pack.py" merge "$t"
 both "pocketop-desktop-remove" "목록 없음" "list from the desktop install is missing" env POCKETOP_STATE="$t" bash "$S/pocketop-desktop-remove"
-# 확장의 로그 (#36): 없는 명령을 적은 서비스를 띄우면 그 확장의 로그에 까닭이 남는다
-mkdir -p "$t/.local/state/pocketop/engine/records"
-echo '{"id": "t-log", "version": "1.0.0", "state": "installed", "dir": "'"$t"'", "scripts": {}, "services": [{"id": "x", "cmd": ["no-such-command"]}]}' \
-  > "$t/.local/state/pocketop/engine/records/t-log.json"
-# shellcheck disable=SC2016  # 안쪽 셸에서 풀린다
-both "ext_engine.py run" "명령을 찾지 못함: no-such-command" "command not found: no-such-command" env HOME="$t" \
-  bash -c 'python3 "$1" run t-log service x; tail -n 1 "$HOME/.local/state/pocketop/ext/t-log/log/service-x.log"' _ "$L/ext_engine.py"
 both "sudo" "이미 root 라" "already root" bash "$root/guest/rootfs/usr/local/bin/sudo" --version
 # 펄: 패치가 안 되는 libc 를 흉내 낸다 (실행 구간에 x8 을 99 로 두고 svc 를 부르는 줄이 규칙 밖의 꼴로 남은 ELF)
 python3 - "$t/libc" <<'P'

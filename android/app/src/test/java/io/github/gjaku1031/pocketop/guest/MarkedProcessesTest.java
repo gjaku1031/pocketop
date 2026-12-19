@@ -18,13 +18,13 @@ class MarkedProcessesTest {
     }
 
     @Test void 표시가_있는_것만() throws Exception {
-        process(10, "HOME=/home/ubuntu", "POCKETOP_RUN=service:a.b/run");
-        process(11, "POCKETOP_RUN=service:a.b/run", "X=1");   // 낳은 것
-        process(12, "POCKETOP_RUN=service:a.b/run2");
-        process(13, "HOME=/home/ubuntu", "NOT_POCKETOP_RUN=service:a.b/run");
+        process(10, "HOME=/home/ubuntu", "POCKETOP_FAVOURITE=fav:1");
+        process(11, "POCKETOP_FAVOURITE=fav:1", "X=1");   // 낳은 것
+        process(12, "POCKETOP_FAVOURITE=fav:2");
+        process(13, "HOME=/home/ubuntu", "NOT_POCKETOP_FAVOURITE=fav:1");
         Files.createDirectories(proc.resolve("14"));   // 그새 끝남
         process(15);
-        assertEquals(new TreeSet<>(List.of(10, 11)), new TreeSet<>(MarkedProcesses.find(proc, "POCKETOP_RUN", "service:a.b/run"::equals)));
-        assertEquals(new TreeSet<>(List.of(10, 11, 12)), new TreeSet<>(MarkedProcesses.find(proc, "POCKETOP_RUN", m -> true)));
+        assertEquals(new TreeSet<>(List.of(10, 11)), new TreeSet<>(MarkedProcesses.find(proc, "POCKETOP_FAVOURITE", "fav:1"::equals)));
+        assertEquals(new TreeSet<>(List.of(10, 11, 12)), new TreeSet<>(MarkedProcesses.find(proc, "POCKETOP_FAVOURITE", m -> true)));
     }
 }
