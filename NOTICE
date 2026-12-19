@@ -78,12 +78,6 @@ android/app/src/main/assets/fonts/)
   Noto Sans Symbols, Noto Sans Symbols 2
                       Copyright 2022 The Noto Project Authors
 
-Breeze Plasma theme (KDE libplasma) - LGPL-2.0-or-later, modified
-  The panel background and colors of the desktop theme in
-  guest/rootfs/usr/share/plasma/desktoptheme/pocketop/ and
-  extensions/starter/theme/. The license text is the LICENSE file in
-  each folder; extensions/starter/NOTICE lists the changes.
-
 Java libraries packed in the app
   OkHttp, Okio, Kotlin standard library, AndroidX Annotation
                       Apache-2.0 (licenses/Apache-2.0.txt)
@@ -94,10 +88,5 @@ Downloaded by the phone during setup, not part of this repository or the app
   Ubuntu base (Canonical), Ubuntu packages, the DroidDeck desktop pack (KDE
   Plasma, Kubuntu) with its Mesa and KWin builds, and DD-Turnip. Each package
   keeps its own license under /usr/share/doc/*/copyright in the guest.
-  Google Chrome is not part of Pocketop: the official "starter" extension
-  installs it unmodified from Google's apt repository, under Google's terms.
   Turning on Wine in Settings › Ubuntu downloads Hangover (Wine,
   LGPL-2.1-or-later; FEX and Box64, MIT) from its GitHub releases.
-  The "kakaotalk" extension downloads KakaoTalk from Kakao, and the user
-  accepts Kakao's terms in its installer. KakaoTalk is a trademark of Kakao
-  Corp.; the extension is unofficial.

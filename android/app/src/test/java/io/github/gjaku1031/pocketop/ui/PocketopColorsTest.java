@@ -86,9 +86,9 @@ class PocketopColorsTest {
         }
     }
 
-    /** 예제 colors.json 의 줄마다 적힌 대로 바꾸고 흐리다고 본다 */
+    /** 예제(시험 자료 pocketop-colors-examples.json, 옛 확장 규격의 colors.json 예제)의 줄마다 적힌 대로 바꾸고 흐리다고 본다 */
     @Test void 예제와_같은_색을_바꾸고_같은_색을_흐리다고_본다() throws Exception {
-        JSONArray rows = new JSONArray(Files.readString(Path.of("../../extensions/schema/examples/colors.json")));
+        JSONArray rows = new JSONArray(Files.readString(Path.of("src/test/resources/pocketop-colors-examples.json")));
         for (int i = 0; i < rows.length(); i++) {
             JSONObject row = rows.getJSONObject(i), colors = row.getJSONObject("colors");
             Map<String, Integer> declared = new HashMap<>();

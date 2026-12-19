@@ -3,19 +3,17 @@
 
 보는 글:
   android/app/src/main/res/values*/strings.xml   (translatable="false" 는 빼고)
-  extensions/*/extension.json                    ({ko, en} 쌍 전부. examples·schema 는 개발 예시라 뺀다)
-  guest/·extensions/ 의 스크립트                 (t "한국어" "English" 의 두 글, pocketop-ext notify 의 글)
+  guest/ 의 스크립트                             (t "한국어" "English" 의 두 글)
 에이전트(Claude)가 읽는 MCP 도구 설명은 해라체로 둔다: 해라체 글은 해요체 검사에 걸리지 않는다.
 
 오류(실패): 해요체, 조사 띄어쓰기, 금지 표현(tools/ci/writing-banned.txt), 라벨에 문장, Title Case, 영어 수다, 두 언어의 키·자리표시자가 다름.
-경고(알리기만): 길이, 빈 상태, 마켓 설명의 꼴.
-예외: strings.xml 은 글 바로 앞 줄의 <!-- writing: allow 규칙[, 규칙] (까닭) -->, extension.json 은 "writingAllow": ["규칙"].
+경고(알리기만): 길이, 빈 상태.
+예외: strings.xml 은 글 바로 앞 줄의 <!-- writing: allow 규칙[, 규칙] (까닭) -->.
 
 usage: tools/ci/writing-check.py [--warn] [저장소 폴더]   오류가 있으면 1 (--warn: 경고도 찍는다)
        tools/ci/writing-check.py --selftest
 """
 import glob
-import json
 import os
 import re
 import sys
@@ -47,7 +45,7 @@ CHATTY = re.compile(r"\b(please|just(?! now)|simply|easily|feel free|don[’']t 
 PLACEHOLDER = re.compile(r"%(?:\d+\$)?[sd]")
 HANGUL = re.compile(r"[가-힣]")
 
-LIMITS = {"label": (20, 30), "summary": (30, 50), "notice": (40, 60), "text": (80, 120), "description": (300, 500)}
+LIMITS = {"label": (20, 30), "summary": (30, 50), "notice": (40, 60), "text": (80, 120)}
 
 
 def load_banned(root):
@@ -95,16 +93,10 @@ def en_errors(text, kind, key):
 def warnings(text, kind, lang):
     out = []
     lim = LIMITS.get(kind, LIMITS["text"])[0 if lang == "ko" else 1]
-    first = text.split("\n")[0] if kind == "description" else text
-    if len(first if kind != "description" else text) > lim:
+    if len(text) > lim:
         out.append(f"길이 {len(text)} > {lim}")
     if lang == "ko" and kind == "empty" and re.search(r"(비어 있|없어요|없습니다)", text):
         out.append("빈 상태: 무엇이 없는지만 (`~ 없음`)")
-    if kind == "description":
-        lines = [l for l in text.split("\n") if l.strip()]
-        bullets = [l for l in lines[1:] if l.lstrip().startswith("•")]
-        if len(lines) > 1 and not 3 <= len(bullets) <= 5:
-            out.append("마켓 설명: 첫 줄 한 문장 + • 목록 3~5줄")
     return out
 
 
@@ -155,40 +147,14 @@ def from_strings(root):
     return out
 
 
-def from_extensions(root):
-    out = []
-    for f in sorted(glob.glob(os.path.join(root, "extensions/*/extension.json"))):
-        rel = os.path.relpath(f, root)
-        data = json.load(open(f, encoding="utf-8"))
-        allow = set(data.get("writingAllow", []))
-
-        def walk(o, path):
-            if isinstance(o, dict):
-                if o and set(o) <= {"ko", "en"} and all(isinstance(v, str) for v in o.values()):
-                    last = re.sub(r"\[.*", "", path.split(".")[-1])
-                    kind = {"description": "description", "summary": "summary", "sub": "summary"}.get(last, "label" if last in ("name", "label", "title") else "text")
-                    for lg in ("ko", "en"):
-                        if lg in o:
-                            out.append((rel, 0, path, lg, kind, o[lg], allow))
-                    return
-                for k, v in o.items():
-                    walk(v, f"{path}.{k}" if path else k)
-            elif isinstance(o, list):
-                for i, v in enumerate(o):
-                    walk(v, f"{path}[{v.get('id', i) if isinstance(v, dict) else i}]")
-        walk(data, "")
-    return out
-
-
 T_PAIR = re.compile(r'''\bt\s+"((?:[^"\\]|\\.)*)"\s+"((?:[^"\\]|\\.)*)"''')
-NOTIFY = re.compile(r'''pocketop-ext notify\b[^\n]*?"((?:[^"\\]|\\.)*[가-힣](?:[^"\\]|\\.)*)"''')
 
 
 def from_scripts(root):
     out = []
-    for d in ("guest", "extensions"):
+    for d in ("guest",):
         for f in glob.glob(os.path.join(root, d, "**", "*"), recursive=True):
-            if not os.path.isfile(f) or "/examples/" in f or "/schema/" in f or f.endswith((".json", ".md", ".png", ".svg", ".jpg", ".otf", ".ttf")):
+            if not os.path.isfile(f) or f.endswith((".json", ".md", ".png", ".svg", ".jpg", ".otf", ".ttf")):
                 continue
             try:
                 text = open(f, encoding="utf-8").read()
@@ -202,8 +168,6 @@ def from_scripts(root):
                     if HANGUL.search(m.group(1)):
                         out.append((rel, n, "t", "ko", "notice", m.group(1), set()))
                         out.append((rel, n, "t", "en", "notice", m.group(2), set()))
-                for m in NOTIFY.finditer(line):
-                    out.append((rel, n, "notify", "ko", "notice", m.group(1), set()))
     return out
 
 
@@ -227,7 +191,7 @@ def pairs(root):
 def check(root, warn=False):
     banned = load_banned(root)
     errors, warns = [], []
-    for rel, ln, key, lang, kind, text, allow in from_strings(root) + from_extensions(root) + from_scripts(root):
+    for rel, ln, key, lang, kind, text, allow in from_strings(root) + from_scripts(root):
         if lang == "ko" and not HANGUL.search(text):
             continue
         found = ko_errors(text, kind, key, banned) if lang == "ko" else en_errors(text, kind, key)

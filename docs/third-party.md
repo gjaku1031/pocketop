@@ -110,9 +110,7 @@ Bannerlator 는 [The412Banner/Bannerlator](https://github.com/The412Banner/Banne
 | `guest/rootfs/etc/droiddeck/` | DroidDeck `tools/ubuntu/proc/` (8개 모두 같음) | GPL-3.0 | 그대로 |
 | `guest/rootfs/usr/local/bin/sudo`, `pkexec` | DroidDeck `tools/ubuntu/overlay-runtime/`, 고침 | GPL-3.0 | 그대로 |
 | `guest/assets/linux/pocketop-desktop.sh` | DroidDeck 의 데스크탑 스크립트를 바탕으로 씀 | GPL-3.0 | 그대로 |
-| `guest/rootfs/usr/share/plasma/desktoptheme/pocketop/`, `extensions/starter/theme/` (같은 것) | 패널 바탕(`panel-background.svg`)과 `colors` 는 KDE Breeze 것을 고침 ([libplasma](https://invent.kde.org/plasma/libplasma) 의 `src/desktoptheme/`, 고친 것은 `extensions/starter/NOTICE`) | LGPL-2.0-or-later (우분투 `plasma-desktoptheme` 의 copyright 로 확인. 전문은 폴더마다 `LICENSE`, 상류 `v6.6.4` 의 `LICENSES/LGPL-2.0-or-later.txt` 와 바이트가 같다) | 그대로 |
 | `guest/rootfs/usr/local/share/pocketop/desktop-overlay/` | DroidDeck 팩의 설정 두 개에서 모양을 Breeze Dark 로 바꿈 | GPL-3.0 | 그대로 |
-| `extensions/starter/chrome/google-linux-signing-key.asc` | Google 의 Linux 패키지 저장소 서명 공개키, `https://dl.google.com/linux/linux_signing_key.pub` (바이트 같음, 지문 `EB4C 1BFD 4F04 2F6D DDCC EC91 7721 F63B D38B 4796`) | 공개키라 따로 없음 | 그대로 |
 | 위젯·KWin 스크립트·그 밖의 `guest/` | 우리 것 | `metadata.json` 에 GPL-2.0-or-later, 나머지는 GPL-3.0 | 그대로 |
 
 ## 폰이 설치할 때 받는 것
@@ -126,9 +124,7 @@ Bannerlator 는 [The412Banner/Bannerlator](https://github.com/The412Banner/Banne
 | 고친 KWin 과 Mesa (`+droiddeck1`) | 같은 릴리스. 소스는 우분투 소스 패키지와 DroidDeck `tools/ubuntu/patches/` | GPL-2.0-or-later, MIT 등 | 그대로 |
 | DD-Turnip v1.8.0 | Droid-Deck/Drivers | GPL-3.0 과 Mesa 의 MIT 등 (zip 안 `LICENSES/`, `NOTICE`) | 그대로 |
 | herdr | herdrdev/herdr 의 릴리스. 예전 판이 준비한 우분투는 앱이 최신 것을 받는다. 이것을 고정해 받던 확장 ssh 는 #216 에서 저장소를 떠났다 | Apache-2.0 | 그대로 |
-| Google Chrome (확장 `starter`) | Google 의 공식 apt 저장소 (`extensions/starter/chrome/install.sh`). 고치지 않은 공식 판, 판은 고정하지 않는다 | 오픈소스 아님. Google 의 약관. 이름은 Google 의 상표 | 그대로 (우리가 싣지 않음) |
 | Hangover 11.16 (설정 › 우분투의 Wine) | [AndreRH/hangover](https://github.com/AndreRH/hangover) 의 Release, sha256 고정 (`guest/rootfs/usr/local/sbin/pocketop-wine-install`). 폰에서 디버그 정보와 개발 파일만 빼고 다시 묶어 깐다 | Wine·Hangover LGPL-2.1-or-later, FEX·Box64 MIT | 그대로 (우리가 싣지 않음) |
-| 카카오톡 PC 판 (확장 `kakaotalk`) | 카카오의 공식 주소. 늘 새 판이라 해시 대신 카카오의 서명을 확인한다 (`extensions/kakaotalk/bin/kakaotalk`). 사용자가 카카오의 설치 창에서 약관에 동의해야 깔린다 | 오픈소스 아님. 이름은 카카오의 상표 | 그대로 (우리가 싣지 않음) |
 
 ### 데스크탑 팩의 자산
 
