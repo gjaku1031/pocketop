@@ -106,8 +106,11 @@ class TurnipInstallTest {
     @Test void 드라이버가_없는_zip_이면_ICD_를_바꾸지_않고_옛_판도_지우지_않는다() throws IOException {
         put("usr/local/lib/dd-turnip-1.0/libvulkan_freedreno.so", "glibc v1.0.0");
         put(GuestInstall.TURNIP_ICD, "옛 ICD");
+        put(TurnipUpdate.META, "{\"driverVersion\": \"DD-Turnip-v1.0.0\"}");
         assertThrows(ShownFailure.class, () -> GuestInstall.installTurnip(zip("v9", false), root(), icd("새 ICD")));
         assertEquals("옛 ICD", read(GuestInstall.TURNIP_ICD));
+        assertEquals("DD-Turnip-v1.0.0", TurnipUpdate.installed(root()), "판 표시는 드라이버를 넣은 뒤에만 바뀐다: 다음에 다시 한다");
+        assertFalse(has("usr/share/licenses/dd-turnip/linux/.meta.json.pocketop-new"));
         assertTrue(has("usr/local/lib/dd-turnip-1.0/libvulkan_freedreno.so"));
     }
 
