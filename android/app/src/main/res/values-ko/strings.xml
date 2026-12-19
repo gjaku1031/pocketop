@@ -30,7 +30,7 @@
     <string name="moonlight_no_pc">PC 없음</string>
 
     <!-- 머리줄의 알릴 것 (PhoneHeadline) -->
-    <string name="headline_claude_waiting">Claude 입력 대기 중</string>
+    <string name="headline_command_waiting">명령이 폰 답을 기다림</string>
     <string name="headline_keyboard_off">키보드 잡기 꺼짐</string>
     <string name="headline_wifi_nap">Wi-Fi 연결 불안정 — 모바일 데이터 끄기 권장</string>
     <string name="headline_wifi_nap_data_off">Wi-Fi 연결 불안정 — 공유기의 5GHz 채널 변경 권장</string>
@@ -186,7 +186,7 @@
     <string name="notice_no_lock_title">허용 안 됨</string>
     <string name="notice_no_lock_text">화면 잠금이 있어야 허용할 수 있습니다. PIN이나 지문을 설정한 뒤 다시 시도하십시오</string>
     <string name="notice_skip_on">시험용 빌드: 생체 확인 건너뜀. ‘허용’을 누르면 바로 실행</string>
-    <string name="notice_secret_text">값은 Pocketop 안에서만 쓰이고 Claude는 볼 수 없음</string>
+    <string name="notice_secret_text">값은 Pocketop 안에서만 쓰이고 명령을 부른 프로그램은 볼 수 없음</string>
     <string name="notice_secret_discarded">입력하던 글을 버렸습니다. 다시 입력하고 ‘입력’을 누르십시오</string>
     <string name="notice_secret_expired">시간이 지나 비밀값 창을 닫았습니다. 입력하던 글은 지웠습니다</string>
     <string name="notice_secret_gone">요청이 끝나 비밀값 창을 닫았습니다. 입력하던 글은 지웠습니다</string>
@@ -210,13 +210,10 @@
     <string name="ask_paused">폰에서 잇달아 거절해 %1$d초 동안 허용을 묻지 않습니다</string>
     <string name="ask_text_adb">adb에서 이 작업을 하려고 함: %1$s</string>
     <string name="ask_text_server">서버 %2$s의 에이전트가 이 작업을 하려고 함: %1$s</string>
-    <string name="ask_secret_server">서버 %1$s의 에이전트가 요청함</string>
-    <string name="mcp_instructions_server">이 연결은 서버 %1$s에서 서버 연결 확장을 거쳐 왔다. 도구가 말하는 경로와 프로그램은 그 서버가 아니라 폰의 Pocketop 우분투의 것이다. 위험한 일은 사람이 폰에서 허용해야 돈다.</string>
     <string name="ask_waiting">폰의 Pocketop에서 ‘허용’ 대기 중: %1$s</string>
     <string name="ask_denied">%1$s: 폰에서 허용하지 않아 하지 않았습니다 (거절했거나 %2$d분 안에 답이 없음)</string>
     <string name="ask_wait_allow">%1$s (폰에서 허용)</string>
     <string name="ask_wait_secret">%1$s (폰에서 입력)</string>
-    <string name="ask_danger_mark">\u0020[위험: 폰의 Pocketop에서 ‘허용’을 누르고 지문이나 화면 잠금으로 확인해야 실행된다. 사용자에게 폰을 보라고 알린다.]</string>
     <string name="token_set_desc">GitHub 토큰(비공개 저장소의 Release를 읽는 fine-grained 토큰)을 새로 넣는다. 토큰은 여기 인자로 주지 않는다: 폰의 Pocketop에 입력 창이 뜨고 사용자가 거기에 붙여 넣는다. 사용자에게 폰을 보라고 알린다.</string>
     <string name="token_waiting">폰에서 토큰 입력 대기 중</string>
     <string name="token_missing">토큰을 받지 못했습니다 (폰에서 입력하지 않았거나 %1$d분이 지남)</string>
@@ -247,42 +244,36 @@
     <string name="cmd_bool">%1$s은(는) true 또는 false여야 합니다: %2$s</string>
     <string name="cmd_path_empty">경로가 비어 있음</string>
 
-    <!-- 사람의 답을 기다리는 일 (mcp/McpStatus): 폰 머리줄과 pocketop_status 에 -->
-    <string name="wait_in_claude">%1$s (Claude Code 창에서 확인)</string>
-    <string name="wait_one">Claude 입력 대기 중: %1$s</string>
-    <string name="wait_more">Claude 입력 대기 중: %1$s 외 %2$d건</string>
+    <!-- 사람의 답을 기다리는 일 (mcp/McpStatus): 폰 머리줄과 pocketop status 에 -->
+    <string name="wait_one">명령이 답을 기다리는 중: %1$s</string>
+    <string name="wait_more">명령이 답을 기다리는 중: %1$s 외 %2$d건</string>
 
-    <!-- 예약한 일의 상태와 결과 (mcp/Jobs): 폰 머리줄과 pocketop_status 에 -->
+    <!-- 예약한 일의 상태와 결과 (mcp/Jobs): 폰 머리줄과 pocketop status 에 -->
     <string name="job_installed">설치됨 (버전 %1$d)</string>
-    <string name="job_not_installed">설치 안 됨 (지금 버전 %1$d). update_status로 확인</string>
+    <string name="job_not_installed">설치 안 됨 (지금 버전 %1$d). pocketop update status로 확인</string>
     <string name="job_interrupted">끝나기 전에 Pocketop이 다시 시작됨 (마지막 진행: %1$s)</string>
     <string name="job_busy">%1$s: 앞서 예약한 작업이 아직 실행 중 (%2$s)</string>
     <string name="job_soon">곧 시작</string>
-    <string name="job_accepted">예약됨: %1$s. 곧 시작 — 이 세션이 끊길 수 있음. 결과는 pocketop_status의 ‘마지막 예약한 일’</string>
+    <string name="job_accepted">예약됨: %1$s. 곧 시작 — 이 세션이 끊길 수 있음. 결과는 pocketop status의 ‘마지막 예약한 일’</string>
     <string name="job_done">끝</string>
     <string name="job_failed">실패</string>
     <string name="job_scheduled">예약됨</string>
     <string name="job_doing">하는 중</string>
 
-    <!-- MCP 도구 목록과 서버의 답 (mcp/McpServer) -->
-    <string name="mcp_expired">%1$s: 확인을 기다리던 호출이 이미 끝남 (시간 초과 또는 Pocketop 다시 시작). 처음부터 다시 호출할 것</string>
-    <string name="mcp_tag_scheduled">[예약: 바로 답하고 조금 뒤에 실행된다. 이 세션이 끊길 수 있다. 결과는 pocketop_status의 ‘마지막 예약한 일’.]</string>
-    <string name="mcp_internal">%1$s 실패: Pocketop 내부 오류 (앱 로그 확인)</string>
 
     <!-- 우분투 명령의 설명과 답 (mcp/GuestCommands) -->
     <string name="ubuntu_status_title">우분투 상태</string>
     <string name="ubuntu_status_desc">게스트 우분투의 설치 상태: 우분투 base 버전, 게스트 판(적용된 것/Pocketop이 바라는 것 — 다르면 갱신이 필요하다), 데스크톱, 지금 도는 설치 일.</string>
     <string name="ubuntu_refresh_title">우분투 갱신</string>
-    <string name="ubuntu_refresh_desc">게스트 우분투를 Pocketop이 바라는 판으로 맞춘다 (pocketop-guest-setup을 다시 돌린다: 필수 패키지·로캘). 몇 분 걸린다. 쓰던 파일·홈은 그대로다. 게스트 판이 Pocketop이 바라는 판보다 낮을 때(ubuntu_status) 쓴다.</string>
+    <string name="ubuntu_refresh_desc">게스트 우분투를 Pocketop이 바라는 판으로 맞춘다 (pocketop-guest-setup을 다시 돌린다: 필수 패키지·로캘). 몇 분 걸린다. 쓰던 파일·홈은 그대로다. 게스트 판이 Pocketop이 바라는 판보다 낮을 때(pocketop ubuntu status) 쓴다.</string>
     <string name="ubuntu_desktop_title">우분투 데스크톱 설치</string>
     <string name="ubuntu_desktop_desc">우분투 데스크톱(KDE Plasma, 2단계)을 받아 설치한다. 약 1.2 GB를 받고(한국어 번역 포함, 설치하면 약 3.6 GB 더 쓴다) 빠른 망에서 3분쯤 걸린다. 끊긴 설치는 이어서 한다.</string>
     <string name="ubuntu_replace_title">우분투 다시 설치</string>
-    <string name="ubuntu_replace_desc">게스트 우분투를 공식 base에서 새로 설치한다 (1단계 다시, 약 100 MB 받음). keep_home=true면 /home/ubuntu(파일·ssh 키·Claude 설정)는 새 우분투로 옮기고 설치해 둔 패키지·데스크톱은 사라진다. keep_home=false는 초기화: 홈까지 전부 지운다. 게스트 프로그램이 모두 멈추므로 이 세션도 끝난다. 데스크톱은 그 뒤 ubuntu_desktop_install로 다시 설치한다.</string>
+    <string name="ubuntu_replace_desc">게스트 우분투를 공식 base에서 새로 설치한다 (1단계 다시, 약 100 MB 받음). keep_home=true면 /home/ubuntu(파일·ssh 키·Claude 설정)는 새 우분투로 옮기고 설치해 둔 패키지·데스크톱은 사라진다. keep_home=false는 초기화: 홈까지 전부 지운다. 게스트 프로그램이 모두 멈추므로 이 세션도 끝난다. 데스크톱은 그 뒤 pocketop ubuntu desktop install로 다시 설치한다.</string>
     <string name="ubuntu_replace_arg">true = 홈을 지킨다 (다시 설치), false = 전부 지운다 (초기화)</string>
     <string name="ubuntu_reinstall">우분투 다시 설치 (홈 유지)</string>
     <string name="ubuntu_reset">우분투 초기화 (홈까지 지움)</string>
     <string name="ubuntu_busy">이미 다른 설치 작업이 실행 중 (%1$s)</string>
-    <string name="ubuntu_wait_stopped">%1$s: 기다리기를 멈춤. 작업은 계속 실행 중 (ubuntu_status로 확인)</string>
     <string name="ubuntu_failed">%1$s 실패: %2$s\n로그 끝:\n%3$s</string>
     <string name="ubuntu_done">%1$s 끝. %2$s</string>
 
@@ -292,14 +283,14 @@
     <string name="update_check_title">업데이트 확인</string>
     <string name="update_check_desc">최신 Pocketop 릴리스를 지금 확인한다 (평소에는 한 시간마다 저절로 확인한다).</string>
     <string name="update_download_title">업데이트 받기</string>
-    <string name="update_download_desc">새 Pocketop 버전의 APK를 받아 둔다 (설치는 update_install). 새 버전이 있을 때만 (update_status).</string>
-    <string name="update_already">이미 받음 (버전 %1$d). 설치는 update_install</string>
+    <string name="update_download_desc">새 Pocketop 버전의 APK를 받아 둔다 (설치는 pocketop update install). 새 버전이 있을 때만 (pocketop update status).</string>
+    <string name="update_already">이미 받음 (버전 %1$d). 설치는 pocketop update install</string>
     <string name="update_none">받을 새 버전 없음. %1$s</string>
     <string name="update_downloading">받는 중 %1$d%%</string>
-    <string name="update_downloaded">받음 (버전 %1$d). 설치는 update_install — Pocketop이 다시 시작되어 세션이 끊김</string>
+    <string name="update_downloaded">받음 (버전 %1$d). 설치는 pocketop update install — Pocketop이 다시 시작되어 세션이 끊김</string>
     <string name="update_not_downloaded">받을 수 없습니다. %1$s</string>
     <string name="update_install_title">업데이트 설치</string>
-    <string name="update_not_ready">받아 둔 새 버전 없음 (먼저 update_download). %1$s</string>
+    <string name="update_not_ready">받아 둔 새 버전 없음 (먼저 pocketop update download). %1$s</string>
     <string name="update_waiting">폰에서 설치 확인 대기 중 (버전 %1$d)</string>
     <string name="update_not_installed">설치 안 됨 (취소 또는 실패). %1$s</string>
     <string name="update_no_answer">설치 확인이 오지 않음. %1$s</string>
@@ -342,15 +333,15 @@
     <string name="file_settings_export_arg">쓸 파일의 게스트 경로 (예: ~/pocketop-settings.json)</string>
     <string name="file_settings_exported">설정 내보냄: %1$s (%2$d바이트)</string>
     <string name="file_settings_import_title">설정 가져오기</string>
-    <string name="file_settings_import_desc">settings_export로 만든 파일에서 설정을 가져온다: 지금 설정을 파일의 것으로 바꾸고 Pocketop을 다시 띄운다 (터미널·ssh 연결이 끊긴다). 이 Pocketop이 읽을 수 없는 값은 버리고 알린다.</string>
+    <string name="file_settings_import_desc">pocketop settings export로 만든 파일에서 설정을 가져온다: 지금 설정을 파일의 것으로 바꾸고 Pocketop을 다시 띄운다 (터미널·ssh 연결이 끊긴다). 이 Pocketop이 읽을 수 없는 값은 버리고 알린다.</string>
     <string name="file_settings_import_arg">읽을 파일의 게스트 경로</string>
     <string name="file_restarted">%1$s Pocketop 다시 시작됨</string>
     <string name="file_font_title">터미널 글꼴 가져오기</string>
     <string name="file_font_desc">글꼴 파일(ttf·otf)을 터미널 글꼴로 가져와 바로 그 글꼴로 바꾼다 (설정 termFont = file). 고정폭 글꼴이어야 글자가 맞는다.</string>
     <string name="file_font_arg">글꼴 파일의 게스트 경로</string>
-    <string name="file_font_done">터미널 글꼴을 %1$s(으)로 변경 (되돌리기: settings_reset termFont)</string>
+    <string name="file_font_done">터미널 글꼴을 %1$s(으)로 변경 (되돌리기: pocketop settings reset termFont)</string>
     <string name="file_theme_title">터미널 색 테마 가져오기</string>
-    <string name="file_theme_desc">ghostty·kitty 색 테마 파일(background·foreground가 있는 글)을 가져와 바로 그 테마로 바꾼다. 고르기는 settings_set termTheme &lt;이름&gt;.</string>
+    <string name="file_theme_desc">ghostty·kitty 색 테마 파일(background·foreground가 있는 글)을 가져와 바로 그 테마로 바꾼다. 고르기는 pocketop settings set termTheme &lt;이름&gt;.</string>
     <string name="file_theme_arg">테마 파일의 게스트 경로</string>
     <string name="file_theme_arg_name">테마 이름 (비우면 \'가져온 테마 N\')</string>
     <string name="file_theme_done">색 테마를 가져와 적용: %1$s</string>
@@ -358,11 +349,11 @@
     <!-- 문라이트 명령의 설명과 답 (mcp/MoonlightCommands, PocketopMcp) -->
     <string name="moon_cmd_status_title">게임 스트리밍 상태</string>
     <string name="moon_cmd_status_desc">게임 스트리밍의 상태(연결·끊김), 페어링한 스트림 PC 목록과 고른 PC, 화질 설정의 지금 값.</string>
-    <string name="moon_cmd_status">%1$s\n\n스트림 PC:\n%2$s\n\n화질 설정 (moonlight_set):\n%3$s</string>
+    <string name="moon_cmd_status">%1$s\n\n스트림 PC:\n%2$s\n\n화질 설정 (pocketop stream set):\n%3$s</string>
     <string name="moon_cmd_default">(기본)</string>
     <string name="moon_cmd_set_title">게임 스트리밍 화질 바꾸기</string>
-    <string name="moon_cmd_set_desc">게임 스트리밍 화질 설정 하나를 바꾼다 (해상도 res, fps, 비트레이트 bitrate, 코덱 codec 등 — 키와 넣을 수 있는 값은 moonlight_status). value를 비우면 기본값으로. 다음 연결부터 적용된다.</string>
-    <string name="moon_cmd_set_key">설정 키 (moonlight_status의 화질 설정)</string>
+    <string name="moon_cmd_set_desc">게임 스트리밍 화질 설정 하나를 바꾼다 (해상도 res, fps, 비트레이트 bitrate, 코덱 codec 등 — 키와 넣을 수 있는 값은 pocketop stream status). value를 비우면 기본값으로. 다음 연결부터 적용된다.</string>
+    <string name="moon_cmd_set_key">설정 키 (pocketop stream status의 화질 설정)</string>
     <string name="moon_cmd_set_value">새 값 (비우면 기본값)</string>
     <string name="moon_cmd_unknown_key">모르는 화질 설정: %1$s — 있는 키: %2$s</string>
     <string name="moon_cmd_bad_value">%1$s에 넣을 수 없는 값: %2$s — %3$s</string>
@@ -376,19 +367,18 @@
     <string name="moon_cmd_unknown_action">모르는 action: %1$s — list | add | remove | set</string>
     <string name="moon_cmd_remove_title">스트림 PC 지우기</string>
     <string name="moon_cmd_remove_desc">페어링한 스트림 PC를 Pocketop의 목록에서 지운다 (PC 쪽 기기 목록은 PC의 Apollo·Sunshine 웹 화면에서 지운다). 연결된 PC면 끊는다.</string>
-    <string name="moon_cmd_remove_arg">PC 이름·주소·UUID (moonlight_status의 목록)</string>
+    <string name="moon_cmd_remove_arg">PC 이름·주소·UUID (pocketop stream status의 목록)</string>
     <string name="moon_cmd_unknown_pc">모르는 스트림 PC: %1$s\n%2$s</string>
     <string name="moon_cmd_removed">삭제됨: %1$s</string>
     <string name="moon_cmd_quit_title">PC 세션 끝내기</string>
     <string name="moon_cmd_quit_desc">고른 스트림 PC에서 돌고 있는 스트림 세션(PC의 앱)을 끝낸다. 스트림에 연결되어 있으면 먼저 끊긴다.</string>
     <string name="moon_cmd_pair_title">스트림 PC 페어링</string>
-    <string name="moon_cmd_pair_desc">스트림 PC(Apollo·Sunshine)와 페어링한다. Pocketop이 PIN을 만들어 이 도구의 진행 글과 폰의 게임 스트리밍 페이지에 보인다: 사용자가 PC의 웹 화면(https://&lt;PC&gt;:47990 → PIN)에 그 PIN을 넣을 때까지 5분 기다린다. 사용자에게 PIN을 알려 준다.</string>
+    <string name="moon_cmd_pair_desc">스트림 PC(Apollo·Sunshine)와 페어링한다. Pocketop이 PIN을 만들어 이 명령의 진행 글과 폰의 게임 스트리밍 페이지에 보인다: 사용자가 PC의 웹 화면(https://&lt;PC&gt;:47990 → PIN)에 그 PIN을 넣을 때까지 5분 기다린다. 사용자에게 PIN을 알려 준다.</string>
     <string name="moon_cmd_pair_arg">스트림 PC 주소[:포트] (IP·이름)</string>
     <string name="moon_cmd_pair_enter">PC의 Apollo·Sunshine 웹 화면(https://%1$s:47990 → PIN)에 PIN %2$s 입력. 5분 대기</string>
-    <string name="moon_cmd_pair_stopped">페어링 취소됨</string>
     <string name="moon_cmd_pair_failed">PIN은 %1$s였음. 결과: %2$s</string>
     <string name="moon_cmd_pair_not_started">페어링을 시작할 수 없습니다: %1$s</string>
-    <string name="moon_cmd_no_pcs">(페어링한 PC 없음 — moonlight_pair)</string>
+    <string name="moon_cmd_no_pcs">(페어링한 PC 없음 — pocketop stream pair)</string>
     <string name="moon_set_res">해상도 가로x세로 (예: 2560x1440). 기본은 모니터 해상도</string>
     <string name="moon_set_fps">초당 프레임 (예: 60, 59.94). 기본은 모니터에서 잰 주사율</string>
     <string name="moon_set_bitrate">비트레이트 kbps (0~500000, 0 = 해상도·fps에 맞춰 자동)</string>
@@ -407,7 +397,7 @@
     <string name="log_moonlight_file">게임 스트리밍 기록 파일 (연결·10초 통계·나빠진 때, 최근 이틀. 폰에는 14일치가 있다)</string>
     <string name="log_update">Pocketop 업데이트</string>
     <string name="log_pacesetter">기준 화면</string>
-    <string name="log_mcp">MCP 서버·명령</string>
+    <string name="log_command">명령</string>
     <string name="log_ubuntu_install">우분투 설치·갱신 로그 파일</string>
     <string name="log_desktop_apps">데스크톱 앱 출력 파일 (KWin·plasmashell·브라우저)</string>
     <string name="log_compositor">컴포지터 통계 파일 (10초마다 stats·pace)</string>
@@ -427,13 +417,12 @@
 
     <!-- 기준 화면 명령의 설명과 답 (mcp/PacesetterCommands, PocketopMcp) -->
     <string name="pace_status_title">기준 화면 상태</string>
-    <string name="pace_status_desc">기준 화면(안드로이드가 박자를 맞추는 화면)이 모니터인지, 아니면 왜 아닌지와 할 일. 켜기·끄기는 settings_set pacesetter on|off.</string>
+    <string name="pace_status_desc">기준 화면(안드로이드가 박자를 맞추는 화면)이 모니터인지, 아니면 왜 아닌지와 할 일. 켜기·끄기는 pocketop settings set pacesetter on|off.</string>
     <string name="pace_apply_title">기준 화면 다시 걸기</string>
     <string name="pace_apply_desc">기준 화면을 모니터로 지금 다시 건다 (모니터를 꽂을 때마다 저절로 걸지만 실패했을 때). 결과 상태를 돌려준다.</string>
     <string name="pace_pair_title">무선 디버깅 페어링</string>
     <string name="pace_pair_desc">Pocketop을 이 폰의 무선 디버깅에 페어링한다 (기준 화면을 걸려면 한 번 필요). 폰에 ‘코드 입력’ 알림이 뜨고 개발자 옵션이 열린다: 사용자가 무선 디버깅 &gt; ‘페어링 코드로 기기 페어링’을 연 채로 그 알림의 답장 칸에 6자리 코드를 넣는다. 코드는 여기 인자로 받지 않는다.</string>
     <string name="pace_pair_waiting">폰 알림 ‘코드 입력’에 6자리 페어링 코드 대기 중</string>
-    <string name="pace_pair_stopped">기다리기를 멈춤. 알림에 코드를 넣으면 페어링은 이어짐</string>
     <string name="pace_pair_not_started">페어링을 시작할 수 없습니다: %1$s — %2$s</string>
     <string name="pace_remind_title">무선 디버깅 켜기 알림</string>
     <string name="pace_remind_desc">폰에 ‘무선 디버깅 켜기’ 알림을 띄운다 (폰을 다시 켜면 무선 디버깅이 꺼진다). 사용자가 알림을 눌러 개발자 옵션에서 켜면 바로 다시 건다.</string>
@@ -447,9 +436,9 @@
     <string name="set_list_desc">Pocketop 설정의 모든 키와 지금 값·기본값·넣을 수 있는 값을 보여 준다. 설정을 바꾸기 전에 먼저 부른다.</string>
     <string name="set_get_title">설정 보기</string>
     <string name="set_get_desc">Pocketop 설정 하나의 지금 값·기본값·넣을 수 있는 값.</string>
-    <string name="set_get_key">설정 키 (settings_list의 키)</string>
+    <string name="set_get_key">설정 키 (pocketop settings list의 키)</string>
     <string name="set_set_title">설정 바꾸기</string>
-    <string name="set_set_desc">Pocketop 설정 하나를 바꾼다. 바로 화면에 반영된다. 넣을 수 있는 값은 settings_get으로 본다. 되돌리려면 settings_reset.</string>
+    <string name="set_set_desc">Pocketop 설정 하나를 바꾼다. 바로 화면에 반영된다. 넣을 수 있는 값은 pocketop settings get으로 본다. 되돌리려면 pocketop settings reset.</string>
     <string name="set_set_key">설정 키</string>
     <string name="set_set_value">새 값 (숫자는 숫자 그대로, 선택 항목은 값 이름)</string>
     <string name="set_reset_title">설정 기본값으로</string>
@@ -467,7 +456,7 @@
     <string name="set_line_is_default">(기본값)</string>
     <string name="set_line_default">(기본값 %1$s)</string>
     <string name="set_out_of_range">%1$s (%2$s)은(는) %3$s: %4$s</string>
-    <string name="set_no_font">가져온 글꼴 파일 없음. 설정 &gt; 폰 터미널의 ‘글꼴 파일 가져오기’로 ttf·otf 파일을 먼저 넣을 것 (도구는 font_import)</string>
+    <string name="set_no_font">가져온 글꼴 파일 없음. 설정 &gt; 폰 터미널의 ‘글꼴 파일 가져오기’로 ttf·otf 파일을 먼저 넣을 것 (명령은 pocketop font import)</string>
     <string name="set_not_a_choice">%1$s (%2$s)에 넣을 수 있는 값: %3$s — 받은 값: %4$s</string>
     <string name="set_unknown_theme">모르는 색 테마: %1$s — 있는 테마: %2$s</string>
     <string name="set_number">%1$s (%2$s)은(는) 숫자여야 합니다: %3$s</string>
@@ -543,7 +532,7 @@
     <string name="pacer_unsupported">이 폰에서 안 됨</string>
     <string name="pacer_unsupported_text">이 폰의 Android는 기준 화면 변경을 지원하지 않음</string>
 
-    <!-- 업데이트의 상태와 실패 (update/UpdateState, UpdateFailure): update_status 와 pocketop_status 에 -->
+    <!-- 업데이트의 상태와 실패 (update/UpdateState, UpdateFailure): pocketop update status 와 pocketop status 에 -->
     <string name="upd_name">업데이트</string>
     <string name="upd_dev_build">개발 빌드</string>
     <string name="upd_checking">확인 중…</string>
@@ -571,7 +560,7 @@
     <string name="upd_cancelled">설치 취소됨</string>
     <string name="upd_install_failed">설치 실패</string>
 
-    <!-- pocketop_status 와 MCP 명령의 답 (PocketopMcp) -->
+    <!-- pocketop status 와 MCP 명령의 답 (PocketopMcp) -->
     <string name="pocketop_status_title">Pocketop 상태</string>
     <string name="pocketop_status_desc">Pocketop 전체 상태 한눈에: 버전, 모니터 앱, 우분투, 업데이트, 기준 화면, 게임 스트리밍, 사람의 답을 기다리는 일, 마지막으로 예약한 일의 결과. 무엇이든 하기 전에 먼저 부르면 좋다.</string>
     <string name="pocketop_none">없음</string>
@@ -597,9 +586,9 @@
     <string name="pocketop_update_state">상태: %1$s</string>
     <string name="pocketop_update_token">토큰: %1$s</string>
     <string name="pocketop_token_yes">있음</string>
-    <string name="pocketop_token_unneeded">있음, 저장소가 공개돼 필요 없음 (update_token_clear)</string>
+    <string name="pocketop_token_unneeded">있음, 저장소가 공개돼 필요 없음 (pocketop update token clear)</string>
     <string name="pocketop_token_days">있음, 만료까지 %1$d일</string>
-    <string name="pocketop_token_no">없음 (update_token_set)</string>
+    <string name="pocketop_token_no">없음 (pocketop update token set)</string>
     <string name="pocketop_check_slow">확인이 60초 안에 끝나지 않음. 지금까지: %1$s</string>
     <string name="pocketop_token_not_saved">토큰을 저장할 수 없습니다 (폰의 Keystore 오류)</string>
 
@@ -832,7 +821,7 @@
     <string name="setup_close">닫기</string>
     <string name="setup_intro">모두 나중에 폰 설정에서 변경 가능. 빠진 권한이 있으면 Pocketop을 켤 때마다 이 화면 표시 (카메라·마이크는 우분투 앱이 쓸 때 요청)</string>
     <string name="setup_notices">알림</string>
-    <string name="setup_notices_why">세션 유지 알림, 에이전트의 입력 대기, Claude의 허용·비밀번호 요청에 사용</string>
+    <string name="setup_notices_why">세션 유지 알림과 명령의 허용·비밀번호 요청에 사용</string>
     <string name="setup_battery">배터리 최적화 제외</string>
     <string name="setup_battery_why">화면이 꺼져도 터미널·ssh 연결 유지. 제외하지 않으면 폰이 Pocketop을 재울 수 있음</string>
     <string name="setup_install">앱 설치</string>
@@ -906,7 +895,7 @@
     <string name="settings_token_clear">지우기</string>
     <string name="settings_licenses">라이선스와 고지</string>
     <string name="settings_developer">개발자 옵션</string>
-    <string name="settings_developer_sub">개발·시험용 기능. 켜 두면 adb로 연결된 컴퓨터와 다른 앱, 우분투 ~/.ssh/config의 서버에서 도는 에이전트가 Pocketop을 제어할 수 있음. 우분투의 Claude Code에도 Pocketop MCP가 들어감. 켤 때 경고와 본인 확인</string>
+    <string name="settings_developer_sub">개발·시험용 기능. 켜 두면 우분투의 프로그램과 adb로 연결된 컴퓨터, 폰의 다른 앱이 pocketop 명령으로 Pocketop의 설정·우분투·업데이트를 다룰 수 있음. 켤 때 경고와 본인 확인</string>
     <string name="settings_skip">생체 확인 건너뛰기</string>
     <string name="settings_skip_sub">시험용 빌드 전용. 앱을 다시 시작하면 꺼짐</string>
     <string name="settings_wireless_use_on">켜면 폰의 무선 디버깅도 켬. 데스크톱 앱 종료 방지, 고주사율·기준 화면에 필요. 폰을 다시 시작하면 자동으로 다시 켬</string>
@@ -928,12 +917,12 @@
     <string name="settings_more">늘리기</string>
     <string name="ask_text_hand">이 작업을 허용하시겠습니까? %1$s</string>
     <string name="developer_on_title">개발자 옵션 켜기</string>
-    <string name="developer_on_desc">고치고 시험할 때 쓰는 기능을 연다. 켜 둔 동안 adb로 연결된 컴퓨터와 폰의 다른 앱이 Pocketop에 명령을 보낼 수 있다. 우분투 ~/.ssh/config의 서버마다 통로를 열고, 우분투와 그 서버의 Claude Code에 Pocketop MCP를 넣는다. 설정 화면의 ‘개발자 옵션’과 같다.</string>
+    <string name="developer_on_desc">고치고 시험할 때 쓰는 기능을 연다. 켜 둔 동안 우분투의 프로그램과 adb로 연결된 컴퓨터, 폰의 다른 앱이 개발자 옵션 등급의 명령을 부를 수 있다. 설정 화면의 ‘개발자 옵션’과 같다.</string>
     <string name="developer_on_done">개발자 옵션 켜짐</string>
     <string name="developer_off_title">개발자 옵션 끄기</string>
-    <string name="developer_off_desc">개발자 옵션을 끈다. 그 안에서 켠 것도 꺼진다. 서버로 가는 통로를 닫고 Claude Code에 넣은 Pocketop MCP를 뺀다.</string>
+    <string name="developer_off_desc">개발자 옵션을 끈다. 그 안에서 켠 것도 꺼진다. 개발자 옵션 등급의 명령은 다시 켤 때까지 실행되지 않는다.</string>
     <string name="developer_off_done">개발자 옵션 꺼짐</string>
-    <string name="server_agents_warn">켜면 우분투 ~/.ssh/config의 모든 서버에 통로를 열고, 그 서버에서 내 계정으로 도는 모든 프로그램이 이 폰의 Pocketop을 제어할 수 있습니다: 알림, 설정, 폰 제어. 그 서버가 뚫리면 폰 제어도 넘어갑니다. 위험한 작업은 계속 폰에서 허용해야 합니다. ~/.ssh/config에는 믿을 수 있는 서버만 두십시오.</string>
+    <string name="developer_on_warn">켜면 우분투의 프로그램과 adb로 연결된 컴퓨터, 폰의 다른 앱이 개발자 옵션 등급의 명령으로 이 폰의 Pocketop을 제어할 수 있습니다: 설정 바꾸기, 로그 읽기, 우분투·업데이트 작업. 위험한 작업은 계속 폰에서 허용해야 합니다. 쓰지 않을 때는 끄십시오.</string>
 
     <!-- 우분투 설치 (guest/): 상태, 하는 단계, 설치 로그, 실패 -->
     <string name="install_status">우분투=%1$s 버전=%2$d/%3$d 데스크톱=%4$s</string>
@@ -1071,7 +1060,7 @@
     <string name="pacer_why_on">켬</string>
     <string name="pacer_why_paired">페어링</string>
     <string name="pacer_why_shell">폰 셸</string>
-    <string name="pacer_why_mcp">MCP 다시 걸기</string>
+    <string name="pacer_why_command">명령으로 다시 걸기</string>
     <string name="pacer_releasing">푸는 중</string>
     <string name="pacer_unplugged">모니터 연결 해제됨 (기준 화면: 폰)</string>
     <string name="pacer_wait_other">진행 중인 작업이 끝난 뒤 다시 시도</string>
@@ -1185,7 +1174,7 @@
     <string name="ubuntu_no_desktop">데스크톱 미설치</string>
     <string name="ubuntu_desktop_old">패키지 목록을 기록하지 않던 이전 버전이 설치한 데스크톱이라 따로 지울 수 없습니다. 홈을 유지하고 우분투를 다시 설치하면 없어집니다</string>
     <string name="ubuntu_desktop_remove_title">우분투 데스크톱 삭제</string>
-    <string name="ubuntu_desktop_remove_desc">우분투 데스크톱(KDE Plasma)과 Chrome, Wine을 지운다. 홈과 사용자가 설치한 패키지는 남는다. 데스크톱이 닫힌다. 다시 설치할 때는 ubuntu_desktop_install.</string>
+    <string name="ubuntu_desktop_remove_desc">우분투 데스크톱(KDE Plasma)과 Chrome, Wine을 지운다. 홈과 사용자가 설치한 패키지는 남는다. 데스크톱이 닫힌다. 다시 설치할 때는 pocketop ubuntu desktop install.</string>
     <string name="ubuntu_desktop_remove_warn">삭제: 데스크톱(KDE Plasma)과 함께 설치된 프로그램, Chrome, Wine\n유지: 홈(파일, Chrome 프로필)과 직접 설치한 패키지</string>
     <string name="wine_on_title">Wine 켜기</string>
     <string name="wine_on_desc">Windows 프로그램을 돌리는 Wine(Hangover)을 우분투 데스크톱에 설치한다. 약 320 MB를 받고 설치하면 약 800 MB를 쓴다. 묻는 것 없이 끝까지 간다. 끊긴 설치는 이어서 한다.</string>
@@ -1200,7 +1189,7 @@
     <string name="ubuntu_replace_warn_keep">삭제: 설치한 패키지, 데스크톱, Chrome, 시스템 설정\n유지: 홈(파일·ssh 키·Claude 설정)과 앱 설정\n마지막 백업: %1$s</string>
     <string name="ubuntu_replace_warn_wipe">삭제: 우분투 전부, 홈(파일·ssh 키·Claude 설정) 포함. 되돌릴 수 없음\n유지: 앱 설정만\n마지막 백업: %1$s</string>
     <string name="ubuntu_replace_stop_title">우분투 다시 설치 멈추기</string>
-    <string name="ubuntu_replace_stop_desc">도는 우분투 다시 설치(ubuntu_replace)를 멈춘다. 새 우분투를 받고 푸는 동안만 되고, 쓰던 우분투는 그대로 남는다. 바꿔 넣기 시작한 뒤에는 멈출 수 없다.</string>
+    <string name="ubuntu_replace_stop_desc">도는 우분투 다시 설치(pocketop ubuntu replace)를 멈춘다. 새 우분투를 받고 푸는 동안만 되고, 쓰던 우분투는 그대로 남는다. 바꿔 넣기 시작한 뒤에는 멈출 수 없다.</string>
     <string name="ubuntu_replace_stopping">중지됨. 삭제된 것 없음</string>
     <string name="ubuntu_replace_no_stop">지금은 멈출 수 없습니다. 다시 설치 중이 아니거나 이미 바꿔 넣기를 시작했습니다</string>
     <string name="later_now">지금 하기</string>
@@ -1433,8 +1422,8 @@
     <string name="grade_phone">개발자 옵션 + 폰에서 허용</string>
     <string name="grade_screen">명령 없음 (폰 화면에서만)</string>
     <string name="gate_developer_off">%1$s: 개발자 옵션이 꺼져 있어 실행할 수 없습니다 (폰: 설정 &gt; 업데이트와 정보 &gt; 개발자 옵션)</string>
-    <string name="cli_usage" tools:ignore="TypographyDashes">사용법: pocketop &lt;명령&gt; [인자…] [--json] (목록: pocketop help)</string>
-    <string name="cli_unknown">알 수 없는 명령입니다: %1$s (목록: pocketop help)</string>
+    <string name="cli_usage" tools:ignore="TypographyDashes">사용법: pocketop &lt;명령&gt; [인자…] [--json] (목록: pocketop help, 인자: pocketop help &lt;명령&gt;)</string>
+    <string name="cli_unknown">알 수 없는 명령입니다: %1$s (목록: pocketop help, 인자: pocketop help &lt;명령&gt;)</string>
     <string name="cli_too_many">인자가 너무 많습니다: %2$s (사용법: %1$s)</string>
     <string name="cli_bad_request">요청을 읽을 수 없습니다. 우분투의 pocketop 명령이 앱과 버전이 다를 수 있습니다</string>
     <string name="cli_bad_token">연결을 받지 않았습니다. 토큰이 다릅니다 (Pocketop 다시 시작 필요)</string>
@@ -1465,6 +1454,8 @@
     <string name="help_long">오래 걸림</string>
     <string name="help_scheduled">예약</string>
     <string name="help_optional">(선택)</string>
+    <string name="help_notes_title">읽는 법</string>
+    <string name="help_notes" tools:ignore="TypographyDashes">pocketop help &lt;명령|묶음&gt;: 인자와 넣을 수 있는 값을 보인다.\n--json: 표준 출력에 JSON 한 줄 {\"ok\", \"exit\", \"command\", \"text\"}을 낸다. 진행과 기다림은 표준 오류로 간다.\n개발자 옵션 등급은 폰의 설정 &gt; 업데이트와 정보 &gt; 개발자 옵션이 켜져 있어야 돈다. 꺼져 있으면 끝 코드 3.\n폰에서 허용 등급은 사람이 폰에서 ‘허용’을 누르고 지문이나 화면 잠금으로 확인해야 돈다. 5분 안에 답이 없으면 거절(끝 코드 4). 부르기 전에 사람에게 폰을 보라고 알린다.\n[오래 걸림]은 끝날 때까지 진행을 보이며 기다린다. 명령줄을 끊어도 앱에서 일은 이어진다.\n[예약]은 바로 답하고 조금 뒤에 돈다. 이 세션이 끊길 수 있다. 결과는 pocketop status의 ‘마지막 예약한 일’.\n비밀값(토큰·비밀번호)은 인자로 받지 않는다. 사람이 폰의 입력 창에 넣는다.</string>
     <string name="notify_title">폰 알림 보내기</string>
     <string name="notify_desc">폰에 알림 하나를 띄운다. 제목은 %1$d자, 글은 %2$d자까지(넘으면 자름). 1분에 다섯 개가 넘으면 한 줄로 묶고, 서른 개가 넘으면 받지 않는다. 폰의 설정에서 이 알림 채널을 끌 수 있다.</string>
     <string name="notify_arg_title">제목</string>

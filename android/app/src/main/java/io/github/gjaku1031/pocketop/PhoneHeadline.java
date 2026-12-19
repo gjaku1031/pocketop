@@ -167,7 +167,7 @@ final class PhoneHeadline {
 
     /** 머리줄이 읽는 값 한 벌 (디버그 {@code gui "headline …"} 가 가짜로 바꿔 끼운다) */
     static final class State {
-        final boolean claudeWaiting;
+        final boolean commandWaiting;
         final Guest guest;
         final PacesetterStatus pacer;
         /** 모니터가 꽂혔는데 기준 화면이 모니터가 아님 ({@link PacesetterStatus#missesMonitor}) */
@@ -185,14 +185,14 @@ final class PhoneHeadline {
         /** 기준 화면 페어링이 풀렸다 ({@code MonitorPacesetter.pairingLost}, #456): 페어링된 적이 있는데 지금 없다 */
         final boolean pairingLost;
 
-        State(boolean claudeWaiting, Guest guest, PacesetterStatus pacer, boolean pacerMisses) {
-            this(claudeWaiting, guest, pacer, pacerMisses, false, false, false, false, MediaInUse.Snapshot.NONE, false);
+        State(boolean commandWaiting, Guest guest, PacesetterStatus pacer, boolean pacerMisses) {
+            this(commandWaiting, guest, pacer, pacerMisses, false, false, false, false, MediaInUse.Snapshot.NONE, false);
         }
 
-        private State(boolean claudeWaiting, Guest guest, PacesetterStatus pacer, boolean pacerMisses, boolean keyboardOff, boolean wifiNap, boolean napMobileData, boolean vpnLoss,
+        private State(boolean commandWaiting, Guest guest, PacesetterStatus pacer, boolean pacerMisses, boolean keyboardOff, boolean wifiNap, boolean napMobileData, boolean vpnLoss,
                       MediaInUse.Snapshot media, boolean pairingLost) {
             this.pairingLost = pairingLost;
-            this.claudeWaiting = claudeWaiting;
+            this.commandWaiting = commandWaiting;
             this.guest = guest;
             this.pacer = pacer;
             this.pacerMisses = pacerMisses;
@@ -204,19 +204,19 @@ final class PhoneHeadline {
         }
 
         /** 키보드 잡기만 바꾼 값 */
-        State keyboardOff(boolean off) { return new State(claudeWaiting, guest, pacer, pacerMisses, off, wifiNap, napMobileData, vpnLoss, media, pairingLost); }
+        State keyboardOff(boolean off) { return new State(commandWaiting, guest, pacer, pacerMisses, off, wifiNap, napMobileData, vpnLoss, media, pairingLost); }
 
         /** 와이파이 쉼만 바꾼 값 */
-        State wifiNap(boolean nap, boolean mobileData) { return new State(claudeWaiting, guest, pacer, pacerMisses, keyboardOff, nap, mobileData, vpnLoss, media, pairingLost); }
+        State wifiNap(boolean nap, boolean mobileData) { return new State(commandWaiting, guest, pacer, pacerMisses, keyboardOff, nap, mobileData, vpnLoss, media, pairingLost); }
 
         /** VPN 탓 손실만 바꾼 값 */
-        State vpnLoss(boolean loss) { return new State(claudeWaiting, guest, pacer, pacerMisses, keyboardOff, wifiNap, napMobileData, loss, media, pairingLost); }
+        State vpnLoss(boolean loss) { return new State(commandWaiting, guest, pacer, pacerMisses, keyboardOff, wifiNap, napMobileData, loss, media, pairingLost); }
 
         /** 카메라·마이크 사용 중만 바꾼 값 */
-        State media(MediaInUse.Snapshot m) { return new State(claudeWaiting, guest, pacer, pacerMisses, keyboardOff, wifiNap, napMobileData, vpnLoss, m, pairingLost); }
+        State media(MediaInUse.Snapshot m) { return new State(commandWaiting, guest, pacer, pacerMisses, keyboardOff, wifiNap, napMobileData, vpnLoss, m, pairingLost); }
 
         /** 페어링 풀림만 바꾼 값 */
-        State pairingLost(boolean lost) { return new State(claudeWaiting, guest, pacer, pacerMisses, keyboardOff, wifiNap, napMobileData, vpnLoss, media, lost); }
+        State pairingLost(boolean lost) { return new State(commandWaiting, guest, pacer, pacerMisses, keyboardOff, wifiNap, napMobileData, vpnLoss, media, lost); }
 
         /**
          * 디버그로 한 경우만 켠 값 (#303 완료 조건: 머리줄 글 각 경우의 스크린샷). 모르는 이름이면 null.
@@ -281,7 +281,7 @@ final class PhoneHeadline {
 
     /**
      * 머리줄 한 목록. 차례: 잠깐 알림(수명 동안, 주황 '알릴 것' 보다 앞) → 카메라·마이크 사용 중(막힌 까닭·대신 씀 포함, #420: 알림 뒤에 늘 남는다)
-     * → Claude 가 기다림 > 키보드 잡기 꺼짐 > 와이파이 쉼 > VPN 탓 손실 > 우분투 없음 > 기준 화면 > 우분투 갱신. 새 업데이트는 넣지 않는다 (사용자 12-02).
+     * → 명령이 폰 답을 기다림 > 키보드 잡기 꺼짐 > 와이파이 쉼 > VPN 탓 손실 > 우분투 없음 > 기준 화면 > 우분투 갱신. 새 업데이트는 넣지 않는다 (사용자 12-02).
      * 키보드 잡기는 지금 친 키가 어디로 가는지라 우분투·기준 화면보다 앞 (#391: 꺼진 줄 모르고 문라이트에서 키가 안 된다고 헤맸다).
      * 와이파이 쉼은 지금 보고 있는 영상이 끊기는 까닭이라 그다음 (#305). VPN 탓 손실도 같다 (#64).
      * 카메라·마이크는 알릴 것 맨 앞 (#420, 사용자 12-06): 게스트 앱이 폰 카메라·마이크를 열어 둔 것을 모르고 지나치지 않게 (안드로이드 초록 점과 같은 뜻).
@@ -343,7 +343,7 @@ final class PhoneHeadline {
      */
     private static List<String> others(State s) {
         List<String> out = new ArrayList<>();
-        if (s.claudeWaiting) out.add(Texts.get(R.string.headline_claude_waiting));
+        if (s.commandWaiting) out.add(Texts.get(R.string.headline_command_waiting));
         if (s.keyboardOff) out.add(Texts.get(R.string.headline_keyboard_off));
         if (s.wifiNap) out.add(Texts.get(s.napMobileData ? R.string.headline_wifi_nap : R.string.headline_wifi_nap_data_off));
         if (s.vpnLoss) out.add(Texts.get(R.string.headline_vpn_loss));

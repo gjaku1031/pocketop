@@ -29,7 +29,6 @@ public final class PacesetterCommands {
     public static void add(Commands cs, Port port) {
         cs.add(Command.of("pacesetter_status", Texts.get(R.string.pace_status_title)).grade(Grade.ALWAYS)
                 .desc(Texts.get(R.string.pace_status_desc))
-                .readOnly()
                 .body(call -> Reply.ok(port.status())));
         cs.add(Command.of("pacesetter_apply", Texts.get(R.string.pace_apply_title)).grade(Grade.DEVELOPER)
                 .desc(Texts.get(R.string.pace_apply_desc))
@@ -47,7 +46,6 @@ public final class PacesetterCommands {
                     call.progress(Texts.get(R.string.pace_pair_waiting));
                     // 코드 입력·adb 설치·페어링 뒤의 걸기까지 (알림은 다시 넣을 수 있어 상한을 넉넉히)
                     for (int i = 0; i < 720 && port.busy(); i++) {
-                        if (call.cancelled()) return Reply.fail(Texts.get(R.string.pace_pair_stopped));
                         Thread.sleep(500);
                     }
                     return Reply.ok(port.status());

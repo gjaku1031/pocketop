@@ -34,14 +34,14 @@ class GateTest {
     }
 
     @Test void 개발자_옵션_등급은_켜져야_돈다() {
-        for (Entrance e : new Entrance[]{Entrance.GUEST, Entrance.ADB, Entrance.MCP}) {
+        for (Entrance e : new Entrance[]{Entrance.GUEST, Entrance.ADB}) {
             Reply r = run("change", e);
             assertEquals(Exit.DEVELOPER_OFF, r.exit, e.name());
             assertTrue(r.text.contains("개발자 옵션"), r.text);
         }
         assertTrue(ran.isEmpty(), ran.toString());
         developer = true;
-        for (Entrance e : new Entrance[]{Entrance.GUEST, Entrance.ADB, Entrance.MCP}) assertEquals(Exit.OK, run("change", e).exit, e.name());
+        for (Entrance e : new Entrance[]{Entrance.GUEST, Entrance.ADB}) assertEquals(Exit.OK, run("change", e).exit, e.name());
     }
 
     @Test void 설정_화면은_등급을_보지_않는다() {
@@ -65,7 +65,7 @@ class GateTest {
     @Test void 화면에서만_되는_명령은_개발자_옵션을_켜도_화면_밖에서_막힌다() {
         developer = true;
         phone.allow = true;
-        for (Entrance e : new Entrance[]{Entrance.GUEST, Entrance.ADB, Entrance.MCP}) assertEquals(Exit.NOT_A_COMMAND, run("developer_on", e).exit, e.name());
+        for (Entrance e : new Entrance[]{Entrance.GUEST, Entrance.ADB}) assertEquals(Exit.NOT_A_COMMAND, run("developer_on", e).exit, e.name());
         assertTrue(ran.isEmpty());
         assertTrue(phone.asked.isEmpty(), "폰에 묻지 않는다: 허용 한 번으로 열리면 안 되는 관문이다");
     }

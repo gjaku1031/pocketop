@@ -298,7 +298,7 @@ public final class PocketopSettings {
         }
     };
 
-    /** 게스트의 /run/pocketop 이 되는 폴더 (filesDir 안). 어느 판이든 상주 서비스가 처음 뜰 때 만든다 ({@code mcp.McpSocket}) */
+    /** 게스트의 /run/pocketop 이 되는 폴더 (filesDir 안). 어느 판이든 상주 서비스가 처음 뜰 때 만든다 ({@code command.CommandSocket}) */
     static final String RUN_DIR = ".wayland-rt";
 
     private final SharedPreferences p;
@@ -403,8 +403,6 @@ public final class PocketopSettings {
 
 
     public boolean developer() { return p.getBoolean(DEVELOPER, false); }
-    /** 서버의 에이전트가 Pocketop 을 쓴다 (#210): 개발자 옵션과 같다 (0.5.5 에서 따로 된 스위치를 합쳤다) */
-    public boolean serverAgents() { return developer(); }
 
     /** 저장된 적이 있는지 (기본값과 구별: 예전 판에서 올라온 값 옮기기) */
     public boolean has(String key) { return p.contains(key); }

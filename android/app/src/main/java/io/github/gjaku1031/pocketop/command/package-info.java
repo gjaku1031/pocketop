@@ -15,7 +15,7 @@
  *        ▼
  *  Reply(ok·exit·text) ─▶ {"progress":…} 줄들, 끝 줄 {"ok","exit","command","text"}
  * </pre>
- * 설정 화면(ScreenCalls, 입구 SCREEN)과 MCP(McpServer, 입구 MCP)도 같은 {@code Commands.run} 을 지난다. 스프링에 견주면
+ * 설정 화면(ScreenCalls, 입구 SCREEN)도 같은 {@code Commands.run} 을 지난다. 스프링에 견주면
  * {@code Commands} 가 디스패처, {@code Command} 가 핸들러 선언, {@link io.github.gjaku1031.pocketop.command.Gate} 가 모든 요청 앞의 인가 필터다.
  *
  * <h2>등급 ({@link io.github.gjaku1031.pocketop.command.Grade})</h2>

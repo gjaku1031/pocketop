@@ -18,7 +18,7 @@ import java.util.List;
 
 /** 폰 홈 머리줄 상태 글 고르기 (#303): 사람이 알아야 하는 상태만, 급한 것부터 */
 class PhoneHeadlineTest {
-    private static final String CLAUDE_WAITING = "Claude 입력 대기 중", KEYBOARD_OFF = "키보드 잡기 꺼짐",
+    private static final String COMMAND_WAITING = "명령이 폰 답을 기다림", KEYBOARD_OFF = "키보드 잡기 꺼짐",
             WIFI_NAP = "Wi-Fi 연결 불안정 — 모바일 데이터 끄기 권장", VPN_LOSS = "VPN 때문에 영상 끊김 — VPN 앱에서 집 주소 제외·우회 허용", WIRELESS_OFF = "무선 디버깅 꺼짐 — 켜고 다시 꽂으면 120Hz";
 
     /** 잠깐 알림·알릴 것 없을 때 글이 없는 머리줄 module */
@@ -37,14 +37,14 @@ class PhoneHeadlineTest {
                 "모니터가 없으면(missesMonitor 아님) 기준 화면이 꺼져 있어도 조용");
     }
 
-    @Test void Claude_가_기다리면_맨_앞() {
+    @Test void 명령이_기다리면_맨_앞() {
         State s = new State(true, Guest.MISSING, PacesetterStatus.WIRELESS_OFF, true);
         List<String> ls = lines(s);
-        assertEquals(CLAUDE_WAITING, ls.get(0));
+        assertEquals(COMMAND_WAITING, ls.get(0));
         assertEquals(3, ls.size());
         assertTrue(ls.get(1).startsWith("우분투 없음"));
         assertEquals(WIRELESS_OFF, ls.get(2), "기준 화면 줄 (무선 디버깅 꺼짐, #499)");
-        assertEquals(List.of(CLAUDE_WAITING, "우분투 갱신 필요 — 설정 > 우분투에서 갱신"),
+        assertEquals(List.of(COMMAND_WAITING, "우분투 갱신 필요 — 설정 > 우분투에서 갱신"),
                 lines(new State(true, Guest.REFRESH, PacesetterStatus.APPLIED, false)), "갱신은 맨 뒤");
     }
 
@@ -92,8 +92,8 @@ class PhoneHeadlineTest {
         assertNull(head.text(quiet()), "잡기가 켜져 있으면 조용");
         assertEquals(KEYBOARD_OFF, head.text(quiet().keyboardOff(true)));
         List<String> ls = lines(new State(true, Guest.MISSING, PacesetterStatus.APPLIED, false).keyboardOff(true));
-        assertEquals(List.of(CLAUDE_WAITING, KEYBOARD_OFF, "우분투 없음 — 설정 > 우분투에서 설치"), ls,
-                "Claude 대기 다음: 지금 친 키가 어디로 가는지가 우분투·기준 화면보다 급하다");
+        assertEquals(List.of(COMMAND_WAITING, KEYBOARD_OFF, "우분투 없음 — 설정 > 우분투에서 설치"), ls,
+                "명령 대기 다음: 지금 친 키가 어디로 가는지가 우분투·기준 화면보다 급하다");
     }
 
     @Test void 와이파이_쉼은_키보드_잡기_다음() {
@@ -102,7 +102,7 @@ class PhoneHeadlineTest {
         assertEquals("Wi-Fi 연결 불안정 — 공유기의 5GHz 채널 변경 권장", head.text(quiet().wifiNap(true, false)), "이미 꺼 둔 모바일 데이터를 끄라고 하지 않는다 (#65)");
         assertNull(head.text(quiet().wifiNap(false, true)));
         List<String> ls = lines(new State(true, Guest.MISSING, PacesetterStatus.APPLIED, false).wifiNap(true, true).keyboardOff(true));
-        assertEquals(List.of(CLAUDE_WAITING, KEYBOARD_OFF, WIFI_NAP, "우분투 없음 — 설정 > 우분투에서 설치"), ls,
+        assertEquals(List.of(COMMAND_WAITING, KEYBOARD_OFF, WIFI_NAP, "우분투 없음 — 설정 > 우분투에서 설치"), ls,
                 "키보드 잡기를 바꿔도 와이파이 쉼은 남는다");
     }
 
@@ -113,10 +113,10 @@ class PhoneHeadlineTest {
     }
 
     @Test void 카메라_마이크_사용_중은_맨_앞() {
-        // #420 (사용자 12-06): Claude 기다림보다 앞, 연 프로그램 이름과 막힌 까닭까지
+        // #420 (사용자 12-06): 명령 기다림보다 앞, 연 프로그램 이름과 막힌 까닭까지
         MediaInUse.Snapshot mic = new MediaInUse.Snapshot(false, true, null, "chrome", null, null);
         State s = new State(true, Guest.OK, PacesetterStatus.APPLIED, false).keyboardOff(true).media(mic);
-        assertEquals(List.of("마이크 사용 중 · chrome", CLAUDE_WAITING, KEYBOARD_OFF), lines(s));
+        assertEquals(List.of("마이크 사용 중 · chrome", COMMAND_WAITING, KEYBOARD_OFF), lines(s));
         assertEquals(List.of("마이크 사용 중 · chrome", KEYBOARD_OFF), lines(quiet().media(mic).keyboardOff(true)),
                 "다른 값을 나중에 바꿔도 사용 중은 남는다");
         assertNull(head.text(quiet().media(MediaInUse.Snapshot.NONE)), "둘 다 끄면 사라진다");
@@ -130,12 +130,12 @@ class PhoneHeadlineTest {
     }
 
     @Test void 새_업데이트는_머리줄에_넣지_않는다() {
-        // 사용자 12-02: 머리줄은 Claude 대기 > 우분투 없음 > 기준 화면 > 우분투 갱신 만
+        // 사용자 12-02: 머리줄은 명령 대기 > 우분투 없음 > 기준 화면 > 우분투 갱신 만
         for (String l : lines(State.fake("all"))) assertFalse(l.contains("업데이트"), l);
     }
 
     @Test void 디버그_가짜는_한_경우만_켠다() {
-        assertEquals(List.of(CLAUDE_WAITING), lines(State.fake("claude")));
+        assertEquals(List.of(COMMAND_WAITING), lines(State.fake("claude")));
         assertEquals(1, lines(State.fake("pacer")).size());
         assertEquals(1, lines(State.fake("ubuntu")).size());
         assertEquals(1, lines(State.fake("refresh")).size());

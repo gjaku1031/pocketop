@@ -33,7 +33,7 @@ import java.util.List;
  * <li>{@code off} → 카메라를 끄고 끝 머리(크기 0). 연결이 끊겨도 끈다.</li>
  * </ul>
  * 메인 프로세스({@code PocketopService})에서 돈다 (T1): '사용 중'({@link MediaInUse})이 메인 프로세스 값이다.
- * 폴더가 앱 전용(0700)이라 Pocketop 의 uid 만 붙지만 붙은 쪽 uid 를 한 번 더 본다 ({@code mcp.McpSocket} 과 같다).
+ * 폴더가 앱 전용(0700)이라 Pocketop 의 uid 만 붙지만 붙은 쪽 uid 를 한 번 더 본다 ({@code command.CommandSocket} 과 같다).
  */
 public final class CameraFeed {
     static final String TAG = "PocketopCamera";
@@ -122,7 +122,7 @@ public final class CameraFeed {
             try {
                 s = listen.accept();
             } catch (IOException e) {
-                // 받기가 계속 실패하면(소켓이 망가짐 등) 바로 다시 돌지 않게 잠깐 쉰다: 로그와 CPU 가 넘치지 않게 (McpSocket 과 같다)
+                // 받기가 계속 실패하면(소켓이 망가짐 등) 바로 다시 돌지 않게 잠깐 쉰다: 로그와 CPU 가 넘치지 않게 (GuestSocket 과 같다)
                 Log.w(TAG, "받기 실패: 1초 쉼", e);
                 try { Thread.sleep(1000); } catch (InterruptedException ie) { return; }
                 continue;

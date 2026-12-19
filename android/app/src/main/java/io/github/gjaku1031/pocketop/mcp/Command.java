@@ -2,33 +2,29 @@ package io.github.gjaku1031.pocketop.mcp;
 
 import io.github.gjaku1031.pocketop.command.Grade;
 
-import org.json.JSONArray;
-import org.json.JSONException;
-import org.json.JSONObject;
-
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
 /**
- * 명령 코어의 명령 하나 (#301·#302, ADR-0027). 같은 명령이 MCP 도구(게스트의 Claude Code)이자 디버그 인텐트 {@code pocketop "<명령>"}(개발 VM)이다:
- * 이름·설명·인자·위험 여부·등급을 한 곳에 적고 모든 입구(설정 화면, 게스트 명령 {@code pocketop}, adb, MCP)와 도움말·docs/COMMANDS.md 가 같이 읽는다.
+ * 명령 코어의 명령 하나 (#301·#302, ADR-0070). 같은 명령이 게스트 명령 {@code pocketop} 이자 디버그 인텐트 {@code pocketop "<명령>"}(개발 VM)이다:
+ * 이름·설명·인자·위험 여부·등급을 한 곳에 적고 모든 입구(설정 화면, 게스트 명령 {@code pocketop}, adb)와 도움말·docs/COMMANDS.md 가 같이 읽는다.
  * 안드로이드 API 를 쓰지 않는다 (CommandsTest).
  * <pre>Command.of("settings_set", "설정 바꾸기").desc("…").str("key", "설정 키").str("value", "새 값").grade(Grade.DEVELOPER).body(call -> …)</pre>
- * 명령줄의 이름은 MCP 이름의 {@code _} 를 빈칸으로 바꾼 것이고({@code settings set}), 다르게 부르려면 {@link #cli} 로 적는다.
+ * 명령줄의 이름은 선언 이름의 {@code _} 를 빈칸으로 바꾼 것이고({@code settings set}), 다르게 부르려면 {@link #cli} 로 적는다.
  */
 public final class Command {
     /** 언제 답하는가 */
     public enum Run {
         /** 바로 하고 답한다 */
         NOW,
-        /** 오래 걸린다: MCP Task 로 돌고 진행을 알린다 (디버그 인텐트는 시작만 답하고 진행은 로그) */
+        /** 오래 걸린다: 끝날 때까지 진행을 한 줄씩 알린다 (게스트 명령은 표준 오류, 디버그 인텐트는 로그) */
         TASK,
         /** 부른 쪽(게스트·Pocketop)을 끝내는 일: 예약하고 바로 답한다. 결과는 files/mcp/last-job.json 과 폰 머리줄 ({@link McpStatus}) */
         SCHEDULED
     }
 
-    /** 명령의 몸통. 아무 스레드에서나 불린다 (MCP 연결 스레드·Task 스레드·디버그 인텐트의 뒷 스레드) */
+    /** 명령의 몸통. 아무 스레드에서나 불린다 (게스트 명령의 연결 스레드·설정 화면의 뒷 스레드·디버그 인텐트의 뒷 스레드) */
     public interface Body { Reply run(Call call) throws Exception; }
 
     /** 명령의 부름을 보고 글 하나를 낸다 ({@link #check}·{@link #warn}) */
@@ -48,13 +44,13 @@ public final class Command {
         }
     }
 
-    /** MCP 도구 이름이자 디버그 인텐트의 명령 ({@code settings_set} = {@code pocketop "settings set …"}) */
+    /** 선언 이름: 명령줄 이름({@link #cli})의 바탕이고 시험·로그가 이것으로 찾는다 ({@code settings_set} = {@code pocketop settings set …}) */
     public final String name;
     /** 사람이 읽는 짧은 이름 (폰 모달·머리줄) */
     public final String title;
     private String description = "";
     private final List<Param> params = new ArrayList<>();
-    private boolean dangerous, asksItself, readOnly, inTurn;
+    private boolean dangerous, asksItself, inTurn;
     private Grade grade;
     private String cli;
     private Run run = Run.NOW;
@@ -108,7 +104,7 @@ public final class Command {
     }
 
     /**
-     * 명령줄에서 부르는 낱말을 MCP 이름과 다르게 둔다 ({@code pocketop_status} → {@code status}).
+     * 명령줄에서 부르는 낱말을 선언 이름과 다르게 둔다 ({@code pocketop_status} → {@code status}).
      * @param words 빈칸으로 이은 낱말들, 소문자·숫자·{@code -} 만 (예: {@code "stream status"})
      * @return 이 선언 (이어 적기)
      */
@@ -116,12 +112,10 @@ public final class Command {
 
     /**
      * 위험한 명령인데 물을지와 무엇을 물을지가 하다 보아야 나온다 (확장, ADR-0055): 허용은 몸통이 부르는 쪽이 제 확인창으로 받는다.
-     * 코어는 묻지 않고 도구 설명에 [위험] 을 붙이지도 않는다. 언제 묻는지는 명령의 설명에 적는다
+     * 코어는 묻지 않는다. 언제 묻는지는 명령의 설명에 적는다
      */
     public Command asksItself() { dangerous = true; asksItself = true; return this; }
-    /** 아무것도 바꾸지 않는 명령 (MCP readOnlyHint) */
-    public Command readOnly() { readOnly = true; return this; }
-    /** 설정을 바꾸는 명령: 화면과 MCP 에서 같이 와도 하나씩 돈다 ({@link Commands#run}). 사람을 기다리는 일은 몸통에서 하지 않는다 */
+    /** 설정을 바꾸는 명령: 화면과 명령줄에서 같이 와도 하나씩 돈다 ({@link Commands#run}). 사람을 기다리는 일은 몸통에서 하지 않는다 */
     public Command inTurn() { inTurn = true; return this; }
     public Command task() { run = Run.TASK; return this; }
     public Command scheduled() { run = Run.SCHEDULED; return this; }
@@ -136,32 +130,14 @@ public final class Command {
     public boolean isDangerous() { return dangerous; }
     public boolean isAskingItself() { return asksItself; }
     public boolean isInTurn() { return inTurn; }
-    public boolean isReadOnly() { return readOnly; }
     public Run run() { return run; }
     /** @return 선언한 등급. 아직 정하지 않은 선언이면 null */
     public Grade grade() { return grade; }
-    /** @return 명령줄의 낱말들, 빈칸으로 이은 것 ({@code "settings set"}). MCP 에만 남은 명령이면 null */
+    /** @return 명령줄의 낱말들, 빈칸으로 이은 것 ({@code "settings set"}) */
     public String cli() { return cli != null ? cli : name.replace('_', ' '); }
     Body body() { return body; }
     Say check() { return check; }
     Say warning() { return warning; }
-
-    /** MCP inputSchema (JSON Schema object) */
-    public JSONObject inputSchema() {
-        try {
-            JSONObject props = new JSONObject();
-            JSONArray required = new JSONArray();
-            for (Param p : params) {
-                JSONObject o = new JSONObject().put("type", p.type).put("description", p.description);
-                if (p.choices != null) o.put("enum", new JSONArray(java.util.Arrays.asList(p.choices)));
-                props.put(p.name, o);
-                if (p.required) required.put(p.name);
-            }
-            JSONObject s = new JSONObject().put("type", "object").put("properties", props);
-            if (required.length() > 0) s.put("required", required);
-            return s.put("additionalProperties", false);
-        } catch (JSONException e) { throw new IllegalStateException(e); }
-    }
 
     /** @return 쓰는 법 한 줄: {@code settings set <key> <value>} (꼭 줄 인자는 {@code <>}, 안 줘도 되는 것은 {@code []}) */
     public String usage() {

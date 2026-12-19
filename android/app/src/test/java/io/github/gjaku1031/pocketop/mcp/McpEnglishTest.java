@@ -67,9 +67,9 @@ class McpEnglishTest {
         for (Command c : cs.all()) {
             noHangul(c.title);
             noHangul(c.description());
-            noHangul(c.inputSchema().toString());
+            for (Command.Param p : c.params()) noHangul(p.description);
             for (boolean byHand : new boolean[]{false, true}) noHangul(Commands.approvalText(c, new JSONObject(), byHand));
-            noHangul(Commands.approvalText(c, new JSONObject(), false, "dev"));
+            noHangul(Commands.approvalText(c, new JSONObject(), io.github.gjaku1031.pocketop.command.Entrance.GUEST, "dev"));
         }
     }
 

@@ -56,7 +56,6 @@ public final class CommandCatalog {
         Help.add(cs);
         cs.add(Command.of("pocketop_status", Texts.get(R.string.pocketop_status_title)).grade(Grade.ALWAYS).cli("status")
                 .desc(Texts.get(R.string.pocketop_status_desc))
-                .readOnly()
                 .body(call -> Reply.ok(p.status().get())));
         NotifyCommands.add(cs, p.notifier());
         SettingsCommands.add(cs, p.settings());

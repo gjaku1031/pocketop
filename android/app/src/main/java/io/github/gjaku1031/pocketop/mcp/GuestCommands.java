@@ -62,7 +62,6 @@ public final class GuestCommands {
     public static void add(Commands cs, Port port, Jobs jobs, UbuntuFacts facts) {
         cs.add(Command.of("ubuntu_status", Texts.get(R.string.ubuntu_status_title)).grade(Grade.ALWAYS)
                 .desc(Texts.get(R.string.ubuntu_status_desc))
-                .readOnly()
                 .body(call -> Reply.ok(port.status() + "\n" + port.size() + "\n" + Texts.get(R.string.ubuntu_last_backup, facts.lastBackup()))));
         cs.add(Command.of("ubuntu_refresh", Texts.get(R.string.ubuntu_refresh_title)).grade(Grade.DEVELOPER)
                 .desc(Texts.get(R.string.ubuntu_refresh_desc))
@@ -164,8 +163,7 @@ public final class GuestCommands {
         while (port.running()) {
             String s = port.step();
             if (!s.equals(last)) { call.progress(what + ": " + s); last = s; }
-            // 그만두라고 해도 멈추지 않는다: 게스트 스크립트(apt·dpkg)는 중간에 끊으면 잠금이 남는다. 끝까지 두고 기다림만 그만둔다
-            if (call.cancelled()) return Reply.fail(Texts.get(R.string.ubuntu_wait_stopped, what));
+            // 부른 쪽이 끊겨도 멈추지 않는다: 게스트 스크립트(apt·dpkg)는 중간에 끊으면 잠금이 남는다
             Thread.sleep(500);
         }
         String err = port.error();

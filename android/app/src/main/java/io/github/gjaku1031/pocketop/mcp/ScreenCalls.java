@@ -46,8 +46,6 @@ public final class ScreenCalls {
         HandIo(String picked) { this.picked = picked; }
         @Override public String picked() { return picked; }
         @Override public void progress(String text) { }
-        @Override public boolean cancelled() { return false; }
-        @Override public boolean confirm(String title, String message) throws InterruptedException, IOException { return approveOnPhone(title, message); }
         @Override public boolean approveOnPhone(String title, String message) throws InterruptedException, IOException { return phone.approve(title, message); }
         @Override public char[] secret(String title, String hint) throws InterruptedException, IOException { return phone.secret(title, hint); }
         @Override public io.github.gjaku1031.pocketop.command.Entrance entrance() { return io.github.gjaku1031.pocketop.command.Entrance.SCREEN; }

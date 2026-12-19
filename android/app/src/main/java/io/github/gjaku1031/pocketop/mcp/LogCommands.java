@@ -13,7 +13,7 @@ import java.util.regex.Pattern;
 import java.util.regex.PatternSyntaxException;
 
 /**
- * 로그 명령 (#301 기능 표 "앱·터미널·데스크탑 로그 보기, 로그 내보내기 → MCP"): {@code log_read}·{@code log_export}.
+ * 로그 명령 (#301 기능 표 "앱·터미널·데스크탑 로그 보기, 로그 내보내기"): {@code log read}·{@code log export}.
  * 폰 화면의 '앱 로그'·'터미널 로그'·'데스크탑 로그' 타일이 보이던 것(logcat 의 Pocketop 줄)과 files/ 의 로그 파일 끝을 읽는다.
  * 줄마다 비밀 값(토큰·주소의 비밀)을 가린다 — 가리기는 {@link Port} 쪽이 한다 (로그 내보내기와 같은 규칙).
  */
@@ -45,7 +45,7 @@ public final class LogCommands {
         SOURCES.put("moonlight_file", new Source(R.string.log_moonlight_file, "file:moonlight/log/"));
         SOURCES.put("update", new Source(R.string.log_update, "PocketopUpdate"));
         SOURCES.put("pacesetter", new Source(R.string.log_pacesetter, "PocketopPacesetter"));
-        SOURCES.put("mcp", new Source(R.string.log_mcp, "PocketopMcp|Pocketop"));
+        SOURCES.put("command", new Source(R.string.log_command, "PocketopCommand|Pocketop"));
         SOURCES.put("ubuntu_install", new Source(R.string.log_ubuntu_install, "file:guest-install.log"));
         SOURCES.put("desktop_apps", new Source(R.string.log_desktop_apps, "file:gui/app.log"));
         SOURCES.put("compositor", new Source(R.string.log_compositor, "file:gui/wayland.log"));
@@ -61,7 +61,6 @@ public final class LogCommands {
                 .choice("source", Texts.get(R.string.log_read_source), true, SOURCES.keySet().toArray(new String[0]))
                 .optInt("lines", Texts.get(R.string.log_read_lines, DEFAULT_LINES, MAX_LINES))
                 .optStr("grep", Texts.get(R.string.log_read_grep))
-                .readOnly()
                 .body(call -> {
                     Source src = SOURCES.get(call.str("source"));
                     if (src == null) throw new Call.BadArgs(Texts.get(R.string.log_unknown, call.str("source"), String.join(" | ", SOURCES.keySet())));
