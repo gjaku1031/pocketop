@@ -14,7 +14,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
 
-/** 저장소가 공개된 뒤 필요 없어진 토큰을 지울지 묻는 규칙 (pocketop #45) */
+/** 저장소가 공개된 뒤 필요 없어진 토큰을 지울지 묻는 규칙 */
 class TokenOfferTest {
     private final UpdaterTest.FakeSource source = new UpdaterTest.FakeSource();
     private final UpdaterTest.FakeRunner runner = new UpdaterTest.FakeRunner();

@@ -1,5 +1,5 @@
 #!/bin/bash
-# ghostty 의 쓰기 칸이 두 배가 아니라 네 배로 늘게 훅이 고치는지 시험 (pocketop/ghostty-pool.c, patches/pocketop-60-ghostty-pool.patch, pocketop#150).
+# ghostty 의 쓰기 칸이 두 배가 아니라 네 배로 늘게 훅이 고치는지 시험 (pocketop/ghostty-pool.c, patches/pocketop-60-ghostty-pool.patch).
 # pidfd-test.sh 처럼 임시 rootfs 에서 앱이 게스트를 띄우는 방식대로 돌린다. 진짜 ghostty 를 주면 네 자리가 메모리에서 바뀌었는지도 본다.
 # usage: tools/hook-build/test/ghostty-pool-test.sh <libddnatv-hook.so> [ghostty]   (aarch64 리눅스, gcc. 둘째 것은 gdb 와 ghostty 의 라이브러리도)
 set -euo pipefail
@@ -65,7 +65,7 @@ check() {
     "$@" "$lib/ld-linux-aarch64.so.1" --library-path "$lib" --argv0 "${prog##*/}" "$root$prog" 2>"$t/err") || rc=$?
   err=$(cat "$t/err")
   [ "$rc" = 0 ] && [ "$out" = "$want" ] || ok=0
-  if [ -z "$warn" ]; then [ -z "$err" ] || ok=0; else [[ $err == *"$warn"*pocketop#150* && $err != *$'\n'* ]] || ok=0; fi
+  if [ -z "$warn" ]; then [ -z "$err" ] || ok=0; else [[ $err == *"$warn"* && $err != *$'\n'* ]] || ok=0; fi
   if [ "$ok" = 1 ]; then echo "ok   $name"; else echo "FAIL $name: 종료 $rc"; printf '%s\n' "$out" "$err" | sed 's/^/     | /'; fail=1; fi
 }
 check "ghostty 는 네 배로" /usr/bin/ghostty "128 128 128 128" ""

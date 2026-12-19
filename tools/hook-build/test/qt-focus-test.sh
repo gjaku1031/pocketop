@@ -1,5 +1,5 @@
 #!/bin/bash
-# 숨었다 바로 다시 뜬 창의 포커스를 Qt 가 놓치지 않게 하는 훅의 고침 시험 (pocketop/qt-focus.c, patches/pocketop-147-qt-focus.patch, pocketop#147).
+# 숨었다 바로 다시 뜬 창의 포커스를 Qt 가 놓치지 않게 하는 훅의 고침 시험 (pocketop/qt-focus.c, patches/pocketop-147-qt-focus.patch).
 # Qt 대신 이름과 차례가 같은 작은 라이브러리 둘을 쓴다 (qt-focus-gui.c, qt-focus-wayland.c). 임시 rootfs 는 qt-vfork-test.sh 와 같다.
 # 진짜 Qt 에 이 이름들이 있는지는 보지 못한다: 게스트의 Qt 가 오르면 tools/rootfs/libreoffice-ext-test.sh 로 본다
 # usage: tools/hook-build/test/qt-focus-test.sh <libddnatv-hook.so>   (aarch64 리눅스, gcc)

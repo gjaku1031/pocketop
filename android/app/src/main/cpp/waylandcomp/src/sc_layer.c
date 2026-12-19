@@ -233,7 +233,7 @@ struct complete_ctx {
     int prev_slot;
     void *prev_token;
     int retire;
-    int64_t sent_ns; /* Pocketop: (Pocketop #99) 줄에 선 시간을 안다 */
+    int64_t sent_ns; /* Pocketop: 줄에 선 시간을 안다 */
 };
 
 static int64_t now_ns(void) {
@@ -330,7 +330,7 @@ static int add_complete_on(ASurfaceTransaction *tx, struct layer *l, ASurfaceCon
     if (!ctx) return -1;
     ctx->sc = sc; ctx->layer = (int)(l - g_layers); ctx->prev_slot = prev_slot;
     ctx->prev_token = prev_token; ctx->retire = retire;
-    ctx->sent_ns = now_ns(); /* Pocketop: (Pocketop #99) 부르는 쪽이 곧 보낸다 */
+    ctx->sent_ns = now_ns(); /* Pocketop: 부르는 쪽이 곧 보낸다 */
     pthread_mutex_lock(&g_lock);
     g_pending_cb++;
     pthread_mutex_unlock(&g_lock);

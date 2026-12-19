@@ -13,4 +13,4 @@ index 765504319..0618b19ff 100644
 +#include "hook/pocketop/pidfd.c" // Pocketop: 옛 커널에서 ghostty 의 pidfd 호출을 대신 답한다 (#59)
  #include "hook/exec_probe.c"
  #include "hook/static_programs.c"
- #include "hook/pocketop/gettext.c" // Pocketop: gettext 가 번역을 게스트에서 찾게 (pocketop#121)
+ #include "hook/pocketop/gettext.c" // Pocketop: gettext 가 번역을 게스트에서 찾게

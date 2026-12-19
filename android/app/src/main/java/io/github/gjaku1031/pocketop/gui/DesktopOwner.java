@@ -3,7 +3,7 @@ package io.github.gjaku1031.pocketop.gui;
 import android.util.Log;
 
 /**
- * 데스크탑의 주인 (pocketop #47·#48): 띄우기·끝나기를 기다리기·다시 띄우기를 스레드 하나가 맡는다.
+ * 데스크탑의 주인: 띄우기·끝나기를 기다리기·다시 띄우기를 스레드 하나가 맡는다.
  * 밖에서는 바라는 것만 알린다 — 모니터 Surface 가 있다·없다({@link #surface}), 설치가 끝났다({@link #installed}), 끝내는 중({@link #quit}).
  * 몇 번을 겹쳐 알려도 띄우는 곳은 {@link #run} 한 곳이라 둘이 되지 않는다.
  * (전에는 알릴 때마다 띄우는 스레드를 만들었고, '떠 있나'로 보던 Process 는 그 스레드가 나중에 채워 그 사이의 알림이 하나를 더 띄웠다.)

@@ -135,7 +135,7 @@ static int g_mode, g_refresh_mhz, g_thread_started;
 /* 기준 화면이 모니터로 걸려 있나 (ADR-0025, 앱의 MonitorPacesetter 가 알린다, #342). 그러면 폰 박자가 곧 모니터 vsync 다 */
 static atomic_int g_pacesetter_monitor;
 static int g_waiting; /* 박자 스레드가 새 표본을 기다리는 중 (g_lock) */
-/* 한두 박자 늦은 채 굳은 화면 (Pocketop #99, F-80) 의 10초 수. g_lock */
+/* 한두 박자 늦은 채 굳은 화면 (F-80) 의 10초 수. g_lock */
 static struct stuck {
     unsigned calm, stuffed; /* 집음→표시가 한 박자 · 두 박자 넘게 (밀림) */
     unsigned queued;        /* 보냄→집음이 한 박자를 넘음 (줄). 위 둘과 따로 센다 */
@@ -392,7 +392,7 @@ static int queue_take(struct fence_queue *q, struct taken out[FENCE_MAX]) {
     return taken;
 }
 
-/* 표시된 장 하나가 밀렸는지, 줄을 섰는지 센다 (Pocketop #99, F-80). g_lock 을 쥐고 부른다.
+/* 표시된 장 하나가 밀렸는지, 줄을 섰는지 센다 (F-80). g_lock 을 쥐고 부른다.
  * 한 박자의 길이는 폰 박자의 것을 쓴다: 기준 화면이 모니터면 그것이 모니터 vsync 이고(#342), 화면 레이어의 장이 드문드문해도 박자마다 온다.
  * 기준 화면이 폰이면 집는 때도 표시 시각도 폰 것이라(F-24) 이 수도 폰 화면의 것이다 */
 static void stuck_sample(const struct taken *t) {

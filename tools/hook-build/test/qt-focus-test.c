@@ -1,4 +1,4 @@
-// qt-focus-test.sh 의 게스트 프로그램 (pocketop#147). 흉내 Qt 를 LibreOffice 처럼 실행 중에 올린다.
+// qt-focus-test.sh 의 게스트 프로그램. 흉내 Qt 를 LibreOffice 처럼 실행 중에 올린다.
 // usage: qt-focus-test <global|local> <흉내 libQt?WaylandClient 의 이름>
 //   "<혼자 숨었다 바로 뜬 뒤> <다른 창을 거쳐 돌아온 뒤> <그 사이 다른 자리가 본 포커스> <천천히> <바뀐 것이 없을 때 바뀐 수>" 를 낸다
 #include <dlfcn.h>

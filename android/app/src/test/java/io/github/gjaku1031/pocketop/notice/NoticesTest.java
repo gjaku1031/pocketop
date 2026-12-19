@@ -338,7 +338,7 @@ class NoticesTest {
         assertTrue(new Notices(() -> now, disk).past().isEmpty());
     }
 
-    // ================= 비밀값을 치는 동안 (pocketop #155) =================
+    // ================= 비밀값을 치는 동안 =================
     @Test void 치는_동안은_시한을_넘겨_기다리되_상한이_있다() {
         long until = 100_000, idle = Notices.TYPING_MS, most = Notices.STRETCH_MS;
         assertEquals(idle - 1_000, Notices.stretch(until, until, until - 1_000), "마지막 글자부터 센다");

@@ -16,18 +16,17 @@
 #   시험은 test/names-test.sh.
 #   pocketop/*.c 는 상류에 없는 Pocketop 의 새 파일: 사본의 hook/pocketop/ 에 넣고, pocketop-*.patch 가 부르는 줄만 단다 (#420 T3).
 #   pocketop/camera.c + patches/pocketop-420-camera.patch 는 게스트 Chrome 의 웹캠이 되는 가짜 V4L2 장치 /dev/video0 (#420). 시험은 test/camera-test.sh.
-#   pocketop/pidfd.c 는 옛 커널의 ghostty(#59), pocketop/qt-vfork.c 는 Qt 의 자식 끝(pocketop#122). 시험은 test/pidfd-test.sh, test/qt-vfork-test.sh.
-#   pocketop/qt-focus.c 는 숨었다 바로 다시 뜬 창의 포커스를 Qt 가 놓쳐 한글만 안 쳐지는 것(pocketop#147). 시험은 test/qt-focus-test.sh.
-#   pocketop/ghostty-pool.c 는 ghostty 1.3 이 머신에 처음 붙을 때 죽는 것(pocketop#150). 시험은 test/ghostty-pool-test.sh.
-#   pocketop/gettext.c 는 gettext 가 번역을 게스트에서 찾게 한다(pocketop#121). 시험은 test/gettext-test.sh.
-#   pocketop/long-sock.c 는 긴 유닉스 소켓 이름도 제 이름의 자리에 파일로 있게 한다(pocketop#165). 시험은 test/long-sock-test.sh.
-#   pocketop-166-sendto.patch 는 sendto·sendmsg 의 유닉스 소켓 경로, pocketop-166-gosys.patch 는 정적 Go 프로그램에 넣는 코드의 유닉스 소켓(pocketop#166).
+#   pocketop/pidfd.c 는 옛 커널의 ghostty(#59), pocketop/qt-vfork.c 는 Qt 의 자식 끝. 시험은 test/pidfd-test.sh, test/qt-vfork-test.sh.
+#   pocketop/qt-focus.c 는 숨었다 바로 다시 뜬 창의 포커스를 Qt 가 놓쳐 한글만 안 쳐지는 것. 시험은 test/qt-focus-test.sh.
+#   pocketop/ghostty-pool.c 는 ghostty 1.3 이 머신에 처음 붙을 때 죽는 것. 시험은 test/ghostty-pool-test.sh.
+#   pocketop/gettext.c 는 gettext 가 번역을 게스트에서 찾게 한다. 시험은 test/gettext-test.sh.
+#   pocketop/long-sock.c 는 긴 유닉스 소켓 이름도 제 이름의 자리에 파일로 있게 한다. 시험은 test/long-sock-test.sh.
+#   pocketop-166-sendto.patch 는 sendto·sendmsg 의 유닉스 소켓 경로, pocketop-166-gosys.patch 는 정적 Go 프로그램에 넣는 코드의 유닉스 소켓.
 #   시험은 test/long-sock-test.sh, test/gosys-sock-test.sh.
-#   pocketop/getcwd.c 는 현재 폴더를 게스트 경로로 답한다(pocketop#168). 시험은 test/getcwd-test.sh.
-#   pocketop/sysusers.c 는 systemd-sysusers 대신 게스트의 계정 만들기를 띄운다(pocketop#167). 시험은 test/sysusers-test.sh.
+#   pocketop/getcwd.c 는 현재 폴더를 게스트 경로로 답한다. 시험은 test/getcwd-test.sh.
+#   pocketop/sysusers.c 는 systemd-sysusers 대신 게스트의 계정 만들기를 띄운다. 시험은 test/sysusers-test.sh.
 #   pocketop/openat2.c 는 안드로이드가 막는 openat2 의 RESOLVE_BENEATH 를 걸어서 지킨다: 우분투의 tar(guest-tar, F-11). 시험은 test/openat2-test.sh.
 #   pocketop/ifaddrs.c + patches/pocketop-ifaddrs.patch 는 안드로이드가 막은 netlink 대신 망 장치 목록과 /proc/net/route 를 준다(F-174). 시험은 test/ifaddrs-test.sh.
-#   (새 이름에는 pocketop 대신 pocketop 을 쓴다. pocketop/ 폴더 자리는 그대로)
 set -euo pipefail
 dd=${1:?DroidDeck repo}; out=${2:?output .so}
 here=$(cd "$(dirname "$0")" && pwd)

@@ -412,7 +412,7 @@ public final class PhoneModal {
         all.setBackgroundColor(0x99000000);
         all.setOnClickListener(v -> onOutside.run());
         card.setClickable(true);
-        // 누를 수 있는 뷰는 저절로 포커스도 받는다. 바깥이 포커스를 가지면 물리 키보드의 Enter 가 바깥을 누른 것이 되어 창이 닫힌다 (pocketop #155)
+        // 누를 수 있는 뷰는 저절로 포커스도 받는다. 바깥이 포커스를 가지면 물리 키보드의 Enter 가 바깥을 누른 것이 되어 창이 닫힌다
         all.setFocusable(false);
         card.setFocusable(false);
         all.addView(card, new FrameLayout.LayoutParams(0, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER));

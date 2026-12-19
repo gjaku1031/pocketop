@@ -90,7 +90,7 @@ public final class GuestInstall {
     public interface GuestUsers {
         void stop();
         void resume();
-        /** 설치 일 하나가 끝까지 됐다 (1단계·갱신·2단계): 깔리기를 기다리던 것을 띄운다 (pocketop #48) */
+        /** 설치 일 하나가 끝까지 됐다 (1단계·갱신·2단계): 깔리기를 기다리던 것을 띄운다 */
         void installed();
     }
 

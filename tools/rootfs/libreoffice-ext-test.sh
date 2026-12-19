@@ -4,7 +4,7 @@
 #  - docx·xlsx·pptx 가 LibreOffice 로 열린다
 #  - 지우면 패키지와 파일과 기본 앱이 깔기 전과 같고 문서는 남는다
 # 게스트 훅의 고침 하나(tools/hook-build/pocketop/qt-focus.c)를 따로 빌드해 LibreOffice 에 얹는다 (훅 전체는 앱의 rootfs 없이는 자식에 이어지지 않는다). 이것이 없으면 Calc 와 Writer 의 '친 것이 남아 있다' 가 가끔 떨어진다:
-#  파일을 열 때 Qt 가 포커스를 놓쳐 한글을 버린다 (pocketop#147, docs/FINDINGS.md F-159). CPUSET=0 처럼 코어 하나로 묶으면 이것이 없을 때 거의 늘 떨어져 견주기 좋다.
+#  파일을 열 때 Qt 가 포커스를 놓쳐 한글을 버린다 (docs/FINDINGS.md F-159). CPUSET=0 처럼 코어 하나로 묶으면 이것이 없을 때 거의 늘 떨어져 견주기 좋다.
 #  고침은 aarch64 에만 있다: x86_64 에서는 그대로 난다.
 # 네트워크를 쓴다 (약 150 MB). docker 가 있어야 해서 CI 에는 넣지 않았다. 10분쯤, 처음에는 이미지를 만드느라 몇 분 더.
 # usage: tools/rootfs/libreoffice-ext-test.sh   스크린샷과 로그는 끝에 알리는 폴더에

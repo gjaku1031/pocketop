@@ -14,7 +14,7 @@ import unicodedata
 import zipfile
 
 HOME, RUN, DOCS = "/root", "/tmp/xdg", "/root/문서"
-FIX = "/out/qt-focus.so"   # 폰에서는 게스트 훅에 들어 있다 (pocketop#147)
+FIX = "/out/qt-focus.so"   # 폰에서는 게스트 훅에 들어 있다
 ENGINE = "/repo/guest/rootfs/usr/local/lib/pocketop/ext_engine.py"
 PROFILE = HOME + "/.config/libreoffice"
 OOXML = "application/vnd.openxmlformats-officedocument."

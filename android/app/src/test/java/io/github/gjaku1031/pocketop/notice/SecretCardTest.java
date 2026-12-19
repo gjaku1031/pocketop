@@ -7,7 +7,7 @@ import io.github.gjaku1031.pocketop.notice.SecretCard.Heights;
 
 import org.junit.jupiter.api.Test;
 
-/** 비밀값 창의 자리 나누기 (pocketop #155): 화면 키보드가 떠도 입력칸과 버튼이 보인다. 값은 dp */
+/** 비밀값 창의 자리 나누기: 화면 키보드가 떠도 입력칸과 버튼이 보인다. 값은 dp */
 class SecretCardTest {
     private static final int ROW = 61, FOOT = 34, LEAST = 56;
 

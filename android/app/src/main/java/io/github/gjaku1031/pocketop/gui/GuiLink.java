@@ -128,7 +128,7 @@ final class GuiLink<S> {
         if (wire != null) wire.ints(GuiService.T_CLEAR, 0, 0, false);
     }
 
-    /** 설치 일이 끝났다 (pocketop #48). 연결이 없으면 버린다: 새 연결은 Surface 를 받을 때 깔렸는지 스스로 본다 */
+    /** 설치 일이 끝났다. 연결이 없으면 버린다: 새 연결은 Surface 를 받을 때 깔렸는지 스스로 본다 */
     void desktopInstalled() { if (wire != null) wire.ints(GuiService.T_INSTALLED, 0, 0, true); }
 
     /** 기준 화면이 모니터로 걸렸는지 (#342). 연결될 때마다 다시 보낸다: 컴포지터 프로세스가 새로 뜨면 0 에서 시작한다 */

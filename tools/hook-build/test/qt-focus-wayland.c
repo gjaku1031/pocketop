@@ -1,4 +1,4 @@
-// qt-focus-test.sh 의 흉내 libQt6WaylandClient.so.6 (pocketop#147): 줄에 넣을지를 정하는 자리만 (qwaylanddisplay.cpp 6.10.2)
+// qt-focus-test.sh 의 흉내 libQt6WaylandClient.so.6: 줄에 넣을지를 정하는 자리만 (qwaylanddisplay.cpp 6.10.2)
 #define CHANGED _ZN22QWindowSystemInterface24handleFocusWindowChangedINS_15DefaultDeliveryEEEvP7QWindowN2Qt11FocusReasonE
 extern void CHANGED(void *window, int reason);
 extern void *_ZN15QGuiApplication11focusWindowEv(void);

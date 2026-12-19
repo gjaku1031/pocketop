@@ -1,4 +1,4 @@
-// Pocketop: 상류에 없는 Pocketop 의 고침 (pocketop#122, F-111). Qt 프로그램이 자식의 끝을 모르는 것을 막는다 (처음에는 옛 커널에서만, 12-20 부터 모든 커널).
+// Pocketop: 상류에 없는 Pocketop 의 고침 (F-111). Qt 프로그램이 자식의 끝을 모르는 것을 막는다 (처음에는 옛 커널에서만, 12-20 부터 모든 커널).
 // build-hook.sh 가 상류 사본의 hook/pocketop/ 에 넣고, patches/pocketop-122-qt-vfork.patch 가 넣는 줄을 단다.
 //
 // 왜: Qt 6 의 QProcess::startDetached 는 vfork 한 자식 안에서 다시 자식을 띄운다. waitid(P_PIDFD) 가 안 되면(커널 5.4 전, 그리고 아래) 그 안에서
