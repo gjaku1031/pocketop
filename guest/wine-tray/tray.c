@@ -1,5 +1,6 @@
 /*
- * 윈도우 프로그램이 트레이에 보내는 것을 받아 표준 출력으로 넘기고, 표준 입력으로 받은 누름을 그 프로그램에 전한다. KDE 쪽은 bin/pocketop-wine 이 맡는다.
+ * 윈도우 프로그램이 트레이에 보내는 것을 받아 표준 출력으로 넘기고, 표준 입력으로 받은 누름을 그 프로그램에 전한다. KDE 쪽은 같은 폴더의 tray.py 가 맡는다.
+ * 윈도우 폴더(WINEPREFIX)마다 하나 돈다: 그 폴더의 모든 프로그램이 대상이다. 프로그램 이름은 모른다.
  *
  * shell32 의 Shell_NotifyIcon 은 맨 위에 있는 "Shell_TrayWnd" 창에 WM_COPYDATA 를 보낸다. Wine 의 트레이(explorer)는 Wayland 에서 아이콘을
  * 데스크탑의 트레이로 넘기지 못하므로, 같은 이름의 보이지 않는 창을 그 위에 하나 더 둔다.
@@ -8,17 +9,20 @@
  *         "ready\n"                              받을 준비가 됐다
  *         "gone <프로세스>\n"                    아이콘을 둔 프로세스가 끝났다
  *         "front <프로세스> <창> <제목(16진수)>\n" 프로그램이 제 창을 앞으로 불렀다 (SetForegroundWindow). 제목은 UTF-16LE
+ *         "name <프로세스> <실행 파일 이름(16진수)>\n" 아이콘을 처음 둔 프로세스의 실행 파일 이름 (경로 없이, UTF-16LE). Wayland 의 창 클래스와 같은 것
  *   들옴: "<창> <받을 메시지> <wParam> <lParam>\n" (10진수). 그대로 보낸다. 입력이 닫히면 끝난다
+ *         "<프로세스>\n" 그 프로세스의 최상위 창마다 윈도우를 끌 때처럼 WM_QUERYENDSESSION·WM_ENDSESSION 을 보낸다 (트레이의 '끝내기'):
+ *         창을 닫으면 트레이로 숨는 프로그램도 이것으로는 끝난다. 폴더의 다른 프로그램은 그대로다
  *
- * Wayland 의 Wine 은 프로그램이 창을 앞으로 불러도 KWin 에 알리지 못한다 (xdg-activation 이 없다). 카카오톡에서 이미 열린 채팅방을 다시 열면
- * Wine 안에서는 그 창이 앞인데 화면에서는 뒤에 남는다. 그래서 앞 창이 바뀌는 것(EVENT_SYSTEM_FOREGROUND)을 듣고 넘긴다: KWin 에는 bin/pocketop-wine 이 시킨다.
+ * Wayland 의 Wine 은 프로그램이 창을 앞으로 불러도 KWin 에 알리지 못한다 (xdg-activation 이 없다). 메신저에서 이미 열린 대화방을 다시 열면
+ * Wine 안에서는 그 창이 앞인데 화면에서는 뒤에 남는다. 그래서 앞 창이 바뀌는 것(EVENT_SYSTEM_FOREGROUND)을 듣고 넘긴다: KWin 에는 tray.py 가 시킨다.
  *
  * Wayland 의 Wine 은 데스크탑에서 복사한 그림(image/png)을 "PNG" 라는 이름의 형식으로만 클립보드에 둔다 (winewayland.drv 의 wayland_data_device.c).
- * 카카오톡 같은 프로그램은 CF_DIB 나 CF_BITMAP 을 찾으므로 붙여넣지 못한다. 그래서 클립보드에 PNG 만 있으면 그것을 풀어 CF_DIB 를 더한다.
+ * 많은 프로그램이 CF_DIB 나 CF_BITMAP 을 찾으므로 붙여넣지 못한다. 그래서 클립보드에 PNG 만 있으면 그것을 풀어 CF_DIB 를 더한다.
  * 클립보드를 비우지 않고 더하기만 한다: 주인이 Wine 의 클립보드 창 그대로라 Wine 이 같은 그림을 Wayland 에 다시 내놓지 않는다 (Klipper 에 두 번 남지 않는다).
  * 그래서 늦게 만들기(SetClipboardData(형식, NULL))는 쓰지 못한다: WM_RENDERFORMAT 은 주인에게 간다. Wine 이 PNG 를 들일 때 바로 푼다.
  * KWin 은 ext-data-control 만 주고 Wine 은 zwlr-data-control 만 알아서, Wine 은 키보드를 가진 프로세스가 Wayland 의 클립보드를 들인다:
- * 카카오톡 창에 들어갈 때마다 다시 들이고, 그때마다 다시 푼다.
+ * 프로그램의 창에 들어갈 때마다 다시 들이고, 그때마다 다시 푼다.
  *
  * 빌드: 같은 폴더의 build.sh. C 런타임 없이 만든다.
  */
@@ -49,6 +53,7 @@ API BOOL HeapFree(HANDLE, DWORD, void *);
 API HANDLE CreateThread(void *, SIZE_T, DWORD (*)(void *), void *, DWORD, DWORD *);
 API HANDLE OpenProcess(DWORD, BOOL, DWORD);
 API BOOL CloseHandle(HANDLE);
+API BOOL QueryFullProcessImageNameW(HANDLE, DWORD, WCHAR *, DWORD *);
 API void ExitProcess(UINT) __attribute__((noreturn));
 API unsigned short RegisterClassExW(const WNDCLASSEXW *);
 API HWND CreateWindowExW(DWORD, const WCHAR *, const WCHAR *, DWORD, int, int, int, int, HWND, HANDLE, HANDLE, void *);
@@ -62,6 +67,9 @@ API BOOL SendNotifyMessageW(HWND, UINT, WPARAM, LPARAM);
 API BOOL AllowSetForegroundWindow(DWORD);
 API HWINEVENTHOOK SetWinEventHook(DWORD, DWORD, HANDLE, void (*)(HWINEVENTHOOK, DWORD, HWND, int, int, DWORD, DWORD), DWORD, DWORD, DWORD);
 API int InternalGetWindowText(HWND, WCHAR *, int);
+API BOOL EnumWindows(BOOL (*)(HWND, LPARAM), LPARAM);
+API HWND GetWindow(HWND, UINT);
+API LRESULT SendMessageTimeoutW(HWND, UINT, WPARAM, LPARAM, UINT, UINT, WPARAM *);
 API HANDLE GlobalAlloc(UINT, SIZE_T);
 API void *GlobalLock(HANDLE);
 API BOOL GlobalUnlock(HANDLE);
@@ -106,12 +114,51 @@ static char *number(char *to, DWORD n) {
     return to;
 }
 
+static void hex16(char **to, const WCHAR *text, int length) {   /* UTF-16LE: 작은 바이트 먼저 */
+    char *p = *to;
+    for (int i = 0; i < length; i++) {
+        const unsigned char bytes[2] = { text[i] & 255, text[i] >> 8 };
+        for (int j = 0; j < 2; j++) {
+            *p++ = "0123456789abcdef"[bytes[j] >> 4];
+            *p++ = "0123456789abcdef"[bytes[j] & 15];
+        }
+    }
+    *to = p;
+}
+
+/* 처음 아이콘을 둔 프로세스: 끝나는 것을 지켜보고, 실행 파일 이름을 한 번 알린다 */
 static void watch(DWORD pid) {
+    static const char head[] = "name ";
     HANDLE process;
+    WCHAR path[260];
+    DWORD size = sizeof path / sizeof *path;
+    char line[sizeof head + 12 + 4 * sizeof path / sizeof *path], *p = line;
     for (DWORD i = 0; i < count; i++) if (pids[i] == pid) return;
-    if (count == MOST || !(process = OpenProcess(0x100000 /* SYNCHRONIZE */, 0, pid))) return;
+    /* 0x1000 = PROCESS_QUERY_LIMITED_INFORMATION (이름), 0x100000 = SYNCHRONIZE (끝남) */
+    if (count == MOST || !(process = OpenProcess(0x101000, 0, pid))) return;
     processes[count] = process;
     pids[count++] = pid;
+    if (!QueryFullProcessImageNameW(process, 0, path, &size) || !size || size >= sizeof path / sizeof *path) return;
+    DWORD start = size;
+    while (start && path[start - 1] != '\\' && path[start - 1] != '/') start--;
+    for (const char *h = head; *h; h++) *p++ = *h;
+    p = number(p, pid);
+    *p++ = ' ';
+    hex16(&p, path + start, (int)(size - start));
+    *p++ = '\n';
+    say(line, (DWORD)(p - line));
+}
+
+/* 윈도우를 끌 때처럼 그 프로세스의 최상위 창(주인이 없는 창)마다 묻고 알린다. 답하지 않는 창은 5초까지 기다린다 */
+static BOOL end_window(HWND hwnd, LPARAM pid) {
+    DWORD owner = 0;
+    WPARAM answer;
+    GetWindowThreadProcessId(hwnd, &owner);
+    if (owner != (DWORD)pid || GetWindow(hwnd, 4 /* GW_OWNER */)) return 1;
+    /* 1 = ENDSESSION_CLOSEAPP, 2 = SMTO_ABORTIFHUNG */
+    SendMessageTimeoutW(hwnd, 0x11 /* WM_QUERYENDSESSION */, 0, 1, 2, 5000, &answer);
+    SendMessageTimeoutW(hwnd, 0x16 /* WM_ENDSESSION */, 1, 1, 2, 5000, &answer);
+    return 1;
 }
 
 /* 앞 창이 바뀌었다. 제목은 InternalGetWindowText 로 읽는다: 메시지를 보내지 않으므로 그 프로그램이 바빠도 기다리지 않는다 */
@@ -130,13 +177,7 @@ static void foreground(HWINEVENTHOOK hook, DWORD event, HWND hwnd, int object, i
     *p++ = ' ';
     p = number(p, (DWORD)(LPARAM)hwnd);
     *p++ = ' ';
-    for (int i = 0; i < length; i++) {   /* UTF-16LE: 작은 바이트 먼저 */
-        const unsigned char bytes[2] = { title[i] & 255, title[i] >> 8 };
-        for (int j = 0; j < 2; j++) {
-            *p++ = "0123456789abcdef"[bytes[j] >> 4];
-            *p++ = "0123456789abcdef"[bytes[j] & 15];
-        }
-    }
+    hex16(&p, title, length);
     *p++ = '\n';
     say(line, (DWORD)(p - line));
 }
@@ -278,6 +319,8 @@ static DWORD presses(void *unused) {
                     GetWindowThreadProcessId((HWND)n[0], &pid);
                     AllowSetForegroundWindow(pid);
                     SendNotifyMessageW((HWND)n[0], (UINT)n[1], (WPARAM)n[2], n[3]);
+                } else if (at == 0 && n[0] > 0) {
+                    EnumWindows(end_window, n[0]);
                 }
                 n[0] = n[1] = n[2] = n[3] = 0;
                 at = 0;

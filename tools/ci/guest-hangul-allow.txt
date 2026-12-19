@@ -3,10 +3,14 @@
 guest/assets/linux/pocketop-open	Pocketop 에 보냄
 guest/rootfs/usr/local/bin/sudo	Pocketop sudo: 게스트는 이미 root 라 명령을 그대로 실행합니다
 # Windows 의 글꼴 이름 (레지스트리에서 나눔고딕으로 바꿀 이름)
-guest/rootfs/usr/local/lib/pocketop/wine/pocketop-wine	굴림
-guest/rootfs/usr/local/lib/pocketop/wine/pocketop-wine	맑은 고딕
+guest/rootfs/usr/local/lib/pocketop/wine/wine	굴림
+guest/rootfs/usr/local/lib/pocketop/wine/wine	맑은 고딕
 # --- 로그: 사람에게 보이는 자리에 나가지 않는다
 guest/rootfs/usr/local/lib/pocketop/wine/tray.py	tray: 창을 앞으로 부르지 못함: 
+guest/rootfs/usr/local/lib/pocketop/wine/opening.py	opening: %s %.1f초
+guest/rootfs/usr/local/lib/pocketop/wine/opening.py	opening: KWin 에 창 알림을 부탁하지 못함: 
+guest/rootfs/usr/local/lib/pocketop/wine/opening.py	opening: 알리지 못함: %s
+guest/rootfs/usr/local/lib/pocketop/wine/tray.py	tray: 프로그램 %d 이 끝내라는 말에 끝나지 않아 끝냄
 guest/assets/linux/pocketop-clip-bridge.py	): 다리 안 놓음
 guest/assets/linux/pocketop-clip-bridge.py	: data-control 기기가 끝남
 guest/assets/linux/pocketop-clip-bridge.py	: wl_seat·data-control 없음
