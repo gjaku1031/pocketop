@@ -1180,11 +1180,14 @@
     <string name="ubuntu_desktop_remove_desc">Remove the Ubuntu desktop (KDE Plasma), Chrome and Wine. Home and packages the user installed are kept. The desktop closes. Install it again with ubuntu_desktop_install.</string>
     <string name="ubuntu_desktop_remove_warn">Erased: the desktop (KDE Plasma), its programs, Chrome and Wine\nKept: your home (files, Chrome profile) and packages you installed</string>
     <string name="wine_on_title">Turn on Wine</string>
-    <string name="wine_on_desc">Install Wine (Hangover), which runs Windows programs, on the Ubuntu desktop. Downloads about 310 MB, uses about 800 MB, and asks nothing. An interrupted install resumes.</string>
+    <string name="wine_on_desc">Install Wine (Hangover), which runs Windows programs, on the Ubuntu desktop. Downloads about 320 MB, uses about 800 MB, and asks nothing. An interrupted install resumes.</string>
     <string name="wine_off_title">Turn off Wine</string>
     <string name="wine_off_desc">Remove Wine (Hangover) and the packages installed with it. The Windows programs you installed and their data are kept and used again when Wine is turned back on. They don’t open until then.</string>
     <string name="wine_off_warn">Erased: Wine (Hangover) and the packages installed with it\nKept: the Windows programs you installed and their data\nThose programs don’t open until you turn Wine back on</string>
     <string name="wine_is_off">Wine is off</string>
+    <string name="wine_opening_channel">Opening Windows programs</string>
+    <string name="wine_opening_title">Opening %1$s</string>
+    <string name="wine_opening_text">Windows programs take a while to open the first time</string>
     <string name="ubuntu_replace_warn_none">Downloads about 100 MB and installs Ubuntu. Nothing is erased</string>
     <string name="ubuntu_replace_warn_keep">Erased: installed packages, the desktop, Chrome and system settings\nKept: your home (files, ssh keys, Claude settings) and app settings\nLast backup: %1$s</string>
     <string name="ubuntu_replace_warn_wipe">Erased: all of Ubuntu, including your home (files, ssh keys, Claude settings). Can’t be undone\nKept: app settings only\nLast backup: %1$s</string>
@@ -1209,7 +1212,7 @@
     <string name="settings_ubuntu_desktop_sub">About 1.2 GB, about 3 minutes on a fast network</string>
     <string name="settings_ubuntu_desktop_remove_sub">Home and packages you installed are kept</string>
     <string name="settings_wine">Wine</string>
-    <string name="settings_wine_sub">Runs Windows programs. About 310 MB</string>
+    <string name="settings_wine_sub">Runs Windows programs. About 320 MB</string>
     <string name="settings_ubuntu_backup">Back up</string>
     <string name="settings_ubuntu_backup_sub">Ubuntu and app settings in one encrypted file. The desktop closes meanwhile</string>
     <string name="settings_ubuntu_restore">Restore</string>

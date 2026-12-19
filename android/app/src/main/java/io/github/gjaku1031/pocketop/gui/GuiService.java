@@ -748,7 +748,32 @@ public class GuiService extends Service {
 
         @Override public void state(int state) { sendDesktopState(state); }
 
+        @Override public void running(boolean on) { multicast(on); }
+
         @Override public long now() { return android.os.SystemClock.elapsedRealtime(); }
+    }
+
+    /** 데스크탑이 도는 동안 쥐는 Wi-Fi 멀티캐스트 잠금. 데스크탑 스레드만 쓴다 */
+    private android.net.wifi.WifiManager.MulticastLock multicastLock;
+
+    /**
+     * Wi-Fi 의 멀티캐스트를 받는다·그만 받는다 (ADR-0071). 안드로이드는 화면이 꺼져 있거나 잠금이 없으면 Wi-Fi 칩에서 멀티캐스트를 버린다.
+     * 문라이트의 PC 찾기는 제 잠금을 따로 쥔다 ({@code AndroidStreamEngine.setMulticast})
+     * @param on 쥐려면 true, 놓으려면 false
+     */
+    private void multicast(boolean on) {
+        try {
+            if (multicastLock == null) {
+                android.net.wifi.WifiManager wm = getApplicationContext().getSystemService(android.net.wifi.WifiManager.class);
+                if (wm == null) return;
+                multicastLock = wm.createMulticastLock("pocketop:desktop");
+                multicastLock.setReferenceCounted(false);
+            }
+            if (on) multicastLock.acquire();
+            else if (multicastLock.isHeld()) multicastLock.release();
+        } catch (SecurityException e) {
+            Log.w(TAG, "멀티캐스트 잠금 실패", e);
+        }
     }
 
     /** 남은 데스크탑 프로세스를 끝낸다 ({@link DesktopLeftovers}): 먼저 끝내 달라고 하고, 1초 뒤에도 있으면 죽인다. 3초까지 */
