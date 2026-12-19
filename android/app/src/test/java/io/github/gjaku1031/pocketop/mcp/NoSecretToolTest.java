@@ -31,18 +31,17 @@ class NoSecretToolTest {
         });
     }
 
+    /** 운영과 같은 명령 표 (command.CommandCatalog): 새 명령도 이 시험을 지난다 */
     private Commands all() {
         Commands cs = new Commands();
         Jobs jobs = new Jobs(dir, r -> { }, why -> { });
-        SettingsCommands.add(cs, port(SettingsCommands.Port.class));
-        LogCommands.add(cs, port(LogCommands.Port.class));
-        FileCommands.add(cs, port(FileCommands.Port.class), jobs);
-        UpdateCommands.add(cs, port(UpdateCommands.Port.class), jobs);
-        GuestCommands.add(cs, port(GuestCommands.Port.class), jobs, port(UbuntuFacts.class));
-        BackupCommands.add(cs, null, () -> { }, jobs, port(UbuntuFacts.class));
-        MoonlightCommands.add(cs, port(MoonlightCommands.Port.class));
-        PacesetterCommands.add(cs, port(PacesetterCommands.Port.class));
-        DeveloperCommands.add(cs, port(DeveloperCommands.Port.class));
+        io.github.gjaku1031.pocketop.notify.Notifier notifier = new io.github.gjaku1031.pocketop.notify.Notifier(
+                port(io.github.gjaku1031.pocketop.notify.Notifier.Phone.class), new io.github.gjaku1031.pocketop.notify.NotifyFlood(() -> 0));
+        io.github.gjaku1031.pocketop.command.CommandCatalog.fill(cs, new io.github.gjaku1031.pocketop.command.CommandCatalog.Ports(
+                () -> "ok", port(SettingsCommands.Port.class), port(LogCommands.Port.class), port(FileCommands.Port.class),
+                port(UpdateCommands.Port.class), port(GuestCommands.Port.class), port(UbuntuFacts.class), null, () -> { }, jobs,
+                port(MoonlightCommands.Port.class), port(PacesetterCommands.Port.class), port(DeveloperCommands.Port.class),
+                notifier));
         return cs;
     }
 

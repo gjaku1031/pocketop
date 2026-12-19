@@ -1,5 +1,7 @@
 package io.github.gjaku1031.pocketop.mcp;
 
+import io.github.gjaku1031.pocketop.command.Grade;
+
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -10,8 +12,10 @@ import java.util.List;
 
 /**
  * 명령 코어의 명령 하나 (#301·#302, ADR-0027). 같은 명령이 MCP 도구(게스트의 Claude Code)이자 디버그 인텐트 {@code pocketop "<명령>"}(개발 VM)이다:
- * 이름·설명·인자·위험 여부를 한 곳에 적고 두 입구가 같이 읽는다. 안드로이드 API 를 쓰지 않는다 (CommandsTest).
- * <pre>Command.of("settings_set", "설정 바꾸기").desc("…").str("key", "설정 키").str("value", "새 값").body(call -> …)</pre>
+ * 이름·설명·인자·위험 여부·등급을 한 곳에 적고 모든 입구(설정 화면, 게스트 명령 {@code pocketop}, adb, MCP)와 도움말·docs/COMMANDS.md 가 같이 읽는다.
+ * 안드로이드 API 를 쓰지 않는다 (CommandsTest).
+ * <pre>Command.of("settings_set", "설정 바꾸기").desc("…").str("key", "설정 키").str("value", "새 값").grade(Grade.DEVELOPER).body(call -> …)</pre>
+ * 명령줄의 이름은 MCP 이름의 {@code _} 를 빈칸으로 바꾼 것이고({@code settings set}), 다르게 부르려면 {@link #cli} 로 적는다.
  */
 public final class Command {
     /** 언제 답하는가 */
@@ -36,9 +40,11 @@ public final class Command {
         public final boolean required;
         /** 고를 값들 (없으면 null) */
         public final String[] choices;
+        /** 명령줄에서 이름으로만 받는다 ({@code --이름 값}·{@code 이름=값}): 차례로 받는 인자의 셈에 들지 않는다 */
+        public final boolean named;
 
-        Param(String name, String type, String description, boolean required, String[] choices) {
-            this.name = name; this.type = type; this.description = description; this.required = required; this.choices = choices;
+        Param(String name, String type, String description, boolean required, String[] choices, boolean named) {
+            this.name = name; this.type = type; this.description = description; this.required = required; this.choices = choices; this.named = named;
         }
     }
 
@@ -48,7 +54,9 @@ public final class Command {
     public final String title;
     private String description = "";
     private final List<Param> params = new ArrayList<>();
-    private boolean dangerous, asksItself, readOnly, inTurn;
+    private boolean dangerous, asksItself, readOnly, inTurn, legacyMcp;
+    private Grade grade;
+    private String cli;
     private Run run = Run.NOW;
     private Body body;
     private Say check, warning;
@@ -68,13 +76,49 @@ public final class Command {
     public Command optBool(String name, String desc) { return param(name, "boolean", desc, false, null); }
     public Command bool(String name, String desc) { return param(name, "boolean", desc, true, null); }
 
-    private Command param(String name, String type, String desc, boolean required, String[] choices) {
-        params.add(new Param(name, type, desc, required, choices));
+    /**
+     * 안 줘도 되는 글 인자인데 명령줄에서는 {@code --이름 값} 으로만 받는다 (차례로 준 낱말이 이 인자로 새지 않게).
+     * @param name 인자 이름 (명령줄에서는 {@code --name})
+     * @param desc 설명 (앱의 언어)
+     * @return 이 선언 (이어 적기)
+     */
+    public Command optNamed(String name, String desc) {
+        params.add(new Param(name, "string", desc, false, null, true));
         return this;
     }
 
-    /** 폰 모달에서 '허용' 을 눌러야 도는 명령 (#301: 초기화·백업·토큰 지우기·우분투 교체) */
-    public Command dangerous() { dangerous = true; return this; }
+    private Command param(String name, String type, String desc, boolean required, String[] choices) {
+        params.add(new Param(name, type, desc, required, choices, false));
+        return this;
+    }
+
+    /** 폰 모달에서 '허용' 을 눌러야 도는 명령 (#301: 초기화·백업·토큰 지우기·우분투 교체). 등급은 {@link Grade#PHONE} 이 된다 */
+    public Command dangerous() { dangerous = true; if (grade == null) grade = Grade.PHONE; return this; }
+
+    /**
+     * 등급을 정한다. 명령마다 꼭 정한다 ({@link Commands#add} 가 빠진 것을 막는다).
+     * {@link Grade#PHONE} 은 {@link #dangerous} 와 같다: 둘 중 하나만 적어도 된다.
+     * @param g 등급 (null 이 아니다)
+     * @return 이 선언 (이어 적기)
+     */
+    public Command grade(Grade g) {
+        grade = java.util.Objects.requireNonNull(g);
+        if (g == Grade.PHONE) dangerous = true;
+        return this;
+    }
+
+    /**
+     * 명령줄에서 부르는 낱말을 MCP 이름과 다르게 둔다 ({@code pocketop_status} → {@code status}).
+     * @param words 빈칸으로 이은 낱말들, 소문자·숫자·{@code -} 만 (예: {@code "stream status"})
+     * @return 이 선언 (이어 적기)
+     */
+    public Command cli(String words) { cli = words; return this; }
+
+    /**
+     * MCP 에만 남은 명령 (확장·확장 알림): 명령줄·adb·도움말·문서에 없고 등급도 두지 않는다. MCP 를 걷어내는 카드에서 함께 지운다
+     * @return 이 선언 (이어 적기)
+     */
+    public Command legacyMcp() { legacyMcp = true; return this; }
     /**
      * 위험한 명령인데 물을지와 무엇을 물을지가 하다 보아야 나온다 (확장, ADR-0055): 허용은 몸통이 부르는 쪽이 제 확인창으로 받는다.
      * 코어는 묻지 않고 도구 설명에 [위험] 을 붙이지도 않는다. 언제 묻는지는 명령의 설명에 적는다
@@ -99,6 +143,12 @@ public final class Command {
     public boolean isInTurn() { return inTurn; }
     public boolean isReadOnly() { return readOnly; }
     public Run run() { return run; }
+    /** @return 선언한 등급. {@link #legacyMcp} 명령이나 아직 정하지 않은 선언이면 null */
+    public Grade grade() { return grade; }
+    /** @return MCP 에만 남은 명령인가 ({@link #legacyMcp}) */
+    public boolean isLegacyMcp() { return legacyMcp; }
+    /** @return 명령줄의 낱말들, 빈칸으로 이은 것 ({@code "settings set"}). MCP 에만 남은 명령이면 null */
+    public String cli() { return legacyMcp ? null : cli != null ? cli : name.replace('_', ' '); }
     Body body() { return body; }
     Say check() { return check; }
     Say warning() { return warning; }
@@ -120,10 +170,10 @@ public final class Command {
         } catch (JSONException e) { throw new IllegalStateException(e); }
     }
 
-    /** 디버그 인텐트 답의 '쓰는 법' 한 줄: {@code settings set <key> <value>} */
+    /** @return 쓰는 법 한 줄: {@code settings set <key> <value>} (꼭 줄 인자는 {@code <>}, 안 줘도 되는 것은 {@code []}) */
     public String usage() {
-        StringBuilder sb = new StringBuilder(name.replace('_', ' '));
-        for (Param p : params) sb.append(p.required ? " <" + p.name + ">" : " [" + p.name + "]");
+        StringBuilder sb = new StringBuilder(legacyMcp ? name.replace('_', ' ') : cli());
+        for (Param p : params) sb.append(p.named ? " [--" + p.name + " <" + p.name + ">]" : p.required ? " <" + p.name + ">" : " [" + p.name + "]");
         return sb.toString();
     }
 }

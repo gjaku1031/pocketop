@@ -1,6 +1,7 @@
 package io.github.gjaku1031.pocketop.mcp;
 
 import io.github.gjaku1031.pocketop.R;
+import io.github.gjaku1031.pocketop.command.Grade;
 import io.github.gjaku1031.pocketop.text.Texts;
 
 /**
@@ -17,13 +18,13 @@ public final class DeveloperCommands {
     private DeveloperCommands() { }
 
     public static void add(Commands cs, Port port) {
-        cs.add(Command.of("developer_on", Texts.get(R.string.developer_on_title))
+        cs.add(Command.of("developer_on", Texts.get(R.string.developer_on_title)).grade(Grade.SCREEN)
                 .desc(Texts.get(R.string.developer_on_desc))
                 .dangerous()
                 .inTurn()
                 .warn(call -> Texts.get(R.string.server_agents_warn))
                 .body(call -> { port.set(true); return Reply.ok(Texts.get(R.string.developer_on_done)); }));
-        cs.add(Command.of("developer_off", Texts.get(R.string.developer_off_title))
+        cs.add(Command.of("developer_off", Texts.get(R.string.developer_off_title)).grade(Grade.DEVELOPER)
                 .desc(Texts.get(R.string.developer_off_desc))
                 .inTurn()
                 .body(call -> { port.set(false); return Reply.ok(Texts.get(R.string.developer_off_done)); }));

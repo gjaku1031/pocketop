@@ -1,8 +1,12 @@
 package io.github.gjaku1031.pocketop.mcp;
 
 import io.github.gjaku1031.pocketop.R;
+import io.github.gjaku1031.pocketop.command.Entrance;
+import io.github.gjaku1031.pocketop.command.Exit;
+import io.github.gjaku1031.pocketop.command.Gate;
+import io.github.gjaku1031.pocketop.command.Grade;
+import io.github.gjaku1031.pocketop.command.NotCommands;
 import io.github.gjaku1031.pocketop.failure.FailureText;
-import io.github.gjaku1031.pocketop.text.NotShown;
 import io.github.gjaku1031.pocketop.text.Texts;
 
 import org.json.JSONException;
@@ -18,10 +22,10 @@ import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.Consumer;
 
 /**
- * 명령 코어 (#301·#302, ADR-0027): Pocketop 의 설정·관리 명령을 한 곳에 모은다. 입구는 셋이고 같은 명령을 돈다 — 설정 화면({@link ScreenCalls}),
- * MCP 도구({@link McpServer}, 게스트의 Claude Code)와 디버그 인텐트 {@code pocketop "<명령> <인자…>"}(개발 VM, {@link #runLine}).
- * 게스트가 망가져 MCP 에 닿지 못해도 VM 이 같은 명령으로 고친다 ({@code pocketop "settings reset"}).
- * 위험한 명령({@link Command#isDangerous})은 어느 입구든 폰 모달의 '허용' 뒤에만 돈다.
+ * 명령 코어 (#301·#302, ADR-0027): Pocketop 의 설정·관리 명령을 한 곳에 모은다. 입구는 넷이고 같은 명령을 돈다 — 설정 화면({@link ScreenCalls}),
+ * 게스트 명령 {@code pocketop}({@code command.CommandSocket}), 디버그 인텐트 {@code pocketop "<명령> <인자…>"}(개발 컴퓨터의 adb),
+ * MCP 도구({@link McpServer}, 걷어낼 때까지).
+ * 부를 때마다 먼저 등급의 문({@link Gate})이 입구와 개발자 옵션을 보고, 위험한 명령({@link Command#isDangerous})은 어느 입구든 폰 모달의 '허용' 뒤에만 돈다.
  */
 public final class Commands {
     static final String TAG = "PocketopMcp";
@@ -31,20 +35,29 @@ public final class Commands {
     /** {@link #byName} 을 채운 언어 */
     private String language;
 
-    /** 빈 목록: {@link #add} 로 채운다 */
-    public Commands() { this(null); }
+    private final Gate gate;
 
-    /** @param fill 명령을 넣는 일. 제목·설명은 넣을 때의 언어로 굳으므로, 켜진 채 앱의 언어가 바뀌면 다시 불러 새로 만든다 */
-    public Commands(Consumer<Commands> fill) {
+    /** 빈 목록: {@link #add} 로 채운다. 시험·문서 만들기용이라 개발자 옵션이 켜진 것으로 본다 ({@link Gate#DEVELOPER_ON}) */
+    public Commands() { this(null, Gate.DEVELOPER_ON); }
+
+    /**
+     * @param fill 명령을 넣는 일. 제목·설명은 넣을 때의 언어로 굳으므로, 켜진 채 앱의 언어가 바뀌면 다시 불러 새로 만든다
+     * @param gate 등급의 문. 부를 때마다 {@link #run} 이 묻는다
+     */
+    public Commands(Consumer<Commands> fill, Gate gate) {
         this.fill = fill;
+        this.gate = gate;
         table();   // 명령을 잘못 적었으면 처음 부를 때가 아니라 바로 안다
     }
+
+    /** @return 이 코어의 등급 문 (도움말이 지금 부를 수 있는 것을 가를 때) */
+    public Gate gate() { return gate; }
 
     private synchronized Map<String, Command> table() {
         if (fill == null) return byName;
         String now = Texts.get(R.string.language_tag);
         if (!now.equals(language)) {
-            Commands next = new Commands();
+            Commands next = new Commands(null, gate);
             fill.accept(next);
             byName = next.byName;
             language = now;
@@ -54,8 +67,27 @@ public final class Commands {
     /** {@link Command#inTurn} 명령의 줄 (온 차례로) */
     private final ReentrantLock turn = new ReentrantLock(true);
 
+    /** 명령줄 이름의 꼴: 소문자·숫자·- 낱말을 빈칸 하나로 */
+    private static final java.util.regex.Pattern CLI = java.util.regex.Pattern.compile("[a-z0-9-]+( [a-z0-9-]+)*");
+
+    /**
+     * 명령을 넣는다. 선언이 어긋나면 바로 던진다: 몸통·등급이 없음, 이름이 겹침, {@link Grade#PHONE} 과 {@link Command#dangerous} 가 어긋남,
+     * 명령으로 두지 않는 일({@link NotCommands})을 화면 밖 등급으로 선언함.
+     * @param c 다 적은 선언
+     * @return 이 코어 (이어 넣기)
+     */
     public Commands add(Command c) {
         if (c.body() == null) throw new IllegalArgumentException(c.name + ": 몸통 없음");
+        if (!c.isLegacyMcp()) {
+            Grade g = c.grade();
+            if (g == null) throw new IllegalArgumentException(c.name + ": 등급 없음 (Command.grade)");
+            if (c.isAskingItself() || (g != Grade.SCREEN && (g == Grade.PHONE) != c.isDangerous())) throw new IllegalArgumentException(c.name + ": 등급 " + g + " 과 위험 표시가 어긋남");
+            if (!CLI.matcher(c.cli()).matches()) throw new IllegalArgumentException(c.name + ": 명령줄 이름의 꼴이 틀림: " + c.cli());
+            if (g != Grade.SCREEN && NotCommands.match(java.util.Arrays.asList(c.cli().split(" "))) != null)
+                throw new IllegalArgumentException(c.name + ": 명령으로 두지 않는 일은 Grade.SCREEN 으로만 선언한다");
+            for (Command o : byName.values())
+                if (c.cli().equals(o.cli())) throw new IllegalArgumentException("같은 명령줄 이름: " + c.cli());
+        }
         if (byName.put(c.name, c) != null) throw new IllegalArgumentException("같은 이름의 명령: " + c.name);
         return this;
     }
@@ -69,21 +101,23 @@ public final class Commands {
      */
     public Reply run(Call call) {
         Command c = call.command;
+        Reply refused = gate.refuse(c, call.entrance());
+        if (refused != null) return refused;
         try {
             String missing = missing(c, call.args);
-            if (missing != null) return Reply.fail(Texts.get(R.string.cmd_missing, c.usage(), missing));
+            if (missing != null) return Reply.fail(Texts.get(R.string.cmd_missing, c.usage(), missing), Exit.USAGE);
             String why = c.check() == null ? null : c.check().text(call);
             if (why != null) return Reply.fail(why);
             if (c.isDangerous() && !c.isAskingItself()) {
                 call.progress(Texts.get(R.string.ask_waiting, c.title));
                 if (!call.io().approveOnPhone(c.title, approvalText(call)))
-                    return Reply.fail(Texts.get(R.string.ask_denied, c.title, Phone.WAIT_MINUTES));
+                    return Reply.fail(Texts.get(R.string.ask_denied, c.title, Phone.WAIT_MINUTES), Exit.DENIED);
             }
             if (!c.isInTurn()) return c.body().run(call);
             turn.lockInterruptibly();   // 허용을 받은 뒤에 줄을 선다: 사람을 기다리는 동안 다른 설정이 막히지 않게
             try { return c.body().run(call); } finally { turn.unlock(); }
         } catch (Call.BadArgs e) {
-            return Reply.fail(e.text);
+            return Reply.fail(e.text, e.exit);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             return Reply.fail(Texts.get(R.string.cmd_stopped, c.title));
@@ -121,54 +155,89 @@ public final class Commands {
         return sb.toString();
     }
 
-    // ================= 디버그 인텐트의 글 한 줄 =================
+    // ================= 명령줄 읽기 =================
 
-    /** 글 한 줄에서 읽은 명령과 인자. 못 읽었으면 command 가 null 이고 error 에 답 */
+    /** 글 한 줄이나 argv 에서 읽은 명령과 인자. 못 읽었으면 command 가 null 이고 error 에 답, exit 에 끝 */
     public static final class Parsed {
         public final Command command;
         public final JSONObject args;
         public final String error;
+        /** 못 읽은 까닭의 끝 ({@link Exit#USAGE}·{@link Exit#NOT_A_COMMAND}). 읽었으면 {@link Exit#OK} */
+        public final Exit exit;
 
-        Parsed(Command command, JSONObject args, String error) { this.command = command; this.args = args; this.error = error; }
+        Parsed(Command command, JSONObject args, String error, Exit exit) { this.command = command; this.args = args; this.error = error; this.exit = exit; }
+
+        static Parsed fail(String error, Exit exit) { return new Parsed(null, null, error, exit); }
     }
 
     /**
-     * {@code settings set textSize 28} · {@code machine add name=dev host=192.0.2.2} 를 읽는다.
-     * 명령 이름은 앞의 낱말들을 {@code _} 로 이은 것 중 가장 긴 것 ({@code settings set} → {@code settings_set}).
-     * 인자는 {@code 이름=값} 이거나, 이름 없이 주면 명령이 적은 차례대로. 마지막 인자는 남은 글 전부를 받는다 (빈칸이 든 값).
-     * 따옴표("…"·'…')로 묶으면 한 낱말이다. 값은 글 그대로 넘기고 숫자·참거짓은 몸통이 {@link Call#integer}·{@link Call#bool} 로 읽는다.
+     * 디버그 인텐트의 글 한 줄 ({@code settings set textSize 28}): 빈칸으로 나눠({@link #words}, 따옴표로 묶으면 한 낱말) {@link #parse(List)} 로.
+     * @param line 명령 줄 (null 이면 빈 줄)
+     * @return 읽은 것. 던지지 않는다
      */
-    @NotShown("디버그 인텐트의 답")
-    public Parsed parse(String line) {
-        List<String> words = words(line == null ? "" : line.trim());
-        if (words.isEmpty()) return new Parsed(null, null, "쓰는 법: pocketop \"<명령> <인자…>\" — 명령 목록은 pocketop \"help\"");
-        Map<String, Command> all = table();
+    public Parsed parse(String line) { return parse(words(line == null ? "" : line.trim())); }
+
+    /**
+     * 명령줄 낱말들을 읽는다 (게스트 명령의 argv 그대로, adb 는 나눈 줄).
+     * 명령은 앞의 낱말들을 빈칸으로 이은 것 중 가장 긴 명령줄 이름 ({@link Command#cli}).
+     * 인자는 {@code 이름=값}·{@code --이름 값}·{@code --이름=값} 이거나, 이름 없이 주면 명령이 적은 차례대로. 마지막 인자는 남은 낱말을 빈칸으로 이어 다 받는다.
+     * 참·거짓 인자는 {@code --이름} 만으로 참이다. 값은 글 그대로 넘기고 숫자·참거짓은 몸통이 {@link Call#integer}·{@link Call#bool} 로 읽는다.
+     * @param words 낱말들 (비어 있으면 쓰는 법)
+     * @return 읽은 것. 던지지 않는다
+     */
+    public Parsed parse(List<String> words) {
+        if (words.isEmpty()) return Parsed.fail(Texts.get(R.string.cli_usage), Exit.USAGE);
+        NotCommands.Item not = NotCommands.match(words);
+        if (not != null) return Parsed.fail(NotCommands.why(not), Exit.NOT_A_COMMAND);
         Command c = null;
         int used = 0;
-        for (int n = Math.min(4, words.size()); n >= 1; n--) {
-            c = all.get(String.join("_", words.subList(0, n)));
-            if (c != null) { used = n; break; }
+        for (int n = Math.min(4, words.size()); n >= 1 && c == null; n--) {
+            String name = String.join(" ", words.subList(0, n));
+            // MCP 에만 남은 명령도 찾는다: 문(Gate)이 MCP 밖의 입구에서는 모르는 명령으로 답한다
+            for (Command x : table().values()) if (name.equals(x.isLegacyMcp() ? x.name.replace('_', ' ') : x.cli())) { c = x; used = n; break; }
         }
-        if (c == null) return new Parsed(null, null, "모르는 명령: " + words.get(0) + " (명령 목록은 pocketop \"help\")");
+        if (c == null) return Parsed.fail(Texts.get(R.string.cli_unknown, words.get(0)), Exit.USAGE);
         JSONObject args = new JSONObject();
         List<Command.Param> ps = c.params();
         int next = 0;
         try {
             for (int i = used; i < words.size(); i++) {
                 String w = words.get(i);
+                if (flag(ps, w)) {   // 이 명령의 인자 이름이 아닌 --낱말은 값으로 본다 (예: 확장 id)
+                    String flag = w.substring(2);
+                    int eq = flag.indexOf('=');
+                    Command.Param named = param(ps, (eq > 0 ? flag.substring(0, eq) : flag).replace('-', '_'));
+                    if (eq > 0) args.put(named.name, flag.substring(eq + 1));
+                    else if (named.type.equals("boolean")) args.put(named.name, "true");
+                    else if (i + 1 < words.size()) args.put(named.name, words.get(++i));
+                    else return Parsed.fail(Texts.get(R.string.cmd_missing, c.usage(), named.name), Exit.USAGE);
+                    continue;
+                }
                 int eq = w.indexOf('=');
                 Command.Param named = eq > 0 ? param(ps, w.substring(0, eq)) : null;
                 if (named != null) { args.put(named.name, w.substring(eq + 1)); continue; }
-                while (next < ps.size() && args.has(ps.get(next).name)) next++;
-                if (next >= ps.size()) return new Parsed(null, null, "쓰는 법: " + c.usage() + " — 인자가 너무 많아요: " + w);
+                while (next < ps.size() && (args.has(ps.get(next).name) || ps.get(next).named)) next++;
+                if (next >= ps.size()) return Parsed.fail(Texts.get(R.string.cli_too_many, c.usage(), w), Exit.USAGE);
                 Command.Param p = ps.get(next++);
                 // 마지막 인자는 남은 낱말을 다 받는다
-                boolean last = next == ps.size();
-                args.put(p.name, last ? String.join(" ", words.subList(i, words.size())) : w);
-                if (last) break;
+                boolean last = true;
+                for (int k = next; k < ps.size(); k++) if (!ps.get(k).named && !args.has(ps.get(k).name)) last = false;
+                if (!last) { args.put(p.name, w); continue; }
+                int end = i;   // 남은 낱말을 다 받되, 뒤에 이름으로 준 인자(--이름)가 있으면 거기까지
+                while (end < words.size() && !flag(ps, words.get(end))) end++;
+                args.put(p.name, String.join(" ", words.subList(i, end)));
+                i = end - 1;
             }
         } catch (JSONException e) { throw new IllegalStateException(e); }
-        return new Parsed(c, args, null);
+        return new Parsed(c, args, null, Exit.OK);
+    }
+
+    /** 이 명령의 인자를 이름으로 주는 낱말인가 ({@code --이름}·{@code --이름=값}) */
+    private static boolean flag(List<Command.Param> ps, String w) {
+        if (!w.startsWith("--") || w.length() <= 2) return false;
+        String f = w.substring(2);
+        int eq = f.indexOf('=');
+        return param(ps, (eq > 0 ? f.substring(0, eq) : f).replace('-', '_')) != null;
     }
 
     private static Command.Param param(List<Command.Param> ps, String name) {
@@ -176,8 +245,12 @@ public final class Commands {
         return null;
     }
 
-    /** 빈칸으로 나눈다. 따옴표 안의 빈칸은 나누지 않는다 */
-    static List<String> words(String s) {
+    /**
+     * 빈칸으로 나눈다. 따옴표("…"·'…') 안의 빈칸은 나누지 않는다 (adb 로 온 명령 한 줄).
+     * @param s 줄 (null 이 아니다)
+     * @return 낱말들 (빈 줄이면 빈 목록)
+     */
+    public static List<String> words(String s) {
         List<String> out = new ArrayList<>();
         StringBuilder cur = new StringBuilder();
         char quote = 0;
@@ -196,12 +269,20 @@ public final class Commands {
         return out;
     }
 
+    /** {@link #phoneIo(Phone, Entrance, Consumer)} 의 adb 입구 */
+    public static Call.Io phoneIo(Phone phone, Consumer<String> progress) { return phoneIo(phone, Entrance.ADB, progress); }
+
     /**
-     * MCP 를 거치지 않는 부름(디버그 인텐트)의 길: 사람에게 묻는 것은 모두 폰 모달로, 진행은 progress 로.
+     * MCP 를 거치지 않는 부름(게스트 명령·디버그 인텐트)의 길: 사람에게 묻는 것은 모두 폰 모달로, 진행은 progress 로.
      * 그만두라는 신호는 없다 (끝까지 돈다)
+     * @param phone    폰 모달로 묻는 길
+     * @param from     입구 ({@link Entrance#GUEST}·{@link Entrance#ADB})
+     * @param progress 진행 한 줄. 명령이 도는 스레드에서 불린다
+     * @return 이 부름의 길
      */
-    public static Call.Io phoneIo(Phone phone, Consumer<String> progress) {
+    public static Call.Io phoneIo(Phone phone, Entrance from, Consumer<String> progress) {
         return new Call.Io() {
+            @Override public Entrance entrance() { return from; }
             @Override public void progress(String text) { progress.accept(text); }
             @Override public boolean cancelled() { return false; }
             @Override public boolean confirm(String title, String message) throws InterruptedException, java.io.IOException { return approveOnPhone(title, message); }
@@ -216,16 +297,5 @@ public final class Commands {
                 finally { McpStatus.endWait(waiting); }
             }
         };
-    }
-
-    /** 명령 목록 한 줄씩 (디버그 인텐트 {@code pocketop "help"}) */
-    @NotShown("디버그 인텐트의 답")
-    public String help() {
-        StringBuilder sb = new StringBuilder();
-        for (Command c : table().values()) {
-            sb.append(c.usage()).append(c.isDangerous() ? "  [폰 허용]" : "").append(c.run() == Command.Run.TASK ? "  [오래 걸림]" : c.run() == Command.Run.SCHEDULED ? "  [예약]" : "")
-                    .append(" — ").append(c.title).append('\n');
-        }
-        return sb.toString().trim();
     }
 }

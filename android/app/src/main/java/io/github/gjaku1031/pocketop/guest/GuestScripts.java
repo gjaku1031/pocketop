@@ -17,6 +17,8 @@ public final class GuestScripts {
     static final List<Script> BASE = List.of(
             new Script("pocketop-timezone", "usr/local/lib/pocketop/timezone.sh"),
             new Script("pocketop-open", "usr/local/bin/pocketop-open"),
+            // 앱의 모든 기능에 닿는 명령줄 (ADR-0070, docs/COMMANDS.md): 앱의 command/CommandSocket 에 묻는다
+            new Script("pocketop", "usr/local/bin/pocketop"),
             new Script("pocketop-mcp", "usr/local/bin/pocketop-mcp"),
             // 서버의 에이전트와 우분투의 Claude Code 를 MCP 에 잇는 것 (#210, ADR-0066): 개발자 옵션이 켜진 동안 앱이 띄운다 (mcp/McpLink).
             // 서버 쪽 두 파일은 우분투에서 쓰지 않고 ssh 로 서버에 보낸다

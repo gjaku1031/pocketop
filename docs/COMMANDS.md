@@ -1,0 +1,100 @@
+# 명령 목록
+
+> 이 파일은 손으로 고치지 않는다. 명령의 선언(`mcp/*Commands`, `command/*`)을 고치고 `tools/dev/commands-doc.sh` 로 다시 만든다.
+> CI 의 단위 시험 `CommandsDocTest` 가 선언에서 그린 글과 이 파일을 견준다.
+
+폰 안 우분투의 터미널에서 `pocketop <명령> [인자…]` 로 부른다. 같은 목록을 `pocketop help` 가 앱의 언어로 보이고, `pocketop help <명령>` 이 인자를 설명한다.
+인자는 차례대로 주거나 `--이름 값`·`이름=값` 으로 준다. 마지막 인자는 남은 낱말을 다 받는다. 개발 컴퓨터에서는 adb 로 같은 명령을 부른다: `adb shell am start -n io.github.gjaku1031.pocketop/.PocketopActivity --es pocketop "<명령>"` (답은 logcat 태그 `Pocketop`, [DEBUGGING](DEBUGGING.md)).
+
+## 등급
+
+| 등급 | 누가 언제 |
+|---|---|
+| 늘 | 게스트의 아무 프로그램. 개발자 옵션과 상관없다 |
+| 개발자 옵션 | 폰의 설정 › 업데이트와 정보 › 개발자 옵션이 켜져 있을 때 |
+| 개발자 옵션 + 폰에서 허용 | 개발자 옵션 + 그때마다 폰 모달의 '허용'(지문·화면 잠금). 5분 안에 답이 없으면 거절 |
+| 명령 없음 (폰 화면에서만) | 어떤 명령으로도 하지 못한다. 폰 화면에서 사람이 한다 (아래 표) |
+
+## 명령
+
+| 명령 | 등급 | 오래·예약 | 하는 일 |
+|---|---|---|---|
+| `help [topic]` | 늘 |  | 명령 목록 |
+| `status` | 늘 |  | Pocketop 상태 |
+| `notify <title> [text] [--group <group>]` | 늘 |  | 폰 알림 보내기 |
+| `settings list` | 늘 |  | 설정 목록 |
+| `settings get <key>` | 늘 |  | 설정 보기 |
+| `settings set <key> <value>` | 개발자 옵션 |  | 설정 바꾸기 |
+| `settings reset <key>` | 개발자 옵션 |  | 설정 기본값으로 |
+| `settings reset-all` | 개발자 옵션 + 폰에서 허용 |  | 모든 설정 기본값으로 |
+| `log read <source> [lines] [grep]` | 개발자 옵션 |  | 로그 읽기 |
+| `log export` | 개발자 옵션 |  | 로그 내보내기 |
+| `settings export <path>` | 개발자 옵션 |  | 설정 내보내기 |
+| `settings import <path>` | 개발자 옵션 | 예약 | 설정 가져오기 |
+| `font import [path]` | 개발자 옵션 |  | 터미널 글꼴 가져오기 |
+| `theme import [path] [name]` | 개발자 옵션 |  | 터미널 색 테마 가져오기 |
+| `update status` | 늘 |  | 업데이트 상태 |
+| `update check` | 늘 |  | 업데이트 확인 |
+| `update download` | 개발자 옵션 | 오래 | 업데이트 받기 |
+| `update install` | 개발자 옵션 | 예약 | 업데이트 설치 |
+| `update token set` | 개발자 옵션 |  | 업데이트 토큰 넣기 |
+| `update token clear` | 개발자 옵션 + 폰에서 허용 |  | 업데이트 토큰 지우기 |
+| `ubuntu status` | 늘 |  | 우분투 상태 |
+| `ubuntu refresh [close_desktop]` | 개발자 옵션 | 오래 | 우분투 갱신 |
+| `ubuntu desktop install` | 개발자 옵션 | 오래 | 우분투 데스크톱 설치 |
+| `ubuntu desktop remove` | 개발자 옵션 + 폰에서 허용 | 예약 | 우분투 데스크톱 삭제 |
+| `wine on` | 개발자 옵션 | 오래 | Wine 켜기 |
+| `wine off` | 개발자 옵션 + 폰에서 허용 | 오래 | Wine 끄기 |
+| `ubuntu replace <keep_home>` | 개발자 옵션 + 폰에서 허용 | 예약 | 우분투 다시 설치 |
+| `ubuntu replace stop` | 개발자 옵션 |  | 우분투 다시 설치 멈추기 |
+| `backup export` | 개발자 옵션 + 폰에서 허용 | 오래 | Pocketop 백업 내보내기 |
+| `backup import [path]` | 개발자 옵션 + 폰에서 허용 | 예약 | Pocketop 백업 가져오기 |
+| `backup check` | 개발자 옵션 | 오래 | 백업 시험 풀기 |
+| `stream status` | 늘 |  | 게임 스트리밍 상태 |
+| `stream set <key> [value]` | 개발자 옵션 |  | 게임 스트리밍 화질 바꾸기 |
+| `stream address <action> [address]` | 개발자 옵션 |  | 스트림 PC 주소 |
+| `stream pc remove <pc>` | 개발자 옵션 |  | 스트림 PC 지우기 |
+| `stream session quit` | 개발자 옵션 |  | PC 세션 끝내기 |
+| `stream pair <address>` | 개발자 옵션 | 오래 | 스트림 PC 페어링 |
+| `pacesetter status` | 늘 |  | 기준 화면 상태 |
+| `pacesetter apply` | 개발자 옵션 |  | 기준 화면 다시 걸기 |
+| `pacesetter pair` | 개발자 옵션 | 오래 | 무선 디버깅 페어링 |
+| `pacesetter wireless remind` | 개발자 옵션 |  | 무선 디버깅 켜기 알림 |
+| `developer off` | 개발자 옵션 |  | 개발자 옵션 끄기 |
+
+- 오래: 끝날 때까지 기다리며 진행을 한 줄씩 보인다. 명령줄을 끊어도 앱에서 일은 이어진다.
+- 예약: 부른 쪽(우분투·Pocketop)을 끝낼 수 있는 일이라 "예약함" 을 먼저 답하고 조금 뒤에 돈다. 결과는 다시 연결한 뒤 `pocketop status` 의 마지막 예약 일.
+
+## 명령 없음
+
+| 일 | 대신 |
+|---|---|
+| 개발자 옵션 켜기 | 설정 > 업데이트와 정보 > 개발자 옵션 |
+| 무선 디버깅 켜기 | 설정 > 연결과 권한 > 무선 디버깅 |
+| 비밀값 넣기 (업데이트 토큰·백업 비밀번호) | 명령이 띄운 폰의 입력 창 |
+| 마이크 소리 꺼내기 | 우분투 프로그램이 'Pocketop 마이크' 입력을 직접 사용 |
+
+`settings set wirelessDebugging on`, 무선 디버깅을 기본값(켬)으로 되돌리는 `settings reset`·`settings reset-all`, 설정 가져오기도 꺼진 무선 디버깅을 켜지 못한다.
+
+## 끝 코드
+
+| 코드 | 뜻 |
+|---|---|
+| 0 | 됨 |
+| 1 | 실패 (이유와 할 일은 답의 글) |
+| 2 | 사용법이 틀림 (모르는 명령, 빠지거나 맞지 않는 인자) |
+| 3 | 개발자 옵션이 꺼져 있음 |
+| 4 | 폰에서 거절했거나 답이 없음 |
+| 5 | 앱에 연결하지 못함 (Pocketop이 꺼져 있음) |
+| 6 | 명령으로 둘 수 없는 일 (폰 화면에서만) |
+| 7 | 너무 잦음 (잠시 뒤 다시) |
+
+## 답의 꼴
+
+기본은 사람이 읽는 글이다: 답은 표준 출력, 진행·기다림·실패의 까닭은 표준 오류. `--json` 을 붙이면 표준 출력에 JSON 한 줄을 낸다:
+
+```json
+{"ok": true, "exit": 0, "command": "settings get", "text": "…"}
+```
+
+앱과는 게스트의 `/run/pocketop/pocketop.sock` 으로 줄 단위 JSON 을 주고받는다: 첫 줄 `pocketop 1 <토큰>`(토큰은 옆의 `pocketop.token`), 다음 줄 `{"argv": ["settings", "get", "phoneTextSize"]}`, 앱은 `{"progress": "…"}` 를 몇 줄 보낸 뒤 마지막에 위의 꼴 한 줄을 보낸다.

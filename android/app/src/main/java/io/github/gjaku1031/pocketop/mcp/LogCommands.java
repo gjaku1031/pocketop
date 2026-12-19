@@ -1,6 +1,7 @@
 package io.github.gjaku1031.pocketop.mcp;
 
 import io.github.gjaku1031.pocketop.R;
+import io.github.gjaku1031.pocketop.command.Grade;
 import io.github.gjaku1031.pocketop.text.Texts;
 
 import java.io.IOException;
@@ -55,7 +56,7 @@ public final class LogCommands {
     public static void add(Commands cs, Port port) {
         StringBuilder kinds = new StringBuilder();
         for (Map.Entry<String, Source> e : SOURCES.entrySet()) kinds.append(kinds.length() > 0 ? ", " : "").append(e.getKey()).append(" = ").append(e.getValue().text());
-        cs.add(Command.of("log_read", Texts.get(R.string.log_read_title))
+        cs.add(Command.of("log_read", Texts.get(R.string.log_read_title)).grade(Grade.DEVELOPER)
                 .desc(Texts.get(R.string.log_read_desc, kinds))
                 .choice("source", Texts.get(R.string.log_read_source), true, SOURCES.keySet().toArray(new String[0]))
                 .optInt("lines", Texts.get(R.string.log_read_lines, DEFAULT_LINES, MAX_LINES))
@@ -80,7 +81,7 @@ public final class LogCommands {
                     String head = from > 0 ? Texts.get(R.string.log_cut, from) + "\n" : "";
                     return Reply.ok(head + String.join("\n", kept.subList(from, kept.size())));
                 }));
-        cs.add(Command.of("log_export", Texts.get(R.string.log_export_title))
+        cs.add(Command.of("log_export", Texts.get(R.string.log_export_title)).grade(Grade.DEVELOPER)
                 .desc(Texts.get(R.string.log_export_desc))
                 .body(call -> Reply.ok(Texts.get(R.string.log_exported, port.export()))));
     }

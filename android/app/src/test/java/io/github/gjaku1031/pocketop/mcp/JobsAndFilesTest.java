@@ -154,7 +154,7 @@ class JobsAndFilesTest {
         @Override public String pickedName(String picked) { return "고른 파일"; }
         @Override public void write(String p, byte[] data) { files.put(p, data); }
         @Override public String exportSettings() { return "{\"format\":\"pocketop-settings\"}"; }
-        @Override public String importSettings(String text) { did.add("import " + text); return "바꿨어요."; }
+        @Override public String importSettings(String text, boolean keepWirelessOff) { did.add("import " + text + (keepWirelessOff ? " (무선 디버깅 끈 채)" : "")); return "바꿨어요."; }
         @Override public void restartPocketop() { did.add("restart"); }
         @Override public void installFont(byte[] font) { did.add("font " + font.length); }
         @Override public String addTheme(String name, String text) { did.add("theme " + name); return name.isEmpty() ? "가져온 테마 1" : name; }
@@ -169,7 +169,7 @@ class JobsAndFilesTest {
         assertTrue(r.text.contains("예약됨"), r.text);
         assertTrue(did.isEmpty(), "답이 나간 뒤에 바꾼다");
         later.get(0).run();
-        assertEquals(List.of("import {\"format\":\"pocketop-settings\"}", "restart"), did);
+        assertEquals(List.of("import {\"format\":\"pocketop-settings\"} (무선 디버깅 끈 채)", "restart"), did, "화면 밖에서 가져오면 꺼진 무선 디버깅을 켜지 않는다");
         assertTrue(McpStatus.lastJob().contains("Pocketop 다시 시작됨"));
     }
 

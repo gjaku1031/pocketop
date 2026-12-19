@@ -106,6 +106,12 @@ final class PocketopMcp {
     /** 예약한 일 (부른 쪽을 끝내는 명령): 답이 닿을 틈을 두고 뒷 스레드에서 */
     private final Jobs jobs;
     private final McpSocket socket;
+    /** 게스트 명령 pocketop 의 소켓 (ADR-0070) */
+    private final io.github.gjaku1031.pocketop.command.CommandSocket commandSocket;
+    /** adb 디버그 인텐트 pocketop "…" 의 주고받기: 게스트 명령과 같은 코어·같은 등급 (debug 빌드도 개발자 옵션을 본다, 사용자 12-20) */
+    private final io.github.gjaku1031.pocketop.command.Exchange adb;
+    /** pocketop notify 의 쏟아짐 막기: 명령 표를 언어가 바뀌어 다시 만들어도 센 것이 남게 여기서 쥔다 */
+    private final io.github.gjaku1031.pocketop.notify.Notifier notifier;
     /** 서버의 에이전트와 우분투의 Claude Code 를 잇는 게스트 프로그램 (#210): 개발자 옵션을 따른다 */
     private final McpLink link = new McpLink(new LinkPort());
     /** Pocketop 알림 (#16) 과, 명령이 사람에게 묻는 길 */
@@ -124,7 +130,14 @@ final class PocketopMcp {
             try { Thread.sleep(Jobs.DELAY_MS); } catch (InterruptedException e) { Thread.currentThread().interrupt(); return; }
             work.run();
         }), why -> tell(PhoneHeadline.Toast.WARN, why));
-        commands = new Commands(this::fill);
+        notifier = new io.github.gjaku1031.pocketop.notify.Notifier(new io.github.gjaku1031.pocketop.notify.AndroidPhoneNotify(app),
+                new io.github.gjaku1031.pocketop.notify.NotifyFlood(android.os.SystemClock::elapsedRealtime));
+        // 등급의 문: 개발자 옵션은 부를 때마다 읽는다. 입구와 빌드 종류와 상관없이 같은 스위치다 (ADR-0070, 사용자 12-20)
+        commands = new Commands(this::fill, new io.github.gjaku1031.pocketop.command.Gate(from -> settings().developer()));
+        adb = new io.github.gjaku1031.pocketop.command.Exchange(commands, phone, io.github.gjaku1031.pocketop.command.Entrance.ADB);
+        commandSocket = new io.github.gjaku1031.pocketop.command.CommandSocket(
+                new io.github.gjaku1031.pocketop.command.Exchange(commands, phone, io.github.gjaku1031.pocketop.command.Entrance.GUEST),
+                new File(app.getFilesDir(), ".wayland-rt/pocketop.sock"));
         screen = new ScreenCalls(commands, phone, Executors.newSingleThreadExecutor(r -> {
             Thread t = new Thread(r, "pocketop-settings");
             t.setDaemon(true);
@@ -163,23 +176,16 @@ final class PocketopMcp {
     /** 알림에 세우고 답은 메인 스레드로 */
     private void ask(PocketopRequest r, Consumer<Outcome> answer) { notices.post(r, a -> main.post(() -> answer.accept(a.outcome()))); }
 
+    /** 앱의 모든 명령 ({@link io.github.gjaku1031.pocketop.command.CommandCatalog}): 여기서는 포트의 구현만 넣는다 */
     private void fill(Commands commands) {
-        commands.add(Command.of("pocketop_status", Texts.get(R.string.pocketop_status_title))
-                .desc(Texts.get(R.string.pocketop_status_desc))
-                .readOnly()
-                .body(call -> Reply.ok(status())));
-        SettingsCommands.add(commands, new SettingsPort());
-        LogCommands.add(commands, new LogPort());
-        FileCommands.add(commands, new FilePort(), jobs);
-        UpdateCommands.add(commands, new UpdatePort(), jobs);
-        GuestCommands.add(commands, new GuestPort(), jobs, facts);
-        BackupCommands.add(commands, ((PocketopApp) app).backups(), this::restartPocketop, jobs, facts);
-        MoonlightCommands.add(commands, new MoonlightPort());
-        PacesetterCommands.add(commands, new PacesetterPort());
-        DeveloperCommands.add(commands, new DeveloperCommands.Port() {
-            @Override public void set(boolean on) { developer(on); }
-            @Override public boolean on() { return settings().developer(); }
-        });
+        io.github.gjaku1031.pocketop.command.CommandCatalog.fill(commands, new io.github.gjaku1031.pocketop.command.CommandCatalog.Ports(
+                this::status, new SettingsPort(), new LogPort(), new FilePort(), new UpdatePort(), new GuestPort(), facts,
+                ((PocketopApp) app).backups(), this::restartPocketop, jobs, new MoonlightPort(), new PacesetterPort(),
+                new DeveloperCommands.Port() {
+                    @Override public void set(boolean on) { developer(on); }
+                    @Override public boolean on() { return settings().developer(); }
+                },
+                notifier));
     }
 
     private boolean linkStarted;
@@ -191,6 +197,7 @@ final class PocketopMcp {
     void start() {
         main.post(this::offerUpdates);
         socket.start();
+        commandSocket.start();
         synchronized (this) {
             if (!linkStarted) link.start("pocketop-mcp-link");
             linkStarted = true;
@@ -245,22 +252,22 @@ final class PocketopMcp {
     // ================= 디버그 인텐트 =================
 
     /**
-     * 디버그 인텐트 {@code pocketop "<명령> <인자…>"} (docs/DEBUGGING.md): MCP 도구와 같은 명령을 adb 로. 뒷 스레드에서 돌고 끝나면 답 한 줄.
-     * 위험한 명령은 여기서도 폰 모달의 '허용' 을 거친다 (PocketopActivity 는 exported 라 폰의 다른 앱도 이 인텐트를 보낼 수 있다)
+     * 디버그 인텐트 {@code pocketop "<명령> <인자…>"} (docs/DEBUGGING.md): 게스트 명령 {@code pocketop} 과 같은 코어·같은 등급을 adb 로 ({@code command.Exchange}).
+     * 뒷 스레드에서 돌고 끝나면 답 한 줄. 위험한 명령은 여기서도 폰 모달의 '허용' 을 거친다 (PocketopActivity 는 exported 라 폰의 다른 앱도 이 인텐트를 보낼 수 있다)
      */
     @NotShown("디버그 인텐트의 답")
     void debug(String line, Consumer<String> answer) {
-        if (line.trim().equals("help") || line.trim().isEmpty()) { answer.accept(commands.help().replace("\n", " ‖ ")); return; }
-        Commands.Parsed p = commands.parse(line);
-        if (p.command == null) { answer.accept(p.error); return; }
+        List<String> argv = Commands.words(line.trim().isEmpty() ? "help" : line.trim());
         pool.execute(() -> {
-            Reply r = commands.run(new Call(p.command, p.args, Commands.phoneIo(phone,
-                    text -> Log.i(PocketopActivity.TAG, "pocketop " + p.command.name + " 진행: " + text))));
+            io.github.gjaku1031.pocketop.command.Exchange.Result res = adb.run(argv,
+                    text -> Log.i(PocketopActivity.TAG, "pocketop " + argv.get(0) + " 진행: " + text));
+            Reply r = res.reply();
+            String name = res.command() == null ? argv.get(0) : res.command();
             // 여러 줄 답은 줄마다 남긴다 (logcat 한 줄은 4KB 에서 잘린다). 답 줄(→)은 첫 줄
             String[] lines = r.text.split("\n");
-            for (int i = 1; i < lines.length; i++) Log.i(PocketopActivity.TAG, "pocketop " + p.command.name + " | " + lines[i]);
+            for (int i = 1; i < lines.length; i++) Log.i(PocketopActivity.TAG, "pocketop " + name + " | " + lines[i]);
             String first = (r.error ? "실패: " : "") + lines[0];
-            answer.accept(first + (lines.length > 1 ? " (이어지는 " + (lines.length - 1) + "줄은 'pocketop " + p.command.name + " |' 줄)" : ""));
+            answer.accept(first + (r.error ? " (끝 " + r.exit.code + ")" : "") + (lines.length > 1 ? " (이어지는 " + (lines.length - 1) + "줄은 'pocketop " + name + " |' 줄)" : ""));
         });
     }
 
@@ -503,8 +510,12 @@ final class PocketopMcp {
 
         @Override public String exportSettings() { return io.github.gjaku1031.pocketop.settings.SettingsTransfer.export(app); }
 
-        @Override public String importSettings(String text) throws IOException {
+        @Override public String importSettings(String text, boolean keepWirelessOff) throws IOException {
             io.github.gjaku1031.pocketop.settings.SettingsTransfer.Plan p = io.github.gjaku1031.pocketop.settings.SettingsTransfer.plan(app, text);
+            // 무선 디버깅 켜기는 명령으로 두지 않는다 (command.NotCommands): 파일에 켬이 있거나 키가 없어 기본값(켬)으로 돌아가도 끈 채 둔다.
+            // 파일에 pocketop 저장소가 없으면 apply 가 그 저장소를 건드리지 않는다
+            Map<String, Object> mine = p.checked.accepted.get("pocketop");
+            if (keepWirelessOff && mine != null && !PocketopSettings.wirelessUse(app)) mine.put(PocketopSettings.WIRELESS_USE, "off");
             io.github.gjaku1031.pocketop.settings.SettingsTransfer.apply(app, p);
             List<String> bad = p.checked.rejected;
             Log.i(TAG, "설정 가져옴: " + p.checked.accepted.keySet() + ", 버림 " + bad);

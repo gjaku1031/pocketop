@@ -1,0 +1,142 @@
+package io.github.gjaku1031.pocketop.command;
+
+import io.github.gjaku1031.pocketop.R;
+import io.github.gjaku1031.pocketop.mcp.Command;
+import io.github.gjaku1031.pocketop.mcp.Commands;
+import io.github.gjaku1031.pocketop.mcp.Reply;
+import io.github.gjaku1031.pocketop.text.NotShown;
+import io.github.gjaku1031.pocketop.text.Texts;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * 명령 목록을 글로: {@code pocketop help} 의 답과 저장소의 docs/COMMANDS.md. 둘 다 명령의 선언({@link Command})에서만 나온다 —
+ * 그래서 도움말과 문서가 코드와 어긋나지 않는다 (CommandsDocTest 가 문서를 견준다).
+ * 안드로이드 API 를 쓰지 않는다.
+ */
+public final class Help {
+    /** 도움말과 문서의 등급 차례 */
+    private static final Grade[] ORDER = {Grade.ALWAYS, Grade.DEVELOPER, Grade.PHONE};
+
+    private Help() { }
+
+    /**
+     * 명령 {@code help [주제]} 를 넣는다. 등급은 늘이다.
+     * @param cs 명령 코어 (목록을 그 안에서 읽는다)
+     */
+    public static void add(Commands cs) {
+        cs.add(Command.of("help", Texts.get(R.string.help_title)).grade(Grade.ALWAYS)
+                .desc(Texts.get(R.string.help_desc))
+                .optStr("topic", Texts.get(R.string.help_arg_topic))
+                .readOnly()
+                .body(call -> {
+                    String topic = call.str("topic");
+                    String out = topic.isEmpty() ? all(cs, cs.gate().developerOn(call.entrance())) : topic(cs, topic);
+                    return out == null ? Reply.fail(Texts.get(R.string.cli_unknown, topic), Exit.USAGE) : Reply.ok(out);
+                }));
+    }
+
+    /** @return 명령줄에 보이는 명령들 (선언 차례). MCP 에만 남은 것과 화면에서만 되는 것은 뺀다 */
+    static List<Command> listed(Commands cs) {
+        List<Command> out = new ArrayList<>();
+        for (Command c : cs.all()) if (!c.isLegacyMcp() && c.grade() != null && c.grade().onCommandLine()) out.add(c);
+        return out;
+    }
+
+    /**
+     * 전체 목록: 쓰는 법, 개발자 옵션 상태, 등급마다 명령, 명령 없음, 끝 코드.
+     * @param developer 지금 개발자 옵션이 켜진 것으로 보는가 (그 입구에서)
+     * @return 여러 줄 글 (앱의 언어)
+     */
+    static String all(Commands cs, boolean developer) {
+        StringBuilder sb = new StringBuilder(Texts.get(R.string.cli_usage)).append('\n');
+        sb.append(Texts.get(developer ? R.string.help_developer_on : R.string.help_developer_off)).append('\n');
+        List<Command> cmds = listed(cs);
+        int width = 0;
+        for (Command c : cmds) width = Math.max(width, c.usage().length());
+        for (Grade g : ORDER) {
+            sb.append('\n').append(g.label()).append('\n');
+            for (Command c : cmds) {
+                if (c.grade() != g) continue;
+                sb.append("  ").append(pad(c.usage(), width)).append("  ").append(c.title).append(marks(c)).append('\n');
+            }
+        }
+        sb.append('\n').append(Grade.SCREEN.label()).append('\n');
+        for (NotCommands.Item i : NotCommands.ALL) sb.append("  ").append(i.what()).append(" — ").append(i.where()).append('\n');
+        sb.append('\n').append(Texts.get(R.string.help_exits)).append('\n');
+        for (Exit e : Exit.values()) sb.append("  ").append(e.code).append("  ").append(e.label()).append('\n');
+        return sb.toString().trim();
+    }
+
+    /**
+     * 한 명령이나 한 묶음의 자세한 글.
+     * @param topic 명령 이름({@code settings set}) 이나 묶음({@code settings})
+     * @return 글. 그런 명령도 묶음도 없으면 null
+     */
+    static String topic(Commands cs, String topic) {
+        String t = topic.trim().toLowerCase(java.util.Locale.ROOT);
+        StringBuilder sb = new StringBuilder();
+        for (Command c : listed(cs)) {
+            if (!c.cli().equals(t) && !c.cli().startsWith(t + " ")) continue;
+            if (sb.length() > 0) sb.append('\n');
+            sb.append(c.usage()).append('\n').append("  ").append(c.title).append(" · ").append(c.grade().label()).append(marks(c)).append('\n');
+            if (!c.description().isEmpty()) sb.append("  ").append(c.description()).append('\n');
+            for (Command.Param p : c.params())
+                sb.append("    ").append(p.named ? "--" + p.name : p.name).append(p.required ? "" : " " + Texts.get(R.string.help_optional))
+                        .append(": ").append(p.description).append(p.choices == null ? "" : " (" + String.join(" | ", p.choices) + ")").append('\n');
+        }
+        return sb.length() == 0 ? null : sb.toString().trim();
+    }
+
+    /** 오래 걸림·예약 표시 (없으면 빈 글) */
+    private static String marks(Command c) {
+        return c.run() == Command.Run.TASK ? "  [" + Texts.get(R.string.help_long) + "]" : c.run() == Command.Run.SCHEDULED ? "  [" + Texts.get(R.string.help_scheduled) + "]" : "";
+    }
+
+    private static String pad(String s, int width) {
+        StringBuilder sb = new StringBuilder(s);
+        while (sb.length() < width) sb.append(' ');
+        return sb.toString();
+    }
+
+    /**
+     * docs/COMMANDS.md 의 글. 단위 시험이 한국어로 그려 저장소의 파일과 글자 그대로 견준다 (CommandsDocTest, tools/dev/commands-doc.sh).
+     * @param cs 운영과 같은 명령 표 ({@link CommandCatalog#fill})
+     * @return 마크다운 글 (줄 끝 \n)
+     */
+    @NotShown("저장소의 문서: 단위 시험이 한국어로 만든다")
+    public static String markdown(Commands cs) {
+        StringBuilder sb = new StringBuilder();
+        sb.append("# 명령 목록\n\n");
+        sb.append("> 이 파일은 손으로 고치지 않는다. 명령의 선언(`mcp/*Commands`, `command/*`)을 고치고 `tools/dev/commands-doc.sh` 로 다시 만든다.\n");
+        sb.append("> CI 의 단위 시험 `CommandsDocTest` 가 선언에서 그린 글과 이 파일을 견준다.\n\n");
+        sb.append("폰 안 우분투의 터미널에서 `pocketop <명령> [인자…]` 로 부른다. 같은 목록을 `pocketop help` 가 앱의 언어로 보이고, `pocketop help <명령>` 이 인자를 설명한다.\n");
+        sb.append("인자는 차례대로 주거나 `--이름 값`·`이름=값` 으로 준다. 마지막 인자는 남은 낱말을 다 받는다. 개발 컴퓨터에서는 adb 로 같은 명령을 부른다: ");
+        sb.append("`adb shell am start -n io.github.gjaku1031.pocketop/.PocketopActivity --es pocketop \"<명령>\"` (답은 logcat 태그 `Pocketop`, [DEBUGGING](DEBUGGING.md)).\n\n");
+        sb.append("## 등급\n\n| 등급 | 누가 언제 |\n|---|---|\n");
+        sb.append("| ").append(Grade.ALWAYS.label()).append(" | 게스트의 아무 프로그램. 개발자 옵션과 상관없다 |\n");
+        sb.append("| ").append(Grade.DEVELOPER.label()).append(" | 폰의 설정 › 업데이트와 정보 › 개발자 옵션이 켜져 있을 때 |\n");
+        sb.append("| ").append(Grade.PHONE.label()).append(" | 개발자 옵션 + 그때마다 폰 모달의 '허용'(지문·화면 잠금). 5분 안에 답이 없으면 거절 |\n");
+        sb.append("| ").append(Grade.SCREEN.label()).append(" | 어떤 명령으로도 하지 못한다. 폰 화면에서 사람이 한다 (아래 표) |\n\n");
+        sb.append("## 명령\n\n");
+        sb.append("| 명령 | 등급 | 오래·예약 | 하는 일 |\n|---|---|---|---|\n");
+        for (Command c : listed(cs)) {
+            String run = c.run() == Command.Run.TASK ? "오래" : c.run() == Command.Run.SCHEDULED ? "예약" : "";
+            sb.append("| `").append(c.usage().replace("|", "\\|")).append("` | ").append(c.grade().label()).append(" | ").append(run).append(" | ").append(c.title).append(" |\n");
+        }
+        sb.append("\n- 오래: 끝날 때까지 기다리며 진행을 한 줄씩 보인다. 명령줄을 끊어도 앱에서 일은 이어진다.\n");
+        sb.append("- 예약: 부른 쪽(우분투·Pocketop)을 끝낼 수 있는 일이라 \"예약함\" 을 먼저 답하고 조금 뒤에 돈다. 결과는 다시 연결한 뒤 `pocketop status` 의 마지막 예약 일.\n\n");
+        sb.append("## 명령 없음\n\n| 일 | 대신 |\n|---|---|\n");
+        for (NotCommands.Item i : NotCommands.ALL) sb.append("| ").append(i.what()).append(" | ").append(i.where()).append(" |\n");
+        sb.append("\n`settings set wirelessDebugging on`, 무선 디버깅을 기본값(켬)으로 되돌리는 `settings reset`·`settings reset-all`, 설정 가져오기도 꺼진 무선 디버깅을 켜지 못한다.\n\n");
+        sb.append("## 끝 코드\n\n| 코드 | 뜻 |\n|---|---|\n");
+        for (Exit e : Exit.values()) sb.append("| ").append(e.code).append(" | ").append(e.label()).append(" |\n");
+        sb.append("\n## 답의 꼴\n\n");
+        sb.append("기본은 사람이 읽는 글이다: 답은 표준 출력, 진행·기다림·실패의 까닭은 표준 오류. `--json` 을 붙이면 표준 출력에 JSON 한 줄을 낸다:\n\n");
+        sb.append("```json\n{\"ok\": true, \"exit\": 0, \"command\": \"settings get\", \"text\": \"…\"}\n```\n\n");
+        sb.append("앱과는 게스트의 `/run/pocketop/pocketop.sock` 으로 줄 단위 JSON 을 주고받는다: 첫 줄 `pocketop 1 <토큰>`(토큰은 옆의 `pocketop.token`), ");
+        sb.append("다음 줄 `{\"argv\": [\"settings\", \"get\", \"phoneTextSize\"]}`, 앱은 `{\"progress\": \"…\"}` 를 몇 줄 보낸 뒤 마지막에 위의 꼴 한 줄을 보낸다.\n");
+        return sb.toString();
+    }
+}

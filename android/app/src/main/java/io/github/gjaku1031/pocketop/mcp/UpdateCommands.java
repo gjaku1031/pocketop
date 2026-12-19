@@ -1,6 +1,7 @@
 package io.github.gjaku1031.pocketop.mcp;
 
 import io.github.gjaku1031.pocketop.R;
+import io.github.gjaku1031.pocketop.command.Grade;
 import io.github.gjaku1031.pocketop.text.Texts;
 
 import java.io.IOException;
@@ -40,14 +41,14 @@ public final class UpdateCommands {
     private UpdateCommands() { }
 
     public static void add(Commands cs, Port port, Jobs jobs) {
-        cs.add(Command.of("update_status", Texts.get(R.string.update_status_title))
+        cs.add(Command.of("update_status", Texts.get(R.string.update_status_title)).grade(Grade.ALWAYS)
                 .desc(Texts.get(R.string.update_status_desc))
                 .readOnly()
                 .body(call -> Reply.ok(port.status())));
-        cs.add(Command.of("update_check", Texts.get(R.string.update_check_title))
+        cs.add(Command.of("update_check", Texts.get(R.string.update_check_title)).grade(Grade.ALWAYS)
                 .desc(Texts.get(R.string.update_check_desc))
                 .body(call -> Reply.ok(port.check())));
-        cs.add(Command.of("update_download", Texts.get(R.string.update_download_title))
+        cs.add(Command.of("update_download", Texts.get(R.string.update_download_title)).grade(Grade.DEVELOPER)
                 .desc(Texts.get(R.string.update_download_desc))
                 .task()
                 .body(call -> {
@@ -66,7 +67,7 @@ public final class UpdateCommands {
                     return ph.equals("ready") ? Reply.ok(Texts.get(R.string.update_downloaded, port.newVersion()))
                             : Reply.fail(Texts.get(R.string.update_not_downloaded, port.status()));
                 }));
-        cs.add(Command.of("update_install", Texts.get(R.string.update_install_title))
+        cs.add(Command.of("update_install", Texts.get(R.string.update_install_title)).grade(Grade.DEVELOPER)
                 .desc(Texts.get(R.string.update_install_desc))
                 .scheduled()
                 .body(call -> {
@@ -87,7 +88,7 @@ public final class UpdateCommands {
                         return Texts.get(R.string.update_no_answer, port.status());
                     });
                 }));
-        cs.add(Command.of("update_token_set", Texts.get(R.string.update_token_set_title))
+        cs.add(Command.of("update_token_set", Texts.get(R.string.update_token_set_title)).grade(Grade.DEVELOPER)
                 .desc(Texts.get(R.string.token_set_desc))
                 .body(call -> {
                     call.progress(Texts.get(R.string.token_waiting));

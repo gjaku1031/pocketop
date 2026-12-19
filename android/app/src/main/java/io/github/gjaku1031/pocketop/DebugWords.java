@@ -1,11 +1,6 @@
 package io.github.gjaku1031.pocketop;
 
-import android.util.Log;
-
 import io.github.gjaku1031.pocketop.DebugCommands.Word;
-import io.github.gjaku1031.pocketop.failure.FailureText;
-import io.github.gjaku1031.pocketop.failure.ShownFailure;
-import io.github.gjaku1031.pocketop.guest.BackupRunner;
 import io.github.gjaku1031.pocketop.gui.GuiClient;
 import io.github.gjaku1031.pocketop.gui.GuiCommands;
 import io.github.gjaku1031.pocketop.input.MouseCircle;
@@ -129,10 +124,12 @@ final class DebugWords {
      * 끄면 VM 의 adb 도 끊긴다: 초를 주면 backOnAfter 가 그만큼 뒤에 다시 켠다.
      * 값이 1~60 정수가 아니면 누르지 않고 쓰는 법을 답한다 (#528: 끄기만 하고 되돌리지 못하는 일을 막는다)
      */
-    static Word wireless(Supplier<String> toggle, IntConsumer backOnAfter) {
+    static Word wireless(java.util.function.BooleanSupplier on, Supplier<String> toggle, IntConsumer backOnAfter) {
         return rest -> {
             int back = rest.isEmpty() ? 0 : backSeconds(first(rest, ""));
             if (back < 0) return "쓰는 법: wireless [다시 켤 초 1~60]";
+            // 무선 디버깅 켜기는 명령으로 두지 않는다 (ADR-0070): 켜져 있을 때 끄고 되돌리는 시험만 받는다
+            if (!on.getAsBoolean()) return "실패: 무선 디버깅이 꺼져 있음 (켜기는 폰 화면에서만)";
             String r = toggle.get();
             if (back == 0 || !r.equals(PocketopActivity.WIRELESS_OFF)) return r;
             backOnAfter.accept(back);
@@ -150,26 +147,17 @@ final class DebugWords {
         }
     }
 
-    /** export &lt;비밀번호&gt;: start = 시작했으면 null, 못 하면 그 까닭. 비밀번호는 답 줄에 남지 않는다 (답 줄은 첫 낱말만) */
-    static Word export(Function<char[], String> start) {
-        return rest -> {
-            if (rest.isEmpty()) return "쓰는 법: export <비밀번호>";
-            String refused = start.apply(rest.toCharArray());
-            return refused == null ? "내보내기 시작 (진행은 로그 Pocketop 의 export 줄)" : "실패: " + refused;
-        };
-    }
-
-    /** restoretest &lt;비밀번호&gt;: 마지막으로 내보낸 파일을 풀어 보기 (바꾸지 않음). start 의 답 그대로 */
-    static Word restoreTest(Function<char[], String> start) {
-        return rest -> rest.isEmpty() ? "쓰는 법: restoretest <비밀번호>" : start.apply(rest.toCharArray());
-    }
-
     /**
      * 우분투 설치를 adb 로 (#230):
      * guest status | base | refresh | desktop | reinstall [wipe] | cancel | free <MB>|off. 빈 값 = status
      */
     static Word guest(Function<String, String> guest) {
-        return rest -> guest.apply(rest.isEmpty() ? "status" : rest);
+        return rest -> {
+            String sub = rest.isEmpty() ? "" : rest.split("\\s+")[0];
+            // 우분투 상태·갱신·데스크톱·다시 설치·멈추기는 명령 코어로 옮겼다 (ADR-0070): 같은 등급과 폰 허용을 지난다
+            if (!sub.equals("base") && !sub.equals("free")) return "실패: pocketop \"ubuntu …\" 로 옮김 (pocketop \"help ubuntu\"). 여기는 base·free 만";
+            return guest.apply(rest);
+        };
     }
 
     // ================= gui 낱말: 데스크탑 입력 (컴포지터로 바로, 한글 조합·클릭 전 확정을 거치지 않는다) =================
@@ -363,64 +351,5 @@ final class DebugWords {
             if (!rest.isEmpty() && !rest.equals("status")) return "쓰는 법: camera [status] | camera use <번호|off>";
             return status.get();
         };
-    }
-
-    // ================= Pocketop 백업 (gui export·restoretest, 백업 진행 module #480) =================
-    /** 뒷 스레드 하나를 띄우는 길 (운영: 새 Thread, 시험: 바로 돌림) */
-    interface Spawn { void start(String name, Runnable r); }
-
-    /** 운영의 뒷 스레드 */
-    static final Spawn THREAD = (name, r) -> new Thread(r, name).start();
-
-    /** 잡은 백업 일 하나 */
-    private interface BackupWork { void run(BackupRunner.Run run) throws java.io.IOException, InterruptedException; }
-
-    /** gui export: 시작했으면 null, 못 하면 그 까닭 (다른 백업이 도는 중·화면 없음). 진행·결과는 module 이 로그(export 줄)와 머리줄로 */
-    static String startExport(BackupRunner backups, char[] password, Spawn spawn) {
-        BackupRunner.Run run;
-        try { run = backups.tryStart(BackupRunner.Kind.EXPORT); }
-        catch (ShownFailure e) { java.util.Arrays.fill(password, '\0'); return FailureText.text(e); }
-        boolean handed = false;
-        try {
-            inBackground(run, "pocketop-backup", r -> r.export(password, null, t -> { }), spawn);
-            handed = true;
-            return null;
-        } finally {
-            if (!handed) { run.close(); java.util.Arrays.fill(password, '\0'); }
-        }
-    }
-
-    /**
-     * gui restoretest: 시험 풀기를 시작하고 답 한 줄. files/import 를 가져오기와 같이 써서 같은 바쁨 검사를 거친다 (#480 T15).
-     * 손잡이는 뒷 스레드로 넘겼을 때만 그쪽이 닫는다: 파일 찾기가 어떤 예외로 끝나도 여기서 푼다
-     */
-    static String startRestoreTest(BackupRunner backups, char[] password, Spawn spawn) {
-        BackupRunner.Run run;
-        try { run = backups.tryStart(BackupRunner.Kind.RESTORE_TEST); }
-        catch (ShownFailure e) { java.util.Arrays.fill(password, '\0'); return "실패: " + FailureText.text(e); }
-        boolean handed = false;
-        try {
-            String from = run.findLastExport();
-            inBackground(run, "pocketop-restoretest", r -> r.restore(password, t -> { }), spawn);   // 진행은 module 의 restoretest 줄
-            handed = true;
-            return "시작: " + from + " (진행은 restoretest 줄)";
-        } catch (ShownFailure e) {
-            return "실패: " + FailureText.text(e);
-        } catch (RuntimeException e) {   // 다운로드 폴더 읽기의 SecurityException 등
-            return "실패: " + FailureText.of(PocketopActivity.TAG, "시험 풀기를 하지 못했어요", e);
-        } finally {
-            if (!handed) { run.close(); java.util.Arrays.fill(password, '\0'); }
-        }
-    }
-
-    /**
-     * 잡은 백업을 뒷 스레드에서 돌리고 손잡이를 닫는다. 무엇으로 끝나든(Error 포함) 그 스레드에서 멈춘다: 던지면 Pocketop 프로세스가 죽는다.
-     * 까닭은 module 이 '<종류> 실패: …' 로그 줄(내보내기는 머리줄 주황 알림도)로 이미 남겼다
-     */
-    private static void inBackground(BackupRunner.Run run, String name, BackupWork work, Spawn spawn) {
-        spawn.start(name, () -> {
-            try (BackupRunner.Run held = run) { work.run(held); }
-            catch (Throwable e) { Log.i(PocketopActivity.TAG, name + " 멈춤 (까닭은 위의 실패 줄)"); }
-        });
     }
 }

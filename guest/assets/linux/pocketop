@@ -1,0 +1,132 @@
+#!/usr/bin/python3
+"""Pocketop 명령줄 (ADR-0070). 원본: 저장소 guest/assets/linux/pocketop — 앱이 켤 때마다 덮어쓰니 여기서 고치지 않는다.
+
+폰 안 우분투에서 앱의 기능을 부른다: pocketop <명령> [인자…] [--json]. 명령 목록은 pocketop help (앱이 선언에서 만든다, docs/COMMANDS.md).
+하는 일은 낱말을 앱에 넘기고 답을 찍는 것뿐이다. 명령의 뜻·인자·등급(개발자 옵션, 폰 허용)은 앱이 본다.
+앱과는 /run/pocketop/pocketop.sock 으로 줄 단위 JSON:
+  → pocketop 1 <토큰>          (토큰은 소켓 옆의 pocketop.token, 앱이 켤 때마다 바꾼다)
+  ← ok
+  → {"argv": ["settings", "get", "phoneTextSize"]}
+  ← {"progress": "…"}           (0줄 이상: 폰 허용을 기다리는 동안, 오래 걸리는 일의 진행)
+  ← {"ok": true, "exit": 0, "command": "settings get", "text": "…"}
+출력: 답은 표준 출력, 진행과 실패의 까닭은 표준 오류. --json 이면 마지막 줄을 그대로 표준 출력에.
+끝 코드는 앱이 준 것 (0 됨, 1 실패, 2 사용법, 3 개발자 옵션 꺼짐, 4 폰에서 거절, 6 명령 없음, 7 너무 잦음). 앱에 닿지 못하면 5.
+"""
+import itertools
+import json
+import os
+import socket
+import sys
+import time
+
+SOCKET = os.environ.get("POCKETOP_SOCKET", "/run/pocketop/pocketop.sock")
+TOKEN = os.environ.get("POCKETOP_TOKEN", os.path.join(os.path.dirname(SOCKET), "pocketop.token"))
+WAIT_SECONDS = float(os.environ.get("POCKETOP_WAIT", "10"))   # Pocketop 이 다시 뜨는 동안 (업데이트 설치 직후 등)
+UNREACHABLE = 5
+
+# 글은 앱의 언어로: 앱이 POCKETOP_LANG 을 넘기고, 없으면 LANG
+KO = next((v for v in map(os.environ.get, ("POCKETOP_LANG", "LC_ALL", "LC_MESSAGES", "LANG")) if v), "").startswith("ko")
+
+
+def t(ko, en):
+    return ko if KO else en
+
+
+def say(text):
+    print("pocketop: " + text, file=sys.stderr, flush=True)
+
+
+def connect():
+    deadline = time.monotonic() + WAIT_SECONDS
+    while True:
+        s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        try:
+            s.connect(SOCKET)
+            return s
+        except OSError:
+            s.close()
+            if time.monotonic() >= deadline:
+                raise
+        time.sleep(0.5)
+
+
+def lines(sock):
+    """받은 바이트를 줄로 (UTF-8 이 줄 사이에서 끊기지 않게 바이트로 모은다)"""
+    buf = b""
+    while True:
+        chunk = sock.recv(65536)
+        if not chunk:
+            if buf.strip():
+                yield buf.decode("utf-8", "replace")
+            return
+        buf += chunk
+        while b"\n" in buf:
+            line, buf = buf.split(b"\n", 1)
+            yield line.decode("utf-8", "replace")
+
+
+def main(argv):
+    as_json = "--json" in argv
+    words = [w for w in argv if w != "--json"]
+    if not words or words[0] in ("-h", "--help"):
+        words = ["help"] + words[1:]
+
+    def unreachable(why):
+        text = t("Pocketop 에 연결하지 못함 (%s). 폰의 Pocketop 이 켜져 있는지 확인 필요", "Couldn’t reach Pocketop (%s). Check that Pocketop is running on the phone") % why
+        if as_json:
+            print(json.dumps({"ok": False, "exit": UNREACHABLE, "command": None, "text": text}, ensure_ascii=False))
+        else:
+            say(text)
+        return UNREACHABLE
+
+    try:
+        sock = connect()
+    except OSError as e:
+        return unreachable("%s: %s" % (SOCKET, e.strerror or e))
+    with sock:
+        try:
+            with open(TOKEN, encoding="ascii") as f:
+                token = f.read().strip()
+            sock.sendall(("pocketop 1 %s\n" % token).encode())
+            sock.sendall((json.dumps({"argv": words}, ensure_ascii=False) + "\n").encode("utf-8"))
+            end = None
+            got = lines(sock)
+            first = next(got, None)
+            if first is None:
+                return unreachable(t("앱이 연결을 닫음", "the app closed the connection"))
+            for line in itertools.chain([] if first.strip() == "ok" else [first], got):   # 토큰이 틀리면 ok 대신 끝 줄이 온다
+                try:
+                    msg = json.loads(line)
+                except ValueError:
+                    continue
+                if "progress" in msg:
+                    if not as_json:
+                        say(str(msg["progress"]))
+                    continue
+                end = msg
+                break
+        except OSError as e:
+            return unreachable("%s: %s" % (TOKEN if isinstance(e, FileNotFoundError) else SOCKET, e.strerror or e))
+        except KeyboardInterrupt:
+            # 앱에서 돌던 일은 이어진다 (명령줄만 끊긴다)
+            say(t("명령줄만 끊음. 앱에서는 일이 이어짐", "Stopped waiting. The job continues in the app"))
+            return 130
+    if end is None:
+        return unreachable(t("답 없이 끊김", "disconnected without an answer"))
+    code = end.get("exit")
+    code = code if isinstance(code, int) and 0 <= code <= 125 else (0 if end.get("ok") else 1)
+    if as_json:
+        print(json.dumps(end, ensure_ascii=False))
+    elif code == 0:
+        if end.get("text"):
+            print(end["text"])
+    else:
+        say(str(end.get("text") or ""))
+    return code
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main(sys.argv[1:]))
+    except BrokenPipeError:
+        sys.exit(1)

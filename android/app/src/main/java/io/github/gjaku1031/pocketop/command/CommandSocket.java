@@ -1,0 +1,91 @@
+package io.github.gjaku1031.pocketop.command;
+
+import android.net.LocalSocket;
+import android.util.Log;
+
+import io.github.gjaku1031.pocketop.guest.GuestSocket;
+
+import java.io.BufferedReader;
+import java.io.File;
+import java.io.IOException;
+import java.io.InputStreamReader;
+import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
+
+/**
+ * 게스트 명령 {@code pocketop} 의 문: 유닉스 소켓 {@code files/.wayland-rt/pocketop.sock} = 게스트의 {@code /run/pocketop/pocketop.sock}.
+ * 파일 소켓이고 폴더가 앱 전용(0700)이라 Pocketop 의 uid(앱과 게스트 프로그램)만 붙는다 ({@link GuestSocket}).
+ * 연결 하나에 명령 하나: 첫 줄 토큰({@link CommandToken}) → 요청 한 줄 → 진행 몇 줄과 끝 한 줄 ({@link Exchange}) → 닫음.
+ * 연결마다 읽는 스레드 하나이고 명령도 그 스레드에서 돈다 (사람의 '허용' 을 몇 분 기다릴 수 있다).
+ * 화면(Activity)을 붙잡지 않는다: 세션 서비스가 사는 동안 연다.
+ */
+public final class CommandSocket {
+    private static final String TAG = "PocketopCommand";
+    /** 한 줄의 상한 (낱말 64개 × 8KB 에 JSON 꼴을 더한 것보다 크게) */
+    static final int MAX_LINE = 1 << 20;
+    /** 첫 줄과 요청을 기다리는 한도. 게스트 명령은 붙자마자 보낸다 */
+    private static final int REQUEST_MS = 10_000;
+
+    private final Exchange exchange;
+    private final File token;
+    private final CommandToken auth = new CommandToken();
+    private final GuestSocket socket;
+    private boolean started;
+
+    /**
+     * @param exchange 게스트 입구의 주고받기
+     * @param path     소켓 파일. 토큰 파일은 같은 폴더의 {@code pocketop.token}
+     */
+    public CommandSocket(Exchange exchange, File path) {
+        this.exchange = exchange;
+        token = new File(path.getParentFile(), "pocketop.token");
+        socket = new GuestSocket(TAG, path, this::connection);
+    }
+
+    /** 소켓을 연다. 여러 번 불러도 된다. 아무 스레드에서나 */
+    public synchronized void start() {
+        if (started) return;
+        started = true;
+        try {
+            File dir = token.getParentFile();
+            if (dir != null) dir.mkdirs();
+            auth.write(token);
+        } catch (IOException e) {
+            Log.w(TAG, "토큰을 쓰지 못함: 게스트 명령이 붙지 못한다", e);
+        }
+        socket.start();
+    }
+
+    private void connection(LocalSocket s) throws IOException {
+        OutputStream out = s.getOutputStream();
+        BufferedReader in = new BufferedReader(new InputStreamReader(s.getInputStream(), StandardCharsets.UTF_8), 65536);
+        s.setSoTimeout(REQUEST_MS);
+        if (!auth.check(readLine(in))) {
+            Log.w(TAG, "거절: 토큰이 없거나 다름");
+            send(out, Exchange.end(null, io.github.gjaku1031.pocketop.mcp.Reply.fail(
+                    io.github.gjaku1031.pocketop.text.Texts.get(io.github.gjaku1031.pocketop.R.string.cli_bad_token), Exit.USAGE)));
+            return;
+        }
+        send(out, CommandToken.OK);
+        String request = readLine(in);
+        if (request == null) return;
+        s.setSoTimeout(0);
+        exchange.handle(request, json -> send(out, json));
+    }
+
+    private static void send(OutputStream out, String line) throws IOException {
+        byte[] b = (line + "\n").getBytes(StandardCharsets.UTF_8);
+        synchronized (out) { out.write(b); out.flush(); }
+    }
+
+    /** 한 줄 (끝 줄바꿈 없이). 연결이 끝나면 null, 상한을 넘으면 IOException (그 연결을 끊는다) */
+    private static String readLine(BufferedReader in) throws IOException {
+        StringBuilder sb = new StringBuilder();
+        for (int ch; (ch = in.read()) >= 0; ) {
+            if (ch == '\n') return sb.toString();
+            sb.append((char) ch);
+            if (sb.length() > MAX_LINE) throw new IOException("한 줄이 " + MAX_LINE + " 글자를 넘음");
+        }
+        return sb.length() > 0 ? sb.toString() : null;
+    }
+}

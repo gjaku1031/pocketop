@@ -1,5 +1,7 @@
 package io.github.gjaku1031.pocketop.mcp;
 
+import io.github.gjaku1031.pocketop.command.Grade;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -30,16 +32,16 @@ class McpServerTest {
     final CountDownLatch release = new CountDownLatch(1);
     final List<String> ran = Collections.synchronizedList(new ArrayList<>());
     final Commands cs = new Commands()
-            .add(Command.of("quick", "빠른 일").desc("바로 답한다").optStr("say", "할 말").readOnly().body(c -> Reply.ok("답: " + c.str("say"))))
-            .add(Command.of("slow", "오래 걸리는 일").task().body(c -> {
+            .add(Command.of("quick", "빠른 일").grade(Grade.ALWAYS).desc("바로 답한다").optStr("say", "할 말").readOnly().body(c -> Reply.ok("답: " + c.str("say"))))
+            .add(Command.of("slow", "오래 걸리는 일").grade(Grade.ALWAYS).task().body(c -> {
                 c.progress("1단계");
                 release.await(10, TimeUnit.SECONDS);
                 return Reply.ok("오래 걸리는 일 끝");
             }))
-            .add(Command.of("ask", "확인받는 일").body(c -> c.confirm("호스트 키", "SHA256:abc") ? Reply.ok("믿었어요") : Reply.fail("믿지 않았어요")))
-            .add(Command.of("ask_task", "확인받는 긴 일").task().body(c -> c.confirm("덮어쓰기", "정말?") ? Reply.ok("덮었어요") : Reply.fail("취소됨")))
+            .add(Command.of("ask", "확인받는 일").grade(Grade.ALWAYS).body(c -> c.confirm("호스트 키", "SHA256:abc") ? Reply.ok("믿었어요") : Reply.fail("믿지 않았어요")))
+            .add(Command.of("ask_task", "확인받는 긴 일").grade(Grade.ALWAYS).task().body(c -> c.confirm("덮어쓰기", "정말?") ? Reply.ok("덮었어요") : Reply.fail("취소됨")))
             .add(Command.of("wipe", "초기화").dangerous().body(c -> { ran.add("wipe"); return Reply.ok("지웠어요"); }))
-            .add(Command.of("token", "토큰 넣기").body(c -> {
+            .add(Command.of("token", "토큰 넣기").grade(Grade.ALWAYS).body(c -> {
                 char[] s = c.secret("토큰", "github_pat_…");
                 return s == null ? Reply.fail("받지 못했어요") : Reply.ok("받음 " + s.length + "자");
             }));

@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.gjaku1031.pocketop.R;
+import io.github.gjaku1031.pocketop.command.Grade;
 import io.github.gjaku1031.pocketop.text.TestTexts;
 import io.github.gjaku1031.pocketop.text.Texts;
 
@@ -21,12 +22,12 @@ class CommandsTest {
     final List<String> ran = new ArrayList<>();
     final Fakes.FakePhone phone = new Fakes.FakePhone();
     final Commands cs = new Commands()
-            .add(Command.of("settings_set", "설정 바꾸기").str("key", "키").str("value", "값").body(c -> { ran.add("set " + c.str("key") + "=" + c.str("value")); return Reply.ok("됨"); }))
-            .add(Command.of("settings_reset", "설정 기본값으로").optStr("key", "키").body(c -> { ran.add("reset " + c.str("key")); return Reply.ok("됨"); }))
-            .add(Command.of("machine_add", "머신 추가").str("name", "이름").optStr("host", "주소").optInt("port", "포트")
+            .add(Command.of("settings_set", "설정 바꾸기").grade(Grade.ALWAYS).str("key", "키").str("value", "값").body(c -> { ran.add("set " + c.str("key") + "=" + c.str("value")); return Reply.ok("됨"); }))
+            .add(Command.of("settings_reset", "설정 기본값으로").grade(Grade.ALWAYS).optStr("key", "키").body(c -> { ran.add("reset " + c.str("key")); return Reply.ok("됨"); }))
+            .add(Command.of("machine_add", "머신 추가").grade(Grade.ALWAYS).str("name", "이름").optStr("host", "주소").optInt("port", "포트")
                     .body(c -> { ran.add("add " + c.str("name") + " " + c.str("host") + " " + c.integer("port", 0)); return Reply.ok("됨"); }))
             .add(Command.of("wipe", "초기화").optStr("what", "무엇").dangerous().body(c -> { ran.add("wipe"); return Reply.ok("지움"); }))
-            .add(Command.of("boom", "터지는 일").body(c -> { throw new java.io.FileNotFoundException("/secret/path (No such file)"); }));
+            .add(Command.of("boom", "터지는 일").grade(Grade.ALWAYS).body(c -> { throw new java.io.FileNotFoundException("/secret/path (No such file)"); }));
 
     Reply run(String line) {
         Commands.Parsed p = cs.parse(line);
@@ -64,8 +65,8 @@ class CommandsTest {
     }
 
     @Test void 모르는_명령과_넘치는_인자() {
-        assertTrue(cs.parse("nope 1").error.startsWith("모르는 명령: nope"));
-        assertTrue(cs.parse("boom 1").error.contains("인자가 너무 많아요"));
+        assertTrue(cs.parse("nope 1").error.startsWith("알 수 없는 명령입니다: nope"));
+        assertTrue(cs.parse("boom 1").error.contains("인자가 너무 많습니다"));
         assertNull(cs.parse("boom").error);
     }
 
@@ -109,7 +110,7 @@ class CommandsTest {
     }
 
     @Test void 언어를_바꾸면_제목과_설명도_따라온다() {
-        Commands live = new Commands(c -> c.add(Command.of("log", Texts.get(R.string.log_read_title)).desc(Texts.get(R.string.log_export_desc)).body(x -> Reply.ok(""))));
+        Commands live = new Commands(c -> c.add(Command.of("log", Texts.get(R.string.log_read_title)).grade(Grade.ALWAYS).desc(Texts.get(R.string.log_export_desc)).body(x -> Reply.ok(""))), io.github.gjaku1031.pocketop.command.Gate.DEVELOPER_ON);
         assertEquals("로그 읽기", live.find("log").title);
         TestTexts.use("en");
         assertEquals("Read logs", live.find("log").title);

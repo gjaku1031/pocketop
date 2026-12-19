@@ -1,6 +1,7 @@
 package io.github.gjaku1031.pocketop.mcp;
 
 import io.github.gjaku1031.pocketop.R;
+import io.github.gjaku1031.pocketop.command.Grade;
 import io.github.gjaku1031.pocketop.failure.ShownFailure;
 import io.github.gjaku1031.pocketop.text.Texts;
 
@@ -59,11 +60,11 @@ public final class GuestCommands {
     private GuestCommands() { }
 
     public static void add(Commands cs, Port port, Jobs jobs, UbuntuFacts facts) {
-        cs.add(Command.of("ubuntu_status", Texts.get(R.string.ubuntu_status_title))
+        cs.add(Command.of("ubuntu_status", Texts.get(R.string.ubuntu_status_title)).grade(Grade.ALWAYS)
                 .desc(Texts.get(R.string.ubuntu_status_desc))
                 .readOnly()
                 .body(call -> Reply.ok(port.status() + "\n" + port.size() + "\n" + Texts.get(R.string.ubuntu_last_backup, facts.lastBackup()))));
-        cs.add(Command.of("ubuntu_refresh", Texts.get(R.string.ubuntu_refresh_title))
+        cs.add(Command.of("ubuntu_refresh", Texts.get(R.string.ubuntu_refresh_title)).grade(Grade.DEVELOPER)
                 .desc(Texts.get(R.string.ubuntu_refresh_desc))
                 .optBool("close_desktop", Texts.get(R.string.ubuntu_refresh_arg))
                 .task()
@@ -74,7 +75,7 @@ public final class GuestCommands {
                     try { return wait(port, call, port.startRefresh(), Texts.get(R.string.ubuntu_refresh_title)); }
                     finally { if (close) port.reopenDesktop(); }
                 }));
-        cs.add(Command.of("ubuntu_desktop_install", Texts.get(R.string.ubuntu_desktop_title))
+        cs.add(Command.of("ubuntu_desktop_install", Texts.get(R.string.ubuntu_desktop_title)).grade(Grade.DEVELOPER)
                 .desc(Texts.get(R.string.ubuntu_desktop_desc))
                 .task()
                 .check(call -> cannot(port, true))
@@ -95,7 +96,7 @@ public final class GuestCommands {
                     try { return finish(port, job, port.startDesktopRemove() ? null : Texts.get(R.string.ubuntu_busy, port.status())); }
                     finally { port.reopenDesktop(); }
                 })));
-        cs.add(Command.of("ubuntu_wine_on", Texts.get(R.string.wine_on_title))
+        cs.add(Command.of("ubuntu_wine_on", Texts.get(R.string.wine_on_title)).grade(Grade.DEVELOPER).cli("wine on")
                 .desc(Texts.get(R.string.wine_on_desc))
                 .task()
                 .check(call -> {
@@ -103,7 +104,7 @@ public final class GuestCommands {
                     return why != null ? why : port.hasDesktop() ? null : Texts.get(R.string.ubuntu_no_desktop);
                 })
                 .body(call -> wait(port, call, port.startWine(), Texts.get(R.string.wine_on_title))));
-        cs.add(Command.of("ubuntu_wine_off", Texts.get(R.string.wine_off_title))
+        cs.add(Command.of("ubuntu_wine_off", Texts.get(R.string.wine_off_title)).cli("wine off")
                 .desc(Texts.get(R.string.wine_off_desc))
                 .dangerous()
                 .task()
@@ -128,7 +129,7 @@ public final class GuestCommands {
                         return finish(port, job, port.startReplace(keep));
                     });
                 }));
-        cs.add(Command.of("ubuntu_replace_stop", Texts.get(R.string.ubuntu_replace_stop_title))
+        cs.add(Command.of("ubuntu_replace_stop", Texts.get(R.string.ubuntu_replace_stop_title)).grade(Grade.DEVELOPER)
                 .desc(Texts.get(R.string.ubuntu_replace_stop_desc))
                 .body(call -> port.stopReplace() ? Reply.ok(Texts.get(R.string.ubuntu_replace_stopping)) : Reply.fail(Texts.get(R.string.ubuntu_replace_no_stop))));
     }
