@@ -24,6 +24,14 @@ moonlight-common-c 는 Artemis 가 가리키는 갈래가 2025-09 에 멈춰 본
 | [`6071963be`](https://github.com/moonlight-stream/moonlight-common-c/commit/6071963bea9db86dd66e9bb7dfad69ba0430914a) | `src/ControlStream.c` | `stopping`·`disconnectPending` 을 `atomic_bool` 로 (제어 스레드끼리의 경쟁) |
 | [`268247a01`](https://github.com/moonlight-stream/moonlight-common-c/commit/268247a0165e806bfd842b4adb2442b269213e04) | `src/Connection.c` | 종료 콜백과 오류 코드를 전역 변수 대신 스레드에 넘김 (끊기자마자 다시 붙을 때의 경쟁) |
 
+moonlight-android 의 다른 갈래에서 판정만 들여 다시 쓴 것 (파일을 옮기지 않았다. 그 갈래는 디코더를 여러 파일로 나눠 놓아 그대로 옮길 수 없다):
+
+| 갈래 | 커밋 | 들인 것 | 여기 |
+|---|---|---|---|
+| [RamazanKara/nightjar](https://github.com/RamazanKara/nightjar) (GPL-3.0) | [`6c48bc70`](https://github.com/RamazanKara/nightjar/commit/6c48bc70d6ec171ce7efb4f24e4c725a67bc5044) (Nightjar #291, 2026-12-17) | 디코더가 입력만 받고 출력을 멈추면 키프레임을 일찍 요청하고, 되살아나면 나오지 않은 앞 프레임을 디코더 안의 수에서 뺀다. 문턱(마지막 출력 뒤 12장 넘게·0.25초 넘게, 입력 사이 0.1초 넘으면 다시 잼), 렌더 스레드가 빈 디코더를 보았어야 한다는 조건, 같은 출력 수에서 한 번만, 되살아난 출력이 넣은 프레임인지 확인하는 것은 그대로다 | 판정은 `android/app/.../moonlight/DecoderStall.java`, 디코더 쪽은 아래 "디코더에서 고친 것" 의 `PocketopStallWatch` |
+
+Nightjar 와 다르게 한 것: 그 커밋이 바탕으로 둔 1초 감시(2초에 요청, 4초에 flush, 그 뒤 reset)는 우리 디코더에 없어 들이지 않았다 (요청한 키프레임까지 삼키면 전처럼 굳은 채다). 되살아난 뒤 정리는 Nightjar 에서는 스케줄러가 쓰는 디코더 깊이(`decoderDepthBase`)와 지연 기록을 고치지만, 우리에게는 그 둘이 없어 감시의 "디코더 안 장 수" 와 로그에 한다. 같은 커밋의 가상 디스플레이 커서 고침은 들이지 않았다.
+
 본가 common-c 의 시각 API 가 바뀌어(`receiveTimeMs`·`enqueueTimeMs`·`presentationTimeMs` → `…Us`, 시계도 `CLOCK_MONOTONIC` → 라이브러리가 처음 잰 때부터의 `CLOCK_MONOTONIC_RAW`) JNI 다리와 Java 쪽을 함께 맞췄다 (아래 표의 `callbacks.c`·`MoonBridge.java`·`VideoDecoderRenderer.java`·`MediaCodecDecoderRenderer.java`). 본가 moonlight-android 의 같은 일(`0dc4c4fe` "Update moonlight-common-c")을 따랐고, 시계를 옮기는 곳만 다르다.
 
 상류 감시는 이 저장소에 없다. 이전 비공개 저장소의 `tools/upstream` 이 하고, 그 저장소의 `upstream/sources.toml` 의 `Artemis`·`moonlight-common-c`(Artemis 갈래, 두 커밋의 출처)·`moonlight-common-c-upstream`(본가, 바탕)·`enet` 네 항목으로 위 표의 저장소를 본다. nanors 는 따로 항목을 두지 않고 본가 항목의 `nanors` 매핑(서브모듈 commit 이 바뀌면 걸림)으로 본다. 그 항목의 `imported`·`local_mods`·경로 매핑은 이 문서의 표와 같아야 한다 — 한쪽을 고치면 다른 쪽도 고친다.
@@ -81,6 +89,7 @@ moonlight-common-c 는 Artemis 가 가리키는 갈래가 2025-09 에 멈춰 본
 | `setup()` 이 1000 넘는 주사율을 fps 로 반올림 | 소수 주사율(59.951Hz)은 상류가 1000배 한 정수로 넘기는데, 상류 디코더는 그 수를 그대로 fps 로 쓴다 (Surface 에 59951Hz 를 바란다고 알림). 소수 주사율은 Apollo 에 적용은 되나 폰 박자 기준으로는 효과가 보이지 않아 모니터 시계 단계까지 둔다 (`TODO(#173)`). 효과가 없으면 이 고침도 뺀다 |
 | `PocketopFrameTrace`·`pocketopSetFrameTrace()`, `pocketopFrameRendered(ptsUs)`, `pocketopPcFrameTimeMs()` | 프레임마다 디코더에 넣은 시각·화면으로 보낸 시각, 스트림 PC 가 찍은 시각과 보내기까지 쓴 시간을 Pocketop 쪽 프레임 흐름 기록에 넘긴다 (#135: 끊김이 PC·망·디코더 가운데 어디서 생기는지). 디코딩·표시 동작은 바꾸지 않는다 |
 | 통계 글을 리소스 없이 한 줄로, `pocketopTotals()`, `pocketopLowLatencySummary()` | `R.string`·`Stereo3DRenderer` 를 가져오지 않았고, 저지연 키 적용 여부와 누적 손실을 로그로 봐야 한다 |
+| `PocketopStallWatch`·`pocketopSetStallWatch()`, `pocketopStallOutput()`, `submitDecodeUnit` 의 멈춤 확인과 `pocketopStallGap`, `queueNextInputBuffer` 의 알림, 렌더 루프의 출력·빈 디코더 알림, `configureAndStartDecoder`·flush 뒤의 `reset()` | 디코더 멈춤 감시 (Nightjar `6c48bc70`, 위 "다른 갈래에서 들인 것"): 입력만 받고 출력이 멈추면 다음 P 프레임 대신 `DR_NEED_IDR` 로 키프레임을 요청하고, 그 IDR 까지 버려진 프레임은 망 손실로 세지 않는다 (새 디코더의 IDR 기다림과 같다). 감시를 붙이지 않으면 상류 동작 그대로다 |
 | `submitDecodeUnit` 의 시각 인자를 µs 로 (`receiveTimeUs`·`enqueueTimeUs`), 디코더 타임스탬프는 `enqueueTimeUs` 그대로 | common-c 가 µs 로 준다 (#363). 본가 moonlight-android 는 여기서 uptime 과의 차를 한 번 잡아 더하지만, Pocketop 은 `callbacks.c` 가 이미 System.nanoTime 의 시계로 옮겨 넘긴다 (자체 페이서·`frameAgeNs`·프레임 흐름 기록이 그 시계로 견준다) |
 
 ### 네이티브 (`app/src/main/jni/moonlight-core/` → `src/main/jni/moonlight-core/`)

@@ -808,8 +808,10 @@ public final class AndroidStreamEngine implements MoonlightStream.Engine {
         /** 이 스트림이 VPN 을 지나는지 한마디 (#65, {@link #open} 이 정한다) */
         private volatile String vpn = "";
         private final BadSpell.Watch badWatch = new BadSpell.Watch();
-        /** 앞 10초까지의 누적 (통계 스레드): 잃은 프레임, 손실 횟수, 키프레임 요청, 되살린 패킷 */
-        private long lostBefore, lossesBefore, idrBefore, savedBefore;
+        /** 디코더가 입력만 받고 출력을 멈추면 키프레임을 일찍 요청한다 (상류 Nightjar 의 고침, {@link DecoderStall}) */
+        private final DecoderStall stall = new DecoderStall();
+        /** 앞 10초까지의 누적 (통계 스레드): 잃은 프레임, 손실 횟수, 키프레임 요청, 되살린 패킷, 멈춤으로 한 키프레임 요청 */
+        private long lostBefore, lossesBefore, idrBefore, savedBefore, stallBefore;
 
         Link(StreamPc pc, StreamSettings settings, MoonlightStream.Events events, float monitorHz) {
             this.pc = pc;
@@ -933,6 +935,23 @@ public final class AndroidStreamEngine implements MoonlightStream.Engine {
                     frames.queued(ptsUs, frameNumber, pcMs, hostTenthMs, receiveMs, nowNs);
                 }
                 @Override public void released(long ptsUs, long nowNs) { frames.released(ptsUs, nowNs); }
+            });
+            // 요청과 되살아남은 드물다 (멈출 때만): 그 스레드(입력·렌더)에서 바로 한 줄씩 남긴다. 요청은 10초 줄의 "나빠짐: 디코더" 에도 든다
+            d.pocketopSetStallWatch(new MediaCodecDecoderRenderer.PocketopStallWatch() {
+                @Override public void reset() { stall.reset(); }
+                @Override public boolean stalled(long nowNs) {
+                    DecoderStall.Request r = stall.check(nowNs);
+                    if (r == null) return false;
+                    warn("디코더 멈춤: " + r + ", 디코더 안 " + stall.inDecoder() + "장 — 키프레임을 요청한다");
+                    return true;
+                }
+                @Override public void queued(long ptsUs, boolean keyframe) { stall.queued(ptsUs, keyframe); }
+                @Override public void rejected(long ptsUs) { stall.rejected(ptsUs); }
+                @Override public void output(long ptsUs, long nowNs) {
+                    DecoderStall.Recovery r = stall.output(ptsUs, nowNs);
+                    if (r != null) info("디코더 되살아남: " + r + ", 디코더 안 " + stall.inDecoder() + "장");
+                }
+                @Override public void emptyPoll() { stall.emptyPoll(); }
             });
             NvConnection c = new NvConnection(app, new ComputerDetails.AddressTuple(pc.address, pc.httpPort), pc.httpsPort,
                     uniqueId(), config, crypto(), cert);
@@ -1182,6 +1201,9 @@ public final class AndroidStreamEngine implements MoonlightStream.Engine {
             t.losses = n[3] - lossesBefore;
             lostBefore = n[2];
             lossesBefore = n[3];
+            long stalls = stall.requests();
+            t.stallRequests = stalls - stallBefore;
+            stallBefore = stalls;
             Map<BadSpell.Cause, String> causes = BadSpell.causes(t);
             if (!causes.isEmpty()) bad(causes, badWatch.fresh(SystemClock.elapsedRealtime(), causes));
         }

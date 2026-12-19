@@ -50,6 +50,8 @@ final class BadSpell {
         FramePacer.Stats paced;
         /** 잃은 프레임 수와, 이어서 잃은 것을 하나로 친 횟수 */
         long lost, losses;
+        /** 디코더가 입력만 받고 출력을 멈춰 키프레임을 요청한 횟수 ({@link DecoderStall}) */
+        long stallRequests;
     }
 
     /** 나빴던 것과 그 근거. 괜찮은 10초면 빈 것 */
@@ -68,8 +70,9 @@ final class BadSpell {
             out.put(Cause.NET, String.format(Locale.US, "손실 %d번 %d장, 늦게 온 것 %d, 몰려 온 것 %d, 0.15초 넘게 빈 자리 %d", t.losses, t.lost, f.netLate, f.netBunched, f.netHoles));
         if (full && f.pcSkipped >= Math.max(1, t.fps / 6) || seen && explains(f.pcSkipped + f.pcLate, trouble))
             out.put(Cause.PC, String.format(Locale.US, "PC 가 건너뛴 것 %d, 늦게 보낸 것 %d, 한 장에 많게는 %.0fms", f.pcSkipped, f.pcLate, f.hostMaxMs));
-        if (f.heldMaxMs >= DECODER_MS || f.stallMaxMs >= DECODER_MS || f.stallSumMs >= STALLED_MS || seen && explains(f.decoderLate, trouble))
-            out.put(Cause.DECODER, String.format(Locale.US, "한 장이 %.0fms 머묾, 자리를 기다린 것 많게는 %.0fms · 모두 %.0fms", f.heldMaxMs, f.stallMaxMs, f.stallSumMs));
+        if (t.stallRequests > 0 || f.heldMaxMs >= DECODER_MS || f.stallMaxMs >= DECODER_MS || f.stallSumMs >= STALLED_MS || seen && explains(f.decoderLate, trouble))
+            out.put(Cause.DECODER, String.format(Locale.US, "한 장이 %.0fms 머묾, 자리를 기다린 것 많게는 %.0fms · 모두 %.0fms", f.heldMaxMs, f.stallMaxMs, f.stallSumMs)
+                    + (t.stallRequests == 0 ? "" : ", 출력이 멈춰 키프레임 요청 " + t.stallRequests + "번"));
         boolean slow = t.paced != null && t.paced.slow >= tenth;
         // 앞의 셋은 괜찮은데 화면에만 탈이 났다 (slow 면 페이서가 있다)
         if (slow || seen && out.isEmpty())
