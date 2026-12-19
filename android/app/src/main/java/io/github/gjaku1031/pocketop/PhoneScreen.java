@@ -81,6 +81,7 @@ class PhoneScreen implements TileGrid.Listener {
     private final TextView popupText, popupTitle;
     private MonitorStatusPopup popupRule = new MonitorStatusPopup();
     /** 케이블 안내 (#143): 페이지 맨 위의 줄, 누르면 뜨는 창, 그 창 맨 위의 '꽂은 것은 보이는데' */
+    /** cableBar 는 머리줄 안의 주황 케이블 안내 (따로 된 줄이면 타일이 작아진다) */
     private final TextView cableBar, cablePlugged;
     private final FrameLayout cablePopup;
     /** cableNote 는 차례 끝의 작은 글, cableLink 는 모니터 상태 창에서 안내로 가는 단추 */
@@ -152,6 +153,22 @@ class PhoneScreen implements TileGrid.Listener {
         title.measure(0, 0);
         LinearLayout.LayoutParams backAt = (LinearLayout.LayoutParams) back.getLayoutParams();
         backAt.topMargin = backAt.bottomMargin = TileLayout.tuck(back.getMeasuredHeight(), title.getMeasuredHeight());
+        // 케이블 안내: 머리줄 안의 주황 글. 따로 된 줄로 두면 그 높이만큼 격자가 낮아져 타일이 작아졌다.
+        // 누름 칸은 48dp 이지만 tuck 으로 겹쳐 머리줄은 제목의 높이 그대로다 (#129). 좁으면 상태 글과 똑같이 줄고 끝이 … 로
+        cableBar = label("", 14, TileGrid.WARN, true);
+        cableBar.setGravity(Gravity.CENTER_VERTICAL);
+        cableBar.setPadding(24, 0, 12, 0);
+        cableBar.setMinHeight(Math.round(48 * act.getResources().getDisplayMetrics().density));
+        android.graphics.drawable.StateListDrawable cableBg = new android.graphics.drawable.StateListDrawable();
+        cableBg.addState(new int[]{android.R.attr.state_pressed}, TileGrid.card(TileGrid.PRESSED, Math.round(8 * act.getResources().getDisplayMetrics().density)));
+        cableBar.setBackground(cableBg);
+        cableBar.setOnClickListener(v -> { showCableHelp(); act.recapture(); });
+        cableBar.setFocusable(false);   // 포커스를 가져가면 잡은 마우스가 풀린다
+        cableBar.setVisibility(View.GONE);
+        cableBar.measure(0, 0);
+        LinearLayout.LayoutParams cableAt = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+        cableAt.topMargin = cableAt.bottomMargin = TileLayout.tuck(cableBar.getMeasuredHeight(), title.getMeasuredHeight());
+        head.addView(cableBar, cableAt);
         status = label("", 13, TileGrid.SUB, false);
         status.setGravity(Gravity.END);
         // 넘치면 타일 글처럼 옆으로 흐른다 (#464 결정 11, 예전엔 뒤가 잘렸다). 흐르기는 TextView 가 선택됐을 때만 돈다
@@ -160,7 +177,8 @@ class PhoneScreen implements TileGrid.Listener {
         status.setHorizontallyScrolling(true);
         status.setSelected(true);
         status.setPadding(24, 0, 0, 0);
-        head.addView(status, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        // 케이블 안내와 남는 폭을 나눈다: 둘 다 들어가면 제 폭, 모자라면 둘이 같은 만큼 줄어든다
+        head.addView(status, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
         noticeClear = label(Texts.get(R.string.notice_clear), 16, TileGrid.TEXT, true);
         noticeClear.setGravity(Gravity.CENTER);
         SettingsView.press(act, noticeClear, TileGrid.TILE, () -> {
@@ -174,13 +192,6 @@ class PhoneScreen implements TileGrid.Listener {
         widgets = new PhoneWidgets(act, session, iconFace, this::press);
         head.addView(widgets.top);
         main.addView(head);
-
-        cableBar = SettingsView.text(act, "", 16, TileGrid.TEXT, true);
-        cableBar.setGravity(Gravity.CENTER_VERTICAL);
-        SettingsView.press(act, cableBar, TileGrid.TILE, () -> { showCableHelp(); act.recapture(); });
-        LinearLayout.LayoutParams cableAt = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        cableAt.setMargins(28, 6, 28, 6);
-        main.addView(cableBar, cableAt);
 
         pages = new FrameLayout(act);
         main.addView(pages, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
@@ -462,7 +473,7 @@ class PhoneScreen implements TileGrid.Listener {
     private void drawCableHelp(MonitorSummary m) {
         String bar = CableHelp.bar(tiles.page(), m);
         cableBar.setVisibility(bar == null ? View.GONE : View.VISIBLE);
-        if (bar != null) cableBar.setText(bar);
+        if (bar != null) { cableBar.setText(bar); cableBar.setContentDescription(CableHelp.spoken(m)); }
         String link = CableHelp.link(m);
         cableLink.setVisibility(link == null ? View.GONE : View.VISIBLE);
         if (link != null) cableLink.setText(link);

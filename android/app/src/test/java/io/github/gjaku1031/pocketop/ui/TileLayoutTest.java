@@ -59,6 +59,29 @@ class TileLayoutTest {
         }
     }
 
+    /**
+     * 케이블 안내 "모니터가 보이지 않음 ›" 는 머리줄 안의 글이다. 예전에는 머리줄 아래 따로 된 줄(56dp)이라 격자가 그만큼 낮아져
+     * 타일이 16~17% 작아졌다. 누름 칸 48dp 를 tuck 으로 겹치니 안내가 떠도 머리줄·격자·타일이 그대로다 (오른쪽 칸을 꺼도)
+     */
+    @Test void 케이블_안내가_떠도_타일은_같은_크기와_자리다() {
+        // 노트20·S24U FHD+·S24U WQHD+ 가로: {화면 높이, 왼쪽 칸 너비, 화면 너비, 밀도, 제목 높이}
+        float[][] phones = {{1080, 1600, 2400, 2.625f, 62}, {1080, 1560, 2340, 2.8125f, 62}, {1440, 2080, 3120, 3.75f, 83}};
+        for (float[] p : phones) {
+            int screen = (int) p[0], left = (int) p[1], full = (int) p[2], title = (int) p[4];
+            int touch = Math.round(48 * p[3]);
+            int head = Math.max(title, touch + 2 * TileLayout.tuck(touch, title));
+            assertEquals(title, head, "머리줄은 제목의 높이");
+            for (boolean wide : new boolean[]{false, true}) {
+                int w = wide ? full : left;
+                int across = TileLayout.columns(w, screen - title, 4, 3, wide);
+                float[][] off = TileLayout.place(across * 3, w, screen - title, 4, 3, wide);
+                float[][] on = TileLayout.place(across * 3, w, screen - head, 4, 3, wide);
+                assertEquals(across, TileLayout.columns(w, screen - head, 4, 3, wide), "한 줄의 수 " + screen);
+                for (int i = 0; i < off.length; i++) assertArrayEquals(off[i], on[i], 0.001f, screen + " 타일 " + i);
+            }
+        }
+    }
+
     /** 오른쪽 칸을 끈 화면 (머리줄을 뺀 높이): 긴 폰, 조금 짧은 폰, 16:9, 접는 폰의 안쪽 */
     private static final int[][] SCREENS = {{3120, 1290}, {3088, 1290}, {2340, 960}, {1920, 960}, {2208, 1700}};
 

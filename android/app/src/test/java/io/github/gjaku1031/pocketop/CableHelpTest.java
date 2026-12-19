@@ -86,6 +86,11 @@ class CableHelpTest {
         assertEquals(0, changes);
     }
 
+    @Test void 읽어_주는_글에는_화살표가_없다() {
+        assertEquals("모니터가 보이지 않음", CableHelp.spoken(none(false)));
+        assertEquals("연결은 보이지만 모니터가 보이지 않음", CableHelp.spoken(none(true)));
+    }
+
     @Test void 충전만_할_때_홈에는_아무것도_없다() {
         assertNull(CableHelp.bar(Page.HOME, none(true)));
         for (Page p : Page.values()) if (p != Page.DESKTOP && p != Page.MOONLIGHT) assertNull(CableHelp.bar(p, none(true)), p.name());

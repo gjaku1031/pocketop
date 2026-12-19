@@ -64,11 +64,18 @@ final class CableHelp {
         return p == PhoneScreenTiles.Page.DESKTOP || p == PhoneScreenTiles.Page.MOONLIGHT || p == PhoneScreenTiles.Page.SETTINGS;
     }
 
-    /** 페이지 맨 위에 둘 줄의 글. 없으면 null. 설정에서는 모니터 묶음의 줄이 대신한다 ({@link SettingsPage}) */
+    /** 머리줄 안에 둘 주황 글 (따로 된 줄이 아니다: 타일 크기가 그대로이게). 없으면 null. 설정에서는 모니터 묶음의 줄이 대신한다 ({@link SettingsPage}) */
     static String bar(PhoneScreenTiles.Page p, MonitorSummary m) {
         if (!on(p) || p == PhoneScreenTiles.Page.SETTINGS || m.connected()) return null;
-        return Texts.get(m.plugged() ? R.string.cable_help_plugged : R.string.cable_help) + "  ›";
+        return spoken(m) + "  ›";
     }
+
+    /**
+     * 읽어 주기 글: {@link #bar} 의 글에서 '›' 를 뺀 것 (화면 읽기가 기호 이름을 읽지 않게)
+     * @param m 지금 모니터
+     * @return 꽂힌 것이 보이는지에 맞는 안내 글
+     */
+    static String spoken(MonitorSummary m) { return Texts.get(m.plugged() ? R.string.cable_help_plugged : R.string.cable_help); }
 
     /** 모니터 상태 창에서 안내로 가는 단추의 글. 모니터가 있는 문제(깨어나는 중, 띄우지 못함)면 null */
     static String link(MonitorSummary m) { return m.connected() ? null : Texts.get(R.string.cable_help) + "  ›"; }
