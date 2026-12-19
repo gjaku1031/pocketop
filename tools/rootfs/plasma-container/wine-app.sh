@@ -42,7 +42,7 @@ echo "알림: 처음 부름(폴더 만들기) $(( $(ms) - t0 ))ms"
 eq "처음 부르면 ~/.wine 을 맞춘다" yes "$([ -s "$P/.pocketop-wine" ] && [ -e "$P/system.reg" ] && echo yes)"
 eq "Wayland 로 그린다" 1 "$(grep -c '"Graphics"="wayland"' "$P/user.reg")"
 eq "파일 연결은 만들지 않는다" 1 "$(grep -A2 -F '[Software\\Wine\\FileOpenAssociations]' "$P/user.reg" | grep -c '"Enable"="N"')"
-eq "바탕화면은 폴더 안" no "$([ -L "$P/drive_c/users/root/Desktop" ] && echo yes || echo no)"
+eq "바탕화면은 폴더 안" no "$(if [ -L "$P/drive_c/users/root/Desktop" ]; then echo yes; else echo no; fi)"
 t0=$(ms); wine cmd /c ver < /dev/null > /dev/null 2>&1
 echo "알림: 둘째 부름(맞춘 폴더, 따뜻함) $(( $(ms) - t0 ))ms"
 until_ 30 noserver
@@ -103,5 +103,5 @@ eq "번역 캐시가 남는다 (폴더 안의 AppData/Local/fex-emu/DiskCache)" 
 echo "알림: 캐시 $(du -sh "$cache" 2>/dev/null | cut -f1), 파일 $(find "$cache" -type f | wc -l)개"
 touch "$cache/pocketop-mark" /usr/lib/wine/aarch64-windows/libarm64ecfex.dll
 wine Z:\\tmp\\x64.exe < /dev/null > /dev/null 2>&1
-eq "FEX 의 판이 바뀌면 캐시를 비운다" no "$([ -e "$cache/pocketop-mark" ] && echo yes || echo no)"
+eq "FEX 의 판이 바뀌면 캐시를 비운다" no "$(if [ -e "$cache/pocketop-mark" ]; then echo yes; else echo no; fi)"
 echo "끝까지 돌았음"
