@@ -1,0 +1,39 @@
+Pocketop: 상류에 없는 Pocketop 의 고침 (dns-fix). 새 훅의 이름 찾기(DroidDeck#4013)를 앱의 소켓이 흔들려도 버티게 한다.
+- net.c: 앱의 소켓이 없거나 답하지 않으면(DNS_RETRY) rootfs 의 /etc/hosts 와 localhost 는 망 없이 답한다. 코드와 까닭은
+  tools/hook-build/pocketop/names.c 에 있고 build-hook.sh 가 hook/pocketop/names.c 로 넣는다. 이 패치는 넣는 줄과 부르는 줄만 단다.
+- guest_dns.h (GPL-3.0): 답을 기다리는 기한 2초 → 5초. 앱 쪽은 android/app/.../guest/GuestNameServer.java.
+시험은 test/names-test.sh.
+
+diff --git a/tools/linuxfs/preload/guest_dns.h b/tools/linuxfs/preload/guest_dns.h
+--- a/tools/linuxfs/preload/guest_dns.h
++++ b/tools/linuxfs/preload/guest_dns.h
+@@ -49,7 +49,9 @@
+     if (len < 0 || len >= (int)sizeof(addr.sun_path)) return DNS_RETRY;
+     int fd = socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0);
+     if (fd < 0) return DNS_RETRY;
+-    struct timeval timeout = {.tv_sec = 2};
++    // Pocketop: 2초 → 5초. 앱이 안드로이드에 묻는 첫 물음은 느린 망에서 2초를 넘는다 (glibc 의 DNS 기한도 5초).
++    // 앱은 받은 때부터 4.5초 안에 답하거나 "잠깐 실패" 를 보낸다 (GuestNameServer.ANSWER_WITHIN_MS)
++    struct timeval timeout = {.tv_sec = 5};
+     setsockopt(fd, SOL_SOCKET, SO_SNDTIMEO, &timeout, sizeof(timeout));
+     setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &timeout, sizeof(timeout));
+     int result = DNS_RETRY;
+diff --git a/tools/nativeguest/hook/net.c b/tools/nativeguest/hook/net.c
+--- a/tools/nativeguest/hook/net.c
++++ b/tools/nativeguest/hook/net.c
+@@ -312,11 +312,14 @@
+ // use the guest path wrappers. Ask the same local Android bridge as PRoot, in one request
+ // for both address families, with the actual socket path inside the selected rootfs.
+ #include "../../linuxfs/preload/guest_dns.h"
++#include "pocketop/names.c" // Pocketop: 소켓이 없을 때 hosts 와 localhost 는 망 없이, 파일은 tools/hook-build/pocketop/names.c
+ 
+ static int dns_lookup(const char *name, struct guest_dns_address *out, int *count) {
+     // The actual socket path is already translated, so bypass the native connect hook.
+     int (*real_connect)(int, const struct sockaddr *, socklen_t) = dlsym(RTLD_NEXT, "connect");
+-    return dd_guest_dns_lookup(g_ddnatv_root, name, out, count, real_connect);
++    int status = dd_guest_dns_lookup(g_ddnatv_root, name, out, count, real_connect);
++    // Pocketop: 앱의 소켓이 없거나 답하지 않으면 망 없이 답할 수 있는 이름만 (pocketop/names.c)
++    return status == DNS_RETRY ? pocketop_names_offline(name, out, count) : status;
+ }
+ 
+ // glibc reads /etc/services with an open() of its own, which the path hooks never see, so a service

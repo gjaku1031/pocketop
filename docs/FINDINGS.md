@@ -299,7 +299,7 @@
 - seccomp 이 `rseq`·`set_robust_list`·`clone3` 을 막는다 → glibc 를 패치한다 ([ADR-0004](adr/0004-glibc-patch-on-apt.md)).
 - SELinux 가 앱 pty 의 `TCGETS2` ioctl 을 막는다 → glibc 2.42 이상에서 `isatty` 가 실패해 bash 가 빈 화면이 된다. 옛 번호(`TCGETS`)로 패치한다.
 - `/sys/bus/pci/devices` 를 못 읽는다 → libpci 가 끝나 Chrome 의 GPU 프로세스가 죽는다. 빈 폴더를 묶어 준다.
-- 이름 찾기: 12-20 부터 게스트 훅은 `getaddrinfo`·`gethostbyname` 을 DNS 서버에 직접 묻지 않고 rootfs 의 `run/nscd/socket` 으로 앱에 묻는다 (DroidDeck#4013). 앱은 안드로이드의 해석기로 답한다 (`guest/GuestNames`): 비공개 DNS·VPN(Tailscale 이름)을 따른다. 소켓이 없으면 모든 이름이 `EAI_AGAIN` 이다. `resolv.conf` 의 서버는 그것을 직접 읽는 프로그램(`dig` 등)만 쓴다.
+- 이름 찾기: 12-20 부터 게스트 훅은 `getaddrinfo`·`gethostbyname` 을 DNS 서버에 직접 묻지 않고 rootfs 의 `run/nscd/socket` 으로 앱에 묻는다 (DroidDeck#4013). 앱은 안드로이드의 해석기로 답한다 (`guest/GuestNames`): 비공개 DNS·VPN(Tailscale 이름)을 따른다. 소켓이 없으면 rootfs 의 `/etc/hosts` 와 `localhost` 만 답하고 나머지는 `EAI_AGAIN` 이다 (`tools/hook-build/pocketop/names.c`). 훅은 답을 5초 기다리고 앱은 4.5초 안에 답한다: 기한이 지난 물음은 안드로이드에 묻지 않고, 같은 이름은 한 번만 묻는다. 소켓 파일이 지워지거나 rootfs 를 바꿔 넣으면 앱이 1초 안에 알아채 다시 연다. `resolv.conf` 의 서버는 그것을 직접 읽는 프로그램(`dig` 등)만 쓴다.
 
 <a id="f-09"></a>
 ### F-09. dpkg 가 `Bad system call` 로 죽는다
