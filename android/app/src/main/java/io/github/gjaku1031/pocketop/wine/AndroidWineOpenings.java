@@ -32,6 +32,7 @@ public final class AndroidWineOpenings {
     /** 게스트의 폴더 이름 (/run/pocketop 아래) */
     static final String FOLDER = "wine-opening";
 
+    @android.annotation.SuppressLint("StaticFieldLeak")   // 쥐고 있는 것은 앱 Context 다 (of 가 getApplicationContext 로 바꿔 넣는다)
     private static AndroidWineOpenings instance;
 
     private final Context app;
