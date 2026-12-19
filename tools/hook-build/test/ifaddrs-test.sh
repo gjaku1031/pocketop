@@ -79,14 +79,15 @@ ether=$(keep "$(grep '^addr' <<< "$want")" "$(guest none hw)" 2 | while read -r 
   f=$((${rest##*flags=})); ((f & 0x8)) || ! ((f & 0x2)) || ((f & 0x10)) || echo "$name"; done)
 first=$(guest android mac); again=$(guest android mac)
 same "지어낸 MAC 은 다시 물어도 같다" "$first" "$again"
-grep -q '^mac lo 772 00:00:00:00:00:00$' <<< "$first" && rc=0 || rc=1
+rc=1; if grep -q '^mac lo 772 00:00:00:00:00:00$' <<< "$first"; then rc=0; fi
 verdict "루프백의 주소는 0" "$rc" "$first"
 if [ -z "$ether" ]; then
   echo "알림: 이 기계에는 브로드캐스트 장치가 없다 (CI 의 가상 머신은 lo 뿐). 지어낸 MAC 은 아래의 계산만 본다"
 else
   for name in $ether; do
     m=$(awk -v n="$name" '$2 == n { print $4 }' <<< "$first"); real=$(cat "/sys/class/net/$name/address" 2>/dev/null || true)
-    b=$((16#${m:0:2})); [ -n "$m" ] && [ "$m" != 00:00:00:00:00:00 ] && [ $((b & 3)) = 2 ] && [ "$m" != "$real" ] && rc=0 || rc=1
+    rc=1; m=${m:-00:00:00:00:00:00}; b=$((16#${m:0:2}))
+    if [ -n "$m" ] && [ "$m" != 00:00:00:00:00:00 ] && [ $((b & 3)) = 2 ] && [ "$m" != "$real" ]; then rc=0; fi
     verdict "$name: 지어낸 로컬 관리 주소 ($m), 진짜 주소가 아니다" "$rc" "$first"
   done
   rm "$root/etc/machine-id"

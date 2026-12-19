@@ -14,6 +14,7 @@ if ! unshare --user --map-root-user true 2> /dev/null; then
   exec docker run --rm -v "$repo:/repo:ro" ubuntu:26.04 bash -c '
     export DEBIAN_FRONTEND=noninteractive
     { apt-get update && apt-get install -y --no-install-recommends python3; } > /tmp/setup.log 2>&1 || { tail -20 /tmp/setup.log; exit 1; }
+    cp /repo/guest/rootfs/etc/apt/apt.conf.d/50pocketop /etc/apt/apt.conf.d/
     exec "$@"' _ "${run[@]}"
 fi
 # 우분투 base 의 고정값은 tools/guest-bin/cross-setup.sh 와 같다
@@ -46,4 +47,7 @@ touch "$env/ok"
 flock -u 9
 work=$(mktemp -d "${TMPDIR:-/tmp}/pocketop-wine-test.XXXXXX"); trap 'rm -rf "$work"' EXIT
 cp -a "$env/root" "$work/root"
+# 게스트와 같은 apt 기본값 (폰은 앱이 이것을 둔다): 받기·풀기를 _apt 사용자로 넘기지 않는다. 네임스페이스에 uid 가 하나뿐이라
+# 넘기면 apt 가 setgroups·seteuid 에서 100 으로 끝난다 (CI 의 빌드 기계, 12-20). 시험 쪽 환경만 맞추는 것이고 스크립트는 그대로다
+cp "$repo/guest/rootfs/etc/apt/apt.conf.d/50pocketop" "$work/root/etc/apt/apt.conf.d/"
 "$here/../guest-bin/cross-run.sh" "$work/root" "$repo" "${run[@]}"
