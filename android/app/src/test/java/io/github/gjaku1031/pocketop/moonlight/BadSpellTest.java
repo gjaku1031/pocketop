@@ -138,6 +138,18 @@ class BadSpellTest {
     }
 
     @Test
+    void 출력이_멈춰_키프레임을_요청했으면_디코더다() {
+        // 멈춘 동안 프레임은 디코더에 들어가 화면으로 나가지 않았을 뿐이라, 프레임 흐름의 수만으로는 디코더 탓이 보이지 않을 수 있다
+        BadSpell.Ten t = ten(60, 600);
+        t.stallRequests = 1;
+        Map<BadSpell.Cause, String> c = BadSpell.causes(t);
+        assertEquals(only(BadSpell.Cause.DECODER), c.keySet());
+        assertEquals(true, c.get(BadSpell.Cause.DECODER).endsWith("출력이 멈춰 키프레임 요청 1번"));
+        t.stallRequests = 0;
+        assertEquals(Set.of(), of(t));
+    }
+
+    @Test
     void 프레임_기록은_나빠질_때마다_한_번만_남긴다() {
         BadSpell.Watch w = new BadSpell.Watch();
         Map<BadSpell.Cause, String> pc = Map.of(BadSpell.Cause.PC, ""), net = Map.of(BadSpell.Cause.NET, "");
