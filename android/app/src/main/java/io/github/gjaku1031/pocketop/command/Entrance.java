@@ -13,7 +13,5 @@ public enum Entrance {
      * 개발 컴퓨터의 adb 디버그 인텐트 {@code am start -n …/.PocketopDebug --es pocketop "<명령>"}. debug 빌드도 개발자 옵션을 켜야 한다 (사용자 12-20).
      * 그 입구(activity-alias)는 shell 만 가진 DUMP 권한을 걸어 폰의 다른 앱은 보내지 못한다 ({@code DebugCommands.door}).
      */
-    ADB,
-    /** 게스트의 MCP 서버 (걷어낼 때까지 나란히 둔다) */
-    MCP
+    ADB
 }

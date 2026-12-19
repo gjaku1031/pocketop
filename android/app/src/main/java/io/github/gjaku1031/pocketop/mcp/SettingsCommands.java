@@ -50,7 +50,6 @@ public final class SettingsCommands {
     public static void add(Commands cs, Port port) {
         cs.add(Command.of("settings_list", Texts.get(R.string.set_list_title)).grade(Grade.ALWAYS)
                 .desc(Texts.get(R.string.set_list_desc))
-                .readOnly()
                 .body(call -> {
                     StringBuilder sb = new StringBuilder();
                     for (String k : keys()) sb.append(line(port, k)).append('\n');
@@ -59,7 +58,6 @@ public final class SettingsCommands {
         cs.add(Command.of("settings_get", Texts.get(R.string.set_get_title)).grade(Grade.ALWAYS)
                 .desc(Texts.get(R.string.set_get_desc))
                 .str("key", Texts.get(R.string.set_get_key))
-                .readOnly()
                 .body(call -> {
                     return Reply.ok(line(port, known(call.str("key"))));
                 }));

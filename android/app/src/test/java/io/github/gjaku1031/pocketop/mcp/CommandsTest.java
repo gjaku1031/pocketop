@@ -102,10 +102,7 @@ class CommandsTest {
         assertFalse(r.text.contains("/secret/path") || r.text.contains("Exception"), r.text);
     }
 
-    @Test void 명령의_입력_스키마() throws Exception {
-        JSONObject s = cs.find("machine_add").inputSchema();
-        assertEquals("[\"name\"]", s.getJSONArray("required").toString());
-        assertEquals("integer", s.getJSONObject("properties").getJSONObject("port").getString("type"));
+    @Test void 명령의_쓰는_법() {
         assertEquals("machine add <name> [host] [port]", cs.find("machine_add").usage());
     }
 

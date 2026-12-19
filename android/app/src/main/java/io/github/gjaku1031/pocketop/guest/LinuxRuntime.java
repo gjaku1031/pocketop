@@ -104,7 +104,7 @@ public final class LinuxRuntime {
         }
     }
 
-    /** 게스트를 쓸 수 있고 준비({@link #prepare}: 계정·게스트 파일·pocketop-open·pocketop-mcp)가 됐는지. 안 됐으면 지금 준비한다 */
+    /** 게스트를 쓸 수 있고 준비({@link #prepare}: 계정·게스트 파일·pocketop-open·pocketop)가 됐는지. 안 됐으면 지금 준비한다 */
     public static synchronized boolean prepared() {
         prepare();
         return prepared;

@@ -42,7 +42,6 @@ public final class MoonlightCommands {
         Consumer<Command> cs = all::add;
         cs.accept(Command.of("moonlight_status", Texts.get(R.string.moon_cmd_status_title)).grade(Grade.ALWAYS).cli("stream status")
                 .desc(Texts.get(R.string.moon_cmd_status_desc))
-                .readOnly()
                 .body(call -> {
                     StringBuilder sb = new StringBuilder();
                     for (Map.Entry<String, String[]> e : port.settings().entrySet()) {
@@ -103,7 +102,6 @@ public final class MoonlightCommands {
                     call.progress(say);
                     try {
                         while (port.pairing()) {
-                            if (call.cancelled()) { port.command("disconnect"); return Reply.fail(Texts.get(R.string.moon_cmd_pair_stopped)); }
                             Thread.sleep(500);
                         }
                     } finally { port.pairingOver(); }

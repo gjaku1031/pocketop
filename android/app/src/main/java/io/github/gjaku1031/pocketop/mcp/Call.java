@@ -9,31 +9,24 @@ import org.json.JSONObject;
 
 /**
  * 명령 한 번의 부름: 인자와, 도는 동안 부른 쪽·사람과 주고받는 길 ({@link Io}).
- * 몸통({@link Command.Body})은 이것만 보고 일한다 — MCP 로 불렸는지 디버그 인텐트로 불렸는지 모른다.
+ * 몸통({@link Command.Body})은 이것만 보고 일한다 — 어느 입구로 불렸는지는 등급의 문({@link io.github.gjaku1031.pocketop.command.Gate})과 허용 창만 본다.
  */
 public final class Call {
-    /** 부른 쪽과 사람에게 닿는 길. MCP 는 {@link McpServer}, 디버그 인텐트는 {@link Commands#phoneIo}, 설정 화면은 {@link ScreenCalls} 가 만든다 */
+    /** 부른 쪽과 사람에게 닿는 길. 게스트 명령·디버그 인텐트는 {@link Commands#phoneIo}, 설정 화면은 {@link ScreenCalls} 가 만든다 */
     public interface Io {
-        /** 진행 한 줄 (MCP Task 의 statusMessage, 디버그 인텐트는 로그) */
+        /** 진행 한 줄 (게스트 명령은 표준 오류, 디버그 인텐트는 로그) */
         void progress(String text);
-        /** 부른 쪽이 그만두라고 했는가 (tasks/cancel·notifications/cancelled) */
-        boolean cancelled();
-        /**
-         * 사람에게 예·아니오를 묻는다: 부른 쪽이 Elicitation 을 할 수 있으면 그 창으로, 못 하거나 취소로 돌아오면 폰 모달의 '허용/거절' 로.
-         * @return 예라고 했을 때만 true (아니오·시간 넘김은 false)
-         */
-        boolean confirm(String title, String message) throws InterruptedException, java.io.IOException;
-        /** 폰 모달의 '허용/거절' 로만 묻는다 (위험한 명령의 관문: 부른 쪽의 창으로는 받지 않는다) */
+        /** 폰 모달의 '허용/거절' 로 묻는다 (위험한 명령의 관문) */
         boolean approveOnPhone(String title, String message) throws InterruptedException, java.io.IOException;
         /** @return 어느 입구로 들어왔는가. 등급({@link io.github.gjaku1031.pocketop.command.Gate})이 이것으로 갈린다. null 이 아니다 */
         Entrance entrance();
-        /** 설정 화면에서 사람이 손으로 불렀는가 (모달의 글이 'Claude 가' 가 아니다) */
+        /** 설정 화면에서 사람이 손으로 불렀는가 (모달의 글이 '우분투의 프로그램이' 가 아니다) */
         default boolean byHand() { return entrance() == Entrance.SCREEN; }
-        /** 서버의 에이전트가 불렀으면 그 서버의 이름 (#210, 모달의 글이 '서버 … 의 에이전트가'). 아니면 null */
+        /** 서버에서 불렀으면 그 서버의 이름 (모달의 글이 '서버 … 의 에이전트가'). 아니면 null */
         default String server() { return null; }
-        /** 사람이 시스템 파일 창에서 고른 파일의 주소. 없으면 null. 명령의 인자로는 받지 않는다: MCP 가 앱이 열 수 있는 아무 주소나 줄 수 없게 */
+        /** 사람이 시스템 파일 창에서 고른 파일의 주소. 없으면 null. 명령의 인자로는 받지 않는다: 부른 프로그램이 앱이 열 수 있는 아무 주소나 줄 수 없게 */
         default String picked() { return null; }
-        /** 비밀값을 폰 모달로만 받는다 (MCP 를 거치지 않는다). 받지 못하면 null. 다 쓰면 지운다 */
+        /** 비밀값을 폰 모달로만 받는다 (부른 프로그램을 거치지 않는다). 받지 못하면 null. 다 쓰면 지운다 */
         char[] secret(String title, String hint) throws InterruptedException, java.io.IOException;
     }
 
@@ -69,8 +62,6 @@ public final class Call {
     }
 
     public void progress(String text) { io.progress(text); }
-    public boolean cancelled() { return io.cancelled(); }
-    public boolean confirm(String title, String message) throws InterruptedException, java.io.IOException { return io.confirm(title, message); }
     public char[] secret(String title, String hint) throws InterruptedException, java.io.IOException { return io.secret(title, hint); }
     public boolean byHand() { return io.byHand(); }
     /** @return 이 부름이 들어온 입구 */

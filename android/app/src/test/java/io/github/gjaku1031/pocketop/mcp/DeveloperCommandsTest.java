@@ -20,8 +20,6 @@ class DeveloperCommandsTest {
     private final Call.Io io = new Call.Io() {
         @Override public Entrance entrance() { return Entrance.SCREEN; }
         @Override public void progress(String text) { }
-        @Override public boolean cancelled() { return false; }
-        @Override public boolean confirm(String title, String message) { return approveOnPhone(title, message); }
         @Override public boolean approveOnPhone(String title, String message) { asked.add(message); return allow; }
         @Override public char[] secret(String title, String hint) { return null; }
     };
@@ -35,11 +33,11 @@ class DeveloperCommandsTest {
 
     private Reply run(String name) { return cs.run(new Call(cs.find(name), new JSONObject(), io)); }
 
-    @Test void 켜기는_서버의_에이전트_경고를_보이고_폰의_허용을_받는다() {
+    @Test void 켜기는_경고를_보이고_폰의_허용을_받는다() {
         assertTrue(run("developer_on").error);
         assertFalse(developer);
         assertEquals(1, asked.size());
-        assertTrue(asked.get(0).contains(Texts.get(R.string.server_agents_warn)), asked.get(0));
+        assertTrue(asked.get(0).contains(Texts.get(R.string.developer_on_warn)), asked.get(0));
         allow = true;
         assertFalse(run("developer_on").error);
         assertTrue(developer);

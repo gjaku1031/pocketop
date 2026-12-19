@@ -29,7 +29,6 @@ public final class Help {
         cs.add(Command.of("help", Texts.get(R.string.help_title)).grade(Grade.ALWAYS)
                 .desc(Texts.get(R.string.help_desc))
                 .optStr("topic", Texts.get(R.string.help_arg_topic))
-                .readOnly()
                 .body(call -> {
                     String topic = call.str("topic");
                     String out = topic.isEmpty() ? all(cs, cs.gate().developerOn(call.entrance())) : topic(cs, topic);
@@ -37,7 +36,7 @@ public final class Help {
                 }));
     }
 
-    /** @return 명령줄에 보이는 명령들 (선언 차례). MCP 에만 남은 것과 화면에서만 되는 것은 뺀다 */
+    /** @return 명령줄에 보이는 명령들 (선언 차례). 화면에서만 되는 것은 뺀다 */
     static List<Command> listed(Commands cs) {
         List<Command> out = new ArrayList<>();
         for (Command c : cs.all()) if (c.grade() != null && c.grade().onCommandLine()) out.add(c);
@@ -45,7 +44,7 @@ public final class Help {
     }
 
     /**
-     * 전체 목록: 쓰는 법, 개발자 옵션 상태, 등급마다 명령, 명령 없음, 끝 코드.
+     * 전체 목록: 쓰는 법, 개발자 옵션 상태, 등급마다 명령, 명령 없음, 끝 코드, 읽는 법.
      * @param developer 지금 개발자 옵션이 켜진 것으로 보는가 (그 입구에서)
      * @return 여러 줄 글 (앱의 언어)
      */
@@ -66,6 +65,9 @@ public final class Help {
         for (NotCommands.Item i : NotCommands.ALL) sb.append("  ").append(i.what()).append(" — ").append(i.where()).append('\n');
         sb.append('\n').append(Texts.get(R.string.help_exits)).append('\n');
         for (Exit e : Exit.values()) sb.append("  ").append(e.code).append("  ").append(e.label()).append('\n');
+        // 에이전트가 이 글만 읽고 쓸 수 있게: 인자 보기, --json 의 꼴, 등급·표시의 뜻 (ADR-0070, 특정 에이전트의 설정에 아무것도 써넣지 않는다)
+        sb.append('\n').append(Texts.get(R.string.help_notes_title)).append('\n');
+        for (String line : Texts.get(R.string.help_notes).split("\n")) sb.append("  ").append(line).append('\n');
         return sb.toString().trim();
     }
 

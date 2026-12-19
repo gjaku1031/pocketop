@@ -106,7 +106,7 @@ selftest() (
   one() { classify <<< "$1" 2> /dev/null | tr '\n' ' '; }
   want "$(one 'README.md')" 'full=false native=false ' '문서만'
   want "$(one $'android/app/src/main/java/io/example/A.java\nandroid/app/src/main/res/values/strings.xml\nandroid/app/src/test/java/io/example/ATest.java\nandroid/moonlight/src/main/java/B.java')" 'full=false native=false ' 'Java·리소스·시험'
-  want "$(one $'guest/assets/linux/pocketop-open\nguest/rootfs/etc/profile.d/x.sh\nandroid/app/src/main/assets/mcp/instructions.md')" 'full=false native=false ' 'assets 의 내용'
+  want "$(one $'guest/assets/linux/pocketop-open\nguest/rootfs/etc/profile.d/x.sh\nandroid/app/src/main/assets/graphics_driver/turnip25.1.0/meta.json')" 'full=false native=false ' 'assets 의 내용'
   want "$(one $'tools/hook-build/patches/a.patch\ntools/guest-bin/build.sh\nguest/libpocketopgpu/drm.c')" 'full=false native=false ' '훅 (느린 층이 본다)'
   want "$(one $'guest/assets/linux/pocketop-kwin.sh\ntools/rootfs/plasma-container/Dockerfile')" 'full=false native=false ' 'KWin (느린 층이 본다)'
   want "$(one 'android/app/src/main/cpp/pocketoppace/clock.c')" 'full=false native=true ' '네이티브'

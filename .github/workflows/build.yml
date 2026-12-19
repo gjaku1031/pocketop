@@ -236,11 +236,6 @@ jobs:
       - name: DD-Turnip 고정값 검사 (받는 zip 의 해시·안 경로)
         run: python3 tools/ci/turnip-pin-check.py --selftest && python3 tools/ci/turnip-pin-check.py
 
-      # 서버의 에이전트와 우분투의 Claude Code 를 MCP 에 잇기(#210, ADR-0066): 가짜 ssh 와 앱 소켓 흉내로 ~/.ssh/config 의 서버마다 통로,
-      # 서버와 우분투의 ~/.claude.json 에 넣고 빼기, 통로 밖 프로그램 거절, run 하나와 off. 1초
-      - name: 게스트 MCP 잇기 시험
-        run: python3 tools/rootfs/mcp-link-test.py
-
       # 클립보드 다리(#87): 가짜 합성기 둘(wlr·ext data-control)에 진짜 다리를 붙여 처음 맞추기·양쪽 옮기기·고리 막기·상한, 죽었을 때 되살리기(F-170). 40초
       - name: 게스트 클립보드 다리 시험
         run: python3 tools/dev/clip-bridge-test.py

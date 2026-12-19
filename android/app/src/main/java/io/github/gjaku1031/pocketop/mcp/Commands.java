@@ -22,13 +22,12 @@ import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.Consumer;
 
 /**
- * 명령 코어 (#301·#302, ADR-0027): Pocketop 의 설정·관리 명령을 한 곳에 모은다. 입구는 넷이고 같은 명령을 돈다 — 설정 화면({@link ScreenCalls}),
- * 게스트 명령 {@code pocketop}({@code command.CommandSocket}), 디버그 인텐트 {@code pocketop "<명령> <인자…>"}(개발 컴퓨터의 adb),
- * MCP 도구({@link McpServer}, 걷어낼 때까지).
+ * 명령 코어 (#301·#302, ADR-0070): Pocketop 의 설정·관리 명령을 한 곳에 모은다. 입구는 셋이고 같은 명령을 돈다 — 설정 화면({@link ScreenCalls}),
+ * 게스트 명령 {@code pocketop}({@code command.CommandSocket}), 디버그 인텐트 {@code pocketop "<명령> <인자…>"}(개발 컴퓨터의 adb).
  * 부를 때마다 먼저 등급의 문({@link Gate})이 입구와 개발자 옵션을 보고, 위험한 명령({@link Command#isDangerous})은 어느 입구든 폰 모달의 '허용' 뒤에만 돈다.
  */
 public final class Commands {
-    static final String TAG = "PocketopMcp";
+    static final String TAG = "PocketopCommand";
 
     private Map<String, Command> byName = new LinkedHashMap<>();
     private final Consumer<Commands> fill;
@@ -189,8 +188,6 @@ public final class Commands {
 
     static String approvalText(Command c, JSONObject args, boolean byHand) { return approvalText(c, args, byHand ? Entrance.SCREEN : Entrance.GUEST, null); }
 
-    static String approvalText(Command c, JSONObject args, boolean byHand, String server) { return approvalText(c, args, byHand ? Entrance.SCREEN : Entrance.MCP, server); }
-
     /** 폰 모달에 보일 글: 무엇을 어떤 값으로 하려는지 (인자는 비밀이 아니다 — 비밀값은 인자로 받지 않는다). 인자마다 따로 된 줄에 {@code 이름 = "값"} */
     static String approvalText(Command c, JSONObject args, Entrance from, String server) {
         StringBuilder sb = new StringBuilder(head(c, from, server));
@@ -348,8 +345,8 @@ public final class Commands {
     public static Call.Io phoneIo(Phone phone, Consumer<String> progress) { return phoneIo(phone, Entrance.ADB, progress); }
 
     /**
-     * MCP 를 거치지 않는 부름(게스트 명령·디버그 인텐트)의 길: 사람에게 묻는 것은 모두 폰 모달로, 진행은 progress 로.
-     * 그만두라는 신호는 없다 (끝까지 돈다)
+     * 화면 밖의 부름(게스트 명령·디버그 인텐트)의 길: 사람에게 묻는 것은 모두 폰 모달로, 진행은 progress 로.
+     * 그만두라는 신호는 없다 (부른 쪽이 끊겨도 끝까지 돈다)
      * @param phone    폰 모달로 묻는 길
      * @param from     입구 ({@link Entrance#GUEST}·{@link Entrance#ADB})
      * @param progress 진행 한 줄. 명령이 도는 스레드에서 불린다
@@ -359,8 +356,6 @@ public final class Commands {
         return new Call.Io() {
             @Override public Entrance entrance() { return from; }
             @Override public void progress(String text) { progress.accept(text); }
-            @Override public boolean cancelled() { return false; }
-            @Override public boolean confirm(String title, String message) throws InterruptedException, java.io.IOException { return approveOnPhone(title, message); }
             @Override public boolean approveOnPhone(String title, String message) throws InterruptedException, java.io.IOException {
                 Object waiting = McpStatus.beginWait(Texts.get(R.string.ask_wait_allow, title));
                 try { return phone.approve(title, message); }

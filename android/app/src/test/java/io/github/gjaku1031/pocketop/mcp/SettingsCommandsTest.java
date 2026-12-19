@@ -112,7 +112,7 @@ class SettingsCommandsTest {
     }
 
     @Test void 글꼴_파일이_없으면_file_을_고를_수_없다() {
-        assertTrue(run("settings set termFont file").text.contains("font_import"));
+        assertTrue(run("settings set termFont file").text.contains("pocketop font import"));
         font = true;
         assertFalse(run("settings set termFont file").error);
     }

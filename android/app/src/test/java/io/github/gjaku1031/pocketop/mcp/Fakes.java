@@ -1,15 +1,9 @@
 package io.github.gjaku1031.pocketop.mcp;
 
-import org.json.JSONException;
-import org.json.JSONObject;
-
 import java.util.ArrayList;
 import java.util.List;
-import java.util.concurrent.BlockingQueue;
-import java.util.concurrent.LinkedBlockingQueue;
-import java.util.concurrent.TimeUnit;
 
-/** MCP 시험의 가짜들: 폰 알림, 보낸 줄을 받는 통 */
+/** 명령 시험의 가짜들: 우분투 사실, 폰 알림 */
 final class Fakes {
     private Fakes() { }
 
@@ -34,25 +28,6 @@ final class Fakes {
             Runnable r = whileAsking;
             if (r != null) { whileAsking = null; r.run(); }
             return secret;
-        }
-    }
-
-    /** 서버가 보낸 JSON 줄들 */
-    static final class Wire implements McpServer.Sink {
-        final BlockingQueue<JSONObject> sent = new LinkedBlockingQueue<>();
-
-        @Override public void send(String json) {
-            try { sent.add(new JSONObject(json)); } catch (JSONException e) { throw new AssertionError(json, e); }
-        }
-
-        /** 그 id 의 답 (그 사이의 알림은 notes 에 모은다) */
-        JSONObject answer(Object id, List<JSONObject> notes) throws InterruptedException {
-            for (;;) {
-                JSONObject m = sent.poll(10, TimeUnit.SECONDS);
-                if (m == null) throw new AssertionError("답이 오지 않음: " + id);
-                if (String.valueOf(id).equals(String.valueOf(m.opt("id")))) return m;
-                if (notes != null) notes.add(m);
-            }
         }
     }
 }

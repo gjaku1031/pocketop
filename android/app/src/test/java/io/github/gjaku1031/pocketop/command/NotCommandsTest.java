@@ -16,7 +16,7 @@ import org.junit.jupiter.api.Test;
 
 /** "명령 없음" 넷은 어떤 입구로도, 설정 키로 돌아서도 되지 않는다 (ADR-0070) */
 class NotCommandsTest {
-    static final Entrance[] OUTSIDE = {Entrance.GUEST, Entrance.ADB, Entrance.MCP};
+    static final Entrance[] OUTSIDE = {Entrance.GUEST, Entrance.ADB};
     final TestCatalog t = new TestCatalog();
 
     NotCommandsTest() {
@@ -34,7 +34,7 @@ class NotCommandsTest {
             Exchange.Result r = t.run(e, "developer", "on");
             assertEquals(Exit.NOT_A_COMMAND, r.reply().exit, e.name());
             assertTrue(r.reply().text.contains("설정 > 업데이트와 정보 > 개발자 옵션"), r.reply().text);
-            assertEquals(Exit.NOT_A_COMMAND, direct("developer_on", e, new JSONObject()).exit, "MCP 이름으로 바로 불러도: " + e);
+            assertEquals(Exit.NOT_A_COMMAND, direct("developer_on", e, new JSONObject()).exit, "선언 이름으로 바로 불러도: " + e);
         }
         assertTrue(t.devSwitch.isEmpty(), t.devSwitch.toString());
         assertTrue(t.phone.asked.isEmpty(), "폰에 묻지도 않는다");
