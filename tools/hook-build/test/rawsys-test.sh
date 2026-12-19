@@ -5,7 +5,11 @@
 #   - Bun 실행 파일 꼴(PIE 아님, Bun 노트): 덫 방식 때 받던 openat·newfstatat·faccessat·faccessat2·openat2 가 전처럼 되고,
 #     fstat·statx·mkdirat·unlinkat·renameat2·readlinkat 와 분기를 건너온 lstat 자리도 rootfs 경로로 간다 (스레드 포함)
 #   - 다른 런타임 꼴(PIE, 노트 없음: rustix 의 Rust, Zig): 같은 호출이 같이 된다
-#   - dlopen 으로 올린 라이브러리(네이티브 모듈)의 직접 호출도 된다
+#   - dlopen 으로 올린 라이브러리(네이티브 모듈)의 직접 호출도 된다. 그 라이브러리가 끌고 온 의존 라이브러리의 것도
+#   - Bun 실행 파일에서는 번호가 레지스터로 오는 svc 도 고치고, 다른 프로그램에서는 그대로 둔다
+#   - 고친 자리가 128 MiB 넘게 떨어져 있으면 스텁 자리를 둘 잡는다 (areas=2)
+#   - Bun 실행 파일에 번호를 못 읽은 svc 가 있으면 게스트의 /var/log/pocketop-rawsys.log 에 한 줄, 여러 번 떠도 한 줄
+#   - 게스트의 /etc/pocketop/rawsys-off 가 있으면 고치지 않는다 (새 훅 없이 끄는 길)
 #   - 직접 부른 getcwd: Bun 은 긴 경로 그대로(Claude 의 지난 대화 폴더), 다른 프로그램은 게스트 경로
 #   - DDNATV_RAW_PATHS=0 이면 고치지 않는다. 찾은 자리는 파일의 확장 속성에 남아 다음에는 훑지 않는다
 #   - 훅은 seccomp 필터를 달지 않는다: Bun 프로세스가 띄운 정적 프로그램이 어느 주소에 있든 돌고 필터를 물려받지 않는다
@@ -19,7 +23,7 @@ here=$(cd "$(dirname "$0")" && pwd)
 
 t=$(mktemp -d); trap 'rm -rf "$t"' EXIT
 root=$t/root; lib=$root/usr/lib/aarch64-linux-gnu
-mkdir -p "$lib" "$root/usr/bin" "$root/rawsys-only" "$root/tmp" "$root/home/ubuntu/sub"
+mkdir -p "$lib" "$root/usr/bin" "$root/rawsys-only" "$root/tmp" "$root/home/ubuntu/sub" "$root/var/log" "$root/etc/pocketop"
 ln -s usr/lib "$root/lib"; ln -s usr/bin "$root/bin"
 cp -L /lib/ld-linux-aarch64.so.1 /lib/aarch64-linux-gnu/libc.so.6 "$lib/"
 cp "$hook" "$root/usr/lib/libddnatv-hook.so"
@@ -29,7 +33,12 @@ umask 022
 
 gcc -O2 -no-pie -DBUN -o "$root/usr/bin/bunlike" "$here/rawsys-test.c" -lpthread
 gcc -O2 -fPIE -pie -o "$root/usr/bin/rustlike" "$here/rawsys-test.c" -lpthread
-gcc -O2 -fPIC -shared -DLIB -o "$root/usr/lib/rawsys-module.node" "$here/rawsys-test.c"
+# 둘째 묶음: .fartext 를 bunlike 의 코드에서 256 MiB 쯤 떨어진 곳에 (b 가 닿는 128 MiB 밖)
+gcc -O2 -no-pie -DBUN -DFAR -DODD -Wl,--section-start=.fartext=0x10400000 -o "$root/usr/bin/bunfar" "$here/rawsys-test.c" -lpthread
+gcc -O2 -fPIC -shared -DLIB -Wl,-soname,rawsys-module.node -o "$root/usr/lib/rawsys-module.node" "$here/rawsys-test.c"
+# 의존으로 끌려오는 라이브러리: rawsys-outer.node 를 dlopen 하면 rawsys-module.node 가 같이 올라온다
+printf 'int rawsys_outer = 1;\n' > "$t/outer.c"
+gcc -O2 -fPIC -shared -o "$root/usr/lib/rawsys-outer.node" "$t/outer.c" -Wl,--no-as-needed "$root/usr/lib/rawsys-module.node" -Wl,-rpath,"$root/usr/lib"
 # 정적 프로그램: bunlike 의 코드와 같은 주소에 링크한 것 (덫 방식 때는 띄우지 못하던 것)
 code=$(readelf -lW "$root/usr/bin/bunlike" | awk '$1 == "LOAD" && /R E/ { print $3; exit }')
 [ -n "$code" ] || { echo "bunlike 의 실행 세그먼트 주소를 못 읽음" >&2; exit 1; }
@@ -64,7 +73,7 @@ expect() {
 # 확장 속성(자리 기록)을 지운다: 시험마다 처음 훑는 길부터. cp 는 user.* 확장 속성을 옮기지 않는다 (가상 머신에는 python3 도 attr 도 없다)
 forget() {
   local f
-  for f in "$root/usr/bin/bunlike" "$root/usr/bin/rustlike" "$root/usr/lib/rawsys-module.node"; do cp "$f" "$f.new" && mv -f "$f.new" "$f"; done
+  for f in "$root/usr/bin/bunlike" "$root/usr/bin/bunfar" "$root/usr/bin/rustlike" "$root/usr/lib/rawsys-module.node"; do cp "$f" "$f.new" && mv -f "$f.new" "$f"; done
 }
 # 이 파일 시스템에 user.* 확장 속성을 적을 수 있나 (없으면 적어 둔 자리 시험을 건너뛴다)
 printf '#include <sys/xattr.h>\nint main(int c, char **v) { return c > 1 && setxattr(v[1], "user.pocketop.probe", "1", 1, 0) == 0 ? 0 : 1; }\n' > "$t/xattr-probe.c"
@@ -73,7 +82,7 @@ gcc -O2 -o "$t/xattr-probe" "$t/xattr-probe.c"
 
 suite() {
   forget
-  rm -rf "$root"/rawsys-only/made-* "$root"/rawsys-only/dir-* "$root/tmp/rawsys.log"
+  rm -rf "$root"/rawsys-only/made-* "$root"/rawsys-only/dir-* "$root/tmp/rawsys.log" "$root/var/log/pocketop-rawsys.log"
   local who prog
   for prog in bunlike rustlike; do
     expect "$prog: 직접 부른 경로 호출이 rootfs 로" 0 "ok" -- /usr/bin/$prog paths
@@ -84,14 +93,18 @@ suite() {
     done
     expect "$prog: DDNATV_RAW_PATHS=0 이면 고치지 않음" 0 "ok" -- DDNATV_RAW_PATHS=0 /usr/bin/$prog raw-off
     expect "$prog: dlopen 한 라이브러리의 직접 호출" 0 "ok" -- /usr/bin/$prog lib /usr/lib/rawsys-module.node
+    expect "$prog: dlopen 이 의존으로 끌고 온 라이브러리의 직접 호출" 0 "ok" -- /usr/bin/$prog lib /usr/lib/rawsys-outer.node
   done
+  touch "$root/etc/pocketop/rawsys-off"
+  expect "bunlike: /etc/pocketop/rawsys-off 가 있으면 고치지 않음" 0 "ok" -- /usr/bin/bunlike raw-off
+  rm -f "$root/etc/pocketop/rawsys-off"
   expect "Bun 의 직접 getcwd 는 긴 경로 그대로" 0 "ok" -- /usr/bin/bunlike getcwd "$root/home/ubuntu/sub"
   expect "다른 프로그램의 직접 getcwd 는 게스트 경로" 0 "ok" -- /usr/bin/rustlike getcwd /home/ubuntu/sub
 
   local log=$root/tmp/rawsys.log # 로그는 훅이 경로를 바꾸지 않고 연다 (호스트 경로)
   forget
   expect "DDNATV_RAW_LOG: 처음은 훑는다" 0 "ok" -- DDNATV_RAW_LOG="$log" /usr/bin/bunlike paths
-  if ! { grep -qs ' patch bunlike sites=[1-9][0-9]* areas=1 cached=0 ok=1$' "$log" && grep -qs ' call nr=56 ret=[0-9]' "$log"; }; then
+  if ! { grep -qs ' patch bunlike sites=[1-9][0-9]* areas=1 cached=0 ok=1 unknown=0$' "$log" && grep -qs ' call nr=56 ret=[0-9]' "$log"; }; then
     echo "FAIL 로그에 고친 자리·걸린 호출 줄이 없음: $(head -c 400 "$log" 2>/dev/null || true)"; fail=1
   fi
   local sites; sites=$(sed -n 's/.* patch bunlike sites=\([0-9]*\) .*/\1/p' "$log" | head -1)
@@ -100,9 +113,21 @@ suite() {
   rm -f "$log"
   if "$t/xattr-probe" "$root/tmp/probe"; then
     expect "DDNATV_RAW_LOG: 다음은 적어 둔 자리로" 0 "ok" -- DDNATV_RAW_LOG="$log" /usr/bin/bunlike paths
-    grep -qs " patch bunlike sites=$sites areas=1 cached=1 ok=1\$" "$log" || { echo "FAIL 적어 둔 자리를 쓰지 않음: $(head -c 300 "$log")"; fail=1; }
+    grep -qs " patch bunlike sites=$sites areas=1 cached=1 ok=1 unknown=0\$" "$log" || { echo "FAIL 적어 둔 자리를 쓰지 않음: $(head -c 300 "$log")"; fail=1; }
   else
     echo "skip 이 파일 시스템은 user.* 확장 속성을 못 적는다: 적어 둔 자리 시험을 건너뜀"
+  fi
+
+  # 128 MiB 넘게 떨어진 자리와 번호를 못 읽은 svc (알림)
+  rm -f "$log"
+  expect "bunfar: 멀리 떨어진 두 묶음" 0 "ok" -- DDNATV_RAW_LOG="$log" /usr/bin/bunfar paths
+  grep -qs ' patch bunfar sites=[1-9][0-9]* areas=2 cached=0 ok=1 unknown=1$' "$log" || { echo "FAIL bunfar 가 스텁 자리 둘로 다 고치지 않음: $(grep patch "$log" | head -c 300)"; fail=1; }
+  expect "bunfar: 두 번째로 뜰 때" 0 "ok" -- /usr/bin/bunfar paths
+  local notice=$root/var/log/pocketop-rawsys.log
+  if [ "$(grep -c ' bunfar size=.*번호를 못 읽은 svc 1,' "$notice" 2>/dev/null)" = 1 ] && ! grep -qs ' bunlike size=' "$notice"; then
+    echo "ok   알림: 번호를 못 읽은 svc 가 있는 Bun 실행 파일만, 한 번"
+  else
+    echo "FAIL 알림 파일: $(head -c 400 "$notice" 2>/dev/null || echo 없음)"; fail=1
   fi
 
   expect "Bun 이 띄운 정적 프로그램: 같은 주소여도 돌고 필터를 물려받지 않음" 0 "static ok filters=$filters" -- /usr/bin/bunlike exec /usr/bin/static-overlap
