@@ -28,4 +28,8 @@ run() { # run <이름> <harness.c> [더할 인자...]
 extract "$src/compositor.c" 'static void log_protocol_error(' "$out/log_protocol_error.inc"
 run protocol_error_log "$tests/protocol_error_log_test.c"
 
+# 화면을 다 덮는 그림이면 스왑체인 지우기를 뺀다 (DroidDeck #4291)
+extract "$src/vk_present.c" 'static int record_bars_clear(' "$out/record_bars_clear.inc"
+run bars_clear "$tests/bars_clear_test.c"
+
 echo "compositor-test: 모두 통과"
