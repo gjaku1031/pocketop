@@ -260,9 +260,9 @@ class Tray:
             if word == b"front":
                 title = bytes.fromhex(more[2].decode()).decode("utf-16-le", "replace") if len(more) > 2 else ""
                 if title:
-                    self.kwin(RAISE, name=self.names.get(int(more[0]), ""), title=title, anyway=time.monotonic() < self.raise_until)
+                    self.kwin(RAISE, name=self.names.get(int(more[0]), "").lower(), title=title, anyway=time.monotonic() < self.raise_until)
             elif word == b"name":
-                self.names[int(more[0])] = bytes.fromhex(more[1].decode()).decode("utf-16-le", "replace").lower()
+                self.names[int(more[0])] = bytes.fromhex(more[1].decode()).decode("utf-16-le", "replace")
             elif word == b"gone":
                 pid = int(more[0])
                 for key in [k for k, i in self.icons.items() if i.pid == pid]:
@@ -306,7 +306,7 @@ class Tray:
     def front(self, pid):
         name = self.names.get(pid)
         if name:
-            self.kwin(FRONT, name=name)
+            self.kwin(FRONT, name=name.lower())
         return False
 
     def kwin(self, script, **values):
