@@ -112,7 +112,7 @@ public final class Help {
         sb.append("> 이 파일은 손으로 고치지 않는다. 명령의 선언(`mcp/*Commands`, `command/*`)을 고치고 `tools/dev/commands-doc.sh` 로 다시 만든다.\n");
         sb.append("> CI 의 단위 시험 `CommandsDocTest` 가 선언에서 그린 글과 이 파일을 견준다.\n\n");
         sb.append("폰 안 우분투의 터미널에서 `pocketop <명령> [인자…]` 로 부른다. 같은 목록을 `pocketop help` 가 앱의 언어로 보이고, `pocketop help <명령>` 이 인자를 설명한다.\n");
-        sb.append("인자는 차례대로 주거나 `--이름 값`·`이름=값` 으로 준다. 마지막 인자는 남은 낱말을 다 받는다. 개발 컴퓨터에서는 adb 로 같은 명령을 부른다: ");
+        sb.append("인자는 차례대로 주거나 `--이름 값`·`이름=값` 으로 준다. 마지막 인자는 남은 낱말을 다 받는다. 개발 컴퓨터의 adb 디버그 인텐트도 같은 명령을 받는다: ");
         sb.append("`adb shell am start -n io.github.gjaku1031.pocketop/.PocketopActivity --es pocketop \"<명령>\"` (답은 logcat 태그 `Pocketop`, [DEBUGGING](DEBUGGING.md)).\n\n");
         sb.append("## 등급\n\n| 등급 | 누가 언제 |\n|---|---|\n");
         sb.append("| ").append(Grade.ALWAYS.label()).append(" | 게스트의 아무 프로그램. 개발자 옵션과 상관없다 |\n");

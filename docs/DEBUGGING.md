@@ -66,7 +66,7 @@ logcat 태그는 대부분 `Pocketop` 으로 시작한다.
 
 ## 앱 디버그 인텐트
 
-앱은 adb 로 명령을 받는다. 런처 화면은 다른 앱도 부를 수 있어서, 안정판과 개발판은 설정의 **개발자 옵션**이 켜져 있을 때만 받고 아니면 `실패: … 개발자 옵션을 켜야 받음` 한 줄을 남긴다. 폰에서 시험하는 debug 종류는 늘 받는다.
+앱은 adb 로 명령을 받는다. 런처 화면은 다른 앱도 부를 수 있어서, 설정의 **개발자 옵션**이 켜져 있을 때만 받고 아니면 `실패: … 개발자 옵션을 켜야 받음` 한 줄을 남긴다. debug 종류도 같다 (PRD 결정 110).
 
 ```bash
 tools/debug/gui.sh gui 'app ubuntu'
@@ -82,10 +82,10 @@ adb logcat -d -s Pocketop | grep -F ' → ' | tail -1
 
 | 키 | 무엇 | 낱말이 있는 곳 |
 |---|---|---|
-| `gui` | 모니터 앱 바꾸기, 누르기, 박자, 설치, 백업, 폰 화면 상태 | `DebugCommands.GUI_WORDS`, 해석은 `DebugWords` |
+| `gui` | 모니터 앱 바꾸기, 누르기, 박자, 폰 화면 상태 | `DebugCommands.GUI_WORDS`, 해석은 `DebugWords` |
 | `guicmd` | 게스트 명령을 `:wayland` 에서 실행 (GPU 와 Wayland 가 되는 환경) | |
 | `moon` | 스트리밍 | `MoonlightStream.debug` |
-| `pocketop` | MCP 와 같은 명령. 목록은 `pocketop "help"` | `mcp.Commands` |
+| `pocketop` | 우분투의 명령줄 `pocketop` 과 같은 명령·같은 등급 ([COMMANDS](COMMANDS.md)). 목록은 `pocketop "help"`. 답 줄 끝의 `(끝 N)` 은 끝 코드 | `command.Exchange` → `mcp.Commands` |
 | `race` | 연결 순간 경주: `status`, `on [Hz] [폴링us]`, `off` | `connectrace/RaceShell` |
 | `web`, `font`, `mouse` | 주소 열기, 폰 터미널 글꼴, 커서 옮기기 | `PocketopDebugWords` |
 
@@ -96,10 +96,10 @@ adb logcat -d -s Pocketop | grep -F ' → ' | tail -1
 | `gui "monitor"` | 모니터에 무엇이 떠 있는지 한 줄 |
 | `gui "monitor help"` | 폰에 케이블 안내 창을 띄운다 (모니터가 없을 때만) |
 | `gui "page home"` | 그 페이지로 가서 그린 타일을 칸 차례로. 홈의 빈칸은 `(빈칸)`, 알림 타일의 강조색과 배지는 `강조·배지 3`, 사람이 아이콘 이미지를 고른 타일은 `이미지` |
-| `gui "guest status"` | 우분투가 어디까지 깔렸는지. `guest reinstall` 은 홈을 두고 다시 깐다. **`reinstall wipe` 는 홈까지 지운다**. `guest free 100` 은 남은 자리가 100 MB 인 척한다 (`guest free off` 나 앱이 다시 뜰 때까지) |
+| `gui "guest base"` | 우분투 바탕(rootfs)의 상태. `guest free 100` 은 남은 자리가 100 MB 인 척한다 (`guest free off` 나 앱이 다시 뜰 때까지). 다시 설치·지우기는 `pocketop "ubuntu replace …"` 로 옮겼다 (폰 허용을 거친다) |
 | `gui "guide"` | 설치 가이드가 어디까지 갔는지 (`step=UBUNTU pending=true …`). `guide open` 은 지금 띄우고, `guide reset` 은 다음에 앱을 열 때 처음부터 뜨게 한다 (우분투가 있으면 그래도 뜨지 않는다). 다른 디버그 명령을 보내면 떠 있던 가이드가 닫히니 그 뒤에 `guide open` 으로 다시 띄운다 |
 | `gui "crash"` | 크래시 자동 보고: 동의, 기다리는 보고, 오늘 만든 보고, 보낸 보고의 수와 보낼 곳. `crash java` 와 `crash native` 는 **앱을 죽인다**. `crash look` 은 한 시간을 기다리지 않고 지금 본다. `crash server http://127.0.0.1:<포트>` 는 로컬 서버로 보내고 `off` 로 되돌린다 (debug 종류만, 컴퓨터의 서버는 `adb reverse tcp:<포트> tcp:<포트>`). 하는 일은 로그 태그 `PocketopReport`. 같은 크래시는 하루에 한 건이다 |
-| `pocketop "settings reset"` | 게스트가 망가져 MCP 가 안 될 때 설정 되돌리기 |
+| `pocketop "settings reset-all"` | 게스트가 망가져 명령줄이 안 될 때 설정 되돌리기 (폰에서 허용). 하나만은 `settings reset <키>` |
 | `moon "stats"`, `moon "monitor"` | 스트리밍 통계, 잰 모니터 주사율 |
 | `gui "capture"` | 키보드·마우스 잡기 상태 |
 | `gui "shellinput status"` | 입력을 셸에서 읽는 길([ADR-0037](adr/0037-input-read-in-shell.md), 기본 끔): 켰는지, 입력 상주에 붙었는지, 상주의 상태(쉼·쥠·지켜봄), 바란 종류, 키보드와 마우스가 지금 가는 곳. `shellinput on` 은 상주를 띄우고 붙고(무선 디버깅이 되어야 한다), `off` 는 내린다. 설정 › 키보드와 마우스의 '다른 앱을 열어도 모니터로' 와 같은 값이다 |
