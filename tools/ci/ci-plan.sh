@@ -11,6 +11,7 @@
 #        tools/ci/ci-plan.sh --selftest                  경로 고르기와 main-run 을 가짜 gh 로 (네트워크 없이, 1초)
 #
 # 경로 목록을 고칠 때: 그 시험이 읽는 파일이 빠지면 그 파일만 고친 PR 에서 시험이 돌지 않는다. 시험 스크립트의 /repo/… 와 import 를 본다.
+# 판단할 수 없으면(바탕을 모름, merge base 없음, 이 스크립트나 build.yml 을 고침) 늘 모두 돌리는 쪽으로 넘어진다.
 set -euo pipefail
 
 # 확장 엔진 시험(ext-engine job, tools/rootfs/ext-engine-test.sh)이 읽는 것: 엔진, 예제·우리 확장, 규격 검사, 컨테이너
@@ -33,10 +34,20 @@ kwin_path() {
   return 1
 }
 
-# 확장 목록 도구의 시험(shellcheck job 의 ext-index-test.py·ext-publish-test.sh)이 읽는 것
+# 확장 목록 도구의 시험(shellcheck job 의 ext-index-test.py·ext-publish-test.sh)이 읽는 것.
+# ext-publish-test.sh 는 ext-index.yml 의 run: 에 ${{ }} 를 끼우지 않았는지(셸 주입)도 본다: 서명 키를 쓰는 워크플로라 빠지면 안 된다
 ext_tools_path() {
   case $1 in
     tools/ci/ext-*|tools/ci/minisign.sh|tools/ci/osi-licenses.txt|extensions/index.json|extensions/schema/*) return 0 ;;
+    .github/workflows/ext-index.yml) return 0 ;;
+  esac
+  return 1
+}
+
+# 무엇을 돌릴지 정하는 것 자신: 고치면 job 정의나 경로 목록이 바뀌었을 수 있어 모두 돌린다
+plan_path() {
+  case $1 in
+    .github/workflows/build.yml|tools/ci/ci-plan.sh) return 0 ;;
   esac
   return 1
 }
@@ -46,6 +57,10 @@ classify() {
   local engine=false kwin=false ext_tools=false f
   while IFS= read -r f; do
     [ -n "$f" ] || continue
+    if plan_path "$f"; then
+      echo "ci-plan.sh: $f 을(를) 고쳐 모두 돌린다" >&2
+      all; return
+    fi
     if engine_path "$f"; then engine=true; fi
     if kwin_path "$f"; then kwin=true; fi
     if ext_tools_path "$f"; then ext_tools=true; fi
@@ -62,8 +77,12 @@ paths() {
     all; return
   fi
   local files
-  # 세 점: 바탕과 끝이 갈라진 뒤 끝 쪽에서 바뀐 것 (PR 이 바꾼 것. main push 는 바탕이 끝의 조상이라 두 점과 같다)
-  files=$(git diff --name-only "$base...$head")
+  # 세 점: 바탕과 끝이 갈라진 뒤 끝 쪽에서 바뀐 것 (PR 이 바꾼 것. main push 는 바탕이 끝의 조상이라 두 점과 같다).
+  # merge base 가 없으면(이력이 다른 force push) git 이 실패한다 → 모두
+  if ! files=$(git diff --name-only "$base...$head"); then
+    echo "ci-plan.sh: $base...$head 의 바뀐 파일을 못 셈 → 모두 돌린다" >&2
+    all; return
+  fi
   echo "ci-plan.sh: 바뀐 파일 $(printf '%s' "$files" | grep -c . || true)개 ($base...$head)" >&2
   printf '%s\n' "$files" | classify
 }
@@ -103,9 +122,12 @@ main_run() {
 selftest() (
   fail() { echo "selftest: $*" >&2; exit 1; }
   want() { [ "$1" = "$2" ] || fail "$3: 바란 것 '$2', 받은 것 '$1'"; }
-  one() { classify <<< "$1" | tr '\n' ' '; }
+  one() { classify <<< "$1" 2> /dev/null | tr '\n' ' '; }
   want "$(one 'README.md')" 'engine=false kwin=false ext_tools=false ' '문서만'
-  want "$(one $'android/app/build.gradle\n.github/workflows/build.yml')" 'engine=false kwin=false ext_tools=false ' '앱과 워크플로'
+  want "$(one $'android/app/build.gradle\nguest/assets/linux/pocketop-open')" 'engine=false kwin=false ext_tools=false ' '앱과 게스트'
+  want "$(one $'android/app/build.gradle\n.github/workflows/build.yml')" 'engine=true kwin=true ext_tools=true ' 'build 워크플로'
+  want "$(one 'tools/ci/ci-plan.sh')" 'engine=true kwin=true ext_tools=true ' '이 스크립트'
+  want "$(one '.github/workflows/ext-index.yml')" 'engine=false kwin=false ext_tools=true ' '목록 워크플로'
   want "$(one 'extensions/wine/install.sh')" 'engine=true kwin=false ext_tools=false ' '확장'
   want "$(one 'guest/rootfs/usr/local/lib/pocketop/ext_engine.py')" 'engine=true kwin=false ext_tools=false ' '엔진'
   want "$(one 'tools/rootfs/ext_wine_test.py')" 'engine=true kwin=false ext_tools=false ' '엔진 시험'
@@ -124,6 +146,8 @@ selftest() (
   want "$(cd "$t/r" && paths "$base" HEAD 2> /dev/null | tr '\n' ' ')" 'engine=true kwin=false ext_tools=false ' 'git diff'
   want "$(cd "$t/r" && paths 0000000000000000000000000000000000000000 HEAD 2> /dev/null | tr '\n' ' ')" 'engine=true kwin=true ext_tools=true ' '새 브랜치'
   want "$(cd "$t/r" && paths 1234567890123456789012345678901234567890 HEAD 2> /dev/null | tr '\n' ' ')" 'engine=true kwin=true ext_tools=true ' '없는 바탕'
+  g checkout -q --orphan other; g rm -rq --cached . ; g commit -q --allow-empty -m 딴; other=$(g rev-parse HEAD)
+  want "$(cd "$t/r" && paths "$other" "$base" 2> /dev/null | tr '\n' ' ')" 'engine=true kwin=true ext_tools=true ' 'merge base 없음'
 
   # main-run: 가짜 gh 가 차례로 답한다 (파일 한 줄 = 한 번의 답, 줄 안의 | 는 줄바꿈)
   export GH_REPO=example/repo CI_PLAN_POLL=0 CI_PLAN_NONE_WAIT=0 CI_PLAN_LIMIT=100

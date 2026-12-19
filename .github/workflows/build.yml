@@ -9,7 +9,7 @@
 #   fork PR 이 self-hosted 에서 남의 코드를 돌리지 않게 (ADR-0022). 공개 전환 전에 할 일은 ADR-0022 "공개 전환 절차".
 # 무엇을 돌리나 (preflight job 이 정한다, tools/ci/ci-plan.sh):
 #   - 확장 엔진(ext-engine)·KWin(kwin-death)·확장 목록 도구 시험은 그것이 읽는 경로를 고친 변경에서만, 초안 PR 에서는 엔진·KWin 을 건너뛴다.
-#     손으로 돌린 실행(workflow_dispatch)은 다 돈다. 경로 목록은 ci-plan.sh 에
+#     손으로 돌린 실행(workflow_dispatch), 이 파일이나 ci-plan.sh 를 고친 변경, 판단할 수 없을 때는 다 돈다. 경로 목록은 ci-plan.sh 에
 #   - 게스트 훅(guest-bin)은 입력(tools/guest-bin·tools/hook-build·guest/libpocketopgpu)이 같으면 캐시한 결과물을 쓰고 빌드·arm64 흉내 시험을 건너뛴다
 #   - 태그: 같은 커밋의 main build 가 끝나기를 GitHub 호스트 runner 에서 기다린다 (그동안 self-hosted 기계를 뺏지 않는다).
 #     main 에서 초록이었으면 시험을 건너뛰고 release APK 짓기·검사·Release 만, 아니면 모두 돈다
@@ -87,7 +87,11 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-        run: tools/ci/ci-plan.sh main-run "$GITHUB_SHA" >> "$GITHUB_OUTPUT"
+        # 스크립트가 죽거나 답이 이상하면 시험을 다 도는 쪽으로
+        run: |
+          out=$(tools/ci/ci-plan.sh main-run "$GITHUB_SHA") || { echo "::warning::ci-plan.sh main-run 실패 → 태그에서 시험을 다 돈다"; out=tests=true; }
+          [[ $out =~ ^tests=(true|false)$ ]] || { echo "::warning::ci-plan.sh main-run 의 답이 이상함($out) → 시험을 다 돈다"; out=tests=true; }
+          echo "$out" | tee -a "$GITHUB_OUTPUT"
 
       - name: 확장 쪽 시험을 돌릴지 (바뀐 경로)
         id: plan
@@ -96,19 +100,25 @@ jobs:
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
           HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
           TAG_TESTS: ${{ steps.tag.outputs.tests }}
+        # 판단할 수 없으면(스크립트가 죽음, 답이 셋이 아님) 모두 돌리는 쪽으로. 받는 job 도 'false' 가 아니면 돈다
         run: |
+          all=$'engine=true\nkwin=true\next_tools=true'
           if [ "$EVENT" = workflow_dispatch ] || [ "$TAG_TESTS" = true ]; then
-            tools/ci/ci-plan.sh all
+            plan=$all
           elif [ "$TAG_TESTS" = false ]; then
-            printf 'engine=false\nkwin=false\next_tools=false\n'
-          else
-            tools/ci/ci-plan.sh paths "$BASE" "$HEAD"
-          fi | tee -a "$GITHUB_OUTPUT"
+            plan=$'engine=false\nkwin=false\next_tools=false'
+          elif ! plan=$(tools/ci/ci-plan.sh paths "$BASE" "$HEAD"); then
+            echo "::warning::ci-plan.sh paths 실패 → 모두 돌린다"; plan=$all
+          fi
+          for k in engine kwin ext_tools; do
+            grep -qxE "$k=(true|false)" <<< "$plan" || { echo "::warning::ci-plan.sh 의 답에 $k 가 없음 → 모두 돌린다"; plan=$all; break; }
+          done
+          printf '%s\n' "$plan" | tee -a "$GITHUB_OUTPUT"
 
   shellcheck:
     needs: preflight
     # 태그에서 main 이 이미 초록이면 건너뛴다
-    if: needs.preflight.outputs.tests == 'true'
+    if: needs.preflight.outputs.tests != 'false'
     # 비공개: self-hosted x64. 공개: GitHub-hosted (ADR-0022)
     runs-on: ${{ github.event.repository.private && fromJSON('["self-hosted","linux","x64"]') || 'ubuntu-latest' }}
     timeout-minutes: 10
@@ -231,10 +241,10 @@ jobs:
       # minisign 은 처음 한 번 받아 runner 사용자의 ~/.cache/pocketop 에 둔다. 목록 자체의 검사는 ext-index.yml
       # 목록 도구(tools/ci/ext-*)를 고친 변경에서만 (preflight 의 ext_tools)
       - name: 확장 목록 도구 시험 (검사·색인)
-        if: needs.preflight.outputs.ext_tools == 'true'
+        if: needs.preflight.outputs.ext_tools != 'false'
         run: python3 tools/ci/ext-index-test.py
       - name: 확장 목록 도구 시험 (서명·올리기·키 준비)
-        if: needs.preflight.outputs.ext_tools == 'true'
+        if: needs.preflight.outputs.ext_tools != 'false'
         run: bash tools/ci/ext-publish-test.sh
 
       # 임시방편: Pocketop 코드의 주석 TODO·FIXME·HACK·XXX 에 이슈 번호가 없으면 실패 — 임시방편을 남기려면 까닭과 이슈를 (#156).
@@ -332,7 +342,7 @@ jobs:
   # 엔진·확장·그 시험을 고친 변경에서만, 초안 PR 에서는 건너뛴다 (경로는 tools/ci/ci-plan.sh 의 engine_path)
   ext-engine:
     needs: preflight
-    if: needs.preflight.outputs.engine == 'true' && !github.event.pull_request.draft
+    if: needs.preflight.outputs.engine != 'false' && !github.event.pull_request.draft
     runs-on: ${{ github.event.repository.private && fromJSON('["self-hosted","linux","x64"]') || 'ubuntu-latest' }}
     timeout-minutes: 45
     steps:
@@ -346,7 +356,7 @@ jobs:
   # 그 게스트 스크립트·컨테이너를 고친 변경에서만, 초안 PR 에서는 건너뛴다 (경로는 tools/ci/ci-plan.sh 의 kwin_path)
   kwin-death:
     needs: preflight
-    if: needs.preflight.outputs.kwin == 'true' && !github.event.pull_request.draft
+    if: needs.preflight.outputs.kwin != 'false' && !github.event.pull_request.draft
     runs-on: ${{ github.event.repository.private && fromJSON('["self-hosted","linux","x64"]') || 'ubuntu-latest' }}
     timeout-minutes: 30
     steps:
@@ -541,8 +551,8 @@ jobs:
           POCKETOP_RELEASE_SIGN_DEBUG: ${{ github.event.repository.private }}
           TESTS: ${{ needs.preflight.outputs.tests }}
         run: |
-          if [ "$TESTS" = true ]; then ./gradlew :app:assembleDebug :app:assembleRelease --no-daemon
-          else ./gradlew :app:assembleRelease --no-daemon; fi
+          if [ "$TESTS" = false ]; then ./gradlew :app:assembleRelease --no-daemon
+          else ./gradlew :app:assembleDebug :app:assembleRelease --no-daemon; fi
 
       - name: 릴리스 키 지우기
         if: always()
@@ -554,13 +564,13 @@ jobs:
 
       # release 에서만 빠지거나 열리는 것 (#28): debuggable·시험 화면이 없는지, 클래스·네이티브 함수·assets 가 debug 와 같은지
       - name: release APK 검사
-        if: needs.preflight.outputs.tests == 'true'
+        if: needs.preflight.outputs.tests != 'false'
         run: python3 tools/ci/release-apk-check.py android/app/build/outputs/apk/debug/app-debug.apk android/app/build/outputs/apk/release/app-release.apk
 
       # 단위 테스트 (ADR-0012 관문 3, #25). 실패하면 보고서를 아티팩트로 남긴다
       - name: 단위 시험 (debug · release)
         id: unit-test
-        if: needs.preflight.outputs.tests == 'true'
+        if: needs.preflight.outputs.tests != 'false'
         working-directory: android
         # 밖에 내는 release 도 시험 전체를 돌린다 (#28). 한쪽이 실패해도 다른 쪽까지 본다
         run: ./gradlew testDebugUnitTest :app:testReleaseUnitTest --continue --no-daemon
@@ -577,7 +587,7 @@ jobs:
       - name: lint
         id: lint
         # 단위 테스트가 실패해도 돌려, 한 번의 CI 로 두 관문의 실패를 함께 본다
-        if: (success() || steps.unit-test.outcome == 'failure') && needs.preflight.outputs.tests == 'true'
+        if: (success() || steps.unit-test.outcome == 'failure') && needs.preflight.outputs.tests != 'false'
         working-directory: android
         run: ./gradlew lint --no-daemon
 
@@ -611,7 +621,7 @@ jobs:
       # 폰에 깔아 볼 아티팩트 (tools/dev/deploy.sh 가 app-debug 를 받는다). 계정 전체 아티팩트 저장 한도(무료 500MB, 다른 저장소 포함)가 차도 빌드·시험·lint 결과는 살린다 (11-30).
       # 그때는 이 실행의 아티팩트가 없다 (#261)
       - uses: actions/upload-artifact@v4
-        if: needs.preflight.outputs.tests == 'true'
+        if: needs.preflight.outputs.tests != 'false'
         continue-on-error: true
         with:
           name: app-debug
