@@ -34,7 +34,7 @@ final class HoldRule {
 
     private int wanted;
     private boolean open = true;
-    /** 글을 받고 있는 창 (pocketop #155). 수가 아니라 누구인지 적는다: 화면이 바뀔 때 새 화면의 창이 뜬 뒤에 옛 화면이 제 것을 닫는다 */
+    /** 글을 받고 있는 창. 수가 아니라 누구인지 적는다: 화면이 바뀔 때 새 화면의 창이 뜬 뒤에 옛 화면이 제 것을 닫는다 */
     private final Set<Object> typing = new HashSet<>();
 
     /** 모니터 화면이 바란 종류 ({@link InputWire#HOLD} 의 비트, 0 = 없음) */

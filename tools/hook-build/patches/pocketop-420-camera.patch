@@ -15,7 +15,7 @@ index 6ce4be02a..765504319 100644
 +#include "hook/pocketop/camera.c" // Pocketop: 가짜 V4L2 카메라 /dev/video0, 파일은 tools/hook-build/pocketop/camera.c (#420)
  #include "hook/files.c"
  #include "hook/watches.c"
- #include "hook/pocketop/long-sock.c" // Pocketop: 긴 유닉스 소켓 이름도 제자리에 파일로 있게 한다 (pocketop#165)
+ #include "hook/pocketop/long-sock.c" // Pocketop: 긴 유닉스 소켓 이름도 제자리에 파일로 있게 한다
 diff --git a/tools/nativeguest/hook/fileops.c b/tools/nativeguest/hook/fileops.c
 index 486b5e08a..3b6516efa 100644
 --- a/tools/nativeguest/hook/fileops.c

@@ -1,4 +1,4 @@
-// Pocketop: 상류에 없는 Pocketop 의 고침 (pocketop#165, F-165). 긴 유닉스 소켓 이름도 제 이름의 자리에 파일로 있게 한다.
+// Pocketop: 상류에 없는 Pocketop 의 고침 (F-165). 긴 유닉스 소켓 이름도 제 이름의 자리에 파일로 있게 한다.
 // build-hook.sh 가 상류 사본의 hook/pocketop/ 에 넣고, patches/pocketop-165-long-sock.patch 가 부르는 줄을 단다.
 //
 // 왜: sockaddr_un 의 이름은 108바이트까지인데 rootfs 의 경로가 55자라, 게스트에서 53자가 넘는 이름은 커널에 그대로 줄 수 없다.
@@ -201,7 +201,7 @@ static int dsock_connect(int sockfd, const char *guest, const struct sockaddr_un
     return 1;
 }
 
-// sendto()·sendmsg() 의 받는 쪽이 유닉스 소켓의 경로면 connect 와 같이 바꿔 to 에 넣고 1 (pocketop#166).
+// sendto()·sendmsg() 의 받는 쪽이 유닉스 소켓의 경로면 connect 와 같이 바꿔 to 에 넣고 1.
 // 상류는 이 둘의 이름을 바꾸지 않아 짧은 이름도 ENOENT 였다. 보낸 뒤 dsock_done(*fd).
 // recvfrom 이 알려 준 보낸 쪽의 이름은 rootfs 가 붙은 진짜 경로이고, rewrite_path 가 그대로 두므로 답장도 된다
 static int dsock_dest(const void *addr, socklen_t addrlen, struct sockaddr_un *to, int *fd) {

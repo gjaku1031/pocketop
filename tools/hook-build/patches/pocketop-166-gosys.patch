@@ -1,4 +1,4 @@
-Pocketop: 상류에 없는 Pocketop 의 고침 (pocketop#166). 정적 Go 프로그램에 넣는 코드(gosys.c)의 유닉스 소켓.
+Pocketop: 상류에 없는 Pocketop 의 고침. 정적 Go 프로그램에 넣는 코드(gosys.c)의 유닉스 소켓.
 - 긴 이름의 서버가 강제로 죽으면 해시한 이름에 소켓이 남아 다시 묶지 못했다: 쥔 프로세스가 없으면 치우고 묶는다. 훅과 같은 잠금을 쓴다.
 - sendto·sendmsg 의 받는 쪽이 유닉스 소켓의 경로일 때도 게스트 경로로 본다.
 상류가 gosys.c 를 바꾸면 GOSYS_VERSION 이 상류의 것보다 크게 맞춘다. 시험은 test/gosys-sock-test.sh.
@@ -11,7 +11,7 @@ index 1964d5365..5c14d5b3d 100644
  #include "gosys/gosys_abi.h"
  #include "gosys/gosys_blob.h"
  #define DDNATV_HAVE_GOSYS 1
-+_Static_assert(GOSYS_BLOB_SIZE <= 9216, "Pocketop: larger than upstream's, some Go programs have no room for it (pocketop#166)");
++_Static_assert(GOSYS_BLOB_SIZE <= 9216, "Pocketop: larger than upstream's, some Go programs have no room for it");
  #endif
  #endif
  
@@ -23,7 +23,7 @@ index 4a38cf436..da4916506 100644
  // the program the paths it expects from getcwd and /proc/self/exe, and starts Ubuntu programs
  // through the rootfs's dynamic linker and env, which then go through the hook.
  
-+// Pocketop (pocketop#166): 작게 컴파일한다. 이 코드는 프로그램 파일의 빈칸에 들어가므로, 상류의 것(9216바이트)보다 커지면 빈칸이 모자라
++// Pocketop: 작게 컴파일한다. 이 코드는 프로그램 파일의 빈칸에 들어가므로, 상류의 것(9216바이트)보다 커지면 빈칸이 모자라
 +// 고치지 못하는 Go 프로그램이 생긴다 (ddnatv-hook.c 가 빌드 때 크기를 본다).
 +// 스택은 고루틴의 것이다. Go 가 남겨 두는 800바이트에서 Syscall6 까지 많아야 256바이트를 쓰고(go1.26 의 -debugnosplit), 이 코드는
 +// 256바이트를 쓴다(상류는 224). 큰 것은 스택이 아니라 슬롯에 둔다
@@ -36,7 +36,7 @@ index 4a38cf436..da4916506 100644
      NR_SETREUID = 145, NR_SETUID = 146, NR_SETRESUID = 147, NR_GETRESUID = 148, NR_SETRESGID = 149,
      NR_GETRESGID = 150, NR_SETGROUPS = 159, NR_GETUID = 174, NR_GETEUID = 175, NR_GETGID = 176,
      NR_GETEGID = 177,
-+    NR_FCNTL = 25, NR_CLOSE = 57, NR_NANOSLEEP = 101, NR_SOCKET = 198, NR_SENDTO = 206, NR_SENDMSG = 211, // Pocketop: pocketop#166
++    NR_FCNTL = 25, NR_CLOSE = 57, NR_NANOSLEEP = 101, NR_SOCKET = 198, NR_SENDTO = 206, NR_SENDMSG = 211, // Pocketop: 유닉스 소켓 경로
  };
  
  __attribute__((section(".hdr"), used))
@@ -45,7 +45,7 @@ index 4a38cf436..da4916506 100644
  }
  
 -// bind() and connect() of a Unix socket with a path: mapped like hook/setup.c does, and hashed
-+// Pocketop (pocketop#166): 해시한 이름에 묶기. 강제로 죽은 서버가 남긴 소켓이면 치우고 다시 묶는다. 프로그램은 제 이름만 알아 스스로
++// Pocketop: 해시한 이름에 묶기. 강제로 죽은 서버가 남긴 소켓이면 치우고 다시 묶는다. 프로그램은 제 이름만 알아 스스로
 +// 지우지 못한다. 잠금과 죽었는지 보는 법은 훅과 같다 (hook/pocketop/long-sock.c): 훅이 실린 프로그램도 같은 이름에 묶기 때문이다.
 +// full 은 제 이름의 진짜 경로, room 은 쓸 수 있는 빈자리 (SLOT_ENV)
 +static __attribute__((noinline)) i64 bind_hashed(const struct gosys_hdr *h, i64 fd, const char *sun, i64 sun_len, const char *full, u64 hash, char *room) {
@@ -102,7 +102,7 @@ index 4a38cf436..da4916506 100644
 -    if (!sa || a2 < 4 || a2 > 128 || sa[0] != 1 /* AF_UNIX */ || sa[1] != 0 || sa[2] != '/')
 -        return sc(nr, a0, a1, a2, 0, 0, 0);
 +// program using the C library find each other).
-+// Pocketop (pocketop#166): bind·connect 만이 아니라 sendto(a[4])·sendmsg(msghdr 의 첫 칸)도. at 은 주소의 자리, 그다음이 길이
++// Pocketop: bind·connect 만이 아니라 sendto(a[4])·sendmsg(msghdr 의 첫 칸)도. at 은 주소의 자리, 그다음이 길이
 +static __attribute__((noinline)) i64 with_sockaddr(const struct gosys_hdr *h, u32 *held, i64 nr, i64 *a, i64 *at) {
 +    const unsigned char *sa = (const unsigned char *)at[0];
 +    u64 len = (u32)at[1];
@@ -200,7 +200,7 @@ index d06a4f5c8..f3330d953 100644
  
  #ifndef GOSYS_VERSION
 -#define GOSYS_VERSION 4u  // raised when the code or its header changes: patched programs are patched again
-+#define GOSYS_VERSION 5u /* Pocketop: 상류의 4 에 pocketop#166 을 더함 */  // raised when the code or its header changes: patched programs are patched again
++#define GOSYS_VERSION 5u /* Pocketop: 상류의 4 에 유닉스 소켓 경로 고침을 더함 */  // raised when the code or its header changes: patched programs are patched again
  #endif
  
  // The scratch memory for rewritten paths: a small state area and 64 slots, in zero-filled memory the

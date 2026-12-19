@@ -1,4 +1,4 @@
-Pocketop: 상류에 없는 Pocketop 의 고침 (pocketop#167). 상류가 아무것도 하지 않고 성공으로 끝내는 systemd-sysusers 대신 게스트의
+Pocketop: 상류에 없는 Pocketop 의 고침. 상류가 아무것도 하지 않고 성공으로 끝내는 systemd-sysusers 대신 게스트의
 /usr/local/lib/pocketop/sysusers 를 띄운다: 패키지가 청하는 시스템 계정이 생긴다.
 코드와 까닭은 tools/hook-build/pocketop/sysusers.c 에 있고 build-hook.sh 가 hook/pocketop/sysusers.c 로 넣는다. 이 패치는 부르는 줄만 단다.
 시험은 test/sysusers-test.sh.
@@ -8,10 +8,10 @@ index 5c14d5b3d..ea9bb99b0 100644
 --- a/tools/nativeguest/ddnatv-hook.c
 +++ b/tools/nativeguest/ddnatv-hook.c
 @@ -91,6 +91,7 @@ _Static_assert(GOSYS_BLOB_SIZE <= 9216, "Pocketop: larger than upstream's, some
- #include "hook/pocketop/gettext.c" // Pocketop: gettext 가 번역을 게스트에서 찾게 (pocketop#121)
+ #include "hook/pocketop/gettext.c" // Pocketop: gettext 가 번역을 게스트에서 찾게
  #include "hook/go_programs.c"
  #include "hook/handoff.c"
-+#include "hook/pocketop/sysusers.c" // Pocketop: 패키지가 청하는 시스템 계정을 만든다 (pocketop#167)
++#include "hook/pocketop/sysusers.c" // Pocketop: 패키지가 청하는 시스템 계정을 만든다
  #include "hook/exec.c"
  #include "hook/net.c"
  #include "hook/sockets.c"
@@ -23,7 +23,7 @@ index ad99fc647..85d7c8efa 100644
      const char *caller_path = filename;
      char abs_buf[PATH_MAX];
      filename = absolutize_exec_path(filename, abs_buf, sizeof(abs_buf));
-+    if (dsysusers_path(filename) != filename) caller_path = filename = DSYSUSERS; // Pocketop: pocketop#167
++    if (dsysusers_path(filename) != filename) caller_path = filename = DSYSUSERS; // Pocketop: systemd-sysusers 대신 게스트의 계정 만들기
  
      char buf[PATH_MAX];
      const char *target = rewrite_path(filename, buf, sizeof(buf));
@@ -31,7 +31,7 @@ index ad99fc647..85d7c8efa 100644
      const char *caller_path = path;
      char abs_buf[PATH_MAX];
      path = absolutize_exec_path(path, abs_buf, sizeof(abs_buf));
-+    if (dsysusers_path(path) != path) caller_path = path = DSYSUSERS; // Pocketop: pocketop#167
++    if (dsysusers_path(path) != path) caller_path = path = DSYSUSERS; // Pocketop: systemd-sysusers 대신 게스트의 계정 만들기
  
      char buf[PATH_MAX];
      const char *target = rewrite_path(path, buf, sizeof(buf));

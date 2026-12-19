@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""한 장 밀린 화면 보기 (Pocketop #99, F-80): SurfaceFlinger 가 집은 뒤 표시까지 한 박자인가 두 박자인가, 보낸 장이 줄을 섰나.
+"""한 장 밀린 화면 보기 (F-80): SurfaceFlinger 가 집은 뒤 표시까지 한 박자인가 두 박자인가, 보낸 장이 줄을 섰나.
 
 usage: stuffing.py <pace-raw.tsv | mouse-lag.tsv>...
        stuffing.py --selftest

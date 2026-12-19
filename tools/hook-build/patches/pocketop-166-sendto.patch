@@ -1,4 +1,4 @@
-Pocketop: 상류에 없는 Pocketop 의 고침 (pocketop#166). sendto·sendmsg 의 받는 쪽이 유닉스 소켓의 경로일 때도 connect 처럼 게스트 경로로 본다
+Pocketop: 상류에 없는 Pocketop 의 고침. sendto·sendmsg 의 받는 쪽이 유닉스 소켓의 경로일 때도 connect 처럼 게스트 경로로 본다
 (짧은 이름도 ENOENT 였다). 코드는 tools/hook-build/pocketop/long-sock.c 의 dsock_dest 에 있고, 이 패치는 부르는 줄만 단다.
 시험은 test/long-sock-test.sh.
 
@@ -10,7 +10,7 @@ index a7c339a46..bb3e68f25 100644
          record_dns_redirect(sockfd, dest_addr, addrlen);
          return orig_sendto ? orig_sendto(sockfd, buf, len, flags, (struct sockaddr *)&redirected, redirected_len) : -1;
      }
-+    struct sockaddr_un to; // Pocketop: 유닉스 소켓의 경로 (pocketop#166)
++    struct sockaddr_un to; // Pocketop: 유닉스 소켓의 경로
 +    int to_fd = -1;
 +    if (dsock_dest(dest_addr, addrlen, &to, &to_fd)) {
 +        ssize_t sent = orig_sendto ? orig_sendto(sockfd, buf, len, flags, (struct sockaddr *)&to, sizeof(to)) : -1;
@@ -24,7 +24,7 @@ index a7c339a46..bb3e68f25 100644
          record_dns_redirect(sockfd, (const struct sockaddr *)msg->msg_name, msg->msg_namelen);
          return orig_sendmsg ? orig_sendmsg(sockfd, &mod_msg, flags) : -1;
      }
-+    struct sockaddr_un to; // Pocketop: 유닉스 소켓의 경로 (pocketop#166)
++    struct sockaddr_un to; // Pocketop: 유닉스 소켓의 경로
 +    int to_fd = -1;
 +    if (msg && dsock_dest(msg->msg_name, msg->msg_namelen, &to, &to_fd)) {
 +        struct msghdr to_msg = *msg;

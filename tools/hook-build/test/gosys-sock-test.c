@@ -1,4 +1,4 @@
-// gosys-sock-test.sh 가 돌리는 프로그램 (pocketop#166). 훅이 정적 Go 프로그램에 넣는 코드(gosys.c)를 훅 파일에서 꺼내, Go 없이 직접 부른다.
+// gosys-sock-test.sh 가 돌리는 프로그램. 훅이 정적 Go 프로그램에 넣는 코드(gosys.c)를 훅 파일에서 꺼내, Go 없이 직접 부른다.
 // Go 프로그램은 모든 시스템 콜을 이 코드를 거쳐 한다. 여기서는 go() 가 그 자리다.
 //   gosys-sock-test <libddnatv-hook.so> <rootfs> <판>
 #define _GNU_SOURCE

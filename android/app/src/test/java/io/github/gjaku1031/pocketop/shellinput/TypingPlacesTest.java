@@ -16,7 +16,7 @@ import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
 /**
- * 폰에 글이나 비밀번호를 받는 창을 띄우는 자리가 모두 키보드를 폰에 돌려주는지 (pocketop #155). 새 자리가 생기면 여기서 떨어진다:
+ * 폰에 글이나 비밀번호를 받는 창을 띄우는 자리가 모두 키보드를 폰에 돌려주는지. 새 자리가 생기면 여기서 떨어진다:
  * 글 칸이면 창을 띄우기 전에 {@code ShellInput.typing(칸)} 을 부르고, 목록에 더한다.
  */
 class TypingPlacesTest {

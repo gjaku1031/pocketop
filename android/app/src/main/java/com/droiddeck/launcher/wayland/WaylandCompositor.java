@@ -171,7 +171,7 @@ public final class WaylandCompositor {
     }
 
     public interface ClipboardListener {
-        /** Pocketop: secret = 복사한 앱이 비밀로 표시했다 (Pocketop #160) */
+        /** Pocketop: secret = 복사한 앱이 비밀로 표시했다 */
         void onGuestClipboardText(String text, boolean secret);
     }
 
@@ -338,7 +338,7 @@ public final class WaylandCompositor {
 
     public static native void nativeResetFirstFrame();
 
-    // Pocketop: (Pocketop #40) 모니터의 앞: 확장의 모니터 앱의 실행 표시(POCKETOP_RUN), 빈 글이면 데스크탑. 둘째는 지금 앞인 것, 그 창이 아직 없으면 빈 글
+    // Pocketop: 모니터의 앞: 확장의 모니터 앱의 실행 표시(POCKETOP_RUN), 빈 글이면 데스크탑. 둘째는 지금 앞인 것, 그 창이 아직 없으면 빈 글
     public static native void nativePocketopFront(String run);
     public static native String nativePocketopFrontShown();
 

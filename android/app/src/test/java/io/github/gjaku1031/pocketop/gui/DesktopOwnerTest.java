@@ -18,7 +18,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
-/** 데스크탑의 주인 (pocketop #47·#48): 겹쳐 불려도 하나만 뜨고, 깔린 뒤에야 띄운다 */
+/** 데스크탑의 주인: 겹쳐 불려도 하나만 뜨고, 깔린 뒤에야 띄운다 */
 class DesktopOwnerTest {
     private static final class FakeProcess extends Process {
         final CountDownLatch end = new CountDownLatch(1);

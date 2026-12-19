@@ -12,7 +12,7 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * 앞 데스크탑이 남긴 프로세스 찾기 (pocketop #47). 안드로이드가 자식 프로세스 한도로 {@code dbus-run-session} 을 죽이면 그 밑의
+ * 앞 데스크탑이 남긴 프로세스 찾기. 안드로이드가 자식 프로세스 한도로 {@code dbus-run-session} 을 죽이면 그 밑의
  * {@code startplasma-wayland}·KWin 은 부모 1 로 남아, 다시 띄운 데스크탑과 같은 화면·설정 파일을 함께 쓴다.
  * <p>
  * 고르는 것은 pocketop-desktop 이 낸 환경({@link #MARK})을 물려받은 것 가운데 <b>데스크탑 자체의 프로그램</b>({@link #PROGRAMS})과

@@ -1,4 +1,4 @@
-// 훅 아래에서 gettext 가 게스트의 번역을 찾는지 (pocketop#121). 시험은 gettext-test.sh.
+// 훅 아래에서 gettext 가 게스트의 번역을 찾는지. 시험은 gettext-test.sh.
 // usage: gettext-test <어떻게> <폴더> <바라는 글>
 //        gettext-test mo <파일> <원문> <번역>      번역 하나가 든 .mo 를 만든다 (msgfmt 가 없는 기계에서도 돌게)
 #include <libintl.h>

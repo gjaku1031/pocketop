@@ -1,5 +1,5 @@
 #!/bin/bash
-# 옛 커널에서 Qt 프로그램이 자식의 끝을 알게 하는 훅의 고침 시험 (pocketop/qt-vfork.c, patches/pocketop-122-qt-vfork.patch, pocketop#122).
+# 옛 커널에서 Qt 프로그램이 자식의 끝을 알게 하는 훅의 고침 시험 (pocketop/qt-vfork.c, patches/pocketop-122-qt-vfork.patch).
 # Qt 대신 같은 차례로 부르는 작은 프로그램을 쓴다 (qt-vfork-test.c). 임시 rootfs 와 옛 커널 흉내는 pidfd-test.sh 와 같다.
 # usage: tools/hook-build/test/qt-vfork-test.sh <libddnatv-hook.so>   (aarch64 리눅스, gcc 와 정적 libc)
 set -euo pipefail

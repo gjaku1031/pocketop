@@ -1,5 +1,5 @@
 #!/bin/bash
-# 훅이 systemd-sysusers 대신 게스트의 /usr/local/lib/pocketop/sysusers 를 띄우는지 시험 (pocketop/sysusers.c, patches/pocketop-167-sysusers.patch, pocketop#167).
+# 훅이 systemd-sysusers 대신 게스트의 /usr/local/lib/pocketop/sysusers 를 띄우는지 시험 (pocketop/sysusers.c, patches/pocketop-167-sysusers.patch).
 # 임시 rootfs(이 기계의 ld.so·libc 사본 + 훅 + 시험 프로그램)를 앱이 게스트를 띄우는 방식대로 돌린다 (readlink-test.sh 와 같다).
 # 계정을 만드는 일 자체는 tools/rootfs/sysusers_test.py 가 본다.
 # usage: tools/hook-build/test/sysusers-test.sh <libddnatv-hook.so>   (aarch64 리눅스, gcc)

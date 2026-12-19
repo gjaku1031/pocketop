@@ -10,8 +10,8 @@ index 2ad70a4..af3bea3 100644
 --- a/tools/nativeguest/ddnatv-hook.c
 +++ b/tools/nativeguest/ddnatv-hook.c
 @@ -84,6 +84,7 @@ _Static_assert(GOSYS_BLOB_SIZE <= 9216, "Pocketop: larger than upstream's, some
- #include "hook/pocketop/long-sock.c" // Pocketop: 긴 유닉스 소켓 이름도 제자리에 파일로 있게 한다 (pocketop#165)
- #include "hook/pocketop/getcwd.c" // Pocketop: 현재 폴더를 게스트 경로로 답한다 (pocketop#168)
+ #include "hook/pocketop/long-sock.c" // Pocketop: 긴 유닉스 소켓 이름도 제자리에 파일로 있게 한다
+ #include "hook/pocketop/getcwd.c" // Pocketop: 현재 폴더를 게스트 경로로 답한다
  #include "hook/fileops.c"
 +#include "hook/pocketop/rawsys.c" // Pocketop: 프로그램이 직접 부르는 경로 시스템 콜도 훅의 래퍼로 (Cortex 방식, F-37)
  #include "hook/identity.c"

@@ -1,4 +1,4 @@
-// qt-vfork-test.sh 의 게스트 프로그램 (pocketop#122): Qt 의 startDetached 다음 start 를 그대로 흉내 낸다.
+// qt-vfork-test.sh 의 게스트 프로그램: Qt 의 startDetached 다음 start 를 그대로 흉내 낸다.
 //   vfork(또는 fork) 한 자식 안에서 SIGCHLD 처리기를 pthread_once 로 달고, 그 뒤 부모가 자식을 띄워 끝을 아는지 본다.
 // usage: qt-vfork-test   "<vfork|fork> <알았다|모른다>" 를 낸다
 #include <errno.h>

@@ -1,5 +1,5 @@
 #!/bin/bash
-# 훅 아래에서 gettext 가 게스트의 번역을 찾는지 시험 (pocketop/gettext.c, patches/pocketop-121-gettext.patch, pocketop#121).
+# 훅 아래에서 gettext 가 게스트의 번역을 찾는지 시험 (pocketop/gettext.c, patches/pocketop-121-gettext.patch).
 # 임시 rootfs(이 기계의 ld.so·libc 사본 + 훅 + 시험 프로그램 + 지어낸 번역)를 앱이 게스트를 띄우는 방식대로 돌린다 (readlink-test.sh 와 같다).
 # 번역은 rootfs 에만 있다: 이 기계의 /usr/share/locale 을 보면 원문이 나온다. 로캘 ko_KR 은 C.utf8 의 이름만 바꾼 것이다
 # usage: tools/hook-build/test/gettext-test.sh <libddnatv-hook.so>   (aarch64 우분투, gcc)

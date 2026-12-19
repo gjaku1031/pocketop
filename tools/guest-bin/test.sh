@@ -1,6 +1,6 @@
 #!/bin/bash
-# build.sh 가 만든 훅(guest/build/rootfs)의 동작 시험: tools/hook-build/test 의 rawsys(F-37)·readlink(#386)·camera(#420)·pidfd(#59)·ghostty-pool(pocketop#150)·qt-vfork(pocketop#122)·qt-focus(pocketop#147)·gettext(pocketop#121)·long-sock(pocketop#165, #166)·gosys-sock(pocketop#166)·getcwd(pocketop#168)·sysusers(pocketop#167)·openat2(guest-tar)·ifaddrs(F-174)·names(이름 찾기 소켓)와
-# 터미널이 죽은 자리를 남기는 것(guest/libpocketopgpu/crash.c)의 crash(pocketop#150).
+# build.sh 가 만든 훅(guest/build/rootfs)의 동작 시험: tools/hook-build/test 의 rawsys(F-37)·readlink(#386)·camera(#420)·pidfd(#59)·ghostty-pool·qt-vfork·qt-focus·gettext·long-sock·gosys-sock·getcwd·sysusers·openat2(guest-tar)·ifaddrs(F-174)·names(이름 찾기 소켓)와
+# 터미널이 죽은 자리를 남기는 것(guest/libpocketopgpu/crash.c)의 crash.
 # aarch64 리눅스면 그대로(20초쯤), x86_64 면 cross-setup.sh 의 arm64 가상 머신(qemu-system, 진짜 arm64 커널)에서 돌린다 (흉내 낸 CPU 라 5~10분, 빌드 PC 가 바쁘면 더).
 # usage: tools/guest-bin/test.sh   시험 하나라도 실패하면 1
 set -euo pipefail

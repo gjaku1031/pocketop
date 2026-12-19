@@ -1,4 +1,4 @@
-// Pocketop: 상류에 없는 Pocketop 의 고침 (pocketop#168, F-168). 현재 폴더를 폰의 긴 경로가 아니라 게스트 경로로 답한다.
+// Pocketop: 상류에 없는 Pocketop 의 고침 (F-168). 현재 폴더를 폰의 긴 경로가 아니라 게스트 경로로 답한다.
 // build-hook.sh 가 상류 사본의 hook/pocketop/ 에 넣고, patches/pocketop-168-getcwd.patch 가 부르는 줄을 단다.
 //
 // 왜: 커널의 답은 폰의 진짜 경로(…/files/linuxfs/home/ubuntu)다. 상류는 realpath 와 /proc/self/cwd 의 답에서는 앞부분을 떼면서

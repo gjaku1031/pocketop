@@ -1,4 +1,4 @@
-// Pocketop: 상류에 없는 Pocketop 의 고침 (pocketop#167). systemd-sysusers 를 부르면 게스트의 /usr/local/lib/pocketop/sysusers 를 대신 띄운다.
+// Pocketop: 상류에 없는 Pocketop 의 고침. systemd-sysusers 를 부르면 게스트의 /usr/local/lib/pocketop/sysusers 를 대신 띄운다.
 // build-hook.sh 가 상류 사본의 hook/pocketop/ 에 넣고, patches/pocketop-167-sysusers.patch 가 부르는 줄을 단다.
 //
 // 왜: 상류는 systemd-sysusers 의 실행을 가로채 아무것도 하지 않고 0 으로 끝낸다 (안드로이드의 앱에서 말썽이라서). 그런데 dbus 같은 패키지는

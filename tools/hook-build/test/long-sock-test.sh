@@ -1,5 +1,5 @@
 #!/bin/bash
-# 훅이 긴 유닉스 소켓 이름을 짧은 이름과 똑같이 다루는지 시험 (pocketop/long-sock.c, patches/pocketop-165-long-sock.patch, pocketop#165).
+# 훅이 긴 유닉스 소켓 이름을 짧은 이름과 똑같이 다루는지 시험 (pocketop/long-sock.c, patches/pocketop-165-long-sock.patch).
 # 임시 rootfs(이 기계의 ld.so·libc 사본 + 훅 + 시험 프로그램)를 앱이 게스트를 띄우는 방식대로 돌린다 (readlink-test.sh 와 같다).
 # rootfs 의 경로는 폰의 것과 같은 길이(55자)로 만든다: 이름이 길어지는 자리가 폰과 같다.
 # usage: tools/hook-build/test/long-sock-test.sh <libddnatv-hook.so>   (aarch64 리눅스, gcc)

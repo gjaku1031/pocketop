@@ -97,7 +97,7 @@ final class InputCapture {
     /** 키 갈래 세기 (#391) 의 시각 (uptime ms) */
     private final java.util.function.LongSupplier clock;
     private boolean mouse = true, keyboard = true;
-    /** 폰 터미널이 열려 있음 (#101): 키는 모두 그쪽, 마우스는 폰의 것이라 포인터를 잡지 않고 닫을 때 되돌린다 (pocketop #162) */
+    /** 폰 터미널이 열려 있음 (#101): 키는 모두 그쪽, 마우스는 폰의 것이라 포인터를 잡지 않고 닫을 때 되돌린다 */
     private boolean phoneTerminal;
     /** 모니터 앱을 바꾼 단축키의 글자 키(Q)가 아직 눌려 있으면 그 키 번호, 아니면 KEYCODE_UNKNOWN (#85) */
     private int switchKey = KeyEvent.KEYCODE_UNKNOWN;
@@ -239,7 +239,7 @@ final class InputCapture {
 
     /**
      * 폰 터미널이 열리거나 닫혔다 (#101 × #85): 열려 있는 동안 키·마우스는 폰 터미널 것이라 앱에 눌러 둔 것을 뗀다.
-     * 포인터 캡처는 창의 것이라 화면을 바꿔도 남으므로 열 때 푼다 (pocketop #162). 닫으면 마우스를 잡고 있었을 때만 다시 잡는다.
+     * 포인터 캡처는 창의 것이라 화면을 바꿔도 남으므로 열 때 푼다. 닫으면 마우스를 잡고 있었을 때만 다시 잡는다.
      * 마우스 잡기(사용자가 고른 것)·키보드 잡기·키 잡기는 그대로다
      */
     void phoneTerminal(boolean open) {

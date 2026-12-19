@@ -1,4 +1,4 @@
-Pocketop: 상류에 없는 Pocketop 의 고침 (pocketop#147). Qt 프로그램이 제 창의 포커스를 놓쳐 한글만 안 쳐지는 것을 막는다 (LibreOffice 로 파일을 연 뒤).
+Pocketop: 상류에 없는 Pocketop 의 고침. Qt 프로그램이 제 창의 포커스를 놓쳐 한글만 안 쳐지는 것을 막는다 (LibreOffice 로 파일을 연 뒤).
 코드와 까닭은 tools/hook-build/pocketop/qt-focus.c 에 있고 build-hook.sh 가 hook/pocketop/qt-focus.c 로 넣는다. 이 패치는 넣는 줄만 단다 (pocketop-122-qt-vfork.patch 뒤).
 시험은 test/qt-focus-test.sh.
 
@@ -9,7 +9,7 @@ index 8b7637f1a..6655a0cd0 100644
 @@ -93,5 +93,6 @@
  #include "hook/net.c"
  #include "hook/sockets.c"
- #include "hook/pocketop/qt-vfork.c" // Pocketop: 옛 커널에서 Qt 가 vfork 를 쓰지 않게 (pocketop#122)
-+#include "hook/pocketop/qt-focus.c" // Pocketop: Qt 가 줄에 있는 포커스 사건과 견주게 (pocketop#147)
+ #include "hook/pocketop/qt-vfork.c" // Pocketop: 옛 커널에서 Qt 가 vfork 를 쓰지 않게
++#include "hook/pocketop/qt-focus.c" // Pocketop: Qt 가 줄에 있는 포커스 사건과 견주게
  #include "hook/sysv_shm.c"
  #include "hook/posix_shm.c"

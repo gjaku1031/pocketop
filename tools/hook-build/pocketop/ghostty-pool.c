@@ -1,4 +1,4 @@
-// Pocketop: 상류에 없는 Pocketop 의 고침 (pocketop#150, F-155). 터미널(ghostty)이 색을 한꺼번에 많이 묻는 프로그램을 처음 띄울 때 드물게 죽는 것을 막는다.
+// Pocketop: 상류에 없는 Pocketop 의 고침 (F-155). 터미널(ghostty)이 색을 한꺼번에 많이 묻는 프로그램을 처음 띄울 때 드물게 죽는 것을 막는다.
 // build-hook.sh 가 상류 사본의 hook/pocketop/ 에 넣고, patches/pocketop-60-ghostty-pool.patch 가 부르는 줄을 단다 (pidfd.c 바로 뒤: 그 함수를 쓴다).
 //
 // 왜: ghostty 1.3.x 는 셸에 보낼 글을 64바이트 칸에 담아 줄 세우고, 칸은 돌려쓴다 (src/datastruct/segmented_pool.zig). 32칸이 다 차면
@@ -77,7 +77,7 @@ __attribute__((constructor(106))) static void dgpool_init(void) {
         char version[64] = "";
         dl_iterate_phdr(dgpool_version_cb, version);
         if (grows || !dgpool_gone(version))
-            fprintf(stderr, "ddnatv: ghostty(판 %s)의 쓰기 칸을 늘리는 자리를 찾지 못해 그대로 둔다 (%d): 머신에 붙을 때 드물게 죽을 수 있다 (pocketop#150)\n",
+            fprintf(stderr, "ddnatv: ghostty(판 %s)의 쓰기 칸을 늘리는 자리를 찾지 못해 그대로 둔다 (%d): 머신에 붙을 때 드물게 죽을 수 있다\n",
                     version[0] ? version : "모름", grows);
         goto out;
     }
@@ -87,7 +87,7 @@ __attribute__((constructor(106))) static void dgpool_init(void) {
     uintptr_t page = sites[0] & ~(uintptr_t)(size - 1);
     size_t span = (sites[3] & ~(uintptr_t)(size - 1)) + size - page;
     if (dpidfd_patch_page(page, span, sites, insns, n) != 0)
-        fprintf(stderr, "ddnatv: ghostty 의 쓰기 칸 늘리기를 고치지 못해 그대로 둔다: %s (pocketop#150)\n", strerror(errno));
+        fprintf(stderr, "ddnatv: ghostty 의 쓰기 칸 늘리기를 고치지 못해 그대로 둔다: %s\n", strerror(errno));
 out:
     errno = saved_errno;
 }
