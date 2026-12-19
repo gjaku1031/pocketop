@@ -35,6 +35,8 @@ noserver() { ! pgrep -x wineserver > /dev/null; }
 
 eq "FEX 는 공식 PPA 의 2612.1, Hangover 의 FEX 꾸러미는 없음" "ii 2612.1-1~r / 0" \
   "$(dpkg-query -W -f '${db:Status-Abbrev}${Version}' fex-emu-wine) / $(dpkg -l 'hangover-lib*fex' 2>/dev/null | grep -c '^ii')"
+eq "어느 FEX 인지 적는다 (감싸개가 번역 캐시를 건다)" "fex-emu-wine 2612.1-1~r" "$(cat /var/lib/pocketop/wine-fex)"
+eq "상태 출력에 어느 FEX 인지" 1 "$(LANG=C /wine-install/pocketop-wine-install --status | grep -c '^x86 translator: official FEX 2612.1-1~r')"
 
 t0=$(ms)
 wine wineboot < /dev/null > /out/first.log 2>&1 || { echo "FAIL 처음 부름"; tail /out/first.log; exit 1; }
@@ -72,7 +74,7 @@ gone=''; if until_ 10 empty; then gone=$(ms); fi
 eq "창이 뜨면 거둔다" yes "$([ -n "$gone" ] && echo yes)"
 echo "알림: 창까지 $((win - t0))ms, 거두기까지 $(( ${gone:-0} - win ))ms (창 뒤)"
 until_ 20 pgrep -f "tray[.]py $P" > /dev/null; eq "폴더의 도우미가 떴다" yes "$(pgrep -f "tray[.]py $P" > /dev/null && echo yes)"
-eq "도우미의 잠금에 번호" "$(pgrep -f "tray[.]py $P")" "$(cat "$P/.pocketop-tray")"
+eq "도우미의 번호 파일" "$(pgrep -f "tray[.]py $P")" "$(cat "$P/.pocketop-tray.pid")"
 
 # 창 없이 곧 끝나는 것은 알리지 않는다
 wine Z:\\tmp\\no-such.exe < /dev/null > /dev/null 2>&1; sleep 3
@@ -104,4 +106,17 @@ echo "알림: 캐시 $(du -sh "$cache" 2>/dev/null | cut -f1), 파일 $(find "$c
 touch "$cache/pocketop-mark" /usr/lib/wine/aarch64-windows/libarm64ecfex.dll
 wine Z:\\tmp\\x64.exe < /dev/null > /dev/null 2>&1
 eq "FEX 의 판이 바뀌면 캐시를 비운다" no "$(if [ -e "$cache/pocketop-mark" ]; then echo yes; else echo no; fi)"
+
+# 처음 준비(새 폴더)도 '여는 중' 이 덮는다: 폴더를 다 맞추기 전에 알림이 생긴다
+until_ 20 noserver
+F=/root/fresh; t0=$(ms)
+WINEPREFIX=$F wine Z:\\tmp\\slow.exe < /dev/null > /dev/null 2>&1 &
+fresh=$!
+seen=''; if until_ 15 has_opening; then seen=$(ms); fi
+eq "처음 준비 동안에도 '여는 중' 이 생긴다" "slow / 맞추는 중" "$(cat "/tmp/opening/$(opening)" 2>/dev/null) / $(if [ -s "$F/.pocketop-wine" ]; then echo 다 맞춤; else echo 맞추는 중; fi)"
+[ -z "$seen" ] || echo "알림: 새 폴더에서 '여는 중' 까지 $((seen - t0))ms"
+until_ 120 has_win slow.exe
+if until_ 10 empty; then r=yes; else r=no; fi; eq "창이 뜨면 거둔다 (새 폴더)" yes "$r"
+WINEPREFIX=$F wineserver -k 2> /dev/null || true
+wait "$fresh" 2> /dev/null || true
 echo "끝까지 돌았음"

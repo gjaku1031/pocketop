@@ -1,7 +1,7 @@
 #!/usr/bin/python3
 """윈도우 폴더(WINEPREFIX) 하나의 도우미 (ADR-0071 결정 3). 감싸개(wine)가 데스크탑에서 그 폴더의 프로그램을 띄울 때 없으면 띄운다.
 
-  tray.py <폴더>    환경은 감싸개가 준 것 그대로. 그 폴더의 도우미가 이미 돌면 그냥 끝난다 (잠금 <폴더>/.pocketop-tray 에 번호)
+  tray.py <폴더>    환경은 감싸개가 준 것 그대로. 그 폴더의 도우미가 이미 돌면 그냥 끝난다 (잠금 <폴더>/.pocketop-tray, 번호는 .pocketop-tray.pid)
 
 그 폴더의 모든 프로그램에 대해 (프로그램 이름은 모른다):
   - 트레이 아이콘을 KDE 의 트레이에 둔다 (StatusNotifierItem). 아이콘은 tray.exe 가 프로그램에게서 받는다 (소스는 저장소의 guest/wine-tray/tray.c).
@@ -349,16 +349,22 @@ def main(prefix):
     except BlockingIOError:   # 이미 맡은 것이 있다
         return
     signal.signal(signal.SIGUSR1, signal.SIG_IGN)   # 준비되기 전에 온 것은 흘린다: 어차피 막 띄운 참이다
-    lock.truncate(0)
-    lock.write(str(os.getpid()))
-    lock.flush()
+    # 번호는 다 쓴 뒤 이름을 바꿔 둔다: 감싸개가 빈 파일이나 반쯤 쓴 번호를 읽지 않게
+    number = os.path.join(prefix, ".pocketop-tray.pid")
+    with open(number + ".new", "w", encoding="ascii") as f:
+        f.write("%d\n" % os.getpid())
+    os.replace(number + ".new", number)
     tray = Tray(prefix)
     GLibUnix.signal_add(GLib.PRIORITY_DEFAULT, signal.SIGUSR1, tray.pressed)
     tray.loop.run()
     for icon in tray.icons.values():
         icon.close()
     tray.helper.stdin.close()
-    lock.truncate(0)
+    # 잠금을 쥔 채 번호를 거둔다. 잠금은 프로세스가 끝날 때 풀린다
+    try:
+        os.unlink(number)
+    except OSError:
+        pass
 
 
 if __name__ == "__main__":

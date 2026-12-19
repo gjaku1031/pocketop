@@ -132,7 +132,7 @@ class WineTray(unittest.TestCase):
         self.until(lambda: self.file("heard") == press * 2, "'열기' 도 누름이다")
 
     def with_lock_number(self):
-        self.until(lambda: self.file("prefix/.pocketop-tray").strip() == str(self.tray.pid), "잠금에 제 번호를 적는다")
+        self.until(lambda: self.file("prefix/.pocketop-tray.pid").strip() == str(self.tray.pid), "번호 파일에 제 번호를 적는다")
 
     def test_quit_ends_that_program_only(self):
         """'끝내기' 는 그 프로그램에만 윈도우를 끌 때의 말을 보낸다 (tray.exe 에 번호 한 줄). 끝나면 끝내 버리지 않는다"""
@@ -169,7 +169,7 @@ class WineTray(unittest.TestCase):
         self.say("gone 300")
         self.until(lambda: not self.items(), "아이콘이 사라진다")
         self.assertEqual(0, self.tray.wait(15))
-        self.assertEqual("", self.file("prefix/.pocketop-tray"), "잠금의 번호를 지운다")
+        self.assertFalse(os.path.exists(os.path.join(self.t, "prefix/.pocketop-tray.pid")), "번호 파일을 거둔다")
 
     def test_one_per_prefix(self):
         """같은 폴더의 도우미는 하나: 둘째는 바로 끝난다"""
