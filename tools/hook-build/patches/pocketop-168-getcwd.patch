@@ -1,6 +1,6 @@
 Pocketop: 상류에 없는 Pocketop 의 고침 (pocketop#168). getcwd 가 폰의 긴 경로 대신 게스트 경로를 답한다 (Konsole 의 프롬프트, 파이썬의 os.getcwd).
 코드와 까닭은 tools/hook-build/pocketop/getcwd.c 에 있고 build-hook.sh 가 hook/pocketop/getcwd.c 로 넣는다. 이 패치는 부르는 줄만 단다.
-Bun 실행 파일인지는 rawtrap.c(pocketop-308-bun-rawtrap.patch)가 알려 준다. 시험은 test/getcwd-test.sh.
+Bun 실행 파일인지는 rawsys.c(pocketop-rawsys.patch)가 알려 준다. 시험은 test/getcwd-test.sh.
 상류 DroidDeck#3481 (5f129fb4d) 이 getcwd(NULL, …) 의 바인드 경로를 고쳤지만 rootfs 앞부분은 여전히 떼지 않는다. dcwd_get 이 그 일까지 하므로 상류의 세 줄을 대신한다.
 상류 #3734 는 /proc/self/cwd 를 getcwd 와 같은 꼴(긴 경로)로 답하게 바꿨다. 우리 getcwd 는 게스트 경로이므로 그것도 게스트 경로로 둔다 (Bun 만 긴 경로).
 
