@@ -23,6 +23,12 @@ final class DesktopOwner implements Runnable {
         void started(Process p);
         /** 메인 프로세스에 알린다 ({@code GuiService.DESKTOP_*}) */
         void state(int state);
+        /**
+         * 데스크탑이 돌기 시작했다·끝났다. 도는 동안 Wi-Fi 의 멀티캐스트를 받게 한다 (ADR-0071): 게스트의 프로그램(Wine 의 메신저 등)이
+         * 같은 망의 기기를 찾는 mDNS·SSDP 는 안드로이드가 막아 둔 멀티캐스트로 온다
+         * @param on 돌기 시작했으면 true, 끝났으면 false
+         */
+        void running(boolean on);
         /** 흐른 시각 (ms) */
         long now();
     }
@@ -105,9 +111,14 @@ final class DesktopOwner implements Runnable {
                     Process p = port.start();
                     boolean late;
                     synchronized (this) { running = p; late = quitting || stopping; }
-                    if (late) p.destroy();   // 띄우는 사이에 끝내라고 했다: quit·stop 은 이 프로세스를 못 봤다
-                    else port.started(p);
-                    code = p.waitFor();
+                    port.running(true);
+                    try {
+                        if (late) p.destroy();   // 띄우는 사이에 끝내라고 했다: quit·stop 은 이 프로세스를 못 봤다
+                        else port.started(p);
+                        code = p.waitFor();
+                    } finally {
+                        port.running(false);
+                    }
                     Log.i(GuiService.TAG, "데스크탑 종료 " + code);
                 } catch (InterruptedException e) {
                     throw e;

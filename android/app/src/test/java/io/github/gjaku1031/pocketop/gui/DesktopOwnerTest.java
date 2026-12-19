@@ -40,6 +40,8 @@ class DesktopOwnerTest {
         final BlockingQueue<FakeProcess> started = new LinkedBlockingQueue<>();
         final BlockingQueue<Integer> states = new LinkedBlockingQueue<>();
         final List<String> order = new CopyOnWriteArrayList<>();
+        /** running(on) 을 받은 차례 */
+        final BlockingQueue<Boolean> multicast = new LinkedBlockingQueue<>();
         @Override public boolean usable() { looked.incrementAndGet(); return usable; }
         @Override public void sweep() { order.add("치움"); }
         @Override public Process start() throws Exception {
@@ -52,6 +54,7 @@ class DesktopOwnerTest {
         }
         @Override public void started(Process p) { started.add((FakeProcess) p); }
         @Override public void state(int state) { states.add(state); }
+        @Override public void running(boolean on) { multicast.add(on); }
         @Override public long now() { return 0; }   // 모두 같은 때: 두 번 끝나면 그만둔다
         FakeProcess next() throws InterruptedException {
             FakeProcess p = started.poll(5, TimeUnit.SECONDS);
@@ -107,6 +110,26 @@ class DesktopOwnerTest {
         }
         assertEquals(1, port.most.get());
         assertEquals(11, port.starts.get());
+    }
+
+    @Test void 데스크탑이_도는_동안만_멀티캐스트를_쥔다() throws Exception {
+        thread.start();
+        owner.surface(true);
+        FakeProcess p = port.next();
+        assertEquals(Boolean.TRUE, port.multicast.poll(5, TimeUnit.SECONDS));
+        assertNull(port.multicast.poll(100, TimeUnit.MILLISECONDS), "떠 있는 동안 놓았다");
+        owner.surface(false);
+        port.kill(p);
+        assertEquals(Boolean.FALSE, port.multicast.poll(5, TimeUnit.SECONDS));
+    }
+
+    @Test void 띄우지_못하면_멀티캐스트를_쥐지_않는다() throws Exception {
+        port.broken = true;
+        thread.start();
+        owner.surface(true);
+        port.await(GuiService.DESKTOP_STARTING);
+        Thread.sleep(150);
+        assertTrue(port.multicast.isEmpty(), "띄우지 못했는데 쥐었다");
     }
 
     @Test void 띄울_때마다_먼저_남은_것을_치운다() throws Exception {

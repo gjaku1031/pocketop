@@ -110,6 +110,8 @@ public class PocketopService extends Service {
         // 게스트 웹캠 (#420): 게스트 /dev/video0 이 붙는 /run/pocketop/camera.sock. 카메라는 게스트가 스트림을 켤 때만 연다
         io.github.gjaku1031.pocketop.camera.CameraFeed.get(app).start();
         io.github.gjaku1031.pocketop.capability.DexWatch.start(app);   // DeX 가 모니터를 가져가면 Pocketop 알림 (#20)
+        // 윈도우 프로그램을 여는 동안 폰에 '여는 중' (ADR-0071): 게스트의 Wine 감싸개가 /run/pocketop/wine-opening 에 둔다
+        io.github.gjaku1031.pocketop.wine.AndroidWineOpenings.of(app).start();
         // 우분투를 까는 동안의 진행을 상시 알림에 (#24)
         GuestInstall.get(app).addListener(jobListener);
         GuestWork.PROCESS.addObserver(workListener);
