@@ -47,15 +47,6 @@
       "recommended": "unchecked"
     },
     {
-      "id": "wine",
-      "repository": "https://github.com/gjaku1031/pocketop",
-      "path": "extensions/wine",
-      "version": "1.0.2",
-      "commit": "40607c40282a8f439bb708f2653905f332a1b0e9",
-      "sha256": "3640399696cab964bafecec86b472eccbc782e02619e250470714eb2a6a27567",
-      "component": true
-    },
-    {
       "id": "kakaotalk",
       "repository": "https://github.com/gjaku1031/pocketop",
       "path": "extensions/kakaotalk",
@@ -99,6 +90,15 @@
       "reason": {
         "ko": "위험해서 내린 것이 아닙니다. 공식 목록에서 내려 앞으로 새 판이 나오지 않습니다. 계속 써도 됩니다. 다시 설치할 수는 없습니다.",
         "en": "It is not dangerous. It left the official list and gets no more updates. You can keep using it, but it can't be installed again."
+      }
+    },
+    {
+      "id": "wine",
+      "repository": "https://github.com/gjaku1031/pocketop",
+      "date": "2026-12-19",
+      "reason": {
+        "ko": "위험해서 내린 것이 아닙니다. Pocketop 0.5.6 부터 Wine 은 확장이 아니라 설정 › 우분투의 스위치입니다. 옮기려면 Pocketop 을 올리고 이 확장을 제거한 다음(카카오톡도 함께 제거되면 로그인과 대화는 남기기를 고르세요) 설정 › 우분투에서 Wine 을 켜고 카카오톡을 다시 설치하세요.",
+        "en": "It is not dangerous. From Pocketop 0.5.6 Wine is a switch in Settings › Ubuntu, not an extension. To move over, update Pocketop and remove this extension (if KakaoTalk is removed with it, choose to keep its sign-in and chats), then turn on Wine in Settings › Ubuntu and install KakaoTalk again."
       }
     }
   ]
