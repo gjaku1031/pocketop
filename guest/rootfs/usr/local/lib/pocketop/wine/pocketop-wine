@@ -1,5 +1,5 @@
 #!/usr/bin/python3
-"""윈도우 프로그램을 돌리는 확장이 쓰는 명령 (/opt/pocketop/bin/pocketop-wine). 앱의 설정 › 우분투에서 Wine 을 켜면 pocketop-wine-install 이 둔다.
+"""윈도우 프로그램을 돌리는 명령 (/opt/pocketop/bin/pocketop-wine). 앱의 설정 › 우분투에서 Wine 을 켜면 pocketop-wine-install 이 둔다.
 프로그램마다 폴더(WINEPREFIX) 하나를 준다.
 
   pocketop-wine prepare [--korean] [--check] <폴더>                  윈도우 환경을 만들거나, Wine 의 판이 바뀌었으면 맞춘다. 맞으면 바로 끝난다.

@@ -16,7 +16,7 @@
  * <li>{@link io.github.gjaku1031.pocketop.extension.GuestEngine} → {@link io.github.gjaku1031.pocketop.extension.EngineText}: 엔진을 부르고, 답을 사람에게 보일 글로.</li>
  * <li>{@link io.github.gjaku1031.pocketop.extension.Records}: 엔진의 기록을 읽는다. 무엇이 깔렸는지 묻는 곳은 모두 이것을 본다.</li>
  * <li>{@link io.github.gjaku1031.pocketop.extension.Services}: 기록에서 떠 있어야 할 프로그램을 정해 띄우고, 죽으면 다시 띄우고, 확장을 바꾸는 동안 내려 둔다.
- *     폰의 것은 {@link io.github.gjaku1031.pocketop.extension.AndroidServicesPort}, 내릴 프로세스를 찾는 것은 {@link io.github.gjaku1031.pocketop.extension.MarkedProcesses}.</li>
+ *     폰의 것은 {@link io.github.gjaku1031.pocketop.extension.AndroidServicesPort}, 내릴 프로세스를 찾는 것은 {@link io.github.gjaku1031.pocketop.guest.MarkedProcesses}.</li>
  * </ul>
  * 규칙의 뜻은 docs/extension-spec.md.
  */

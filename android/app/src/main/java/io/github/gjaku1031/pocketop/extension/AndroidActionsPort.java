@@ -1,5 +1,6 @@
 package io.github.gjaku1031.pocketop.extension;
 
+import io.github.gjaku1031.pocketop.guest.MarkedProcesses;
 import android.content.Context;
 import android.os.SystemClock;
 import android.util.Log;

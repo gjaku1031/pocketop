@@ -16,10 +16,9 @@ import android.widget.TextView;
 
 import io.github.gjaku1031.pocketop.extension.Declared;
 import io.github.gjaku1031.pocketop.extension.DeclaredWidgets;
-import io.github.gjaku1031.pocketop.extension.ExtensionAlerts;
 import io.github.gjaku1031.pocketop.extension.ExtensionPress;
 import io.github.gjaku1031.pocketop.extension.ExtensionRun;
-import io.github.gjaku1031.pocketop.extension.SideAlerts;
+import io.github.gjaku1031.pocketop.notify.SideAlerts;
 import io.github.gjaku1031.pocketop.settings.PocketopSettings;
 import io.github.gjaku1031.pocketop.settings.SettingEffects;
 import io.github.gjaku1031.pocketop.terminal.TerminalBackend;
@@ -303,7 +302,7 @@ final class PhoneWidgets {
 
     /** 한 줄: 에이전트의 알림이면 마크 · 제목 / 글 · 몇 분 전 (예전 Pocketop), 아니면 확장 이름: 제목 / 글 · 몇 분 전 */
     private View alertRow(SideAlerts all, SideAlerts.Row r, long now) {
-        ExtensionAlerts.Alert a = r.alert();
+        SideAlerts.Alert a = r.alert();
         LinearLayout row = new LinearLayout(act);
         row.setGravity(Gravity.CENTER_VERTICAL);
         row.setPadding(14, 12, 18, 12);

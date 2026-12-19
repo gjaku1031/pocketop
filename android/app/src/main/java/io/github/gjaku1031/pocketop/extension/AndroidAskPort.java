@@ -1,5 +1,6 @@
 package io.github.gjaku1031.pocketop.extension;
 
+import io.github.gjaku1031.pocketop.notify.SideAlerts;
 import android.content.Context;
 import android.content.Intent;
 import android.util.Log;
@@ -37,7 +38,7 @@ public final class AndroidAskPort implements Asks.Port {
     @Override public Set<String> muted() { return PocketopSettings.extensionsMuted(app); }
     @Override public MutedTargets mutedTargets() { return PocketopSettings.mutedTargets(app); }
     @Override public void muteTarget(String ext, String target, boolean off) { ((PocketopApp) app).muteTarget(ext, target, off); }
-    @Override public void alert(ExtensionAlerts.Alert a) { ((PocketopApp) app).sideAlerts().add(a, System.currentTimeMillis()); }
+    @Override public void alert(SideAlerts.Alert a) { ((PocketopApp) app).sideAlerts().add(a, System.currentTimeMillis()); }
     @Override public void clear(String ext, String tag) { ((PocketopApp) app).sideAlerts().clear(ext, tag); }
     @Override public void toast(String text) { toast.accept(text); }
 

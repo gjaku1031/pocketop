@@ -1,7 +1,7 @@
 #!/bin/bash
 # Pocketop: Wine 끄기 (설정 › 우분투의 Wine 스위치, 데스크톱 지우기도 먼저 부른다). pocketop-wine-install 이 더한 것을 지운다:
 # 명령 /opt/pocketop/bin/pocketop-wine, Hangover 패키지, 한글 배열 목록, 그 일 전에는 없던 우분투 패키지 가운데 남은 프로그램이 쓰지 않는 것.
-# 윈도우 프로그램의 폴더(WINEPREFIX)는 지우지 않는다: 그것을 쓰는 확장의 데이터다 (카카오톡이면 ~/.local/share/kakaotalk). 다시 켜면 그대로 쓴다.
+# 윈도우 프로그램의 폴더(WINEPREFIX)는 지우지 않는다: 그 안에 깐 프로그램과 그 데이터가 있다. 다시 켜면 그대로 쓴다.
 # 여러 번 돌려도 된다 (끊기면 앱이 다시 돌린다).
 set -euo pipefail
 case ${POCKETOP_LANG:-${LC_ALL:-${LC_MESSAGES:-${LANG:-}}}} in ko*) ko=1 ;; *) ko='' ;; esac

@@ -1,4 +1,4 @@
-package io.github.gjaku1031.pocketop.extension;
+package io.github.gjaku1031.pocketop.guest;
 
 import android.util.Log;
 
@@ -17,11 +17,11 @@ import java.util.function.Predicate;
  * 환경에 남은 표시로 찾는다. 스스로 환경을 비우고 띄운 것은 찾지 못한다.
  */
 public final class MarkedProcesses {
-    /** 엔진의 launch 와 {@link AndroidExtensionPort#launch} 가 넣는 변수 */
-    static final String VARIABLE = "POCKETOP_RUN";
+    /** 엔진의 launch 와 {@code extension.AndroidExtensionPort#launch} 가 넣는 변수 */
+    public static final String VARIABLE = "POCKETOP_RUN";
 
     /** TERM 을 보내고 KILL 까지 (종료 타일의 PocketopQuit.GUEST_GRACE_MS 와 같은 값), KILL 뒤에 기다리는 상한, 그동안 다시 보는 간격 */
-    static final long GRACE_MS = 3_000, KILL_MS = 2_000, LOOK_MS = 100;
+    public static final long GRACE_MS = 3_000, KILL_MS = 2_000, LOOK_MS = 100;
 
     /** 폰의 프로세스 */
     public interface Phone {
@@ -47,7 +47,7 @@ public final class MarkedProcesses {
     }
 
     /** 표시의 값이 조건에 맞는 것의 pid. 읽을 수 없는 프로세스(남의 uid, 그새 끝남)는 건너뛴다 */
-    static List<Integer> find(Path proc, Predicate<String> mark) { return find(proc, VARIABLE, mark); }
+    public static List<Integer> find(Path proc, Predicate<String> mark) { return find(proc, VARIABLE, mark); }
 
     /** @param variable 표시를 든 환경 변수. 확장 밖의 것(즐겨찾기의 명령)은 다른 이름을 쓴다: 서비스를 걷을 때 함께 내려가지 않게 */
     public static List<Integer> find(Path proc, String variable, Predicate<String> mark) {

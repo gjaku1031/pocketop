@@ -6,7 +6,7 @@ import android.os.SystemClock;
 import android.util.Log;
 
 import io.github.gjaku1031.pocketop.R;
-import io.github.gjaku1031.pocketop.extension.MarkedProcesses;
+import io.github.gjaku1031.pocketop.guest.MarkedProcesses;
 import io.github.gjaku1031.pocketop.failure.FailureText;
 import io.github.gjaku1031.pocketop.guest.GuestFiles;
 import io.github.gjaku1031.pocketop.guest.GuestState;

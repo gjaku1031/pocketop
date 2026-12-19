@@ -1,5 +1,6 @@
 package io.github.gjaku1031.pocketop.extension;
 
+import io.github.gjaku1031.pocketop.notify.SideAlerts;
 import android.util.Log;
 
 import io.github.gjaku1031.pocketop.R;
@@ -44,7 +45,7 @@ public final class Asks {
         /** 잠깐 알림 (폰 머리줄, 모니터 구석) */
         void toast(String text);
         /** 오른쪽 칸의 알림 목록 ({@link SideAlerts#add}) */
-        void alert(ExtensionAlerts.Alert a);
+        void alert(SideAlerts.Alert a);
         /** 그 묶음의 줄을 거둔다 ({@link SideAlerts#clear}) */
         void clear(String ext, String tag);
         /** 폰의 공유 시트. 열지 못했으면 false */
@@ -123,7 +124,7 @@ public final class Asks {
                     if (!limit.tell(callers, tag)) return new Reply(REFUSED);
                     notices.tell(Texts.get(R.string.ask_told, name));
                     port.toast(name + ": " + (title.isEmpty() ? "" : title + " — ") + text.replace('\n', ' '));
-                    port.alert(new ExtensionAlerts.Alert(id, name, tag, title, text, !o.optBoolean("quiet") && limit.aloud(callers), agent, open));
+                    port.alert(new SideAlerts.Alert(id, name, tag, title, text, !o.optBoolean("quiet") && limit.aloud(callers), agent, open));
                     return new Reply(DONE);
                 }
                 case "confirm": {

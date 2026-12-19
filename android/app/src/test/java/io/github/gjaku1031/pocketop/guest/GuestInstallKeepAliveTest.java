@@ -17,9 +17,8 @@ import java.util.List;
 class GuestInstallKeepAliveTest {
     private final GuestWork work = new GuestWork();
     private int kept;
-    private boolean extensionBusy;
     private final List<Runnable> started = new ArrayList<>();
-    private final GuestInstall gi = new GuestInstall(null, () -> kept++, started::add, work, () -> extensionBusy, new FakePrograms());
+    private final GuestInstall gi = new GuestInstall(null, () -> kept++, started::add, work, () -> { });
 
     @Test void 긴_일을_시작하면_한_번_살려_둔다() {
         assertTrue(gi.start(GuestInstall.Job.REFRESH, false));
@@ -48,16 +47,6 @@ class GuestInstallKeepAliveTest {
         gi.start(GuestInstall.Job.REFRESH, false);
         assertFalse(gi.start(GuestInstall.Job.DESKTOP, false));
         assertEquals(1, kept);
-    }
-
-    @Test void 확장을_까는_동안은_시작하지_않는다() {
-        extensionBusy = true;
-        assertFalse(gi.start(GuestInstall.Job.BASE, true));
-        assertFalse(gi.running());
-        assertNull(work.now(), "거절한 일이 자리를 쥐고 있지 않는다");
-        assertEquals(0, started.size());
-        extensionBusy = false;
-        assertTrue(gi.start(GuestInstall.Job.BASE, true));
     }
 
     @Test void 우분투가_바뀌었을_때만_알린다() {

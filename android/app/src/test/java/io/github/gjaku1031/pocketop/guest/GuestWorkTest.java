@@ -23,7 +23,7 @@ import java.util.List;
 class GuestWorkTest {
     @TempDir File files;
     private final GuestWork work = new GuestWork();
-    private final GuestInstall install = new GuestInstall(null, () -> { }, r -> { }, work, () -> false, new FakePrograms());
+    private final GuestInstall install = new GuestInstall(null, () -> { }, r -> { }, work, () -> { });
     private final BackupRunner backups = new BackupRunner(new FakeBackupPort(), work);
 
     @Test void 까는_동안에는_백업을_거절하고_무엇이_도는지_말한다() {

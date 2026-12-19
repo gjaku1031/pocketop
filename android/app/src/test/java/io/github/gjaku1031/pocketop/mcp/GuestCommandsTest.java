@@ -102,7 +102,7 @@ class GuestCommandsTest {
         assertEquals(List.of(), did);
         wine = true;
         assertFalse(run("ubuntu_wine_off", Map.of()).error);
-        assertTrue(phone.asked.get(0).contains("유지: Windows 프로그램의 데이터"), phone.asked.get(0));
+        assertTrue(phone.asked.get(0).contains("유지: 설치한 Windows 프로그램과 그 데이터"), phone.asked.get(0));
         assertEquals(List.of("wine off"), did);
     }
 

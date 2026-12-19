@@ -1,4 +1,4 @@
-package io.github.gjaku1031.pocketop.extension;
+package io.github.gjaku1031.pocketop.notify;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -19,10 +19,24 @@ public final class SideAlerts {
     /** 보일 줄의 수 (예전 Pocketop 의 AgentBoard.MAX_ROWS) */
     public static final int MAX = 8;
 
+    /**
+     * 알림 하나. 글은 이미 다듬은 것이다 ({@code extension.UntrustedText}).
+     *
+     * @param tag   묶음. 적지 않았으면 null 이고, 그런 알림은 저마다 한 줄이다
+     * @param title 적지 않았으면 빈 글
+     * @param aloud 소리와 진동을 낸다
+     * @param agent 에이전트의 알림이면 그 종류 ({@code claude}·{@code codex}·{@code other}), 아니면 null (#195)
+     * @param open  줄을 누르면 돌릴 확장의 제 명령과 인자. 없으면 빈 목록 (#195)
+     */
+    public record Alert(String ext, String name, String tag, String title, String text, boolean aloud, String agent, List<String> open) {
+        public Alert { open = List.copyOf(open); }
+        public Alert(String ext, String name, String tag, String title, String text, boolean aloud) { this(ext, name, tag, title, text, aloud, null, List.of()); }
+    }
+
     /** 폰의 알림창 */
     public interface Phone {
         /** 띄운다. key 가 같은 것은 덮는다 */
-        void post(String key, ExtensionAlerts.Alert a);
+        void post(String key, Alert a);
         void cancel(String key);
     }
 
@@ -33,7 +47,7 @@ public final class SideAlerts {
      * @param at     온 때 (벽시계 ms)
      * @param posted 알림창에도 띄웠다
      */
-    public record Row(String key, ExtensionAlerts.Alert alert, long at, boolean posted) { }
+    public record Row(String key, Alert alert, long at, boolean posted) { }
 
     private final Phone phone;
     /** 최근 것이 앞 */
@@ -52,7 +66,7 @@ public final class SideAlerts {
     public void removeObserver(Runnable r) { observers.remove(r); }
 
     /** 새 알림. 같은 묶음의 줄을 덮는다 */
-    public void add(ExtensionAlerts.Alert a, long now) {
+    public void add(Alert a, long now) {
         synchronized (this) {
             String key = key(a.ext(), a.tag() == null ? "\n" + seq++ : a.tag());
             Row old = remove(key);

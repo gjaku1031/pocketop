@@ -1,32 +1,49 @@
 #!/bin/bash
-# 앱의 Wine 을 진짜 Hangover 와 KWin 으로 보는 시험들의 공통 (wine-raise-test.sh, wine-paste-test.sh): 이미지를 만들고 plasma-container 의 시험 하나를 돌린다.
-# 설정 › 우분투의 Wine 스위치가 부르는 pocketop-wine-install 이 Hangover(308 MB)를 받아 이미지에 깐다. 처음 한 번은 몇 분 걸린다.
-# usage: tools/rootfs/wine-test.sh <plasma-container 안의 시험 이름> [Wine 폴더, 기본은 이 저장소의 guest/rootfs/usr/local/lib/pocketop/wine]
-#   폴더를 주면 그 파일로 돈다: 고치기 전 것과 견줄 때 (예: git worktree 의 같은 폴더)
+# 앱의 Wine 시험 (설정 › 우분투의 스위치, #141): 버리는 우분투 26.04 컨테이너에서 진짜 dpkg·apt 로 pocketop-wine-install·remove 와 deb 줄이기를 돌려 본다 (같은 폴더의 wine_test.py, 1분쯤).
+# 컨테이너는 사용자 네임스페이스 + chroot 다 (sudo·Docker 없이, tools/guest-bin/cross-run.sh). 게스트처럼 계정이 root 하나뿐이다.
+# 사용자 네임스페이스를 막아 둔 기계에서는 docker 로 돈다. 아키텍처는 이 기계의 것이다 (aarch64 면 게스트와 같은 arm64, CI 의 x64 runner 면 amd64).
+# 처음 한 번은 우분투 base 를 받아 python3 을 깐다 (~/.cache/pocketop-wine-test/<이 파일의 해시>/, 150 MB, 1분쯤). 시험 자체는 네트워크를 쓰지 않는다.
+# usage: tools/rootfs/wine-test.sh [unittest 인자…]   예: tools/rootfs/wine-test.sh -k Switch
 set -euo pipefail
-root=$(cd "$(dirname "$0")/../.." && pwd)
-here=$root/tools/rootfs/plasma-container
-home=$root/guest/rootfs/usr/local/lib/pocketop/wine
-name=$1 wine=$(realpath "${2:-$home}")
-command -v docker > /dev/null || { echo "FAIL docker 없음"; exit 1; }
-base=pocketop-plasma-test:$(sha256sum < "$here/Dockerfile" | cut -c1-12)
-docker image inspect "$base" > /dev/null 2>&1 || docker build -q -t "$base" - < "$here/Dockerfile" > /dev/null
-# Hangover 의 판이 바뀌면(pocketop-wine-install) 이미지도 새로
-install=$root/guest/rootfs/usr/local/sbin/pocketop-wine-install
-image=pocketop-wine-raise-test:$( (cat "$here/Dockerfile" "$install") | sha256sum | cut -c1-12)
-ctx=$(mktemp -d); trap 'rm -rf "$ctx"' EXIT
-cp "$install" "$home/slim.py" "$home/hangul-keyboards.py" "$ctx/"
-docker image inspect "$image" > /dev/null 2>&1 || docker build -q -t "$image" -f - "$ctx" > /dev/null << END
-FROM $base
-RUN apt-get update && apt-get install -y --no-install-recommends python3-gi clang lld llvm fonts-nanum curl ca-certificates && rm -rf /var/lib/apt/lists/*
-COPY . /wine-install
-RUN apt-get update && POCKETOP_WINE_HOME=/wine-install POCKETOP_STATE=/tmp/wine-state POCKETOP_WINE_LINK=/tmp/wine-link /wine-install/pocketop-wine-install && rm -rf /var/lib/apt/lists/* /tmp/wine-state /tmp/wine-link /wine-install
-END
-# 시험에만 쓰는 도구는 그 위에 따로 얹는다: 고쳐도 Hangover 를 다시 받지 않는다
-tools="RUN apt-get update && apt-get install -y --no-install-recommends wl-clipboard && rm -rf /var/lib/apt/lists/*"
-image2=pocketop-wine-test:$(printf '%s\n%s\n' "$image" "$tools" | sha256sum | cut -c1-12)
-docker image inspect "$image2" > /dev/null 2>&1 || printf 'FROM %s\n%s\n' "$image" "$tools" | docker build -q -t "$image2" - > /dev/null
-out=$(mktemp -d); trap 'rm -rf "$ctx" "$out"' EXIT
-docker run --rm --cap-add SYS_NICE -v "$wine:/wine:ro" -v "$here:/pocketop:ro" -v "$out:/out" "$image2" bash "/pocketop/$name.sh" 2>&1 |
-  grep -v '^dbus-run-session: ignoring' | tee "$out/all.log"
-! grep -q '^FAIL' "$out/all.log" && grep -q '^끝까지 돌았음' "$out/all.log"
+here=$(cd "$(dirname "$0")" && pwd); repo=$(cd "$here/../.." && pwd)
+# PATH 는 앱이 게스트의 명령에 주는 것과 같다 (LinuxRuntime.PATH). 정하지 않으면 docker 와 cross-run.sh 가 저마다 다른 것을 준다: 뒤의 것에는 /usr/local/bin 이 없다
+run=(env PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin PYTHONPATH=/repo/tools/rootfs PYTHONDONTWRITEBYTECODE=1 python3 -m unittest -v "$@" wine_test)
+if ! unshare --user --map-root-user true 2> /dev/null; then
+  command -v docker > /dev/null || { echo "wine-test.sh: 사용자 네임스페이스도 docker 도 쓸 수 없음" >&2; exit 1; }
+  # shellcheck disable=SC2016  # 컨테이너 안의 셸에서 풀린다
+  exec docker run --rm -v "$repo:/repo:ro" ubuntu:26.04 bash -c '
+    export DEBIAN_FRONTEND=noninteractive
+    { apt-get update && apt-get install -y --no-install-recommends python3; } > /tmp/setup.log 2>&1 || { tail -20 /tmp/setup.log; exit 1; }
+    exec "$@"' _ "${run[@]}"
+fi
+# 우분투 base 의 고정값은 tools/guest-bin/cross-setup.sh 와 같다
+case $(uname -m) in
+  x86_64) arch=amd64 sha=a496a960472ce474a59590b8987d3a1135d3cbef1991f3b1abe8cacfea8bf85a ;;
+  aarch64) arch=arm64 sha=5a1906794ced63a71a8119c3f211ef5f0bbe0a243001b4bbd41fdf80c5b219fd ;;
+  *) echo "wine-test.sh: 모르는 아키텍처 $(uname -m)" >&2; exit 1 ;;
+esac
+base=${POCKETOP_WINE_TEST_CACHE:-$HOME/.cache/pocketop-wine-test}
+env=$base/$(sha256sum "$0" | cut -c1-12)
+mkdir -p "$base"
+exec 9> "$base/lock"; flock 9   # runner 둘이 동시에 처음 부를 때
+if [ ! -e "$env/ok" ]; then
+  echo "wine-test.sh: 시험용 우분투를 만든다 → $env (처음 한 번, 1분쯤)" >&2
+  rm -rf "$env"
+  find "$base" -mindepth 2 -maxdepth 2 -name ok -mtime +14 -printf '%h\0' | xargs -0r rm -rf   # 2주 동안 안 쓴 옛것
+  mkdir -p "$env/root"
+  f=ubuntu-base-26.04.1-base-$arch.tar.gz
+  curl -fsSL --retry 3 -o "$env/$f" "https://cdimage.ubuntu.com/ubuntu-base/releases/26.04/release/$f"
+  echo "$sha  $env/$f" | sha256sum -c --quiet - >&2
+  tar -xzf "$env/$f" -C "$env/root" --no-same-owner --exclude='dev/*'; rm "$env/$f"
+  mkdir -p "$env/root/repo"
+  "$here/../guest-bin/cross-run.sh" "$env/root" - bash -c '
+    export DEBIAN_FRONTEND=noninteractive
+    { apt-get -o APT::Sandbox::User=root update && apt-get -o APT::Sandbox::User=root install -y --no-install-recommends python3 && apt-get clean
+    } > /setup.log 2>&1 || { tail -20 /setup.log >&2; exit 1; }'
+  touch "$env/ok"
+fi
+touch "$env/ok"
+flock -u 9
+work=$(mktemp -d "${TMPDIR:-/tmp}/pocketop-wine-test.XXXXXX"); trap 'rm -rf "$work"' EXIT
+cp -a "$env/root" "$work/root"
+"$here/../guest-bin/cross-run.sh" "$work/root" "$repo" "${run[@]}"

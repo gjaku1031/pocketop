@@ -1260,10 +1260,10 @@
     <string name="ubuntu_desktop_remove_desc">우분투 데스크톱(KDE Plasma)과 Chrome, Wine을 지운다. 홈과 사용자가 설치한 패키지는 남는다. 데스크톱이 닫힌다. 다시 설치할 때는 ubuntu_desktop_install.</string>
     <string name="ubuntu_desktop_remove_warn">삭제: 데스크톱(KDE Plasma)과 함께 설치된 프로그램, Chrome, Wine\n유지: 홈(파일, Chrome 프로필)과 직접 설치한 패키지</string>
     <string name="wine_on_title">Wine 켜기</string>
-    <string name="wine_on_desc">Windows 프로그램을 돌리는 Wine(Hangover)을 우분투 데스크톱에 설치한다. 약 310 MB를 받고 설치하면 약 800 MB를 쓴다. 묻는 것 없이 끝까지 간다. 카카오톡 같은 확장이 쓴다 (능력 wine). 끊긴 설치는 이어서 한다.</string>
+    <string name="wine_on_desc">Windows 프로그램을 돌리는 Wine(Hangover)을 우분투 데스크톱에 설치한다. 약 310 MB를 받고 설치하면 약 800 MB를 쓴다. 묻는 것 없이 끝까지 간다. 끊긴 설치는 이어서 한다.</string>
     <string name="wine_off_title">Wine 끄기</string>
-    <string name="wine_off_desc">Wine(Hangover)과 함께 설치된 패키지를 지운다. Windows 프로그램의 데이터(확장의 폴더, 예: 카카오톡의 로그인과 대화)는 남고 다시 켜면 그대로 쓴다. Wine을 쓰는 확장은 그때까지 열리지 않는다.</string>
-    <string name="wine_off_warn">삭제: Wine(Hangover)과 함께 설치된 패키지\n유지: Windows 프로그램의 데이터(카카오톡의 로그인과 대화 등)\nWine을 쓰는 확장은 다시 켤 때까지 열리지 않음</string>
+    <string name="wine_off_desc">Wine(Hangover)과 함께 설치된 패키지를 지운다. 설치한 Windows 프로그램과 그 데이터는 남고 다시 켜면 그대로 쓴다. 그 프로그램은 그때까지 열리지 않는다.</string>
+    <string name="wine_off_warn">삭제: Wine(Hangover)과 함께 설치된 패키지\n유지: 설치한 Windows 프로그램과 그 데이터\n그 프로그램은 Wine을 다시 켤 때까지 열리지 않음</string>
     <string name="wine_is_off">Wine 꺼짐</string>
     <string name="ubuntu_replace_warn_none">약 100MB를 받아 우분투 설치. 삭제되는 것 없음</string>
     <string name="ubuntu_replace_warn_keep">삭제: 설치한 패키지, 데스크톱, Chrome, 시스템 설정\n유지: 홈(파일·ssh 키·Claude 설정)과 앱 설정\n마지막 백업: %1$s</string>
@@ -1289,7 +1289,7 @@
     <string name="settings_ubuntu_desktop_sub">약 1.2GB, 빠른 네트워크에서 3분쯤</string>
     <string name="settings_ubuntu_desktop_remove_sub">홈과 직접 설치한 패키지는 유지</string>
     <string name="settings_wine">Wine</string>
-    <string name="settings_wine_sub">카카오톡 같은 확장의 Windows 프로그램 실행. 약 310MB</string>
+    <string name="settings_wine_sub">Windows 프로그램 실행. 약 310MB</string>
     <string name="settings_ubuntu_backup">백업</string>
     <string name="settings_ubuntu_backup_sub">우분투와 앱 설정을 암호화한 파일 하나. 그동안 데스크톱이 닫힘</string>
     <string name="settings_ubuntu_restore">복원</string>

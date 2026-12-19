@@ -37,7 +37,7 @@ public final class GuestState {
     public final boolean desktopUnpacked;
     /** 데스크탑을 지울 수 있다: 깔 때 적은 패키지 목록이 있다 (pocketop-desktop-remove). 이 목록을 적기 전에 깐 데스크탑에는 없다 */
     public final boolean desktopRemovable;
-    /** 앱의 Wine 이 켜져 있다 (설정 › 우분투의 스위치, 확장의 능력 wine) */
+    /** 앱의 Wine 이 켜져 있다 (설정 › 우분투의 스위치) */
     public final boolean wine;
 
     private GuestState(File root, boolean installed) {

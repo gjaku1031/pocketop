@@ -13,6 +13,7 @@ import android.util.Log;
 
 import io.github.gjaku1031.pocketop.PocketopApp;
 import io.github.gjaku1031.pocketop.R;
+import io.github.gjaku1031.pocketop.notify.SideAlerts;
 import io.github.gjaku1031.pocketop.text.Texts;
 
 import java.util.ArrayList;
@@ -36,27 +37,13 @@ public final class ExtensionAlerts {
     /** 모든 확장의 줄을 합친 수. 안드로이드는 앱 하나의 알림이 50 을 넘으면 새 것을 버린다: 앱의 몫을 남기고, 넘치면 우리가 오래된 것부터 거둔다 */
     static final int LINES = 40;
 
-    /**
-     * 알림 하나. 글은 이미 다듬은 것이다 ({@link UntrustedText}).
-     *
-     * @param tag   묶음. 적지 않았으면 null 이고, 그런 알림은 저마다 한 줄이다
-     * @param title 적지 않았으면 빈 글
-     * @param aloud 소리와 진동을 낸다
-     * @param agent 에이전트의 알림이면 그 종류 ({@code claude}·{@code codex}·{@code other}), 아니면 null (#195)
-     * @param open  줄을 누르면 돌릴 확장의 제 명령과 인자. 없으면 빈 목록 (#195)
-     */
-    public record Alert(String ext, String name, String tag, String title, String text, boolean aloud, String agent, List<String> open) {
-        public Alert { open = List.copyOf(open); }
-        public Alert(String ext, String name, String tag, String title, String text, boolean aloud) { this(ext, name, tag, title, text, aloud, null, List.of()); }
-    }
-
     /** 떠 있는 줄 하나 */
     record Line(String ext, String tag, long at) { }
 
     private ExtensionAlerts() { }
 
     /** @param key 줄의 열쇠 ({@link SideAlerts.Row#key}). 같은 열쇠의 줄은 덮는다 */
-    static void show(Context app, String key, Alert a) {
+    static void show(Context app, String key, SideAlerts.Alert a) {
         NotificationManager nm = app.getSystemService(NotificationManager.class);
         try {
             NotificationChannel c = new NotificationChannel(CHANNEL, Texts.get(R.string.extension_alert_channel), NotificationManager.IMPORTANCE_HIGH);
@@ -87,7 +74,7 @@ public final class ExtensionAlerts {
     public static SideAlerts list(Context app) {
         Context c = app.getApplicationContext();
         return new SideAlerts(new SideAlerts.Phone() {
-            @Override public void post(String key, Alert a) { show(c, key, a); }
+            @Override public void post(String key, SideAlerts.Alert a) { show(c, key, a); }
             @Override public void cancel(String key) { ExtensionAlerts.cancel(c, key); }
         });
     }

@@ -1,5 +1,6 @@
 package io.github.gjaku1031.pocketop.extension;
 
+import io.github.gjaku1031.pocketop.guest.MarkedProcesses;
 import android.content.Context;
 import android.graphics.BitmapFactory;
 import android.os.Build;

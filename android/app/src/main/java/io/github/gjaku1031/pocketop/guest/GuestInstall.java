@@ -29,7 +29,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.Executor;
-import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
 import java.util.zip.GZIPInputStream;
 import java.util.zip.ZipEntry;
@@ -91,18 +90,6 @@ public final class GuestInstall {
         void installed();
     }
 
-    /** 화면이 없어도 저절로 도는 게스트 프로그램 (확장의 서비스, #36). {@link GuestUsers} 와 달리 앱이 떠 있는 동안 늘 있다 */
-    public interface Programs {
-        /** 모두 내린다. 다 내려가면 돌아온다. 돌려준 것을 부르면 다시 띄운다 */
-        Runnable hold();
-        /** 우분투가 깔렸거나 단계가 바뀌었다 */
-        void changed();
-        /** 우분투의 프로그램을 모두 끝낸다 ({@link #stopGuest}): 다시 띄우면 우분투가 새로 켜진 것이다 */
-        void ubuntuOff();
-        /** 우분투 일이 끝나 자리가 비었다: 그동안 미룬 일(끊긴 확장 일)을 한다 */
-        void workDone();
-    }
-
     @android.annotation.SuppressLint("StaticFieldLeak")   // 쥐고 있는 것은 앱 Context 다 (get 이 getApplicationContext 로 바꿔 넣는다)
     private static GuestInstall instance;
 
@@ -112,16 +99,8 @@ public final class GuestInstall {
             // 긴 일이 도는 동안 프로세스가 살아 있게 (#510: 어떤 일이 긴지는 여기서 안다)
             GuestInstall g = new GuestInstall(app, () -> io.github.gjaku1031.pocketop.PocketopService.keepAlive(app),
                     r -> new Thread(r, "pocketop-guest-install").start(), GuestWork.PROCESS,
-                    () -> ((io.github.gjaku1031.pocketop.PocketopApp) app).extensions().busy(),
-                    new Programs() {
-                        @Override public Runnable hold() { return ((io.github.gjaku1031.pocketop.PocketopApp) app).services().holdAll(); }
-                        @Override public void changed() { ((io.github.gjaku1031.pocketop.PocketopApp) app).services().refresh(); }
-                        @Override public void ubuntuOff() {
-                            ((io.github.gjaku1031.pocketop.PocketopApp) app).services().ubuntuOff();
-                            io.github.gjaku1031.pocketop.pacesetter.PhoneLinkFeed.of(app).ubuntuOff();
-                        }
-                        @Override public void workDone() { ((io.github.gjaku1031.pocketop.PocketopApp) app).extensions().recoverAndTell(); }
-                    });
+                    // 우분투의 프로그램이 모두 끝났다: 다시 띄우면 우분투가 새로 켜진 것이다
+                    () -> io.github.gjaku1031.pocketop.pacesetter.PhoneLinkFeed.of(app).ubuntuOff());
             g.recoverInterruptedSwap();
             g.recoverInterruptedImport();
             instance = g;   // 복구가 예외로 끝나면 다음 get 이 다시 해 본다
@@ -137,10 +116,8 @@ public final class GuestInstall {
     private final Runnable keepAlive;
     private final Executor worker;
     private final GuestWork work;
-    private final Programs programs;
-    /** 일이 끝나면 부를 것: 내려 둔 것을 다시 띄우거나, 내리지 않았으면 바뀌었다고 알린다. 일하는 스레드만 */
-    private Runnable programsBack;
-    private final BooleanSupplier inUse;
+    /** 우분투의 프로그램을 모두 끝냈다 ({@link #stopGuest}) */
+    private final Runnable ubuntuOff;
     private volatile boolean stop;
     /** 일이 돌고 있다. 끝을 알리기 직전에 내린다 (스레드가 아직 살아 있는 동안 화면이 '도는 중'으로 읽지 않게) */
     private volatile boolean active;
@@ -157,15 +134,13 @@ public final class GuestInstall {
     private volatile GuestUsers users;
 
     /** @param keepAlive 긴 일을 시작할 때 한 번 (앱에서는 PocketopService.keepAlive) · @param worker 일 하나를 돌리는 Executor (앱에서는 새 스레드)
-     * · @param inUse 확장 설치가 우분투를 고치고 있다. 그동안 우분투를 갈아 끼우거나 apt 를 돌리지 않는다 */
-    GuestInstall(Context app, Runnable keepAlive, Executor worker, GuestWork work, BooleanSupplier inUse, Programs programs) {
+     * · @param ubuntuOff 우분투의 프로그램을 모두 끝낸 뒤 ({@link #stopGuest}): 다시 띄우면 우분투가 새로 켜진 것이다 */
+    GuestInstall(Context app, Runnable keepAlive, Executor worker, GuestWork work, Runnable ubuntuOff) {
         this.app = app;
         this.keepAlive = keepAlive;
         this.worker = worker;
         this.work = work;
-        this.inUse = inUse;
-        this.programs = programs;
-        this.programsBack = programs::changed;
+        this.ubuntuOff = ubuntuOff;
     }
 
     /** 지난번 가져오기가 우분투를 바꾸다 끊겼으면 예전 우분투를 제자리로 ({@link ImportSwap}, #103). 남은 것은 따로 도는 스레드에서 지운다 */
@@ -306,11 +281,6 @@ public final class GuestInstall {
         keepAlive.run();   // active 를 올리기 전에: 여기서 예외가 나도 '도는 중'으로 박히지 않게
         if (!work.take(j.title)) return false;
         active = true;
-        if (inUse.getAsBoolean()) {   // 올린 뒤에 본다: 저쪽도 제 표시를 올린 뒤에 running() 을 보므로, 같은 때에 시작해도 둘 다 도는 일은 없다
-            active = false;
-            work.free();
-            return false;
-        }
         job = j;
         stop = committed = false;
         error = null;
@@ -418,7 +388,6 @@ public final class GuestInstall {
                 case DESKTOP: desktop(); break;
                 case DESKTOP_REMOVE:
                     step(ShownText.of(R.string.install_removing_desktop));
-                    programsBack = programs.hold();   // 도는 확장이 쓰는 패키지를 지운다. 데스크탑이 있어야 하는 것은 끝나고 뜨지 않는다
                     guest("/usr/local/sbin/pocketop-desktop-remove");
                     break;
                 case WINE:
@@ -428,7 +397,6 @@ public final class GuestInstall {
                     break;
                 case WINE_REMOVE:
                     step(ShownText.of(R.string.install_wine_off));
-                    programsBack = programs.hold();   // 확장의 서비스가 띄운 윈도우 프로그램도 끝낸다. 끝나면 다시 띄운다
                     guest("/usr/local/sbin/pocketop-wine-remove");
                     break;
             }
@@ -450,14 +418,10 @@ public final class GuestInstall {
             guestProcess = null;
             step = NO_STEP;
             total = 0;
-            Runnable back = programsBack;
-            programsBack = programs::changed;   // active 를 내리기 전에: 내리면 다른 스레드가 다음 일을 시작할 수 있다
             active = false;
             if (error != null) work.fail(j.title(), error);
             work.free();
             changed();
-            back.run();
-            programs.workDone();
         }
     }
 
@@ -521,7 +485,6 @@ public final class GuestInstall {
         File mark = new File(files, SWAP_MARK);
         try {
             if (hadOld) {
-                programsBack = programs.hold();
                 stopGuest(root);
                 Files.write(mark.toPath(), (keepHome ? KEEP_HOME : WIPE).getBytes(StandardCharsets.UTF_8));
                 if (!root.renameTo(old)) {
@@ -556,7 +519,7 @@ public final class GuestInstall {
      * 짝은 {@link #resumeGuest} (던졌을 때도 부른다)
      */
     void stopGuest(File root) throws IOException {
-        programs.ubuntuOff();
+        ubuntuOff.run();
         onMain(GuestUsers::stop, Texts.get(R.string.install_users_stopped));
         try {
             java.util.Set<Integer> left = new GuestStop(java.nio.file.Paths.get("/proc"), root, android.os.Process::sendSignal, Thread::sleep).await();

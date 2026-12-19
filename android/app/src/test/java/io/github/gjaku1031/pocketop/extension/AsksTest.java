@@ -1,5 +1,6 @@
 package io.github.gjaku1031.pocketop.extension;
 
+import io.github.gjaku1031.pocketop.notify.SideAlerts;
 import static org.junit.jupiter.api.Assertions.*;
 
 import io.github.gjaku1031.pocketop.notice.PocketopRequest;
@@ -28,7 +29,7 @@ class AsksTest {
     private static final class Phone implements Asks.Port {
         final Map<String, String> names = new HashMap<>(Map.of("example.a", "Alpha", "example.b", "Beta"));
         final TreeSet<String> blocked = new TreeSet<>(), muted = new TreeSet<>();
-        final List<ExtensionAlerts.Alert> alerts = new ArrayList<>();
+        final List<SideAlerts.Alert> alerts = new ArrayList<>();
         final List<String> toasts = new ArrayList<>(), shared = new ArrayList<>();
         boolean shares = true;
         @Override public String name(String id) { return names.get(id); }
@@ -38,7 +39,7 @@ class AsksTest {
         MutedTargets targets = MutedTargets.read("");
         @Override public MutedTargets mutedTargets() { return targets; }
         @Override public void muteTarget(String ext, String target, boolean off) { targets = off ? targets.with(ext, target) : targets.without(ext, target); }
-        @Override public void alert(ExtensionAlerts.Alert a) { alerts.add(a); }
+        @Override public void alert(SideAlerts.Alert a) { alerts.add(a); }
         final List<String> cleared = new ArrayList<>();
         @Override public void clear(String ext, String tag) { cleared.add(ext + "/" + tag); }
         @Override public void toast(String text) { toasts.add(text); }
@@ -183,12 +184,12 @@ class AsksTest {
     @Test void 알림은_폰의_알림으로도_묶음째_간다() throws Exception {
         assertEquals(Asks.DONE, code(A, json("do", "notify", "tag", "dev w1:p2", "title", "build", "text", "done")));
         assertEquals(Asks.DONE, code(A, json("do", "notify", "text", "plain")));
-        assertEquals(List.of(new ExtensionAlerts.Alert("example.a", "⁨Alpha⁩", "dev w1:p2", "⁨build⁩", "⁨done⁩", true),
-                new ExtensionAlerts.Alert("example.a", "⁨Alpha⁩", null, "", "⁨plain⁩", false)), phone.alerts, "잇달아 온 것은 소리 없이");
+        assertEquals(List.of(new SideAlerts.Alert("example.a", "⁨Alpha⁩", "dev w1:p2", "⁨build⁩", "⁨done⁩", true),
+                new SideAlerts.Alert("example.a", "⁨Alpha⁩", null, "", "⁨plain⁩", false)), phone.alerts, "잇달아 온 것은 소리 없이");
         now += AskLimit.ALOUD_MS;
         assertEquals(Asks.DONE, code(A, json("do", "notify", "text", "x", "quiet", true)));
         assertEquals(Asks.DONE, code(A, json("do", "notify", "text", "y")));
-        assertEquals(List.of(false, true), phone.alerts.stream().skip(2).map(ExtensionAlerts.Alert::aloud).toList(), "조용한 알림은 다음 소리를 막지 않는다");
+        assertEquals(List.of(false, true), phone.alerts.stream().skip(2).map(SideAlerts.Alert::aloud).toList(), "조용한 알림은 다음 소리를 막지 않는다");
         for (String bad : List.of(tagged("", "x"), tagged("x".repeat(Asks.TITLE + 1), "x"))) assertEquals(Asks.BAD, code(A, bad));
     }
 
@@ -233,7 +234,7 @@ class AsksTest {
     @Test void 대상을_적은_알림은_대상이_묶음이다() throws Exception {
         assertEquals(Asks.DONE, code(A, about("dev worker", "x")));
         assertEquals(Asks.DONE, code(A, json("do", "notify", "target", "dev worker", "tag", "dev w1:p2", "text", "y")));
-        assertEquals(List.of("dev worker", "dev w1:p2"), phone.alerts.stream().map(ExtensionAlerts.Alert::tag).toList());
+        assertEquals(List.of("dev worker", "dev w1:p2"), phone.alerts.stream().map(SideAlerts.Alert::tag).toList());
         for (String bad : List.of(about("", "x"), about("  ", "x"), about("\u200b", "x"), about("a\nb", "x"), about("a\tb", "x"), about("\ud800", "x"), about("x".repeat(Asks.TITLE + 1), "x"),
                 json("do", "notify", "target", 3, "text", "x")))
             assertEquals(Asks.BAD, code(A, bad), bad);

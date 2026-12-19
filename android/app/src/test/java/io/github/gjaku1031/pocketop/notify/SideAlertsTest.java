@@ -1,4 +1,4 @@
-package io.github.gjaku1031.pocketop.extension;
+package io.github.gjaku1031.pocketop.notify;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -11,14 +11,14 @@ import java.util.List;
 class SideAlertsTest {
     private final List<String> posted = new ArrayList<>(), cancelled = new ArrayList<>();
     private final SideAlerts list = new SideAlerts(new SideAlerts.Phone() {
-        @Override public void post(String key, ExtensionAlerts.Alert a) { posted.add(key); }
+        @Override public void post(String key, SideAlerts.Alert a) { posted.add(key); }
         @Override public void cancel(String key) { cancelled.add(key); }
     });
 
-    private static ExtensionAlerts.Alert alert(String tag, String text) { return new ExtensionAlerts.Alert("example.a", "Alpha", tag, "", text, true); }
+    private static SideAlerts.Alert alert(String tag, String text) { return new SideAlerts.Alert("example.a", "Alpha", tag, "", text, true); }
 
-    private static ExtensionAlerts.Alert agent(String tag) {
-        return new ExtensionAlerts.Alert("ssh", "Servers", tag, "worker", "Done · dev", true, "claude", List.of("pocketop-ssh", "focus", "dev", "w1:p2"));
+    private static SideAlerts.Alert agent(String tag) {
+        return new SideAlerts.Alert("ssh", "Servers", tag, "worker", "Done · dev", true, "claude", List.of("pocketop-ssh", "focus", "dev", "w1:p2"));
     }
 
     private List<String> texts() { return list.rows().stream().map(r -> r.alert().text()).toList(); }
@@ -33,7 +33,7 @@ class SideAlertsTest {
         list.add(alert("b", "2"), 2);
         list.add(alert("a", "3"), 3);
         assertEquals(List.of("3", "2"), texts());
-        list.add(new ExtensionAlerts.Alert("example.b", "Beta", "a", "", "4", true), 4);
+        list.add(new SideAlerts.Alert("example.b", "Beta", "a", "", "4", true), 4);
         assertEquals(List.of("4", "3", "2"), texts(), "묶음은 확장마다 따로");
     }
 
@@ -52,8 +52,6 @@ class SideAlertsTest {
         assertEquals(List.of("pocketop-ssh", "focus", "dev", "w1:p2"), r.alert().open());
         assertEquals(List.of(), list.rows());
         assertNull(list.take(r.key()));
-        assertEquals(List.of("run", "ssh", "open", "pocketop-ssh", "focus", "dev", "w1:p2"), ExtensionRun.open("ssh", r.alert().open()).args());
-        assertEquals("open:ssh/pocketop-ssh", ExtensionRun.open("ssh", r.alert().open()).mark());
     }
 
     // ================= 폰의 알림창 =================

@@ -208,10 +208,10 @@ public class PocketopApp extends Application {
         return asks;
     }
 
-    private io.github.gjaku1031.pocketop.extension.SideAlerts sideAlerts;
+    private io.github.gjaku1031.pocketop.notify.SideAlerts sideAlerts;
 
     /** 오른쪽 칸의 알림 목록 (#195). 아무 스레드에서 */
-    public synchronized io.github.gjaku1031.pocketop.extension.SideAlerts sideAlerts() {
+    public synchronized io.github.gjaku1031.pocketop.notify.SideAlerts sideAlerts() {
         if (sideAlerts == null) sideAlerts = io.github.gjaku1031.pocketop.extension.ExtensionAlerts.list(this);
         return sideAlerts;
     }
