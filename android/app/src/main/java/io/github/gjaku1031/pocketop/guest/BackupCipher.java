@@ -32,6 +32,8 @@ import javax.crypto.spec.SecretKeySpec;
  */
 public final class BackupCipher {
     static final byte[] MAGIC = "POCKETOP".getBytes(StandardCharsets.US_ASCII);
+    /** 이름을 바꾸기 전(앱 0.5.3 이하)의 백업 머리. 그 백업은 읽지 않는다: 알아보고 그렇다고 알리기만 한다 (ADR-0068) */
+    static final byte[] OLD_MAGIC = "DECKBK01".getBytes(StandardCharsets.US_ASCII);
     static final int HEADER = 8 + 1 + 4 + 16 + 4;
     static final int TAG = 16;
     private static final byte KDF_PBKDF2_SHA256 = 1;
@@ -49,6 +51,11 @@ public final class BackupCipher {
     /** 파일 첫 바이트들이 암호화된 Pocketop 백업인지 (예전 우분투 백업은 tar.gz: 1f 8b) */
     public static boolean isEncrypted(byte[] head) {
         return head.length >= MAGIC.length && Arrays.equals(Arrays.copyOf(head, MAGIC.length), MAGIC);
+    }
+
+    /** 파일 첫 바이트들이 이름을 바꾸기 전(0.5.3 이하)의 백업인지: 읽지 못한다고 바로 알린다 */
+    static boolean isBeforeRename(byte[] head) {
+        return head.length >= OLD_MAGIC.length && Arrays.equals(Arrays.copyOf(head, OLD_MAGIC.length), OLD_MAGIC);
     }
 
     public static OutputStream encrypt(OutputStream out, char[] password) throws IOException {

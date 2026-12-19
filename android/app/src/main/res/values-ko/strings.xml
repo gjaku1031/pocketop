@@ -1104,6 +1104,7 @@
     <string name="backup_no_stage">import 폴더를 만들 수 없습니다</string>
     <string name="backup_checking_password">비밀번호를 확인하는 중…</string>
     <string name="backup_not_pocketopbak">Pocketop 백업 파일이 아닙니다 (.pocketopbak 파일 필요)</string>
+    <string name="backup_before_rename">Pocketop 0.5.3 이하에서 만든 백업이라 읽을 수 없습니다</string>
     <string name="backup_not_backup">Pocketop 백업 파일이 아닙니다</string>
     <string name="backup_not_ours">Pocketop 백업 파일이 아니거나 손상되었습니다</string>
     <string name="backup_links">하드 링크 %1$,d개를 복사로 채움%2$s</string>
