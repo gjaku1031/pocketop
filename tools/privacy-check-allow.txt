@@ -45,7 +45,7 @@ email [\w.+%-]+@(?:[\w-]+\.)*example\.(?:com|net|org)\b
 # 글꼴의 글자 외곽선 바이트 속에서 세 글자가 우연히 값과 같다. 앞뒤가 글자가 아닌 바이트인 것을 눈으로 보았다 (12-12)
 file 개인값 d39e50e4bb52b4993b6a4eeb821a171254745bd824446af01e1f616b89fface0 android/app/src/main/assets/fonts/Pretendard-Medium.otf
 # 리뷰 담당자는 계정 이름으로만 적을 수 있다 (저장소 주소에 이미 드러나는 이름)
-file 개인값 f3d174479fba3d85b72555200e9e6ab4af959e1fdae4479a1453df7f0901b0b9 .github/CODEOWNERS
+file 개인값 74de1f99e0261f0817b5dab6dcb8f5fe343519ed9f2dfc79ba9232c691bf855e .github/CODEOWNERS
 # xkeyboard-config 의 COPYING 그대로 (#30): 저작권 줄에 저작자의 이메일이 여섯 개 있고, 저작권 표시는 남겨야 한다
 file email fc03f6535d16b3fe9beece45b84214a37e6ca4b6550c03cadaed7e1b951fb294 licenses/xkeyboard-config.txt
 # uucode 의 라이선스 글 그대로 (#45): 안에 든 UTF-8 풀기 코드의 저작권 줄에 저작자의 이메일이 하나 있다

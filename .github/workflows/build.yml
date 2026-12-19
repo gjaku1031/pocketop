@@ -12,9 +12,8 @@
 #     게스트 assets). 네이티브(C/JNI·CMake·gradle)를 고친 PR 만 네이티브도 컴파일한다. APK 묶기·훅 빌드와 시험·KWin 시험은 돌지 않는다
 #     (훅을 고친 PR 도). 이 파일이나 ci-plan.sh 를 고친 PR, 판단할 수 없을 때는 느린 층까지 모두 돈다.
 #   - 느린 층 = 손으로 (workflow_dispatch, 예: tools/gh workflow run build.yml --ref 060): 빠른 층의 검사 + apk job(debug·release 묶기, 단위 시험
-#     debug·release, lint, APK 검사) + guest-bin(훅 빌드·arm64 흉내 시험) + kwin-death. 입력 ext_engine 을 켜면 확장 엔진 시험도.
+#     debug·release, lint, APK 검사) + guest-bin(훅 빌드·arm64 흉내 시험) + kwin-death.
 #   - 릴리스 층 = main push·태그: 느린 층 전부 + 서명·개발판/안정판 publish.
-#   - 확장 엔진 시험(ext-engine, 26분)은 어느 층에서도 저절로 돌지 않는다 (0.6.0 에서 지울 코드)
 #   - 게스트 훅(guest-bin)은 입력(tools/guest-bin·tools/hook-build·guest/libpocketopgpu)이 같으면 캐시한 결과물을 쓰고 빌드·arm64 흉내 시험을 건너뛴다
 #   - 태그: 같은 커밋의 main build 가 끝나기를 GitHub 호스트 runner 에서 기다린다 (그동안 self-hosted 기계를 뺏지 않는다).
 #     main 에서 초록이었으면 시험을 건너뛰고 release APK 짓기·검사·Release 만, 아니면 모두 돈다
@@ -26,23 +25,16 @@ permissions:
   contents: read
 
 on:
-  # 공식 확장 목록만 바꾼 PR 과 머지는 앱을 새로 만들지 않는다: ext-index.yml 이 본다 (#37)
   pull_request:
     types: [opened, synchronize, reopened]
-    paths-ignore: ['**.md', 'docs/**', 'extensions/index.json']
+    paths-ignore: ['**.md', 'docs/**']
   push:
     branches: [main]
     # 안정판. 태그만 올린 push 에는 paths-ignore 가 걸리지 않는다
     tags: ['v[0-9]+.[0-9]+.[0-9]+']
-    paths-ignore: ['**.md', 'docs/**', 'extensions/index.json']
+    paths-ignore: ['**.md', 'docs/**']
   workflow_dispatch:
     inputs:
-      # 확장 엔진 시험(ext-engine job)은 이것을 켠 손 실행에서만 돈다
-      ext_engine:
-        description: '확장 엔진 시험(26분)도 돌린다'
-        type: boolean
-        required: false
-        default: false
       release_tag:
         # test-*: 브랜치에서 릴리스 단계를 시험할 때 (예: test-1). 시험 릴리스는 prerelease·latest 아님, 확인 뒤 지운다
         description: '이 태그로 시험 릴리스를 만든다: test-* (비우면 릴리스 없음)'
@@ -69,7 +61,6 @@ jobs:
       tests: ${{ steps.tag.outputs.tests || 'true' }}
       full: ${{ steps.plan.outputs.full }}
       native: ${{ steps.plan.outputs.native }}
-      ext_tools: ${{ steps.plan.outputs.ext_tools }}
     steps:
       # 이 저장소의 main·태그 push 에서 키가 없으면 실패한다: debug 키로 서명한 판이 나가면 쓰던 폰에 덮어 깔리지 않는다
       # (시크릿 이름을 바꾼 뒤 저장소 설정에 만들지 않은 때, #201·0.5.4). 값은 비었는지만 본다. 키를 푸는 것은 apk job
@@ -109,16 +100,16 @@ jobs:
           EVENT: ${{ github.event_name }}
           BASE: ${{ github.event.pull_request.base.sha }}
           HEAD: ${{ github.event.pull_request.head.sha }}
-        # PR 이 아니면(손 실행·main·태그) 느린 층까지 모두. PR 은 ci-plan.sh 가 정하고, 판단할 수 없으면(스크립트가 죽음, 답이 셋이 아님) 모두.
+        # PR 이 아니면(손 실행·main·태그) 느린 층까지 모두. PR 은 ci-plan.sh 가 정하고, 판단할 수 없으면(스크립트가 죽음, 답이 둘이 아님) 모두.
         # 받는 job 도 'false' 가 아니면 돈다 (android job 만 거꾸로: full 이 'false' 일 때만)
         run: |
-          all=$'full=true\nnative=true\next_tools=true'
+          all=$'full=true\nnative=true'
           if [ "$EVENT" != pull_request ]; then
             plan=$all
           elif ! plan=$(tools/ci/ci-plan.sh paths "$BASE" "$HEAD"); then
             echo "::warning::ci-plan.sh paths 실패 → 모두 돌린다"; plan=$all
           fi
-          for k in full native ext_tools; do
+          for k in full native; do
             grep -qxE "$k=(true|false)" <<< "$plan" || { echo "::warning::ci-plan.sh 의 답에 $k 가 없음 → 모두 돌린다"; plan=$all; break; }
           done
           printf '%s\n' "$plan" | tee -a "$GITHUB_OUTPUT"
@@ -134,10 +125,10 @@ jobs:
       - uses: actions/checkout@v4
 
       # 게스트 셸 스크립트와 tools/ 의 모든 셸 스크립트(CI 릴리스 등) 정적 검사 (ADR-0012 관문 2, #24·#5). 따로 된 job 이라 실패해도 빌드·테스트·lint 는 돈다.
-      # guest/·tools/·extensions/ 아래 *.sh 와 sh·bash shebang 이 있는 파일을 모두 본다 (shebang 없는 profile.d 는 파일 안 `# shellcheck shell=sh`)
-      - name: shellcheck (guest/, tools/, extensions/)
+      # guest/·tools/ 아래 *.sh 와 sh·bash shebang 이 있는 파일을 모두 본다 (shebang 없는 profile.d 는 파일 안 `# shellcheck shell=sh`)
+      - name: shellcheck (guest/, tools/)
         run: |
-          mapfile -t files < <(git ls-files guest tools extensions | while read -r f; do
+          mapfile -t files < <(git ls-files guest tools | while read -r f; do
             case $f in
               *.sh) echo "$f" ;;
               *) if head -1 "$f" | grep -qE '^#!.*/(env )?(ba|da)?sh\b'; then echo "$f"; fi ;;
@@ -235,26 +226,6 @@ jobs:
       - name: 글리프 검사 (아이콘 글리프는 이스케이프로)
         run: python3 tools/ci/glyph-check.py --selftest && python3 tools/ci/glyph-check.py
 
-      # 확장 규격(docs/extension-spec.md): 예제 manifest 가 스키마와 규칙을 통과하는지, 일부러 틀린 예제가 제 규칙에서 걸리는지,
-      # 묶음 해시와 판 범위가 규격의 정의대로인지, 규격 글의 필드 표가 스키마와 같은지. jsonschema 가 깔려 있으면 그것과도 견준다. 1초
-      - name: 확장 manifest 검사 (스키마·예제)
-        run: python3 tools/ci/ext-manifest-check.py --selftest
-
-      # 이 저장소가 내는 확장 (extensions/<이름>/). 진짜 Plasma 에 깔고 지우는 시험은 손으로: tools/rootfs/starter-test.sh, desktop-ext-test.sh, libreoffice-ext-test.sh.
-      # 앱의 Wine(설정 › 우분투의 스위치)도 손으로: wine-tray-test.sh, 진짜 Hangover 로 도는 wine-raise-test.sh·wine-paste-test.sh 는 arm64 기계에서만 (x64 runner 에는 Hangover 가 없다)
-      - name: 우리 확장의 manifest 검사
-        run: for m in extensions/*/extension.json; do python3 tools/ci/ext-manifest-check.py "${m%/*}" || exit 1; done
-
-      # 확장 목록의 도구(#37, docs/adr/0042): 임시 저장소와 버릴 키로. 목록 검사·커뮤니티 색인 20초, 서명·올리기·키 준비 30초.
-      # minisign 은 처음 한 번 받아 runner 사용자의 ~/.cache/pocketop 에 둔다. 목록 자체의 검사는 ext-index.yml
-      # 목록 도구(tools/ci/ext-*)를 고친 변경에서만 (preflight 의 ext_tools)
-      - name: 확장 목록 도구 시험 (검사·색인)
-        if: needs.preflight.outputs.ext_tools != 'false'
-        run: python3 tools/ci/ext-index-test.py
-      - name: 확장 목록 도구 시험 (서명·올리기·키 준비)
-        if: needs.preflight.outputs.ext_tools != 'false'
-        run: bash tools/ci/ext-publish-test.sh
-
       # 임시방편: Pocketop 코드의 주석 TODO·FIXME·HACK·XXX 에 이슈 번호가 없으면 실패 — 임시방편을 남기려면 까닭과 이슈를 (#156).
       # 상류 코드(android/moonlight, cpp/adrenotools)는 안 본다. 더한 줄의 후보 경고(--diff)는 리뷰어 몫. 1초
       - name: 임시방편 검사 (할 일 표시에 이슈 번호)
@@ -297,14 +268,10 @@ jobs:
       - name: guest sysusers 시험
         run: python3 tools/rootfs/sysusers_test.py
 
-      # 데스크탑 위 막대 위젯(확장 starter, #421): 값 파일 이름이 맞는지, 위젯 QML 이 읽히는지(#422, qmllint), 1초 (runner 에서 처음 한 번은 qmllint 받기로 1~2분).
-      # 칩 고르기는 node 로 돌린다: runner 마다 node 가 있다고 기대하지 않아 setup-node 로 갖춘다
+      # 아래 시간대 시험의 위젯 시계는 node 로 돌린다: runner 마다 node 가 있다고 기대하지 않아 setup-node 로 갖춘다
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      # 위젯 QML 시험(#422)이 쓰는 qmllint: runner 에 Qt 도구가 없어 PySide6 휠을 받아 사용자 캐시에 한 번 푼다 (tools/ci/qmllint.sh, pip·venv 없이)
-      - name: 데스크탑 위 막대 위젯 시험
-        run: bash tools/rootfs/mac-desktop-test.sh
 
       # 기본 데스크탑(#25): 새로 깔아도 예전 손질 홈이어도 KDE 기본 (#187), 브라우저는 깔지 않음, 주소 열기. 가짜 KDE 명령으로, 몇 초
       - name: 기본 데스크탑 시험
@@ -330,38 +297,18 @@ jobs:
       - name: 게스트 터미널 부르기 시험
         run: bash tools/rootfs/terminal-toggle-test.sh
 
-      # 스타터의 앱 단축키가 사람이 고르지 않은 단축키를 쥐지 않는지, launcher 에서 갈아탄 뒤에도 (#175, #216). 가짜 KDE 로. 몇 초
-      - name: 확장의 단축키 시험
-        run: bash tools/rootfs/ext-keys-test.sh
-
-      # 앱의 소켓에 붙는 게스트 명령 (pocketop-mcp 의 토큰, 확장의 부탁)을 가짜 앱과 (몇 초, #70)
-      - name: 확장의 부탁 시험
-        run: python3 tools/rootfs/ext-ask-test.py
-
       # 즐겨찾기 타일이 우분투에서 하는 일(#157): 앱 목록·열기·명령을 임시 홈과 가짜 gdbus·gio 로. 몇 초
       - name: 즐겨찾기 타일 시험
         run: python3 tools/rootfs/favourite-test.py
 
-  # 확장 엔진(#33, guest/rootfs/usr/local/lib/pocketop/ext_engine.py): 버리는 우분투 26.04 컨테이너에서 진짜 apt·dpkg 로 깔고 지워 본다.
-  # 예제 확장을 깔고 지운 뒤 패키지 집합과 파일이 전과 같은지, 사용자가 고친 파일, apt·스크립트 실패, 그만두기, 단계마다 죽이기, 같이 쓰는 패키지,
-  # 그리고 리뷰(PR #92)의 재현: 판이 올라간 패키지의 파일, 링크 너머, 한 선언의 실패, 잘린 패키지 목록.
-  # 컨테이너는 사용자 네임스페이스 + chroot (guest-bin 과 같은 길), 그것이 막힌 runner 에서는 docker. 처음 한 번은 우분투 base 를 받아
-  # runner 사용자의 ~/.cache/pocketop-ext-test 에 둔다 (1분). 시험은 23분쯤이고 runner 가 바쁘면 30분을 넘겨 따로 된 job 으로 둔다.
-  # 저절로 돌지 않는다: 0.6.0 에서 지울 코드이고 줄을 26분 막아서 (사용자 12-20). 손으로 돌릴 때 입력 ext_engine 을 켜면 돈다.
-  # 앱의 Wine 스위치 스크립트 시험(ext_wine_test.py)도 여기 들어 있어 같이 손으로만 돈다. 이 job 에 기대는 job 은 없다
-  ext-engine:
-    needs: preflight
-    if: github.event_name == 'workflow_dispatch' && inputs.ext_engine
-    runs-on: ${{ github.event.repository.private && fromJSON('["self-hosted","linux","x64"]') || 'ubuntu-latest' }}
-    timeout-minutes: 45
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: 확장 엔진 시험 (tools/rootfs/ext-engine-test.sh)
-        run: bash tools/rootfs/ext-engine-test.sh
+      # 앱의 Wine(설정 › 우분투의 스위치, #141): 버리는 우분투 26.04 컨테이너(사용자 네임스페이스 + chroot)에서 진짜 dpkg·apt 로
+      # pocketop-wine-install·remove 와 deb 줄이기를 돌린다. 처음 한 번은 우분투 base 를 받아 runner 사용자의 ~/.cache/pocketop-wine-test 에 둔다 (1분),
+      # 그 뒤는 시험만. 빠른 층(PR)에서도 돈다: 이 job 은 android job 보다 짧아 PR 의 시간을 늘리지 않는다
+      - name: Wine 스크립트 시험 (tools/rootfs/wine-script-test.sh)
+        run: bash tools/rootfs/wine-script-test.sh
 
   # KWin 이 죽은 데스크탑(#114, F-61): 저장소의 pocketop-desktop·pocketop-kwin 을 진짜 Plasma 로 띄우고 KWin 을 죽여, 앱이 지켜보는 프로세스가 끝나는지 본다.
-  # 컨테이너는 ext-engine 과 같은 길이다. 처음 한 번은 Plasma 를 받아 runner 사용자의 ~/.cache/pocketop-kwin-test 에 둔다 (1.6 GB, 5~10분). 그 뒤는 1분.
+  # 컨테이너는 Wine 스크립트 시험과 같은 길(사용자 네임스페이스 + chroot)이다. 처음 한 번은 Plasma 를 받아 runner 사용자의 ~/.cache/pocketop-kwin-test 에 둔다 (1.6 GB, 5~10분). 그 뒤는 1분.
   # 느린 층·릴리스 층에서 (PR 은 돌지 않는다). 태그에서 main 이 이미 초록이면 건너뛴다
   kwin-death:
     needs: preflight
@@ -414,7 +361,7 @@ jobs:
 
       # 방금 빌드한 훅으로 작은 rootfs 를 만들어 돌려 본다: Bun(Claude Code)이 직접 부르는 경로 시스템 콜의 덫 (#308),
       # readlink 답 끝의 NUL (DroidDeck#3386, #386), Chrome 이 웹캠을 쓰는 ioctl 순서의 가짜 V4L2 카메라 (#420),
-      # 옛 커널에서 ghostty 가 셸의 끝을 아는 pidfd (#59), ghostty 1.3 의 쓰기 칸 늘리기 (pocketop#150), 긴 유닉스 소켓 이름 (pocketop#165),
+      # 옛 커널에서 ghostty 가 셸의 끝을 아는 pidfd (#59), ghostty 1.3 의 쓰기 칸 늘리기 (ghostty-pool 시험), 긴 유닉스 소켓 이름 (long-sock 시험),
       # 안드로이드가 막은 netlink 대신 주는 망 장치 목록 (F-174)
       - name: 훅의 동작 시험 (tools/guest-bin/test.sh)
         if: steps.cache.outputs.cache-hit != 'true'
