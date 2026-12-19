@@ -8,7 +8,8 @@
 # runner: 비공개 저장소인 동안은 self-hosted x64 (꺼져 있으면 기다리다 24시간 뒤 취소). 공개 저장소가 되면 모두 GitHub-hosted(ubuntu-latest, 공개 저장소는 무료):
 #   fork PR 이 self-hosted 에서 남의 코드를 돌리지 않게 (ADR-0022). 공개 전환 전에 할 일은 ADR-0022 "공개 전환 절차".
 # 무엇을 돌리나 (preflight job 이 정한다, tools/ci/ci-plan.sh):
-#   - 확장 엔진(ext-engine)·KWin(kwin-death)·확장 목록 도구 시험은 그것이 읽는 경로를 고친 변경에서만, 초안 PR 에서는 엔진·KWin 을 건너뛴다.
+#   - 확장 엔진 시험(ext-engine, 26분)은 저절로 돌지 않는다: 손으로 돌릴 때 입력 ext_engine 을 켠다 (0.6.0 에서 지울 코드, 사용자 12-20)
+#   - KWin(kwin-death)·확장 목록 도구 시험은 그것이 읽는 경로를 고친 변경에서만, 초안 PR 에서는 KWin 을 건너뛴다.
 #     손으로 돌린 실행(workflow_dispatch), 이 파일이나 ci-plan.sh 를 고친 변경, 판단할 수 없을 때는 다 돈다. 경로 목록은 ci-plan.sh 에
 #   - PR 은 APK 를 끝까지 묶지 않고 android job 이 컴파일·단위 시험·lint 만 한다. 빌드 스크립트·네이티브·훅·라이선스를 고친 PR 과 main·태그는 apk job
 #   - 게스트 훅(guest-bin)은 입력(tools/guest-bin·tools/hook-build·guest/libpocketopgpu)이 같으면 캐시한 결과물을 쓰고 빌드·arm64 흉내 시험을 건너뛴다
@@ -24,7 +25,7 @@ permissions:
 on:
   # 공식 확장 목록만 바꾼 PR 과 머지는 앱을 새로 만들지 않는다: ext-index.yml 이 본다 (#37)
   pull_request:
-    # ready_for_review: 초안에서 건너뛴 엔진·KWin 시험을 준비 완료로 바꿀 때 돈다
+    # ready_for_review: 초안에서 건너뛴 KWin 시험을 준비 완료로 바꿀 때 돈다
     types: [opened, synchronize, reopened, ready_for_review]
     paths-ignore: ['**.md', 'docs/**', 'extensions/index.json']
   push:
@@ -34,6 +35,12 @@ on:
     paths-ignore: ['**.md', 'docs/**', 'extensions/index.json']
   workflow_dispatch:
     inputs:
+      # 확장 엔진 시험(ext-engine job)은 이것을 켠 손 실행에서만 돈다
+      ext_engine:
+        description: '확장 엔진 시험(26분)도 돌린다'
+        type: boolean
+        required: false
+        default: false
       release_tag:
         # test-*: 브랜치에서 릴리스 단계를 시험할 때 (예: test-1). 시험 릴리스는 prerelease·latest 아님, 확인 뒤 지운다
         description: '이 태그로 시험 릴리스를 만든다: test-* (비우면 릴리스 없음)'
@@ -58,7 +65,6 @@ jobs:
       actions: read # 태그: 같은 커밋의 main build 실행 보기
     outputs:
       tests: ${{ steps.tag.outputs.tests || 'true' }}
-      engine: ${{ steps.plan.outputs.engine }}
       kwin: ${{ steps.plan.outputs.kwin }}
       ext_tools: ${{ steps.plan.outputs.ext_tools }}
       apk: ${{ steps.plan.outputs.apk }}
@@ -102,18 +108,18 @@ jobs:
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
           HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
           TAG_TESTS: ${{ steps.tag.outputs.tests }}
-        # 판단할 수 없으면(스크립트가 죽음, 답이 넷이 아님) 모두 돌리는 쪽으로. 받는 job 도 'false' 가 아니면 돈다 (android job 만 거꾸로).
+        # 판단할 수 없으면(스크립트가 죽음, 답이 셋이 아님) 모두 돌리는 쪽으로. 받는 job 도 'false' 가 아니면 돈다 (android job 만 거꾸로).
         # main·태그 push 는 개발판·안정판을 내야 하므로 늘 apk=true
         run: |
-          all=$'engine=true\nkwin=true\next_tools=true\napk=true'
+          all=$'kwin=true\next_tools=true\napk=true'
           if [ "$EVENT" = workflow_dispatch ] || [ "$TAG_TESTS" = true ]; then
             plan=$all
           elif [ "$TAG_TESTS" = false ]; then
-            plan=$'engine=false\nkwin=false\next_tools=false\napk=true'
+            plan=$'kwin=false\next_tools=false\napk=true'
           elif ! plan=$(tools/ci/ci-plan.sh paths "$BASE" "$HEAD"); then
             echo "::warning::ci-plan.sh paths 실패 → 모두 돌린다"; plan=$all
           fi
-          for k in engine kwin ext_tools apk; do
+          for k in kwin ext_tools apk; do
             grep -qxE "$k=(true|false)" <<< "$plan" || { echo "::warning::ci-plan.sh 의 답에 $k 가 없음 → 모두 돌린다"; plan=$all; break; }
           done
           if [ "$EVENT" = push ]; then plan=${plan//apk=false/apk=true}; fi
@@ -343,10 +349,11 @@ jobs:
   # 그리고 리뷰(PR #92)의 재현: 판이 올라간 패키지의 파일, 링크 너머, 한 선언의 실패, 잘린 패키지 목록.
   # 컨테이너는 사용자 네임스페이스 + chroot (guest-bin 과 같은 길), 그것이 막힌 runner 에서는 docker. 처음 한 번은 우분투 base 를 받아
   # runner 사용자의 ~/.cache/pocketop-ext-test 에 둔다 (1분). 시험은 23분쯤이고 runner 가 바쁘면 30분을 넘겨 따로 된 job 으로 둔다.
-  # 엔진·확장·그 시험을 고친 변경에서만, 초안 PR 에서는 건너뛴다 (경로는 tools/ci/ci-plan.sh 의 engine_path)
+  # 저절로 돌지 않는다: 0.6.0 에서 지울 코드이고 줄을 26분 막아서 (사용자 12-20). 손으로 돌릴 때 입력 ext_engine 을 켜면 돈다.
+  # 앱의 Wine 스위치 스크립트 시험(ext_wine_test.py)도 여기 들어 있어 같이 손으로만 돈다. 이 job 에 기대는 job 은 없다
   ext-engine:
     needs: preflight
-    if: needs.preflight.outputs.engine != 'false' && !github.event.pull_request.draft
+    if: github.event_name == 'workflow_dispatch' && inputs.ext_engine
     runs-on: ${{ github.event.repository.private && fromJSON('["self-hosted","linux","x64"]') || 'ubuntu-latest' }}
     timeout-minutes: 45
     steps:
