@@ -18,7 +18,7 @@ DroidDeck (https://github.com/Droid-Deck/DroidDeck) - GPL-3.0, modified
   The Wayland compositor, its Java bridge, the GPU helper for the guest, the
   child-process limit commands, the guest name service and some guest files. The guest hook built from
   DroidDeck's tools/nativeguest is under the Apache License 2.0 (licenses/Apache-2.0.txt); it also compiles
-  DroidDeck's tools/linuxfs/preload/guest_dns.h (GPL-3.0), so the built library as a whole is GPL-3.0.
+  a modified copy of DroidDeck's tools/linuxfs/preload/guest_dns.h (GPL-3.0), so the built library as a whole is GPL-3.0.
   Screen effect shaders adapted by DroidDeck from AMD FidelityFX, NVIDIA Image
   Scaling and Qualcomm Snapdragon GSR: see
   android/app/src/main/cpp/shaders/THIRD_PARTY_NOTICES.txt. They reached

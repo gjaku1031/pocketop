@@ -11,6 +11,8 @@
 #   pocketop-glibc-repatch-off.patch 는 상류의 libc 다시 패치(DroidDeck#4030)를 끈다: 우리는 ADR-0004 의 apt 훅이 한다.
 #   훅의 net.c 가 tools/linuxfs/preload/guest_dns.h 를 부른다 (DroidDeck#4013, 이름 찾기를 앱의 소켓에 묻는다). 그래서 그 파일도 옮긴다.
 #   앱 쪽 소켓은 android/app/.../pocketop/guest/GuestNames.java.
+#   pocketop/names.c + patches/pocketop-names.patch 는 앱의 소켓이 없을 때 hosts·localhost 를 망 없이 답하고, 답을 기다리는 기한을 5초로 늘린다.
+#   시험은 test/names-test.sh.
 #   pocketop/*.c 는 상류에 없는 Pocketop 의 새 파일: 사본의 hook/pocketop/ 에 넣고, pocketop-*.patch 가 부르는 줄만 단다 (#420 T3).
 #   pocketop/camera.c + patches/pocketop-420-camera.patch 는 게스트 Chrome 의 웹캠이 되는 가짜 V4L2 장치 /dev/video0 (#420). 시험은 test/camera-test.sh.
 #   pocketop/pidfd.c 는 옛 커널의 ghostty(#59), pocketop/qt-vfork.c 는 Qt 의 자식 끝(pocketop#122). 시험은 test/pidfd-test.sh, test/qt-vfork-test.sh.
