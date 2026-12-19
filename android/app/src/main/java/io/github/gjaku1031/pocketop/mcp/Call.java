@@ -43,6 +43,9 @@ public final class Call {
 
     public Call(Command command, JSONObject args, Io io) { this.command = command; this.args = args; this.io = io; }
 
+    /** 같은 입구·같은 폰으로 인자만 바꾼 부름 (허용 창에 다듬은 인자를 보일 때, {@link Commands}) */
+    Call withArgs(JSONObject other) { return new Call(command, other, io); }
+
     /** 글 인자 (없으면 "") */
     public String str(String name) { return args.isNull(name) ? "" : args.optString(name, "").trim(); }
     public boolean has(String name) { return args.has(name) && !args.isNull(name); }

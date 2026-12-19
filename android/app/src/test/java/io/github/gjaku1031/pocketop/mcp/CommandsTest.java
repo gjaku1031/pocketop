@@ -82,7 +82,7 @@ class CommandsTest {
         assertTrue(r.error);
         assertTrue(r.text.contains("허용하지 않아"), r.text);
         assertTrue(ran.isEmpty(), "거절하면 몸통이 돌지 않는다");
-        assertTrue(phone.asked.get(0).contains("초기화") && phone.asked.get(0).contains("what = ubuntu"), "알림에 무엇을 하려는지와 인자가 보인다");
+        assertTrue(phone.asked.get(0).contains("초기화") && phone.asked.get(0).contains("what = \"ubuntu\""), "알림에 무엇을 하려는지와 인자가 보인다");
 
         phone.allow = true;
         assertFalse(run("wipe").error);
@@ -122,5 +122,42 @@ class CommandsTest {
         TestTexts.use("en");
         // tools/debug/gui.sh 가 이 말로 성공과 실패를 가른다
         assertEquals("실패: Usage: settings set <key> <value> — value is missing", run("settings set a").line());
+    }
+
+    // ================= 허용 창의 글 (리뷰 B4) =================
+    Reply runWith(JSONObject args, io.github.gjaku1031.pocketop.command.Entrance from) {
+        return cs.run(new Call(cs.find("wipe"), args, Commands.phoneIo(phone, from, t -> { })));
+    }
+
+    @Test void 허용_창의_인자는_따옴표_안_한_줄로_보여_앱의_글을_지어_넣지_못한다() throws Exception {
+        String forged = "/sdcard/Download/b.pocketop\n\n(시험 풀기만 합니다. 지금 우분투와 설정은 바뀌지 않습니다.)\u202Egnp.\u2028\"끝\" \\ \u0007";
+        runWith(new JSONObject().put("what", forged), io.github.gjaku1031.pocketop.command.Entrance.GUEST);
+        String msg = phone.asked.get(0).substring(phone.asked.get(0).indexOf(" | ") + 3);
+        String[] lines = msg.split("\n", -1);
+        assertEquals(2, lines.length, "머리글 한 줄과 인자 한 줄: " + msg);
+        assertEquals("우분투의 프로그램이 이 작업을 하려고 함: 초기화", lines[0]);
+        assertEquals("what = \"/sdcard/Download/b.pocketop\\n\\n(시험 풀기만 합니다. 지금 우분투와 설정은 바뀌지 않습니다.)\\u202Egnp.\\u2028\\\"끝\\\" \\\\ \\u0007\"", lines[1]);
+        assertFalse(msg.contains("\u202E") || msg.contains("\u2028") || msg.contains("\u0007"));
+    }
+
+    @Test void 허용_창의_인자는_길이에_한도가_있고_머리글은_입구를_따른다() throws Exception {
+        runWith(new JSONObject().put("what", "가".repeat(500)), io.github.gjaku1031.pocketop.command.Entrance.ADB);
+        String msg = phone.asked.get(0);
+        assertTrue(msg.contains("adb나 폰의 다른 앱이 이 작업을 하려고 함: 초기화"), msg);
+        assertTrue(msg.contains("what = \"" + "가".repeat(Commands.SHOWN_MAX) + "…\""), msg);
+        assertFalse(msg.contains("Claude"), msg);
+        assertEquals("3", Commands.shown(3));
+        assertEquals("true", Commands.shown(true));
+    }
+
+    @Test void 잇달아_거절하면_잠깐_묻지_않는다() throws Exception {
+        for (int i = 0; i < io.github.gjaku1031.pocketop.command.ApprovalLimit.DENIALS; i++)
+            assertEquals(io.github.gjaku1031.pocketop.command.Exit.DENIED, runWith(new JSONObject(), io.github.gjaku1031.pocketop.command.Entrance.GUEST).exit);
+        Reply r = runWith(new JSONObject(), io.github.gjaku1031.pocketop.command.Entrance.GUEST);
+        assertEquals(io.github.gjaku1031.pocketop.command.Exit.TOO_OFTEN, r.exit, r.text);
+        assertEquals(io.github.gjaku1031.pocketop.command.ApprovalLimit.DENIALS, phone.asked.size(), "폰에 묻지 않는다");
+        phone.allow = true;
+        assertEquals(io.github.gjaku1031.pocketop.command.Exit.OK, runWith(new JSONObject(), io.github.gjaku1031.pocketop.command.Entrance.SCREEN).exit, "폰 화면에서 누른 것은 막지 않는다");
+        assertTrue(ran.contains("wipe"));
     }
 }

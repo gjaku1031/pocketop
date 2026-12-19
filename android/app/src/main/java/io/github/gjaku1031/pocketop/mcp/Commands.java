@@ -36,6 +36,8 @@ public final class Commands {
     private String language;
 
     private final Gate gate;
+    /** 화면 밖에서 온 폰 허용 요청의 쏟아짐 막기 (앱에 코어가 하나라 하나) */
+    private final io.github.gjaku1031.pocketop.command.ApprovalLimit approvals = new io.github.gjaku1031.pocketop.command.ApprovalLimit(() -> System.nanoTime() / 1_000_000);
 
     /** 빈 목록: {@link #add} 로 채운다. 시험·문서 만들기용이라 개발자 옵션이 켜진 것으로 본다 ({@link Gate#DEVELOPER_ON}) */
     public Commands() { this(null, Gate.DEVELOPER_ON); }
@@ -78,16 +80,14 @@ public final class Commands {
      */
     public Commands add(Command c) {
         if (c.body() == null) throw new IllegalArgumentException(c.name + ": 몸통 없음");
-        if (!c.isLegacyMcp()) {
-            Grade g = c.grade();
-            if (g == null) throw new IllegalArgumentException(c.name + ": 등급 없음 (Command.grade)");
-            if (c.isAskingItself() || (g != Grade.SCREEN && (g == Grade.PHONE) != c.isDangerous())) throw new IllegalArgumentException(c.name + ": 등급 " + g + " 과 위험 표시가 어긋남");
-            if (!CLI.matcher(c.cli()).matches()) throw new IllegalArgumentException(c.name + ": 명령줄 이름의 꼴이 틀림: " + c.cli());
-            if (g != Grade.SCREEN && NotCommands.match(java.util.Arrays.asList(c.cli().split(" "))) != null)
-                throw new IllegalArgumentException(c.name + ": 명령으로 두지 않는 일은 Grade.SCREEN 으로만 선언한다");
-            for (Command o : byName.values())
-                if (c.cli().equals(o.cli())) throw new IllegalArgumentException("같은 명령줄 이름: " + c.cli());
-        }
+        Grade g = c.grade();
+        if (g == null) throw new IllegalArgumentException(c.name + ": 등급 없음 (Command.grade)");
+        if (c.isAskingItself() || (g != Grade.SCREEN && (g == Grade.PHONE) != c.isDangerous())) throw new IllegalArgumentException(c.name + ": 등급 " + g + " 과 위험 표시가 어긋남");
+        if (!CLI.matcher(c.cli()).matches()) throw new IllegalArgumentException(c.name + ": 명령줄 이름의 꼴이 틀림: " + c.cli());
+        if (g != Grade.SCREEN && NotCommands.match(java.util.Arrays.asList(c.cli().split(" "))) != null)
+            throw new IllegalArgumentException(c.name + ": 명령으로 두지 않는 일은 Grade.SCREEN 으로만 선언한다");
+        for (Command o : byName.values())
+            if (c.cli().equals(o.cli())) throw new IllegalArgumentException("같은 명령줄 이름: " + c.cli());
         if (byName.put(c.name, c) != null) throw new IllegalArgumentException("같은 이름의 명령: " + c.name);
         return this;
     }
@@ -109,9 +109,20 @@ public final class Commands {
             String why = c.check() == null ? null : c.check().text(call);
             if (why != null) return Reply.fail(why);
             if (c.isDangerous() && !c.isAskingItself()) {
-                call.progress(Texts.get(R.string.ask_waiting, c.title));
-                if (!call.io().approveOnPhone(c.title, approvalText(call)))
-                    return Reply.fail(Texts.get(R.string.ask_denied, c.title, Phone.WAIT_MINUTES), Exit.DENIED);
+                // 화면 밖에서 온 허용 요청은 한 번에 하나, 잇단 거절 뒤에는 잠깐 묻지 않는다 (ApprovalLimit)
+                boolean limited = call.entrance() != Entrance.SCREEN;
+                if (limited) {
+                    String busy = approvals.take();
+                    if (busy != null) return Reply.fail(busy, Exit.TOO_OFTEN);
+                }
+                Boolean allowed = null;
+                try {
+                    call.progress(Texts.get(R.string.ask_waiting, c.title));
+                    allowed = call.io().approveOnPhone(c.title, approvalText(call));
+                } finally {
+                    if (limited) approvals.done(allowed);
+                }
+                if (!allowed) return Reply.fail(Texts.get(R.string.ask_denied, c.title, Phone.WAIT_MINUTES), Exit.DENIED);
             }
             if (!c.isInTurn()) return c.body().run(call);
             turn.lockInterruptibly();   // 허용을 받은 뒤에 줄을 선다: 사람을 기다리는 동안 다른 설정이 막히지 않게
@@ -131,28 +142,77 @@ public final class Commands {
         return null;
     }
 
+    /** 허용 창에 보이는 인자 값 하나의 글자 수 상한 (넘으면 잘라 … 을 단다) */
+    static final int SHOWN_MAX = 200;
+
+    /**
+     * 폰 허용 창의 글: 누가 무엇을 어떤 값으로 하려는지. 인자는 모두 {@link #shown} 을 지나 앱의 글과 눈으로 갈린다:
+     * 게스트가 줄바꿈·방향 바꾸는 글자를 넣어 창에 앱의 글처럼 보이는 줄을 지어 넣지 못한다 (리뷰 B4).
+     * 명령의 경고 글({@link Command#warn})도 다듬은 인자로 그린다.
+     */
     private static String approvalText(Call call) throws Exception {
         Command c = call.command;
-        if (c.warning() == null) return approvalText(c, call.args, call.byHand(), call.server());
-        return head(c, call.byHand(), call.server()) + "\n\n" + c.warning().text(call);
+        JSONObject shownArgs = new JSONObject();
+        for (java.util.Iterator<String> it = call.args.keys(); it.hasNext(); ) {
+            String k = it.next();
+            Object v = call.args.opt(k);
+            shownArgs.put(k, v instanceof String && !((String) v).trim().isEmpty() ? shown(v) : v);
+        }
+        if (c.warning() == null) return approvalText(c, call.args, call.entrance(), call.server());
+        return head(c, call.entrance(), call.server()) + "\n\n" + c.warning().text(call.withArgs(shownArgs));
     }
 
-    /** 누가 하려는지: 사람, 우분투의 Claude, 서버의 에이전트 (#210) */
-    private static String head(Command c, boolean byHand, String server) {
-        return byHand ? Texts.get(R.string.ask_text_hand, c.title) : server != null ? Texts.get(R.string.ask_text_server, c.title, server) : Texts.get(R.string.ask_text, c.title);
+    /** 누가 하려는지: 사람, 우분투의 프로그램, adb·폰의 다른 앱, 서버의 에이전트. 앱은 어느 프로그램이 불렀는지 모른다 */
+    private static String head(Command c, Entrance from, String server) {
+        if (from == Entrance.SCREEN) return Texts.get(R.string.ask_text_hand, c.title);
+        if (server != null) return Texts.get(R.string.ask_text_server, c.title, shown(server));
+        return Texts.get(from == Entrance.ADB ? R.string.ask_text_adb : R.string.ask_text, c.title);
     }
 
-    static String approvalText(Command c, JSONObject args, boolean byHand) { return approvalText(c, args, byHand, null); }
+    static String approvalText(Command c, JSONObject args, boolean byHand) { return approvalText(c, args, byHand ? Entrance.SCREEN : Entrance.GUEST, null); }
 
-    /** 폰 모달에 보일 글: 무엇을 어떤 값으로 하려는지 (인자는 비밀이 아니다 — 비밀값은 인자로 받지 않는다) */
-    static String approvalText(Command c, JSONObject args, boolean byHand, String server) {
-        StringBuilder sb = new StringBuilder(head(c, byHand, server));
+    static String approvalText(Command c, JSONObject args, boolean byHand, String server) { return approvalText(c, args, byHand ? Entrance.SCREEN : Entrance.MCP, server); }
+
+    /** 폰 모달에 보일 글: 무엇을 어떤 값으로 하려는지 (인자는 비밀이 아니다 — 비밀값은 인자로 받지 않는다). 인자마다 따로 된 줄에 {@code 이름 = "값"} */
+    static String approvalText(Command c, JSONObject args, Entrance from, String server) {
+        StringBuilder sb = new StringBuilder(head(c, from, server));
         for (Command.Param p : c.params()) {
             if (!args.has(p.name) || args.isNull(p.name)) continue;
-            String v = String.valueOf(args.opt(p.name));
-            sb.append('\n').append(p.name).append(" = ").append(v.length() > 120 ? v.substring(0, 120) + "…" : v);
+            sb.append('\n').append(p.name).append(" = ").append(shown(args.opt(p.name)));
         }
         return sb.toString();
+    }
+
+    /**
+     * 허용 창에 넣는 인자 값 하나. 글이면 큰따옴표로 감싸고, 줄바꿈·제어 문자·방향 바꾸는 글자(RTL override 등)·줄 나눔 글자는
+     * {@code \n}·{@code \u202E} 처럼 보이는 꼴로 바꾼다. {@link #SHOWN_MAX} 글자를 넘으면 잘라 … 을 단다. 글이 아니면(수·참거짓) 그대로.
+     * @param v 인자 값 (null 이면 "null")
+     * @return 한 줄로 보이는 글
+     */
+    public static String shown(Object v) {
+        if (!(v instanceof String)) return String.valueOf(v);
+        String s = (String) v;
+        StringBuilder sb = new StringBuilder("\"");
+        int n = 0;
+        for (int i = 0; i < s.length(); ) {
+            int cp = s.codePointAt(i);
+            i += Character.charCount(cp);
+            if (n++ == SHOWN_MAX) { sb.append('…'); break; }
+            switch (cp) {
+                case '\n': sb.append("\\n"); break;
+                case '\r': sb.append("\\r"); break;
+                case '\t': sb.append("\\t"); break;
+                case '"': sb.append("\\\""); break;
+                case '\\': sb.append("\\\\"); break;
+                default:
+                    int type = Character.getType(cp);
+                    if (Character.isISOControl(cp) || type == Character.FORMAT || type == Character.LINE_SEPARATOR || type == Character.PARAGRAPH_SEPARATOR
+                            || type == Character.SURROGATE || type == Character.PRIVATE_USE || type == Character.UNASSIGNED)
+                        sb.append(String.format(java.util.Locale.ROOT, "\\u%04X", cp));
+                    else sb.appendCodePoint(cp);
+            }
+        }
+        return sb.append('"').toString();
     }
 
     // ================= 명령줄 읽기 =================
@@ -193,8 +253,7 @@ public final class Commands {
         int used = 0;
         for (int n = Math.min(4, words.size()); n >= 1 && c == null; n--) {
             String name = String.join(" ", words.subList(0, n));
-            // MCP 에만 남은 명령도 찾는다: 문(Gate)이 MCP 밖의 입구에서는 모르는 명령으로 답한다
-            for (Command x : table().values()) if (name.equals(x.isLegacyMcp() ? x.name.replace('_', ' ') : x.cli())) { c = x; used = n; break; }
+            for (Command x : table().values()) if (name.equals(x.cli())) { c = x; used = n; break; }
         }
         if (c == null) return Parsed.fail(Texts.get(R.string.cli_unknown, words.get(0)), Exit.USAGE);
         JSONObject args = new JSONObject();

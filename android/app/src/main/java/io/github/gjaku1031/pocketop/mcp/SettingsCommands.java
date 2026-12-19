@@ -4,6 +4,7 @@ import io.github.gjaku1031.pocketop.R;
 import io.github.gjaku1031.pocketop.command.Exit;
 import io.github.gjaku1031.pocketop.command.Grade;
 import io.github.gjaku1031.pocketop.command.NotCommands;
+import io.github.gjaku1031.pocketop.settings.CommandLocked;
 import io.github.gjaku1031.pocketop.settings.PocketopSettings;
 import io.github.gjaku1031.pocketop.terminal.TermTheme;
 import io.github.gjaku1031.pocketop.text.Texts;
@@ -20,7 +21,8 @@ import java.util.stream.Collectors;
  * 키는 {@link PocketopSettings#ITEMS}(슬라이더·선택)와 그 밖의 둘 — 색 테마 이름, 폰 터미널 글자 크기.
  * 값은 넣기 전에 범위·고를 값을 본다 (화면의 슬라이더는 잘라 넣지만 여기서는 틀린 값을 거절하고 범위를 알린다).
  * 화면 상태(웹 주소·배율)는 설정 값이 아니다.
- * 무선 디버깅 켜기는 명령으로 두지 않는다 ({@link NotCommands#WIRELESS}): 화면 밖에서 온 바꾸기·되돌리기가 그 스위치를 켜게 되면 거절하거나 건너뛴다.
+ * 명령으로 바뀌지 않는 열쇠({@link CommandLocked}: 무선 디버깅 쓰기 등)는 화면 밖에서 온 set·reset 을 값과 상관없이 거절하고(끝 코드 6), reset-all 은 건너뛴다.
+ * 저장된 값끼리 견주지 않는다: 설정 값은 켬인데 안드로이드에서 꺼 둔 무선 디버깅을 "같은 값" 쓰기로 다시 켜는 길이 생긴다.
  * 안드로이드 API 를 쓰지 않는다 (SettingsCommandsTest 가 가짜 {@link Port} 로 돌린다).
  */
 public final class SettingsCommands {
@@ -68,9 +70,9 @@ public final class SettingsCommands {
                 .inTurn()
                 .body(call -> {
                     String k = known(call.str("key"));
+                    screenOnly(call, k);
                     Object before = port.stored(k);
                     Object v = parse(port, k, call.str("value"));
-                    screenOnly(call, k, before, v);
                     port.store(k, v);
                     port.applied(k);
                     return Reply.ok(label(k) + " (" + k + "): " + show(k, before) + " → " + show(k, v));
@@ -81,8 +83,8 @@ public final class SettingsCommands {
                 .inTurn()
                 .body(call -> {
                     String k = known(call.str("key"));
+                    screenOnly(call, k);
                     Object before = port.stored(k);
-                    screenOnly(call, k, before, null);
                     port.store(k, null);
                     port.applied(k);
                     return Reply.ok(Texts.get(R.string.set_reset_one, label(k), k, show(k, before), show(k, null)));
@@ -94,27 +96,27 @@ public final class SettingsCommands {
                 .inTurn()
                 .body(call -> {
                     List<String> changed = new ArrayList<>();
-                    boolean kept = false;
+                    List<String> kept = new ArrayList<>();
                     for (String k : keys()) {
                         if (port.stored(k) == null) continue;
-                        if (wirelessOn(call, k, port.stored(k), null)) { kept = true; continue; }
+                        if (locked(call, k)) { kept.add(k); continue; }
                         port.store(k, null);
                         port.applied(k);
                         changed.add(k);
                     }
                     String done = changed.isEmpty() ? Texts.get(R.string.set_reset_nothing) : Texts.get(R.string.set_reset_done, changed.size(), String.join(", ", changed));
-                    return Reply.ok(kept ? done + "\n" + Texts.get(R.string.set_reset_kept_wireless, PocketopSettings.WIRELESS_USE) : done);
+                    return Reply.ok(kept.isEmpty() ? done : done + "\n" + Texts.get(R.string.set_reset_kept_locked, String.join(", ", kept)));
                 }));
     }
 
-    /** 화면 밖에서 무선 디버깅을 켜게 되는 바꾸기인가 */
-    private static boolean wirelessOn(Call call, String key, Object before, Object after) {
-        return !call.byHand() && key.equals(PocketopSettings.WIRELESS_USE) && NotCommands.turnsOnWireless(before, after);
-    }
+    /** 화면 밖에서 온 일이고 명령으로 바뀌지 않는 열쇠인가 */
+    private static boolean locked(Call call, String key) { return !call.byHand() && CommandLocked.locked("pocketop", key); }
 
-    /** 화면 밖에서 무선 디버깅을 켜게 되면 거절한다 ({@link Exit#NOT_A_COMMAND}) */
-    private static void screenOnly(Call call, String key, Object before, Object after) {
-        if (wirelessOn(call, key, before, after)) throw new Call.BadArgs(NotCommands.why(NotCommands.WIRELESS), Exit.NOT_A_COMMAND);
+    /** 화면 밖에서 명령으로 바뀌지 않는 열쇠를 건드리면 저장소에 닿기 전에 거절한다 ({@link Exit#NOT_A_COMMAND}) */
+    private static void screenOnly(Call call, String key) {
+        if (!locked(call, key)) return;
+        NotCommands.Item i = NotCommands.forSetting(key);
+        throw new Call.BadArgs(i != null ? NotCommands.why(i) : NotCommands.why(key), Exit.NOT_A_COMMAND);
     }
 
     public static List<String> keys() {

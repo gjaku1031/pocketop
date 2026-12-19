@@ -154,7 +154,7 @@ class JobsAndFilesTest {
         @Override public String pickedName(String picked) { return "고른 파일"; }
         @Override public void write(String p, byte[] data) { files.put(p, data); }
         @Override public String exportSettings() { return "{\"format\":\"pocketop-settings\"}"; }
-        @Override public String importSettings(String text, boolean keepWirelessOff) { did.add("import " + text + (keepWirelessOff ? " (무선 디버깅 끈 채)" : "")); return "바꿨어요."; }
+        @Override public String importSettings(String text, boolean keepLocked) { did.add("import " + text + (keepLocked ? " (잠긴 열쇠 둠)" : "")); return "바꿨어요."; }
         @Override public void restartPocketop() { did.add("restart"); }
         @Override public void installFont(byte[] font) { did.add("font " + font.length); }
         @Override public String addTheme(String name, String text) { did.add("theme " + name); return name.isEmpty() ? "가져온 테마 1" : name; }
@@ -169,7 +169,7 @@ class JobsAndFilesTest {
         assertTrue(r.text.contains("예약됨"), r.text);
         assertTrue(did.isEmpty(), "답이 나간 뒤에 바꾼다");
         later.get(0).run();
-        assertEquals(List.of("import {\"format\":\"pocketop-settings\"} (무선 디버깅 끈 채)", "restart"), did, "화면 밖에서 가져오면 꺼진 무선 디버깅을 켜지 않는다");
+        assertEquals(List.of("import {\"format\":\"pocketop-settings\"} (잠긴 열쇠 둠)", "restart"), did, "화면 밖에서 가져오면 명령으로 바뀌지 않는 열쇠는 지금 값을 둔다");
         assertTrue(McpStatus.lastJob().contains("Pocketop 다시 시작됨"));
     }
 
@@ -263,7 +263,7 @@ class JobsAndFilesTest {
         assertThrows(io.github.gjaku1031.pocketop.failure.ShownFailure.class, () -> backups.tryStart(io.github.gjaku1031.pocketop.guest.BackupRunner.Kind.EXPORT),
                 "예약한 일이 돌기 전에도 백업 중이다");
         later.get(0).run();
-        assertTrue(backupPort.did.contains("restore /sdcard/Download/Pocketop/b.pocketopbak pw-12345"), backupPort.did.toString());
+        assertTrue(backupPort.did.contains("restore /sdcard/Download/Pocketop/b.pocketopbak pw-12345 (잠긴 열쇠 둠)"), backupPort.did.toString());   // 명령(adb)으로 시작한 복원: 리뷰 B1
         assertEquals(List.of("restart"), did);
         free();
     }

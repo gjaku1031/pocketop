@@ -40,7 +40,7 @@ public final class Help {
     /** @return 명령줄에 보이는 명령들 (선언 차례). MCP 에만 남은 것과 화면에서만 되는 것은 뺀다 */
     static List<Command> listed(Commands cs) {
         List<Command> out = new ArrayList<>();
-        for (Command c : cs.all()) if (!c.isLegacyMcp() && c.grade() != null && c.grade().onCommandLine()) out.add(c);
+        for (Command c : cs.all()) if (c.grade() != null && c.grade().onCommandLine()) out.add(c);
         return out;
     }
 
@@ -119,6 +119,9 @@ public final class Help {
         sb.append("| ").append(Grade.DEVELOPER.label()).append(" | 폰의 설정 › 업데이트와 정보 › 개발자 옵션이 켜져 있을 때 |\n");
         sb.append("| ").append(Grade.PHONE.label()).append(" | 개발자 옵션 + 그때마다 폰 모달의 '허용'(지문·화면 잠금). 5분 안에 답이 없으면 거절 |\n");
         sb.append("| ").append(Grade.SCREEN.label()).append(" | 어떤 명령으로도 하지 못한다. 폰 화면에서 사람이 한다 (아래 표) |\n\n");
+        sb.append("등급은 실수로 부르는 것을 막는 문턱이다. 우분투(게스트)는 앱과 같은 사용자(uid)로 돌아 앱의 파일을 직접 읽고 고칠 수 있다. ");
+        sb.append("그래서 뜻을 품은 프로그램까지 막는 것은 폰에서 사람이 누르는 '허용'(지문·화면 잠금)과 폰 화면뿐이다. ");
+        sb.append("adb 디버그 인텐트는 런처 화면(exported)으로 들어와 폰의 다른 앱도 보낼 수 있다: 같은 등급의 문을 지나므로 개발자 옵션이 켜져 있으면 그 등급의 명령이 다른 앱에도 열린다.\n\n");
         sb.append("## 명령\n\n");
         sb.append("| 명령 | 등급 | 오래·예약 | 하는 일 |\n|---|---|---|---|\n");
         for (Command c : listed(cs)) {
@@ -129,7 +132,10 @@ public final class Help {
         sb.append("- 예약: 부른 쪽(우분투·Pocketop)을 끝낼 수 있는 일이라 \"예약함\" 을 먼저 답하고 조금 뒤에 돈다. 결과는 다시 연결한 뒤 `pocketop status` 의 마지막 예약 일.\n\n");
         sb.append("## 명령 없음\n\n| 일 | 대신 |\n|---|---|\n");
         for (NotCommands.Item i : NotCommands.ALL) sb.append("| ").append(i.what()).append(" | ").append(i.where()).append(" |\n");
-        sb.append("\n`settings set wirelessDebugging on`, 무선 디버깅을 기본값(켬)으로 되돌리는 `settings reset`·`settings reset-all`, 설정 가져오기도 꺼진 무선 디버깅을 켜지 못한다.\n\n");
+        List<String> locked = new ArrayList<>(io.github.gjaku1031.pocketop.settings.CommandLocked.POCKETOP);
+        java.util.Collections.sort(locked);
+        sb.append("\n이 일을 켜는 설정 열쇠(`").append(String.join("`, `", locked)).append("`)는 명령으로 바뀌지 않는다: `settings set`·`settings reset` 은 값과 상관없이 끝 코드 6으로 거절하고, ");
+        sb.append("`settings reset-all`·설정 가져오기·백업 가져오기는 지금 값을 그대로 둔다. 폰 화면에서 사람이 한 가져오기·복원은 그대로 바꾼다.\n\n");
         sb.append("## 끝 코드\n\n| 코드 | 뜻 |\n|---|---|\n");
         for (Exit e : Exit.values()) sb.append("| ").append(e.code).append(" | ").append(e.label()).append(" |\n");
         sb.append("\n## 답의 꼴\n\n");

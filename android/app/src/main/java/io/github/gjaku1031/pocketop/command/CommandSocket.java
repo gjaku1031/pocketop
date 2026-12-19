@@ -23,6 +23,8 @@ public final class CommandSocket {
     private static final String TAG = "PocketopCommand";
     /** 한 줄의 상한 (낱말 64개 × 8KB 에 JSON 꼴을 더한 것보다 크게) */
     static final int MAX_LINE = 1 << 20;
+    /** 첫 줄(토큰) 글자 수 상한: 토큰을 거치기 전의 연결이 큰 줄로 메모리를 잡지 못하게 */
+    static final int MAX_TOKEN_LINE = 128;
     /** 첫 줄과 요청을 기다리는 한도. 게스트 명령은 붙자마자 보낸다 */
     private static final int REQUEST_MS = 10_000;
 
@@ -60,14 +62,14 @@ public final class CommandSocket {
         OutputStream out = s.getOutputStream();
         BufferedReader in = new BufferedReader(new InputStreamReader(s.getInputStream(), StandardCharsets.UTF_8), 65536);
         s.setSoTimeout(REQUEST_MS);
-        if (!auth.check(readLine(in))) {
+        if (!auth.check(readLine(in, MAX_TOKEN_LINE))) {
             Log.w(TAG, "거절: 토큰이 없거나 다름");
             send(out, Exchange.end(null, io.github.gjaku1031.pocketop.mcp.Reply.fail(
                     io.github.gjaku1031.pocketop.text.Texts.get(io.github.gjaku1031.pocketop.R.string.cli_bad_token), Exit.USAGE)));
             return;
         }
         send(out, CommandToken.OK);
-        String request = readLine(in);
+        String request = readLine(in, MAX_LINE);
         if (request == null) return;
         s.setSoTimeout(0);
         exchange.handle(request, json -> send(out, json));
@@ -79,12 +81,12 @@ public final class CommandSocket {
     }
 
     /** 한 줄 (끝 줄바꿈 없이). 연결이 끝나면 null, 상한을 넘으면 IOException (그 연결을 끊는다) */
-    private static String readLine(BufferedReader in) throws IOException {
+    private static String readLine(BufferedReader in, int max) throws IOException {
         StringBuilder sb = new StringBuilder();
         for (int ch; (ch = in.read()) >= 0; ) {
             if (ch == '\n') return sb.toString();
             sb.append((char) ch);
-            if (sb.length() > MAX_LINE) throw new IOException("한 줄이 " + MAX_LINE + " 글자를 넘음");
+            if (sb.length() > max) throw new IOException("한 줄이 " + max + " 글자를 넘음");
         }
         return sb.length() > 0 ? sb.toString() : null;
     }

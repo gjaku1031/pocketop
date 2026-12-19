@@ -24,9 +24,12 @@
  * <li>개발자 옵션: 바꾸는 일. 폰의 개발자 옵션이 켜져 있어야 한다. debug 빌드도 같다.</li>
  * <li>개발자 옵션 + 폰 허용: 지우거나 되돌리기 어려운 일. 그때마다 폰 모달의 '허용'.</li>
  * <li>명령 없음: 개발자 옵션 켜기, 무선 디버깅 켜기, 비밀값 넣기, 마이크 소리 꺼내기 ({@link io.github.gjaku1031.pocketop.command.NotCommands}).
- *     설정 키로 돌아가는 길(settings set·reset·reset-all, 설정 가져오기)도 SettingsCommands·FileCommands 가 막는다.</li>
+ *     그 일을 켜는 설정 열쇠는 명령으로 바뀌지 않는 열쇠({@code settings.CommandLocked})라 설정 명령·설정 가져오기·백업 가져오기로도 돌아가지 못한다.</li>
  * </ul>
  * 설정 화면은 사람이 직접 누른 것이라 등급을 보지 않는다.
+ * <p>
+ * 한계: 우분투(게스트)는 앱과 같은 uid 로 돌아 앱의 파일(설정 저장소·토큰)을 직접 읽고 고칠 수 있다. 등급은 실수로 부르는 것을 막는 문턱이고,
+ * 뜻을 품은 프로그램까지 막는 것은 폰에서 사람이 누르는 '허용'과 폰 화면뿐이다. 예: 게스트가 설정 저장소 파일에 무선 디버깅 켬을 직접 쓰면 앱이 다음에 뜰 때 그 값을 따른다.
  *
  * <h2>새 명령을 더하려면</h2>
  * 기능의 {@code *Commands.add} 에 {@code Command.of(이름, 제목).grade(…)} 를 선언하고 {@link io.github.gjaku1031.pocketop.command.CommandCatalog#fill} 에 넣는다.

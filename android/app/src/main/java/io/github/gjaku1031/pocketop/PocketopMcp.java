@@ -131,7 +131,8 @@ final class PocketopMcp {
             work.run();
         }), why -> tell(PhoneHeadline.Toast.WARN, why));
         notifier = new io.github.gjaku1031.pocketop.notify.Notifier(new io.github.gjaku1031.pocketop.notify.AndroidPhoneNotify(app),
-                new io.github.gjaku1031.pocketop.notify.NotifyFlood(android.os.SystemClock::elapsedRealtime));
+                new io.github.gjaku1031.pocketop.notify.NotifyFlood(android.os.SystemClock::elapsedRealtime),
+                ((PocketopApp) app).sideAlerts(), System::currentTimeMillis);
         // 등급의 문: 개발자 옵션은 부를 때마다 읽는다. 입구와 빌드 종류와 상관없이 같은 스위치다 (ADR-0070, 사용자 12-20)
         commands = new Commands(this::fill, new io.github.gjaku1031.pocketop.command.Gate(from -> settings().developer()));
         adb = new io.github.gjaku1031.pocketop.command.Exchange(commands, phone, io.github.gjaku1031.pocketop.command.Entrance.ADB);
@@ -512,13 +513,9 @@ final class PocketopMcp {
 
         @Override public String exportSettings() { return io.github.gjaku1031.pocketop.settings.SettingsTransfer.export(app); }
 
-        @Override public String importSettings(String text, boolean keepWirelessOff) throws IOException {
+        @Override public String importSettings(String text, boolean keepLocked) throws IOException {
             io.github.gjaku1031.pocketop.settings.SettingsTransfer.Plan p = io.github.gjaku1031.pocketop.settings.SettingsTransfer.plan(app, text);
-            // 무선 디버깅 켜기는 명령으로 두지 않는다 (command.NotCommands): 파일에 켬이 있거나 키가 없어 기본값(켬)으로 돌아가도 끈 채 둔다.
-            // 파일에 pocketop 저장소가 없으면 apply 가 그 저장소를 건드리지 않는다
-            Map<String, Object> mine = p.checked.accepted.get("pocketop");
-            if (keepWirelessOff && mine != null && !PocketopSettings.wirelessUse(app)) mine.put(PocketopSettings.WIRELESS_USE, "off");
-            io.github.gjaku1031.pocketop.settings.SettingsTransfer.apply(app, p);
+            io.github.gjaku1031.pocketop.settings.SettingsTransfer.apply(app, p, keepLocked);
             List<String> bad = p.checked.rejected;
             Log.i(TAG, "설정 가져옴: " + p.checked.accepted.keySet() + ", 버림 " + bad);
             return Texts.get(R.string.pocketop_settings_imported, String.join("·", p.checked.accepted.keySet()))

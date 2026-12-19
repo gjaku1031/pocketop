@@ -47,8 +47,11 @@ public final class BackupRunner {
         /** 보일 이름 */
         String name();
         boolean encrypted() throws IOException;
-        /** swap false: 시험 풀기 (filesDir/import 에 풀기만). password 는 다 쓰면 지운다. 돌려주는 값: 사용자가 볼 남은 일, 없으면 null */
-        String restore(char[] password, Consumer<String> progress, boolean swap) throws IOException;
+        /**
+         * swap false: 시험 풀기 (filesDir/import 에 풀기만). password 는 다 쓰면 지운다. 돌려주는 값: 사용자가 볼 남은 일, 없으면 null.
+         * keepLocked: 명령으로 시작한 복원이라 명령으로 바뀌지 않는 설정 열쇠(settings.CommandLocked)는 지금 값을 둔다
+         */
+        String restore(char[] password, Consumer<String> progress, boolean swap, boolean keepLocked) throws IOException;
     }
 
     /** Pocketop 쪽 일 (운영은 {@code AndroidBackupPort}, 시험은 가짜). 아무 스레드에서나 부른다 */
@@ -182,9 +185,15 @@ public final class BackupRunner {
          * 가져오기가 됐으면 데스크탑은 내린 채다: 앱을 다시 띄우거나 {@link #showDesktop} 을 부른다 (F-62). 안 됐으면 여기서 다시 띄운다.
          * password 는 다 쓰면 지운다 (예전 tar.gz 면 null). 돌려주는 값: 사용자가 볼 남은 일 (옮기지 못한 것), 없으면 null
          */
-        public String restore(char[] password, Consumer<String> progress) throws IOException, InterruptedException {
+        public String restore(char[] password, Consumer<String> progress) throws IOException, InterruptedException { return restore(password, progress, false); }
+
+        /**
+         * {@link #restore(char[], Consumer)} 과 같고, keepLocked 면 명령으로 바뀌지 않는 설정 열쇠(settings.CommandLocked)를 지금 값 그대로 둔다.
+         * @param keepLocked 명령줄·adb·MCP 에서 시작한 복원이면 true, 폰 화면에서 사람이 한 것이면 false
+         */
+        public String restore(char[] password, Consumer<String> progress, boolean keepLocked) throws IOException, InterruptedException {
             Source s = found();
-            return run(password, progress, () -> s.restore(password, this::line, kind == Kind.IMPORT));
+            return run(password, progress, () -> s.restore(password, this::line, kind == Kind.IMPORT, keepLocked));
         }
 
         private Source found() {

@@ -45,18 +45,26 @@ public final class SettingsTransfer {
 
     /**
      * 저장소를 파일의 것으로 바꾼다: 파일에 없는 키는 지우고(기기에 묶인 값은 빼고), 버린 키는 지금 값을 둔다.
+     * keepLocked 면 명령으로 바뀌지 않는 열쇠({@link CommandLocked})는 지우지도 넣지도 않는다 (명령으로 시작한 가져오기).
      * commit 으로 쓴다 — 부른 쪽이 곧 Pocketop 을 다시 띄운다 (모든 화면·연결이 새 값으로 시작하게): apply 의 뒤늦은 쓰기는 사라질 수 있다
      */
+    public static void apply(Context c, Plan plan) { apply(c, plan, false); }
+
+    /**
+     * {@link #apply(Context, Plan)} 와 같고, keepLocked 면 {@link CommandLocked} 의 열쇠는 지금 값 그대로 둔다.
+     * @param keepLocked 명령줄·adb·MCP 에서 시작한 가져오기면 true, 폰 화면에서 사람이 한 것이면 false
+     */
     @android.annotation.SuppressLint("ApplySharedPref")
-    public static void apply(Context c, Plan plan) {
+    public static void apply(Context c, Plan plan, boolean keepLocked) {
         for (Map.Entry<String, Map<String, Object>> st : plan.checked.accepted.entrySet()) {
             SharedPreferences p = c.getSharedPreferences(st.getKey(), Context.MODE_PRIVATE);
             SharedPreferences.Editor e = p.edit();
             for (String k : p.getAll().keySet()) {
                 boolean inFile = plan.file.get(st.getKey()).containsKey(k);
-                if (!inFile && !SettingsFile.deviceOnly(st.getKey(), k)) e.remove(k);
+                if (!inFile && !SettingsFile.deviceOnly(st.getKey(), k) && !(keepLocked && CommandLocked.locked(st.getKey(), k))) e.remove(k);
             }
             for (Map.Entry<String, Object> kv : st.getValue().entrySet()) {
+                if (keepLocked && CommandLocked.locked(st.getKey(), kv.getKey())) continue;
                 Object v = kv.getValue();
                 if (v instanceof String) e.putString(kv.getKey(), (String) v);
                 else if (v instanceof Integer) e.putInt(kv.getKey(), (Integer) v);

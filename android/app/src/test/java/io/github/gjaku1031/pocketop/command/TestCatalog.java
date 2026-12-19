@@ -25,6 +25,8 @@ final class TestCatalog {
     boolean developer;
     long now;
     final Map<String, Object> stored = new HashMap<>();
+    /** 저장소에 쓴 열쇠와 '적용' 한 열쇠 (운영의 applied 가 안드로이드의 무선 디버깅 스위치를 켠다: PocketopApp) */
+    final java.util.List<String> touched = new ArrayList<>();
     final List<String> shown = new ArrayList<>();
     final List<String> devSwitch = new ArrayList<>();
     boolean notifyOn = true;
@@ -44,8 +46,8 @@ final class TestCatalog {
     private CommandCatalog.Ports ports() {
         SettingsCommands.Port settings = new SettingsCommands.Port() {
             @Override public Object stored(String key) { return stored.get(key); }
-            @Override public void store(String key, Object value) { if (value == null) stored.remove(key); else stored.put(key, value); }
-            @Override public void applied(String key) { }
+            @Override public void store(String key, Object value) { touched.add("store " + key); if (value == null) stored.remove(key); else stored.put(key, value); }
+            @Override public void applied(String key) { touched.add("applied " + key); }
             @Override public String unsupported(String key) { return null; }
             @Override public boolean hasUserFont() { return false; }
             @Override public List<TermTheme> importedThemes() { return new ArrayList<>(); }
