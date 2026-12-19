@@ -1,7 +1,7 @@
 Pocketop: 상류에 없는 Pocketop 의 고침 (F-174). 안드로이드가 앱의 netlink 장치 목록(bind, RTM_GETLINK)을 막아 getifaddrs·if_nameindex 가 EACCES 로 끝나던 것.
 코드와 까닭은 tools/hook-build/pocketop/ifaddrs.c 에 있고 build-hook.sh 가 hook/pocketop/ifaddrs.c 로 넣는다. 이 패치는 넣는 줄만 단다:
-camera.c 의 ioctl 이 그 안의 pif_hwaddr 를 부르므로 camera.c 앞에 둔다. files.c 의 open_proc_status 는 맨 앞에서 pif_open_route 를 불러
-앱이 못 읽는 경로 표(/proc/net/route)를 받는다. 시험은 test/ifaddrs-test.sh.
+camera.c 의 ioctl 이 그 안의 pif_hwaddr 를 부르므로 camera.c 앞에 둔다. files.c 의 open_proc_status 는 맨 앞에서 pif_open_net 을 불러
+앱이 못 읽는 경로 표(/proc/net/route)와 /sys/class/net/<장치>/carrier·address 를 받는다. 시험은 test/ifaddrs-test.sh.
 
 diff --git a/tools/nativeguest/ddnatv-hook.c b/tools/nativeguest/ddnatv-hook.c
 index d025d5124..59fc70493 100644
@@ -23,8 +23,8 @@ index 79264748b..fbdd040db 100644
  // The status file with the app's ids as root's, in a memory file; -2 when `path` is no such file
  // or is opened for writing.
  static int open_proc_status(const char *path, int flags) {
-+    int route_fd = pif_open_route(path, flags); // Pocketop: 앱이 못 읽는 경로 표 (F-174)
-+    if (route_fd != -2) return route_fd;
++    int net_fd = pif_open_net(path, flags); // Pocketop: 앱이 못 읽는 경로 표와 망 장치의 carrier·address (F-174)
++    if (net_fd != -2) return net_fd;
      // O_DIRECTORY on a file is the kernel's to refuse (ENOTDIR), not a reason to hand out a memory file
      if ((flags & O_ACCMODE) != O_RDONLY || (flags & (O_DIRECTORY | O_PATH)) || app_user_mode() || !is_proc_status_path(path) || !reader_compares_process_ids()) return -2;
      int fd = (int)syscall(SYS_openat, AT_FDCWD, path, O_RDONLY | O_CLOEXEC);

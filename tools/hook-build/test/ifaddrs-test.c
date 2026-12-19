@@ -1,6 +1,7 @@
 // ifaddrs-test.sh 가 훅 아래에서 띄우는 프로그램 (pocketop/ifaddrs.c, F-174). 두 번 빌드한다:
 //   ifaddrs-test <할 일>: dump (getifaddrs 의 IPv4·IPv6 항목과 if_nameindex 를 한 줄씩), hw (장치마다 SIOCGIFHWADDR 의 종류),
-//     route (/proc/net/route 의 줄마다 장치·목적지·게이트웨이·플래그·메트릭·마스크),
+//     mac (장치마다 SIOCGIFHWADDR 의 종류와 주소), route (/proc/net/route 의 줄마다 장치·목적지·게이트웨이·플래그·메트릭·마스크),
+//     sys (장치마다 /sys/class/net/<장치>/carrier 와 address: Wine 처럼 fopen "r" 로),
 //     memory (되풀이해도 메모리가 늘지 않는지)
 //   -DFILTER -static 으로 ifaddrs-filter <막기> <프로그램> [인자…]: seccomp 필터를 달고 프로그램을 띄운다. 훅의 prctl 은 필터를 달지 못하게 해서
 //     훅이 올라오기 전에 단다. 막기: android (NETLINK_ROUTE 의 bind 와 SIOCGIFHWADDR 가 EACCES: 폰의 SELinux 흉내) |
@@ -129,6 +130,48 @@ static int hw(void) {
     return 0;
 }
 
+static int mac(void) {
+    struct if_nameindex *ni = if_nameindex();
+    int fd = socket(AF_INET, SOCK_DGRAM, 0);
+    if (!ni || fd < 0) return 1;
+    for (struct if_nameindex *p = ni; p->if_index; p++) {
+        struct ifreq ifr;
+        memset(&ifr, 0, sizeof(ifr));
+        snprintf(ifr.ifr_name, sizeof(ifr.ifr_name), "%s", p->if_name);
+        if (ioctl(fd, SIOCGIFHWADDR, &ifr) != 0) continue;
+        const unsigned char *m = (const unsigned char *)ifr.ifr_hwaddr.sa_data;
+        printf("mac %s %d %02x:%02x:%02x:%02x:%02x:%02x\n", p->if_name, ifr.ifr_hwaddr.sa_family, m[0], m[1], m[2], m[3], m[4], m[5]);
+    }
+    if_freenameindex(ni);
+    close(fd);
+    return 0;
+}
+
+static void sys_line(const char *name, const char *what) {
+    char path[128], line[64] = "";
+    snprintf(path, sizeof(path), "/sys/class/net/%s/%s", name, what);
+    FILE *f = fopen(path, "r");
+    if (!f) {
+        printf("sys %s %s %s\n", name, what, strerror(errno));
+        return;
+    }
+    if (!fgets(line, sizeof(line), f)) snprintf(line, sizeof(line), "%s", strerror(errno));
+    line[strcspn(line, "\n")] = 0;
+    printf("sys %s %s %s\n", name, what, line);
+    fclose(f);
+}
+
+static int sys(void) {
+    struct if_nameindex *ni = if_nameindex();
+    if (!ni) return 1;
+    for (struct if_nameindex *p = ni; p->if_index; p++) {
+        sys_line(p->if_name, "carrier");
+        sys_line(p->if_name, "address");
+    }
+    if_freenameindex(ni);
+    return 0;
+}
+
 static int route(void) {
     // noroute 가 막는 꼴로 연다: 훅 없이 막혔음을 보이려고. 훅의 fopen·open 은 같은 open_proc_status 를 지난다
     int fd = open("/proc/net/route", O_RDONLY | O_CLOEXEC | O_NOCTTY);
@@ -184,6 +227,8 @@ int main(int argc, char **argv) {
     if (strcmp(argv[1], "hw") == 0) return hw();
     if (strcmp(argv[1], "memory") == 0) return memory();
     if (strcmp(argv[1], "route") == 0) return route();
+    if (strcmp(argv[1], "mac") == 0) return mac();
+    if (strcmp(argv[1], "sys") == 0) return sys();
     return 2;
 }
 #endif
