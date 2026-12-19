@@ -1,6 +1,7 @@
 package io.github.gjaku1031.pocketop.mcp;
 
 import io.github.gjaku1031.pocketop.R;
+import io.github.gjaku1031.pocketop.command.Grade;
 import io.github.gjaku1031.pocketop.text.Texts;
 
 import java.io.IOException;
@@ -26,8 +27,13 @@ public final class FileCommands {
         void write(String guestPath, byte[] data) throws IOException;
         /** Pocketop·문라이트 설정을 파일 글로 */
         String exportSettings();
-        /** 설정 파일 글을 살펴 저장소를 바꾼다. 돌려주는 값: 한 일 한 줄 (버린 키 포함). Pocketop 설정 파일이 아니면 IOException */
-        String importSettings(String text) throws IOException;
+        /**
+         * 설정 파일 글을 살펴 저장소를 바꾼다. Pocketop 설정 파일이 아니면 IOException
+         * @param text 파일 글
+         * @param keepWirelessOff 무선 디버깅이 꺼져 있으면 파일과 상관없이 끈 채 둔다 (화면 밖에서 부름: 무선 디버깅 켜기는 명령으로 두지 않는다)
+         * @return 한 일 한 줄 (버린 키 포함)
+         */
+        String importSettings(String text, boolean keepWirelessOff) throws IOException;
         /** Pocketop 을 내렸다 다시 띄운다 (돌아오지 않는다) */
         void restartPocketop();
         /** 글꼴 파일(ttf·otf)을 터미널 글꼴로 넣고 그 글꼴로 바꾼다. 읽을 수 없는 글꼴이면 IOException */
@@ -39,7 +45,7 @@ public final class FileCommands {
     private FileCommands() { }
 
     public static void add(Commands cs, Port port, Jobs jobs) {
-        cs.add(Command.of("settings_export", Texts.get(R.string.file_settings_export_title))
+        cs.add(Command.of("settings_export", Texts.get(R.string.file_settings_export_title)).grade(Grade.DEVELOPER)
                 .desc(Texts.get(R.string.file_settings_export_desc))
                 .str("path", Texts.get(R.string.file_settings_export_arg))
                 .body(call -> {
@@ -47,28 +53,29 @@ public final class FileCommands {
                     port.write(call.str("path"), b);
                     return Reply.ok(Texts.get(R.string.file_settings_exported, call.str("path"), b.length));
                 }));
-        cs.add(Command.of("settings_import", Texts.get(R.string.file_settings_import_title))
+        cs.add(Command.of("settings_import", Texts.get(R.string.file_settings_import_title)).grade(Grade.DEVELOPER)
                 .desc(Texts.get(R.string.file_settings_import_desc))
                 .str("path", Texts.get(R.string.file_settings_import_arg))
                 .scheduled()
                 .body(call -> {
                     // 파일은 예약 전에 읽어 본다: 못 읽는 파일이면 바로 알린다
                     String text = new String(port.read(call.str("path"), MAX_TEXT), StandardCharsets.UTF_8);
+                    boolean keepWirelessOff = !call.byHand();
                     return jobs.schedule(Texts.get(R.string.file_settings_import_title), job -> {
-                        String did = port.importSettings(text);
+                        String did = port.importSettings(text, keepWirelessOff);
                         job.done(Texts.get(R.string.file_restarted, did));
                         port.restartPocketop();
                         return null;
                     });
                 }));
-        cs.add(Command.of("font_import", Texts.get(R.string.file_font_title))
+        cs.add(Command.of("font_import", Texts.get(R.string.file_font_title)).grade(Grade.DEVELOPER)
                 .desc(Texts.get(R.string.file_font_desc))
                 .optStr("path", Texts.get(R.string.file_font_arg))
                 .body(call -> {
                     port.installFont(read(call, port, MAX_FONT));
                     return Reply.ok(Texts.get(R.string.file_font_done, name(call, port)));
                 }));
-        cs.add(Command.of("theme_import", Texts.get(R.string.file_theme_title))
+        cs.add(Command.of("theme_import", Texts.get(R.string.file_theme_title)).grade(Grade.DEVELOPER)
                 .desc(Texts.get(R.string.file_theme_desc))
                 .optStr("path", Texts.get(R.string.file_theme_arg))
                 .optStr("name", Texts.get(R.string.file_theme_arg_name))

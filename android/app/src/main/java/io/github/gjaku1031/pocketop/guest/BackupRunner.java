@@ -170,7 +170,7 @@ public final class BackupRunner {
         public String findLastExport() throws ShownFailure {
             need(Kind.RESTORE_TEST);
             found = port.lastExport();
-            if (found == null) throw new ShownFailure("내보낸 파일 없음 (먼저 gui export)");
+            if (found == null) throw new ShownFailure("내보낸 파일 없음 (먼저 pocketop backup export)");
             return found.name();
         }
 

@@ -297,6 +297,10 @@ jobs:
       - name: 게스트 터미널 부르기 시험
         run: bash tools/rootfs/terminal-toggle-test.sh
 
+      # 명령줄 pocketop (ADR-0070): 토큰·요청 꼴·끝 코드·--json 을 가짜 앱과 (몇 초)
+      - name: 명령줄 pocketop 시험
+        run: python3 tools/rootfs/pocketop-cli-test.py
+
       # 즐겨찾기 타일이 우분투에서 하는 일(#157): 앱 목록·열기·명령을 임시 홈과 가짜 gdbus·gio 로. 몇 초
       - name: 즐겨찾기 타일 시험
         run: python3 tools/rootfs/favourite-test.py

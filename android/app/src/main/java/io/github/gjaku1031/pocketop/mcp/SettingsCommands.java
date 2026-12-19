@@ -1,6 +1,9 @@
 package io.github.gjaku1031.pocketop.mcp;
 
 import io.github.gjaku1031.pocketop.R;
+import io.github.gjaku1031.pocketop.command.Exit;
+import io.github.gjaku1031.pocketop.command.Grade;
+import io.github.gjaku1031.pocketop.command.NotCommands;
 import io.github.gjaku1031.pocketop.settings.PocketopSettings;
 import io.github.gjaku1031.pocketop.terminal.TermTheme;
 import io.github.gjaku1031.pocketop.text.Texts;
@@ -17,6 +20,7 @@ import java.util.stream.Collectors;
  * 키는 {@link PocketopSettings#ITEMS}(슬라이더·선택)와 그 밖의 둘 — 색 테마 이름, 폰 터미널 글자 크기.
  * 값은 넣기 전에 범위·고를 값을 본다 (화면의 슬라이더는 잘라 넣지만 여기서는 틀린 값을 거절하고 범위를 알린다).
  * 화면 상태(웹 주소·배율)는 설정 값이 아니다.
+ * 무선 디버깅 켜기는 명령으로 두지 않는다 ({@link NotCommands#WIRELESS}): 화면 밖에서 온 바꾸기·되돌리기가 그 스위치를 켜게 되면 거절하거나 건너뛴다.
  * 안드로이드 API 를 쓰지 않는다 (SettingsCommandsTest 가 가짜 {@link Port} 로 돌린다).
  */
 public final class SettingsCommands {
@@ -42,7 +46,7 @@ public final class SettingsCommands {
     private SettingsCommands() { }
 
     public static void add(Commands cs, Port port) {
-        cs.add(Command.of("settings_list", Texts.get(R.string.set_list_title))
+        cs.add(Command.of("settings_list", Texts.get(R.string.set_list_title)).grade(Grade.ALWAYS)
                 .desc(Texts.get(R.string.set_list_desc))
                 .readOnly()
                 .body(call -> {
@@ -50,14 +54,14 @@ public final class SettingsCommands {
                     for (String k : keys()) sb.append(line(port, k)).append('\n');
                     return Reply.ok(sb.toString().trim());
                 }));
-        cs.add(Command.of("settings_get", Texts.get(R.string.set_get_title))
+        cs.add(Command.of("settings_get", Texts.get(R.string.set_get_title)).grade(Grade.ALWAYS)
                 .desc(Texts.get(R.string.set_get_desc))
                 .str("key", Texts.get(R.string.set_get_key))
                 .readOnly()
                 .body(call -> {
                     return Reply.ok(line(port, known(call.str("key"))));
                 }));
-        cs.add(Command.of("settings_set", Texts.get(R.string.set_set_title))
+        cs.add(Command.of("settings_set", Texts.get(R.string.set_set_title)).grade(Grade.DEVELOPER)
                 .desc(Texts.get(R.string.set_set_desc))
                 .str("key", Texts.get(R.string.set_set_key))
                 .str("value", Texts.get(R.string.set_set_value))
@@ -66,31 +70,51 @@ public final class SettingsCommands {
                     String k = known(call.str("key"));
                     Object before = port.stored(k);
                     Object v = parse(port, k, call.str("value"));
+                    screenOnly(call, k, before, v);
                     port.store(k, v);
                     port.applied(k);
                     return Reply.ok(label(k) + " (" + k + "): " + show(k, before) + " → " + show(k, v));
                 }));
-        cs.add(Command.of("settings_reset", Texts.get(R.string.set_reset_title))
+        cs.add(Command.of("settings_reset", Texts.get(R.string.set_reset_title)).grade(Grade.DEVELOPER)
                 .desc(Texts.get(R.string.set_reset_desc))
-                .optStr("key", Texts.get(R.string.set_reset_key))
+                .str("key", Texts.get(R.string.set_reset_key))
                 .inTurn()
                 .body(call -> {
-                    if (call.has("key") && !call.str("key").isEmpty()) {
-                        String k = known(call.str("key"));
-                        Object before = port.stored(k);
-                        port.store(k, null);
-                        port.applied(k);
-                        return Reply.ok(Texts.get(R.string.set_reset_one, label(k), k, show(k, before), show(k, null)));
-                    }
+                    String k = known(call.str("key"));
+                    Object before = port.stored(k);
+                    screenOnly(call, k, before, null);
+                    port.store(k, null);
+                    port.applied(k);
+                    return Reply.ok(Texts.get(R.string.set_reset_one, label(k), k, show(k, before), show(k, null)));
+                }));
+        // 모두 되돌리기는 되돌릴 수 없는 일이라 폰 허용 뒤에 둔다 (ADR-0070 결정 3)
+        cs.add(Command.of("settings_reset_all", Texts.get(R.string.set_reset_all_title)).cli("settings reset-all")
+                .desc(Texts.get(R.string.set_reset_all_desc))
+                .dangerous()
+                .inTurn()
+                .body(call -> {
                     List<String> changed = new ArrayList<>();
+                    boolean kept = false;
                     for (String k : keys()) {
                         if (port.stored(k) == null) continue;
+                        if (wirelessOn(call, k, port.stored(k), null)) { kept = true; continue; }
                         port.store(k, null);
                         port.applied(k);
                         changed.add(k);
                     }
-                    return Reply.ok(changed.isEmpty() ? Texts.get(R.string.set_reset_nothing) : Texts.get(R.string.set_reset_done, changed.size(), String.join(", ", changed)));
+                    String done = changed.isEmpty() ? Texts.get(R.string.set_reset_nothing) : Texts.get(R.string.set_reset_done, changed.size(), String.join(", ", changed));
+                    return Reply.ok(kept ? done + "\n" + Texts.get(R.string.set_reset_kept_wireless, PocketopSettings.WIRELESS_USE) : done);
                 }));
+    }
+
+    /** 화면 밖에서 무선 디버깅을 켜게 되는 바꾸기인가 */
+    private static boolean wirelessOn(Call call, String key, Object before, Object after) {
+        return !call.byHand() && key.equals(PocketopSettings.WIRELESS_USE) && NotCommands.turnsOnWireless(before, after);
+    }
+
+    /** 화면 밖에서 무선 디버깅을 켜게 되면 거절한다 ({@link Exit#NOT_A_COMMAND}) */
+    private static void screenOnly(Call call, String key, Object before, Object after) {
+        if (wirelessOn(call, key, before, after)) throw new Call.BadArgs(NotCommands.why(NotCommands.WIRELESS), Exit.NOT_A_COMMAND);
     }
 
     public static List<String> keys() {

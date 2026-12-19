@@ -180,7 +180,7 @@ public class PocketopActivity extends Activity implements Session.Ui, MouseContr
      * 낱말 → 처리기 등록표 (#483): 이 Activity 의 것은 {@link PocketopDebugWords}, 폰 화면의 것은 {@link PhoneScreen#attachDebug} 가 붙인다
      */
     private final DebugCommands debug = new DebugCommands(main::post, line -> Log.i(TAG, line),
-            () -> BuildConfig.DEBUG || new PocketopSettings(this).developer());
+            () -> new PocketopSettings(this).developer());
 
     @Override
     protected void onNewIntent(android.content.Intent i) {

@@ -37,7 +37,9 @@ class SettingsCommandsTest {
     Reply run(String line) {
         Commands.Parsed p = cs.parse(line);
         assertNull(p.error);
-        return cs.run(new Call(p.command, p.args, Commands.phoneIo(new Fakes.FakePhone(), t -> { })));
+        Fakes.FakePhone phone = new Fakes.FakePhone();
+        phone.allow = true;   // 모두 되돌리기는 폰 허용 뒤에 돈다
+        return cs.run(new Call(p.command, p.args, Commands.phoneIo(phone, t -> { })));
     }
 
     @Test void 정수_슬라이더를_바꾸고_되돌린다() {
@@ -131,11 +133,11 @@ class SettingsCommandsTest {
         run("settings set phoneTextSize 28");
         run("settings set keepAwake off");
         applied.clear();
-        Reply r = run("settings reset");
+        Reply r = run("settings reset-all");
         assertTrue(r.text.contains("2개") && r.text.contains("phoneTextSize") && r.text.contains("keepAwake"), r.text);
         assertTrue(store.isEmpty());
         assertEquals(2, applied.size());
-        assertTrue(run("settings reset").text.contains("이미 기본값"));
+        assertTrue(run("settings reset-all").text.contains("이미 기본값"));
     }
 
     @Test void 목록에_모든_설정이_지금_값과_함께_나온다() {

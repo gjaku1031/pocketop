@@ -46,7 +46,7 @@ class DebugCommandsTest {
     };
 
     /** 가짜 startExport 의 거절 까닭 (null = 시작함) */
-    String exportRefused;
+    boolean wirelessOn = true;
 
     final DebugCommands debug = new DebugCommands(later::add, replies::add, () -> open);
     final DebugWords.Delay delay = (r, ms) -> later.add(r);
@@ -66,10 +66,8 @@ class DebugCommandsTest {
         debug.attach("app", DebugWords.app(this::open));
         debug.attach("quit", DebugWords.quit(() -> did.add("quit")));
         debug.attach("pocketopquit", DebugWords.pocketopQuit(() -> { did.add("pocketopquit"); return quitBlocked; }));
-        debug.attach("wireless", DebugWords.wireless(() -> { did.add("wireless"); return wirelessAfter; }, s -> did.add("back " + s)));
+        debug.attach("wireless", DebugWords.wireless(() -> wirelessOn, () -> { did.add("wireless"); return wirelessAfter; }, s -> did.add("back " + s)));
         debug.attach("pace", gui::pace);
-        debug.attach("export", DebugWords.export(pw -> { did.add("export " + new String(pw)); return exportRefused; }));
-        debug.attach("restoretest", DebugWords.restoreTest(pw -> { did.add("restoretest " + new String(pw)); return "시작"; }));
         debug.attach("guest", DebugWords.guest(s -> { did.add("guest " + s); return "가짜 설치 답"; }));
         debug.attach("move", DebugWords.move(gui));
         debug.attach("click", DebugWords.click(false, gui, (x, y) -> did.add("point " + x + " " + y), delay));
@@ -275,9 +273,9 @@ class DebugCommandsTest {
         assertTrue(line.startsWith("gui hello → 모르는 명령: hello"));
         assertTrue(line.contains("pace"));
         // tools/debug 와 docs/DEBUGGING.md 가 읽는 목록: 낱말과 순서를 글자 그대로 (#483 등록표 전후 같음)
-        assertEquals("gui hello → 모르는 명령: hello (app·quit·pocketopquit·wireless·pace·export·restoretest·guest·guide·move·click·rclick·key·combo"
+        assertEquals("gui hello → 모르는 명령: hello (app·quit·pocketopquit·wireless·pace·guest·guide·move·click·rclick·key·combo"
                 + "·mouse·usage·headline·toast·mic·page·capture·monitor·clip·camera·notice·keyboard·files·shellinput·widget·crash)", line);
-        assertEquals("gui  → 모르는 명령:  (app·quit·pocketopquit·wireless·pace·export·restoretest·guest·guide·move·click·rclick·key·combo"
+        assertEquals("gui  → 모르는 명령:  (app·quit·pocketopquit·wireless·pace·guest·guide·move·click·rclick·key·combo"
                 + "·mouse·usage·headline·toast·mic·page·capture·monitor·clip·camera·notice·keyboard·files·shellinput·widget·crash)", debug.run("gui", " "));
         assertEquals("mouse click → 모르는 명령: click (move X Y)", debug.run("mouse", "click 1 2"));
     }
@@ -523,65 +521,21 @@ class DebugCommandsTest {
     }
 
     @Test
-    void 다른_백업이_돌면_gui_export_는_실패로_답한다() {
-        exportRefused = "다른 백업이 실행 중. 끝난 뒤 다시 호출할 것";
-        assertEquals("gui export → 실패: 다른 백업이 실행 중. 끝난 뒤 다시 호출할 것", debug.run("gui", "export my secret pw"));
-    }
-
-    // ---- gui export·restoretest 가 백업 진행 module 을 잡고 놓는 길 (#480) ----
-    final io.github.gjaku1031.pocketop.guest.FakeBackupPort backupPort = new io.github.gjaku1031.pocketop.guest.FakeBackupPort();
-    final io.github.gjaku1031.pocketop.guest.BackupRunner backups = new io.github.gjaku1031.pocketop.guest.BackupRunner(backupPort, new io.github.gjaku1031.pocketop.guest.GuestWork());
-    /** 시험의 뒷 스레드: 바로 돌린다 */
-    final DebugWords.Spawn now = (name, r) -> r.run();
-
-    /** 백업이 풀려 있다 (다른 백업을 잡을 수 있다) */
-    void backupFree() throws java.io.IOException { backups.tryStart(io.github.gjaku1031.pocketop.guest.BackupRunner.Kind.EXPORT).close(); }
-
-    @Test
-    void 시험_풀기_파일_찾기가_예외로_끝나도_백업을_놓는다() throws java.io.IOException {
-        backupPort.lastExportFails = new SecurityException("다운로드 폴더를 읽을 수 없음");
-        String r = DebugWords.startRestoreTest(backups, "pw".toCharArray(), now);
-        assertTrue(r.startsWith("실패: 시험 복원을 할 수 없습니다") || r.startsWith("실패: 시험 풀기"), r);
-        backupFree();
+    void 우분투_일과_백업은_gui_에서_명령_코어로_옮겼다() {
+        // 폰 허용을 건너뛰던 길 (ADR-0070): 다시 설치·지우기·백업 내보내기는 pocketop 키(명령 코어)로만
+        assertEquals("gui guest → 실패: pocketop \"ubuntu …\" 로 옮김 (pocketop \"help ubuntu\"). 여기는 base·free 만", debug.run("gui", "guest reinstall wipe"));
+        assertEquals("gui guest → 실패: pocketop \"ubuntu …\" 로 옮김 (pocketop \"help ubuntu\"). 여기는 base·free 만", debug.run("gui", "guest"));
+        assertEquals("gui guest → 가짜 설치 답", debug.run("gui", "guest free 100"));
+        assertEquals(List.of("guest free 100"), did);
+        assertTrue(debug.run("gui", "export my secret pw").startsWith("gui export → 모르는 명령: export"));
+        assertTrue(debug.run("gui", "restoretest my secret pw").startsWith("gui restoretest → 모르는 명령: restoretest"));
     }
 
     @Test
-    void 내보낸_파일이_없으면_시험_풀기는_실패로_답하고_백업을_놓는다() throws java.io.IOException {
-        assertEquals("실패: 내보낸 파일 없음 (먼저 gui export)", DebugWords.startRestoreTest(backups, "pw".toCharArray(), now));
-        backupFree();
-    }
-
-    @Test
-    void 시험_풀기는_뒷_스레드가_끝나면_백업을_놓는다() throws java.io.IOException {
-        backupPort.last = backupPort.source("방금 내보낸 파일");
-        assertEquals("시작: 방금 내보낸 파일 (진행은 restoretest 줄)", DebugWords.startRestoreTest(backups, "pw".toCharArray(), now));
-        assertTrue(backupPort.did.contains("restore 방금 내보낸 파일 pw (시험)"), backupPort.did.toString());
-        backupFree();
-    }
-
-    @Test
-    void 내보내기가_Error_로_끝나도_Pocketop_은_죽지_않고_백업을_놓는다() throws java.io.IOException {
-        backupPort.exportWork = p -> { throw new OutOfMemoryError("가짜"); };
-        assertNull(DebugWords.startExport(backups, "pw-12345".toCharArray(), now));
-        backupFree();
-    }
-
-    @Test
-    void 다른_백업이_돌면_gui_export_는_시작하지_않는다() throws java.io.IOException {
-        io.github.gjaku1031.pocketop.guest.BackupRunner.Run held = backups.tryStart(io.github.gjaku1031.pocketop.guest.BackupRunner.Kind.IMPORT);
-        assertTrue(DebugWords.startExport(backups, "pw-12345".toCharArray(), now).startsWith("다른 백업이 실행 중"));
-        assertTrue(DebugWords.startRestoreTest(backups, "pw".toCharArray(), now).startsWith("실패: 다른 백업이 실행 중"));
-        held.close();
-        assertFalse(backupPort.did.stream().anyMatch(d -> d.startsWith("export ")));
-    }
-
-    @Test
-    void 백업_명령은_비밀번호를_받고_답_줄에_남기지_않는다() {
-        assertEquals("gui export → 내보내기 시작 (진행은 로그 Pocketop 의 export 줄)", debug.run("gui", "export my secret pw"));
-        assertEquals("gui restoretest → 시작", debug.run("gui", "restoretest my secret pw"));
-        assertEquals(List.of("export my secret pw", "restoretest my secret pw"), did);
-        assertEquals("gui export → 쓰는 법: export <비밀번호>", debug.run("gui", "export"), "비밀번호 없이는 시작하지 않는다");
-        assertEquals("gui restoretest → 쓰는 법: restoretest <비밀번호>", debug.run("gui", "restoretest"));
+    void 꺼진_무선_디버깅을_gui_wireless_로_켜지_못한다() {
+        wirelessOn = false;
+        assertEquals("gui wireless → 실패: 무선 디버깅이 꺼져 있음 (켜기는 폰 화면에서만)", debug.run("gui", "wireless 10"));
+        assertTrue(did.isEmpty(), did.toString());
     }
 
     @Test
@@ -620,12 +574,8 @@ class DebugCommandsTest {
 
     @Test
     void guest_는_낱말_뒤를_모두_넘긴다() {
-        // #303: guest reinstall wipe 처럼 둘째 낱말이 있다
-        assertEquals("gui guest → 가짜 설치 답", debug.run("gui", "guest reinstall wipe"));
-        assertEquals(List.of("guest reinstall wipe"), did);
-        did.clear();
-        debug.run("gui", "guest");
-        assertEquals(List.of("guest status"), did);
+        assertEquals("gui guest → 가짜 설치 답", debug.run("gui", "guest free 100"));
+        assertEquals(List.of("guest free 100"), did);
     }
 
     @Test void pocketop_명령은_명령_코어로_가고_답_줄은_끝난_뒤에_남는다() {

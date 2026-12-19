@@ -5,7 +5,6 @@ import android.os.Handler;
 import android.os.Looper;
 import android.util.Log;
 
-import io.github.gjaku1031.pocketop.guest.BackupRunner;
 import io.github.gjaku1031.pocketop.input.MouseCircle;
 import io.github.gjaku1031.pocketop.text.NotShown;
 
@@ -36,7 +35,7 @@ final class PocketopDebugWords {
         d.attach("quit", DebugWords.quit(a::quitDesktop));
         // 종료 타일의 시험용 길 (#496): Pocketop 을 통째로 끈다. 무선 디버깅은 그대로 (VM 의 adb 가 끊기지 않게). 진행은 로그 PocketopQuit
         d.attach("pocketopquit", DebugWords.pocketopQuit(() -> a.quitPocketop(false)));
-        d.attach("wireless", DebugWords.wireless(a::toggleWireless, backSeconds -> {
+        d.attach("wireless", DebugWords.wireless(() -> io.github.gjaku1031.pocketop.pacesetter.WirelessDebugging.on(a), a::toggleWireless, backSeconds -> {
             // 디버그만: 끄면 VM 의 adb 도 끊기니 그만큼 지나 다시 켠다
             Context app = a.getApplicationContext();
             main.postDelayed(() -> {
@@ -48,8 +47,6 @@ final class PocketopDebugWords {
         d.attach("pace", a.gui::pace);
         // 진단 도구가 읽을 로그 복사 (#28): run-as 가 안 되는 release 종류에서
         d.attach("files", rest -> DebugFiles.copy(a));
-        d.attach("export", DebugWords.export(pw -> DebugWords.startExport(backups(a), pw, DebugWords.THREAD)));
-        d.attach("restoretest", DebugWords.restoreTest(pw -> DebugWords.startRestoreTest(backups(a), pw, DebugWords.THREAD)));
         d.attach("guest", DebugWords.guest(sub -> io.github.gjaku1031.pocketop.guest.GuestInstall.get(a).debug(sub)));
         // 설치 가이드 (#24): guide [status] | open | reset (앱 데이터를 지우지 않고 처음부터, 다음에 앱을 열 때 뜬다)
         d.attach("guide", c -> {
@@ -89,7 +86,6 @@ final class PocketopDebugWords {
                 () -> io.github.gjaku1031.pocketop.camera.CameraFeed.status(mediaHeadline(a))));
     }
 
-    private static BackupRunner backups(PocketopActivity a) { return ((PocketopApp) a.getApplication()).backups(); }
 
     /** 관문이 읽는 '머리줄 [...]' 안: 폰 화면 머리줄과 같은 module 의 카메라·마이크 부분 (#461) */
     private static String mediaHeadline(PocketopActivity a) { return a.session.headline().media(io.github.gjaku1031.pocketop.media.MediaInUse.now()); }

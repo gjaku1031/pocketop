@@ -309,6 +309,8 @@ public final class McpServer {
     private JSONArray tools() throws JSONException {
         JSONArray a = new JSONArray();
         for (Command c : commands.all()) {
+            // 화면에서만 하는 일(개발자 옵션 켜기)은 불러도 문이 막으니 목록에서도 뺀다. help 는 명령줄의 것 (MCP 는 tools/list 가 목록)
+            if (c.grade() == io.github.gjaku1031.pocketop.command.Grade.SCREEN || c.name.equals("help")) continue;
             String d = c.description();
             if (c.isDangerous() && !c.isAskingItself()) d += Texts.get(R.string.ask_danger_mark);
             if (c.run() == Command.Run.SCHEDULED) d += " " + Texts.get(R.string.mcp_tag_scheduled);
@@ -486,6 +488,8 @@ public final class McpServer {
         @Override public boolean cancelled() { return cancelledNow(); }
 
         @Override public String server() { return server; }
+
+        @Override public io.github.gjaku1031.pocketop.command.Entrance entrance() { return io.github.gjaku1031.pocketop.command.Entrance.MCP; }
 
         @Override public boolean confirm(String title, String text) throws InterruptedException, java.io.IOException {
             if (canElicit) {

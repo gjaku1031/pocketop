@@ -1,6 +1,8 @@
 package io.github.gjaku1031.pocketop.mcp;
 
 import io.github.gjaku1031.pocketop.R;
+import io.github.gjaku1031.pocketop.command.Entrance;
+import io.github.gjaku1031.pocketop.command.Exit;
 import io.github.gjaku1031.pocketop.text.Texts;
 
 import org.json.JSONObject;
@@ -23,8 +25,10 @@ public final class Call {
         boolean confirm(String title, String message) throws InterruptedException, java.io.IOException;
         /** 폰 모달의 '허용/거절' 로만 묻는다 (위험한 명령의 관문: 부른 쪽의 창으로는 받지 않는다) */
         boolean approveOnPhone(String title, String message) throws InterruptedException, java.io.IOException;
+        /** @return 어느 입구로 들어왔는가. 등급({@link io.github.gjaku1031.pocketop.command.Gate})이 이것으로 갈린다. null 이 아니다 */
+        Entrance entrance();
         /** 설정 화면에서 사람이 손으로 불렀는가 (모달의 글이 'Claude 가' 가 아니다) */
-        default boolean byHand() { return false; }
+        default boolean byHand() { return entrance() == Entrance.SCREEN; }
         /** 서버의 에이전트가 불렀으면 그 서버의 이름 (#210, 모달의 글이 '서버 … 의 에이전트가'). 아니면 null */
         default String server() { return null; }
         /** 사람이 시스템 파일 창에서 고른 파일의 주소. 없으면 null. 명령의 인자로는 받지 않는다: MCP 가 앱이 열 수 있는 아무 주소나 줄 수 없게 */
@@ -66,6 +70,8 @@ public final class Call {
     public boolean confirm(String title, String message) throws InterruptedException, java.io.IOException { return io.confirm(title, message); }
     public char[] secret(String title, String hint) throws InterruptedException, java.io.IOException { return io.secret(title, hint); }
     public boolean byHand() { return io.byHand(); }
+    /** @return 이 부름이 들어온 입구 */
+    public Entrance entrance() { return io.entrance(); }
     public String server() { return io.server(); }
     public String picked() { return io.picked(); }
     Io io() { return io; }
@@ -74,6 +80,13 @@ public final class Call {
     public static final class BadArgs extends RuntimeException {
         /** 사용자에게 보일 글 (우리가 쓴 한 줄) */
         public final String text;
-        public BadArgs(String userText) { super(userText); text = userText; }
+        /** 끝: 보통 {@link Exit#USAGE}. 받을 수 없는 값이면 다른 것 ({@link Exit#NOT_A_COMMAND}: 화면에서만 되는 값) */
+        public final Exit exit;
+        public BadArgs(String userText) { this(userText, Exit.USAGE); }
+        /**
+         * @param userText 사용자에게 보일 한 줄 (앱의 언어)
+         * @param exit     {@link Exit#OK} 가 아닌 끝
+         */
+        public BadArgs(String userText, Exit exit) { super(userText); text = userText; this.exit = exit; }
     }
 }

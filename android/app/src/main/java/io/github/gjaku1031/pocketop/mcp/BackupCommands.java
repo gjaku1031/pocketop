@@ -1,6 +1,7 @@
 package io.github.gjaku1031.pocketop.mcp;
 
 import io.github.gjaku1031.pocketop.R;
+import io.github.gjaku1031.pocketop.command.Grade;
 import io.github.gjaku1031.pocketop.failure.FailureText;
 import io.github.gjaku1031.pocketop.failure.ShownFailure;
 import io.github.gjaku1031.pocketop.guest.BackupRunner;
@@ -94,6 +95,29 @@ public final class BackupCommands {
                             run.close();
                             if (pw != null) Arrays.fill(pw, '\0');
                         }
+                    }
+                }));
+    
+        // 시험 풀기: 마지막으로 내보낸 파일을 files/import 에 풀어 보기만 한다 (예전 디버그 인텐트 gui restoretest <비밀번호>).
+        // 비밀번호는 인자가 아니라 폰의 입력 창으로 받는다 (ADR-0070: 비밀값은 명령이 받지 않는다)
+        cs.add(Command.of("backup_check", Texts.get(R.string.backup_check_title)).grade(Grade.DEVELOPER)
+                .desc(Texts.get(R.string.backup_check_desc))
+                .task()
+                .body(call -> {
+                    BackupRunner.Run run;
+                    try { run = backups.tryStart(BackupRunner.Kind.RESTORE_TEST); }
+                    catch (ShownFailure e) { return Reply.fail(FailureText.text(e)); }
+                    try (BackupRunner.Run held = run) {
+                        String name = held.findLastExport();
+                        char[] pw = null;
+                        if (held.encrypted()) {
+                            pw = call.secret(Texts.get(R.string.backup_password), Texts.get(R.string.backup_password_of, name));
+                            if (pw == null) return Reply.fail(Texts.get(R.string.backup_import_no_password));
+                        }
+                        held.restore(pw, call::progress);   // pw 는 restore 가 지운다
+                        return Reply.ok(Texts.get(R.string.backup_checked, name));
+                    } catch (ShownFailure e) {
+                        return Reply.fail(FailureText.text(e));
                     }
                 }));
     }

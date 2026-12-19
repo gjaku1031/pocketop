@@ -1,6 +1,7 @@
 package io.github.gjaku1031.pocketop.mcp;
 
 import io.github.gjaku1031.pocketop.R;
+import io.github.gjaku1031.pocketop.command.Grade;
 import io.github.gjaku1031.pocketop.text.Texts;
 
 import java.util.Map;
@@ -39,7 +40,7 @@ public final class MoonlightCommands {
 
     public static void add(Commands all, Port port) {
         Consumer<Command> cs = all::add;
-        cs.accept(Command.of("moonlight_status", Texts.get(R.string.moon_cmd_status_title))
+        cs.accept(Command.of("moonlight_status", Texts.get(R.string.moon_cmd_status_title)).grade(Grade.ALWAYS).cli("stream status")
                 .desc(Texts.get(R.string.moon_cmd_status_desc))
                 .readOnly()
                 .body(call -> {
@@ -50,7 +51,7 @@ public final class MoonlightCommands {
                     }
                     return Reply.ok(Texts.get(R.string.moon_cmd_status, port.status(), port.pcs(), sb.toString().trim()));
                 }));
-        cs.accept(Command.of("moonlight_set", Texts.get(R.string.moon_cmd_set_title))
+        cs.accept(Command.of("moonlight_set", Texts.get(R.string.moon_cmd_set_title)).grade(Grade.DEVELOPER).cli("stream set")
                 .desc(Texts.get(R.string.moon_cmd_set_desc))
                 .str("key", Texts.get(R.string.moon_cmd_set_key))
                 .optStr("value", Texts.get(R.string.moon_cmd_set_value))
@@ -63,7 +64,7 @@ public final class MoonlightCommands {
                     return Reply.ok(Texts.get(R.string.moon_cmd_changed, key,
                             before.isEmpty() ? Texts.get(R.string.moon_cmd_default) : before, value.isEmpty() ? Texts.get(R.string.moon_cmd_default) : value));
                 }));
-        cs.accept(Command.of("moonlight_address", Texts.get(R.string.moon_cmd_address_title))
+        cs.accept(Command.of("moonlight_address", Texts.get(R.string.moon_cmd_address_title)).grade(Grade.DEVELOPER).cli("stream address")
                 .desc(Texts.get(R.string.moon_cmd_address_desc))
                 .choice("action", Texts.get(R.string.moon_cmd_address_action), true, "list", "add", "remove", "set")
                 .optStr("address", Texts.get(R.string.moon_cmd_address_arg))
@@ -79,7 +80,7 @@ public final class MoonlightCommands {
                         default: throw new Call.BadArgs(Texts.get(R.string.moon_cmd_unknown_action, a));
                     }
                 }));
-        cs.accept(Command.of("moonlight_pc_remove", Texts.get(R.string.moon_cmd_remove_title))
+        cs.accept(Command.of("moonlight_pc_remove", Texts.get(R.string.moon_cmd_remove_title)).grade(Grade.DEVELOPER).cli("stream pc remove")
                 .desc(Texts.get(R.string.moon_cmd_remove_desc))
                 .str("pc", Texts.get(R.string.moon_cmd_remove_arg))
                 .body(call -> {
@@ -87,10 +88,10 @@ public final class MoonlightCommands {
                     if (r == null) throw new Call.BadArgs(Texts.get(R.string.moon_cmd_unknown_pc, call.str("pc"), port.pcs()));
                     return Reply.ok(r);
                 }));
-        cs.accept(Command.of("moonlight_session_quit", Texts.get(R.string.moon_cmd_quit_title))
+        cs.accept(Command.of("moonlight_session_quit", Texts.get(R.string.moon_cmd_quit_title)).grade(Grade.DEVELOPER).cli("stream session quit")
                 .desc(Texts.get(R.string.moon_cmd_quit_desc))
                 .body(call -> Reply.ok(port.command("quit"))));
-        cs.accept(Command.of("moonlight_pair", Texts.get(R.string.moon_cmd_pair_title))
+        cs.accept(Command.of("moonlight_pair", Texts.get(R.string.moon_cmd_pair_title)).grade(Grade.DEVELOPER).cli("stream pair")
                 .desc(Texts.get(R.string.moon_cmd_pair_desc))
                 .str("address", Texts.get(R.string.moon_cmd_pair_arg))
                 .task()

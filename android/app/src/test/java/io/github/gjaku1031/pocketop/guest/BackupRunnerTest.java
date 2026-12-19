@@ -216,7 +216,7 @@ class BackupRunnerTest {
     @Test void 내보낸_파일이_없으면_시험_풀기를_하지_않는다() throws IOException {
         try (BackupRunner.Run run = backups.tryStart(BackupRunner.Kind.RESTORE_TEST)) {
             ShownFailure f = assertThrows(ShownFailure.class, run::findLastExport);
-            assertEquals("내보낸 파일 없음 (먼저 gui export)", f.getMessage());
+            assertEquals("내보낸 파일 없음 (먼저 pocketop backup export)", f.getMessage());
         }
     }
 

@@ -1,5 +1,6 @@
 package io.github.gjaku1031.pocketop.mcp;
 
+import io.github.gjaku1031.pocketop.command.Entrance;
 import static org.junit.jupiter.api.Assertions.*;
 
 import io.github.gjaku1031.pocketop.R;
@@ -17,6 +18,7 @@ class DeveloperCommandsTest {
     private final List<String> asked = new ArrayList<>();
     private final Commands cs = new Commands();
     private final Call.Io io = new Call.Io() {
+        @Override public Entrance entrance() { return Entrance.SCREEN; }
         @Override public void progress(String text) { }
         @Override public boolean cancelled() { return false; }
         @Override public boolean confirm(String title, String message) { return approveOnPhone(title, message); }

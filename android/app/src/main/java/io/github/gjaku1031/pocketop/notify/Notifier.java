@@ -1,0 +1,110 @@
+package io.github.gjaku1031.pocketop.notify;
+
+/**
+ * 알림 하나를 받아 다듬고 폰에 띄운다. 쏟아짐은 {@link NotifyFlood} 가 막는다.
+ * 글은 믿지 않는 곳(게스트의 아무 프로그램)에서 온다: 제어 문자를 지우고 길이를 자른다. 앱의 글인 척하지 못하게 폰 알림에는 '명령줄 알림' 이 함께 보인다
+ * ({@link AndroidPhoneNotify}). 안드로이드 API 를 쓰지 않는다 (NotifierTest).
+ */
+public final class Notifier {
+    /** 제목·글·묶음 이름의 상한 (글자). 폰 알림의 한 줄과 펼친 글에 들어와 읽을 만한 길이 */
+    public static final int TITLE = 80, TEXT = 500, GROUP = 40;
+
+    /** 폰의 알림. 운영은 {@link AndroidPhoneNotify}, 시험은 가짜 */
+    public interface Phone {
+        /** @return 폰에서 이 알림 채널(또는 앱의 알림 전체)이 켜져 있는가 */
+        boolean enabled();
+        /**
+         * 알림 한 줄을 띄운다.
+         * @param title 다듬은 제목 (비지 않음)
+         * @param text  다듬은 글 (빈 글이면 제목만)
+         * @param group 묶음 이름. 없으면 null
+         */
+        void show(String title, String text, String group);
+        /**
+         * 묶음 줄 하나를 고쳐 쓴다: 쏟아지는 동안 소리 없이.
+         * @param count 이 창에서 묶인 수 (1 이상)
+         * @param title 마지막 알림의 제목
+         */
+        void fold(int count, String title);
+    }
+
+    /** 한 번의 결과 */
+    public enum Outcome {
+        /** 띄웠다 */
+        SHOWN,
+        /** 묶음 줄에 넣었다 */
+        FOLDED,
+        /** 폰에서 알림을 꺼 두어 띄우지 않았다 (사람이 고른 것: 실패가 아니다) */
+        OFF,
+        /** 너무 잦아 받지 않았다 */
+        TOO_OFTEN
+    }
+
+    /**
+     * @param outcome 결과
+     * @param count   {@link Outcome#FOLDED} 면 묶인 수, {@link Outcome#TOO_OFTEN} 이면 다시 보낼 수 있기까지의 초, 그 밖에는 0
+     */
+    public record Result(Outcome outcome, int count) { }
+
+    /** 받을 수 없는 인자 (빈 제목, 긴 묶음 이름). 글은 부른 쪽이 고쳐야 할 것 */
+    public static final class BadInput extends IllegalArgumentException {
+        /** 무엇이 틀렸는지: "title"·"group" */
+        public final String field;
+        BadInput(String field) { super(field); this.field = field; }
+    }
+
+    private final Phone phone;
+    private final NotifyFlood flood;
+
+    /**
+     * @param phone 폰의 알림
+     * @param flood 쏟아짐 막기 (앱에 하나: 명령 표를 다시 만들어도 센 것이 남게 부른 쪽이 쥔다)
+     */
+    public Notifier(Phone phone, NotifyFlood flood) { this.phone = phone; this.flood = flood; }
+
+    /**
+     * @param title 제목 (꼭 줌)
+     * @param text  글. 없으면 null
+     * @param group 묶음 이름. 없으면 null
+     * @return 결과. 꺼 둔 폰도 셈에 넣지 않는다
+     * @throws BadInput 제목이 비었거나 묶음 이름이 {@link #GROUP} 자를 넘음
+     */
+    public Result post(String title, String text, String group) {
+        String t = clean(title, TITLE, false);
+        if (t.isEmpty()) throw new BadInput("title");
+        String g = group == null ? "" : clean(group, Integer.MAX_VALUE, false);
+        if (g.codePointCount(0, g.length()) > GROUP) throw new BadInput("group");
+        String body = text == null ? "" : clean(text, TEXT, true);
+        if (!phone.enabled()) return new Result(Outcome.OFF, 0);
+        switch (flood.next()) {
+            case SHOW:
+                phone.show(t, body, g.isEmpty() ? null : g);
+                return new Result(Outcome.SHOWN, 0);
+            case FOLD:
+                int n = flood.folded();
+                phone.fold(n, t);
+                return new Result(Outcome.FOLDED, n);
+            default:
+                return new Result(Outcome.TOO_OFTEN, flood.waitSeconds());
+        }
+    }
+
+    /**
+     * 제어 문자를 지우고(글이면 줄바꿈은 남김) 앞뒤 빈칸을 걷고, max 글자를 넘으면 잘라 … 을 단다.
+     * @param s     받은 글 (null 이 아니다)
+     * @param max   글자(코드 포인트) 상한
+     * @param lines 줄바꿈을 남길지
+     * @return 다듬은 글
+     */
+    static String clean(String s, int max, boolean lines) {
+        StringBuilder sb = new StringBuilder();
+        s.codePoints().forEach(c -> {
+            if (c == '\n' && lines) sb.append('\n');
+            else if (c == '\t' || c == '\n' || c == '\r') sb.append(' ');
+            else if (!Character.isISOControl(c) && Character.getType(c) != Character.FORMAT) sb.appendCodePoint(c);
+        });
+        String out = sb.toString().trim();
+        if (out.codePointCount(0, out.length()) <= max) return out;
+        return out.substring(0, out.offsetByCodePoints(0, max - 1)) + "…";
+    }
+}

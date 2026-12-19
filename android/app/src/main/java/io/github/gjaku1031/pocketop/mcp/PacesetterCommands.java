@@ -1,6 +1,7 @@
 package io.github.gjaku1031.pocketop.mcp;
 
 import io.github.gjaku1031.pocketop.R;
+import io.github.gjaku1031.pocketop.command.Grade;
 import io.github.gjaku1031.pocketop.text.Texts;
 
 /**
@@ -26,18 +27,18 @@ public final class PacesetterCommands {
     private PacesetterCommands() { }
 
     public static void add(Commands cs, Port port) {
-        cs.add(Command.of("pacesetter_status", Texts.get(R.string.pace_status_title))
+        cs.add(Command.of("pacesetter_status", Texts.get(R.string.pace_status_title)).grade(Grade.ALWAYS)
                 .desc(Texts.get(R.string.pace_status_desc))
                 .readOnly()
                 .body(call -> Reply.ok(port.status())));
-        cs.add(Command.of("pacesetter_apply", Texts.get(R.string.pace_apply_title))
+        cs.add(Command.of("pacesetter_apply", Texts.get(R.string.pace_apply_title)).grade(Grade.DEVELOPER)
                 .desc(Texts.get(R.string.pace_apply_desc))
                 .body(call -> {
                     port.apply();
                     for (int i = 0; i < 80 && port.busy(); i++) Thread.sleep(500);
                     return Reply.ok(port.status());
                 }));
-        cs.add(Command.of("pacesetter_pair", Texts.get(R.string.pace_pair_title))
+        cs.add(Command.of("pacesetter_pair", Texts.get(R.string.pace_pair_title)).grade(Grade.DEVELOPER)
                 .desc(Texts.get(R.string.pace_pair_desc))
                 .task()
                 .body(call -> {
@@ -51,7 +52,7 @@ public final class PacesetterCommands {
                     }
                     return Reply.ok(port.status());
                 }));
-        cs.add(Command.of("pacesetter_wireless_remind", Texts.get(R.string.pace_remind_title))
+        cs.add(Command.of("pacesetter_wireless_remind", Texts.get(R.string.pace_remind_title)).grade(Grade.DEVELOPER)
                 .desc(Texts.get(R.string.pace_remind_desc))
                 .body(call -> {
                     if (!port.remindWireless()) return Reply.fail(Texts.get(R.string.pacer_not_used_text));
