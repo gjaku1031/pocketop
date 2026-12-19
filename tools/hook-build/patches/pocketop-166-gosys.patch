@@ -3,6 +3,20 @@ Pocketop: 상류에 없는 Pocketop 의 고침 (pocketop#166). 정적 Go 프로�
 - sendto·sendmsg 의 받는 쪽이 유닉스 소켓의 경로일 때도 게스트 경로로 본다.
 상류가 gosys.c 를 바꾸면 GOSYS_VERSION 이 상류의 것보다 크게 맞춘다. 시험은 test/gosys-sock-test.sh.
 
+diff --git a/tools/nativeguest/ddnatv-hook.c b/tools/nativeguest/ddnatv-hook.c
+index 1964d5365..5c14d5b3d 100644
+--- a/tools/nativeguest/ddnatv-hook.c
++++ b/tools/nativeguest/ddnatv-hook.c
+@@ -64,6 +64,7 @@
+ #include "gosys/gosys_abi.h"
+ #include "gosys/gosys_blob.h"
+ #define DDNATV_HAVE_GOSYS 1
++_Static_assert(GOSYS_BLOB_SIZE <= 9216, "Pocketop: larger than upstream's, some Go programs have no room for it (pocketop#166)");
+ #endif
+ #endif
+ 
+diff --git a/tools/nativeguest/gosys/gosys.c b/tools/nativeguest/gosys/gosys.c
+index 4a38cf436..da4916506 100644
 --- a/tools/nativeguest/gosys/gosys.c
 +++ b/tools/nativeguest/gosys/gosys.c
 @@ -12,6 +12,12 @@
@@ -18,7 +32,7 @@ Pocketop: 상류에 없는 Pocketop 의 고침 (pocketop#166). 정적 Go 프로�
  #include "gosys_abi.h"
  
  typedef int64_t i64;
-@@ -41,6 +47,7 @@
+@@ -41,6 +47,7 @@ enum {
      NR_SETREUID = 145, NR_SETUID = 146, NR_SETRESUID = 147, NR_GETRESUID = 148, NR_SETRESGID = 149,
      NR_GETRESGID = 150, NR_SETGROUPS = 159, NR_GETUID = 174, NR_GETEUID = 175, NR_GETGID = 176,
      NR_GETEGID = 177,
@@ -26,7 +40,7 @@ Pocketop: 상류에 없는 Pocketop 의 고침 (pocketop#166). 정적 Go 프로�
  };
  
  __attribute__((section(".hdr"), used))
-@@ -277,16 +284,65 @@
+@@ -277,16 +284,65 @@ static void put_hex16(char *out, u64 v) {
      }
  }
  
@@ -99,7 +113,7 @@ Pocketop: 상류에 없는 Pocketop 의 고침 (pocketop#166). 정적 Go 프로�
      if (max > 108) max = 108;
      mcopy(orig, (const char *)sa + 2, max);
      orig[max] = '\0';
-@@ -295,22 +351,34 @@
+@@ -295,22 +351,34 @@ static i64 with_sockaddr(const struct gosys_hdr *h, u32 *held, i64 nr, i64 a0, i
      char *out = slot + SLOT_ARGV;
      out[0] = 1;
      out[1] = 0;
@@ -113,14 +127,6 @@ Pocketop: 상류에 없는 Pocketop 의 고침 (pocketop#166). 정적 Go 프로�
 -    for (const char *p = rw; *p; p++) {
 -        hash ^= (unsigned char)*p;
 -        hash *= 1099511628211ULL;
--    }
--    u64 n = h->root_len;
--    if (n + 5 + 11 + 16 + 1 > 108) return sc(nr, a0, a1, a2, 0, 0, 0);
--    mcopy(out + 2, h->root, n);
--    mcopy(out + 2 + n, "/tmp/.ctx_sock_", 15);
--    put_hex16(out + 2 + n + 15, hash);
--    out[2 + n + 15 + 16] = '\0';
--    return sc(nr, a0, (i64)out, (i64)(2 + n + 15 + 16 + 1), 0, 0, 0);
 +        at[1] = (i64)(2 + rl + 1);
 +    } else {
 +        for (const char *p = rw; *p; p++) {
@@ -133,7 +139,14 @@ Pocketop: 상류에 없는 Pocketop 의 고침 (pocketop#166). 정적 Go 프로�
 +        put_hex16(out + 2 + n + 15, hash);
 +        out[2 + n + 15 + 16] = '\0';
 +        at[1] = (i64)(2 + n + 15 + 16 + 1);
-+    }
+     }
+-    u64 n = h->root_len;
+-    if (n + 5 + 11 + 16 + 1 > 108) return sc(nr, a0, a1, a2, 0, 0, 0);
+-    mcopy(out + 2, h->root, n);
+-    mcopy(out + 2 + n, "/tmp/.ctx_sock_", 15);
+-    put_hex16(out + 2 + n + 15, hash);
+-    out[2 + n + 15 + 16] = '\0';
+-    return sc(nr, a0, (i64)out, (i64)(2 + n + 15 + 16 + 1), 0, 0, 0);
 +    at[0] = (i64)out;
 +    if (nr == NR_BIND && rl >= 108) return bind_hashed(h, a[0], out, a[2], rw, hash, slot + SLOT_ENV);
 +call:
@@ -148,7 +161,7 @@ Pocketop: 상류에 없는 Pocketop 의 고침 (pocketop#166). 정적 Go 프로�
  }
  
  // ---- Starting programs -------------------------------------------------------------------
-@@ -461,7 +529,7 @@
+@@ -461,7 +529,7 @@ static i64 handle(const struct gosys_hdr *h, u32 *held, i64 nr, i64 a0, i64 a1,
      case NR_INOTIFY_ADD_WATCH: case NR_CHDIR: case NR_CHROOT: case NR_STATFS: case NR_TRUNCATE:
      case NR_SETXATTR: case NR_LSETXATTR: case NR_GETXATTR: case NR_LGETXATTR: case NR_LISTXATTR:
      case NR_LLISTXATTR: case NR_REMOVEXATTR: case NR_LREMOVEXATTR: case NR_RENAMEAT: case NR_RENAMEAT2:
@@ -157,7 +170,7 @@ Pocketop: 상류에 없는 Pocketop 의 고침 (pocketop#166). 정적 Go 프로�
      case NR_GETUID: case NR_GETEUID: case NR_GETGID: case NR_GETEGID: case NR_GETRESUID: case NR_GETRESGID:
      case NR_SETUID: case NR_SETGID: case NR_SETREUID: case NR_SETREGID: case NR_SETRESUID: case NR_SETRESGID:
      case NR_SETGROUPS:
-@@ -497,8 +565,18 @@
+@@ -497,8 +565,18 @@ static i64 handle(const struct gosys_hdr *h, u32 *held, i64 nr, i64 a0, i64 a1,
          if (r == 0) *(u32 *)a0 = *(u32 *)a1 = *(u32 *)a2 = 0;
          return r;
      }
@@ -178,6 +191,8 @@ Pocketop: 상류에 없는 Pocketop 의 고침 (pocketop#166). 정적 Go 프로�
      case NR_EXECVE: {
          // Counted while it is on its way: when it works it does not return (see execs_on_their_way)
          u32 *count = execs_on_their_way(h);
+diff --git a/tools/nativeguest/gosys/gosys_abi.h b/tools/nativeguest/gosys/gosys_abi.h
+index d06a4f5c8..f3330d953 100644
 --- a/tools/nativeguest/gosys/gosys_abi.h
 +++ b/tools/nativeguest/gosys/gosys_abi.h
 @@ -15,7 +15,7 @@
@@ -189,13 +204,3 @@ Pocketop: 상류에 없는 Pocketop 의 고침 (pocketop#166). 정적 Go 프로�
  #endif
  
  // The scratch memory for rewritten paths: a small state area and 64 slots, in zero-filled memory the
---- a/tools/nativeguest/ddnatv-hook.c
-+++ b/tools/nativeguest/ddnatv-hook.c
-@@ -64,6 +64,7 @@
- #include "gosys/gosys_abi.h"
- #include "gosys/gosys_blob.h"
- #define DDNATV_HAVE_GOSYS 1
-+_Static_assert(GOSYS_BLOB_SIZE <= 9216, "Pocketop: larger than upstream's, some Go programs have no room for it (pocketop#166)");
- #endif
- #endif
- 

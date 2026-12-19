@@ -2,10 +2,12 @@ Pocketop: 상류에 없는 Pocketop 의 고침 (guest-tar, F-11). 안드로이�
 코드와 까닭은 tools/hook-build/pocketop/openat2.c 에 있고 build-hook.sh 가 hook/pocketop/openat2.c 로 넣는다. 이 패치는 부르는 줄만 단다.
 시험은 test/openat2-test.sh. 커널이 openat2 를 알면 전처럼 커널이 한다.
 
+diff --git a/tools/nativeguest/hook/files.c b/tools/nativeguest/hook/files.c
+index fbdd040db..a79a3df27 100644
 --- a/tools/nativeguest/hook/files.c
 +++ b/tools/nativeguest/hook/files.c
-@@ -308,6 +308,8 @@
-     return orig_syscall ? orig_syscall(number, a1, a2, a3, a4, a5, a6) : syscall(number, a1, a2, a3, a4, a5, a6);
+@@ -468,6 +468,8 @@ static int openat2_or_reopen_memfd(int fd, const char *pathname, const struct dd
+     return open_or_reopen_memfd(fd, pathname, (int)how->flags);
  }
  
 +#include "pocketop/openat2.c" // Pocketop: 커널이 모르는 openat2 의 RESOLVE_BENEATH 를 한 칸씩 걸어 지킨다 (guest-tar)
@@ -13,7 +15,7 @@ Pocketop: 상류에 없는 Pocketop 의 고침 (guest-tar, F-11). 안드로이�
  // Hook openat2 (used by GNU tar 1.35+/gnulib for RESOLVE_BENEATH traversal).
  // Rewrites absolute paths like openat, then delegates; on ENOSYS (kernels
  // without openat2, e.g. Android < 5.6) emulates with plain openat instead of
-@@ -320,12 +322,10 @@
+@@ -480,12 +482,10 @@ int openat2(int dirfd, const char *pathname, struct ddnatv_open_how *how, size_t
          return -1;
      }
      const char *given = pathname;
@@ -28,7 +30,7 @@ Pocketop: 상류에 없는 Pocketop 의 고침 (guest-tar, F-11). 안드로이�
      char exe_buf[PATH_MAX];
      if (is_proc_self_exe(pathname)) {
          if (g_real_exe[0] != '\0') {
-@@ -355,11 +355,8 @@
+@@ -515,11 +515,8 @@ int openat2(int dirfd, const char *pathname, struct ddnatv_open_how *how, size_t
  
      // RESOLVE_BENEATH, RESOLVE_NO_SYMLINKS and the other resolve flags restrict every component of
      // the path, which a plain openat() cannot do (a symlink in the middle would still be followed).

@@ -3,24 +3,28 @@ Pocketop: 상류에 없는 Pocketop 의 고침 (F-174). 안드로이드가 앱�
 camera.c 의 ioctl 이 그 안의 pif_hwaddr 를 부르므로 camera.c 앞에 둔다. files.c 의 open_proc_status 는 맨 앞에서 pif_open_route 를 불러
 앱이 못 읽는 경로 표(/proc/net/route)를 받는다. 시험은 test/ifaddrs-test.sh.
 
+diff --git a/tools/nativeguest/ddnatv-hook.c b/tools/nativeguest/ddnatv-hook.c
+index d025d5124..59fc70493 100644
 --- a/tools/nativeguest/ddnatv-hook.c
 +++ b/tools/nativeguest/ddnatv-hook.c
-@@ -75,6 +75,7 @@
- #include "hook/hardlinks.c"
+@@ -77,6 +77,7 @@ _Static_assert(GOSYS_BLOB_SIZE <= 9216, "Pocketop: larger than upstream's, some
+ #include "hook/clockshift.c"
  #include "hook/signals.c"
  #include "hook/setup.c"
 +#include "hook/pocketop/ifaddrs.c" // Pocketop: 안드로이드가 막은 netlink 대신 망 장치 목록을 준다 (F-174)
  #include "hook/pocketop/camera.c" // Pocketop: 가짜 V4L2 카메라 /dev/video0, 파일은 tools/hook-build/pocketop/camera.c (#420)
  #include "hook/files.c"
- #include "hook/pocketop/long-sock.c" // Pocketop: 긴 유닉스 소켓 이름도 제자리에 파일로 있게 한다 (pocketop#165)
+ #include "hook/watches.c"
+diff --git a/tools/nativeguest/hook/files.c b/tools/nativeguest/hook/files.c
+index 79264748b..fbdd040db 100644
 --- a/tools/nativeguest/hook/files.c
 +++ b/tools/nativeguest/hook/files.c
-@@ -155,6 +155,8 @@
+@@ -165,6 +165,8 @@ static void proc_status_as_root(char *text, size_t *len) {
  // The status file with the app's ids as root's, in a memory file; -2 when `path` is no such file
  // or is opened for writing.
  static int open_proc_status(const char *path, int flags) {
 +    int route_fd = pif_open_route(path, flags); // Pocketop: 앱이 못 읽는 경로 표 (F-174)
 +    if (route_fd != -2) return route_fd;
-     if ((flags & O_ACCMODE) != O_RDONLY || !is_proc_status_path(path) || !reader_compares_process_ids()) return -2;
+     // O_DIRECTORY on a file is the kernel's to refuse (ENOTDIR), not a reason to hand out a memory file
+     if ((flags & O_ACCMODE) != O_RDONLY || (flags & (O_DIRECTORY | O_PATH)) || app_user_mode() || !is_proc_status_path(path) || !reader_compares_process_ids()) return -2;
      int fd = (int)syscall(SYS_openat, AT_FDCWD, path, O_RDONLY | O_CLOEXEC);
-     if (fd < 0) return -1;

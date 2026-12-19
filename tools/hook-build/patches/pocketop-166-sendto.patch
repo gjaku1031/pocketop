@@ -2,9 +2,11 @@ Pocketop: 상류에 없는 Pocketop 의 고침 (pocketop#166). sendto·sendmsg �
 (짧은 이름도 ENOENT 였다). 코드는 tools/hook-build/pocketop/long-sock.c 의 dsock_dest 에 있고, 이 패치는 부르는 줄만 단다.
 시험은 test/long-sock-test.sh.
 
+diff --git a/tools/nativeguest/hook/sockets.c b/tools/nativeguest/hook/sockets.c
+index a7c339a46..bb3e68f25 100644
 --- a/tools/nativeguest/hook/sockets.c
 +++ b/tools/nativeguest/hook/sockets.c
-@@ -179,6 +179,13 @@
+@@ -179,6 +179,13 @@ ssize_t sendto(int sockfd, const void *buf, size_t len, int flags,
          record_dns_redirect(sockfd, dest_addr, addrlen);
          return orig_sendto ? orig_sendto(sockfd, buf, len, flags, (struct sockaddr *)&redirected, redirected_len) : -1;
      }
@@ -18,7 +20,7 @@ Pocketop: 상류에 없는 Pocketop 의 고침 (pocketop#166). sendto·sendmsg �
      return orig_sendto ? orig_sendto(sockfd, buf, len, flags, dest_addr, addrlen) : -1;
  }
  
-@@ -235,6 +242,16 @@
+@@ -248,6 +255,16 @@ ssize_t sendmsg(int sockfd, const struct msghdr *msg, int flags) {
          record_dns_redirect(sockfd, (const struct sockaddr *)msg->msg_name, msg->msg_namelen);
          return orig_sendmsg ? orig_sendmsg(sockfd, &mod_msg, flags) : -1;
      }
