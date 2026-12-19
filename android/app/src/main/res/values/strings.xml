@@ -969,6 +969,7 @@
     <string name="install_put_gpu">Installing the GPU driver</string>
     <string name="install_old_gpu_left">Couldn’t delete the old GPU driver folder (unused, so it stays): /%1$s</string>
     <string name="job_name_driver">GPU driver update</string>
+    <string name="job_name_wine_finish">Wine update</string>
     <string name="driver_updated">GPU driver %1$s → %2$s</string>
     <string name="driver_failed">Couldn’t update the GPU driver (%1$s). Using the current one until the next try</string>
     <string name="driver_wait_desktop">New GPU driver pending (desktop running)</string>

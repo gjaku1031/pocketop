@@ -16,6 +16,7 @@ import java.nio.file.Files;
  * usr/local/share/pocketop/guest-rev  이 APK 가 바라는 게스트 판 (GuestFiles 가 넣는다)
  * var/lib/pocketop/desktop-installed  pocketop-desktop-install 이 끝까지 돈 표시: 줄마다 pack=·kde=·kwin=·mesa= (예전 것은 팩 이름이나 날짜 한 줄)
  * var/lib/pocketop/wine-installed     pocketop-wine-install 이 끝까지 돈 표시 (깔린 Hangover 의 판). pocketop-wine-remove 가 먼저 지운다
+ * var/lib/pocketop/wine-fex           pocketop-wine-install 이 적는 x86 번역기: "fex-emu-wine 판" | "hangover 판" (공식 FEX 를 받지 못해 Hangover 의 것으로 둠)
  * </pre>
  */
 public final class GuestState {
@@ -39,6 +40,8 @@ public final class GuestState {
     public final boolean desktopRemovable;
     /** 앱의 Wine 이 켜져 있다 (설정 › 우분투의 스위치) */
     public final boolean wine;
+    /** 어느 x86 번역기로 도나: "fex-emu-wine 판" | "hangover 판". 적힌 것이 없으면 null (Wine 이 꺼졌거나 이 표시 전에 켬) */
+    public final String wineFex;
 
     private GuestState(File root, boolean installed) {
         this.installed = installed;
@@ -49,6 +52,7 @@ public final class GuestState {
         desktopUnpacked = new File(root, "usr/bin/startplasma-wayland").isFile();
         desktopRemovable = new File(root, "var/lib/pocketop/desktop-packages").isFile();
         wine = new File(root, "var/lib/pocketop/wine-installed").isFile();
+        wineFex = read(new File(root, "var/lib/pocketop/wine-fex"));
     }
 
     public static GuestState read() {
