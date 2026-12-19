@@ -61,6 +61,7 @@ D2Coding 과 Pretendard 는 글꼴 이름을 예약해 두었다(Reserved Font N
 | `android/app/src/main/cpp/waylandcomp/` | DroidDeck. 117개 가운데 107개는 상류 판과 바이트가 같고 8개를 고쳤다. `src/gpuload_busy.h`·`gpuload_ring.h` 는 상류의 `tools/gpuload/src/` 것 | GPL-3.0. `protocols/` 와 `generated/` 는 파일 머리의 MIT 계열 | 그대로 |
 | `android/app/src/main/java/com/droiddeck/` | DroidDeck, 고침 | GPL-3.0 | 그대로 |
 | `.../pocketop/childlimit/ChildProcessLimit.java` | DroidDeck `31c9fed1c` 의 `core/PhantomProcessLimit.kt` 에서 명령과 판정을 Java 로 옮김 | GPL-3.0 | 그대로 |
+| `.../pocketop/guest/GuestNames.java`, `GuestNameProtocol.java` | DroidDeck `4e33cc20e` 의 `runtime/GuestNameService.kt` (이름 찾기 소켓과 nscd 답)를 Java 로 옮김 | GPL-3.0 | 그대로 |
 | `android/app/src/main/cpp/shaders/` | DroidDeck 을 거쳐 온 셰이더 15개 (상류 `d40c962b3` 과 같음). 원본과 처음 지은이는 아래 [셰이더](#셰이더) | GPL-3.0. 안에 MIT (AMD, NVIDIA, Winlator, SweetFX)와 BSD-3-Clause (Qualcomm) | 그대로 |
 | `android/app/src/main/cpp/shaders/THIRD_PARTY_NOTICES.txt` | DroidDeck `e3ba2bc68` 의 것 그대로. 이 판부터 AMD CAS 고지가 있다. 글에 나오는 `cas_ffx.frag`·`nis3.frag`·`nis_luma.frag` 는 우리에게 없다 | — | 그대로 |
 | `android/app/src/main/cpp/adrenotools/` | libadrenotools 와 linkernsbypass, DroidDeck 을 거쳐 옴 (53개 모두 상류와 같음) | BSD-2-Clause. `src/hook/kgsl.h` 는 GPL-2.0 WITH Linux-syscall-note, `tools/qtimapper-shim/ext/` 는 BSD-3-Clause·Apache-2.0 (앱에 빌드하지 않음) | 그대로 |
@@ -105,7 +106,7 @@ Bannerlator 는 [The412Banner/Bannerlator](https://github.com/The412Banner/Banne
 
 | 경로 | 출처 | 라이선스 | 판정 |
 |---|---|---|---|
-| 훅 `libddnatv-hook.so` (`tools/hook-build/`) | 빌드할 때 DroidDeck `c0abf31a` 의 `tools/nativeguest` 를 받아 `patches/` 와 `pocketop/*.c` 를 얹는다 | Apache-2.0 | 그대로 |
+| 훅 `libddnatv-hook.so` (`tools/hook-build/`) | 빌드할 때 DroidDeck `ff0338b5` (12-19 의 main) 의 `tools/nativeguest` 와 `tools/linuxfs/preload/guest_dns.h` 를 받아 `patches/` 와 `pocketop/*.c` 를 얹는다 | `tools/nativeguest` 는 Apache-2.0. `guest_dns.h` 는 저장소 전체의 GPL-3.0 이라 지은 라이브러리는 통째로 GPL-3.0 으로 본다 | 그대로 |
 | `guest/libpocketopgpu/drm.c` | DroidDeck `tools/linuxfs/preload/drm.c` (바이트 같음). `pocketopgpu.c` 는 우리 것 | GPL-3.0 | 그대로 |
 | `guest/rootfs/etc/droiddeck/` | DroidDeck `tools/ubuntu/proc/` (8개 모두 같음) | GPL-3.0 | 그대로 |
 | `guest/rootfs/usr/local/bin/sudo`, `pkexec` | DroidDeck `tools/ubuntu/overlay-runtime/`, 고침 | GPL-3.0 | 그대로 |

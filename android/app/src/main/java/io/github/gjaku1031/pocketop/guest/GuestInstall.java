@@ -507,7 +507,7 @@ public final class GuestInstall {
         mkdirs(new File(fresh, "etc/droiddeck/empty"));
         mkdirs(new File(fresh, "var/lib/pocketop"));
         mkdirs(new File(fresh, "home/" + LinuxRuntime.USER));
-        // 안드로이드에는 /etc/resolv.conf 가 없고 게스트 glibc 는 이 파일의 이름 서버로 직접 묻는다
+        // 안드로이드에는 /etc/resolv.conf 가 없다. 보통의 이름 찾기는 훅이 앱에 묻고 (GuestNames), 이 파일은 DNS 서버에 직접 묻는 프로그램(dig 등)이 읽는다
         File resolv = new File(fresh, "etc/resolv.conf");
         Files.deleteIfExists(resolv.toPath());
         Files.write(resolv.toPath(), "nameserver 1.1.1.1\nnameserver 8.8.8.8\n".getBytes(StandardCharsets.UTF_8));
