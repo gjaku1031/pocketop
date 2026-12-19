@@ -96,19 +96,22 @@ PocketopActivity.dispatchKeyEvent ─▶ InputCapture ─▶ KeyRoute ─▶ 폰
 - 가짜 카메라의 원본은 `tools/hook-build/pocketop/camera.c` 다.
 - 스트리밍 소리는 메인 프로세스에서 따로 낸다. 출력 장치는 같은 설정을 따른다.
 
-## MCP 와 명령
+## 명령 (명령줄·화면·adb·MCP)
 
 ```
-게스트의 MCP 클라이언트 ─ pocketop-mcp ─ /run/pocketop/mcp.sock ─ McpServer ─┐
-서버의 Claude Code ─ ~/.pocketop/mcp-bridge ─ ssh -R ─ pocketop-mcp-link ─┤ (같은 소켓)
-개발 컴퓨터 ─ adb ─ --es pocketop "<명령>" ─ DebugCommands ───────────────┴▶ mcp.Commands ─▶ 포트 ─▶ PocketopMcp
+우분투의 pocketop ─ /run/pocketop/pocketop.sock ─ command/CommandSocket ─ Exchange(GUEST) ─┐
+개발 컴퓨터 ─ adb ─ --es pocketop "<명령>" ─ DebugCommands ─ Exchange(ADB) ──────────────────┤
+설정 화면 ─ mcp/ScreenCalls (SCREEN) ───────────────────────────────────────────────────────┤
+게스트의 MCP 클라이언트 ─ pocketop-mcp ─ /run/pocketop/mcp.sock ─ McpServer (MCP) ───────────┴▶ mcp.Commands ─ command/Gate (등급) ─▶ 포트 ─▶ PocketopMcp
 ```
 
-- 관리 기능은 모두 명령 코어(`mcp.Commands`)의 명령이다. 입구가 무엇이든 같은 몸통이 돈다.
+- 관리 기능은 모두 명령 코어(`mcp.Commands`)의 명령이다. 입구가 무엇이든 같은 몸통이 돈다. 명령마다 등급(`command.Grade`)을 적고, 문(`command.Gate`)이 `Commands.run` 맨 앞 한 곳에서 입구와 개발자 옵션을 본다 ([ADR-0070](adr/0070-command-line-and-grades.md)). 화면에서만 하는 일은 `command.NotCommands` 에 있다.
+- 모든 명령을 넣는 곳은 `command.CommandCatalog.fill` 하나다. 도움말과 `docs/COMMANDS.md` 가 그 선언에서 나온다 (`command.Help`, 다시 만들기 `tools/dev/commands-doc.sh`, 견주기 `CommandsDocTest`). 흐름과 새 명령을 더하는 법은 `command/package-info.java`.
+- `pocketop notify` 의 폰 알림은 `notify/` (쏟아짐 막기 `NotifyFlood`, 끌 수 있는 채널 `pocketop-notify`).
 - 위험한 명령(`Command.dangerous()`)은 사람이 폰에서 허용해야 돈다. 비밀값은 폰에서만 받는다. 둘 다 Pocketop 알림을 거친다.
 - 부른 쪽을 끝내는 명령(가져오기, 업데이트 설치, 우분투 다시 설치)은 예약했다고 먼저 답하고 2초 뒤에 돈다. 안 되면 까닭을 머리줄에 알린다. 결과는 `files/mcp/last-job.json` 에 남는다.
 - 설정을 바꾸면 할 일은 `settings/SettingEffects` 의 표에 있다.
-- 설정 화면에 무엇이 있는지는 `SettingsPage`, 그리기는 `SettingsView` 다. 누르면 `mcp/ScreenCalls` 로 MCP 와 같은 명령을 부른다 (ADR-0035). 우분투 묶음은 `SettingsUbuntu`, 그 값은 `UbuntuInfo` 가 모은다.
+- 설정 화면에 무엇이 있는지는 `SettingsPage`, 그리기는 `SettingsView` 다. 누르면 `mcp/ScreenCalls` 로 명령줄과 같은 명령을 부른다 (ADR-0035). 우분투 묶음은 `SettingsUbuntu`, 그 값은 `UbuntuInfo` 가 모은다.
 - 게임 스트리밍의 PC 추가·관리·화질은 설정이 아니라 `MoonlightPage` 에 있고, 무엇을 보이는지는 `moonlight/StreamMenu` 다. 같은 명령 코어를 부른다.
 - 라이선스와 고지는 빌드의 `legalAssets` 가 저장소에서 골라 APK 에 담고 앱의 `Legal` 이 읽는다. 빠진 것은 `tools/ci/legal-check.py` 가 잡는다.
 - 소켓은 다리가 보낸 토큰을 받고, 옛 확장 엔진이 띄운 프로그램이면 거절한다 (`McpAuth`, [ADR-0048](adr/0048-extension-asks-caller-from-process.md)). 확장을 없앤 뒤로 예외는 없다 (ADR-0069).

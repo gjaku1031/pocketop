@@ -4,7 +4,7 @@
 > CI 의 단위 시험 `CommandsDocTest` 가 선언에서 그린 글과 이 파일을 견준다.
 
 폰 안 우분투의 터미널에서 `pocketop <명령> [인자…]` 로 부른다. 같은 목록을 `pocketop help` 가 앱의 언어로 보이고, `pocketop help <명령>` 이 인자를 설명한다.
-인자는 차례대로 주거나 `--이름 값`·`이름=값` 으로 준다. 마지막 인자는 남은 낱말을 다 받는다. 개발 컴퓨터에서는 adb 로 같은 명령을 부른다: `adb shell am start -n io.github.gjaku1031.pocketop/.PocketopActivity --es pocketop "<명령>"` (답은 logcat 태그 `Pocketop`, [DEBUGGING](DEBUGGING.md)).
+인자는 차례대로 주거나 `--이름 값`·`이름=값` 으로 준다. 마지막 인자는 남은 낱말을 다 받는다. 개발 컴퓨터의 adb 디버그 인텐트도 같은 명령을 받는다: `adb shell am start -n io.github.gjaku1031.pocketop/.PocketopActivity --es pocketop "<명령>"` (답은 logcat 태그 `Pocketop`, [DEBUGGING](DEBUGGING.md)).
 
 ## 등급
 

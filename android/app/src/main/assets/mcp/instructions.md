@@ -2,7 +2,7 @@ Pocketop 은 폰 한 대로 외부 모니터를 작업용 컴퓨터처럼 쓰는
 
 쓰는 법:
 - 먼저 pocketop_status 로 지금 상태를 본다. 자세한 절차는 스킬 pocketop:manage 에 있다 (스킬을 쓸 수 없으면 각 도구의 설명을 따른다).
-- 설정: settings_list 로 키·넣을 수 있는 값을 보고 settings_set, 되돌리기는 settings_reset.
+- 설정: settings_list 로 키·넣을 수 있는 값을 보고 settings_set, 되돌리기는 settings_reset (전부는 settings_reset_all). 바꾸는 도구는 폰의 개발자 옵션이 켜져 있어야 돈다.
 - 로그: log_read (source = app · terminal · desktop · moonlight · update · pacesetter · mcp · ubuntu_install · desktop_apps · compositor).
 - 우분투: ubuntu_status · ubuntu_refresh · ubuntu_desktop_install · ubuntu_desktop_remove · ubuntu_wine_on · ubuntu_wine_off · ubuntu_replace · ubuntu_replace_stop. 업데이트: update_status · update_check · update_download · update_install.
 - 문라이트: moonlight_status · moonlight_set · moonlight_pair. 기준 화면: pacesetter_status · pacesetter_apply · pacesetter_pair.

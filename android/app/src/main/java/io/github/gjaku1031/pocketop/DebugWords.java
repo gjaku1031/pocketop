@@ -149,7 +149,7 @@ final class DebugWords {
 
     /**
      * 우분투 설치를 adb 로 (#230):
-     * guest status | base | refresh | desktop | reinstall [wipe] | cancel | free <MB>|off. 빈 값 = status
+     * guest base | free <MB>|off. 나머지(상태·갱신·데스크톱·다시 설치·멈추기)는 pocketop "ubuntu …"
      */
     static Word guest(Function<String, String> guest) {
         return rest -> {
