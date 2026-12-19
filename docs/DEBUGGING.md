@@ -288,6 +288,15 @@ SurfaceFlinger 의 `--timestats` 와 `moon "frames"` 의 기록(최근 68초의 
 - 셸에 다시 묻게 하기(debug 종류만): `adb shell run-as io.github.gjaku1031.pocketop rm shared_prefs/pocketop-capability.xml` 뒤 앱을 다시 띄운다. "확인 안 된 기기" 줄도 다시 나온다.
 - DeX: 화면이 바뀌고 4초 뒤 `DeX 켜짐, 앱이 쓰는 모니터 없음` 이면 Pocketop 알림이 뜬다. 앱이 뜰 때 `DeX 가 있는 폰: 새 DeX, 종류 …, 앱이 읽은 상태 …` 한 줄이 나온다 (DeX 가 없는 폰에는 없다). 새 DeX 의 상태가 `UNKNOWN` 이면 앱이 설정값을 읽지 못하는 폰이라 셸에 묻고, 무선 디버깅이 안 되면 `DeX 모름` 이고 알리지 않는다. 셸로는 `adb shell settings get system dex_on_external_display` (1 = DeX 가 모니터에서 돎).
 
+## 직접 시스템 콜 받기 끄기
+
+게스트의 훅은 프로그램이 libc 를 거치지 않고 부르는 경로 시스템 콜(Claude Code·Bun·rustix 의 Rust)을 메모리에서 고쳐 받는다 ([F-37](FINDINGS.md#f-37)). 이 때문에 게스트 프로그램이 뜨자마자 죽거나 멈추는 것 같으면 새 훅 없이 끌 수 있다.
+
+- 모두 끄기: 우분투 터미널에서 `sudo mkdir -p /etc/pocketop && sudo touch /etc/pocketop/rawsys-off`. 새로 뜨는 프로그램부터 듣는다 (떠 있는 것은 다시 띄운다). 되돌리기는 `sudo rm /etc/pocketop/rawsys-off`.
+- 한 번만 끄기: `DDNATV_RAW_PATHS=0 <프로그램>`.
+- 끄면 사라지는 것: 직접 부른 경로 호출이 rootfs 로 바뀌지 않는다. Claude Code 가 `~/.claude.json`·MCP 설정·작업 폴더의 파일을 못 찾고, Bun 스크립트와 `cargo add` 도 게스트 경로를 못 연다. libc 를 거치는 프로그램(bash, git, 데스크탑)과 Go 프로그램은 그대로다. 예전의 Bun 전용 덫은 이제 없어 대신 받는 것도 없다.
+- 끄기 전에 볼 것: 게스트의 `/var/log/pocketop-rawsys.log` (Bun 실행 파일의 새 판을 훅이 다 받지 못할 때 남는 줄), `DDNATV_RAW_LOG=/tmp/raw.log <프로그램>` 의 `patch … ok=0` (메모리를 고치지 못함). 이 줄들을 문제 보고에 붙인다.
+
 ## 그 밖의 확인
 
 - 실시간 스케줄링 한도: `run-as … cat /proc/<pid>/limits | grep realtime` (debug 종류만) ([F-04](FINDINGS.md#f-04)).

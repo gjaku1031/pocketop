@@ -21,6 +21,7 @@ DroidDeck 의 훅은 Cortex 의 훅에서 갈라져 나와 부르는 함수가 �
 
 1. 훅이 실린 동적 프로그램마다, 생성자가 주 실행 파일의 실행 세그먼트에서 `svc #0` 을 찾는다. 그 앞에서 x8 을 처음 쓰는 명령이
    `movz x8, #번호` 고 그 번호가 경로를 받는 시스템 콜이면 고칠 자리다. dlopen 한 라이브러리도 같게 본다 (Bun 의 `.node` 모듈).
+   dlopen 뒤에는 새 라이브러리를 `dlopen(RTLD_NOLOAD)` 로 붙잡은 뒤 고친다: 다른 스레드가 그 사이 내려도 풀린 메모리를 읽지 않는다.
 2. 그런 자리가 든 4 KiB 쪽만 익명 사본으로 바꿔 끼운다 (`mremap`). 파일에서 온 쪽을 고치는 `execmod` 는 SELinux 가 앱에 허락하지 않는다.
 3. svc 를 스텁으로 가는 `b` 로 바꾼다. 스텁은 레지스터를 모두 지키고, 번호가 경로 호출이면 훅의 래퍼(libc 를 거친 호출이 지나는 그
    함수)를 부르고, 아니면 svc 를 그대로 부른다.
@@ -31,6 +32,10 @@ Cortex 와 다른 곳과 까닭은 `rawsys.c` 머리에 있다. 큰 것만:
   앞뒤에 한 곳만 찾으면 자리가 없고 아무것도 고치지 않는다.
 - **번호를 더 멀리 읽는다.** Cortex 는 svc 앞 8 명령만 본다. Claude Code 의 lstat 한 자리는 번호를 쓴 뒤 `tbnz` 로 건너온다.
   64 명령까지 보고, 블록이 `b`·`ret` 로 끊기면 그 블록으로 오는 분기 앞에서 읽는다. 2.1.345~2.1.353 에서 못 읽은 경로 자리는 없다.
+- **Bun 실행 파일에서는 번호가 레지스터로 오는 svc 도 고친다.** `mov x8, xN … svc` 는 인라인되지 않은 `syscall(번호, …)` 꼴이다
+  (Bun 1.5 의 `syscall_at` 이 이렇게 될 수 있다). 스텁이 실행할 때의 x8 로 가르므로 번호를 몰라도 틀리게 돌지 않는다. 덫이 번호와
+  상관없이 받던 것을 잇는다. Bun 밖에서는 하지 않는다: 일부러 훅을 비켜 가는 코드가 있고, 코드 세그먼트 안의 자료를 svc 로 잘못
+  고를 때 거르는 힘이 movz 규칙보다 약하다. 메모리에서 번호를 읽는 svc(`ldr x8, …`)는 어디서도 고치지 않고 알림만 남긴다.
 - **Bun 의 getcwd 는 커널에 그대로 넘긴다.** Claude Code 는 작업 폴더 이름으로 지난 대화를 찾는다 (`--resume`, `getcwd.c`).
 - **openat2 는 전처럼 `-ENOSYS`.** Bun 이 openat 으로 다시 부른다.
 
@@ -59,9 +64,25 @@ Cortex 와 다른 곳과 까닭은 `rawsys.c` 머리에 있다. 큰 것만:
 
 ## 새 판이 나오면
 
+F-37 은 새 판에서 소리 없이 돌아올 수 있다: 번호를 못 읽는 꼴로 바뀌거나, 스텁 자리를 못 찾거나, 자리가 640곳을 넘어 적어 두지
+못하면 (뜰 때마다 훑어 0.7초쯤 늦어진다). 훅은 주 실행 파일이 Bun 이고 이 가운데 하나면 게스트의 `/var/log/pocketop-rawsys.log` 에
+한 줄 남긴다 (같은 파일의 같은 판에는 한 번, 파일이 64 KiB 를 넘으면 더 적지 않는다). 줄의 꼴:
+`<시각> claude size=<바이트> mtime=<초> 고친 자리 325, 번호를 못 읽은 svc 0, 다 고침: …`.
+
 - `tools/hook-build/count-svc.py <실행 파일>` 이 `svc` 자리를 센다. 번호를 못 읽은 svc 나 훅이 맡지 않는 경로 시스템 콜이 있으면 1 로 끝난다.
   자리 고르는 법은 `rawsys.c` 와 같게 두고, 받는 번호는 `rawsys_handles` 에서 읽는다.
-- `DDNATV_RAW_LOG=<절대 경로>` 는 고친 자리 수(`patch <이름> sites=… areas=… cached=… ok=…`)와 걸린 호출을 한 줄씩 적는다.
-  경로는 훅이 바꾸지 않는다 (호스트 경로). `DDNATV_RAW_PATHS=0` 은 아무것도 고치지 않는다.
+  게스트에서: `python3 /path/to/count-svc.py ~/.local/share/claude/versions/<판>` (저장소의 파일 하나만 있으면 된다. 같은 폴더의
+  `pocketop/rawsys.c` 에서 받는 번호를 읽으므로 `tools/hook-build` 를 통째로 둔다).
+- `DDNATV_RAW_LOG=<절대 경로>` 는 고친 자리 수(`patch <이름> sites=… areas=… cached=… ok=… unknown=…`)와 걸린 호출을 한 줄씩 적는다.
+  경로는 훅이 바꾸지 않는다 (호스트 경로). 끄기는 [DEBUGGING](../DEBUGGING.md#직접-시스템-콜-받기-끄기).
 - `strace` 에서 걸린 호출은 훅이 다시 부른 rootfs 경로의 호출 한 줄로 보인다.
-- 일부러 훅을 비켜 가려는 시험 코드는 svc 앞에 `mov x8, #번호` 를 두지 않는다 (`noinline` 함수로 번호를 넘긴다, `test/openat2-test.c`).
+- 일부러 훅을 비켜 가려는 시험 코드는 svc 앞에 `mov x8, #번호` 를 두지 않는다 (`noinline, noipa` 함수로 번호를 넘긴다, `test/openat2-test.c`).
+  Bun 꼴 시험 프로그램에서는 그것도 고쳐지므로 이 길을 쓸 수 없다.
+
+## 남은 위험
+
+- dlopen 뒤 처리: 붙잡을 이름은 ld.so 가 아는 이름 그대로 쓴다. 한 번의 dlopen 이 16개보다 많이 올리면 나머지는 다음 dlopen 때 본다.
+  고치는 중 다른 스레드가 fork 하면 자식은 잠금을 새로 만든다 (`pthread_atfork`). glibc 의 fork 를 거치지 않는 clone 으로 만든
+  자식은 그 처리기가 돌지 않지만, 그런 자식(Bun 의 posix_spawn·vfork)은 곧바로 exec 하고 dlopen 하지 않는다.
+- 라이브러리를 내리면 그 스텁 자리(쪽 하나쯤)는 남는다 (Cortex 와 같다).
+- 고친 자리에서 `pthread_cancel` 의 강제 되감기는 스텁에 CFI 가 없어 끊긴다. Bun·Rust·Zig 는 쓰지 않는다.
