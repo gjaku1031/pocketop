@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- 사용자에게 보이는 글, 한국어 (#10). 두 언어의 이름·차례를 같게 둔다. Java 에서는 text/Texts 로 꺼낸다 -->
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
     <!-- 앱 글의 언어. 게스트 LANG 도 여기서 나온다 (text/GuestLanguage). 게스트가 만드는 로캘(pocketop-guest-setup 의 LOCALES)에 있어야 한다 -->
     <string name="language_tag">ko-KR</string>
 
@@ -1418,7 +1418,7 @@
     <string name="grade_phone">개발자 옵션 + 폰에서 허용</string>
     <string name="grade_screen">명령 없음 (폰 화면에서만)</string>
     <string name="gate_developer_off">%1$s: 개발자 옵션이 꺼져 있어 실행할 수 없습니다 (폰: 설정 &gt; 업데이트와 정보 &gt; 개발자 옵션)</string>
-    <string name="cli_usage">사용법: pocketop &lt;명령&gt; [인자…] [--json] (목록: pocketop help)</string>
+    <string name="cli_usage" tools:ignore="TypographyDashes">사용법: pocketop &lt;명령&gt; [인자…] [--json] (목록: pocketop help)</string>
     <string name="cli_unknown">알 수 없는 명령입니다: %1$s (목록: pocketop help)</string>
     <string name="cli_too_many">인자가 너무 많습니다: %2$s (사용법: %1$s)</string>
     <string name="cli_bad_request">요청을 읽을 수 없습니다. 우분투의 pocketop 명령이 앱과 버전이 다를 수 있습니다</string>

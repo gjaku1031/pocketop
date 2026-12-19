@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- 사용자에게 보이는 글, 영어 (기본): 기기 언어가 영어도 한국어도 아닐 때도 이 글이다. 짧고 자연스럽게 (#10). 두 언어의 이름·차례를 같게 둔다. Java 에서는 text/Texts 로 꺼낸다 -->
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
     <!-- 앱 글의 언어. 게스트 LANG 도 여기서 나온다 (text/GuestLanguage). 게스트가 만드는 로캘(pocketop-guest-setup 의 LOCALES)에 있어야 한다 -->
     <string name="language_tag">en-US</string>
 
@@ -1418,7 +1418,7 @@
     <string name="grade_phone">Developer options + allow on phone</string>
     <string name="grade_screen">No command (phone screen only)</string>
     <string name="gate_developer_off">%1$s: developer options are off (phone: Settings &gt; Updates and about &gt; Developer options)</string>
-    <string name="cli_usage">Usage: pocketop &lt;command&gt; [arguments…] [--json] (list: pocketop help)</string>
+    <string name="cli_usage" tools:ignore="TypographyDashes">Usage: pocketop &lt;command&gt; [arguments…] [--json] (list: pocketop help)</string>
     <string name="cli_unknown">Unknown command: %1$s (list: pocketop help)</string>
     <string name="cli_too_many">Too many arguments: %2$s (usage: %1$s)</string>
     <string name="cli_bad_request">Couldn’t read the request. The pocketop command in Ubuntu may not match the app version</string>
