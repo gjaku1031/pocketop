@@ -2,7 +2,10 @@
 //   -DBUN       Bun 실행 파일 흉내: PIE 가 아니고 소유자 "Bun" 인 ELF 노트가 있다 (Claude Code 와 같은 꼴)
 //   (없으면)    다른 런타임 흉내: PIE 이고 노트가 없다 (rustix 를 쓰는 Rust, Zig 프로그램의 꼴)
 //   -DLIB       dlopen 으로 올리는 라이브러리 (Node·Bun 의 네이티브 모듈 꼴): rawsys_lib_paths() 하나를 낸다
-// 직접 부르는 자리는 모두 `mov w8, #번호` 바로 뒤의 `svc #0` 이다: Bun(rustix·syscall_at)·rustix 가 인라인 asm 으로 만드는 꼴.
+//   -DFAR       (-DBUN 과 함께) 코드 하나를 .fartext 에 따로 둔다. 링크할 때 128 MiB 넘게 떨어뜨려 스텁 자리 묶음이 둘이 되게 한다
+//   -DODD       (-DBUN 과 함께) 번호를 메모리에서 읽는 svc 하나를 둔다: 훅이 번호를 못 읽어 알림을 남겨야 한다
+// 직접 부르는 자리는 거의 `mov w8, #번호` 바로 뒤의 `svc #0` 이다: Bun(rustix)·rustix 가 인라인 asm 으로 만드는 꼴.
+// reg_syscall 은 번호를 레지스터로 받는 꼴(인라인되지 않은 syscall(번호, …), Bun 1.5 의 syscall_at)이다.
 // 쓰기: rawsys-test paths | raw-off | getcwd <바라는 답> | lib <라이브러리> | exec <프로그램> [인자…] | bench
 #define _GNU_SOURCE
 #include <dlfcn.h>
@@ -77,6 +80,52 @@ __asm__(".text\n"
         "    ret\n"
         ".size bun_fstatat, .-bun_fstatat\n");
 
+#ifndef LIB
+// 번호를 레지스터로 받는 직접 호출: `mov x8, x0` 뒤의 svc. 훅은 Bun 실행 파일에서만 고친다
+long reg_syscall(long nr, long a, long b, long c);
+__asm__(".text\n"
+        ".p2align 4\n"
+        ".type reg_syscall, %function\n"
+        "reg_syscall:\n"
+        "    mov x8, x0\n"
+        "    mov x0, x1\n"
+        "    mov x1, x2\n"
+        "    mov x2, x3\n"
+        "    svc #0\n"
+        "    ret\n"
+        ".size reg_syscall, .-reg_syscall\n");
+#endif
+
+#if defined(BUN) && defined(FAR)
+// 멀리 떨어진 코드의 openat (rawsys-test.sh 가 .fartext 를 다른 주소에 링크한다)
+long far_openat(const char *path);
+__asm__(".pushsection .fartext,\"ax\",%progbits\n"
+        ".p2align 4\n"
+        ".type far_openat, %function\n"
+        "far_openat:\n"
+        "    mov x1, x0\n"
+        "    mov x0, #-100\n"
+        "    mov x2, #0x80000\n" // O_CLOEXEC
+        "    mov w8, #56\n"
+        "    svc #0\n"
+        "    ret\n"
+        ".size far_openat, .-far_openat\n"
+        ".popsection\n");
+#endif
+
+#if defined(BUN) && defined(ODD)
+// 번호를 메모리에서 읽는 svc: 훅이 어느 시스템 콜인지 알 수 없다 (부르지는 않는다. 있는 것만으로 알림이 나야 한다)
+long odd_syscall(const long *nr);
+__asm__(".text\n"
+        ".p2align 4\n"
+        ".type odd_syscall, %function\n"
+        "odd_syscall:\n"
+        "    ldr x8, [x0]\n"
+        "    svc #0\n"
+        "    ret\n"
+        ".size odd_syscall, .-odd_syscall\n");
+#endif
+
 static int g_failed = 0;
 static void check(const char *what, long got, long want) {
     if (got == want) return;
@@ -123,6 +172,20 @@ static void *paths(void *who) {
     struct { unsigned long long flags, mode, resolve; } how = { O_RDONLY, 0, 0 };
     check("openat2 는 ENOSYS (부르는 쪽이 openat 으로)", RAW(437, AT_FDCWD, "/rawsys-only/marker", &how, sizeof(how), 0), -ENOSYS);
     check("경로 호출이 아닌 것은 그대로", RAW(172, 0, 0, 0, 0, 0), getpid());
+    // 번호가 레지스터로 오는 svc: Bun 실행 파일에서만 고친다 (다른 프로그램에서는 일부러 훅을 비켜 가는 코드일 수 있다)
+    long rfd = reg_syscall(56, AT_FDCWD, (long)"/rawsys-only/marker", O_RDONLY | O_CLOEXEC);
+#ifdef BUN
+    check("번호가 레지스터로 오는 openat (Bun 이라 고침)", rfd >= 0, 1);
+#else
+    check("번호가 레지스터로 오는 openat (Bun 이 아니라 그대로)", rfd, -ENOENT);
+#endif
+    if (rfd >= 0) RAW(57, rfd, 0, 0, 0, 0);
+    check("번호가 레지스터로 오는 getpid 는 그대로", reg_syscall(172, 0, 0, 0), getpid());
+#if defined(BUN) && defined(FAR)
+    long ffd = far_openat("/rawsys-only/marker");
+    check("멀리 떨어진 코드의 openat (스텁 자리 둘째 묶음)", ffd >= 0, 1);
+    if (ffd >= 0) RAW(57, ffd, 0, 0, 0, 0);
+#endif
 
     // lstat: 분기를 건너온 자리 (위의 bun_fstatat)
     memset(&st, 0, sizeof(st));
