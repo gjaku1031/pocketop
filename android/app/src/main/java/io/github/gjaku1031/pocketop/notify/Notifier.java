@@ -76,6 +76,8 @@ public final class Notifier {
         if (g.codePointCount(0, g.length()) > GROUP) throw new BadInput("group");
         String body = text == null ? "" : clean(text, TEXT, true);
         if (!phone.enabled()) return new Result(Outcome.OFF, 0);
+        // 이음매: 폰 화면 오른쪽 칸의 알림 목록(rm-market 이 엔진 밖으로 옮긴 notify/SideAlerts)도 이 자리에서 채운다.
+        // 띄우거나 묶는 알림(SHOW·FOLD)마다 SideAlerts.add(new Alert(…, g, t, body), now) 한 줄. 거절(TOO_OFTEN)과 꺼짐(OFF)은 넣지 않는다
         switch (flood.next()) {
             case SHOW:
                 phone.show(t, body, g.isEmpty() ? null : g);
