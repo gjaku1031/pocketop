@@ -192,3 +192,13 @@ e8c4b91f06dc116c556716056afee75fd5f7c5be4beeacd5b0a1d9bc86ebbfd0 usr/local/bin/p
 d39e50e4bb52b4993b6a4eeb821a171254745bd824446af01e1f616b89fface0 usr/local/share/pocketop/fonts/Pretendard-Medium.otf
 2e91915fab54df71cc9598ebf608b2bdb54c6fe3c066ac61dff0bc44fca71cc7 usr/local/share/pocketop/fonts/Pretendard-Bold.otf
 usr/local/share/pocketop/fonts/
+
+# MCP 서버의 다리와 서버 잇기 (ADR-0070, 앱 0.6.0): 명령줄 pocketop 하나로 바꾸며 없앴다. 우분투 ~/.claude.json 에 넣은 항목은 앱이 따로 뺀다
+# (guest/OldMcpEntries). 해시는 guest/assets/linux/pocketop-mcp·pocketop-mcp-link·pocketop-mcp-server-bridge·pocketop-mcp-server-setup.py 의 모든 판
+6b495e71165651caccb1d8d45046bd9036ff85ce9dc1d202368c0be7cd5df9c5 usr/local/bin/pocketop-mcp
+89fdc590c05b0df0c87be34dbf9e445e4d4d0cef283c6f7664a993fb53860a28 usr/local/bin/pocketop-mcp
+96da0c602c0eafd1e2af355864c839d1430d61eae3fc616e2c71d49e2001e025 usr/local/bin/pocketop-mcp
+bbc87801cef3dc4188389d9feee083d04c7424c786214fd02ad3dfcd57e63887 usr/local/bin/pocketop-mcp
+e841be801766e6ec6186ece1eef51cd44eef642ae3f83f2fca2ecbe77dbaeb41 usr/local/bin/pocketop-mcp-link
+8ce1ac38e023a16c7975ca03715d15328f893cf4a38bdeaff78fd2d9920f4c91 usr/local/lib/pocketop/mcp-server-bridge
+400146a22a6f58cf8015c399b7271b5bd4c13ef6a171454f220ebd257643d439 usr/local/lib/pocketop/mcp-server-setup.py
