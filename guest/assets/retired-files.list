@@ -13,7 +13,7 @@
 3529943e01490bfc9d92aeb3e0cea4796f72b372f4ff56e05c87e8dc970b9a20 usr/local/lib/pocketop/claude-usage-store.py
 
 # 예전 손질 (#187, 앱 0.5.5): 맥 배치·상단바·패널 테마·ghostty 설정. 예전 데스크탑을 쓰던 우분투에만 놓던 것이다. 같은 모양은 확장 starter 가
-# 게스트 홈(~/.local/share/plasma)에 따로 둔다. 해시는 guest/assets/linux/pocketop-desktop-tweaks.sh·pocketop-layout-dedupe.py 와 guest/rootfs 의 그 파일들의 모든 판
+# 게스트 홈(~/.local/share/plasma)에 따로 두었다 (확장은 0.6.0 에 없앰). 해시는 guest/assets/linux/pocketop-desktop-tweaks.sh·pocketop-layout-dedupe.py 와 guest/rootfs 의 그 파일들의 모든 판
 11ad136fb250983699e0fe69815410053ef4004bfc02a421d6c33517dce45d8e usr/local/bin/pocketop-desktop-tweaks
 1e1157c552f6c5ae7a8973711acbb79a3c802f4fc32f7cc048203eb1c6a1877c usr/local/bin/pocketop-desktop-tweaks
 1ebdb0964bdc943b1dc086095b9b9ddde68e0b602563f48814b168617180191c usr/local/bin/pocketop-desktop-tweaks
@@ -119,7 +119,7 @@ etc/opt/chrome/policies/managed/
 etc/opt/chrome/policies/
 etc/opt/chrome/
 
-# Firefox 감싸개와 설치 스크립트 (앱 0.5.6): Pocketop 은 Firefox 를 깔지도 띄우지도 않는다. 브라우저는 확장 starter 가 까는 Chrome 이다
+# Firefox 감싸개와 설치 스크립트 (앱 0.5.6): Pocketop 은 Firefox 를 깔지도 띄우지도 않는다. 브라우저는 사람이 우분투에서 고른다 (예전에는 확장 starter 가 Chrome 을 깔았다, ADR-0069)
 b545dc2f7a04251a903dabb783948f1c8d69e602a6732f58cebaaf76cb0fb916 usr/local/bin/firefox
 11117131ca8a305fd3248b80932db6d3e4a59a90390ff8ed3eefd19a5c3adbfb usr/local/sbin/pocketop-firefox-install
 a4846d7ba9cf1bc78cb95ec3bac3626f951f4c920fb52e53b50602928ba8dbe1 usr/local/sbin/pocketop-firefox-install
@@ -128,7 +128,7 @@ c4098755e5e8cfddad6c62020d2b36a2fd32a93db4053bc47d6eec68e0178bad usr/local/sbin/
 3ecc63922b7795eb23fdc449ff9396f9114cb3cf186d6f5b53ad4cc3ebfbb11f etc/apt/keyrings/packages.mozilla.org.asc
 a6aaec8aa3175a473bd21b740c028d863baa6fc28768b384ddad5fb9368b6f42 etc/apt/sources.list.d/mozilla.sources
 6303ceda182c91cd1f81126f843267f31406921a62809dab1d0202c2327d2136 etc/apt/preferences.d/mozilla
-# 데스크탑 설치가 /etc/xdg 에 두던 기본 브라우저(Firefox) 지정: 기본 브라우저는 확장이 정한다
+# 데스크탑 설치가 /etc/xdg 에 두던 기본 브라우저(Firefox) 지정: 기본 브라우저는 사람이 정한다
 91fb8bd46e445f8b8e963517193a08138d4e8f5d00b85e7fa5fc709b567eca8f etc/xdg/mimeapps.list
 d08bbf8b3adddfdccece275aa7253acfc18f1302ab8acc7af783461570522cef etc/xdg/mimeapps.list
 
