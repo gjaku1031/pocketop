@@ -2,7 +2,6 @@ package io.github.gjaku1031.pocketop;
 
 import io.github.gjaku1031.pocketop.camera.CameraChoice;
 import io.github.gjaku1031.pocketop.camera.CameraList;
-import io.github.gjaku1031.pocketop.extension.ExtensionTile;
 import io.github.gjaku1031.pocketop.favourite.Favourite;
 import io.github.gjaku1031.pocketop.media.MediaInUse;
 import io.github.gjaku1031.pocketop.media.MicChoice;
@@ -22,7 +21,7 @@ import java.util.List;
  */
 final class PhoneScreenTiles {
     /** LICENSES 는 설정 안의 라이선스 목록, LICENSE 는 그 가운데 하나의 글 (#15), REPORT 는 문제 보고와 크래시 자동 보고 (#29, #191) */
-    enum Page { HOME, DESKTOP, AUDIO, MOONLIGHT, MIC, CAMERA, NOTICES, SETTINGS, LICENSES, LICENSE, REPORT, WIDGETS, MARKET }
+    enum Page { HOME, DESKTOP, AUDIO, MOONLIGHT, MIC, CAMERA, NOTICES, SETTINGS, LICENSES, LICENSE, REPORT }
 
     static final String I_POWER = "\uf011", I_SOUND = "\uf028";
     /** 카메라·마이크와 빗금(골라서 끔): 머리줄과 같은 글리프 ({@link MediaInUse#glyph}, 사용자 12-06) */
@@ -36,12 +35,8 @@ final class PhoneScreenTiles {
     static final String I_BELL = "\uf0f3";
     /** 설정 타일 (#15): nf-fa-gear */
     static final String I_GEAR = "\uf013";
-    /** 마켓 타일 (#38): nf-md-store */
-    static final String I_MARKET = "\udb81\udcdc";
     /** 무선 디버깅 타일 (#499): 켜짐 md-access-point-network, 꺼짐 md-access-point-network-off (내장 Nerd 글꼴) */
     static final String I_WIRELESS = "\udb80\udc02", I_WIRELESS_OFF = "\udb82\udfe1";
-    /** 확장의 아이콘이 없거나 앱의 글꼴에 없을 때 (#40): nf-fa-puzzle_piece */
-    static final String I_EXTENSION = "\uf12e";
 
     /** 고르기 타일 id 머리: 마이크 장치, 카메라 장치 (뒤에 열쇠) */
     private static final String MIC_USE = "mic:use:", CAMERA_USE = "camera:use:";
@@ -57,8 +52,8 @@ final class PhoneScreenTiles {
     /** 뒤로 갈 페이지: 소리·마이크·카메라는 데스크탑, 데스크탑·문라이트는 홈. 홈이면 null */
     Page back() {
         switch (page) {
-            case DESKTOP: case MOONLIGHT: case NOTICES: case SETTINGS: case MARKET: return Page.HOME;
-            case LICENSES: case REPORT: case WIDGETS: return Page.SETTINGS;
+            case DESKTOP: case MOONLIGHT: case NOTICES: case SETTINGS: return Page.HOME;
+            case LICENSES: case REPORT: return Page.SETTINGS;
             case LICENSE: return Page.LICENSES;
             case AUDIO: case MIC: case CAMERA: return Page.DESKTOP;
             default: return null;
@@ -82,8 +77,6 @@ final class PhoneScreenTiles {
             case SETTINGS: return Texts.get(R.string.home_settings);
             case LICENSES: case LICENSE: return Texts.get(R.string.settings_licenses);
             case REPORT: return Texts.get(R.string.settings_report);
-            case WIDGETS: return Texts.get(R.string.widgets_title);
-            case MARKET: return Texts.get(R.string.home_market);
             default: return "Pocketop";
         }
     }
@@ -154,9 +147,7 @@ final class PhoneScreenTiles {
         t = new TileGrid.Tile("pocketopquit", I_POWER, Texts.get(R.string.home_quit)); t.color = TileGrid.BAD; hs.add(t);
         // 알림 타일 (#16, 결정 41): 안 읽은 수 배지, 답을 기다리는 요청이 있으면 강조색
         t = new TileGrid.Tile("notices", I_BELL, Texts.get(R.string.home_notices)); t.sub = s.notices.tileSub(); t.badge = s.notices.badge(); t.alert = s.notices.waiting() > 0; hs.add(t);
-        t = new TileGrid.Tile("market", I_MARKET, Texts.get(R.string.home_market)); t.sub = MarketWords.tileSub(s.market); t.alert = MarketWords.alert(s.market); hs.add(t);   // #38, 결정 9
         hs.add(new TileGrid.Tile("settings", I_GEAR, Texts.get(R.string.home_settings)));   // #15, ADR-0035
-        for (ExtensionTile e : s.extensionTiles) hs.add(extensionTile(e, s));
         for (Favourite f : s.mine.list().all()) hs.add(favouriteTile(f, s));
         return hs;
     }
@@ -202,7 +193,7 @@ final class PhoneScreenTiles {
 
     /**
      * 새 타일이 cell 칸에 선 홈의 자리들 (저장할 것만). 오른쪽 칸을 켰을 때와 껐을 때의 자리는 따로다: 다른 쪽에도 자리를 정해 둔다.
-     * 그러지 않으면 먼저 만든 타일을 지울 때 뒤의 것이 당겨진다. 껐을 때의 자리는 끈 적이 있을 때만 있다 ({@link ExtensionHome})
+     * 그러지 않으면 먼저 만든 타일을 지울 때 뒤의 것이 당겨진다. 껐을 때의 자리는 끈 적이 있을 때만 있다
      * @param shown 지금 그린 홈의 타일
      */
     static java.util.Map<HomeSlots.Area, String> added(java.util.function.Function<HomeSlots.Area, String> saved, boolean side, List<TileGrid.Tile> shown, String id, int cell) {
@@ -223,24 +214,6 @@ final class PhoneScreenTiles {
         for (HomeSlots.Area a : new HomeSlots.Area[]{HomeSlots.Area.HOME, HomeSlots.Area.HOME_WIDE})
             if (!saved.apply(a).isEmpty()) out.put(a, HomeSlots.of(a, saved.apply(a)).without(id).save());
         return out;
-    }
-
-    /** 확장이 붙인 타일 (#40, 규격 3.5). 모두 게스트에서 돈다 */
-    private static TileGrid.Tile extensionTile(ExtensionTile e, PhoneScreenState s) {
-        TileGrid.Tile t = new TileGrid.Tile(e.home(), e.glyph() == null ? I_EXTENSION : e.glyph(), e.label());
-        t.source = e;
-        t.sub = e.sub();
-        t.guest = true;
-        t.picture = e.picture();
-        String resting = e.resting(!s.headline.guest.unusable(), s.desktopUsable());
-        if (resting != null) {
-            t.sub = resting;
-            t.dim = true;
-        } else if (s.failedTiles.contains(e.home())) {
-            t.sub = Texts.get(R.string.home_extension_failed);
-            t.alert = true;
-        }
-        return t;
     }
 
     /**
@@ -330,7 +303,7 @@ final class PhoneScreenTiles {
      * 고르기({@link Kind#PICK})는 설정 {@code key} 에 {@code value} 를 저장하고 설정 반영 표를 부른다. 즐겨찾기는 {@code key} 가 타일의 id 다
      */
     record Action(Kind kind, Page page, MonitorApp app, String key, String value) {
-        enum Kind { NONE, PAGE, OPEN_APP, PHONE_TERMINAL, MOUSE, KEYBOARD, PICK, NOTICES, UBUNTU_SETTINGS, QUIT_DESKTOP, QUIT_POCKETOP, /** 확장의 명령 ({@link ExtensionPresses}) */ EXTENSION, /** 쓰는 사람이 만든 타일 ({@link FavouriteDesk}) */ FAVOURITE }
+        enum Kind { NONE, PAGE, OPEN_APP, PHONE_TERMINAL, MOUSE, KEYBOARD, PICK, NOTICES, UBUNTU_SETTINGS, QUIT_DESKTOP, QUIT_POCKETOP, /** 쓰는 사람이 만든 타일 ({@link FavouriteDesk}) */ FAVOURITE }
 
         /** 아무 일 없음 (모르는 타일) */
         static final Action NONE = of(Kind.NONE);
@@ -341,12 +314,8 @@ final class PhoneScreenTiles {
         static Action pick(String key, String value) { return new Action(Kind.PICK, null, null, key, value); }
     }
 
-    /** 확장의 타일이나 위젯을 누르면 할 일: 모두 게스트의 명령이다 ({@link ExtensionPresses}) */
-    static final Action EXTENSION = Action.of(Action.Kind.EXTENSION);
-
     /** 그 타일을 누르면 할 일 */
     Action press(TileGrid.Tile t) {
-        if (t.source instanceof ExtensionTile) return t.dim ? Action.NONE : EXTENSION;   // 쉬는 까닭은 부제에 있다
         if (t.source instanceof Favourite) return new Action(Action.Kind.FAVOURITE, null, null, t.id, null);
         switch (t.id) {
             case "phoneterm": return Action.of(Action.Kind.PHONE_TERMINAL);
@@ -360,7 +329,6 @@ final class PhoneScreenTiles {
             case "mic": return Action.page(Page.MIC);
             case "camera": return Action.page(Page.CAMERA);
             case "settings": return Action.page(Page.SETTINGS);
-            case "market": return Action.page(Page.MARKET);
             case "home": return Action.page(Page.HOME);   // 폰 페이지만: 모니터 앱은 그대로 (대기 화면 없음, #102)
             case "mouse": return Action.of(Action.Kind.MOUSE);
             case "keyboard": return Action.of(Action.Kind.KEYBOARD);

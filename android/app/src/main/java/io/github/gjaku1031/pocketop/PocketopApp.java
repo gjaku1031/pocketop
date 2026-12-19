@@ -16,9 +16,6 @@ public class PocketopApp extends Application {
     private io.github.gjaku1031.pocketop.settings.SettingEffects settingEffects;
     /** 백업 진행 module (#480): MCP·디버그 백업이 모두 여기서 잡는다. 처음 부를 때 만든다 */
     private io.github.gjaku1031.pocketop.guest.BackupRunner backups;
-    /** 확장을 까는 일 (#34). 처음 부를 때 만든다 */
-    private io.github.gjaku1031.pocketop.extension.Extensions extensions;
-    private io.github.gjaku1031.pocketop.extension.Services services;
 
     @Override public void onCreate() {
         super.onCreate();
@@ -66,9 +63,6 @@ public class PocketopApp extends Application {
             // 우분투에는 다음에 켤 때 넘어간다 (text/GuestLanguage)
             @Override public void language() {
                 io.github.gjaku1031.pocketop.text.Texts.init(PocketopApp.this, io.github.gjaku1031.pocketop.settings.PocketopSettings.language(PocketopApp.this));
-                io.github.gjaku1031.pocketop.extension.MarketDesk m;
-                synchronized (PocketopApp.this) { m = market; }
-                if (m != null) m.languageChanged();   // 마켓 목록의 이름도 새 언어로. 아직 만들지 않았으면 처음 열 때 새 언어로 적는다
             }
             // 개발자 옵션을 끄면 그 안의 '생체 확인 건너뛰기' 도 끄고, 진단 도구에 내준 로그도 지운다
             @Override public void developer() {
@@ -104,67 +98,6 @@ public class PocketopApp extends Application {
         return backups;
     }
 
-    /** 확장의 저절로 도는 프로그램 (#36). 아무 스레드에서 */
-    public synchronized io.github.gjaku1031.pocketop.extension.Services services() {
-        if (services == null) services = new io.github.gjaku1031.pocketop.extension.Services(new io.github.gjaku1031.pocketop.extension.AndroidServicesPort(this), () -> {
-            declared().refresh();
-            extensionSettings().settled();
-        });
-        return services;
-    }
-
-    private io.github.gjaku1031.pocketop.extension.AndroidPhoneStore pocketopPhone;
-
-    /** 확장의 일과 확장의 설정이 함께 바꾸는 폰 화면의 것: 위젯 묶음과 배경의 차례 (#40) */
-    private synchronized io.github.gjaku1031.pocketop.extension.AndroidPhoneStore pocketopPhone() {
-        if (pocketopPhone == null) pocketopPhone = new io.github.gjaku1031.pocketop.extension.AndroidPhoneStore(this);
-        return pocketopPhone;
-    }
-
-    /** 확장을 까는 일 (#34). 아무 스레드에서 */
-    public synchronized io.github.gjaku1031.pocketop.extension.Extensions extensions() {
-        if (extensions == null) extensions = new io.github.gjaku1031.pocketop.extension.Extensions(
-                new io.github.gjaku1031.pocketop.extension.AndroidExtensionPort(this, this::guestWork, services(), pocketopPhone()),
-                io.github.gjaku1031.pocketop.notice.AndroidNotices.of(this).notices);
-        return extensions;
-    }
-
-    private io.github.gjaku1031.pocketop.extension.Declared declared;
-
-    /** 깔린 확장이 선언한 것 (#120). 아무 스레드에서 */
-    public synchronized io.github.gjaku1031.pocketop.extension.Declared declared() {
-        if (declared == null) {
-            declared = io.github.gjaku1031.pocketop.extension.AndroidDeclaredPort.declared(this);
-            declared.addObserver(() -> new android.os.Handler(android.os.Looper.getMainLooper()).post(this::extensionsChanged));
-        }
-        return declared;
-    }
-
-    private io.github.gjaku1031.pocketop.extension.MarketDesk market;
-
-    /** 마켓에서 시킨 일 (#38). 아무 스레드에서 */
-    synchronized io.github.gjaku1031.pocketop.extension.MarketDesk market() {
-        if (market == null) market = new io.github.gjaku1031.pocketop.extension.MarketDesk(() -> io.github.gjaku1031.pocketop.catalog.Catalogs.catalog(this), extensions(),
-                java.util.concurrent.Executors.newSingleThreadExecutor(r -> new Thread(r, "pocketop-market-list")),
-                java.util.concurrent.Executors.newSingleThreadExecutor(r -> new Thread(r, "pocketop-market")), System::currentTimeMillis);
-        return market;
-    }
-
-    /** 깔린 확장이 달라졌다: 새로 붙은 타일의 홈 자리를 저장한다 (#40) */
-    private void extensionsChanged() {
-        io.github.gjaku1031.pocketop.settings.PocketopSettings settings = new io.github.gjaku1031.pocketop.settings.PocketopSettings(this);
-        ExtensionHome.placed(settings::tiles, io.github.gjaku1031.pocketop.extension.ExtensionTile.all(declared())).forEach(settings::setTiles);
-        settingEffects().changed(io.github.gjaku1031.pocketop.settings.PocketopSettings.HOME_TILES);
-    }
-
-    private io.github.gjaku1031.pocketop.extension.Actions actions;
-
-    /** 누르거나 값을 바꾸면 도는 확장의 프로그램 (#40). 아무 스레드에서 */
-    public synchronized io.github.gjaku1031.pocketop.extension.Actions actions() {
-        if (actions == null) actions = io.github.gjaku1031.pocketop.extension.AndroidActionsPort.actions(this, services());
-        return actions;
-    }
-
     private io.github.gjaku1031.pocketop.favourite.AndroidFavouritePort favouritePort;
     private io.github.gjaku1031.pocketop.favourite.FavouriteRuns favourites;
 
@@ -180,83 +113,21 @@ public class PocketopApp extends Application {
         return favourites;
     }
 
-    private io.github.gjaku1031.pocketop.extension.ExtensionSettings extensionSettings;
-
-    /** 앱의 배경 사진과, 확장이 설정 화면에 더한 항목과 값 (#40). 아무 스레드에서 */
-    public synchronized io.github.gjaku1031.pocketop.extension.ExtensionSettings extensionSettings() {
-        if (extensionSettings == null) extensionSettings = io.github.gjaku1031.pocketop.extension.AndroidSettingsPort.settings(this, declared(), services(), actions(), pocketopPhone(),
-                s -> toast(PhoneHeadline.Toast.WARN, s.app() ? io.github.gjaku1031.pocketop.text.Texts.get(R.string.settings_wallpaper_failed)
-                        : io.github.gjaku1031.pocketop.text.Texts.get(R.string.settings_extension_failed, s.from(), s.label())));
-        return extensionSettings;
-    }
-
     /** 폰 머리줄의 잠깐 알림. 아무 스레드에서. 화면이 뜬 적이 없으면 보일 곳이 없다 */
     private void toast(PhoneHeadline.Toast kind, String text) {
         new android.os.Handler(android.os.Looper.getMainLooper()).post(() -> { Session s = Session.ifMade(); if (s != null) s.headline().toast(kind, text); });
     }
 
-    private io.github.gjaku1031.pocketop.extension.AskSocket askSocket;
-    private io.github.gjaku1031.pocketop.extension.Asks asks;
-
-    /** 확장의 부탁 (#70, ADR-0048). 아무 스레드에서 */
-    public synchronized io.github.gjaku1031.pocketop.extension.Asks asks() {
-        if (asks == null) asks = new io.github.gjaku1031.pocketop.extension.Asks(
-                new io.github.gjaku1031.pocketop.extension.AndroidAskPort(this, extensionSettings(),
-                        text -> toast(PhoneHeadline.Toast.INFO, text),   // 로그에 적지 않는다: 확장이 쓴 글이다
-                        id -> putExtension(io.github.gjaku1031.pocketop.settings.PocketopSettings.EXTENSIONS_BLOCKED, id)),
-                io.github.gjaku1031.pocketop.notice.AndroidNotices.of(this).notices, android.os.SystemClock::elapsedRealtime);
-        return asks;
-    }
-
     private io.github.gjaku1031.pocketop.notify.SideAlerts sideAlerts;
 
-    /** 오른쪽 칸의 알림 목록 (#195). 아무 스레드에서 */
+    /**
+     * 오른쪽 칸의 알림 목록 (#195). 아무 스레드에서.
+     *
+     * @return 프로세스에 하나인 목록
+     */
     public synchronized io.github.gjaku1031.pocketop.notify.SideAlerts sideAlerts() {
-        if (sideAlerts == null) sideAlerts = io.github.gjaku1031.pocketop.extension.ExtensionAlerts.list(this);
+        if (sideAlerts == null) sideAlerts = new io.github.gjaku1031.pocketop.notify.SideAlerts();
         return sideAlerts;
-    }
-
-    /** 그것을 받는 소켓. 여러 번 불러도 하나다 */
-    synchronized void listenExtensions() {
-        if (askSocket != null) return;
-        askSocket = new io.github.gjaku1031.pocketop.extension.AskSocket(asks(), io.github.gjaku1031.pocketop.guest.LinuxRuntime.guestRun("ext.sock"));
-        askSocket.start();
-    }
-
-    private void putExtension(String key, String id) {
-        io.github.gjaku1031.pocketop.settings.PocketopSettings.putExtension(this, key, id);
-        new android.os.Handler(android.os.Looper.getMainLooper()).post(() -> settingEffects().changed(key));
-    }
-
-    /** 이 확장의 알림을 끈다 (알림의 단추). 켜는 것은 설정 화면에서 */
-    public void muteExtension(String id) {
-        putExtension(io.github.gjaku1031.pocketop.settings.PocketopSettings.EXTENSIONS_MUTED, id);
-        toast(PhoneHeadline.Toast.INFO, io.github.gjaku1031.pocketop.text.Texts.get(R.string.extension_alert_muted, id));
-    }
-
-    /** 확장의 이 대상만 알림을 끄거나 켠다 (ADR-0063). 아무 스레드에서 */
-    public void muteTarget(String ext, String target, boolean off) {
-        String key = io.github.gjaku1031.pocketop.settings.PocketopSettings.EXTENSION_TARGETS_MUTED;
-        io.github.gjaku1031.pocketop.settings.PocketopSettings.muteTarget(this, ext, target, off);
-        new android.os.Handler(android.os.Looper.getMainLooper()).post(() -> settingEffects().changed(key));
-    }
-
-    private final java.util.concurrent.ExecutorService asksAgain = java.util.concurrent.Executors.newSingleThreadExecutor(r -> new Thread(r, "pocketop-extension-again"));
-    private final java.util.concurrent.atomic.AtomicBoolean askQueued = new java.util.concurrent.atomic.AtomicBoolean();
-
-    /** 우분투가 바뀌었으면 깔려 있던 확장을 다시 깔지 묻는다 (#35). 물을 것이 없으면 파일만 보고 끝난다. 여러 번 불러도 줄에는 하나만 선다 */
-    void extensionsAgain() {
-        if (!askQueued.compareAndSet(false, true)) return;
-        asksAgain.execute(() -> {
-            askQueued.set(false);
-            extensions().againAndTell();
-        });
-    }
-
-    /** 우분투를 통째로 다루는 일(우분투 설치, 백업)이 돌고 있으면 그 이름. 그동안 확장을 깔지 않는다: 우분투를 갈아 끼우거나 홈을 옮긴다 */
-    String guestWork() {
-        if (io.github.gjaku1031.pocketop.guest.GuestInstall.get(this).running()) return io.github.gjaku1031.pocketop.text.Texts.get(R.string.pocketop_quit_ubuntu);
-        return backups().busy() ? io.github.gjaku1031.pocketop.text.Texts.get(R.string.pocketop_quit_backup) : null;
     }
 
     /** 메인 스레드에서 ({@code ActualRefreshFeed.of}) */

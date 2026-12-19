@@ -59,12 +59,10 @@ class McpEnglishTest {
         BackupCommands.add(cs, null, null, jobs, null);
         MoonlightCommands.add(cs, null);
         PacesetterCommands.add(cs, null);
-        AlertCommands.add(cs, null);
         DeveloperCommands.add(cs, new DeveloperCommands.Port() {
             @Override public void set(boolean on) { }
             @Override public boolean on() { return true; }
         });
-        ExtensionCommands.add(cs, null);
         assertTrue(cs.all().size() > 25);
         for (Command c : cs.all()) {
             noHangul(c.title);

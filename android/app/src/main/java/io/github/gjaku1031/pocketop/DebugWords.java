@@ -4,8 +4,6 @@ import android.util.Log;
 
 import io.github.gjaku1031.pocketop.DebugCommands.Word;
 import io.github.gjaku1031.pocketop.failure.FailureText;
-import io.github.gjaku1031.pocketop.extension.ExtensionSetting;
-import io.github.gjaku1031.pocketop.extension.ExtensionSettings.Shown;
 import io.github.gjaku1031.pocketop.failure.ShownFailure;
 import io.github.gjaku1031.pocketop.guest.BackupRunner;
 import io.github.gjaku1031.pocketop.gui.GuiClient;
@@ -13,7 +11,6 @@ import io.github.gjaku1031.pocketop.gui.GuiCommands;
 import io.github.gjaku1031.pocketop.input.MouseCircle;
 import io.github.gjaku1031.pocketop.moonlight.MoonlightStream;
 import io.github.gjaku1031.pocketop.text.NotShown;
-import io.github.gjaku1031.pocketop.ui.TileGrid;
 
 import java.util.function.BiFunction;
 import java.util.List;
@@ -21,7 +18,6 @@ import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.IntConsumer;
 import java.util.function.Supplier;
-import java.util.stream.Collectors;
 
 /**
  * 디버그 명령의 해석 (#483): 처리기({@link Word})를 만드는 곳. 받은 글을 읽어 주인의 일을 부르고 답 글을 만든다 —
@@ -58,18 +54,6 @@ final class DebugWords {
         String blocked();
         /** 커서를 모니터 좌표 (x, y) 로 */
         void move(int x, int y);
-    }
-
-    /** gui extension 이 부르는 폰 화면의 일: 누르고 바꾸는 것은 화면에서 한 것과 같은 길이다 (#40) */
-    interface ExtensionPocketop {
-        /** 지금 홈에 그린, 확장이 붙인 타일 */
-        List<TileGrid.Tile> tiles();
-        void press(TileGrid.Tile t);
-        List<Shown> settings();
-        /** 그 설정 줄을 누른다 */
-        void press(Shown s);
-        /** 값을 바꾼다. apply 도 돈다 */
-        void change(Shown s, Object to);
     }
 
     /** 낱말 뒤 글의 첫 낱말, 없으면 orElse */
@@ -339,49 +323,6 @@ final class DebugWords {
             if (k == null) return "쓰는 법: toast info|warn|progress <글> | toast end";
             return toast.apply(k, afterFirst(rest));
         };
-    }
-
-    static final String EXTENSION_USAGE = "extension | extension tile <확장>/<타일> | extension setting <확장>/<항목> [값]";
-
-    /** extension: 확장이 붙인 타일과 설정 줄을 보이고 누른다. 설정은 값을 주면 그 값으로 바꾼다 (값의 꼴은 {@code pocketop-ext set} 과 같다) */
-    static Word extension(ExtensionPocketop pocketop) {
-        return rest -> {
-            String[] a = rest.split("\\s+", 3);
-            if (rest.isEmpty()) {
-                return "타일 " + pocketop.tiles().stream().map(t -> t.id + " '" + t.label + "'" + (t.dim ? " 쉼(" + t.sub + ")" : t.alert ? " 실패" : "")).collect(Collectors.joining(" | "))
-                        + " — 설정 " + pocketop.settings().stream().map(s -> s.key() + " " + s.item().type() + value(s)).collect(Collectors.joining(" | "));
-            }
-            if (a[0].equals("tile") && a.length == 2) {
-                for (TileGrid.Tile t : pocketop.tiles()) if (t.id.equals(a[1])) {
-                    if (t.dim) return "누르지 않음: " + t.id + " 은 쉰다 (" + t.sub + ")";
-                    pocketop.press(t);
-                    return "누름: " + t.id;
-                }
-                return "모르는 값: " + a[1] + " — 홈에 그런 확장 타일이 없다";
-            }
-            if (a[0].equals("setting") && a.length > 1) {
-                for (Shown s : pocketop.settings()) if (s.key().equals(a[1])) {
-                    ExtensionSetting.Type type = s.item().type();
-                    if (a.length == 2) {
-                        if (type == ExtensionSetting.Type.NUMBER) return "모르는 값: " + type + " 줄은 누르는 것이 아니다 (" + EXTENSION_USAGE + ")";
-                        pocketop.press(s);
-                        return "누름: " + s.key();
-                    }
-                    Object to = type == ExtensionSetting.Type.IMAGE ? null : s.item().parse(a[2]);   // 그림은 앱이 옮겨 둔 것만 값이 된다
-                    if (to == null) return "모르는 값: " + s.key() + " 이(가) 받을 수 없다";
-                    pocketop.change(s, to);
-                    return "바꿈: " + s.key();
-                }
-                return "모르는 값: " + a[1] + " — 그런 설정 항목이 없다";
-            }
-            return "쓰는 법: " + EXTENSION_USAGE;
-        };
-    }
-
-    /** 사람이 친 글은 로그에 남기지 않고 길이만 */
-    private static String value(Shown s) {
-        if (!s.item().valued()) return "";
-        return s.item().type() == ExtensionSetting.Type.TEXT ? " (" + ((String) s.value()).length() + "자)" : " " + s.value();
     }
 
     /** 키보드·마우스 잡기 (#391): 타일·단축키와 같은 길로 뒤집는다 (머리줄 '키보드 잡기 꺼짐' 확인). 빈 값 = 지금 상태만 */

@@ -60,50 +60,17 @@
     <string name="usage_thermal_severe">severe throttling</string>
     <string name="usage_thermal_critical">critical heat</string>
     <string name="usage_shell">Shell access: %1$s</string>
-    <!-- 명령이 거듭 실패해 멈춘 위젯 (#42) -->
-    <string name="widget_stopped">stopped · tap to retry</string>
-    <!-- 위젯 배치 화면 (#120) -->
+    <!-- 설정의 모양 묶음: 테마 색, 오른쪽 칸 스위치 (SettingsPage, #140) -->
     <string name="settings_pocketop_color_theme">Theme color %1$s</string>
-    <string name="widgets_title">Widgets</string>
-    <string name="widgets_sub">Widgets and order on the phone screen and desktop panel</string>
-    <string name="widgets_side">Right column</string>
     <string name="widgets_side_show">Show the right column</string>
     <string name="widgets_side_on">Turn off to give tiles the whole screen</string>
     <string name="widgets_side_off">Turn on to restore widgets as they were. Widgets here pause while it’s off</string>
-    <string name="widgets_top">Right end of the top line</string>
-    <string name="widgets_top_note">Warnings and notices in the top line can’t be turned off</string>
-    <string name="widgets_top_empty">No widgets for this spot</string>
-    <string name="widgets_bar_start">Desktop panel, start</string>
-    <string name="widgets_bar_end">Desktop panel, end</string>
-    <string name="widgets_bar_note">Shown only when the Pocketop status widget is on the desktop panel</string>
-    <string name="widgets_bar_end_note">The machine chip shows when it has a value; camera and mic only while in use</string>
-    <string name="widgets_desk">Desktop background</string>
-    <string name="widgets_desk_note">Right-click the desktop &gt; Enter Edit Mode &gt; Add or Manage Widgets…, then drag “Pocketop status” onto the desktop. Pauses while covered by a window</string>
-    <!-- 바탕에 놓았는데 켠 위젯이 없을 때의 카드 (ui/DeskCard). 두 줄 -->
-    <string name="desk_empty">Choose in Pocketop\n→ Settings &gt; Widgets</string>
-    <!-- 확장의 위젯이 데스크탑 막대에서 여는 창에 줄이 하나도 없을 때 -->
-    <string name="bar_widget_empty">Nothing to show</string>
-    <string name="widget_clock">Clock</string>
-    <string name="widget_bar_camera">Camera</string>
-    <string name="widget_bar_mic">Microphone</string>
-    <string name="widget_battery">Battery</string>
-    <string name="widget_usage">Phone usage bars</string>
-    <string name="widget_usage_detail">Temperature and streaming</string>
-    <string name="widget_alerts">Alerts</string>
+    <!-- 오른쪽 칸의 알림 목록 (#195) -->
     <string name="side_alerts_none">No alerts</string>
     <string name="side_alerts_now">just now</string>
     <string name="side_alerts_minutes">%1$d min ago</string>
     <string name="side_alerts_hours">%1$d h ago</string>
     <string name="side_alerts_days">%1$d d ago</string>
-    <!-- 이름은 제작자가 지은 것 -->
-    <string name="widgets_owner">Extension %1$s</string>
-    <string name="widgets_why_timeout">Stopped: the command took longer than 2 seconds</string>
-    <string name="widgets_why_missing">Stopped: command not found</string>
-    <string name="widgets_why_exit">Stopped: the command kept failing</string>
-    <string name="widgets_why_output">Stopped: couldn’t read the command’s output</string>
-    <string name="widgets_retry">Try again</string>
-    <string name="widgets_up">Move up</string>
-    <string name="widgets_down">Move down</string>
 
     <!-- 셸 권한이 없는 까닭 (PhoneShell): usage_shell 뒤에 붙는다 -->
     <string name="shell_connecting">connecting</string>
@@ -116,29 +83,6 @@
     <string name="shell_pairing_lost">unpaired — tap “Pairing” in Settings &gt; Connections and permissions</string>
     <string name="shell_stopped">stopped</string>
     <string name="shell_ended">shell ended (reconnecting)</string>
-    <!-- 알림 명령 alerts_list·alerts_mute·alerts_unmute 의 설명과 답 (mcp/AlertCommands).
-         '. ' 로 시작하는 글은 앞 글 뒤에 이어 붙는다 -->
-    <string name="alerts_list_title">Show notification targets</string>
-    <string name="alerts_mute_title">Turn off notifications for a target</string>
-    <string name="alerts_unmute_title">Turn on notifications for a target</string>
-    <string name="alerts_list_targets_desc">For each extension, show its notification targets (what a notification is about, such as a pane on a server, a job, or a kind of news) and whether each is off. Lists targets that sent a notification since Pocketop started, and targets that are off.</string>
-    <string name="alerts_mute_targets_desc">Stop notifications about one target of an extension (sound, vibration and the corner notice on the monitor too), starting with the next one. Give the extension ID and the target exactly as alerts_list shows them. Undo with alerts_unmute.</string>
-    <string name="alerts_unmute_targets_desc">Receive notifications about a target again. Give the extension ID and the target exactly as alerts_list shows them.</string>
-    <string name="alerts_arg_extension">Extension ID (for example ssh)</string>
-    <string name="alerts_arg_target">Target, as shown by alerts_list</string>
-    <string name="alerts_no_targets">No targets reported, none turned off</string>
-    <string name="alerts_target_off">off</string>
-    <string name="alerts_extension_off">All notifications from this extension are off. Turn them on in Settings &gt; Connections and permissions on the phone</string>
-    <string name="alerts_own_filter">Notifications an extension filters itself aren’t shown here. If a target stays quiet, check with that extension’s own command</string>
-    <string name="alerts_turned_on">%1$s: alerts for “%2$s” on</string>
-    <string name="alerts_already_on">%1$s: alerts for “%2$s” weren’t off</string>
-    <string name="alerts_not_heard">. No notification about this target has arrived. The text must match, so compare it with alerts_list</string>
-    <string name="alerts_unknown_extension">Not an installed extension: %1$s. Nothing changed (see extension_list for IDs)</string>
-    <string name="alerts_bad_target">A target is one line of visible text, up to %1$d characters. Nothing changed</string>
-    <string name="alerts_need_target">extension and target are required. Nothing changed</string>
-    <string name="alerts_on">on</string>
-    <string name="alerts_turned_off">%1$s: alerts for “%2$s” off</string>
-    <string name="alerts_already_off">%1$s: alerts for “%2$s” were already off</string>
 
     <!-- 문라이트가 PC 와 이야기하지 못한 까닭 (StreamFailure) -->
     <string name="stream_address">Invalid PC address (for example %1$s, pc.local, pc.local:47989)</string>
@@ -678,7 +622,6 @@
     <string name="pocketop_volume">Volume</string>
     <string name="pocketop_rate_now">%1$s · now</string>
     <string name="pocketop_terminal_home">‹ Home</string>
-    <string name="pocketop_terminal_back">‹ Back</string>
     <string name="pocketop_input_hangul">KO</string>
     <string name="pocketop_input_latin">EN</string>
 
@@ -715,7 +658,6 @@
     <string name="pocketop_quit_blocked">Busy: %1$s — tap again when it’s done</string>
     <string name="pocketop_quit_ubuntu">Ubuntu install</string>
     <string name="pocketop_quit_backup">Pocketop backup</string>
-    <string name="pocketop_quit_extension">Installing an extension</string>
 
     <!-- 무선 디버깅을 바꾸지 못한 까닭 (pacesetter/WirelessDebugging) -->
     <string name="wireless_no_permission">No permission</string>
@@ -735,7 +677,6 @@
     <string name="notice_restarting_phone">The desktop closed and is restarting. Open programs closed</string>
     <string name="notice_stopped_phone">The desktop stopped. Tap the Ubuntu desktop tile to start it</string>
     <string name="notice_browser">Opening the browser</string>
-    <string name="notice_program">Starting %1$s</string>
     <string name="notice_held_hint">The desktop comes back when it’s done</string>
     <string name="notice_quit">Desktop closed</string>
     <string name="notice_quit_hint">Start it again with the Ubuntu desktop tile on the phone</string>
@@ -808,12 +749,6 @@
     <string name="stream_menu_fps_hint">10–240 (for example 59.94)</string>
     <string name="stream_menu_bitrate_hint">0–500 Mbps (for example 60)</string>
     <string name="stream_menu_app_hint">Name of an app on the PC</string>
-
-    <!-- 데스크탑의 막대 (ui/DesktopBar) -->
-    <string name="bar_camera_live">Camera in use</string>
-    <string name="bar_camera_off">Camera off</string>
-    <string name="bar_mic_live">Microphone in use</string>
-    <string name="bar_mic_off">Microphone muted</string>
 
     <!-- 저장하는 로그 파일 (report/AndroidReport) -->
     <string name="export_no_file">Couldn’t create a file in the Download folder</string>
@@ -916,17 +851,11 @@
     <string name="guest_mic_name">Pocketop microphone</string>
     <!-- 설정 화면 (#15) -->
     <string name="home_settings">Settings</string>
-    <string name="home_extension_failed">Couldn’t start</string>
-    <string name="settings_extension_from">Extension · %1$s</string>
-    <string name="settings_extension_failed">Saved, but the extension %1$s couldn’t apply “%2$s”</string>
     <string name="setting_picture_none">None</string>
     <string name="setting_picture_pick">Choose from gallery</string>
     <string name="setting_picture_photo">From your gallery</string>
     <string name="setting_picture_failed">Couldn’t change the picture</string>
-    <string name="setting_picture_again">Couldn’t change the picture. Choose it again</string>
     <string name="setting_picture_bad">This picture can’t be read</string>
-    <string name="home_extension_unmoved">Not installed in Ubuntu</string>
-    <string name="home_extension_from">From the extension %1$s</string>
     <string name="settings_group_look">Appearance</string>
     <string name="settings_group_input">Keyboard and mouse</string>
     <string name="settings_group_ubuntu">Ubuntu</string>
@@ -934,11 +863,7 @@
     <string name="settings_group_about">Updates and about</string>
     <string name="settings_pocketop_color">App background color</string>
     <string name="settings_wallpaper">Background photo</string>
-    <string name="settings_wallpaper_sub">Phone screen and monitor</string>
     <string name="settings_wallpaper_sub_phone">Phone screen</string>
-    <string name="settings_wallpaper_monitor">Different on the monitor</string>
-    <string name="settings_wallpaper_monitor_sub">Same photo if left empty</string>
-    <string name="settings_wallpaper_failed">Photo saved, but the monitor background couldn’t be changed</string>
     <string name="settings_color_navy">Navy</string>
     <string name="settings_color_black">Black</string>
     <string name="settings_color_graphite">Graphite</string>
@@ -1001,7 +926,7 @@
     <string name="developer_off_title">Turn off developer options</string>
     <string name="developer_off_desc">Turn off developer options, along with anything turned on inside them. Closes the tunnels to servers and removes the Pocketop MCP server added to Claude Code.</string>
     <string name="developer_off_done">Developer options are off</string>
-    <string name="server_agents_warn">Pocketop opens a tunnel to every server in Ubuntu’s ~/.ssh/config, and every program under your account on those servers can control Pocketop on this phone: notifications, settings, extension install requests, phone control. If a server is compromised, so is your phone. Dangerous actions still need Allow on the phone. Keep only trusted servers in ~/.ssh/config.</string>
+    <string name="server_agents_warn">Pocketop opens a tunnel to every server in Ubuntu’s ~/.ssh/config, and every program under your account on those servers can control Pocketop on this phone: notifications, settings, phone control. If a server is compromised, so is your phone. Dangerous actions still need Allow on the phone. Keep only trusted servers in ~/.ssh/config.</string>
 
     <!-- 우분투 설치 (guest/): 상태, 하는 단계, 설치 로그, 실패 -->
     <string name="install_status">Ubuntu=%1$s revision=%2$d/%3$d desktop=%4$s</string>
@@ -1055,20 +980,9 @@
     <string name="fetch_http">The server didn’t provide the file (HTTP %1$d). Try again later</string>
     <string name="fetch_too_big">The file is larger than expected (it may be a different file)</string>
     <string name="fetch_dropped">Connection lost during the download</string>
-    <string name="catalog_token">The GitHub token is missing or invalid, so the extension list can’t be read. Enter it under Update token in Settings &gt; Updates and about</string>
-    <string name="catalog_rate_limited">GitHub is limiting requests. Try again later</string>
-    <string name="catalog_server">GitHub returned an error. Try again later</string>
-    <string name="catalog_not_published">No extension list published yet</string>
-    <string name="catalog_signature">The new extension list isn’t signed by Pocketop, so it wasn’t used</string>
-    <string name="catalog_rolled_back">The extension list received is older than the last one, so it wasn’t used</string>
-    <string name="catalog_format">This version of Pocketop can’t read the extension list. Update Pocketop</string>
-    <string name="catalog_no_repository">Repository not found. Check the address (private repositories can’t be used)</string>
-    <string name="catalog_gone">This extension can no longer be downloaded</string>
-    <string name="catalog_mismatch">The downloaded extension differs from the list, so it was discarded</string>
 
     <!-- 백업 (guest/Backup*): 진행 줄과 실패 -->
     <string name="backup_busy">Another backup is still running. Call this again when it’s done</string>
-    <string name="backup_extension_busy">An extension is being installed. Call this again when it is done</string>
     <string name="backup_needs_screen">Open Pocketop on the phone once, then call this again (the Ubuntu desktop has to be closed first, and that needs Pocketop open on the phone)</string>
     <string name="backup_export_failed">Couldn’t export the backup</string>
     <string name="backup_import_failed">Couldn’t import the backup</string>
@@ -1412,15 +1326,6 @@
     <string name="guide_desktop_later">You can also install it later in Settings › Ubuntu</string>
     <string name="guide_extras">Good to have</string>
     <string name="guide_extras_intro">Optional. Change it any time in Settings › Connections and permissions</string>
-    <string name="guide_extensions">Recommended extensions</string>
-    <string name="guide_extensions_intro">Extensions add features to Pocketop. Each shows what it can do and asks before installing</string>
-    <string name="guide_extensions_none">No recommended extensions</string>
-    <string name="guide_extensions_more">Good to use together</string>
-    <string name="guide_extensions_install">Install selected (%1$d)</string>
-    <string name="guide_extensions_later">You can also install and remove these in the Market</string>
-    <string name="guide_starters">Desktop style</string>
-    <string name="guide_starters_text">Pick one, or keep it as it is</string>
-    <string name="guide_starters_none">Keep it as it is</string>
     <string name="settings_guide">View the setup guide again</string>
     <string name="session_job_done">Finished</string>
     <string name="session_job_failed">Couldn’t finish: %1$s</string>
@@ -1445,325 +1350,19 @@
     <string name="report_crash">Times the app stopped</string>
     <string name="report_monitor">Monitor</string>
     <string name="report_settings">Changed settings</string>
-    <string name="report_extensions">Extensions</string>
     <string name="report_app_log">App log (last 30 minutes)</string>
     <string name="report_stream_log">Game streaming: when it got worse (last 2 days)</string>
     <string name="report_install_log">Ubuntu install log</string>
     <string name="report_desktop_log">Desktop log</string>
     <string name="report_compositor_log">Monitor display log</string>
-    <string name="report_extension_log">Extension script logs</string>
 
     <!-- 크래시 자동 보고 (#23) -->
     <string name="crash_notice">What is sent: when and where the app crashed (process and thread names, the message left), app version and update channel, Android and One UI versions, device model, chip, GPU, supported features, and the recent app log. IP addresses and host, machine, user, earphone and monitor names are hidden. Typed text, clipboard and files are never included.\nReports go through Cloudflare to the maintainer’s server.\nDeleted after 30 days.</string>
     <string name="crash_ask">Report crashes automatically?</string>
 
-    <!-- 확장 설치 확인창 (#34, extension/Consent) -->
-    <string name="ext_install_title">Install %1$s?</string>
-    <string name="ext_install_body">%1$s · %2$s</string>
-    <string name="ext_update_title">Update %1$s?</string>
-    <string name="ext_update_body">%1$s · %2$s → %3$s</string>
-    <string name="ext_again_title">Reinstall %1$s?</string>
-    <string name="ext_unchecked">Not reviewed by Pocketop. Repository owner: %1$s</string>
-    <string name="ext_unchecked_file">Not reviewed: installed from a file</string>
-    <string name="ext_unchecked_made">Not reviewed: made by Claude in your Ubuntu</string>
-    <string name="ext_unchecked_unknown">Not reviewed: unknown source</string>
-    <string name="ext_file_broken">not an extension bundle (.tar.gz), or the file is damaged</string>
-    <string name="ext_file_big">the bundle is too big (up to %1$d MB and %2$d files)</string>
-    <string name="ext_file_official">%1$s is an official extension’s id. Use another id like owner.name</string>
-    <string name="ext_made_id">An extension made on this phone needs an id like my.name (now %1$s)</string>
-    <string name="ext_made_version">Same version as the installed one (%1$s). Raise version in extension.json</string>
-    <string name="ext_made_broken">some parts don’t follow the extension format. Fix these and try again</string>
-    <string name="ext_made_folder">Couldn’t read this Ubuntu folder. Check the path: %1$s</string>
-    <string name="ext_made_moving">Files changed while being read. Try again when they’re finished: %1$s</string>
-    <string name="ext_made_same">No new permissions or commands. Only file contents change</string>
-    <string name="ext_made_changed">Files that change</string>
-    <string name="ext_made_file_new">%1$s (new)</string>
-    <string name="ext_made_file_gone">%1$s (removed)</string>
-    <string name="ext_made_more">%1$d more</string>
-    <string name="ext_full_access">An extension gets everything Pocketop can do, including the phone shell if wireless debugging is paired. The list below is the author’s declaration, not enforced</string>
-    <string name="ext_apt">Packages installed with apt</string>
-    <string name="ext_script_packages">Packages installed by a script (outside the Ubuntu archive)</string>
-    <string name="ext_assets">Downloads (%1$s in total)</string>
-    <string name="ext_uses">Uses</string>
-    <string name="ext_network">Network</string>
-    <string name="ext_camera">Camera</string>
-    <string name="ext_microphone">Microphone</string>
-    <string name="ext_adb">Phone shell (wireless debugging)</string>
-    <string name="ext_mcp">Pocketop features (such as notifications and settings)</string>
-    <string name="ext_mcp_terminal">Programs opened in this terminal can use Pocketop features</string>
-    <string name="ext_mcp_official_only">Requested, but only official and file-installed extensions get it. Programs in this terminal can’t use Pocketop features</string>
-    <string name="ext_mcp_terminal_file">While developer options are on, programs in this terminal can use Pocketop features</string>
-    <string name="ext_adopt_title">Takes over and removes</string>
-    <string name="ext_adopted">Took over %1$s: settings and keys moved here, and it was removed</string>
-    <string name="market_replaced">Now part of %1$s. Updating moves your settings and keys there and removes this one</string>
-    <string name="market_replaced_done">%1$s does this now. You can remove this one</string>
-    <string name="ext_home_files">Files in the home folder</string>
-    <string name="ext_system_files">System files</string>
-    <string name="ext_mode_own">creates it</string>
-    <string name="ext_mode_block">adds its own lines only</string>
-    <string name="ext_mode_restore">changes it, restored on removal</string>
-    <string name="ext_mode_keep">may create or change it, stays after removal</string>
-    <string name="ext_login">Runs by itself at login</string>
-    <string name="ext_cron">Runs by itself on a schedule (cron)</string>
-    <string name="ext_apt_sources">Adds an apt repository</string>
-    <string name="ext_apt_conf">Changes apt settings (can run commands whenever apt is used)</string>
-    <string name="ext_sudo">Changes sudo settings</string>
-    <string name="ext_scripts">Runs scripts</string>
-    <string name="ext_when_install">On install: %1$s</string>
-    <string name="ext_when_uninstall">On removal: %1$s</string>
-    <string name="ext_when_reload">After install, removal or undo: %1$s</string>
-    <string name="ext_auto">Commands that run by themselves</string>
-    <string name="ext_service_base">While Ubuntu is on: %1$s</string>
-    <string name="ext_service_desktop">While the desktop is up: %1$s</string>
-    <string name="ext_startup_base">Each time Ubuntu starts: %1$s</string>
-    <string name="ext_startup_desktop">Each time the desktop starts: %1$s</string>
-    <string name="ext_widget_every">Widget %1$s, every %2$d s while visible: %3$s</string>
-    <string name="ext_on_tap">Commands that run when you tap or change a setting</string>
-    <string name="ext_tile">Tile %1$s</string>
-    <string name="ext_widget">Widget %1$s</string>
-    <string name="ext_tap">%1$s: %2$s</string>
-    <string name="ext_tap_desktop">%1$s (while the desktop is up): %2$s</string>
-    <string name="ext_setting_apply">When the setting %1$s changes: %2$s</string>
-    <string name="ext_setting_run">When the setting %1$s is tapped: %2$s</string>
-    <string name="ext_commands">Commands added to the terminal</string>
-    <!-- 확장을 깔 수 없는 까닭 (extension/Fit) -->
-    <string name="ext_fit_update_to">Requires Pocketop %1$s or later</string>
-    <string name="ext_fit_update">Requires a newer Pocketop</string>
-    <string name="ext_fit_old">Outdated extension format</string>
-    <string name="ext_fit_broken">Extension error</string>
-    <string name="ext_fit_device">Not supported on this device</string>
-    <string name="ext_fit_ubuntu">Requires Ubuntu</string>
-    <string name="ext_fit_desktop">Requires the desktop</string>
-    <string name="ext_fit_capability">Not supported on this device: %1$s</string>
-    <string name="ext_fit_wireless">Requires wireless debugging (turn it on and pair with Pocketop)</string>
-    <string name="ext_fit_wine">Requires Wine (turn it on in Settings › Ubuntu)</string>
-    <string name="ext_fit_official">Asks for something only official extensions can have</string>
-    <string name="ext_dep_missing">Couldn’t find an extension %1$s needs: %2$s (%3$s)</string>
-    <string name="ext_dep_range">%1$s needs %2$s %3$s, but the available version is %4$s</string>
-    <string name="ext_dep_cycle">These extensions need each other in a circle: %1$s</string>
-    <string name="ext_dep_conflict">%1$s and %2$s can’t be used together</string>
-    <string name="ext_dep_origin">%1$s is already installed from another source. Remove it first</string>
-    <string name="ext_dep_misfit">%1$s, which goes with it: %2$s</string>
-
-    <!-- 확장을 까는 일의 끝과 알림 (extension/Extensions, EngineText) -->
-    <string name="ext_done">%1$s installed</string>
-    <string name="ext_updated">%1$s updated</string>
-    <string name="ext_again_done">%1$s reinstalled</string>
-    <string name="ext_removed">%1$s removed</string>
-    <string name="ext_with_installed">Also installed or updated: %1$s</string>
-    <string name="ext_with_removed">Also removed: %1$s</string>
-    <!-- 위젯 묶음 확장(widgetLayout)을 깔거나 지운 결과 (extension/WidgetPresets) -->
-    <string name="ext_layout_done">Widget layout changed. Removing this extension restores the previous one</string>
-    <string name="ext_layout_side_off">The right column is off, so its widgets are hidden. Turn it on in Settings &gt; Widgets</string>
-    <string name="ext_layout_undone">Widget layout restored. Your own changes were kept</string>
-    <string name="ext_failed">Couldn’t install the extension. %1$s</string>
-    <string name="ext_update_failed">Couldn’t update the extension. %1$s</string>
-    <string name="ext_again_failed">Couldn’t reinstall the extension. %1$s</string>
-    <string name="ext_remove_failed">Couldn’t remove the extension. %1$s</string>
-    <string name="ext_undone">Ubuntu restored to how it was before</string>
-    <string name="ext_update_undone">Previous version restored</string>
-    <string name="ext_undo_later">Something was left half done. It’s cleaned up next time Pocketop starts</string>
-    <string name="ext_and_more">%1$s and %2$d more</string>
-    <string name="ext_why_busy">Another extension task is running. Try again when it’s done</string>
-    <string name="ext_why_other_work">%1$s is running. Try again when it’s done</string>
-    <string name="ext_why_denied">Not allowed</string>
-    <string name="ext_why_expired">Cancelled: no answer</string>
-    <string name="ext_why_cancelled">Cancelled</string>
-    <string name="ext_why_lost">Android stopped the installer in Ubuntu. Try again</string>
-    <string name="ext_why_installed">Already installed (%1$s)</string>
-    <string name="ext_why_older">A newer version is already installed (%1$s)</string>
-    <string name="ext_why_other_bundle">Same version as the installed one (%1$s) but different contents. Remove it first</string>
-    <string name="ext_why_not_installed">Not installed</string>
-    <string name="ext_why_needed">Other extensions need it: %1$s</string>
-    <string name="ext_why_command">The terminal already has a command with that name: %1$s</string>
-    <string name="ext_why_exists">A file the extension wants to create already exists: %1$s</string>
-    <string name="ext_why_forbidden">Extensions can’t write here: %1$s</string>
-    <string name="ext_why_app_file">Extensions can’t change Pocketop’s files: %1$s</string>
-    <string name="ext_why_overlap">The installed extension %2$s uses the same file: %1$s</string>
-    <string name="ext_why_folder">There’s a folder where a file should be: %1$s</string>
-    <string name="ext_why_apt">Couldn’t install the packages. Check your connection and free space: %1$s</string>
-    <string name="ext_why_query">Couldn’t read Ubuntu’s package list. Try again later</string>
-    <string name="ext_why_packages">An extension script removed or changed existing packages: %1$s</string>
-    <string name="ext_why_script">The extension’s install script failed (code %1$s)</string>
-    <string name="ext_why_timeout">The extension’s install script didn’t finish in 60 minutes</string>
-    <string name="ext_why_changed">The extension’s files changed after you allowed it</string>
-    <string name="ext_why_unknown_state">A newer Pocketop left this half done. Update Pocketop</string>
-    <string name="ext_note_undeclared_file">Files written outside what was declared: %1$s</string>
-    <string name="ext_note_undeclared_package">Packages that were not declared: %1$s</string>
-    <string name="ext_note_touched">Files changed without being declared (can’t be restored): %1$s</string>
-    <string name="ext_note_unknown">An extension script may have left files outside what it declared</string>
-    <string name="ext_note_file_left">File left in place: %1$s</string>
-    <string name="ext_note_file_failed">File that could not be put back: %1$s</string>
-    <string name="ext_note_original">(as it was before: %1$s)</string>
-    <string name="ext_note_aside">The changed %1$s was moved to %2$s</string>
-    <string name="ext_note_aside_days">Moved files are deleted after %1$d days</string>
-    <string name="ext_note_backup">Copies from before the install: %1$s</string>
-    <string name="ext_note_package_left">Packages left in place: %1$s</string>
-    <string name="ext_note_package_back">Packages installed again: %1$s</string>
-    <string name="ext_note_package_lost">Packages that could not be put back: %1$s</string>
-    <string name="ext_note_packages_unknown">Packages left alone: no list from before the install</string>
-    <string name="ext_note_wallpaper_later">The desktop didn’t answer, so the wallpaper hasn’t changed yet. Restart the desktop</string>
-    <string name="ext_note_reload">The extension’s reload script failed (code %1$s)</string>
-    <string name="ext_note_uninstall">The extension’s uninstall script failed (code %1$s)</string>
-    <string name="ext_note_step">Part of the removal couldn’t be finished</string>
-    <string name="ext_recovered_title">Cleaned up an interrupted extension task</string>
-    <string name="ext_back_title">Reinstall %1$d extensions?</string>
-    <string name="ext_back_body">Ubuntu was replaced. Your extensions are reinstalled at the same versions. If you deny, missing ones stay marked broken and can be reinstalled or removed later.</string>
-    <string name="ext_back_done">%1$d extensions reinstalled</string>
-    <string name="ext_back_failed">%1$d extensions couldn’t be reinstalled</string>
-    <string name="ext_back_no_bundle">The files of the previous version are gone. Download and install it again</string>
-    <string name="ext_back_withdrawn">Left out: %1$s was withdrawn (%2$s)</string>
-    <string name="ext_back_needs">A required extension is missing: %1$s</string>
-    <string name="ext_recovered_install">Install cut off and undone: %1$s %2$s</string>
-    <string name="ext_recovered_update">Update cut off; previous version restored: %1$s %2$s</string>
-    <string name="ext_recovered_installed">Finished an interrupted install: %1$s %2$s</string>
-    <string name="ext_recovered_updated">Finished an interrupted update: %1$s %2$s</string>
-    <string name="ext_recovered_removal">Finished an interrupted removal: %1$s %2$s</string>
-    <string name="ext_recovered_unknown">Left alone: a newer Pocketop was working on it: %1$s %2$s</string>
-    <!-- 확장의 부탁 (#70) -->
+    <!-- 요청의 결과 (notice/Outcome) -->
     <string name="notice_blocked">Denied, and requests blocked</string>
     <string name="notice_told">Notification</string>
-    <string name="ask_confirm">Question from %1$s</string>
-    <string name="ask_secret">%1$s asks for a secret</string>
-    <string name="ask_share">%1$s wants to share text</string>
-    <string name="ask_told">Notification from %1$s</string>
-    <string name="ask_yes">Yes</string>
-    <string name="ask_no">No</string>
-    <string name="ask_share_yes">Share…</string>
-    <string name="ask_secret_hint">Secret value</string>
-    <string name="ask_secret_goes">This goes to the extension %1$s. Don’t enter your Pocketop backup password or token here.</string>
-    <string name="ask_share_goes">The text below goes to the app you choose next</string>
-    <string name="ask_id">Extension ID: %1$s</string>
-    <string name="ask_via">Started by the extension %1$s</string>
-    <string name="ask_theirs">Written by the extension, not by Pocketop:</string>
-    <string name="ask_block">Block requests from this extension</string>
-    <string name="settings_extensions_blocked">Blocked extensions</string>
-    <string name="settings_extensions_blocked_sub">Tap to accept requests again</string>
-    <string name="settings_extensions_muted">Extensions with notifications off</string>
-    <string name="settings_targets_muted">Notifications turned off</string>
-    <string name="settings_extensions_muted_sub">Tap to turn notifications back on</string>
-    <string name="extension_alert_channel">Extension notifications</string>
-    <string name="extension_alert_mute">Turn off for this extension</string>
-    <string name="extension_alert_muted">Notifications from %1$s turned off. Turn them back on in Settings &gt; Connections and permissions</string>
-
-    <!-- 마켓 (#38) -->
-    <string name="home_market">Market</string>
-    <string name="home_market_updates">Updates: %1$d</string>
-    <string name="home_market_gone">Withdrawn: %1$d</string>
-    <string name="market_tab_official">Official</string>
-    <string name="market_tab_community">Community</string>
-    <string name="market_tab_installed">Installed</string>
-    <string name="market_refreshing">Checking the list…</string>
-    <string name="market_empty_official">No official extensions</string>
-    <string name="market_empty_community">No community extensions</string>
-    <string name="market_empty_installed">No extensions installed</string>
-    <string name="market_community_note">Not reviewed by Pocketop</string>
-    <string name="market_pick"></string>
-    <string name="market_update_all">Update all (%1$d)</string>
-    <string name="market_mark_installed">Installed</string>
-    <string name="market_mark_update">Update available</string>
-    <string name="market_mark_resting">Paused</string>
-    <string name="market_mark_broken">Broken</string>
-    <string name="market_mark_gone">Withdrawn</string>
-    <string name="market_mark_unchecked">Not reviewed</string>
-    <string name="market_mark_made">Made by me</string>
-    <string name="market_conflict">Can’t be used with %1$s</string>
-    <string name="market_update_waits">Update on hold: %1$s</string>
-    <string name="market_broken">Stopped after repeated crashes</string>
-    <string name="market_lost">Not reinstalled after Ubuntu changed</string>
-    <string name="market_awaits_desktop">Missing since Ubuntu changed. You’ll be asked again once the desktop is installed</string>
-    <string name="market_awaits_answer">Missing since Ubuntu changed. Comes back when you allow reinstalling</string>
-    <string name="market_unmoved">Works on the phone, not yet installed in Ubuntu</string>
-    <string name="market_gone">Withdrawn. Removal recommended (%1$s)</string>
-    <string name="market_author">Author: %1$s</string>
-    <string name="market_version">Version: %1$s</string>
-    <string name="market_version_installed">Version: %1$s (installed)</string>
-    <string name="market_version_update">Version: %1$s installed, %2$s available</string>
-    <string name="market_source_official">Official · reviewed commit %1$s</string>
-    <string name="market_source_made">Made on this phone</string>
-    <string name="market_source">Repository: %1$s</string>
-    <string name="market_license">License: %1$s</string>
-    <string name="market_needs_ubuntu">Requires Ubuntu</string>
-    <string name="market_needs_desktop">Requires the Ubuntu desktop</string>
-    <string name="market_depends">Requires: %1$s</string>
-    <string name="market_tiles">Tiles: %1$d</string>
-    <string name="market_widgets">Widgets: %1$d</string>
-    <string name="market_optional">Install together</string>
-    <string name="market_parts">What’s included</string>
-    <string name="market_part_of">Included in %1$s</string>
-    <string name="market_component">Installed along with it: %1$s</string>
-    <string name="market_declared">Declared by the author (not enforced)</string>
-    <string name="market_install">Install</string>
-    <string name="market_swap">Remove it and install</string>
-    <string name="market_update">Update</string>
-    <string name="market_again">Reinstall</string>
-    <string name="market_remove">Remove</string>
-    <string name="market_cancel">Cancel</string>
-    <string name="market_busy">Another extension task is running</string>
-    <string name="market_job">%1$s · %2$s</string>
-    <string name="market_job_many">%1$s (%2$d/%3$d) · %4$s</string>
-    <string name="market_stage_getting">checking</string>
-    <string name="market_stage_asking">waiting for your answer</string>
-    <string name="market_stage_installing">installing</string>
-    <string name="market_stage_updating">updating</string>
-    <string name="market_stage_removing">removing</string>
-    <string name="market_file">Install from a file</string>
-    <string name="market_file_note">Pick a newer file of an installed extension to update it. Extensions from files aren’t reviewed</string>
-    <string name="market_file_name">Chosen file</string>
-    <string name="market_untagged">No tag: last commit of the default branch (%1$s)</string>
-    <string name="market_list_changed">The list changed, so %1$s wasn’t installed. Choose it again</string>
-    <string name="market_remove_title">Remove %1$s?</string>
-    <string name="market_swap_title">Remove %1$s and install %2$s?</string>
-    <string name="market_swap_note">After removal you’ll be asked about installing %1$s. Cancelling then doesn’t bring back what was removed.</string>
-    <string name="market_remove_dependents">Also removes: %1$s</string>
-    <string name="market_remove_orphans">Also removes what came with it: %1$s</string>
-    <string name="market_remove_data">Settings and data are in: %1$s</string>
-    <string name="market_remove_changed">Files changed since install; they’re restored: %1$s</string>
-    <string name="market_remove_purge">Delete settings and data too</string>
-    <string name="market_remove_keep">Leave the changed files as they are</string>
-
-    <!-- Claude 가 청한 확장 일 (extension/Consent, Extensions, #39) -->
-    <string name="ext_by_agent">Requested by Claude</string>
-    <string name="ext_closes">Programs opened from %1$s will close.</string>
-    <string name="ext_told_agent">Requested by Claude: %1$s</string>
-    <string name="ext_removal_title">Remove %1$s?</string>
-    <string name="ext_removal_always">Deletes the files and packages the extension installed and runs its uninstall script, if any.</string>
-    <string name="ext_removal_purge">Also delete settings and data (can’t be undone)</string>
-    <string name="ext_removal_this">Extension to remove</string>
-    <string name="ext_removal_dependents">Extensions removed too because they need it</string>
-    <string name="ext_removal_orphans">Extensions removed too because nothing uses them any more</string>
-    <string name="ext_removal_data">Settings and data to delete</string>
-    <string name="ext_removal_data_kept">Settings and data to keep</string>
-    <string name="ext_removal_changed">Files changed since install (restored)</string>
-    <string name="ext_removal_keep">Leave the changed files as they are now</string>
-    <string name="ext_removal_kept">Changed files were kept, as chosen on the phone</string>
-    <string name="ext_removal_restored">Changed files were restored, as chosen on the phone</string>
-
-    <!-- 확장 명령의 설명과 답 (mcp/ExtensionCommands, extension/AgentExtensions) -->
-    <string name="extension_list_title">List extensions</string>
-    <string name="extension_list_desc">Shows the installed extensions and the official and community extensions that can be installed. Community extensions are not reviewed by Pocketop, so only their id and repository are shown.</string>
-    <string name="extension_query">Word to search for. Everything if omitted</string>
-    <string name="extension_install_title">Install an extension</string>
-    <string name="extension_install_desc">Installs an extension from the list, or updates it to the listed version if it is already installed. [Dangerous: a new installation, an update that asks for more permissions, or a community extension runs only after the user taps \'Allow\' in Pocketop on the phone and confirms with a fingerprint or the screen lock. Tell the user to look at the phone.]</string>
-    <string name="extension_make_title">Install a made extension</string>
-    <string name="extension_make_desc">Installs an extension you made in an Ubuntu folder (extension.json and scripts), or updates it to the version you edited. The skill pocketop:make-extension explains how to make one. If it does not follow the format, nothing is asked of the user and every mistake is listed: fix them and call this again. [Dangerous: when it is valid, the user always has to tap \'Allow\' in Pocketop on the phone. A new install or more permissions also need a fingerprint or the screen lock. Tell the user to look at the phone.]</string>
-    <string name="extension_make_path">Folder of the extension you made (guest path, for example ~/pocketop-extensions/todo)</string>
-    <string name="extension_remove_title">Remove an extension</string>
-    <string name="extension_remove_desc">Removes an installed extension. Its settings and data are deleted only with purge. [Dangerous: if data is deleted, other extensions are removed too, files changed since the installation, or the extension is not official, it runs only after the user taps \'Allow\' in Pocketop on the phone and confirms with a fingerprint or the screen lock. Tell the user to look at the phone.] The user chooses on the phone whether changed files are put back.</string>
-    <string name="extension_id">Extension id, as shown by extension_list</string>
-    <string name="extension_recommended">Also install the extensions its author recommends (default true)</string>
-    <string name="extension_dependents">Also remove the extensions that need this one (default false: nothing is removed if there are any)</string>
-    <string name="extension_purge">Also delete its settings and data (default false). Only when the user clearly wants it</string>
-    <string name="extension_list_installed">Installed extensions:</string>
-    <string name="extension_list_official">Official list:</string>
-    <string name="extension_list_community">Community list (not reviewed):</string>
-    <string name="extension_list_more">%1$d more. Narrow it down with query</string>
-    <string name="extension_component">used by other extensions</string>
-    <string name="extension_installed">installed</string>
-    <string name="extension_official">official</string>
-    <string name="extension_update">update available (%1$s)</string>
-    <string name="extension_broken">broken</string>
-    <string name="extension_unknown">There is no such extension in the list. Check the id with extension_list</string>
 
     <!-- 즐겨찾기 타일 (FavouriteDesk, favourite/) -->
     <string name="favourite_add">Make a tile</string>
@@ -1807,16 +1406,4 @@
     <string name="favourite_command_denied">Can’t run this command</string>
     <string name="favourite_command_code">Failed (exit code %1$d)</string>
     <string name="favourite_pc_gone">This PC isn’t paired</string>
-    <!-- 앱 단축키 짝 -->
-    <string name="setting_keys_none">None</string>
-    <string name="setting_keys_add">+ Add a key</string>
-    <string name="setting_keys_app">App to open</string>
-    <string name="setting_keys_key">Key</string>
-    <string name="setting_keys_remove">Remove</string>
-    <string name="setting_keys_type">Ctrl, Alt, Shift or Meta with a key, joined with +. Example: Alt+2</string>
-    <string name="setting_keys_taken">%1$s is already used by another app</string>
-    <string name="setting_keys_browser">Web browser</string>
-    <string name="setting_keys_terminal">Terminal</string>
-    <string name="setting_keys_files">Files</string>
-    <string name="setting_keys_settings">Ubuntu settings</string>
 </resources>

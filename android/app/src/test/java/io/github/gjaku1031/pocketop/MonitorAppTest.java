@@ -16,8 +16,8 @@ class MonitorAppTest {
     }
 
     @Test
-    void 모니터_앱은_데스크탑과_문라이트와_확장의_프로그램() {
-        assertEquals(java.util.List.of(MonitorApp.DESKTOP, MonitorApp.MOONLIGHT, MonitorApp.PROGRAM), java.util.List.of(MonitorApp.values()));
+    void 모니터_앱은_데스크탑과_문라이트() {
+        assertEquals(java.util.List.of(MonitorApp.DESKTOP, MonitorApp.MOONLIGHT), java.util.List.of(MonitorApp.values()));
     }
 
     @Test

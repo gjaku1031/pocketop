@@ -31,11 +31,6 @@ final class PocketopDebugWords {
         }));
         d.keyLater(DebugCommands.POCKETOP, (c, answer) -> PocketopMcp.get(a).debug(c, answer));
         d.keyLater(DebugCommands.RACE, (c, answer) -> io.github.gjaku1031.pocketop.connectrace.ConnectRace.of(a).debug(c, answer));
-        PocketopApp pocketop = (PocketopApp) a.getApplication();
-        d.keyLater(DebugCommands.EXT, (c, answer) -> {
-            if (c.equals("services")) answer.accept(pocketop.services().describe());
-            else pocketop.extensions().debug(c, path -> PocketopMcp.guestFile(path), answer);
-        });
 
         d.attach("app", DebugWords.app(a::openApp));
         d.attach("quit", DebugWords.quit(a::quitDesktop));
@@ -85,8 +80,6 @@ final class PocketopDebugWords {
         d.attach("mic", c -> io.github.gjaku1031.pocketop.media.Mic.of(a).debug(c, mediaHeadline(a)));
         d.attach("capture", DebugWords.capture(() -> a.capture.toggleKeyboard(InputCapture.Cause.DEBUG),
                 () -> a.capture.toggleMouse(InputCapture.Cause.DEBUG), a.capture::describe));
-        // 데스크탑 위 막대 (#421): Pocketop 이 위젯에 넘기는 값 (pocketop-bar.json)
-        d.attach("desktop-bar", c -> DesktopBarFeed.of(a.session).debug(c));
         d.attach("clip", c -> clip(a, c));
         // 키보드 배열 (#30): 고른 값, 바깥 키보드에서 읽은 것, 게스트에 넘긴 것
         d.attach("keyboard", c -> a.keyboardLayouts.describe());

@@ -24,7 +24,7 @@ import java.util.function.Consumer;
 
 /**
  * 앱에 든 위젯 원천 ({@link BuiltinWidgets}): 시계, 배터리, 폰 사용량, 알림 목록. 그 값을 쓰는 위젯이 보이는 동안만 엔진이 열어 둔다.
- * 폰 화면 상태 묶음 밖에서 따로 돈다 (2초마다 묶음을 다시 모으지 않게, #464). 프로세스에 하나이고 폰 화면과 데스크탑의 엔진이 함께 쓴다
+ * 폰 화면 상태 묶음 밖에서 따로 돈다 (2초마다 묶음을 다시 모으지 않게, #464). 프로세스에 하나이고 폰 화면의 엔진들이 함께 쓴다
  * ({@link SharedSources}). 메인 스레드 전용
  */
 @NotShown("디버그 인텐트의 답과 로그")
@@ -92,8 +92,8 @@ final class WidgetSources {
         Battery b = shownBattery();
         if (battery == null || b == null) return;
         BatteryBadge badge = BatteryBadge.of(b.pct(), b.charge());
-        battery.accept(!badge.visible() ? WidgetValue.NONE : new WidgetValue(badge.number() + "%", badge.level(), null,
-                badge.low() ? WidgetValue.Tone.BAD : WidgetValue.Tone.NORMAL, List.of(), List.of(), badge, null, false, false));
+        battery.accept(!badge.visible() ? WidgetValue.NONE : new WidgetValue(badge.number() + "%", badge.level(),
+                badge.low() ? WidgetValue.Tone.BAD : WidgetValue.Tone.NORMAL, List.of(), List.of(), badge));
     }
 
     // ================= 폰 사용량 =================

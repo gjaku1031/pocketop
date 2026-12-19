@@ -26,8 +26,6 @@ public final class Guide {
         DEX,
         WIRELESS,
         DESKTOP,
-        /** 추천 확장 (결정 51·93, #38) */
-        EXTENSIONS,
         EXTRAS
     }
 
@@ -40,6 +38,8 @@ public final class Guide {
 
     /** 백업에 담지 않는다 ({@code BackupPrefs}): 다른 폰에서는 권한부터 다시다 */
     public static final String PREFS = "pocketop-guide";
+    /** 없앤 추천 확장 단계의 이름: 그 판에서 거기까지 간 사람의 기록에 남아 있다 */
+    static final String OLD_EXTENSIONS = "EXTENSIONS";
     private static final String STEP = "step", DONE = "done", NOTICES = "notices", INSTALLING = "installing", METERED = "metered-";
 
     private final Store store;
@@ -97,6 +97,7 @@ public final class Guide {
     /** 이어서 할 단계 */
     public Step step() {
         String saved = store.get(STEP);
+        if (OLD_EXTENSIONS.equals(saved)) return Step.EXTRAS;   // 마켓을 없애기 전 판의 추천 확장 단계 (ADR-0069): 그다음 단계에서 잇는다
         for (Step s : steps()) if (s.name().equals(saved)) return s;
         return steps().get(0);
     }

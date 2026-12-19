@@ -1,7 +1,5 @@
 package io.github.gjaku1031.pocketop;
 
-import io.github.gjaku1031.pocketop.extension.ExtensionSettings;
-import io.github.gjaku1031.pocketop.extension.MutedTargets;
 import io.github.gjaku1031.pocketop.pacesetter.MonitorPacesetter.Pairing;
 import io.github.gjaku1031.pocketop.pacesetter.PacesetterStatus;
 import io.github.gjaku1031.pocketop.settings.PocketopSettings;
@@ -45,19 +43,17 @@ final class SettingsPage {
      * @param ubuntu   우분투 묶음의 값
      * @param token    업데이트 토큰
      * @param monitor  모니터 요약. 폰 화면 상태 모으기가 끼운다 ({@link #monitor(MonitorSummary)})
-     * @param extensions 앱의 배경 사진과 확장이 더한 항목. 위와 같이 끼운다 ({@link #extensions(List)})
      */
     record Values(Map<String, ?> stored, List<TermTheme> themes, boolean devBuild, boolean skip, String version, String update, Connection connection,
-            SettingsUbuntu.Ubuntu ubuntu, Token token, MonitorSummary monitor, List<ExtensionSettings.Shown> extensions) {
+            SettingsUbuntu.Ubuntu ubuntu, Token token, MonitorSummary monitor) {
         static final Values NONE = new Values(Map.of(), List.of(), false, false, "", "", Connection.NONE, SettingsUbuntu.Ubuntu.NONE, Token.NONE);
 
         Values(Map<String, ?> stored, List<TermTheme> themes, boolean devBuild, boolean skip, String version, String update, Connection connection,
                 SettingsUbuntu.Ubuntu ubuntu, Token token) {
-            this(stored, themes, devBuild, skip, version, update, connection, ubuntu, token, MonitorSummary.NONE, List.of());
+            this(stored, themes, devBuild, skip, version, update, connection, ubuntu, token, MonitorSummary.NONE);
         }
 
-        Values monitor(MonitorSummary m) { return new Values(stored, themes, devBuild, skip, version, update, connection, ubuntu, token, m, extensions); }
-        Values extensions(List<ExtensionSettings.Shown> e) { return new Values(stored, themes, devBuild, skip, version, update, connection, ubuntu, token, monitor, e); }
+        Values monitor(MonitorSummary m) { return new Values(stored, themes, devBuild, skip, version, update, connection, ubuntu, token, m); }
 
         boolean developer() { return Boolean.TRUE.equals(stored.get(PocketopSettings.DEVELOPER)); }
     }
@@ -112,8 +108,8 @@ final class SettingsPage {
         switch (g) {
             case LOOK:
                 out.add(pick(PocketopSettings.PHONE_COLOR, null, v));
-                out.addAll(SettingsExtensions.app(v.extensions));
-                out.add(new Row(PocketopSettings.WIDGETS, Kind.OPEN, Texts.get(R.string.widgets_title), null, Texts.get(R.string.widgets_sub), false));
+                out.add(wallpaper(v));
+                out.add(side(v));
                 out.add(pick(PocketopSettings.LANGUAGE, Texts.get(R.string.settings_language_sub), v));
                 break;
             case TERMINAL:
@@ -150,8 +146,22 @@ final class SettingsPage {
                 break;
             default: break;
         }
-        out.addAll(SettingsExtensions.in(g, v.extensions));
         return out;
+    }
+
+    /** 폰 화면의 배경 사진 ({@link PhoneWallpaper}). 고르면 갤러리에서 고르기와 없애기가 뜬다 */
+    private static Row wallpaper(Values v) {
+        Object name = v.stored.get(PocketopSettings.PHONE_WALLPAPER);
+        boolean has = name != null && !String.valueOf(name).isEmpty();
+        return new Row(PocketopSettings.PHONE_WALLPAPER, Kind.PICK, Texts.get(R.string.settings_wallpaper),
+                Texts.get(has ? R.string.setting_picture_photo : R.string.setting_picture_none), Texts.get(R.string.settings_wallpaper_sub_phone), false);
+    }
+
+    /** 오른쪽 칸 열기·닫기 (#140). 칸의 위젯은 정해져 있다 ({@code widget.BuiltinWidgets#SIDE}, ADR-0069) */
+    private static Row side(Values v) {
+        boolean on = !"off".equals(String.valueOf(v.stored.get(PocketopSettings.SIDE_COLUMN)));
+        return new Row(PocketopSettings.SIDE_COLUMN, Kind.SWITCH, Texts.get(R.string.widgets_side_show), null,
+                Texts.get(on ? R.string.widgets_side_on : R.string.widgets_side_off), on);
     }
 
     private static void monitor(List<Row> out, Values v) {
@@ -205,25 +215,7 @@ final class SettingsPage {
         out.add(new Row(auto.id, auto.kind, auto.label, null, Texts.get(R.string.settings_auto_start_sub), auto.on));
         Row awake = toggle(PocketopSettings.KEEP_AWAKE, v);
         out.add(new Row(awake.id, awake.kind, awake.label, null, Texts.get(R.string.settings_keep_awake_sub), awake.on));
-        refused(out, v, PocketopSettings.EXTENSIONS_BLOCKED, R.string.settings_extensions_blocked, R.string.settings_extensions_blocked_sub);
-        refused(out, v, PocketopSettings.EXTENSIONS_MUTED, R.string.settings_extensions_muted, R.string.settings_extensions_muted_sub);
-        Object targets = v.stored.get(PocketopSettings.EXTENSION_TARGETS_MUTED);
-        for (MutedTargets.Target t : MutedTargets.read(targets == null ? "" : String.valueOf(targets)).all())
-            out.add(new Row(PocketopSettings.EXTENSION_TARGETS_MUTED + "\n" + t.ext() + "\n" + t.target(), Kind.RUN, Texts.get(R.string.settings_targets_muted), t.ext() + ": " + t.shown(), Texts.get(R.string.settings_extensions_muted_sub), false));
         out.add(new Row(GUIDE, Kind.OPEN, Texts.get(R.string.settings_guide), null, null, false));
-    }
-
-    /** 사람이 막았거나 알림을 끈 확장들. 누르면 모두 푼다 */
-    private static void refused(List<Row> out, Values v, String key, int label, int sub) {
-        Object stored = v.stored.get(key);
-        java.util.Set<String> ids = PocketopSettings.extensionIds(stored == null ? "" : String.valueOf(stored));
-        if (!ids.isEmpty()) out.add(new Row(key, Kind.RUN, Texts.get(label), String.join(", ", ids), Texts.get(sub), false));
-    }
-
-    /** 알림을 끈 대상의 줄({@link Press.What#UNMUTE})이 무엇의 것인지 */
-    static MutedTargets.Target mutedTarget(Row r) {
-        String[] id = r.id.split("\n", 3);
-        return new MutedTargets.Target(id[1], id[2]);
     }
 
     /** 확인이 토큰 때문에 안 되면 그 까닭이 먼저다: 넣은 토큰이 틀렸는지 여기서 안다 */
@@ -288,17 +280,16 @@ final class SettingsPage {
     // ================= 누름 → 할 일 =================
     /** 부를 명령과 인자. 명령이 아닌 것은 command 가 null 이고 what 으로 가른다 */
     record Press(What what, String command, Map<String, String> args) {
-        enum What { NONE, COMMAND, OPTIONS, LICENSES, REPORT, WIDGETS, SKIP, GUIDE, UNBLOCK, /** 대상 하나의 알림을 켠다 ({@link #mutedTarget}) */ UNMUTE, /** 주사율 창 */ RATES, /** 케이블 안내 */ CABLE_HELP, REFRESH, BACKUP, RESTORE, /** 앱의 배경 사진과 확장이 더한 줄 ({@link ExtensionSettingPresses}) */ EXTENSION, /** 파일을 고른 뒤 command 를 부른다 */ FILE }
+        enum What { NONE, COMMAND, OPTIONS, LICENSES, REPORT, SKIP, GUIDE, /** 주사율 창 */ RATES, /** 케이블 안내 */ CABLE_HELP, REFRESH, BACKUP, RESTORE,
+            /** 배경 사진: 갤러리에서 고르기·없애기 ({@link PhoneWallpaper}) */ WALLPAPER, /** 오른쪽 칸을 열거나 닫는다 */ SIDE, /** 파일을 고른 뒤 command 를 부른다 */ FILE }
 
         static Press of(What w) { return new Press(w, null, Map.of()); }
         static Press command(String name, Map<String, String> args) { return new Press(What.COMMAND, name, args); }
     }
 
     static Press press(Row r) {
-        if (SettingsExtensions.mine(r)) return Press.of(Press.What.EXTENSION);
         Press ubuntu = SettingsUbuntu.press(r);
         if (ubuntu != null) return ubuntu;
-        if (r.id.startsWith(PocketopSettings.EXTENSION_TARGETS_MUTED)) return Press.of(Press.What.UNMUTE);
         switch (r.id) {
             case UPDATE: return Press.command(UPDATE_COMMAND, Map.of());
             case PocketopSettings.MONITOR_HZ: return Press.of(Press.What.RATES);
@@ -306,13 +297,13 @@ final class SettingsPage {
             case PocketopSettings.DEVELOPER: return Press.command(r.on ? "developer_off" : "developer_on", Map.of());
             case LICENSES: return Press.of(Press.What.LICENSES);
             case REPORT: return Press.of(Press.What.REPORT);
-            case PocketopSettings.WIDGETS: return Press.of(Press.What.WIDGETS);
+            case PocketopSettings.PHONE_WALLPAPER: return Press.of(Press.What.WALLPAPER);
+            case PocketopSettings.SIDE_COLUMN: return Press.of(Press.What.SIDE);
             case SKIP: return Press.of(Press.What.SKIP);
             case FONT_FILE: case THEME_FILE: return new Press(Press.What.FILE, r.id, Map.of());
             case TOKEN: return r.kind == Kind.PICK ? Press.of(Press.What.OPTIONS) : Press.command(TOKEN_SET, Map.of());
             case PACER_AGAIN: return Press.command(PACER_COMMAND, Map.of());
             case PocketopSettings.WIRELESS_USE: case PocketopSettings.AUTO_START: case PocketopSettings.PACESETTER: case PocketopSettings.KEEP_AWAKE: case PocketopSettings.SHELL_INPUT: return Press.command(SET, set(r.id, r.on ? "off" : "on"));
-            case PocketopSettings.EXTENSIONS_BLOCKED: case PocketopSettings.EXTENSIONS_MUTED: return Press.of(Press.What.UNBLOCK);
             case PAIR: return Press.command(PAIR_COMMAND, Map.of());
             case GUIDE: return Press.of(Press.What.GUIDE);
             default: return Press.of(r.kind == Kind.PICK ? Press.What.OPTIONS : Press.What.NONE);

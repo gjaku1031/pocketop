@@ -1,6 +1,6 @@
 #!/bin/bash
 # 앱에 디버그 명령 하나를 보내고 답 줄을 기다린다. debug 종류이거나 개발자 옵션이 켜져 있어야 받는다. 명령 목록은 docs/DEBUGGING.md.
-# usage: tools/debug/gui.sh <키> "<값>" [--until <정규식>] [--wait <초>]      키 = gui guicmd moon web font mouse pocketop race ext (ext 는 debug 종류만)
+# usage: tools/debug/gui.sh <키> "<값>" [--until <정규식>] [--wait <초>]      키 = gui guicmd moon web font mouse pocketop race
 #   예: tools/debug/gui.sh gui 'app ubuntu'
 #       tools/debug/gui.sh gui 'guest reinstall' --until '…끝나는 줄…' --wait 1800
 # 값은 따옴표를 더 씌우지 않고 준다: adb 를 건너는 따옴표는 여기서 씌운다.
@@ -18,7 +18,7 @@ while [ $# -gt 0 ]; do
   case $1 in --until) until=$2 ;; --wait) limit=$2 ;; *) usage ;; esac
   shift 2
 done
-case $key in gui|guicmd|moon|web|font|mouse|pocketop|race|ext) ;; *) usage ;; esac
+case $key in gui|guicmd|moon|web|font|mouse|pocketop|race) ;; *) usage ;; esac
 [[ $limit =~ ^[1-9][0-9]*$ ]] || usage
 [[ $val =~ [^[:space:]] && $val != *$'\n'* ]] || usage
 # 잘못 씌운 따옴표는 값에 들어가 조용히 다른 명령이 된다

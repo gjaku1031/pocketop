@@ -26,7 +26,6 @@ import java.nio.ByteBuffer;
 import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
 import java.util.Arrays;
-import java.util.Collection;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -35,7 +34,7 @@ import java.util.function.Predicate;
 
 /**
  * 홈 타일의 아이콘 이미지 파일 ({@link TileIcons}, 사용자 12-15): 고른 그림의 사본을 앱 폴더에 두고, 짝을 설정에 적고, 지운다.
- * 파일과 짝을 바꾸는 일은 모두 스레드 하나({@link #WRITES})에서 차례로 한다: 고르기, 기본으로 되돌리기, 확장 제거, 앱이 뜰 때 치우기가 서로 엇갈리지 않게.
+ * 파일과 짝을 바꾸는 일은 모두 스레드 하나({@link #WRITES})에서 차례로 한다: 고르기, 기본으로 되돌리기, 앱이 뜰 때 치우기가 서로 엇갈리지 않게.
  */
 public final class TileIconFiles {
     private static final String TAG = "PocketopTileIcon";
@@ -79,20 +78,6 @@ public final class TileIconFiles {
                 Log.i(TAG, "타일 아이콘 이미지를 지움: " + id);
             }
             main.post(() -> dropped.accept(name));
-        });
-    }
-
-    /** 지운 확장들의 타일 그림을 지운다. 아무 스레드에서 ({@code extension.Extensions.Port#removed}) */
-    public static void dropExtensions(Context c, Collection<String> exts) {
-        Context app = c.getApplicationContext();
-        List<String> gone = List.copyOf(exts);
-        WRITES.execute(() -> {
-            PocketopSettings s = new PocketopSettings(app);
-            TileIcons now = s.tileIcons(), left = now.withoutExtensions(gone);
-            if (left.equals(now)) return;
-            s.setTileIcons(left);
-            tidy(app, s, id -> false);
-            Log.i(TAG, "지운 확장의 타일 아이콘 이미지를 지움: " + gone);
         });
     }
 

@@ -18,7 +18,6 @@ class PhoneScreenStateTest {
     private static final class FakeScreen implements PhoneScreenPages.Screen {
         final List<List<PhoneScreenState.AudioRow>> audioBuilt = new ArrayList<>();
         List<TileGrid.Tile> home, desktop, mic, camera;
-        int marketDrawn;
 
         @Override public void headline(PhoneHeadline.State s) { }
         @Override public void home(List<TileGrid.Tile> tiles) { home = tiles; }
@@ -27,21 +26,7 @@ class PhoneScreenStateTest {
         @Override public void camera(List<TileGrid.Tile> tiles) { camera = tiles; }
         @Override public void audio(List<PhoneScreenState.AudioRow> rows) { audioBuilt.add(rows); }
         @Override public void notices(List<NoticeBoard.Row> rows) { }
-        @Override public void market(io.github.gjaku1031.pocketop.extension.MarketDesk.State s, List<io.github.gjaku1031.pocketop.extension.ExtensionSettings.Shown> settings) { marketDrawn++; }
         @Override public void settings(SettingsPage.Values v) { }
-    }
-
-    @Test void 마켓_페이지는_보일_때_바뀐_것만_그린다() {
-        FakeScreen screen = new FakeScreen();
-        PhoneScreenPages pages = new PhoneScreenPages(screen);
-        pages.draw(new PhoneScreenState.Builder().build());
-        assertEquals(0, screen.marketDrawn);
-        PhoneScreenState.Builder on = new PhoneScreenState.Builder().page(PhoneScreenTiles.Page.MARKET);
-        pages.draw(on.build());
-        pages.draw(on.capture(false, false).build());
-        assertEquals(1, screen.marketDrawn, "다른 것이 바뀌었을 때 뷰를 갈아 끼우면 누르던 것이 사라진다");
-        pages.draw(on.market(new io.github.gjaku1031.pocketop.extension.MarketDesk.State(null, true, false, null, null, List.of())).build());
-        assertEquals(2, screen.marketDrawn);
     }
 
     private static PhoneScreenState.Builder audioPage() {

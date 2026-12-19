@@ -41,13 +41,10 @@ final class AndroidPhoneScreenSources {
     }
 
     /** 이 Activity 의 원천. h = 메인 스레드 Handler (오디오 장치·설정 관찰자가 거기로 받는다) */
-    static PhoneScreenGather.Sources of(PocketopActivity act, Session session, Handler h, ExtensionPresses presses) {
+    static PhoneScreenGather.Sources of(PocketopActivity act, Session session, Handler h) {
         MonitorPacesetter pacer = MonitorPacesetter.of(act);
-        io.github.gjaku1031.pocketop.extension.Declared declared = ((PocketopApp) act.getApplication()).declared();
-        io.github.gjaku1031.pocketop.extension.ExtensionSettings settings = ((PocketopApp) act.getApplication()).extensionSettings();
         io.github.gjaku1031.pocketop.favourite.FavouriteRuns favourites = ((PocketopApp) act.getApplication()).favourites();
         AudioManager am = (AudioManager) act.getSystemService(android.content.Context.AUDIO_SERVICE);
-        io.github.gjaku1031.pocketop.extension.MarketDesk market = ((PocketopApp) act.getApplication()).market();
         return new PhoneScreenGather.Sources(
                 // Claude 가 사람 답을 기다리는지: 폰 모달의 허용·입력, Claude Code 창의 확인 (#302)
                 source(() -> io.github.gjaku1031.pocketop.mcp.McpStatus.waiting() != null, c -> {
@@ -148,15 +145,6 @@ final class AndroidPhoneScreenSources {
                     AndroidNotices.of(act).notices.addObserver(c);
                     return () -> AndroidNotices.of(act).notices.removeObserver(c);
                 }),
-                // 확장이 붙인 타일과 설정 항목 (#40). 방금 뜨지 못한 것의 바뀜은 폰 화면이 알린다 (PhoneScreenGather.tilesChanged)
-                source(() -> new PhoneScreenGather.Extensions(io.github.gjaku1031.pocketop.extension.ExtensionTile.all(declared), presses.failed(), settings.all()), c -> {
-                    declared.addObserver(c);
-                    settings.addObserver(c);
-                    return () -> {
-                        declared.removeObserver(c);
-                        settings.removeObserver(c);
-                    };
-                }),
                 // 즐겨찾기 타일 (#157). 목록의 바뀜은 위 설정 원천이, PC 의 바뀜은 위 문라이트 원천이 알린다
                 source(() -> new PhoneScreenGather.Mine(act.settings.favourites(), favourites.state(), FavouriteDesk.pcs(session)), c -> {
                     favourites.addObserver(c);
@@ -171,20 +159,16 @@ final class AndroidPhoneScreenSources {
                     io.github.gjaku1031.pocketop.guest.GuestInstall install = io.github.gjaku1031.pocketop.guest.GuestInstall.get(act);
                     io.github.gjaku1031.pocketop.guest.GuestInstall.Listener l = slow(h, c);
                     install.addListener(l);
-                    io.github.gjaku1031.pocketop.extension.Declared extensions = ((PocketopApp) act.getApplicationContext()).declared();   // 확장이 더한 설정 줄
-                    extensions.addObserver(c);
                     io.github.gjaku1031.pocketop.shellinput.ShellInput input = io.github.gjaku1031.pocketop.shellinput.ShellInput.of(act);
                     input.watchNotice(c);
                     return () -> {
                         input.unwatchNotice(c);
-                        extensions.removeObserver(c);
                         AndroidNotices.of(act).skip.removeObserver(c);
                         updates.removeObserver(c);
                         UbuntuInfo.of(act).removeObserver(c);
                         install.removeListener(l);
                     };
-                }),
-                source(market::state, market::watch));
+                }));
     }
 
     /** 꽂힌 것은 보이는데 모니터가 없는지 (#143). 폰 화면이 보이는 동안만 센다 */

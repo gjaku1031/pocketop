@@ -14,7 +14,6 @@ import io.github.gjaku1031.pocketop.BuildConfig;
 import io.github.gjaku1031.pocketop.R;
 import io.github.gjaku1031.pocketop.capability.Capabilities;
 import io.github.gjaku1031.pocketop.failure.ShownFailure;
-import io.github.gjaku1031.pocketop.guest.LinuxRuntime;
 import io.github.gjaku1031.pocketop.moonlight.AndroidStreamEngine;
 import io.github.gjaku1031.pocketop.pacesetter.ActualRefreshFeed;
 import io.github.gjaku1031.pocketop.pacesetter.MonitorFeed;
@@ -45,10 +44,7 @@ public final class AndroidReport {
     /** @param monitor 지금 모니터의 글. 메인 스레드의 것이라 부르는 쪽이 읽어 온다 */
     public static Report collect(Context c, List<String> monitor) {
         Context app = c.getApplicationContext();
-        File files = app.getFilesDir(), home = home();
-        List<GuestLogs.Extension> ext = GuestLogs.extensions(home);
-        List<String> extensions = new ArrayList<>();
-        for (GuestLogs.Extension e : ext) extensions.add(e.id() + " " + e.version() + " " + e.state());
+        File files = app.getFilesDir();
 
         List<Report.Section> s = new ArrayList<>();
         List<String> crash = exits(app);
@@ -56,7 +52,6 @@ public final class AndroidReport {
         s.add(Report.Section.facts(Texts.get(R.string.report_crash), crash));
         s.add(Report.Section.facts(Texts.get(R.string.report_monitor), monitor));
         s.add(Report.Section.facts(Texts.get(R.string.report_settings), Report.settings(app.getSharedPreferences("pocketop", Context.MODE_PRIVATE).getAll())));
-        s.add(Report.Section.facts(Texts.get(R.string.report_extensions), extensions));
         List<String> kept = keptLog(files);
         s.add(new Report.Section(Texts.get(R.string.report_app_log), kept.isEmpty() ? logcat(LogPick::app, "-T", stamp(System.currentTimeMillis() - RECENT_MS)) : kept));
         List<String> stream = new ArrayList<>();
@@ -65,7 +60,6 @@ public final class AndroidReport {
         s.add(new Report.Section(Texts.get(R.string.report_install_log), GuestLogs.install(files)));
         s.add(new Report.Section(Texts.get(R.string.report_desktop_log), GuestLogs.desktop(files)));
         s.add(new Report.Section(Texts.get(R.string.report_compositor_log), GuestLogs.compositor(files)));
-        s.add(new Report.Section(Texts.get(R.string.report_extension_log), GuestLogs.scripts(home, ext)));
         // 판 번호는 여섯 자리라 그냥 적으면 페어링 코드로 보고 지운다
         String head = "Pocketop " + BuildConfig.VERSION_NAME + " (build-" + BuildConfig.VERSION_CODE + ", " + BuildConfig.BUILD_TYPE + ")\n" + Capabilities.of(app).report();
         return Report.of(head, s, redactor(app));
@@ -73,8 +67,6 @@ public final class AndroidReport {
 
     /** {@link #collect} 에 넘길 지금 모니터의 글. 메인 스레드에서 */
     public static List<String> monitor(Context c) { return List.of(MonitorFeed.of(c).monitor().describe(), ActualRefreshFeed.of(c).describe()); }
-
-    static File home() { return new File(LinuxRuntime.root(), "home/" + LinuxRuntime.USER); }
 
     /** logcat 이 받는 시각 */
     static String stamp(long at) { return new SimpleDateFormat("MM-dd HH:mm:ss.SSS", Locale.US).format(new Date(at)); }

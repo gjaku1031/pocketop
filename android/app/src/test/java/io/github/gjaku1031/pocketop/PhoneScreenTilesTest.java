@@ -5,8 +5,6 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.gjaku1031.pocketop.camera.CameraList;
-import io.github.gjaku1031.pocketop.extension.ExtensionPress;
-import io.github.gjaku1031.pocketop.extension.ExtensionTile;
 import io.github.gjaku1031.pocketop.favourite.Favourite;
 import io.github.gjaku1031.pocketop.favourite.FavouriteRuns;
 import io.github.gjaku1031.pocketop.favourite.Favourites;
@@ -37,7 +35,7 @@ class PhoneScreenTilesTest {
     // ================= 홈 (#27, 결정 58) =================
     @Test void 홈에_없는_타일의_칸은_빈칸이다() {
         List<TileGrid.Tile> home = tiles(new PhoneScreenState.Builder().app(MonitorApp.DESKTOP, "PC")).home();
-        assertEquals(List.of("phoneterm", "ubuntu", "notices", "settings", "pocketopquit", "market", "", "", "moonlight"), ids(home));
+        assertEquals(List.of("phoneterm", "ubuntu", "notices", "settings", "pocketopquit", "", "", "", "moonlight"), ids(home));
         assertTrue(home.get(6).isBlank());
         assertTrue(home.get(1).on, "모니터 앱이 데스크탑이면 데스크탑 타일이 켜짐");
         assertFalse(tile(home, "moonlight").on);
@@ -62,7 +60,7 @@ class PhoneScreenTilesTest {
         List<TileGrid.Tile> home = tiles(new PhoneScreenState.Builder().app(MonitorApp.DESKTOP, "PC")).home();
         String saved = PhoneScreenTiles.moved(HomeSlots.Area.HOME, "", home, "pocketopquit", 11);
         List<TileGrid.Tile> again = tiles(new PhoneScreenState.Builder().app(MonitorApp.DESKTOP, "PC").homeTiles(saved)).home();
-        assertEquals(List.of("phoneterm", "ubuntu", "notices", "settings", "", "market", "", "", "moonlight", "", "", "pocketopquit"), ids(again));
+        assertEquals(List.of("phoneterm", "ubuntu", "notices", "settings", "", "", "", "", "moonlight", "", "", "pocketopquit"), ids(again));
         assertEquals(PhoneScreenTiles.Action.Kind.QUIT_POCKETOP, press(again, "pocketopquit").kind());
     }
 
@@ -73,31 +71,22 @@ class PhoneScreenTilesTest {
                 .homeTiles(stored.getOrDefault(HomeSlots.Area.HOME.when(side).key, ""))).home();
         stored.put(PocketopSettings.HOME_TILES, PhoneScreenTiles.moved(HomeSlots.Area.HOME, "", home.apply(true), "settings", 11));
         List<String> before = ids(home.apply(true));
-        assertEquals(List.of("phoneterm", "ubuntu", "notices", "", "pocketopquit", "market", "", "", "moonlight", "", "", "settings"), before);
+        assertEquals(List.of("phoneterm", "ubuntu", "notices", "", "pocketopquit", "", "", "", "moonlight", "", "", "settings"), before);
 
         stored.put(PocketopSettings.HOME_TILES_WIDE, PhoneScreenTiles.filled(HomeSlots.Area.HOME_WIDE, home.apply(true)));
-        assertEquals(List.of("phoneterm", "ubuntu", "notices", "pocketopquit", "market", "moonlight", "settings"), ids(home.apply(false)), "처음 끄면 지금 차례대로 빈칸 없이");
+        assertEquals(List.of("phoneterm", "ubuntu", "notices", "pocketopquit", "moonlight", "settings"), ids(home.apply(false)), "처음 끄면 지금 차례대로 빈칸 없이");
         stored.put(PocketopSettings.HOME_TILES_WIDE, PhoneScreenTiles.moved(HomeSlots.Area.HOME_WIDE, stored.get(PocketopSettings.HOME_TILES_WIDE), home.apply(false), "pocketopquit", 20));
 
         assertEquals(before, ids(home.apply(true)));
         List<String> off = ids(home.apply(false));
         assertEquals("pocketopquit", off.get(20));
-        assertEquals(List.of("phoneterm", "ubuntu", "notices", "", "market", "moonlight", "settings"), off.subList(0, 7));
+        assertEquals(List.of("phoneterm", "ubuntu", "notices", "", "moonlight", "settings"), off.subList(0, 6));
     }
 
     @Test void 데스크탑_페이지도_칸을_끄면_그때의_자리를_쓴다() {
         assertEquals(List.of("home", "mouse", "keyboard", "audio", "mic", "camera", "desktopquit"), ids(tiles(new PhoneScreenState.Builder().side(false)).desktop()));
         String saved = PhoneScreenTiles.moved(HomeSlots.Area.DESKTOP_WIDE, "", tiles(new PhoneScreenState.Builder().side(false)).desktop(), "desktopquit", 13);
         assertEquals("desktopquit", ids(tiles(new PhoneScreenState.Builder().side(false).desktopTiles(saved)).desktop()).get(13));
-    }
-
-    @Test void 마켓_타일은_마켓_페이지를_열고_뒤로는_홈이다() {
-        List<TileGrid.Tile> home = tiles(new PhoneScreenState.Builder()).home();
-        assertEquals("마켓", tile(home, "market").label);
-        assertEquals(PhoneScreenTiles.Page.MARKET, press(home, "market").page());
-        PhoneScreenTiles t = new PhoneScreenTiles();
-        t.go(PhoneScreenTiles.Page.MARKET);
-        assertEquals(PhoneScreenTiles.Page.HOME, t.back());
     }
 
     @Test void 멈춘_데스크탑은_타일이_알리고_누르면_다시_띄운다() {
@@ -130,44 +119,6 @@ class PhoneScreenTilesTest {
         // 더 급한 까닭이 먼저
         PhoneHeadline.State missing = new PhoneHeadline.State(false, PhoneHeadline.Guest.MISSING, io.github.gjaku1031.pocketop.pacesetter.PacesetterStatus.APPLIED, false);
         assertEquals("우분투 없음 — 누르면 설치로", tiles(new PhoneScreenState.Builder().headline(missing).wireless(false)).home().get(1).sub);
-    }
-
-    // ================= 확장이 붙인 타일 (#40, 규격 3.5) =================
-    private static ExtensionTile extension(String id, ExtensionPress.How how, boolean desktop) {
-        return new ExtensionTile("a.b", "예제", id, null, null, id, "부제",
-                new ExtensionPress("a.b", io.github.gjaku1031.pocketop.extension.ExtensionRun.Kind.TILE, id, id, how, false), desktop);
-    }
-
-    @Test void 확장_타일은_셋째_줄부터_붙고_확장_표시를_단다() {
-        List<ExtensionTile> two = List.of(extension("note", ExtensionPress.How.GUEST, false), extension("top", ExtensionPress.How.TERMINAL, false));
-        List<TileGrid.Tile> home = tiles(new PhoneScreenState.Builder().app(MonitorApp.DESKTOP, "PC").extensions(two, java.util.Set.of(), List.of())).home();
-        assertEquals(List.of("moonlight", "a.b/note", "a.b/top"), ids(home).subList(8, home.size()));
-        TileGrid.Tile t = tile(home, "a.b/note");
-        assertTrue(t.guest);
-        assertEquals(PhoneScreenTiles.I_EXTENSION, t.icon, "아이콘이 없으면 기본 아이콘");
-        assertEquals("부제", t.sub);
-        for (TileGrid.Tile own : home.subList(0, 9)) assertFalse(own.guest, own.id);
-        assertEquals(PhoneScreenTiles.Action.Kind.EXTENSION, press(home, "a.b/note").kind());
-    }
-
-    @Test void 조건이_없으면_까닭을_보이고_눌리지_않는다() {
-        List<ExtensionTile> two = List.of(extension("note", ExtensionPress.How.GUEST, false), extension("bar", ExtensionPress.How.GUEST, true));
-        List<TileGrid.Tile> none = tiles(noGuest(PhoneHeadline.Guest.MISSING).extensions(two, java.util.Set.of(), List.of())).home();
-        assertEquals("우분투 필요", tile(none, "a.b/note").sub);
-        assertTrue(tile(none, "a.b/note").dim);
-        assertEquals(PhoneScreenTiles.Action.NONE, press(none, "a.b/note"));
-        List<TileGrid.Tile> base = tiles(noGuest(PhoneHeadline.Guest.OK).extensions(two, java.util.Set.of(), List.of())).home();
-        assertFalse(tile(base, "a.b/note").dim);
-        assertEquals("데스크톱 필요", tile(base, "a.b/bar").sub);
-        assertEquals(PhoneScreenTiles.Action.NONE, press(base, "a.b/bar"));
-    }
-
-    @Test void 뜨자마자_실패한_타일은_잠깐_알리고_다시_눌린다() {
-        List<ExtensionTile> one = List.of(extension("note", ExtensionPress.How.GUEST, false));
-        TileGrid.Tile t = tile(tiles(new PhoneScreenState.Builder().extensions(one, java.util.Set.of("a.b/note"), List.of())).home(), "a.b/note");
-        assertEquals("실행할 수 없음", t.sub);
-        assertTrue(t.alert);
-        assertFalse(t.dim);
     }
 
     // ================= 우분투 없음 (#303) =================
@@ -401,7 +352,6 @@ class PhoneScreenTilesTest {
         assertEquals(null, tile(home, "fav:3").sub, "명령의 글은 타일에 보이지 않는다");
         for (int i = 1; i <= 4; i++) {
             assertFalse(tile(home, "fav:" + i).dim);
-            assertFalse(tile(home, "fav:" + i).guest, "확장 표시는 남의 것에만");
             PhoneScreenTiles.Action a = press(home, "fav:" + i);
             assertEquals(PhoneScreenTiles.Action.Kind.FAVOURITE, a.kind());
             assertEquals("fav:" + i, a.key());
@@ -427,17 +377,17 @@ class PhoneScreenTilesTest {
         java.util.Map<HomeSlots.Area, String> first = PhoneScreenTiles.added(saved, true, shown, "fav:1", 7);
         assertEquals(java.util.Set.of(HomeSlots.Area.HOME), first.keySet(), "오른쪽 칸을 끈 적이 없다");
         stored.putAll(first);
-        assertEquals("phoneterm,ubuntu,notices,settings,pocketopquit,market,,fav:1,", stored.get(HomeSlots.Area.HOME));
+        assertEquals("phoneterm,ubuntu,notices,settings,pocketopquit,,,fav:1,", stored.get(HomeSlots.Area.HOME));
 
-        stored.put(HomeSlots.Area.HOME_WIDE, "phoneterm,ubuntu,notices,settings,pocketopquit,market,fav:1");
+        stored.put(HomeSlots.Area.HOME_WIDE, "phoneterm,ubuntu,notices,settings,pocketopquit,,fav:1");
         shown = tiles(new PhoneScreenState.Builder().side(false).homeTiles(stored.get(HomeSlots.Area.HOME_WIDE))
                 .mine(new PhoneScreenGather.Mine(Favourites.of("").with(KEYS), FavouriteRuns.State.NONE, java.util.Set.of()))).home();
         stored.putAll(PhoneScreenTiles.added(saved, false, shown, "fav:2", 10));
-        assertEquals("phoneterm,ubuntu,notices,settings,pocketopquit,market,fav:1,,,,fav:2", stored.get(HomeSlots.Area.HOME_WIDE));
-        assertEquals("phoneterm,ubuntu,notices,settings,pocketopquit,market,,fav:1,fav:2", stored.get(HomeSlots.Area.HOME), "보이지 않는 쪽에도 자리를 정해 둔다");
+        assertEquals("phoneterm,ubuntu,notices,settings,pocketopquit,,fav:1,,,,fav:2", stored.get(HomeSlots.Area.HOME_WIDE));
+        assertEquals("phoneterm,ubuntu,notices,settings,pocketopquit,,,fav:1,fav:2", stored.get(HomeSlots.Area.HOME), "보이지 않는 쪽에도 자리를 정해 둔다");
 
         stored.putAll(PhoneScreenTiles.removed(saved, "fav:1"));
-        assertEquals("phoneterm,ubuntu,notices,settings,pocketopquit,market,,,fav:2", stored.get(HomeSlots.Area.HOME));
-        assertEquals("phoneterm,ubuntu,notices,settings,pocketopquit,market,,,,,fav:2", stored.get(HomeSlots.Area.HOME_WIDE));
+        assertEquals("phoneterm,ubuntu,notices,settings,pocketopquit,,,,fav:2", stored.get(HomeSlots.Area.HOME));
+        assertEquals("phoneterm,ubuntu,notices,settings,pocketopquit,,,,,,fav:2", stored.get(HomeSlots.Area.HOME_WIDE));
     }
 }

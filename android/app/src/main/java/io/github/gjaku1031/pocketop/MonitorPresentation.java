@@ -20,7 +20,6 @@ import io.github.gjaku1031.pocketop.ui.IdleView;
  * 그 위에 모니터 모달과 구석 알림 ({@link io.github.gjaku1031.pocketop.notice.MonitorModal}, #19): 평소에는 없는 것과 같다.
  * 그 위에 Pocketop 커서 (커서 레이어, 안 될 때 오버레이). 커서를 어디에 어떻게 그릴지는 Pocketop 커서 module({@link PocketopCursor})이 정하고,
  * 이 화면은 상태(Surface 가 생기고 사라짐, 앞 화면과 덮임, 배치)만 알린다 (#443).
- * 이 화면이 있는 동안 위 막대 값의 들여다보기가 돈다 ({@link DesktopBarFeed}).
  */
 public class MonitorPresentation extends Presentation {
     /** 모니터 화면의 로그 태그 (만듦은 {@code PocketopActivity.showOnExternal}) */
@@ -89,11 +88,6 @@ public class MonitorPresentation extends Presentation {
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM);
 
         root = new FrameLayout(getContext());
-        // 위 막대 값: 모니터 화면이 있는 동안 붙은 머신·머신 목록을 들여다본다 (ADR-0031 결정 5)
-        DesktopBarFeed.of(session).start(getContext().getApplicationContext(), new DesktopBarWidgets.Host() {
-            @Override public boolean desktopUp() { return act.desktopOpen(); }
-            @Override public void tap(io.github.gjaku1031.pocketop.extension.ExtensionPress p) { act.pocketop.press(p); }
-        });
         // 문라이트 영상과 데스크탑 화면은 상태 글 화면(idle)보다 아래에 둔다: SurfaceView 는 자기 자리에 구멍을 뚫어, 먼저 그린 것을 지운다
         moonView = newMoonView();
         root.addView(moonView, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
@@ -278,7 +272,7 @@ public class MonitorPresentation extends Presentation {
             idle.progress = false;
         } else {
             // 모니터 안내 (#412 ②, ADR-0031 결정 3): 데스크탑을 보일 수 없으면 까닭과 할 일. 뜨면 바로 데스크탑
-            MonitorNotice n = session.apps().shownNotice();
+            MonitorNotice n = session.apps().notice();
             if (n.kind != lastNotice) {
                 android.util.Log.i("PocketopPresentation", "모니터 안내: " + n);
                 lastNotice = n.kind;
@@ -287,7 +281,7 @@ public class MonitorPresentation extends Presentation {
             }
             idle.setVisibility(n.kind == MonitorNotice.Kind.NONE ? View.GONE : View.VISIBLE);
             idle.icon = n.kind == MonitorNotice.Kind.BROWSER ? io.github.gjaku1031.pocketop.ui.Theme.I_GLOBE
-                    : n.kind == MonitorNotice.Kind.PROGRAM ? PhoneScreenTiles.I_EXTENSION : PhoneScreenTiles.I_UBUNTU;
+                    : PhoneScreenTiles.I_UBUNTU;
             idle.title = n.title; idle.message = n.message; idle.progress = n.progress();
             // '띄우는 중'은 90초가 지나면 '뜨지 않음' 으로 바뀐다: 그때 다시 정한다
             root.removeCallbacks(recheckNotice);
@@ -355,9 +349,8 @@ public class MonitorPresentation extends Presentation {
         switch (session.apps().front()) {
             case MOONLIGHT: return "앞: 문라이트 · " + session.moonlight().status() + size;
             case DESKTOP: return "앞: 데스크탑" + size;
-            case PROGRAM: return "앞: 확장의 프로그램 " + session.apps().program().mark() + size;
             default: {
-                MonitorNotice n = session.apps().shownNotice();
+                MonitorNotice n = session.apps().notice();
                 return "앞: 안내 " + n.kind + " " + n.title + size;
             }
         }
@@ -365,7 +358,6 @@ public class MonitorPresentation extends Presentation {
 
     @Override
     protected void onStop() {
-        DesktopBarFeed.of(session).stop();
         root.removeCallbacks(recheckNotice);
         session.headline().removeObserver(onHeadline);
         modal.stop();   // 떠 있었으면 키와 마우스를 모니터 앱으로 돌려준다

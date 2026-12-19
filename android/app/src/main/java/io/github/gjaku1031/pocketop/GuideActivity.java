@@ -19,10 +19,6 @@ import io.github.gjaku1031.pocketop.capability.Capabilities;
 import io.github.gjaku1031.pocketop.capability.Capability;
 import io.github.gjaku1031.pocketop.capability.DexWatch;
 import io.github.gjaku1031.pocketop.childlimit.ChildProcessLimitKeeper;
-import io.github.gjaku1031.pocketop.extension.Extensions;
-import io.github.gjaku1031.pocketop.extension.Market;
-import io.github.gjaku1031.pocketop.extension.MarketDesk;
-import io.github.gjaku1031.pocketop.failure.FailureText;
 import io.github.gjaku1031.pocketop.guest.GuestInstall;
 import io.github.gjaku1031.pocketop.guest.GuestManifest;
 import io.github.gjaku1031.pocketop.guest.GuestState;
@@ -39,7 +35,6 @@ import io.github.gjaku1031.pocketop.pacesetter.WirelessDebugging;
 import io.github.gjaku1031.pocketop.settings.PocketopSettings;
 import io.github.gjaku1031.pocketop.settings.SettingEffects;
 import io.github.gjaku1031.pocketop.setup.DesktopStep;
-import io.github.gjaku1031.pocketop.setup.ExtensionPicks;
 import io.github.gjaku1031.pocketop.setup.Guide;
 import io.github.gjaku1031.pocketop.setup.GuideViews;
 import io.github.gjaku1031.pocketop.setup.PermissionRows;
@@ -50,12 +45,11 @@ import io.github.gjaku1031.pocketop.text.Texts;
 import io.github.gjaku1031.pocketop.ui.Theme;
 
 import java.util.List;
-import java.util.Objects;
 import java.util.function.Consumer;
 
 /**
  * 설치 가이드의 화면 (#24·#26, ADR-0043·0044). 차례는 {@link Guide} 가 정하고, 단계마다의 일은 있던 것을 부른다: 권한은 {@link PermissionRows},
- * 우분투와 데스크탑은 {@link GuestInstall}, 페어링은 {@link MonitorPacesetter}, 추천 확장은 {@link MarketDesk}, 복원은 폰 화면. 나가도 설치는 이어지고, 앱을 다시 열면 하던 단계에서 뜬다.
+ * 우분투와 데스크탑은 {@link GuestInstall}, 페어링은 {@link MonitorPacesetter}, 복원은 폰 화면. 나가도 설치는 이어지고, 앱을 다시 열면 하던 단계에서 뜬다.
  */
 public class GuideActivity extends Activity {
     /** '백업에서 가져오기' 를 골랐다: 파일 창과 비밀번호 창이 있는 {@link PocketopActivity} 가 이어서 한다 */
@@ -81,13 +75,6 @@ public class GuideActivity extends Activity {
     private boolean stoppableDrawn;
     /** 무선 디버깅 단계에 그려 둔 것 */
     private Wireless wirelessDrawn;
-    /** 추천 확장 단계 (#38) */
-    private final ExtensionPicks picks = new ExtensionPicks();
-    private MarketDesk desk;
-    /** 그 단계에 그려 둔 것, 그리고 그때 돌던 우분투 일 (없으면 null) */
-    private MarketDesk.State marketDrawn;
-    private String otherDrawn;
-    private Runnable unwatch;
     private PhoneModal modal;
     /** 데스크탑 단계의 케이블 글 (#143). 다른 단계면 null */
     private TextView cable;
@@ -102,7 +89,6 @@ public class GuideActivity extends Activity {
     };
     /** 달라졌을 때만 그린다: 통째로 다시 그리면 누르던 단추가 사라진다 */
     private final Runnable lookAgain = () -> { if (wirelessLook().equals(wirelessDrawn)) watchWireless(); else draw(); };
-    private final Runnable marketLook = () -> { if (now == Guide.Step.EXTENSIONS && !desk.state().equals(marketDrawn)) draw(); };
     private final Consumer<String> settings = key -> { if (key.equals(PocketopSettings.LANGUAGE)) draw(); };
 
     @Override protected void onCreate(Bundle b) {
@@ -113,10 +99,8 @@ public class GuideActivity extends Activity {
         page = GuideViews.page(this);
         again = !guide.pending();
         now = again ? guide.steps().get(0) : guide.step();
-        desk = ((PocketopApp) getApplication()).market();
         monitor = MonitorFeed.of(this).monitor();
         modal = new PhoneModal(this, AndroidNotices.of(this));
-        if (now == Guide.Step.EXTENSIONS) desk.opened();
         Log.i(PocketopActivity.TAG, "설치 가이드: " + now + (again ? " (다시 보기)" : ""));
     }
 
@@ -125,7 +109,6 @@ public class GuideActivity extends Activity {
         installer.addListener(installing);
         SettingEffects.of(this).addObserver(settings);
         monitor.listen(monitorLook);
-        unwatch = desk.watch(() -> { main.removeCallbacks(marketLook); main.post(marketLook); });
         askHere();
     }
 
@@ -133,8 +116,6 @@ public class GuideActivity extends Activity {
         installer.removeListener(installing);
         main.removeCallbacks(redraw);
         main.removeCallbacks(lookAgain);
-        unwatch.run();
-        main.removeCallbacks(marketLook);
         modal.stop();
         SettingEffects.of(this).removeObserver(settings);
         monitor.unlisten(monitorLook);
@@ -159,13 +140,12 @@ public class GuideActivity extends Activity {
         askingMetered = false;
         if (!again) guide.at(to);
         Log.i(PocketopActivity.TAG, "설치 가이드: " + to);
-        if (to == Guide.Step.EXTENSIONS) desk.opened();   // 앞 단계에서 우분투와 데스크탑이 생겼을 수 있다
         askHere();
         draw();
     }
 
-    /** 확장 설치의 허용을 이 화면에서 묻는다: 폰 화면은 뒤에 가려 있다. 설치를 시켜 두고 다음 단계로 넘어가도 묻는다 */
-    private void askHere() { if (now.compareTo(Guide.Step.EXTENSIONS) >= 0) modal.start(); else modal.stop(); }
+    /** 마지막 단계에서는 폰의 물음(허용 등)을 이 화면에서 묻는다: 폰 화면은 뒤에 가려 있다 */
+    private void askHere() { if (now.compareTo(Guide.Step.EXTRAS) >= 0) modal.start(); else modal.stop(); }
 
     private void next() {
         if (now == Guide.Step.PERMISSIONS) askNotices();   // 단추를 누르지 않고 넘어가도 여기서 채널을 만든다: 뒤의 설치 진행이 알림에 뜬다
@@ -222,7 +202,6 @@ public class GuideActivity extends Activity {
             case DEX: dex(); break;
             case WIRELESS: wireless(); break;
             case DESKTOP: desktop(); break;
-            case EXTENSIONS: extensions(); break;
             case EXTRAS: extras(); break;
         }
     }
@@ -235,7 +214,6 @@ public class GuideActivity extends Activity {
             case DEX: return Texts.get(R.string.guide_dex);
             case WIRELESS: return Texts.get(R.string.home_wireless);
             case DESKTOP: return Texts.get(R.string.home_desktop);
-            case EXTENSIONS: return Texts.get(R.string.guide_extensions);
             case EXTRAS: return Texts.get(R.string.guide_extras);
             default: return Texts.get(R.string.settings_group_ubuntu);
         }
@@ -361,12 +339,6 @@ public class GuideActivity extends Activity {
 
     /** 멈출 수 있는지까지 그대로면 줄만 고친다: 통째로 다시 그리면 누르던 단추가 사라진다 */
     private void progressed() {
-        if (now == Guide.Step.EXTENSIONS) {   // 기다리던 데스크탑이 다 깔렸거나, 막 돌기 시작했다
-            if (Objects.equals(otherWork(), otherDrawn)) return;
-            if (otherWork() == null) desk.opened();
-            draw();
-            return;
-        }
         if (now != Guide.Step.UBUNTU && now != Guide.Step.DESKTOP) return;
         boolean working = now == Guide.Step.UBUNTU ? look() == UbuntuStep.WORKING : desktopLook() == DesktopStep.WORKING;
         if (doing == null && !working) return;
@@ -521,64 +493,6 @@ public class GuideActivity extends Activity {
         if (look == DesktopStep.SHORT) warn(Texts.get(R.string.guide_ubuntu_short, size(UbuntuStep.more(need, free))));
         pill(look == DesktopStep.CONTINUE ? R.string.guide_ubuntu_continue : R.string.ubuntu_desktop_title, true,
                 look == DesktopStep.SHORT ? null : () -> start(GuestInstall.Job.DESKTOP));
-    }
-
-    // ================= 추천 확장 (#38, 결정 51·93·94) =================
-    /** 확장을 깔 수 없게 하는 우분투 일 */
-    private String otherWork() { return ((PocketopApp) getApplication()).guestWork(); }
-
-    private void extensions() {
-        MarketDesk.State s = marketDrawn = desk.state();
-        String other = otherDrawn = otherWork();
-        Market m = s.market();
-        para(Texts.get(R.string.guide_extensions_intro));
-        for (Extensions.Result r : s.results()) {
-            if (r.done()) body(views.heading(r.title())); else warn(r.title());
-            for (String line : r.lines()) para(line);
-        }
-        if (s.job() != null) {
-            body(views.heading(MarketWords.job(s.job())));
-            pill(R.string.market_cancel, false, desk::cancel);
-        } else if (s.busy()) para(Texts.get(R.string.market_busy));
-        boolean free = !s.busy() && other == null;
-        List<Market.Item> starters = m == null ? List.of() : ExtensionPicks.starters(m), others = m == null ? List.of() : ExtensionPicks.others(m);
-        // 목록에서 온 것이 없으면 까닭을 말한다
-        if (starters.isEmpty() && others.isEmpty()) {
-            if (m == null || s.refreshing()) para(Texts.get(R.string.market_refreshing));
-            else if (m.problem() != null) para(FailureText.text(m.problem()));
-            else para(Texts.get(R.string.guide_extensions_none));
-        }
-        if (other != null && !(starters.isEmpty() && others.isEmpty())) warn(Texts.get(R.string.ext_why_other_work, other));
-        if (!starters.isEmpty()) {
-            body(views.heading(Texts.get(R.string.guide_starters)));
-            para(Texts.get(R.string.guide_starters_text));
-            for (Market.Item i : starters) offer(i, free);
-            boolean none = starters.stream().noneMatch(picks::on);
-            pick(Texts.get(R.string.guide_starters_none), none, free ? () -> { picks.noStarter(); draw(); } : null);
-        }
-        if (!others.isEmpty()) body(views.heading(Texts.get(R.string.guide_extensions_more)));
-        for (Market.Item i : others) offer(i, free);
-        boolean any = starters.stream().anyMatch(ExtensionPicks::can) || others.stream().anyMatch(ExtensionPicks::can);
-        if (any) {
-            List<Market.Item> chosen = picks.chosen(m);
-            page.body().addView(views.pill(Texts.get(R.string.guide_extensions_install, chosen.size()), Theme.BLUE, Theme.CRUST,
-                    free && !chosen.isEmpty() ? () -> desk.installAll(m, chosen) : null), GuideViews.wrap());
-        }
-        para(Texts.get(R.string.guide_extensions_later));
-        if (any && s.job() == null && s.results().isEmpty()) button(Texts.get(R.string.guide_skip), Theme.SURFACE0, Theme.TEXT, this::next);
-        else nextButton(R.string.guide_next);
-    }
-
-    /** 권하는 확장 하나: 고르는 단추, 한 줄 설명, 깔 수 없으면 까닭 */
-    private void offer(Market.Item i, boolean free) {
-        String name = i.installed == null ? i.name : i.name + " · " + Texts.get(R.string.market_mark_installed);
-        pick(name, picks.on(i), free && ExtensionPicks.can(i) ? () -> { picks.press(i); draw(); } : null);
-        if (!i.summary.isEmpty()) para(i.summary);
-        if (i.installed == null && i.why != null) para(i.why);
-    }
-
-    private void pick(String name, boolean on, Runnable press) {
-        page.body().addView(views.pill((on ? "● " : "○ ") + name, on ? Theme.BLUE : Theme.SURFACE0, on ? Theme.CRUST : Theme.TEXT, press), GuideViews.wrap());
     }
 
     /** 안내만 한다: 여기서 켜고 끄는 것은 없다 */

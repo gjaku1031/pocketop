@@ -37,7 +37,7 @@ class SettingsPageTest {
 
     @Test void 예전_모양의_줄은_셋으로_나뉘어_빠짐없이_있다() {
         Values v = values(Map.of(), false, false);
-        assertEquals(List.of("phoneColor", "widgets", "language"), ids(Group.LOOK, v));
+        assertEquals(List.of("phoneColor", "phoneWallpaper", "sideColumn", "language"), ids(Group.LOOK, v));
         assertEquals(List.of("terminal_note", "phoneTextSize", "termTheme", "theme_import", "termFont", "font_import", "lineHeight", "cellWidth", "cursorShape", "cursorBlink"),
                 ids(Group.TERMINAL, v));
         assertEquals(List.of("hangulToggle", "mouseSpeed", "cursorScale", "shellInput"), ids(Group.INPUT, v));
@@ -191,7 +191,6 @@ class SettingsPageTest {
     @Test void 개발자_옵션은_켜고_끄는_명령을_부른다() {
         assertEquals("developer_on", SettingsPage.press(row(PocketopSettings.DEVELOPER, values(Map.of(), false, false))).command());
         assertEquals("developer_off", SettingsPage.press(row(PocketopSettings.DEVELOPER, values(Map.of(PocketopSettings.DEVELOPER, true), false, false))).command());
-        assertEquals(SettingsPage.Press.What.WIDGETS, SettingsPage.press(row("widgets", values(Map.of(), false, false))).what());
         assertEquals(SettingsPage.Press.What.REPORT, SettingsPage.press(row("report", values(Map.of(), false, false))).what());
     }
 
@@ -336,21 +335,19 @@ class SettingsPageTest {
         assertEquals("android/x/enet/LICENSE", d.get(2).path());
     }
 
-    @Test void 요청을_막거나_알림을_끈_확장은_있을_때만_보이고_누르면_푼다() {
-        for (String key : List.of(PocketopSettings.EXTENSIONS_BLOCKED, PocketopSettings.EXTENSIONS_MUTED)) {
-            assertTrue(SettingsPage.rows(SettingsPage.Group.CONNECTION, values(Map.of(), false, false)).stream().noneMatch(r -> r.id().equals(key)));
-            Row r = row(key, values(Map.of(key, "example.b example.a"), false, false));
-            assertEquals("example.a, example.b", r.value());
-            assertEquals(SettingsPage.Press.What.UNBLOCK, SettingsPage.press(r).what());
-        }
+    @Test void 배경_사진은_고르기_창을_열고_골랐는지만_보인다() {
+        Row none = row(PocketopSettings.PHONE_WALLPAPER, values(Map.of(), false, false));
+        assertEquals(SettingsPage.Kind.PICK, none.kind());
+        assertEquals(SettingsPage.Press.What.WALLPAPER, SettingsPage.press(none).what());
+        assertEquals(none.value(), row(PocketopSettings.PHONE_WALLPAPER, values(Map.of(PocketopSettings.PHONE_WALLPAPER, ""), false, false)).value(), "빈 이름은 없는 것");
+        assertFalse(none.value().equals(row(PocketopSettings.PHONE_WALLPAPER, values(Map.of(PocketopSettings.PHONE_WALLPAPER, "photo-1.jpg"), false, false)).value()));
     }
 
-    @Test void 알림을_끈_대상은_하나씩_켠다() {
-        Map<String, Object> stored = Map.of(PocketopSettings.EXTENSION_TARGETS_MUTED, "ssh dev worker\nexample.a build");
-        List<Row> rows = SettingsPage.rows(SettingsPage.Group.CONNECTION, values(stored, false, false)).stream().filter(r -> r.id().startsWith(PocketopSettings.EXTENSION_TARGETS_MUTED)).toList();
-        assertEquals(List.of("example.a: \u2068build\u2069", "ssh: \u2068dev worker\u2069"), rows.stream().map(Row::value).toList());
-        assertEquals(SettingsPage.Press.What.UNMUTE, SettingsPage.press(rows.get(1)).what());
-        assertEquals(new io.github.gjaku1031.pocketop.extension.MutedTargets.Target("ssh", "dev worker"), SettingsPage.mutedTarget(rows.get(1)));
-        assertTrue(SettingsPage.rows(SettingsPage.Group.CONNECTION, values(Map.of(), false, false)).stream().noneMatch(r -> r.id().startsWith(PocketopSettings.EXTENSION_TARGETS_MUTED)));
+    @Test void 오른쪽_칸은_스위치_하나로_열고_닫는다() {
+        Row on = row(PocketopSettings.SIDE_COLUMN, values(Map.of(), false, false));
+        assertEquals(SettingsPage.Kind.SWITCH, on.kind());
+        assertTrue(on.on(), "기본은 열림");
+        assertEquals(SettingsPage.Press.What.SIDE, SettingsPage.press(on).what());
+        assertFalse(row(PocketopSettings.SIDE_COLUMN, values(Map.of(PocketopSettings.SIDE_COLUMN, "off"), false, false)).on());
     }
 }

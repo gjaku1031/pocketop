@@ -16,11 +16,6 @@ import io.github.gjaku1031.pocketop.PhoneScreenTiles.Page;
 import io.github.gjaku1031.pocketop.favourite.Favourite;
 import io.github.gjaku1031.pocketop.moonlight.StreamMenu;
 import io.github.gjaku1031.pocketop.settings.PocketopSettings;
-import io.github.gjaku1031.pocketop.extension.ExtensionPress;
-import io.github.gjaku1031.pocketop.extension.ExtensionRun;
-import io.github.gjaku1031.pocketop.extension.ExtensionSetting;
-import io.github.gjaku1031.pocketop.extension.ExtensionSettings;
-import io.github.gjaku1031.pocketop.extension.ExtensionTile;
 import io.github.gjaku1031.pocketop.settings.HomeSlots;
 import io.github.gjaku1031.pocketop.text.NotShown;
 import io.github.gjaku1031.pocketop.text.Texts;
@@ -31,8 +26,6 @@ import io.github.gjaku1031.pocketop.ui.TileLayout;
 import io.github.gjaku1031.pocketop.ui.Wallpaper;
 
 import java.util.List;
-import java.util.function.Consumer;
-import java.util.function.UnaryOperator;
 
 /**
  * 폰 = 스트림덱, 손으로 바로 누를 것만 (#303, ADR-0026). 화면: 홈(기능 타일 셋, ADR-0031 결정 8, 둘째 줄 종료) → 앱 화면(그 앱의 타일).
@@ -40,7 +33,7 @@ import java.util.function.UnaryOperator;
  * 사람이 알아야 하는 상태는 머리줄 오른쪽 글({@link PhoneHeadline})로 알리고, 알릴 것이 없으면 머리줄은 비어 있다 (#464).
  * 모니터 정보는 설정의 모니터 묶음(#134), 모니터 상태 글('외부 모니터 없음' 등)은 모니터 상태 창 (#464).
  * 모든 페이지에서 왼쪽 2/3 만 바뀌고, 오른쪽 1/3 은 위젯 칸({@link PhoneWidgets}, #42)으로 고정
- * (#32, #72, #283, ADR-0002. #464 에서 절반으로 넓혔다가 빈 곳이 많아 #477 에서 1/3 로 되돌림). 칸을 끄면 왼쪽이 화면 전체를 쓴다 (#140). 마켓은 칸을 켰어도 전체를 쓴다 (#170).
+ * (#32, #72, #283, ADR-0002. #464 에서 절반으로 넓혔다가 빈 곳이 많아 #477 에서 1/3 로 되돌림). 칸을 끄면 왼쪽이 화면 전체를 쓴다 (#140).
  */
 class PhoneScreen implements TileGrid.Listener {
     final PocketopActivity act;
@@ -66,9 +59,6 @@ class PhoneScreen implements TileGrid.Listener {
     private final SettingsView settingsView;
     private final LicensePage licensePage;
     private final ReportPage reportPage;
-    private final WidgetPage widgetPage;
-    /** 마켓 페이지 (#38) */
-    private final MarketPage marketPage;
     /** 고르기 창: 설정의 고를 것, 주사율 목록 (#474). 바깥을 누르면 닫힌다 */
     private final FrameLayout pickPopup;
     private final LinearLayout pickRows;
@@ -93,13 +83,10 @@ class PhoneScreen implements TileGrid.Listener {
     final PhoneWidgets widgets;
     /** 지금 페이지·페이지별 타일·누름 → 할 일 (#484) */
     private final PhoneScreenTiles tiles = new PhoneScreenTiles();
-    /** 확장의 타일과 위젯을 누른 뒤 (#40) */
-    final ExtensionPresses presses;
     /** 쓰는 사람이 만든 타일 (#157) */
     private final FavouriteDesk favourites;
     /** 홈 타일의 아이콘 이미지 (사용자 12-15) */
     private final TileIconImages tileImages;
-    private final KeyPairDesk keyPairs;
     private final Handler h = new Handler(Looper.getMainLooper());
     /** 마지막으로 그린 머리줄 토막: 같으면 다시 쓰지 않는다 */
     private List<PhoneHeadline.Part> shownHeadline;
@@ -117,7 +104,6 @@ class PhoneScreen implements TileGrid.Listener {
         @Override public void camera(List<TileGrid.Tile> tiles) { camera.set(tiles); }
         @Override public void audio(List<PhoneScreenState.AudioRow> rows) { audioPage.show(rows); }
         @Override public void notices(List<NoticeBoard.Row> rows) { noticePage.show(rows); }
-        @Override public void market(io.github.gjaku1031.pocketop.extension.MarketDesk.State s, List<ExtensionSettings.Shown> settings) { marketPage.show(s, settings); }
         @Override public void settings(SettingsPage.Values v) { settingsView.show(v); }
     });
     PhoneScreen(PocketopActivity act, Session session, Typeface iconFace) {
@@ -189,7 +175,7 @@ class PhoneScreen implements TileGrid.Listener {
         LinearLayout.LayoutParams clearAt = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
         clearAt.setMargins(24, 0, 0, 0);
         head.addView(noticeClear, clearAt);
-        widgets = new PhoneWidgets(act, session, iconFace, this::press);
+        widgets = new PhoneWidgets(act, session, iconFace);
         head.addView(widgets.top);
         main.addView(head);
 
@@ -201,10 +187,6 @@ class PhoneScreen implements TileGrid.Listener {
         home = grid(iconFace);
         home.setMover(new TileGrid.Mover() {
             @Override public void onMove(TileGrid.Tile t, int to) { move(HomeSlots.Area.HOME, home, t, to); }
-            // 어느 확장의 것인지 (규격 3.5)
-            @Override public void onLift(TileGrid.Tile t) {
-                if (t.guest && t.source instanceof ExtensionTile e) act.toast(PhoneHeadline.Toast.INFO, Texts.get(R.string.home_extension_from, e.from()));
-            }
             @Override public void onStay(TileGrid.Tile t) {
                 if (t.source instanceof Favourite f) favourites.edit(f);
                 else tileMenu(t);
@@ -212,14 +194,13 @@ class PhoneScreen implements TileGrid.Listener {
             }
         });
         favourites = new FavouriteDesk(this, session, iconFace);
-        keyPairs = new KeyPairDesk(this);
         home.setAdder(cell -> { favourites.add(cell); act.recapture(); });
-        home.setPictures(new ExtensionPictures(h, home::invalidate));
+        home.setPictures(new GuestPictures(h, home::invalidate));
         tileImages = new TileIconImages(TileIconFiles.dir(act), h, home::invalidate);
         home.setImages(tileImages);
-        // 지운 즐겨찾기의 그림과 옛 백업을 복원해 짝이 없어진 그림 (복원하면 앱이 다시 뜬다)
+        // 지운 즐겨찾기와 없앤 타일(마켓·확장, ADR-0069)의 그림, 옛 백업을 복원해 짝이 없어진 그림 (복원하면 앱이 다시 뜬다)
         android.content.Context app = act.getApplicationContext();
-        TileIconFiles.tidy(app, id -> Favourite.mine(id) && new PocketopSettings(app).favourites().find(id) == null);
+        TileIconFiles.tidy(app, id -> HomeSlots.gone(id) || Favourite.mine(id) && new PocketopSettings(app).favourites().find(id) == null);
         desktop = grid(iconFace);
         desktop.setMover((t, to) -> move(HomeSlots.Area.DESKTOP, desktop, t, to));
         mic = grid(iconFace);
@@ -232,8 +213,7 @@ class PhoneScreen implements TileGrid.Listener {
         SettingsView.Listener pressed = new SettingsView.Listener() {
             @Override public void press(SettingsPage.Row r) { pressSetting(r); }
             @Override public void step(SettingsPage.Row r, int dir) {
-                if (SettingsExtensions.mine(r)) extensionSetting(r, s -> settingPresses.step(s, dir));
-                else command(SettingsPage.SET, () -> SettingsPage.step(r.id(), dir, AndroidPhoneScreenSources.settingsPage(act)));
+                command(SettingsPage.SET, () -> SettingsPage.step(r.id(), dir, AndroidPhoneScreenSources.settingsPage(act)));
             }
         };
         settingsView = new SettingsView(act, iconFace, pressed);
@@ -241,10 +221,6 @@ class PhoneScreen implements TileGrid.Listener {
         licensePage = new LicensePage(act, emptyScroll(), emptyScroll(), () -> show(Page.LICENSE));
         reportPage = new ReportPage(act);
         pages.addView(reportPage.view, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
-        widgetPage = new WidgetPage(act, widgets);
-        pages.addView(widgetPage.view, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
-        marketPage = new MarketPage(act, iconFace, ((PocketopApp) act.getApplication()).market(), pressed, () -> new PocketopSettings(act).developer(), this::askExtensionFile);
-        pages.addView(marketPage.view, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         moonPage = new MoonlightPage(act, session, c -> command(c.command(), c::args, null, StreamMenu.quiet(c.command())));
         pages.addView(moonPage.view, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
 
@@ -286,9 +262,8 @@ class PhoneScreen implements TileGrid.Listener {
         SettingsView.press(act, cableLink, TileGrid.PRESSED, () -> { closePopup(); showCableHelp(); });
         card.addView(cableLink, SettingsView.gap(act));
         popup = overlay(card, this::closePopup);
-        presses = new ExtensionPresses(extensionPort());
         // 메인 스레드면 바로 (예전처럼 계기 그 자리에서 그린다), 아니면 메인 Handler 로
-        gather = new PhoneScreenGather(AndroidPhoneScreenSources.of(act, session, h, presses), tiles::page,
+        gather = new PhoneScreenGather(AndroidPhoneScreenSources.of(act, session, h), tiles::page,
                 r -> { if (Looper.myLooper() == Looper.getMainLooper()) r.run(); else h.post(r); });
         show(Page.HOME);
     }
@@ -303,36 +278,6 @@ class PhoneScreen implements TileGrid.Listener {
         HomeSlots.Area area = page.when(act.settings.sideColumn());
         act.settings.setTiles(area, PhoneScreenTiles.moved(area, act.settings.tiles(area), g.tiles, t.id, to));
         io.github.gjaku1031.pocketop.settings.SettingEffects.of(act).changed(area.key);   // 바뀜으로 다시 그린다
-    }
-
-    private ExtensionPresses.Port extensionPort() {
-        io.github.gjaku1031.pocketop.extension.Actions actions = ((PocketopApp) act.getApplication()).actions();
-        return new ExtensionPresses.Port() {
-            @Override public void background(ExtensionRun run, Runnable failed) { actions.press(run, () -> h.post(failed)); }
-            @Override public void terminal(ExtensionRun run, Runnable failed) {
-                // 명령을 짓는 데 게스트의 파일을 읽는다: 메인 스레드에서 하지 않는다
-                actions.terminal(run, t -> h.post(() -> {
-                    if (act.isDestroyed()) return;
-                    if (t == null && !session.commands.running().contains(run)) { failed.run(); return; }
-                    act.phoneTerminal.open(run, () -> act.newCommandTerminal(t.command()));
-                    if (t != null && t.held().getAsBoolean()) { session.commands.stop(run); failed.run(); }   // 여는 사이에 확장을 올리거나 지우기 시작했다
-                }));
-            }
-            @Override public void monitor(ExtensionRun run, String label) {
-                // 모니터가 없으면 띄울 곳이 없다: 프로그램을 기다리게 두지 않고 까닭을 보인다
-                String problem = gather.state().monitor.problem();
-                if (act.presentation == null && problem != null) showMonitorNotice(problem);
-                else session.apps().openProgram(run, label);
-            }
-            @Override public boolean desktopShown() { return act.presentation != null && session.apps().front() == MonitorApps.Front.DESKTOP; }
-            @Override public void tell(String text) {
-                act.toast(PhoneHeadline.Toast.WARN, text);
-                // 폰 터미널이 머리줄을 덮고 있으면 거기 쓴 글이 보이지 않는다
-                if (act.phoneTerminal.isOpen()) android.widget.Toast.makeText(act, text, android.widget.Toast.LENGTH_LONG).show();
-            }
-            @Override public void later(long ms, Runnable r) { h.postDelayed(r, ms); }
-            @Override public void changed() { gather.tilesChanged(); }
-        };
     }
 
     private TileGrid grid(Typeface iconFace) {
@@ -389,12 +334,9 @@ class PhoneScreen implements TileGrid.Listener {
         show(p);
     }
 
-    void show(Page p) { show(p, true); }
-
-    /** @param anew 새로 연다. 아니면 보던 것을 잇는다 ({@link #succeed}) */
-    private void show(Page p, boolean anew) {
+    /** 그 페이지로 간다 */
+    void show(Page p) {
         tiles.go(p);
-        widgets.wholeWidth(p == Page.MARKET);   // 목록과 상세가 나란히 선다 (#170)
         home.setVisibility(p == Page.HOME ? View.VISIBLE : View.GONE);
         desktop.setVisibility(p == Page.DESKTOP ? View.VISIBLE : View.GONE);
         mic.setVisibility(p == Page.MIC ? View.VISIBLE : View.GONE);
@@ -412,10 +354,6 @@ class PhoneScreen implements TileGrid.Listener {
         licensePage.doc.setVisibility(p == Page.LICENSE ? View.VISIBLE : View.GONE);
         reportPage.view.setVisibility(p == Page.REPORT ? View.VISIBLE : View.GONE);
         if (p == Page.REPORT) reportPage.shown();
-        widgetPage.view.setVisibility(p == Page.WIDGETS ? View.VISIBLE : View.GONE);
-        if (p == Page.WIDGETS) widgetPage.draw();
-        marketPage.view.setVisibility(p == Page.MARKET ? View.VISIBLE : View.GONE);
-        if (p == Page.MARKET && anew) marketPage.opened();
         back.setVisibility(p == Page.HOME ? View.GONE : View.VISIBLE);
         title.setText(PhoneScreenTiles.title(p));
         if (p == Page.LICENSE) {
@@ -531,8 +469,6 @@ class PhoneScreen implements TileGrid.Listener {
             case LICENSES: body = licensePage.describeList(); break;
             case LICENSE: body = licensePage.describeDoc(); break;
             case REPORT: body = reportPage.describe(); break;
-            case WIDGETS: body = widgetPage.describe(); break;
-            case MARKET: body = marketPage.describe(); break;
             default: body = "";
         }
         return title.getText() + " — " + body;
@@ -548,7 +484,7 @@ class PhoneScreen implements TileGrid.Listener {
 
     // ================= 디버그 명령 (#483) =================
     /** 폰 화면이 디버그 등록표에 붙이는 낱말: 떨어져 있으면 등록표가 '폰 화면 없음' 으로 답한다 */
-    private static final String[] DEBUG_WORDS = {"usage", "headline", "toast", "page", "monitor", "notice", "widget", "extension"};
+    private static final String[] DEBUG_WORDS = {"usage", "headline", "toast", "page", "monitor", "notice", "widget"};
     /** 디버그 진행 글의 열쇠 ({@code gui "toast progress …"}·{@code gui "toast end"}, #461) */
     private static final String DEBUG_PROGRESS = "debug";
 
@@ -570,13 +506,6 @@ class PhoneScreen implements TileGrid.Listener {
             return (text == null ? "진행 글 끝" : "진행 글") + " — 머리줄: " + headlineText();
         }));
         d.attach("page", DebugWords.page(p -> { show(p); return pageText(); }));   // 그린 타일·줄 (실기 비교, #482)
-        d.attach("extension", DebugWords.extension(new DebugWords.ExtensionPocketop() {
-            @Override public List<TileGrid.Tile> tiles() { return home.tiles.stream().filter(t -> t.source instanceof ExtensionTile).collect(java.util.stream.Collectors.toList()); }
-            @Override public void press(TileGrid.Tile t) { onTile(t); }
-            @Override public List<ExtensionSettings.Shown> settings() { return ((PocketopApp) act.getApplication()).extensionSettings().all(); }
-            @Override public void press(ExtensionSettings.Shown s) { settingPresses.press(s); act.recapture(); }
-            @Override public void change(ExtensionSettings.Shown s, Object to) { changeSetting(s.item(), now -> to); }
-        }));
         d.attach("notice", sub -> {
             io.github.gjaku1031.pocketop.notice.AndroidNotices n = io.github.gjaku1031.pocketop.notice.AndroidNotices.of(act);
             if (sub.equals("skip on") || sub.equals("skip off")) n.skip.set(sub.endsWith("on"));
@@ -632,15 +561,10 @@ class PhoneScreen implements TileGrid.Listener {
     }
 
     /** 타일 누름: 할 일은 {@link PhoneScreenTiles#press} 가 정하고, 여기서는 한다 */
-    @Override public void onTile(TileGrid.Tile t) { act(tiles.press(t), t.source instanceof ExtensionTile e ? e.press() : null); }
+    @Override public void onTile(TileGrid.Tile t) { act(tiles.press(t)); }
 
-    /** 확장의 위젯 누름 (#40) */
-    void press(ExtensionPress p) { act(PhoneScreenTiles.EXTENSION, p); }
-
-    /** @param p 확장의 것을 눌렀으면 그 할 일, 아니면 null */
-    private void act(PhoneScreenTiles.Action a, ExtensionPress p) {
+    private void act(PhoneScreenTiles.Action a) {
         switch (a.kind()) {
-            case EXTENSION: presses.press(p); break;
             case FAVOURITE: favourites.press(a.key()); break;
             case PHONE_TERMINAL: act.phoneTerminal.open(); break;
             case OPEN_APP: act.openApp(a.app()); show(a.page()); break;
@@ -706,8 +630,7 @@ class PhoneScreen implements TileGrid.Listener {
         noticeClear.setText(Texts.get(R.string.notice_clear));
         widgets.relabel();
         drawn.renewAudio();
-        drawn.renewMarket();   // 목록의 이름은 MarketDesk 가 새 언어로 다시 견준 뒤에 또 그린다
-        if (tiles.page() == Page.LICENSE || tiles.page() == Page.LICENSES || tiles.page() == Page.REPORT || tiles.page() == Page.WIDGETS) show(tiles.page());
+        if (tiles.page() == Page.LICENSE || tiles.page() == Page.LICENSES || tiles.page() == Page.REPORT) show(tiles.page());
     }
 
     private void pressSetting(SettingsPage.Row r) {
@@ -717,15 +640,8 @@ class PhoneScreen implements TileGrid.Listener {
             case OPTIONS: showPick(r); break;
             case LICENSES: show(Page.LICENSES); break;
             case REPORT: show(Page.REPORT); break;
-            case WIDGETS: show(Page.WIDGETS); break;
-            case UNBLOCK:
-                PocketopSettings.putExtension(act, r.id(), null);
-                io.github.gjaku1031.pocketop.settings.SettingEffects.of(act).changed(r.id());   // 바뀜으로 다시 그린다
-                break;
-            case UNMUTE:
-                io.github.gjaku1031.pocketop.extension.MutedTargets.Target t = SettingsPage.mutedTarget(r);
-                ((PocketopApp) act.getApplication()).muteTarget(t.ext(), t.target(), false);
-                break;
+            case WALLPAPER: wallpaperPick(r); break;
+            case SIDE: widgets.showSide(!r.on()); break;
             case GUIDE: act.showGuide(); break;
             case RATES: showRates(); break;
             case CABLE_HELP: showCableHelp(); break;
@@ -735,102 +651,23 @@ class PhoneScreen implements TileGrid.Listener {
             case RESTORE:
                 if (QuitLater.of(act).command() != null) nowOrLater(r, null, null); else if (free()) act.pickBackup(true);
                 break;
-            case EXTENSION: extensionSetting(r, settingPresses::press); break;
             case SKIP: io.github.gjaku1031.pocketop.notice.AndroidNotices.of(act).skip.set(!r.on()); break;
             default: break;
         }
         act.recapture();
     }
 
-    private final ExtensionSettingPresses settingPresses = new ExtensionSettingPresses(new ExtensionSettingPresses.Port() {
-        @Override public void change(ExtensionSetting s, UnaryOperator<Object> to) { changeSetting(s, to); }
-        @Override public void choose(ExtensionSetting s, String image) { changePicture(s.ext() + "/" + s.id(), all -> all.choose(s.ext(), s.id(), image)); }
-        @Override public void photo(ExtensionSetting s) { act.pickPhoto(s.ext(), s.id()); }
-        @Override public void pick(String title, List<ExtensionSettingPresses.Choice> choices) {
-            clearPick(title);
-            for (ExtensionSettingPresses.Choice o : choices) {
-                TextView t = SettingsView.text(act, (o.on() ? "● " : "○ ") + o.label(), 17, o.on() ? TileGrid.ON : TileGrid.TEXT, true);
-                t.setGravity(Gravity.CENTER_VERTICAL);
-                SettingsView.press(act, t, TileGrid.TILE, () -> { closePick(); o.then().run(); });
-                pickRows.addView(t, SettingsView.gap(act));
-            }
-            pickPopup.setVisibility(View.VISIBLE);
-        }
-        @Override public void type(ExtensionSetting s, String now, Consumer<String> done) {
-            moonPage.type(s.label(), s.sub(), "", Texts.get(R.string.page_ok), text -> s.accepts(text) ? text : null, done, e -> {
-                e.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
-                e.setFilters(new android.text.InputFilter[] {new android.text.InputFilter.LengthFilter(s.maxLength())});
-                e.setText(now);
-                e.setSelection(e.length());
-            });
-        }
-        @Override public void pairs(ExtensionSetting s, String now) { keyPairs.open(s, now); }
-        @Override public void run(ExtensionRun run, Runnable failed) { ((PocketopApp) act.getApplication()).actions().press(run, () -> h.post(failed)); }
-        @Override public void tell(String text) { act.toast(PhoneHeadline.Toast.WARN, text); }
-    });
-
-    /** 값은 누른 차례대로 쓴다 */
-    private static final java.util.concurrent.ExecutorService SETTING_WRITES = java.util.concurrent.Executors.newSingleThreadExecutor(r -> new Thread(r, "pocketop-extension-setting"));
-
-    void changeSetting(ExtensionSetting s, UnaryOperator<Object> to) {
-        SETTING_WRITES.execute(() -> {
-            try {
-                ((PocketopApp) act.getApplication()).extensionSettings().change(s.ext(), s.id(), to);   // 바뀜으로 다시 그린다
-            } catch (java.io.IOException e) {
-                android.util.Log.w("PocketopExtension", "확장의 설정값을 적지 못함: " + s.ext() + "/" + s.id(), e);
-                String why = io.github.gjaku1031.pocketop.failure.FailureText.text(e);
-                h.post(() -> act.toast(PhoneHeadline.Toast.WARN, why));
-            }
-        });
+    /** 배경 사진의 고르기 창: 갤러리에서 고르기, 골랐으면 없애기 */
+    private void wallpaperPick(SettingsPage.Row r) {
+        java.util.Map<String, Runnable> what = new java.util.LinkedHashMap<>();
+        what.put(Texts.get(R.string.setting_picture_pick), act::pickPhoto);
+        if (!act.look().wallpaper().isEmpty()) what.put(Texts.get(R.string.setting_picture_none), () -> PhoneWallpaper.clear(act));
+        ask(r.label(), null, what);
     }
 
-    private interface PictureChange { boolean in(ExtensionSettings all) throws java.io.IOException; }
-
-    private void changePicture(String name, PictureChange change) {
-        SETTING_WRITES.execute(() -> {
-            String why;
-            try {
-                if (change.in(((PocketopApp) act.getApplication()).extensionSettings())) return;
-                why = Texts.get(R.string.setting_picture_again);
-            } catch (java.io.IOException e) {
-                why = io.github.gjaku1031.pocketop.failure.FailureText.of("PocketopExtension", Texts.get(R.string.setting_picture_failed), e);
-            }
-            String text = why;
-            android.util.Log.w("PocketopExtension", "그림을 바꾸지 못함: " + name);
-            h.post(() -> act.toast(PhoneHeadline.Toast.WARN, text));
-        });
-    }
-
-    /** 앱이나 확장의 설정에 쓸 그림을 갤러리에서 골랐다 */
-    void pickedPhoto(String ext, String id, android.net.Uri photo) { changePicture(ext + "/" + id, all -> all.photo(ext, id, photo.toString())); }
-
-    private void extensionSetting(SettingsPage.Row r, Consumer<ExtensionSettings.Shown> then) {
-        ExtensionSettings.Shown s = SettingsExtensions.find(r, ((PocketopApp) act.getApplication()).extensionSettings().all());
-        if (s != null) then.accept(s);
-        act.recapture();
-    }
-
-    /** 마켓의 '파일에서 깔기' (이 저장소 #171). 화면이 그려진 뒤에 개발자 옵션이 꺼졌을 수 있어 누를 때와 고른 뒤에 다시 본다 */
-    private void askExtensionFile() {
-        if (!new PocketopSettings(act).developer()) marketPage.opened();   // 단추를 거둔다
-        else if (((PocketopApp) act.getApplication()).market().state().busy()) act.toast(PhoneHeadline.Toast.WARN, Texts.get(R.string.market_busy));
-        else act.pickExtension();
-    }
-
-    /** 파일 창에서 확장 꾸러미를 골랐다 */
-    void pickedExtension(android.net.Uri file) {
-        if (!new PocketopSettings(act).developer()) return;
-        android.content.ContentResolver from = act.getApplicationContext().getContentResolver();
-        show(Page.MARKET);
-        if (!marketPage.install(() -> {
-            try {
-                java.io.InputStream in = from.openInputStream(file);
-                if (in == null) throw new java.io.FileNotFoundException("파일을 내주지 않음");
-                return in;
-            } catch (RuntimeException e) {   // 파일을 내주는 앱이 던진 것이 그대로 넘어온다
-                throw new java.io.IOException(e);
-            }
-        })) act.toast(PhoneHeadline.Toast.WARN, Texts.get(R.string.market_busy));
+    /** 배경 사진을 갤러리에서 골랐다 */
+    void pickedPhoto(android.net.Uri photo) {
+        PhoneWallpaper.pick(act, photo, why -> { if (!act.isDestroyed()) act.toast(PhoneHeadline.Toast.WARN, why); });
     }
 
     /** 설정 화면의 누름을 명령 코어로. 값이 바뀐 것은 줄에 보이니 답은 알릴 것이 있을 때만 머리줄에 */
@@ -1078,8 +915,7 @@ class PhoneScreen implements TileGrid.Listener {
         // 같은 문제를 새로 생긴 것처럼 다시 띄우지 않는다. 떠 있던 창은 그대로 떠 있다
         popupRule = old.popupRule;
         if (popupRule.shown() != null) apply(MonitorStatusPopup.Act.SHOW);
-        marketPage.succeed(old.marketPage);   // 폰 화면의 모습이 바뀌면 이 페이지에서 새로 세워진다
-        show(old.tiles.page(), false);
+        show(old.tiles.page());
         if (old.cablePopup.getVisibility() == View.VISIBLE) showCableHelp();   // show 가 닫은 뒤에
         if (shown) start();
     }
@@ -1089,7 +925,6 @@ class PhoneScreen implements TileGrid.Listener {
         started = true;
         widgets.start();
         gather.start(this::redraw);
-        ((PocketopApp) act.getApplication()).market().glance();
         if (tiles.page() == Page.MOONLIGHT) moonPage.shown();
     }
 

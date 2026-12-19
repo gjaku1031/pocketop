@@ -35,15 +35,6 @@ class BackupRunnerTest {
         first.close();
     }
 
-    @Test void 확장을_까는_동안은_잡지_못한다() throws IOException {
-        port.extensionBusy = true;
-        assertTrue(assertThrows(ShownFailure.class, () -> backups.tryStart(BackupRunner.Kind.IMPORT)).getMessage().startsWith("확장 설치 중"));
-        assertFalse(backups.busy());
-        assertNull(work.now(), "거절한 일이 자리를 쥐고 있지 않는다");
-        port.extensionBusy = false;
-        backups.tryStart(BackupRunner.Kind.IMPORT).close();
-    }
-
     @Test void 잡은_동안만_바쁘다() throws IOException {
         // 종료 타일 (#496): 백업이 도는 동안(비밀번호를 기다리는 때 포함) Pocketop 을 끄지 않는다
         assertFalse(backups.busy());
@@ -75,14 +66,12 @@ class BackupRunnerTest {
                 "진행 백업: 준비 중…",
                 "로그 export 준비 중…",
                 "awake export",
-                "programs down",
                 "settle",
                 "export pw-12345",
                 "진행 백업: 담는 중",
                 "로그 export 담는 중",
                 "asleep export",
                 "진행 끝",
-                "programs up",
                 "release 백업 내보내는 중",
                 "안내 백업 저장됨: 다운로드/Pocketop/b.pocketopbak"), did);
         assertEquals(List.of("준비 중…", "담는 중"), told, "부른 쪽(MCP Task)에도 진행 줄");
@@ -98,12 +87,10 @@ class BackupRunnerTest {
                 "진행 백업: 준비 중…",
                 "로그 export 준비 중…",
                 "awake export",
-                "programs down",
                 "settle",
                 "export pw-12345",
                 "asleep export",
                 "진행 끝",
-                "programs up",
                 "release 백업 내보내는 중",
                 "로그 export 실패: 백업을 내보낼 수 없습니다: 폰 저장 공간이 모자라요",
                 "경고 백업: 백업을 내보낼 수 없습니다: 폰 저장 공간이 모자라요"), did);
@@ -188,17 +175,16 @@ class BackupRunnerTest {
                 "진행 백업: 준비 중…",
                 "로그 import 준비 중…",
                 "awake import",
-                "programs down",
                 "settle",
                 "restore /sdcard/b.pocketopbak pw-12345",
                 "진행 백업: 푸는 중",
                 "로그 import 푸는 중",
                 "asleep import",
-                "진행 끝"), did, "성공 알림은 다시 뜬 Pocketop 이 (Jobs.load). 데스크탑과 확장의 프로그램은 내린 채다 (F-62)");
+                "진행 끝"), did, "성공 알림은 다시 뜬 Pocketop 이 (Jobs.load). 데스크탑은 내린 채다 (F-62)");
         assertEquals(List.of("준비 중…", "푸는 중"), told);
     }
 
-    @Test void 가져온_뒤_앱을_다시_띄우지_못하면_확장의_프로그램도_한_번만_다시_띄운다() throws Exception {
+    @Test void 가져온_뒤_앱을_다시_띄우지_못하면_데스크탑을_다시_띄운다() throws Exception {
         try (BackupRunner.Run run = backups.tryStart(BackupRunner.Kind.IMPORT)) {
             run.find("/sdcard/b.pocketopbak");
             run.restore("pw-12345".toCharArray(), t -> { });
@@ -206,7 +192,6 @@ class BackupRunnerTest {
             run.showDesktop();
             run.showDesktop();
         }
-        assertEquals(1, did.stream().filter("programs up"::equals).count(), did.toString());
         assertTrue(did.contains("release 백업 가져오는 중"), did.toString());
     }
 

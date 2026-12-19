@@ -6,11 +6,8 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import io.github.gjaku1031.pocketop.extension.ExtensionSetting;
-import io.github.gjaku1031.pocketop.extension.ExtensionSettings.Shown;
 import io.github.gjaku1031.pocketop.gui.GuiClient;
 import io.github.gjaku1031.pocketop.gui.GuiCommands;
-import io.github.gjaku1031.pocketop.ui.TileGrid;
 
 import org.junit.jupiter.api.Test;
 
@@ -96,7 +93,6 @@ class DebugCommandsTest {
         debug.attach("monitor", DebugWords.monitor(() -> { did.add("monitor"); return "앞: 데스크탑"; },
                 t -> { did.add("notice " + t); return "가짜 창"; }, () -> { did.add("rates"); return "가짜 목록"; },
                 () -> { did.add("help"); return "가짜 안내"; }));
-        debug.attach("desktop-bar", c -> { did.add("desktop-bar " + c); return "데스크탑 막대"; });
         debug.attach("clip", c -> { did.add("clip " + c); return "표시"; });
         debug.attach("camera", DebugWords.camera(n -> { did.add("camera use" + n); return "카메라: 1"; }, () -> { did.add("camera status"); return "카메라: 꺼짐"; }));
     }
@@ -280,9 +276,9 @@ class DebugCommandsTest {
         assertTrue(line.contains("pace"));
         // tools/debug 와 docs/DEBUGGING.md 가 읽는 목록: 낱말과 순서를 글자 그대로 (#483 등록표 전후 같음)
         assertEquals("gui hello → 모르는 명령: hello (app·quit·pocketopquit·wireless·pace·export·restoretest·guest·guide·move·click·rclick·key·combo"
-                + "·mouse·usage·headline·toast·mic·page·capture·monitor·desktop-bar·clip·camera·notice·keyboard·files·shellinput·widget·extension·crash)", line);
+                + "·mouse·usage·headline·toast·mic·page·capture·monitor·clip·camera·notice·keyboard·files·shellinput·widget·crash)", line);
         assertEquals("gui  → 모르는 명령:  (app·quit·pocketopquit·wireless·pace·export·restoretest·guest·guide·move·click·rclick·key·combo"
-                + "·mouse·usage·headline·toast·mic·page·capture·monitor·desktop-bar·clip·camera·notice·keyboard·files·shellinput·widget·extension·crash)", debug.run("gui", " "));
+                + "·mouse·usage·headline·toast·mic·page·capture·monitor·clip·camera·notice·keyboard·files·shellinput·widget·crash)", debug.run("gui", " "));
         assertEquals("mouse click → 모르는 명령: click (move X Y)", debug.run("mouse", "click 1 2"));
     }
 
@@ -678,40 +674,6 @@ class DebugCommandsTest {
         assertEquals("gui camera → 카메라: 1", debug.run("gui", "camera use 1"));
         assertEquals("gui camera → 쓰는 법: camera [status] | camera use <번호|off>", debug.run("gui", "camera frame"));
         assertEquals(List.of("camera status", "camera status", "camera use 1"), did);
-    }
-
-    @Test
-    void extension_은_확장의_타일과_설정_줄을_보이고_누른다() {
-        TileGrid.Tile mark = new TileGrid.Tile("a.b/mark", "", "적기"), rests = new TileGrid.Tile("a.b/rests", "", "쉬는 것");
-        rests.dim = true;
-        rests.sub = "데스크톱 필요";
-        List<Shown> settings = List.of(setting("keep", ExtensionSetting.Type.NUMBER, 5L), setting("prefix", ExtensionSetting.Type.TEXT, "비밀스런 글"), setting("clear", ExtensionSetting.Type.ACTION, null),
-                setting("picture", ExtensionSetting.Type.IMAGE, ""));
-        debug.attach("extension", DebugWords.extension(new DebugWords.ExtensionPocketop() {
-            @Override public List<TileGrid.Tile> tiles() { return List.of(mark, rests); }
-            @Override public void press(TileGrid.Tile t) { did.add("tile " + t.id); }
-            @Override public List<Shown> settings() { return settings; }
-            @Override public void press(Shown s) { did.add("setting " + s.key()); }
-            @Override public void change(Shown s, Object to) { did.add("change " + s.key() + " " + to + " " + to.getClass().getSimpleName()); }
-        }));
-        assertEquals("gui extension → 타일 a.b/mark '적기' | a.b/rests '쉬는 것' 쉼(데스크톱 필요) — 설정 a.b/keep NUMBER 5 | a.b/prefix TEXT (6자) | a.b/clear ACTION | a.b/picture IMAGE ",
-                debug.run("gui", "extension"), "친 글은 로그에 남기지 않는다");
-        assertEquals("gui extension → 누름: a.b/mark", debug.run("gui", "extension tile a.b/mark"));
-        assertEquals("gui extension → 누름: a.b/clear", debug.run("gui", "extension setting a.b/clear"));
-        assertEquals("gui extension → 누름: a.b/picture", debug.run("gui", "extension setting a.b/picture"), "고르기 창");
-        assertEquals("gui extension → 바꿈: a.b/keep", debug.run("gui", "extension setting a.b/keep 15"));
-        assertEquals("gui extension → 바꿈: a.b/prefix", debug.run("gui", "extension setting a.b/prefix 두 낱말"));
-        assertEquals(List.of("tile a.b/mark", "setting a.b/clear", "setting a.b/picture", "change a.b/keep 15 Long", "change a.b/prefix 두 낱말 String"), did);
-        did.clear();
-        assertEquals("gui extension → 누르지 않음: a.b/rests 은 쉰다 (데스크톱 필요)", debug.run("gui", "extension tile a.b/rests"));
-        for (String bad : List.of("tile a.b/none", "setting a.b/none", "setting a.b/keep 99", "setting a.b/keep", "setting a.b/clear 1", "setting a.b/picture /etc/passwd"))
-            assertTrue(debug.run("gui", "extension " + bad).startsWith("gui extension → 모르는 값: "), bad);
-        for (String bad : List.of("tile", "tile a b", "setting", "hello")) assertEquals("gui extension → 쓰는 법: " + DebugWords.EXTENSION_USAGE, debug.run("gui", "extension " + bad), bad);
-        assertEquals(List.of(), did);
-    }
-
-    private static Shown setting(String id, ExtensionSetting.Type type, Object value) {
-        return new Shown(new ExtensionSetting("a.b", "예제", id, type, id, null, null, List.of(), value, 5, 20, 5, 20, true, false, false), value, false);
     }
 
     @Test

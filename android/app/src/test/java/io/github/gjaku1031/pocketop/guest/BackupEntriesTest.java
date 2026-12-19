@@ -37,12 +37,11 @@ class BackupEntriesTest {
     void 앱_파일은_정해진_것만_담는다_우분투_복사본_내려받기_진단_파일은_빼고() {
         assertTrue(BackupEntries.appFile("moonlight/client.crt"), "문라이트 페어링 키");
         assertTrue(BackupEntries.appFile("font.ttf"), "사용자 터미널 글꼴");
-        assertTrue(BackupEntries.appFile("extensions/extensions.json"), "확장의 장부");
-        assertTrue(BackupEntries.appFile("extensions/bundles/0a/install.sh"), "깔 때 쓴 묶음");
-        assertTrue(BackupEntries.appFile("background/.config/pocketop/ext/_app/images/picture/photo-1.jpg"), "설정에서 고른 배경 사진");
+        assertTrue(BackupEntries.appFile("wallpaper/photo-1.jpg"), "폰 화면의 배경 사진");
         for (String skip : new String[] {"linuxfs/etc/x", "linuxfs.old/x", "linuxfs.backup-1130/usr/x", "linuxfs.test.1796023984/x",
                 "guest-dl/ubuntu-base.tar.gz", "guest-install.log", "mouse-lag.tsv", "모르는것/x", "import/linuxfs/x", "live/shm/a", ".wayland-rt/pocketop-ime.sock",
-                "gui/app.log", "extensions/restored", "graphics_driver/turnip25.1.0/libvulkan.so", "moonlight/frames.csv",
+                "gui/app.log", "extensions/extensions.json", "extensions/bundles/0a/install.sh",
+                "background/.config/pocketop/ext/_app/images/picture/photo-1.jpg", "extensions/restored", "graphics_driver/turnip25.1.0/libvulkan.so", "moonlight/frames.csv",
                 "moonlight/log", "moonlight/log/", "moonlight/log/2026-12-12.log", "moonlight/log/bad/20261212-183012-net.csv"}) {
             assertFalse(BackupEntries.appFile(skip), skip);
             assertNull(BackupEntries.of("files/" + skip), "가져올 때도 같은 규칙: " + skip);

@@ -3,11 +3,9 @@ package io.github.gjaku1031.pocketop.guest;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import io.github.gjaku1031.pocketop.failure.ShownFailure;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -179,36 +177,5 @@ class GuestTarTest {
         java.io.IOException e = org.junit.jupiter.api.Assertions.assertThrows(java.io.IOException.class, () -> Backup.unpack(
                 new ByteArrayInputStream(archive), stage, GuestTar.extractor(stage, dir.resolve("x.log").toFile(), LOCAL), t -> { }));
         assertTrue(e.getMessage().contains("알 수 없는 항목 종류"), e.getMessage());
-    }
-
-    // ================= 폴더 하나 (만든 확장, ADR-0064) =================
-    private static byte[] read(String path, GuestTar.Command cmd) throws Exception {
-        try (InputStream in = GuestTar.folder(path, cmd)) { return in.readAllBytes(); }
-    }
-
-    @Test
-    void 폴더_하나를_묶고_없거나_바뀌면_던진다() throws Exception {
-        Path folder = Files.createDirectories(dir.resolve("한글 폴더/bin")).getParent();
-        Files.writeString(folder.resolve("bin/a"), "x");
-        File out = Files.createDirectory(dir.resolve("out")).toFile(), tar = dir.resolve("f.tar").toFile();
-        Files.write(tar.toPath(), read(folder.toString(), LOCAL));
-        sh(out, "tar xf \"$1\"", tar.getPath());
-        assertEquals("x", Files.readString(out.toPath().resolve("bin/a")));
-
-        ShownFailure none = assertThrows(ShownFailure.class, () -> read(dir.resolve("none").toString(), LOCAL));
-        assertTrue(none.getMessage().contains("none"), none.getMessage());
-        // GNU tar 는 묶는 사이에 파일이 바뀌면 글을 남기고 1 로 끝난다: 반쯤 쓴 확장을 깔지 않는다
-        assertThrows(ShownFailure.class, () -> read(folder.toString(), args -> new ProcessBuilder("sh", "-c", "printf abc; exit 1")));
-        assertThrows(ShownFailure.class, () -> read(folder.toString(), args -> new ProcessBuilder("sh", "-c", "printf abc; kill -9 $$")));
-    }
-
-    @Test
-    void 폴더를_읽다_닫으면_묶던_것이_멈춘다() throws Exception {
-        File pid = dir.resolve("pid").toFile();
-        InputStream in = GuestTar.folder("/", args -> new ProcessBuilder("sh", "-c", "echo $$ > '" + pid + "'; exec cat /dev/zero"));
-        assertEquals(0, in.read());
-        in.close();
-        long id = Long.parseLong(Files.readString(pid.toPath()).trim());
-        assertTimeoutPreemptively(Duration.ofSeconds(10), () -> { while (Files.exists(Path.of("/proc/" + id))) Thread.sleep(5); });
     }
 }

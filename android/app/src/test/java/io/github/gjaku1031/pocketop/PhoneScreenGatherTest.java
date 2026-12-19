@@ -52,11 +52,9 @@ class PhoneScreenGatherTest {
     private final Fake<Boolean> cable = new Fake<>(false);
     private final Fake<Boolean> wireless = new Fake<>(true);
     private final Fake<NoticeBoard> notices = new Fake<>(NoticeBoard.NONE);
-    private final Fake<PhoneScreenGather.Extensions> extensions = new Fake<>(new PhoneScreenGather.Extensions(List.of(), java.util.Set.of(), List.of()));
     private final Fake<PhoneScreenGather.Mine> mine = new Fake<>(PhoneScreenGather.Mine.NONE);
     private final Fake<SettingsPage.Values> settingsPage = new Fake<>(SettingsPage.Values.NONE);
-    private final Fake<io.github.gjaku1031.pocketop.extension.MarketDesk.State> market = new Fake<>(io.github.gjaku1031.pocketop.extension.MarketDesk.State.NONE);
-    private final List<Fake<?>> all = List.of(mcp, guest, pacer, capture, moonlight, media, toasts, app, desktopFailed, settings, audio, mics, cams, display, hz, cable, wireless, notices, extensions, mine, settingsPage, market);
+    private final List<Fake<?>> all = List.of(mcp, guest, pacer, capture, moonlight, media, toasts, app, desktopFailed, settings, audio, mics, cams, display, hz, cable, wireless, notices, mine, settingsPage);
 
     private PhoneScreenTiles.Page page = PhoneScreenTiles.Page.HOME;
     /** 메인 스레드로 넘긴 일 (시험이 돌린다) */
@@ -65,7 +63,7 @@ class PhoneScreenGatherTest {
 
     private PhoneScreenGather gather() {
         PhoneScreenGather.Sources s = new PhoneScreenGather.Sources(mcp, guest, pacer, capture, moonlight, media, toasts, app, desktopFailed, settings,
-                audio, mics, cams, display, hz, cable, wireless, notices, extensions, mine, settingsPage, market);
+                audio, mics, cams, display, hz, cable, wireless, notices, mine, settingsPage);
         return new PhoneScreenGather(s, () -> page, posted::add);
     }
 

@@ -76,7 +76,6 @@ public class PocketopActivity extends Activity implements Session.Ui, MouseContr
         }
         @Override public void quit() { gui.quit(); }
         @Override public void restart() { gui.restartDesktop(); }
-        @Override public void front(String run) { gui.front(run); }
         @Override public void desktopWanted(boolean on) { gui.desktopWanted(on); }
         @Override public io.github.gjaku1031.pocketop.gui.GuiClient client() { return gui; }
         @Override public void readNotice(MonitorNotice.State st) {
@@ -96,10 +95,7 @@ public class PocketopActivity extends Activity implements Session.Ui, MouseContr
     private final MonitorApps.Screen appScreen = new MonitorApps.Screen() {
         @Override public void beforeSwitch() { mouse.stopCircle("모니터 앱 바꿈"); }
         @Override public void applyFront() { if (presentation != null) presentation.applyApp(); }
-        @Override public void afterSwitch() {
-            DesktopBarFeed.of(session).frontChanged();
-            cursor.update();
-        }
+        @Override public void afterSwitch() { cursor.update(); }
     };
     /**
      * 입력 잡기 module (#352): 키보드·마우스 잡기, 키 갈래, 키 잡기(⌘ 조합을 Pocketop 창으로), Pocketop 커서 보임 규칙.
@@ -248,7 +244,6 @@ public class PocketopActivity extends Activity implements Session.Ui, MouseContr
     protected void onCreate(Bundle b) {
         super.onCreate(b);
         if (b != null) {
-            photoFor = b.getStringArray(PHOTO_FOR);
             tileIconFor = b.getString(TILE_ICON_FOR);
         }
         // 종료 타일로 꺼 둔 Pocketop (#496): 화면이 열리면(앱 아이콘·최근 앱·어느 길로든) 다시 켠다. 아래 PocketopService 가 감시 작업을 다시 예약한다
@@ -280,9 +275,6 @@ public class PocketopActivity extends Activity implements Session.Ui, MouseContr
         // 살아 있는 세션이 있으면 다시 붙고, 없으면 만든다. 순서는 Session.attach 가 정한다
         session.attach(this);
         session.apps().attach(appScreen, desktopApp);
-        gui.onFrontShown = run -> session.apps().programShown(run);
-        session.apps().onProgramFailed(programFailed);
-        session.commands.listen(commandEnded, this::copy);
         PocketopMcp.get(this).attach(this);   // MCP 의 백업·상태가 이 화면을 본다 (#302)
         io.github.gjaku1031.pocketop.settings.SettingEffects.of(this).attach(settingScreen);   // 바뀐 설정을 이 화면에 바로 (#459)
         session.moonlight().setListener(streamListener);
@@ -393,7 +385,6 @@ public class PocketopActivity extends Activity implements Session.Ui, MouseContr
         shellInput.detach(shellReceiver);   // 새 Activity 가 먼저 붙었으면 그대로 둔다
         // 세션은 끝내지 않는다: 떨어진다고만 알린다. 문라이트 스트림도 그대로 이어진다 (Surface 는 위에서 이미 돌려줬다)
         session.apps().detach(appScreen);
-        session.commands.unlisten(commandEnded);
         session.detach(this);
         PocketopMcp.get(this).detach(this);
         io.github.gjaku1031.pocketop.settings.SettingEffects.of(this).detach(settingScreen);
@@ -460,13 +451,6 @@ public class PocketopActivity extends Activity implements Session.Ui, MouseContr
     /** 모니터 앱을 바꾼다 (폰 타일·문라이트 페이지·디버그 gui "app …"). 바꾸는 일은 모니터 앱 module ({@link MonitorApps#open}) */
     void openApp(MonitorApp app) { session.apps().open(app); }
 
-    /** 확장의 프로그램이 폰 터미널에서 끝났다 (#40): 보고 있었으면 닫고, 뜨지 못한 것은 폰 화면이 보인다 */
-    private final CommandTerminals.Ended commandEnded = (run, failed) -> {
-        phoneTerminal.ended(run);
-        if (failed) pocketop.presses.failed(run);
-    };
-    private final java.util.function.Consumer<io.github.gjaku1031.pocketop.extension.ExtensionRun> programFailed = run -> pocketop.presses.failed(run);
-
     /**
      * 모니터 상태 글이 바뀌었을 수 있다 (모니터를 띄울 때마다, #464): 폰 화면 상태 모으기에 알린다. 모니터 상태 창·설정의 모니터 묶음의
      * '상태' 줄이 그 값으로 그린다. problem = 지금 상태 글, 모니터에 띄웠으면 null
@@ -513,7 +497,6 @@ public class PocketopActivity extends Activity implements Session.Ui, MouseContr
     /** 살아 있는 폰 터미널(로컬 터미널)에 설정을 바로 (#229) */
     private void applyToLocal(java.util.function.Consumer<TerminalBackend> f) {
         if (session.local() != null) f.accept(session.local());
-        session.commands.each(f);
     }
 
     // ================= 설정 / 엔진 =================
@@ -522,14 +505,6 @@ public class PocketopActivity extends Activity implements Session.Ui, MouseContr
         GhosttyBackend b = new GhosttyBackend(this, settings.phoneTextSize());
         configure(b);
         Log.i(TAG, "로컬 터미널 새로 만듦 (ghostty)");
-        return b;
-    }
-
-    /** 확장의 프로그램을 돌릴 터미널 (#40). 아직 띄우지 않는다 */
-    TerminalBackend newCommandTerminal(ProcessBuilder program) {
-        GhosttyBackend b = new GhosttyBackend(this, settings.phoneTextSize());
-        configure(b);
-        b.setProgram(program);
         return b;
     }
 
@@ -731,16 +706,13 @@ public class PocketopActivity extends Activity implements Session.Ui, MouseContr
     boolean desktopOpen() { return session.apps().hold() == null && gui.desktopUp(); }
 
     /** 모니터에서 연 프로그램이 있을 수 있다 (결정 71): 앱이나 우분투를 통째로 내리면 닫힌다. 데스크탑 안의 창 하나하나는 앱이 모른다. 메인 스레드 */
-    boolean monitorOpen() { return desktopOpen() || session.apps().programsOpen(); }
+    boolean monitorOpen() { return desktopOpen(); }
 
     /** 홈 타일의 아이콘 이미지 (사용자 12-15). 69 앞에 둔다: {@link #PICK_FILE} 뒤는 명령마다 쓴다 */
     private static final int PICK_TILE_ICON = 68;
-    private static final int PICK_EXTENSION = 69, GUIDE = 70, PICK_BACKUP = 71, PICK_RESTORE = 72, PICK_PHOTO = 73, /** 여기부터 명령마다 하나 */ PICK_FILE = 74;
-    private static final String PHOTO_FOR = "photoFor";
-    /** 갤러리에서 고르는 그림이 들어갈 {확장, 설정 항목}. 갤러리가 떠 있는 동안 앱이 죽어도 남는다 ({@link #onSaveInstanceState}) */
-    private String[] photoFor;
+    private static final int GUIDE = 70, PICK_BACKUP = 71, PICK_RESTORE = 72, PICK_PHOTO = 73, /** 여기부터 명령마다 하나 */ PICK_FILE = 74;
     private static final String TILE_ICON_FOR = "tileIconFor";
-    /** 갤러리에서 고르는 그림이 아이콘이 될 홈 타일의 id. 남는 것은 {@link #photoFor} 와 같다 */
+    /** 갤러리에서 고르는 그림이 아이콘이 될 홈 타일의 id. 갤러리가 떠 있는 동안 앱이 죽어도 남는다 ({@link #onSaveInstanceState}) */
     private String tileIconFor;
 
     /** 명령에 줄 파일을 고른다 ({@link SettingsPage#FILE_COMMANDS}, #31). 종류로 거르지 않는다: 시스템이 ttf·otf 나 테마 파일의 종류를 모르는 폰이 있다 */
@@ -749,20 +721,12 @@ public class PocketopActivity extends Activity implements Session.Ui, MouseContr
         openPicker(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), PICK_FILE + SettingsPage.FILE_COMMANDS.indexOf(command));
     }
 
-    /** 깔 확장의 꾸러미를 고른다 (이 저장소 #171). 폰에 있는 파일만: 내려받으며 주는 저장소는 끝없이 기다리게 할 수 있고, 그동안 다른 확장 일이 막힌다 */
-    void pickExtension() {
-        openPicker(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*").putExtra(Intent.EXTRA_LOCAL_ONLY, true), PICK_EXTENSION);
-    }
-
     /**
-     * 앱의 배경 사진이나 확장의 설정에 쓸 그림을 폰의 갤러리에서 고른다 (#40): 안드로이드의 사진 선택기로, 없는 폰이면 파일 창으로 (#158). 파일 창은 앞서 쓴
+     * 폰 화면의 배경 사진을 폰의 갤러리에서 고른다: 안드로이드의 사진 선택기로, 없는 폰이면 파일 창으로 (#158). 파일 창은 앞서 쓴
      * 폴더로 열려서 사진이 하나도 없을 수 있다. 둘 다 권한이 필요 없다. 고른 주소는 곧 못 쓰게 되어도 된다: 받자마자 사본을 만든다
-     * ({@code extension.ExtensionSettings#photo})
+     * ({@link PhoneWallpaper#pick})
      */
-    void pickPhoto(String ext, String id) {
-        photoFor = new String[] {ext, id};
-        pickImage(PICK_PHOTO);
-    }
+    void pickPhoto() { pickImage(PICK_PHOTO); }
 
     /** 홈 타일의 아이콘 이미지를 갤러리에서 고른다 (사용자 12-15). 고르는 길은 {@link #pickPhoto} 와 같다. GIF·움직이는 WebP 도 고를 수 있다 */
     void pickTileIcon(String tile) {
@@ -783,7 +747,6 @@ public class PocketopActivity extends Activity implements Session.Ui, MouseContr
 
     @Override protected void onSaveInstanceState(Bundle b) {
         super.onSaveInstanceState(b);
-        b.putStringArray(PHOTO_FOR, photoFor);
         b.putString(TILE_ICON_FOR, tileIconFor);
     }
 
@@ -821,13 +784,8 @@ public class PocketopActivity extends Activity implements Session.Ui, MouseContr
             if (result == RESULT_OK && u != null) pocketop.pickedFor(SettingsPage.FILE_COMMANDS.get(request - PICK_FILE), u);
             return;
         }
-        if (request == PICK_EXTENSION) {
-            if (result == RESULT_OK && u != null) pocketop.pickedExtension(u);
-            return;
-        }
         if (request == PICK_PHOTO) {
-            if (result == RESULT_OK && u != null && photoFor != null) pocketop.pickedPhoto(photoFor[0], photoFor[1], u);
-            photoFor = null;
+            if (result == RESULT_OK && u != null) pocketop.pickedPhoto(u);
             return;
         }
         if (request == PICK_TILE_ICON) {
@@ -883,7 +841,6 @@ public class PocketopActivity extends Activity implements Session.Ui, MouseContr
         super.onStart();
         if (pocketop != null) pocketop.start();
         notices.system.visible(true);
-        ((PocketopApp) getApplication()).sideAlerts().shown(true);   // 떠 있는 동안 에이전트의 알림은 오른쪽 칸에만 (#195)
         modal.start();
     }
 
@@ -892,7 +849,6 @@ public class PocketopActivity extends Activity implements Session.Ui, MouseContr
         if (pocketop != null) pocketop.stop();
         modal.stop();
         notices.system.visible(false);
-        ((PocketopApp) getApplication()).sideAlerts().shown(false);
         super.onStop();
     }
 

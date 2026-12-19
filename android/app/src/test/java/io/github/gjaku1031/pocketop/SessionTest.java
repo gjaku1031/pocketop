@@ -54,8 +54,6 @@ class SessionTest {
         int moonlightsMade;
         @Override public MoonlightStream newMoonlight() { moonlightsMade++; return new MoonlightStream(stream, stream, stream.refresh.rate); }
         @Override public void later(long ms, Runnable r) { delays.add(ms); timers.add(r); }
-        @Override public void startProgram(io.github.gjaku1031.pocketop.extension.ExtensionRun run, java.util.function.IntConsumer ended) { }
-        @Override public void stopProgram(io.github.gjaku1031.pocketop.extension.ExtensionRun run) { }
 
         void runTimers() { List<Runnable> now = new ArrayList<>(timers); timers.clear(); for (Runnable r : now) r.run(); }
     }

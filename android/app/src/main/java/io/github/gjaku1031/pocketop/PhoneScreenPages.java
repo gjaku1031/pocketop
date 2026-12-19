@@ -1,7 +1,5 @@
 package io.github.gjaku1031.pocketop;
 
-import io.github.gjaku1031.pocketop.extension.ExtensionSettings;
-import io.github.gjaku1031.pocketop.extension.MarketDesk;
 import io.github.gjaku1031.pocketop.ui.TileGrid;
 
 import java.util.List;
@@ -28,8 +26,6 @@ final class PhoneScreenPages {
         void audio(List<PhoneScreenState.AudioRow> rows);
         /** 지난 알림 페이지를 이 줄들로 새로 만든다 (#16) */
         void notices(List<NoticeBoard.Row> rows);
-        /** 마켓 페이지를 이것으로 그린다 (#38). settings 는 깔린 확장의 설정 항목 (#40) */
-        void market(MarketDesk.State s, List<ExtensionSettings.Shown> settings);
         /** 설정 페이지를 이 값으로 그린다 (#15) */
         void settings(SettingsPage.Values v);
     }
@@ -39,9 +35,6 @@ final class PhoneScreenPages {
     private List<PhoneScreenState.AudioRow> audioShown;
     /** 지난 알림 페이지를 마지막으로 만든 줄들 */
     private List<NoticeBoard.Row> noticesShown;
-    /** 마켓 페이지를 마지막으로 그린 것 */
-    private MarketDesk.State marketShown;
-    private List<ExtensionSettings.Shown> marketSettings;
 
     PhoneScreenPages(Screen screen) { this.screen = screen; }
 
@@ -66,17 +59,9 @@ final class PhoneScreenPages {
                 screen.notices(rows);
             }
         }
-        if (s.page == PhoneScreenTiles.Page.MARKET && !(s.market.equals(marketShown) && s.extensionSettings.equals(marketSettings))) {
-            marketShown = s.market;
-            marketSettings = s.extensionSettings;
-            screen.market(s.market, s.extensionSettings);
-        }
         if (s.settings != null) screen.settings(s.settings);
     }
 
     /** 오디오 출력 페이지를 줄이 같아도 다음 그리기에 새로 만든다 (페이지를 새로 열 때: 음량 글을 지금 값으로) */
     void renewAudio() { audioShown = null; }
-
-    /** 마켓 페이지를 상태가 같아도 다음 그리기에 다시 그린다 (언어가 바뀌었을 때: 칸 이름과 안내 글) */
-    void renewMarket() { marketShown = null; }
 }

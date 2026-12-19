@@ -13,15 +13,14 @@ import java.util.stream.Collectors;
  * 같은 규칙을 쓴다 (#129). 칸은 왼쪽 위부터 센다. 한 줄에 몇인지는 폰 화면 오른쪽 칸을 보일 때 {@link #COLUMNS}, 끄면 화면 폭이 정하고({@code ui.TileLayout}),
  * 자리도 따로 기억한다 (#140). 빈칸도 자리라서, 타일 하나가 생기거나 빠져도 나머지는 움직이지 않는다.
  * <ul>
- * <li>지금 없는 타일(아직 없는 마켓, 지운 확장, 새 판이 더한 것을 옛 판이 읽을 때)도 자리를 쥐고 있고 화면에는 빈칸으로 보인다.
+ * <li>지금 없는 타일(새 판이 더한 것을 옛 판이 읽을 때, 지금 쓸 수 없는 타일)도 자리를 쥐고 있고 화면에는 빈칸으로 보인다.
  *     돌아오면 그 자리에 다시 선다. 그 칸에 다른 타일을 놓으면 없는 타일의 자리는 놓은 타일이 있던 칸으로 간다.</li>
- * <li>처음 보는 타일은 셋째 줄부터 첫 빈칸에 선다. 오른쪽 칸을 껐으면 처음 배치의 타일 수만큼 지난 첫 빈칸이다 (확장 규격 3.5).
- *     지운 확장이 쥔 자리는 사람에게 빈칸으로 보이므로 빈칸이다: 그러지 않으면 깔고 지울 때마다 빈칸을 두고 아래 줄로 밀린다. 앱의 타일이 쥔
- *     자리(아직 없는 마켓)는 내주지 않는다.</li>
+ * <li>아주 없앤 타일({@link #gone}: 마켓과 확장의 타일, ADR-0069, 이전 앱의 모니터·무선 디버깅 타일)은 읽을 때마다 빈칸으로 친다: 그 칸을 돌려준다.
+ *     한 번 고쳐 적지 않는다: 옛 백업을 복원해도 같다.</li>
+ * <li>처음 보는 타일은 셋째 줄부터 첫 빈칸에 선다. 오른쪽 칸을 껐으면 처음 배치의 타일 수만큼 지난 첫 빈칸이다.
+ *     앱의 타일이 쥔 자리(지금 쓸 수 없는 타일)는 내주지 않는다.</li>
  * </ul>
  * 저장하는 글({@link Area#key})은 칸 차례로 id 를 쉼표로 이은 것이고 빈칸은 빈 글이다. 값은 바꾸지 않고 새로 만든다.
- * 확장 타일(#40)의 이름은 {@code <확장>/<타일>} 이고, 확장 목록이 바뀔 때 {@link #with} 한 것을 저장한다 ({@code ExtensionHome}): 저장하지 않으면
- * 앞서 붙은 확장을 지울 때 뒤의 것이 당겨진다.
  * 안드로이드 클래스를 쓰지 않는다 (단위 시험).
  */
 public final class HomeSlots {
@@ -37,9 +36,14 @@ public final class HomeSlots {
     /** 처음 배치 (결정 58). 저장된 글에 남는 이름이라 id 를 바꾸면 자리가 끊긴다 */
     private static final List<String> FIRST = List.of(
             "phoneterm", "ubuntu", "notices", "settings",
-            "pocketopquit", "market", "", "");
-    /** 모니터 타일이 있던 때의 처음 배치 (#134). 그때부터 쓰던 사람의 타일은 움직이지 않고 그 자리는 빈칸이 된다 ({@link PocketopSettings#firstValues}) */
-    static final String HOME_WITH_MONITOR = "phoneterm,ubuntu,monitor,notices,market,settings,pocketopquit,,moonlight";
+            "pocketopquit", "", "", "");
+    /**
+     * 모니터 타일이 있던 때의 처음 배치 (#134). 그때부터 쓰던 사람의 타일은 움직이지 않고 그 자리는 빈칸이 된다 ({@link PocketopSettings#firstValues}).
+     * 마켓 타일의 칸은 비었다 (ADR-0069). {@code monitor} 는 이 배치를 알아보는 표시로 남는다: 그리지 않는다 ({@link #gone})
+     */
+    static final String HOME_WITH_MONITOR = "phoneterm,ubuntu,monitor,notices,,settings,pocketopquit,,moonlight";
+    /** 아주 없앤 앱의 타일: 마켓 (ADR-0069), 이전 앱의 모니터·무선 디버깅 타일 */
+    private static final Set<String> GONE = Set.of("market", "monitor", "wireless");
 
     /** 타일이 정해진 페이지: 자리를 저장하는 설정과 처음 배치. 개수가 바뀌는 목록(마이크·카메라)은 자리를 기억하지 않아 여기에 없다 */
     public enum Area {
@@ -83,10 +87,11 @@ public final class HomeSlots {
         List<String> s = new ArrayList<>(Arrays.asList(saved.split(",", -1)));
         // 글에 없는 타일은 그 글을 저장하던 때의 처음 자리에 서야 업데이트로 움직이지 않는다
         List<String> first = area == Area.HOME && s.contains("monitor") ? Arrays.asList(HOME_WITH_MONITOR.split(",", -1)) : area.first;
+        s.replaceAll(id -> gone(id) ? "" : id);
         for (int i = 0; i < first.size(); i++) {
             String id = first.get(i);
-            if (id.isEmpty() || s.contains(id)) continue;
-            if (i < s.size() && !s.get(i).isEmpty()) add(s, id, s, area.free);
+            if (id.isEmpty() || gone(id) || s.contains(id)) continue;
+            if (i < s.size() && !s.get(i).isEmpty()) add(s, id, area.free);
             else put(s, i, id);
         }
         return new HomeSlots(area, s);
@@ -106,10 +111,19 @@ public final class HomeSlots {
 
     public String save() { return String.join(",", slots); }
 
-    /** 이 타일들이 모두 자리를 가진 배치. 이미 자리가 있는 것은 그대로다. ids 에는 지금 있는 확장 타일이 모두 든다: 빠진 것의 자리는 빈칸으로 친다 */
+    /**
+     * 아주 없앤 타일인가: 저장된 글에 남아 있어도 읽을 때 빈칸으로 친다. 확장의 타일({@code <확장>/<타일>})은 모두다.
+     * 즐겨찾기({@code fav:…})와 앱의 지금 타일은 아니다.
+     *
+     * @param id 타일 id
+     * @return 없앤 타일이면 true
+     */
+    public static boolean gone(String id) { return GONE.contains(id) || id.indexOf('/') >= 0; }
+
+    /** 이 타일들이 모두 자리를 가진 배치. 이미 자리가 있는 것은 그대로다 */
     public HomeSlots with(Collection<String> ids) {
         List<String> s = new ArrayList<>(slots);
-        for (String id : ids) if (!s.contains(id)) add(s, id, ids, area.free);
+        for (String id : ids) if (!s.contains(id)) add(s, id, area.free);
         return new HomeSlots(area, s);
     }
 
@@ -139,10 +153,10 @@ public final class HomeSlots {
         return out;
     }
 
-    /** 첫 빈칸에. 확장의 타일이 쥐었어도 그 타일이 present 에 없으면 빈칸이다 */
-    private static void add(List<String> s, String id, Collection<String> present, int free) {
+    /** free 칸부터 첫 빈칸에 */
+    private static void add(List<String> s, String id, int free) {
         int i = free;
-        while (i < s.size() && !s.get(i).isEmpty() && (s.get(i).indexOf('/') < 0 || present.contains(s.get(i)))) i++;
+        while (i < s.size() && !s.get(i).isEmpty()) i++;
         put(s, i, id);
     }
 

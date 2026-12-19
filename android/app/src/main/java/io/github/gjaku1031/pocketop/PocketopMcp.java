@@ -6,19 +6,14 @@ import android.os.Handler;
 import android.os.Looper;
 import android.util.Log;
 
-import io.github.gjaku1031.pocketop.catalog.Catalogs;
-import io.github.gjaku1031.pocketop.extension.AgentExtensions;
 import io.github.gjaku1031.pocketop.failure.ShownFailure;
 import io.github.gjaku1031.pocketop.guest.GuestInstall;
-import io.github.gjaku1031.pocketop.guest.GuestTar;
 import io.github.gjaku1031.pocketop.guest.LinuxRuntime;
-import io.github.gjaku1031.pocketop.mcp.AlertCommands;
 import io.github.gjaku1031.pocketop.mcp.Call;
 import io.github.gjaku1031.pocketop.mcp.BackupCommands;
 import io.github.gjaku1031.pocketop.mcp.Command;
 import io.github.gjaku1031.pocketop.mcp.Commands;
 import io.github.gjaku1031.pocketop.mcp.DeveloperCommands;
-import io.github.gjaku1031.pocketop.mcp.ExtensionCommands;
 import io.github.gjaku1031.pocketop.mcp.FileCommands;
 import io.github.gjaku1031.pocketop.mcp.GuestCommands;
 import io.github.gjaku1031.pocketop.mcp.GuestPath;
@@ -139,7 +134,7 @@ final class PocketopMcp {
                 text("mcp/instructions.md"),
                 pool, (s, t) -> Log.w(TAG, s, t));
         socket = new McpSocket(server, new File(app.getFilesDir(), ".wayland-rt/mcp.sock"),
-                by -> ((PocketopApp) app).extensions().mayUseMcp(by, settings().developer()));
+                by -> false);   // 확장 엔진을 없앴다 (ADR-0069): 확장이 띄운 것에 허락을 내줄 곳이 없다
     }
 
     // ================= 새 버전 묻기 (#28) =================
@@ -179,12 +174,10 @@ final class PocketopMcp {
         BackupCommands.add(commands, ((PocketopApp) app).backups(), this::restartPocketop, jobs, facts);
         MoonlightCommands.add(commands, new MoonlightPort());
         PacesetterCommands.add(commands, new PacesetterPort());
-        AlertCommands.add(commands, ((PocketopApp) app).asks().targets());
         DeveloperCommands.add(commands, new DeveloperCommands.Port() {
             @Override public void set(boolean on) { developer(on); }
             @Override public boolean on() { return settings().developer(); }
         });
-        ExtensionCommands.add(commands, new AgentExtensions(((PocketopApp) app).extensions(), () -> Catalogs.catalog(app).refresh(), e -> Catalogs.catalog(app).archive(e), GuestTar::folder));
     }
 
     private boolean linkStarted;
@@ -690,8 +683,7 @@ final class PocketopMcp {
         @Override public void closeDesktop() { onMainRun(() -> { Session s = Session.ifMade(); if (s != null) s.apps().hold(R.string.notice_changing_ubuntu, null); }); }
         @Override public void reopenDesktop() { onMainRun(() -> { Session s = Session.ifMade(); if (s != null) s.apps().release(R.string.notice_changing_ubuntu); }); }
         @Override public String busy() {
-            String work = io.github.gjaku1031.pocketop.guest.GuestWork.PROCESS.now();
-            return work == null && ((PocketopApp) app).extensions().busy() ? Texts.get(R.string.pocketop_quit_extension) : work;   // 확장 설치는 그 자리를 잡지 않는다
+            return io.github.gjaku1031.pocketop.guest.GuestWork.PROCESS.now();
         }
         @Override public boolean installed() { return LinuxRuntime.available(); }
         @Override public boolean replaces() { return gi().replaces(); }

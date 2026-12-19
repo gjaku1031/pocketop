@@ -33,10 +33,4 @@ final class AndroidSessionPlatform implements Session.Platform {
 
     @Override public void later(long ms, Runnable r) { main.postDelayed(r, ms); }
 
-    @Override public void startProgram(io.github.gjaku1031.pocketop.extension.ExtensionRun run, java.util.function.IntConsumer ended) {
-        ((PocketopApp) app).actions().monitor(run, code -> main.post(() -> ended.accept(code)));
-    }
-
-    @Override public void stopProgram(io.github.gjaku1031.pocketop.extension.ExtensionRun run) { ((PocketopApp) app).actions().stop(run); }
-
 }

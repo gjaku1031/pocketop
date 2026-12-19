@@ -41,7 +41,6 @@ class MonitorAppsTest {
         @Override public void key(int scan, boolean down) { log.add("gui key " + scan + (down ? " ↓" : " ↑")); }
         @Override public void quit() { log.add("gui quit"); }
         @Override public void restart() { log.add("gui restart"); }
-        @Override public void front(String run) { }
         @Override public void desktopWanted(boolean on) { }
         @Override public io.github.gjaku1031.pocketop.gui.GuiClient client() { return null; }
         @Override public void readNotice(MonitorNotice.State st) {
@@ -71,7 +70,7 @@ class MonitorAppsTest {
         apps = new MonitorApps(new MoonlightApp(() -> {
             if (stream == null) stream = new MoonlightStream(engine, engine, engine.refresh.rate);
             return stream;
-        }, () -> stream), new MonitorPrograms(null, () -> 0));
+        }, () -> stream));
         apps.attach(screen, new DesktopApp(compositor, text));
         apps.addObserver(tiles);
     }

@@ -53,7 +53,6 @@ final class AndroidPocketopQuit implements PocketopQuit.Device {
     /** 메인 스레드에서 불린다 ({@link PocketopQuit#press}) */
     @Override public String longWork() {
         if (io.github.gjaku1031.pocketop.guest.GuestInstall.get(app).running()) return Texts.get(R.string.pocketop_quit_ubuntu);
-        if (((PocketopApp) app).extensions().busy()) return Texts.get(R.string.pocketop_quit_extension);
         String job = PocketopMcp.get(app).runningJob();
         if (job != null) return job;
         if (((PocketopApp) app).backups().busy()) return Texts.get(R.string.pocketop_quit_backup);   // 백업 진행 module (#480): 내보내기·가져오기·시험 풀기
@@ -75,11 +74,9 @@ final class AndroidPocketopQuit implements PocketopQuit.Device {
             case MOONLIGHT: return moonlight();
             case DESKTOP:
                 return onMain(() -> {
-                    act.session.apps().stopPrograms();   // 먼저: 남아 있으면 데스크탑 끄기가 컴포지터를 두고 데스크탑만 내린다
                     act.quitDesktop();          // 데스크탑 끄기 타일과 같은 길: 컴포지터가 데스크탑을 내리고 제 프로세스를 내린다
                     act.session.stopGuest();    // 로컬 터미널(폰 터미널)의 셸: 다시 뜨지 않게 멈춘다
-                    ((PocketopApp) app).services().off();   // 확장의 서비스: 아래의 SIGTERM 에 끝난 것을 다시 띄우지 않게
-                    return "컴포지터에 끝내기를 보냄, 로컬 터미널 셸과 확장의 서비스 멈춤";
+                    return "컴포지터에 끝내기를 보냄, 로컬 터미널 셸 멈춤";
                 });
             case GUEST_TERM: return signal(PocketopQuit.guests(procs(), self, uid, wayland), 15, "SIGTERM");
             case GUEST_KILL: return signal(PocketopQuit.guests(procs(), self, uid, null), 9, "SIGKILL");
@@ -97,7 +94,7 @@ final class AndroidPocketopQuit implements PocketopQuit.Device {
             case PROCESS: {
                 // 그 사이 다시 뜬 게스트 프로그램(사용량 읽기 등)이 남지 않게 한 번 더
                 String last = signal(PocketopQuit.guests(procs(), self, uid, null), 9, "SIGKILL");
-                // 알림도 한 번 더 (#496 리뷰): 알림 단계 뒤에 온 알림(확장·MCP 확인)이 남아 그 단추가 Pocketop 을 다시 깨우지 않게
+                // 알림도 한 번 더 (#496 리뷰): 알림 단계 뒤에 온 알림(MCP 확인)이 남아 그 단추가 Pocketop 을 다시 깨우지 않게
                 app.getSystemService(android.app.NotificationManager.class).cancelAll();
                 Log.i(TAG, "프로세스 내림 (" + last + ", 알림 다시 지움)");
                 android.os.Process.killProcess(self);

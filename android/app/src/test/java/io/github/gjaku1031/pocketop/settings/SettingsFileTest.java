@@ -162,7 +162,7 @@ class SettingsFileTest {
         assertEquals(Map.of(PocketopSettings.PHONE_COLOR, "#ececec"), c.accepted.get("pocketop"));
         c = SettingsFile.check(Map.of("pocketop", Map.of(PocketopSettings.PHONE_COLOR, "#ecec")), new LinkedHashMap<>(), PocketopSettings.IMPORT_RULE);
         assertEquals(1, c.rejected.size());
-        for (String key : new String[] {PocketopSettings.PHONE_COLORS, PocketopSettings.PHONE_FONT, PocketopSettings.PHONE_WALLPAPER, PocketopSettings.PHONE_WALLPAPERS}) assertTrue(SettingsFile.deviceOnly("pocketop", key));
+        for (String key : new String[] {PocketopSettings.PHONE_COLORS, PocketopSettings.PHONE_FONT, PocketopSettings.PHONE_WALLPAPER}) assertTrue(SettingsFile.deviceOnly("pocketop", key));
     }
 
     @Test

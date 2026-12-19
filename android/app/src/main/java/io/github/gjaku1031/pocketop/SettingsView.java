@@ -97,7 +97,7 @@ final class SettingsView {
         rows.show(SettingsPage.rows(group, v));
     }
 
-    /** 설정 줄의 목록. 마켓의 확장 화면도 쓴다 (#40) */
+    /** 설정 줄의 목록 */
     static final class Rows {
         final LinearLayout view;
         private final Context c;

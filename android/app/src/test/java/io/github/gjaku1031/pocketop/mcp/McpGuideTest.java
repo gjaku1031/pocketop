@@ -22,14 +22,19 @@ class McpGuideTest {
 
     /** 앱에서 없어진 머신 붙기의 낱말이 남지 않는다 (#144, #187) */
     @Test void 머신_붙기의_낱말이_없다() throws IOException {
-        for (String path : new String[]{"mcp/instructions.md", "mcp-skills/manage/SKILL.md", "mcp-skills/make-extension/SKILL.md"})
+        for (String path : new String[]{"mcp/instructions.md", "mcp-skills/manage/SKILL.md"})
             for (String word : new String[]{"패인", "머신"}) assertFalse(read(path).contains(word), path + ": " + word);
-        for (String path : new String[]{"mcp/instructions.md", "mcp-skills/manage/SKILL.md"}) assertTrue(read(path).contains("alerts_mute"), path);
+    }
+
+    /** 확장 엔진·마켓을 없앴다 (ADR-0069): 없는 도구를 가리키지 않는다 */
+    @Test void 없앤_확장_도구를_가리키지_않는다() throws IOException {
+        for (String path : new String[]{"mcp/instructions.md", "mcp-skills/manage/SKILL.md"})
+            for (String word : new String[]{"extension_", "alerts_", "make-extension", "ext_engine"}) assertFalse(read(path).contains(word), path + ": " + word);
     }
 
     /** 어느 폰에서나 같은 글이다 */
     @Test void 개발자의_기기_이름이_없다() throws IOException {
-        for (String path : new String[]{"mcp/instructions.md", "mcp-skills/manage/SKILL.md", "mcp-skills/make-extension/SKILL.md"})
+        for (String path : new String[]{"mcp/instructions.md", "mcp-skills/manage/SKILL.md"})
             assertFalse(read(path).contains("S24U"), path);
     }
 

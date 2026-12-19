@@ -100,7 +100,6 @@ public class GuiClient implements GuiCommands {
             micGone();
             setCursor(null);   // 죽은 컴포지터의 그림을 쥐고 있지 않는다: 다시 뜬 데스크탑이 정할 때까지 Pocketop 화살표
             browserUp = false;
-            tellServices(false);
             starting();   // 컴포지터가 다시 붙으면 Surface 를 다시 받아 데스크탑을 띄운다
         }
     };
@@ -158,10 +157,10 @@ public class GuiClient implements GuiCommands {
     /** 띄우기 시작한 뒤 흐른 시간 (ms). 떴거나 시작 전이면 0 */
     public long desktopStartingMs() { return desktop.startingMs(now()); }
 
-    /** 앞으로 낸 확장의 모니터 앱이 창을 띄웠다 (그 실행 표시, #40). 메인 스레드 */
+    /** 앞으로 낸 프로그램이 창을 띄웠다 (그 실행 표시, #40). 지금은 듣는 쪽이 없다. 메인 스레드 */
     public java.util.function.Consumer<String> onFrontShown;
 
-    /** 모니터의 앞 (#40): 확장의 모니터 앱의 실행 표시, 데스크탑이면 빈 글 */
+    /** 모니터의 앞 (#40): 앞으로 낼 프로그램의 실행 표시, 데스크탑이면 빈 글 */
     public void front(String run) { link.front(run); }
 
     /** 데스크탑을 바라나 (#40). false 면 떠 있는 데스크탑만 내린다: 컴포지터와 그 위의 확장의 모니터 앱은 남는다 */
@@ -206,20 +205,9 @@ public class GuiClient implements GuiCommands {
 
     private void desktopState(int st) {
         Log.i(TAG, "데스크탑 상태 " + (st == GuiService.DESKTOP_UP ? "뜸" : st == GuiService.DESKTOP_GAVE_UP ? "그만 띄움 (잇달아 끝남)" : "띄우는 중"));
-        tellServices(st == GuiService.DESKTOP_UP);
         if (st == GuiService.DESKTOP_STARTING) { starting(); return; }
         if (st == GuiService.DESKTOP_UP) desktop.cameUp(); else desktop.stopped();
         desktopChanged();
-    }
-
-    /**
-     * 확장의 데스크탑 서비스에 알린다 (#36). 컴포지터가 한 말과 끊김에서만 부른다: {@link #setSurface} 의 '띄우는 중' 은 짐작이라,
-     * 화면(Activity)만 새로 떴고 데스크탑은 그대로일 때 멀쩡한 서비스를 내리게 된다
-     */
-    private void tellServices(boolean up) {
-        var pocketop = (io.github.gjaku1031.pocketop.PocketopApp) app();
-        pocketop.services().desktop(up);
-        if (up) new Thread(pocketop.extensions()::desktopUp, "pocketop-theme").start();
     }
 
     /** 모니터가 도는 주사율이 바뀌었으면 게스트에 알린 주사율을 따라가게 한다. Surface 를 넘긴 뒤에만 뜻이 있다 (F-26) */
@@ -292,7 +280,6 @@ public class GuiClient implements GuiCommands {
     /** 데스크탑과 컴포지터 프로세스를 끝낸다 */
     public void quit() {
         link.quit();
-        tellServices(false);
         micGone();
         setCursor(null);
         browserUp = false;

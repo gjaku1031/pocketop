@@ -4,12 +4,10 @@ import android.content.Context;
 import android.content.SharedPreferences;
 
 import io.github.gjaku1031.pocketop.R;
-import io.github.gjaku1031.pocketop.extension.MutedTargets;
 import io.github.gjaku1031.pocketop.text.Texts;
 import io.github.gjaku1031.pocketop.ui.PocketopColors;
 import io.github.gjaku1031.pocketop.ui.PocketopLook;
 import io.github.gjaku1031.pocketop.ui.Palette;
-import io.github.gjaku1031.pocketop.widget.WidgetLayout;
 
 import java.io.File;
 import java.util.Arrays;
@@ -97,33 +95,26 @@ public final class PocketopSettings {
      * 디버그 명령 {@code gui "shellinput on|off"} 도 이 값을 바꾼다
      */
     public static final String SHELL_INPUT = "shellInput";
-    /** 요청을 받지 않기로 한 확장의 id 들, 빈칸으로 이어서. ITEMS 에 없다: 확장의 모달에서 막고 설정 화면에서 푼다 */
-    public static final String EXTENSIONS_BLOCKED = "extensionsBlocked";
-    /** 알림을 끈 확장의 id 들. 꼴은 {@link #EXTENSIONS_BLOCKED} 와 같다. ITEMS 에 없다: 확장의 알림에서 끄고 설정 화면에서 켠다 */
-    public static final String EXTENSIONS_MUTED = "extensionsMuted";
-    /** 알림을 끈 대상들 ({@link MutedTargets}). ITEMS 에 없다: MCP 의 {@code alerts_mute} 나 확장의 명령으로 끄고, 설정 화면에서도 켠다 */
-    public static final String EXTENSION_TARGETS_MUTED = "extensionTargetsMuted";
     /**
-     * 폰 화면의 색({@link PocketopColors#write} 의 글), 글꼴의 이름, 배경 그림의 이름({@code ui.Wallpaper}) (#43). ITEMS 에 없다: 따로 고르는 화면이 없다.
+     * 폰 화면의 색({@link PocketopColors#write} 의 글), 글꼴의 이름, 배경 그림의 이름({@code ui.Wallpaper}, 설정 › 모양의 배경 사진) (#43). ITEMS 에 없다.
      * 바탕색은 사람이 고르는 {@link #PHONE_COLOR} 하나이고, 거기에는 {@code #rrggbb} 도 들 수 있다
      */
     public static final String PHONE_COLORS = "phoneColors", PHONE_FONT = "phoneFont", PHONE_WALLPAPER = "phoneWallpaper";
-    /** 배경 그림을 정한 확장들의 차례 ({@code extension.WallpaperTurns}, #40). {@link #PHONE_WALLPAPER} 는 그 맨 뒤의 그림이고, 둘 다 거기서만 쓴다 */
-    public static final String PHONE_WALLPAPERS = "phoneWallpapers";
     /** 홈 타일의 자리 ({@link HomeSlots}, #27). ITEMS 에 없다: 폰에서 끌어서 바꾼다. 없으면 처음 배치 */
     public static final String HOME_TILES = "homeTiles";
     /** 데스크탑 페이지 타일의 자리 (#129). 홈과 같은 규칙이다 ({@link HomeSlots.Area}) */
     public static final String DESKTOP_PAGE_TILES = "desktopPageTiles";
     /**
-     * 폰 화면의 오른쪽 칸 보이기 "on"/"off" (#140, 처음 값 켬). ITEMS 에 없다: 위젯 배치 화면에서 바꾸고, 처음 끌 때 그 화면이 타일의 자리도 정한다
+     * 폰 화면의 오른쪽 칸 보이기 "on"/"off" (#140, 처음 값 켬). ITEMS 에 없다: 설정 › 모양의 스위치로 바꾸고, 처음 끌 때 폰 화면이 타일의 자리도 정한다
      */
     public static final String SIDE_COLUMN = "sideColumn";
     /** 오른쪽 칸을 껐을 때의 타일 자리 ({@link HomeSlots.Area#when}) */
     public static final String HOME_TILES_WIDE = "homeTilesWide", DESKTOP_PAGE_TILES_WIDE = "desktopPageTilesWide";
-    /** 폰 화면 위젯의 배치 ({@link WidgetLayout}, #42). ITEMS 에 없다. 없으면 생성자가 한 번 정해 적는다 */
-    public static final String WIDGETS = "widgets";
-    /** 배치를 바꾼 위젯 묶음의 기록 ({@code extension.WidgetPresets}, #160). ITEMS 에 없다: 거기서만 쓴다 */
-    public static final String WIDGET_PRESETS = "widgetPresets";
+    /**
+     * 없앤 기능의 설정 열쇠 (ADR-0069): 확장을 막거나 알림을 끈 목록, 확장들의 배경 차례, 위젯 배치와 위젯 묶음의 기록. 앱이 열 때마다 지우고
+     * ({@link #dropRetired}), 내보내지도 가져오지도 않는다 ({@link #portable}). 옛 백업을 복원해도 다음에 열 때 지운다
+     */
+    static final Set<String> RETIRED = Set.of("extensionsBlocked", "extensionsMuted", "extensionTargetsMuted", "phoneWallpapers", "widgets", "widgetPresets");
     /**
      * 즐겨찾기 타일의 목록 ({@code favourite.Favourites}, #157, ADR-0058). ITEMS 에 없고 설정 파일로도 오가지 않는다({@link SettingsFile#DEVICE_ONLY}):
      * 명령을 담으므로, 만들고 고치는 길은 폰의 화면뿐이다. 사람이 폰에서 허용하는 전체 백업에는 든다
@@ -250,40 +241,6 @@ public final class PocketopSettings {
     public static void setCrashReports(Context c, boolean on) { c.getSharedPreferences("pocketop", Context.MODE_PRIVATE).edit().putBoolean(CRASH_REPORTS, on).apply(); }
 
 
-    /** {@link #EXTENSIONS_BLOCKED}. 아무 스레드에서 */
-    public static Set<String> extensionsBlocked(Context c) { return extensions(c, EXTENSIONS_BLOCKED); }
-
-    /** {@link #EXTENSIONS_MUTED}. 아무 스레드에서 */
-    public static Set<String> extensionsMuted(Context c) { return extensions(c, EXTENSIONS_MUTED); }
-
-    /** {@link #EXTENSION_TARGETS_MUTED}. 아무 스레드에서 */
-    public static MutedTargets mutedTargets(Context c) { return MutedTargets.read(c.getSharedPreferences("pocketop", Context.MODE_PRIVATE).getString(EXTENSION_TARGETS_MUTED, "")); }
-
-    /** 저장한 뒤 {@link SettingEffects#changed} 를 부르는 것은 부른 쪽의 몫이다 */
-    public static synchronized void muteTarget(Context c, String ext, String target, boolean off) {
-        MutedTargets m = mutedTargets(c);
-        c.getSharedPreferences("pocketop", Context.MODE_PRIVATE).edit().putString(EXTENSION_TARGETS_MUTED, (off ? m.with(ext, target) : m.without(ext, target)).write()).apply();
-    }
-
-    private static Set<String> extensions(Context c, String key) { return extensionIds(c.getSharedPreferences("pocketop", Context.MODE_PRIVATE).getString(key, "")); }
-
-    public static Set<String> extensionIds(String stored) {
-        Set<String> out = new java.util.TreeSet<>(Arrays.asList(stored.split(" ")));
-        out.remove("");
-        return out;
-    }
-
-    /**
-     * 목록에 넣거나 (id) 모두 뺀다 (null). 저장한 뒤 {@link SettingEffects#changed} 를 부르는 것은 부른 쪽의 몫이다
-     *
-     * @param key {@link #EXTENSIONS_BLOCKED} 나 {@link #EXTENSIONS_MUTED}
-     */
-    public static synchronized void putExtension(Context c, String key, String id) {
-        Set<String> ids = id == null ? Set.of() : extensions(c, key);
-        if (id != null) ids.add(id);
-        c.getSharedPreferences("pocketop", Context.MODE_PRIVATE).edit().putString(key, String.join(" ", ids)).apply();
-    }
-
     private static boolean switchedOn(Context c, String key) { return "on".equals(c.getSharedPreferences("pocketop", Context.MODE_PRIVATE).getString(key, ((Choice) item(key)).def)); }
 
     /** {@link #CAMERA_FACING} 에 둘 수 있는 열쇠 꼴: front·back·off, 그 뒤 ":" 와 영문·숫자 (렌즈), usb·usb:숫자 */
@@ -306,7 +263,7 @@ public final class PocketopSettings {
             }
             switch (key) {
                 case TERM_THEME: case TERM_THEMES: case HOME_TILES: case DESKTOP_PAGE_TILES: case HOME_TILES_WIDE: case DESKTOP_PAGE_TILES_WIDE:
-                case EXTENSIONS_BLOCKED: case EXTENSIONS_MUTED: case EXTENSION_TARGETS_MUTED: case WIDGETS: case SIDE_COLUMN: case FAVOURITES: case TILE_ICONS:
+                case SIDE_COLUMN: case FAVOURITES: case TILE_ICONS:
                 case io.github.gjaku1031.pocketop.gui.AudioOut.PREF_TARGET:
                     return String.class;
                 default: return null;
@@ -320,12 +277,9 @@ public final class PocketopSettings {
                 if (key.equals("pcs")) return !io.github.gjaku1031.pocketop.moonlight.StreamPc.decodeList(s).isEmpty() || s.equals("[]");
                 return io.github.gjaku1031.pocketop.moonlight.StreamSettings.valid(key.substring(4), s);
             }
-            if (key.equals(EXTENSIONS_BLOCKED) || key.equals(EXTENSIONS_MUTED)) return ((String) v).matches("[a-z0-9. -]{0,4000}");
-            if (key.equals(EXTENSION_TARGETS_MUTED)) return MutedTargets.validStored((String) v);
             for (HomeSlots.Area a : HomeSlots.Area.values()) if (key.equals(a.key)) return HomeSlots.valid((String) v);
             if (key.equals(FAVOURITES)) return io.github.gjaku1031.pocketop.favourite.Favourites.valid((String) v);
             if (key.equals(TILE_ICONS)) return TileIcons.valid((String) v);
-            if (key.equals(WIDGETS)) return WidgetLayout.valid((String) v);
             if (key.equals(SIDE_COLUMN)) return v.equals("on") || v.equals("off");
             if (key.equals(PHONE_COLOR) && PocketopColors.parse((String) v) != null) return true;
             for (Item i : ITEMS) {
@@ -352,43 +306,45 @@ public final class PocketopSettings {
     public PocketopSettings(Context c) {
         p = c.getSharedPreferences("pocketop", Context.MODE_PRIVATE);
         firstValues(p, c.getFilesDir());
-        dropRetiredWidgets(p);
+        dropRetired(p);
     }
 
     /**
-     * 처음 값이 사람마다 다른 설정을 한 번 정해 적는다. 이미 쓰던 사람에게는 업데이트 앞과 같은 모습이다.
-     * <ul>
-     * <li>위젯 (#42): 쓰던 사람은 위젯이 생기기 전의 오른쪽 칸, 처음 깐 사람은 시계·배터리만 (결정 23).</li>
-     * <li>홈 타일 (#134): 쓰던 사람은 모니터 타일이 있던 때의 자리. 처음 깐 사람은 빈 글 = {@link HomeSlots} 의 처음 배치.</li>
-     * </ul>
-     * 앞 판이 남긴 것이 있으면 쓰던 사람이다: 저장된 설정 하나, 또는 {@link #RUN_DIR}. 설정을 바꾼 적이 없어도 v0.1.0 부터는 위젯 배치가 적혀 있고,
-     * 그 앞의 판은 폴더만 남긴다. 설치 시각은 보지 않는다: 앱 데이터를 지운 사람은 처음 깐 사람인데 시각은 남는다.
+     * 처음 값이 사람마다 다른 설정을 한 번 정해 적는다: 홈 타일의 자리 (#134). 쓰던 사람은 모니터 타일이 있던 때의 자리,
+     * 처음 깐 사람은 빈 글 = {@link HomeSlots} 의 처음 배치.
+     * 앞 판이 남긴 것이 있으면 쓰던 사람이다: 저장된 설정 하나(v0.1.0 부터는 위젯 배치가 적혀 있었다), 또는 {@link #RUN_DIR} (그 앞의 판은 폴더만 남긴다).
+     * 설치 시각은 보지 않는다: 앱 데이터를 지운 사람은 처음 깐 사람인데 시각은 남는다.
      * 한 번 정해 적어야 한다: 나중에 보면 누구나 쓰던 사람이다. 그래서 {@code PocketopApp} 이 이 앱이 폴더를 만들기 전에 저장소를 열고,
-     * 생성자가 다른 설정보다 먼저 둘을 함께 정한다. 이 값들이 없던 때의 백업을 복원해도 이리로 와서 그때의 모습이 된다
+     * 생성자가 다른 설정보다 먼저 정한다. 이 값이 없던 때의 백업을 복원해도 이리로 와서 그때의 모습이 된다
      */
     static void firstValues(SharedPreferences p, File files) {
-        boolean widgets = !p.contains(WIDGETS), home = !p.contains(HOME_TILES);
-        if (!widgets && !home) return;
+        if (p.contains(HOME_TILES)) return;
         boolean used = !p.getAll().isEmpty() || new File(files, RUN_DIR).isDirectory();
-        // 한 번에 적는다: 나눠 적으면 그 사이에 이 저장소를 연 다른 스레드가 처음 깐 사람을 쓰던 사람으로 본다
-        SharedPreferences.Editor e = p.edit();
-        if (widgets) e.putString(WIDGETS, (used ? WidgetLayout.BEFORE_WIDGETS : WidgetLayout.FIRST).save());
-        if (home) e.putString(HOME_TILES, used ? HomeSlots.HOME_WITH_MONITOR : "");
-        e.apply();
+        p.edit().putString(HOME_TILES, used ? HomeSlots.HOME_WITH_MONITOR : "").apply();
     }
 
-    /** 앱에서 뺀 위젯을 저장된 배치에서 지운다 (오른쪽 칸과 바탕의 패널 목록, 0.5.4). 백업을 복원해도 다음에 열 때 지운다 */
-    static void dropRetiredWidgets(SharedPreferences p) {
-        String saved = p.getString(WIDGETS, null);
-        String now = retiredDropped(saved);
-        if (now != null) p.edit().putString(WIDGETS, now).apply();
+    /** 없앤 기능의 열쇠({@link #RETIRED})를 지운다. 없으면 아무것도 적지 않는다 */
+    static void dropRetired(SharedPreferences p) {
+        SharedPreferences.Editor e = null;
+        for (String key : RETIRED) {
+            if (!p.contains(key)) continue;
+            if (e == null) e = p.edit();
+            e.remove(key);
+        }
+        if (e != null) e.apply();
     }
 
-    /** 뺀 위젯을 지운 글. 고칠 것이 없거나 꼴이 틀린 글이면 null (꼴이 틀린 글은 읽는 쪽이 처음 배치로 본다) */
-    public static String retiredDropped(String saved) {
-        if (!WidgetLayout.valid(saved)) return null;
-        String now = WidgetLayout.of(saved).save();
-        return now.equals(saved) ? null : now;
+    /**
+     * 다른 기기나 다른 앱으로 옮길 설정 값 (설정 내보내기, 다른 앱의 백업 가져오기): 없앤 기능의 열쇠와 이 기기에 있는 배경 그림의 이름을 뺀 것.
+     *
+     * @param stored 저장소 {@code pocketop} 의 값 모두
+     * @return 뺀 사본
+     */
+    public static java.util.Map<String, Object> portable(java.util.Map<String, ?> stored) {
+        java.util.Map<String, Object> out = new java.util.TreeMap<>(stored);
+        out.keySet().removeAll(RETIRED);
+        out.remove(PHONE_WALLPAPER);
+        return out;
     }
 
     public static Item item(String key) {
@@ -445,8 +401,6 @@ public final class PocketopSettings {
     /** 배경 그림을 두는 폴더 */
     public static File wallpapers(Context c) { return new File(c.getFilesDir(), "wallpaper"); }
 
-    public WidgetLayout widgets() { return WidgetLayout.of(p.getString(WIDGETS, null)); }
-    public void setWidgets(WidgetLayout v) { p.edit().putString(WIDGETS, v.save()).apply(); }
 
     public boolean developer() { return p.getBoolean(DEVELOPER, false); }
     /** 서버의 에이전트가 Pocketop 을 쓴다 (#210): 개발자 옵션과 같다 (0.5.5 에서 따로 된 스위치를 합쳤다) */

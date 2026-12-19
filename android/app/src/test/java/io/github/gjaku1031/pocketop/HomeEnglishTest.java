@@ -37,7 +37,7 @@ class HomeEnglishTest {
 
     @Test void 홈_타일() {
         List<String> on = home(new PhoneScreenState.Builder().app(MonitorApp.DESKTOP, "PC"));
-        assertEquals(List.of("Phone terminal", "Ubuntu desktop", "KDE Plasma", "Notifications", "Nothing new", "Settings", "Quit", "Market", "Game streaming", "PC"),
+        assertEquals(List.of("Phone terminal", "Ubuntu desktop", "KDE Plasma", "Notifications", "Nothing new", "Settings", "Quit", "Game streaming", "PC"),
                 on.stream().filter(java.util.Objects::nonNull).toList());
         for (PhoneHeadline.Guest g : PhoneHeadline.Guest.values()) {
             noHangul(home(new PhoneScreenState.Builder().app(MonitorApp.DESKTOP, "PC").wireless(false).desktopInstalled(false)
@@ -85,6 +85,5 @@ class HomeEnglishTest {
         }
         noHangul(out);
         assertEquals("11.28 05:49 (Sat)", SideClock.format(1795812540000L));
-        assertEquals(java.util.List.of("Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"), io.github.gjaku1031.pocketop.ui.TopBarLine.days(), "데스크탑 시계의 요일");
     }
 }

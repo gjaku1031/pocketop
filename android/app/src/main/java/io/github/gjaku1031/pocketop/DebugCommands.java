@@ -25,16 +25,14 @@ import java.util.function.Consumer;
  */
 @NotShown("디버그 인텐트의 답과 로그")
 final class DebugCommands {
-    static final String GUICMD = "guicmd", MOON = "moon", GUI = "gui", WEB = "web", FONT = "font", MOUSE = "mouse", POCKETOP = "pocketop", RACE = "race", EXT = "ext";
+    static final String GUICMD = "guicmd", MOON = "moon", GUI = "gui", WEB = "web", FONT = "font", MOUSE = "mouse", POCKETOP = "pocketop", RACE = "race";
     /** 한 인텐트에 여럿이 오면 이 순서로 */
-    static final String[] KEYS = {GUICMD, MOON, GUI, WEB, FONT, MOUSE, POCKETOP, RACE, EXT};
-    /** 끝나야 답하는 키 (명령 코어·연결 순간 경주·확장: 뒷 스레드에서 돌고 끝나면 답) */
-    private static final String[] LATER_KEYS = {POCKETOP, RACE, EXT};
+    static final String[] KEYS = {GUICMD, MOON, GUI, WEB, FONT, MOUSE, POCKETOP, RACE};
+    /** 끝나야 답하는 키 (명령 코어·연결 순간 경주: 뒷 스레드에서 돌고 끝나면 답) */
+    private static final String[] LATER_KEYS = {POCKETOP, RACE};
     /** 닫혀 있을 때의 답 (모든 키, #231, #28) */
     static final String CLOSED = "실패: 디버그 인텐트는 설정의 개발자 옵션을 켜야 받음 (무시)";
-    /** {@link #EXT} 의 답: 개발자 옵션을 켜도 밖에 내는 종류에서는 받지 않는다. 파일에서 확장을 까는 길은 debug 종류에만 있다 (#34) */
-    static final String NOT_DEBUGGABLE = "실패: 이 디버그 명령은 debug 종류에서만 받음 (무시)";
-    /** 주인 없음 답: 폰 화면의 낱말 (usage·headline·toast·page·monitor·notice·widget·extension, 폰 화면이 떨어진 뒤) */
+    /** 주인 없음 답: 폰 화면의 낱말 (usage·headline·toast·page·monitor·notice·widget, 폰 화면이 떨어진 뒤) */
     static final String NO_POCKETOP = "폰 화면 없음";
     /**
      * 주인 없음 답: PocketopActivity 가 붙이는 키·낱말의 기본값. 운영에서는 닿지 않는다 (onCreate 가 명령을 꺼내기 전에 붙이고 떼지 않는다):
@@ -55,13 +53,12 @@ final class DebugCommands {
         GUI_WORDS.put("page", NO_POCKETOP);
         GUI_WORDS.put("capture", NO_SCREEN);
         GUI_WORDS.put("monitor", NO_POCKETOP);
-        for (String w : new String[]{"desktop-bar", "clip", "camera"}) GUI_WORDS.put(w, NO_SCREEN);
+        for (String w : new String[]{"clip", "camera"}) GUI_WORDS.put(w, NO_SCREEN);
         GUI_WORDS.put("notice", NO_POCKETOP);
         GUI_WORDS.put("keyboard", NO_SCREEN);
         GUI_WORDS.put("files", NO_SCREEN);
         GUI_WORDS.put("shellinput", NO_SCREEN);
         GUI_WORDS.put("widget", NO_POCKETOP);
-        GUI_WORDS.put("extension", NO_POCKETOP);
         GUI_WORDS.put("crash", NO_SCREEN);
     }
 
@@ -169,19 +166,18 @@ final class DebugCommands {
     }
 
     // ================= 실행·답 줄 =================
-    /** 명령 하나를 실행하고 답 한 줄을 남긴다. 그 줄을 돌려준다 (pocketop·race·ext 는 끝난 뒤에 남기므로 null) */
+    /** 명령 하나를 실행하고 답 한 줄을 남긴다. 그 줄을 돌려준다 (pocketop·race 는 끝난 뒤에 남기므로 null) */
     String run(String key, String command) {
         String c = command.trim();
         String word = c.isEmpty() ? "" : c.split("\\s+")[0];
-        boolean opened = open.getAsBoolean(), shut = key.equals(EXT) && !BuildConfig.DEBUG;
-        if (opened && !shut && laters.containsKey(key)) {
+        boolean opened = open.getAsBoolean();
+        if (opened && laters.containsKey(key)) {
             laters.get(key).run(c, a -> reply.accept(line(key, word, a)));
             return null;
         }
         String answer;
         try {
             if (!opened) answer = CLOSED;
-            else if (shut) answer = NOT_DEBUGGABLE;
             else if (key.equals(GUI)) answer = gui(c, word);
             else if (keys.containsKey(key)) answer = keys.get(key).run(c);
             else answer = java.util.Arrays.asList(KEYS).contains(key) ? NO_SCREEN : "모르는 키: " + key;

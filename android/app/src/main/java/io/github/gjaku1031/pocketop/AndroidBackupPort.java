@@ -46,8 +46,6 @@ final class AndroidBackupPort implements BackupRunner.Port {
         });
     }
 
-    @Override public boolean extensionBusy() { return ((PocketopApp) app).extensions().busy(); }
-
     @Override public boolean holdDesktop(int why) {
         return onMain(() -> {
             Session s = Session.ifMade();
@@ -75,8 +73,6 @@ final class AndroidBackupPort implements BackupRunner.Port {
             w.release();
         };
     }
-
-    @Override public Runnable holdPrograms() { return ((PocketopApp) app).services().holdAll(); }
 
     @Override public void settle() throws InterruptedException { Thread.sleep(SETTLE_MS); }
 

@@ -55,16 +55,12 @@ public final class BackupRunner {
     public interface Port {
         /** 데스크탑을 내릴 화면(Activity)이 붙어 있나 */
         boolean screen();
-        /** 확장을 깔고 있다: 깔다 만 우분투를 담거나, 까는 도중에 홈을 갈아 끼우지 않는다 */
-        boolean extensionBusy();
         /** 화면으로 데스크탑을 내린다 (모니터는 그 까닭의 안내). 화면이 없으면 false */
         boolean holdDesktop(int why);
         /** 그 까닭으로 내린 데스크탑을 다시 띄운다 (화면이 없어도) */
         void releaseDesktop(int why);
         /** CPU 가 잠들지 않게 잡는다. 돌려준 것을 부르면 놓는다 */
         Runnable awake(String what);
-        /** 확장의 저절로 도는 프로그램을 모두 내린다. 다 내려가면 돌아온다. 돌려준 것을 부르면 다시 띄운다 */
-        Runnable holdPrograms();
         /** 데스크탑 프로그램이 내려갈 시간을 기다린다 (취소면 InterruptedException) */
         void settle() throws InterruptedException;
         /** picked(사람이 고른 파일의 주소)에, null 이면 다운로드/Pocketop 에 암호화한 백업을 쓴다. 돌려주는 값: 저장한 자리. password 는 다 쓰면 지운다 */
@@ -104,11 +100,6 @@ public final class BackupRunner {
             current.set(null);
             throw new ShownFailure(Texts.get(R.string.ubuntu_work_busy, work.now()));
         }
-        if (port.extensionBusy()) {   // 잡은 뒤에 본다 (GuestInstall.start 와 같은 까닭)
-            work.free();
-            current.set(null);
-            throw new ShownFailure(Texts.get(R.string.backup_extension_busy));
-        }
         failed = null;
         return r;
     }
@@ -144,8 +135,6 @@ public final class BackupRunner {
         private boolean ended;
         /** 가져오기·시험 풀기가 찾은 파일 */
         private volatile Source found;
-        /** 내린 확장의 프로그램을 다시 띄운다. 데스크탑과 함께 푼다: 가져온 뒤 곧 죽을 이 프로세스가 띄우면 새로 뜬 앱이 또 띄운다 (F-62) */
-        private volatile Runnable programsBack = () -> { };
 
         Run(Kind kind) { this.kind = kind; }
 
@@ -206,8 +195,8 @@ public final class BackupRunner {
         private void need(Kind k) { if (kind != k) throw new IllegalStateException(kind + " 손잡이로 " + k + " 을 부름"); }
 
         /**
-         * 일 하나를 이 종류의 순서로 (#480 T2): 데스크탑 내리기 → 머리줄 진행 글 → wake lock → 확장의 프로그램 내리기 → 데스크탑 프로그램이 내려갈 기다림 →
-         * 일(취소가 닿지 않는 스레드, T18) → wake lock 풀기 → 진행 글 끝 → 확장의 프로그램과 데스크탑 풀기 (가져오기는 안 됐을 때만). 실패는 로그와 머리줄 주황 알림 뒤 그대로 던진다.
+         * 일 하나를 이 종류의 순서로 (#480 T2): 데스크탑 내리기 → 머리줄 진행 글 → wake lock → 데스크탑 프로그램이 내려갈 기다림 →
+         * 일(취소가 닿지 않는 스레드, T18) → wake lock 풀기 → 진행 글 끝 → 데스크탑 풀기 (가져오기는 안 됐을 때만). 실패는 로그와 머리줄 주황 알림 뒤 그대로 던진다.
          * 시험 풀기는 데스크탑을 내리지 않고 로그만 (T15)
          */
         private <T> T run(char[] password, Consumer<String> progress, Work<T> work) throws IOException, InterruptedException {
@@ -220,7 +209,6 @@ public final class BackupRunner {
                     line(Texts.get(R.string.backup_preparing));
                     Runnable asleep = port.awake(kind.log);
                     try {
-                        programsBack = port.holdPrograms();
                         port.settle();   // 여기까지는 취소를 받는다 (InterruptedException)
                         T result = toEnd(work);
                         restarting = kind == Kind.IMPORT;
@@ -248,11 +236,9 @@ public final class BackupRunner {
         }
 
         /**
-         * 내린 데스크탑과 확장의 프로그램을 다시 띄운다. 여기서 난 실패(메인 스레드 시간 넘김 등)는 로그에만: 던지면 finally 에서 원래 결과(저장·실패)를 가린다
+         * 내린 데스크탑을 다시 띄운다. 여기서 난 실패(메인 스레드 시간 넘김 등)는 로그에만: 던지면 finally 에서 원래 결과(저장·실패)를 가린다
          */
         public void showDesktop() {
-            programsBack.run();
-            programsBack = () -> { };
             try {
                 port.releaseDesktop(kind.hold);
             } catch (RuntimeException e) {

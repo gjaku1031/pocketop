@@ -138,13 +138,6 @@ public final class TileIcons {
         return new TileIcons(out);
     }
 
-    /** 지운 확장들의 타일 ({@code <확장>/<타일>}) 을 뺀 것 */
-    public TileIcons withoutExtensions(Collection<String> exts) {
-        Map<String, Kind> out = new LinkedHashMap<>(pairs);
-        out.keySet().removeIf(id -> exts.stream().anyMatch(e -> id.startsWith(e + "/")));
-        return new TileIcons(out);
-    }
-
     /** 짝이 가리키는 파일 이름 모두 */
     public Set<String> files() {
         Set<String> out = new TreeSet<>();
@@ -158,7 +151,7 @@ public final class TileIcons {
     /**
      * 짝과 폴더를 맞춘다: 파일이 없는 짝과 사라진 타일의 짝은 빼고, 짝이 가리키지 않는 파일(쓰다 만 사본, 옛 백업을 복원해 짝이 없어진 그림)은 지운다.
      * @param present 폴더에 있는 파일 이름
-     * @param gone    아주 사라진 타일인가. 지금 보이지 않을 뿐인 타일(지운 확장, 아직 없는 마켓)은 아니다: 자리처럼 돌아오면 그림도 돌아온다 ({@link HomeSlots})
+     * @param gone    아주 사라진 타일인가 (지운 즐겨찾기, 없앤 타일 {@link HomeSlots#gone}). 지금 보이지 않을 뿐인 타일은 아니다: 자리처럼 돌아오면 그림도 돌아온다
      */
     public Tidy tidy(Collection<String> present, Predicate<String> gone) {
         Map<String, Kind> out = new LinkedHashMap<>();

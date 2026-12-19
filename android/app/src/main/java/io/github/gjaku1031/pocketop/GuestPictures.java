@@ -15,11 +15,11 @@ import java.util.HashMap;
 import java.util.Map;
 
 /**
- * 확장 타일의 아이콘 그림 (#40). 이름은 그림의 게스트 경로다: 설치 폴더가 판마다 달라서 올린 뒤에 앞 판의 그림이 남지 않는다.
- * 그림은 깔 때 검사했지만 깔린 뒤에 게스트의 프로그램이 바꿀 수 있으므로 읽을 때마다 크기와 자리를 다시 본다. 메인 스레드 전용.
+ * 홈 타일의 게스트 그림 (즐겨찾기 앱 타일이 그 앱의 아이콘으로 쓴다, #157). 이름은 그림의 게스트 경로다.
+ * 게스트의 프로그램이 바꿀 수 있으므로 읽을 때마다 크기와 자리를 다시 본다. 메인 스레드 전용.
  */
-final class ExtensionPictures implements TileGrid.Pictures {
-    /** 규격 2장의 아이콘 크기 ({@code Bundle.MAX_ICON}) */
+final class GuestPictures implements TileGrid.Pictures {
+    /** 아이콘 그림의 가장 큰 변 */
     private static final int MAX = 512;
 
     private final Handler main;
@@ -28,7 +28,7 @@ final class ExtensionPictures implements TileGrid.Pictures {
     private final Map<String, Bitmap> known = new HashMap<>();
 
     /** @param loaded 그림 하나를 읽었다 (다시 그린다) */
-    ExtensionPictures(Handler main, Runnable loaded) {
+    GuestPictures(Handler main, Runnable loaded) {
         this.main = main;
         this.loaded = loaded;
     }
@@ -42,7 +42,7 @@ final class ExtensionPictures implements TileGrid.Pictures {
                 known.put(path, b);
                 loaded.run();
             });
-        }, "pocketop-ext-picture").start();
+        }, "pocketop-guest-picture").start();
         return null;
     }
 
@@ -55,7 +55,7 @@ final class ExtensionPictures implements TileGrid.Pictures {
             if (o.outWidth <= 0 || o.outWidth > MAX || o.outHeight > MAX) throw new IOException("크기 " + o.outWidth + "x" + o.outHeight);
             return BitmapFactory.decodeFile(f.getPath());
         } catch (IOException e) {
-            Log.w(PocketopActivity.TAG, "확장의 아이콘을 쓸 수 없어 기본 아이콘을 그림: " + path, e);
+            Log.w(PocketopActivity.TAG, "게스트의 그림을 쓸 수 없어 기본 아이콘을 그림: " + path, e);
             return null;
         }
     }

@@ -1,9 +1,6 @@
 package io.github.gjaku1031.pocketop;
 
 import io.github.gjaku1031.pocketop.camera.CameraList;
-import io.github.gjaku1031.pocketop.extension.ExtensionSettings;
-import io.github.gjaku1031.pocketop.extension.ExtensionTile;
-import io.github.gjaku1031.pocketop.extension.MarketDesk;
 import io.github.gjaku1031.pocketop.media.MicChoice;
 import io.github.gjaku1031.pocketop.text.Texts;
 
@@ -87,18 +84,10 @@ final class PhoneScreenState {
     final String homeTiles;
     /** 저장된 데스크탑 페이지 타일의 자리 (#129) */
     final String desktopTiles;
-    /** 깔린 확장이 붙인 타일 (#40) */
-    final List<ExtensionTile> extensionTiles;
-    /** 방금 눌렀는데 뜨자마자 실패한 확장 타일의 홈 이름. 잠깐 뒤에 빠진다 */
-    final Set<String> failedTiles;
-    /** 깔린 확장이 더한 설정 항목 (마켓의 확장 화면. 설정 페이지의 것은 {@link #settings} 에도 있다) */
-    final List<ExtensionSettings.Shown> extensionSettings;
     /** 쓰는 사람이 만든 타일 (#157) */
     final PhoneScreenGather.Mine mine;
     /** Pocketop 알림 (#16) */
     final NoticeBoard notices;
-    /** 마켓 (#38): 홈 타일의 업데이트 수와 마켓 페이지 */
-    final MarketDesk.State market;
     /** 설정 페이지가 보일 때만: 그 페이지가 읽는 값. 아니면 null (#15) */
     final SettingsPage.Values settings;
 
@@ -124,12 +113,8 @@ final class PhoneScreenState {
         side = b.side;
         homeTiles = b.homeTiles;
         desktopTiles = b.desktopTiles;
-        extensionTiles = b.extensionTiles;
-        failedTiles = b.failedTiles;
-        extensionSettings = b.extensionSettings;
         mine = b.mine;
         notices = b.notices;
-        market = b.market;
         settings = b.settings;
     }
 
@@ -163,12 +148,8 @@ final class PhoneScreenState {
         b.side = side;
         b.homeTiles = homeTiles;
         b.desktopTiles = desktopTiles;
-        b.extensionTiles = extensionTiles;
-        b.failedTiles = failedTiles;
-        b.extensionSettings = extensionSettings;
         b.mine = mine;
         b.notices = notices;
-        b.market = market;
         b.settings = settings;
         return b;
     }
@@ -189,12 +170,8 @@ final class PhoneScreenState {
         MonitorSummary monitor = MonitorSummary.NONE;
         boolean wireless = true, side = true;
         String homeTiles = "", desktopTiles = "";
-        List<ExtensionTile> extensionTiles = List.of();
-        Set<String> failedTiles = Set.of();
-        List<ExtensionSettings.Shown> extensionSettings = List.of();
         PhoneScreenGather.Mine mine = PhoneScreenGather.Mine.NONE;
         NoticeBoard notices = NoticeBoard.NONE;
-        MarketDesk.State market = MarketDesk.State.NONE;
         SettingsPage.Values settings;
 
         Builder page(PhoneScreenTiles.Page p) { page = p; return this; }
@@ -212,10 +189,8 @@ final class PhoneScreenState {
         Builder side(boolean on) { side = on; return this; }
         Builder homeTiles(String saved) { homeTiles = saved; return this; }
         Builder desktopTiles(String saved) { desktopTiles = saved; return this; }
-        Builder extensions(List<ExtensionTile> tiles, Set<String> failed, List<ExtensionSettings.Shown> settings) { extensionTiles = tiles; failedTiles = failed; extensionSettings = settings; return this; }
         Builder mine(PhoneScreenGather.Mine m) { mine = m; return this; }
         Builder notices(NoticeBoard n) { notices = n; return this; }
-        Builder market(MarketDesk.State m) { market = m; return this; }
         Builder settings(SettingsPage.Values v) { settings = v; return this; }
 
         PhoneScreenState build() { return new PhoneScreenState(this); }

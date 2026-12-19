@@ -12,7 +12,7 @@ import io.github.gjaku1031.pocketop.terminal.TerminalBackend;
  * 프로세스에 하나이고 Activity 보다 오래 산다 ({@link PocketopService} 가 프로세스를 붙잡아 둔다):
  * 화면이 닫히거나 최근 앱에서 지워도 셸이 이어진다. 앱 재설치·강제 종료 때는 끊긴다.
  * <p>
- * 터미널은 데스크탑의 터미널과 폰 터미널이다 (ADR-0031 결정 4). 폰 알림은 확장 공통 알림(pocketop-ext notify)만 낸다.
+ * 터미널은 데스크탑의 터미널과 폰 터미널이다 (ADR-0031 결정 4).
  * Activity 는 {@link #attach} 와 {@link #detach} 만 알린다. 새 Activity 의 onCreate 가 옛 Activity 의 onDestroy 보다
  * 먼저 올 수 있어서, 누가 지금 붙어 있는지는 여기서만 정한다. 메인 스레드 전용.
  */
@@ -40,15 +40,10 @@ final class Session {
         MoonlightStream newMoonlight();
         /** 메인 스레드에서 ms 뒤에 */
         void later(long ms, Runnable r);
-        /** 확장의 모니터 앱을 띄운다·내린다 (#40, {@link MonitorPrograms.Port}) */
-        void startProgram(io.github.gjaku1031.pocketop.extension.ExtensionRun run, java.util.function.IntConsumer ended);
-        void stopProgram(io.github.gjaku1031.pocketop.extension.ExtensionRun run);
     }
 
     private final Platform platform;
     private TerminalBackend local;
-    /** 폰 터미널에서 도는 확장의 프로그램들 (#40) */
-    final CommandTerminals commands = new CommandTerminals(() -> System.nanoTime() / 1_000_000);
     /** 게스트가 연 주소를 받는 소켓을 열었다 (처음 붙을 때 한 번) */
     private boolean openListened;
     /** 게스트가 연 주소를 브라우저에 (붙은 화면이 port) */
@@ -56,10 +51,7 @@ final class Session {
     /** 머리줄 module (#461): 화면이 없어도 잠깐 알림을 온 때부터 센다. 단조 시계, 사라질 때 다시 그리기는 메인 스레드 예약 */
     private final PhoneHeadline headline = new PhoneHeadline(() -> System.nanoTime() / 1_000_000, this::headlineLater);
     /** 모니터 앱 module (#163): 지금 모니터 앱·Pocketop 이 데스크탑을 내린 까닭. 문라이트 adapter 는 이 세션의 스트림을 쓴다 */
-    private final MonitorApps apps = new MonitorApps(new MoonlightApp(this::moonlight, this::moonlightIfMade), new MonitorPrograms(new MonitorPrograms.Port() {
-        @Override public void start(io.github.gjaku1031.pocketop.extension.ExtensionRun run, java.util.function.IntConsumer ended) { platform.startProgram(run, ended); }
-        @Override public void stop(io.github.gjaku1031.pocketop.extension.ExtensionRun run) { platform.stopProgram(run); }
-    }, () -> System.nanoTime() / 1_000_000));
+    private final MonitorApps apps = new MonitorApps(new MoonlightApp(this::moonlight, this::moonlightIfMade));
     private MoonlightStream moonlight;
     private Ui attached;
 
@@ -137,8 +129,6 @@ final class Session {
     void stopGuest() {
         guestStopped = true;
         if (local != null) local.finish();
-        commands.stopAll();   // 다시 띄우지 않는다: 사람이 타일을 다시 누른다
-        apps.stopPrograms();
         Log.i(TAG, "게스트 멈춤: 로컬 터미널");
     }
 

@@ -4,7 +4,7 @@ import android.util.Log;
 
 /**
  * 모니터 앱 module (#163): 지금 모니터 앱과 그 앞이 무엇인지를 쥔다. 바깥은 '이 앱으로 바꿔라'({@link #open})와
- * '앞이 무엇인가'({@link #front})만 안다. 앱마다 다른 켜고 끄기·키·마우스는 앱마다의 {@link Adapter}({@link DesktopApp}, {@link MoonlightApp}, {@link ProgramApp})가,
+ * '앞이 무엇인가'({@link #front})만 안다. 앱마다 다른 켜고 끄기·키·마우스는 앱마다의 {@link Adapter}({@link DesktopApp}, {@link MoonlightApp})가,
  * 데스크탑을 보일 수 없는 동안의 모니터 안내({@link MonitorNotice})는 이 module 의 상태(Pocketop 이 내린 까닭 + 데스크탑 adapter 가 읽은 상태)다.
  * <p>
  * 세션에 하나 (Activity 보다 오래 산다). 문라이트 adapter 는 세션의 스트림을 쓰므로 늘 있고, 데스크탑 adapter 와 화면 쪽
@@ -19,9 +19,7 @@ final class MonitorApps {
         DESKTOP,
         /** 문라이트 (영상이 오기 전의 상태 글 포함) */
         MOONLIGHT,
-        /** 확장의 프로그램이 보인다 (#40) */
-        PROGRAM,
-        /** 모니터 앱은 데스크탑이나 확장의 프로그램인데 보일 수 없다: 모니터 안내 ({@link #shownNotice}) */
+        /** 모니터 앱은 데스크탑인데 보일 수 없다: 모니터 안내 ({@link #notice}) */
         NOTICE
     }
 
@@ -39,9 +37,7 @@ final class MonitorApps {
         void releaseInput();
         /** 단축키 하나를 치고 뗀다 (즐겨찾기 타일, #157). 지금 받을 곳이 없으면 false. layout 은 데스크탑이 자리를 푸는 배열 */
         default boolean strike(io.github.gjaku1031.pocketop.favourite.Shortcut s, io.github.gjaku1031.pocketop.input.KeyboardLayout layout) { return false; }
-        /** 이 모니터 앱 안의 다음 것으로 (확장의 프로그램이 여럿). 더 없으면 false: 전환이 다음 모니터 앱으로 간다 */
-        default boolean step() { return false; }
-        /** 앞일 때 마우스가 갈 컴포지터 (데스크탑, 확장의 프로그램) */
+        /** 앞일 때 마우스가 갈 컴포지터 (데스크탑) */
         default io.github.gjaku1031.pocketop.gui.GuiClient gui() { return null; }
         /** 앞일 때 마우스가 갈 스트림 PC (문라이트) */
         default io.github.gjaku1031.pocketop.moonlight.StreamInput stream() { return null; }
@@ -66,9 +62,7 @@ final class MonitorApps {
         void afterSwitch();
     }
 
-    /** 확장의 프로그램들 (#40). 화면이 떨어져도 돈다 */
-    private final MonitorPrograms programs;
-    /** 모니터 앱마다의 adapter. 컴포지터를 쓰는 데스크탑과 확장의 프로그램은 화면이 붙어 있을 때만 있다 ({@link #attach}) */
+    /** 모니터 앱마다의 adapter. 컴포지터를 쓰는 데스크탑은 화면이 붙어 있을 때만 있다 ({@link #attach}) */
     private final java.util.Map<MonitorApp, Adapter> adapters = new java.util.EnumMap<>(MonitorApp.class);
     private DesktopApp desktop;
     private Screen screen;
@@ -79,12 +73,7 @@ final class MonitorApps {
     /** Pocketop 이 일부러 데스크탑을 내린 까닭과 그 아래 글 (백업·다시 설치·데스크탑 끄기). 없으면 null */
     private Integer hold, holdHint;
 
-    /** 확장의 프로그램이 뜨지 못한 것을 듣는 화면 */
-    private java.util.function.Consumer<io.github.gjaku1031.pocketop.extension.ExtensionRun> failed = run -> { };
-
-    MonitorApps(MoonlightApp moonlight, MonitorPrograms programs) {
-        this.programs = programs;
-        programs.listen(this::programEnded);
+    MonitorApps(MoonlightApp moonlight) {
         adapters.put(MonitorApp.MOONLIGHT, moonlight);
     }
 
@@ -94,9 +83,6 @@ final class MonitorApps {
         this.screen = screen;
         this.desktop = desktop;
         adapters.put(MonitorApp.DESKTOP, desktop);
-        adapters.put(MonitorApp.PROGRAM, new ProgramApp(programs, desktop));
-        // 새 화면의 컴포지터 연결은 처음 값에서 시작한다
-        if (app == MonitorApp.PROGRAM) desktop.front(programs.mark());
         if (hold != null) desktop.wanted(false);
     }
 
@@ -105,9 +91,7 @@ final class MonitorApps {
         if (this.screen != screen) return;
         this.screen = null;
         this.desktop = null;
-        failed = run -> { };
         adapters.remove(MonitorApp.DESKTOP);
-        adapters.remove(MonitorApp.PROGRAM);
     }
 
     /** 모니터 앱이나 내린 까닭이 바뀌면 r 을 부른다 (폰 타일·머리줄) */
@@ -125,52 +109,7 @@ final class MonitorApps {
     void open(MonitorApp to) {
         enter(to);
         if (to == MonitorApp.DESKTOP && hold != null && hold == MonitorNotice.QUIT) setHold(null, null);
-        else if (to == MonitorApp.DESKTOP && desktop != null && desktopFailed()) {
-            if (programs.isEmpty()) desktop.restart();
-            else {   // 컴포지터째 새로 띄우면 그 위의 확장의 프로그램이 함께 끝난다
-                desktop.wanted(false);
-                desktop.wanted(true);
-            }
-        }
-        settle();
-    }
-
-    /**
-     * 확장의 프로그램으로 (#40, 규격 3.5 의 monitor): 떠 있으면 앞으로, 아니면 띄운다. label 은 뜨는 동안의 안내에 쓸 이름.
-     * 백업·다시 설치 동안에는 열지 않는다: 게스트의 파일을 통째로 다루는 중이다
-     */
-    void openProgram(io.github.gjaku1031.pocketop.extension.ExtensionRun run, String label) {
-        if (hold != null && hold != MonitorNotice.QUIT) return;
-        programs.open(run, label);
-        enter(MonitorApp.PROGRAM);
-        settle();
-    }
-
-    /** 확장의 프로그램이 떠 있다. 데스크탑을 꺼 둔 채로도 뜬다 */
-    boolean programsOpen() { return !programs.isEmpty(); }
-
-    /** 확장의 프로그램을 모두 내린다 */
-    void stopPrograms() { programs.stopAll(); }
-
-    /** 붙은 화면이 듣는다. {@link #detach} 하면 끊긴다 */
-    void onProgramFailed(java.util.function.Consumer<io.github.gjaku1031.pocketop.extension.ExtensionRun> r) { failed = r; }
-
-    /** 컴포지터가 그 실행 표시의 창이 떴다고 알렸다 (#40): 안내를 걷는다 */
-    void programShown(String mark) {
-        if (!programs.shown(mark)) return;
-        if (screen != null) screen.applyFront();
-        changed();
-    }
-
-    /** 확장의 프로그램이 끝났다. 앞이었으면 데스크탑으로. 사람이 꺼 둔 데스크탑은 그대로 둔다: 데스크탑을 고른 것이 아니다 */
-    private void programEnded(io.github.gjaku1031.pocketop.extension.ExtensionRun run, boolean notUp) {
-        Log.i(TAG, "확장의 모니터 앱 " + run.mark() + (notUp ? " 이 뜨지 못함" : " 이 끝남"));
-        if (notUp) failed.accept(run);
-        if (app != MonitorApp.PROGRAM || programs.front() != null) {
-            changed();
-            return;
-        }
-        enter(MonitorApp.DESKTOP);
+        else if (to == MonitorApp.DESKTOP && desktop != null && desktopFailed()) desktop.restart();
         settle();
     }
 
@@ -212,16 +151,8 @@ final class MonitorApps {
      * 키보드·마우스를 다시 잡는 일은 입력 잡기 module 이 한다 ({@link InputCapture#route}, #352)
      */
     void switchNext() {
-        Adapter now = adapters.get(app);
-        if (now != null && now.step()) {
-            Log.i(TAG, "단축키 Q → 다음 확장의 프로그램으로");
-            enter(app);
-            settle();
-            return;
-        }
         MonitorApp to = next();
         if (to == null) return;
-        if (to == MonitorApp.PROGRAM) programs.next();   // 앞인 것이 없을 때라 처음 것
         Log.i(TAG, "단축키 Q → 모니터 앱 " + to.id + " 로");
         open(to);
     }
@@ -230,14 +161,12 @@ final class MonitorApps {
     /**
      * 데스크탑을 내린다 (백업·다시 설치·데스크탑 끄기): 데스크탑에 눌린 키를 떼고, 모니터 화면이 Surface 를 거두고(다시 띄우지 않게),
      * 컴포지터를 내린다. 모니터는 그 까닭의 안내. hint 가 null 이면 '끝나면 다시 띄운다'. 짝은 {@link #release}.
-     * 확장의 프로그램 (#40) 은 데스크탑 끄기에서는 남는다: 컴포지터는 두고 데스크탑만 내린다. 나머지 까닭에서는 함께 내린다
      */
     void hold(int why, Integer hint) {
         setHold(why, hint);
-        if (why != MonitorNotice.QUIT) programs.stopAll();
         if (desktop != null) desktop.down();
         if (screen != null) screen.applyFront();
-        if (desktop != null && programs.isEmpty()) desktop.quit();
+        if (desktop != null) desktop.quit();
         changed();
     }
 
@@ -267,7 +196,7 @@ final class MonitorApps {
     // ================= 입력 =================
     /** 키 갈래 판단에 지금 모니터 앱을 적는다 ({@link KeyRoute} 는 순수 함수 그대로) */
     void fillRoute(KeyRoute.Input in) {
-        in.guiApp = app == MonitorApp.DESKTOP || app == MonitorApp.PROGRAM;
+        in.guiApp = app == MonitorApp.DESKTOP;
         in.moonlightApp = app == MonitorApp.MOONLIGHT;
         in.canSwitch = () -> next() != null;
     }
@@ -307,7 +236,6 @@ final class MonitorApps {
     /** 모니터의 앞. 데스크탑이면 모니터 안내까지 정한다 (게스트 상태를 읽는다) */
     Front front() {
         if (app == MonitorApp.MOONLIGHT) return Front.MOONLIGHT;
-        if (app == MonitorApp.PROGRAM) return programs.shown() ? Front.PROGRAM : Front.NOTICE;
         return notice().kind == MonitorNotice.Kind.NONE ? Front.DESKTOP : Front.NOTICE;
     }
 
@@ -320,20 +248,11 @@ final class MonitorApps {
         return MonitorNotice.of(st);
     }
 
-    /** 지금 모니터에 보일 안내: 확장의 프로그램이 앞이면 그것이 뜨는 중인지, 아니면 데스크탑의 것 */
-    MonitorNotice shownNotice() {
-        if (app != MonitorApp.PROGRAM) return notice();
-        return programs.shown() ? MonitorNotice.NONE : MonitorNotice.program(programs.label());
-    }
-
-    /** 앞에 보이는 확장의 프로그램. 없으면 null */
-    io.github.gjaku1031.pocketop.extension.ExtensionRun program() { return app == MonitorApp.PROGRAM ? programs.front() : null; }
-
     /** 데스크탑이 뜨지 않는다 (잇달아 죽어 멈췄거나 너무 오래 걸림): 우분투 데스크탑 타일이 다시 띄운다 (#114) */
     boolean desktopFailed() { return notice().kind == MonitorNotice.Kind.FAILED; }
 
-    /** 모니터 화면이 컴포지터의 SurfaceView 를 보인다: 확장의 프로그램이거나, 데스크탑이고 Pocketop 이 내리지 않았다 (Surface 가 있어야 컴포지터가 데스크탑을 띄운다) */
-    boolean guiSurface() { return app == MonitorApp.PROGRAM || app == MonitorApp.DESKTOP && hold == null; }
+    /** 모니터 화면이 컴포지터의 SurfaceView 를 보인다: 데스크탑이고 Pocketop 이 내리지 않았다 (Surface 가 있어야 컴포지터가 데스크탑을 띄운다) */
+    boolean guiSurface() { return app == MonitorApp.DESKTOP && hold == null; }
 
     /** 모니터 화면이 문라이트 영상 SurfaceView 를 보인다 (스트림은 Surface 가 있어야 연결을 시작한다) */
     boolean streamSurface() { return app == MonitorApp.MOONLIGHT; }
