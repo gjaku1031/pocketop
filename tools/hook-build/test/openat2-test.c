@@ -31,8 +31,9 @@ extern int hook_openat2(int, const char *, struct how *, size_t) __asm__("openat
 static int fail;
 #define CHECK(ok, ...) do { if (!(ok)) { printf("틀림: " __VA_ARGS__); printf("\n"); fail = 1; } } while (0)
 
-// 훅을 거치지 않는 시스템 콜
-static long raw(long nr, long a, long b, long c, long d, long e) {
+// 훅을 거치지 않는 시스템 콜. noinline 이라 번호가 레지스터로 들어와 svc 앞에 `mov x8, #번호` 가 없다: 훅의 rawsys.c 는
+// 그런 svc 를 고치지 않는다 (번호를 바로 앞에 적은 svc 만 고친다)
+__attribute__((noinline)) static long raw(long nr, long a, long b, long c, long d, long e) {
     register long x8 __asm__("x8") = nr;
     register long x0 __asm__("x0") = a;
     register long x1 __asm__("x1") = b;
