@@ -1,5 +1,6 @@
 package io.github.gjaku1031.pocketop.phoneoutput;
 
+import android.annotation.SuppressLint;
 import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Paint;
@@ -17,6 +18,7 @@ import android.widget.FrameLayout;
  * 커서는 Pocketop 화살표 하나만 그린다: 게스트가 정한 커서 그림을 폰에서도 쓰려면 모니터의 커서 레이어({@code CursorSprite})를
  * 이 Surface 에도 붙여야 한다 (아직 안 함). 메인 스레드.
  */
+@SuppressLint("ViewConstructor")   // 코드에서만 만든다 (PhoneOutput.on). XML 로 부풀리지 않는다
 public final class PhoneOutputView extends FrameLayout implements SurfaceHolder.Callback {
     /** 이 화면이 알리는 것 */
     public interface Listener {
@@ -98,10 +100,16 @@ public final class PhoneOutputView extends FrameLayout implements SurfaceHolder.
         switch (ev.getActionMasked()) {
             case MotionEvent.ACTION_DOWN: listener.touch(0, x, y); break;
             case MotionEvent.ACTION_MOVE: listener.touch(2, x, y); break;
-            case MotionEvent.ACTION_UP:
+            case MotionEvent.ACTION_UP: listener.touch(1, x, y); performClick(); break;
             case MotionEvent.ACTION_CANCEL: listener.touch(1, x, y); break;
             default: break;
         }
+        return true;
+    }
+
+    /** 손가락을 뗀 것을 접근성 서비스에도 누름으로 알린다. 하는 일은 위 onTouchEvent 가 이미 했다 */
+    @Override public boolean performClick() {
+        super.performClick();
         return true;
     }
 
