@@ -133,12 +133,17 @@ final class AndroidPhoneScreenSources {
                     return () -> r.unlisten(c);
                 }),
                 new Cable(act, h),
-                // 무선 디버깅 (#499): 타일·개발자 옵션·시스템 어느 쪽이 바꿔도. 쓰기 설정(#18)의 바뀜은 위 설정 원천이 알린다
-                source(() -> PocketopSettings.wirelessUse(act) && WirelessDebugging.on(act), c -> {
+                // 자식 프로세스 한도 (데스크탑 타일): 무선 디버깅이 켜져 있으면 꽂을 때 풀리므로 열린 것으로 본다. 무선 디버깅은 타일·개발자 옵션·
+                // 시스템 어느 쪽이 바꿔도, 한도 설정은 앱·셸이 써도 알린다. 개발자 옵션 스위치(시스템 속성)는 들을 길이 없어 다른 바뀜 때 다시 읽는다.
+                // 쓰기 설정의 바뀜은 위 설정 원천이 알린다
+                source(() -> new PhoneScreenGather.DesktopLimit(io.github.gjaku1031.pocketop.childlimit.ChildProcessLimit.gate(
+                        io.github.gjaku1031.pocketop.childlimit.ChildProcessLimitKeeper.of(act).status(), PocketopSettings.wirelessUse(act) && WirelessDebugging.on(act)),
+                        io.github.gjaku1031.pocketop.capability.Api.android14()), c -> {
                     android.database.ContentObserver o = new android.database.ContentObserver(h) {
                         @Override public void onChange(boolean self) { c.run(); }
                     };
                     WirelessDebugging.watch(act, o);
+                    act.getContentResolver().registerContentObserver(android.provider.Settings.Global.getUriFor(io.github.gjaku1031.pocketop.childlimit.ChildProcessLimit.SETTING), false, o);
                     return () -> act.getContentResolver().unregisterContentObserver(o);
                 }),
                 source(() -> NoticeBoard.of(AndroidNotices.of(act).notices), c -> {

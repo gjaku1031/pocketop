@@ -15,9 +15,11 @@ import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.TextView;
 
+import io.github.gjaku1031.pocketop.capability.Api;
 import io.github.gjaku1031.pocketop.capability.Capabilities;
 import io.github.gjaku1031.pocketop.capability.Capability;
 import io.github.gjaku1031.pocketop.capability.DexWatch;
+import io.github.gjaku1031.pocketop.childlimit.ChildProcessLimit;
 import io.github.gjaku1031.pocketop.childlimit.ChildProcessLimitKeeper;
 import io.github.gjaku1031.pocketop.guest.GuestInstall;
 import io.github.gjaku1031.pocketop.guest.GuestManifest;
@@ -456,8 +458,10 @@ public class GuideActivity extends Activity {
 
     private DesktopStep desktopLook() {
         GuestState g = GuestState.read();
+        // 페어링했으면 모니터를 꽂을 때 셸로 풀린다. 아니면 이미 풀렸다고 읽힐 때만 연다 (개발자 옵션의 스위치, 받아 둔 권한으로 쓴 값)
         boolean paired = PocketopSettings.wirelessUse(this) && MonitorPacesetter.of(this).pairing() == MonitorPacesetter.Pairing.PAIRED;
-        return DesktopStep.of(GuestWork.PROCESS.now() != null, g.desktopUsable(), g.stage1Done(), paired, g.desktopInterrupted(), installer.freeBytes(), installer.desktopFree());
+        ChildProcessLimit.Gate gate = ChildProcessLimit.gate(ChildProcessLimitKeeper.of(this).status(), paired);
+        return DesktopStep.of(GuestWork.PROCESS.now() != null, g.desktopUsable(), g.stage1Done(), gate, g.desktopInterrupted(), installer.freeBytes(), installer.desktopFree());
     }
 
     private void desktop() {
@@ -473,11 +477,14 @@ public class GuideActivity extends Activity {
                 nextButton(R.string.guide_next);
                 return;
             case NO_UBUNTU: warn(Texts.get(R.string.install_need_ubuntu)); break;
-            case NO_WIRELESS:
-                warn(Texts.get(R.string.home_desktop_wireless));
-                para(Texts.get(R.string.guide_desktop_blocked));
+            case LIMITED:
+            case UNCONFIRMED:
+                // "안 풀림" 과 "풀렸는지 모름" 을 가른다: 개발자 옵션의 스위치를 켰는데 읽지 못하는 폰이면 뒤의 것이 보인다
+                warn(Texts.get(look == DesktopStep.LIMITED ? R.string.guide_desktop_limit_on : R.string.guide_desktop_limit_unknown));
+                para(Texts.get(Api.android14() ? R.string.guide_desktop_blocked_developer : R.string.guide_desktop_blocked));
                 pill(R.string.ubuntu_desktop_title, true, null);
                 pill(R.string.guide_desktop_to_wireless, false, () -> go(Guide.Step.WIRELESS));
+                if (Api.android14()) pill(R.string.guide_desktop_open_developer, false, () -> open(new Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS)));
                 break;
             default: installDesktop(look); break;
         }

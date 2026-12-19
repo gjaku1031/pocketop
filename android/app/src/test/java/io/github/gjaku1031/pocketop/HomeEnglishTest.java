@@ -40,7 +40,7 @@ class HomeEnglishTest {
         assertEquals(List.of("Phone terminal", "Ubuntu desktop", "KDE Plasma", "Notifications", "Nothing new", "Settings", "Quit", "Game streaming", "PC"),
                 on.stream().filter(java.util.Objects::nonNull).toList());
         for (PhoneHeadline.Guest g : PhoneHeadline.Guest.values()) {
-            noHangul(home(new PhoneScreenState.Builder().app(MonitorApp.DESKTOP, "PC").wireless(false).desktopInstalled(false)
+            noHangul(home(new PhoneScreenState.Builder().app(MonitorApp.DESKTOP, "PC").desktopLimit(new PhoneScreenGather.DesktopLimit(io.github.gjaku1031.pocketop.childlimit.ChildProcessLimit.Gate.UNCONFIRMED, false)).desktopInstalled(false)
                     .headline(new PhoneHeadline.State(false, g, PacesetterStatus.APPLIED, false))));
         }
     }

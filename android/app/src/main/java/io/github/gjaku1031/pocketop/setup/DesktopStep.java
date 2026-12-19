@@ -1,14 +1,18 @@
 package io.github.gjaku1031.pocketop.setup;
 
-/** 설치 가이드의 데스크탑 단계가 무엇을 보일지 (#26, 결정 69). 안드로이드 클래스를 쓰지 않는다 (단위 시험) */
+import io.github.gjaku1031.pocketop.childlimit.ChildProcessLimit;
+
+/** 설치 가이드의 데스크탑 단계가 무엇을 보일지 (결정 69). 안드로이드 클래스를 쓰지 않는다 (단위 시험) */
 public enum DesktopStep {
     /** 우분투를 만지는 일이 돈다: 진행을 보인다 */
     WORKING,
     /** 이미 깔렸다 */
     READY,
     NO_UBUNTU,
-    /** 페어링하지 않았다: 자식 프로세스 한도를 풀 수 없어 안드로이드가 데스크탑을 죽인다 */
-    NO_WIRELESS,
+    /** 자식 프로세스 한도가 켜져 있고 풀 셸 길도 없다: 안드로이드가 데스크탑을 죽인다 */
+    LIMITED,
+    /** 한도가 풀렸는지 확인하지 못했고 풀 셸 길도 없다 ({@link ChildProcessLimit.Gate#UNCONFIRMED}): 막는 쪽으로 둔다 */
+    UNCONFIRMED,
     /** 자리가 모자라 시작할 수 없다 */
     SHORT,
     /** 깔다가 끊겼다 */
@@ -16,17 +20,23 @@ public enum DesktopStep {
     INSTALL;
 
     /**
+     * 지금 단계가 보일 것을 고른다.
+     *
      * @param busy        우분투를 만지는 일이 돈다 (백업·복원 포함)
      * @param done        데스크탑을 띄울 수 있다
      * @param ubuntu      우분투 1단계가 끝났다
-     * @param paired      무선 디버깅을 쓰고 페어링했다
+     * @param gate        데스크탑 설치 문턱 ({@link ChildProcessLimit#gate}: 한도가 풀렸거나, 페어링해 모니터를 꽂을 때 풀 수 있다)
      * @param interrupted 데스크탑을 풀다가 또는 마무리하다 끊겼다
+     * @param free        우분투 자리에 남은 바이트
+     * @param need        데스크탑 설치에 드는 바이트
+     * @return 보일 것
      */
-    public static DesktopStep of(boolean busy, boolean done, boolean ubuntu, boolean paired, boolean interrupted, long free, long need) {
+    public static DesktopStep of(boolean busy, boolean done, boolean ubuntu, ChildProcessLimit.Gate gate, boolean interrupted, long free, long need) {
         if (busy) return WORKING;
         if (done) return READY;
         if (!ubuntu) return NO_UBUNTU;
-        if (!paired) return NO_WIRELESS;
+        if (gate == ChildProcessLimit.Gate.LIMITED) return LIMITED;
+        if (gate == ChildProcessLimit.Gate.UNCONFIRMED) return UNCONFIRMED;
         if (free < need) return SHORT;
         return interrupted ? CONTINUE : INSTALL;
     }

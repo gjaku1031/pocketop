@@ -76,8 +76,8 @@ final class PhoneScreenState {
     final List<CameraList.Entry> cams;
     /** 모니터 요약 (#464) */
     final MonitorSummary monitor;
-    /** 무선 디버깅이 켜져 있음 (#499, 홈 타일 부제·흐림) */
-    final boolean wireless;
+    /** 자식 프로세스 한도 (홈의 데스크탑 타일 부제) */
+    final PhoneScreenGather.DesktopLimit desktopLimit;
     /** 오른쪽 칸을 보인다 (#140). 아래 두 자리는 이에 맞는 것이다 ({@code HomeSlots.Area.when}) */
     final boolean side;
     /** 저장된 홈 타일의 자리 ({@link io.github.gjaku1031.pocketop.settings.HomeSlots}, #27). 비었으면 처음 배치 */
@@ -109,7 +109,7 @@ final class PhoneScreenState {
         mics = b.mics;
         cams = b.cams;
         monitor = b.monitor;
-        wireless = b.wireless;
+        desktopLimit = b.desktopLimit;
         side = b.side;
         homeTiles = b.homeTiles;
         desktopTiles = b.desktopTiles;
@@ -144,7 +144,7 @@ final class PhoneScreenState {
         b.page = page; b.headline = headline; b.app = app; b.moonLabel = moonLabel; b.mouse = mouse; b.keyboard = keyboard;
         b.desktopInstalled = desktopInstalled; b.desktopFailed = desktopFailed; b.audioTarget = audioTarget; b.audioNow = audioNow; b.outputs = new ArrayList<>(outputs);
         b.micKey = micKey; b.cameraKey = cameraKey; b.orientation = orientation; b.mics = mics; b.cams = cams; b.monitor = monitor;
-        b.wireless = wireless;
+        b.desktopLimit = desktopLimit;
         b.side = side;
         b.homeTiles = homeTiles;
         b.desktopTiles = desktopTiles;
@@ -168,7 +168,8 @@ final class PhoneScreenState {
         List<MicChoice.Entry> mics;
         List<CameraList.Entry> cams;
         MonitorSummary monitor = MonitorSummary.NONE;
-        boolean wireless = true, side = true;
+        boolean side = true;
+        PhoneScreenGather.DesktopLimit desktopLimit = PhoneScreenGather.DesktopLimit.OPEN;
         String homeTiles = "", desktopTiles = "";
         PhoneScreenGather.Mine mine = PhoneScreenGather.Mine.NONE;
         NoticeBoard notices = NoticeBoard.NONE;
@@ -185,7 +186,7 @@ final class PhoneScreenState {
         Builder mic(String key, List<MicChoice.Entry> list) { micKey = key; mics = list; return this; }
         Builder camera(String key, String orient, List<CameraList.Entry> list) { cameraKey = key; orientation = orient; cams = list; return this; }
         Builder monitor(MonitorSummary m) { monitor = m; return this; }
-        Builder wireless(boolean on) { wireless = on; return this; }
+        Builder desktopLimit(PhoneScreenGather.DesktopLimit l) { desktopLimit = l; return this; }
         Builder side(boolean on) { side = on; return this; }
         Builder homeTiles(String saved) { homeTiles = saved; return this; }
         Builder desktopTiles(String saved) { desktopTiles = saved; return this; }

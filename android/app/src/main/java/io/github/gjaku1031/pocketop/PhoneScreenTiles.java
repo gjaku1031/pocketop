@@ -2,6 +2,7 @@ package io.github.gjaku1031.pocketop;
 
 import io.github.gjaku1031.pocketop.camera.CameraChoice;
 import io.github.gjaku1031.pocketop.camera.CameraList;
+import io.github.gjaku1031.pocketop.childlimit.ChildProcessLimit;
 import io.github.gjaku1031.pocketop.favourite.Favourite;
 import io.github.gjaku1031.pocketop.media.MediaInUse;
 import io.github.gjaku1031.pocketop.media.MicChoice;
@@ -128,6 +129,15 @@ final class PhoneScreenTiles {
     }
 
     /**
+     * 데스크탑 타일의 한도 부제: "안 풀림" 과 "풀렸는지 모름" 을 가르고, 푸는 길을 붙인다 (무선 디버깅, 14 이상은 개발자 옵션도).
+     * 무선 디버깅이 켜져 있으면 부르지 않는다 (모니터를 꽂을 때 풀린다)
+     */
+    private static String limitSub(PhoneScreenGather.DesktopLimit l) {
+        String way = Texts.get(l.developer() ? R.string.home_desktop_way_both : R.string.home_desktop_way_wireless);
+        return Texts.get(l.gate() == ChildProcessLimit.Gate.LIMITED ? R.string.home_desktop_limit_on : R.string.home_desktop_limit_unknown, way);
+    }
+
+    /**
      * 홈에 놓을 수 있는 타일. 차례는 자리와 상관없다 (자리는 {@link HomeSlots}).
      * 우분투가 없으면 데스크탑 타일은 부제로 알리고 흐리게 (#303)
      */
@@ -139,7 +149,7 @@ final class PhoneScreenTiles {
         if (s.headline.guest.unusable()) { t.sub = Texts.get(R.string.home_desktop_no_guest); t.dim = true; }   // 누르면 설정 › 우분투
         else if (!s.desktopUsable()) { t.sub = Texts.get(R.string.home_desktop_not_installed); t.dim = true; }
         else if (s.desktopFailed) { t.sub = Texts.get(R.string.home_desktop_failed); t.alert = true; }   // 모니터의 '멈췄어요' 안내와 같은 할 일 (#114)
-        else if (!s.wireless) t.sub = Texts.get(R.string.home_desktop_wireless);   // 알리기만 한다: 이미 깐 데스크탑은 그대로 열린다 (결정 69)
+        else if (s.desktopLimit.gate() != ChildProcessLimit.Gate.OPEN) t.sub = limitSub(s.desktopLimit);   // 알리기만 한다: 이미 깐 데스크탑은 그대로 열린다 (결정 69)
         hs.add(t);
         if (s.moonLabel != null) { t = new TileGrid.Tile(PocketopSettings.STREAMING_TILE, I_MOON, Texts.get(R.string.home_moonlight)); t.sub = s.moonLabel; t.on = s.app == MonitorApp.MOONLIGHT; hs.add(t); }   // 누르면 모니터에 띄우고 폰은 문라이트 페이지 (#229)
         // 종료 타일 (#496 사용자 12-09). 데스크탑 페이지의 '데스크탑 끄기'(같은 아이콘)와

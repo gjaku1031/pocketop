@@ -18,8 +18,11 @@ import java.nio.charset.StandardCharsets;
  *     Pocketop 은 앱 이름으로 넣는다</li>
  * <li>상주 → {@code ok} 또는 {@code err <까닭>}</li>
  * </ol>
+ * 글 대신 {@value #WHO} 한 줄을 보내면 상주는 {@code me <목표Hz> <폴링us> <APK 경로>} 로 답하고 끝낸다 ({@link #ask}). Pocketop 이 모니터를 꽂을 때
+ * 상주가 살아 있고 지금 설정과 같은지 셸(무선 디버깅)에 붙지 않고 보는 길이다. 이 말을 모르는 앞 판의 상주는 {@code err} 로 답해
+ * Pocketop 이 예전처럼 셸로 띄운다.
  * <p>
- * 받는 일은 이것 하나다: 글을 클립보드에 넣는 것 말고는 아무것도 하지 않는다. 안드로이드 클래스를 쓰지 않는다 (단위 시험이 스트림으로 돌린다).
+ * 받는 일은 이 둘이다: 글을 클립보드에 넣는 것과 제 시작 인자를 알려 주는 것 말고는 아무것도 하지 않는다. 안드로이드 클래스를 쓰지 않는다 (단위 시험이 스트림으로 돌린다).
  */
 @NotShown("셸 프로세스의 로그와 디버그 인텐트의 답")
 public final class ClipDoor {
@@ -27,6 +30,9 @@ public final class ClipDoor {
     public static final String PORT_FILE = "/data/local/tmp/pocketop-clip.port";
     static final String HELLO = "POCKETOPCLIP1";
     private static final String SECRET = " secret";
+    /** 상주에게 시작 인자를 묻는 줄 */
+    static final String WHO = "who";
+    private static final String ME = "me ";
     /** {@code ClipDescription.EXTRA_IS_SENSITIVE} (안드로이드 13 부터 이름이 있고, 앞 판에서는 아무 뜻이 없다) */
     public static final String SENSITIVE = "android.content.extra.IS_SENSITIVE";
     /** 받는 글의 상한 (UTF-8 바이트). 클립보드 Binder 한도보다 넉넉하다: 넘으면 Pocketop 이 문을 쓰지 않는다 */
@@ -38,16 +44,20 @@ public final class ClipDoor {
     private ClipDoor() { }
 
     /**
-     * 상주 쪽: 연결 하나를 끝까지. 결과 한 줄 (로그용, 글 내용 없음).
-     * 토큰이 맞지 않거나 형식이 틀리면 글을 받지 않고 끝낸다
+     * 상주 쪽: 연결 하나를 끝까지. 토큰이 맞지 않거나 형식이 틀리면 글을 받지 않고 끝낸다.
+     *
+     * @param about  {@value #WHO} 에 답할 제 시작 인자 ({@code <목표Hz> <폴링us> <APK 경로>})
+     * @param authed 서로 확인한 뒤에 부른다 (글을 받는 동안 시한을 늘린다)
+     * @return 결과 한 줄 (로그용, 글 내용 없음)
      */
-    public static String serve(InputStream in, OutputStream out, String token, Setter setter, Runnable authed) throws IOException {
+    public static String serve(InputStream in, OutputStream out, String token, String about, Setter setter, Runnable authed) throws IOException {
         DoorAuth.Refusal no = DoorAuth.serve(in, out, token, HELLO, "");
         if (no == DoorAuth.Refusal.TOKEN) return "거절: 토큰이 맞지 않음";
         if (no != null) return "거절: 형식이 틀림";
         authed.run();
         int n;
         String size = DoorAuth.readLine(in);
+        if (size.equals(WHO)) { DoorAuth.writeLine(out, ME + about); return "물음에 답함"; }
         boolean secret = size.endsWith(SECRET);
         try { n = Integer.parseInt(secret ? size.substring(0, size.length() - SECRET.length()) : size); }
         catch (NumberFormatException e) { DoorAuth.writeLine(out, "err 길이가 숫자가 아님"); return "거절: 길이가 숫자가 아님"; }
@@ -72,6 +82,63 @@ public final class ClipDoor {
         if (r.equals("ok")) return null;
         return r.startsWith("err ") ? "상주가 넣지 못함: " + r.substring(4) : "모르는 답";
     }
+
+    /**
+     * Pocketop 쪽: 상주에게 시작 인자를 묻는다. 확인이 안 되거나(토큰이 다르다, 다른 것이 포트를 잡았다) 이 말을 모르는 앞 판이면 null.
+     *
+     * @return {@code <목표Hz> <폴링us> <APK 경로>} 또는 null
+     */
+    public static String ask(InputStream in, OutputStream out, String token) throws IOException {
+        if (DoorAuth.join(in, out, token, HELLO, "") != null) return null;
+        DoorAuth.writeLine(out, WHO);
+        String r = DoorAuth.readLine(in);
+        return r.startsWith(ME) ? r.substring(ME.length()) : null;
+    }
+
+    /** 문에 붙기·답 기다리기 상한: 상주가 살아 있으면 루프백이라 곧 답한다. 넘으면 셸 길로 간다 */
+    static final int ASK_CONNECT_MS = 500, ASK_READ_MS = 2_000;
+
+    /**
+     * Pocketop 쪽: 127.0.0.1 의 그 포트에 붙어 {@link #ask} 한다. 막히며 돈다 (뒷 스레드에서만).
+     *
+     * @param port  상주가 {@link #PORT_FILE} 에 적은 포트 (못 읽었으면 -1)
+     * @param token 상주에게 준 토큰
+     * @return 상주의 답, 또는 null (포트를 모름, 아무도 듣지 않음, 확인 안 됨, 앞 판의 상주, 시한 넘김)
+     */
+    public static String ask(int port, String token) {
+        if (port <= 0) return null;
+        try (java.net.Socket s = new java.net.Socket()) {
+            s.connect(new java.net.InetSocketAddress(java.net.InetAddress.getLoopbackAddress(), port), ASK_CONNECT_MS);
+            s.setSoTimeout(ASK_READ_MS);
+            return ask(s.getInputStream(), s.getOutputStream(), token);
+        } catch (IOException | RuntimeException e) {
+            // 상주가 죽어 포트가 닫혔다(ConnectException) 등: 셸 길로 간다
+            return null;
+        }
+    }
+
+    /**
+     * {@link #ask} 의 답이 띄우려는 상주와 같은가: 같으면 셸로 다시 띄울 까닭이 없다 (띄워도 새것이 물러난다, {@link Residents}).
+     *
+     * @param about  상주의 답 (null 이면 아니다)
+     * @param hz     띄우려는 목표 주사율
+     * @param pollUs 띄우려는 폴링 간격 (µs)
+     * @param apk    지금 Pocketop APK 경로 (업데이트하면 바뀐다: 옛 코드의 상주는 갈아 치운다)
+     * @return 같다
+     */
+    public static boolean same(String about, int hz, int pollUs, String apk) {
+        return about != null && about.equals(describe(hz, pollUs, apk));
+    }
+
+    /**
+     * 상주가 {@value #WHO} 에 답할 글.
+     *
+     * @param hz     목표 주사율
+     * @param pollUs 폴링 간격 (µs)
+     * @param apk    APK 경로
+     * @return {@code <목표Hz> <폴링us> <APK 경로>}
+     */
+    public static String describe(int hz, int pollUs, String apk) { return hz + " " + pollUs + " " + apk; }
 
     private static byte[] readExactly(InputStream in, int n) throws IOException {
         byte[] b = new byte[n];
