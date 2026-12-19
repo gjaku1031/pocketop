@@ -2,7 +2,7 @@ package io.github.gjaku1031.pocketop.guest;
 
 import io.github.gjaku1031.pocketop.R;
 import io.github.gjaku1031.pocketop.failure.ShownFailure;
-import io.github.gjaku1031.pocketop.settings.PocketopSettings;
+import io.github.gjaku1031.pocketop.settings.DeviceValues;
 import io.github.gjaku1031.pocketop.text.Texts;
 
 
@@ -27,23 +27,21 @@ import java.util.regex.Pattern;
  */
 public final class BackupPrefs {
     /**
-     * 담지 않는 설정 파일. pocketop-update: 업데이트 토큰이 이 폰 Keystore 열쇠로 암호화돼 있어 다른 폰·패키지에선 못 푼다 (ADR-0013).
-     * 남은 값(만료일)도 그 폰의 것이라 새로 정한다. {@link LastBackup}·종료 때 하기로 한 일·설치 가이드를 어디까지 했는지도 이 폰의 것이다.
-     */
-    static final String[] EXCLUDED = {"pocketop-update", LastBackup.PREFS, "pocketop-later", io.github.gjaku1031.pocketop.setup.Guide.PREFS};
-    /**
      * 사람이 이 폰의 화면에서만 바꾸는 값. 담지도, 백업에서 넣지도 않는다: 크래시 보고의 동의 (ADR-0056),
-     * 개발자 옵션 (켜면 서버의 에이전트도 쓴다. 켜기는 경고와 본인 확인, #15·#210)
+     * 개발자 옵션 (켜기는 경고와 본인 확인). 통째로 이 폰의 것인 저장소와 함께 {@link DeviceValues} 한 곳에 있다
      */
-    private static final Map<String, Set<String>> BY_HAND = Map.of("pocketop", Set.of(PocketopSettings.CRASH_REPORTS, PocketopSettings.DEVELOPER));
+    private static final Map<String, Set<String>> BY_HAND = DeviceValues.KEYS;
     private static final Pattern NAME = Pattern.compile("[A-Za-z0-9._-]{1,100}");
 
     private BackupPrefs() { }
 
-    /** 이 설정 파일을 백업에 담는지 */
+    /**
+     * 이 설정 파일을 백업에 담는지. 이 폰의 저장소({@link DeviceValues#STORES})는 담지 않고, 옛 백업에 들어 있어도 넣지 않는다
+     * @param name 저장소 이름
+     * @return 담고 넣으면 true
+     */
     public static boolean included(String name) {
-        for (String e : EXCLUDED) if (e.equals(name)) return false;
-        return NAME.matcher(name).matches();
+        return !DeviceValues.store(name) && NAME.matcher(name).matches();
     }
 
     private static boolean byHand(String file, String key) { return BY_HAND.getOrDefault(file, Set.of()).contains(key); }

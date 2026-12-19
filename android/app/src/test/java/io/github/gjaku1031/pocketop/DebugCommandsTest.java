@@ -650,4 +650,18 @@ class DebugCommandsTest {
         DebugCommands bare = new DebugCommands(later::add, replies::add, () -> true);
         for (String w : attached) bare.attach(w, c -> "");
     }
+
+    @Test
+    void 디버그_명령은_DUMP_권한을_단_입구로_온_인텐트만_읽는다() throws java.io.IOException {
+        assertTrue(DebugCommands.door("io.github.gjaku1031.pocketop.PocketopDebug"));
+        assertFalse(DebugCommands.door("io.github.gjaku1031.pocketop.PocketopActivity"), "런처 화면은 폰의 다른 앱도 부른다");
+        assertFalse(DebugCommands.door(null));
+        String m = java.nio.file.Files.readString(java.nio.file.Path.of("src/main/AndroidManifest.xml"));
+        int at = m.indexOf("android:name=\".PocketopDebug\"");
+        assertTrue(at > 0, "매니페스트에 디버그 입구가 있다");
+        String alias = m.substring(m.lastIndexOf("<activity-alias", at), m.indexOf("/>", at));
+        assertTrue(alias.contains("android:permission=\"android.permission.DUMP\""), alias);
+        assertTrue(alias.contains("android:targetActivity=\".PocketopActivity\""), alias);
+        assertTrue(DebugCommands.DOOR.endsWith(".PocketopDebug"));
+    }
 }

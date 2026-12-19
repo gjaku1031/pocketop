@@ -58,6 +58,13 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <!-- adb 디버그 인텐트의 입구 (docs/DEBUGGING.md, am start -n …/.PocketopDebug 와 문자열 extra). 같은 화면이지만 이 이름으로 온 인텐트만
+             디버그 명령으로 읽는다 (DebugCommands.door). DUMP 는 shell(adb)만 가진 권한이라 폰의 다른 앱은 이 입구로 보내지 못한다 -->
+        <activity-alias
+            android:name=".PocketopDebug"
+            android:targetActivity=".PocketopActivity"
+            android:exported="true"
+            android:permission="android.permission.DUMP" />
         <!-- 설치 가이드 (#24)와 권한 화면 (#230). 폰 화면에만 뜬다 -->
         <activity
             android:name=".GuideActivity"
