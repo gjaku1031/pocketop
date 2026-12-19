@@ -78,7 +78,7 @@ suite() {
   for prog in bunlike rustlike; do
     expect "$prog: 직접 부른 경로 호출이 rootfs 로" 0 "ok" -- /usr/bin/$prog paths
     for who in main thread; do
-      if [ -e "$root/rawsys-only/made-$who" ] || [ -e "$root/rawsys-only/dir-$who" ]; then echo "FAIL $prog: 옮기고 지운 것이 남음 ($who)"; fail=1; fi
+      [ ! -e "$root/rawsys-only/made-$who" ] && [ ! -e "$root/rawsys-only/dir-$who" ] || { echo "FAIL $prog: 옮기고 지운 것이 남음 ($who)"; fail=1; }
     done
     expect "$prog: DDNATV_RAW_PATHS=0 이면 고치지 않음" 0 "ok" -- DDNATV_RAW_PATHS=0 /usr/bin/$prog raw-off
     expect "$prog: dlopen 한 라이브러리의 직접 호출" 0 "ok" -- /usr/bin/$prog lib /usr/lib/rawsys-module.node
