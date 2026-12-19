@@ -1,5 +1,5 @@
 #!/bin/bash
-# 훅의 readlink 답 끝에 NUL 이 붙는지 시험 (patches/3386-readlink-nul.patch, #386).
+# 훅의 readlink 답 끝에 NUL 이 붙는지 시험 (DroidDeck#3386: 처음에는 당겨 온 패치, 12-20 부터 고정 commit 에 들어 있음. #386).
 # 임시 rootfs(이 기계의 ld.so·libc 사본 + 훅 + 시험 프로그램)를 만들어 앱이 게스트를 띄우는 방식(ld.so 로 직접, LD_PRELOAD 훅,
 # DDNATV_ROOT·DDNATV_REAL_EXE)대로 돌린다. 보는 것:
 #   - /proc/self/exe: 훅이 게스트 경로(/usr/bin/readlink-nul)로 바꿔 준 답 (setup.c copy_guest_exe)

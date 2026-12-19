@@ -3,35 +3,39 @@ Pocketop: 상류에 없는 Pocketop 의 고침 (이전 저장소 #308, F-37). Bu
 설계·측정은 docs/research/hook-direct-syscall-2026-12.md, 동작·환경 변수는 hook/rawtrap.c 머리말.
 상류(DroidDeck·Cortex)가 같은 일을 하게 되면 이 파일을 지우고 상류 것을 쓴다.
 
+diff --git a/tools/nativeguest/ddnatv-hook.c b/tools/nativeguest/ddnatv-hook.c
+index f0ab0da40..6ce4be02a 100644
 --- a/tools/nativeguest/ddnatv-hook.c
 +++ b/tools/nativeguest/ddnatv-hook.c
-@@ -76,6 +76,7 @@
- #include "hook/setup.c"
- #include "hook/files.c"
+@@ -82,6 +82,7 @@ _Static_assert(GOSYS_BLOB_SIZE <= 9216, "Pocketop: larger than upstream's, some
+ #include "hook/pocketop/long-sock.c" // Pocketop: 긴 유닉스 소켓 이름도 제자리에 파일로 있게 한다 (pocketop#165)
+ #include "hook/pocketop/getcwd.c" // Pocketop: 현재 폴더를 게스트 경로로 답한다 (pocketop#168)
  #include "hook/fileops.c"
 +#include "hook/rawtrap.c" // Pocketop: Bun 이 직접 부르는 경로 시스템 콜의 덫 (이전 저장소 #308)
  #include "hook/identity.c"
+ #include "hook/kept.c"
  #include "hook/privileged.c"
- #include "hook/env.c"
+diff --git a/tools/nativeguest/hook/env.c b/tools/nativeguest/hook/env.c
+index 5eb66ab58..318f78b66 100644
 --- a/tools/nativeguest/hook/env.c
 +++ b/tools/nativeguest/hook/env.c
-@@ -98,6 +98,7 @@
-     int has_link_root = 0;
+@@ -174,6 +174,7 @@ static char **prepare_ddnatv_env(char *const envp[], const char *real_exe, const
      int has_exec_loader = 0;
      int has_preload_list = 0;
+     int has_worker = 0;
 +    int has_rawtrap = 0; // Pocketop: 이전 저장소 #308
      const char *preload_value = NULL;
+     const char *become = NULL;
      while (envp && envp[count]) {
-         const char *e = envp[count];
-@@ -127,6 +128,7 @@
-             else if (strncmp(e, "DDNATV_HOSTNAME=", 16) == 0) has_hostname = 1;
-             else if (strncmp(e, "DDNATV_LINK_ROOT=", 17) == 0) has_link_root = 1;
+@@ -207,6 +208,7 @@ static char **prepare_ddnatv_env(char *const envp[], const char *real_exe, const
              else if (strncmp(e, "DDNATV_EXEC=", 12) == 0) has_exec_loader = 1;
+             else if (strncmp(e, "DDNATV_BECOME=", 14) == 0) become = e + 14;
+             else if (strncmp(e, "DDH_WORKER_PID=", 15) == 0) has_worker = 1;
 +            else if (strncmp(e, "DDNATV_RAWTRAP=", 15) == 0) has_rawtrap = 1;
              else if (strncmp(e, "DPKG_DEB_THREADS_MAX=", 21) == 0) has_threads_max = 1;
              else if (strncmp(e, "DEBIAN_FRONTEND=", 16) == 0) has_frontend = 1;
              else if (strncmp(e, "DEBCONF_FRONTEND=", 17) == 0) has_debconf_frontend = 1;
-@@ -266,6 +268,12 @@
+@@ -404,6 +406,12 @@ static char **prepare_ddnatv_env(char *const envp[], const char *real_exe, const
              new_env[dst++] = kernel;
          }
      }
@@ -44,9 +48,11 @@ Pocketop: 상류에 없는 Pocketop 의 고침 (이전 저장소 #308, F-37). Bu
      // This process looked for the ARM translator's files and found none: the programs it starts
      // need not look again (it takes a look at /proc/self/fd in each of them, see privileged.c)
      if (!has_nt && g_no_translator) {
+diff --git a/tools/nativeguest/hook/exec.c b/tools/nativeguest/hook/exec.c
+index 85d7c8efa..972ec91b3 100644
 --- a/tools/nativeguest/hook/exec.c
 +++ b/tools/nativeguest/hook/exec.c
-@@ -557,6 +557,13 @@
+@@ -577,6 +577,13 @@ static int ddnatv_execve(const char *filename, char *const argv[], char *const e
      }
  
      if (static_elf) prepare_static_program(static_elf);
@@ -58,9 +64,9 @@ Pocketop: 상류에 없는 Pocketop 의 고침 (이전 저장소 #308, F-37). Bu
 +    }
 +#endif
      char **ddnatv_env = prepare_ddnatv_env(envp, target, NULL);
-     int ret = run_execve(orig_execve, target, argv, ddnatv_env);
-     int saved_errno = errno;
-@@ -1037,6 +1044,10 @@
+     if (!ddnatv_env) {
+         errno = ENOMEM;
+@@ -1077,6 +1084,10 @@ static int ddnatv_posix_spawn(pid_t *pid, const char *path,
              char **direct_argv = ldso_direct_argv(argv, orig_ep, &direct, &err);
              if (direct_argv) spawn_argv = direct_argv;
          }
@@ -71,7 +77,10 @@ Pocketop: 상류에 없는 Pocketop 의 고침 (이전 저장소 #308, F-37). Bu
          if (err) {
              ret = err;
          } else if (orig_posix_spawn) {
---- a/tools/nativeguest/hook/rawtrap.c
+diff --git a/tools/nativeguest/hook/rawtrap.c b/tools/nativeguest/hook/rawtrap.c
+new file mode 100644
+index 000000000..8e81b93f6
+--- /dev/null
 +++ b/tools/nativeguest/hook/rawtrap.c
 @@ -0,0 +1,313 @@
 +// Part of libddnatv-hook.so, included by ddnatv-hook.c (one translation unit, so the
@@ -387,9 +396,11 @@ Pocketop: 상류에 없는 Pocketop 의 고침 (이전 저장소 #308, F-37). Bu
 +}
 +
 +#endif /* !DDNATV_HOST_TEST && __aarch64__ */
+diff --git a/tools/nativeguest/hook/signals.c b/tools/nativeguest/hook/signals.c
+index 3a80d37db..ded72e508 100644
 --- a/tools/nativeguest/hook/signals.c
 +++ b/tools/nativeguest/hook/signals.c
-@@ -12,6 +12,11 @@
+@@ -18,6 +18,11 @@
  
  static int (*get_real_sigaction(void))(int, const struct sigaction *, struct sigaction *);
  
@@ -401,17 +412,18 @@ Pocketop: 상류에 없는 Pocketop 의 고침 (이전 저장소 #308, F-37). Bu
  // A program's own SIGSYS handler, for the traps of a seccomp filter it installed itself (Firefox's
  // and Chromium's sandboxes emulate the calls they trap there). Android's app filter traps with data
  // 0; such a sandbox's traps carry their own nonzero data, which the kernel gives as si_errno.
-@@ -48,6 +53,9 @@
-         raise(sig);
-         return;
-     }
+@@ -175,6 +180,10 @@ static void call_app_sigsys(int sig, siginfo_t *info, void *ctx) {
+ static void ddnatv_sigsys_handler(int sig, siginfo_t *info, void *ctx) {
+     if (!ctx || !info) return;
+     if (clockshift_sigsys(info, (ucontext_t *)ctx)) return;
 +#if defined(__aarch64__)
-+    if (ddnatv_rawtrap_handle(info, (ucontext_t *)ctx)) return; // Pocketop: 이전 저장소 #308
++    // Pocketop: 이전 저장소 #308. 그 data(si_errno) 때문에 아래에서 프로그램의 처리기로 가기 전에
++    if (info->si_code == SYS_SECCOMP && ddnatv_rawtrap_handle(info, (ucontext_t *)ctx)) return;
 +#endif
-     if (info->si_errno != 0 && g_app_sigsys_set) {
-         if (g_app_sigsys.sa_flags & SA_SIGINFO) g_app_sigsys.sa_sigaction(sig, info, ctx);
-         else g_app_sigsys.sa_handler(sig);
-@@ -145,7 +153,9 @@
+     int host_trap = info->si_code == SYS_SECCOMP && info->si_errno == 0 && info->si_arch == DDNATV_HOST_AUDIT_ARCH;
+     if (!host_trap && g_app_sigsys_set) {
+         call_app_sigsys(sig, info, ctx);
+@@ -287,7 +296,9 @@ __attribute__((constructor(101))) static void install_sigsys_handler(void) {
      struct sigaction sa;
      memset(&sa, 0, sizeof(sa));
      sa.sa_sigaction = ddnatv_sigsys_handler;

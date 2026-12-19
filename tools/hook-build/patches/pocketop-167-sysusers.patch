@@ -3,18 +3,23 @@ Pocketop: 상류에 없는 Pocketop 의 고침 (pocketop#167). 상류가 아무�
 코드와 까닭은 tools/hook-build/pocketop/sysusers.c 에 있고 build-hook.sh 가 hook/pocketop/sysusers.c 로 넣는다. 이 패치는 부르는 줄만 단다.
 시험은 test/sysusers-test.sh.
 
+diff --git a/tools/nativeguest/ddnatv-hook.c b/tools/nativeguest/ddnatv-hook.c
+index 5c14d5b3d..ea9bb99b0 100644
 --- a/tools/nativeguest/ddnatv-hook.c
 +++ b/tools/nativeguest/ddnatv-hook.c
-@@ -82,5 +82,6 @@
- #include "hook/exec_probe.c"
- #include "hook/static_programs.c"
+@@ -91,6 +91,7 @@ _Static_assert(GOSYS_BLOB_SIZE <= 9216, "Pocketop: larger than upstream's, some
+ #include "hook/pocketop/gettext.c" // Pocketop: gettext 가 번역을 게스트에서 찾게 (pocketop#121)
  #include "hook/go_programs.c"
+ #include "hook/handoff.c"
 +#include "hook/pocketop/sysusers.c" // Pocketop: 패키지가 청하는 시스템 계정을 만든다 (pocketop#167)
  #include "hook/exec.c"
  #include "hook/net.c"
+ #include "hook/sockets.c"
+diff --git a/tools/nativeguest/hook/exec.c b/tools/nativeguest/hook/exec.c
+index ad99fc647..85d7c8efa 100644
 --- a/tools/nativeguest/hook/exec.c
 +++ b/tools/nativeguest/hook/exec.c
-@@ -380,6 +380,7 @@
+@@ -385,6 +385,7 @@ static int ddnatv_execve(const char *filename, char *const argv[], char *const e
      const char *caller_path = filename;
      char abs_buf[PATH_MAX];
      filename = absolutize_exec_path(filename, abs_buf, sizeof(abs_buf));
@@ -22,7 +27,7 @@ Pocketop: 상류에 없는 Pocketop 의 고침 (pocketop#167). 상류가 아무�
  
      char buf[PATH_MAX];
      const char *target = rewrite_path(filename, buf, sizeof(buf));
-@@ -902,6 +903,7 @@
+@@ -938,6 +939,7 @@ static int ddnatv_posix_spawn(pid_t *pid, const char *path,
      const char *caller_path = path;
      char abs_buf[PATH_MAX];
      path = absolutize_exec_path(path, abs_buf, sizeof(abs_buf));
