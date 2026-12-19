@@ -28,6 +28,11 @@ cf417656d2b2dab2adef4641725c61336254a700d816eebe16eded5fc81fd94d usr/local/bin/p
 d1a47710b43360746557050103de45e9e2126743bc204ef8844d06ef6b0e3e30 usr/local/bin/pocketop-desktop-tweaks
 65231a0d7db00f60cb5a90e3aa72a6149769a23d5db21f19e211a9ddd2809696 usr/local/bin/pocketop-layout-dedupe
 deaac70d7e785a5de53fed69a2c3cd2f6bda5018d16b16c077963005b80ab17e usr/local/bin/pocketop-layout-dedupe
+
+# 옛 Wine 명령 (ADR-0071, 앱 0.6.0): 프로그램마다 폴더를 따로 쓰던 pocketop-wine. Wine 은 이제 /usr/local/bin/wine 감싸개로 쓴다.
+# 그 명령을 가리키던 링크 /opt/pocketop/bin/pocketop-wine 은 끊긴 채 남는다 (옛 설치를 옮기는 코드는 두지 않는다). 해시는 guest/rootfs 의 그 파일의 모든 판
+031547045eef494ee9cef5941f24c2c84e9a9829c2cc31677ca46693c9568573 usr/local/lib/pocketop/wine/pocketop-wine
+d6fa8f5001e8beed6d514b79070ba25e4e8d93968f3ee5d26e5672a36814aa72 usr/local/lib/pocketop/wine/pocketop-wine
 e5b8f3f87259bb4cff94bf7e2c23fa3799ef30130561ee3dfe8ac024a501ee4f usr/local/bin/pocketop-layout-dedupe
 8aa39c538d8098bd0f165e2fb23eda892e47f2f5bc2c8546d44897eb8512c679 usr/local/share/pocketop/desktop-tweaks/updates/pocketop-mac-layout-2.js
 934bbffef7115e7d121c26e3356ac2be9b2fffbd8ba1fb979193cd2817846299 usr/local/share/pocketop/desktop-tweaks/updates/pocketop-mac-layout-2.js

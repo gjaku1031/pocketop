@@ -176,7 +176,7 @@ Wine   설정 › 우분투의 스위치 ─▶ pocketop-wine-install (켜기) /
 ```
 
 - 어디까지 됐는지는 rootfs 의 표시 파일 `var/lib/pocketop/*` 로 안다 (`GuestState`). 앱이 죽어도 이어서 한다.
-- Wine 은 확장이 아니라 앱 기능이다 (PRD 결정 107). 켜면 Hangover 를 받아 깔고 `/opt/pocketop/bin/pocketop-wine` 을 `/usr/local/lib/pocketop/wine/` 의 명령에 잇는다. 켜져 있다는 표시는 `var/lib/pocketop/wine-installed` 다.
+- Wine 은 확장이 아니라 앱 기능이다 (PRD 결정 107·116, [ADR-0071](adr/0071-wine-one-prefix-and-wrapper.md)). 켜면 Hangover 와 FEX 를 받아 깔고 `/usr/local/bin/wine` 을 감싸개 `/usr/local/lib/pocketop/wine/wine` 에 잇는다. 윈도우 폴더는 `~/.wine` 하나, 폴더마다 도우미(`tray.py`) 하나. 창이 늦게 뜨는 동안 게스트가 `/run/pocketop/wine-opening/` 에 파일을 두면 앱이 폰 알림으로 보인다 (`wine/AndroidWineOpenings`). 켜져 있다는 표시는 `var/lib/pocketop/wine-installed` 다.
 - 처음 까는 사람에게는 **설치 가이드**(`GuideActivity`, 차례는 `setup/Guide`)가 기기 확인, 권한, 우분투 1단계, DeX 끄기, 무선 디버깅, 데스크탑을 묶어 보인다. 스스로 하는 일은 없고 있는 것을 부른다. 누구에게 뜨는지와 알림을 묻는 때는 [ADR-0043](adr/0043-setup-guide-chains-existing-parts.md), 무선 디버깅과 데스크탑의 순서는 [ADR-0044](adr/0044-setup-guide-wireless-before-desktop.md).
 - 까는 동안의 진행은 상시 알림에 보인다 (`SessionNotice`).
 - DD-Turnip 은 2단계에서만 함께 깔린다. 깔린 판(`usr/share/licenses/dd-turnip/linux/meta.json` 의 driverVersion)이 `GuestManifest.TURNIP` 과 다르면, 앱이 뜰 때(`GuestInstall.driverCheck`)와 '우분투 갱신' 끝에 드라이버 zip 만 받아 갈아 끼운다 (`TurnipUpdate`, 메인 결정 12-20). 데스크탑이 도는 동안에는 하지 않고, 안 되면 옛 드라이버로 뜨고 다음에 다시 한다.

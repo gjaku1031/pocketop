@@ -1,6 +1,6 @@
 #!/bin/bash
-# 윈도우 프로그램의 트레이 아이콘 시험 (#141): Wine 의 tray.py(guest/rootfs/usr/local/lib/pocketop/wine)를 컨테이너의 진짜 KDE 트레이 감시자(kded6)에 붙여 본다 (plasma-container/wine_tray.py, 1분쯤).
-# Wine 은 흉내다: 도우미(tray.exe)가 할 말을 대신 한다. 진짜 Wine 과 카카오톡으로 보는 것은 손으로 한다 (받을 것이 400 MB 이고, 약관에 답할 사람이 있어야 한다).
+# 윈도우 프로그램의 트레이 아이콘 시험 (#141): 폴더의 도우미 tray.py(guest/rootfs/usr/local/lib/pocketop/wine)를 컨테이너의 진짜 KDE 트레이 감시자(kded6)에 붙여 본다 (plasma-container/wine_tray.py, 1분쯤).
+# Wine 은 흉내다: 도우미(tray.exe)가 할 말을 대신 한다. 진짜 Wine 으로 도우미·끝내기를 보는 것은 wine-app-test.sh.
 # 저장소의 tray.exe 가 소스에서 나온 것인지도 본다: 같은 컴파일러로 다시 빌드해 견준다.
 # usage: tools/rootfs/wine-tray-test.sh
 set -euo pipefail

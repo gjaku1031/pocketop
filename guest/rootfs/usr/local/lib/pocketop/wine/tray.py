@@ -1,13 +1,16 @@
 #!/usr/bin/python3
-"""윈도우 프로그램의 트레이 아이콘을 KDE 의 트레이에 둔다 (StatusNotifierItem). pocketop-wine run --tray 가 프로그램 대신 이것을 띄운다.
+"""윈도우 폴더(WINEPREFIX) 하나의 도우미 (ADR-0071 결정 3). 감싸개(wine)가 데스크탑에서 그 폴더의 프로그램을 띄울 때 없으면 띄운다.
 
-  tray.py <폴더> <프로그램> [인자…]    환경은 pocketop-wine 이 준 것 그대로. 이미 맡은 것이 있으면 그것에 알려 창을 부르고 끝난다
+  tray.py <폴더>    환경은 감싸개가 준 것 그대로. 그 폴더의 도우미가 이미 돌면 그냥 끝난다 (잠금 <폴더>/.pocketop-tray 에 번호)
 
-아이콘은 tray.exe 가 프로그램에게서 받는다 (소스는 저장소의 guest/wine-tray/tray.c). 누르면 그 프로그램에 왼쪽 누름을 전하고, 창을 앞으로 부른다.
-오른쪽 메뉴는 우리 것이다: 프로그램의 메뉴는 Wayland 에서 포인터 자리에 뜨지 못한다.
-프로그램이 제 창을 앞으로 부르면(이미 열린 카카오톡 채팅방을 다시 열 때) KWin 에 그 창을 앞으로 부르게 한다: Wayland 의 Wine 은 이를 KWin 에 알리지 못한다.
-사람이 그 프로그램의 창을 쓰는 중일 때만 한다. 다른 프로그램을 쓰는 사람의 입력을 빼앗지 않는다.
-아이콘을 둔 프로그램이 모두 끝나면 같이 끝난다. 할 일이 없을 때는 쉰다.
+그 폴더의 모든 프로그램에 대해 (프로그램 이름은 모른다):
+  - 트레이 아이콘을 KDE 의 트레이에 둔다 (StatusNotifierItem). 아이콘은 tray.exe 가 프로그램에게서 받는다 (소스는 저장소의 guest/wine-tray/tray.c).
+    누르면 그 프로그램에 왼쪽 누름을 전하고 그 창을 앞으로 부른다. 오른쪽 메뉴는 우리 것이다: 프로그램의 메뉴는 Wayland 에서 포인터 자리에 뜨지 못한다.
+    '끝내기' 는 그 프로그램만 윈도우를 끌 때처럼 끝낸다 (폴더의 다른 프로그램은 그대로)
+  - 데스크탑에서 복사한 그림을 붙여넣을 수 있게 한다 (tray.exe 가 한다)
+  - 프로그램이 제 창을 앞으로 부르면(이미 열린 대화방을 다시 열 때) KWin 에 그 창을 앞으로 부르게 한다: Wayland 의 Wine 은 이를 KWin 에 알리지 못한다.
+    사람이 그 프로그램의 창을 쓰는 중이거나 막 프로그램을 띄웠을 때만 한다 (감싸개가 SIGUSR1 로 알린다). 다른 프로그램을 쓰는 사람의 입력을 빼앗지 않는다.
+그 폴더에 사람이 띄운 프로그램도 아이콘도 없이 GRACE 초가 지나면 끝난다: tray.exe 가 끝나야 wineserver 도 끝난다. 할 일이 없을 때는 쉰다.
 """
 import fcntl
 import json
@@ -17,13 +20,21 @@ import struct
 import subprocess
 import sys
 import tempfile
+import time
 
 import gi
 gi.require_version("Gio", "2.0")
 from gi.repository import Gio, GLib, GLibUnix  # noqa: E402
 
 HERE = os.path.dirname(os.path.realpath(__file__))
-GRACE = 60   # 초. 프로그램이 끝나고 아이콘도 없을 때 기다리는 동안: 스스로 업데이트하고 다시 뜨는 사이
+sys.path.insert(0, HERE)
+import programs  # noqa: E402
+
+WINE = os.environ.get("POCKETOP_WINE_REAL", "/usr/bin/wine")   # 진짜 Wine. 감싸개를 다시 지나지 않는다
+GRACE = int(os.environ.get("POCKETOP_WINE_TRAY_GRACE", "60"))   # 초. 프로그램도 아이콘도 없을 때 기다리는 동안: 스스로 업데이트하고 다시 뜨는 사이
+LOOK = int(os.environ.get("POCKETOP_WINE_TRAY_LOOK", "5"))   # 초. 폴더에 프로그램이 남았나 보는 간격
+QUIT_WAIT = int(os.environ.get("POCKETOP_WINE_TRAY_QUIT", "10"))   # 초. '끝내기' 뒤 이만큼 지나도 그 프로그램이 남아 있으면 끝내 버린다
+RAISE_AFTER = int(os.environ.get("POCKETOP_WINE_TRAY_RAISE", "15"))   # 초. 프로그램을 띄우거나 아이콘을 누른 뒤 이 동안은 그 창을 앞으로 부른다
 KO = next((v for v in map(os.environ.get, ("POCKETOP_LANG", "LC_ALL", "LC_MESSAGES", "LANG")) if v), "").startswith("ko")
 NIM_ADD, NIM_MODIFY, NIM_DELETE, NIM_SETVERSION = 0, 1, 2, 4
 NIF_MESSAGE, NIF_ICON, NIF_TIP, NIF_STATE, NIF_INFO = 1, 2, 4, 8, 16
@@ -56,17 +67,19 @@ MENU = """<node><interface name='com.canonical.dbusmenu'>
 <method name='AboutToShow'><arg type='i' direction='in'/><arg type='b' direction='out'/></method>
 <method name='AboutToShowGroup'><arg type='ai' direction='in'/><arg type='ai' direction='out'/><arg type='ai' direction='out'/></method>
 </interface></node>"""
-# 창이 이미 떠 있으면 프로그램은 아무것도 하지 않는다 (Wayland 에서는 제 창을 앞으로 부르지 못한다): KWin 에 시킨다
+# 창이 이미 떠 있으면 프로그램은 아무것도 하지 않는다 (Wayland 에서는 제 창을 앞으로 부르지 못한다): KWin 에 시킨다.
+# name 은 아이콘을 둔 프로그램의 실행 파일 이름(소문자) = Wine 창의 클래스
 FRONT = """(function () {
     const ws = workspace.stackingOrder.filter((w) => w.normalWindow && w.resourceClass.toLowerCase() === name);
     if (ws.length) { const w = ws[ws.length - 1]; w.minimized = false; workspace.activeWindow = w; }
 })();"""
-# 프로그램이 앞으로 부른 창(제목 title)을 KWin 에서도 앞으로. 지금 앞인 창이 그 프로그램의 것일 때만. 제목이 같은 창이 여럿이면 KWin 은 뒤에 " <2>" 를 붙인다
+# 프로그램이 앞으로 부른 창(제목 title)을 KWin 에서도 앞으로. name 은 그 프로그램의 클래스이고 모르면 빈 글(윈도우 프로그램이면 어느 것이든).
+# 지금 앞인 창이 그 프로그램의 것일 때만 (anyway 면 늘: 사람이 막 띄웠거나 아이콘을 눌렀다). 제목이 같은 창이 여럿이면 KWin 은 뒤에 " <2>" 를 붙인다
 RAISE = """(function () {
+    const ours = (w) => name ? w.resourceClass.toLowerCase() === name : w.resourceClass.toLowerCase().endsWith(".exe");
     const now = workspace.activeWindow;
-    if (!now || now.resourceClass.toLowerCase() !== name) return;
-    const ws = workspace.stackingOrder.filter((w) => w.normalWindow && w.resourceClass.toLowerCase() === name &&
-        (w.caption === title || w.caption.startsWith(title + " <")));
+    if (!anyway && (!now || !ours(now))) return;
+    const ws = workspace.stackingOrder.filter((w) => w.normalWindow && ours(w) && (w.caption === title || w.caption.startsWith(title + " <")));
     if (ws.length && !ws.includes(now)) { const w = ws[ws.length - 1]; w.minimized = false; workspace.activeWindow = w; }
 })();"""
 
@@ -152,21 +165,26 @@ class Icon:
     def status(self):
         return "Passive" if self.hidden else "Active"
 
+    def name(self):
+        """프로그램의 이름: 실행 파일 이름에서 .exe 를 뗀 것. 모르면 Wine"""
+        return os.path.splitext(self.tray.names.get(self.pid, ""))[0] or "Wine"
+
     def title(self):
-        return self.tip.split("\n")[0].strip() or self.tray.name
+        return self.tip.split("\n")[0].strip() or self.name()
 
     def press(self):
         # 두 번 눌러야 여는 프로그램도 있으므로 두 번 누름까지 보낸다
         for m in (WM_LBUTTONDOWN, WM_LBUTTONUP) + ((NIN_SELECT,) if self.version >= 3 else ()) + (WM_LBUTTONDBLCLK, WM_LBUTTONUP):
             w, l = (0, m | self.number << 16) if self.version >= 4 else (self.number, m)
             self.tray.say("%d %d %d %d\n" % (self.hwnd, self.message, w, l))
-        GLib.timeout_add(400, self.tray.front)
+        self.tray.pressed()
+        GLib.timeout_add(400, lambda: self.tray.front(self.pid))
 
     def read(self, _bus, _who, _path, interface, name):
         if interface == "com.canonical.dbusmenu":
             return {"Version": GLib.Variant("u", 3), "Status": GLib.Variant("s", "normal"), "TextDirection": GLib.Variant("s", "ltr"),
                     "IconThemePath": GLib.Variant("as", [])}[name]
-        return {"Category": lambda: GLib.Variant("s", "ApplicationStatus"), "Id": lambda: GLib.Variant("s", self.tray.name), "Title": lambda: GLib.Variant("s", self.title()),
+        return {"Category": lambda: GLib.Variant("s", "ApplicationStatus"), "Id": lambda: GLib.Variant("s", self.name()), "Title": lambda: GLib.Variant("s", self.title()),
                 "Status": lambda: GLib.Variant("s", self.status()), "WindowId": lambda: GLib.Variant("i", 0),
                 "IconName": lambda: GLib.Variant("s", "" if self.image else FALLBACK), "IconPixmap": lambda: GLib.Variant("a(iiay)", [self.image] if self.image else []),
                 "OverlayIconName": lambda: GLib.Variant("s", ""), "AttentionIconName": lambda: GLib.Variant("s", ""),
@@ -180,7 +198,7 @@ class Icon:
         if event == "clicked" and item == 1:
             self.press()
         elif event == "clicked" and item == 3:
-            self.tray.quit()
+            self.tray.end(self.pid)
 
     def call(self, _bus, _who, _path, _interface, method, args, invocation):
         args, answer = args.unpack(), None
@@ -209,15 +227,16 @@ class Icon:
 
 
 class Tray:
-    def __init__(self, command):
-        self.command = command
-        self.program_file = os.path.basename(command[0].replace("\\", "/"))
-        self.name = os.path.splitext(self.program_file)[0]
-        self.icons, self.rest, self.started, self.running, self.timer, self.quitting = {}, b"", False, False, 0, False
+    def __init__(self, prefix):
+        self.prefix = prefix
+        self.icons, self.names, self.ending, self.rest = {}, {}, {}, b""
+        self.idle = 0   # 프로그램도 아이콘도 없이 지난 초
+        self.raise_until = time.monotonic() + RAISE_AFTER   # 띄운 프로그램과 함께 뜬다
         self.loop = GLib.MainLoop()
-        self.helper = subprocess.Popen(["wine", os.path.join(HERE, "tray.exe")], stdin=subprocess.PIPE, stdout=subprocess.PIPE, bufsize=0)
+        self.helper = subprocess.Popen([WINE, os.path.join(HERE, "tray.exe")], stdin=subprocess.PIPE, stdout=subprocess.PIPE, bufsize=0)
         os.set_blocking(self.helper.stdout.fileno(), False)
         GLib.io_add_watch(self.helper.stdout.fileno(), GLib.PRIORITY_DEFAULT, GLib.IO_IN | GLib.IO_HUP | GLib.IO_ERR, self.heard)
+        GLib.timeout_add_seconds(LOOK, self.look)
 
     def say(self, line):
         try:
@@ -225,38 +244,32 @@ class Tray:
         except OSError:
             pass
 
-    def start(self):
-        self.started = self.running = True
-        program = subprocess.Popen(["wine", *self.command], stdin=subprocess.DEVNULL)
-        GLib.child_watch_add(GLib.PRIORITY_DEFAULT, program.pid, self.exited)
-
-    def exited(self, *_):
-        self.running = False
-        self.ended()
-
     def heard(self, fd, _condition):
         try:
             got = os.read(fd, 1 << 20)
         except BlockingIOError:
             return True
-        if not got:   # Wine 이 끝났다 (stop, 우리 '끝내기') 또는 도우미가 죽었다: 프로그램은 두고 아이콘만 거둔다
-            if not self.started and not self.quitting:   # 도우미가 뜨지 못했다: 아이콘 없이라도 쓴다
-                self.start()
+        if not got:   # Wine 이 끝났다 (wineserver -k, Wine 끄기) 또는 도우미가 죽었다: 아이콘을 거둔다
             self.loop.quit()
             return False
         *lines, self.rest = (self.rest + got).split(b"\n")
         for line in lines:
             word, *more = line.split(b" ")
             if word == b"ready":
-                self.start()
-            elif word == b"front":
+                continue
+            if word == b"front":
                 title = bytes.fromhex(more[2].decode()).decode("utf-16-le", "replace") if len(more) > 2 else ""
                 if title:
-                    self.kwin(RAISE, title=title)
+                    self.kwin(RAISE, name=self.names.get(int(more[0]), ""), title=title, anyway=time.monotonic() < self.raise_until)
+            elif word == b"name":
+                self.names[int(more[0])] = bytes.fromhex(more[1].decode()).decode("utf-16-le", "replace").lower()
             elif word == b"gone":
-                for key in [k for k, i in self.icons.items() if i.pid == int(more[0])]:
+                pid = int(more[0])
+                for key in [k for k, i in self.icons.items() if i.pid == pid]:
                     self.icons.pop(key).close()
-                self.ended()
+                self.names.pop(pid, None)
+                if pid in self.ending:
+                    GLib.source_remove(self.ending.pop(pid))
             else:
                 self.notify(int(word), int(more[0]), bytes.fromhex(more[1].decode()))
         return True
@@ -270,7 +283,6 @@ class Tray:
         if what == NIM_DELETE:
             if icon:
                 self.icons.pop(key).close()
-                self.ended()
         elif what in (NIM_ADD, NIM_MODIFY):
             if not icon:
                 icon = self.icons[key] = Icon(self, *key, pid)
@@ -278,29 +290,33 @@ class Tray:
         elif what == NIM_SETVERSION and icon:
             icon.version = data[12]
 
-    def ended(self):
-        """프로그램이 끝났고 아이콘도 없으면 잠시 뒤 끝낸다"""
-        if not self.icons and self.started and not self.running and not self.timer:
-            self.timer = GLib.timeout_add_seconds(GRACE, self.leave)
-
-    def leave(self):
-        self.timer = 0
-        if not self.icons and not self.running:
+    def look(self):
+        """폴더에 사람이 띄운 프로그램도 아이콘도 없이 GRACE 초가 지나면 끝낸다"""
+        self.idle = 0 if self.icons or programs.programs(self.prefix) else self.idle + LOOK
+        if self.idle >= GRACE:
             self.loop.quit()
-        return False
+            return False
+        return True
 
-    def front(self):
-        self.kwin(FRONT)
+    def pressed(self):
+        """사람이 아이콘을 눌렀거나 프로그램을 띄웠다: 잠깐 동안은 그 프로그램이 부른 창을 앞으로 부른다"""
+        self.raise_until = time.monotonic() + RAISE_AFTER
+        return True
+
+    def front(self, pid):
+        name = self.names.get(pid)
+        if name:
+            self.kwin(FRONT, name=name)
         return False
 
     def kwin(self, script, **values):
-        """KWin 안에서 script 를 돌린다. name(프로그램 파일 이름, 소문자)과 values 를 상수로 준다"""
+        """KWin 안에서 script 를 돌린다. values 를 상수로 준다"""
         bus = Gio.bus_get_sync(Gio.BusType.SESSION)
 
         def call(path, interface, method, args=None):
             return bus.call_sync("org.kde.KWin", path, interface, method, args, None, 0, 5000, None).unpack()
         with tempfile.NamedTemporaryFile("w", suffix=".js") as f:
-            for key, value in dict(values, name=self.program_file.lower()).items():
+            for key, value in values.items():
                 f.write("const %s = %s;\n" % (key, json.dumps(value)))
             f.write(script)
             f.flush()
@@ -312,40 +328,37 @@ class Tray:
             except GLib.Error as e:
                 print("tray: 창을 앞으로 부르지 못함: " + e.message, file=sys.stderr)
 
-    def again(self):
-        """앱 메뉴에서 또 열었다. 프로그램을 하나 더 띄워 알리게 하면 수십 초 걸린다: 아이콘을 누른 것으로 친다"""
-        if self.icons:
-            next(iter(self.icons.values())).press()
-        elif self.started and not self.running:
-            self.start()
-        return True
+    def end(self, pid):
+        """윈도우를 끌 때처럼 그 프로그램에 끝낸다고 알린다 (tray.exe). QUIT_WAIT 초 뒤에도 남았으면 끝내 버린다"""
+        if pid in self.ending:
+            return
+        self.say("%d\n" % pid)
+        self.ending[pid] = GLib.timeout_add_seconds(QUIT_WAIT, self.force, pid)
 
-    def quit(self):
-        """윈도우를 끌 때처럼: 프로그램에 끝낸다고 알리고 기다린다. 도우미도 같이 끝나므로 loop 가 끝나고, 남은 것은 main 이 끝낸다"""
-        if not self.quitting:
-            self.quitting = True
-            subprocess.Popen(["wine", "wineboot", "--end-session", "--shutdown"], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL)
-            GLib.timeout_add_seconds(15, self.loop.quit)
+    def force(self, pid):
+        self.ending.pop(pid, None)
+        print("tray: 프로그램 %d 이 끝내라는 말에 끝나지 않아 끝냄" % pid, file=sys.stderr)
+        subprocess.Popen([WINE, "taskkill", "/f", "/pid", str(pid)], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        return False
 
 
-def main(folder, *command):
-    lock = open(os.path.join(folder, ".pocketop-tray"), "a+")
+def main(prefix):
+    lock = open(os.path.join(prefix, ".pocketop-tray"), "a+")
     try:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-    except BlockingIOError:   # 이미 맡은 것이 있다: 그것에 알린다
-        lock.seek(0)
-        os.kill(int(lock.read() or 0) or os.getpid(), signal.SIGUSR1)
+    except BlockingIOError:   # 이미 맡은 것이 있다
         return
-    signal.signal(signal.SIGUSR1, signal.SIG_IGN)   # 준비되기 전에 온 것은 흘린다: 어차피 막 뜨는 중이다
+    signal.signal(signal.SIGUSR1, signal.SIG_IGN)   # 준비되기 전에 온 것은 흘린다: 어차피 막 띄운 참이다
     lock.truncate(0)
     lock.write(str(os.getpid()))
     lock.flush()
-    tray = Tray(command)
-    GLibUnix.signal_add(GLib.PRIORITY_DEFAULT, signal.SIGUSR1, tray.again)
+    tray = Tray(prefix)
+    GLibUnix.signal_add(GLib.PRIORITY_DEFAULT, signal.SIGUSR1, tray.pressed)
     tray.loop.run()
+    for icon in tray.icons.values():
+        icon.close()
     tray.helper.stdin.close()
-    if tray.quitting:
-        subprocess.run([os.path.join(HERE, "pocketop-wine"), "stop", folder])
+    lock.truncate(0)
 
 
 if __name__ == "__main__":

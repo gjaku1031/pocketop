@@ -27,3 +27,12 @@
 - 한 프로그램이 폴더를 망가뜨리면 같은 폴더의 프로그램이 함께 영향을 받는다.
 - 트레이의 '끝내기' 는 폴더가 아니라 그 프로그램만 끝내도록 고쳐야 한다.
 - `/usr/local/bin/wine` 은 `pocketop-` 이름이 아니므로 Wine 을 끌 때 함께 지운다.
+
+## 구현 (0.6.0)
+- 감싸개 `guest/rootfs/usr/local/lib/pocketop/wine/wine` (Python): 환경(Wayland·CPU 그리기·한글 배열·FEX 캐시) → 폴더 맞추기(표시 `.pocketop-wine`, 잠금으로 하나만) → x86 번역 캐시를 FEX 의 판에 맞춤 → 데스크탑에서 불렸으면 폴더의 도우미와 '여는 중' → `exec /usr/bin/wine`.
+  새 폴더를 맞추는 동안에는 winemenubuilder 를 끈다: 세션마다 처음 도는 `winemenubuilder -a -r` 이 파일 연결 끄기가 레지스트리에 들어가기 전에 '다음으로 열기' 항목을 만들었다 (컨테이너에서 6개).
+- 폴더의 도우미 `tray.py` + `tray.exe` (소스 `guest/wine-tray/tray.c`): 아이콘의 이름은 tray.exe 가 알려 주는 실행 파일 이름. '끝내기' 는 tray.exe 가 그 프로세스의 창에 `WM_QUERYENDSESSION`·`WM_ENDSESSION` 을 보내고, 10초 뒤에도 남았으면 `taskkill /f`. 사람이 띄운 프로그램도 아이콘도 없이 60초가 지나면 끝나 wineserver 도 끝나게 한다. 남은 프로그램은 `/proc` 의 명령줄(윈도우 경로)과 환경의 `WINEPREFIX` 로 센다 (`programs.py`).
+- '여는 중': 감싸개가 띄운 `opening.py` 가 1.5초 안에 창이 안 뜨면 `/run/pocketop/wine-opening/<번호>`(내용은 보일 이름)를 두고, KWin 에 `.exe` 창이 생기거나 프로그램이 끝나면(또는 180초) 지운다. 앱의 `wine/AndroidWineOpenings` 가 그 폴더를 지켜보며 낮은 중요도의 알림을 둔다. 터미널에서 띄운 것은 알리지 않는다.
+- FEX: Hangover 의 FEX 꾸러미 둘 대신 공식 PPA 의 `fex-emu-wine` 2612.1 을 sha256 으로 고정해 받는다. `FEX_DISKCACHE=1`, `FEX_DISKCACHEANONCACHING=0`. 캐시는 폴더 안 `AppData/Local/fex-emu/DiskCache`, FEX dll 의 크기·시각이 바뀌거나 1 GiB 를 넘으면 비운다. 32비트는 Hangover 의 기본(wowbox64)을 그대로 둔다.
+- 데스크탑이 도는 동안 앱이 Wi-Fi 멀티캐스트 잠금을 쥔다 (`gui/DesktopOwner.Port.running`). 같은 망의 기기 찾기(mDNS·SSDP)가 막히지 않게.
+- 시험: `tools/rootfs/wine-script-test.sh`(감싸개·스위치, 1분), `wine-app-test.sh`(진짜 Hangover·FEX·KWin), `wine-tray-test.sh`, `wine-raise-test.sh`, `wine-paste-test.sh`.

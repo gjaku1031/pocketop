@@ -95,4 +95,5 @@ Downloaded by the phone during setup, not part of this repository or the app
   Plasma, Kubuntu) with its Mesa and KWin builds, and DD-Turnip. Each package
   keeps its own license under /usr/share/doc/*/copyright in the guest.
   Turning on Wine in Settings › Ubuntu downloads Hangover (Wine,
-  LGPL-2.1-or-later; FEX and Box64, MIT) from its GitHub releases.
+  LGPL-2.1-or-later; Box64, MIT) from its GitHub releases and FEX (MIT)
+  from the FEX-Emu project's official Launchpad PPA.
