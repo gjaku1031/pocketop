@@ -1,5 +1,3 @@
-// Pocketop 이 고친 파일 (modified for Pocketop, 2026-12). 본가의 뒤 커밋 268247a01 을 먼저 옮김, 목록은 android/moonlight/UPSTREAM.md
-// 원본: moonlight-common-c (https://github.com/moonlight-stream/moonlight-common-c), GPL-3.0
 #include "Limelight-internal.h"
 
 static int stage = STAGE_NONE;
@@ -7,6 +5,7 @@ static ConnListenerConnectionTerminated originalTerminationCallback;
 static atomic_bool alreadyTerminated;
 
 // Common globals
+LiLogMessage LogMessageCb;
 char* RemoteAddrString;
 struct sockaddr_storage RemoteAddr;
 struct sockaddr_storage LocalAddr;
@@ -55,6 +54,9 @@ static const char* stageNames[STAGE_MAX] = {
 
 // Get the name of the current stage based on its number
 const char* LiGetStageName(int stage) {
+    if (stage < 0 || stage >= STAGE_MAX) {
+        return "unknown";
+    }
     return stageNames[stage];
 }
 
@@ -265,6 +267,12 @@ int LiStartConnection(PSERVER_INFORMATION serverInfo, PSTREAM_CONFIGURATION stre
         goto Cleanup;
     }
 
+    if (!APP_VERSION_AT_LEAST(7, 1, 431)) {
+        Limelog("Unsupported server version: %s\n", serverInfo->serverInfoAppVersion);
+        err = -1;
+        goto Cleanup;
+    }
+
     // Replace missing callbacks with placeholders
     fixupMissingCallbacks(&drCallbacks, &arCallbacks, &clCallbacks);
     memcpy(&VideoCallbacks, drCallbacks, sizeof(VideoCallbacks));
@@ -277,8 +285,6 @@ int LiStartConnection(PSERVER_INFORMATION serverInfo, PSTREAM_CONFIGURATION stre
 
     // Hook the termination callback so we can avoid issuing a termination callback
     // after LiStopConnection() is called.
-    //
-    // Initialize ListenerCallbacks before anything that could call Limelog().
     originalTerminationCallback = clCallbacks->connectionTerminated;
     memcpy(&ListenerCallbacks, clCallbacks, sizeof(ListenerCallbacks));
     ListenerCallbacks.connectionTerminated = ClInternalConnectionTerminated;
@@ -315,15 +321,15 @@ int LiStartConnection(PSERVER_INFORMATION serverInfo, PSTREAM_CONFIGURATION stre
         goto Cleanup;
     }
 
-    // FEC only works in 16 byte chunks, so we must round down
-    // the given packet size to the nearest multiple of 16.
-    StreamConfig.packetSize -= StreamConfig.packetSize % 16;
-
-    if (StreamConfig.packetSize == 0) {
-        Limelog("Invalid packet size specified\n");
+    if (StreamConfig.packetSize < MIN_VIDEO_PACKET_SIZE) {
+        Limelog("Invalid packet size specified: %d\n", StreamConfig.packetSize);
         err = -1;
         goto Cleanup;
     }
+
+    // FEC only works in 16 byte chunks, so we must round down
+    // the given packet size to the nearest multiple of 16.
+    StreamConfig.packetSize -= StreamConfig.packetSize % 16;
 
     // Height must not be odd or NVENC will fail to initialize
     if (StreamConfig.height & 0x1) {
@@ -386,9 +392,8 @@ int LiStartConnection(PSERVER_INFORMATION serverInfo, PSTREAM_CONFIGURATION stre
         // We use TCP 47984 and 47989 first here because we know those should always be listening
         // on hosts using the standard ports.
         //
-        // TCP 48010 is a last resort because:
-        // a) it's not always listening and there's a race between listen() on the host and our connect()
-        // b) it's not used at all by certain host versions which perform RTSP over ENet
+        // TCP 48010 is a last resort because it's not always listening and there's
+        // a race between listen() on the host and our connect().
         err = resolveHostName(serverInfo->address, AF_UNSPEC, 47984, &RemoteAddr, &AddrLen);
         if (err != 0) {
             err = resolveHostName(serverInfo->address, AF_UNSPEC, 47989, &RemoteAddr, &AddrLen);
