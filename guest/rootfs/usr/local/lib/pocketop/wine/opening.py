@@ -3,7 +3,7 @@
 
   opening.py <감싸개의 프로세스 번호> <보일 이름> <바로 띄우나 1|0>
 
-처음 준비와 x86 번역 때문에 창은 수십 초 늦게 뜰 수 있고 그동안 화면에는 아무것도 없다. 그래서:
+감싸개는 폴더를 맞추기 전에 이것을 띄운다. 처음 준비와 x86 번역 때문에 창은 수십 초 늦게 뜰 수 있고 그동안 화면에는 아무것도 없다. 그래서:
   1. KWin 에 창이 생기거나 앞으로 오는 것을 알려 달라고 한다 (KWin 스크립트가 이 프로세스를 D-Bus 로 부른다)
   2. 잠깐(DELAY) 기다린다: 그 사이 창이 뜨거나 끝나면 아무것도 알리지 않는다 (빨리 뜨는 것, 창 없는 명령)
   3. 앱이 보는 폴더(/run/pocketop/wine-opening)에 <번호> 파일로 이름을 둔다. 앱이 폰 알림을 띄운다 (wine/WineOpenings)
@@ -73,7 +73,8 @@ class Opening:
         invocation.return_value(None)
         what, kind = args.unpack()
         # 앞으로 온 것은 잠깐 뒤부터 센다: 메뉴를 닫으면 그 전에 쓰던 창(다른 윈도우 프로그램일 수 있다)이 앞으로 돌아온다
-        if kind.lower().endswith(".exe") and (what == "added" or time.monotonic() - self.started >= DELAY):
+        # Wine 자신의 창은 세지 않는다: 처음 준비 때 wineboot 가 "맞추는 중" 창을 띄울 수 있다
+        if kind.lower().endswith(".exe") and kind.lower() not in programs.WINE_OWN and (what == "added" or time.monotonic() - self.started >= DELAY):
             self.finish()
 
     def show(self):

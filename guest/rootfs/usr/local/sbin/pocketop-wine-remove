@@ -43,5 +43,5 @@ ours=()
 mapfile -t gone < <(comm -23 <(orphans) "$KEEP")
 [ ${#gone[@]} -eq 0 ] || apt-get purge -y "${gone[@]}"
 apt-get clean
-rm -f "$DIR/wine-packages" "$KEEP"
+rm -f "$DIR/wine-packages" "$DIR/wine-fex" "$KEEP"
 say "끝: Wine을 껐어요" "Done: Wine is off"

@@ -3,6 +3,7 @@
 
 진짜 Hangover·FEX 를 받아 깔고 윈도우 프로그램을 띄우는 것은 tools/rootfs/wine-app-test.sh (KWin 과 함께, 400 MB 를 받는다).
 """
+import hashlib
 import importlib.machinery
 import importlib.util
 import json
@@ -164,9 +165,13 @@ class Wrapper(unittest.TestCase):
                 f.write("fex")
         self.prefix = self.d + "/house/.wine"
         self.log = self.d + "/log"
+        with open(self.d + "/wine-fex", "w") as f:
+            f.write("fex-emu-wine 2612.1-1~r\n")
+        os.makedirs(self.d + "/proc/self")
         self.env = {"PATH": os.environ["PATH"], "HOME": self.d + "/house", "LANG": "C.UTF-8", "FAKE_LOG": self.log,
                     "POCKETOP_WINE_REAL": real, "POCKETOP_WINE_BUILTIN": self.d + "/lib", "POCKETOP_WINE_INF": self.d + "/share/wine.inf",
-                    "POCKETOP_WINE_HANGUL": self.d + "/hangul", "POCKETOP_WINE_OPENING": self.d + "/opening", "DISPLAY": ":0"}
+                    "POCKETOP_WINE_HANGUL": self.d + "/hangul", "POCKETOP_WINE_OPENING": self.d + "/opening", "DISPLAY": ":0",
+                    "POCKETOP_WINE_FEX_MARK": self.d + "/wine-fex", "POCKETOP_WINE_PROC": self.d + "/proc"}
 
     def wine(self, *args, **more):
         return subprocess.run([WINE + "/wine", *args], env=dict(self.env, **more), stdin=subprocess.DEVNULL,
@@ -196,7 +201,7 @@ class Wrapper(unittest.TestCase):
         self.assertIn('"Gulim"="NanumGothic"', reg, "영어 윈도우에서도 한글 글꼴 바꾸기")
         self.assertFalse(os.path.exists(self.prefix + "/pocketop.reg"), "넣은 뒤 지운다")
         sys32 = self.prefix + "/drive_c/windows/system32/"
-        self.assertEqual(self.d + "/lib/aarch64-windows/same.dll", os.readlink(sys32 + "same.dll"), "패키지와 같은 파일은 링크로")
+        self.assertFalse(os.path.islink(sys32 + "same.dll"), "패키지와 같은 파일도 복사본 그대로: 링크면 설치 프로그램이 패키지의 파일을 덮는다")
         self.assertFalse(os.path.islink(sys32 + "own.dll"), "다른 파일은 그대로")
         desktop = self.prefix + "/drive_c/users/root/Desktop"
         self.assertTrue(os.path.isdir(desktop) and not os.path.islink(desktop), "바탕화면은 폴더 안")
@@ -219,6 +224,50 @@ class Wrapper(unittest.TestCase):
             f.write("; 새 판\n")
         self.wine("notepad", POCKETOP_LANG="ko")
         self.assertEqual(["wineboot", "-u"], self.calls()[0]["args"])
+
+    def test_links_from_before_become_copies(self):
+        """전의 감싸개(표시 4)가 패키지로 이어 둔 링크는 다음 부름에서 복사본이 된다: 링크 너머 /usr/lib/wine 을 덮지 않게"""
+        self.wine("notepad")
+        sys32 = self.prefix + "/drive_c/windows/system32/"
+        os.unlink(sys32 + "same.dll")
+        os.symlink(self.d + "/lib/aarch64-windows/same.dll", sys32 + "same.dll")
+        with open(self.prefix + "/.pocketop-wine") as f:
+            stamp = f.read()
+        with open(self.prefix + "/.pocketop-wine", "w") as f:
+            f.write("4" + stamp[1:])
+        os.unlink(self.log)
+        self.wine("notepad")
+        self.assertEqual(["wineboot", "-u"], self.calls()[0]["args"])
+        self.assertFalse(os.path.islink(sys32 + "same.dll"))
+        with open(sys32 + "same.dll") as f:
+            self.assertEqual("same", f.read())
+        with open(sys32 + "same.dll", "w") as f:   # 설치 프로그램이 덮는다
+            f.write("vcredist")
+        with open(self.d + "/lib/aarch64-windows/same.dll") as f:
+            self.assertEqual("same", f.read(), "패키지의 파일은 그대로")
+
+    def test_running_programs_put_off_language_change(self):
+        """앱의 언어가 바뀌어도 그 폴더에 사람이 띄운 프로그램이 돌면 다시 맞추지 않는다 (맞추려면 모두 끝내야 한다). 다음에 아무것도 없을 때 맞춘다"""
+        self.wine("notepad")
+        pid = self.d + "/proc/4242"
+        os.makedirs(pid)
+        for name, data in (("cmdline", b"C:\\Program Files\\Example\\Example.exe\0"), ("environ", b"WINEPREFIX=" + self.prefix.encode() + b"\0"),
+                           ("comm", b"Example.exe\n")):
+            with open(pid + "/" + name, "wb") as f:
+                f.write(data)
+        os.unlink(self.log)
+        r = self.wine("notepad", POCKETOP_LANG="ko")
+        self.assertIn("다음에 맞춥니다", r.stderr)
+        self.assertEqual([["notepad"]], [c["args"] for c in self.calls()], "맞추지 않고 바로 띄운다")
+        with open(self.d + "/share/wine.inf", "a") as f:
+            f.write("; 새 판\n")
+        os.unlink(self.log)
+        self.wine("notepad", POCKETOP_LANG="ko")
+        self.assertEqual(["wineboot", "-u"], self.calls()[0]["args"], "Wine 의 판이 바뀌면 그래도 맞춘다")
+        shutil.rmtree(pid)
+        os.unlink(self.log)
+        self.wine("notepad", POCKETOP_LANG="ko")
+        self.assertEqual([["notepad"]], [c["args"] for c in self.calls()], "그새 맞췄다")
 
     def test_two_at_once_prepare_once(self):
         """둘이 같이 처음 불려도 하나만 맞추고, 다른 것은 기다렸다가 띄운다"""
@@ -243,6 +292,84 @@ class Wrapper(unittest.TestCase):
         self.wine("notepad", WINEDEBUG="+seh", FEX_DISKCACHE="0", XDG_CURRENT_DESKTOP="X")
         env = self.calls()[-1]["env"]
         self.assertEqual(("+seh", "0", "X", self.d + "/hangul"), tuple(env[k] for k in ("WINEDEBUG", "FEX_DISKCACHE", "XDG_CURRENT_DESKTOP", "XKB_CONFIG_ROOT")))
+
+    def test_cache_only_with_the_official_fex(self):
+        """번역 캐시는 공식 FEX 일 때만 건다: Hangover 에 든 FEX(받지 못했을 때)나 표시가 없으면 걸지 않는다"""
+        for mark in ("hangover 11.16~resolute+pocketop1\n", None):
+            if mark:
+                with open(self.d + "/wine-fex", "w") as f:
+                    f.write(mark)
+            else:
+                os.unlink(self.d + "/wine-fex")
+            self.wine("notepad")
+            env = self.calls()[-1]["env"]
+            self.assertEqual((None, None), (env["FEX_DISKCACHE"], env["FEX_DISKCACHEANONCACHING"]), mark)
+
+    def test_opening_before_preparing(self):
+        """'여는 중' 은 폴더를 맞추기 전에 맡긴다: 처음 준비(폰에서 1분쯤)가 가장 길다. 도우미는 맞춘 뒤"""
+        order = []
+        saved = {n: getattr(wrapper, n) for n in ("spawn", "prepare", "fex_cache", "environment")}
+        self.addCleanup(lambda: [setattr(wrapper, n, f) for n, f in saved.items()])
+        os.makedirs(self.d + "/opening")
+        wrapper.OPENING = self.d + "/opening"
+        self.addCleanup(setattr, wrapper, "OPENING", "/run/pocketop/wine-opening")
+        wrapper.environment = lambda prefix: {"WAYLAND_DISPLAY": "wayland-0", "DBUS_SESSION_BUS_ADDRESS": "unix:path=/nowhere", "WINEPREFIX": prefix}
+        wrapper.spawn = lambda env, *argv, **_: order.append(os.path.basename(argv[0]))
+        wrapper.prepare = lambda prefix, env: order.append("prepare")
+        wrapper.fex_cache = lambda prefix: order.append("fex_cache")
+        old = os.execve
+        self.addCleanup(setattr, os, "execve", old)
+        os.execve = lambda *a: order.append("exec")
+        os.makedirs(self.prefix)
+        old_prefix = os.environ.get("WINEPREFIX")
+        os.environ["WINEPREFIX"] = self.prefix
+        self.addCleanup(lambda: os.environ.pop("WINEPREFIX") if old_prefix is None else os.environ.update(WINEPREFIX=old_prefix))
+        with open(os.devnull) as null:
+            stdin, sys.stdin = sys.stdin, null
+            try:
+                wrapper.main(["/srv/u/setup.exe"])
+            finally:
+                sys.stdin = stdin
+        self.assertEqual(["opening.py", "prepare", "fex_cache", "tray.py", "exec"], order)
+
+    def test_tray_number(self):
+        """도우미의 번호는 그 폴더의 tray.py 일 때만 믿는다: 빈 파일·0·다른 프로세스의 번호에는 신호를 보내지 않는다 (0 이면 kill 이 제 묶음 전부에 보낸다)"""
+        os.makedirs(self.prefix)
+        number = self.prefix + "/.pocketop-tray.pid"
+        self.assertIsNone(wrapper.tray_pid(self.prefix), "번호 파일이 없다")
+        for text in ("", "0\n", "-1\n", "x\n"):
+            with open(number, "w") as f:
+                f.write(text)
+            self.assertIsNone(wrapper.tray_pid(self.prefix), repr(text))
+        other = subprocess.Popen(["sleep", "30"])
+        self.addCleanup(other.kill)
+        with open(number, "w") as f:
+            f.write("%d\n" % other.pid)
+        self.assertIsNone(wrapper.tray_pid(self.prefix), "번호를 다시 받은 다른 프로세스")
+        tray = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(30)", os.path.join(wrapper.HERE, "tray.py"), self.prefix])
+        self.addCleanup(tray.kill)
+        with open(number, "w") as f:
+            f.write("%d\n" % tray.pid)
+        self.assertEqual(tray.pid, wrapper.tray_pid(self.prefix))
+
+    def test_busy_tray_with_empty_number_signals_nobody(self):
+        """도우미가 잠금을 쥐고 끝나는 중(번호를 거둔 뒤)이면 감싸개는 아무에게도 신호를 보내지 않는다"""
+        import fcntl
+        self.wine("notepad")
+        lock = open(self.prefix + "/.pocketop-tray", "a+")
+        self.addCleanup(lock.close)
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        with open(self.prefix + "/.pocketop-tray.pid", "w") as f:
+            f.write("")
+        other = subprocess.Popen(["sleep", "30"])
+        self.addCleanup(other.kill)
+        for text in ("", "%d\n" % other.pid):
+            with open(self.prefix + "/.pocketop-tray.pid", "w") as f:
+                f.write(text)
+            r = subprocess.run([WINE + "/wine", "notepad"], env=dict(self.env, WAYLAND_DISPLAY="wayland-0", DBUS_SESSION_BUS_ADDRESS="unix:path=/nowhere"),
+                               stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, timeout=60, start_new_session=True)
+            self.assertEqual(0, r.returncode, (text, r.stderr))
+        self.assertIsNone(other.poll(), "다른 프로세스는 살아 있다")
 
     def test_other_prefix(self):
         """WINEPREFIX 를 주면 그 폴더를 맞춘다 (~/.wine 은 만들지 않는다)"""
@@ -337,15 +464,34 @@ class Programs(unittest.TestCase):
         self.assertEqual([], programs.programs("/root/.win"), "폴더 이름의 앞부분만 같은 것은 아니다")
 
 
-def deb(test, d, name, version="1.0"):
-    """깔 수 있는 빈 패키지 하나를 dpkg 로 깐다. 시험이 끝나면 (남았으면) 지운다"""
+def deb(test, d, name, version="1.0", more="", install=True):
+    """빈 패키지 하나를 만들어 (install 이면) dpkg 로 깐다. 시험이 끝나면 (남았으면) 지운다. 돌려주는 것은 .deb 의 경로"""
     tree = os.path.join(d, name)
     os.makedirs(tree + "/DEBIAN")
     with open(tree + "/DEBIAN/control", "w") as f:
-        f.write("Package: %s\nVersion: %s\nArchitecture: all\nMaintainer: Test <test@example.com>\nDescription: test\n" % (name, version))
+        f.write("Package: %s\nVersion: %s\nArchitecture: all\nMaintainer: Test <test@example.com>\n%sDescription: test\n" % (name, version, more))
     subprocess.run(["dpkg-deb", "--root-owner-group", "--build", tree, tree + ".deb"], check=True, stdout=subprocess.DEVNULL)
-    subprocess.run(["dpkg", "-i", tree + ".deb"], check=True, stdout=subprocess.DEVNULL)
+    if install:
+        subprocess.run(["dpkg", "-i", tree + ".deb"], check=True, stdout=subprocess.DEVNULL)
     test.addCleanup(subprocess.run, ["dpkg", "--purge", name], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    return tree + ".deb"
+
+
+# curl 의 흉내: 주소마다 FAKE_NET/<주소의 / 를 _ 로> 파일을 준다. 없으면 GitHub·Launchpad 의 404 처럼 22 로 끝난다. 물은 주소는 FAKE_NET/asked 에
+FAKE_CURL = r"""#!/usr/bin/python3
+import os, shutil, sys
+a = sys.argv[1:]
+net, url, out = os.environ["FAKE_NET"], a[-1], a[a.index("-o") + 1]
+with open(os.path.join(net, "asked"), "a") as f:
+    f.write(url + "\n")
+src = os.path.join(net, url.replace("/", "_"))
+if not os.path.exists(src):
+    sys.exit(22)
+shutil.copy(src, out)
+"""
+RELEASE = "https://github.com/gjaku1031/pocketop/releases/download/fex-emu-wine-2612.1/fex-emu-wine-2612.1-arm64.deb"
+LAUNCHPAD = "https://launchpad.net/~fex-emu/+archive/ubuntu/fex/+files/fex-emu-wine_2612.1-1~r_arm64.deb"
+POOL = "https://ppa.launchpadcontent.net/fex-emu/fex/ubuntu/pool/main/f/fex-emu-wine/fex-emu-wine_2612.1-1~r_arm64.deb"
 
 
 def status(name):
@@ -389,6 +535,8 @@ class Switch(unittest.TestCase):
             f.write("11.16~resolute+pocketop1\n")
         with open(self.d + "/state/wine-packages", "w") as f:
             f.write("pkt-wine-dep\n")
+        with open(self.d + "/state/wine-fex", "w") as f:
+            f.write("fex-emu-wine 2612.1-1~r\n")
         os.makedirs(self.d + "/hangul/rules")
         prefix = self.d + "/house/.wine/drive_c"
         os.makedirs(prefix)
@@ -422,6 +570,85 @@ class Switch(unittest.TestCase):
         self.assertNotIn("받기", r.stdout)
         self.assertTrue(os.path.exists(self.d + "/state/wine-installed"), "켜짐 표시를 지우지 않는다")
         self.assertFalse(os.path.lexists(self.env["POCKETOP_WINE_LINK"]))
+
+    def old_phone(self):
+        """앞 판에서 Wine 을 켠 폰: Hangover 11.16 과 그 안의 FEX 가 깔렸고 감싸개가 없다. --finish 를 망 없이 돌릴 준비 (흉내 curl, 깔린 패키지만)"""
+        deb(self, self.d, "hangover-wine", "11.16~resolute+pocketop1")
+        for p in ("hangover-libarm64ecfex", "hangover-libwow64fex"):
+            deb(self, self.d, p, "11.16~resolute+pocketop1")
+        deb(self, self.d, "pkt-wine-dep")
+        with open(self.d + "/state/wine-installed", "w") as f:
+            f.write("11.16~resolute+pocketop1\n")
+        with open(self.d + "/state/wine-packages", "w") as f:
+            f.write("")
+        net, fake = self.d + "/net", self.d + "/fakebin"
+        os.makedirs(net)
+        os.makedirs(fake)
+        with open(fake + "/curl", "w") as f:
+            f.write(FAKE_CURL)
+        os.chmod(fake + "/curl", 0o755)
+        evdev = "/usr/share/X11/xkb/rules/evdev.xml"   # 한글 배열 목록의 재료 (xkb-data). 시험용 우분투에는 없다
+        if not os.path.exists(evdev):
+            os.makedirs(os.path.dirname(evdev), exist_ok=True)
+            with open(evdev, "w") as f:
+                f.write("<xkbConfigRegistry><layoutList><layout><configItem><name>us</name><description>English (US)</description></configItem>"
+                        "</layout></layoutList></xkbConfigRegistry>\n")
+            self.addCleanup(os.unlink, evdev)
+        fex = deb(self, self.d, "fex-emu-wine", "2612.1-1~r", "Conflicts: hangover-libarm64ecfex, hangover-libwow64fex\n", install=False)
+        with open(fex, "rb") as f:
+            sha = hashlib.sha256(f.read()).hexdigest()
+        self.env.update(PATH=fake + ":" + os.environ["PATH"], FAKE_NET=net, POCKETOP_WINE_APT="pkt-wine-dep", POCKETOP_WINE_FEX_SHA=sha)
+        return net, fex
+
+    def asked(self):
+        try:
+            with open(self.d + "/net/asked") as f:
+                return f.read().split()
+        except FileNotFoundError:
+            return []
+
+    def test_finish_swaps_hangover_fex(self):
+        """앞 판의 폰에서 --finish: Hangover 를 다시 받지 않고, 우리 Release 에 아직 없으면(404) PPA 에서 FEX 를 받아 Hangover 의 FEX 와 맞바꾼다"""
+        net, fex = self.old_phone()
+        shutil.copy(fex, net + "/" + LAUNCHPAD.replace("/", "_"))
+        r = self.run_("pocketop-wine-install", "--finish")
+        self.assertEqual(0, r.returncode, r.stdout)
+        self.assertEqual([RELEASE, LAUNCHPAD], self.asked(), "우리 Release 가 먼저, 없으면 조용히 다음")
+        self.assertNotIn("Hangover " + "11.16 받기", r.stdout)
+        self.assertEqual(("installed", "not-installed", "not-installed"),
+                         tuple(status(n) or "not-installed" for n in ("fex-emu-wine", "hangover-libarm64ecfex", "hangover-libwow64fex")))
+        self.assertEqual(WINE + "/wine", os.readlink(self.env["POCKETOP_WINE_LINK"]))
+        with open(self.d + "/state/wine-fex") as f:
+            self.assertEqual("fex-emu-wine 2612.1-1~r\n", f.read())
+        self.assertIn("x86 번역기: 공식 FEX 2612.1-1~r (번역 캐시 씀)", r.stdout)
+        self.assertTrue(os.path.exists(self.d + "/state/wine-installed"))
+        r = self.run_("pocketop-wine-install", "--status")
+        self.assertEqual("Wine: 켜짐 (Hangover 11.16~resolute+pocketop1)\nx86 번역기: 공식 FEX 2612.1-1~r (번역 캐시 씀)\n", r.stdout)
+
+    def test_finish_keeps_hangover_fex_when_fex_is_gone(self):
+        """FEX 를 어디서도 받지 못하면(주소가 사라짐) 실패하지 않고 Hangover 의 FEX 로 둔다. 해시가 다른 것은 깔지 않는다"""
+        net, fex = self.old_phone()
+        with open(net + "/" + POOL.replace("/", "_"), "wb") as f:
+            f.write(b"not the pinned deb")
+        r = self.run_("pocketop-wine-install", "--finish")
+        self.assertEqual(0, r.returncode, r.stdout)
+        self.assertEqual([RELEASE, LAUNCHPAD, POOL], self.asked())
+        self.assertIn("확인된 파일과 달라 깔지 않고 Hangover에 든 FEX로 둡니다", r.stdout)
+        self.assertEqual(("not-installed", "installed", "installed"),
+                         tuple(status(n) or "not-installed" for n in ("fex-emu-wine", "hangover-libarm64ecfex", "hangover-libwow64fex")))
+        with open(self.d + "/state/wine-fex") as f:
+            self.assertEqual("hangover 11.16~resolute+pocketop1\n", f.read())
+        self.assertTrue(os.path.islink(self.env["POCKETOP_WINE_LINK"]), "감싸개는 잇는다")
+        os.unlink(net + "/" + POOL.replace("/", "_"))
+        os.unlink(net + "/asked")
+        r = self.run_("pocketop-wine-install", "--finish")
+        self.assertEqual(0, r.returncode, r.stdout)
+        self.assertIn("공식 FEX를 받을 수 없어 Hangover에 든 FEX로 둡니다", r.stdout)
+
+    def test_status_when_off(self):
+        r = self.run_("pocketop-wine-install", "--status")
+        self.assertEqual((0, "Wine: 꺼짐\nx86 번역기: 없음\n"), (r.returncode, r.stdout))
+        self.assertEqual(2, self.run_("pocketop-wine-install", "--what").returncode)
 
     def test_off_leaves_someone_elses_command(self):
         with open(self.env["POCKETOP_WINE_LINK"], "w") as f:

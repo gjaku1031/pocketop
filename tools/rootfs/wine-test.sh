@@ -13,15 +13,15 @@ base=pocketop-plasma-test:$(sha256sum < "$here/Dockerfile" | cut -c1-12)
 docker image inspect "$base" > /dev/null 2>&1 || docker build -q -t "$base" - < "$here/Dockerfile" > /dev/null
 # Hangover 의 판이 바뀌면(pocketop-wine-install) 이미지도 새로
 install=$root/guest/rootfs/usr/local/sbin/pocketop-wine-install
-image=pocketop-wine-raise-test:$( (cat "$here/Dockerfile" "$install") | sha256sum | cut -c1-12)
-ctx=$(mktemp -d); trap 'rm -rf "$ctx"' EXIT
-cp "$install" "$home/slim.py" "$home/hangul-keyboards.py" "$ctx/"
-docker image inspect "$image" > /dev/null 2>&1 || docker build -q -t "$image" -f - "$ctx" > /dev/null << END
-FROM $base
+# 켜짐 표시·어느 FEX 인지(/var/lib/pocketop)와 스크립트(/wine-install, --status 를 본다)는 남긴다. 감싸개 링크는 시험이 잇는다
+recipe="FROM $base
 RUN apt-get update && apt-get install -y --no-install-recommends python3-gi clang lld llvm fonts-nanum curl ca-certificates && rm -rf /var/lib/apt/lists/*
 COPY . /wine-install
-RUN apt-get update && POCKETOP_WINE_HOME=/wine-install POCKETOP_STATE=/tmp/wine-state POCKETOP_WINE_LINK=/tmp/wine-link /wine-install/pocketop-wine-install && rm -rf /var/lib/apt/lists/* /tmp/wine-state /tmp/wine-link /wine-install
-END
+RUN apt-get update && POCKETOP_WINE_HOME=/wine-install POCKETOP_WINE_LINK=/tmp/wine-link /wine-install/pocketop-wine-install && rm -rf /var/lib/apt/lists/* /tmp/wine-link"
+image=pocketop-wine-raise-test:$( (cat "$here/Dockerfile" "$install"; echo "$recipe") | sha256sum | cut -c1-12)
+ctx=$(mktemp -d); trap 'rm -rf "$ctx"' EXIT
+cp "$install" "$home/slim.py" "$home/hangul-keyboards.py" "$ctx/"
+docker image inspect "$image" > /dev/null 2>&1 || docker build -q -t "$image" -f - "$ctx" <<< "$recipe" > /dev/null
 # 시험에만 쓰는 도구는 그 위에 따로 얹는다: 고쳐도 Hangover 를 다시 받지 않는다
 tools="RUN apt-get update && apt-get install -y --no-install-recommends wl-clipboard && rm -rf /var/lib/apt/lists/*"
 image2=pocketop-wine-test:$(printf '%s\n%s\n' "$image" "$tools" | sha256sum | cut -c1-12)
