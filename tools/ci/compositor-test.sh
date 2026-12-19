@@ -36,4 +36,10 @@ run bars_clear "$tests/bars_clear_test.c"
 extract "$src/vk_present.c" 'static VkResult create_device(' "$out/create_device.inc"
 run queue_priority "$tests/queue_priority_test.c"
 
+# 10초 동안 쓰지 않은 화면 레이어 버퍼를 놓는다 (DroidDeck #3810)
+extract "$src/sc_layer.c" 'struct slot {' "$out/slot.inc"
+extract "$src/sc_layer.c" 'static void free_idle_pools(' "$out/free_idle_pools.body"
+{ grep '^#define POOL_IDLE_FREE_NS ' "$src/sc_layer.c"; cat "$out/free_idle_pools.body"; } > "$out/free_idle_pools.inc"
+run idle_pool "$tests/idle_pool_test.c"
+
 echo "compositor-test: 모두 통과"

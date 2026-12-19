@@ -156,6 +156,7 @@ struct slot {
     uint32_t fmt;
     int release_fd;
     int busy;
+    int64_t used_ns; /* Pocketop: 마지막으로 화면에 올린 때 (DroidDeck #3810) */
 };
 
 struct layer {
@@ -873,6 +874,7 @@ static int present_slot(struct layer *l, int idx, const int r[8], const struct d
         api.release(old);
     pthread_mutex_lock(&g_lock);
     s->busy = 1;
+    s->used_ns = now_ns(); /* Pocketop: DroidDeck #3810 */
     pthread_mutex_unlock(&g_lock);
     apply_present_time(tx, l == &g_layers[SC_LAYER_GAME]);
     api.txApply(tx);
@@ -1188,6 +1190,48 @@ int sc_layer_present_overlay(struct vkp_image *src, const int geo[8], int transl
     return 0;
 }
 
+/* Pocketop: DroidDeck ff3b746e6 (#3810) 를 옮김. 화면 레이어가 쉬는 동안(복사 경로로 돌아감, 위에 창이 있음) 버퍼 풀이
+ * gralloc 버퍼를 창이 사라질 때까지 쥐고 있던 것을, 10초 동안 올리지 않았고 화면에 없고 release fence 가 신호된 것만 놓는다.
+ * 풀은 다음에 쓸 때 다시 만든다. 우리 풀에는 상류의 generation·linear dma-buf·프레임 생성 기록이 없어 그 정리는 뺐다 */
+#define POOL_IDLE_FREE_NS 10000000000LL
+
+static void free_idle_pools(void) {
+    static int64_t checked_ns;
+    const int64_t now = now_ns();
+    if (now - checked_ns < 1000000000LL) return;
+    checked_ns = now;
+    for (int i = 0; i < SC_LAYER_COUNT; i++) {
+        struct layer *l = &g_layers[i];
+        struct { AHardwareBuffer *ahb; struct vkp_image *img; int release_fd; } gone[POOL_MAX];
+        int freed = 0, left = 0;
+        uint64_t bytes = 0;
+        pthread_mutex_lock(&g_lock);
+        for (int j = 0; j < POOL_MAX; j++) {
+            struct slot *s = &l->slots[j];
+            if (!s->ahb) continue;
+            if (j == l->cur_slot || s->busy || now - s->used_ns < POOL_IDLE_FREE_NS ||
+                (s->release_fd >= 0 && !fence_signalled(s->release_fd))) { left++; continue; }
+            gone[freed].ahb = s->ahb;
+            gone[freed].img = s->img;
+            gone[freed].release_fd = s->release_fd;
+            bytes += (uint64_t)s->w * (uint64_t)s->h * 4;
+            memset(s, 0, sizeof(*s));
+            s->release_fd = -1;
+            freed++;
+        }
+        pthread_mutex_unlock(&g_lock);
+        for (int k = 0; k < freed; k++) {
+            if (gone[k].release_fd >= 0) close(gone[k].release_fd);
+            if (gone[k].img) vkp_image_destroy(gone[k].img);
+            AHardwareBuffer_release(gone[k].ahb);
+        }
+        if (freed)
+            droiddeck_log("layer", "%s: %d pool buffer%s unused for %lld s freed (about %llu MiB), %d kept", l->name,
+                          freed, freed == 1 ? "" : "s", POOL_IDLE_FREE_NS / 1000000000LL,
+                          (unsigned long long)(bytes >> 20), left);
+    }
+}
+
 static void hide_layer(struct layer *l) {
     if (!l->sc || !l->shown || api.state != 1) return;
     ASurfaceTransaction *tx = api.txCreate();
@@ -1205,11 +1249,13 @@ void sc_layer_hide(void) {
     if (g_layers[SC_LAYER_OVERLAY].sc) sc_layer_hide_overlay();
     if (g_layers[SC_LAYER_GAME].shown) hide_layer(&g_layers[SC_LAYER_GAME]);
     if (said) droiddeck_log("layer", "layers hidden (scene is not a single fullscreen window)");
+    free_idle_pools(); /* Pocketop: DroidDeck #3810 */
 }
 
 void sc_layer_hide_overlay(void) {
     layers_init();
     struct layer *l = &g_layers[SC_LAYER_OVERLAY];
+    free_idle_pools(); /* Pocketop: DroidDeck #3810 */
     if (!l->sc) return;
     if (l->shown) hide_layer(l);
     retire_sc(l);
