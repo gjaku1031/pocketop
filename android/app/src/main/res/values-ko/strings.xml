@@ -975,6 +975,7 @@
     <string name="install_put_gpu">GPU 드라이버 넣는 중</string>
     <string name="install_old_gpu_left">옛 GPU 드라이버 폴더를 지우지 못함 (쓰지 않으니 그대로 둠): /%1$s</string>
     <string name="job_name_driver">GPU 드라이버 갱신</string>
+    <string name="job_name_wine_finish">Wine 갱신</string>
     <string name="driver_updated">GPU 드라이버 %1$s → %2$s</string>
     <string name="driver_failed">GPU 드라이버를 바꾸지 못함 (%1$s). 다음 시도까지 지금 드라이버 사용</string>
     <string name="driver_wait_desktop">새 GPU 드라이버 대기 중 (데스크톱 실행 중)</string>

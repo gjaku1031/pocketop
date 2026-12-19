@@ -41,6 +41,7 @@ import java.util.zip.ZipInputStream;
  *     → 게스트 안에서 pocketop-guest-setup.</li>
  * <li>{@link Job#REFRESH}: pocketop-guest-setup 만 다시 (1단계가 끊겼거나 게스트 판이 올랐을 때).</li>
  * <li>2단계 {@link Job#DESKTOP}: 데스크탑 팩·DD-Turnip 받기 → 게스트 zstd 의 출력을 {@link TarExtract} 로 풀기 → pocketop-desktop-install.</li>
+ * <li>{@link Job#WINE_FINISH}: 앞 판에서 켠 Wine 에 새 판의 몫(감싸개·FEX·글꼴)을 마저 깐다 ({@link #wineFinishCheck}, {@link WineFinish}).
  * <li>{@link Job#DRIVER}: 깔린 DD-Turnip 이 앱에 박힌 판과 다르면 드라이버만 갈아 끼운다 ({@link #driverCheck}, {@link TurnipUpdate}).
  *     '우분투 갱신'({@link Job#REFRESH})도 끝에 같은 일을 한다.</li>
  * </ul>
@@ -58,7 +59,7 @@ public final class GuestInstall {
     public enum Job {
         BASE(R.string.job_name_base), REFRESH(R.string.ubuntu_refresh_title), DESKTOP(R.string.ubuntu_desktop_title),
         DESKTOP_REMOVE(R.string.ubuntu_desktop_remove_title), WINE(R.string.wine_on_title), WINE_REMOVE(R.string.wine_off_title),
-        DRIVER(R.string.job_name_driver);
+        DRIVER(R.string.job_name_driver), WINE_FINISH(R.string.job_name_wine_finish);
 
         private final int title;
         Job(int title) { this.title = title; }
@@ -408,6 +409,7 @@ public final class GuestInstall {
                     step(ShownText.of(R.string.install_wine_off));
                     guest("/usr/local/sbin/pocketop-wine-remove");
                     break;
+                case WINE_FINISH: wineFinish(); break;
             }
             finishedOk = true;
             line("== " + Texts.get(R.string.install_end));
@@ -747,48 +749,55 @@ public final class GuestInstall {
         });
     }
 
-    private final java.util.concurrent.atomic.AtomicBoolean wineFinishing = new java.util.concurrent.atomic.AtomicBoolean();
-
     /**
-     * 이미 Wine 을 켠 폰에서 새 판의 설치를 마저 한다 (메인 결정 12-20, {@link WineFinish}): 켜짐 표시는 있고 감싸개 {@code /usr/local/bin/wine} 이 없으면
-     * {@code pocketop-wine-install --finish} 를 한 번 돌린다. 앱이 뜰 때 부른다. 우분투 일의 자리({@link Job}) 밖의 뒷일이라 데스크톱·터미널을 막지 않는다.
-     * 받는 것은 FEX(2 MB)와 나눔 글꼴뿐이다: Hangover 를 다시 받아야 하면 스크립트가 하지 않고 3 으로 끝난다.
-     * 망이 없거나 다른 우분투 일이 돌면 건너뛰고, 실패하면 다음 실행에 다시 하되 앱의 판마다 {@link WineFinish#MOST} 번까지. 결과는 로그 한 줄
+     * 이미 Wine 을 켠 폰에서 새 판의 설치를 마저 한다 (메인 결정 12-20, {@link WineFinish}). 앱이 뜰 때 부른다.
+     * 감싸개 {@code /usr/local/bin/wine} 이 없거나, 어느 FEX 인지 적힌 것이 없거나, 앞 판에서 공식 FEX 를 받지 못해 Hangover 의 FEX 로 둔 채면
+     * {@code pocketop-wine-install --finish} 를 {@link Job#WINE_FINISH} 로 돌린다: 다른 우분투 일과 같은 줄·같은 잠금이라 겹치지 않고, 데스크톱·터미널은 막지 않는다.
+     * 받는 것은 FEX(2 MB)와 없는 패키지(나눔 글꼴)뿐이고 깔린 패키지는 올리지 않는다. Hangover 를 다시 받아야 하면 스크립트가 하지 않고 3 으로 끝난다.
+     * 망이 없거나 다른 일이 돌면 세지 않고 다음 실행에. 실패하면 앱의 판마다 {@link WineFinish#MOST} 번까지. 결과는 로그 한 줄
      */
     public void wineFinishCheck() {
         if (!LinuxRuntime.available()) return;
         File root = LinuxRuntime.root();
-        boolean on = GuestState.read().wine;
+        GuestState g = GuestState.read();
         // 감싸개는 게스트 경로를 가리키는 링크라 폰에서는 끊겨 보인다: 링크 자체를 본다
         boolean wrapper = java.nio.file.Files.exists(new File(root, "usr/local/bin/wine").toPath(), java.nio.file.LinkOption.NOFOLLOW_LINKS);
-        android.content.SharedPreferences prefs = app.getSharedPreferences("wine-finish", Context.MODE_PRIVATE);
-        String key = "tries-" + io.github.gjaku1031.pocketop.BuildConfig.VERSION_CODE;
-        int tries = prefs.getInt(key, 0);
-        WineFinish.Plan plan = WineFinish.plan(on, wrapper, running(), online(), tries);
-        if (plan != WineFinish.Plan.RUN) {
-            if (plan == WineFinish.Plan.LATER) Log.i(TAG, "Wine 새 판의 설치 마저 하기: 망이 없거나 다른 일이 돌아 다음 실행에");
-            return;
+        android.content.SharedPreferences prefs = wineFinishPrefs();
+        int tries = prefs.getInt(wineFinishKey(), 0);
+        WineFinish.Plan plan = WineFinish.plan(g.wine, wrapper, g.wineFex, new File(root, WINE_FEX).lastModified() >= installedAt(), running(), online(), tries);
+        if (plan == WineFinish.Plan.LATER) Log.i(TAG, "Wine 갱신: 망이 없거나 다른 일이 돌아 다음 실행에");
+        if (plan != WineFinish.Plan.RUN) return;
+        prefs.edit().putInt(wineFinishKey(), tries + 1).apply();
+        if (!start(new JobRecord(Job.WINE_FINISH, false, 1))) {
+            prefs.edit().putInt(wineFinishKey(), tries).apply();
+            Log.i(TAG, "Wine 갱신: 다른 일이 돌아 다음 실행에");
         }
-        if (!wineFinishing.compareAndSet(false, true)) return;
-        prefs.edit().putInt(key, tries + 1).apply();
-        new Thread(() -> {
-            int code = -1;
-            try {
-                ProcessBuilder pb = LinuxRuntime.process("/usr/bin/bash", "/usr/local/sbin/pocketop-wine-install", "--finish");
-                pb.redirectErrorStream(true);
-                pb.redirectInput(ProcessBuilder.Redirect.from(new File("/dev/null")));
-                pb.redirectOutput(new File(app.getFilesDir(), "wine-finish.log"));
-                code = pb.start().waitFor();
-            } catch (IOException | RuntimeException e) {
-                Log.w(TAG, "Wine 새 판의 설치 마저 하기를 띄우지 못함", e);
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-            } finally {
-                prefs.edit().putInt(key, WineFinish.after(tries + 1, code)).apply();
-                wineFinishing.set(false);
-            }
-            Log.i(TAG, "Wine 새 판의 설치 마저 하기 (" + (tries + 1) + "/" + WineFinish.MOST + "): 끝 코드 " + code + " (files/wine-finish.log)");
-        }, "pocketop-wine-finish").start();
+    }
+
+    private static final String WINE_FEX = "var/lib/pocketop/wine-fex";
+
+    private android.content.SharedPreferences wineFinishPrefs() { return app.getSharedPreferences("wine-finish", Context.MODE_PRIVATE); }
+
+    private static String wineFinishKey() { return "tries-" + io.github.gjaku1031.pocketop.BuildConfig.VERSION_CODE; }
+
+    /** 이 판의 앱이 깔린 때 (밀리초). 모르면 0 */
+    private long installedAt() {
+        try {
+            return app.getPackageManager().getPackageInfo(app.getPackageName(), 0).lastUpdateTime;
+        } catch (android.content.pm.PackageManager.NameNotFoundException e) {
+            return 0;
+        }
+    }
+
+    /** {@link Job#WINE_FINISH}: 실패해도 알리지 않는다 (사람이 시킨 일이 아니다). 다음 실행에 다시 하고, 할 수 없는 상태였으면 이 판에서는 그만둔다 */
+    private void wineFinish() throws IOException {
+        step(ShownText.of(R.string.job_name_wine_finish));
+        int code = guestCode(true, "/usr/local/sbin/pocketop-wine-install", "--finish");
+        android.content.SharedPreferences prefs = wineFinishPrefs();
+        int tries = prefs.getInt(wineFinishKey(), 1);
+        prefs.edit().putInt(wineFinishKey(), WineFinish.after(tries, code)).apply();
+        Log.i(TAG, "Wine 갱신 (" + tries + "/" + WineFinish.MOST + "): 끝 코드 " + code + ", x86 번역기 "
+                + GuestState.read().wineFex);
     }
 
     /** 인터넷에 닿는 망이 있다 */
@@ -898,6 +907,19 @@ public final class GuestInstall {
 
     /** @param commit 거짓이면 그만두기를 막지 않는다: 끊겨도 되는 짧은 일 */
     private void guest(boolean commit, String script, String... args) throws IOException {
+        int code = guestCode(commit, script, args);
+        if (code != 0)
+            throw new ShownFailure(Texts.get(R.string.install_script_failed, script.substring(script.lastIndexOf('/') + 1), code));
+    }
+
+    /**
+     * {@link #guest} 와 같되 끝 코드를 돌려준다
+     * @param commit 거짓이면 그만두기를 막지 않는다
+     * @param script 게스트의 스크립트 경로
+     * @param args 스크립트에 줄 인자
+     * @return 스크립트의 끝 코드
+     */
+    private int guestCode(boolean commit, String script, String... args) throws IOException {
         String[] argv = new String[args.length + 1];
         argv[0] = script;
         System.arraycopy(args, 0, argv, 1, args.length);
@@ -916,14 +938,11 @@ public final class GuestInstall {
                 else line(l);
             }
         }
-        int code;
         try {
-            code = waitFor(p);
+            return waitFor(p);
         } finally {
             guestProcess = null;
         }
-        if (code != 0)
-            throw new ShownFailure(Texts.get(R.string.install_script_failed, script.substring(script.lastIndexOf('/') + 1), code));
     }
 
     private int waitFor(Process p) throws IOException {
