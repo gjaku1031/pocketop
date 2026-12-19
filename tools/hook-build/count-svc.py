@@ -3,8 +3,10 @@
 모두 받는지 본다 (pocketop/rawsys.c, F-37).
 
 훅은 svc 앞의 `movz x8/w8, #번호` 로 자리를 고른다 (64 명령까지, b·ret 에서 끊기면 그 블록으로 오는 분기에서 읽는다).
-새 판이 번호를 다른 꼴로 정하거나(레지스터에서 옮기기), 훅이 맡지 않는 경로 시스템 콜을 직접 부르면 F-37 이 소리 없이
-돌아온다. Claude Code 새 판이 나오면 이것으로 본다. 실행하지 않고 바이트만 읽는다. 자리 고르는 법은 rawsys.c 와 같게 둔다.
+Bun 실행 파일에서는 번호가 레지스터로 오는 `mov x8, xN … svc` 도 고친다 (실행할 때의 x8 로 가른다).
+새 판이 번호를 다른 꼴로 정하거나(메모리에서 읽기 등), 훅이 맡지 않는 경로 시스템 콜을 직접 부르면 F-37 이 돌아온다.
+훅은 Bun 실행 파일에서 그런 것을 보면 게스트의 /var/log/pocketop-rawsys.log 에 한 줄 남긴다. 그 줄이 보이거나 Claude Code
+새 판이 나오면 이것으로 본다. 실행하지 않고 바이트만 읽는다. 자리 고르는 법은 rawsys.c 와 같게 둔다.
 
 쓰기: tools/hook-build/count-svc.py [실행 파일]   (안 주면 ~/.local/share/claude/versions/ 의 가장 새 판)
 종료 코드: 0 = 훅이 다 받는다, 1 = 번호를 못 읽은 svc 나 훅이 맡지 않는 경로 시스템 콜이 있다, 2 = 읽지 못함
@@ -76,8 +78,11 @@ def branch_target(q, insn):
     return None
 
 
+REG = -2  # 번호가 레지스터에서 온다 (rawsys.c 의 RAWSYS_NR_REG)
+
+
 def walk(mm, at, start):
-    """rawsys_nr_walk: (번호 또는 -1, 블록의 처음 또는 None)"""
+    """rawsys_nr_walk: (번호 또는 REG 또는 -1, 블록의 처음 또는 None)"""
     for k in range(1, WINDOW + 1):
         p = at - 4 * k
         if p < start:
@@ -86,25 +91,29 @@ def walk(mm, at, start):
         if is_barrier(insn):
             return -1, p + 4
         if insn & 0x1F == 8:
-            return ((insn >> 5) & 0xFFFF if insn & 0x7FE0001F == 0x52800008 else -1), None
+            if insn & 0x7FE0001F == 0x52800008:      # movz w8/x8, #번호
+                return (insn >> 5) & 0xFFFF, None
+            if insn & 0x7FE0FFFF == 0x2A0003E8:      # mov x8, xN / mov w8, wN
+                return REG, None
+            return -1, None
     return -1, None
 
 
 def site_nr(mm, at, start, end):
     """rawsys_is_site 의 번호 읽기 (rawsys_nr_walk + rawsys_nr_from_branches)"""
     nr, block = walk(mm, at, start)
-    if nr >= 0 or block is None:
+    if nr != -1 or block is None:
         return nr
-    found = -1
+    found, any_ = -1, False
     for q in range(max(start, block - 65536), min(end, at + 65536), 4):
         insn, = struct.unpack_from("<I", mm, q)
         t = branch_target(q, insn)
         if t is None or t < block or t > at:
             continue
         n, _ = walk(mm, q, start)
-        if n < 0 or (found >= 0 and n != found):
+        if n == -1 or (any_ and n != found):
             return -1
-        found = n
+        found, any_ = n, True
     return found
 
 
@@ -158,14 +167,17 @@ def main():
         elif p_type == 4 and note_has_bun(mm, p_offset, p_filesz):
             is_bun = True
 
-    counts, unknown, sites = {}, [], []
+    counts, unknown, sites, reg = {}, [], [], 0
     for off, vaddr, size in code:
         start = off + ((-vaddr) & 3)            # 명령 경계 (주소가 4 의 배수인 곳)
         at = mm.find(SVC0, start, off + size)
         while at >= 0:
             if (at - start) % 4 == 0:
                 nr = site_nr(mm, at, start, off + size)
-                if nr < 0:
+                if nr == REG and is_bun:
+                    reg += 1
+                    sites.append(vaddr + at - off)
+                elif nr < 0:
                     unknown.append(vaddr + at - off)
                 else:
                     counts[nr] = counts.get(nr, 0) + 1
@@ -175,13 +187,13 @@ def main():
 
     lo = min((v for _, v, _ in code), default=0)
     hi = max((v + s for _, v, s in code), default=0)
-    total = sum(counts.values()) + len(unknown)
+    total = sum(counts.values()) + len(unknown) + reg
     print(f"파일: {path}")
     print(f"ELF: {'EXEC (PIE 아님)' if e_type == 2 else 'DYN (PIE)' if e_type == 3 else f'e_type={e_type}'}, "
           f"Bun 노트 {'있음' if is_bun else '없음'}, 실행 세그먼트 {len(code)}개 {lo:#x}-{hi:#x}")
     span = (max(sites) - min(sites)) >> 20 if sites else 0
-    print(f"svc #0 자리 {total} (훅이 고칠 자리 {len(sites)}, 4 KiB 쪽 {len({a >> 12 for a in sites})}개, 폭 {span} MiB / "
-          f"번호를 못 읽음 {len(unknown)})")
+    print(f"svc #0 자리 {total} (훅이 고칠 자리 {len(sites)}, 그 가운데 번호가 레지스터로 오는 것 {reg}, "
+          f"4 KiB 쪽 {len({a >> 12 for a in sites})}개, 폭 {span} MiB / 번호를 못 읽음 {len(unknown)})")
     print()
     print(f"{'번호':>5}  {'이름':<20} {'자리':>5}  경로?")
     missed = []
@@ -201,7 +213,8 @@ def main():
         bad.append("훅이 맡지 않는(rawsys_handles 에 없는) 경로 시스템 콜을 직접 부른다: " + ", ".join(missed))
     if unknown:
         shown = ", ".join(f"{a:#x}" for a in unknown[:10]) + (" …" if len(unknown) > 10 else "")
-        bad.append(f"번호를 못 읽은 svc {len(unknown)}곳({shown}): 경로 시스템 콜이면 훅이 못 받는다. "
+        bad.append(f"번호를 못 읽은 svc {len(unknown)}곳({shown}): 경로 시스템 콜이면 훅이 못 받는다"
+                   f"{'' if is_bun else ' (Bun 이 아니라 번호가 레지스터로 오는 것도 여기에 센다)'}. "
                    f"objdump -d --start-address=<주소-0x100> --stop-address=<주소+4> 로 x8 을 본다")
     if bad:
         for b in bad:

@@ -16,7 +16,10 @@
 //     SELinux 가 앱에 허락하지 않는다, pidfd.c 와 같다). 나머지는 파일의 것 그대로다.
 //   - 찾은 자리는 파일의 확장 속성(user.pocketop.rawsvc)에 크기·시각과 함께 적어, 같은 파일은 한 번만 훑는다.
 //   - Go 프로그램은 건드리지 않는다: 고루틴 스택이 작아 이 코드가 못 돈다. Go 는 gosys(go_programs.c)가 따로 맡는다.
-//   - DDNATV_RAW_PATHS=0 이면 아무것도 바꾸지 않는다 (진단용).
+//   - 끄기: 환경 변수 DDNATV_RAW_PATHS=0 이나 게스트의 파일 /etc/pocketop/rawsys-off 가 있으면 아무것도 바꾸지 않는다.
+//     폰에서 문제가 났을 때 새 훅 없이 끄는 길이다 (docs/DEBUGGING.md). 새로 뜨는 프로세스부터 듣는다.
+//   - 알림: Bun 실행 파일에서 F-37 이 소리 없이 돌아올 만한 것(번호를 못 읽은 svc, 고친 자리 0, 못 고친 묶음, 적어 둘 수 없을
+//     만큼 많은 자리)을 보면 게스트의 /var/log/pocketop-rawsys.log 에 한 줄 남긴다. 같은 파일(크기·시각)에는 한 번만.
 //   - DDNATV_RAW_LOG=<절대 경로> 면 고친 자리 수와 걸린 호출을 한 줄씩 그 파일에 덧붙인다 (진단용, 호출마다 파일을 연다).
 //
 // Cortex 와 다른 곳 (까닭):
@@ -35,6 +38,14 @@
 //      /proc/self/fd 의 답도 그래서 긴 경로 그대로다 (paths.c). Cortex 는 다 고친 Bun 에 게스트 경로를 준다.
 //   6. openat2 는 -ENOSYS 로 답한다: 부르는 쪽(Bun, cap-std)이 openat 으로 다시 부른다. 덫 방식 때와 같다.
 //      안드로이드 앱 필터가 어차피 막는 번호(424 이상)다.
+//   7. Bun 실행 파일에서는 번호가 레지스터로 오는 svc(`mov x8, xN; … svc`: 인라인되지 않은 syscall(번호, …) 꼴, Bun 1.5 의
+//      syscall_at 같은 것)도 고친다. 스텁이 실행할 때의 x8 로 훅에 넘길지 가르므로 번호를 몰라도 틀리게 돌지 않는다
+//      (경로 호출이 아니면 원래 스택 그대로 svc). 덫 방식이 번호와 상관없이 받던 것을 잇는다. Bun 밖에서는 하지 않는다:
+//      일부러 훅을 비켜 가려고 그렇게 짠 코드(openat2-test 의 raw)가 있고, 코드 세그먼트 안의 자료가 svc 와 같은 값일 때
+//      거르는 힘이 movz 규칙보다 약하다.
+//   8. dlopen 뒤에 새 라이브러리를 고치기 전에 dlopen(RTLD_NOLOAD) 로 붙잡는다: 다른 스레드가 그 사이 내려도 풀린 메모리를
+//      읽지 않는다. Cortex 는 dl_iterate_phdr 로 본 것을 잡지 않고 고친다. 훑는 중 fork 한 자식은 잠금을 새로 만든다.
+//   9. 읽기 권한(PF_R)이 없는 코드 세그먼트(실행 전용)는 훑지 않는다: 읽으면 그 자리에서 죽는다.
 
 #if !defined(DDNATV_HOST_TEST) && defined(__aarch64__)
 #define DDNATV_HAVE_RAWSYS 1
@@ -295,19 +306,23 @@ extern const char ddnatv_rawsys_tpl_bits[] __attribute__((visibility("hidden")))
 extern const char ddnatv_rawsys_tpl_end[] __attribute__((visibility("hidden")));
 
 #define RAWSYS_SVC 0xd4000001u
-#define RAWSYS_MAX_SITES 20000
+#define RAWSYS_MAX_SITES 20000                   // Cortex 의 값: 넘으면 하나도 고치지 않는다
 #define RAWSYS_B_RANGE ((uintptr_t)128 << 20)    // b·bl 이 닿는 거리
 #define RAWSYS_CLUSTER ((uintptr_t)64 << 20)     // 스텁 자리 하나가 맡는 고친 자리들의 폭
 #define RAWSYS_SITE_STUB 28                      // 사이트 스텁 하나의 바이트 (명령 일곱)
 
 static int rawsys_writes_x8(uint32_t w) { return (w & 0x1fu) == 8; } // 첫 레지스터 칸이 x8 (Cortex 의 어림)
 static int rawsys_is_movz_x8(uint32_t w) { return (w & 0x7fe0001fu) == 0x52800008u; }
+static int rawsys_is_mov_x8_reg(uint32_t w) { return (w & 0x7fe0ffffu) == 0x2a0003e8u; } // mov x8, xN / mov w8, wN (orr, xzr)
+#define RAWSYS_NR_UNKNOWN (-1L)
+#define RAWSYS_NR_REG (-2L) // 레지스터에서 옮겨 온 번호: 실행 때에만 안다
 static int rawsys_is_barrier(uint32_t w) { // 다음 명령으로 흘러가지 않는 것: b, br, ret
     return (w & 0xfc000000u) == 0x14000000u || (w & 0xfffffc1fu) == 0xd61f0000u || (w & 0xfffffc1fu) == 0xd65f0000u;
 }
 
-// a 의 svc 앞으로 거슬러 올라가며 x8 을 처음 쓰는 명령을 찾는다 (64 명령까지). 그것이 `movz w8/x8, #번호` 면 그 번호, 다른
-// 명령이면 -1. b·br·ret 를 먼저 만나면 그 위는 다른 블록이라 -1 이고, *block 에 블록의 처음을 준다.
+// a 의 svc 앞으로 거슬러 올라가며 x8 을 처음 쓰는 명령을 찾는다 (64 명령까지). 그것이 `movz w8/x8, #번호` 면 그 번호,
+// `mov x8, xN` 이면 RAWSYS_NR_REG, 다른 명령이면 RAWSYS_NR_UNKNOWN. b·br·ret 를 먼저 만나면 그 위는 다른 블록이라
+// RAWSYS_NR_UNKNOWN 이고, *block 에 블록의 처음을 준다.
 // Cortex 의 bun_site_nr 는 8 명령만 보고 분기에서 멈추지 않는다. 컴파일러는 movz 와 svc 사이에 다른 명령을 여럿 끼워 넣기도
 // 한다 (gcc 는 statx 구조체를 비우는 명령 서른다섯 개를 넣었다). 번호는 스텁을 달 자리를 고르는 데만 쓰고, 어느 번호를 훅에 넘길지는
 // 스텁이 실행할 때의 x8 로 정한다. 그래서 여기서 번호를 잘못 읽어도 그 자리가 틀리게 돌지는 않는다.
@@ -315,15 +330,18 @@ static long rawsys_nr_walk(uintptr_t a, uintptr_t start, uintptr_t *block) {
     *block = 0;
     for (int k = 1; k <= 64; k++) {
         uintptr_t p = a - 4 * (uintptr_t)k;
-        if (p < start) return -1;
+        if (p < start) return RAWSYS_NR_UNKNOWN;
         uint32_t w = *(const uint32_t *)p;
         if (rawsys_is_barrier(w)) {
             *block = p + 4;
-            return -1;
+            return RAWSYS_NR_UNKNOWN;
         }
-        if (rawsys_writes_x8(w)) return rawsys_is_movz_x8(w) ? (long)((w >> 5) & 0xffffu) : -1;
+        if (rawsys_writes_x8(w)) {
+            if (rawsys_is_movz_x8(w)) return (long)((w >> 5) & 0xffffu);
+            return rawsys_is_mov_x8_reg(w) ? RAWSYS_NR_REG : RAWSYS_NR_UNKNOWN;
+        }
     }
-    return -1;
+    return RAWSYS_NR_UNKNOWN;
 }
 
 // q 의 명령이 b·b.cond·cbz·cbnz·tbz·tbnz 면 그 목적지, 아니면 0
@@ -336,28 +354,35 @@ static uintptr_t rawsys_branch_target(uintptr_t q, uint32_t w) {
 }
 
 // 블록 [block, a] 가 b·br·ret 바로 다음에서 시작해 흘러 들어오는 길이 없을 때 (Cortex 와 다른 곳 3): 그 안으로 오는 분기를
-// 앞뒤 64 KiB 에서 모두 찾아 분기마다 rawsys_nr_walk 로 번호를 읽는다. 모두 같은 번호면 그것, 아니면 -1.
+// 앞뒤 64 KiB 에서 모두 찾아 분기마다 rawsys_nr_walk 로 번호를 읽는다. 모두 같은 번호(또는 모두 RAWSYS_NR_REG)면 그것,
+// 아니면 RAWSYS_NR_UNKNOWN.
 // 같은 세그먼트 [start, end) 안만 읽는다 (세그먼트 사이는 비어 있을 수 있다).
 static long rawsys_nr_from_branches(uintptr_t a, uintptr_t block, uintptr_t start, uintptr_t end) {
     uintptr_t lo = block - start > 65536 ? block - 65536 : start;
     uintptr_t hi = end - a > 65536 ? a + 65536 : end;
-    long nr = -1;
+    long nr = RAWSYS_NR_UNKNOWN;
+    int any = 0;
     for (uintptr_t q = lo; q + 4 <= hi; q += 4) {
         uintptr_t t = rawsys_branch_target(q, *(const uint32_t *)q), other;
         if (t < block || t > a) continue;
         long n = rawsys_nr_walk(q, start, &other);
-        if (n < 0 || (nr >= 0 && n != nr)) return -1;
+        if (n == RAWSYS_NR_UNKNOWN || (any && n != nr)) return RAWSYS_NR_UNKNOWN;
         nr = n;
+        any = 1;
     }
     return nr;
 }
 
-static int rawsys_is_site(uintptr_t a, uintptr_t start, uintptr_t end) {
+// a 가 고칠 자리면 1, svc 가 아니거나 경로 호출이 아닌 번호의 svc 면 0, 번호를 못 읽은 svc 면 -1 (알림에 센다).
+// reg 면 번호가 레지스터로 오는 svc 도 고친다 (Cortex 와 다른 곳 7, Bun 실행 파일만)
+static int rawsys_site_kind(uintptr_t a, uintptr_t start, uintptr_t end, int reg) {
     if (*(const uint32_t *)a != RAWSYS_SVC) return 0;
     uintptr_t block;
     long nr = rawsys_nr_walk(a, start, &block);
-    if (nr < 0 && block) nr = rawsys_nr_from_branches(a, block, start, end);
-    return nr >= 0 && rawsys_handles(nr);
+    if (nr == RAWSYS_NR_UNKNOWN && block) nr = rawsys_nr_from_branches(a, block, start, end);
+    if (nr == RAWSYS_NR_REG) return reg ? 1 : -1;
+    if (nr == RAWSYS_NR_UNKNOWN) return -1;
+    return rawsys_handles(nr);
 }
 
 static uint32_t rawsys_b(uintptr_t from, uintptr_t to, uint32_t op) {
@@ -382,7 +407,8 @@ static void rawsys_image_from(struct dl_phdr_info *info, struct rawsys_image *im
     im->lo = UINTPTR_MAX;
     for (int i = 0; i < info->dlpi_phnum; i++) {
         const ElfW(Phdr) *ph = &info->dlpi_phdr[i];
-        if (ph->p_type != PT_LOAD || !(ph->p_flags & PF_X) || (ph->p_flags & PF_W)) continue;
+        // 실행 전용(PF_R 없음) 세그먼트는 읽으면 죽는다 (EPAN 이 있는 Armv9 코어와 커널): 훑지 않는다
+        if (ph->p_type != PT_LOAD || !(ph->p_flags & PF_X) || !(ph->p_flags & PF_R) || (ph->p_flags & PF_W)) continue;
         uintptr_t s = info->dlpi_addr + ph->p_vaddr;
         if (s < im->lo) im->lo = s;
         if (s + ph->p_filesz > im->hi) im->hi = s + ph->p_filesz;
@@ -507,13 +533,17 @@ static int rawsys_patch_cluster(const uintptr_t *sites, uint32_t *words, size_t 
     return all;
 }
 
-// 자리를 적어 두는 확장 속성. magic 은 맡는 번호(rawsys_handles)나 자리 찾는 법이 바뀌면 바꾼다
+// 자리를 적어 두는 확장 속성. magic 은 맡는 번호(rawsys_handles)나 자리 찾는 법, 이 구조가 바뀌면 바꾼다.
+// RAWSYS_CACHE_MAX 는 Cortex 의 값이다: 확장 속성 하나의 값은 f2fs·ext4 에서 한 블록(4 KiB)을 넘지 못한다.
 #define RAWSYS_XATTR "user.pocketop.rawsvc"
+#define RAWSYS_MAGIC "PRS2"
 #define RAWSYS_CACHE_MAX 640
 #define RAWSYS_CACHE_SCAN 0xffffffffu // 너무 많아 적지 못함: 뜰 때마다 훑는다
 struct rawsys_cache {
-    char magic[4];     // "PRS1"
+    char magic[4];     // RAWSYS_MAGIC
     uint32_t count;    // 자리 수, 또는 RAWSYS_CACHE_SCAN
+    uint32_t unknown;  // 번호를 못 읽은 svc 수 (알림용)
+    uint32_t pad;
     int64_t size, mtime_sec, mtime_nsec;
     uint32_t off[RAWSYS_CACHE_MAX]; // 자리마다 코드 시작에서 떨어진 거리
 };
@@ -567,12 +597,51 @@ static uintptr_t rawsys_range_of(const struct rawsys_image *im, uintptr_t a, uin
     return 0;
 }
 
+// 알림 (늘 켜짐, Bun 실행 파일만): F-37 이 소리 없이 돌아올 만한 것을 게스트의 /var/log/pocketop-rawsys.log 에 한 줄.
+// 같은 파일(이름·크기·시각)의 줄이 이미 있으면 적지 않는다: 프로세스마다 쏟아지지 않는다. 파일이 64 KiB 를 넘으면 더 적지 않는다.
+#define RAWSYS_NOTICE "/var/log/pocketop-rawsys.log"
+#define RAWSYS_NOTICE_MAX 65536
+
+static void rawsys_notice(const char *what, const struct stat *st, size_t nsites, uint32_t unknown, int all, int scan) {
+    char path[PATH_MAX];
+    if (g_ddnatv_root_len == 0 || snprintf(path, sizeof(path), "%s" RAWSYS_NOTICE, g_ddnatv_root) >= (int)sizeof(path)) return;
+    char key[160];
+    snprintf(key, sizeof(key), " %s size=%lld mtime=%lld ", what, st ? (long long)st->st_size : -1LL, st ? (long long)st->st_mtim.tv_sec : -1LL);
+    char *old = mmap(NULL, RAWSYS_NOTICE_MAX + 1, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+    if (old == MAP_FAILED) return;
+    int fd = (int)libc_syscall(SYS_openat, AT_FDCWD, path, O_RDWR | O_APPEND | O_CREAT | O_CLOEXEC, 0644);
+    if (fd >= 0) {
+        size_t have = 0;
+        ssize_t k;
+        while (have < RAWSYS_NOTICE_MAX && (k = libc_syscall(SYS_read, fd, old + have, RAWSYS_NOTICE_MAX - have)) > 0) have += (size_t)k;
+        old[have] = '\0';
+        if (have < RAWSYS_NOTICE_MAX && !strstr(old, key)) {
+            char line[512];
+            time_t now = time(NULL);
+            struct tm tm;
+            char when[32] = "?";
+            if (gmtime_r(&now, &tm)) strftime(when, sizeof(when), "%Y-%m-%dT%H:%M:%SZ", &tm);
+            int n = snprintf(line, sizeof(line),
+                             "%s%s고친 자리 %zu, 번호를 못 읽은 svc %u, %s%s: 이 판의 직접 시스템 콜을 훅이 다 받지 못할 수 있다 (F-37). "
+                             "tools/hook-build/count-svc.py 로 본다\n",
+                             when, key, nsites, (unsigned)unknown, all ? "다 고침" : "못 고친 자리 있음",
+                             scan ? ", 자리가 많아 적어 두지 못해 뜰 때마다 훑음" : "");
+            if (n > 0 && libc_syscall(SYS_write, fd, line, (size_t)(n < (int)sizeof(line) ? n : (int)sizeof(line) - 1)) < 0) { /* 알림이라 못 써도 넘어간다 */ }
+        }
+        libc_syscall(SYS_close, fd);
+    }
+    munmap(old, RAWSYS_NOTICE_MAX + 1);
+}
+
+#define RAWSYS_MAIN_BUN 1 // 주 실행 파일이 Bun 으로 만든 것: 번호가 레지스터로 오는 svc 도 고치고 알림을 남긴다
+
 // 올라온 것 하나(주 실행 파일이나 dlopen 한 라이브러리)의 자리를 고친다: 모두 고쳤으면 2, 없으면 1, 못 고친 것이 있으면 0
-static int rawsys_patch_image(const struct rawsys_image *imp, const char *what) {
+static int rawsys_patch_image(const struct rawsys_image *imp, const char *what, int flags) {
     struct rawsys_image im = *imp;
     size_t pagesz = (size_t)sysconf(_SC_PAGESIZE);
     if (pagesz < 4096 || (pagesz & (pagesz - 1))) return 0;
     uintptr_t start = (im.lo + 3) & ~(uintptr_t)3;
+    int bun = (flags & RAWSYS_MAIN_BUN) != 0;
 
     // 파일에 적어 둔 것: 훑었을 때의 그 파일 그대로일 때만 믿는다
     struct rawsys_cache *cache = mmap(NULL, sizeof(struct rawsys_cache), PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
@@ -587,11 +656,12 @@ static int rawsys_patch_image(const struct rawsys_image *imp, const char *what) 
     int cached = 0;
     if (have_st) {
         ssize_t n = libc_syscall(SYS_fgetxattr, fd, RAWSYS_XATTR, cache, sizeof(*cache));
-        cached = n >= (ssize_t)RAWSYS_CACHE_HEAD && memcmp(cache->magic, "PRS1", 4) == 0 && cache->size == (int64_t)st.st_size &&
+        cached = n >= (ssize_t)RAWSYS_CACHE_HEAD && memcmp(cache->magic, RAWSYS_MAGIC, 4) == 0 && cache->size == (int64_t)st.st_size &&
                  cache->mtime_sec == (int64_t)st.st_mtim.tv_sec && cache->mtime_nsec == (int64_t)st.st_mtim.tv_nsec &&
                  (cache->count == RAWSYS_CACHE_SCAN || (cache->count <= RAWSYS_CACHE_MAX && n == (ssize_t)(RAWSYS_CACHE_HEAD + cache->count * 4)));
     }
     if (cached && cache->count == 0) {
+        if (bun) rawsys_notice(what, &st, 0, cache->unknown, 1, 0); // Bun 인데 고칠 자리가 없다
         if (fd >= 0) libc_syscall(SYS_close, fd);
         munmap(cache, sizeof(*cache));
         return 1;
@@ -606,6 +676,7 @@ static int rawsys_patch_image(const struct rawsys_image *imp, const char *what) 
     }
     uint32_t *words = (uint32_t *)(sites + RAWSYS_MAX_SITES);
     int full = 0; // RAWSYS_MAX_SITES 보다 많다: 하나도 고치지 않는다
+    uint32_t unknown = cached ? cache->unknown : 0;
     if (cached && cache->count != RAWSYS_CACHE_SCAN) {
         // 적어 둔 자리는 svc 인지만 다시 본다 (번호를 분기에서 읽은 자리도 있어 번호 규칙은 다시 쓰지 않는다)
         for (uint32_t i = 0; i < cache->count; i++) {
@@ -620,20 +691,26 @@ static int rawsys_patch_image(const struct rawsys_image *imp, const char *what) 
     }
     if (!cached || cache->count == RAWSYS_CACHE_SCAN) {
         nsites = 0;
+        unknown = 0;
         for (int r = 0; r < im.nranges && !full; r++) {
             for (uintptr_t a = im.rlo[r]; a + 4 <= im.rhi[r]; a += 4) {
-                if (!rawsys_is_site(a, im.rlo[r], im.rhi[r])) continue;
+                int kind = rawsys_site_kind(a, im.rlo[r], im.rhi[r], bun);
+                if (kind < 0 && unknown < UINT32_MAX) unknown++;
+                if (kind <= 0) continue;
                 if (nsites == RAWSYS_MAX_SITES) { nsites = 0; full = 1; break; }
                 sites[nsites++] = a;
             }
         }
     }
+    int scan = full || nsites > RAWSYS_CACHE_MAX;
     if (!cached && have_st) {
-        memcpy(cache->magic, "PRS1", 4);
+        memcpy(cache->magic, RAWSYS_MAGIC, 4);
+        cache->unknown = unknown;
+        cache->pad = 0;
         cache->size = (int64_t)st.st_size;
         cache->mtime_sec = (int64_t)st.st_mtim.tv_sec;
         cache->mtime_nsec = (int64_t)st.st_mtim.tv_nsec;
-        cache->count = !full && nsites <= RAWSYS_CACHE_MAX ? (uint32_t)nsites : RAWSYS_CACHE_SCAN;
+        cache->count = !scan ? (uint32_t)nsites : RAWSYS_CACHE_SCAN;
         for (size_t i = 0; i < nsites && i < RAWSYS_CACHE_MAX; i++) cache->off[i] = (uint32_t)(sites[i] - start);
         size_t len = RAWSYS_CACHE_HEAD + (cache->count == RAWSYS_CACHE_SCAN ? 0 : cache->count * 4);
         libc_syscall(SYS_fsetxattr, fd, RAWSYS_XATTR, cache, len, 0); // 남의 파일이거나 확장 속성이 없는 곳: 다음에 또 훑는다
@@ -644,6 +721,8 @@ static int rawsys_patch_image(const struct rawsys_image *imp, const char *what) 
     if (nsites == 0) {
         munmap(sites, scratch);
         if (full) rawsys_log("%s: 자리가 %d 곳보다 많아 고치지 않음", what, RAWSYS_MAX_SITES);
+        rawsys_log("patch %s sites=0 unknown=%u", what, (unsigned)unknown);
+        if (bun) rawsys_notice(what, have_st ? &st : NULL, 0, unknown, !full, full);
         return !full; // 없다 (너무 많으면 하나도 고치지 않았다)
     }
     // 자리는 주소 차례다. 64 MiB 폭마다 스텁 자리를 따로 잡는다 (Cortex 와 다른 곳 2)
@@ -655,12 +734,14 @@ static int rawsys_patch_image(const struct rawsys_image *imp, const char *what) 
         areas++;
         i = j;
     }
-    rawsys_log("patch %s sites=%zu areas=%d cached=%d ok=%d", what, nsites, areas, cached, all);
+    rawsys_log("patch %s sites=%zu areas=%d cached=%d ok=%d unknown=%u", what, nsites, areas, cached, all, (unsigned)unknown);
+    if (bun && (unknown > 0 || !all || scan)) rawsys_notice(what, have_st ? &st : NULL, nsites, unknown, all, scan);
     munmap(sites, scratch);
     return all ? 2 : 0;
 }
 
-// 이미 본 것 (프로그램 헤더의 주소: 올라온 것마다 하나)
+// 이미 본 것 (프로그램 헤더의 주소: 올라온 것마다 하나). RAWSYS_MAX_SEEN 은 Cortex 의 값이다 (넘으면 더 고치지 않는다)
+#define RAWSYS_OFF_FILE "/etc/pocketop/rawsys-off"
 #define RAWSYS_MAX_SEEN 1024
 static const void *g_rawsys_seen[RAWSYS_MAX_SEEN];
 static int g_rawsys_nseen = 0;
@@ -681,50 +762,81 @@ static int rawsys_mark_cb(struct dl_phdr_info *info, size_t size, void *data) {
 }
 
 // dlopen 이 새로 올린 라이브러리 가운데 스스로 시스템 콜을 부를 만한 것: libc·ld.so·훅(그것들의 호출은 훅이 이미 본다)과
-// vDSO 는 뺀다
+// vDSO 는 뺀다. RAWSYS_MAX_NEW 는 Cortex 의 값이다 (한 번의 dlopen 이 이보다 많이 올리면 나머지는 다음 dlopen 때 본다)
 #define RAWSYS_MAX_NEW 16
 struct rawsys_new {
     int n;
+    const void *phdr[RAWSYS_MAX_NEW];      // 이미 본 것의 열쇠
+    uintptr_t dyn[RAWSYS_MAX_NEW];         // PT_DYNAMIC 의 주소: 붙잡은 뒤 같은 것인지 link_map 의 l_ld 와 견준다
     struct rawsys_image im[RAWSYS_MAX_NEW];
-    char name[RAWSYS_MAX_NEW][64];
+    char path[RAWSYS_MAX_NEW][PATH_MAX];   // dlopen(RTLD_NOLOAD) 로 붙잡을 이름 (ld.so 가 아는 이름 그대로)
 };
 
+// dl_iterate_phdr 의 콜백: ld.so 의 잠금 안이라 여기서는 적기만 하고 고치지 않는다 (고치는 것은 붙잡은 뒤)
 static int rawsys_new_cb(struct dl_phdr_info *info, size_t size, void *data) {
     (void)size;
     struct rawsys_new *nw = (struct rawsys_new *)data;
-    if (rawsys_seen(info->dlpi_phdr) || g_rawsys_nseen >= RAWSYS_MAX_SEEN) return 0;
-    g_rawsys_seen[g_rawsys_nseen++] = info->dlpi_phdr;
+    if (nw->n >= RAWSYS_MAX_NEW || rawsys_seen(info->dlpi_phdr)) return 0;
     const char *name = info->dlpi_name;
-    if (!name || name[0] != '/') return 0;
+    if (!name || name[0] != '/' || strlen(name) >= PATH_MAX) return 0;
     const char *base = strrchr(name, '/') + 1;
     if (strncmp(base, "libc.so", 7) == 0 || strncmp(base, "ld-linux", 8) == 0 || strncmp(base, "libddnatv-", 10) == 0 ||
         strncmp(base, "libpthread.so", 13) == 0 || strncmp(base, "libdl.so", 8) == 0 || strncmp(base, "libm.so", 7) == 0 ||
         strncmp(base, "librt.so", 8) == 0)
         return 0;
-    if (nw->n < RAWSYS_MAX_NEW) {
-        struct rawsys_image *im = &nw->im[nw->n];
-        memset(im, 0, sizeof(*im));
-        rawsys_image_from(info, im);
-        if (im->found && !im->go) ddnatv_copy_cstr(nw->name[nw->n++], sizeof(nw->name[0]), base);
-    }
+    uintptr_t dyn = 0;
+    for (int i = 0; i < info->dlpi_phnum; i++)
+        if (info->dlpi_phdr[i].p_type == PT_DYNAMIC) dyn = info->dlpi_addr + info->dlpi_phdr[i].p_vaddr;
+    if (!dyn) return 0;
+    int k = nw->n;
+    memset(&nw->im[k], 0, sizeof(nw->im[k]));
+    nw->phdr[k] = info->dlpi_phdr;
+    nw->dyn[k] = dyn;
+    ddnatv_copy_cstr(nw->path[k], sizeof(nw->path[k]), name);
+    rawsys_image_from(info, &nw->im[k]);
+    nw->n++;
     return 0;
 }
 
 // dlopen() 뒤: 그것이 올린 라이브러리의 시스템 콜도 프로그램의 것처럼 경로를 바꾼다. Node·Bun 의 네이티브 모듈(.node)이
 // 그런 라이브러리다: Rolldown(Vite 8)은 설정 파일을 제 statx 로 찾는다 (Cortex 1.30.8).
+// 다른 스레드가 그 사이 라이브러리를 내릴 수 있다 (glibc 가 우리 dlopen 을 거치지 않고 올리고 내리는 gconv·NSS 모듈 등).
+// 그래서 하나씩 libc 의 dlopen(RTLD_NOLOAD) 로 붙잡아, 같은 것(PT_DYNAMIC 주소가 같음)일 때만 고치고 놓는다 (Cortex 와 다른 곳 8).
+// 붙잡는 dlopen 은 g_rawsys_lock 밖에서 부른다: 라이브러리의 생성자 안에서 다시 dlopen 하는 스레드와 잠금 차례가 엇갈리지 않게.
 static void ddnatv_rawsys_after_dlopen(void) {
     if (!__atomic_load_n(&g_rawsys_enabled, __ATOMIC_RELAXED)) return;
+    static void *(*real_dlopen)(const char *, int) = NULL;
+    if (!real_dlopen) real_dlopen = (void *(*)(const char *, int))dlsym(RTLD_NEXT, "dlopen");
+    if (!real_dlopen) return;
     struct rawsys_new *nw = mmap(NULL, sizeof(struct rawsys_new), PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
     if (nw == MAP_FAILED) return;
     nw->n = 0;
     int saved_errno = errno;
     pthread_mutex_lock(&g_rawsys_lock);
     dl_iterate_phdr(rawsys_new_cb, nw);
-    for (int i = 0; i < nw->n; i++) rawsys_patch_image(&nw->im[i], nw->name[i]);
     pthread_mutex_unlock(&g_rawsys_lock);
+    for (int i = 0; i < nw->n; i++) {
+        void *h = real_dlopen(nw->path[i], RTLD_LAZY | RTLD_NOLOAD);
+        if (!h) continue; // 벌써 내려갔다
+        struct link_map *lm = NULL;
+        if (dlinfo(h, RTLD_DI_LINKMAP, &lm) == 0 && lm && (uintptr_t)lm->l_ld == nw->dyn[i]) {
+            pthread_mutex_lock(&g_rawsys_lock);
+            if (!rawsys_seen(nw->phdr[i]) && g_rawsys_nseen < RAWSYS_MAX_SEEN) {
+                g_rawsys_seen[g_rawsys_nseen++] = nw->phdr[i];
+                const char *base = strrchr(nw->path[i], '/') + 1;
+                if (nw->im[i].found && !nw->im[i].go) rawsys_patch_image(&nw->im[i], base, 0);
+            }
+            pthread_mutex_unlock(&g_rawsys_lock);
+        }
+        dlclose(h);
+    }
     errno = saved_errno;
     munmap(nw, sizeof(struct rawsys_new));
 }
+
+// 고치는 중(g_rawsys_lock 을 쥔 채) 다른 스레드가 fork 하면, 자식에서는 그 잠금을 풀 스레드가 없다. exec 전에 dlopen 하는
+// 자식(NSS·iconv)이 멈추지 않게 자식에서 새로 만든다. 고치던 것은 쪽마다 통째로 바뀌므로 자식이 보는 코드는 늘 온전하다.
+static void rawsys_atfork_child(void) { pthread_mutex_init(&g_rawsys_lock, NULL); }
 
 // 주 실행 파일이 Bun 으로 만든 것인가: 소유자 "Bun" 인 ELF 노트(Bun 으로 묶은 실행 파일, 덫 방식 때 쓰던 표시)나
 // "BUN_" 으로 시작하는 심볼 판 정의(bun 자신도, Cortex 의 cortex_is_bun_program).
@@ -811,13 +923,22 @@ __attribute__((constructor(104))) static void ddnatv_rawsys_init(void) {
     dl_iterate_phdr(rawsys_main_cb, &m);
     g_main_is_bun = m.is_bun; // getcwd 와 /proc/self/cwd 의 답을 가른다 (pocketop/getcwd.c)
     if (m.is_bun) dcwd_fix_pwd();
+    // 끄기: 환경 변수, 또는 게스트의 /etc/pocketop/rawsys-off (새 훅 없이 폰에서 끄는 길, docs/DEBUGGING.md)
     const char *off = getenv("DDNATV_RAW_PATHS");
-    if ((off && strcmp(off, "0") == 0) || g_ddnatv_root_len == 0 || !libc_syscall) {
-        if (off) rawsys_log("off DDNATV_RAW_PATHS=%s", off);
+    int off_env = off && strcmp(off, "0") == 0, off_file = 0;
+    if (!off_env && g_ddnatv_root_len > 0 && libc_syscall) {
+        char flag[PATH_MAX];
+        if (snprintf(flag, sizeof(flag), "%s" RAWSYS_OFF_FILE, g_ddnatv_root) < (int)sizeof(flag))
+            off_file = libc_syscall(SYS_faccessat, AT_FDCWD, flag, F_OK, 0) == 0;
+    }
+    if (off_env || off_file || g_ddnatv_root_len == 0 || !libc_syscall) {
+        if (off_env) rawsys_log("off DDNATV_RAW_PATHS=%s", off);
+        if (off_file) rawsys_log("off " RAWSYS_OFF_FILE);
         errno = saved_errno;
         return;
     }
     rawsys_fill_bits();
+    pthread_atfork(NULL, NULL, rawsys_atfork_child);
     // 지금 올라와 있는 것(프로그램의 라이브러리)은 그대로 두고, 프로그램 자신만 본다 (Cortex 와 같다)
     pthread_mutex_lock(&g_rawsys_lock);
     dl_iterate_phdr(rawsys_mark_cb, NULL);
@@ -825,7 +946,7 @@ __attribute__((constructor(104))) static void ddnatv_rawsys_init(void) {
     __atomic_store_n(&g_rawsys_enabled, 1, __ATOMIC_RELAXED);
     if (m.im.found && !m.im.go) {
         const char *me = program_invocation_short_name;
-        rawsys_patch_image(&m.im, me && me[0] ? me : "main");
+        rawsys_patch_image(&m.im, me && me[0] ? me : "main", m.is_bun ? RAWSYS_MAIN_BUN : 0);
     }
     errno = saved_errno;
 }
