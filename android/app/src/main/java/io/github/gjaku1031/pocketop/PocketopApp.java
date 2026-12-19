@@ -24,7 +24,14 @@ public class PocketopApp extends Application {
         new io.github.gjaku1031.pocketop.settings.PocketopSettings(this);   // 쓰던 사람인지를 정한다: 이 앱이 파일을 남기기 전에 (firstValues)
         LinuxRuntime.init(this);
         io.github.gjaku1031.pocketop.ui.Fonts.init(getAssets());   // Theme 글꼴보다 먼저
-        if (getPackageName().equals(getProcessName())) io.github.gjaku1031.pocketop.report.AndroidCrash.of(this).start();
+        if (getPackageName().equals(getProcessName())) {
+            io.github.gjaku1031.pocketop.report.AndroidCrash.of(this).start();
+            // 없앤 확장·마켓이 files 에 남긴 장부와 캐시 (ADR-0069). 화면을 막지 않게 뒷 스레드에서
+            new Thread(() -> {
+                java.util.List<String> gone = io.github.gjaku1031.pocketop.settings.RetiredAppFiles.sweep(getFilesDir());
+                if (!gone.isEmpty()) android.util.Log.i("Pocketop", "없앤 기능의 앱 파일 치움: " + gone);
+            }, "pocketop-retired-app-files").start();
+        }
     }
 
     /** 메인 스레드에서 ({@code MonitorFeed.of}) */

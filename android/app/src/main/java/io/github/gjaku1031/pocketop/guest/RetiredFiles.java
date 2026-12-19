@@ -31,7 +31,10 @@ import java.util.Set;
 public final class RetiredFiles {
     static final String LIST = "retired-files.list";
     private static final String HOME = "~/";
-    /** 확장 엔진의 기록 (게스트 홈에서, ext_engine.py 의 ENG/records). 열쇠 files 에 확장이 가진 경로가 있다 */
+    /**
+     * 확장 엔진의 기록 (게스트 홈에서, 옛 ext_engine.py 의 ENG/records). 열쇠 files 에 확장이 가진 경로가 있다.
+     * 엔진은 0.6.0 에서 없앴지만 옛 폰에는 기록과 확장이 깐 파일이 남는다: 그 파일은 사람이 고른 것이라 계속 남긴다 (ADR-0069)
+     */
     private static final String RECORDS = ".local/state/pocketop/engine/records";
     /** 우리가 놓던 것은 모두 작다. 이보다 크면 읽어 보지 않고 남긴다 */
     private static final long MAX = 1 << 20;
