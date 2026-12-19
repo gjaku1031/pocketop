@@ -45,7 +45,7 @@ libffi - MIT (licenses/libffi.txt)
 Mesa Turnip Vulkan driver, built by K11MCH1 (AdrenoToolsDrivers v25.0.0_r8)
   - MIT (licenses/mesa-MIT.txt)
 
-libghostty-vt from Ghostty (https://github.com/ghostty-org/ghostty) - MIT
+libghostty-vt 1.1.0 from Ghostty (https://github.com/ghostty-org/ghostty) - MIT
   Copyright (c) 2024 Mitchell Hashimoto, Ghostty contributors
   It contains Wuffs (Apache-2.0 or MIT, licenses/wuffs.txt), uucode (MIT, with
   Unicode data under Unicode-3.0, licenses/uucode.txt) and translate-c (MIT,
