@@ -1043,6 +1043,11 @@
     <string name="install_unpack_desktop_n">Unpacking the desktop (%1$d files)</string>
     <string name="install_put_gpu">Installing the GPU driver</string>
     <string name="install_old_gpu_left">Couldn’t delete the old GPU driver folder (unused, so it stays): /%1$s</string>
+    <string name="job_name_driver">GPU driver update</string>
+    <string name="driver_updated">GPU driver %1$s → %2$s</string>
+    <string name="driver_failed">Couldn’t update the GPU driver (%1$s). Using the current one until the next try</string>
+    <string name="driver_wait_desktop">New GPU driver pending (desktop running)</string>
+    <string name="driver_busy">New GPU driver pending (another Ubuntu task running)</string>
     <string name="install_finish_desktop">Finishing the desktop</string>
     <string name="install_gpu_empty">The GPU driver package (DD-Turnip) has no driver file. Update Pocketop</string>
     <string name="install_got">Downloaded: %1$s (%2$d B, sha256 checked)</string>
