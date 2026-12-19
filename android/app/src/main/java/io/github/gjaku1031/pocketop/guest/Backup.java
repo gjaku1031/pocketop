@@ -559,7 +559,7 @@ public final class Backup {
      * @param swap false: 시험용 — filesDir/import 에 풀기만 하고 바꾸지 않는다
      * @return 사용자가 볼 남은 일 (옮기지 못한 것이 있을 때). 없으면 null
      */
-    public static String restore(Context c, Uri src, char[] password, Progress p, boolean swap) throws IOException {
+    public static String restore(Context c, Uri src, char[] password, Progress p, boolean swap, boolean keepLocked) throws IOException {
         File files = c.getFilesDir();
         // 앞 가져오기가 끊긴 것을 먼저 정리한다: 여기서 처음 부르면 아래에서 풀어 놓는 것까지 치우게 된다
         GuestInstall install = GuestInstall.get(c);
@@ -623,8 +623,8 @@ public final class Backup {
         try {
             if (guest) ImportSwap.swap(files, stage, install::stopGuest);
             if (appFiles) moveInto(new File(stage, BackupEntries.APP_FILES), files);
-            if (table != null) applyPrefs(c, table.kept, false);
-            else if (prefs != null) applyPrefs(c, prefs, true);
+            if (table != null) applyPrefs(c, table.kept, false, keepLocked);
+            else if (prefs != null) applyPrefs(c, prefs, true, keepLocked);
             if (guest) {
                 ImportSwap.commit(files);
                 LinuxRuntime.rootReplaced();
@@ -957,13 +957,13 @@ public final class Backup {
     }
 
     /** 설정 파일마다 다시 넣는다. clear 면 있던 값을 지우고, 아니면 얹는다 (commit: 앱을 곧 다시 띄우므로 디스크에 쓰인 뒤에 돌아온다) */
-    private static void applyPrefs(Context c, Map<String, Map<String, Object>> prefs, boolean clear) throws IOException {
+    private static void applyPrefs(Context c, Map<String, Map<String, Object>> prefs, boolean clear, boolean keepLocked) throws IOException {
         for (Map.Entry<String, Map<String, Object>> f : prefs.entrySet()) {
             if (!BackupPrefs.included(f.getKey())) continue;
             android.content.SharedPreferences now = c.getSharedPreferences(f.getKey(), Context.MODE_PRIVATE);
             android.content.SharedPreferences.Editor ed = now.edit();
             if (clear) ed.clear();
-            for (Map.Entry<String, Object> e : BackupPrefs.replaced(f.getKey(), f.getValue(), now.getAll()).entrySet()) {
+            for (Map.Entry<String, Object> e : BackupPrefs.replaced(f.getKey(), f.getValue(), now.getAll(), keepLocked).entrySet()) {
                 Object v = e.getValue();
                 String k = e.getKey();
                 if (v instanceof String) ed.putString(k, (String) v);

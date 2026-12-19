@@ -201,7 +201,10 @@
     <string name="notice_wireless_title">Wireless debugging is off</string>
     <string name="notice_wireless_text">It turns off when the phone restarts. Turn it on for high refresh rate on the monitor. To stop using it, turn off “Use wireless debugging” in Settings &gt; Connections and permissions</string>
     <string name="notice_wireless_yes">Developer options</string>
-    <string name="ask_text">Claude wants to run “%1$s”</string>
+    <string name="ask_text">A program in Ubuntu wants to run “%1$s”</string>
+    <string name="ask_busy">Already waiting for an answer on the phone. Try again after it</string>
+    <string name="ask_paused">Denied on the phone several times in a row. Not asking again for %1$d s</string>
+    <string name="ask_text_adb">adb or another app on the phone wants to run “%1$s”</string>
     <string name="ask_text_server">The agent on server %2$s wants to run “%1$s”</string>
     <string name="ask_secret_server">Requested by the agent on server %1$s</string>
     <string name="mcp_instructions_server">This connection comes from server %1$s through the Server connections extension. Paths and programs the tools mention are in Pocketop’s Ubuntu on the phone, not on that server. Dangerous actions run only after the user allows them on the phone.</string>
@@ -1462,11 +1465,11 @@
     <string name="notify_folded">%1$d more command line notifications</string>
     <string name="notify_shown">Notification shown</string>
     <string name="notify_folded_reply">Folded into one line (%1$d in the last minute)</string>
-    <string name="notify_off">Not shown: this notification is turned off on the phone</string>
+    <string name="notify_off">Phone notifications are off, so it was only added to the right column of the phone screen</string>
     <string name="notify_too_often">Too many notifications. Try again in %1$d s</string>
     <string name="set_reset_all_title">Reset all settings</string>
     <string name="set_reset_all_desc">Put every Pocketop setting back to its default (game streaming PCs are kept). Runs only after it is allowed on the phone.</string>
-    <string name="set_reset_kept_wireless">Left wireless debugging (%1$s) as is (turning it on is phone-only)</string>
+    <string name="set_reset_kept_locked">Left values that commands can’t change as they are: %1$s (change them on the phone screen)</string>
     <string name="backup_check_title">Test-restore backup</string>
     <string name="backup_check_desc">Unpack the last exported Pocketop backup inside the app to check it (settings and Ubuntu stay as they are). The password is asked in the phone’s input box.</string>
     <string name="backup_checked">Backup unpacked: %1$s</string>

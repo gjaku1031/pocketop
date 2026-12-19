@@ -1,5 +1,7 @@
 package io.github.gjaku1031.pocketop.notify;
 
+import java.util.function.LongSupplier;
+
 /**
  * 알림 하나를 받아 다듬고 폰에 띄운다. 쏟아짐은 {@link NotifyFlood} 가 막는다.
  * 글은 믿지 않는 곳(게스트의 아무 프로그램)에서 온다: 제어 문자를 지우고 길이를 자른다. 앱의 글인 척하지 못하게 폰 알림에는 '명령줄 알림' 이 함께 보인다
@@ -34,7 +36,7 @@ public final class Notifier {
         SHOWN,
         /** 묶음 줄에 넣었다 */
         FOLDED,
-        /** 폰에서 알림을 꺼 두어 띄우지 않았다 (사람이 고른 것: 실패가 아니다) */
+        /** 폰에서 알림을 꺼 두어 폰 알림은 띄우지 않았다 (사람이 고른 것: 실패가 아니다). 오른쪽 칸에는 넣었다 */
         OFF,
         /** 너무 잦아 받지 않았다 */
         TOO_OFTEN
@@ -53,20 +55,39 @@ public final class Notifier {
         BadInput(String field) { super(field); this.field = field; }
     }
 
+    /** 오른쪽 칸 줄의 보낸 쪽 이름: 앱은 누가 불렀는지 모르니 모두 한 이름이다. 그래서 같은 묶음 이름을 쓰는 프로그램끼리는 줄을 덮는다 */
+    public static final String FROM = "pocketop notify";
+
     private final Phone phone;
     private final NotifyFlood flood;
+    private final SideAlerts side;
+    private final LongSupplier wall;
+
+    /**
+     * 폰 알림만 (오른쪽 칸 없이).
+     * @param phone 폰의 알림
+     * @param flood 쏟아짐 막기
+     */
+    public Notifier(Phone phone, NotifyFlood flood) { this(phone, flood, null, System::currentTimeMillis); }
 
     /**
      * @param phone 폰의 알림
      * @param flood 쏟아짐 막기 (앱에 하나: 명령 표를 다시 만들어도 센 것이 남게 부른 쪽이 쥔다)
+     * @param side  폰 화면 오른쪽 칸의 알림 목록 (앱에 하나, {@code PocketopApp.sideAlerts()}). null 이면 넣지 않는다
+     * @param wall  벽시계 (ms): 줄의 '몇 분 전'
      */
-    public Notifier(Phone phone, NotifyFlood flood) { this.phone = phone; this.flood = flood; }
+    public Notifier(Phone phone, NotifyFlood flood, SideAlerts side, LongSupplier wall) {
+        this.phone = phone;
+        this.flood = flood;
+        this.side = side;
+        this.wall = wall;
+    }
 
     /**
      * @param title 제목 (꼭 줌)
      * @param text  글. 없으면 null
      * @param group 묶음 이름. 없으면 null
-     * @return 결과. 꺼 둔 폰도 셈에 넣지 않는다
+     * @return 결과. 꺼 둔 폰도 쏟아짐 셈에 든다 (오른쪽 칸에는 쌓이므로)
      * @throws BadInput 제목이 비었거나 묶음 이름이 {@link #GROUP} 자를 넘음
      */
     public Result post(String title, String text, String group) {
@@ -75,20 +96,23 @@ public final class Notifier {
         String g = group == null ? "" : clean(group, Integer.MAX_VALUE, false);
         if (g.codePointCount(0, g.length()) > GROUP) throw new BadInput("group");
         String body = text == null ? "" : clean(text, TEXT, true);
+        // 쏟아짐 막기는 폰 알림과 오른쪽 칸이 함께 탄다. 오른쪽 칸은 앱 안의 목록이라 폰의 알림 채널을 꺼 두어도 쌓인다 (리뷰 권고)
+        NotifyFlood.Decision d = flood.next();
+        if (d == NotifyFlood.Decision.REFUSE) return new Result(Outcome.TOO_OFTEN, flood.waitSeconds());
+        toSide(t, body, g);
         if (!phone.enabled()) return new Result(Outcome.OFF, 0);
-        // 이음매: 폰 화면 오른쪽 칸의 알림 목록(rm-market 이 엔진 밖으로 옮긴 notify/SideAlerts)도 이 자리에서 채운다.
-        // 띄우거나 묶는 알림(SHOW·FOLD)마다 SideAlerts.add(new Alert(…, g, t, body), now) 한 줄. 거절(TOO_OFTEN)과 꺼짐(OFF)은 넣지 않는다
-        switch (flood.next()) {
-            case SHOW:
-                phone.show(t, body, g.isEmpty() ? null : g);
-                return new Result(Outcome.SHOWN, 0);
-            case FOLD:
-                int n = flood.folded();
-                phone.fold(n, t);
-                return new Result(Outcome.FOLDED, n);
-            default:
-                return new Result(Outcome.TOO_OFTEN, flood.waitSeconds());
+        if (d == NotifyFlood.Decision.SHOW) {
+            phone.show(t, body, g.isEmpty() ? null : g);
+            return new Result(Outcome.SHOWN, 0);
         }
+        int n = flood.folded();
+        phone.fold(n, t);
+        return new Result(Outcome.FOLDED, n);
+    }
+
+    /** 오른쪽 칸에 한 줄. 같은 묶음은 한 줄로 덮인다 ({@link SideAlerts#add}) */
+    private void toSide(String title, String text, String group) {
+        if (side != null) side.add(new SideAlerts.Alert(FROM, group.isEmpty() ? null : group, title, text), wall.getAsLong());
     }
 
     /**

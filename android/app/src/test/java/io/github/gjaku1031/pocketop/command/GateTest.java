@@ -23,8 +23,7 @@ class GateTest {
             .add(Command.of("look", "보기").grade(Grade.ALWAYS).body(c -> { ran.add("look"); return Reply.ok("봄"); }))
             .add(Command.of("change", "바꾸기").grade(Grade.DEVELOPER).body(c -> { ran.add("change"); return Reply.ok("바꿈"); }))
             .add(Command.of("wipe", "지우기").grade(Grade.PHONE).body(c -> { ran.add("wipe"); return Reply.ok("지움"); }))
-            .add(Command.of("developer_on", "개발자 옵션 켜기").grade(Grade.SCREEN).dangerous().body(c -> { ran.add("developer on"); return Reply.ok("켬"); }))
-            .add(Command.of("old_tool", "옛 도구").legacyMcp().body(c -> { ran.add("old"); return Reply.ok("옛것"); }));
+            .add(Command.of("developer_on", "개발자 옵션 켜기").grade(Grade.SCREEN).dangerous().body(c -> { ran.add("developer on"); return Reply.ok("켬"); }));
 
     Reply run(String name, Entrance from) {
         return cs.run(new Call(cs.find(name), new JSONObject(), Commands.phoneIo(phone, from, t -> { })));
@@ -69,13 +68,6 @@ class GateTest {
         for (Entrance e : new Entrance[]{Entrance.GUEST, Entrance.ADB, Entrance.MCP}) assertEquals(Exit.NOT_A_COMMAND, run("developer_on", e).exit, e.name());
         assertTrue(ran.isEmpty());
         assertTrue(phone.asked.isEmpty(), "폰에 묻지 않는다: 허용 한 번으로 열리면 안 되는 관문이다");
-    }
-
-    @Test void MCP_에만_남은_명령은_명령줄과_adb_에서_모르는_명령이다() {
-        developer = true;
-        assertEquals(Exit.OK, run("old_tool", Entrance.MCP).exit);
-        assertEquals(Exit.USAGE, run("old_tool", Entrance.GUEST).exit);
-        assertEquals(Exit.USAGE, run("old_tool", Entrance.ADB).exit);
     }
 
     @Test void 등급을_적지_않은_선언은_넣을_때_막힌다() {

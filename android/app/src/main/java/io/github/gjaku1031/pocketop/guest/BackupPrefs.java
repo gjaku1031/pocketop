@@ -48,13 +48,17 @@ public final class BackupPrefs {
 
     private static boolean byHand(String file, String key) { return BY_HAND.getOrDefault(file, Set.of()).contains(key); }
 
-    /** 설정 파일 하나를 백업의 것으로 갈아 끼운 값. 사람이 화면에서만 바꾸는 값은 백업에 무엇이 들었든 이 폰의 지금 값이다 */
-    static Map<String, Object> replaced(String file, Map<String, Object> backup, Map<String, ?> now) {
+    /**
+     * 설정 파일 하나를 백업의 것으로 갈아 끼운 값. 사람이 화면에서만 바꾸는 값은 백업에 무엇이 들었든 이 폰의 지금 값이다.
+     * @param keepLocked 명령으로 시작한 복원: 명령으로 바뀌지 않는 열쇠({@link io.github.gjaku1031.pocketop.settings.CommandLocked}, 무선 디버깅 쓰기 등)도 지금 값 그대로
+     */
+    static Map<String, Object> replaced(String file, Map<String, Object> backup, Map<String, ?> now, boolean keepLocked) {
         Map<String, Object> out = new LinkedHashMap<>(backup);
         for (String key : BY_HAND.getOrDefault(file, Set.of())) {
             out.remove(key);
             if (now.containsKey(key)) out.put(key, now.get(key));
         }
+        if (keepLocked) io.github.gjaku1031.pocketop.settings.CommandLocked.keepNow(file, out, now);
         return out;
     }
 

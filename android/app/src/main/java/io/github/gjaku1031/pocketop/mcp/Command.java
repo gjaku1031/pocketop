@@ -54,7 +54,7 @@ public final class Command {
     public final String title;
     private String description = "";
     private final List<Param> params = new ArrayList<>();
-    private boolean dangerous, asksItself, readOnly, inTurn, legacyMcp;
+    private boolean dangerous, asksItself, readOnly, inTurn;
     private Grade grade;
     private String cli;
     private Run run = Run.NOW;
@@ -115,11 +115,6 @@ public final class Command {
     public Command cli(String words) { cli = words; return this; }
 
     /**
-     * MCP 에만 남은 명령 (확장·확장 알림): 명령줄·adb·도움말·문서에 없고 등급도 두지 않는다. MCP 를 걷어내는 카드에서 함께 지운다
-     * @return 이 선언 (이어 적기)
-     */
-    public Command legacyMcp() { legacyMcp = true; return this; }
-    /**
      * 위험한 명령인데 물을지와 무엇을 물을지가 하다 보아야 나온다 (확장, ADR-0055): 허용은 몸통이 부르는 쪽이 제 확인창으로 받는다.
      * 코어는 묻지 않고 도구 설명에 [위험] 을 붙이지도 않는다. 언제 묻는지는 명령의 설명에 적는다
      */
@@ -143,12 +138,10 @@ public final class Command {
     public boolean isInTurn() { return inTurn; }
     public boolean isReadOnly() { return readOnly; }
     public Run run() { return run; }
-    /** @return 선언한 등급. {@link #legacyMcp} 명령이나 아직 정하지 않은 선언이면 null */
+    /** @return 선언한 등급. 아직 정하지 않은 선언이면 null */
     public Grade grade() { return grade; }
-    /** @return MCP 에만 남은 명령인가 ({@link #legacyMcp}) */
-    public boolean isLegacyMcp() { return legacyMcp; }
     /** @return 명령줄의 낱말들, 빈칸으로 이은 것 ({@code "settings set"}). MCP 에만 남은 명령이면 null */
-    public String cli() { return legacyMcp ? null : cli != null ? cli : name.replace('_', ' '); }
+    public String cli() { return cli != null ? cli : name.replace('_', ' '); }
     Body body() { return body; }
     Say check() { return check; }
     Say warning() { return warning; }
@@ -172,7 +165,7 @@ public final class Command {
 
     /** @return 쓰는 법 한 줄: {@code settings set <key> <value>} (꼭 줄 인자는 {@code <>}, 안 줘도 되는 것은 {@code []}) */
     public String usage() {
-        StringBuilder sb = new StringBuilder(legacyMcp ? name.replace('_', ' ') : cli());
+        StringBuilder sb = new StringBuilder(cli());
         for (Param p : params) sb.append(p.named ? " [--" + p.name + " <" + p.name + ">]" : p.required ? " <" + p.name + ">" : " [" + p.name + "]");
         return sb.toString();
     }

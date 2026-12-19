@@ -85,7 +85,7 @@ adb logcat -d -s Pocketop | grep -F ' → ' | tail -1
 | `gui` | 모니터 앱 바꾸기, 누르기, 박자, 폰 화면 상태 | `DebugCommands.GUI_WORDS`, 해석은 `DebugWords` |
 | `guicmd` | 게스트 명령을 `:wayland` 에서 실행 (GPU 와 Wayland 가 되는 환경) | |
 | `moon` | 스트리밍 | `MoonlightStream.debug` |
-| `pocketop` | 우분투의 명령줄 `pocketop` 과 같은 명령·같은 등급 ([COMMANDS](COMMANDS.md)). 목록은 `pocketop "help"`. 답 줄 끝의 `(끝 N)` 은 끝 코드 | `command.Exchange` → `mcp.Commands` |
+| `pocketop` | 우분투의 명령줄 `pocketop` 과 같은 명령·같은 등급 ([COMMANDS](COMMANDS.md)). 목록은 `pocketop "help"`. 답 줄 끝의 `(끝 N)` 은 끝 코드. 받는 곳이 exported 런처 화면이라 폰의 다른 앱도 보낼 수 있다: 같은 등급의 문과 폰 허용을 지난다 | `command.Exchange` → `mcp.Commands` |
 | `race` | 연결 순간 경주: `status`, `on [Hz] [폴링us]`, `off` | `connectrace/RaceShell` |
 | `web`, `font`, `mouse` | 주소 열기, 폰 터미널 글꼴, 커서 옮기기 | `PocketopDebugWords` |
 

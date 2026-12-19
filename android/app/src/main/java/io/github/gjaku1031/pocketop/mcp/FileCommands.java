@@ -30,10 +30,10 @@ public final class FileCommands {
         /**
          * 설정 파일 글을 살펴 저장소를 바꾼다. Pocketop 설정 파일이 아니면 IOException
          * @param text 파일 글
-         * @param keepWirelessOff 무선 디버깅이 꺼져 있으면 파일과 상관없이 끈 채 둔다 (화면 밖에서 부름: 무선 디버깅 켜기는 명령으로 두지 않는다)
+         * @param keepLocked 명령으로 바뀌지 않는 열쇠(settings.CommandLocked: 개발자 옵션·무선 디버깅 쓰기)는 파일과 상관없이 지금 값을 둔다 (화면 밖에서 부름)
          * @return 한 일 한 줄 (버린 키 포함)
          */
-        String importSettings(String text, boolean keepWirelessOff) throws IOException;
+        String importSettings(String text, boolean keepLocked) throws IOException;
         /** Pocketop 을 내렸다 다시 띄운다 (돌아오지 않는다) */
         void restartPocketop();
         /** 글꼴 파일(ttf·otf)을 터미널 글꼴로 넣고 그 글꼴로 바꾼다. 읽을 수 없는 글꼴이면 IOException */
@@ -60,9 +60,9 @@ public final class FileCommands {
                 .body(call -> {
                     // 파일은 예약 전에 읽어 본다: 못 읽는 파일이면 바로 알린다
                     String text = new String(port.read(call.str("path"), MAX_TEXT), StandardCharsets.UTF_8);
-                    boolean keepWirelessOff = !call.byHand();
+                    boolean keepLocked = !call.byHand();
                     return jobs.schedule(Texts.get(R.string.file_settings_import_title), job -> {
-                        String did = port.importSettings(text, keepWirelessOff);
+                        String did = port.importSettings(text, keepLocked);
                         job.done(Texts.get(R.string.file_restarted, did));
                         port.restartPocketop();
                         return null;

@@ -75,10 +75,11 @@ public final class BackupCommands {
                             if (pw == null) return Reply.fail(Texts.get(R.string.backup_import_no_password));
                         }
                         char[] password = pw;
+                        boolean keepLocked = !call.byHand();   // 명령으로 시작한 복원은 무선 디버깅 쓰기·개발자 옵션을 바꾸지 않는다 (settings.CommandLocked)
                         Reply r = jobs.schedule(Texts.get(R.string.backup_import_job), job -> {
                             String left;
                             try (BackupRunner.Run held = run) {
-                                left = held.restore(password, job::note);   // password 는 restore 가 지운다
+                                left = held.restore(password, job::note, keepLocked);   // password 는 restore 가 지운다
                             }
                             // 다시 뜬 Pocketop 이 머리줄에 한 번 알린다 (#480 U3, Jobs.load)
                             String more = left == null ? "" : ". " + left;

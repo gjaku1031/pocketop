@@ -3,6 +3,7 @@ package io.github.gjaku1031.pocketop.command;
 import androidx.annotation.StringRes;
 
 import io.github.gjaku1031.pocketop.R;
+import io.github.gjaku1031.pocketop.settings.PocketopSettings;
 import io.github.gjaku1031.pocketop.text.Texts;
 
 import java.util.List;
@@ -13,8 +14,8 @@ import java.util.List;
  * <ul>
  * <li>명령의 선언: 이 일을 하는 명령은 {@link Grade#SCREEN} 으로만 둔다 ({@code developer_on}). {@code mcp.Commands#add} 가 어긋난 선언을 막는다.</li>
  * <li>명령줄: 여기 적은 낱말로 부르면 모르는 명령이 아니라 "폰에서 하는 일" 이라고 답한다 ({@link Exit#NOT_A_COMMAND}).</li>
- * <li>설정 키: {@code settings set wirelessDebugging on}·키 없는 {@code settings reset}·설정 가져오기가 무선 디버깅을 켜지 못한다
- *     ({@link #turnsOnWireless}, {@code mcp.SettingsCommands}).</li>
+ * <li>설정 열쇠: 이 일을 켜는 설정 열쇠({@link Item#setting})는 명령으로 바뀌지 않는 열쇠({@code settings.CommandLocked})다.
+ *     {@code settings set}·{@code reset} 은 값과 상관없이 끝 코드 6, {@code reset-all}·설정 가져오기·백업 가져오기는 지금 값을 둔다.</li>
  * </ul>
  * 비밀값은 명령의 인자로 받지 않는다 (NoSecretToolTest): 토큰·백업 비밀번호는 명령이 폰의 입력 창을 띄우고 사람이 거기에 넣는다.
  * 안드로이드 API 를 쓰지 않는다.
@@ -22,9 +23,10 @@ import java.util.List;
 public final class NotCommands {
     /**
      * 명령으로 두지 않는 일 하나.
-     * @param words 사람이 칠 법한 명령줄 낱말 (빈칸으로 이음). 낱말로 부를 수 없는 일이면 null
+     * @param words   사람이 칠 법한 명령줄 낱말 (빈칸으로 이음). 낱말로 부를 수 없는 일이면 null
+     * @param setting 이 일을 켜는 저장소 {@code pocketop} 의 설정 열쇠. 없으면 null
      */
-    public record Item(String words, @StringRes int whatText, @StringRes int whereText) {
+    public record Item(String words, String setting, @StringRes int whatText, @StringRes int whereText) {
         /** @return 무엇인지 (앱의 언어) */
         public String what() { return Texts.get(whatText); }
         /** @return 폰의 어디서 하는지 (앱의 언어) */
@@ -32,13 +34,13 @@ public final class NotCommands {
     }
 
     /** 개발자 옵션 켜기: 켜면 이 목록의 개발 등급이 모두 열린다 */
-    public static final Item DEVELOPER = new Item("developer on", R.string.not_cmd_developer, R.string.not_cmd_developer_where);
+    public static final Item DEVELOPER = new Item("developer on", PocketopSettings.DEVELOPER, R.string.not_cmd_developer, R.string.not_cmd_developer_where);
     /** 무선 디버깅 켜기: 켜면 같은 망의 컴퓨터에 폰의 adb 문이 열린다 ({@code pacesetter.WirelessDebugging}) */
-    public static final Item WIRELESS = new Item("wireless on", R.string.not_cmd_wireless, R.string.not_cmd_wireless_where);
+    public static final Item WIRELESS = new Item("wireless on", PocketopSettings.WIRELESS_USE, R.string.not_cmd_wireless, R.string.not_cmd_wireless_where);
     /** 비밀값 넣기: 명령은 폰의 입력 창만 띄운다 */
-    public static final Item SECRET = new Item(null, R.string.not_cmd_secret, R.string.not_cmd_secret_where);
+    public static final Item SECRET = new Item(null, null, R.string.not_cmd_secret, R.string.not_cmd_secret_where);
     /** 마이크 소리 꺼내기: 소리는 게스트 프로그램이 'Pocketop 마이크' 입력을 열어 직접 받는다 (사용자 12-06) */
-    public static final Item MIC_SOUND = new Item("mic record", R.string.not_cmd_mic, R.string.not_cmd_mic_where);
+    public static final Item MIC_SOUND = new Item("mic record", null, R.string.not_cmd_mic, R.string.not_cmd_mic_where);
 
     /** 모두, 도움말과 문서의 차례 */
     public static final List<Item> ALL = List.of(DEVELOPER, WIRELESS, SECRET, MIC_SOUND);
@@ -68,15 +70,11 @@ public final class NotCommands {
     }
 
     /**
-     * 무선 디버깅 스위치({@code wirelessDebugging})를 화면 밖에서 이 값으로 바꾸면 켜지는가.
-     * @param before 지금 저장된 값 (null = 기본값 "on")
-     * @param after  바꿀 값 (null = 기본값 "on" 으로 되돌림)
-     * @return 꺼져 있던 것이 켜지면 true
+     * @param key 저장소 {@code pocketop} 의 설정 열쇠
+     * @return 그 열쇠가 켜는 명령으로 두지 않는 일. 없으면 null
      */
-    public static boolean turnsOnWireless(Object before, Object after) {
-        return !on(before) && on(after);
+    public static Item forSetting(String key) {
+        for (Item i : ALL) if (key.equals(i.setting())) return i;
+        return null;
     }
-
-    /** 저장된 값 → 켜짐. 기본값(저장 없음)은 켬이다 ({@code PocketopSettings.ITEMS} 의 WIRELESS_USE) */
-    private static boolean on(Object v) { return v == null || "on".equals(String.valueOf(v)); }
 }

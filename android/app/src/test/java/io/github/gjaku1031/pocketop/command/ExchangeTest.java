@@ -85,6 +85,7 @@ class ExchangeTest {
         JSONObject no = argv("notify", "넘침");
         assertEquals(7, no.getInt("exit"));
         assertTrue(no.getString("text").contains("60초"), no.toString());
+        t.now += 61_000;   // 창이 지난 뒤
         t.notifyOn = false;
         JSONObject off = argv("notify", "꺼짐");
         assertEquals(0, off.getInt("exit"), "사람이 꺼 둔 것은 실패가 아니다");

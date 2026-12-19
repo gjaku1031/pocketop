@@ -57,17 +57,17 @@ class BackupPrefsTest {
 
         // 동의를 담던 때의 백업이거나 손으로 지어낸 백업
         Map<String, Object> old = BackupPrefs.fromJson("{\"pocketop\":{\"" + key + "\":{\"b\":true},\"phoneTextSize\":{\"i\":14}}}").get("pocketop");
-        assertEquals(Map.of("phoneTextSize", 14), BackupPrefs.replaced("pocketop", old, Map.of("phoneTextSize", 20)), "물은 적 없는 폰");
-        assertEquals(Map.of("phoneTextSize", 14, key, false), BackupPrefs.replaced("pocketop", old, Map.of(key, false)), "끈 사람");
-        assertEquals(Map.of("phoneTextSize", 14, key, true), BackupPrefs.replaced("pocketop", Map.of("phoneTextSize", 14), Map.of(key, true)), "켠 사람");
-        assertEquals(old, BackupPrefs.replaced("moonlight", old, Map.of()));
+        assertEquals(Map.of("phoneTextSize", 14), BackupPrefs.replaced("pocketop", old, Map.of("phoneTextSize", 20), false), "물은 적 없는 폰");
+        assertEquals(Map.of("phoneTextSize", 14, key, false), BackupPrefs.replaced("pocketop", old, Map.of(key, false), false), "끈 사람");
+        assertEquals(Map.of("phoneTextSize", 14, key, true), BackupPrefs.replaced("pocketop", Map.of("phoneTextSize", 14), Map.of(key, true), false), "켠 사람");
+        assertEquals(old, BackupPrefs.replaced("moonlight", old, Map.of(), false));
     }
 
     @Test
     void 설정을_넣는_길은_이_폰의_값을_지키는_곳_하나다() throws IOException {
         String backup = java.nio.file.Files.readString(java.nio.file.Path.of("src/main/java/io/github/gjaku1031/pocketop/guest/Backup.java"));
         assertEquals(1, backup.split("\\.edit\\(\\)", -1).length - 1);
-        assertTrue(backup.contains("BackupPrefs.replaced(f.getKey(), f.getValue(), now.getAll())"));
+        assertTrue(backup.contains("BackupPrefs.replaced(f.getKey(), f.getValue(), now.getAll(), keepLocked)"));
     }
 
     @Test
@@ -80,6 +80,17 @@ class BackupPrefsTest {
 
     @Test void 즐겨찾기_타일은_백업에_들고_돌아온다() throws Exception {
         Map<String, Object> pocketop = Map.of("favourites", "[{\"no\":1,\"kind\":\"command\",\"name\":\"a\",\"value\":\"echo \\\"b\\\"\"}]", "homeTiles", "ubuntu,fav:1");
-        assertEquals(pocketop, BackupPrefs.replaced("pocketop", BackupPrefs.fromJson(BackupPrefs.toJson(Map.of("pocketop", pocketop))).get("pocketop"), Map.of()));
+        assertEquals(pocketop, BackupPrefs.replaced("pocketop", BackupPrefs.fromJson(BackupPrefs.toJson(Map.of("pocketop", pocketop))).get("pocketop"), Map.of(), false));
+    }
+
+    @Test void 명령으로_시작한_복원은_명령으로_바뀌지_않는_열쇠를_지금_값_그대로_둔다() throws IOException {
+        // 무선 디버깅 쓰기를 켜 둔 때의 백업 (리뷰 B1)
+        Map<String, Object> old = BackupPrefs.fromJson("{\"pocketop\":{\"wirelessDebugging\":{\"s\":\"on\"},\"phoneTextSize\":{\"i\":14}}}").get("pocketop");
+        String w = PocketopSettings.WIRELESS_USE;
+        assertEquals(Map.of("phoneTextSize", 14, w, "off"), BackupPrefs.replaced("pocketop", old, Map.of(w, "off"), true), "끈 폰은 끈 채");
+        assertEquals(Map.of("phoneTextSize", 14), BackupPrefs.replaced("pocketop", old, Map.of(), true), "값이 없던 폰은 없는 채 (기본값)");
+        assertEquals(Map.of("phoneTextSize", 14, w, "on"), BackupPrefs.replaced("pocketop", old, Map.of(w, "off"), false), "폰 화면에서 한 복원은 백업대로");
+        for (String k : io.github.gjaku1031.pocketop.settings.CommandLocked.POCKETOP)
+            assertEquals(Map.of(k, "지금"), BackupPrefs.replaced("pocketop", Map.of(k, "백업"), Map.of(k, "지금"), true), k);
     }
 }

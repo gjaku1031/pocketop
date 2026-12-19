@@ -37,11 +37,11 @@ class NotifierTest {
         assertTrue(phone.isEmpty());
     }
 
-    @Test void 꺼_두면_띄우지_않고_세지도_않는다() {
+    @Test void 꺼_두면_폰에는_띄우지_않되_쏟아짐은_센다() {
         on = false;
-        for (int i = 0; i < 40; i++) assertEquals(Notifier.Outcome.OFF, n.post("제목", null, null).outcome());
-        on = true;
-        assertEquals(Notifier.Outcome.SHOWN, n.post("제목", null, null).outcome());
+        for (int i = 0; i < 30; i++) assertEquals(Notifier.Outcome.OFF, n.post("제목", null, null).outcome());
+        assertEquals(Notifier.Outcome.TOO_OFTEN, n.post("제목", null, null).outcome());
+        assertTrue(phone.isEmpty());
     }
 
     @Test void 쏟아지면_한_줄로_묶고_넘치면_거절한다() {
@@ -55,5 +55,39 @@ class NotifierTest {
         assertEquals(Notifier.Outcome.TOO_OFTEN, no.outcome());
         assertEquals(60, no.count());
         assertEquals(30, phone.size(), "거절한 것은 폰에 가지 않는다");
+    }
+
+    // ================= 폰 화면 오른쪽 칸 (SideAlerts) =================
+    final SideAlerts side = new SideAlerts();
+    long wall = 1_000_000;
+    final Notifier withSide = new Notifier(new Notifier.Phone() {
+        @Override public boolean enabled() { return on; }
+        @Override public void show(String title, String text, String group) { phone.add(title); }
+        @Override public void fold(int count, String title) { phone.add("묶음 " + count); }
+    }, new NotifyFlood(() -> now), side, () -> wall);
+
+    @Test void 띄운_알림은_오른쪽_칸에도_한_줄_같은_묶음은_덮는다() {
+        withSide.post("빌드", "시작", "ci");
+        wall += 5_000;
+        withSide.post("빌드", "끝", "ci");
+        withSide.post("메일", null, null);
+        List<SideAlerts.Row> rows = side.rows();
+        assertEquals(2, rows.size());
+        assertEquals(new SideAlerts.Alert(Notifier.FROM, null, "메일", ""), rows.get(0).alert());
+        assertEquals(new SideAlerts.Alert(Notifier.FROM, "ci", "빌드", "끝"), rows.get(1).alert());
+        assertEquals(1_005_000, rows.get(1).at());
+    }
+
+    @Test void 폰의_채널을_꺼도_오른쪽_칸에는_쌓이고_거절한_알림은_넣지_않는다() {
+        on = false;
+        assertEquals(Notifier.Outcome.OFF, withSide.post("꺼짐", null, null).outcome());
+        assertEquals("꺼짐", side.rows().get(0).alert().title());
+        assertTrue(phone.isEmpty());
+        on = true;
+        for (int i = 1; i < 30; i++) withSide.post("일 " + i, null, null);
+        assertEquals(SideAlerts.MAX, side.rows().size(), "묶인 것도 들어가고, 넘치면 오래된 줄이 빠진다");
+        assertEquals("일 29", side.rows().get(0).alert().title());
+        assertEquals(Notifier.Outcome.TOO_OFTEN, withSide.post("넘침", null, null).outcome());
+        assertEquals("일 29", side.rows().get(0).alert().title());
     }
 }

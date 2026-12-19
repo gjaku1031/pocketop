@@ -63,8 +63,8 @@ public final class FakeBackupPort implements BackupRunner.Port {
         return new BackupRunner.Source() {
             @Override public String name() { return name; }
             @Override public boolean encrypted() { return true; }
-            @Override public String restore(char[] password, Consumer<String> progress, boolean swap) throws IOException {
-                did.add("restore " + name + " " + new String(password) + (swap ? "" : " (시험)"));
+            @Override public String restore(char[] password, Consumer<String> progress, boolean swap, boolean keepLocked) throws IOException {
+                did.add("restore " + name + " " + new String(password) + (swap ? "" : " (시험)") + (keepLocked ? " (잠긴 열쇠 둠)" : ""));
                 if (name.equals("/깨진")) throw new ShownFailure("비밀번호가 틀렸어요");
                 progress.accept("푸는 중");
                 return null;
