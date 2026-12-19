@@ -236,6 +236,10 @@ jobs:
       - name: DD-Turnip 고정값 검사 (받는 zip 의 해시·안 경로)
         run: python3 tools/ci/turnip-pin-check.py --selftest && python3 tools/ci/turnip-pin-check.py
 
+      # 옛 판이 우분투의 ~/.claude.json 에 넣은 MCP 항목 치우기(ADR-0070): 앱이 쓴 꼴만 빼고 사람이 고친 것·다른 값·차례·권한은 둔다. 1초
+      - name: 옛 MCP 항목 치우기 시험
+        run: python3 tools/rootfs/mcp-unlink-test.py
+
       # 클립보드 다리(#87): 가짜 합성기 둘(wlr·ext data-control)에 진짜 다리를 붙여 처음 맞추기·양쪽 옮기기·고리 막기·상한, 죽었을 때 되살리기(F-170). 40초
       - name: 게스트 클립보드 다리 시험
         run: python3 tools/dev/clip-bridge-test.py

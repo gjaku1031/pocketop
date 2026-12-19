@@ -10,3 +10,8 @@ guest/assets/retired-files.list	이전 앱 Deck	물러난 게스트 파일: 이�
 .github/workflows/build.yml	deck-check\.py|deck-allow\.txt|이전 이름 deck|deck 을 새로	검사기를 부른다
 CODING_STANDARDS.md	이전 이름\(`deck`\)|deck-check\.py|deck-allow\.txt	검사기를 설명한다
 docs/adr/0068-old-name-removed.md	deck-check\.py|deck-allow\.txt	검사기를 설명한다
+
+# 옛 판이 우분투 ~/.claude.json 에 넣은 MCP 항목을 치운다 (ADR-0070): 옛 안내의 서버 이름 deck 과 다리 /usr/local/bin/deck-mcp 를 알아봐야 뺄 수 있다
+android/app/src/main/java/io/github/gjaku1031/pocketop/guest/OldMcpEntries.java	"deck"|/usr/local/bin/deck-mcp	옛 MCP 항목의 이름과 다리 경로를 알아본다
+guest/assets/mcp-unlink.py	"deck"|/usr/local/bin/deck-mcp|--scope user deck	옛 MCP 항목의 이름과 다리 경로를 알아본다
+tools/rootfs/mcp-unlink-test.py	"deck"|/usr/local/bin/deck-mcp|--scope user deck|pocketop·deck|옛 deck 항목 \(deck-mcp	옛 MCP 항목 치우기를 시험한다

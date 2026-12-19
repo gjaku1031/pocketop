@@ -202,6 +202,8 @@ final class PocketopMcp {
         GuestInstall.get(app).driverCheck();
         // 앞 판에서 켠 Wine 에 새 판의 몫(감싸개·FEX·글꼴)을 마저 깐다 (메인 결정 12-20, ADR-0071)
         GuestInstall.get(app).wineFinishCheck();
+        // 옛 판이 우분투의 Claude Code 설정에 넣은 MCP 서버 항목을 치운다 (ADR-0070: MCP 를 없앰). 앱이 쓴 꼴 그대로인 것만
+        io.github.gjaku1031.pocketop.guest.OldMcpEntries.sweep(app);
     }
 
     /** 예약했거나 도는 일의 제목 (#301 {@link Jobs#running}), 없으면 null. 종료 타일이 그동안 끄지 않는다 (#496) */
