@@ -10,7 +10,7 @@ import io.github.gjaku1031.pocketop.R;
 import java.util.Locale;
 
 /**
- * 사용자에게 보이는 글 꺼내기 (#10): {@code Texts.get(R.string.home_moonlight)}, 끼울 값이 있으면 {@code Texts.get(R.string.usage_shell, why)}.
+ * 사용자에게 보이는 글 꺼내기: {@code Texts.get(R.string.home_moonlight)}, 끼울 값이 있으면 {@code Texts.get(R.string.usage_shell, why)}.
  * 화면 글 대부분을 Context 없는 코드(타일·머리줄·사용량 줄)가 만들어서, 앱이 켜질 때 한 번 붙인 원천에서 꺼낸다.
  * 언어는 설정에서 고르고, '기기 따라' 면 안드로이드가 고른다: 기기 언어 목록에서 영어·한국어 가운데 먼저 나오는 것, 둘 다 없으면 영어.
  * <p>
@@ -21,7 +21,7 @@ import java.util.Locale;
  * 만들 때는 {@link #onPhone} 으로 다시 앱의 언어로 돌린다. 다른 스레드(화면·작업 스레드)는 늘 앱의 언어다.
  */
 public final class Texts {
-    /** 글이 나오는 곳: 앱에서는 리소스, 단위 시험에서는 res 의 XML */
+    /** 글이 나오는 곳: 앱에서는 리소스, 단위 시험에서는 res 의 XML. */
     public interface Source { String get(int id, Object... args); }
 
     private static volatile Source source;
@@ -30,13 +30,14 @@ public final class Texts {
     /** 이 스레드가 터미널에 낼 글을 만드는 중인가 */
     private static final ThreadLocal<Boolean> TERMINAL = new ThreadLocal<>();
 
-    /** 감싸서 돌 일 */
+    /** 감싸서 돌 일. 값을 돌려주고 확인된 예외 하나를 그대로 넘길 수 있다. */
     public interface Work<T, E extends Exception> { T run() throws E; }
 
     private Texts() { }
 
     /**
      * 프로세스마다 한 번 ({@code PocketopApp.onCreate}), 그리고 설정의 언어가 바뀔 때.
+     * @param app 앱 Context (리소스를 꺼낸다)
      * @param language "auto"(기기 따라) 또는 언어 ({@code PocketopSettings.LANGUAGE})
      */
     public static void init(Context app, String language) {
@@ -54,26 +55,45 @@ public final class Texts {
         useTerminal((id, args) -> args.length == 0 ? term.getString(id) : term.getString(id, args));
     }
 
+    /**
+     * 앱의 언어 글의 원천을 바꾼다. {@link #init} 이 부르고, 단위 시험은 res 의 XML 을 넣는다.
+     *
+     * @param s 글의 원천
+     */
     public static void use(Source s) { source = s; }
 
-    /** @param s 터미널 글의 원천 (영어 벌). 단위 시험은 res/values 의 XML */
+    /**
+     * 터미널 글의 원천을 바꾼다.
+     *
+     * @param s 터미널 글의 원천 (영어 벌). 단위 시험은 res/values 의 XML
+     */
     public static void useTerminal(Source s) { english = s; }
 
     /**
      * 터미널에 낼 글을 만드는 일: 그 안에서 꺼내는 글은 영어다 (명령 코어의 화면 밖 입구가 부른다).
+     * @param <T> 일의 값의 형
+     * @param <E> 일이 던지는 예외의 형
      * @param w 할 일
      * @return 그 일의 값
+     * @throws E 그 일이 던진 것
      */
     public static <T, E extends Exception> T inTerminal(Work<T, E> w) throws E { return with(Boolean.TRUE, w); }
 
     /**
      * {@link #inTerminal} 안에서 폰 화면에 보일 글을 만드는 일: 그 안에서는 다시 앱의 언어다.
+     * @param <T> 일의 값의 형
+     * @param <E> 일이 던지는 예외의 형
      * @param w 할 일
      * @return 그 일의 값
+     * @throws E 그 일이 던진 것
      */
     public static <T, E extends Exception> T onPhone(Work<T, E> w) throws E { return with(Boolean.FALSE, w); }
 
-    /** @return 이 스레드가 지금 터미널 글을 만드는 중인가 */
+    /**
+     * 이 스레드가 지금 터미널 글을 만드는 중인지 ({@link #inTerminal} 안이고 {@link #onPhone} 안이 아님).
+     *
+     * @return 터미널 글을 만드는 중이면 참
+     */
     public static boolean terminal() { return Boolean.TRUE.equals(TERMINAL.get()); }
 
     private static <T, E extends Exception> T with(Boolean mode, Work<T, E> w) throws E {
@@ -82,12 +102,24 @@ public final class Texts {
         try { return w.run(); } finally { TERMINAL.set(before); }
     }
 
+    /**
+     * 글을 꺼낸다. {@link #inTerminal} 안이면 영어, 아니면 앱의 언어다. 아무 스레드에서.
+     *
+     * @param id   글의 리소스 번호 ({@code R.string.*})
+     * @param args 글에 끼울 값 ({@code %1$s} 따위)
+     * @return 꺼낸 글
+     * @throws IllegalStateException {@link #init} 전이다 (PocketopApp 이 없는 프로세스)
+     */
     public static String get(@StringRes int id, Object... args) {
         Source s = terminal() && english != null ? english : source;
         if (s == null) throw new IllegalStateException("Texts.init 전에 글을 꺼냄 (PocketopApp 이 없는 프로세스)");
         return s.get(id, args);
     }
 
-    /** 지금 글의 언어: 요일 이름처럼 자바가 아는 글을 같은 언어로 쓸 때 */
+    /**
+     * 지금 글의 언어: 요일 이름처럼 자바가 아는 글을 같은 언어로 쓸 때
+     *
+     * @return 지금 앱 글의 로캘 (영어·한국어 가운데 하나)
+     */
     public static Locale locale() { return Locale.forLanguageTag(get(R.string.language_tag)); }
 }
