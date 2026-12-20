@@ -4,16 +4,9 @@ import android.content.Context;
 import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.StateListDrawable;
-import android.text.Editable;
-import android.text.InputType;
-import android.text.TextWatcher;
 import android.view.Gravity;
-import android.view.KeyEvent;
 import android.view.View;
 import android.view.ViewTreeObserver;
-import android.view.inputmethod.EditorInfo;
-import android.view.inputmethod.InputMethodManager;
-import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
@@ -24,17 +17,14 @@ import io.github.gjaku1031.pocketop.R;
 import io.github.gjaku1031.pocketop.screen.settings.SettingsPage.Group;
 import io.github.gjaku1031.pocketop.screen.settings.SettingsPage.Kind;
 import io.github.gjaku1031.pocketop.screen.settings.SettingsPage.Row;
-import io.github.gjaku1031.pocketop.shellinput.ShellInput;
-import io.github.gjaku1031.pocketop.text.NotShown;
 import io.github.gjaku1031.pocketop.text.Texts;
-import io.github.gjaku1031.pocketop.ui.Fonts;
 import io.github.gjaku1031.pocketop.ui.TileGrid;
 
 import java.util.ArrayList;
 import java.util.List;
 
 /**
- * 설정 화면의 뷰: 맨 위에 검색 칸, 그 아래 왼쪽에 묶음, 오른쪽에 항목. 검색 칸에 치면 묶음·항목 대신 찾은 줄의 목록({@link SettingsSearch})이 보인다. 무엇을 보이는지는 {@link SettingsPage}, 누른 뒤의 일은 {@link Listener}({@code PhoneScreen}).
+ * 설정 화면의 뷰: 왼쪽에 묶음, 오른쪽에 항목. 무엇을 보이는지는 {@link SettingsPage}, 누른 뒤의 일은 {@link Listener}({@code PhoneScreen}).
  * 글은 줄을 바꿔 모두 보인다: 폰의 글자 크기를 키우면 줄이 높아지고 넘치면 스크롤된다. 높이를 정해 두지 않는다
  */
 public final class SettingsView {
@@ -53,12 +43,6 @@ public final class SettingsView {
          * @param dir -1 이면 －, 1 이면 ＋
          */
         void step(Row r, int dir);
-        /**
-         * 검색 칸이 포커스를 얻거나 잃었다: 얻은 동안 바깥 키보드의 키가 그 칸으로 가야 한다 ({@code InputCapture#phoneField}).
-         *
-         * @param on 칸이 포커스를 얻었으면 참
-         */
-        void typing(boolean on);
     }
 
     /** 누를 것의 가장 작은 크기 (dp): 설정 밖의 창(고르기 창 등)이 쓰는 {@link #press} */
@@ -78,8 +62,6 @@ public final class SettingsView {
     private static final float CHIP_SP = 15;
     /** 빠른 타일의 가장 작은 한 변 (dp): 글이 길거나 크면 늘어난다 */
     private static final int TILE = 116;
-    /** 찾은 줄로 간 뒤 그 줄을 돋보이게 하는 동안 (ms) */
-    private static final long FLASH_MS = 1500;
 
     /** 설정 칸: 묶음·줄 위에 ⓘ 말풍선 층을 겹친다 */
     public final FrameLayout view;
@@ -88,19 +70,6 @@ public final class SettingsView {
     private final LinearLayout tabs;
     private final Rows rows;
     private final ScrollView listScroll;
-    /** 묶음과 항목 (검색 중에는 숨는다) */
-    private final LinearLayout content;
-    /** 검색 칸을 두른 띠 (칸에 포커스가 있으면 테두리) */
-    private LinearLayout bar;
-    /** 검색 칸과 그 지우기 단추 */
-    private final EditText search;
-    private final TextView clear;
-    /** 찾은 줄의 목록 (검색 중에만 보인다) */
-    private final LinearLayout results;
-    private final ScrollView resultScroll;
-    private final Listener listener;
-    /** 지금 보이는 찾은 줄 (같으면 다시 그리지 않는다) */
-    private List<SettingsSearch.Hit> hits = List.of();
     private Group group = Group.LOOK;
     private SettingsPage.Values values = SettingsPage.Values.NONE;
 
@@ -113,8 +82,7 @@ public final class SettingsView {
      */
     public SettingsView(Context c, Typeface iconFace, Listener listener) {
         this.c = c;
-        this.listener = listener;
-        content = new LinearLayout(c);
+        LinearLayout content = new LinearLayout(c);
         content.setOrientation(LinearLayout.HORIZONTAL);
         content.setPadding(dp(10), dp(3), dp(10), dp(8));
         tabs = column();
@@ -127,171 +95,10 @@ public final class SettingsView {
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 7f);
         lp.setMarginStart(dp(10));
         content.addView(listScroll, lp);
-        search = searchField();
-        clear = text("✕", 17, TileGrid.SUB, false);
-        clear.setGravity(Gravity.CENTER);
-        press(clear, TileGrid.TILE, this::clearSearch);
-        slim(c, clear);
-        clear.setVisibility(View.GONE);
-        bar = new LinearLayout(c);
-        bar.setGravity(Gravity.CENTER_VERTICAL);
-        outline(false);
-        bar.addView(search, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
-        bar.addView(clear, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT));
-        results = column();
-        results.setPadding(dp(10), 0, dp(10), dp(8));
-        resultScroll = scroll(results);
-        resultScroll.setVisibility(View.GONE);
-
-        LinearLayout page = column();
-        LinearLayout.LayoutParams barLp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        barLp.setMargins(dp(10), dp(6), dp(10), 0);
-        page.addView(bar, barLp);
-        FrameLayout body = new FrameLayout(c);
-        body.addView(content, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
-        body.addView(resultScroll, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
-        page.addView(body, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
         view = new FrameLayout(c);
-        view.addView(page, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        view.addView(content, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         view.addView(bubble.layer, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
     }
-
-    /**
-     * 검색 칸: 폰 터치 키보드와 바깥 키보드 둘 다로 친다. 포커스를 얻고 잃음을 {@link Listener#typing} 으로 알린다 (바깥 키보드의 키를 이 칸으로).
-     * Esc 는 검색을 비우고, 키보드의 검색·Enter 는 첫 줄로 간다
-     */
-    private EditText searchField() {
-        EditText e = new EditText(c);
-        e.setSingleLine(true);
-        e.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
-        // 가로 화면에서 키보드가 화면을 덮는 전체 화면 입력으로 바뀌지 않게
-        e.setImeOptions(EditorInfo.IME_ACTION_SEARCH | EditorInfo.IME_FLAG_NO_EXTRACT_UI | EditorInfo.IME_FLAG_NO_FULLSCREEN);
-        e.setTextSize(16);
-        e.setTextColor(TileGrid.TEXT);
-        e.setHintTextColor(TileGrid.SUB);
-        Fonts.pocketop(e, false);
-        e.setBackground(null);
-        e.setPadding(dp(14), dp(ROW_PAD), dp(8), dp(ROW_PAD));
-        e.setMinHeight(dp(ROW));
-        e.setHint(Texts.get(R.string.settings_search_hint));
-        e.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);
-        e.setSaveEnabled(false);
-        e.addTextChangedListener(new TextWatcher() {
-            @Override public void beforeTextChanged(CharSequence s, int at, int n, int after) { }
-            @Override public void onTextChanged(CharSequence s, int at, int before, int n) { }
-            @Override public void afterTextChanged(Editable s) { refresh(); }
-        });
-        // 칸에 포커스가 있고 창도 포커스를 쥔 동안(FieldFocus) 키보드를 이 칸에 돌려준다: 셸 길('다른 앱을 열어도 모니터로')과 앱 안의 키 갈래(listener → InputCapture) 둘 다.
-        // ShellInput.typing(칸) 은 창 포커스만 봐서 쓰지 않는다: 이 칸은 폰 화면 창에 늘 있어 키보드를 늘 놓게 된다
-        FieldFocus focus = new FieldFocus(on -> {
-            if (on) ShellInput.of(c).typing(this, true);
-            else ShellInput.of(c).typing(this, false);
-            listener.typing(on);
-        });
-        e.setOnFocusChangeListener((v, has) -> {
-            focus.view(has, v.hasWindowFocus());
-            outline(has);
-        });
-        ViewTreeObserver.OnWindowFocusChangeListener window = focus::window;
-        e.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
-            @Override public void onViewAttachedToWindow(View v) { v.getViewTreeObserver().addOnWindowFocusChangeListener(window); }
-            // 포커스를 쥔 채 화면이 내려가도 돌려준다 (폰 화면을 새로 세울 때)
-            @Override public void onViewDetachedFromWindow(View v) {
-                v.getViewTreeObserver().removeOnWindowFocusChangeListener(window);
-                focus.gone();
-            }
-        });
-        e.setOnKeyListener((v, code, ev) -> {
-            if (code != KeyEvent.KEYCODE_ESCAPE) return false;
-            if (ev.getAction() == KeyEvent.ACTION_UP) clearSearch();
-            return true;   // 누름도 먹는다: 안드로이드가 Esc 를 뒤로로 바꾸지 않게
-        });
-        e.setOnEditorActionListener((v, action, ev) -> {
-            boolean enter = ev == null ? action == EditorInfo.IME_ACTION_SEARCH : ev.getAction() == KeyEvent.ACTION_DOWN;
-            if (enter && !hits.isEmpty()) go(hits.get(0));
-            return true;
-        });
-        return e;
-    }
-
-    /**
-     * 검색 칸에 포커스가 있으면 테두리를 강조색으로 그린다: 데스크톱에 치는 줄 알고 비밀번호를 칸에 치지 않게, 키가 어디로 가는지 보이게.
-     *
-     * @param focused 칸에 포커스가 있다
-     */
-    private void outline(boolean focused) {
-        android.graphics.drawable.GradientDrawable bg = TileGrid.card(TileGrid.TILE, dp(8));
-        if (focused) bg.setStroke(dp(2), TileGrid.ACCENT);
-        bar.setBackground(bg);
-    }
-
-    /** 검색 칸의 글로 찾은 줄의 목록을 다시 그린다. 비었으면 묶음과 항목으로 돌아간다 */
-    private void refresh() {
-        String q = search.getText().toString();
-        boolean on = !SettingsSearch.fold(q).isEmpty();
-        clear.setVisibility(q.isEmpty() ? View.GONE : View.VISIBLE);
-        content.setVisibility(on ? View.GONE : View.VISIBLE);
-        resultScroll.setVisibility(on ? View.VISIBLE : View.GONE);
-        List<SettingsSearch.Hit> found = on ? SettingsSearch.find(q, values) : List.of();
-        if (found.equals(hits) && results.getChildCount() > 0) return;
-        bubble.close();
-        hits = found;
-        results.removeAllViews();
-        if (!on) return;
-        if (found.isEmpty()) {
-            TextView none = text(Texts.get(R.string.settings_search_none), 14, TileGrid.SUB, false);
-            none.setPadding(dp(14), dp(10), dp(14), dp(10));
-            results.addView(none);
-            return;
-        }
-        for (SettingsSearch.Hit h : found) {
-            LinearLayout row = column();
-            row.addView(text(h.label(), 16, TileGrid.TEXT, true));
-            row.addView(text(h.place(), 13, TileGrid.SUB, false));
-            press(row, TileGrid.TILE, () -> go(h));
-            slim(c, row);
-            row.setPadding(dp(14), dp(ROW_PAD), dp(14), dp(ROW_PAD));
-            LinearLayout.LayoutParams lp = gap();
-            lp.topMargin = dp(ROW_GAP);
-            results.addView(row, lp);
-        }
-        resultScroll.scrollTo(0, 0);
-    }
-
-    /** 찾은 줄로 간다: 검색을 비우고 그 묶음을 그 줄부터 펴서 잠깐 돋보이게 한다 */
-    private void go(SettingsSearch.Hit h) {
-        clearSearch();
-        open(h.group(), h.id(), true);
-    }
-
-    /**
-     * 검색을 비우고 칸의 포커스와 터치 키보드를 거둔다 (뒤로·Esc, 다른 페이지로 갈 때, 찾은 줄을 누를 때).
-     *
-     * @return 비울 것이 있었다 (글이 있었거나 칸에 포커스가 있었다). 아니면 거짓: 뒤로를 다른 데 쓴다
-     */
-    public boolean clearSearch() {
-        boolean had = search.length() > 0 || search.hasFocus();
-        if (search.length() > 0) search.setText("");
-        releaseFocus();
-        return had;
-    }
-
-    /**
-     * 검색 칸의 포커스와 터치 키보드만 거둔다: 친 글은 남는다 (잡기 단축키로 데스크톱에 돌아갈 때, {@code InputCapture.Host#leaveField}).
-     */
-    public void releaseFocus() {
-        if (!search.hasFocus()) return;
-        InputMethodManager imm = c.getSystemService(InputMethodManager.class);
-        if (imm != null) imm.hideSoftInputFromWindow(search.getWindowToken(), 0);
-        search.clearFocus();
-    }
-
-    /**
-     * 검색 중인가 (칸에 글이 있다).
-     *
-     * @return 찾은 줄의 목록이 보이면 참
-     */
-    public boolean searching() { return resultScroll.getVisibility() == View.VISIBLE; }
 
     /**
      * 지금 편 묶음.
@@ -318,34 +125,17 @@ public final class SettingsView {
      * @param g  펼 묶음
      * @param id 먼저 보일 줄의 id
      */
-    public void open(Group g, String id) { open(g, id, false); }
-
-    /**
-     * 그 묶음을 그 줄부터 보이게 편다.
-     *
-     * @param g     펼 묶음
-     * @param id    먼저 보일 줄의 id
-     * @param flash 그 줄을 잠깐 돋보이게 한다 (검색에서 왔다)
-     */
-    private void open(Group g, String id, boolean flash) {
+    public void open(Group g, String id) {
         open(g);
         listScroll.getViewTreeObserver().addOnPreDrawListener(new ViewTreeObserver.OnPreDrawListener() {
             @Override public boolean onPreDraw() {
                 if (!listScroll.isShown()) return true;
                 listScroll.getViewTreeObserver().removeOnPreDrawListener(this);
                 View at = rows.find(id);
-                if (at == null) return true;
-                listScroll.scrollTo(0, Math.max(0, at.getTop() - dp(ROW_GAP)));
-                if (flash) flash(at);
+                if (at != null) listScroll.scrollTo(0, at.getTop());
                 return true;
             }
         });
-    }
-
-    /** 줄 위에 강조색을 옅게 덮었다가 걷는다: 줄의 바탕(누름 색)은 건드리지 않는다 */
-    private void flash(View at) {
-        at.setForeground(round(c, (TileGrid.ACCENT & 0x00FFFFFF) | 0x50000000));
-        at.postDelayed(() -> at.setForeground(null), FLASH_MS);
     }
 
     /**
@@ -368,10 +158,6 @@ public final class SettingsView {
             tabs.addView(t, lp);
         }
         rows.show(SettingsPage.rows(group, v));
-        String hint = Texts.get(R.string.settings_search_hint);   // 언어가 바뀌었을 수 있다
-        if (!hint.contentEquals(search.getHint())) search.setHint(hint);
-        clear.setContentDescription(Texts.get(R.string.settings_search_clear));
-        if (searching()) refresh();   // 값이 바뀌면 보이는 줄도 바뀐다 (개발자 옵션 등)
     }
 
     /** 설정 줄의 목록 */
@@ -439,10 +225,9 @@ public final class SettingsView {
     /**
      * 지금 보이는 것 (디버그 {@code debug page settings})
      *
-     * @return 묶음과 보이는 줄, 검색 중이면 친 글과 찾은 줄
+     * @return 묶음과 보이는 줄
      */
-    @NotShown("디버그 인텐트의 답")
-    public String describe() { return searching() ? "검색 \"" + search.getText() + "\" " + hits : group + " " + rows.shown; }
+    public String describe() { return group + " " + rows.shown; }
 
     /**
      * 떠 있는 ⓘ 말풍선을 닫는다 (뒤로·Esc, 다른 페이지로 갈 때).
@@ -528,20 +313,12 @@ public final class SettingsView {
                 LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
                 root.addView(infoButton, lp);
             }
-            if (r.kind() == Kind.NOTE) {
-                // 칸을 그리지 않는다: 설정 항목처럼 보이면 누르려 한다
-                label.setTextSize(14);
-                label.setTextColor(TileGrid.SUB);
-                label.setTypeface(Fonts.pocketop(false));
-                root.setPadding(dp(c, 14), dp(c, 4), dp(c, 14), dp(c, 4));
-            } else {
-                if (r.kind() == Kind.STEP || r.kind() == Kind.INFO || r.kind() == Kind.PROBLEM) plain(c, root);
-                else press(c, root, TileGrid.TILE, () -> listener.press(row));
-                if (icon == null) {
-                    slim(c, root);
-                    // 위아래 여백은 글 칸이 갖는다. 오른쪽 끝은 단추·ⓘ 가 제 너비로 채운다
-                    root.setPadding(dp(c, 14), 0, dp(c, infoButton != null || side.getBackground() != null || extra != null || r.kind() == Kind.STEP ? 4 : 14), 0);
-                }
+            if (r.kind() == Kind.STEP || r.kind() == Kind.INFO || r.kind() == Kind.PROBLEM) plain(c, root);
+            else press(c, root, TileGrid.TILE, () -> listener.press(row));
+            if (icon == null) {
+                slim(c, root);
+                // 위아래 여백은 글 칸이 갖는다. 오른쪽 끝은 단추·ⓘ 가 제 너비로 채운다
+                root.setPadding(dp(c, 14), 0, dp(c, infoButton != null || side.getBackground() != null || extra != null || r.kind() == Kind.STEP ? 4 : 14), 0);
             }
             if (icon != null) { root.setMinimumWidth(dp(c, TILE)); root.setMinimumHeight(dp(c, TILE)); }
             if (r.kind() == Kind.PROBLEM) value.setTextColor(TileGrid.WARN);

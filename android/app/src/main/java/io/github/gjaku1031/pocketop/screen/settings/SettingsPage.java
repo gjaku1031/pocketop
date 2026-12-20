@@ -89,7 +89,7 @@ public final class SettingsPage {
         public static final Connection NONE = new Connection(false, Pairing.NONE, PacesetterStatus.OFF);
     }
 
-    enum Kind { /** 홈과 같은 타일: 누르면 바로 뒤집는다 (결정 66) */ TILE, /** 누르면 고를 것이 뜬다 */ PICK, /** － 와 ＋ */ STEP, /** 켬·끔 */ SWITCH, /** 바로 한다 */ RUN, /** 다른 페이지로 */ OPEN, /** 보기만 */ INFO, /** 보기만, 값이 문제를 알린다 */ PROBLEM, /** 묶음을 설명하는 글 한 줄 (label) */ NOTE,
+    enum Kind { /** 홈과 같은 타일: 누르면 바로 뒤집는다 (결정 66) */ TILE, /** 누르면 고를 것이 뜬다 */ PICK, /** － 와 ＋ */ STEP, /** 켬·끔 */ SWITCH, /** 바로 한다 */ RUN, /** 다른 페이지로 */ OPEN, /** 보기만 */ INFO, /** 보기만, 값이 문제를 알린다 */ PROBLEM,
         /** 값 옆의 '변경 ▾' 단추: 값만으로는 바꿀 수 있는 줄인지 모른다 */ CHANGE, /** 값 옆의 '목록 보기' 단추: 고르지는 못한다 */ VIEW }
 
     /**
@@ -135,7 +135,7 @@ public final class SettingsPage {
     /** 열쇠가 아닌 줄의 이름 */
     private static final String VERSION = "version", LICENSES = "licenses", REPORT = "report", UPDATE = "update", SKIP = "skip",
             PAIR = "pair", WIRELESS_ON = "wireless_on", WIRELESS_ON_PAIR = "wireless_on_pair", WIRELESS_SETTINGS = "wireless_settings", WIRELESS_IDLE = "wireless_idle", GUIDE = "guide", PACER_AGAIN = "pacesetter_again",
-            PACER_STATE = "pacesetter_state", TERMINAL_NOTE = "terminal_note", MONITOR_STATE = "monitor_state", CABLE_HELP = "cable_help", MONITOR_NAME = "monitor_name", MONITOR_RESOLUTION = "monitor_resolution";
+            PACER_STATE = "pacesetter_state", MONITOR_STATE = "monitor_state", CABLE_HELP = "cable_help", MONITOR_NAME = "monitor_name", MONITOR_RESOLUTION = "monitor_resolution";
 
     static List<Group> groups(Values v) {
         List<Group> out = new ArrayList<>();
@@ -161,7 +161,6 @@ public final class SettingsPage {
             case TERMINAL:
                 // 결정 114: 글자 크기·색 테마·글꼴만. 고르는 것은 들어 있는 것 가운데서
                 // 명령의 답은 묶음 없이 읽혀 "터미널 글꼴" 이라 하고, 여기서는 묶음이 말하므로 뗀다
-                out.add(new Row(TERMINAL_NOTE, Kind.NOTE, Texts.get(R.string.settings_terminal_note), null, null, false));
                 out.add(steps(PocketopSettings.PHONE_TEXT_SIZE, Texts.get(R.string.settings_text_size), v));
                 out.add(new Row(PocketopSettings.TERM_THEME, Kind.PICK, Texts.get(R.string.settings_term_theme), theme(v).label(), null, false));
                 out.add(pick(PocketopSettings.TERM_FONT, Texts.get(R.string.settings_term_font), null, v));

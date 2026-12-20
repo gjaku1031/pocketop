@@ -52,8 +52,6 @@ public final class InputCapture {
         void flushText();
         /** Pocketop 커서 보임을 규칙({@link #pocketopCursor})대로 다시 정한다 (마우스 잡기를 바꿈) */
         void updateCursor();
-        /** 폰 화면의 글 칸(설정 검색)이 포커스를 놓게 한다: 잡기 단축키로 모니터에 돌아간다 ({@link #route}) */
-        void leaveField();
         /** 마우스가 갈 곳이 곧 바뀐다 (모니터 모달): 누르고 있던 버튼을 지금 갈 곳에서 뗀다 ({@code MouseController.retarget}) */
         void liftMouse();
     }
@@ -123,8 +121,6 @@ public final class InputCapture {
     private boolean mouse = true, keyboard = true;
     /** 폰 터미널이 열려 있음: 키는 모두 그쪽, 마우스는 폰의 것이라 포인터를 잡지 않고 닫을 때 되돌린다 */
     private boolean phoneTerminal;
-    /** 폰 화면의 글 칸(설정 검색)에 포커스가 있다 ({@link #phoneField}) */
-    private boolean phoneField;
     /** 모니터 앱을 바꾼 단축키의 글자 키(Q)가 아직 눌려 있으면 그 키 번호, 아니면 KEYCODE_UNKNOWN */
     private int switchKey = KeyEvent.KEYCODE_UNKNOWN;
     /** 모니터 모달이 떠 있다: 모니터 앱으로 가던 키와 마우스가 모달로 간다 */
@@ -263,7 +259,7 @@ public final class InputCapture {
      */
     public void resumed() {
         if (keyboard) keys.set(true);
-        if (!phoneOwns()) host.refocus(mouse);
+        if (!phoneTerminal) host.refocus(mouse);
     }
 
     /**
@@ -282,16 +278,13 @@ public final class InputCapture {
     }
 
     /** 폰 화면을 만진 뒤: 포커스가 다른 뷰로 가면 잡은 마우스 이벤트가 그 뷰로 가서 사라진다 → root 로 되돌린다 */
-    public void touched() { if (!phoneOwns()) host.refocus(mouse); }
+    public void touched() { if (!phoneTerminal) host.refocus(mouse); }
 
     /** 모니터 화면을 새로 띄웠다: 마우스를 잡고 있으면 포인터를 다시 잡는다 */
     public void monitorShown() { if (mouse) capturePointer(); }
 
     /** 포인터를 잡는다. 폰 터미널이 열려 있으면 두었다가 닫을 때 잡는다 */
-    private void capturePointer() { if (!phoneOwns()) host.capturePointer(); }
-
-    /** 키와 포커스가 폰 화면의 것이다: 폰 터미널이 열려 있거나 글 칸에 치는 중 */
-    private boolean phoneOwns() { return phoneTerminal || phoneField; }
+    private void capturePointer() { if (!phoneTerminal) host.capturePointer(); }
 
     /**
      * 모니터 화면이 떠 있는지가 바뀌었다 (띄우려 한 뒤와 닫은 뒤): 셸 길은 모니터 화면이 있을 때만 쥔다.
@@ -321,33 +314,6 @@ public final class InputCapture {
         }
         apps.releaseInput();
         tellShell();
-    }
-
-    /**
-     * 폰 화면의 글 칸(설정 검색)이 포커스를 얻거나 잃었다: 얻은 동안 키는 그 칸으로 가고({@link KeyRoute}), 포인터를 잡지 않으며
-     * (잡으면 포커스가 root 로 가 칸이 글을 못 받는다) 셸 길도 키보드를 쥐지 않는다. 폰 터미널과 같은 규칙이다.
-     * 잃으면 마우스를 잡고 있었을 때만 다시 잡는다
-     *
-     * @param focused 칸이 포커스를 얻었으면 true
-     */
-    public void phoneField(boolean focused) {
-        if (focused == phoneField) return;
-        if (focused) shell.lift(Shell.KEYBOARD | Shell.MOUSE);
-        boolean before = phoneOwns();
-        phoneField = focused;
-        if (mouse && before != phoneOwns()) {
-            if (focused) host.releasePointer();
-            else host.capturePointer();
-        }
-        apps.releaseInput();
-        tellShell();
-    }
-
-    /** 잡기 단축키로 글 칸에서 나온다: 키 갈래와 포인터를 먼저 모니터로 돌리고 화면이 칸의 포커스를 거두게 한다 */
-    private void leaveField() {
-        Log.i(TAG, "잡기 단축키: 폰 화면 글 칸에서 나와 모니터로");
-        phoneField(false);
-        host.leaveField();
     }
 
     /**
@@ -409,7 +375,7 @@ public final class InputCapture {
     private void tellShell() {
         if (syncing) return;
         int kinds = 0;
-        if (monitorUp && !phoneOwns()) {
+        if (monitorUp && !phoneTerminal) {
             kinds = keyboard ? Shell.KEYBOARD : Shell.WATCH_KEYBOARD;
             if (mouse) kinds |= Shell.MOUSE;
         }
@@ -439,20 +405,10 @@ public final class InputCapture {
         in.mouseCapture = mouse;
         in.keyboardCapture = keyboard;
         in.phoneTerminal = phoneTerminal;
-        in.phoneField = phoneField;
         apps.fillRoute(in);
         KeyRoute.Route r = KeyRoute.route(in);
         if (r.kind == KeyRoute.Kind.MONITOR_MODAL && first) modalKeys.add(k);
         if (first) logRoutes(routeTally.count(r.kind, clock.getAsLong()));
-        // 글 칸에 치다가 잡기 단축키를 눌렀다: 칸에서 나와 모니터로 돌아간다. 뒤집지 않고 잡은 쪽으로만 간다
-        // (칸에 있는 동안 키보드는 이미 잡혀 있을 수 있다: 뒤집으면 놓게 된다)
-        if (phoneField && in.firstDown() && (r.kind == KeyRoute.Kind.TOGGLE_KEYBOARD || r.kind == KeyRoute.Kind.TOGGLE_MOUSE || r.kind == KeyRoute.Kind.STREAM_GRAB)) {
-            leaveField();
-            boolean wantKeyboard = r.kind != KeyRoute.Kind.TOGGLE_MOUSE, wantMouse = r.kind != KeyRoute.Kind.TOGGLE_KEYBOARD;
-            if (wantKeyboard && !keyboard) toggleKeyboard(Cause.SHORTCUT);
-            if (wantMouse && !mouse) toggleMouse(Cause.SHORTCUT);
-            return r;
-        }
         switch (r.kind) {
             // K 는 상주가 키보드를 보고 있으면 먹기만 한다: 상주가 같은 K 를 보고 상태로 알린다 ({@link #shellState}). 둘 다 뒤집으면 제자리다.
             // 화면 키보드의 K 는 상주가 보지 못한다

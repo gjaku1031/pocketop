@@ -238,7 +238,6 @@ public class PhoneScreen implements TileGrid.Listener {
             @Override public void step(SettingsPage.Row r, int dir) {
                 command(SettingsPage.SET, () -> SettingsPage.step(r.id(), dir, AndroidPhoneScreenSources.settingsPage(act)));
             }
-            @Override public void typing(boolean on) { act.capture.phoneField(on); }
         };
         settingsView = new SettingsView(act, iconFace, pressed);
         pages.addView(settingsView.view, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
@@ -384,7 +383,7 @@ public class PhoneScreen implements TileGrid.Listener {
         moonPage.view.setVisibility(p == Page.MOONLIGHT ? View.VISIBLE : View.GONE);
         if (p == Page.MOONLIGHT) moonPage.shown();
         settingsView.view.setVisibility(p == Page.SETTINGS ? View.VISIBLE : View.GONE);
-        if (p != Page.SETTINGS) { settingsView.closeInfo(); settingsView.clearSearch(); }
+        if (p != Page.SETTINGS) settingsView.closeInfo();
         if (p != Page.SETTINGS) hidePick();   // 즐겨찾기의 창도 다른 페이지로 가면 닫힌다
         if (!CableHelp.on(p)) cablePopup.setVisibility(View.GONE);
         licensePage.list.setVisibility(p == Page.LICENSES ? View.VISIBLE : View.GONE);
@@ -417,14 +416,10 @@ public class PhoneScreen implements TileGrid.Listener {
         if (cablePopup.getVisibility() == View.VISIBLE) { closeCableHelp(); return true; }
         if (pickPopup.getVisibility() == View.VISIBLE) { closePick(); return true; }
         if (settingsView.closeInfo()) return true;   // ⓘ 말풍선
-        if (settingsView.view.isShown() && settingsView.clearSearch()) return true;   // 설정 검색을 먼저 비운다
         if (tiles.back() == null) return false;
         back();
         return true;
     }
-
-    /** 잡기 단축키로 모니터에 돌아간다: 설정 검색 칸의 포커스를 거둔다 (친 글은 남는다) */
-    public void leaveField() { settingsView.releaseFocus(); }
 
     /** 모니터 상태 창을 사람이 닫음 (바깥 누름·뒤로 키) */
     private void closePopup() {
