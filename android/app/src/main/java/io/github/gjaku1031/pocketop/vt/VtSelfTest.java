@@ -11,6 +11,7 @@ import java.nio.charset.StandardCharsets;
 /** G1 검증: 바이트 넣기 → 스냅샷 읽기 → 키/붙여넣기 인코딩 */
 @NotShown("디버그 인텐트의 답과 로그")
 public final class VtSelfTest {
+    /** 엔진을 한 번 돌려 보고 결과를 로그 {@code PocketopVtTest} 에 남긴다 ({@code VtTestActivity} 가 부른다). 실패도 로그로만 남긴다. */
     public static void run() {
         String T = "PocketopVtTest";
         try (GhosttyVt vt = new GhosttyVt(40, 6, 1000)) {
