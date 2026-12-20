@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import io.github.gjaku1031.pocketop.input.GuestKeys;
 import io.github.gjaku1031.pocketop.input.HangulInput;
+import io.github.gjaku1031.pocketop.input.KeyRoute;
 import io.github.gjaku1031.pocketop.input.TypingScript;
 import io.github.gjaku1031.pocketop.monitorapp.DesktopApp;
 import io.github.gjaku1031.pocketop.monitorapp.MonitorApps;

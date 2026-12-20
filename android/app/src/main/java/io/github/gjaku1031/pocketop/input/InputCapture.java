@@ -1,8 +1,9 @@
-package io.github.gjaku1031.pocketop;
+package io.github.gjaku1031.pocketop.input;
 
 import android.util.Log;
 import android.view.KeyEvent;
 
+import io.github.gjaku1031.pocketop.PocketopActivity;
 import io.github.gjaku1031.pocketop.shellinput.InputClient;
 import io.github.gjaku1031.pocketop.shellinput.InputWire;
 import io.github.gjaku1031.pocketop.text.NotShown;
@@ -21,19 +22,19 @@ import io.github.gjaku1031.pocketop.text.NotShown;
  * ({@link #shellState}), 아니면 지금처럼 여기서 뒤집는다. 그 길이 없거나 꺼져 있으면 port 는 빈 것이고 아래 규칙은 지금과 같다.
  * Activity 하나에 하나 (새 Activity 는 둘 다 잡은 채 시작한다). 메인 스레드 전용.
  */
-final class InputCapture {
+public final class InputCapture {
     private static final String TAG = PocketopActivity.TAG;
 
     /** 잡기를 바꾼 것 (#391, F-40: 잡기가 왜 꺼졌는지 몰라 원인 찾기가 늦었다 → 바꿀 때마다 무엇이 바꿨는지 로그 한 줄) */
     @NotShown("로그")
-    enum Cause {
+    public enum Cause {
         TILE("타일"), SHORTCUT("단축키"), DEBUG("디버그 인텐트"), AUTO("자동"), COMMAND("명령");
         final String label;
         Cause(String label) { this.label = label; }
     }
 
     /** 안드로이드 쪽 (Activity): 포인터 캡처와 그 밖의 화면 일 */
-    interface Host {
+    public interface Host {
         /** 폰 화면의 root 에 포커스를 주고 포인터를 잡는다 (unbuffered 받기도 다시 청한다) */
         void capturePointer();
         /** 폰 화면을 만진 뒤: root 로 포커스를 되돌리고, pointer 면 풀린 포인터 캡처만 다시 잡는다 */
@@ -51,7 +52,7 @@ final class InputCapture {
     }
 
     /** 모니터 앱 쪽 ({@link MonitorApps}) */
-    interface Apps {
+    public interface Apps {
         /** 진짜 뗌이 오지 않을 때 데스크탑과 스트림 PC 에 눌러 둔 것을 뗀다 ({@link MonitorApps#releaseInput}) */
         void releaseInput();
         /** 키 갈래 판단에 지금 모니터 앱을 적는다 ({@link MonitorApps#fillRoute}) */
@@ -68,7 +69,7 @@ final class InputCapture {
      * 입력을 셸에서 읽는 길 ({@code shellinput.ShellInput}, ADR-0037). 종류는 {@link InputWire#KEYBOARD}·{@link InputWire#MOUSE} 비트다.
      * 그 길이 꺼져 있거나 상주에 붙지 못했으면 말해도 아무 일도 없다
      */
-    interface Shell {
+    public interface Shell {
         /**
          * 그 종류의 장치를 쥐어 달라 (0 = 모두 놓아라). 키보드를 놓은 동안은 {@link InputWire#WATCH_KEYBOARD} 다: 상주가 그 단축키를
          * 지켜보게. 같은 말은 받는 쪽이 거른다
@@ -108,7 +109,7 @@ final class InputCapture {
     /** 키 갈래를 종류만 센다 (#391): 10초마다·잡기를 바꾸기 직전에 한 줄 */
     private final RouteTally routeTally = new RouteTally();
 
-    InputCapture(Host host, Apps apps, KeyGrab.Logged keys, java.util.function.LongSupplier clock) {
+    public InputCapture(Host host, Apps apps, KeyGrab.Logged keys, java.util.function.LongSupplier clock) {
         this.host = host;
         this.apps = apps;
         this.keys = keys;
@@ -119,15 +120,15 @@ final class InputCapture {
     private final java.util.List<Runnable> observers = new java.util.concurrent.CopyOnWriteArrayList<>();
 
     /** 마우스·키보드 잡기가 바뀌면 r 을 부른다 */
-    void addObserver(Runnable r) { observers.add(r); }
+    public void addObserver(Runnable r) { observers.add(r); }
 
-    void removeObserver(Runnable r) { observers.remove(r); }
+    public void removeObserver(Runnable r) { observers.remove(r); }
 
     private void changed() { for (Runnable r : observers) r.run(); }
 
     // ================= 읽기 =================
-    boolean mouse() { return mouse; }
-    boolean keyboard() { return keyboard; }
+    public boolean mouse() { return mouse; }
+    public boolean keyboard() { return keyboard; }
 
     /**
      * Pocketop 커서를 보일 수 있다: 마우스 잡기 && 문라이트 PC 커서가 아님 (#281·#400). 보임은 이 규칙으로만 정한다.
@@ -135,11 +136,11 @@ final class InputCapture {
      */
     boolean pocketopCursor() { return mouse && (monitorModal || !apps.pcCursor()); }
 
-    boolean monitorModal() { return monitorModal; }
+    public boolean monitorModal() { return monitorModal; }
 
     /** 디버그 답·로그용 */
     @NotShown("디버그 인텐트의 답")
-    String describe() { return "키보드 잡기 " + (keyboard ? "on" : "off") + " · 마우스 잡기 " + (mouse ? "on" : "off"); }
+    public String describe() { return "키보드 잡기 " + (keyboard ? "on" : "off") + " · 마우스 잡기 " + (mouse ? "on" : "off"); }
 
     // ================= 잡아라 · 놓아라 =================
     /** 키보드·마우스를 잡은 상태로 (꺼져 있던 것만 켠다) */
@@ -148,7 +149,7 @@ final class InputCapture {
         if (!mouse) toggleMouse(why);
     }
 
-    void toggleMouse(Cause why) {
+    public void toggleMouse(Cause why) {
         logRoutes(routeTally.flush(clock.getAsLong()));   // 바꾸기 전 키가 어디로 갔는지가 바꾼 줄 바로 앞에
         // 끄기 전에: 셸 길로 누르고 있던 버튼의 뗌이 아직 켜진 잡기를 지나 모니터 앱에 닿는다 (끈 뒤에는 받지 않는다)
         if (mouse) shell.lift(InputWire.MOUSE);
@@ -165,7 +166,7 @@ final class InputCapture {
         changed();
     }
 
-    void toggleKeyboard(Cause why) {
+    public void toggleKeyboard(Cause why) {
         logRoutes(routeTally.flush(clock.getAsLong()));
         // 끄기 전에: 셸 길로 눌러 둔 키의 뗌이 아직 켜진 잡기를 지나 모니터 앱에 닿는다 (끈 뒤의 뗌은 안드로이드 몫이라 닿지 않는다).
         // 한글 조합기가 그 뗌을 보고, 그 길의 눌린 표와 반복도 같이 비워진다
@@ -195,7 +196,7 @@ final class InputCapture {
      * 상주가 독점을 미룬 키보드(쥐라고 할 때 눌린 키가 있었다)의 키는 안드로이드가 준 것이라 이 틈에 눌린 채 남을 수 있다:
      * 드물고, 그 키를 다시 누르면 풀린다
      */
-    void paused() {
+    public void paused() {
         keys.set(false);
         if (!relayHolds) apps.releaseInput();
     }
@@ -205,13 +206,13 @@ final class InputCapture {
      * 키 잡기 (`am start`·알림으로 쉬었다 오면 ⌘ 조합이 시스템으로 갔다, F-19)와 풀린 포인터 캡처 (폰 화면을 껐다 켠 뒤, #85).
      * 폰 터미널이 열려 있으면 포인터는 두지 않는다: 포커스는 폰 터미널 것이고, 마우스 잡기는 닫을 때 되돌린다 (#101)
      */
-    void resumed() {
+    public void resumed() {
         if (keyboard) keys.set(true);
         if (!phoneTerminal) host.refocus(mouse);
     }
 
     /** 창 포커스가 바뀌었다 */
-    void focus(boolean has) {
+    public void focus(boolean has) {
         if (has) {
             if (mouse) capturePointer();
             if (keyboard) keys.set(true);
@@ -222,16 +223,16 @@ final class InputCapture {
     }
 
     /** 폰 화면을 만진 뒤: 포커스가 다른 뷰로 가면 잡은 마우스 이벤트가 그 뷰로 가서 사라진다 → root 로 되돌린다 */
-    void touched() { if (!phoneTerminal) host.refocus(mouse); }
+    public void touched() { if (!phoneTerminal) host.refocus(mouse); }
 
     /** 모니터 화면을 새로 띄웠다: 마우스를 잡고 있으면 포인터를 다시 잡는다 */
-    void monitorShown() { if (mouse) capturePointer(); }
+    public void monitorShown() { if (mouse) capturePointer(); }
 
     /** 포인터를 잡는다. 폰 터미널이 열려 있으면 두었다가 닫을 때 잡는다 */
     private void capturePointer() { if (!phoneTerminal) host.capturePointer(); }
 
     /** 모니터 화면이 떠 있는지가 바뀌었다 (띄우려 한 뒤와 닫은 뒤): 셸 길은 모니터 화면이 있을 때만 쥔다 */
-    void monitor(boolean shown) {
+    public void monitor(boolean shown) {
         if (shown == monitorUp) return;
         monitorUp = shown;
         tellShell();
@@ -242,7 +243,7 @@ final class InputCapture {
      * 포인터 캡처는 창의 것이라 화면을 바꿔도 남으므로 열 때 푼다. 닫으면 마우스를 잡고 있었을 때만 다시 잡는다.
      * 마우스 잡기(사용자가 고른 것)·키보드 잡기·키 잡기는 그대로다
      */
-    void phoneTerminal(boolean open) {
+    public void phoneTerminal(boolean open) {
         // 열기 전에: 셸 길로 눌러 둔 것의 뗌이 폰 터미널이 아니라 모니터 앱에 닿게
         if (open) shell.lift(InputWire.KEYBOARD | InputWire.MOUSE);
         phoneTerminal = open;
@@ -259,7 +260,7 @@ final class InputCapture {
      * 뜰 때 앱에 눌러 둔 키와 버튼을 뗀다: 그 뗌은 모달이 받아 앱에 가지 않고, 게스트는 뗌이 올 때까지 그 키를 되풀이한다.
      * 마우스 버튼은 뜰 때도 닫힐 때도, 갈 곳이 바뀌기 전에 뗀다
      */
-    void monitorModal(boolean up) {
+    public void monitorModal(boolean up) {
         if (up == monitorModal) return;
         host.liftMouse();
         if (up) apps.releaseInput();
@@ -271,14 +272,14 @@ final class InputCapture {
 
     // ================= 입력을 셸에서 읽는 길 =================
     /** 셸 길을 잇는다 (Activity 가 만들어질 때 한 번) */
-    void shell(Shell s) { shell = s; }
+    public void shell(Shell s) { shell = s; }
 
     /**
      * 상주가 알린 것이 바뀌었다 ({@code shellinput.InputClient} 의 seesKeyboard·holdsKeyboard). 사용자가 Ctrl+Alt+Shift+K 로 놓거나
      * 쥔 것(chord)은 지금 길의 K 와 같은 결과로 잡기에 옮긴다: 데스크탑은 키보드만, 문라이트는 키보드와 마우스를 함께. 뒤집는 것이
      * 아니라 그 값으로 놓는 것이라 두 번 와도 같다. 그 밖의 바뀜(연결이 끊김, 화면이 잠겨 놓음)에는 잡기가 그대로다
      */
-    void shellState(boolean seesKeyboard, boolean holdsKeyboard, InputClient.Chord chord) {
+    public void shellState(boolean seesKeyboard, boolean holdsKeyboard, InputClient.Chord chord) {
         relaySees = seesKeyboard;
         relayHolds = holdsKeyboard;
         if (chord == InputClient.Chord.NONE) return;
@@ -315,7 +316,7 @@ final class InputCapture {
      * 키 하나: KeyEvent 에서 옮겨 담은 요약값(in, 잡기·앱 칸은 여기서 채운다) → 어디로 보낼지.
      * 잡기 토글·문라이트 K·Q 는 여기서 하고 돌려준다 (부르는 쪽은 먹기만). 나머지 갈래는 부르는 쪽이 보낸다
      */
-    KeyRoute.Route route(KeyRoute.Input in) {
+    public KeyRoute.Route route(KeyRoute.Input in) {
         int k = in.key;
         boolean first = in.down() && in.repeat == 0;
         // 모니터 앱을 바꾼 Q: 새로 누르면(뗌을 놓쳤다) 잊고, 아니면 뗄 때까지 KeyRoute 가 먹는다

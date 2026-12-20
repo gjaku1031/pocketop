@@ -1,10 +1,8 @@
-package io.github.gjaku1031.pocketop;
+package io.github.gjaku1031.pocketop.input;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-
-import io.github.gjaku1031.pocketop.input.HangulInput;
 
 import java.util.ArrayList;
 import java.util.HashMap;

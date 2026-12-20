@@ -1,4 +1,4 @@
-package io.github.gjaku1031.pocketop;
+package io.github.gjaku1031.pocketop.input;
 
 import android.util.Log;
 
@@ -7,7 +7,7 @@ import android.util.Log;
  * 켜지 않으면 ⌘ 조합이 시스템 단축키가 된다 (⌘K = 삼성 캘린더, F-19). 데스크탑에서는 ⌘ 조합이 모두 KDE 로 가야 한다 (ADR-0031 결정 7).
  * adapter 는 삼성 숨은 API 하나 ({@link AndroidKeyGrab}, {@code PocketopActivity} 가 {@link Logged} 로 감싸 넘김). 안드로이드 공식 키 잡기는 쓰지 않는다 (F-50).
  */
-interface KeyGrab {
+public interface KeyGrab {
     /** 로그에 남길 이름 */
     String name();
 
@@ -23,7 +23,7 @@ interface KeyGrab {
         static final String TAG = "PocketopKeyGrab";
         private final KeyGrab grab;
 
-        Logged(KeyGrab grab) { this.grab = grab; }
+        public Logged(KeyGrab grab) { this.grab = grab; }
 
         @Override public String name() { return grab.name(); }
 

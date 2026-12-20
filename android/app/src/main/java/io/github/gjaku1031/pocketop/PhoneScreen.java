@@ -14,6 +14,7 @@ import android.widget.TextView;
 
 import io.github.gjaku1031.pocketop.PhoneScreenTiles.Page;
 import io.github.gjaku1031.pocketop.favourite.Favourite;
+import io.github.gjaku1031.pocketop.input.InputCapture;
 import io.github.gjaku1031.pocketop.moonlight.StreamMenu;
 import io.github.gjaku1031.pocketop.settings.PocketopSettings;
 import io.github.gjaku1031.pocketop.settings.HomeSlots;
