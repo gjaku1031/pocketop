@@ -29,7 +29,7 @@ import java.util.List;
 
 /**
  * 스트림이 보는 안드로이드의 망: 붙은 와이파이·유선 망, 바로 닿는 주소 묶음, 두드려 보기, VPN 을 지나는지
- * ({@link AndroidStreamEngine} 에서 떼어 냄, #187). 고르는 판단은 {@link StreamLans} 에 있다
+ * ({@link AndroidStreamEngine} 에서 떼어 냄). 고르는 판단은 {@link StreamLans} 에 있다
  */
 @NotShown("로그에만 나가는 글")
 final class AndroidLans implements StreamLans.Port<Network> {
@@ -50,7 +50,7 @@ final class AndroidLans implements StreamLans.Port<Network> {
 
     /**
      * 가까운 주소를 두드려 보는 시간 (ms). 같은 집의 PC 는 수 ms 에 답하고, 와이파이가 쉬는 0.2초(F-36)와 겹쳐도 이 안에 든다.
-     * 밖에서는 이만큼 기다리고 다음 길로 간다: 묶은 길(#64)이 더하는 기다림도 사설 주소마다 많아야 이만큼이고, VPN 이 막으면 바로 돌아온다
+     * 밖에서는 이만큼 기다리고 다음 길로 간다: 묶은 길이 더하는 기다림도 사설 주소마다 많아야 이만큼이고, VPN 이 막으면 바로 돌아온다
      */
     private static final int KNOCK_TIMEOUT_MS = 400;
 

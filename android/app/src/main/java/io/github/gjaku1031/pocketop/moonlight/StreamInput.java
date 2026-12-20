@@ -13,17 +13,17 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * 스트림 PC 로 가는 키·마우스 (#85). {@link MoonlightStream} 이 하나 갖고, 영상이 오는 동안에만 보낸다.
+ * 스트림 PC 로 가는 키·마우스. {@link MoonlightStream} 이 하나 갖고, 영상이 오는 동안에만 보낸다.
  * 메인 스레드 전용. 안드로이드와 상류 코드는 {@link MoonlightStream.Engine} 뒤에 있다
  * (안드로이드에서 쓰는 것은 KeyEvent 의 키 번호 상수뿐이다).
  * <p>
- * 마우스는 상대 모드 하나다 (#400, 맥 moonlight-qt 의 기본과 같다): 마우스가 움직인 양만 감도 없이(×1.0) 보낸다. 보이는 커서는
+ * 마우스는 상대 모드 하나다 (맥 moonlight-qt 의 기본과 같다): 마우스가 움직인 양만 감도 없이(×1.0) 보낸다. 보이는 커서는
  * 어디서나 영상 속 PC 커서 하나이고 Pocketop 은 문라이트 위에 커서를 그리지 않는다 — 바탕화면과 게임의 커서 지연이 같다.
- * 절대 모드·Pocketop 커서와 PC 커서 사이의 선택(#281 의 (가)·(나))·PC 도우미(#354)는 #400 에서 걷어냈다.
+ * 절대 모드·Pocketop 커서와 PC 커서 사이의 선택과 PC 도우미는 앞 판에서 걷어냈다.
  * <p>
  * 그래서 Apollo 의 PC 커서(영상에 커서를 합칠지, {@code display_cursor})는 늘 켜져 있어야 한다. Apollo 는 뜰 때 켜고 Pocketop 은 더는 끄지
  * 않는다. 다만 켜고 끄는 길이 단축키 Ctrl+Alt+Shift+N 의 뒤집기뿐이고 지금 값을 어디에도 알려 주지 않아 (Apollo {@code src/input.cpp} 의
- * apply_shortcut, #142) 꺼진 채일 수 있다: #400 전의 Pocketop 이 절대 모드에서 끈 채 남긴 것, 키보드로 N 을 친 것, 다른 기기.
+ * apply_shortcut) 꺼진 채일 수 있다: PC 도우미를 걷어내기 전의 Pocketop 이 절대 모드에서 끈 채 남긴 것, 키보드로 N 을 친 것, 다른 기기.
  * 꺼져 있으면 커서가 하나도 안 보인다 — 게임이 그린 커서만 창 가장자리에 남아 갇힌 것처럼 보였다 (12-06 메이플, F-35).
  * 그래서 영상을 보고 확인한다 ({@link #checkPcCursor}): PC 커서를 몇 px 옮겼다 되돌리며 그 둘레를 읽어, 커서가 따라 움직이면 켜진 것이다.
  * 붙은 뒤 사용자가 마우스를 움직이기 전에 저절로 한 번 (이 Pocketop 프로세스에서 그 PC 의 PC 커서를 본 적이 없을 때만).
@@ -51,7 +51,7 @@ public final class StreamInput {
      * 보낸 키가 무엇인지는 어디에도 남기지 않는다 (친 글이 로그에 남으면 안 된다). 못 바꾼 키의 번호만 엔진이 로그에 남긴다
      */
     private int keysSent, keysDropped;
-    /** 반복이 아닌 누름이 이미 눌린 키로 온 수 = 뗌을 놓친 수 (#391). 어떤 키인지는 남기지 않는다 */
+    /** 반복이 아닌 누름이 이미 눌린 키로 온 수 = 뗌을 놓친 수. 어떤 키인지는 남기지 않는다 */
     private int missedUps;
     /** PC 에 눌러 둔 마우스 버튼 */
     private final Set<Integer> buttons = new LinkedHashSet<>();
@@ -114,10 +114,17 @@ public final class StreamInput {
      * 누르고 있는 동안의 반복은 보내지 않는다 (반복은 PC 가 스스로 한다). 뗌은 PC 에 눌러 둔 키만 보낸다:
      * Pocketop 이 먼저 떼어 준 키({@link #releaseAll})나 Pocketop 단축키로 삼킨 키의 뗌이 PC 로 가지 않게.
      * <p>
-     * 반복이 아닌 누름(repeat 0)이 이미 눌린 키로 오면 그 사이 뗌을 놓친 것이다 (#391, F-40: BT 키보드를 바꾸거나 다시 붙는 사이).
+     * 반복이 아닌 누름(repeat 0)이 이미 눌린 키로 오면 그 사이 뗌을 놓친 것이다 (F-40: BT 키보드를 바꾸거나 다시 붙는 사이).
      * 예전에는 이 누름을 버렸다 — 이어 오는 뗌은 보내니 끼지는 않지만 다시 친 글자 하나가 빠진다. 글자 키는 PC 에서 떼고 다시 누른다.
      * 수식키는 PC 로 보내지 않고 기록(뗄 때 쓸 장치)만 바꾼다: 떼고 다시 누르면 Win 은 시작 메뉴, Alt 는 메뉴 막대가 열린다.
      * 만든 뗌의 수식키 비트는 보통 뗌처럼 지금 값이다
+     *
+     * @param keyCode   안드로이드 키코드
+     * @param scanCode  KeyEvent 의 scanCode
+     * @param deviceId  보낸 입력 장치 ({@link #inputDeviceRemoved} 가 그 장치의 키만 뗀다)
+     * @param down      누름이면 참
+     * @param repeat    KeyEvent 의 repeatCount (첫 누름은 0)
+     * @param modifiers 그 순간 눌린 수식키 ({@code MOD_*} 의 합)
      */
     public void key(int keyCode, int scanCode, int deviceId, boolean down, int repeat, int modifiers) {
         if (pc == null) return;
@@ -142,7 +149,7 @@ public final class StreamInput {
     }
 
     /**
-     * 한/영 (Pocketop 의 Ctrl+Space): PC 에 한/영 키(VK_HANGUL)를 한 번 친다. 조합은 Windows IME 가 한다 (#85 정한 것 3).
+     * 한/영 (Pocketop 의 Ctrl+Space): PC 에 한/영 키(VK_HANGUL)를 한 번 친다. 조합은 Windows IME 가 한다.
      * 눌린 Ctrl 은 PC 에서 잠깐 뗐다가 다시 누른다: 눌린 채면 PC 는 Ctrl+한/영 으로 본다. Space 누름은 보내지 않는다 (KeyRoute 가 삼킨다).
      */
     public void hangulKey() {
@@ -157,8 +164,11 @@ public final class StreamInput {
     private static final int NO_DEVICE = -1;
 
     /**
-     * 즐겨찾기 타일의 단축키 (#157): 리눅스 키 번호를 차례로 누르고 거꾸로 뗀다. 쥐고 있던 키는 한/영과 같이 잠깐 뗀다.
+     * 즐겨찾기 타일의 단축키: 리눅스 키 번호를 차례로 누르고 거꾸로 뗀다. 쥐고 있던 키는 한/영과 같이 잠깐 뗀다.
      * PC 에 붙어 있지 않거나 PC 로 보낼 수 없는 키면 false
+     *
+     * @param scans 리눅스 키 번호들 (누를 차례)
+     * @return 보냈으면 참
      */
     public boolean strike(List<Integer> scans) {
         if (pc == null) return false;
@@ -183,13 +193,25 @@ public final class StreamInput {
     /**
      * Pocketop 마우스가 모니터의 (x, y) 에 있다 (left·top·width·height 는 영상이 그려진 사각형, 모니터 좌표). PC 로는 보내지 않고
      * 자리만 둔다: 확인이 PC 커서를 여기로 옮겨 본다 ({@link #at})
+     *
+     * @param x      마우스 x (모니터 px)
+     * @param y      마우스 y (모니터 px)
+     * @param left   영상 사각형의 왼쪽 (모니터 px)
+     * @param top    영상 사각형의 위 (모니터 px)
+     * @param width  영상 사각형의 너비 (px)
+     * @param height 영상 사각형의 높이 (px)
      */
     public void pocketopSpot(float x, float y, int left, int top, int width, int height) {
         int[] p = absolute(x, y, left, top, width, height);
         if (p != null) at = new int[]{p[0], p[1], width, height};
     }
 
-    /** 마우스가 움직인 양. 가속·감도 없이 그대로 보내고, 소수 부분은 다음 이동에 더한다 */
+    /**
+     * 마우스가 움직인 양. 가속·감도 없이 그대로 보내고, 소수 부분은 다음 이동에 더한다
+     *
+     * @param dx 가로 이동 (오른쪽이 양수)
+     * @param dy 세로 이동 (아래가 양수)
+     */
     public void moveBy(float dx, float dy) {
         if (pc == null) return;
         still = false;   // 이제 PC 커서 자리를 모른다: 저절로 하는 확인은 이 연결에서 더 하지 않는다
@@ -203,7 +225,12 @@ public final class StreamInput {
         engine.sendMouseMove(ix, iy);
     }
 
-    /** 마우스 버튼 ({@code BUTTON_*}) */
+    /**
+     * 마우스 버튼 ({@code BUTTON_*})
+     *
+     * @param button 버튼 번호 ({@code BUTTON_*})
+     * @param down   누름이면 참
+     */
     public void button(int button, boolean down) {
         if (pc == null) return;
         mouseInput();   // 확인하느라 옮겨 둔 PC 커서를 먼저 되돌린다: 누름은 보이는 자리로 가야 한다
@@ -211,7 +238,12 @@ public final class StreamInput {
         engine.sendMouseButton(button, down);
     }
 
-    /** 휠. 안드로이드 AXIS_VSCROLL·AXIS_HSCROLL 값 (한 칸이 1, 위·오른쪽이 양수) */
+    /**
+     * 휠. 안드로이드 AXIS_VSCROLL·AXIS_HSCROLL 값 (한 칸이 1, 위·오른쪽이 양수)
+     *
+     * @param vertical   세로 칸 수 (위가 양수)
+     * @param horizontal 가로 칸 수 (오른쪽이 양수)
+     */
     public void wheel(float vertical, float horizontal) {
         if (pc == null) return;
         int v = Math.round(vertical * WHEEL_DELTA), h = Math.round(horizontal * WHEEL_DELTA);
@@ -235,9 +267,12 @@ public final class StreamInput {
     private void releaseKeys() { liftKeys(); }
 
     /**
-     * 입력 장치가 떨어졌다 (#391, F-40, PocketopActivity 의 InputDeviceListener): 그 장치로 PC 에 눌러 둔 키만 뗀다.
+     * 입력 장치가 떨어졌다 (F-40, PocketopActivity 의 InputDeviceListener): 그 장치로 PC 에 눌러 둔 키만 뗀다.
      * 떨어지는 사이 눌려 있던 키는 뗌이 오지 않을 수 있다. 다른 장치의 키는 그대로 둔다 — BT 마우스가 다시 붙는 사이
      * 키보드로 누르고 있던 Ctrl·W 가 PC 에서 떨어지지 않게. 붙음에는 아무것도 하지 않는다. 돌려주는 값은 뗀 키 수
+     *
+     * @param deviceId 떨어진 입력 장치
+     * @return 뗀 키 수
      */
     public int inputDeviceRemoved(int deviceId) {
         if (pc == null) return 0;
@@ -293,10 +328,18 @@ public final class StreamInput {
     }
 
     // ================= 보기 =================
-    /** Pocketop 이 모니터에 커서를 그릴지: 영상이 오는 동안은 아니다 (커서는 영상 속 PC 커서 하나, #400). 영상이 없는 상태 글 화면에서는 그린다 */
+    /**
+     * Pocketop 이 모니터에 커서를 그릴지: 영상이 오는 동안은 아니다 (커서는 영상 속 PC 커서 하나). 영상이 없는 상태 글 화면에서는 그린다
+     *
+     * @return 그리면 참
+     */
     public boolean pocketopCursor() { return pc == null; }
 
-    /** 로그·디버그 답에 쓰는 한 줄 */
+    /**
+     * 로그·디버그 답에 쓰는 한 줄
+     *
+     * @return 한 줄
+     */
     public String status() {
         return (pc == null ? "영상 없음" : "마우스 상대 모드 | PC 커서 " + (seen.contains(pc.uuid) ? "켜진 것을 봤음" : "아직 못 봄"))
                 + " | 눌린 키 " + keys.size() + " 버튼 " + buttons.size()
@@ -336,7 +379,7 @@ public final class StreamInput {
         pressAgain(held);
     }
 
-    // ================= PC 커서 확인 (#281·#400, F-35) =================
+    // ================= PC 커서 확인 (F-35) =================
     /**
      * 확인할 때 PC 커서를 옮기는 거리 (기준 크기 px). 영상 속 PC 커서가 이만큼 따라 움직이면 보이는 것이다.
      * 확인하는 동안 커서가 잠깐 이만큼 움찔한다: 작을수록 덜 보이지만 바뀌는 화소가 줄어든다 (화살표 12×19 에 8px 면 백 개 넘음)
@@ -348,7 +391,7 @@ public final class StreamInput {
     static final long SETTLE_MS = 250;
     /** 읽은 프레임이 옮긴 뒤의 것이려면 옮김을 보낸 뒤 이만큼 지나 디코더에 들어갔어야 한다 (PC 에 닿아 다시 찍혀 오는 시간) */
     static final long FRESH_NS = 60_000_000L;
-    /** 아직 옮기기 전 프레임이면(망이 잠깐 멈춤, #274) 이만큼씩 더 기다려 다시 읽는다. 몇 번까지 */
+    /** 아직 옮기기 전 프레임이면(망이 잠깐 멈춤) 이만큼씩 더 기다려 다시 읽는다. 몇 번까지 */
     static final long RETRY_MS = 100;
     static final int RETRIES = 8;
     /** 처음 옮겼다 되돌리는 사이 (PC 가 커서 움직임을 한 번은 찍게) */
@@ -391,7 +434,7 @@ public final class StreamInput {
      * 마우스를 움직이거나 누르면 그만둔다 (누름이 보이는 자리로 가도록 옮겨 둔 PC 커서를 먼저 되돌린다).
      * <p>
      * 못 가르는 것: 게임이 시스템 커서를 숨기고 제 커서(메이플의 장갑)를 그리는 자리에서는 그 커서가 따라 움직여 켜진 것으로 본다.
-     * PC 도우미(#354)가 있던 때는 PC 가 커서를 숨겼다는 소식으로 가렸지만 #400 에서 걷어냈다. 그런 자리면 다음 연결이나
+     * PC 도우미가 있던 때는 PC 가 커서를 숨겼다는 소식으로 가렸지만 앞 판에서 걷어냈다. 그런 자리면 다음 연결이나
      * 바탕화면 위에서 pccheck 로 다시 본다
      */
     void checkPcCursor(java.util.function.BiConsumer<Boolean, String> done) {

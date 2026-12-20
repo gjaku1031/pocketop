@@ -6,10 +6,10 @@ import java.net.InetAddress;
 import java.util.List;
 
 /**
- * 스트림 PC 까지의 길이 같은 망인지 먼 길인지와, 그에 맞는 패킷 크기 (#84).
+ * 스트림 PC 까지의 길이 같은 망인지 먼 길인지와, 그에 맞는 패킷 크기.
  * 상류 NvConnection 은 "활성 망이 VPN 이면 원격" 으로 본다. 폰에 VPN(예: Tailscale exit node)을 켜 두면 활성 망이 VPN 이 되어,
  * 집 와이파이의 PC 도 늘 원격(작은 패킷)으로 붙었다. 그래서 활성 망이 아니라 PC 주소를 보고 정한다.
- * 어느 VPN 인지는 가리지 않는다 (#229): 와이파이에서 바로 닿지 않으면 모두 원격이다. 안드로이드 없이 판단만 한다 (망 정보는 {@link AndroidStreamEngine} 이 모아 준다).
+ * 어느 VPN 인지는 가리지 않는다: 와이파이에서 바로 닿지 않으면 모두 원격이다. 안드로이드 없이 판단만 한다 (망 정보는 {@link AndroidStreamEngine} 이 모아 준다).
  */
 @NotShown("로그에만 나가는 글")
 final class StreamRoute {
