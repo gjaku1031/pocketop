@@ -1,0 +1,33 @@
+# 모든 PR 과 main push 에서 보는 가벼운 문서 검사 (몇 초): 기능·명령 목록(docs/FEATURES.md·docs/COMMANDS.md)과 옛 이름.
+# build.yml 과 따로 둔 까닭: 거기는 문서만 바꾼 PR 을 건너뛰는데(paths-ignore), 이 검사들은 문서를 본다. 경로 거르기를 두지 않아
+# 어떤 PR 에서도 돈다 (문서만 고친 PR 에서 이 job 이 "기다림" 으로 남지 않는다). runner 는 dco.yml 과 같은 식이다.
+name: docs
+
+permissions:
+  contents: read
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: docs-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  docs:
+    runs-on: ${{ github.event.repository.private && fromJSON('["self-hosted","linux","x64"]') || 'ubuntu-latest' }}
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+
+      # 기능 목록과 명령 목록 (ADR-0070 결정 2): FEATURES.md 의 기능마다 명령이나 정해진 '없음' 까닭이 있고, 등급이 COMMANDS.md 와 같은지.
+      # COMMANDS.md 는 명령 선언에서 만든다 (tools/dev/commands-doc.sh). 자체 시험 포함, 1초
+      - name: 기능·명령 목록 검사
+        run: python3 tools/ci/features-check.py --selftest && python3 tools/ci/features-check.py
+
+      # 옛 이름(#201): 이전 이름 deck 이 글·파일 이름에 새로 들어오면 실패. 문서도 보므로 여기 둔다. 상류 droiddeck 과 Steam Deck 등은 지나가고,
+      # 남겨야 하는 것(갈아타기 코드, 옛 백업 읽기)은 tools/ci/deck-allow.txt 에 까닭과 함께 (줄기만 한다). 자체 시험 포함, 몇 초
+      - name: 옛 이름 검사 (deck 을 새로 쓰지 않기)
+        run: python3 tools/ci/deck-check.py --selftest && python3 tools/ci/deck-check.py
