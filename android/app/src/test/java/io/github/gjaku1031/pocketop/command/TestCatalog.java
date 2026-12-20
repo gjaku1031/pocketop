@@ -73,7 +73,7 @@ final class TestCatalog {
             @Override public void show(String title, String text, String group) { shown.add(title + "|" + text + "|" + group); }
             @Override public void fold(int count, String title) { shown.add("묶음 " + count + "|" + title); }
         };
-        return new CommandCatalog.Ports(() -> "상태", settings, empty(LogCommands.Port.class), empty(FileCommands.Port.class),
+        return new CommandCatalog.Ports(() -> "status line", settings, empty(LogCommands.Port.class), empty(FileCommands.Port.class),
                 empty(UpdateCommands.Port.class), empty(GuestCommands.Port.class), empty(UbuntuFacts.class), null, () -> { }, null,
                 empty(MoonlightCommands.Port.class), empty(PacesetterCommands.Port.class),
                 new DeveloperCommands.Port() {

@@ -113,6 +113,30 @@ public final class Texts {
      */
     public static boolean terminal() { return Boolean.TRUE.equals(TERMINAL.get()); }
 
+    /**
+     * 다른 스레드(메인 스레드·일꾼)로 넘길 일에 지금 스레드의 글 언어를 싣는다. 터미널 글을 만드는 명령이 메인 스레드에서 상태를 읽어도
+     * 그 글이 영어로 나오게 ({@link #inTerminal} 은 스레드마다라 넘긴 쪽에는 따라가지 않는다).
+     *
+     * @param c 넘길 일
+     * @param <T> 답의 형
+     * @return 돌 때 지금 스레드의 언어로 도는 일
+     */
+    public static <T> java.util.concurrent.Callable<T> carry(java.util.concurrent.Callable<T> c) {
+        Boolean mode = TERMINAL.get();
+        return () -> with(mode, c::call);
+    }
+
+    /**
+     * {@link #carry(java.util.concurrent.Callable)} 의 답 없는 꼴.
+     *
+     * @param r 넘길 일
+     * @return 돌 때 지금 스레드의 언어로 도는 일
+     */
+    public static Runnable carry(Runnable r) {
+        Boolean mode = TERMINAL.get();
+        return () -> with(mode, () -> { r.run(); return null; });
+    }
+
     private static <T, E extends Exception> T with(Boolean mode, Work<T, E> w) throws E {
         Boolean before = TERMINAL.get();
         TERMINAL.set(mode);

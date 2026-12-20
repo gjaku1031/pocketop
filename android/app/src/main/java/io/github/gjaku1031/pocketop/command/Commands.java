@@ -133,7 +133,11 @@ public final class Commands {
                     // 허용 창은 폰 화면의 글: 터미널에서 불렀어도 앱의 언어로 (같은 명령의 그 언어 선언)
                     Command onPhone = Texts.onPhone(() -> sameIn(c));
                     String text = Texts.onPhone(() -> approvalText(call, onPhone));
-                    allowed = call.io().approveOnPhone(onPhone.title, text);
+                    // 기다리는 줄은 폰 머리줄(폰의 언어)과 pocketop status(터미널, 영어)가 같이 본다: 읽는 쪽이 고른다
+                    Object waiting = call.entrance() == Entrance.SCREEN ? null
+                            : CommandStatus.beginWait(() -> Texts.get(R.string.ask_wait_allow, Texts.terminal() ? c.title : onPhone.title));
+                    try { allowed = call.io().approveOnPhone(onPhone.title, text); }
+                    finally { if (waiting != null) CommandStatus.endWait(waiting); }
                 } finally {
                     if (limit != null) limit.done(allowed);
                 }
@@ -407,17 +411,12 @@ public final class Commands {
             @Override public String server() { return server; }
             @Override public boolean live() { return live.getAsBoolean(); }
             @Override public void progress(String text) { progress.accept(text); }
-            @Override public boolean approveOnPhone(String title, String message) throws InterruptedException, java.io.IOException {
-                Object waiting = CommandStatus.beginWait(Texts.get(R.string.ask_wait_allow, title));
-                try { return phone.approve(title, message); }
-                finally { CommandStatus.endWait(waiting); }
-            }
+            // 기다리는 줄(CommandStatus)은 두 언어로 글을 만들 수 있는 쪽이 단다: 허용은 Commands.run, 비밀값은 Call.secret
+            @Override public boolean approveOnPhone(String title, String message) throws InterruptedException, java.io.IOException { return phone.approve(title, message); }
             @Override public char[] secret(String title, String hint) throws InterruptedException, java.io.IOException {
                 // 서버(원격 통로)에서는 폰에 입력 창을 띄우지 않는다 (허용 목록에 비밀값을 묻는 명령은 없다: 남은 길을 막는 둘째 문)
                 if (from == Entrance.REMOTE) return null;
-                Object waiting = CommandStatus.beginWait(Texts.get(R.string.ask_wait_secret, title));
-                try { return phone.secret(title, hint); }
-                finally { CommandStatus.endWait(waiting); }
+                return phone.secret(title, hint);
             }
         };
     }

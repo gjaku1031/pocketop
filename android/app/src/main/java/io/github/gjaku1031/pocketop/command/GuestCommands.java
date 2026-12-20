@@ -1,7 +1,6 @@
 package io.github.gjaku1031.pocketop.command;
 
 import io.github.gjaku1031.pocketop.R;
-import io.github.gjaku1031.pocketop.failure.ShownFailure;
 import io.github.gjaku1031.pocketop.text.Texts;
 
 import java.io.IOException;
@@ -131,9 +130,9 @@ public final class GuestCommands {
                     return port.desktopRemovable() ? null : Texts.get(R.string.ubuntu_desktop_old);
                 })
                 .warn(call -> Texts.get(R.string.ubuntu_desktop_remove_warn) + closes(facts))
-                .body(call -> jobs.schedule(Texts.get(R.string.ubuntu_desktop_remove_title), job -> {
+                .body(call -> jobs.schedule(() -> Texts.get(R.string.ubuntu_desktop_remove_title), job -> {
                     port.closeDesktop();
-                    try { return finish(port, job, port.startDesktopRemove() ? null : Texts.get(R.string.ubuntu_busy, port.status())); }
+                    try { return finish(port, job, port.startDesktopRemove() ? null : () -> Texts.get(R.string.ubuntu_busy, port.status())); }
                     finally { port.reopenDesktop(); }
                 })));
         cs.add(Command.of("ubuntu_wine_finish", Texts.get(R.string.cmd_wine_finish_title)).grade(Grade.DEVELOPER).cli("wine finish")
@@ -158,9 +157,9 @@ public final class GuestCommands {
                         : Texts.get(call.bool("keep_home", true) ? R.string.ubuntu_replace_warn_keep : R.string.ubuntu_replace_warn_wipe, facts.lastBackup()) + closes(facts))
                 .body(call -> {
                     boolean keep = call.bool("keep_home", true);
-                    String title = keep ? Texts.get(R.string.ubuntu_reinstall) : Texts.get(R.string.ubuntu_reset);
-                    return jobs.schedule(title, job -> {
-                        return finish(port, job, port.startReplace(keep));
+                    return jobs.schedule(() -> keep ? Texts.get(R.string.ubuntu_reinstall) : Texts.get(R.string.ubuntu_reset), job -> {
+                        String why = port.startReplace(keep);
+                        return finish(port, job, why == null ? null : () -> why);
                     });
                 }));
         cs.add(Command.of("ubuntu_replace_stop", Texts.get(R.string.ubuntu_replace_stop_title)).fromServer().grade(Grade.DEVELOPER)
@@ -177,19 +176,23 @@ public final class GuestCommands {
 
     private static String closes(UbuntuFacts facts) { return facts.monitorOpen() ? "\n" + Texts.get(R.string.ubuntu_closes) : ""; }
 
-    /** 예약한 일에서: 시작하지 못했으면(refused) 그 까닭으로 실패하고, 시작했으면 끝날 때까지 진행을 적는다 */
-    private static String finish(Port port, Jobs.Job job, String refused) throws ShownFailure, InterruptedException {
-        if (refused != null) throw new ShownFailure(refused);
+    /**
+     * 예약한 일에서: 시작하지 못했으면(refused) 그 까닭으로 실패하고, 시작했으면 끝날 때까지 진행을 적는다.
+     * 진행·끝·실패 글은 읽는 쪽의 언어로 다시 꺼낼 수 있게 넘긴다 (폰 머리줄은 폰의 언어, pocketop status 는 영어: 결정 128).
+     */
+    private static String finish(Port port, Jobs.Job job, java.util.function.Supplier<String> refused) throws Jobs.Failed, InterruptedException {
+        if (refused != null) throw new Jobs.Failed(refused);
         String last = "";
         while (port.running()) {
             String s = port.step();
-            if (!s.equals(last)) { job.note(s); last = s; }
+            if (!s.equals(last)) { job.note(port::step); last = s; }
             Thread.sleep(1000);
         }
-        String err = port.error();
-        if (err != null) throw new ShownFailure(err);
-        return port.status();
+        if (port.error() != null) throw new Jobs.Failed(port::error);
+        job.done(port::status);
+        return null;
     }
+
 
     /** 시작한 일이 끝날 때까지 진행을 알리며 기다린다 */
     private static Reply wait(Port port, Call call, boolean started, String what) throws InterruptedException, IOException {

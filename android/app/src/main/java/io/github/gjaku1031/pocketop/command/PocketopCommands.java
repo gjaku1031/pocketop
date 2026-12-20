@@ -316,6 +316,16 @@ public final class PocketopCommands {
 
     private void onMainRun(Runnable r) { onMain(() -> { r.run(); return null; }); }
 
+    /**
+     * 답 글을 메인 스레드에서 만든다: 부른 쪽의 글 언어를 싣는다 (터미널에서 부르면 영어, 결정 128). 메인 스레드는 화면 글을 만드는
+     * 곳이라 {@link #onMain} 은 늘 폰의 언어로 돈다. 상태를 읽어 글로 엮기만 하는 일에 쓴다: 화면을 바꾸는 일을 여기서 하면 그 화면 글이 영어가 된다.
+     *
+     * @param c 읽어서 글로 엮는 일
+     * @param <T> 답의 형
+     * @return 그 일의 답
+     */
+    private <T> T onMainText(Callable<T> c) { return onMain(Texts.carry(c)); }
+
     private PocketopSettings settings() { return new PocketopSettings(app); }
 
     /** Pocketop 을 내렸다 다시 띄운다 (가져온 설정·우분투로 새로 시작). 종료하면서 한 복원이 아니면 돌아오지 않는다 */
@@ -339,7 +349,7 @@ public final class PocketopCommands {
     /** pocketop_status 의 글 */
     private String status() {
         String ubuntu = GuestInstall.get(app).debug("status");
-        return onMain(() -> {
+        return onMainText(() -> {
             StringBuilder sb = new StringBuilder();
             sb.append("Pocketop ").append(BuildConfig.VERSION_NAME).append(" (").append(BuildConfig.VERSION_CODE).append(", ").append(BuildConfig.BUILD_TYPE).append(")\n");
             Session s = session();
@@ -478,7 +488,7 @@ public final class PocketopCommands {
         private Updater up() { return Updater.get(app); }
 
         @Override public String status() {
-            return onMain(() -> {
+            return onMainText(() -> {
                 Updater u = up();
                 Long days = u.tokenDaysLeft();
                 return Texts.get(R.string.pocketop_update_installed, u.installedCode(), BuildConfig.VERSION_NAME) + "\n"
@@ -513,10 +523,11 @@ public final class PocketopCommands {
         private static final String ASK_INSTALL = "update-install";
 
         @Override public void askInstall(int version) {
-            String text = Texts.get(R.string.notice_install_text);
-            if (onMain(PocketopCommands.this::monitorOpen)) text += "\n\n" + Texts.get(R.string.update_closes_programs);
-            notices.post(PocketopRequest.act(ASK_INSTALL, Texts.get(R.string.notice_install_title, version), text,
-                    Texts.get(R.string.notice_install_yes)), a -> { if (a.outcome() == Outcome.ALLOWED) main.post(() -> up().reopenInstall(app)); });
+            boolean closes = onMain(PocketopCommands.this::monitorOpen);
+            // 폰 화면의 알림: 부른 쪽과 상관없이 폰의 언어로 (결정 128)
+            PocketopRequest ask = Texts.onPhone(() -> PocketopRequest.act(ASK_INSTALL, Texts.get(R.string.notice_install_title, version),
+                    Texts.get(R.string.notice_install_text) + (closes ? "\n\n" + Texts.get(R.string.update_closes_programs) : ""), Texts.get(R.string.notice_install_yes)));
+            notices.post(ask, a -> { if (a.outcome() == Outcome.ALLOWED) main.post(() -> up().reopenInstall(app)); });
         }
 
         @Override public void installOver() { notices.withdraw(ASK_INSTALL); }
@@ -592,7 +603,7 @@ public final class PocketopCommands {
         private MonitorPacesetter pace() { return MonitorPacesetter.of(app); }
 
         @Override public String status() {
-            return onMain(() -> {
+            return onMainText(() -> {
                 MonitorPacesetter p = pace();
                 PacesetterStatus s = p.status();
                 return Texts.get(R.string.pace_line, s.sub()) + (p.on() ? "" : " " + Texts.get(R.string.pace_setting_off)) + "\n" + s.message()
@@ -611,9 +622,9 @@ public final class PocketopCommands {
         }
 
         @Override public String startPairing() {
-            return onMain(() -> {
+            onMainRun(() -> pace().startPairing());   // 화면을 바꾸는 일은 폰의 언어로, 답 글은 부른 쪽의 언어로
+            return onMainText(() -> {
                 MonitorPacesetter p = pace();
-                p.startPairing();
                 PacesetterStatus s = p.status();
                 // 시작됐으면 코드 기다림(또는 adb 설치 중)이다. 아니면 그 상태의 안내가 까닭이다 (우분투 없음, 앞의 일이 안 끝남)
                 return s == PacesetterStatus.PAIRING || s == PacesetterStatus.INSTALLING ? null
@@ -630,10 +641,10 @@ public final class PocketopCommands {
 
         private MoonlightStream moon() { return session().moonlight(); }
 
-        @Override public String status() { return onMain(() -> moon().status()); }
+        @Override public String status() { return onMainText(() -> moon().status()); }
 
         @Override public Map<String, String[]> settings() {
-            return onMain(() -> {
+            return onMainText(() -> {
                 MoonlightStream s = moon();
                 Map<String, String[]> out = new LinkedHashMap<>();
                 String[][] keys = {
@@ -660,7 +671,7 @@ public final class PocketopCommands {
         @Override public String command(String line) { return onMain(() -> moon().debug(line)); }
 
         @Override public String pcs() {
-            return onMain(() -> {
+            return onMainText(() -> {
                 MoonlightStream s = moon();
                 StreamPc sel = s.selected();
                 StringBuilder sb = new StringBuilder();
@@ -672,15 +683,16 @@ public final class PocketopCommands {
         }
 
         @Override public String forget(String pc) {
-            return onMain(() -> {
+            StreamPc gone = onMain(() -> {
                 MoonlightStream s = moon();
                 for (StreamPc p : s.pcs()) {
                     if (!p.name.equalsIgnoreCase(pc) && !p.uuid.equalsIgnoreCase(pc) && !p.matches(pc)) continue;
                     s.forget(p);
-                    return Texts.get(R.string.moon_cmd_removed, p);
+                    return p;
                 }
                 return null;
             });
+            return gone == null ? null : Texts.get(R.string.moon_cmd_removed, gone);   // 답 글은 부른 쪽의 언어로
         }
 
         @Override public String startPairing(String address) throws IOException {
@@ -691,7 +703,8 @@ public final class PocketopCommands {
                 return s.state() == MoonlightStream.State.PAIRING ? null : r;
             });
             if (answer != null) throw new ShownFailure(Texts.get(R.string.moon_cmd_pair_not_started, answer));
-            notices.post(PocketopRequest.show(SHOW_PIN, Texts.get(R.string.notice_pin_title), Texts.get(R.string.notice_pin_text, address), pin),
+            // 폰 화면의 알림: 터미널에서 불렀어도 폰의 언어로 (결정 128)
+            notices.post(Texts.onPhone(() -> PocketopRequest.show(SHOW_PIN, Texts.get(R.string.notice_pin_title), Texts.get(R.string.notice_pin_text, address), pin)),
                     a -> { if (a.outcome() == Outcome.DENIED) main.post(() -> moon().debug("disconnect")); });
             return pin;
         }
