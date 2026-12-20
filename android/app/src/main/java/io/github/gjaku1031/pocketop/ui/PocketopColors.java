@@ -122,6 +122,40 @@ public final class PocketopColors {
      */
     public static int ink(int fill) { return contrast(Palette.CRUST, fill) >= contrast(0xFFFFFFFF, fill) ? Palette.CRUST : 0xFFFFFFFF; }
 
+    /** 떠 있는 창(ⓘ 말풍선)의 글 대비: 작은 글(14sp)도 읽히게 WCAG 기본 기준 */
+    static final double POPUP_READABLE = 4.5;
+
+    /**
+     * 떠 있는 창(ⓘ 말풍선)의 면: 그 아래 카드(설정 줄)보다 글 쪽으로 한 단계 (어두운 바탕이면 밝게) 옮긴 색.
+     * 글 대비 {@link #POPUP_READABLE} 을 지키는 가장 큰 걸음을 고르고, 글 쪽으로는 못 지키면 글의 반대쪽(더 어둡게·더 밝게)으로 옮긴다.
+     * 어느 바탕(검정·남색·직접 고른 색)에서도 카드와 다르다.
+     *
+     * @param card 그 아래 카드 색
+     * @param text 글자색
+     * @return 면 색 0xAARRGGBB
+     */
+    public static int popup(int card, int text) {
+        for (int step = 7; step >= 3; step--) {
+            int p = mix(card, text, step * 0.02f);
+            if (contrast(text, p) >= POPUP_READABLE) return p;
+        }
+        int away = contrast(0xFFFFFFFF, text) >= contrast(0xFF000000, text) ? 0xFFFFFFFF : 0xFF000000;
+        for (int step = 2; step <= 20; step++) {
+            int p = mix(card, away, step * 0.05f);
+            if (contrast(text, p) >= POPUP_READABLE) return p;
+        }
+        return away;
+    }
+
+    /**
+     * 떠 있는 창의 얇은 테두리: 면에서 글 쪽으로 더 옮긴 색 (테마의 테두리 색은 처음 모습에서 칠하지 않음이라 쓰지 않는다)
+     *
+     * @param popup {@link #popup} 의 면 색
+     * @param text  글자색
+     * @return 테두리 색 0xAARRGGBB
+     */
+    public static int popupEdge(int popup, int text) { return mix(popup, text, 0.3f); }
+
     static int mix(int a, int b, float f) {
         int out = 0xFF;
         for (int shift = 16; shift >= 0; shift -= 8) out = out << 8 | Math.round((a >> shift & 0xFF) * (1 - f) + (b >> shift & 0xFF) * f);

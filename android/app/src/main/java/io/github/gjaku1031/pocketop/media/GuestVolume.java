@@ -62,6 +62,36 @@ public final class GuestVolume {
         return instance;
     }
 
+    /**
+     * 폰 미디어 음량·음소거·출력 장치가 바뀔 때마다 알린다: 맞춤이 듣는 것과 같은 알림 (음량 방송, 출력 장치 콜백)이고
+     * 맞춤이 도는지와 상관없다. 소리 페이지가 열린 동안 막대를 지금 값으로 다시 그리는 데 쓴다 (폴링 없이). 메인 스레드.
+     *
+     * @param c       아무 Context (앱 Context 로 듣는다)
+     * @param changed 바뀔 때마다 메인 스레드에서 부른다
+     * @return 부르면 그만 듣는다
+     */
+    public static Runnable watch(Context c, Runnable changed) {
+        Context app = c.getApplicationContext() != null ? c.getApplicationContext() : c;
+        AudioManager am = (AudioManager) app.getSystemService(Context.AUDIO_SERVICE);
+        BroadcastReceiver r = new BroadcastReceiver() {
+            @Override public void onReceive(Context x, Intent i) {
+                if (i.getIntExtra(EXTRA_STREAM, AudioManager.STREAM_MUSIC) == AudioManager.STREAM_MUSIC) changed.run();
+            }
+        };
+        AudioDeviceCallback d = new AudioDeviceCallback() {
+            @Override public void onAudioDevicesAdded(AudioDeviceInfo[] x) { changed.run(); }
+            @Override public void onAudioDevicesRemoved(AudioDeviceInfo[] x) { changed.run(); }
+        };
+        IntentFilter f = new IntentFilter(VOLUME_CHANGED);
+        f.addAction(MUTE_CHANGED);
+        app.registerReceiver(r, f);
+        am.registerAudioDeviceCallback(d, new Handler(Looper.getMainLooper()));
+        return () -> {
+            try { app.unregisterReceiver(r); } catch (IllegalArgumentException ignored) { }
+            am.unregisterAudioDeviceCallback(d);
+        };
+    }
+
     private final Context app;
     private final AudioManager am;
     private final Handler h = new Handler(Looper.getMainLooper());

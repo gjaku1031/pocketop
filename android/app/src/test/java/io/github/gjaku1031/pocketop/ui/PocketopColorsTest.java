@@ -25,6 +25,21 @@ import java.util.Set;
 class PocketopColorsTest {
     private static final int WHITE = 0xFFFFFFFF, INK = 0xFF1D1D1F, LIGHT = 0xFFECECEC;
 
+    @Test void 말풍선_면은_어느_배경색에서도_줄과_다르고_글이_읽힌다() {
+        // 검정·남색, 직접 고른 색 (밝은 색은 읽히게 어둡게 맞춘 것), 밝은 카드를 적은 테마 (글이 검정)
+        Random r = new Random(7);
+        List<PocketopColors> all = new java.util.ArrayList<>();
+        for (String name : List.of("navy", "black", "#ffffff", "#ffeb3b", "#00e5ff", "#ff4081", "#808080")) all.add(PocketopColors.of(Map.of(), Palette.pocketop(name)));
+        for (int i = 0; i < 40; i++) all.add(PocketopColors.of(Map.of(), Palette.pocketop(String.format("#%06x", r.nextInt(0x1000000)))));
+        all.add(PocketopColors.of(Map.of("card", LIGHT, "text", INK), WHITE));
+        for (PocketopColors c : all) {
+            int card = c.get(Shade.CARD), text = c.get(Shade.TEXT), popup = PocketopColors.popup(card, text);
+            assertTrue(PocketopColors.contrast(text, popup) >= 4.5, Palette.hex(popup) + " 위의 글 " + Palette.hex(text));
+            assertTrue(PocketopColors.contrast(popup, card) >= 1.1, "줄 " + Palette.hex(card) + " 과 말풍선 " + Palette.hex(popup) + " 이 같아 보인다");
+            assertTrue(PocketopColors.contrast(PocketopColors.popupEdge(popup, text), popup) >= 1.3, "테두리가 보인다");
+        }
+    }
+
     @Test void 테마가_없으면_어느_배경색에서도_처음_색_그대로다() {
         for (String name : List.of("navy", "black", "#161618", "#0c1712", "#1a0f1b")) {
             PocketopColors c = PocketopColors.of(Map.of(), Palette.pocketop(name));

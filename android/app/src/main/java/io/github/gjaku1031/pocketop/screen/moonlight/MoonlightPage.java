@@ -18,6 +18,7 @@ import android.view.View;
 import android.view.inputmethod.EditorInfo;
 import android.widget.Button;
 import android.widget.EditText;
+import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -53,7 +54,9 @@ import java.util.List;
  * <p>
  * 배치 (가로 폰 기준, {@link Columns}): 왼쪽 쪽에 지금 상태와 작은 단추 띠(붙기·끊기·마우스·키보드 잡기), PIN, PC 줄 목록
  * (이름 / 상태 · 주소 | '선택'·'연결'), PC 추가. 오른쪽 쪽에 화질 (짧은 값 하나씩이라 두 칸, 넓으면 셋), 그 아래 고른 PC 의 관리 (드물게 쓴다).
- * 좁은 화면(세로·작은 창)에서는 한 쪽으로 접혀 왼쪽 것이 먼저 온다. 줄과 단추는 설정 화면과 같은 꼴이다
+ * 두 쪽일 때는 페이지 전체가 굴러가지 않는다: 왼쪽의 상태 띠·PIN 은 서 있고 PC 목록만 넘치면 굴러가며, 오른쪽은 화면 높이에 맞춰
+ * 서 있다 (줄을 한 줄 꼴로 줄여 맞추고, 그래도 넘치는 큰 글자에서만 오른쪽이 굴러간다, {@link #arrange}).
+ * 좁은 화면(세로·작은 창)에서는 한 쪽으로 접혀 왼쪽 것이 먼저 오고 페이지 전체가 굴러간다. 줄과 단추는 설정 화면과 같은 꼴이다
  * ({@link SettingsView#slim}·{@link SettingsView#chip}: 48dp, 글 16·14·13sp): 공식 Moonlight 의 큰 정사각 PC 카드와 한 줄을 통째로 쓰던 화질 줄은
  * 가로 폰에서 너무 크고 하나뿐일 때 휑해 걷었다 (사용자 12-20). 안내·PIN·창의 글씨는 16dp 이상, 글·바탕 대비는 4.5:1 이상으로 맞췄다.
  */
@@ -82,10 +85,14 @@ public final class MoonlightPage {
 
     private final PocketopActivity act;
     private final Session session;
-    public final ScrollView view;
-    /** 두 쪽을 담는 판: 왼쪽 {@link #left}, 오른쪽 {@link #right} */
-    private final Columns page;
-    private final LinearLayout left, right;
+    /** 페이지 (두 쪽·한 쪽 배치는 {@link #arrange} 가 그 너비로 갈아 끼운다) */
+    public final FrameLayout view;
+    /** 왼쪽 위의 서 있는 것 (상태 띠·PIN·'PC' 제목), 왼쪽의 PC 목록과 안내, 오른쪽 (화질·고른 PC 관리) */
+    private final LinearLayout top, list, right;
+    /** 왼쪽 PC 목록만 굴리는 칸 (두 쪽일 때), 페이지 전체를 굴리는 칸 (한 쪽일 때), 오른쪽을 굴리는 칸 (두 쪽에서 넘칠 때만 굴러간다) */
+    private final ScrollView listScroll, whole, rightScroll;
+    /** 지금 두 쪽 배치인가 (null 이면 아직 놓지 않음) */
+    private Boolean twoPanes;
     /** 스트림 상태가 바뀔 때 다시 그릴지 가르는 기억 (상태 + 글 + PIN + PC 수 + 고른 PC + 모니터 앱 + 화질 + 잡기) */
     private String shown;
     /** 마지막으로 그린 PIN. 새로 뜨면 맨 위로 올린다 */
@@ -114,15 +121,74 @@ public final class MoonlightPage {
         this.act = act;
         this.session = session;
         this.commander = commander;
-        left = SettingsView.column(act);
+        top = SettingsView.column(act);
+        list = SettingsView.column(act);
         right = SettingsView.column(act);
-        page = new Columns(act).setMinColumn(dp(PANE_MIN)).setMaxColumns(2).setGap(dp(PANE_GAP), dp(12));
-        page.setPadding(28, dp(4), 28, dp(20));   // 가로 28px 은 머리줄(‹ 문라이트)과 줄을 맞춘다
-        page.addView(left);
-        page.addView(right);
-        view = new ScrollView(act);
-        view.setFocusable(false);
-        view.addView(page);
+        listScroll = scroller();
+        whole = scroller();
+        rightScroll = scroller();
+        view = new FrameLayout(act);
+        // 너비가 두 쪽·한 쪽의 경계를 넘으면 배치를 갈아 끼운다 (잴 때 하면 안 되므로 다음 차례에)
+        view.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
+            if (r - l != or - ol) v.post(() -> arrange(v.getWidth()));
+        });
+        arrange(0);
+    }
+
+    private ScrollView scroller() {
+        ScrollView sv = new ScrollView(act);
+        sv.setFocusable(false);
+        return sv;
+    }
+
+    /**
+     * 두 쪽으로 놓을 너비인가: 쪽 하나가 {@link #PANE_MIN} 보다 좁아지지 않으면 (안드로이드 클래스를 쓰지 않는다: 단위 시험)
+     *
+     * @param widthPx 페이지 너비 (px, 0 이면 아직 모름: 한 쪽)
+     * @param density 화면 밀도 (dp → px)
+     * @return 두 쪽
+     */
+    static boolean twoPanes(int widthPx, float density) {
+        int min = Math.round(PANE_MIN * density), gap = Math.round(PANE_GAP * density);
+        return widthPx > 0 && widthPx - 2 * SIDE_PX >= 2 * min + gap;
+    }
+
+    /** 페이지 가로 여백 (px): 머리줄(‹ 문라이트)과 줄을 맞춘다 */
+    private static final int SIDE_PX = 28;
+
+    /** 그 너비에 맞는 배치로 세 부분(위·목록·오른쪽)을 옮겨 단다. 배치가 같으면 아무것도 안 한다 */
+    private void arrange(int width) {
+        boolean two = twoPanes(width, act.getResources().getDisplayMetrics().density);
+        if (twoPanes != null && twoPanes == two) return;
+        twoPanes = two;
+        for (View v : new View[]{top, list, right}) if (v.getParent() != null) ((android.view.ViewGroup) v.getParent()).removeView(v);
+        listScroll.removeAllViews();
+        whole.removeAllViews();
+        rightScroll.removeAllViews();
+        view.removeAllViews();
+        if (two) {
+            LinearLayout row = new LinearLayout(act);
+            row.setPadding(SIDE_PX, dp(4), SIDE_PX, dp(8));
+            LinearLayout leftPane = SettingsView.column(act);
+            leftPane.addView(top);
+            listScroll.addView(list);
+            leftPane.addView(listScroll, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
+            row.addView(leftPane, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f));
+            rightScroll.addView(right);
+            LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f);
+            rp.setMarginStart(dp(PANE_GAP));
+            row.addView(rightScroll, rp);
+            view.addView(row, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        } else {
+            LinearLayout col = SettingsView.column(act);
+            col.setPadding(SIDE_PX, dp(4), SIDE_PX, dp(20));
+            col.addView(top);
+            col.addView(list);
+            col.addView(right, wide(dp(12)));
+            whole.addView(col);
+            view.addView(whole, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        }
+        if (shown != null) rebuild();   // 줄의 꼴(두 쪽은 한 줄 꼴)이 배치를 따른다
     }
 
     private MoonlightStream stream() { return session.moonlight(); }
@@ -148,35 +214,40 @@ public final class MoonlightPage {
 
     void rebuild() {
         shown = key();
-        left.removeAllViews();
+        top.removeAllViews();
+        list.removeAllViews();
         right.removeAllViews();
+        // 두 쪽: 오른쪽이 화면 높이에 들어가게 사이를 좁히고, 화질 줄은 글을 한 단계 작게 해 48dp 에 들게, 주소는 한 줄 꼴(이름 … 값)로
+        boolean two = Boolean.TRUE.equals(twoPanes);
+        int sectionGap = dp(two ? 8 : 14);
         MoonlightStream s = stream();
         StreamPc sel = s.selected();
 
         // ----- 왼쪽: 지금 상태와 붙기·끊기, PIN, PC 고르기 (자주 쓰는 것) -----
-        left.addView(statusBand(s, sel), wide(0));
+        top.addView(statusBand(s, sel), wide(0));
         String pin = s.pairingPin();
-        if (pin != null) left.addView(pinCard(pin, s.message()), wide(dp(10)));
-        // 'PC 추가' 는 안내의 셋째 단계나 PC 목록 아래라 거기서 누르면 맨 위의 PIN 이 화면 밖이다
-        if (pin != null && !pin.equals(shownPin)) view.scrollTo(0, 0);
+        if (pin != null) top.addView(pinCard(pin, s.message()), wide(dp(10)));
+        // 'PC 추가' 는 안내의 셋째 단계나 PC 목록 아래라 거기서 누르면 맨 위의 PIN 이 화면 밖이다 (두 쪽이면 PIN 은 늘 서 있다)
+        if (pin != null && !pin.equals(shownPin)) whole.scrollTo(0, 0);
         shownPin = pin;
-        left.addView(section(Texts.get(R.string.page_pcs), null), wide(dp(14)));
+        top.addView(section(Texts.get(R.string.page_pcs), null), wide(sectionGap));
         List<View> pcs = new ArrayList<>();
         for (StreamPc p : s.pcs()) pcs.add(pcRow(s, p, sel != null && sel.uuid.equals(p.uuid)));
         List<Step> guide = guide(!s.pcs().isEmpty());
         if (guide.isEmpty()) pcs.add(row(Texts.get(R.string.page_add_pc), null, false, this::addPc));
-        for (int i = 0; i < pcs.size(); i++) left.addView(pcs.get(i), wide(dp(i == 0 ? 6 : SettingsView.ROW_GAP)));
-        for (int i = 0; i < guide.size(); i++) left.addView(stepCard(i + 1, guide.get(i)), wide(dp(10)));
+        for (int i = 0; i < pcs.size(); i++) list.addView(pcs.get(i), wide(dp(i == 0 ? 6 : SettingsView.ROW_GAP)));
+        for (int i = 0; i < guide.size(); i++) list.addView(stepCard(i + 1, guide.get(i)), wide(dp(10)));
 
         // ----- 오른쪽: 화질 (짧은 값 하나씩이라 두 칸), 고른 PC 의 관리 (드물게 쓴다: 맨 뒤) -----
         right.addView(section(Texts.get(R.string.page_quality), Texts.get(R.string.page_quality_next)), wide(0));
         Columns quality = cells();
-        for (StreamMenu.Row r : StreamMenu.rows(s::setting)) quality.addView(row(r.label(), r.value(), true, () -> pickQuality(r.key())));
+        for (StreamMenu.Row r : StreamMenu.rows(s::setting)) quality.addView(two ? compact(row(r.label(), r.value(), true, () -> pickQuality(r.key()))) : row(r.label(), r.value(), true, () -> pickQuality(r.key())));
         right.addView(quality, wide(dp(6)));
         if (sel != null) {
-            right.addView(section(sel.name, null), wide(dp(14)));
+            right.addView(section(sel.name, null), wide(sectionGap));
             Columns manage = cells();
-            manage.addWide(row(Texts.get(R.string.page_pc_address), endpoint(sel), true, () -> addresses(sel)));   // 주소는 길다
+            manage.addWide(two ? inline(Texts.get(R.string.page_pc_address), endpoint(sel), () -> addresses(sel))
+                    : row(Texts.get(R.string.page_pc_address), endpoint(sel), true, () -> addresses(sel)));   // 주소는 길다
             manage.addView(row(Texts.get(R.string.page_pc_pair_again), null, false, () -> commander.run(StreamMenu.pairAgain(sel))));
             manage.addView(row(Texts.get(R.string.moon_cmd_quit_title), null, false, () -> confirm(Texts.get(R.string.moon_cmd_quit_title), Texts.get(R.string.page_quit_ask, sel.name),
                     Texts.get(R.string.page_quit_yes), StreamMenu.quitSession())));
@@ -267,6 +338,43 @@ public final class MoonlightPage {
         SettingsView.press(act, l, TileGrid.TILE, () -> { r.run(); act.recapture(); });
         SettingsView.slim(act, l);
         l.setPadding(dp(14), 0, dp(14), 0);   // 위아래 여백은 글 칸이 갖는다 (설정 줄과 같다)
+        return l;
+    }
+
+    /**
+     * 두 줄 꼴 {@link #row} 를 48dp 터치 과녁 안에 들게 한다: 이름 15sp·값 13sp, 글 칸 위아래 4dp (두 쪽 배치의 화질 줄, 52 → 48dp)
+     */
+    private View compact(View row) {
+        LinearLayout texts = (LinearLayout) ((LinearLayout) row).getChildAt(0);
+        texts.setPadding(0, dp(4), 0, dp(4));
+        ((TextView) texts.getChildAt(0)).setTextSize(15);
+        if (texts.getChildCount() > 1) ((TextView) texts.getChildAt(1)).setTextSize(13);
+        return row;
+    }
+
+    /**
+     * 한 줄 꼴의 고르기 줄 [이름 … 값 ›]: 두 쪽 배치에서 오른쪽이 화면 높이에 들어가게 (두 줄 꼴 {@link #row} 보다 낮다, 48dp).
+     * 값이 길면 뒤를 줄임표로 자른다
+     */
+    private View inline(String label, String value, Runnable r) {
+        LinearLayout l = new LinearLayout(act);
+        l.setGravity(Gravity.CENTER_VERTICAL);
+        TextView name = SettingsView.text(act, label, 16, TileGrid.TEXT, true);
+        name.setSingleLine(true);
+        l.addView(name);
+        TextView v = SettingsView.text(act, value, 14, TileGrid.ACCENT, true);
+        v.setSingleLine(true);
+        v.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        v.setGravity(Gravity.END);
+        LinearLayout.LayoutParams vp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+        vp.setMarginStart(dp(8));
+        l.addView(v, vp);
+        TextView more = SettingsView.text(act, "›", 15, TileGrid.SUB, true);
+        more.setPadding(dp(6), 0, 0, 0);
+        l.addView(more);
+        SettingsView.press(act, l, TileGrid.TILE, () -> { r.run(); act.recapture(); });
+        SettingsView.slim(act, l);
+        l.setPadding(dp(14), 0, dp(10), 0);
         return l;
     }
 

@@ -32,7 +32,9 @@ public class TileGrid extends View {
             /** 사용자가 할 일이 있음 (주황): 폰 머리줄의 알릴 것 */
             WARN, CAUTION, BAD, SPECIAL,
             /** 타일 아이콘 기본 색 */
-            ACCENT;
+            ACCENT,
+            /** 떠 있는 창(ⓘ 말풍선)의 면과 얇은 테두리: 카드보다 한 단계 밝고 글 대비 4.5 이상 ({@link PocketopColors#popup}) */
+            POPUP, POPUP_EDGE;
 
     /** 테두리의 가장 가는 굵기 (px) */
     private static final int LINE = 3;
@@ -60,6 +62,8 @@ public class TileGrid extends View {
         BAD = c.get(PocketopColors.Shade.BAD);
         SPECIAL = c.get(PocketopColors.Shade.SPECIAL);
         ACCENT = c.get(PocketopColors.Shade.ACCENT);
+        POPUP = PocketopColors.popup(TILE, TEXT);
+        POPUP_EDGE = PocketopColors.popupEdge(POPUP, TEXT);
     }
 
     /**
