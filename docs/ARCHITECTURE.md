@@ -1,6 +1,6 @@
 # 구조
 
-지금 코드가 어떻게 나뉘고 무엇이 어디로 흐르는지 적는다. 까닭은 [ADR](adr/README.md), 낱말은 [용어집](../GLOSSARY.md)에 있다.
+지금 코드가 어떻게 나뉘고 무엇이 어디로 흐르는지 적는다. 0.6.0 부터 앱이 맡는 것은 데스크탑(Wine 포함), 알림, 폰 화면과 그것들에 닿는 명령줄 `pocketop` 이고, 프로그램과 꾸미기는 우분투에서 사람이 한다 ([ADR-0069](adr/0069-app-features-and-ubuntu-features.md), [우분투에서 각자 하는 것](UBUNTU.md)). 까닭은 [ADR](adr/README.md), 낱말은 [용어집](../GLOSSARY.md)에 있다.
 아래의 Java 이름은 `io.github.gjaku1031.pocketop` 아래의 것이다. 클래스마다의 자세한 규칙은 그 파일의 주석에 있다.
 
 ## 프로세스
@@ -28,11 +28,11 @@
 | 조립 | 맨 위: 매니페스트의 진입점(`PocketopActivity`·`PocketopService`·`PocketopApp`·리시버들·`GuideActivity`·`RestartActivity`), 조립(`PocketopDebugWords`, `Watchdog`) |
 | 화면 | `screen.phone`(폰 화면과 그 페이지), `screen.settings`, `screen.monitor`(모니터 창·커서), `screen.moonlight`, `screen.terminal`, `screen.notice`(모달의 뷰), `screen.guide`(설치 가이드의 뷰), 그리기 부품 `ui` |
 | 명령 | `command`: 명령 코어와 입구, 명령이 기능에 닿는 포트(`PocketopCommands`, 폰 화면은 `CommandScreen` 으로: 구현은 화면 층의 `screen.ScreenFeatures`), adb 디버그 입구(`DebugCommands`) |
-| 기능 | `session`(세션·종료·꺼둠), `monitorapp`(데스크탑과 문라이트), `input`, `backup`, `guest`, `gui`, `moonlight`, `pacesetter`, `notice`, `notify`, `settings`, `setup`, `widget`, `report`, `terminal`, `update`, `usage`, 그 밖의 작은 것 |
+| 기능 | `session`(세션·종료·꺼둠), `monitorapp`(데스크탑과 문라이트), `input`, `backup`, `guest`, `gui`, `moonlight`, `pacesetter`, `notice`, `notify`, `remote`(원격 통로), `wine`, `door`(상주 셋의 문), `settings`, `setup`, `widget`, `report`, `terminal`, `update`, `usage`, 그 밖의 작은 것 |
 | 기반 | `log`(로그 가리기), `text`, `failure`, `capability` |
 
 - 이름이 박힌 것은 층과 달라도 자리를 옮기지 않는다: 매니페스트의 진입점(`gui/GuiService`, `setup/SetupActivity`, 리시버, `.PocketopDebug` 별칭), JNI 가 이름으로 찾는 클래스(`vt/GhosttyVt`·`vt/Pty`, `camera/FrameSender`, `com.droiddeck`), `getName()` 으로 띄우는 셸 상주(`connectrace/ConnectRaceMain`, `shellinput/ShellInputMain`, `shellworker/ShellWorkerMain`).
-- 아직 남은 어긋남(기능 → 조립, 화면 → 조립, 서로 물린 기능 패키지)은 포트·생성자로 넘기기·명령으로 푼다. 지금의 수는 `python3 tools/ci/layer-check.py` 로 본다.
+- 방향 어긋남과 서로 물린 기능 패키지는 0 이고, CI 가 `layer-check.py --strict` 로 막는다. 남겨 둔 부름 다섯 줄은 [층과 패키지](layers.md#허용)의 허용 표에 까닭과 함께 있다. 고치는 꼴(인터페이스를 아래에 두고 위가 구현하기 등)은 같은 문서의 '경계를 지키는 법'.
 
 ## 화면
 
@@ -117,21 +117,24 @@ PocketopActivity.dispatchKeyEvent ─▶ InputCapture ─▶ KeyRoute ─▶ 폰
 
 ```
 우분투의 pocketop ─ /run/pocketop/pocketop.sock ─ command/CommandSocket ─ Exchange(GUEST) ─┐
+서버의 ~/.pocketop/pocketop ─ ssh -R 통로 ─ 같은 소켓, 통로 토큰 ─ Exchange(REMOTE) ─────────┤
 개발 컴퓨터 ─ adb ─ --es pocketop "<명령>" ─ DebugCommands ─ Exchange(ADB) ──────────────────┤
 설정 화면 ─ command/ScreenCalls (SCREEN) ───────────────────────────────────────────────────────┴▶ command.Commands ─ command/Gate (등급) ─▶ 포트 ─▶ PocketopCommands
 ```
 
-- 관리 기능은 모두 명령 코어(`command.Commands`)의 명령이다. 입구가 무엇이든 같은 몸통이 돈다. 명령마다 등급(`command.Grade`)을 적고, 문(`command.Gate`)이 `Commands.run` 맨 앞 한 곳에서 입구와 개발자 옵션을 본다 ([ADR-0070](adr/0070-command-line-and-grades.md)). 화면에서만 하는 일은 `command.NotCommands` 에 있다.
+- 관리 기능은 모두 명령 코어(`command.Commands`)의 명령이다. 입구(`command.Entrance`: 화면·게스트·adb·원격) 가 무엇이든 같은 몸통이 돈다. 명령마다 등급(`command.Grade`)을 적고, 문(`command.Gate`)이 `Commands.run` 맨 앞 한 곳에서 입구와 개발자 옵션을 본다 ([ADR-0070](adr/0070-command-line-and-grades.md)). 화면에서만 하는 일은 `command.NotCommands` 에 있다.
 - 모든 명령을 넣는 곳은 `command.CommandCatalog.fill` 하나다. 도움말과 `docs/COMMANDS.md` 가 그 선언에서 나온다 (`command.Help`, 다시 만들기 `tools/dev/commands-doc.sh`, 견주기 `CommandsDocTest`). 흐름과 새 명령을 더하는 법은 `command/package-info.java`.
 - `pocketop notify` 의 폰 알림은 `notify/` (쏟아짐 막기 `NotifyFlood`, 끌 수 있는 채널 `pocketop-notify`).
 - 위험한 명령(`Command.dangerous()`)은 사람이 폰에서 허용해야 돈다. 비밀값은 폰에서만 받는다. 둘 다 Pocketop 알림을 거친다.
 - 부른 쪽을 끝내는 명령(가져오기, 업데이트 설치, 우분투 다시 설치)은 예약했다고 먼저 답하고 2초 뒤에 돈다. 안 되면 까닭을 머리줄에 알린다. 결과는 `files/mcp/last-job.json` 에 남는다.
 - 설정을 바꾸면 할 일은 `settings/SettingEffects` 의 표에 있다.
+- 화면 가운데 명령을 지나는 것은 설정 페이지뿐이다. 폰 화면의 다른 페이지(소리 출력, 타일, 즐겨찾기 등)는 명령과 같은 기능 코드를 바로 부른다: 누르는 일에 명령의 허용 창이 생기지 않게 (ADR-0072 결정 2 는 하지 않음).
 - 설정 화면에 무엇이 있는지는 `screen/settings/SettingsPage`, 그리기는 `screen/settings/SettingsView` 다. 누르면 `command/ScreenCalls` 로 명령줄과 같은 명령을 부른다 (ADR-0035). 우분투 묶음은 `screen/settings/SettingsUbuntu`, 그 값은 `screen/settings/UbuntuInfo` 가 모은다.
 - 게임 스트리밍의 PC 추가·관리·화질은 설정이 아니라 `screen/moonlight/MoonlightPage` 에 있고, 무엇을 보이는지는 `moonlight/StreamMenu` 다. 같은 명령 코어를 부른다.
 - 라이선스와 고지는 빌드의 `legalAssets` 가 저장소에서 골라 APK 에 담고 앱의 `screen/settings/Legal` 이 읽는다. 빠진 것은 `tools/ci/legal-check.py` 가 잡는다.
 - 명령 소켓은 명령줄이 보낸 토큰(`pocketop.token`, 앱이 뜰 때마다 새로)을 받는다 (`command/CommandToken`).
-- 무엇을 어떻게 부르는지는 `pocketop help` 가 다 말한다 (인자, `--json`, 등급과 끝 코드). 앱은 게스트의 에이전트 설정(Claude Code 의 `~/.claude.json` 등)에 아무것도 써넣지 않는다.
+- 무엇을 어떻게 부르는지는 `pocketop help` 가 다 말한다 (인자, `--json`, 등급과 끝 코드). 터미널에 찍히는 글은 앱의 언어와 상관없이 영어다 (결정 128, `Texts.inTerminal`). 앱은 게스트의 에이전트 설정(Claude Code 의 `~/.claude.json` 등)에 아무것도 써넣지 않는다.
+- **원격 통로** (`remote/`, [REMOTE](REMOTE.md)): `pocketop remote open <Host>` 를 폰에서 허용하면 게스트의 `pocketop-remote` 가 서버로 `ssh -R` 을 건다. 서버에서 온 부름은 입구 `REMOTE` 로 같은 코어에 가고, 서버 허용 목록 밖의 명령은 끝 코드 8 이다. 열린 동안 지우지 못하는 알림(`RemoteCloseReceiver` 의 '닫기')이 떠 있다.
 - 옛 MCP 서버(0.5.x)가 남긴 것은 앱이 치운다: `/run/pocketop/mcp.sock`·`mcp.token`, 게스트의 다리(`guest/assets/retired-files.list`), 우분투 `~/.claude.json` 의 옛 항목 중 앱이 쓴 꼴 그대로인 것만 (`guest/OldMcpEntries`, 원본 `guest/assets/mcp-unlink.py`).
 - 까닭은 [ADR-0070](adr/0070-command-line-and-grades.md).
 
@@ -188,15 +191,18 @@ PocketopActivity.dispatchKeyEvent ─▶ InputCapture ─▶ KeyRoute ─▶ 폰
 ```
 1단계  Ubuntu base 받기 ─▶ files/linuxfs.new 에 풀기 ─▶ glibc 패치 ─▶ files/linuxfs ─▶ pocketop-guest-setup
 2단계  데스크탑 팩·DD-Turnip 받기 ─▶ 풀기(있는 파일은 안 덮음) ─▶ pocketop-desktop-install
-Wine   설정 › 우분투의 스위치 ─▶ pocketop-wine-install (켜기) / pocketop-wine-remove (끄기, 데스크탑 지우기도 먼저 부름)
+Wine   2단계 끝에 함께 ─▶ pocketop-wine-install / 이미 데스크탑이 있는 폰은 앱이 뜰 때 'Windows 프로그램 준비' (pocketop-wine-install --finish)
+       데스크탑 지우기가 먼저 pocketop-wine-remove 를 부른다
 ```
 
 - 어디까지 됐는지는 rootfs 의 표시 파일 `var/lib/pocketop/*` 로 안다 (`GuestState`). 앱이 죽어도 이어서 한다.
-- Wine 은 확장이 아니라 앱 기능이다 (PRD 결정 107·116, [ADR-0071](adr/0071-wine-one-prefix-and-wrapper.md)). 켜면 Hangover 와 FEX 를 받아 깔고 `/usr/local/bin/wine` 을 감싸개 `/usr/local/lib/pocketop/wine/wine` 에 잇는다. 윈도우 폴더는 `~/.wine` 하나, 폴더마다 도우미(`tray.py`) 하나. 창이 늦게 뜨는 동안 게스트가 `/run/pocketop/wine-opening/` 에 파일을 두면 앱이 폰 알림으로 보인다 (`wine/AndroidWineOpenings`). 켜져 있다는 표시는 `var/lib/pocketop/wine-installed` 다.
-- 처음 까는 사람에게는 **설치 가이드**(`GuideActivity`, 차례는 `setup/Guide`)가 기기 확인, 권한, 우분투 1단계, DeX 끄기, 무선 디버깅, 데스크탑을 묶어 보인다. 스스로 하는 일은 없고 있는 것을 부른다. 누구에게 뜨는지와 알림을 묻는 때는 [ADR-0043](adr/0043-setup-guide-chains-existing-parts.md), 무선 디버깅과 데스크탑의 순서는 [ADR-0044](adr/0044-setup-guide-wireless-before-desktop.md).
+- Wine 은 데스크탑의 일부다 (PRD 결정 116·129, [ADR-0071](adr/0071-wine-one-prefix-and-wrapper.md)). 켜고 끄는 스위치는 없다. 데스크탑을 깔 때 Hangover 와 FEX 를 받아 깔고 `/usr/local/bin/wine` 을 감싸개 `/usr/local/lib/pocketop/wine/wine` 에 잇는다. 데스크탑만 있고 Wine 이 덜 깔린 폰(0.5.x 의 확장이 깐 폰 등)은 앱이 뜰 때 `guest/WineFinish` 가 정해 'Windows 프로그램 준비' 로 마저 깐다. 그동안 데스크탑은 내린 채다(`WineDesktopGate`). 사람이 `apt remove hangover-wine` 으로 지운 것은 다시 깔지 않는다. 그리기는 GPU(zink)가 기본이고 `POCKETOP_WINE_GPU=0` 이면 CPU 다 ([F-175](FINDINGS.md#f-175)). mimalloc-redirect 는 끈다 ([F-176](FINDINGS.md#f-176)). 윈도우 폴더는 `~/.wine` 하나, 폴더마다 도우미(`tray.py`) 하나. 창이 늦게 뜨는 동안 게스트가 `/run/pocketop/wine-opening/` 에 파일을 두면 앱이 폰 알림으로 보인다 (`wine/AndroidWineOpenings`). 깔렸다는 표시는 `var/lib/pocketop/wine-installed` 지만, 판정은 실제 상태(dpkg 의 Hangover, 감싸개, FEX 의 판)로 한다.
+- 처음 까는 사람에게는 **설치 가이드**(`GuideActivity`, 차례는 `setup/Guide`)가 기기 확인, 권한, 우분투 1단계, DeX 끄기, 자식 프로세스 한도(안드로이드 14 이상은 개발자 옵션의 스위치가 먼저), 무선 디버깅, 데스크탑을 묶어 보인다. 스스로 하는 일은 없고 있는 것을 부른다. 누구에게 뜨는지와 알림을 묻는 때는 [ADR-0043](adr/0043-setup-guide-chains-existing-parts.md), 무선 디버깅과 데스크탑의 순서는 [ADR-0044](adr/0044-setup-guide-wireless-before-desktop.md).
 - 까는 동안의 진행은 상시 알림에 보인다 (`session/SessionNotice`).
 - DD-Turnip 은 2단계에서만 함께 깔린다. 깔린 판(`usr/share/licenses/dd-turnip/linux/meta.json` 의 driverVersion)이 `GuestManifest.TURNIP` 과 다르면, 앱이 뜰 때(`GuestInstall.driverCheck`)와 '우분투 갱신' 끝에 드라이버 zip 만 받아 갈아 끼운다 (`TurnipUpdate`, 메인 결정 12-20). 데스크탑이 도는 동안에는 하지 않고, 안 되면 옛 드라이버로 뜨고 다음에 다시 한다.
 - 다시 설치는 옛 rootfs 를 옆으로 치우고 한다. 중간에 끊기면 다음에 `GuestInstall.recoverSwap` 이 되돌리거나 마무리한다.
+
+**이름 찾기** (`guest/GuestNames`, [F-08](FINDINGS.md#f-08)): 게스트의 `getaddrinfo` 는 훅이 rootfs 의 `run/nscd/socket` 으로 앱에 묻고, 앱이 안드로이드의 해석기로 답한다 (비공개 DNS·VPN 을 따름). `/etc/hosts` 의 제 이름 줄은 앱이 채운다 (`guest/GuestHosts`, [F-178](FINDINGS.md#f-178)).
 
 **게스트에서 고치지 말 것.** 아래는 앱이 덮는다.
 
@@ -217,7 +223,7 @@ Wine   설정 › 우분투의 스위치 ─▶ pocketop-wine-install (켜기) /
 
 사용자가 고칠 수 있는 자리는 `~/.config/pocketop/` 이다: `desktop-env`(환경 변수), `desktop-software`(KDE 를 소프트웨어로), `desktop-no-gpu`.
 
-**데스크탑** (`pocketop-desktop.sh`): KDE 환경을 맞추고 `startplasma-wayland` 를 띄운다. plasmashell 이나 클립보드 다리가 죽으면 `pocketop-plasmashell-keeper.sh` 가 다시 띄운다. KWin 이 죽으면 `pocketop-kwin.sh` 가 데스크탑째 끝낸다: 다시 띄울지는 앱의 `gui/DesktopOwner` 하나가 정한다 ([F-61](FINDINGS.md#f-61)). KWin 이 GPU 를 못 얻었을 때도 한 번 그렇게 한다 ([F-154](FINDINGS.md#f-154)). 시험은 `tools/rootfs/kwin-death-test.sh`. 새로 깐 데스크탑은 KDE 기본에 Breeze Dark, Firefox, Konsole 이다 (결정 60·93). 게스트에서 돌지 않는 것(Discover·snapd·파티션 관리자·bluedevil·태블릿 설정)은 넣지 않는다 (결정 104, 아래 '지운 앱').
+**데스크탑** (`pocketop-desktop.sh`): KDE 환경을 맞추고 `startplasma-wayland` 를 띄운다. plasmashell 이나 클립보드 다리가 죽으면 `pocketop-plasmashell-keeper.sh` 가 다시 띄운다. KWin 이 죽으면 `pocketop-kwin.sh` 가 데스크탑째 끝낸다: 다시 띄울지는 앱의 `gui/DesktopOwner` 하나가 정한다 ([F-61](FINDINGS.md#f-61)). KWin 이 GPU 를 못 얻었을 때도 한 번 그렇게 한다 ([F-154](FINDINGS.md#f-154)). 시험은 `tools/rootfs/kwin-death-test.sh`. 새로 깐 데스크탑은 KDE 기본에 Breeze Dark, Konsole 이다. 브라우저는 깔지 않는다 (결정 112). 게스트에서 돌지 않는 것(Discover·snapd·파티션 관리자·bluedevil·태블릿 설정)은 넣지 않는다 (결정 104, 아래 '지운 앱').
 
 **예전 손질**: 맥 배치, 상단바, 패널 테마, ghostty 를 예전 데스크탑을 쓰던 홈에만 얹던 묶음이다. 0.5.5 에서 앱에서 뺐다 (#187, #191): 그런 홈도 이제 KDE 기본으로 뜬다. 깔린 파일은 `retired-files.list` 가 치우고, `pocketop-desktop` 은 손질이 Plasma 갱신 폴더에 넣던 `pocketop-*.js` 만 치운다. 앱 0.5.0 까지 바탕에 깔던 터미널이 남긴 KDE 설정 속의 줄은 `pocketop-desktop` 이 켤 때 치운다 (`drop_desktop_term`, #188). 깐 쪽의 표시 `var/lib/pocketop/desktop-installed` 의 `look=` 은 이제 늘 `ubuntu` 다.
 
@@ -265,11 +271,11 @@ PhoneScreenTiles.imaged (Tile.image) ─▶ TileGrid.Images = TileIconImages (�
 
 **알림 목록** (`notify/SideAlerts`, #195): 우분투의 프로그램이 보낸 알림은 메모리의 목록 하나로 가고, 폰 화면 오른쪽 칸의 앱 위젯 `pocketop/alerts` 가 그린다(`screen/phone/PhoneWidgets.alerts`). 남이 쓴 글이라 파일과 로그에 남기지 않는다 (ADR-0063 결정 3). 폰의 알림창에 띄우는 일은 알림의 입구가 한다 (결정 111).
 
-**폰 화면의 색과 배경** (`ui/PocketopColors`, `screen/phone/PhoneWallpaper`): 테마는 0.5.6 에 뺐다 (엔진의 `theme-*`, 설정 › 모양 › 테마).
+**폰 화면의 색과 배경** (`ui/PocketopColors`, `screen/phone/PhoneWallpaper`): 테마는 마켓과 함께 0.6.0 에 뺐다 (엔진의 `theme-*`, 설정 › 모양 › 테마).
 - 화면의 색은 `ui/PocketopColors` 에서 꺼낸다. 읽히지 않는 색을 고치는 것도 여기다. 새 화면에 `Palette` 의 색을 바로 쓰면 설정의 배경색을 따르지 않는다.
 - 설정 › 모양의 배경 사진은 `screen/phone/PhoneWallpaper` 가 줄이고 흐려 앱의 폴더에 두고 `PocketopSettings.PHONE_WALLPAPER` 에 이름을 적는다. 모니터 바탕은 KDE 의 바탕화면 설정에서 한다 (결정 114).
 
-**없앤 것: 마켓과 확장** ([ADR-0069](adr/0069-app-features-and-ubuntu-features.md), 0.6.0): 마켓, 확장 엔진(`ext_engine.py`, `pocketop-ext`), 공식 확장, 확장 목록과 그 서명, 확장의 타일·위젯·설정·알림·저절로 도는 프로그램을 없앴다. 꾸미기와 특정 앱은 우분투에서 사람이 한다.
+**없앤 것: 마켓과 확장, MCP** ([ADR-0069](adr/0069-app-features-and-ubuntu-features.md)·[ADR-0070](adr/0070-command-line-and-grades.md), 0.6.0): 마켓, 확장 엔진(`ext_engine.py`, `pocketop-ext`), 공식 확장, 확장 목록과 그 서명, 확장의 타일·위젯·설정·알림·저절로 도는 프로그램을 없앴다. 꾸미기와 특정 앱은 우분투에서 사람이 한다.
 - 옛 폰: 앱이 놓았던 엔진 파일은 `retired-files.list` 가 해시로 치운다 (사람이 고친 것은 남김). 확장이 깐 파일·패키지·자료(`/opt/pocketop/ext`, `/opt/pocketop/bin` 의 감싸개, 엔진 기록)는 건드리지 않고, `RetiredFiles` 는 엔진 기록에 든 경로를 계속 남긴다. 앱의 `files/extensions`·`catalog`·`ext-install` 은 `settings/RetiredAppFiles` 가 앱이 뜰 때 치운다. `files/background`(옛 배경 사진의 원본 사본)는 남긴다.
 - 옛 규격과 결정은 [확장 규격](extension-spec.md)과 ADR-0036~0067 에 기록으로 남는다.
 
