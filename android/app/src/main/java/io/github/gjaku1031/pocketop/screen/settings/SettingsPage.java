@@ -84,15 +84,31 @@ public final class SettingsPage {
     enum Kind { /** 홈과 같은 타일: 누르면 바로 뒤집는다 (결정 66) */ TILE, /** 누르면 고를 것이 뜬다 */ PICK, /** － 와 ＋ */ STEP, /** 켬·끔 */ SWITCH, /** 바로 한다 */ RUN, /** 다른 페이지로 */ OPEN, /** 보기만 */ INFO, /** 보기만, 값이 문제를 알린다 */ PROBLEM, /** 묶음을 설명하는 글 한 줄 (label) */ NOTE,
         /** 값 옆의 '변경 ▾' 단추: 값만으로는 바꿀 수 있는 줄인지 모른다 (#133) */ CHANGE, /** 값 옆의 '목록 보기' 단추: 고르지는 못한다 */ VIEW }
 
-    /** @param value 지금 값 (없으면 null), sub 작은 설명 (없으면 null), on 스위치가 켜졌는지 */
-    public record Row(String id, Kind kind, String label, String value, String sub, boolean on) { }
+    /**
+     * 설정 줄 하나.
+     * @param value  지금 값 (없으면 null)
+     * @param sub    작은 글: 지금 상태나 짧은 값 (없으면 null)
+     * @param on     스위치가 켜졌는지
+     * @param info   ⓘ 를 누르면 펴지는 긴 설명: 하는 법·까닭 (없으면 null, ⓘ 도 없다)
+     * @param button 줄 오른쪽의 단추: 누르면 이 줄을 누른 것으로 친다 (없으면 null)
+     * @param tap    줄을 누르면 할 일의 이름. 없으면(null) {@code id} 로 가른다. 스위치 줄에 이것이 있으면 오른쪽 켬·끔은 따로 눌린다 ({@link #flip})
+     */
+    public record Row(String id, Kind kind, String label, String value, String sub, boolean on, String info, Row button, String tap) {
+        public Row(String id, Kind kind, String label, String value, String sub, boolean on) { this(id, kind, label, value, sub, on, null, null, null); }
+
+        /**
+         * 오른쪽 켬·끔을 눌렀을 때의 줄. 켜져 있으면 줄의 할 일을 떼어 그냥 끄고, 꺼져 있으면 줄을 누른 것과 같다
+         * @return 스위치를 누른 것으로 넘길 줄
+         */
+        public Row flip() { return on ? new Row(id, kind, label, value, sub, on, info, button, null) : this; }
+    }
 
     /** 고를 것 하나 */
     public record Option(String value, String label, boolean on) { }
 
     /** 열쇠가 아닌 줄의 이름 */
     private static final String VERSION = "version", LICENSES = "licenses", REPORT = "report", UPDATE = "update", SKIP = "skip",
-            PAIR = "pair", GUIDE = "guide", TOKEN = "token", PACER_AGAIN = "pacesetter_again",
+            PAIR = "pair", WIRELESS_ON = "wireless_on", WIRELESS_ON_PAIR = "wireless_on_pair", WIRELESS_SETTINGS = "wireless_settings", WIRELESS_IDLE = "wireless_idle", GUIDE = "guide", TOKEN = "token", PACER_AGAIN = "pacesetter_again",
             PACER_STATE = "pacesetter_state", TERMINAL_NOTE = "terminal_note", MONITOR_STATE = "monitor_state", CABLE_HELP = "cable_help", MONITOR_NAME = "monitor_name", MONITOR_RESOLUTION = "monitor_resolution",
             /** 파일을 골라 부르는 줄: 줄의 이름이 곧 명령이다 */
             FONT_FILE = "font_import", THEME_FILE = "theme_import";
@@ -211,18 +227,34 @@ public final class SettingsPage {
 
     private static void connection(List<Row> out, Values v) {
         Connection c = v.connection;
-        Row use = toggle(PocketopSettings.WIRELESS_USE, v);
-        // 끈 채로 안 되는 것의 까닭은 #20 의 능력표가 들어오면 그것을 보인다
-        out.add(new Row(use.id, use.kind, use.label, null, Texts.get(use.on ? R.string.settings_wireless_use_on : R.string.settings_wireless_use_off), use.on));
-        if (use.on) {
-            int now = c.pairing == Pairing.PAIRED ? R.string.settings_pair_done : c.pairing == Pairing.LOST ? R.string.settings_pair_lost : R.string.settings_pair_none;
-            out.add(new Row(PAIR, Kind.RUN, Texts.get(R.string.settings_pair), Texts.get(now), Texts.get(R.string.settings_pair_sub), false));
-        }
+        out.add(wireless(v));
         Row auto = toggle(PocketopSettings.AUTO_START, v);
         out.add(new Row(auto.id, auto.kind, auto.label, null, Texts.get(R.string.settings_auto_start_sub), auto.on));
         Row awake = toggle(PocketopSettings.KEEP_AWAKE, v);
         out.add(new Row(awake.id, awake.kind, awake.label, null, Texts.get(R.string.settings_keep_awake_sub), awake.on));
         out.add(new Row(GUIDE, Kind.OPEN, Texts.get(R.string.settings_guide), null, null, false));
+    }
+
+    /**
+     * '무선 디버깅' 한 줄: 스위치와 페어링을 같이 ({@link WirelessRow}). 줄의 글은 지금 상태, 누르면 다음 할 일, 긴 안내는 ⓘ 뒤.
+     * 끈 채로 안 되는 것의 까닭은 #20 의 능력표가 들어오면 그것을 보인다
+     */
+    private static Row wireless(Values v) {
+        Connection c = v.connection;
+        Row use = toggle(PocketopSettings.WIRELESS_USE, v);
+        WirelessRow.Look look = WirelessRow.of(use.on, c.pairing, c.pacesetter, c.wireless);
+        String info = Texts.get(use.on ? R.string.settings_wireless_use_on : R.string.settings_wireless_use_off) + "\n\n" + Texts.get(R.string.settings_pair_sub);
+        Row again = look.pairAgain() ? new Row(PAIR, Kind.RUN, Texts.get(R.string.page_pc_pair_again), null, null, false) : null;
+        return new Row(use.id, Kind.SWITCH, use.label, null, look.text(), use.on, info, again, tap(look));
+    }
+
+    private static String tap(WirelessRow.Look look) {
+        switch (look.tap()) {
+            case SWITCH_ON: return look.pairOnSwitch() ? WIRELESS_ON_PAIR : WIRELESS_ON;
+            case PAIR: return PAIR;
+            case DEVELOPER: return WIRELESS_SETTINGS;
+            default: return WIRELESS_IDLE;
+        }
     }
 
     /** 확인이 토큰 때문에 안 되면 그 까닭이 먼저다: 넣은 토큰이 틀렸는지 여기서 안다 */
@@ -286,8 +318,13 @@ public final class SettingsPage {
 
     // ================= 누름 → 할 일 =================
     /** 부를 명령과 인자. 명령이 아닌 것은 command 가 null 이고 what 으로 가른다 */
-    public record Press(What what, String command, Map<String, String> args) {
-        public enum What { NONE, COMMAND, OPTIONS, LICENSES, REPORT, SKIP, GUIDE, /** 주사율 창 */ RATES, /** 케이블 안내 */ CABLE_HELP, REFRESH, BACKUP, RESTORE,
+    /**
+     * @param then 명령이 잘 된 뒤 이어 부를 명령 (인자 없음). 없으면 null
+     */
+    public record Press(What what, String command, Map<String, String> args, String then) {
+        public Press(What what, String command, Map<String, String> args) { this(what, command, args, null); }
+
+        public enum What { NONE, /** 개발자 옵션의 무선 디버깅 줄을 연다 */ WIRELESS_SETTINGS, COMMAND, OPTIONS, LICENSES, REPORT, SKIP, GUIDE, /** 주사율 창 */ RATES, /** 케이블 안내 */ CABLE_HELP, REFRESH, BACKUP, RESTORE,
             /** 배경 사진: 갤러리에서 고르기·없애기 ({@link PhoneWallpaper}) */ WALLPAPER, /** 오른쪽 칸을 열거나 닫는다 */ SIDE, /** 파일을 고른 뒤 command 를 부른다 */ FILE }
 
         static Press of(What w) { return new Press(w, null, Map.of()); }
@@ -297,7 +334,11 @@ public final class SettingsPage {
     public static Press press(Row r) {
         Press ubuntu = SettingsUbuntu.press(r);
         if (ubuntu != null) return ubuntu;
-        switch (r.id) {
+        switch (r.tap != null ? r.tap : r.id) {
+            case WIRELESS_ON: return Press.command(SET, set(PocketopSettings.WIRELESS_USE, "on"));
+            case WIRELESS_ON_PAIR: return new Press(Press.What.COMMAND, SET, set(PocketopSettings.WIRELESS_USE, "on"), PAIR_COMMAND);
+            case WIRELESS_SETTINGS: return Press.of(Press.What.WIRELESS_SETTINGS);
+            case WIRELESS_IDLE: return Press.of(Press.What.NONE);
             case UPDATE: return Press.command(UPDATE_COMMAND, Map.of());
             case PocketopSettings.MONITOR_HZ: return Press.of(Press.What.RATES);
             case CABLE_HELP: return Press.of(Press.What.CABLE_HELP);

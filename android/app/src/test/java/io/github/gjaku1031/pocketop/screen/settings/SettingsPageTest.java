@@ -177,7 +177,7 @@ class SettingsPageTest {
     @Test void 기준_화면의_지금은_켜고_끄는_줄이_없거나_다시_걸_수_없어도_보인다() {
         Values notUsed = values(Map.of(PocketopSettings.WIRELESS_USE, "off"), false, false, new SettingsPage.Connection(false, Pairing.PAIRED, PacesetterStatus.NOT_USED));
         assertEquals(List.of("cable_help", "monitor_name", "pacesetter_state"), monitorRows(notUsed));
-        assertTrue(row("pacesetter_state", notUsed).sub().contains("무선 디버깅 사용"), "무엇을 하면 되는지");
+        assertTrue(row("pacesetter_state", notUsed).sub().contains("‘무선 디버깅’"), "무엇을 하면 되는지");
         Values notPaired = values(Map.of(), false, false, new SettingsPage.Connection(true, Pairing.NONE, PacesetterStatus.NOT_PAIRED));
         assertEquals(List.of("cable_help", "monitor_name", PocketopSettings.PACESETTER, "pacesetter_state"), monitorRows(notPaired));
         Values off = values(Map.of(PocketopSettings.PACESETTER, "off"), false, false, PAIRED);
@@ -208,7 +208,8 @@ class SettingsPageTest {
     @Test void 무선_디버깅_쓰기와_자동_시작은_같은_명령으로_뒤집는다() {
         Row use = row(PocketopSettings.WIRELESS_USE, values(Map.of(), false, false));
         assertTrue(use.on(), "기본은 켬");
-        assertEquals(new SettingsPage.Press(SettingsPage.Press.What.COMMAND, SettingsPage.SET, SettingsPage.set(PocketopSettings.WIRELESS_USE, "off")), SettingsPage.press(use));
+        assertEquals(new SettingsPage.Press(SettingsPage.Press.What.COMMAND, SettingsPage.SET, SettingsPage.set(PocketopSettings.WIRELESS_USE, "off")), SettingsPage.press(use.flip()),
+                "켜진 무선 디버깅 줄은 오른쪽 켬·끔이 끈다 (줄의 누름은 다음 할 일)");
         Row auto = row(PocketopSettings.AUTO_START, values(Map.of(PocketopSettings.AUTO_START, "off"), false, false));
         assertFalse(auto.on());
         assertEquals(SettingsPage.set(PocketopSettings.AUTO_START, "on"), SettingsPage.press(auto).args());
@@ -240,7 +241,7 @@ class SettingsPageTest {
         String head = "지금 사용 불가: ";
         for (String now : List.of("on", "off")) {
             Map<String, ?> stored = Map.of("shellInput", now);
-            assertEquals(head + "설정에서 ‘무선 디버깅 사용’ 꺼짐",
+            assertEquals(head + "설정에서 ‘무선 디버깅’ 꺼짐",
                     shellInput(Map.of("shellInput", now, "wirelessDebugging", "off"), UBUNTU, true, Pairing.PAIRED, null).sub());
             assertEquals(head + "우분투 필요", shellInput(stored, SettingsUbuntu.Ubuntu.NONE, false, Pairing.NONE, null).sub());
             for (Pairing p : List.of(Pairing.NONE, Pairing.LOST))
@@ -264,10 +265,60 @@ class SettingsPageTest {
         assertFalse(row(PocketopSettings.WIRELESS_USE, off).on());
     }
 
-    @Test void 페어링은_지금_상태를_보인다() {
-        Values v = values(Map.of(), false, false, new SettingsPage.Connection(false, Pairing.LOST, PacesetterStatus.NOT_PAIRED));
-        assertEquals("페어링 해제됨 — 다시 페어링 필요", row("pair", v).value());
-        assertEquals("pacesetter_pair", SettingsPage.press(row("pair", v)).command());
+    /** 무선 디버깅 줄 하나의 여섯 상태: 줄의 작은 글, 줄의 누름, 오른쪽 켬·끔의 누름, '다시 페어링' 단추 */
+    private static Row wireless(String use, boolean wireless, Pairing p, PacesetterStatus s) {
+        return row(PocketopSettings.WIRELESS_USE, values(Map.of(PocketopSettings.WIRELESS_USE, use), false, false, new SettingsPage.Connection(wireless, p, s)));
+    }
+
+    private static final SettingsPage.Press PAIR = SettingsPage.Press.command("pacesetter_pair", Map.of()),
+            OPEN = SettingsPage.Press.of(SettingsPage.Press.What.WIRELESS_SETTINGS), NOTHING = SettingsPage.Press.of(SettingsPage.Press.What.NONE),
+            ON_PAIR = new SettingsPage.Press(SettingsPage.Press.What.COMMAND, SettingsPage.SET, SettingsPage.set(PocketopSettings.WIRELESS_USE, "on"), "pacesetter_pair"),
+            ON = SettingsPage.Press.command(SettingsPage.SET, SettingsPage.set(PocketopSettings.WIRELESS_USE, "on")),
+            OFF = SettingsPage.Press.command(SettingsPage.SET, SettingsPage.set(PocketopSettings.WIRELESS_USE, "off"));
+
+    private static void wirelessRow(Row r, String sub, SettingsPage.Press tap, SettingsPage.Press flip, boolean again) {
+        assertEquals("무선 디버깅", r.label());
+        assertEquals(SettingsPage.Kind.SWITCH, r.kind());
+        assertEquals(sub, r.sub());
+        assertEquals(tap, SettingsPage.press(r), sub + ": 줄의 누름");
+        assertEquals(flip, SettingsPage.press(r.flip()), sub + ": 켬·끔의 누름");
+        assertEquals(again, r.button() != null, sub + ": '다시 페어링' 단추");
+        if (again) {
+            assertEquals("다시 페어링", r.button().label());
+            assertEquals(PAIR, SettingsPage.press(r.button()));
+        }
+        assertTrue(r.info().contains("6자리 코드"), "페어링하는 법은 ⓘ 뒤에");
+    }
+
+    @Test void 무선_디버깅_줄은_상태마다_글과_누름이_정해져_있다() {
+        wirelessRow(wireless("off", false, Pairing.NONE, PacesetterStatus.NOT_USED), "쓰지 않음", ON_PAIR, ON_PAIR, false);
+        wirelessRow(wireless("on", true, Pairing.NONE, PacesetterStatus.NOT_PAIRED), "페어링 필요", PAIR, OFF, false);
+        wirelessRow(wireless("on", true, Pairing.NONE, PacesetterStatus.PAIRING), "알림에 6자리 코드 입력", OPEN, OFF, false);
+        wirelessRow(wireless("on", false, Pairing.PAIRED, PacesetterStatus.WIRELESS_OFF), "무선 디버깅 켜기 필요", OPEN, OFF, false);
+        wirelessRow(wireless("on", true, Pairing.LOST, PacesetterStatus.NOT_PAIRED), "페어링 해제됨", PAIR, OFF, false);
+        wirelessRow(wireless("on", true, Pairing.PAIRED, PacesetterStatus.APPLIED), "준비됨", NOTHING, OFF, true);
+    }
+
+    @Test void 페어링된_폰은_무선_디버깅을_다시_켜도_페어링하지_않는다() {
+        wirelessRow(wireless("off", true, Pairing.PAIRED, PacesetterStatus.NOT_USED), "쓰지 않음", ON, ON, false);
+        wirelessRow(wireless("off", true, Pairing.LOST, PacesetterStatus.NOT_USED), "쓰지 않음", ON_PAIR, ON_PAIR, false);
+    }
+
+    @Test void 무선_디버깅_줄은_영어로도_상태를_말한다() {
+        TestTexts.use("en");
+        try {
+            assertEquals("Not used", wireless("off", true, Pairing.PAIRED, PacesetterStatus.NOT_USED).sub());
+            assertEquals("Enter the 6-digit code in the notification", wireless("on", true, Pairing.NONE, PacesetterStatus.PAIRING).sub());
+            assertEquals("Ready", wireless("on", true, Pairing.PAIRED, PacesetterStatus.APPLIED).sub());
+            assertEquals("Pairing needed", wireless("on", true, Pairing.NONE, PacesetterStatus.NOT_PAIRED).sub(), "머리줄의 소문자 글도 줄에서는 첫 글자가 대문자");
+            assertEquals("Pair again", wireless("on", true, Pairing.PAIRED, PacesetterStatus.APPLIED).button().label());
+        } finally {
+            TestTexts.use("ko");
+        }
+    }
+
+    @Test void 연결과_권한에는_페어링_줄이_따로_없다() {
+        assertFalse(ids(Group.CONNECTION, values(Map.of(), false, false)).contains("pair"));
     }
 
     private static Values token(SettingsPage.Token t) {
@@ -333,7 +384,7 @@ class SettingsPageTest {
         for (Group g : Group.values()) {
             assertFalse(g.title().matches(".*[가-힣].*"), g.title());
             for (Row r : SettingsPage.rows(g, v))
-                for (String s : new String[]{r.label(), r.sub(), r.value()})
+                for (String s : new String[]{r.label(), r.sub(), r.value(), r.info(), r.button() == null ? null : r.button().label()})
                     assertFalse(s != null && s.matches("(?s).*[가-힣].*"), s);
         }
     }
