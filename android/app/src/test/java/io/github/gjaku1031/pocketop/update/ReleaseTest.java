@@ -13,7 +13,8 @@ import java.util.Arrays;
  * 예시 응답은 tools/ci/release.sh 가 만드는 릴리스(태그 build-N, 자산 pocketop-N.apk, 본문 versionCode·커밋 목록) 모양 그대로.
  */
 class ReleaseTest {
-    private static final String ASSET_URL = "https://api.github.com/repos/someone/pocketop/releases/assets/9001";
+    /** 공개 자산 주소: 인증 없이 받고 REST 의 시간당 한도에 들지 않는다 (결정 132) */
+    private static final String ASSET_URL = "https://github.com/someone/pocketop/releases/download/build-42/pocketop-42.apk";
 
     /** release.sh publish 가 올린 릴리스의 releases/latest 응답 (필드는 실제 응답에서 쓰는 것만 남김) */
     private static String latest(String tag, String body, String assets) {
@@ -26,10 +27,10 @@ class ReleaseTest {
             + "- 상단바에 한/영 입력 모드 칩, 터미널 위 초록 상자 없앰 (#33) (ac8e22e)\n"
             + "- CI: main 빌드를 GitHub Release 로 올리기, versionCode = run number (#5) (1c1059a)\n";
 
-    private static String apk(String name, String url, long size) {
-        return "{\"url\":\"" + url + "\",\"id\":9001,\"name\":\"" + name + "\",\"size\":" + size
+    private static String apk(String name, String downloadUrl, long size) {
+        return "{\"url\":\"https://api.github.com/repos/someone/pocketop/releases/assets/9001\",\"id\":9001,\"name\":\"" + name + "\",\"size\":" + size
                 + ",\"content_type\":\"application/vnd.android.package-archive\","
-                + "\"browser_download_url\":\"https://github.com/someone/pocketop/releases/download/build-42/" + name + "\"}";
+                + "\"browser_download_url\":\"" + downloadUrl + "\"}";
     }
 
     @Test
@@ -54,9 +55,19 @@ class ReleaseTest {
     }
 
     @Test
-    void 자산_주소가_GitHub_API_가_아니면_받지_않는다() {
-        // 자산 주소에는 토큰을 실어 보낸다 (ADR-0013: 토큰은 GitHub 밖으로 나가지 않는다)
-        String evil = apk("pocketop-42.apk", "https://example.com/repos/someone/pocketop/releases/assets/9001", 5);
+    void 공개_자산_주소가_아니면_받지_않는다() {
+        // REST 의 자산 주소(api.github.com)는 인증 없는 시간당 한도에 든다. 받는 곳은 github.com 의 releases/download 뿐이다
+        for (String bad : new String[]{"https://example.com/someone/pocketop/releases/download/build-42/pocketop-42.apk",
+                "https://api.github.com/repos/someone/pocketop/releases/assets/9001", "http://github.com/someone/pocketop/releases/download/build-42/pocketop-42.apk"}) {
+            String evil = apk("pocketop-42.apk", bad, 5);
+            UpdateFailure f = assertThrows(UpdateFailure.class, () -> Release.parse(latest("build-42", BODY, "[" + evil + "]"), Channel.DEV), bad);
+            assertEquals(UpdateFailure.Reason.NO_RELEASE, f.reason);
+        }
+    }
+
+    @Test
+    void 자산_주소가_없는_자산은_받지_않는다() {
+        String evil = "{\"url\":\"https://api.github.com/repos/someone/pocketop/releases/assets/9001\",\"name\":\"pocketop-42.apk\",\"size\":5}";
         UpdateFailure f = assertThrows(UpdateFailure.class, () -> Release.parse(latest("build-42", BODY, "[" + evil + "]"), Channel.DEV));
 
         assertEquals(UpdateFailure.Reason.NO_RELEASE, f.reason);

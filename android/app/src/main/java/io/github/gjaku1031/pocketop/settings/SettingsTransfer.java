@@ -17,7 +17,7 @@ public final class SettingsTransfer {
     private SettingsTransfer() { }
 
     /**
-     * Pocketop·문라이트 설정을 파일 글 하나로 (토큰·ssh 키·기기에 묶인 값·없앤 기능의 값은 빼고).
+     * Pocketop·문라이트 설정을 파일 글 하나로 (ssh 키·기기에 묶인 값·없앤 기능의 값은 빼고).
      *
      * @param c 아무 Context
      * @return {@link SettingsFile#encode} 의 글

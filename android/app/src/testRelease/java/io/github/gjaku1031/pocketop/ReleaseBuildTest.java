@@ -31,7 +31,7 @@ class ReleaseBuildTest {
     @Test void 밖에_내는_종류에는_건너뛰기가_없다() {
         UnlockSkip skip = UnlockSkip.ofThisBuild();
         assertFalse(skip.set(true));
-        SettingsPage.Values v = new SettingsPage.Values(Map.of(PocketopSettings.DEVELOPER, true), List.of(), skip.devBuild(), skip.on(), "", "", SettingsPage.Connection.NONE, SettingsUbuntu.Ubuntu.NONE, SettingsPage.Token.NONE);
+        SettingsPage.Values v = new SettingsPage.Values(Map.of(PocketopSettings.DEVELOPER, true), List.of(), skip.devBuild(), skip.on(), "", "", SettingsPage.Connection.NONE, SettingsUbuntu.Ubuntu.NONE);
         assertFalse(SettingsPage.rows(SettingsPage.Group.ABOUT, v).stream().anyMatch(r -> r.id().equals("skip")));
     }
 

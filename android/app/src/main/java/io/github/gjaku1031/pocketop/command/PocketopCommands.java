@@ -166,7 +166,6 @@ public final class PocketopCommands {
             @Override public void withdraw(String key) { notices.withdraw(key); }
             @Override public void failed(String text) { phoneScreen.toast(PhoneHeadline.Toast.WARN, text); }
         });
-        new io.github.gjaku1031.pocketop.update.TokenOffer(Updater.get(app), this::ask);   // Updater 가 쥔다
     }
 
     /** 알림에 세우고 답은 메인 스레드로 */
@@ -490,10 +489,8 @@ public final class PocketopCommands {
         @Override public String status() {
             return onMainText(() -> {
                 Updater u = up();
-                Long days = u.tokenDaysLeft();
                 return Texts.get(R.string.pocketop_update_installed, u.installedCode(), BuildConfig.VERSION_NAME) + "\n"
-                        + Texts.get(R.string.pocketop_update_state, u.line()) + "\n"
-                        + Texts.get(R.string.pocketop_update_token, !u.hasToken() ? Texts.get(R.string.pocketop_token_no) : u.tokenUnneeded() ? Texts.get(R.string.pocketop_token_unneeded) : days == null ? Texts.get(R.string.pocketop_token_yes) : Texts.get(R.string.pocketop_token_days, days));
+                        + Texts.get(R.string.pocketop_update_state, u.line());
             });
         }
 
@@ -531,19 +528,6 @@ public final class PocketopCommands {
         }
 
         @Override public void installOver() { notices.withdraw(ASK_INSTALL); }
-
-        @Override public boolean hasToken() { return onMain(() -> up().hasToken()); }
-
-        @Override public void saveToken(char[] token) throws IOException, InterruptedException {
-            CountDownLatch done = new CountDownLatch(1);
-            boolean[] ok = {false};
-            // Updater 가 글자열로 받는다: 여기서만 잠깐 글자열이 되고 로그·답에는 쓰지 않는다
-            String t = new String(token);
-            onMainRun(() -> up().setToken(t, () -> { ok[0] = true; done.countDown(); }, done::countDown));
-            if (!done.await(30, TimeUnit.SECONDS) || !ok[0]) throw new ShownFailure(Texts.get(R.string.pocketop_token_not_saved));
-        }
-
-        @Override public void clearToken() { onMainRun(() -> up().clearToken()); }
     }
 
     // ================= 우분투 =================

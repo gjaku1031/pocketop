@@ -3,17 +3,14 @@ package io.github.gjaku1031.pocketop.command;
 import io.github.gjaku1031.pocketop.R;
 import io.github.gjaku1031.pocketop.text.Texts;
 
-import java.io.IOException;
-
 /**
- * 업데이트 명령: 확인·받기는 명령, 설치는 폰, 토큰은 폰 모달.
- * 토큰은 명령 인자로 받지 않는다: {@code pocketop update token set} 이 폰 모달로 받아 Pocketop 안에서만 저장한다 (ADR-0013 개정).
- * 토큰 지우기는 위험한 명령이다 (폰 모달의 '허용' 뒤에만). 채널은 설정이다: {@code settings_set updateChannel} (ADR-0039).
+ * 업데이트 명령: 확인·받기는 명령, 설치는 폰. 저장소가 공개라 토큰은 없다 (결정 132).
+ * 채널은 설정이다: {@code settings_set updateChannel} (ADR-0039).
  */
 public final class UpdateCommands {
     /** 업데이트 일꾼. 운영은 update.Updater (메인 스레드) */
     public interface Port {
-        /** @return 지금 상태 여러 줄: 깔린 판, 새 버전·받기·설치 상태, 토큰 */
+        /** @return 지금 상태 여러 줄: 깔린 판, 새 버전·받기·설치 상태 */
         String status();
         /**
          * 최신 릴리스를 확인한다. 끝날 때까지 막는다.
@@ -40,18 +37,6 @@ public final class UpdateCommands {
         void askInstall(int version);
         /** 설치가 끝났거나 그만뒀다: 그 요청을 거둔다 */
         void installOver();
-        /** @return 업데이트 토큰이 저장돼 있는가 */
-        boolean hasToken();
-        /**
-         * 토큰을 저장한다 (Keystore 로 암호화).
-         *
-         * @param token 받은 토큰 (부른 쪽이 다 쓰고 지운다)
-         * @throws IOException          저장하지 못했다
-         * @throws InterruptedException 기다리는 동안 스레드가 끊겼다
-         */
-        void saveToken(char[] token) throws IOException, InterruptedException;
-        /** 저장한 토큰을 지운다 */
-        void clearToken();
     }
 
     private UpdateCommands() { }
@@ -110,27 +95,6 @@ public final class UpdateCommands {
                         job.done(() -> Texts.get(R.string.update_no_answer, port.status()));
                         return null;
                     });
-                }));
-        cs.add(Command.of("update_token_set", Texts.get(R.string.update_token_set_title)).grade(Grade.DEVELOPER)
-                .desc(Texts.get(R.string.token_set_desc))
-                .body(call -> {
-                    call.progress(Texts.get(R.string.token_waiting));
-                    char[] token = call.secret(R.string.update_token_set_title, R.string.update_token_hint);
-                    if (token == null) return Reply.fail(Texts.get(R.string.token_missing, Phone.WAIT_MINUTES));
-                    try {
-                        port.saveToken(token);
-                    } finally {
-                        java.util.Arrays.fill(token, '\0');
-                    }
-                    return Reply.ok(Texts.get(R.string.update_token_saved, port.check()));
-                }));
-        cs.add(Command.of("update_token_clear", Texts.get(R.string.update_token_clear_title))
-                .desc(Texts.get(R.string.update_token_clear_desc))
-                .dangerous()
-                .body(call -> {
-                    if (!port.hasToken()) return Reply.ok(Texts.get(R.string.update_token_none));
-                    port.clearToken();
-                    return Reply.ok(Texts.get(R.string.update_token_cleared));
                 }));
     }
 }

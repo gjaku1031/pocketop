@@ -4,7 +4,6 @@ import static org.junit.jupiter.api.Assertions.*;
 
 import io.github.gjaku1031.pocketop.settings.PocketopSettings;
 
-import org.json.JSONObject;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -16,16 +15,12 @@ import java.util.Locale;
 
 /** 명령으로 비밀값을 읽거나 넣는 길이 없다 (#16, 결정 42·70) */
 class NoSecretToolTest {
-    private static final String SECRET = "github_pat_EXAMPLE";
     @TempDir File dir;
-    /** 저장하는 쪽이 받은 값 */
-    private final List<String> saved = new ArrayList<>();
 
     /** 모든 포트의 가짜: 글을 묻는 메서드에는 'ok', 나머지는 빈 값 */
     @SuppressWarnings("unchecked")
     private <T> T port(Class<T> type) {
         return (T) Proxy.newProxyInstance(type.getClassLoader(), new Class<?>[]{type}, (p, m, a) -> {
-            if (m.getName().equals("saveToken")) saved.add(new String((char[]) a[0]));
             Class<?> r = m.getReturnType();
             return r == String.class ? "ok" : r == boolean.class ? (Object) true : r == int.class ? (Object) 0 : r == List.class ? List.of() : null;
         });
@@ -63,22 +58,10 @@ class NoSecretToolTest {
         return n.contains("token") || n.contains("password") || n.contains("secret") || n.contains("passphrase") || n.contains("unlock") || n.contains("biometric");
     }
 
-    @Test void 이름에_비밀값이_든_도구는_입력_요청과_지우기뿐이다() {
+    @Test void 이름에_비밀값이_든_도구는_없다() {
+        // 업데이트 토큰의 넣기·지우기는 저장소를 공개하며 없앴다 (결정 132). 백업 비밀번호는 백업 명령이 폰의 입력 창으로 받는다
         List<String> names = new ArrayList<>();
         for (Command c : all().all()) if (secret(c.name)) names.add(c.name);
-        assertEquals(List.of("update_token_set", "update_token_clear"), names);
-    }
-
-    @Test void 폰에서_넣은_토큰은_답과_진행_글에_없다() {
-        Commands cs = all();
-        Fakes.FakePhone phone = new Fakes.FakePhone();
-        phone.secret = SECRET.toCharArray();
-        StringBuilder seen = new StringBuilder();
-        Reply r = cs.run(new Call(cs.find("update_token_set"), new JSONObject(), Commands.phoneIo(phone, seen::append)));
-        assertFalse(r.error, r.text);
-        assertEquals(List.of(SECRET), saved, "저장하는 쪽에는 간다");
-        seen.append(r.text).append(cs.run(new Call(cs.find("update_status"), new JSONObject(), Commands.phoneIo(phone, seen::append))).text);
-        assertFalse(seen.toString().contains(SECRET), seen.toString());
-        assertEquals(0, phone.secret[0], "다 쓴 배열은 지운다");
+        assertEquals(List.of(), names);
     }
 }

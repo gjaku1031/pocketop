@@ -12,7 +12,6 @@ import java.util.Set;
  * <li>개발자 옵션: 켜면 개발자 옵션 등급의 명령이 모두 열린다.</li>
  * <li>무선 디버깅 쓰기: 켜면 같은 망에 adb 문이 열린다.</li>
  * </ul>
- * 비밀값(업데이트 토큰)은 따로 둔 저장소 {@code pocketop-update} 에 있어 설정 파일({@link SettingsFile#STORES})과 백업 어디에도 들지 않는다.
  * 명령이 없는 일을 새 설정 열쇠로 더하면 여기에도 넣는다: {@code command.NotCommands} 의 열쇠와 이 목록이 같은지 시험이 본다 (NotCommandsTest).
  * 안드로이드 API 를 쓰지 않는다.
  */

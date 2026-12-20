@@ -237,13 +237,7 @@ final class AndroidPhoneScreenSources {
                         io.github.gjaku1031.pocketop.pacesetter.MonitorPacesetter.of(act).status(),
                         io.github.gjaku1031.pocketop.shellinput.ShellInput.of(act).failure(),
                         io.github.gjaku1031.pocketop.pacesetter.WirelessAutoOff.of(act).keepsOff()),
-                UbuntuInfo.of(act).read(),
-                token(io.github.gjaku1031.pocketop.update.Updater.get(act)));
-    }
-
-    private static SettingsPage.Token token(io.github.gjaku1031.pocketop.update.Updater u) {
-        io.github.gjaku1031.pocketop.update.UpdateFailure f = u.state().failure != null ? u.state().failure : u.state().checkFailure;
-        return new SettingsPage.Token(u.hasToken(), u.tokenUnneeded(), u.tokenDaysLeft(), f != null && f.reason.tokenProblem ? f.reason.tile() : null);
+                UbuntuInfo.of(act).read());
     }
 
     /** 소리 출력: 고른 것, 지금 실제로 나가는 곳 ({@link AudioOut#resolve}), 고를 출력 장치 (같은 열쇠는 하나만) */

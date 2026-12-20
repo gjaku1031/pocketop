@@ -213,9 +213,6 @@
     <string name="ask_denied">%1$s: 폰에서 허용하지 않아 하지 않았습니다 (거절했거나 %2$d분 안에 답이 없음)</string>
     <string name="ask_wait_allow">%1$s (폰에서 허용)</string>
     <string name="ask_wait_secret">%1$s (폰에서 입력)</string>
-    <string name="token_set_desc">GitHub 토큰(비공개 저장소의 Release를 읽는 fine-grained 토큰)을 새로 넣는다. 토큰은 여기 인자로 주지 않는다: 폰의 Pocketop에 입력 창이 뜨고 사용자가 거기에 붙여 넣는다. 사용자에게 폰을 보라고 알린다.</string>
-    <string name="token_waiting">폰에서 토큰 입력 대기 중</string>
-    <string name="token_missing">토큰을 받지 못했습니다 (폰에서 입력하지 않았거나 %1$d분이 지남)</string>
     <string name="backup_waiting">폰에서 백업 비밀번호 대기 중</string>
     <string name="backup_export_desc">설정·앱 파일(게임 스트리밍 페어링 키 등)·우분투 전체를 비밀번호로 암호화한 파일 하나로 폰의 다운로드/Pocketop 폴더에 내보낸다 (게스트에서는 /sdcard/Download/Pocketop/). 몇 분 걸리고 우분투 데스크톱은 꺼진다. 비밀번호는 여기 인자로 받지 않는다: 폰의 Pocketop에 뜬 입력 창에 사용자가 두 번 넣는다.</string>
     <string name="backup_import_desc">Pocketop 백업 파일(.pocketopbak)에서 설정·앱 파일·우분투를 가져온다: 지금 우분투와 설정이 백업의 것으로 바뀌고 Pocketop이 다시 뜬다. 끝까지 풀어 확인한 뒤에야 바꾸므로 실패하면 지금 것이 그대로 남는다. 비밀번호는 폰의 Pocketop에 뜬 입력 창으로 받는다.</string>
@@ -278,7 +275,7 @@
 
     <!-- 업데이트 명령의 설명과 답 (command/UpdateCommands) -->
     <string name="update_status_title">업데이트 상태</string>
-    <string name="update_status_desc">설치된 Pocketop 버전, 새 버전이 있는지, 받기·설치 상태, 토큰이 있는지와 만료까지 남은 날.</string>
+    <string name="update_status_desc">설치된 Pocketop 버전, 새 버전이 있는지, 받기·설치 상태.</string>
     <string name="update_check_title">업데이트 확인</string>
     <string name="update_check_desc">최신 Pocketop 릴리스를 지금 확인한다 (평소에는 한 시간마다 저절로 확인한다).</string>
     <string name="update_download_title">업데이트 받기</string>
@@ -297,15 +294,6 @@
     <string name="update_offer_text">새 버전을 받아 안드로이드 설치 확인 창을 엽니다. 설치하면 Pocketop이 다시 시작되어 터미널 세션이 끊깁니다.</string>
     <string name="update_closes_programs">모니터에서 연 프로그램이 닫힙니다.</string>
     <string name="update_later_quit">나중에(종료 때)</string>
-    <string name="update_token_set_title">업데이트 토큰 넣기</string>
-    <string name="update_token_hint">GitHub 토큰 (github_pat_…)</string>
-    <string name="update_token_saved">토큰 저장됨. %1$s</string>
-    <string name="update_token_clear_title">업데이트 토큰 지우기</string>
-    <string name="update_token_clear_desc">저장된 GitHub 토큰을 지운다. 비공개 저장소면 그 뒤로 업데이트 확인이 ‘토큰 필요’로 실패한다.</string>
-    <string name="update_token_none">저장된 토큰 없음</string>
-    <string name="update_token_cleared">토큰 삭제됨</string>
-    <string name="token_unneeded_title">업데이트 토큰이 더는 필요하지 않음</string>
-    <string name="token_unneeded_text">Pocketop 저장소가 공개되어 토큰 없이 업데이트를 받음. 이 폰의 토큰을 지우고 GitHub 설정에서도 폐기 권장</string>
 
     <!-- 백업 명령의 설명과 답 (command/BackupCommands) -->
     <string name="backup_export_title">Pocketop 백업 내보내기</string>
@@ -328,7 +316,7 @@
 
     <!-- 파일로 주고받는 명령의 설명과 답 (command/FileCommands) -->
     <string name="file_settings_export_title">설정 내보내기</string>
-    <string name="file_settings_export_desc">Pocketop 설정과 게임 스트리밍 설정(화질·페어링한 PC 기록)을 JSON 파일 하나로 쓴다 (토큰·ssh 키는 담지 않는다). path는 게스트 경로 (폰 저장소는 /sdcard/…).</string>
+    <string name="file_settings_export_desc">Pocketop 설정과 게임 스트리밍 설정(화질·페어링한 PC 기록)을 JSON 파일 하나로 쓴다 (ssh 키는 담지 않는다). path는 게스트 경로 (폰 저장소는 /sdcard/…).</string>
     <string name="file_settings_export_arg">쓸 파일의 게스트 경로 (예: ~/pocketop-settings.json)</string>
     <string name="file_settings_exported">설정 내보냄: %1$s (%2$d바이트)</string>
     <string name="file_settings_import_title">설정 가져오기</string>
@@ -519,18 +507,12 @@
     <string name="upd_checking">확인 중…</string>
     <string name="upd_downloading">받는 중 %1$d%%</string>
     <string name="upd_installing">설치 중…</string>
-    <string name="upd_token_expired">토큰 만료</string>
-    <string name="upd_token_days">토큰 D-%1$d</string>
     <string name="upd_latest">최신 %1$s</string>
     <string name="upd_tap_download">눌러서 받기</string>
     <string name="upd_tap_install">눌러서 설치</string>
     <string name="upd_not_checked">확인 전</string>
     <string name="upd_new">새 버전 %1$s</string>
     <string name="upd_network">네트워크 안 됨</string>
-    <string name="upd_no_token">토큰 필요</string>
-    <string name="upd_token_rejected">토큰 만료·틀림</string>
-    <string name="upd_token_forbidden">토큰 권한 없음</string>
-    <string name="upd_token_no_access">토큰이 저장소 못 봄</string>
     <string name="upd_rate_limited">잠시 뒤 다시</string>
     <string name="upd_no_release">릴리스 없음</string>
     <string name="upd_no_stable">안정판이 아직 없음</string>
@@ -559,13 +541,7 @@
     <string name="pocketop_settings_skipped">읽을 수 없어 버린 값 %1$d개: %2$s.</string>
     <string name="pocketop_update_installed">설치된 버전: %1$d (%2$s)</string>
     <string name="pocketop_update_state">상태: %1$s</string>
-    <string name="pocketop_update_token">토큰: %1$s</string>
-    <string name="pocketop_token_yes">있음</string>
-    <string name="pocketop_token_unneeded">있음, 저장소가 공개돼 필요 없음 (pocketop update token clear)</string>
-    <string name="pocketop_token_days">있음, 만료까지 %1$d일</string>
-    <string name="pocketop_token_no">없음 (pocketop update token set)</string>
     <string name="pocketop_check_slow">확인이 60초 안에 끝나지 않음. 지금까지: %1$s</string>
-    <string name="pocketop_token_not_saved">토큰을 저장할 수 없습니다 (폰의 Keystore 오류)</string>
 
     <!-- 폰 화면 페이지와 타일 (PhoneScreenTiles, PhoneScreen, PhoneScreenState) -->
     <string name="pocketop_home">홈</string>
@@ -850,14 +826,6 @@
     <string name="settings_channel_sub">개발판에서 안정판으로 바꾸면 다음 안정판부터 받음</string>
     <string name="settings_channel_stable">안정판</string>
     <string name="settings_channel_dev">개발판</string>
-    <string name="settings_token">업데이트 토큰</string>
-    <string name="settings_token_sub">GitHub 저장소가 비공개인 동안만 필요. 이 폰에 암호화해 저장</string>
-    <string name="settings_token_none">넣지 않음</string>
-    <string name="settings_token_set">설정됨</string>
-    <string name="settings_token_unneeded">더는 필요 없음. 삭제 가능</string>
-    <string name="settings_token_days">설정됨 · %1$d일 남음</string>
-    <string name="settings_token_again">다시 넣기</string>
-    <string name="settings_token_clear">지우기</string>
     <string name="settings_licenses">라이선스와 고지</string>
     <string name="settings_developer">개발자 옵션</string>
     <string name="settings_developer_sub">개발·시험용 기능. 켜 두면 우분투의 프로그램과 adb로 연결된 컴퓨터, 폰의 다른 앱이 pocketop 명령으로 Pocketop의 설정·우분투·업데이트를 다룰 수 있음. 켤 때 경고와 본인 확인</string>
@@ -1019,7 +987,7 @@
     <string name="backup_imported_line">가져오기 끝: %1$s· 파일 %2$,d개 · %3$s — 예전 것 정리 중</string>
     <string name="import_left">옮기지 못한 설정 %1$d개, 이전 앱의 경로가 적힌 파일 %2$d개. 목록은 우분투의 %3$s</string>
     <string name="import_left_settings">옮기지 못한 설정: %1$s</string>
-    <string name="import_report_again">다른 앱의 백업에서 가져왔습니다. 이 앱에서 다시 할 것: 무선 디버깅 페어링, 안드로이드 권한, 업데이트 토큰.</string>
+    <string name="import_report_again">다른 앱의 백업에서 가져왔습니다. 이 앱에서 다시 할 것: 무선 디버깅 페어링, 안드로이드 권한.</string>
     <string name="import_report_settings">옮기지 못한 설정:</string>
     <string name="import_report_files">이전 앱의 경로가 적힌 파일 (고치지 않음. 그 파일을 쓰는 프로그램이 폴더를 찾지 못하면 직접 수정):</string>
     <string name="backup_importing">가져오는 중: 항목 %1$,d개 · %2$s</string>
@@ -1422,7 +1390,7 @@
     <string name="not_cmd_developer_where">설정 &gt; 업데이트와 정보 &gt; 개발자 옵션</string>
     <string name="not_cmd_wireless">무선 디버깅 켜기</string>
     <string name="not_cmd_wireless_where">설정 &gt; 연결과 권한 &gt; 무선 디버깅</string>
-    <string name="not_cmd_secret">비밀값 넣기 (업데이트 토큰·백업 비밀번호)</string>
+    <string name="not_cmd_secret">비밀값 넣기 (백업 비밀번호)</string>
     <string name="not_cmd_secret_where">명령이 띄운 폰의 입력 창</string>
     <string name="not_cmd_mic">마이크 소리 꺼내기</string>
     <string name="not_cmd_mic_where">우분투 프로그램이 \'Pocketop 마이크\' 입력을 직접 사용</string>
@@ -1438,7 +1406,7 @@
     <string name="help_scheduled">예약</string>
     <string name="help_optional">(선택)</string>
     <string name="help_notes_title">읽는 법</string>
-    <string name="help_notes" tools:ignore="TypographyDashes">pocketop help &lt;명령|묶음&gt;: 인자와 넣을 수 있는 값을 보인다.\n--json: 표준 출력에 JSON 한 줄 {\"ok\", \"exit\", \"command\", \"text\"}을 낸다. 진행과 기다림은 표준 오류로 간다.\n개발자 옵션 등급은 폰의 설정 &gt; 업데이트와 정보 &gt; 개발자 옵션이 켜져 있어야 돈다. 꺼져 있으면 끝 코드 3.\n폰에서 허용 등급은 사람이 폰에서 ‘허용’을 누르고 지문이나 화면 잠금으로 확인해야 돈다. 5분 안에 답이 없으면 거절(끝 코드 4). 부르기 전에 사람에게 폰을 보라고 알린다.\n[오래 걸림]은 끝날 때까지 진행을 보이며 기다린다. 명령줄을 끊어도 앱에서 일은 이어진다.\n[예약]은 바로 답하고 조금 뒤에 돈다. 이 세션이 끊길 수 있다. 결과는 pocketop status의 ‘마지막 예약한 일’.\n비밀값(토큰·비밀번호)은 인자로 받지 않는다. 사람이 폰의 입력 창에 넣는다.</string>
+    <string name="help_notes" tools:ignore="TypographyDashes">pocketop help &lt;명령|묶음&gt;: 인자와 넣을 수 있는 값을 보인다.\n--json: 표준 출력에 JSON 한 줄 {\"ok\", \"exit\", \"command\", \"text\"}을 낸다. 진행과 기다림은 표준 오류로 간다.\n개발자 옵션 등급은 폰의 설정 &gt; 업데이트와 정보 &gt; 개발자 옵션이 켜져 있어야 돈다. 꺼져 있으면 끝 코드 3.\n폰에서 허용 등급은 사람이 폰에서 ‘허용’을 누르고 지문이나 화면 잠금으로 확인해야 돈다. 5분 안에 답이 없으면 거절(끝 코드 4). 부르기 전에 사람에게 폰을 보라고 알린다.\n[오래 걸림]은 끝날 때까지 진행을 보이며 기다린다. 명령줄을 끊어도 앱에서 일은 이어진다.\n[예약]은 바로 답하고 조금 뒤에 돈다. 이 세션이 끊길 수 있다. 결과는 pocketop status의 ‘마지막 예약한 일’.\n비밀값(비밀번호)은 인자로 받지 않는다. 사람이 폰의 입력 창에 넣는다.</string>
     <string name="notify_title">폰 알림 보내기</string>
     <string name="notify_desc">폰에 알림 하나를 띄운다. 제목은 %1$d자, 글은 %2$d자까지(넘으면 자름). 1분에 다섯 개가 넘으면 한 줄로 묶고, 서른 개가 넘으면 받지 않는다. 폰의 설정에서 이 알림 채널을 끌 수 있다.</string>
     <string name="notify_arg_title">제목</string>
