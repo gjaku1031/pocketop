@@ -489,7 +489,6 @@ if not os.path.exists(src):
     sys.exit(22)
 shutil.copy(src, out)
 """
-RELEASE = "https://github.com/gjaku1031/pocketop/releases/download/fex-emu-wine-2612.1/fex-emu-wine-2612.1-arm64.deb"
 LAUNCHPAD = "https://launchpad.net/~fex-emu/+archive/ubuntu/fex/+files/fex-emu-wine_2612.1-1~r_arm64.deb"
 POOL = "https://ppa.launchpadcontent.net/fex-emu/fex/ubuntu/pool/main/f/fex-emu-wine/fex-emu-wine_2612.1-1~r_arm64.deb"
 
@@ -608,12 +607,12 @@ class Switch(unittest.TestCase):
             return []
 
     def test_finish_swaps_hangover_fex(self):
-        """앞 판의 폰에서 --finish: Hangover 를 다시 받지 않고, 우리 Release 에 아직 없으면(404) PPA 에서 FEX 를 받아 Hangover 의 FEX 와 맞바꾼다"""
+        """앞 판의 폰에서 --finish: Hangover 를 다시 받지 않고, PPA 에서 FEX 를 받아 Hangover 의 FEX 와 맞바꾼다 (우리 Release 는 묻지 않는다)"""
         net, fex = self.old_phone()
         shutil.copy(fex, net + "/" + LAUNCHPAD.replace("/", "_"))
         r = self.run_("pocketop-wine-install", "--finish")
         self.assertEqual(0, r.returncode, r.stdout)
-        self.assertEqual([RELEASE, LAUNCHPAD], self.asked(), "우리 Release 가 먼저, 없으면 조용히 다음")
+        self.assertEqual([LAUNCHPAD], self.asked(), "Launchpad 가 첫째 (우리 Release 에는 올리지 않는다)")
         self.assertNotIn("Hangover " + "11.16 받기", r.stdout)
         self.assertEqual(("installed", "not-installed", "not-installed"),
                          tuple(status(n) or "not-installed" for n in ("fex-emu-wine", "hangover-libarm64ecfex", "hangover-libwow64fex")))
@@ -632,7 +631,7 @@ class Switch(unittest.TestCase):
             f.write(b"not the pinned deb")
         r = self.run_("pocketop-wine-install", "--finish")
         self.assertEqual(0, r.returncode, r.stdout)
-        self.assertEqual([RELEASE, LAUNCHPAD, POOL], self.asked())
+        self.assertEqual([LAUNCHPAD, POOL], self.asked())
         self.assertIn("확인된 파일과 달라 깔지 않고 Hangover에 든 FEX로 둡니다", r.stdout)
         self.assertEqual(("not-installed", "installed", "installed"),
                          tuple(status(n) or "not-installed" for n in ("fex-emu-wine", "hangover-libarm64ecfex", "hangover-libwow64fex")))

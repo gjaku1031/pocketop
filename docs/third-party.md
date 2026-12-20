@@ -125,7 +125,7 @@ Bannerlator 는 [The412Banner/Bannerlator](https://github.com/The412Banner/Banne
 | 고친 KWin 과 Mesa (`+droiddeck1`) | 같은 릴리스. 소스는 우분투 소스 패키지와 DroidDeck `tools/ubuntu/patches/` | GPL-2.0-or-later, MIT 등 | 그대로 |
 | DD-Turnip v1.8.0 | Droid-Deck/Drivers | GPL-3.0 과 Mesa 의 MIT 등 (zip 안 `LICENSES/`, `NOTICE`) | 그대로 |
 | herdr | herdrdev/herdr 의 릴리스. 예전 판이 준비한 우분투는 앱이 최신 것을 받는다. 이것을 고정해 받던 확장 ssh 는 #216 에서 저장소를 떠났다 | Apache-2.0 | 그대로 |
-| Hangover 11.16 과 FEX 2612.1 (설정 › 우분투의 Wine) | Hangover 는 [AndreRH/hangover](https://github.com/AndreRH/hangover) 의 Release, FEX 는 Hangover 에 든 것 대신 [FEX 공식 PPA](https://launchpad.net/~fex-emu/+archive/ubuntu/fex) 의 `fex-emu-wine` deb 하나. 둘 다 sha256 고정 (`guest/rootfs/usr/local/sbin/pocketop-wine-install`). Hangover 는 폰에서 디버그 정보와 개발 파일만 빼고 다시 묶어 깐다. FEX 는 그대로. PPA 는 새 판이 오면 옛 deb 를 치우고 30일 뒤 지우므로, 같은 deb 를 이 저장소의 Release `fex-emu-wine-<판>` 에도 두고 먼저 받는다. 어디서도 받지 못하면 Hangover 에 든 FEX 를 쓴다 | Wine·Hangover LGPL-2.1-or-later, FEX·Box64 MIT | Hangover 는 그대로 (우리가 싣지 않음). FEX deb 는 고치지 않고 우리 Release 로 다시 나눈다 (MIT, deb 안의 `copyright` 그대로) |
+| Hangover 11.16 과 FEX 2612.1 (설정 › 우분투의 Wine) | Hangover 는 [AndreRH/hangover](https://github.com/AndreRH/hangover) 의 Release, FEX 는 Hangover 에 든 것 대신 [FEX 공식 PPA](https://launchpad.net/~fex-emu/+archive/ubuntu/fex) 의 `fex-emu-wine` deb 하나. 둘 다 sha256 고정 (`guest/rootfs/usr/local/sbin/pocketop-wine-install`). Hangover 는 폰에서 디버그 정보와 개발 파일만 빼고 다시 묶어 깐다. FEX 는 그대로. PPA 는 새 판이 오면 옛 deb 를 치우고 30일 뒤 지운다. 이 저장소의 Release 에는 올리지 않으므로, 그 뒤 PPA 에서 받지 못하면 Hangover 에 든 FEX 를 쓴다 | Wine·Hangover LGPL-2.1-or-later, FEX·Box64 MIT | 그대로 (우리가 싣지도 다시 나누지도 않음) |
 
 ### 데스크탑 팩의 자산
 

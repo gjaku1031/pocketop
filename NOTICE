@@ -96,6 +96,4 @@ Downloaded by the phone during setup, not part of this repository or the app
   keeps its own license under /usr/share/doc/*/copyright in the guest.
   Turning on Wine in Settings › Ubuntu downloads Hangover (Wine,
   LGPL-2.1-or-later; Box64, MIT) from its GitHub releases and FEX (MIT)
-  from the FEX-Emu project's official Launchpad PPA. The same unmodified
-  FEX package is also redistributed as an asset of this repository's
-  GitHub release "fex-emu-wine-<version>", with its copyright file inside.
+  from the FEX-Emu project's official Launchpad PPA.

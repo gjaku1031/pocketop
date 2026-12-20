@@ -34,13 +34,11 @@ VERSION=11.16 TAIL=+pocketop1
 FILE=hangover_${VERSION}_ubuntu2604_resolute_arm64.tar
 URL=https://github.com/AndreRH/hangover/releases/download/hangover-$VERSION/$FILE
 SHA=bdf7d91d67367a3dc6e856be3c6ab16e8d3b9049e7cd197844df20a7e4b45c52
-# FEX: 첫째는 Pocketop 의 Release 에 따로 둔 것 (태그 fex-emu-wine-<판>, 데스크탑 팩처럼 판마다 태그 하나. 올리는 것은 릴리스 때 메인이 한다).
-# 아직 없으면(404) 다음으로. Launchpad 의 +files 는 파일을 지닌 librarian 으로 보낸다. 안 되면 pool 에서
+# FEX: 공식 PPA 에서만 받는다 (우리 Release 에는 올리지 않는다, 사용자 12-20). Launchpad 의 +files 는 파일을 지닌 librarian 으로 보낸다. 안 되면 pool 에서.
+# PPA 가 옛 판을 치워 둘 다 없으면 Hangover 에 든 FEX 로 둔다 (아래)
 FEX_VERSION=2612.1-1~r
 FEX_FILE=fex-emu-wine_${FEX_VERSION}_arm64.deb
-FEX_TAG=fex-emu-wine-${FEX_VERSION%%-*}
-FEX_URLS=("https://github.com/gjaku1031/pocketop/releases/download/$FEX_TAG/$FEX_TAG-arm64.deb"
-  "https://launchpad.net/~fex-emu/+archive/ubuntu/fex/+files/$FEX_FILE" "https://ppa.launchpadcontent.net/fex-emu/fex/ubuntu/pool/main/f/fex-emu-wine/$FEX_FILE")
+FEX_URLS=("https://launchpad.net/~fex-emu/+archive/ubuntu/fex/+files/$FEX_FILE" "https://ppa.launchpadcontent.net/fex-emu/fex/ubuntu/pool/main/f/fex-emu-wine/$FEX_FILE")
 FEX_SHA=${POCKETOP_WINE_FEX_SHA:-146bcf48276fd8d57bbf799ff0297113ff62972449cb0651694b48ce62de6532}   # 시험만 바꾼다 (지어낸 deb)
 # Hangover 가 FEX 를 담은 꾸러미 둘: fex-emu-wine 과 같이 깔 수 없다 (Conflicts)
 HANGOVER_FEX=(hangover-libarm64ecfex hangover-libwow64fex)
