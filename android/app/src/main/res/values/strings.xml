@@ -67,7 +67,7 @@
     <string name="settings_pocketop_color_code">Color code %1$s</string>
     <string name="widgets_side_show">Show the right column</string>
     <string name="widgets_side_on">Turn off to give tiles the whole screen</string>
-    <string name="widgets_side_off">Turn on to bring back the right column and tile places as they were. The column pauses while it’s off</string>
+    <string name="widgets_side_off">Turn on to bring back the right column and tile places</string>
     <!-- 오른쪽 칸의 알림 목록 (#195) -->
     <string name="side_alerts_none">No alerts</string>
     <string name="side_alerts_now">just now</string>
@@ -835,7 +835,7 @@
     <string name="settings_skip">Skip the fingerprint check</string>
     <string name="settings_skip_sub">Test builds only. Turns off when the app restarts</string>
     <string name="settings_wireless_use_on">Also turns on the phone’s wireless debugging. Keeps desktop apps running and enables high refresh rate. Once shell helpers start, wireless debugging is turned off for security and only turned on briefly to restart them. Turned back on after a restart</string>
-    <string name="settings_wireless_use_off">Also turns off the phone’s wireless debugging. Desktop apps may be closed unless the program limit is lifted (on Android 14 and later, “Disable child process restrictions” in developer options is the recommended way). The monitor runs at its default rate. Phone terminal and game streaming still work</string>
+    <string name="settings_wireless_use_off">Also turns off the phone’s wireless debugging. Desktop apps may be closed unless the program limit is lifted (on Android 14 and later, “Disable child process restrictions” in developer options is the recommended way). The monitor runs at its default rate</string>
     <string name="settings_pair">Pairing</string>
     <string name="settings_pair_done">Paired</string>
     <string name="settings_wireless_off_ask">Turn off wireless debugging?</string>
@@ -1157,7 +1157,7 @@
     <string name="settings_ubuntu_doing">Working</string>
     <string name="settings_ubuntu_doing_sub">Continues if you leave this screen</string>
     <string name="settings_ubuntu_stop">Stop</string>
-    <string name="settings_ubuntu_stop_sub">Nothing replaced yet. Your Ubuntu stays</string>
+    <string name="settings_ubuntu_stop_sub">Nothing replaced yet</string>
     <string name="settings_ubuntu_failed">Last job failed</string>
     <string name="settings_ubuntu_rev">Guest revision %1$d</string>
     <string name="settings_ubuntu_old">Update needed</string>

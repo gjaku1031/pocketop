@@ -67,7 +67,7 @@
     <string name="settings_pocketop_color_code">색 코드 %1$s</string>
     <string name="widgets_side_show">오른쪽 칸 보이기</string>
     <string name="widgets_side_on">끄면 왼쪽이 화면 전체를 쓰고 한 줄에 타일이 더 들어감</string>
-    <string name="widgets_side_off">켜면 오른쪽 칸과 타일 자리가 그대로 돌아옴. 꺼 둔 동안 이 칸은 쉼</string>
+    <string name="widgets_side_off">켜면 오른쪽 칸과 타일 자리가 돌아옴</string>
     <!-- 오른쪽 칸의 알림 목록 (#195) -->
     <string name="side_alerts_none">알림 없음</string>
     <string name="side_alerts_now">방금</string>
@@ -835,7 +835,7 @@
     <string name="settings_skip">생체 확인 건너뛰기</string>
     <string name="settings_skip_sub">시험용 빌드 전용. 앱을 다시 시작하면 꺼짐</string>
     <string name="settings_wireless_use_on">켜면 폰의 무선 디버깅도 켬. 데스크톱 앱 종료 방지, 고주사율·기준 화면에 필요. 셸 상주를 띄운 뒤에는 보안을 위해 무선 디버깅을 끄고, 상주를 다시 띄울 때만 잠깐 켬. 폰을 다시 시작하면 자동으로 다시 켬</string>
-    <string name="settings_wireless_use_off">끄면 폰의 무선 디버깅도 끔. 프로그램 수 한도를 풀지 않았으면 데스크톱 앱이 종료될 수 있음(안드로이드 14 이상은 개발자 옵션의 ‘자식 프로세스 제한 사용 중지’로 해제 권장). 모니터는 기본 주사율. 폰 터미널과 게임 스트리밍은 그대로</string>
+    <string name="settings_wireless_use_off">끄면 폰의 무선 디버깅도 끔. 프로그램 수 한도를 풀지 않았으면 데스크톱 앱이 종료될 수 있음(안드로이드 14 이상은 개발자 옵션의 ‘자식 프로세스 제한 사용 중지’로 해제 권장). 모니터는 기본 주사율</string>
     <string name="settings_pair">페어링</string>
     <string name="settings_pair_done">페어링됨</string>
     <string name="settings_wireless_off_ask">무선 디버깅을 끄시겠습니까?</string>
@@ -1157,7 +1157,7 @@
     <string name="settings_ubuntu_doing">하는 중</string>
     <string name="settings_ubuntu_doing_sub">이 화면을 떠나도 계속 진행</string>
     <string name="settings_ubuntu_stop">멈추기</string>
-    <string name="settings_ubuntu_stop_sub">아직 바꾸기 전. 쓰던 우분투는 그대로</string>
+    <string name="settings_ubuntu_stop_sub">아직 바꾸기 전</string>
     <string name="settings_ubuntu_failed">마지막 작업 실패</string>
     <string name="settings_ubuntu_rev">게스트 버전 %1$d</string>
     <string name="settings_ubuntu_old">갱신 필요</string>
