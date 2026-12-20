@@ -6,8 +6,8 @@ import io.github.gjaku1031.pocketop.input.KeyRoute;
 import io.github.gjaku1031.pocketop.moonlight.MoonlightStream;
 
 /**
- * 문라이트 모니터 앱의 adapter ({@link MonitorApps}): 오면 마지막 스트림 PC 에 붙고, 떠나면 연결만 끊는다 (#15 정한 것 7).
- * 키는 스트림 PC 로, 진짜 뗌이 오지 않을 때는 PC 에 눌러 둔 키·버튼을 뗀다 (#85·#352). 세션에 하나 (스트림이 세션 것이다)
+ * 문라이트 모니터 앱의 adapter ({@link MonitorApps}): 오면 마지막 스트림 PC 에 붙고, 떠나면 연결만 끊는다 (PC 세션과 가상 화면은 남겨 다시 오면 곧 잇는다).
+ * 키는 스트림 PC 로, 진짜 뗌이 오지 않을 때는 PC 에 눌러 둔 키·버튼을 뗀다. 세션에 하나 (스트림이 세션 것이다)
  */
 public final class MoonlightApp implements MonitorApps.Adapter {
     /** 세션의 스트림 (처음 부를 때 만든다) */
@@ -15,6 +15,12 @@ public final class MoonlightApp implements MonitorApps.Adapter {
     /** 만들어 둔 스트림만 (없으면 null, 여기서 만들지 않는다) */
     private final java.util.function.Supplier<MoonlightStream> made;
 
+    /**
+     * adapter 를 만든다. 세션이 하나 만든다.
+     *
+     * @param stream 세션의 스트림 (처음 부를 때 만든다)
+     * @param made   만들어 둔 스트림만 (없으면 null 을 주고 만들지 않는다): 눌러 둔 것 떼기처럼 엿보기만 하는 곳이 쓴다
+     */
     public MoonlightApp(java.util.function.Supplier<MoonlightStream> stream, java.util.function.Supplier<MoonlightStream> made) {
         this.stream = stream;
         this.made = made;
@@ -32,7 +38,7 @@ public final class MoonlightApp implements MonitorApps.Adapter {
                 if (!k.down() && !k.up()) return true;
                 MoonlightStream s = stream.get();
                 s.input().key(k.code(), k.scan(), k.device(), k.down(), k.repeat(), k.modifiers());
-                // 키 지연 재기 (#325): 켰을 때만, 누름의 시각만 (키 값은 적지 않는다)
+                // 키 지연 재기: 켰을 때만, 누름의 시각만 (키 값은 적지 않는다)
                 io.github.gjaku1031.pocketop.moonlight.KeyTiming kt = s.keyTiming();
                 if (k.down() && k.repeat() == 0 && kt.on()) kt.down(k.eventTime(), k.rxNanos(), System.nanoTime(), System.currentTimeMillis());
                 return true;

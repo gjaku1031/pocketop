@@ -1,7 +1,7 @@
 package io.github.gjaku1031.pocketop.monitorapp;
 
 /**
- * 모니터 모드 고르기 (#165): 지금 해상도의 모드 가운데 {@link #MAX_HZ} 이하로 주사율이 가장 높은 것.
+ * 모니터 모드 고르기: 지금 해상도의 모드 가운데 {@link #MAX_HZ} 이하로 주사율이 가장 높은 것.
  * 모니터 화면이 창에 원하는 모드로 걸고({@code MonitorPresentation.onCreate}), 같은 주사율을 우분투 GUI 화면이 바라는 주사율로 쓴다
  * ({@code MonitorPresentation.maxRefresh}: setFrameRate, 모니터 시계의 출발점. 지금 도는 주사율이 더 높으면 그쪽). 예전엔 PocketopActivity 와 MonitorPresentation 이
  * 같은 고르기를 따로 했다. 순수.
@@ -18,6 +18,13 @@ public final class MonitorModes {
     /**
      * 지금 해상도(curW x curH)인 모드 가운데 MAX_HZ 이하로 주사율이 가장 높은 것의 번호. 같은 주사율이면 앞의 것, 없으면 -1.
      * w·h·hz 는 같은 번호끼리 모드 하나 (Display.getSupportedModes 의 순서)
+     *
+     * @param curW 지금 해상도의 너비 (px)
+     * @param curH 지금 해상도의 높이 (px)
+     * @param w    모드마다의 너비 (px)
+     * @param h    모드마다의 높이 (px)
+     * @param hz   모드마다의 주사율 (Hz)
+     * @return 고른 모드의 번호 (배열 자리). 맞는 것이 없으면 -1
      */
     public static int best(int curW, int curH, int[] w, int[] h, float[] hz) {
         int pick = -1;

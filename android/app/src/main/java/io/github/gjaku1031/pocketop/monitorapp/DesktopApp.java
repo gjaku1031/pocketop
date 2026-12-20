@@ -9,17 +9,34 @@ import io.github.gjaku1031.pocketop.input.KeyRoute;
 public final class DesktopApp implements MonitorApps.Adapter {
     /** 컴포지터(:wayland)와 게스트 쪽. 운영은 {@code GuiClient}·{@code GuestState} */
     public interface Compositor {
-        /** 물리 키의 스캔코드(= Linux evdev) 누름·뗌 */
+        /**
+         * 물리 키 하나를 컴포지터로 보낸다.
+         *
+         * @param scan 스캔코드 (= Linux evdev 키 번호)
+         * @param down true 면 누름, false 면 뗌
+         */
         void key(int scan, boolean down);
         /** 컴포지터 프로세스째 내린다 */
         void quit();
-        /** 컴포지터 프로세스째 새로 띄운다 (#114) */
+        /** 컴포지터 프로세스째 새로 띄운다: 뜨지 않거나 잇달아 죽어 멈춘 데스크탑을 사람이 다시 고를 때 */
         void restart();
-        /** 데스크탑을 바라나 (#40). false 면 컴포지터는 두고 데스크탑만 내린다 */
+        /**
+         * 데스크탑을 바라는지 알린다.
+         *
+         * @param on true 면 데스크탑을 띄우고, false 면 컴포지터는 두고 데스크탑만 내린다
+         */
         void desktopWanted(boolean on);
-        /** 마우스가 갈 곳 (시험에서는 null) */
+        /**
+         * 마우스가 갈 곳.
+         *
+         * @return 컴포지터 연결 (시험에서는 null)
+         */
         io.github.gjaku1031.pocketop.gui.GuiClient client();
-        /** 모니터 안내를 정할 데스크탑 상태: 우분투·데스크탑 설치, 데스크탑이 떴는지·포기했는지·띄운 지 얼마, 브라우저 여는 중 */
+        /**
+         * 모니터 안내를 정할 데스크탑 상태를 채운다: 우분투·데스크탑 설치, 데스크탑이 떴는지·포기했는지·띄운 지 얼마, 브라우저 여는 중.
+         *
+         * @param st 채울 곳 (Pocketop 이 내린 까닭은 부르는 쪽이 채운다)
+         */
         void readNotice(MonitorNotice.State st);
     }
 
@@ -27,11 +44,17 @@ public final class DesktopApp implements MonitorApps.Adapter {
     /** 데스크탑으로 내보내는 한글 조합 (폰 터미널 것과 따로) */
     private final io.github.gjaku1031.pocketop.input.HangulInput.Composition text;
     /**
-     * 데스크탑에 누름을 보낸 키의 스캔코드 (#355). 뗌은 여기 있는 키만 보내고, 데스크탑을 떠날 때(문라이트로) 남은 것을 뗀다:
+     * 데스크탑에 누름을 보낸 키의 스캔코드. 뗌은 여기 있는 키만 보내고, 데스크탑을 떠날 때(문라이트로) 남은 것을 뗀다:
      * 떠난 뒤의 뗌은 데스크탑에 가지 않아 게스트에 그 키가 눌린 채 남는다. 들어온 뒤 뗌만 온 키(문라이트를 끊은 단축키)는 보내지 않는다
      */
     private final java.util.Set<Integer> keysDown = new java.util.HashSet<>();
 
+    /**
+     * adapter 를 만든다. Activity 가 붙을 때 그 Activity 의 컴포지터 연결로 만든다.
+     *
+     * @param compositor 컴포지터와 게스트 쪽
+     * @param text       데스크탑으로 내보내는 한글 조합기 (폰 터미널 것과 따로)
+     */
     public DesktopApp(Compositor compositor, io.github.gjaku1031.pocketop.input.HangulInput.Composition text) {
         this.compositor = compositor;
         this.text = text;
@@ -47,7 +70,7 @@ public final class DesktopApp implements MonitorApps.Adapter {
      * 데스크탑: 물리 키보드의 스캔코드를 그대로 컴포지터로 (반복은 게스트가 한다).
      * Ctrl+Space 한/영과 한글 조합은 폰 터미널과 같은 규칙: 글자는 게스트 pocketop-ime 로 (ADR-0008).
      * <p>
-     * 누름을 게스트로 보낸 키는 뗄 때까지 게스트 것이다 (#98): 그 반복과 뗌은 조합기가 먹지 못한다.
+     * 누름을 게스트로 보낸 키는 뗄 때까지 게스트 것이다: 그 반복과 뗌은 조합기가 먹지 못한다.
      * 조합기는 키를 그때의 상태로만 보아서, 누른 사이에 상태가 바뀌면 누름은 흘리고 뗌은 먹는다 (조합이 시작된 뒤의 백스페이스 뗌,
      * 수식키를 먼저 뗀 조합의 글자 뗌, 한/영이 바뀌거나 입력란이 생긴 뒤의 뗌, Ctrl 을 쥔 뒤의 스페이스 뗌).
      * 뗌이 안 가면 게스트는 그 키를 눌린 것으로 알아 게스트 앱이 혼자 되풀이하고, 컴포지터는 그 키의 다음 누름을 버린다
