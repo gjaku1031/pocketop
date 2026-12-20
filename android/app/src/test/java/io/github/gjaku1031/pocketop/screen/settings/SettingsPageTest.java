@@ -23,7 +23,7 @@ import java.util.Map;
 class SettingsPageTest {
     private static Values values(Map<String, ?> stored, boolean dev, boolean skip) { return values(stored, dev, skip, SettingsPage.Connection.NONE); }
 
-    private static Values values(Map<String, ?> stored, boolean dev, boolean skip, SettingsPage.Connection c) { return new Values(stored, TermTheme.BUILT_IN, dev, skip, "0.1", "", c, SettingsUbuntu.Ubuntu.NONE, SettingsPage.Token.NONE); }
+    private static Values values(Map<String, ?> stored, boolean dev, boolean skip, SettingsPage.Connection c) { return new Values(stored, TermTheme.BUILT_IN, dev, skip, "0.1", "", c, SettingsUbuntu.Ubuntu.NONE); }
 
     private static Row row(String id, Values v) {
         for (Group g : Group.values()) for (Row r : SettingsPage.rows(g, v)) if (r.id().equals(id)) return r;
@@ -228,7 +228,7 @@ class SettingsPageTest {
 
     private static Row shellInput(Map<String, ?> stored, SettingsUbuntu.Ubuntu u, boolean wireless, Pairing p, String failure) {
         return row("shellInput", new Values(stored, TermTheme.BUILT_IN, false, false, "0.1", "",
-                new SettingsPage.Connection(wireless, p, PacesetterStatus.APPLIED, failure, false), u, SettingsPage.Token.NONE));
+                new SettingsPage.Connection(wireless, p, PacesetterStatus.APPLIED, failure, false), u));
     }
 
     @Test void 다른_앱을_열어도_모니터로는_처음에_꺼져_있고_누르면_뒤집는다() {
@@ -264,7 +264,7 @@ class SettingsPageTest {
 
     @Test void 스스로_끄기가_무선_디버깅을_꺼_두었으면_다른_앱을_열어도_모니터로는_켜기를_조르지_않는다() {
         Values kept = new Values(Map.of("shellInput", "on"), TermTheme.BUILT_IN, false, false, "0.1", "",
-                new SettingsPage.Connection(false, Pairing.PAIRED, PacesetterStatus.APPLIED, null, true), UBUNTU, SettingsPage.Token.NONE);
+                new SettingsPage.Connection(false, Pairing.PAIRED, PacesetterStatus.APPLIED, null, true), UBUNTU);
         assertEquals(null, row("shellInput", kept).sub(), "상주가 대신하니 무선 디버깅이 꺼져 있어도 쓸 수 있다");
         assertEquals("지금 사용 불가: 무선 디버깅 켜기 필요", shellInput(Map.of("shellInput", "on"), UBUNTU, false, Pairing.PAIRED, null).sub(),
                 "스스로 끄기가 맡지 않았으면 그대로 조른다");
@@ -359,7 +359,7 @@ class SettingsPageTest {
             boolean ko = lang.equals("ko");
             for (SettingsPage.Connection c : List.of(PAIRED, SettingsPage.Connection.NONE, new SettingsPage.Connection(true, Pairing.NONE, PacesetterStatus.PAIRING)))
                 for (SettingsUbuntu.Ubuntu u : List.of(UBUNTU, SettingsUbuntu.Ubuntu.NONE, busy)) {
-                    Values v = new Values(Map.of(PocketopSettings.DEVELOPER, true), TermTheme.BUILT_IN, true, true, "0.1", "", c, u, SettingsPage.Token.NONE).monitor(dell(120, 144));
+                    Values v = new Values(Map.of(PocketopSettings.DEVELOPER, true), TermTheme.BUILT_IN, true, true, "0.1", "", c, u).monitor(dell(120, 144));
                     for (Group g : Group.values()) for (Row r : SettingsPage.rows(g, v)) {
                         int label = r.kind() == SettingsPage.Kind.NOTE ? (ko ? SUB_KO : SUB_EN) : ko ? LABEL_KO : LABEL_EN;
                         assertTrue(r.label().length() <= label, lang + " 제목: " + r.label());
@@ -386,33 +386,9 @@ class SettingsPageTest {
         assertFalse(ids(Group.CONNECTION, values(Map.of(), false, false)).contains("pair"));
     }
 
-    private static Values token(SettingsPage.Token t) {
-        return new Values(Map.of(), TermTheme.BUILT_IN, false, false, "0.1", "", SettingsPage.Connection.NONE, SettingsUbuntu.Ubuntu.NONE, t);
-    }
-
-    @Test void 토큰이_없으면_바로_넣고_있으면_다시_넣기와_지우기를_고른다() {
-        Row none = row("token", token(SettingsPage.Token.NONE));
-        assertEquals("넣지 않음", none.value());
-        assertEquals(SettingsPage.Press.command("update_token_set", Map.of()), SettingsPage.press(none));
-        Values v = token(new SettingsPage.Token(true, false, 12L, null));
-        assertEquals("설정됨 · 12일 남음", row("token", v).value());
-        assertEquals(SettingsPage.Press.What.OPTIONS, SettingsPage.press(row("token", v)).what());
-        assertTrue(SettingsPage.actions("token"));
-        assertEquals(List.of("update_token_set", "update_token_clear"),
-                SettingsPage.options("token", v).stream().map(o -> SettingsPage.choose("token", o.value()).command()).toList());
-        assertTrue(SettingsPage.quiet("update_token_set"));
-    }
-
-    @Test void 토큰_때문에_확인이_안_되면_그_까닭이_먼저_보인다() {
-        assertEquals("토큰 권한 없음", row("token", token(new SettingsPage.Token(true, false, 12L, "토큰 권한 없음"))).value());
-        assertEquals("토큰 만료", row("token", token(new SettingsPage.Token(true, false, -1L, null))).value());
-        assertEquals("설정됨", row("token", token(new SettingsPage.Token(true, false, null, null))).value());
-    }
-
-    @Test void 저장소가_공개되면_토큰을_지워도_된다고_보인다() {
-        Values v = token(new SettingsPage.Token(true, true, null, null));
-        assertEquals("더는 필요 없음. 삭제 가능", row("token", v).value());
-        assertEquals(SettingsPage.Press.What.OPTIONS, SettingsPage.press(row("token", v)).what());
+    @Test void 업데이트와_정보에_토큰_줄이_없다() {
+        // 저장소가 공개돼 업데이트 토큰을 없앴다 (결정 132)
+        assertFalse(ids(Group.ABOUT, values(Map.of(PocketopSettings.DEVELOPER, true), true, false)).contains("token"));
     }
 
     @Test void 글꼴과_테마는_들어_있는_것_가운데_고른다() {

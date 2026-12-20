@@ -21,7 +21,7 @@ import java.util.TreeMap;
 /**
  * 설정 내보내기·가져오기 파일. 폰을 바꾸거나 다시 깔 때 설정 화면의 값을 옮긴다.
  * 담는 것: Pocketop 설정({@code pocketop}: 화면·테마·…)과 문라이트({@code moonlight}: 화질·페어링한 PC 기록).
- * 담지 않는 것: 업데이트 토큰(비밀, 따로 암호화 저장 — ADR-0013), ssh 키·known_hosts(게스트 ~/.ssh, Pocketop 백업에 든다),
+ * 담지 않는 것: ssh 키·known_hosts(게스트 ~/.ssh, Pocketop 백업에 든다),
  * 문라이트 기기 키(파일)와 기기 ID(uniqueId) — 다른 폰에서는 페어링한 PC 기록이 와도 PC 에서 다시 페어링해야 한다.
  * 안드로이드 API 를 쓰지 않는다: 값은 SharedPreferences.getAll() 의 모양 그대로 받는다 (SettingsFileTest).
  */

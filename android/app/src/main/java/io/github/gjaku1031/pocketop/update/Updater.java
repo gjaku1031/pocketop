@@ -5,14 +5,13 @@ import android.util.Log;
 
 import io.github.gjaku1031.pocketop.settings.PocketopSettings;
 
-import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
 
 /**
  * 자체 업데이트: 고른 채널({@link Channel})의 최신 GitHub Release 확인 → APK 받기 → PackageInstaller 로 설치.
- * Pocketop 이 켜질 때(PocketopService 시작)와 그 뒤 한 시간마다 확인하고, 새 버전은 {@link UpdateOffer} 가 Pocketop 알림으로 묻는다.
+ * Pocketop 이 켜질 때(PocketopService 시작)와 그 뒤 한 시간마다 확인하고 (인증 없는 GitHub REST 한도 시간당 60번 안), 새 버전은 {@link UpdateOffer} 가 Pocketop 알림으로 묻는다.
  * 설치가 끝나면 이 프로세스는 내려가고, 새 버전의 PocketopService 는 AutoStartReceiver 가 띄운다.
  *
  * 여기엔 진행 규칙만 둔다 (busy 잠금, 같은 버전 한 번만 알리기, 설치 시간 초과, 지난 세션 결과 무시 …).
@@ -34,6 +33,7 @@ public final class Updater {
 
     /**
      * 프로세스에 하나인 것을 꺼낸다. 처음 부를 때 GitHub·PackageInstaller·메인 Handler 로 만든다.
+     * 앞 판의 업데이트 토큰은 여기서 다루지 않는다: 앱이 뜰 때 {@link RetiredUpdateToken} 이 지운다.
      *
      * @param c 아무 Context (쥐지 않는다)
      * @return 늘 같은 것
@@ -43,8 +43,7 @@ public final class Updater {
             Context app = c.getApplicationContext();
             ApkCache apks = new ApkCache(new java.io.File(app.getCacheDir(), "update"));
             instance = new Updater(
-                    new GitHubSource(app.getSharedPreferences("pocketop-update", Context.MODE_PRIVATE),
-                            () -> Channel.of(PocketopSettings.updateChannel(app)), app.getPackageManager(), app.getPackageName(), apks),
+                    new GitHubSource(() -> Channel.of(PocketopSettings.updateChannel(app)), app.getPackageManager(), app.getPackageName(), apks),
                     new SystemInstaller(app, apks),
                     new MainRunner());
         }
@@ -101,37 +100,6 @@ public final class Updater {
     }
 
     /**
-     * 토큰 만료까지 남은 날.
-     *
-     * @return 다 채운 날 수 (지났으면 음수). 만료를 모르면(토큰 없음·classic 토큰) null
-     */
-    public Long tokenDaysLeft() {
-        Instant e = source.tokenExpiry();
-        return e == null ? null : TokenExpiry.daysLeft(e, Instant.now());
-    }
-
-    /**
-     * 토큰 만료 시각 (마지막 응답 머리에서 읽은 것).
-     *
-     * @return 만료 시각. 모르면 null
-     */
-    public Instant tokenExpiry() { return source.tokenExpiry(); }
-
-    /**
-     * 저장된 토큰이 있는지 (풀어 보지는 않는다, 메인 스레드용).
-     *
-     * @return 있으면 true
-     */
-    public boolean hasToken() { return source.hasToken(); }
-
-    /**
-     * 저장된 토큰이 있는데 저장소가 공개돼 더 쓰지 않는지.
-     *
-     * @return 그렇다면 true ({@link TokenOffer} 가 지울지 묻는다)
-     */
-    public boolean tokenUnneeded() { return source.tokenUnneeded(); }
-
-    /**
      * 시험용 debug 종류가 깔려 있는지 ({@link Installed#devBuild}).
      *
      * @return debug 빌드면 true
@@ -155,11 +123,11 @@ public final class Updater {
     }
 
     /**
-     * 업데이트 타일 글자: 지금 상태 + 토큰 만료 + 개발 빌드면 배지 없음.
+     * 업데이트 타일 글자: 지금 상태 + 개발 빌드면 배지 없음.
      *
      * @return 그릴 글자
      */
-    public UpdateState.Tile tile() { return state.tile(tokenDaysLeft(), installed().devBuild); }
+    public UpdateState.Tile tile() { return state.tile(installed().devBuild); }
 
     /**
      * 상태 한 줄 (설정 화면, pocketop_status). 아무 스레드에서나 불러도 된다: 바꾸지 않는 값만 읽는다.
@@ -176,33 +144,6 @@ public final class Updater {
         if (e instanceof UpdateFailure) return (UpdateFailure) e;
         if (e instanceof java.io.IOException) return UpdateFailure.fromIo((java.io.IOException) e);
         return new UpdateFailure(fallback, "예상 밖 예외", e);
-    }
-
-    // ================= 토큰 =================
-    /**
-     * 붙여 넣은 토큰을 뒷 스레드에서 암호화해 저장하고(Keystore), 끝나면 메인에서 onSaved 또는 onError 를 부른 뒤 확인한다.
-     *
-     * @param t       붙여 넣은 토큰 (앞뒤 빈칸은 뗀다)
-     * @param onSaved 저장했을 때 (메인 스레드, 그 뒤 곧 확인)
-     * @param onError 저장하지 못했을 때 (메인 스레드)
-     */
-    public void setToken(String t, Runnable onSaved, Runnable onError) {
-        String trimmed = t.trim();
-        runner.background("pocketop-update-token", () -> {
-            try {
-                source.saveToken(trimmed);
-                runner.post(() -> { onSaved.run(); check(); });
-            } catch (Exception e) {
-                Log.w(TAG, "토큰 저장 실패: " + e.getClass().getSimpleName());
-                runner.post(onError);
-            }
-        });
-    }
-
-    /** 토큰을 지운다. 그 뒤로는 토큰 없이 확인한다 (비공개 저장소면 다음 확인이 '토큰 필요' 로 실패) */
-    public void clearToken() {
-        source.clearToken();
-        check();
     }
 
     // ================= 주기 확인 =================

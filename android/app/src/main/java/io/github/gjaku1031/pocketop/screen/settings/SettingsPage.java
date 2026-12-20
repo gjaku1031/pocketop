@@ -43,12 +43,11 @@ public final class SettingsPage {
      * @param update   업데이트 상태 한 줄
      * @param connection 저장된 설정이 아니라 폰에서 읽는 것
      * @param ubuntu   우분투 묶음의 값
-     * @param token    업데이트 토큰
      * @param monitor  모니터 요약. 폰 화면 상태 모으기가 끼운다 ({@link #monitor(MonitorSummary)})
      */
     public record Values(Map<String, ?> stored, List<TermTheme> themes, boolean devBuild, boolean skip, String version, String update, Connection connection,
-            SettingsUbuntu.Ubuntu ubuntu, Token token, MonitorSummary monitor) {
-        public static final Values NONE = new Values(Map.of(), List.of(), false, false, "", "", Connection.NONE, SettingsUbuntu.Ubuntu.NONE, Token.NONE);
+            SettingsUbuntu.Ubuntu ubuntu, MonitorSummary monitor) {
+        public static final Values NONE = new Values(Map.of(), List.of(), false, false, "", "", Connection.NONE, SettingsUbuntu.Ubuntu.NONE);
 
         /**
          * 모니터 요약 없이 값을 만든다 ({@link MonitorSummary#NONE}).
@@ -61,11 +60,10 @@ public final class SettingsPage {
          * @param update     업데이트 상태 한 줄
          * @param connection 폰에서 읽는 것
          * @param ubuntu     우분투 묶음의 값
-         * @param token      업데이트 토큰
          */
         public Values(Map<String, ?> stored, List<TermTheme> themes, boolean devBuild, boolean skip, String version, String update, Connection connection,
-                SettingsUbuntu.Ubuntu ubuntu, Token token) {
-            this(stored, themes, devBuild, skip, version, update, connection, ubuntu, token, MonitorSummary.NONE);
+                SettingsUbuntu.Ubuntu ubuntu) {
+            this(stored, themes, devBuild, skip, version, update, connection, ubuntu, MonitorSummary.NONE);
         }
 
         /**
@@ -74,19 +72,9 @@ public final class SettingsPage {
          * @param m 모니터 요약
          * @return 새 값
          */
-        public Values monitor(MonitorSummary m) { return new Values(stored, themes, devBuild, skip, version, update, connection, ubuntu, token, m); }
+        public Values monitor(MonitorSummary m) { return new Values(stored, themes, devBuild, skip, version, update, connection, ubuntu, m); }
 
         boolean developer() { return Boolean.TRUE.equals(stored.get(PocketopSettings.DEVELOPER)); }
-    }
-
-    /**
-     * 업데이트 토큰 줄이 읽는 것. 토큰의 값은 읽지 않는다.
-     * @param unneeded 저장소가 공개돼 쓰지 않는다
-     * @param days    만료까지 남은 날 (모르면 null)
-     * @param problem 마지막 확인이 토큰 때문에 안 된 까닭 (아니면 null)
-     */
-    public record Token(boolean stored, boolean unneeded, Long days, String problem) {
-        public static final Token NONE = new Token(false, false, null, null);
     }
 
     /**
@@ -146,7 +134,7 @@ public final class SettingsPage {
 
     /** 열쇠가 아닌 줄의 이름 */
     private static final String VERSION = "version", LICENSES = "licenses", REPORT = "report", UPDATE = "update", SKIP = "skip",
-            PAIR = "pair", WIRELESS_ON = "wireless_on", WIRELESS_ON_PAIR = "wireless_on_pair", WIRELESS_SETTINGS = "wireless_settings", WIRELESS_IDLE = "wireless_idle", GUIDE = "guide", TOKEN = "token", PACER_AGAIN = "pacesetter_again",
+            PAIR = "pair", WIRELESS_ON = "wireless_on", WIRELESS_ON_PAIR = "wireless_on_pair", WIRELESS_SETTINGS = "wireless_settings", WIRELESS_IDLE = "wireless_idle", GUIDE = "guide", PACER_AGAIN = "pacesetter_again",
             PACER_STATE = "pacesetter_state", TERMINAL_NOTE = "terminal_note", MONITOR_STATE = "monitor_state", CABLE_HELP = "cable_help", MONITOR_NAME = "monitor_name", MONITOR_RESOLUTION = "monitor_resolution";
 
     static List<Group> groups(Values v) {
@@ -190,7 +178,6 @@ public final class SettingsPage {
                 out.add(new Row(VERSION, Kind.INFO, Texts.get(R.string.settings_version), v.version, null, false));
                 out.add(new Row(UPDATE, Kind.RUN, Texts.get(R.string.settings_update), v.update, null, false).explain(Texts.get(R.string.settings_update_sub)));
                 out.add(pick(PocketopSettings.UPDATE_CHANNEL, null, v).explain(Texts.get(R.string.settings_channel_sub)));
-                out.add(new Row(TOKEN, v.token.stored ? Kind.PICK : Kind.RUN, Texts.get(R.string.settings_token), token(v.token), null, false).explain(Texts.get(R.string.settings_token_sub)));
                 out.add(new Row(REPORT, Kind.OPEN, Texts.get(R.string.settings_report), null, null, false).explain(Texts.get(R.string.settings_report_sub)));
                 out.add(new Row(LICENSES, Kind.OPEN, Texts.get(R.string.settings_licenses), null, null, false));
                 out.add(new Row(PocketopSettings.DEVELOPER, Kind.SWITCH, Texts.get(R.string.settings_developer), null, null, v.developer()).explain(Texts.get(R.string.settings_developer_sub)));
@@ -281,14 +268,6 @@ public final class SettingsPage {
         }
     }
 
-    /** 확인이 토큰 때문에 안 되면 그 까닭이 먼저다: 넣은 토큰이 틀렸는지 여기서 안다 */
-    private static String token(Token t) {
-        if (t.problem != null) return t.problem;
-        if (!t.stored) return Texts.get(R.string.settings_token_none);
-        if (t.unneeded) return Texts.get(R.string.settings_token_unneeded);
-        return t.days == null ? Texts.get(R.string.settings_token_set) : t.days < 0 ? Texts.get(R.string.upd_token_expired) : Texts.get(R.string.settings_token_days, t.days);
-    }
-
     /** "on"/"off" 설정의 스위치 줄 */
     private static Row toggle(String key, Values v) {
         PocketopSettings.Choice c = (PocketopSettings.Choice) PocketopSettings.item(key);
@@ -335,7 +314,6 @@ public final class SettingsPage {
      */
     public static List<Option> options(String id, Values v) {
         if (SettingsUbuntu.replace(id)) return SettingsUbuntu.options();
-        if (id.equals(TOKEN)) return List.of(new Option(TOKEN_SET, Texts.get(R.string.settings_token_again), false), new Option(TOKEN_CLEAR, Texts.get(R.string.settings_token_clear), false));
         List<Option> out = new ArrayList<>();
         if (id.equals(PocketopSettings.TERM_THEME)) {
             for (TermTheme t : v.themes) out.add(new Option(t.name, t.label(), t.name.equals(theme(v).name)));
@@ -406,7 +384,6 @@ public final class SettingsPage {
             case REPORT: return Press.of(Press.What.REPORT);
             case PocketopSettings.SIDE_COLUMN: return Press.of(Press.What.SIDE);
             case SKIP: return Press.of(Press.What.SKIP);
-            case TOKEN: return r.kind == Kind.PICK ? Press.of(Press.What.OPTIONS) : Press.command(TOKEN_SET, Map.of());
             case PACER_AGAIN: return Press.command(PACER_COMMAND, Map.of());
             case PocketopSettings.WIRELESS_USE: case PocketopSettings.AUTO_START: case PocketopSettings.PACESETTER: case PocketopSettings.KEEP_AWAKE: case PocketopSettings.SHELL_INPUT:
                 return Press.command(SET, set(r.id, r.on ? "off" : "on"));
@@ -438,8 +415,8 @@ public final class SettingsPage {
     public static Map<String, String> set(String key, String value) { return Map.of("key", key, "value", value); }
 
     public static final String SET = "settings_set";
-    private static final String PAIR_COMMAND = "pacesetter_pair", PACER_COMMAND = "pacesetter_apply", TOKEN_SET = "update_token_set", TOKEN_CLEAR = "update_token_clear", UPDATE_COMMAND = "update_check";
-    private static final java.util.Set<String> QUIET = java.util.Set.of(SET, PAIR_COMMAND, PACER_COMMAND, TOKEN_SET, TOKEN_CLEAR, UPDATE_COMMAND);
+    private static final String PAIR_COMMAND = "pacesetter_pair", PACER_COMMAND = "pacesetter_apply", UPDATE_COMMAND = "update_check";
+    private static final java.util.Set<String> QUIET = java.util.Set.of(SET, PAIR_COMMAND, PACER_COMMAND, UPDATE_COMMAND);
 
     /**
      * 잘 된 답을 머리줄에 알리지 않는 명령: 바뀐 것이 줄에 보인다
@@ -455,7 +432,7 @@ public final class SettingsPage {
      * @param id 줄 id
      * @return 할 일이면 참
      */
-    public static boolean actions(String id) { return id.equals(TOKEN) || SettingsUbuntu.replace(id); }
+    public static boolean actions(String id) { return SettingsUbuntu.replace(id); }
 
     /**
      * 고른 것 ({@link #options}) 으로 부를 명령
@@ -465,7 +442,6 @@ public final class SettingsPage {
      * @return 할 일
      */
     public static Press choose(String id, String value) {
-        if (id.equals(TOKEN)) return Press.command(value, Map.of());
         return SettingsUbuntu.replace(id) ? SettingsUbuntu.choose(value) : Press.command(SET, set(id, value));
     }
 

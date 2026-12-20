@@ -18,7 +18,7 @@ import java.util.regex.Pattern;
 public final class Release {
     public final int versionCode;
     public final String versionName;
-    /** 자산 API 주소 (Accept: application/octet-stream 으로 받는다) */
+    /** 공개 자산 주소 (github.com/…/releases/download/…, 인증 없이 받는다) */
     public final String apkUrl;
     public final long apkSize;
     /** 이전 릴리스 이후 커밋 제목 (새 것이 앞) */
@@ -111,14 +111,24 @@ public final class Release {
             for (int i = 0; i < assets.length(); i++) {
                 JSONObject a = assets.getJSONObject(i);
                 if (!want.equals(a.optString("name"))) continue;
-                String url = a.getString("url");
-                // 이 주소에는 토큰을 실어 보낸다: GitHub API 가 아니면 받지 않는다 (ADR-0013)
-                if (!url.startsWith(GitHubReleases.API)) throw new UpdateFailure(UpdateFailure.Reason.NO_RELEASE, "자산 주소가 GitHub API 가 아님");
+                // REST 의 자산 주소(url)가 아니라 공개 자산 주소: 인증 없는 시간당 한도에 들지 않는다 (결정 132)
+                String url = a.getString("browser_download_url");
+                if (!publicAsset(url)) throw new UpdateFailure(UpdateFailure.Reason.NO_RELEASE, "자산 주소가 GitHub 의 releases/download 가 아님");
                 return new Release(code, versionName, url, a.getLong("size"), commits);
             }
             throw new UpdateFailure(UpdateFailure.Reason.NO_RELEASE, "릴리스에 " + want + " 이 없음");
         } catch (JSONException | NumberFormatException e) {
             throw new UpdateFailure(UpdateFailure.Reason.NO_RELEASE, "릴리스 응답을 읽지 못함", e);
         }
+    }
+
+    /**
+     * GitHub 의 공개 자산 주소인지 (https://github.com/주인/이름/releases/download/…). 다른 곳에서는 받지 않는다.
+     *
+     * @param url 릴리스 응답의 browser_download_url
+     * @return 그렇다면 true
+     */
+    static boolean publicAsset(String url) {
+        return url.startsWith("https://github.com/") && url.indexOf("/releases/download/") > "https://github.com/".length();
     }
 }

@@ -126,7 +126,7 @@ public final class UpdateState {
     public static final class Tile {
         public final String label, sub;
         public final int badge;
-        /** 사용자가 손봐야 함 (실패, 토큰 만료 임박) */
+        /** 사용자가 손봐야 함 (실패) */
         public final boolean warn;
         Tile(String label, String sub, int badge, boolean warn) { this.label = label; this.sub = sub; this.badge = badge; this.warn = warn; }
     }
@@ -135,13 +135,12 @@ public final class UpdateState {
     private static final int SUB_MAX = 20;
 
     /**
-     * 이 상태를 타일 글자로. 머무는 단계에서는 확인 실패 > 토큰 만료 임박 > 평소 글자 차례로 고른다.
+     * 이 상태를 타일 글자로. 머무는 단계에서는 확인 실패 > 평소 글자 차례로 고른다.
      *
-     * @param tokenDaysLeft 토큰 만료까지 남은 날 (모르면 null)
      * @param devBuild      깔린 것이 개발 빌드 ({@link Installed#devBuild}): 시험하는 빌드라 늘 새 버전이 떠, 최신 번호만 보이고 배지로 부르지 않는다
      * @return 그릴 글자 (앱의 언어)
      */
-    public Tile tile(Long tokenDaysLeft, boolean devBuild) {
+    public Tile tile(boolean devBuild) {
         switch (phase) {
             // 잠깐 지나가는 단계는 진행 상황을 보인다
             case CHECKING: return new Tile(Texts.get(R.string.upd_name), Texts.get(R.string.upd_checking), 0, false);
@@ -150,13 +149,11 @@ public final class UpdateState {
             case FAILED: return new Tile(Texts.get(R.string.upd_name), failure.reason.tile(), 0, true);
             default: break;
         }
-        // 머무는 단계 (확인 전·최신·새 버전·설치 대기): 확인 실패 > 토큰 만료 임박 > 평소 글자
+        // 머무는 단계 (확인 전·최신·새 버전·설치 대기): 확인 실패 > 평소 글자
         boolean has = phase == Phase.AVAILABLE || phase == Phase.READY;
         String label = devBuild ? Texts.get(R.string.upd_dev_build) : has ? newVersion() : Texts.get(R.string.upd_name);
         int badge = has && !devBuild ? 1 : 0;
         if (checkFailure != null) return new Tile(label, checkFailure.reason.tile(), badge, true);
-        if (tokenDaysLeft != null && tokenDaysLeft <= TokenExpiry.WARN_DAYS)
-            return new Tile(label, tokenDaysLeft < 0 ? Texts.get(R.string.upd_token_expired) : Texts.get(R.string.upd_token_days, tokenDaysLeft), badge, true);
         switch (phase) {
             case AVAILABLE:
                 if (devBuild) return new Tile(label, Texts.get(R.string.upd_latest, release.label()), badge, false);

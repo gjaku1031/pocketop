@@ -18,7 +18,7 @@ public final class DeviceValues {
     /**
      * 통째로 이 폰의 것인 저장소.
      * <ul>
-     * <li>{@code pocketop-update}: 업데이트 토큰. 이 폰 Keystore 열쇠로 암호화돼 다른 폰·패키지에서 못 푼다 (ADR-0013)</li>
+     * <li>{@code pocketop-update}: 앞 판(0.5.x)의 업데이트 토큰 자리. 0.6.0 은 쓰지 않고 앱이 뜰 때 지운다 ({@code update.RetiredUpdateToken}, 결정 132). 옛 백업에 들어 있어도 넣지 않게 남긴다</li>
      * <li>{@code pocketop-backup}: 마지막 백업 (guest.LastBackup)</li>
      * <li>{@code pocketop-later}: 종료 때 하기로 한 일</li>
      * <li>{@code pocketop-guide}: 설치 가이드를 어디까지 했는지</li>

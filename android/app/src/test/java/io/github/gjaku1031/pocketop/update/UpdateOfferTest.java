@@ -186,7 +186,7 @@ class UpdateOfferTest {
 
     private static String listed(String tag, int code) {
         return "{\"tag_name\":\"" + tag + "\",\"prerelease\":" + tag.startsWith("build-") + ",\"body\":\"versionCode: " + code + "\",\"assets\":[{\"name\":\"pocketop-" + code
-                + ".apk\",\"size\":1,\"url\":\"https://api.github.com/repos/someone/pocketop/releases/assets/" + code + "\"}]}";
+                + ".apk\",\"size\":1,\"browser_download_url\":\"https://github.com/someone/pocketop/releases/download/" + tag + "/pocketop-" + code + ".apk\"}]}";
     }
 
     /** 폰의 조건 그대로 (#28): 개발판이 깔린 폰에 새 build-N 이 나온다 → 알림 → 설치 → 판이 오른 뒤에는 묻지 않는다 */

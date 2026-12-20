@@ -7,7 +7,6 @@ import android.content.pm.PackageInstaller;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -43,9 +42,8 @@ class UpdaterTest {
     // ---- 확인 ----
 
     @Test
-    void 토큰이_없어도_확인하고_받는다_공개_저장소() {
-        // 공개 Release 는 토큰 없이 읽힌다 (#231, ADR-0013 개정). 비공개면 source 가 NO_TOKEN 으로 실패한다
-        source.token = false;
+    void 확인하고_받는다() {
+        // 공개 Release 를 인증 없이 읽는다 (결정 132)
         updater.check();
         runner.settle();
         assertEquals(UpdateState.Phase.AVAILABLE, updater.state().phase);
@@ -322,7 +320,7 @@ class UpdaterTest {
     static Release release(int code) throws UpdateFailure {
         return Release.parse("{\"tag_name\":\"build-" + code + "\",\"body\":\"versionCode: " + code + "\","
                 + "\"assets\":[{\"name\":\"pocketop-" + code + ".apk\",\"size\":1,"
-                + "\"url\":\"https://api.github.com/repos/someone/pocketop/releases/assets/1\"}]}", Channel.DEV);
+                + "\"browser_download_url\":\"https://github.com/someone/pocketop/releases/download/build-" + code + "/pocketop-" + code + ".apk\"}]}", Channel.DEV);
     }
 
     static final class FakeSource implements ReleaseSource {
@@ -331,14 +329,6 @@ class UpdaterTest {
         int latestCalls;
         final Set<Integer> apks = new HashSet<>();
 
-        boolean token = true;
-        @Override public boolean hasToken() { return token; }
-        @Override public void saveToken(String token) { }
-        /** 저장소가 공개됐다 */
-        boolean open;
-        @Override public boolean tokenUnneeded() { return token && open; }
-        @Override public void clearToken() { token = false; }
-        @Override public Instant tokenExpiry() { return null; }
         @Override public Release latest() throws Exception {
             latestCalls++;
             if (fail != null) throw fail;

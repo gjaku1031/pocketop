@@ -48,7 +48,7 @@ import io.github.gjaku1031.pocketop.text.Texts;
  * <pre>파일 = BackupCipher( gzip( tar[ pocketop/manifest.json, pocketop/prefs.json, files/…, linuxfs/… ] ) )</pre>
  * 예전 우분투 백업(암호화 없는 tar.gz, linuxfs 만)도 그대로 가져온다. 예전 백업에 든 tailscale/(ADR-0017)은 규칙 밖이라 건너뛴다.
  * tar 는 직접 쓴다 (ustar + GNU 긴 이름 'L'/'K'). 정규 파일·폴더·심볼릭 링크만 (소켓·파이프는 건너뜀).
- * 업데이트 토큰(pocketop-update)은 담지 않는다: 이 폰 Keystore 로만 풀린다.
+ * 이 폰의 저장소({@code settings.DeviceValues#STORES}, 앞 판의 업데이트 토큰 자리 pocketop-update 포함)는 담지 않는다.
  */
 public final class Backup {
     static final String TAG = "PocketopBackup";
