@@ -7,7 +7,7 @@
 - GitHub Release 로만 낸다. `targetSdk 28` 이라 Play 에는 올릴 수 없다.
 - 채널의 최신은 versionCode 로 고른다. 안정판은 `releases/latest` 로 묻는다. 개발판이 쌓이면 마지막 안정판이 목록의 첫 쪽 밖으로 밀리기 때문이다.
 - versionCode 는 2026-01-01 UTC 부터 지난 분이다 (`tools/ci/version-code.sh`). Actions 의 run number 는 워크플로나 저장소가 바뀌면 1 부터 다시 세서 덮어 깔 수 없게 된다.
-- 토큰은 있으면 쓰고 없으면 없이 묻는다. 그래서 비공개일 때와 공개 뒤가 같은 코드다 ([0013](0013-update-token-pasted-on-phone.md)).
+- 업데이트는 인증 없이 공개 Release 를 묻는다. 비공개 동안 쓰던 토큰([0013](0013-update-token-pasted-on-phone.md))은 저장소를 공개하며 없앴다 (PRD 결정 132).
 
 **서명**
 - 릴리스 키는 저장소 밖에 둔다. CI 는 시크릿 `POCKETOP_RELEASE_*` 넷을 임시 파일로 풀어 쓰고 지운다. 시크릿이 없으면 안드로이드의 debug 키로 서명한다.

@@ -699,15 +699,13 @@
 | `MainRunner` |  |  |  |  |
 | `Release` |  |  |  |  |
 | `ReleaseSource` |  |  |  |  |
+| `RetiredUpdateToken` |  |  |  |  |
 | `Runner` |  |  |  |  |
 | `SystemInstaller` |  |  |  |  |
-| `TokenExpiry` |  |  |  |  |
-| `TokenOffer` |  |  |  |  |
 | `UpdateFailure` |  |  |  |  |
 | `UpdateOffer` |  |  |  |  |
 | `Updater` |  |  |  |  |
 | `UpdateState` |  |  |  |  |
-| `UpdateToken` |  |  |  |  |
 | `package-info` |  |  |  |  |
 
 ### `usage`

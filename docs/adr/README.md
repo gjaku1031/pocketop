@@ -17,7 +17,7 @@
 | [0008](0008-desktop-hangul-ime.md) | 데스크탑 한글 | 채택 |
 | [0009](0009-frames-to-monitor.md) | 모니터로 프레임 내기 (0009·0010·0019) | 채택 |
 | [0012](0012-quality-gates.md) | 품질 관문 | 채택 |
-| [0013](0013-update-token-pasted-on-phone.md) | 비공개 동안의 업데이트 토큰 | 채택 |
+| [0013](0013-update-token-pasted-on-phone.md) | 비공개 동안의 업데이트 토큰 | 끝남 (결정 132: 저장소 공개, 토큰 없앰) |
 | [0016](0016-moonlight-embedded-artemis-apollo.md) | 게임 스트리밍과 자체 페이서 | 채택 |
 | [0022](0022-public-release-signing-updates-ci.md) | 배포·서명·CI | 일부 대체 |
 | [0023](0023-pocketop-backup-encrypted.md) | 암호화한 백업 하나 | 채택 |
