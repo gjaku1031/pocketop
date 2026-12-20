@@ -39,7 +39,10 @@ public final class LinuxRuntime {
 
     public static Context context() { return app; }
 
-    public static File root() { return new File(app.getFilesDir(), "linuxfs"); }
+    /** 우분투 rootfs 의 폴더 이름 (filesDir 아래). 백업 파일 안의 이름도 이것이다 ({@code BackupEntries.GUEST_DIR}) */
+    public static final String DIR = "linuxfs";
+
+    public static File root() { return new File(app.getFilesDir(), DIR); }
 
     /** rootfs 가 설치돼 있고 실행할 준비가 됐는지 */
     public static boolean available() {

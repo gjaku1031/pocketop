@@ -690,7 +690,6 @@
 | `BatteryBadge` |  |  |  |  |
 | `ShellUsage` |  |  |  |  |
 | `UsageMath` |  |  |  |  |
-| `UsageRows` |  |  |  |  |
 | `UsageSampler` |  |  |  |  |
 | `UsageSnapshot` |  |  |  |  |
 | `package-info` |  |  |  |  |
@@ -721,6 +720,7 @@
 | `BuiltinWidgets` |  |  |  |  |
 | `SharedSources` |  |  |  |  |
 | `SideClock` |  |  |  |  |
+| `UsageRows` |  |  | 사용량 표본을 위젯의 막대·줄로 (위젯만 쓴다) |  |
 | `Widget` |  |  |  |  |
 | `WidgetEngine` |  |  |  |  |
 | `WidgetRows` |  |  |  |  |
