@@ -26,10 +26,12 @@ import java.nio.charset.StandardCharsets;
 public final class WorkerDoor {
     /** 상주가 문의 포트를 적는 파일 (셸만 쓰는 폴더, 앱이 읽을 수 있게 0644) */
     public static final String PORT_FILE = "/data/local/tmp/pocketop-worker.port";
-    /** 문 인사의 끝 숫자는 동사·답의 꼴을 바꿀 때 올린다: 옛 판 상주는 인사에서 걸러져(닿지 않음) 셸 길로 간다 */
-    static final String HELLO = "POCKETOPWORK2", BIND = "worker";
+    /** 문 인사의 끝 숫자는 동사·답·확인의 꼴을 바꿀 때 올린다 (2: Keystore 서명, 3: 꽂는 순간의 일 넷·상주의 제 키). 숫자가 다른 상주는 인사에서 걸러져(닿지 않음) 모든 일이 셸 길로 간다 */
+    static final String HELLO = "POCKETOPWORK3", BIND = "worker";
     /** 앞 판(HMAC 토큰)의 문: 올라온 폰에서 남은 상주를 끝낼 때만 ({@code LegacyResident}) */
     static final String LEGACY_HELLO = "POCKETOPWORK1";
+    /** 앱의 서명 키를 쓰지 못해 닿지 못했을 때의 까닭: 상주가 죽었는지 모른다 */
+    public static final String NO_KEY = "앱의 서명 키를 쓰지 못함";
     /** 횟수를 넘었을 때의 까닭 */
     public static final String LIMIT = "limit";
     /**
@@ -99,7 +101,7 @@ public final class WorkerDoor {
     /**
      * 연결 하나를 끝까지: 확인, 부탁 한 줄, 횟수, 일, 답.
      *
-     * @param door     앱의 공개 키와 문 토큰
+     * @param door     앱의 공개 키와 상주의 제 키
      * @param port     문이 듣는 포트
      * @param jobs   일을 하는 쪽
      * @param limits 횟수 (문 스레드 하나가 쥔다)
@@ -129,7 +131,7 @@ public final class WorkerDoor {
     /**
      * 스트림 위에서 부탁 하나 (시험과 {@link #call(int, DoorAuth.App, WorkerRequest)} 가 쓴다).
      *
-     * @param app    앱의 서명 키와 문 토큰
+     * @param app    앱의 서명 키와 상주의 공개 키
      * @param port   붙은 포트
      * @param r      부탁
      * @return 답
@@ -137,8 +139,8 @@ public final class WorkerDoor {
     static Reply call(InputStream in, OutputStream out, DoorAuth.App app, int port, WorkerRequest r) throws IOException {
         DoorAuth.Refusal no = DoorAuth.join(in, out, app, HELLO, BIND, port);
         if (no == DoorAuth.Refusal.NOT_DOOR) return Reply.unreached("일꾼 상주가 아닌 것이 답함 (앞 판의 상주일 수 있다)");
-        if (no == DoorAuth.Refusal.NO_KEY) return Reply.unreached("앱의 서명 키를 쓰지 못함");
-        if (no != null) return Reply.unreached("일꾼 상주를 확인하지 못함 (다른 것이 포트를 잡았거나 공개 키·문 토큰이 다름)");
+        if (no == DoorAuth.Refusal.NO_KEY) return Reply.unreached(NO_KEY);
+        if (no != null) return Reply.unreached("일꾼 상주를 확인하지 못함 (다른 것이 포트를 잡았거나 키가 다름)");
         DoorAuth.writeLine(out, r.line());
         String head;
         try {
@@ -168,7 +170,7 @@ public final class WorkerDoor {
      * 127.0.0.1 의 그 포트에 붙어 부탁 하나. 막히며 돈다 (뒷 스레드에서만).
      *
      * @param port  상주가 {@link #PORT_FILE} 에 적은 포트 (모르면 -1)
-     * @param app    앱의 서명 키와 문 토큰
+     * @param app    앱의 서명 키와 상주의 공개 키
      * @param r      부탁
      * @return 답. 포트를 모르거나 아무도 듣지 않으면 {@link Reply#reached} 가 false
      */
@@ -180,7 +182,7 @@ public final class WorkerDoor {
      * {@link #call(int, DoorAuth.App, WorkerRequest)} 의 시한을 정하는 것 (시험이 짧게 쓴다).
      *
      * @param port   포트 (모르면 -1)
-     * @param app    앱의 서명 키와 문 토큰
+     * @param app    앱의 서명 키와 상주의 공개 키
      * @param r      부탁
      * @param readMs 답 기다리기 시한 (메모리 정리는 {@link #TRIM_READ_MS} 와 큰 쪽)
      * @return 답. 붙었는데 확인 전에 시한을 넘기면 {@link Reply#busy}

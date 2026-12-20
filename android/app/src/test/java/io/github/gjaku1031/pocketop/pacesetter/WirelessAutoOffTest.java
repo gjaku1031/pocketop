@@ -25,10 +25,13 @@ class WirelessAutoOffTest {
         assertTrue(WirelessAutoOff.blocker(true, false, true, true, true, true, true).contains("페어링"), "페어링하는 동안은 무선 디버깅이 필요하다");
     }
 
-    @Test void 끈_뒤_상주가_답해야_살아_있다() {
-        assertTrue(WirelessAutoOff.survived(new WorkerDoor.Reply(true, 0, "/a.apk", null)));
-        assertFalse(WirelessAutoOff.survived(new WorkerDoor.Reply(false, 0, "", "닿지 못함")));
-        assertFalse(WirelessAutoOff.survived(new WorkerDoor.Reply(true, 0, "", WorkerDoor.BUSY)), "바쁨은 산 것이 확실하지 않다: 되돌리는 쪽");
+    @Test void 끈_뒤_바쁨은_산_것이고_닿지_못하면_죽음_키를_못_쓰면_모름() {
+        // 리뷰 R4: 바쁨을 죽음으로 보아 영구 표시하지 않는다
+        assertEquals(WirelessAutoOff.Seen.ALIVE, WirelessAutoOff.seen(new WorkerDoor.Reply(true, 0, "/a.apk", null)));
+        assertEquals(WirelessAutoOff.Seen.ALIVE, WirelessAutoOff.seen(new WorkerDoor.Reply(true, 0, "", WorkerDoor.BUSY)));
+        assertEquals(WirelessAutoOff.Seen.ALIVE, WirelessAutoOff.seen(new WorkerDoor.Reply(true, 0, "", WorkerDoor.LIMIT)));
+        assertEquals(WirelessAutoOff.Seen.DEAD, WirelessAutoOff.seen(new WorkerDoor.Reply(false, 0, "", "닿지 못함 (ConnectException)")));
+        assertEquals(WirelessAutoOff.Seen.UNKNOWN, WirelessAutoOff.seen(new WorkerDoor.Reply(false, 0, "", WorkerDoor.NO_KEY)), "앱 탓: 상주가 죽었는지 모른다");
     }
 
     @Test void 설정은_기본_끔이고_서버는_바꾸지_못하며_명령으로는_바꾼다() {

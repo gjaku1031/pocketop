@@ -155,6 +155,60 @@ public final class DoorKeys {
         }
     }
 
+    // ================= 상주의 제 키 (문 → 앱 증명) =================
+    /**
+     * @param portFile 상주의 포트 파일 ({@code /data/local/tmp/pocketop-<문>.port})
+     * @return 그 옆의 공개 키 파일 ({@code .pub})
+     */
+    public static String pubFile(String portFile) {
+        return (portFile.endsWith(".port") ? portFile.substring(0, portFile.length() - ".port".length()) : portFile) + ".pub";
+    }
+
+    /**
+     * 상주 쪽: 뜰 때 제 EC 키를 메모리에서 만들고 공개 키를 포트 파일 옆에 적는다 (셸만 쓰는 폴더, 0644). 포트 파일보다 먼저 부른다:
+     * 앱이 새 포트를 읽을 때 새 공개 키가 이미 있게. 비밀 키는 이 프로세스 밖으로 나가지 않는다.
+     *
+     * @param portFile 이 상주의 포트 파일
+     * @return 문 증명에 쓰는 서명하는 쪽
+     * @throws IOException 키를 만들거나 적지 못했다
+     */
+    public static DoorAuth.Signer selfKey(String portFile) throws IOException {
+        java.security.KeyPair k;
+        try {
+            java.security.KeyPairGenerator g = java.security.KeyPairGenerator.getInstance("EC");
+            g.initialize(new java.security.spec.ECGenParameterSpec("secp256r1"));
+            k = g.generateKeyPair();
+        } catch (GeneralSecurityException | RuntimeException e) {
+            throw new IOException("상주 키를 만들지 못함", e);
+        }
+        String file = pubFile(portFile);
+        java.nio.file.Path tmp = new java.io.File(file + ".tmp").toPath();
+        java.nio.file.Files.write(tmp, (encode(k.getPublic()) + "\n").getBytes(StandardCharsets.UTF_8));
+        java.nio.file.Files.setPosixFilePermissions(tmp, java.nio.file.attribute.PosixFilePermissions.fromString("rw-r--r--"));
+        java.nio.file.Files.move(tmp, new java.io.File(file).toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+        return signer(k.getPrivate());
+    }
+
+    /**
+     * 앱 쪽: 상주가 적어 둔 공개 키로 문의 증명을 확인한다. 확인할 때마다 파일을 읽는다 (상주가 다시 뜨면 키가 바뀐다). 파일이 없거나 꼴이 틀리면 거짓.
+     * 그 폴더는 셸만 쓰므로, 공개 키를 믿는 근거는 포트 파일을 믿는 것과 같다.
+     *
+     * @param pubFile {@link #pubFile} 의 경로
+     * @return 확인하는 쪽
+     */
+    public static DoorAuth.Verifier residentKey(String pubFile) {
+        return (message, signature) -> {
+            String text;
+            try {
+                text = new String(java.nio.file.Files.readAllBytes(new java.io.File(pubFile).toPath()), StandardCharsets.UTF_8).trim();
+            } catch (IOException | RuntimeException e) {
+                return false;
+            }
+            PublicKey key = decode(text);
+            return key != null && verifier(key).verify(message, signature);
+        };
+    }
+
     /**
      * 상주 쪽의 확인하는 쪽: 그 패키지의 Provider 에게서 공개 키를 받는다 ({@link #fetching}·{@link #fetchFromProvider}).
      *

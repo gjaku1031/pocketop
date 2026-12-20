@@ -66,7 +66,7 @@ class InputDoorTest {
     }
 
     @Test void 서명하지_못하면_아무것도_보내지_않고_멈춘다() throws Exception {
-        Object[] r = meet(TestDoorKeys.make(), (in, out) -> InputDoor.join(in, out, new DoorAuth.App(m -> { throw new IOException("키 없음"); }, "t"), PORT));
+        Object[] r = meet(TestDoorKeys.make(), (in, out) -> InputDoor.join(in, out, new DoorAuth.App(m -> { throw new IOException("키 없음"); }, (m, s) -> true), PORT));
         assertEquals(DoorAuth.Refusal.NO_KEY, r[1]);
         assertEquals("끊김", r[0], "상주는 답을 받지 못하고 줄이 닫힌다");
     }

@@ -26,6 +26,8 @@ public final class SettingEffects {
         void wirelessUse();
         /** 다른 앱을 열어도 모니터로 (#85): 입력 상주를 띄우거나 내린다 */
         void shellInput();
+        /** 셸 상주를 띄운 뒤 무선 디버깅 끄기: 다시 켜면 "끄니 죽음" 표시를 지워 한 번 더 해 본다 */
+        void wirelessAutoOff();
         void updateChannel();
     }
 
@@ -83,7 +85,7 @@ public final class SettingEffects {
         row(PocketopSettings.DEVELOPER,           Apps::developer,       null);
         row(PocketopSettings.WIRELESS_USE,        Apps::wirelessUse,     null);
         row(PocketopSettings.SHELL_INPUT,         Apps::shellInput,      null);
-        row(PocketopSettings.WIRELESS_AUTO_OFF,   null,                  null);   // 셸 상주를 띄운 뒤에 읽는다
+        row(PocketopSettings.WIRELESS_AUTO_OFF,   Apps::wirelessAutoOff, null);
         row(PocketopSettings.UPDATE_CHANNEL,      Apps::updateChannel,   null);
         row(PocketopSettings.AUTO_START,          null,                  null);   // 폰을 켤 때·감시 작업이 돌 때 읽는다
         row(PocketopSettings.HOME_TILES,          null,                  null);

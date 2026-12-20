@@ -30,7 +30,8 @@ import java.util.concurrent.Executors;
  * <li>조건 ({@link #blocker}): 설정이 켜져 있고, 이 폰에서 끄면 상주가 죽는다는 표시가 없고, USB 디버깅이 켜져 있고(꺼져 있으면 adbd 가
  *     내려가 상주가 죽을 수 있다), 무선 디버깅이 켜져 있고, 일꾼 상주가 지금 답하고, 설정 권한이 있고, 페어링 중이 아니다.</li>
  * <li>끈 뒤 {@value #CHECK1_MS}ms·{@value #CHECK2_MS}ms 에 일꾼 상주에게 묻는다. 답이 없으면 이 폰에 표시({@value #KILLS})를 남기고
- *     무선 디버깅을 다시 켜고 상주를 다시 띄운다. 그 뒤로는 스스로 끄지 않는다. 머리줄에 알린다.</li>
+ *     무선 디버깅을 다시 켜고 상주를 다시 띄운다. 그 뒤로는 스스로 끄지 않는다. 머리줄에 알린다. 바쁨·횟수 넘김은 산 것으로 보고,
+ *     앱의 서명 키를 못 써 물어보지 못하면 다음 확인을 기다린다 (끝까지 모르면 표시 없이 되돌린다). 설정을 다시 켜면 표시를 지운다.</li>
  * <li>스스로 끈 것은 폰을 다시 켠 뒤의 다시 켜기({@link WirelessReturn})에 표시를 남기지 않는다: 다음 부팅에 다시 켜지고, 상주를 띄운 뒤 다시 끈다.</li>
  * </ul>
  * 프로세스에 하나. 판단은 메인 스레드, 묻기는 뒷 스레드.
@@ -86,13 +87,33 @@ public final class WirelessAutoOff {
         return null;
     }
 
+    /** 끈 뒤 일꾼 상주를 본 결과 */
+    enum Seen {
+        /** 문이 답했다 (일을 했든, 바쁘든, 횟수를 넘었든: 살아 있다) */
+        ALIVE,
+        /** 앱이 서명하지 못해 물어보지 못했다: 상주가 죽었는지 모른다 */
+        UNKNOWN,
+        /** 문에 닿지 못했다: 죽었다 */
+        DEAD
+    }
+
     /**
-     * 끈 뒤 상주가 살아 있다고 볼지.
+     * 끈 뒤 상주를 본 결과 (리뷰 R4: 바쁨을 죽음으로 보지 않는다).
      *
      * @param who 일꾼 상주에게 물은 답
-     * @return 살아 있다
+     * @return 결과
      */
-    static boolean survived(io.github.gjaku1031.pocketop.shellworker.WorkerDoor.Reply who) { return who.ok(); }
+    static Seen seen(io.github.gjaku1031.pocketop.shellworker.WorkerDoor.Reply who) {
+        if (who.reached()) return Seen.ALIVE;
+        return io.github.gjaku1031.pocketop.shellworker.WorkerDoor.NO_KEY.equals(who.why()) ? Seen.UNKNOWN : Seen.DEAD;
+    }
+
+    /** 설정이 바뀌었다 (메인 스레드): 켰으면 이 폰의 "끄니 죽음" 표시를 지워 다음에 상주를 띄울 때 한 번 더 해 본다 */
+    public void settingChanged() {
+        if (!PocketopSettings.wirelessAutoOff(app) || !prefs().getBoolean(KILLS, false)) return;
+        prefs().edit().remove(KILLS).apply();
+        Log.i(TAG, "무선 디버깅 스스로 끄기: 설정을 다시 켜 \"끄니 죽음\" 표시를 지움");
+    }
 
     /** 일꾼 상주를 셸로 띄웠고 문이 답했다 (아무 스레드): 조금 뒤 끌지 본다 */
     public void launched() {
@@ -123,26 +144,32 @@ public final class WirelessAutoOff {
     private void check(boolean last) {
         if (!checking) return;   // 앞의 확인에서 죽은 것을 보고 되돌렸다
         worker.execute(() -> {
-            boolean ok = survived(ShellWorker.of(app).call(WorkerRequest.of(WorkerVerb.WHO)));
+            Seen s = seen(ShellWorker.of(app).call(WorkerRequest.of(WorkerVerb.WHO)));
             main.post(() -> {
                 if (!checking) return;
-                if (ok) {
-                    Log.i(TAG, "무선 디버깅 스스로 끄기: 끈 뒤 일꾼 상주가 답함" + (last ? " (확인 끝)" : ""));
+                if (s == Seen.ALIVE || s == Seen.UNKNOWN && !last) {
+                    Log.i(TAG, "무선 디버깅 스스로 끄기: 끈 뒤 일꾼 상주 " + (s == Seen.ALIVE ? "답함" : "모름 (앱의 서명 키), 다음에 다시")
+                            + (last ? " (확인 끝)" : ""));
                     if (last) checking = false;
                     return;
                 }
                 checking = false;
-                undo();
+                undo(s == Seen.DEAD);
             });
         });
     }
 
-    /** 끄니 상주가 죽었다: 표시하고 되돌린다 */
-    private void undo() {
-        prefs().edit().putBoolean(KILLS, true).apply();
+    /**
+     * 되돌린다.
+     *
+     * @param dead 상주가 죽은 것을 보았다 (표시를 남긴다). 끝까지 모르면 표시 없이 되돌리기만 한다
+     */
+    private void undo(boolean dead) {
+        if (dead) prefs().edit().putBoolean(KILLS, true).apply();
         WirelessDebugging.Failure why = WirelessDebugging.set(app, true);
-        Log.w(TAG, "무선 디버깅 스스로 끄기: 끈 뒤 일꾼 상주가 답하지 않음 → 이 폰에 표시, 무선 디버깅 다시 켜기 " + (why == null ? "켬" : why));
-        toast(PhoneHeadline.Toast.WARN, Texts.get(R.string.wireless_auto_off_back));
+        Log.w(TAG, "무선 디버깅 스스로 끄기: 끈 뒤 일꾼 상주 " + (dead ? "답하지 않음 → 이 폰에 표시" : "끝까지 모름 → 표시 없이")
+                + ", 무선 디버깅 다시 켜기 " + (why == null ? "켬" : why));
+        if (dead) toast(PhoneHeadline.Toast.WARN, Texts.get(R.string.wireless_auto_off_back));
         // 다시 켜지면 상주를 띄우는 길(무선 디버깅 켜짐을 듣는 쪽)이 돈다. 듣는 쪽이 놓쳐도 여기서 한 번
         if (why == null) main.postDelayed(() -> ShellWorker.of(app).ensure("무선 디버깅을 다시 켬"), 5_000);
     }

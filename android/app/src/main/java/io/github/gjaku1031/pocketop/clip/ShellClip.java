@@ -23,7 +23,7 @@ final class ShellClip {
 
     private final java.util.function.Supplier<DoorAuth.App> side;
 
-    /** @param side 앱의 문 서명 키와 경주 상주의 문 토큰 ({@code ConnectRace.clipSide}, ADR-0074) */
+    /** @param side 앱의 문 서명 키와 경주 상주의 공개 키 ({@code ConnectRace.clipSide}, ADR-0074) */
     ShellClip(java.util.function.Supplier<DoorAuth.App> side) { this.side = side; }
 
     /** 넣었으면 null, 아니면 까닭 한 줄 */

@@ -79,7 +79,7 @@ public final class ConnectRaceMain {
     // ================= run =================
     private static void run(String[] args) {
         if (args.length < 4) {
-            Log.w(TAG, "run 은 인자 셋(여섯): <목표Hz> <폴링us> <APK 경로> [Pocketop 패키지 문 토큰 Pocketop uid]");
+            Log.w(TAG, "run 은 인자 셋(다섯): <목표Hz> <폴링us> <APK 경로> [Pocketop 패키지 Pocketop uid]");
             System.exit(2);
         }
         int hz = Integer.parseInt(args[1]);
@@ -108,10 +108,9 @@ public final class ConnectRaceMain {
             Log.w(TAG, "setsid 실패", e);
         }
         // 우선순위를 올리기 전에 띄운다: 새 스레드는 만든 스레드의 nice 를 물려받는다 (문은 급하지 않다)
-        // 다섯째 인자는 Pocketop 의 패키지 이름: 문 서명의 공개 키를 그 앱의 Provider 에게서 받는다 (ADR-0074). 여섯째는 문 토큰
-        String door = args.length >= 7 && DoorKeys.validPackage(args[4])
-                ? openClipDoor(new DoorAuth.Door(DoorKeys.forPackage(args[4]), args[5]), Integer.parseInt(args[6]),
-                        ClipDoor.describe(hz, Integer.parseInt(args[2]), args[3]))
+        // 다섯째 인자는 Pocketop 의 패키지 이름: 문 서명의 공개 키를 그 앱의 Provider 에게서 받는다 (ADR-0074)
+        String door = args.length >= 6 && DoorKeys.validPackage(args[4])
+                ? openClipDoor(DoorKeys.forPackage(args[4]), Integer.parseInt(args[5]), ClipDoor.describe(hz, Integer.parseInt(args[2]), args[3]))
                 : "클립보드 문 없음";
         String priority;
         try {
@@ -167,10 +166,13 @@ public final class ConnectRaceMain {
      * 127.0.0.1 의 빈 포트에 문을 열고 포트를 {@link ClipDoor#PORT_FILE} 에 적는다. 연결은 한 번에 하나씩, 상대가 Pocketop 의 uid 일 때만
      * 받는다. 문이 열리지 않거나 문 스레드가 죽어도 경주는 돈다 (Pocketop 은 앱 이름으로 넣는다 — 팝업이 뜬다). 한 줄 (로그용)
      */
-    private static String openClipDoor(DoorAuth.Door door, int pocketopUid, String about) {
+    private static String openClipDoor(DoorAuth.Verifier app, int pocketopUid, String about) {
         ServerSocket ss;
+        DoorAuth.Door door;
         try {
             ss = new ServerSocket(0, 4, InetAddress.getLoopbackAddress());
+            // 제 키를 포트보다 먼저 적는다: 앱이 새 포트를 읽을 때 새 공개 키가 있게
+            door = new DoorAuth.Door(app, DoorKeys.selfKey(ClipDoor.PORT_FILE));
             DoorAuth.writePort(ClipDoor.PORT_FILE, ss.getLocalPort());
         } catch (IOException | RuntimeException e) {
             Log.w(TAG, "클립보드 문을 열지 못함", e);

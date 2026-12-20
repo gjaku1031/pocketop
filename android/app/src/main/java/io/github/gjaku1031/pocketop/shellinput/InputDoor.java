@@ -19,15 +19,15 @@ import java.io.OutputStream;
 public final class InputDoor {
     /** 상주가 문의 포트를 적는 파일 (셸만 쓰는 폴더, 앱이 읽을 수 있게 0644) */
     public static final String PORT_FILE = "/data/local/tmp/pocketop-input.port";
-    /** 끝 숫자: 2 는 HMAC 토큰 → Keystore 서명 (ADR-0074). 앞 판 문은 {@link #LEGACY_HELLO} */
-    static final String HELLO = "POCKETOPINPUT2", LEGACY_HELLO = "POCKETOPINPUT1", BIND = "input";
+    /** 끝 숫자: 2 는 HMAC 토큰 → Keystore 서명, 3 은 문 증명을 상주의 제 키로 (ADR-0074). 끝내라고 할 수 있는 앞 판 문은 {@link #LEGACY_HELLO} */
+    static final String HELLO = "POCKETOPINPUT3", LEGACY_HELLO = "POCKETOPINPUT1", BIND = "input";
 
     private InputDoor() { }
 
     /**
      * 상주 쪽: 붙은 쪽이 앱의 키로 서명하는지 확인한다. 그 뒤로는 {@link InputWire}.
      *
-     * @param door 앱의 공개 키와 문 토큰
+     * @param door 앱의 공개 키와 상주의 제 키
      * @param port 문이 듣는 포트
      * @return 됐으면 null
      */
@@ -38,7 +38,7 @@ public final class InputDoor {
     /**
      * 앱 쪽: 서명해 앱임을 보인다. 확인 전에는 명령을 보내지 않는다.
      *
-     * @param app  앱의 서명 키와 문 토큰
+     * @param app  앱의 서명 키와 상주의 공개 키
      * @param port 붙은 포트
      * @return 됐으면 null
      */
