@@ -87,6 +87,10 @@ public final class LinuxRuntime {
             if (!h.isFile() || !java.util.Arrays.equals(Files.readAllBytes(h.toPath()), want)) Files.write(h.toPath(), want);
             File eh = new File(r, "etc/hostname");
             if (!eh.isFile() || !java.util.Arrays.equals(Files.readAllBytes(eh.toPath()), want)) Files.write(eh.toPath(), want);
+            // 우분투 base 의 /etc/hosts 는 비어 있다: 제 이름을 푸는 프로그램(Wine·sudo)이 실패하지 않게 채운다 (사람의 줄은 그대로)
+            File hosts = new File(r, "etc/hosts");
+            String filled = GuestHosts.fill(hosts.isFile() ? new String(Files.readAllBytes(hosts.toPath()), StandardCharsets.UTF_8) : "", HOSTNAME);
+            if (filled != null) Files.write(hosts.toPath(), filled.getBytes(StandardCharsets.UTF_8));
         } catch (IOException e) {
             Log.w(TAG, "hostname", e);
         }
