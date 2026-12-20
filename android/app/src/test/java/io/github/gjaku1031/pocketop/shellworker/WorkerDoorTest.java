@@ -165,4 +165,12 @@ class WorkerDoorTest {
         assertEquals(null, ShellWorker.refusal(false, false, true), "남은 강제 지정은 상주로 푼다");
         assertTrue(ShellWorker.refusal(true, true, true).contains("종료"));
     }
+
+    @Test void 종료가_시작되면_사라진_상주를_다시_띄우지_않는다() {
+        // 리뷰 셋째 확인 3: 마지막 풀기에서 바쁨이 잇달아 "사라짐" 이 돼도 종료 뒤에 상주가 남지 않게
+        assertTrue(ShellWorker.relaunch(false, true, false));
+        assertFalse(ShellWorker.relaunch(false, true, true));
+        assertFalse(ShellWorker.relaunch(false, false, false), "쓰기를 껐다");
+        assertFalse(ShellWorker.relaunch(true, true, false), "닿았다");
+    }
 }

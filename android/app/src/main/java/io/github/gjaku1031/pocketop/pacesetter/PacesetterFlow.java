@@ -181,10 +181,10 @@ final class PacesetterFlow {
      * @param shell 상주에 닿지 않으면 셸 길로 풀어도 되는가 (Pocketop 종료는 true, '무선 디버깅 쓰기' 를 끈 때는 false: 더 붙지 않는다)
      * @param check 풀기를 볼 수 있는 조건이 맞다 ({@link #canRelease}). false 면 상주가 살아 있을 때만 상주로 본다
      * @param quit  상주를 끝내는 일 (로그 한 줄을 돌려준다)
-     * @return 로그 한 줄: 풀기의 결과 · 끝내기의 결과
+     * @return 로그와, 풀렸는지 몰라 상주를 남겼는지
      */
     @NotShown("로그")
-    String releaseThenQuit(boolean shell, boolean check, java.util.function.Supplier<String> quit) {
+    Retire releaseThenQuit(boolean shell, boolean check, java.util.function.Supplier<String> quit) {
         // "상주가 없다" 는 마지막으로 물었을 때의 것이다: 내리기 전 마지막 풀기라 한 번 다시 묻는다 (리뷰 R1·다시 확인)
         if (!resident.alive()) resident.call(WorkerRequest.of(WorkerVerb.WHO));
         Outcome o = viaResident(this::releaseOn);
@@ -198,9 +198,31 @@ final class PacesetterFlow {
         String released = o == null ? "남은 강제 지정을 보지 못함 (일꾼 상주에 닿지 않음)" : o.status() + ": " + o.text();
         if (o != null) for (String line : o.trace()) released += "\n  " + line;
         // "모름" 을 "없음" 으로 읽고 내리면 지정이 재부팅까지 남는다: 풀 길(살아 있는 상주)을 남겨 둔다. 다음에 뺄 때나 시작할 때 푼다
-        if (!settled(o) && resident.alive()) return released + "\n일꾼 상주를 내리지 않음 (강제 지정이 풀렸는지 모른다)";
-        return released + "\n" + quit.get();
+        if (!settled(o) && resident.alive()) return new Retire(released + "\n" + LEFT, true);
+        return new Retire(released + "\n" + quit.get(), false);
     }
+
+    @NotShown("로그")
+    private static final String LEFT = "일꾼 상주를 내리지 않음 (강제 지정이 풀렸는지 모른다)";
+
+    /**
+     * {@link #releaseThenQuit} 의 결과.
+     *
+     * @param line 로그 (여러 줄)
+     * @param left 풀렸는지 몰라 상주를 남겼다: 부른 쪽이 표시를 남겨 다음 시작·뺄 때 '쓰기' 와 상관없이 다시 푼다
+     */
+    record Retire(@NotShown("로그") String line, boolean left) { }
+
+    /**
+     * '무선 디버깅 쓰기' 를 끈 동안 뺄 때·시작할 때 상주로 다시 풀고 내릴지 (리뷰 셋째 확인 2). 쓰기를 끄면 상주를 찾지 않으므로(맡기지 않음)
+     * 다시 시작한 뒤에는 "살아 있다" 가 오르지 않는다: 남겨 둔 표시를 본다.
+     *
+     * @param use   설정 '무선 디버깅 쓰기'
+     * @param left  앞서 풀렸는지 몰라 상주를 남겼다는 표시 ({@link Retire#left}, 저장해 둔 것)
+     * @param alive 상주가 살아 있다고 본다
+     * @return 상주를 찾아 풀고 내린다
+     */
+    static boolean retireLeftover(boolean use, boolean left, boolean alive) { return !use && (left || alive); }
 
     /**
      * 풀기의 결과가 "SF 에 강제 지정이 없다" 를 확인한 것인가: 없었거나(OFF) 풀었다(OFF). 읽지 못했거나 붙지 못한 것은 확인이 아니다.

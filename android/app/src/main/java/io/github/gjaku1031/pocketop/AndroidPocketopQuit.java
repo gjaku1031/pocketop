@@ -115,6 +115,13 @@ final class AndroidPocketopQuit implements PocketopQuit.Device {
                 String last = signal(PocketopQuit.guests(procs(), self, uid, null), 9, "SIGKILL");
                 // 알림도 한 번 더 (#496 리뷰): 알림 단계 뒤에 온 알림(명령의 허용 요청)이 남아 그 단추가 Pocketop 을 다시 깨우지 않게
                 app.getSystemService(android.app.NotificationManager.class).cancelAll();
+                // 기다리는 사이 사용자가 화면을 다시 열었으면(꺼둠 표시가 풀림) 그 화면째 내리지 않고, 내린 뒤 새 프로세스로 다시 연다
+                // (리뷰 셋째 확인 1): 이 프로세스는 반쯤 꺼진 채라 그대로 쓸 수 없다. 다시 여는 길은 앱 재시작과 같다 (RestartActivity, F-59)
+                if (PocketopQuit.last(PocketopOff.isOff(app)) == PocketopQuit.Last.REOPEN) {
+                    Log.i(TAG, "종료 중에 화면을 다시 열었음: 프로세스를 내리고 다시 연다 (" + last + ")");
+                    RestartActivity.restart(app);
+                    return "다시 엶";
+                }
                 Log.i(TAG, "프로세스 내림 (" + last + ", 알림 다시 지움)");
                 android.os.Process.killProcess(self);
                 return "내림";

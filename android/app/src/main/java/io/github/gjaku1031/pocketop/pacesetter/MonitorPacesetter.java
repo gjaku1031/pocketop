@@ -54,6 +54,8 @@ public final class MonitorPacesetter {
      * 켜기·끄기는 {@link PocketopSettings#PACESETTER}
      */
     static final String PREFS = "pocketop-pacesetter";
+    /** 풀렸는지 몰라 일꾼 상주를 남겼다 ({@link PacesetterFlow.Retire#left}): 다시 시작해도 '쓰기' 와 상관없이 찾아 풀고 내린다 */
+    private static final String WORKER_LEFT = "workerLeft";
     /** 모니터가 붙은 뒤·Pocketop 이 뜬 뒤 이만큼 기다렸다 건다 (모드·전원이 자리 잡게) */
     static final long SETTLE_MS = 1_500;
     /** 무선 디버깅이 켜진 뒤 adbd 가 TLS 포트를 열고 알리기까지 */
@@ -352,14 +354,23 @@ public final class MonitorPacesetter {
      * 풀렸는지 모르면 상주를 남긴다 ({@link PacesetterFlow#releaseThenQuit}): 모니터를 뺄 때 다시 한다.
      */
     private void releaseAndRetire(@NotShown("로그") String why) {
-        Log.i(TAG, why + " → " + flow.releaseThenQuit(false, false, () -> shellWorker.quit(why)));
+        PacesetterFlow.Retire r = flow.releaseThenQuit(false, false, () -> shellWorker.quit(why));
+        left(r.left());
+        Log.i(TAG, why + " → " + r.line());
+    }
+
+    /** 상주를 남겼다는 표시를 바로 디스크에 (종료 길은 곧 프로세스가 내려간다) */
+    @android.annotation.SuppressLint("ApplySharedPref")
+    private void left(boolean left) {
+        if (prefs.getBoolean(WORKER_LEFT, false) != left) prefs.edit().putBoolean(WORKER_LEFT, left).commit();
     }
 
     /** @param asked 일꾼 상주가 살아 있는지 방금 다시 물었다 */
     private void release(@NotShown("로그") String why, boolean asked) {
         if (!use()) {
             // 걸어 둔 것은 쓰기를 끌 때 풀었다 (useChanged). 그때 풀렸는지 몰라 상주를 남겼으면 지금 다시 하고 내린다
-            if (shellWorker.alive()) worker.execute(() -> releaseAndRetire(why + " (무선 디버깅 쓰지 않음)"));
+            if (PacesetterFlow.retireLeftover(false, prefs.getBoolean(WORKER_LEFT, false), shellWorker.alive()))
+                worker.execute(() -> releaseAndRetire(why + " (무선 디버깅 쓰지 않음)"));
             return;
         }
         if (!PacesetterFlow.canRelease(conditions())) {
@@ -397,6 +408,7 @@ public final class MonitorPacesetter {
     @NotShown("Pocketop 종료의 로그 줄")
     public java.util.concurrent.Future<String> releaseForQuit() {
         quitting = true;
+        shellWorker.endingStarts();   // 마지막 풀기에서 상주가 사라져도 다시 띄우지 않는다 (종료 뒤에 남는다)
         unschedule();
         again = null;
         releaseWhy = null;
@@ -405,9 +417,10 @@ public final class MonitorPacesetter {
         // 끝낸다 (리뷰 R2): 앞 일이 길어 이 Future 를 기다리는 쪽이 먼저 시한을 넘겨도, 상주가 풀기를 앞질러 끝나지 않는다
         boolean shell = use() && PacesetterFlow.canRelease(conditions());
         return worker.submit(() -> {
-            String line = flow.releaseThenQuit(true, shell, shellWorker::stopForQuit);
-            Log.i(TAG, "Pocketop 종료 → " + line);
-            return line.replace("\n", " · ");
+            PacesetterFlow.Retire r = flow.releaseThenQuit(true, shell, shellWorker::stopForQuit);
+            left(r.left());
+            Log.i(TAG, "Pocketop 종료 → " + r.line());
+            return r.line().replace("\n", " · ");
         });
     }
 
