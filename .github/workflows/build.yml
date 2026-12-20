@@ -223,6 +223,11 @@ jobs:
       - name: 임시방편 검사 (할 일 표시에 이슈 번호)
         run: python3 tools/ci/stopgap-check.py --selftest && python3 tools/ci/stopgap-check.py
 
+      # Javadoc(CODING_STANDARDS): 앱 main 의 public·protected 메서드·생성자·타입에 Javadoc·@param(이름까지)·@return 이 빠지거나,
+      # 주석에 옛 비공개 저장소의 #번호가 새로 들어오면 실패 (할 일 표시의 이슈 번호·상류 이름이 앞선 번호는 둔다). 상류 파일은 tools/ci/javadoc-allow.txt. 자체 시험 포함, 1초
+      - name: Javadoc 검사 (공개 선언의 Javadoc, 옛 #번호)
+        run: python3 tools/ci/javadoc-check.py --selftest && python3 tools/ci/javadoc-check.py
+
       # DD-Turnip 고정값(#455): GuestManifest.TURNIP 의 zip 을 받아 크기·sha256 과 zip 안 linux/libvulkan_freedreno.so·판 이름을 본다.
       # 틀리면 폰의 2단계(데스크탑 설치)에서야 드러난다. 6 MB 받기, 몇 초
       - name: DD-Turnip 고정값 검사 (받는 zip 의 해시·안 경로)
