@@ -107,6 +107,30 @@ class FirstValuesTest {
         assertEquals(expected, stored);
     }
 
+    @Test void 폰_터미널의_없앤_설정은_기본으로_돌아간다() {
+        // 결정 114: 가져온 글꼴·테마를 골랐던 폰은 기본 글꼴·기본 테마로, 줄 간격·글자 폭·커서 열쇠는 지운다
+        stored.put(PocketopSettings.LANGUAGE, "ko");
+        stored.put(PocketopSettings.TERM_FONT, "file");
+        stored.put(PocketopSettings.TERM_THEME, "가져온 테마 1");
+        stored.put("termThemes", "[]");
+        stored.put("lineHeight", 1.2f);
+        stored.put("cursorShape", "bar");
+        decide(true);
+        assertEquals(Map.of(PocketopSettings.LANGUAGE, "ko", PocketopSettings.HOME_TILES, HomeSlots.HOME_WITH_MONITOR), stored);
+        stored.put(PocketopSettings.TERM_FONT, "d2coding");
+        stored.put(PocketopSettings.TERM_THEME, "Dracula");
+        decide(true);
+        assertEquals("d2coding", stored.get(PocketopSettings.TERM_FONT), "들어 있는 글꼴은 그대로");
+        assertEquals("Dracula", stored.get(PocketopSettings.TERM_THEME), "들어 있는 테마는 그대로");
+    }
+
+    @Test void 옮길_값에는_없앤_폰_터미널_설정이_없다() {
+        Map<String, Object> all = new HashMap<>(Map.of(PocketopSettings.LANGUAGE, "ko", PocketopSettings.TERM_FONT, "file", PocketopSettings.TERM_THEME, "가져온 테마 1", "cellWidth", 1.1f));
+        assertEquals(Map.of(PocketopSettings.LANGUAGE, "ko"), PocketopSettings.portable(all));
+        assertFalse(PocketopSettings.IMPORT_RULE.valid("pocketop", PocketopSettings.TERM_THEME, "가져온 테마 1"));
+        assertTrue(PocketopSettings.IMPORT_RULE.valid("pocketop", PocketopSettings.TERM_THEME, "Dracula"));
+    }
+
     @Test void 옮길_값에는_없앤_열쇠와_이_기기의_배경_그림이_없다() {
         Map<String, Object> all = new HashMap<>(Map.of(PocketopSettings.LANGUAGE, "ko", PocketopSettings.PHONE_WALLPAPER, "a.png", "extensionsMuted", "example.a"));
         assertEquals(Map.of(PocketopSettings.LANGUAGE, "ko"), PocketopSettings.portable(all));

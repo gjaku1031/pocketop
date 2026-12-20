@@ -38,8 +38,6 @@ class CommandsEnglishTest {
             @Override public void store(String key, Object value) { store.put(key, value); }
             @Override public void applied(String key) { }
             @Override public String unsupported(String key) { return null; }
-            @Override public boolean hasUserFont() { return false; }
-            @Override public List<TermTheme> importedThemes() { return new ArrayList<>(); }
         });
         return cs;
     }
@@ -75,7 +73,7 @@ class CommandsEnglishTest {
 
     @Test void 설정의_목록과_틀린_값의_답() {
         noHangul(run(settings(), "settings list").text.replace("ko(한국어)", "ko"));   // 언어의 이름은 어느 언어에서나 제 이름으로 보인다
-        for (String bad : new String[]{"phoneTextSize 999", "phoneTextSize x", "cursorShape x", "monitorHz 1", "termTheme x", "termFont file", "nope 1"}) {
+        for (String bad : new String[]{"phoneTextSize 999", "phoneTextSize x", "termFont comic", "monitorHz 1", "termTheme x", "termFont file", "nope 1"}) {
             Reply r = run(settings(), "settings set " + bad);
             assertTrue(r.error, bad);
             noHangul(r.text);

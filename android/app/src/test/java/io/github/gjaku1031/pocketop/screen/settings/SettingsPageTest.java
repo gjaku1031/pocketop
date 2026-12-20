@@ -39,8 +39,7 @@ class SettingsPageTest {
     @Test void 예전_모양의_줄은_셋으로_나뉘어_빠짐없이_있다() {
         Values v = values(Map.of(), false, false);
         assertEquals(List.of("phoneColor", "phoneWallpaper", "sideColumn", "language"), ids(Group.LOOK, v));
-        assertEquals(List.of("terminal_note", "phoneTextSize", "termTheme", "theme_import", "termFont", "font_import", "lineHeight", "cellWidth", "cursorShape", "cursorBlink"),
-                ids(Group.TERMINAL, v));
+        assertEquals(List.of("terminal_note", "phoneTextSize", "termTheme", "termFont"), ids(Group.TERMINAL, v), "결정 114: 글자 크기·색 테마·글꼴만");
         assertEquals(List.of("hangulToggle", "mouseSpeed", "cursorScale", "shellInput"), ids(Group.INPUT, v));
     }
 
@@ -58,13 +57,12 @@ class SettingsPageTest {
     @Test void 묶음을_나누기_앞에_고른_값이_그대로_보인다() {
         TermTheme theme = TermTheme.BUILT_IN.get(1);
         Values v = values(Map.of("phoneTextSize", 28, "termTheme", theme.name, "termFont", "d2coding", "mouseSpeed", 2.5f,
-                "cursorScale", 1.5f, "cursorShape", "bar", "phoneColor", "plum", "language", "en"), false, false);
+                "cursorScale", 1.5f, "phoneColor", "plum", "language", "en"), false, false);
         assertEquals("28px", row("phoneTextSize", v).value());
         assertEquals(theme.label(), row("termTheme", v).value());
         assertEquals("D2Coding", row("termFont", v).value());
         assertEquals("2.5×", row("mouseSpeed", v).value());
         assertEquals("1.5×", row("cursorScale", v).value());
-        assertEquals("막대", row("cursorShape", v).value());
         assertEquals("짙은 자주", row("phoneColor", v).value());
         assertEquals("English", row("language", v).value());
     }
@@ -97,10 +95,10 @@ class SettingsPageTest {
 
     @Test void 소수_설정은_한_칸씩_가고_끝에서_멈춘다() {
         float at = 1.0f;
-        for (int i = 0; i < 4; i++) at = Float.parseFloat(SettingsPage.step(PocketopSettings.LINE_HEIGHT, 1, values(Map.of(PocketopSettings.LINE_HEIGHT, at), false, false)).get("value"));
-        assertEquals("1.20", SettingsPage.step(PocketopSettings.LINE_HEIGHT, 1, values(Map.of(PocketopSettings.LINE_HEIGHT, 1.15f), false, false)).get("value"));
-        assertEquals(1.2f, at);
-        assertEquals("1.20×", row(PocketopSettings.LINE_HEIGHT, values(Map.of(PocketopSettings.LINE_HEIGHT, at), false, false)).value());
+        for (int i = 0; i < 4; i++) at = Float.parseFloat(SettingsPage.step(PocketopSettings.CURSOR_SCALE, 1, values(Map.of(PocketopSettings.CURSOR_SCALE, at), false, false)).get("value"));
+        assertEquals("1.25", SettingsPage.step(PocketopSettings.CURSOR_SCALE, 1, values(Map.of(PocketopSettings.CURSOR_SCALE, 1.15f), false, false)).get("value"));
+        assertEquals(1.4f, at);
+        assertEquals("1.4×", row(PocketopSettings.CURSOR_SCALE, values(Map.of(PocketopSettings.CURSOR_SCALE, at), false, false)).value());
         assertEquals("4.00", SettingsPage.step(PocketopSettings.MOUSE_SPEED, 1, values(Map.of(PocketopSettings.MOUSE_SPEED, 4.0f), false, false)).get("value"));
     }
 
@@ -373,11 +371,12 @@ class SettingsPageTest {
         assertEquals(SettingsPage.Press.What.OPTIONS, SettingsPage.press(row("token", v)).what());
     }
 
-    @Test void 글꼴과_테마는_고르거나_파일로_가져온다() {
+    @Test void 글꼴과_테마는_들어_있는_것_가운데_고른다() {
         Values v = values(Map.of(PocketopSettings.TERM_FONT, "d2coding"), false, false);
         assertEquals("D2Coding", row(PocketopSettings.TERM_FONT, v).value());
-        for (String command : SettingsPage.FILE_COMMANDS)
-            assertEquals(new SettingsPage.Press(SettingsPage.Press.What.FILE, command, Map.of()), SettingsPage.press(row(command, v)));
+        assertEquals(List.of("openmono", "d2coding", "mono"), SettingsPage.options(PocketopSettings.TERM_FONT, v).stream().map(SettingsPage.Option::value).toList());
+        assertEquals(TermTheme.BUILT_IN.size(), SettingsPage.options(PocketopSettings.TERM_THEME, v).size());
+        assertEquals(SettingsPage.Press.What.OPTIONS, SettingsPage.press(row(PocketopSettings.TERM_THEME, v)).what());
     }
 
     @Test void 기준_화면은_페어링했고_켜_두었을_때만_다시_걸_수_있다() {

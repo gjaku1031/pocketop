@@ -48,7 +48,6 @@ public class GhosttyView extends View implements Choreographer.FrameCallback {
     private boolean drawNeeded;
     private final GlyphWidths widths = new GlyphWidths();
     private final GlyphWidths.Measure measure = (t, s, l) -> text.measureText(t, s, l);
-    private static final char[] EM = {'M'};
     public int cursorX = -1, cursorY = -1;
     private int cursorStyle = 1;
     private boolean cursorVisible = true;
@@ -71,11 +70,11 @@ public class GhosttyView extends View implements Choreographer.FrameCallback {
         // 글자 테두리를 thicken px 만큼 덧그린다 (양쪽에 절반씩)
         text.setStyle(backend.thicken > 0 ? Paint.Style.FILL_AND_STROKE : Paint.Style.FILL);
         text.setStrokeWidth(backend.thicken);
-        // 줄 높이 = 폰트 기본 줄 간격(여백 포함) × 배율, 글자는 줄 가운데에
-        cellW = text.measureText("M") * backend.cellScale;
+        // 줄 높이 = 폰트 기본 줄 간격(여백 포함), 글자는 줄 가운데에
+        cellW = text.measureText("M");
         Paint.FontMetrics fm = text.getFontMetrics();
         float glyphH = fm.descent - fm.ascent;
-        lineH = Math.max(1, Math.round(text.getFontSpacing() * backend.lineScale));
+        lineH = Math.max(1, Math.round(text.getFontSpacing()));
         baseline = (lineH - glyphH) / 2f - fm.ascent;
         widths.clear();
         layoutStale = true;
@@ -271,9 +270,7 @@ public class GhosttyView extends View implements Choreographer.FrameCallback {
                     end++;
                 }
                 style(r, col, color);
-                text.setLetterSpacing(backend.cellScale == 1f ? 0f : (cellW - widths.get(EM, 0, 1, styleKey, measure)) / text.getTextSize());
                 c.drawText(t, s, end - col, col * cellW, base, text);
-                text.setLetterSpacing(0f);
                 decorate(c, r, col, end, y, color);
                 col = end;
             } else {

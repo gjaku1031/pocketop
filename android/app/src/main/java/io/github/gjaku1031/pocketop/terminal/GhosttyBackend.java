@@ -33,18 +33,11 @@ public class GhosttyBackend implements TerminalBackend {
     public GhosttyView view;
     public int textSize;
     public Typeface typeface = Typeface.MONOSPACE;
-    /** 줄 간격·글자 폭 배율 (1.0 = 폰트 기본) */
-    public float lineScale = 1f, cellScale = 1f;
     /** 글자 획을 덧그리는 두께 px, 0 이면 덧그리지 않음 (#222) */
     public float thicken;
 
     public void setThicken(float px) {
         thicken = Math.max(0f, px);
-        if (view != null) view.applyFont();
-    }
-
-    public void setSpacing(float line, float cell) {
-        lineScale = line; cellScale = cell;
         if (view != null) view.applyFont();
     }
 
@@ -68,7 +61,7 @@ public class GhosttyBackend implements TerminalBackend {
         this.textSize = textSize;
     }
 
-    /** 색 테마·커서 모양이 바뀜 (#229, {@link TermLook}): 살아 있는 터미널에 입히고 다시 그린다 */
+    /** 색 테마가 바뀜 (#229, {@link TermLook}): 살아 있는 터미널에 입히고 다시 그린다 */
     public void applyLook() {
         if (vt == null) return;
         TermLook.apply(vt);

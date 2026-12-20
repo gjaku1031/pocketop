@@ -52,8 +52,8 @@ class RemoteCommandsTest {
     @Test void 폰의_파일과_기록을_다루는_명령은_통로로_부를_수_없다() {
         t.developer = true;
         t.phone.allow = true;
-        String[][] phoneOnly = {{"settings", "export", "~/.ssh/config"}, {"settings", "import", "~/x.json"}, {"font", "import", "~/a.ttf"},
-                {"theme", "import", "~/t.json"}, {"backup", "import", "~/b.tar"}, {"backup", "export"}, {"backup", "check"},
+        String[][] phoneOnly = {{"settings", "export", "~/.ssh/config"}, {"settings", "import", "~/x.json"},
+                {"backup", "import", "~/b.tar"}, {"backup", "export"}, {"backup", "check"},
                 {"log", "read", "app"}, {"log", "export"}, {"remote", "open", "other"},
                 {"stream", "pair", "192.0.2.5"}, {"stream", "address", "add", "192.0.2.5"}};
         for (String[] argv : phoneOnly) {
@@ -144,7 +144,7 @@ class RemoteCommandsTest {
         assertEquals(Exit.NOT_A_COMMAND, t.run(Entrance.REMOTE, "settings", "set", "wirelessDebugging", "on").reply().exit, "명령으로 안 되는 열쇠는 그 안내 그대로");
         assertTrue(t.phone.asked.isEmpty(), t.phone.asked.toString());
         assertEquals("off", t.stored.get("shellInput"));
-        assertEquals(Exit.OK, t.run(Entrance.REMOTE, "settings", "set", "cursorShape", "bar").reply().exit, "모양 열쇠는 된다");
+        assertEquals(Exit.OK, t.run(Entrance.REMOTE, "settings", "set", "termFont", "d2coding").reply().exit, "모양 열쇠는 된다");
         assertEquals(Exit.OK, t.run(Entrance.GUEST, "settings", "set", "autoStart", "on").reply().exit, "우분투에서는 그대로");
     }
 

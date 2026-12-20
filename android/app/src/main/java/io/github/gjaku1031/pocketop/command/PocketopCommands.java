@@ -26,7 +26,6 @@ import io.github.gjaku1031.pocketop.report.AndroidReport;
 import io.github.gjaku1031.pocketop.headline.PhoneHeadline;
 import io.github.gjaku1031.pocketop.session.Session;
 import io.github.gjaku1031.pocketop.settings.PocketopSettings;
-import io.github.gjaku1031.pocketop.terminal.TermTheme;
 import io.github.gjaku1031.pocketop.text.NotShown;
 import io.github.gjaku1031.pocketop.text.Texts;
 import io.github.gjaku1031.pocketop.update.UpdateState;
@@ -35,7 +34,6 @@ import io.github.gjaku1031.pocketop.update.Updater;
 import java.io.BufferedReader;
 import java.io.File;
 import java.io.IOException;
-import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.RandomAccessFile;
 import java.nio.charset.StandardCharsets;
@@ -358,8 +356,6 @@ public final class PocketopCommands {
         }
 
         @Override public String unsupported(String key) { return io.github.gjaku1031.pocketop.capability.Capabilities.of(app).unsupported(PocketopSettings.needs(key)); }
-        @Override public boolean hasUserFont() { return new File(app.getFilesDir(), "font.ttf").exists(); }
-        @Override public List<TermTheme> importedThemes() { return settings().importedThemes(); }
     }
 
     @android.annotation.SuppressLint("ApplySharedPref")   // 바로 뒤에 화면이 이 값을 다시 읽는다
@@ -378,22 +374,6 @@ public final class PocketopCommands {
             if (f.length() > max) throw new ShownFailure(Texts.get(R.string.pocketop_file_big, guestPath, f.length() / 1024, max / 1024));
             return java.nio.file.Files.readAllBytes(f.toPath());
         }
-
-        @Override public byte[] readPicked(String picked, int max) throws IOException {
-            // 크기를 알려 주지 않는 파일 창도 있다: 상한까지만 읽어 보고 판단한다
-            try (InputStream in = app.getContentResolver().openInputStream(android.net.Uri.parse(picked))) {
-                if (in == null) throw new IOException("고른 파일을 열지 못함");
-                java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
-                byte[] buf = new byte[8192];
-                for (int k; (k = in.read(buf)) > 0; ) {
-                    out.write(buf, 0, k);
-                    if (out.size() > max) throw new ShownFailure(Texts.get(R.string.pocketop_picked_big, pickedName(picked), max >> 20));
-                }
-                return out.toByteArray();
-            }
-        }
-
-        @Override public String pickedName(String picked) { return facts.fileName(picked); }
 
         @Override public void write(String guestPath, byte[] data) throws IOException {
             File f = GuestPath.hostFile(guestPath);
@@ -415,34 +395,6 @@ public final class PocketopCommands {
         }
 
         @Override public void restartPocketop() { PocketopCommands.this.restartPocketop(); }
-
-        @Override public void installFont(byte[] font) throws IOException {
-            File tmp = new File(app.getFilesDir(), "font.ttf.new"), to = new File(app.getFilesDir(), "font.ttf");
-            java.nio.file.Files.write(tmp.toPath(), font);
-            if (!phoneScreen.fontReadable(tmp)) {
-                tmp.delete();
-                throw new ShownFailure(Texts.get(R.string.pocketop_font_unreadable));
-            }
-            if (!tmp.renameTo(to)) throw new ShownFailure(Texts.get(R.string.pocketop_font_not_saved));
-            SettingsPort sp = new SettingsPort();
-            sp.store(PocketopSettings.TERM_FONT, "file");
-            sp.applied(PocketopSettings.TERM_FONT);
-        }
-
-        @Override public String addTheme(String name, String text) throws IOException {
-            PocketopSettings st = settings();
-            List<TermTheme> ts = new ArrayList<>(st.importedThemes());
-            String n = name.isEmpty() ? TermTheme.freeName(Texts.onPhone(() -> Texts.get(R.string.pocketop_theme_name)), ts) : name;
-            for (TermTheme b : TermTheme.BUILT_IN) if (b.name.equals(n) || b.label().equals(n)) throw new ShownFailure(Texts.get(R.string.pocketop_theme_taken, n));
-            TermTheme t = TermTheme.parse(n, text);
-            if (t == null) throw new ShownFailure(Texts.get(R.string.pocketop_theme_unreadable));
-            ts.removeIf(x -> x.name.equals(n));   // 같은 이름으로 다시 가져오면 바꾼다
-            ts.add(t);
-            st.setImportedThemes(ts);
-            st.setTermTheme(t.name);
-            new SettingsPort().applied(PocketopSettings.TERM_THEME);
-            return t.name;
-        }
     }
 
     // ================= 로그 =================

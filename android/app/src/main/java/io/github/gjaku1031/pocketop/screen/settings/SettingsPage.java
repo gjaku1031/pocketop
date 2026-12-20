@@ -115,11 +115,7 @@ public final class SettingsPage {
     /** 열쇠가 아닌 줄의 이름 */
     private static final String VERSION = "version", LICENSES = "licenses", REPORT = "report", UPDATE = "update", SKIP = "skip",
             PAIR = "pair", WIRELESS_ON = "wireless_on", WIRELESS_ON_PAIR = "wireless_on_pair", WIRELESS_SETTINGS = "wireless_settings", WIRELESS_IDLE = "wireless_idle", GUIDE = "guide", TOKEN = "token", PACER_AGAIN = "pacesetter_again",
-            PACER_STATE = "pacesetter_state", TERMINAL_NOTE = "terminal_note", MONITOR_STATE = "monitor_state", CABLE_HELP = "cable_help", MONITOR_NAME = "monitor_name", MONITOR_RESOLUTION = "monitor_resolution",
-            /** 파일을 골라 부르는 줄: 줄의 이름이 곧 명령이다 */
-            FONT_FILE = "font_import", THEME_FILE = "theme_import";
-    /** 파일을 하나 골라 부르는 명령들 */
-    public static final List<String> FILE_COMMANDS = List.of(FONT_FILE, THEME_FILE);
+            PACER_STATE = "pacesetter_state", TERMINAL_NOTE = "terminal_note", MONITOR_STATE = "monitor_state", CABLE_HELP = "cable_help", MONITOR_NAME = "monitor_name", MONITOR_RESOLUTION = "monitor_resolution";
 
     static List<Group> groups(Values v) {
         List<Group> out = new ArrayList<>();
@@ -137,16 +133,12 @@ public final class SettingsPage {
                 out.add(pick(PocketopSettings.LANGUAGE, null, v).explain(Texts.get(R.string.settings_language_sub)));
                 break;
             case TERMINAL:
+                // 결정 114: 글자 크기·색 테마·글꼴만. 고르는 것은 들어 있는 것 가운데서
                 // 명령의 답은 묶음 없이 읽혀 "터미널 글꼴" 이라 하고, 여기서는 묶음이 말하므로 뗀다 (#137)
                 out.add(new Row(TERMINAL_NOTE, Kind.NOTE, Texts.get(R.string.settings_terminal_note), null, null, false));
                 out.add(steps(PocketopSettings.PHONE_TEXT_SIZE, Texts.get(R.string.settings_text_size), v));
                 out.add(new Row(PocketopSettings.TERM_THEME, Kind.PICK, Texts.get(R.string.settings_term_theme), theme(v).label(), null, false));
-                out.add(new Row(THEME_FILE, Kind.RUN, Texts.get(R.string.settings_theme_file), null, null, false).explain(Texts.get(R.string.settings_theme_file_sub)));
                 out.add(pick(PocketopSettings.TERM_FONT, Texts.get(R.string.settings_term_font), null, v));
-                out.add(new Row(FONT_FILE, Kind.RUN, Texts.get(R.string.settings_font_file), null, null, false).explain(Texts.get(R.string.settings_font_file_sub)));
-                for (String key : List.of(PocketopSettings.LINE_HEIGHT, PocketopSettings.CELL_WIDTH)) out.add(steps(key, slider(key).label(), v));
-                out.add(pick(PocketopSettings.CURSOR_SHAPE, Texts.get(R.string.settings_cursor_shape), null, v));
-                out.add(pick(PocketopSettings.CURSOR_BLINK, Texts.get(R.string.settings_cursor_blink), null, v));
                 break;
             case INPUT:
                 out.add(pick(PocketopSettings.HANGUL_TOGGLE, null, v));
@@ -331,7 +323,7 @@ public final class SettingsPage {
         public Press(What what, String command, Map<String, String> args) { this(what, command, args, null); }
 
         public enum What { NONE, /** 개발자 옵션의 무선 디버깅 줄을 연다 */ WIRELESS_SETTINGS, COMMAND, OPTIONS, LICENSES, REPORT, SKIP, GUIDE, /** 주사율 창 */ RATES, /** 케이블 안내 */ CABLE_HELP, REFRESH, BACKUP, RESTORE,
-            /** 배경 사진: 갤러리에서 고르기·없애기 ({@link PhoneWallpaper}) */ WALLPAPER, /** 오른쪽 칸을 열거나 닫는다 */ SIDE, /** 파일을 고른 뒤 command 를 부른다 */ FILE }
+            /** 배경 사진: 갤러리에서 고르기·없애기 ({@link PhoneWallpaper}) */ WALLPAPER, /** 오른쪽 칸을 열거나 닫는다 */ SIDE }
 
         static Press of(What w) { return new Press(w, null, Map.of()); }
         static Press command(String name, Map<String, String> args) { return new Press(What.COMMAND, name, args); }
@@ -354,7 +346,6 @@ public final class SettingsPage {
             case PocketopSettings.PHONE_WALLPAPER: return Press.of(Press.What.WALLPAPER);
             case PocketopSettings.SIDE_COLUMN: return Press.of(Press.What.SIDE);
             case SKIP: return Press.of(Press.What.SKIP);
-            case FONT_FILE: case THEME_FILE: return new Press(Press.What.FILE, r.id, Map.of());
             case TOKEN: return r.kind == Kind.PICK ? Press.of(Press.What.OPTIONS) : Press.command(TOKEN_SET, Map.of());
             case PACER_AGAIN: return Press.command(PACER_COMMAND, Map.of());
             case PocketopSettings.WIRELESS_USE: case PocketopSettings.AUTO_START: case PocketopSettings.PACESETTER: case PocketopSettings.KEEP_AWAKE: case PocketopSettings.SHELL_INPUT:
@@ -370,7 +361,7 @@ public final class SettingsPage {
 
     public static final String SET = "settings_set";
     private static final String PAIR_COMMAND = "pacesetter_pair", PACER_COMMAND = "pacesetter_apply", TOKEN_SET = "update_token_set", TOKEN_CLEAR = "update_token_clear", UPDATE_COMMAND = "update_check";
-    private static final java.util.Set<String> QUIET = java.util.Set.of(SET, PAIR_COMMAND, PACER_COMMAND, TOKEN_SET, TOKEN_CLEAR, UPDATE_COMMAND, FONT_FILE, THEME_FILE);
+    private static final java.util.Set<String> QUIET = java.util.Set.of(SET, PAIR_COMMAND, PACER_COMMAND, TOKEN_SET, TOKEN_CLEAR, UPDATE_COMMAND);
 
     /** 잘 된 답을 머리줄에 알리지 않는 명령: 바뀐 것이 줄에 보인다 */
     public static boolean quiet(String command) { return QUIET.contains(command) || SettingsUbuntu.quiet(command); }

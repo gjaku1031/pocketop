@@ -229,8 +229,7 @@ final class AndroidPhoneScreenSources {
 
     /** 설정 페이지가 읽는 값. 아무 스레드에서나 */
     static SettingsPage.Values settingsPage(PocketopActivity act) {
-        List<TermTheme> themes = new ArrayList<>(act.settings.importedThemes());
-        for (TermTheme t : TermTheme.BUILT_IN) if (themes.stream().noneMatch(x -> x.name.equals(t.name))) themes.add(t);
+        List<TermTheme> themes = TermTheme.BUILT_IN;
         io.github.gjaku1031.pocketop.notice.UnlockSkip skip = AndroidNotices.of(act).skip;
         return new SettingsPage.Values(act.getSharedPreferences("pocketop", android.content.Context.MODE_PRIVATE).getAll(), themes,
                 skip.devBuild(), skip.on(), BuildConfig.VERSION_NAME, io.github.gjaku1031.pocketop.update.Updater.get(act).line(),

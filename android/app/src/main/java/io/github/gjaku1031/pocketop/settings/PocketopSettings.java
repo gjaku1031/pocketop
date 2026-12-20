@@ -21,13 +21,10 @@ import java.util.Set;
  */
 public final class PocketopSettings {
     public static final String CURSOR_SCALE = "cursorScale", MOUSE_SPEED = "mouseSpeed",
-            LINE_HEIGHT = "lineHeight", CELL_WIDTH = "cellWidth",
             KEEP_AWAKE = "keepAwake",
-            /** 터미널 기본 커서 모양 "block"·"bar"·"underline" 과 깜박임 (#229) */
-            CURSOR_SHAPE = "cursorShape", CURSOR_BLINK = "cursorBlink",
             /** 한/영 바꾸기 키 ({@code input.HangulInput.ToggleKey}, "auto" = 폰 언어로, #229) */
             HANGUL_TOGGLE = "hangulToggle",
-            /** 터미널 글꼴 "openmono"·"d2coding"·"mono"(시스템 고정폭)·"file"(filesDir/font.ttf) (#229) */
+            /** 터미널 글꼴 "openmono"·"d2coding"·"mono"(시스템 고정폭) (#229). 옛 판의 "file"(가져온 글꼴)은 앱이 열 때 지운다 ({@link #dropRetired}) */
             TERM_FONT = "termFont";
     /**
      * 모니터를 꽂을 때마다 기준 화면을 모니터로 거는지 "on"/"off" (#242, 기본 켬, ADR-0025). ITEMS 의 선택 항목.
@@ -64,8 +61,8 @@ public final class PocketopSettings {
     public static final int MONITOR_HZ_OFF = 60;
     /** 폰 터미널의 글자 크기 (ITEMS 의 슬라이더, Ctrl + / − / 0 으로도, #101) */
     public static final String PHONE_TEXT_SIZE = "phoneTextSize";
-    /** 터미널 색 테마 이름과 가져온 테마들 ({@code terminal.TermTheme#encode} 저장 글자) (ITEMS 밖, #229) */
-    public static final String TERM_THEME = "termTheme", TERM_THEMES = "termThemes";
+    /** 터미널 색 테마 이름: 들어 있는 테마({@code terminal.TermTheme#BUILT_IN}) 가운데 하나 (ITEMS 밖, #229) */
+    public static final String TERM_THEME = "termTheme";
     /** 앱 글과 게스트 {@code LANG} 의 언어 "auto"(기기 따라)·"en"·"ko", 폰 화면 배경색 ({@code ui.Palette#pocketop}) (#15) */
     public static final String LANGUAGE = "language", PHONE_COLOR = "phoneColor";
     /**
@@ -126,11 +123,24 @@ public final class PocketopSettings {
     public static final String HOME_TILES_WIDE = "homeTilesWide", DESKTOP_PAGE_TILES_WIDE = "desktopPageTilesWide";
     /**
      * 없앤 기능의 설정 열쇠 (ADR-0069): 확장을 막거나 알림을 끈 목록, 확장들의 배경 차례, 위젯 배치와 위젯 묶음의 기록,
-     * 크래시 자동 보고의 동의 {@code crashReports} (0.6.0 에서 없앰). 앱이 열 때마다 지우고
+     * 크래시 자동 보고의 동의 {@code crashReports}, 폰 터미널의 가져온 색 테마 {@code termThemes}·줄 간격·글자 폭·커서 모양과 깜박임 (0.6.0 에서 없앰, 결정 114). 앱이 열 때마다 지우고
      * ({@link #dropRetired}), 내보내지도 가져오지도 않는다 ({@link #portable}). 옛 백업을 복원해도 다음에 열 때 지운다
      */
     static final Set<String> RETIRED = Set.of("extensionsBlocked", "extensionsMuted", "extensionTargetsMuted", "phoneWallpapers", "widgets", "widgetPresets",
-            "crashReports");
+            "crashReports", "termThemes", "lineHeight", "cellWidth", "cursorShape", "cursorBlink");
+
+    /**
+     * 없앤 기능의 값: 가져온 글꼴을 고른 {@link #TERM_FONT} "file", 가져온 테마를 고른 {@link #TERM_THEME}. 열쇠는 남고 값만 기본으로 돌아간다
+     *
+     * @param key 설정 열쇠
+     * @param v   저장된 값
+     * @return 지울 값이다
+     */
+    static boolean retiredValue(String key, Object v) {
+        if (key.equals(TERM_FONT)) return "file".equals(v);
+        if (key.equals(TERM_THEME)) return !(v instanceof String) || !io.github.gjaku1031.pocketop.terminal.TermTheme.builtIn((String) v);
+        return false;
+    }
     /**
      * 즐겨찾기 타일의 목록 ({@code favourite.Favourites}, #157, ADR-0058). ITEMS 에 없고 설정 파일로도 오가지 않는다({@link SettingsFile#DEVICE_ONLY}):
      * 명령을 담으므로, 만들고 고치는 길은 폰의 화면뿐이다. 사람이 폰에서 허용하는 전체 백업에는 든다
@@ -200,14 +210,10 @@ public final class PocketopSettings {
 
     public static final List<Item> ITEMS = Arrays.asList(
             new Slider(PHONE_TEXT_SIZE, R.string.setting_phone_text, 12, 96, 1, 30, true, "px"),
-            new Slider(LINE_HEIGHT, R.string.setting_line_height, 0.8f, 2.0f, 0.05f, 1.0f, false, "×"),
-            new Slider(CELL_WIDTH, R.string.setting_cell_width, 0.8f, 1.5f, 0.05f, 1.0f, false, "×"),
             new Slider(CURSOR_SCALE, R.string.setting_cursor_scale, 0.5f, 2.5f, 0.1f, 1.0f, false, "×"),
             new Slider(MOUSE_SPEED, R.string.setting_mouse_speed, 0.3f, 4.0f, 0.1f, 1.6f, false, "×"),
-            new Choice(TERM_FONT, R.string.setting_term_font, new String[]{"openmono", "d2coding", "mono", "file"},
-                    new Object[]{"OpenMono Nerd", "D2Coding", R.string.setting_font_mono, R.string.setting_font_file}, "openmono"),
-            new Choice(CURSOR_SHAPE, R.string.setting_cursor_shape, new String[]{"block", "bar", "underline"}, new Object[]{R.string.setting_cursor_block, R.string.setting_cursor_bar, R.string.setting_cursor_underline}, "block"),
-            new Choice(CURSOR_BLINK, R.string.setting_cursor_blink, new String[]{"off", "on"}, new Object[]{R.string.setting_blink_off, R.string.setting_blink_on}, "off"),
+            new Choice(TERM_FONT, R.string.setting_term_font, new String[]{"openmono", "d2coding", "mono"},
+                    new Object[]{"OpenMono Nerd", "D2Coding", R.string.setting_font_mono}, "openmono"),
             new Choice(HANGUL_TOGGLE, R.string.setting_hangul_toggle, new String[]{"auto", "ctrl-space", "shift-space", "lang-key", "off"},
                     new Object[]{R.string.setting_toggle_auto, "Ctrl+Space", "Shift+Space", R.string.setting_toggle_lang_key, R.string.setting_off}, "auto"),
             new Choice(KEEP_AWAKE, R.string.setting_keep_awake, new String[]{"on", "off"}, new Object[]{R.string.setting_on, R.string.setting_off}, "on"),
@@ -273,7 +279,7 @@ public final class PocketopSettings {
                 return String.class;
             }
             switch (key) {
-                case TERM_THEME: case TERM_THEMES: case HOME_TILES: case DESKTOP_PAGE_TILES: case HOME_TILES_WIDE: case DESKTOP_PAGE_TILES_WIDE:
+                case TERM_THEME: case HOME_TILES: case DESKTOP_PAGE_TILES: case HOME_TILES_WIDE: case DESKTOP_PAGE_TILES_WIDE:
                 case SIDE_COLUMN: case FAVOURITES: case TILE_ICONS:
                 case io.github.gjaku1031.pocketop.gui.AudioOut.PREF_TARGET:
                     return String.class;
@@ -292,6 +298,7 @@ public final class PocketopSettings {
             if (key.equals(FAVOURITES)) return io.github.gjaku1031.pocketop.favourite.Favourites.valid((String) v);
             if (key.equals(TILE_ICONS)) return TileIcons.valid((String) v);
             if (key.equals(SIDE_COLUMN)) return v.equals("on") || v.equals("off");
+            if (key.equals(TERM_THEME)) return !retiredValue(key, v);
             if (key.equals(PHONE_COLOR) && hexColor((String) v)) return true;
             for (Item i : ITEMS) {
                 if (!i.key.equals(key)) continue;
@@ -334,11 +341,12 @@ public final class PocketopSettings {
         p.edit().putString(HOME_TILES, used ? HomeSlots.HOME_WITH_MONITOR : "").apply();
     }
 
-    /** 없앤 기능의 열쇠({@link #RETIRED})를 지운다. 없으면 아무것도 적지 않는다 */
+    /** 없앤 기능의 열쇠({@link #RETIRED})와 값({@link #retiredValue})을 지운다. 없으면 아무것도 적지 않는다 */
     static void dropRetired(SharedPreferences p) {
         SharedPreferences.Editor e = null;
-        for (String key : RETIRED) {
-            if (!p.contains(key)) continue;
+        java.util.Map<String, ?> all = new java.util.HashMap<>(p.getAll());
+        for (String key : all.keySet()) {
+            if (!RETIRED.contains(key) && !retiredValue(key, all.get(key))) continue;
             if (e == null) e = p.edit();
             e.remove(key);
         }
@@ -346,7 +354,8 @@ public final class PocketopSettings {
     }
 
     /**
-     * 다른 기기나 다른 앱으로 옮길 설정 값 (설정 내보내기, 다른 앱의 백업 가져오기): 없앤 기능의 열쇠와 이 기기에 있는 배경 그림의 이름을 뺀 것.
+     * 다른 기기나 다른 앱으로 옮길 설정 값 (설정 내보내기·가져오기, 다른 앱의 백업 가져오기): 없앤 기능의 열쇠와 값, 이 기기에 있는 배경 그림의 이름을 뺀 것.
+     * 가져오는 쪽도 이것을 지나 옛 파일의 없앤 열쇠는 버린 것으로 알리지 않고 조용히 빠진다.
      *
      * @param stored 저장소 {@code pocketop} 의 값 모두
      * @return 뺀 사본
@@ -354,6 +363,7 @@ public final class PocketopSettings {
     public static java.util.Map<String, Object> portable(java.util.Map<String, ?> stored) {
         java.util.Map<String, Object> out = new java.util.TreeMap<>(stored);
         out.keySet().removeAll(RETIRED);
+        out.entrySet().removeIf(kv -> retiredValue(kv.getKey(), kv.getValue()));
         out.remove(PHONE_WALLPAPER);
         return out;
     }
@@ -380,11 +390,9 @@ public final class PocketopSettings {
     /** 범위는 슬라이더 그대로 (넘으면 자른다) */
     public void setPhoneTextSize(int px) { setFloat(PHONE_TEXT_SIZE, px); }
 
-    public List<io.github.gjaku1031.pocketop.terminal.TermTheme> importedThemes() { return io.github.gjaku1031.pocketop.terminal.TermTheme.decode(p.getString(TERM_THEMES, "")); }
-    public void setImportedThemes(List<io.github.gjaku1031.pocketop.terminal.TermTheme> ts) { p.edit().putString(TERM_THEMES, io.github.gjaku1031.pocketop.terminal.TermTheme.encode(ts)).apply(); }
     /** 고른 색 테마 (없거나 사라졌으면 기본) */
     public io.github.gjaku1031.pocketop.terminal.TermTheme termTheme() {
-        return io.github.gjaku1031.pocketop.terminal.TermTheme.find(importedThemes(), p.getString(TERM_THEME, ""));
+        return io.github.gjaku1031.pocketop.terminal.TermTheme.find(p.getString(TERM_THEME, ""));
     }
     public void setTermTheme(String name) { p.edit().putString(TERM_THEME, name).apply(); }
 

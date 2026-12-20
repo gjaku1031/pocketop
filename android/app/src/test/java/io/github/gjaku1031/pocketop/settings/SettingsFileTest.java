@@ -57,19 +57,19 @@ class SettingsFileTest {
         // 꼴이 다른 값을 넣으면 앱이 읽을 때마다 ClassCastException (#229 리뷰)
         Map<String, Map<String, Object>> file = pocketop(
                 PocketopSettings.PHONE_TEXT_SIZE, 30,         // 맞음 (정수 슬라이더)
-                PocketopSettings.LINE_HEIGHT, "1.2",          // 꼴이 다름 (실수여야)
+                PocketopSettings.CURSOR_SCALE, "1.2",         // 꼴이 다름 (실수여야)
                 PocketopSettings.MOUSE_SPEED, 99f,            // 범위 밖
-                PocketopSettings.CURSOR_SHAPE, "bar",         // 고를 값
+                PocketopSettings.TERM_FONT, "d2coding",       // 고를 값
                 PocketopSettings.KEEP_AWAKE, "maybe",         // 고를 값이 아님
-                PocketopSettings.TERM_THEMES, Set.of("x"),    // ITEMS 밖 키의 꼴이 다름 (글이어야)
-                PocketopSettings.TERM_THEME, "mocha",         // ITEMS 밖 꼴 (글)
+                PocketopSettings.HOME_TILES, Set.of("x"),     // ITEMS 밖 키의 꼴이 다름 (글이어야)
+                PocketopSettings.TERM_THEME, "Dracula",       // ITEMS 밖 꼴 (글), 들어 있는 테마
                 "audioTarget", "hdmi",
                 "누구도모름", "x",                         // 규칙도 지금 값도 모름
                 "지금있음", 5);                            // 규칙은 모르지만 지금 정수로 저장돼 있음
         Map<String, Map<String, ?>> current = new LinkedHashMap<>();
         current.put("pocketop", Map.of("지금있음", 1));
         SettingsFile.Checked c = SettingsFile.check(file, current, PocketopSettings.IMPORT_RULE);
-        assertEquals(Set.of(PocketopSettings.PHONE_TEXT_SIZE, PocketopSettings.CURSOR_SHAPE, PocketopSettings.TERM_THEME, "audioTarget", "지금있음"),
+        assertEquals(Set.of(PocketopSettings.PHONE_TEXT_SIZE, PocketopSettings.TERM_FONT, PocketopSettings.TERM_THEME, "audioTarget", "지금있음"),
                 c.accepted.get("pocketop").keySet());
         assertEquals(5, c.rejected.size(), c.rejected.toString());
     }

@@ -41,8 +41,6 @@ class ScreenCallsTest {
             }
             @Override public void applied(String key) { }
             @Override public String unsupported(String key) { return null; }
-            @Override public boolean hasUserFont() { return false; }
-            @Override public List<TermTheme> importedThemes() { return List.of(); }
         });
         DeveloperCommands.add(cs, new DeveloperCommands.Port() {
             @Override public void set(boolean on) { store.put(PocketopSettings.DEVELOPER, on); }

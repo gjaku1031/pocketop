@@ -19,7 +19,6 @@ import java.util.Map;
 class SettingsCommandsTest {
     final Map<String, Object> store = new HashMap<>();
     final List<String> applied = new ArrayList<>();
-    boolean font;
     /** 이 폰에서 안 되는 설정 → 까닭 */
     final Map<String, String> unsupported = new HashMap<>();
     final Commands cs = new Commands();
@@ -29,8 +28,6 @@ class SettingsCommandsTest {
             @Override public void store(String key, Object value) { if (value == null) store.remove(key); else store.put(key, value); }
             @Override public void applied(String key) { applied.add(key); }
             @Override public String unsupported(String key) { return unsupported.get(key); }
-            @Override public boolean hasUserFont() { return font; }
-            @Override public List<TermTheme> importedThemes() { return new ArrayList<>(); }
         });
     }
 
@@ -61,7 +58,7 @@ class SettingsCommandsTest {
     @Test void 소수_슬라이더는_Float_로_저장한다() {
         assertFalse(run("settings set mouseSpeed 2.5").error);
         assertEquals(2.5f, store.get(PocketopSettings.MOUSE_SPEED));
-        assertFalse(run("settings set lineHeight 1.2×").error, "단위를 붙여 줘도 받는다");
+        assertFalse(run("settings set mouseSpeed 1.2×").error, "단위를 붙여 줘도 받는다");
     }
 
     @Test void 범위_밖의_값은_넣지_않고_범위를_알린다() {
@@ -73,11 +70,11 @@ class SettingsCommandsTest {
     }
 
     @Test void 선택_항목은_값_이름만_받는다() {
-        assertFalse(run("settings set cursorShape bar").error);
-        assertEquals("bar", store.get(PocketopSettings.CURSOR_SHAPE));
-        Reply r = run("settings set cursorShape circle");
+        assertFalse(run("settings set termFont d2coding").error);
+        assertEquals("d2coding", store.get(PocketopSettings.TERM_FONT));
+        Reply r = run("settings set termFont comic");
         assertTrue(r.error);
-        assertTrue(r.text.contains("block(블록) | bar(막대) | underline(밑줄)"), r.text);
+        assertTrue(r.text.contains("openmono(OpenMono Nerd) | d2coding(D2Coding) | mono("), r.text);
     }
 
     @Test void 모니터_주사율은_60_120_144_와_커스텀_정수를_받는다() {
@@ -111,10 +108,11 @@ class SettingsCommandsTest {
         assertFalse(PocketopSettings.IMPORT_RULE.valid("pocketop", PocketopSettings.MONITOR_HZ, "119.88"));
     }
 
-    @Test void 글꼴_파일이_없으면_file_을_고를_수_없다() {
-        assertTrue(run("settings set termFont file").text.contains("pocketop font import"));
-        font = true;
-        assertFalse(run("settings set termFont file").error);
+    @Test void 폰_터미널의_없앤_설정은_받지_않는다() {
+        // 결정 114: 글꼴 파일·줄 간격·글자 폭·커서는 없앴다
+        assertTrue(run("settings set termFont file").error);
+        for (String key : new String[]{"lineHeight", "cellWidth", "cursorShape", "cursorBlink"}) assertTrue(run("settings get " + key).error, key);
+        assertTrue(store.isEmpty());
     }
 
     @Test void 색_테마는_있는_이름만() {

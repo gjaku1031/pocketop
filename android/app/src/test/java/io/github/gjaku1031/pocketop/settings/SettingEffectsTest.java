@@ -28,7 +28,6 @@ class SettingEffectsTest {
 
     private final SettingEffects.Screen screen = new SettingEffects.Screen() {
         @Override public void phoneTextSize() { did.add("화면:phoneTextSize"); }
-        @Override public void spacing() { did.add("화면:spacing"); }
         @Override public void cursorScale() { did.add("화면:cursorScale"); }
         @Override public void mouseSpeed() { did.add("화면:mouseSpeed"); }
         @Override public void termFont() { did.add("화면:termFont"); }
@@ -85,7 +84,7 @@ class SettingEffectsTest {
         SettingEffects e = new SettingEffects(apps);
         e.attach(screen);
         e.detach(new SettingEffects.Screen() {
-            @Override public void phoneTextSize() { } @Override public void spacing() { } @Override public void cursorScale() { }
+            @Override public void phoneTextSize() { } @Override public void cursorScale() { }
             @Override public void mouseSpeed() { } @Override public void termFont() { }
             @Override public void look() { } @Override public void hangulToggle() { }
             @Override public void pocketopLook() { } @Override public void language() { }

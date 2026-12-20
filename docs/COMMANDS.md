@@ -35,8 +35,6 @@
 | `log export` | 개발자 옵션 |  |  | 로그 내보내기 |
 | `settings export <path>` | 개발자 옵션 |  |  | 설정 내보내기 |
 | `settings import <path>` | 개발자 옵션 |  | 예약 | 설정 가져오기 |
-| `font import [path]` | 개발자 옵션 |  |  | 터미널 글꼴 가져오기 |
-| `theme import [path] [name]` | 개발자 옵션 |  |  | 터미널 색 테마 가져오기 |
 | `update status` | 늘 | 됨 |  | 업데이트 상태 |
 | `update check` | 늘 |  |  | 업데이트 확인 |
 | `update download` | 개발자 옵션 |  | 오래 | 업데이트 받기 |

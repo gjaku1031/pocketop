@@ -13,13 +13,14 @@ import java.util.List;
 
 /**
  * 없앤 기능이 앱의 files 폴더에 남긴 것을 치운다 (ADR-0069): 확장의 장부·받은 묶음(extensions), 확장 목록의 캐시(catalog),
- * 확장을 깔던 작업 자리(ext-install). 모두 앱만 쓰던 것이고 사람이 고른 자료가 아니다.
+ * 확장을 깔던 작업 자리(ext-install), 폰 터미널에 가져온 글꼴의 사본(font.ttf, 쓰다 만 font.ttf.new, 결정 114).
+ * 모두 앱만 쓰던 것이다 (글꼴은 사람이 고른 파일의 사본이고 원본은 폰에 남는다).
  * 확장의 설정 그림(background, 옛 배경 사진의 원본 사본)은 사람이 고른 사진이라 남긴다.
  * 앱이 뜰 때마다 부른다: 없으면 할 일이 없다. 링크는 따라가지 않고 링크만 지운다. 안드로이드 API 를 쓰지 않는다 (단위 시험).
  */
 public final class RetiredAppFiles {
-    /** files 폴더 안의 이름 */
-    static final List<String> DIRS = List.of("extensions", "catalog", "ext-install");
+    /** files 폴더 안의 이름 (폴더나 파일) */
+    static final List<String> DIRS = List.of("extensions", "catalog", "ext-install", "font.ttf", "font.ttf.new");
 
     private RetiredAppFiles() { }
 
