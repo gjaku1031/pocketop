@@ -25,6 +25,7 @@ class DpkgStatusTest {
                 + "Package: hangover-wine\nStatus: install ok installed\nVersion: 11.16\n\n");
         assertTrue(DpkgStatus.installed(f, "hangover-wine"));
         assertFalse(DpkgStatus.installed(f, "hangover"), "이름이 앞부분만 같은 것은 아니다");
+        assertTrue(DpkgStatus.installed(status("Package: hangover-wine\nStatus: hold ok installed\n\n"), "hangover-wine"), "apt-mark hold 한 것도 깔려 있다");
     }
 
     @Test void apt_remove_로_지운_것은_설정만_남아도_깔리지_않았다() throws Exception {

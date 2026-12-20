@@ -56,7 +56,7 @@ public final class GuestState {
     }
 
     /**
-     * Hangover 가 지금 깔려 있다 (dpkg 상태의 "install ok installed"). 앱의 스위치로 켰으면 {@link #wine} 과 같고, 0.5.5 의 확장(wine·kakaotalk)이 깔았으면 이것만 참이다:
+     * Hangover 가 지금 깔려 있다 (dpkg 상태의 "… ok installed", apt-mark hold 한 것도). 앱의 스위치로 켰으면 {@link #wine} 과 같고, 0.5.5 의 확장(wine·kakaotalk)이 깔았으면 이것만 참이다:
      * 그런 폰도 Windows 프로그램 준비가 감싸개·FEX·글꼴을 마저 깔고 앱의 표시를 적는다 (12-20 S24U).
      * {@code info/*.list} 파일은 지운 뒤에도 남을 수 있어(conffiles) 상태 파일을 본다. 수 MB 를 흘려 읽으므로 뒷 스레드에서
      * @param root 게스트 rootfs

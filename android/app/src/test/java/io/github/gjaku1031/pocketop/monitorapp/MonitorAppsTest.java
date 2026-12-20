@@ -340,6 +340,19 @@ class MonitorAppsTest {
         assertTrue(apps.guiSurface());
     }
 
+    /** 리뷰 R4: 주인이 풀지 못하고 남은 까닭이 있어도 사람이 데스크탑을 끄고 타일을 누르면 돌아온다 (전에도 그랬다) */
+    @Test
+    void 남은_까닭이_있어도_데스크탑을_끄고_다시_고르면_돌아온다() {
+        int backup = io.github.gjaku1031.pocketop.backup.BackupRunner.Kind.EXPORT.hold;
+        apps.hold(backup, null);   // 백업이 시간을 넘겨 풀지 못한 채 끝났다고 치자
+        apps.quitDesktop();
+        apps.open(MonitorApp.DESKTOP);
+        assertNull(apps.hold());
+        assertTrue(apps.guiSurface());
+        apps.release(backup);   // 늦게 온 풀기는 아무것도 하지 않는다
+        assertTrue(apps.guiSurface());
+    }
+
     @Test
     void 데스크탑을_끈_채_다른_일이_내리면_그_일이_끝날_때_데스크탑이_돌아온다() {
         int wine = io.github.gjaku1031.pocketop.R.string.notice_wine_preparing;
