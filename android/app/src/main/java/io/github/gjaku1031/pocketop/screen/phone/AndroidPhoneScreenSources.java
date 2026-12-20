@@ -1,11 +1,14 @@
-package io.github.gjaku1031.pocketop;
+package io.github.gjaku1031.pocketop.screen.phone;
 
 import android.media.AudioDeviceInfo;
 import android.media.AudioManager;
 import android.os.Handler;
 import android.view.Display;
 
-import io.github.gjaku1031.pocketop.PhoneScreenGather.Source;
+import io.github.gjaku1031.pocketop.BuildConfig;
+import io.github.gjaku1031.pocketop.PocketopActivity;
+import io.github.gjaku1031.pocketop.PocketopApp;
+import io.github.gjaku1031.pocketop.screen.phone.PhoneScreenGather.Source;
 import io.github.gjaku1031.pocketop.gui.AudioOut;
 import io.github.gjaku1031.pocketop.media.MediaInUse;
 import io.github.gjaku1031.pocketop.notice.AndroidNotices;

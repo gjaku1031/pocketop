@@ -39,6 +39,7 @@ import io.github.gjaku1031.pocketop.notice.Outcome;
 import io.github.gjaku1031.pocketop.pacesetter.MonitorPacesetter;
 import io.github.gjaku1031.pocketop.pacesetter.PacesetterStatus;
 import io.github.gjaku1031.pocketop.report.AndroidReport;
+import io.github.gjaku1031.pocketop.screen.phone.PhoneHeadline;
 import io.github.gjaku1031.pocketop.session.QuitLater;
 import io.github.gjaku1031.pocketop.session.Session;
 import io.github.gjaku1031.pocketop.settings.PocketopSettings;

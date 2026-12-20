@@ -130,7 +130,7 @@
         errorLine1="            case HOME: title.setText(&quot;Pocketop&quot;); break;"
         errorLine2="                                     ~~~~~~">
         <location
-            file="src/main/java/io/github/gjaku1031/pocketop/PhoneScreen.java"
+            file="src/main/java/io/github/gjaku1031/pocketop/screen/phone/PhoneScreen.java"
             line="157"
             column="38"/>
     </issue>
@@ -141,7 +141,7 @@
         errorLine1="            pct.setText(Math.round(v * 100f / max) + &quot;%&quot;);"
         errorLine2="                        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/io/github/gjaku1031/pocketop/AudioPage.java"
+            file="src/main/java/io/github/gjaku1031/pocketop/screen/phone/AudioPage.java"
             line="84"
             column="25"/>
     </issue>

@@ -1,6 +1,6 @@
 package io.github.gjaku1031.pocketop.screen.settings;
 
-import io.github.gjaku1031.pocketop.MonitorSummary;
+import io.github.gjaku1031.pocketop.screen.phone.MonitorSummary;
 import io.github.gjaku1031.pocketop.R;
 import io.github.gjaku1031.pocketop.pacesetter.MonitorPacesetter.Pairing;
 import io.github.gjaku1031.pocketop.pacesetter.PacesetterStatus;

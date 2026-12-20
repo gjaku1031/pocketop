@@ -1,5 +1,6 @@
-package io.github.gjaku1031.pocketop;
+package io.github.gjaku1031.pocketop.screen.phone;
 
+import io.github.gjaku1031.pocketop.R;
 import io.github.gjaku1031.pocketop.screen.monitor.MonitorShow;
 import io.github.gjaku1031.pocketop.text.Texts;
 

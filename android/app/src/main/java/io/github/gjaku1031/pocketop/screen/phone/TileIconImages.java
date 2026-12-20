@@ -1,4 +1,4 @@
-package io.github.gjaku1031.pocketop;
+package io.github.gjaku1031.pocketop.screen.phone;
 
 import android.graphics.ImageDecoder;
 import android.graphics.drawable.AnimatedImageDrawable;
@@ -6,6 +6,7 @@ import android.graphics.drawable.Drawable;
 import android.os.Handler;
 import android.util.Log;
 
+import io.github.gjaku1031.pocketop.PocketopActivity;
 import io.github.gjaku1031.pocketop.ui.TileGrid;
 
 import java.io.File;

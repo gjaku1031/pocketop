@@ -14,14 +14,12 @@
 
 | 차례 | 묶음 | 파일 | 줄 | 부르는 파일 | 짧은 이름 | 공개로 | 시험 | 이름이 적힌 곳 | 위험 |
 |---|---|---|---|---|---|---|---|---|---|
-| 11 | 화면 `screen.phone` | 20 | 3903 | 14 | 5 | 2 | 12 | `android/app/lint-baseline.xml` | 높음: 크기, `PocketopActivity` 와 서로 package-private 를 부른다, lint 기준선 경로 |
-| 12 | 명령 `command` (다른 워커 뒤) | 4 | 1739 | 10 | 8 | 2 | 1 | `tools/ci/error-text-allow.txt` | 보통: 다른 워커의 파일과 겹친다 |
+| 12 | 명령 `command` (다른 워커 뒤) | 4 | 1745 | 10 | 3 | 0 | 1 | `tools/ci/error-text-allow.txt` | 보통: 다른 워커의 파일과 겹친다 |
 
-옮긴 묶음: 1 기반 `log` (#276) · 2 기능 `backup` (#276) · 3 작은 자리 옮김 (#276) · 4 기능 `monitorapp` (#277) · 5 기능 `input` 으로 합치기 (#277) · 6 기능 `session` (#277) · 7 화면 `screen.monitor` (#PR) · 8 화면 `screen.settings` (#PR) · 9 화면 `screen.moonlight`·`screen.terminal` (#PR) · 10 화면 `screen.notice`·`screen.guide` (#PR). 그 파일은 아래 표에서 새 자리에 있다.
+옮긴 묶음: 1 기반 `log` (#276) · 2 기능 `backup` (#276) · 3 작은 자리 옮김 (#276) · 4 기능 `monitorapp` (#277) · 5 기능 `input` 으로 합치기 (#277) · 6 기능 `session` (#277) · 7 화면 `screen.monitor` (#PR) · 8 화면 `screen.settings` (#PR) · 9 화면 `screen.moonlight`·`screen.terminal` (#PR) · 10 화면 `screen.notice`·`screen.guide` (#PR) · 11 화면 `screen.phone` (#PR). 그 파일은 아래 표에서 새 자리에 있다.
 
 묶음마다 더 볼 것:
 
-- **11. 화면 `screen.phone`**: 가장 크다(20 파일). `PhoneScreen` 과 `PocketopActivity` 가 서로의 package-private 를 많이 부른다. 둘로 쪼개도 된다(상태·타일 순수 클래스 먼저, 뷰 나중).
 - **12. 명령 `command` (다른 워커 뒤)**: **다른 워커(remote-allow, wd-worker-fix2)가 060 에 들어간 뒤에** 한다. `PocketopCommands`·`ScreenFeatures` 는 `PocketopActivity`·화면을 불러 옮겨도 명령 → 화면 어긋남이 남는다(경계 고침 카드).
 
 ### 다 옮긴 뒤의 어림
@@ -39,38 +37,18 @@
 
 | 파일 | 갈 곳 | 묶음 | 까닭 | 표시 |
 |---|---|---|---|---|
-| `AndroidPhoneScreenSources` | `screen.phone` | 11 | 상태의 기기 쪽 원천 |  |
-| `AudioPage` | `screen.phone` | 11 | 소리 페이지 |  |
 | `AutoStartReceiver` |  |  | 진입점 (매니페스트) | 매니페스트 |
-| `CableHelp` | `screen.phone` | 11 | 케이블 안내 |  |
 | `DebugCommands` | `command` | 12 | adb 디버그 입구 |  |
 | `DebugWords` | `command` | 12 | 디버그 낱말 해석 |  |
-| `FavouriteDesk` | `screen.phone` | 11 | 즐겨찾기 타일 화면 |  |
-| `GuestPictures` | `screen.phone` | 11 | 타일의 게스트 그림 |  |
 | `GuideActivity` |  |  | 진입점 (매니페스트) | 매니페스트 |
-| `MonitorStatusPopup` | `screen.phone` | 11 | 모니터 상태 창 |  |
-| `MonitorSummary` | `screen.phone` | 11 | 모니터 요약 |  |
-| `NoticeBoard` | `screen.phone` | 11 | 알림 타일·페이지가 보일 것 |  |
-| `NoticePage` | `screen.phone` | 11 | 지난 알림 페이지 |  |
-| `PhoneHeadline` | `screen.phone` | 11 | 머리줄 |  |
-| `PhoneScreen` | `screen.phone` | 11 | 폰 화면 세우기·누름 |  |
-| `PhoneScreenGather` | `screen.phone` | 11 | 폰 화면 상태 모으기 |  |
-| `PhoneScreenPages` | `screen.phone` | 11 | 다시 그리기 |  |
-| `PhoneScreenState` | `screen.phone` | 11 | 폰 화면 상태 묶음 |  |
-| `PhoneScreenTiles` | `screen.phone` | 11 | 타일 (순수) |  |
-| `PhoneWallpaper` | `screen.phone` | 11 | 폰 배경 사진 |  |
-| `PhoneWidgets` | `screen.phone` | 11 | 위젯 칸 그리기 |  |
 | `PocketopActivity` |  |  | 진입점 (매니페스트) | 매니페스트 |
 | `PocketopApp` |  |  | 진입점 (매니페스트) | 매니페스트 |
 | `PocketopCommands` | `command` | 12 | 명령 코어를 세우고 포트를 잇는다 |  |
 | `PocketopDebugWords` |  |  | Activity 에 붙는 디버그 낱말: Activity 를 아는 조립 |  |
 | `PocketopService` |  |  | 진입점 (매니페스트) | 매니페스트 |
-| `RateWindow` | `screen.phone` | 11 | 주사율 창 |  |
 | `RemoteCloseReceiver` |  |  | 진입점 (매니페스트) | 매니페스트 |
 | `RestartActivity` |  |  | 진입점 (매니페스트) | 매니페스트 |
 | `ScreenFeatures` | `command` | 12 | 화면 기능의 명령 포트 구현 |  |
-| `TileIconImages` | `screen.phone` | 11 | 타일 아이콘 읽기 |  |
-| `UsbPlug` | `screen.phone` | 11 | USB-C 꽂힘 |  |
 | `Watchdog` |  |  | 감시 작업의 판단, 진입점 곁 |  |
 | `WatchdogJob` |  |  | 진입점 (매니페스트·예약 작업) | 매니페스트 |
 | `package-info` |  |  |  |  |
@@ -495,6 +473,31 @@
 | `MonitorModal` |  |  |  |  |
 | `PhoneModal` |  |  |  |  |
 | `SecretCard` |  |  |  |  |
+
+### `screen.phone`
+
+| 파일 | 갈 곳 | 묶음 | 까닭 | 표시 |
+|---|---|---|---|---|
+| `AndroidPhoneScreenSources` |  |  |  |  |
+| `AudioPage` |  |  |  |  |
+| `CableHelp` |  |  |  |  |
+| `FavouriteDesk` |  |  |  |  |
+| `GuestPictures` |  |  |  |  |
+| `MonitorStatusPopup` |  |  |  |  |
+| `MonitorSummary` |  |  |  |  |
+| `NoticeBoard` |  |  |  |  |
+| `NoticePage` |  |  |  |  |
+| `PhoneHeadline` |  |  |  |  |
+| `PhoneScreen` |  |  |  |  |
+| `PhoneScreenGather` |  |  |  |  |
+| `PhoneScreenPages` |  |  |  |  |
+| `PhoneScreenState` |  |  |  |  |
+| `PhoneScreenTiles` |  |  |  |  |
+| `PhoneWallpaper` |  |  |  |  |
+| `PhoneWidgets` |  |  |  |  |
+| `RateWindow` |  |  |  |  |
+| `TileIconImages` |  |  |  |  |
+| `UsbPlug` |  |  |  |  |
 
 ### `screen.settings`
 

@@ -1,9 +1,9 @@
-package io.github.gjaku1031.pocketop;
+package io.github.gjaku1031.pocketop.screen.phone;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
-import io.github.gjaku1031.pocketop.MonitorStatusPopup.Act;
+import io.github.gjaku1031.pocketop.screen.phone.MonitorStatusPopup.Act;
 
 import org.junit.jupiter.api.Test;
 

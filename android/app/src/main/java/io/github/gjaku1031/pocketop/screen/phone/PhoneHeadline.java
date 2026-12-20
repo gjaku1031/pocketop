@@ -1,5 +1,6 @@
-package io.github.gjaku1031.pocketop;
+package io.github.gjaku1031.pocketop.screen.phone;
 
+import io.github.gjaku1031.pocketop.R;
 import io.github.gjaku1031.pocketop.guest.GuestState;
 import io.github.gjaku1031.pocketop.media.MediaInUse;
 import io.github.gjaku1031.pocketop.pacesetter.PacesetterStatus;
@@ -35,7 +36,7 @@ public final class PhoneHeadline {
 
         /** 디버그 {@code gui "toast <종류> <글>"} 의 종류 이름: info·warn (안내·경고). 모르면 null */
         @NotShown("디버그 인텐트의 종류 이름")
-        static Toast of(String name) {
+        public static Toast of(String name) {
             switch (name) {
                 case "info": case "안내": return INFO;
                 case "warn": case "경고": return WARN;
@@ -45,7 +46,7 @@ public final class PhoneHeadline {
     }
 
     /** 결과·안내와 실패·경고 알림이 보이는 시간 (사용자 12-07) */
-    static final long TOAST_MS = 5_000;
+    public static final long TOAST_MS = 5_000;
 
     /** 지금 시각 ms (진짜는 단조 시계) */
     public interface Clock { long nowMs(); }
@@ -55,7 +56,7 @@ public final class PhoneHeadline {
 
     private static final class Shown {
         final Toast kind;
-        final String text;
+        public final String text;
         final long at;
         Shown(Toast kind, String text, long at) { this.kind = kind; this.text = text; this.at = at; }
         boolean alive(long now) { return now - at < TOAST_MS; }
@@ -141,7 +142,7 @@ public final class PhoneHeadline {
     }
 
     /** 우분투(게스트)가 어디까지 됐는지, 머리줄과 타일에 필요한 만큼만 */
-    enum Guest {
+    public enum Guest {
         /** 없음 (설치 전) */
         MISSING,
         /** 지금 까는 중: 디스크의 표시만 보면 없거나 끊긴 것과 같다 (#169). 진행은 시스템 알림과 설정 › 우분투에 있어 머리줄에는 적지 않는다 */
@@ -153,7 +154,7 @@ public final class PhoneHeadline {
         OK;
 
         /** @param installing 설치 일이 돌고 있다 ({@code GuestInstall.running}) */
-        static Guest of(GuestState g, boolean installing) {
+        public static Guest of(GuestState g, boolean installing) {
             if (installing && !g.stage1Done()) return INSTALLING;
             if (!g.installed) return MISSING;
             if (g.stage1Interrupted()) return INTERRUPTED;
@@ -166,7 +167,7 @@ public final class PhoneHeadline {
     }
 
     /** 머리줄이 읽는 값 한 벌 (디버그 {@code gui "headline …"} 가 가짜로 바꿔 끼운다) */
-    static final class State {
+    public static final class State {
         final boolean commandWaiting;
         final Guest guest;
         final PacesetterStatus pacer;
@@ -185,7 +186,7 @@ public final class PhoneHeadline {
         /** 기준 화면 페어링이 풀렸다 ({@code MonitorPacesetter.pairingLost}, #456): 페어링된 적이 있는데 지금 없다 */
         final boolean pairingLost;
 
-        State(boolean commandWaiting, Guest guest, PacesetterStatus pacer, boolean pacerMisses) {
+        public State(boolean commandWaiting, Guest guest, PacesetterStatus pacer, boolean pacerMisses) {
             this(commandWaiting, guest, pacer, pacerMisses, false, false, false, false, MediaInUse.Snapshot.NONE, false);
         }
 
@@ -204,19 +205,19 @@ public final class PhoneHeadline {
         }
 
         /** 키보드 잡기만 바꾼 값 */
-        State keyboardOff(boolean off) { return new State(commandWaiting, guest, pacer, pacerMisses, off, wifiNap, napMobileData, vpnLoss, media, pairingLost); }
+        public State keyboardOff(boolean off) { return new State(commandWaiting, guest, pacer, pacerMisses, off, wifiNap, napMobileData, vpnLoss, media, pairingLost); }
 
         /** 와이파이 쉼만 바꾼 값 */
-        State wifiNap(boolean nap, boolean mobileData) { return new State(commandWaiting, guest, pacer, pacerMisses, keyboardOff, nap, mobileData, vpnLoss, media, pairingLost); }
+        public State wifiNap(boolean nap, boolean mobileData) { return new State(commandWaiting, guest, pacer, pacerMisses, keyboardOff, nap, mobileData, vpnLoss, media, pairingLost); }
 
         /** VPN 탓 손실만 바꾼 값 */
-        State vpnLoss(boolean loss) { return new State(commandWaiting, guest, pacer, pacerMisses, keyboardOff, wifiNap, napMobileData, loss, media, pairingLost); }
+        public State vpnLoss(boolean loss) { return new State(commandWaiting, guest, pacer, pacerMisses, keyboardOff, wifiNap, napMobileData, loss, media, pairingLost); }
 
         /** 카메라·마이크 사용 중만 바꾼 값 */
-        State media(MediaInUse.Snapshot m) { return new State(commandWaiting, guest, pacer, pacerMisses, keyboardOff, wifiNap, napMobileData, vpnLoss, m, pairingLost); }
+        public State media(MediaInUse.Snapshot m) { return new State(commandWaiting, guest, pacer, pacerMisses, keyboardOff, wifiNap, napMobileData, vpnLoss, m, pairingLost); }
 
         /** 페어링 풀림만 바꾼 값 */
-        State pairingLost(boolean lost) { return new State(commandWaiting, guest, pacer, pacerMisses, keyboardOff, wifiNap, napMobileData, vpnLoss, media, lost); }
+        public State pairingLost(boolean lost) { return new State(commandWaiting, guest, pacer, pacerMisses, keyboardOff, wifiNap, napMobileData, vpnLoss, media, lost); }
 
         /**
          * 디버그로 한 경우만 켠 값 (#303 완료 조건: 머리줄 글 각 경우의 스크린샷). 모르는 이름이면 null.
@@ -246,15 +247,15 @@ public final class PhoneHeadline {
 
 
     /** 글 토막의 색: 회색(회색 잠깐 알림·진행 글·사이 점), 주황(주황 잠깐 알림·알릴 것) */
-    enum Shade { GRAY, ORANGE }
+    public enum Shade { GRAY, ORANGE }
 
     /** 화면 머리줄의 한 토막: 글(tone null, shade 색) 또는 카메라·마이크 아이콘 글리프(tone 이 그 상태, 그 글꼴·색으로 그린다) */
-    static final class Part {
-        final String text;
-        final MediaInUse.Tone tone;
-        final Shade shade;
+    public static final class Part {
+        public final String text;
+        public final MediaInUse.Tone tone;
+        public final Shade shade;
 
-        Part(String text, MediaInUse.Tone tone, Shade shade) {
+        public Part(String text, MediaInUse.Tone tone, Shade shade) {
             this.text = text;
             this.tone = tone;
             this.shade = shade;
@@ -273,9 +274,9 @@ public final class PhoneHeadline {
 
     /** 목록 한 칸: 글로 쓴 것, 카메라·마이크면 그 아이콘 토막(아니면 null), 글 색 */
     private static final class Entry {
-        final String text;
+        public final String text;
         final MediaInUse.Item item;
-        final Shade shade;
+        public final Shade shade;
         Entry(String text, MediaInUse.Item item, Shade shade) { this.text = text; this.item = item; this.shade = shade; }
     }
 
@@ -296,13 +297,13 @@ public final class PhoneHeadline {
         return out;
     }
 
-    static final String SEP = "  ·  ";
+    public static final String SEP = "  ·  ";
 
     /**
      * 화면에 그릴 머리줄 (한 목록 그대로): 카메라·마이크는 글 대신 아이콘 (사용자 12-06) — 켜짐 = 아이콘 + 연 프로그램,
      * 골라서 끔 = 빗금 아이콘 + 프로그램, 막힘 = 노란 아이콘 + 까닭. 나머지는 글 그대로. 토막 사이는 {@link #SEP}. 알릴 것이 없으면 빈 목록
      */
-    List<Part> parts(State s) {
+    public List<Part> parts(State s) {
         List<Part> out = new ArrayList<>();
         for (Entry e : entries(s)) {
             if (!out.isEmpty()) out.add(new Part(SEP, null, Shade.GRAY));
@@ -315,7 +316,7 @@ public final class PhoneHeadline {
     }
 
     /** 머리줄 전체를 글로 (디버그 {@code gui headline} 의 답, 로그). 아무것도 없으면 null */
-    String text(State s) {
+    public String text(State s) {
         List<String> ts = new ArrayList<>();
         for (Entry e : entries(s)) ts.add(e.text);
         return ts.isEmpty() ? null : String.join(SEP, ts);
@@ -326,14 +327,14 @@ public final class PhoneHeadline {
      * 디버그 {@code gui mic}·{@code gui camera} 의 '머리줄 [...]' 을 폰 관문이 읽는다 (#420 T12)
      */
     @NotShown("폰 관문이 읽는 디버그 답")
-    String media(State s) {
+    public String media(State s) {
         List<String> ts = new ArrayList<>();
         for (Entry e : entries(s)) if (e.item != null) ts.add(e.text);
         return ts.isEmpty() ? "없음" : String.join(" / ", ts);
     }
 
     /** {@link #media(State)} 를 카메라·마이크 상태만으로 (디버그 {@code gui mic}·{@code gui camera} 답: 화면이 없어도) */
-    String media(MediaInUse.Snapshot m) {
+    public String media(MediaInUse.Snapshot m) {
         return media(new State(false, Guest.OK, PacesetterStatus.APPLIED, false).media(m));
     }
 

@@ -642,7 +642,7 @@ class DebugCommandsTest {
     void 운영이_붙이는_낱말은_모두_목록에_있다() throws Exception {
         java.nio.file.Path src = java.nio.file.Path.of("src/main/java/io/github/gjaku1031/pocketop");
         List<String> attached = new ArrayList<>();
-        for (String owner : new String[]{"PhoneScreen.java", "PocketopDebugWords.java"}) {
+        for (String owner : new String[]{"screen/phone/PhoneScreen.java", "PocketopDebugWords.java"}) {
             int before = attached.size();
             java.util.regex.Matcher m = java.util.regex.Pattern.compile("\\bd\\.attach\\(\"([^\"]+)\"").matcher(java.nio.file.Files.readString(src.resolve(owner)));
             while (m.find()) attached.add(m.group(1));

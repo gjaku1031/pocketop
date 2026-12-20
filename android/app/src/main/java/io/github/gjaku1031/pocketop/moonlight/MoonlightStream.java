@@ -182,9 +182,9 @@ public final class MoonlightStream {
          * 와이파이 쉼을 봤다 (#305, {@link WifiNap.Watch}: 받음이 2.2초 박자로 0.2초씩 빈다, F-36). 쉼이 이어지면 10초마다 다시 온다.
          * 근거는 엔진이 로그에 남겼다
          */
-        void wifiNap();
+        public void wifiNap();
         /** VPN 앱을 지나는 스트림에서 프레임을 자주 잃는다 (#64, {@link VpnLoss.Watch}). 연결마다 한 번 */
-        void vpnLoss();
+        public void vpnLoss();
     }
 
     /** 스트림 PC 와 화질 설정을 간직하는 곳. 운영은 SharedPreferences ({@link AndroidStreamEngine.PrefsStore}) */

@@ -1,11 +1,11 @@
-package io.github.gjaku1031.pocketop;
+package io.github.gjaku1031.pocketop.screen.phone;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import io.github.gjaku1031.pocketop.PhoneScreenTiles.Page;
+import io.github.gjaku1031.pocketop.screen.phone.PhoneScreenTiles.Page;
 import io.github.gjaku1031.pocketop.screen.monitor.MonitorShow;
 import io.github.gjaku1031.pocketop.text.TestTexts;
 

@@ -1,5 +1,6 @@
-package io.github.gjaku1031.pocketop;
+package io.github.gjaku1031.pocketop.screen.phone;
 
+import io.github.gjaku1031.pocketop.R;
 import io.github.gjaku1031.pocketop.camera.CameraChoice;
 import io.github.gjaku1031.pocketop.camera.CameraList;
 import io.github.gjaku1031.pocketop.childlimit.ChildProcessLimit;
@@ -86,11 +87,11 @@ public final class PhoneScreenTiles {
     /**
      * 페이지별 타일. 마이크·카메라 페이지는 묶음이 그 목록을 담았을 때(그 페이지가 보일 때)만, 아니면 null
      */
-    record Tiles(List<TileGrid.Tile> home, List<TileGrid.Tile> desktop,
+    public record Tiles(List<TileGrid.Tile> home, List<TileGrid.Tile> desktop,
                  List<TileGrid.Tile> mic, List<TileGrid.Tile> camera) { }
 
     /** 묶음 하나로 모든 페이지의 타일을 짓는다 */
-    static Tiles tiles(PhoneScreenState s) {
+    public static Tiles tiles(PhoneScreenState s) {
         return new Tiles(placed(HomeSlots.Area.HOME.when(s.side), s.homeTiles, availableHomeTiles(s)),
                 placed(HomeSlots.Area.DESKTOP.when(s.side), s.desktopTiles, desktopTiles(s)),
                 s.mics == null ? null : micTiles(s.mics, s.micKey),

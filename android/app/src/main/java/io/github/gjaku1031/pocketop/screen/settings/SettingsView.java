@@ -11,7 +11,7 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
-import io.github.gjaku1031.pocketop.PhoneScreenTiles;
+import io.github.gjaku1031.pocketop.screen.phone.PhoneScreenTiles;
 import io.github.gjaku1031.pocketop.R;
 import io.github.gjaku1031.pocketop.screen.settings.SettingsPage.Group;
 import io.github.gjaku1031.pocketop.screen.settings.SettingsPage.Kind;

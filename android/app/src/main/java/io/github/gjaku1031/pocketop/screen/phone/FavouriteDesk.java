@@ -1,4 +1,4 @@
-package io.github.gjaku1031.pocketop;
+package io.github.gjaku1031.pocketop.screen.phone;
 
 import android.graphics.Typeface;
 import android.text.InputFilter;
@@ -8,6 +8,9 @@ import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
+import io.github.gjaku1031.pocketop.PocketopActivity;
+import io.github.gjaku1031.pocketop.PocketopApp;
+import io.github.gjaku1031.pocketop.R;
 import io.github.gjaku1031.pocketop.favourite.AndroidFavouritePort;
 import io.github.gjaku1031.pocketop.favourite.Favourite;
 import io.github.gjaku1031.pocketop.favourite.FavouriteRuns;

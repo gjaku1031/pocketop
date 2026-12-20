@@ -1,4 +1,4 @@
-package io.github.gjaku1031.pocketop;
+package io.github.gjaku1031.pocketop.screen.phone;
 
 import io.github.gjaku1031.pocketop.camera.CameraList;
 import io.github.gjaku1031.pocketop.favourite.FavouriteRuns;
@@ -29,7 +29,7 @@ import java.util.function.Supplier;
  * 지금 페이지는 {@link PhoneScreenTiles} 가 쥐고 여기는 읽기만 한다. 안드로이드 쪽 원천은 {@link AndroidPhoneScreenSources}.
  * 안드로이드 클래스를 쓰지 않는다 (단위 시험).
  */
-final class PhoneScreenGather {
+public final class PhoneScreenGather {
     /**
      * 원천 하나: 지금 값 읽기와 바뀜 구독의 쌍. {@link #watch} 는 바뀌면 changed 를 부르게 붙이고(아무 스레드) 떼는 일을 돌려준다.
      * 바뀜을 알릴 길이 없는 원천(우분투 상태·장치 목록)은 붙이지 않는다: 다른 계기·다시 보일 때 같이 읽힌다
@@ -73,7 +73,7 @@ final class PhoneScreenGather {
      * @param gate      문턱 ({@code ChildProcessLimit.gate}: 셸 길은 '무선 디버깅이 켜져 있음')
      * @param developer 개발자 옵션에 "자식 프로세스 제한 사용 중지" 가 있는 안드로이드 (14 이상)
      */
-    record DesktopLimit(io.github.gjaku1031.pocketop.childlimit.ChildProcessLimit.Gate gate, boolean developer) {
+    public record DesktopLimit(io.github.gjaku1031.pocketop.childlimit.ChildProcessLimit.Gate gate, boolean developer) {
         static final DesktopLimit OPEN = new DesktopLimit(io.github.gjaku1031.pocketop.childlimit.ChildProcessLimit.Gate.OPEN, false);
     }
     /** 모니터 (Display): 이름·해상도·걸 수 있는 주사율. 모니터가 없으면 원천이 null 을 낸다 */
@@ -150,19 +150,19 @@ final class PhoneScreenGather {
 
     // ================= Activity 가 알리는 원천 =================
     /** 모니터 상태 글이 바뀌었을 수 있다 (모니터를 띄울 때마다). 문제가 없으면 null */
-    void monitorProblem(String problem) {
+    public void monitorProblem(String problem) {
         monitorProblem = problem;
         post();
     }
 
     /** 마지막으로 들은 모니터 상태 글 */
-    String monitorProblem() { return monitorProblem; }
+    public String monitorProblem() { return monitorProblem; }
 
     /** 소리 출력 고름이 바뀌었다 (값은 소리 출력 원천이 읽는다) */
-    void audioTargetChanged() { post(); }
+    public void audioTargetChanged() { post(); }
 
     /** 화면이 다시 앞으로 왔다 (그새 우분투가 깔렸을 수 있다, #303) */
-    void resumed() { post(); }
+    public void resumed() { post(); }
 
     /** 디버그 {@code gui "headline …"}: 머리줄을 이 가짜 값으로 (null = 진짜) */
     void fakeHeadline(PhoneHeadline.State f) {
@@ -172,7 +172,7 @@ final class PhoneScreenGather {
 
     // ================= 묶음 =================
     /** 지금 값으로 모은 폰 화면 상태 묶음 */
-    PhoneScreenState state() {
+    public PhoneScreenState state() {
         PhoneScreenTiles.Page p = page.get();
         Guest guest = src.guest.read();
         Capture capture = src.capture.read();

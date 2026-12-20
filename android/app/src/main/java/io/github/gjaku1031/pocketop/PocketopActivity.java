@@ -31,6 +31,8 @@ import io.github.gjaku1031.pocketop.screen.monitor.CursorSprite;
 import io.github.gjaku1031.pocketop.screen.monitor.MonitorPresentation;
 import io.github.gjaku1031.pocketop.screen.monitor.MonitorShow;
 import io.github.gjaku1031.pocketop.screen.monitor.PocketopCursor;
+import io.github.gjaku1031.pocketop.screen.phone.PhoneHeadline;
+import io.github.gjaku1031.pocketop.screen.phone.PhoneScreen;
 import io.github.gjaku1031.pocketop.screen.settings.SettingsPage;
 import io.github.gjaku1031.pocketop.screen.terminal.PhoneTerminal;
 import io.github.gjaku1031.pocketop.session.AndroidPocketopQuit;
@@ -82,7 +84,7 @@ public class PocketopActivity extends Activity implements Session.Ui, MouseContr
     /** 우분투 GUI 앱(데스크탑) 컴포지터 연결 */
     public final io.github.gjaku1031.pocketop.gui.GuiClient gui = new io.github.gjaku1031.pocketop.gui.GuiClient(this);
     /** 게스트 데스크탑에 넘길 키보드 배열 (#30) */
-    KeyboardLayoutWatch keyboardLayouts;
+    public KeyboardLayoutWatch keyboardLayouts;
     /** 폰 클립보드 ↔ 데스크탑·문라이트 PC (#87) */
     io.github.gjaku1031.pocketop.clip.ClipboardHub clips;
     /** 데스크탑으로 내보내는 조합 (폰 터미널 것과 따로) */
@@ -186,7 +188,7 @@ public class PocketopActivity extends Activity implements Session.Ui, MouseContr
     public PhoneScreen pocketop;
     /** 폰 모달 (#16): 사람의 답을 기다리는 요청. 폰 화면이 보이는 동안만 뜬다 */
     private io.github.gjaku1031.pocketop.notice.AndroidNotices notices;
-    io.github.gjaku1031.pocketop.screen.notice.PhoneModal modal;
+    public io.github.gjaku1031.pocketop.screen.notice.PhoneModal modal;
     private final Handler main = new Handler(Looper.getMainLooper());
     private SharedPreferences prefs;
     /** 폰 화면의 바탕. 포커스와 잡은 포인터를 쥐므로 Activity 가 사는 동안 하나다. 폰 화면은 그 안에 있다 */
@@ -433,7 +435,7 @@ public class PocketopActivity extends Activity implements Session.Ui, MouseContr
     public void showPocketop() { setContentView(root); }
 
     /** 지금 폰 화면의 모습 (#43) */
-    io.github.gjaku1031.pocketop.ui.PocketopLook look() { return look; }
+    public io.github.gjaku1031.pocketop.ui.PocketopLook look() { return look; }
 
     /**
      * 설정의 모습이 지금 폰 화면과 다르면 바꾼다. 색과 글꼴은 뷰를 만들 때 정해지므로 폰 화면을 새로 세운다.
@@ -715,7 +717,7 @@ public class PocketopActivity extends Activity implements Session.Ui, MouseContr
      * @param wireless 무선 디버깅도 끈다. 디버그 인텐트 {@code gui pocketopquit} 은 false (VM 의 adb 가 끊기지 않게)
      * @return 막은 까닭 (머리줄 글), 시작했으면 null
      */
-    String quitPocketop(boolean wireless) {
+    public String quitPocketop(boolean wireless) {
         if (quit == null) quit = new PocketopQuit(new AndroidPocketopQuit(this), r -> new Thread(r, "pocketop-quit").start());
         String blocked = quit.press(wireless);
         if (blocked != null) toast(PhoneHeadline.Toast.WARN, blocked);
@@ -724,10 +726,10 @@ public class PocketopActivity extends Activity implements Session.Ui, MouseContr
     }
 
     /** 데스크탑이 떠 있다. 메인 스레드 */
-    boolean desktopOpen() { return session.apps().hold() == null && gui.desktopUp(); }
+    public boolean desktopOpen() { return session.apps().hold() == null && gui.desktopUp(); }
 
     /** 모니터에서 연 프로그램이 있을 수 있다 (결정 71): 앱이나 우분투를 통째로 내리면 닫힌다. 데스크탑 안의 창 하나하나는 앱이 모른다. 메인 스레드 */
-    boolean monitorOpen() { return desktopOpen(); }
+    public boolean monitorOpen() { return desktopOpen(); }
 
     /** 홈 타일의 아이콘 이미지 (사용자 12-15). 69 앞에 둔다: {@link #PICK_FILE} 뒤는 명령마다 쓴다 */
     private static final int PICK_TILE_ICON = 68;
@@ -737,7 +739,7 @@ public class PocketopActivity extends Activity implements Session.Ui, MouseContr
     private String tileIconFor;
 
     /** 명령에 줄 파일을 고른다 ({@link SettingsPage#FILE_COMMANDS}, #31). 종류로 거르지 않는다: 시스템이 ttf·otf 나 테마 파일의 종류를 모르는 폰이 있다 */
-    void pickFile(String command) {
+    public void pickFile(String command) {
         // 어느 명령인지는 요청 번호에 싣는다: 파일 창이 떠 있는 동안 화면이 다시 만들어져도 남는다
         openPicker(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), PICK_FILE + SettingsPage.FILE_COMMANDS.indexOf(command));
     }
@@ -747,10 +749,10 @@ public class PocketopActivity extends Activity implements Session.Ui, MouseContr
      * 폴더로 열려서 사진이 하나도 없을 수 있다. 둘 다 권한이 필요 없다. 고른 주소는 곧 못 쓰게 되어도 된다: 받자마자 사본을 만든다
      * ({@link PhoneWallpaper#pick})
      */
-    void pickPhoto() { pickImage(PICK_PHOTO); }
+    public void pickPhoto() { pickImage(PICK_PHOTO); }
 
     /** 홈 타일의 아이콘 이미지를 갤러리에서 고른다 (사용자 12-15). 고르는 길은 {@link #pickPhoto} 와 같다. GIF·움직이는 WebP 도 고를 수 있다 */
-    void pickTileIcon(String tile) {
+    public void pickTileIcon(String tile) {
         tileIconFor = tile;
         pickImage(PICK_TILE_ICON);
     }
@@ -772,17 +774,17 @@ public class PocketopActivity extends Activity implements Session.Ui, MouseContr
     }
 
     /** 설치 가이드를 마치지 않았으면 이어서 띄운다 (#24). 띄웠으면 true */
-    boolean openGuide() {
+    public boolean openGuide() {
         if (!io.github.gjaku1031.pocketop.setup.Guide.of(this).pending()) return false;
         showGuide();
         return true;
     }
 
     /** 설치 가이드. 마친 사람에게는 처음부터 다시 보인다 */
-    void showGuide() { startActivityForResult(new Intent(this, GuideActivity.class), GUIDE); }
+    public void showGuide() { startActivityForResult(new Intent(this, GuideActivity.class), GUIDE); }
 
     /** 백업 파일을 시스템 파일 창에서 고른다 (#17): 만들 자리나 복원할 파일 */
-    void pickBackup(boolean restore) {
+    public void pickBackup(boolean restore) {
         Intent i = new Intent(restore ? Intent.ACTION_OPEN_DOCUMENT : Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
                 .setType(restore ? "*/*" : "application/octet-stream");   // .pocketopbak 은 시스템이 모르는 종류라 열 때는 거르지 않는다
         if (!restore) i.putExtra(Intent.EXTRA_TITLE, io.github.gjaku1031.pocketop.backup.Backup.newName());
@@ -837,8 +839,8 @@ public class PocketopActivity extends Activity implements Session.Ui, MouseContr
     void releaseDesktop(int why) { session.apps().release(why); }
 
     /** 소리 출력 (데스크탑 등 우분투 GUI 앱과 문라이트 스트림): "auto" 또는 장치 키 */
-    String audioTarget = io.github.gjaku1031.pocketop.gui.AudioOut.AUTO;
-    void setAudioTarget(String t) {
+    public String audioTarget = io.github.gjaku1031.pocketop.gui.AudioOut.AUTO;
+    public void setAudioTarget(String t) {
         audioTarget = t;
         prefs.edit().putString(io.github.gjaku1031.pocketop.gui.AudioOut.PREF_TARGET, t).apply();
         gui.audioTarget(t);
