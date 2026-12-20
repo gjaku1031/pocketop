@@ -7,8 +7,8 @@ import java.util.Arrays;
  * 줄을 다시 기록하는 시간의 큰 몫이었다. 폭은 글꼴 설정과 굵게·기울임에만 달려 있으므로 그 둘로 찾는다.
  * 글꼴 설정이 바뀌면 {@link #clear}. 세 단위 이상(이모지 잇기 등)은 드물어 캐시하지 않는다. 메인 스레드 전용.
  */
-final class GlyphWidths {
-    interface Measure { float of(char[] t, int s, int l); }
+public final class GlyphWidths {
+    public interface Measure { float of(char[] t, int s, int l); }
 
     private static final int CAP = 4096, MAX = CAP * 3 / 4;
     private final long[] keys = new long[CAP];   // 0 = 빈칸
@@ -16,7 +16,7 @@ final class GlyphWidths {
     private int size;
 
     /** @param style 굵게·기울임 비트 (0..3). 재는 쪽(m)의 Paint 는 그 모양으로 맞춰 둔 상태여야 한다 */
-    float get(char[] t, int s, int l, int style, Measure m) {
+    public float get(char[] t, int s, int l, int style, Measure m) {
         if (l < 1 || l > 2) return m.of(t, s, l);
         long key = 1L << 40 | (long) t[s] << 20 | (long) (l == 2 ? t[s + 1] : 0) << 4 | (style & 3) << 1 | (l - 1);
         int i = slot(key);
@@ -32,7 +32,7 @@ final class GlyphWidths {
         return w;
     }
 
-    void clear() {
+    public void clear() {
         Arrays.fill(keys, 0L);
         size = 0;
     }

@@ -84,7 +84,7 @@
         errorLine1="public class GhosttyView extends View implements Choreographer.FrameCallback {"
         errorLine2="             ~~~~~~~~~~~">
         <location
-            file="src/main/java/io/github/gjaku1031/pocketop/terminal/GhosttyView.java"
+            file="src/main/java/io/github/gjaku1031/pocketop/screen/terminal/GhosttyView.java"
             line="15"
             column="14"/>
     </issue>

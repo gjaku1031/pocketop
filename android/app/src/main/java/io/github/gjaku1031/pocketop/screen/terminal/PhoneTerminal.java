@@ -1,4 +1,4 @@
-package io.github.gjaku1031.pocketop;
+package io.github.gjaku1031.pocketop.screen.terminal;
 
 import android.content.Context;
 import android.content.pm.ActivityInfo;
@@ -31,6 +31,9 @@ import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
+import io.github.gjaku1031.pocketop.PhoneScreenTiles;
+import io.github.gjaku1031.pocketop.PocketopActivity;
+import io.github.gjaku1031.pocketop.R;
 import io.github.gjaku1031.pocketop.input.HangulInput;
 import io.github.gjaku1031.pocketop.input.HangulKeys;
 import io.github.gjaku1031.pocketop.input.KeyRoute;
@@ -65,7 +68,7 @@ public final class PhoneTerminal {
     private Preedit preedit;
     private TextView homeKey, hangulKey, ctrlKey;
 
-    PhoneTerminal(PocketopActivity act) {
+    public PhoneTerminal(PocketopActivity act) {
         this.act = act;
         comp = act.hangul.open(new HangulInput.Output() {
             @Override public void commit(String text) { TerminalBackend b = local(); if (b != null) b.write(text); }
@@ -83,7 +86,7 @@ public final class PhoneTerminal {
 
     // ================= 열기 · 닫기 =================
     /** 로컬 셸을 연다. 이미 열려 있으면 그대로 */
-    void open() {
+    public void open() {
         TerminalBackend shell = act.session == null ? null : act.session.local();
         if (shell == null || shown != null) return;
         shown = shell;
@@ -91,7 +94,7 @@ public final class PhoneTerminal {
     }
 
     /** 명령 {@code terminal close}: 사람이 뒤로를 누른 것과 같다. 셸은 그대로 돈다 */
-    void close() { back(); }
+    public void close() { back(); }
 
     /** 사람이 닫았다. 셸은 그대로 돈다 */
     private void back() {
@@ -134,7 +137,7 @@ public final class PhoneTerminal {
     }
 
     /** Activity 가 사라진다 (onDestroy) */
-    void destroy() {
+    public void destroy() {
         TerminalBackend b = shown;
         if (b == null) return;
         commitIme();   // 조합 중 글자는 버리지 않고 셸에 (닫기 전에: 닫힌 뒤엔 key() 가 받지 않는다)
@@ -165,10 +168,10 @@ public final class PhoneTerminal {
     }
 
     /** 한/영이 바뀌었다 (타일·Ctrl+Space 어느 쪽이든) */
-    void onHangulChanged() { refreshKeys(); if (preedit != null) preedit.invalidate(); }
+    public void onHangulChanged() { refreshKeys(); if (preedit != null) preedit.invalidate(); }
 
     /** 언어가 바뀌었다: 열려 있으면 아래 줄의 글을 고친다 (닫혀 있으면 열 때 새로 만든다) */
-    void relabel() {
+    public void relabel() {
         if (!open) return;
         homeKey.setText(homeLabel());
         refreshKeys();
@@ -179,7 +182,7 @@ public final class PhoneTerminal {
 
     // ================= 키 =================
     /** 열려 있으면 키는 모두 여기(로컬 터미널)로 ({@link KeyRoute} 의 PHONE_TERMINAL. 볼륨·전원·홈은 거기서 안드로이드로 갔다) */
-    boolean key(KeyEvent e) {
+    public boolean key(KeyEvent e) {
         if (!open) return false;
         int k = e.getKeyCode();
         if (k == KeyEvent.KEYCODE_BACK) {
@@ -212,7 +215,7 @@ public final class PhoneTerminal {
      * KeyRoute 의 TEXT_SIZE (Ctrl + / − / 0) 가 폰 터미널이 열려 있을 때 온다. Ctrl+0 은 설정의 기본값으로.
      * 뷰가 글꼴을 다시 재고 TerminalGrid 로 열·행을 다시 계산한다.
      */
-    void resizeText(int delta) {
+    public void resizeText(int delta) {
         TerminalBackend b = local();
         if (!open || b == null) return;
         io.github.gjaku1031.pocketop.settings.PocketopSettings.Slider s =

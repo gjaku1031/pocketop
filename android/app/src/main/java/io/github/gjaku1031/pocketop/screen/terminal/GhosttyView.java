@@ -1,4 +1,4 @@
-package io.github.gjaku1031.pocketop.terminal;
+package io.github.gjaku1031.pocketop.screen.terminal;
 
 import android.content.Context;
 import android.graphics.Canvas;
@@ -8,6 +8,10 @@ import android.graphics.RenderNode;
 import android.view.Choreographer;
 import android.view.View;
 
+import io.github.gjaku1031.pocketop.terminal.GhosttyBackend;
+import io.github.gjaku1031.pocketop.terminal.GlyphWidths;
+import io.github.gjaku1031.pocketop.terminal.TermRows;
+import io.github.gjaku1031.pocketop.terminal.TerminalGrid;
 import io.github.gjaku1031.pocketop.vt.GhosttyVt;
 
 import java.nio.ByteBuffer;
@@ -17,11 +21,11 @@ public class GhosttyView extends View implements Choreographer.FrameCallback {
     /** 2칸 글자(한글 등)가 칸보다 좁을 때 키우는 최대 배율 (가로세로 같이) */
     private static final float WIDE_FALLBACK_MAX_SCALE = 1.1f;
     final GhosttyBackend backend;
-    GhosttyVt vt;
+    public GhosttyVt vt;
     private final Paint text = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.SUBPIXEL_TEXT_FLAG);
     private final Paint fill = new Paint();
-    float cellW = 10;
-    int lineH = 20;
+    public float cellW = 10;
+    public int lineH = 20;
     private float baseline = 16;
 
     // 화면 모델 (행별, 바뀐 줄 표시 #395)
@@ -45,14 +49,14 @@ public class GhosttyView extends View implements Choreographer.FrameCallback {
     private final GlyphWidths widths = new GlyphWidths();
     private final GlyphWidths.Measure measure = (t, s, l) -> text.measureText(t, s, l);
     private static final char[] EM = {'M'};
-    int cursorX = -1, cursorY = -1;
+    public int cursorX = -1, cursorY = -1;
     private int cursorStyle = 1;
     private boolean cursorVisible = true;
 
     private ByteBuffer snap;
     private boolean renderPending, forceFull = true;
 
-    GhosttyView(Context c, GhosttyBackend b) {
+    public GhosttyView(Context c, GhosttyBackend b) {
         super(c);
         backend = b;
         setBackgroundColor(Color.BLACK);
@@ -60,7 +64,7 @@ public class GhosttyView extends View implements Choreographer.FrameCallback {
         applyFont();
     }
 
-    void applyFont() {
+    public void applyFont() {
         text.setTypeface(backend.typeface);
         text.setTextSize(backend.textSize);
         // 획 두껍게 (#222): 안드로이드는 회색 AA 만 하고 맥처럼 획을 굵히지 않아 검은 바탕의 밝은 글자가 가늘고 거칠다.
@@ -96,7 +100,7 @@ public class GhosttyView extends View implements Choreographer.FrameCallback {
     }
 
     /** 다음 프레임에 스냅샷을 다시 읽고 그린다 */
-    void requestRender(boolean full) {
+    public void requestRender(boolean full) {
         if (full) forceFull = true;
         if (renderPending) return;
         renderPending = true;
@@ -135,7 +139,7 @@ public class GhosttyView extends View implements Choreographer.FrameCallback {
     };
 
     /** 출력·입력이 있으면 커서를 켠 상태로 되돌리고 깜빡임 다시 시작 */
-    void wake() {
+    public void wake() {
         blinkOn = true;
         removeCallbacks(blinkTick);
         if (cursorBlink) postDelayed(blinkTick, 530);

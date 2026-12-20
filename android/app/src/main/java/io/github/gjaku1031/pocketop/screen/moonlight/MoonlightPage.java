@@ -1,4 +1,4 @@
-package io.github.gjaku1031.pocketop;
+package io.github.gjaku1031.pocketop.screen.moonlight;
 
 import android.app.AlertDialog;
 import android.content.res.ColorStateList;
@@ -24,6 +24,11 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
+import io.github.gjaku1031.pocketop.PhoneHeadline;
+import io.github.gjaku1031.pocketop.PhoneScreen;
+import io.github.gjaku1031.pocketop.PhoneScreenTiles;
+import io.github.gjaku1031.pocketop.PocketopActivity;
+import io.github.gjaku1031.pocketop.R;
 import io.github.gjaku1031.pocketop.input.InputCapture;
 import io.github.gjaku1031.pocketop.monitorapp.MonitorApp;
 import io.github.gjaku1031.pocketop.moonlight.MoonlightStream;
@@ -50,7 +55,7 @@ import java.util.List;
  * 배치는 공식 Moonlight(Android) 를 따른다 (#282, 로고·아이콘·이름은 따르지 않음): 위에 지금 상태와 단추 띠(마우스·키보드 잡기도 여기, #130), 그 아래 PC 카드 격자
  * (큰 PC 아이콘·이름·상태). 글씨는 16dp 이상(창 포함), 글·바탕 대비는 4.5:1 이상으로 맞췄다.
  */
-final class MoonlightPage {
+public final class MoonlightPage {
     /** Nerd Font(Font Awesome) 아이콘: PC */
     static final String I_PC = "\uf108";
     /** 카드 격자의 칸 수 (가로 폰의 왼쪽 절반 ≈ 440dp 에 카드 ≈ 140dp, #464 전엔 2/3 ≈ 590dp) */
@@ -72,7 +77,7 @@ final class MoonlightPage {
 
     private final PocketopActivity act;
     private final Session session;
-    final ScrollView view;
+    public final ScrollView view;
     private final LinearLayout list;
     /** 스트림 상태가 바뀔 때 다시 그릴지 가르는 기억 (상태 + 글 + PIN + PC 수 + 고른 PC + 모니터 앱 + 화질 + 잡기) */
     private String shown;
@@ -80,11 +85,11 @@ final class MoonlightPage {
     private String shownPin;
 
     /** 명령 코어를 부른다. 실패는 머리줄에 뜬다 */
-    interface Commander { void run(StreamMenu.Call call); }
+    public interface Commander { void run(StreamMenu.Call call); }
 
     private final Commander commander;
 
-    MoonlightPage(PocketopActivity act, Session session, Commander commander) {
+    public MoonlightPage(PocketopActivity act, Session session, Commander commander) {
         this.act = act;
         this.session = session;
         this.commander = commander;
@@ -98,10 +103,10 @@ final class MoonlightPage {
 
     private MoonlightStream stream() { return session.moonlight(); }
 
-    void shown() { rebuild(); }
+    public void shown() { rebuild(); }
 
     /** 스트림 상태나 잡기가 바뀜 (폰 화면이 다시 그릴 때 부른다). 바뀐 것이 있을 때만 다시 그린다 */
-    void refresh() { if (!key().equals(shown)) rebuild(); }
+    public void refresh() { if (!key().equals(shown)) rebuild(); }
 
     private String key() {
         MoonlightStream s = stream();
@@ -110,7 +115,7 @@ final class MoonlightPage {
     }
 
     /** 잡기 단추가 보이는 값: 다시 그릴지 가르고, 디버그 {@code gui page} 의 답이다 */
-    String describe() { return "mouse=" + act.capture.mouse() + " keyboard=" + act.capture.keyboard(); }
+    public String describe() { return "mouse=" + act.capture.mouse() + " keyboard=" + act.capture.keyboard(); }
 
     void rebuild() {
         shown = key();
@@ -523,12 +528,12 @@ final class MoonlightPage {
      * @param text 설명 (없으면 null)
      * @param read 넣은 글을 쓸 값으로, 쓸 수 없으면 null
      */
-    void type(String title, String text, String hint, String yes, java.util.function.UnaryOperator<String> read, java.util.function.Consumer<String> done) {
+    public void type(String title, String text, String hint, String yes, java.util.function.UnaryOperator<String> read, java.util.function.Consumer<String> done) {
         type(title, text, hint, yes, read, done, e -> { });
     }
 
     /** @param setup 글 칸을 더 맞춘다 (처음 글, 자판의 종류, 길이) */
-    void type(String title, String text, String hint, String yes, java.util.function.UnaryOperator<String> read, java.util.function.Consumer<String> done, java.util.function.Consumer<EditText> setup) {
+    public void type(String title, String text, String hint, String yes, java.util.function.UnaryOperator<String> read, java.util.function.Consumer<String> done, java.util.function.Consumer<EditText> setup) {
         LinearLayout box = new LinearLayout(act);
         box.setOrientation(LinearLayout.VERTICAL);
         box.setPadding(dp(24), dp(6), dp(24), dp(6));

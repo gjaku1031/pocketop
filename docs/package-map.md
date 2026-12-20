@@ -14,16 +14,14 @@
 
 | 차례 | 묶음 | 파일 | 줄 | 부르는 파일 | 짧은 이름 | 공개로 | 시험 | 이름이 적힌 곳 | 위험 |
 |---|---|---|---|---|---|---|---|---|---|
-| 9 | 화면 `screen.moonlight`·`screen.terminal` | 3 | 1448 | 3 | 8 | 1 | 2 | `android/app/lint-baseline.xml` | 낮음: lint 기준선 경로 |
 | 10 | 화면 `screen.notice`·`screen.guide` | 5 | 1036 | 4 | 10 | 0 | 1 | `docs/FINDINGS.md` | 보통: package-private 멤버를 넓힐 것이 많다 |
-| 11 | 화면 `screen.phone` | 20 | 3902 | 14 | 6 | 3 | 12 | `android/app/lint-baseline.xml` | 높음: 크기, `PocketopActivity` 와 서로 package-private 를 부른다, lint 기준선 경로 |
+| 11 | 화면 `screen.phone` | 20 | 3903 | 14 | 5 | 2 | 12 | `android/app/lint-baseline.xml` | 높음: 크기, `PocketopActivity` 와 서로 package-private 를 부른다, lint 기준선 경로 |
 | 12 | 명령 `command` (다른 워커 뒤) | 4 | 1739 | 10 | 8 | 2 | 1 | `tools/ci/error-text-allow.txt` | 보통: 다른 워커의 파일과 겹친다 |
 
-옮긴 묶음: 1 기반 `log` (#276) · 2 기능 `backup` (#276) · 3 작은 자리 옮김 (#276) · 4 기능 `monitorapp` (#PR) · 5 기능 `input` 으로 합치기 (#PR) · 6 기능 `session` (#PR) · 7 화면 `screen.monitor` (#PR) · 8 화면 `screen.settings` (#PR). 그 파일은 아래 표에서 새 자리에 있다.
+옮긴 묶음: 1 기반 `log` (#276) · 2 기능 `backup` (#276) · 3 작은 자리 옮김 (#276) · 4 기능 `monitorapp` (#277) · 5 기능 `input` 으로 합치기 (#277) · 6 기능 `session` (#277) · 7 화면 `screen.monitor` (#PR) · 8 화면 `screen.settings` (#PR) · 9 화면 `screen.moonlight`·`screen.terminal` (#PR). 그 파일은 아래 표에서 새 자리에 있다.
 
 묶음마다 더 볼 것:
 
-- **9. 화면 `screen.moonlight`·`screen.terminal`**: `GhosttyView` 는 `terminal.GhosttyBackend` 가 부른다(기능 → 화면, 옮긴 뒤에도 남음).
 - **10. 화면 `screen.notice`·`screen.guide`**: 다섯 클래스는 이미 public 이지만 `notice.PhoneModal`·`MonitorModal` 은 같은 패키지의 package-private 멤버(`Notices`·`ModalRule` 등)를 많이 쓴다: 메서드를 넓힐 것이 많을 수 있다. `setup.SetupActivity` 는 매니페스트라 옮기지 않는다.
 - **11. 화면 `screen.phone`**: 가장 크다(20 파일). `PhoneScreen` 과 `PocketopActivity` 가 서로의 package-private 를 많이 부른다. 둘로 쪼개도 된다(상태·타일 순수 클래스 먼저, 뷰 나중).
 - **12. 명령 `command` (다른 워커 뒤)**: **다른 워커(remote-allow, wd-worker-fix2)가 060 에 들어간 뒤에** 한다. `PocketopCommands`·`ScreenFeatures` 는 `PocketopActivity`·화면을 불러 옮겨도 명령 → 화면 어긋남이 남는다(경계 고침 카드).
@@ -54,7 +52,6 @@
 | `GuideActivity` |  |  | 진입점 (매니페스트) | 매니페스트 |
 | `MonitorStatusPopup` | `screen.phone` | 11 | 모니터 상태 창 |  |
 | `MonitorSummary` | `screen.phone` | 11 | 모니터 요약 |  |
-| `MoonlightPage` | `screen.moonlight` | 9 | 문라이트 페이지 |  |
 | `NoticeBoard` | `screen.phone` | 11 | 알림 타일·페이지가 보일 것 |  |
 | `NoticePage` | `screen.phone` | 11 | 지난 알림 페이지 |  |
 | `PhoneHeadline` | `screen.phone` | 11 | 머리줄 |  |
@@ -63,7 +60,6 @@
 | `PhoneScreenPages` | `screen.phone` | 11 | 다시 그리기 |  |
 | `PhoneScreenState` | `screen.phone` | 11 | 폰 화면 상태 묶음 |  |
 | `PhoneScreenTiles` | `screen.phone` | 11 | 타일 (순수) |  |
-| `PhoneTerminal` | `screen.terminal` | 9 | 폰 터미널 화면 |  |
 | `PhoneWallpaper` | `screen.phone` | 11 | 폰 배경 사진 |  |
 | `PhoneWidgets` | `screen.phone` | 11 | 위젯 칸 그리기 |  |
 | `PocketopActivity` |  |  | 진입점 (매니페스트) | 매니페스트 |
@@ -484,6 +480,12 @@
 | `OverlayView` |  |  |  |  |
 | `PocketopCursor` |  |  |  |  |
 
+### `screen.moonlight`
+
+| 파일 | 갈 곳 | 묶음 | 까닭 | 표시 |
+|---|---|---|---|---|
+| `MoonlightPage` |  |  |  |  |
+
 ### `screen.settings`
 
 | 파일 | 갈 곳 | 묶음 | 까닭 | 표시 |
@@ -495,6 +497,13 @@
 | `SettingsUbuntu` |  |  |  |  |
 | `SettingsView` |  |  |  |  |
 | `UbuntuInfo` |  |  |  |  |
+
+### `screen.terminal`
+
+| 파일 | 갈 곳 | 묶음 | 까닭 | 표시 |
+|---|---|---|---|---|
+| `GhosttyView` |  |  |  |  |
+| `PhoneTerminal` |  |  |  |  |
 
 ### `session`
 
@@ -589,7 +598,6 @@
 |---|---|---|---|---|
 | `Backlog` |  |  |  |  |
 | `GhosttyBackend` |  |  |  |  |
-| `GhosttyView` | `screen.terminal` | 9 | 터미널 뷰 (기능 패키지 안의 뷰) |  |
 | `GlyphWidths` |  |  |  |  |
 | `TermLook` |  |  |  |  |
 | `TermRows` |  |  |  |  |

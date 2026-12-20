@@ -16,6 +16,7 @@ import io.github.gjaku1031.pocketop.PhoneScreenTiles.Page;
 import io.github.gjaku1031.pocketop.favourite.Favourite;
 import io.github.gjaku1031.pocketop.input.InputCapture;
 import io.github.gjaku1031.pocketop.moonlight.StreamMenu;
+import io.github.gjaku1031.pocketop.screen.moonlight.MoonlightPage;
 import io.github.gjaku1031.pocketop.screen.settings.LicensePage;
 import io.github.gjaku1031.pocketop.screen.settings.ReportPage;
 import io.github.gjaku1031.pocketop.screen.settings.SettingsPage;
@@ -44,7 +45,7 @@ import java.util.List;
  * 모든 페이지에서 왼쪽 2/3 만 바뀌고, 오른쪽 1/3 은 위젯 칸({@link PhoneWidgets}, #42)으로 고정
  * (#32, #72, #283, ADR-0002. #464 에서 절반으로 넓혔다가 빈 곳이 많아 #477 에서 1/3 로 되돌림). 칸을 끄면 왼쪽이 화면 전체를 쓴다 (#140).
  */
-class PhoneScreen implements TileGrid.Listener {
+public class PhoneScreen implements TileGrid.Listener {
     final PocketopActivity act;
     private final Session session;
     /** 폰 화면 전체: [왼쪽 2/3 | 오른쪽 1/3] 이나 왼쪽만, 그 위에 모니터 상태 창이 덮인다 */
@@ -324,7 +325,7 @@ class PhoneScreen implements TileGrid.Listener {
     private TextView label(String s, float sp, int color, boolean bold) { return label(act, s, sp, color, bold); }
 
     /** 폰 화면의 한 줄 글 (넘치면 끝을 … 로). 문라이트 페이지도 쓴다 */
-    static TextView label(android.content.Context c, String s, float sp, int color, boolean bold) {
+    public static TextView label(android.content.Context c, String s, float sp, int color, boolean bold) {
         TextView t = new TextView(c);
         t.setText(s);
         t.setTextSize(sp);
@@ -344,7 +345,7 @@ class PhoneScreen implements TileGrid.Listener {
     }
 
     /** 그 페이지로 간다 */
-    void show(Page p) {
+    public void show(Page p) {
         tiles.go(p);
         home.setVisibility(p == Page.HOME ? View.VISIBLE : View.GONE);
         desktop.setVisibility(p == Page.DESKTOP ? View.VISIBLE : View.GONE);
