@@ -357,6 +357,9 @@ public final class PocketopCommands {
             sb.append(Texts.get(R.string.pocketop_update, Updater.get(app).line())).append('\n');
             MonitorPacesetter p = MonitorPacesetter.of(app);
             sb.append(Texts.get(R.string.pace_line, p.status().sub())).append(p.detail().isEmpty() ? "" : " — " + p.detail()).append('\n');
+            io.github.gjaku1031.pocketop.pacesetter.WirelessAutoOff off = io.github.gjaku1031.pocketop.pacesetter.WirelessAutoOff.of(app);
+            sb.append(io.github.gjaku1031.pocketop.pacesetter.WirelessAutoOff.statusLine(
+                    io.github.gjaku1031.pocketop.pacesetter.WirelessDebugging.on(app), off.keepsOff(), off.usbBlocks())).append('\n');
             sb.append(Texts.get(R.string.pocketop_moonlight, s.moonlight().status())).append('\n');
             String w = CommandStatus.waiting(), j = CommandStatus.lastJob();
             sb.append(Texts.get(R.string.pocketop_waiting, w == null ? Texts.get(R.string.pocketop_none) : w)).append('\n');

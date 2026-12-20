@@ -76,9 +76,11 @@ public final class WirelessRow {
      * @param pacesetter 기준 화면 상태
      * @param wireless  폰의 무선 디버깅이 켜져 있다
      * @param keptOff   무선 디버깅이 꺼진 것을 스스로 끄기가 맡고 있다
+     * @param usbOff    스스로 끄기가 USB 디버깅이 꺼져 있어 쉰다: 준비됨이면 "USB 디버깅을 켜면 꺼 둠" 을 덧붙인다
+     *                  (USB 디버깅이 꺼진 채 무선 디버깅을 끄면 adbd 가 내려가 셸 상주가 함께 죽는다)
      * @return 줄의 모습
      */
-    public static Look of(boolean use, Pairing pairing, PacesetterStatus pacesetter, boolean wireless, boolean keptOff) {
+    public static Look of(boolean use, Pairing pairing, PacesetterStatus pacesetter, boolean wireless, boolean keptOff, boolean usbOff) {
         State s = state(use, pairing, pacesetter, wireless, keptOff);
         boolean pairOnSwitch = pairing != Pairing.PAIRED;
         switch (s) {
@@ -89,7 +91,7 @@ public final class WirelessRow {
             // 상주가 대신하니 할 일이 없다: 준비됨과 같다 (결정 131)
             case KEPT_OFF: return new Look(s, first(R.string.settings_wireless_kept_off), Tap.NONE, true, pairOnSwitch);
             case LOST: return new Look(s, first(R.string.shell_unpaired), Tap.PAIR, false, pairOnSwitch);
-            default: return new Look(s, first(R.string.settings_wireless_ready), Tap.NONE, true, pairOnSwitch);
+            default: return new Look(s, first(R.string.settings_wireless_ready) + (usbOff ? " · " + Texts.get(R.string.wireless_usb_hint) : ""), Tap.NONE, true, pairOnSwitch);
         }
     }
 }
