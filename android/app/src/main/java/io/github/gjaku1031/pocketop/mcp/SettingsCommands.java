@@ -17,7 +17,7 @@ import java.util.Map;
 import java.util.stream.Collectors;
 
 /**
- * 설정 명령 (#301 기능 표 "전체 설정 값 → MCP settings.* (+reset)"): {@code settings_list·get·set·reset}.
+ * 설정 명령 (#301 기능 표 "전체 설정 값 → 명령 settings.* (+reset)"): {@code settings_list·get·set·reset}.
  * 키는 {@link PocketopSettings#ITEMS}(슬라이더·선택)와 그 밖의 둘 — 색 테마 이름, 폰 터미널 글자 크기.
  * 값은 넣기 전에 범위·고를 값을 본다 (화면의 슬라이더는 잘라 넣지만 여기서는 틀린 값을 거절하고 범위를 알린다).
  * 화면 상태(웹 주소·배율)는 설정 값이 아니다.

@@ -22,7 +22,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-/** 기기 언어가 영어면 MCP 명령의 설명과 답, 그 답에 섞이는 상태 글에 한글이 없다 (#11) */
+/** 기기 언어가 영어면 명령의 설명과 답, 그 답에 섞이는 상태 글에 한글이 없다 (#11) */
 class McpEnglishTest {
     @TempDir File dir;
     final Map<String, Object> store = new HashMap<>();

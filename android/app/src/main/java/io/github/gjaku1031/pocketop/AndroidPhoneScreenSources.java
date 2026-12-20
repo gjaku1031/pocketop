@@ -46,7 +46,7 @@ final class AndroidPhoneScreenSources {
         io.github.gjaku1031.pocketop.favourite.FavouriteRuns favourites = ((PocketopApp) act.getApplication()).favourites();
         AudioManager am = (AudioManager) act.getSystemService(android.content.Context.AUDIO_SERVICE);
         return new PhoneScreenGather.Sources(
-                // Claude 가 사람 답을 기다리는지: 폰 모달의 허용·입력, Claude Code 창의 확인 (#302)
+                // 명령이 사람 답을 기다리는지: 폰 모달의 허용·입력 (#302)
                 source(() -> io.github.gjaku1031.pocketop.mcp.McpStatus.waiting() != null, c -> {
                     io.github.gjaku1031.pocketop.mcp.McpStatus.addObserver(c);
                     return () -> io.github.gjaku1031.pocketop.mcp.McpStatus.removeObserver(c);
@@ -92,7 +92,7 @@ final class AndroidPhoneScreenSources {
                 }),
                 // 바뀜은 위의 모니터 앱 원천이 같이 알린다 (MonitorApps.noticeChanged)
                 PhoneScreenGather.readOnly(() -> session.apps().desktopFailed()),
-                // 설정 반영 표를 거친 바뀜 (MCP·폰 타일·디버그·폰 터미널의 Ctrl +/− 글자 크기, #459). 키와 상관없이 다시 그린다
+                // 설정 반영 표를 거친 바뀜 (명령·폰 타일·디버그·폰 터미널의 Ctrl +/− 글자 크기, #459). 키와 상관없이 다시 그린다
                 source(() -> {
                     boolean side = act.settings.sideColumn();
                     return new PhoneScreenGather.Settings(act.settings.micDevice(), act.settings.camera(),

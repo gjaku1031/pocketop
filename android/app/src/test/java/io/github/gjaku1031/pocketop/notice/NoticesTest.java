@@ -64,7 +64,7 @@ class NoticesTest {
         assertTrue(got.stream().allMatch(a -> a.outcome() == Outcome.ALLOWED));
     }
 
-    // ================= MCP 의 위험한 명령이 사람의 답까지 =================
+    // ================= 위험한 명령이 사람의 답까지 =================
     private int ran;
     private final Commands commands = new Commands().add(Command.of("wipe", "다 지우기").dangerous().body(c -> { ran++; return Reply.ok("지웠어요"); }));
 

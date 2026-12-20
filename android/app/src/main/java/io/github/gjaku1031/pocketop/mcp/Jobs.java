@@ -16,7 +16,7 @@ import java.util.function.Consumer;
 
 /**
  * 예약한 일 (#301: 부른 쪽을 끝내는 일 — 업데이트 설치·우분투 교체·백업 가져오기·설정 가져오기 — 은 "예약하고 바로 답").
- * 명령은 예약했다는 답을 먼저 돌려주고, 일은 조금 뒤 다른 스레드에서 돈다: 그 사이 답이 게스트의 Claude 에게 닿는다.
+ * 명령은 예약했다는 답을 먼저 돌려주고, 일은 조금 뒤 다른 스레드에서 돈다: 그 사이 답이 부른 쪽(게스트의 pocketop)에 닿는다.
  * 어디까지 됐는지는 파일 하나({@code files/mcp/last-job.json})와 {@link McpStatus#lastJob} 에 남긴다. Pocketop 이 다시 떠도 파일에서 읽어
  * 폰 머리줄과 {@code pocketop_status} 가 보여 준다. 한 번에 하나만 돈다.
  */

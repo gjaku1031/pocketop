@@ -23,7 +23,7 @@ import java.util.List;
  * <li>끌 때는 {@value #OFF_DELAY_MS}ms 늦춘다 (#420 T5): Chrome 이 기기를 바꾸며 잠깐 닫았다 여는 사이에 폰 마이크가 꺼졌다 켜지지 않게.</li>
  * <li>상태는 {@link MediaInUse}(머리줄 '마이크 사용 중 · chrome', '마이크 무음 · chrome', 막힌 까닭, '고른 마이크 없음 — 폰 마이크'),
  *     권한이 없으면 {@link MediaPermission#request}.</li>
- * <li>쓸 장치는 설정 {@code PocketopSettings.MIC_DEVICE} ({@link MicChoice}): 폰 화면 마이크 타일·{@code gui "mic use"}·MCP 가 바꾸면
+ * <li>쓸 장치는 설정 {@code PocketopSettings.MIC_DEVICE} ({@link MicChoice}): 폰 화면 마이크 타일·{@code gui "mic use"}·명령이 바꾸면
  *     설정 반영 표({@code settings.SettingEffects}, #459)가 {@link #choiceChanged} 를 불러 쓰는 중에도 바로.</li>
  * </ul>
  */
@@ -126,7 +126,7 @@ public final class Mic {
         else MediaInUse.unblock(BlockReasons.Source.MIC_SOURCE);
     }
 
-    /** 설정의 고른 마이크가 바뀌었다 (폰 타일·MCP·디버그): 쓰는 중이면 바로 바꾼다 */
+    /** 설정의 고른 마이크가 바뀌었다 (폰 타일·명령·디버그): 쓰는 중이면 바로 바꾼다 */
     public void choiceChanged() { in.setChoice(new PocketopSettings(app).micDevice()); }
 
     /** 지금 붙은 입력 장치의 고를 목록 (맨 끝 '무음'). 폰 화면 마이크 타일: 마이크를 만들지 않고 장치만 본다 */

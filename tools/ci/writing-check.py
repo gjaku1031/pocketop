@@ -4,7 +4,7 @@
 보는 글:
   android/app/src/main/res/values*/strings.xml   (translatable="false" 는 빼고)
   guest/ 의 스크립트                             (t "한국어" "English" 의 두 글)
-에이전트(Claude)가 읽는 MCP 도구 설명은 해라체로 둔다: 해라체 글은 해요체 검사에 걸리지 않는다.
+명령의 설명(pocketop help 가 보이는 글)은 해라체로 둔다: 해라체 글은 해요체 검사에 걸리지 않는다.
 
 오류(실패): 해요체, 조사 띄어쓰기, 금지 표현(tools/ci/writing-banned.txt), 라벨에 문장, Title Case, 영어 수다, 두 언어의 키·자리표시자가 다름.
 경고(알리기만): 길이, 빈 상태.
@@ -36,7 +36,7 @@ HAP = re.compile(r"[가-힣](니다|니까)[.!]?$")   # 확인창 제목의 '~�
 LABEL_KEY = re.compile(r"(_title|_label|_button|_tab|_chip|_name)$|^home_")
 SENTENCE_OK_KEY = re.compile(r"(error|fail|confirm|ask|warn|wrong|denied|_q$|_question)", re.I)
 PROPER = {"Pocketop", "Ubuntu", "Claude", "Code", "Moonlight", "Apollo", "Wi-Fi", "VPN", "PC", "Chrome", "Ghostty", "KWin", "Android",
-          "Google", "Samsung", "DeX", "Mac", "Linux", "GPU", "USB", "SSH", "MCP", "KakaoTalk", "LibreOffice", "Wine", "Termux", "Hz",
+          "Google", "Samsung", "DeX", "Mac", "Linux", "GPU", "USB", "SSH", "KakaoTalk", "LibreOffice", "Wine", "Termux", "Hz",
           "CPU", "HDMI", "ADB", "OK", "ID", "URL", "API", "KDE", "Plasma", "GitHub", "Windows", "Bluetooth", "Kakao", "Steam",
           "Sunshine", "Firefox", "Play", "Store", "One", "UI", "Codex", "Tailscale", "Hangover", "Breeze", "Office",
           "Pretendard", "D2Coding", "Nerd", "Font", "OpenMono", "Noto", "Sans", "Mono", "Galaxy", "Note", "Ultra", "Apple", "I",

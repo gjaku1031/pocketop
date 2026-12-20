@@ -40,7 +40,7 @@ import java.util.List;
 
 /**
  * 폰 화면의 문라이트 페이지 (#229, ADR-0016 "문라이트 페이지는 폰 화면"): 페어링한 PC 고르기 · 붙기 · 끊기, 페어링 중이면 PC 에 넣을 PIN 을 크게,
- * 그 아래 PC 추가와 고른 PC 의 관리·화질 (#31). 페어링한 PC 가 없으면 PC 에 Apollo 를 까는 것부터의 안내 ({@link #guide}). 관리와 화질은 MCP 와 같은 명령을 부르고 ({@link Commander}, ADR-0035) 무엇을 보이는지는
+ * 그 아래 PC 추가와 고른 PC 의 관리·화질 (#31). 페어링한 PC 가 없으면 PC 에 Apollo 를 까는 것부터의 안내 ({@link #guide}). 관리와 화질은 명령줄과 같은 명령을 부르고 ({@link Commander}, ADR-0035) 무엇을 보이는지는
  * {@link StreamMenu} 가 정한다. 페어링은 누가 시작했든 ({@link MoonlightStream#pair}) 이 페이지에 PIN 이 뜬다 ({@link MoonlightStream#pairingPin}).
  * 연결 순서는 그대로 {@link MoonlightStream} 이 정한다.
  * <p>

@@ -14,7 +14,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
-/** MCP 로 비밀값을 읽거나 넣는 길이 없다 (#16, 결정 42·70) */
+/** 명령으로 비밀값을 읽거나 넣는 길이 없다 (#16, 결정 42·70) */
 class NoSecretToolTest {
     private static final String SECRET = "github_pat_EXAMPLE";
     @TempDir File dir;

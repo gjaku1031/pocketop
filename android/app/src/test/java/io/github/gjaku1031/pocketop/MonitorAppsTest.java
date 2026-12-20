@@ -262,7 +262,7 @@ class MonitorAppsTest {
         compositor.installed = true;
         compositor.interrupted = true;
         assertNotice(MonitorNotice.Kind.NO_UBUNTU, "우분투 설치 중단됨", Texts.get(MonitorNotice.UBUNTU_HINT));
-        // (b) 데스크탑 안 깔림 → Claude 에게 설치
+        // (b) 데스크탑 안 깔림 → 설치 안내
         compositor.interrupted = false;
         compositor.desktopInstalled = false;
         assertNotice(MonitorNotice.Kind.NO_DESKTOP, "데스크톱 미설치", Texts.get(MonitorNotice.DESKTOP_HINT));

@@ -51,7 +51,7 @@ public final class Monitor {
 
     /**
      * 기준 화면 일꾼의 상태 ({@link MonitorPacesetter#status}·{@link MonitorPacesetter#sfHz}). '기준 화면 = 모니터' 판단은 이 한 곳이다.
-     * APPLIED 면 모니터. 거는 중(WORKING)이면 앞 판단을 그대로 쥔다: 다시 거는 동안(MCP 다시 걸기·무선 디버깅 다시 켜짐) SF 의 강제 지정은
+     * APPLIED 면 모니터. 거는 중(WORKING)이면 앞 판단을 그대로 쥔다: 다시 거는 동안(명령의 다시 걸기·무선 디버깅 다시 켜짐) SF 의 강제 지정은
      * 그대로라 모니터 박자를 잊으면 게스트가 120→60→120 으로 흔들린다 (#415). 끄며 푸는 중도 WORKING 이라 그 1~2초는 앞 판단이 남는다.
      * 그 밖은 모니터가 아니다
      * @param sfHz 걸 때 SurfaceFlinger 에서 읽은 모니터의 지금 모드 주사율 (모르면 0)

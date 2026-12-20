@@ -23,7 +23,7 @@ public record PocketopRequest(Kind kind, String key, String title, String body, 
         /** 위험한 일의 허용 / 거절. 허용에는 생체 확인이나 화면 잠금이 있어야 한다 (결정 68) */
         APPROVE,
         /**
-         * 허용 / 거절. 전에 생체 확인을 지나 허용한 힘 안의 일이라 본인 확인은 없다 (Claude 가 고친 확장의 새 판, ADR-0064).
+         * 허용 / 거절. 전에 생체 확인을 지나 허용한 힘 안의 일이라 본인 확인은 없다 (에이전트가 고친 확장의 새 판, ADR-0064).
          * 그래도 {@link #ACT} 와 달리 폰에서만 끝난다: 모니터의 키와 마우스는 청한 쪽이 흉내 낼 수 있다
          */
         ALLOW,

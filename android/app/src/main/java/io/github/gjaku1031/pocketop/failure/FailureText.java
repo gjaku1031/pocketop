@@ -22,7 +22,7 @@ import java.util.function.Function;
 import javax.net.ssl.SSLException;
 
 /**
- * 예외 → 사용자에게 보일 실패 한 줄 (#288). 화면에는 "무엇이 안 됐는지: 까닭과 할 일" 을 앱의 언어로, 예외 원문은 앱 로그(MCP log_read)에만.
+ * 예외 → 사용자에게 보일 실패 한 줄 (#288). 화면에는 "무엇이 안 됐는지: 까닭과 할 일" 을 앱의 언어로, 예외 원문은 앱 로그(pocketop log read)에만.
  * 까닭은 감싼 예외까지 안쪽으로 내려가며 처음 알아본 것이다: {@link ShownFailure} 면 그 글, 아니면 예외 종류·errno 이름으로 고른 {@link Reason}.
  * 앱에서 예외 글(getMessage·toString)을 읽는 곳은 여기 하나다 (CI tools/ci/error-text-check.py 가 다른 곳을 막는다).
  * 안드로이드 API 는 Log 만 쓴다 (FailureTextTest).

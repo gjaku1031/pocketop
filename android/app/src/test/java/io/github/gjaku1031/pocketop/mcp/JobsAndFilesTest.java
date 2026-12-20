@@ -194,7 +194,7 @@ class JobsAndFilesTest {
         assertTrue(font.get().text.contains("고른 파일"), font.get().text);
         assertFalse(theme.get().error);
         assertEquals(List.of("font 2", "font 3", "theme "), did);
-        // 고른 파일의 주소는 인자가 아니다: MCP 가 path 를 빼먹으면 쓰는 법을 답한다
+        // 고른 파일의 주소는 인자가 아니다: 부른 쪽이 path 를 빼먹으면 쓰는 법을 답한다
         Reply none = run(cs, "font import");
         assertTrue(none.error && none.text.contains("path"), none.text);
     }

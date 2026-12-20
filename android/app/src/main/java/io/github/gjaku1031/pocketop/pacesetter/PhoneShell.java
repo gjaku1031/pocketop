@@ -19,7 +19,7 @@ import java.util.ArrayList;
  * <li>연결은 다른 일과 하나를 나눠 쓴다 ({@link PhoneLink}, #72).</li>
  * <li>{@link #start}·{@link #stop} 사이에만 돈다 (폰 화면이 보이는 동안). 멈추면 셸을 죽이고 연결을 놓는다.</li>
  * <li>못 붙거나 셸이 끝나면 {@link #RETRY_MS} 뒤 다시 붙는다. 페어링·무선 디버깅은 이 클래스가 조르지 않는다
- *   (알림·안내는 폰 머리줄과 MCP 의 몫). 까닭은 {@link Output#state} 로 한 줄.</li>
+ *   (알림·안내는 폰 머리줄과 명령의 몫). 까닭은 {@link Output#state} 로 한 줄.</li>
  * </ul>
  * 프로세스에 하나 ({@link #of}): Activity 가 다시 만들어져도 도는 셸을 이어 쓴다.
  * 스레드 하나("pocketop-phone-shell", 가장 낮은 우선순위)에서 돈다. 출력·상태 콜백도 그 스레드이고, 늘 마지막으로 {@link #start} 에 준 곳으로 간다.

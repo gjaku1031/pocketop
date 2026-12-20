@@ -12,7 +12,7 @@ import java.util.function.Consumer;
 
 /**
  * 백업 진행 module (#480): 프로세스에 하나 ({@code PocketopApp.backups}). 한 번에 백업 하나만 돈다 —
- * MCP 의 backup_export·backup_import, 디버그 {@code gui export}·{@code gui restoretest} 가 모두 {@link #tryStart} 로 잡고
+ * 명령 pocketop backup export·import, 디버그 {@code gui export}·{@code gui restoretest} 가 모두 {@link #tryStart} 로 잡고
  * 손잡이({@link Run})를 닫아 푼다. 검사와 잡기는 한 동작(compareAndSet)이라 둘이 같이 불러도 하나만 잡는다.
  * 손잡이가 데스크탑 내리기 → wake lock → 기다림 → 백업 파일 일 → 풀기와 머리줄 진행 글('백업: …')·결과 알림을 한 순서로 한다.
  * Pocketop 쪽 일은 {@link Port} 뒤에 있다 (운영은 {@code AndroidBackupPort}, 시험은 가짜).
@@ -22,9 +22,9 @@ public final class BackupRunner {
 
     /** 백업 일의 종류 */
     public enum Kind {
-        /** 다운로드/Pocketop 으로 내보내기 (MCP backup_export, 디버그 gui export) */
+        /** 다운로드/Pocketop 으로 내보내기 (pocketop backup export, 디버그 gui export) */
         EXPORT(R.string.backup_export_title, R.string.notice_exporting, "export", R.string.backup_export_failed),
-        /** 백업에서 가져오기 (MCP backup_import): 끝나면 Pocketop 을 다시 띄운다 */
+        /** 백업에서 가져오기 (pocketop backup import): 끝나면 Pocketop 을 다시 띄운다 */
         IMPORT(R.string.backup_import_title, R.string.notice_importing, "import", R.string.backup_import_failed),
         /** 시험 풀기 (디버그 gui restoretest): files/import 에 풀기만, 데스크탑을 내리지 않고 머리줄 없이 로그만 (#480 T15) */
         RESTORE_TEST(R.string.backup_import_title, null, "restoretest", R.string.backup_test_failed);
@@ -131,7 +131,7 @@ public final class BackupRunner {
     @NotShown("디버그 gui restoretest 의 답")
     public final class Run implements AutoCloseable {
         final Kind kind;
-        /** 부른 쪽의 진행 줄 (MCP Task 의 statusMessage) */
+        /** 부른 쪽의 진행 줄 (오래 걸리는 명령의 진행 글) */
         private volatile Consumer<String> caller = t -> { };
         private volatile String last = "";
         /** 일이 끝났거나 손잡이를 닫았다: 늦게 온 진행 줄(Backup 의 진행 타이머)이 머리줄에 다시 뜨지 않게. this 잠금 */
@@ -189,7 +189,7 @@ public final class BackupRunner {
 
         /**
          * {@link #restore(char[], Consumer)} 과 같고, keepLocked 면 명령으로 바뀌지 않는 설정 열쇠(settings.CommandLocked)를 지금 값 그대로 둔다.
-         * @param keepLocked 명령줄·adb·MCP 에서 시작한 복원이면 true, 폰 화면에서 사람이 한 것이면 false
+         * @param keepLocked 명령줄·adb 에서 시작한 복원이면 true, 폰 화면에서 사람이 한 것이면 false
          */
         public String restore(char[] password, Consumer<String> progress, boolean keepLocked) throws IOException, InterruptedException {
             Source s = found();

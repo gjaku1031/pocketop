@@ -101,7 +101,7 @@ public final class AndroidStreamEngine implements MoonlightStream.Engine {
     private static final int EARLY_RATE_SECONDS = 30;
     /** 프레임마다의 기록을 남기는 파일 (files/ 아래). 디버그 인텐트 frames 가 덮어쓴다 (#135) */
     private static final String FRAMES_FILE = "moonlight/frames.csv", KEYTIME_FILE = "moonlight/keytime.csv";
-    /** 문라이트 기록 폴더 (#340·#65, files/ 아래, {@link StreamLog}). MCP {@code log_read moonlight_file} 이 읽는다 */
+    /** 문라이트 기록 폴더 (#340·#65, files/ 아래, {@link StreamLog}). 명령 {@code pocketop log read moonlight_file} 이 읽는다 */
     static final String STREAM_LOG = "moonlight/log";
 
     /** 어제와 오늘의 문라이트 기록 파일. 문제 보고는 여기서 {@code LogPick.stream} 이 아는 줄만 담는다 (#29) */

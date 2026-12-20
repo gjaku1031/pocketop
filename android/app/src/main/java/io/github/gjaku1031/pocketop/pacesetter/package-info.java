@@ -22,7 +22,7 @@
  *     {@link io.github.gjaku1031.pocketop.pacesetter.MonitorRate}(박자를 이름 주사율에 견주기). 안드로이드 adapter 는
  *     {@link io.github.gjaku1031.pocketop.pacesetter.ActualRefreshFeed} (모니터 module 구독자·Choreographer). 문라이트·게스트 KWin·마우스
  *     지연 기록이 이것만 본다.</li>
- * <li>{@link io.github.gjaku1031.pocketop.pacesetter.PairingReceiver}: 알림의 코드 입력. 상태·다시 걸기·켜기/끄기·페어링 시작은 MCP (#302),
+ * <li>{@link io.github.gjaku1031.pocketop.pacesetter.PairingReceiver}: 알림의 코드 입력. 상태·다시 걸기·켜기/끄기·페어링 시작은 명령 pocketop pacesetter (#302),
  *     기준 화면이 모니터가 아니면 폰 머리줄이 알린다 (#303, 타일은 없앰).</li>
  * </ul>
  */

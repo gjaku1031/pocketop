@@ -17,7 +17,7 @@ public enum Grade {
     /** 개발자 옵션 + 폰 모달의 '허용'(지문·화면 잠금): 지우기·다시 설치·복원처럼 되돌릴 수 없는 일 */
     PHONE(R.string.grade_phone),
     /**
-     * 명령 없음: 폰 화면에서 사람이 누를 때만 돈다 (개발자 옵션 켜기 등, {@link NotCommands}). 명령줄·adb·MCP 에는 보이지도 않는다.
+     * 명령 없음: 폰 화면에서 사람이 누를 때만 돈다 (개발자 옵션 켜기 등, {@link NotCommands}). 명령줄·adb 에는 보이지도 않는다.
      * 화면이 같은 명령 코어를 부르므로 선언은 있지만, 화면 밖의 입구는 이 선언을 모르는 것처럼 답한다
      */
     SCREEN(R.string.grade_screen);

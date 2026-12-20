@@ -18,7 +18,6 @@
 ("Claude 에게 '…' 라고 하세요", "adb 로 설치", "tell Claude …"). 앱만 쓰는 사람은 할 수 없는 길이다. 할 일이 있는 화면을 가리킨다
 ("설정 > 우분투에서 …"). 화면이 아직 없으면 화면부터 만든다. 허용 목록은 없다.
 보는 곳: 위의 .java, 두 언어의 strings.xml, 게스트에 까는 파일(guest/, '#' 이나 '//' 로 시작하는 줄은 뺀다).
-에이전트가 읽는 글(assets/mcp, assets/mcp-skills)은 보지 않는다.
 
 usage: tools/ci/error-text-check.py [저장소 폴더 (기본 이 저장소)]   위반이면 1
        tools/ci/error-text-check.py --selftest                      위반 예시 파일에서 실패하는지 (임시 폴더)

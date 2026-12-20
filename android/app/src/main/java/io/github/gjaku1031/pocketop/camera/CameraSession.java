@@ -120,7 +120,7 @@ final class CameraSession {
         });
     }
 
-    /** 고른 카메라가 바뀌었다 (폰 타일·MCP·디버그): 쓰는 중에도 바로 바꾼다 */
+    /** 고른 카메라가 바뀌었다 (폰 타일·명령·디버그): 쓰는 중에도 바로 바꾼다 */
     void reselect() {
         Handler hd = handler;
         if (hd != null) hd.post(this::select);

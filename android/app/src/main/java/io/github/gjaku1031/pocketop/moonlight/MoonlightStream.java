@@ -278,7 +278,7 @@ public final class MoonlightStream {
     /** 마지막으로 시작한 페어링이 됐는지 */
     public boolean pairedOk() { return pairedOk; }
 
-    /** 지금 페어링에서 PC 에 넣을 PIN (페어링 중이 아니면 null). 폰 문라이트 페이지가 크게 보인다 (#303). 누가 {@link #pair} 를 불렀든 (MCP #302·디버그) */
+    /** 지금 페어링에서 PC 에 넣을 PIN (페어링 중이 아니면 null). 폰 문라이트 페이지가 크게 보인다 (#303). 누가 {@link #pair} 를 불렀든 (명령 #302·디버그) */
     public String pairingPin() { return state == State.PAIRING ? pairingPin : null; }
 
     public String message() { return message.get(); }
@@ -575,7 +575,7 @@ public final class MoonlightStream {
     private String address(String[] a) {
         StreamPc target = store.lastPc();
         if (target == null) return Texts.get(R.string.moon_no_pc_pair);
-        @NotShown("디버그 인텐트의 답: MCP 는 인자를 먼저 확인한다") String usage = "쓰는 법: address | address add <주소[:포트]> | address rm <주소[:포트]> | address <주소[:포트]> (처음 주소 바꾸기, 끊은 뒤에)";
+        @NotShown("디버그 인텐트의 답: 명령은 인자를 먼저 확인한다") String usage = "쓰는 법: address | address add <주소[:포트]> | address rm <주소[:포트]> | address <주소[:포트]> (처음 주소 바꾸기, 끊은 뒤에)";
         StreamPc next;
         if (a.length == 1) {
             return Texts.get(R.string.moon_addresses_of, target.name, routesText(target));

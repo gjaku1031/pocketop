@@ -9,7 +9,7 @@ import io.github.gjaku1031.pocketop.text.Texts;
 import java.util.List;
 
 /**
- * 명령으로 두지 않는 일 (등급 넷째, 사용자 12-20): 폰 화면에서 사람이 할 때만 된다. 어떤 입구(게스트 명령·adb·MCP)로도,
+ * 명령으로 두지 않는 일 (등급 넷째, 사용자 12-20): 폰 화면에서 사람이 할 때만 된다. 어떤 입구(게스트 명령·adb)로도,
  * 설정 키로 돌아서도 하지 못한다. 막는 자리는 셋이다.
  * <ul>
  * <li>명령의 선언: 이 일을 하는 명령은 {@link Grade#SCREEN} 으로만 둔다 ({@code developer_on}). {@code mcp.Commands#add} 가 어긋난 선언을 막는다.</li>

@@ -12,7 +12,7 @@ import java.util.List;
 
 /**
  * 긴 일(설치·지우기)을 시작하는 쪽은 GuestInstall 이다: 시작할 때 스스로 프로세스를 살려 둔다 (#510).
- * 부르는 쪽(디버그 처리기·MCP)이 따로 keepAlive 를 덧대지 않아도 된다.
+ * 부르는 쪽(디버그 처리기·명령)이 따로 keepAlive 를 덧대지 않아도 된다.
  */
 class GuestInstallKeepAliveTest {
     private final GuestWork work = new GuestWork();

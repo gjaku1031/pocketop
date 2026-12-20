@@ -60,7 +60,7 @@ class StreamMenuTest {
         for (String bad : new String[]{"", "192.0.2.10 47989", "pc:0"}) assertNull(StreamMenu.address(bad), bad);
     }
 
-    @Test void 누르면_MCP_와_같은_명령을_부른다() {
+    @Test void 누르면_명령줄과_같은_명령을_부른다() {
         StreamPc pc = new StreamPc("192.0.2.10", 48989, 48984, "책상", "uuid-1", new byte[]{1});
         assertEquals(new StreamMenu.Call("moonlight_pair", Map.of("address", "192.0.2.10:48989")), StreamMenu.pairAgain(pc));
         assertEquals(new StreamMenu.Call("moonlight_pc_remove", Map.of("pc", "uuid-1")), StreamMenu.remove(pc));

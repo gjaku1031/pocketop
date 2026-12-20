@@ -275,7 +275,7 @@ public class PocketopActivity extends Activity implements Session.Ui, MouseContr
         // 살아 있는 세션이 있으면 다시 붙고, 없으면 만든다. 순서는 Session.attach 가 정한다
         session.attach(this);
         session.apps().attach(appScreen, desktopApp);
-        PocketopMcp.get(this).attach(this);   // MCP 의 백업·상태가 이 화면을 본다 (#302)
+        PocketopMcp.get(this).attach(this);   // 명령의 백업·상태가 이 화면을 본다 (#302)
         io.github.gjaku1031.pocketop.settings.SettingEffects.of(this).attach(settingScreen);   // 바뀐 설정을 이 화면에 바로 (#459)
         session.moonlight().setListener(streamListener);
         clips = new io.github.gjaku1031.pocketop.clip.ClipboardHub(this, gui, session.moonlight());
@@ -488,7 +488,7 @@ public class PocketopActivity extends Activity implements Session.Ui, MouseContr
         applyToLocal(b -> { if (b instanceof GhosttyBackend) configure((GhosttyBackend) b); });
     }
 
-    /** 폰 터미널 글자 크기 설정이 바뀜 (MCP settings set phoneTextSize, Ctrl + / − / 0): 살아 있는 폰 터미널에 */
+    /** 폰 터미널 글자 크기 설정이 바뀜 (pocketop settings set phoneTextSize, Ctrl + / − / 0): 살아 있는 폰 터미널에 */
     void applyPhoneTextSize() {
         int px = settings.phoneTextSize();
         applyToLocal(b -> b.setTextSize(px));
@@ -582,7 +582,7 @@ public class PocketopActivity extends Activity implements Session.Ui, MouseContr
 
     /**
      * 설정 반영 표(#459, {@link io.github.gjaku1031.pocketop.settings.SettingEffects})의 화면 할 일: 이 화면이 떠 있는 동안 표에 붙는다.
-     * 설정을 바꾸는 길(MCP·폰 타일·디버그)은 모두 표를 거쳐 여기에 닿는다
+     * 설정을 바꾸는 길(명령·폰 타일·디버그)은 모두 표를 거쳐 여기에 닿는다
      */
     private final io.github.gjaku1031.pocketop.settings.SettingEffects.Screen settingScreen = new io.github.gjaku1031.pocketop.settings.SettingEffects.Screen() {
         @Override public void phoneTextSize() { applyPhoneTextSize(); }
@@ -592,7 +592,7 @@ public class PocketopActivity extends Activity implements Session.Ui, MouseContr
         @Override public void cursorScale() { cursor.update(); }
         @Override public void mouseSpeed() { mouse.sensitivity = settings.getFloat(PocketopSettings.MOUSE_SPEED); }
         @Override public void termFont() {
-            // 고른 파일(font.ttf)이 없으면 기본 글꼴로 되돌린다. 파일은 명령 font_import 가 넣는다 (설정 화면·MCP)
+            // 고른 파일(font.ttf)이 없으면 기본 글꼴로 되돌린다. 파일은 명령 pocketop font import 가 넣는다 (설정 화면·명령줄)
             if ("file".equals(settings.getString(PocketopSettings.TERM_FONT)) && !userFontFile().exists()) {
                 settings.setString(PocketopSettings.TERM_FONT, "openmono");
                 toast(PhoneHeadline.Toast.WARN, Texts.get(R.string.pocketop_no_font_file));
@@ -865,7 +865,7 @@ public class PocketopActivity extends Activity implements Session.Ui, MouseContr
         // 카메라·마이크(while-in-use 권한)를 줄지 정하고, 두 번째부터의 startForeground 에서 다시 본다. 부팅·감시 작업이 뒤에서 띄운
         // 서비스도 이렇게 한 번 보인 뒤에는 폰 화면이 꺼져도 카메라·마이크가 산다.
         PocketopService.refreshForeground(this);
-        // 그새 우분투가 깔렸을 수 있다 (adb·MCP, #303): 새로 깔렸으면 로컬 셸을 그 게스트로, 타일의 설치 상태도 다시 (#230)
+        // 그새 우분투가 깔렸을 수 있다 (adb·명령줄, #303): 새로 깔렸으면 로컬 셸을 그 게스트로, 타일의 설치 상태도 다시 (#230)
         session.syncGuest();
         // 안드로이드 설정에서 물리 키보드 배열을 바꾸고 돌아왔을 수 있다 (#30). 폰 화면이 값을 모으기 전에 읽는다
         keyboardLayouts.look(KeyboardLayoutWatch.Why.RESUMED);

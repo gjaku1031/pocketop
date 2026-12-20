@@ -613,7 +613,7 @@ public final class MonitorPacesetter {
     }
 
     /**
-     * 무선 디버깅을 켜 달라는 알림을 띄운다 (MCP 의 pacesetter_wireless_remind #302, 재부팅 뒤 {@link WirelessReturn}). 누르면 개발자 옵션.
+     * 무선 디버깅을 켜 달라는 알림을 띄운다 (명령 pocketop pacesetter wireless remind #302, 재부팅 뒤 {@link WirelessReturn}). 누르면 개발자 옵션.
      * 쓰지 않기로 했으면 띄우지 않고 false
      */
     public boolean remindWireless() {
