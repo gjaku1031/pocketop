@@ -18,6 +18,13 @@ public final class LogRedact {
 
     private LogRedact() { }
 
+    /**
+     * 한 줄에서 두른 개인 값({@link Masked}), GitHub 토큰, 주소의 비밀 query 값을 {@code <가림>} 으로 바꾼다.
+     * {@code pocketop log read} 의 답 줄마다 부른다.
+     *
+     * @param line 앱 로그 한 줄 (null 아님)
+     * @return 가린 줄. 가릴 것이 없으면 같은 글
+     */
     public static String redact(String line) {
         String s = TOKEN.matcher(Masked.hide(line)).replaceAll(HIDDEN);
         return SECRET_PARAM.matcher(s).replaceAll("$1" + HIDDEN);

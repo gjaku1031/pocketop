@@ -20,7 +20,12 @@ public final class Masked {
 
     private Masked() { }
 
-    /** @param v 개인 값. 줄바꿈과 값 안의 표시는 뺀다: 값이 표시 밖으로 새지 않게 */
+    /**
+     * 개인 값을 로그에 적을 꼴로 두른다: {@code ⟦값⟧}.
+     *
+     * @param v 개인 값 (null 이면 "null"). 줄바꿈과 값 안의 표시는 뺀다: 값이 표시 밖으로 새지 않게
+     * @return 두른 글. 로그 줄에 그대로 이어 붙인다
+     */
     public static String of(Object v) {
         return OPEN + String.valueOf(v).replace(OPEN, ' ').replace(CLOSE, ' ').replace('\n', ' ').replace('\r', ' ') + CLOSE;
     }
@@ -33,6 +38,11 @@ public final class Masked {
         return out;
     }
 
-    /** 두른 값을 지운 줄 */
+    /**
+     * 두른 값을 표시째 {@code <가림>} 으로 바꾼다. 잘려서 닫히지 않은 값은 줄 끝까지 지운다.
+     *
+     * @param line 로그 한 줄
+     * @return 지운 줄
+     */
     public static String hide(String line) { return MARKED.matcher(line).replaceAll(HIDDEN); }
 }
