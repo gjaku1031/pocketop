@@ -193,6 +193,19 @@ class ScreenCommandsTest {
         assertTrue(adb.contains("debug <area> [words]"), adb);
     }
 
+    @Test void 진짜_길에는_meta_를_묻기_전에_거절한다() {
+        // 안드로이드의 시스템 단축키(Meta+H 홈 등)가 될 수 있다 (리뷰 cmd-input 권고 3). 기본 길(데스크톱의 ⌘ 조합)은 된다
+        phone.allow = true;
+        for (String[] argv : new String[][]{{"input", "combo", "meta+h", "--real"}, {"input", "key", "rmeta", "--real"}}) {
+            Reply r = run(Entrance.GUEST, argv).reply();
+            assertTrue(r.error, String.join(" ", argv) + " → " + r.text);
+        }
+        assertTrue(phone.asked.isEmpty(), phone.asked.toString());
+        assertTrue(did.isEmpty(), did.toString());
+        assertEquals(Exit.OK, run(Entrance.GUEST, "input", "combo", "meta+e").reply().exit);
+        assertEquals(List.of("keys [117, 33]"), did);
+    }
+
     @Test void 입력_넣기는_서버에서_안_된다() {
         for (String[] argv : new String[][]{{"input", "key", "a"}, {"input", "combo", "ctrl+c"}, {"input", "click", "1", "1"}})
             assertEquals(Exit.NOT_FROM_SERVER, run(Entrance.REMOTE, argv).reply().exit, String.join(" ", argv));

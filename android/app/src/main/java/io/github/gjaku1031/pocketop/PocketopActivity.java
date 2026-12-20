@@ -161,7 +161,7 @@ public class PocketopActivity extends Activity implements Session.Ui, MouseContr
      * (글자판과 마우스가 한 장치면 마우스만 놓아도 이동이 온다)
      */
     private final io.github.gjaku1031.pocketop.shellinput.ShellInput.Receiver shellReceiver = new io.github.gjaku1031.pocketop.shellinput.ShellInput.Receiver() {
-        @Override public boolean key(KeyStroke s) { return keyIn(s) == null; }
+        @Override public boolean key(KeyStroke s) { return keyIn(s, false) == null; }
         @Override public boolean move(long eventNs, long oldestNs, int samples, float dx, float dy, int buttons) {
             if (!capture.mouse()) return false;
             mouse.shellMoved(eventNs, oldestNs, samples, dx, dy, buttons);
@@ -969,7 +969,7 @@ public class PocketopActivity extends Activity implements Session.Ui, MouseContr
     /** 안드로이드가 준 키: 값으로 옮겨 {@link #keyIn} 에 넣고, KeyEvent 가 있어야 보낼 수 있는 두 갈래만 여기서 보낸다 */
     @Override
     public boolean dispatchKeyEvent(KeyEvent e) {
-        KeyRoute.Kind left = keyIn(KeyStroke.of(e));
+        KeyRoute.Kind left = keyIn(KeyStroke.of(e), false);
         if (left == null) return true;
         return left == KeyRoute.Kind.SYSTEM ? super.dispatchKeyEvent(e) : phoneTerminal.key(e);
     }
@@ -977,9 +977,12 @@ public class PocketopActivity extends Activity implements Session.Ui, MouseContr
     /**
      * 키 하나 (값으로). 어디로 보낼지는 입력 잡기 module 이 {@link KeyRoute} 로 정하고(순서 = 규칙, 잡기 토글·문라이트 Q·K 도 거기서),
      * 여기는 보내기만 한다 (이슈 #78·#352). KeyEvent 를 모른다: 어느 길로 읽은 키든 같은 값이면 같은 결과다.
-     * @return 다 보냈으면 null. KeyEvent 가 있어야 보낼 수 있는 갈래({@code SYSTEM}·{@code PHONE_TERMINAL})면 그 갈래: 부른 쪽이 보낸다
+     * @param s        키 하나
+     * @param injected 명령({@code input key}·{@code input combo})이 넣은 키: 막힌 갈래면 {@link KeyRoute.Kind#REFUSED} 로 버린다
+     * @return 다 보냈으면 null. KeyEvent 가 있어야 보낼 수 있는 갈래({@code SYSTEM}·{@code PHONE_TERMINAL})면 그 갈래: 부른 쪽이 보낸다.
+     *         넣은 키를 버렸으면 {@code REFUSED} (까닭은 {@link #injectDropped})
      */
-    KeyRoute.Kind keyIn(KeyStroke s) {
+    KeyRoute.Kind keyIn(KeyStroke s, boolean injected) {
         int k = s.code();
         boolean down = s.down();
         // 맨 앞: Cmd 조합이 이 Activity 까지 왔는지 (폰 관문 #26 이 읽음. 아래 라우팅 결과 줄과 짝)
@@ -994,6 +997,7 @@ public class PocketopActivity extends Activity implements Session.Ui, MouseContr
         in.modifierKey = s.modifier();
         in.mouseSource = s.mouseSource();
         in.hangulToggle = hk.isToggle();
+        in.injected = injected;
         KeyRoute.Route r = capture.route(in);
         // Cmd 조합·F2 는 어디로 갔는지 info 로 남긴다: 폰 관문(tools/phone-gate, #26)이 ⌘ 조합이 데스크탑(GUI)·PC(STREAM)까지
         // 갔는지 (아니면 CONSUME·SYSTEM 으로 샜는지) 이 줄로 본다. Ctrl 조합은 잦아 debug 그대로
@@ -1004,20 +1008,21 @@ public class PocketopActivity extends Activity implements Session.Ui, MouseContr
             case PHONE_TERMINAL:
                 return r.kind;
             case PHONE_BACK: if (pocketop != null) pocketop.onBackKey(); return null;
+            // 명령이 넣은 키가 막힌 갈래로 가려 했다 (KeyRoute 가 정한다, KeyRouteTest)
+            case REFUSED:
+                if (down) injectDropped = r.refused == KeyRoute.Kind.MONITOR_MODAL ? R.string.cmd_input_modal_open
+                        : r.refused == KeyRoute.Kind.SYSTEM || r.refused == KeyRoute.Kind.PHONE_BACK ? R.string.cmd_input_system_key : R.string.cmd_input_no_stream;
+                return KeyRoute.Kind.REFUSED;
             // 앱 몫의 갈래는 그 앱의 adapter 가 보낸다 (#163: 데스크탑 = 컴포지터, 문라이트 = 스트림 PC)
             case GUI:
             case STREAM:
             case STREAM_HANGUL:
-                // 명령이 넣는 키는 게임 스트리밍 PC 로 보내지 않는다: 다른 컴퓨터에 사람 대신 치지 않게 (command.InputCommands)
-                if (injecting && r.kind != KeyRoute.Kind.GUI) { injectDropped = Texts.get(R.string.cmd_input_no_stream); return null; }
                 session.apps().key(r.kind, new MonitorApps.Key(k, s.scan(), s.device(), down, s.up(), s.repeat(), streamModifiers(s),
                         s.eventTime(), System.nanoTime(), hk));
                 return null;
             case TEXT_SIZE: phoneTerminal.resizeText(r.textDelta); return null;   // 폰 터미널이 열려 있을 때만 온다 (#101)
             // 모니터 모달 (#19): 답인지는 모달이 정하고, 아닌 키도 여기서 먹는다 (게스트와 스트림 PC 로 가지 않는다)
             case MONITOR_MODAL:
-                // 명령이 넣는 키는 Pocketop 이 묻는 창에 답하지 않는다
-                if (injecting) { injectDropped = Texts.get(R.string.cmd_input_modal_open); return null; }
                 if (down && presentation != null)
                     presentation.modal.key(k, !(in.ctrl || in.alt || in.shift || in.meta), s.repeat() == 0, s.eventTime());
                 return null;
@@ -1026,10 +1031,8 @@ public class PocketopActivity extends Activity implements Session.Ui, MouseContr
         }
     }
 
-    /** 명령이 넣는 키를 {@link #keyIn} 에 넣는 중 (메인 스레드만) */
-    private boolean injecting;
-    /** 넣는 중에 넣지 않은 까닭 (마지막 것, 앱의 언어). 메인 스레드만 */
-    private String injectDropped;
+    /** 넣는 중에 넣지 않은 까닭 (마지막 것, 글의 번호, 없으면 0). 메인 스레드만 */
+    @androidx.annotation.StringRes private int injectDropped;
 
     /**
      * 명령 {@code input key}·{@code input combo} 의 기본 길 (ADR-0070 결정 4): 바깥 키보드의 키와 같은 값({@link KeyStroke})을 {@link #keyIn} 에 넣어
@@ -1037,13 +1040,15 @@ public class PocketopActivity extends Activity implements Session.Ui, MouseContr
      * 메인 스레드에서 부른다.
      * @param codes 안드로이드 키코드들 (누르는 차례)
      * @param scans 그 키의 스캔코드들 (리눅스 evdev 번호, 없으면 0)
-     * @return 넣지 않은 키가 있으면 그 까닭 (앱의 언어), 다 넣었으면 null
+     * @return 넣지 않은 키가 있으면 그 까닭 (글의 번호: 부른 쪽이 제 언어로 꺼낸다, 결정 128), 다 넣었으면 0
      */
-    public String injectKeys(int[] codes, int[] scans) {
-        injectDropped = null;
+    @androidx.annotation.StringRes
+    public int injectKeys(int[] codes, int[] scans) {
+        injectDropped = 0;
         boolean[] mods = new boolean[4];
         for (int i = 0; i < codes.length; i++) stroke(codes[i], scans[i], true, mods);
-        String why = injectDropped;
+        int why = injectDropped;
+        // 뗌은 조금 뒤에: 같은 차례에 누르고 떼면 받는 쪽(컴포지터·한글 조합)이 한 사건으로 보고 키를 놓칠 수 있다
         main.postDelayed(() -> { for (int i = codes.length - 1; i >= 0; i--) stroke(codes[i], scans[i], false, mods); }, 60);
         return why;
     }
@@ -1058,14 +1063,10 @@ public class PocketopActivity extends Activity implements Session.Ui, MouseContr
         long now = android.os.SystemClock.uptimeMillis();
         KeyStroke s = new KeyStroke(code, scan, KeyStroke.VIRTUAL_KEYBOARD, down ? KeyEvent.ACTION_DOWN : KeyEvent.ACTION_UP, 0,
                 mods[0], mods[1], mods[2], mods[3], KeyEvent.isModifierKey(code), false, now);
-        injecting = true;
-        KeyRoute.Kind left;
-        try { left = keyIn(s); } finally { injecting = false; }
+        KeyRoute.Kind left = keyIn(s, true);
         if (left == KeyRoute.Kind.PHONE_TERMINAL) {
             int meta = (mods[0] ? KeyEvent.META_SHIFT_ON : 0) | (mods[1] ? KeyEvent.META_CTRL_ON : 0) | (mods[2] ? KeyEvent.META_ALT_ON : 0) | (mods[3] ? KeyEvent.META_META_ON : 0);
             phoneTerminal.key(new KeyEvent(now, now, s.action(), code, 0, meta, KeyStroke.VIRTUAL_KEYBOARD, scan, 0, android.view.InputDevice.SOURCE_KEYBOARD));
-        } else if (left == KeyRoute.Kind.SYSTEM && down) {
-            injectDropped = Texts.get(R.string.cmd_input_system_key);
         }
     }
 
@@ -1075,19 +1076,21 @@ public class PocketopActivity extends Activity implements Session.Ui, MouseContr
      * @param x    모니터 가로 픽셀
      * @param y    모니터 세로 픽셀
      * @param mask {@code MotionEvent.BUTTON_*}, 옮기기만 하면 0
-     * @return 할 수 없는 이유 (앱의 언어), 됐으면 null
+     * @return 할 수 없는 이유 (글의 번호: 부른 쪽이 제 언어로 꺼낸다, 결정 128), 됐으면 0
      */
-    public String injectClick(int x, int y, int mask) {
-        if (capture.monitorModal()) return Texts.get(R.string.cmd_input_modal_open);
-        if (session.apps().stream() != null) return Texts.get(R.string.cmd_input_no_stream);
-        if (session.apps().gui() == null) return Texts.get(R.string.cmd_input_no_desktop);
+    @androidx.annotation.StringRes
+    public int injectClick(int x, int y, int mask) {
+        if (capture.monitorModal()) return R.string.cmd_input_modal_open;
+        if (session.apps().stream() != null) return R.string.cmd_input_no_stream;
+        if (session.apps().gui() == null) return R.string.cmd_input_no_desktop;
         mouse.inject(x, y);
         cursor.update();
-        if (mask == 0) return null;   // 옮기기만 (input move)
+        if (mask == 0) return 0;   // 옮기기만 (input move)
         mouse.press(mask, true);
         cursor.update();
+        // 뗌은 조금 뒤에: 옮기기·누르기·뗌이 같은 장에 묶이면 게스트가 누르기를 놓칠 수 있다
         main.postDelayed(() -> { mouse.press(mask, false); cursor.update(); }, 80);
-        return null;
+        return 0;
     }
 
     // ================= TerminalBackend.Listener =================

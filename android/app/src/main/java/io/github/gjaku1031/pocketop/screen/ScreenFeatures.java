@@ -140,6 +140,17 @@ public final class ScreenFeatures implements CommandScreen, MonitorCommands.Port
         });
     }
 
+    /** 화면에 매인 일 하나: 답은 글의 번호(0 이면 됨)라 글은 부른 스레드에서 꺼낸다 (결정 128: 명령줄에서 부르면 영어) */
+    private interface OnScreenText { @androidx.annotation.StringRes int run(PocketopActivity a); }
+
+    private String withScreenText(OnScreenText r) {
+        int id = onMain(() -> {
+            PocketopActivity a = activity;
+            return a == null ? R.string.cmd_no_screen : r.run(a);
+        });
+        return id == 0 ? null : Texts.get(id);
+    }
+
     private PhoneScreen phone(PocketopActivity a) { return a.pocketop; }
 
     // ================= 모니터 =================
@@ -474,13 +485,14 @@ public final class ScreenFeatures implements CommandScreen, MonitorCommands.Port
         if (!real) {
             int[] scans = new int[codes.length];
             for (int i = 0; i < codes.length; i++) scans[i] = scanOf(codes[i]);
-            return withScreen(a -> a.injectKeys(codes, scans));
+            return withScreenText(a -> a.injectKeys(codes, scans));
         }
-        // 진짜 길: 안드로이드에 든 키는 앞에 있는 앱이 받는다. Pocketop 이 앞에 있을 때만 (허용과 넣기 사이의 틈은 남는다: 허용 창 글이 말한다)
-        String notFront = withScreen(a -> a.hasWindowFocus() ? null : Texts.get(R.string.cmd_input_not_front));
-        if (notFront != null) return notFront;
+        // 진짜 길: 안드로이드에 든 키는 앞에 있는 앱이 받는다. Pocketop 이 앞에 있고 기다리는 폰 허용 요청이 없을 때만.
+        // 셸에 붙는 데 몇 초 걸리니 붙은 뒤 보내기 바로 전에 한 번 더 본다 (남는 틈은 셸이 키를 넣는 동안뿐: docs/DEBUGGING.md)
+        String blocked = realBlocked();
+        if (blocked != null) return blocked;
         if (codes.length > 1 && !io.github.gjaku1031.pocketop.capability.Api.android13()) return Texts.get(R.string.cmd_input_real_combo_old);
-        PhoneCommand.Result r = PhoneCommand.run(app, InputCommands.shellLine(codes), INPUT_SHELL_MS);
+        PhoneCommand.Result r = PhoneCommand.run(app, InputCommands.shellLine(codes), INPUT_SHELL_MS, this::realBlocked);
         if (!r.ran()) return Texts.get(R.string.cmd_input_real_failed, r.why());
         return r.out().isBlank() ? null : Texts.get(R.string.cmd_input_real_failed, r.out().trim());
     }
@@ -488,7 +500,13 @@ public final class ScreenFeatures implements CommandScreen, MonitorCommands.Port
     @Override public String click(int x, int y, String button) {
         int mask = button.isEmpty() ? 0 : button.equals("right") ? android.view.MotionEvent.BUTTON_SECONDARY
                 : button.equals("middle") ? android.view.MotionEvent.BUTTON_TERTIARY : android.view.MotionEvent.BUTTON_PRIMARY;
-        return withScreen(a -> a.injectClick(x, y, mask));
+        return withScreenText(a -> a.injectClick(x, y, mask));
+    }
+
+    /** {@code input --real} 을 지금 넣으면 안 되는 까닭 (부른 스레드의 언어), 넣어도 되면 null: Pocketop 이 앞이 아니거나 폰 허용 요청이 기다린다 */
+    private String realBlocked() {
+        if (!board().waiting().isEmpty()) return Texts.get(R.string.cmd_input_real_waiting);
+        return withScreenText(a -> a.hasWindowFocus() ? 0 : R.string.cmd_input_not_front);
     }
 
     @NotShown("디버그 인텐트의 답")

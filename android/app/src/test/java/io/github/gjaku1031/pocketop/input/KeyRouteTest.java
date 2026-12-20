@@ -359,4 +359,57 @@ class KeyRouteTest {
         assertEquals("CONSUME", route(in));
         assertEquals("CONSUME", route(up(in)));
     }
+
+    /** 명령이 넣은 키 ({@code input key}·{@code input combo}) */
+    private static KeyRoute.Input injected(KeyRoute.Input in) { in.injected = true; return in; }
+
+    @Test void 명령이_넣은_키는_데스크탑과_폰_터미널에만_간다() {
+        // ADR-0070 결정 4: 바깥 키보드와 같은 갈래를 타되, 사람만 가야 할 곳(안드로이드·모니터 모달·게임 스트리밍 PC)이면 버린다
+        assertEquals("GUI", route(injected(key(KeyEvent.KEYCODE_A))));
+        assertEquals("GUI", route(injected(meta(key(KeyEvent.KEYCODE_E)))), "데스크탑의 ⌘ 조합은 게스트 것");
+        KeyRoute.Input term = injected(key(KeyEvent.KEYCODE_A));
+        term.phoneTerminal = true;
+        assertEquals("PHONE_TERMINAL", route(term));
+        KeyRoute.Input size = injected(ctrl(key(KeyEvent.KEYCODE_EQUALS)));
+        size.phoneTerminal = true;
+        assertEquals("TEXT_SIZE 2", route(size));
+    }
+
+    @Test void 명령이_넣은_키는_스트리밍_PC_모니터_모달_안드로이드로_가지_않는다() {
+        KeyRoute.Input stream = injected(key(KeyEvent.KEYCODE_A));
+        stream.guiApp = false;
+        stream.moonlightApp = true;
+        assertEquals("REFUSED STREAM", route(stream), "다른 컴퓨터에 사람 대신 치지 않는다");
+        KeyRoute.Input hangul = injected(ctrl(key(KeyEvent.KEYCODE_SPACE)));
+        hangul.guiApp = false;
+        hangul.moonlightApp = true;
+        hangul.hangulToggle = true;
+        assertEquals("REFUSED STREAM_HANGUL", route(hangul));
+        KeyRoute.Input grab = injected(shift(ctrl(key(KeyEvent.KEYCODE_K))));
+        grab.alt = true;
+        grab.guiApp = false;
+        grab.moonlightApp = true;
+        assertEquals("REFUSED STREAM_GRAB", route(grab));
+        KeyRoute.Input modal = injected(key(KeyEvent.KEYCODE_ENTER));
+        modal.monitorModal = true;
+        assertEquals("REFUSED MONITOR_MODAL", route(modal), "Pocketop 이 묻는 창에 사람 대신 답하지 않는다");
+        KeyRoute.Input released = injected(key(KeyEvent.KEYCODE_A));
+        released.keyboardCapture = false;
+        assertEquals("REFUSED SYSTEM", route(released), "키보드를 놓았으면 키는 안드로이드 것");
+        assertEquals("REFUSED SYSTEM", route(injected(key(KeyEvent.KEYCODE_VOLUME_UP))));
+        KeyRoute.Input back = injected(key(KeyEvent.KEYCODE_BACK));
+        back.virtualKeyboard = true;
+        assertEquals("CONSUME", route(back), "화면 뒤로의 누름은 먹기만 한다 (뒤로 키는 이름표에도 없다)");
+        assertEquals("REFUSED PHONE_BACK", route(up(back)));
+    }
+
+    @Test void 바깥_키보드의_키는_넣은_키_칸의_영향을_받지_않는다() {
+        KeyRoute.Input stream = key(KeyEvent.KEYCODE_A);
+        stream.guiApp = false;
+        stream.moonlightApp = true;
+        assertEquals("STREAM", route(stream));
+        KeyRoute.Input modal = key(KeyEvent.KEYCODE_ENTER);
+        modal.monitorModal = true;
+        assertEquals("MONITOR_MODAL", route(modal));
+    }
 }

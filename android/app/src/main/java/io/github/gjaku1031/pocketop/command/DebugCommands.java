@@ -170,7 +170,10 @@ public final class DebugCommands {
      */
     public void pocketop(Later h) { pocketop = h; }
 
-    /** 붙인 낱말을 뗀다: 낱말은 남고 주인 없음으로 답한다 */
+    /**
+     * 붙인 낱말을 뗀다: 낱말은 남고 주인 없음으로 답한다.
+     * @param word 낱말
+     */
     public void detach(String word) { words.remove(word); laters.remove(word); }
 
     private static boolean isLater(String word) { return java.util.Arrays.asList(LATER_AREAS).contains(word); }

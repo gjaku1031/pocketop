@@ -218,11 +218,29 @@ public class GuiClient implements GuiCommands {
         link.clearSurface();
     }
 
-    /** 키·마우스는 연결이 없으면 버린다. 보냈으면 true */
+    /**
+     * 데스크탑 커서를 옮긴다. 키·마우스는 연결이 없으면 버린다.
+     * @param x 모니터 가로 픽셀
+     * @param y 모니터 세로 픽셀
+     * @return 보냈으면 true
+     */
     public boolean move(int x, int y) { return link.input(GuiService.T_MOVE, x, y); }
+
+    /**
+     * 마우스 버튼을 누르거나 뗀다. 연결이 없으면 버린다.
+     * @param btn  버튼 ({@code BTN_LEFT}·{@code BTN_RIGHT} 같은 evdev 번호)
+     * @param down 누르면 true, 떼면 false
+     * @return 보냈으면 true
+     */
     public boolean button(int btn, boolean down) { return link.input(GuiService.T_BUTTON, btn, down ? 1 : 0); }
     /** value120 단위, 양수 = 아래/오른쪽 */
     public boolean axis(int v120, int h120) { return link.input(GuiService.T_AXIS, v120, h120); }
+    /**
+     * 키를 누르거나 뗀다. 연결이 없으면 버린다.
+     * @param evdev 리눅스 evdev 키 번호
+     * @param down  누르면 true, 떼면 false
+     * @return 보냈으면 true
+     */
     public boolean key(int evdev, boolean down) { return link.input(GuiService.T_KEY, evdev, down ? 1 : 0); }
 
     /** 데스크탑 클립보드에 넣는다 (#87). 연결될 때마다 다시 넣는다. 이것 때문에 컴포지터 프로세스를 띄우지는 않는다. 지금 보냈으면 true (#371) */

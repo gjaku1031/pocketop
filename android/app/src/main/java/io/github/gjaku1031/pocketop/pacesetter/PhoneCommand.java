@@ -41,7 +41,20 @@ public final class PhoneCommand {
      * @param timeoutMs 기다리는 상한 (ms)
      * @return 출력이나 돌리지 못한 까닭
      */
-    public static Result run(Context c, String command, long timeoutMs) { return run(c, command, timeoutMs, false); }
+    public static Result run(Context c, String command, long timeoutMs) { return run(c, command, timeoutMs, false, null); }
+
+    /**
+     * {@link #run(Context, String, long)} 인데, 붙은 뒤 명령을 보내기 바로 전에 한 번 더 묻는다 (붙기는 몇 초 걸린다: 그사이 바뀐 것을 본다).
+     *
+     * @param c         아무 Context
+     * @param command   폰 셸 명령 한 줄
+     * @param timeoutMs 기다리는 상한 (ms)
+     * @param lastCheck 보내기 바로 전의 확인: 보내지 않을 까닭(사용자 글)이나 null
+     * @return 출력이나 돌리지 못한 까닭 (lastCheck 가 막았으면 그 글)
+     */
+    public static Result run(Context c, String command, long timeoutMs, java.util.function.Supplier<String> lastCheck) {
+        return run(c, command, timeoutMs, false, lastCheck);
+    }
 
     /**
      * 설정 '무선 디버깅 쓰기' 를 끄면서 셸에 남긴 것을 치운다. 이것만 꺼진 뒤에도 한 번 붙는다.
@@ -51,9 +64,9 @@ public final class PhoneCommand {
      * @param timeoutMs 기다리는 상한 (ms)
      * @return 출력이나 돌리지 못한 까닭
      */
-    public static Result cleanUp(Context c, String command, long timeoutMs) { return run(c, command, timeoutMs, true); }
+    public static Result cleanUp(Context c, String command, long timeoutMs) { return run(c, command, timeoutMs, true, null); }
 
-    private static Result run(Context c, String command, long timeoutMs, boolean cleanUp) {
+    private static Result run(Context c, String command, long timeoutMs, boolean cleanUp, java.util.function.Supplier<String> lastCheck) {
         Context app = c.getApplicationContext();
         PhoneLinkFeed phone = PhoneLinkFeed.of(app);
         PairingRecord record = new PairingRecord(new PairingPrefs(app.getSharedPreferences(MonitorPacesetter.PREFS, Context.MODE_PRIVATE)));
@@ -67,6 +80,8 @@ public final class PhoneCommand {
                 return new Result("", Texts.get(reached.rejected() ? R.string.shell_unpaired
                         : reached.sawPort() ? R.string.shell_port_dropped : R.string.shell_no_port));
             }
+            String stop = lastCheck == null ? null : lastCheck.get();
+            if (stop != null) return new Result("", stop);
             PhoneLink.Run r = use.shell(command, timeoutMs);
             if (r.timedOut()) return new Result(r.out(), Texts.get(R.string.shell_timeout, timeoutMs / 1000));
             return new Result(r.out(), null);

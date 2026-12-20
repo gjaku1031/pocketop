@@ -1674,4 +1674,6 @@
     <string name="cmd_debug_words">낱말 뒤의 글</string>
     <string name="gate_adb_only">%1$s 명령은 개발 컴퓨터의 adb에서만 된다 (docs/DEBUGGING.md)</string>
     <string name="cmd_debug_bad_area">모르는 진단 낱말: %1$s (%2$s)</string>
+    <string name="cmd_input_real_meta">진짜 길에는 meta를 넣지 않음: 안드로이드의 시스템 단축키가 될 수 있다</string>
+    <string name="cmd_input_real_waiting">폰 허용 요청이 기다리는 중이라 진짜 길로 넣지 않음: 답한 뒤 다시</string>
 </resources>

@@ -1674,4 +1674,6 @@
     <string name="cmd_debug_words">What follows the word</string>
     <string name="gate_adb_only">“%1$s” only works from adb on a development computer (docs/DEBUGGING.md)</string>
     <string name="cmd_debug_bad_area">Unknown diagnostic word: %1$s (%2$s)</string>
+    <string name="cmd_input_real_meta">The real path does not take meta: it can trigger Android system shortcuts</string>
+    <string name="cmd_input_real_waiting">A phone approval request is waiting: not typing on the real path until it is answered</string>
 </resources>

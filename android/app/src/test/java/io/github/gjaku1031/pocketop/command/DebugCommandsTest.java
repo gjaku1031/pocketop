@@ -485,7 +485,7 @@ class DebugCommandsTest {
         assertEquals("pocketop settings → 폰 터미널 글자 크기 (phoneTextSize): 30 → 28", replies.get(0));
     }
 
-    @Test void pocketop_명령도_debuggable_빌드에서만() {
+    @Test void pocketop_명령도_개발자_옵션이_꺼져_있으면_돌지_않는다() {
         open = false;
         assertEquals("pocketop settings → " + DebugCommands.CLOSED, debug.run("settings reset"));
         assertFalse(did.contains("pocketop settings reset"));
