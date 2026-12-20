@@ -1,26 +1,17 @@
-# 패키지 지도와 옮길 계획
+# 패키지 지도
 
-0.6.0 구조 작업([ADR-0072](adr/0072-screen-command-feature-and-comments.md))에서 앱 Java 파일을 어느 패키지로 옮길지 적은 표다. 층과 방향은 [층과 패키지](layers.md), 검사는 `tools/ci/layer-check.py`.
-이 표는 `060` 의 한 때(걷어내기 뒤, 옮기기 전)를 찍은 것이다. 묶음 하나를 옮길 때마다 그 묶음의 줄을 지우고 `layers.md` 의 클래스 표도 같이 줄인다.
+0.6.0 구조 작업([ADR-0072](adr/0072-screen-command-feature-and-comments.md))에서 앱 Java 파일을 어느 패키지에 두었는지 적은 표다. 층과 방향은 [층과 패키지](layers.md), 검사는 `tools/ci/layer-check.py`.
+묶음 열둘을 다 옮긴 뒤의 자리다 (#276~#279). 새 파일은 맡은 일의 패키지에 두고, 층이 다른 것을 맨 위에 두지 않는다.
 
 - 이름은 `io.github.gjaku1031.pocketop` 아래의 것이다. `(맨 위)` 는 그 패키지 자신이다.
 - **옮기지 않는 것**: 매니페스트의 진입점(`AndroidManifest.xml` 이 이름으로 찾는다), JNI 함수 이름에 묶인 클래스(네이티브 함수 이름이 `Java_<패키지>_<클래스>_<메서드>` 꼴이다), 상류에서 온 파일(`com.limelight`, `com.droiddeck`, [third-party](third-party.md) 의 옮겨 온 파일). 표의 '표시' 칸에 적었다.
 - 옮기는 일은 이름만 바꾼다: package·import·접근 제한자 말고 바뀌는 줄이 없어야 한다. 동작 고침과 섞지 않는다 (ADR-0072 결정 7).
 
-## 묶음 (한 PR 로 옮길 단위, 이 차례로)
+## 옮긴 묶음
 
-'부르는 파일' 은 묶음 밖에서 이 묶음의 클래스를 부르는 파일 수(import 를 고칠 곳), '짧은 이름' 은 묶음이 같은 패키지에서 import 없이 부르던 클래스 수(import 를 더할 곳), '공개로' 는 지금 package-private 인데 밖에서 부르게 되어 `public` 을 붙일 클래스다. 메서드·필드의 접근 제한자는 컴파일러가 알려 주는 대로 넓힌다.
-'이름이 적힌 곳' 은 저장소의 Java 밖 파일(문서, `tools/ci/*-allow.txt`, `lint-baseline.xml`, 시험 자원)에서 그 파일의 경로나 전체 이름이 나오는 곳이다: 같이 고친다.
+1 기반 `log` (#276) · 2 기능 `backup` (#276) · 3 작은 자리 옮김 (#276) · 4 기능 `monitorapp` (#277) · 5 기능 `input` 으로 합치기 (#277) · 6 기능 `session` (#277) · 7 화면 `screen.monitor` (#278) · 8 화면 `screen.settings` (#278) · 9 화면 `screen.moonlight`·`screen.terminal` (#278) · 10 화면 `screen.notice`·`screen.guide` (#278) · 11 화면 `screen.phone` (#279) · 12 명령 `command` (다른 워커 뒤) (#279). 그 파일은 아래 표에서 새 자리에 있다.
 
-| 차례 | 묶음 | 파일 | 줄 | 부르는 파일 | 짧은 이름 | 공개로 | 시험 | 이름이 적힌 곳 | 위험 |
-|---|---|---|---|---|---|---|---|---|---|
-
-옮긴 묶음: 1 기반 `log` (#276) · 2 기능 `backup` (#276) · 3 작은 자리 옮김 (#276) · 4 기능 `monitorapp` (#277) · 5 기능 `input` 으로 합치기 (#277) · 6 기능 `session` (#277) · 7 화면 `screen.monitor` (#PR) · 8 화면 `screen.settings` (#PR) · 9 화면 `screen.moonlight`·`screen.terminal` (#PR) · 10 화면 `screen.notice`·`screen.guide` (#PR) · 11 화면 `screen.phone` (#PR) · 12 명령 `command` (다른 워커 뒤) (#PR). 그 파일은 아래 표에서 새 자리에 있다.
-
-묶음마다 더 볼 것:
-
-
-### 다 옮긴 뒤의 어림
+## 남은 어긋남
 
 클래스 표 없이 패키지 표만으로 셈한 값이다 (진입점은 조립으로). 남는 것은 옮기기로 풀리지 않는 부름이라 경계 고침(포트·생성자로 넘기기·명령으로)의 몫이다.
 
@@ -29,7 +20,7 @@
 
 ## 파일마다
 
-'갈 곳' 이 비었으면 옮기지 않는다. '묶음' 은 위 표의 차례다.
+'갈 곳' 이 비었으면 옮기지 않은 것이다. '묶음' 은 위 '옮긴 묶음' 의 차례다.
 
 ### `(맨 위)`
 
