@@ -8,6 +8,8 @@ import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.channels.FileChannel;
+import java.nio.channels.FileLock;
+import java.nio.channels.OverlappingFileLockException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
@@ -41,6 +43,9 @@ final class GlibcPatch {
     static final String PAIR = ".pocketop-pair";
     /** 짝의 새 파일을 다 써 둔 뒤 이름을 바꾸는 동안만 있는 표시. 남아 있으면 바꿔 넣기가 끊긴 것이다 */
     static final String SWAP_MARK = "var/lib/pocketop/glibc-swap";
+    /** 앱과 게스트의 pocketop-glibc-patch 가 함께 잡는 잠금 (fcntl 의 쓰기 잠금. 프로세스가 끝나면 저절로 풀린다) */
+    static final String SWAP_LOCK = "var/lib/pocketop/glibc-swap.lock";
+    private static final int LOCK_TRIES = 10, LOCK_WAIT_MS = 100;
     private static final byte[] RELEASE = ") stable release version ".getBytes(StandardCharsets.US_ASCII);
     private static final int[] BLOCKED_NR = {99, 293, 435};   // set_robust_list, rseq, clone3
 
@@ -109,10 +114,42 @@ final class GlibcPatch {
 
     /**
      * 앱이 게스트를 띄우기 전에 하는 glibc 확인: 끊긴 짝 바꿔 넣기를 마무리하고, 판이 섞인 짝을 바로잡아 보고, 패치가 빠진 자리를 고친다.
+     * 게스트의 pocketop-glibc-patch 와 같은 잠금({@link #SWAP_LOCK}, fcntl)을 잡고 한다. 게스트가 바꿔 넣는 중이면 잠깐 기다리고,
+     * 그래도 쥐고 있으면 이번에는 건너뛴다 (게스트가 하는 중이고, 다음 앱 프로세스가 다시 본다). {@code :wayland} 프로세스도 이것을 부른다.
      * @param root rootfs 폴더
-     * @return {@link #ensure} 가 바꾼 지점 수
+     * @return {@link #ensure} 가 바꾼 지점 수 (건너뛰었으면 0)
      */
     static int check(File root) {
+        File lockFile = new File(root, SWAP_LOCK);
+        // 잠금 폴더가 없으면 게스트 패처가 돈 적이 없는 rootfs 다: 겹칠 것이 없다
+        if (!lockFile.getParentFile().isDirectory()) return checkLocked(root);
+        try (FileChannel ch = FileChannel.open(lockFile.toPath(), StandardOpenOption.CREATE, StandardOpenOption.WRITE)) {
+            FileLock lock = null;
+            for (int i = 0; i < LOCK_TRIES && lock == null; i++) {
+                lock = ch.tryLock();
+                if (lock == null) Thread.sleep(LOCK_WAIT_MS);
+            }
+            if (lock == null) {
+                Log.w(LinuxRuntime.TAG, "glibc: 게스트가 짝을 바꿔 넣는 중이라 이번에는 확인을 건너뛴다");
+                return 0;
+            }
+            try {
+                return checkLocked(root);
+            } finally {
+                lock.release();
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return 0;
+        } catch (IOException | OverlappingFileLockException e) {
+            // 잠금을 못 쓰는 파일 시스템: 잠금 없이 전처럼 한다 (겹치는 창은 µs 이고 아래 판 확인이 섞인 짝을 막는다)
+            Log.w(LinuxRuntime.TAG, "glibc 잠금을 잡지 못해 잠금 없이 확인한다", e);
+            return checkLocked(root);
+        }
+    }
+
+    /** {@link #check} 의 본체: 잠금을 잡은 뒤(또는 잠금이 필요 없을 때) */
+    private static int checkLocked(File root) {
         recover(root);
         repairMixed(root);
         return ensure(root);
@@ -120,31 +157,55 @@ final class GlibcPatch {
 
     /**
      * 짝 바꿔 넣기가 끊긴 자리를 정리한다. 표시가 있으면 새 파일을 둘 다 써 둔 뒤이므로 남은 임시 파일을 마저 진짜 경로로 옮기고,
-     * 표시가 없으면 임시 파일은 쓰다 만 것이라 지운다.
+     * 표시가 없으면 임시 파일은 쓰다 만 것이라 지운다. 옮긴 뒤의 짝의 판이 다르면(게스트와 겹쳐 하나만 남은 꼴) 옮기지 않고 버린다:
+     * 뒤의 {@link #repairMixed} 와 게스트 패처가 원본 짝으로 다시 맞춘다.
      * @param root rootfs 폴더
      * @return 끊긴 바꿔 넣기를 마저 했으면 true
      */
     static boolean recover(File root) {
         File mark = new File(root, SWAP_MARK);
         boolean marked = mark.exists(), moved = false, ok = true;
-        for (String rel : FILES) {
-            File pending = new File(root, rel + PAIR);
-            if (!pending.exists()) continue;
-            try {
-                if (marked) {
-                    Files.move(pending.toPath(), new File(root, rel).toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
-                    Log.w(LinuxRuntime.TAG, "glibc 짝 바꿔 넣기가 끊겨 있어 마저 했다: " + rel);
-                    moved = true;
-                } else {
-                    Files.deleteIfExists(pending.toPath());
+        List<String> pending = new ArrayList<>();
+        for (String rel : FILES) if (new File(root, rel + PAIR).exists()) pending.add(rel);
+        if (marked && !pending.isEmpty()) {
+            String after = null;
+            boolean same = true;
+            for (String rel : FILES) {
+                String v;
+                try {
+                    v = versionOf(new File(root, pending.contains(rel) ? rel + PAIR : rel));
+                } catch (IOException e) {
+                    v = null;
                 }
-            } catch (IOException e) {
-                Log.e(LinuxRuntime.TAG, "glibc 짝 바꿔 넣기 마무리 실패: " + rel, e);
-                ok = false;
+                if (v == null || (after != null && !after.equals(v))) same = false;
+                after = v;
+            }
+            if (same) {
+                for (String rel : new ArrayList<>(pending)) {
+                    try {
+                        Files.move(new File(root, rel + PAIR).toPath(), new File(root, rel).toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+                        Log.w(LinuxRuntime.TAG, "glibc 짝 바꿔 넣기가 끊겨 있어 마저 했다: " + rel);
+                        moved = true;
+                        pending.remove(rel);
+                    } catch (IOException e) {
+                        Log.e(LinuxRuntime.TAG, "glibc 짝 바꿔 넣기 마무리 실패: " + rel, e);
+                        ok = false;
+                    }
+                }
+            } else {
+                Log.e(LinuxRuntime.TAG, "glibc 끊긴 바꿔 넣기의 짝이 맞지 않아 버린다: " + pending);
             }
         }
-        // 하나라도 못 옮겼으면 표시를 남겨 다음에 다시 한다
-        if (marked && ok) {
+        // 하나라도 못 옮겼으면 표시와 임시 파일을 남겨 다음에 다시 한다
+        if (!ok) return moved;
+        for (String rel : pending) {
+            try {
+                Files.deleteIfExists(new File(root, rel + PAIR).toPath());
+            } catch (IOException e) {
+                Log.w(LinuxRuntime.TAG, "glibc 짝 임시 파일을 지우지 못함: " + rel, e);
+            }
+        }
+        if (marked) {
             syncDir(new File(root, FILES[0]).getParentFile());
             if (!mark.delete()) Log.w(LinuxRuntime.TAG, "glibc 짝 표시를 지우지 못함: " + mark);
             syncDir(mark.getParentFile());

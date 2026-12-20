@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -83,6 +84,61 @@ class GlibcPatchTest {
         assertArrayEquals(patched("2.8"), get(LIBC));
         assertFalse(has(LIBC + GlibcPatch.PAIR));
         assertFalse(has(GlibcPatch.SWAP_MARK));
+    }
+
+    @Test void 표시와_임시_파일_둘이면_둘_다_옮긴다() throws IOException {
+        put(LD, patched("2.3"));
+        put(LIBC, patched("2.3"));
+        put(LD + GlibcPatch.PAIR, patched("2.8"));
+        put(LIBC + GlibcPatch.PAIR, patched("2.8"));
+        put(GlibcPatch.SWAP_MARK, new byte[0]);
+        assertTrue(GlibcPatch.recover(root.toFile()));
+        assertArrayEquals(patched("2.8"), get(LD));
+        assertArrayEquals(patched("2.8"), get(LIBC));
+        assertFalse(has(GlibcPatch.SWAP_MARK));
+    }
+
+    @Test void 옮긴_뒤의_짝의_판이_다르면_옮기지_않고_버린다() throws IOException {
+        // 게스트와 겹쳐 libc 의 새 파일 하나만 남은 꼴: 옮기면 ld 2.3 + libc 2.8 이 된다
+        put(LD, patched("2.3"));
+        put(LIBC, patched("2.3"));
+        put(LIBC + GlibcPatch.PAIR, patched("2.8"));
+        put(GlibcPatch.SWAP_MARK, new byte[0]);
+        assertFalse(GlibcPatch.recover(root.toFile()));
+        assertArrayEquals(patched("2.3"), get(LIBC));
+        assertFalse(has(LIBC + GlibcPatch.PAIR));
+        assertFalse(has(GlibcPatch.SWAP_MARK));
+    }
+
+    @Test void 게스트가_잠금을_쥐고_있으면_건너뛴다() throws Exception {
+        // 게스트의 pocketop-glibc-patch 처럼 다른 프로세스가 fcntl 잠금을 쥔다 (같은 JVM 의 잠금은 프로세스 사이 잠금을 흉내 내지 못한다)
+        put(LD, patched("2.8"));
+        put(LIBC, patched("2.3"));
+        put(LD + ".distrib", elf("2.8", false));
+        put(LIBC + ".distrib", elf("2.8", false));
+        Files.createDirectories(root.resolve(GlibcPatch.SWAP_LOCK).getParent());
+        Path held = root.resolve("held");
+        Process p;
+        try {
+            p = new ProcessBuilder("python3", "-c",
+                    "import fcntl, sys, time; f = open(sys.argv[1], 'w'); fcntl.lockf(f, fcntl.LOCK_EX); open(sys.argv[2], 'w').close(); time.sleep(5)",
+                    root.resolve(GlibcPatch.SWAP_LOCK).toString(), held.toString()).start();
+        } catch (IOException e) {
+            Assumptions.assumeTrue(false, "python3 이 없다");
+            return;
+        }
+        try {
+            for (int i = 0; i < 100 && !Files.exists(held); i++) Thread.sleep(50);
+            Assumptions.assumeTrue(Files.exists(held), "잠금을 쥐는 프로세스가 뜨지 않았다");
+            assertEquals(0, GlibcPatch.check(root.toFile()));
+            assertArrayEquals(patched("2.3"), get(LIBC), "게스트가 바꾸는 중에는 건드리지 않는다");
+        } finally {
+            p.destroy();
+            p.waitFor();
+        }
+        // 잠금이 풀리면 바로잡는다
+        GlibcPatch.check(root.toFile());
+        assertArrayEquals(patched("2.8"), get(LIBC));
     }
 
     @Test void 표시가_없으면_임시_파일은_쓰다_만_것이라_지운다() throws IOException {
