@@ -13,6 +13,7 @@ import android.widget.TextView;
 
 import io.github.gjaku1031.pocketop.PocketopActivity;
 import io.github.gjaku1031.pocketop.R;
+import io.github.gjaku1031.pocketop.media.GuestVolume;
 import io.github.gjaku1031.pocketop.screen.settings.SettingsView;
 import io.github.gjaku1031.pocketop.text.Texts;
 import io.github.gjaku1031.pocketop.ui.TileGrid;
@@ -29,6 +30,12 @@ final class AudioPage {
     private final PocketopActivity act;
     /** 출력 장치를 골랐다: 같은 줄이어도 다음 묶음에서 다시 그린다 */
     private final Runnable renew;
+    /** 음량 막대와 값을 지금 폰 값으로 다시 그린다 ({@link #show} 가 만든다, 그 전엔 아무것도 안 함) */
+    private Runnable refresh = () -> { };
+    /** 음량 알림을 그만 듣는 길 (듣지 않으면 null) */
+    private Runnable unwatch;
+    /** 사용자가 막대를 끄는 중: 알림이 와도 막대를 옮기지 않는다 (손가락 밑에서 튕기지 않게) */
+    private boolean dragging;
 
     AudioPage(PocketopActivity act, Runnable renew) {
         this.act = act;
@@ -37,6 +44,23 @@ final class AudioPage {
         view.setOrientation(LinearLayout.HORIZONTAL);
         // 설정 화면과 같은 바깥 여백
         view.setPadding(dp(10), dp(3), dp(10), dp(8));
+    }
+
+    /**
+     * 페이지가 보이는 동안 폰 음량·음소거·출력 장치가 바뀌면 바로 다시 그린다 (폰 볼륨 단추, KDE 위젯, 명령으로 바꾼 것도).
+     * 듣는 것은 음량 맞춤과 같은 알림이다 ({@link GuestVolume#watch}). 메인 스레드
+     *
+     * @param on 페이지가 보인다
+     */
+    void watch(boolean on) {
+        if (on == (unwatch != null)) return;
+        if (on) {
+            unwatch = GuestVolume.watch(act, () -> refresh.run());
+            refresh.run();
+        } else {
+            unwatch.run();
+            unwatch = null;
+        }
     }
 
     private int dp(float v) { return Math.round(v * act.getResources().getDisplayMetrics().density); }
@@ -100,16 +124,19 @@ final class AudioPage {
         bar.setContentDescription(Texts.get(R.string.pocketop_volume));
         Runnable show = () -> {
             int v = am.getStreamVolume(AudioManager.STREAM_MUSIC);
-            pct.setText(Math.round(v * 100f / max) + "%");
-            if (bar.getProgress() != v) bar.setProgress(v);
+            boolean mute = am.isStreamMute(AudioManager.STREAM_MUSIC);
+            pct.setText(mute ? Texts.get(R.string.pocketop_volume_muted) : Math.round(v * 100f / max) + "%");
+            pct.setTextColor(mute ? TileGrid.SUB : TileGrid.ACCENT);
+            if (!dragging && bar.getProgress() != v) bar.setProgress(v);
         };
+        refresh = show;
         bar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             @Override public void onProgressChanged(SeekBar s, int v, boolean user) {
                 if (user) am.setStreamVolume(AudioManager.STREAM_MUSIC, v, 0);
                 show.run();
             }
-            @Override public void onStartTrackingTouch(SeekBar s) { }
-            @Override public void onStopTrackingTouch(SeekBar s) { act.recapture(); }
+            @Override public void onStartTrackingTouch(SeekBar s) { dragging = true; }
+            @Override public void onStopTrackingTouch(SeekBar s) { dragging = false; show.run(); act.recapture(); }
         });
         // －·＋ 단추와 마우스 휠은 같은 한 칸 올리고 내리기다
         IntConsumer step = dir -> {

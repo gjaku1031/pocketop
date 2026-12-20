@@ -567,6 +567,7 @@
     <string name="pocketop_audio_now">Now: %1$s</string>
     <string name="pocketop_audio_outputs">Output device</string>
     <string name="pocketop_volume">Volume</string>
+    <string name="pocketop_volume_muted">Muted</string>
     <string name="pocketop_rate_now">%1$s · now</string>
     <string name="pocketop_terminal_home">‹ Home</string>
     <string name="pocketop_input_hangul">KO</string>

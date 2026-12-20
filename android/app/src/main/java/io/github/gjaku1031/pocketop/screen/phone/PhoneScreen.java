@@ -380,6 +380,7 @@ public class PhoneScreen implements TileGrid.Listener {
         camera.setVisibility(p == Page.CAMERA ? View.VISIBLE : View.GONE);
         audioPage.view.setVisibility(p == Page.AUDIO ? View.VISIBLE : View.GONE);
         if (p == Page.AUDIO) drawn.renewAudio();   // 새로 열면 음량 글도 지금 값으로
+        audioPage.watch(p == Page.AUDIO);   // 열린 동안 폰·KDE 에서 바꾼 음량을 바로 그린다
         noticePage.view.setVisibility(p == Page.NOTICES ? View.VISIBLE : View.GONE);
         moonPage.view.setVisibility(p == Page.MOONLIGHT ? View.VISIBLE : View.GONE);
         if (p == Page.MOONLIGHT) moonPage.shown();

@@ -18,12 +18,13 @@ import io.github.gjaku1031.pocketop.ui.TileGrid;
  * 포커스를 가져가지 않아 잡은 마우스·키보드가 풀리지 않는다. 한 번에 하나만 뜬다.
  * 닫히는 때: 풍선 바깥을 누를 때 (ⓘ 를 다시 눌러도 그 누름은 바깥이다), 뒤로·Esc ({@code PhoneScreen#onBackKey} 가 {@link #close}),
  * 줄 목록을 굴리거나 다시 그릴 때.
- * 자리는 {@link BubblePlace}. 색은 폰 화면의 카드·테두리 색 그대로다.
+ * 자리는 {@link BubblePlace}. 면은 줄(카드)보다 한 단계 밝은 {@link TileGrid#POPUP}, 얇은 테두리 {@link TileGrid#POPUP_EDGE}, 그림자 8dp:
+ * 같은 색 줄 위에서 묻히던 것 (rc4). 글 대비는 4.5 이상.
  */
 final class InfoBubble {
     /** 풍선의 가장 넓은 너비 (dp): 폰 세로에서는 칸에 맞춰 더 좁아진다 */
     private static final int MAX_W = 320;
-    private static final int TAIL = 8, MARGIN = 8, PAD = 12, RADIUS = 12, LIFT = 6;
+    private static final int TAIL = 8, MARGIN = 8, PAD = 12, RADIUS = 12, LIFT = 8;
 
     /** 칸 전체를 덮는 투명한 층: 바깥 누름을 받는다 */
     final FrameLayout layer;
@@ -121,10 +122,10 @@ final class InfoBubble {
         tail.setAlpha(1f);
     }
 
-    /** 카드 색에 테두리 1dp: 같은 색 줄들 위에서도 풍선이 보이게 */
+    /** 말풍선 면에 테두리 1dp: 줄들 위에서 떠 보이게 */
     private GradientDrawable card(int radius) {
-        GradientDrawable d = TileGrid.card(TileGrid.TILE, dp(radius));
-        d.setStroke(Math.max(1, dp(1)), TileGrid.BORDER);
+        GradientDrawable d = TileGrid.card(TileGrid.POPUP, dp(radius));
+        d.setStroke(Math.max(1, dp(1)), TileGrid.POPUP_EDGE);
         return d;
     }
 

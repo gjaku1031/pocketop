@@ -1,6 +1,7 @@
 package io.github.gjaku1031.pocketop.screen.moonlight;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -16,6 +17,14 @@ import java.util.List;
 
 /** 폰 화면 문라이트 페이지의 상태 띠 단추·상태 이름 (#282), 손으로 누를 것만 (#303) */
 class MoonlightPageTest {
+    @Test
+    void 가로_폰은_두_쪽이고_세로나_모르는_너비는_한_쪽() {
+        // S24U 가로의 폰 화면 왼쪽 칸 ≈ 570dp (밀도 2.8), 세로 ≈ 384dp
+        assertTrue(MoonlightPage.twoPanes(Math.round(570 * 2.8f), 2.8f));
+        assertFalse(MoonlightPage.twoPanes(Math.round(384 * 2.8f), 2.8f));
+        assertFalse(MoonlightPage.twoPanes(0, 2.8f));
+    }
+
     @Test
     void 영상이_오는_중이면_끊기만() {
         // 커서 단추(#281)는 #400 에서 걷어냈다: 마우스는 상대 모드 하나, 커서는 영상 속 PC 커서 하나
