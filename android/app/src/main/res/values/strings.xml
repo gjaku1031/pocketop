@@ -870,6 +870,9 @@
     <string name="settings_wireless_use_off">Also turns off the phone’s wireless debugging. Desktop apps may be closed unless the program limit is lifted (on Android 14 and later, “Disable child process restrictions” in developer options is the recommended way). The monitor runs at its default rate. Phone terminal and game streaming still work</string>
     <string name="settings_pair">Pairing</string>
     <string name="settings_pair_done">Paired</string>
+    <string name="settings_wireless_off_ask">Turn off wireless debugging?</string>
+    <string name="settings_wireless_off_warn">Desktop apps may close unless the program limit is lifted.</string>
+    <string name="settings_wireless_off_yes">Turn off</string>
     <string name="settings_wireless_not_used">Not used</string>
     <string name="settings_wireless_enter_code">Enter the 6-digit code in the notification</string>
     <string name="settings_wireless_ready">Ready</string>
