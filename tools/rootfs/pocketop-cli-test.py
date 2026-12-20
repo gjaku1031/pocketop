@@ -136,7 +136,7 @@ class Cli(unittest.TestCase):
         self.assertEqual(5, r.returncode)
         self.assertEqual(5, json.loads(r.stdout)["exit"])
         r = self.run_cli("status", lang="ko_KR.UTF-8")
-        self.assertIn("Pocketop 에 연결하지 못함", r.stderr)
+        self.assertIn("Couldn’t reach Pocketop", r.stderr, "터미널 글은 언어와 상관없이 영어 (결정 128)")
 
     def test_토큰_파일이_없으면_5(self):
         self.app(lambda argv: [])

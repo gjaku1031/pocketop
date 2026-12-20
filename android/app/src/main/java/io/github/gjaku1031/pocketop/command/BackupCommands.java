@@ -39,12 +39,12 @@ public final class BackupCommands {
                     catch (ShownFailure e) { return Reply.fail(FailureText.text(e)); }
                     try (BackupRunner.Run held = run) {
                         call.progress(Texts.get(R.string.backup_waiting));
-                        char[] pw = call.secret(Texts.get(R.string.backup_password_new), Texts.get(R.string.backup_password_new_hint, MIN_PASSWORD));
+                        char[] pw = call.secret(R.string.backup_password_new, R.string.backup_password_new_hint, MIN_PASSWORD);
                         if (pw == null) return Reply.fail(Texts.get(R.string.backup_password_none));
                         char[] again = null;
                         try {
                             if (pw.length < MIN_PASSWORD) return Reply.fail(Texts.get(R.string.backup_password_short, MIN_PASSWORD));
-                            again = call.secret(Texts.get(R.string.backup_password_again), Texts.get(R.string.backup_password_again_hint));
+                            again = call.secret(R.string.backup_password_again, R.string.backup_password_again_hint);
                             if (again == null || !Arrays.equals(pw, again)) return Reply.fail(Texts.get(R.string.backup_password_differs));
                             String where = held.export(pw, call.picked(), call::progress);   // pw 는 export 가 지운다
                             return Reply.ok(Texts.get(call.picked() == null ? R.string.backup_saved : R.string.backup_saved_to, where));
@@ -70,7 +70,7 @@ public final class BackupCommands {
                     try {
                         String name = call.picked() != null ? run.findPicked(call.picked()) : run.find(call.str("path"));
                         if (run.encrypted()) {
-                            pw = call.secret(Texts.get(R.string.backup_password), Texts.get(R.string.backup_password_of, name));
+                            pw = call.secret(R.string.backup_password, R.string.backup_password_of, name);
                             if (pw == null) return Reply.fail(Texts.get(R.string.backup_import_no_password));
                         }
                         char[] password = pw;
@@ -111,7 +111,7 @@ public final class BackupCommands {
                         String name = held.findLastExport();
                         char[] pw = null;
                         if (held.encrypted()) {
-                            pw = call.secret(Texts.get(R.string.backup_password), Texts.get(R.string.backup_password_of, name));
+                            pw = call.secret(R.string.backup_password, R.string.backup_password_of, name);
                             if (pw == null) return Reply.fail(Texts.get(R.string.backup_import_no_password));
                         }
                         held.restore(pw, call::progress);   // pw 는 restore 가 지운다

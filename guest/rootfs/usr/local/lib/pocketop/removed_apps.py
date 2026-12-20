@@ -17,11 +17,11 @@ import fnmatch
 import os
 import sys
 
-KO = next((v for v in map(os.environ.get, ("POCKETOP_LANG", "LC_ALL", "LC_MESSAGES", "LANG")) if v), "").startswith("ko")
 
 
 def t(ko, en):
-    return ko if KO else en
+    """터미널 글은 영어만 (기획서 결정 128): (한국어, 영어) 가운데 영어. 첫 인자는 옛 꼴이라 남아 있다 (읽지 않는다)"""
+    return en
 
 
 STATE = "var/lib/pocketop/removed-apps"

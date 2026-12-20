@@ -246,7 +246,7 @@ class FakeSshTest(unittest.TestCase):
         for f in self.tmp.glob("call-*.json"):
             f.unlink()
         p, out = self.run_remote("dev", "60", "me@192.0.2.10:22")
-        self.assertTrue(out[-1].startswith("@fail ") and "바뀜" in out[-1], out)
+        self.assertTrue(out[-1].startswith("@fail ") and "points elsewhere" in out[-1], out)
         self.assertEqual(1, len(self.calls()), "서버에 붙지 않는다")
         (self.tmp / "G").write_text(G_OK.replace("hostname 192.0.2.10", "hostname 192.0.2.10\x1b]52;c;eA==\x07"))
         line = self.run_remote("--resolve", "dev")[1][-1]
@@ -265,7 +265,7 @@ class FakeSshTest(unittest.TestCase):
                 f.unlink()
             (self.tmp / "home").write_text(home)
             p, out = self.run_remote("dev", "60", "me@192.0.2.10:22")
-            self.assertTrue(out[-1].startswith("@fail ") and "홈" in out[-1], (home, out))
+            self.assertTrue(out[-1].startswith("@fail ") and "home path" in out[-1], (home, out))
             self.assertFalse(any("-R" in c["argv"] for c in self.calls()), "통로를 열지 않는다")
 
 
@@ -439,7 +439,7 @@ Host *.example.com
         self.assertFalse(any(n.endswith(".sock") for n in self.server_files()), "소켓을 지운다")
         r = self.server_cli("help")
         self.assertEqual(5, r.returncode)
-        self.assertIn("통로가 닫혀 있음", r.stderr)
+        self.assertIn("the tunnel is closed", r.stderr)
         self.assertEqual([], wait_gone(str(self.tmp)), "닫으면 ssh 가 남지 않는다")
 
     def test_2_시간_한도가_지나면_닫는다(self):
@@ -461,7 +461,7 @@ Host *.example.com
     def test_4_모르는_호스트_키는_묻지_않고_실패한다(self):
         p = self.start("newkey")
         line = self.first_line(p)
-        self.assertTrue(line.startswith("@fail ") and "호스트 키" in line, line)
+        self.assertTrue(line.startswith("@fail ") and "host key" in line, line)
         p.wait(10)
 
     def test_6_통로_밖의_포워딩이_있는_Host_는_열지_않는다(self):
@@ -486,7 +486,7 @@ Host *.example.com
     def test_8_허용한_곳과_다르면_열지_않는다(self):
         p = self.start("testsrv", dest="me@192.0.2.99:22")
         line = self.first_line(p)
-        self.assertTrue(line.startswith("@fail ") and "바뀜" in line, line)
+        self.assertTrue(line.startswith("@fail ") and "points elsewhere" in line, line)
         p.wait(10)
 
     def test_5_토큰은_표준_입력으로만(self):

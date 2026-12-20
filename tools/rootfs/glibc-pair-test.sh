@@ -72,26 +72,26 @@ for miss in libc ld; do
   if [ $miss = libc ]; then put "$r/$LD.distrib" 2.8 ok; put "$r/$LC.distrib" 2.8 miss; else put "$r/$LD.distrib" 2.8 miss; put "$r/$LC.distrib" 2.8 ok; fi
   out=$(run)
   check "$miss 만 못 고치면 둘 다 지금 것을 지킨다" 'same "$r/$LD" "$t/want/2.3" && same "$r/$LC" "$t/want/2.3"'
-  check "$miss 만 못 고치면 알린다" '[[ $out == *"패치하지 못했어요"* && $out == *set_robust_list* ]]'
+  check "$miss 만 못 고치면 알린다" '[[ $out == *"couldn’t patch"* && $out == *set_robust_list* ]]'
   check "$miss 만 못 고치면 libc6 를 고정하고 로그인 경고를 남긴다" 'grep -q "Pin: version 2.43-2ubuntu2.8" "$r/etc/apt/preferences.d/pocketop-libc6-hold" && [ -s "$r/var/lib/pocketop/glibc-patch-failed" ]'
 done
 # 4. 규칙이 고쳐져 원본이 깨끗하게 읽히면: 바꾸고 고정을 푼다 (2 의 rootfs 를 이어서)
 r=$t/miss-libc; put "$r/$LC.distrib" 2.8 ok
 out=$(run)
 check "다시 성공하면 둘 다 바꾼다" 'same "$r/$LD" "$t/want/2.8" && same "$r/$LC" "$t/want/2.8"'
-check "다시 성공하면 고정과 경고를 푼다" '[ ! -e "$r/etc/apt/preferences.d/pocketop-libc6-hold" ] && [ ! -e "$r/var/lib/pocketop/glibc-patch-failed" ] && [[ $out == *"고정을 풀었어요"* ]]'
+check "다시 성공하면 고정과 경고를 푼다" '[ ! -e "$r/etc/apt/preferences.d/pocketop-libc6-hold" ] && [ ! -e "$r/var/lib/pocketop/glibc-patch-failed" ] && [[ $out == *"no longer pinned"* ]]'
 
 # 5. 원본 둘의 판이 다르면 바꾸지 않는다
 root diff; put "$r/$LD" 2.3 ok 1; put "$r/$LC" 2.3 ok 1; put "$r/$LD.distrib" 2.8 ok; put "$r/$LC.distrib" 2.9 ok
 out=$(run)
-check "원본의 판이 서로 다르면 둘 다 지금 것" 'same "$r/$LD" "$t/want/2.3" && same "$r/$LC" "$t/want/2.3" && [[ $out == *"판이 서로 달라요"* ]]'
+check "원본의 판이 서로 다르면 둘 다 지금 것" 'same "$r/$LD" "$t/want/2.3" && same "$r/$LC" "$t/want/2.3" && [[ $out == *"versions differ"* ]]'
 
 # 6. 바꿔 넣다 끊긴 자리: ld.so 는 이미 바뀌고 libc 는 임시 이름에 있다
 root cut; put "$r/$LD.distrib" 2.8 ok; put "$r/$LC.distrib" 2.8 ok
 cp "$t/want/2.8" "$r/$LD"; put "$r/$LC" 2.3 ok 1; cp "$t/want/2.8" "$r/$LC.pocketop-pair"
 mkdir -p "$r/var/lib/pocketop"; printf '/%s\n/%s\n' "$LD" "$LC" > "$r/var/lib/pocketop/glibc-swap"
 out=$(run)
-check "표시가 있으면 끊긴 바꿔 넣기를 마저 한다" 'same "$r/$LD" "$t/want/2.8" && same "$r/$LC" "$t/want/2.8" && [[ $out == *"마저 했어요"* ]]'
+check "표시가 있으면 끊긴 바꿔 넣기를 마저 한다" 'same "$r/$LD" "$t/want/2.8" && same "$r/$LC" "$t/want/2.8" && [[ $out == *"finished an interrupted swap"* ]]'
 check "마무리 뒤 표시를 지운다" '[ ! -e "$r/var/lib/pocketop/glibc-swap" ] && [ ! -e "$r/$LC.pocketop-pair" ]'
 # 표시를 두기 전에 끊겼으면(임시 파일만): 쓰다 만 것이라 지운다. 원본이 없어 바꿀 것도 없다
 root cut-early; put "$r/$LD" 2.3 ok 1; put "$r/$LC" 2.3 ok 1; head -c 100 "$t/want/2.8" > "$r/$LC.pocketop-pair"
@@ -108,7 +108,7 @@ check "표시와 임시 파일 둘이면 둘 다 옮긴다" 'same "$r/$LD" "$t/w
 root cut-mismatch; put "$r/$LD" 2.3 ok 1; put "$r/$LC" 2.3 ok 1; cp "$t/want/2.8" "$r/$LC.pocketop-pair"
 mkdir -p "$r/var/lib/pocketop"; : > "$r/var/lib/pocketop/glibc-swap"
 out=$(run)
-check "마저 바꾼 짝의 판이 다르면 버리고 지금 짝을 둔다" 'same "$r/$LD" "$t/want/2.3" && same "$r/$LC" "$t/want/2.3" && [ ! -e "$r/$LC.pocketop-pair" ] && [ ! -e "$r/var/lib/pocketop/glibc-swap" ] && [[ $out == *"맞지 않아 버렸어요"* ]]'
+check "마저 바꾼 짝의 판이 다르면 버리고 지금 짝을 둔다" 'same "$r/$LD" "$t/want/2.3" && same "$r/$LC" "$t/want/2.3" && [ ! -e "$r/$LC.pocketop-pair" ] && [ ! -e "$r/var/lib/pocketop/glibc-swap" ] && [[ $out == *"didn’t match"* ]]'
 
 # 앱이 잠금을 쥔 동안에는 기다렸다가 한다
 root locked; put "$r/$LD" 2.3 ok 1; put "$r/$LC" 2.3 ok 1; put "$r/$LD.distrib" 2.8 ok; put "$r/$LC.distrib" 2.8 ok
@@ -127,7 +127,7 @@ if [ "$(id -u)" != 0 ]; then
   mkdir -p "$r/var/lib/pocketop"; chmod 555 "$r/$L"
   out=$(run); code=$?
   chmod 755 "$r/$L"
-  check "쓰다 실패하면 apt 를 실패로 만들지 않고 지금 짝을 둔다" '[ "$code" = 0 ] && [[ $out == *"마치지 못했어요"* ]] && same "$r/$LD" "$t/want/2.3" && same "$r/$LC" "$t/want/2.3" && [ ! -e "$r/var/lib/pocketop/glibc-swap" ]'
+  check "쓰다 실패하면 apt 를 실패로 만들지 않고 지금 짝을 둔다" '[ "$code" = 0 ] && [[ $out == *"couldn’t finish patching"* ]] && same "$r/$LD" "$t/want/2.3" && same "$r/$LC" "$t/want/2.3" && [ ! -e "$r/var/lib/pocketop/glibc-swap" ]'
 fi
 
 # 7. 앞 판이 섞어 깐 짝 (새 ld.so + 옛 libc): 원본이 깨끗하면 바로잡는다
@@ -137,6 +137,6 @@ check "섞인 짝을 원본으로 바로잡는다" 'same "$r/$LD" "$t/want/2.8" 
 # 원본도 못 고치면 둘 다 그대로 두고, 지금 짝이 섞였다고 알린다
 root mixed-miss; put "$r/$LD.distrib" 2.8 ok; put "$r/$LC.distrib" 2.8 miss; cp "$t/want/2.8" "$r/$LD"; put "$r/$LC" 2.3 ok 1
 out=$(run)
-check "섞인 짝을 바로잡지 못하면 그대로 두고 알린다" 'same "$r/$LD" "$t/want/2.8" && same "$r/$LC" "$t/want/2.3" && [[ $out == *"지금 ld.so 와 libc 의 판이 서로 달라요"* ]]'
+check "섞인 짝을 바로잡지 못하면 그대로 두고 알린다" 'same "$r/$LD" "$t/want/2.8" && same "$r/$LC" "$t/want/2.3" && [[ $out == *"in use are from different versions"* ]]'
 [ "$fail" = 0 ] || printf '마지막 출력:\n%s\n' "$out"
 exit $fail

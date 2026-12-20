@@ -1,5 +1,7 @@
 package io.github.gjaku1031.pocketop.command;
 
+import io.github.gjaku1031.pocketop.R;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -29,7 +31,7 @@ class NotCommandsTest {
         for (Entrance e : OUTSIDE) {
             Exchange.Result r = t.run(e, "developer", "on");
             assertEquals(Exit.NOT_A_COMMAND, r.reply().exit, e.name());
-            assertTrue(r.reply().text.contains("설정 > 업데이트와 정보 > 개발자 옵션"), r.reply().text);
+            assertTrue(r.reply().text.contains("Settings > Updates and about > Developer options"), r.reply().text);   // 터미널 글은 영어
             assertEquals(Exit.NOT_A_COMMAND, direct("developer_on", e, new JSONObject()).exit, "선언 이름으로 바로 불러도: " + e);
         }
         assertTrue(t.devSwitch.isEmpty(), t.devSwitch.toString());
@@ -48,7 +50,7 @@ class NotCommandsTest {
                 for (String v : new String[]{"on", "off", "ON"}) {
                     Reply r = t.run(e, "settings", "set", "wirelessDebugging", v).reply();
                     assertEquals(Exit.NOT_A_COMMAND, r.exit, e + " " + before + "→" + v);
-                    assertTrue(r.text.contains("설정 > 연결과 권한 > 무선 디버깅"), r.text);
+                    assertTrue(r.text.contains("Settings > Connections and permissions > Wireless debugging"), r.text);
                 }
                 assertEquals(Exit.NOT_A_COMMAND, t.run(e, "settings", "reset", "wirelessDebugging").reply().exit, e + " " + before);
                 assertEquals(Exit.NOT_A_COMMAND, direct("settings_set", e, new JSONObject().put("key", "wirelessDebugging").put("value", "on")).exit, e.name());
@@ -56,7 +58,7 @@ class NotCommandsTest {
                 Reply all = t.run(e, "settings", "reset-all").reply();
                 if (e == Entrance.REMOTE) { assertEquals(Exit.NOT_FROM_SERVER, all.exit, all.text); continue; }   // 폰 허용 명령은 서버에서 안 된다
                 assertEquals(Exit.OK, all.exit, all.text);
-                if (before != null) assertTrue(all.text.contains("명령으로 바뀌지 않는 값은 그대로 둠: wirelessDebugging"), all.text);
+                if (before != null) assertTrue(all.text.contains(ExchangeTest.en(R.string.set_reset_kept_locked).replace("%1$s", "wirelessDebugging")), all.text);
             }
             assertEquals(before, t.stored.get(PocketopSettings.WIRELESS_USE));
             assertFalse(t.touched.stream().anyMatch(x -> x.endsWith(" " + PocketopSettings.WIRELESS_USE)), "저장소와 적용(안드로이드 스위치)에 닿지 않는다: " + t.touched);
@@ -104,7 +106,7 @@ class NotCommandsTest {
 
     @Test void 도움말에_화면에서만_하는_일이_보이고_그_명령은_목록에_없다() {
         String help = t.run(Entrance.GUEST, "help").reply().text;
-        for (NotCommands.Item i : NotCommands.ALL) assertTrue(help.contains(i.what()), i.what());
+        for (NotCommands.Item i : NotCommands.ALL) assertTrue(help.contains(io.github.gjaku1031.pocketop.text.Texts.inTerminal(i::what)), i.what());
         assertFalse(help.contains("developer on"), help);
         assertNull(NotCommands.match(java.util.List.of("developer", "off")));
     }

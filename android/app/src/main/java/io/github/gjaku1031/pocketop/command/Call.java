@@ -62,7 +62,17 @@ public final class Call {
     }
 
     public void progress(String text) { io.progress(text); }
-    public char[] secret(String title, String hint) throws InterruptedException, java.io.IOException { return io.secret(title, hint); }
+    /**
+     * 폰 모달로 비밀값을 받는다. 창의 글은 폰 화면의 글이라 명령줄에서 불렀어도 앱의 언어로 꺼낸다 ({@link Texts#onPhone}).
+     * @param title    창 제목의 글
+     * @param hint     입력 칸 안내의 글
+     * @param hintArgs 안내에 끼울 값
+     * @return 받은 값 (받은 쪽이 다 쓰고 지운다), 받지 못하면 null
+     */
+    public char[] secret(int title, int hint, Object... hintArgs) throws InterruptedException, java.io.IOException {
+        String t = Texts.onPhone(() -> Texts.get(title)), h = Texts.onPhone(() -> Texts.get(hint, hintArgs));
+        return io.secret(t, h);
+    }
     public boolean byHand() { return io.byHand(); }
     /** @return 이 부름이 들어온 입구 */
     public Entrance entrance() { return io.entrance(); }

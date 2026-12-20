@@ -27,13 +27,13 @@ class RemoteCommandsTest {
         assertEquals(List.of("start dev 900", "shown dev"), t.remoteDid);
         assertEquals("me@192.0.2.10:22", t.remoteTo, "창에 보인 곳을 통로 프로그램에 준다");
         assertTrue(t.phone.messages.get(1).contains("15분 동안"), t.phone.messages.get(1));
-        assertTrue(t.run(Entrance.GUEST, "remote", "status").reply().text.contains("분 남음"));
+        assertTrue(t.run(Entrance.GUEST, "remote", "status").reply().text.contains("min left"));
         t.run(Entrance.GUEST, "remote", "close");
         Reply open = t.run(Entrance.GUEST, "remote", "open", "dev").reply();
         assertEquals(Exit.OK, open.exit, open.text);
-        assertTrue(open.text.contains("닫을 때까지"), open.text);
+        assertTrue(open.text.contains("until closed"), open.text);
         assertTrue(t.remoteDid.contains("start dev 0"), "분을 주지 않으면 한도 없음: " + t.remoteDid);
-        assertTrue(t.run(Entrance.GUEST, "remote", "status").reply().text.contains("시간 한도 없음"));
+        assertTrue(t.run(Entrance.GUEST, "remote", "status").reply().text.contains("no time limit"));
         t.run(Entrance.GUEST, "remote", "close");
         assertEquals(Exit.OK, t.run(Entrance.GUEST, "remote", "open", "dev", "--minutes", "5").reply().exit);
         assertTrue(t.remoteDid.contains("start dev 300"), "--minutes 를 줄 때만 한도: " + t.remoteDid);
@@ -59,7 +59,7 @@ class RemoteCommandsTest {
         for (String[] argv : phoneOnly) {
             Reply r = t.run(Entrance.REMOTE, argv).reply();
             assertEquals(Exit.NOT_FROM_SERVER, r.exit, String.join(" ", argv) + " → " + r.text);
-            assertTrue(r.text.contains("서버에서 부를 수 없음"), r.text);
+            assertTrue(r.text.contains("can’t be run from a server"), r.text);
             assertTrue(t.run(Entrance.GUEST, argv).reply().exit != Exit.NOT_FROM_SERVER, "우분투에서는 된다: " + String.join(" ", argv));
         }
         t.phone.asked.clear();
@@ -72,7 +72,7 @@ class RemoteCommandsTest {
         t.stored.put("phoneTextSize", 20);
         t.remoteLive = false;   // 줄을 서는 동안 시간 한도·닫기로 닫혔다고 친다 (몸통 바로 전에 본다)
         Reply r = t.run(Entrance.REMOTE, "settings", "set", "phoneTextSize", "30").reply();
-        assertTrue(r.error && r.text.contains("통로가 닫혀"), r.text);
+        assertTrue(r.error && r.text.contains("tunnel closed"), r.text);
         assertEquals(20, t.stored.get("phoneTextSize"), "그대로");
     }
 
@@ -138,7 +138,7 @@ class RemoteCommandsTest {
                 {"language", "en"}, {"pacesetter", "off"}, {"monitorHz", "60"}, {"cameraFacing", "off"}, {"micDevice", "mute"}}) {
             Reply r = t.run(Entrance.REMOTE, "settings", "set", kv[0], kv[1]).reply();
             assertEquals(Exit.NOT_FROM_SERVER, r.exit, kv[0] + " → " + r.text);
-            assertTrue(r.text.contains(kv[0]) && r.text.contains("서버에서 바꿀 수 없음"), r.text);
+            assertTrue(r.text.contains(kv[0]) && r.text.contains("can’t be changed from a server"), r.text);
             assertEquals(Exit.NOT_FROM_SERVER, t.run(Entrance.REMOTE, "settings", "reset", kv[0]).reply().exit, kv[0]);
         }
         assertEquals(Exit.NOT_A_COMMAND, t.run(Entrance.REMOTE, "settings", "set", "wirelessDebugging", "on").reply().exit, "명령으로 안 되는 열쇠는 그 안내 그대로");

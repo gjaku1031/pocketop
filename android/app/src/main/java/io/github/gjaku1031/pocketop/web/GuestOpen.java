@@ -65,7 +65,8 @@ public final class GuestOpen {
                 continue;
             }
             try (LocalSocket c = s) {
-                handle(c);
+                // 답은 게스트의 pocketop-open 이 터미널에 찍는다: 터미널 글은 영어만 (결정 128)
+                Texts.inTerminal(() -> { handle(c); return null; });
             } catch (IOException e) {
                 Log.w(TAG, "@" + SOCKET + " 요청 실패", e);
             }

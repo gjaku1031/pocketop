@@ -27,9 +27,9 @@ my %BLOCKED_NR = (99 => 'set_robust_list', 293 => 'rseq', 435 => 'clone3');
 my @TERMIOS = ([0xd28a8541, 0xf2b00581, 0xd28a8021], [0xd28a8560, 0xf2a80580, 0xd28a8040]);
 my $FLAG = '/var/lib/pocketop/glibc-patch-failed';
 my $PIN = '/etc/apt/preferences.d/pocketop-libc6-hold';
-# 글은 앱의 언어로 (#12): 앱이 POCKETOP_LANG 을 넘기고, 없으면 LANG. t(한국어, 영어)
-my ($LANGUAGE) = grep { defined && length } @ENV{qw(POCKETOP_LANG LC_ALL LC_MESSAGES LANG)};
-sub t { my ($ko, $en) = @_; return ($LANGUAGE // '') =~ /^ko/ ? $ko : $en }
+# 터미널 글은 영어만 (기획서 결정 128): t(한국어, 영어) 가운데 영어. 첫 인자는 옛 꼴이라 남아 있다 (읽지 않는다).
+# 실패 표식($FLAG)의 글도 로그인할 때 터미널에 찍히므로 영어다 (/etc/profile.d/pocketop-glibc-warn.sh)
+sub t { my (undef, $en) = @_; return $en }
 
 sub segments {
     my ($b) = @_;

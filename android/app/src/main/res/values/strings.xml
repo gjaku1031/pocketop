@@ -576,7 +576,7 @@
     <string name="pocketop_picked_big">The file is too large: %1$s (limit %2$d MB)</string>
     <string name="pocketop_folder_failed">Couldn’t create the folder: %1$s</string>
     <string name="pocketop_settings_imported">Settings replaced from the file (%1$s)</string>
-    <string name="pocketop_settings_skipped">Skipped because they can’t be read (%1$d): %2$s.</string>
+    <string name="pocketop_settings_skipped">Skipped because they can’t be read (%1$d): %2$s</string>
     <string name="pocketop_font_unreadable">That file can’t be read as a font (use ttf or otf)</string>
     <string name="pocketop_font_not_saved">Couldn’t save the font file</string>
     <string name="pocketop_theme_name">Imported theme</string>
@@ -1531,15 +1531,15 @@
     <string name="cmd_stream_close_title">Disconnect game streaming</string>
     <string name="cmd_stream_close_desc">Disconnect the stream, like Disconnect on the game streaming page. The game on the PC keeps running.</string>
     <string name="cmd_stream_closed">Disconnected</string>
-    <string name="cmd_stream_not_connected">Game streaming isn’t connected.</string>
+    <string name="cmd_stream_not_connected">Game streaming isn’t connected</string>
     <string name="cmd_terminal_open_title">Open the phone terminal</string>
     <string name="cmd_terminal_open_desc">Open the phone terminal on the phone screen, like the Phone terminal tile.</string>
     <string name="cmd_terminal_opened">Phone terminal opened</string>
-    <string name="cmd_terminal_unable">Couldn’t open the phone terminal. Ubuntu isn’t running.</string>
+    <string name="cmd_terminal_unable">Couldn’t open the phone terminal: Ubuntu isn’t running</string>
     <string name="cmd_terminal_close_title">Close the phone terminal</string>
     <string name="cmd_terminal_close_desc">Close the phone terminal, like pressing back in it. The shell keeps running.</string>
     <string name="cmd_terminal_closed">Phone terminal closed</string>
-    <string name="cmd_terminal_not_open">The phone terminal isn’t open.</string>
+    <string name="cmd_terminal_not_open">The phone terminal isn’t open</string>
     <string name="cmd_capture_status_title">Input capture status</string>
     <string name="cmd_capture_status_desc">Whether the external mouse and keyboard are captured for the monitor.</string>
     <string name="cmd_capture_mouse_title">Capture the mouse</string>
@@ -1576,7 +1576,7 @@
     <string name="cmd_media_idle">Not in use</string>
     <string name="cmd_media_user">In use: %1$s</string>
     <string name="cmd_media_changed">%1$s → %2$s</string>
-    <string name="cmd_media_use_command">%1$s can turn on a camera or microphone, so a command sets it only with %2$s (allowed on the phone). Turning off is fine.</string>
+    <string name="cmd_media_use_command">%1$s can turn on a camera or microphone, so a command sets it only with %2$s (allowed on the phone). Turning off is fine</string>
     <string name="cmd_audio_status_title">Sound status</string>
     <string name="cmd_audio_status_desc">Media volume and the sound output devices of the sound page. The chosen one has *.</string>
     <string name="cmd_audio_volume_now">Volume: %1$d</string>
@@ -1638,7 +1638,7 @@
     <string name="cmd_job_stop_title">Stop running jobs</string>
     <string name="cmd_job_stop_desc">Stop the jobs the phone screen can stop: Ubuntu reinstall (before the old Ubuntu is replaced) and game streaming pairing. Ubuntu refresh and desktop install don’t stop halfway (apt would stay locked).</string>
     <string name="cmd_job_stopped">Stopped: %1$s</string>
-    <string name="cmd_job_nothing_to_stop">Nothing to stop. Ubuntu refresh and desktop install run to the end.</string>
+    <string name="cmd_job_nothing_to_stop">Nothing to stop: Ubuntu refresh and desktop install run to the end</string>
     <string name="cmd_wine_status_title">Wine status</string>
     <string name="cmd_wine_status_desc">Whether Wine is on, whether the desktop is installed, and any Ubuntu job running now.</string>
     <string name="cmd_wine_on">Wine on</string>
@@ -1649,7 +1649,7 @@
     <string name="cmd_shot_path">Where to save: a file name.png in /sdcard/Pictures/Pocketop/shots/ (default: an automatic name there)</string>
     <string name="cmd_shot_screen_bad">Not a screen: %1$s (monitor, phone)</string>
     <string name="cmd_shot_path_bad">Can’t save there: %1$s (only name.png directly in %2$s: letters, digits, . _ -)</string>
-    <string name="cmd_shot_no_monitor">No monitor to capture.</string>
+    <string name="cmd_shot_no_monitor">No monitor to capture</string>
     <string name="cmd_shot_failed">Couldn’t take the screenshot. %1$s</string>
     <string name="cmd_shot_done_full">Saved the whole screen: %1$s</string>
     <string name="cmd_shot_done_app">Saved Pocketop’s window only: %1$s (no shell: %2$s)</string>

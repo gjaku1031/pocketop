@@ -214,7 +214,7 @@ class Wrapper(unittest.TestCase):
         self.wine("notepad")
         os.unlink(self.log)
         r = self.wine("notepad", POCKETOP_LANG="ko")
-        self.assertIn("윈도우 환경을 맞추는 중", r.stderr)
+        self.assertIn("preparing the Windows environment", r.stderr)
         self.assertEqual([["wineboot", "-u"], ["regedit", "/S"], ["notepad"]], [c["args"][:2] for c in self.calls()])
         with open(self.prefix + "/seen.reg") as f:
             self.assertIn('"InstallLanguage"="0412"', f.read())
@@ -257,7 +257,7 @@ class Wrapper(unittest.TestCase):
                 f.write(data)
         os.unlink(self.log)
         r = self.wine("notepad", POCKETOP_LANG="ko")
-        self.assertIn("다음에 맞춥니다", r.stderr)
+        self.assertIn("will be updated next time", r.stderr)
         self.assertEqual([["notepad"]], [c["args"] for c in self.calls()], "맞추지 않고 바로 띄운다")
         with open(self.d + "/share/wine.inf", "a") as f:
             f.write("; 새 판\n")
@@ -503,7 +503,8 @@ class Switch(unittest.TestCase):
     def setUp(self):
         self.d = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, self.d)
-        self.env = dict(os.environ, LANG="ko_KR.UTF-8", POCKETOP_STATE=self.d + "/state", POCKETOP_WINE_HOME=WINE,
+        # 앱이 돌리는 것처럼 POCKETOP_LANG 을 준다: 출력이 폰 화면의 설치 칸에 보여 앱의 언어를 따른다 (결정 128)
+        self.env = dict(os.environ, LANG="ko_KR.UTF-8", POCKETOP_LANG="ko", POCKETOP_STATE=self.d + "/state", POCKETOP_WINE_HOME=WINE,
                         POCKETOP_WINE_LINK=self.d + "/bin/wine", POCKETOP_WINE_HANGUL=self.d + "/hangul")
         os.makedirs(self.d + "/state")
         os.makedirs(self.d + "/bin")

@@ -35,7 +35,8 @@ public final class AndroidPhoneNotify implements Notifier.Phone {
     private NotificationManager nm() { return app.getSystemService(NotificationManager.class); }
 
     private void channel() {
-        nm().createNotificationChannel(new NotificationChannel(CHANNEL, Texts.get(R.string.notify_channel), NotificationManager.IMPORTANCE_DEFAULT));
+        // 폰 화면의 글: 명령줄(터미널은 영어)의 스레드에서 불려도 앱의 언어로 (Texts.onPhone)
+        nm().createNotificationChannel(new NotificationChannel(CHANNEL, Texts.onPhone(() -> Texts.get(R.string.notify_channel)), NotificationManager.IMPORTANCE_DEFAULT));
     }
 
     @Override public boolean enabled() {
@@ -56,14 +57,14 @@ public final class AndroidPhoneNotify implements Notifier.Phone {
     }
 
     @Override public synchronized void fold(int count, String title) {
-        post(FOLD_ID, builder().setContentTitle(Texts.get(R.string.notify_folded, count)).setContentText(title).setOnlyAlertOnce(true).build());
+        post(FOLD_ID, builder().setContentTitle(Texts.onPhone(() -> Texts.get(R.string.notify_folded, count))).setContentText(title).setOnlyAlertOnce(true).build());
     }
 
     private Notification.Builder builder() {
         return new Notification.Builder(app, CHANNEL)
                 .setSmallIcon(android.R.drawable.ic_dialog_info)
                 // 앱의 글인 척하지 못하게: 어느 길로 온 알림인지 늘 보인다
-                .setSubText(Texts.get(R.string.notify_from))
+                .setSubText(Texts.onPhone(() -> Texts.get(R.string.notify_from)))
                 .setAutoCancel(true)
                 .setContentIntent(PendingIntent.getActivity(app, 0, app.getPackageManager().getLaunchIntentForPackage(app.getPackageName()), PendingIntent.FLAG_IMMUTABLE));
     }
