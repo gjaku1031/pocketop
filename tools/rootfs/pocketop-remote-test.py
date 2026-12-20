@@ -84,7 +84,7 @@ class FakeApp:
 
 # CI 에서 건너뛰면 실행 요약에 경고로 남긴다: 조용히 초록이 되면 시험이 돌았는지 모른다
 if os.environ.get("GITHUB_ACTIONS") and not (SSHD and shutil.which("ssh")):
-    print("::warning title=원격 통로 시험::sshd·ssh 가 없어 끝-끝 시험을 건너뜀 (러너에 openssh-server 필요)")
+    print("::warning title=원격 통로 시험::sshd·ssh 가 없어 끝-끝 시험을 건너뜀 (tools/ci/user-sshd.sh 의 로그를 본다)")
 
 
 def ssh_left(mark):
