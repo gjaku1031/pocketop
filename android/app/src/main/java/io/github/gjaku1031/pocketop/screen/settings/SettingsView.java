@@ -428,6 +428,18 @@ public final class SettingsView {
         return lp;
     }
 
+    /**
+     * 설정 줄 사이를 {@link #ROW_GAP} dp 띄우는 배치값 ({@link #slim} 줄과 같이 쓴다).
+     *
+     * @param c 그릴 화면의 Context
+     * @return 배치값 (너비는 가득)
+     */
+    public static LinearLayout.LayoutParams slimGap(Context c) {
+        LinearLayout.LayoutParams lp = gap(c);
+        lp.topMargin = dp(c, ROW_GAP);
+        return lp;
+    }
+
     private TextView text(String s, float sp, int color, boolean bold) { return text(c, s, sp, color, bold); }
 
     /**
@@ -481,9 +493,13 @@ public final class SettingsView {
     }
 
     /**
-     * 설정 줄·묶음·줄 안 단추의 크기: {@link #press}·{@link #plain} 의 56dp 대신 {@link #ROW} 48dp, 위아래 여백 {@link #ROW_PAD}
+     * 설정 줄·묶음·줄 안 단추의 크기: {@link #press}·{@link #plain} 의 56dp 대신 {@link #ROW} 48dp, 위아래 여백 {@link #ROW_PAD}.
+     * 폰 화면의 다른 페이지(소리)도 설정과 같은 줄로 보이게 쓴다
+     *
+     * @param c 그릴 화면의 Context
+     * @param v 줄이나 단추
      */
-    private static void slim(Context c, View v) {
+    public static void slim(Context c, View v) {
         v.setPadding(dp(c, 12), dp(c, ROW_PAD), dp(c, 12), dp(c, ROW_PAD));
         v.setMinimumHeight(dp(c, ROW));
         v.setMinimumWidth(dp(c, ROW));
@@ -491,13 +507,14 @@ public final class SettingsView {
 
     /**
      * 설정 줄 안 단추의 한 가지 꼴을 입힌다: 보이는 칸 {@link #CHIP_H} dp·좌우 {@link #CHIP_PAD_X} dp·모서리 8dp·{@link #CHIP_SP} sp,
-     * 누르는 영역은 {@link #ROW} 48dp (보이는 칸 둘레의 빈 곳까지). 포커스는 받지 않는다 (잡은 마우스가 풀리지 않게)
+     * 누르는 영역은 {@link #ROW} 48dp (보이는 칸 둘레의 빈 곳까지). 포커스는 받지 않는다 (잡은 마우스가 풀리지 않게).
+     * 폰 화면의 다른 페이지(소리)의 단추도 이 꼴을 쓴다
      *
      * @param c 그릴 화면의 Context
      * @param v 단추가 될 글 뷰
      * @param r 누르면 할 일. null 이면 모양만 단추다 (누름은 줄이 받는다)
      */
-    private static void chip(Context c, TextView v, Runnable r) {
+    public static void chip(Context c, TextView v, Runnable r) {
         v.setTextSize(CHIP_SP);
         v.setGravity(Gravity.CENTER);
         // 바탕을 먼저 입힌다: InsetDrawable 의 띄움이 여백으로 들어오므로 여백은 뒤에 다시 정한다
