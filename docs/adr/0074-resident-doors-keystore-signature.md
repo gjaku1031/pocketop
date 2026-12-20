@@ -43,6 +43,7 @@
    - `call` 은 method `key` 하나만, 인자와 extras 없이 받는다. query·insert·update·delete·getType 은 모두 비어 있고, 파일을 내주지 않는다.
    - exported 이고 권한이 없다. 부르는 쪽을 가리지 않아도 되는 까닭: 공개 키는 비밀이 아니고, 이 답으로 할 수 있는 일은 앱의 서명을 확인하는 것뿐이다. 폰의 다른 앱이 받아도 서명은 하지 못한다.
    - 시험이 지킨다 (`DoorKeysTest`): 다른 method·인자를 거절하는지, 다른 입구가 비어 있는지, 매니페스트의 exported·`grantUriPermissions="false"`·같은 프로세스인지.
+   - release APK 검사(`tools/ci/release-apk-check.py` 의 `OPEN_PROVIDERS`)도 지킨다: 권한 없이 exported 인 것은 이 provider 뿐이고, provider 이며 `grantUriPermissions` 가 꺼져 있고 uri·경로 권한을 달지 않는지 본다.
 4. **문은 상주가 뜰 때 스스로 만든 키로 제 증명을 한다** (리뷰 뒤 고침, `DoorKeys.selfKey`·`residentKey`).
    - 문 증명이 없으면, 상주가 죽어 빈 포트를 다른 것이 잡았을 때 앱이 그것을 문으로 알고 부탁을 보낸다. 클립보드 글(비밀번호 포함)이 그리 간다.
    - 상주는 문을 열 때 EC P-256 키 쌍을 메모리에서 만든다. 공개 키는 포트 파일 옆 `/data/local/tmp/pocketop-<clip|input|worker>.pub` 에 적는다 (0644). 비밀 키는 셸 uid 의 상주 프로세스 밖으로 나가지 않는다: 파일에도, 시작 인자에도, 앱에도 없다.
