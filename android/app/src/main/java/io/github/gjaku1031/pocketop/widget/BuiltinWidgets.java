@@ -3,7 +3,7 @@ package io.github.gjaku1031.pocketop.widget;
 import java.util.List;
 
 /**
- * 폰 화면의 위젯 (결정 23). 오른쪽 칸은 정해진 구성이고, 설정에서 칸을 열고 닫기만 한다 ({@code PocketopSettings.SIDE_COLUMN}, ADR-0069).
+ * 폰 화면의 위젯 (시계·배터리·사용량처럼 예전에 폰 화면에 박혀 있던 것을 위젯으로 걷은 것). 오른쪽 칸은 정해진 구성이고, 설정에서 칸을 열고 닫기만 한다 ({@code PocketopSettings.SIDE_COLUMN}, ADR-0069).
  * 값은 앱에 든 원천이 낸다
  */
 public final class BuiltinWidgets {
