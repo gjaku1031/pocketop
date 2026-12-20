@@ -37,11 +37,26 @@ public final class ModalRule {
     /** 이 비밀값 창에서 키를 버린 적이 있다 */
     private boolean discarded;
 
-    /** 지금 보이는 요청. 없으면 null */
+    /**
+     * 지금 보이는 요청. 없으면 null
+     *
+     * @return 지금 보이는 요청과 그 차례, 없으면 null
+     */
     public Shown shown() { return shown; }
+    /**
+     * 화면 잠금 안내를 보이는 중인지 (그동안 다음 요청을 띄우지 않는다).
+     *
+     * @return 안내 중이면 참
+     */
     public boolean guiding() { return guiding; }
 
-    /** 기다리는 줄이 바뀌었다 */
+    /**
+     * 기다리는 줄이 바뀌었다
+     *
+     * @param waiting 기다리는 요청들 (줄 차례)
+     * @param now     지금 (ms, 이 규칙에 넘기는 때는 모두 같은 시계)
+     * @return 창을 그대로 둘지, 차례만 고칠지, 바꿀지
+     */
     public Act update(List<Notices.Waiting> waiting, long now) {
         if (guiding) return Act.KEEP;
         Shown next = pick(waiting);
@@ -57,11 +72,14 @@ public final class ModalRule {
 
     /**
      * 그때 시작한 누름(손가락을 댄 때)이나 키를 이 창의 것으로 받는가. 뗀 때로 가르면 창이 바뀌기 전에 댄 손가락이 지나간다
+     *
+     * @param startedAt 누름을 시작한 때 (ms)
+     * @return 창이 바뀐 뒤 {@value #GUARD_MS}ms 가 지나 시작한 것이면 참
      */
     public boolean takes(long startedAt) { return startedAt - since >= GUARD_MS; }
 
     /**
-     * 그때 답이 아닌 키를 쳤다 (모니터 모달, #19): 글을 치는 중이다. 그 키부터 다시 {@link #GUARD_MS} 동안 답을 받지 않는다.
+     * 그때 답이 아닌 키를 쳤다 (모니터 모달): 글을 치는 중이다. 그 키부터 다시 {@link #GUARD_MS} 동안 답을 받지 않는다.
      * 창이 뜬 줄 모르고 이어 친 글의 Enter 가 답이 되지 않게
      */
     void typed(long at) { since = Math.max(since, at); }
@@ -82,8 +100,15 @@ public final class ModalRule {
      * 키를 버린 적이 있는 창에서는 키보드로 '입력' 을 할 수 없다 ({@link #discarded}): 모니터에서 글이 사라진 것을 본 사람은 잠깐 멈췄다가
      * 같은 줄을 다시 치기 쉽다. 그 줄의 Enter 가 답이 되지 않게, 창을 보고 '입력' 단추를 눌러야 한다
      *
+     * @param code     안드로이드 키코드
+     * @param action   KeyEvent.ACTION_DOWN·ACTION_UP
+     * @param canceled 키가 취소됐다 (KeyEvent.isCanceled)
+     * @param focus    창 안에서 포커스가 있는 곳
+     * @param downAt   그 키를 누른 때 (ms)
+     * @param at       이 사건의 때 (ms)
      * @param system 안드로이드의 키 (뒤로, 볼륨 등. {@link KeyEvent#isSystem})
      * @param glyph  글자를 내는 키 (띄어쓰기는 아니다)
+     * @return 할 일
      */
     public SecretKey secretKey(int code, int action, boolean canceled, boolean system, boolean glyph, SecretFocus focus, long downAt, long at) {
         if (!takes(downAt)) {
@@ -102,16 +127,25 @@ public final class ModalRule {
         return focus == SecretFocus.NONE ? SecretKey.TO_FIELD : SecretKey.PASS;
     }
 
-    /** 이 비밀값 창에서 치던 글을 버렸다: 답은 '입력' 단추로만 받는다 */
+    /**
+     * 이 비밀값 창에서 치던 글을 버렸다: 답은 '입력' 단추로만 받는다
+     *
+     * @return 키를 버린 적이 있으면 참
+     */
     public boolean discarded() { return discarded; }
 
-    /** 목록을 더 보아야 한다: 허용을 받지 않는다 */
+    /**
+     * 목록을 더 보아야 한다: 허용을 받지 않는다
+     *
+     * @return 목록의 끝을 아직 보지 않았으면 참
+     */
     public boolean unread() { return unread; }
 
     /**
      * 목록을 넘겼거나 처음 그렸다. 끝이 보이면 읽은 것이고, 그때부터 다시 {@link #GUARD_MS} 동안 누름을 받지 않는다:
      * '더 보기' 를 이어 누르던 손가락이 같은 자리에 나타난 '허용' 을 누르지 않게
      *
+     * @param now   지금 (ms)
      * @param end   지금 보이는 맨 아래 (px, 목록의 처음부터)
      * @param total 목록의 높이
      * @param room  보이는 자리의 높이. 0 이면 아무것도 보이지 않는다
@@ -135,7 +169,11 @@ public final class ModalRule {
         return null;
     }
 
-    /** 답하지 않고 닫았다 */
+    /**
+     * 답하지 않고 닫았다
+     *
+     * @param waiting 지금 기다리는 요청들 (모두 미룬다)
+     */
     public void later(List<Notices.Waiting> waiting) {
         for (Notices.Waiting w : waiting) later.add(w.id());
         shown = null;
@@ -144,13 +182,19 @@ public final class ModalRule {
     /**
      * 미룬 것도, 지금 기다리는 조용한 권유도 다시. 시스템 알림을 눌러 앱이 처음 뜰 때는 첫 {@link #update} 보다 먼저 불린다:
      * 그래서 아직 본 적 없는 권유도 여기서 받아 둔다
+     *
+     * @param waiting 지금 기다리는 요청들
      */
     public void again(List<Notices.Waiting> waiting) {
         later.clear();
         for (Notices.Waiting w : waiting) if (w.request().quiet()) quieted.add(w.id());
     }
 
-    /** 화면 잠금 안내로 바꾼다 */
+    /**
+     * 화면 잠금 안내로 바꾼다
+     *
+     * @param now 지금 (ms): 안내를 누르는 손가락도 {@value #GUARD_MS}ms 동안 받지 않는다
+     */
     public void guide(long now) { guiding = true; shown = null; since = now; }
 
     /** 안내를 닫았다. 다음 요청은 {@link #update} 가 띄운다 */

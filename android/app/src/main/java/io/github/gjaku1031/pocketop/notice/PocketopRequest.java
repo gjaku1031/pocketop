@@ -47,21 +47,102 @@ public record PocketopRequest(Kind kind, String key, String title, String body, 
     /** @param loud 눈에 띄게 (로그인할 때 도는 것처럼, 깔고 난 뒤에도 계속 힘을 쓰는 것) */
     public record Group(String title, List<String> lines, boolean loud) { }
 
+    /**
+     * 위험한 일의 허용 요청 (목록·덧붙인 고르기 없이).
+     *
+     * @param title 한 줄 제목 (비밀값을 적지 않는다)
+     * @param body  모달의 글
+     * @return 요청
+     */
     public static PocketopRequest approve(String title, String body) { return approve(title, body, null); }
+    /**
+     * 위험한 일의 허용 요청 (덧붙인 고르기 없이).
+     *
+     * @param title 한 줄 제목
+     * @param body  모달의 글
+     * @param list  다 보고 답해야 하는 목록, 없으면 null
+     * @return 요청
+     */
     public static PocketopRequest approve(String title, String body, Checklist list) { return approve(title, body, list, null); }
+    /**
+     * 위험한 일의 허용 요청. 허용에는 생체 확인이나 화면 잠금이 있어야 한다.
+     *
+     * @param title  한 줄 제목
+     * @param body   모달의 글
+     * @param list   다 보고 답해야 하는 목록, 없으면 null
+     * @param option 허용하면서 함께 고를 것의 글, 없으면 null
+     * @return 요청
+     */
     public static PocketopRequest approve(String title, String body, Checklist list, String option) { return new PocketopRequest(Kind.APPROVE, null, title, body, null, null, null, null, list, option, false); }
+    /**
+     * 본인 확인 없는 허용 요청 (폰에서만 끝난다).
+     *
+     * @param title 한 줄 제목
+     * @param body  모달의 글
+     * @param list  다 보고 답해야 하는 목록, 없으면 null
+     * @return 요청
+     */
     public static PocketopRequest allow(String title, String body, Checklist list) { return new PocketopRequest(Kind.ALLOW, null, title, body, null, null, null, null, list, null, false); }
+    /**
+     * 비밀값 입력 요청. 값은 묻는 쪽에만 간다.
+     *
+     * @param title 한 줄 제목
+     * @param body  모달의 글
+     * @param hint  입력칸의 안내, 없으면 null
+     * @return 요청
+     */
     public static PocketopRequest secret(String title, String body, String hint) { return new PocketopRequest(Kind.SECRET, null, title, body, hint, null, null, null, null, null, false); }
+    /**
+     * 코드를 크게 보이는 안내. 일이 끝나면 묻는 쪽이 {@link Notices#withdraw} 로 거둔다.
+     *
+     * @param key   묶는 열쇠, 없으면 null
+     * @param title 한 줄 제목 (코드를 적지 않는다)
+     * @param body  모달의 글
+     * @param code  크게 보일 코드
+     * @return 요청
+     */
     public static PocketopRequest show(String key, String title, String body, String code) { return new PocketopRequest(Kind.SHOW, key, title, body, code, null, null, null, null, null, false); }
+    /**
+     * 하기 / 나중에 요청 (거절 버튼은 기본 글).
+     *
+     * @param key   묶는 열쇠, 없으면 null
+     * @param title 한 줄 제목
+     * @param body  모달의 글
+     * @param yes   하기 버튼의 글, null 이면 기본 글
+     * @return 요청
+     */
     public static PocketopRequest act(String key, String title, String body, String yes) { return act(key, title, body, yes, null); }
+    /**
+     * 하기 / 나중에 요청. 생체 확인이 없고 모니터 모달에서도 끝낼 수 있다.
+     *
+     * @param key   묶는 열쇠, 없으면 null
+     * @param title 한 줄 제목
+     * @param body  모달의 글
+     * @param yes   하기 버튼의 글, null 이면 기본 글
+     * @param no    나중에 버튼의 글, null 이면 기본 글
+     * @return 요청
+     */
     public static PocketopRequest act(String key, String title, String body, String yes, String no) { return new PocketopRequest(Kind.ACT, key, title, body, null, yes, no, null, null, null, false); }
 
-    /** 묻는 쪽이 앱이 아닐 때 (확장, ADR-0048): 거절하는 글을 바꾸고, 그쪽의 요청을 앞으로 받지 않는 버튼을 단다 */
+    /**
+     * 묻는 쪽이 앱이 아닐 때 (확장, ADR-0048): 거절하는 글을 바꾸고, 그쪽의 요청을 앞으로 받지 않는 버튼을 단다
+     *
+     * @param no    거절 버튼의 글
+     * @param block 앞으로 받지 않는 버튼의 글
+     * @return 바꾼 요청
+     */
     public PocketopRequest from(String no, String block) { return new PocketopRequest(kind, key, title, body, big, yes, no, block, list, option, quiet); }
 
     /**
      * 급하지 않은 권유: 앱이 스스로 꺼낸 말이라 지금 답하지 않아도 잃을 것이 없다. 창으로 띄우면 하던 일의 키를 가져간다.
      * 사람이 방금 시킨 일의 확인, 허락을 기다리는 일, 고장을 알리는 부탁에는 쓰지 않는다
+     *
+     * @param key   묶는 열쇠, 없으면 null
+     * @param title 한 줄 제목
+     * @param body  모달의 글
+     * @param yes   하기 버튼의 글, null 이면 기본 글
+     * @param no    나중에 버튼의 글, null 이면 기본 글
+     * @return 조용한 요청
      */
     public static PocketopRequest offer(String key, String title, String body, String yes, String no) { return new PocketopRequest(Kind.ACT, key, title, body, null, yes, no, null, null, null, true); }
 }

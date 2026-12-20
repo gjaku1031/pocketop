@@ -22,6 +22,12 @@ public final class AndroidUnlock implements Notices.Gate {
     private final UnlockSkip skip;
     private CancellationSignal showing;
 
+    /**
+     * 화면 하나의 생체 확인을 만든다.
+     *
+     * @param act  시스템 확인 창을 띄울 Activity
+     * @param skip 개발판의 '생체 확인 건너뛰기'
+     */
     public AndroidUnlock(Activity act, UnlockSkip skip) { this.act = act; this.skip = skip; }
 
     @Override public boolean skip() {
