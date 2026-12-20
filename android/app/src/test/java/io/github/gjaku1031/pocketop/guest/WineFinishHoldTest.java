@@ -14,7 +14,7 @@ class WineFinishHoldTest {
     private final WineFinishHold hold = new WineFinishHold(() -> did.add("막음"), () -> did.add("풂"));
 
     @Test void 도는_동안_막고_끝나면_푼다() {
-        hold.begin();
+        hold.begin(0);
         assertTrue(hold.held());
         hold.end();
         assertEquals(List.of("막음", "풂"), did);
@@ -22,7 +22,7 @@ class WineFinishHoldTest {
     }
 
     @Test void 나중에나_시간_한도로_먼저_풀면_끝날_때_다시_풀지_않는다() {
-        hold.begin();
+        hold.begin(0);
         hold.end();   // '나중에' 또는 시간 한도: 데스크톱이 열린다
         hold.end();   // 일이 끝나거나 실패함
         assertEquals(List.of("막음", "풂"), did);
@@ -33,9 +33,19 @@ class WineFinishHoldTest {
         assertEquals(List.of(), did);
     }
 
+    @Test void 한도가_지나면_풀고_그_뒤의_끝은_다시_풀지_않는다() {
+        hold.begin(1_000);
+        assertFalse(hold.expire(1_000 + WineFinish.LIMIT_MS - 1));
+        assertTrue(hold.held());
+        assertTrue(hold.expire(1_000 + WineFinish.LIMIT_MS), "잠든 동안에도 가는 시계로 잰다: 깨어난 뒤 첫 확인에 푼다");
+        assertFalse(hold.expire(1_000 + WineFinish.LIMIT_MS * 2));
+        hold.end();
+        assertEquals(List.of("막음", "풂"), did);
+    }
+
     @Test void 두_번_막아도_한_번() {
-        hold.begin();
-        hold.begin();
+        hold.begin(0);
+        hold.begin(0);
         hold.end();
         assertEquals(List.of("막음", "풂"), did);
     }

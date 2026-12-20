@@ -72,8 +72,14 @@ public final class MonitorApps {
     private final java.util.List<Runnable> observers = new java.util.concurrent.CopyOnWriteArrayList<>();
     /** 처음엔 데스크탑: 모니터를 꽂으면 데스크탑이 뜬다 (ADR-0031 결정 1·2) */
     private MonitorApp app = MonitorApp.DESKTOP;
-    /** Pocketop 이 일부러 데스크탑을 내린 까닭과 그 아래 글 (백업·다시 설치·데스크탑 끄기). 없으면 null */
+    /** Pocketop 이 일부러 데스크탑을 내린 까닭과 그 아래 글 (백업·다시 설치·데스크탑 끄기). 없으면 null. 보이는 것은 {@link #holds} 의 맨 뒤 */
     private Integer hold, holdHint;
+    /**
+     * 내린 까닭마다 그 아래 글, 건 차례대로. 주인마다 제 까닭 하나만 걸고 풀어, 한 주인이 풀어도 다른 주인의 것은 남는다
+     * (Windows 프로그램 준비가 우분투 갱신과 겹칠 때 남의 까닭을 대신 되돌리다 갇히던 일, 리뷰 12-20).
+     * 데스크탑 끄기({@link MonitorNotice#QUIT})만은 다른 까닭이 걸리면 빠진다: 그 일이 끝나면 데스크탑이 다시 뜬다 (전과 같다)
+     */
+    private final java.util.LinkedHashMap<Integer, Integer> holds = new java.util.LinkedHashMap<>();
     /** 데스크톱을 띄우기 직전에 묻는 곳: 참이면 그쪽이 데스크톱을 붙잡았다 (Windows 프로그램 준비를 미뤄 둔 것, {@code WineDesktopGate}). 없으면 null */
     private java.util.function.BooleanSupplier beforeDesktop;
 
@@ -119,7 +125,8 @@ public final class MonitorApps {
     public void open(MonitorApp to) {
         enter(to);
         if (to == MonitorApp.DESKTOP && hold != null && hold == MonitorNotice.QUIT) {
-            setHold(null, null);
+            holds.remove(MonitorNotice.QUIT);
+            showTop();
             askBeforeDesktop();   // 미뤄 둔 Windows 프로그램 준비가 있으면 그쪽이 다시 붙잡는다
         }
         else if (to == MonitorApp.DESKTOP && desktop != null && desktopFailed()) desktop.restart();
@@ -176,7 +183,10 @@ public final class MonitorApps {
      * 컴포지터를 내린다. 모니터는 그 까닭의 안내. hint 가 null 이면 '끝나면 다시 띄운다'. 짝은 {@link #release}.
      */
     public void hold(int why, Integer hint) {
-        setHold(why, hint);
+        if (why != MonitorNotice.QUIT) holds.remove(MonitorNotice.QUIT);
+        holds.remove(why);
+        holds.put(why, hint);
+        showTop();
         if (desktop != null) desktop.down();
         if (screen != null) screen.applyFront();
         if (desktop != null) desktop.quit();
@@ -186,17 +196,24 @@ public final class MonitorApps {
     /** 데스크탑 끄기 (데스크탑 페이지 타일, 디버그 gui quit, ADR-0031 결정 2): 데스크탑 타일로 다시 띄운다 ({@link #open}) */
     public void quitDesktop() { hold(MonitorNotice.QUIT, MonitorNotice.QUIT_HINT); }
 
-    /** {@link #hold} 이 끝남: 그 까닭으로 내린 채면 풀고 데스크탑을 다시 띄운다 (모니터가 있으면 Surface 를 넘긴다) */
+    /**
+     * {@link #hold} 이 끝남: 그 까닭을 뺀다. 남은 까닭이 없으면 데스크탑을 다시 띄우고(모니터가 있으면 Surface 를 넘긴다),
+     * 있으면 그 안내로 내린 채 둔다. 걸지 않은 까닭(그새 데스크탑 끄기 등으로 빠진 것)이면 아무것도 하지 않는다
+     */
     public void release(int why) {
-        if (hold == null || hold != why) return;   // 그새 다른 까닭(데스크탑 끄기 등)으로 바뀌었다
-        setHold(null, null);
+        if (!holds.containsKey(why)) return;   // 글이 null 인 까닭도 있어 remove 의 답으로는 가리지 못한다
+        holds.remove(why);
+        showTop();
         if (screen != null) screen.applyFront();
         changed();
     }
 
-    private void setHold(Integer why, Integer hint) {
+    /** 남은 까닭 가운데 맨 뒤의 것을 보인다. 없으면 데스크탑을 바란다 */
+    private void showTop() {
+        Integer why = null, hint = null;
+        for (java.util.Map.Entry<Integer, Integer> e : holds.entrySet()) { why = e.getKey(); hint = e.getValue(); }
         hold = why;
-        holdHint = why == null ? null : hint;
+        holdHint = hint;
         if (desktop != null) desktop.wanted(why == null);
     }
 
@@ -270,9 +287,6 @@ public final class MonitorApps {
     /** 모니터 화면이 문라이트 영상 SurfaceView 를 보인다 (스트림은 Surface 가 있어야 연결을 시작한다) */
     public boolean streamSurface() { return app == MonitorApp.MOONLIGHT; }
 
-    /** Pocketop 이 일부러 데스크탑을 내린 까닭 (없으면 null) */
+    /** Pocketop 이 일부러 데스크탑을 내린 까닭 가운데 보이는 것 (없으면 null) */
     public Integer hold() { return hold; }
-
-    /** @return 내린 까닭 아래의 글 (없으면 null: 기본 글) */
-    public Integer holdHint() { return holdHint; }
 }
