@@ -39,8 +39,6 @@
 | `update check` | 늘 |  |  | 업데이트 확인 |
 | `update download` | 개발자 옵션 |  | 오래 | 업데이트 받기 |
 | `update install` | 개발자 옵션 |  | 예약 | 업데이트 설치 |
-| `update token set` | 개발자 옵션 |  |  | 업데이트 토큰 넣기 |
-| `update token clear` | 개발자 옵션 + 폰에서 허용 |  |  | 업데이트 토큰 지우기 |
 | `ubuntu status` | 늘 | 됨 |  | 우분투 상태 |
 | `ubuntu refresh [close_desktop]` | 개발자 옵션 |  | 오래 | 우분투 갱신 |
 | `ubuntu desktop install` | 개발자 옵션 |  | 오래 | 우분투 데스크톱 설치 |
@@ -117,7 +115,7 @@
 |---|---|
 | 개발자 옵션 켜기 | 설정 > 업데이트와 정보 > 개발자 옵션 |
 | 무선 디버깅 켜기 | 설정 > 연결과 권한 > 무선 디버깅 |
-| 비밀값 넣기 (업데이트 토큰·백업 비밀번호) | 명령이 띄운 폰의 입력 창 |
+| 비밀값 넣기 (백업 비밀번호) | 명령이 띄운 폰의 입력 창 |
 | 마이크 소리 꺼내기 | 우분투 프로그램이 'Pocketop 마이크' 입력을 직접 사용 |
 
 이 일을 켜는 설정 열쇠(`developer`, `wirelessDebugging`)는 명령으로 바뀌지 않는다: `settings set`·`settings reset` 은 값과 상관없이 끝 코드 6으로 거절하고, `settings reset-all`·설정 가져오기·백업 가져오기는 지금 값을 그대로 둔다. 폰 화면에서 사람이 한 가져오기·복원은 그대로 바꾼다.
