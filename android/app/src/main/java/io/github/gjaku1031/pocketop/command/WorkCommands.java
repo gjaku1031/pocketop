@@ -14,6 +14,7 @@ import io.github.gjaku1031.pocketop.text.Texts;
  * </ul>
  * 안드로이드 API 를 쓰지 않는다 (WorkCommandsTest).
  */
+@android.annotation.SuppressLint("SdCardPath")   // 저장 경로는 게스트 안의 이름이다: 게스트와 폰의 셸이 같은 /sdcard 를 본다 (GuestPath)
 public final class WorkCommands {
     /** 찍을 화면 */
     static final String[] SCREENS = {"monitor", "phone"};

@@ -276,16 +276,17 @@ final class ScreenFeatures implements MonitorCommands.Port, MediaCommands.Port, 
         });
     }
 
-    /** 게스트 경로의 그림 파일. 없으면 사용자에게 보일 이유로 던진다 */
-    private static Uri picture(String guestPath) throws ShownFailure {
-        File f = PocketopCommands.guestFile(guestPath);
-        if (!f.isFile()) throw new ShownFailure(Texts.get(R.string.pocketop_file_missing, guestPath));
-        return Uri.fromFile(f);
+    /** @return 게스트 경로의 그림 파일 주소. null 이면 null */
+    private static Uri picture(String guestPath) { return guestPath == null ? null : Uri.fromFile(PocketopCommands.guestFile(guestPath)); }
+
+    /** @return 그림 파일이 없으면 그 이유 (앱의 언어), 있거나 경로가 null 이면 null */
+    private static String missing(String guestPath) {
+        return guestPath == null || PocketopCommands.guestFile(guestPath).isFile() ? null : Texts.get(R.string.pocketop_file_missing, guestPath);
     }
 
     @Override public String wallpaper(String guestPath) {
-        Uri photo;
-        try { photo = guestPath == null ? null : picture(guestPath); } catch (ShownFailure e) { return e.getMessage(); }
+        if (missing(guestPath) != null) return missing(guestPath);
+        Uri photo = picture(guestPath);
         return withScreen(a -> {
             // 설정 › 모양 › 배경 사진의 고르기·없애기와 같다. 읽지 못한 그림은 폰 머리줄이 알린다
             if (photo == null) PhoneWallpaper.clear(a);
@@ -295,8 +296,8 @@ final class ScreenFeatures implements MonitorCommands.Port, MediaCommands.Port, 
     }
 
     @Override public String tileIcon(String tile, String guestPath) {
-        Uri photo;
-        try { photo = guestPath == null ? null : picture(guestPath); } catch (ShownFailure e) { return e.getMessage(); }
+        if (missing(guestPath) != null) return missing(guestPath);
+        Uri photo = picture(guestPath);
         return withScreen(a -> {
             PhoneScreen p = phone(a);
             if (p == null) return Texts.get(R.string.cmd_no_screen);
@@ -357,6 +358,7 @@ final class ScreenFeatures implements MonitorCommands.Port, MediaCommands.Port, 
     }
 
     // ================= 화면 찍기 =================
+    @android.annotation.SuppressLint("SdCardPath")   // 게스트 안의 이름이다: 게스트와 폰의 셸이 같은 /sdcard 를 본다 (command.GuestPath)
     @Override public String shot(String screen, String guestPath) throws Exception {
         boolean monitor = screen.equals("monitor");
         String path = guestPath.isEmpty()
@@ -391,8 +393,8 @@ final class ScreenFeatures implements MonitorCommands.Port, MediaCommands.Port, 
             return a.presentation == null ? null : a.presentation.getWindow();
         });
         if (w == null) throw new ShownFailure(Texts.get(monitor ? R.string.cmd_shot_no_monitor : R.string.cmd_no_screen));
-        android.view.View v = host.onMain(w::getDecorView);
-        int width = v.getWidth(), height = v.getHeight();
+        int[] size = host.onMain(() -> new int[]{w.getDecorView().getWidth(), w.getDecorView().getHeight()});
+        int width = size[0], height = size[1];
         if (width <= 0 || height <= 0) throw new ShownFailure(Texts.get(R.string.cmd_no_screen));
         Bitmap bmp = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
         CountDownLatch done = new CountDownLatch(1);
