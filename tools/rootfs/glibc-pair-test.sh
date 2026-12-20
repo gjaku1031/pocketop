@@ -7,7 +7,7 @@
 #  - 마저 바꾼 뒤의 짝의 판이 다르면 옮기지 않고 버린다
 #  - 앞 판이 이미 섞어 깐 짝은 깨끗한 원본이 있으면 바로잡고, 없으면 알린다
 #  - 앱(GlibcPatch.check)이 잠금을 쥐고 있으면 기다린다 (같은 fcntl 잠금: 여기서는 파이썬의 lockf 로 쥔다)
-#  - 쓰다 실패해도 apt 를 실패로 만들지 않는다 (끝 코드 0, 진짜 경로 그대로, 임시 파일 없음)
+#  - 쓰다 실패해도 apt 를 실패로 만들지 않는다 (끝 코드 0, 진짜 경로 그대로, 임시 파일 없음). 로그인 경고는 남기고 고정은 걸지 않는다
 #  - 규칙이 고쳐져 다시 성공하면 고정과 경고를 푼다
 # 진짜 apt·훅으로 libc6 를 올리는 시험은 tools/rootfs/glibc-apt-test.sh (aarch64).
 # usage: tools/rootfs/glibc-pair-test.sh   하나라도 틀리면 1
@@ -128,6 +128,9 @@ if [ "$(id -u)" != 0 ]; then
   out=$(run); code=$?
   chmod 755 "$r/$L"
   check "쓰다 실패하면 apt 를 실패로 만들지 않고 지금 짝을 둔다" '[ "$code" = 0 ] && [[ $out == *"t finish patching"* ]] && same "$r/$LD" "$t/want/2.3" && same "$r/$LC" "$t/want/2.3" && [ ! -e "$r/var/lib/pocketop/glibc-swap" ]'
+  check "마치지 못하면 로그인 경고를 남기고 고정은 걸지 않는다" '[ -s "$r/var/lib/pocketop/glibc-patch-failed" ] && [ ! -e "$r/etc/apt/preferences.d/pocketop-libc6-hold" ]'
+  out=$(run)
+  check "다음에 마치면 그 경고를 지운다 (고정을 풀었다고는 하지 않는다)" '[ ! -e "$r/var/lib/pocketop/glibc-patch-failed" ] && same "$r/$LD" "$t/want/2.8" && [[ $out != *"no longer pinned"* ]]'
 fi
 
 # 7. 앞 판이 섞어 깐 짝 (새 ld.so + 옛 libc): 원본이 깨끗하면 바로잡는다

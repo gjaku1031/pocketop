@@ -116,18 +116,45 @@ final class GlibcPatch {
      * 앱이 게스트를 띄우기 전에 하는 glibc 확인: 끊긴 짝 바꿔 넣기를 마무리하고, 판이 섞인 짝을 바로잡아 보고, 패치가 빠진 자리를 고친다.
      * 게스트의 pocketop-glibc-patch 와 같은 잠금({@link #SWAP_LOCK}, fcntl)을 잡고 한다. 게스트가 바꿔 넣는 중이면 잠깐 기다리고,
      * 그래도 쥐고 있으면 이번에는 건너뛴다 (게스트가 하는 중이고, 다음 앱 프로세스가 다시 본다). {@code :wayland} 프로세스도 이것을 부른다.
+     * 메인 스레드에서 불렸고 잠금이 바로 잡히지 않으면 기다리지 않는다: 기다림과 확인을 뒷 스레드에 넘기고 0 을 돌려준다 (화면이 멈추지 않게).
      * @param root rootfs 폴더
-     * @return {@link #ensure} 가 바꾼 지점 수 (건너뛰었으면 0)
+     * @return {@link #ensure} 가 바꾼 지점 수 (건너뛰었거나 뒷 스레드에 넘겼으면 0)
      */
     static int check(File root) {
+        android.os.Looper main = android.os.Looper.getMainLooper();
+        return check(root, main != null && android.os.Looper.myLooper() == main, r -> new Thread(r, "pocketop-glibc-check").start());
+    }
+
+    /** 뒷 스레드의 확인과 다음 확인이 같은 프로세스 안에서 겹치지 않게 (FileChannel 잠금은 프로세스 안에서 겹치면 예외다) */
+    private static final Object CHECKING = new Object();
+
+    /**
+     * {@link #check(File)} 의 몸 (시험이 스레드를 정한다).
+     * @param root   rootfs 폴더
+     * @param onMain 메인 스레드에서 불렸다: 잠금을 기다리지 않는다
+     * @param later  메인 스레드 대신 기다리고 확인할 뒷 스레드
+     * @return {@link #ensure} 가 바꾼 지점 수 (건너뛰었거나 뒷 스레드에 넘겼으면 0)
+     */
+    static int check(File root, boolean onMain, java.util.concurrent.Executor later) {
+        synchronized (CHECKING) {
+            return checkOnce(root, onMain, later);
+        }
+    }
+
+    private static int checkOnce(File root, boolean onMain, java.util.concurrent.Executor later) {
         File lockFile = new File(root, SWAP_LOCK);
         // 잠금 폴더가 없으면 게스트 패처가 돈 적이 없는 rootfs 다: 겹칠 것이 없다
         if (!lockFile.getParentFile().isDirectory()) return checkLocked(root);
         try (FileChannel ch = FileChannel.open(lockFile.toPath(), StandardOpenOption.CREATE, StandardOpenOption.WRITE)) {
-            FileLock lock = null;
-            for (int i = 0; i < LOCK_TRIES && lock == null; i++) {
+            FileLock lock = ch.tryLock();
+            if (lock == null && onMain) {
+                Log.i(LinuxRuntime.TAG, "glibc: 게스트가 짝을 바꿔 넣는 중이라 확인을 뒷 스레드에서 기다린다");
+                later.execute(() -> check(root, false, later));
+                return 0;
+            }
+            for (int i = 1; i < LOCK_TRIES && lock == null; i++) {
+                Thread.sleep(LOCK_WAIT_MS);
                 lock = ch.tryLock();
-                if (lock == null) Thread.sleep(LOCK_WAIT_MS);
             }
             if (lock == null) {
                 Log.w(LinuxRuntime.TAG, "glibc: 게스트가 짝을 바꿔 넣는 중이라 이번에는 확인을 건너뛴다");

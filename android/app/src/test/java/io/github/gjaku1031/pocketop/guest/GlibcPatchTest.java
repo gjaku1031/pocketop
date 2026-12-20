@@ -141,6 +141,41 @@ class GlibcPatchTest {
         assertArrayEquals(patched("2.8"), get(LIBC));
     }
 
+    @Test void 메인_스레드에서는_잠금을_기다리지_않고_뒷_스레드에_넘긴다() throws Exception {
+        // 리뷰 권고: 기다림(최대 1초)이 폰 터미널을 여는 UI 스레드에서 돌면 화면이 멈춘다
+        put(LD, patched("2.8"));
+        put(LIBC, patched("2.3"));
+        put(LD + ".distrib", elf("2.8", false));
+        put(LIBC + ".distrib", elf("2.8", false));
+        Files.createDirectories(root.resolve(GlibcPatch.SWAP_LOCK).getParent());
+        Path held = root.resolve("held");
+        Process p;
+        try {
+            p = new ProcessBuilder("python3", "-c",
+                    "import fcntl, sys, time; f = open(sys.argv[1], 'w'); fcntl.lockf(f, fcntl.LOCK_EX); open(sys.argv[2], 'w').close(); time.sleep(5)",
+                    root.resolve(GlibcPatch.SWAP_LOCK).toString(), held.toString()).start();
+        } catch (IOException e) {
+            Assumptions.assumeTrue(false, "python3 이 없다");
+            return;
+        }
+        java.util.List<Runnable> later = new java.util.ArrayList<>();
+        try {
+            for (int i = 0; i < 100 && !Files.exists(held); i++) Thread.sleep(50);
+            Assumptions.assumeTrue(Files.exists(held), "잠금을 쥐는 프로세스가 뜨지 않았다");
+            long start = System.nanoTime();
+            assertEquals(0, GlibcPatch.check(root.toFile(), true, later::add));
+            assertTrue(System.nanoTime() - start < 500_000_000L, "기다리지 않는다");
+            assertEquals(1, later.size(), "뒷 스레드에 넘김");
+            assertArrayEquals(patched("2.3"), get(LIBC), "게스트가 바꾸는 중에는 건드리지 않는다");
+        } finally {
+            p.destroy();
+            p.waitFor();
+        }
+        // 뒷 스레드가 잠금이 풀린 뒤 바로잡는다
+        later.get(0).run();
+        assertArrayEquals(patched("2.8"), get(LIBC));
+    }
+
     @Test void 표시가_없으면_임시_파일은_쓰다_만_것이라_지운다() throws IOException {
         put(LIBC, patched("2.3"));
         put(LIBC + GlibcPatch.PAIR, new byte[10]);

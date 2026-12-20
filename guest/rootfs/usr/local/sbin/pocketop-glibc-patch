@@ -167,15 +167,25 @@ my $LOCK = "$ROOT/var/lib/pocketop/glibc-swap.lock";
 my $PAIR = '.pocketop-pair';
 sub shown { my ($f) = @_; return substr($f, length $ROOT) }
 
-# 마치지 못하고 끝낸다: 알리기만 하고 apt 는 성공으로 둔다 (DPkg::Post-Invoke 의 다음 훅도 돌게)
+# 마치지 못하고 끝낸다: 알리고 apt 는 성공으로 둔다 (DPkg::Post-Invoke 의 다음 훅도 돌게).
+# apt 출력 한 줄은 지나가 버리므로 로그인 경고(FLAG)에도 남긴다. 고정(PIN)은 걸지 않는다: 진짜 경로의 짝은 맞고, 다음 apt 가 다시 한다.
+# resumes: 표시(MARK)를 둔 뒤라 남은 것을 앱이 켤 때(GlibcPatch)나 다음 apt 가 이어서 한다. 아니면 다음 apt 가 처음부터 다시 한다
 sub stop {
-    my ($what) = @_;
-    print STDERR t("\n!!! Pocketop: glibc 패치를 마치지 못했어요 ($what). 다음에 apt 를 쓰거나 Pocketop 을 다시 켤 때 이어서 해요.\n",
-                   "\n!!! Pocketop: couldn’t finish patching glibc ($what). It continues the next time apt runs or Pocketop starts.\n");
+    my ($what, $resumes) = @_;
+    my $msg = $resumes
+        ? t("Pocketop: glibc 패치를 마치지 못했어요 ($what). 다음에 apt 를 쓰거나 Pocketop 을 다시 켤 때 이어서 해요.\n",
+            "Pocketop: couldn’t finish patching glibc ($what). It continues the next time apt runs or Pocketop starts.\n")
+        : t("Pocketop: glibc 패치를 마치지 못했어요 ($what). 다음에 apt 를 쓸 때 다시 해요.\n",
+            "Pocketop: couldn’t finish patching glibc ($what). It tries again the next time apt runs.\n");
+    print STDERR "\n!!! $msg";
+    if (!$main::test) {
+        system('mkdir', '-p', "$ROOT/var/lib/pocketop");
+        if (open(my $f, '>', "$ROOT$FLAG")) { print $f $msg; close $f }
+    }
     exit 0;
 }
 
-# 앱(GlibcPatch.check)과 같은 잠금을 잡는다. 앱은 잡혀 있으면 기다리지 않고 건너뛰므로 여기서는 잠깐 기다린다
+# 앱(GlibcPatch.check)과 같은 잠금을 잡는다. 앱은 1초까지만 기다리고(메인 스레드에서는 뒷 스레드가) 건너뛰므로 여기서는 더 기다린다
 sub take_lock {
     system('mkdir', '-p', dir_of($LOCK));
     sysopen(my $h, $LOCK, O_RDWR | O_CREAT, 0644) or stop(shown($LOCK) . ": $!");
@@ -199,7 +209,7 @@ sub recover {
         my %after = map { my $v = version_of(-e "$_$PAIR" ? "$_$PAIR" : $_); ((defined $v ? $v : '?') => 1) } @files;
         if (keys %after == 1 && !exists $after{'?'}) {
             for my $real (@pending) {
-                rename("$real$PAIR", $real) or stop(shown($real) . ": $!");
+                rename("$real$PAIR", $real) or stop(shown($real) . ": $!", 1);
                 print STDERR t("pocketop-glibc-patch: 끊긴 바꿔 넣기를 마저 했어요: ${\ shown($real)}\n", "pocketop-glibc-patch: finished an interrupted swap: ${\ shown($real)}\n");
             }
             @pending = ();
@@ -229,7 +239,7 @@ sub swap {
     rename("$MARK.new", $MARK) or $undo->(shown($MARK) . ": $!");
     sync_dir(dir_of($MARK));
     # 표시를 둔 뒤의 실패: 표시와 남은 임시 파일을 두면 다음 recover(이 스크립트나 앱)가 마저 한다
-    for my $real (@real) { rename("$real$PAIR", $real) or stop(shown($real) . ": $!") }
+    for my $real (@real) { rename("$real$PAIR", $real) or stop(shown($real) . ": $!", 1) }
     sync_dir(dir_of($files[0]));
     unlink $MARK;
     sync_dir(dir_of($MARK));
@@ -272,5 +282,9 @@ if (@left) {
 }
 # 다시 성공하면 (규칙을 고친 뒤 등) 경고와 우리가 건 고정을 푼다. 고정을 먼저 지운다:
 # 그 사이에 끊겨도 표시(FLAG)가 남아 다음에 다시 풀고, 표시만 먼저 지우면 고정이 경고 없이 남는다
-if ($ok && -e "$ROOT$FLAG") { unlink "$ROOT$PIN"; unlink "$ROOT$FLAG"; print STDERR t("pocketop-glibc-patch: libc6 고정을 풀었어요\n", "pocketop-glibc-patch: libc6 is no longer pinned\n") }
+if ($ok && -e "$ROOT$FLAG") {
+    my $pinned = -e "$ROOT$PIN";   # 마치지 못한 것(stop)만 남긴 경고에는 고정이 없다
+    unlink "$ROOT$PIN"; unlink "$ROOT$FLAG";
+    print STDERR t("pocketop-glibc-patch: libc6 고정을 풀었어요\n", "pocketop-glibc-patch: libc6 is no longer pinned\n") if $pinned;
+}
 exit 0;   # apt 를 실패로 만들지는 않는다 (경고만)
