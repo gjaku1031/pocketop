@@ -1,5 +1,8 @@
 package io.github.gjaku1031.pocketop.connectrace;
 
+import io.github.gjaku1031.pocketop.door.DoorAuth;
+import io.github.gjaku1031.pocketop.door.DoorKeys;
+import io.github.gjaku1031.pocketop.door.Residents;
 import android.system.ErrnoException;
 import android.system.Os;
 import android.system.OsConstants;
@@ -44,6 +47,8 @@ import java.util.concurrent.locks.LockSupport;
 public final class ConnectRaceMain {
     public static final String TAG = "PocketopConnectRace";
     static final String RUN = "run", STOP = "stop", STATUS = "status";
+    /** 셸의 명령 줄에서 이 상주를 알아보는 main 클래스 이름 ({@link Residents}) */
+    private static final String MAIN = ConnectRaceMain.class.getName();
     /** status·stop 이 내는 한 줄의 머리 (Pocketop 이 app_process 의 다른 출력과 가려 읽는다) */
     static final String STATUS_HEAD = "경주 상태: ";
     /** 상주가 마지막 결과를 적어 두는 파일: status 는 다른 프로세스라 여기서 읽는다. 셸만 쓰는 폴더 */
@@ -87,9 +92,9 @@ public final class ConnectRaceMain {
         int me = android.os.Process.myPid();
 
         // 하나만 돈다. 내 인자는 /proc 에서 다시 읽는다: 남의 것과 같은 잣대로 견준다
-        Residents.Proc self = Residents.read(me);
+        Residents.Proc self = Residents.read(me, MAIN);
         if (self == null) self = new Residents.Proc(me, Long.MAX_VALUE, List.of(args));
-        Residents.Plan plan = Residents.plan(self, Residents.running(me));
+        Residents.Plan plan = Residents.plan(self, Residents.running(me, MAIN, RUN));
         for (int pid : plan.kill()) {
             Log.i(TAG, "인자가 다른 옛 상주 pid " + pid + " 를 내림: " + kill(pid));
         }
@@ -206,7 +211,7 @@ public final class ConnectRaceMain {
 
     // ================= stop · status =================
     private static String stop() {
-        List<Residents.Proc> all = Residents.running(android.os.Process.myPid());
+        List<Residents.Proc> all = Residents.running(android.os.Process.myPid(), MAIN, RUN);
         if (all.isEmpty()) return "상주 없음 (내릴 것 없음)";
         List<String> done = new ArrayList<>();
         for (Residents.Proc p : all) done.add("pid " + p.pid() + " " + kill(p.pid()));
@@ -227,7 +232,7 @@ public final class ConnectRaceMain {
 
     private static String status() {
         List<String> parts = new ArrayList<>();
-        List<Residents.Proc> all = Residents.running(android.os.Process.myPid());
+        List<Residents.Proc> all = Residents.running(android.os.Process.myPid(), MAIN, RUN);
         if (all.isEmpty()) parts.add("상주 없음");
         for (Residents.Proc p : all) {
             List<String> a = p.args();

@@ -1,7 +1,7 @@
 package io.github.gjaku1031.pocketop.clip;
 
 import io.github.gjaku1031.pocketop.connectrace.ClipDoor;
-import io.github.gjaku1031.pocketop.connectrace.DoorAuth;
+import io.github.gjaku1031.pocketop.door.DoorAuth;
 import io.github.gjaku1031.pocketop.text.NotShown;
 
 import java.io.IOException;

@@ -4,8 +4,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
-import io.github.gjaku1031.pocketop.connectrace.DoorAuth;
-import io.github.gjaku1031.pocketop.connectrace.TestDoorKeys;
+import io.github.gjaku1031.pocketop.door.DoorAuth;
+import io.github.gjaku1031.pocketop.door.TestDoorKeys;
 
 import org.junit.jupiter.api.Test;
 

@@ -24,11 +24,11 @@
 - 앱 프로세스의 메모리: release 빌드의 앱 프로세스는 dumpable 이 아니다. zygote 가 uid 를 바꿀 때 커널이 dumpable 을 0 으로 둔다. 그래서 같은 uid 의 게스트도 `/proc/<앱 pid>/mem` 을 읽거나 ptrace 로 붙지 못한다.
   - 실험: dumpable=1 이면 읽히고, 0 이면 둘 다 막혔다. 앱이 따로 `prctl` 을 부를 까닭이 없어 넣지 않았다.
   - **debuggable 빌드(개발판)는 dumpable 이라 문 좁히기가 무력하다.** 같은 uid 의 게스트가 앱 메모리를 읽거나 ptrace 로 붙어 앱 대신 서명을 시킬 수 있다. 이 ADR 이 지키는 것은 release 빌드뿐이다.
-  - 앱은 시작할 때 한 번 본다 (`connectrace.DumpableCheck`): dumpable 이 아니면 커널이 `/proc/self/mem` 을 root 것으로 보인다. release 인데 주인이 제 uid 면 `PocketopDoorKey` 에 "경고:" 로 시작하는 줄을 남긴다. 판단은 그 한 번의 stat 뿐이다.
+  - 앱은 시작할 때 한 번 본다 (`door.DumpableCheck`): dumpable 이 아니면 커널이 `/proc/self/mem` 을 root 것으로 보인다. release 인데 주인이 제 uid 면 `PocketopDoorKey` 에 "경고:" 로 시작하는 줄을 남긴다. 판단은 그 한 번의 stat 뿐이다.
 - 결론: **같은 uid 에서 완전히 가를 수는 없다.** E 가 가장 많이 좁힌다. 남는 것은 아래 "남는 것" 에 적었다.
 
 ## 결정
-1. **앱은 Android Keystore 의 EC P-256 키로 서명해 앱임을 보인다** (`connectrace.DoorKey`, 별칭 `pocketop-door`, 처음 서명할 때 만든다).
+1. **앱은 Android Keystore 의 EC P-256 키로 서명해 앱임을 보인다** (`door.DoorKey`, 별칭 `pocketop-door`, 처음 서명할 때 만든다).
    - 문 → 앱: `<hello> <문 nonce>`.
    - 앱 → 문: `<앱 nonce> <서명(문 이름|c|문 nonce|앱 nonce|포트)>`.
    - 문 → 앱: `<상주의 제 키로 한 서명(문 이름|s|앱 nonce|포트)>` (결정 4).
@@ -52,7 +52,7 @@
    - 상주의 시작 인자는 `<패키지 이름> <앱 uid>` 다. 지난 것(`clipToken`, door-narrow 판의 `doorToken`, 입력·일꾼의 `token`)은 지운다. 앞 판의 `token` 은 앞 판 상주를 끝낼 때까지만 둔다 (결정 6).
 5. **문의 첫 줄 머리의 끝 숫자를 올린다**: `POCKETOPCLIP3`·`POCKETOPINPUT3`·`POCKETOPWORK3` (2 는 Keystore 서명, 3 은 상주의 제 키와 일꾼의 새 일 넷). 숫자가 다른 상주와 새 앱은 서로를 "문이 아님" 으로 보고 말을 섞지 않는다.
    - 일꾼: 앱이 `POCKETOPWORK2` 상주를 보면 닿지 않은 것으로 보고, 새 일 넷(권한 주기·능력 묻기·자식 프로세스 한도·dex 보기)도 옛 일도 셸 길로 간다 (`ShellWorker.orShell`). 다음에 셸로 띄울 때 인자가 달라 새 상주가 옛것을 내린다.
-6. **올라오는 폰** (앞 판 상주가 살아 있을 때 새 앱이 갈아 치우는 길, `connectrace.LegacyResident`).
+6. **올라오는 폰** (앞 판 상주가 살아 있을 때 새 앱이 갈아 치우는 길, `door.LegacyResident`).
    - 새 앱은 앞 판 문을 "문이 아님" 으로 보고, 그 기능은 상주가 없을 때의 길로 간다.
    - 무선 디버깅에 붙으면 새 상주를 띄운다. 인자가 달라 새것이 옛것을 내린다 (`Residents`). 그 뒤 앞 판 토큰을 지운다.
    - 무선 디버깅이 꺼져 있으면, 끝내라는 말이 있는 상주에게 prefs 에 남은 앞 판 토큰으로 옛 방식대로 끝내라고 한다. 앱이 시작할 때 한 번 한다.

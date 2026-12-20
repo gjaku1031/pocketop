@@ -1,4 +1,4 @@
-package io.github.gjaku1031.pocketop.connectrace;
+package io.github.gjaku1031.pocketop.door;
 
 import java.io.ByteArrayOutputStream;
 import java.io.File;
@@ -20,7 +20,7 @@ import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
 
 /**
- * 셸 uid 프로세스가 여는 문에서 서로를 확인하는 법 (ADR-0030 결정 2, ADR-0037). 클립보드 문({@link ClipDoor})과 입력 문
+ * 셸 uid 프로세스가 여는 문에서 서로를 확인하는 법 (ADR-0030 결정 2, ADR-0037). 클립보드 문({@code connectrace.ClipDoor})과 입력 문
  * ({@code shellinput.InputDoor})이 같이 쓴다.
  * <p>
  * 문은 127.0.0.1 TCP 다: 셸 도메인의 유닉스 소켓에는 앱이 붙지 못한다 (AOSP sepolicy 의 connectto 는 adbd·자기 자신뿐).
@@ -119,7 +119,7 @@ public final class DoorAuth {
      * @param port      앱이 붙은 포트 = 문이 듣는 포트
      * @return 서명할 글
      */
-    static String proofText(String bind, String doorNonce, String appNonce, int port) {
+    public static String proofText(String bind, String doorNonce, String appNonce, int port) {
         return bind + "|c|" + doorNonce + "|" + appNonce + "|" + port;
     }
 

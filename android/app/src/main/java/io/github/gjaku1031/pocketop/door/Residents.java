@@ -1,4 +1,4 @@
-package io.github.gjaku1031.pocketop.connectrace;
+package io.github.gjaku1031.pocketop.door;
 
 import java.io.File;
 import java.io.IOException;
@@ -21,7 +21,7 @@ import java.util.List;
  * </ul>
  * 먼저·나중은 {@code /proc/<pid>/stat} 의 시작 시각으로 본다 (pid 는 돌아서 다시 쓰인다).
  * <p>
- * 셸 uid 프로세스가 둘이다: 연결 순간 경주({@link ConnectRaceMain})와 입력 상주({@code shellinput.ShellInputMain}, ADR-0037).
+ * 셸 uid 프로세스가 둘이다: 연결 순간 경주({@code connectrace.ConnectRaceMain})와 입력 상주({@code shellinput.ShellInputMain}, ADR-0037).
  * 종류마다 따로 하나씩 돈다: 찾을 때 진입 클래스 이름을 준다.
  */
 public final class Residents {
@@ -30,7 +30,7 @@ public final class Residents {
     /** 셸 uid (AID_SHELL): 상주는 Pocketop 의 셸 권한(adb)으로만 뜬다 */
     static final int SHELL_UID = 2000;
 
-    /** 상주 하나: args = 명령 줄에서 {@link ConnectRaceMain} 클래스 이름 뒤 ("run", 목표, 폴링, APK) */
+    /** 상주 하나: args = 명령 줄에서 상주의 main 클래스 이름 뒤 ("run", 목표, 폴링, APK) */
     public record Proc(int pid, long startTicks, List<String> args) {
         boolean olderThan(Proc o) { return startTicks < o.startTicks || (startTicks == o.startTicks && pid < o.pid); }
     }
@@ -101,9 +101,6 @@ public final class Residents {
         return args == null ? null : new Proc(pid, startTicks(stat), args);
     }
 
-    /** 지금 도는 연결 순간 경주의 상주들 */
-    static List<Proc> running(int self) { return running(self, ConnectRaceMain.class.getName(), ConnectRaceMain.RUN); }
-
     /**
      * 지금 도는 mainClass 의 상주들 (첫 인자가 runVerb 인 것만, self 는 뺀다). 셸 uid 가 app_process 로 띄운 것만 센다 ({@link #parse})
      */
@@ -120,8 +117,6 @@ public final class Residents {
         }
         return out;
     }
-
-    static Proc read(int pid) { return read(pid, ConnectRaceMain.class.getName()); }
 
     /** 그 pid 가 셸이 mainClass 로 띄운 프로세스(상주·stop·status)면 그 정보, 아니거나 못 읽으면 null */
     public static Proc read(int pid, String mainClass) {

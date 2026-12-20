@@ -20,7 +20,7 @@
    - 셸 명령을 받지 않는다. 인자는 `force` 의 화면 id(수 19자리까지) 하나뿐이다. 꼴이 하나라도 틀리면 거절한다 (`WorkerRequest.parse`).
    - 프로그램은 절대 경로와 정해 둔 인자 배열로 띄운다. 셸을 거치지 않는다 (`WorkerJobs`).
    - 출력의 꼴은 셸 길의 것과 같다. 앱은 같은 코드로 읽는다 (`MemoryTrim.parse`, `SfDump`, `ShellUsage`).
-3. **문은 다른 상주의 문과 같은 방식이다** (`connectrace.DoorAuth`): 127.0.0.1 TCP, 상대 소켓 uid 확인, 토큰 HMAC, 시한.
+3. **문은 다른 상주의 문과 같은 방식이다** (`door.DoorAuth`): 127.0.0.1 TCP, 상대 소켓 uid 확인, 토큰 HMAC, 시한.
    - 토큰은 따로 만든다. 증명에 문의 이름(`worker`)을 섞어 다른 문에서 엿본 증명을 쓰지 못한다.
    - 연결 하나에 부탁 하나다. 상주는 연결을 하나씩 받는다: 메모리 정리와 SF 덤프가 겹치지 않는다.
 4. **일마다 횟수 한도가 있다** (`WorkerLimits`, 1분 창): `trim` 1번, `force`·`reset` 10번, `displays`·`scheduler` 30번, `usage` 45번, `who` 60번, `quit` 10번, `grant-secure`·`child-limit` 5번, `capability` 10번, `dex` 30번. 넘으면 `err limit` 으로 답하고 하지 않는다. 앱은 그때 셸 길로 다시 하지 않는다.

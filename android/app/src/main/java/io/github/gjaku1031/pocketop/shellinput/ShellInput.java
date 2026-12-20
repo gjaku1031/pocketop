@@ -20,7 +20,7 @@ import android.widget.Toast;
 
 import io.github.gjaku1031.pocketop.R;
 import io.github.gjaku1031.pocketop.capability.Api;
-import io.github.gjaku1031.pocketop.connectrace.DoorAuth;
+import io.github.gjaku1031.pocketop.door.DoorAuth;
 import io.github.gjaku1031.pocketop.input.KeyLocations;
 import io.github.gjaku1031.pocketop.input.KeyStroke;
 import io.github.gjaku1031.pocketop.pacesetter.MonitorPacesetter;
@@ -64,7 +64,7 @@ public final class ShellInput {
     static final String PREFS = "pocketop-shell-input";
     private static final String LAUNCHED = "launched", LEGACY_TOKEN = "token", DOOR_TOKEN = "doorToken";   // 문 토큰은 지난 것 (상주의 제 키로 바뀜): 지운다
     /** 앱의 문 서명 키 (ADR-0074) */
-    private final io.github.gjaku1031.pocketop.connectrace.DoorAuth.Signer signer = io.github.gjaku1031.pocketop.connectrace.DoorKey.signer();
+    private final io.github.gjaku1031.pocketop.door.DoorAuth.Signer signer = io.github.gjaku1031.pocketop.door.DoorKey.signer();
     /** Pocketop 이 뜬 뒤·무선 디버깅이 켜진 뒤(adbd 가 포트를 열기까지) 기다렸다 띄운다. 연결 순간 경주의 셸과 겹치지 않게 조금 뒤다 */
     private static final long START_MS = 5_000, WIRELESS_MS = 5_000, SHELL_MS = 20_000;
     private static final long ALIVE_MS = 1_000;
@@ -180,7 +180,7 @@ public final class ShellInput {
         if (prefs.contains(DOOR_TOKEN)) prefs.edit().remove(DOOR_TOKEN).apply();
         String old = prefs.getString(LEGACY_TOKEN, null);
         if (old == null) return;
-        io.github.gjaku1031.pocketop.connectrace.LegacyResident.Outcome o = io.github.gjaku1031.pocketop.connectrace.LegacyResident.retire(
+        io.github.gjaku1031.pocketop.door.LegacyResident.Outcome o = io.github.gjaku1031.pocketop.door.LegacyResident.retire(
                 DoorAuth.readPort(InputDoor.PORT_FILE), old, InputDoor.LEGACY_HELLO, InputDoor.BIND, out -> out.write(InputWire.QUIT));
         Log.i(TAG, "앞 판 입력 상주 끝내기 → " + o);
         if (o.forget()) prefs.edit().remove(LEGACY_TOKEN).apply();
@@ -424,7 +424,7 @@ public final class ShellInput {
         main.removeCallbacks(retry);
         // 무선 디버깅을 쓰지 않기로 했으면 상주가 없다: 붙어 보지 않는다. 다시 쓰면 띄운 뒤 붙는다 (useChanged)
         if (!on() || quitting || link != null || !PocketopSettings.wirelessUse(app)) return;
-        link = new InputLink(() -> DoorAuth.readPort(InputDoor.PORT_FILE), new DoorAuth.App(signer, io.github.gjaku1031.pocketop.connectrace.DoorKeys.residentKey(io.github.gjaku1031.pocketop.connectrace.DoorKeys.pubFile(InputDoor.PORT_FILE))), main::post, events, ShellInput::raiseReader);
+        link = new InputLink(() -> DoorAuth.readPort(InputDoor.PORT_FILE), new DoorAuth.App(signer, io.github.gjaku1031.pocketop.door.DoorKeys.residentKey(io.github.gjaku1031.pocketop.door.DoorKeys.pubFile(InputDoor.PORT_FILE))), main::post, events, ShellInput::raiseReader);
         link.start();
     }
 

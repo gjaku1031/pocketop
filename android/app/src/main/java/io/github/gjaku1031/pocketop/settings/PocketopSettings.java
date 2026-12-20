@@ -58,8 +58,8 @@ public final class PocketopSettings {
      * 장치 열쇠는 폰 화면 마이크 타일·{@code gui "mic use"} 가 쓴다 (가져오기는 꼴만 본다, {@link #micKey}). 쓰는 중에도 바로 바뀐다
      */
     public static final String MIC_DEVICE = "micDevice";
-    /** {@link #MONITOR_HZ} 의 커스텀 범위: 경주 상주가 받는 목표 범위 그대로 ({@code connectrace.RaceShell}) */
-    public static final int MONITOR_HZ_MIN = io.github.gjaku1031.pocketop.connectrace.ConnectRace.MIN_HZ, MONITOR_HZ_MAX = io.github.gjaku1031.pocketop.connectrace.ConnectRace.MAX_HZ;
+    /** {@link #MONITOR_HZ} 의 커스텀 범위 (Hz). 경주 상주가 받는 목표 범위도 이것이다 ({@code connectrace.ConnectRace.MIN_HZ}) */
+    public static final int MONITOR_HZ_MIN = 30, MONITOR_HZ_MAX = 360;
     /** {@link #MONITOR_HZ} 가 이 값이면 연결 순간 경주를 끈다 */
     public static final int MONITOR_HZ_OFF = 60;
     /** 폰 터미널의 글자 크기 (ITEMS 의 슬라이더, Ctrl + / − / 0 으로도, #101) */

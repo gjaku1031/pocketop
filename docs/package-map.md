@@ -160,7 +160,6 @@
 | `ClipDoor` |  |  |  |  |
 | `ConnectRace` |  |  |  |  |
 | `ConnectRaceMain` |  |  |  | `class.getName()` 으로 상주를 띄우고 찾음 |
-| `DoorAuth` |  |  |  |  |
 | `Hal` |  |  |  |  |
 | `HalFailure` |  |  |  |  |
 | `HalMode` |  |  |  |  |
@@ -170,10 +169,20 @@
 | `RaceShell` |  |  |  |  |
 | `RaceTrial` |  |  |  |  |
 | `Rehearsal` |  |  |  |  |
-| `Residents` |  |  |  |  |
 | `SamsungPlugHint` |  |  |  |  |
 | `ShellClipboard` |  |  |  |  |
 | `package-info` |  |  |  |  |
+
+### `door`
+
+| 파일 | 갈 곳 | 묶음 | 까닭 | 표시 |
+|---|---|---|---|---|
+| `DoorAuth` |  |  | 상주 셋이 함께 쓰는 문 |  |
+| `DoorKey` |  |  | 상주 셋이 함께 쓰는 문 |  |
+| `DoorKeys` |  |  | 상주 셋이 함께 쓰는 문 |  |
+| `DumpableCheck` |  |  | 상주 셋이 함께 쓰는 문 |  |
+| `LegacyResident` |  |  | 상주 셋이 함께 쓰는 문 |  |
+| `Residents` |  |  | 상주 셋이 함께 쓰는 문 |  |
 
 ### `failure`
 

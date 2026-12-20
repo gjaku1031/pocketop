@@ -1,6 +1,6 @@
 package io.github.gjaku1031.pocketop.inputprobe;
 
-import io.github.gjaku1031.pocketop.connectrace.DoorAuth;
+import io.github.gjaku1031.pocketop.door.DoorAuth;
 import io.github.gjaku1031.pocketop.shellinput.InputDoor;
 import io.github.gjaku1031.pocketop.shellinput.InputWire;
 

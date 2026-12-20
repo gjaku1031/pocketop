@@ -8,9 +8,9 @@ import android.system.OsConstants;
 import android.system.StructPollfd;
 import android.util.Log;
 
-import io.github.gjaku1031.pocketop.connectrace.DoorAuth;
-import io.github.gjaku1031.pocketop.connectrace.DoorKeys;
-import io.github.gjaku1031.pocketop.connectrace.Residents;
+import io.github.gjaku1031.pocketop.door.DoorAuth;
+import io.github.gjaku1031.pocketop.door.DoorKeys;
+import io.github.gjaku1031.pocketop.door.Residents;
 import io.github.gjaku1031.pocketop.text.NotShown;
 
 import java.io.BufferedReader;

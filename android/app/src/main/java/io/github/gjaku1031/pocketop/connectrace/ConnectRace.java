@@ -1,5 +1,8 @@
 package io.github.gjaku1031.pocketop.connectrace;
 
+import io.github.gjaku1031.pocketop.door.DoorAuth;
+import io.github.gjaku1031.pocketop.door.DoorKey;
+import io.github.gjaku1031.pocketop.door.DoorKeys;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.database.ContentObserver;
@@ -40,8 +43,8 @@ import java.util.function.Consumer;
 @NotShown("셸 프로세스의 로그와 디버그 인텐트의 답")
 public final class ConnectRace {
     public static final String TAG = ConnectRaceMain.TAG;
-    /** 목표 주사율의 범위 (Hz): 상주가 받는 값이자 Pocketop 설정 monitorHz 의 커스텀 범위 */
-    public static final int MIN_HZ = 30, MAX_HZ = 360;
+    /** 목표 주사율의 범위 (Hz): 상주가 받는 값이자 Pocketop 설정 monitorHz 의 커스텀 범위 (상수라 셸 프로세스에도 값으로 들어간다) */
+    public static final int MIN_HZ = PocketopSettings.MONITOR_HZ_MIN, MAX_HZ = PocketopSettings.MONITOR_HZ_MAX;
     /** 이 기기의 시험 값을 두는 곳 ({@link RaceTrial}) */
     static final String PREFS = "pocketop-connect-race";
     /** 무선 디버깅 스위치 (pacesetter.MonitorPacesetter 와 같은 숨은 이름) */
