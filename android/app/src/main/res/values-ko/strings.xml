@@ -13,7 +13,7 @@
     <string name="home_desktop_limit_on">프로그램 수 한도 켜짐 — %1$s 필요</string>
     <string name="home_desktop_limit_unknown">프로그램 수 한도 확인 안 됨 — %1$s 필요</string>
     <string name="home_desktop_way_wireless">무선 디버깅</string>
-    <string name="home_desktop_way_both">무선 디버깅 또는 개발자 옵션</string>
+    <string name="home_desktop_way_both">개발자 옵션 또는 무선 디버깅</string>
     <string name="home_moonlight">게임 스트리밍</string>
     <string name="home_wireless">무선 디버깅</string>
     <string name="home_wireless_on">켜짐</string>
@@ -899,7 +899,7 @@
     <string name="settings_skip">생체 확인 건너뛰기</string>
     <string name="settings_skip_sub">시험용 빌드 전용. 앱을 다시 시작하면 꺼짐</string>
     <string name="settings_wireless_use_on">켜면 폰의 무선 디버깅도 켬. 데스크톱 앱 종료 방지, 고주사율·기준 화면에 필요. 폰을 다시 시작하면 자동으로 다시 켬</string>
-    <string name="settings_wireless_use_off">끄면 폰의 무선 디버깅도 끔. 프로그램 수 한도를 풀지 않았으면 데스크톱 앱이 종료될 수 있음(안드로이드 14 이상은 개발자 옵션의 ‘자식 프로세스 제한 사용 중지’로도 해제). 모니터는 기본 주사율. 폰 터미널과 게임 스트리밍은 그대로</string>
+    <string name="settings_wireless_use_off">끄면 폰의 무선 디버깅도 끔. 프로그램 수 한도를 풀지 않았으면 데스크톱 앱이 종료될 수 있음(안드로이드 14 이상은 개발자 옵션의 ‘자식 프로세스 제한 사용 중지’로 해제 권장). 모니터는 기본 주사율. 폰 터미널과 게임 스트리밍은 그대로</string>
     <string name="settings_pair">페어링</string>
     <string name="settings_pair_done">페어링됨</string>
     <string name="settings_pair_lost">페어링 해제됨 — 다시 페어링 필요</string>
@@ -1300,10 +1300,12 @@
     <string name="guide_dex_display">연결된 디스플레이</string>
     <string name="guide_dex_mirror">미러링으로</string>
     <string name="guide_dex_done">이 설정은 Pocketop이 확인할 수 없음. 이미 껐으면 다음으로. DeX가 모니터를 가져가면 알림</string>
-    <string name="guide_wireless_intro">안드로이드는 앱이 프로그램을 많이 띄우면 일부를 종료합니다. 무선 디버깅으로 이 한도를 풀면 데스크톱이 종료되지 않습니다(안드로이드 14 이상은 개발자 옵션의 ‘자식 프로세스 제한 사용 중지’로도 가능). 모니터 고주사율에는 무선 디버깅이 필요합니다.</string>
+    <string name="guide_wireless_intro">안드로이드는 앱이 프로그램을 많이 띄우면 일부를 종료합니다. 무선 디버깅으로 이 한도를 풀면 데스크톱이 종료되지 않습니다. 모니터 고주사율에는 무선 디버깅이 필요합니다.</string>
+    <string name="guide_wireless_intro_developer">안드로이드는 앱이 프로그램을 많이 띄우면 일부를 종료합니다. 개발자 옵션의 ‘자식 프로세스 제한 사용 중지’를 켜면 이 한도가 풀려 데스크톱이 종료되지 않습니다(권장). 무선 디버깅 페어링으로도 풀 수 있고, 모니터 고주사율 등 더 좋게 쓰려면 페어링이 필요합니다.</string>
     <string name="guide_wireless_notices">페어링 코드는 Pocketop 알림에 입력. 알림이 꺼져 있으니 먼저 켜기</string>
     <string name="guide_wireless_notices_open">알림 설정 열기</string>
     <string name="guide_wireless_skip_text">지금 하지 않으면 데스크톱을 설치할 수 없습니다. 폰 터미널과 게임 스트리밍은 그대로 사용 가능.</string>
+    <string name="guide_wireless_skip_text_developer">개발자 옵션의 스위치로 한도를 풀었으면 페어링 없이 데스크톱 설치 가능. 폰 터미널과 게임 스트리밍은 그대로 사용 가능.</string>
     <string name="guide_wireless_limit_ok">프로그램 수 한도 없음. 데스크톱이 종료되지 않음</string>
     <string name="guide_wireless_limit_wait">프로그램 수 한도 해제 중. 안 되면 모니터 연결 시 다시 시도</string>
     <string name="guide_wireless_return_ok">폰을 다시 시작하면 무선 디버깅이 꺼짐. Wi-Fi에 연결되면 자동으로 다시 켬</string>
@@ -1324,7 +1326,7 @@
     <string name="guide_cable">모니터에는 영상 지원 USB-C 케이블 필요. 제품 설명의 ‘영상 출력’ 또는 ‘DP Alt Mode’ 확인 (충전용 케이블은 안 됨)</string>
     <string name="guide_desktop_ready">데스크톱 준비됨. 모니터를 연결하고 홈의 ‘우분투 데스크톱’ 타일 누르기</string>
     <string name="guide_desktop_blocked">한도를 풀지 않고 설치하면 안드로이드가 데스크톱의 프로그램을 종료합니다. 무선 디버깅으로 풀 수 있습니다.</string>
-    <string name="guide_desktop_blocked_developer">한도를 풀지 않고 설치하면 안드로이드가 데스크톱의 프로그램을 종료합니다. 무선 디버깅으로 풀거나, 개발자 옵션의 ‘자식 프로세스 제한 사용 중지’를 켜면 됩니다.</string>
+    <string name="guide_desktop_blocked_developer">한도를 풀지 않고 설치하면 안드로이드가 데스크톱의 프로그램을 종료합니다. 개발자 옵션의 ‘자식 프로세스 제한 사용 중지’를 켜거나, 무선 디버깅으로 풀면 됩니다.</string>
     <string name="guide_desktop_limit_on">프로그램 수 한도 켜짐</string>
     <string name="guide_desktop_limit_unknown">프로그램 수 한도 해제를 확인하지 못함. 개발자 옵션의 스위치를 켰어도 Pocketop이 읽지 못하는 폰이 있음</string>
     <string name="guide_desktop_open_developer">개발자 옵션 열기</string>

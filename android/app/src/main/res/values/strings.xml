@@ -13,7 +13,7 @@
     <string name="home_desktop_limit_on">Program limit on — needs %1$s</string>
     <string name="home_desktop_limit_unknown">Program limit not confirmed — needs %1$s</string>
     <string name="home_desktop_way_wireless">wireless debugging</string>
-    <string name="home_desktop_way_both">wireless debugging or developer options</string>
+    <string name="home_desktop_way_both">developer options or wireless debugging</string>
     <string name="home_moonlight">Game streaming</string>
     <string name="home_wireless">Wireless debugging</string>
     <string name="home_wireless_on">On</string>
@@ -899,7 +899,7 @@
     <string name="settings_skip">Skip the fingerprint check</string>
     <string name="settings_skip_sub">Test builds only. Turns off when the app restarts</string>
     <string name="settings_wireless_use_on">Also turns on the phone’s wireless debugging. Keeps desktop apps running and enables high refresh rate. Turned back on after a restart</string>
-    <string name="settings_wireless_use_off">Also turns off the phone’s wireless debugging. Desktop apps may be closed unless the program limit is lifted (on Android 14 and later, also with “Disable child process restrictions” in developer options). The monitor runs at its default rate. Phone terminal and game streaming still work</string>
+    <string name="settings_wireless_use_off">Also turns off the phone’s wireless debugging. Desktop apps may be closed unless the program limit is lifted (on Android 14 and later, “Disable child process restrictions” in developer options is the recommended way). The monitor runs at its default rate. Phone terminal and game streaming still work</string>
     <string name="settings_pair">Pairing</string>
     <string name="settings_pair_done">Paired</string>
     <string name="settings_pair_lost">Unpaired — pair again</string>
@@ -1300,10 +1300,12 @@
     <string name="guide_dex_display">Connected display</string>
     <string name="guide_dex_mirror">Mirroring</string>
     <string name="guide_dex_done">Pocketop can’t check this. If it’s already off, continue. You’ll get a notice if DeX takes the monitor</string>
-    <string name="guide_wireless_intro">Android closes programs when an app runs too many. Wireless debugging lifts that limit so the desktop keeps running (on Android 14 and later, “Disable child process restrictions” in developer options also works). High refresh rates need wireless debugging.</string>
+    <string name="guide_wireless_intro">Android closes programs when an app runs too many. Wireless debugging lifts that limit so the desktop keeps running. High refresh rates need wireless debugging.</string>
+    <string name="guide_wireless_intro_developer">Android closes programs when an app runs too many. Turning on “Disable child process restrictions” in developer options lifts that limit so the desktop keeps running (recommended). Pairing wireless debugging also lifts it, and it is needed for extras such as high refresh rates.</string>
     <string name="guide_wireless_notices">The pairing code goes in Pocketop’s notification. Turn notifications on first</string>
     <string name="guide_wireless_notices_open">Open notification settings</string>
     <string name="guide_wireless_skip_text">Without this you can’t install the desktop. The phone terminal and game streaming still work.</string>
+    <string name="guide_wireless_skip_text_developer">If the developer options switch lifted the limit, you can install the desktop without pairing. The phone terminal and game streaming still work.</string>
     <string name="guide_wireless_limit_ok">No limit on programs, so the desktop won’t be closed</string>
     <string name="guide_wireless_limit_wait">Lifting the program limit. If it fails, Pocketop tries again when a monitor is connected</string>
     <string name="guide_wireless_return_ok">Wireless debugging turns off on restart. Pocketop turns it back on once Wi-Fi connects</string>
@@ -1324,7 +1326,7 @@
     <string name="guide_cable">A monitor needs a USB-C cable with video support (“video output” or “DP Alt Mode”). Charging cables don’t work</string>
     <string name="guide_desktop_ready">The desktop is ready. Connect a monitor and tap the Ubuntu desktop tile</string>
     <string name="guide_desktop_blocked">Unless the limit is lifted, Android closes the desktop’s programs. Wireless debugging lifts it.</string>
-    <string name="guide_desktop_blocked_developer">Unless the limit is lifted, Android closes the desktop’s programs. Wireless debugging lifts it, or turn on “Disable child process restrictions” in developer options.</string>
+    <string name="guide_desktop_blocked_developer">Unless the limit is lifted, Android closes the desktop’s programs. Turn on “Disable child process restrictions” in developer options, or lift it with wireless debugging.</string>
     <string name="guide_desktop_limit_on">Program limit on</string>
     <string name="guide_desktop_limit_unknown">Couldn’t confirm the program limit is lifted. Some phones don’t let Pocketop read the developer options switch</string>
     <string name="guide_desktop_open_developer">Open developer options</string>

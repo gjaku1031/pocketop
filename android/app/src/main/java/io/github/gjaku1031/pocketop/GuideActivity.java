@@ -374,7 +374,12 @@ public class GuideActivity extends Activity {
         Wireless look = wirelessLook();
         wirelessDrawn = look;
         watchWireless();
-        para(Texts.get(R.string.guide_wireless_intro));
+        // 안드로이드 14 이상은 개발자 옵션의 스위치가 첫째 길, 페어링은 둘째 (사용자 12-20). 13 이하에는 스위치가 없다
+        boolean developerWay = Api.android14();
+        para(Texts.get(developerWay ? R.string.guide_wireless_intro_developer : R.string.guide_wireless_intro));
+        // 개발자 옵션이 숨어 있으면 열 화면이 없다: 그때는 아래 DEVELOPER 칸이 먼저 켜는 법을 보인다
+        boolean developerShown = Settings.Global.getInt(getContentResolver(), Settings.Global.DEVELOPMENT_SETTINGS_ENABLED, 0) == 1;
+        if (developerWay && developerShown && look.limited && look.step != WirelessStep.DONE) pill(R.string.guide_desktop_open_developer, false, this::openDeveloperOptions);
         switch (look.step) {
             case IMPOSSIBLE: warn(Capabilities.of(this).table().get(Capability.WIRELESS_DEBUGGING).why()); break;
             case NOT_USED:
@@ -398,7 +403,7 @@ public class GuideActivity extends Activity {
                 pill(R.string.settings_pair, true, this::pair);
                 break;
         }
-        para(Texts.get(R.string.guide_wireless_skip_text));
+        para(Texts.get(developerWay ? R.string.guide_wireless_skip_text_developer : R.string.guide_wireless_skip_text));
         button(Texts.get(R.string.guide_skip), Theme.SURFACE0, Theme.TEXT, this::next);
     }
 
@@ -470,14 +475,18 @@ public class GuideActivity extends Activity {
                 warn(Texts.get(look == DesktopStep.LIMITED ? R.string.guide_desktop_limit_on : R.string.guide_desktop_limit_unknown));
                 para(Texts.get(Api.android14() ? R.string.guide_desktop_blocked_developer : R.string.guide_desktop_blocked));
                 pill(R.string.ubuntu_desktop_title, true, null);
+                // 개발자 옵션의 스위치가 먼저, 무선 디버깅 페어링이 둘째 (안드로이드 14 이상, 사용자 12-20)
+                if (Api.android14()) pill(R.string.guide_desktop_open_developer, false, this::openDeveloperOptions);
                 pill(R.string.guide_desktop_to_wireless, false, () -> go(Guide.Step.WIRELESS));
-                if (Api.android14()) pill(R.string.guide_desktop_open_developer, false, () -> open(new Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS)));
                 break;
             default: installDesktop(look); break;
         }
         para(Texts.get(R.string.guide_desktop_later));
         button(Texts.get(R.string.guide_skip), Theme.SURFACE0, Theme.TEXT, this::next);
     }
+
+    /** 개발자 옵션 화면 ('자식 프로세스 제한 사용 중지' 스위치가 있는 곳) */
+    private void openDeveloperOptions() { open(new Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS)); }
 
     private void installDesktop(DesktopStep look) {
         if (installer.error() != null && installer.job() == GuestInstall.Job.DESKTOP) warn(Texts.get(R.string.guide_ubuntu_failed, installer.error()));

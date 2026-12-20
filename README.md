@@ -28,7 +28,7 @@ Tried another phone? Please send a [device report](https://github.com/gjaku1031/
 
 - A monitor and a USB-C cable that carries video. Look for "video output" or "DP Alt Mode" in the product description; charging cables don't work. For an HDMI monitor, use a USB-C to HDMI adapter that carries video.
 - About 6 GB of free storage. Setup downloads about 1.2 GB, so use Wi-Fi.
-- **Wireless debugging**, a switch in Android's Developer options. Without it Android closes the desktop's programs, so the desktop can't be installed. It is also what makes high refresh rates possible. The phone terminal and game streaming work without it.
+- **The program limit lifted.** Otherwise Android closes the desktop's programs, so the desktop can't be installed. On Android 14 and later, turn on "Disable child process restrictions" in Developer options (recommended). On Android 13 and earlier, or on phones where the app can't read that switch, pair **wireless debugging** (another switch in Developer options) instead. Wireless debugging also powers extras such as high refresh rates. The phone terminal and game streaming work without either.
 - A keyboard and a mouse, Bluetooth or USB. The phone does not replace them.
 
 Text input supports **English and Korean only**. Other CJK input methods are not supported.
@@ -38,7 +38,7 @@ Text input supports **English and Korean only**. Other CJK input methods are not
 1. On the phone, open [Releases](https://github.com/gjaku1031/pocketop/releases) and download the `.apk` file. Get it only from this repository.
 2. Open the file. If Android asks, allow your browser or file app to install unknown apps. You can turn that off again afterwards.
 3. Google Play Protect will probably warn you. [What it means, and what to tap](#if-play-protect-blocks-the-app).
-4. Open Pocketop and follow the setup guide. It installs Ubuntu, turns on wireless debugging with you, and installs the desktop.
+4. Open Pocketop and follow the setup guide. It installs Ubuntu, lifts the program limit with you (on Android 14 and later the Developer options switch comes first, then wireless debugging), and installs the desktop.
 5. Plug in the monitor and tap the **Ubuntu desktop** tile. If Samsung DeX starts instead, turn off its auto start (on newer One UI, choose mirroring instead of Extended); the guide shows where.
 
 ### If Play Protect blocks the app
