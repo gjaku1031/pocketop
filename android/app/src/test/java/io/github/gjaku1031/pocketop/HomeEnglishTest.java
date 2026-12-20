@@ -90,6 +90,13 @@ class HomeEnglishTest {
             for (WidgetValue.Line r : UsageRows.of(s, new StreamUsage(60, 1, 4, 3, 18))) { out.add(r.label()); out.add(r.value()); out.add(r.note()); }
         }
         noHangul(out);
-        assertEquals("11.28 05:49 (Sat)", SideClock.format(1795812540000L));
+        // 시계는 기기의 시간대로 적는다: 그 시각을 서울 시간으로 본다 (GitHub 의 기계는 UTC 라 11.27 20:49 (Fri) 가 된다)
+        java.util.TimeZone saved = java.util.TimeZone.getDefault();
+        try {
+            java.util.TimeZone.setDefault(java.util.TimeZone.getTimeZone("Asia/Seoul"));
+            assertEquals("11.28 05:49 (Sat)", SideClock.format(1795812540000L));
+        } finally {
+            java.util.TimeZone.setDefault(saved);
+        }
     }
 }
