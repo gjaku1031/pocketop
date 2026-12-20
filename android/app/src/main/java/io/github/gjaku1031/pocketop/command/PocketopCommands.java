@@ -1,4 +1,4 @@
-package io.github.gjaku1031.pocketop;
+package io.github.gjaku1031.pocketop.command;
 
 import android.content.Context;
 import android.content.SharedPreferences;
@@ -6,26 +6,14 @@ import android.os.Handler;
 import android.os.Looper;
 import android.util.Log;
 
+import io.github.gjaku1031.pocketop.BuildConfig;
+import io.github.gjaku1031.pocketop.PocketopActivity;
+import io.github.gjaku1031.pocketop.PocketopApp;
+import io.github.gjaku1031.pocketop.R;
+import io.github.gjaku1031.pocketop.RestartActivity;
 import io.github.gjaku1031.pocketop.failure.ShownFailure;
 import io.github.gjaku1031.pocketop.guest.GuestInstall;
 import io.github.gjaku1031.pocketop.guest.LinuxRuntime;
-import io.github.gjaku1031.pocketop.command.Call;
-import io.github.gjaku1031.pocketop.command.BackupCommands;
-import io.github.gjaku1031.pocketop.command.Command;
-import io.github.gjaku1031.pocketop.command.Commands;
-import io.github.gjaku1031.pocketop.command.DeveloperCommands;
-import io.github.gjaku1031.pocketop.command.FileCommands;
-import io.github.gjaku1031.pocketop.command.GuestCommands;
-import io.github.gjaku1031.pocketop.command.GuestPath;
-import io.github.gjaku1031.pocketop.command.Jobs;
-import io.github.gjaku1031.pocketop.command.LogCommands;
-import io.github.gjaku1031.pocketop.command.CommandStatus;
-import io.github.gjaku1031.pocketop.command.MoonlightCommands;
-import io.github.gjaku1031.pocketop.command.PacesetterCommands;
-import io.github.gjaku1031.pocketop.command.Reply;
-import io.github.gjaku1031.pocketop.command.ScreenCalls;
-import io.github.gjaku1031.pocketop.command.SettingsCommands;
-import io.github.gjaku1031.pocketop.command.UpdateCommands;
 import io.github.gjaku1031.pocketop.log.LogRedact;
 import io.github.gjaku1031.pocketop.remote.AndroidRemote;
 import io.github.gjaku1031.pocketop.moonlight.MoonlightStream;
@@ -204,7 +192,7 @@ public final class PocketopCommands {
     final io.github.gjaku1031.pocketop.remote.RemoteTunnel remote;
 
     /** 소켓을 연다. 여러 번 불러도 된다 */
-    void start() {
+    public void start() {
         main.post(this::offerUpdates);
         for (String old : OLD_MCP_FILES) {
             File f = new File(app.getFilesDir(), old);
@@ -224,7 +212,7 @@ public final class PocketopCommands {
     }
 
     /** 앞 프로세스가 남긴 일. 앱이 뜰 때 한 번, 뒷 스레드에서. 이어서 할 우분투 일이 있으면 돌아올 때는 이미 시작돼 있다 */
-    void resumeCut() {
+    public void resumeCut() {
         // 지난 프로세스가 예약한 일의 끝 (업데이트 설치·가져오기는 Pocketop 을 다시 띄운다): 폰 머리줄과 pocketop_status 에
         String done = jobs.load(BuildConfig.VERSION_CODE);
         if (done != null) announceLater(done);
@@ -253,12 +241,12 @@ public final class PocketopCommands {
     public void quitPocketop() { if (activity != null) activity.quitPocketop(true); }
 
     /** 화면이 세션에 붙었다 (메인 스레드) */
-    void attach(PocketopActivity a) {
+    public void attach(PocketopActivity a) {
         activity = a;
         announce();
     }
 
-    void detach(PocketopActivity a) { if (activity == a) activity = null; }
+    public void detach(PocketopActivity a) { if (activity == a) activity = null; }
 
     /**
      * 지난 프로세스가 끝냈거나 하다 만 일이 다시 뜬 Pocketop 에 남긴 알림 ({@link Jobs#load}, #480 U3: '백업을 가져왔어요'). 화면이 붙으면 머리줄에 한 번.
@@ -281,7 +269,7 @@ public final class PocketopCommands {
      * 뒷 스레드에서 돌고 끝나면 답 한 줄. 위험한 명령은 여기서도 폰 모달의 '허용' 을 거친다 (PocketopActivity 는 exported 라 폰의 다른 앱도 이 인텐트를 보낼 수 있다)
      */
     @NotShown("디버그 인텐트의 답")
-    void debug(String line, Consumer<String> answer) {
+    public void debug(String line, Consumer<String> answer) {
         List<String> argv = Commands.words(line.trim().isEmpty() ? "help" : line.trim());
         pool.execute(() -> {
             io.github.gjaku1031.pocketop.command.Exchange.Result res = adb.run(argv,

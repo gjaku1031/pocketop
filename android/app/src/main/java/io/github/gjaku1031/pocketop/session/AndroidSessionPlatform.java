@@ -4,7 +4,7 @@ import android.content.Context;
 import android.os.Handler;
 import android.os.Looper;
 
-import io.github.gjaku1031.pocketop.PocketopCommands;
+import io.github.gjaku1031.pocketop.command.PocketopCommands;
 import io.github.gjaku1031.pocketop.R;
 import io.github.gjaku1031.pocketop.moonlight.AndroidStreamEngine;
 import io.github.gjaku1031.pocketop.moonlight.MoonlightStream;

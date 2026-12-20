@@ -12,6 +12,8 @@ import android.view.Display;
 import android.view.KeyEvent;
 import android.view.WindowManager;
 
+import io.github.gjaku1031.pocketop.command.DebugCommands;
+import io.github.gjaku1031.pocketop.command.PocketopCommands;
 import io.github.gjaku1031.pocketop.input.AndroidKeyGrab;
 import io.github.gjaku1031.pocketop.input.DesktopText;
 import io.github.gjaku1031.pocketop.input.HangulInput;
@@ -708,9 +710,9 @@ public class PocketopActivity extends Activity implements Session.Ui, MouseContr
 
     /** {@link #toggleWireless} 의 답 */
     @NotShown("디버그 인텐트의 답")
-    static final String WIRELESS_ON = "켜짐";
+    public static final String WIRELESS_ON = "켜짐";
     @NotShown("디버그 인텐트의 답")
-    static final String WIRELESS_OFF = "꺼짐";
+    public static final String WIRELESS_OFF = "꺼짐";
 
     /**
      * 종료 타일 (#496): 확인 없이 Pocketop 을 통째로 끈다 ({@link PocketopQuit}). 긴 일이 돌면 아무것도 끄지 않고 머리줄에 '… 끝나면 다시 눌러 주세요'.

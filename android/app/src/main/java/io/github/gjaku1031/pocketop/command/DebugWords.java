@@ -1,6 +1,7 @@
-package io.github.gjaku1031.pocketop;
+package io.github.gjaku1031.pocketop.command;
 
-import io.github.gjaku1031.pocketop.DebugCommands.Word;
+import io.github.gjaku1031.pocketop.PocketopActivity;
+import io.github.gjaku1031.pocketop.command.DebugCommands.Word;
 import io.github.gjaku1031.pocketop.gui.GuiClient;
 import io.github.gjaku1031.pocketop.gui.GuiCommands;
 import io.github.gjaku1031.pocketop.input.MouseCircle;
@@ -27,13 +28,13 @@ public final class DebugWords {
     private DebugWords() { }
 
     /** 메인 스레드에서 나중에 (누르고 떼기 사이) */
-    interface Delay { void post(Runnable r, long delayMs); }
+    public interface Delay { void post(Runnable r, long delayMs); }
 
     /** 모니터 좌표 (x, y) 에 무엇을 한다 */
-    interface Point { void at(int x, int y); }
+    public interface Point { void at(int x, int y); }
 
     /** gui mouse 가 부르는 Pocketop 의 마우스 재기 (#187·#233·#256) */
-    interface MouseMeasure {
+    public interface MouseMeasure {
         /** 진짜 마우스가 들어오는 입구로 원 그리기 시작 (돌던 것은 바꾼다, #187). 마우스 잡기가 켜져 있어 커서를 보이면 true */
         boolean circle(MouseCircle c);
         /** 원 그리기를 멈춘다. 돌고 있었으면 true */
@@ -47,11 +48,11 @@ public final class DebugWords {
     }
 
     /** mouse 키가 부르는 진짜 마우스 입구 (#247·#314) */
-    interface MouseEntry {
+    public interface MouseEntry {
         /** 넣을 수 없는 까닭 (모니터 화면 없음·마우스 잡기 꺼짐, #247). 넣을 수 있으면 null */
         String blocked();
         /** 커서를 모니터 좌표 (x, y) 로 */
-        void move(int x, int y);
+        public void move(int x, int y);
     }
 
     /** 낱말 뒤 글의 첫 낱말, 없으면 orElse */
@@ -62,12 +63,12 @@ public final class DebugWords {
 
     // ================= 키 =================
     /** guicmd: 컴포지터 명령 하나. 연결 전이면 GuiClient 가 쥐었다가 보낸다 */
-    static Word guicmd(GuiCommands gui) {
+    public static Word guicmd(GuiCommands gui) {
         return c -> gui.cmd(c) ? "보냄 (결과는 files/gui/cmd.log)" : "연결되면 보냄 (결과는 files/gui/cmd.log)";
     }
 
     /** moon: {@link MoonlightStream#debug}. 화면에 PIN 안내·영상이 보여야 하는 명령은 모니터 앱부터 문라이트로 */
-    static Word moon(Supplier<MonitorApp> app, Consumer<MonitorApp> open, Function<String, String> moon) {
+    public static Word moon(Supplier<MonitorApp> app, Consumer<MonitorApp> open, Function<String, String> moon) {
         return c -> {
             if (MoonlightStream.opensMonitorApp(c) && app.get() != MonitorApp.MOONLIGHT) open.accept(MonitorApp.MOONLIGHT);
             return moon.apply(c);
@@ -81,7 +82,7 @@ public final class DebugWords {
      * 맞춰 바꾸는 커서 그림을 Pocketop 커서 자리에서 본다 (데스크탑 커서 진단). 누르기는 {@code gui click} (컴포지터로 바로).
      * 문라이트에서는 받지 않는다: 이동량이 PC 로 간다
      */
-    static Word mouseInput(Supplier<MonitorApp> app, MouseEntry entry) {
+    public static Word mouseInput(Supplier<MonitorApp> app, MouseEntry entry) {
         return c -> {
             String[] a = c.split("\\s+");
             if (!a[0].equals("move")) return "모르는 명령: " + a[0] + " (" + MOUSE_USAGE + ")";
@@ -100,7 +101,7 @@ public final class DebugWords {
 
     // ================= gui 낱말: 모니터 앱·Pocketop =================
     /** app ubuntu|moonlight: 옛 이름 terminal·browser 는 데스크탑 (ADR-0031 결정 1). 모르는 이름은 열지 않는다 */
-    static Word app(Consumer<MonitorApp> open) {
+    public static Word app(Consumer<MonitorApp> open) {
         return rest -> {
             String name = first(rest, null);
             MonitorApp app = MonitorApp.of(name);
@@ -110,12 +111,12 @@ public final class DebugWords {
         };
     }
 
-    static Word quit(Runnable quitDesktop) {
+    public static Word quit(Runnable quitDesktop) {
         return rest -> { quitDesktop.run(); return "데스크탑 끔"; };
     }
 
     /** pocketopquit: 종료 타일의 시험용 길 (#496). quit = Pocketop 끄기 (무선 디버깅은 그대로), 막았으면 그 까닭 */
-    static Word pocketopQuit(Supplier<String> quit) {
+    public static Word pocketopQuit(Supplier<String> quit) {
         return rest -> {
             String blocked = quit.get();
             return blocked == null ? "끄는 중 (무선 디버깅은 그대로, 진행은 로그 PocketopQuit)" : "막음: " + blocked;
@@ -127,7 +128,7 @@ public final class DebugWords {
      * 끄면 VM 의 adb 도 끊긴다: 초를 주면 backOnAfter 가 그만큼 뒤에 다시 켠다.
      * 값이 1~60 정수가 아니면 누르지 않고 쓰는 법을 답한다 (#528: 끄기만 하고 되돌리지 못하는 일을 막는다)
      */
-    static Word wireless(java.util.function.BooleanSupplier on, Supplier<String> toggle, IntConsumer backOnAfter) {
+    public static Word wireless(java.util.function.BooleanSupplier on, Supplier<String> toggle, IntConsumer backOnAfter) {
         return rest -> {
             int back = rest.isEmpty() ? 0 : backSeconds(first(rest, ""));
             if (back < 0) return "쓰는 법: wireless [다시 켤 초 1~60]";
@@ -154,7 +155,7 @@ public final class DebugWords {
      * 우분투 설치를 adb 로 (#230):
      * guest base | free <MB>|off. 나머지(상태·갱신·데스크톱·다시 설치·멈추기)는 pocketop "ubuntu …"
      */
-    static Word guest(Function<String, String> guest) {
+    public static Word guest(Function<String, String> guest) {
         return rest -> {
             String sub = rest.isEmpty() ? "" : rest.split("\\s+")[0];
             // 우분투 상태·갱신·데스크톱·다시 설치·멈추기는 명령 코어로 옮겼다 (ADR-0070): 같은 등급과 폰 허용을 지난다
@@ -164,7 +165,7 @@ public final class DebugWords {
     }
 
     // ================= gui 낱말: 데스크탑 입력 (컴포지터로 바로, 한글 조합·클릭 전 확정을 거치지 않는다) =================
-    static Word move(GuiCommands gui) {
+    public static Word move(GuiCommands gui) {
         return rest -> {
             String[] a = rest.split("\\s+");
             try { return sent(gui.move(num(a, 0), num(a, 1))); }
@@ -173,7 +174,7 @@ public final class DebugWords {
     }
 
     /** click·rclick X Y: Pocketop 커서를 그 자리에 보이고(point, 모니터에서 어디를 눌렀는지 보이게) 옮기고 누르고 뗀다 */
-    static Word click(boolean right, GuiCommands gui, Point point, Delay later) {
+    public static Word click(boolean right, GuiCommands gui, Point point, Delay later) {
         String usage = (right ? "rclick" : "click") + " X Y";
         int btn = right ? GuiClient.BTN_RIGHT : GuiClient.BTN_LEFT;
         return rest -> {
@@ -190,7 +191,7 @@ public final class DebugWords {
         };
     }
 
-    static Word key(GuiCommands gui, Delay later) {
+    public static Word key(GuiCommands gui, Delay later) {
         return rest -> {
             int k;
             try { k = Integer.parseInt(rest.split("\\s+")[0]); }
@@ -202,7 +203,7 @@ public final class DebugWords {
     }
 
     /** combo 29 57 = Ctrl+Space (스캔코드, 누르고 거꾸로 뗀다) */
-    static Word combo(GuiCommands gui, Delay later) {
+    public static Word combo(GuiCommands gui, Delay later) {
         return rest -> {
             String usage = "쓰는 법: combo <evdev> <evdev> …";
             if (rest.isEmpty()) return usage;
@@ -239,7 +240,7 @@ public final class DebugWords {
      * (Pocketop 을 다시 띄우면 on 으로 돌아간다). 기다림초는 디버그 인텐트가 모니터 화면을 흔드는 동안을 건너뛰려는 것 (pace raw 와 같다).
      * mouse probe stats|sparse|swap (#256): 마우스 지연 재기가 커서 레이어의 표시 시각을 받는 길 (다시 띄우면 안드로이드 15 부터 stats)
      */
-    static Word mouse(MouseMeasure m) {
+    public static Word mouse(MouseMeasure m) {
         return rest -> {
             try {
                 return mouse(m, rest.isEmpty() ? new String[0] : rest.split("\\s+"));
@@ -317,7 +318,7 @@ public final class DebugWords {
     }
 
     /** 키보드·마우스 잡기 (#391): 타일·단축키와 같은 길로 뒤집는다 (머리줄 '키보드 잡기 꺼짐' 확인). 빈 값 = 지금 상태만 */
-    static Word capture(Runnable toggleKeyboard, Runnable toggleMouse, Supplier<String> describe) {
+    public static Word capture(Runnable toggleKeyboard, Runnable toggleMouse, Supplier<String> describe) {
         return rest -> {
             String what = first(rest, "");
             if (what.equals("keyboard")) toggleKeyboard.run();
@@ -348,7 +349,7 @@ public final class DebugWords {
      * 게스트 웹캠 (#420 T12): status(빈 값) = 상태 한 줄과 카메라 목록, use &lt;번호|off&gt; = 카메라 고르기 (use 뒤 글 그대로).
      * 프레임을 꺼내는 명령은 두지 않는다 (사용자 결정)
      */
-    static Word camera(Function<String, String> use, Supplier<String> status) {
+    public static Word camera(Function<String, String> use, Supplier<String> status) {
         return rest -> {
             if (rest.startsWith("use")) return use.apply(rest.substring(3));
             if (!rest.isEmpty() && !rest.equals("status")) return "쓰는 법: camera [status] | camera use <번호|off>";

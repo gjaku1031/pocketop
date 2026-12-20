@@ -14,13 +14,11 @@
 
 | 차례 | 묶음 | 파일 | 줄 | 부르는 파일 | 짧은 이름 | 공개로 | 시험 | 이름이 적힌 곳 | 위험 |
 |---|---|---|---|---|---|---|---|---|---|
-| 12 | 명령 `command` (다른 워커 뒤) | 4 | 1745 | 10 | 3 | 0 | 1 | `tools/ci/error-text-allow.txt` | 보통: 다른 워커의 파일과 겹친다 |
 
-옮긴 묶음: 1 기반 `log` (#276) · 2 기능 `backup` (#276) · 3 작은 자리 옮김 (#276) · 4 기능 `monitorapp` (#277) · 5 기능 `input` 으로 합치기 (#277) · 6 기능 `session` (#277) · 7 화면 `screen.monitor` (#PR) · 8 화면 `screen.settings` (#PR) · 9 화면 `screen.moonlight`·`screen.terminal` (#PR) · 10 화면 `screen.notice`·`screen.guide` (#PR) · 11 화면 `screen.phone` (#PR). 그 파일은 아래 표에서 새 자리에 있다.
+옮긴 묶음: 1 기반 `log` (#276) · 2 기능 `backup` (#276) · 3 작은 자리 옮김 (#276) · 4 기능 `monitorapp` (#277) · 5 기능 `input` 으로 합치기 (#277) · 6 기능 `session` (#277) · 7 화면 `screen.monitor` (#PR) · 8 화면 `screen.settings` (#PR) · 9 화면 `screen.moonlight`·`screen.terminal` (#PR) · 10 화면 `screen.notice`·`screen.guide` (#PR) · 11 화면 `screen.phone` (#PR) · 12 명령 `command` (다른 워커 뒤) (#PR). 그 파일은 아래 표에서 새 자리에 있다.
 
 묶음마다 더 볼 것:
 
-- **12. 명령 `command` (다른 워커 뒤)**: **다른 워커(remote-allow, wd-worker-fix2)가 060 에 들어간 뒤에** 한다. `PocketopCommands`·`ScreenFeatures` 는 `PocketopActivity`·화면을 불러 옮겨도 명령 → 화면 어긋남이 남는다(경계 고침 카드).
 
 ### 다 옮긴 뒤의 어림
 
@@ -38,17 +36,13 @@
 | 파일 | 갈 곳 | 묶음 | 까닭 | 표시 |
 |---|---|---|---|---|
 | `AutoStartReceiver` |  |  | 진입점 (매니페스트) | 매니페스트 |
-| `DebugCommands` | `command` | 12 | adb 디버그 입구 |  |
-| `DebugWords` | `command` | 12 | 디버그 낱말 해석 |  |
 | `GuideActivity` |  |  | 진입점 (매니페스트) | 매니페스트 |
 | `PocketopActivity` |  |  | 진입점 (매니페스트) | 매니페스트 |
 | `PocketopApp` |  |  | 진입점 (매니페스트) | 매니페스트 |
-| `PocketopCommands` | `command` | 12 | 명령 코어를 세우고 포트를 잇는다 |  |
 | `PocketopDebugWords` |  |  | Activity 에 붙는 디버그 낱말: Activity 를 아는 조립 |  |
 | `PocketopService` |  |  | 진입점 (매니페스트) | 매니페스트 |
 | `RemoteCloseReceiver` |  |  | 진입점 (매니페스트) | 매니페스트 |
 | `RestartActivity` |  |  | 진입점 (매니페스트) | 매니페스트 |
-| `ScreenFeatures` | `command` | 12 | 화면 기능의 명령 포트 구현 |  |
 | `Watchdog` |  |  | 감시 작업의 판단, 진입점 곁 |  |
 | `WatchdogJob` |  |  | 진입점 (매니페스트·예약 작업) | 매니페스트 |
 | `package-info` |  |  |  |  |
@@ -132,6 +126,8 @@
 | `CommandStatus` |  |  |  |  |
 | `CommandToken` |  |  |  |  |
 | `Commands` |  |  |  |  |
+| `DebugCommands` |  |  |  |  |
+| `DebugWords` |  |  |  |  |
 | `DeveloperCommands` |  |  |  |  |
 | `Entrance` |  |  |  |  |
 | `Exchange` |  |  |  |  |
@@ -152,9 +148,11 @@
 | `NotifyCommands` |  |  |  |  |
 | `PacesetterCommands` |  |  |  |  |
 | `Phone` |  |  |  |  |
+| `PocketopCommands` |  |  |  |  |
 | `RemoteCommands` |  |  |  |  |
 | `Reply` |  |  |  |  |
 | `ScreenCalls` |  |  |  |  |
+| `ScreenFeatures` |  |  |  |  |
 | `ScreenPorts` |  |  |  |  |
 | `ScreenTakeLimit` |  |  |  |  |
 | `SettingsCommands` |  |  |  |  |

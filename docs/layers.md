@@ -78,4 +78,3 @@
 |---|---|---|
 | `setup.SetupActivity`, `vt.VtTestActivity` | 조립 | 매니페스트의 진입점 |
 | `R`, `BuildConfig` | 기반 | 빌드가 만드는 클래스 (리소스 번호, 빌드 값). 저장소에 파일이 없다 |
-| `PocketopCommands`, `ScreenFeatures`, `DebugCommands`, `DebugWords` | 명령 | 명령 코어를 세우고 포트를 잇는 것, adb 디버그 입구 (`command`) |

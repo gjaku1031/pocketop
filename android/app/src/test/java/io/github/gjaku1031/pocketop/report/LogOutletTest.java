@@ -134,7 +134,7 @@ class LogOutletTest {
     }
 
     @Test void 로그_내보내기는_문제_보고를_저장한다() throws IOException {
-        assertTrue(Files.readString(SRC.resolve("PocketopCommands.java")).contains("AndroidReport.save(app, AndroidReport.collect(app, monitor))"));
+        assertTrue(Files.readString(SRC.resolve("command/PocketopCommands.java")).contains("AndroidReport.save(app, AndroidReport.collect(app, monitor))"));
     }
 
     @Test void 보고는_가리기를_거쳐서만_만들어진다() {

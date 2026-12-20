@@ -1,4 +1,4 @@
-package io.github.gjaku1031.pocketop;
+package io.github.gjaku1031.pocketop.command;
 
 import android.content.Context;
 import android.graphics.Bitmap;
@@ -9,13 +9,8 @@ import android.os.Looper;
 import android.view.PixelCopy;
 import android.view.Window;
 
-import io.github.gjaku1031.pocketop.command.CommandStatus;
-import io.github.gjaku1031.pocketop.command.HomeCommands;
-import io.github.gjaku1031.pocketop.command.Jobs;
-import io.github.gjaku1031.pocketop.command.MediaCommands;
-import io.github.gjaku1031.pocketop.command.MonitorCommands;
-import io.github.gjaku1031.pocketop.command.ScreenPorts;
-import io.github.gjaku1031.pocketop.command.WorkCommands;
+import io.github.gjaku1031.pocketop.PocketopActivity;
+import io.github.gjaku1031.pocketop.R;
 import io.github.gjaku1031.pocketop.failure.ShownFailure;
 import io.github.gjaku1031.pocketop.guest.GuestInstall;
 import io.github.gjaku1031.pocketop.guest.GuestState;
