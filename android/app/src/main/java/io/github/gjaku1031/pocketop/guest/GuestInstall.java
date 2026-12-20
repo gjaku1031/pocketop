@@ -145,7 +145,8 @@ public final class GuestInstall {
     /** 지금 단계의 글을 꺼내는 길: 긴 일이 도는 동안 남으므로 글로 쥐지 않는다 (#11). 게스트 스크립트의 단계 이름은 온 글 그대로 */
     private volatile Supplier<String> step = NO_STEP;
     private volatile long done, total;
-    private volatile String error;
+    /** 마지막 일이 실패한 까닭. 꺼낼 때 그 스레드의 언어로 만든다 (터미널은 영어, Texts.inTerminal) */
+    private volatile Supplier<String> error;
     private volatile boolean finishedOk;
     private PrintWriter logFile;
     private volatile GuestUsers users;
@@ -216,11 +217,35 @@ public final class GuestInstall {
         return step() + (all > 0 ? " " + done * 100 / all + "%" : "");
     }
     /** 마지막 일이 실패했으면 그 이유, 아니면 null */
-    public String error() { return error; }
+    public String error() { Supplier<String> e = error; return e == null ? null : e.get(); }
     /** 마지막 일이 끝까지 됐다 */
     public boolean finishedOk() { return finishedOk; }
 
-    public synchronized List<String> logLines() { return new ArrayList<>(log); }
+    /** @return 로그 칸의 줄. 두 언어 줄({@link #SEP})은 부른 스레드의 쪽으로 (폰 화면은 폰의 언어, 터미널은 영어) */
+    public synchronized List<String> logLines() {
+        List<String> out = new ArrayList<>(log.size());
+        for (String l : log) out.add(shown(l));
+        return out;
+    }
+
+    /**
+     * 두 언어 줄의 가름 (U+001F). 설치 스크립트는 앱이 돌릴 때 {@code 폰의 언어 SEP 영어} 한 줄로 낸다 (guest 의 t·say).
+     * 같은 일이라도 터미널로 나가는 줄은 영어, 폰의 설치 화면에 보이는 줄은 폰의 언어 (기획서 결정 128)
+     */
+    static final char SEP = '\u001f';
+
+    /** @return 두 언어 줄에서 지금 스레드가 볼 쪽. 가름이 없으면 그대로 */
+    static String shown(String line) {
+        int i = line.indexOf(SEP);
+        if (i < 0) return line;
+        return Texts.terminal() ? line.substring(i + 1) : line.substring(0, i);
+    }
+
+    /** @return 폰의 언어 글과 영어 글을 한 줄로 (같으면 하나) */
+    private static String both(Supplier<String> s) {
+        String phone = Texts.onPhone(s::get), english = Texts.inTerminal(s::get);
+        return phone.equals(english) ? phone : phone + SEP + english;
+    }
 
     public File logFile() { return new File(app.getFilesDir(), "guest-install.log"); }
 
@@ -279,11 +304,11 @@ public final class GuestInstall {
     private String giveUp(JobRecord left, int why) {
         JobRecord.clear(app.getFilesDir());
         job = left.job();
-        error = Texts.get(why);
-        work.fail(job.title(), error);
-        Log.w(TAG, left + ": 이어서 하지 않음 (" + error + ")");
+        error = ShownText.of(why)::get;
+        work.fail(job.title(), error());
+        Log.w(TAG, left + ": 이어서 하지 않음 (" + error() + ")");
         changed();
-        return job.title() + ": " + error;
+        return job.title() + ": " + error();
     }
 
     /** 다시 설치가 치울 rootfs 가 있다. 망가져 띄울 수 없는 것({@link LinuxRuntime#available})도 홈이 들어 있으니 있는 것이다 */
@@ -361,7 +386,7 @@ public final class GuestInstall {
             if (total > 0) sb.append(' ').append(done * 100 / total).append('%');
         } else if (job != null) {
             sb.append(Texts.get(R.string.install_status_last, job))
-                    .append(error != null ? Texts.get(R.string.install_status_failed, error) : finishedOk ? Texts.get(R.string.install_status_ok) : "");
+                    .append(error != null ? Texts.get(R.string.install_status_failed, error()) : finishedOk ? Texts.get(R.string.install_status_ok) : "");
         }
         Supplier<String> note = driverNote;
         if (note != null) sb.append('\n').append(note.get());
@@ -419,16 +444,16 @@ public final class GuestInstall {
                 case WINE_FINISH: wineFinish(); break;
             }
             finishedOk = true;
-            line("== " + Texts.get(R.string.install_end));
+            line("== " + both(ShownText.of(R.string.install_end)::get));
             onMain(GuestUsers::installed, null);
         } catch (Fetch.Cancelled e) {
-            error = Texts.get(R.string.install_stopped);
-            line("== " + error);
+            error = ShownText.of(R.string.install_stopped)::get;
+            line("== " + both(error));
         } catch (Exception e) {
             // 화면 글은 사용자 말로, 예외 원문은 로그와 아래 설치 로그 줄에만 (#288)
-            error = stop ? Texts.get(R.string.install_stopped) : FailureText.text(e);
+            error = stop ? ShownText.of(R.string.install_stopped)::get : e instanceof ScriptFailed f ? f.text::get : () -> FailureText.text(e);
             Log.e(TAG, j + " 실패", e);
-            line("!! " + error);   // 이 로그 칸·guest-install.log 도 화면에 보인다: 사용자 글로, 원문은 위 Log.e 에 (#288)
+            line("!! " + both(error));   // 이 로그 칸·guest-install.log 도 화면에 보인다: 사용자 글로, 원문은 위 Log.e 에 (#288)
         } finally {
             if (j == Job.WINE_FINISH) wineHold.end();
             if (j == Job.BASE && !finishedOk) dropFresh();
@@ -438,7 +463,7 @@ public final class GuestInstall {
             step = NO_STEP;
             total = 0;
             active = false;
-            if (error != null) work.fail(j.title(), error);
+            if (error != null) work.fail(j.title(), error());
             work.free();
             changed();
             // 이 일 때문에 미룬 Windows 프로그램 준비 (드라이버 갈아 끼우기와 같은 실행에 왔다)
@@ -1090,8 +1115,13 @@ public final class GuestInstall {
     /** @param commit 거짓이면 그만두기를 막지 않는다: 끊겨도 되는 짧은 일 */
     private void guest(boolean commit, String script, String... args) throws IOException {
         int code = guestCode(commit, script, args);
-        if (code != 0)
-            throw new ShownFailure(Texts.get(R.string.install_script_failed, script.substring(script.lastIndexOf('/') + 1), code));
+        if (code != 0) throw new ScriptFailed(ShownText.of(R.string.install_script_failed, script.substring(script.lastIndexOf('/') + 1), code));
+    }
+
+    /** 게스트 스크립트가 0 이 아닌 값으로 끝났다. 글을 번호로 쥐어 꺼내는 쪽의 언어로 보인다 ({@link #error}) */
+    private static final class ScriptFailed extends ShownFailure {
+        final transient ShownText text;
+        ScriptFailed(ShownText text) { super(text.get()); this.text = text; }
     }
 
     /**
@@ -1158,13 +1188,19 @@ public final class GuestInstall {
 
     private void step(ShownText s) { step(s::get); }
 
-    private void stepLine(String s) { step(() -> s); }
+    /** @param s 설치 스크립트가 낸 단계 줄 ({@code == } 뒤). 두 언어 줄이면 꺼내는 스레드가 고른다 */
+    private void stepLine(String s) {
+        step = () -> shown(s);
+        done = total = 0;
+        Log.i(TAG, s.replace(SEP, '|'));
+        line("== " + s.replace(String.valueOf(SEP), SEP + "== "));
+    }
 
     private void step(Supplier<String> s) {
         step = s;
         done = total = 0;
         Log.i(TAG, s.get());
-        line("== " + s.get());
+        line("== " + both(s));
     }
 
     private void progress(long d, long t) {
@@ -1173,11 +1209,12 @@ public final class GuestInstall {
         changed();
     }
 
+    /** @param l 로그 칸의 한 줄. 두 언어 줄({@link #SEP})이면 그대로 쥐고, 파일에는 폰의 언어 쪽만 쓴다 */
     private synchronized void line(String l) {
         log.addLast(l);
         while (log.size() > LOG_LINES) log.removeFirst();
         PrintWriter w = logFile;
-        if (w != null) w.println(l);
+        if (w != null) w.println(Texts.onPhone(() -> shown(l)));
         changed();
     }
 

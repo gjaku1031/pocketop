@@ -1,8 +1,8 @@
 #!/bin/bash
 # 게스트 스크립트 글의 언어 (기획서 결정 128 "터미널 글은 영어만", 옛 #12 를 바꿈). 우분투·폰 없이, 1초.
 #  - 터미널에만 찍는 것(pocketop·pocketop-open·sudo·glibc 패처): LANG·LC_ALL·POCKETOP_LANG 이 한국어여도 늘 영어
-#  - 앱이 돌려 출력이 폰 화면(설치 단계·로그 칸)에 보이는 설치 스크립트: 앱이 넘기는 POCKETOP_LANG 만 따른다.
-#    사람이 터미널에서 돌리면(POCKETOP_LANG 없음, LANG 은 한국어여도) 영어
+#  - 앱이 돌려 출력이 폰 화면(설치 단계·로그 칸)과 터미널(pocketop ubuntu …)에 같이 나가는 설치 스크립트: 앱이 넘기는 POCKETOP_LANG 만 본다.
+#    한국어면 한 줄에 두 언어(한국어 U+001F 영어)를 내고 앱이 쪽을 고른다. 사람이 터미널에서 돌리면(POCKETOP_LANG 없음, LANG 은 한국어여도) 영어만
 #  - 셸(bash)·파이썬·펄의 길을 하나씩, 실제 스크립트로. 데스크톱 GUI 의 글(kdialog·트레이)은 이 시험 밖이다 (LANG 을 따른다)
 # usage: tools/rootfs/guest-lang-test.sh   하나라도 틀리면 1
 set -uo pipefail
@@ -20,10 +20,14 @@ has() {
   case $4 in *"$3"*) echo "FAIL $1: 한국어 '$3' 가 나옴: $4"; fail=1; return ;; esac
   case $4 in *"$2"*) echo "ok   $1" ;; *) echo "FAIL $1: '$2' 가 없음: $4"; fail=1 ;; esac
 }
-# app <이름> <한국어> <영어> <명령…>: 앱이 돌리면 앱의 언어, 터미널에서는 영어
+# pair <이름> <한국어> <영어> <출력>: 한 줄에 두 언어 (한국어 U+001F 영어, 앱이 GuestInstall.SEP 로 가른다)
+pair() {
+  case $4 in *"$2"*$'\037'*"${3#== }"*) echo "ok   $1" ;; *) echo "FAIL $1: '$2' U+001F '${3#== }' 가 없음: $4"; fail=1 ;; esac
+}
+# app <이름> <한국어> <영어> <명령…>: 앱이 한국어로 돌리면 두 언어를 한 줄에(화면은 한국어, 터미널은 영어를 앱이 고름), 그 밖에는 영어만
 app() {
   local name=$1 ko=$2 en=$3; shift 3
-  has "$name: 앱이 한국어" "$ko" "$en" "$(run POCKETOP_LANG=ko LANG=en_US.UTF-8 -- "$@")"
+  pair "$name: 앱이 한국어" "$ko" "$en" "$(run POCKETOP_LANG=ko LANG=en_US.UTF-8 -- "$@")"
   has "$name: 앱이 영어" "$en" "$ko" "$(run POCKETOP_LANG=en LANG=ko_KR.UTF-8 -- "$@")"
   has "$name: 터미널 (LANG 만 한국어)" "$en" "$ko" "$(run LANG=ko_KR.UTF-8 -- "$@")"
   has "$name: 터미널 (LC_ALL 이 한국어)" "$en" "$ko" "$(run LC_ALL=ko_KR.UTF-8 -- "$@")"
