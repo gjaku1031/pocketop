@@ -116,8 +116,8 @@ class PacesetterFlowTest {
             PacesetterFlow.Outcome o = flow.apply();
             assertEquals(ignored ? PacesetterStatus.IGNORED : PacesetterStatus.APPLIED, o.status());
             assertTrue(o.detail().contains("DELL S2725DC") && !o.detail().contains("⟦"), o.detail());
-            for (String l : o.trace()) assertFalse(io.github.gjaku1031.pocketop.report.Masked.hide(l).contains("S2725DC"), l);
-            assertFalse(io.github.gjaku1031.pocketop.report.Masked.hide(o.text().toString()).contains("S2725DC"), o.text().toString());
+            for (String l : o.trace()) assertFalse(io.github.gjaku1031.pocketop.log.Masked.hide(l).contains("S2725DC"), l);
+            assertFalse(io.github.gjaku1031.pocketop.log.Masked.hide(o.text().toString()).contains("S2725DC"), o.text().toString());
         }
     }
 

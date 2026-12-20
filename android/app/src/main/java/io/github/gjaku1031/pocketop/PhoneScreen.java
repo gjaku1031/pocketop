@@ -580,7 +580,7 @@ class PhoneScreen implements TileGrid.Listener {
             case KEYBOARD: act.capture.toggleKeyboard(InputCapture.Cause.TILE); break;
             case PICK:
                 act.settings.setString(a.key(), a.value());
-                android.util.Log.i(a.key().equals(PocketopSettings.MIC_DEVICE) ? "PocketopMic" : "PocketopCamera", "고름: " + a.key() + " = " + io.github.gjaku1031.pocketop.report.Masked.of(a.value()));
+                android.util.Log.i(a.key().equals(PocketopSettings.MIC_DEVICE) ? "PocketopMic" : "PocketopCamera", "고름: " + a.key() + " = " + io.github.gjaku1031.pocketop.log.Masked.of(a.value()));
                 io.github.gjaku1031.pocketop.settings.SettingEffects.of(act).changed(a.key());   // 설정 반영 표: 쓰는 중이면 바로 바꾸고 타일을 다시 (#459)
                 break;
             default: break;

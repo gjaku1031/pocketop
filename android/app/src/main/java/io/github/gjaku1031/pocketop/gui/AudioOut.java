@@ -118,7 +118,7 @@ public class AudioOut {
         if (t == null) return;
         AudioDeviceInfo want = resolve(am, target);
         t.setPreferredDevice(want);
-        Log.i(TAG, "출력: " + (want == null ? "시스템 기본" : io.github.gjaku1031.pocketop.report.Masked.of(label(want) + " [" + key(want) + "]")) + " (선택 " + io.github.gjaku1031.pocketop.report.Masked.of(target) + ")");
+        Log.i(TAG, "출력: " + (want == null ? "시스템 기본" : io.github.gjaku1031.pocketop.log.Masked.of(label(want) + " [" + key(want) + "]")) + " (선택 " + io.github.gjaku1031.pocketop.log.Masked.of(target) + ")");
     }
 
     public void start() {

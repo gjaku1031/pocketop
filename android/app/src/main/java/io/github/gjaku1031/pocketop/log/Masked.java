@@ -1,4 +1,4 @@
-package io.github.gjaku1031.pocketop.report;
+package io.github.gjaku1031.pocketop.log;
 
 import io.github.gjaku1031.pocketop.text.NotShown;
 
@@ -16,7 +16,7 @@ public final class Masked {
     /** 닫는 표시가 없으면(logcat 이 긴 줄을 자름) 줄 끝까지 */
     private static final Pattern MARKED = Pattern.compile(OPEN + "[^" + CLOSE + "]*(?:" + CLOSE + "|$)");
     @NotShown("로그의 비밀 값 자리")
-    static final String HIDDEN = "<가림>";
+    public static final String HIDDEN = "<가림>";
 
     private Masked() { }
 

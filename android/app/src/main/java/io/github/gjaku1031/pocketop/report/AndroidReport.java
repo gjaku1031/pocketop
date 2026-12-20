@@ -31,6 +31,7 @@ import java.util.Date;
 import java.util.List;
 import java.util.Locale;
 import java.util.function.Predicate;
+import io.github.gjaku1031.pocketop.log.LogPick;
 
 /** 이 폰에서 보고를 모으고 파일로 낸다 (#29). 뒷 스레드에서 부른다. 담는 것의 목록은 ADR-0047 */
 public final class AndroidReport {

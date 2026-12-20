@@ -196,7 +196,7 @@ public final class CameraFeed {
             return "꺼진 카메라는 여기서 켜지 않음: pocketop camera on (폰 허용) 또는 폰 화면의 카메라 타일";
         ps.setString(io.github.gjaku1031.pocketop.settings.PocketopSettings.CAMERA_FACING, key);
         io.github.gjaku1031.pocketop.settings.SettingEffects.of(c).changed(io.github.gjaku1031.pocketop.settings.PocketopSettings.CAMERA_FACING);   // 설정 반영 표 (#459): 찍는 중이면 바로, 폰 타일 부제도
-        Log.i(TAG, "고름: " + io.github.gjaku1031.pocketop.report.Masked.of(CameraList.label(key, list)) + " [" + key + "]");
+        Log.i(TAG, "고름: " + io.github.gjaku1031.pocketop.log.Masked.of(CameraList.label(key, list)) + " [" + key + "]");
         return "카메라 고름: " + CameraList.label(key, list) + (get(c).session() != null ? " (바로)" : " (다음에 켤 때부터)");
     }
 

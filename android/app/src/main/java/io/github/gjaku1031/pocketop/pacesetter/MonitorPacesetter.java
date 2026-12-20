@@ -228,7 +228,7 @@ public final class MonitorPacesetter {
         plugged = now;
         if (now) {
             Display d = monitor.display();
-            Log.i(TAG, "모니터 연결: " + (d == null ? "?" : io.github.gjaku1031.pocketop.report.Masked.of(d.getName())));
+            Log.i(TAG, "모니터 연결: " + (d == null ? "?" : io.github.gjaku1031.pocketop.log.Masked.of(d.getName())));
             retries = 0;
             schedule(ShownText.of(R.string.pacer_why_monitor), SETTLE_MS);
         } else {

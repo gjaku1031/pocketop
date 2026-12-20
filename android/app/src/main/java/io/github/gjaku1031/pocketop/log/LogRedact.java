@@ -1,6 +1,5 @@
-package io.github.gjaku1031.pocketop;
+package io.github.gjaku1031.pocketop.log;
 
-import io.github.gjaku1031.pocketop.report.Masked;
 import io.github.gjaku1031.pocketop.text.NotShown;
 
 import java.util.regex.Pattern;
@@ -9,7 +8,7 @@ import java.util.regex.Pattern;
  * 명령 {@code pocketop log read} 가 답하는 로그 줄에서 토큰과 주소의 비밀 값을 지운다. 이 폰의 우분투 안에서 진단하는 사람과 에이전트가 읽는 답이라
  * 나머지는 둔다. 폰 밖으로 나갈 파일은 여기가 아니라 {@code report.Redactor} 를 지난다 (ADR-0047).
  */
-final class LogRedact {
+public final class LogRedact {
     @NotShown("로그의 비밀 값 자리")
     static final String HIDDEN = "<가림>";
     /** GitHub 토큰 (fine-grained, classic·OAuth 등) */
@@ -19,7 +18,7 @@ final class LogRedact {
 
     private LogRedact() { }
 
-    static String redact(String line) {
+    public static String redact(String line) {
         String s = TOKEN.matcher(Masked.hide(line)).replaceAll(HIDDEN);
         return SECRET_PARAM.matcher(s).replaceAll("$1" + HIDDEN);
     }
