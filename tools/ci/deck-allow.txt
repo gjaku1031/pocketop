@@ -7,7 +7,7 @@ android/app/src/main/java/io/github/gjaku1031/pocketop/guest/BackupCipher.java	"
 guest/assets/retired-files.list	이전 앱 Deck	물러난 게스트 파일: 이전 앱의 해시도 적는다는 주석
 
 # 이 검사의 이름과 쓰는 법
-.github/workflows/build.yml	deck-check\.py|deck-allow\.txt|이전 이름 deck|deck 을 새로	검사기를 부른다
+.github/workflows/docs.yml	deck-check\.py|deck-allow\.txt|이전 이름 deck|deck 을 새로	검사기를 부른다
 CODING_STANDARDS.md	이전 이름\(`deck`\)|deck-check\.py|deck-allow\.txt	검사기를 설명한다
 docs/adr/0068-old-name-removed.md	deck-check\.py|deck-allow\.txt	검사기를 설명한다
 
