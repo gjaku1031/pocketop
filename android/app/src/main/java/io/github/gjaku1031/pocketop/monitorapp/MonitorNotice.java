@@ -5,16 +5,17 @@ import io.github.gjaku1031.pocketop.text.NotShown;
 import io.github.gjaku1031.pocketop.text.Texts;
 
 /**
- * 모니터 안내 (GLOSSARY): 모니터 앱이 데스크탑인데 데스크탑을 보일 수 없을 때 모니터에 띄우는 한 화면 (ADR-0031 결정 3, #412 ②).
+ * 모니터 안내 (GLOSSARY): 모니터 앱이 데스크탑인데 데스크탑을 보일 수 없을 때 모니터에 띄우는 한 화면 (ADR-0031 결정 3).
  * 무엇을 보일지 한 곳에서 정한다. 순수 판정이다 (단위 테스트). 상태를 모으는 곳은 {@code MonitorPresentation.applyIdle}, 그리는 것은 {@code IdleView}.
  * <p>
  * 차례가 규칙이다: 우분투가 없으면 데스크탑을 물을 것도 없고, 데스크탑이 깔리지 않았으면 띄우는 중일 수 없다.
  * 백업·다시 설치처럼 Pocketop 이 일부러 내린 동안(hold)은 그 까닭이 먼저다.
  */
 public final class MonitorNotice {
-    /** '띄우는 중'이 이보다 길면 깨짐 (c) 으로 본다 (ms, #412 기술 결정 3c) */
+    /** '띄우는 중'이 이보다 길면 깨짐 (c) 으로 본다 (ms) */
     public static final long STARTING_LIMIT_MS = 90_000;
 
+    /** 안내의 종류. (a)·(b)·(c) 는 깨짐의 세 갈래 */
     public enum Kind {
         /** 안내 없음: 데스크탑이 보인다 */
         NONE,
@@ -26,9 +27,9 @@ public final class MonitorNotice {
         NO_UBUNTU,
         /** (b) 우분투는 있는데 데스크탑이 깔리지 않음: 설정 › 우분투로 */
         NO_DESKTOP,
-        /** (c) 깔렸는데 뜨지 않음: 90초를 넘거나 잇달아 끝남. 우분투 데스크탑 타일을 누르면 컴포지터째 다시 띄운다 (#114) */
+        /** (c) 깔렸는데 뜨지 않음: 90초를 넘거나 잇달아 끝남. 우분투 데스크탑 타일을 누르면 컴포지터째 다시 띄운다 */
         FAILED,
-        /** 데스크탑은 떴고 게스트 브라우저를 앞으로 가져오는 중 (#355) */
+        /** 데스크탑은 떴고 게스트 브라우저를 앞으로 가져오는 중 */
         BROWSER
     }
 
@@ -44,7 +45,7 @@ public final class MonitorNotice {
         public boolean desktopUp;
         /** 컴포지터가 다시 띄우기를 그만뒀다 (잇달아 끝남) */
         public boolean gaveUp;
-        /** 떠 있던 데스크탑이 스스로 끝났다 (#114): 열려 있던 프로그램이 닫혔다 */
+        /** 떠 있던 데스크탑이 스스로 끝났다: 열려 있던 프로그램이 닫혔다 */
         public boolean lost;
         /** 띄우기 시작한 뒤 흐른 시간 (ms) */
         public long startingMs;
@@ -55,7 +56,7 @@ public final class MonitorNotice {
     public final Kind kind;
     /** 가운데 제목 한 줄과 그 아래 글 (줄바꿈으로 여러 줄) */
     public final String title, message;
-    /** 이 안내가 뜰 때 폰 화면에도 잠깐 알릴 한 줄 (#114). 없으면 null */
+    /** 이 안내가 뜰 때 폰 화면에도 잠깐 알릴 한 줄. 없으면 null */
     public final String phone;
 
     private MonitorNotice(Kind kind, String title, String message) { this(kind, title, message, null); }
@@ -69,7 +70,11 @@ public final class MonitorNotice {
 
     static final MonitorNotice NONE = new MonitorNotice(Kind.NONE, "", "");
 
-    /** 진행 표시를 돌린다 (띄우는 중·브라우저 여는 중) */
+    /**
+     * 진행 표시를 돌릴지.
+     *
+     * @return 띄우는 중·브라우저 여는 중이면 true
+     */
     public boolean progress() { return kind == Kind.STARTING || kind == Kind.BROWSER; }
 
     static MonitorNotice of(State s) {

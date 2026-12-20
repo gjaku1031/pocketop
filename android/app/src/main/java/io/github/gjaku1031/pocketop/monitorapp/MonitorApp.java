@@ -17,7 +17,12 @@ public enum MonitorApp {
 
     MonitorApp(String id) { this.id = id; }
 
-    /** 이름으로 찾는다. 없거나 모르는 이름이면 null (열지 않는다) */
+    /**
+     * 이름으로 찾는다.
+     *
+     * @param id {@link #id} 값 ("ubuntu"·"moonlight")
+     * @return 그 앱. 없거나 모르는 이름이면 null (열지 않는다)
+     */
     public static MonitorApp of(String id) {
         for (MonitorApp a : values()) if (a.id.equals(id)) return a;
         return null;
