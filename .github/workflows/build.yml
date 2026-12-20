@@ -441,7 +441,10 @@ jobs:
             "$sdk" --install "${need[@]}"
           fi
 
-      - uses: gradle/actions/setup-gradle@v4 # self-hosted 는 runner 사용자의 ~/.gradle 이 남아 있어 그것을 쓴다 (이 job 은 main 에서 돌지 않아 캐시를 쓰지 않는다)
+      # ~/.gradle 캐시: main push·손 실행(060·rc 브랜치)은 쓰고, PR 은 읽기만 한다 (남의 PR 이 캐시를 채우지 않게, tools/ci/workflow-check.py)
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: ${{ github.event_name == 'pull_request' }}
 
       # gradle 을 한 번만 띄운다 (--no-daemon 은 띄울 때마다 설정에 20초쯤). release 는 컴파일만: debug 에만 있는 것을 main 코드가 부르면 여기서 깨진다.
       # release 종류의 단위 시험(testRelease)은 느린 층·릴리스 층의 apk job 에서. :moonlight 의 lint 는 관문이 아니라 뺀다.
@@ -455,7 +458,8 @@ jobs:
         run: |
           extra=()
           if [ "$NATIVE" != false ]; then extra=(:app:mergeDebugNativeLibs); echo "네이티브도 컴파일한다"; fi
-          ./gradlew testDebugUnitTest :app:compileReleaseJavaWithJavac :app:lint :app:guestAssets "${extra[@]}" --continue --no-daemon
+          # gradle-retry.sh: 의존성 받기가 429 면 물러서며 다시 (다른 실패는 그대로)
+          ../tools/ci/gradle-retry.sh testDebugUnitTest :app:compileReleaseJavaWithJavac :app:lint :app:guestAssets "${extra[@]}" --continue --no-daemon
 
       - name: 단위 시험·lint 보고서 (실패할 때만)
         if: failure() && steps.check.outcome == 'failure'
@@ -551,7 +555,10 @@ jobs:
             "$sdk" --install "${need[@]}"
           fi
 
-      - uses: gradle/actions/setup-gradle@v4 # ~/.gradle 캐시 (main 에서만 쓰고, PR 은 읽기만)
+      # ~/.gradle 캐시: 위 android job 과 같다. 기본값(기본 브랜치에서만 씀)이면 손 실행이 매번 의존성을 전부 새로 받아 Maven Central 의 429 를 부른다
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: ${{ github.event_name == 'pull_request' }}
 
       - name: 네이티브 빌드 캐시 (android/app/.cxx)
         uses: actions/cache@v4
@@ -609,8 +616,9 @@ jobs:
           POCKETOP_RELEASE_SIGN_DEBUG: ${{ github.event.repository.private && github.event_name != 'pull_request' }}
           TESTS: ${{ needs.preflight.outputs.tests }}
         run: |
-          if [ "$TESTS" = false ]; then ./gradlew :app:assembleRelease --no-daemon
-          else ./gradlew :app:assembleDebug :app:assembleRelease --no-daemon; fi
+          # gradle-retry.sh: 의존성 받기가 429 면 물러서며 다시 (다른 실패는 그대로)
+          if [ "$TESTS" = false ]; then ../tools/ci/gradle-retry.sh :app:assembleRelease --no-daemon
+          else ../tools/ci/gradle-retry.sh :app:assembleDebug :app:assembleRelease --no-daemon; fi
 
       - name: 릴리스 키 지우기
         if: always()
@@ -631,7 +639,7 @@ jobs:
         if: needs.preflight.outputs.tests != 'false'
         working-directory: android
         # 밖에 내는 release 도 시험 전체를 돌린다 (#28). 한쪽이 실패해도 다른 쪽까지 본다
-        run: ./gradlew testDebugUnitTest :app:testReleaseUnitTest --continue --no-daemon
+        run: ../tools/ci/gradle-retry.sh testDebugUnitTest :app:testReleaseUnitTest --continue --no-daemon
 
       - name: 단위 테스트 보고서 (테스트 단계가 실패할 때만)
         if: failure() && steps.unit-test.outcome == 'failure'
@@ -647,7 +655,7 @@ jobs:
         # 단위 테스트가 실패해도 돌려, 한 번의 CI 로 두 관문의 실패를 함께 본다
         if: (success() || steps.unit-test.outcome == 'failure') && needs.preflight.outputs.tests != 'false'
         working-directory: android
-        run: ./gradlew lint --no-daemon
+        run: ../tools/ci/gradle-retry.sh lint --no-daemon
 
       - name: lint 보고서 (lint 단계가 실패할 때만)
         if: failure() && steps.lint.outcome == 'failure'

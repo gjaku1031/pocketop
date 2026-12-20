@@ -1,5 +1,5 @@
 #!/usr/bin/python3
-"""워크플로의 공개 저장소 규칙 검사 (.github/workflows/*.yml). 공개 전 점검(go-public)에서 나온 둘을 지킨다.
+"""워크플로의 공개 저장소 규칙 검사 (.github/workflows/*.yml). 공개 전 점검(go-public)에서 나온 둘과 캐시 하나를 지킨다.
 
 1. runner: self-hosted 를 고르는 runs-on 은 모두
        ${{ github.event.repository.private && fromJSON('[..."self-hosted"...]') || '<GitHub-hosted 이름>' }}
@@ -10,6 +10,9 @@
    공개 저장소의 아티팩트는 누구나 받는다 (리뷰 전 코드에 정식 서명을 주지 않는다, ADR-0039). 그 시크릿을 쓰는 단계는
      - 그 단계(또는 job)의 if: 에 github.event_name == 'push' / 'workflow_dispatch' 를 요구하거나 != 'pull_request' 가 있거나,
      - 그 줄의 식이 `github.event_name != 'pull_request' && secrets.… || ''` 꼴이어야 한다.
+3. gradle 캐시: gradle/actions/setup-gradle 단계는 `cache-read-only: ${{ github.event_name == 'pull_request' }}` 를 둔다.
+   main push·손 실행(060·rc 브랜치)은 캐시를 쓰고 PR 은 읽기만 한다. 기본값(기본 브랜치에서만 씀)이면 손 실행이 매번
+   의존성을 전부 새로 받아 Maven Central 이 429 를 돌려준다 (rc5). 빼거나 다른 식이면 실패.
 
 YAML 을 읽지 않고 줄과 들여쓰기로 본다 (CI 기계에 PyYAML 이 없어도 돈다). 워크플로는 이 저장소의 꼴(단계는 `      - `)을 따른다.
 usage: tools/ci/workflow-check.py [--selftest] [워크플로 파일…]   어긋나면 1
@@ -23,6 +26,8 @@ SELF = r"fromJSON\('\[[^\]]*\"self-hosted\"[^\]]*\]'\)"
 GOOD_RUNS_ON = re.compile(r"(?<![!\w.])github\.event\.repository\.private && " + SELF + r" \|\| " + HOSTED)
 SECRET = re.compile(r"secrets\.POCKETOP_RELEASE_\w+")
 GUARDED_EXPR = re.compile(r"\$\{\{ github\.event_name != 'pull_request' && secrets\.POCKETOP_RELEASE_\w+ \|\| '' \}\}")
+SETUP_GRADLE = re.compile(r"uses:\s*gradle/actions/setup-gradle@")
+GRADLE_RO = "cache-read-only: ${{ github.event_name == 'pull_request' }}"
 GUARDED_IF = re.compile(r"github\.event_name == '(push|workflow_dispatch)'|github\.event_name != 'pull_request'")
 
 
@@ -95,6 +100,8 @@ def check_text(name, text):
         jif = job_if(job_lines)
         for start, step in blocks(job_lines, 6):
             body = "\n".join(step)
+            if SETUP_GRADLE.search(body) and not any(l.strip() == GRADLE_RO for l in step):
+                bad.append(f"{name}: job {job}: setup-gradle 단계에 '{GRADLE_RO}' 가 없다")
             if not SECRET.search(body):
                 continue
             step_if = "\n".join(l for l in step if re.match(r"\s*(- )?if:", l))
@@ -120,6 +127,10 @@ def selftest():
         env:
           P: ${{ github.event_name != 'pull_request' && secrets.POCKETOP_RELEASE_KEY_PASSWORD || '' }}
         run: true
+      # 캐시
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: ${{ github.event_name == 'pull_request' }}
   b:
     runs-on: ${{ github.ref_type == 'tag' && 'ubuntu-latest' || (github.event.repository.private && fromJSON('["self-hosted","linux","x64"]') || 'ubuntu-24.04-arm') }}
     steps:
@@ -134,6 +145,8 @@ def selftest():
         "맨 self-hosted": good.replace("${{ github.event.repository.private && fromJSON('[\"self-hosted\",\"linux\",\"x64\"]') || 'ubuntu-latest' }}", "self-hosted"),
         "뒤집힌 갈래": good.replace("github.event.repository.private && fromJSON", "!github.event.repository.private && fromJSON"),
         "가드 없는 키": good.replace("        if: github.event_name != 'pull_request'\n", ""),
+        "gradle 캐시 기본값": good.replace("        with:\n          cache-read-only: ${{ github.event_name == 'pull_request' }}\n", ""),
+        "gradle 캐시 늘 씀": good.replace("cache-read-only: ${{ github.event_name == 'pull_request' }}", "cache-read-only: false"),
         "가드 없는 식": good.replace("${{ github.event_name != 'pull_request' && secrets.POCKETOP_RELEASE_KEY_PASSWORD || '' }}", "${{ secrets.POCKETOP_RELEASE_KEY_PASSWORD }}"),
     }
     for what, text in cases.items():
