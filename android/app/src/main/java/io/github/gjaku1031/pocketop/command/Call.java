@@ -142,7 +142,11 @@ public final class Call {
      */
     public char[] secret(int title, int hint, Object... hintArgs) throws InterruptedException, java.io.IOException {
         String t = Texts.onPhone(() -> Texts.get(title)), h = Texts.onPhone(() -> Texts.get(hint, hintArgs));
-        return io.secret(t, h);
+        // 기다리는 줄은 폰 머리줄과 pocketop status 가 같이 본다: 읽는 쪽의 언어로 (결정 128)
+        Object waiting = entrance() == Entrance.SCREEN || entrance() == Entrance.REMOTE ? null
+                : CommandStatus.beginWait(() -> Texts.get(R.string.ask_wait_secret, Texts.get(title)));
+        try { return io.secret(t, h); }
+        finally { if (waiting != null) CommandStatus.endWait(waiting); }
     }
     /**
      * 설정 화면에서 사람이 손으로 불렀는가 ({@link Io#byHand}).

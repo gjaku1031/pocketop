@@ -78,9 +78,9 @@ public final class FileCommands {
                     // 파일은 예약 전에 읽어 본다: 못 읽는 파일이면 바로 알린다
                     String text = new String(port.read(call.str("path"), MAX_TEXT), StandardCharsets.UTF_8);
                     boolean keepLocked = !call.byHand();
-                    return jobs.schedule(Texts.get(R.string.file_settings_import_title), job -> {
+                    return jobs.schedule(() -> Texts.get(R.string.file_settings_import_title), job -> {
                         String did = port.importSettings(text, keepLocked);
-                        job.done(Texts.get(R.string.file_restarted, did));
+                        job.done(() -> Texts.get(R.string.file_restarted, did));
                         port.restartPocketop();
                         return null;
                     });

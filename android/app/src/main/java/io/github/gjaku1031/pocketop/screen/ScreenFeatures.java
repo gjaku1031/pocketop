@@ -130,15 +130,31 @@ public final class ScreenFeatures implements CommandScreen, MonitorCommands.Port
     /** 메인 스레드에서 돌리고 답을 기다린다 (명령과 같은 상한) */
     private <T> T onMain(Callable<T> c) { return PocketopCommands.get(app).onMain(c); }
 
-    /** 화면에 매인 일 하나를 메인 스레드에서: 화면이 없으면 그 이유 */
-    private interface OnScreen { String run(PocketopActivity a); }
+    /**
+     * 화면에 매인 일 하나를 메인 스레드에서. 답(안 된 까닭)은 글을 만드는 것으로 돌려준다: 글은 부른 스레드에서 꺼낸다
+     * (결정 128: 명령줄에서 부르면 영어, 메인 스레드는 폰의 언어로 돈다). 됐으면 null
+     */
+    private interface OnScreen { java.util.function.Supplier<String> run(PocketopActivity a); }
 
     private String withScreen(OnScreen r) {
-        return onMain(() -> {
+        java.util.function.Supplier<String> why = onMain(() -> {
             PocketopActivity a = activity;
-            return a == null ? Texts.get(R.string.cmd_no_screen) : r.run(a);
+            return a == null ? () -> Texts.get(R.string.cmd_no_screen) : r.run(a);
         });
+        return why == null ? null : why.get();
     }
+
+    /** @return 화면 층이 이미 만든 글(그 언어 그대로)을 {@link OnScreen} 의 답으로, null 이면 null */
+    private static java.util.function.Supplier<String> fixed(String text) { return text == null ? null : () -> text; }
+
+    /**
+     * 읽어서 글로 엮기만 하는 일을 메인 스레드에서: 부른 쪽의 글 언어를 싣는다 (화면을 바꾸는 일은 {@link #onMain}).
+     *
+     * @param c 읽어서 글로 엮는 일
+     * @param <T> 답의 형
+     * @return 그 일의 답
+     */
+    private <T> T onMainText(Callable<T> c) { return onMain(Texts.carry(c)); }
 
     /** 화면에 매인 일 하나: 답은 글의 번호(0 이면 됨)라 글은 부른 스레드에서 꺼낸다 (결정 128: 명령줄에서 부르면 영어) */
     private interface OnScreenText { @androidx.annotation.StringRes int run(PocketopActivity a); }
@@ -166,11 +182,11 @@ public final class ScreenFeatures implements CommandScreen, MonitorCommands.Port
     @Override public String openStream(String pc) {
         return withScreen(a -> {
             MoonlightStream s = a.session.moonlight();
-            if (s.pcs().isEmpty()) return Texts.get(R.string.moon_cmd_no_pcs);
+            if (s.pcs().isEmpty()) return () -> Texts.get(R.string.moon_cmd_no_pcs);
             if (!pc.isEmpty()) {
                 StreamPc found = null;
                 for (StreamPc p : s.pcs()) if (p.name.equalsIgnoreCase(pc) || p.uuid.equalsIgnoreCase(pc) || p.matches(pc)) found = p;
-                if (found == null) return Texts.get(R.string.cmd_no_pc, pc);
+                if (found == null) return () -> Texts.get(R.string.cmd_no_pc, pc);
                 s.select(found);   // 게임 스트리밍 페이지에서 PC 카드를 누른 것과 같다
             }
             a.openApp(MonitorApp.MOONLIGHT);
@@ -180,7 +196,7 @@ public final class ScreenFeatures implements CommandScreen, MonitorCommands.Port
 
     @Override public String closeStream() {
         return withScreen(a -> {
-            if (a.session.moonlight().state() == MoonlightStream.State.IDLE) return Texts.get(R.string.cmd_stream_not_connected);
+            if (a.session.moonlight().state() == MoonlightStream.State.IDLE) return () -> Texts.get(R.string.cmd_stream_not_connected);
             a.session.moonlight().disconnect();
             return null;
         });
@@ -189,13 +205,13 @@ public final class ScreenFeatures implements CommandScreen, MonitorCommands.Port
     @Override public String openTerminal() {
         return withScreen(a -> {
             a.phoneTerminal.open();
-            return a.phoneTerminal.isOpen() ? null : Texts.get(R.string.cmd_terminal_unable);
+            return a.phoneTerminal.isOpen() ? null : () -> Texts.get(R.string.cmd_terminal_unable);
         });
     }
 
     @Override public String closeTerminal() {
         return withScreen(a -> {
-            if (!a.phoneTerminal.isOpen()) return Texts.get(R.string.cmd_terminal_not_open);
+            if (!a.phoneTerminal.isOpen()) return () -> Texts.get(R.string.cmd_terminal_not_open);
             a.phoneTerminal.close();
             return null;
         });
@@ -212,7 +228,7 @@ public final class ScreenFeatures implements CommandScreen, MonitorCommands.Port
     }
 
     @Override public String captureState() {
-        return onMain(() -> {
+        return onMainText(() -> {
             PocketopActivity a = activity;
             if (a == null) return Texts.get(R.string.cmd_no_screen);
             return Texts.get(R.string.cmd_capture_now, onOff(a.capture.mouse()), onOff(a.capture.keyboard()));
@@ -249,12 +265,12 @@ public final class ScreenFeatures implements CommandScreen, MonitorCommands.Port
 
     @Override public String press(String id) {
         return withScreen(a -> {
-            if (phone(a) == null) return Texts.get(R.string.cmd_no_screen);
-            return phone(a).pressTile(id) ? null : Texts.get(R.string.cmd_no_tile, id);
+            if (phone(a) == null) return () -> Texts.get(R.string.cmd_no_screen);
+            return phone(a).pressTile(id) ? null : () -> Texts.get(R.string.cmd_no_tile, id);
         });
     }
 
-    @Override public String monitor() { return onMain(() -> String.join("\n", io.github.gjaku1031.pocketop.report.AndroidReport.monitor(app))); }
+    @Override public String monitor() { return onMainText(() -> String.join("\n", io.github.gjaku1031.pocketop.report.AndroidReport.monitor(app))); }
 
     // ================= 카메라·마이크·소리 =================
     @Override public List<String[]> cameras() {
@@ -308,11 +324,11 @@ public final class ScreenFeatures implements CommandScreen, MonitorCommands.Port
     // ================= 홈·모양 =================
     @Override public String addFavourite(String kind, String name, String value) {
         io.github.gjaku1031.pocketop.favourite.Favourite.Kind k = io.github.gjaku1031.pocketop.favourite.Favourite.Kind.valueOf(kind.toUpperCase(Locale.ROOT));
-        return withScreen(a -> phone(a) == null ? Texts.get(R.string.cmd_no_screen) : phone(a).addFavourite(k, name, value));
+        return withScreen(a -> phone(a) == null ? () -> Texts.get(R.string.cmd_no_screen) : fixed(phone(a).addFavourite(k, name, value)));
     }
 
     @Override public String removeFavourite(String id) {
-        return withScreen(a -> phone(a) == null ? Texts.get(R.string.cmd_no_screen) : phone(a).removeFavourite(id) ? null : Texts.get(R.string.cmd_no_tile, id));
+        return withScreen(a -> phone(a) == null ? () -> Texts.get(R.string.cmd_no_screen) : phone(a).removeFavourite(id) ? null : () -> Texts.get(R.string.cmd_no_tile, id));
     }
 
     private Notices board() { return AndroidNotices.of(app).notices; }
@@ -330,7 +346,7 @@ public final class ScreenFeatures implements CommandScreen, MonitorCommands.Port
 
     @Override public String side(boolean on) {
         return withScreen(a -> {
-            if (phone(a) == null) return Texts.get(R.string.cmd_no_screen);
+            if (phone(a) == null) return () -> Texts.get(R.string.cmd_no_screen);
             phone(a).showSide(on);
             return null;
         });
@@ -360,8 +376,8 @@ public final class ScreenFeatures implements CommandScreen, MonitorCommands.Port
         Uri photo = picture(guestPath);
         return withScreen(a -> {
             PhoneScreen p = phone(a);
-            if (p == null) return Texts.get(R.string.cmd_no_screen);
-            if (p.homeTiles().stream().noneMatch(t -> t.id.equals(tile))) return Texts.get(R.string.cmd_no_tile, tile);
+            if (p == null) return () -> Texts.get(R.string.cmd_no_screen);
+            if (p.homeTiles().stream().noneMatch(t -> t.id.equals(tile))) return () -> Texts.get(R.string.cmd_no_tile, tile);
             // 홈 타일을 꾹 눌러 '아이콘 이미지'·'기본 아이콘' 을 고른 것과 같다
             if (photo == null) p.dropTileIcon(tile);
             else p.pickedTileIcon(tile, photo);
@@ -373,7 +389,7 @@ public final class ScreenFeatures implements CommandScreen, MonitorCommands.Port
         if (!WebUrls.allowed(url)) return Texts.get(R.string.web_refused, WebUrls.forLog(url));
         return withScreen(a -> {
             // 게스트의 pocketop-open 과 같은 길. 붙은 화면이 없으면 BrowserOpen 은 주소를 버린다: 열었다고 답하지 않는다
-            if (!a.session.browser().attached()) return Texts.get(R.string.cmd_no_screen);
+            if (!a.session.browser().attached()) return () -> Texts.get(R.string.cmd_no_screen);
             a.session.browser().open(url);
             return null;
         });
@@ -388,7 +404,7 @@ public final class ScreenFeatures implements CommandScreen, MonitorCommands.Port
         if (job != null) lines.add(Texts.get(R.string.cmd_job_scheduled, job));
         String waiting = CommandStatus.waiting();
         if (waiting != null) lines.add(Texts.get(R.string.cmd_job_waiting, waiting));
-        onMain(() -> {
+        onMainText(() -> {
             PocketopActivity a = activity;
             if (a != null && a.session.moonlight().state() == MoonlightStream.State.PAIRING) lines.add(Texts.get(R.string.cmd_job_stream_pairing));
             PacesetterStatus p = MonitorPacesetter.of(app).status();
@@ -403,14 +419,13 @@ public final class ScreenFeatures implements CommandScreen, MonitorCommands.Port
         // 설정 › 우분투의 '중지' (명령 ubuntu replace stop 과 같은 일)
         if (GuestInstall.get(app).cancelReplace()) stopped.add(Texts.get(R.string.ubuntu_replace_stop_title));
         // 페어링 PIN 알림에서 '거절' 을 누른 것과 같다
-        onMain(() -> {
+        boolean pairing = onMain(() -> {
             PocketopActivity a = activity;
-            if (a != null && a.session.moonlight().state() == MoonlightStream.State.PAIRING) {
-                a.session.moonlight().disconnect();
-                stopped.add(Texts.get(R.string.cmd_job_stream_pairing));
-            }
-            return null;
+            if (a == null || a.session.moonlight().state() != MoonlightStream.State.PAIRING) return false;
+            a.session.moonlight().disconnect();
+            return true;
         });
+        if (pairing) stopped.add(Texts.get(R.string.cmd_job_stream_pairing));   // 답 글은 부른 스레드에서
         return stopped.isEmpty() ? null : String.join(", ", stopped);
     }
 

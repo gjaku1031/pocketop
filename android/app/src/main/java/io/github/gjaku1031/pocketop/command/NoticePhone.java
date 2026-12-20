@@ -32,7 +32,7 @@ public final class NoticePhone implements Phone {
     }
 
     @Override public char[] secret(String title, String hint) throws InterruptedException {
-        return notices.ask(PocketopRequest.secret(title, Texts.get(R.string.notice_secret_text), hint), WAIT_MS).secret();
+        return notices.ask(PocketopRequest.secret(title, Texts.onPhone(() -> Texts.get(R.string.notice_secret_text)), hint), WAIT_MS).secret();   // 폰 화면의 글 (결정 128)
     }
 
     private static final long WAIT_MS = TimeUnit.MINUTES.toMillis(WAIT_MINUTES);

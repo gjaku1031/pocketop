@@ -7,6 +7,9 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import io.github.gjaku1031.pocketop.R;
+import io.github.gjaku1031.pocketop.text.Texts;
+
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -35,6 +38,40 @@ class JobsAndFilesTest {
     }
 
     // ---- 예약한 일 ----
+    private static boolean hangul(String t) { return t != null && t.matches("(?s).*[가-힣].*"); }
+
+    /** 같은 일이라도 터미널(pocketop status)에는 영어, 폰(종료 타일·실패 알림)에는 폰의 언어 (결정 128) */
+    @Test void 남긴_끝은_읽는_쪽의_언어로() {
+        Jobs j = jobs();
+        j.schedule(() -> Texts.get(R.string.file_settings_import_title), job -> { job.done(() -> Texts.get(R.string.job_soon)); return null; });
+        assertTrue(hangul(j.running()), "종료 타일은 폰의 언어: " + j.running());
+        assertTrue(hangul(Texts.inTerminal(j::running)), "터미널에서 읽어도 종료 타일 글은 폰의 언어로 꺼낸다");
+        later.get(0).run();
+        assertTrue(hangul(CommandStatus.lastJob()), CommandStatus.lastJob());
+        assertFalse(hangul(Texts.inTerminal(CommandStatus::lastJob)), Texts.inTerminal(CommandStatus::lastJob));
+        CommandStatus.setLastJob(null);
+        jobs().load(1);   // 다시 뜬 Pocketop 도 파일에서 두 언어를 읽는다
+        assertTrue(hangul(CommandStatus.lastJob()), CommandStatus.lastJob());
+        assertFalse(hangul(Texts.inTerminal(CommandStatus::lastJob)), Texts.inTerminal(CommandStatus::lastJob));
+    }
+
+    @Test void 실패는_알림은_폰의_언어_남긴_끝은_읽는_쪽의_언어() {
+        Jobs j = jobs();
+        j.schedule(() -> Texts.get(R.string.backup_import_job), job -> { throw new Jobs.Failed(() -> Texts.get(R.string.job_soon)); });
+        later.get(0).run();
+        assertTrue(hangul(told.get(0)), told.toString());
+        assertTrue(hangul(CommandStatus.lastJob()), CommandStatus.lastJob());
+        assertFalse(hangul(Texts.inTerminal(CommandStatus::lastJob)), Texts.inTerminal(CommandStatus::lastJob));
+    }
+
+    @Test void 다른_스레드로_넘긴_일에_글의_언어가_따라간다() throws Exception {
+        java.util.concurrent.Callable<String> c = Texts.inTerminal(() -> Texts.carry(() -> Texts.get(R.string.job_soon)));
+        java.util.concurrent.FutureTask<String> f = new java.util.concurrent.FutureTask<>(c);
+        new Thread(f).start();
+        assertFalse(hangul(f.get()), "터미널에서 넘긴 일은 메인 스레드에서도 영어: " + f.get());
+        assertTrue(hangul(Texts.carry(() -> Texts.get(R.string.job_soon)).call()), "폰 쪽에서 넘긴 일은 폰의 언어");
+    }
+
     @Test void 예약하면_바로_답하고_일은_나중에_돈다() {
         Jobs j = jobs();
         List<String> did = new ArrayList<>();

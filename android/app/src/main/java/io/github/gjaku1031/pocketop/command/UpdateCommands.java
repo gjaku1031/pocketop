@@ -95,19 +95,20 @@ public final class UpdateCommands {
                 .body(call -> {
                     if (!port.phase().equals("ready")) return Reply.fail(Texts.get(R.string.update_not_ready, port.status()));
                     int version = port.newVersion();
-                    return jobs.schedule(Texts.get(R.string.update_install_title), job -> {
+                    return jobs.schedule(() -> Texts.get(R.string.update_install_title), job -> {
                         // 설치되면 프로세스가 내려가 결과를 적을 수 없다: 다시 뜬 Pocketop 이 제 판을 보고 적는다
-                        job.expectVersion(version, Texts.get(R.string.update_waiting, version));
+                        job.expectVersion(version, () -> Texts.get(R.string.update_waiting, version));
                         port.install();
                         port.askInstall(version);
                         try {
                             for (int i = 0; i < 1300; i++) {   // Updater 가 10분 뒤 세션을 버린다
                                 Thread.sleep(500);
                                 String ph = port.phase();
-                                if (i > 4 && !ph.equals("installing")) return Texts.get(R.string.update_not_installed, port.status());
+                                if (i > 4 && !ph.equals("installing")) { job.done(() -> Texts.get(R.string.update_not_installed, port.status())); return null; }
                             }
                         } finally { port.installOver(); }
-                        return Texts.get(R.string.update_no_answer, port.status());
+                        job.done(() -> Texts.get(R.string.update_no_answer, port.status()));
+                        return null;
                     });
                 }));
         cs.add(Command.of("update_token_set", Texts.get(R.string.update_token_set_title)).grade(Grade.DEVELOPER)
