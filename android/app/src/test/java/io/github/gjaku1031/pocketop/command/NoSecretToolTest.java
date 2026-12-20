@@ -41,7 +41,7 @@ class NoSecretToolTest {
                 () -> "ok", port(SettingsCommands.Port.class), port(LogCommands.Port.class), port(FileCommands.Port.class),
                 port(UpdateCommands.Port.class), port(GuestCommands.Port.class), port(UbuntuFacts.class), null, () -> { }, jobs,
                 port(MoonlightCommands.Port.class), port(PacesetterCommands.Port.class), port(DeveloperCommands.Port.class),
-                notifier));
+                notifier, null));
         return cs;
     }
 

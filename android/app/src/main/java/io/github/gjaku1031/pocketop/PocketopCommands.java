@@ -26,6 +26,7 @@ import io.github.gjaku1031.pocketop.command.Reply;
 import io.github.gjaku1031.pocketop.command.ScreenCalls;
 import io.github.gjaku1031.pocketop.command.SettingsCommands;
 import io.github.gjaku1031.pocketop.command.UpdateCommands;
+import io.github.gjaku1031.pocketop.remote.AndroidRemote;
 import io.github.gjaku1031.pocketop.moonlight.MoonlightStream;
 import io.github.gjaku1031.pocketop.moonlight.StreamPc;
 import io.github.gjaku1031.pocketop.moonlight.StreamSettings;
@@ -127,12 +128,20 @@ final class PocketopCommands {
         notifier = new io.github.gjaku1031.pocketop.notify.Notifier(new io.github.gjaku1031.pocketop.notify.AndroidPhoneNotify(app),
                 new io.github.gjaku1031.pocketop.notify.NotifyFlood(android.os.SystemClock::elapsedRealtime),
                 ((PocketopApp) app).sideAlerts(), System::currentTimeMillis);
+        // 원격 통로 (docs/REMOTE.md): 사람이 열 때만. 명령 표를 채우기 전에 있어야 한다
+        AndroidRemote remoteSide = new AndroidRemote(app);
+        remote = new io.github.gjaku1031.pocketop.remote.RemoteTunnel(remoteSide, remoteSide);
         // 등급의 문: 개발자 옵션은 부를 때마다 읽는다. 입구와 빌드 종류와 상관없이 같은 스위치다 (ADR-0070, 사용자 12-20)
         commands = new Commands(this::fill, new io.github.gjaku1031.pocketop.command.Gate(from -> settings().developer()));
         adb = new io.github.gjaku1031.pocketop.command.Exchange(commands, phone, io.github.gjaku1031.pocketop.command.Entrance.ADB);
         commandSocket = new io.github.gjaku1031.pocketop.command.CommandSocket(
                 new io.github.gjaku1031.pocketop.command.Exchange(commands, phone, io.github.gjaku1031.pocketop.command.Entrance.GUEST),
                 new File(app.getFilesDir(), ".wayland-rt/pocketop.sock"));
+        // 통로 토큰으로 온 첫 줄은 그 서버의 부름이다: 같은 명령 코어와 문(등급·폰 허용), 허용 창의 머리글은 "서버 <Host>에서"
+        commandSocket.remote(first -> {
+            String host = remote.server(first);
+            return host == null ? null : new io.github.gjaku1031.pocketop.command.Exchange(commands, phone, io.github.gjaku1031.pocketop.command.Entrance.REMOTE, host);
+        });
         screen = new ScreenCalls(commands, phone, Executors.newSingleThreadExecutor(r -> {
             Thread t = new Thread(r, "pocketop-settings");
             t.setDaemon(true);
@@ -173,11 +182,14 @@ final class PocketopCommands {
                     @Override public void set(boolean on) { developer(on); }
                     @Override public boolean on() { return settings().developer(); }
                 },
-                notifier));
+                notifier, remote));
     }
 
     /** 옛 판의 MCP 서버가 쓰던 소켓과 토큰 (ADR-0070 으로 없앰): 게스트의 /run/pocketop 에 남은 것을 치운다 */
     private static final String[] OLD_MCP_FILES = {".wayland-rt/mcp.sock", ".wayland-rt/mcp.token"};
+    private boolean remoteWatch;
+    /** 원격 통로 (앱에 하나) */
+    final io.github.gjaku1031.pocketop.remote.RemoteTunnel remote;
 
     /** 소켓을 연다. 여러 번 불러도 된다 */
     void start() {
@@ -185,6 +197,16 @@ final class PocketopCommands {
         for (String old : OLD_MCP_FILES) {
             File f = new File(app.getFilesDir(), old);
             if (f.exists() && !f.delete()) Log.w(TAG, old + " 을 지우지 못함");
+        }
+        if (!remoteWatch) {
+            remoteWatch = true;
+            // 시간 한도·끊긴 통로를 몇 초마다 본다 (열린 통로가 없으면 하는 일이 없다)
+            java.util.concurrent.ScheduledExecutorService watch = Executors.newSingleThreadScheduledExecutor(r -> {
+                Thread t = new Thread(r, "pocketop-remote-watch");
+                t.setDaemon(true);
+                return t;
+            });
+            watch.scheduleWithFixedDelay(remote::check, 5, 5, java.util.concurrent.TimeUnit.SECONDS);
         }
         commandSocket.start();
     }
@@ -344,6 +366,7 @@ final class PocketopCommands {
     private void developer(boolean on) {
         android.content.SharedPreferences.Editor e = app.getSharedPreferences("pocketop", Context.MODE_PRIVATE).edit().putBoolean(PocketopSettings.DEVELOPER, on);
         e.commit();
+        if (!on) pool.execute(remote::close);   // 원격 통로도 닫는다: 개발자 옵션을 끄면 밖에서 닿는 문이 남지 않게
         onMainRun(() -> io.github.gjaku1031.pocketop.settings.SettingEffects.of(app).changed(PocketopSettings.DEVELOPER));
     }
 
