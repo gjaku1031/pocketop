@@ -1,4 +1,4 @@
-package io.github.gjaku1031.pocketop.mcp;
+package io.github.gjaku1031.pocketop.command;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -41,9 +41,9 @@ class JobsAndFilesTest {
         assertFalse(r.error);
         assertTrue(r.text.contains("예약됨"));
         assertTrue(did.isEmpty(), "답이 먼저 나간다");
-        assertEquals("설정 가져오기 — 예약됨: 곧 시작", McpStatus.lastJob());
+        assertEquals("설정 가져오기 — 예약됨: 곧 시작", CommandStatus.lastJob());
         later.get(0).run();
-        assertEquals("설정 가져오기 — 끝: 바꿨어요", McpStatus.lastJob());
+        assertEquals("설정 가져오기 — 끝: 바꿨어요", CommandStatus.lastJob());
     }
 
     @Test void 도는_일이_있으면_또_예약하지_않는다() {
@@ -68,24 +68,24 @@ class JobsAndFilesTest {
         Jobs j = jobs();
         j.schedule("백업 가져오기", job -> { throw new io.github.gjaku1031.pocketop.failure.ShownFailure("비밀번호가 틀렸어요"); });
         later.get(0).run();
-        assertTrue(McpStatus.lastJob().startsWith("백업 가져오기 — 실패: ") && McpStatus.lastJob().contains("비밀번호가 틀렸어요"), McpStatus.lastJob());
+        assertTrue(CommandStatus.lastJob().startsWith("백업 가져오기 — 실패: ") && CommandStatus.lastJob().contains("비밀번호가 틀렸어요"), CommandStatus.lastJob());
     }
 
     @Test void 끝을_미리_적고_Pocketop_이_다시_떠도_읽힌다() {
         jobs().schedule("설정 가져오기", job -> { job.done("바꿨어요. Pocketop 다시 시작됨"); return null; });
         later.get(0).run();
-        McpStatus.setLastJob(null);
+        CommandStatus.setLastJob(null);
         jobs().load(100);
-        assertEquals("설정 가져오기 — 끝: 바꿨어요. Pocketop 다시 시작됨", McpStatus.lastJob());
+        assertEquals("설정 가져오기 — 끝: 바꿨어요. Pocketop 다시 시작됨", CommandStatus.lastJob());
     }
 
     @Test void 다시_뜬_Pocketop_에_알릴_끝은_한_번만_돌려준다() {
         jobs().schedule("백업 가져오기", job -> { job.done("b.pocketopbak에서 가져옴. Pocketop 다시 시작됨", "백업 가져옴"); return null; });
         later.get(0).run();
         assertEquals("백업 가져옴", jobs().load(100));
-        assertEquals("백업 가져오기 — 끝: b.pocketopbak에서 가져옴. Pocketop 다시 시작됨", McpStatus.lastJob());
+        assertEquals("백업 가져오기 — 끝: b.pocketopbak에서 가져옴. Pocketop 다시 시작됨", CommandStatus.lastJob());
         assertNull(jobs().load(100), "그다음에 뜬 Pocketop 은 또 알리지 않는다");
-        assertEquals("백업 가져오기 — 끝: b.pocketopbak에서 가져옴. Pocketop 다시 시작됨", McpStatus.lastJob());
+        assertEquals("백업 가져오기 — 끝: b.pocketopbak에서 가져옴. Pocketop 다시 시작됨", CommandStatus.lastJob());
     }
 
     @Test void 알릴_끝이_없는_일은_다시_떠도_알리지_않는다() {
@@ -98,14 +98,14 @@ class JobsAndFilesTest {
         jobs().schedule("업데이트 설치", job -> { job.expectVersion(482300, "설치 확인을 기다려요"); return null; });
         later.get(0).run();
         jobs().load(482300);
-        assertEquals("업데이트 설치 — 끝: 설치됨 (버전 482300)", McpStatus.lastJob());
+        assertEquals("업데이트 설치 — 끝: 설치됨 (버전 482300)", CommandStatus.lastJob());
     }
 
     @Test void 판이_그대로면_설치되지_않은_것() {
         jobs().schedule("업데이트 설치", job -> { job.expectVersion(482300, "설치 확인을 기다려요"); return null; });
         later.get(0).run();
         jobs().load(482234);
-        assertTrue(McpStatus.lastJob().startsWith("업데이트 설치 — 실패: 설치 안 됨"), McpStatus.lastJob());
+        assertTrue(CommandStatus.lastJob().startsWith("업데이트 설치 — 실패: 설치 안 됨"), CommandStatus.lastJob());
     }
 
     /** 부른 화면은 '예약했어요' 만 받았다 (#128) */
@@ -124,7 +124,7 @@ class JobsAndFilesTest {
         jobs().schedule("우분투 교체", job -> { job.note("받는 중 40%"); throw new Error("프로세스가 죽음"); });
         assertThrows(Error.class, () -> later.get(0).run());
         jobs().load(1);
-        assertTrue(McpStatus.lastJob().contains("끝나기 전에 Pocketop이 다시 시작됨") && McpStatus.lastJob().contains("받는 중 40%"), McpStatus.lastJob());
+        assertTrue(CommandStatus.lastJob().contains("끝나기 전에 Pocketop이 다시 시작됨") && CommandStatus.lastJob().contains("받는 중 40%"), CommandStatus.lastJob());
     }
 
     // ---- 게스트 경로 ----
@@ -170,7 +170,7 @@ class JobsAndFilesTest {
         assertTrue(did.isEmpty(), "답이 나간 뒤에 바꾼다");
         later.get(0).run();
         assertEquals(List.of("import {\"format\":\"pocketop-settings\"} (잠긴 열쇠 둠)", "restart"), did, "화면 밖에서 가져오면 명령으로 바뀌지 않는 열쇠는 지금 값을 둔다");
-        assertTrue(McpStatus.lastJob().contains("Pocketop 다시 시작됨"));
+        assertTrue(CommandStatus.lastJob().contains("Pocketop 다시 시작됨"));
     }
 
     @Test void 없는_파일은_예약하지_않고_바로_알린다() {

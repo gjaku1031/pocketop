@@ -1,4 +1,4 @@
-package io.github.gjaku1031.pocketop.mcp;
+package io.github.gjaku1031.pocketop.command;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -23,7 +23,7 @@ import java.util.List;
 import java.util.Map;
 
 /** 기기 언어가 영어면 명령의 설명과 답, 그 답에 섞이는 상태 글에 한글이 없다 (#11) */
-class McpEnglishTest {
+class CommandsEnglishTest {
     @TempDir File dir;
     final Map<String, Object> store = new HashMap<>();
 
@@ -95,10 +95,10 @@ class McpEnglishTest {
         List<Runnable> later = new ArrayList<>();
         Jobs jobs = new Jobs(dir, later::add, why -> { });
         noHangul(jobs.schedule("Import settings", job -> { throw new java.io.IOException("x"); }).text);
-        noHangul(McpStatus.lastJob());
+        noHangul(CommandStatus.lastJob());
         noHangul(jobs.schedule("Import settings", job -> "").text);
         later.get(0).run();
-        noHangul(McpStatus.lastJob());
+        noHangul(CommandStatus.lastJob());
         for (PacesetterStatus s : PacesetterStatus.values()) { noHangul(s.sub()); noHangul(s.message()); }
         for (UpdateFailure.Reason r : UpdateFailure.Reason.values()) noHangul(r.tile());
         for (FailureText.Reason r : FailureText.Reason.values()) noHangul(r.text());

@@ -17,7 +17,7 @@ import java.util.function.Consumer;
  * 확인을 눌렀을 때만 묻는다 ({@link Installed#devBuild}). 메인 스레드 전용, 안드로이드 API 를 쓰지 않는다.
  */
 public final class UpdateOffer {
-    /** 바깥 일. 운영은 PocketopMcp */
+    /** 바깥 일. 운영은 PocketopCommands */
     public interface Port {
         /** 우분투 데스크탑이나 확장의 프로그램이 모니터에 떠 있다. 데스크탑 안의 창 하나하나는 앱이 모른다 (KWin 이 화면 한 장으로 준다) */
         boolean monitorOpen();

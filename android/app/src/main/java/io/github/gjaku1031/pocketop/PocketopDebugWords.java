@@ -28,7 +28,7 @@ final class PocketopDebugWords {
             @Override public String blocked() { return a.mouseBlocked(); }
             @Override public void move(int x, int y) { a.mouseMove(x, y); }
         }));
-        d.keyLater(DebugCommands.POCKETOP, (c, answer) -> PocketopMcp.get(a).debug(c, answer));
+        d.keyLater(DebugCommands.POCKETOP, (c, answer) -> PocketopCommands.get(a).debug(c, answer));
         d.keyLater(DebugCommands.RACE, (c, answer) -> io.github.gjaku1031.pocketop.connectrace.ConnectRace.of(a).debug(c, answer));
 
         d.attach("app", DebugWords.app(a::openApp));

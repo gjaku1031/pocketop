@@ -1,6 +1,6 @@
 # 명령 목록
 
-> 이 파일은 손으로 고치지 않는다. 명령의 선언(`mcp/*Commands`, `command/*`)을 고치고 `tools/dev/commands-doc.sh` 로 다시 만든다.
+> 이 파일은 손으로 고치지 않는다. 명령의 선언(`command/*`)을 고치고 `tools/dev/commands-doc.sh` 로 다시 만든다.
 > CI 의 단위 시험 `CommandsDocTest` 가 선언에서 그린 글과 이 파일을 견준다.
 
 폰 안 우분투의 터미널에서 `pocketop <명령> [인자…]` 로 부른다. 같은 목록을 `pocketop help` 가 앱의 언어로 보이고, `pocketop help <명령>` 이 인자를 설명한다.

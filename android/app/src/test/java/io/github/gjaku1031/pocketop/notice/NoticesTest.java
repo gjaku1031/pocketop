@@ -2,10 +2,10 @@ package io.github.gjaku1031.pocketop.notice;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-import io.github.gjaku1031.pocketop.mcp.Call;
-import io.github.gjaku1031.pocketop.mcp.Command;
-import io.github.gjaku1031.pocketop.mcp.Commands;
-import io.github.gjaku1031.pocketop.mcp.Reply;
+import io.github.gjaku1031.pocketop.command.Call;
+import io.github.gjaku1031.pocketop.command.Command;
+import io.github.gjaku1031.pocketop.command.Commands;
+import io.github.gjaku1031.pocketop.command.Reply;
 
 import org.json.JSONObject;
 import org.junit.jupiter.api.Test;

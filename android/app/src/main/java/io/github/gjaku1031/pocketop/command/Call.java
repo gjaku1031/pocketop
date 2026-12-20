@@ -1,8 +1,6 @@
-package io.github.gjaku1031.pocketop.mcp;
+package io.github.gjaku1031.pocketop.command;
 
 import io.github.gjaku1031.pocketop.R;
-import io.github.gjaku1031.pocketop.command.Entrance;
-import io.github.gjaku1031.pocketop.command.Exit;
 import io.github.gjaku1031.pocketop.text.Texts;
 
 import org.json.JSONObject;

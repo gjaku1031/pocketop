@@ -19,7 +19,7 @@ import java.util.concurrent.TimeUnit;
  * 옛 판이 쓴 꼴 그대로인 "pocketop"·"deck" 항목만 빼고, 사람이 고친 것과 다른 MCP 서버는 두며 파일의 차례와 다른 값을 지킨다.
  * Java 의 JSON 은 열쇠 차례를 지키지 않아 쓰지 않는다.
  * <p>
- * 앱이 뜰 때 한 번 ({@code PocketopMcp.resumeCut}, 뒷 스레드). 파일에 우리 다리의 경로가 없으면 게스트를 띄우지 않는다.
+ * 앱이 뜰 때 한 번 ({@code PocketopCommands.resumeCut}, 뒷 스레드). 파일에 우리 다리의 경로가 없으면 게스트를 띄우지 않는다.
  * 다 치웠으면(끝 코드 0) 표시를 남겨 다음부터는 보지도 않는다.
  */
 public final class OldMcpEntries {

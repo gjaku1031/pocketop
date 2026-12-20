@@ -1,4 +1,4 @@
-package io.github.gjaku1031.pocketop.mcp;
+package io.github.gjaku1031.pocketop.command;
 
 import io.github.gjaku1031.pocketop.R;
 import io.github.gjaku1031.pocketop.text.Texts;
@@ -18,12 +18,12 @@ import java.util.concurrent.CopyOnWriteArrayList;
  * </ul>
  * 읽기는 아무 스레드에서나. 바뀌면 {@link #addObserver} 로 단 것을 바꾼 스레드에서 부른다 (화면은 메인 스레드로 넘겨 그린다).
  */
-public final class McpStatus {
+public final class CommandStatus {
     private static final Map<Object, String> waits = new LinkedHashMap<>();
     private static final List<Runnable> observers = new CopyOnWriteArrayList<>();
     private static volatile String lastJob;
 
-    private McpStatus() { }
+    private CommandStatus() { }
 
     /** 사람의 답을 기다리는 일 한 줄 (예: "백업 내보내기 허용"). 없으면 null. 여럿이면 가장 오래된 것 */
     public static String waiting() {

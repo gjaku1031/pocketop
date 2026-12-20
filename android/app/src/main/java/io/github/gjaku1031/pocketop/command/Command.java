@@ -1,6 +1,5 @@
-package io.github.gjaku1031.pocketop.mcp;
+package io.github.gjaku1031.pocketop.command;
 
-import io.github.gjaku1031.pocketop.command.Grade;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -20,7 +19,7 @@ public final class Command {
         NOW,
         /** 오래 걸린다: 끝날 때까지 진행을 한 줄씩 알린다 (게스트 명령은 표준 오류, 디버그 인텐트는 로그) */
         TASK,
-        /** 부른 쪽(게스트·Pocketop)을 끝내는 일: 예약하고 바로 답한다. 결과는 files/mcp/last-job.json 과 폰 머리줄 ({@link McpStatus}) */
+        /** 부른 쪽(게스트·Pocketop)을 끝내는 일: 예약하고 바로 답한다. 결과는 files/mcp/last-job.json 과 폰 머리줄 ({@link CommandStatus}) */
         SCHEDULED
     }
 

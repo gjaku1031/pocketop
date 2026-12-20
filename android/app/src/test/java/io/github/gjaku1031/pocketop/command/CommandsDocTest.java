@@ -2,7 +2,6 @@ package io.github.gjaku1031.pocketop.command;
 
 import static org.junit.jupiter.api.Assertions.fail;
 
-import io.github.gjaku1031.pocketop.mcp.Commands;
 
 import org.junit.jupiter.api.Test;
 

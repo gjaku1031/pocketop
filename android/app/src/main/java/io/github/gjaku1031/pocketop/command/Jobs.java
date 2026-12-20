@@ -1,4 +1,4 @@
-package io.github.gjaku1031.pocketop.mcp;
+package io.github.gjaku1031.pocketop.command;
 
 import io.github.gjaku1031.pocketop.R;
 import io.github.gjaku1031.pocketop.failure.FailureText;
@@ -17,7 +17,7 @@ import java.util.function.Consumer;
 /**
  * 예약한 일 (#301: 부른 쪽을 끝내는 일 — 업데이트 설치·우분투 교체·백업 가져오기·설정 가져오기 — 은 "예약하고 바로 답").
  * 명령은 예약했다는 답을 먼저 돌려주고, 일은 조금 뒤 다른 스레드에서 돈다: 그 사이 답이 부른 쪽(게스트의 pocketop)에 닿는다.
- * 어디까지 됐는지는 파일 하나({@code files/mcp/last-job.json})와 {@link McpStatus#lastJob} 에 남긴다. Pocketop 이 다시 떠도 파일에서 읽어
+ * 어디까지 됐는지는 파일 하나({@code files/mcp/last-job.json})와 {@link CommandStatus#lastJob} 에 남긴다. Pocketop 이 다시 떠도 파일에서 읽어
  * 폰 머리줄과 {@code pocketop_status} 가 보여 준다. 한 번에 하나만 돈다.
  */
 public final class Jobs {
@@ -66,7 +66,7 @@ public final class Jobs {
     }
 
     /**
-     * Pocketop 이 뜰 때: 파일의 마지막 일을 {@link McpStatus} 에 올린다. '하는 중' 으로 남은 일은 그 사이 프로세스가 내려간 것이다 —
+     * Pocketop 이 뜰 때: 파일의 마지막 일을 {@link CommandStatus} 에 올린다. '하는 중' 으로 남은 일은 그 사이 프로세스가 내려간 것이다 —
      * 판을 기다리던 일(업데이트 설치)이면 지금 판과 견주고, 아니면 끝을 모른다고 적는다.
      * 돌려주는 값: 끝난 일이 다시 뜬 Pocketop 에 남긴 알릴 글 ({@link Job#done(String, String)}). 한 번만 돌려주고 지운다. 없으면 null
      */
@@ -86,7 +86,7 @@ public final class Jobs {
             }
             String announce = o.optString("announce", null);
             if (announce == null) {
-                McpStatus.setLastJob(line(title, state, text));
+                CommandStatus.setLastJob(line(title, state, text));
                 return null;
             }
             write(title, state, text, null, null);   // 한 번 알렸다: 다음에 뜬 Pocketop 은 또 알리지 않는다
@@ -99,7 +99,7 @@ public final class Jobs {
 
     /** 일을 예약한다. 돌려주는 값: 예약했다는 답. 이미 도는 일이 있으면 그 사실 (예약하지 않는다) */
     public synchronized Reply schedule(String title, Work work) {
-        if (running) return Reply.fail(Texts.get(R.string.job_busy, title, McpStatus.lastJob()));
+        if (running) return Reply.fail(Texts.get(R.string.job_busy, title, CommandStatus.lastJob()));
         running = true;
         runningTitle = title;
         Job job = new Job(title);
@@ -130,7 +130,7 @@ public final class Jobs {
     }
 
     private synchronized void write(String title, String state, String text, Integer expectVersion, String announce) {
-        McpStatus.setLastJob(line(title, state, text));
+        CommandStatus.setLastJob(line(title, state, text));
         try {
             JSONObject o = new JSONObject().put("title", title).put("state", state).put("text", text).put("at", System.currentTimeMillis());
             if (expectVersion != null) o.put("expectVersion", expectVersion);

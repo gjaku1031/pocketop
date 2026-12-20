@@ -99,13 +99,13 @@ public class PocketopService extends Service {
         // 재부팅이 끈 무선 디버깅을 다시 켠다 (#18). 켜지면 위의 기준 화면과 경주가 듣고 붙는다
         io.github.gjaku1031.pocketop.pacesetter.AndroidWirelessReturn.of(app).start();
         // 명령 소켓 (ADR-0070): 우분투의 pocketop 이 /run/pocketop/pocketop.sock 으로 붙는다. 화면이 없어도 세션이 사는 동안 듣는다
-        PocketopMcp.get(app).start();
+        PocketopCommands.get(app).start();
         // 앱 로그는 늘 파일로 돌려 가며 쓴다 (#191): 문제 보고가 지난 일을 담는다
         io.github.gjaku1031.pocketop.report.AndroidReport.keepLog(app);
         // 앞 프로세스가 하다 죽은 일을 차례로 잇는다 (#127). 우분투 일이 먼저다
         new Thread(() -> {
             GuestInstall.get(app);   // 끊긴 다시 설치나 가져오기가 바꾸다 만 우분투를 먼저 제자리로 돌린다
-            PocketopMcp.get(app).resumeCut();
+            PocketopCommands.get(app).resumeCut();
         }, "pocketop-resume-cut").start();
         // 게스트 웹캠 (#420): 게스트 /dev/video0 이 붙는 /run/pocketop/camera.sock. 카메라는 게스트가 스트림을 켤 때만 연다
         io.github.gjaku1031.pocketop.camera.CameraFeed.get(app).start();

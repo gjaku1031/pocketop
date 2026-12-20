@@ -5,10 +5,6 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import io.github.gjaku1031.pocketop.mcp.Call;
-import io.github.gjaku1031.pocketop.mcp.Command;
-import io.github.gjaku1031.pocketop.mcp.Commands;
-import io.github.gjaku1031.pocketop.mcp.Reply;
 import io.github.gjaku1031.pocketop.settings.PocketopSettings;
 
 import org.json.JSONObject;
@@ -80,7 +76,7 @@ class NotCommandsTest {
             assertEquals(k, NotCommands.forSetting(k).setting());
         }
         // 설정 명령으로 다룰 수 있는 열쇠면 화면 밖에서는 6
-        for (String k : io.github.gjaku1031.pocketop.mcp.SettingsCommands.keys())
+        for (String k : io.github.gjaku1031.pocketop.command.SettingsCommands.keys())
             if (io.github.gjaku1031.pocketop.settings.CommandLocked.locked("pocketop", k))
                 for (Entrance e : OUTSIDE) assertEquals(Exit.NOT_A_COMMAND, t.run(e, "settings", "reset", k).reply().exit, k);
         // 비밀값(업데이트 토큰)의 저장소는 설정 파일에도 백업에도 들지 않는다

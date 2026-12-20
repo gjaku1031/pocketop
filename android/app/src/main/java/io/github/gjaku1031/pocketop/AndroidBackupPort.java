@@ -91,7 +91,7 @@ final class AndroidBackupPort implements BackupRunner.Port {
             if (u == null) throw new ShownFailure(Texts.get(R.string.backup_none_found));
             return source(u, Texts.get(R.string.backup_newest));
         }
-        File f = PocketopMcp.guestFile(guestPath);
+        File f = PocketopCommands.guestFile(guestPath);
         if (!f.isFile()) throw new ShownFailure(Texts.get(R.string.backup_no_file, guestPath));
         return source(Uri.fromFile(f), guestPath);
     }

@@ -1,11 +1,6 @@
-package io.github.gjaku1031.pocketop.mcp;
+package io.github.gjaku1031.pocketop.command;
 
 import io.github.gjaku1031.pocketop.R;
-import io.github.gjaku1031.pocketop.command.Entrance;
-import io.github.gjaku1031.pocketop.command.Exit;
-import io.github.gjaku1031.pocketop.command.Gate;
-import io.github.gjaku1031.pocketop.command.Grade;
-import io.github.gjaku1031.pocketop.command.NotCommands;
 import io.github.gjaku1031.pocketop.failure.FailureText;
 import io.github.gjaku1031.pocketop.text.Texts;
 
@@ -357,14 +352,14 @@ public final class Commands {
             @Override public Entrance entrance() { return from; }
             @Override public void progress(String text) { progress.accept(text); }
             @Override public boolean approveOnPhone(String title, String message) throws InterruptedException, java.io.IOException {
-                Object waiting = McpStatus.beginWait(Texts.get(R.string.ask_wait_allow, title));
+                Object waiting = CommandStatus.beginWait(Texts.get(R.string.ask_wait_allow, title));
                 try { return phone.approve(title, message); }
-                finally { McpStatus.endWait(waiting); }
+                finally { CommandStatus.endWait(waiting); }
             }
             @Override public char[] secret(String title, String hint) throws InterruptedException, java.io.IOException {
-                Object waiting = McpStatus.beginWait(Texts.get(R.string.ask_wait_secret, title));
+                Object waiting = CommandStatus.beginWait(Texts.get(R.string.ask_wait_secret, title));
                 try { return phone.secret(title, hint); }
-                finally { McpStatus.endWait(waiting); }
+                finally { CommandStatus.endWait(waiting); }
             }
         };
     }

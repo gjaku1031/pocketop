@@ -59,10 +59,10 @@ final class QuitLater {
         restored = false;
         act.toast(PhoneHeadline.Toast.INFO, Texts.get(R.string.later_first));
         Map<String, String> args = command.equals(SettingsUbuntu.REFRESH) ? SettingsUbuntu.refresh(true) : Map.of();
-        PocketopMcp.get(app).screen.run(command, () -> args, picked, reply -> main.post(() -> {
+        PocketopCommands.get(app).screen.run(command, () -> args, picked, reply -> main.post(() -> {
             if (reply.error) {
                 quitting = false;
-                PocketopMcp.get(app).tell(PhoneHeadline.Toast.WARN, reply.text.split("\n")[0]);
+                PocketopCommands.get(app).tell(PhoneHeadline.Toast.WARN, reply.text.split("\n")[0]);
             } else whenIdle(command.equals(SettingsUbuntu.REFRESH));
         }));
         return true;
@@ -75,11 +75,11 @@ final class QuitLater {
     }
 
     private void whenIdle(boolean done) {
-        if (GuestWork.PROCESS.now() != null || PocketopMcp.get(app).runningJob() != null) {
+        if (GuestWork.PROCESS.now() != null || PocketopCommands.get(app).runningJob() != null) {
             main.postDelayed(() -> whenIdle(done), POLL_MS);
             return;
         }
         quitting = false;
-        if (done || restored) PocketopMcp.get(app).quitPocketop();   // 안 됐으면 백업 쪽이 까닭을 이미 알렸다
+        if (done || restored) PocketopCommands.get(app).quitPocketop();   // 안 됐으면 백업 쪽이 까닭을 이미 알렸다
     }
 }

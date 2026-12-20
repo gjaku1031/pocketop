@@ -34,7 +34,7 @@ class PhoneScreenGatherTest {
         }
     }
 
-    private final Fake<Boolean> mcp = new Fake<>(false);
+    private final Fake<Boolean> commandWaiting = new Fake<>(false);
     private final Fake<PhoneScreenGather.Guest> guest = new Fake<>(new PhoneScreenGather.Guest(PhoneHeadline.Guest.OK, true));
     private final Fake<PhoneScreenGather.Pacer> pacer = new Fake<>(new PhoneScreenGather.Pacer(PacesetterStatus.APPLIED, false, false));
     private final Fake<PhoneScreenGather.Capture> capture = new Fake<>(new PhoneScreenGather.Capture(true, true));
@@ -54,7 +54,7 @@ class PhoneScreenGatherTest {
     private final Fake<NoticeBoard> notices = new Fake<>(NoticeBoard.NONE);
     private final Fake<PhoneScreenGather.Mine> mine = new Fake<>(PhoneScreenGather.Mine.NONE);
     private final Fake<SettingsPage.Values> settingsPage = new Fake<>(SettingsPage.Values.NONE);
-    private final List<Fake<?>> all = List.of(mcp, guest, pacer, capture, moonlight, media, toasts, app, desktopFailed, settings, audio, mics, cams, display, hz, cable, limit, notices, mine, settingsPage);
+    private final List<Fake<?>> all = List.of(commandWaiting, guest, pacer, capture, moonlight, media, toasts, app, desktopFailed, settings, audio, mics, cams, display, hz, cable, limit, notices, mine, settingsPage);
 
     private PhoneScreenTiles.Page page = PhoneScreenTiles.Page.HOME;
     /** 메인 스레드로 넘긴 일 (시험이 돌린다) */
@@ -62,7 +62,7 @@ class PhoneScreenGatherTest {
     private int changes;
 
     private PhoneScreenGather gather() {
-        PhoneScreenGather.Sources s = new PhoneScreenGather.Sources(mcp, guest, pacer, capture, moonlight, media, toasts, app, desktopFailed, settings,
+        PhoneScreenGather.Sources s = new PhoneScreenGather.Sources(commandWaiting, guest, pacer, capture, moonlight, media, toasts, app, desktopFailed, settings,
                 audio, mics, cams, display, hz, cable, limit, notices, mine, settingsPage);
         return new PhoneScreenGather(s, () -> page, posted::add);
     }
@@ -123,7 +123,7 @@ class PhoneScreenGatherTest {
         for (Fake<?> f : all) assertEquals(1, f.watchers.size());
         g.stop();
         for (Fake<?> f : all) assertEquals(0, f.watchers.size(), "안 보이면 모두 뗀다");
-        mcp.set(true);
+        commandWaiting.set(true);
         g.monitorProblem("외부 모니터 없음");
         runMain();
         assertEquals(1, changes, "안 보이는 동안은 알리지 않는다");
@@ -136,7 +136,7 @@ class PhoneScreenGatherTest {
         PhoneScreenGather g = gather();
         g.start(() -> changes++);
         changes = 0;
-        mcp.set(true);
+        commandWaiting.set(true);
         media.set(io.github.gjaku1031.pocketop.media.MediaInUse.Snapshot.NONE);
         toasts.set(null);
         assertEquals(0, changes, "메인 스레드로 넘긴 뒤에 알린다 (바뀜은 아무 스레드에서나 온다)");

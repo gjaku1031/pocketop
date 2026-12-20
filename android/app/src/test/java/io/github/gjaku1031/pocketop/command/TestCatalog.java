@@ -1,15 +1,5 @@
 package io.github.gjaku1031.pocketop.command;
 
-import io.github.gjaku1031.pocketop.mcp.Commands;
-import io.github.gjaku1031.pocketop.mcp.DeveloperCommands;
-import io.github.gjaku1031.pocketop.mcp.FileCommands;
-import io.github.gjaku1031.pocketop.mcp.GuestCommands;
-import io.github.gjaku1031.pocketop.mcp.LogCommands;
-import io.github.gjaku1031.pocketop.mcp.MoonlightCommands;
-import io.github.gjaku1031.pocketop.mcp.PacesetterCommands;
-import io.github.gjaku1031.pocketop.mcp.SettingsCommands;
-import io.github.gjaku1031.pocketop.mcp.UbuntuFacts;
-import io.github.gjaku1031.pocketop.mcp.UpdateCommands;
 import io.github.gjaku1031.pocketop.notify.Notifier;
 import io.github.gjaku1031.pocketop.notify.NotifyFlood;
 import io.github.gjaku1031.pocketop.terminal.TermTheme;

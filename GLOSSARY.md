@@ -83,7 +83,7 @@
 
 ## 명령
 
-- **명령 코어** (`mcp.Commands`): 관리 명령을 모은 곳. 설정 화면, 명령줄 `pocketop`, 디버그 인텐트가 같이 쓴다. 명령 목록은 `docs/COMMANDS.md` (선언에서 만든다).
+- **명령 코어** (`command.Commands`): 관리 명령을 모은 곳. 설정 화면, 명령줄 `pocketop`, 디버그 인텐트가 같이 쓴다. 명령 목록은 `docs/COMMANDS.md` (선언에서 만든다).
 - **명령줄** (`pocketop`): 게스트의 `/usr/local/bin/pocketop`. 낱말을 앱의 소켓에 넘기고 답을 찍는다 ([ADR-0070](docs/adr/0070-command-line-and-grades.md)). _피할 말: CLI 도구_
 - **입구** (`command.Entrance`): 명령이 들어온 길. 설정 화면, 명령줄(게스트), adb 셋.
 - **등급** (`command.Grade`): 명령을 누가 부를 수 있는지. **늘**, **개발자 옵션**, **개발자 옵션 + 폰 허용**, **명령 없음**(화면에서만) 넷이다. 문(`command.Gate`)이 코어 한 곳에서 지킨다.

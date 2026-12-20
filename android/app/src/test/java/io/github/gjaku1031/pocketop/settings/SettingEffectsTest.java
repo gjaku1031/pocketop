@@ -38,7 +38,7 @@ class SettingEffectsTest {
     };
 
     @Test void 화면이_없어도_카메라_방향을_바꾸면_찍는_쪽에_반영한다() {
-        // 예전엔 화면이 없을 때의 갈래(PocketopMcp)에 cameraOrientation 이 빠져, 명령으로 방향을 바꾸면 찍는 중에 반영되지 않았다
+        // 예전엔 화면이 없을 때의 갈래(PocketopCommands)에 cameraOrientation 이 빠져, 명령으로 방향을 바꾸면 찍는 중에 반영되지 않았다
         SettingEffects e = new SettingEffects(apps);
         e.changed(PocketopSettings.CAMERA_ORIENTATION);
         assertEquals(List.of("camera"), did);
@@ -94,7 +94,7 @@ class SettingEffectsTest {
     }
 
     @Test void 표에_모든_설정_키의_줄이_있다() {
-        // 명령이 바꿀 수 있는 키 = ITEMS + 테마 (mcp.SettingsCommands.keys)
+        // 명령이 바꿀 수 있는 키 = ITEMS + 테마 (command.SettingsCommands.keys)
         List<String> missing = new ArrayList<>();
         for (PocketopSettings.Item i : PocketopSettings.ITEMS) if (!SettingEffects.keys().contains(i.key)) missing.add(i.key);
         if (!SettingEffects.keys().contains(PocketopSettings.TERM_THEME)) missing.add(PocketopSettings.TERM_THEME);

@@ -1,4 +1,4 @@
-package io.github.gjaku1031.pocketop.mcp;
+package io.github.gjaku1031.pocketop.command;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -86,7 +86,7 @@ class GuestCommandsTest {
         assertEquals(List.of(), did, "답이 나간 뒤에 한다");
         later.get(0).run();
         assertEquals(List.of("close", "remove", "reopen"), did);
-        assertTrue(McpStatus.lastJob().contains("망이 끊김"), McpStatus.lastJob());
+        assertTrue(CommandStatus.lastJob().contains("망이 끊김"), CommandStatus.lastJob());
     }
 
     /** 설정 › 우분투의 Wine 스위치가 부르는 명령 (결정 107) */

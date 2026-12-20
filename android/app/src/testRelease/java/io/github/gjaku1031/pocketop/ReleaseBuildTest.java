@@ -4,10 +4,10 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import io.github.gjaku1031.pocketop.mcp.Call;
-import io.github.gjaku1031.pocketop.mcp.Command;
-import io.github.gjaku1031.pocketop.mcp.Commands;
-import io.github.gjaku1031.pocketop.mcp.Reply;
+import io.github.gjaku1031.pocketop.command.Call;
+import io.github.gjaku1031.pocketop.command.Command;
+import io.github.gjaku1031.pocketop.command.Commands;
+import io.github.gjaku1031.pocketop.command.Reply;
 import io.github.gjaku1031.pocketop.notice.NoticePhone;
 import io.github.gjaku1031.pocketop.notice.Notices;
 import io.github.gjaku1031.pocketop.notice.TestNotices;

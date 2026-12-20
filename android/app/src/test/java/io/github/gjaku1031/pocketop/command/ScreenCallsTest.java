@@ -1,4 +1,4 @@
-package io.github.gjaku1031.pocketop.mcp;
+package io.github.gjaku1031.pocketop.command;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -61,21 +61,21 @@ class ScreenCallsTest {
     }
 
     /** 게스트 명령줄로 온 부름 */
-    private Reply mcp(String name, Map<String, String> args) {
+    private Reply guest(String name, Map<String, String> args) {
         return cs.run(new Call(cs.find(name), new JSONObject(args), Commands.phoneIo(phone, t -> { })));
     }
 
     @Test void 화면에서_바꾼_값을_명령줄이_같게_읽는다() throws Exception {
         assertFalse(tap("settings_set", () -> Map.of("key", "phoneTextSize", "value", "28")).error);
-        assertTrue(mcp("settings_get", Map.of("key", "phoneTextSize")).text.startsWith("phoneTextSize = 28"));
+        assertTrue(guest("settings_get", Map.of("key", "phoneTextSize")).text.startsWith("phoneTextSize = 28"));
         assertFalse(tap("settings_set", () -> Map.of("key", "phoneColor", "value", "plum")).error);
-        assertTrue(mcp("settings_get", Map.of("key", "phoneColor")).text.startsWith("phoneColor = plum"));
+        assertTrue(guest("settings_get", Map.of("key", "phoneColor")).text.startsWith("phoneColor = plum"));
     }
 
     @Test void 명령줄이_바꾼_값을_화면이_같게_보인다() {
         // 화면은 저장된 값을 SettingsPage 로 그린다: 저장된 꼴(정수·글)이 화면이 읽는 꼴과 같아야 한다
-        assertFalse(mcp("settings_set", Map.of("key", "phoneTextSize", "value", "40")).error);
-        assertFalse(mcp("settings_set", Map.of("key", "language", "value", "en")).error);
+        assertFalse(guest("settings_set", Map.of("key", "phoneTextSize", "value", "40")).error);
+        assertFalse(guest("settings_set", Map.of("key", "language", "value", "en")).error);
         assertEquals(40, store.get(PocketopSettings.PHONE_TEXT_SIZE));
         assertEquals("en", store.get(PocketopSettings.LANGUAGE));
     }
@@ -94,7 +94,7 @@ class ScreenCallsTest {
         for (int i = 0; i < 8; i++) {
             String v = String.valueOf(20 + i);
             if (i % 2 == 0) screen.run("settings_set", () -> Map.of("key", "phoneTextSize", "value", v), r -> done.countDown());
-            else pool.execute(() -> { mcp("settings_set", Map.of("key", "phoneTextSize", "value", v)); done.countDown(); });
+            else pool.execute(() -> { guest("settings_set", Map.of("key", "phoneTextSize", "value", v)); done.countDown(); });
         }
         assertTrue(done.await(10, TimeUnit.SECONDS));
         assertEquals(1, most.get());
@@ -109,7 +109,7 @@ class ScreenCallsTest {
         assertEquals(true, store.get(PocketopSettings.DEVELOPER));
         assertFalse(tap("developer_off", Map::of).error);
         assertEquals(2, phone.asked.size(), "끄기는 묻지 않는다");
-        assertTrue(mcp("settings_set", Map.of("key", PocketopSettings.DEVELOPER, "value", "true")).error);
+        assertTrue(guest("settings_set", Map.of("key", PocketopSettings.DEVELOPER, "value", "true")).error);
     }
 
     @Test void 허용을_기다리는_동안에도_설정은_바뀐다() throws Exception {
@@ -122,7 +122,7 @@ class ScreenCallsTest {
         slow.run("developer_on", Map::of, on::complete);
         assertTrue(asking.await(10, TimeUnit.SECONDS));
         assertFalse(tap("settings_set", () -> Map.of("key", "phoneTextSize", "value", "28")).error);
-        assertFalse(mcp("settings_set", Map.of("key", "phoneTextSize", "value", "29")).error);
+        assertFalse(guest("settings_set", Map.of("key", "phoneTextSize", "value", "29")).error);
         answer.countDown();
         assertFalse(on.get(10, TimeUnit.SECONDS).error);
     }

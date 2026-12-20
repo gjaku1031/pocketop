@@ -1,12 +1,10 @@
 package io.github.gjaku1031.pocketop.command;
 
 import io.github.gjaku1031.pocketop.R;
-import io.github.gjaku1031.pocketop.mcp.Command;
-import io.github.gjaku1031.pocketop.mcp.Reply;
 import io.github.gjaku1031.pocketop.text.Texts;
 
 /**
- * 등급의 문: 이 명령을 이 입구에서 지금 돌려도 되는가. 명령 코어({@code mcp.Commands#run})가 인자를 보기 전에 한 번 묻는다.
+ * 등급의 문: 이 명령을 이 입구에서 지금 돌려도 되는가. 명령 코어({@code command.Commands#run})가 인자를 보기 전에 한 번 묻는다.
  * 모든 입구가 같은 코어를 지나므로 문도 여기 하나다 — 입구마다 따로 막으면 하나를 빠뜨린 입구가 구멍이 된다
  * (예전 디버그 인텐트의 {@code gui guest reinstall wipe}·{@code gui export <비밀번호>} 가 폰 허용을 건너뛰었다).
  * <ul>

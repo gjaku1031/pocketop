@@ -3,10 +3,6 @@ package io.github.gjaku1031.pocketop.command;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import io.github.gjaku1031.pocketop.mcp.Call;
-import io.github.gjaku1031.pocketop.mcp.Command;
-import io.github.gjaku1031.pocketop.mcp.Commands;
-import io.github.gjaku1031.pocketop.mcp.Reply;
 
 import org.json.JSONObject;
 import org.junit.jupiter.api.Test;

@@ -1,10 +1,6 @@
 package io.github.gjaku1031.pocketop.command;
 
 import io.github.gjaku1031.pocketop.R;
-import io.github.gjaku1031.pocketop.mcp.Call;
-import io.github.gjaku1031.pocketop.mcp.Command;
-import io.github.gjaku1031.pocketop.mcp.Commands;
-import io.github.gjaku1031.pocketop.mcp.Reply;
 import io.github.gjaku1031.pocketop.notify.Notifier;
 import io.github.gjaku1031.pocketop.text.Texts;
 
