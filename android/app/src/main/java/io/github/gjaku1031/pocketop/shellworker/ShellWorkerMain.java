@@ -58,7 +58,7 @@ public final class ShellWorkerMain {
                 case STOP: System.out.println(STATUS_HEAD + stop()); break;
                 case STATUS: System.out.println(STATUS_HEAD + status()); break;
                 default:
-                    System.out.println(STATUS_HEAD + "모르는 명령 (run <APK> <앱 패키지> <문 토큰> <앱 uid> | stop | status)");
+                    System.out.println(STATUS_HEAD + "모르는 명령 (run <APK> <앱 패키지> <앱 uid> | stop | status)");
                     System.exit(2);
             }
         } catch (Throwable t) {
@@ -71,14 +71,14 @@ public final class ShellWorkerMain {
 
     // ================= run =================
     private static void run(String[] args) throws IOException {
-        if (args.length < 5 || !args[4].matches("\\d{1,9}") || !DoorKeys.validPackage(args[2])) {
-            Log.w(TAG, "run 은 인자 넷: <APK 경로> <앱 패키지> <문 토큰> <앱 uid>");
+        if (args.length < 4 || !args[3].matches("\\d{1,9}") || !DoorKeys.validPackage(args[2])) {
+            Log.w(TAG, "run 은 인자 셋: <APK 경로> <앱 패키지> <앱 uid>");
             System.exit(2);
         }
         String apk = args[1];
-        // 앱의 서명은 Provider 에게서 받은 공개 키로 확인하고, 문 토큰으로 제 증명을 한다 (ADR-0074)
-        DoorAuth.Door verifier = new DoorAuth.Door(DoorKeys.forPackage(args[2]), args[3]);
-        int appUid = Integer.parseInt(args[4]);
+        // 앱의 서명은 Provider 에게서 받은 공개 키로 확인한다. 제 증명은 문을 열 때 만드는 제 키로 한다 (ADR-0074)
+        DoorAuth.Verifier appKey = DoorKeys.forPackage(args[2]);
+        int appUid = Integer.parseInt(args[3]);
         int me = android.os.Process.myPid();
 
         // 하나만 돈다. 내 인자는 /proc 에서 다시 읽는다: 남의 것과 같은 잣대로 견준다
@@ -103,6 +103,8 @@ public final class ShellWorkerMain {
         android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND);
 
         ServerSocket door = new ServerSocket(0, 4, InetAddress.getLoopbackAddress());
+        // 제 키는 물러나지 않기로 정한 뒤, 포트보다 먼저 적는다: 떠 있는 쌍둥이의 공개 키를 덮지 않고, 앱이 새 포트를 읽을 때 새 공개 키가 있게
+        DoorAuth.Door verifier = new DoorAuth.Door(appKey, DoorKeys.selfKey(WorkerDoor.PORT_FILE));
         DoorAuth.writePort(WorkerDoor.PORT_FILE, door.getLocalPort());
         boolean[] quit = {false};
         WorkerJobs jobs = new WorkerJobs(PHONE, apk, args[2], appUid, io.github.gjaku1031.pocketop.capability.Api.level(), () -> quit[0] = true);

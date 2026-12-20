@@ -33,7 +33,7 @@ public final class ShellWorker {
     public static final String TAG = "PocketopWorker";
     /** 이 기기의 것: 앞 판의 문 토큰 (앞 판 상주를 끝낼 때만, ADR-0074) */
     static final String PREFS = "pocketop-shell-worker";
-    private static final String LEGACY_TOKEN = "token", DOOR_TOKEN = "doorToken";
+    private static final String LEGACY_TOKEN = "token", DOOR_TOKEN = "doorToken";   // 문 토큰은 지난 것: 지운다
     /** 앱의 문 서명 키 (ADR-0074) */
     private final DoorAuth.Signer signer = io.github.gjaku1031.pocketop.connectrace.DoorKey.signer();
     private static final long SHELL_MS = 20_000;
@@ -83,30 +83,25 @@ public final class ShellWorker {
         prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
     }
 
-    /** 일꾼 상주의 문 토큰 (ADR-0074): 문이 앱에게 제 증명을 하는 데만 쓴다. 없으면 만든다 (아무 스레드) */
-    private synchronized String doorToken() {
-        String t = prefs.getString(DOOR_TOKEN, null);
-        if (t == null) {
-            t = DoorAuth.newToken();
-            prefs.edit().putString(DOOR_TOKEN, t).apply();
-        }
-        return t;
+    /** 앱의 서명 키와 상주가 적어 둔 공개 키 (ADR-0074) */
+    private DoorAuth.App side() {
+        return new DoorAuth.App(signer, io.github.gjaku1031.pocketop.connectrace.DoorKeys.residentKey(
+                io.github.gjaku1031.pocketop.connectrace.DoorKeys.pubFile(WorkerDoor.PORT_FILE)));
     }
-
-    private DoorAuth.App side() { return new DoorAuth.App(signer, doorToken()); }
 
     /**
      * 앞 판(HMAC 토큰)의 일꾼 상주가 남았으면 옛 방식으로 끝내라고 한다 (뒷 스레드, ADR-0074 올라오는 폰). 무선 디버깅 없이도 된다:
      * 꺼져 있으면 새 상주는 다음에 셸에 붙을 때 뜨고, 그때까지 셸 일은 셸 길(닿지 않으면 하지 않음)로 간다
      */
     private void retireLegacy() {
+        if (prefs.contains(DOOR_TOKEN)) prefs.edit().remove(DOOR_TOKEN).apply();
         String old = prefs.getString(LEGACY_TOKEN, null);
         if (old == null) return;
         io.github.gjaku1031.pocketop.connectrace.LegacyResident.Outcome o = io.github.gjaku1031.pocketop.connectrace.LegacyResident.retire(
                 DoorAuth.readPort(WorkerDoor.PORT_FILE), old, WorkerDoor.LEGACY_HELLO, WorkerDoor.BIND,
                 out -> DoorAuth.writeLine(out, WorkerRequest.of(WorkerVerb.QUIT).line()));
         Log.i(TAG, "앞 판 일꾼 상주 끝내기 → " + o);
-        if (o.forget()) prefs.edit().remove(LEGACY_TOKEN).apply();
+        if (o.forget()) prefs.edit().remove(LEGACY_TOKEN).remove(DOOR_TOKEN).apply();
     }
 
     private String apk() { return app.getApplicationInfo().sourceDir; }
@@ -284,7 +279,7 @@ public final class ShellWorker {
                 return;
             }
             boolean replace = stuck;
-            PhoneCommand.Result r = PhoneCommand.run(app, WorkerShell.launch(replace, apk(), app.getPackageName(), doorToken(), android.os.Process.myUid()), SHELL_MS);
+            PhoneCommand.Result r = PhoneCommand.run(app, WorkerShell.launch(replace, apk(), app.getPackageName(), android.os.Process.myUid()), SHELL_MS);
             if (replace) Log.i(TAG, why + ": 멈춘 일꾼 상주를 내리고 새로 띄움");
             if (!r.ran()) { Log.i(TAG, why + ": 일꾼 상주를 띄우지 못함 — " + r.why()); return; }
             // 셸로 띄웠다: 인자가 달라 새것이 앞 판 상주를 내렸다. 앞 판 토큰은 쓸 일이 없다

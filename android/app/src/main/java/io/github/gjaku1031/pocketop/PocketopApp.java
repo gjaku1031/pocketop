@@ -27,6 +27,7 @@ public class PocketopApp extends Application implements io.github.gjaku1031.pock
                 java.util.List<String> gone = io.github.gjaku1031.pocketop.settings.RetiredAppFiles.sweep(getFilesDir());
                 if (!gone.isEmpty()) android.util.Log.i("Pocketop", "없앤 기능의 앱 파일 치움: " + gone);
                 io.github.gjaku1031.pocketop.report.AndroidCrash.sweep(this);
+                io.github.gjaku1031.pocketop.connectrace.DumpableCheck.log(this);   // 문 좁히기가 기대는 것 (ADR-0074)
             }, "pocketop-retired-app-files").start();
         }
     }
@@ -51,6 +52,8 @@ public class PocketopApp extends Application implements io.github.gjaku1031.pock
             // 웹캠 카메라·가로·세로 (#420, 사용자 12-06): 찍는 중이면 바로 바꾼다. 가로·세로는 장치 크기를 그대로 두고 그 프레임 가운데에 넣는다
             @Override public void camera() { io.github.gjaku1031.pocketop.camera.CameraFeed.get(PocketopApp.this).choiceChanged(); }
             // 우분투에는 다음에 켤 때 넘어간다 (text/GuestLanguage)
+            // 무선 디버깅 스스로 끄기 (door-narrow 3): 켜면 이 폰의 "끄니 죽음" 표시를 지운다 (리뷰 R4)
+            @Override public void wirelessAutoOff() { io.github.gjaku1031.pocketop.pacesetter.WirelessAutoOff.of(PocketopApp.this).settingChanged(); }
             @Override public void language() {
                 io.github.gjaku1031.pocketop.text.Texts.init(PocketopApp.this, io.github.gjaku1031.pocketop.settings.PocketopSettings.language(PocketopApp.this));
             }

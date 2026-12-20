@@ -32,12 +32,13 @@ import javax.crypto.spec.SecretKeySpec;
  *     앱의 줄이 대신 잡히지 않는다.</li>
  * <li>앱이 Android Keystore 의 서명 키(내보낼 수 없음)로 서명해 앱임을 보인다 ({@link #serve}·{@link #join}, ADR-0074):
  *     문 → {@code <hello> <문 nonce>} · 앱 → {@code <앱 nonce> <서명(bind|c|문 nonce|앱 nonce|포트)>} ·
- *     문 → {@code <HMAC(문 토큰, bind|s|앱 nonce|포트)>}.
+ *     문 → {@code <상주 키의 서명(bind|s|앱 nonce|포트)>}.
  *     문은 공개 키로 확인한다 ({@link Verifier}, 공개 키는 앱의 ContentProvider 에서 binder 로 받는다: {@code DoorKeys}).
  *     포트는 앱이 붙은 포트이자 문이 듣는 포트다: 문이 죽은 뒤 그 포트를 잡은 것이 앱과 새 문 사이에서 말을 나르면 포트가 달라 맞지 않는다.
  *     앱의 서명 키는 앱의 파일에도 상주의 시작 인자에도 없다.</li>
- * <li>문은 앱이 띄울 때 준 문 토큰의 HMAC 으로 제가 그 상주임을 보인다: 상주가 죽어 빈 포트를 폰의 다른 앱이 잡으면 앱은 여기서 멈추고
- *     부탁(클립보드 글 포함)을 보내지 않는다. 문 토큰은 앱이 문을 확인하는 데만 쓴다: 문 토큰을 아는 것으로는 문에 부탁하지 못한다.</li>
+ * <li>문은 상주가 뜰 때 메모리에서 만든 EC 키로 서명해 제가 그 상주임을 보인다. 공개 키는 포트 파일 옆({@code .pub})에 적는다:
+ *     셸만 쓰는 폴더라 앱 uid(게스트 포함)는 읽기만 한다. 비밀 키는 셸 uid 의 상주 메모리에만 있어, 상주가 죽어 빈 포트를 다른 앱이나
+ *     게스트가 잡아도 서명하지 못한다. 앱은 여기서 멈추고 부탁(클립보드 글 포함)을 보내지 않는다 ({@code DoorKeys.residentKey}).</li>
  * <li>연결마다 전체 시한이 있다 ({@link Deadline}): 느리게 한 바이트씩 보내는 쪽이 문을 붙잡지 못한다.</li>
  * </ol>
  * 앱과 uid 가 같은 게스트는 1 을 지난다. 2 는 게스트가 keystore2 에 binder 로 직접 말하지 않는 한 지나지 못한다 (ADR-0074 의 남는 것).
@@ -75,9 +76,9 @@ public final class DoorAuth {
         FORMAT,
         /** 첫 줄이 이 문의 것이 아니다 (앱 쪽이 본 것) */
         NOT_DOOR,
-        /** 문이라고 답한 쪽이 제 증명을 하지 못했다: 다른 것이 포트를 잡았거나, 공개 키·문 토큰이 다르다 (앱 쪽이 본 것) */
+        /** 문이라고 답한 쪽이 제 증명을 하지 못했다: 다른 것이 포트를 잡았거나, 키가 다르다 (앱 쪽이 본 것) */
         IMPOSTOR,
-        /** 앱이 서명하지 못했다 (Keystore 를 쓰지 못함, 앱 쪽이 본 것) */
+        /** 서명하지 못했다 (앱 쪽: Keystore 를 쓰지 못함, 문 쪽: 제 키로 서명하지 못함) */
         NO_KEY
     }
 
@@ -85,22 +86,27 @@ public final class DoorAuth {
      * 문 쪽이 쥐는 것.
      *
      * @param verifier 앱의 공개 키 (앱의 서명 확인)
-     * @param token    앱이 띄울 때 준 문 토큰 (제가 그 상주임을 보이는 데)
+     * @param self     상주가 뜰 때 만든 제 키 (제가 그 상주임을 보이는 데)
      */
-    public record Door(Verifier verifier, String token) { }
+    public record Door(Verifier verifier, Signer self) { }
 
     /**
      * 앱 쪽이 쥐는 것.
      *
-     * @param signer 앱의 서명 키
-     * @param token  그 상주에게 준 문 토큰 (문을 확인하는 데)
+     * @param signer   앱의 서명 키
+     * @param resident 상주가 적어 둔 공개 키 (문을 확인하는 데)
      */
-    public record App(Signer signer, String token) { }
+    public record App(Signer signer, Verifier resident) { }
 
-    /** 새 문 토큰 (앱이 상주마다 한 번 만들어 간직한다) */
-    public static String newToken() { return hex(random(32)); }
-
-    private static String doorProof(String token, String bind, String appNonce, int port) { return mac(token, bind + "|s|" + appNonce + "|" + port); }
+    /**
+     * 문이 서명하는 글.
+     *
+     * @param bind     문의 이름
+     * @param appNonce 앱이 만든 nonce
+     * @param port     문이 듣는 포트
+     * @return 서명할 글
+     */
+    static String doorText(String bind, String appNonce, int port) { return bind + "|s|" + appNonce + "|" + port; }
 
     private DoorAuth() { }
 
@@ -118,9 +124,9 @@ public final class DoorAuth {
     }
 
     /**
-     * 문 쪽: 붙은 쪽이 앱의 키로 서명하는지 확인한다. 됐으면 null 이고 문 토큰으로 제 증명을 보낸다.
+     * 문 쪽: 붙은 쪽이 앱의 키로 서명하는지 확인한다. 됐으면 null 이고 제 키로 증명을 보낸다.
      *
-     * @param door     앱의 공개 키와 문 토큰
+     * @param door     앱의 공개 키와 상주의 제 키
      * @param hello    문의 첫 줄 머리
      * @param bind     문의 이름
      * @param port     이 문이 듣는 포트
@@ -132,14 +138,20 @@ public final class DoorAuth {
         String[] a = readLine(in).split(" ");
         if (a.length != 2 || !a[0].matches("[0-9a-f]{" + NONCE_BYTES * 2 + "}")) return Refusal.FORMAT;
         if (!door.verifier().verify(proofText(bind, mine, a[0], port), a[1])) return Refusal.PROOF;
-        writeLine(out, doorProof(door.token(), bind, a[0], port));
+        String proof;
+        try {
+            proof = door.self().sign(doorText(bind, a[0], port));
+        } catch (IOException e) {
+            return Refusal.NO_KEY;
+        }
+        writeLine(out, proof);
         return null;
     }
 
     /**
      * 앱 쪽: 문의 nonce 에 서명해 앱임을 보인다. 됐으면 null. 확인 전에는 아무것도 보내지 않게 부른 쪽이 이 답을 본다.
      *
-     * @param app    앱의 서명 키와 그 상주의 문 토큰
+     * @param app    앱의 서명 키와 상주의 공개 키
      * @param hello  문의 첫 줄 머리
      * @param bind   문의 이름
      * @param port   붙은 포트
@@ -156,7 +168,7 @@ public final class DoorAuth {
             return Refusal.NO_KEY;
         }
         writeLine(out, mine + " " + sig);
-        return equal(readLine(in), doorProof(app.token(), bind, mine, port)) ? null : Refusal.IMPOSTOR;
+        return app.resident().verify(doorText(bind, mine, port), readLine(in)) ? null : Refusal.IMPOSTOR;
     }
 
     /**

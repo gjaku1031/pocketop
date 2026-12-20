@@ -1228,9 +1228,9 @@
 
     <!-- 키보드 배열 (input/KeyboardLayout, #30) -->
     <string name="setting_wireless_auto_off">셸 상주를 띄운 뒤 무선 디버깅 끄기</string>
-    <string name="settings_wireless_auto_off_sub">USB 디버깅이 켜져 있을 때만. 끈 뒤 셸 상주가 멈추면 무선 디버깅을 다시 켜고, 그 뒤로는 끄지 않음</string>
+    <string name="settings_wireless_auto_off_sub">USB 디버깅이 켜져 있을 때만. 끈 뒤 셸 상주가 멈추면 무선 디버깅을 다시 켜고, 이 설정을 다시 켤 때까지 끄지 않음</string>
     <string name="wireless_auto_off_done">무선 디버깅을 끔 · 셸 상주는 계속 돎</string>
-    <string name="wireless_auto_off_back">무선 디버깅을 끄니 셸 상주가 멈춤 · 다시 켜고 앞으로는 끄지 않음</string>
+    <string name="wireless_auto_off_back">무선 디버깅을 끄니 셸 상주가 멈춤 · 다시 켜고, 이 설정을 다시 켤 때까지 끄지 않음</string>
     <string name="setting_shell_input">다른 앱을 열어도 모니터로</string>
     <string name="settings_shell_input_sub">폰에서 다른 앱을 열어도 키보드·마우스를 모니터에서 계속 사용. 키보드를 폰으로 보내려면 Ctrl+Alt+Shift+K. 폰이 잠기거나 화면이 꺼지면 폰으로</string>
     <string name="settings_shell_input_unable">지금 사용 불가: %1$s</string>

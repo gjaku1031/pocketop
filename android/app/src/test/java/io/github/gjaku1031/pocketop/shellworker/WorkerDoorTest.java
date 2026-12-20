@@ -54,6 +54,41 @@ class WorkerDoorTest {
         assertEquals(List.of(), done);
     }
 
+    @Test void 빈_포트를_잡은_가짜_문에는_부탁을_보내지_않는다() throws Exception {
+        // 리뷰 R2: 게스트(앱과 같은 uid)는 앱의 공개 키를 알고 무엇이든 받아 줄 수 있지만, 상주의 비밀 키가 없어 문의 증명을 하지 못한다
+        TestDoorKeys t = TestDoorKeys.make();
+        DoorAuth.Door fake = new DoorAuth.Door((m, sig) -> true, TestDoorKeys.make().door().self());
+        try (ServerSocket ss = new ServerSocket(0, 1, InetAddress.getLoopbackAddress())) {
+            CompletableFuture<String> server = CompletableFuture.supplyAsync(() -> {
+                try (Socket c = ss.accept()) {
+                    c.setSoTimeout(3000);
+                    DoorAuth.serve(c.getInputStream(), c.getOutputStream(), fake, WorkerDoor.HELLO, WorkerDoor.BIND, ss.getLocalPort());
+                    return String.valueOf(DoorAuth.readLine(c.getInputStream()));
+                } catch (IOException e) { return "IOException " + e.getMessage(); }
+            });
+            WorkerDoor.Reply reply = WorkerDoor.call(ss.getLocalPort(), t.app(), WorkerRequest.of(WorkerVerb.TRIM));
+            assertFalse(reply.reached(), reply.toString());
+            String got = server.get(5, TimeUnit.SECONDS);
+            assertTrue(got.equals("null") || got.startsWith("IOException"), "부탁 줄이 오지 않았다: " + got);
+        }
+    }
+
+    @Test void 인사_숫자가_낮은_일꾼_상주는_닿지_않은_것이라_새_일도_셸로_간다() throws Exception {
+        // 리뷰 R3: door-narrow 판(POCKETOPWORK2)의 상주는 새 일 넷을 모른다. 인사에서 걸러져 부른 쪽은 셸 길로 간다
+        try (ServerSocket ss = new ServerSocket(0, 1, InetAddress.getLoopbackAddress())) {
+            CompletableFuture<Void> old = CompletableFuture.runAsync(() -> {
+                try (Socket c = ss.accept()) {
+                    DoorAuth.writeLine(c.getOutputStream(), "POCKETOPWORK2 00112233445566778899aabbccddeeff");
+                    c.setSoTimeout(3000);
+                    DoorAuth.readLine(c.getInputStream());
+                } catch (IOException e) { /* 앱이 끊었다 */ }
+            });
+            WorkerDoor.Reply reply = WorkerDoor.call(ss.getLocalPort(), TestDoorKeys.make().app(), WorkerRequest.of(WorkerVerb.CAPABILITY));
+            assertFalse(reply.reached(), reply.toString());
+            old.get(5, TimeUnit.SECONDS);
+        }
+    }
+
     @Test void 횟수를_넘으면_하지_않고_limit() throws Exception {
         TestDoorKeys t = TestDoorKeys.make();
         assertTrue(((WorkerDoor.Reply) exchange(t, t, WorkerRequest.of(WorkerVerb.TRIM))[0]).ok());

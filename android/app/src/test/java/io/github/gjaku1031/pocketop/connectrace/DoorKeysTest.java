@@ -125,4 +125,24 @@ class DoorKeysTest {
         assertTrue(p.contains("android:grantUriPermissions=\"false\""), p);
         assertFalse(p.contains("android:process"), "앱 프로세스 안: Keystore 키가 같은 프로세스의 것");
     }
+
+    // ================= 상주의 제 키 (리뷰 R2) =================
+    @Test void 공개_키_파일은_포트_파일_옆() {
+        assertEquals("/data/local/tmp/pocketop-worker.pub", DoorKeys.pubFile("/data/local/tmp/pocketop-worker.port"));
+    }
+
+    @Test void 상주가_만든_키의_증명만_앱이_믿고_상주가_다시_뜨면_옛_증명은_맞지_않는다(@org.junit.jupiter.api.io.TempDir Path dir) throws Exception {
+        String port = dir.resolve("pocketop-x.port").toString();
+        DoorAuth.Signer first = DoorKeys.selfKey(port);
+        DoorAuth.Verifier app = DoorKeys.residentKey(DoorKeys.pubFile(port));
+        String proof = first.sign("worker|s|aa|40000");
+        assertTrue(app.verify("worker|s|aa|40000", proof));
+        assertEquals("rw-r--r--", java.nio.file.attribute.PosixFilePermissions.toString(Files.getPosixFilePermissions(Path.of(DoorKeys.pubFile(port)))));
+        DoorAuth.Signer second = DoorKeys.selfKey(port);
+        assertFalse(app.verify("worker|s|aa|40000", proof), "상주가 다시 떠 키가 바뀌었다: 죽은 상주의 증명(엿본 것)은 맞지 않는다");
+        assertTrue(app.verify("worker|s|aa|40000", second.sign("worker|s|aa|40000")));
+        assertFalse(app.verify("worker|s|aa|40000", TestDoorKeys.make().signer().sign("worker|s|aa|40000")), "앱의 키(같은 uid 가 쓸 수 있는 것)로도 문인 척하지 못한다");
+        Files.delete(Path.of(DoorKeys.pubFile(port)));
+        assertFalse(app.verify("worker|s|aa|40000", second.sign("worker|s|aa|40000")), "공개 키 파일이 없으면 믿지 않는다");
+    }
 }

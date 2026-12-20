@@ -62,7 +62,7 @@ public final class ShellInput {
     public static final String TAG = InputRelay.TAG;
     /** 이 기기의 것: 상주를 띄운 적이 있는가 (내린 것을 확인하면 지운다), 앞 판의 입력 문 토큰 (앞 판 상주를 끝낼 때만, ADR-0074) */
     static final String PREFS = "pocketop-shell-input";
-    private static final String LAUNCHED = "launched", LEGACY_TOKEN = "token", DOOR_TOKEN = "doorToken";
+    private static final String LAUNCHED = "launched", LEGACY_TOKEN = "token", DOOR_TOKEN = "doorToken";   // 문 토큰은 지난 것 (상주의 제 키로 바뀜): 지운다
     /** 앱의 문 서명 키 (ADR-0074) */
     private final io.github.gjaku1031.pocketop.connectrace.DoorAuth.Signer signer = io.github.gjaku1031.pocketop.connectrace.DoorKey.signer();
     /** Pocketop 이 뜬 뒤·무선 디버깅이 켜진 뒤(adbd 가 포트를 열기까지) 기다렸다 띄운다. 연결 순간 경주의 셸과 겹치지 않게 조금 뒤다 */
@@ -163,16 +163,6 @@ public final class ShellInput {
     /** 켜 두었나 (기본 끔) */
     public boolean on() { return PocketopSettings.shellInput(app); }
 
-    /** 입력 상주의 문 토큰 (ADR-0074): 문이 앱에게 제 증명을 하는 데만 쓴다. 없으면 만든다. 아무 스레드에서 */
-    private synchronized String doorToken() {
-        String t = prefs.getString(DOOR_TOKEN, null);
-        if (t == null) {
-            t = DoorAuth.newToken();
-            prefs.edit().putString(DOOR_TOKEN, t).apply();
-        }
-        return t;
-    }
-
     /** 상주를 띄운 적이 있다 (앞 판은 토큰이 그 표시였다). 아무 스레드에서 */
     private boolean launched() { return prefs.contains(LAUNCHED) || prefs.contains(LEGACY_TOKEN); }
 
@@ -180,13 +170,14 @@ public final class ShellInput {
     private void markLaunched() { prefs.edit().putBoolean(LAUNCHED, true).apply(); }
 
     /** 내렸다: 다음 시작 때 또 내리지 않는다. 앞 판 토큰도 쓸 일이 없다 */
-    private void forgetLaunched() { prefs.edit().remove(LAUNCHED).remove(LEGACY_TOKEN).apply(); }
+    private void forgetLaunched() { prefs.edit().remove(LAUNCHED).remove(LEGACY_TOKEN).remove(DOOR_TOKEN).apply(); }
 
     /**
      * 앞 판(HMAC 토큰)의 입력 상주가 남았으면 옛 방식으로 끝내라고 한다 (뒷 스레드, ADR-0074 올라오는 폰). 무선 디버깅 없이도 된다.
      * 옛 상주가 없다고 알면 옛 토큰을 지운다
      */
     private void retireLegacy() {
+        if (prefs.contains(DOOR_TOKEN)) prefs.edit().remove(DOOR_TOKEN).apply();
         String old = prefs.getString(LEGACY_TOKEN, null);
         if (old == null) return;
         io.github.gjaku1031.pocketop.connectrace.LegacyResident.Outcome o = io.github.gjaku1031.pocketop.connectrace.LegacyResident.retire(
@@ -388,7 +379,7 @@ public final class ShellInput {
         worker.execute(() -> {
             if (!on() || quitting) return;   // 줄 서 있는 사이 껐다
             markLaunched();
-            PhoneCommand.Result done = PhoneCommand.run(app, InputShell.launch(apk, app.getPackageName(), doorToken(), uid), SHELL_MS);
+            PhoneCommand.Result done = PhoneCommand.run(app, InputShell.launch(apk, app.getPackageName(), uid), SHELL_MS);
             // 셸로 띄웠다: 인자가 달라 새것이 앞 판 상주를 내렸다. 앞 판 토큰은 쓸 일이 없다
             if (done.ran()) prefs.edit().remove(LEGACY_TOKEN).apply();
             String line = why + " → " + statusLine(done);
@@ -433,7 +424,7 @@ public final class ShellInput {
         main.removeCallbacks(retry);
         // 무선 디버깅을 쓰지 않기로 했으면 상주가 없다: 붙어 보지 않는다. 다시 쓰면 띄운 뒤 붙는다 (useChanged)
         if (!on() || quitting || link != null || !PocketopSettings.wirelessUse(app)) return;
-        link = new InputLink(() -> DoorAuth.readPort(InputDoor.PORT_FILE), new DoorAuth.App(signer, doorToken()), main::post, events, ShellInput::raiseReader);
+        link = new InputLink(() -> DoorAuth.readPort(InputDoor.PORT_FILE), new DoorAuth.App(signer, io.github.gjaku1031.pocketop.connectrace.DoorKeys.residentKey(io.github.gjaku1031.pocketop.connectrace.DoorKeys.pubFile(InputDoor.PORT_FILE))), main::post, events, ShellInput::raiseReader);
         link.start();
     }
 

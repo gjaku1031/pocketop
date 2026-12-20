@@ -49,8 +49,8 @@ public final class ConnectRace {
     private static final long START_MS = 4_000, WIRELESS_MS = 4_000, MONITOR_MS = 8_000;
     private static final long SHELL_MS = 20_000;
     /** 클립보드 문의 토큰 (#407, {@link ClipDoor}). 이 기기의 것: 한 번 만들어 간직한다 */
-    /** 앞 판의 클립보드 문 토큰 (지운다), 문 토큰 (ADR-0074) */
-    private static final String CLIP_TOKEN = "clipToken", DOOR_TOKEN = "doorToken";
+    /** 지난 것 둘 (지운다): 앞 판의 클립보드 문 토큰, door-narrow 의 문 토큰 (상주의 제 키로 바뀜, ADR-0074) */
+    private static final String CLIP_TOKEN = "clipToken", DOOR_TOKEN = "doorToken";   // 둘 다 지난 것: 지운다
 
     @android.annotation.SuppressLint("StaticFieldLeak")   // 쥐고 있는 것은 앱 Context 다
     private static ConnectRace instance;
@@ -89,24 +89,11 @@ public final class ConnectRace {
     /** 앱의 문 서명 키 (ADR-0074). 상주는 시작 인자로 패키지 이름을 받아 공개 키를 앱에게서 받는다 */
     private final DoorAuth.Signer signer = DoorKey.signer();
 
-    /**
-     * 경주 상주의 문 토큰 (ADR-0074). 없으면 만든다. 문이 앱에게 제가 그 상주임을 보이는 데만 쓴다: 앱에게 부탁하는 쪽의 증명은 서명이다.
-     * 상주는 시작 인자로 받는다: 바뀌면 인자가 달라져 다음에 띄울 때 새 상주가 옛것을 갈아 치운다. 아무 스레드에서
-     */
-    private synchronized String doorToken() {
-        String t = prefs.getString(DOOR_TOKEN, null);
-        if (t == null) {
-            t = DoorAuth.newToken();
-            prefs.edit().putString(DOOR_TOKEN, t).apply();
-        }
-        return t;
-    }
+    /** @return 클립보드 문에 붙을 때 쓰는 것: 앱의 서명 키와 상주가 적어 둔 공개 키 (아무 스레드) */
+    public DoorAuth.App clipSide() { return new DoorAuth.App(signer, DoorKeys.residentKey(DoorKeys.pubFile(ClipDoor.PORT_FILE))); }
 
-    /** @return 클립보드 문에 붙을 때 쓰는 것 (아무 스레드) */
-    public DoorAuth.App clipSide() { return new DoorAuth.App(signer, doorToken()); }
-
-    /** 앞 판이 쓰던 클립보드 문 토큰을 지운다 (ADR-0074, 아무 스레드). 앞 판 상주는 다음에 셸로 띄울 때 인자가 달라 갈아 치운다 */
-    private void dropLegacyToken() { if (prefs.contains(CLIP_TOKEN)) prefs.edit().remove(CLIP_TOKEN).apply(); }
+    /** 지난 토큰들을 지운다 (ADR-0074, 아무 스레드). 앞 판 상주는 다음에 셸로 띄울 때 인자가 달라 갈아 치운다 */
+    private void dropLegacyToken() { if (prefs.contains(CLIP_TOKEN) || prefs.contains(DOOR_TOKEN)) prefs.edit().remove(CLIP_TOKEN).remove(DOOR_TOKEN).apply(); }
 
     /** 꽂는 순간 모드를 걸지 (Pocketop 설정이 60 이 아니다, 기본 120 = 켬) */
     private boolean on() { return settings.monitorHz() != PocketopSettings.MONITOR_HZ_OFF; }
@@ -228,7 +215,7 @@ public final class ConnectRace {
                 return;
             }
             Log.i(TAG, why + ": 상주 확인 (문: " + (about == null ? "답 없음" : "설정이 다름") + ") → "
-                    + shell(RaceShell.launch(apk(), hz, pollUs, app.getPackageName(), doorToken(), android.os.Process.myUid())));
+                    + shell(RaceShell.launch(apk(), hz, pollUs, app.getPackageName(), android.os.Process.myUid())));
         });
     }
 
@@ -280,7 +267,7 @@ public final class ConnectRace {
                 trial.choose(r.hz(), r.pollUs());
                 int hz = trial.hz();
                 Log.i(TAG, setting());
-                worker.execute(() -> answer.accept(answer(shell(RaceShell.launch(apk(), hz, r.pollUs(), app.getPackageName(), doorToken(), android.os.Process.myUid())))));
+                worker.execute(() -> answer.accept(answer(shell(RaceShell.launch(apk(), hz, r.pollUs(), app.getPackageName(), android.os.Process.myUid())))));
                 break;
             }
             case OFF:

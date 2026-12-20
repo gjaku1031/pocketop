@@ -21,12 +21,11 @@ final class WorkerShell {
      *
      * @param apk    지금 APK 경로
      * @param pkg       앱의 패키지 이름 (상주가 문 서명의 공개 키를 받을 곳, ADR-0074)
-     * @param doorToken 문 토큰 (문이 앱에게 제 증명을 하는 데만. 명령 줄에 남는다: 남의 프로세스 명령 줄은 셸만 읽는다)
      * @param appUid    문이 받을 상대
      * @return 셸 한 줄
      */
-    static String launch(String apk, String pkg, String doorToken, int appUid) {
-        return "trap '' HUP; " + main(apk, ShellWorkerMain.RUN + " " + quote(apk) + " " + quote(pkg) + " " + quote(doorToken) + " " + appUid)
+    static String launch(String apk, String pkg, int appUid) {
+        return "trap '' HUP; " + main(apk, ShellWorkerMain.RUN + " " + quote(apk) + " " + quote(pkg) + " " + appUid)
                 + " </dev/null >/dev/null 2>&1 & sleep 1";
     }
 
@@ -36,12 +35,11 @@ final class WorkerShell {
      * @param replace 떠 있는 상주가 답하지 않는다 (먼저 내린다)
      * @param apk     지금 APK 경로
      * @param pkg       앱의 패키지 이름
-     * @param doorToken 문 토큰
      * @param appUid    문이 받을 상대
      * @return 셸 한 줄
      */
-    static String launch(boolean replace, String apk, String pkg, String doorToken, int appUid) {
-        return replace ? stop(apk) + "; " + launch(apk, pkg, doorToken, appUid) : launch(apk, pkg, doorToken, appUid);
+    static String launch(boolean replace, String apk, String pkg, int appUid) {
+        return replace ? stop(apk) + "; " + launch(apk, pkg, appUid) : launch(apk, pkg, appUid);
     }
 
     /**

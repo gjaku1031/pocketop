@@ -28,8 +28,8 @@ import java.nio.charset.StandardCharsets;
 public final class ClipDoor {
     /** 상주가 문의 포트를 적는 파일 (셸만 쓰는 폴더, 앱이 읽을 수 있게 0644) */
     public static final String PORT_FILE = "/data/local/tmp/pocketop-clip.port";
-    /** 끝 숫자는 확인 방식이나 말의 꼴을 바꿀 때 올린다 (2: HMAC 토큰 → Keystore 서명, ADR-0074) */
-    static final String HELLO = "POCKETOPCLIP2";
+    /** 끝 숫자는 확인 방식이나 말의 꼴을 바꿀 때 올린다 (2: HMAC 토큰 → Keystore 서명, 3: 문 증명을 상주의 제 키로, ADR-0074) */
+    static final String HELLO = "POCKETOPCLIP3";
     private static final String SECRET = " secret";
     /** 상주에게 시작 인자를 묻는 줄 */
     static final String WHO = "who";
@@ -47,7 +47,7 @@ public final class ClipDoor {
     /**
      * 상주 쪽: 연결 하나를 끝까지. 서명이 맞지 않거나 형식이 틀리면 글을 받지 않고 끝낸다.
      *
-     * @param door 앱의 공개 키와 문 토큰
+     * @param door 앱의 공개 키와 상주의 제 키
      * @param port 이 문이 듣는 포트
      * @param about  {@value #WHO} 에 답할 제 시작 인자 ({@code <목표Hz> <폴링us> <APK 경로>})
      * @param authed 서로 확인한 뒤에 부른다 (글을 받는 동안 시한을 늘린다)
@@ -75,7 +75,7 @@ public final class ClipDoor {
     /**
      * Pocketop 쪽: 글 하나를 넘긴다.
      *
-     * @param app  앱의 서명 키와 문 토큰
+     * @param app  앱의 서명 키와 상주의 공개 키
      * @param port 붙은 포트
      * @return 상주가 넣었으면 null, 아니면 까닭 한 줄
      */
@@ -85,7 +85,7 @@ public final class ClipDoor {
         DoorAuth.Refusal no = DoorAuth.join(in, out, app, HELLO, "", port);
         if (no == DoorAuth.Refusal.NOT_DOOR) return "상주가 아닌 것이 답함 (앞 판의 상주일 수 있다)";
         if (no == DoorAuth.Refusal.NO_KEY) return "앱의 서명 키를 쓰지 못함";
-        if (no != null) return "상주를 확인하지 못함 (다른 것이 포트를 잡았거나 공개 키·문 토큰이 다름)";
+        if (no != null) return "상주를 확인하지 못함 (다른 것이 포트를 잡았거나 키가 다름)";
         DoorAuth.writeLine(out, b.length + (secret ? SECRET : ""));
         out.write(b);
         out.flush();
@@ -97,7 +97,7 @@ public final class ClipDoor {
     /**
      * Pocketop 쪽: 상주에게 시작 인자를 묻는다. 확인이 안 되거나(서명을 받지 않았다, 다른 것이 포트를 잡았다) 앞 판이면 null.
      *
-     * @param app  앱의 서명 키와 문 토큰
+     * @param app  앱의 서명 키와 상주의 공개 키
      * @param port 붙은 포트
      * @return {@code <목표Hz> <폴링us> <APK 경로>} 또는 null
      */
@@ -115,7 +115,7 @@ public final class ClipDoor {
      * Pocketop 쪽: 127.0.0.1 의 그 포트에 붙어 {@link #ask} 한다. 막히며 돈다 (뒷 스레드에서만).
      *
      * @param port  상주가 {@link #PORT_FILE} 에 적은 포트 (못 읽었으면 -1)
-     * @param app  앱의 서명 키와 문 토큰
+     * @param app  앱의 서명 키와 상주의 공개 키
      * @return 상주의 답, 또는 null (포트를 모름, 아무도 듣지 않음, 확인 안 됨, 앞 판의 상주, 시한 넘김)
      */
     public static String ask(int port, DoorAuth.App app) {
