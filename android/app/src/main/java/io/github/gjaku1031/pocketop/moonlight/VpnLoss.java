@@ -3,7 +3,7 @@ package io.github.gjaku1031.pocketop.moonlight;
 import java.util.Arrays;
 
 /**
- * VPN 앱을 지나는 스트림이 나빠졌는지 (#64). VPN 앱이 우회를 허락하지 않으면 소켓을 와이파이에 묶지 못해 같은 집의 PC 로 가는 패킷도
+ * VPN 앱을 지나는 스트림이 나빠졌는지. VPN 앱이 우회를 허락하지 않으면 소켓을 와이파이에 묶지 못해 같은 집의 PC 로 가는 패킷도
  * VPN 앱을 지난다 ({@link StreamWay}). 그것만으로는 알리지 않고, 프레임 손실이 잦을 때만 폰 머리줄에 할 일을 한 줄 띄운다 (스트림마다 한 번).
  * <p>
  * 문턱은 잰 값에서: 같은 PC·120Hz 에서 손실이 VPN 을 지나지 않을 때 시간당 0.6번, 지날 때 12.6번이었다. {@value #WINDOW_MINUTES}분이면

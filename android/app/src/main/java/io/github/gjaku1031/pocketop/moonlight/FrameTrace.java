@@ -5,7 +5,7 @@ import io.github.gjaku1031.pocketop.text.NotShown;
 import java.util.Locale;
 
 /**
- * 프레임 흐름 기록 (#135): 스트림 프레임 하나가 스트림 PC 에서 화면으로 나가기까지의 시각을 프레임마다 적어 둔다.
+ * 프레임 흐름 기록: 스트림 프레임 하나가 스트림 PC 에서 화면으로 나가기까지의 시각을 프레임마다 적어 둔다.
  * 끊김이 어느 단계에서 생겼는지 가르는 데 쓴다:
  * <ul>
  * <li>스트림 PC — PC 가 프레임에 찍은 시각의 간격이 벌어졌다 (캡처·인코더가 한 장을 건너뜀). 또는 찍고 나서 보내기까지가 늘었다
@@ -27,7 +27,7 @@ final class FrameTrace {
     static final int CAPACITY_AT_60 = 4096;
 
     /**
-     * 요청한 fps 로 68초를 간직하는 칸 수 (#270: 60fps 기준 4096장이면 120fps 에서 34초뿐이라 moon-frames.sh 60 이 34초만 봤다).
+     * 요청한 fps 로 68초를 간직하는 칸 수 (60fps 기준 4096장이면 120fps 에서 34초뿐이라 moon-frames.sh 60 이 34초만 봤다).
      * 60fps 이하는 4096. 한 장에 64바이트(long 7개 + int 2개): 60fps 256KiB, 120fps 512KiB, 240fps 1MiB
      */
     static int capacityFor(int fps) {
@@ -50,7 +50,7 @@ final class FrameTrace {
     private final long[] receivedMs;
     private final long[] queuedNs;
     private final long[] releasedNs;
-    /** 자체 페이서가 정한 박자 (#173·#217): SurfaceFlinger 가 집는 시각과 그 박자의 표시 시각. 없으면 0 */
+    /** 자체 페이서가 정한 박자: SurfaceFlinger 가 집는 시각과 그 박자의 표시 시각. 없으면 0 */
     private final long[] latchNs, presentNs;
     /** 지금까지 적은 프레임 수. n 번째 프레임은 n % capacity 자리에 있다 */
     private long count;
@@ -101,7 +101,7 @@ final class FrameTrace {
 
     /**
      * 스트림 PC 가 그 프레임에 찍은 시각 (ns, PC 의 시계). 모르는 프레임이면 {@link FramePacer#NO_PC_TIME}.
-     * 자체 페이서가 프레임이 이어졌는지·얼마나 늦게 나왔는지를 이것으로 안다 (#217)
+     * 자체 페이서가 프레임이 이어졌는지·얼마나 늦게 나왔는지를 이것으로 안다
      */
     synchronized long pcNs(long ptsUs) {
         int i = find(ptsUs);
@@ -109,7 +109,7 @@ final class FrameTrace {
     }
 
     /**
-     * 자체 페이서가 그 프레임의 박자를 정했다 (#173·#217): SurfaceFlinger 가 집는 시각과 그 박자의 표시 시각.
+     * 자체 페이서가 그 프레임의 박자를 정했다: SurfaceFlinger 가 집는 시각과 그 박자의 표시 시각.
      * 기준 화면이 모니터면 표시 시각이 곧 모니터에 나오는 시각이다 (ADR-0025). 시각표 없이 보낸 프레임은 부르지 않는다
      */
     synchronized void planned(long ptsUs, long latchNs, long presentNs) {
@@ -126,7 +126,7 @@ final class FrameTrace {
     }
 
     /**
-     * 최근 windowNs 동안 디코더에 넣고 화면으로 보낸 프레임의 받음→표시 평균 (ms, 폰 사용량 패널 #283의 '폰 안' 지연).
+     * 최근 windowNs 동안 디코더에 넣고 화면으로 보낸 프레임의 받음→표시 평균 (ms, 폰 사용량 패널의 '폰 안' 지연).
      * 표시는 자체 페이서가 정한 박자의 표시 시각, 그것이 없으면(다른 페이싱) 화면으로 보낸 시각이다 — 그때는 SurfaceFlinger 몫이 빠져 짧게 나온다.
      * 받은 시각은 ms 단위라 ±0.5ms. 그런 프레임이 없으면 NaN. 최근 것부터 거슬러 창 밖에서 멈춘다 (복사하지 않는다: 60fps 2초면 120장)
      */
@@ -146,7 +146,7 @@ final class FrameTrace {
 
     /**
      * 화면으로 보낸 가장 최근 프레임을 디코더에 넣은 시각 (ns, {@link #queued} 의 nowNs 시계). 보낸 것이 없으면 0.
-     * PC 커서 확인(#281)이 읽은 영상이 PC 커서를 옮긴 뒤의 것인지 가른다
+     * PC 커서 확인이 읽은 영상이 PC 커서를 옮긴 뒤의 것인지 가른다
      */
     synchronized long lastShownQueuedNs() {
         long kept = Math.min(count, capacity);
@@ -179,7 +179,7 @@ final class FrameTrace {
         return r;
     }
 
-    /** sinceNs 뒤에 디코더에 넣은 프레임만 복사한다: 10초 요약이 68초 칸을 다 복사하는 동안 프레임을 적는 쪽이 기다리지 않게 (#65) */
+    /** sinceNs 뒤에 디코더에 넣은 프레임만 복사한다: 10초 요약이 68초 칸을 다 복사하는 동안 프레임을 적는 쪽이 기다리지 않게 */
     private synchronized Rows snapshotSince(long sinceNs) {
         int kept = (int) Math.min(count, capacity), last = 0;
         while (last < kept && queuedNs[(int) ((count - 1 - last) % capacity)] >= sinceNs) last++;
@@ -261,7 +261,7 @@ final class FrameTrace {
     }
 
     /**
-     * n 째 프레임을 받은 간격이 벌어졌거나 몰렸으면 누구 탓인지 센다 (#65, F-105). 벌어진 뒤의 몰림은 벌어지게 한 쪽의 것이다.
+     * n 째 프레임을 받은 간격이 벌어졌거나 몰렸으면 누구 탓인지 센다 (F-105). 벌어진 뒤의 몰림은 벌어지게 한 쪽의 것이다.
      * @param after 앞에서 벌어진 간격의 탓. 고르게 받으면 망으로 돌아간다 (앞선 것 없이 몰린 것은 망이다)
      */
     private BadSpell.Cause blame(Rows r, int n, BadSpell.Cause after, Summary s) {
@@ -294,7 +294,7 @@ final class FrameTrace {
 
     /**
      * {@link #streamCadence} 가 답하려면 번호가 이어진 프레임이 이 초만큼은 있어야 한다: PC 시각이 ms 단위라 20초면 50ppm 까지 잰다.
-     * 장 수가 아니라 시간이다 (#389: 1200장으로 두면 120fps 에서 10초 · 100ppm, 144fps 에서 8.3초 · 120ppm 이라 400ppm 기준에 가깝다)
+     * 장 수가 아니라 시간이다 (1200장으로 두면 120fps 에서 10초 · 100ppm, 144fps 에서 8.3초 · 120ppm 이라 400ppm 기준에 가깝다)
      */
     static final int STEADY_SECONDS = 20;
 
@@ -302,7 +302,7 @@ final class FrameTrace {
      * 스트림 PC 가 실제로 보내는 한 프레임의 길이 (PC 의 시계): 번호가 하나씩 늘며 끊기지 않고 이어진 가장 긴 구간의
      * PC 시각에서 잰다 (구간의 길이 ÷ 간격 수, {@link Cadence#periodNs}). 아직 그런 구간이 없거나 구간의 간격이 한 값에 모이지 않았으면
      * 박자 없음 ({@link Cadence#steady} 가 false, 기준은 {@link #cadence}).
-     * 요청한 주사율과 다를 수 있다 (#217): PC 세션이 예전 주사율의 가상 디스플레이로 이어지면(resume) 요청이 듣지 않는다.
+     * 요청한 주사율과 다를 수 있다: PC 세션이 예전 주사율의 가상 디스플레이로 이어지면(resume) 요청이 듣지 않는다.
      * 화면이 멈춰 PC 가 프레임을 건너뛴 자리(긴 간격)에서는 구간을 끊는다: 그 사이는 프레임 길이가 아니다
      */
     Cadence streamCadence() {
@@ -327,7 +327,7 @@ final class FrameTrace {
     }
 
     /**
-     * 최근 {@value WifiNap#WINDOW_SECONDS}초(요청 fps 로 그만큼의 장 수) 프레임의 받음 구멍 (#305, {@link WifiNap#holes}): PC 는 고르게
+     * 최근 {@value WifiNap#WINDOW_SECONDS}초(요청 fps 로 그만큼의 장 수) 프레임의 받음 구멍 ({@link WifiNap#holes}): PC 는 고르게
      * 보냈는데 받은 간격만 빈 자리, 오래된 것부터. 10초마다 부르므로 칸 전부(68초)를 복사하지 않는다
      */
     java.util.List<WifiNap.Hole> netHoles() {
@@ -352,7 +352,7 @@ final class FrameTrace {
     }
 
     /**
-     * 최근 프레임들의 PC 박자 (PC 의 시계, #270): 최근 {@value #GAP_WINDOW}장에서 번호가 하나씩 이어진 짝들의 PC 시각 간격이
+     * 최근 프레임들의 PC 박자 (PC 의 시계): 최근 {@value #GAP_WINDOW}장에서 번호가 하나씩 이어진 짝들의 PC 시각 간격이
      * 한 값에 모였으면 그 값 (모인 것들의 평균, 기준은 {@link #cadence}). 스트림 PC 의 가상 디스플레이 박자를 거칠게 읽는다:
      * 화면이 박자마다 바뀌는 동안은 한 박자에 모이고, 멈춘 화면·드문 갱신은 흩어지거나 화면 주사율보다 훨씬 느린 값에 모인다
      * ({@link Cadence#displayLike}). 짝이 {@value #GAP_MIN_PAIRS}개보다 적으면 박자 없음.
@@ -371,9 +371,9 @@ final class FrameTrace {
     /** {@link #beatRun} 이 보는 이어진 간격 수 (프레임 {@value #BEAT_RUN}+1 장) */
     static final int BEAT_RUN = 3;
     /**
-     * 간격들(ms, 끊긴 자리 0) 가운데 박자 beatNs 로 이어진 구간이 있는지 (#389): 이어진 간격 {@value #BEAT_RUN}개가 저마다 박자와
+     * 간격들(ms, 끊긴 자리 0) 가운데 박자 beatNs 로 이어진 구간이 있는지: 이어진 간격 {@value #BEAT_RUN}개가 저마다 박자와
      * ±(percent% + 1ms) 안이고, 그 합도 박자 {@value #BEAT_RUN}개와 ±(percent% + 1ms) 안이다. 폭 percent 는 부르는 쪽의 문턱 표에 있다
-     * (다시 띄우기 판정 {@code RelaunchDecision.BEAT_PERCENT}, #406·#411 리뷰: 이 클래스는 판정을 모른다).
+     * (다시 띄우기 판정 {@code RelaunchDecision.BEAT_PERCENT}: 이 클래스는 판정을 모른다).
      * 1ms 는 PC 시각의 ms 눈금이다: 144Hz(6.94ms)는 6·7ms, 120Hz(8.33ms)는 8·9ms 로 찍힌다.
      * <ul>
      * <li>간격 하나만 보지 않는다: 60Hz 세션도 PC 시각이 흔들려 7·8ms 간격을 1분에 수십 번 낸다 (363-branch 기록, 그 뒤 간격이 길다).
@@ -398,16 +398,16 @@ final class FrameTrace {
         return gapNs > 0 && Math.abs(gapNs - wantNs) * 100 <= wantNs * percent + 100_000_000L;
     }
 
-    /** 한 값에 모였다고 하려면 간격의 이만큼(%)이 그 값 근처에 있어야 한다 (#270) */
+    /** 한 값에 모였다고 하려면 간격의 이만큼(%)이 그 값 근처에 있어야 한다 */
     static final int STEADY_PERCENT = 80;
     /**
-     * 화면 주사율의 한 주기로 보는 가장 느린 박자 (Hz, #270). 멈춘 화면에서 스트림 PC 는 화면 주사율보다 훨씬 드물게 다시 보내는데
+     * 화면 주사율의 한 주기로 보는 가장 느린 박자 (Hz). 멈춘 화면에서 스트림 PC 는 화면 주사율보다 훨씬 드물게 다시 보내는데
      * 그 간격이 한 값에 모이기도 한다: 60Hz 세션은 92ms 언저리에 82% (363-branch 기록). 120Hz 세션의 멈춘 화면은 짧은 쪽 10% 도
      * 48ms 였다 (12-06 07:37 실기, 모였는지는 기록이 없다)
      */
     static final int MIN_DISPLAY_HZ = 45;
     /**
-     * PC 시각 간격(ms) gapsMs[0..n) 이 한 값에 모였는지 (#270). 가운데 절반(25~75%)의 평균을 가운데 값으로 잡고, 그 ±10% 에
+     * PC 시각 간격(ms) gapsMs[0..n) 이 한 값에 모였는지. 가운데 절반(25~75%)의 평균을 가운데 값으로 잡고, 그 ±10% 에
      * PC 시각의 ms 눈금 1ms 를 더한 폭 안에 {@value #STEADY_PERCENT}% 이상이 있으면 모였다 — 박자는 그것들의 평균.
      * 눈금을 더하는 까닭: 120Hz 는 8·9ms 가 2:1 로 찍혀 ±10% 만으로는 66% 다 (12-06 실기 기록 7개, 1ms 를 더하면 99~100%).
      * 짝이 {@value #GAP_MIN_PAIRS}개보다 적으면 박자 없음
@@ -459,10 +459,10 @@ final class FrameTrace {
         boolean displayLike() { return periodNs > 0 && periodNs * MIN_DISPLAY_HZ <= 1_000_000_000L; }
 
         /**
-         * 요청한 한 프레임(askedNs)과 percent% 넘게 다른 화면 주사율의 박자 (#270·#389): 붙은 직후의 빠른 확인이 PC 세션을
+         * 요청한 한 프레임(askedNs)과 percent% 넘게 다른 화면 주사율의 박자: 붙은 직후의 빠른 확인이 PC 세션을
          * 다른 주사율로 보는 조건. 120 을 요청했는데 60Hz 세션이면 16.7ms, 144 를 요청했는데 120Hz 세션이면 8.33ms 에 모인다.
          * 흩어진 간격(멈춘 화면, 드문 갱신)은 판정하지 않는다. 폭 percent 는 부르는 쪽의 문턱 표에 있다
-         * (다시 띄우기 판정 {@code RelaunchDecision.FAR_PERCENT}, #406·#411 리뷰: 이 클래스는 판정을 모른다)
+         * (다시 띄우기 판정 {@code RelaunchDecision.FAR_PERCENT}: 이 클래스는 판정을 모른다)
          */
         boolean farFrom(long askedNs, int percent) {
             return displayLike() && Math.abs(periodNs - askedNs) * 100 > askedNs * percent;
@@ -486,7 +486,7 @@ final class FrameTrace {
     /**
      * 간직한 프레임을 오래된 것부터 한 줄씩 (tools/debug/moon-frames.py 가 읽는다).
      * 시각은 CLOCK_MONOTONIC (received 만 ms, pc 는 스트림 PC 의 시계 ms). 없는 시각은 0.
-     * latch·present 는 자체 페이서가 정한 박자의 것 (집는 시각, 표시 시각: 기준 화면이 모니터면 모니터에 나오는 시각, #217).
+     * latch·present 는 자체 페이서가 정한 박자의 것 (집는 시각, 표시 시각: 기준 화면이 모니터면 모니터에 나오는 시각).
      * 실제로 그 박자에 표시됐는지는 SurfaceFlinger 통계가 말한다 (moon-frames.sh 의 `시각표→표시`).
      * host 는 PC 가 찍고 나서 보내기까지 쓴 시간, assembled 는 패킷을 다 모은 시각 (queued 까지가 디코더의 자리를 기다린 시간)
      */

@@ -9,12 +9,13 @@ import java.io.InterruptedIOException;
 import java.util.Locale;
 
 /**
- * 페어링·연결·PC 세션 끝내기가 실패한 까닭을 사용자 말 한 줄로 (#282). 폰 화면 문라이트 페이지와 모니터 상태 줄에 그대로 나간다.
+ * 페어링·연결·PC 세션 끝내기가 실패한 까닭을 사용자 말 한 줄로. 폰 화면 문라이트 페이지와 모니터 상태 줄에 그대로 나간다.
  * 예외 클래스 이름·상류의 영어 글은 보이지 않는다: 자세한 것은 부르는 쪽이 로그에 남긴다 ({@link AndroidStreamEngine}).
  * 예외는 감싼 것까지 안쪽으로 내려가며 처음 알아본 까닭을 쓴다 (상류 NvHTTP 는 IllegalArgumentException 을 IOException 으로 감싼다).
- * 사슬 내려가기와 망·인증서 같은 일반 까닭은 앱 공용 {@link FailureText} 와 한 벌이고, 여기는 문라이트만 아는 것과 PC 쪽 말만 둔다 (#288)
+ * 사슬 내려가기와 망·인증서 같은 일반 까닭은 앱 공용 {@link FailureText} 와 한 벌이고, 여기는 문라이트만 아는 것과 PC 쪽 말만 둔다
  */
 public final class StreamFailure {
+    /** 문라이트 연결이 실패한 까닭. 화면에 보일 글이 하나씩 붙는다. */
     public enum Reason {
         /** 주소 꼴이 틀림 (okhttp 가 host 로 받지 않음) */
         ADDRESS(R.string.stream_address),
@@ -39,6 +40,11 @@ public final class StreamFailure {
 
         Reason(int text) { this.text = text; }
 
+        /**
+         * 사용자에게 보일 한 줄 (앱 언어).
+         *
+         * @return 글
+         */
         public String text() {
             return this == ADDRESS ? Texts.get(text, "192." + "168.0.10") : Texts.get(text);   // 이은 글: 개인 정보 검사가 사설 주소를 막는다
         }
@@ -46,7 +52,12 @@ public final class StreamFailure {
 
     private StreamFailure() { }
 
-    /** 사용자에게 보일 한 줄 */
+    /**
+     * 사용자에게 보일 한 줄
+     *
+     * @param e 실패의 예외
+     * @return 글
+     */
     public static String text(Throwable e) {
         Reason r = reason(e);
         if (r == Reason.REFUSED) {
@@ -56,14 +67,24 @@ public final class StreamFailure {
         return r.text();
     }
 
-    /** PC 가 HTTP 코드로 거절했을 때의 한 줄 (상류가 PC 의 글을 붙여 주지만 영어라 보이지 않는다) */
+    /**
+     * PC 가 HTTP 코드로 거절했을 때의 한 줄 (상류가 PC 의 글을 붙여 주지만 영어라 보이지 않는다)
+     *
+     * @param code PC 가 준 HTTP 코드 (401 이면 페어링이 풀린 것)
+     * @return 글
+     */
     public static String http(int code) {
         if (code == 401) return Reason.UNPAIRED.text();
         if (code == 403) return Reason.FORBIDDEN.text();
         return Texts.get(R.string.stream_refused_code, code);
     }
 
-    /** 감싼 예외까지 내려가며 처음 알아본 까닭. 모르면 OTHER. 사슬·일반 표(망·인증서)는 {@link FailureText#walk} 와 한 벌 (#288) */
+    /**
+     * 감싼 예외까지 내려가며 처음 알아본 까닭. 모르면 OTHER. 사슬·일반 표(망·인증서)는 {@link FailureText#walk} 와 한 벌
+     *
+     * @param e 실패의 예외
+     * @return 까닭 (null 이 아니다)
+     */
     public static Reason reason(Throwable e) {
         Reason r = FailureText.walk(e, StreamFailure::own, StreamFailure::general);
         return r != null ? r : Reason.OTHER;

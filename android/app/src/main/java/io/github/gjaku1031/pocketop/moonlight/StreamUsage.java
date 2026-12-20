@@ -6,9 +6,9 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * 폰 사용량 패널(#283)에 보일 문라이트 스트림의 지금 수. 모두 Pocketop 이 이미 쓰는 통계에서 온다:
+ * 폰 사용량 패널에 보일 문라이트 스트림의 지금 수. 모두 Pocketop 이 이미 쓰는 통계에서 온다:
  * 디코더의 1초 성능 줄(상류 MediaCodecDecoderRenderer 가 만들고 PocketopMoonlight 의 stats 줄이 적는 것),
- * 프레임 흐름({@link FrameTrace}). 모르는 값은 NaN. 끊김 누계(자체 페이서)는 #464 에서 모니터 줄과 함께 뺐다.
+ * 프레임 흐름({@link FrameTrace}). 모르는 값은 NaN. 끊김 누계(자체 페이서)는 앞 판에서 모니터 줄과 함께 뺐다.
  *
  * @param fps       화면으로 보낸 장/초 (최근 1~2초, 성능 줄의 '그림')
  * @param lossPct   잃은 프레임 % (같은 창)
@@ -20,6 +20,8 @@ public record StreamUsage(float fps, float lossPct, float rttMs, float hostMs, f
     /**
      * 어림 지연 (ms): PC 처리 + 망(왕복의 절반) + 폰 안. tools/debug/moon-latency.py 의 구간 나눔과 같다.
      * 망이나 폰 안을 모르면 NaN. PC 처리를 모르면(Sunshine) 0 으로 친다
+     *
+     * @return 어림 지연 (ms), 또는 NaN
      */
     public float latencyMs() {
         if (Float.isNaN(rttMs) || Float.isNaN(phoneMs)) return Float.NaN;

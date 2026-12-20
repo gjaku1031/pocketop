@@ -20,7 +20,7 @@ import com.limelight.nvstream.jni.MoonBridge;
 import java.util.Locale;
 
 /**
- * 문라이트 소리 (#86): 받은 소리를 상류 {@link AndroidAudioRenderer}(저지연 AudioTrack)로 폰에서 내고, 출력 장치는
+ * 문라이트 소리: 받은 소리를 상류 {@link AndroidAudioRenderer}(저지연 AudioTrack)로 폰에서 내고, 출력 장치는
  * 소리 페이지의 선택(audioTarget)을 따른다 — 게스트 소리({@link AudioOut}, ADR-0007)와 같은 선택·같은 규칙(자동이면 모니터 HDMI 우선).
  * 소리 페이지에서 장치를 바꾸거나 장치가 꽂히고 빠지면 재생 중에도 {@code setPreferredDevice} 로 옮긴다.
  * <p>
@@ -43,7 +43,7 @@ final class StreamAudio implements AudioRenderer {
     private final Object lock = new Object();
     /** 재생 중인 트랙. setup 이 채우고 cleanup 이 비운다 (lock) */
     private AudioTrack track;
-    /** 지금 보내는 장치의 종류. 10초 기록에는 이것만 적는다: 이어폰의 이름에는 사람 이름이 든다 (#65) */
+    /** 지금 보내는 장치의 종류. 10초 기록에는 이것만 적는다: 이어폰의 이름에는 사람 이름이 든다 */
     private volatile String kind = "아직 없음";
     /** 받은 묶음, 밀려서 버린 묶음 (네이티브 소리 스레드만 쓴다) */
     private volatile long played, dropped;
@@ -84,7 +84,7 @@ final class StreamAudio implements AudioRenderer {
 
     @Override public void stop() { upstream.stop(); }
 
-    /** 소리를 끈다 (메인 스레드, #394): 끊기 전에 PC 클립보드를 가져오느라 연결이 조금 더 사는 동안. 트랙이 없으면 아무 일도 없다 */
+    /** 소리를 끈다 (메인 스레드): 끊기 전에 PC 클립보드를 가져오느라 연결이 조금 더 사는 동안. 트랙이 없으면 아무 일도 없다 */
     void mute() {
         synchronized (lock) {
             if (track != null) track.setVolume(0f);
