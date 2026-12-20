@@ -10,14 +10,14 @@ import java.util.concurrent.CountDownLatch;
 import java.util.function.Consumer;
 
 /**
- * 종료 타일 (#496, 용어집): Pocketop 을 통째로 끈다. 확인 없이 바로, 순서는 adb(게스트 adb → 이 폰의 무선 디버깅, ADR-0025)가 필요한 일 먼저.
+ * 종료 타일 (용어집): Pocketop 을 통째로 끈다. 확인 없이 바로, 순서는 adb(게스트 adb → 이 폰의 무선 디버깅, ADR-0025)가 필요한 일 먼저.
  * <ol>
  * <li>꺼둠 표시 ({@link PocketopOff}): 도중에 프로세스가 죽어도 감시 작업·재부팅·업데이트가 다시 띄우지 않게 맨 먼저.</li>
  * <li>연결 순간 경주 상주(셸 uid, ADR-0030) 내리기 → SF 기준 화면 풀기. 문라이트 끊기와 PC 세션 끝내기는 adb 가 필요 없어 이 둘과
  *     함께 돌고, 데스크탑을 끄기 전에 합친다 (PC 가 꺼져 답을 기다려도 전체가 늦지 않게).</li>
  * <li>데스크탑(:wayland) 정상 종료와 로컬 터미널 셸 멈춤 → 게스트 프로세스 SIGTERM → {@value #GUEST_GRACE_MS}ms 안에 안 끝나면 SIGKILL.</li>
  * <li>무선 디버깅 끄기 (시험용 디버그 인텐트는 건너뜀: VM 의 adb 가 끊기지 않게).</li>
- * <li>Pocketop 알림 지우기 → 감시 작업 취소 → '나중에(종료 때)' 로 미룬 업데이트의 설치 확인 창 (#28, 화면이 있어야 뜬다) → 화면 닫기(finishAndRemoveTask) → 프로세스 내리기.</li>
+ * <li>Pocketop 알림 지우기 → 감시 작업 취소 → '나중에(종료 때)' 로 미룬 업데이트의 설치 확인 창 (화면이 있어야 뜬다) → 화면 닫기(finishAndRemoveTask) → 프로세스 내리기.</li>
  * </ol>
  * PocketopService 만 멈추면 프로세스 안 리스너(기준 화면·경주·메모리 몰아주기·명령 소켓)가 남는다: 끝까지 밟고 프로세스를 내린다.
  * 한 단계가 실패해도 다음 단계로 간다 (끄려고 누른 것이다). 긴 일(우분투 설치·예약한 명령의 일·Pocketop 백업)이 돌면 아무것도 끄지 않는다.
@@ -49,16 +49,41 @@ public final class PocketopQuit {
 
     /** 끄는 일을 실제로 하는 쪽 (진짜는 화면 층의 {@code screen.AndroidPocketopQuit}: 화면·서비스를 만진다, 시험은 가짜) */
     public interface Device {
-        /** 지금 도는 긴 일의 이름 ('우분투 설치', 예약한 명령의 제목 …). 없으면 null */
+        /**
+         * 지금 도는 긴 일을 묻는다 (메인 스레드).
+         *
+         * @return 그 일의 이름 ('우분투 설치', 예약한 명령의 제목 …, 머리줄에 보인다). 없으면 null
+         */
         String longWork();
         /** 꺼둠 표시를 남긴다 (디스크에 바로) */
         void markOff();
-        /** 그 단계를 한다 (뒷 스레드, 막혀도 된다). 돌려주는 값: 로그 한 줄. 실패는 던진다 */
+        /**
+         * 그 단계를 한다 (뒷 스레드, 막혀도 된다).
+         *
+         * @param s 할 단계
+         * @return 로그 한 줄 (무엇을 했는지)
+         * @throws Exception 그 단계가 안 됐다. 부르는 쪽은 {@link #failed} 로 남기고 다음 단계로 간다
+         */
         String run(Step s) throws Exception;
-        /** 게스트 프로세스가 끝나기를 기다린다 ({@link PocketopQuit#awaited}), 길어야 ms */
+        /**
+         * 게스트 프로세스가 끝나기를 기다린다 ({@link PocketopQuit#awaited}).
+         *
+         * @param ms 길어야 이만큼 (ms)
+         * @throws InterruptedException 기다리다 끊겼다
+         */
         void awaitGuestExit(long ms) throws InterruptedException;
+        /**
+         * 앱 로그에 한 줄 남긴다.
+         *
+         * @param line 남길 줄 (화면에 보이지 않는다)
+         */
         void log(@NotShown("로그") String line);
-        /** 한 단계의 실패 (예외는 로그에만) */
+        /**
+         * 한 단계의 실패를 남긴다 (예외는 로그에만).
+         *
+         * @param line 무엇이 안 됐는지 (로그)
+         * @param e    던져진 예외
+         */
         void failed(@NotShown("로그") String line, Exception e);
     }
 
@@ -67,7 +92,12 @@ public final class PocketopQuit {
     /** 끄는 중 (두 번째 누름은 무시) */
     private boolean running;
 
-    /** @param background 뒷 스레드 하나를 띄우는 길: 순서 전체, 그리고 그와 함께 도는 문라이트 단계 */
+    /**
+     * 종료기를 만든다. 프로세스에 하나를 {@code PocketopActivity} 가 쥔다.
+     *
+     * @param device     끄는 일을 실제로 하는 쪽
+     * @param background 뒷 스레드 하나를 띄우는 길: 순서 전체, 그리고 그와 함께 도는 문라이트 단계
+     */
     public PocketopQuit(Device device, Consumer<Runnable> background) {
         this.device = device;
         this.background = background;
@@ -80,7 +110,7 @@ public final class PocketopQuit {
         return out;
     }
 
-    /** 마지막 단계에서 할 일 */
+    /** 마지막 단계에서 할 일: 프로세스를 내리기만(KILL), 또는 내리고 새 프로세스로 화면을 다시 열기(REOPEN) */
     public enum Last { KILL, REOPEN }
 
     /**
@@ -97,7 +127,9 @@ public final class PocketopQuit {
 
     /**
      * 종료 타일을 누름 (메인 스레드). 긴 일이 돌면 아무것도 끄지 않고 머리줄 글을 돌려준다. 아니면 끄기를 뒷 스레드에서 시작하고 null.
+     *
      * @param wireless 무선 디버깅도 끈다 (타일). 시험용 디버그 인텐트는 false
+     * @return 막았으면 머리줄에 띄울 글, 끄기를 시작했거나 이미 끄는 중이면 null
      */
     public synchronized String press(boolean wireless) {
         if (running) { device.log("종료: 이미 끄는 중"); return null; }
@@ -113,7 +145,14 @@ public final class PocketopQuit {
     }
 
     // ================= 게스트 프로세스 고르기 =================
-    /** {@code /proc} 의 프로세스 하나: 실제 uid, 명령 줄 첫 인자, SIGTERM 이 막혀 있는지({@link #deaf}) */
+    /**
+     * {@code /proc} 의 프로세스 하나.
+     *
+     * @param pid  프로세스 번호
+     * @param uid  실제 uid
+     * @param name 명령 줄 첫 인자 (안드로이드 프로세스는 프로세스 이름, 예: {@code …:wayland})
+     * @param deaf SIGTERM 을 막거나 무시하고 있다 ({@link #deaf}): SIGTERM 차례에 빼고 SIGKILL 로만
+     */
     public record Proc(int pid, int uid, String name, boolean deaf) { }
 
     /**
@@ -185,7 +224,7 @@ public final class PocketopQuit {
         long pressed = System.nanoTime();
         device.markOff();
         // 문라이트(PC 세션 끝내기)는 adb 가 필요 없다: 경주·기준 화면(게스트 adb)과 함께 돌린다. PC 가 꺼져 있어 답을 기다려도
-        // 전체가 그만큼 늦지 않게 (#496 리뷰, 10초 조건). 데스크탑을 끄기 전에 합친다 (기다림의 상한은 기기 쪽 단계가 둔다)
+        // 전체가 그만큼 늦지 않게: PC 의 답 기다림을 adb 일 뒤에 줄 세우지 않는다. 데스크탑을 끄기 전에 합친다 (기다림의 상한은 기기 쪽 단계가 둔다)
         CountDownLatch moonlight = new CountDownLatch(1);
         background.accept(() -> {
             try { step(Step.MOONLIGHT, pressed); } finally { moonlight.countDown(); }
