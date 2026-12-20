@@ -7,7 +7,6 @@ import android.view.SurfaceControl;
 
 import androidx.annotation.RequiresApi;
 
-import io.github.gjaku1031.pocketop.PocketopActivity;
 import io.github.gjaku1031.pocketop.capability.Api;
 import io.github.gjaku1031.pocketop.text.NotShown;
 import io.github.gjaku1031.pocketop.ui.BufferLayer;
@@ -39,7 +38,7 @@ import java.util.function.Consumer;
 @RequiresApi(33)
 @NotShown("디버그 인텐트의 답과 로그")
 public final class MouseLagProbe {
-    private static final String TAG = PocketopActivity.TAG;
+    private static final String TAG = "Pocketop";   // 폰 화면(PocketopActivity)과 같은 태그
     /** 기록 파일 (앱 files 폴더 아래). tools/debug/mouse-lag.sh 가 받아 간다 */
     public static final String FILE = "mouse-lag.tsv";
     /** 기록을 멈춘 뒤 마지막 fence 들을 기다리는 시간 */

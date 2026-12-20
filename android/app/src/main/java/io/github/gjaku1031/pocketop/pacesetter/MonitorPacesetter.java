@@ -65,8 +65,13 @@ public final class MonitorPacesetter {
     /** Pocketop 알림의 열쇠 (#16) */
     private static final String ASK_PAIR = "pacesetter-pair", ASK_WIRELESS = "pacesetter-wireless";
 
-    /** Pocketop 의 것 (PocketopApp 이 만든다) */
-    public static MonitorPacesetter of(Context c) { return ((io.github.gjaku1031.pocketop.PocketopApp) c.getApplicationContext()).pacesetter(); }
+    /**
+     * 프로세스에 하나인 것. 처음 부를 때 모니터 module 과 함께 만든다 ({@link MonitorParts}). 메인 스레드에서.
+     *
+     * @param c 아무 Context
+     * @return 기준 화면 일꾼
+     */
+    public static MonitorPacesetter of(Context c) { return MonitorParts.pacesetter(c); }
 
     private final Context app;
     private final Handler main = new Handler(Looper.getMainLooper());

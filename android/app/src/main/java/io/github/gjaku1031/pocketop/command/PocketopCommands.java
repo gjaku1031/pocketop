@@ -8,7 +8,6 @@ import android.util.Log;
 
 import io.github.gjaku1031.pocketop.BuildConfig;
 import io.github.gjaku1031.pocketop.PocketopActivity;
-import io.github.gjaku1031.pocketop.PocketopApp;
 import io.github.gjaku1031.pocketop.R;
 import io.github.gjaku1031.pocketop.RestartActivity;
 import io.github.gjaku1031.pocketop.failure.ShownFailure;
@@ -72,6 +71,8 @@ import java.util.regex.Pattern;
  */
 public final class PocketopCommands {
     static final String TAG = "PocketopCommand";
+    /** 디버그 인텐트의 진행·답 줄: 폰 화면(PocketopActivity)과 같은 태그 */
+    private static final String SCREEN_TAG = "Pocketop";
     /** 메인 스레드의 답을 기다리는 상한 */
     private static final long MAIN_WAIT_SEC = 30;
 
@@ -126,7 +127,7 @@ public final class PocketopCommands {
         }), why -> tell(PhoneHeadline.Toast.WARN, why));
         notifier = new io.github.gjaku1031.pocketop.notify.Notifier(new io.github.gjaku1031.pocketop.notify.AndroidPhoneNotify(app),
                 new io.github.gjaku1031.pocketop.notify.NotifyFlood(android.os.SystemClock::elapsedRealtime),
-                ((PocketopApp) app).sideAlerts(), System::currentTimeMillis);
+                io.github.gjaku1031.pocketop.notify.SideAlerts.get(), System::currentTimeMillis);
         // 원격 통로 (docs/REMOTE.md): 사람이 열 때만. 명령 표를 채우기 전에 있어야 한다
         AndroidRemote remoteSide = new AndroidRemote(app);
         remoteSide.forgetOld();   // 앞 프로세스의 통로는 토큰과 함께 사라졌다: 남은 "열려 있음" 알림을 걷는다
@@ -177,7 +178,7 @@ public final class PocketopCommands {
     private void fill(Commands commands) {
         io.github.gjaku1031.pocketop.command.CommandCatalog.fill(commands, new io.github.gjaku1031.pocketop.command.CommandCatalog.Ports(
                 this::status, new SettingsPort(), new LogPort(), new FilePort(), new UpdatePort(), new GuestPort(), facts,
-                ((PocketopApp) app).backups(), this::restartPocketop, jobs, new MoonlightPort(), new PacesetterPort(),
+                io.github.gjaku1031.pocketop.backup.AndroidBackupPort.runner(app), this::restartPocketop, jobs, new MoonlightPort(), new PacesetterPort(),
                 new DeveloperCommands.Port() {
                     @Override public void set(boolean on) { developer(on); }
                     @Override public boolean on() { return settings().developer(); }
@@ -217,7 +218,7 @@ public final class PocketopCommands {
         String done = jobs.load(BuildConfig.VERSION_CODE);
         if (done != null) announceLater(done);
         // 앞 프로세스가 하다 죽은 우분투 일 (#17): 설치는 이어서 하고, 백업과 아직 바꾸기 전이던 다시 설치는 안 됐다고 알린다
-        if (io.github.gjaku1031.pocketop.backup.LastBackup.interrupted(app)) ((PocketopApp) app).backups().interrupted();
+        if (io.github.gjaku1031.pocketop.backup.LastBackup.interrupted(app)) io.github.gjaku1031.pocketop.backup.AndroidBackupPort.runner(app).interrupted();
         String cut = GuestInstall.get(app).resume();
         if (cut != null) announceLater(cut);
         // 앱을 올린 뒤 깔린 데스크톱의 GPU 드라이버가 옛 판이면 그것만 받아 갈아 끼운다 (메인 결정 12-20)
@@ -273,12 +274,12 @@ public final class PocketopCommands {
         List<String> argv = Commands.words(line.trim().isEmpty() ? "help" : line.trim());
         pool.execute(() -> {
             io.github.gjaku1031.pocketop.command.Exchange.Result res = adb.run(argv,
-                    text -> Log.i(PocketopActivity.TAG, "pocketop " + argv.get(0) + " 진행: " + text));
+                    text -> Log.i(SCREEN_TAG, "pocketop " + argv.get(0) + " 진행: " + text));
             Reply r = res.reply();
             String name = res.command() == null ? argv.get(0) : res.command();
             // 여러 줄 답은 줄마다 남긴다 (logcat 한 줄은 4KB 에서 잘린다). 답 줄(→)은 첫 줄
             String[] lines = r.text.split("\n");
-            for (int i = 1; i < lines.length; i++) Log.i(PocketopActivity.TAG, "pocketop " + name + " | " + lines[i]);
+            for (int i = 1; i < lines.length; i++) Log.i(SCREEN_TAG, "pocketop " + name + " | " + lines[i]);
             String first = (r.error ? "실패: " : "") + lines[0];
             answer.accept(first + (r.error ? " (끝 " + r.exit.code + ")" : "") + (lines.length > 1 ? " (이어지는 " + (lines.length - 1) + "줄은 'pocketop " + name + " |' 줄)" : ""));
         });

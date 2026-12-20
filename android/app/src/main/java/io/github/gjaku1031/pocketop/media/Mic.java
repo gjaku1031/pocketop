@@ -106,7 +106,7 @@ public final class Mic {
             // 연 프로그램이 바뀌었을 수 있다
             if (in.state() == MicIn.State.ON) MediaInUse.set(MediaInUse.Kind.MIC, true, user);
             else if (in.state() == MicIn.State.MUTED) MediaInUse.muted(MediaInUse.Kind.MIC, user);
-            else io.github.gjaku1031.pocketop.PocketopService.mediaOpening(app);
+            else MediaHost.opening(app);
             in.want(true);
         } else {
             h.removeCallbacks(off);

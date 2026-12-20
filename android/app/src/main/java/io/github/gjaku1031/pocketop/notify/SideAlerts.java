@@ -19,6 +19,19 @@ public final class SideAlerts {
     /** 보일 줄의 수 (예전 Pocketop 의 AgentBoard.MAX_ROWS) */
     public static final int MAX = 8;
 
+    /** 프로세스에 하나인 목록 ({@link #get}) */
+    private static SideAlerts instance;
+
+    /**
+     * 오른쪽 칸의 알림 목록 (#195). 처음 부를 때 만든다. 아무 스레드에서.
+     *
+     * @return 프로세스에 하나인 목록
+     */
+    public static synchronized SideAlerts get() {
+        if (instance == null) instance = new SideAlerts();
+        return instance;
+    }
+
     /**
      * 알림 하나. 글은 이미 다듬은 것이다 (제어 문자를 지우고 길이를 자름).
      *

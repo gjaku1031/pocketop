@@ -2,7 +2,6 @@ package io.github.gjaku1031.pocketop.screen.settings;
 
 import android.content.Context;
 
-import io.github.gjaku1031.pocketop.PocketopApp;
 import io.github.gjaku1031.pocketop.R;
 import io.github.gjaku1031.pocketop.backup.BackupRunner;
 import io.github.gjaku1031.pocketop.guest.GuestInstall;
@@ -58,7 +57,7 @@ public final class UbuntuInfo {
     public SettingsUbuntu.Ubuntu read() {
         GuestState g = GuestState.read();
         GuestInstall gi = GuestInstall.get(app);
-        BackupRunner backups = ((PocketopApp) app).backups();
+        BackupRunner backups = io.github.gjaku1031.pocketop.backup.AndroidBackupPort.runner(app);
         String doing = gi.running() ? gi.job().title() + " · " + gi.progress() : backups.now();
         GuestWork.Failure f = GuestWork.PROCESS.failed();
         String failed = f == null ? null : f.title() + ": " + f.why();

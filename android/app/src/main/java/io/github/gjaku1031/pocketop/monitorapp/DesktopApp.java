@@ -1,7 +1,6 @@
 package io.github.gjaku1031.pocketop.monitorapp;
 
 import io.github.gjaku1031.pocketop.input.KeyRoute;
-import io.github.gjaku1031.pocketop.PocketopActivity;
 
 /**
  * 데스크탑 모니터 앱의 adapter ({@link MonitorApps}): 키를 컴포지터로 보내고, 데스크탑을 떠나거나 내릴 때 게스트에 눌린 키를 뗀다.
@@ -61,7 +60,7 @@ public final class DesktopApp implements MonitorApps.Adapter {
             if (first) {
                 // 뗌을 받지 못한 키를 다시 눌렀다: 게스트에서 먼저 뗀다 (눌린 채면 컴포지터가 이 누름을 버린다).
                 // 어느 키인지는 적지 않는다 (친 글자). 이 줄이 보이면 뗌이 앱에 오지 않는 길이 아직 있다
-                android.util.Log.w(PocketopActivity.TAG, "데스크탑: 뗌을 받지 못한 키를 다시 눌러 게스트에서 먼저 뗌");
+                android.util.Log.w("Pocketop", "데스크탑: 뗌을 받지 못한 키를 다시 눌러 게스트에서 먼저 뗌");
                 keysDown.remove(sc);
                 compositor.key(sc, false);
             } else {

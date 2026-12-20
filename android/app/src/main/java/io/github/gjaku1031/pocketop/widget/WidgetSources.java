@@ -5,7 +5,6 @@ import android.os.Handler;
 import android.os.Looper;
 
 import io.github.gjaku1031.pocketop.monitorapp.MonitorApp;
-import io.github.gjaku1031.pocketop.PocketopApp;
 import io.github.gjaku1031.pocketop.session.Session;
 import io.github.gjaku1031.pocketop.session.TimeZoneWatch;
 import io.github.gjaku1031.pocketop.notify.SideAlerts;
@@ -111,7 +110,7 @@ public final class WidgetSources {
     // ================= 알림 목록 (#195) =================
     /** 줄이 바뀌면 값을 낸다. 줄을 그리는 것은 {@code PhoneWidgets} 가 목록에서 직접 한다: 값은 바뀐 때를 알리는 것이다 */
     private Runnable openAlerts(Consumer<WidgetValue> out) {
-        SideAlerts list = ((PocketopApp) app).sideAlerts();
+        SideAlerts list = SideAlerts.get();
         Runnable draw = () -> {
             List<WidgetValue.Line> lines = new java.util.ArrayList<>();
             for (SideAlerts.Row r : list.rows()) lines.add(new WidgetValue.Line(r.alert().title(), r.alert().text(), WidgetValue.Tone.NORMAL, "", WidgetValue.Tone.MUTED));

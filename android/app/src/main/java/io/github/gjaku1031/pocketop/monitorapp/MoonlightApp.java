@@ -3,7 +3,6 @@ package io.github.gjaku1031.pocketop.monitorapp;
 import android.util.Log;
 
 import io.github.gjaku1031.pocketop.input.KeyRoute;
-import io.github.gjaku1031.pocketop.PocketopActivity;
 import io.github.gjaku1031.pocketop.moonlight.MoonlightStream;
 
 /**
@@ -40,7 +39,7 @@ public final class MoonlightApp implements MonitorApps.Adapter {
             }
             case STREAM_HANGUL:
                 stream.get().input().hangulKey();
-                Log.i(PocketopActivity.TAG, "문라이트 Ctrl+Space → PC 에 한/영 키");
+                Log.i("Pocketop", "문라이트 Ctrl+Space → PC 에 한/영 키");
                 return true;
             default:
                 return false;

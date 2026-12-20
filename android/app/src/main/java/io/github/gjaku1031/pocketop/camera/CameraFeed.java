@@ -276,7 +276,7 @@ public final class CameraFeed {
                 Log.w(TAG, "게스트 소켓의 보내기 시간 한도를 걸지 못함", e);
             }
             // 화면이 꺼져 있어도 카메라를 쓸 수 있게 포그라운드 서비스를 다시 건다 (T1, 마이크와 같은 길)
-            io.github.gjaku1031.pocketop.PocketopService.mediaOpening(app);
+            io.github.gjaku1031.pocketop.media.MediaHost.opening(app);
             Log.i(TAG, "켬: " + prog + " 가 " + w + "x" + h + " 를 엶 (" + c.key + ")");
             CameraSession s = new CameraSession(app, c.portrait, w, h, fd.getFd(), prog, this::gone);
             session = s;

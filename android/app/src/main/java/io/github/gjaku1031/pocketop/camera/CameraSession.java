@@ -163,7 +163,7 @@ final class CameraSession {
         front = cur.front();
         external = cur.external();
         // 끄기에서 켜기로 바뀌면 포그라운드 서비스를 다시 건다 (화면이 꺼져 있어도 카메라를 쓰게, CameraFeed.on 과 같은 길)
-        io.github.gjaku1031.pocketop.PocketopService.mediaOpening(app);
+        io.github.gjaku1031.pocketop.media.MediaHost.opening(app);
         MediaInUse.set(MediaInUse.Kind.CAMERA, true, prog);
         openCamera();
     }

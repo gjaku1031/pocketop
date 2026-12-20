@@ -12,7 +12,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 
 /**
- * 백업 진행 module (#480): 프로세스에 하나 ({@code PocketopApp.backups}). 한 번에 백업 하나만 돈다 —
+ * 백업 진행 module (#480): 프로세스에 하나 ({@code AndroidBackupPort.runner}). 한 번에 백업 하나만 돈다 —
  * 명령 pocketop backup export·import, 디버그 {@code gui export}·{@code gui restoretest} 가 모두 {@link #tryStart} 로 잡고
  * 손잡이({@link Run})를 닫아 푼다. 검사와 잡기는 한 동작(compareAndSet)이라 둘이 같이 불러도 하나만 잡는다.
  * 손잡이가 데스크탑 내리기 → wake lock → 기다림 → 백업 파일 일 → 풀기와 머리줄 진행 글('백업: …')·결과 알림을 한 순서로 한다.

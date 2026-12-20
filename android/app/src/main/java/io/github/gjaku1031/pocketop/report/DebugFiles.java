@@ -7,7 +7,6 @@ import static java.nio.file.attribute.PosixFilePermission.OWNER_WRITE;
 
 import android.content.Context;
 
-import io.github.gjaku1031.pocketop.PocketopActivity;
 import io.github.gjaku1031.pocketop.text.NotShown;
 
 import java.io.File;
@@ -28,6 +27,8 @@ import java.util.Set;
  * 정해 둔 로그만 옮긴다. 키·설정·백업·우분투 파일은 옮기지 않는다. 개발자 옵션을 끄면 지운다.
  */
 public final class DebugFiles {
+    private static final String TAG = "Pocketop";   // 폰 화면(PocketopActivity)과 같은 태그
+
     /** {files 아래의 폴더, 이름의 끝}. tools/dev/adb-env.sh 의 도구들이 읽는 것과 같다 */
     private static final String[][] LOGS = {{"gui", ".log"}, {"", "guest-install.log"}, {"moonlight", "frames.csv"}, {"moonlight/log", ".log"}, {"moonlight/log/bad", ".csv"}};
 
@@ -46,7 +47,7 @@ public final class DebugFiles {
             clear(to);
             return "복사함 " + copy(c.getFilesDir(), to) + "개";
         } catch (IOException e) {
-            android.util.Log.w(PocketopActivity.TAG, "로그를 복사하지 못함", e);
+            android.util.Log.w(TAG, "로그를 복사하지 못함", e);
             clear(c);
             return "실패: 복사하지 못함 (까닭은 로그에)";
         }
@@ -87,7 +88,7 @@ public final class DebugFiles {
         try {
             if (d != null) clear(d);
         } catch (IOException e) {
-            android.util.Log.w(PocketopActivity.TAG, "복사해 둔 로그를 지우지 못함", e);
+            android.util.Log.w(TAG, "복사해 둔 로그를 지우지 못함", e);
         }
     }
 

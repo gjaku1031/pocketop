@@ -18,8 +18,13 @@ import android.view.Display;
 public final class MonitorFeed {
     public static final String TAG = "PocketopMonitor";
 
-    /** Pocketop 의 것 (PocketopApp 이 만든다, 메인 스레드) */
-    public static MonitorFeed of(Context c) { return ((io.github.gjaku1031.pocketop.PocketopApp) c.getApplicationContext()).monitor(); }
+    /**
+     * 프로세스에 하나인 것. 처음 부를 때 기준 화면 일꾼과 함께 만든다 ({@link MonitorParts}). 메인 스레드에서.
+     *
+     * @param c 아무 Context
+     * @return 모니터 module
+     */
+    public static MonitorFeed of(Context c) { return MonitorParts.monitor(c); }
 
     private final DisplayManager dm;
     private final Monitor monitor;
@@ -37,7 +42,7 @@ public final class MonitorFeed {
         }, new Handler(Looper.getMainLooper()));
     }
 
-    /** 기준 화면 일꾼의 상태를 듣는다 (PocketopApp 이 둘을 만든 뒤 한 번) */
+    /** 기준 화면 일꾼의 상태를 듣는다 ({@link MonitorParts} 가 둘을 만든 뒤 한 번) */
     public void follow(MonitorPacesetter pacesetter) {
         Runnable read = () -> monitor.pacesetter(pacesetter.status(), pacesetter.sfHz());
         pacesetter.addObserver(read);

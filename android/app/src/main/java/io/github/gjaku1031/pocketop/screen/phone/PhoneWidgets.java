@@ -14,7 +14,6 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 
 import io.github.gjaku1031.pocketop.PocketopActivity;
-import io.github.gjaku1031.pocketop.PocketopApp;
 import io.github.gjaku1031.pocketop.R;
 import io.github.gjaku1031.pocketop.notify.SideAlerts;
 import io.github.gjaku1031.pocketop.session.Session;
@@ -175,7 +174,7 @@ final class PhoneWidgets {
         draw[0] = () -> {
             h.removeCallbacks(draw[0]);
             list.removeAllViews();
-            SideAlerts all = ((PocketopApp) act.getApplicationContext()).sideAlerts();
+            SideAlerts all = SideAlerts.get();
             List<SideAlerts.Row> rows = all.rows();
             long now = System.currentTimeMillis();
             if (rows.isEmpty()) {

@@ -3,23 +3,18 @@ package io.github.gjaku1031.pocketop;
 import android.app.Application;
 
 import io.github.gjaku1031.pocketop.guest.LinuxRuntime;
-import io.github.gjaku1031.pocketop.backup.AndroidBackupPort;
 import io.github.gjaku1031.pocketop.report.DebugFiles;
 import io.github.gjaku1031.pocketop.screen.phone.PhoneHeadline;
 import io.github.gjaku1031.pocketop.session.Session;
 
-/** 앱 전체에서 쓰는 Context 를 우분투 런타임과 화면 틀 글꼴에 넘긴다. 프로세스에 하나인 모니터 module·기준 화면 일꾼·도는 주사율·백업 진행 module 을 쥔다 */
-public class PocketopApp extends Application {
-    /** 모니터 module (#353). 기준 화면 일꾼과 같이 만든다: 서로를 듣는다 */
-    private io.github.gjaku1031.pocketop.pacesetter.MonitorFeed monitor;
-    /** 기준 화면을 모니터로 (#242). 처음 부를 때 만든다 (:wayland 프로세스에서는 만들지 않는다) */
-    private io.github.gjaku1031.pocketop.pacesetter.MonitorPacesetter pacesetter;
-    /** 모니터의 도는 주사율 (#408). 기준 화면 옆에 둔다: 그 상태를 듣는다. 처음 부를 때 만든다 */
-    private io.github.gjaku1031.pocketop.pacesetter.ActualRefreshFeed actualRefresh;
+/**
+ * 앱 전체에서 쓰는 Context 를 우분투 런타임과 화면 틀 글꼴에 넘긴다. 프로세스에 하나인 설정 반영 표와 즐겨찾기 실행을 쥔다.
+ * 기능이 위 층의 일(서비스 띄우기)을 부탁하는 인터페이스를 구현한다: 기능은 이 클래스를 모르고 제 패키지의 {@code Host} 만 안다 (docs/layers.md 꼴 2·3)
+ */
+public class PocketopApp extends Application implements io.github.gjaku1031.pocketop.settings.SettingEffects.Host,
+        io.github.gjaku1031.pocketop.media.MediaHost, io.github.gjaku1031.pocketop.guest.GuestInstall.Host {
     /** 설정 반영 표 (#459). 화면 없이 할 일은 여기 앱 Context 로, 화면 할 일은 PocketopActivity 가 붙인다. 처음 부를 때 만든다 */
     private io.github.gjaku1031.pocketop.settings.SettingEffects settingEffects;
-    /** 백업 진행 module (#480): 명령·디버그 백업이 모두 여기서 잡는다. 처음 부를 때 만든다 */
-    private io.github.gjaku1031.pocketop.backup.BackupRunner backups;
 
     @Override public void onCreate() {
         super.onCreate();
@@ -38,33 +33,19 @@ public class PocketopApp extends Application {
         }
     }
 
-    /** 메인 스레드에서 ({@code MonitorFeed.of}) */
-    public io.github.gjaku1031.pocketop.pacesetter.MonitorFeed monitor() {
-        monitorAndPacesetter();
-        return monitor;
-    }
+    /** 카메라·마이크가 장치를 열기 전 ({@link io.github.gjaku1031.pocketop.media.MediaHost}) */
+    @Override public void mediaOpening() { PocketopService.mediaOpening(this); }
 
-    /** 메인 스레드에서 */
-    public io.github.gjaku1031.pocketop.pacesetter.MonitorPacesetter pacesetter() {
-        monitorAndPacesetter();
-        return pacesetter;
-    }
-
-    /** 모니터 module 은 기준 화면 상태를 듣고, 기준 화면 일꾼은 모니터가 꽂혔는지를 듣는다: 둘을 한 번에 만들어 잇는다 */
-    private void monitorAndPacesetter() {
-        if (monitor != null) return;
-        monitor = new io.github.gjaku1031.pocketop.pacesetter.MonitorFeed(this);
-        pacesetter = new io.github.gjaku1031.pocketop.pacesetter.MonitorPacesetter(this, monitor);
-        monitor.follow(pacesetter);
-    }
+    /** 우분투의 긴 일을 시작할 때 ({@link io.github.gjaku1031.pocketop.guest.GuestInstall.Host}) */
+    @Override public void keepAlive() { PocketopService.keepAlive(this); }
 
     /** 메인 스레드에서 ({@code SettingEffects.of}) */
-    public io.github.gjaku1031.pocketop.settings.SettingEffects settingEffects() {
+    @Override public io.github.gjaku1031.pocketop.settings.SettingEffects settingEffects() {
         if (settingEffects == null) settingEffects = new io.github.gjaku1031.pocketop.settings.SettingEffects(new io.github.gjaku1031.pocketop.settings.SettingEffects.Apps() {
             private io.github.gjaku1031.pocketop.settings.PocketopSettings settings() { return new io.github.gjaku1031.pocketop.settings.PocketopSettings(PocketopApp.this); }
             @Override public void keepAwake() { PocketopService.start(PocketopApp.this); }
             // 기준 화면 (#242): 켜면 바로 걸고, 끄면 걸어 둔 것을 푼다
-            @Override public void pacesetter() { PocketopApp.this.pacesetter().setOn("on".equals(settings().getString(io.github.gjaku1031.pocketop.settings.PocketopSettings.PACESETTER))); }
+            @Override public void pacesetter() { io.github.gjaku1031.pocketop.pacesetter.MonitorPacesetter.of(PocketopApp.this).setOn("on".equals(settings().getString(io.github.gjaku1031.pocketop.settings.PocketopSettings.PACESETTER))); }
             // 모니터 주사율 (#270): 120 이면 연결 순간 경주의 상주를 띄우고 60 이면 내린다 (다음에 꽂을 때부터)
             @Override public void monitorHz() { io.github.gjaku1031.pocketop.connectrace.ConnectRace.of(PocketopApp.this).settingChanged(); }
             // 게스트 마이크 (#420, 사용자 12-06 '마이크 고르기'): 쓰는 중이면 바로 바꾼다
@@ -89,8 +70,8 @@ public class PocketopApp extends Application {
                 boolean use = io.github.gjaku1031.pocketop.settings.PocketopSettings.wirelessUse(PocketopApp.this);
                 io.github.gjaku1031.pocketop.pacesetter.WirelessDebugging.Failure why = io.github.gjaku1031.pocketop.pacesetter.WirelessDebugging.set(PocketopApp.this, use);
                 android.util.Log.i("Pocketop", "무선 디버깅 스위치 → " + (use ? "켬" : "끔") + (why == null ? "" : " (폰의 스위치는 바꾸지 못함: " + why + ")"));
-                if (use && why != null) PocketopApp.this.pacesetter().remindWireless();
-                PocketopApp.this.pacesetter().useChanged();
+                if (use && why != null) io.github.gjaku1031.pocketop.pacesetter.MonitorPacesetter.of(PocketopApp.this).remindWireless();
+                io.github.gjaku1031.pocketop.pacesetter.MonitorPacesetter.of(PocketopApp.this).useChanged();
                 io.github.gjaku1031.pocketop.connectrace.ConnectRace.of(PocketopApp.this).useChanged();
                 io.github.gjaku1031.pocketop.shellinput.ShellInput.of(PocketopApp.this).useChanged();
                 io.github.gjaku1031.pocketop.pacesetter.PhoneShell.useChanged();
@@ -100,12 +81,6 @@ public class PocketopApp extends Application {
             }
         });
         return settingEffects;
-    }
-
-    /** 아무 스레드에서 */
-    public synchronized io.github.gjaku1031.pocketop.backup.BackupRunner backups() {
-        if (backups == null) backups = new io.github.gjaku1031.pocketop.backup.BackupRunner(new AndroidBackupPort(this), io.github.gjaku1031.pocketop.guest.GuestWork.PROCESS);
-        return backups;
     }
 
     private io.github.gjaku1031.pocketop.favourite.AndroidFavouritePort favouritePort;
@@ -126,23 +101,5 @@ public class PocketopApp extends Application {
     /** 폰 머리줄의 잠깐 알림. 아무 스레드에서. 화면이 뜬 적이 없으면 보일 곳이 없다 */
     private void toast(PhoneHeadline.Toast kind, String text) {
         new android.os.Handler(android.os.Looper.getMainLooper()).post(() -> { Session s = Session.ifMade(); if (s != null) s.headline().toast(kind, text); });
-    }
-
-    private io.github.gjaku1031.pocketop.notify.SideAlerts sideAlerts;
-
-    /**
-     * 오른쪽 칸의 알림 목록 (#195). 아무 스레드에서.
-     *
-     * @return 프로세스에 하나인 목록
-     */
-    public synchronized io.github.gjaku1031.pocketop.notify.SideAlerts sideAlerts() {
-        if (sideAlerts == null) sideAlerts = new io.github.gjaku1031.pocketop.notify.SideAlerts();
-        return sideAlerts;
-    }
-
-    /** 메인 스레드에서 ({@code ActualRefreshFeed.of}) */
-    public io.github.gjaku1031.pocketop.pacesetter.ActualRefresh actualRefresh() {
-        if (actualRefresh == null) actualRefresh = new io.github.gjaku1031.pocketop.pacesetter.ActualRefreshFeed(this, pacesetter(), monitor());
-        return actualRefresh.rate();
     }
 }
