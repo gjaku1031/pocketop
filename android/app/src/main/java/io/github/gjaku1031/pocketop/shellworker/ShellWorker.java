@@ -290,7 +290,12 @@ public final class ShellWorker {
             // 셸로 띄웠다: 인자가 달라 새것이 앞 판 상주를 내렸다. 앞 판 토큰은 쓸 일이 없다
             prefs.edit().remove(LEGACY_TOKEN).apply();
             for (int i = 0; i < WAIT_TRIES; i++) {
-                if (current(call(WorkerRequest.of(WorkerVerb.WHO)), apk())) { Log.i(TAG, why + ": 일꾼 상주를 띄움"); return; }
+                if (current(call(WorkerRequest.of(WorkerVerb.WHO)), apk())) {
+                    Log.i(TAG, why + ": 일꾼 상주를 띄움");
+                    // 셸로 띄운 직후 한 번: 설정이 켜져 있으면 조금 뒤 무선 디버깅을 끌지 본다 (door-narrow 3)
+                    io.github.gjaku1031.pocketop.pacesetter.WirelessAutoOff.of(app).launched();
+                    return;
+                }
                 try { Thread.sleep(WAIT_MS); } catch (InterruptedException e) { Thread.currentThread().interrupt(); return; }
             }
             Log.w(TAG, why + ": 일꾼 상주를 띄웠으나 문이 답하지 않음 (logcat " + TAG + ")");

@@ -1227,6 +1227,10 @@
     <string name="settings_ubuntu_later">When quitting</string>
 
     <!-- 키보드 배열 (input/KeyboardLayout, #30) -->
+    <string name="setting_wireless_auto_off">Turn off wireless debugging after starting shell helpers</string>
+    <string name="settings_wireless_auto_off_sub">Only when USB debugging is on. If a shell helper stops after it’s turned off, Pocketop turns wireless debugging back on and won’t turn it off again</string>
+    <string name="wireless_auto_off_done">Turned off wireless debugging · shell helpers keep running</string>
+    <string name="wireless_auto_off_back">Shell helpers stopped when wireless debugging was off · turned it back on and won’t turn it off again</string>
     <string name="setting_shell_input">Stay on the monitor when another app is open</string>
     <string name="settings_shell_input_sub">Keyboard and mouse keep working on the monitor while another app is open. Ctrl+Alt+Shift+K sends the keyboard to the phone</string>
     <string name="settings_shell_input_unable">Not available now: %1$s</string>
