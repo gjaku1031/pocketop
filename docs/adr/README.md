@@ -66,5 +66,6 @@
 | [0070](0070-command-line-and-grades.md) | MCP 대신 명령줄 `pocketop` 하나, 등급 넷, 모든 기능은 명령으로 | 채택 |
 | [0071](0071-wine-one-prefix-and-wrapper.md) | Wine 은 앱 기능: `wine` 감싸개 하나, 윈도우 폴더는 `~/.wine` 하나 | 채택 |
 | [0072](0072-screen-command-feature-and-comments.md) | 화면 → 명령 → 기능의 한 방향, 기능별 패키지, 공부하는 사람이 읽는 주석 | 채택 |
+| [0073](0073-shell-worker-resident.md) | 일꾼 상주: 꽂힌 동안의 셸 일(메모리 정리·기준 화면·폰 사용량)을 셸 uid 의 상주에게 정해 둔 일로만 | 채택 |
 
 새 ADR 은 빈 번호 가운데 가장 큰 것 다음을 쓴다. 되돌리기 어렵거나, 코드만 봐서는 까닭을 알 수 없는 결정만 적는다.

@@ -60,6 +60,7 @@ public final class PhoneLinkFeed {
         if (monitor != null) return;
         monitor = m;
         m.listen(this::look);
+        io.github.gjaku1031.pocketop.shellworker.ShellWorker.of(app).addObserver(this::look);
         look();
     }
 
@@ -69,5 +70,12 @@ public final class PhoneLinkFeed {
     /** 우분투를 갈아 끼운다 (아무 스레드): 서버도 우분투의 프로그램이라, 쥐고 있으면 다 끝나기를 기다리는 쪽({@code GuestStop})이 헛되이 기다린다 */
     public void ubuntuOff() { link.drop(); }
 
-    private void look() { link.keep(monitor != null && monitor.connected() && PocketopSettings.wirelessUse(app)); }
+    /**
+     * 모니터가 꽂힌 동안 연결을 쥘지: 30분마다 도는 메모리 정리가 알림을 다시 띄우지 않게 쥔다 (ADR-0025 결정 3). 일꾼 상주가 살아 있으면 쥐지 않는다:
+     * 꽂힌 동안의 셸 일(메모리 정리·기준 화면·사용량)은 상주가 한다 (ADR-0073). 그러면 "무선 디버깅 연결됨" 알림이 남지 않는다
+     */
+    private void look() {
+        boolean worker = io.github.gjaku1031.pocketop.shellworker.ShellWorker.of(app).alive();
+        link.keep(monitor != null && monitor.connected() && PocketopSettings.wirelessUse(app) && !worker);
+    }
 }

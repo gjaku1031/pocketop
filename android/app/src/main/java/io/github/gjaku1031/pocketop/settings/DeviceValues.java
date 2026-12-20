@@ -28,13 +28,14 @@ public final class DeviceValues {
      * <li>{@code pocketop-connect-race}: 모니터 연결 경주의 시험 값과 클립보드 토큰</li>
      * <li>{@code pocketop-capability}: 이 폰의 기기 능력 검사 결과</li>
      * <li>{@code pocketop-shell-input}: 입력 상주의 문 토큰</li>
+     * <li>{@code pocketop-shell-worker}: 일꾼 상주의 문 토큰</li>
      * <li>{@code gui-pace}: 컴포지터 박자 시험 값 (디버그)</li>
      * <li>{@code pocketop-opened}: 화면 켜 두기의 이번 부팅·설치 표시</li>
      * <li>{@code wine-finish}: 이 판의 Wine 설치 마저 하기를 몇 번 했는지</li>
      * </ul>
      */
     public static final Set<String> STORES = Set.of("pocketop-update", "pocketop-backup", "pocketop-later", "pocketop-guide",
-            "pocketop-pacesetter", "setup", "pocketop-off", "pocketop-connect-race", "pocketop-capability", "pocketop-shell-input",
+            "pocketop-pacesetter", "setup", "pocketop-off", "pocketop-connect-race", "pocketop-capability", "pocketop-shell-input", "pocketop-shell-worker",
             "gui-pace", "pocketop-opened", "wine-finish");
 
     /** 옮기는 저장소의 이 폰 열쇠: 개발자 옵션 (사람이 이 폰의 화면에서 켠다). 옛 크래시 보고의 동의는 물러난 열쇠다 ({@code PocketopSettings.RETIRED}) */

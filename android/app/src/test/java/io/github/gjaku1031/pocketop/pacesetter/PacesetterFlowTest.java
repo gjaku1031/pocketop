@@ -547,4 +547,88 @@ class PacesetterFlowTest {
         assertFalse(PacesetterFlow.canRelease(new PacesetterFlow.Conditions(true, true, false, false, true)));
         assertFalse(PacesetterFlow.canRelease(new PacesetterFlow.Conditions(false, false, false, false, true)));
     }
+
+    // ================= 일꾼 상주 (ADR-0073) =================
+    /** 가짜 일꾼 상주: 부탁을 적고 respond 가 답한다. reached 가 false 면 닿지 않는다 */
+    static final class FakeResident implements PacesetterFlow.Resident {
+        boolean alive = true, reached = true;
+        final List<String> asked = new ArrayList<>();
+        Function<io.github.gjaku1031.pocketop.shellworker.WorkerRequest, String> respond = r -> {
+            switch (r.verb()) {
+                case DISPLAYS: return DISPLAYS;
+                case SCHEDULER: return scheduler(MONITOR, MONITOR);
+                case FORCE: return OK;
+                case RESET: return "resetForcedPacesetter: Operation successful!\n";
+                default: throw new AssertionError("기준 화면은 이 일을 맡기지 않는다: " + r.verb());
+            }
+        };
+        @Override public boolean alive() { return alive; }
+        @Override public io.github.gjaku1031.pocketop.shellworker.WorkerDoor.Reply call(io.github.gjaku1031.pocketop.shellworker.WorkerRequest r) {
+            asked.add(r.line());
+            return reached ? new io.github.gjaku1031.pocketop.shellworker.WorkerDoor.Reply(true, 0, respond.apply(r), null)
+                    : new io.github.gjaku1031.pocketop.shellworker.WorkerDoor.Reply(false, 0, "", "닿지 못함");
+        }
+    }
+
+    private final FakeResident resident = new FakeResident();
+    private final PacesetterFlow withResident = new PacesetterFlow(new PhoneLink(new AdbCommands(SOCK), adb, ports, new PhoneLink.Host() {
+        @Override public void later(long ms, Runnable r) { r.run(); }
+        @Override public void log(String line) { }
+    }), resident);
+
+    @Test
+    void 상주가_살아_있으면_무선_디버깅에_붙지_않고_건다() {
+        PacesetterFlow.Outcome o = withResident.apply();
+        assertEquals(PacesetterStatus.APPLIED, o.status());
+        assertEquals(List.of("displays", "force " + MONITOR, "scheduler"), resident.asked);
+        assertEquals(List.of(), adb.calls, "adb 서버도 띄우지 않는다");
+        assertEquals(0, adb.starts);
+        assertEquals(PacesetterFlow.BY_RESIDENT, o.trace().get(0));
+        assertTrue(o.detail().contains("DELL S2725DC"), o.detail());
+    }
+
+    @Test
+    void 상주에_닿지_않으면_예전처럼_셸_길() {
+        resident.reached = false;
+        ports.last = 37123;
+        adb.respond = this::phone;
+        PacesetterFlow.Outcome o = withResident.apply();
+        assertEquals(PacesetterStatus.APPLIED, o.status());
+        assertEquals(List.of("displays"), resident.asked, "첫 부탁에서 닿지 않음을 안다");
+        assertTrue(adb.calls.contains("-s 127.0.0.1:37123 shell sfdo force-pacesetter " + MONITOR), adb.calls.toString());
+    }
+
+    @Test
+    void 상주가_없다고_보면_묻지도_않는다() {
+        resident.alive = false;
+        ports.last = 37123;
+        adb.respond = this::phone;
+        assertEquals(PacesetterStatus.APPLIED, withResident.apply().status());
+        assertEquals(List.of(), resident.asked);
+    }
+
+    @Test
+    void 뺀_뒤_남은_강제_지정은_상주가_푼다() {
+        // #383: 무선 디버깅이 꺼진 뒤에도 상주가 살아 있으면 푼다
+        PacesetterFlow.Outcome o = withResident.release();
+        assertEquals(PacesetterStatus.OFF, o.status());
+        assertEquals(List.of("scheduler", "reset", "scheduler"), resident.asked);
+        assertEquals(List.of(), adb.calls);
+        assertTrue(PacesetterFlow.canRelease(new PacesetterFlow.Conditions(false, false, false, false, false, true)));
+    }
+
+    @Test
+    void 상주가_sfdo_가_없다고_하면_지원_안_됨() {
+        resident.respond = r -> r.verb() == io.github.gjaku1031.pocketop.shellworker.WorkerVerb.DISPLAYS ? DISPLAYS : "sfdo: inaccessible or not found\n";
+        assertEquals(PacesetterStatus.UNSUPPORTED, withResident.apply().status());
+    }
+
+    @Test
+    void 상주가_살아_있으면_셸_길의_조건을_보지_않는다() {
+        PacesetterFlow.Conditions noShell = new PacesetterFlow.Conditions(false, false, false, true, false, true);
+        assertNull(PacesetterFlow.applyBlocker(null, noShell));
+        assertEquals(PacesetterStatus.NO_MONITOR, PacesetterFlow.applyBlocker(null, new PacesetterFlow.Conditions(false, false, false, false, false, true)));
+        assertEquals(PacesetterStatus.OFF, PacesetterFlow.applyBlocker(PacesetterStatus.OFF, noShell), "사람이 끈 것이 먼저");
+        assertTrue(PacesetterFlow.canReset(noShell));
+    }
 }

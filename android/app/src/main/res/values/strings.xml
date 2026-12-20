@@ -1095,6 +1095,8 @@
     <string name="pacer_no_sfdo">This phone has no sfdo</string>
     <string name="pacer_applied_line">%1$s · %2$s · port %3$s</string>
     <string name="pacer_ignored_line">Set to %1$s, but %2$s</string>
+    <string name="pacer_applied_worker">%1$s · %2$s · shell helper</string>
+    <string name="pacer_why_worker">Shell helper ready</string>
     <string name="pacer_released">Released · %1$s</string>
     <string name="pacer_key_unknown">Wireless debugging doesn’t know Pocketop’s key (not paired)</string>
     <string name="pacer_port_refused">Found port %1$s but couldn’t connect</string>

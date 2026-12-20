@@ -212,13 +212,14 @@ public final class DoorAuth {
         return s.toString();
     }
 
-    static void writeLine(OutputStream out, String line) throws IOException {
+    /** 줄 하나를 쓰고 내보낸다 (문의 말은 모두 \n 으로 끝나는 UTF-8 줄) */
+    public static void writeLine(OutputStream out, String line) throws IOException {
         out.write((line + "\n").getBytes(StandardCharsets.UTF_8));
         out.flush();
     }
 
     /** 줄 하나 (\n 앞까지). 상한을 넘거나 끝나면 IOException */
-    static String readLine(InputStream in) throws IOException {
+    public static String readLine(InputStream in) throws IOException {
         ByteArrayOutputStream b = new ByteArrayOutputStream();
         while (true) {
             int c = in.read();

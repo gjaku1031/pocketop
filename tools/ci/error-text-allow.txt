@@ -32,3 +32,7 @@ android/app/src/main/java/io/github/gjaku1031/pocketop/report/CrashText.java: sb
 android/app/src/main/java/io/github/gjaku1031/pocketop/guest/GuestNameProtocol.java: String m = cause.getMessage();
 # 위와 같다
 android/app/src/main/java/io/github/gjaku1031/pocketop/guest/GuestNameProtocol.java: String m = error.getMessage();
+# 일꾼 상주의 답의 까닭: 로그로만 간다 (사용량 패널은 이 글 대신 shell_ended 를 보인다, ADR-0073)
+android/app/src/main/java/io/github/gjaku1031/pocketop/shellworker/WorkerDoor.java: return new Reply(true, 0, "", "답이 끊김 (" + e.getClass().getSimpleName() + ")");
+# 같은 까닭: 닿지 못한 까닭은 셸 길로 갈 때 로그로만
+android/app/src/main/java/io/github/gjaku1031/pocketop/shellworker/WorkerDoor.java: return Reply.unreached("닿지 못함 (" + e.getClass().getSimpleName() + ")");

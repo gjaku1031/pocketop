@@ -1095,6 +1095,8 @@
     <string name="pacer_no_sfdo">이 폰에 sfdo 없음</string>
     <string name="pacer_applied_line">%1$s · %2$s · 포트 %3$s</string>
     <string name="pacer_ignored_line">%1$s(으)로 걸었지만 %2$s</string>
+    <string name="pacer_applied_worker">%1$s · %2$s · 셸 상주</string>
+    <string name="pacer_why_worker">셸 상주 준비됨</string>
     <string name="pacer_released">강제 해제됨 · %1$s</string>
     <string name="pacer_key_unknown">무선 디버깅이 Pocketop의 키를 모름 (페어링 안 됨 또는 해제됨)</string>
     <string name="pacer_port_refused">포트 %1$s을(를) 찾았지만 연결할 수 없음</string>

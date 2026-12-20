@@ -80,6 +80,8 @@ public final class MonitorPacesetter {
     private final GuestAdb adb;
     private final AdbPorts ports;
     private final PacesetterFlow flow;
+    /** 일꾼 상주 (ADR-0073): 살아 있으면 걸기·풀기를 맡긴다 */
+    private final io.github.gjaku1031.pocketop.shellworker.ShellWorker shellWorker;
     /** '페어링함'·페어링된 적·'풀렸어요' 알림을 띄울지 (#481). 페어링하는 중인지도 여기 */
     private final PairingRecord record;
     private final List<Runnable> observers = new ArrayList<>(), onPaired = new ArrayList<>();
@@ -118,7 +120,11 @@ public final class MonitorPacesetter {
         PhoneLinkFeed phone = PhoneLinkFeed.of(app);
         adb = phone.adb;
         ports = phone.ports;
-        flow = new PacesetterFlow(phone.link);
+        shellWorker = io.github.gjaku1031.pocketop.shellworker.ShellWorker.of(app);
+        flow = new PacesetterFlow(phone.link, new PacesetterFlow.Resident() {
+            @Override public boolean alive() { return shellWorker.alive(); }
+            @Override public io.github.gjaku1031.pocketop.shellworker.WorkerDoor.Reply call(io.github.gjaku1031.pocketop.shellworker.WorkerRequest r) { return shellWorker.call(r); }
+        });
         record = new PairingRecord(new PairingPrefs(prefs));
         status = off() == null ? PacesetterStatus.NO_MONITOR : off();
     }
@@ -187,7 +193,7 @@ public final class MonitorPacesetter {
 
     private PacesetterFlow.Conditions conditions() {
         boolean guest = GuestAdb.guest();
-        return new PacesetterFlow.Conditions(guest, guest && adb.installed(), record.paired(), monitor(), wireless());
+        return new PacesetterFlow.Conditions(guest, guest && adb.installed(), record.paired(), monitor(), wireless(), shellWorker.alive());
     }
 
     // ================= 듣기 =================
@@ -198,6 +204,10 @@ public final class MonitorPacesetter {
         plugged = monitor();
         monitor.monitor().listen(this::monitorChanged);
         WirelessDebugging.watch(app, wirelessWatch);
+        // 일꾼 상주가 막 닿았으면 셸 길이 없어 걸지 못한 것을 다시 건다 (무선 디버깅을 끈 채 꽂았는데 상주는 살아 있었다)
+        shellWorker.addObserver(() -> {
+            if (shellWorker.alive() && monitor() && status.waitsForShell()) apply(ShownText.of(R.string.pacer_why_worker));
+        });
         // 우분투가 깔리면 (#71): 듣지 않으면 모니터를 다시 꽂을 때까지 '우분투가 있어야 해요' 가 남는다
         io.github.gjaku1031.pocketop.guest.GuestInstall install = io.github.gjaku1031.pocketop.guest.GuestInstall.get(app);
         install.addListener(install.onGuestChanged(() -> main.post(() -> {
@@ -332,7 +342,7 @@ public final class MonitorPacesetter {
     private void release(@NotShown("로그") String why) {
         if (!use()) return;   // 걸어 둔 것은 쓰기를 끌 때 풀었다 (useChanged)
         if (!PacesetterFlow.canRelease(conditions())) {
-            Log.i(TAG, why + ": 남은 강제 지정을 보지 못함 (adb·페어링·무선 디버깅이 없다) — 다음에 꽂을 때 다시 건다");
+            Log.i(TAG, why + ": 남은 강제 지정을 보지 못함 (일꾼 상주도, adb·페어링·무선 디버깅도 없다) — 다음에 꽂을 때 다시 건다");
             return;
         }
         if (busy) {
@@ -415,7 +425,9 @@ public final class MonitorPacesetter {
         for (String line : o.trace()) Log.i(TAG, "  " + line);
         Log.i(TAG, why + " → " + o.status() + ": " + o.text());
         PacesetterStatus s = o.status();
-        if (s == PacesetterStatus.APPLIED || s == PacesetterStatus.IGNORED) record.keyAccepted();
+        // 상주가 건 것은 키를 본 것이 아니다 (ADR-0073)
+        if ((s == PacesetterStatus.APPLIED || s == PacesetterStatus.IGNORED) && !o.trace().isEmpty() && !o.trace().get(0).equals(PacesetterFlow.BY_RESIDENT))
+            record.keyAccepted();
         if (s == PacesetterStatus.NOT_PAIRED) lostPairing(o.text());
         if (s == PacesetterStatus.APPLIED) notices.withdraw(ASK_WIRELESS);
         // 도는 사이에 모니터를 뺐으면 기준 화면은 모니터가 아니다. 건 강제 지정은 SF 에 남는다 (#383): 뺄 때 줄 세운 풀기가 아래에서 푼다
