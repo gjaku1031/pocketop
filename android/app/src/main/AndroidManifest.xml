@@ -108,5 +108,8 @@
         <receiver android:name=".RemoteCloseReceiver" android:exported="false" />
         <!-- 우분투 GUI 앱용 Wayland 컴포지터 (끝낼 때 프로세스째 내린다) -->
         <service android:name=".gui.GuiService" android:process=":wayland" android:exported="false" />
+        <!-- 상주 셋이 문 서명의 공개 키를 받는 곳 (ADR-0074). 공개 키 말고는 답하지 않아 부르는 쪽을 가리지 않는다 -->
+        <provider android:name=".connectrace.DoorKeyProvider" android:authorities="${applicationId}.door"
+            android:exported="true" android:grantUriPermissions="false" tools:ignore="ExportedContentProvider" />
     </application>
 </manifest>

@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.gjaku1031.pocketop.connectrace.DoorAuth;
+import io.github.gjaku1031.pocketop.connectrace.TestDoorKeys;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -27,7 +28,7 @@ import java.util.concurrent.TimeUnit;
  * 문 쪽은 상주가 쓰는 것과 같은 확인({@link InputDoor#admit})을 한다. 메인 스레드는 스레드 하나짜리 executor 다
  */
 class InputLinkTest {
-    private static final String TOKEN = "ab12cd34";
+    private static final TestDoorKeys KEYS = TestDoorKeys.make();
     private static final int WAIT_S = 5;
 
     private final ExecutorService main = Executors.newSingleThreadExecutor();
@@ -73,22 +74,22 @@ class InputLinkTest {
         return s;
     }
 
-    private InputLink link(String token) throws IOException {
+    private InputLink link(TestDoorKeys keys) throws IOException {
         door = new ServerSocket(0, 1, InetAddress.getLoopbackAddress());
         int port = door.getLocalPort();
-        return new InputLink(() -> port, token, main, events, () -> { });
+        return new InputLink(() -> port, keys.app(), main, events, () -> { });
     }
 
     /** 문 쪽: 붙은 것을 받아 확인한다. 됐으면 null */
     private DoorAuth.Refusal admit() throws IOException {
         peer = door.accept();
         peer.setSoTimeout(WAIT_S * 1000);
-        return InputDoor.admit(peer.getInputStream(), peer.getOutputStream(), TOKEN);
+        return InputDoor.admit(peer.getInputStream(), peer.getOutputStream(), KEYS.door(), door.getLocalPort());
     }
 
     @Test void 붙어_서로_확인하면_알리고_받은_것을_메인에_넘긴다() throws Exception {
         String mainThread = main.submit(() -> Thread.currentThread().getName()).get();
-        InputLink l = link(TOKEN);
+        InputLink l = link(KEYS);
         l.start();
         assertNull(admit());
         assertEquals("attached", next());
@@ -110,7 +111,7 @@ class InputLinkTest {
     }
 
     @Test void 보낸_말은_차례대로_문에_닿는다() throws Exception {
-        InputLink l = link(TOKEN);
+        InputLink l = link(KEYS);
         l.start();
         assertNull(admit());
         assertEquals("attached", next());
@@ -125,7 +126,7 @@ class InputLinkTest {
     }
 
     @Test void 상주가_끊으면_받은_것을_넘긴_뒤에_끊겼다고_한_번_알린다() throws Exception {
-        InputLink l = link(TOKEN);
+        InputLink l = link(KEYS);
         l.start();
         assertNull(admit());
         assertEquals("attached", next());
@@ -139,30 +140,30 @@ class InputLinkTest {
         assertNull(seen.poll(200, TimeUnit.MILLISECONDS), "끊김은 한 번만 알린다");
     }
 
-    @Test void 토큰이_다르면_붙지_못하고_끊겼다고_알린다() throws Exception {
-        InputLink l = link("ffff0000");
+    @Test void 앱의_키가_아니면_붙지_못하고_끊겼다고_알린다() throws Exception {
+        InputLink l = link(TestDoorKeys.make());
         l.start();
-        assertEquals(DoorAuth.Refusal.TOKEN, admit());
+        assertEquals(DoorAuth.Refusal.PROOF, admit());
         peer.close();
         assertEquals("closed", next(), "붙었다고 알리지 않는다");
         assertNull(seen.poll(200, TimeUnit.MILLISECONDS));
     }
 
     @Test void 문의_포트를_모르면_바로_끊겼다고_알린다() throws Exception {
-        InputLink l = new InputLink(() -> -1, TOKEN, main, events, () -> { });
+        InputLink l = new InputLink(() -> -1, KEYS.app(), main, events, () -> { });
         l.start();
         assertEquals("closed", next());
     }
 
     @Test void 문이_없으면_끊겼다고_알린다() throws Exception {
-        InputLink l = link(TOKEN);
+        InputLink l = link(KEYS);
         door.close();
         l.start();
         assertEquals("closed", next());
     }
 
     @Test void 주인이_닫은_뒤에는_아무것도_알리지_않는다() throws Exception {
-        InputLink l = link(TOKEN);
+        InputLink l = link(KEYS);
         l.start();
         assertNull(admit());
         assertEquals("attached", next());

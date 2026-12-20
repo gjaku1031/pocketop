@@ -60,9 +60,11 @@ import java.util.concurrent.Executors;
 public final class ShellInput {
     /** 상주의 태그와 같다: 앱 쪽과 셸 쪽의 줄을 한 번에 본다 */
     public static final String TAG = InputRelay.TAG;
-    /** 이 기기의 것: 입력 문의 토큰 */
+    /** 이 기기의 것: 상주를 띄운 적이 있는가 (내린 것을 확인하면 지운다), 앞 판의 입력 문 토큰 (앞 판 상주를 끝낼 때만, ADR-0074) */
     static final String PREFS = "pocketop-shell-input";
-    private static final String TOKEN = "token";
+    private static final String LAUNCHED = "launched", LEGACY_TOKEN = "token", DOOR_TOKEN = "doorToken";
+    /** 앱의 문 서명 키 (ADR-0074) */
+    private final io.github.gjaku1031.pocketop.connectrace.DoorAuth.Signer signer = io.github.gjaku1031.pocketop.connectrace.DoorKey.signer();
     /** Pocketop 이 뜬 뒤·무선 디버깅이 켜진 뒤(adbd 가 포트를 열기까지) 기다렸다 띄운다. 연결 순간 경주의 셸과 겹치지 않게 조금 뒤다 */
     private static final long START_MS = 5_000, WIRELESS_MS = 5_000, SHELL_MS = 20_000;
     private static final long ALIVE_MS = 1_000;
@@ -161,20 +163,37 @@ public final class ShellInput {
     /** 켜 두었나 (기본 끔) */
     public boolean on() { return PocketopSettings.shellInput(app); }
 
-    /**
-     * 입력 문의 토큰. 없으면 만든다. 상주는 시작 인자로 받는다: 토큰이 바뀌면 인자가 달라져 다음에 띄울 때 새 상주가 옛것을 갈아 치운다.
-     * 클립보드 문의 것과 따로다. 아무 스레드에서
-     */
-    private synchronized String token() {
-        String t = prefs.getString(TOKEN, null);
+    /** 입력 상주의 문 토큰 (ADR-0074): 문이 앱에게 제 증명을 하는 데만 쓴다. 없으면 만든다. 아무 스레드에서 */
+    private synchronized String doorToken() {
+        String t = prefs.getString(DOOR_TOKEN, null);
         if (t == null) {
             t = DoorAuth.newToken();
-            prefs.edit().putString(TOKEN, t).apply();
+            prefs.edit().putString(DOOR_TOKEN, t).apply();
         }
         return t;
     }
 
-    private synchronized void forgetToken() { prefs.edit().remove(TOKEN).apply(); }
+    /** 상주를 띄운 적이 있다 (앞 판은 토큰이 그 표시였다). 아무 스레드에서 */
+    private boolean launched() { return prefs.contains(LAUNCHED) || prefs.contains(LEGACY_TOKEN); }
+
+    /** 상주를 띄우려 한다: 내린 것을 확인할 때까지 남긴다 */
+    private void markLaunched() { prefs.edit().putBoolean(LAUNCHED, true).apply(); }
+
+    /** 내렸다: 다음 시작 때 또 내리지 않는다. 앞 판 토큰도 쓸 일이 없다 */
+    private void forgetLaunched() { prefs.edit().remove(LAUNCHED).remove(LEGACY_TOKEN).apply(); }
+
+    /**
+     * 앞 판(HMAC 토큰)의 입력 상주가 남았으면 옛 방식으로 끝내라고 한다 (뒷 스레드, ADR-0074 올라오는 폰). 무선 디버깅 없이도 된다.
+     * 옛 상주가 없다고 알면 옛 토큰을 지운다
+     */
+    private void retireLegacy() {
+        String old = prefs.getString(LEGACY_TOKEN, null);
+        if (old == null) return;
+        io.github.gjaku1031.pocketop.connectrace.LegacyResident.Outcome o = io.github.gjaku1031.pocketop.connectrace.LegacyResident.retire(
+                DoorAuth.readPort(InputDoor.PORT_FILE), old, InputDoor.LEGACY_HELLO, InputDoor.BIND, out -> out.write(InputWire.QUIT));
+        Log.i(TAG, "앞 판 입력 상주 끝내기 → " + o);
+        if (o.forget()) prefs.edit().remove(LEGACY_TOKEN).apply();
+    }
 
     private String apk() { return app.getApplicationInfo().sourceDir; }
 
@@ -200,9 +219,11 @@ public final class ShellInput {
         phone.addAction(Intent.ACTION_USER_PRESENT);
         app.registerReceiver(phoneScreen, phone);
         checkPhone();
+        // 앞 판의 상주가 남았으면 먼저 끝낸다 (띄우기는 START_MS 뒤라 그 앞이다): 새 앱은 옛 문과 말하지 못한다
+        worker.execute(this::retireLegacy);
         if (on()) main.postDelayed(() -> launch("Pocketop 시작", false), START_MS);
-        // 토큰은 켠 적이 있고 내린 것을 아직 확인하지 못했을 때만 있다 (stopRelay)
-        else if (prefs.contains(TOKEN) && PocketopSettings.wirelessUse(app)) main.postDelayed(() -> { if (!on()) stopRelay("꺼져 있음, 남은 상주 치우기", false); }, START_MS);
+        // 표시는 켠 적이 있고 내린 것을 아직 확인하지 못했을 때만 있다 (stopRelay)
+        else if (launched() && PocketopSettings.wirelessUse(app)) main.postDelayed(() -> { if (!on()) stopRelay("꺼져 있음, 남은 상주 치우기", false); }, START_MS);
     }
 
     private final BroadcastReceiver phoneScreen = new BroadcastReceiver() {
@@ -255,8 +276,8 @@ public final class ShellInput {
             return;
         }
         failed(null);
-        // 토큰이 없으면 띄운 적이 없거나 이미 내렸다 (stopRelay)
-        if (prefs.contains(TOKEN)) stopRelay("끔", false);
+        // 표시가 없으면 띄운 적이 없거나 이미 내렸다 (stopRelay)
+        if (launched()) stopRelay("끔", false);
     }
 
     /**
@@ -366,7 +387,10 @@ public final class ShellInput {
         int uid = android.os.Process.myUid();
         worker.execute(() -> {
             if (!on() || quitting) return;   // 줄 서 있는 사이 껐다
-            PhoneCommand.Result done = PhoneCommand.run(app, InputShell.launch(apk, token(), uid), SHELL_MS);
+            markLaunched();
+            PhoneCommand.Result done = PhoneCommand.run(app, InputShell.launch(apk, app.getPackageName(), doorToken(), uid), SHELL_MS);
+            // 셸로 띄웠다: 인자가 달라 새것이 앞 판 상주를 내렸다. 앞 판 토큰은 쓸 일이 없다
+            if (done.ran()) prefs.edit().remove(LEGACY_TOKEN).apply();
             String line = why + " → " + statusLine(done);
             String unable = !done.ran() ? done.why() : InputShell.running(done.out()) ? null : Texts.get(R.string.shell_input_not_started);
             main.post(() -> {
@@ -393,8 +417,8 @@ public final class ShellInput {
             String stop = InputShell.stop(apk);
             PhoneCommand.Result done = cleanUp ? PhoneCommand.cleanUp(app, stop, SHELL_MS) : PhoneCommand.run(app, stop, SHELL_MS);
             Log.i(TAG, why + ": 입력 상주 내리기 → " + statusLine(done));
-            // 내렸다: 토큰을 잊어 다음 시작 때 또 내리지 않는다. 못 내렸으면(무선 디버깅 꺼짐) 남겨 다음 시작 때 다시 해 본다
-            if (!on() && done.ran() && InputShell.statusLine(done.out()) != null) forgetToken();
+            // 내렸다: 표시를 잊어 다음 시작 때 또 내리지 않는다. 못 내렸으면(무선 디버깅 꺼짐) 남겨 다음 시작 때 다시 해 본다
+            if (!on() && done.ran() && InputShell.statusLine(done.out()) != null) forgetLaunched();
         });
     }
 
@@ -409,7 +433,7 @@ public final class ShellInput {
         main.removeCallbacks(retry);
         // 무선 디버깅을 쓰지 않기로 했으면 상주가 없다: 붙어 보지 않는다. 다시 쓰면 띄운 뒤 붙는다 (useChanged)
         if (!on() || quitting || link != null || !PocketopSettings.wirelessUse(app)) return;
-        link = new InputLink(() -> DoorAuth.readPort(InputDoor.PORT_FILE), token(), main::post, events, ShellInput::raiseReader);
+        link = new InputLink(() -> DoorAuth.readPort(InputDoor.PORT_FILE), new DoorAuth.App(signer, doorToken()), main::post, events, ShellInput::raiseReader);
         link.start();
     }
 

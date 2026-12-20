@@ -1,6 +1,7 @@
 package io.github.gjaku1031.pocketop.clip;
 
 import io.github.gjaku1031.pocketop.connectrace.ClipDoor;
+import io.github.gjaku1031.pocketop.connectrace.DoorAuth;
 import io.github.gjaku1031.pocketop.text.NotShown;
 
 import java.io.IOException;
@@ -10,7 +11,6 @@ import java.net.Socket;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Paths;
-import java.util.function.Supplier;
 
 /**
  * 셸 uid 의 상주(연결 순간 경주, ADR-0030)에게 글을 넘겨 폰 클립보드에 넣게 한다 (#407, {@link ClipDoor}). 그러면 출처가
@@ -21,10 +21,10 @@ import java.util.function.Supplier;
 final class ShellClip {
     private static final int CONNECT_MS = 500, READ_MS = 3_000;
 
-    private final Supplier<String> token;
+    private final java.util.function.Supplier<DoorAuth.App> side;
 
-    /** token: 상주에게 준 토큰 (ConnectRace.clipToken) */
-    ShellClip(Supplier<String> token) { this.token = token; }
+    /** @param side 앱의 문 서명 키와 경주 상주의 문 토큰 ({@code ConnectRace.clipSide}, ADR-0074) */
+    ShellClip(java.util.function.Supplier<DoorAuth.App> side) { this.side = side; }
 
     /** 넣었으면 null, 아니면 까닭 한 줄 */
     String put(String text, boolean secret) {
@@ -37,7 +37,7 @@ final class ShellClip {
         try (Socket s = new Socket()) {
             s.connect(new InetSocketAddress(InetAddress.getLoopbackAddress(), port), CONNECT_MS);
             s.setSoTimeout(READ_MS);
-            return ClipDoor.send(s.getInputStream(), s.getOutputStream(), token.get(), text, secret);
+            return ClipDoor.send(s.getInputStream(), s.getOutputStream(), side.get(), port, text, secret);
         } catch (IOException | RuntimeException e) {
             // 상주가 죽어 포트가 닫혔다(ConnectException) 등. 예외 글에는 주소만 있지만 이름만 쓴다
             return "상주에 닿지 못함 (" + e.getClass().getSimpleName() + ")";

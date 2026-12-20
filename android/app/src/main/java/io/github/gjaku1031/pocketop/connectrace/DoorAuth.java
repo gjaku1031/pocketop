@@ -30,50 +30,144 @@ import javax.crypto.spec.SecretKeySpec;
  *     문이 다시 뜨는 틈에 옛 포트를 잡고 앱과 새 문 사이에서 말을 그대로 옮겨도(중계) 새 문은 그 앱의 연결을 받지 않는다.
  *     표의 줄은 주소와 포트를 모두 견줘 고른다: 다른 앱이 127.0.0.2 같은 다른 루프백 주소에서 앱의 연결과 같은 포트 번호로 붙어도
  *     앱의 줄이 대신 잡히지 않는다.</li>
- * <li>양쪽이 비밀(앱이 만들어 시작 인자로 준 토큰)을 아는지 서로 확인한다 ({@link #serve}·{@link #join}):
- *     문 → {@code <hello> <문 nonce>} · 앱 → {@code <앱 nonce> <HMAC(토큰, bind + "c" + 문 nonce)>} ·
- *     문 → {@code <HMAC(토큰, bind + "s" + 앱 nonce)>}. 문이 죽은 뒤 그 포트를 다른 앱이 잡았으면 앱은 여기서 멈춘다.</li>
+ * <li>앱이 Android Keystore 의 서명 키(내보낼 수 없음)로 서명해 앱임을 보인다 ({@link #serve}·{@link #join}, ADR-0074):
+ *     문 → {@code <hello> <문 nonce>} · 앱 → {@code <앱 nonce> <서명(bind|c|문 nonce|앱 nonce|포트)>} ·
+ *     문 → {@code <HMAC(문 토큰, bind|s|앱 nonce|포트)>}.
+ *     문은 공개 키로 확인한다 ({@link Verifier}, 공개 키는 앱의 ContentProvider 에서 binder 로 받는다: {@code DoorKeys}).
+ *     포트는 앱이 붙은 포트이자 문이 듣는 포트다: 문이 죽은 뒤 그 포트를 잡은 것이 앱과 새 문 사이에서 말을 나르면 포트가 달라 맞지 않는다.
+ *     앱의 서명 키는 앱의 파일에도 상주의 시작 인자에도 없다.</li>
+ * <li>문은 앱이 띄울 때 준 문 토큰의 HMAC 으로 제가 그 상주임을 보인다: 상주가 죽어 빈 포트를 폰의 다른 앱이 잡으면 앱은 여기서 멈추고
+ *     부탁(클립보드 글 포함)을 보내지 않는다. 문 토큰은 앱이 문을 확인하는 데만 쓴다: 문 토큰을 아는 것으로는 문에 부탁하지 못한다.</li>
  * <li>연결마다 전체 시한이 있다 ({@link Deadline}): 느리게 한 바이트씩 보내는 쪽이 문을 붙잡지 못한다.</li>
  * </ol>
- * 앱과 uid 가 같은 게스트는 1 을 지나고 토큰 파일도 읽을 수 있다. 막지 못한다 (ADR-0025 결과, ADR-0037).
+ * 앱과 uid 가 같은 게스트는 1 을 지난다. 2 는 게스트가 keystore2 에 binder 로 직접 말하지 않는 한 지나지 못한다 (ADR-0074 의 남는 것).
+ * 앞 판의 HMAC 토큰 확인은 앞 판 상주를 끝낼 때만 쓴다 ({@link #joinLegacy}).
  * 안드로이드 클래스를 쓰지 않는다 (단위 시험이 스트림으로 돌린다).
  */
 public final class DoorAuth {
     private static final int NONCE_BYTES = 16, MAX_LINE = 256;
 
+    /** 앱 쪽: 문의 확인 글에 서명한다 (Android Keystore, 시험은 소프트웨어 키) */
+    public interface Signer {
+        /**
+         * @param message 서명할 글 (UTF-8)
+         * @return 서명 (base64, 줄바꿈 없음)
+         * @throws IOException 서명하지 못했다 (키를 쓰지 못함)
+         */
+        String sign(String message) throws IOException;
+    }
+
+    /** 문 쪽: 앱의 서명을 공개 키로 확인한다 */
+    public interface Verifier {
+        /**
+         * @param message 서명된 글
+         * @param signature 앱이 보낸 서명 (base64)
+         * @return 앱의 키로 서명했다
+         */
+        boolean verify(String message, String signature);
+    }
+
     /** 확인이 안 된 까닭 */
     public enum Refusal {
-        /** 상대가 토큰을 모른다 (문 쪽이 본 것) */
-        TOKEN,
+        /** 상대의 서명이 앱의 키로 한 것이 아니다 (문 쪽이 본 것) */
+        PROOF,
         /** 상대의 nonce 모양이 틀렸다 (문 쪽이 본 것) */
         FORMAT,
         /** 첫 줄이 이 문의 것이 아니다 (앱 쪽이 본 것) */
         NOT_DOOR,
-        /** 문이라고 답한 쪽이 토큰을 모른다: 토큰이 다르거나 다른 것이 포트를 잡았다 (앱 쪽이 본 것) */
-        IMPOSTOR
+        /** 문이라고 답한 쪽이 제 증명을 하지 못했다: 다른 것이 포트를 잡았거나, 공개 키·문 토큰이 다르다 (앱 쪽이 본 것) */
+        IMPOSTOR,
+        /** 앱이 서명하지 못했다 (Keystore 를 쓰지 못함, 앱 쪽이 본 것) */
+        NO_KEY
     }
+
+    /**
+     * 문 쪽이 쥐는 것.
+     *
+     * @param verifier 앱의 공개 키 (앱의 서명 확인)
+     * @param token    앱이 띄울 때 준 문 토큰 (제가 그 상주임을 보이는 데)
+     */
+    public record Door(Verifier verifier, String token) { }
+
+    /**
+     * 앱 쪽이 쥐는 것.
+     *
+     * @param signer 앱의 서명 키
+     * @param token  그 상주에게 준 문 토큰 (문을 확인하는 데)
+     */
+    public record App(Signer signer, String token) { }
+
+    /** 새 문 토큰 (앱이 상주마다 한 번 만들어 간직한다) */
+    public static String newToken() { return hex(random(32)); }
+
+    private static String doorProof(String token, String bind, String appNonce, int port) { return mac(token, bind + "|s|" + appNonce + "|" + port); }
 
     private DoorAuth() { }
 
-    /** 새 토큰 (앱이 한 번 만들어 간직한다) */
-    public static String newToken() { return hex(random(32)); }
+    /**
+     * 서명하는 글. bind 는 문의 이름이다: 한 문에서 엿본 서명을 다른 문에 쓰지 못한다 (클립보드 문은 빈 글).
+     *
+     * @param bind      문의 이름
+     * @param doorNonce 문이 보낸 nonce
+     * @param appNonce  앱이 만든 nonce
+     * @param port      앱이 붙은 포트 = 문이 듣는 포트
+     * @return 서명할 글
+     */
+    static String proofText(String bind, String doorNonce, String appNonce, int port) {
+        return bind + "|c|" + doorNonce + "|" + appNonce + "|" + port;
+    }
 
     /**
-     * 문 쪽: 상대가 토큰을 아는지 확인하고 나도 증명한다. 됐으면 null.
-     * bind 는 HMAC 에 섞는 문의 이름이다: 한 문에서 엿본 증명을 다른 문에 쓰지 못한다 (클립보드 문은 처음부터 빈 글이었다)
+     * 문 쪽: 붙은 쪽이 앱의 키로 서명하는지 확인한다. 됐으면 null 이고 문 토큰으로 제 증명을 보낸다.
+     *
+     * @param door     앱의 공개 키와 문 토큰
+     * @param hello    문의 첫 줄 머리
+     * @param bind     문의 이름
+     * @param port     이 문이 듣는 포트
+     * @return 거절의 까닭, 됐으면 null
      */
-    public static Refusal serve(InputStream in, OutputStream out, String token, String hello, String bind) throws IOException {
+    public static Refusal serve(InputStream in, OutputStream out, Door door, String hello, String bind, int port) throws IOException {
         String mine = hex(random(NONCE_BYTES));
         writeLine(out, hello + " " + mine);
         String[] a = readLine(in).split(" ");
-        if (a.length != 2 || !equal(a[1], mac(token, bind + "c" + mine))) return Refusal.TOKEN;
-        if (!a[0].matches("[0-9a-f]{" + NONCE_BYTES * 2 + "}")) return Refusal.FORMAT;
-        writeLine(out, mac(token, bind + "s" + a[0]));
+        if (a.length != 2 || !a[0].matches("[0-9a-f]{" + NONCE_BYTES * 2 + "}")) return Refusal.FORMAT;
+        if (!door.verifier().verify(proofText(bind, mine, a[0], port), a[1])) return Refusal.PROOF;
+        writeLine(out, doorProof(door.token(), bind, a[0], port));
         return null;
     }
 
-    /** 앱 쪽: 내가 토큰을 아는 것을 보이고 문도 아는지 확인한다. 됐으면 null. 확인 전에는 아무것도 보내지 않게 부른 쪽이 이 답을 본다 */
-    public static Refusal join(InputStream in, OutputStream out, String token, String hello, String bind) throws IOException {
+    /**
+     * 앱 쪽: 문의 nonce 에 서명해 앱임을 보인다. 됐으면 null. 확인 전에는 아무것도 보내지 않게 부른 쪽이 이 답을 본다.
+     *
+     * @param app    앱의 서명 키와 그 상주의 문 토큰
+     * @param hello  문의 첫 줄 머리
+     * @param bind   문의 이름
+     * @param port   붙은 포트
+     * @return 거절의 까닭, 됐으면 null
+     */
+    public static Refusal join(InputStream in, OutputStream out, App app, String hello, String bind, int port) throws IOException {
+        String[] h = readLine(in).split(" ");
+        if (h.length != 2 || !h[0].equals(hello) || !h[1].matches("[0-9a-f]{" + NONCE_BYTES * 2 + "}")) return Refusal.NOT_DOOR;
+        String mine = hex(random(NONCE_BYTES));
+        String sig;
+        try {
+            sig = app.signer().sign(proofText(bind, h[1], mine, port));
+        } catch (IOException e) {
+            return Refusal.NO_KEY;
+        }
+        writeLine(out, mine + " " + sig);
+        return equal(readLine(in), doorProof(app.token(), bind, mine, port)) ? null : Refusal.IMPOSTOR;
+    }
+
+    /**
+     * 앞 판(HMAC 토큰)의 문에 붙는다: 앱을 올린 뒤 무선 디버깅이 꺼져 있어 셸로 갈아 끼울 수 없을 때, 앞 판 상주에게 끝내라고만 한다.
+     *
+     * @param token 앞 판이 쓰던 토큰 (prefs 에 남은 것)
+     * @param hello 앞 판 문의 첫 줄 머리
+     * @param bind  문의 이름
+     * @return 거절의 까닭, 됐으면 null
+     */
+    public static Refusal joinLegacy(InputStream in, OutputStream out, String token, String hello, String bind) throws IOException {
         String[] h = readLine(in).split(" ");
         if (h.length != 2 || !h[0].equals(hello)) return Refusal.NOT_DOOR;
         String mine = hex(random(NONCE_BYTES));
@@ -185,6 +279,7 @@ public final class DoorAuth {
     }
 
     // ================= 바탕 =================
+    /** 앞 판의 HMAC ({@link #joinLegacy}, 시험이 앞 판 문을 흉내 낼 때도) */
     static String mac(String token, String message) {
         try {
             Mac m = Mac.getInstance("HmacSHA256");
@@ -200,7 +295,7 @@ public final class DoorAuth {
         return MessageDigest.isEqual(a.getBytes(StandardCharsets.UTF_8), b.getBytes(StandardCharsets.UTF_8));
     }
 
-    private static byte[] random(int n) {
+    static byte[] random(int n) {
         byte[] b = new byte[n];
         new SecureRandom().nextBytes(b);
         return b;

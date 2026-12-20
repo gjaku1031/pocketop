@@ -7,6 +7,7 @@ import android.system.OsConstants;
 import android.util.Log;
 
 import io.github.gjaku1031.pocketop.connectrace.DoorAuth;
+import io.github.gjaku1031.pocketop.connectrace.DoorKeys;
 import io.github.gjaku1031.pocketop.connectrace.Residents;
 import io.github.gjaku1031.pocketop.text.NotShown;
 
@@ -70,12 +71,14 @@ public final class ShellWorkerMain {
 
     // ================= run =================
     private static void run(String[] args) throws IOException {
-        if (args.length < 4 || !args[3].matches("\\d{1,9}")) {
-            Log.w(TAG, "run 은 인자 셋: <APK 경로> <토큰> <앱 uid>");
+        if (args.length < 5 || !args[4].matches("\\d{1,9}") || !DoorKeys.validPackage(args[2])) {
+            Log.w(TAG, "run 은 인자 넷: <APK 경로> <앱 패키지> <문 토큰> <앱 uid>");
             System.exit(2);
         }
-        String apk = args[1], token = args[2];
-        int appUid = Integer.parseInt(args[3]);
+        String apk = args[1];
+        // 앱의 서명은 Provider 에게서 받은 공개 키로 확인하고, 문 토큰으로 제 증명을 한다 (ADR-0074)
+        DoorAuth.Door verifier = new DoorAuth.Door(DoorKeys.forPackage(args[2]), args[3]);
+        int appUid = Integer.parseInt(args[4]);
         int me = android.os.Process.myPid();
 
         // 하나만 돈다. 내 인자는 /proc 에서 다시 읽는다: 남의 것과 같은 잣대로 견준다
@@ -108,14 +111,14 @@ public final class ShellWorkerMain {
         // 연결은 한 번에 하나씩: 일이 겹치지 않고(메모리 정리와 SF 덤프), 프로세스가 커지지 않는다
         while (!quit[0]) {
             try (Socket s = door.accept()) {
-                // 토큰보다 먼저 상대의 uid: 다른 앱은 말을 섞기 전에 끊는다
+                // 서명보다 먼저 상대의 uid: 다른 앱은 말을 섞기 전에 끊는다
                 String no = WorkerDoor.admit(DoorAuth.peerUid(s), appUid);
                 if (no != null) {
                     Log.w(TAG, "문: " + no);
                     continue;
                 }
                 DoorAuth.Deadline d = new DoorAuth.Deadline(s, DOOR_AUTH_MS);
-                Log.i(TAG, "문: " + WorkerDoor.serve(d.in(), s.getOutputStream(), token, jobs, limits, SystemClock.elapsedRealtime(),
+                Log.i(TAG, "문: " + WorkerDoor.serve(d.in(), s.getOutputStream(), verifier, door.getLocalPort(), jobs, limits, SystemClock.elapsedRealtime(),
                         () -> d.extend(DOOR_JOB_MS)));
             } catch (Throwable e) {
                 // 무엇이 나도 이 연결만 버린다: 상주가 같이 죽지 않게

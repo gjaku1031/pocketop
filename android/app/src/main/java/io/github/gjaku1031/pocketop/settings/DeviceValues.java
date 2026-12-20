@@ -25,10 +25,10 @@ public final class DeviceValues {
      * <li>{@code pocketop-pacesetter}: 무선 디버깅 페어링({@code paired}·{@code pairedOnce}), 이번 부팅에 무선 디버깅을 다시 켰는지({@code wirelessReturnBoot}), adb 포트</li>
      * <li>{@code setup}: 이 폰에서 물어본 권한</li>
      * <li>{@code pocketop-off}: 종료 타일로 꺼 두었는지</li>
-     * <li>{@code pocketop-connect-race}: 모니터 연결 경주의 시험 값과 클립보드 토큰</li>
+     * <li>{@code pocketop-connect-race}: 모니터 연결 경주의 시험 값 (앞 판의 클립보드 토큰은 ADR-0074 로 지운다)</li>
      * <li>{@code pocketop-capability}: 이 폰의 기기 능력 검사 결과</li>
-     * <li>{@code pocketop-shell-input}: 입력 상주의 문 토큰</li>
-     * <li>{@code pocketop-shell-worker}: 일꾼 상주의 문 토큰</li>
+     * <li>{@code pocketop-shell-input}: 입력 상주를 띄운 표시 (앞 판의 문 토큰은 앞 판 상주를 끝낼 때까지만)</li>
+     * <li>{@code pocketop-shell-worker}: 앞 판 일꾼 상주의 문 토큰 (앞 판 상주를 끝낼 때까지만, ADR-0074)</li>
      * <li>{@code gui-pace}: 컴포지터 박자 시험 값 (디버그)</li>
      * <li>{@code pocketop-opened}: 화면 켜 두기의 이번 부팅·설치 표시</li>
      * <li>{@code wine-finish}: 이 판의 Wine 설치 마저 하기를 몇 번 했는지</li>

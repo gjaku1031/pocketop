@@ -12,7 +12,7 @@ import java.nio.charset.StandardCharsets;
  * 삼성 SystemUI 는 출처가 셸·SystemUI 이고 {@code SUPPRESS_CLIPBOARD_OVERLAY} 가 붙은 클립에만 '복사했어요' 팝업을 띄우지 않는다
  * (폰의 SystemUI.apk 를 읽어 확인, AOSP {@code ClipboardListener.shouldSuppressOverlay} 와 같다). 앱 이름으로는 막을 길이 없다.
  * <p>
- * 문은 127.0.0.1 TCP 이고, 상대의 uid·토큰·시한으로 지킨다 ({@link DoorAuth}). 서로 확인한 뒤의 말:
+ * 문은 127.0.0.1 TCP 이고, 상대의 uid·앱의 서명·시한으로 지킨다 ({@link DoorAuth}, ADR-0074). 서로 확인한 뒤의 말:
  * <ol>
  * <li>Pocketop → {@code <바이트 수>} 줄과 UTF-8 글. 비밀로 표시된 글이면 {@code <바이트 수> secret} (#160). 이 말을 모르는 앞 판의 상주는 거절하고,
  *     Pocketop 은 앱 이름으로 넣는다</li>
@@ -28,7 +28,8 @@ import java.nio.charset.StandardCharsets;
 public final class ClipDoor {
     /** 상주가 문의 포트를 적는 파일 (셸만 쓰는 폴더, 앱이 읽을 수 있게 0644) */
     public static final String PORT_FILE = "/data/local/tmp/pocketop-clip.port";
-    static final String HELLO = "POCKETOPCLIP1";
+    /** 끝 숫자는 확인 방식이나 말의 꼴을 바꿀 때 올린다 (2: HMAC 토큰 → Keystore 서명, ADR-0074) */
+    static final String HELLO = "POCKETOPCLIP2";
     private static final String SECRET = " secret";
     /** 상주에게 시작 인자를 묻는 줄 */
     static final String WHO = "who";
@@ -44,15 +45,18 @@ public final class ClipDoor {
     private ClipDoor() { }
 
     /**
-     * 상주 쪽: 연결 하나를 끝까지. 토큰이 맞지 않거나 형식이 틀리면 글을 받지 않고 끝낸다.
+     * 상주 쪽: 연결 하나를 끝까지. 서명이 맞지 않거나 형식이 틀리면 글을 받지 않고 끝낸다.
      *
+     * @param door 앱의 공개 키와 문 토큰
+     * @param port 이 문이 듣는 포트
      * @param about  {@value #WHO} 에 답할 제 시작 인자 ({@code <목표Hz> <폴링us> <APK 경로>})
      * @param authed 서로 확인한 뒤에 부른다 (글을 받는 동안 시한을 늘린다)
      * @return 결과 한 줄 (로그용, 글 내용 없음)
      */
-    public static String serve(InputStream in, OutputStream out, String token, String about, Setter setter, Runnable authed) throws IOException {
-        DoorAuth.Refusal no = DoorAuth.serve(in, out, token, HELLO, "");
-        if (no == DoorAuth.Refusal.TOKEN) return "거절: 토큰이 맞지 않음";
+    public static String serve(InputStream in, OutputStream out, DoorAuth.Door door, int port, String about, Setter setter, Runnable authed)
+            throws IOException {
+        DoorAuth.Refusal no = DoorAuth.serve(in, out, door, HELLO, "", port);
+        if (no == DoorAuth.Refusal.PROOF) return "거절: 앱의 서명이 아님";
         if (no != null) return "거절: 형식이 틀림";
         authed.run();
         int n;
@@ -68,13 +72,20 @@ public final class ClipDoor {
         return why == null ? "넣음 " + n + "바이트" : "넣지 못함 (" + why + ")";
     }
 
-    /** Pocketop 쪽: 글 하나를 넘긴다. 상주가 넣었으면 null, 아니면 까닭 한 줄 */
-    public static String send(InputStream in, OutputStream out, String token, String text, boolean secret) throws IOException {
+    /**
+     * Pocketop 쪽: 글 하나를 넘긴다.
+     *
+     * @param app  앱의 서명 키와 문 토큰
+     * @param port 붙은 포트
+     * @return 상주가 넣었으면 null, 아니면 까닭 한 줄
+     */
+    public static String send(InputStream in, OutputStream out, DoorAuth.App app, int port, String text, boolean secret) throws IOException {
         byte[] b = text.getBytes(StandardCharsets.UTF_8);
         if (b.length > MAX_BYTES) return "글이 커서 (" + b.length + "바이트) 문을 쓰지 않음";
-        DoorAuth.Refusal no = DoorAuth.join(in, out, token, HELLO, "");
-        if (no == DoorAuth.Refusal.NOT_DOOR) return "상주가 아닌 것이 답함";
-        if (no != null) return "상주를 확인하지 못함 (토큰이 다르거나 다른 것이 포트를 잡음)";
+        DoorAuth.Refusal no = DoorAuth.join(in, out, app, HELLO, "", port);
+        if (no == DoorAuth.Refusal.NOT_DOOR) return "상주가 아닌 것이 답함 (앞 판의 상주일 수 있다)";
+        if (no == DoorAuth.Refusal.NO_KEY) return "앱의 서명 키를 쓰지 못함";
+        if (no != null) return "상주를 확인하지 못함 (다른 것이 포트를 잡았거나 공개 키·문 토큰이 다름)";
         DoorAuth.writeLine(out, b.length + (secret ? SECRET : ""));
         out.write(b);
         out.flush();
@@ -84,12 +95,14 @@ public final class ClipDoor {
     }
 
     /**
-     * Pocketop 쪽: 상주에게 시작 인자를 묻는다. 확인이 안 되거나(토큰이 다르다, 다른 것이 포트를 잡았다) 이 말을 모르는 앞 판이면 null.
+     * Pocketop 쪽: 상주에게 시작 인자를 묻는다. 확인이 안 되거나(서명을 받지 않았다, 다른 것이 포트를 잡았다) 앞 판이면 null.
      *
+     * @param app  앱의 서명 키와 문 토큰
+     * @param port 붙은 포트
      * @return {@code <목표Hz> <폴링us> <APK 경로>} 또는 null
      */
-    public static String ask(InputStream in, OutputStream out, String token) throws IOException {
-        if (DoorAuth.join(in, out, token, HELLO, "") != null) return null;
+    public static String ask(InputStream in, OutputStream out, DoorAuth.App app, int port) throws IOException {
+        if (DoorAuth.join(in, out, app, HELLO, "", port) != null) return null;
         DoorAuth.writeLine(out, WHO);
         String r = DoorAuth.readLine(in);
         return r.startsWith(ME) ? r.substring(ME.length()) : null;
@@ -102,15 +115,15 @@ public final class ClipDoor {
      * Pocketop 쪽: 127.0.0.1 의 그 포트에 붙어 {@link #ask} 한다. 막히며 돈다 (뒷 스레드에서만).
      *
      * @param port  상주가 {@link #PORT_FILE} 에 적은 포트 (못 읽었으면 -1)
-     * @param token 상주에게 준 토큰
+     * @param app  앱의 서명 키와 문 토큰
      * @return 상주의 답, 또는 null (포트를 모름, 아무도 듣지 않음, 확인 안 됨, 앞 판의 상주, 시한 넘김)
      */
-    public static String ask(int port, String token) {
+    public static String ask(int port, DoorAuth.App app) {
         if (port <= 0) return null;
         try (java.net.Socket s = new java.net.Socket()) {
             s.connect(new java.net.InetSocketAddress(java.net.InetAddress.getLoopbackAddress(), port), ASK_CONNECT_MS);
             s.setSoTimeout(ASK_READ_MS);
-            return ask(s.getInputStream(), s.getOutputStream(), token);
+            return ask(s.getInputStream(), s.getOutputStream(), app, port);
         } catch (IOException | RuntimeException e) {
             // 상주가 죽어 포트가 닫혔다(ConnectException) 등: 셸 길로 간다
             return null;
