@@ -1,4 +1,4 @@
-package io.github.gjaku1031.pocketop;
+package io.github.gjaku1031.pocketop.screen.monitor;
 
 import io.github.gjaku1031.pocketop.pacesetter.Monitor;
 
@@ -10,11 +10,11 @@ import io.github.gjaku1031.pocketop.pacesetter.Monitor;
  * 쓸 때마다 새 Runnable 이라 앞 예약(1500·500·300ms)을 지우지 못해, 띄우기가 겹쳐 돌며 Presentation 을 다시 만들었다.
  * 안드로이드 없이 돈다 (JVM 시험, 운영 {@link Timer} 는 메인 Handler). 메인 스레드 전용.
  */
-final class MonitorShow {
-    static final long PLUG_MS = 500, WAKE_MS = 300, RETRY_MS = 1_500;
+public final class MonitorShow {
+    public static final long PLUG_MS = 500, WAKE_MS = 300, RETRY_MS = 1_500;
 
     /** 미뤄 부르기 (운영: Handler.postDelayed·removeCallbacks — 같은 객체여야 지운다) */
-    interface Timer {
+    public interface Timer {
         void post(Runnable r, long ms);
         void remove(Runnable r);
     }
@@ -26,13 +26,13 @@ final class MonitorShow {
     private int seenId = -1;
     private boolean seenAwake;
 
-    MonitorShow(Timer timer, Runnable show) {
+    public MonitorShow(Timer timer, Runnable show) {
         this.timer = timer;
         this.task = show;
     }
 
     /** 지금 모니터를 본 것으로 (Activity 가 뜰 때, 바로 띄우기 전에) */
-    void seen(Monitor m) {
+    public void seen(Monitor m) {
         seenId = m.displayId();
         seenAwake = m.awake();
     }
@@ -41,7 +41,7 @@ final class MonitorShow {
      * 모니터 module 이 바뀜. 모니터가 빠지면 예약을 지운다.
      * @param shown 모니터 화면이 지금 이 모니터에 떠 있다 (띄울 일이 없다)
      */
-    void changed(Monitor m, boolean shown) {
+    public void changed(Monitor m, boolean shown) {
         boolean plugged = m.displayId() != seenId, woke = !plugged && m.awake() && !seenAwake;
         seen(m);
         if (!m.connected()) { cancel(); return; }
@@ -51,11 +51,11 @@ final class MonitorShow {
     }
 
     /** ms 뒤 띄운다. 앞 예약은 지운다 */
-    void later(long ms) {
+    public void later(long ms) {
         timer.remove(task);
         timer.post(task, ms);
     }
 
     /** 예약을 지운다 (지금 띄우는 중이거나 모니터가 빠졌다) */
-    void cancel() { timer.remove(task); }
+    public void cancel() { timer.remove(task); }
 }

@@ -1,4 +1,4 @@
-package io.github.gjaku1031.pocketop;
+package io.github.gjaku1031.pocketop.screen.monitor;
 
 import io.github.gjaku1031.pocketop.ui.CursorPicture;
 
@@ -21,7 +21,7 @@ import io.github.gjaku1031.pocketop.ui.CursorPicture;
  */
 final class CursorLayer<H> {
     /** 커서 그림을 담은 실제 레이어 하나 (화면의 Surface 하나에 딸린다). 안드로이드의 Surface 와 헷갈리지 않게 이름을 달리했다 */
-    interface Sprite {
+    public interface Sprite {
         /** Pocketop 화살표를 그 배율로 그린 레이어를 숨긴 채로 만든다. 못 만들면 false (그 뒤로는 부르지 않는다) */
         boolean create(float scale);
         /**

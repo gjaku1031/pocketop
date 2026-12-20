@@ -48,7 +48,7 @@ import io.github.gjaku1031.pocketop.ui.TileGrid;
  * ({@link HangulInput}) 조합 하나를 열어 만든다 (데스크탑과 같은 규칙). 키보드가 글자로 보내면(commitText)
  * ASCII 는 키로 바꿔 같은 길을 태우고, 한글처럼 이미 완성된 글자는 그대로 셸에 쓴다.
  */
-final class PhoneTerminal {
+public final class PhoneTerminal {
     static final String TAG = "PocketopPhoneTerm";
 
     private final PocketopActivity act;
@@ -73,7 +73,7 @@ final class PhoneTerminal {
         });
     }
 
-    boolean isOpen() { return open; }
+    public boolean isOpen() { return open; }
 
     /** 이 화면이 보이는 로컬 셸, 닫혀 있으면 null */
     private TerminalBackend shown;

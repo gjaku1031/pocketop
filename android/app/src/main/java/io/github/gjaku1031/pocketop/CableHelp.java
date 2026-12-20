@@ -1,5 +1,6 @@
 package io.github.gjaku1031.pocketop;
 
+import io.github.gjaku1031.pocketop.screen.monitor.MonitorShow;
 import io.github.gjaku1031.pocketop.text.Texts;
 
 import java.util.List;

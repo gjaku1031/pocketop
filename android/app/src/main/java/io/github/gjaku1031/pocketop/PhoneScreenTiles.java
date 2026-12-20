@@ -21,7 +21,7 @@ import java.util.List;
  * 할 일을 실제로 하는 쪽(뷰·Activity)은 {@code PhoneScreen}, 그리는 쪽은 {@link PhoneScreenPages}.
  * 안드로이드 클래스를 쓰지 않는다 (단위 시험).
  */
-final class PhoneScreenTiles {
+public final class PhoneScreenTiles {
     /** LICENSES 는 설정 안의 라이선스 목록, LICENSE 는 그 가운데 하나의 글 (#15), REPORT 는 문제 보고 (#29, #191) */
     enum Page { HOME, DESKTOP, AUDIO, MOONLIGHT, MIC, CAMERA, NOTICES, SETTINGS, LICENSES, LICENSE, REPORT }
 
@@ -31,7 +31,7 @@ final class PhoneScreenTiles {
             I_CAMERA_OFF = MediaInUse.glyph(MediaInUse.Kind.CAMERA, true),
             I_MIC = MediaInUse.glyph(MediaInUse.Kind.MIC, false),
             I_MIC_OFF = MediaInUse.glyph(MediaInUse.Kind.MIC, true);
-    static final String I_UBUNTU = "\uf31b", I_MOON = "\uf11b",
+    public static final String I_UBUNTU = "\uf31b", I_MOON = "\uf11b",
             I_HOME = "\uf015", I_MOUSE = "\uf245", I_KEYBOARD = "\uf11c";
     /** 알림 타일 (#16): nf-fa-bell */
     static final String I_BELL = "\uf0f3";

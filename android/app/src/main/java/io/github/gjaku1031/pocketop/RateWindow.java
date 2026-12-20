@@ -10,7 +10,7 @@ import java.util.List;
  */
 final class RateWindow {
     /** @param pickMissing 고른 값을 이 모니터가 알리지 않는다 */
-    record View(List<MonitorSummary.Rate> rates, boolean canPick, boolean pickMissing) { }
+    public record View(List<MonitorSummary.Rate> rates, boolean canPick, boolean pickMissing) { }
 
     /** 지금 보이는 것 (null = 닫힘) */
     private View shown;

@@ -1,4 +1,4 @@
-package io.github.gjaku1031.pocketop;
+package io.github.gjaku1031.pocketop.screen.monitor;
 
 import android.content.Context;
 import android.graphics.Canvas;
@@ -11,7 +11,7 @@ import io.github.gjaku1031.pocketop.ui.PocketopArrow;
  * 무엇을 언제 그릴지는 module 이 정한다: 이 뷰는 창의 투명 영역을 막을지({@link #cover})와 다시 그리기({@link #redraw})를 받는다.
  * 모니터 터미널·메뉴·입력 상자는 #412 ② 에서 걷어 냈다.
  */
-class OverlayView extends View implements PocketopCursor.Overlay {
+public class OverlayView extends View implements PocketopCursor.Overlay {
     private final PocketopCursor<?> cursor;
     /** 화살표 붓. 커서 레이어({@link CursorSprite})도 같은 그림을 제 붓으로 그린다 */
     private final PocketopArrow.Brush brush = new PocketopArrow.Brush();

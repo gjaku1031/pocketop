@@ -14,18 +14,16 @@
 
 | 차례 | 묶음 | 파일 | 줄 | 부르는 파일 | 짧은 이름 | 공개로 | 시험 | 이름이 적힌 곳 | 위험 |
 |---|---|---|---|---|---|---|---|---|---|
-| 7 | 화면 `screen.monitor` | 6 | 1002 | 3 | 3 | 3 | 4 | `android/app/lint-baseline.xml` | 낮음: lint 기준선 경로 |
 | 8 | 화면 `screen.settings` | 7 | 1106 | 10 | 5 | 4 | 6 | 없음 | 낮음 |
-| 9 | 화면 `screen.moonlight`·`screen.terminal` | 3 | 1448 | 3 | 8 | 2 | 2 | `android/app/lint-baseline.xml` | 낮음: lint 기준선 경로 |
+| 9 | 화면 `screen.moonlight`·`screen.terminal` | 3 | 1448 | 3 | 8 | 1 | 2 | `android/app/lint-baseline.xml` | 낮음: lint 기준선 경로 |
 | 10 | 화면 `screen.notice`·`screen.guide` | 5 | 1036 | 4 | 10 | 0 | 1 | `docs/FINDINGS.md` | 보통: package-private 멤버를 넓힐 것이 많다 |
-| 11 | 화면 `screen.phone` | 20 | 3888 | 14 | 13 | 5 | 12 | `android/app/lint-baseline.xml` | 높음: 크기, `PocketopActivity` 와 서로 package-private 를 부른다, lint 기준선 경로 |
+| 11 | 화면 `screen.phone` | 20 | 3890 | 14 | 12 | 4 | 12 | `android/app/lint-baseline.xml` | 높음: 크기, `PocketopActivity` 와 서로 package-private 를 부른다, lint 기준선 경로 |
 | 12 | 명령 `command` (다른 워커 뒤) | 4 | 1739 | 10 | 8 | 2 | 1 | `tools/ci/error-text-allow.txt` | 보통: 다른 워커의 파일과 겹친다 |
 
-옮긴 묶음: 1 기반 `log` (#PR) · 2 기능 `backup` (#PR) · 3 작은 자리 옮김 (#PR) · 4 기능 `monitorapp` (#PR) · 5 기능 `input` 으로 합치기 (#PR) · 6 기능 `session` (#PR). 그 파일은 아래 표에서 새 자리에 있다.
+옮긴 묶음: 1 기반 `log` (#276) · 2 기능 `backup` (#276) · 3 작은 자리 옮김 (#276) · 4 기능 `monitorapp` (#PR) · 5 기능 `input` 으로 합치기 (#PR) · 6 기능 `session` (#PR) · 7 화면 `screen.monitor` (#PR). 그 파일은 아래 표에서 새 자리에 있다.
 
 묶음마다 더 볼 것:
 
-- **7. 화면 `screen.monitor`**: `MonitorPresentation` 은 `PocketopActivity` 의 필드다. `OverlayView` 는 lint 기준선(`lint-baseline.xml`)에 경로가 있어 같이 고친다(안 고치면 기준선이 안 맞아 lint 가 실패한다).
 - **8. 화면 `screen.settings`**: `Legal` 은 빌드의 `legalAssets` 와 짝이지만 클래스 이름은 빌드가 모른다.
 - **9. 화면 `screen.moonlight`·`screen.terminal`**: `GhosttyView` 는 `terminal.GhosttyBackend` 가 부른다(기능 → 화면, 옮긴 뒤에도 남음).
 - **10. 화면 `screen.notice`·`screen.guide`**: 다섯 클래스는 이미 public 이지만 `notice.PhoneModal`·`MonitorModal` 은 같은 패키지의 package-private 멤버(`Notices`·`ModalRule` 등)를 많이 쓴다: 메서드를 넓힐 것이 많을 수 있다. `setup.SetupActivity` 는 매니페스트라 옮기지 않는다.
@@ -51,8 +49,6 @@
 | `AudioPage` | `screen.phone` | 11 | 소리 페이지 |  |
 | `AutoStartReceiver` |  |  | 진입점 (매니페스트) | 매니페스트 |
 | `CableHelp` | `screen.phone` | 11 | 케이블 안내 |  |
-| `CursorLayer` | `screen.monitor` | 7 | 커서 레이어 |  |
-| `CursorSprite` | `screen.monitor` | 7 | 커서 레이어의 SurfaceControl |  |
 | `DebugCommands` | `command` | 12 | adb 디버그 입구 |  |
 | `DebugWords` | `command` | 12 | 디버그 낱말 해석 |  |
 | `FavouriteDesk` | `screen.phone` | 11 | 즐겨찾기 타일 화면 |  |
@@ -60,14 +56,11 @@
 | `GuideActivity` |  |  | 진입점 (매니페스트) | 매니페스트 |
 | `Legal` | `screen.settings` | 8 | 앱에 담은 라이선스 읽기 |  |
 | `LicensePage` | `screen.settings` | 8 | 라이선스 페이지 |  |
-| `MonitorPresentation` | `screen.monitor` | 7 | 모니터 전체화면 |  |
-| `MonitorShow` | `screen.monitor` | 7 | 모니터 화면을 언제 띄울지 |  |
 | `MonitorStatusPopup` | `screen.phone` | 11 | 모니터 상태 창 |  |
 | `MonitorSummary` | `screen.phone` | 11 | 모니터 요약 |  |
 | `MoonlightPage` | `screen.moonlight` | 9 | 문라이트 페이지 |  |
 | `NoticeBoard` | `screen.phone` | 11 | 알림 타일·페이지가 보일 것 |  |
 | `NoticePage` | `screen.phone` | 11 | 지난 알림 페이지 |  |
-| `OverlayView` | `screen.monitor` | 7 | 모니터 창의 맨 위 뷰 |  |
 | `PhoneHeadline` | `screen.phone` | 11 | 머리줄 |  |
 | `PhoneScreen` | `screen.phone` | 11 | 폰 화면 세우기·누름 |  |
 | `PhoneScreenGather` | `screen.phone` | 11 | 폰 화면 상태 모으기 |  |
@@ -80,7 +73,6 @@
 | `PocketopActivity` |  |  | 진입점 (매니페스트) | 매니페스트 |
 | `PocketopApp` |  |  | 진입점 (매니페스트) | 매니페스트 |
 | `PocketopCommands` | `command` | 12 | 명령 코어를 세우고 포트를 잇는다 |  |
-| `PocketopCursor` | `screen.monitor` | 7 | 모니터 커서 |  |
 | `PocketopDebugWords` |  |  | Activity 에 붙는 디버그 낱말: Activity 를 아는 조립 |  |
 | `PocketopService` |  |  | 진입점 (매니페스트) | 매니페스트 |
 | `RateWindow` | `screen.phone` | 11 | 주사율 창 |  |
@@ -489,6 +481,17 @@
 | `Redactor` |  |  |  |  |
 | `Report` |  |  |  |  |
 | `package-info` |  |  |  |  |
+
+### `screen.monitor`
+
+| 파일 | 갈 곳 | 묶음 | 까닭 | 표시 |
+|---|---|---|---|---|
+| `CursorLayer` |  |  |  |  |
+| `CursorSprite` |  |  |  |  |
+| `MonitorPresentation` |  |  |  |  |
+| `MonitorShow` |  |  |  |  |
+| `OverlayView` |  |  |  |  |
+| `PocketopCursor` |  |  |  |  |
 
 ### `session`
 
