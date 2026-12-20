@@ -1,5 +1,9 @@
 package io.github.gjaku1031.pocketop.pacesetter;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.TreeSet;
+
 /**
  * 모니터가 실제로 도는 주사율 (F-39). 연결 순간 경주(ADR-0030)로 SurfaceFlinger 가 모니터를 120Hz 로 읽어도
  * DisplayManager 는 연결 순간의 60Hz 모드를 그대로 말한다 ({@code Display.Mode} 60, 그 모드의 alternativeRefreshRates 120·144,
@@ -61,5 +65,27 @@ public final class MonitorRate {
      */
     public static double actualHz(long beatNs, float modeHz, float[] alternativeHz, double sfHz) {
         return nominalHz(beatNs, modeHz, alternativeHz, sfHz) > 0 ? 1e9 / beatNs : Math.max(0, modeHz);
+    }
+
+    /**
+     * 걸 수 있는 주사율: 지금 해상도(curW x curH)인 모드의 주사율과 그 모드의 대체 주사율({@code Display.Mode.getAlternativeRefreshRates})을
+     * 정수 Hz 로 반올림해 겹침 없이 오름차순. w·h·hz·alt 는 같은 번호끼리 모드 하나 (alt 의 칸은 null 이어도 된다)
+     *
+     * @param curW 지금 모드의 가로 px
+     * @param curH 지금 모드의 세로 px
+     * @param w    모드마다의 가로 px
+     * @param h    모드마다의 세로 px
+     * @param hz   모드마다의 주사율 (Hz)
+     * @param alt  모드마다의 대체 주사율 (Hz, 칸이 null 이면 없음)
+     * @return 정수 Hz, 오름차순
+     */
+    public static List<Integer> rates(int curW, int curH, int[] w, int[] h, float[] hz, float[][] alt) {
+        TreeSet<Integer> out = new TreeSet<>();
+        for (int i = 0; i < hz.length; i++) {
+            if (w[i] != curW || h[i] != curH) continue;
+            if (hz[i] > 0) out.add(Math.round(hz[i]));
+            if (alt != null && i < alt.length && alt[i] != null) for (float a : alt[i]) if (a > 0) out.add(Math.round(a));
+        }
+        return new ArrayList<>(out);
     }
 }

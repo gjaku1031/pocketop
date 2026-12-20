@@ -4,6 +4,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import org.junit.jupiter.api.Test;
 
+import java.util.List;
+
 /**
  * 모니터가 실제로 도는 주사율 (#270, F-39): DisplayManager 는 연결 순간 경주로 120Hz 에 붙은 모니터를 60Hz 모드로 안다.
  * 잰 박자를 모드와, SurfaceFlinger 가 확인한 대체 주사율에 견줘 고른다.
@@ -48,5 +50,13 @@ class MonitorRateTest {
     @Test
     void 여럿과_맞으면_가까운_것() {
         assertEquals(120f, MonitorRate.nominalHz(8_330_000L, 60f, new float[]{119.5f, 120f, 120.5f}, 120));
+    }
+
+    @Test void 걸_수_있는_주사율은_지금_해상도의_모드와_대체_주사율() {
+        int[] w = {2560, 2560, 1920};
+        int[] h = {1440, 1440, 1080};
+        float[] hz = {59.951f, 100f, 144f};
+        float[][] alt = {{119.998f}, null, {72f}};
+        assertEquals(List.of(60, 100, 120), MonitorRate.rates(2560, 1440, w, h, hz, alt));
     }
 }

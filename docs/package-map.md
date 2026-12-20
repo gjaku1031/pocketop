@@ -433,6 +433,7 @@
 | `SecureSettingsGrant` |  |  |  |  |
 | `ServiceSearch` |  |  |  |  |
 | `SfDump` |  |  |  |  |
+| `SlowPlug` |  |  |  |  |
 | `WirelessAutoOff` |  |  |  |  |
 | `WirelessDebugging` |  |  |  |  |
 | `WirelessReturn` |  |  |  |  |

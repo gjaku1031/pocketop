@@ -50,12 +50,4 @@ class MonitorSummaryTest {
         assertEquals(false, rate(24, false, false).settable());
         for (int hz : new int[]{30, 50, 60, 75, 144, 240}) assertEquals(true, rate(hz, false, false).settable(), hz + "Hz");
     }
-
-    @Test void 걸_수_있는_주사율은_지금_해상도의_모드와_대체_주사율() {
-        int[] w = {2560, 2560, 1920};
-        int[] h = {1440, 1440, 1080};
-        float[] hz = {59.951f, 100f, 144f};
-        float[][] alt = {{119.998f}, null, {72f}};
-        assertEquals(List.of(60, 100, 120), MonitorSummary.rates(2560, 1440, w, h, hz, alt));
-    }
 }
