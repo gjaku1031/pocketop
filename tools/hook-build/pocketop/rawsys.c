@@ -47,11 +47,15 @@
 //   8. dlopen 뒤에 새 라이브러리를 고치기 전에 dlopen(RTLD_NOLOAD) 로 붙잡는다: 다른 스레드가 그 사이 내려도 풀린 메모리를
 //      읽지 않는다. Cortex 는 dl_iterate_phdr 로 본 것을 잡지 않고 고친다. 훑는 중 fork 한 자식은 잠금을 새로 만든다.
 //   9. 읽기 권한(PF_R)이 없는 코드 세그먼트(실행 전용)는 훑지 않는다: 읽으면 그 자리에서 죽는다.
-//  10. Widevine 모듈(libwidevinecdm.so: Chrome·Firefox 가 보호된 영상을 풀 때 dlopen 한다)은 고치지 않는다. 코드에 직접 부르는
-//      openat 이 한 자리 있어 고치면, 라이선스를 받은 뒤 세션이 끝나지 않아 보호된 영상이 00:00 에서 돈다 (0.6.0 시험판의 회귀,
-//      S24U 의 Chrome 158 과 Widevine 4.10.3112 에서 실측. 끄는 길로 견주면 고치지 않을 때만 키가 쓸 수 있게 된다).
-//      까닭은 모듈 안이라 보지 못했다 (제 코드를 검사하는 모듈이라 한 명령만 바뀌어도 멈추는 것으로 짐작한다).
-//      빼면 그 openat 은 0.5.5 때처럼 경로를 바꾸지 않고 커널에 간다 (그때의 덫은 Bun 실행 파일만 잡았다).
+//  10. 다 읽지 못한 라이브러리는 고치지 않는다: dlopen 한 라이브러리에서 번호를 못 읽은 svc 가 고칠 자리보다 많으면
+//      (직접 부르는 호출의 절반도 알아보지 못한 코드) 한 명령도 바꾸지 않는다. 그 라이브러리의 경로 호출은 0.5.5 때처럼
+//      바뀌지 않고 커널에 간다. 이름을 보지 않는 규칙이다.
+//      까닭: 제 코드를 지키는 모듈(보호된 영상을 푸는 브라우저의 모듈)은 번호를 감춰 부른다. 0.6.0 시험판에서 그런 모듈의
+//      읽을 수 있던 openat 한 자리(못 읽은 svc 는 841곳)를 고쳤더니 라이선스를 받은 뒤 세션이 끝나지 않아 영상이 00:00 에서
+//      돌았다 (폰에서 끄는 길로 견줌: 고치지 않을 때만 키가 쓸 수 있게 된다). 처음에는 그 파일 이름을 보고 뺐다.
+//      거꾸로 읽은 자리가 더 많은 라이브러리는 전처럼 고친다: Rust 로 만든 네이티브 모듈에는 statx 네 자리에 못 읽은 svc
+//      하나가 섞인 것이 있다 (하나라도 있으면 빼는 규칙이면 그 모듈의 경로가 다시 샌다).
+//      Go 라이브러리(다른 곳 11)는 Go 노트로 알아보고 제 규칙을 따른다. 주 실행 파일은 전과 같다.
 //  11. dlopen 한 Go 라이브러리(-buildmode=c-shared: Electron·Node 의 네이티브 모듈로 Go 를 넣은 것)도 고친다. Cortex 와
 //      DroidDeck 은 Go 를 건너뛰고 gosys 는 exec 하는 Go 실행 파일만 고쳐, 그런 라이브러리의 os.MkdirAll·os.CreateTemp 는
 //      게스트 경로 그대로 커널에 가 실패했다 (Go 런타임이 든 Electron 프로그램이 첫 동기화에서 멈춤).
@@ -735,15 +739,17 @@ static void rawsys_notice(const char *what, const struct stat *st, size_t nsites
 }
 
 #define RAWSYS_MAIN_BUN 1 // 주 실행 파일이 Bun 으로 만든 것: 번호가 레지스터로 오는 svc 도 고치고 알림을 남긴다
+#define RAWSYS_LIB 4      // dlopen 한 라이브러리 (Go 아님): 다 읽지 못했으면 고치지 않는다 (다른 곳 10)
 #define RAWSYS_GO_LIB 2   // dlopen 한 Go 라이브러리: Syscall6 자리도 고치고, 큰 스택으로 옮겨 가는 ddnatv_rawsys_go_slow 로 (다른 곳 11)
 
-// 올라온 것 하나(주 실행 파일이나 dlopen 한 라이브러리)의 자리를 고친다: 모두 고쳤으면 2, 없으면 1, 못 고친 것이 있으면 0
+// 올라온 것 하나(주 실행 파일이나 dlopen 한 라이브러리)의 자리를 고친다: 모두 고쳤으면 2, 없으면 1, 못 고친 것이 있으면 0,
+// 다 읽지 못한 라이브러리라 손대지 않았으면 3
 static int rawsys_patch_image(const struct rawsys_image *imp, const char *what, int flags) {
     struct rawsys_image im = *imp;
     size_t pagesz = (size_t)sysconf(_SC_PAGESIZE);
     if (pagesz < 4096 || (pagesz & (pagesz - 1))) return 0;
     uintptr_t start = (im.lo + 3) & ~(uintptr_t)3;
-    int bun = (flags & RAWSYS_MAIN_BUN) != 0, go = (flags & RAWSYS_GO_LIB) != 0;
+    int bun = (flags & RAWSYS_MAIN_BUN) != 0, go = (flags & RAWSYS_GO_LIB) != 0, lib = (flags & RAWSYS_LIB) != 0;
 
     // 파일에 적어 둔 것: 훑었을 때의 그 파일 그대로일 때만 믿는다
     struct rawsys_cache *cache = mmap(NULL, sizeof(struct rawsys_cache), PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
@@ -820,6 +826,12 @@ static int rawsys_patch_image(const struct rawsys_image *imp, const char *what, 
     if (fd >= 0) libc_syscall(SYS_close, fd);
     munmap(cache, sizeof(*cache));
 
+    if (lib && nsites > 0 && unknown > nsites) {
+        // 못 읽은 svc 가 더 많다: 이 코드를 알아보지 못한 것이니 한 명령도 바꾸지 않는다 (다른 곳 10). 적어 둔 자리로 떠도 같다
+        munmap(sites, scratch);
+        rawsys_log("leave %s sites=%zu unknown=%u", what, nsites, (unsigned)unknown);
+        return 3;
+    }
     if (nsites == 0) {
         munmap(sites, scratch);
         if (full) rawsys_log("%s: 자리가 %d 곳보다 많아 고치지 않음", what, RAWSYS_MAX_SITES);
@@ -886,7 +898,6 @@ static int rawsys_new_cb(struct dl_phdr_info *info, size_t size, void *data) {
         strncmp(base, "libpthread.so", 13) == 0 || strncmp(base, "libdl.so", 8) == 0 || strncmp(base, "libm.so", 7) == 0 ||
         strncmp(base, "librt.so", 8) == 0)
         return 0;
-    if (strncmp(base, "libwidevinecdm", 14) == 0) return 0; // 손대면 보호된 영상이 멈춘다 (Cortex 와 다른 곳 10)
     uintptr_t dyn = 0;
     for (int i = 0; i < info->dlpi_phnum; i++)
         if (info->dlpi_phdr[i].p_type == PT_DYNAMIC) dyn = info->dlpi_addr + info->dlpi_phdr[i].p_vaddr;
@@ -927,7 +938,7 @@ static void ddnatv_rawsys_after_dlopen(void) {
             if (!rawsys_seen(nw->phdr[i]) && g_rawsys_nseen < RAWSYS_MAX_SEEN) {
                 g_rawsys_seen[g_rawsys_nseen++] = nw->phdr[i];
                 const char *base = strrchr(nw->path[i], '/') + 1;
-                if (nw->im[i].found) rawsys_patch_image(&nw->im[i], base, nw->im[i].go ? RAWSYS_GO_LIB : 0);
+                if (nw->im[i].found) rawsys_patch_image(&nw->im[i], base, nw->im[i].go ? RAWSYS_GO_LIB : RAWSYS_LIB);
             }
             pthread_mutex_unlock(&g_rawsys_lock);
         }

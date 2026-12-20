@@ -23,6 +23,10 @@
 #include <time.h>
 #include <unistd.h>
 
+#define OPAQUE_STR2(x) #x
+#define OPAQUE_STR1(x) OPAQUE_STR2(x)
+#define OPAQUE_STR OPAQUE_STR1(OPAQUE)
+
 #if defined(BUN) && !defined(LIB)
 __asm__(".pushsection .note.bun,\"a\",%note\n"
         ".balign 4\n"
@@ -113,6 +117,21 @@ __asm__(".pushsection .fartext,\"ax\",%progbits\n"
         "    ret\n"
         ".size far_openat, .-far_openat\n"
         ".popsection\n");
+#endif
+
+#if defined(LIB) && defined(OPAQUE)
+// 번호를 감춘 svc 가 OPAQUE 곳 있는 라이브러리 (부르지는 않는다): 훅이 이 라이브러리를 얼마나 알아보는지를 가른다.
+// 읽을 수 있는 자리(이 파일을 LIB 로 지으면 셋)보다 많으면 훅은 이 라이브러리를 고치지 않는다
+__asm__(".text\n"
+        ".p2align 4\n"
+        ".type opaque_calls, %function\n"
+        "opaque_calls:\n"
+        ".rept " OPAQUE_STR "\n"
+        "    ldr x8, [x0]\n"
+        "    svc #0\n"
+        ".endr\n"
+        "    ret\n"
+        ".size opaque_calls, .-opaque_calls\n");
 #endif
 
 #if defined(BUN) && defined(ODD)
@@ -357,7 +376,7 @@ int main(int argc, char **argv) {
             check("스레드의 라이브러리 호출", (long)r, 8);
         }
     } else if (!strcmp(mode, "lib-untouched") && argc > 2) {
-        // 고치지 않는 라이브러리(Widevine 모듈): 직접 부른 호출은 게스트 경로 그대로 커널에 간다 (호스트에 없는 파일)
+        // 고치지 않는 라이브러리(다 읽지 못한 것, 또는 꺼 둠): 직접 부른 호출은 게스트 경로 그대로 커널에 간다 (호스트에 없는 파일)
         void *h = dlopen(argv[2], RTLD_NOW);
         long (*f)(void) = h ? (long (*)(void))dlsym(h, "rawsys_lib_paths") : NULL;
         if (!f) { printf("FAIL dlopen %s: %s\n", argv[2], dlerror()); return 1; }

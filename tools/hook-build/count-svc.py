@@ -223,6 +223,9 @@ def main():
         bad.append(f"번호를 못 읽은 svc {len(unknown)}곳({shown}): 경로 시스템 콜이면 훅이 못 받는다"
                    f"{'' if is_bun else ' (Bun 이 아니라 번호가 레지스터로 오는 것도 여기에 센다)'}. "
                    f"objdump -d --start-address=<주소-0x100> --stop-address=<주소+4> 로 x8 을 본다")
+    if sites and len(unknown) > len(sites) and not go6:
+        bad.append(f"못 읽은 svc({len(unknown)})가 고칠 자리({len(sites)})보다 많다: dlopen 으로 올리는 라이브러리면 훅은 이 파일을 "
+                   f"한 명령도 고치지 않는다 (rawsys.c 의 다른 곳 10)")
     if bad:
         for b in bad:
             print("판정: " + b)
