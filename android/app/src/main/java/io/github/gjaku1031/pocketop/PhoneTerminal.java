@@ -89,6 +89,9 @@ final class PhoneTerminal {
         show(shell);
     }
 
+    /** 명령 {@code terminal close}: 사람이 뒤로를 누른 것과 같다. 셸은 그대로 돈다 */
+    void close() { back(); }
+
     /** 사람이 닫았다. 셸은 그대로 돈다 */
     private void back() {
         TerminalBackend from = shown;

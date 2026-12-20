@@ -72,6 +72,7 @@ public final class SettingsCommands {
                     screenOnly(call, k);
                     Object before = port.stored(k);
                     Object v = parse(port, k, call.str("value"));
+                    mediaOn(call, k, v);
                     port.store(k, v);
                     port.applied(k);
                     return Reply.ok(label(k) + " (" + k + "): " + show(k, before) + " → " + show(k, v));
@@ -83,6 +84,7 @@ public final class SettingsCommands {
                 .body(call -> {
                     String k = known(call.str("key"));
                     screenOnly(call, k);
+                    mediaOn(call, k, null);
                     Object before = port.stored(k);
                     port.store(k, null);
                     port.applied(k);
@@ -129,6 +131,16 @@ public final class SettingsCommands {
         if (!locked(call, key)) return;
         NotCommands.Item i = NotCommands.forSetting(key);
         throw new Call.BadArgs(i != null ? NotCommands.why(i) : NotCommands.why(key), Exit.NOT_A_COMMAND);
+    }
+
+    /**
+     * 화면 밖에서 카메라·마이크를 켜는 쓰기는 폰 허용이 있는 {@code camera on}·{@code mic on} 으로만 받는다 (사생활, {@link MediaCommands}).
+     * 끄는 값은 그대로 받는다.
+     */
+    private static void mediaOn(Call call, String key, Object value) {
+        if (call.byHand() || !MediaCommands.turnsOn(key, value)) return;
+        boolean camera = PocketopSettings.CAMERA_FACING.equals(key);
+        throw new Call.BadArgs(Texts.get(R.string.cmd_media_use_command, key, camera ? "pocketop camera on" : "pocketop mic on"), Exit.USAGE);
     }
 
     public static List<String> keys() {

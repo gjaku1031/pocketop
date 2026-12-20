@@ -756,6 +756,46 @@ class PhoneScreen implements TileGrid.Listener {
     /** 홈에 그린 타일 */
     List<TileGrid.Tile> homeTiles() { return home.tiles; }
 
+    // ================= 명령이 부르는 길 (ADR-0070 결정 2) =================
+    /** @return 명령 {@code tile list} 가 보이는 타일: 홈과 데스크톱 페이지에 그린 것 */
+    List<TileGrid.Tile> commandTiles() {
+        List<TileGrid.Tile> out = new java.util.ArrayList<>(home.tiles);
+        out.addAll(desktop.tiles);
+        return out;
+    }
+
+    /**
+     * 명령 {@code tile press}: 폰 화면에서 그 타일을 누른 것과 같은 길 ({@link #onTile}).
+     * @param id 홈이나 데스크톱 페이지의 타일 id
+     * @return 그런 타일이 없으면 false
+     */
+    boolean pressTile(String id) {
+        for (TileGrid.Tile t : commandTiles()) {
+            if (!t.id.equals(id)) continue;
+            onTile(t);
+            return true;
+        }
+        return false;
+    }
+
+    /** @param on 오른쪽 칸을 연다/닫는다: 설정 › 모양의 스위치와 같은 길 (명령 {@code side}) */
+    void showSide(boolean on) { widgets.showSide(on); }
+
+    /**
+     * 명령 {@code favourite add}: 즐겨찾기 타일을 홈 끝에 만든다 ({@link FavouriteDesk#addFromCommand}).
+     * @param kind  종류
+     * @param name  이름 (빈 글이면 할 일에서 짓는다)
+     * @param value 할 일
+     * @return 만들 수 없는 이유. 만들었으면 null
+     */
+    String addFavourite(io.github.gjaku1031.pocketop.favourite.Favourite.Kind kind, String name, String value) { return favourites.addFromCommand(kind, name, value); }
+
+    /**
+     * @param id 즐겨찾기 타일 id
+     * @return 지운다 (명령 {@code favourite remove}). 없는 타일이면 false
+     */
+    boolean removeFavourite(String id) { return favourites.removeById(id); }
+
     // ================= 아이콘 이미지 (사용자 12-15) =================
     /** 즐겨찾기가 아닌 홈 타일을 꾹 눌러 제자리에 놓았다: 고칠 수 있는 것은 아이콘 이미지뿐이다 */
     private void tileMenu(TileGrid.Tile t) {

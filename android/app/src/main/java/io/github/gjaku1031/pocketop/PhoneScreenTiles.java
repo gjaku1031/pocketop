@@ -205,6 +205,7 @@ final class PhoneScreenTiles {
      * 새 타일이 cell 칸에 선 홈의 자리들 (저장할 것만). 오른쪽 칸을 켰을 때와 껐을 때의 자리는 따로다: 다른 쪽에도 자리를 정해 둔다.
      * 그러지 않으면 먼저 만든 타일을 지울 때 뒤의 것이 당겨진다. 껐을 때의 자리는 끈 적이 있을 때만 있다
      * @param shown 지금 그린 홈의 타일
+     * @param cell  설 칸. 0 보다 작으면 옮기지 않고 빈 자리에 (명령 {@code favourite add})
      */
     static java.util.Map<HomeSlots.Area, String> added(java.util.function.Function<HomeSlots.Area, String> saved, boolean side, List<TileGrid.Tile> shown, String id, int cell) {
         List<String> all = ids(shown);
@@ -213,7 +214,7 @@ final class PhoneScreenTiles {
         for (HomeSlots.Area a : new HomeSlots.Area[]{HomeSlots.Area.HOME, HomeSlots.Area.HOME_WIDE}) {
             if (a == HomeSlots.Area.HOME_WIDE && saved.apply(a).isEmpty()) continue;
             HomeSlots s = HomeSlots.of(a, saved.apply(a)).with(all);
-            out.put(a, (a == HomeSlots.Area.HOME.when(side) ? s.move(id, cell) : s).save());
+            out.put(a, (cell >= 0 && a == HomeSlots.Area.HOME.when(side) ? s.move(id, cell) : s).save());
         }
         return out;
     }

@@ -37,6 +37,10 @@ pocketop remote close
 | `log read`·`log export` | 폰의 기록(경로·이름·앱 출력)을 내보낸다 |
 | `stream pair`·`stream address` | 서버가 고른 주소로 폰이 밖에 붙게 된다 (문라이트 PC) |
 | `remote open` | 통로로 통로를 열거나 옮기지 못하게 |
+| `wallpaper set`·`tile icon` | 폰 우분투의 그림 파일을 읽는다 |
+| `screen shot` | 폰 화면을 찍어 폰에 파일을 만든다 |
+| `camera on`·`mic on` | 폰의 카메라·마이크를 켜는 일은 폰 앞의 사람만 |
+| `favourite add` | 명령 타일은 폰에서 셸 명령을 돌린다: 서버가 심지 못하게 |
 
 명령 선언에서 경로 인자는 `Command.path`/`optPath`, 경로 없이 파일·기록·밖의 주소를 다루는 명령은 `.phoneOnly()` 로 표시하고, 문(`command.Gate`) 한 곳에서 거절한다. 새 명령이 경로·주소를 글 인자로 받으면 시험 `PhoneOnlyTest` 가 잡는다(인자 이름·설명).
 

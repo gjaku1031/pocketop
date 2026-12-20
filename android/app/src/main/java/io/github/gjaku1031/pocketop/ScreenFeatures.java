@@ -1,0 +1,410 @@
+package io.github.gjaku1031.pocketop;
+
+import android.content.Context;
+import android.graphics.Bitmap;
+import android.media.AudioManager;
+import android.net.Uri;
+import android.os.Handler;
+import android.os.Looper;
+import android.view.PixelCopy;
+import android.view.Window;
+
+import io.github.gjaku1031.pocketop.command.CommandStatus;
+import io.github.gjaku1031.pocketop.command.HomeCommands;
+import io.github.gjaku1031.pocketop.command.Jobs;
+import io.github.gjaku1031.pocketop.command.MediaCommands;
+import io.github.gjaku1031.pocketop.command.MonitorCommands;
+import io.github.gjaku1031.pocketop.command.ScreenPorts;
+import io.github.gjaku1031.pocketop.command.WorkCommands;
+import io.github.gjaku1031.pocketop.failure.ShownFailure;
+import io.github.gjaku1031.pocketop.guest.GuestInstall;
+import io.github.gjaku1031.pocketop.guest.GuestState;
+import io.github.gjaku1031.pocketop.guest.GuestWork;
+import io.github.gjaku1031.pocketop.media.MediaInUse;
+import io.github.gjaku1031.pocketop.moonlight.MoonlightStream;
+import io.github.gjaku1031.pocketop.moonlight.StreamPc;
+import io.github.gjaku1031.pocketop.notice.AndroidNotices;
+import io.github.gjaku1031.pocketop.notice.Notices;
+import io.github.gjaku1031.pocketop.pacesetter.MonitorPacesetter;
+import io.github.gjaku1031.pocketop.pacesetter.PacesetterStatus;
+import io.github.gjaku1031.pocketop.pacesetter.PhoneCommand;
+import io.github.gjaku1031.pocketop.text.Texts;
+import io.github.gjaku1031.pocketop.ui.TileGrid;
+import io.github.gjaku1031.pocketop.web.WebUrls;
+
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.text.SimpleDateFormat;
+import java.util.ArrayList;
+import java.util.Date;
+import java.util.List;
+import java.util.Locale;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+
+/**
+ * 폰 화면의 기능에 닿는 명령들의 포트 구현 ({@link ScreenPorts}, ADR-0070 결정 2). 명령 전용의 둘째 구현을 두지 않는다:
+ * 폰 화면의 타일·페이지·설정이 부르는 그 메서드(세션의 모니터 앱, 폰 터미널, 잡기, 즐겨찾기 책상, 설정 반영 표 …)를 그대로 부른다.
+ * 화면(Activity)에 매인 것은 화면이 없으면 "폰에서 Pocketop 을 연 뒤" 라고 답한다. 메인 스레드의 것은 {@link Host#onMain} 으로 넘긴다.
+ */
+final class ScreenFeatures implements MonitorCommands.Port, MediaCommands.Port, HomeCommands.Port, WorkCommands.Port {
+    /** {@link PocketopCommands} 가 넘기는 것 */
+    interface Host {
+        /**
+         * @param c 메인 스레드에서 돌릴 일
+         * @param <T> 답의 형
+         * @return 그 일의 답 (기다린다)
+         */
+        <T> T onMain(Callable<T> c);
+        /** @return 지금 살아 있는 화면, 없으면 null. 메인 스레드에서만 부른다 */
+        PocketopActivity activity();
+        /** @return 예약한 일 */
+        Jobs jobs();
+    }
+
+    /** 셸로 찍기를 기다리는 상한 */
+    private static final long SHOT_SHELL_MS = 15_000;
+
+    private final Context app;
+    private final Host host;
+    private final Handler main = new Handler(Looper.getMainLooper());
+
+    /**
+     * @param app  앱 Context
+     * @param host 메인 스레드와 화면
+     */
+    ScreenFeatures(Context app, Host host) {
+        this.app = app;
+        this.host = host;
+    }
+
+    /** @return 명령 표에 넣을 포트 묶음 */
+    ScreenPorts ports() { return new ScreenPorts(this, this, this, this); }
+
+    /** 화면에 매인 일 하나를 메인 스레드에서: 화면이 없으면 그 이유 */
+    private interface OnScreen { String run(PocketopActivity a); }
+
+    private String withScreen(OnScreen r) {
+        return host.onMain(() -> {
+            PocketopActivity a = host.activity();
+            return a == null ? Texts.get(R.string.cmd_no_screen) : r.run(a);
+        });
+    }
+
+    private PhoneScreen phone(PocketopActivity a) { return a.pocketop; }
+
+    // ================= 모니터 =================
+    @Override public String openDesktop() {
+        if (!GuestState.read().desktopUsable()) return Texts.get(R.string.ubuntu_no_desktop);
+        return withScreen(a -> { a.openApp(MonitorApp.DESKTOP); return null; });
+    }
+
+    @Override public String closeDesktop() { return withScreen(a -> { a.quitDesktop(); return null; }); }
+
+    @Override public String openStream(String pc) {
+        return withScreen(a -> {
+            MoonlightStream s = a.session.moonlight();
+            if (s.pcs().isEmpty()) return Texts.get(R.string.moon_cmd_no_pcs);
+            if (!pc.isEmpty()) {
+                StreamPc found = null;
+                for (StreamPc p : s.pcs()) if (p.name.equalsIgnoreCase(pc) || p.uuid.equalsIgnoreCase(pc) || p.matches(pc)) found = p;
+                if (found == null) return Texts.get(R.string.cmd_no_pc, pc);
+                s.select(found);   // 게임 스트리밍 페이지에서 PC 카드를 누른 것과 같다
+            }
+            a.openApp(MonitorApp.MOONLIGHT);
+            return null;
+        });
+    }
+
+    @Override public String closeStream() {
+        return withScreen(a -> {
+            if (a.session.moonlight().state() == MoonlightStream.State.IDLE) return Texts.get(R.string.cmd_stream_not_connected);
+            a.session.moonlight().disconnect();
+            return null;
+        });
+    }
+
+    @Override public String openTerminal() {
+        return withScreen(a -> {
+            a.phoneTerminal.open();
+            return a.phoneTerminal.isOpen() ? null : Texts.get(R.string.cmd_terminal_unable);
+        });
+    }
+
+    @Override public String closeTerminal() {
+        return withScreen(a -> {
+            if (!a.phoneTerminal.isOpen()) return Texts.get(R.string.cmd_terminal_not_open);
+            a.phoneTerminal.close();
+            return null;
+        });
+    }
+
+    @Override public String capture(boolean keyboard, Boolean on) {
+        return withScreen(a -> {
+            boolean now = keyboard ? a.capture.keyboard() : a.capture.mouse();
+            if (on != null && on == now) return null;
+            if (keyboard) a.capture.toggleKeyboard(InputCapture.Cause.COMMAND);
+            else a.capture.toggleMouse(InputCapture.Cause.COMMAND);
+            return null;
+        });
+    }
+
+    @Override public String captureState() {
+        return host.onMain(() -> {
+            PocketopActivity a = host.activity();
+            if (a == null) return Texts.get(R.string.cmd_no_screen);
+            return Texts.get(R.string.cmd_capture_now, onOff(a.capture.mouse()), onOff(a.capture.keyboard()));
+        });
+    }
+
+    private static String onOff(boolean on) { return Texts.get(on ? R.string.setting_on : R.string.setting_off); }
+
+    @Override public String quit() {
+        String busy = host.jobs().running();
+        if (busy == null) busy = GuestWork.PROCESS.now();
+        if (busy != null) return Texts.get(R.string.ubuntu_work_busy, busy);
+        return withScreen(a -> {
+            // 답이 부른 쪽에 닿을 틈을 두고 종료 타일과 같은 길로 ('나중에' 로 미룬 우분투 일부터, #17)
+            main.postDelayed(() -> {
+                PocketopActivity now = host.activity();
+                if (now == null || QuitLater.of(now).run(now)) return;
+                now.quitPocketop(true);
+            }, Jobs.DELAY_MS);
+            return null;
+        });
+    }
+
+    @Override public List<String[]> tiles() {
+        return host.onMain(() -> {
+            List<String[]> out = new ArrayList<>();
+            PocketopActivity a = host.activity();
+            if (a == null || phone(a) == null) return out;
+            for (TileGrid.Tile t : phone(a).commandTiles())
+                out.add(new String[]{t.id, t.label, t.sub == null ? "" : t.sub, t.on ? "on" : "off"});
+            return out;
+        });
+    }
+
+    @Override public String press(String id) {
+        return withScreen(a -> {
+            if (phone(a) == null) return Texts.get(R.string.cmd_no_screen);
+            return phone(a).pressTile(id) ? null : Texts.get(R.string.cmd_no_tile, id);
+        });
+    }
+
+    @Override public String monitor() { return host.onMain(() -> String.join("\n", io.github.gjaku1031.pocketop.report.AndroidReport.monitor(app))); }
+
+    // ================= 카메라·마이크·소리 =================
+    @Override public List<String[]> cameras() {
+        List<String[]> out = new ArrayList<>();
+        for (io.github.gjaku1031.pocketop.camera.CameraList.Entry e : io.github.gjaku1031.pocketop.camera.CameraChoice.entries(app)) out.add(new String[]{e.key, e.label});
+        return out;
+    }
+
+    @Override public String cameraUser() {
+        MediaInUse.Snapshot s = MediaInUse.now();
+        return !s.camera ? null : s.cameraApp == null ? "" : s.cameraApp;
+    }
+
+    @Override public List<String[]> mics() {
+        List<String[]> out = new ArrayList<>();
+        for (io.github.gjaku1031.pocketop.media.MicChoice.Entry e : io.github.gjaku1031.pocketop.media.Mic.entries(app)) out.add(new String[]{e.key, e.label});
+        return out;
+    }
+
+    @Override public String micUser() {
+        MediaInUse.Snapshot s = MediaInUse.now();
+        return !s.mic ? null : s.micApp == null ? "" : s.micApp;
+    }
+
+    @Override public List<String[]> outputs() {
+        return host.onMain(() -> {
+            List<String[]> out = new ArrayList<>();
+            PocketopActivity a = host.activity();
+            if (a == null || phone(a) == null) return out;
+            for (PhoneScreenState.AudioRow r : phone(a).gather.state().audioRows()) out.add(new String[]{r.key, r.label, r.on ? "on" : "off"});
+            return out;
+        });
+    }
+
+    @Override public String useOutput(String key) { return withScreen(a -> { a.setAudioTarget(key); return null; }); }
+
+    private AudioManager audio() { return (AudioManager) app.getSystemService(Context.AUDIO_SERVICE); }
+
+    @Override public int volume() {
+        AudioManager am = audio();
+        int max = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC);
+        return max <= 0 ? 0 : Math.round(am.getStreamVolume(AudioManager.STREAM_MUSIC) * 100f / max);
+    }
+
+    @Override public void setVolume(int percent) {
+        AudioManager am = audio();
+        int max = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC);
+        am.setStreamVolume(AudioManager.STREAM_MUSIC, Math.round(percent * max / 100f), 0);   // 소리 페이지의 음량 막대와 같다
+    }
+
+    // ================= 홈·모양 =================
+    @Override public String addFavourite(String kind, String name, String value) {
+        io.github.gjaku1031.pocketop.favourite.Favourite.Kind k = io.github.gjaku1031.pocketop.favourite.Favourite.Kind.valueOf(kind.toUpperCase(Locale.ROOT));
+        return withScreen(a -> phone(a) == null ? Texts.get(R.string.cmd_no_screen) : phone(a).addFavourite(k, name, value));
+    }
+
+    @Override public String removeFavourite(String id) {
+        return withScreen(a -> phone(a) == null ? Texts.get(R.string.cmd_no_screen) : phone(a).removeFavourite(id) ? null : Texts.get(R.string.cmd_no_tile, id));
+    }
+
+    private Notices board() { return AndroidNotices.of(app).notices; }
+
+    @Override public List<String[]> notices() {
+        List<String[]> out = new ArrayList<>();
+        SimpleDateFormat f = new SimpleDateFormat("MM-dd HH:mm", Locale.ROOT);
+        for (Notices.Past p : board().past()) out.add(new String[]{f.format(new Date(p.at())), p.title(), ""});
+        return out;
+    }
+
+    @Override public int waiting() { return board().waiting().size(); }
+
+    @Override public void clearNotices() { board().clearPast(); }   // 알림 페이지의 '모두 지우기'와 같다 (바뀜으로 다시 그린다)
+
+    @Override public String side(boolean on) {
+        return withScreen(a -> {
+            if (phone(a) == null) return Texts.get(R.string.cmd_no_screen);
+            phone(a).showSide(on);
+            return null;
+        });
+    }
+
+    /** 게스트 경로의 그림 파일. 없으면 사용자에게 보일 이유로 던진다 */
+    private static Uri picture(String guestPath) throws ShownFailure {
+        File f = PocketopCommands.guestFile(guestPath);
+        if (!f.isFile()) throw new ShownFailure(Texts.get(R.string.pocketop_file_missing, guestPath));
+        return Uri.fromFile(f);
+    }
+
+    @Override public String wallpaper(String guestPath) {
+        Uri photo;
+        try { photo = guestPath == null ? null : picture(guestPath); } catch (ShownFailure e) { return e.getMessage(); }
+        return withScreen(a -> {
+            // 설정 › 모양 › 배경 사진의 고르기·없애기와 같다. 읽지 못한 그림은 폰 머리줄이 알린다
+            if (photo == null) PhoneWallpaper.clear(a);
+            else phone(a).pickedPhoto(photo);
+            return null;
+        });
+    }
+
+    @Override public String tileIcon(String tile, String guestPath) {
+        Uri photo;
+        try { photo = guestPath == null ? null : picture(guestPath); } catch (ShownFailure e) { return e.getMessage(); }
+        return withScreen(a -> {
+            PhoneScreen p = phone(a);
+            if (p == null) return Texts.get(R.string.cmd_no_screen);
+            if (p.homeTiles().stream().noneMatch(t -> t.id.equals(tile))) return Texts.get(R.string.cmd_no_tile, tile);
+            // 홈 타일을 꾹 눌러 '아이콘 이미지'·'기본 아이콘' 을 고른 것과 같다
+            if (photo == null) p.dropTileIcon(tile);
+            else p.pickedTileIcon(tile, photo);
+            return null;
+        });
+    }
+
+    @Override public String open(String url) {
+        if (!WebUrls.allowed(url)) return Texts.get(R.string.web_refused, WebUrls.forLog(url));
+        return withScreen(a -> { a.session.browser().open(url); return null; });   // 게스트의 pocketop-open 과 같은 길
+    }
+
+    // ================= 진행 중인 일 =================
+    @Override public String running() {
+        List<String> lines = new ArrayList<>();
+        String guest = GuestWork.PROCESS.now();
+        if (guest != null) lines.add(Texts.get(R.string.cmd_job_ubuntu, guest, GuestInstall.get(app).running() ? GuestInstall.get(app).progress() : ""));
+        String job = host.jobs().running();
+        if (job != null) lines.add(Texts.get(R.string.cmd_job_scheduled, job));
+        String waiting = CommandStatus.waiting();
+        if (waiting != null) lines.add(Texts.get(R.string.cmd_job_waiting, waiting));
+        host.onMain(() -> {
+            PocketopActivity a = host.activity();
+            if (a != null && a.session.moonlight().state() == MoonlightStream.State.PAIRING) lines.add(Texts.get(R.string.cmd_job_stream_pairing));
+            PacesetterStatus p = MonitorPacesetter.of(app).status();
+            if (p == PacesetterStatus.PAIRING || p == PacesetterStatus.INSTALLING || p == PacesetterStatus.WORKING) lines.add(Texts.get(R.string.cmd_job_pacesetter, p.sub()));
+            return null;
+        });
+        return String.join("\n", lines);
+    }
+
+    @Override public String stop() {
+        List<String> stopped = new ArrayList<>();
+        // 설정 › 우분투의 '중지' (명령 ubuntu replace stop 과 같은 일)
+        if (GuestInstall.get(app).cancelReplace()) stopped.add(Texts.get(R.string.ubuntu_replace_stop_title));
+        // 페어링 PIN 알림에서 '거절' 을 누른 것과 같다
+        host.onMain(() -> {
+            PocketopActivity a = host.activity();
+            if (a != null && a.session.moonlight().state() == MoonlightStream.State.PAIRING) {
+                a.session.moonlight().disconnect();
+                stopped.add(Texts.get(R.string.cmd_job_stream_pairing));
+            }
+            return null;
+        });
+        return stopped.isEmpty() ? null : String.join(", ", stopped);
+    }
+
+    @Override public String wine() {
+        GuestState g = GuestState.read();
+        String busy = GuestWork.PROCESS.now();
+        return Texts.get(g.wine ? R.string.cmd_wine_on : R.string.cmd_wine_off)
+                + (g.desktopUsable() ? "" : " · " + Texts.get(R.string.ubuntu_no_desktop))
+                + (busy == null ? "" : " · " + Texts.get(R.string.ubuntu_work_busy, busy));
+    }
+
+    // ================= 화면 찍기 =================
+    @Override public String shot(String screen, String guestPath) throws Exception {
+        boolean monitor = screen.equals("monitor");
+        String path = guestPath.isEmpty()
+                ? "/sdcard/Pictures/Pocketop/" + screen + "-" + new SimpleDateFormat("yyMMdd-HHmmss", Locale.ROOT).format(new Date()) + ".png"
+                : io.github.gjaku1031.pocketop.command.GuestPath.guest("/home/" + io.github.gjaku1031.pocketop.guest.LinuxRuntime.USER, guestPath);
+        File out = PocketopCommands.guestFile(path);
+        // 1) 셸 권한(무선 디버깅 페어링)이 있으면 그 화면 전체: 폰의 다른 앱·커서·모달이 그대로 담긴다
+        PhoneCommand.Result r = PhoneCommand.run(app, WorkCommands.shellShot(monitor, path), SHOT_SHELL_MS);
+        if (r.ran()) {
+            if (r.out().contains(WorkCommands.NO_DISPLAY)) throw new ShownFailure(Texts.get(R.string.cmd_shot_no_monitor));
+            if (!out.isFile() || out.length() == 0) throw new ShownFailure(Texts.get(R.string.cmd_shot_failed, r.out().trim()));
+            return Texts.get(R.string.cmd_shot_done_full, path);
+        }
+        // 2) 셸이 없으면 Pocketop 이 그린 창만 (폰 화면이나 모니터 화면)
+        Bitmap bmp = windowShot(monitor);
+        File dir = out.getParentFile();
+        if (dir != null && !dir.isDirectory() && !dir.mkdirs()) throw new ShownFailure(Texts.get(R.string.pocketop_folder_failed, path));
+        try (FileOutputStream o = new FileOutputStream(out)) {
+            if (!bmp.compress(Bitmap.CompressFormat.PNG, 100, o)) throw new IOException("PNG 로 쓰지 못함");
+        } finally {
+            bmp.recycle();
+        }
+        return Texts.get(R.string.cmd_shot_done_app, path, r.why());
+    }
+
+    /** Pocketop 의 창(폰 화면 또는 모니터의 Presentation)을 PixelCopy 로. 창이 없거나 찍지 못하면 ShownFailure */
+    private Bitmap windowShot(boolean monitor) throws ShownFailure, InterruptedException {
+        Window w = host.onMain(() -> {
+            PocketopActivity a = host.activity();
+            if (a == null) return null;
+            if (!monitor) return a.getWindow();
+            return a.presentation == null ? null : a.presentation.getWindow();
+        });
+        if (w == null) throw new ShownFailure(Texts.get(monitor ? R.string.cmd_shot_no_monitor : R.string.cmd_no_screen));
+        android.view.View v = host.onMain(w::getDecorView);
+        int width = v.getWidth(), height = v.getHeight();
+        if (width <= 0 || height <= 0) throw new ShownFailure(Texts.get(R.string.cmd_no_screen));
+        Bitmap bmp = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
+        CountDownLatch done = new CountDownLatch(1);
+        int[] result = {PixelCopy.ERROR_UNKNOWN};
+        host.onMain(() -> {
+            PixelCopy.request(w, bmp, code -> { result[0] = code; done.countDown(); }, main);
+            return null;
+        });
+        if (!done.await(10, TimeUnit.SECONDS) || result[0] != PixelCopy.SUCCESS) {
+            bmp.recycle();
+            throw new ShownFailure(Texts.get(R.string.cmd_shot_failed, "PixelCopy " + result[0]));
+        }
+        return bmp;
+    }
+}

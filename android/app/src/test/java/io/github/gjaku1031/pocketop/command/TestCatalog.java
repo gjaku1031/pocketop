@@ -82,7 +82,8 @@ final class TestCatalog {
                     @Override public void set(boolean on) { devSwitch.add(on ? "켬" : "끔"); }
                     @Override public boolean on() { return developer; }
                 },
-                new Notifier(notifyPhone, flood), remote);
+                new Notifier(notifyPhone, flood), remote,
+                new ScreenPorts(empty(MonitorCommands.Port.class), empty(MediaCommands.Port.class), empty(HomeCommands.Port.class), empty(WorkCommands.Port.class)));
     }
 
     /** 그 입구의 주고받기 */
