@@ -27,6 +27,8 @@ public final class CommandSocket {
     static final int MAX_TOKEN_LINE = 128;
     /** 첫 줄과 요청을 기다리는 한도. 게스트 명령은 붙자마자 보낸다 */
     private static final int REQUEST_MS = 10_000;
+    /** 거절한 뒤 남은 입력을 비우며 기다리는 한도 (ms): 상대가 요청을 다 보냈으면 바로 끝난다 */
+    private static final int DRAIN_MS = 1_000;
 
     /** 원격 통로의 첫 줄을 받는 문 ({@code remote.RemoteTunnel}) */
     public interface RemoteDoor {
@@ -85,6 +87,7 @@ public final class CommandSocket {
             Log.w(TAG, "거절: 토큰이 없거나 다름");
             send(out, Exchange.end(null, io.github.gjaku1031.pocketop.command.Reply.fail(
                     io.github.gjaku1031.pocketop.text.Texts.get(io.github.gjaku1031.pocketop.R.string.cli_bad_token), Exit.USAGE)));
+            drainAfterRefusal(s, in);
             return;
         }
         send(out, CommandToken.OK);
@@ -92,6 +95,21 @@ public final class CommandSocket {
         if (request == null) return;
         s.setSoTimeout(0);
         ex.handle(request, json -> send(out, json));
+    }
+
+    /**
+     * 거절 답을 쓴 뒤 닫기 전에: 쓰기 쪽을 닫아(half-close) 답의 끝을 알리고, 아직 읽지 않은 입력(요청 줄)을 조금 비운다.
+     * 읽지 않은 입력을 남긴 채 닫으면 상대가 답을 읽기 전에 RST(ECONNRESET)를 받아 끝 코드가 2 대신 5가 될 수 있다.
+     */
+    private static void drainAfterRefusal(LocalSocket s, BufferedReader in) {
+        try {
+            s.shutdownOutput();
+            s.setSoTimeout(DRAIN_MS);
+            char[] buf = new char[4096];
+            for (int n, total = 0; total < MAX_LINE && (n = in.read(buf)) >= 0; ) total += n;
+        } catch (IOException e) {
+            // 상대가 이미 닫았거나 늦다: 그대로 닫는다
+        }
     }
 
     private static void send(OutputStream out, String line) throws IOException {

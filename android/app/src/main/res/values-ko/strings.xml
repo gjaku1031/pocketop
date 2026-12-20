@@ -1426,8 +1426,8 @@
     <string name="exit_unreachable">앱에 연결하지 못함 (Pocketop이 꺼져 있음)</string>
     <string name="exit_not_a_command">명령으로 둘 수 없는 일 (폰 화면에서만)</string>
     <string name="exit_too_often">너무 잦음 (잠시 뒤 다시)</string>
-    <string name="exit_not_from_server">서버에서는 부를 수 없음 (폰의 파일·기록을 다루는 명령)</string>
-    <string name="gate_not_from_server">%1$s 명령은 서버에서 부를 수 없음: 폰의 파일·기록을 다루거나 통로를 여는 명령. 폰의 우분투 터미널에서 부를 것</string>
+    <string name="exit_not_from_server">서버에서는 부를 수 없음 (폰의 파일·기록이나 밖의 주소를 다루는 명령)</string>
+    <string name="gate_not_from_server">%1$s 명령은 서버에서 부를 수 없음: 폰의 파일·기록을 다루거나, 폰을 밖의 주소에 붙이거나, 통로를 여는 명령. 폰의 우분투 터미널에서 부를 것</string>
     <string name="not_cmd_developer">개발자 옵션 켜기</string>
     <string name="not_cmd_developer_where">설정 &gt; 업데이트와 정보 &gt; 개발자 옵션</string>
     <string name="not_cmd_wireless">무선 디버깅 켜기</string>

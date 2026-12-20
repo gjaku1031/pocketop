@@ -74,7 +74,11 @@ def lines(sock):
     """받은 바이트를 줄로 (UTF-8 이 줄 사이에서 끊기지 않게 바이트로 모은다)"""
     buf = b""
     while True:
-        chunk = sock.recv(65536)
+        try:
+            chunk = sock.recv(65536)
+        except ConnectionResetError:
+            # 앱이 답을 쓰고 읽지 않은 입력을 남긴 채 닫으면 RST 가 온다. 받은 답은 먼저 다 읽혔으니 끝으로 본다
+            chunk = b""
         if not chunk:
             if buf.strip():
                 yield buf.decode("utf-8", "replace")
@@ -112,8 +116,11 @@ def main(argv):
     with sock:
         try:
             token = read_token()[1]   # 붙은 뒤에 읽는다: 앱이 다시 뜨는 동안 기다렸으면 새 토큰
-            sock.sendall(("%s %s\n" % (HELLO, token)).encode())
-            sock.sendall((json.dumps({"argv": words}, ensure_ascii=False) + "\n").encode("utf-8"))
+            # 첫 줄과 요청을 한 번에 보낸다. 앱이 첫 줄만 보고 거절하며 먼저 닫았으면 보내기가 실패해도 그 답을 읽는다 (끝 코드가 늘 같게)
+            try:
+                sock.sendall(("%s %s\n" % (HELLO, token)).encode() + (json.dumps({"argv": words}, ensure_ascii=False) + "\n").encode("utf-8"))
+            except (BrokenPipeError, ConnectionResetError):
+                pass
             end = None
             got = lines(sock)
             first = next(got, None)

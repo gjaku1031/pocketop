@@ -28,16 +28,17 @@ pocketop remote close
 
 ## 서버에서 안 되는 것
 
-등급은 폰 우분투에서와 같다. 다만 **폰의 파일과 기록을 다루는 명령은 서버에서 부를 수 없다**(끝 코드 8). 경로는 서버가 아니라 폰 우분투의 경로로 풀리고, 로그에는 폰의 경로·이름·앱 출력이 실리기 때문이다. [COMMANDS](COMMANDS.md) 의 명령 표에서 '서버' 칸이 '안 됨' 인 것이다:
+등급은 폰 우분투에서와 같다. 다만 **폰의 파일과 기록을 다루는 명령, 서버가 준 주소로 폰이 밖에 붙는 명령은 서버에서 부를 수 없다**(끝 코드 8). 경로는 서버가 아니라 폰 우분투의 경로로 풀리고, 로그에는 폰의 경로·이름·앱 출력이 실리며, 주소를 받으면 서버가 폰을 다른 곳에 붙게 할 수 있기 때문이다. [COMMANDS](COMMANDS.md) 의 명령 표에서 '서버' 칸이 '안 됨' 인 것이다:
 
 | 명령 | 까닭 |
 |---|---|
 | `settings export`·`settings import`·`font import`·`theme import` | 폰 우분투의 아무 파일을 쓰거나 읽는다 |
 | `backup export`·`backup import`·`backup check` | 폰의 백업 파일을 만들고 읽는다 |
 | `log read`·`log export` | 폰의 기록(경로·이름·앱 출력)을 내보낸다 |
+| `stream pair`·`stream address` | 서버가 고른 주소로 폰이 밖에 붙게 된다 (문라이트 PC) |
 | `remote open` | 통로로 통로를 열거나 옮기지 못하게 |
 
-명령 선언에서 경로 인자는 `Command.path`/`optPath`, 경로 없이 파일·기록을 다루는 명령은 `.phoneOnly()` 로 표시하고, 문(`command.Gate`) 한 곳에서 거절한다. 새 명령이 경로를 글 인자로 받으면 시험 `PhoneOnlyTest` 가 잡는다.
+명령 선언에서 경로 인자는 `Command.path`/`optPath`, 경로 없이 파일·기록·밖의 주소를 다루는 명령은 `.phoneOnly()` 로 표시하고, 문(`command.Gate`) 한 곳에서 거절한다. 새 명령이 경로·주소를 글 인자로 받으면 시험 `PhoneOnlyTest` 가 잡는다(인자 이름·설명).
 
 ## 서버에 필요한 것
 

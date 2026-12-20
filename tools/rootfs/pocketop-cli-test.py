@@ -150,6 +150,30 @@ class Cli(unittest.TestCase):
         self.assertEqual(2, r.returncode)
         self.assertEqual("pocketop: bad token\n", r.stderr)
 
+    def test_앱이_읽지_않고_거절하고_닫아도_끝_코드는_2(self):
+        # 앱이 첫 줄을 다 읽기 전에 거절 답을 쓰고 닫는 가장 나쁜 꼴: 보내기가 EPIPE 로 실패하거나, 답 뒤에 RST(ECONNRESET)가 와도 답을 읽는다
+        srv = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        srv.bind(str(self.dir / "pocketop.sock"))
+        srv.listen(64)
+        self.addCleanup(srv.close)
+
+        def serve():
+            while True:
+                try:
+                    c, _ = srv.accept()
+                except OSError:
+                    return
+                with c:
+                    try:
+                        c.sendall(b'{"ok":false,"exit":2,"command":null,"text":"bad token"}\n')
+                    except OSError:
+                        pass
+        threading.Thread(target=serve, daemon=True).start()
+        for _ in range(20):
+            r = self.run_cli("status")
+            self.assertEqual(2, r.returncode, r.stderr)
+            self.assertEqual("pocketop: bad token\n", r.stderr)
+
     def test_끝_줄_없이_끊기면_5(self):
         self.app(lambda argv: [{"progress": "x"}])
         self.assertEqual(5, self.run_cli("status").returncode)

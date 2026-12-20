@@ -1426,8 +1426,8 @@
     <string name="exit_unreachable">Couldn’t reach the app (Pocketop isn’t running)</string>
     <string name="exit_not_a_command">Not available as a command (phone screen only)</string>
     <string name="exit_too_often">Too often (try again shortly)</string>
-    <string name="exit_not_from_server">Not available from a server (works on the phone’s files or logs)</string>
-    <string name="gate_not_from_server">“%1$s” can’t be run from a server: it works on the phone’s files or logs, or opens the tunnel. Run it in the Ubuntu terminal on the phone</string>
+    <string name="exit_not_from_server">Not available from a server (works on the phone’s files, logs or outside addresses)</string>
+    <string name="gate_not_from_server">“%1$s” can’t be run from a server: it works on the phone’s files or logs, connects the phone to an outside address, or opens the tunnel. Run it in the Ubuntu terminal on the phone</string>
     <string name="not_cmd_developer">Turning on developer options</string>
     <string name="not_cmd_developer_where">Settings &gt; Updates and about &gt; Developer options</string>
     <string name="not_cmd_wireless">Turning on wireless debugging</string>
