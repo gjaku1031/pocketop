@@ -8,14 +8,17 @@
 # 두 파일은 한 짝이다: 판이 다른 ld.so 와 libc 를 함께 두면 모든 프로그램이 죽는다 (docs/adr/0004-glibc-patch-on-apt.md).
 #  - 둘 다 깨끗하고 판 글자("… stable release version …")가 같을 때만 둘 다 바꿔 넣는다. 하나라도 안 되면 둘 다 지금 것을 지킨다
 #  - 바꿔 넣기: 둘 다 *.pocketop-pair 에 써서 디스크에 내린 뒤 표시 파일(/var/lib/pocketop/glibc-swap)을 두고 차례로 이름을 바꾼다.
-#    그 사이에 끊기면 다음에 이 스크립트나 앱(GlibcPatch.recover, 게스트 밖)이 표시를 보고 남은 것을 마저 바꾼다. 표시가 없는 *.pocketop-pair 는 쓰다 끊긴 것이라 지운다
+#    그 사이에 끊기면 다음에 이 스크립트나 앱(GlibcPatch.recover, 게스트 밖)이 표시를 보고 남은 것을 마저 바꾼다. 표시가 없는 *.pocketop-pair 는 쓰다 끊긴 것이라 지운다.
+#    마저 바꾼 뒤의 짝도 판이 같을 때만 옮기고, 아니면 버린다(원본 짝으로 다시 맞춘다)
+#  - 앱(GlibcPatch.check)과 동시에 바꾸지 않게 /var/lib/pocketop/glibc-swap.lock 을 함께 잡는다 (fcntl 잠금: Java 의 FileChannel.lock 과 같은 것)
+#  - 무엇이 실패해도 apt 를 실패로 만들지 않는다: 알리고 끝낸다. 진짜 경로는 짝이 맞는 채로 남거나, 표시가 남아 다음에 마저 한다
 # 시험: tools/rootfs/glibc-pair-test.sh (가짜 ELF, 1초), tools/rootfs/glibc-apt-test.sh (진짜 apt·훅, aarch64)
 # usage: pocketop-glibc-patch                (apt 의 DPkg::Post-Invoke)
 #        pocketop-glibc-patch --root <폴더>   (시험: 그 폴더를 / 로 보고. dpkg 는 <폴더>/var/lib/dpkg)
 #        pocketop-glibc-patch --file <파일…>  (시험: 파일마다 그 자리에서 패치만)
 use strict;
 use warnings;
-use Fcntl qw(O_RDONLY O_DIRECTORY);
+use Fcntl qw(O_RDONLY O_DIRECTORY O_RDWR O_CREAT F_SETLKW F_WRLCK SEEK_SET);
 use IO::Handle;
 
 my $SVC = 0xd4000001; my $NOP = 0xd503201f; my $ENOSYS = 0x928004a0;
@@ -160,51 +163,79 @@ if ($test) {
 
 my @files = map { "$ROOT$_" } ('/usr/lib/aarch64-linux-gnu/ld-linux-aarch64.so.1', '/usr/lib/aarch64-linux-gnu/libc.so.6');
 my $MARK = "$ROOT/var/lib/pocketop/glibc-swap";
+my $LOCK = "$ROOT/var/lib/pocketop/glibc-swap.lock";
 my $PAIR = '.pocketop-pair';
 sub shown { my ($f) = @_; return substr($f, length $ROOT) }
 
-# 지난번 바꿔 넣기가 끊겼으면: 표시가 있으면 남은 것을 마저 바꾸고(둘 다 써 둔 뒤에야 표시를 두므로 짝이 맞는다), 없으면 쓰다 만 것을 지운다
+# 마치지 못하고 끝낸다: 알리기만 하고 apt 는 성공으로 둔다 (DPkg::Post-Invoke 의 다음 훅도 돌게)
+sub stop {
+    my ($what) = @_;
+    print STDERR t("\n!!! Pocketop: glibc 패치를 마치지 못했어요 ($what). 다음에 apt 를 쓰거나 Pocketop 을 다시 켤 때 이어서 해요.\n",
+                   "\n!!! Pocketop: couldn’t finish patching glibc ($what). It continues the next time apt runs or Pocketop starts.\n");
+    exit 0;
+}
+
+# 앱(GlibcPatch.check)과 같은 잠금을 잡는다. 앱은 잡혀 있으면 기다리지 않고 건너뛰므로 여기서는 잠깐 기다린다
+sub take_lock {
+    system('mkdir', '-p', dir_of($LOCK));
+    sysopen(my $h, $LOCK, O_RDWR | O_CREAT, 0644) or stop(shown($LOCK) . ": $!");
+    local $SIG{ALRM} = sub { stop(t("앱이 쓰는 중", "in use by the app")) };
+    alarm 60;
+    # struct flock (리눅스 64비트): short l_type, short l_whence, off_t l_start, off_t l_len, pid_t l_pid
+    my $want = pack('s s x4 q q i x4', F_WRLCK, SEEK_SET, 0, 0, 0);
+    fcntl($h, F_SETLKW, $want) or stop(shown($LOCK) . ": $!");
+    alarm 0;
+    return $h;
+}
+
+sub version_of { my ($f) = @_; my $d = slurp($f); return defined $d ? glibc_version(\$d) : undef }
+
+# 지난번 바꿔 넣기가 끊겼으면: 표시가 있으면 남은 것을 마저 바꾸고(둘 다 써 둔 뒤에야 표시를 두므로 짝이 맞는다), 없으면 쓰다 만 것을 지운다.
+# 마저 바꾼 뒤의 짝의 판이 다르면 옮기지 않고 버린다 (아래 원본 짝 판정이 다시 맞춘다)
 sub recover {
     my $marked = -e $MARK;
-    for my $real (@files) {
-        next unless -e "$real$PAIR";
-        if ($marked) {
-            rename("$real$PAIR", $real) or die "pocketop-glibc-patch: ${\ shown($real)}: $!\n";
-            print STDERR t("pocketop-glibc-patch: 끊긴 바꿔 넣기를 마저 했어요: ${\ shown($real)}\n", "pocketop-glibc-patch: finished an interrupted swap: ${\ shown($real)}\n");
+    my @pending = grep { -e "$_$PAIR" } @files;
+    if ($marked && @pending) {
+        my %after = map { my $v = version_of(-e "$_$PAIR" ? "$_$PAIR" : $_); ((defined $v ? $v : '?') => 1) } @files;
+        if (keys %after == 1 && !exists $after{'?'}) {
+            for my $real (@pending) {
+                rename("$real$PAIR", $real) or stop(shown($real) . ": $!");
+                print STDERR t("pocketop-glibc-patch: 끊긴 바꿔 넣기를 마저 했어요: ${\ shown($real)}\n", "pocketop-glibc-patch: finished an interrupted swap: ${\ shown($real)}\n");
+            }
+            @pending = ();
         } else {
-            unlink "$real$PAIR";
+            print STDERR t("pocketop-glibc-patch: 끊긴 바꿔 넣기의 짝이 맞지 않아 버렸어요\n", "pocketop-glibc-patch: dropped an interrupted swap whose pair didn’t match\n");
         }
     }
+    unlink "$_$PAIR" for @pending;
     if ($marked) { sync_dir(dir_of($files[0])); unlink $MARK; sync_dir(dir_of($MARK)) }
 }
 
 # 바꿀 파일들(진짜 경로 → 새 내용)을 한 짝으로 바꿔 넣는다
 sub swap {
     my (%new) = @_;
-    for my $real (sort keys %new) {
+    my @real = sort keys %new;
+    # 표시를 두기 전의 실패: 임시 파일을 치우면 진짜 경로는 그대로다
+    my $undo = sub { unlink "$_$PAIR" for @real; unlink "$MARK.new"; stop($_[0]) };
+    for my $real (@real) {
         my $tmp = "$real$PAIR";
-        open(my $o, '>:raw', $tmp) or die "pocketop-glibc-patch: ${\ shown($tmp)}: $!\n";
-        print $o $new{$real}; $o->flush; $o->sync or die "pocketop-glibc-patch: ${\ shown($tmp)}: $!\n";
-        close $o or die "pocketop-glibc-patch: ${\ shown($tmp)}: $!\n";
+        open(my $o, '>:raw', $tmp) or $undo->(shown($tmp) . ": $!");
+        (print $o $new{$real}) && $o->flush && $o->sync && close $o or $undo->(shown($tmp) . ": $!");
         chmod 0755, $tmp;
     }
     sync_dir(dir_of($files[0]));
-    system('mkdir', '-p', dir_of($MARK));
-    open(my $m, '>', "$MARK.new") or die "pocketop-glibc-patch: ${\ shown($MARK)}: $!\n";
-    print $m map { shown($_) . "\n" } sort keys %new; $m->flush; $m->sync; close $m;
-    rename("$MARK.new", $MARK) or die "pocketop-glibc-patch: ${\ shown($MARK)}: $!\n";
+    open(my $m, '>', "$MARK.new") or $undo->(shown($MARK) . ": $!");
+    print $m map { shown($_) . "\n" } @real; $m->flush; $m->sync; close $m;
+    rename("$MARK.new", $MARK) or $undo->(shown($MARK) . ": $!");
     sync_dir(dir_of($MARK));
-    for my $real (sort keys %new) {
-        next if rename("$real$PAIR", $real);
-        # 그 사이 앱(GlibcPatch.recover)이 마저 바꿨으면 이미 새 내용이다
-        my $cur = slurp($real);
-        die "pocketop-glibc-patch: ${\ shown($real)}: $!\n" unless defined $cur && $cur eq $new{$real};
-    }
+    # 표시를 둔 뒤의 실패: 표시와 남은 임시 파일을 두면 다음 recover(이 스크립트나 앱)가 마저 한다
+    for my $real (@real) { rename("$real$PAIR", $real) or stop(shown($real) . ": $!") }
     sync_dir(dir_of($files[0]));
     unlink $MARK;
     sync_dir(dir_of($MARK));
 }
 
+my $lock = take_lock();
 recover();
 my (%new, %count, @left);
 for my $real (@files) {
@@ -229,7 +260,7 @@ if (@left) {
     fail('ld.so·libc', @left); $ok = 0;
     # 지금 깔린 짝이 이미 섞였으면 (앞 판의 이 스크립트가 하나만 바꿨을 때) 알린다: 판이 다르면 프로그램이 돌지 않을 수 있다
     my %cur;
-    for my $real (@files) { my $d = slurp($real); my $v = defined $d ? glibc_version(\$d) : undef; $cur{$v} = 1 if defined $v }
+    for my $real (@files) { my $v = version_of($real); $cur{$v} = 1 if defined $v }
     my $now = join(' / ', sort keys %cur);
     print STDERR t("!!! Pocketop: 지금 ld.so 와 libc 의 판이 서로 달라요 ($now). 우분투를 다시 설치해야 할 수 있어요.\n", "!!! Pocketop: the ld.so and libc in use are from different versions ($now). Ubuntu may need reinstalling.\n") if keys %cur > 1;
 } else {
@@ -239,6 +270,7 @@ if (@left) {
         print STDERR "pocketop-glibc-patch: ${\ shown($_)} ($count{$_})\n" for sort keys %change;
     }
 }
-# 다시 성공하면 (규칙을 고친 뒤 등) 경고와 우리가 건 고정을 푼다
-if ($ok && -e "$ROOT$FLAG") { unlink "$ROOT$FLAG"; unlink "$ROOT$PIN"; print STDERR t("pocketop-glibc-patch: libc6 고정을 풀었어요\n", "pocketop-glibc-patch: libc6 is no longer pinned\n") }
+# 다시 성공하면 (규칙을 고친 뒤 등) 경고와 우리가 건 고정을 푼다. 고정을 먼저 지운다:
+# 그 사이에 끊겨도 표시(FLAG)가 남아 다음에 다시 풀고, 표시만 먼저 지우면 고정이 경고 없이 남는다
+if ($ok && -e "$ROOT$FLAG") { unlink "$ROOT$PIN"; unlink "$ROOT$FLAG"; print STDERR t("pocketop-glibc-patch: libc6 고정을 풀었어요\n", "pocketop-glibc-patch: libc6 is no longer pinned\n") }
 exit 0;   # apt 를 실패로 만들지는 않는다 (경고만)
