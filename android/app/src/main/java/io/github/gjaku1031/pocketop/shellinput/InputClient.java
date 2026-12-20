@@ -1,5 +1,7 @@
 package io.github.gjaku1031.pocketop.shellinput;
 
+import io.github.gjaku1031.pocketop.input.InputCapture.Chord;
+
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -36,9 +38,6 @@ public final class InputClient implements InputWire.Sink {
     public interface Listener {
         void relayChanged(Chord chord);
     }
-
-    /** 사용자가 놓고 잡는 단축키(Ctrl+Alt+Shift+K)로 키보드를 어떻게 했나. 앱의 말이나 끊김으로 바뀐 상태는 {@link #NONE} 이다 */
-    public enum Chord { NONE, RELEASED, GRABBED }
 
     private static final class Device {
         final int kind;

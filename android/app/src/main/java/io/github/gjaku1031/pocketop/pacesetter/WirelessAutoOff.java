@@ -9,8 +9,6 @@ import android.provider.Settings;
 import android.util.Log;
 
 import io.github.gjaku1031.pocketop.R;
-import io.github.gjaku1031.pocketop.headline.PhoneHeadline;
-import io.github.gjaku1031.pocketop.session.Session;
 import io.github.gjaku1031.pocketop.settings.PocketopSettings;
 import io.github.gjaku1031.pocketop.shellworker.ShellWorker;
 import io.github.gjaku1031.pocketop.shellworker.WorkerRequest;
@@ -134,7 +132,7 @@ public final class WirelessAutoOff {
         WirelessDebugging.Failure why = WirelessDebugging.set(app, false);
         if (why != null) { Log.i(TAG, "무선 디버깅 스스로 끄기: 끄지 못함 — " + why); return; }
         Log.i(TAG, "무선 디버깅 스스로 끄기: 끔. " + CHECK1_MS + "ms·" + CHECK2_MS + "ms 뒤 일꾼 상주를 본다");
-        toast(PhoneHeadline.Toast.INFO, Texts.get(R.string.wireless_auto_off_done));
+        toast(false, Texts.get(R.string.wireless_auto_off_done));
         checking = true;
         main.postDelayed(() -> check(false), CHECK1_MS);
         main.postDelayed(() -> check(true), CHECK2_MS);
@@ -169,13 +167,22 @@ public final class WirelessAutoOff {
         WirelessDebugging.Failure why = WirelessDebugging.set(app, true);
         Log.w(TAG, "무선 디버깅 스스로 끄기: 끈 뒤 일꾼 상주 " + (dead ? "답하지 않음 → 이 폰에 표시" : "끝까지 모름 → 표시 없이")
                 + ", 무선 디버깅 다시 켜기 " + (why == null ? "켬" : why));
-        if (dead) toast(PhoneHeadline.Toast.WARN, Texts.get(R.string.wireless_auto_off_back));
+        if (dead) toast(true, Texts.get(R.string.wireless_auto_off_back));
         // 다시 켜지면 상주를 띄우는 길(무선 디버깅 켜짐을 듣는 쪽)이 돈다. 듣는 쪽이 놓쳐도 여기서 한 번
         if (why == null) main.postDelayed(() -> ShellWorker.of(app).ensure("무선 디버깅을 다시 켬"), 5_000);
     }
 
-    private static void toast(PhoneHeadline.Toast kind, String text) {
-        Session s = Session.ifMade();
-        if (s != null) s.headline().toast(kind, text);
+    /** 폰 머리줄에 잠깐 알린다 (세션이 없으면 버린다). 기준 화면은 머리줄·세션을 모른다: 앱이 잇는다 ({@link Host}) */
+    private void toast(boolean warn, String text) { ((Host) app).wirelessAutoOffSaid(warn, text); }
+
+    /** 스스로 끄기가 앱에 부탁하는 일. 앱({@code PocketopApp})이 구현한다 (docs/layers.md 꼴 7) */
+    public interface Host {
+        /**
+         * 폰 머리줄에 잠깐 알린다. 세션이 없으면 버린다.
+         *
+         * @param warn 경고면 true, 안내면 false
+         * @param text 알릴 글
+         */
+        void wirelessAutoOffSaid(boolean warn, String text);
     }
 }

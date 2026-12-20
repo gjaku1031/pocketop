@@ -91,7 +91,7 @@ public final class ShellInput {
          * 상주가 알린 것이 바뀌었다 ({@link InputClient#seesKeyboard}·{@link InputClient#holdsKeyboard}, 사용자가 누른 단축키).
          * 붙을 때({@link #attach}) 한 번, 그 뒤로는 바뀔 때마다
          */
-        void relay(boolean seesKeyboard, boolean holdsKeyboard, InputClient.Chord chord);
+        void relay(boolean seesKeyboard, boolean holdsKeyboard, io.github.gjaku1031.pocketop.input.InputCapture.Chord chord);
     }
 
     @android.annotation.SuppressLint("StaticFieldLeak")   // 쥐고 있는 것은 앱 Context 다
@@ -230,7 +230,7 @@ public final class ShellInput {
         if (!rule.phone(on, locked)) return;
         if (rule.wanted() != 0 && client.connected()) Log.i(TAG, "폰 화면 " + (!on ? "꺼짐: 놓음" : locked ? "잠김: 놓음" : "켜져 있고 풀림: 다시 쥠"));
         client.want(rule.kinds());
-        relayChanged(InputClient.Chord.NONE);
+        relayChanged(io.github.gjaku1031.pocketop.input.InputCapture.Chord.NONE);
     }
 
     /**
@@ -244,7 +244,7 @@ public final class ShellInput {
         if (up) client.lift(InputWire.KEYBOARD | InputWire.MOUSE);
         if (!rule.typing(who, up)) return;
         client.want(rule.kinds());
-        relayChanged(InputClient.Chord.NONE);
+        relayChanged(io.github.gjaku1031.pocketop.input.InputCapture.Chord.NONE);
     }
 
     /** 글 칸 하나가 키보드를 받는 동안 ({@link FieldHold}). 칸의 창을 띄우기 바로 전에 한 번 부른다 */
@@ -296,7 +296,7 @@ public final class ShellInput {
     /** 받는 쪽을 붙인다 (있던 것은 바꾼다: 새 Activity 가 옛것보다 먼저 붙는다). 지금 상태를 한 번 알린다 */
     public void attach(Receiver r) {
         receiver = r;
-        relayChanged(InputClient.Chord.NONE);
+        relayChanged(io.github.gjaku1031.pocketop.input.InputCapture.Chord.NONE);
     }
 
     /** 받는 쪽을 뗀다. 지금 받는 쪽일 때만이다: 쥐던 것을 놓는다 */
@@ -325,10 +325,10 @@ public final class ShellInput {
     /** 키보드 배열이 바뀌었을 수 있다 (안드로이드 설정에서 배열을 고름): 다음 누름부터 다시 묻는다 */
     public void layoutChanged() { keyboard.layoutChanged(); }
 
-    private void relayChanged(InputClient.Chord chord) {
+    private void relayChanged(io.github.gjaku1031.pocketop.input.InputCapture.Chord chord) {
         Receiver r = receiver;
         if (r != null) {
-            chording = chord != InputClient.Chord.NONE;
+            chording = chord != io.github.gjaku1031.pocketop.input.InputCapture.Chord.NONE;
             try {
                 r.relay(client.seesKeyboard(), client.holdsKeyboard(), chord);
             } finally {

@@ -3,8 +3,6 @@ package io.github.gjaku1031.pocketop.input;
 import android.util.Log;
 import android.view.KeyEvent;
 
-import io.github.gjaku1031.pocketop.shellinput.InputClient;
-import io.github.gjaku1031.pocketop.shellinput.InputWire;
 import io.github.gjaku1031.pocketop.text.NotShown;
 
 /**
@@ -64,13 +62,19 @@ public final class InputCapture {
         String appId();
     }
 
+    /** 사용자가 놓고 잡는 단축키(Ctrl+Alt+Shift+K)로 키보드를 어떻게 했나. 앱의 말이나 끊김으로 바뀐 상태는 {@link #NONE} 이다 (입력 상주가 알린다) */
+    public enum Chord { NONE, RELEASED, GRABBED }
+
     /**
-     * 입력을 셸에서 읽는 길 ({@code shellinput.ShellInput}, ADR-0037). 종류는 {@link InputWire#KEYBOARD}·{@link InputWire#MOUSE} 비트다.
+     * 입력을 셸에서 읽는 길 ({@code shellinput.ShellInput}, ADR-0037). 종류는 {@link #KEYBOARD}·{@link #MOUSE} 비트다 (선에도 이 값 그대로, {@code shellinput.InputWire}).
      * 그 길이 꺼져 있거나 상주에 붙지 못했으면 말해도 아무 일도 없다
      */
     public interface Shell {
+        /** 장치의 종류 (비트). {@link #WATCH_KEYBOARD} 는 키보드를 쥐지 않고 놓고 잡는 단축키만 지켜보라는 것 */
+        int KEYBOARD = 1, MOUSE = 2, WATCH_KEYBOARD = 4;
+
         /**
-         * 그 종류의 장치를 쥐어 달라 (0 = 모두 놓아라). 키보드를 놓은 동안은 {@link InputWire#WATCH_KEYBOARD} 다: 상주가 그 단축키를
+         * 그 종류의 장치를 쥐어 달라 (0 = 모두 놓아라). 키보드를 놓은 동안은 {@link #WATCH_KEYBOARD} 다: 상주가 그 단축키를
          * 지켜보게. 같은 말은 받는 쪽이 거른다
          */
         void want(int kinds);
@@ -151,7 +155,7 @@ public final class InputCapture {
     public void toggleMouse(Cause why) {
         logRoutes(routeTally.flush(clock.getAsLong()));   // 바꾸기 전 키가 어디로 갔는지가 바꾼 줄 바로 앞에
         // 끄기 전에: 셸 길로 누르고 있던 버튼의 뗌이 아직 켜진 잡기를 지나 모니터 앱에 닿는다 (끈 뒤에는 받지 않는다)
-        if (mouse) shell.lift(InputWire.MOUSE);
+        if (mouse) shell.lift(Shell.MOUSE);
         mouse = !mouse;
         Log.i(TAG, "마우스 잡기 " + (mouse ? "켬" : "끔") + " (" + why.label + ")");
         if (mouse) capturePointer();
@@ -169,7 +173,7 @@ public final class InputCapture {
         logRoutes(routeTally.flush(clock.getAsLong()));
         // 끄기 전에: 셸 길로 눌러 둔 키의 뗌이 아직 켜진 잡기를 지나 모니터 앱에 닿는다 (끈 뒤의 뗌은 안드로이드 몫이라 닿지 않는다).
         // 한글 조합기가 그 뗌을 보고, 그 길의 눌린 표와 반복도 같이 비워진다
-        if (keyboard) shell.lift(InputWire.KEYBOARD);
+        if (keyboard) shell.lift(Shell.KEYBOARD);
         keyboard = !keyboard;
         Log.i(TAG, "키보드 잡기 " + (keyboard ? "켬" : "끔") + " (" + why.label + ")");
         if (!keyboard) { host.flushText(); apps.releaseInput(); }
@@ -244,7 +248,7 @@ public final class InputCapture {
      */
     public void phoneTerminal(boolean open) {
         // 열기 전에: 셸 길로 눌러 둔 것의 뗌이 폰 터미널이 아니라 모니터 앱에 닿게
-        if (open) shell.lift(InputWire.KEYBOARD | InputWire.MOUSE);
+        if (open) shell.lift(Shell.KEYBOARD | Shell.MOUSE);
         phoneTerminal = open;
         if (mouse) {
             if (open) host.releasePointer();
@@ -274,15 +278,15 @@ public final class InputCapture {
     public void shell(Shell s) { shell = s; }
 
     /**
-     * 상주가 알린 것이 바뀌었다 ({@code shellinput.InputClient} 의 seesKeyboard·holdsKeyboard). 사용자가 Ctrl+Alt+Shift+K 로 놓거나
+     * 상주가 알린 것이 바뀌었다 ({@code shellinput.InputClient} 의 seesKeyboard·holdsKeyboard, 단축키는 {@link Chord}). 사용자가 Ctrl+Alt+Shift+K 로 놓거나
      * 쥔 것(chord)은 지금 길의 K 와 같은 결과로 잡기에 옮긴다: 데스크탑은 키보드만, 문라이트는 키보드와 마우스를 함께. 뒤집는 것이
      * 아니라 그 값으로 놓는 것이라 두 번 와도 같다. 그 밖의 바뀜(연결이 끊김, 화면이 잠겨 놓음)에는 잡기가 그대로다
      */
-    public void shellState(boolean seesKeyboard, boolean holdsKeyboard, InputClient.Chord chord) {
+    public void shellState(boolean seesKeyboard, boolean holdsKeyboard, Chord chord) {
         relaySees = seesKeyboard;
         relayHolds = holdsKeyboard;
-        if (chord == InputClient.Chord.NONE) return;
-        boolean regrabbed = chord == InputClient.Chord.GRABBED;
+        if (chord == Chord.NONE) return;
+        boolean regrabbed = chord == Chord.GRABBED;
         KeyRoute.Input app = new KeyRoute.Input();
         apps.fillRoute(app);
         syncing = true;
@@ -304,8 +308,8 @@ public final class InputCapture {
         if (syncing) return;
         int kinds = 0;
         if (monitorUp && !phoneTerminal) {
-            kinds = keyboard ? InputWire.KEYBOARD : InputWire.WATCH_KEYBOARD;
-            if (mouse) kinds |= InputWire.MOUSE;
+            kinds = keyboard ? Shell.KEYBOARD : Shell.WATCH_KEYBOARD;
+            if (mouse) kinds |= Shell.MOUSE;
         }
         shell.want(kinds);
     }
