@@ -442,6 +442,8 @@
 
 | 파일 | 갈 곳 | 묶음 | 까닭 | 표시 |
 |---|---|---|---|---|
+| `AndroidPocketopQuit` |  |  | 종료 타일의 기기 쪽: 폰 화면을 닫고 서비스·감시 작업을 내린다 (화면에 매인 일) |  |
+| `QuitWait` |  |  | 종료 타일의 기기 쪽(AndroidPocketopQuit)만 쓰는 기다림 상한 |  |
 | `ScreenFeatures` |  |  | 명령의 포트를 폰 화면으로 구현한다 (CommandScreen). 명령은 화면을 모른다 |  |
 
 ### `screen.guide`
@@ -524,12 +526,10 @@
 
 | 파일 | 갈 곳 | 묶음 | 까닭 | 표시 |
 |---|---|---|---|---|
-| `AndroidPocketopQuit` |  |  |  |  |
 | `AndroidSessionPlatform` |  |  |  |  |
 | `KeepAwake` |  |  |  |  |
 | `PocketopOff` |  |  |  |  |
 | `PocketopQuit` |  |  |  |  |
-| `QuitWait` |  |  |  |  |
 | `Session` |  |  |  |  |
 | `SessionNotice` |  |  |  |  |
 | `TimeZoneWatch` |  |  |  |  |

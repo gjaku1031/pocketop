@@ -136,6 +136,7 @@ private final CommandScreen phoneScreen;   … phoneScreen.toast(kind, text);
 | `PocketopActivity`, `GuideActivity` | 화면 | 폰 화면과 설치 가이드의 뿌리 Activity. 맨 위 패키지에 있는 것은 매니페스트 이름 때문이다 |
 | `PocketopDebugWords` | 화면 | 디버그 낱말을 폰 화면(`PocketopActivity`)의 일에 잇는다 |
 | `setup.SetupActivity`, `vt.VtTestActivity` | 화면 | 매니페스트의 진입점이면서 화면 (권한 단계, 터미널 시험 화면) |
+| `capability.DexWatch` | 기능 | DeX 가 모니터를 가져가면 Pocketop 알림을 세우는 지킴이 (알림·모니터·일꾼 상주를 쓴다). 같은 패키지의 DeX 읽기(`SamsungDex`·`DexSigns`·`Readings.Found`)가 패키지 안에서만 보여서 패키지는 그대로 둔다: 옮기면 기반의 읽기 열한 곳을 공개해야 한다 |
 | `R`, `BuildConfig` | 기반 | 빌드가 만드는 클래스 (리소스 번호, 빌드 값). 저장소에 파일이 없다 |
 
 ## 허용
@@ -147,3 +148,4 @@ private final CommandScreen phoneScreen;   … phoneScreen.toast(kind, text);
 |---|---|---|
 | `terminal.GhosttyBackend` | `screen.terminal.GhosttyView` | 터미널 엔진이 제 그림 뷰를 만들고 다시 그리게 한다(`TerminalBackend.createView`). 뷰와 엔진은 칸 크기·커서·글꼴을 함께 쓰는 한 짝이라, 인터페이스로 가르면 구현이 하나뿐인 메서드 여덟 개짜리 추상이 된다 |
 | `backup.AndroidBackupPort` | `command.GuestPath` | 백업 복원이 명령으로 받은 게스트 경로를 명령과 같은 규칙으로 푼다. 빈 경로는 명령의 '인자 잘못'(`Call.BadArgs`, 끝 코드 2)이라, 규칙을 기능 쪽으로 내리면 그 끝 코드를 기능이 알아야 한다 |
+| `PocketopActivity`, `GuideActivity`, `screen.AndroidPocketopQuit` | `PocketopService`, `WatchdogJob`, `RestartActivity` | 화면의 수명(열림·다시 보임·종료 타일)에서 앱의 서비스·감시 작업을 걸고 내리고, 반쯤 꺼진 프로세스를 다시 띄운다. 안드로이드에서 서비스는 그것을 쓰는 화면이 띄운다. 앱(`PocketopApp`)을 거치게 하면 한 줄짜리 메서드만 옮겨질 뿐 방향을 뒤집는 일이 없다 |
