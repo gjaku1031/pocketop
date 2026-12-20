@@ -10,6 +10,7 @@
 - GitHub 에 글을 올릴 때는 `gh` 대신 `tools/gh` (인자는 같다). 올리기 전에 같은 검사를 한다.
 - 커밋: 이슈마다 브랜치, 한국어 제목, `git commit -s` (DCO), 도구 꼬리말 없음.
 - 남의 코드·글꼴·아이콘·소리를 들이거나 판을 바꾸면 `docs/third-party.md` 와 `NOTICE` 를 같이 고친다. 상류 파일을 처음 고칠 때는 첫머리에 "Pocketop 이 고친 파일" 을 적는다.
+- 게스트 훅에 고침·우회를 얹거나 지우면 [docs/UPSTREAM.md](docs/UPSTREAM.md) 의 표와 코드 머리의 `UPSTREAM.md U-번호` 를 같이 고친다 (검사: `tools/ci/upstream-ledger-check.py`). 판을 내기 전에는 `tools/upstream/watch.py` 로 상류가 바뀌었는지 본다.
 - 화면 글의 말투와 용어는 [docs/WRITING.md](docs/WRITING.md) (검사: `tools/ci/writing-check.py`).
 - 사용자에게 보이는 글은 Java 에 박지 않는다: `res/values/strings.xml`(영어)과 `res/values-ko/strings.xml`(한국어)에 같은 이름으로 넣고 `Texts.get(R.string.이름)` 으로 꺼낸다. 로그는 한국어 그대로. 검사: `tools/ci/hangul-check.py`.
   **터미널 글은 영어만** (PRD 결정 128): `pocketop` 명령의 답·도움말·오류와 게스트 스크립트가 터미널에 찍는 글은 언어 설정과 상관없이 영어다. 폰 화면의 글(허용 창·알림·홈, 설치 단계)은 폰의 언어. 가름은 "터미널에 찍히는가". 명령 코어는 `Texts.inTerminal`/`Texts.onPhone` 으로 고른다.

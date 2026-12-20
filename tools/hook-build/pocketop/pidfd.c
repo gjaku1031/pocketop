@@ -1,4 +1,5 @@
 // Pocketop: 상류에 없는 Pocketop 의 고침 (#59, F-51). 옛 커널에서 바탕 터미널(ghostty)이 셸의 끝을 제대로 알게 한다.
+// 목록: docs/UPSTREAM.md U-12 (왜 있고 상류의 무엇이 바뀌면 지우는지)
 // build-hook.sh 가 상류 사본의 hook/pocketop/ 에 넣고, patches/pocketop-59-pidfd.patch 가 부르는 줄을 단다.
 //
 // 왜: ghostty(1.3.0, 안의 libxev)는 셸을 pidfd 로 지켜본다. libc 를 거치지 않고 `svc #0` 으로 바로

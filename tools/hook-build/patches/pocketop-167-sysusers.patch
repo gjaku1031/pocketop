@@ -1,4 +1,5 @@
 Pocketop: 상류에 없는 Pocketop 의 고침. 상류가 아무것도 하지 않고 성공으로 끝내는 systemd-sysusers 대신 게스트의
+목록: docs/UPSTREAM.md U-10 (왜 있고 상류의 무엇이 바뀌면 지우는지).
 /usr/local/lib/pocketop/sysusers 를 띄운다: 패키지가 청하는 시스템 계정이 생긴다.
 코드와 까닭은 tools/hook-build/pocketop/sysusers.c 에 있고 build-hook.sh 가 hook/pocketop/sysusers.c 로 넣는다. 이 패치는 부르는 줄만 단다.
 시험은 test/sysusers-test.sh.

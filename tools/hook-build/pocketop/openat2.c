@@ -1,4 +1,5 @@
 // Pocketop: openat2 의 RESOLVE_BENEATH 를 커널 없이 지킨다. 폴더가 든 압축을 게스트의 tar 가 못 풀던 것(guest-tar, F-11).
+// 목록: docs/UPSTREAM.md U-16 (왜 있고 상류의 무엇이 바뀌면 지우는지)
 // files.c 의 openat2 바로 앞에 넣고 거기서 부른다 (patches/pocketop-openat2.patch). 시험은 test/openat2-test.sh.
 //
 // 까닭: 안드로이드는 앱의 openat2 를 막는다(ENOSYS). 우분투의 tar 는 CVE-2025-45582 를 고친 뒤로(1.35+dfsg-4ubuntu0.2) 푸는 폴더를

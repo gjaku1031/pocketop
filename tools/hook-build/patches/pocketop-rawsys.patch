@@ -1,4 +1,5 @@
 Pocketop: 상류 DroidDeck 에 없는 고침 (F-37). 프로그램이 libc 를 거치지 않고 직접 부르는 경로 시스템 콜(svc)을 메모리에서 분기로
+목록: docs/UPSTREAM.md U-01 (왜 있고 상류의 무엇이 바뀌면 지우는지).
 바꿔 훅의 래퍼로 넘긴다. Cortex (ssfuisu/cortex, Apache-2.0) 1.30.6~1.30.8 의 hook/bun_syscalls.c 방식을 옮긴 것이다.
 코드와 Cortex 와 다른 곳은 tools/hook-build/pocketop/rawsys.c 에 있고 build-hook.sh 가 hook/pocketop/rawsys.c 로 넣는다.
 이 패치는 부르는 줄(ddnatv-hook.c)과 dlopen 뒤에 새 라이브러리를 고치는 줄(files.c, Cortex 와 같은 자리)만 단다.

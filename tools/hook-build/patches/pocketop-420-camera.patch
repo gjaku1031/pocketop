@@ -1,4 +1,5 @@
 Pocketop: 상류에 없는 Pocketop 의 고침 (이전 저장소 #420). 게스트 프로그램이 폰 카메라를 웹캠으로 보도록 가짜 V4L2 캡처 장치 /dev/video0 을 둔다.
+목록: docs/UPSTREAM.md U-11 (왜 있고 상류의 무엇이 바뀌면 지우는지).
 코드는 tools/hook-build/pocketop/camera.c 에 따로 있고 build-hook.sh 가 hook/pocketop/camera.c 로 넣는다. 이 패치는 부르는 줄만 단다:
 open·openat(가짜 장치·가린 V4L2 자리), stat 계열·fstat·statx·realpath(가짜 장치는 문자 장치, 가린 자리는 없음: Chromium 은 stat 으로 장치를 거른다),
 fopen(가린 자리, Chromium 이 /sys 이름을 fopen 으로 읽는다), opendir(/dev 에 video0 만), close(앱 연결 닫기). 시험은 test/camera-test.sh.
