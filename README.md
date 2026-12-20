@@ -7,7 +7,7 @@ Plug a monitor into your Android phone and work on it like a computer: an Ubuntu
 <!-- Photo 1: a monitor with the desktop and the phone screen, in one shot -->
 <!-- Video: plug in, the desktop appears, send the keyboard to the monitor -->
 
-![The phone while it is the control panel: tiles for the phone terminal, the Ubuntu desktop, notifications, settings, the market and game streaming](docs/images/home.en.png)
+<!-- Photo: the phone's home screen in 0.6.0 (to be retaken: the old one showed the market tile) -->
 
 **Early days.** It is made by one person and tested on two phones. Expect rough edges, and keep backups of anything you care about.
 
@@ -27,7 +27,7 @@ Tried another phone? Please send a [device report](https://github.com/gjaku1031/
 ## What you need
 
 - A monitor and a USB-C cable that carries video. Look for "video output" or "DP Alt Mode" in the product description; charging cables don't work. For an HDMI monitor, use a USB-C to HDMI adapter that carries video.
-- About 6 GB of free storage. Setup downloads about 1.2 GB, so use Wi-Fi.
+- About 6 GB of free storage. Setup downloads about 1.6 GB (Ubuntu, then the desktop with Wine), so use Wi-Fi.
 - **The program limit lifted.** Otherwise Android closes the desktop's programs, so the desktop can't be installed. On Android 14 and later, turn on "Disable child process restrictions" in Developer options (recommended). On Android 13 and earlier, or on phones where the app can't read that switch, pair **wireless debugging** (another switch in Developer options) instead. Wireless debugging also powers extras such as high refresh rates. The phone terminal and game streaming work without either.
 - A keyboard and a mouse, Bluetooth or USB. The phone does not replace them.
 
@@ -65,23 +65,27 @@ During 2027 Android will start checking, on every way of installing apps, whethe
 
 The wait exists to protect people from scammers who rush them. If someone is telling you to do this right now, stop. Google describes the steps in its [FAQ](https://developer.android.com/developer-verification/guides/faq). If Pocketop gets registered, you won't need any of this, and this section will say so.
 
-## What it does
+## What the app does
 
-- **Desktop on the monitor.** Ubuntu runs inside the app, without root and without proot, with GPU acceleration on Adreno phones. `apt` works, and Windows programs run too: Wine comes with the desktop.
+Pocketop does four things: the desktop (with Wine), notifications, the phone screen, and the command line that reaches them. Everything else is yours to do in Ubuntu (next section).
+
+- **Desktop on the monitor.** Ubuntu runs inside the app, without root and without proot, with GPU acceleration on Adreno phones. `apt` works.
+- **Windows programs.** Wine is part of the desktop and is set up with it. Every Windows program goes into one folder, `~/.wine`, and its shortcuts appear in the KDE menu. x86 programs are translated, so they are slower than on a PC, and some don't work yet ([how to install one](docs/UBUNTU.md#wine-으로-windows-프로그램-깔기), Korean).
 - **The phone is the control panel.** Tiles, a phone terminal, camera, microphone and sound controls, and the place where you allow or refuse risky actions. One key sends the keyboard and mouse to the monitor or to the phone.
 - **High refresh rate.** Some phones lock external monitors to 60 Hz. Pocketop can get 120 Hz or more on the ones where a way is known.
 - **Game streaming** from a Windows PC running Apollo (Moonlight compatible).
-- **One command line, `pocketop`**, so you, a script or any assistant in the Ubuntu guest can change settings and read logs. `pocketop help` lists everything. Risky actions need your approval on the phone.
+- **One command line, `pocketop`**, so you, a script or any assistant in the Ubuntu guest can do what the phone screen does: change settings, read logs, open the desktop. `pocketop help` lists everything ([commands](docs/COMMANDS.md), Korean). Each command has a grade: some always work, some need Developer options in Pocketop, and risky ones need your approval on the phone (fingerprint or screen lock). A few things, such as turning on wireless debugging, can only be done on the phone screen.
+- **From another computer.** `pocketop remote open <Host>` opens a tunnel over ssh so a server can call the same commands, with the same grades and a shorter allow list. A notification stays on the phone while it is open ([remote tunnel](docs/REMOTE.md), Korean).
 
 <!-- Photos 2 to 4: the desktop with a few windows, an approval dialog, the phone terminal -->
 
 What comes next is in the [product requirements](docs/PRD.md) (Korean).
 
-## Programs and looks
+## What you do in Ubuntu
 
 Pocketop takes care of the desktop, Wine, notifications and the phone screen. Programs such as a browser, and how the desktop looks, are up to you in Ubuntu, with `apt` and the KDE settings. Ubuntu runs as root, so some programs need extra steps (such as Chrome and `--no-sandbox`): see [what you do yourself in Ubuntu](docs/UBUNTU.md) (Korean).
 
-The market and extensions were removed in 0.6.0. Programs and settings that an installed extension put in Ubuntu stay there, and the app doesn't remove them. The app only cleans up the extension engine files it put there itself, and only those nobody changed.
+There is no market, no extensions and no MCP server since 0.6.0. Programs and settings that an installed extension put in Ubuntu stay there, and the app doesn't remove them. The app only cleans up the extension engine files it put there itself, and only those nobody changed.
 
 ## Updates
 
@@ -119,6 +123,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) (Korean).
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | How the code is split and how frames, input and sound flow |
 | [docs/adr/](docs/adr/README.md) | Design decisions |
 | [docs/FINDINGS.md](docs/FINDINGS.md) | Device problems we hit, and their causes |
+| [docs/FEATURES.md](docs/FEATURES.md) | Every feature, where it is on screen and which command does it |
 | [docs/DEBUGGING.md](docs/DEBUGGING.md) | Logs, debug commands, measuring stutter and latency |
 | [GLOSSARY.md](GLOSSARY.md) | Terms |
 
