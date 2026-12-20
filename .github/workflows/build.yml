@@ -3,7 +3,7 @@
 # main push 에서는 이어서 개발판 Release build-<versionCode> 로, 태그 vX.Y.Z 를 올리면 안정판 Release 로 올린다. PR 은 APK 를 묶지 않는다 (아래 "세 층").
 # 안정판 내는 법: main 의 VERSION 과 같은 번호로 태그 vX.Y.Z 를 올린다. 그 뒤 main 의 VERSION 을 다음 번호로 올린다 (안 올리면 개발판 발행이 멈춘다).
 # versionCode 는 빌드 시각(분, tools/ci/version-code.sh. 안정판은 커밋 시각)이라 워크플로·저장소 이름이 바뀌어도 이어진다 (예전 run number 는 #231 에서 뗌).
-# 서명: 시크릿 POCKETOP_RELEASE_KEYSTORE_B64 가 있으면 그 키, 없으면 안드로이드 기본 debug 키 (build.gradle signingConfigs).
+# 서명: 시크릿 POCKETOP_RELEASE_KEYSTORE_B64 가 있으면 그 키, 없으면 안드로이드 기본 debug 키 (build.gradle signingConfigs). PR 에서는 키를 풀지 않는다 (push·수동 실행만, tools/ci/workflow-check.py).
 #   시크릿을 넣는 순간이 서명 키 교체다. fork PR 에는 시크릿이 오지 않아 debug 키로 서명된다.
 # runner: 비공개 저장소인 동안은 self-hosted x64 (꺼져 있으면 기다리다 24시간 뒤 취소). 공개 저장소가 되면 모두 GitHub-hosted(ubuntu-latest, 공개 저장소는 무료):
 #   fork PR 이 self-hosted 에서 남의 코드를 돌리지 않게 (ADR-0022). 공개 전환 전에 할 일은 ADR-0022 "공개 전환 절차".
@@ -121,7 +121,8 @@ jobs:
     if: needs.preflight.outputs.tests != 'false'
     # 비공개: self-hosted x64. 공개: GitHub-hosted (ADR-0022)
     runs-on: ${{ github.event.repository.private && fromJSON('["self-hosted","linux","x64"]') || 'ubuntu-latest' }}
-    timeout-minutes: 10
+    # 공개(GitHub-hosted)는 Wine·KWin 시험이 사용자 네임스페이스 대신 docker 로 가고 우분투 이미지를 실행마다 받는다
+    timeout-minutes: ${{ github.event.repository.private && 10 || 20 }}
     steps:
       - uses: actions/checkout@v4
 
@@ -328,7 +329,8 @@ jobs:
     needs: preflight
     if: needs.preflight.outputs.full != 'false' && needs.preflight.outputs.tests != 'false'
     runs-on: ${{ github.event.repository.private && fromJSON('["self-hosted","linux","x64"]') || 'ubuntu-latest' }}
-    timeout-minutes: 30
+    # 공개(GitHub-hosted)는 Plasma docker 이미지를 실행마다 짓는다 (몇 분)
+    timeout-minutes: ${{ github.event.repository.private && 30 || 45 }}
     steps:
       - uses: actions/checkout@v4
 
@@ -474,7 +476,8 @@ jobs:
     # x64 runner(공식 도구)에서만 만든다. 꺼져 있으면 대기하다 24시간 뒤 취소된다.
     # 공개 저장소면 GitHub-hosted (x64, 공식 도구 — 폰에 깔아도 되는 빌드, ADR-0022)
     runs-on: ${{ github.event.repository.private && fromJSON('["self-hosted","linux","x64"]') || 'ubuntu-latest' }}
-    timeout-minutes: 45
+    # 공개(GitHub-hosted)는 SDK 의 NDK·CMake 와 네이티브 캐시가 처음에 없다
+    timeout-minutes: ${{ github.event.repository.private && 45 || 60 }}
     outputs:
       # publish 잡이 같은 번호로 릴리스를 만든다
       version_code: ${{ steps.version.outputs.code }}
@@ -565,9 +568,12 @@ jobs:
           key: cxx-moonlight-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('android/build.gradle', 'android/moonlight/build.gradle', 'android/moonlight/src/main/jni/**') }}
 
       # 릴리스 키 (ADR-0022): 시크릿이 있을 때만 runner 임시 폴더에 풀고, 끝나면 지운다 (아래 "릴리스 키 지우기").
-      # 없으면 build.gradle 이 안드로이드 기본 debug 키로 서명한다
-      - name: 릴리스 키 (시크릿이 있을 때만)
+      # 없으면 build.gradle 이 안드로이드 기본 debug 키로 서명한다.
+      # PR 에서는 풀지 않는다: 키는 push·workflow_dispatch 에서만. PR 의 APK 는 아티팩트로 올라가고 공개 저장소의 아티팩트는 누구나 받는다
+      # (리뷰 전 코드에 정식 서명을 주지 않는다). 시험·검사는 debug 키로 지은 APK 로 그대로 돈다 (tools/ci/workflow-check.py 가 지킨다)
+      - name: 릴리스 키 (push·수동 실행에서 시크릿이 있을 때만)
         id: key
+        if: github.event_name != 'pull_request'
         env:
           KEYSTORE_B64: ${{ secrets.POCKETOP_RELEASE_KEYSTORE_B64 }}
           # 이 저장소의 main·태그 push 에서 키가 없으면 실패한다: debug 키로 서명한 판이 나가면 쓰던 폰에 덮어 깔리지 않는다
@@ -593,12 +599,14 @@ jobs:
       - name: assemble (debug · release)
         working-directory: android
         env:
-          POCKETOP_RELEASE_STORE_PASSWORD: ${{ secrets.POCKETOP_RELEASE_STORE_PASSWORD }}
-          POCKETOP_RELEASE_KEY_ALIAS: ${{ secrets.POCKETOP_RELEASE_KEY_ALIAS }}
-          POCKETOP_RELEASE_KEY_PASSWORD: ${{ secrets.POCKETOP_RELEASE_KEY_PASSWORD }}
+          # PR 에서는 비운다 (위 키 단계와 같은 까닭)
+          POCKETOP_RELEASE_STORE_PASSWORD: ${{ github.event_name != 'pull_request' && secrets.POCKETOP_RELEASE_STORE_PASSWORD || '' }}
+          POCKETOP_RELEASE_KEY_ALIAS: ${{ github.event_name != 'pull_request' && secrets.POCKETOP_RELEASE_KEY_ALIAS || '' }}
+          POCKETOP_RELEASE_KEY_PASSWORD: ${{ github.event_name != 'pull_request' && secrets.POCKETOP_RELEASE_KEY_PASSWORD || '' }}
           # 저장소가 비공개인 동안만 debug 도 릴리스 키로 서명한다 (시험 폰에 덮어 깔게). 공개 저장소의 아티팩트는 누구나 받는다:
-          # 릴리스 키로 서명한 debug APK 가 나가면 남의 폰의 정식판 위에 덮어 깔고 run-as 로 데이터를 꺼낼 수 있다 (ADR-0039)
-          POCKETOP_RELEASE_SIGN_DEBUG: ${{ github.event.repository.private }}
+          # 릴리스 키로 서명한 debug APK 가 나가면 남의 폰의 정식판 위에 덮어 깔고 run-as 로 데이터를 꺼낼 수 있다 (ADR-0039).
+          # PR 에서는 키를 풀지 않으므로 이 값과 상관없이 debug 키다
+          POCKETOP_RELEASE_SIGN_DEBUG: ${{ github.event.repository.private && github.event_name != 'pull_request' }}
           TESTS: ${{ needs.preflight.outputs.tests }}
         run: |
           if [ "$TESTS" = false ]; then ./gradlew :app:assembleRelease --no-daemon
