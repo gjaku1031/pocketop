@@ -9,6 +9,7 @@ import android.util.Log;
 import android.view.KeyEvent;
 import android.view.View;
 
+import io.github.gjaku1031.pocketop.screen.terminal.GhosttyView;
 import io.github.gjaku1031.pocketop.vt.GhosttyVt;
 import io.github.gjaku1031.pocketop.vt.Pty;
 
@@ -29,13 +30,13 @@ public class GhosttyBackend implements TerminalBackend {
     protected final Handler main = new Handler(Looper.getMainLooper());
     private final ExecutorService writer = Executors.newSingleThreadExecutor();
     GhosttyVt vt;
-    GhosttyView view;
-    int textSize;
-    Typeface typeface = Typeface.MONOSPACE;
+    public GhosttyView view;
+    public int textSize;
+    public Typeface typeface = Typeface.MONOSPACE;
     /** 줄 간격·글자 폭 배율 (1.0 = 폰트 기본) */
-    float lineScale = 1f, cellScale = 1f;
+    public float lineScale = 1f, cellScale = 1f;
     /** 글자 획을 덧그리는 두께 px, 0 이면 덧그리지 않음 (#222) */
-    float thicken;
+    public float thicken;
 
     public void setThicken(float px) {
         thicken = Math.max(0f, px);
@@ -48,13 +49,13 @@ public class GhosttyBackend implements TerminalBackend {
     }
 
     /** 굵게/기울임 전용 글꼴 (없으면 흉내) */
-    Typeface bold, italic, boldItalic;
+    public Typeface bold, italic, boldItalic;
 
     public void setStyleTypefaces(Typeface b, Typeface i, Typeface bi) {
         bold = b; italic = i; boldItalic = bi;
         if (view != null) view.applyFont();
     }
-    int cols = 80, rows = 24, cellW = 10, cellH = 20;
+    public int cols = 80, rows = 24, cellW = 10, cellH = 20;
 
     private int fd = -1, pid;
     private boolean inGuest;
@@ -154,7 +155,7 @@ public class GhosttyBackend implements TerminalBackend {
     }
 
     /** View 가 격자 크기를 정하면 호출 */
-    void onGrid(int c, int r, int cw, int ch) {
+    public void onGrid(int c, int r, int cw, int ch) {
         if (c == cols && r == rows && cw == cellW && ch == cellH) return;
         cols = c; rows = r; cellW = cw; cellH = ch;
         if (vt != null) vt.resize(c, r, cw, ch);

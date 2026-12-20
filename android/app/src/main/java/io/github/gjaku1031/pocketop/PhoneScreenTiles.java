@@ -23,7 +23,7 @@ import java.util.List;
  */
 public final class PhoneScreenTiles {
     /** LICENSES 는 설정 안의 라이선스 목록, LICENSE 는 그 가운데 하나의 글 (#15), REPORT 는 문제 보고 (#29, #191) */
-    enum Page { HOME, DESKTOP, AUDIO, MOONLIGHT, MIC, CAMERA, NOTICES, SETTINGS, LICENSES, LICENSE, REPORT }
+    public enum Page { HOME, DESKTOP, AUDIO, MOONLIGHT, MIC, CAMERA, NOTICES, SETTINGS, LICENSES, LICENSE, REPORT }
 
     static final String I_POWER = "\uf011", I_SOUND = "\uf028";
     /** 카메라·마이크와 빗금(골라서 끔): 머리줄과 같은 글리프 ({@link MediaInUse#glyph}, 사용자 12-06) */
@@ -250,7 +250,7 @@ public final class PhoneScreenTiles {
     }
 
     /** 마우스·키보드를 잡고 있는지. 문라이트 페이지의 단추도 이 말로 읽힌다 (#130) */
-    static String captured(boolean on) { return Texts.get(on ? R.string.pocketop_captured : R.string.pocketop_released); }
+    public static String captured(boolean on) { return Texts.get(on ? R.string.pocketop_captured : R.string.pocketop_released); }
 
     /** 데스크탑 페이지 마이크 타일의 부제: 고른 것 ('폰 마이크', '무음', '블루투스 · Buds'). 빠져서 대신 쓰는 중이면 '… 없음 — 폰 마이크' */
     private static String micSub(String key, boolean fallback) {

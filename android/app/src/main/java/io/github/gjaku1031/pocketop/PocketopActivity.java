@@ -32,6 +32,7 @@ import io.github.gjaku1031.pocketop.screen.monitor.MonitorPresentation;
 import io.github.gjaku1031.pocketop.screen.monitor.MonitorShow;
 import io.github.gjaku1031.pocketop.screen.monitor.PocketopCursor;
 import io.github.gjaku1031.pocketop.screen.settings.SettingsPage;
+import io.github.gjaku1031.pocketop.screen.terminal.PhoneTerminal;
 import io.github.gjaku1031.pocketop.session.AndroidPocketopQuit;
 import io.github.gjaku1031.pocketop.session.PocketopOff;
 import io.github.gjaku1031.pocketop.session.PocketopQuit;
@@ -55,7 +56,7 @@ public class PocketopActivity extends Activity implements Session.Ui, MouseContr
     /** 이 프로세스의 세션. onCreate 에서 받는다 */
     public Session session;
     /** 한/영 상태. 바뀌면 onHangulChanged 가 폰 터미널 키를 다시 그린다 (폰 화면에는 한/영 표시 없음, #293) */
-    final HangulInput hangul = new HangulInput(this::onHangulChanged);
+    public final HangulInput hangul = new HangulInput(this::onHangulChanged);
     final MouseController mouse = new MouseController(this);
     /** 마우스 지연 재기 (#233, 디버그 {@code gui "mouse lag"}): 기록은 mouseLag, 표시 시각을 받는 기기 쪽은 lagProbe (안드로이드 13 부터) */
     private final io.github.gjaku1031.pocketop.input.MouseLag mouseLag = new io.github.gjaku1031.pocketop.input.MouseLag(System::nanoTime);
@@ -86,7 +87,7 @@ public class PocketopActivity extends Activity implements Session.Ui, MouseContr
     io.github.gjaku1031.pocketop.clip.ClipboardHub clips;
     /** 데스크탑으로 내보내는 조합 (폰 터미널 것과 따로) */
     private final DesktopText desktopText = new DesktopText(hangul, new DesktopGuest());
-    final HangulInput.Composition guiText = desktopText.composition;
+    public final HangulInput.Composition guiText = desktopText.composition;
 
     /** 데스크탑 모니터 앱의 adapter (#163): 이 Activity 의 컴포지터 연결로 키를 보내고 떠날 때 뗀다. 붙는 곳은 세션의 모니터 앱 module */
     private final DesktopApp desktopApp = new DesktopApp(new DesktopApp.Compositor() {
@@ -175,14 +176,14 @@ public class PocketopActivity extends Activity implements Session.Ui, MouseContr
 
     /** 모니터 module (#353): 꽂혔는지·어느 화면인지·기준 화면이 모니터인지. 이 Activity 는 구독해 모니터 화면을 띄우고 다시 걸기만 한다 */
     private io.github.gjaku1031.pocketop.pacesetter.MonitorFeed monitor;
-    MonitorPresentation presentation;
+    public MonitorPresentation presentation;
     private int showRetries;
     /** 모니터 화면을 언제 띄울지: 예약은 하나라 겹치지 않는다 (#353) */
     private final MonitorShow show = new MonitorShow(new MonitorShow.Timer() {
         @Override public void post(Runnable r, long ms) { main.postDelayed(r, ms); }
         @Override public void remove(Runnable r) { main.removeCallbacks(r); }
     }, this::showOnExternal);
-    PhoneScreen pocketop;
+    public PhoneScreen pocketop;
     /** 폰 모달 (#16): 사람의 답을 기다리는 요청. 폰 화면이 보이는 동안만 뜬다 */
     private io.github.gjaku1031.pocketop.notice.AndroidNotices notices;
     io.github.gjaku1031.pocketop.notice.PhoneModal modal;
@@ -191,7 +192,7 @@ public class PocketopActivity extends Activity implements Session.Ui, MouseContr
     /** 폰 화면의 바탕. 포커스와 잡은 포인터를 쥐므로 Activity 가 사는 동안 하나다. 폰 화면은 그 안에 있다 */
     private android.widget.FrameLayout root;
     private io.github.gjaku1031.pocketop.ui.PocketopLook look;
-    PocketopSettings settings;
+    public PocketopSettings settings;
     private Typeface termTypeface;
     private boolean customFont;
 
@@ -429,7 +430,7 @@ public class PocketopActivity extends Activity implements Session.Ui, MouseContr
     }
 
     /** 폰 화면에 폰 화면을 보인다 (처음, 폰 터미널을 닫을 때) */
-    void showPocketop() { setContentView(root); }
+    public void showPocketop() { setContentView(root); }
 
     /** 지금 폰 화면의 모습 (#43) */
     io.github.gjaku1031.pocketop.ui.PocketopLook look() { return look; }
@@ -469,7 +470,7 @@ public class PocketopActivity extends Activity implements Session.Ui, MouseContr
     }
 
     /** 모니터 앱을 바꾼다 (폰 타일·문라이트 페이지·디버그 gui "app …"). 바꾸는 일은 모니터 앱 module ({@link MonitorApps#open}) */
-    void openApp(MonitorApp app) { session.apps().open(app); }
+    public void openApp(MonitorApp app) { session.apps().open(app); }
 
     /**
      * 모니터 상태 글이 바뀌었을 수 있다 (모니터를 띄울 때마다, #464): 폰 화면 상태 모으기에 알린다. 모니터 상태 창·설정의 모니터 묶음의
@@ -555,7 +556,7 @@ public class PocketopActivity extends Activity implements Session.Ui, MouseContr
     }
 
     /** 폰 터미널 글자 (조합 중 글자 포함): 사용자가 고른 터미널 글꼴 */
-    Typeface termTypeface() { return termTypeface; }
+    public Typeface termTypeface() { return termTypeface; }
 
     /**
      * 폰 쪽 아이콘 글꼴 (#462): 터미널 글꼴 설정과 무관하게 늘 내장 OpenMono Nerd ({@link io.github.gjaku1031.pocketop.ui.FontChoice}).
@@ -902,7 +903,7 @@ public class PocketopActivity extends Activity implements Session.Ui, MouseContr
     }
 
     /** 폰 화면을 만진 뒤: 포커스가 다른 뷰로 가면 잡은 마우스 이벤트가 그 뷰로 가서 사라진다 → root 로 되돌린다 */
-    void recapture() { capture.touched(); }
+    public void recapture() { capture.touched(); }
 
     /**
      * 잡은 마우스의 사건을 받은 뷰가 없으면 여기서 버린다 (F-162): 안드로이드 14 까지는 남은 이동을 화살표 키로, 버튼을
@@ -1077,7 +1078,7 @@ public class PocketopActivity extends Activity implements Session.Ui, MouseContr
     private final MouseController.Modal modalPointer = (x, y, down) -> { if (presentation != null) presentation.modal.pointer(x, y, down); };
     @Override public MouseController.Modal modal() { return capture.monitorModal() ? modalPointer : null; }
     /** 폰 터미널의 복사 (OSC 52)와 게임 스트리밍 안내의 '주소 복사' (#138) */
-    void copy(String text) {
+    public void copy(String text) {
         // 폰 클립보드에 넣는 길은 ClipboardHub 하나 ('복사했어요' 팝업을 숨기는 표시, #407)
         if (clips != null) clips.copy(text);
     }

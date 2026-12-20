@@ -11,18 +11,18 @@ import java.util.Arrays;
  * libghostty 는 프로그램이 같은 글을 다시 써도 그 줄을 바뀐 줄로 넘기므로, 칸을 견줘 실제로 바뀐 줄만 적는다.
  * 메인 스레드 전용.
  */
-final class TermRows {
+public final class TermRows {
     int cols, rows;
-    int[][] fg, bg;
-    short[][] flags, ul, start, len;
-    char[][] txt;
+    public int[][] fg, bg;
+    public short[][] flags, ul, start, len;
+    public char[][] txt;
     /** 기본 글자색·바탕색 (칸의 색이 "기본" 이면 이 값으로 그린다) */
-    int defFg = 0xFFE6E6E6, defBg = 0xFF000000;
+    public int defFg = 0xFFE6E6E6, defBg = 0xFF000000;
     /** 다시 기록해야 하는 줄. 그린 쪽이 기록한 뒤 false 로 */
-    boolean[] stale = new boolean[0];
+    public boolean[] stale = new boolean[0];
 
     /** 크기가 바뀌었으면 칸을 비우고 true (다음 스냅샷은 전체로 받아야 한다) */
-    boolean resize(int c, int r) {
+    public boolean resize(int c, int r) {
         if (txt != null && c == cols && r == rows) return false;
         cols = c; rows = r;
         fg = new int[r][c]; bg = new int[r][c];
@@ -33,13 +33,13 @@ final class TermRows {
         return true;
     }
 
-    void staleAll() { Arrays.fill(stale, true); }
+    public void staleAll() { Arrays.fill(stale, true); }
 
     /**
      * 스냅샷의 기본 색과 줄 n 개를 넣는다.
      * @return 그림이 바뀌었는가 (바뀐 줄이 있거나 기본 색이 바뀜). 같은 내용으로 다시 온 줄은 바뀐 것이 아니다
      */
-    boolean apply(ByteBuffer b, int n) {
+    public boolean apply(ByteBuffer b, int n) {
         boolean changed = false;
         int nb = b.getInt(3 * 4), nf = b.getInt(4 * 4);
         if (nb != defBg || nf != defFg) {   // 기본 색은 모든 칸의 색에 든다 (cellFg·cellBg)
