@@ -6,21 +6,21 @@ import android.os.Handler;
 import android.os.Looper;
 import android.util.Log;
 
-import io.github.gjaku1031.pocketop.failure.ShownFailure;
-import io.github.gjaku1031.pocketop.text.NotShown;
-import io.github.gjaku1031.pocketop.text.Texts;
-
 import java.io.File;
 import java.io.IOException;
 import java.util.concurrent.Callable;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
+
 import io.github.gjaku1031.pocketop.PhoneHeadline;
 import io.github.gjaku1031.pocketop.PocketopActivity;
 import io.github.gjaku1031.pocketop.PocketopCommands;
 import io.github.gjaku1031.pocketop.R;
 import io.github.gjaku1031.pocketop.Session;
+import io.github.gjaku1031.pocketop.failure.ShownFailure;
+import io.github.gjaku1031.pocketop.text.NotShown;
+import io.github.gjaku1031.pocketop.text.Texts;
 
 /**
  * 백업 진행 module({@link BackupRunner}, #480)의 Pocketop 쪽: 백업 파일 일({@link Backup}), 데스크탑 내리기·풀기(모니터 앱 module),

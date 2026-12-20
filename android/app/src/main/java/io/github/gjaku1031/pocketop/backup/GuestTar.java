@@ -5,6 +5,7 @@ import android.util.Log;
 import io.github.gjaku1031.pocketop.R;
 import io.github.gjaku1031.pocketop.failure.FailureText;
 import io.github.gjaku1031.pocketop.failure.ShownFailure;
+import io.github.gjaku1031.pocketop.guest.LinuxRuntime;
 import io.github.gjaku1031.pocketop.text.NotShown;
 import io.github.gjaku1031.pocketop.text.Texts;
 
@@ -17,7 +18,6 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
-import io.github.gjaku1031.pocketop.guest.LinuxRuntime;
 
 /**
  * Pocketop 백업의 우분투 칸(linuxfs/…)을 tar 로 묶고 푼다 (#231).

@@ -14,6 +14,7 @@ import io.github.gjaku1031.pocketop.BuildConfig;
 import io.github.gjaku1031.pocketop.R;
 import io.github.gjaku1031.pocketop.capability.Capabilities;
 import io.github.gjaku1031.pocketop.failure.ShownFailure;
+import io.github.gjaku1031.pocketop.log.LogPick;
 import io.github.gjaku1031.pocketop.moonlight.AndroidStreamEngine;
 import io.github.gjaku1031.pocketop.pacesetter.ActualRefreshFeed;
 import io.github.gjaku1031.pocketop.pacesetter.MonitorFeed;
@@ -31,7 +32,6 @@ import java.util.Date;
 import java.util.List;
 import java.util.Locale;
 import java.util.function.Predicate;
-import io.github.gjaku1031.pocketop.log.LogPick;
 
 /** 이 폰에서 보고를 모으고 파일로 낸다 (#29). 뒷 스레드에서 부른다. 담는 것의 목록은 ADR-0047 */
 public final class AndroidReport {

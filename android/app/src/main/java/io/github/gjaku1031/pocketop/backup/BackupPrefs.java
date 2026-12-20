@@ -5,7 +5,6 @@ import io.github.gjaku1031.pocketop.failure.ShownFailure;
 import io.github.gjaku1031.pocketop.settings.DeviceValues;
 import io.github.gjaku1031.pocketop.text.Texts;
 
-
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;

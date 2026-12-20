@@ -1,4 +1,4 @@
-package io.github.gjaku1031.pocketop;
+package io.github.gjaku1031.pocketop.settings;
 
 import android.content.ContentResolver;
 import android.content.Context;
@@ -11,10 +11,9 @@ import android.os.Handler;
 import android.os.Looper;
 import android.util.Log;
 
+import io.github.gjaku1031.pocketop.R;
 import io.github.gjaku1031.pocketop.failure.FailureText;
 import io.github.gjaku1031.pocketop.failure.ShownFailure;
-import io.github.gjaku1031.pocketop.settings.PocketopSettings;
-import io.github.gjaku1031.pocketop.settings.TileIcons;
 import io.github.gjaku1031.pocketop.text.Texts;
 
 import java.io.File;
@@ -42,7 +41,7 @@ public final class TileIconFiles {
 
     private TileIconFiles() { }
 
-    static File dir(Context c) { return new File(c.getFilesDir(), TileIcons.DIR); }
+    public static File dir(Context c) { return new File(c.getFilesDir(), TileIcons.DIR); }
 
     /**
      * 고른 그림을 그 타일의 아이콘으로. 움직이는 GIF·WebP 는 받은 그대로({@link TileIcons#MAX_BYTES} 까지), 나머지는 줄여 다시 쓴다.
@@ -50,7 +49,7 @@ public final class TileIconFiles {
      * @param saved  메인 스레드에서: 바뀐 파일 이름
      * @param failed 메인 스레드에서: 사람에게 보일 까닭
      */
-    static void save(Context c, String id, Uri uri, int tilePx, Consumer<String> saved, Consumer<String> failed) {
+    public static void save(Context c, String id, Uri uri, int tilePx, Consumer<String> saved, Consumer<String> failed) {
         Context app = c.getApplicationContext();
         Handler main = new Handler(Looper.getMainLooper());
         WRITES.execute(() -> {
@@ -65,7 +64,7 @@ public final class TileIconFiles {
     }
 
     /** 그 타일을 기본 아이콘으로. 짝이 없으면 아무 일 없다. 끝나면 메인 스레드에서 지운 파일 이름 (없었으면 null) */
-    static void drop(Context c, String id, Consumer<String> dropped) {
+    public static void drop(Context c, String id, Consumer<String> dropped) {
         Context app = c.getApplicationContext();
         Handler main = new Handler(Looper.getMainLooper());
         WRITES.execute(() -> {
@@ -85,7 +84,7 @@ public final class TileIconFiles {
      * 짝과 폴더를 맞춘다 ({@link TileIcons#tidy}): 앱이 뜰 때. 백업을 복원하면 앱이 다시 뜨므로 옛 백업으로 짝이 없어진 그림도 여기서 지워진다.
      * @param gone 아주 사라진 타일인가 (지운 즐겨찾기)
      */
-    static void tidy(Context c, Predicate<String> gone) {
+    public static void tidy(Context c, Predicate<String> gone) {
         Context app = c.getApplicationContext();
         WRITES.execute(() -> tidy(app, new PocketopSettings(app), gone));
     }

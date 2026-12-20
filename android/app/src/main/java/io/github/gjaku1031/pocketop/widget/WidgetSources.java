@@ -1,9 +1,13 @@
-package io.github.gjaku1031.pocketop;
+package io.github.gjaku1031.pocketop.widget;
 
 import android.content.Context;
 import android.os.Handler;
 import android.os.Looper;
 
+import io.github.gjaku1031.pocketop.MonitorApp;
+import io.github.gjaku1031.pocketop.PocketopApp;
+import io.github.gjaku1031.pocketop.Session;
+import io.github.gjaku1031.pocketop.TimeZoneWatch;
 import io.github.gjaku1031.pocketop.notify.SideAlerts;
 import io.github.gjaku1031.pocketop.moonlight.StreamUsage;
 import io.github.gjaku1031.pocketop.text.NotShown;
@@ -12,10 +16,6 @@ import io.github.gjaku1031.pocketop.usage.BatteryBadge;
 import io.github.gjaku1031.pocketop.usage.UsageRows;
 import io.github.gjaku1031.pocketop.usage.UsageSampler;
 import io.github.gjaku1031.pocketop.usage.UsageSnapshot;
-import io.github.gjaku1031.pocketop.widget.BuiltinWidgets;
-import io.github.gjaku1031.pocketop.widget.SharedSources;
-import io.github.gjaku1031.pocketop.widget.WidgetEngine;
-import io.github.gjaku1031.pocketop.widget.WidgetValue;
 
 import java.util.List;
 import java.util.Locale;
@@ -28,12 +28,12 @@ import java.util.function.Consumer;
  * ({@link SharedSources}). 메인 스레드 전용
  */
 @NotShown("디버그 인텐트의 답과 로그")
-final class WidgetSources {
+public final class WidgetSources {
     @android.annotation.SuppressLint("StaticFieldLeak")   // 쥐고 있는 것은 앱 Context 다 (of 가 getApplicationContext 로 바꿔 넣는다)
     private static WidgetSources instance;
 
     /** 이 프로세스의 것 (처음 부를 때 만든다) */
-    static WidgetSources of(Context c, Session session) {
+    public static WidgetSources of(Context c, Session session) {
         if (instance == null) instance = new WidgetSources(c.getApplicationContext(), session);
         return instance;
     }
@@ -60,7 +60,7 @@ final class WidgetSources {
         sampler = new UsageSampler(app, s -> { snapshot = s; drawUsage(); });
     }
 
-    Map<String, WidgetEngine.Source> all() { return all; }
+    public Map<String, WidgetEngine.Source> all() { return all; }
 
     // ================= 시계 =================
     private Runnable openClock(Consumer<WidgetValue> out) {
@@ -77,7 +77,7 @@ final class WidgetSources {
     }
 
     /** 지금 시각을 낸다. 언어가 바뀌었을 때도 */
-    void tick() { if (clock != null) clock.accept(WidgetValue.text(SideClock.format(System.currentTimeMillis()))); }
+    public void tick() { if (clock != null) clock.accept(WidgetValue.text(SideClock.format(System.currentTimeMillis()))); }
 
     // ================= 배터리 =================
     private Runnable openBattery(Consumer<WidgetValue> out) {
@@ -132,7 +132,7 @@ final class WidgetSources {
      * {@code battery <%> charging|full|plugged|protected|battery} 는 배터리 위젯을 가짜 값으로 (#464 실기: '충전 안 됨' 아이콘),
      * {@code battery off} 는 진짜 값으로
      */
-    String debug(String command) {
+    public String debug(String command) {
         String c = command.trim();
         if (c.equals("battery") || c.startsWith("battery ")) return fakeBattery(c.substring("battery".length()).trim());
         switch (c) {

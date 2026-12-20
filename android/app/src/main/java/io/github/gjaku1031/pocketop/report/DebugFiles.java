@@ -1,4 +1,4 @@
-package io.github.gjaku1031.pocketop;
+package io.github.gjaku1031.pocketop.report;
 
 import static java.nio.file.attribute.PosixFilePermission.GROUP_EXECUTE;
 import static java.nio.file.attribute.PosixFilePermission.GROUP_READ;
@@ -7,6 +7,7 @@ import static java.nio.file.attribute.PosixFilePermission.OWNER_WRITE;
 
 import android.content.Context;
 
+import io.github.gjaku1031.pocketop.PocketopActivity;
 import io.github.gjaku1031.pocketop.text.NotShown;
 
 import java.io.File;
@@ -26,7 +27,7 @@ import java.util.Set;
  * 그 자리의 그룹(ext_data_rw)에 셸이 들어 있고, 그 밖(다른 앱)에는 열지 않는다.
  * 정해 둔 로그만 옮긴다. 키·설정·백업·우분투 파일은 옮기지 않는다. 개발자 옵션을 끄면 지운다.
  */
-final class DebugFiles {
+public final class DebugFiles {
     /** {files 아래의 폴더, 이름의 끝}. tools/dev/adb-env.sh 의 도구들이 읽는 것과 같다 */
     private static final String[][] LOGS = {{"gui", ".log"}, {"", "guest-install.log"}, {"moonlight", "frames.csv"}, {"moonlight/log", ".log"}, {"moonlight/log/bad", ".csv"}};
 
@@ -38,7 +39,7 @@ final class DebugFiles {
     }
 
     @NotShown("디버그 인텐트의 답")
-    static String copy(Context c) {
+    public static String copy(Context c) {
         File to = dir(c);
         if (to == null) return "실패: 바깥 저장소가 없음";
         try {
@@ -52,7 +53,7 @@ final class DebugFiles {
     }
 
     /** 돌려주는 값: 옮긴 파일 수. 셸이 읽지 못할 것이 하나라도 있으면 던진다 */
-    static int copy(File from, File to) throws IOException {
+    public static int copy(File from, File to) throws IOException {
         int n = 0;
         for (String[] l : LOGS) {
             File[] found = new File(from, l[0]).listFiles((d, name) -> name.endsWith(l[1]));
@@ -81,7 +82,7 @@ final class DebugFiles {
 
     private static boolean groupCan(Path p, PosixFilePermission what) throws IOException { return Files.getPosixFilePermissions(p).contains(what); }
 
-    static void clear(Context c) {
+    public static void clear(Context c) {
         File d = dir(c);
         try {
             if (d != null) clear(d);

@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
+
 import io.github.gjaku1031.pocketop.report.Redactor;
 
 /** 보고에 어느 줄이 들어가는지 (#29): 적힌 것만 */

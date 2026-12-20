@@ -1,5 +1,6 @@
 package io.github.gjaku1031.pocketop.report;
 
+import io.github.gjaku1031.pocketop.log.Masked;
 import io.github.gjaku1031.pocketop.text.NotShown;
 
 import java.util.ArrayList;
@@ -9,7 +10,6 @@ import java.util.Set;
 import java.util.TreeSet;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
-import io.github.gjaku1031.pocketop.log.Masked;
 
 /**
  * 폰을 떠날 글에서 개인 값을 지운다 (결정 75, ADR-0047). 보고의 모든 줄이 여기를 지난다.

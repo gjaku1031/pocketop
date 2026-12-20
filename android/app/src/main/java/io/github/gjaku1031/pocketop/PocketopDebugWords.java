@@ -7,6 +7,7 @@ import android.util.Log;
 
 import io.github.gjaku1031.pocketop.input.MouseCircle;
 import io.github.gjaku1031.pocketop.text.NotShown;
+import io.github.gjaku1031.pocketop.report.DebugFiles;
 
 /**
  * PocketopActivity 가 디버그 명령 등록표({@link DebugCommands}, #483)에 붙이는 키·낱말: 해석은 {@link DebugWords}, 여기는 그것을 이 Activity 의

@@ -26,6 +26,7 @@ import io.github.gjaku1031.pocketop.widget.BuiltinWidgets;
 import io.github.gjaku1031.pocketop.widget.Widget;
 import io.github.gjaku1031.pocketop.widget.WidgetEngine;
 import io.github.gjaku1031.pocketop.widget.WidgetRows;
+import io.github.gjaku1031.pocketop.widget.WidgetSources;
 import io.github.gjaku1031.pocketop.widget.WidgetValue;
 
 import java.util.HashMap;
