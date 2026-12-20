@@ -383,6 +383,7 @@ public class PhoneScreen implements TileGrid.Listener {
         moonPage.view.setVisibility(p == Page.MOONLIGHT ? View.VISIBLE : View.GONE);
         if (p == Page.MOONLIGHT) moonPage.shown();
         settingsView.view.setVisibility(p == Page.SETTINGS ? View.VISIBLE : View.GONE);
+        if (p != Page.SETTINGS) settingsView.closeInfo();
         if (p != Page.SETTINGS) hidePick();   // 즐겨찾기의 창도 다른 페이지로 가면 닫힌다
         if (!CableHelp.on(p)) cablePopup.setVisibility(View.GONE);
         licensePage.list.setVisibility(p == Page.LICENSES ? View.VISIBLE : View.GONE);
@@ -414,6 +415,7 @@ public class PhoneScreen implements TileGrid.Listener {
         if (popup.getVisibility() == View.VISIBLE) { closePopup(); return true; }
         if (cablePopup.getVisibility() == View.VISIBLE) { closeCableHelp(); return true; }
         if (pickPopup.getVisibility() == View.VISIBLE) { closePick(); return true; }
+        if (settingsView.closeInfo()) return true;   // ⓘ 말풍선
         if (tiles.back() == null) return false;
         back();
         return true;
