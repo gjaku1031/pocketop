@@ -93,7 +93,8 @@ class WirelessAutoOffTest {
     @Test void 상태_출력의_무선_디버깅_줄은_실제_켜짐과_USB_디버깅_때문에_쉬는지를_말한다() {
         TestTexts.use("en");
         try {
-            assertEquals("Wireless debugging: On · turn on USB debugging to keep wireless debugging off", WirelessAutoOff.statusLine(true, false, true));
+            assertEquals("Wireless debugging: On · kept on because USB debugging is off", WirelessAutoOff.statusLine(true, false, true));
+            assertEquals("Wireless debugging: Off", WirelessAutoOff.statusLine(false, false, true), "USB 디버깅이 꺼진 채 사람이 껐다");
             assertEquals("Wireless debugging: Off · kept off by Pocketop", WirelessAutoOff.statusLine(false, true, false));
             assertEquals("Wireless debugging: Off", WirelessAutoOff.statusLine(false, false, false), "사람이 껐고 스스로 끄기가 맡지 않았다");
             assertEquals("Wireless debugging: On", WirelessAutoOff.statusLine(true, false, false));

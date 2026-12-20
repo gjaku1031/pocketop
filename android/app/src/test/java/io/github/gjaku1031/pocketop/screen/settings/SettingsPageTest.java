@@ -315,21 +315,21 @@ class SettingsPageTest {
         wirelessRow(wireless("on", true, Pairing.PAIRED, PacesetterStatus.APPLIED), "준비됨", NOTHING, OFF, true);
     }
 
-    @Test void USB_디버깅이_꺼져_스스로_끄기가_쉬면_줄과_설명이_그_뜻을_말한다() {
+    @Test void USB_디버깅이_꺼져_스스로_끄기가_쉬면_줄은_준비됨이고_설명에만_이유가_있다() {
         Row ready = row(PocketopSettings.WIRELESS_USE, values(Map.of(PocketopSettings.WIRELESS_USE, "on"), false, false,
                 new SettingsPage.Connection(true, Pairing.PAIRED, PacesetterStatus.APPLIED, null, false, true)));
-        wirelessRow(ready, "준비됨 · USB 디버깅을 켜면 무선 디버깅을 꺼 둠", NOTHING, OFF, true);
-        assertTrue(ready.info().contains("USB 디버깅이 꺼져 있으면"), "까닭은 ⓘ 뒤에");
+        wirelessRow(ready, "준비됨", NOTHING, OFF, true);
+        assertTrue(ready.info().contains("USB 디버깅이 꺼진 폰에서는"), "USB 디버깅을 권하지 않는다: 이유는 ⓘ 에만");
         Row off = row(PocketopSettings.WIRELESS_USE, values(Map.of(PocketopSettings.WIRELESS_USE, "on"), false, false,
                 new SettingsPage.Connection(false, Pairing.PAIRED, PacesetterStatus.WIRELESS_OFF, null, false, true)));
         wirelessRow(off, "무선 디버깅 켜기 필요", OPEN, OFF, false);
-        assertTrue(off.info().contains("USB 디버깅이 꺼져 있으면"), "사람이 꺼 상주가 죽었으면 켜기 필요, 까닭은 ⓘ");
+        assertTrue(off.info().contains("USB 디버깅이 꺼진 폰에서는"), "사람이 꺼 상주가 죽었으면 켜기 필요, 까닭은 ⓘ");
         Row usb = row(PocketopSettings.WIRELESS_USE, values(Map.of(PocketopSettings.WIRELESS_USE, "on"), false, false,
                 new SettingsPage.Connection(true, Pairing.PAIRED, PacesetterStatus.APPLIED)));
-        assertFalse(usb.info().contains("USB 디버깅이 꺼져 있으면"), "USB 디버깅이 켜져 있으면 말하지 않는다");
+        assertFalse(usb.info().contains("USB 디버깅이 꺼진 폰에서는"), "USB 디버깅이 켜져 있으면 말하지 않는다");
         TestTexts.use("en");
         try {
-            assertEquals("Ready · turn on USB debugging to keep wireless debugging off", row(PocketopSettings.WIRELESS_USE, values(Map.of(PocketopSettings.WIRELESS_USE, "on"), false, false,
+            assertEquals("Ready", row(PocketopSettings.WIRELESS_USE, values(Map.of(PocketopSettings.WIRELESS_USE, "on"), false, false,
                     new SettingsPage.Connection(true, Pairing.PAIRED, PacesetterStatus.APPLIED, null, false, true))).sub());
         } finally {
             TestTexts.use("ko");

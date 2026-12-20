@@ -534,6 +534,7 @@
     <string name="pocketop_moonlight">Game streaming: %1$s</string>
     <string name="pocketop_waiting">Waiting for the user: %1$s</string>
     <string name="pocketop_wireless">Wireless debugging: %1$s</string>
+    <string name="pocketop_wireless_usb_off">kept on because USB debugging is off</string>
     <string name="pocketop_wireless_kept_off">kept off by Pocketop</string>
     <string name="pocketop_last_job">Last scheduled job: %1$s</string>
     <string name="pocketop_file_missing">File not found: %1$s (use a guest path; phone storage is /sdcard/…)</string>
@@ -845,8 +846,7 @@
     <string name="settings_wireless_enter_code">Enter the 6-digit code in the notification</string>
     <string name="settings_wireless_ready">Ready</string>
     <string name="settings_wireless_kept_off">Ready · wireless debugging kept off</string>
-    <string name="wireless_usb_hint">turn on USB debugging to keep wireless debugging off</string>
-    <string name="settings_wireless_usb_info">With USB debugging off, turning off wireless debugging also stops the shell helpers, so Pocketop keeps wireless debugging off only while USB debugging is on</string>
+    <string name="settings_wireless_usb_info">With USB debugging off, wireless debugging stays on (with both off, Android stops the shell helpers)</string>
     <string name="settings_info_show">Show description</string>
     <string name="settings_info_hide">Hide description</string>
     <string name="settings_pair_sub">Opens Developer options. With Wi-Fi on, open Wireless debugging &gt; “Pair device with pairing code” and enter the 6-digit code in Pocketop’s notification</string>
