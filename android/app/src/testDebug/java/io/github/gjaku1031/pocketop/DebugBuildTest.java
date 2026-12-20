@@ -3,6 +3,8 @@ package io.github.gjaku1031.pocketop;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.gjaku1031.pocketop.notice.UnlockSkip;
+import io.github.gjaku1031.pocketop.screen.settings.SettingsPage;
+import io.github.gjaku1031.pocketop.screen.settings.SettingsUbuntu;
 import io.github.gjaku1031.pocketop.settings.PocketopSettings;
 
 import org.junit.jupiter.api.Test;

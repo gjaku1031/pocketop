@@ -31,6 +31,7 @@ import io.github.gjaku1031.pocketop.screen.monitor.CursorSprite;
 import io.github.gjaku1031.pocketop.screen.monitor.MonitorPresentation;
 import io.github.gjaku1031.pocketop.screen.monitor.MonitorShow;
 import io.github.gjaku1031.pocketop.screen.monitor.PocketopCursor;
+import io.github.gjaku1031.pocketop.screen.settings.SettingsPage;
 import io.github.gjaku1031.pocketop.session.AndroidPocketopQuit;
 import io.github.gjaku1031.pocketop.session.PocketopOff;
 import io.github.gjaku1031.pocketop.session.PocketopQuit;

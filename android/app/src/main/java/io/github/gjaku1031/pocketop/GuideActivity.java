@@ -34,6 +34,7 @@ import io.github.gjaku1031.pocketop.pacesetter.MonitorPacesetter;
 import io.github.gjaku1031.pocketop.pacesetter.PacesetterStatus;
 import io.github.gjaku1031.pocketop.pacesetter.SecureSettingsGrant;
 import io.github.gjaku1031.pocketop.pacesetter.WirelessDebugging;
+import io.github.gjaku1031.pocketop.screen.settings.SettingsPage;
 import io.github.gjaku1031.pocketop.settings.PocketopSettings;
 import io.github.gjaku1031.pocketop.settings.SettingEffects;
 import io.github.gjaku1031.pocketop.setup.DesktopStep;

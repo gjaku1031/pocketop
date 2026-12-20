@@ -14,6 +14,8 @@ import io.github.gjaku1031.pocketop.pacesetter.MonitorFeed;
 import io.github.gjaku1031.pocketop.pacesetter.MonitorPacesetter;
 import io.github.gjaku1031.pocketop.pacesetter.WirelessDebugging;
 import io.github.gjaku1031.pocketop.screen.monitor.MonitorShow;
+import io.github.gjaku1031.pocketop.screen.settings.SettingsPage;
+import io.github.gjaku1031.pocketop.screen.settings.UbuntuInfo;
 import io.github.gjaku1031.pocketop.session.Session;
 import io.github.gjaku1031.pocketop.settings.PocketopSettings;
 import io.github.gjaku1031.pocketop.settings.HomeSlots;

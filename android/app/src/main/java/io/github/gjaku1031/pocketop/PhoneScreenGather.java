@@ -7,6 +7,7 @@ import io.github.gjaku1031.pocketop.media.MediaInUse;
 import io.github.gjaku1031.pocketop.media.MicChoice;
 import io.github.gjaku1031.pocketop.monitorapp.MonitorApp;
 import io.github.gjaku1031.pocketop.pacesetter.PacesetterStatus;
+import io.github.gjaku1031.pocketop.screen.settings.SettingsPage;
 
 import java.util.List;
 import java.util.concurrent.Executor;

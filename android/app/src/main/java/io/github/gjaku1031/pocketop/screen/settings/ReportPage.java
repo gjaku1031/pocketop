@@ -1,4 +1,4 @@
-package io.github.gjaku1031.pocketop;
+package io.github.gjaku1031.pocketop.screen.settings;
 
 import android.content.ActivityNotFoundException;
 import android.content.ClipData;
@@ -12,6 +12,9 @@ import android.widget.LinearLayout;
 import android.widget.ListView;
 import android.widget.TextView;
 
+import io.github.gjaku1031.pocketop.PhoneHeadline;
+import io.github.gjaku1031.pocketop.PocketopActivity;
+import io.github.gjaku1031.pocketop.R;
 import io.github.gjaku1031.pocketop.failure.FailureText;
 import io.github.gjaku1031.pocketop.report.AndroidReport;
 import io.github.gjaku1031.pocketop.report.Report;
@@ -26,8 +29,8 @@ import java.util.List;
  * 열 때 한 번 모으고, 보인 그 글을 저장하고 공유한다. 사람이 공유를 고르기 전에는 폰 밖으로 나가는 것이 없다.
  * 앱이 저절로 보내는 크래시 보고는 0.6.0 에서 없앴다 (결정 115): 죽은 자리는 폰에만 남고 이 보고의 '앱이 꺼진 기록' 묶음에 든다.
  */
-final class ReportPage {
-    final LinearLayout view;
+public final class ReportPage {
+    public final LinearLayout view;
     private final PocketopActivity act;
     private final TextView status;
     private final Lines lines = new Lines();
@@ -36,7 +39,7 @@ final class ReportPage {
     /** 열 때마다 는다: 늦게 끝난 앞의 모으기가 새것을 덮지 않게 */
     private int opened;
 
-    ReportPage(PocketopActivity act) {
+    public ReportPage(PocketopActivity act) {
         this.act = act;
         view = SettingsView.column(act);
         view.setPadding(28, 8, 28, 20);
@@ -67,7 +70,7 @@ final class ReportPage {
     }
 
     /** 페이지를 열었다: 다시 모은다 */
-    void shown() {
+    public void shown() {
         int mine = ++opened;
         report = null;
         lines.set(List.of());
@@ -121,7 +124,7 @@ final class ReportPage {
         }
     }
 
-    String describe() { return status.getText() + " | " + lines.getCount(); }
+    public String describe() { return status.getText() + " | " + lines.getCount(); }
 
     /** 줄마다 뷰 하나: 수천 줄을 글 하나로 그리면 화면이 멈춘다 */
     private final class Lines extends BaseAdapter {

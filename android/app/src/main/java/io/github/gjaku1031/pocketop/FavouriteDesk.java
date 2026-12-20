@@ -17,6 +17,7 @@ import io.github.gjaku1031.pocketop.monitorapp.MonitorApp;
 import io.github.gjaku1031.pocketop.monitorapp.MonitorApps;
 import io.github.gjaku1031.pocketop.monitorapp.MonitorNotice;
 import io.github.gjaku1031.pocketop.moonlight.StreamPc;
+import io.github.gjaku1031.pocketop.screen.settings.SettingsView;
 import io.github.gjaku1031.pocketop.session.Session;
 import io.github.gjaku1031.pocketop.settings.PocketopSettings;
 import io.github.gjaku1031.pocketop.settings.HomeSlots;

@@ -1,5 +1,6 @@
 package io.github.gjaku1031.pocketop;
 
+import io.github.gjaku1031.pocketop.screen.settings.SettingsPage;
 import io.github.gjaku1031.pocketop.ui.TileGrid;
 
 import java.util.List;

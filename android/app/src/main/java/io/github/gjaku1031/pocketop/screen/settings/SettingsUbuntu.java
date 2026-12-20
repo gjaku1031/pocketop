@@ -1,9 +1,10 @@
-package io.github.gjaku1031.pocketop;
+package io.github.gjaku1031.pocketop.screen.settings;
 
-import io.github.gjaku1031.pocketop.SettingsPage.Kind;
-import io.github.gjaku1031.pocketop.SettingsPage.Option;
-import io.github.gjaku1031.pocketop.SettingsPage.Press;
-import io.github.gjaku1031.pocketop.SettingsPage.Row;
+import io.github.gjaku1031.pocketop.R;
+import io.github.gjaku1031.pocketop.screen.settings.SettingsPage.Kind;
+import io.github.gjaku1031.pocketop.screen.settings.SettingsPage.Option;
+import io.github.gjaku1031.pocketop.screen.settings.SettingsPage.Press;
+import io.github.gjaku1031.pocketop.screen.settings.SettingsPage.Row;
 import io.github.gjaku1031.pocketop.guest.GuestSize;
 import io.github.gjaku1031.pocketop.text.Texts;
 
@@ -28,9 +29,9 @@ public final class SettingsUbuntu {
      * @param lastBackup  "3일 전"
      * @param later       종료할 때 하기로 한 명령 (없으면 null)
      */
-    record Ubuntu(boolean installed, String version, int rev, boolean old, boolean desktop, boolean desktopDone, boolean desktopRemovable, boolean wine,
+    public record Ubuntu(boolean installed, String version, int rev, boolean old, boolean desktop, boolean desktopDone, boolean desktopRemovable, boolean wine,
                   String doing, boolean stoppable, String failed, GuestSize size, String lastBackup, String later) {
-        static final Ubuntu NONE = new Ubuntu(false, "", 0, false, false, false, false, false, null, false, null, null, "", null);
+        public static final Ubuntu NONE = new Ubuntu(false, "", 0, false, false, false, false, false, null, false, null, null, "", null);
     }
 
     public static final String REFRESH = "ubuntu_refresh", RESTORE = "backup_import";

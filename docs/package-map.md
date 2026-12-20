@@ -14,17 +14,15 @@
 
 | 차례 | 묶음 | 파일 | 줄 | 부르는 파일 | 짧은 이름 | 공개로 | 시험 | 이름이 적힌 곳 | 위험 |
 |---|---|---|---|---|---|---|---|---|---|
-| 8 | 화면 `screen.settings` | 7 | 1106 | 10 | 5 | 4 | 6 | 없음 | 낮음 |
 | 9 | 화면 `screen.moonlight`·`screen.terminal` | 3 | 1448 | 3 | 8 | 1 | 2 | `android/app/lint-baseline.xml` | 낮음: lint 기준선 경로 |
 | 10 | 화면 `screen.notice`·`screen.guide` | 5 | 1036 | 4 | 10 | 0 | 1 | `docs/FINDINGS.md` | 보통: package-private 멤버를 넓힐 것이 많다 |
-| 11 | 화면 `screen.phone` | 20 | 3890 | 14 | 12 | 4 | 12 | `android/app/lint-baseline.xml` | 높음: 크기, `PocketopActivity` 와 서로 package-private 를 부른다, lint 기준선 경로 |
+| 11 | 화면 `screen.phone` | 20 | 3902 | 14 | 6 | 3 | 12 | `android/app/lint-baseline.xml` | 높음: 크기, `PocketopActivity` 와 서로 package-private 를 부른다, lint 기준선 경로 |
 | 12 | 명령 `command` (다른 워커 뒤) | 4 | 1739 | 10 | 8 | 2 | 1 | `tools/ci/error-text-allow.txt` | 보통: 다른 워커의 파일과 겹친다 |
 
-옮긴 묶음: 1 기반 `log` (#276) · 2 기능 `backup` (#276) · 3 작은 자리 옮김 (#276) · 4 기능 `monitorapp` (#PR) · 5 기능 `input` 으로 합치기 (#PR) · 6 기능 `session` (#PR) · 7 화면 `screen.monitor` (#PR). 그 파일은 아래 표에서 새 자리에 있다.
+옮긴 묶음: 1 기반 `log` (#276) · 2 기능 `backup` (#276) · 3 작은 자리 옮김 (#276) · 4 기능 `monitorapp` (#PR) · 5 기능 `input` 으로 합치기 (#PR) · 6 기능 `session` (#PR) · 7 화면 `screen.monitor` (#PR) · 8 화면 `screen.settings` (#PR). 그 파일은 아래 표에서 새 자리에 있다.
 
 묶음마다 더 볼 것:
 
-- **8. 화면 `screen.settings`**: `Legal` 은 빌드의 `legalAssets` 와 짝이지만 클래스 이름은 빌드가 모른다.
 - **9. 화면 `screen.moonlight`·`screen.terminal`**: `GhosttyView` 는 `terminal.GhosttyBackend` 가 부른다(기능 → 화면, 옮긴 뒤에도 남음).
 - **10. 화면 `screen.notice`·`screen.guide`**: 다섯 클래스는 이미 public 이지만 `notice.PhoneModal`·`MonitorModal` 은 같은 패키지의 package-private 멤버(`Notices`·`ModalRule` 등)를 많이 쓴다: 메서드를 넓힐 것이 많을 수 있다. `setup.SetupActivity` 는 매니페스트라 옮기지 않는다.
 - **11. 화면 `screen.phone`**: 가장 크다(20 파일). `PhoneScreen` 과 `PocketopActivity` 가 서로의 package-private 를 많이 부른다. 둘로 쪼개도 된다(상태·타일 순수 클래스 먼저, 뷰 나중).
@@ -54,8 +52,6 @@
 | `FavouriteDesk` | `screen.phone` | 11 | 즐겨찾기 타일 화면 |  |
 | `GuestPictures` | `screen.phone` | 11 | 타일의 게스트 그림 |  |
 | `GuideActivity` |  |  | 진입점 (매니페스트) | 매니페스트 |
-| `Legal` | `screen.settings` | 8 | 앱에 담은 라이선스 읽기 |  |
-| `LicensePage` | `screen.settings` | 8 | 라이선스 페이지 |  |
 | `MonitorStatusPopup` | `screen.phone` | 11 | 모니터 상태 창 |  |
 | `MonitorSummary` | `screen.phone` | 11 | 모니터 요약 |  |
 | `MoonlightPage` | `screen.moonlight` | 9 | 문라이트 페이지 |  |
@@ -77,14 +73,9 @@
 | `PocketopService` |  |  | 진입점 (매니페스트) | 매니페스트 |
 | `RateWindow` | `screen.phone` | 11 | 주사율 창 |  |
 | `RemoteCloseReceiver` |  |  | 진입점 (매니페스트) | 매니페스트 |
-| `ReportPage` | `screen.settings` | 8 | 문제 보고 페이지 |  |
 | `RestartActivity` |  |  | 진입점 (매니페스트) | 매니페스트 |
 | `ScreenFeatures` | `command` | 12 | 화면 기능의 명령 포트 구현 |  |
-| `SettingsPage` | `screen.settings` | 8 | 설정 화면에 보일 것 (순수) |  |
-| `SettingsUbuntu` | `screen.settings` | 8 | 설정의 우분투 묶음 |  |
-| `SettingsView` | `screen.settings` | 8 | 설정 화면의 뷰 |  |
 | `TileIconImages` | `screen.phone` | 11 | 타일 아이콘 읽기 |  |
-| `UbuntuInfo` | `screen.settings` | 8 | 우분투 묶음이 읽는 값 |  |
 | `UsbPlug` | `screen.phone` | 11 | USB-C 꽂힘 |  |
 | `Watchdog` |  |  | 감시 작업의 판단, 진입점 곁 |  |
 | `WatchdogJob` |  |  | 진입점 (매니페스트·예약 작업) | 매니페스트 |
@@ -492,6 +483,18 @@
 | `MonitorShow` |  |  |  |  |
 | `OverlayView` |  |  |  |  |
 | `PocketopCursor` |  |  |  |  |
+
+### `screen.settings`
+
+| 파일 | 갈 곳 | 묶음 | 까닭 | 표시 |
+|---|---|---|---|---|
+| `Legal` |  |  |  |  |
+| `LicensePage` |  |  |  |  |
+| `ReportPage` |  |  |  |  |
+| `SettingsPage` |  |  |  |  |
+| `SettingsUbuntu` |  |  |  |  |
+| `SettingsView` |  |  |  |  |
+| `UbuntuInfo` |  |  |  |  |
 
 ### `session`
 
