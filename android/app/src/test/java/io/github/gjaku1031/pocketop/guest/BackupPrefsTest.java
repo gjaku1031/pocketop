@@ -51,13 +51,13 @@ class BackupPrefsTest {
     }
 
     @Test
-    void 크래시_보고의_동의는_담지_않고_복원해도_이_폰의_것이_남는다() throws IOException {
-        String key = PocketopSettings.CRASH_REPORTS;
+    void 개발자_옵션은_담지_않고_복원해도_이_폰의_것이_남는다() throws IOException {
+        String key = PocketopSettings.DEVELOPER;
         assertEquals(Map.of("pocketop", Map.of("phoneTextSize", 14)), BackupPrefs.fromJson(BackupPrefs.toJson(Map.of("pocketop", Map.of(key, true, "phoneTextSize", 14)))));
 
-        // 동의를 담던 때의 백업이거나 손으로 지어낸 백업
+        // 손으로 지어낸 백업
         Map<String, Object> old = BackupPrefs.fromJson("{\"pocketop\":{\"" + key + "\":{\"b\":true},\"phoneTextSize\":{\"i\":14}}}").get("pocketop");
-        assertEquals(Map.of("phoneTextSize", 14), BackupPrefs.replaced("pocketop", old, Map.of("phoneTextSize", 20), false), "물은 적 없는 폰");
+        assertEquals(Map.of("phoneTextSize", 14), BackupPrefs.replaced("pocketop", old, Map.of("phoneTextSize", 20), false), "켠 적 없는 폰");
         assertEquals(Map.of("phoneTextSize", 14, key, false), BackupPrefs.replaced("pocketop", old, Map.of(key, false), false), "끈 사람");
         assertEquals(Map.of("phoneTextSize", 14, key, true), BackupPrefs.replaced("pocketop", Map.of("phoneTextSize", 14), Map.of(key, true), false), "켠 사람");
         assertEquals(old, BackupPrefs.replaced("moonlight", old, Map.of(), false));

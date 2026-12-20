@@ -48,6 +48,7 @@ public final class AndroidReport {
 
         List<Report.Section> s = new ArrayList<>();
         List<String> crash = exits(app);
+        crash.addAll(AndroidCrash.lines(app));   // 폰에 남긴 Java 크래시의 스택 (#23)
         crash.addAll(logcat(LogPick::crash, "-b", "crash"));
         s.add(Report.Section.facts(Texts.get(R.string.report_crash), crash));
         s.add(Report.Section.facts(Texts.get(R.string.report_monitor), monitor));
@@ -125,7 +126,7 @@ public final class AndroidReport {
 
     /**
      * 우리 프로세스들이 끝난 까닭. 안드로이드가 적은 설명과 종류만 담는다.
-     * 네이티브 크래시의 기록(getTraceInputStream)에는 메모리의 글이 들어 있다. 스택만 꺼내는 일은 {@link Tombstone} 이 한다
+     * 네이티브 크래시의 기록(getTraceInputStream)은 열지 않는다: 메모리의 글이 들어 있다
      */
     private static List<String> exits(Context app) {
         List<String> out = new ArrayList<>();
@@ -135,8 +136,8 @@ public final class AndroidReport {
         return out;
     }
 
-    /** 이 폰이 아는 이름으로 거르는 것. 문제 보고와 크래시 보고가 이것을 쓴다 */
-    static Redactor redactor(Context app) { return KnownNames.redactor(AndroidNames.sources(app), KnownNames.WAIT_MS); }
+    /** 이 폰이 아는 이름으로 거르는 것. 문제 보고가 이것을 쓴다 */
+    private static Redactor redactor(Context app) { return KnownNames.redactor(AndroidNames.sources(app), KnownNames.WAIT_MS); }
 
     // ================= 파일로 =================
     /** 저장한 파일 */

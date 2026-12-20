@@ -306,12 +306,10 @@ class SettingsPageTest {
         assertEquals(null, row(PocketopSettings.PACESETTER, values(Map.of(PocketopSettings.WIRELESS_USE, "off"), false, false, paired)));
     }
 
-    @Test void 문제_보고는_한_줄이고_크래시_보고는_그_안에서_사람이_켠다() {
+    @Test void 문제_보고는_한_줄이다() {
         List<String> ids = SettingsPage.rows(SettingsPage.Group.ABOUT, values(Map.of(), false, false)).stream().map(Row::id).toList();
         assertTrue(ids.contains("report"), ids.toString());
-        assertFalse(ids.contains(PocketopSettings.CRASH_REPORTS), ids.toString());
         assertEquals(SettingsPage.Press.What.REPORT, SettingsPage.press(row("report", values(Map.of(), false, false))).what());
-        assertFalse(io.github.gjaku1031.pocketop.mcp.SettingsCommands.keys().contains(PocketopSettings.CRASH_REPORTS), "에이전트가 사람 대신 동의하지 못한다");
     }
 
     @Test void 설치_가이드를_다시_볼_수_있다() {

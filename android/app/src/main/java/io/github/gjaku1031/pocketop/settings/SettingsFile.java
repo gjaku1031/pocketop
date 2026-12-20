@@ -32,11 +32,11 @@ public final class SettingsFile {
     public static final List<String> STORES = Collections.unmodifiableList(Arrays.asList("pocketop", "moonlight"));
 
     /**
-     * 기기에 묶인 값 (옮기지 않는다): 문라이트 기기 ID, 개발자 옵션(파일로 켜면 본인 확인을 건너뛴다), 크래시 보고의 동의(사람이 화면에서 한다),
+     * 기기에 묶인 값 (옮기지 않는다): 문라이트 기기 ID, 개발자 옵션(파일로 켜면 본인 확인을 건너뛴다),
      * 폰 화면의 색과 글꼴, 폰 화면의 배경(그림 파일이 이 기기에 있다, #43),
      * 즐겨찾기(명령이 들었다), 홈 타일의 아이콘 이미지(그림 파일이 이 기기에 있다)
      */
-    static final Set<String> DEVICE_ONLY = Set.of("moonlight/uniqueId", "pocketop/" + PocketopSettings.DEVELOPER, "pocketop/" + PocketopSettings.CRASH_REPORTS,
+    static final Set<String> DEVICE_ONLY = Set.of("moonlight/uniqueId", "pocketop/" + PocketopSettings.DEVELOPER,
             "pocketop/" + PocketopSettings.PHONE_COLORS, "pocketop/" + PocketopSettings.PHONE_FONT, "pocketop/" + PocketopSettings.PHONE_WALLPAPER,
             "pocketop/" + PocketopSettings.FAVOURITES,
             "pocketop/" + PocketopSettings.TILE_ICONS);

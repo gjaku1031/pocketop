@@ -9,7 +9,7 @@ import java.util.Set;
 import java.util.function.Consumer;
 
 /**
- * 설정 반영 표 (#459, 용어집): 설정 키마다 값이 바뀌면 할 일을 한 표로. 설정을 바꾸는 길(MCP {@code settings_*}, 폰 화면 타일,
+ * 설정 반영 표 (#459, 용어집): 설정 키마다 값이 바뀌면 할 일을 한 표로. 설정을 바꾸는 길(명령 {@code pocketop settings …}, 폰 화면 타일,
  * 디버그 {@code mic use}·{@code camera use})은 값을 저장한 뒤 모두 {@link #changed} 를 부른다.
  * 프로세스에 하나 ({@link #of}). 메인 스레드에서 부른다.
  */
@@ -27,8 +27,6 @@ public final class SettingEffects {
         /** 다른 앱을 열어도 모니터로 (#85): 입력 상주를 띄우거나 내린다 */
         void shellInput();
         void updateChannel();
-        /** 크래시 자동 보고 (#23): 끄면 폰에 남은 것을 지운다 */
-        void crashReports();
     }
 
     /** 화면(PocketopActivity)이 떠 있으면 하는 일. 각자 저장된 값을 읽는다 */
@@ -85,7 +83,6 @@ public final class SettingEffects {
         row(PocketopSettings.DEVELOPER,           Apps::developer,       null);
         row(PocketopSettings.WIRELESS_USE,        Apps::wirelessUse,     null);
         row(PocketopSettings.SHELL_INPUT,         Apps::shellInput,      null);
-        row(PocketopSettings.CRASH_REPORTS,       Apps::crashReports,    null);
         row(PocketopSettings.UPDATE_CHANNEL,      Apps::updateChannel,   null);
         row(PocketopSettings.AUTO_START,          null,                  null);   // 폰을 켤 때·감시 작업이 돌 때 읽는다
         row(PocketopSettings.HOME_TILES,          null,                  null);
@@ -107,7 +104,7 @@ public final class SettingEffects {
     private final Apps apps;
     /** 떠 있는 화면 (없으면 null) */
     private Screen screen;
-    /** 바뀐 키를 듣는 쪽 (폰 화면 상태 모으기, 폰 화면이 보이는 동안만 #485). 부르는 곳은 모두 메인 스레드다 (MCP 는 onMainRun 으로 넘겨 부른다) */
+    /** 바뀐 키를 듣는 쪽 (폰 화면 상태 모으기, 폰 화면이 보이는 동안만 #485). 부르는 곳은 모두 메인 스레드다 (명령은 onMainRun 으로 넘겨 부른다) */
     private final java.util.List<Consumer<String>> observers = new java.util.concurrent.CopyOnWriteArrayList<>();
 
     public SettingEffects(Apps apps) { this.apps = apps; }

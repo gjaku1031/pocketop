@@ -14,7 +14,7 @@ public class PocketopApp extends Application {
     private io.github.gjaku1031.pocketop.pacesetter.ActualRefreshFeed actualRefresh;
     /** 설정 반영 표 (#459). 화면 없이 할 일은 여기 앱 Context 로, 화면 할 일은 PocketopActivity 가 붙인다. 처음 부를 때 만든다 */
     private io.github.gjaku1031.pocketop.settings.SettingEffects settingEffects;
-    /** 백업 진행 module (#480): MCP·디버그 백업이 모두 여기서 잡는다. 처음 부를 때 만든다 */
+    /** 백업 진행 module (#480): 명령·디버그 백업이 모두 여기서 잡는다. 처음 부를 때 만든다 */
     private io.github.gjaku1031.pocketop.guest.BackupRunner backups;
 
     @Override public void onCreate() {
@@ -25,11 +25,11 @@ public class PocketopApp extends Application {
         LinuxRuntime.init(this);
         io.github.gjaku1031.pocketop.ui.Fonts.init(getAssets());   // Theme 글꼴보다 먼저
         if (getPackageName().equals(getProcessName())) {
-            io.github.gjaku1031.pocketop.report.AndroidCrash.of(this).start();
-            // 없앤 확장·마켓이 files 에 남긴 장부와 캐시 (ADR-0069). 화면을 막지 않게 뒷 스레드에서
+            // 없앤 확장·마켓이 files 에 남긴 장부와 캐시 (ADR-0069), 없앤 크래시 자동 보고의 파일. 화면을 막지 않게 뒷 스레드에서
             new Thread(() -> {
                 java.util.List<String> gone = io.github.gjaku1031.pocketop.settings.RetiredAppFiles.sweep(getFilesDir());
                 if (!gone.isEmpty()) android.util.Log.i("Pocketop", "없앤 기능의 앱 파일 치움: " + gone);
+                io.github.gjaku1031.pocketop.report.AndroidCrash.sweep(this);
             }, "pocketop-retired-app-files").start();
         }
     }
@@ -77,7 +77,6 @@ public class PocketopApp extends Application {
                 io.github.gjaku1031.pocketop.notice.AndroidNotices.of(PocketopApp.this).skip.set(false);
                 DebugFiles.clear(PocketopApp.this);
             }
-            @Override public void crashReports() { io.github.gjaku1031.pocketop.report.AndroidCrash.of(PocketopApp.this).changed(); }
             @Override public void updateChannel() { io.github.gjaku1031.pocketop.update.Updater.get(PocketopApp.this).channelChanged(); }
             @Override public void shellInput() { io.github.gjaku1031.pocketop.shellinput.ShellInput.of(PocketopApp.this).switched(); }
             // 무선 디버깅 (#18): 폰의 무선 디버깅도 같이 켜고 끈 뒤, 붙은 것을 치우거나 다시 붙는다. 되풀이로 붙는 다른 일(메모리 정리 등)은

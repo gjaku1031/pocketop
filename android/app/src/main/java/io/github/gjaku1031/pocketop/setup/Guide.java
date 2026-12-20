@@ -19,8 +19,6 @@ public final class Guide {
     public enum Step {
         DEVICE,
         PERMISSIONS,
-        /** 크래시 자동 보고의 동의 (#23) */
-        CRASH_REPORT,
         UBUNTU,
         /** 삼성 DeX 가 있는 폰에서만 */
         DEX,
@@ -40,6 +38,8 @@ public final class Guide {
     public static final String PREFS = "pocketop-guide";
     /** 없앤 추천 확장 단계의 이름: 그 판에서 거기까지 간 사람의 기록에 남아 있다 */
     static final String OLD_EXTENSIONS = "EXTENSIONS";
+    /** 없앤 크래시 자동 보고 동의 단계의 이름 (0.6.0): 그 판에서 거기까지 간 사람의 기록에 남아 있다 */
+    static final String OLD_CRASH_REPORT = "CRASH_REPORT";
     private static final String STEP = "step", DONE = "done", NOTICES = "notices", INSTALLING = "installing", METERED = "metered-";
 
     private final Store store;
@@ -98,6 +98,7 @@ public final class Guide {
     public Step step() {
         String saved = store.get(STEP);
         if (OLD_EXTENSIONS.equals(saved)) return Step.EXTRAS;   // 마켓을 없애기 전 판의 추천 확장 단계 (ADR-0069): 그다음 단계에서 잇는다
+        if (OLD_CRASH_REPORT.equals(saved)) return Step.UBUNTU;   // 크래시 자동 보고를 없애기 전 판의 동의 단계: 그다음 단계에서 잇는다
         for (Step s : steps()) if (s.name().equals(saved)) return s;
         return steps().get(0);
     }

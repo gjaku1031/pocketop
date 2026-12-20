@@ -14,8 +14,6 @@ import android.widget.TextView;
 
 import io.github.gjaku1031.pocketop.failure.FailureText;
 import io.github.gjaku1031.pocketop.report.AndroidReport;
-import io.github.gjaku1031.pocketop.settings.PocketopSettings;
-import io.github.gjaku1031.pocketop.settings.SettingEffects;
 import io.github.gjaku1031.pocketop.report.Report;
 import io.github.gjaku1031.pocketop.text.Texts;
 import io.github.gjaku1031.pocketop.ui.TileGrid;
@@ -24,14 +22,14 @@ import java.io.IOException;
 import java.util.List;
 
 /**
- * 문제 보고 페이지 (#29, #191): 크래시 자동 보고 스위치와 보내는 것, 저장과 공유, 보고의 모든 줄. 설정 안의 페이지다.
+ * 문제 보고 페이지 (#29, #191): 저장과 공유, 보고의 모든 줄. 설정 안의 페이지다.
  * 열 때 한 번 모으고, 보인 그 글을 저장하고 공유한다. 사람이 공유를 고르기 전에는 폰 밖으로 나가는 것이 없다.
- * 크래시 자동 보고를 켜는 명령은 두지 않는다: 사람이 켜는 것이다 (ADR-0056).
+ * 앱이 저절로 보내는 크래시 보고는 0.6.0 에서 없앴다 (결정 115): 죽은 자리는 폰에만 남고 이 보고의 '앱이 꺼진 기록' 묶음에 든다.
  */
 final class ReportPage {
     final LinearLayout view;
     private final PocketopActivity act;
-    private final TextView crash, status;
+    private final TextView status;
     private final Lines lines = new Lines();
     /** 보이고 있는 보고. 모으는 중이면 null */
     private Report report;
@@ -42,7 +40,6 @@ final class ReportPage {
         this.act = act;
         view = SettingsView.column(act);
         view.setPadding(28, 8, 28, 20);
-        crash = button(this::toggleCrash);
         status = SettingsView.text(act, "", 13, TileGrid.SUB, false);
         LinearLayout out = new LinearLayout(act);
         out.addView(named(R.string.report_save, () -> store(false)), new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
@@ -51,8 +48,6 @@ final class ReportPage {
         list.setFocusable(false);
         list.setDivider(null);
         list.setAdapter(lines);
-        view.addView(crash, SettingsView.gap(act));
-        view.addView(SettingsView.text(act, Texts.get(R.string.crash_notice), 13, TileGrid.SUB, false), SettingsView.gap(act));
         view.addView(out, SettingsView.gap(act));
         view.addView(status, SettingsView.gap(act));
         view.addView(list, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1));
@@ -89,22 +84,15 @@ final class ReportPage {
         }, "pocketop-report").start();
     }
 
-    /** 스위치와 안내를 다시 적는다 */
+    /** 안내와 단추를 다시 적는다 */
     void draw() {
-        crash.setText(Texts.get(PocketopSettings.crashReports(act) ? R.string.report_crash_on : R.string.report_crash_off));
         status.setText(report == null ? Texts.get(R.string.report_collecting) : Texts.get(R.string.report_note));
-        LinearLayout out = (LinearLayout) view.getChildAt(2);
+        LinearLayout out = (LinearLayout) view.getChildAt(0);
         for (int n = 0; n < out.getChildCount(); n++) {
             TextView t = (TextView) out.getChildAt(n);
             t.setText(Texts.get((Integer) t.getTag()));
             t.setAlpha(report == null ? 0.4f : 1);
         }
-    }
-
-    private void toggleCrash() {
-        PocketopSettings.setCrashReports(act, !PocketopSettings.crashReports(act));
-        SettingEffects.of(act).changed(PocketopSettings.CRASH_REPORTS);
-        draw();
     }
 
     /** 보인 글을 파일로. 공유면 그 파일을 다른 앱에 건넨다 */
@@ -133,7 +121,7 @@ final class ReportPage {
         }
     }
 
-    String describe() { return crash.getText() + " | " + status.getText() + " | " + lines.getCount(); }
+    String describe() { return status.getText() + " | " + lines.getCount(); }
 
     /** 줄마다 뷰 하나: 수천 줄을 글 하나로 그리면 화면이 멈춘다 */
     private final class Lines extends BaseAdapter {

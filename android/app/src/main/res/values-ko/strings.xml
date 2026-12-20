@@ -126,7 +126,7 @@
     <string name="pair_busy">다른 기기가 페어링 중</string>
     <string name="pair_refused">PC가 거절함</string>
 
-    <!-- 문라이트 페이지와 모니터에 보이는 스트림의 상태 글, MCP 문라이트 명령의 답 (MoonlightStream, RelaunchDecision) -->
+    <!-- 문라이트 페이지와 모니터에 보이는 스트림의 상태 글, 문라이트 명령의 답 (MoonlightStream, RelaunchDecision) -->
     <string name="moon_bad_pin">PIN은 숫자 4자리입니다</string>
     <string name="moon_enter_pin">PC의 Apollo·Sunshine 웹 화면(https://%1$s:47990의 PIN)에 PIN %2$s 입력</string>
     <string name="moon_paired">%1$s과(와) 페어링됨</string>
@@ -560,7 +560,7 @@
     <string name="upd_cancelled">설치 취소됨</string>
     <string name="upd_install_failed">설치 실패</string>
 
-    <!-- pocketop status 와 MCP 명령의 답 (PocketopMcp) -->
+    <!-- pocketop status 와 명령의 답 (PocketopMcp) -->
     <string name="pocketop_status_title">Pocketop 상태</string>
     <string name="pocketop_status_desc">Pocketop 전체 상태 한눈에: 버전, 모니터 앱, 우분투, 업데이트, 기준 화면, 게임 스트리밍, 사람의 답을 기다리는 일, 마지막으로 예약한 일의 결과. 무엇이든 하기 전에 먼저 부르면 좋다.</string>
     <string name="pocketop_none">없음</string>
@@ -1272,10 +1272,6 @@
     <string name="guide_home">홈으로</string>
     <string name="guide_finish">시작하기</string>
     <string name="guide_permissions_intro">설정 › 연결과 권한에서 나중에 변경 가능</string>
-    <string name="guide_crash">크래시 보고</string>
-    <string name="guide_crash_text">앱이 비정상 종료되면 오류 내용을 자동으로 보내시겠습니까? 수정에만 쓰고 사용 통계는 모으지 않습니다.</string>
-    <string name="guide_crash_yes">보내기</string>
-    <string name="guide_crash_no">안 보냄</string>
     <string name="guide_ubuntu_intro">Canonical의 공식 우분투를 받아 이 폰에 맞게 고칩니다. 터미널과 데스크톱이 이 안에서 실행됩니다.</string>
     <string name="guide_ubuntu_space">필요한 자리 %1$s · 남은 자리 %2$s · 받는 양 약 %3$s</string>
     <string name="guide_ubuntu_short">공간 부족. %1$s 더 비운 뒤 다시 시도하십시오.</string>
@@ -1342,9 +1338,7 @@
 
     <!-- 문제 보고와 깊은 진단 (#29) -->
     <string name="settings_report">문제 보고</string>
-    <string name="settings_report_sub">저장·공유할 보고와 크래시 자동 보고</string>
-    <string name="report_crash_on">크래시 자동 보고 켜짐</string>
-    <string name="report_crash_off">크래시 자동 보고 꺼짐</string>
+    <string name="settings_report_sub">저장하거나 공유할 문제 보고</string>
     <string name="report_save">파일로 저장</string>
     <string name="report_share">공유</string>
     <string name="report_collecting">보고 내용 모으는 중…</string>
@@ -1366,9 +1360,6 @@
     <string name="report_desktop_log">데스크톱 로그</string>
     <string name="report_compositor_log">모니터 화면 로그</string>
 
-    <!-- 크래시 자동 보고 (#23) -->
-    <string name="crash_notice">보내는 것: 앱이 종료된 때와 코드의 자리(프로세스·스레드 이름, 남긴 글), 앱 버전과 업데이트 채널, 안드로이드·One UI 버전, 기기 모델·칩·GPU, 능력표, 종료 전 앱 로그. IP와 호스트·머신·사용자·이어폰·모니터 이름은 가리고, 입력한 글·클립보드·파일은 담지 않음\n보고는 Cloudflare를 거쳐 메인테이너 서버로 전송\n30일 뒤 삭제</string>
-    <string name="crash_ask">비정상 종료를 자동으로 보고하시겠습니까?</string>
 
     <!-- 요청의 결과 (notice/Outcome) -->
     <string name="notice_blocked">거절하고 요청을 막음</string>

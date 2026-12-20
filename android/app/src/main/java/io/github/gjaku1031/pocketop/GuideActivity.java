@@ -194,12 +194,6 @@ public class GuideActivity extends Activity {
                 new PermissionRows(this).addTo(body, guide.holdsNotices() ? () -> { askNotices(); draw(); } : null);
                 nextButton(R.string.guide_next);
                 break;
-            case CRASH_REPORT:
-                para(Texts.get(R.string.guide_crash_text));
-                para(Texts.get(R.string.crash_notice));
-                button(Texts.get(R.string.guide_crash_no), Theme.SURFACE0, Theme.TEXT, () -> answerCrash(false));
-                button(Texts.get(R.string.guide_crash_yes), Theme.BLUE, Theme.CRUST, () -> answerCrash(true));
-                break;
             case UBUNTU: ubuntu(); break;
             case DEX: dex(); break;
             case WIRELESS: wireless(); break;
@@ -212,19 +206,12 @@ public class GuideActivity extends Activity {
         switch (s) {
             case DEVICE: return Texts.get(R.string.guide_device);
             case PERMISSIONS: return Texts.get(R.string.setup_title);
-            case CRASH_REPORT: return Texts.get(R.string.guide_crash);
             case DEX: return Texts.get(R.string.guide_dex);
             case WIRELESS: return Texts.get(R.string.home_wireless);
             case DESKTOP: return Texts.get(R.string.home_desktop);
             case EXTRAS: return Texts.get(R.string.guide_extras);
             default: return Texts.get(R.string.settings_group_ubuntu);
         }
-    }
-
-    private void answerCrash(boolean send) {
-        PocketopSettings.setCrashReports(this, send);
-        SettingEffects.of(this).changed(PocketopSettings.CRASH_REPORTS);
-        next();
     }
 
     private void device(LinearLayout body) {
