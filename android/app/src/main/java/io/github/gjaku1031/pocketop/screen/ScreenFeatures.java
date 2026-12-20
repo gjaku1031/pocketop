@@ -26,6 +26,7 @@ import io.github.gjaku1031.pocketop.failure.ShownFailure;
 import io.github.gjaku1031.pocketop.guest.GuestInstall;
 import io.github.gjaku1031.pocketop.guest.GuestState;
 import io.github.gjaku1031.pocketop.guest.GuestWork;
+import io.github.gjaku1031.pocketop.guest.LinuxRuntime;
 import io.github.gjaku1031.pocketop.input.InputCapture;
 import io.github.gjaku1031.pocketop.media.MediaInUse;
 import io.github.gjaku1031.pocketop.monitorapp.MonitorApp;
@@ -397,7 +398,10 @@ public final class ScreenFeatures implements CommandScreen, MonitorCommands.Port
     @Override public String wine() {
         GuestState g = GuestState.read();
         String busy = GuestWork.PROCESS.now();
-        return Texts.get(g.wine ? R.string.cmd_wine_on : R.string.cmd_wine_off)
+        // 지금 깔린 것으로 답한다 (dpkg 상태). 앱이 깐 뒤 사람이 apt remove 로 지웠으면 '지워짐': 앱은 다시 깔지 않는다 (리뷰 12-20)
+        boolean hangover = GuestState.hangoverInstalled(LinuxRuntime.root());
+        int state = hangover ? R.string.cmd_wine_on : io.github.gjaku1031.pocketop.guest.WineFinish.removed(g.wine, false) ? R.string.cmd_wine_removed : R.string.cmd_wine_off;
+        return Texts.get(state)
                 + (g.desktopUsable() ? "" : " · " + Texts.get(R.string.ubuntu_no_desktop))
                 + (busy == null ? "" : " · " + Texts.get(R.string.ubuntu_work_busy, busy))
                 + (GuestInstall.get(app).wineFinishNeeded() ? " · " + Texts.get(R.string.wine_finish_failed) : "");

@@ -266,7 +266,7 @@
     <string name="ubuntu_refresh_title">우분투 갱신</string>
     <string name="ubuntu_refresh_desc">게스트 우분투를 Pocketop이 바라는 판으로 맞춘다 (pocketop-guest-setup을 다시 돌린다: 필수 패키지·로캘). 몇 분 걸린다. 쓰던 파일·홈은 그대로다. 게스트 판이 Pocketop이 바라는 판보다 낮을 때(pocketop ubuntu status) 쓴다.</string>
     <string name="ubuntu_desktop_title">우분투 데스크톱 설치</string>
-    <string name="ubuntu_desktop_desc">우분투 데스크톱(KDE Plasma, 2단계)을 받아 설치한다. 약 1.2 GB를 받고(한국어 번역 포함, 설치하면 약 3.6 GB 더 쓴다) 빠른 망에서 3분쯤 걸린다. 끊긴 설치는 이어서 한다.</string>
+    <string name="ubuntu_desktop_desc">우분투 데스크톱(KDE Plasma, 2단계)과 Windows 프로그램을 돌리는 Wine을 받아 설치한다. 약 1.5 GB를 받고(한국어 번역 포함, 설치하면 약 4.4 GB 더 쓴다) 빠른 망에서 4분쯤 걸린다. 끊긴 설치는 이어서 한다.</string>
     <string name="ubuntu_replace_title">우분투 다시 설치</string>
     <string name="ubuntu_replace_desc">게스트 우분투를 공식 base에서 새로 설치한다 (1단계 다시, 약 100 MB 받음). keep_home=true면 /home/ubuntu(파일·ssh 키·Claude 설정)는 새 우분투로 옮기고 설치해 둔 패키지·데스크톱은 사라진다. keep_home=false는 초기화: 홈까지 전부 지운다. 게스트 프로그램이 모두 멈추므로 이 세션도 끝난다. 데스크톱은 그 뒤 pocketop ubuntu desktop install로 다시 설치한다.</string>
     <string name="ubuntu_replace_arg">true = 홈을 지킨다 (다시 설치), false = 전부 지운다 (초기화)</string>
@@ -979,7 +979,8 @@
     <string name="wine_finish_offline">네트워크 없음</string>
     <string name="wine_finish_desktop_open">데스크톱이 열려 있음 — 다음 데스크톱 시작 전에 준비</string>
     <string name="wine_finish_failed">Windows 프로그램 준비 못 함</string>
-    <string name="wine_finish_switch">앞 판의 Wine이 깔려 있음 — 설정 › 우분투에서 Wine 켜기</string>
+    <string name="wine_finish_switch">깔린 Wine의 판이 다름 — 다시 시도하면 새로 받음 (약 330 MB)</string>
+    <string name="wine_finish_metered">모바일 데이터 — Windows 프로그램에 약 330 MB가 필요해 다시 시도를 눌러야 받음</string>
     <string name="wine_finish_opens_after">Windows 프로그램 준비 중 — 끝나면 데스크톱 열림</string>
     <string name="cmd_wine_finish_title">Windows 프로그램 다시 준비</string>
     <string name="cmd_wine_finish_desc">앞 판에서 켠 Wine에 이 판이 더한 것(wine 명령·x86 번역기·한글 글꼴)을 설치한다. ‘나중에’로 건너뛰었거나 안 됐을 때 쓴다. 도는 동안 데스크톱은 닫힌 채다. `wine later`로 먼저 연다.</string>
@@ -1183,8 +1184,6 @@
     <string name="backup_saved_to">백업 저장됨: %1$s. 비밀번호 없이는 열 수 없음</string>
     <string name="backup_import_warn">가져올 백업: %1$s\n\n삭제: 지금 폰의 우분투(홈 포함)와 앱 설정. 백업의 것으로 바뀜\n유지: Pocketop 밖의 파일\n마지막 백업: %2$s\n\n백업을 끝까지 확인한 뒤에 바꿈</string>
     <string name="install_removing_desktop">데스크톱 삭제 중</string>
-    <string name="install_wine_on">Wine 켜는 중</string>
-    <string name="install_wine_off">Wine 끄는 중</string>
     <string name="install_gave_up">여러 번 끊겨 중지됨. 다시 시작하십시오</string>
     <string name="install_cut_before_swap">우분투를 바꾸기 전에 끊김. 삭제된 것 없음. 다시 시작하십시오</string>
     <string name="install_guest_alive">우분투 프로그램 %1$d개가 끝나지 않아 바꾸지 않았습니다 (쓰던 우분투 유지). 폰을 다시 시작한 뒤 다시 시도하십시오</string>
@@ -1200,12 +1199,6 @@
     <string name="ubuntu_desktop_remove_title">우분투 데스크톱 삭제</string>
     <string name="ubuntu_desktop_remove_desc">우분투 데스크톱(KDE Plasma)과 Chrome, Wine을 지운다. 홈과 사용자가 설치한 패키지는 남는다. 데스크톱이 닫힌다. 다시 설치할 때는 pocketop ubuntu desktop install.</string>
     <string name="ubuntu_desktop_remove_warn">삭제: 데스크톱(KDE Plasma)과 함께 설치된 프로그램, Chrome, Wine\n유지: 홈(파일, Chrome 프로필)과 직접 설치한 패키지</string>
-    <string name="wine_on_title">Wine 켜기</string>
-    <string name="wine_on_desc">Windows 프로그램을 돌리는 Wine(Hangover)을 우분투 데스크톱에 설치한다. 약 320 MB를 받고 설치하면 약 800 MB를 쓴다. 묻는 것 없이 끝까지 간다. 끊긴 설치는 이어서 한다.</string>
-    <string name="wine_off_title">Wine 끄기</string>
-    <string name="wine_off_desc">Wine(Hangover)과 함께 설치된 패키지를 지운다. 설치한 Windows 프로그램과 그 데이터는 남고 다시 켜면 그대로 쓴다. 그 프로그램은 그때까지 열리지 않는다.</string>
-    <string name="wine_off_warn">삭제: Wine(Hangover)과 함께 설치된 패키지\n유지: 설치한 Windows 프로그램과 그 데이터\n그 프로그램은 Wine을 다시 켤 때까지 열리지 않음</string>
-    <string name="wine_is_off">Wine 꺼짐</string>
     <string name="wine_opening_channel">Windows 프로그램 여는 중</string>
     <string name="wine_opening_title">%1$s 여는 중</string>
     <string name="wine_opening_text">Windows 프로그램은 처음 열 때 시간이 걸립니다</string>
@@ -1230,10 +1223,8 @@
     <string name="settings_ubuntu_fresh">최신</string>
     <string name="settings_ubuntu_refresh_sub">파일과 홈은 그대로</string>
     <string name="settings_ubuntu_cut">끊김 — 누르면 이어서</string>
-    <string name="settings_ubuntu_desktop_sub">약 1.2GB, 빠른 네트워크에서 3분쯤</string>
+    <string name="settings_ubuntu_desktop_sub">Wine 포함 약 1.5GB, 빠른 네트워크에서 4분쯤</string>
     <string name="settings_ubuntu_desktop_remove_sub">홈과 직접 설치한 패키지는 유지</string>
-    <string name="settings_wine">Wine</string>
-    <string name="settings_wine_sub">Windows 프로그램 실행. 약 320MB</string>
     <string name="settings_ubuntu_backup">백업</string>
     <string name="settings_ubuntu_backup_sub">우분투와 앱 설정을 암호화한 파일 하나. 그동안 데스크톱이 닫힘</string>
     <string name="settings_ubuntu_restore">복원</string>
@@ -1662,8 +1653,9 @@
     <string name="cmd_job_nothing_to_stop">멈출 작업이 없습니다. 우분투 갱신과 데스크톱 설치는 끝까지 갑니다.</string>
     <string name="cmd_wine_status_title">Wine 상태</string>
     <string name="cmd_wine_status_desc">Wine이 켜져 있는지, 데스크톱이 설치되어 있는지, 지금 도는 우분투 작업.</string>
-    <string name="cmd_wine_on">Wine 켜짐</string>
-    <string name="cmd_wine_off">Wine 꺼짐</string>
+    <string name="cmd_wine_on">Windows 프로그램 준비됨 (Wine)</string>
+    <string name="cmd_wine_off">Windows 프로그램 준비 안 됨</string>
+    <string name="cmd_wine_removed">Wine 지워짐 · 우분투에서 지운 것은 다시 깔지 않습니다. 다시 준비하려면 ‘wine finish’</string>
     <string name="cmd_shot_title">화면 찍기</string>
     <string name="cmd_shot_desc">모니터나 폰 화면을 폰 저장소에 PNG로 둔다. 셸 권한(무선 디버깅 페어링)이 있으면 화면 전체라 다른 앱이 담길 수 있고, 없으면 Pocketop 창만. 그때마다 폰에서 허용한다.</string>
     <string name="cmd_shot_screen">monitor, phone (기본 monitor)</string>

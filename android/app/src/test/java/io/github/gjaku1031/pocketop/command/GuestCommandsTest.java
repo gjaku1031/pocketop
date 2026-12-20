@@ -23,7 +23,7 @@ class GuestCommandsTest {
     final List<String> told = new ArrayList<>();
     private final Fakes.FakePhone phone = new Fakes.FakePhone();
     private final Commands cs = new Commands();
-    private boolean installed = true, replaces = true, stoppable, desktop = true, removable = true, wine;
+    private boolean installed = true, replaces = true, stoppable, desktop = true, removable = true;
     private String busy, error, wineFinishWhy;
     private boolean wineHolding;
     {
@@ -34,11 +34,8 @@ class GuestCommandsTest {
             @Override public boolean startDesktop() { return start("desktop"); }
             @Override public String startReplace(boolean keepHome) { start("replace " + keepHome); return null; }
             @Override public boolean startDesktopRemove() { return start("remove"); }
-            @Override public boolean startWine() { return start("wine on"); }
-            @Override public boolean startWineRemove() { return start("wine off"); }
             @Override public String startWineFinish() { start("wine finish"); return wineFinishWhy; }
             @Override public boolean wineLater() { did.add("wine later"); return wineHolding; }
-            @Override public boolean hasWine() { return wine; }
             @Override public void closeDesktop() { did.add("close"); }
             @Override public void reopenDesktop() { did.add("reopen"); }
             @Override public String busy() { return busy; }
@@ -90,23 +87,6 @@ class GuestCommandsTest {
         later.get(0).run();
         assertEquals(List.of("close", "remove", "reopen"), did);
         assertTrue(CommandStatus.lastJob().contains("망이 끊김"), CommandStatus.lastJob());
-    }
-
-    /** 설정 › 우분투의 Wine 스위치가 부르는 명령 (결정 107) */
-    @Test void Wine_켜기는_데스크탑이_있어야_끄기는_켜져_있어야_한다() {
-        phone.allow = true;
-        desktop = false;
-        assertTrue(run("ubuntu_wine_on", Map.of()).text.contains("데스크톱 미설치"));
-        desktop = true;
-        assertFalse(run("ubuntu_wine_on", Map.of()).error);
-        assertEquals(List.of("wine on"), did);
-        did.clear();
-        assertTrue(run("ubuntu_wine_off", Map.of()).text.contains("Wine 꺼짐"));
-        assertEquals(List.of(), did);
-        wine = true;
-        assertFalse(run("ubuntu_wine_off", Map.of()).error);
-        assertTrue(phone.asked.get(0).contains("유지: 설치한 Windows 프로그램과 그 데이터"), phone.asked.get(0));
-        assertEquals(List.of("wine off"), did);
     }
 
     /** 상시 알림의 '다시 시도' 와 같은 일: 시작하지 못하면 까닭을 그대로 */

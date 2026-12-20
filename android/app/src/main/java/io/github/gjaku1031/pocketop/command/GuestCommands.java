@@ -22,15 +22,10 @@ public final class GuestCommands {
         boolean startDesktop();
         /** 데스크탑 지우기를 시작한다. 이미 다른 일이 돌면 false */
         boolean startDesktopRemove();
-        /** Wine 켜기(pocketop-wine-install) / 끄기를 시작한다. 이미 다른 일이 돌면 false */
-        boolean startWine();
-        boolean startWineRemove();
         /** Windows 프로그램 준비(앞 판에서 켠 Wine 마저 깔기)를 다시 시작한다. 시작하지 못하면 그 까닭, 됐으면 null */
         String startWineFinish();
         /** Windows 프로그램 준비가 붙잡은 데스크톱을 바로 연다 ('나중에'). 붙잡고 있지 않았으면 false */
         boolean wineLater();
-        /** 앱의 Wine 이 켜져 있다 */
-        boolean hasWine();
         /** 데스크탑을 내린다 / 내린 것을 다시 띄운다 */
         void closeDesktop();
         void reopenDesktop();
@@ -98,24 +93,6 @@ public final class GuestCommands {
                     try { return finish(port, job, port.startDesktopRemove() ? null : Texts.get(R.string.ubuntu_busy, port.status())); }
                     finally { port.reopenDesktop(); }
                 })));
-        cs.add(Command.of("ubuntu_wine_on", Texts.get(R.string.wine_on_title)).grade(Grade.DEVELOPER).cli("wine on")
-                .desc(Texts.get(R.string.wine_on_desc))
-                .task()
-                .check(call -> {
-                    String why = cannot(port, true);
-                    return why != null ? why : port.hasDesktop() ? null : Texts.get(R.string.ubuntu_no_desktop);
-                })
-                .body(call -> wait(port, call, port.startWine(), Texts.get(R.string.wine_on_title))));
-        cs.add(Command.of("ubuntu_wine_off", Texts.get(R.string.wine_off_title)).cli("wine off")
-                .desc(Texts.get(R.string.wine_off_desc))
-                .dangerous()
-                .task()
-                .check(call -> {
-                    String why = cannot(port, true);
-                    return why != null ? why : port.hasWine() ? null : Texts.get(R.string.wine_is_off);
-                })
-                .warn(call -> Texts.get(R.string.wine_off_warn))
-                .body(call -> wait(port, call, port.startWineRemove(), Texts.get(R.string.wine_off_title))));
         cs.add(Command.of("ubuntu_wine_finish", Texts.get(R.string.cmd_wine_finish_title)).grade(Grade.DEVELOPER).cli("wine finish")
                 .desc(Texts.get(R.string.cmd_wine_finish_desc))
                 .task()

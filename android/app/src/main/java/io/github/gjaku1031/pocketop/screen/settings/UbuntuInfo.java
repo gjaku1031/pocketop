@@ -69,7 +69,7 @@ public final class UbuntuInfo {
             at = lastBackup;
         }
         return new SettingsUbuntu.Ubuntu(g.installed, m != null && m.find() ? m.group() : "", g.rev, g.stage1Interrupted() || g.refreshNeeded(), g.desktopUnpacked,
-                g.desktopUsable(), g.desktopRemovable, g.wine, doing, gi.replaceStoppable(), failed, s,
+                g.desktopUsable(), g.desktopRemovable, doing, gi.replaceStoppable(), failed, s,
                 // 처음 재는 동안 백업이 없다고 하지 않게
                 s == null ? Texts.get(R.string.settings_ubuntu_measuring) : LastBackup.text(at, System.currentTimeMillis(), ZoneId.systemDefault()), QuitLater.of(app).command());
     }

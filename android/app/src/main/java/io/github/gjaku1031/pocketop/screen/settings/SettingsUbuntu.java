@@ -21,7 +21,6 @@ public final class SettingsUbuntu {
      * @param version     "26.04.1" 같은 판. 모르면 빈 글
      * @param old         적용된 게스트 판이 이 앱이 바라는 것보다 낮다 (1단계가 끊긴 것 포함)
      * @param desktop     데스크탑 파일이 있다, desktopDone 끝까지 깔렸다
-     * @param wine        앱의 Wine 이 켜져 있다 (데스크탑이 끝까지 깔렸을 때만 스위치가 보인다)
      * @param doing       지금 도는 일과 진행 한 줄 (없으면 null)
      * @param stoppable   지금 도는 일이 다시 설치이고 아직 멈출 수 있다 (쓰던 우분투를 바꾸기 전)
      * @param failed      마지막 일이 실패한 까닭 (없으면 null)
@@ -29,15 +28,15 @@ public final class SettingsUbuntu {
      * @param lastBackup  "3일 전"
      * @param later       종료할 때 하기로 한 명령 (없으면 null)
      */
-    public record Ubuntu(boolean installed, String version, int rev, boolean old, boolean desktop, boolean desktopDone, boolean desktopRemovable, boolean wine,
+    public record Ubuntu(boolean installed, String version, int rev, boolean old, boolean desktop, boolean desktopDone, boolean desktopRemovable,
                   String doing, boolean stoppable, String failed, GuestSize size, String lastBackup, String later) {
-        public static final Ubuntu NONE = new Ubuntu(false, "", 0, false, false, false, false, false, null, false, null, null, "", null);
+        public static final Ubuntu NONE = new Ubuntu(false, "", 0, false, false, false, false, null, false, null, null, "", null);
     }
 
     public static final String REFRESH = "ubuntu_refresh", RESTORE = "backup_import";
     private static final String DOING = "ubuntu_doing", FAILED = "ubuntu_failed", STATE = "ubuntu_state", DESKTOP = "ubuntu_desktop_install",
             DESKTOP_REMOVE = "ubuntu_desktop_remove", BACKUP = "backup_export", REPLACE = "ubuntu_replace",
-            STOP = "ubuntu_replace_stop", INSTALL = "ubuntu_install", SIZE = "ubuntu_size", WINE = "ubuntu_wine";
+            STOP = "ubuntu_replace_stop", INSTALL = "ubuntu_install", SIZE = "ubuntu_size";
 
     static List<Row> rows(Ubuntu u) {
         List<Row> out = new ArrayList<>();
@@ -52,8 +51,7 @@ public final class SettingsUbuntu {
                     null, false).explain(Texts.get(R.string.settings_ubuntu_refresh_sub)));
             if (!u.desktopDone)
                 out.add(new Row(DESKTOP, Kind.RUN, Texts.get(R.string.ubuntu_desktop_title), u.desktop && u.doing == null ? Texts.get(R.string.settings_ubuntu_cut) : null, Texts.get(R.string.settings_ubuntu_desktop_sub), false));
-            // Wine 은 데스크탑 위의 앱 기능이다: 켜면 깔고, 끄면 지운다 (윈도우 프로그램의 데이터는 남는다)
-            if (u.desktopDone) out.add(new Row(WINE, Kind.SWITCH, Texts.get(R.string.settings_wine), null, Texts.get(R.string.settings_wine_sub), u.wine));
+            // Wine 은 데스크탑의 일부다: 스위치가 없다 (메인 결정 12-20). 데스크탑을 지우면 함께 지운다
             if (u.desktopDone || u.desktopRemovable)
                 out.add(new Row(DESKTOP_REMOVE, Kind.RUN, Texts.get(R.string.ubuntu_desktop_remove_title), null, null, false).explain(Texts.get(R.string.settings_ubuntu_desktop_remove_sub)));
         }
@@ -74,7 +72,6 @@ public final class SettingsUbuntu {
             case BACKUP: return Press.of(Press.What.BACKUP);
             case RESTORE: return Press.of(Press.What.RESTORE);
             case DESKTOP: case DESKTOP_REMOVE: case STOP: return Press.command(r.id(), Map.of());
-            case WINE: return Press.command(r.on() ? "ubuntu_wine_off" : "ubuntu_wine_on", Map.of());
             case INSTALL: return choose("true");
             default: return null;
         }

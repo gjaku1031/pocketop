@@ -38,7 +38,7 @@ public final class GuestState {
     public final boolean desktopUnpacked;
     /** 데스크탑을 지울 수 있다: 깔 때 적은 패키지 목록이 있다 (pocketop-desktop-remove). 이 목록을 적기 전에 깐 데스크탑에는 없다 */
     public final boolean desktopRemovable;
-    /** 앱의 Wine 이 켜져 있다 (설정 › 우분투의 스위치) */
+    /** Wine 이 다 깔렸다 (pocketop-wine-install 이 끝까지 돈 표시). Wine 은 데스크탑의 일부다: 켜고 끄는 스위치는 없다 */
     public final boolean wine;
     /** 어느 x86 번역기로 도나: "fex-emu-wine 판" | "hangover 판". 적힌 것이 없으면 null (Wine 이 꺼졌거나 이 표시 전에 켬) */
     public final String wineFex;

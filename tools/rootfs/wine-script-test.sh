@@ -1,5 +1,5 @@
 #!/bin/bash
-# 앱의 Wine 시험 (설정 › 우분투의 스위치, #141): 버리는 우분투 26.04 컨테이너에서 진짜 dpkg·apt 로 pocketop-wine-install·remove 와 deb 줄이기를 돌려 본다 (같은 폴더의 wine_test.py, 1분쯤).
+# 앱의 Wine 시험 (데스크탑의 일부, #141): 버리는 우분투 26.04 컨테이너에서 진짜 dpkg·apt 로 pocketop-wine-install·remove 와 deb 줄이기를 돌려 본다 (같은 폴더의 wine_test.py, 1분쯤).
 # 컨테이너는 사용자 네임스페이스 + chroot 다 (sudo·Docker 없이, tools/guest-bin/cross-run.sh). 게스트처럼 계정이 root 하나뿐이다.
 # 사용자 네임스페이스를 막아 둔 기계에서는 docker 로 돈다. 아키텍처는 이 기계의 것이다 (aarch64 면 게스트와 같은 arm64, CI 의 x64 runner 면 amd64).
 # 처음 한 번은 우분투 base 를 받아 python3 을 깐다 (~/.cache/pocketop-wine-test/<이 파일의 해시>/, 150 MB, 1분쯤). 시험 자체는 네트워크를 쓰지 않는다.

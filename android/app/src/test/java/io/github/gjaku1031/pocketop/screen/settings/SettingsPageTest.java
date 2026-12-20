@@ -217,7 +217,7 @@ class SettingsPageTest {
     }
 
 
-    private static final SettingsUbuntu.Ubuntu UBUNTU = new SettingsUbuntu.Ubuntu(true, "26.04.1", 1, false, true, true, true, false, null, false, null, null, "", null);
+    private static final SettingsUbuntu.Ubuntu UBUNTU = new SettingsUbuntu.Ubuntu(true, "26.04.1", 1, false, true, true, true, null, false, null, null, "", null);
 
     private static Row shellInput(Map<String, ?> stored, SettingsUbuntu.Ubuntu u, boolean wireless, Pairing p, String failure) {
         return row("shellInput", new Values(stored, TermTheme.BUILT_IN, false, false, "0.1", "",
@@ -323,7 +323,7 @@ class SettingsPageTest {
     private static final int LABEL_KO = 20, LABEL_EN = 44, SUB_KO = 30, SUB_EN = 66;
 
     @Test void 설정_줄의_제목과_작은_글은_한도_안이고_긴_설명은_설명_단추_뒤에_있다() {
-        SettingsUbuntu.Ubuntu busy = new SettingsUbuntu.Ubuntu(true, "26.04.1", 1, true, true, false, true, false, "설치 중 3/7", true, null, null, "3일 전", null);
+        SettingsUbuntu.Ubuntu busy = new SettingsUbuntu.Ubuntu(true, "26.04.1", 1, true, true, false, true, "설치 중 3/7", true, null, null, "3일 전", null);
         for (String lang : List.of("ko", "en")) {
             TestTexts.use(lang);
             boolean ko = lang.equals("ko");

@@ -34,7 +34,7 @@ final class WineFinishState {
     synchronized void planned(WineFinish.Plan plan, boolean busy) {
         switch (plan) {
             case LATER: wait = busy ? Wait.AFTER_JOB : Wait.NEEDED; break;
-            case GAVE_UP: wait = Wait.NEEDED; break;
+            case GAVE_UP: case METERED: wait = Wait.NEEDED; break;
             case DESKTOP_RUNNING: wait = Wait.AFTER_DESKTOP; break;
             default: wait = Wait.NONE; break;
         }

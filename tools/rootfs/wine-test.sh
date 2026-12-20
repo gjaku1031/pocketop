@@ -1,6 +1,6 @@
 #!/bin/bash
 # 앱의 Wine 을 진짜 Hangover 와 KWin 으로 보는 시험들의 공통 (wine-app-test.sh, wine-raise-test.sh, wine-paste-test.sh): 이미지를 만들고 plasma-container 의 시험 하나를 돌린다.
-# 설정 › 우분투의 Wine 스위치가 부르는 pocketop-wine-install 이 Hangover(308 MB)와 FEX(2 MB)를 받아 이미지에 깐다. 처음 한 번은 몇 분 걸린다.
+# 앱이 데스크탑과 함께·Windows 프로그램 준비로 부르는 pocketop-wine-install 이 Hangover(308 MB)와 FEX(2 MB)를 받아 이미지에 깐다. 처음 한 번은 몇 분 걸린다.
 # usage: tools/rootfs/wine-test.sh <plasma-container 안의 시험 이름> [Wine 폴더, 기본은 이 저장소의 guest/rootfs/usr/local/lib/pocketop/wine]
 #   폴더를 주면 그 파일로 돈다: 고치기 전 것과 견줄 때 (예: git worktree 의 같은 폴더)
 set -euo pipefail
