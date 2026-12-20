@@ -13,7 +13,11 @@ public final class Notifier {
 
     /** 폰의 알림. 운영은 {@link AndroidPhoneNotify}, 시험은 가짜 */
     public interface Phone {
-        /** @return 폰에서 이 알림 채널(또는 앱의 알림 전체)이 켜져 있는가 */
+        /**
+         * 폰에서 알림을 받을 수 있는지 본다. 꺼져 있어도 오른쪽 칸에는 쌓는다.
+         *
+         * @return 폰에서 이 알림 채널(또는 앱의 알림 전체)이 켜져 있는가
+         */
         boolean enabled();
         /**
          * 알림 한 줄을 띄운다.
@@ -71,6 +75,8 @@ public final class Notifier {
     public Notifier(Phone phone, NotifyFlood flood) { this(phone, flood, null, System::currentTimeMillis); }
 
     /**
+     * 알림 보내기를 만든다: 오른쪽 칸과 시계까지 받는 꼴.
+     *
      * @param phone 폰의 알림
      * @param flood 쏟아짐 막기 (앱에 하나: 명령 표를 다시 만들어도 센 것이 남게 부른 쪽이 쥔다)
      * @param side  폰 화면 오른쪽 칸의 알림 목록 (앱에 하나, {@link io.github.gjaku1031.pocketop.notify.SideAlerts#get}). null 이면 넣지 않는다
@@ -84,6 +90,8 @@ public final class Notifier {
     }
 
     /**
+     * 알림 하나를 보낸다 ({@code pocketop notify}). 글은 다듬고 상한에서 자르며, 쏟아지면 묶거나 거절한다.
+     *
      * @param title 제목 (꼭 줌)
      * @param text  글. 없으면 null
      * @param group 묶음 이름. 없으면 null

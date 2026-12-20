@@ -5,7 +5,7 @@ import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
- * 폰 화면 오른쪽 칸의 알림 목록 (#195, 앱 위젯 {@code pocketop/alerts}). 우분투의 프로그램이 보낸 알림을 메모리에만 쥔다:
+ * 폰 화면 오른쪽 칸의 알림 목록 (앱 위젯 {@code pocketop/alerts}). 우분투의 프로그램이 보낸 알림을 메모리에만 쥔다:
  * 남이 쓴 글이라 파일과 로그에 남기지 않고 (ADR-0063 결정 3), 앱을 다시 켜면 빈 채로 시작한다. 지난 알림과 섞지 않는다.
  * <ul>
  * <li>줄의 열쇠는 보낸 쪽과 묶음이다. 같은 묶음은 한 줄이고 새 것이 덮으며 맨 위로 온다. 묶음이 없으면 알림마다 한 줄.</li>
@@ -23,7 +23,7 @@ public final class SideAlerts {
     private static SideAlerts instance;
 
     /**
-     * 오른쪽 칸의 알림 목록 (#195). 처음 부를 때 만든다. 아무 스레드에서.
+     * 오른쪽 칸의 알림 목록. 처음 부를 때 만든다. 아무 스레드에서.
      *
      * @return 프로세스에 하나인 목록
      */
@@ -56,10 +56,18 @@ public final class SideAlerts {
     private final List<Runnable> observers = new CopyOnWriteArrayList<>();
     private long seq;
 
-    /** @param r 줄이 바뀌면 부를 것. 부르는 스레드는 정하지 않는다 */
+    /**
+     * 줄이 바뀔 때 부를 것을 단다 (폰 화면의 알림 칸).
+     *
+     * @param r 줄이 바뀌면 부를 것. 부르는 스레드는 정하지 않는다
+     */
     public void addObserver(Runnable r) { observers.add(r); }
 
-    /** @param r {@link #addObserver} 로 단 것 */
+    /**
+     * {@link #addObserver} 로 단 것을 뗀다.
+     *
+     * @param r {@link #addObserver} 로 단 것
+     */
     public void removeObserver(Runnable r) { observers.remove(r); }
 
     /**
@@ -95,7 +103,11 @@ public final class SideAlerts {
      */
     public Row take(String key) { return out(key); }
 
-    /** @return 보일 줄들, 최근 것이 위 */
+    /**
+     * 지금 보일 줄들의 사본 (아무 스레드에서).
+     *
+     * @return 보일 줄들, 최근 것이 위
+     */
     public synchronized List<Row> rows() { return List.copyOf(rows); }
 
     private Row out(String key) {
