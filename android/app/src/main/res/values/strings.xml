@@ -268,7 +268,7 @@
     <string name="ubuntu_desktop_title">Install Ubuntu desktop</string>
     <string name="ubuntu_desktop_desc">Download and install the Ubuntu desktop (KDE Plasma, stage 2) with Wine for Windows programs. Downloads about 1.4 GB, uses about 4.4 GB more, and takes about 4 minutes on a fast network. An interrupted install resumes.</string>
     <string name="ubuntu_replace_title">Reinstall Ubuntu</string>
-    <string name="ubuntu_replace_desc">Install the guest Ubuntu again from the official base (stage 1 again, downloads about 100 MB). With keep_home=true, /home/ubuntu (files, ssh keys, Claude settings) moves to the new Ubuntu, and installed packages and the desktop are lost. keep_home=false is a reset: everything is erased, home included. All guest programs stop, so this session ends too. Install the desktop again afterwards with pocketop ubuntu desktop install.</string>
+    <string name="ubuntu_replace_desc">Install the guest Ubuntu again from the official base (stage 1 again, downloads about 100 MB). With keep_home=true, /home/ubuntu (files, ssh keys, program settings) moves to the new Ubuntu, and installed packages and the desktop are lost. keep_home=false is a reset: everything is erased, home included. All guest programs stop, so this session ends too. Install the desktop again afterwards with pocketop ubuntu desktop install.</string>
     <string name="ubuntu_replace_arg">true = keep home (reinstall), false = erase everything (reset)</string>
     <string name="ubuntu_reinstall">Reinstall Ubuntu (keep home)</string>
     <string name="ubuntu_reset">Reset Ubuntu (erase home)</string>
@@ -1164,14 +1164,14 @@
     <string name="ubuntu_no_desktop">The desktop isn’t installed</string>
     <string name="ubuntu_desktop_old">Installed by an older version without a package list, so it can’t be removed on its own. Reinstall Ubuntu keeping your home</string>
     <string name="ubuntu_desktop_remove_title">Remove Ubuntu desktop</string>
-    <string name="ubuntu_desktop_remove_desc">Remove the Ubuntu desktop (KDE Plasma), Chrome and Wine. Home and packages the user installed are kept. The desktop closes. Install it again with pocketop ubuntu desktop install.</string>
-    <string name="ubuntu_desktop_remove_warn">Erased: the desktop (KDE Plasma), its programs, Chrome and Wine\nKept: your home (files, Chrome profile) and packages you installed</string>
+    <string name="ubuntu_desktop_remove_desc">Remove the Ubuntu desktop (KDE Plasma) and Wine. Home and packages the user installed are kept. The desktop closes. Install it again with pocketop ubuntu desktop install.</string>
+    <string name="ubuntu_desktop_remove_warn">Erased: the desktop (KDE Plasma), its programs and Wine\nKept: your home (files, program settings) and packages you installed</string>
     <string name="wine_opening_channel">Opening Windows programs</string>
     <string name="wine_opening_title">Opening %1$s</string>
     <string name="wine_opening_text">Windows programs take a while to open the first time</string>
     <string name="ubuntu_replace_warn_none">Downloads about 100 MB and installs Ubuntu. Nothing is erased</string>
-    <string name="ubuntu_replace_warn_keep">Erased: installed packages, the desktop, Chrome and system settings\nKept: your home (files, ssh keys, Claude settings) and app settings\nLast backup: %1$s</string>
-    <string name="ubuntu_replace_warn_wipe">Erased: all of Ubuntu, including your home (files, ssh keys, Claude settings). Can’t be undone\nKept: app settings only\nLast backup: %1$s</string>
+    <string name="ubuntu_replace_warn_keep">Erased: installed packages, the desktop and system settings\nKept: your home (files, ssh keys, program settings) and app settings\nLast backup: %1$s</string>
+    <string name="ubuntu_replace_warn_wipe">Erased: all of Ubuntu, including your home (files, ssh keys, program settings). Can’t be undone\nKept: app settings only\nLast backup: %1$s</string>
     <string name="ubuntu_replace_stop_title">Stop reinstalling Ubuntu</string>
     <string name="ubuntu_replace_stop_desc">Stop a running Ubuntu reinstall (pocketop ubuntu replace). Works only while the new Ubuntu is being downloaded and unpacked; the current Ubuntu is kept. Once swapping has started it cannot be stopped.</string>
     <string name="ubuntu_replace_stopping">Stopped. Nothing was erased</string>

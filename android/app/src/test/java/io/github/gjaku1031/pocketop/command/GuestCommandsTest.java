@@ -59,7 +59,7 @@ class GuestCommandsTest {
         assertTrue(run("ubuntu_replace", Map.of("keep_home", false)).error);
         String keep = phone.asked.get(0), wipe = phone.asked.get(1);
         for (String s : phone.asked) assertTrue(s.contains("삭제") && s.contains("유지") && s.contains("마지막 백업: 3일 전") && s.contains("모니터에서 연 프로그램"), s);
-        assertTrue(keep.contains("유지: 홈") && wipe.contains("홈(파일·ssh 키·Claude 설정) 포함"), wipe);
+        assertTrue(keep.contains("유지: 홈") && wipe.contains("홈(파일·ssh 키·프로그램 설정) 포함"), wipe);
         assertTrue(later.isEmpty() && did.isEmpty(), "거절하면 아무것도 하지 않는다");
     }
 
@@ -75,7 +75,8 @@ class GuestCommandsTest {
         assertEquals(List.of(), did);
     }
 
-    @Test void Chrome_설치는_확장이_맡아_명령이_없다() {
+    /** 앱은 브라우저를 깔지 않는다 (결정 112) */
+    @Test void 브라우저를_까는_명령은_없다() {
         assertNull(cs.find("chrome_install"));
     }
 
@@ -130,7 +131,7 @@ class GuestCommandsTest {
     @Test void 망가진_우분투도_지워지는_것을_보인다() {
         installed = false;
         run("ubuntu_replace", Map.of("keep_home", false));
-        assertTrue(phone.asked.get(0).contains("홈(파일·ssh 키·Claude 설정) 포함"), phone.asked.get(0));
+        assertTrue(phone.asked.get(0).contains("홈(파일·ssh 키·프로그램 설정) 포함"), phone.asked.get(0));
     }
 
     @Test void 멈추기는_묻지_않고_멈출_수_없으면_까닭을_알린다() {
