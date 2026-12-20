@@ -72,7 +72,7 @@ for miss in libc ld; do
   if [ $miss = libc ]; then put "$r/$LD.distrib" 2.8 ok; put "$r/$LC.distrib" 2.8 miss; else put "$r/$LD.distrib" 2.8 miss; put "$r/$LC.distrib" 2.8 ok; fi
   out=$(run)
   check "$miss 만 못 고치면 둘 다 지금 것을 지킨다" 'same "$r/$LD" "$t/want/2.3" && same "$r/$LC" "$t/want/2.3"'
-  check "$miss 만 못 고치면 알린다" '[[ $out == *"couldn’t patch"* && $out == *set_robust_list* ]]'
+  check "$miss 만 못 고치면 알린다" '[[ $out == *"t patch "* && $out == *set_robust_list* ]]'
   check "$miss 만 못 고치면 libc6 를 고정하고 로그인 경고를 남긴다" 'grep -q "Pin: version 2.43-2ubuntu2.8" "$r/etc/apt/preferences.d/pocketop-libc6-hold" && [ -s "$r/var/lib/pocketop/glibc-patch-failed" ]'
 done
 # 4. 규칙이 고쳐져 원본이 깨끗하게 읽히면: 바꾸고 고정을 푼다 (2 의 rootfs 를 이어서)
@@ -108,7 +108,7 @@ check "표시와 임시 파일 둘이면 둘 다 옮긴다" 'same "$r/$LD" "$t/w
 root cut-mismatch; put "$r/$LD" 2.3 ok 1; put "$r/$LC" 2.3 ok 1; cp "$t/want/2.8" "$r/$LC.pocketop-pair"
 mkdir -p "$r/var/lib/pocketop"; : > "$r/var/lib/pocketop/glibc-swap"
 out=$(run)
-check "마저 바꾼 짝의 판이 다르면 버리고 지금 짝을 둔다" 'same "$r/$LD" "$t/want/2.3" && same "$r/$LC" "$t/want/2.3" && [ ! -e "$r/$LC.pocketop-pair" ] && [ ! -e "$r/var/lib/pocketop/glibc-swap" ] && [[ $out == *"didn’t match"* ]]'
+check "마저 바꾼 짝의 판이 다르면 버리고 지금 짝을 둔다" 'same "$r/$LD" "$t/want/2.3" && same "$r/$LC" "$t/want/2.3" && [ ! -e "$r/$LC.pocketop-pair" ] && [ ! -e "$r/var/lib/pocketop/glibc-swap" ] && [[ $out == *"pair didn"* ]]'
 
 # 앱이 잠금을 쥔 동안에는 기다렸다가 한다
 root locked; put "$r/$LD" 2.3 ok 1; put "$r/$LC" 2.3 ok 1; put "$r/$LD.distrib" 2.8 ok; put "$r/$LC.distrib" 2.8 ok
@@ -127,7 +127,7 @@ if [ "$(id -u)" != 0 ]; then
   mkdir -p "$r/var/lib/pocketop"; chmod 555 "$r/$L"
   out=$(run); code=$?
   chmod 755 "$r/$L"
-  check "쓰다 실패하면 apt 를 실패로 만들지 않고 지금 짝을 둔다" '[ "$code" = 0 ] && [[ $out == *"couldn’t finish patching"* ]] && same "$r/$LD" "$t/want/2.3" && same "$r/$LC" "$t/want/2.3" && [ ! -e "$r/var/lib/pocketop/glibc-swap" ]'
+  check "쓰다 실패하면 apt 를 실패로 만들지 않고 지금 짝을 둔다" '[ "$code" = 0 ] && [[ $out == *"t finish patching"* ]] && same "$r/$LD" "$t/want/2.3" && same "$r/$LC" "$t/want/2.3" && [ ! -e "$r/var/lib/pocketop/glibc-swap" ]'
 fi
 
 # 7. 앞 판이 섞어 깐 짝 (새 ld.so + 옛 libc): 원본이 깨끗하면 바로잡는다
