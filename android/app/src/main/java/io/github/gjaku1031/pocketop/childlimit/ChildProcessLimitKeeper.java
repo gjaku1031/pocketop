@@ -131,7 +131,9 @@ public final class ChildProcessLimitKeeper {
         }
 
         @Override public ChildProcessLimit.Shell shell(String command) {
-            PhoneCommand.Result r = PhoneCommand.run(app, command, SHELL_MS);
+            // 일꾼 상주가 살아 있으면 그에게 (같은 명령, 같은 출력): 무선 디버깅에 붙지 않는다
+            PhoneCommand.Result r = io.github.gjaku1031.pocketop.shellworker.ShellWorker.of(app).orShell(
+                    io.github.gjaku1031.pocketop.shellworker.WorkerVerb.CHILD_LIMIT, command, SHELL_MS);
             return new ChildProcessLimit.Shell(r.ran(), r.ran() ? r.out() : "", r.ran() ? "" : r.why());
         }
     };

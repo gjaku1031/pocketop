@@ -58,7 +58,7 @@ public final class ShellWorkerMain {
                 case STOP: System.out.println(STATUS_HEAD + stop()); break;
                 case STATUS: System.out.println(STATUS_HEAD + status()); break;
                 default:
-                    System.out.println(STATUS_HEAD + "모르는 명령 (run <APK> <토큰> <앱 uid> | stop | status)");
+                    System.out.println(STATUS_HEAD + "모르는 명령 (run <APK> <앱 패키지> <문 토큰> <앱 uid> | stop | status)");
                     System.exit(2);
             }
         } catch (Throwable t) {
@@ -105,7 +105,7 @@ public final class ShellWorkerMain {
         ServerSocket door = new ServerSocket(0, 4, InetAddress.getLoopbackAddress());
         DoorAuth.writePort(WorkerDoor.PORT_FILE, door.getLocalPort());
         boolean[] quit = {false};
-        WorkerJobs jobs = new WorkerJobs(PHONE, apk, appUid, () -> quit[0] = true);
+        WorkerJobs jobs = new WorkerJobs(PHONE, apk, args[2], appUid, io.github.gjaku1031.pocketop.capability.Api.level(), () -> quit[0] = true);
         WorkerLimits limits = new WorkerLimits();
         Log.i(TAG, "일꾼 상주 시작: pid " + me + ", 문 127.0.0.1:" + door.getLocalPort() + ", 앱 uid " + appUid + ", " + session);
         // 연결은 한 번에 하나씩: 일이 겹치지 않고(메모리 정리와 SF 덤프), 프로세스가 커지지 않는다
@@ -181,6 +181,8 @@ public final class ShellWorkerMain {
                 return null;
             }
         }
+
+        @Override public boolean exists(String path) { return new java.io.File(path).exists(); }
 
         @Override public void sleep(long ms) { SystemClock.sleep(ms); }
     };

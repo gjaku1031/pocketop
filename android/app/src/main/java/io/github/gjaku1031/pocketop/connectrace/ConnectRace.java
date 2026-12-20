@@ -188,9 +188,11 @@ public final class ConnectRace {
     private void grantSecureSettings(String why) {
         if (quitting) return;
         boolean granted = app.checkSelfPermission(io.github.gjaku1031.pocketop.pacesetter.SecureSettingsGrant.PERMISSION) == android.content.pm.PackageManager.PERMISSION_GRANTED;
-        if (!secureGrant.due(wireless(), granted)) return;
+        // 일꾼 상주가 살아 있으면 무선 디버깅 없이도 준다 (그에게 맡긴다)
+        if (!secureGrant.due(wireless() || io.github.gjaku1031.pocketop.shellworker.ShellWorker.of(app).alive(), granted)) return;
         worker.execute(() -> {
-            PhoneCommand.Result r = PhoneCommand.run(app, io.github.gjaku1031.pocketop.pacesetter.SecureSettingsGrant.command(app.getPackageName()), SHELL_MS);
+            PhoneCommand.Result r = io.github.gjaku1031.pocketop.shellworker.ShellWorker.of(app).orShell(io.github.gjaku1031.pocketop.shellworker.WorkerVerb.GRANT_SECURE,
+                    io.github.gjaku1031.pocketop.pacesetter.SecureSettingsGrant.command(app.getPackageName()), SHELL_MS);
             if (!r.ran()) { Log.i(TAG, why + ": 무선 디버깅 끄기 권한을 주지 못함 — 셸에 붙지 못함 (" + r.why() + "), 다음 때 다시"); return; }
             secureGrant.ran();
             boolean now = app.checkSelfPermission(io.github.gjaku1031.pocketop.pacesetter.SecureSettingsGrant.PERMISSION) == android.content.pm.PackageManager.PERMISSION_GRANTED;
@@ -202,9 +204,10 @@ public final class ConnectRace {
     /** 능력표의 셸만 볼 수 있는 칸을 채운다 (#20): 무선 디버깅에 붙을 수 있을 때, 이 안드로이드 빌드에서 한 번. 경주가 꺼져 있어도 묻는다 */
     private void askCapabilities() {
         io.github.gjaku1031.pocketop.capability.Capabilities caps = io.github.gjaku1031.pocketop.capability.Capabilities.of(app);
-        if (quitting || !caps.needsShell() || !wireless()) return;
+        if (quitting || !caps.needsShell() || !(wireless() || io.github.gjaku1031.pocketop.shellworker.ShellWorker.of(app).alive())) return;
         worker.execute(() -> {
-            PhoneCommand.Result r = PhoneCommand.run(app, io.github.gjaku1031.pocketop.capability.Capabilities.shellCommand(), SHELL_MS);
+            PhoneCommand.Result r = io.github.gjaku1031.pocketop.shellworker.ShellWorker.of(app).orShell(io.github.gjaku1031.pocketop.shellworker.WorkerVerb.CAPABILITY,
+                    io.github.gjaku1031.pocketop.capability.Capabilities.shellCommand(), SHELL_MS);
             if (r.ran()) caps.shellAnswered(r.out());
             else Log.i(TAG, "능력표: 셸에 붙지 못함 (" + r.why() + "), 다음 때 다시");
         });

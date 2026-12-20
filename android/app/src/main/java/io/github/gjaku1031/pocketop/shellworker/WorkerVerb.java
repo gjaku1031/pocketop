@@ -4,6 +4,7 @@ import java.util.Locale;
 
 /**
  * 일꾼 상주가 받는 일의 목록 (ADR-0073). 이 밖의 일은 받지 않는다: 상주는 셸 명령을 받지 않고, 인자는 {@link #FORCE} 의 화면 id(수) 하나뿐이다.
+ * {@link #GRANT_SECURE}·{@link #CAPABILITY}·{@link #CHILD_LIMIT}·{@link #DEX} 는 꽂는 순간의 셸 일이다: 무선 디버깅 없이 하려고 옮겼다.
  * 일마다 시간 창 안에 받을 수 있는 횟수가 있다 ({@link WorkerLimits}). 앱이 여는 문이라도 같은 uid 의 게스트가 토큰을 읽을 수 있어
  * (ADR-0025 결과), 잇달아 부르지 못하게 막는 것은 상주 쪽에 둔다. 안드로이드 클래스를 쓰지 않는다 (JVM 시험).
  */
@@ -23,7 +24,15 @@ public enum WorkerVerb {
     /** 폰 사용량 한 묶음: {@code /proc/stat}·앱 uid 의 GPU 시간·HAL 온도 ({@code usage.ShellUsage} 가 읽는 줄) */
     USAGE(45),
     /** 상주를 끝낸다 (앱 종료·무선 디버깅 쓰기 끔) */
-    QUIT(10);
+    QUIT(10),
+    /** 앱에게 {@code WRITE_SECURE_SETTINGS} 를 준다 ({@code pm grant}, 패키지 이름은 상주가 띄워질 때 받은 것) */
+    GRANT_SECURE(5),
+    /** 능력표의 셸 칸: {@code sfdo} 가 있나, QTI 디스플레이 HAL 이 있나 */
+    CAPABILITY(10),
+    /** 자식 프로세스 한도를 푼다 (안드로이드 판에 따른 고정 명령, 풀었는지 읽어 낸다) */
+    CHILD_LIMIT(5),
+    /** 새 DeX 가 모니터에서 도는지 읽는다 ({@code settings get system dex_on_external_display}) */
+    DEX(30);
 
     /** 시간 창({@link WorkerLimits#WINDOW_MS}) 안에 받는 횟수 */
     final int perWindow;
@@ -31,7 +40,7 @@ public enum WorkerVerb {
     WorkerVerb(int perWindow) { this.perWindow = perWindow; }
 
     /** @return 문에서 쓰는 이름 (소문자) */
-    public String wire() { return name().toLowerCase(Locale.ROOT); }
+    public String wire() { return name().toLowerCase(Locale.ROOT).replace('_', '-'); }
 
     /**
      * 문에서 받은 이름.

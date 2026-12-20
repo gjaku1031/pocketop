@@ -175,6 +175,37 @@ public final class ShellWorker {
     }
 
     /**
+     * 정해 둔 일 하나를 상주에게 먼저 맡기고, 닿지 않으면 그 일의 셸 길로 간다 (꽂는 순간의 셸 일, 뒷 스레드에서만).
+     * 상주가 닿았는데 하지 못했으면(횟수를 넘음·바쁨·거절) 셸로 다시 하지 않는다 (ADR-0073 결정 5).
+     *
+     * @param verb    일 (인자 없는 것)
+     * @param command 같은 일의 셸 명령
+     * @param shellMs 셸 길의 시한
+     * @return 셸 길과 같은 꼴의 결과 (상주가 했으면 그 출력)
+     */
+    @NotShown("로그용 까닭")
+    public PhoneCommand.Result orShell(WorkerVerb verb, String command, long shellMs) {
+        PhoneCommand.Result byWorker = asShell(call(WorkerRequest.of(verb)));
+        if (byWorker != null) {
+            Log.i(TAG, verb.wire() + ": 일꾼 상주가 함" + (byWorker.ran() ? "" : " (" + byWorker.why() + ")"));
+            return byWorker;
+        }
+        return PhoneCommand.run(app, command, shellMs);
+    }
+
+    /**
+     * 상주의 답을 셸 길의 결과 꼴로.
+     *
+     * @param r 상주의 답
+     * @return 닿지 않았으면 null (셸 길로), 했으면 그 출력, 닿았지만 하지 못했으면 까닭이 든 결과
+     */
+    @NotShown("로그용 까닭")
+    static PhoneCommand.Result asShell(WorkerDoor.Reply r) {
+        if (!r.reached()) return null;
+        return r.ok() ? new PhoneCommand.Result(r.out(), null) : new PhoneCommand.Result("", "일꾼 상주가 하지 못함 (" + r.why() + ")");
+    }
+
+    /**
      * 맡기지 않을 까닭. '쓰기' 를 끈 뒤에는 기준 화면 풀기만 맡긴다: 내리기가 실패해 남은 상주를 메모리 정리·사용량이 계속 쓰지 않게 (리뷰 다시 확인).
      *
      * @param quitting  Pocketop 이 끝나는 중
