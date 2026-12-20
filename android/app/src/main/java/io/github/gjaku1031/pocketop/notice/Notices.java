@@ -23,21 +23,14 @@ public final class Notices {
     /** 기다리는 요청 */
     public record Waiting(long id, PocketopRequest request) { }
 
-    /** 지난 알림을 누르면 여는 자리. 이름으로 저장한다: 이름을 바꾸지 않는다 */
-    public enum Opens {
-        /**
-         * 문제 보고 페이지. 옛 판의 크래시 자동 보고가 동의를 묻던 알림이 남긴 이름이라(#23, 0.6.0 에서 없앰) 지난 알림을 읽을 수 있게 그대로 둔다.
-         * 지금은 이 자리를 여는 알림을 새로 남기지 않는다
-         */
-        CRASH_REPORTS
-    }
-
     /**
      * 지난 알림 한 줄.
      *
-     * @param opens 누르면 여는 자리. 없으면 null
+     * @param at      남긴 때 (ms)
+     * @param title   제목. 글은 저장하지 않는다
+     * @param outcome 어떻게 끝났나
      */
-    public record Past(long at, String title, Outcome outcome, Opens opens) { }
+    public record Past(long at, String title, Outcome outcome) { }
 
     /**
      * 요청의 끝.
@@ -224,20 +217,11 @@ public final class Notices {
      * 답이 필요 없는 알림을 지난 알림에 남긴다. 제목이 같은 앞의 것은 갈아 끼운다: 거듭 알리는 쪽이 다른 줄을 목록 밖으로 밀어내지 않게.
      * 글은 저장하지 않는다 ({@link Past})
      */
-    public void tell(String title) { tell(title, null); }
-
-    /** 누르면 그 자리를 여는 알림. 답을 기다리지 않으므로 모달도 시스템 알림도 뜨지 않는다 */
-    public void tell(String title, Opens opens) {
-        synchronized (this) { past.tell(++ids, clock.getAsLong(), title, opens); }
+    public void tell(String title) {
+        synchronized (this) { past.tell(++ids, clock.getAsLong(), title); }
         changed();
     }
 
-    /** 그 자리를 여는 알림을 거둔다 (할 일이 끝났다). 없으면 아무 일 없다 */
-    public void untell(Opens opens) {
-        boolean any;
-        synchronized (this) { any = past.untell(opens); }
-        if (any) changed();
-    }
 
     private static void wipe(char[] c) { if (c != null) Arrays.fill(c, '\0'); }
 

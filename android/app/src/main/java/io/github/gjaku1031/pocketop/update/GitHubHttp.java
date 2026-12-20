@@ -7,7 +7,7 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 
 /**
- * GitHub REST 에 묻는 연결 (업데이트, 확장 목록). 토큰을 어디에 싣는지를 여기 한 곳에서 정한다:
+ * GitHub REST 에 묻는 연결 (업데이트). 토큰을 어디에 싣는지를 여기 한 곳에서 정한다:
  * api.github.com 에만 싣는다. 파일 받기가 넘겨주는 주소(objects.githubusercontent.com, codeload.github.com)는 그 자체에 서명이 있어
  * 토큰이 필요 없고, 실으면 오히려 거절된다. 그래서 리다이렉트를 직접 따라가며 토큰을 뺀다.
  */

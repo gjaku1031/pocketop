@@ -64,10 +64,10 @@
     <string name="usage_thermal_critical">critical heat</string>
     <string name="usage_shell">Shell access: %1$s</string>
     <!-- 설정의 모양 묶음: 테마 색, 오른쪽 칸 스위치 (SettingsPage, #140) -->
-    <string name="settings_pocketop_color_theme">Theme color %1$s</string>
+    <string name="settings_pocketop_color_code">Color code %1$s</string>
     <string name="widgets_side_show">Show the right column</string>
     <string name="widgets_side_on">Turn off to give tiles the whole screen</string>
-    <string name="widgets_side_off">Turn on to restore widgets as they were. Widgets here pause while it’s off</string>
+    <string name="widgets_side_off">Turn on to bring back the right column and tile places as they were. The column pauses while it’s off</string>
     <!-- 오른쪽 칸의 알림 목록 (#195) -->
     <string name="side_alerts_none">No alerts</string>
     <string name="side_alerts_now">just now</string>
@@ -950,7 +950,7 @@
     <string name="wine_finish_metered">Mobile data — Windows programs need about 330 MB, so tap Try again to download</string>
     <string name="wine_finish_opens_after">Setting up Windows programs — the desktop opens when it’s done</string>
     <string name="cmd_wine_finish_title">Set up Windows programs again</string>
-    <string name="cmd_wine_finish_desc">Install what this version adds to a Wine turned on in an earlier version (the wine command, the x86 translator, a Korean font). Use it after Later or a failure. The desktop stays closed while it runs; `wine later` opens it.</string>
+    <string name="cmd_wine_finish_desc">Install what this version adds to a Wine installed by an earlier version (the wine command, the x86 translator, a Korean font). Use it after Later or a failure. The desktop stays closed while it runs; `wine later` opens it.</string>
     <string name="cmd_wine_later_title">Open the desktop before Windows program setup ends</string>
     <string name="cmd_wine_later_desc">Same as Later in the phone notification. The setup keeps running to the end (stopping apt halfway leaves locks behind), and it doesn’t start again until Pocketop restarts or you run `wine finish`.</string>
     <string name="cmd_wine_later_done">Desktop opens · Windows program setup keeps running</string>
@@ -1619,7 +1619,7 @@
     <string name="cmd_job_stopped">Stopped: %1$s</string>
     <string name="cmd_job_nothing_to_stop">Nothing to stop: Ubuntu refresh and desktop install run to the end</string>
     <string name="cmd_wine_status_title">Wine status</string>
-    <string name="cmd_wine_status_desc">Whether Wine is on, whether the desktop is installed, and any Ubuntu job running now.</string>
+    <string name="cmd_wine_status_desc">Whether Windows programs are ready (Wine), whether the desktop is installed, and any Ubuntu job running now.</string>
     <string name="cmd_wine_on">Windows programs ready (Wine)</string>
     <string name="cmd_wine_off">Windows programs not set up</string>
     <string name="cmd_wine_removed">Wine removed · Pocketop won’t reinstall what you removed in Ubuntu. To set it up again, run ‘wine finish’</string>

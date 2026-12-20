@@ -82,7 +82,7 @@ class SettingsPageTest {
 
     @Test void 색_코드로_적힌_배경색은_고른_것과_가린다() {
         Values v = values(Map.of(PocketopSettings.PHONE_COLOR, "#ececec"), false, false);
-        assertEquals("테마의 색 #ececec", row(PocketopSettings.PHONE_COLOR, v).value());
+        assertEquals("색 코드 #ececec", row(PocketopSettings.PHONE_COLOR, v).value());
         assertEquals(List.of(), SettingsPage.options(PocketopSettings.PHONE_COLOR, v).stream().filter(SettingsPage.Option::on).toList());
     }
 
