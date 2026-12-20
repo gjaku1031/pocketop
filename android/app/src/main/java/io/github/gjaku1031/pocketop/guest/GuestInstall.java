@@ -100,6 +100,9 @@ public final class GuestInstall {
     public interface Host {
         /** 긴 일을 시작한다: 끝날 때까지 프로세스가 죽지 않게 포그라운드 서비스를 띄운다 */
         void keepAlive();
+
+        /** 우분투의 프로그램이 모두 끝났다 (기준 화면의 폰 연결이 다음에 우분투가 새로 켜진 것으로 안다). 게스트는 기준 화면을 모른다 */
+        void ubuntuOff();
     }
 
     @android.annotation.SuppressLint("StaticFieldLeak")   // 쥐고 있는 것은 앱 Context 다 (get 이 getApplicationContext 로 바꿔 넣는다)
@@ -112,7 +115,7 @@ public final class GuestInstall {
             GuestInstall g = new GuestInstall(app, () -> ((Host) app).keepAlive(),
                     r -> new Thread(r, "pocketop-guest-install").start(), GuestWork.PROCESS,
                     // 우분투의 프로그램이 모두 끝났다: 다시 띄우면 우분투가 새로 켜진 것이다
-                    () -> io.github.gjaku1031.pocketop.pacesetter.PhoneLinkFeed.of(app).ubuntuOff());
+                    () -> ((Host) app).ubuntuOff());
             g.recoverInterruptedSwap();
             g.recoverInterruptedImport();
             instance = g;   // 복구가 예외로 끝나면 다음 get 이 다시 해 본다

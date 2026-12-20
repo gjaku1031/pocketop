@@ -1,8 +1,9 @@
-package io.github.gjaku1031.pocketop.usage;
+package io.github.gjaku1031.pocketop.widget;
 
 import io.github.gjaku1031.pocketop.R;
 import io.github.gjaku1031.pocketop.moonlight.StreamUsage;
 import io.github.gjaku1031.pocketop.text.Texts;
+import io.github.gjaku1031.pocketop.usage.UsageSnapshot;
 import io.github.gjaku1031.pocketop.widget.WidgetValue.Bar;
 import io.github.gjaku1031.pocketop.widget.WidgetValue.Line;
 import io.github.gjaku1031.pocketop.widget.WidgetValue.Tone;
@@ -15,7 +16,7 @@ import java.util.Locale;
  * 폰 사용량 패널(#283)의 막대와 줄: 표본({@link UsageSnapshot})과 문라이트 스트림 수({@link StreamUsage})를 보일 글·막대로.
  * 맨 위 한 줄에 CPU·GPU·메모리 막대 셋 ({@link #meters}, #464 사용자 12-08: 막대 안에 색과 숫자), 그 아래 온도·스트림·셸 권한 안내 줄 ({@link #of}).
  * 모니터 줄(fps·끊김)은 #464 에서 뺐다: 데스크탑이 화면이 바뀔 때만 그리는 것까지 끊김으로 세어 부정확했다 (12-08 '끊김 307/10초').
- * 배터리는 시계 줄 끝의 배터리 아이콘 ({@link BatteryBadge}). 그리기({@code ui.UsageView})는 이 값을 그대로 그리기만 한다.
+ * 배터리는 시계 줄 끝의 배터리 아이콘 ({@link io.github.gjaku1031.pocketop.usage.BatteryBadge}). 그리기({@code ui.UsageView})는 이 값을 그대로 그리기만 한다.
  * 안드로이드 API 를 쓰지 않는다 (JVM 시험).
  */
 public final class UsageRows {

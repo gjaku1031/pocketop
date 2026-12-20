@@ -12,7 +12,6 @@ import io.github.gjaku1031.pocketop.moonlight.StreamUsage;
 import io.github.gjaku1031.pocketop.text.NotShown;
 import io.github.gjaku1031.pocketop.usage.Battery;
 import io.github.gjaku1031.pocketop.usage.BatteryBadge;
-import io.github.gjaku1031.pocketop.usage.UsageRows;
 import io.github.gjaku1031.pocketop.usage.UsageSampler;
 import io.github.gjaku1031.pocketop.usage.UsageSnapshot;
 

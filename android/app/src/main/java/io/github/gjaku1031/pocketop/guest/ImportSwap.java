@@ -1,7 +1,6 @@
 package io.github.gjaku1031.pocketop.guest;
 
 import io.github.gjaku1031.pocketop.R;
-import io.github.gjaku1031.pocketop.backup.BackupEntries;
 import io.github.gjaku1031.pocketop.failure.ShownFailure;
 import io.github.gjaku1031.pocketop.text.Texts;
 
@@ -32,7 +31,7 @@ public final class ImportSwap {
     /** stage 의 우분투를 제자리에 넣는다. 게스트 프로그램이 다 끝나지 않았으면 아무것도 바꾸지 않는다. 뒤에 {@link #commit} 이나 {@link #undo} 를 부른다 */
     public static void swap(File files, File stage, Stop stop) throws IOException {
         undo(files);
-        File now = new File(files, BackupEntries.GUEST_DIR), in = new File(stage, BackupEntries.GUEST_DIR), old = new File(files, OLD);
+        File now = new File(files, LinuxRuntime.DIR), in = new File(stage, LinuxRuntime.DIR), old = new File(files, OLD);
         Trees.removeTree(old);
         boolean had = exists(now);
         if (had) stop.guest(now);
@@ -49,7 +48,7 @@ public final class ImportSwap {
      * @return 우분투가 바뀌었으면 true
      */
     public static boolean undo(File files) throws IOException {
-        File now = new File(files, BackupEntries.GUEST_DIR), old = new File(files, OLD);
+        File now = new File(files, LinuxRuntime.DIR), old = new File(files, OLD);
         boolean marked = Files.isRegularFile(mark(files));
         // 표시가 없는데 우분투도 없고 예전 것만 있다: 표시를 남기지 않던 판에서 끊겼다
         if (!marked) return !exists(now) && exists(old) && restore(old, now);

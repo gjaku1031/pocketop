@@ -39,6 +39,9 @@ public class PocketopApp extends Application implements io.github.gjaku1031.pock
     /** 우분투의 긴 일을 시작할 때 ({@link io.github.gjaku1031.pocketop.guest.GuestInstall.Host}) */
     @Override public void keepAlive() { PocketopService.keepAlive(this); }
 
+    /** 우분투가 다 꺼졌다 ({@link io.github.gjaku1031.pocketop.guest.GuestInstall.Host}): 기준 화면의 폰 연결에 알린다 */
+    @Override public void ubuntuOff() { io.github.gjaku1031.pocketop.pacesetter.PhoneLinkFeed.of(this).ubuntuOff(); }
+
     /** 게스트의 주소 열기가 명령과 같은 되풀이 한도를 탄다 ({@link io.github.gjaku1031.pocketop.session.Session.Host}) */
     @Override public String guestTakesScreen() {
         return io.github.gjaku1031.pocketop.command.PocketopCommands.get(this).gate().takeScreen(io.github.gjaku1031.pocketop.command.Entrance.GUEST);

@@ -1,10 +1,11 @@
-package io.github.gjaku1031.pocketop.usage;
+package io.github.gjaku1031.pocketop.widget;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.gjaku1031.pocketop.moonlight.StreamUsage;
+import io.github.gjaku1031.pocketop.usage.UsageSnapshot;
 import io.github.gjaku1031.pocketop.widget.WidgetValue.Bar;
 import io.github.gjaku1031.pocketop.widget.WidgetValue.Line;
 import io.github.gjaku1031.pocketop.widget.WidgetValue.Tone;
