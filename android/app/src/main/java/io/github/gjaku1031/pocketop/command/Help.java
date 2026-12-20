@@ -28,7 +28,7 @@ public final class Help {
                 .optStr("topic", Texts.get(R.string.help_arg_topic))
                 .body(call -> {
                     String topic = call.str("topic");
-                    String out = topic.isEmpty() ? all(cs, cs.gate().developerOn(call.entrance())) : topic(cs, topic);
+                    String out = topic.isEmpty() ? all(cs, cs.gate().developerOn(call.entrance()), call.entrance() == Entrance.ADB) : topic(cs, topic);
                     return out == null ? Reply.fail(Texts.get(R.string.cli_unknown, topic), Exit.USAGE) : Reply.ok(out);
                 }));
     }
@@ -43,13 +43,15 @@ public final class Help {
     /**
      * 전체 목록: 쓰는 법, 개발자 옵션 상태, 등급마다 명령, 명령 없음, 끝 코드, 읽는 법.
      * @param developer 지금 개발자 옵션이 켜진 것으로 보는가 (그 입구에서)
+     * @param adb adb 입구에서 불렀는가 (아니면 adb 에서만 되는 명령은 빼고 보인다)
      * @return 여러 줄 글 (앱의 언어)
      */
-    static String all(Commands cs, boolean developer) {
+    static String all(Commands cs, boolean developer, boolean adb) {
         StringBuilder sb = new StringBuilder(Texts.get(R.string.cli_usage)).append('\n');
         sb.append(Texts.get(developer ? R.string.help_developer_on : R.string.help_developer_off)).append('\n');
         List<Command> cmds = listed(cs);
         int width = 0;
+        if (!adb) cmds.removeIf(Command::isAdbOnly);
         for (Command c : cmds) width = Math.max(width, c.usage().length());
         for (Grade g : ORDER) {
             sb.append('\n').append(g.label()).append('\n');
@@ -127,7 +129,7 @@ public final class Help {
         sb.append("| 명령 | 등급 | 서버 | 오래·예약 | 하는 일 |\n|---|---|---|---|---|\n");
         for (Command c : listed(cs)) {
             String run = c.run() == Command.Run.TASK ? "오래" : c.run() == Command.Run.SCHEDULED ? "예약" : "";
-            sb.append("| `").append(c.usage().replace("|", "\\|")).append("` | ").append(c.grade().label()).append(" | ").append(c.isFromServer() ? "됨" : "").append(" | ").append(run).append(" | ").append(c.title).append(" |\n");
+            sb.append("| `").append(c.usage().replace("|", "\\|")).append("` | ").append(c.grade().label()).append(" | ").append(c.isFromServer() ? "됨" : "").append(" | ").append(run).append(" | ").append(c.title).append(c.isAdbOnly() ? " (adb 에서만)" : "").append(" |\n");
         }
         sb.append("\n- 서버: 원격 통로로 온 부름이다. 기본은 거절이고, '됨' 인 명령만 위의 등급 그대로 돈다. 되는 것은 폰의 기록·개인 정보를 돌려주지 않는 읽기, 알림, 통로 닫기, ");
         sb.append("그리고 일을 잃게 하지 않고 폰에 창을 띄우지 않으며 폰이 밖으로 붙지 않는 바꾸기다. 폰 허용이 필요한 명령(").append(Grade.PHONE.label()).append(")은 서버에서 늘 안 된다. ");

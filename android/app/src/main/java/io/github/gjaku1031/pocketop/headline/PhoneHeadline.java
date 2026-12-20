@@ -34,7 +34,7 @@ public final class PhoneHeadline {
         /** 실패·경고: {@value #TOAST_MS}ms 주황. 그동안 회색 알림에 밀리지 않는다 (회색은 밑에서 제 수명만큼 기다린다) */
         WARN;
 
-        /** 디버그 {@code gui "toast <종류> <글>"} 의 종류 이름: info·warn (안내·경고). 모르면 null */
+        /** 디버그 {@code debug toast <종류> <글>} 의 종류 이름: info·warn (안내·경고). 모르면 null */
         @NotShown("디버그 인텐트의 종류 이름")
         public static Toast of(String name) {
             switch (name) {
@@ -170,7 +170,7 @@ public final class PhoneHeadline {
         public boolean unusable() { return this == MISSING || this == INSTALLING || this == INTERRUPTED; }
     }
 
-    /** 머리줄이 읽는 값 한 벌 (디버그 {@code gui "headline …"} 가 가짜로 바꿔 끼운다) */
+    /** 머리줄이 읽는 값 한 벌 (디버그 {@code debug headline …} 가 가짜로 바꿔 끼운다) */
     public static final class State {
         final boolean commandWaiting;
         /** 게스트 우분투의 상태 (폰 화면 타일의 부제도 읽는다) */

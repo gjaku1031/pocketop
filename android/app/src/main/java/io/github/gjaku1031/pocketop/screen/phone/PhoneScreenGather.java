@@ -178,7 +178,7 @@ public final class PhoneScreenGather {
     /** 화면이 다시 앞으로 왔다 (그새 우분투가 깔렸을 수 있다) */
     public void resumed() { post(); }
 
-    /** 디버그 {@code gui "headline …"}: 머리줄을 이 가짜 값으로 (null = 진짜) */
+    /** 디버그 {@code debug headline …}: 머리줄을 이 가짜 값으로 (null = 진짜) */
     void fakeHeadline(PhoneHeadline.State f) {
         fake = f;
         post();

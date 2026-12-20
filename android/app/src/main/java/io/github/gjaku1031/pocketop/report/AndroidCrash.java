@@ -76,7 +76,7 @@ public final class AndroidCrash {
 
     // ================= 디버그 =================
     /**
-     * {@code gui "crash …"} (docs/DEBUGGING.md): {@code java}·{@code native} 는 앱을 죽인다. {@code status} 는 남은 기록의 수.
+     * {@code debug crash …} (docs/DEBUGGING.md): {@code java}·{@code native} 는 앱을 죽인다. {@code status} 는 남은 기록의 수.
      *
      * @param c       아무 Context
      * @param command 디버그 인텐트의 낱말 뒤

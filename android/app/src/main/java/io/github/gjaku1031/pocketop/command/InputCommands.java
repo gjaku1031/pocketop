@@ -38,7 +38,7 @@ public final class InputCommands {
          * 모니터의 그 자리를 마우스로 누른다 (앱의 마우스 입구로 커서를 옮기고 누르고 뗀다).
          * @param x      모니터 가로 픽셀
          * @param y      모니터 세로 픽셀
-         * @param button {@code left}·{@code right}·{@code middle}
+         * @param button {@code left}·{@code right}·{@code middle}, 옮기기만 하면 빈 글
          * @return 할 수 없는 이유. 됐으면 null
          */
         String click(int x, int y, String button);
@@ -111,6 +111,18 @@ public final class InputCommands {
                     String b = call.str("button").isEmpty() ? "left" : call.str("button");
                     String why = port.click(call.integer("x", 0), call.integer("y", 0), b);
                     return why != null ? Reply.fail(why) : Reply.ok(Texts.get(R.string.cmd_input_clicked, call.integer("x", 0), call.integer("y", 0), b));
+                }));
+        cs.add(Command.of("input_move", Texts.get(R.string.cmd_input_move_title)).grade(Grade.DEVELOPER)
+                .desc(Texts.get(R.string.cmd_input_move_desc))
+                .integer("x", Texts.get(R.string.cmd_input_click_x))
+                .integer("y", Texts.get(R.string.cmd_input_click_y))
+                .check(call -> {
+                    int x = call.integer("x", -1), y = call.integer("y", -1);
+                    return x < 0 || y < 0 || x > MAX_XY || y > MAX_XY ? Texts.get(R.string.cmd_input_bad_point, MAX_XY) : null;
+                })
+                .body(call -> {
+                    String why = port.click(call.integer("x", 0), call.integer("y", 0), "");
+                    return why != null ? Reply.fail(why) : Reply.ok(Texts.get(R.string.cmd_input_moved, call.integer("x", 0), call.integer("y", 0)));
                 }));
     }
 

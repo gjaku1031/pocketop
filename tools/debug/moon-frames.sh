@@ -33,7 +33,7 @@ a shell dumpsys SurfaceFlinger --timestats -disable -clear >/dev/null
 echo "   $t0 ~ $(date +%H:%M:%S) (이 컴퓨터 시계)"
 
 echo "== 2. 앱의 프레임 흐름 (moon frames) =="
-intent moon frames
+intent "debug moon frames"
 ago=$(python3 -c "import sys, time; print(f'{max(0.0, time.time() - float(sys.argv[1])):.2f}')" "$ended")
 sleep 1
 a logcat -d -s Pocketop:I PocketopMoonlight:I PocketopPresentation:I com.limelight.LimeLog:I > "$out/logcat.txt" 2>/dev/null

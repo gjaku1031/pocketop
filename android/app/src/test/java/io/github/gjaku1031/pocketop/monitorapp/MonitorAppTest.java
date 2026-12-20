@@ -28,7 +28,7 @@ class MonitorAppTest {
 
     @Test
     void 데스크탑의_이름은_ubuntu_다() {
-        // 디버그 인텐트 gui "app ubuntu" 가 데스크탑을 띄운다 (GuiService 는 늘 pocketop-desktop)
+        // 이름 ubuntu 가 데스크탑을 띄운다 (GuiService 는 늘 pocketop-desktop)
         assertEquals("ubuntu", MonitorApp.DESKTOP.id);
     }
 }

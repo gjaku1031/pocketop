@@ -12,6 +12,7 @@ import io.github.gjaku1031.pocketop.text.Texts;
  * <li>그 밖의 입구: {@link Grade#ALWAYS} 는 늘, {@link Grade#DEVELOPER}·{@link Grade#PHONE} 은 개발자 옵션이 켜져야,
  *     {@link Grade#SCREEN} 은 늘 막는다. {@link Grade#PHONE} 의 폰 '허용' 은 이 문을 지난 뒤 코어가 묻는다.</li>
  * <li>원격 통로({@link Entrance#REMOTE}): 기본 거부. 서버 허용 표시({@link Command#fromServer})가 있는 명령만 위의 등급대로 지나간다. 나머지는 늘 막는다.</li>
+ * <li>adb 에서만 되는 명령({@link Command#adbOnly}): adb 입구 밖(게스트·서버)에서는 {@link Exit#NOT_A_COMMAND} 로 막는다.</li>
  * <li>화면을 빼앗는 명령({@link Command#takesScreen}): 화면 밖 입구마다 {@link ScreenTakeLimit} 의 되풀이 한도. 넘으면 {@link Exit#TOO_OFTEN}.</li>
  * </ul>
  * 안드로이드 API 를 쓰지 않는다 (GateTest).
@@ -54,6 +55,7 @@ public final class Gate {
         if (g == null || !g.onCommandLine()) return Reply.fail(NotCommands.why(c.cli()), Exit.NOT_A_COMMAND);
         // 원격 통로: 기본 거부, 허용 표시가 있는 명령만 (docs/REMOTE.md). 등급과 상관없이 먼저 거절한다
         if (from == Entrance.REMOTE && !c.isFromServer()) return Reply.fail(Texts.get(R.string.gate_not_from_server, c.cli()), Exit.NOT_FROM_SERVER);
+        if (c.isAdbOnly() && from != Entrance.ADB) return Reply.fail(Texts.get(R.string.gate_adb_only, c.cli()), Exit.NOT_A_COMMAND);
         if (g.needsDeveloper() && !developer.on(from)) return Reply.fail(Texts.get(R.string.gate_developer_off, c.cli()), Exit.DEVELOPER_OFF);
         if (c.isTakingScreen()) {
             String busy = takeScreen(from);

@@ -5,10 +5,10 @@ import io.github.gjaku1031.pocketop.text.NotShown;
 
 /**
  * 스트림 한 번의 화질 설정. 해상도는 저장값이 없으면 모니터에서, 나머지는 저장된 값({@link MoonlightStream.Store})에서 온다.
- * 폰 화면의 문라이트 페이지({@code MoonlightPage})와 디버그 인텐트 {@code moon "set <키> <값>"} 가 같은 키로 바꾼다.
+ * 폰 화면의 문라이트 페이지({@code MoonlightPage})와 디버그 인텐트 {@code debug moon set <키> <값>} 가 같은 키로 바꾼다.
  */
 public final class StreamSettings {
-    /** 저장 키 ({@code moon "set <키> <값>"} 의 키와 같다) */
+    /** 저장 키 ({@code debug moon set <키> <값>} 의 키와 같다) */
     public static final String KEY_FPS = "fps", KEY_BITRATE = "bitrate", KEY_CODEC = "codec", KEY_ULL = "ull", KEY_APP = "app",
             KEY_PACING = "pacing", KEY_MARGIN = "margin", KEY_SLACK = "slack",
             /** 해상도 "가로x세로". 없으면 모니터 해상도. Apollo 는 이 크기로 가상 디스플레이를 만들고, 다른 서버는 PC 화면을 이 크기로 줄인다 */
@@ -55,12 +55,12 @@ public final class StreamSettings {
     public enum Pacing {
         /**
          * 최저 지연: 나오는 대로 바로 보낸다. 넣음→표시가 25ms 쯤 짧지만 프레임이 박자 경계를 넘나들 때마다 끊긴다.
-         * 견줘 보려고 남겨 둔 값이다 ({@code moon "set pacing latency"})
+         * 견줘 보려고 남겨 둔 값이다 ({@code debug moon set pacing latency})
          */
         LATENCY("최저 지연"),
         /**
          * 균형: 박자(Choreographer)마다 한 장씩 보낸다. 두 장까지 줄을 세운다 (상류의 균형).
-         * 견줘 보려고 남겨 둔 값이다 ({@code moon "set pacing balanced"})
+         * 견줘 보려고 남겨 둔 값이다 ({@code debug moon set pacing balanced})
          */
         BALANCED("균형"),
         /**

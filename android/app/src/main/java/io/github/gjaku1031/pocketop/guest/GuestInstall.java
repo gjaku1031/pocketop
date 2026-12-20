@@ -435,7 +435,7 @@ public final class GuestInstall {
     }
 
     /**
-     * 디버그 인텐트 {@code gui "guest <sub>"} (docs/DEBUGGING.md): 설치·복구를 adb 로 돌리고 본다. 사람이 까는 길은 설치 가이드다.
+     * 디버그 인텐트 {@code debug guest <sub>} (docs/DEBUGGING.md): 설치·복구를 adb 로 돌리고 본다. 사람이 까는 길은 설치 가이드다.
      * status | base(우분투가 없을 때만) | refresh | desktop | reinstall [wipe] | cancel | free <MB>|off (남은 자리 흉내).
      * reinstall 은 이미 깔린 우분투를 공식 base 부터 다시 (예전 설치 화면의 '다시 설치' = 홈 유지, wipe 면 '초기화' = 전부 지움).
      * 게스트가 망가져 게스트의 pocketop 명령을 쓸 수 없을 때 adb 로 고치는 길이다. release 종류에서는 개발자 옵션을 켜야 돈다 (ADR-0039)

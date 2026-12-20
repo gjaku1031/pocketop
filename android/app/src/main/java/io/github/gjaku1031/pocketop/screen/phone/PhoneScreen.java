@@ -427,7 +427,7 @@ public class PhoneScreen implements TileGrid.Listener {
     }
 
     // ================= 케이블 안내 =================
-    /** 확인할 차례를 보이는 창을 띄운다. 모니터가 잡히면 {@link #drawCableHelp} 가 닫는다. 답은 디버그 {@code gui "monitor help"} 의 것 */
+    /** 확인할 차례를 보이는 창을 띄운다. 모니터가 잡히면 {@link #drawCableHelp} 가 닫는다. 답은 디버그 {@code debug monitor help} 의 것 */
     @NotShown("디버그 인텐트의 답")
     private String showCableHelp() {
         MonitorSummary m = gather.monitor();
@@ -525,7 +525,7 @@ public class PhoneScreen implements TileGrid.Listener {
     // ================= 디버그 명령 =================
     /** 폰 화면이 디버그 등록표에 붙이는 낱말: 떨어져 있으면 등록표가 '폰 화면 없음' 으로 답한다 */
     private static final String[] DEBUG_WORDS = {"usage", "headline", "toast", "page", "monitor", "notice", "widget"};
-    /** 디버그 진행 글의 열쇠 ({@code gui "toast progress …"}·{@code gui "toast end"}) */
+    /** 디버그 진행 글의 열쇠 ({@code debug toast progress …}·{@code debug toast end}) */
     private static final String DEBUG_PROGRESS = "debug";
 
     /**
@@ -579,7 +579,7 @@ public class PhoneScreen implements TileGrid.Listener {
         for (String w : DEBUG_WORDS) d.detach(w);
     }
 
-    /** 디버그 {@code gui "headline claude|keyboard|wifi|camera|mic|media|blocked|pacer|ubuntu|refresh|all|off"}: 머리줄·타일을 그 경우로. 답 */
+    /** 디버그 {@code debug headline claude|keyboard|wifi|camera|mic|media|blocked|pacer|ubuntu|refresh|all|off}: 머리줄·타일을 그 경우로. 답 */
     @NotShown("디버그 인텐트의 답")
     String fakeHeadline(String what) {
         boolean off = what.equals("off");
@@ -962,7 +962,7 @@ public class PhoneScreen implements TileGrid.Listener {
     }
 
     /**
-     * 디버그 {@code gui "notice ask <종류>"}: 그 종류의 요청 하나를 줄에 세운다. 폰 모달과 모니터 모달이 같은 요청을 띄우고
+     * 디버그 {@code debug notice ask <종류>}: 그 종류의 요청 하나를 줄에 세운다. 폰 모달과 모니터 모달이 같은 요청을 띄우고
      * 한쪽의 답으로 둘 다 닫히는지, 종류마다 모니터에서 무엇이 되는지를 실기에서 본다. 아무 일도 하지 않는 요청이다. 모르는 종류면 null
      */
     @NotShown("디버그 요청의 글")
@@ -977,7 +977,7 @@ public class PhoneScreen implements TileGrid.Listener {
         }
     }
 
-    /** 디버그 {@code gui "monitor notice [글]"}: 그 글로 모니터 상태 창을 띄운다 (같은 글이어도). 답 */
+    /** 디버그 {@code debug monitor notice [글]}: 그 글로 모니터 상태 창을 띄운다 (같은 글이어도). 답 */
     @NotShown("디버그 인텐트의 답")
     String showMonitorNotice(String text) {
         popupRule.force(text);
@@ -986,7 +986,7 @@ public class PhoneScreen implements TileGrid.Listener {
     }
 
     /**
-     * 주사율 목록 창을 띄운다 (주사율 줄 누름·디버그 {@code gui "monitor rates"}): 모니터가 알리는 주사율, 도는 것에 '· 지금'.
+     * 주사율 목록 창을 띄운다 (주사율 줄 누름·디버그 {@code debug monitor rates}): 모니터가 알리는 주사율, 도는 것에 '· 지금'.
      * 누르면 다음에 꽂을 때 걸 값으로 고른다. 고를 수 없는 폰에서는 까닭과 함께 보기만 한다. 떠 있는 동안 모니터를 따라간다.
      * 답 = 보인 목록 한 줄
      */

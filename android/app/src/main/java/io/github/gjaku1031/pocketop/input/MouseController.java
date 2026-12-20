@@ -273,7 +273,7 @@ public class MouseController {
         lastButtons = buttons;
     }
 
-    // ================= 원 그리기 (디버그 gui "mouse circle", #187) =================
+    // ================= 원 그리기 (디버그 debug mouse circle, #187) =================
 
     /** 박자를 주는 곳: 다음 박자에 그 시각(ns)으로 부른다. 진짜는 메인 스레드의 Choreographer(폰 박자), 시험은 가짜 */
     public interface Frames { void next(java.util.function.LongConsumer frame); }

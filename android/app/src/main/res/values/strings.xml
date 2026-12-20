@@ -1665,4 +1665,13 @@
     <string name="cmd_input_real_failed">Couldn’t send into Android: %1$s</string>
     <string name="cmd_input_real_warn">A program in Ubuntu wants to send keys into Android with the phone’s shell: %1$s\nThe app in front gets them (nothing is sent if Pocketop isn’t in front)</string>
     <string name="cmd_input_bad_button">The button must be left, right or middle: %1$s</string>
+    <string name="cmd_input_move_title">Move the mouse</string>
+    <string name="cmd_input_move_desc">Move the cursor to that point on the monitor through Pocketop’s mouse path without clicking. Not during game streaming or while a Pocketop dialog is on the monitor.</string>
+    <string name="cmd_input_moved">Moved: %1$d,%2$d</string>
+    <string name="cmd_debug_title">Run a diagnostic word</string>
+    <string name="cmd_debug_desc">Diagnostics for development (docs/DEBUGGING.md): measuring stutter, fake headlines and dialogs, copying logs and similar. Only from adb on a development computer; answers are log lines.</string>
+    <string name="cmd_debug_area">Diagnostic word</string>
+    <string name="cmd_debug_words">What follows the word</string>
+    <string name="gate_adb_only">“%1$s” only works from adb on a development computer (docs/DEBUGGING.md)</string>
+    <string name="cmd_debug_bad_area">Unknown diagnostic word: %1$s (%2$s)</string>
 </resources>

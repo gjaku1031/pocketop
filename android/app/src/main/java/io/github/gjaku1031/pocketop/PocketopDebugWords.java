@@ -8,14 +8,13 @@ import android.util.Log;
 import io.github.gjaku1031.pocketop.command.DebugCommands;
 import io.github.gjaku1031.pocketop.command.DebugWords;
 import io.github.gjaku1031.pocketop.command.PocketopCommands;
-import io.github.gjaku1031.pocketop.input.InputCapture;
 import io.github.gjaku1031.pocketop.input.MouseCircle;
 import io.github.gjaku1031.pocketop.text.NotShown;
 import io.github.gjaku1031.pocketop.report.DebugFiles;
 
 /**
- * PocketopActivity 가 디버그 명령 등록표({@link DebugCommands}, #483)에 붙이는 키·낱말: 해석은 {@link DebugWords}, 여기는 그것을 이 Activity 의
- * 일에 잇기만 한다. 폰 화면의 낱말(usage·headline·toast·page·monitor)은 {@link PhoneScreen#attachDebug} 가 따로 붙이고 뗀다
+ * PocketopActivity 가 디버그 등록표({@link DebugCommands}, #483)에 붙이는 낱말 (명령 {@code debug <낱말>} 이 부른다): 해석은 {@link DebugWords},
+ * 여기는 그것을 이 Activity 의 일에 잇기만 한다. 모니터 앱 열기·잡기·누르기·키는 0.6.0 에서 같은 명령(desktop open·capture·input)으로 옮겼다. 폰 화면의 낱말(usage·headline·toast·page·monitor)은 {@link PhoneScreen#attachDebug} 가 따로 붙이고 뗀다
  */
 final class PocketopDebugWords {
     private PocketopDebugWords() { }
@@ -23,21 +22,13 @@ final class PocketopDebugWords {
     /** onCreate 에서, 명령을 꺼내기 전에 */
     static void attach(PocketopActivity a, DebugCommands d) {
         Handler main = new Handler(Looper.getMainLooper());
-        DebugWords.Delay delay = main::postDelayed;
 
-        d.key(DebugCommands.GUICMD, DebugWords.guicmd(a.gui));
-        d.key(DebugCommands.MOON, DebugWords.moon(() -> a.session.monitorApp(), a::openApp, c -> a.session.moonlight().debug(c)));
-        d.key(DebugCommands.WEB, a::webDebug);
-        d.key(DebugCommands.FONT, a::fontDebug);
-        d.key(DebugCommands.MOUSE, DebugWords.mouseInput(() -> a.session.monitorApp(), new DebugWords.MouseEntry() {
-            @Override public String blocked() { return a.mouseBlocked(); }
-            @Override public void move(int x, int y) { a.mouseMove(x, y); }
-        }));
-        d.keyLater(DebugCommands.POCKETOP, (c, answer) -> PocketopCommands.get(a).debug(c, answer));
-        d.keyLater(DebugCommands.RACE, (c, answer) -> io.github.gjaku1031.pocketop.connectrace.ConnectRace.of(a).debug(c, answer));
+        d.pocketop((c, answer) -> PocketopCommands.get(a).debug(c, answer));
+        d.attach(DebugCommands.GUICMD, DebugWords.guicmd(a.gui));
+        d.attach(DebugCommands.MOON, DebugWords.moon(() -> a.session.monitorApp(), a::openApp, c -> a.session.moonlight().debug(c)));
+        d.attach(DebugCommands.FONT, a::fontDebug);
+        d.attachLater(DebugCommands.RACE, (c, answer) -> io.github.gjaku1031.pocketop.connectrace.ConnectRace.of(a).debug(c, answer));
 
-        d.attach("app", DebugWords.app(a::openApp));
-        d.attach("quit", DebugWords.quit(a::quitDesktop));
         // 종료 타일의 시험용 길 (#496): Pocketop 을 통째로 끈다. 무선 디버깅은 그대로 (VM 의 adb 가 끊기지 않게). 진행은 로그 PocketopQuit
         d.attach("pocketopquit", DebugWords.pocketopQuit(() -> a.quitPocketop(false)));
         d.attach("wireless", DebugWords.wireless(() -> io.github.gjaku1031.pocketop.pacesetter.WirelessDebugging.on(a), a::toggleWireless, backSeconds -> {
@@ -62,15 +53,6 @@ final class PocketopDebugWords {
         });
         // 죽은 자리 남기기 (#23): crash java | native | status
         d.attach("crash", c -> io.github.gjaku1031.pocketop.report.AndroidCrash.debug(a, c));
-        d.attach("move", DebugWords.move(a.gui));
-        DebugWords.Point point = (x, y) -> {
-            a.mouse.pointAt(x, y);   // 보임은 입력 잡기 module 의 규칙대로 (#281·#352)
-            a.cursor.update();
-        };
-        d.attach("click", DebugWords.click(false, a.gui, point, delay));
-        d.attach("rclick", DebugWords.click(true, a.gui, point, delay));
-        d.attach("key", DebugWords.key(a.gui, delay));
-        d.attach("combo", DebugWords.combo(a.gui, delay));
         d.attach("mouse", DebugWords.mouse(new DebugWords.MouseMeasure() {
             @Override public boolean circle(MouseCircle c) { a.mouse.circle(c, a.capture.mouse()); return a.capture.mouse(); }
             @Override public boolean stop() { return a.mouse.stopCircle("mouse stop"); }
@@ -80,8 +62,6 @@ final class PocketopDebugWords {
         }));
         // 고르기(use)는 설정 반영 표를 거친다 (#459): 쓰는 중이면 바로 바꾸고 폰 타일 부제도
         d.attach("mic", c -> io.github.gjaku1031.pocketop.media.Mic.of(a).debug(c, mediaHeadline(a)));
-        d.attach("capture", DebugWords.capture(() -> a.capture.toggleKeyboard(InputCapture.Cause.DEBUG),
-                () -> a.capture.toggleMouse(InputCapture.Cause.DEBUG), a.capture::describe));
         d.attach("clip", c -> clip(a, c));
         // 키보드 배열 (#30): 고른 값, 바깥 키보드에서 읽은 것, 게스트에 넘긴 것
         d.attach("keyboard", c -> a.keyboardLayouts.describe());
