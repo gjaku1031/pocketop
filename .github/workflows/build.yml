@@ -12,7 +12,7 @@
 #     게스트 assets). 네이티브(C/JNI·CMake·gradle)를 고친 PR 만 네이티브도 컴파일한다. APK 묶기·훅 빌드와 시험·KWin 시험은 돌지 않는다
 #     (훅을 고친 PR 도). 이 파일이나 ci-plan.sh 를 고친 PR, 판단할 수 없을 때는 느린 층까지 모두 돈다.
 #   - 느린 층 = 손으로 (workflow_dispatch, 예: tools/gh workflow run build.yml --ref 060): 빠른 층의 검사 + apk job(debug·release 묶기, 단위 시험
-#     debug·release, lint, APK 검사) + guest-bin(훅 빌드·arm64 흉내 시험) + kwin-death.
+#     debug·release, lint, APK 검사) + guest-bin(훅 빌드·arm64 흉내 시험·libc6 진짜 apt 시험) + kwin-death.
 #   - 릴리스 층 = main push·태그: 느린 층 전부 + 서명·개발판/안정판 publish.
 #   - 게스트 훅(guest-bin)은 입력(tools/guest-bin·tools/hook-build·guest/libpocketopgpu)이 같으면 캐시한 결과물을 쓰고 빌드·arm64 흉내 시험을 건너뛴다
 #   - 태그: 같은 커밋의 main build 가 끝나기를 GitHub 호스트 runner 에서 기다린다 (그동안 self-hosted 기계를 뺏지 않는다).
@@ -276,7 +276,7 @@ jobs:
       - name: 게스트 글 언어 시험
         run: bash tools/rootfs/guest-lang-test.sh
 
-      # libc6 다시 패치가 ld.so 와 libc 를 한 짝으로 다루는지 (ADR-0004): 가짜 ELF 로, 1초. 진짜 apt 로 올리는 glibc-apt-test.sh 는 aarch64 에서만 돌아 손으로
+      # libc6 다시 패치가 ld.so 와 libc 를 한 짝으로 다루는지 (ADR-0004): 가짜 ELF 로, 1초. 진짜 apt 로 올리는 glibc-apt-test.sh 는 느린 층의 guest-bin job (arm64 가상 머신)
       - name: glibc 짝 시험
         run: bash tools/rootfs/glibc-pair-test.sh
 
@@ -343,7 +343,7 @@ jobs:
     needs: preflight
     if: needs.preflight.outputs.full != 'false'
     runs-on: ${{ github.event.repository.private && fromJSON('["self-hosted","linux","x64"]') || 'ubuntu-24.04-arm' }}
-    timeout-minutes: 30
+    timeout-minutes: 45   # 훅 시험 5~10분 + libc6 진짜 apt 시험 7~13분 (둘 다 흉내 낸 CPU)
     outputs:
       tgz: ${{ steps.pack.outputs.tgz }}
     steps:
@@ -375,6 +375,23 @@ jobs:
       - name: 훅의 동작 시험 (tools/guest-bin/test.sh)
         if: steps.cache.outputs.cache-hit != 'true'
         run: tools/guest-bin/test.sh
+
+      # libc6 를 진짜 apt 로 올렸을 때 다시 패치가 ld.so 와 libc 를 한 짝으로 지키는지 (ADR-0004). seccomp 가 걸려야 하므로
+      # x64 에서는 arm64 가상 머신 안에서 돈다 (tools/guest-bin/vm.sh, 7~13분: 빌드 PC 가 바쁠수록 길다). 우분투 base·deb 는 밖에서 받아 넣는다 (가상 머신에는 망이 없다).
+      # 시험·패처·apt 훅·가상 머신·훅 바이트가 같으면 지난 통과를 믿고 건너뛴다 (표시 파일은 통과한 job 끝에만 캐시된다).
+      # 빠른 층에는 가짜 ELF 로 보는 glibc-pair-test 가 있다
+      - name: libc6 진짜 apt 시험 캐시
+        id: glibc-apt
+        uses: actions/cache@v4
+        with:
+          path: .glibc-apt-ok
+          key: glibc-apt-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('tools/rootfs/glibc-apt-test.sh', 'tools/guest-bin/vm.sh', 'tools/guest-bin/cross-setup.sh', 'tools/guest-bin/cross-run.sh', 'guest/rootfs/usr/local/sbin/pocketop-glibc-patch', 'guest/rootfs/etc/apt/apt.conf.d/60pocketop-glibc', 'guest/build/rootfs/usr/lib/libddnatv-hook.so') }}
+
+      - name: libc6 진짜 apt 시험 (tools/rootfs/glibc-apt-test.sh)
+        if: steps.glibc-apt.outputs.cache-hit != 'true'
+        run: |
+          tools/rootfs/glibc-apt-test.sh guest/build/rootfs/usr/lib/libddnatv-hook.so
+          date -u > .glibc-apt-ok
 
       # job output 은 하나에 1 MB 까지. tar 는 실행 권한을 지킨다
       - name: apk job 에 넘기기 (job output)

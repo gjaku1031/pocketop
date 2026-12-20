@@ -34,5 +34,5 @@ apt 를 평소처럼 쓴다. 새 glibc 가 패치 규칙을 벗어나면 업그�
 
 ## 시험
 - `tools/rootfs/glibc-pair-test.sh`: 가짜 ELF 로 짝 규칙·끊긴 바꿔 넣기·섞인 짝 (아무 기계, 1초)
-- `tools/rootfs/glibc-apt-test.sh <훅>`: 진짜 apt 로 libc6 를 올리고, 규칙이 못 고치는 가짜 판과 판이 다른 짝을 본다 (aarch64, 30초쯤)
+- `tools/rootfs/glibc-apt-test.sh <훅>`: 진짜 apt 로 libc6 를 올리고, 규칙이 못 고치는 가짜 판과 판이 다른 짝을 본다 (aarch64 30초쯤, x86_64 는 arm64 가상 머신에서 몇 분. CI 는 느린 층의 guest-bin job)
 - `GlibcPatchTest`: 앱이 게스트 밖에서 하는 마무리와 바로잡기
