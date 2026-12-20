@@ -5,6 +5,9 @@ import android.os.Handler;
 import android.os.Looper;
 import android.util.Log;
 
+import io.github.gjaku1031.pocketop.command.DebugCommands;
+import io.github.gjaku1031.pocketop.command.DebugWords;
+import io.github.gjaku1031.pocketop.command.PocketopCommands;
 import io.github.gjaku1031.pocketop.input.InputCapture;
 import io.github.gjaku1031.pocketop.input.MouseCircle;
 import io.github.gjaku1031.pocketop.text.NotShown;

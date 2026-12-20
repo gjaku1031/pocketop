@@ -7,7 +7,7 @@ import android.os.Looper;
 
 import io.github.gjaku1031.pocketop.screen.phone.PhoneHeadline;
 import io.github.gjaku1031.pocketop.PocketopActivity;
-import io.github.gjaku1031.pocketop.PocketopCommands;
+import io.github.gjaku1031.pocketop.command.PocketopCommands;
 import io.github.gjaku1031.pocketop.R;
 import io.github.gjaku1031.pocketop.screen.settings.SettingsUbuntu;
 import io.github.gjaku1031.pocketop.screen.settings.UbuntuInfo;

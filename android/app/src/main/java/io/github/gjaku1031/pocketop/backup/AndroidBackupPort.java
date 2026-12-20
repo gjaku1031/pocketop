@@ -15,7 +15,7 @@ import java.util.function.Consumer;
 
 import io.github.gjaku1031.pocketop.screen.phone.PhoneHeadline;
 import io.github.gjaku1031.pocketop.PocketopActivity;
-import io.github.gjaku1031.pocketop.PocketopCommands;
+import io.github.gjaku1031.pocketop.command.PocketopCommands;
 import io.github.gjaku1031.pocketop.R;
 import io.github.gjaku1031.pocketop.session.Session;
 import io.github.gjaku1031.pocketop.failure.ShownFailure;

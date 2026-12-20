@@ -21,6 +21,7 @@ import io.github.gjaku1031.pocketop.capability.Capability;
 import io.github.gjaku1031.pocketop.capability.DexWatch;
 import io.github.gjaku1031.pocketop.childlimit.ChildProcessLimit;
 import io.github.gjaku1031.pocketop.childlimit.ChildProcessLimitKeeper;
+import io.github.gjaku1031.pocketop.command.PocketopCommands;
 import io.github.gjaku1031.pocketop.guest.GuestInstall;
 import io.github.gjaku1031.pocketop.guest.GuestManifest;
 import io.github.gjaku1031.pocketop.guest.GuestState;

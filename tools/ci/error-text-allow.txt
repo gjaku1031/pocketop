@@ -2,8 +2,8 @@
 # 한 줄 = '<파일>: <줄(앞뒤 공백 뺀 그대로)>'. 바로 위 주석에 까닭. 코드에서 없어진 줄은 검사가 경고한다 (지운다).
 
 # 디버그 인텐트(adb, debuggable 빌드만)의 답: 개발자가 adb 로 받는 줄이라 원문이 낫다 (docs/DEBUGGING.md)
-android/app/src/main/java/io/github/gjaku1031/pocketop/DebugCommands.java: answer = "실패: " + ex;
-android/app/src/main/java/io/github/gjaku1031/pocketop/DebugWords.java: catch (IllegalArgumentException e) { return "모르는 값: " + e.getMessage() + " (" + GUI_MOUSE_USAGE + ")"; }
+android/app/src/main/java/io/github/gjaku1031/pocketop/command/DebugCommands.java: answer = "실패: " + ex;
+android/app/src/main/java/io/github/gjaku1031/pocketop/command/DebugWords.java: catch (IllegalArgumentException e) { return "모르는 값: " + e.getMessage() + " (" + GUI_MOUSE_USAGE + ")"; }
 # 디버그 gui "mouse lag" 의 답 (MouseLagProbe 는 그 명령으로만 돈다)
 android/app/src/main/java/io/github/gjaku1031/pocketop/input/MouseLagProbe.java: line = r.summary() + " | 기록 파일을 쓰지 못함: " + e;
 # 디버그 moon frames 의 답

@@ -1,4 +1,4 @@
-package io.github.gjaku1031.pocketop;
+package io.github.gjaku1031.pocketop.command;
 
 import android.content.Intent;
 
@@ -25,9 +25,9 @@ import java.util.function.Consumer;
  */
 @NotShown("디버그 인텐트의 답과 로그")
 public final class DebugCommands {
-    static final String GUICMD = "guicmd", MOON = "moon", GUI = "gui", WEB = "web", FONT = "font", MOUSE = "mouse", POCKETOP = "pocketop", RACE = "race";
+    public static final String GUICMD = "guicmd", MOON = "moon", GUI = "gui", WEB = "web", FONT = "font", MOUSE = "mouse", POCKETOP = "pocketop", RACE = "race";
     /** 한 인텐트에 여럿이 오면 이 순서로 */
-    static final String[] KEYS = {GUICMD, MOON, GUI, WEB, FONT, MOUSE, POCKETOP, RACE};
+    public static final String[] KEYS = {GUICMD, MOON, GUI, WEB, FONT, MOUSE, POCKETOP, RACE};
     /** 끝나야 답하는 키 (명령 코어·연결 순간 경주: 뒷 스레드에서 돌고 끝나면 답) */
     private static final String[] LATER_KEYS = {POCKETOP, RACE};
     /** 닫혀 있을 때의 답 (모든 키, #231, #28) */
@@ -66,7 +66,7 @@ public final class DebugCommands {
     public interface Word { String run(String rest); }
 
     /** 끝나야 답하는 처리기 (pocketop·race·ext): 뒷 스레드에서 돌고 끝나면 answer 에 답 */
-    interface Later { void run(String command, Consumer<String> answer); }
+    public interface Later { void run(String command, Consumer<String> answer); }
 
     /** 인텐트의 문자열 extra 를 꺼내며 지운다 (진짜는 Intent, 시험은 Map) */
     interface Extras { String take(String key); }
@@ -83,7 +83,7 @@ public final class DebugCommands {
      * @param open 개발자 옵션이 켜졌는가 (ADR-0039). 디버그 명령은 칸을 열고 누르고 글자를 치므로 아무 때나 받지 않는다.
      *                   보내는 쪽은 DUMP 권한을 단 입구({@link #DOOR})로 가려 폰의 다른 앱은 막는다
      */
-    DebugCommands(Executor main, Consumer<String> reply, BooleanSupplier open) {
+    public DebugCommands(Executor main, Consumer<String> reply, BooleanSupplier open) {
         this.main = main;
         this.reply = reply;
         this.open = open;
@@ -100,13 +100,13 @@ public final class DebugCommands {
     public void detach(String word) { words.remove(word); }
 
     /** 명령 전체를 받는 키(guicmd·moon·web·font·mouse)의 처리기를 붙인다. gui 는 낱말마다 {@link #attach} */
-    void key(String key, Word h) {
+    public void key(String key, Word h) {
         if (key.equals(GUI) || isLater(key) || !java.util.Arrays.asList(KEYS).contains(key)) throw new IllegalArgumentException("명령 전체를 받는 키가 아님: " + key);
         keys.put(key, h);
     }
 
     /** 끝나야 답하는 키(pocketop·race·ext)의 처리기를 붙인다 */
-    void keyLater(String key, Later h) {
+    public void keyLater(String key, Later h) {
         if (!isLater(key)) throw new IllegalArgumentException("늦게 답하는 키가 아님: " + key);
         laters.put(key, h);
     }
@@ -127,23 +127,23 @@ public final class DebugCommands {
     private static boolean door(Intent i) { return i.getComponent() != null && door(i.getComponent().getClassName()); }
 
     /** onCreate 에서 */
-    void created(Intent i, boolean firstCreate) {
+    public void created(Intent i, boolean firstCreate) {
         if (i != null && door(i)) created(extras(i), fromHistory(i), firstCreate);
     }
 
     /** onNewIntent 에서. 디버그 명령이었으면 true: 아니면(최근 앱 목록에서 다시 연 것 포함) PocketopActivity 가 폰 화면을 시작 페이지로 (#102) */
-    boolean newIntent(Intent i) { return door(i) && newIntent(extras(i), fromHistory(i)); }
+    public boolean newIntent(Intent i) { return door(i) && newIntent(extras(i), fromHistory(i)); }
 
     /**
      * onCreate: 처음 만들어질 때만. 복원(savedInstanceState 있음)에서 같은 명령을 다시 돌리지 않는다 (예: moon pair).
      * 최근 앱 목록에서 다시 연 것도 건너뛴다: 처음 띄운 인텐트(디버그 extra 포함)가 그대로 다시 온다
      */
-    void created(Extras e, boolean fromHistory, boolean firstCreate) {
+    public void created(Extras e, boolean fromHistory, boolean firstCreate) {
         if (firstCreate && !fromHistory) take(e);
     }
 
     /** onNewIntent: 최근 앱 목록에서 다시 연 것은 명령으로 보지 않는다. 디버그 명령이었으면 true */
-    boolean newIntent(Extras e, boolean fromHistory) {
+    public boolean newIntent(Extras e, boolean fromHistory) {
         return !fromHistory && take(e);
     }
 

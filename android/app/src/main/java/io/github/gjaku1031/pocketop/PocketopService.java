@@ -13,6 +13,7 @@ import android.os.Looper;
 import android.os.PowerManager;
 import android.util.Log;
 
+import io.github.gjaku1031.pocketop.command.PocketopCommands;
 import io.github.gjaku1031.pocketop.guest.GuestInstall;
 import io.github.gjaku1031.pocketop.guest.GuestWork;
 import io.github.gjaku1031.pocketop.session.KeepAwake;
