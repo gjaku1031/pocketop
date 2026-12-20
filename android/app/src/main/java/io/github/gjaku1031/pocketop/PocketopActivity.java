@@ -173,7 +173,7 @@ public class PocketopActivity extends Activity implements Session.Ui, MouseContr
             mouse.shellWheel(vertical, horizontal);
             return true;
         }
-        @Override public void relay(boolean seesKeyboard, boolean holdsKeyboard, io.github.gjaku1031.pocketop.shellinput.InputClient.Chord chord) {
+        @Override public void relay(boolean seesKeyboard, boolean holdsKeyboard, io.github.gjaku1031.pocketop.input.InputCapture.Chord chord) {
             capture.shellState(seesKeyboard, holdsKeyboard, chord);
         }
     };

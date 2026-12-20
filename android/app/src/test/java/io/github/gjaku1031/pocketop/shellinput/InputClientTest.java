@@ -46,7 +46,7 @@ class InputClientTest {
         StringBuilder b = new StringBuilder("> ");
         for (int i = 0; i < bytes.length; i++) b.append(i == 0 ? String.valueOf((char) bytes[i]) : String.valueOf(bytes[i]));
         log.add(b.toString());
-    }, descriptor -> descriptor.equals(TAG) ? 7 : -1, keyboard, mouse, tally, () -> now, chord -> log.add(chord == InputClient.Chord.NONE ? "changed" : "changed " + chord));
+    }, descriptor -> descriptor.equals(TAG) ? 7 : -1, keyboard, mouse, tally, () -> now, chord -> log.add(chord == io.github.gjaku1031.pocketop.input.InputCapture.Chord.NONE ? "changed" : "changed " + chord));
 
     private List<String> take() {
         List<String> out = new ArrayList<>(log);

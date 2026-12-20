@@ -55,7 +55,8 @@ public final class InputWire {
     /** 상태: 장치를 열지 않음 · 독점하려 함(눌린 키가 없는 장치부터 독점) · 단축키로 키보드를 놓고 그 단축키만 지켜봄 */
     public static final int IDLE = 0, HOLDING = 1, WATCHING = 2;
     /** 종류. {@link #WATCH_KEYBOARD} 는 {@link #HOLD} 에만 있다: 키보드를 쥐지 않고 놓고 잡는 단축키만 지켜본다 */
-    public static final int KEYBOARD = 1, MOUSE = 2, WATCH_KEYBOARD = 4;
+    public static final int KEYBOARD = io.github.gjaku1031.pocketop.input.InputCapture.Shell.KEYBOARD, MOUSE = io.github.gjaku1031.pocketop.input.InputCapture.Shell.MOUSE,
+            WATCH_KEYBOARD = io.github.gjaku1031.pocketop.input.InputCapture.Shell.WATCH_KEYBOARD;   // 앱이 말하는 종류 그대로 (상수라 상주 프로세스에도 값으로 들어간다)
     /** 리눅스 evdev 의 사건 종류 (linux/input-event-codes.h) */
     public static final int EV_SYN = 0, EV_KEY = 1, EV_REL = 2;
     public static final int SYN_REPORT = 0, SYN_DROPPED = 3;

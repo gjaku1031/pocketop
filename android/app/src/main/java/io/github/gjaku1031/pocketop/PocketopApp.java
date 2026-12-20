@@ -11,7 +11,8 @@ import io.github.gjaku1031.pocketop.report.DebugFiles;
  */
 public class PocketopApp extends Application implements io.github.gjaku1031.pocketop.settings.SettingEffects.Host,
         io.github.gjaku1031.pocketop.media.MediaHost, io.github.gjaku1031.pocketop.guest.GuestInstall.Host,
-        io.github.gjaku1031.pocketop.session.Session.Host, io.github.gjaku1031.pocketop.command.PocketopCommands.Host {
+        io.github.gjaku1031.pocketop.session.Session.Host, io.github.gjaku1031.pocketop.command.PocketopCommands.Host,
+        io.github.gjaku1031.pocketop.pacesetter.WirelessAutoOff.Host {
     /** 설정 반영 표 (#459). 화면 없이 할 일은 여기 앱 Context 로, 화면 할 일은 PocketopActivity 가 붙인다. 처음 부를 때 만든다 */
     private io.github.gjaku1031.pocketop.settings.SettingEffects settingEffects;
 
@@ -41,6 +42,12 @@ public class PocketopApp extends Application implements io.github.gjaku1031.pock
 
     /** 우분투가 다 꺼졌다 ({@link io.github.gjaku1031.pocketop.guest.GuestInstall.Host}): 기준 화면의 폰 연결에 알린다 */
     @Override public void ubuntuOff() { io.github.gjaku1031.pocketop.pacesetter.PhoneLinkFeed.of(this).ubuntuOff(); }
+
+    /** 무선 디버깅 스스로 끄기의 알림을 머리줄에 ({@link io.github.gjaku1031.pocketop.pacesetter.WirelessAutoOff.Host}) */
+    @Override public void wirelessAutoOffSaid(boolean warn, String text) {
+        io.github.gjaku1031.pocketop.session.Session s = io.github.gjaku1031.pocketop.session.Session.ifMade();
+        if (s != null) s.headline().toast(warn ? io.github.gjaku1031.pocketop.headline.PhoneHeadline.Toast.WARN : io.github.gjaku1031.pocketop.headline.PhoneHeadline.Toast.INFO, text);
+    }
 
     /** 게스트의 주소 열기가 명령과 같은 되풀이 한도를 탄다 ({@link io.github.gjaku1031.pocketop.session.Session.Host}) */
     @Override public String guestTakesScreen() {

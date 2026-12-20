@@ -329,10 +329,10 @@ class InputCaptureTest {
     private static final int WATCH = io.github.gjaku1031.pocketop.shellinput.InputWire.WATCH_KEYBOARD;
 
     /** 상주가 알리는 것들: 키보드를 쥠(앱의 말로) · 사용자가 단축키로 놓음 · 사용자가 단축키로 다시 쥠 · 쉬거나 끊김 */
-    private void relayHolds() { capture.shellState(true, true, io.github.gjaku1031.pocketop.shellinput.InputClient.Chord.NONE); }
-    private void userReleased() { capture.shellState(true, false, io.github.gjaku1031.pocketop.shellinput.InputClient.Chord.RELEASED); }
-    private void userGrabbed() { capture.shellState(true, true, io.github.gjaku1031.pocketop.shellinput.InputClient.Chord.GRABBED); }
-    private void relayBlind() { capture.shellState(false, false, io.github.gjaku1031.pocketop.shellinput.InputClient.Chord.NONE); }
+    private void relayHolds() { capture.shellState(true, true, io.github.gjaku1031.pocketop.input.InputCapture.Chord.NONE); }
+    private void userReleased() { capture.shellState(true, false, io.github.gjaku1031.pocketop.input.InputCapture.Chord.RELEASED); }
+    private void userGrabbed() { capture.shellState(true, true, io.github.gjaku1031.pocketop.input.InputCapture.Chord.GRABBED); }
+    private void relayBlind() { capture.shellState(false, false, io.github.gjaku1031.pocketop.input.InputCapture.Chord.NONE); }
 
     /** 셸 길을 잇고 모니터 화면을 띄운다: 상주에 한 말이 다른 일과 같은 줄에 차례대로 남는다 */
     private void shellOn() {
@@ -487,7 +487,7 @@ class InputCaptureTest {
         relayHolds();
         capture.toggleKeyboard(InputCapture.Cause.TILE);
         log.clear();
-        capture.shellState(true, false, io.github.gjaku1031.pocketop.shellinput.InputClient.Chord.NONE);   // 그 말로 상주가 지켜보게 됐다
+        capture.shellState(true, false, io.github.gjaku1031.pocketop.input.InputCapture.Chord.NONE);   // 그 말로 상주가 지켜보게 됐다
         assertTrue(capture.mouse(), "타일로 키보드만 놓은 것을 문라이트의 K(둘 다 놓기)로 읽지 않는다");
         assertEquals(List.of(), log);
     }
