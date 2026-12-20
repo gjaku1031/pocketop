@@ -27,6 +27,9 @@
    - 짧게. `please`, `just`, `simply`, `easily`, `!` 를 쓰지 않는다.
    - 상태는 `Connected`, `Installed`, `No notifications`. 오류는 `Couldn’t install the extension.` 처럼 축약형 한 문장.
 10. **두 언어는 같은 뜻, 같은 길이감.** 한쪽만 설명이 길어지지 않게.
+11. **터미널 글은 영어만** (PRD 결정 128). `pocketop` 명령의 답·도움말·오류·거절과 게스트 스크립트가 터미널에 찍는 글은 앱의 언어와 상관없이 영어 벌(`res/values/strings.xml`)이 나간다. 폰 화면에 뜨는 글(허용 창·비밀값 창·알림·홈, 앱이 돌리는 설치 스크립트의 단계)은 폰의 언어. 가름은 "터미널에 찍히는가". 로그 파일은 지금 규칙(한국어) 그대로.
+   - 꼴: 평범한 CLI 말투. sentence case, 끝에 마침표를 찍지 않는다. 두 문장은 `: ` 로 잇는다 (`Couldn’t open the phone terminal: Ubuntu isn’t running`).
+   - 명령줄에서만 쓰는 글도 한국어 벌을 지우지 않는다: 폰 화면의 명령(같은 코어를 화면 입구로 부름)과 lint 의 번역 빠짐 규칙이 쓴다.
 
 ### 줄표(—) 쓰기
 머리줄·타일 부제의 `상태 — 할 일` 꼴은 남긴다 (`우분투 없음 — 설정 > 우분투에서 설치`). 다만 할 일 쪽도 명사형으로 끝낸다 (`~해 보세요` ✗).
@@ -99,7 +102,7 @@ One UI 와 맞춘다. 왼쪽 말은 화면 글에 쓰지 않는다 (코드와 �
 
 ## 5. 검사기
 
-`python3 tools/ci/writing-check.py` (CI 의 lint 단계). 보는 글: `strings.xml` 두 언어, 게스트 스크립트의 `t "한국어" "English"`.
+`python3 tools/ci/writing-check.py` (CI 의 lint 단계). 보는 글: `strings.xml` 두 언어, 게스트 스크립트의 `t "한국어" "English"` (터미널에만 찍는 스크립트는 영어만 나가지만 한국어 인자도 같은 기준으로 본다).
 - **오류**: 해요체, 영문·자리표시자 뒤 띄운 조사, 금지 표현(`tools/ci/writing-banned.txt`), 라벨에 문장, 영어 Title Case·수다, 두 언어의 키·자리표시자가 다름.
 - **경고** (`--warn`): 길이, 빈 상태. 장황·오지랖은 기계로 다 잡지 못한다: 리뷰에서 본다.
 - 예외: 글 바로 앞 줄에 `<!-- writing: allow 규칙[, 규칙] (까닭) -->`.

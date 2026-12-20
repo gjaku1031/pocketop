@@ -56,6 +56,7 @@ public int changeMouseSpeed(int step) {
 **사용자에게 보이는 글**
 - 예외 원문이나 도구의 stderr 를 화면에 내지 않는다. `FailureText.of` 로 무엇이 안 됐고 무엇을 하면 되는지 쓴다. 원문은 로그에 남긴다.
 
+- 터미널 글은 영어만 (PRD 결정 128): 명령의 답은 화면 밖 입구(`command/Exchange`)가 `Texts.inTerminal` 안에서 만들어 영어 벌이 나간다. 그 안에서 폰 화면에 띄울 글(허용 창·`Call.secret` 창·알림)은 `Texts.onPhone` 으로 감싸 폰의 언어로 만든다. 명령 몸통에서 새 폰 화면 글을 만들면 리뷰에서 이것을 본다. 게스트 스크립트는 터미널에만 찍으면 영어만, 앱이 돌려 화면에 보이면 `POCKETOP_LANG` 만 본다 (`LANG` 은 보지 않는다).
 - 화면 글은 [docs/WRITING.md](docs/WRITING.md) 를 따른다: 라벨·상태는 명사형, 오류·확인만 합니다체 한 문장, 해요체·오지랖 없이. CI 의 `tools/ci/writing-check.py` 가 말투와 조사를 보고, 장황한지는 리뷰에서 본다.
 
 **폰 전체에 하나뿐인 이름**
