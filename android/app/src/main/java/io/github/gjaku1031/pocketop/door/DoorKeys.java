@@ -32,6 +32,8 @@ public final class DoorKeys {
     private DoorKeys() { }
 
     /**
+     * 비밀 키로 서명하는 쪽을 만든다. 시험은 소프트웨어 키를 넣는다.
+     *
      * @param key 앱의 비밀 키 (Keystore 의 것이면 키는 밖으로 나오지 않고 서명만 한다)
      * @return 서명하는 쪽
      */
@@ -49,6 +51,8 @@ public final class DoorKeys {
     }
 
     /**
+     * 공개 키로 서명을 확인하는 쪽을 만든다 (문 쪽).
+     *
      * @param key 앱의 공개 키
      * @return 확인하는 쪽 (꼴이 틀린 서명은 거짓)
      */
@@ -66,12 +70,16 @@ public final class DoorKeys {
     }
 
     /**
+     * 공개 키를 글로 바꾼다 (Provider 의 답과 {@code .pub} 파일에 쓰는 꼴).
+     *
      * @param key 공개 키
      * @return X.509 꼴의 base64 (Provider 의 답)
      */
     public static String encode(PublicKey key) { return Base64.getEncoder().encodeToString(key.getEncoded()); }
 
     /**
+     * {@link #encode} 의 글을 EC 공개 키로 되돌린다.
+     *
      * @param text {@link #encode} 의 글
      * @return 공개 키, 꼴이 틀리면 null
      */
@@ -114,6 +122,8 @@ public final class DoorKeys {
     }
 
     /**
+     * 패키지 이름이 안전한 꼴인지 본다: 상주는 받은 이름을 URI 에 넣어 {@code content call} 을 띄운다.
+     *
      * @param pkg 상주가 시작 인자로 받은 패키지 이름
      * @return 안드로이드 패키지 이름의 꼴이다 (셸·URI 에 넣어도 되는 글자만)
      */
@@ -157,6 +167,8 @@ public final class DoorKeys {
 
     // ================= 상주의 제 키 (문 → 앱 증명) =================
     /**
+     * 상주의 공개 키 파일 경로. 포트 파일과 같은 폴더라 셸만 쓰고 앱은 읽기만 한다.
+     *
      * @param portFile 상주의 포트 파일 ({@code /data/local/tmp/pocketop-<문>.port})
      * @return 그 옆의 공개 키 파일 ({@code .pub})
      */

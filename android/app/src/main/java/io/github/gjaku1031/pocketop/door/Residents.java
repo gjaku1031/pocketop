@@ -8,7 +8,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * 상주 프로세스 찾기와 "하나만 돈다" 규칙 (#271). 상주가 받는 것은 클립보드 문 하나뿐이고 "비켜라" 같은 명령은 받지 않는다 (ADR-0030 결정 2·2-1):
+ * 상주 프로세스 찾기와 "하나만 돈다" 규칙. 상주가 받는 것은 클립보드 문 하나뿐이고 "비켜라" 같은 명령은 받지 않는다 (ADR-0030 결정 2·2-1):
  * 새로 뜨는 쪽이 {@code /proc} 에서 상주를 찾아 스스로 비키거나 옛것을 내린다.
  * <p>
  * <b>상주로 세는 것</b>은 셸 uid({@value #SHELL_UID})가 {@code app_process} 로 띄운 프로세스뿐이다 ({@link #parse}).
@@ -38,6 +38,13 @@ public final class Residents {
     /** 새로 뜬 내가 할 일: quit 이면 물러난다 (twin = 남는 상주의 pid), 아니면 kill 을 내리고 돈다 */
     public record Plan(boolean quit, int twin, List<Integer> kill) { }
 
+    /**
+     * 새로 뜬 상주가 물러날지, 누구를 내릴지 정한다 (상주의 {@code run} 이 시작할 때, 셸 uid 프로세스).
+     *
+     * @param self   나 ({@link #read} 로 읽은 것)
+     * @param others 나를 뺀 지금 도는 상주들 ({@link #running})
+     * @return 물러나면 {@code quit} 과 남는 쪽 pid, 아니면 내릴 pid 목록
+     */
     public static Plan plan(Proc self, List<Proc> others) {
         List<Integer> kill = new ArrayList<>();
         Proc twin = null;
@@ -102,7 +109,13 @@ public final class Residents {
     }
 
     /**
-     * 지금 도는 mainClass 의 상주들 (첫 인자가 runVerb 인 것만, self 는 뺀다). 셸 uid 가 app_process 로 띄운 것만 센다 ({@link #parse})
+     * 지금 도는 mainClass 의 상주들 (첫 인자가 runVerb 인 것만, self 는 뺀다). 셸 uid 가 app_process 로 띄운 것만 센다 ({@link #parse}).
+     * {@code /proc} 을 모두 훑으므로 메인 스레드에서 부르지 않는다.
+     *
+     * @param self      뺄 pid (보통 제 pid)
+     * @param mainClass 상주의 main 클래스 이름 (명령 줄에서 찾는다)
+     * @param runVerb   상주로 도는 것의 첫 인자 ({@code run}). stop·status 로 뜬 것은 뺀다
+     * @return 찾은 상주들, 없으면 빈 목록
      */
     public static List<Proc> running(int self, String mainClass, String runVerb) {
         List<Proc> out = new ArrayList<>();
@@ -118,7 +131,13 @@ public final class Residents {
         return out;
     }
 
-    /** 그 pid 가 셸이 mainClass 로 띄운 프로세스(상주·stop·status)면 그 정보, 아니거나 못 읽으면 null */
+    /**
+     * 한 프로세스를 읽어 셸이 mainClass 로 띄운 것(상주·stop·status)인지 본다.
+     *
+     * @param pid       볼 프로세스
+     * @param mainClass 상주의 main 클래스 이름
+     * @return 그 프로세스의 정보, 아니거나 그새 끝나 못 읽으면 null
+     */
     public static Proc read(int pid, String mainClass) {
         try {
             String dir = "/proc/" + pid + "/";

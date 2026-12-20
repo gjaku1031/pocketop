@@ -51,6 +51,8 @@ public final class DoorAuth {
     /** 앱 쪽: 문의 확인 글에 서명한다 (Android Keystore, 시험은 소프트웨어 키) */
     public interface Signer {
         /**
+         * 글에 서명한다. 문의 확인 중에 소켓 스레드에서 부른다.
+         *
          * @param message 서명할 글 (UTF-8)
          * @return 서명 (base64, 줄바꿈 없음)
          * @throws IOException 서명하지 못했다 (키를 쓰지 못함)
@@ -61,6 +63,8 @@ public final class DoorAuth {
     /** 문 쪽: 앱의 서명을 공개 키로 확인한다 */
     public interface Verifier {
         /**
+         * 서명을 확인한다. 꼴이 틀린 서명도 예외 없이 거짓이다.
+         *
          * @param message 서명된 글
          * @param signature 앱이 보낸 서명 (base64)
          * @return 앱의 키로 서명했다
@@ -126,11 +130,14 @@ public final class DoorAuth {
     /**
      * 문 쪽: 붙은 쪽이 앱의 키로 서명하는지 확인한다. 됐으면 null 이고 제 키로 증명을 보낸다.
      *
+     * @param in       붙은 소켓에서 읽는 쪽 (보통 {@link Deadline#in()} 으로 시한을 건 것)
+     * @param out      붙은 소켓에 쓰는 쪽
      * @param door     앱의 공개 키와 상주의 제 키
      * @param hello    문의 첫 줄 머리
      * @param bind     문의 이름
      * @param port     이 문이 듣는 포트
      * @return 거절의 까닭, 됐으면 null
+     * @throws IOException 줄을 읽거나 쓰지 못했다 (끊김, 시한 넘김, 줄이 {@value #MAX_LINE} 바이트를 넘음)
      */
     public static Refusal serve(InputStream in, OutputStream out, Door door, String hello, String bind, int port) throws IOException {
         String mine = hex(random(NONCE_BYTES));
@@ -151,11 +158,14 @@ public final class DoorAuth {
     /**
      * 앱 쪽: 문의 nonce 에 서명해 앱임을 보인다. 됐으면 null. 확인 전에는 아무것도 보내지 않게 부른 쪽이 이 답을 본다.
      *
+     * @param in     문에 붙은 소켓에서 읽는 쪽
+     * @param out    문에 붙은 소켓에 쓰는 쪽
      * @param app    앱의 서명 키와 상주의 공개 키
      * @param hello  문의 첫 줄 머리
      * @param bind   문의 이름
      * @param port   붙은 포트
      * @return 거절의 까닭, 됐으면 null
+     * @throws IOException 줄을 읽거나 쓰지 못했다 (끊김, 시한 넘김, 줄이 너무 긺)
      */
     public static Refusal join(InputStream in, OutputStream out, App app, String hello, String bind, int port) throws IOException {
         String[] h = readLine(in).split(" ");
@@ -174,10 +184,13 @@ public final class DoorAuth {
     /**
      * 앞 판(HMAC 토큰)의 문에 붙는다: 앱을 올린 뒤 무선 디버깅이 꺼져 있어 셸로 갈아 끼울 수 없을 때, 앞 판 상주에게 끝내라고만 한다.
      *
+     * @param in    문에 붙은 소켓에서 읽는 쪽
+     * @param out   문에 붙은 소켓에 쓰는 쪽
      * @param token 앞 판이 쓰던 토큰 (prefs 에 남은 것)
      * @param hello 앞 판 문의 첫 줄 머리
      * @param bind  문의 이름
      * @return 거절의 까닭, 됐으면 null
+     * @throws IOException 줄을 읽거나 쓰지 못했다
      */
     public static Refusal joinLegacy(InputStream in, OutputStream out, String token, String hello, String bind) throws IOException {
         String[] h = readLine(in).split(" ");
@@ -190,8 +203,14 @@ public final class DoorAuth {
     // ================= 상대의 uid =================
     /**
      * {@code /proc/net/tcp6}·{@code tcp} 글에서 한 연결의 상대 쪽 소켓의 uid. 상대 쪽 줄은 local 이 상대의 주소·포트이고 remote 가
-     * 내 주소·포트인 줄이다. 주소까지 견준다: 포트 번호만 같은 다른 연결(다른 루프백 주소에서 붙은 것)의 줄을 고르지 않는다. 없으면 -1
-     * @param peerAddr·myAddr 주소의 바이트 ({@code InetAddress.getAddress}: IPv4 넷, IPv6 열여섯)
+     * 내 주소·포트인 줄이다. 주소까지 견준다: 포트 번호만 같은 다른 연결(다른 루프백 주소에서 붙은 것)의 줄을 고르지 않는다.
+     *
+     * @param procNet  표의 글 전체 (머리 줄 포함)
+     * @param peerAddr 상대 주소의 바이트 ({@code InetAddress.getAddress}: IPv4 넷, IPv6 열여섯)
+     * @param peerPort 상대 포트
+     * @param myAddr   내 주소의 바이트 (peerAddr 와 같은 꼴)
+     * @param myPort   내 포트 (문이 듣는 포트)
+     * @return 상대 소켓의 uid, 맞는 줄이 없으면 -1
      */
     public static int peerUid(String procNet, byte[] peerAddr, int peerPort, byte[] myAddr, int myPort) {
         java.util.List<String> peer = procForms(peerAddr), mine = procForms(myAddr);
@@ -207,7 +226,12 @@ public final class DoorAuth {
         return -1;
     }
 
-    /** 받은 연결의 상대 쪽 소켓 uid (커널 표, 셸은 읽을 수 있다). 모르면 -1 */
+    /**
+     * 받은 연결의 상대 쪽 소켓 uid (커널 표, 셸은 읽을 수 있다). tcp6 표를 먼저, 없으면 tcp 표를 본다.
+     *
+     * @param s 문이 받은 연결
+     * @return 상대의 uid, 표를 읽지 못했거나 줄이 없으면 -1
+     */
     public static int peerUid(Socket s) {
         for (String f : new String[]{"/proc/net/tcp6", "/proc/net/tcp"}) {
             try {
@@ -224,6 +248,9 @@ public final class DoorAuth {
     /**
      * 커널 표가 그 주소를 적는 꼴들. 네 바이트씩 이 기계의 바이트 순서(안드로이드가 도는 CPU 는 모두 little-endian)로 읽은 수를 16진수로 적는다:
      * 127.0.0.1 은 {@code 0100007F}. IPv4 는 tcp 표에 여덟 자, tcp6 표에 {@code ::ffff:} 를 붙인 서른두 자로 나온다 (자바 소켓은 뒤쪽)
+     *
+     * @param addr 주소의 바이트 (넷 또는 열여섯)
+     * @return 표에 나올 수 있는 16진수 꼴들 (대문자)
      */
     static java.util.List<String> procForms(byte[] addr) {
         StringBuilder hex = new StringBuilder();
@@ -243,7 +270,13 @@ public final class DoorAuth {
     private static String addr(String addr) { return addr.substring(0, addr.lastIndexOf(':')).toUpperCase(java.util.Locale.ROOT); }
 
     // ================= 포트 파일 =================
-    /** 문의 포트를 옆 파일에 쓰고 이름을 바꾼다 (읽는 쪽이 반쪽을 보지 않게). 앱이 읽게 0644 */
+    /**
+     * 문의 포트를 옆 파일에 쓰고 이름을 바꾼다 (읽는 쪽이 반쪽을 보지 않게). 앱이 읽게 0644.
+     *
+     * @param file 포트 파일의 경로 (옆에 {@code .tmp} 를 잠깐 만든다)
+     * @param port 문이 듣는 포트
+     * @throws IOException 쓰기·권한 바꾸기·이름 바꾸기 가운데 하나가 안 됐다
+     */
     public static void writePort(String file, int port) throws IOException {
         Path tmp = new File(file + ".tmp").toPath();
         Files.write(tmp, (port + "\n").getBytes(StandardCharsets.UTF_8));
@@ -251,7 +284,12 @@ public final class DoorAuth {
         Files.move(tmp, new File(file).toPath(), StandardCopyOption.REPLACE_EXISTING);
     }
 
-    /** 포트 파일에서 읽은 포트. 파일이 없거나 숫자가 아니면 -1 */
+    /**
+     * 포트 파일에서 포트를 읽는다.
+     *
+     * @param file 포트 파일의 경로 ({@link #writePort} 가 쓴 것)
+     * @return 1 ~ 65535 의 포트, 파일이 없거나 숫자가 아니거나 범위 밖이면 -1
+     */
     public static int readPort(String file) {
         try {
             int port = Integer.parseInt(new String(Files.readAllBytes(new File(file).toPath()), StandardCharsets.UTF_8).trim());
@@ -270,11 +308,27 @@ public final class DoorAuth {
         private final Socket socket;
         private volatile long end;
 
+        /**
+         * 시한을 지금부터 잡는다.
+         *
+         * @param socket 시한을 걸 받은 연결
+         * @param ms     지금부터의 시한 (밀리초)
+         */
         public Deadline(Socket socket, long ms) { this.socket = socket; extend(ms); }
 
-        /** 지금부터 ms 까지로 */
+        /**
+         * 시한을 지금부터 다시 잡는다 (앞의 남은 시간은 버린다). 다른 스레드에서 불러도 다음 읽기부터 보인다.
+         *
+         * @param ms 지금부터의 시한 (밀리초)
+         */
         public void extend(long ms) { end = System.nanoTime() + ms * 1_000_000L; }
 
+        /**
+         * 읽을 때마다 남은 시간으로 소켓 읽기 시한을 맞추는 스트림. 시한이 지났으면 읽기가 {@link SocketTimeoutException} 을 던진다.
+         *
+         * @return 소켓의 입력을 감싼 스트림 (닫으면 소켓 입력도 닫히지는 않는다: close 를 넘기지 않는다)
+         * @throws IOException 소켓의 입력을 얻지 못했다 (닫힌 소켓)
+         */
         public InputStream in() throws IOException {
             InputStream raw = socket.getInputStream();
             return new InputStream() {
@@ -319,13 +373,25 @@ public final class DoorAuth {
         return s.toString();
     }
 
-    /** 줄 하나를 쓰고 내보낸다 (문의 말은 모두 \n 으로 끝나는 UTF-8 줄) */
+    /**
+     * 줄 하나를 쓰고 내보낸다 (문의 말은 모두 \n 으로 끝나는 UTF-8 줄).
+     *
+     * @param out  쓸 곳
+     * @param line 줄바꿈 없는 글 (끝에 \n 을 붙인다)
+     * @throws IOException 쓰지 못했다
+     */
     public static void writeLine(OutputStream out, String line) throws IOException {
         out.write((line + "\n").getBytes(StandardCharsets.UTF_8));
         out.flush();
     }
 
-    /** 줄 하나 (\n 앞까지). 상한을 넘거나 끝나면 IOException */
+    /**
+     * 줄 하나를 읽는다 (\n 앞까지, UTF-8).
+     *
+     * @param in 읽을 곳
+     * @return 줄바꿈을 뺀 글
+     * @throws IOException 줄이 끝나기 전에 스트림이 끝났거나 {@value #MAX_LINE} 바이트를 넘었다
+     */
     public static String readLine(InputStream in) throws IOException {
         ByteArrayOutputStream b = new ByteArrayOutputStream();
         while (true) {
