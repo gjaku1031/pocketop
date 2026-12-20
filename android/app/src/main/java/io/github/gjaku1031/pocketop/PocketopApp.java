@@ -4,11 +4,9 @@ import android.app.Application;
 
 import io.github.gjaku1031.pocketop.guest.LinuxRuntime;
 import io.github.gjaku1031.pocketop.report.DebugFiles;
-import io.github.gjaku1031.pocketop.screen.phone.PhoneHeadline;
-import io.github.gjaku1031.pocketop.session.Session;
 
 /**
- * 앱 전체에서 쓰는 Context 를 우분투 런타임과 화면 틀 글꼴에 넘긴다. 프로세스에 하나인 설정 반영 표와 즐겨찾기 실행을 쥔다.
+ * 앱 전체에서 쓰는 Context 를 우분투 런타임과 화면 틀 글꼴에 넘긴다. 프로세스에 하나인 설정 반영 표를 쥔다.
  * 기능이 위 층의 일(서비스 띄우기)을 부탁하는 인터페이스를 구현한다: 기능은 이 클래스를 모르고 제 패키지의 {@code Host} 만 안다 (docs/layers.md 꼴 2·3)
  */
 public class PocketopApp extends Application implements io.github.gjaku1031.pocketop.settings.SettingEffects.Host,
@@ -83,23 +81,4 @@ public class PocketopApp extends Application implements io.github.gjaku1031.pock
         return settingEffects;
     }
 
-    private io.github.gjaku1031.pocketop.favourite.AndroidFavouritePort favouritePort;
-    private io.github.gjaku1031.pocketop.favourite.FavouriteRuns favourites;
-
-    /** 즐겨찾기 타일이 우분투에서 하는 일 (#157). 메인 스레드에서 */
-    public io.github.gjaku1031.pocketop.favourite.AndroidFavouritePort favouritePort() {
-        if (favouritePort == null) favouritePort = new io.github.gjaku1031.pocketop.favourite.AndroidFavouritePort(text -> toast(PhoneHeadline.Toast.WARN, text));
-        return favouritePort;
-    }
-
-    /** 즐겨찾기 타일을 누른 뒤 (#157). 메인 스레드에서 */
-    public io.github.gjaku1031.pocketop.favourite.FavouriteRuns favourites() {
-        if (favourites == null) favourites = new io.github.gjaku1031.pocketop.favourite.FavouriteRuns(favouritePort());
-        return favourites;
-    }
-
-    /** 폰 머리줄의 잠깐 알림. 아무 스레드에서. 화면이 뜬 적이 없으면 보일 곳이 없다 */
-    private void toast(PhoneHeadline.Toast kind, String text) {
-        new android.os.Handler(android.os.Looper.getMainLooper()).post(() -> { Session s = Session.ifMade(); if (s != null) s.headline().toast(kind, text); });
-    }
 }

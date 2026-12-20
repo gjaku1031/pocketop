@@ -149,7 +149,7 @@ public final class PocketopColors {
 
     // ================= 저장하는 글 =================
     /** {@code "#rrggbb"} → 색. 꼴이 다르면 null */
-    public static Integer parse(String hex) { return hex != null && hex.matches("#[0-9a-fA-F]{6}") ? 0xFF000000 | Integer.parseInt(hex.substring(1), 16) : null; }
+    public static Integer parse(String hex) { return hex != null && hex.matches(io.github.gjaku1031.pocketop.settings.PocketopSettings.HEX_COLOR) ? 0xFF000000 | Integer.parseInt(hex.substring(1), 16) : null; }
 
     /** {@code "card=#ffffff text=#1d1d1f"} → 이름과 색. 읽을 수 없는 토막은 뺀다 */
     public static Map<String, Integer> read(String saved) {

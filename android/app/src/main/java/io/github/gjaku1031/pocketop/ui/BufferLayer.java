@@ -13,6 +13,8 @@ import android.view.SurfaceControl;
 
 import androidx.annotation.RequiresApi;
 
+import io.github.gjaku1031.pocketop.input.MouseLagProbe;
+
 import java.util.function.Consumer;
 
 /**
@@ -20,7 +22,7 @@ import java.util.function.Consumer;
  * 않는다, F-23), 그 뒤로는 자리·보임만 바꾸거나 버퍼를 같은 그림의 다른 장으로 갈아 끼운다.
  * <p>
  * 쓰는 곳 둘: 모니터 앱의 화면 위의 커서 레이어({@code pocketop-cursor}, #135·#162, 자리·보임만 바꾼다)와 마우스 지연을 재는 투명 레이어
- * ({@code pocketop-lag}, #233). 갈아 끼우기는 자리를 옮기며 싣는 {@link #place(float, float, boolean, Mark)} 의 mark 하나다
+ * ({@code pocketop-lag}, #233). 갈아 끼우기는 자리를 옮기며 싣는 {@link #place(float, float, boolean, MouseLagProbe.Mark)} 의 mark 하나다
  * (따로 보내는 갈아 끼우기는 #275, 모니터 창의 다음 그리기에 싣던 swapInto 는 #443 에서 쓰는 곳이 없어 뺐다).
  * 갈아 끼우는 까닭은 시계다: 새 버퍼를 올리면 앞 버퍼의 release fence 가 "새 버퍼가 그 레이어의 화면(모니터)에 표시되는 vsync" 에
  * 신호된다 (ADR-0019). 문라이트도 영상 프레임마다 이렇게 모니터의 표시 시각을 받았으나 (#173 의 시계 레이어), 기준 화면이
@@ -116,17 +118,6 @@ public final class BufferLayer {
         layer = sc;
     }
 
-    /**
-     * 자리를 옮기는 트랜잭션에 같이 싣는 표시 시각 재기 (마우스 지연 재기, #233·#256). 자리와 한 트랜잭션이라 같은 합성에 집힌다
-     */
-    public interface Mark {
-        /**
-         * t 에 싣는다. swap 은 이 레이어의 버퍼를 같은 그림의 다음 장으로 갈아 끼우는 것이다: 받는 쪽을 주면 그 장이 표시된 fence 를
-         * 준다 (SurfaceFlinger 의 스레드에서, 한 번. 받은 쪽이 닫는다). 갈아 끼우지 않고 트랜잭션의 완료 소식만 달아도 된다
-         */
-        void into(SurfaceControl.Transaction t, Consumer<Consumer<SyncFence>> swap);
-    }
-
     /** 레이어를 (x, y) 로 옮기고 보이거나 숨긴다 */
     public synchronized void place(float x, float y, boolean visible) {
         place(x, y, visible, null);
@@ -136,7 +127,7 @@ public final class BufferLayer {
      * {@link #place} 와 같되, mark 가 있고 보이게 두는 것이면 같은 트랜잭션에 표시 시각 재기를 싣는다: 옮긴 자리가 모니터에 표시된
      * 시각을 받는다. 숨기는 것이면 mark 는 쓰지 않는다 (false)
      */
-    public synchronized boolean place(float x, float y, boolean visible, Mark mark) {
+    public synchronized boolean place(float x, float y, boolean visible, MouseLagProbe.Mark mark) {
         if (released || !layer.isValid()) return false;
         boolean timed = visible && mark != null;
         try (SurfaceControl.Transaction t = new SurfaceControl.Transaction()) {

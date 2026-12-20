@@ -1,4 +1,4 @@
-package io.github.gjaku1031.pocketop.ui;
+package io.github.gjaku1031.pocketop.gui;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 

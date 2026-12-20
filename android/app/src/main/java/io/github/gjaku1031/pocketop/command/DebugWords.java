@@ -7,7 +7,7 @@ import io.github.gjaku1031.pocketop.gui.GuiCommands;
 import io.github.gjaku1031.pocketop.input.MouseCircle;
 import io.github.gjaku1031.pocketop.monitorapp.MonitorApp;
 import io.github.gjaku1031.pocketop.moonlight.MoonlightStream;
-import io.github.gjaku1031.pocketop.screen.phone.PhoneHeadline;
+import io.github.gjaku1031.pocketop.headline.PhoneHeadline;
 import io.github.gjaku1031.pocketop.screen.phone.PhoneScreenTiles;
 import io.github.gjaku1031.pocketop.text.NotShown;
 

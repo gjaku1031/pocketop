@@ -8,8 +8,8 @@ import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
+import io.github.gjaku1031.pocketop.headline.PhoneHeadline;
 import io.github.gjaku1031.pocketop.PocketopActivity;
-import io.github.gjaku1031.pocketop.PocketopApp;
 import io.github.gjaku1031.pocketop.R;
 import io.github.gjaku1031.pocketop.favourite.AndroidFavouritePort;
 import io.github.gjaku1031.pocketop.favourite.Favourite;
@@ -67,8 +67,7 @@ final class FavouriteDesk {
         return out;
     }
 
-    private PocketopApp app() { return (PocketopApp) act.getApplication(); }
-    private FavouriteRuns runs() { return app().favourites(); }
+    private FavouriteRuns runs() { return AndroidFavouritePort.runs(); }
 
     // ================= 만들기 =================
     /** 홈의 빈칸을 눌렀다: 무엇을 만들지 고른다 */
@@ -86,7 +85,7 @@ final class FavouriteDesk {
     private void addApp(int cell) {
         pocketop.ask(Favourite.Kind.APP.label(), Texts.get(R.string.favourite_apps_loading), Map.of());
         int mine = pocketop.picks();
-        app().favouritePort().apps((apps, why) -> {
+        AndroidFavouritePort.get().apps((apps, why) -> {
             if (act.isDestroyed() || pocketop.picks() != mine) return;
             if (apps == null || apps.isEmpty()) {
                 pocketop.ask(Favourite.Kind.APP.label(), why != null ? why : Texts.get(R.string.favourite_apps_none), Map.of());
@@ -263,7 +262,7 @@ final class FavouriteDesk {
         if (f == null) return;
         PhoneScreenState s = pocketop.gather.state();
         String resting = PhoneScreenTiles.resting(f, s);
-        if (resting != null) { app().favouritePort().tell(Texts.get(R.string.favourite_failed, f.name(), resting)); return; }
+        if (resting != null) { AndroidFavouritePort.get().tell(Texts.get(R.string.favourite_failed, f.name(), resting)); return; }
         switch (f.kind()) {
             case APP: open(f); break;
             case KEYS: strike(f, s); break;

@@ -33,7 +33,7 @@ import io.github.gjaku1031.pocketop.screen.monitor.CursorSprite;
 import io.github.gjaku1031.pocketop.screen.monitor.MonitorPresentation;
 import io.github.gjaku1031.pocketop.screen.monitor.MonitorShow;
 import io.github.gjaku1031.pocketop.screen.monitor.PocketopCursor;
-import io.github.gjaku1031.pocketop.screen.phone.PhoneHeadline;
+import io.github.gjaku1031.pocketop.headline.PhoneHeadline;
 import io.github.gjaku1031.pocketop.screen.phone.PhoneScreen;
 import io.github.gjaku1031.pocketop.screen.settings.SettingsPage;
 import io.github.gjaku1031.pocketop.screen.terminal.PhoneTerminal;
@@ -419,7 +419,7 @@ public class PocketopActivity extends Activity implements Session.Ui, MouseContr
 
     // ================= 폰 UI =================
     void buildPhoneUi() {
-        look = settings.pocketopLook();
+        look = io.github.gjaku1031.pocketop.ui.PocketopLook.of(settings.look());
         look.wear();
         pocketop = new PhoneScreen(this, session, iconTypeface());
         root = new android.widget.FrameLayout(this);
@@ -444,7 +444,7 @@ public class PocketopActivity extends Activity implements Session.Ui, MouseContr
      * 포커스와 잡은 포인터는 바깥의 root 가 쥐고 있어 키보드·마우스 잡기가 풀리지 않는다
      */
     private void dress() {
-        io.github.gjaku1031.pocketop.ui.PocketopLook now = settings.pocketopLook(), was = look;
+        io.github.gjaku1031.pocketop.ui.PocketopLook now = io.github.gjaku1031.pocketop.ui.PocketopLook.of(settings.look()), was = look;
         if (now.equals(was)) return;
         look = now;
         now.wear();

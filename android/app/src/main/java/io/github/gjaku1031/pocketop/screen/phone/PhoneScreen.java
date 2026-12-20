@@ -12,6 +12,7 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
+import io.github.gjaku1031.pocketop.headline.PhoneHeadline;
 import io.github.gjaku1031.pocketop.command.DebugCommands;
 import io.github.gjaku1031.pocketop.command.DebugWords;
 import io.github.gjaku1031.pocketop.PocketopActivity;

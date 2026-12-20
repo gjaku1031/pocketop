@@ -5,7 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import io.github.gjaku1031.pocketop.ui.CursorPicture;
+import io.github.gjaku1031.pocketop.gui.CursorPicture;
 
 import org.junit.jupiter.api.Test;
 

@@ -1,8 +1,8 @@
 package io.github.gjaku1031.pocketop.screen.monitor;
 
 import io.github.gjaku1031.pocketop.text.NotShown;
-import io.github.gjaku1031.pocketop.ui.CursorPicture;
-import io.github.gjaku1031.pocketop.ui.GuestCursor;
+import io.github.gjaku1031.pocketop.gui.CursorPicture;
+import io.github.gjaku1031.pocketop.gui.GuestCursor;
 
 import java.util.function.DoubleSupplier;
 import java.util.function.Supplier;

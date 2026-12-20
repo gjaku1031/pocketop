@@ -5,9 +5,6 @@ import android.content.SharedPreferences;
 
 import io.github.gjaku1031.pocketop.R;
 import io.github.gjaku1031.pocketop.text.Texts;
-import io.github.gjaku1031.pocketop.ui.PocketopColors;
-import io.github.gjaku1031.pocketop.ui.PocketopLook;
-import io.github.gjaku1031.pocketop.ui.Palette;
 
 import java.io.File;
 import java.util.Arrays;
@@ -96,10 +93,15 @@ public final class PocketopSettings {
      */
     public static final String WIRELESS_AUTO_OFF = "wirelessAutoOff";
     /**
-     * 폰 화면의 색({@link PocketopColors#write} 의 글), 글꼴의 이름, 배경 그림의 이름({@code ui.Wallpaper}, 설정 › 모양의 배경 사진) (#43). ITEMS 에 없다.
+     * 폰 화면의 색({@code ui.PocketopColors#write} 의 글), 글꼴의 이름, 배경 그림의 이름({@code ui.Wallpaper}, 설정 › 모양의 배경 사진) (#43). ITEMS 에 없다.
      * 바탕색은 사람이 고르는 {@link #PHONE_COLOR} 하나이고, 거기에는 {@code #rrggbb} 도 들 수 있다
      */
     public static final String PHONE_COLORS = "phoneColors", PHONE_FONT = "phoneFont", PHONE_WALLPAPER = "phoneWallpaper";
+    /** {@link #PHONE_COLOR} 에 들 수 있는 {@code #rrggbb} 꼴 (색으로 푸는 것은 {@code ui.PocketopColors#parse}) */
+    public static final String HEX_COLOR = "#[0-9a-fA-F]{6}";
+
+    /** @param s 넣으려는 값 · @return {@link #HEX_COLOR} 꼴인지 (null 이면 아니다) */
+    private static boolean hexColor(String s) { return s != null && s.matches(HEX_COLOR); }
     /** 홈 타일의 자리 ({@link HomeSlots}, #27). ITEMS 에 없다: 폰에서 끌어서 바꾼다. 없으면 처음 배치 */
     public static final String HOME_TILES = "homeTiles";
     /** 데스크탑 페이지 타일의 자리 (#129). 홈과 같은 규칙이다 ({@link HomeSlots.Area}) */
@@ -278,7 +280,7 @@ public final class PocketopSettings {
             if (key.equals(FAVOURITES)) return io.github.gjaku1031.pocketop.favourite.Favourites.valid((String) v);
             if (key.equals(TILE_ICONS)) return TileIcons.valid((String) v);
             if (key.equals(SIDE_COLUMN)) return v.equals("on") || v.equals("off");
-            if (key.equals(PHONE_COLOR) && PocketopColors.parse((String) v) != null) return true;
+            if (key.equals(PHONE_COLOR) && hexColor((String) v)) return true;
             for (Item i : ITEMS) {
                 if (!i.key.equals(key)) continue;
                 if (i instanceof Slider) {
@@ -390,9 +392,19 @@ public final class PocketopSettings {
     public boolean sideColumn() { return !"off".equals(p.getString(SIDE_COLUMN, "on")); }
     public void setSideColumn(boolean on) { p.edit().putString(SIDE_COLUMN, on ? "on" : "off").apply(); }
 
-    public PocketopLook pocketopLook() {
-        return new PocketopLook(PocketopColors.of(PocketopColors.read(p.getString(PHONE_COLORS, "")), Palette.pocketop(getString(PHONE_COLOR))),
-                p.getString(PHONE_FONT, "default"), p.getString(PHONE_WALLPAPER, ""));
+    /**
+     * 폰 화면 모습의 저장된 글 (#43). 색·글꼴로 푸는 것은 화면 쪽({@code ui.PocketopLook#of})이 한다: 설정은 화면의 색 계산을 모른다.
+     *
+     * @param colors     테마가 적은 색 ({@link #PHONE_COLORS} 의 글, 없으면 빈 글)
+     * @param background 바탕색 ({@link #PHONE_COLOR}: 이름이나 {@code #rrggbb})
+     * @param font       폰 화면 글꼴 이름 ({@link #PHONE_FONT})
+     * @param wallpaper  배경 그림 이름 ({@link #PHONE_WALLPAPER}, 없으면 빈 글)
+     */
+    public record Look(String colors, String background, String font, String wallpaper) { }
+
+    /** @return 폰 화면 모습의 저장된 글 */
+    public Look look() {
+        return new Look(p.getString(PHONE_COLORS, ""), getString(PHONE_COLOR), p.getString(PHONE_FONT, "default"), p.getString(PHONE_WALLPAPER, ""));
     }
 
     /** 배경 그림을 두는 폴더 */

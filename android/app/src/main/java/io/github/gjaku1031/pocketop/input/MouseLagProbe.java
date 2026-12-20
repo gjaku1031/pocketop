@@ -9,7 +9,6 @@ import androidx.annotation.RequiresApi;
 
 import io.github.gjaku1031.pocketop.capability.Api;
 import io.github.gjaku1031.pocketop.text.NotShown;
-import io.github.gjaku1031.pocketop.ui.BufferLayer;
 
 import java.io.File;
 import java.nio.charset.StandardCharsets;
@@ -120,10 +119,25 @@ public final class MouseLagProbe {
     public String method() { return way.label; }
 
     /**
+     * 자리를 옮기는 트랜잭션에 같이 싣는 표시 시각 재기 (마우스 지연 재기, #233·#256). 자리와 한 트랜잭션이라 같은 합성에 집힌다.
+     * 커서 레이어({@code ui.BufferLayer#place})가 받는다: 재는 쪽(입력)이 꼴을 정하고 그리는 쪽(화면)이 따른다
+     */
+    public interface Mark {
+        /**
+         * t 에 싣는다. swap 은 이 레이어의 버퍼를 같은 그림의 다음 장으로 갈아 끼우는 것이다: 받는 쪽을 주면 그 장이 표시된 fence 를
+         * 준다 (SurfaceFlinger 의 스레드에서, 한 번. 받은 쪽이 닫는다). 갈아 끼우지 않고 트랜잭션의 완료 소식만 달아도 된다
+         *
+         * @param t    자리를 옮기는 트랜잭션
+         * @param swap 버퍼를 갈아 끼우는 길 (받는 쪽에 그 장의 표시 fence 를 준다)
+         */
+        void into(SurfaceControl.Transaction t, Consumer<Consumer<SyncFence>> swap);
+    }
+
+    /**
      * 커서 레이어가 지금 자리를 옮긴다: 그 트랜잭션에 함께 실을 표시 시각 재기. 재지 않는 이동이면 null
      * (기록 중이 아니다, 마우스 이동을 처리하는 중이 아니다, 표본을 건너뛴다)
      */
-    public BufferLayer.Mark forLayer() {
+    public Mark forLayer() {
         if (!lag.pending()) return null;
         int id = lag.applied(MouseLag.LAYER);
         if (id < 0) return null;

@@ -1,6 +1,6 @@
 package io.github.gjaku1031.pocketop.screen.monitor;
 
-import io.github.gjaku1031.pocketop.ui.CursorPicture;
+import io.github.gjaku1031.pocketop.gui.CursorPicture;
 
 /**
  * 커서 레이어 (#135, #162, #233): 모니터의 Pocketop 커서를 모니터 창과 따로 떠 있는 작은 레이어로 두고, 마우스가 움직이면 그 자리만 옮긴다.
