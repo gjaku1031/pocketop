@@ -12,6 +12,8 @@ public final class NotifyCommands {
     private NotifyCommands() { }
 
     /**
+     * 알림 보내기 명령({@code notify})을 넣는다.
+     *
      * @param cs       명령 코어
      * @param notifier 알림 기능 (앱에 하나)
      */

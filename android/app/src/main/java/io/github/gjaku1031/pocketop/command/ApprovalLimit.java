@@ -24,7 +24,11 @@ public final class ApprovalLimit {
     private int denials;
     private long pausedUntil = Long.MIN_VALUE;
 
-    /** @param clock 단조 시계 (ms) */
+    /**
+     * 거절 셈을 비운 채 만든다.
+     *
+     * @param clock 단조 시계 (ms)
+     */
     public ApprovalLimit(LongSupplier clock) { this.clock = clock; }
 
     /**

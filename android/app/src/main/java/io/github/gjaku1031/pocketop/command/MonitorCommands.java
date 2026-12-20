@@ -58,6 +58,8 @@ public final class MonitorCommands {
     private MonitorCommands() { }
 
     /**
+     * 모니터 화면 명령(데스크탑·스트리밍·터미널 열기, 잡기 …)을 넣는다.
+     *
      * @param cs   채울 명령 코어
      * @param port 폰 화면과 세션 (문서를 만들 때는 null)
      */

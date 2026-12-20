@@ -9,10 +9,10 @@ import io.github.gjaku1031.pocketop.text.Texts;
 import java.util.Arrays;
 
 /**
- * Pocketop 백업 명령 (#301 기능 표 "Pocketop 백업 내보내기·가져오기 → 명령 (위험: 폰 허용, 비밀번호는 폰 모달)").
+ * Pocketop 백업 명령: 내보내기·가져오기 (위험: 폰 허용, 비밀번호는 폰 모달).
  * 둘 다 위험한 명령이고, 비밀번호는 폰 모달로만 받는다 (명령 인자·답·로그에 싣지 않는다). 형식과 암호화는 {@code guest.Backup} (ADR-0023).
  * 내보내기는 몇 분 걸리는 Task, 가져오기는 끝나면 Pocketop 을 다시 띄우므로 예약한 일이다.
- * 백업은 폰 허용 뒤 비밀번호를 기다리기 전부터 백업 진행 module 이 잡는다 (#480 U2·U4): 그동안 부른 다른 백업은 바로 거절, 비밀번호를 못 받으면 곧 푼다.
+ * 백업은 폰 허용 뒤 비밀번호를 기다리기 전부터 백업 진행 module 이 잡는다: 그동안 부른 다른 백업은 바로 거절, 비밀번호를 못 받으면 곧 푼다.
  * 데스크탑 내리기·머리줄 진행 글은 그 module 몫이다.
  */
 public final class BackupCommands {
@@ -27,7 +27,15 @@ public final class BackupCommands {
         return Texts.get(R.string.backup_import_warn, name, facts.lastBackup()) + (facts.monitorOpen() ? "\n" + Texts.get(R.string.ubuntu_closes) : "");
     }
 
-    /** @param restartPocketop 가져온 설정·우분투로 Pocketop 을 다시 띄운다. 돌아왔으면 다시 띄우지 않은 것이다 (종료하면서 한 복원) */
+    /**
+     * 백업 명령 둘({@code backup_export}·{@code backup_import})을 코어에 넣는다.
+     *
+     * @param cs              넣을 명령 코어
+     * @param backups         백업 진행 module (한 번에 하나만 돈다)
+     * @param restartPocketop 가져온 설정·우분투로 Pocketop 을 다시 띄운다. 돌아왔으면 다시 띄우지 않은 것이다 (종료하면서 한 복원)
+     * @param jobs            예약한 일 (가져오기는 Pocketop 을 다시 띄우므로 예약한다)
+     * @param facts           허용 창에 보일 사실 (마지막 백업 때, 모니터가 열려 있는지)
+     */
     public static void add(Commands cs, BackupRunner backups, Runnable restartPocketop, Jobs jobs, UbuntuFacts facts) {
         cs.add(Command.of("backup_export", Texts.get(R.string.backup_export_title))
                 .desc(Texts.get(R.string.backup_export_desc))
@@ -64,7 +72,7 @@ public final class BackupCommands {
                     BackupRunner.Run run;
                     try { run = backups.tryStart(BackupRunner.Kind.IMPORT); }
                     catch (ShownFailure e) { return Reply.fail(FailureText.text(e)); }
-                    // 손잡이는 예약이 됐을 때만 일 쪽으로 넘긴다 (#480 T14): 찾기 실패·비밀번호 없음·예약 거절이면 여기서 푼다
+                    // 손잡이는 예약이 됐을 때만 일 쪽으로 넘긴다: 찾기 실패·비밀번호 없음·예약 거절이면 여기서 푼다
                     boolean handed = false;
                     char[] pw = null;
                     try {
@@ -80,7 +88,7 @@ public final class BackupCommands {
                             try (BackupRunner.Run held = run) {
                                 left = held.restore(password, job::note, keepLocked);   // password 는 restore 가 지운다
                             }
-                            // 다시 뜬 Pocketop 이 머리줄에 한 번 알린다 (#480 U3, Jobs.load)
+                            // 다시 뜬 Pocketop 이 머리줄에 한 번 알린다 (Jobs.load)
                             String more = left == null ? "" : ". " + left;
                             job.done(Texts.get(R.string.backup_imported, name) + more, Texts.get(R.string.backup_imported_notice) + more);
                             // 다시 띄우기 전에 풀면 곧 죽을 이 프로세스가 데스크탑을 하나 띄우고, 새로 뜬 Pocketop 이 또 띄운다 (F-62)

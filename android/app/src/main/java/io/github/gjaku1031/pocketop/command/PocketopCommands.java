@@ -61,7 +61,7 @@ import java.util.regex.Pattern;
  * </pre>
  * {@link PocketopService} 가 뜰 때 시작한다: 화면(Activity)이 없어도 세션이 사는 동안 게스트가 부를 수 있다.
  * 명령은 뒷 스레드에서 돈다. Pocketop 의 것(세션·업데이트·문라이트·화면)은 메인 스레드 것이라 {@link #onMain} 으로 넘겨 부른다.
- * 바뀐 설정은 설정 반영 표({@link io.github.gjaku1031.pocketop.settings.SettingEffects}, #459)가 반영한다: 화면 없이 할 일과, 화면이 떠 있으면 그 화면 할 일.
+ * 바뀐 설정은 설정 반영 표({@link io.github.gjaku1031.pocketop.settings.SettingEffects})가 반영한다: 화면 없이 할 일과, 화면이 떠 있으면 그 화면 할 일.
  */
 public final class PocketopCommands {
     static final String TAG = "PocketopCommand";
@@ -73,6 +73,12 @@ public final class PocketopCommands {
     @android.annotation.SuppressLint("StaticFieldLeak")   // 쥐고 있는 것은 앱 Context 다
     private static PocketopCommands instance;
 
+    /**
+     * 프로세스에 하나인 명령 코어의 주인을 얻는다. 처음 부르면 만든다 (소켓은 {@link #start} 가 연다).
+     *
+     * @param c 아무 Context (앱 Context 를 쥔다)
+     * @return 프로세스에 하나인 것
+     */
     public static synchronized PocketopCommands get(Context c) {
         if (instance == null) instance = new PocketopCommands(c.getApplicationContext());
         return instance;
@@ -96,12 +102,12 @@ public final class PocketopCommands {
     private final io.github.gjaku1031.pocketop.command.Exchange adb;
     /** pocketop notify 의 쏟아짐 막기: 명령 표를 언어가 바뀌어 다시 만들어도 센 것이 남게 여기서 쥔다 */
     private final io.github.gjaku1031.pocketop.notify.Notifier notifier;
-    /** Pocketop 알림 (#16) 과, 명령이 사람에게 묻는 길 */
+    /** Pocketop 알림과, 명령이 사람에게 묻는 길 */
     private final Notices notices;
     private final NoticePhone phone;
     /** 명령이 닿는 폰 화면 (ADR-0070 결정 2): 화면 층이 구현해 앱이 넘긴다 ({@link Host#commandScreen}). 메인 스레드에서만 부른다 */
     private final CommandScreen phoneScreen;
-    /** 설정 화면이 부르는 길 (#15) */
+    /** 설정 화면이 부르는 길 */
     public final ScreenCalls screen;
 
     private PocketopCommands(Context app) {
@@ -138,14 +144,18 @@ public final class PocketopCommands {
         }), pool);
     }
 
-    // ================= 새 버전 묻기 (#28) =================
+    // ================= 새 버전 묻기 =================
     /** 세션이 시작되면 하나 ({@link #start}). 메인 스레드 */
     private io.github.gjaku1031.pocketop.update.UpdateOffer offer;
 
     /** {@link CommandScreen#monitorOpen}. 메인 스레드 */
     private boolean monitorOpen() { return phoneScreen.monitorOpen(); }
 
-    /** 종료 타일이 깔 업데이트가 받아져 있다. 메인 스레드 */
+    /**
+     * 종료 타일이 깔 업데이트가 받아져 있는가. 메인 스레드.
+     *
+     * @return 받아 둔 새 버전이 있어 종료할 때 깔 수 있으면 true
+     */
     public boolean updateAtQuit() { return offer != null && offer.readyAtQuit(); }
 
     private void offerUpdates() {
@@ -205,7 +215,7 @@ public final class PocketopCommands {
         // 지난 프로세스가 예약한 일의 끝 (업데이트 설치·가져오기는 Pocketop 을 다시 띄운다): 폰 머리줄과 pocketop_status 에
         String done = jobs.load(BuildConfig.VERSION_CODE);
         if (done != null) announceLater(done);
-        // 앞 프로세스가 하다 죽은 우분투 일 (#17): 설치는 이어서 하고, 백업과 아직 바꾸기 전이던 다시 설치는 안 됐다고 알린다
+        // 앞 프로세스가 하다 죽은 우분투 일: 설치는 이어서 하고, 백업과 아직 바꾸기 전이던 다시 설치는 안 됐다고 알린다
         if (io.github.gjaku1031.pocketop.backup.LastBackup.interrupted(app)) io.github.gjaku1031.pocketop.backup.AndroidBackupPort.runner(app).interrupted();
         String cut = GuestInstall.get(app).resume();
         if (cut != null) announceLater(cut);
@@ -217,13 +227,22 @@ public final class PocketopCommands {
         io.github.gjaku1031.pocketop.guest.OldMcpEntries.sweep(app);
     }
 
-    /** 예약했거나 도는 일의 제목 (#301 {@link Jobs#running}), 없으면 null. 종료 타일이 그동안 끄지 않는다 (#496) */
     /** @return 등급의 문 (명령 밖의 길이 같은 한도를 탈 때, {@code AndroidSessionPlatform}) */
     public io.github.gjaku1031.pocketop.command.Gate gate() { return commands.gate(); }
 
+    /**
+     * 예약했거나 도는 일의 제목 ({@link Jobs#running}). 종료 타일이 그동안 끄지 않는다 (끄면 일이 반쯤 된 채 남는다).
+     *
+     * @return 제목, 없으면 null
+     */
     public String runningJob() { return jobs.running(); }
 
-    /** 지금 화면의 머리줄에 알린다. 화면이 없으면 버린다. 아무 스레드에서나 */
+    /**
+     * 지금 화면의 머리줄에 알린다. 화면이 없으면 버린다. 아무 스레드에서나.
+     *
+     * @param kind 알림의 꼴 (정보·경고·진행)
+     * @param text 보일 글 (앱의 언어)
+     */
     public void tell(PhoneHeadline.Toast kind, String text) { main.post(() -> phoneScreen.toast(kind, text)); }
 
     /** 종료 타일과 같은 길로 끈다 (메인 스레드). 화면이 없으면 끌 길이 없어 그대로 둔다 */
@@ -233,7 +252,7 @@ public final class PocketopCommands {
     public void screenAttached() { announce(); }
 
     /**
-     * 지난 프로세스가 끝냈거나 하다 만 일이 다시 뜬 Pocketop 에 남긴 알림 ({@link Jobs#load}, #480 U3: '백업을 가져왔어요'). 화면이 붙으면 머리줄에 한 번.
+     * 지난 프로세스가 끝냈거나 하다 만 일이 다시 뜬 Pocketop 에 남긴 알림 ({@link Jobs#load}. 예: '백업을 가져왔어요'). 화면이 붙으면 머리줄에 한 번.
      * 메인 스레드에서만
      */
     private String announce;
@@ -251,6 +270,9 @@ public final class PocketopCommands {
     /**
      * 디버그 인텐트 {@code pocketop "<명령> <인자…>"} (docs/DEBUGGING.md): 게스트 명령 {@code pocketop} 과 같은 코어·같은 등급을 adb 로 ({@code command.Exchange}).
      * 뒷 스레드에서 돌고 끝나면 답 한 줄. 위험한 명령은 여기서도 폰 모달의 '허용' 을 거친다 (PocketopActivity 는 exported 라 폰의 다른 앱도 이 인텐트를 보낼 수 있다)
+     *
+     * @param line   명령줄 (빈 글이면 help)
+     * @param answer 답 한 줄을 받는 것 (뒷 스레드에서 한 번)
      */
     @NotShown("디버그 인텐트의 답")
     public void debug(String line, Consumer<String> answer) {
@@ -351,7 +373,7 @@ public final class PocketopCommands {
         }
 
         @Override public void applied(String key) {
-            // 설정 반영 표 (#459): 화면 없이 할 일과, 화면이 떠 있으면 그 화면 할 일. 화면이 없으면 화면 할 일은 다음 화면이 설정을 읽으며 반영한다
+            // 설정 반영 표: 화면 없이 할 일과, 화면이 떠 있으면 그 화면 할 일. 화면이 없으면 화면 할 일은 다음 화면이 설정을 읽으며 반영한다
             onMainRun(() -> io.github.gjaku1031.pocketop.settings.SettingEffects.of(app).changed(key));
         }
 

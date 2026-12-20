@@ -15,7 +15,7 @@ import java.util.Map;
 import java.util.stream.Collectors;
 
 /**
- * 설정 명령 (#301 기능 표 "전체 설정 값 → 명령 settings.* (+reset)"): {@code settings_list·get·set·reset}.
+ * 설정 명령: {@code settings_list·get·set·reset}.
  * 키는 {@link PocketopSettings#ITEMS}(슬라이더·선택)와 그 밖의 둘 — 색 테마 이름, 폰 터미널 글자 크기.
  * 값은 넣기 전에 범위·고를 값을 본다 (화면의 슬라이더는 잘라 넣지만 여기서는 틀린 값을 거절하고 범위를 알린다).
  * 화면 상태(웹 주소·배율)는 설정 값이 아니다.
@@ -27,13 +27,32 @@ import java.util.stream.Collectors;
 public final class SettingsCommands {
     /** 설정 저장소와 화면. 운영은 SharedPreferences "pocketop" + PocketopActivity */
     public interface Port {
-        /** 저장된 값 (String·Integer·Float). 저장된 적이 없으면 null = 기본값 */
+        /**
+         * 저장된 값을 읽는다.
+         *
+         * @param key 설정 키
+         * @return String·Integer·Float. 저장된 적이 없으면 null (기본값을 쓴다)
+         */
         Object stored(String key);
-        /** 값을 저장한다 (null 이면 지워 기본값으로) */
+        /**
+         * 값을 저장한다.
+         *
+         * @param key   설정 키
+         * @param value String·Integer·Float, null 이면 지워 기본값으로
+         */
         void store(String key, Object value);
-        /** 바뀐 값을 살아 있는 화면·서비스에 반영한다 */
+        /**
+         * 바뀐 값을 살아 있는 화면·서비스에 반영한다.
+         *
+         * @param key 바뀐 설정 키
+         */
         void applied(String key);
-        /** 이 폰에서 안 되는 설정이면 그 까닭, 아니면 null (능력표, #20) */
+        /**
+         * 이 폰에서 안 되는 설정인지 능력표로 본다.
+         *
+         * @param key 설정 키
+         * @return 안 되면 그 까닭 (사용자 글), 되면 null
+         */
         String unsupported(String key);
     }
 
@@ -42,6 +61,12 @@ public final class SettingsCommands {
 
     private SettingsCommands() { }
 
+    /**
+     * 설정 명령을 넣는다.
+     *
+     * @param cs   넣을 명령 코어
+     * @param port 설정 저장소와 화면
+     */
     public static void add(Commands cs, Port port) {
         cs.add(Command.of("settings_list", Texts.get(R.string.set_list_title)).fromServer().grade(Grade.ALWAYS)
                 .desc(Texts.get(R.string.set_list_desc))
@@ -174,6 +199,7 @@ public final class SettingsCommands {
         return AskToTurnOn.held("pocketop", key, null, now);
     }
 
+    /** @return 명령으로 다루는 설정 키 모두: {@link PocketopSettings#ITEMS} 의 차례에 {@code EXTRA} 를 붙인 것 */
     public static List<String> keys() {
         List<String> ks = new ArrayList<>();
         for (PocketopSettings.Item i : PocketopSettings.ITEMS) ks.add(i.key);

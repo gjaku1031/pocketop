@@ -35,10 +35,16 @@ public final class Gate {
     private final java.util.Map<Entrance, ScreenTakeLimit> takes = new java.util.EnumMap<>(Entrance.class);
     private final java.util.function.LongSupplier clock;
 
-    /** @param developer 개발자 옵션을 읽는 길. 부를 때마다 읽는다: 켜고 끄면 다음 부름부터 바로 따른다 */
+    /**
+     * 시스템 단조 시계로 등급의 문을 만든다.
+     *
+     * @param developer 개발자 옵션을 읽는 길. 부를 때마다 읽는다: 켜고 끄면 다음 부름부터 바로 따른다
+     */
     public Gate(Developer developer) { this(developer, () -> System.nanoTime() / 1_000_000); }
 
     /**
+     * 시계를 골라 등급의 문을 만든다 (시험).
+     *
      * @param developer 개발자 옵션을 읽는 길
      * @param clock     단조 시계 (ms, 되풀이 한도)
      */
@@ -74,6 +80,11 @@ public final class Gate {
     /** @return 이 입구의 화면 빼앗기 한도 (처음이면 만든다) */
     private synchronized ScreenTakeLimit takes(Entrance from) { return takes.computeIfAbsent(from, e -> new ScreenTakeLimit(clock)); }
 
-    /** @return 개발자 옵션이 켜진 것으로 보는가 (도움말이 지금 부를 수 있는 것을 가를 때) */
+    /**
+     * 이 입구에서 개발자 옵션이 켜진 것으로 보는가 (도움말이 지금 부를 수 있는 것을 가를 때). 설정 화면은 늘 켜진 것으로 본다.
+     *
+     * @param from 부른 입구
+     * @return 켜진 것으로 보면 true
+     */
     public boolean developerOn(Entrance from) { return from == Entrance.SCREEN || developer.on(from); }
 }

@@ -15,7 +15,7 @@ import java.nio.file.StandardCopyOption;
 import java.util.function.Consumer;
 
 /**
- * 예약한 일 (#301: 부른 쪽을 끝내는 일 — 업데이트 설치·우분투 교체·백업 가져오기·설정 가져오기 — 은 "예약하고 바로 답").
+ * 예약한 일: 부른 쪽을 끝내는 일(업데이트 설치·우분투 교체·백업 가져오기·설정 가져오기)은 "예약하고 바로 답" 한다. 끝난 뒤에는 답할 곳이 없다.
  * 명령은 예약했다는 답을 먼저 돌려주고, 일은 조금 뒤 다른 스레드에서 돈다: 그 사이 답이 부른 쪽(게스트의 pocketop)에 닿는다.
  * 어디까지 됐는지는 파일 하나({@code files/mcp/last-job.json})와 {@link CommandStatus#lastJob} 에 남긴다. Pocketop 이 다시 떠도 파일에서 읽어
  * 폰 머리줄과 {@code pocketop_status} 가 보여 준다. 한 번에 하나만 돈다.
@@ -24,26 +24,48 @@ public final class Jobs {
     /** 답이 부른 쪽에 닿을 시간 */
     public static final long DELAY_MS = 2000;
 
-    /** 예약한 일의 몸통. 돌려주는 값: 결과 한 줄 */
-    public interface Work { String run(Job job) throws Exception; }
+    /** 예약한 일의 몸통 */
+    public interface Work {
+        /**
+         * 일을 한다. 예약한 뒤 {@link #DELAY_MS} 지나 다른 스레드에서 불린다.
+         *
+         * @param job 진행·끝을 남기는 손잡이
+         * @return 결과 한 줄 (사람이 읽는 글)
+         * @throws Exception 실패. 그 까닭이 마지막 결과로 남고 사람에게 알린다
+         */
+        String run(Job job) throws Exception;
+    }
 
     /** 도는 일이 제 상태를 남기는 손잡이 */
     public final class Job {
         final String title;
         Job(String title) { this.title = title; }
 
-        /** 진행 한 줄 */
+        /**
+         * 진행 한 줄을 파일과 폰 머리줄에 남긴다.
+         *
+         * @param text 사람이 읽는 한 줄
+         */
         public void note(String text) { write(title, "doing", text, null, null); }
         /**
          * 끝을 미리 적는다: 이 뒤에 Pocketop 프로세스를 내리는 일(설정·백업 가져오기)은 돌아와 적을 수 없다.
-         * expect: 다시 뜬 Pocketop 이 확인할 것 (업데이트 설치의 versionCode 등), 없으면 null
+         *
+         * @param text 결과 한 줄
          */
         public void done(String text) { write(title, "done", text, null, null); }
         /**
-         * 끝을 미리 적고, 다시 뜬 Pocketop 이 폰 머리줄에 한 번 알릴 글을 남긴다 ({@link #load} 가 돌려준다, #480 U3: 백업 가져오기 성공)
+         * 끝을 미리 적고, 다시 뜬 Pocketop 이 폰 머리줄에 한 번 알릴 글을 남긴다 ({@link #load} 가 돌려준다. 예: 백업 가져오기 성공).
+         *
+         * @param text     결과 한 줄
+         * @param announce 다시 뜬 Pocketop 이 머리줄에 한 번 보일 글
          */
         public void done(String text, String announce) { write(title, "done", text, null, announce); }
-        /** 다시 뜬 Pocketop 의 판이 expect 면 성공으로 읽는다 (업데이트 설치: 성공하면 프로세스가 내려가 결과를 적을 수 없다) */
+        /**
+         * 다시 뜬 Pocketop 의 판이 versionCode 면 성공으로 읽게 적는다 (업데이트 설치: 성공하면 프로세스가 내려가 결과를 적을 수 없다).
+         *
+         * @param versionCode 설치가 되면 뜰 판의 versionCode
+         * @param text        그동안의 진행 한 줄
+         */
         public void expectVersion(int versionCode, String text) { write(title, "doing", text, versionCode, null); }
     }
 
@@ -55,6 +77,8 @@ public final class Jobs {
     private String runningTitle;
 
     /**
+     * 예약한 일을 만든다. 파일은 {@code last-job.json}.
+     *
      * @param dir files/mcp
      * @param later 일을 다른 스레드에서 {@link #DELAY_MS} 뒤에 돌리는 길
      * @param failed 안 된 일을 사람에게 알린다 (무엇이 왜, 한 줄): 부른 쪽은 '예약했어요' 라는 답만 이미 받았다
@@ -68,7 +92,9 @@ public final class Jobs {
     /**
      * Pocketop 이 뜰 때: 파일의 마지막 일을 {@link CommandStatus} 에 올린다. '하는 중' 으로 남은 일은 그 사이 프로세스가 내려간 것이다 —
      * 판을 기다리던 일(업데이트 설치)이면 지금 판과 견주고, 아니면 끝을 모른다고 적는다.
-     * 돌려주는 값: 끝난 일이 다시 뜬 Pocketop 에 남긴 알릴 글 ({@link Job#done(String, String)}). 한 번만 돌려주고 지운다. 없으면 null
+     *
+     * @param versionCode 지금 앱의 versionCode
+     * @return 끝난 일이 다시 뜬 Pocketop 에 남긴 알릴 글 ({@link Job#done(String, String)}). 한 번만 돌려주고 지운다. 없으면 null
      */
     public String load(int versionCode) {
         try {
@@ -97,7 +123,13 @@ public final class Jobs {
         }
     }
 
-    /** 일을 예약한다. 돌려주는 값: 예약했다는 답. 이미 도는 일이 있으면 그 사실 (예약하지 않는다) */
+    /**
+     * 일을 예약한다. 한 번에 하나만.
+     *
+     * @param title 일의 제목 (머리줄·종료 타일)
+     * @param work  할 일
+     * @return 예약했다는 답. 이미 도는 일이 있으면 그 사실 (예약하지 않는다)
+     */
     public synchronized Reply schedule(String title, Work work) {
         if (running) return Reply.fail(Texts.get(R.string.job_busy, title, CommandStatus.lastJob()));
         running = true;
@@ -120,7 +152,11 @@ public final class Jobs {
         return Reply.ok(Texts.get(R.string.job_accepted, title));
     }
 
-    /** 예약했거나 도는 일의 제목 (백업 가져오기·우분투 교체·업데이트 설치 …). 없으면 null. 종료 타일이 그동안 끄지 않는다 (#496) */
+    /**
+     * 예약했거나 도는 일의 제목. 종료 타일이 그동안 끄지 않는다 (끄면 일이 반쯤 된 채 남는다).
+     *
+     * @return 제목 (백업 가져오기·우분투 교체·업데이트 설치 …), 없으면 null
+     */
     public synchronized String running() { return runningTitle; }
 
     private static String line(String title, String state, String text) {

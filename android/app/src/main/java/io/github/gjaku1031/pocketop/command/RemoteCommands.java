@@ -19,6 +19,8 @@ public final class RemoteCommands {
     private RemoteCommands() { }
 
     /**
+     * 원격 통로 명령(열기·닫기·상태)을 넣는다.
+     *
      * @param cs     명령 코어
      * @param tunnel 원격 통로 (앱에 하나). 문서를 만들 때는 null
      */

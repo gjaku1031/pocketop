@@ -66,6 +66,8 @@ public final class HomeCommands {
     private HomeCommands() { }
 
     /**
+     * 폰 홈·즐겨찾기 명령을 넣는다.
+     *
      * @param cs   채울 명령 코어
      * @param port 폰 홈과 모양 (문서를 만들 때는 null)
      */

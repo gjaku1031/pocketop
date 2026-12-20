@@ -37,6 +37,8 @@ public final class CommandCatalog {
     private CommandCatalog() { }
 
     /**
+     * 모든 명령을 코어에 넣는다. 앱의 언어가 바뀌면 코어가 다시 부른다 (제목·설명이 넣을 때의 언어로 굳는다).
+     *
      * @param cs 채울 명령 코어
      * @param p  기능들
      */

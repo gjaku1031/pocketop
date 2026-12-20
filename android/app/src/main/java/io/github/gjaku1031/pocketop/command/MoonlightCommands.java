@@ -7,29 +7,51 @@ import java.util.Map;
 import java.util.function.Consumer;
 
 /**
- * 문라이트 명령 (#301 기능 표 "문라이트 화질·주소·PC 추가/지우기/세션 끝내기·페어링 → 명령").
- * 폰 화면 문라이트 페이지의 PC 추가·관리·화질도 이 명령을 부른다 ({@code moonlight.StreamMenu}, #31). 스트림의 규칙은 {@code moonlight.MoonlightStream} 그대로다.
+ * 문라이트 명령: 화질·주소·PC 추가/지우기/세션 끝내기·페어링.
+ * 폰 화면 문라이트 페이지의 PC 추가·관리·화질도 이 명령을 부른다 ({@code moonlight.StreamMenu}). 스트림의 규칙은 {@code moonlight.MoonlightStream} 그대로다.
  */
 public final class MoonlightCommands {
     /** 문라이트 스트림. 운영은 Session 의 MoonlightStream (메인 스레드) */
     public interface Port {
-        /** 상태 한 줄 (붙음·끊김·페어링 중, 고른 PC) */
+        /** @return 상태 한 줄 (붙음·끊김·페어링 중, 고른 PC) */
         String status();
-        /** 화질 설정: 키 → {지금 값(없으면 ""), 설명·넣을 수 있는 값} */
+        /** @return 화질 설정: 키 → {지금 값(없으면 ""), 설명·넣을 수 있는 값} */
         Map<String, String[]> settings();
-        /** 화질 설정 하나를 바꾼다 (빈 값 = 기본으로). 맞지 않는 값이면 false. 다음 연결부터 */
+        /**
+         * 화질 설정 하나를 바꾼다. 다음 연결부터 따른다.
+         *
+         * @param key   설정 키 ({@link #settings} 의 키)
+         * @param value 새 값, 빈 값이면 기본으로
+         * @return 바꿨으면 true, 맞지 않는 키·값이면 false
+         */
         boolean set(String key, String value);
-        /** 디버그 명령 moon 과 같은 한 줄 명령 (address·quit·disconnect 등). 답 */
+        /**
+         * 디버그 명령 moon 과 같은 한 줄 명령을 돈다 (address·quit·disconnect 등).
+         *
+         * @param line 명령 한 줄
+         * @return 답 한 줄
+         */
         String command(String line);
-        /** 페어링한 PC 들 한 줄씩 (고른 PC 는 * 표) */
+        /** @return 페어링한 PC 들 한 줄씩 (고른 PC 는 * 표) */
         String pcs();
-        /** 이름·주소·UUID 로 PC 를 골라 지운다. 답 (없으면 null) */
+        /**
+         * PC 를 골라 지운다.
+         *
+         * @param pc 이름·주소·UUID 가운데 하나
+         * @return 답 한 줄, 그런 PC 가 없으면 null
+         */
         String forget(String pc);
-        /** 그 주소의 PC 와 페어링을 시작한다. 돌려주는 값: PC 에서 넣을 PIN. 시작하지 못하면 IOException */
+        /**
+         * 그 주소의 PC 와 페어링을 시작한다. 끝은 {@link #pairing}·{@link #paired} 로 본다.
+         *
+         * @param address PC 의 주소 (사람이 넣은 글 그대로)
+         * @return PC 에서 넣을 PIN
+         * @throws java.io.IOException 시작하지 못했다
+         */
         String startPairing(String address) throws java.io.IOException;
-        /** 페어링이 아직 도는 중인지 */
+        /** @return 페어링이 아직 도는 중인가 */
         boolean pairing();
-        /** 마지막으로 시작한 페어링이 됐는지 (상태 글은 언어마다 다르고 바로 연결 글로 바뀐다) */
+        /** @return 마지막으로 시작한 페어링이 됐는가 (상태 글은 언어마다 다르고 바로 연결 글로 바뀌어 글로는 가를 수 없다) */
         boolean paired();
         /** 페어링이 끝났다: 폰 모달의 PIN 을 거둔다 */
         void pairingOver();
@@ -37,6 +59,12 @@ public final class MoonlightCommands {
 
     private MoonlightCommands() { }
 
+    /**
+     * 문라이트 명령을 넣는다.
+     *
+     * @param all  넣을 명령 코어
+     * @param port 문라이트 스트림
+     */
     public static void add(Commands all, Port port) {
         Consumer<Command> cs = all::add;
         cs.accept(Command.of("moonlight_status", Texts.get(R.string.moon_cmd_status_title)).fromServer().grade(Grade.ALWAYS).cli("stream status")

@@ -38,6 +38,8 @@ public final class MediaCommands {
         /** @return 미디어 음량 0~100 */
         int volume();
         /**
+         * 미디어 음량을 바꾼다.
+         *
          * @param percent 미디어 음량 0~100 (소리 페이지의 음량 막대)
          */
         void setVolume(int percent);
@@ -49,6 +51,8 @@ public final class MediaCommands {
     private MediaCommands() { }
 
     /**
+     * 카메라·마이크·소리 명령을 넣는다.
+     *
      * @param cs       채울 명령 코어
      * @param port     장치 목록과 소리 (문서를 만들 때는 null)
      * @param settings 설정 저장소: 폰 화면의 고르기와 같은 열쇠를 같은 길로 쓴다

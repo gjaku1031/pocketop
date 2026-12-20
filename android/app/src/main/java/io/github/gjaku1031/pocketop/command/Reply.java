@@ -14,7 +14,19 @@ public final class Reply {
 
     private Reply(String text, Exit exit) { this.text = text; this.exit = exit; this.error = exit != Exit.OK; }
 
+    /**
+     * 된 답.
+     *
+     * @param text 부른 쪽에 보일 글 (부른 쪽의 언어, 여러 줄 가능)
+     * @return 끝 {@link Exit#OK} 인 답
+     */
     public static Reply ok(String text) { return new Reply(text, Exit.OK); }
+    /**
+     * 못 한 답.
+     *
+     * @param text 까닭 (부른 쪽의 언어). 예외 원문은 넣지 않는다 (FailureText)
+     * @return 끝 {@link Exit#FAILED} 인 답
+     */
     public static Reply fail(String text) { return new Reply(text, Exit.FAILED); }
 
     /**
@@ -28,7 +40,11 @@ public final class Reply {
         return new Reply(text, exit);
     }
 
-    /** 디버그 인텐트의 답 한 줄. 못 한 것은 앱의 언어와 상관없이 {@code 실패:} 로 시작한다: tools/debug/gui.sh 가 이 말로 가른다 (docs/DEBUGGING.md) */
+    /**
+     * 디버그 인텐트의 답 한 줄. 못 한 것은 앱의 언어와 상관없이 {@code 실패:} 로 시작한다: tools/debug/gui.sh 가 이 말로 가른다 (docs/DEBUGGING.md).
+     *
+     * @return 줄바꿈을 빈칸으로 바꾼 한 줄
+     */
     @NotShown("디버그 인텐트의 답")
     public String line() { return (error ? "실패: " : "") + text.replace('\n', ' ').trim(); }
 }

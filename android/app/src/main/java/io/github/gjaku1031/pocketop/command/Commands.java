@@ -17,7 +17,7 @@ import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.Consumer;
 
 /**
- * 명령 코어 (#301·#302, ADR-0070): Pocketop 의 설정·관리 명령을 한 곳에 모은다. 입구는 셋이고 같은 명령을 돈다 — 설정 화면({@link ScreenCalls}),
+ * 명령 코어 (ADR-0070): Pocketop 의 설정·관리 명령을 한 곳에 모은다. 입구는 셋이고 같은 명령을 돈다 — 설정 화면({@link ScreenCalls}),
  * 게스트 명령 {@code pocketop}({@code command.CommandSocket}), 디버그 인텐트 {@code pocketop "<명령> <인자…>"}(개발 컴퓨터의 adb).
  * 부를 때마다 먼저 등급의 문({@link Gate})이 입구와 개발자 옵션을 보고, 위험한 명령({@link Command#isDangerous})은 어느 입구든 폰 모달의 '허용' 뒤에만 돈다.
  */
@@ -37,6 +37,8 @@ public final class Commands {
     public Commands() { this(null, Gate.DEVELOPER_ON); }
 
     /**
+     * 코어를 만들고 지금 앱의 언어로 명령을 넣는다 (잘못 적은 선언은 여기서 드러난다). 언어마다 한 벌씩 만들어 둔다.
+     *
      * @param fill 명령을 넣는 일. 제목·설명은 넣을 때의 언어로 굳으므로, 켜진 채 앱의 언어가 바뀌면 다시 불러 새로 만든다
      * @param gate 등급의 문. 부를 때마다 {@link #run} 이 묻는다
      */
@@ -87,12 +89,22 @@ public final class Commands {
         return this;
     }
 
+    /**
+     * 선언 이름으로 명령을 찾는다.
+     *
+     * @param name 선언 이름 ({@code settings_set})
+     * @return 명령, 없으면 null
+     */
     public Command find(String name) { return table().get(name); }
+    /** @return 넣은 명령 모두 (바꿀 수 없는 목록, 차례는 정하지 않는다) */
     public Collection<Command> all() { return Collections.unmodifiableCollection(table().values()); }
 
     /**
-     * 명령을 돈다: 인자 확인 → 할 수 있는지 → 위험하면 폰 허용 → 몸통. 예외는 사용자 글 한 줄로 바꾼다 (원문은 로그, #288).
+     * 명령을 돈다: 인자 확인 → 할 수 있는지 → 위험하면 폰 허용 → 몸통. 예외는 사용자 글 한 줄로 바꾼다 (원문은 로그: 예외 글은 사람이 읽을 글이 아니다).
      * 부른 스레드에서 끝까지 돈다 (오래 걸리는 명령을 다른 스레드로 돌릴지는 입구가 정한다)
+     *
+     * @param call 부름 (명령·인자·부른 쪽의 길)
+     * @return 부른 쪽에 줄 답. 예외를 던지지 않는다
      */
     public Reply run(Call call) {
         Command c = call.command;
@@ -351,7 +363,13 @@ public final class Commands {
         return out;
     }
 
-    /** {@link #phoneIo(Phone, Entrance, Consumer)} 의 adb 입구 */
+    /**
+     * {@link #phoneIo(Phone, Entrance, Consumer)} 의 adb 입구.
+     *
+     * @param phone    폰 모달로 묻는 길
+     * @param progress 진행 한 줄을 받는 것 (adb 입구는 로그)
+     * @return 입구가 {@link Entrance#ADB} 인 길
+     */
     public static Call.Io phoneIo(Phone phone, Consumer<String> progress) { return phoneIo(phone, Entrance.ADB, progress); }
 
     /**
