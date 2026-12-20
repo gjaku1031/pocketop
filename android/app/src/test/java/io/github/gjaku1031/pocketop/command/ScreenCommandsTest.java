@@ -34,8 +34,6 @@ class ScreenCommandsTest {
         @Override public void store(String key, Object value) { did.add("store " + key + "=" + value); if (value == null) stored.remove(key); else stored.put(key, value); }
         @Override public void applied(String key) { did.add("applied " + key); }
         @Override public String unsupported(String key) { return null; }
-        @Override public boolean hasUserFont() { return false; }
-        @Override public List<TermTheme> importedThemes() { return new ArrayList<>(); }
     };
 
     final MonitorCommands.Port monitor = new MonitorCommands.Port() {

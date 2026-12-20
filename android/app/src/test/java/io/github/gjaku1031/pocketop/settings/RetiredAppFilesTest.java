@@ -27,9 +27,10 @@ class RetiredAppFilesTest {
         put("extensions/bundles/0a/install.sh");
         put("catalog/lists/index.json");
         put("ext-install/x/.part");
+        put("font.ttf");
         put("background/.config/pocketop/ext/_app/images/picture/photo-1.jpg");
         put("wallpaper/photo-1.jpg");
-        assertEquals(List.of("extensions", "catalog", "ext-install"), RetiredAppFiles.sweep(files.toFile()));
+        assertEquals(List.of("extensions", "catalog", "ext-install", "font.ttf"), RetiredAppFiles.sweep(files.toFile()), "결정 114: 가져온 터미널 글꼴의 사본도");
         for (String gone : RetiredAppFiles.DIRS) assertFalse(Files.exists(files.resolve(gone)), gone);
         assertTrue(Files.exists(files.resolve("background/.config/pocketop/ext/_app/images/picture/photo-1.jpg")), "사람이 고른 사진의 사본은 남긴다");
         assertTrue(Files.exists(files.resolve("wallpaper/photo-1.jpg")));

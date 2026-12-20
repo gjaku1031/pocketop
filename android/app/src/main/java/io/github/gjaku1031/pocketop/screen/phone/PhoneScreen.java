@@ -666,7 +666,6 @@ public class PhoneScreen implements TileGrid.Listener {
             case RATES: showRates(); break;
             case CABLE_HELP: showCableHelp(); break;
             case REFRESH: nowOrLater(r, SettingsUbuntu.REFRESH, null); break;
-            case FILE: act.pickFile(p.command()); break;
             case BACKUP: if (free()) act.pickBackup(false); break;
             case RESTORE:
                 if (QuitLater.of(act).command() != null) nowOrLater(r, null, null); else if (free()) act.pickBackup(true);
@@ -732,9 +731,6 @@ public class PhoneScreen implements TileGrid.Listener {
 
     /** 설치 가이드의 '백업에서 가져오기' (#24) */
     public void restoreFromGuide() { if (free()) act.pickBackup(true); }
-
-    /** 설정의 글꼴·테마 파일을 시스템 파일 창에서 골랐다 */
-    public void pickedFor(String command, android.net.Uri file) { command(command, java.util.Map::of, file); }
 
     /** 시스템 파일 창에서 백업을 골랐다 */
     public void picked(boolean restore, android.net.Uri file) {

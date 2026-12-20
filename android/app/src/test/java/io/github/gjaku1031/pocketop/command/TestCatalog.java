@@ -67,8 +67,6 @@ final class TestCatalog {
             @Override public void store(String key, Object value) { touched.add("store " + key); if (value == null) stored.remove(key); else stored.put(key, value); }
             @Override public void applied(String key) { touched.add("applied " + key); }
             @Override public String unsupported(String key) { return null; }
-            @Override public boolean hasUserFont() { return false; }
-            @Override public List<TermTheme> importedThemes() { return new ArrayList<>(); }
         };
         Notifier.Phone notifyPhone = new Notifier.Phone() {
             @Override public boolean enabled() { return notifyOn; }

@@ -6,7 +6,6 @@ import android.graphics.fonts.Font;
 import android.graphics.fonts.FontFamily;
 import android.util.Log;
 
-import java.io.File;
 
 /**
  * 앱에 내장한 글꼴(assets/fonts/)을 읽는 한 곳: 터미널(OpenMono Nerd + 대체 글꼴)과 화면 틀(Pretendard).
@@ -70,11 +69,6 @@ public final class Fonts {
     public static Typeface terminalAsset(String file) {
         Font.Builder primary = asset(file);
         return primary == null ? null : withFallback(primary, file);
-    }
-
-    /** 사용자 글꼴 파일 + 대체 글꼴. 없거나 못 읽으면 null (내장 글꼴을 쓰라는 뜻) */
-    public static Typeface userTerminal(File f) {
-        return f.canRead() ? withFallback(new Font.Builder(f), f.getPath()) : null;
     }
 
     /** 폰 화면의 글꼴 이름 (#43, 규격 3.7) */

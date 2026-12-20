@@ -335,15 +335,6 @@
     <string name="file_settings_import_desc">Import settings from a file made by pocketop settings export: replaces the current settings and restarts Pocketop (terminal and ssh connections are cut off). Values this Pocketop can’t read are skipped and reported.</string>
     <string name="file_settings_import_arg">Guest path of the file to read</string>
     <string name="file_restarted">%1$s Pocketop was restarted</string>
-    <string name="file_font_title">Import terminal font</string>
-    <string name="file_font_desc">Import a font file (ttf or otf) as the terminal font and switch to it right away (setting termFont = file). It has to be a monospace font for the text to line up.</string>
-    <string name="file_font_arg">Guest path of the font file</string>
-    <string name="file_font_done">Terminal font changed to %1$s (to undo: pocketop settings reset termFont)</string>
-    <string name="file_theme_title">Import terminal color theme</string>
-    <string name="file_theme_desc">Import a ghostty or kitty color theme file (text with background and foreground) and switch to it right away. Choose a theme with pocketop settings set termTheme &lt;name>.</string>
-    <string name="file_theme_arg">Guest path of the theme file</string>
-    <string name="file_theme_arg_name">Theme name (“Imported theme N” if empty)</string>
-    <string name="file_theme_done">Color theme imported and applied: %1$s</string>
 
     <!-- 문라이트 명령의 설명과 답 (command/MoonlightCommands, PocketopCommands) -->
     <string name="moon_cmd_status_title">Game streaming status</string>
@@ -456,27 +447,16 @@
     <string name="set_line_is_default">(default)</string>
     <string name="set_line_default">(default %1$s)</string>
     <string name="set_out_of_range">%1$s (%2$s) must be %3$s: %4$s</string>
-    <string name="set_no_font">No font file has been imported yet. Add a ttf or otf file with “Import font file” in Settings > Phone terminal first (the command is pocketop font import)</string>
     <string name="set_not_a_choice">Allowed values for %1$s (%2$s): %3$s — got: %4$s</string>
     <string name="set_unknown_theme">Unknown color theme: %1$s — available themes: %2$s</string>
     <string name="set_number">%1$s (%2$s) must be a number: %3$s</string>
 
     <!-- 설정의 이름과 고를 값 (settings/PocketopSettings) -->
     <string name="setting_phone_text">Phone terminal text size</string>
-    <string name="setting_line_height">Line height</string>
-    <string name="setting_cell_width">Character width</string>
     <string name="setting_cursor_scale">Mouse cursor size</string>
     <string name="setting_mouse_speed">Mouse speed</string>
     <string name="setting_term_font">Terminal font</string>
     <string name="setting_font_mono">System monospace</string>
-    <string name="setting_font_file">Imported file</string>
-    <string name="setting_cursor_shape">Terminal cursor shape</string>
-    <string name="setting_cursor_block">Block</string>
-    <string name="setting_cursor_bar">Bar</string>
-    <string name="setting_cursor_underline">Underline</string>
-    <string name="setting_cursor_blink">Terminal cursor blinking</string>
-    <string name="setting_blink_off">Steady</string>
-    <string name="setting_blink_on">Blinking</string>
     <string name="setting_hangul_toggle">Korean/English switch key</string>
     <string name="setting_toggle_auto">Follow the phone’s keyboard language</string>
     <string name="setting_toggle_lang_key">Korean/English key only</string>
@@ -573,15 +553,9 @@
     <string name="pocketop_last_job">Last scheduled job: %1$s</string>
     <string name="pocketop_file_missing">File not found: %1$s (use a guest path; phone storage is /sdcard/…)</string>
     <string name="pocketop_file_big">The file is too big: %1$s (%2$d KB, limit %3$d KB)</string>
-    <string name="pocketop_picked_big">The file is too large: %1$s (limit %2$d MB)</string>
     <string name="pocketop_folder_failed">Couldn’t create the folder: %1$s</string>
     <string name="pocketop_settings_imported">Settings replaced from the file (%1$s)</string>
     <string name="pocketop_settings_skipped">Skipped because they can’t be read (%1$d): %2$s</string>
-    <string name="pocketop_font_unreadable">That file can’t be read as a font (use ttf or otf)</string>
-    <string name="pocketop_font_not_saved">Couldn’t save the font file</string>
-    <string name="pocketop_theme_name">Imported theme</string>
-    <string name="pocketop_theme_taken">A built-in theme has that name: %1$s. Use another name</string>
-    <string name="pocketop_theme_unreadable">Couldn’t read the theme (needs background and foreground)</string>
     <string name="pocketop_update_installed">Installed version: %1$d (%2$s)</string>
     <string name="pocketop_update_state">State: %1$s</string>
     <string name="pocketop_update_token">Token: %1$s</string>
@@ -650,7 +624,6 @@
     <string name="cable_help_other">Try another cable or monitor</string>
     <string name="cable_help_other_text">An HDMI monitor needs a USB-C to HDMI adapter with video support</string>
     <string name="cable_help_phone">Some phones can’t output video (check your phone’s specs)</string>
-    <string name="pocketop_no_font_file">No font file. Add one with Import font file in Settings &gt; Phone terminal</string>
     <string name="pocketop_quitting">Closing Pocketop…</string>
     <string name="pocketop_quit_blocked">Busy: %1$s — tap again when it’s done</string>
     <string name="pocketop_quit_ubuntu">Ubuntu install</string>
@@ -870,12 +843,6 @@
     <string name="settings_text_size">Text size</string>
     <string name="settings_term_theme">Color theme</string>
     <string name="settings_term_font">Font</string>
-    <string name="settings_cursor_shape">Cursor shape</string>
-    <string name="settings_cursor_blink">Cursor blinking</string>
-    <string name="settings_theme_file">Import color theme file</string>
-    <string name="settings_theme_file_sub">A ghostty or kitty color theme. Applied right away</string>
-    <string name="settings_font_file">Import font file</string>
-    <string name="settings_font_file_sub">A ttf or otf file. Applied right away. Use a monospace font</string>
     <string name="settings_language">Language</string>
     <string name="settings_language_auto">Same as device</string>
     <string name="settings_language_sub">Programs in Ubuntu switch the next time they start</string>

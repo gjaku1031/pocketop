@@ -71,7 +71,7 @@ class ReportTest {
 
     @Test void 설정은_표에_있는_값만() {
         List<String> s = Report.settings(Map.of(PocketopSettings.MONITOR_HZ, "144", PocketopSettings.MIC_DEVICE, "7:지어낸 이어폰", "machines", "지어낸 머신",
-                PocketopSettings.TERM_THEMES, "지어낸 테마"));
+                "termThemes", "지어낸 테마"));
         assertEquals(2, s.size(), s.toString());
         assertTrue(s.contains("monitorHz = 144"));
         assertFalse(s.toString().contains("지어낸"));

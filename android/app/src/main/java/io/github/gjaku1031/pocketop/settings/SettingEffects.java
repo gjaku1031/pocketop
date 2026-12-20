@@ -34,7 +34,6 @@ public final class SettingEffects {
     /** 화면(PocketopActivity)이 떠 있으면 하는 일. 각자 저장된 값을 읽는다 */
     public interface Screen {
         void phoneTextSize();
-        void spacing();
         void cursorScale();
         void mouseSpeed();
         void termFont();
@@ -62,13 +61,9 @@ public final class SettingEffects {
     static {
         //  키                                  화면 없이 할 일        화면이 있으면 할 일
         row(PocketopSettings.PHONE_TEXT_SIZE,     null,                  Screen::phoneTextSize);
-        row(PocketopSettings.LINE_HEIGHT,         null,                  Screen::spacing);
-        row(PocketopSettings.CELL_WIDTH,          null,                  Screen::spacing);
         row(PocketopSettings.CURSOR_SCALE,        null,                  Screen::cursorScale);
         row(PocketopSettings.MOUSE_SPEED,         null,                  Screen::mouseSpeed);
         row(PocketopSettings.TERM_FONT,           null,                  Screen::termFont);
-        row(PocketopSettings.CURSOR_SHAPE,        null,                  Screen::look);
-        row(PocketopSettings.CURSOR_BLINK,        null,                  Screen::look);
         row(PocketopSettings.TERM_THEME,          null,                  Screen::look);
         row(PocketopSettings.HANGUL_TOGGLE,       null,                  Screen::hangulToggle);
         row(PocketopSettings.KEEP_AWAKE,          Apps::keepAwake,       null);

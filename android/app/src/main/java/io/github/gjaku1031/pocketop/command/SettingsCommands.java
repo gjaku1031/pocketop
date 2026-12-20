@@ -35,10 +35,6 @@ public final class SettingsCommands {
         void applied(String key);
         /** 이 폰에서 안 되는 설정이면 그 까닭, 아니면 null (능력표, #20) */
         String unsupported(String key);
-        /** 고른 터미널 글꼴 파일(files/font.ttf)이 있는지 */
-        boolean hasUserFont();
-        /** 가져온 색 테마들 */
-        List<TermTheme> importedThemes();
     }
 
     /** ITEMS 밖의 설정 키 */
@@ -223,11 +219,10 @@ public final class SettingsCommands {
         return themeNames(port);   // TERM_THEME (EXTRA 는 이것 하나)
     }
 
-    /** 이름 → 테마 (가져온 것이 먼저) */
+    /** 이름 → 들어 있는 테마 */
     private static Map<String, TermTheme> themes(Port port) {
         Map<String, TermTheme> all = new LinkedHashMap<>();
-        for (TermTheme t : port.importedThemes()) all.put(t.name, t);
-        for (TermTheme t : TermTheme.BUILT_IN) all.putIfAbsent(t.name, t);
+        for (TermTheme t : TermTheme.BUILT_IN) all.put(t.name, t);
         return all;
     }
 
@@ -281,11 +276,7 @@ public final class SettingsCommands {
         if (i instanceof PocketopSettings.Choice) {
             PocketopSettings.Choice c = (PocketopSettings.Choice) i;
             String v = c.pick(t);
-            if (v != null) {
-                if (key.equals(PocketopSettings.TERM_FONT) && v.equals("file") && !port.hasUserFont())
-                    throw new Call.BadArgs(Texts.get(R.string.set_no_font));
-                return v;
-            }
+            if (v != null) return v;
             throw new Call.BadArgs(Texts.get(R.string.set_not_a_choice, label(key), key, allowed(port, key), t));
         }
         // TERM_THEME (EXTRA 는 이것 하나)

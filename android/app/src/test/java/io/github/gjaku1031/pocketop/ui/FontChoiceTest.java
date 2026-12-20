@@ -22,7 +22,7 @@ class FontChoiceTest {
     @Test void 터미널_글꼴_종류() {
         assertEquals(FontChoice.Term.D2CODING, FontChoice.of("d2coding").terminal());
         assertEquals("D2Coding-Regular.ttf", FontChoice.of("d2coding").terminalAsset());
-        assertEquals(FontChoice.Term.FILE, FontChoice.of("file").terminal());
+        assertEquals(FontChoice.Term.OPENMONO, FontChoice.of("file").terminal(), "옛 판의 가져온 글꼴은 기본으로");
         assertEquals(FontChoice.Term.OPENMONO, FontChoice.of("모름").terminal(), "모르는 값은 기본으로");
         assertEquals(FontChoice.Term.OPENMONO, FontChoice.of(null).terminal());
         assertNull(FontChoice.of("openmono").terminalAsset(), "OpenMono 는 스타일 넷 짝이라 Fonts.terminal 이 읽는다");

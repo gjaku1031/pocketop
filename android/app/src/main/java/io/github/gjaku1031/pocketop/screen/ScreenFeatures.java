@@ -117,8 +117,6 @@ public final class ScreenFeatures implements CommandScreen, MonitorCommands.Port
 
     @Override public boolean monitorOpen() { return activity != null && activity.monitorOpen(); }
 
-    @Override public boolean fontReadable(File f) { return io.github.gjaku1031.pocketop.ui.Fonts.userTerminal(f) != null; }
-
     /** 메인 스레드에서 돌리고 답을 기다린다 (명령과 같은 상한) */
     private <T> T onMain(Callable<T> c) { return PocketopCommands.get(app).onMain(c); }
 

@@ -36,7 +36,6 @@ import io.github.gjaku1031.pocketop.screen.monitor.MonitorShow;
 import io.github.gjaku1031.pocketop.screen.monitor.PocketopCursor;
 import io.github.gjaku1031.pocketop.headline.PhoneHeadline;
 import io.github.gjaku1031.pocketop.screen.phone.PhoneScreen;
-import io.github.gjaku1031.pocketop.screen.settings.SettingsPage;
 import io.github.gjaku1031.pocketop.screen.terminal.PhoneTerminal;
 import io.github.gjaku1031.pocketop.screen.AndroidPocketopQuit;
 import io.github.gjaku1031.pocketop.session.PocketopOff;
@@ -486,9 +485,6 @@ public class PocketopActivity extends Activity implements Session.Ui, MouseContr
     }
 
     // ================= 기능 =================
-    /** 사용자가 고른 터미널 글꼴 파일 자리 (#229 '글꼴 파일 고르기'가 여기로 복사한다) */
-    java.io.File userFontFile() { return new java.io.File(getFilesDir(), "font.ttf"); }
-
     /**
      * 설정의 터미널 글꼴 (#229). 못 읽으면 내장 OpenMono Nerd (opencode 가 권하는 글꼴). 내장 글꼴만 굵게·기울임 글꼴이 따로 있다 (customFont = false).
      */
@@ -497,7 +493,6 @@ public class PocketopActivity extends Activity implements Session.Ui, MouseContr
         io.github.gjaku1031.pocketop.ui.FontChoice choice = io.github.gjaku1031.pocketop.ui.FontChoice.of(f);   // 아이콘 글꼴은 여기와 무관 (iconTypeface, #462)
         Typeface t = null;
         switch (choice.terminal()) {
-            case FILE: t = Fonts.userTerminal(userFontFile()); break;
             case D2CODING: t = Fonts.terminalAsset(choice.terminalAsset()); break;
             case MONO: t = Typeface.MONOSPACE; break;
             default: break;   // OPENMONO: 아래 내장 글꼴 (굵게·기울임 글꼴이 따로 있다)
@@ -546,11 +541,10 @@ public class PocketopActivity extends Activity implements Session.Ui, MouseContr
     /** 터미널 글자 획 덧그리기 px. 기본 0.4 (#222, 사용자가 0·0.4·0.7 캡처 비교로 고름) */
     private float thicken = 0.4f;
 
-    /** Ghostty 터미널(로컬·원격) 공통 글꼴·간격 */
+    /** Ghostty 터미널(로컬·원격) 공통 글꼴 */
     void configure(GhosttyBackend b) {
         b.setTypeface(termTypeface);
         b.setThicken(thicken);
-        b.setSpacing(settings.getFloat(PocketopSettings.LINE_HEIGHT), settings.getFloat(PocketopSettings.CELL_WIDTH));
         if (!customFont) {
             if (styleFaces == null) {
                 styleFaces = new Typeface[]{Fonts.terminal(Fonts.TermStyle.BOLD),
@@ -597,12 +591,9 @@ public class PocketopActivity extends Activity implements Session.Ui, MouseContr
         Log.i(TAG, "한/영 바꾸기 키: " + k);
     }
 
-    /** 색 테마·커서 모양을 설정에서 읽어 터미널 모두에 (#229). live 면 살아 있는 터미널도 고친다 */
+    /** 색 테마를 설정에서 읽어 터미널 모두에 (#229). live 면 살아 있는 터미널도 고친다 */
     void applyLook(boolean live) {
-        String shape = settings.getString(PocketopSettings.CURSOR_SHAPE);
-        int style = "bar".equals(shape) ? io.github.gjaku1031.pocketop.terminal.TermLook.BAR
-                : "underline".equals(shape) ? io.github.gjaku1031.pocketop.terminal.TermLook.UNDERLINE : io.github.gjaku1031.pocketop.terminal.TermLook.BLOCK;
-        io.github.gjaku1031.pocketop.terminal.TermLook.set(settings.termTheme(), style, "on".equals(settings.getString(PocketopSettings.CURSOR_BLINK)));
+        io.github.gjaku1031.pocketop.terminal.TermLook.set(settings.termTheme());
         if (live) applyToLocal(b -> { if (b instanceof GhosttyBackend) ((GhosttyBackend) b).applyLook(); });
     }
 
@@ -612,19 +603,9 @@ public class PocketopActivity extends Activity implements Session.Ui, MouseContr
      */
     private final io.github.gjaku1031.pocketop.settings.SettingEffects.Screen settingScreen = new io.github.gjaku1031.pocketop.settings.SettingEffects.Screen() {
         @Override public void phoneTextSize() { applyPhoneTextSize(); }
-        @Override public void spacing() {
-            applyToLocal(b -> { if (b instanceof GhosttyBackend) ((GhosttyBackend) b).setSpacing(settings.getFloat(PocketopSettings.LINE_HEIGHT), settings.getFloat(PocketopSettings.CELL_WIDTH)); });
-        }
         @Override public void cursorScale() { cursor.update(); }
         @Override public void mouseSpeed() { mouse.sensitivity = settings.getFloat(PocketopSettings.MOUSE_SPEED); }
-        @Override public void termFont() {
-            // 고른 파일(font.ttf)이 없으면 기본 글꼴로 되돌린다. 파일은 명령 pocketop font import 가 넣는다 (설정 화면·명령줄)
-            if ("file".equals(settings.getString(PocketopSettings.TERM_FONT)) && !userFontFile().exists()) {
-                settings.setString(PocketopSettings.TERM_FONT, "openmono");
-                toast(PhoneHeadline.Toast.WARN, Texts.get(R.string.pocketop_no_font_file));
-            }
-            reloadFonts();
-        }
+        @Override public void termFont() { reloadFonts(); }
         @Override public void look() { applyLook(true); }
         @Override public void hangulToggle() { applyHangulToggle(); }
         @Override public void pocketopLook() { dress(); }
@@ -728,18 +709,12 @@ public class PocketopActivity extends Activity implements Session.Ui, MouseContr
     /** 모니터에서 연 프로그램이 있을 수 있다 (결정 71): 앱이나 우분투를 통째로 내리면 닫힌다. 데스크탑 안의 창 하나하나는 앱이 모른다. 메인 스레드 */
     public boolean monitorOpen() { return desktopOpen(); }
 
-    /** 홈 타일의 아이콘 이미지 (사용자 12-15). 69 앞에 둔다: {@link #PICK_FILE} 뒤는 명령마다 쓴다 */
+    /** 홈 타일의 아이콘 이미지 (사용자 12-15) */
     private static final int PICK_TILE_ICON = 68;
-    private static final int GUIDE = 70, PICK_BACKUP = 71, PICK_RESTORE = 72, PICK_PHOTO = 73, /** 여기부터 명령마다 하나 */ PICK_FILE = 74;
+    private static final int GUIDE = 70, PICK_BACKUP = 71, PICK_RESTORE = 72, PICK_PHOTO = 73;
     private static final String TILE_ICON_FOR = "tileIconFor";
     /** 갤러리에서 고르는 그림이 아이콘이 될 홈 타일의 id. 갤러리가 떠 있는 동안 앱이 죽어도 남는다 ({@link #onSaveInstanceState}) */
     private String tileIconFor;
-
-    /** 명령에 줄 파일을 고른다 ({@link SettingsPage#FILE_COMMANDS}, #31). 종류로 거르지 않는다: 시스템이 ttf·otf 나 테마 파일의 종류를 모르는 폰이 있다 */
-    public void pickFile(String command) {
-        // 어느 명령인지는 요청 번호에 싣는다: 파일 창이 떠 있는 동안 화면이 다시 만들어져도 남는다
-        openPicker(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), PICK_FILE + SettingsPage.FILE_COMMANDS.indexOf(command));
-    }
 
     /**
      * 폰 화면의 배경 사진을 폰의 갤러리에서 고른다: 안드로이드의 사진 선택기로, 없는 폰이면 파일 창으로 (#158). 파일 창은 앞서 쓴
@@ -800,10 +775,6 @@ public class PocketopActivity extends Activity implements Session.Ui, MouseContr
     @Override protected void onActivityResult(int request, int result, Intent data) {
         super.onActivityResult(request, result, data);
         android.net.Uri u = data == null ? null : data.getData();
-        if (request >= PICK_FILE && request < PICK_FILE + SettingsPage.FILE_COMMANDS.size()) {
-            if (result == RESULT_OK && u != null) pocketop.pickedFor(SettingsPage.FILE_COMMANDS.get(request - PICK_FILE), u);
-            return;
-        }
         if (request == PICK_PHOTO) {
             if (result == RESULT_OK && u != null) pocketop.pickedPhoto(u);
             return;

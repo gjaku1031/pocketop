@@ -335,15 +335,6 @@
     <string name="file_settings_import_desc">pocketop settings export로 만든 파일에서 설정을 가져온다: 지금 설정을 파일의 것으로 바꾸고 Pocketop을 다시 띄운다 (터미널·ssh 연결이 끊긴다). 이 Pocketop이 읽을 수 없는 값은 버리고 알린다.</string>
     <string name="file_settings_import_arg">읽을 파일의 게스트 경로</string>
     <string name="file_restarted">%1$s Pocketop 다시 시작됨</string>
-    <string name="file_font_title">터미널 글꼴 가져오기</string>
-    <string name="file_font_desc">글꼴 파일(ttf·otf)을 터미널 글꼴로 가져와 바로 그 글꼴로 바꾼다 (설정 termFont = file). 고정폭 글꼴이어야 글자가 맞는다.</string>
-    <string name="file_font_arg">글꼴 파일의 게스트 경로</string>
-    <string name="file_font_done">터미널 글꼴을 %1$s(으)로 변경 (되돌리기: pocketop settings reset termFont)</string>
-    <string name="file_theme_title">터미널 색 테마 가져오기</string>
-    <string name="file_theme_desc">ghostty·kitty 색 테마 파일(background·foreground가 있는 글)을 가져와 바로 그 테마로 바꾼다. 고르기는 pocketop settings set termTheme &lt;이름&gt;.</string>
-    <string name="file_theme_arg">테마 파일의 게스트 경로</string>
-    <string name="file_theme_arg_name">테마 이름 (비우면 \'가져온 테마 N\')</string>
-    <string name="file_theme_done">색 테마를 가져와 적용: %1$s</string>
 
     <!-- 문라이트 명령의 설명과 답 (command/MoonlightCommands, PocketopCommands) -->
     <string name="moon_cmd_status_title">게임 스트리밍 상태</string>
@@ -456,27 +447,16 @@
     <string name="set_line_is_default">(기본값)</string>
     <string name="set_line_default">(기본값 %1$s)</string>
     <string name="set_out_of_range">%1$s (%2$s)은(는) %3$s: %4$s</string>
-    <string name="set_no_font">가져온 글꼴 파일 없음. 설정 &gt; 폰 터미널의 ‘글꼴 파일 가져오기’로 ttf·otf 파일을 먼저 넣을 것 (명령은 pocketop font import)</string>
     <string name="set_not_a_choice">%1$s (%2$s)에 넣을 수 있는 값: %3$s — 받은 값: %4$s</string>
     <string name="set_unknown_theme">모르는 색 테마: %1$s — 있는 테마: %2$s</string>
     <string name="set_number">%1$s (%2$s)은(는) 숫자여야 합니다: %3$s</string>
 
     <!-- 설정의 이름과 고를 값 (settings/PocketopSettings) -->
     <string name="setting_phone_text">폰 터미널 글자 크기</string>
-    <string name="setting_line_height">줄 간격</string>
-    <string name="setting_cell_width">글자 폭</string>
     <string name="setting_cursor_scale">마우스 커서 크기</string>
     <string name="setting_mouse_speed">마우스 속도</string>
     <string name="setting_term_font">터미널 글꼴</string>
     <string name="setting_font_mono">시스템 고정폭</string>
-    <string name="setting_font_file">고른 파일</string>
-    <string name="setting_cursor_shape">터미널 커서 모양</string>
-    <string name="setting_cursor_block">블록</string>
-    <string name="setting_cursor_bar">막대</string>
-    <string name="setting_cursor_underline">밑줄</string>
-    <string name="setting_cursor_blink">터미널 커서 깜박임</string>
-    <string name="setting_blink_off">안 함</string>
-    <string name="setting_blink_on">깜박임</string>
     <string name="setting_hangul_toggle">한/영 전환</string>
     <string name="setting_toggle_auto">폰 언어로</string>
     <string name="setting_toggle_lang_key">한/영 키만</string>
@@ -573,15 +553,9 @@
     <string name="pocketop_last_job">마지막 예약한 일: %1$s</string>
     <string name="pocketop_file_missing">파일 없음: %1$s (게스트 경로로 적을 것. 폰 저장소는 /sdcard/…)</string>
     <string name="pocketop_file_big">파일이 너무 큽니다: %1$s (%2$dKB, 상한 %3$dKB)</string>
-    <string name="pocketop_picked_big">파일이 너무 큽니다: %1$s (상한 %2$dMB)</string>
     <string name="pocketop_folder_failed">폴더를 만들 수 없습니다: %1$s</string>
     <string name="pocketop_settings_imported">설정(%1$s)을 파일의 것으로 바꿈</string>
     <string name="pocketop_settings_skipped">읽을 수 없어 버린 값 %1$d개: %2$s.</string>
-    <string name="pocketop_font_unreadable">글꼴로 읽을 수 없는 파일 (ttf·otf 필요)</string>
-    <string name="pocketop_font_not_saved">글꼴 파일을 저장할 수 없습니다</string>
-    <string name="pocketop_theme_name">가져온 테마</string>
-    <string name="pocketop_theme_taken">내장 테마와 같은 이름: %1$s. 다른 이름 필요</string>
-    <string name="pocketop_theme_unreadable">테마를 읽을 수 없습니다 (ghostty·kitty 테마 파일: background·foreground 필요)</string>
     <string name="pocketop_update_installed">설치된 버전: %1$d (%2$s)</string>
     <string name="pocketop_update_state">상태: %1$s</string>
     <string name="pocketop_update_token">토큰: %1$s</string>
@@ -650,7 +624,6 @@
     <string name="cable_help_other">다른 케이블이나 모니터로 확인</string>
     <string name="cable_help_other_text">HDMI 모니터는 영상 지원 USB-C → HDMI 어댑터 필요</string>
     <string name="cable_help_phone">영상 출력을 지원하지 않는 폰도 있음 (폰 사양 확인)</string>
-    <string name="pocketop_no_font_file">글꼴 파일 없음. 설정 &gt; 폰 터미널의 ‘글꼴 파일 가져오기’로 추가</string>
     <string name="pocketop_quitting">Pocketop 끄는 중…</string>
     <string name="pocketop_quit_blocked">%1$s 중 — 끝난 뒤 다시 누르기</string>
     <string name="pocketop_quit_ubuntu">우분투 설치</string>
@@ -870,12 +843,6 @@
     <string name="settings_text_size">글자 크기</string>
     <string name="settings_term_theme">색 테마</string>
     <string name="settings_term_font">글꼴</string>
-    <string name="settings_cursor_shape">커서 모양</string>
-    <string name="settings_cursor_blink">커서 깜박임</string>
-    <string name="settings_theme_file">색 테마 파일 가져오기</string>
-    <string name="settings_theme_file_sub">ghostty·kitty 색 테마 파일. 가져오면 바로 적용</string>
-    <string name="settings_font_file">글꼴 파일 가져오기</string>
-    <string name="settings_font_file_sub">ttf·otf 파일. 가져오면 바로 적용. 고정폭 글꼴 권장</string>
     <string name="settings_language">언어</string>
     <string name="settings_language_auto">기기 따라</string>
     <string name="settings_language_sub">우분투의 프로그램은 다음 실행부터 적용</string>

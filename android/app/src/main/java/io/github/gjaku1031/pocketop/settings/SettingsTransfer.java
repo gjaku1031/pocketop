@@ -38,6 +38,8 @@ public final class SettingsTransfer {
      */
     public static Plan plan(Context c, String text) throws ShownFailure {
         Map<String, Map<String, Object>> file = SettingsFile.decode(text);
+        // 없앤 기능의 열쇠·값은 옛 파일에 있어도 버린 것으로 알리지 않고 조용히 뺀다 (결정 114: 폰 터미널의 줄 간격·커서·가져온 글꼴과 테마 등)
+        file.computeIfPresent("pocketop", (st, all) -> new java.util.LinkedHashMap<>(PocketopSettings.portable(all)));
         Map<String, Map<String, ?>> current = new LinkedHashMap<>();
         for (String st : file.keySet()) current.put(st, c.getSharedPreferences(st, Context.MODE_PRIVATE).getAll());
         return new Plan(SettingsFile.check(file, current, PocketopSettings.IMPORT_RULE), file);
