@@ -883,6 +883,9 @@
     <string name="settings_keep_awake_sub">끄면 화면이 꺼진 동안 터미널 작업이 느려지거나 멈출 수 있음. 배터리 사용 감소</string>
     <string name="settings_change">변경 ▾</string>
     <string name="settings_view_list">목록 보기</string>
+    <string name="settings_search_hint">설정 검색</string>
+    <string name="settings_search_none">맞는 설정 없음</string>
+    <string name="settings_search_clear">검색 지우기</string>
     <string name="settings_on">켬</string>
     <string name="settings_off">끔</string>
     <string name="settings_less">줄이기</string>

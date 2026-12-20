@@ -36,6 +36,10 @@ public final class Texts {
     private static volatile Source source;
     /** 터미널 글의 원천 (늘 영어). 없으면 {@link #source} */
     private static volatile Source english;
+    /** 언어마다의 원천 ("en"·"ko"): 설정 검색이 지금 언어가 아닌 글도 찾게 ({@link #inLanguage}) */
+    private static volatile java.util.Map<String, Source> languages = java.util.Map.of();
+    /** 이 스레드가 {@link #inLanguage} 로 고른 원천 (없으면 null) */
+    private static final ThreadLocal<Source> PICKED = new ThreadLocal<>();
     /** 이 스레드가 터미널에 낼 글을 만드는 중인가 */
     private static final ThreadLocal<Boolean> TERMINAL = new ThreadLocal<>();
 
@@ -70,6 +74,41 @@ public final class Texts {
         en.setLocale(Locale.ENGLISH);
         Context term = app.createConfigurationContext(en);
         useTerminal((id, args) -> args.length == 0 ? term.getString(id) : term.getString(id, args));
+        java.util.Map<String, Source> all = new java.util.HashMap<>();
+        for (String tag : LANGUAGES) {
+            Configuration one = new Configuration(app.getResources().getConfiguration());
+            one.setLocale(Locale.forLanguageTag(tag));
+            Context lc = app.createConfigurationContext(one);
+            all.put(tag, (id, args) -> args.length == 0 ? lc.getString(id) : lc.getString(id, args));
+        }
+        useLanguages(all);
+    }
+
+    /** 앱이 가진 글의 언어들 */
+    public static final java.util.List<String> LANGUAGES = java.util.List.of("en", "ko");
+
+    /**
+     * 언어마다의 원천을 바꾼다. {@link #init} 이 부르고, 단위 시험은 res 의 XML 을 넣는다.
+     *
+     * @param all 언어 태그("en"·"ko") → 그 언어의 원천
+     */
+    public static void useLanguages(java.util.Map<String, Source> all) { languages = java.util.Map.copyOf(all); }
+
+    /**
+     * 그 언어로 글을 꺼내는 일: 그 안에서 이 스레드가 꺼내는 글은 그 언어다 (설정 검색이 두 언어의 줄을 함께 찾는다).
+     * 그 언어의 원천이 없으면 지금 언어 그대로 돈다.
+     *
+     * @param <T>  일의 값의 형
+     * @param <E>  일이 던지는 예외의 형
+     * @param tag  언어 태그 ("en"·"ko")
+     * @param w    할 일
+     * @return 그 일의 값
+     * @throws E 그 일이 던진 것
+     */
+    public static <T, E extends Exception> T inLanguage(String tag, Work<T, E> w) throws E {
+        Source before = PICKED.get();
+        PICKED.set(languages.get(tag));
+        try { return w.run(); } finally { PICKED.set(before); }
     }
 
     /**
@@ -152,7 +191,8 @@ public final class Texts {
      * @throws IllegalStateException {@link #init} 전이다 (PocketopApp 이 없는 프로세스)
      */
     public static String get(@StringRes int id, Object... args) {
-        Source s = terminal() && english != null ? english : source;
+        Source picked = PICKED.get();
+        Source s = picked != null ? picked : terminal() && english != null ? english : source;
         if (s == null) throw new IllegalStateException("Texts.init 전에 글을 꺼냄 (PocketopApp 이 없는 프로세스)");
         return s.get(id, args);
     }

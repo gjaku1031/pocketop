@@ -412,4 +412,21 @@ class KeyRouteTest {
         modal.monitorModal = true;
         assertEquals("MONITOR_MODAL", route(modal));
     }
+
+    @Test void 폰_글_칸에_포커스가_있으면_글쇠는_안드로이드로_Pocketop_단축키와_뒤로는_그대로() {
+        KeyRoute.Input a = key(KeyEvent.KEYCODE_A);
+        a.phoneField = true;
+        assertEquals("SYSTEM", route(a), "검색 칸이 받는다");
+        KeyRoute.Input esc = key(KeyEvent.KEYCODE_ESCAPE);
+        esc.phoneField = true;
+        assertEquals("SYSTEM", route(esc), "Esc 도 칸이 받아 검색을 비운다");
+        KeyRoute.Input k = shift(ctrl(key(KeyEvent.KEYCODE_K)));
+        k.alt = true;
+        k.phoneField = true;
+        assertEquals("TOGGLE_KEYBOARD", route(k), "키보드 잡기 단축키는 그대로");
+        KeyRoute.Input back = up(key(KeyEvent.KEYCODE_BACK));
+        back.virtualKeyboard = true;
+        back.phoneField = true;
+        assertEquals("PHONE_BACK", route(back), "화면의 뒤로는 폰 화면이 받아 검색부터 비운다");
+    }
 }
