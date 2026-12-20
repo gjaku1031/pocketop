@@ -200,7 +200,7 @@ index d06a4f5c8..f3330d953 100644
  
  #ifndef GOSYS_VERSION
 -#define GOSYS_VERSION 4u  // raised when the code or its header changes: patched programs are patched again
-+#define GOSYS_VERSION 5u /* Pocketop: 상류의 4 에 유닉스 소켓 경로 고침을 더함 */  // raised when the code or its header changes: patched programs are patched again
++#define GOSYS_VERSION 6u /* Pocketop: 상류의 4 에 유닉스 소켓 경로 고침(5), 먼 연결·빌드 정보로 알아보기(6, pocketop-gosys-upstream.patch: 전에 못 고친 프로그램을 다시 본다) */  // raised when the code or its header changes: patched programs are patched again
  #endif
  
  // The scratch memory for rewritten paths: a small state area and 64 slots, in zero-filled memory the

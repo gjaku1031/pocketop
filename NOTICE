@@ -22,6 +22,9 @@ DroidDeck (https://github.com/Droid-Deck/DroidDeck) - GPL-3.0, modified
   The hook's handling of system calls that programs make directly (tools/hook-build/pocketop/rawsys.c)
   is adapted from Cortex (https://github.com/ssfuisu/cortex) 1.30.8, app/src/main/cpp/hook/bun_syscalls.c,
   Apache License 2.0 (licenses/Apache-2.0.txt), modified. DroidDeck's hook itself derives from Cortex's.
+  The hook's placement of the code for static Go programs (tools/hook-build/patches/pocketop-gosys-upstream.patch)
+  ports Cortex 1.30.9 and 1.30.11 (app/src/main/cpp/hook/go_programs.c, hook/static_programs.c), and its test
+  stand-in tools/hook-build/test/go-far/far.S and far.ld come from Cortex's tests/go/far, Apache License 2.0, modified.
   Screen effect shaders adapted by DroidDeck from AMD FidelityFX, NVIDIA Image
   Scaling and Qualcomm Snapdragon GSR: see
   android/app/src/main/cpp/shaders/THIRD_PARTY_NOTICES.txt. They reached

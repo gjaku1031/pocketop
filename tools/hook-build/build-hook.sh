@@ -23,6 +23,8 @@
 #   pocketop/long-sock.c 는 긴 유닉스 소켓 이름도 제 이름의 자리에 파일로 있게 한다. 시험은 test/long-sock-test.sh.
 #   pocketop-166-sendto.patch 는 sendto·sendmsg 의 유닉스 소켓 경로, pocketop-166-gosys.patch 는 정적 Go 프로그램에 넣는 코드의 유닉스 소켓.
 #   시험은 test/long-sock-test.sh, test/gosys-sock-test.sh.
+#   pocketop-gosys-upstream.patch 는 Cortex 1.30.9·1.30.11 의 정적 Go 고침(먼 자리의 adrp/add/br x16, 빌드 정보로 Go 알아보기,
+#   다른 데이터가 앞에 낀 빈틈). 시험은 test/gosys-far-test.sh (대역 test/go-far/ 는 Cortex 의 tests/go/far).
 #   pocketop/getcwd.c 는 현재 폴더를 게스트 경로로 답한다. 시험은 test/getcwd-test.sh.
 #   pocketop/sysusers.c 는 systemd-sysusers 대신 게스트의 계정 만들기를 띄운다. 시험은 test/sysusers-test.sh.
 #   pocketop/openat2.c 는 안드로이드가 막는 openat2 의 RESOLVE_BENEATH 를 걸어서 지킨다: 우분투의 tar(guest-tar, F-11). 시험은 test/openat2-test.sh.
