@@ -12,6 +12,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
+import java.nio.file.attribute.PosixFilePermissions;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -204,8 +205,8 @@ final class GlibcPatch {
                 out.write(e.getValue());
                 out.getFD().sync();
             }
-            tmp.setExecutable(true, false);
-            tmp.setReadable(true, false);
+            // 게스트의 pocketop-glibc-patch 처럼 0755 (앱이 ld.so 를 직접 실행한다)
+            Files.setPosixFilePermissions(tmp.toPath(), PosixFilePermissions.fromString("rwxr-xr-x"));
         }
         File lib = new File(root, FILES[0]).getParentFile();
         syncDir(lib);
