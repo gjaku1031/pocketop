@@ -1,9 +1,9 @@
-package io.github.gjaku1031.pocketop.notice;
+package io.github.gjaku1031.pocketop.screen.notice;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import io.github.gjaku1031.pocketop.notice.SecretCard.Heights;
+import io.github.gjaku1031.pocketop.screen.notice.SecretCard.Heights;
 
 import org.junit.jupiter.api.Test;
 

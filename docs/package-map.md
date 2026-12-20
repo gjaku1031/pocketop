@@ -14,15 +14,13 @@
 
 | 차례 | 묶음 | 파일 | 줄 | 부르는 파일 | 짧은 이름 | 공개로 | 시험 | 이름이 적힌 곳 | 위험 |
 |---|---|---|---|---|---|---|---|---|---|
-| 10 | 화면 `screen.notice`·`screen.guide` | 5 | 1036 | 4 | 10 | 0 | 1 | `docs/FINDINGS.md` | 보통: package-private 멤버를 넓힐 것이 많다 |
 | 11 | 화면 `screen.phone` | 20 | 3903 | 14 | 5 | 2 | 12 | `android/app/lint-baseline.xml` | 높음: 크기, `PocketopActivity` 와 서로 package-private 를 부른다, lint 기준선 경로 |
 | 12 | 명령 `command` (다른 워커 뒤) | 4 | 1739 | 10 | 8 | 2 | 1 | `tools/ci/error-text-allow.txt` | 보통: 다른 워커의 파일과 겹친다 |
 
-옮긴 묶음: 1 기반 `log` (#276) · 2 기능 `backup` (#276) · 3 작은 자리 옮김 (#276) · 4 기능 `monitorapp` (#277) · 5 기능 `input` 으로 합치기 (#277) · 6 기능 `session` (#277) · 7 화면 `screen.monitor` (#PR) · 8 화면 `screen.settings` (#PR) · 9 화면 `screen.moonlight`·`screen.terminal` (#PR). 그 파일은 아래 표에서 새 자리에 있다.
+옮긴 묶음: 1 기반 `log` (#276) · 2 기능 `backup` (#276) · 3 작은 자리 옮김 (#276) · 4 기능 `monitorapp` (#277) · 5 기능 `input` 으로 합치기 (#277) · 6 기능 `session` (#277) · 7 화면 `screen.monitor` (#PR) · 8 화면 `screen.settings` (#PR) · 9 화면 `screen.moonlight`·`screen.terminal` (#PR) · 10 화면 `screen.notice`·`screen.guide` (#PR). 그 파일은 아래 표에서 새 자리에 있다.
 
 묶음마다 더 볼 것:
 
-- **10. 화면 `screen.notice`·`screen.guide`**: 다섯 클래스는 이미 public 이지만 `notice.PhoneModal`·`MonitorModal` 은 같은 패키지의 package-private 멤버(`Notices`·`ModalRule` 등)를 많이 쓴다: 메서드를 넓힐 것이 많을 수 있다. `setup.SetupActivity` 는 매니페스트라 옮기지 않는다.
 - **11. 화면 `screen.phone`**: 가장 크다(20 파일). `PhoneScreen` 과 `PocketopActivity` 가 서로의 package-private 를 많이 부른다. 둘로 쪼개도 된다(상태·타일 순수 클래스 먼저, 뷰 나중).
 - **12. 명령 `command` (다른 워커 뒤)**: **다른 워커(remote-allow, wd-worker-fix2)가 060 에 들어간 뒤에** 한다. `PocketopCommands`·`ScreenFeatures` 는 `PocketopActivity`·화면을 불러 옮겨도 명령 → 화면 어긋남이 남는다(경계 고침 카드).
 
@@ -384,16 +382,13 @@
 | `AndroidNotices` |  |  |  |  |
 | `AndroidUnlock` |  |  |  |  |
 | `ModalRule` |  |  |  |  |
-| `MonitorModal` | `screen.notice` | 10 | 모니터 모달의 뷰 |  |
 | `MonitorModalFlow` |  |  |  |  |
 | `MonitorModalRule` |  |  |  |  |
 | `NoticePhone` |  |  |  |  |
 | `Notices` |  |  |  |  |
 | `Outcome` |  |  |  |  |
 | `PastNotices` |  |  |  |  |
-| `PhoneModal` | `screen.notice` | 10 | 폰 모달의 뷰 |  |
 | `PocketopRequest` |  |  |  |  |
-| `SecretCard` | `screen.notice` | 10 | 비밀값 입력 카드 |  |
 | `SecretStay` |  |  |  |  |
 | `SystemNotice` |  |  |  |  |
 | `UnlockSkip` |  |  |  |  |
@@ -469,6 +464,13 @@
 | `Report` |  |  |  |  |
 | `package-info` |  |  |  |  |
 
+### `screen.guide`
+
+| 파일 | 갈 곳 | 묶음 | 까닭 | 표시 |
+|---|---|---|---|---|
+| `GuideViews` |  |  |  |  |
+| `PermissionRows` |  |  |  |  |
+
 ### `screen.monitor`
 
 | 파일 | 갈 곳 | 묶음 | 까닭 | 표시 |
@@ -485,6 +487,14 @@
 | 파일 | 갈 곳 | 묶음 | 까닭 | 표시 |
 |---|---|---|---|---|
 | `MoonlightPage` |  |  |  |  |
+
+### `screen.notice`
+
+| 파일 | 갈 곳 | 묶음 | 까닭 | 표시 |
+|---|---|---|---|---|
+| `MonitorModal` |  |  |  |  |
+| `PhoneModal` |  |  |  |  |
+| `SecretCard` |  |  |  |  |
 
 ### `screen.settings`
 
@@ -544,8 +554,6 @@
 |---|---|---|---|---|
 | `DesktopStep` |  |  |  |  |
 | `Guide` |  |  |  |  |
-| `GuideViews` | `screen.guide` | 10 | 설치 가이드의 뷰 |  |
-| `PermissionRows` | `screen.guide` | 10 | 권한 줄 뷰 |  |
 | `SetupActivity` |  |  | 진입점 (매니페스트) | 매니페스트 |
 | `UbuntuStep` |  |  |  |  |
 | `WirelessStep` |  |  |  |  |

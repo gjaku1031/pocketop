@@ -1,4 +1,4 @@
-package io.github.gjaku1031.pocketop.setup;
+package io.github.gjaku1031.pocketop.screen.guide;
 
 import android.app.Activity;
 import android.content.Context;

@@ -79,6 +79,4 @@
 | `setup.SetupActivity`, `vt.VtTestActivity` | 조립 | 매니페스트의 진입점 |
 | `R`, `BuildConfig` | 기반 | 빌드가 만드는 클래스 (리소스 번호, 빌드 값). 저장소에 파일이 없다 |
 | `AudioPage`, `CableHelp`, `FavouriteDesk`, `GuestPictures`, `MonitorStatusPopup`, `MonitorSummary`, `NoticeBoard`, `NoticePage`, `PhoneHeadline`, `PhoneScreen`, `PhoneScreenGather`, `PhoneScreenPages`, `PhoneScreenState`, `PhoneScreenTiles`, `AndroidPhoneScreenSources`, `PhoneWallpaper`, `PhoneWidgets`, `RateWindow`, `TileIconImages`, `UsbPlug` | 화면 | 폰 화면 (`screen.phone`) |
-| `notice.PhoneModal`, `notice.MonitorModal`, `notice.SecretCard` | 화면 | 모달의 뷰 (`screen.notice`) |
-| `setup.GuideViews`, `setup.PermissionRows` | 화면 | 설치 가이드의 뷰 (`screen.guide`) |
 | `PocketopCommands`, `ScreenFeatures`, `DebugCommands`, `DebugWords` | 명령 | 명령 코어를 세우고 포트를 잇는 것, adb 디버그 입구 (`command`) |

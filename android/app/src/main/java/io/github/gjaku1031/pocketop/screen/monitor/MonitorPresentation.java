@@ -26,7 +26,7 @@ import io.github.gjaku1031.pocketop.ui.IdleView;
  * 외부 모니터 전체화면 (ADR-0031 결정 1). 모니터 앱 module({@link MonitorApps})이 정한 앞에 따라:
  *  - 데스크탑: 컴포지터가 그리는 SurfaceView (게스트 브라우저도 그 안). 보일 수 없는 동안은 그 위에 모니터 안내 ({@link MonitorNotice}, IdleView)
  *  - 문라이트: 디코더가 그리는 SurfaceView, 영상이 오기 전에는 그 위에 IdleView 로 상태 글
- * 그 위에 모니터 모달과 구석 알림 ({@link io.github.gjaku1031.pocketop.notice.MonitorModal}, #19): 평소에는 없는 것과 같다.
+ * 그 위에 모니터 모달과 구석 알림 ({@link io.github.gjaku1031.pocketop.screen.notice.MonitorModal}, #19): 평소에는 없는 것과 같다.
  * 그 위에 Pocketop 커서 (커서 레이어, 안 될 때 오버레이). 커서를 어디에 어떻게 그릴지는 Pocketop 커서 module({@link PocketopCursor})이 정하고,
  * 이 화면은 상태(Surface 가 생기고 사라짐, 앞 화면과 덮임, 배치)만 알린다 (#443).
  */
@@ -42,7 +42,7 @@ public class MonitorPresentation extends Presentation {
     /** 문라이트 영상 (스트림의 디코더가 여기에 그린다). Surface 만 빌려주고 연결은 세션의 {@code MoonlightStream} 이 갖는다 */
     public android.view.SurfaceView moonView;
     /** 모니터 모달과 구석 알림 (#19, ADR-0038): 기다리는 요청의 줄은 폰 모달과 같은 것이다 */
-    public io.github.gjaku1031.pocketop.notice.MonitorModal modal;
+    public io.github.gjaku1031.pocketop.screen.notice.MonitorModal modal;
     private FrameLayout root;
     /** Pocketop 커서 module (Activity 의 것): 이 화면은 상태만 알린다 */
     private final PocketopCursor<android.view.SurfaceView> cursor;
@@ -113,8 +113,8 @@ public class MonitorPresentation extends Presentation {
         act.gui.onDesktopState = onDesktopState;
         act.gui.onBrowserShown = onBrowserShown;
         // 모니터 모달: 모니터 앱의 화면과 안내 위, 커서 아래. 떠 있지 않으면 그리는 것이 없어 창의 투명 영역을 막지 않는다 (F-23)
-        modal = new io.github.gjaku1031.pocketop.notice.MonitorModal(getContext(), io.github.gjaku1031.pocketop.notice.AndroidNotices.of(act),
-                new io.github.gjaku1031.pocketop.notice.MonitorModal.Host() {
+        modal = new io.github.gjaku1031.pocketop.screen.notice.MonitorModal(getContext(), io.github.gjaku1031.pocketop.notice.AndroidNotices.of(act),
+                new io.github.gjaku1031.pocketop.screen.notice.MonitorModal.Host() {
                     @Override public void shown(boolean up) {
                         act.capture.monitorModal(up);
                         sendScreen();   // 커서를 맡는 쪽이 바뀐다: 커서 레이어는 모니터 창 아래라 모달에 가린다

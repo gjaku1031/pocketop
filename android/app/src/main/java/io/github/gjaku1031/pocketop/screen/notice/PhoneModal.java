@@ -1,4 +1,4 @@
-package io.github.gjaku1031.pocketop.notice;
+package io.github.gjaku1031.pocketop.screen.notice;
 
 import android.app.Activity;
 import android.app.Dialog;
@@ -31,6 +31,14 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import io.github.gjaku1031.pocketop.R;
+import io.github.gjaku1031.pocketop.notice.AndroidNotices;
+import io.github.gjaku1031.pocketop.notice.AndroidUnlock;
+import io.github.gjaku1031.pocketop.notice.ModalRule;
+import io.github.gjaku1031.pocketop.notice.Notices;
+import io.github.gjaku1031.pocketop.notice.Outcome;
+import io.github.gjaku1031.pocketop.notice.PocketopRequest;
+import io.github.gjaku1031.pocketop.notice.SecretStay;
+import io.github.gjaku1031.pocketop.notice.UnlockSkip;
 import io.github.gjaku1031.pocketop.shellinput.ShellInput;
 import io.github.gjaku1031.pocketop.text.Texts;
 import io.github.gjaku1031.pocketop.ui.Theme;

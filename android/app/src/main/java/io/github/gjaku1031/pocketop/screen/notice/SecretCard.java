@@ -1,4 +1,4 @@
-package io.github.gjaku1031.pocketop.notice;
+package io.github.gjaku1031.pocketop.screen.notice;
 
 import android.content.Context;
 import android.view.View;

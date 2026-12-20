@@ -1,4 +1,4 @@
-package io.github.gjaku1031.pocketop.notice;
+package io.github.gjaku1031.pocketop.screen.notice;
 
 import android.content.Context;
 import android.graphics.drawable.GradientDrawable;
@@ -13,6 +13,10 @@ import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
+import io.github.gjaku1031.pocketop.notice.AndroidNotices;
+import io.github.gjaku1031.pocketop.notice.MonitorModalFlow;
+import io.github.gjaku1031.pocketop.notice.MonitorModalRule;
+import io.github.gjaku1031.pocketop.notice.Notices;
 import io.github.gjaku1031.pocketop.text.NotShown;
 import io.github.gjaku1031.pocketop.text.Texts;
 import io.github.gjaku1031.pocketop.ui.MonitorDraw;

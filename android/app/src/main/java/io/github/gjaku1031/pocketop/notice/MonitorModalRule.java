@@ -21,7 +21,7 @@ import java.util.List;
  * </ul>
  * 안드로이드 API 를 쓰지 않는다 (단위 시험).
  */
-final class MonitorModalRule {
+public final class MonitorModalRule {
     /** 모니터에서 누른 것이 하는 일. 허용({@link Notices#allow})과 비밀값 넣기({@link Notices#enter})는 없다 */
     enum Reply {
         /** 아무 일도 없다 (키는 삼킨다) */
@@ -38,17 +38,17 @@ final class MonitorModalRule {
     enum Key { YES, NO, OTHER }
 
     /** 창의 두 버튼 */
-    enum Side { NO, YES }
+    public enum Side { NO, YES }
 
     /** @param text 요청이 정한 글. null 이면 label */
-    record Button(@StringRes int label, String text, Reply reply) { }
+    public record Button(@StringRes int label, String text, Reply reply) { }
 
     /**
      * 그릴 창.
      * @param count "2/3". 하나뿐이면 빈 글
      * @param phone 폰에서 할 일의 안내. 없으면 0
      */
-    record Card(long id, String count, String title, String body, @StringRes int phone, Button no, Button yes) {
+    public record Card(long id, String count, String title, String body, @StringRes int phone, Button no, Button yes) {
         Button button(Side s) { return s == Side.YES ? yes : no; }
     }
 
@@ -57,7 +57,7 @@ final class MonitorModalRule {
     private Side armed;
 
     /** 그 키가 답인가. 수식키와 같이 누른 것은 프로그램의 단축키라 (Alt+Enter) 답이 아니다 */
-    static Key keyOf(int code, boolean bare) {
+    public static Key keyOf(int code, boolean bare) {
         if (!bare) return Key.OTHER;
         if (code == KeyEvent.KEYCODE_ENTER || code == KeyEvent.KEYCODE_NUMPAD_ENTER) return Key.YES;
         return code == KeyEvent.KEYCODE_ESCAPE ? Key.NO : Key.OTHER;
@@ -77,7 +77,7 @@ final class MonitorModalRule {
     }
 
     /** 지금 그릴 창. 없으면 null */
-    Card card() {
+    public Card card() {
         ModalRule.Shown s = rule.shown();
         if (s == null) return null;
         PocketopRequest r = s.waiting().request();
@@ -103,7 +103,7 @@ final class MonitorModalRule {
      * 폰의 창만 닫았으면(바깥 누름) 키가 다시 이리로 오므로 버튼도 다시 보인다.
      * @param focused 앱의 화면이 포커스를 쥐고 있다 (키와 마우스가 모니터로 온다)
      */
-    boolean buttons(boolean focused) {
+    public boolean buttons(boolean focused) {
         ModalRule.Shown s = rule.shown();
         return s != null && (focused || s.waiting().request().kind() != PocketopRequest.Kind.SECRET);
     }
@@ -122,7 +122,7 @@ final class MonitorModalRule {
     }
 
     /** 마우스 왼쪽 버튼을 눌렀다. on = 커서 아래의 버튼 (없으면 null), at = 누른 때 */
-    void press(Side on, long at) { armed = on != null && card() != null && rule.takes(at) ? on : null; }
+    public void press(Side on, long at) { armed = on != null && card() != null && rule.takes(at) ? on : null; }
 
     /** 마우스 왼쪽 버튼을 뗐다. on = 커서 아래의 버튼 (없으면 null). 누른 그 버튼에서 떼야 답이다 */
     Reply release(Side on) {
@@ -133,7 +133,7 @@ final class MonitorModalRule {
     }
 
     /** 누르고 있는 버튼 (그림). 없으면 null */
-    Side armed() { return armed; }
+    public Side armed() { return armed; }
 
     /** {@link Reply#SEEN}: 보이던 요청을 모니터에 다시 띄우지 않는다. 다음 요청은 {@link #update} 가 띄운다 */
     void seen() {
