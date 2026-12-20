@@ -13,9 +13,6 @@ import android.view.View;
  */
 public interface TerminalBackend {
 
-    /** xterm 마우스 버튼 코드 */
-    int MOUSE_LEFT = 0, MOUSE_MIDDLE = 1, MOUSE_RIGHT = 2, MOUSE_LEFT_MOVED = 32, MOUSE_WHEEL_UP = 64, MOUSE_WHEEL_DOWN = 65;
-
     interface Listener {
         void onSessionEnded();
         /** 끝 코드를 아는 쪽이 부른다 (죽인 신호면 음수이거나 128 넘는 값). 따로 쓰지 않으면 위와 같다 */
@@ -37,7 +34,6 @@ public interface TerminalBackend {
     View createView(Context displayContext);
     /** 그 View 가 지금 붙어 있는 View 일 때만 뗀다 (Activity 교체 순서 대비) */
     void releaseView(View v);
-    boolean hasView();
     void setTextSize(int px);
     void setTypeface(android.graphics.Typeface tf);
 
@@ -47,8 +43,6 @@ public interface TerminalBackend {
     boolean keyUp(int keyCode, KeyEvent e);
     /** 방향키 등 특수키 (KeyEvent.KEYCODE_*) */
     void sendKey(int keyCode);
-    /** 폰 화면의 Ctrl/Alt 고정 버튼 상태 */
-    void setLatchedModifiers(boolean ctrl, boolean alt);
 
     // ---- 기하 ----
     float cellWidth();
@@ -65,8 +59,6 @@ public interface TerminalBackend {
     // ---- 모드 ----
     boolean isMouseTracking();
     boolean isAlternateBuffer();
-    /** col/row 는 1부터(xterm 규칙), 화면 행 기준 */
-    void sendMouse(int button, int col1, int row1, boolean pressed);
 
     /** 줄 선택(더블클릭). 화면 행 기준 입력, 반환 {c1, 절대r1, c2, 절대r2} 또는 null */
     int[] selectLine(int col, int screenRow);

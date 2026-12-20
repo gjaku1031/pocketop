@@ -106,17 +106,6 @@ public final class LogPick {
         return sb.append("'*:S'").toString();
     }
 
-    /** dumpsys SurfaceFlinger 에서 화면과 박자의 줄만. 담지 않으면 null */
-    static String surfaceFlinger(String line) {
-        // 프레임 통계는 레이어마다 한 묶음이다: 어느 묶음이 우리 것인지만 남긴다
-        if (line.trim().startsWith("layerName = ")) return line.contains(PACKAGE) ? "layerName = " + PACKAGE : "layerName = <app>";
-        if (!SF.matcher(line).find() || EDID.matcher(line).find()) return null;
-        return others(line.replaceAll("(?i)((?:display|layer)?Name\\s*=\\s*)(\"[^\"]*\"|\\S+)", "$1<name>"));
-    }
-
-    private static final Pattern SF = Pattern.compile("(?i)refresh|fps|vsync|pacesetter|phase|offset|display ?mode|active ?mode|missed|composition|jank|frames? ?(?:rate|time|duration|=)|present|total|dropped|\\d+ms=\\d");
-    private static final Pattern EDID = Pattern.compile("(?i)edid|serial|[0-9a-f]{32,}");
-
     /**
      * 데스크탑 로그(files/gui/app.log)의 줄. 우분투에서 연 모든 프로그램의 글이 섞이는 파일이라, 데스크탑을 이루는 프로그램이 적은 것만 담는다.
      */

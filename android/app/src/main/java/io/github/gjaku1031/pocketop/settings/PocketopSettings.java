@@ -24,7 +24,7 @@ import java.util.Set;
  */
 public final class PocketopSettings {
     public static final String CURSOR_SCALE = "cursorScale", MOUSE_SPEED = "mouseSpeed",
-            ENGINE = "engine", LINE_HEIGHT = "lineHeight", CELL_WIDTH = "cellWidth",
+            LINE_HEIGHT = "lineHeight", CELL_WIDTH = "cellWidth",
             KEEP_AWAKE = "keepAwake",
             /** 터미널 기본 커서 모양 "block"·"bar"·"underline" 과 깜박임 (#229) */
             CURSOR_SHAPE = "cursorShape", CURSOR_BLINK = "cursorBlink",
