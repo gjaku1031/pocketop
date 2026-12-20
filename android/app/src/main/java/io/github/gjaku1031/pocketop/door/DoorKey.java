@@ -30,7 +30,11 @@ public final class DoorKey {
 
     private DoorKey() { }
 
-    /** @return 문에 쓰는 서명하는 쪽 (키가 없으면 처음 서명할 때 만든다) */
+    /**
+     * Android Keystore 의 앱 키로 서명하는 쪽을 만든다. 서명마다 Keystore 를 거치므로 메인 스레드에서 쓰지 않는다.
+     *
+     * @return 문에 쓰는 서명하는 쪽 (키가 없으면 처음 서명할 때 만든다)
+     */
     public static DoorAuth.Signer signer() {
         return message -> {
             long t0 = SystemClock.elapsedRealtime();
@@ -50,6 +54,8 @@ public final class DoorKey {
     }
 
     /**
+     * 앱 서명 키의 공개 키. 앱의 ContentProvider 가 상주에게 건넨다.
+     *
      * @return 공개 키 (키가 없으면 만든다)
      * @throws GeneralSecurityException Keystore 를 쓰지 못함
      * @throws IOException Keystore 를 읽지 못함

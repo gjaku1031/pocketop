@@ -32,12 +32,24 @@ public final class LegacyResident {
         /** 옛 문이 답했는데 끝내지 못했다 (토큰이 다름, 끊김): 토큰을 남겨 다음에 다시 해 본다 */
         FAILED;
 
-        /** @return 옛 토큰을 지워도 된다 */
+        /**
+         * prefs 에 남은 옛 토큰을 지워도 되는지. 끝내지 못했을 때만 남겨 다음에 다시 해 본다.
+         *
+         * @return 옛 토큰을 지워도 된다
+         */
         public boolean forget() { return this != FAILED; }
     }
 
-    /** 옛 상주에게 끝내라는 말 (확인 뒤에 보낸다) */
-    public interface Quit { void send(OutputStream out) throws IOException; }
+    /** 옛 상주에게 끝내라는 말 (확인 뒤에 보낸다). 문마다 끝내라는 말의 꼴이 달라 부르는 쪽이 준다 */
+    public interface Quit {
+        /**
+         * 끝내라는 말을 쓴다.
+         *
+         * @param out 확인을 마친 옛 문의 소켓에 쓰는 쪽
+         * @throws IOException 쓰지 못했다
+         */
+        void send(OutputStream out) throws IOException;
+    }
 
     private static final int CONNECT_MS = 500, READ_MS = 2_000;
 

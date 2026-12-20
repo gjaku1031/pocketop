@@ -33,7 +33,11 @@ public final class DumpableCheck {
                 : "경고: 문 좁히기: release 빌드인데 앱 프로세스가 dumpable — 같은 uid(게스트)가 앱 메모리를 읽을 수 있다 (ADR-0074 의 기대가 깨짐)";
     }
 
-    /** 시작할 때 한 번 (메인 프로세스, 아무 스레드) */
+    /**
+     * 앱 프로세스가 dumpable 인지 로그에 한 줄 남긴다. 시작할 때 한 번 (메인 프로세스, 아무 스레드, {@code PocketopApp} 이 부른다).
+     *
+     * @param c debuggable 빌드인지 읽을 컨텍스트
+     */
     public static void log(Context c) {
         int owner;
         try {
