@@ -73,7 +73,7 @@ public final class Notifier {
     /**
      * @param phone 폰의 알림
      * @param flood 쏟아짐 막기 (앱에 하나: 명령 표를 다시 만들어도 센 것이 남게 부른 쪽이 쥔다)
-     * @param side  폰 화면 오른쪽 칸의 알림 목록 (앱에 하나, {@code PocketopApp.sideAlerts()}). null 이면 넣지 않는다
+     * @param side  폰 화면 오른쪽 칸의 알림 목록 (앱에 하나, {@link io.github.gjaku1031.pocketop.notify.SideAlerts#get}). null 이면 넣지 않는다
      * @param wall  벽시계 (ms): 줄의 '몇 분 전'
      */
     public Notifier(Phone phone, NotifyFlood flood, SideAlerts side, LongSupplier wall) {

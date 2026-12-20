@@ -3,7 +3,6 @@ package io.github.gjaku1031.pocketop.input;
 import android.util.Log;
 import android.view.KeyEvent;
 
-import io.github.gjaku1031.pocketop.PocketopActivity;
 import io.github.gjaku1031.pocketop.shellinput.InputClient;
 import io.github.gjaku1031.pocketop.shellinput.InputWire;
 import io.github.gjaku1031.pocketop.text.NotShown;
@@ -23,7 +22,7 @@ import io.github.gjaku1031.pocketop.text.NotShown;
  * Activity 하나에 하나 (새 Activity 는 둘 다 잡은 채 시작한다). 메인 스레드 전용.
  */
 public final class InputCapture {
-    private static final String TAG = PocketopActivity.TAG;
+    private static final String TAG = "Pocketop";   // 폰 화면(PocketopActivity)과 같은 태그
 
     /** 잡기를 바꾼 것 (#391, F-40: 잡기가 왜 꺼졌는지 몰라 원인 찾기가 늦었다 → 바꿀 때마다 무엇이 바꿨는지 로그 한 줄) */
     @NotShown("로그")

@@ -7,7 +7,6 @@ import android.os.Looper;
 import android.util.Log;
 
 import io.github.gjaku1031.pocketop.PocketopActivity;
-import io.github.gjaku1031.pocketop.PocketopApp;
 import io.github.gjaku1031.pocketop.command.PocketopCommands;
 import io.github.gjaku1031.pocketop.PocketopService;
 import io.github.gjaku1031.pocketop.R;
@@ -69,7 +68,7 @@ public final class AndroidPocketopQuit implements PocketopQuit.Device {
         if (io.github.gjaku1031.pocketop.guest.GuestInstall.get(app).running()) return Texts.get(R.string.pocketop_quit_ubuntu);
         String job = PocketopCommands.get(app).runningJob();
         if (job != null) return job;
-        if (((PocketopApp) app).backups().busy()) return Texts.get(R.string.pocketop_quit_backup);   // 백업 진행 module (#480): 내보내기·가져오기·시험 풀기
+        if (io.github.gjaku1031.pocketop.backup.AndroidBackupPort.runner(app).busy()) return Texts.get(R.string.pocketop_quit_backup);   // 백업 진행 module (#480): 내보내기·가져오기·시험 풀기
         return null;
     }
 

@@ -98,8 +98,20 @@ public final class SettingEffects {
     /** 표에 줄이 있는 키 */
     public static Set<String> keys() { return Collections.unmodifiableSet(TABLE.keySet()); }
 
-    /** 프로세스에 하나인 표 ({@code PocketopApp}) */
-    public static SettingEffects of(Context c) { return ((io.github.gjaku1031.pocketop.PocketopApp) c.getApplicationContext()).settingEffects(); }
+    /**
+     * 표를 쥐는 앱. 화면 없이 하는 일({@link Apps})이 서비스·여러 기능에 닿아 앱(조립, {@code PocketopApp})이 만들어 쥔다.
+     * 이 패키지는 앱을 모르고 이 인터페이스만 안다 (docs/layers.md 꼴 2)
+     */
+    public interface Host {
+        /** @return 프로세스에 하나인 표. 처음 부를 때 만든다 (메인 스레드) */
+        SettingEffects settingEffects();
+    }
+
+    /**
+     * @param c 아무 Context
+     * @return 프로세스에 하나인 표 ({@link Host})
+     */
+    public static SettingEffects of(Context c) { return ((Host) c.getApplicationContext()).settingEffects(); }
 
     private final Apps apps;
     /** 떠 있는 화면 (없으면 null) */

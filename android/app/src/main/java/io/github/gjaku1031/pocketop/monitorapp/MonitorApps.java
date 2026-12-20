@@ -3,7 +3,6 @@ package io.github.gjaku1031.pocketop.monitorapp;
 import android.util.Log;
 
 import io.github.gjaku1031.pocketop.input.KeyRoute;
-import io.github.gjaku1031.pocketop.PocketopActivity;
 
 /**
  * 모니터 앱 module (#163): 지금 모니터 앱과 그 앞이 무엇인지를 쥔다. 바깥은 '이 앱으로 바꿔라'({@link #open})와
@@ -14,7 +13,7 @@ import io.github.gjaku1031.pocketop.PocketopActivity;
  * ({@link Screen})은 Activity 가 붙을 때 받는다 ({@link #attach}). 안드로이드 없이 돈다 (JVM 시험). 메인 스레드 전용.
  */
 public final class MonitorApps {
-    private static final String TAG = PocketopActivity.TAG;
+    private static final String TAG = "Pocketop";   // 폰 화면(PocketopActivity)과 같은 태그
 
     /** 모니터의 앞 */
     public enum Front {

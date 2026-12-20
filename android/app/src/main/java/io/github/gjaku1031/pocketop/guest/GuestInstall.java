@@ -94,6 +94,14 @@ public final class GuestInstall {
         void installed();
     }
 
+    /**
+     * 설치 일이 앱에 부탁하는 일. 서비스는 위 층(조립)의 것이라 이 패키지는 모른다: 앱({@code PocketopApp})이 구현한다 (docs/layers.md 꼴 3)
+     */
+    public interface Host {
+        /** 긴 일을 시작한다: 끝날 때까지 프로세스가 죽지 않게 포그라운드 서비스를 띄운다 */
+        void keepAlive();
+    }
+
     @android.annotation.SuppressLint("StaticFieldLeak")   // 쥐고 있는 것은 앱 Context 다 (get 이 getApplicationContext 로 바꿔 넣는다)
     private static GuestInstall instance;
 
@@ -101,7 +109,7 @@ public final class GuestInstall {
         if (instance == null) {
             Context app = c.getApplicationContext();
             // 긴 일이 도는 동안 프로세스가 살아 있게 (#510: 어떤 일이 긴지는 여기서 안다)
-            GuestInstall g = new GuestInstall(app, () -> io.github.gjaku1031.pocketop.PocketopService.keepAlive(app),
+            GuestInstall g = new GuestInstall(app, () -> ((Host) app).keepAlive(),
                     r -> new Thread(r, "pocketop-guest-install").start(), GuestWork.PROCESS,
                     // 우분투의 프로그램이 모두 끝났다: 다시 띄우면 우분투가 새로 켜진 것이다
                     () -> io.github.gjaku1031.pocketop.pacesetter.PhoneLinkFeed.of(app).ubuntuOff());
@@ -137,7 +145,7 @@ public final class GuestInstall {
     private PrintWriter logFile;
     private volatile GuestUsers users;
 
-    /** @param keepAlive 긴 일을 시작할 때 한 번 (앱에서는 PocketopService.keepAlive) · @param worker 일 하나를 돌리는 Executor (앱에서는 새 스레드)
+    /** @param keepAlive 긴 일을 시작할 때 한 번 (앱에서는 {@link Host#keepAlive}) · @param worker 일 하나를 돌리는 Executor (앱에서는 새 스레드)
      * · @param ubuntuOff 우분투의 프로그램을 모두 끝낸 뒤 ({@link #stopGuest}): 다시 띄우면 우분투가 새로 켜진 것이다 */
     GuestInstall(Context app, Runnable keepAlive, Executor worker, GuestWork work, Runnable ubuntuOff) {
         this.app = app;

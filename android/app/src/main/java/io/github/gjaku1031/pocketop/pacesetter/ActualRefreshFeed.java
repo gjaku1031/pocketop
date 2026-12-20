@@ -25,8 +25,13 @@ public final class ActualRefreshFeed {
     /** 박자를 재려고 받는 박자 소식 수 (60Hz 로 1초. 답은 {@link BeatMeter#MIN_BEATS} 번부터) */
     static final int BEAT_BURST = 60;
 
-    /** Pocketop 의 것 (PocketopApp 이 만든다, 메인 스레드) */
-    public static ActualRefresh of(Context c) { return ((io.github.gjaku1031.pocketop.PocketopApp) c.getApplicationContext()).actualRefresh(); }
+    /**
+     * 프로세스에 하나인 것. 처음 부를 때 만든다 ({@link MonitorParts}). 메인 스레드에서.
+     *
+     * @param c 아무 Context
+     * @return 도는 주사율
+     */
+    public static ActualRefresh of(Context c) { return MonitorParts.actualRefresh(c); }
 
     private final MonitorFeed monitor;
     private final ActualRefresh rate;

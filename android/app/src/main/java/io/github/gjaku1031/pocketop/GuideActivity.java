@@ -261,7 +261,7 @@ public class GuideActivity extends Activity {
             button(Texts.get(R.string.guide_home), Theme.BLUE, Theme.CRUST, this::leave);
             return;
         }
-        String failed = installer.error() != null ? installer.error() : ((PocketopApp) getApplication()).backups().failed();
+        String failed = installer.error() != null ? installer.error() : io.github.gjaku1031.pocketop.backup.AndroidBackupPort.runner(this).failed();
         if (failed != null) warn(Texts.get(R.string.guide_ubuntu_failed, failed));
         GuestInstall.Job job = look == UbuntuStep.CONTINUE ? GuestInstall.Job.REFRESH : GuestInstall.Job.BASE;
         if (askingMetered && look != UbuntuStep.SHORT) { askMetered(GuestManifest.STAGE1_DOWNLOAD, job); return; }
