@@ -1695,4 +1695,13 @@
     <string name="cmd_input_real_failed">안드로이드에 넣지 못함: %1$s</string>
     <string name="cmd_input_real_warn">우분투의 프로그램이 폰의 셸로 안드로이드에 키를 넣으려 함: %1$s\n지금 앞에 있는 앱이 받는다 (Pocketop이 앞에 없으면 넣지 않음)</string>
     <string name="cmd_input_bad_button">버튼은 left·right·middle 가운데 하나: %1$s</string>
+    <string name="cmd_input_move_title">마우스 옮기기</string>
+    <string name="cmd_input_move_desc">Pocketop의 마우스 입구로 커서를 모니터의 그 자리에 옮긴다 (누르지 않음). 게임 스트리밍 중이거나 모니터에 Pocketop의 창이 떠 있으면 옮기지 않는다.</string>
+    <string name="cmd_input_moved">옮김: %1$d,%2$d</string>
+    <string name="cmd_debug_title">진단 낱말 돌리기</string>
+    <string name="cmd_debug_desc">개발용 진단 (docs/DEBUGGING.md): 끊김 재기, 가짜 머리줄과 창, 로그 복사 같은 것. 개발 컴퓨터의 adb에서만 되고 답은 로그 줄이다.</string>
+    <string name="cmd_debug_area">진단 낱말</string>
+    <string name="cmd_debug_words">낱말 뒤의 글</string>
+    <string name="gate_adb_only">%1$s 명령은 개발 컴퓨터의 adb에서만 된다 (docs/DEBUGGING.md)</string>
+    <string name="cmd_debug_bad_area">모르는 진단 낱말: %1$s (%2$s)</string>
 </resources>

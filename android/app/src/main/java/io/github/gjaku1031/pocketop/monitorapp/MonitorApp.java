@@ -12,7 +12,7 @@ public enum MonitorApp {
     /** 문라이트: 스트림 PC 의 화면을 모니터 전체에 (ADR-0016). 컴포지터를 거치지 않는다 */
     MOONLIGHT("moonlight");
 
-    /** 디버그 인텐트(gui "app <id>", 폰 관문 RESTORE_APP)가 쓰는 이름 */
+    /** 폰 관문(RESTORE_APP)이 쓰는 이름 */
     public final String id;
 
     MonitorApp(String id) { this.id = id; }

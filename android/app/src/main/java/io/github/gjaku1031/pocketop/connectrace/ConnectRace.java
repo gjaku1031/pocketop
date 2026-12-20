@@ -28,7 +28,7 @@ import java.util.function.Consumer;
  * <b>켜고 끄는 것과 목표 주사율은 Pocketop 설정 {@link PocketopSettings#MONITOR_HZ}</b> (#270·#389, 기본 "120", ADR-0030 개정):
  * 60 이면 끔, 그 밖(120·144·커스텀 정수)이면 그 주사율이 목표다. {@code pocketop settings set} 으로 바꾸면 바로 상주를 띄우거나(목표가 바뀌면
  * 새 상주가 옛것을 내린다, {@link Residents}) 내린다 ({@link #settingChanged}). release 빌드에서도 같다 — 디버그 인텐트가 없어도 Pocketop 이
- * 시작할 때 띄운다. 시험용으로 목표·폴링 간격을 따로 줄 수 있다: 디버그 인텐트 {@code --es race "on [목표Hz] [폴링us]|off|status"}
+ * 시작할 때 띄운다. 시험용으로 목표·폴링 간격을 따로 줄 수 있다: 진단 낱말 {@code pocketop "debug race on [목표Hz] [폴링us]|off|status"}
  * (on 은 설정이 60 이면 120 으로, off 는 60 으로 바꾼다). 그 둘은 이 기기의 것이라 Pocketop 설정과 다른 저장소({@value #PREFS})에 두고,
  * 설정이 바뀌면 지운다 ({@link RaceTrial}). 모니터가 목표(±1Hz, {@link ModePick})의 모드를 내놓지 않으면 상주는 걸지 않고, 모니터는
  * 선호 모드로 붙는다 (상주 로그와 {@code race status} 의 한 줄).
@@ -259,7 +259,7 @@ public final class ConnectRace {
     }
 
     // ================= 디버그 명령 =================
-    /** 디버그 인텐트 {@code --es race "<명령>"} (DebugCommands). 셸을 거쳐 몇 초 걸려, 답은 뒷 스레드에서 answer 로 */
+    /** 진단 낱말 {@code pocketop "debug race <명령>"} (DebugCommands). 셸을 거쳐 몇 초 걸려, 답은 뒷 스레드에서 answer 로 */
     public void debug(String command, Consumer<String> answer) {
         RaceShell.Request r = RaceShell.parse(command);
         if (r.error() != null) { answer.accept(r.error()); return; }

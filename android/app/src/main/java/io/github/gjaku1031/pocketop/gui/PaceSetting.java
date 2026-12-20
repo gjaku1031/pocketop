@@ -1,7 +1,7 @@
 package io.github.gjaku1031.pocketop.gui;
 
 /**
- * 컴포지터 박자를 어디서 받을지 (#13, ADR-0019). 디버그 명령 {@code gui "pace ..."} 의 값이고, 같은 글자로 저장한다.
+ * 컴포지터 박자를 어디서 받을지 (#13, ADR-0019). 디버그 명령 {@code debug pace ...} 의 값이고, 같은 글자로 저장한다.
  * 같은 명령의 {@code raw} 는 설정이 아니라 원시 기록을 시작하는 일이다 ({@link Raw}).
  * 안드로이드 클래스를 쓰지 않는다 (단위 테스트).
  */
@@ -59,7 +59,7 @@ final class PaceSetting {
     }
 
     /**
-     * 원시 기록 명령 {@code gui "pace raw [초] [기다림초]"} (F-24): 박자·fence 사건을 하나하나 파일로 남긴다.
+     * 원시 기록 명령 {@code debug pace raw [초] [기다림초]} (F-24): 박자·fence 사건을 하나하나 파일로 남긴다.
      * 박자 설정이 아니라 한 번 하는 일이라 저장하지 않는다.
      */
     static final class Raw {

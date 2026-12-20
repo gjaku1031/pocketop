@@ -110,7 +110,7 @@ public final class ClipboardHub {
     }
 
     /**
-     * 디버그 {@code gui "clip [put]"} (#407): put 이면 시험 글 하나를 같은 길로 넣는다 (데스크탑 복사 없이 팝업이 뜨는지 센다.
+     * 디버그 {@code debug clip [put]} (#407): put 이면 시험 글 하나를 같은 길로 넣는다 (데스크탑 복사 없이 팝업이 뜨는지 센다.
      * 바뀜 알림으로 데스크탑·PC 에도 간다). 결과는 태그 PocketopClip 줄. 답 한 줄
      */
     @NotShown("디버그 답")

@@ -92,7 +92,7 @@ public final class KeyboardLayoutWatch {
     /** 데스크탑에 알린 배열 */
     public KeyboardLayout effective() { return KeyboardLayout.effective(detected); }
 
-    /** 디버그 {@code gui "keyboard"}: 지금 다시 읽고 답한다 */
+    /** 디버그 {@code debug keyboard}: 지금 다시 읽고 답한다 */
     @NotShown("디버그 인텐트의 답")
     public String describe() {
         look(Why.DEBUG);

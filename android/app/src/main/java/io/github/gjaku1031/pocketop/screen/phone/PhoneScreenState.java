@@ -125,7 +125,7 @@ public final class PhoneScreenState {
         settings = b.settings;
     }
 
-    /** 머리줄만 바꾼 묶음 (디버그 {@code gui "headline …"}). 가짜 세상에서는 데스크탑이 깔려 있다고 본다: 우분투 없음 여부는 가짜 머리줄이 정한다 */
+    /** 머리줄만 바꾼 묶음 (디버그 {@code debug headline …}). 가짜 세상에서는 데스크탑이 깔려 있다고 본다: 우분투 없음 여부는 가짜 머리줄이 정한다 */
     PhoneScreenState withHeadline(PhoneHeadline.State h) {
         Builder b = toBuilder();
         b.headline = h;

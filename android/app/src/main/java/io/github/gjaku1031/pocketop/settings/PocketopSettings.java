@@ -46,7 +46,7 @@ public final class PocketopSettings {
      * 게스트 웹캠으로 낼 폰 카메라와 영상 방향 "landscape"(가로 1280×720)·"portrait"(세로 720×1280) (#420, 기본 전면·가로).
      * 카메라 값은 카메라 고르기의 열쇠 ({@code camera.CameraList}, 사용자 12-06 '카메라 고르기'): "front"(전면)·"back"(후면)·"off"(끄기),
      * 따로 열리는 렌즈는 "back:ultrawide"·"back:tele3" 처럼, USB 카메라는 "usb"·"usb:2". ITEMS 에는 어느 폰에나 있는 셋만 두고,
-     * 나머지 열쇠는 폰 화면 카메라 타일·{@code gui "camera use"} 가 쓴다 (가져오기는 꼴만 본다, {@link #cameraKey}).
+     * 나머지 열쇠는 폰 화면 카메라 타일·{@code debug camera use} 가 쓴다 (가져오기는 꼴만 본다, {@link #cameraKey}).
      * 키 이름은 고르기 전의 전면·후면 설정(cameraFacing) 그대로 둔다: 옛 백업의 front·back 이 그대로 같은 뜻이라 옮길 것이 없다.
      * 카메라도 방향도 쓰는 중에 바로 바뀐다(장치 크기는 그대로: 방향을 바꾸면 그 프레임 가운데에 넣고 남는 곳은 검정). 방향의 크기는 게스트가 카메라를 다음에 열 때부터.
      * 이 키가 없는 옛 백업을 가져오면 기본값 그대로
@@ -55,7 +55,7 @@ public final class PocketopSettings {
     /**
      * 게스트 'Pocketop 마이크' 로 낼 폰 입력 장치 (#420, 사용자 12-06 '마이크 고르기'): {@code media.MicChoice} 의 열쇠.
      * "builtin"(폰 내장, 기본)·"mute"(무음), 그 밖의 장치는 "<종류>:<이름>" (예: "7:Galaxy Buds2"). ITEMS 에는 앞의 둘만 두고,
-     * 장치 열쇠는 폰 화면 마이크 타일·{@code gui "mic use"} 가 쓴다 (가져오기는 꼴만 본다, {@link #micKey}). 쓰는 중에도 바로 바뀐다
+     * 장치 열쇠는 폰 화면 마이크 타일·{@code debug mic use} 가 쓴다 (가져오기는 꼴만 본다, {@link #micKey}). 쓰는 중에도 바로 바뀐다
      */
     public static final String MIC_DEVICE = "micDevice";
     /** {@link #MONITOR_HZ} 의 커스텀 범위 (Hz). 경주 상주가 받는 목표 범위도 이것이다 ({@code connectrace.ConnectRace.MIN_HZ}) */
@@ -84,7 +84,7 @@ public final class PocketopSettings {
     public static final String UPDATE_CHANNEL = "updateChannel";
     /**
      * 다른 앱을 열어도 모니터로 "on"/"off" (#85, ADR-0037, 기본 끔): 바깥 키보드와 마우스를 셸에서 읽는다 ({@code shellinput.ShellInput}).
-     * 디버그 명령 {@code gui "shellinput on|off"} 도 이 값을 바꾼다
+     * 디버그 명령 {@code debug shellinput on|off} 도 이 값을 바꾼다
      */
     public static final String SHELL_INPUT = "shellInput";
     /**

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """문라이트 프레임 흐름 분석 (#135): 끊김이 스트림 PC·망·디코더(와 박자를 기다리는 줄) 가운데 어디서 생겼는지 가른다.
 
-입력: 앱이 `--es moon frames` 로 남기는 files/moonlight/frames.csv (프레임마다 한 줄, 시각은 CLOCK_MONOTONIC):
+입력: 앱이 `pocketop "debug moon frames"` 로 남기는 files/moonlight/frames.csv (프레임마다 한 줄, 시각은 CLOCK_MONOTONIC):
   frame,pc_ms,received_ms,queued_ns,released_ns,latch_ns,present_ns,host_us,assembled_ns
   pc_ms        스트림 PC 가 그 프레임에 찍은 시각 (PC 시계). 간격이 벌어지면 PC 가 프레임을 건너뛴 것
   received_ms  첫 패킷을 받은 시각. PC 간격은 고른데 이것만 벌어졌다 몰리면 망

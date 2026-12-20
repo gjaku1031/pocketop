@@ -83,7 +83,7 @@ final class TestCatalog {
                     @Override public boolean on() { return developer; }
                 },
                 new Notifier(notifyPhone, flood), remote,
-                new ScreenPorts(empty(MonitorCommands.Port.class), empty(MediaCommands.Port.class), empty(HomeCommands.Port.class), empty(WorkCommands.Port.class), empty(InputCommands.Port.class)));
+                new ScreenPorts(empty(MonitorCommands.Port.class), empty(MediaCommands.Port.class), empty(HomeCommands.Port.class), empty(WorkCommands.Port.class), empty(InputCommands.Port.class), empty(DebugCommands.Port.class)));
     }
 
     /** 그 입구의 주고받기 */

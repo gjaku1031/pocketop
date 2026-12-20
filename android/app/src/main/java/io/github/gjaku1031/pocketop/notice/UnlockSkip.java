@@ -11,7 +11,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
  * <li>정식판에서는 켜 달라고 해도 꺼진 채다.</li>
  * <li>메모리에만 둔다. 앱이 다시 뜨면 꺼지고, 앱 파일을 쓸 수 있는 게스트 프로그램(같은 uid)이 파일로 켜지 못한다.</li>
  * <li>Pocketop 설정({@code PocketopSettings})이 아니다. 그랬다면 명령 pocketop settings set 이 켤 수 있다.</li>
- * <li>개발판의 디버그 인텐트({@code gui "notice skip on"})로는 켜진다. 그 화면은 exported 라 폰의 다른 앱도 켤 수 있다.
+ * <li>개발판의 디버그 인텐트({@code debug notice skip on})로는 켜진다. 그 화면은 exported 라 폰의 다른 앱도 켤 수 있다.
  *     그래서 켜진 동안 폰 모달이 그 사실을 보이고, 화면 잠금이 없는 폰은 켜져 있어도 허용하지 못한다.</li>
  * </ul>
  */

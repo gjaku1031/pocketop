@@ -269,7 +269,7 @@ final class PhoneWidgets {
 
     // ================= 디버그 =================
     /**
-     * 디버그 {@code gui "widget …"}: 놓인 위젯과 값, 오른쪽 칸 열고 닫기.
+     * 디버그 {@code debug widget …}: 놓인 위젯과 값, 오른쪽 칸 열고 닫기.
      *
      * @param command {@code widget} 뒤의 글
      * @return 답 한 줄

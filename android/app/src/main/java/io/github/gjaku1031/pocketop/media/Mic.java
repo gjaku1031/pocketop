@@ -23,7 +23,7 @@ import java.util.List;
  * <li>끌 때는 {@value #OFF_DELAY_MS}ms 늦춘다 (#420 T5): Chrome 이 기기를 바꾸며 잠깐 닫았다 여는 사이에 폰 마이크가 꺼졌다 켜지지 않게.</li>
  * <li>상태는 {@link MediaInUse}(머리줄 '마이크 사용 중 · chrome', '마이크 무음 · chrome', 막힌 까닭, '고른 마이크 없음 — 폰 마이크'),
  *     권한이 없으면 {@link MediaPermission#request}.</li>
- * <li>쓸 장치는 설정 {@code PocketopSettings.MIC_DEVICE} ({@link MicChoice}): 폰 화면 마이크 타일·{@code gui "mic use"}·명령이 바꾸면
+ * <li>쓸 장치는 설정 {@code PocketopSettings.MIC_DEVICE} ({@link MicChoice}): 폰 화면 마이크 타일·{@code debug mic use}·명령이 바꾸면
  *     설정 반영 표({@code settings.SettingEffects}, #459)가 {@link #choiceChanged} 를 불러 쓰는 중에도 바로.</li>
  * </ul>
  */
@@ -144,7 +144,7 @@ public final class Mic {
     }
 
     /**
-     * 디버그 {@code gui "mic"} (#420 T12): 상태 한 줄과 고를 목록(번호, 고른 것에 *). {@code gui "mic use <번호|mute>"}: 마이크 고르기
+     * 디버그 {@code debug mic} (#420 T12): 상태 한 줄과 고를 목록(번호, 고른 것에 *). {@code debug mic use <번호|mute>}: 마이크 고르기
      * (설정 {@code micDevice}, 쓰는 중이면 바로). 소리를 꺼내는 명령은 두지 않는다 (사용자 12-06).
      * headline = 머리줄 module 의 카메라·마이크 글 (폰 관문이 읽는 '머리줄 [...]' 안, #461)
      */

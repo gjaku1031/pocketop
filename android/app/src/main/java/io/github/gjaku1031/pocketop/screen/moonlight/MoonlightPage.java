@@ -328,7 +328,7 @@ public final class MoonlightPage {
         return card(I_PC, on ? TileGrid.ON : TileGrid.ACCENT, badge, p.name, hint, hintColor, endpoint(p), on, tap);
     }
 
-    /** 카드에 보일 주소: 다른 주소를 더해 두었으면(#285, `moon "address add …"`) 붙을 때 두드리는 차례로 모두 */
+    /** 카드에 보일 주소: 다른 주소를 더해 두었으면(#285, `debug moon address add …`) 붙을 때 두드리는 차례로 모두 */
     private static String endpoint(StreamPc p) {
         StringBuilder b = new StringBuilder();
         for (StreamPc.Endpoint e : p.routes()) b.append(b.length() == 0 ? "" : " · ").append(e.spec());

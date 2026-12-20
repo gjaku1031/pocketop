@@ -246,7 +246,7 @@ final class RelaunchDecision {
         return Answer.relaunch(why + " (붙어 있던 스트림은 " + asked + "fps 로 요청한 것)", why);
     }
 
-    /** 사용자가 그 PC 의 PC 세션을 끝낸다 (moon "quit"·폰 화면): 그 PC 가 못 낸 주사율의 기억을 잊는다 (다른 PC 의 것은 그대로) */
+    /** 사용자가 그 PC 의 PC 세션을 끝낸다 (debug moon quit·폰 화면): 그 PC 가 못 낸 주사율의 기억을 잊는다 (다른 PC 의 것은 그대로) */
     void userQuit(String pcUuid) { store.setSetting(rateCantKey(pcUuid), null); }
 
     /** Pocketop 이 그 PC 의 PC 세션을 끝냈다 (끝냈다는 답을 받음): 띄울 때의 주사율 기억도 지운다 (다음에 그 PC 를 쓰는 쪽이 새로 띄운다) */

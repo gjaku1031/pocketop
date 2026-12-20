@@ -119,7 +119,7 @@ public final class Guide {
 
     public void agreeMetered(Step s) { store.put(METERED + s, "yes"); }
 
-    /** 디버그 {@code gui "guide reset"}: 앱 데이터를 지우지 않고 처음부터 */
+    /** 디버그 {@code debug guide reset}: 앱 데이터를 지우지 않고 처음부터 */
     public void reset() {
         for (String k : new String[]{STEP, DONE, NOTICES, INSTALLING}) store.put(k, null);
         for (Step s : Step.values()) store.put(METERED + s, null);

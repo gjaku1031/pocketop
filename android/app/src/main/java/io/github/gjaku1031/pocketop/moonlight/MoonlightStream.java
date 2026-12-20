@@ -675,7 +675,7 @@ public final class MoonlightStream {
     }
 
     /**
-     * 디버그 인텐트 {@code --es moon "<명령>"} 한 줄을 처리하고 답 한 줄을 준다 (docs/DEBUGGING.md).
+     * 진단 낱말 {@code pocketop "debug moon <명령>"} 한 줄을 처리하고 답 한 줄을 준다 (docs/DEBUGGING.md).
      * 폰 화면의 문라이트 화면(#88)이 생기기 전의 임시 진입이다.
      */
     @NotShown("디버그 인텐트의 답과 로그")

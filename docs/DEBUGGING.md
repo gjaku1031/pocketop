@@ -9,7 +9,7 @@
 | 도구 | 하는 일 |
 |---|---|
 | `tools/dev/deploy.sh install [브랜치]` | CI 시험판(debug 종류)을 받아 덮어 깐다. 직접 빌드한 것은 `install --apk <파일>` |
-| `tools/debug/gui.sh <키> "<값>"` | [디버그 명령](#앱-디버그-인텐트)을 보내고 답을 기다린다. 긴 일은 `--until` |
+| `tools/debug/gui.sh "<명령>"` | `pocketop` 명령을 [adb 디버그 입구](#앱-디버그-인텐트)로 보내고 답을 기다린다. 긴 일은 `--until` |
 | `tools/debug/logs.sh` | logcat, 죽은 기록, 앱의 로그 파일을 폴더 하나로 받는다. 앱의 파일을 못 받았으면 나머지만 받고 3 으로 끝난다 |
 | `tools/debug/shot.sh phone\|monitor` | 화면을 PNG 로 떠 온다 |
 | `tools/debug/desktop-count.sh` | 데스크탑이 한 벌만 떠 있는지 센다 |
@@ -23,7 +23,7 @@
 ```bash
 adb pair 192.0.2.10:<페어링 포트> <코드>        # 무선이면 처음 한 번
 export POCKETOP_ADB_SERIAL=192.0.2.10         # 무선은 주소만 (포트는 찾는다), USB 는 adb devices 의 이름
-tools/debug/gui.sh gui monitor
+tools/debug/gui.sh "debug monitor"
 ```
 
 - 늘 같은 폰이면 저장소 밖 `~/.config/pocketop/adb-serial` 에 한 줄로 적어 둔다.
@@ -35,7 +35,7 @@ tools/debug/gui.sh gui monitor
 ## 로그
 
 앱의 파일은 `adb shell run-as io.github.gjaku1031.pocketop cat files/<경로>` 로 읽는다 (debug 종류만).
-안정판과 개발판은 release 종류라 `run-as` 가 안 된다. 개발자 옵션을 켜고 `tools/debug/logs.sh` 를 쓰거나, `gui "files"` 로 아래 로그를 `/sdcard/Android/data/io.github.gjaku1031.pocketop/files/debug/` 에 복사해 읽는다 ([ADR-0039](adr/0039-two-channels-release-builds.md)). 개발자 옵션을 끄면 그 복사본은 지워진다.
+안정판과 개발판은 release 종류라 `run-as` 가 안 된다. 개발자 옵션을 켜고 `tools/debug/logs.sh` 를 쓰거나, `pocketop "debug files"` 로 아래 로그를 `/sdcard/Android/data/io.github.gjaku1031.pocketop/files/debug/` 에 복사해 읽는다 ([ADR-0039](adr/0039-two-channels-release-builds.md)). 개발자 옵션을 끄면 그 복사본은 지워진다.
 
 | 파일 (`files/` 아래) | 내용 |
 |---|---|
@@ -43,7 +43,7 @@ tools/debug/gui.sh gui monitor
 | `gui/app.log` | 데스크탑과 게스트 앱의 출력 (KWin, plasmashell, pocketop-ime) |
 | `gui/browser.log` | 주소를 열 때의 출력 |
 | `gui/chrome.log` | 0.5.4 전의 `gui/browser.log` 이름. 이미 깐 폰에 남아 있지만 더는 쓰이지 않는다 (#191) |
-| `gui/cmd.log` | `guicmd` 의 결과 |
+| `gui/cmd.log` | `debug guicmd` 의 결과 |
 | `guest-install.log` | 우분투 설치 |
 | `moonlight/log/<날짜>.log` | 스트리밍: 연결, 10초 통계, 나빠진 까닭. 14일치. PC 이름과 주소는 가려져 있다 (`StreamNames`) |
 | `moonlight/log/bad/<시각>-<까닭>.csv` | 나빠진 때의 프레임마다 시각 (앞 68초). 최근 20개. 까닭은 `net`·`pc`·`decoder`·`display`·`dropped` |
@@ -66,55 +66,73 @@ logcat 태그는 대부분 `Pocketop` 으로 시작한다.
 
 ## 앱 디버그 인텐트
 
-앱은 adb 로 명령을 받는다. 받는 곳은 `.PocketopDebug` 이고 shell 만 가진 권한(DUMP)을 걸어 폰의 다른 앱은 보내지 못한다. 설정의 **개발자 옵션**이 켜져 있을 때만 받고 아니면 `실패: … 개발자 옵션을 켜야 받음` 한 줄을 남긴다. debug 종류도 같다 (PRD 결정 110).
+앱은 adb 로 `pocketop` 명령을 받는다. 받는 곳은 `.PocketopDebug` 이고 shell 만 가진 권한(DUMP)을 걸어 폰의 다른 앱은 보내지 못한다. 키는 `pocketop` 하나이고 우분투의 명령줄과 같은 명령 코어로 가서 같은 등급을 지난다 ([COMMANDS](COMMANDS.md), PRD 결정 110). 설정의 **개발자 옵션**이 켜져 있을 때만 받고 아니면 `실패: … 개발자 옵션을 켜야 받음` 한 줄을 남긴다. debug 종류도 같다.
 
 ```bash
-tools/debug/gui.sh gui 'app ubuntu'
+tools/debug/gui.sh 'desktop open'
+tools/debug/gui.sh 'debug monitor'
 # 도구 없이
-adb shell "am start -n io.github.gjaku1031.pocketop/.PocketopDebug --es gui 'app ubuntu'"
+adb shell "am start -n io.github.gjaku1031.pocketop/.PocketopDebug --es pocketop 'debug monitor'"
 adb logcat -d -s Pocketop | grep -F ' → ' | tail -1
 ```
 
 - 도구 없이 보낼 때 명령에 빈칸이 있으면 위처럼 따옴표를 두 겹으로 쓴다. 한 겹이면 adb 가 벗겨 첫 낱말만 간다.
-- 명령마다 답이 한 줄 남는다: `<키> <첫 낱말> → <답>`. 못 한 일은 `모르는 명령:`, `쓰는 법:`, `모르는 값:`, `실패:` 로 시작한다.
+- 명령마다 답이 한 줄 남는다: `pocketop <첫 낱말> → <답>`. 못 한 일은 `실패:` 로 시작하고 줄 끝에 `(끝 N)` 이 붙는다.
 - 컴포지터로 가는 명령의 답은 "보냈다" 까지다. 실제로 한 일은 `PocketopGui` 에 남는다.
 - 인텐트는 앱을 앞으로 가져온다. 설정의 페어링 창을 열어 둔 동안 보내면 그 창이 닫힌다.
+- 한 인텐트에 명령은 하나다. 0.6.0 전의 `debug a; b` 처럼 `;` 로 잇지 않는다.
 
-| 키 | 무엇 | 낱말이 있는 곳 |
+**진단 낱말** `pocketop "debug <낱말> [글]"`: 명령으로 둘 일이 아닌 개발용 진단이다. 등급은 개발자 옵션이고 **adb 에서만** 된다 (우분투의 명령줄과 서버에서는 거절하고 도움말에도 보이지 않는다). 답은 한국어 로그 줄이다.
+
+| 낱말 | 무엇 | 해석이 있는 곳 |
 |---|---|---|
-| `gui` | 모니터 앱 바꾸기, 누르기, 박자, 폰 화면 상태 | `DebugCommands.GUI_WORDS`, 해석은 `DebugWords` |
-| `guicmd` | 게스트 명령을 `:wayland` 에서 실행 (GPU 와 Wayland 가 되는 환경) | |
-| `moon` | 스트리밍 | `MoonlightStream.debug` |
-| `pocketop` | 우분투의 명령줄 `pocketop` 과 같은 명령·같은 등급 ([COMMANDS](COMMANDS.md)). 목록은 `pocketop "help"`. 답 줄 끝의 `(끝 N)` 은 끝 코드 | `command.Exchange` → `command.Commands` |
-| `race` | 연결 순간 경주: `status`, `on [Hz] [폴링us]`, `off` | `connectrace/RaceShell` |
-| `web`, `font`, `mouse` | 주소 열기, 폰 터미널 글꼴, 커서 옮기기 | `PocketopDebugWords` |
+| `guicmd <셸 줄>` | 게스트 명령을 `:wayland` 에서 실행 (GPU 와 Wayland 가 되는 환경). 셸 줄 안의 따옴표는 adb 줄에서 벗겨지니 따옴표가 필요하면 스크립트 파일로 | `DebugWords.guicmd` |
+| `moon <명령>` | 스트리밍 진단 (`stats`·`monitor`·`frames`·`set`) | `MoonlightStream.debug` |
+| `font thicken <px>` | 폰 터미널 글자 굵기 | `PocketopActivity.fontDebug` |
+| `race status\|on [Hz] [폴링us]\|off` | 연결 순간 경주 | `connectrace/RaceShell` |
+| `pocketopquit` | 종료 타일의 시험용 길. 무선 디버깅은 끄지 않는다 (`quit` 은 끈다) | `DebugWords.pocketopQuit` |
+| `wireless [초]` | 무선 디버깅 타일을 누른 것. 초를 주면 그만큼 뒤에 다시 켠다 (꺼진 것은 켜지 않는다) | `DebugWords.wireless` |
+| `pace`, `mouse` | 컴포지터 박자, 마우스 재기 ([끊김과 지연 재기](#끊김과-지연-재기)) | `GuiClient.pace`, `DebugWords.mouse` |
+| `guest`, `guide`, `crash` | 우분투 바탕, 설치 가이드, 꺼진 기록 (아래 표) | `PocketopDebugWords` |
+| `usage`, `headline`, `toast`, `page`, `monitor`, `notice`, `widget` | 폰 화면의 상태와 가짜 머리줄·창 (아래 표) | `PhoneScreen.attachDebug` |
+| `mic`, `camera`, `clip`, `keyboard`, `files`, `shellinput` | 마이크·카메라 고르기, 클립보드, 키보드 배열, 로그 복사, 셸에서 읽는 입력 | `PocketopDebugWords` |
+
+0.6.0 에서 없앤 키 (보내면 돌리지 않고 옮긴 곳을 답한다):
+
+| 옛 키 | 대신 |
+|---|---|
+| `debug app ubuntu\|moonlight`, `debug quit` | `desktop open`·`stream open`, `desktop close` |
+| `debug capture keyboard\|mouse` | `capture keyboard`·`capture mouse` |
+| `debug click`·`rclick`·`key`·`combo`·`move`, `mouse "move X Y"` | `input click`·`input key`·`input combo`·`input move` |
+| `web "open <주소>"` | `open <주소>` |
+| 나머지 `debug <낱말>`, `guicmd`·`moon`·`font`·`race` | `debug <낱말>` |
 
 자주 쓰는 것:
 
 | 명령 | 하는 일 |
 |---|---|
-| `gui "monitor"` | 모니터에 무엇이 떠 있는지 한 줄 |
-| `gui "monitor help"` | 폰에 케이블 안내 창을 띄운다 (모니터가 없을 때만) |
-| `gui "page home"` | 그 페이지로 가서 그린 타일을 칸 차례로. 홈의 빈칸은 `(빈칸)`, 알림 타일의 강조색과 배지는 `강조·배지 3`, 사람이 아이콘 이미지를 고른 타일은 `이미지` |
-| `gui "guest base"` | 우분투 바탕(rootfs)의 상태. `guest free 100` 은 남은 자리가 100 MB 인 척한다 (`guest free off` 나 앱이 다시 뜰 때까지). 다시 설치·지우기는 `pocketop "ubuntu replace …"` 로 옮겼다 (폰 허용을 거친다) |
-| `gui "guide"` | 설치 가이드가 어디까지 갔는지 (`step=UBUNTU pending=true …`). `guide open` 은 지금 띄우고, `guide reset` 은 다음에 앱을 열 때 처음부터 뜨게 한다 (우분투가 있으면 그래도 뜨지 않는다). 다른 디버그 명령을 보내면 떠 있던 가이드가 닫히니 그 뒤에 `guide open` 으로 다시 띄운다 |
-| `gui "crash"` | 폰에 남은 꺼진 기록의 수 (`files/crash/raw`, 가장 새것 다섯). `crash java` 와 `crash native` 는 **앱을 죽인다**. 남은 기록은 문제 보고의 '앱이 꺼진 기록' 묶음에서 본다. 0.6.0 에서 크래시 자동 보고를 없애 `look`·`server` 는 없다 |
+| `debug monitor` | 모니터에 무엇이 떠 있는지 한 줄 |
+| `debug monitor help` | 폰에 케이블 안내 창을 띄운다 (모니터가 없을 때만) |
+| `debug page home` | 그 페이지로 가서 그린 타일을 칸 차례로. 홈의 빈칸은 `(빈칸)`, 알림 타일의 강조색과 배지는 `강조·배지 3`, 사람이 아이콘 이미지를 고른 타일은 `이미지` |
+| `debug guest base` | 우분투 바탕(rootfs)의 상태. `guest free 100` 은 남은 자리가 100 MB 인 척한다 (`guest free off` 나 앱이 다시 뜰 때까지). 다시 설치·지우기는 `pocketop "ubuntu replace …"` 로 옮겼다 (폰 허용을 거친다) |
+| `debug guide` | 설치 가이드가 어디까지 갔는지 (`step=UBUNTU pending=true …`). `guide open` 은 지금 띄우고, `guide reset` 은 다음에 앱을 열 때 처음부터 뜨게 한다 (우분투가 있으면 그래도 뜨지 않는다). 다른 디버그 명령을 보내면 떠 있던 가이드가 닫히니 그 뒤에 `guide open` 으로 다시 띄운다 |
+| `debug crash` | 폰에 남은 꺼진 기록의 수 (`files/crash/raw`, 가장 새것 다섯). `crash java` 와 `crash native` 는 **앱을 죽인다**. 남은 기록은 문제 보고의 '앱이 꺼진 기록' 묶음에서 본다. 0.6.0 에서 크래시 자동 보고를 없애 `look`·`server` 는 없다 |
 | `pocketop "settings reset-all"` | 게스트가 망가져 명령줄이 안 될 때 설정 되돌리기 (폰에서 허용). 하나만은 `settings reset <키>` |
-| `moon "stats"`, `moon "monitor"` | 스트리밍 통계, 잰 모니터 주사율 |
-| `gui "capture"` | 키보드·마우스 잡기 상태 |
-| `gui "shellinput status"` | 입력을 셸에서 읽는 길([ADR-0037](adr/0037-input-read-in-shell.md), 기본 끔): 켰는지, 입력 상주에 붙었는지, 상주의 상태(쉼·쥠·지켜봄), 바란 종류, 키보드와 마우스가 지금 가는 곳. `shellinput on` 은 상주를 띄우고 붙고(무선 디버깅이 되어야 한다), `off` 는 내린다. 설정 › 키보드와 마우스의 '다른 앱을 열어도 모니터로' 와 같은 값이다 |
-| `gui "shellinput stats"` | 그 길의 사건 수와 걸린 시간을 단계마다: 상주가 보냄, 연결이 받음, 키보드·마우스가 냄. 붙어 있으면 답은 조금 뒤 `PocketopShellInput` 의 `shellinput stats →` 줄에 나온다. `stats reset` 은 지금부터 다시 센다. 키의 수가 드러나니 비밀번호를 친 뒤의 답은 남에게 보이지 않는다 |
-| `gui "notice"` | Pocketop 알림: 기다리는 요청 수, 떠 있는 폰 모달(`modal=`)과 모니터 모달(`monitor=`), 지난 알림. `notice open` 은 알림 타일을 누른 것과 같다. `notice skip on` 은 앱이 다시 뜰 때까지 생체 확인을 건너뛴다 (debug 종류만, 폰에 화면 잠금은 있어야 한다). `SECRET ENDING` 은 비밀값 요청이 저절로 끝나 치던 나머지를 버리는 중이다. 모달은 뜨고 0.7초 동안 누름을 받지 않으니 `input tap` 은 그 뒤에 보낸다 |
-| `gui "keyboard"` | 데스크탑 키보드 배열 (#30): 지금 다시 읽고 답한다. `고른 값 auto, 바깥 키보드 1개 (de) → de` 꼴: 설정에서 고른 값, 바깥 키보드마다 안드로이드의 배열에서 알아낸 것(못 알아냈으면 `모름`), 데스크탑에 넘긴 XKB 배열. 로그 태그 `PocketopKeyboard`(정해진 것이 바뀔 때만 한 줄), 데스크탑에 넣은 것은 `PocketopGui` 의 `키보드 배열을 데스크탑에 넣음` 줄(안 되면 `넣지 못함` 과 도우미의 출력)과 게스트의 `~/.config/kxkbrc`·`~/.config/pocketop/keyboard-layout` |
-| `gui "widget"` | 오른쪽 칸이 보이는지와 놓인 위젯마다 값. `widget side on\|off` 는 오른쪽 칸을 칸째로 열고 닫는다 (닫으면 머리줄에 시계와 배터리가 나온다) |
-| `gui "notice ask <종류>"` | 아무 일도 하지 않는 시험 요청을 줄에 세운다. 종류는 `act`(모니터에서 ⏎ 로 끝난다), `offer`(조용한 권유: `waiting` 만 늘고 폰에도 모니터에도 안 뜬다. `notice open` 뒤에 폰에 뜬다), `approve`·`secret`(모니터에는 "폰에서 …" 만), `show`(모니터에 안 뜬다). 끝은 `Pocketop` 의 `디버그 요청의 끝:` |
+| `debug moon stats`, `debug moon monitor` | 스트리밍 통계, 잰 모니터 주사율 |
+| `capture status` | 키보드·마우스 잡기 상태 |
+| `debug shellinput status` | 입력을 셸에서 읽는 길([ADR-0037](adr/0037-input-read-in-shell.md), 기본 끔): 켰는지, 입력 상주에 붙었는지, 상주의 상태(쉼·쥠·지켜봄), 바란 종류, 키보드와 마우스가 지금 가는 곳. `shellinput on` 은 상주를 띄우고 붙고(무선 디버깅이 되어야 한다), `off` 는 내린다. 설정 › 키보드와 마우스의 '다른 앱을 열어도 모니터로' 와 같은 값이다 |
+| `debug shellinput stats` | 그 길의 사건 수와 걸린 시간을 단계마다: 상주가 보냄, 연결이 받음, 키보드·마우스가 냄. 붙어 있으면 답은 조금 뒤 `PocketopShellInput` 의 `shellinput stats →` 줄에 나온다. `stats reset` 은 지금부터 다시 센다. 키의 수가 드러나니 비밀번호를 친 뒤의 답은 남에게 보이지 않는다 |
+| `debug notice` | Pocketop 알림: 기다리는 요청 수, 떠 있는 폰 모달(`modal=`)과 모니터 모달(`monitor=`), 지난 알림. `notice open` 은 알림 타일을 누른 것과 같다. `notice skip on` 은 앱이 다시 뜰 때까지 생체 확인을 건너뛴다 (debug 종류만, 폰에 화면 잠금은 있어야 한다). `SECRET ENDING` 은 비밀값 요청이 저절로 끝나 치던 나머지를 버리는 중이다. 모달은 뜨고 0.7초 동안 누름을 받지 않으니 `input tap` 은 그 뒤에 보낸다 |
+| `debug keyboard` | 데스크탑 키보드 배열 (#30): 지금 다시 읽고 답한다. `고른 값 auto, 바깥 키보드 1개 (de) → de` 꼴: 설정에서 고른 값, 바깥 키보드마다 안드로이드의 배열에서 알아낸 것(못 알아냈으면 `모름`), 데스크탑에 넘긴 XKB 배열. 로그 태그 `PocketopKeyboard`(정해진 것이 바뀔 때만 한 줄), 데스크탑에 넣은 것은 `PocketopGui` 의 `키보드 배열을 데스크탑에 넣음` 줄(안 되면 `넣지 못함` 과 도우미의 출력)과 게스트의 `~/.config/kxkbrc`·`~/.config/pocketop/keyboard-layout` |
+| `debug widget` | 오른쪽 칸이 보이는지와 놓인 위젯마다 값. `widget side on\|off` 는 오른쪽 칸을 칸째로 열고 닫는다 (닫으면 머리줄에 시계와 배터리가 나온다) |
+| `debug notice ask <종류>` | 아무 일도 하지 않는 시험 요청을 줄에 세운다. 종류는 `act`(모니터에서 ⏎ 로 끝난다), `offer`(조용한 권유: `waiting` 만 늘고 폰에도 모니터에도 안 뜬다. `notice open` 뒤에 폰에 뜬다), `approve`·`secret`(모니터에는 "폰에서 …" 만), `show`(모니터에 안 뜬다). 끝은 `Pocketop` 의 `디버그 요청의 끝:` |
 
 **한계**
-- `gui "click"`·`key`·`combo` 는 컴포지터로 바로 간다. 한글 조합과 키 갈래는 거치지 않는다.
+- `input key`·`input combo`·`input click` 은 바깥 키보드·마우스와 같은 앱의 입력 입구를 탄다 (한글 조합·키 갈래·단축키). 게임 스트리밍 PC 와 모니터의 창에는 넣지 않는다. `--real` 은 폰의 셸로 안드로이드에 넣는다 (폰에서 허용).
 - `adb shell input` 은 가상 장치라 외부 키보드 길(`InputCapture`, 키 잡기)을 타지 않는다. 그 길은 `adb shell uinput` 으로 만든 가상 키보드로 시험한다 (`tools/debug/key-count.sh` 가 그렇게 넣는다).
 - 모니터 모달의 답(`PocketopNotice` 의 `모니터 모달의 답`)도 그 길로만 간다. 창이 바뀌거나 다른 키를 친 뒤 0.7초는 ⏎·Esc 를 받지 않는다. 닫힐 때 `모니터 모달 닫힘: 그동안 받은 키 N개` 가 남는다: 그만큼이 모니터 앱으로 가지 않았다.
-- `guicmd` 에는 KDE 세션의 D-Bus 가 없다. 기본 `WAYLAND_DISPLAY` 도 컴포지터(`wayland-0`)다. 데스크탑 안에 창을 띄우려면 `wayland-1` 을 준다. 안 주면 창이 데스크탑 밖에 뜬다.
-- `guicmd` 로 띄운 프로그램은 SIGTERM 이 막힌 채 뜬다 (`/proc/<pid>/status` 의 `SigBlk`). 끝낼 때는 `pkill -KILL` 로.
+- `debug guicmd` 에는 KDE 세션의 D-Bus 가 없다. 기본 `WAYLAND_DISPLAY` 도 컴포지터(`wayland-0`)다. 데스크탑 안에 창을 띄우려면 `wayland-1` 을 준다. 안 주면 창이 데스크탑 밖에 뜬다.
+- `debug guicmd` 로 띄운 프로그램은 SIGTERM 이 막힌 채 뜬다 (`/proc/<pid>/status` 의 `SigBlk`). 끝낼 때는 `pkill -KILL` 로.
 
 ## 끊김과 지연 재기
 
@@ -128,7 +146,7 @@ adb shell dumpsys SurfaceFlinger --hwclayers                           # 모니�
 
 - `dumpsys SurfaceFlinger --latency` 는 기준 화면의 시각이다. 기준이 폰이면 모니터의 끊김이 0 으로 나온다.
 - `CLIENT` 레이어가 있으면 GPU 합성이다. 모니터 창이 빠지지 않았는지 본다 ([F-23](FINDINGS.md#f-23)). 모니터 모달이나 구석 알림이 떠 있는 동안은 모니터 창이 올라와 있는 것이 맞다: 닫힌 뒤에 잰다.
-- 조건을 바꾼 뒤 20초는 버리고 30초 넘게 잰다. 재는 동안 마우스를 건드리지 않는다. 마우스가 조건이면 `gui "mouse circle <초>"` 로 일정하게 움직인다.
+- 조건을 바꾼 뒤 20초는 버리고 30초 넘게 잰다. 재는 동안 마우스를 건드리지 않는다. 마우스가 조건이면 `debug mouse circle <초>` 로 일정하게 움직인다.
 
 ### 데스크탑
 
@@ -141,8 +159,8 @@ adb shell dumpsys SurfaceFlinger --hwclayers                           # 모니�
 | `격자 없이 센 release fence` | 위 줄을 못 믿을 때도 맞는 수 |
 | `게스트가 보낸 장`, `게스트에 알린 주기` | 주기가 모니터의 절반이면 게스트가 두 배로 그린다 ([F-26](FINDINGS.md#f-26)). 버려진 장은 `모니터 기준 끊김` 에 안 나온다 |
 
-`gui "pace off|on|commit [오프셋us]"` 로 박자 방식을 바꿔 견준다. 기본은 `commit` 이고 값은 다시 띄워도 남으니 끝나면 되돌린다.
-`gui "pace raw [초]"` 는 fence 하나하나를 `gui/pace-raw.tsv` 에 적는다. 열의 뜻은 `cpp/pocketoppace/pace_record.h` 에 있다.
+`debug pace off|on|commit [오프셋us]` 로 박자 방식을 바꿔 견준다. 기본은 `commit` 이고 값은 다시 띄워도 남으니 끝나면 되돌린다.
+`debug pace raw [초]` 는 fence 하나하나를 `gui/pace-raw.tsv` 에 적는다. 열의 뜻은 `cpp/pocketoppace/pace_record.h` 에 있다.
 같은 기록에 포인터 이동·게스트의 새 장·SurfaceFlinger 로 보낸 때도 들어간다. `tools/debug/content-lag.py <pace-raw.tsv>` 가 창 끌기·호버 같은 게스트 화면이 표시되기까지를 단계로 나눈다 (게스트 장 도착 → 보냄 → 집음 → 표시). 커서 화살표는 아래 `mouse lag` 로 따로 잰다.
 
 #### 한 장 밀림 ([F-80](FINDINGS.md#f-80))
@@ -151,8 +169,8 @@ adb shell dumpsys SurfaceFlinger --hwclayers                           # 모니�
 
 | 볼 것 | 재는 법 |
 |---|---|
-| 데스크탑 | `gui "pace raw 40 12"` → `tools/debug/stuffing.py <pace-raw.tsv>` |
-| 커서 레이어 | `gui "mouse lag 40 12"` → `tools/debug/stuffing.py <mouse-lag.tsv>` (안드로이드 15 부터) |
+| 데스크탑 | `debug pace raw 40 12` → `tools/debug/stuffing.py <pace-raw.tsv>` |
+| 커서 레이어 | `debug mouse lag 40 12` → `tools/debug/stuffing.py <mouse-lag.tsv>` (안드로이드 15 부터) |
 | 문라이트 영상 | `tools/debug/moon-frames.sh` 의 `집힌 뒤 표시까지` 줄 |
 
 따로 확인하려면 SF 통계(`dumpsys SurfaceFlinger --timestats`)의 `droiddeck_wayland_game` 레이어를 본다. `latch2present` 가 밀림, `post2present` 에서 그것을 뺀 것이 줄이다.
@@ -172,7 +190,7 @@ VPN 을 지났는지는 연결을 시작할 때의 `스트림 길:` 줄에도 �
 지금 일어나는 것은 이렇게 잰다.
 
 PC 에 계속 움직이는 화면을 띄우고 `tools/debug/moon-frames.sh 30` 을 돌린다 (60초까지).
-SurfaceFlinger 의 `--timestats` 와 `moon "frames"` 의 기록(최근 68초의 프레임마다 시각, `moonlight/frames.csv`)을 같은 구간으로 맞춰 분석한다.
+SurfaceFlinger 의 `--timestats` 와 `debug moon frames` 의 기록(최근 68초의 프레임마다 시각, `moonlight/frames.csv`)을 같은 구간으로 맞춰 분석한다.
 
 | 보이는 것 | 뜻 |
 |---|---|
@@ -184,11 +202,11 @@ SurfaceFlinger 의 `--timestats` 와 `moon "frames"` 의 기록(최근 68초의 
 
 - 영상은 fps 가 모니터와 달라 두 박자가 정상일 수 있다. PC 간격과 견준다 ([F-34](FINDINGS.md#f-34)).
 - 앱은 실제로 표시된 시각을 모른다. 디코더의 표시 알림은 요청한 시각을 되돌려 줄 뿐이다.
-- 화질은 `moon "set <키> [값]"` 으로 바꾸고, 값을 비우면 기본으로 돌아간다. 다음 연결부터 듣는다. 주사율은 PC 세션을 끝내야(`quit`) 바뀐다.
+- 화질은 `debug moon set <키> [값]` 으로 바꾸고, 값을 비우면 기본으로 돌아간다. 다음 연결부터 듣는다. 주사율은 PC 세션을 끝내야(`quit`) 바뀐다.
 
 ### 마우스
 
-`gui "mouse lag [초] [기다림초]"` 는 이동마다 사건 → 받음 → 내보냄 → 모니터 표시의 시각을 `mouse-lag.tsv` 에 적는다.
+`debug mouse lag [초] [기다림초]` 는 이동마다 사건 → 받음 → 내보냄 → 모니터 표시의 시각을 `mouse-lag.tsv` 에 적는다.
 
 - 사건→받음이 길면 메인 스레드가 바쁘다. 내보냄→표시가 길면 기준 화면과 레이어를 본다.
 - `mouse circle` 은 입력 줄을 거치지 않아 사건→받음은 뜻이 없다.
@@ -221,19 +239,19 @@ SurfaceFlinger 의 `--timestats` 와 `moon "frames"` 의 기록(최근 68초의 
 
 ## 연결 순간 경주
 
-모니터가 60Hz 로 붙으면 `race "status"` 와 `PocketopConnectRace` 를 본다 ([ADR-0030](adr/0030-connect-race-resident-shell-process.md)).
+모니터가 60Hz 로 붙으면 `debug race status` 와 `PocketopConnectRace` 를 본다 ([ADR-0030](adr/0030-connect-race-resident-shell-process.md)).
 
 | 로그 | 뜻 |
 |---|---|
 | `상주 없음` | 무선 디버깅이나 페어링이 없어 못 띄웠다 |
 | `이미 연결돼 있음` | 꽂은 뒤에 떴다. 뽑았다 다시 꽂는다 |
 | `이김` | SurfaceFlinger 가 목표 주사율로 읽었다 |
-| `짐` | 늦게 걸었다. `setActiveConfig 끝 +N ms` 와 `직전 폴링` 을 본다. `race "on 120 0"` 은 쉬지 않고 물어 더 빠르다 |
+| `짐` | 늦게 걸었다. `setActiveConfig 끝 +N ms` 와 `직전 폴링` 을 본다. `debug race on 120 0` 은 쉬지 않고 물어 더 빠르다 |
 | `목표 없음` | 그 모니터에 같은 해상도의 그 주사율이 없다 |
 | HAL 모드와 SF 모드가 다름 | 패널만 바뀌었다. 다시 꽂는다 |
 
 - `DisplayManager` 와 앱의 `Display` 는 이겨도 60Hz 라고 한다 ([F-39](FINDINGS.md#f-39)).
-- 화면이 검으면 `race "off"` 뒤 다시 꽂는다. 앱이 안 뜨면 `adb shell "pkill -f 'ConnectRaceMai[n] run'"`.
+- 화면이 검으면 `debug race off` 뒤 다시 꽂는다. 앱이 안 뜨면 `adb shell "pkill -f 'ConnectRaceMai[n] run'"`.
 
 ## 기본 데스크탑
 

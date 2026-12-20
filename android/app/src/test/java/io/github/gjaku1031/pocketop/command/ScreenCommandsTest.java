@@ -89,9 +89,12 @@ class ScreenCommandsTest {
         @Override public String keys(int[] codes, boolean real) { did.add((real ? "real " : "keys ") + java.util.Arrays.toString(codes)); return refuse; }
         @Override public String click(int x, int y, String button) { did.add("click " + x + " " + y + " " + button); return refuse; }
     };
+    /** 가짜 진단 낱말의 답 */
+    String debugAnswer = "가짜 답";
+    final DebugCommands.Port debugPort = (area, rest) -> { did.add("debug " + area + " [" + rest + "]"); return debugAnswer; };
 
     long clock = 0;
-    final Commands cs = new Commands(c -> ScreenPorts.add(c, new ScreenPorts(monitor, media, home, work, input), settings), new Gate(from -> developer, () -> clock));
+    final Commands cs = new Commands(c -> ScreenPorts.add(c, new ScreenPorts(monitor, media, home, work, input, debugPort), settings), new Gate(from -> developer, () -> clock));
 
     /** 부를 때마다 시계를 한 창만큼 밀어 되풀이 한도에 걸리지 않게 (한도 시험만 끈다) */
     boolean tick = true;
@@ -147,6 +150,49 @@ class ScreenCommandsTest {
         assertEquals("input keyboard keyevent 66", InputCommands.shellLine(new int[]{66}));
         assertEquals("input keyboard keycombination 113 31", InputCommands.shellLine(new int[]{113, 31}));
         assertThrows(IllegalArgumentException.class, () -> InputCommands.shellLine(new int[]{3}));
+    }
+
+    @Test void input_move_는_누르지_않고_옮기기만_한다() {
+        assertEquals(Exit.OK, run(Entrance.GUEST, "input", "move", "5", "6").reply().exit);
+        assertEquals(List.of("click 5 6 "), did, "버튼이 빈 글이면 옮기기만");
+        assertTrue(run(Entrance.GUEST, "input", "move", "5").reply().error);
+        assertTrue(run(Entrance.GUEST, "input", "move", "-1", "6").reply().error);
+    }
+
+    @Test void debug_는_adb_입구에서만_개발자_옵션으로_돈다() {
+        Reply r = run(Entrance.ADB, "debug", "pace", "raw", "30", "8").reply();
+        assertEquals(Exit.OK, r.exit, r.text);
+        assertEquals("가짜 답", r.text);
+        assertEquals(List.of("debug pace [raw 30 8]"), did, "낱말 뒤 글은 그대로 넘긴다");
+        did.clear();
+        assertEquals(Exit.NOT_A_COMMAND, run(Entrance.GUEST, "debug", "crash", "native").reply().exit, "게스트(우분투의 프로그램)는 부르지 못한다");
+        assertEquals(Exit.NOT_FROM_SERVER, run(Entrance.REMOTE, "debug", "crash", "native").reply().exit);
+        assertTrue(did.isEmpty(), did.toString());
+        developer = false;
+        assertEquals(Exit.DEVELOPER_OFF, run(Entrance.ADB, "debug", "notice").reply().exit);
+        assertTrue(did.isEmpty());
+    }
+
+    @Test void debug_는_목록의_낱말만_받고_못_했다는_답은_실패로_돌려준다() {
+        assertTrue(run(Entrance.ADB, "debug", "app", "ubuntu").reply().error, "모니터 앱 열기는 desktop open·stream open 으로 옮겼다");
+        assertTrue(run(Entrance.ADB, "debug", "click", "1", "2").reply().error, "누르기는 input click 으로 옮겼다");
+        assertTrue(did.isEmpty());
+        debugAnswer = "실패: 모니터 화면 없음";
+        Reply r = run(Entrance.ADB, "debug", "monitor").reply();
+        assertEquals(Exit.FAILED, r.exit);
+        assertEquals("모니터 화면 없음", r.text);
+        debugAnswer = "쓰는 법: mouse circle [초]";
+        assertEquals(Exit.FAILED, run(Entrance.ADB, "debug", "mouse", "circle", "x").reply().exit);
+        debugAnswer = DebugCommands.NO_SCREEN;
+        assertEquals(Exit.FAILED, run(Entrance.ADB, "debug", "keyboard").reply().exit);
+    }
+
+    @Test void 도움말은_adb_에서만_debug_를_보인다() {
+        TestCatalog t = new TestCatalog();
+        t.developer = true;
+        assertFalse(t.run(Entrance.GUEST, "help").reply().text.contains("debug <area>"));
+        String adb = t.run(Entrance.ADB, "help").reply().text;
+        assertTrue(adb.contains("debug <area> [words]"), adb);
     }
 
     @Test void 입력_넣기는_서버에서_안_된다() {
