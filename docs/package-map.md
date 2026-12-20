@@ -255,6 +255,7 @@
 | `DesktopOwner` |  |  |  |  |
 | `DesktopRestarts` |  |  |  |  |
 | `GuestCursor` |  |  |  |  |
+| `GuestGain` |  |  |  |  |
 | `GuiClient` |  |  |  |  |
 | `GuiCommands` |  |  |  |  |
 | `GuiLink` |  |  |  |  |
@@ -308,6 +309,8 @@
 | 파일 | 갈 곳 | 묶음 | 까닭 | 표시 |
 |---|---|---|---|---|
 | `BlockReasons` |  |  |  |  |
+| `GuestPulse` |  |  |  |  |
+| `GuestVolume` |  |  |  |  |
 | `MediaHost` |  |  |  |  |
 | `MediaInUse` |  |  |  |  |
 | `MediaPermission` |  |  |  |  |
@@ -315,7 +318,8 @@
 | `MicChoice` |  |  |  |  |
 | `MicDemand` |  |  |  |  |
 | `MicIn` |  |  |  |  |
-| `MicWatch` |  |  |  |  |
+| `PulseWatch` |  |  |  |  |
+| `VolumeSync` |  |  |  |  |
 | `package-info` |  |  |  |  |
 
 ### `memory`

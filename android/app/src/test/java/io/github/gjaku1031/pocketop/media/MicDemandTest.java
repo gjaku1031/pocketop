@@ -65,14 +65,14 @@ class MicDemandTest {
     }
 
     @Test void 감시가_다시_셀_줄() {
-        assertTrue(MicWatch.relevant(MicWatch.SYNC));
-        assertTrue(MicWatch.relevant("Event 'new' on source-output #4"));
-        assertTrue(MicWatch.relevant("Event 'remove' on source-output #4"));
-        assertTrue(MicWatch.relevant("Event 'new' on source #2"));
-        assertFalse(MicWatch.relevant("Event 'change' on sink #0"));
-        assertFalse(MicWatch.relevant("Event 'new' on sink-input #7"), "소리 내보내기는 마이크와 상관없다");
-        assertFalse(MicWatch.relevant("Event 'change' on source-output #4"), "녹음 중 AGC·음량 바뀜마다 다시 세지 않는다");
-        assertFalse(MicWatch.relevant("Event 'change' on source #2"));
+        assertTrue(PulseWatch.relevant(PulseWatch.SYNC));
+        assertTrue(PulseWatch.relevant("Event 'new' on source-output #4"));
+        assertTrue(PulseWatch.relevant("Event 'remove' on source-output #4"));
+        assertTrue(PulseWatch.relevant("Event 'new' on source #2"));
+        assertFalse(PulseWatch.relevant("Event 'change' on sink #0"));
+        assertFalse(PulseWatch.relevant("Event 'new' on sink-input #7"), "소리 내보내기는 마이크와 상관없다");
+        assertFalse(PulseWatch.relevant("Event 'change' on source-output #4"), "녹음 중 AGC·음량 바뀜마다 다시 세지 않는다");
+        assertFalse(PulseWatch.relevant("Event 'change' on source #2"));
     }
 
     /** 감시를 멈추면(bash 에 TERM) 그 아래 pactl subscribe 도 죽는다: 가짜 pactl 로 게스트 명령을 그대로 돌려 본다 */
@@ -82,12 +82,12 @@ class MicDemandTest {
         java.nio.file.Path pactl = dir.resolve("pactl");
         java.nio.file.Files.write(pactl, ("#!/bin/bash\n[ \"$1\" = subscribe ] || exit 0\necho $$ > " + pid + "\nexec sleep 300\n").getBytes());
         pactl.toFile().setExecutable(true);
-        ProcessBuilder pb = new ProcessBuilder("/bin/bash", "-c", MicWatch.SUBSCRIBE);
+        ProcessBuilder pb = new ProcessBuilder("/bin/bash", "-c", PulseWatch.SUBSCRIBE);
         pb.environment().put("PATH", dir + ":/usr/bin:/bin");
         pb.redirectErrorStream(true);
         Process p = pb.start();
         try (java.io.BufferedReader r = new java.io.BufferedReader(new java.io.InputStreamReader(p.getInputStream()))) {
-            assertEquals(MicWatch.SYNC, r.readLine());
+            assertEquals(PulseWatch.SYNC, r.readLine());
             long until = System.currentTimeMillis() + 5000;
             while (!java.nio.file.Files.exists(pid) || java.nio.file.Files.readAllLines(pid).isEmpty()) {
                 assertTrue(System.currentTimeMillis() < until, "가짜 pactl subscribe 가 뜨지 않음");
@@ -127,6 +127,6 @@ class MicDemandTest {
     @Test void 질의는_영어_머리말로_나눔_줄을_넣어() {
         assertTrue(MicDemand.QUERY.contains("LC_ALL=C"));
         assertTrue(MicDemand.QUERY.contains("echo " + MicDemand.SEPARATOR));
-        assertTrue(MicWatch.SUBSCRIBE.contains("echo " + MicWatch.SYNC));
+        assertTrue(PulseWatch.SUBSCRIBE.contains("echo " + PulseWatch.SYNC));
     }
 }

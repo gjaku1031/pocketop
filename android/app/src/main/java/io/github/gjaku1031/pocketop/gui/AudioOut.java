@@ -20,8 +20,10 @@ import java.io.FileInputStream;
 import java.io.InputStream;
 
 /**
- * 게스트 소리 재생: 우분투 안 PulseAudio 의 module-pipe-sink 가 쓰는 파이프(48kHz s16le 스테레오)를 읽어
+ * 게스트 소리 재생: 우분투 안 PulseAudio 의 module-pipe-sink 가 쓰는 파이프(48kHz float32le 스테레오)를 읽어
  * AudioTrack 으로 내보낸다. 출력 장치는 고를 수 있다 (기본: 외장 모니터 HDMI → 없으면 폰).
+ * 게스트 출력 음량만큼 깎인 소리는 되돌린다 ({@link GuestGain}): 음량은 폰 미디어 음량 하나다 ({@code media.VolumeSync}).
+ * 파이프가 float 인 까닭이 이것이다: 16비트로 깎았다 되돌리면 작은 음량에서 잡음이 커진다.
  */
 public class AudioOut {
     static final String TAG = "PocketopAudio";
@@ -29,7 +31,8 @@ public class AudioOut {
     public static final String AUTO = "auto";
     /** 선택을 두는 곳: 메인 프로세스 prefs (PocketopActivity 가 쓰고, 문라이트 소리 StreamAudio 가 듣는다) */
     public static final String PREFS = "pocketop", PREF_TARGET = "audioTarget";
-    static final int RATE = 48000, FRAME = 4;
+    /** 표본율과 한 프레임의 바이트 (float 2채널) */
+    static final int RATE = 48000, FRAME = 8;
 
     private final Context ctx;
     private final File fifo;
@@ -37,6 +40,7 @@ public class AudioOut {
     private volatile String target = AUTO;
     private volatile AudioTrack track;
     private volatile boolean running;
+    private final GuestGain gain = new GuestGain();
 
     /**
      * 게스트 소리를 재생할 출력을 만든다. 장치가 붙고 빠질 때마다 출력 장치를 다시 고른다. 재생은 {@link #start} 부터.
@@ -62,6 +66,13 @@ public class AudioOut {
      * @param t {@link #AUTO} 또는 {@link #key} 의 값, null 이면 자동
      */
     public void setTarget(String t) { target = t == null ? AUTO : t; route(); }
+
+    /**
+     * 게스트 'Pocketop' 출력의 지금 음량을 알린다. 그만큼 깎인 소리를 되돌린다 (올라가면 바로, 내려가면 조금 뒤: {@link GuestGain}).
+     *
+     * @param raw pulseaudio 날값 (100% = {@code VolumeSync.NORM}). 새로 뜬 pulseaudio 는 100% 다
+     */
+    public void guestVolume(int raw) { gain.set(raw, android.os.SystemClock.elapsedRealtime()); }
 
     /**
      * 장치의 선택 키: 종류와 이름 (다시 꽂으면 id 가 바뀌어서 id 는 쓰지 않는다).
@@ -168,13 +179,13 @@ public class AudioOut {
     }
 
     private void loop() {
-        int min = AudioTrack.getMinBufferSize(RATE, AudioFormat.CHANNEL_OUT_STEREO, AudioFormat.ENCODING_PCM_16BIT);
+        int min = AudioTrack.getMinBufferSize(RATE, AudioFormat.CHANNEL_OUT_STEREO, AudioFormat.ENCODING_PCM_FLOAT);
         AudioTrack t = new AudioTrack.Builder()
                 .setAudioAttributes(new AudioAttributes.Builder()
                         .setUsage(AudioAttributes.USAGE_MEDIA)
                         .setContentType(AudioAttributes.CONTENT_TYPE_MOVIE).build())
                 .setAudioFormat(new AudioFormat.Builder().setSampleRate(RATE)
-                        .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                        .setEncoding(AudioFormat.ENCODING_PCM_FLOAT)
                         .setChannelMask(AudioFormat.CHANNEL_OUT_STEREO).build())
                 .setBufferSizeInBytes(Math.max(min, RATE * FRAME / 20))   // 50ms
                 .setPerformanceMode(AudioTrack.PERFORMANCE_MODE_LOW_LATENCY)
@@ -184,16 +195,31 @@ public class AudioOut {
         route();
         t.play();
         byte[] buf = new byte[RATE * FRAME / 100];   // 10ms
+        float[] out = new float[buf.length / 4];
+        java.nio.FloatBuffer floats = java.nio.ByteBuffer.wrap(buf).order(java.nio.ByteOrder.LITTLE_ENDIAN).asFloatBuffer();
         while (running) {
             for (int i = 0; i < 100 && !fifo.exists(); i++) {
                 try { Thread.sleep(100); } catch (InterruptedException e) { return; }
             }
             try (InputStream in = new FileInputStream(fifo)) {
-                // 파이프 버퍼를 줄여 지연을 낮춘다 (기본 64KB = 340ms)
-                try { Os.fcntlInt(((FileInputStream) in).getFD(), 1031 /* F_SETPIPE_SZ */, 8192); } catch (Exception ignored) { }
+                // 파이프 버퍼를 줄여 지연을 낮춘다 (기본 64KB = 170ms). 16KB = 약 40ms
+                try { Os.fcntlInt(((FileInputStream) in).getFD(), 1031 /* F_SETPIPE_SZ */, 16384); } catch (Exception ignored) { }
                 Log.i(TAG, "파이프 연결");
-                int n;
-                while (running && (n = in.read(buf)) > 0) t.write(buf, 0, n - n % FRAME);
+                int have = 0, n;
+                while (running && (n = in.read(buf, have, buf.length - have)) > 0) {
+                    have += n;
+                    int whole = have - have % FRAME;
+                    if (whole == 0) continue;
+                    int samples = whole / 4;
+                    floats.rewind();
+                    floats.get(out, 0, samples);
+                    float f = gain.factor(android.os.SystemClock.elapsedRealtime());
+                    if (f != 1f) for (int i = 0; i < samples; i++) out[i] *= f;
+                    t.write(out, 0, samples, AudioTrack.WRITE_BLOCKING);
+                    // 프레임을 다 못 채운 나머지는 앞으로 당겨 다음 읽기에 잇는다 (채널이 뒤바뀌지 않게)
+                    have -= whole;
+                    if (have > 0) System.arraycopy(buf, whole, buf, 0, have);
+                }
             } catch (Exception e) {
                 Log.w(TAG, "파이프: " + e);
             }

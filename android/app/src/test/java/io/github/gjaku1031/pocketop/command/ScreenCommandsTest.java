@@ -62,6 +62,9 @@ class ScreenCommandsTest {
         int vol = 50;
         @Override public int volume() { return vol; }
         @Override public void setVolume(int percent) { did.add("volume " + percent); vol = percent; }
+        boolean mute;
+        @Override public boolean muted() { return mute; }
+        @Override public void setMuted(boolean m) { did.add(m ? "mute" : "unmute"); mute = m; }
     };
 
     final HomeCommands.Port home = new HomeCommands.Port() {
@@ -316,6 +319,16 @@ class ScreenCommandsTest {
         assertEquals(Exit.OK, run(Entrance.GUEST, "audio", "volume", "up").reply().exit);
         assertEquals(List.of("volume 60"), did);
         assertEquals(Exit.USAGE, run(Entrance.GUEST, "audio", "use", "없는것").reply().exit);
+    }
+
+    @Test void 음소거와_풀기는_음량을_바꾸지_않는다() {
+        assertEquals(Boolean.TRUE, MediaCommands.mute(" MUTE "));
+        assertEquals(Boolean.FALSE, MediaCommands.mute("unmute"));
+        assertNull(MediaCommands.mute("up"));
+        assertEquals(Exit.OK, run(Entrance.GUEST, "audio", "volume", "mute").reply().exit);
+        assertEquals(Exit.OK, run(Entrance.GUEST, "audio", "volume", "unmute").reply().exit);
+        assertEquals(List.of("mute", "unmute"), did);
+        assertEquals(Exit.USAGE, run(Entrance.GUEST, "audio", "volume", "loud").reply().exit);
     }
 
     @Test void 즐겨찾기_만들기는_폰_허용과_종류_검사를_지나_남은_낱말을_할_일로_받는다() {

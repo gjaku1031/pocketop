@@ -12,14 +12,14 @@ import android.os.Parcel;
 import android.util.Log;
 import android.view.Surface;
 
-import io.github.gjaku1031.pocketop.media.Mic;
+import io.github.gjaku1031.pocketop.media.GuestPulse;
 
 /**
  * 메인 프로세스 쪽: GuiService(:wayland) 에 모니터 Surface 와 입력을 넘긴다.
  * 연결 전·끊긴 동안 무엇을 쥐고 무엇을 버리는지는 {@link GuiLink} 가 정한다 (F-14): 부르는 쪽은 연결을 확인하지 않는다.
  * 이 클래스는 bindService 와 Binder transact(Parcel) 만 한다. 거꾸로 컴포지터가 보내는 것은 게스트 커서 그림({@link #cursor}),
  * 데스크탑에서 복사한 글({@link #onGuestClipboard}), 브라우저 앞으로 끝남({@link #browserStarting})이다.
- * 붙어 있는 동안 메인 프로세스의 마이크 감시({@link Mic})를 켜 둔다.
+ * 붙어 있는 동안 메인 프로세스의 게스트 pulseaudio 감시({@link GuestPulse}: 마이크·음량 맞춤)를 켜 둔다.
  */
 public class GuiClient implements GuiCommands {
     static final String TAG = "PocketopGui";
@@ -90,8 +90,8 @@ public class GuiClient implements GuiCommands {
             setCursor(null);
             w.watchCursor(cursorWatcher);
             link.connected(w);
-            // 데스크탑의 pulseaudio 가 뜨는 프로세스가 붙었다: 게스트 앱이 Pocketop 마이크를 쓰는지 지켜본다
-            Mic.of(ctx).start();
+            // 데스크탑의 pulseaudio 가 뜨는 프로세스가 붙었다: 게스트 앱이 Pocketop 마이크를 쓰는지, 데스크탑 음량이 바뀌는지 지켜본다
+            GuestPulse.of(ctx).start(link::guestVolume);
         }
         @Override public void onServiceDisconnected(ComponentName n) {
             link.disconnected();
@@ -103,8 +103,8 @@ public class GuiClient implements GuiCommands {
         }
     };
 
-    /** 컴포지터 프로세스(게스트 pulseaudio)가 내려갔다: 마이크 감시를 멈추고 끈다 */
-    private void micGone() { Mic.of(ctx).stop(); }
+    /** 컴포지터 프로세스(게스트 pulseaudio)가 내려갔다: 감시를 멈추고 마이크를 끈다, 음량 맞춤도 멈춘다 */
+    private void micGone() { GuestPulse.of(ctx).stop(); }
 
     /** @return 게스트가 정한 커서 그림. 모르면 null (Pocketop 화살표를 쓴다). 메인 스레드 */
     public GuestCursor cursor() { return cursor; }

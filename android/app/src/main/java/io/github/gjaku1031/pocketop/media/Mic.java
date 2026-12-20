@@ -11,13 +11,12 @@ import io.github.gjaku1031.pocketop.settings.PocketopSettings;
 import io.github.gjaku1031.pocketop.text.NotShown;
 import io.github.gjaku1031.pocketop.text.ShownText;
 
-import java.io.IOException;
 import java.util.List;
 
 /**
  * 폰 마이크를 게스트 소스 'Pocketop 마이크' 로 내는 일의 주인. 메인 프로세스에 하나 (포그라운드 서비스와 같은 프로세스).
- * 데스크탑 컴포지터(:wayland, 게스트 pulseaudio 를 띄운다)가 붙어 있는 동안({@link #start}~{@link #stop}, {@code gui.GuiClient} 가 부른다)
- * 게스트 pactl 을 지켜보고({@link MicWatch}) 게스트 앱이 소스를 쓰면 {@link MicIn} 을 켠다.
+ * 데스크탑 컴포지터(:wayland, 게스트 pulseaudio 를 띄운다)가 붙어 있는 동안({@link GuestPulse#start}~{@link #stop}) 게스트 pactl 을
+ * 지켜보는 {@link PulseWatch} 가 센 것을 받아({@link #demand}) 게스트 앱이 소스를 쓰면 {@link MicIn} 을 켠다.
  * <ul>
  * <li>켤 때 포그라운드 서비스를 다시 건다 ({@code PocketopService.mediaOpening}).</li>
  * <li>끌 때는 {@value #OFF_DELAY_MS}ms 늦춘다: Chrome 이 기기를 바꾸며 잠깐 닫았다 여는 사이에 폰 마이크가 꺼졌다 켜지지 않게.</li>
@@ -49,8 +48,6 @@ public final class Mic {
     private final Context app;
     private final Handler h = new Handler(Looper.getMainLooper());
     private final MicIn in;
-    /** 지금 붙은 감시 (메인 스레드). 데스크탑이 없으면 null */
-    private MicWatch watch;
     /** 게스트에서 Pocketop 마이크를 연 프로그램 (마지막으로 센 것) */
     private volatile String user;
     private final Runnable off = this::off;
@@ -88,23 +85,15 @@ public final class Mic {
         MediaPermission.addObserver(in::retry);
     }
 
-    /** 데스크탑 컴포지터가 붙었다: 게스트 pactl 을 지켜보기 시작 (이미 보고 있으면 그대로). 메인 스레드 */
-    public void start() {
-        if (watch != null) return;
-        watch = new MicWatch(this::guest, u -> h.post(() -> demand(u)));
-        watch.start();
-    }
-
-    /** 데스크탑이 내려갔다: 감시를 멈추고 마이크를 바로 끈다. 메인 스레드 */
-    public void stop() {
-        if (watch != null) { watch.stop(); watch = null; }
+    /** 데스크탑이 내려갔다: 마이크를 바로 끈다 (감시는 {@link GuestPulse#stop} 이 멈춘다). 메인 스레드 */
+    void stop() {
         source(null);
         h.removeCallbacks(off);
         in.want(false);
     }
 
     /** 게스트가 Pocketop 마이크를 쓰는 녹음 스트림 수가 바뀜 (메인 스레드) */
-    private void demand(MicDemand.Users u) {
+    void demand(MicDemand.Users u) {
         source(u.source);
         if (u.count > 0) {
             h.removeCallbacks(off);
@@ -145,15 +134,6 @@ public final class Mic {
         return MicChoice.list(MicIn.devices(c.getSystemService(android.media.AudioManager.class)));
     }
 
-    /** 게스트 bash 명령 하나 (pulseaudio 소켓을 가리킨 환경). stderr 는 stdout 에 섞는다 */
-    private Process guest(String bash) throws IOException {
-        ProcessBuilder pb = LinuxRuntime.process("/usr/bin/bash", "-c", bash);
-        pb.environment().put("XDG_RUNTIME_DIR", "/run/pocketop");
-        pb.environment().put("PULSE_SERVER", "unix:/run/pocketop/pulse-native");
-        pb.redirectErrorStream(true);
-        return pb.start();
-    }
-
     /**
      * 디버그 {@code debug mic}: 상태 한 줄과 고를 목록(번호, 고른 것에 *). {@code debug mic use <번호|mute>}: 마이크 고르기
      * (설정 {@code micDevice}, 쓰는 중이면 바로). 소리를 꺼내는 명령은 두지 않는다 (사용자 12-06).
@@ -182,7 +162,7 @@ public final class Mic {
         if (!a.isEmpty()) return "쓰는 법: mic | mic use <번호|mute>";
         ShownText b = in.blocked();
         StringBuilder sb = new StringBuilder("마이크 " + in.state() + (user != null && in.state() != MicIn.State.OFF ? " · " + user : "")
-                + ", 감시 " + (watch != null ? "켬" : "끔") + ", 장치 " + in.device()
+                + ", 감시 " + (GuestPulse.of(app).watching() ? "켬" : "끔") + ", 장치 " + in.device()
                 + (b != null ? ", 막힘: " + b : "") + (in.fallback() ? ", " + MicChoice.FALLBACK_NOTE.get() : "")
                 + ", 머리줄 [" + headline + "]");
         sb.append("\n고름: ").append(MicChoice.label(in.choice())).append(" [").append(in.choice()).append("]");

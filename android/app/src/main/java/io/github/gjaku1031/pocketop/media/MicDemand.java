@@ -7,7 +7,7 @@ import java.util.Locale;
 import java.util.Set;
 
 /**
- * 게스트가 Pocketop 마이크를 지금 쓰는지 pactl 출력으로 가린다. {@link MicWatch} 가 소스 쪽 일이 생길 때마다
+ * 게스트가 Pocketop 마이크를 지금 쓰는지 pactl 출력으로 가린다. {@link PulseWatch} 가 소스 쪽 일이 생길 때마다
  * {@link #QUERY} 를 돌려 그 출력을 넘긴다. 'Pocketop 마이크' 소스({@value #SOURCE})에 붙은 녹음 스트림(source-output) 가운데
  * 사람의 녹음만 센다:
  * <ul>
