@@ -15,7 +15,7 @@ import java.util.regex.Pattern;
 /**
  * 게스트 훅이 이름을 물을 때 쓰는 glibc nscd 프로토콜 v2 의 답 ({@link GuestNames}). 안드로이드 API 를 쓰지 않는다 (JVM 시험).
  * <p>
- * DroidDeck 의 {@code runtime/GuestNameService.kt} 의 {@code GuestNameProtocol} 과 hosts 읽기 (main {@code 4e33cc20e}, #4013, GPL-3.0)를
+ * DroidDeck 의 {@code runtime/GuestNameService.kt} 의 {@code GuestNameProtocol} 과 hosts 읽기 (main {@code 4e33cc20e}, GPL-3.0)를
  * Java 로 옮긴 것이다. 다른 점: hosts 의 주소는 {@code Os.inet_pton} 대신 글자로 먼저 거른 뒤 {@link InetAddress} 로 읽는다.
  */
 final class GuestNameProtocol {

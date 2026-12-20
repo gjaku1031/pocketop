@@ -21,7 +21,7 @@ public final class GuestScripts {
             new Script("pocketop", "usr/local/bin/pocketop"),
             // 원격 통로 (docs/REMOTE.md): 사람이 pocketop remote open 으로 열 때 앱이 띄운다 (remote/AndroidRemote). 서버에는 위의 pocketop 을 놓는다
             new Script("pocketop-remote", "usr/local/bin/pocketop-remote"),
-            // 즐겨찾기 타일의 앱 목록·앱 열기·명령 (#157, favourite/AndroidFavouritePort)
+            // 즐겨찾기 타일의 앱 목록·앱 열기·명령 (favourite/AndroidFavouritePort)
             new Script("pocketop-favourite.py", "usr/local/lib/pocketop/pocketop-favourite.py"));
 
     /** 컴포지터가 뜰 때마다 (gui/GuiService) */
@@ -30,13 +30,13 @@ public final class GuestScripts {
             // KDE Plasma: KWin 이 Pocketop 컴포지터(wayland-0) 위에 중첩되어 wayland-1 을 연다.
             // 사용자 조정: ~/.config/pocketop/desktop-no-gpu (있으면 GPU 대신 소프트웨어)
             new Script("pocketop-desktop.sh", "usr/local/bin/pocketop-desktop"),
-            // pocketop-desktop.sh 가 부르는 도우미: heredoc 으로 넣지 않고 따로 두어 shellcheck·리뷰가 본다 (#211)
+            // pocketop-desktop.sh 가 부르는 도우미: heredoc 으로 넣지 않고 따로 두어 shellcheck·리뷰가 본다
             new Script("pocketop-browser.sh", "usr/local/bin/pocketop-browser"),
             new Script("pocketop-toggle.sh", "usr/local/bin/pocketop-toggle"),
             new Script("pocketop-plasmashell-keeper.sh", "usr/local/bin/pocketop-plasmashell-keeper"),
             new Script("pocketop-keyboard-layout.sh", "usr/local/bin/pocketop-keyboard-layout"),
             new Script("pocketop-kwin.sh", "usr/local/bin/pocketop-kwin"),
-            // 클립보드 다리 (#87): Pocketop 합성기(wayland-0) ↔ 중첩 KWin(wayland-1). pocketop-desktop.sh 가 세션 autostart 로 띄운다
+            // 클립보드 다리: Pocketop 합성기(wayland-0) ↔ 중첩 KWin(wayland-1). pocketop-desktop.sh 가 세션 autostart 로 띄운다
             new Script("pocketop-clip-bridge.py", "usr/local/bin/pocketop-clip-bridge"));
 
     /** 게스트 PulseAudio 의 설정 (gui/GuiService) */

@@ -13,7 +13,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * 가져오기의 우분투 바꿔치기 (#103). 예전 우분투는 {@link #OLD} 에 두었다가 설정까지 다 넣은 뒤({@link #commit})에만 버린다.
+ * 가져오기의 우분투 바꿔치기. 예전 우분투는 {@link #OLD} 에 두었다가 설정까지 다 넣은 뒤({@link #commit})에만 버린다.
  * 그 전에 실패하거나 앱이 죽으면 {@link #undo} 가 예전 것을 제자리로 돌린다: 바꾸는 중이라는 표시({@link #MARK})를 먼저 남긴다.
  * 이름 바꾸기는 같은 폴더 안이라 바로 끝난다. 수 GB 를 지우는 일은 이름을 바꿔 치워 두고 따로 한다 ({@link #sweep}).
  */
@@ -25,10 +25,25 @@ public final class ImportSwap {
 
     private ImportSwap() { }
 
-    /** 그 rootfs 의 프로그램을 끝낸다. 끝나지 않는 것이 있으면 던진다 */
-    public interface Stop { void guest(File root) throws IOException; }
+    /** 갈아 끼우기 전에 지금 우분투의 프로그램을 끝내는 길 (앱에서는 {@code GuestInstall.stopGuest}) */
+    public interface Stop {
+        /**
+         * 그 rootfs 안의 게스트 프로그램을 끝낸다.
+         *
+         * @param root 갈아 끼울 rootfs
+         * @throws IOException 끝나지 않은 것이 있다
+         */
+        void guest(File root) throws IOException;
+    }
 
-    /** stage 의 우분투를 제자리에 넣는다. 게스트 프로그램이 다 끝나지 않았으면 아무것도 바꾸지 않는다. 뒤에 {@link #commit} 이나 {@link #undo} 를 부른다 */
+    /**
+     * stage 의 우분투를 제자리에 넣는다. 게스트 프로그램이 다 끝나지 않았으면 아무것도 바꾸지 않는다. 뒤에 {@link #commit} 이나 {@link #undo} 를 부른다.
+     *
+     * @param files 앱의 files 폴더
+     * @param stage 가져온 우분투를 풀어 둔 폴더 (그 안의 {@code LinuxRuntime.DIR})
+     * @param stop  지금 우분투의 프로그램을 끝낼 길
+     * @throws IOException 프로그램이 끝나지 않았거나 이름을 바꾸지 못했다 (바꾸지 못했으면 되돌려 둔다)
+     */
     public static void swap(File files, File stage, Stop stop) throws IOException {
         undo(files);
         File now = new File(files, LinuxRuntime.DIR), in = new File(stage, LinuxRuntime.DIR), old = new File(files, OLD);
@@ -40,12 +55,19 @@ public final class ImportSwap {
         if (!in.renameTo(now)) { undo(files); throw new ShownFailure(Texts.get(R.string.backup_no_swap_ubuntu)); }
     }
 
-    /** 가져오기가 끝까지 됐다. 남은 {@link #OLD} 는 버릴 것이다 */
+    /**
+     * 가져오기가 끝까지 됐다: 표시를 지운다. 남은 {@link #OLD} 는 버릴 것이다.
+     *
+     * @param files 앱의 files 폴더
+     * @throws IOException 표시를 지우지 못했다
+     */
     public static void commit(File files) throws IOException { Files.deleteIfExists(mark(files)); }
 
     /**
      * 끝나지 않은 바꿔치기를 전으로 돌린다. 여러 번 불러도 된다.
+     * @param files 앱의 files 폴더
      * @return 우분투가 바뀌었으면 true
+     * @throws IOException 이름을 되돌리지 못했다
      */
     public static boolean undo(File files) throws IOException {
         File now = new File(files, LinuxRuntime.DIR), old = new File(files, OLD);
@@ -70,6 +92,7 @@ public final class ImportSwap {
     /**
      * 끊긴 가져오기가 남긴 것(수 GB)을 버릴 이름으로 바꾼다. 새 가져오기가 쓰는 이름과 겹치지 않아 지우는 동안 시작해도 된다.
      * {@link #undo} 뒤에 부른다.
+     * @param files 앱의 files 폴더
      * @return 지울 것들 ({@link Trees#removeTree})
      */
     public static List<File> sweep(File files) {

@@ -7,7 +7,7 @@ import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
 
 /**
- * 도는 설치 일의 기록 (#17, files/guest-install.job). 일이 끝나면(실패·멈춤 포함) 지우므로, 남아 있으면 프로세스가 일 도중에 죽은 것이다:
+ * 도는 설치 일의 기록 (files/guest-install.job). 일이 끝나면(실패·멈춤 포함) 지우므로, 남아 있으면 프로세스가 일 도중에 죽은 것이다:
  * 다음에 뜬 앱이 이어서 하거나, 쓰던 우분투를 바꾸기 전이면 끊겼다고 알린다 ({@link GuestInstall#resume}). 스스로 앱을 죽이는 일이 끝없이 되풀이되지 않게 시도한 수를 함께 적는다
  */
 record JobRecord(GuestInstall.Job job, boolean keepHome, int tries) {

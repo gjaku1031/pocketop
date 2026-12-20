@@ -23,7 +23,7 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * 앱이 놓았다가 이제 놓지 않는 게스트 파일을 치운다 (#191). APK 에서 파일을 빼도 깔린 우분투에는 남기 때문이다.
+ * 앱이 놓았다가 이제 놓지 않는 게스트 파일을 치운다. APK 에서 파일을 빼도 깔린 우분투에는 남기 때문이다.
  * 목록은 저장소 guest/assets/retired-files.list (APK 의 assets/{@value #LIST}): 경로마다 우리가 낸 적 있는 내용의 sha256.
  * 내용이 그 가운데 하나와 같을 때만 지운다. 사람이 고친 것, 확장이 기록에 가진 것, 링크를 지나는 경로는 남긴다.
  * 안드로이드 API 를 쓰지 않는다 (RetiredFilesTest).
@@ -41,7 +41,12 @@ public final class RetiredFiles {
 
     private RetiredFiles() { }
 
-    /** @param removed 지운 경로 (폴더는 '/' 로 끝난다) @param kept 있지만 우리가 놓은 그대로가 아니라 둔 경로 */
+    /**
+     * 치운 결과.
+     *
+     * @param removed 지운 경로 (폴더는 '/' 로 끝난다)
+     * @param kept    있지만 우리가 놓은 그대로가 아니라 둔 경로
+     */
     public record Outcome(List<String> removed, List<String> kept) { }
 
     /** 목록 하나: 파일마다 우리 것의 해시, 그리고 비면 지울 폴더 */
@@ -77,7 +82,14 @@ public final class RetiredFiles {
         return clean;
     }
 
-    /** 목록대로 치운다. 목록을 읽지 못하면 아무것도 지우지 않고 던진다 */
+    /**
+     * 목록대로 치운다. 목록을 읽지 못하면 아무것도 지우지 않고 던진다.
+     *
+     * @param src  APK assets (목록 {@value #LIST} 이 든 곳)
+     * @param root rootfs 최상단
+     * @return 지운 것과 남긴 것
+     * @throws IOException 목록을 읽지 못했거나 줄이 틀렸다
+     */
     public static Outcome sweep(GuestFiles.Source src, File root) throws IOException {
         Retired list = read(src);
         List<String> removed = new ArrayList<>(), kept = new ArrayList<>();
