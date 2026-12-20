@@ -21,6 +21,26 @@ Chromium 계열은 `--no-sandbox` 로 뜨면 창 위에 지원되지 않는 명�
    rm /etc/opt/chrome/policies/managed/flag-warning.json
    ```
 
-   브라우저를 모두 닫았다가 다시 열어야 듣는다 (`chrome://policy` 에 보이면 된 것이다).
+   브라우저를 모두 닫았다가 다시 열어야 듣는다 (`chrome://policy` 에 보이면 된 것이다). Chrome 에서 이 길로 경고 줄이 사라지는 것을 실기에서 확인했다 (12-20).
 
 0.6.0 전에는 공식 확장(`chrome`, 뒤의 `starter`)이 1번처럼 홈의 실행 항목에 `--no-sandbox --test-type` 을 적어 두었다. 확장을 없앤 뒤로는 사람이 고친다.
+
+## snap 은 돌지 않는다
+
+게스트에는 systemd 가 없고 우분투가 앱 안의 chroot 로 돈다. snap 은 snapd 데몬(systemd 로 뜬다)과 squashfs 묶음 붙이기가 있어야 해서 게스트에서 돌지 않는다. 그래서 데스크탑을 깔 때 snapd 를 빼고 다시 들어오지 않게 apt 에 막아 둔다 (결정 104, `removed_apps.py`).
+
+- 우분투의 `firefox`·`chromium-browser` 같은 꾸러미는 snap 으로 옮겨 가는 빈 꾸러미라 깔리지 않는다. 만든 곳의 apt 저장소나 `.deb` 로 깐다 (예: Google 의 Chrome `.deb`, Mozilla 의 apt 저장소).
+- Flatpak 이나 AppImage 는 따로 확인하지 않았다.
+
+## Wine 으로 Windows 프로그램 깔기
+
+Wine 은 데스크탑을 깔 때 함께 깔린다 (결정 129). 윈도우 폴더는 `~/.wine` 하나이고, 모든 프로그램이 거기에 깔린다 ([ADR-0071](adr/0071-wine-one-prefix-and-wrapper.md)). x86 프로그램은 번역(FEX·box64)을 거쳐 돌아서 PC 보다 느리다.
+
+1. 준비됐는지 본다: 우분투 터미널에서 `pocketop wine status` 가 'Windows 프로그램 준비됨' 이면 된다. 아니면 설정 › 우분투에서 진행을 본다.
+2. 설치 파일(`.exe`·`.msi`)을 데스크탑의 브라우저로 받는다.
+3. 파일 관리자(Dolphin)에서 두 번 누르거나 터미널에서 띄운다: `wine ~/Downloads/setup.exe`, `.msi` 는 `wine msiexec /i ~/Downloads/setup.msi`. 처음 한 번은 윈도우 폴더를 맞추느라 1분쯤 걸린다. 창이 늦게 뜨면 폰에 '여는 중' 알림이 뜬다.
+4. 설치 프로그램이 만든 바로가기는 KDE 메뉴에 들어온다. 다음부터는 메뉴에서 연다. 파일 연결(`.txt` 를 메모장으로 여는 것 등)은 만들지 않는다.
+5. 지우기: `wine uninstaller` 에서 고른다. 윈도우 폴더를 통째로 새로 하려면 `rm -rf ~/.wine` 뒤 다시 띄운다 (깐 프로그램이 모두 지워진다).
+
+- Wine 의 설정은 `winecfg`. 창이 그려지지 않거나 깨지면 `POCKETOP_WINE_GPU=0 wine …` 으로 CPU 그리기를 해 본다 (기본은 GPU).
+- 보기: 카카오톡 PC 판도 위 순서로 받은 설치 파일을 깐다. 새 판(Qt6)의 글 입력은 아직 확인하는 중이다.
