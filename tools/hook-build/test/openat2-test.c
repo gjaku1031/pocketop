@@ -25,8 +25,10 @@
 #define NO_LINKS 4u
 #define NO_MAGIC 2u
 struct how { uint64_t flags, mode, resolve; };
-// glibc 2.43 의 선언(struct open_how)과 겹치지 않게 다른 이름으로 같은 심볼을 부른다
-extern int hook_openat2(int, const char *, struct how *, size_t) __asm__("openat2");
+// glibc 2.43 의 선언(struct open_how)과 겹치지 않게 다른 이름으로 같은 심볼을 부른다.
+// 약한 참조: 실행 때 LD_PRELOAD 한 훅의 openat2 로 묶인다. glibc 에 openat2 가 없는 기계(2.42 아래, GitHub 의 arm64 기계는 우분투 24.04 의
+// 2.39)에서도 링크된다. 훅이 내주지 않으면 main 이 처음에 틀림으로 끝낸다
+extern int hook_openat2(int, const char *, struct how *, size_t) __asm__("openat2") __attribute__((weak));
 
 static int fail;
 #define CHECK(ok, ...) do { if (!(ok)) { printf("틀림: " __VA_ARGS__); printf("\n"); fail = 1; } } while (0)
@@ -331,6 +333,7 @@ static int mount(const char *top) {
 int main(int argc, char **argv) {
     char top[256];
     if (argc < 2) return 2;
+    if (!hook_openat2) { printf("틀림: openat2 가 없다 (훅이 실리지 않았거나 내주지 않는다)\n"); return 1; }
     snprintf(top, sizeof(top), "/tmp/%s", argv[1]);
     if (mkdir(top, 0755)) { perror(top); return 1; }
     int rc = !strcmp(argv[1], "same") ? same(top, argc, argv) : !strcmp(argv[1], "odd") ? odd(top) : !strcmp(argv[1], "race") ? race(top)
