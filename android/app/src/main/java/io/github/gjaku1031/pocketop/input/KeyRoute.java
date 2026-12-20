@@ -75,6 +75,8 @@ public final class KeyRoute {
         public boolean modifierKey;
         /** 폰 터미널이 열려 있음 */
         boolean phoneTerminal;
+        /** 폰 화면의 글 칸(설정 검색)에 포커스가 있다: 글쇠는 그 칸으로 (안드로이드 갈래) */
+        boolean phoneField;
         /** 마우스 장치가 만든 키 (옆 버튼·우클릭 → BACK·FORWARD) */
         public boolean mouseSource;
         /** 마우스를 잡고 있는지 (포인터 캡처: 마우스 버튼은 MouseController 가 받는다) */
@@ -147,7 +149,8 @@ public final class KeyRoute {
             if (!in.firstDown()) return to(Kind.CONSUME);
             return to(k == KeyEvent.KEYCODE_K ? Kind.TOGGLE_KEYBOARD : Kind.TOGGLE_MOUSE);
         }
-        if (!in.keyboardCapture) return to(Kind.SYSTEM);
+        // 폰 화면의 글 칸에 치는 중: 키보드를 잡고 있어도 그 칸이 받는다 (안드로이드가 포커스 뷰에 준다). 위의 Pocketop 단축키는 그대로다
+        if (!in.keyboardCapture || in.phoneField) return to(Kind.SYSTEM);
         // 모니터 모달 (결정 41): 떠 있는 동안 모니터 앱으로 갈 키는 모두 모달이 받는다. 게스트와 스트림 PC 에는 하나도 가지 않는다.
         // 위의 Pocketop 단축키(잡기 바꿈, 모니터 앱 전환)는 그대로다: 모달이 떠 있어도 키보드를 폰으로 돌릴 수 있어야 한다.
         // 키보드를 놓았으면 키는 폰 것이라 모달도 받지 않는다 (폰 모달로 답한다)

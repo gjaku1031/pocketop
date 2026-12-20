@@ -17,7 +17,7 @@ import java.util.stream.Stream;
 
 /**
  * 폰에 글이나 비밀번호를 받는 창을 띄우는 자리가 모두 키보드를 폰에 돌려주는지. 새 자리가 생기면 여기서 떨어진다:
- * 글 칸이면 창을 띄우기 전에 {@code ShellInput.typing(칸)} 을 부르고, 목록에 더한다.
+ * 글 칸이면 창을 띄우기 전에 {@code ShellInput.typing(칸)} 을 부르고, 목록에 더한다. 폰 화면 창 안의 칸(설정 검색)은 포커스를 얻을 때 {@code typing(this, true)}, 잃을 때 {@code typing(this, false)}.
  */
 class TypingPlacesTest {
     /** 글 칸과, 화면 잠금을 묻는 안드로이드의 창 */
@@ -45,7 +45,7 @@ class TypingPlacesTest {
 
     @Test void 글을_받는_자리는_모두_키보드를_놓는다() throws IOException {
         Map<String, String> found = having(FIELD, ".java", "src/main/java", "../moonlight/src/main/java");
-        assertEquals(List.of("AndroidUnlock.java", "ColorPicker.java", "MoonlightPage.java", "PhoneModal.java"), List.copyOf(found.keySet()));
+        assertEquals(List.of("AndroidUnlock.java", "ColorPicker.java", "MoonlightPage.java", "PhoneModal.java", "SettingsView.java"), List.copyOf(found.keySet()));
         found.forEach((name, text) -> {
             assertEquals(count(FIELD, text), count(LETS_GO, text), name + ": 글을 받는 자리마다 한 번씩 놓아야 한다");
             // 비밀값 창은 notice.SecretStay 가 여닫힘을 맡는다 (SecretStayTest)

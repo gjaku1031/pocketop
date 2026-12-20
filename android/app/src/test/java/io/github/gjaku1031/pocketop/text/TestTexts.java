@@ -33,6 +33,7 @@ public final class TestTexts implements BeforeAllCallback, BeforeEachCallback {
     public static void use(String language) {
         Texts.use(source(language));
         Texts.useTerminal(source("en"));   // 터미널 글은 늘 영어 (Texts.inTerminal)
+        Texts.useLanguages(java.util.Map.of("en", source("en"), "ko", source("ko")));   // Texts.inLanguage
     }
 
     private static Texts.Source source(String language) {

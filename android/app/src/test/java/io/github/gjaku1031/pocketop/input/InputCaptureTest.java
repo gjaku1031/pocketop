@@ -131,6 +131,24 @@ class InputCaptureTest {
         assertEquals(KeyRoute.Kind.GUI, capture.route(down(KeyEvent.KEYCODE_A)).kind);
     }
 
+    /** 설정 검색 칸: 포커스가 있는 동안 키는 그 칸(안드로이드)으로, 포인터는 잡지 않는다 (잡으면 포커스가 root 로 간다) */
+    @Test void 폰_글_칸에_치는_동안은_키가_칸으로_가고_포인터를_잡지_않는다() {
+        capture.phoneField(true);
+        assertEquals(List.of("pointer off", "release"), log, "얻으면 포인터를 풀고 모니터 앱에 눌러 둔 것을 뗀다");
+        assertEquals(KeyRoute.Kind.SYSTEM, capture.route(down(KeyEvent.KEYCODE_A)).kind, "키보드를 잡고 있어도 칸으로");
+        log.clear();
+        capture.touched();
+        capture.focus(true);
+        capture.resumed();
+        assertFalse(log.contains("pointer") || log.contains("refocus pointer") || log.contains("refocus"), log.toString());
+        log.clear();
+        capture.phoneField(true);
+        assertEquals(List.of(), log, "두 번 와도 한 번");
+        capture.phoneField(false);
+        assertEquals(List.of("pointer", "release"), log, "잃으면 마우스가 모니터로 돌아간다");
+        assertEquals(KeyRoute.Kind.GUI, capture.route(down(KeyEvent.KEYCODE_A)).kind);
+    }
+
     @Test void 문라이트_Q_뒤_다시_잡는다() {
         moonlight = true;
         assertEquals(KeyRoute.Kind.STREAM_GRAB, capture.route(ctrlAltShift(down(KeyEvent.KEYCODE_K))).kind);
