@@ -42,7 +42,6 @@ import io.github.gjaku1031.pocketop.pacesetter.PacesetterStatus;
 import io.github.gjaku1031.pocketop.pacesetter.PhoneCommand;
 import io.github.gjaku1031.pocketop.screen.phone.PhoneScreen;
 import io.github.gjaku1031.pocketop.screen.phone.PhoneScreenState;
-import io.github.gjaku1031.pocketop.screen.phone.PhoneWallpaper;
 import io.github.gjaku1031.pocketop.screen.settings.QuitLater;
 import io.github.gjaku1031.pocketop.text.Texts;
 import io.github.gjaku1031.pocketop.ui.TileGrid;
@@ -342,17 +341,6 @@ public final class ScreenFeatures implements CommandScreen, MonitorCommands.Port
     /** @return 그림 파일이 없으면 그 이유 (앱의 언어), 있거나 경로가 null 이면 null */
     private static String missing(String guestPath) {
         return guestPath == null || GuestPath.hostFile(guestPath).isFile() ? null : Texts.get(R.string.pocketop_file_missing, guestPath);
-    }
-
-    @Override public String wallpaper(String guestPath) {
-        if (missing(guestPath) != null) return missing(guestPath);
-        Uri photo = picture(guestPath);
-        return withScreen(a -> {
-            // 설정 › 모양 › 배경 사진의 고르기·없애기와 같다. 읽지 못한 그림은 폰 머리줄이 알린다
-            if (photo == null) PhoneWallpaper.clear(a);
-            else phone(a).pickedPhoto(photo);
-            return null;
-        });
     }
 
     @Override public String tileIcon(String tile, String guestPath) {

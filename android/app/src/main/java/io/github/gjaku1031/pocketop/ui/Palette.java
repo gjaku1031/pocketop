@@ -17,22 +17,12 @@ public final class Palette {
     private Palette() { }
 
     /**
-     * 폰 화면 배경색 설정의 값 → 색: 고를 이름(모두 처음 타일색보다 어둡다)이나 테마의 {@code #rrggbb}. 모르는 값이면 처음 색
+     * 폰 화면 배경색 설정의 값 → 색: 검정, 남색(= 처음 색 {@link #CRUST}), 직접 고른 {@code #rrggbb}(앱 글이 읽히게 맞춘다). 모르는 값이면 처음 색
      *
-     * @param name 설정 값 (고를 이름 또는 "#rrggbb")
+     * @param name 설정 값 ({@code settings.BackgroundColor})
      * @return 색 0xAARRGGBB
      */
-    public static int pocketop(String name) {
-        switch (name) {
-            case "black": return 0xFF000000;
-            case "graphite": return 0xFF161618;
-            case "forest": return 0xFF0C1712;
-            case "plum": return 0xFF1A0F1B;
-            default:
-                Integer c = PocketopColors.parse(name);
-                return c == null ? CRUST : c;
-        }
-    }
+    public static int pocketop(String name) { return io.github.gjaku1031.pocketop.settings.BackgroundColor.color(name, CRUST); }
 
     /**
      * "#rrggbb" (게스트 위젯이 읽는 꼴)

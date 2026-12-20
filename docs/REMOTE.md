@@ -44,7 +44,7 @@ pocketop remote close
 | 명령 | 까닭 |
 |---|---|
 | 폰에서 허용이 필요한 명령 전부 (`settings reset-all`, `update token clear`, `ubuntu replace`, `ubuntu desktop remove`, `backup export`·`backup import`, `remote open`, `camera on`·`mic on`, `favourite add`, `screen shot`) | 서버에서는 폰에 허용·입력 창을 띄우지 않는다. 폰 앞의 사람이 모르는 사이에 뜬 창을 습관처럼 누르게 하지 않으려고, 그리고 통로가 열린 동안 창을 쏟아 사람의 화면을 빼앗지 못하게 |
-| `settings export`·`settings import`, `wallpaper set`·`tile icon` | 폰 우분투의 아무 파일을 쓰거나 읽는다 |
+| `settings export`·`settings import`, `tile icon` | 폰 우분투의 아무 파일을 쓰거나 읽는다 |
 | `log read`·`log export`, `notices list`·`notices clear`, `backup check` | 폰의 기록(경로·이름·앱 출력, 받은 요청)을 내보내거나 지운다 |
 | `stream pair`·`stream address`, `pacesetter pair` | 서버가 고른 곳으로 폰이 밖에 붙거나 짝을 맺는다 |
 | `update check`·`update download`·`update install`·`update token set` | 업데이트·채널·토큰은 폰 앞의 사람이: 확인하면 업데이트 창이 뜰 수 있고, 받는 것은 설치로 이어진다 |
@@ -52,7 +52,7 @@ pocketop remote close
 | `stream pc remove`·`stream session quit` | 사람이 맺은 짝을 지우거나 PC 의 게임 세션을 끝낸다 |
 | `pacesetter wireless remind` | 폰에 무선 디버깅 알림을 띄운다 |
 | `desktop close`·`terminal open`·`capture mouse`·`capture keyboard`·`quit`·`tile press`·`open` | 사람의 화면·입력을 빼앗거나 저장 안 한 일을 잃게 한다. 명령 타일은 셸 명령을 돌리고, `open` 은 사람이 로그인한 브라우저에 서버가 고른 주소를 띄운다 |
-| `favourite remove`·`wallpaper clear`·`tile icon-reset` | 되돌릴 수 없이 사람이 만든 것을 지운다 |
+| `favourite remove`·`tile icon-reset` | 되돌릴 수 없이 사람이 만든 것을 지운다 |
 
 ### 서버에서 바꾸지 못하는 설정 열쇠
 

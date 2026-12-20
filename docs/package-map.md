@@ -516,7 +516,6 @@
 | `PhoneScreenPages` |  |  |  |  |
 | `PhoneScreenState` |  |  |  |  |
 | `PhoneScreenTiles` |  |  |  |  |
-| `PhoneWallpaper` |  |  |  |  |
 | `PhoneWidgets` |  |  |  |  |
 | `RateWindow` |  |  |  |  |
 | `TileIconImages` |  |  |  |  |
@@ -526,6 +525,7 @@
 
 | 파일 | 갈 곳 | 묶음 | 까닭 | 표시 |
 |---|---|---|---|---|
+| `ColorPicker` |  |  |  |  |
 | `Legal` |  |  |  |  |
 | `LicensePage` |  |  |  |  |
 | `QuitLater` |  |  | 경계 고침: 미룬 일을 설정 화면과 같은 명령의 길로 돌리고 머리줄·우분투 정보를 고치는 화면의 일 |  |
@@ -560,6 +560,7 @@
 | 파일 | 갈 곳 | 묶음 | 까닭 | 표시 |
 |---|---|---|---|---|
 | `AskToTurnOn` |  |  |  |  |
+| `BackgroundColor` |  |  |  |  |
 | `CommandLocked` |  |  |  |  |
 | `DeviceValues` |  |  |  |  |
 | `HomeSlots` |  |  |  |  |
@@ -672,7 +673,6 @@
 | `TileMarquee` |  |  |  |  |
 | `TileTouch` |  |  |  |  |
 | `UsageView` |  |  |  |  |
-| `Wallpaper` |  |  |  |  |
 | `WrapRow` |  |  |  |  |
 | `package-info` |  |  |  |  |
 

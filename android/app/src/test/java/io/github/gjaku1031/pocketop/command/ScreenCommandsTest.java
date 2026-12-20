@@ -71,7 +71,6 @@ class ScreenCommandsTest {
         @Override public int waiting() { return 1; }
         @Override public void clearNotices() { did.add("clear"); }
         @Override public String side(boolean on) { did.add("side " + on); return null; }
-        @Override public String wallpaper(String guestPath) { did.add("wallpaper " + guestPath); return null; }
         @Override public String tileIcon(String tile, String guestPath) { did.add("icon " + tile + " " + guestPath); return null; }
         @Override public String open(String url) { did.add("open " + url); return null; }
     };
@@ -355,7 +354,7 @@ class ScreenCommandsTest {
 
     @Test void 서버에서는_허용_목록의_명령만_되고_나머지는_허용_창_전에_거절한다() {
         phone.allow = true;
-        for (String[] argv : new String[][]{{"camera", "on"}, {"mic", "on"}, {"screen", "shot"}, {"wallpaper", "set", "/sdcard/a.png"},
+        for (String[] argv : new String[][]{{"camera", "on"}, {"mic", "on"}, {"screen", "shot"}, {"tile", "icon", "fav:1", "/sdcard/a.png"},
                 {"favourite", "add", "keys", "ctrl+c"}, {"tile", "press", "fav:1"}, {"notices", "list"}, {"notices", "clear"}, {"open", "https://example.com"},
                 {"desktop", "close"}, {"terminal", "open"}, {"capture", "mouse", "off"}, {"quit"}, {"favourite", "remove", "fav:1"}})
             assertEquals(Exit.NOT_FROM_SERVER, run(Entrance.REMOTE, argv).reply().exit, String.join(" ", argv));

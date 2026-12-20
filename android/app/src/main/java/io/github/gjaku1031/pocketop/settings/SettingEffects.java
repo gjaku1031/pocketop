@@ -91,7 +91,6 @@ public final class SettingEffects {
         row(PocketopSettings.PHONE_COLOR,          null,                  Screen::pocketopLook);
         row(PocketopSettings.PHONE_COLORS,         null,                  Screen::pocketopLook);
         row(PocketopSettings.PHONE_FONT,           null,                  Screen::pocketopLook);
-        row(PocketopSettings.PHONE_WALLPAPER,      null,                  Screen::pocketopLook);
         row(PocketopSettings.LANGUAGE,            Apps::language,        Screen::language);
         row(PocketopSettings.DEVELOPER,           Apps::developer,       null);
         row(PocketopSettings.WIRELESS_USE,        Apps::wirelessUse,     null);

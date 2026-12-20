@@ -26,7 +26,7 @@ class PocketopColorsTest {
     private static final int WHITE = 0xFFFFFFFF, INK = 0xFF1D1D1F, LIGHT = 0xFFECECEC;
 
     @Test void 테마가_없으면_어느_배경색에서도_처음_색_그대로다() {
-        for (String name : List.of("navy", "black", "graphite", "forest", "plum")) {
+        for (String name : List.of("navy", "black", "#161618", "#0c1712", "#1a0f1b")) {
             PocketopColors c = PocketopColors.of(Map.of(), Palette.pocketop(name));
             for (Shade s : Shade.values()) if (s != Shade.BACKGROUND) assertEquals(s.plain, c.get(s), name + " " + s);
             assertEquals(Palette.pocketop(name), c.get(Shade.BACKGROUND));

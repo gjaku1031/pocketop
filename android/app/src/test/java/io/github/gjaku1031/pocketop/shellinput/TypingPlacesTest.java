@@ -45,7 +45,7 @@ class TypingPlacesTest {
 
     @Test void 글을_받는_자리는_모두_키보드를_놓는다() throws IOException {
         Map<String, String> found = having(FIELD, ".java", "src/main/java", "../moonlight/src/main/java");
-        assertEquals(List.of("AndroidUnlock.java", "MoonlightPage.java", "PhoneModal.java"), List.copyOf(found.keySet()));
+        assertEquals(List.of("AndroidUnlock.java", "ColorPicker.java", "MoonlightPage.java", "PhoneModal.java"), List.copyOf(found.keySet()));
         found.forEach((name, text) -> {
             assertEquals(count(FIELD, text), count(LETS_GO, text), name + ": 글을 받는 자리마다 한 번씩 놓아야 한다");
             // 비밀값 창은 notice.SecretStay 가 여닫힘을 맡는다 (SecretStayTest)
