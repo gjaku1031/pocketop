@@ -552,8 +552,10 @@ class Switch(unittest.TestCase):
         os.makedirs(self.d + "/state")
         os.makedirs(self.d + "/bin")
 
-    def run_(self, script, *args):
-        return subprocess.run([SBIN + "/" + script, *args], env=self.env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    def run_(self, script, *args, terminal=False):
+        """terminal: 사람이 터미널에서 돌린 것처럼 POCKETOP_LANG 없이 (글은 영어만, 결정 128)"""
+        env = {k: v for k, v in self.env.items() if not (terminal and k == "POCKETOP_LANG")}
+        return subprocess.run([SBIN + "/" + script, *args], env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
 
     def test_someone_elses_command(self):
         """명령의 자리에 남의 것(사람이 둔 같은 이름의 명령)이 있으면 아무것도 건드리지 않고 까닭을 말한다"""
@@ -665,8 +667,8 @@ class Switch(unittest.TestCase):
             self.assertEqual("fex-emu-wine 2612.1-1~r\n", f.read())
         self.assertIn("x86 번역기: 공식 FEX 2612.1-1~r (번역 캐시 씀)", r.stdout)
         self.assertTrue(os.path.exists(self.d + "/state/wine-installed"))
-        r = self.run_("pocketop-wine-install", "--status")
-        self.assertEqual("Wine: 켜짐 (Hangover 11.16~resolute+pocketop1)\nx86 번역기: 공식 FEX 2612.1-1~r (번역 캐시 씀)\n", r.stdout)
+        r = self.run_("pocketop-wine-install", "--status", terminal=True)
+        self.assertEqual("Wine: on (Hangover 11.16~resolute+pocketop1)\nx86 translator: official FEX 2612.1-1~r (translation cache on)\n", r.stdout)
 
     def test_finish_on_a_phone_where_the_extension_installed_wine(self):
         """0.5.5 의 확장(wine·kakaotalk)이 Hangover 를 깐 폰 (12-20 S24U): 앱의 켜짐 표시도 감싸개도 없다.
@@ -703,8 +705,10 @@ class Switch(unittest.TestCase):
         self.assertIn("공식 FEX를 받을 수 없어 Hangover에 든 FEX로 둡니다", r.stdout)
 
     def test_status_when_off(self):
+        r = self.run_("pocketop-wine-install", "--status", terminal=True)
+        self.assertEqual((0, "Wine: off\nx86 translator: none\n"), (r.returncode, r.stdout))
         r = self.run_("pocketop-wine-install", "--status")
-        self.assertEqual((0, "Wine: 꺼짐\nx86 번역기: 없음\n"), (r.returncode, r.stdout))
+        self.assertEqual("Wine: 꺼짐\x1fWine: off\nx86 번역기: 없음\x1fx86 translator: none\n", r.stdout, "앱이 한국어로 돌리면 한 줄에 두 언어")
         self.assertEqual(2, self.run_("pocketop-wine-install", "--what").returncode)
 
     def test_off_leaves_someone_elses_command(self):

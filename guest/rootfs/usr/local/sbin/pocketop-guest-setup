@@ -8,7 +8,8 @@ set -euo pipefail
 # 글의 언어 (기획서 결정 128): 앱이 돌리면 앱이 넘기는 POCKETOP_LANG (출력이 폰 화면의 설치 단계·로그 칸에 보인다),
 # 사람이 터미널에서 돌리면 영어 (터미널 글은 영어만: 터미널 셸에는 POCKETOP_LANG 이 없고 LANG 은 보지 않는다). t·say 는 (한국어, 영어)
 case ${POCKETOP_LANG:-} in ko*) ko=1 ;; *) ko='' ;; esac
-t() { if [ -n "$ko" ]; then printf '%s\n' "$1"; else printf '%s\n' "$2"; fi; }
+# 앱이 한국어로 돌리면 한 줄에 두 언어 (한국어 U+001F 영어): 앱이 폰의 설치 화면에는 한국어, 터미널(pocketop ubuntu …)에는 영어를 고른다 (GuestInstall.SEP)
+t() { if [ -n "$ko" ]; then printf '%s\037%s\n' "$1" "$2"; else printf '%s\n' "$2"; fi; }
 export DEBIAN_FRONTEND=noninteractive LANG=C.UTF-8 LC_ALL=C.UTF-8
 # adb: 모니터를 SurfaceFlinger 기준 화면으로 거는 길이 게스트 adb 로 이 폰의 무선 디버깅에 붙는다 (ADR-0025, pacesetter/GuestAdb)
 PACKAGES=(ca-certificates openssh-client locales tzdata curl zstd xz-utils python3 less nano procps psmisc
