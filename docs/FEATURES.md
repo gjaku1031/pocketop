@@ -12,7 +12,7 @@
 - **등급** 칸: 그 줄 명령들의 등급을 ` · ` 로 모두 (COMMANDS.md 와 같은 이름: `늘` / `개발자 옵션` / `개발자 옵션 + 폰에서 허용`). 없음이면 `명령 없음`.
 - 기능을 더하거나 바꾸면 명령도 같이 만들고 이 표에 한 줄을 고친다. 명령을 더하면 이 표의 어느 기능에 단다 (검사가 둘 다 본다).
 - 명령은 화면이 부르는 것과 같은 기능 코드를 부른다 (화면 → 명령 → 기능, 기획서 결정 121).
-- 아래 '원격 통로' 의 **서버에서 안 되는 명령** 줄은 COMMANDS.md 의 '서버' 칸이 '안 됨' 인 명령과 같아야 한다 (검사가 본다).
+- 아래 '원격 통로' 의 **서버에서 되는 명령** 줄은 COMMANDS.md 의 '서버' 칸이 '됨' 인 명령과 같아야 한다 (검사가 본다).
 
 ## 홈
 
@@ -179,10 +179,8 @@
 | 통로 닫기 | 통로를 닫는다 | 폰 알림 › 닫기 | `remote close` | 늘 |
 | 통로 상태 | 열린 서버·남은 시간 | 폰 알림 | `remote status` | 늘 |
 
-서버에서는 같은 명령을 같은 등급으로 부른다 ([REMOTE](REMOTE.md)). 다만 폰의 파일·기록을 다루거나, 서버가 준 주소로 폰이 밖에 붙거나, 폰 앞의 사람만 해야 하는 일(카메라·마이크 켜기, 화면·입력 빼앗기, 셸을 돌리는 타일)은 서버에서 부르면 끝 코드 8 로 거절한다.
+서버의 입구는 기본 거부다 ([REMOTE](REMOTE.md)): 허용 목록의 명령만 폰 우분투에서와 같은 등급으로 되고, 나머지는 끝 코드 8 로 거절한다. 폰에서 허용이 필요한 명령은 서버에서 늘 안 되고, `settings set`·`settings reset` 은 업데이트 채널·자동 시작·언어·기준 화면·주사율과 켜려면 허용이 필요한 열쇠를 거절한다.
 
-서버에서 안 되는 명령: `settings export` · `settings import` · `font import` · `theme import` · `backup export` · `backup import` · `backup check` · `log read` · `log export` · `remote open` · `stream pair` · `stream address` · `wallpaper set` · `wallpaper clear` · `tile icon` · `tile icon-reset` · `screen shot` · `camera on` · `mic on` · `favourite add` · `favourite remove` · `tile press` · `notices list` · `notices clear` · `open` · `desktop close` · `terminal open` · `capture mouse` · `capture keyboard` · `quit`
+서버에서 되는 명령: `help` · `status` · `notify` · `settings list` · `settings get` · `settings set` · `settings reset` · `update status` · `ubuntu status` · `ubuntu replace stop` · `stream status` · `stream set` · `pacesetter status` · `pacesetter apply` · `developer off` · `remote close` · `remote status` · `desktop open` · `stream open` · `stream close` · `terminal close` · `capture status` · `tile list` · `monitor status` · `camera status` · `camera off` · `mic status` · `mic off` · `audio status` · `audio use` · `audio volume` · `side` · `job list` · `job stop` · `wine status`
 
-서버에서 되는 명령: 위에 없는 모든 명령. 폰 화면의 기능에 닿는 명령(`command/ScreenPorts`)은 허용 목록이다: 읽기(알림 기록은 빼고), `desktop open`·`stream open`·`stream close`·`terminal close`, `camera off`·`mic off`, `audio use`·`audio volume`, `side`, `job stop`. 그 밖의 새 화면 명령은 저절로 서버에서 안 된다.
-
-화면이나 입력을 빼앗는 명령(`desktop open`·`desktop close`·`stream open`·`terminal open`·`capture mouse`·`capture keyboard`·`quit`·`tile press`·`open`)은 화면 밖 입구마다 1분에 5번까지다. 넘으면 1분 동안 끝 코드 7.
+화면이나 입력을 빼앗는 명령(`desktop open`·`desktop close`·`stream open`·`terminal open`·`capture mouse`·`capture keyboard`·`quit`·`tile press`·`open`)은 화면 밖 입구마다 1분에 5번까지다. 넘으면 1분 동안 끝 코드 7. 우분투 프로그램의 `xdg-open`(브라우저로 주소 열기)도 우분투 입구의 같은 한도를 탄다.

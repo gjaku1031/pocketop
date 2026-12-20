@@ -26,29 +26,42 @@ pocketop remote close
 - 끊겨도 다시 붙지 않고, 앱을 다시 띄워도 저절로 열지 않는다. 다시 여는 것은 사람이 한다. 한 번에 통로 하나만 연다. 한 서버 계정에는 폰 하나만 통로를 연다(`~/.pocketop/remote` 하나를 쓴다).
 - 서버가 보낸 알림(`notify`)은 제목 앞에 "서버 dev:" 가 붙는다.
 
-## 서버에서 안 되는 것
+## 서버에서 되는 것
 
-등급은 폰 우분투에서와 같다. 다만 **폰의 파일과 기록을 다루는 명령, 서버가 준 주소로 폰이 밖에 붙는 명령은 서버에서 부를 수 없다**(끝 코드 8). 경로는 서버가 아니라 폰 우분투의 경로로 풀리고, 로그에는 폰의 경로·이름·앱 출력이 실리며, 주소를 받으면 서버가 폰을 다른 곳에 붙게 할 수 있기 때문이다. [COMMANDS](COMMANDS.md) 의 명령 표에서 '서버' 칸이 '안 됨' 인 것이다:
+서버의 입구는 **기본 거부**다. 명령 선언에 서버 허용 표시(`Command.fromServer`)가 있는 명령만 폰 우분투에서와 같은 등급으로 돌고, 나머지는 끝 코드 8 로 거절한다. 새로 더하는 명령도 표시를 달기 전에는 서버에서 안 된다. [COMMANDS](COMMANDS.md) 의 명령 표에서 '서버' 칸이 '됨' 인 것이 허용 목록이다:
+
+| 묶음 | 명령 |
+|---|---|
+| 읽기 (폰의 기록·개인 정보를 돌려주지 않는 상태) | `help`, `status`, `settings list`·`settings get`, `update status`, `ubuntu status`, `stream status`, `pacesetter status`, `remote status`, `capture status`, `tile list`, `monitor status`, `camera status`·`mic status`·`audio status`, `job list`, `wine status` |
+| 알림·통로 | `notify`(제목 앞에 "서버 dev:"), `remote close` |
+| 바꾸기 (일을 잃지 않고, 폰에 창을 띄우지 않고, 폰이 밖으로 붙지 않는 것) | `settings set`·`settings reset`(아래의 열쇠 빼고), `stream set`, `pacesetter apply`, `desktop open`, `stream open`·`stream close`, `terminal close`, `camera off`·`mic off`, `audio use`·`audio volume`, `side`, `job stop`, `ubuntu replace stop`, `developer off` |
+
+허용 표시는 선언에 둔다. 표시를 달 수 없는 선언이 있다: 폰 허용이 필요한 명령(`dangerous`·`asksItself`·등급 개발자 옵션 + 폰에서 허용)과 경로 인자(`Command.path`/`optPath`)가 있는 명령이다. 달면 선언할 때 오류가 나고, 시험 `FromServerTest` 가 허용 목록을 못 박고 표시 없는 모든 명령이 서버에서 끝 8 인지 돈다. 새 명령이 경로·주소를 글 인자로 받으면 같은 시험이 잡는다(인자 이름·설명).
+
+### 서버에서 안 되는 것과 까닭
 
 | 명령 | 까닭 |
 |---|---|
-| `settings export`·`settings import`·`font import`·`theme import` | 폰 우분투의 아무 파일을 쓰거나 읽는다 |
-| `backup export`·`backup import`·`backup check` | 폰의 백업 파일을 만들고 읽는다 |
-| `log read`·`log export` | 폰의 기록(경로·이름·앱 출력)을 내보낸다 |
-| `stream pair`·`stream address` | 서버가 고른 주소로 폰이 밖에 붙게 된다 (문라이트 PC) |
-| `remote open` | 통로로 통로를 열거나 옮기지 못하게 |
-| `wallpaper set`·`tile icon` | 폰 우분투의 그림 파일을 읽는다 |
-| `screen shot` | 폰 화면을 찍어 폰에 파일을 만든다 |
-| `camera on`·`mic on` | 폰의 카메라·마이크를 켜는 일은 폰 앞의 사람만 |
-| `favourite add`·`tile press` | 명령 타일은 폰에서 셸 명령을 돌린다: 서버가 심지도, 고른 때에 누르지도 못하게 |
-| `notices list`·`notices clear` | 폰이 받은 요청의 기록이다: 서버가 읽거나 지우지 못하게 |
-| `open` | 사람이 로그인한 브라우저에 서버가 고른 주소를 띄우지 못하게 |
-| `desktop close`·`terminal open`·`capture mouse`·`capture keyboard`·`quit` | 사람의 화면·입력을 빼앗거나 저장 안 한 일을 잃게 한다 |
+| 폰에서 허용이 필요한 명령 전부 (`settings reset-all`, `update token clear`, `ubuntu replace`, `ubuntu desktop remove`, `wine off`, `backup export`·`backup import`, `remote open`, `camera on`·`mic on`, `favourite add`, `screen shot`) | 서버에서는 폰에 허용·입력 창을 띄우지 않는다. 폰 앞의 사람이 모르는 사이에 뜬 창을 습관처럼 누르게 하지 않으려고, 그리고 통로가 열린 동안 창을 쏟아 사람의 화면을 빼앗지 못하게 |
+| `settings export`·`settings import`·`font import`·`theme import`, `wallpaper set`·`tile icon` | 폰 우분투의 아무 파일을 쓰거나 읽는다 |
+| `log read`·`log export`, `notices list`·`notices clear`, `backup check` | 폰의 기록(경로·이름·앱 출력, 받은 요청)을 내보내거나 지운다 |
+| `stream pair`·`stream address`, `pacesetter pair` | 서버가 고른 곳으로 폰이 밖에 붙거나 짝을 맺는다 |
+| `update check`·`update download`·`update install`·`update token set` | 업데이트·채널·토큰은 폰 앞의 사람이: 확인하면 업데이트 창이 뜰 수 있고, 받는 것은 설치로 이어진다 |
+| `ubuntu refresh`·`ubuntu desktop install`·`wine on` | 오래 도는 설치·갱신이고 데스크톱을 닫을 수 있다 (일을 잃는다) |
+| `stream pc remove`·`stream session quit` | 사람이 맺은 짝을 지우거나 PC 의 게임 세션을 끝낸다 |
+| `pacesetter wireless remind` | 폰에 무선 디버깅 알림을 띄운다 |
+| `desktop close`·`terminal open`·`capture mouse`·`capture keyboard`·`quit`·`tile press`·`open` | 사람의 화면·입력을 빼앗거나 저장 안 한 일을 잃게 한다. 명령 타일은 셸 명령을 돌리고, `open` 은 사람이 로그인한 브라우저에 서버가 고른 주소를 띄운다 |
 | `favourite remove`·`wallpaper clear`·`tile icon-reset` | 되돌릴 수 없이 사람이 만든 것을 지운다 |
 
-폰 화면의 기능에 닿는 명령(`command/ScreenPorts`)은 **허용 목록**이다: `ScreenPorts.SERVER_OK` 에 있는 것(읽기, `desktop open`·`stream open`·`stream close`·`terminal close`, `camera off`·`mic off`, `audio use`·`audio volume`, `side`, `job stop`)만 서버에서 되고, 새로 더하는 화면 명령은 저절로 안 된다.
+### 서버에서 바꾸지 못하는 설정 열쇠
 
-명령 선언에서 경로 인자는 `Command.path`/`optPath`, 경로 없이 파일·기록·밖의 주소를 다루는 명령은 `.phoneOnly()` 로 표시하고, 문(`command.Gate`) 한 곳에서 거절한다. 새 명령이 경로·주소를 글 인자로 받으면 시험 `PhoneOnlyTest` 가 잡는다(인자 이름·설명).
+`settings set`·`settings reset` 은 서버에서 되지만, 열쇠에 따라 거절한다(끝 코드 8). 거르는 곳은 `settings.ServerLocked` 한 곳이다:
+
+- 명령으로 안 바뀌는 열쇠(`developer`, `wirelessDebugging`): 어디서나처럼 끝 6.
+- 켜려면 폰 허용이 필요한 열쇠(`shellInput`, `cameraFacing`, `micDevice`): 서버에서는 허용 창을 띄우지 않으므로 끄는 값도 받지 않는다. 끄는 것은 `camera off`·`mic off`.
+- 그 밖의 열쇠: `updateChannel`(개발판을 '업데이트' 로 보이게 한다), `autoStart`(폰을 켤 때의 동작으로 세션 밖까지 남는다), `language`(허용 창을 낯선 말로 읽게 한다), `pacesetter`(무선 디버깅을 쓰는 기능을 켜고 끈다), `monitorHz`(모니터 모드가 바뀌며 화면이 깜빡인다).
+
+판단이 서지 않는 열쇠는 거절 쪽에 둔다. 글자 크기·커서·글꼴·색 같은 모양 열쇠는 된다.
 
 ## 서버에 필요한 것
 
@@ -73,7 +86,7 @@ pocketop remote close
 ## 위협 모형
 
 - **누가 부를 수 있나**: 통로가 열린 동안, 서버에서 그 계정(과 root)으로 도는 프로그램. 소켓과 토큰 파일은 그 계정만 읽는다. 서버가 털리면 통로가 열린 동안 폰의 명령이 그쪽에 열린다: 그래서 사람이 열 때만, 시간 한도를 두고, 알림으로 늘 보인다.
-- **무엇을 할 수 있나**: 폰 우분투의 프로그램과 같은 명령, 같은 등급. 통로가 열려 있으면 개발자 옵션은 켜져 있으므로(여는 조건이고, 끄면 닫힌다) 개발자 옵션 등급 명령(설정 바꾸기·우분투 갱신·업데이트 받기 등)은 묻지 않고 돈다: 허용 창에 그렇게 적는다. 위험한 명령은 그때마다 폰에서 허용해야 한다(허용 창은 "서버 dev에서 하려는 작업"). 허용을 기다리는 동안 통로가 닫히면 허용해도 돌지 않는다. 명령이 없는 일(개발자 옵션 켜기, 무선 디버깅 켜기)은 통로로도 못 한다. 비밀값을 묻는 명령은 폰의 입력 창에만 묻고(창에 "서버 dev에서 요청함. 값은 이 폰에만 넣고 서버로 보내지 않음") 값은 서버로 가지 않는다. 허용 창 쏟아짐 한도는 통로에 따로 걸린다.
+- **무엇을 할 수 있나**: 폰 우분투의 프로그램과 같은 명령, 같은 등급. 통로가 열려 있으면 개발자 옵션은 켜져 있으므로(여는 조건이고, 끄면 닫힌다) 허용 목록의 개발자 옵션 등급 명령(설정 바꾸기·데스크톱 열기 등)은 묻지 않고 돈다: 통로를 여는 허용 창에 그렇게 적는다. 다만 허용 목록 안에서만이다(위의 '서버에서 되는 것'). 폰에서 허용이 필요한 명령과 비밀값을 묻는 명령은 서버에서 아예 안 된다: 폰에 허용·입력 창을 띄우지 않는다. 줄을 서는 동안 통로가 닫히면 그 부름은 돌지 않는다. 명령이 없는 일(개발자 옵션 켜기, 무선 디버깅 켜기)은 통로로도 못 한다. 화면을 빼앗는 명령(`desktop open`·`stream open`)의 되풀이 한도는 통로에 따로 걸린다.
 - **셸과 파일은 주지 않는다**: 통로 끝은 앱의 명령 소켓 하나다. 첫 줄이 통로 토큰이 아니면 앱이 거절하고 닫는다. 폰의 우분투 셸은 열지 않고, 폰의 파일·기록을 다루는 명령은 위의 표대로 거절한다.
 - **토큰**: 통로 토큰은 열 때마다 새로 짓고, 우분투에서 서버로 ssh 의 표준 입력으로만 건넨다(프로세스 목록에 보이지 않게). 앱은 닫히면 그 토큰을 버린다. 폰 우분투의 명령 토큰(`/run/pocketop/pocketop.token`)은 서버에 가지 않는다.
 - **ssh 쪽**: 서버 이름은 `~/.ssh/config` 의 Host 하나로 좁히고(영문·숫자·`._-`, `-` 로 시작하지 않음) ssh 에 `--` 뒤로 준다. `ProxyCommand` 같은 옵션을 인자로 넣을 수 없다. 키·비밀번호는 인자로 받지 않고 묻지 않는다(BatchMode). 명령줄에서 에이전트·X11 넘기기, `PermitLocalCommand`, `Tunnel`, `RemoteCommand`, 연결 나눠 쓰기(`ControlMaster=no`·`ControlPath=none`·`ControlPersist=no`)를 끈다: 마스터가 배경에 남아 닫은 뒤에도 연결이 살아 있지 않게. config 의 포워딩은 명령줄로 지울 수 없어(`ClearAllForwardings` 는 통로의 `-R` 까지 지운다) `ssh -G` 로 보고 그런 Host 는 열지 않는다. 서버·ssh 가 준 오류 글은 제어 글자를 걷고 줄여서 보인다.
@@ -85,4 +98,4 @@ pocketop remote close
 - 끝-끝(sshd 가 있을 때): 이 사용자로 sshd 를 높은 포트에 띄워 서버로 쓰고, 진짜 ssh 로 통로를 열어 명령이 도는지, 셸이 열리지 않는지, 닫으면 끊기고 ssh 가 남지 않는지, 시간 한도, 이름 거절, 모르는 호스트 키, `RemoteForward` 가 있는 Host 거절, `ControlPersist` 가 있어도 마스터가 남지 않는지, 허용한 곳과 다르면 열지 않는지를 본다. CI 러너에는 sshd 가 없어 건너뛴다(경고).
 - 가짜 ssh(늘, CI 에서도): ssh 에 주는 옵션과 `--` 자리, 토큰이 표준 입력으로만 가는지, `ssh -G` 로 거절, 이름 거르기, 서버가 준 이상한 홈, 닫으면 ssh 가 끝나는지.
 
-앱 쪽은 단위 시험 `RemoteTunnelTest`·`RemoteCommandsTest`·`PhoneOnlyTest`.
+앱 쪽은 단위 시험 `RemoteTunnelTest`·`RemoteCommandsTest`·`FromServerTest`.
