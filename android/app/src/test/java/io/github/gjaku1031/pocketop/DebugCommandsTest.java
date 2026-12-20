@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.gjaku1031.pocketop.gui.GuiClient;
 import io.github.gjaku1031.pocketop.gui.GuiCommands;
+import io.github.gjaku1031.pocketop.monitorapp.MonitorApp;
 
 import org.junit.jupiter.api.Test;
 

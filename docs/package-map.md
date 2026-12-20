@@ -14,21 +14,19 @@
 
 | 차례 | 묶음 | 파일 | 줄 | 부르는 파일 | 짧은 이름 | 공개로 | 시험 | 이름이 적힌 곳 | 위험 |
 |---|---|---|---|---|---|---|---|---|---|
-| 4 | 기능 `monitorapp` | 6 | 594 | 11 | 2 | 4 | 11 | 없음 | 낮음 |
-| 5 | 기능 `input` 으로 합치기 | 8 | 1035 | 10 | 1 | 7 | 7 | `tools/ci/error-text-allow.txt` | 보통: `input ↔ shellinput` 물림이 생긴다 |
-| 6 | 기능 `session` | 10 | 926 | 17 | 12 | 5 | 6 | 없음 | 보통: 종료 순서, `process-check.py` 가 보는 이름 |
-| 7 | 화면 `screen.monitor` | 6 | 996 | 3 | 9 | 3 | 4 | `android/app/lint-baseline.xml` | 낮음: lint 기준선 경로 |
+| 5 | 기능 `input` 으로 합치기 | 8 | 1035 | 10 | 1 | 6 | 7 | `tools/ci/error-text-allow.txt` | 보통: `input ↔ shellinput` 물림이 생긴다 |
+| 6 | 기능 `session` | 10 | 929 | 17 | 9 | 5 | 6 | 없음 | 보통: 종료 순서, `process-check.py` 가 보는 이름 |
+| 7 | 화면 `screen.monitor` | 6 | 1000 | 3 | 5 | 3 | 4 | `android/app/lint-baseline.xml` | 낮음: lint 기준선 경로 |
 | 8 | 화면 `screen.settings` | 7 | 1105 | 10 | 6 | 6 | 6 | 없음 | 낮음 |
-| 9 | 화면 `screen.moonlight`·`screen.terminal` | 3 | 1444 | 3 | 12 | 2 | 2 | `android/app/lint-baseline.xml` | 낮음: lint 기준선 경로 |
+| 9 | 화면 `screen.moonlight`·`screen.terminal` | 3 | 1445 | 3 | 11 | 2 | 2 | `android/app/lint-baseline.xml` | 낮음: lint 기준선 경로 |
 | 10 | 화면 `screen.notice`·`screen.guide` | 5 | 1036 | 4 | 10 | 0 | 1 | `docs/FINDINGS.md` | 보통: package-private 멤버를 넓힐 것이 많다 |
-| 11 | 화면 `screen.phone` | 20 | 3876 | 14 | 19 | 5 | 12 | `android/app/lint-baseline.xml` | 높음: 크기, `PocketopActivity` 와 서로 package-private 를 부른다, lint 기준선 경로 |
-| 12 | 명령 `command` (다른 워커 뒤) | 4 | 1733 | 10 | 12 | 2 | 1 | `tools/ci/error-text-allow.txt` | 보통: 다른 워커의 파일과 겹친다 |
+| 11 | 화면 `screen.phone` | 20 | 3882 | 14 | 16 | 5 | 12 | `android/app/lint-baseline.xml` | 높음: 크기, `PocketopActivity` 와 서로 package-private 를 부른다, lint 기준선 경로 |
+| 12 | 명령 `command` (다른 워커 뒤) | 4 | 1735 | 10 | 11 | 2 | 1 | `tools/ci/error-text-allow.txt` | 보통: 다른 워커의 파일과 겹친다 |
 
-옮긴 묶음: 1 기반 `log` (#PR) · 2 기능 `backup` (#PR) · 3 작은 자리 옮김 (#PR). 그 파일은 아래 표에서 새 자리에 있다.
+옮긴 묶음: 1 기반 `log` (#PR) · 2 기능 `backup` (#PR) · 3 작은 자리 옮김 (#PR) · 4 기능 `monitorapp` (#PR). 그 파일은 아래 표에서 새 자리에 있다.
 
 묶음마다 더 볼 것:
 
-- **4. 기능 `monitorapp`**: `MonitorApps` 는 `Session` 이 쥐고 `PocketopActivity` 가 연다. `DesktopApp`·`MoonlightApp` 이 `PocketopActivity` 를 아는 것(어긋남)은 옮긴 뒤에도 남는다: 경계 고침 카드의 몫.
 - **5. 기능 `input` 으로 합치기**: `InputCapture` 가 `shellinput` 의 받는 쪽을 쓰고 `shellinput` 은 `input.KeyStroke`·`KeyLocations` 를 써서 옮기면 `input ↔ shellinput` 이 물린다: 값 타입 둘을 아래로 떼거나 `InputCapture` 를 따로 두는 것은 경계 고침 카드. `KeyRoute` 는 `docs/ARCHITECTURE.md`·용어집에 나온다. `AndroidKeyGrab` 은 리플렉션으로 삼성 클래스를 찾는다(우리 이름과 무관, 옮겨도 된다).
 - **6. 기능 `session`**: `pacesetter.PairingReceiver` 가 `PocketopOff`(꺼둠 표시)를 읽어 옮기면 `pacesetter ↔ session` 이 물린다: 꺼둠 표시를 아래(예: `settings`)에 두거나 포트로 넘기는 것은 경계 고침 카드. `Session` 은 `process-check.py` 가 이름으로 본다(`:wayland` 에서 부르지 않기): 접근자 이름은 그대로라 검사도 그대로다. `QuitLater` 는 화면(`PhoneHeadline`·`SettingsUbuntu`·`UbuntuInfo`)을 불러 옮긴 뒤 기능 → 화면 어긋남으로 남는다.
 - **7. 화면 `screen.monitor`**: `MonitorPresentation` 은 `PocketopActivity` 의 필드다. `OverlayView` 는 lint 기준선(`lint-baseline.xml`)에 경로가 있어 같이 고친다(안 고치면 기준선이 안 맞아 lint 가 실패한다).
@@ -64,7 +62,6 @@
 | `CursorSprite` | `screen.monitor` | 7 | 커서 레이어의 SurfaceControl |  |
 | `DebugCommands` | `command` | 12 | adb 디버그 입구 |  |
 | `DebugWords` | `command` | 12 | 디버그 낱말 해석 |  |
-| `DesktopApp` | `monitorapp` | 4 | 데스크탑 모니터 앱 |  |
 | `DesktopText` | `input` | 5 | 데스크탑 한글 내보낼 곳 |  |
 | `FavouriteDesk` | `screen.phone` | 11 | 즐겨찾기 타일 화면 |  |
 | `GuestPictures` | `screen.phone` | 11 | 타일의 게스트 그림 |  |
@@ -76,15 +73,10 @@
 | `KeyboardLayoutWatch` | `input` | 5 | 게스트에 넘길 키보드 배열 |  |
 | `Legal` | `screen.settings` | 8 | 앱에 담은 라이선스 읽기 |  |
 | `LicensePage` | `screen.settings` | 8 | 라이선스 페이지 |  |
-| `MonitorApp` | `monitorapp` | 4 | 모니터 앱 하나의 꼴 |  |
-| `MonitorApps` | `monitorapp` | 4 | 모니터 앱의 앞을 정함 |  |
-| `MonitorModes` | `monitorapp` | 4 | 모니터 모드 고르기 |  |
-| `MonitorNotice` | `monitorapp` | 4 | 모니터 안내의 까닭 |  |
 | `MonitorPresentation` | `screen.monitor` | 7 | 모니터 전체화면 |  |
 | `MonitorShow` | `screen.monitor` | 7 | 모니터 화면을 언제 띄울지 |  |
 | `MonitorStatusPopup` | `screen.phone` | 11 | 모니터 상태 창 |  |
 | `MonitorSummary` | `screen.phone` | 11 | 모니터 요약 |  |
-| `MoonlightApp` | `monitorapp` | 4 | 문라이트 모니터 앱 |  |
 | `MoonlightPage` | `screen.moonlight` | 9 | 문라이트 페이지 |  |
 | `MouseLagProbe` | `input` | 5 | 마우스 지연 재기 |  |
 | `NoticeBoard` | `screen.phone` | 11 | 알림 타일·페이지가 보일 것 |  |
@@ -377,6 +369,17 @@
 | `MemoryKeeper` |  |  |  |  |
 | `MemoryTrim` |  |  |  |  |
 | `package-info` |  |  |  |  |
+
+### `monitorapp`
+
+| 파일 | 갈 곳 | 묶음 | 까닭 | 표시 |
+|---|---|---|---|---|
+| `DesktopApp` |  |  |  |  |
+| `MonitorApp` |  |  |  |  |
+| `MonitorApps` |  |  |  |  |
+| `MonitorModes` |  |  |  |  |
+| `MonitorNotice` |  |  |  |  |
+| `MoonlightApp` |  |  |  |  |
 
 ### `moonlight`
 

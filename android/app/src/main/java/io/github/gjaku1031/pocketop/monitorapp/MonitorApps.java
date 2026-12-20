@@ -1,6 +1,9 @@
-package io.github.gjaku1031.pocketop;
+package io.github.gjaku1031.pocketop.monitorapp;
 
 import android.util.Log;
+
+import io.github.gjaku1031.pocketop.KeyRoute;
+import io.github.gjaku1031.pocketop.PocketopActivity;
 
 /**
  * 모니터 앱 module (#163): 지금 모니터 앱과 그 앞이 무엇인지를 쥔다. 바깥은 '이 앱으로 바꿔라'({@link #open})와
@@ -14,7 +17,7 @@ public final class MonitorApps {
     private static final String TAG = PocketopActivity.TAG;
 
     /** 모니터의 앞 */
-    enum Front {
+    public enum Front {
         /** 데스크탑이 보인다 */
         DESKTOP,
         /** 문라이트 (영상이 오기 전의 상태 글 포함) */
@@ -30,17 +33,17 @@ public final class MonitorApps {
         /** 다른 앱으로 떠난다: 이 앱에 보낸 것을 거둔다 */
         void leave();
         /** 이 앱 몫의 키 갈래({@link KeyRoute.Kind#GUI}·{@code STREAM}·{@code STREAM_HANGUL}). 제 갈래가 아니면 false */
-        boolean key(KeyRoute.Kind kind, Key k);
+        public boolean key(KeyRoute.Kind kind, Key k);
         /** 켜져 있어 전환({@link #switchNext})이 갈 수 있다. 데스크탑에는 묻지 않는다: 늘 갈 수 있다 */
         boolean switchable();
         /** 진짜 뗌이 오지 않을 때 이 앱에 눌러 둔 것을 뗀다 ({@link MonitorApps#releaseInput}). 앞이 아니어도 부른다 */
-        void releaseInput();
+        public void releaseInput();
         /** 단축키 하나를 치고 뗀다 (즐겨찾기 타일, #157). 지금 받을 곳이 없으면 false. layout 은 데스크탑이 자리를 푸는 배열 */
-        default boolean strike(io.github.gjaku1031.pocketop.favourite.Shortcut s, io.github.gjaku1031.pocketop.input.KeyboardLayout layout) { return false; }
+        public default boolean strike(io.github.gjaku1031.pocketop.favourite.Shortcut s, io.github.gjaku1031.pocketop.input.KeyboardLayout layout) { return false; }
         /** 앞일 때 마우스가 갈 컴포지터 (데스크탑) */
-        default io.github.gjaku1031.pocketop.gui.GuiClient gui() { return null; }
+        public default io.github.gjaku1031.pocketop.gui.GuiClient gui() { return null; }
         /** 앞일 때 마우스가 갈 스트림 PC (문라이트) */
-        default io.github.gjaku1031.pocketop.moonlight.StreamInput stream() { return null; }
+        public default io.github.gjaku1031.pocketop.moonlight.StreamInput stream() { return null; }
     }
 
     /**
@@ -49,11 +52,11 @@ public final class MonitorApps {
      * @param modifiers 스트림 PC 에 함께 보내는 수식키 비트 ({@code StreamInput.MOD_*})
      * @param eventTime 안드로이드가 키를 받은 시각 (uptime ms), {@code rxNanos} Pocketop 이 받은 시각 (키 지연 재기 #325)
      */
-    record Key(int code, int scan, int device, boolean down, boolean up, int repeat, int modifiers, long eventTime, long rxNanos,
+    public record Key(int code, int scan, int device, boolean down, boolean up, int repeat, int modifiers, long eventTime, long rxNanos,
                io.github.gjaku1031.pocketop.input.HangulInput.Key hangul) { }
 
     /** 화면 쪽 (Activity): 모니터 화면·폰 타일 */
-    interface Screen {
+    public interface Screen {
         /** 모니터 앱이 바뀌기 직전 (디버그 원 그리기 멈춤) */
         void beforeSwitch();
         /** 모니터 화면의 본문을 지금 상태에 맞춘다 ({@code MonitorPresentation.applyApp}). 모니터 화면이 없으면 아무것도 */
@@ -73,13 +76,13 @@ public final class MonitorApps {
     /** Pocketop 이 일부러 데스크탑을 내린 까닭과 그 아래 글 (백업·다시 설치·데스크탑 끄기). 없으면 null */
     private Integer hold, holdHint;
 
-    MonitorApps(MoonlightApp moonlight) {
+    public MonitorApps(MoonlightApp moonlight) {
         adapters.put(MonitorApp.MOONLIGHT, moonlight);
     }
 
     // ================= 붙기 =================
     /** Activity 가 붙는다: 그 Activity 의 컴포지터를 쓰는 데스크탑 adapter 와 화면 쪽 */
-    void attach(Screen screen, DesktopApp desktop) {
+    public void attach(Screen screen, DesktopApp desktop) {
         this.screen = screen;
         this.desktop = desktop;
         adapters.put(MonitorApp.DESKTOP, desktop);
@@ -87,7 +90,7 @@ public final class MonitorApps {
     }
 
     /** 그 화면이 떨어진다 (그새 다른 Activity 가 붙었으면 그대로) */
-    void detach(Screen screen) {
+    public void detach(Screen screen) {
         if (this.screen != screen) return;
         this.screen = null;
         this.desktop = null;
@@ -95,9 +98,9 @@ public final class MonitorApps {
     }
 
     /** 모니터 앱이나 내린 까닭이 바뀌면 r 을 부른다 (폰 타일·머리줄) */
-    void addObserver(Runnable r) { observers.add(r); }
+    public void addObserver(Runnable r) { observers.add(r); }
 
-    void removeObserver(Runnable r) { observers.remove(r); }
+    public void removeObserver(Runnable r) { observers.remove(r); }
 
     private void changed() { for (Runnable r : observers) r.run(); }
 
@@ -106,7 +109,7 @@ public final class MonitorApps {
      * 이 앱으로 바꾼다. 떠나는 앱의 adapter 가 거두고(데스크탑: 눌린 키 떼기, 문라이트: 연결만 끊기), 오는 앱이 켠다.
      * 데스크탑을 끈 뒤('데스크탑 꺼짐' 안내)에 데스크탑을 고르면 다시 띄운다. 뜨지 않거나 잇달아 죽어 멈춘 데스크탑도 그렇다 (#114). 백업·다시 설치 동안은 그대로 둔다 (끝나면 그쪽이 다시 띄운다)
      */
-    void open(MonitorApp to) {
+    public void open(MonitorApp to) {
         enter(to);
         if (to == MonitorApp.DESKTOP && hold != null && hold == MonitorNotice.QUIT) setHold(null, null);
         else if (to == MonitorApp.DESKTOP && desktop != null && desktopFailed()) desktop.restart();
@@ -132,7 +135,7 @@ public final class MonitorApps {
     }
 
     /** 데스크탑이 앞이 아니면 데스크탑으로 (게스트가 주소를 열었다, {@code BrowserOpen.Port}) */
-    void showDesktop() { if (app != MonitorApp.DESKTOP) open(MonitorApp.DESKTOP); }
+    public void showDesktop() { if (app != MonitorApp.DESKTOP) open(MonitorApp.DESKTOP); }
 
     /** 전환이 갈 앱: {@link MonitorApp} 에 적힌 차례로 지금 앱 다음의 켜진 것. 없으면 null */
     private MonitorApp next() {
@@ -150,7 +153,7 @@ public final class MonitorApps {
      * 남는다 (#15 정한 것 7). 갈 곳이 없으면 아무 일도 없다.
      * 키보드·마우스를 다시 잡는 일은 입력 잡기 module 이 한다 ({@link InputCapture#route}, #352)
      */
-    void switchNext() {
+    public void switchNext() {
         MonitorApp to = next();
         if (to == null) return;
         Log.i(TAG, "단축키 Q → 모니터 앱 " + to.id + " 로");
@@ -171,7 +174,7 @@ public final class MonitorApps {
     }
 
     /** 데스크탑 끄기 (데스크탑 페이지 타일, 디버그 gui quit, ADR-0031 결정 2): 데스크탑 타일로 다시 띄운다 ({@link #open}) */
-    void quitDesktop() { hold(MonitorNotice.QUIT, MonitorNotice.QUIT_HINT); }
+    public void quitDesktop() { hold(MonitorNotice.QUIT, MonitorNotice.QUIT_HINT); }
 
     /** {@link #hold} 이 끝남: 그 까닭으로 내린 채면 풀고 데스크탑을 다시 띄운다 (모니터가 있으면 Surface 를 넘긴다) */
     public void release(int why) {
@@ -188,21 +191,21 @@ public final class MonitorApps {
     }
 
     /** 모니터 화면이 보이는 안내가 바뀌었다 (#114): 폰 화면이 데스크탑 타일을 다시 그린다 */
-    void noticeChanged() { changed(); }
+    public void noticeChanged() { changed(); }
 
     /** 안내가 읽는 게스트 상태가 바뀌었다 (설치가 끝남): 모니터 화면이 안내를 다시 정하게 한다 */
-    void refreshNotice() { if (screen != null) screen.applyFront(); }
+    public void refreshNotice() { if (screen != null) screen.applyFront(); }
 
     // ================= 입력 =================
     /** 키 갈래 판단에 지금 모니터 앱을 적는다 ({@link KeyRoute} 는 순수 함수 그대로) */
-    void fillRoute(KeyRoute.Input in) {
+    public void fillRoute(KeyRoute.Input in) {
         in.guiApp = app == MonitorApp.DESKTOP;
         in.moonlightApp = app == MonitorApp.MOONLIGHT;
         in.canSwitch = () -> next() != null;
     }
 
     /** 앱 몫의 키 갈래를 지금 앱의 adapter 로. 늘 먹는다 */
-    boolean key(KeyRoute.Kind kind, Key k) {
+    public boolean key(KeyRoute.Kind kind, Key k) {
         Adapter a = adapters.get(app);
         if (a != null) a.key(kind, k);
         return true;
@@ -214,33 +217,33 @@ public final class MonitorApps {
      * 남으면 그 뒤에 친 글자가 조합이 된다 (#98).
      * 스트림 PC 의 키·버튼 (#85·#352, 문라이트 adapter): 스트림을 만든 적이 없으면 아무 일도 없다
      */
-    void releaseInput() {
+    public void releaseInput() {
         for (Adapter a : adapters.values()) a.releaseInput();
     }
 
     /** 모니터의 앞에 단축키를 친다 (#157). 안내가 떠 있거나 PC 에 붙어 있지 않으면 아무것도 보내지 않고 false */
-    boolean strike(io.github.gjaku1031.pocketop.favourite.Shortcut s, io.github.gjaku1031.pocketop.input.KeyboardLayout layout) {
+    public boolean strike(io.github.gjaku1031.pocketop.favourite.Shortcut s, io.github.gjaku1031.pocketop.input.KeyboardLayout layout) {
         Adapter a = adapters.get(app);
         return a != null && front() != Front.NOTICE && a.strike(s, layout);
     }
 
     /** 마우스가 갈 컴포지터: 데스크탑이 앞일 때만 */
-    io.github.gjaku1031.pocketop.gui.GuiClient gui() { Adapter a = adapters.get(app); return a == null ? null : a.gui(); }
+    public io.github.gjaku1031.pocketop.gui.GuiClient gui() { Adapter a = adapters.get(app); return a == null ? null : a.gui(); }
 
     /** 마우스가 갈 스트림 PC: 문라이트일 때만 */
-    io.github.gjaku1031.pocketop.moonlight.StreamInput stream() { Adapter a = adapters.get(app); return a == null ? null : a.stream(); }
+    public io.github.gjaku1031.pocketop.moonlight.StreamInput stream() { Adapter a = adapters.get(app); return a == null ? null : a.stream(); }
 
     // ================= 읽기 =================
-    MonitorApp app() { return app; }
+    public MonitorApp app() { return app; }
 
     /** 모니터의 앞. 데스크탑이면 모니터 안내까지 정한다 (게스트 상태를 읽는다) */
-    Front front() {
+    public Front front() {
         if (app == MonitorApp.MOONLIGHT) return Front.MOONLIGHT;
         return notice().kind == MonitorNotice.Kind.NONE ? Front.DESKTOP : Front.NOTICE;
     }
 
     /** 데스크탑의 모니터 안내 (보일 수 있으면 {@link MonitorNotice#NONE}). 문라이트여도 데스크탑 쪽을 답한다 */
-    MonitorNotice notice() {
+    public MonitorNotice notice() {
         MonitorNotice.State st = new MonitorNotice.State();
         if (desktop != null) desktop.readNotice(st);
         st.held = hold;
@@ -249,14 +252,14 @@ public final class MonitorApps {
     }
 
     /** 데스크탑이 뜨지 않는다 (잇달아 죽어 멈췄거나 너무 오래 걸림): 우분투 데스크탑 타일이 다시 띄운다 (#114) */
-    boolean desktopFailed() { return notice().kind == MonitorNotice.Kind.FAILED; }
+    public boolean desktopFailed() { return notice().kind == MonitorNotice.Kind.FAILED; }
 
     /** 모니터 화면이 컴포지터의 SurfaceView 를 보인다: 데스크탑이고 Pocketop 이 내리지 않았다 (Surface 가 있어야 컴포지터가 데스크탑을 띄운다) */
-    boolean guiSurface() { return app == MonitorApp.DESKTOP && hold == null; }
+    public boolean guiSurface() { return app == MonitorApp.DESKTOP && hold == null; }
 
     /** 모니터 화면이 문라이트 영상 SurfaceView 를 보인다 (스트림은 Surface 가 있어야 연결을 시작한다) */
-    boolean streamSurface() { return app == MonitorApp.MOONLIGHT; }
+    public boolean streamSurface() { return app == MonitorApp.MOONLIGHT; }
 
     /** Pocketop 이 일부러 데스크탑을 내린 까닭 (없으면 null) */
-    Integer hold() { return hold; }
+    public Integer hold() { return hold; }
 }

@@ -1,12 +1,15 @@
-package io.github.gjaku1031.pocketop;
+package io.github.gjaku1031.pocketop.monitorapp;
+
+import io.github.gjaku1031.pocketop.KeyRoute;
+import io.github.gjaku1031.pocketop.PocketopActivity;
 
 /**
  * 데스크탑 모니터 앱의 adapter ({@link MonitorApps}): 키를 컴포지터로 보내고, 데스크탑을 떠나거나 내릴 때 게스트에 눌린 키를 뗀다.
  * 모니터 안내에 쓸 데스크탑 상태(설치·떴는지)도 여기서 읽는다. Activity 마다 하나 (그 Activity 의 컴포지터 연결을 쓴다)
  */
-final class DesktopApp implements MonitorApps.Adapter {
+public final class DesktopApp implements MonitorApps.Adapter {
     /** 컴포지터(:wayland)와 게스트 쪽. 운영은 {@code GuiClient}·{@code GuestState} */
-    interface Compositor {
+    public interface Compositor {
         /** 물리 키의 스캔코드(= Linux evdev) 누름·뗌 */
         void key(int scan, boolean down);
         /** 컴포지터 프로세스째 내린다 */
@@ -30,7 +33,7 @@ final class DesktopApp implements MonitorApps.Adapter {
      */
     private final java.util.Set<Integer> keysDown = new java.util.HashSet<>();
 
-    DesktopApp(Compositor compositor, io.github.gjaku1031.pocketop.input.HangulInput.Composition text) {
+    public DesktopApp(Compositor compositor, io.github.gjaku1031.pocketop.input.HangulInput.Composition text) {
         this.compositor = compositor;
         this.text = text;
     }

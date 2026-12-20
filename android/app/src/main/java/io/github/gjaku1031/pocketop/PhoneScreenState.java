@@ -2,6 +2,7 @@ package io.github.gjaku1031.pocketop;
 
 import io.github.gjaku1031.pocketop.camera.CameraList;
 import io.github.gjaku1031.pocketop.media.MicChoice;
+import io.github.gjaku1031.pocketop.monitorapp.MonitorApp;
 import io.github.gjaku1031.pocketop.text.Texts;
 
 import java.util.ArrayList;

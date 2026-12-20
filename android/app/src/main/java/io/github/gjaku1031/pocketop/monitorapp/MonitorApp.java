@@ -1,4 +1,4 @@
-package io.github.gjaku1031.pocketop;
+package io.github.gjaku1031.pocketop.monitorapp;
 
 /**
  * 모니터 앱: 모니터 화면에 지금 떠 있는 것 (GLOSSARY). 우분투 데스크탑과 문라이트다 (ADR-0031 결정 1).
@@ -13,12 +13,12 @@ public enum MonitorApp {
     MOONLIGHT("moonlight");
 
     /** 디버그 인텐트(gui "app <id>", 폰 관문 RESTORE_APP)가 쓰는 이름 */
-    final String id;
+    public final String id;
 
     MonitorApp(String id) { this.id = id; }
 
     /** 이름으로 찾는다. 없거나 모르는 이름이면 null (열지 않는다) */
-    static MonitorApp of(String id) {
+    public static MonitorApp of(String id) {
         for (MonitorApp a : values()) if (a.id.equals(id)) return a;
         return null;
     }

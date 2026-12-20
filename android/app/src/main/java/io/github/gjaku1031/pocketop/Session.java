@@ -3,6 +3,9 @@ package io.github.gjaku1031.pocketop;
 import android.content.Context;
 import android.util.Log;
 
+import io.github.gjaku1031.pocketop.monitorapp.MonitorApp;
+import io.github.gjaku1031.pocketop.monitorapp.MonitorApps;
+import io.github.gjaku1031.pocketop.monitorapp.MoonlightApp;
 import io.github.gjaku1031.pocketop.moonlight.MoonlightStream;
 import io.github.gjaku1031.pocketop.terminal.TerminalBackend;
 
