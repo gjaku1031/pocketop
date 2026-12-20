@@ -28,7 +28,7 @@ public class PocketopApp extends Application implements io.github.gjaku1031.pock
                 java.util.List<String> gone = io.github.gjaku1031.pocketop.settings.RetiredAppFiles.sweep(getFilesDir());
                 if (!gone.isEmpty()) android.util.Log.i("Pocketop", "없앤 기능의 앱 파일 치움: " + gone);
                 io.github.gjaku1031.pocketop.report.AndroidCrash.sweep(this);
-                io.github.gjaku1031.pocketop.connectrace.DumpableCheck.log(this);   // 문 좁히기가 기대는 것 (ADR-0074)
+                io.github.gjaku1031.pocketop.door.DumpableCheck.log(this);   // 문 좁히기가 기대는 것 (ADR-0074)
             }, "pocketop-retired-app-files").start();
         }
     }

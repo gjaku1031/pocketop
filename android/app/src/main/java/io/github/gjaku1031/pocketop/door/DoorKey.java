@@ -1,4 +1,4 @@
-package io.github.gjaku1031.pocketop.connectrace;
+package io.github.gjaku1031.pocketop.door;
 
 import android.security.keystore.KeyGenParameterSpec;
 import android.security.keystore.KeyProperties;
@@ -18,11 +18,11 @@ import java.security.spec.ECGenParameterSpec;
 /**
  * 앱이 상주 셋의 문에서 앱임을 보이는 서명 키 (ADR-0074). Android Keystore 의 EC P-256 키라 비밀 키는 keystore2 밖으로 나오지 않는다:
  * 앱의 파일에도, 앱 메모리에도, 상주의 시작 인자에도 없다. 앱과 uid 가 같은 게스트가 이 키로 서명하려면 keystore2 에 binder 로 직접 말해야 한다.
- * 공개 키는 {@link DoorKeyProvider} 가 상주에게 내준다. 프로세스마다 하나, 아무 스레드에서.
+ * 공개 키는 {@code connectrace.DoorKeyProvider} 가 상주에게 내준다. 프로세스마다 하나, 아무 스레드에서.
  */
 @NotShown("로그")
 public final class DoorKey {
-    static final String TAG = "PocketopDoorKey";
+    public static final String TAG = "PocketopDoorKey";
     private static final String STORE = "AndroidKeyStore", ALIAS = "pocketop-door";
     /** 서명에 걸린 시간을 로그에 남기는 횟수: 처음 몇 번과 그 뒤 이만큼마다 (S24U 에서 값을 잰다, 개인 정보 없음) */
     private static final int LOG_FIRST = 3, LOG_EVERY = 200;
@@ -54,7 +54,7 @@ public final class DoorKey {
      * @throws GeneralSecurityException Keystore 를 쓰지 못함
      * @throws IOException Keystore 를 읽지 못함
      */
-    static synchronized PublicKey publicKey() throws GeneralSecurityException, IOException {
+    public static synchronized PublicKey publicKey() throws GeneralSecurityException, IOException {
         KeyStore ks = load();
         if (!ks.containsAlias(ALIAS)) create();
         return load().getCertificate(ALIAS).getPublicKey();

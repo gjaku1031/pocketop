@@ -12,7 +12,7 @@
 | 셸 uid 상주 | `connectrace/ConnectRaceMain`: 모니터를 꽂는 순간 고주사율을 건다 ([ADR-0030](adr/0030-connect-race-resident-shell-process.md)) |
 | 셸 uid 일꾼 상주 | `shellworker/ShellWorkerMain`: 메모리 정리·기준 화면·폰 사용량의 셸 일을 정해 둔 일로만 받는다 ([ADR-0073](adr/0073-shell-worker-resident.md)). 메인의 `shellworker.ShellWorker` 가 띄우고 맡긴다. 닿지 않으면 그 기능은 셸 길(무선 디버깅)로 간다 |
 | 셸 uid 입력 상주 | `shellinput/ShellInputMain`: 바깥 키보드·마우스를 직접 읽고 독점해 메인에 넘긴다 ([ADR-0037](adr/0037-input-read-in-shell.md)). 메인의 `shellinput.ShellInput` 이 띄우고 붙는다 (기본 끔) |
-| 상주 셋의 문 | `connectrace/DoorAuth`: 상대 uid, 앱의 Keystore 서명(`DoorKey`), 상주의 제 키(`.pub`, 문 증명), 시한. 상주는 공개 키를 앱의 `DoorKeyProvider` 에게서 `content call` 로 받는다 ([ADR-0074](adr/0074-resident-doors-keystore-signature.md)) |
+| 상주 셋의 문 | `door/DoorAuth`: 상대 uid, 앱의 Keystore 서명(`DoorKey`), 상주의 제 키(`.pub`, 문 증명), 시한. 상주는 공개 키를 앱의 `DoorKeyProvider` 에게서 `content call` 로 받는다 ([ADR-0074](adr/0074-resident-doors-keystore-signature.md)) |
 | 게스트 | `files/linuxfs` 의 우분투 프로그램들. 앱과 같은 uid 로 돈다 |
 
 - `PocketopService`(포그라운드)가 메인 프로세스와 **세션**을 붙잡는다. 화면(`PocketopActivity`)을 닫아도 세션은 이어진다. 화면은 세션에 붙고 떨어질 뿐이다.

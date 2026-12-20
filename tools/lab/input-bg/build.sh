@@ -19,7 +19,7 @@ tmp=$(mktemp -d); trap 'rm -rf "$tmp"; in_wsl "rm -f $id.tgz $id.sh $id.apk $id.
 mkdir -p "$tmp/src/keeper" "$tmp/src/probe"
 cp -r "$here/keeper/AndroidManifest.xml" "$here/keeper/src" "$tmp/src/keeper/"
 cp -r "$here/probe/src" "$tmp/src/probe/"
-cp "$app/connectrace/DoorAuth.java" "$app/shellinput/InputDoor.java" "$app/shellinput/InputWire.java" "$tmp/src/probe/src/"
+cp "$app/door/DoorAuth.java" "$app/shellinput/InputDoor.java" "$app/shellinput/InputWire.java" "$tmp/src/probe/src/"
 tar -C "$tmp/src" -czf "$tmp/$id.tgz" keeper probe
 cat > "$tmp/$id.sh" <<EOS
 #!/bin/bash

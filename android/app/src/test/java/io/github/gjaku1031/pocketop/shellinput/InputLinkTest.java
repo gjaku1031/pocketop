@@ -5,8 +5,8 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import io.github.gjaku1031.pocketop.connectrace.DoorAuth;
-import io.github.gjaku1031.pocketop.connectrace.TestDoorKeys;
+import io.github.gjaku1031.pocketop.door.DoorAuth;
+import io.github.gjaku1031.pocketop.door.TestDoorKeys;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;

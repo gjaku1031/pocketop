@@ -9,7 +9,7 @@
  *   {@link io.github.gjaku1031.pocketop.connectrace.ModePick}(모드 고르기) · {@link io.github.gjaku1031.pocketop.connectrace.QtiDisplayConfig}(HAL 바인더 호출) ·
  *   {@link io.github.gjaku1031.pocketop.connectrace.SamsungPlugHint}(화면보다 먼저 오는 USB·DP 신호: 빠른 폴링을 켤 때) ·
  *   {@link io.github.gjaku1031.pocketop.connectrace.Rehearsal}(예열용 가짜 연결) ·
- *   {@link io.github.gjaku1031.pocketop.connectrace.Residents}(상주가 하나만 돌게). 앱 Context 가 없다: 안드로이드 프레임워크와 이 패키지,
+ *   {@link io.github.gjaku1031.pocketop.door.Residents}(상주가 하나만 돌게). 앱 Context 가 없다: 안드로이드 프레임워크와 이 패키지,
  *   {@code pacesetter.SfDump} 만 쓴다.</li>
  * <li>Pocketop 앱 (메인 프로세스): {@link io.github.gjaku1031.pocketop.connectrace.ConnectRace} 가 Pocketop 의 셸 권한(게스트 adb, ADR-0025)으로
  *   상주를 띄우고 내리고 상태를 묻는다. 셸에 보낼 명령 줄은 {@link io.github.gjaku1031.pocketop.connectrace.RaceShell}.</li>

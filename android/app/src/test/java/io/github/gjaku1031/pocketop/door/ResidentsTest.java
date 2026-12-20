@@ -1,4 +1,4 @@
-package io.github.gjaku1031.pocketop.connectrace;
+package io.github.gjaku1031.pocketop.door;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;

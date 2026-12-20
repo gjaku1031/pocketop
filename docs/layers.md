@@ -94,6 +94,7 @@ private final CommandScreen phoneScreen;   … phoneScreen.toast(kind, text);
 | `childlimit` | 기능 | 자식 프로세스 32 개 한도 풀기 |
 | `clip` | 기능 | 클립보드 허브 (폰 ↔ 데스크탑 ↔ 스트림 PC) |
 | `connectrace` | 기능 | 셸 uid 상주: 모니터를 꽂는 순간 고주사율 |
+| `door` | 기능 | 셸 uid 상주 셋(`connectrace`·`shellinput`·`shellworker`)이 함께 쓰는 문: 상대 확인·서명·키, 상주 하나만 돌게, 앞 판 상주 갈아 치우기 |
 | `favourite` | 기능 | 즐겨찾기 타일의 값과 실행 |
 | `guest` | 기능 | 게스트 우분투: 런타임·설치·tar·게스트 파일 |
 | `gui` | 기능 | `:wayland` 컴포지터 서비스와 메인 쪽 연결, 데스크탑 수명, 소리 내기 |

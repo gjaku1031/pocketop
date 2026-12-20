@@ -1,6 +1,6 @@
 package io.github.gjaku1031.pocketop.shellworker;
 
-import io.github.gjaku1031.pocketop.connectrace.DoorAuth;
+import io.github.gjaku1031.pocketop.door.DoorAuth;
 import io.github.gjaku1031.pocketop.text.NotShown;
 
 import java.io.ByteArrayOutputStream;

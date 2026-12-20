@@ -1,5 +1,7 @@
 package io.github.gjaku1031.pocketop.connectrace;
 
+import io.github.gjaku1031.pocketop.door.DoorKey;
+import io.github.gjaku1031.pocketop.door.DoorKeys;
 import android.content.ContentProvider;
 import android.content.ContentValues;
 import android.database.Cursor;

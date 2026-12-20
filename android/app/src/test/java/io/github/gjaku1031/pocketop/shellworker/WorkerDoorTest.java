@@ -4,8 +4,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import io.github.gjaku1031.pocketop.connectrace.DoorAuth;
-import io.github.gjaku1031.pocketop.connectrace.TestDoorKeys;
+import io.github.gjaku1031.pocketop.door.DoorAuth;
+import io.github.gjaku1031.pocketop.door.TestDoorKeys;
 
 import java.io.IOException;
 import java.net.InetAddress;
@@ -156,8 +156,8 @@ class WorkerDoorTest {
             });
             WorkerDoor.Reply r = WorkerDoor.call(ss.getLocalPort(), TestDoorKeys.make().app(), WorkerRequest.of(WorkerVerb.WHO));
             assertFalse(r.reached(), "새 앱은 옛 문과 말하지 않는다: 셸 길로 간다");
-            assertEquals(io.github.gjaku1031.pocketop.connectrace.LegacyResident.Outcome.QUIT,
-                    io.github.gjaku1031.pocketop.connectrace.LegacyResident.retire(ss.getLocalPort(), token, WorkerDoor.LEGACY_HELLO, WorkerDoor.BIND,
+            assertEquals(io.github.gjaku1031.pocketop.door.LegacyResident.Outcome.QUIT,
+                    io.github.gjaku1031.pocketop.door.LegacyResident.retire(ss.getLocalPort(), token, WorkerDoor.LEGACY_HELLO, WorkerDoor.BIND,
                             out -> DoorAuth.writeLine(out, WorkerRequest.of(WorkerVerb.QUIT).line())));
             assertEquals("quit", old.get(5, TimeUnit.SECONDS));
         }

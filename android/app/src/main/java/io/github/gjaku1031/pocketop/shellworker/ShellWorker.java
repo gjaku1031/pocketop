@@ -6,7 +6,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.util.Log;
 
-import io.github.gjaku1031.pocketop.connectrace.DoorAuth;
+import io.github.gjaku1031.pocketop.door.DoorAuth;
 import io.github.gjaku1031.pocketop.pacesetter.Monitor;
 import io.github.gjaku1031.pocketop.pacesetter.PhoneCommand;
 import io.github.gjaku1031.pocketop.settings.PocketopSettings;
@@ -35,7 +35,7 @@ public final class ShellWorker {
     static final String PREFS = "pocketop-shell-worker";
     private static final String LEGACY_TOKEN = "token", DOOR_TOKEN = "doorToken";   // 문 토큰은 지난 것: 지운다
     /** 앱의 문 서명 키 (ADR-0074) */
-    private final DoorAuth.Signer signer = io.github.gjaku1031.pocketop.connectrace.DoorKey.signer();
+    private final DoorAuth.Signer signer = io.github.gjaku1031.pocketop.door.DoorKey.signer();
     private static final long SHELL_MS = 20_000;
     /** 띄운 뒤 문이 열리기를 기다리는 횟수와 간격 */
     private static final int WAIT_TRIES = 6;
@@ -85,8 +85,8 @@ public final class ShellWorker {
 
     /** 앱의 서명 키와 상주가 적어 둔 공개 키 (ADR-0074) */
     private DoorAuth.App side() {
-        return new DoorAuth.App(signer, io.github.gjaku1031.pocketop.connectrace.DoorKeys.residentKey(
-                io.github.gjaku1031.pocketop.connectrace.DoorKeys.pubFile(WorkerDoor.PORT_FILE)));
+        return new DoorAuth.App(signer, io.github.gjaku1031.pocketop.door.DoorKeys.residentKey(
+                io.github.gjaku1031.pocketop.door.DoorKeys.pubFile(WorkerDoor.PORT_FILE)));
     }
 
     /**
@@ -97,7 +97,7 @@ public final class ShellWorker {
         if (prefs.contains(DOOR_TOKEN)) prefs.edit().remove(DOOR_TOKEN).apply();
         String old = prefs.getString(LEGACY_TOKEN, null);
         if (old == null) return;
-        io.github.gjaku1031.pocketop.connectrace.LegacyResident.Outcome o = io.github.gjaku1031.pocketop.connectrace.LegacyResident.retire(
+        io.github.gjaku1031.pocketop.door.LegacyResident.Outcome o = io.github.gjaku1031.pocketop.door.LegacyResident.retire(
                 DoorAuth.readPort(WorkerDoor.PORT_FILE), old, WorkerDoor.LEGACY_HELLO, WorkerDoor.BIND,
                 out -> DoorAuth.writeLine(out, WorkerRequest.of(WorkerVerb.QUIT).line()));
         Log.i(TAG, "앞 판 일꾼 상주 끝내기 → " + o);
