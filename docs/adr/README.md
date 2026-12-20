@@ -65,7 +65,7 @@
 | [0069](0069-app-features-and-ubuntu-features.md) | 앱의 기능과 우분투의 기능: 마켓과 확장 엔진을 없앤다 | 채택 |
 | [0070](0070-command-line-and-grades.md) | MCP 대신 명령줄 `pocketop` 하나, 등급 넷, 모든 기능은 명령으로 | 채택 |
 | [0071](0071-wine-one-prefix-and-wrapper.md) | Wine 은 앱 기능: `wine` 감싸개 하나, 윈도우 폴더는 `~/.wine` 하나 | 채택 |
-| [0072](0072-screen-command-feature-and-comments.md) | 화면 → 명령 → 기능의 한 방향, 기능별 패키지, 공부하는 사람이 읽는 주석 | 채택 |
+| [0072](0072-screen-command-feature-and-comments.md) | 화면 → 명령 → 기능의 한 방향, 기능별 패키지, 공부하는 사람이 읽는 주석 | 채택 (결정 2 하지 않음) |
 | [0073](0073-shell-worker-resident.md) | 일꾼 상주: 꽂힌 동안의 셸 일(메모리 정리·기준 화면·폰 사용량)을 셸 uid 의 상주에게 정해 둔 일로만 | 채택 |
 | [0074](0074-resident-doors-keystore-signature.md) | 상주 셋의 문: 토큰 대신 Android Keystore 서명으로 앱만 닿게 좁힌다 | 채택 |
 
