@@ -27,7 +27,7 @@
 |---|---|
 | 조립 | 맨 위: 매니페스트의 진입점(`PocketopActivity`·`PocketopService`·`PocketopApp`·리시버들·`GuideActivity`·`RestartActivity`), 조립(`PocketopDebugWords`, `Watchdog`) |
 | 화면 | `screen.phone`(폰 화면과 그 페이지), `screen.settings`, `screen.monitor`(모니터 창·커서), `screen.moonlight`, `screen.terminal`, `screen.notice`(모달의 뷰), `screen.guide`(설치 가이드의 뷰), 그리기 부품 `ui` |
-| 명령 | `command`: 명령 코어와 입구, 명령이 기능에 닿는 포트(`PocketopCommands`·`ScreenFeatures`), adb 디버그 입구(`DebugCommands`) |
+| 명령 | `command`: 명령 코어와 입구, 명령이 기능에 닿는 포트(`PocketopCommands`, 폰 화면은 `CommandScreen` 으로: 구현은 화면 층의 `screen.ScreenFeatures`), adb 디버그 입구(`DebugCommands`) |
 | 기능 | `session`(세션·종료·꺼둠), `monitorapp`(데스크탑과 문라이트), `input`, `backup`, `guest`, `gui`, `moonlight`, `pacesetter`, `notice`, `notify`, `settings`, `setup`, `widget`, `report`, `terminal`, `update`, `usage`, 그 밖의 작은 것 |
 | 기반 | `log`(로그 가리기), `text`, `failure`, `capability` |
 

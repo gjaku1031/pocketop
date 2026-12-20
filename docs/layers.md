@@ -34,23 +34,23 @@ private static final String TAG = "Pocketop";   // 폰 화면과 같은 태그 (
 // 전: pacesetter/MonitorFeed.java
 public static MonitorFeed of(Context c) { return ((PocketopApp) c.getApplicationContext()).monitor(); }
 // 후: 기능이 쥔다 (PocketopApp 에서는 지운다)
-public static MonitorFeed of(Context c) { Monitors.make(c); return Monitors.feed; }
+public static MonitorFeed of(Context c) { return MonitorParts.monitor(c); }
 ```
 
 **3. 기능이 조립의 일(서비스 띄우기)을 부름** → 기능 쪽 인터페이스, 앱이 구현.
 ```java
 // 전: camera/CameraFeed.java
 io.github.gjaku1031.pocketop.PocketopService.mediaOpening(app);
-// 후: media/MediaForeground.java 가 "카메라·마이크를 열기 전에 포그라운드를 다시 걸어 달라" 고 말하고, PocketopApp 이 구현한다
-MediaForeground.opening(app);
+// 후: media/MediaHost.java 가 "카메라·마이크를 열기 전에 포그라운드를 다시 걸어 달라" 고 말하고, PocketopApp 이 구현한다
+MediaHost.opening(app);
 ```
 
 **4. 포트의 구현이 엉뚱한 층에 있음** → 구현을 그것이 만지는 것의 층으로 옮긴다. 명령이 화면에 닿아야 하면, 명령 쪽에 포트를 두고 **화면이 구현해 꽂는다** (`attach`).
 ```java
 // 전: command/PocketopCommands.java 가 화면을 쥔다
 private PocketopActivity activity;   … activity.toast(kind, text);
-// 후: 명령 쪽 포트 command/CommandScreen, PocketopActivity 가 구현해 attach(this)
-private CommandScreen screen;        … screen.toast(kind, text);
+// 후: 명령 쪽 포트 command/CommandScreen. 화면 층의 screen/ScreenFeatures 가 구현해 앱이 넘기고, PocketopActivity 는 거기에 attach(this)
+private final CommandScreen phoneScreen;   … phoneScreen.toast(kind, text);
 ```
 
 **5. 화면 패키지에 있는 순수 모델을 아래가 씀** → 모델을 그것을 쓰는 가장 아래 패키지로 옮긴다. 뷰를 아래에서 만들어야 하면 위가 만드는 길(공장)을 넘긴다.

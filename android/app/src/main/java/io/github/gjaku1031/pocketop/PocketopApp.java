@@ -50,6 +50,11 @@ public class PocketopApp extends Application implements io.github.gjaku1031.pock
         RestartActivity.restart(this);
     }
 
+    /** 명령이 닿는 폰 화면: 화면 층의 구현을 넘긴다 ({@link io.github.gjaku1031.pocketop.command.PocketopCommands.Host}) */
+    @Override public io.github.gjaku1031.pocketop.command.CommandScreen commandScreen() {
+        return io.github.gjaku1031.pocketop.screen.ScreenFeatures.get(this);
+    }
+
     /** 메인 스레드에서 ({@code SettingEffects.of}) */
     @Override public io.github.gjaku1031.pocketop.settings.SettingEffects settingEffects() {
         if (settingEffects == null) settingEffects = new io.github.gjaku1031.pocketop.settings.SettingEffects(new io.github.gjaku1031.pocketop.settings.SettingEffects.Apps() {

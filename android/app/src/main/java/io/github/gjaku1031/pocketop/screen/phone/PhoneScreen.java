@@ -521,7 +521,7 @@ public class PhoneScreen implements TileGrid.Listener {
             else session.headline().progress(DEBUG_PROGRESS, text);
             return (text == null ? "진행 글 끝" : "진행 글") + " — 머리줄: " + headlineText();
         }));
-        d.attach("page", DebugWords.page(p -> { show(p); return pageText(); }));   // 그린 타일·줄 (실기 비교, #482)
+        d.attach("page", DebugWords.page(PhoneScreenTiles.Page.class, p -> { show(p); return pageText(); }));   // 그린 타일·줄 (실기 비교, #482)
         d.attach("notice", sub -> {
             io.github.gjaku1031.pocketop.notice.AndroidNotices n = io.github.gjaku1031.pocketop.notice.AndroidNotices.of(act);
             if (sub.equals("skip on") || sub.equals("skip off")) n.skip.set(sub.endsWith("on"));

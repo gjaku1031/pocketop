@@ -114,6 +114,7 @@
 | `Command` |  |  |  |  |
 | `CommandCatalog` |  |  |  |  |
 | `Commands` |  |  |  |  |
+| `CommandScreen` |  |  | 명령이 닿는 폰 화면의 포트 (구현은 `screen.ScreenFeatures`) |  |
 | `CommandSocket` |  |  |  |  |
 | `CommandStatus` |  |  |  |  |
 | `CommandToken` |  |  |  |  |
@@ -144,7 +145,6 @@
 | `RemoteCommands` |  |  |  |  |
 | `Reply` |  |  |  |  |
 | `ScreenCalls` |  |  |  |  |
-| `ScreenFeatures` |  |  |  |  |
 | `ScreenPorts` |  |  |  |  |
 | `ScreenTakeLimit` |  |  |  |  |
 | `SettingsCommands` |  |  |  |  |
@@ -437,6 +437,12 @@
 | `Redactor` |  |  |  |  |
 | `Report` |  |  |  |  |
 | `package-info` |  |  |  |  |
+
+### `screen`
+
+| 파일 | 갈 곳 | 묶음 | 까닭 | 표시 |
+|---|---|---|---|---|
+| `ScreenFeatures` |  |  | 명령의 포트를 폰 화면으로 구현한다 (CommandScreen). 명령은 화면을 모른다 |  |
 
 ### `screen.guide`
 

@@ -13,6 +13,7 @@ import android.view.KeyEvent;
 import android.view.WindowManager;
 
 import io.github.gjaku1031.pocketop.command.DebugCommands;
+import io.github.gjaku1031.pocketop.command.DebugWords;
 import io.github.gjaku1031.pocketop.command.PocketopCommands;
 import io.github.gjaku1031.pocketop.input.AndroidKeyGrab;
 import io.github.gjaku1031.pocketop.input.DesktopText;
@@ -300,7 +301,7 @@ public class PocketopActivity extends Activity implements Session.Ui, MouseContr
         // 살아 있는 세션이 있으면 다시 붙고, 없으면 만든다. 순서는 Session.attach 가 정한다
         session.attach(this);
         session.apps().attach(appScreen, desktopApp);
-        PocketopCommands.get(this).attach(this);   // 명령의 백업·상태가 이 화면을 본다 (#302)
+        io.github.gjaku1031.pocketop.screen.ScreenFeatures.get(this).attach(this);   // 명령의 백업·상태가 이 화면을 본다 (#302)
         io.github.gjaku1031.pocketop.settings.SettingEffects.of(this).attach(settingScreen);   // 바뀐 설정을 이 화면에 바로 (#459)
         session.moonlight().setListener(streamListener);
         clips = new io.github.gjaku1031.pocketop.clip.ClipboardHub(this, gui, session.moonlight());
@@ -411,7 +412,7 @@ public class PocketopActivity extends Activity implements Session.Ui, MouseContr
         // 세션은 끝내지 않는다: 떨어진다고만 알린다. 문라이트 스트림도 그대로 이어진다 (Surface 는 위에서 이미 돌려줬다)
         session.apps().detach(appScreen);
         session.detach(this);
-        PocketopCommands.get(this).detach(this);
+        io.github.gjaku1031.pocketop.screen.ScreenFeatures.get(this).detach(this);
         io.github.gjaku1031.pocketop.settings.SettingEffects.of(this).detach(settingScreen);
         io.github.gjaku1031.pocketop.guest.GuestInstall.get(this).clearGuestUsers(guestUsers);
         super.onDestroy();
@@ -689,7 +690,7 @@ public class PocketopActivity extends Activity implements Session.Ui, MouseContr
     /**
      * 무선 디버깅 타일 (#499): {@code adb_wifi_enabled} 를 확인 없이 뒤집는다. 못 바꾸면 머리줄에 까닭('권한 없음' 등) 짧은 글과
      * 개발자 옵션의 무선 디버깅 화면. 다시 켜지면 연결 순간 경주가 상주를 다시 띄운다 (ConnectRace 의 '무선 디버깅 켜짐'). 메인 스레드.
-     * @return 바뀐 뒤 상태 {@link #WIRELESS_ON}·{@link #WIRELESS_OFF}, 못 바꿨으면 까닭 ({@code WirelessDebugging.set}). 디버그 답
+     * @return 바뀐 뒤 상태 {@link DebugWords#WIRELESS_ON}·{@link DebugWords#WIRELESS_OFF}, 못 바꿨으면 까닭 ({@code WirelessDebugging.set}). 디버그 답
      */
     String toggleWireless() {
         boolean was = io.github.gjaku1031.pocketop.pacesetter.WirelessDebugging.on(this);
@@ -705,14 +706,8 @@ public class PocketopActivity extends Activity implements Session.Ui, MouseContr
             return why.text();
         }
         Log.i(TAG, "무선 디버깅 타일: " + (was ? "켜짐 → 꺼짐" : "꺼짐 → 켜짐"));
-        return was ? WIRELESS_OFF : WIRELESS_ON;
+        return was ? DebugWords.WIRELESS_OFF : DebugWords.WIRELESS_ON;
     }
-
-    /** {@link #toggleWireless} 의 답 */
-    @NotShown("디버그 인텐트의 답")
-    public static final String WIRELESS_ON = "켜짐";
-    @NotShown("디버그 인텐트의 답")
-    public static final String WIRELESS_OFF = "꺼짐";
 
     /**
      * 종료 타일 (#496): 확인 없이 Pocketop 을 통째로 끈다 ({@link PocketopQuit}). 긴 일이 돌면 아무것도 끄지 않고 머리줄에 '… 끝나면 다시 눌러 주세요'.
