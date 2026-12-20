@@ -3,6 +3,7 @@ package io.github.gjaku1031.pocketop;
 import android.app.Application;
 
 import io.github.gjaku1031.pocketop.guest.LinuxRuntime;
+import io.github.gjaku1031.pocketop.backup.AndroidBackupPort;
 
 /** 앱 전체에서 쓰는 Context 를 우분투 런타임과 화면 틀 글꼴에 넘긴다. 프로세스에 하나인 모니터 module·기준 화면 일꾼·도는 주사율·백업 진행 module 을 쥔다 */
 public class PocketopApp extends Application {
@@ -15,7 +16,7 @@ public class PocketopApp extends Application {
     /** 설정 반영 표 (#459). 화면 없이 할 일은 여기 앱 Context 로, 화면 할 일은 PocketopActivity 가 붙인다. 처음 부를 때 만든다 */
     private io.github.gjaku1031.pocketop.settings.SettingEffects settingEffects;
     /** 백업 진행 module (#480): 명령·디버그 백업이 모두 여기서 잡는다. 처음 부를 때 만든다 */
-    private io.github.gjaku1031.pocketop.guest.BackupRunner backups;
+    private io.github.gjaku1031.pocketop.backup.BackupRunner backups;
 
     @Override public void onCreate() {
         super.onCreate();
@@ -99,8 +100,8 @@ public class PocketopApp extends Application {
     }
 
     /** 아무 스레드에서 */
-    public synchronized io.github.gjaku1031.pocketop.guest.BackupRunner backups() {
-        if (backups == null) backups = new io.github.gjaku1031.pocketop.guest.BackupRunner(new AndroidBackupPort(this), io.github.gjaku1031.pocketop.guest.GuestWork.PROCESS);
+    public synchronized io.github.gjaku1031.pocketop.backup.BackupRunner backups() {
+        if (backups == null) backups = new io.github.gjaku1031.pocketop.backup.BackupRunner(new AndroidBackupPort(this), io.github.gjaku1031.pocketop.guest.GuestWork.PROCESS);
         return backups;
     }
 

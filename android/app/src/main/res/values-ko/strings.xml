@@ -983,7 +983,7 @@
     <string name="fetch_too_big">받는 파일이 예상보다 큼 (다른 파일일 수 있음)</string>
     <string name="fetch_dropped">받는 중 연결 끊김</string>
 
-    <!-- 백업 (guest/Backup*): 진행 줄과 실패 -->
+    <!-- 백업 (backup/Backup*): 진행 줄과 실패 -->
     <string name="backup_busy">다른 백업이 실행 중. 끝난 뒤 다시 호출할 것</string>
     <string name="backup_needs_screen">폰에서 Pocketop 화면을 한 번 연 뒤 다시 호출할 것 (우분투 데스크톱을 먼저 꺼야 하고, 그 길이 폰 화면에 있음)</string>
     <string name="backup_export_failed">백업을 내보낼 수 없습니다</string>

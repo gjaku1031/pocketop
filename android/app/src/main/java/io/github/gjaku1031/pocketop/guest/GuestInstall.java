@@ -529,7 +529,7 @@ public final class GuestInstall {
      * 지워진 파일을 쥐고 있다가 새 rootfs 의 다른 라이브러리를 띄워 죽거나 새 홈에 옛 설정을 쓴다. 끝나지 않는 것이 있으면 던진다.
      * 짝은 {@link #resumeGuest} (던졌을 때도 부른다)
      */
-    void stopGuest(File root) throws IOException {
+    public void stopGuest(File root) throws IOException {
         ubuntuOff.run();
         onMain(GuestUsers::stop, Texts.get(R.string.install_users_stopped));
         try {
@@ -544,7 +544,7 @@ public final class GuestInstall {
     }
 
     /** {@link #stopGuest} 로 멈춘 쪽을 지금의 rootfs 에서 다시 띄운다 */
-    void resumeGuest() { onMain(GuestUsers::resume, null); }
+    public void resumeGuest() { onMain(GuestUsers::resume, null); }
 
     /** 새 rootfs 를 만드는 곳 (files/ 기준) */
     private static final String NEW = "linuxfs.new";

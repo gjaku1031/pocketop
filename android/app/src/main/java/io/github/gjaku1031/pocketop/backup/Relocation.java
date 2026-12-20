@@ -1,4 +1,4 @@
-package io.github.gjaku1031.pocketop.guest;
+package io.github.gjaku1031.pocketop.backup;
 
 import java.io.ByteArrayOutputStream;
 import java.io.File;
@@ -12,6 +12,8 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import io.github.gjaku1031.pocketop.guest.LinuxRuntime;
+import io.github.gjaku1031.pocketop.guest.TarExtract;
 
 /**
  * 백업 안의 우분투를 지금 앱의 자리로 옮기는 규칙 (#103). 백업을 만든 앱의 패키지 이름은 머리표에서 받는다: 코드에 적어 둔 이름은 없다.

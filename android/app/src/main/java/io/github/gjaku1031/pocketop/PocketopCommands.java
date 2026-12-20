@@ -79,7 +79,7 @@ import io.github.gjaku1031.pocketop.log.LogRedact;
  * 명령은 뒷 스레드에서 돈다. Pocketop 의 것(세션·업데이트·문라이트·화면)은 메인 스레드 것이라 {@link #onMain} 으로 넘겨 부른다.
  * 바뀐 설정은 설정 반영 표({@link io.github.gjaku1031.pocketop.settings.SettingEffects}, #459)가 반영한다: 화면 없이 할 일과, 화면이 떠 있으면 그 화면 할 일.
  */
-final class PocketopCommands {
+public final class PocketopCommands {
     static final String TAG = "PocketopCommand";
     /** 메인 스레드의 답을 기다리는 상한 */
     private static final long MAIN_WAIT_SEC = 30;
@@ -226,7 +226,7 @@ final class PocketopCommands {
         String done = jobs.load(BuildConfig.VERSION_CODE);
         if (done != null) announceLater(done);
         // 앞 프로세스가 하다 죽은 우분투 일 (#17): 설치는 이어서 하고, 백업과 아직 바꾸기 전이던 다시 설치는 안 됐다고 알린다
-        if (io.github.gjaku1031.pocketop.guest.LastBackup.interrupted(app)) ((PocketopApp) app).backups().interrupted();
+        if (io.github.gjaku1031.pocketop.backup.LastBackup.interrupted(app)) ((PocketopApp) app).backups().interrupted();
         String cut = GuestInstall.get(app).resume();
         if (cut != null) announceLater(cut);
         // 앱을 올린 뒤 깔린 데스크톱의 GPU 드라이버가 옛 판이면 그것만 받아 갈아 끼운다 (메인 결정 12-20)
@@ -315,7 +315,7 @@ final class PocketopCommands {
     private PocketopSettings settings() { return new PocketopSettings(app); }
 
     /** 게스트 경로의 폰 쪽 파일 */
-    static File guestFile(String guestPath) {
+    public static File guestFile(String guestPath) {
         return GuestPath.host(LinuxRuntime.root(), "/home/" + LinuxRuntime.USER, new File("/storage/emulated/0"), guestPath);
     }
 
@@ -576,10 +576,10 @@ final class PocketopCommands {
     // ================= 우분투 =================
     private final io.github.gjaku1031.pocketop.command.UbuntuFacts facts = new io.github.gjaku1031.pocketop.command.UbuntuFacts() {
         @Override public String lastBackup() {
-            return io.github.gjaku1031.pocketop.guest.LastBackup.text(io.github.gjaku1031.pocketop.guest.LastBackup.at(app), System.currentTimeMillis(), java.time.ZoneId.systemDefault());
+            return io.github.gjaku1031.pocketop.backup.LastBackup.text(io.github.gjaku1031.pocketop.backup.LastBackup.at(app), System.currentTimeMillis(), java.time.ZoneId.systemDefault());
         }
         @Override public boolean monitorOpen() { return onMain(PocketopCommands.this::monitorOpen); }
-        @Override public String fileName(String picked) { return io.github.gjaku1031.pocketop.guest.Backup.displayName(app, android.net.Uri.parse(picked)); }
+        @Override public String fileName(String picked) { return io.github.gjaku1031.pocketop.backup.Backup.displayName(app, android.net.Uri.parse(picked)); }
     };
 
     private final class GuestPort implements GuestCommands.Port {

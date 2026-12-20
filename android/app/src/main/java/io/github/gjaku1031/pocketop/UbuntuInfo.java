@@ -2,12 +2,12 @@ package io.github.gjaku1031.pocketop;
 
 import android.content.Context;
 
-import io.github.gjaku1031.pocketop.guest.BackupRunner;
+import io.github.gjaku1031.pocketop.backup.BackupRunner;
 import io.github.gjaku1031.pocketop.guest.GuestInstall;
 import io.github.gjaku1031.pocketop.guest.GuestSize;
 import io.github.gjaku1031.pocketop.guest.GuestState;
 import io.github.gjaku1031.pocketop.guest.GuestWork;
-import io.github.gjaku1031.pocketop.guest.LastBackup;
+import io.github.gjaku1031.pocketop.backup.LastBackup;
 import io.github.gjaku1031.pocketop.guest.LinuxRuntime;
 import io.github.gjaku1031.pocketop.text.Texts;
 

@@ -10,7 +10,7 @@ import android.util.Log;
  * 세션에 하나 (Activity 보다 오래 산다). 문라이트 adapter 는 세션의 스트림을 쓰므로 늘 있고, 데스크탑 adapter 와 화면 쪽
  * ({@link Screen})은 Activity 가 붙을 때 받는다 ({@link #attach}). 안드로이드 없이 돈다 (JVM 시험). 메인 스레드 전용.
  */
-final class MonitorApps {
+public final class MonitorApps {
     private static final String TAG = PocketopActivity.TAG;
 
     /** 모니터의 앞 */
@@ -162,7 +162,7 @@ final class MonitorApps {
      * 데스크탑을 내린다 (백업·다시 설치·데스크탑 끄기): 데스크탑에 눌린 키를 떼고, 모니터 화면이 Surface 를 거두고(다시 띄우지 않게),
      * 컴포지터를 내린다. 모니터는 그 까닭의 안내. hint 가 null 이면 '끝나면 다시 띄운다'. 짝은 {@link #release}.
      */
-    void hold(int why, Integer hint) {
+    public void hold(int why, Integer hint) {
         setHold(why, hint);
         if (desktop != null) desktop.down();
         if (screen != null) screen.applyFront();
@@ -174,7 +174,7 @@ final class MonitorApps {
     void quitDesktop() { hold(MonitorNotice.QUIT, MonitorNotice.QUIT_HINT); }
 
     /** {@link #hold} 이 끝남: 그 까닭으로 내린 채면 풀고 데스크탑을 다시 띄운다 (모니터가 있으면 Surface 를 넘긴다) */
-    void release(int why) {
+    public void release(int why) {
         if (hold == null || hold != why) return;   // 그새 다른 까닭(데스크탑 끄기 등)으로 바뀌었다
         setHold(null, null);
         if (screen != null) screen.applyFront();

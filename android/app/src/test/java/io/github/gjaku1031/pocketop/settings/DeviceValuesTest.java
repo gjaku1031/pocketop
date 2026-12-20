@@ -4,7 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import io.github.gjaku1031.pocketop.guest.BackupPrefs;
+import io.github.gjaku1031.pocketop.backup.BackupPrefs;
 
 import org.junit.jupiter.api.Test;
 
@@ -63,7 +63,7 @@ class DeviceValuesTest {
         assertTrue(backup.contains("if (BackupPrefs.included(name)) all.put(name"), "담을 때");
         assertTrue(backup.contains("if (!BackupPrefs.included(f.getKey())) continue;"), "넣을 때");
         // 화면의 복원(keepLocked=false)도 이 폰의 열쇠는 지금 값 그대로
-        Map<String, Object> out = io.github.gjaku1031.pocketop.guest.BackupPrefsAccess.replaced("pocketop",
+        Map<String, Object> out = io.github.gjaku1031.pocketop.backup.BackupPrefsAccess.replaced("pocketop",
                 Map.of(PocketopSettings.DEVELOPER, true, "phoneTextSize", 20), Map.of("phoneTextSize", 14), false);
         assertEquals(Map.of("phoneTextSize", 20), out);
     }

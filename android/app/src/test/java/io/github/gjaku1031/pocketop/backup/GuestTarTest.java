@@ -1,4 +1,4 @@
-package io.github.gjaku1031.pocketop.guest;
+package io.github.gjaku1031.pocketop.backup;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -25,7 +25,7 @@ import java.util.List;
  * 우분투 칸을 tar 로: 이름이 UTF-8 이 아닌 파일(실기 11-30 에 File.list() 가 abort)도 바이트 그대로 왕복한다 (#231).
  * 이 VM 의 GNU tar 로 묶고 푼다 (운영은 게스트 GNU tar 로 묶고 시스템 tar 로 푼다).
  */
-class GuestTarTest {
+public class GuestTarTest {
     @TempDir Path dir;
 
     static final GuestTar.Command LOCAL = args -> {
@@ -35,7 +35,7 @@ class GuestTarTest {
         return new ProcessBuilder(a);
     };
 
-    static byte[] sh(File cwd, String script, String... args) throws Exception {
+    public static byte[] sh(File cwd, String script, String... args) throws Exception {
         List<String> a = new ArrayList<>(List.of("bash", "-c", script, "_"));
         a.addAll(List.of(args));
         Process p = new ProcessBuilder(a).directory(cwd).redirectErrorStream(true).start();

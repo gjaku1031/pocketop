@@ -119,7 +119,7 @@ public final class LinuxRuntime {
     public static int generation() { return generation; }
 
     /** rootfs 를 새로 넣었다 (GuestInstall 의 1단계) */
-    static synchronized void rootReplaced() { prepared = false; generation++; }
+    public static synchronized void rootReplaced() { prepared = false; generation++; }
 
     private static final java.util.concurrent.atomic.AtomicBoolean syncingGuestFiles = new java.util.concurrent.atomic.AtomicBoolean();
 

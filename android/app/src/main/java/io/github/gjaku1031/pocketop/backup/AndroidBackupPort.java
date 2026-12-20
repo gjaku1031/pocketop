@@ -1,4 +1,4 @@
-package io.github.gjaku1031.pocketop;
+package io.github.gjaku1031.pocketop.backup;
 
 import android.content.Context;
 import android.net.Uri;
@@ -7,8 +7,6 @@ import android.os.Looper;
 import android.util.Log;
 
 import io.github.gjaku1031.pocketop.failure.ShownFailure;
-import io.github.gjaku1031.pocketop.guest.Backup;
-import io.github.gjaku1031.pocketop.guest.BackupRunner;
 import io.github.gjaku1031.pocketop.text.NotShown;
 import io.github.gjaku1031.pocketop.text.Texts;
 
@@ -18,13 +16,18 @@ import java.util.concurrent.Callable;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
+import io.github.gjaku1031.pocketop.PhoneHeadline;
+import io.github.gjaku1031.pocketop.PocketopActivity;
+import io.github.gjaku1031.pocketop.PocketopCommands;
+import io.github.gjaku1031.pocketop.R;
+import io.github.gjaku1031.pocketop.Session;
 
 /**
  * 백업 진행 module({@link BackupRunner}, #480)의 Pocketop 쪽: 백업 파일 일({@link Backup}), 데스크탑 내리기·풀기(모니터 앱 module),
  * wake lock, 폰 머리줄. 메인 프로세스에 하나 ({@link PocketopApp#backups}).
  * 세션은 메인 스레드에서만, 이미 있을 때만 쓴다 (T21: 화면 없이 세션을 만들지 않는다).
  */
-final class AndroidBackupPort implements BackupRunner.Port {
+public final class AndroidBackupPort implements BackupRunner.Port {
     private static final String TAG = PocketopActivity.TAG;
     /** 머리줄 진행 글의 열쇠 (#461) */
     private static final String HEADLINE_KEY = "backup";
@@ -36,7 +39,7 @@ final class AndroidBackupPort implements BackupRunner.Port {
     private final Context app;
     private final Handler main = new Handler(Looper.getMainLooper());
 
-    AndroidBackupPort(Context app) { this.app = app.getApplicationContext(); }
+    public AndroidBackupPort(Context app) { this.app = app.getApplicationContext(); }
 
     /** 화면(PocketopActivity)이 세션에 붙어 있다: 데스크탑을 내리는 길이 거기 있다 */
     @Override public boolean screen() {
@@ -67,9 +70,9 @@ final class AndroidBackupPort implements BackupRunner.Port {
     /** 수 분짜리 일: 화면이 꺼지거나 Pocketop 이 배경이어도 CPU 가 잠들지 않게 (#231 실기) */
     @Override public Runnable awake(String what) {
         android.os.PowerManager.WakeLock w = Backup.awake(app, what);
-        io.github.gjaku1031.pocketop.guest.LastBackup.running(app, true);
+        io.github.gjaku1031.pocketop.backup.LastBackup.running(app, true);
         return () -> {
-            io.github.gjaku1031.pocketop.guest.LastBackup.running(app, false);
+            io.github.gjaku1031.pocketop.backup.LastBackup.running(app, false);
             w.release();
         };
     }

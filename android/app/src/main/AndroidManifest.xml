@@ -38,7 +38,7 @@
 
     <!-- networkSecurityConfig: 평문 HTTP 는 문라이트 페어링·웹 칸 때문에 허용, 업데이트(GitHub)는 HTTPS 만 (res/xml, #231).
          allowBackup=false: adb backup·클라우드 백업·기기 옮기기가 문라이트 클라이언트 키·우분투 ssh 키를 꺼내 가지 않게.
-         옮기는 길은 Pocketop 백업(guest/Backup, 비밀번호로 암호화) 하나다 (#231) -->
+         옮기는 길은 Pocketop 백업(backup/Backup, 비밀번호로 암호화) 하나다 (#231) -->
     <application
         android:name=".PocketopApp"
         android:label="Pocketop"

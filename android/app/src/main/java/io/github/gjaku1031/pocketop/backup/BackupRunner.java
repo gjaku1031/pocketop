@@ -1,4 +1,4 @@
-package io.github.gjaku1031.pocketop.guest;
+package io.github.gjaku1031.pocketop.backup;
 
 import io.github.gjaku1031.pocketop.R;
 import io.github.gjaku1031.pocketop.failure.FailureText;
@@ -9,6 +9,7 @@ import io.github.gjaku1031.pocketop.text.Texts;
 import java.io.IOException;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
+import io.github.gjaku1031.pocketop.guest.GuestWork;
 
 /**
  * 백업 진행 module (#480): 프로세스에 하나 ({@code PocketopApp.backups}). 한 번에 백업 하나만 돈다 —

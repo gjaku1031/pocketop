@@ -48,7 +48,7 @@ public int changeMouseSpeed(int step) {
 **게스트**
 - 게스트에 까는 스크립트는 저장소의 파일이 원본이다. Java 문자열이나 heredoc 으로 넣지 않는다. shellcheck 가 보지 못한다.
 - `guest/rootfs/` 를 고치면 이미 쓰고 있는 우분투도 앱 업데이트 때 바뀐다. 그 영향을 먼저 본다.
-- 우분투 트리를 Java 로 나열하거나 지우지 않는다. `guest/Trees` 와 `guest/GuestTar` 를 쓴다. UTF-8 이 아닌 파일 이름에서 프로세스가 죽는다 ([F-30](docs/FINDINGS.md#f-30)).
+- 우분투 트리를 Java 로 나열하거나 지우지 않는다. `guest/Trees` 와 `backup/GuestTar` 를 쓴다. UTF-8 이 아닌 파일 이름에서 프로세스가 죽는다 ([F-30](docs/FINDINGS.md#f-30)).
 
 **스트리밍**
 - 언제 붙고 끊는지는 `MoonlightStream`, 기기와 상류 코드를 부르는 일은 `AndroidStreamEngine` 에 둔다. 앞의 것은 안드로이드 클래스를 쓰지 않아 단위 시험이 돈다.
@@ -93,4 +93,4 @@ public int changeMouseSpeed(int step) {
 - 토큰, 키, 비밀번호가 코드·로그·assets 에 들어갔는지
 - 이전 이름(`deck`)을 새로 쓰지 않는다. CI 의 `tools/ci/deck-check.py` 가 막고, 남겨야 하면 까닭과 함께 `tools/ci/deck-allow.txt` 에 적는다 (#201).
   같은 검사가 이름 바꾸기의 흉터(`pocketop#N`, 한 이름이 두 번 겹친 낱말)와 15바이트를 넘는 스레드 이름도 막는다.
-- `filesDir` 에 새로 둔 데이터를 옮겨야 하면 `guest/BackupEntries` 의 목록에 넣었는지 ([ADR-0023](docs/adr/0023-pocketop-backup-encrypted.md))
+- `filesDir` 에 새로 둔 데이터를 옮겨야 하면 `backup/BackupEntries` 의 목록에 넣었는지 ([ADR-0023](docs/adr/0023-pocketop-backup-encrypted.md))

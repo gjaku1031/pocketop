@@ -27,20 +27,20 @@ public final class GuestWork {
     private final List<Runnable> observers = new CopyOnWriteArrayList<>();
 
     /** 잡는다. 다른 일이 쥐고 있으면 false */
-    boolean take(int name) {
+    public boolean take(int name) {
         if (!held.compareAndSet(null, name)) return false;
         failed = null;
         for (Runnable r : observers) r.run();
         return true;
     }
 
-    void free() {
+    public void free() {
         held.set(null);
         for (Runnable r : observers) r.run();
     }
 
     /** 일이 안 됐다. 자리를 비우기 전에 부른다: 듣는 쪽이 {@link #free} 에서 함께 읽는다 */
-    void fail(String title, String why) { failed = new Failure(title, why); }
+    public void fail(String title, String why) { failed = new Failure(title, why); }
 
     /** 설치든 백업이든 마지막 일이 안 된 까닭. 됐거나 한 적이 없으면 null. 다음 일이 시작되면 없어진다 */
     public Failure failed() { return failed; }

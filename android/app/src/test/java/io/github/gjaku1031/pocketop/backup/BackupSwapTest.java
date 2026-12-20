@@ -1,4 +1,4 @@
-package io.github.gjaku1031.pocketop.guest;
+package io.github.gjaku1031.pocketop.backup;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -23,6 +23,8 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import io.github.gjaku1031.pocketop.guest.ImportSwap;
+import io.github.gjaku1031.pocketop.guest.Trees;
 
 /** 복원이 우분투를 바꾸는 자리와, 백업을 쓰기 시작할 때의 마지막 백업 기록 (#17) */
 class BackupSwapTest {

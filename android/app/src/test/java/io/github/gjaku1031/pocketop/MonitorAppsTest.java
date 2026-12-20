@@ -289,17 +289,17 @@ class MonitorAppsTest {
         apps.key(KeyRoute.Kind.GUI, guiKey(29, true));
         log.clear();
 
-        apps.hold(io.github.gjaku1031.pocketop.guest.BackupRunner.Kind.EXPORT.hold, null);
+        apps.hold(io.github.gjaku1031.pocketop.backup.BackupRunner.Kind.EXPORT.hold, null);
 
         assertEquals(List.of("gui key 29 ↑", "apply NOTICE", "gui quit", "tiles"), log, "키 떼기 → Surface 거두기 → 컴포지터 내리기");
         assertFalse(apps.guiSurface());
         assertEquals(MonitorNotice.Kind.HELD, apps.notice().kind);
         assertEquals(Texts.get(MonitorNotice.HELD_HINT), apps.notice().message);
 
-        apps.release(io.github.gjaku1031.pocketop.guest.BackupRunner.Kind.IMPORT.hold);   // 다른 까닭이면 풀지 않는다
+        apps.release(io.github.gjaku1031.pocketop.backup.BackupRunner.Kind.IMPORT.hold);   // 다른 까닭이면 풀지 않는다
         assertFalse(apps.guiSurface());
 
-        apps.release(io.github.gjaku1031.pocketop.guest.BackupRunner.Kind.EXPORT.hold);
+        apps.release(io.github.gjaku1031.pocketop.backup.BackupRunner.Kind.EXPORT.hold);
         assertTrue(apps.guiSurface());
         assertEquals(MonitorApps.Front.DESKTOP, apps.front());
     }

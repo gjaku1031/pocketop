@@ -1,4 +1,4 @@
-package io.github.gjaku1031.pocketop.guest;
+package io.github.gjaku1031.pocketop.backup;
 
 import android.util.Log;
 
@@ -17,6 +17,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import io.github.gjaku1031.pocketop.guest.LinuxRuntime;
 
 /**
  * Pocketop 백업의 우분투 칸(linuxfs/…)을 tar 로 묶고 푼다 (#231).
