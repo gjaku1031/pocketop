@@ -43,4 +43,5 @@ Wine 은 데스크탑을 깔 때 함께 깔린다 (결정 129). 윈도우 폴더
 5. 지우기: `wine uninstaller` 에서 고른다. 윈도우 폴더를 통째로 새로 하려면 `rm -rf ~/.wine` 뒤 다시 띄운다 (깐 프로그램이 모두 지워진다).
 
 - Wine 의 설정은 `winecfg`. 창이 그려지지 않거나 깨지면 `POCKETOP_WINE_GPU=0 wine …` 으로 CPU 그리기를 해 본다 (기본은 GPU).
+- Wine 은 `QT_*`·`VK_*` 처럼 일부 환경 변수를 Windows 프로그램에 넘기지 않는다. 넘기려면 이름 앞에 `WINE` 을 붙인다 (예: `WINEQT_QUICK_BACKEND=software wine …`, Wine 이 `WINE` 을 떼고 넘긴다). 늘 걸려면 `wine reg add 'HKCU\Environment' /v 이름 /t REG_SZ /d 값 /f`.
 - 안 되는 프로그램도 있다. 알려진 것은 [FINDINGS 의 Wine 절](FINDINGS.md#wine)에 있다. 0.6.0 전에 확장으로 깐 Windows 프로그램은 프로그램마다의 옛 폴더를 옮기지 않으므로 `~/.wine` 에 다시 깐다.

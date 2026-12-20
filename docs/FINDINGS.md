@@ -622,11 +622,14 @@
 - 남은 것: 근본 고침은 Wine 의 ucrtbase 에 위 세 함수를 더하는 것이다.
 
 <a id="f-177"></a>
-### F-177. Qt 6.10 으로 만든 x64 Windows 프로그램이 Wine 에서 첫 화면 뒤 다시 그리지 않는다
-- 증상: 창은 뜨지만 글을 쳐도, 체크 상자를 눌러도 화면이 그대로다. 사람에게는 "입력이 안 먹는다" 로 보인다 (12-20 S24U, 알아낸 것은 카카오톡의 Qt6 판).
-- 원인 (확정된 것): 입력은 들어간다. Wayland 기록에 글쇠와 누름이 오고, Qt 의 캐럿 자리는 친 만큼 옮겨 간다. 그런데 `trace+dxgi` 의 `Present` 는 창이 뜰 때 1~2번뿐이고 그 뒤로는 0번이다. Qt 가 다음 그리기를 청하지 않는다. XWayland 로 띄워도, 사람 화면과 떨어진 가상 KWin 에서도 같다. 같은 자리에서 notepad 는 다시 그려진다: Wine 전반이 아니라 Qt 6.10(또는 Qt 6.10 과 Wine 의 조합)의 문제다.
-- 해 보고 듣지 않은 것: `QT_D3D_NO_VBLANK_THREAD=1`, `QT_D3D_MAX_FRAME_LATENCY=0`, `QSG_RENDER_LOOP=basic|threaded`, `QT_QUICK_BACKEND=software`, softpipe, Mesa 의 present 방식 바꾸기. `QSG_RHI_BACKEND=opengl` 은 KWin 이 프로그램을 끊었다.
-- 남은 것: 앱에서 고칠 거리를 찾지 못했다. 짐작은 Qt 의 갱신 요청(vblank 서비스나 타이머)이 Wine 에서 돌아오지 않는 것이다 (Wine 의 `dxgi_output_WaitForVBlank` 는 스텁). x86_64 PC 의 Wine 에서도 재현되는지 보고 상류에 낼 일이다. 그때까지 이런 프로그램은 쓸 수 없다.
+### F-177. Qt 6.9 이후로 만든 x64 Windows 프로그램이 Wine 에서 첫 화면 뒤 다시 그리지 않는다
+- 증상: 창은 뜨지만 글을 쳐도, 체크 상자를 눌러도 화면이 그대로다. 사람에게는 "입력이 안 먹는다" 로 보인다 (12-20 S24U, 알아낸 것은 카카오톡의 Qt6 판). 입력은 들어간다: Qt 의 캐럿 자리는 친 만큼 옮겨 가고, `trace+dxgi` 의 `Present` 는 창이 뜰 때 한 번뿐이다.
+- 원인 (확정): 둘이 겹쳤다.
+  - Qt 6.9 부터 Windows 의 `QWindowsWindow::requestUpdate()` 는 D3D11/12 swapchain 이 있는 창의 다시 그리기를 vblank 스레드(`QDxgiVSyncService`)에 맡긴다. 그 스레드는 `IDXGIOutput::WaitForVBlank()` 가 실패하면 쉬기만 하고 그리기를 청하지 않는다. 물러설 타이머가 없다.
+  - Wine 의 `dxgi_output_WaitForVBlank` 는 `E_NOTIMPL` 을 돌려주는 스텁이다 (Wine master, Hangover 11.16 모두). 그래서 첫 프레임 뒤로 그리기가 오지 않는다.
+- 고침: 감싸개가 `WINEQT_D3D_NO_VBLANK_THREAD=1` 을 기본으로 준다 (사람이 준 값은 그대로). Qt 는 vblank 스레드를 끄고 6.8 까지의 타이머 길로 돈다. 가상 KWin 에서 확인: 그대로면 `Present` 1번·WaitForVBlank 1044번·화면 그대로, 고친 뒤 `Present` 36번·WaitForVBlank 0번·친 글이 보임. Qt 가 아닌 프로그램에는 아무 일도 없다.
+- `WINE` 을 앞에 붙이는 까닭: Wine 은 유닉스 환경의 `QT_`·`VK_` 로 시작하는 변수 등을 Windows 쪽에 넘기지 않고(`dlls/ntdll/unix/env.c` 의 `is_ignored_env_var`), 이름 앞의 `WINE` 은 떼고 넘긴다. 그래서 앞선 조사에서 "해 보고 듣지 않은 것" 으로 적었던 `QT_D3D_NO_VBLANK_THREAD=1`·`QT_D3D_MAX_FRAME_LATENCY=0`·`QT_QUICK_BACKEND=software` 는 프로그램에 닿지 않은 시험이었다 (`WINEQT_QUICK_BACKEND=software` 로 주면 다시 그려진다). `HKCU\Environment` 레지스트리로 준 값은 걸러지지 않는다.
+- 상류: Wine MR 10246 "dxgi: Implement IDXGIOutput::WaitForVBlank()" (아직 합쳐지지 않음, 설명이 바로 Qt 6.9 의 갱신). 뺄 때: 그 MR 이 깔리는 Hangover 에 들어와 `WINEDEBUG=+dxgi` 에 `WaitForVBlank … stub` 이 없을 때.
 
 ## 확장
 

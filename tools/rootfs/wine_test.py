@@ -119,7 +119,7 @@ FAKE_WINE = r"""#!/usr/bin/python3
 import json, os, sys, time
 p, a = os.environ.get("WINEPREFIX", ""), sys.argv[1:]
 keys = ("WINEDEBUG", "WINEDLLOVERRIDES", "FEX_DISKCACHE", "FEX_DISKCACHEANONCACHING", "FEX_APP_CONFIG_LOCATION", "XDG_CURRENT_DESKTOP",
-        "DISPLAY", "LC_ALL", "LIBGL_ALWAYS_SOFTWARE", "XKB_CONFIG_ROOT", "MIMALLOC_DISABLE_REDIRECT", "GALLIUM_DRIVER",
+        "DISPLAY", "LC_ALL", "LIBGL_ALWAYS_SOFTWARE", "XKB_CONFIG_ROOT", "MIMALLOC_DISABLE_REDIRECT", "WINEQT_D3D_NO_VBLANK_THREAD", "GALLIUM_DRIVER",
         "MESA_LOADER_DRIVER_OVERRIDE", "VK_ICD_FILENAMES")
 with open(os.environ["FAKE_LOG"], "a") as f:
     f.write(json.dumps({"args": a, "env": {k: os.environ.get(k) for k in keys}}) + "\n")
@@ -297,16 +297,17 @@ class Wrapper(unittest.TestCase):
         """Pocketop 의 설정을 입히되 사람이 준 값은 그대로. X11 로는 그리지 않는다"""
         self.wine("notepad")
         env = self.calls()[-1]["env"]
-        self.assertEqual(("-all", "mscoree,mshtml=", "1", "0", "KDE", None, "1"),
+        self.assertEqual(("-all", "mscoree,mshtml=", "1", "0", "KDE", None, "1", "1"),
                          tuple(env[k] for k in ("WINEDEBUG", "WINEDLLOVERRIDES", "FEX_DISKCACHE", "FEX_DISKCACHEANONCACHING",
-                                                "XDG_CURRENT_DESKTOP", "DISPLAY", "MIMALLOC_DISABLE_REDIRECT")))
+                                                "XDG_CURRENT_DESKTOP", "DISPLAY", "MIMALLOC_DISABLE_REDIRECT", "WINEQT_D3D_NO_VBLANK_THREAD")))
         self.assertEqual(self.prefix + "/fex-emu/", env["FEX_APP_CONFIG_LOCATION"])
         self.assertIsNone(env["XKB_CONFIG_ROOT"], "한글 배열 목록이 없으면 넣지 않는다")
         os.makedirs(self.d + "/hangul")
-        self.wine("notepad", WINEDEBUG="+seh", FEX_DISKCACHE="0", XDG_CURRENT_DESKTOP="X", MIMALLOC_DISABLE_REDIRECT="0")
+        self.wine("notepad", WINEDEBUG="+seh", FEX_DISKCACHE="0", XDG_CURRENT_DESKTOP="X", MIMALLOC_DISABLE_REDIRECT="0", WINEQT_D3D_NO_VBLANK_THREAD="0")
         env = self.calls()[-1]["env"]
-        self.assertEqual(("+seh", "0", "X", self.d + "/hangul", "0"),
-                         tuple(env[k] for k in ("WINEDEBUG", "FEX_DISKCACHE", "XDG_CURRENT_DESKTOP", "XKB_CONFIG_ROOT", "MIMALLOC_DISABLE_REDIRECT")))
+        self.assertEqual(("+seh", "0", "X", self.d + "/hangul", "0", "0"),
+                         tuple(env[k] for k in ("WINEDEBUG", "FEX_DISKCACHE", "XDG_CURRENT_DESKTOP", "XKB_CONFIG_ROOT", "MIMALLOC_DISABLE_REDIRECT",
+                                                "WINEQT_D3D_NO_VBLANK_THREAD")))
 
     def drawing(self, **more):
         self.wine("notepad", **more)
