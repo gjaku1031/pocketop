@@ -25,7 +25,8 @@ import java.util.concurrent.TimeUnit;
 /**
  * {@link RemoteTunnel} 의 폰 쪽: 게스트의 {@code pocketop-remote} 를 띄우고(출력은 앱 로그로), 열려 있는 동안 알림을 둔다.
  * 알림은 지우지 못하고(ongoing) '닫기' 단추가 있다. 단추는 앱 안의 receiver({@code RemoteCloseReceiver}, exported=false)로
- * 명령 {@code remote close} 를 화면 입구로 부른다.
+ * 명령 {@code remote close} 를 화면 입구로 부른다. 안드로이드 14 부터는 ongoing 알림도 사람이 밀어 지울 수 있다: 지우면 통로도 닫는다
+ * (시간 한도 없이 열린 통로가 보이지 않은 채 남지 않게, deleteIntent 가 같은 '닫기').
  */
 public final class AndroidRemote implements RemoteTunnel.Port, RemoteTunnel.Display {
     /** 앱 로그의 태그 */
@@ -155,11 +156,17 @@ public final class AndroidRemote implements RemoteTunnel.Port, RemoteTunnel.Disp
             channel();
             PendingIntent close = PendingIntent.getBroadcast(app, 0, new Intent(ACTION_CLOSE).setClassName(app, "io.github.gjaku1031.pocketop.RemoteCloseReceiver"),
                     PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
-            String at = android.text.format.DateFormat.getTimeFormat(app).format(new java.util.Date(until));
+            // 밀어 지워도 닫는다 (요청 번호만 다르고 같은 동작): 보이지 않는 통로를 두지 않는다
+            PendingIntent swiped = PendingIntent.getBroadcast(app, 1, new Intent(ACTION_CLOSE).setClassName(app, "io.github.gjaku1031.pocketop.RemoteCloseReceiver"),
+                    PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+            String text = until == 0 ? Texts.get(R.string.remote_notice_text_no_limit)
+                    : Texts.get(R.string.remote_notice_text, android.text.format.DateFormat.getTimeFormat(app).format(new java.util.Date(until)));
             nm.notify(NOTICE_ID, new Notification.Builder(app, CHANNEL)
                     .setSmallIcon(android.R.drawable.stat_sys_upload)
                     .setContentTitle(Texts.get(R.string.remote_notice_title, host))
-                    .setContentText(Texts.get(R.string.remote_notice_text, at))
+                    .setContentText(text)
+                    .setStyle(new Notification.BigTextStyle().bigText(text))
+                    .setDeleteIntent(swiped)
                     .setOngoing(true)
                     .setOnlyAlertOnce(true)
                     .setCategory(Notification.CATEGORY_STATUS)
