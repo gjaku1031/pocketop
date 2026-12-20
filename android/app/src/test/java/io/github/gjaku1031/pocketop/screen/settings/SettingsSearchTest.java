@@ -26,7 +26,7 @@ class SettingsSearchTest {
     private static final SettingsPage.Connection PAIRED = new SettingsPage.Connection(true, Pairing.PAIRED, PacesetterStatus.APPLIED);
 
     private static Values values(Map<String, ?> stored, boolean dev) {
-        return new Values(stored, TermTheme.BUILT_IN, dev, true, "0.1", "", PAIRED, SettingsUbuntu.Ubuntu.NONE, SettingsPage.Token.NONE);
+        return new Values(stored, TermTheme.BUILT_IN, dev, true, "0.1", "", PAIRED, SettingsUbuntu.Ubuntu.NONE);
     }
 
     private static List<String> ids(String q, Values v) { return SettingsSearch.find(q, v).stream().map(SettingsSearch.Hit::id).toList(); }
