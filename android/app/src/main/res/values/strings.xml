@@ -599,6 +599,7 @@
     <!-- 설정의 모니터 묶음 (SettingsPage)과 모니터 상태 글 (PocketopActivity) -->
     <string name="monitor_rate">Refresh rate</string>
     <string name="monitor_rate_waits">%1$s · %2$s after you replug the cable</string>
+    <string name="monitor_slow_plug">Now %1$s · replug the cable for %2$s</string>
     <string name="monitor_rate_next">Applies from the next connection</string>
     <string name="monitor_rate_note">Applies from the next connection. Anything other than 60Hz needs wireless debugging</string>
     <string name="monitor_rate_missing">This monitor doesn’t offer %1$s, so it runs as connected</string>

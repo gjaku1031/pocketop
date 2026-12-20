@@ -599,6 +599,7 @@
     <!-- 설정의 모니터 묶음 (SettingsPage)과 모니터 상태 글 (PocketopActivity) -->
     <string name="monitor_rate">주사율</string>
     <string name="monitor_rate_waits">%1$s · 케이블을 다시 꽂으면 %2$s</string>
+    <string name="monitor_slow_plug">지금 %1$s · 케이블을 다시 꽂으면 %2$s</string>
     <string name="monitor_rate_next">다음 연결부터 적용</string>
     <string name="monitor_rate_note">다음 연결부터 적용. 60Hz가 아니면 무선 디버깅 필요</string>
     <string name="monitor_rate_missing">이 모니터에 %1$s 없음. 연결된 그대로 사용</string>

@@ -119,18 +119,4 @@ public record MonitorSummary(String name, int width, int height, double hz, List
 
     /** 119.998 → '120Hz' (정수로 반올림) */
     static String hzText(double hz) { return String.format(Locale.US, "%dHz", Math.round(hz)); }
-
-    /**
-     * 걸 수 있는 주사율: 지금 해상도(curW x curH)인 모드의 주사율과 그 모드의 대체 주사율({@code Display.Mode.getAlternativeRefreshRates})을
-     * 정수 Hz 로 반올림해 겹침 없이 오름차순. w·h·hz·alt 는 같은 번호끼리 모드 하나 (alt 의 칸은 null 이어도 된다)
-     */
-    static List<Integer> rates(int curW, int curH, int[] w, int[] h, float[] hz, float[][] alt) {
-        TreeSet<Integer> out = new TreeSet<>();
-        for (int i = 0; i < hz.length; i++) {
-            if (w[i] != curW || h[i] != curH) continue;
-            if (hz[i] > 0) out.add(Math.round(hz[i]));
-            if (alt != null && i < alt.length && alt[i] != null) for (float a : alt[i]) if (a > 0) out.add(Math.round(a));
-        }
-        return new ArrayList<>(out);
-    }
 }

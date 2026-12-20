@@ -75,6 +75,28 @@ public final class MonitorFeed {
         return id < 0 ? null : dm.getDisplay(id);
     }
 
+    /**
+     * 그 화면이 지금 해상도에서 걸 수 있는 주사율 ({@link MonitorRate#rates}): 지원 모드의 주사율과 대체 주사율. 폰 화면의 모니터 요약과
+     * 60Hz 로 붙음 알림({@link SlowPlug})이 함께 쓴다
+     *
+     * @param d 모니터의 Display (null 이면 빈 목록)
+     * @return 정수 Hz, 오름차순
+     */
+    public static java.util.List<Integer> rates(Display d) {
+        if (d == null) return java.util.List.of();
+        Display.Mode cur = d.getMode();
+        Display.Mode[] ms = d.getSupportedModes();
+        int[] w = new int[ms.length], hh = new int[ms.length];
+        float[] hz = new float[ms.length];
+        float[][] alt = new float[ms.length][];
+        for (int i = 0; i < ms.length; i++) {
+            w[i] = ms[i].getPhysicalWidth(); hh[i] = ms[i].getPhysicalHeight(); hz[i] = ms[i].getRefreshRate();
+            // 대체 주사율은 안드로이드 12 부터 (minSdk 30): 그 아래는 모드의 주사율만
+            if (io.github.gjaku1031.pocketop.capability.Api.android12()) alt[i] = ms[i].getAlternativeRefreshRates();
+        }
+        return MonitorRate.rates(cur.getPhysicalWidth(), cur.getPhysicalHeight(), w, hh, hz, alt);
+    }
+
     private Monitor.Seen first() {
         Display[] ds = dm.getDisplays(DisplayManager.DISPLAY_CATEGORY_PRESENTATION);
         if (ds.length == 0) return null;

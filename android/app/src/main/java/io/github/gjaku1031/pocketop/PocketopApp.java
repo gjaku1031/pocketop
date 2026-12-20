@@ -13,7 +13,7 @@ import io.github.gjaku1031.pocketop.text.NotShown;
 public class PocketopApp extends Application implements io.github.gjaku1031.pocketop.settings.SettingEffects.Host,
         io.github.gjaku1031.pocketop.media.MediaHost, io.github.gjaku1031.pocketop.guest.GuestInstall.Host,
         io.github.gjaku1031.pocketop.session.Session.Host, io.github.gjaku1031.pocketop.command.PocketopCommands.Host,
-        io.github.gjaku1031.pocketop.pacesetter.WirelessAutoOff.Host {
+        io.github.gjaku1031.pocketop.pacesetter.WirelessAutoOff.Host, io.github.gjaku1031.pocketop.pacesetter.SlowPlug.Host {
     /** 설정 반영 표. 화면 없이 할 일은 여기 앱 Context 로, 화면 할 일은 PocketopActivity 가 붙인다. 처음 부를 때 만든다 */
     private io.github.gjaku1031.pocketop.settings.SettingEffects settingEffects;
 
@@ -58,6 +58,26 @@ public class PocketopApp extends Application implements io.github.gjaku1031.pock
     @Override public void wirelessAutoOffSaid(boolean warn, String text) {
         io.github.gjaku1031.pocketop.session.Session s = io.github.gjaku1031.pocketop.session.Session.ifMade();
         if (s != null) s.headline().toast(warn ? io.github.gjaku1031.pocketop.headline.PhoneHeadline.Toast.WARN : io.github.gjaku1031.pocketop.headline.PhoneHeadline.Toast.INFO, text);
+    }
+
+    /** 연결 순간 경주의 목표 주사율 ({@link io.github.gjaku1031.pocketop.pacesetter.SlowPlug.Host}) */
+    @Override public int slowPlugTargetHz() { return new io.github.gjaku1031.pocketop.settings.PocketopSettings(this).monitorHz(); }
+
+    /** 지금 붙은 모니터가 걸 수 있는 주사율 ({@link io.github.gjaku1031.pocketop.pacesetter.SlowPlug.Host}) */
+    @Override public java.util.List<Integer> slowPlugRates() {
+        return io.github.gjaku1031.pocketop.pacesetter.MonitorFeed.rates(io.github.gjaku1031.pocketop.pacesetter.MonitorFeed.of(this).display());
+    }
+
+    /**
+     * 60Hz 로 붙었다고 머리줄에 경고로 알린다: 모니터 구석에도 같은 글이 뜨고 몇 초 뒤 사라진다 ({@link io.github.gjaku1031.pocketop.pacesetter.SlowPlug.Host}).
+     * 폰 화면이 세션에 붙어 있을 때만: 모니터 구석 알림은 그 화면의 모니터 창이 띄운다
+     */
+    @Override public boolean slowPlugSaid(int nowHz, int targetHz) {
+        io.github.gjaku1031.pocketop.session.Session s = io.github.gjaku1031.pocketop.session.Session.ifMade();
+        if (s == null || !s.hasUi()) return false;
+        s.headline().toast(io.github.gjaku1031.pocketop.headline.PhoneHeadline.Toast.WARN,
+                io.github.gjaku1031.pocketop.text.Texts.get(R.string.monitor_slow_plug, nowHz + "Hz", targetHz + "Hz"));
+        return true;
     }
 
     /** 게스트의 주소 열기가 명령과 같은 되풀이 한도를 탄다 ({@link io.github.gjaku1031.pocketop.session.Session.Host}) */

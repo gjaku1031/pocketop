@@ -263,17 +263,7 @@ final class AndroidPhoneScreenSources {
     private static PhoneScreenGather.Display display(Display d) {
         if (d == null) return null;
         Display.Mode cur = d.getMode();
-        Display.Mode[] ms = d.getSupportedModes();
-        int[] w = new int[ms.length], hh = new int[ms.length];
-        float[] hz = new float[ms.length];
-        float[][] alt = new float[ms.length][];
-        for (int i = 0; i < ms.length; i++) {
-            w[i] = ms[i].getPhysicalWidth(); hh[i] = ms[i].getPhysicalHeight(); hz[i] = ms[i].getRefreshRate();
-            // 대체 주사율은 안드로이드 12 부터 (minSdk 30): 그 아래는 모드의 주사율만
-            if (io.github.gjaku1031.pocketop.capability.Api.android12()) alt[i] = ms[i].getAlternativeRefreshRates();
-        }
         // 주사율 칸은 도는 주사율 (도는 주사율 원천): Display 모드 값은 경주로 120Hz 에 붙은 모니터를 60Hz 로 알린다 (F-39)
-        return new PhoneScreenGather.Display(d.getName(), cur.getPhysicalWidth(), cur.getPhysicalHeight(),
-                MonitorSummary.rates(cur.getPhysicalWidth(), cur.getPhysicalHeight(), w, hh, hz, alt));
+        return new PhoneScreenGather.Display(d.getName(), cur.getPhysicalWidth(), cur.getPhysicalHeight(), MonitorFeed.rates(d));
     }
 }

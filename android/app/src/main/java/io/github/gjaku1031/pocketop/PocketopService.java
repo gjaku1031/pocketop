@@ -97,6 +97,8 @@ public class PocketopService extends Service {
         // 페어링한 키가 7일 뒤에 풀리지 않게
         io.github.gjaku1031.pocketop.pacesetter.AndroidKeyExpiry.of(app).start();
         io.github.gjaku1031.pocketop.pacesetter.ActualRefreshFeed.of(app);   // 도는 주사율을 듣기 시작한다: 문라이트·데스크탑보다 먼저 재 둔다
+        // 목표보다 낮게(60Hz) 붙은 꽂음을 머리줄·모니터 구석에 한 번 알린다: 경주가 진 것을 아무 말 없이 두지 않는다
+        io.github.gjaku1031.pocketop.pacesetter.SlowPlug.of(app).start(app);
         // 메인 프로세스만 죽었다 다시 떴으면 돌고 있는 데스크탑을 묶는다. 아래의 메모리 정리보다 먼저: 안 묶으면 그것이 데스크탑을 죽인다 (F-150)
         compositor = new io.github.gjaku1031.pocketop.gui.CompositorHold(app);
         compositor.holdIfRunning();
