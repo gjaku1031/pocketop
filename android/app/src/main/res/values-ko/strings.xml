@@ -684,10 +684,9 @@
     <string name="page_hint_pair">아래 순서대로 PC를 준비한 뒤 ‘PC 추가’</string>
     <string name="page_hint_connect">‘연결’을 누르면 선택한 PC에 연결</string>
     <string name="page_hint_show">‘모니터에 띄우기’를 누르면 모니터가 게임 스트리밍으로 바뀌고 선택한 PC에 연결</string>
-    <string name="page_card_connecting">연결 중…</string>
-    <string name="page_card_connect">눌러서 연결</string>
-    <string name="page_card_selected">고른 PC</string>
-    <string name="page_card_select">눌러서 고르기</string>
+    <string name="page_pc_connecting">연결 중…</string>
+    <string name="page_pc_selected">선택한 PC</string>
+    <string name="page_pc_select">선택</string>
     <string name="page_ok">확인</string>
     <string name="page_cancel">취소</string>
     <string name="page_add_pc">PC 추가</string>

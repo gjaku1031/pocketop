@@ -83,4 +83,20 @@ class MoonlightPageTest {
     void PC_가_하나라도_있으면_안내가_없다() {
         assertEquals(List.of(), MoonlightPage.guide(true));
     }
+
+    @Test
+    void 고르지_않은_PC_는_선택_단추와_주소만() {
+        MoonlightPage.PcLook l = MoonlightPage.pcLook(State.IDLE, false);
+        assertNull(l.state());
+        assertEquals("선택", l.action());
+        assertEquals("선택", MoonlightPage.pcLook(State.STREAMING, false).action(), "다른 PC 가 붙어 있어도 고를 수 있다");
+    }
+
+    @Test
+    void 고른_PC_는_연결이_없을_때만_연결_단추() {
+        assertEquals(new MoonlightPage.PcLook("선택한 PC", MoonlightPage.Tone.ON, "연결"), MoonlightPage.pcLook(State.IDLE, true));
+        assertEquals(new MoonlightPage.PcLook("연결 중…", MoonlightPage.Tone.CAUTION, null), MoonlightPage.pcLook(State.CONNECTING, true));
+        assertEquals(new MoonlightPage.PcLook("연결됨", MoonlightPage.Tone.ON, null), MoonlightPage.pcLook(State.STREAMING, true));
+        assertNull(MoonlightPage.pcLook(State.PAIRING, true).action(), "페어링 중에는 누를 일이 없다 (끊기는 상태 띠)");
+    }
 }
