@@ -47,9 +47,44 @@ public final class AndroidRemote implements RemoteTunnel.Port, RemoteTunnel.Disp
         nm = this.app.getSystemService(NotificationManager.class);
     }
 
-    @Override public RemoteTunnel.Running start(String host, String token, long seconds) throws IOException {
+    /**
+     * 앞 프로세스가 남긴 "열려 있음" 알림을 걷는다: 앱이 죽으면 통로 토큰도 사라져 통로는 이미 쓸 수 없다. 앱이 뜰 때 한 번.
+     */
+    public void forgetOld() { nm.cancel(NOTICE_ID); }
+
+    @Override public String resolve(String host) throws IOException {
         if (!LinuxRuntime.available() || !LinuxRuntime.prepared()) throw new ShownFailure(Texts.get(R.string.remote_no_ubuntu));
-        Process p = LinuxRuntime.process("/usr/bin/python3", PROGRAM, host, Long.toString(seconds)).redirectErrorStream(true).start();
+        Process p = LinuxRuntime.process("/usr/bin/python3", PROGRAM, "--resolve", host).redirectErrorStream(true).start();
+        p.getOutputStream().close();
+        String answer = null;
+        try (BufferedReader out = new BufferedReader(new InputStreamReader(p.getInputStream(), StandardCharsets.UTF_8))) {
+            for (String line; (line = out.readLine()) != null; ) {
+                if (answer == null && (line.startsWith("@dest ") || line.startsWith("@fail"))) answer = line;
+                else Log.i(TAG, clean(line));
+            }
+        } finally {
+            stop(p);
+        }
+        if (answer != null && answer.startsWith("@dest ")) return clean(answer.substring(6));
+        String why = answer != null && answer.startsWith("@fail ") ? clean(answer.substring(6)) : Texts.get(R.string.remote_open_failed);
+        Log.w(TAG, "닿을 곳을 읽지 못함: " + host + " — " + why);
+        throw new ShownFailure(why);
+    }
+
+    /** 우분투 프로그램이 준 글을 폰 글·로그에 실어도 되게: 제어 글자와 방향 글자를 ? 로, 200자까지 (게스트 쪽도 다듬지만 한 번 더) */
+    static String clean(String s) {
+        StringBuilder b = new StringBuilder();
+        for (int i = 0; i < s.length() && b.length() < 200; i++) {
+            char c = s.charAt(i);
+            boolean bad = c < 0x20 || (c >= 0x7f && c < 0xa0) || c == 0x200e || c == 0x200f || (c >= 0x202a && c <= 0x202e) || (c >= 0x2066 && c <= 0x2069);
+            b.append(bad ? '?' : c);
+        }
+        return b.toString();
+    }
+
+    @Override public RemoteTunnel.Running start(String host, String destination, String token, long seconds) throws IOException {
+        if (!LinuxRuntime.available() || !LinuxRuntime.prepared()) throw new ShownFailure(Texts.get(R.string.remote_no_ubuntu));
+        Process p = LinuxRuntime.process("/usr/bin/python3", PROGRAM, host, Long.toString(seconds), destination).redirectErrorStream(true).start();
         try (OutputStream in = p.getOutputStream()) {
             in.write((token + "\n").getBytes(StandardCharsets.US_ASCII));   // 토큰은 명령줄 인자에 두지 않는다
         }
@@ -59,7 +94,7 @@ public final class AndroidRemote implements RemoteTunnel.Port, RemoteTunnel.Disp
             try (BufferedReader out = new BufferedReader(new InputStreamReader(p.getInputStream(), StandardCharsets.UTF_8))) {
                 for (String line; (line = out.readLine()) != null; ) {
                     if (!told && (line.equals("@ready") || line.startsWith("@fail"))) { told = first.offer(line); continue; }
-                    Log.i(TAG, line);
+                    Log.i(TAG, clean(line));
                 }
             } catch (IOException e) {
                 Log.i(TAG, "출력을 다 읽지 못함 (통로 프로그램이 끝남)");
@@ -77,7 +112,7 @@ public final class AndroidRemote implements RemoteTunnel.Port, RemoteTunnel.Disp
         }
         if (!"@ready".equals(line)) {
             stop(p);
-            String why = line != null && line.startsWith("@fail ") ? line.substring(6) : Texts.get(R.string.remote_open_failed);
+            String why = line != null && line.startsWith("@fail ") ? clean(line.substring(6)) : Texts.get(R.string.remote_open_failed);
             Log.w(TAG, "통로를 열지 못함: " + host + " — " + why);
             throw new ShownFailure(why);
         }
@@ -103,9 +138,21 @@ public final class AndroidRemote implements RemoteTunnel.Port, RemoteTunnel.Disp
 
     @Override public long wall() { return System.currentTimeMillis(); }
 
+    @Override public boolean canShow() {
+        // 알림 권한(안드로이드 13+)을 거절했거나 앱의 알림·이 채널을 꺼 두었으면 "열려 있음" 을 보일 수 없다 → 열지 않는다
+        channel();
+        if (!nm.areNotificationsEnabled()) return false;
+        NotificationChannel ch = nm.getNotificationChannel(CHANNEL);
+        return ch == null || ch.getImportance() != NotificationManager.IMPORTANCE_NONE;
+    }
+
+    private void channel() {
+        nm.createNotificationChannel(new NotificationChannel(CHANNEL, Texts.get(R.string.remote_notice_channel), NotificationManager.IMPORTANCE_LOW));
+    }
+
     @Override public void shown(String host, long until) {
         try {
-            nm.createNotificationChannel(new NotificationChannel(CHANNEL, Texts.get(R.string.remote_notice_channel), NotificationManager.IMPORTANCE_LOW));
+            channel();
             PendingIntent close = PendingIntent.getBroadcast(app, 0, new Intent(ACTION_CLOSE).setClassName(app, "io.github.gjaku1031.pocketop.RemoteCloseReceiver"),
                     PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
             String at = android.text.format.DateFormat.getTimeFormat(app).format(new java.util.Date(until));

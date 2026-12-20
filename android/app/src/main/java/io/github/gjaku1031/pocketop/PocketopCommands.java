@@ -130,6 +130,7 @@ final class PocketopCommands {
                 ((PocketopApp) app).sideAlerts(), System::currentTimeMillis);
         // 원격 통로 (docs/REMOTE.md): 사람이 열 때만. 명령 표를 채우기 전에 있어야 한다
         AndroidRemote remoteSide = new AndroidRemote(app);
+        remoteSide.forgetOld();   // 앞 프로세스의 통로는 토큰과 함께 사라졌다: 남은 "열려 있음" 알림을 걷는다
         remote = new io.github.gjaku1031.pocketop.remote.RemoteTunnel(remoteSide, remoteSide);
         // 등급의 문: 개발자 옵션은 부를 때마다 읽는다. 입구와 빌드 종류와 상관없이 같은 스위치다 (ADR-0070, 사용자 12-20)
         commands = new Commands(this::fill, new io.github.gjaku1031.pocketop.command.Gate(from -> settings().developer()));
@@ -139,8 +140,8 @@ final class PocketopCommands {
                 new File(app.getFilesDir(), ".wayland-rt/pocketop.sock"));
         // 통로 토큰으로 온 첫 줄은 그 서버의 부름이다: 같은 명령 코어와 문(등급·폰 허용), 허용 창의 머리글은 "서버 <Host>에서"
         commandSocket.remote(first -> {
-            String host = remote.server(first);
-            return host == null ? null : new io.github.gjaku1031.pocketop.command.Exchange(commands, phone, io.github.gjaku1031.pocketop.command.Entrance.REMOTE, host);
+            io.github.gjaku1031.pocketop.remote.RemoteTunnel.Peer peer = remote.peer(first);
+            return peer == null ? null : new io.github.gjaku1031.pocketop.command.Exchange(commands, phone, io.github.gjaku1031.pocketop.command.Entrance.REMOTE, peer.host(), peer::open);
         });
         screen = new ScreenCalls(commands, phone, Executors.newSingleThreadExecutor(r -> {
             Thread t = new Thread(r, "pocketop-settings");

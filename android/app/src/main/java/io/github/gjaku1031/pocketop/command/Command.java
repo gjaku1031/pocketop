@@ -49,7 +49,7 @@ public final class Command {
     public final String title;
     private String description = "";
     private final List<Param> params = new ArrayList<>();
-    private boolean dangerous, asksItself, inTurn;
+    private boolean dangerous, asksItself, inTurn, phoneOnly;
     private Grade grade;
     private String cli;
     private Run run = Run.NOW;
@@ -70,6 +70,30 @@ public final class Command {
     public Command optInt(String name, String desc) { return param(name, "integer", desc, false, null); }
     public Command optBool(String name, String desc) { return param(name, "boolean", desc, false, null); }
     public Command bool(String name, String desc) { return param(name, "boolean", desc, true, null); }
+
+    /**
+     * 꼭 줘야 하는 경로 인자: 폰 우분투(게스트)의 파일. 경로를 받는 명령은 원격 통로에서 부를 수 없다 ({@link #phoneOnly}, docs/REMOTE.md).
+     * 글 인자로 경로를 받지 않는다: {@code PhoneOnlyTest} 가 인자 이름·설명으로 잡는다.
+     * @param name 인자 이름 (보통 {@code "path"})
+     * @param desc 설명 (앱의 언어)
+     * @return 이 선언 (이어 적기)
+     */
+    public Command path(String name, String desc) { phoneOnly = true; return param(name, "string", desc, true, null); }
+
+    /**
+     * 안 줘도 되는 경로 인자 ({@link #path} 와 같다).
+     * @param name 인자 이름
+     * @param desc 설명 (앱의 언어)
+     * @return 이 선언 (이어 적기)
+     */
+    public Command optPath(String name, String desc) { phoneOnly = true; return param(name, "string", desc, false, null); }
+
+    /**
+     * 폰에서만 부르는 명령: 원격 통로({@link Entrance#REMOTE})로 온 부름은 {@link Gate} 가 끝 {@link Exit#NOT_FROM_SERVER} 로 거절한다.
+     * 폰의 파일을 만들거나 읽는 것, 폰의 기록(로그)을 내보내는 것, 통로를 여는 것. 경로 인자({@link #path})를 선언하면 저절로 붙는다.
+     * @return 이 선언 (이어 적기)
+     */
+    public Command phoneOnly() { phoneOnly = true; return this; }
 
     /**
      * 안 줘도 되는 글 인자인데 명령줄에서는 {@code --이름 값} 으로만 받는다 (차례로 준 낱말이 이 인자로 새지 않게).
@@ -129,6 +153,8 @@ public final class Command {
     public boolean isDangerous() { return dangerous; }
     public boolean isAskingItself() { return asksItself; }
     public boolean isInTurn() { return inTurn; }
+    /** @return 폰에서만 부르는가 (원격 통로에서는 거절, {@link #phoneOnly}) */
+    public boolean isPhoneOnly() { return phoneOnly; }
     public Run run() { return run; }
     /** @return 선언한 등급. 아직 정하지 않은 선언이면 null */
     public Grade grade() { return grade; }

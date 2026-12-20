@@ -113,7 +113,8 @@ public final class Help {
         sb.append("폰 안 우분투의 터미널에서 `pocketop <명령> [인자…]` 로 부른다. 같은 목록을 `pocketop help` 가 앱의 언어로 보이고, `pocketop help <명령>` 이 인자를 설명한다.\n");
         sb.append("인자는 차례대로 주거나 `--이름 값`·`이름=값` 으로 준다. 마지막 인자는 남은 낱말을 다 받는다. 개발 컴퓨터의 adb 디버그 인텐트도 같은 명령을 받는다: ");
         sb.append("`adb shell am start -n io.github.gjaku1031.pocketop/.PocketopDebug --es pocketop \"<명령>\"` (답은 logcat 태그 `Pocketop`, [DEBUGGING](DEBUGGING.md)).\n\n");
-        sb.append("다른 컴퓨터(서버)에서는 `pocketop remote open <Host>` 로 연 통로로 서버의 `~/.pocketop/pocketop` 이 같은 명령을 부른다 ([REMOTE](REMOTE.md)).\n\n");
+        sb.append("다른 컴퓨터(서버)에서는 `pocketop remote open <Host>` 로 연 통로로 서버의 `~/.pocketop/pocketop` 이 같은 명령을 같은 등급으로 부른다 ([REMOTE](REMOTE.md)). ");
+        sb.append("다만 폰의 파일·기록을 다루는 명령은 서버에서 부를 수 없다 (아래 표의 '서버' 칸, 끝 코드 ").append(Exit.NOT_FROM_SERVER.code).append(").\n\n");
         sb.append("## 등급\n\n| 등급 | 누가 언제 |\n|---|---|\n");
         sb.append("| ").append(Grade.ALWAYS.label()).append(" | 게스트의 아무 프로그램. 개발자 옵션과 상관없다 |\n");
         sb.append("| ").append(Grade.DEVELOPER.label()).append(" | 폰의 설정 › 업데이트와 정보 › 개발자 옵션이 켜져 있을 때 |\n");
@@ -123,12 +124,13 @@ public final class Help {
         sb.append("그래서 뜻을 품은 프로그램까지 막는 것은 폰에서 사람이 누르는 '허용'(지문·화면 잠금)과 폰 화면뿐이다. ");
         sb.append("adb 디버그 인텐트는 shell 만 가진 권한(DUMP)을 단 입구 `.PocketopDebug` 로만 받아, 폰의 다른 앱은 보내지 못한다.\n\n");
         sb.append("## 명령\n\n");
-        sb.append("| 명령 | 등급 | 오래·예약 | 하는 일 |\n|---|---|---|---|\n");
+        sb.append("| 명령 | 등급 | 서버 | 오래·예약 | 하는 일 |\n|---|---|---|---|---|\n");
         for (Command c : listed(cs)) {
             String run = c.run() == Command.Run.TASK ? "오래" : c.run() == Command.Run.SCHEDULED ? "예약" : "";
-            sb.append("| `").append(c.usage().replace("|", "\\|")).append("` | ").append(c.grade().label()).append(" | ").append(run).append(" | ").append(c.title).append(" |\n");
+            sb.append("| `").append(c.usage().replace("|", "\\|")).append("` | ").append(c.grade().label()).append(" | ").append(c.isPhoneOnly() ? "안 됨" : "").append(" | ").append(run).append(" | ").append(c.title).append(" |\n");
         }
-        sb.append("\n- 오래: 끝날 때까지 기다리며 진행을 한 줄씩 보인다. 명령줄을 끊어도 앱에서 일은 이어진다.\n");
+        sb.append("\n- 서버: 원격 통로로 온 부름이다. '안 됨' 이면 폰의 파일·기록을 다루거나 통로를 여는 명령이라 거절한다. 그 밖에는 위의 등급 그대로다.\n");
+        sb.append("- 오래: 끝날 때까지 기다리며 진행을 한 줄씩 보인다. 명령줄을 끊어도 앱에서 일은 이어진다.\n");
         sb.append("- 예약: 부른 쪽(우분투·Pocketop)을 끝낼 수 있는 일이라 \"예약함\" 을 먼저 답하고 조금 뒤에 돈다. 결과는 다시 연결한 뒤 `pocketop status` 의 마지막 예약 일.\n\n");
         sb.append("## 명령 없음\n\n| 일 | 대신 |\n|---|---|\n");
         for (NotCommands.Item i : NotCommands.ALL) sb.append("| ").append(i.what()).append(" | ").append(i.where()).append(" |\n");

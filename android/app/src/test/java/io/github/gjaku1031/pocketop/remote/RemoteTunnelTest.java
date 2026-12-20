@@ -19,10 +19,15 @@ class RemoteTunnelTest {
     String token;
     IOException fail;
     Runnable whileStarting;
+    boolean canShow = true;
+    String to;
     final List<String> did = new ArrayList<>();
+    /** 허용 창에 보였다고 치는 닿을 곳 */
+    static final String D = "me@192.0.2.10:22";
     final RemoteTunnel tunnel = new RemoteTunnel(new RemoteTunnel.Port() {
-        @Override public RemoteTunnel.Running start(String host, String t, long seconds) throws IOException {
+        @Override public RemoteTunnel.Running start(String host, String destination, String t, long seconds) throws IOException {
             did.add("start " + host + " " + seconds);
+            to = destination;
             if (whileStarting != null) whileStarting.run();
             if (fail != null) throw fail;
             token = t;
@@ -31,16 +36,18 @@ class RemoteTunnelTest {
                 @Override public void stop() { did.add("stop " + host); }
             };
         }
+        @Override public String resolve(String host) { return "me@192.0.2.10:22"; }
         @Override public long now() { return now; }
         @Override public long wall() { return now; }
     }, new RemoteTunnel.Display() {
+        @Override public boolean canShow() { return canShow; }
         @Override public void shown(String host, long until) { did.add("shown " + host); }
         @Override public void hidden() { did.add("hidden"); }
     });
 
     @Test void 열면_통로_토큰으로만_그_서버의_부름이_되고_닫으면_버린다() throws IOException {
         assertNull(tunnel.server("pocketop-remote 1 " + "0".repeat(64)), "열기 전에는 아무 토큰도 받지 않는다");
-        tunnel.open("dev", 30);
+        tunnel.open("dev", 30, D);
         assertEquals(List.of("start dev 1800", "shown dev"), did);
         assertTrue(token.matches("[0-9a-f]{64}"), token);
         assertEquals("dev", tunnel.server(RemoteTunnel.HELLO + token));
@@ -55,16 +62,16 @@ class RemoteTunnelTest {
     }
 
     @Test void 열_때마다_토큰이_바뀐다() throws IOException {
-        tunnel.open("dev", 5);
+        tunnel.open("dev", 5, D);
         String first = token;
         tunnel.close();
-        tunnel.open("dev", 5);
+        tunnel.open("dev", 5, D);
         assertFalse(first.equals(token));
         assertNull(tunnel.server(RemoteTunnel.HELLO + first));
     }
 
     @Test void 시간이_지나면_토큰을_받지_않고_check_가_닫는다() throws IOException {
-        tunnel.open("dev", 1);
+        tunnel.open("dev", 1, D);
         now += 59_000;
         assertEquals("dev", tunnel.server(RemoteTunnel.HELLO + token));
         assertFalse(tunnel.check());
@@ -76,7 +83,7 @@ class RemoteTunnelTest {
     }
 
     @Test void 통로_프로그램이_끝나면_닫는다_다시_열지_않는다() throws IOException {
-        tunnel.open("dev", 10);
+        tunnel.open("dev", 10, D);
         alive = false;
         assertTrue(tunnel.check());
         assertFalse(tunnel.check());
@@ -84,24 +91,24 @@ class RemoteTunnelTest {
     }
 
     @Test void 한_번에_하나만() throws IOException {
-        tunnel.open("dev", 10);
-        IOException e = assertThrows(IOException.class, () -> tunnel.open("other", 10));
+        tunnel.open("dev", 10, D);
+        IOException e = assertThrows(IOException.class, () -> tunnel.open("other", 10, D));
         assertTrue(e.getMessage().contains("dev"), e.getMessage());
-        assertThrows(IOException.class, () -> tunnel.open("dev", 10));
+        assertThrows(IOException.class, () -> tunnel.open("dev", 10, D));
     }
 
     @Test void 이름과_시간은_좁게_받는다() {
         for (String bad : new String[]{"-oProxyCommand=x", "-p", "a b", "a%h", "", "a;b", "user@host", "x".repeat(65), null})
-            assertThrows(IOException.class, () -> tunnel.open(bad, 10), String.valueOf(bad));
-        assertThrows(IOException.class, () -> tunnel.open("dev", 0));
-        assertThrows(IOException.class, () -> tunnel.open("dev", RemoteTunnel.MAX_MINUTES + 1));
+            assertThrows(IOException.class, () -> tunnel.open(bad, 10, D), String.valueOf(bad));
+        assertThrows(IOException.class, () -> tunnel.open("dev", 0, D));
+        assertThrows(IOException.class, () -> tunnel.open("dev", RemoteTunnel.MAX_MINUTES + 1, D));
         assertTrue(did.isEmpty(), "우분투에 닿지 않는다");
         assertTrue(RemoteTunnel.validHost("my-server.example_1"));
     }
 
     @Test void 열지_못하면_아무것도_남지_않는다() {
         fail = new IOException("서버의 호스트 키를 아직 모름");
-        IOException e = assertThrows(IOException.class, () -> tunnel.open("dev", 10));
+        IOException e = assertThrows(IOException.class, () -> tunnel.open("dev", 10, D));
         assertEquals("서버의 호스트 키를 아직 모름", e.getMessage());
         assertNull(tunnel.host());
         assertFalse(did.contains("shown dev"));
@@ -109,9 +116,37 @@ class RemoteTunnelTest {
 
     @Test void 여는_동안_닫으라고_하면_열린_뒤_바로_닫는다() {
         whileStarting = tunnel::close;
-        assertThrows(IOException.class, () -> tunnel.open("dev", 10));
+        assertThrows(IOException.class, () -> tunnel.open("dev", 10, D));
         assertTrue(did.contains("stop dev"));
         assertNull(tunnel.host());
         assertNull(tunnel.server(RemoteTunnel.HELLO + token));
+    }
+
+    @Test void 허용_창에_보인_닿을_곳을_통로_프로그램에_준다() throws IOException {
+        assertEquals(D, tunnel.destination("dev"));
+        tunnel.open("dev", 10, D);
+        assertEquals(D, to, "프로그램이 다시 읽어 다르면 열지 않는다 (pocketop-remote-test)");
+        assertThrows(IOException.class, () -> tunnel.destination("-oProxyCommand=x"));
+    }
+
+    @Test void 열려_있음을_보일_수_없으면_열지_않는다() {
+        canShow = false;
+        IOException e = assertThrows(IOException.class, () -> tunnel.open("dev", 10, D));
+        assertTrue(e.getMessage().contains("알림"), e.getMessage());
+        assertTrue(did.isEmpty(), "우분투에 닿지 않는다");
+    }
+
+    @Test void 붙은_쪽은_그_통로가_닫히면_열려_있지_않다_다시_열어도_다른_통로다() throws IOException {
+        tunnel.open("dev", 10, D);
+        RemoteTunnel.Peer peer = tunnel.peer(RemoteTunnel.HELLO + token);
+        assertEquals("dev", peer.host());
+        assertTrue(peer.open());
+        tunnel.close();
+        assertFalse(peer.open());
+        tunnel.open("dev", 10, D);
+        assertFalse(peer.open(), "닫혔다 다시 연 통로는 다른 통로");
+        assertNull(tunnel.peer(RemoteTunnel.HELLO + "0".repeat(64)));
+        now += 11 * 60_000;
+        assertFalse(tunnel.peer(RemoteTunnel.HELLO + token) != null && tunnel.peer(RemoteTunnel.HELLO + token).open(), "시간이 지나면");
     }
 }

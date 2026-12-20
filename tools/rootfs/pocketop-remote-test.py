@@ -8,7 +8,11 @@
 - 시간 한도가 지나면 닫는다
 - ~/.ssh/config 에 없는 이름, ssh 의 옵션처럼 보이는 이름(-oProxyCommand=…)은 ssh 를 부르지 않고 거절한다
 - 모르는 호스트 키는 묻지 않고 실패한다 (호스트 키 확인을 끄지 않는다)
-sshd 가 없으면 건너뛴다(GitHub Actions 에서는 경고). usage: tools/rootfs/pocketop-remote-test.py
+- config 의 RemoteForward 등 통로 밖의 것이 있는 Host 는 열지 않고, ControlMaster/ControlPersist 가 있어도 닫은 뒤 ssh 가 남지 않는다
+- 허용 창에 보인 닿을 곳과 지금 풀린 곳이 다르면 열지 않는다
+sshd 가 없으면 이것들은 건너뛴다(GitHub Actions 에서는 경고). 가짜 ssh 로 하는 FakeSshTest 는 늘 돈다 (CI 가 지키는 것):
+ssh 에 주는 옵션과 `--` 자리, 토큰은 표준 입력으로만, ssh -G 로 거절, 이름 거르기, 서버가 준 이상한 홈, 닫으면 ssh 가 끝남.
+usage: tools/rootfs/pocketop-remote-test.py
 """
 import json
 import os
@@ -83,6 +87,179 @@ if os.environ.get("GITHUB_ACTIONS") and not (SSHD and shutil.which("ssh")):
     print("::warning title=원격 통로 시험::sshd·ssh 가 없어 끝-끝 시험을 건너뜀 (러너에 openssh-server 필요)")
 
 
+def ssh_left(mark):
+    """mark(시험의 임시 폴더)를 명령줄에 단 ssh 프로세스들 (닫은 뒤 남은 것이 없어야 한다)"""
+    left = []
+    for pid in filter(str.isdigit, os.listdir("/proc")):
+        try:
+            cmd = pathlib.Path("/proc", pid, "cmdline").read_bytes().split(b"\0")
+        except OSError:
+            continue
+        # 진짜 ssh (argv[0] = ssh, mux 마스터는 "ssh: …[mux]") 와 가짜 ssh (python3 <임시>/ssh). sshd 는 빼고
+        if any(os.path.basename(c) == b"ssh" or c.startswith(b"ssh: ") for c in cmd[:2]) and any(mark.encode() in c for c in cmd):
+            left.append(b" ".join(cmd).decode("utf-8", "replace"))
+    return left
+
+
+def wait_gone(mark, seconds=10):
+    deadline = time.time() + seconds
+    while ssh_left(mark) and time.time() < deadline:
+        time.sleep(0.2)
+    return ssh_left(mark)
+
+
+FAKE_SSH = r'''#!/usr/bin/python3
+# 가짜 ssh: 받은 argv 와 표준 입력을 적고, -G 에는 정해 둔 글을, 서버 맞추기에는 홈을, 통로에는 ready 를 낸다
+import json, os, sys, time
+d = os.environ["FAKE_DIR"]
+n = len([x for x in os.listdir(d) if x.startswith("call-")])
+rec = {"argv": sys.argv[1:], "pid": os.getpid()}
+def save():
+    with open(os.path.join(d, "call-%d.json" % n), "w") as f:
+        json.dump(rec, f)
+if "-G" in sys.argv:
+    save()
+    sys.stdout.write(open(os.path.join(d, "G")).read())
+    sys.exit(0)
+if sys.argv[-2:] == ["python3", "-"]:
+    rec["stdin"] = sys.stdin.read()[:200]
+    save()
+    print("@pocketop-remote ok " + open(os.path.join(d, "home")).read())
+    sys.exit(0)
+rec["stdin"] = sys.stdin.readline()
+save()
+print("@pocketop-remote ready", flush=True)
+while sys.stdin.buffer.read(4096):
+    pass
+rec["closed"] = True
+save()
+'''
+
+G_OK = """user me
+hostname 192.0.2.10
+port 22
+proxyjump none
+controlmaster false
+forwardagent no
+forwardx11 no
+tunnel false
+sessiontype default
+stdinnull no
+forkafterauthentication no
+"""
+
+
+class FakeSshTest(unittest.TestCase):
+    """sshd 없이 늘 돈다: pocketop-remote 가 ssh 를 어떻게 부르는지 (POCKETOP_SSH 를 가짜 ssh 로)"""
+
+    def setUp(self):
+        self.tmp = pathlib.Path(tempfile.mkdtemp(prefix="pf-"))
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+        (self.tmp / "ssh").write_text(FAKE_SSH)
+        os.chmod(self.tmp / "ssh", 0o755)
+        (self.tmp / "G").write_text(G_OK)
+        (self.tmp / "home").write_text("/srv/fake")
+        (self.tmp / "config").write_text("Host dev\n  HostName 192.0.2.10\nHost *.example.com !bad -dash\n  User x\nInclude other\nHost Other.Name_1\n")
+
+    def env(self):
+        e = {k: v for k, v in os.environ.items() if not k.startswith(("SSH_AUTH", "POCKETOP"))}
+        e.update(FAKE_DIR=str(self.tmp), POCKETOP_SSH=str(self.tmp / "ssh"), POCKETOP_SSH_CONFIG=str(self.tmp / "config"),
+                 POCKETOP_CLIENT=str(CLIENT), POCKETOP_SOCKET="/run/pocketop/pocketop.sock", LANG="ko_KR.UTF-8")
+        return e
+
+    def run_remote(self, *argv, token=TOKEN, wait=True):
+        p = subprocess.Popen([sys.executable, str(REMOTE)] + list(argv), stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                             env=self.env(), universal_newlines=True)
+        self.addCleanup(lambda: (p.poll() is None and p.kill(), p.wait(10), p.stdout.close(), p.stderr.close()))
+        p.stdin.write(token + "\n")
+        p.stdin.flush()
+        if wait:
+            out, _ = p.communicate(timeout=30)
+            return p, out.strip().splitlines()
+        return p, None
+
+    def calls(self):
+        got = []
+        for f in sorted(self.tmp.glob("call-*.json"), key=lambda x: int(x.stem.split("-")[1])):
+            got.append(json.loads(f.read_text()))
+        return got
+
+    def test_ssh_에_주는_옵션과_토큰(self):
+        p, _ = self.run_remote("dev", "60", "me@192.0.2.10:22", wait=False)
+        self.assertEqual("@ready", p.stdout.readline().strip())
+        calls = self.calls()
+        self.assertEqual(3, len(calls), calls)
+        g, prep, tunnel = calls
+        self.assertIn("-G", g["argv"])
+        must = ["BatchMode=yes", "ForwardAgent=no", "ForwardX11=no", "ForwardX11Trusted=no", "PermitLocalCommand=no", "ControlMaster=no",
+                "ControlPath=none", "ControlPersist=no", "Tunnel=no", "RemoteCommand=none"]
+        for c in (g, prep, tunnel):
+            a = c["argv"]
+            for opt in must:
+                self.assertIn(opt, a, (opt, a))
+                self.assertEqual("-o", a[a.index(opt) - 1])
+            self.assertEqual("dev", a[a.index("--") + 1], "Host 는 -- 바로 뒤")
+            self.assertNotIn(TOKEN, " ".join(a), "토큰은 argv 에 없다")
+        self.assertIn("-T", prep["argv"])
+        self.assertIn("-R", tunnel["argv"])
+        self.assertIn("ExitOnForwardFailure=yes", tunnel["argv"])
+        r = tunnel["argv"][tunnel["argv"].index("-R") + 1]
+        self.assertRegex(r, r"^/srv/fake/\.pocketop/r-[0-9a-f]{16}\.sock:/run/pocketop/pocketop\.sock$")
+        self.assertEqual(TOKEN + "\n", tunnel["stdin"], "토큰은 통로 ssh 의 표준 입력으로만")
+        self.assertNotIn(TOKEN, prep["stdin"])
+        # 닫으면 통로 ssh 의 표준 입력을 닫고 ssh 가 끝난다
+        p.send_signal(signal.SIGTERM)
+        self.assertEqual("@closed stopped", p.stdout.readline().strip())
+        p.wait(10)
+        self.assertTrue(self.calls()[-1].get("closed"), "가짜 ssh 가 표준 입력의 끝을 보고 끝났다")
+        self.assertEqual([], wait_gone(str(self.tmp)), "ssh 가 남지 않는다")
+
+    def test_통로_밖의_것이_설정된_Host_는_ssh_를_잇지_않는다(self):
+        for extra, word in (("remoteforward 127.0.0.1:9 127.0.0.1:22\n", "remoteforward"), ("localforward 127.0.0.1:9 127.0.0.1:22\n", "localforward"),
+                            ("dynamicforward 127.0.0.1:1080\n", "dynamicforward"), ("forkafterauthentication yes\n", "forkafterauthentication"),
+                            ("stdinnull yes\n", "stdinnull")):
+            for f in self.tmp.glob("call-*.json"):
+                f.unlink()
+            g = G_OK.replace("forkafterauthentication no\n", "") if "fork" in extra else G_OK.replace("stdinnull no\n", "") if "stdin" in extra else G_OK
+            (self.tmp / "G").write_text(g + extra)
+            for argv in (("--resolve", "dev"), ("dev", "60", "me@192.0.2.10:22")):
+                p, out = self.run_remote(*argv)
+                self.assertTrue(out[-1].startswith("@fail ") and word in out[-1], (extra, out))
+                self.assertEqual(2, p.returncode)
+            self.assertTrue(all("-G" in c["argv"] for c in self.calls()), "-G 말고는 ssh 를 부르지 않는다")
+        (self.tmp / "G").write_text(G_OK.replace("tunnel false", "tunnel point-to-point"))
+        self.assertIn("tunnel", self.run_remote("--resolve", "dev")[1][-1])
+
+    def test_닿을_곳을_읽고_다르면_열지_않는다(self):
+        self.assertEqual(["@dest me@192.0.2.10:22"], self.run_remote("--resolve", "dev")[1])
+        (self.tmp / "G").write_text(G_OK.replace("proxyjump none", "proxyjump jump.example.com"))
+        self.assertEqual(["@dest me@192.0.2.10:22 via jump.example.com"], self.run_remote("--resolve", "dev")[1])
+        for f in self.tmp.glob("call-*.json"):
+            f.unlink()
+        p, out = self.run_remote("dev", "60", "me@192.0.2.10:22")
+        self.assertTrue(out[-1].startswith("@fail ") and "바뀜" in out[-1], out)
+        self.assertEqual(1, len(self.calls()), "서버에 붙지 않는다")
+        (self.tmp / "G").write_text(G_OK.replace("hostname 192.0.2.10", "hostname 192.0.2.10\x1b]52;c;eA==\x07"))
+        line = self.run_remote("--resolve", "dev")[1][-1]
+        self.assertNotIn("\x1b", line, "제어 글자는 걷는다")
+
+    def test_이름은_config_의_Host_만(self):
+        for bad in ("*.example.com", "!bad", "-dash", "other", "nosuch", "-oProxyCommand=x", "a b"):
+            p, out = self.run_remote("--resolve", bad)
+            self.assertTrue(out and out[-1].startswith("@fail "), (bad, out))
+        self.assertEqual([], self.calls(), "ssh 를 부르지 않는다")
+        self.assertTrue(self.run_remote("--resolve", "Other.Name_1")[1][-1].startswith("@dest "))
+
+    def test_서버가_준_이상한_홈은_쓰지_않는다(self):
+        for home in ("/a:b", "/has space", "relative", "/" + "x" * 100):
+            for f in self.tmp.glob("call-*.json"):
+                f.unlink()
+            (self.tmp / "home").write_text(home)
+            p, out = self.run_remote("dev", "60", "me@192.0.2.10:22")
+            self.assertTrue(out[-1].startswith("@fail ") and "홈" in out[-1], (home, out))
+            self.assertFalse(any("-R" in c["argv"] for c in self.calls()), "통로를 열지 않는다")
+
+
 @unittest.skipUnless(SSHD and shutil.which("ssh"), "sshd·ssh 없음")
 class RemoteTest(unittest.TestCase):
     @classmethod
@@ -134,6 +311,24 @@ Host newkey
   IdentitiesOnly yes
   UserKnownHostsFile {t}/guest/.ssh/empty_known_hosts
 
+Host fwd
+  HostName 127.0.0.1
+  Port {cls.port}
+  IdentityFile {t}/guest/.ssh/id
+  IdentitiesOnly yes
+  UserKnownHostsFile {t}/guest/.ssh/known_hosts
+  RemoteForward 127.0.0.1:{free_port()} 127.0.0.1:{free_port()}
+
+Host cm
+  HostName 127.0.0.1
+  Port {cls.port}
+  IdentityFile {t}/guest/.ssh/id
+  IdentitiesOnly yes
+  UserKnownHostsFile {t}/guest/.ssh/known_hosts
+  ControlMaster auto
+  ControlPath {t}/cm-%C
+  ControlPersist 60
+
 Host *.example.com
   User nobody
 """)
@@ -150,8 +345,16 @@ Host *.example.com
         e.update(HOME=str(self.tmp / "guest"), POCKETOP_SOCKET=str(self.tmp / "run/pocketop.sock"), POCKETOP_CLIENT=str(CLIENT), POCKETOP_SSH_CONFIG=str(self.tmp / "guest/.ssh/config"), LANG="ko_KR.UTF-8")
         return e
 
-    def start(self, host, seconds=60, token=TOKEN):
-        p = subprocess.Popen([sys.executable, str(REMOTE), host, str(seconds)], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+    def resolve(self, host):
+        r = subprocess.run([sys.executable, str(REMOTE), "--resolve", host], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                           env=self.env(), universal_newlines=True, timeout=30)
+        return r.stdout.strip()
+
+    def start(self, host, seconds=60, token=TOKEN, dest=None):
+        if dest is None:
+            got = self.resolve(host)
+            dest = got[len("@dest "):] if got.startswith("@dest ") else "x"
+        p = subprocess.Popen([sys.executable, str(REMOTE), host, str(seconds), dest], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                              env=self.env(), universal_newlines=True)
         p.stdin.write(token + "\n")
         p.stdin.flush()
@@ -228,6 +431,7 @@ Host *.example.com
         r = self.server_cli("help")
         self.assertEqual(5, r.returncode)
         self.assertIn("통로가 닫혀 있음", r.stderr)
+        self.assertEqual([], wait_gone(str(self.tmp)), "닫으면 ssh 가 남지 않는다")
 
     def test_2_시간_한도가_지나면_닫는다(self):
         p = self.start("testsrv", seconds=2)
@@ -249,6 +453,31 @@ Host *.example.com
         p = self.start("newkey")
         line = self.first_line(p)
         self.assertTrue(line.startswith("@fail ") and "호스트 키" in line, line)
+        p.wait(10)
+
+    def test_6_통로_밖의_포워딩이_있는_Host_는_열지_않는다(self):
+        line = self.resolve("fwd")
+        self.assertTrue(line.startswith("@fail ") and "remoteforward" in line, line)
+        p = self.start("fwd", dest="me@127.0.0.1:22")
+        line = self.first_line(p)
+        self.assertTrue(line.startswith("@fail ") and "remoteforward" in line, line)
+        p.wait(10)
+        self.assertEqual([], wait_gone(str(self.tmp)))
+
+    def test_7_ControlPersist_가_있어도_닫으면_ssh_가_남지_않는다(self):
+        p = self.start("cm")
+        self.assertEqual("@ready", self.first_line(p))
+        self.assertEqual(0, self.server_cli("help").returncode)
+        p.send_signal(signal.SIGTERM)
+        self.assertEqual("@closed stopped", self.first_line(p))
+        p.wait(10)
+        self.assertEqual([], wait_gone(str(self.tmp)), "마스터가 배경에 남지 않는다")
+        self.assertFalse(list(self.tmp.glob("cm-*")), "ControlPath 소켓을 만들지 않았다")
+
+    def test_8_허용한_곳과_다르면_열지_않는다(self):
+        p = self.start("testsrv", dest="me@192.0.2.99:22")
+        line = self.first_line(p)
+        self.assertTrue(line.startswith("@fail ") and "바뀜" in line, line)
         p.wait(10)
 
     def test_5_토큰은_표준_입력으로만(self):

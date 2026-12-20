@@ -23,8 +23,10 @@ public final class NotifyCommands {
                 .optNamed("group", Texts.get(R.string.notify_arg_group, Notifier.GROUP))
                 .body(call -> {
                     Notifier.Result r;
+                    // 서버에서 온 알림은 Pocketop 의 알림처럼 보이지 않게 앞에 서버 이름을 붙인다 (리뷰 R4). 빈 제목은 그대로 거절되게 둔다
+                    String title = call.server() == null || call.str("title").isEmpty() ? call.str("title") : Texts.get(R.string.remote_notify_from, call.server(), call.str("title"));
                     try {
-                        r = notifier.post(call.str("title"), call.has("text") ? call.str("text") : null, call.has("group") ? call.str("group") : null);
+                        r = notifier.post(title, call.has("text") ? call.str("text") : null, call.has("group") ? call.str("group") : null);
                     } catch (Notifier.BadInput e) {
                         throw new Call.BadArgs(Texts.get(e.field.equals("group") ? R.string.notify_bad_group : R.string.notify_title_empty, Notifier.GROUP));
                     }

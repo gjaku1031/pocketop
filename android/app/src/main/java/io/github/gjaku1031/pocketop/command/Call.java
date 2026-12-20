@@ -24,6 +24,8 @@ public final class Call {
         default String picked() { return null; }
         /** 원격 통로({@link Entrance#REMOTE})로 왔으면 그 서버의 이름 (폰이 연 ~/.ssh/config 의 Host, 서버가 보낸 값이 아니다). 아니면 null */
         default String server() { return null; }
+        /** @return 이 부름이 들어온 길이 아직 열려 있는가. 원격 통로가 닫혔으면 false: 폰 허용을 기다리던 부름도 돌지 않는다 */
+        default boolean live() { return true; }
         /** 비밀값을 폰 모달로만 받는다 (부른 프로그램을 거치지 않는다). 받지 못하면 null. 다 쓰면 지운다 */
         char[] secret(String title, String hint) throws InterruptedException, java.io.IOException;
     }

@@ -1426,6 +1426,8 @@
     <string name="exit_unreachable">Couldn’t reach the app (Pocketop isn’t running)</string>
     <string name="exit_not_a_command">Not available as a command (phone screen only)</string>
     <string name="exit_too_often">Too often (try again shortly)</string>
+    <string name="exit_not_from_server">Not available from a server (works on the phone’s files or logs)</string>
+    <string name="gate_not_from_server">“%1$s” can’t be run from a server: it works on the phone’s files or logs, or opens the tunnel. Run it in the Ubuntu terminal on the phone</string>
     <string name="not_cmd_developer">Turning on developer options</string>
     <string name="not_cmd_developer_where">Settings &gt; Updates and about &gt; Developer options</string>
     <string name="not_cmd_wireless">Turning on wireless debugging</string>
@@ -1471,7 +1473,10 @@
     <string name="remote_open_desc">The phone’s Ubuntu opens an ssh tunnel to a server in ~/.ssh/config so that the server can run this phone’s pocketop commands. The server gets commands only, never a shell. Grades and phone approval are the same as from Ubuntu. Closes when closed or when time runs out (default %1$d minutes, up to %2$d), and does not reopen by itself when the app restarts.</string>
     <string name="remote_arg_host">Host name in ~/.ssh/config</string>
     <string name="remote_arg_minutes">Minutes to keep it open. Default %1$d, %2$d–%3$d</string>
-    <string name="remote_open_warn">Programs running as this account on server %1$s can run this phone’s pocketop commands for %2$d minutes (dangerous commands still need approval on the phone each time)</string>
+    <string name="remote_cannot_show">Notifications are off, so the phone can’t show that the tunnel is open: turn on Pocketop notifications (Remote tunnel) and open it again</string>
+    <string name="remote_gone">%1$s: the remote tunnel closed while waiting for approval, so it was not run</string>
+    <string name="remote_notify_from">Server %1$s: %2$s</string>
+    <string name="remote_open_warn">Programs running as this account on server %1$s can run this phone’s pocketop commands for %2$d minutes.\nActually connects to: %3$s\nDeveloper-option commands (changing settings, refreshing Ubuntu, downloading updates and so on) run without asking; only dangerous commands need approval on the phone each time. The phone’s files and logs are not opened to the server</string>
     <string name="remote_opening">Opening a tunnel to %1$s</string>
     <string name="remote_opened">Tunnel to %1$s open (%2$d min). On the server: ~/.pocketop/pocketop help</string>
     <string name="remote_closed">Tunnel to %1$s closed</string>
@@ -1481,7 +1486,6 @@
     <string name="remote_already">A tunnel to %1$s is already open. Run pocketop remote close first</string>
     <string name="remote_bad_host">‘%1$s’ cannot be used. Give a Host name from ~/.ssh/config (letters, digits, ._-)</string>
     <string name="remote_bad_minutes">Minutes must be %1$d–%2$d</string>
-    <string name="remote_not_from_remote">A call through a tunnel cannot open a tunnel. Open it from the phone’s Ubuntu</string>
     <string name="remote_close_title">Close the remote tunnel</string>
     <string name="remote_close_desc">Close the open remote tunnel. Removes the tunnel token and socket left on the server.</string>
     <string name="remote_status_title">Remote tunnel status</string>

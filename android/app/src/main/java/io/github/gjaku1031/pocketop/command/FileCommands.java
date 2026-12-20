@@ -46,7 +46,7 @@ public final class FileCommands {
     public static void add(Commands cs, Port port, Jobs jobs) {
         cs.add(Command.of("settings_export", Texts.get(R.string.file_settings_export_title)).grade(Grade.DEVELOPER)
                 .desc(Texts.get(R.string.file_settings_export_desc))
-                .str("path", Texts.get(R.string.file_settings_export_arg))
+                .path("path", Texts.get(R.string.file_settings_export_arg))
                 .body(call -> {
                     byte[] b = port.exportSettings().getBytes(StandardCharsets.UTF_8);
                     port.write(call.str("path"), b);
@@ -54,7 +54,7 @@ public final class FileCommands {
                 }));
         cs.add(Command.of("settings_import", Texts.get(R.string.file_settings_import_title)).grade(Grade.DEVELOPER)
                 .desc(Texts.get(R.string.file_settings_import_desc))
-                .str("path", Texts.get(R.string.file_settings_import_arg))
+                .path("path", Texts.get(R.string.file_settings_import_arg))
                 .scheduled()
                 .body(call -> {
                     // 파일은 예약 전에 읽어 본다: 못 읽는 파일이면 바로 알린다
@@ -69,14 +69,14 @@ public final class FileCommands {
                 }));
         cs.add(Command.of("font_import", Texts.get(R.string.file_font_title)).grade(Grade.DEVELOPER)
                 .desc(Texts.get(R.string.file_font_desc))
-                .optStr("path", Texts.get(R.string.file_font_arg))
+                .optPath("path", Texts.get(R.string.file_font_arg))
                 .body(call -> {
                     port.installFont(read(call, port, MAX_FONT));
                     return Reply.ok(Texts.get(R.string.file_font_done, name(call, port)));
                 }));
         cs.add(Command.of("theme_import", Texts.get(R.string.file_theme_title)).grade(Grade.DEVELOPER)
                 .desc(Texts.get(R.string.file_theme_desc))
-                .optStr("path", Texts.get(R.string.file_theme_arg))
+                .optPath("path", Texts.get(R.string.file_theme_arg))
                 .optStr("name", Texts.get(R.string.file_theme_arg_name))
                 .body(call -> {
                     String text = new String(read(call, port, MAX_TEXT), StandardCharsets.UTF_8);

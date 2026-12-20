@@ -25,19 +25,29 @@ final class TestCatalog {
     private final NotifyFlood flood = new NotifyFlood(() -> now);
     /** 원격 통로의 가짜 우분투: 띄운 것과 닫은 것을 적는다 */
     final List<String> remoteDid = new ArrayList<>();
+    /** ssh -G 로 읽은 닿을 곳 (null 이면 그 Host 는 열 수 없다는 글로 실패), 통로에 준 닿을 곳, 알림을 보일 수 있는가, 통로로 온 부름의 통로가 아직 열려 있는가 */
+    String remoteResolves = "me@192.0.2.10:22", remoteTo;
+    boolean remoteCanShow = true;
+    volatile boolean remoteLive = true;
     final io.github.gjaku1031.pocketop.remote.RemoteTunnel remote = new io.github.gjaku1031.pocketop.remote.RemoteTunnel(
             new io.github.gjaku1031.pocketop.remote.RemoteTunnel.Port() {
-                @Override public io.github.gjaku1031.pocketop.remote.RemoteTunnel.Running start(String host, String token, long seconds) {
+                @Override public io.github.gjaku1031.pocketop.remote.RemoteTunnel.Running start(String host, String destination, String token, long seconds) {
                     remoteDid.add("start " + host + " " + seconds);
+                    remoteTo = destination;
                     return new io.github.gjaku1031.pocketop.remote.RemoteTunnel.Running() {
                         @Override public boolean alive() { return true; }
                         @Override public void stop() { remoteDid.add("stop " + host); }
                     };
                 }
+                @Override public String resolve(String host) throws java.io.IOException {
+                    if (remoteResolves == null) throw new io.github.gjaku1031.pocketop.failure.ShownFailure("이 Host 에는 통로 밖의 것(remoteforward)이 설정되어 있어 열지 않음");
+                    return remoteResolves;
+                }
                 @Override public long now() { return now; }
                 @Override public long wall() { return now; }
             },
             new io.github.gjaku1031.pocketop.remote.RemoteTunnel.Display() {
+                @Override public boolean canShow() { return remoteCanShow; }
                 @Override public void shown(String host, long until) { remoteDid.add("shown " + host); }
                 @Override public void hidden() { remoteDid.add("hidden"); }
             });
@@ -76,7 +86,9 @@ final class TestCatalog {
     }
 
     /** 그 입구의 주고받기 */
-    Exchange exchange(Entrance from) { return new Exchange(commands, phone, from, from == Entrance.REMOTE ? "dev" : null); }
+    Exchange exchange(Entrance from) {
+        return from == Entrance.REMOTE ? new Exchange(commands, phone, from, "dev", () -> remoteLive) : new Exchange(commands, phone, from, null);
+    }
 
     /** 낱말들을 그 입구로 */
     Exchange.Result run(Entrance from, String... argv) { return exchange(from).run(List.of(argv), t -> { }); }

@@ -121,6 +121,8 @@ public final class Commands {
                 }
                 if (!allowed) return Reply.fail(Texts.get(R.string.ask_denied, c.title, Phone.WAIT_MINUTES), Exit.DENIED);
             }
+            // 원격 통로가 그새 닫혔다 (허용을 기다리는 동안 시간 한도·닫기): 닫힌 통로의 부름은 돌지 않는다 (리뷰 R2)
+            if (!call.io().live()) return Reply.fail(Texts.get(R.string.remote_gone, c.title));
             if (!c.isInTurn()) return c.body().run(call);
             turn.lockInterruptibly();   // 허용을 받은 뒤에 줄을 선다: 사람을 기다리는 동안 다른 설정이 막히지 않게
             try { return c.body().run(call); } finally { turn.unlock(); }
@@ -361,10 +363,22 @@ public final class Commands {
      * @param progress 진행 한 줄
      * @return 이 부름의 길
      */
-    public static Call.Io phoneIo(Phone phone, Entrance from, String server, Consumer<String> progress) {
+    public static Call.Io phoneIo(Phone phone, Entrance from, String server, Consumer<String> progress) { return phoneIo(phone, from, server, () -> true, progress); }
+
+    /**
+     * {@link #phoneIo(Phone, Entrance, String, Consumer)} 에 들어온 길이 아직 열려 있는지 묻는 것을 더한 것 (원격 통로)
+     * @param phone    폰 모달로 묻는 길
+     * @param from     입구
+     * @param server   서버의 이름. 없으면 null
+     * @param live     들어온 통로가 아직 열려 있으면 true (몸통 바로 전에 묻는다)
+     * @param progress 진행 한 줄
+     * @return 이 부름의 길
+     */
+    public static Call.Io phoneIo(Phone phone, Entrance from, String server, java.util.function.BooleanSupplier live, Consumer<String> progress) {
         return new Call.Io() {
             @Override public Entrance entrance() { return from; }
             @Override public String server() { return server; }
+            @Override public boolean live() { return live.getAsBoolean(); }
             @Override public void progress(String text) { progress.accept(text); }
             @Override public boolean approveOnPhone(String title, String message) throws InterruptedException, java.io.IOException {
                 Object waiting = CommandStatus.beginWait(Texts.get(R.string.ask_wait_allow, title));

@@ -10,7 +10,7 @@
   ← {"progress": "…"}           (0줄 이상: 폰 허용을 기다리는 동안, 오래 걸리는 일의 진행)
   ← {"ok": true, "exit": 0, "command": "settings get", "text": "…"}
 출력: 답은 표준 출력, 진행과 실패의 까닭은 표준 오류. --json 이면 마지막 줄을 그대로 표준 출력에.
-끝 코드는 앱이 준 것 (0 됨, 1 실패, 2 사용법, 3 개발자 옵션 꺼짐, 4 폰에서 거절, 6 명령 없음, 7 너무 잦음). 앱에 닿지 못하면 5.
+끝 코드는 앱이 준 것 (0 됨, 1 실패, 2 사용법, 3 개발자 옵션 꺼짐, 4 폰에서 거절, 6 명령 없음, 7 너무 잦음, 8 서버에서 부를 수 없음). 앱에 닿지 못하면 5.
 
 원격 통로(pocketop remote open, docs/REMOTE.md)가 이 파일을 REMOTE = True 로 바꿔 서버의 ~/.pocketop/pocketop 에 놓는다.
 그때는 옆의 ~/.pocketop/remote (통로 소켓 이름과 통로 토큰: 통로가 열려 있는 동안만 있다) 를 읽고 첫 줄을 pocketop-remote 1 <토큰> 으로 보낸다.
@@ -28,7 +28,8 @@ TOKEN = os.environ.get("POCKETOP_TOKEN", os.path.join(os.path.dirname(SOCKET), "
 HELLO = "pocketop 1"
 WAIT_SECONDS = float(os.environ.get("POCKETOP_WAIT", "10"))   # Pocketop 이 다시 뜨는 동안 (업데이트 설치 직후 등)
 if REMOTE:
-    HERE = os.path.dirname(os.path.abspath(__file__))
+    HERE = os.path.dirname(os.path.realpath(__file__))   # 링크로 불러도 ~/.pocketop 의 remote 를 찾게
+    # 통로는 열려 있거나 닫혀 있다: 앱이 다시 뜨기를 기다릴 까닭이 없어 짧게
     TOKEN, HELLO, WAIT_SECONDS = os.path.join(HERE, "remote"), "pocketop-remote 1", 2.0
 
 
