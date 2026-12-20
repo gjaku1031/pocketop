@@ -251,18 +251,27 @@ public final class ShellWorker {
         boolean[] was = {m.connected()};
         m.listen(() -> {
             boolean now = m.connected();
-            if (now && !was[0]) look("모니터 꽂힘");
+            if (now && !was[0]) look(true);
             was[0] = now;
         });
         // 앞 판의 상주가 남았으면 먼저 끝낸다 (같은 줄이라 아래 물음보다 앞이다)
         worker.execute(this::retireLegacy);
-        look("Pocketop 시작");
+        look(false);
     }
 
-    private void look(String why) {
+    /**
+     * 상주가 살아 있는지 묻는다 (일은 뒷 스레드). 지금 APK 의 상주가 떠 있으면 무선 디버깅 스스로 끄기에 알린다:
+     * 상주가 이미 떠 있으면 셸로 띄울 일이 없어, 띄운 직후만 보면 앱을 다시 띄우거나 설정을 나중에 켠 폰에서 끄지 못한다.
+     * 옛 APK 의 상주면 알리지 않는다: 시작 때 {@link #ensure} 가 새것을 띄우고 그때 알린다.
+     *
+     * @param plugged 모니터가 꽂혀서 묻는다 (아니면 Pocketop 시작)
+     */
+    private void look(boolean plugged) {
+        String why = plugged ? "모니터 꽂힘" : "Pocketop 시작";
         worker.execute(() -> {
             WorkerDoor.Reply who = call(WorkerRequest.of(WorkerVerb.WHO));
             Log.i(TAG, why + ": 일꾼 상주 " + (who.ok() ? "있음" : "없음 (" + who.why() + ")"));
+            if (current(who, apk())) io.github.gjaku1031.pocketop.pacesetter.WirelessAutoOff.of(app).found(plugged);
         });
     }
 

@@ -874,6 +874,7 @@
     <string name="settings_wireless_not_used">Not used</string>
     <string name="settings_wireless_enter_code">Enter the 6-digit code in the notification</string>
     <string name="settings_wireless_ready">Ready</string>
+    <string name="settings_wireless_kept_off">Off by Pocketop · shell helpers running</string>
     <string name="settings_info_show">Show description</string>
     <string name="settings_info_hide">Hide description</string>
     <string name="settings_pair_sub">Opens Developer options. With Wi-Fi on, open Wireless debugging &gt; “Pair device with pairing code” and enter the 6-digit code in Pocketop’s notification</string>
@@ -1208,7 +1209,7 @@
 
     <!-- 키보드 배열 (input/KeyboardLayout, #30) -->
     <string name="setting_wireless_auto_off">Turn off wireless debugging when helpers run</string>
-    <string name="settings_wireless_auto_off_sub">Only when USB debugging is on. If a shell helper stops after it’s turned off, Pocketop turns wireless debugging back on and won’t turn it off until you switch this setting on again</string>
+    <string name="settings_wireless_auto_off_sub">Only when USB debugging is on. Turned off when Pocketop starts, a monitor connects or shell helpers start, if they’re running. If a shell helper stops after it’s turned off, Pocketop turns wireless debugging back on and won’t turn it off until you switch this setting on again</string>
     <string name="wireless_auto_off_done">Turned off wireless debugging · shell helpers keep running</string>
     <string name="wireless_auto_off_back">Shell helpers stopped when wireless debugging was off · turned it back on and won’t turn it off until you switch this setting on again</string>
     <string name="setting_shell_input">Stay on the monitor when another app is open</string>

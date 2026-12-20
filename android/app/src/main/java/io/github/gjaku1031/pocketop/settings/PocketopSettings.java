@@ -85,7 +85,7 @@ public final class PocketopSettings {
      */
     public static final String SHELL_INPUT = "shellInput";
     /**
-     * 셸 상주를 띄운 뒤 무선 디버깅을 스스로 끈다 (기본 끔, 개발자 옵션 안, {@code pacesetter.WirelessAutoOff}). USB 디버깅이 켜진 폰에서만.
+     * 셸 상주가 돌면 무선 디버깅을 스스로 끈다 (기본 끔, 개발자 옵션 안, {@code pacesetter.WirelessAutoOff}). USB 디버깅이 켜진 폰에서만.
      * S24U 에서 상주가 사는 것을 본 뒤 기본값을 정한다
      */
     public static final String WIRELESS_AUTO_OFF = "wirelessAutoOff";
