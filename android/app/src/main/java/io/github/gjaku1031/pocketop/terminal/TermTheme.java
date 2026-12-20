@@ -9,7 +9,7 @@ import java.util.Collections;
 import java.util.List;
 
 /**
- * 터미널 색 테마 (#229 "터미널 모양"): 글자·바탕·커서색과 16색 팔레트. 16~255 는 xterm 표준 계산이다.
+ * 터미널 색 테마 ("터미널 모양"): 글자·바탕·커서색과 16색 팔레트. 16~255 는 xterm 표준 계산이다.
  * 들어 있는 몇 개({@link #BUILT_IN}) 가운데 고른다 (테마 파일 가져오기는 0.6.0 에서 없앴다, 결정 114). 안드로이드 API 를 쓰지 않는다 (TermThemeTest).
  */
 public final class TermTheme {
@@ -21,6 +21,15 @@ public final class TermTheme {
     /** 16칸, null 이면 libghostty 내장 팔레트 */
     private final int[] palette;
 
+    /**
+     * 테마 하나. 색은 아래 24비트만 쓴다.
+     *
+     * @param name    설정에 저장되는 이름 (열쇠)
+     * @param fg      글자색 0xRRGGBB
+     * @param bg      바탕색 0xRRGGBB
+     * @param cursor  커서 색 0xRRGGBB, 음수면 글자색
+     * @param palette ANSI 16색 (앞의 16칸을 베낀다), null 이면 libghostty 내장 팔레트
+     */
     public TermTheme(String name, int fg, int bg, int cursor, int[] palette) {
         this.name = name;
         this.fg = fg & 0xffffff;
@@ -29,12 +38,25 @@ public final class TermTheme {
         this.palette = palette == null ? null : Arrays.copyOf(palette, 16);
     }
 
-    /** 보일 이름. 내장 기본만 앱의 언어로 바뀐다: name 은 설정에 저장되는 열쇠라 언어와 상관없이 같다 */
+    /**
+     * 보일 이름. 내장 기본만 앱의 언어로 바뀐다: name 은 설정에 저장되는 열쇠라 언어와 상관없이 같다
+     *
+     * @return 화면에 보일 이름
+     */
     public String label() { return name.equals(DEFAULT) ? Texts.get(R.string.theme_default) : name; }
 
+    /**
+     * ANSI 16색의 사본.
+     *
+     * @return 16칸 0xRRGGBB 배열, 내장 팔레트를 쓰면 null
+     */
     public int[] palette16() { return palette == null ? null : palette.clone(); }
 
-    /** 네이티브에 넘길 배열 {글자, 바탕, 커서, 팔레트 256칸} (팔레트가 없으면 앞의 셋만) */
+    /**
+     * 네이티브에 넘길 배열 {글자, 바탕, 커서, 팔레트 256칸} (팔레트가 없으면 앞의 셋만)
+     *
+     * @return {@link io.github.gjaku1031.pocketop.vt.GhosttyVt#setColors} 에 넘길 배열 (3칸 또는 259칸)
+     */
     public int[] toNative() {
         if (palette == null) return new int[]{fg, bg, cursor};
         int[] out = new int[3 + 256];
@@ -90,6 +112,8 @@ public final class TermTheme {
     }
 
     /**
+     * 이름이 들어 있는 테마의 것인지 본다 (가져온 설정의 테마가 이 판에 있는지).
+     *
      * @param name 설정에 저장된 이름
      * @return 들어 있는 테마의 이름이다
      */

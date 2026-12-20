@@ -33,9 +33,14 @@ public class GhosttyBackend implements TerminalBackend {
     public GhosttyView view;
     public int textSize;
     public Typeface typeface = Typeface.MONOSPACE;
-    /** 글자 획을 덧그리는 두께 px, 0 이면 덧그리지 않음 (#222) */
+    /** 글자 획을 덧그리는 두께 px, 0 이면 덧그리지 않음 */
     public float thicken;
 
+    /**
+     * 글자 획을 덧그리는 두께를 바꾼다. 붙은 View 는 글꼴을 다시 입힌다 (메인 스레드).
+     *
+     * @param px 두께 (픽셀, 음수는 0 으로)
+     */
     public void setThicken(float px) {
         thicken = Math.max(0f, px);
         if (view != null) view.applyFont();
@@ -44,6 +49,13 @@ public class GhosttyBackend implements TerminalBackend {
     /** 굵게/기울임 전용 글꼴 (없으면 흉내) */
     public Typeface bold, italic, boldItalic;
 
+    /**
+     * 굵게·기울임 전용 글꼴을 준다. 붙은 View 는 글꼴을 다시 입힌다 (메인 스레드).
+     *
+     * @param b  굵게 글꼴, 없으면 null (흉내 낸다)
+     * @param i  기울임 글꼴, 없으면 null
+     * @param bi 굵은 기울임 글꼴, 없으면 null
+     */
     public void setStyleTypefaces(Typeface b, Typeface i, Typeface bi) {
         bold = b; italic = i; boldItalic = bi;
         if (view != null) view.applyFont();
@@ -56,12 +68,18 @@ public class GhosttyBackend implements TerminalBackend {
     private FileOutputStream out;
     private int generation;
 
+    /**
+     * 엔진을 만든다. 셸은 {@link #start} 로 띄운다 (메인 스레드).
+     *
+     * @param listener 세션 사건을 받을 쪽
+     * @param textSize 글자 크기 (픽셀)
+     */
     public GhosttyBackend(Listener listener, int textSize) {
         this.listener = listener;
         this.textSize = textSize;
     }
 
-    /** 색 테마가 바뀜 (#229, {@link TermLook}): 살아 있는 터미널에 입히고 다시 그린다 */
+    /** 색 테마가 바뀜 ({@link TermLook}): 살아 있는 터미널에 입히고 다시 그린다 */
     public void applyLook() {
         if (vt == null) return;
         TermLook.apply(vt);
@@ -126,6 +144,11 @@ public class GhosttyBackend implements TerminalBackend {
         pfd = null; out = null; pid = 0; fd = -1;
     }
 
+    /**
+     * 셸 출력을 엔진에 넣는다 (메인 스레드): 엔진의 답은 셸로 돌려보내고, OSC 52 클립보드는 listener 에 넘기고, 다시 그리게 한다.
+     *
+     * @param data 셸이 낸 바이트
+     */
     protected void feed(byte[] data) {
         if (vt == null) return;
         byte[] reply = vt.write(data, 0, data.length);
@@ -138,16 +161,32 @@ public class GhosttyBackend implements TerminalBackend {
         if (view != null) view.requestRender(false);
     }
 
-    /** 터미널 엔진이 만든 응답(DA/DSR 등). 원격에선 "자동 입력"으로 구분해 보낸다 */
+    /**
+     * 터미널 엔진이 만든 응답(DA/DSR 등). 원격에선 "자동 입력"으로 구분해 보낸다
+     *
+     * @param b 엔진이 만든 답 바이트
+     */
     protected void sendReply(byte[] b) { writeBytes(b); }
 
+    /**
+     * 셸에 바이트를 쓴다. 쓰기는 글쓴이 스레드 하나에서 차례로 돈다 (메인 스레드를 막지 않는다).
+     *
+     * @param b 보낼 바이트 (null 이나 빈 배열이면 아무것도 하지 않는다)
+     */
     protected void writeBytes(byte[] b) {
         final FileOutputStream o = out;
         if (o == null || b == null || b.length == 0) return;
         writer.execute(() -> { try { o.write(b); } catch (IOException e) { Log.w(TAG, "pty write", e); } });
     }
 
-    /** View 가 격자 크기를 정하면 호출 */
+    /**
+     * View 가 격자 크기를 정하면 부른다 (메인 스레드). 바뀌었을 때만 엔진과 PTY 크기를 바꾼다.
+     *
+     * @param c  칸 수
+     * @param r  줄 수
+     * @param cw 칸 너비 (픽셀)
+     * @param ch 칸 높이 (픽셀)
+     */
     public void onGrid(int c, int r, int cw, int ch) {
         if (c == cols && r == rows && cw == cellW && ch == cellH) return;
         cols = c; rows = r; cellW = cw; cellH = ch;
@@ -155,6 +194,14 @@ public class GhosttyBackend implements TerminalBackend {
         transportResize(c, r, cw, ch);
     }
 
+    /**
+     * 통로(로컬 PTY)에 새 크기를 알린다. 다른 통로를 쓰는 하위 클래스가 바꾼다.
+     *
+     * @param c  칸 수
+     * @param r  줄 수
+     * @param cw 칸 너비 (픽셀)
+     * @param ch 칸 높이 (픽셀)
+     */
     protected void transportResize(int c, int r, int cw, int ch) {
         if (fd >= 0) Pty.resize(fd, r, c, cw, ch);
     }
