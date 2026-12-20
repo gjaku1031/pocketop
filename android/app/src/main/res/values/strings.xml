@@ -1478,13 +1478,13 @@
     <string name="backup_check_desc">Unpack the last exported Pocketop backup inside the app to check it (settings and Ubuntu stay as they are). The password is asked in the phone’s input box.</string>
     <string name="backup_checked">Backup unpacked: %1$s</string>
     <string name="remote_open_title">Open a remote tunnel to a server</string>
-    <string name="remote_open_desc">The phone’s Ubuntu opens an ssh tunnel to a server in ~/.ssh/config so that the server can run this phone’s pocketop commands. The server gets commands only, never a shell. Grades and phone approval are the same as from Ubuntu. Closes when closed or when time runs out (default %1$d minutes, up to %2$d), and does not reopen by itself when the app restarts.</string>
+    <string name="remote_open_desc">The phone’s Ubuntu opens an ssh tunnel to a server in ~/.ssh/config so that the server can run this phone’s pocketop commands. The server gets commands only, never a shell. From the server only allow-listed commands (status, notifications and harmless changes) work, with the same grades as from Ubuntu; commands that need approval on the phone do not. Closes when closed or when time runs out (default %1$d minutes, up to %2$d), and does not reopen by itself when the app restarts.</string>
     <string name="remote_arg_host">Host name in ~/.ssh/config</string>
     <string name="remote_arg_minutes">Minutes to keep it open. Default %1$d, %2$d–%3$d</string>
     <string name="remote_cannot_show">Notifications are off, so the phone can’t show that the tunnel is open: turn on Pocketop notifications (Remote tunnel) and open it again</string>
     <string name="remote_gone">%1$s: the remote tunnel closed while waiting for approval, so it was not run</string>
     <string name="remote_notify_from">Server %1$s: %2$s</string>
-    <string name="remote_open_warn">Programs running as this account on server %1$s can run this phone’s pocketop commands for %2$d minutes.\nActually connects to: %3$s\nDeveloper-option commands (changing settings, refreshing Ubuntu, downloading updates and so on) run without asking; only dangerous commands need approval on the phone each time. The phone’s files and logs are not opened to the server</string>
+    <string name="remote_open_warn">Programs running as this account on server %1$s can run this phone’s pocketop commands for %2$d minutes.\nActually connects to: %3$s\nAllow-listed commands (status, notifications and harmless changes such as settings or opening the desktop) run without asking. Commands that need approval on the phone, the phone’s files and logs, and updates are not available from the server</string>
     <string name="remote_opening">Opening a tunnel to %1$s</string>
     <string name="remote_opened">Tunnel to %1$s open (%2$d min). On the server: ~/.pocketop/pocketop help</string>
     <string name="remote_closed">Tunnel to %1$s closed</string>

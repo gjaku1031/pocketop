@@ -1478,13 +1478,13 @@
     <string name="backup_check_desc">마지막으로 내보낸 Pocketop 백업을 앱 안에 풀어 보기만 한다 (설정과 우분투는 바꾸지 않는다). 비밀번호는 폰의 입력 창에서 받는다.</string>
     <string name="backup_checked">백업을 풀어 봄: %1$s</string>
     <string name="remote_open_title">서버와 원격 통로 열기</string>
-    <string name="remote_open_desc">폰의 우분투가 ~/.ssh/config의 서버로 ssh 통로를 열어, 그 서버에서 폰의 pocketop 명령을 부를 수 있게 한다. 서버에는 셸을 주지 않고 명령만 받는다. 등급과 폰 허용은 우분투에서 부를 때와 같다. 닫거나 시간이 지나면(기본 %1$d분, 길게는 %2$d분) 닫히고, 앱을 다시 띄워도 저절로 열지 않는다.</string>
+    <string name="remote_open_desc">폰의 우분투가 ~/.ssh/config의 서버로 ssh 통로를 열어, 그 서버에서 폰의 pocketop 명령을 부를 수 있게 한다. 서버에는 셸을 주지 않고 명령만 받는다. 서버에서는 허용 목록의 명령(상태 읽기, 알림, 위험하지 않은 바꾸기)만 우분투에서와 같은 등급으로 되고, 폰에서 허용이 필요한 명령은 안 된다. 닫거나 시간이 지나면(기본 %1$d분, 길게는 %2$d분) 닫히고, 앱을 다시 띄워도 저절로 열지 않는다.</string>
     <string name="remote_arg_host">~/.ssh/config의 Host 이름</string>
     <string name="remote_arg_minutes">열어 둘 시간(분). 기본 %1$d, %2$d~%3$d</string>
     <string name="remote_cannot_show">폰의 알림이 꺼져 있어 통로가 열려 있음을 보일 수 없음: Pocketop의 알림(원격 통로)을 켠 뒤 다시 열 것</string>
     <string name="remote_gone">%1$s: 허용을 기다리는 동안 원격 통로가 닫혀 하지 않음</string>
     <string name="remote_notify_from">서버 %1$s: %2$s</string>
-    <string name="remote_open_warn">서버 %1$s에서 그 계정으로 도는 프로그램이 %2$d분 동안 폰의 pocketop 명령을 부를 수 있게 됨.\n실제로 닿을 곳: %3$s\n개발자 옵션 등급 명령(설정 바꾸기·우분투 갱신·업데이트 받기 등)은 묻지 않고 돌고, 위험한 명령만 그때마다 폰에서 허용. 폰의 파일과 로그는 서버로 열지 않음</string>
+    <string name="remote_open_warn">서버 %1$s에서 그 계정으로 도는 프로그램이 %2$d분 동안 폰의 pocketop 명령을 부를 수 있게 됨.\n실제로 닿을 곳: %3$s\n허용 목록의 명령(상태 읽기, 알림, 설정 바꾸기·데스크톱 열기 같은 위험하지 않은 바꾸기)은 묻지 않고 돎. 폰에서 허용이 필요한 명령, 폰의 파일과 로그, 업데이트는 서버에서 안 됨</string>
     <string name="remote_opening">%1$s에 통로를 여는 중</string>
     <string name="remote_opened">%1$s와 통로를 엶 (%2$d분). 서버에서 ~/.pocketop/pocketop help</string>
     <string name="remote_closed">%1$s와의 통로를 닫음</string>
