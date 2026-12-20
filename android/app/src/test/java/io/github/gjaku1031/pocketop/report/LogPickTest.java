@@ -45,15 +45,6 @@ class LogPickTest {
         assertTrue(LogPick.filter().contains("SurfaceFlinger:V "));
     }
 
-    @Test
-    void SurfaceFlinger_의_이름과_EDID_는_버린다() {
-        assertNull(LogPick.surfaceFlinger("Display 4630 serial=0000FAKE refresh"));
-        assertNull(LogPick.surfaceFlinger("com.example.bank visible region"));
-        assertEquals("layerName = <app>", LogPick.surfaceFlinger("layerName = com.example.bank/Main#3"));
-        assertEquals("0ms=1 8ms=240", LogPick.surfaceFlinger("0ms=1 8ms=240"));
-        assertEquals("displayName=<name> refresh-rate 119.88", LogPick.surfaceFlinger("displayName=\"지어낸 TV\" refresh-rate 119.88"));
-    }
-
     /** 줄은 StreamLog 가 쓰는 꼴이다 (StreamLogTest). 가려도 까닭은 남아야 한다 */
     @Test
     void 스트리밍은_나빠진_때와_연결의_길만_담고_까닭은_가려지지_않는다() {

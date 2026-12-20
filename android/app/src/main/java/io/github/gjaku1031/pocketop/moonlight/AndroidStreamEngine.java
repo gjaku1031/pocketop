@@ -90,7 +90,7 @@ import java.util.function.Supplier;
  * <p>
  * 입력(#85)은 {@link Link#conn} 의 send* 로 보낸다. 언제 무엇을 보낼지는 {@link StreamInput} 이 정하고 여기는 보내기만 한다.
  * <p>
- * 소리(#86)는 {@link StreamAudio} 가 폰에서 낸다 (PC 스피커에서는 끈다). 뒤 이슈가 붙일 자리: PC 찾기(#88)는 {@link #setMulticast} 를 쓴다.
+ * 소리(#86)는 {@link StreamAudio} 가 폰에서 낸다 (PC 스피커에서는 끈다).
  */
 public final class AndroidStreamEngine implements MoonlightStream.Engine {
     public static final String TAG = "PocketopMoonlight";
@@ -187,7 +187,6 @@ public final class AndroidStreamEngine implements MoonlightStream.Engine {
     /** 키 변환 표. 처음 키를 보낼 때 만든다 (메인 스레드) */
     private StreamKeys keys;
     private WifiManager.WifiLock lowLatencyLock;
-    private WifiManager.MulticastLock multicastLock;
 
     /**
      * @param offMonitor 기준 화면이 모니터가 아니면 그 까닭 한 줄, 모니터면 null (운영: 기준 화면 상태)
@@ -1348,25 +1347,6 @@ public final class AndroidStreamEngine implements MoonlightStream.Engine {
 
     private void releaseWifiLock() {
         if (lowLatencyLock != null && lowLatencyLock.isHeld()) lowLatencyLock.release();
-    }
-
-    /**
-     * 같은 망의 멀티캐스트(mDNS)를 받게 한다. 켜 두면 와이파이가 쉬지 못하니 찾는 동안만 켠다.
-     * 집 와이파이에서 PC 를 찾는 화면(#88)이 쓴다. 지금은 쓰는 곳이 없다 (권한 CHANGE_WIFI_MULTICAST_STATE 는 매니페스트에 있다).
-     */
-    public void setMulticast(boolean on) {
-        try {
-            if (multicastLock == null) {
-                WifiManager wm = app.getApplicationContext().getSystemService(WifiManager.class);
-                if (wm == null) return;
-                multicastLock = wm.createMulticastLock("pocketop:moonlight-mdns");
-                multicastLock.setReferenceCounted(false);
-            }
-            if (on) multicastLock.acquire();
-            else if (multicastLock.isHeld()) multicastLock.release();
-        } catch (SecurityException e) {
-            warn("멀티캐스트 잠금 실패", e);
-        }
     }
 
     // ================= GL 렌더러 이름 =================

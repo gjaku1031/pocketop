@@ -62,14 +62,6 @@ public class GhosttyBackend implements TerminalBackend {
     private FileOutputStream out;
     private int generation;
 
-    /** 셸 대신 돌릴 게스트 프로그램 (#40): 로더까지 붙은 argv 와 환경 전부. start 전에 */
-    private String[] program, programEnv;
-
-    public void setProgram(ProcessBuilder pb) {
-        program = pb.command().toArray(new String[0]);
-        programEnv = pb.environment().entrySet().stream().map(e -> e.getKey() + "=" + e.getValue()).toArray(String[]::new);
-    }
-
     public GhosttyBackend(Listener listener, int textSize) {
         this.listener = listener;
         this.textSize = textSize;
@@ -89,9 +81,7 @@ public class GhosttyBackend implements TerminalBackend {
         final int gen = ++generation;
         int[] pidOut = new int[1];
         inGuest = io.github.gjaku1031.pocketop.guest.LinuxRuntime.available();
-        if (program != null) {
-            fd = Pty.create(program[0], io.github.gjaku1031.pocketop.guest.LinuxRuntime.hostHome(), program, programEnv, pidOut, rows, cols, cellW, cellH);
-        } else if (inGuest) {
+        if (inGuest) {
             // 내장 우분투의 bash (로그인 셸)
             String[] argv = io.github.gjaku1031.pocketop.guest.LinuxRuntime.argv("/usr/bin/bash", "-bash");
             fd = Pty.create(argv[0], io.github.gjaku1031.pocketop.guest.LinuxRuntime.hostHome(), argv,
@@ -182,7 +172,6 @@ public class GhosttyBackend implements TerminalBackend {
         return view;
     }
     @Override public void releaseView(View v) { if (view == v) view = null; }
-    @Override public boolean hasView() { return view != null && vt != null; }
     @Override public void setTextSize(int px) { textSize = px; if (view != null) view.applyFont(); }
     @Override public void setTypeface(Typeface tf) { typeface = tf; if (view != null) view.applyFont(); }
 
@@ -210,7 +199,6 @@ public class GhosttyBackend implements TerminalBackend {
         return true;
     }
     @Override public void sendKey(int k) { if (vt != null) writeBytes(vt.encodeKey(k, 1, 0, 0, null)); }
-    @Override public void setLatchedModifiers(boolean c, boolean a) { }
 
     // ---- 기하 ----
     @Override public float cellWidth() { return view == null ? cellW : view.cellW; }
@@ -234,24 +222,6 @@ public class GhosttyBackend implements TerminalBackend {
     // ---- 모드 ----
     @Override public boolean isMouseTracking() { return vt != null && (vt.modes() & GhosttyVt.MODE_MOUSE) != 0; }
     @Override public boolean isAlternateBuffer() { return vt != null && (vt.modes() & GhosttyVt.MODE_ALT_SCREEN) != 0; }
-
-    private boolean leftHeld;
-    @Override public void sendMouse(int button, int col1, int row1, boolean pressed) {
-        if (vt == null || view == null) return;
-        float x = (col1 - 0.5f) * view.cellW, y = (row1 - 0.5f) * view.lineH;
-        int action, btn;
-        switch (button) {
-            case MOUSE_LEFT: action = pressed ? 0 : 1; btn = 1; leftHeld = pressed; break;
-            case MOUSE_MIDDLE: action = pressed ? 0 : 1; btn = 2; break;
-            case MOUSE_RIGHT: action = pressed ? 0 : 1; btn = 3; break;
-            case MOUSE_LEFT_MOVED: action = 2; btn = leftHeld ? 1 : 0; break;
-            case MOUSE_WHEEL_UP: action = 0; btn = 4; break;
-            case MOUSE_WHEEL_DOWN: action = 0; btn = 5; break;
-            default: return;
-        }
-        writeBytes(vt.encodeMouse(action, btn, x, y, 0, view.getWidth(), view.getHeight(),
-                Math.round(view.cellW), view.lineH, leftHeld));
-    }
 
     @Override public int[] selectLine(int col, int screenRow) {
         if (vt == null) return null;

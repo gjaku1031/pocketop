@@ -14,8 +14,8 @@
 
 | 차례 | 묶음 | 파일 | 줄 | 부르는 파일 | 짧은 이름 | 공개로 | 시험 | 이름이 적힌 곳 | 위험 |
 |---|---|---|---|---|---|---|---|---|---|
-| 1 | 기반 `log` | 3 | 209 | 20 | 0 | 1 | 5 | `android/app/src/main/cpp/pocketoppace/masked_title.h`, `docs/adr/0047-problem-report-allowlist-and-preview.md`, `guest/libpocketopgpu/crash.c` | 낮음: import 만 |
-| 2 | 기능 `backup` | 10 | 2439 | 8 | 12 | 1 | 19 | `CODING_STANDARDS.md`, `android/app/src/main/AndroidManifest.xml`, `android/app/src/main/res/values-ko/strings.xml`, `android/app/src/main/res/values/strings.xml`, `docs/FINDINGS.md`, `tools/ci/deck-allow.txt`, `tools/ci/f30-allow.txt`, `tools/ci/f30-check.sh` | 보통: 백업 형식이 머지 조건(파일만 옮기고 diff 검사), 시험이 가장 많다 |
+| 1 | 기반 `log` | 3 | 198 | 20 | 0 | 1 | 5 | `android/app/src/main/cpp/pocketoppace/masked_title.h`, `docs/adr/0047-problem-report-allowlist-and-preview.md`, `guest/libpocketopgpu/crash.c` | 낮음: import 만 |
+| 2 | 기능 `backup` | 10 | 2439 | 8 | 12 | 1 | 19 | `CODING_STANDARDS.md`, `android/app/src/main/AndroidManifest.xml`, `android/app/src/main/res/values-ko/strings.xml`, `android/app/src/main/res/values/strings.xml`, `docs/FINDINGS.md`, 옛 이름 검사의 허용 목록, `tools/ci/f30-allow.txt`, `tools/ci/f30-check.sh` | 보통: 백업 형식이 머지 조건(파일만 옮기고 diff 검사), 시험이 가장 많다 |
 | 3 | 작은 자리 옮김 | 4 | 536 | 4 | 5 | 2 | 3 | 없음 | 낮음 |
 | 4 | 기능 `monitorapp` | 6 | 594 | 11 | 2 | 6 | 11 | 없음 | 낮음 |
 | 5 | 기능 `input` 으로 합치기 | 8 | 1035 | 10 | 1 | 7 | 7 | `tools/ci/error-text-allow.txt` | 보통: `input ↔ shellinput` 물림이 생긴다 |
@@ -637,7 +637,6 @@
 | `Release` |  |  |  |  |
 | `ReleaseSource` |  |  |  |  |
 | `Runner` |  |  |  |  |
-| `SavedToken` |  |  |  |  |
 | `SystemInstaller` |  |  |  |  |
 | `TokenExpiry` |  |  |  |  |
 | `TokenOffer` |  |  |  |  |
