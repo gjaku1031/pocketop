@@ -7,12 +7,12 @@ import android.view.View;
 import io.github.gjaku1031.pocketop.terminal.TerminalBackend;
 
 /** 가짜 터미널 백엔드: 세션이 시킨 일(시작·새 셸·끝내기)을 세고, 지금 누가 듣는지 적어 둔다 */
-class FakeTerminal implements TerminalBackend {
-    int starts, restarts, finishes;
-    Listener listener;
+public class FakeTerminal implements TerminalBackend {
+    public int starts, restarts, finishes;
+    public Listener listener;
 
     /** 셸이 끝났다고 지금 듣는 쪽에 알린다 (exit) */
-    void shellExits() { listener.onSessionEnded(); }
+    public void shellExits() { listener.onSessionEnded(); }
 
     @Override public void setListener(Listener l) { listener = l; }
     @Override public void start() { starts++; }

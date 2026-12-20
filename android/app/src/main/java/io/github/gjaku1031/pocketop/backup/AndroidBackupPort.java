@@ -17,7 +17,7 @@ import io.github.gjaku1031.pocketop.PhoneHeadline;
 import io.github.gjaku1031.pocketop.PocketopActivity;
 import io.github.gjaku1031.pocketop.PocketopCommands;
 import io.github.gjaku1031.pocketop.R;
-import io.github.gjaku1031.pocketop.Session;
+import io.github.gjaku1031.pocketop.session.Session;
 import io.github.gjaku1031.pocketop.failure.ShownFailure;
 import io.github.gjaku1031.pocketop.text.NotShown;
 import io.github.gjaku1031.pocketop.text.Texts;

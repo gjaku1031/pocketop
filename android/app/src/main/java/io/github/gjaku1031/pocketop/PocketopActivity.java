@@ -27,6 +27,10 @@ import io.github.gjaku1031.pocketop.monitorapp.DesktopApp;
 import io.github.gjaku1031.pocketop.monitorapp.MonitorApp;
 import io.github.gjaku1031.pocketop.monitorapp.MonitorApps;
 import io.github.gjaku1031.pocketop.monitorapp.MonitorNotice;
+import io.github.gjaku1031.pocketop.session.AndroidPocketopQuit;
+import io.github.gjaku1031.pocketop.session.PocketopOff;
+import io.github.gjaku1031.pocketop.session.PocketopQuit;
+import io.github.gjaku1031.pocketop.session.Session;
 import io.github.gjaku1031.pocketop.terminal.TerminalBackend;
 import io.github.gjaku1031.pocketop.terminal.GhosttyBackend;
 import io.github.gjaku1031.pocketop.settings.PocketopSettings;
@@ -44,7 +48,7 @@ public class PocketopActivity extends Activity implements Session.Ui, MouseContr
     static final String KEY_TAG = "PocketopKeys";
 
     /** 이 프로세스의 세션. onCreate 에서 받는다 */
-    Session session;
+    public Session session;
     /** 한/영 상태. 바뀌면 onHangulChanged 가 폰 터미널 키를 다시 그린다 (폰 화면에는 한/영 표시 없음, #293) */
     final HangulInput hangul = new HangulInput(this::onHangulChanged);
     final MouseController mouse = new MouseController(this);
@@ -555,7 +559,7 @@ public class PocketopActivity extends Activity implements Session.Ui, MouseContr
     Typeface iconTypeface() { return Fonts.icons(io.github.gjaku1031.pocketop.ui.FontChoice.ICON_ASSET); }
 
     /** 머리줄 맨 앞의 잠깐 알림 (#461, 수명은 종류대로: 진행 글은 다음 알림까지, 결과·안내·실패·경고는 5초). 로그에도 남긴다 */
-    void toast(PhoneHeadline.Toast kind, String s) {
+    public void toast(PhoneHeadline.Toast kind, String s) {
         Log.i(TAG, s);
         session.headline().toast(kind, s);
     }
@@ -665,7 +669,7 @@ public class PocketopActivity extends Activity implements Session.Ui, MouseContr
      * 데스크탑(우분투 GUI) 끄기 (데스크탑 페이지 타일, 디버그 gui quit, ADR-0031 결정 2): 컴포지터 프로세스째 내린다.
      * 모니터는 '데스크탑 꺼짐' 안내. 데스크탑 타일로 다시 띄운다 ({@link MonitorApps#quitDesktop})
      */
-    void quitDesktop() { session.apps().quitDesktop(); }
+    public void quitDesktop() { session.apps().quitDesktop(); }
 
     /** 종료 타일 (#496): 처음 누를 때 만든다 (기기 쪽이 앱 Context 를 쓴다) */
     private PocketopQuit quit;

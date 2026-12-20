@@ -1,4 +1,4 @@
-package io.github.gjaku1031.pocketop;
+package io.github.gjaku1031.pocketop.session;
 
 import android.content.Context;
 import android.content.SharedPreferences;
@@ -20,5 +20,5 @@ public final class PocketopOff {
 
     /** 바로 디스크에 쓴다 (commit): 종료 타일은 곧 프로세스를 내려 apply 의 뒤늦은 쓰기를 잃을 수 있다 */
     @android.annotation.SuppressLint("ApplySharedPref")
-    static void set(Context c, boolean off) { prefs(c).edit().putBoolean(OFF, off).commit(); }
+    public static void set(Context c, boolean off) { prefs(c).edit().putBoolean(OFF, off).commit(); }
 }

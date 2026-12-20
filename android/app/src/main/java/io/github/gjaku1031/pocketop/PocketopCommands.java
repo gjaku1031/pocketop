@@ -39,6 +39,8 @@ import io.github.gjaku1031.pocketop.notice.Outcome;
 import io.github.gjaku1031.pocketop.pacesetter.MonitorPacesetter;
 import io.github.gjaku1031.pocketop.pacesetter.PacesetterStatus;
 import io.github.gjaku1031.pocketop.report.AndroidReport;
+import io.github.gjaku1031.pocketop.session.QuitLater;
+import io.github.gjaku1031.pocketop.session.Session;
 import io.github.gjaku1031.pocketop.settings.PocketopSettings;
 import io.github.gjaku1031.pocketop.terminal.TermTheme;
 import io.github.gjaku1031.pocketop.text.NotShown;
@@ -87,7 +89,7 @@ public final class PocketopCommands {
     @android.annotation.SuppressLint("StaticFieldLeak")   // 쥐고 있는 것은 앱 Context 다
     private static PocketopCommands instance;
 
-    static synchronized PocketopCommands get(Context c) {
+    public static synchronized PocketopCommands get(Context c) {
         if (instance == null) instance = new PocketopCommands(c.getApplicationContext());
         return instance;
     }
@@ -116,7 +118,7 @@ public final class PocketopCommands {
     /** 폰 화면의 기능에 닿는 명령의 포트 (ADR-0070 결정 2): 화면이 부르는 그 메서드를 부른다 */
     private final ScreenFeatures screenFeatures;
     /** 설정 화면이 부르는 길 (#15) */
-    final ScreenCalls screen;
+    public final ScreenCalls screen;
     /** 지금 살아 있는 화면 (없으면 null). 메인 스레드에서만 읽고 쓴다 */
     private PocketopActivity activity;
 
@@ -166,7 +168,7 @@ public final class PocketopCommands {
     private boolean monitorOpen() { return activity != null && activity.monitorOpen(); }
 
     /** 종료 타일이 깔 업데이트가 받아져 있다. 메인 스레드 */
-    boolean updateAtQuit() { return offer != null && offer.readyAtQuit(); }
+    public boolean updateAtQuit() { return offer != null && offer.readyAtQuit(); }
 
     private void offerUpdates() {
         if (offer != null) return;
@@ -239,15 +241,15 @@ public final class PocketopCommands {
 
     /** 예약했거나 도는 일의 제목 (#301 {@link Jobs#running}), 없으면 null. 종료 타일이 그동안 끄지 않는다 (#496) */
     /** @return 등급의 문 (명령 밖의 길이 같은 한도를 탈 때, {@code AndroidSessionPlatform}) */
-    io.github.gjaku1031.pocketop.command.Gate gate() { return commands.gate(); }
+    public io.github.gjaku1031.pocketop.command.Gate gate() { return commands.gate(); }
 
-    String runningJob() { return jobs.running(); }
+    public String runningJob() { return jobs.running(); }
 
     /** 지금 화면의 머리줄에 알린다. 화면이 없으면 버린다. 아무 스레드에서나 */
-    void tell(PhoneHeadline.Toast kind, String text) { main.post(() -> { if (activity != null) activity.toast(kind, text); }); }
+    public void tell(PhoneHeadline.Toast kind, String text) { main.post(() -> { if (activity != null) activity.toast(kind, text); }); }
 
     /** 종료 타일과 같은 길로 끈다 (메인 스레드). 화면이 없으면 끌 길이 없어 그대로 둔다 */
-    void quitPocketop() { if (activity != null) activity.quitPocketop(true); }
+    public void quitPocketop() { if (activity != null) activity.quitPocketop(true); }
 
     /** 화면이 세션에 붙었다 (메인 스레드) */
     void attach(PocketopActivity a) {

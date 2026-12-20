@@ -5,6 +5,8 @@ import android.content.Context;
 import android.content.Intent;
 import android.util.Log;
 
+import io.github.gjaku1031.pocketop.session.PocketopOff;
+
 /**
  * 앱 업데이트(MY_PACKAGE_REPLACED)·폰 재부팅(BOOT_COMPLETED) 뒤 PocketopService 를 다시 띄운다.
  * 화면을 열지 않아도 세션(터미널)이 다시 선다 (#28). 종료 타일로 껐으면 띄우지 않는다 (꺼둠 표시 {@link PocketopOff}, #496).

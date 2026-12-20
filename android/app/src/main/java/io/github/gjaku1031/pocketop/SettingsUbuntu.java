@@ -12,7 +12,7 @@ import java.util.List;
 import java.util.Map;
 
 /** 설정의 우분투 묶음 (#17): 무엇을 보이고 누르면 어느 명령을 부르는지. 안드로이드 클래스를 쓰지 않는다 (단위 시험) */
-final class SettingsUbuntu {
+public final class SettingsUbuntu {
     private SettingsUbuntu() { }
 
     /**
@@ -33,7 +33,7 @@ final class SettingsUbuntu {
         static final Ubuntu NONE = new Ubuntu(false, "", 0, false, false, false, false, false, null, false, null, null, "", null);
     }
 
-    static final String REFRESH = "ubuntu_refresh", RESTORE = "backup_import";
+    public static final String REFRESH = "ubuntu_refresh", RESTORE = "backup_import";
     private static final String DOING = "ubuntu_doing", FAILED = "ubuntu_failed", STATE = "ubuntu_state", DESKTOP = "ubuntu_desktop_install",
             DESKTOP_REMOVE = "ubuntu_desktop_remove", BACKUP = "backup_export", REPLACE = "ubuntu_replace",
             STOP = "ubuntu_replace_stop", INSTALL = "ubuntu_install", SIZE = "ubuntu_size", WINE = "ubuntu_wine";
@@ -90,7 +90,7 @@ final class SettingsUbuntu {
     static Press choose(String keepHome) { return Press.command(REPLACE, Map.of("keep_home", keepHome)); }
 
     /** 갱신의 인자. 데스크탑이 떠 있으면 내리고 한다 (결정 71) */
-    static Map<String, String> refresh(boolean desktopOpen) { return desktopOpen ? Map.of("close_desktop", "true") : Map.of(); }
+    public static Map<String, String> refresh(boolean desktopOpen) { return desktopOpen ? Map.of("close_desktop", "true") : Map.of(); }
 
     /** 예약한 일의 답('예약했어요')은 이 화면에 진행이 보이므로 알리지 않는다 */
     static boolean quiet(String command) { return command.equals(REPLACE) || command.equals(RESTORE) || command.equals(DESKTOP_REMOVE); }

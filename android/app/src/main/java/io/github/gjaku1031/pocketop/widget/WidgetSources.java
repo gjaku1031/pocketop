@@ -6,8 +6,8 @@ import android.os.Looper;
 
 import io.github.gjaku1031.pocketop.monitorapp.MonitorApp;
 import io.github.gjaku1031.pocketop.PocketopApp;
-import io.github.gjaku1031.pocketop.Session;
-import io.github.gjaku1031.pocketop.TimeZoneWatch;
+import io.github.gjaku1031.pocketop.session.Session;
+import io.github.gjaku1031.pocketop.session.TimeZoneWatch;
 import io.github.gjaku1031.pocketop.notify.SideAlerts;
 import io.github.gjaku1031.pocketop.moonlight.StreamUsage;
 import io.github.gjaku1031.pocketop.text.NotShown;

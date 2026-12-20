@@ -48,10 +48,10 @@ public final class PhoneHeadline {
     static final long TOAST_MS = 5_000;
 
     /** 지금 시각 ms (진짜는 단조 시계) */
-    interface Clock { long nowMs(); }
+    public interface Clock { long nowMs(); }
 
     /** ms 뒤에 다시 그리게 예약 (알림이 사라질 때) */
-    interface Later { void after(long ms, Runnable r); }
+    public interface Later { void after(long ms, Runnable r); }
 
     private static final class Shown {
         final Toast kind;
@@ -69,7 +69,7 @@ public final class PhoneHeadline {
     /** 진행 글: 낸 쪽의 열쇠 → 글. 나중에 바뀐 것이 뒤 (보이는 것). this 잠금 */
     private final java.util.LinkedHashMap<String, String> progress = new java.util.LinkedHashMap<>();
 
-    PhoneHeadline(Clock clock, Later later) {
+    public PhoneHeadline(Clock clock, Later later) {
         this.clock = clock;
         this.later = later;
     }

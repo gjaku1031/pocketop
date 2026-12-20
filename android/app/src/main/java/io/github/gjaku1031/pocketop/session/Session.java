@@ -1,8 +1,9 @@
-package io.github.gjaku1031.pocketop;
+package io.github.gjaku1031.pocketop.session;
 
 import android.content.Context;
 import android.util.Log;
 
+import io.github.gjaku1031.pocketop.PhoneHeadline;
 import io.github.gjaku1031.pocketop.monitorapp.MonitorApp;
 import io.github.gjaku1031.pocketop.monitorapp.MonitorApps;
 import io.github.gjaku1031.pocketop.monitorapp.MoonlightApp;
@@ -28,7 +29,7 @@ public final class Session {
      * 세션에 붙는 쪽 (운영: {@link PocketopActivity}). 붙어 있는 동안 로컬 터미널과 입력 대기 소식을 듣고,
      * 게스트가 연 주소를 브라우저에 연다 ({@link io.github.gjaku1031.pocketop.web.BrowserOpen.Port})
      */
-    interface Ui extends TerminalBackend.Listener, io.github.gjaku1031.pocketop.web.BrowserOpen.Port {
+    public interface Ui extends TerminalBackend.Listener, io.github.gjaku1031.pocketop.web.BrowserOpen.Port {
         /** 로컬 터미널을 이쪽의 글꼴·크기로 만든다. 살아 있는 터미널이 없을 때만 불리고, 시작은 세션이 한다 */
         TerminalBackend newLocalTerminal();
         /** 이쪽의 모니터 화면을 닫는다. 다음 Activity 가 붙기 직전에 불린다: 먼저 닫아야 삼성이 미러링으로 되돌리지 않는다 */
@@ -66,7 +67,7 @@ public final class Session {
     private static Session instance;
 
     /** 이 프로세스의 세션. 처음 부를 때 만든다 (PocketopActivity 가 붙을 때) */
-    static Session get(Context c) {
+    public static Session get(Context c) {
         if (instance == null) instance = new Session(new AndroidSessionPlatform(c.getApplicationContext()));
         return instance;
     }
@@ -74,7 +75,7 @@ public final class Session {
     /** 이 프로세스의 세션, 아직 없으면 null (만들지 않는다: 화면 없이 세션을 만들면 안 되는 곳, #480 T21 백업 진행). 메인 스레드 */
     public static Session ifMade() { return instance; }
 
-    Session(Platform platform) { this.platform = platform; }
+    public Session(Platform platform) { this.platform = platform; }
 
     /** 화면(Activity)이 붙어 있다. 메인 스레드 */
     public boolean hasUi() { return attached != null; }
@@ -87,7 +88,7 @@ public final class Session {
      * ui 가 세션에 붙는다. 살아 있는 로컬 터미널은 그대로 쓰고, 없으면 만든다.
      * 순서: 로컬 터미널 → 게스트 준비(처음 한 번) → 먼저 붙어 있던 쪽의 모니터 화면 닫기 → 주소 열기 → 사용량·@pocketop-open (처음 한 번).
      */
-    void attach(Ui ui) {
+    public void attach(Ui ui) {
         boolean reused = local != null;
         if (!reused) {
             local = ui.newLocalTerminal();
@@ -113,7 +114,7 @@ public final class Session {
      * 게스트 rootfs 가 새로 깔렸으면(설치 화면의 1단계·다시 설치, #230) 로컬 터미널의 셸을 새 게스트에서 다시 띄운다.
      * 우분투가 없을 때 뜬 안드로이드 셸, 지워진 옛 rootfs 의 셸을 그대로 두지 않는다. 화면이 앞으로 올 때 부른다
      */
-    void syncGuest() {
+    public void syncGuest() {
         int g = io.github.gjaku1031.pocketop.guest.LinuxRuntime.generation();
         boolean replaced = g != guestGeneration, stopped = guestStopped;
         if (!replaced && !stopped) return;
@@ -129,7 +130,7 @@ public final class Session {
      * 설치 화면이 쓰던 rootfs 를 갈아 끼우기 직전 (#230): 로컬 터미널의 셸(게스트 프로그램)을 멈춘다.
      * 멈춘 셸은 스스로 다시 뜨지 않는다 ({@link TerminalBackend#finish}). 다시 띄우는 것은 {@link #syncGuest}
      */
-    void stopGuest() {
+    public void stopGuest() {
         guestStopped = true;
         if (local != null) local.finish();
         Log.i(TAG, "게스트 멈춤: 로컬 터미널");
@@ -139,7 +140,7 @@ public final class Session {
      * ui 가 떨어진다. 세션은 끝내지 않는다. ui 가 지금 붙어 있는 쪽이면 로컬 터미널은 세션이 듣고(셸이 끝나면 새 셸),
      * 이미 다른 쪽이 붙었으면 아무것도 하지 않는다.
      */
-    void detach(Ui ui) {
+    public void detach(Ui ui) {
         browser.detach(ui);
         if (attached != ui) return;
         local.setListener(detached);
@@ -155,10 +156,10 @@ public final class Session {
 
     // ================= 세션이 쥔 것 =================
     /** 로컬 터미널. 한 번도 붙지 않았으면 null */
-    TerminalBackend local() { return local; }
+    public TerminalBackend local() { return local; }
 
     /** 게스트 브라우저에 주소 열기 (디버그 web open 도 이 길) */
-    io.github.gjaku1031.pocketop.web.BrowserOpen browser() { return browser; }
+    public io.github.gjaku1031.pocketop.web.BrowserOpen browser() { return browser; }
 
     /** 머리줄 module (#461): 상태·잠깐 알림·알릴 것 없을 때 글을 한 목록으로 */
     public PhoneHeadline headline() { return headline; }

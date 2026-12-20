@@ -8,6 +8,8 @@ import android.content.ComponentName;
 import android.content.Context;
 import android.util.Log;
 
+import io.github.gjaku1031.pocketop.session.PocketopOff;
+
 /**
  * Pocketop 이 꺼진 채 남지 않게 하는 JobScheduler 작업 (#65). 주기 작업(15분, 재부팅·업데이트 뒤에도 남음)과
  * 업데이트 직후 한 번 더 확인하는 일회성 작업 두 가지. 판단은 {@link Watchdog}.
@@ -58,7 +60,7 @@ public class WatchdogJob extends JobService {
     }
 
     /** 종료 타일 (#496): 주기 작업과 한 번 더 확인을 지운다. Pocketop 화면이 열리면 PocketopService.onCreate 가 다시 예약한다 */
-    static void cancel(Context c) {
+    public static void cancel(Context c) {
         JobScheduler js = c.getSystemService(JobScheduler.class);
         js.cancel(PERIODIC_ID);
         js.cancel(RECHECK_ID);

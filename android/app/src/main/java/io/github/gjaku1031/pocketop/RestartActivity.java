@@ -21,7 +21,7 @@ public final class RestartActivity extends Activity {
     private static final long SETTLE_MS = 500;
 
     /** 지금 프로세스를 끝내고 앱을 다시 연다. 메인 스레드가 아닌 곳에서 부른다. 돌아오지 않는다 */
-    static void restart(Context c) {
+    public static void restart(Context c) {
         c.startActivity(new Intent(c, RestartActivity.class).putExtra(PID, Process.myPid()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
         SystemClock.sleep(GIVE_UP_MS);
         Process.killProcess(Process.myPid());
