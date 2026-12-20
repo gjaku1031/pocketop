@@ -1,15 +1,20 @@
 # 0007. 소리는 게스트 pulseaudio → 파이프 → AudioTrack
 
-- 상태: 채택 (2026-11-27). 마이크는 2026-12-06 더함
+- 상태: 채택 (2026-11-27). 마이크는 2026-12-06 더함, 음량 하나·float 파이프는 2026-12-20 더함
 
 ## 결정
-**소리.** 게스트 pulseaudio 의 `module-pipe-sink`(48k s16 스테레오) → `/run/pocketop/audio.fifo` → 앱의 `AudioOut`(AudioTrack). PipeWire 서버는 쓰지 않는다.
+**소리.** 게스트 pulseaudio 의 `module-pipe-sink`(48k float 스테레오, 처음에는 s16) → `/run/pocketop/audio.fifo` → 앱의 `AudioOut`(AudioTrack). PipeWire 서버는 쓰지 않는다.
 
 **마이크.** 같은 길을 거꾸로 간다: 앱의 `MicIn`(AudioRecord, 48k s16 모노) → `/run/pocketop/mic.fifo` → 게스트 `module-pipe-source`(소스 `pocketop_mic`).
 - 게스트 프로그램이 그 소스를 쓰는 동안만 AudioRecord 를 연다. `pactl subscribe` 로 세고, 음량 막대는 빼고, 끌 때 2초 늦춘다. 막히면 무음을 이어 보낸다.
 - 기기의 메아리·잡음 제거는 켜지 않는다. 게스트 Chrome 의 WebRTC 가 한다.
 - 기본은 폰 내장 마이크다. 블루투스는 마이크 페이지에서 고른 경우에만 쓴다.
 
+**음량.** 사람이 느끼는 음량은 하나다. 진짜 값은 폰 미디어 음량이고 게스트 출력 `pocketop` 의 음량은 그것을 비춘다 (`media/VolumeSync`·`GuestVolume`).
+- 게스트 쪽 바뀜은 마이크와 같은 `pactl subscribe` 하나로 듣는다. 새 상주 프로세스는 없다.
+- pulseaudio 는 출력 음량만큼 소리를 줄여 파이프에 쓴다 (pipe-sink 는 하드웨어 음량이 없다). 앱이 그 역수를 곱해 되돌린다: 폰 음량만 남는다. 16비트로 깎았다 되돌리면 작은 음량에서 잡음이 커져 파이프를 float 로 바꿨다.
+- 고르지 않은 것: 게스트 출력을 늘 100% 로 되돌리기 (KDE 위젯이 폰 값을 보이지 못한다), 게스트에서만 깎고 폰 음량을 고정 (폰 단추·블루투스 음량과 따로 논다).
+
 ## 결과
-- 모니터 스피커(HDMI)를 저절로 먼저 고르고, 폰에서 장치와 음량을 바꾼다.
+- 모니터 스피커(HDMI)를 저절로 먼저 고르고, 폰에서 장치와 음량을 바꾼다. 데스크톱의 소리 위젯도 같은 음량을 바꾼다.
 - KDE 는 PipeWire 라이브러리를 여전히 쓴다. 실시간 모듈을 꺼야 한다 ([F-04](../FINDINGS.md#f-04)).

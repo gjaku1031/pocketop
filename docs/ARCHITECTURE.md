@@ -102,7 +102,8 @@ PocketopActivity.dispatchKeyEvent ─▶ InputCapture ─▶ KeyRoute ─▶ 폰
 ## 소리·마이크·카메라
 
 ```
-소리     게스트 pulseaudio ─▶ /run/pocketop/audio.fifo ─▶ gui/AudioOut ─▶ 모니터 HDMI · 폰
+소리     게스트 pulseaudio ─▶ /run/pocketop/audio.fifo (float) ─▶ gui/AudioOut ─▶ 모니터 HDMI · 폰
+음량     폰 STREAM_MUSIC ◀─▶ media/GuestVolume ◀─▶ 게스트 pactl (출력 pocketop)
 마이크   media/MicIn ─▶ /run/pocketop/mic.fifo ─▶ 게스트 소스 pocketop_mic
 카메라   camera/CameraFeed ─▶ /run/pocketop/camera.sock ─▶ 훅의 가짜 /dev/video0
 ```
@@ -112,6 +113,8 @@ PocketopActivity.dispatchKeyEvent ─▶ InputCapture ─▶ KeyRoute ─▶ 폰
 - 화면이 꺼져도 마이크와 카메라가 살려면, 앱이 보일 때 `startForeground` 를 부른 서비스여야 한다. 그래서 `onResume` 과 장치를 열 때 다시 부른다.
 - 가짜 카메라의 원본은 `tools/hook-build/pocketop/camera.c` 다.
 - 스트리밍 소리는 메인 프로세스에서 따로 낸다. 출력 장치는 같은 설정을 따른다.
+- 음량은 하나다: 진짜 값은 폰 미디어 음량(`STREAM_MUSIC`)이고, 게스트 출력 `pocketop` 의 음량(KDE 소리 위젯)은 그것을 비춘다. 메인 프로세스의 `media/GuestVolume` 이 폰 음량 방송과 게스트 `pactl subscribe`(마이크와 나눠 쓰는 하나, `media/PulseWatch`)를 듣고, 무엇을 바꿀지는 `media/VolumeSync` 가 정한다 (메아리·반올림 흔들림 없음). 바깥 키보드의 볼륨 키는 데스크탑이 앞이어도 안드로이드로 가므로 폰 음량을 바꾼다.
+- 두 번 깎이지 않게 pulseaudio 가 출력 음량만큼 줄인 소리를 `gui/AudioOut` 이 되돌린다 (`gui/GuestGain`, 파이프가 float 인 까닭). 읽은 게스트 음량은 `GuiLink.guestVolume` 으로 :wayland 에 간다. 바뀌는 사이에 소리가 커지지 않게 올림은 바로, 내림은 조금 뒤에 따른다.
 
 ## 명령 (명령줄·화면·adb)
 

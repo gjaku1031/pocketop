@@ -14,7 +14,8 @@ import java.util.List;
  * <li>켜기는 사생활에 닿아 개발자 옵션 + 폰 허용, 끄기는 개발자 옵션, 상태는 늘.</li>
  * <li>{@code settings set}·{@code reset}·{@code reset-all}·가져오기·복원으로 켜는 옆길은 {@link io.github.gjaku1031.pocketop.settings.AskToTurnOn} 한 곳이 막는다.</li>
  * </ul>
- * 소리는 폰 화면 소리 페이지의 출력 장치 고르기와 미디어 음량이다. 안드로이드 API 를 쓰지 않는다 (MediaCommandsTest).
+ * 소리는 폰 화면 소리 페이지의 출력 장치 고르기와 미디어 음량이다. 데스크톱(KDE) 음량은 미디어 음량을 비추므로 따로 명령이 없다
+ * ({@code media.VolumeSync}). 안드로이드 API 를 쓰지 않는다 (MediaCommandsTest).
  */
 public final class MediaCommands {
     /** 장치 목록과 소리. 운영은 {@code ScreenFeatures} */
@@ -43,6 +44,14 @@ public final class MediaCommands {
          * @param percent 미디어 음량 0~100 (소리 페이지의 음량 막대)
          */
         void setVolume(int percent);
+        /** @return 미디어 음량이 음소거인가 */
+        boolean muted();
+        /**
+         * 미디어 음량을 음소거하거나 푼다 (데스크톱 음소거가 따라간다).
+         *
+         * @param mute true 면 음소거, false 면 풂
+         */
+        void setMuted(boolean mute);
     }
 
     /** 카메라·마이크를 끈 값 */
@@ -91,7 +100,7 @@ public final class MediaCommands {
         cs.add(Command.of("audio_status", Texts.get(R.string.cmd_audio_status_title)).fromServer().grade(Grade.ALWAYS)
                 .desc(Texts.get(R.string.cmd_audio_status_desc))
                 .body(call -> {
-                    StringBuilder sb = new StringBuilder(Texts.get(R.string.cmd_audio_volume_now, port.volume()));
+                    StringBuilder sb = new StringBuilder(Texts.get(port.muted() ? R.string.cmd_audio_volume_now_muted : R.string.cmd_audio_volume_now, port.volume()));
                     for (String[] o : port.outputs()) sb.append('\n').append("on".equals(o[2]) ? "* " : "  ").append(o[0]).append(" — ").append(o[1]);
                     return Reply.ok(sb.toString());
                 }));
@@ -111,10 +120,25 @@ public final class MediaCommands {
                 .desc(Texts.get(R.string.cmd_audio_volume_desc))
                 .str("level", Texts.get(R.string.cmd_audio_volume_arg))
                 .body(call -> {
+                    Boolean mute = mute(call.str("level"));
+                    if (mute != null) {
+                        port.setMuted(mute);
+                        return Reply.ok(Texts.get(mute ? R.string.cmd_audio_muted : R.string.cmd_audio_unmuted, port.volume()));
+                    }
                     int before = port.volume(), to = level(call.str("level"), before);
                     port.setVolume(to);
                     return Reply.ok(Texts.get(R.string.cmd_audio_volume_done, before, port.volume()));
                 }));
+    }
+
+    /**
+     * 음량 인자가 음소거인지 읽는다.
+     * @param text 인자
+     * @return mute 면 true, unmute 면 false, 다른 것이면 null ({@link #level} 이 읽는다)
+     */
+    static Boolean mute(String text) {
+        String t = text.trim().toLowerCase(java.util.Locale.ROOT);
+        return t.equals("mute") ? Boolean.TRUE : t.equals("unmute") ? Boolean.FALSE : null;
     }
 
     /**

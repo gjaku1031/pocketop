@@ -320,6 +320,12 @@ public final class ScreenFeatures implements CommandScreen, MonitorCommands.Port
         am.setStreamVolume(AudioManager.STREAM_MUSIC, Math.round(percent * max / 100f), 0);   // 소리 페이지의 음량 막대와 같다
     }
 
+    @Override public boolean muted() { return audio().isStreamMute(AudioManager.STREAM_MUSIC); }
+
+    @Override public void setMuted(boolean mute) {
+        audio().adjustStreamVolume(AudioManager.STREAM_MUSIC, mute ? AudioManager.ADJUST_MUTE : AudioManager.ADJUST_UNMUTE, 0);   // 데스크톱 음소거가 따라간다 (media.GuestVolume)
+    }
+
     // ================= 홈·모양 =================
     @Override public String addFavourite(String kind, String name, String value) {
         io.github.gjaku1031.pocketop.favourite.Favourite.Kind k = io.github.gjaku1031.pocketop.favourite.Favourite.Kind.valueOf(kind.toUpperCase(Locale.ROOT));

@@ -176,6 +176,17 @@ final class GuiLink<S> {
         if (wire != null) wire.text(GuiService.T_AUDIO, target);
     }
 
+    /**
+     * 게스트 출력의 지금 음량을 소리를 내는 쪽에 알린다 ({@link GuestGain}). 원하는 상태가 아니라 읽은 사실이라 연결이 없으면 버리고,
+     * 다시 연결될 때 보내지 않는다: 새로 뜬 컴포지터의 pulseaudio 는 100% 로 뜨는데 옛 값을 보내면 그만큼 크게 되돌린다.
+     * 다시 붙으면 메인이 새로 읽어 보낸다 ({@code media.GuestVolume}).
+     *
+     * @param raw pulseaudio 날값 (100% = {@code VolumeSync.NORM})
+     */
+    void guestVolume(int raw) {
+        if (wire != null) wire.ints(GuiService.T_GUEST_VOLUME, raw, 0, true);
+    }
+
     /** 키·마우스: 연결이 없으면 버린다. 보냈으면 true */
     boolean input(int code, int a, int b) {
         return wire != null && wire.ints(code, a, b, true);

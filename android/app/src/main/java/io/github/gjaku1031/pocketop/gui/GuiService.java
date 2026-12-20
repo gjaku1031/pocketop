@@ -35,7 +35,7 @@ import java.nio.charset.StandardCharsets;
  */
 public class GuiService extends Service {
     static final String TAG = "PocketopGui";
-    public static final int T_SURFACE = 1, T_CLEAR = 2, T_MOVE = 3, T_BUTTON = 4, T_AXIS = 5, T_KEY = 6, T_QUIT = 7, T_COMMIT = 8, T_PREEDIT = 9, T_AUDIO = 10, T_CMD = 11, T_PACE = 13, T_REFRESH = 14, T_OPEN = 15, T_CURSOR_WATCH = 16, T_PACESETTER = 17, T_CLIPBOARD = 18, T_INSTALLED = 20, T_KEYBOARD_LAYOUT = 21, T_FRONT = 22, T_DESKTOP = 23, T_AWAIT_FIELD = 24;   // 12 는 없앤 T_APP(브라우저/데스크탑 고르기)
+    public static final int T_SURFACE = 1, T_CLEAR = 2, T_MOVE = 3, T_BUTTON = 4, T_AXIS = 5, T_KEY = 6, T_QUIT = 7, T_COMMIT = 8, T_PREEDIT = 9, T_AUDIO = 10, T_CMD = 11, T_PACE = 13, T_REFRESH = 14, T_OPEN = 15, T_CURSOR_WATCH = 16, T_PACESETTER = 17, T_CLIPBOARD = 18, T_INSTALLED = 20, T_KEYBOARD_LAYOUT = 21, T_FRONT = 22, T_DESKTOP = 23, T_AWAIT_FIELD = 24, T_GUEST_VOLUME = 25;   // 12 는 없앤 T_APP(브라우저/데스크탑 고르기)
     /**
      * 메인 프로세스의 받는 쪽 Binder({@link GuiClient}) 에 보내는 것: 게스트 커서 그림,
      * 데스크탑에서 복사한 글 (UTF-8 바이트), 브라우저 앞으로 끝남, 데스크탑 상태 ({@link #DESKTOP_UP} 등),
@@ -61,6 +61,8 @@ public class GuiService extends Service {
     private volatile Process pulse;
     private volatile AudioOut audio;
     private volatile String audioTarget = AudioOut.AUTO;
+    /** 게스트 'Pocketop' 출력의 지금 음량 (pulseaudio 날값, 메인의 media.GuestVolume 이 읽어 알린다). 새로 뜬 pulseaudio 는 100% */
+    private volatile int guestVolume = io.github.gjaku1031.pocketop.media.VolumeSync.NORM;
     /**
      * 데스크탑(KWin)이 키를 풀 XKB 배열 ("de"·"ch:fr"). 메인 프로세스가 연결될 때마다, 그리고 바뀔 때 알린다
      * ({@code input.KeyboardLayout#xkb}). 아직 모르면 null: 게스트의 배열을 건드리지 않는다
@@ -126,6 +128,7 @@ public class GuiService extends Service {
                     case T_CLIPBOARD: setClipboard(data.readString()); return true;
                     case T_KEYBOARD_LAYOUT: setKeyboardLayout(data.readString()); return true;
                     case T_AUDIO: { String t = data.readString(); audioTarget = t; AudioOut a = audio; if (a != null) a.setTarget(t); return true; }
+                    case T_GUEST_VOLUME: { int v = data.readInt(); guestVolume = v; AudioOut a = audio; if (a != null) a.guestVolume(v); return true; }
                     case T_FRONT: setFront(data.readString()); return true;
                     case T_DESKTOP: setDesktopWanted(data.readInt() != 0); return true;
                     case T_COMMIT: {
@@ -692,7 +695,9 @@ public class GuiService extends Service {
             conf.getParentFile().mkdirs();
             java.nio.file.Files.write(conf.toPath(), (PULSE_HEAD
                     + "load-module module-native-protocol-unix auth-anonymous=1 socket=/run/pocketop/pulse-native\n"
-                    + "load-module module-pipe-sink file=/run/pocketop/audio.fifo sink_name=pocketop sink_properties=device.description=Pocketop format=s16le rate=48000 channels=2\n"
+                    // float: 앱(AudioOut)이 게스트 출력 음량만큼 깎인 소리를 되돌려도 잃는 것이 없게 (음량은 폰 미디어 음량 하나, media.VolumeSync)
+                    + "load-module module-pipe-sink file=/run/pocketop/audio.fifo sink_name=" + io.github.gjaku1031.pocketop.media.GuestVolume.SINK
+                    + " sink_properties=device.description=Pocketop format=float32le rate=48000 channels=2\n"
                     + "set-default-sink pocketop\n"
                     // 폰 마이크: 메인 프로세스의 media.Mic 이 /run/pocketop/mic.fifo 에 쓴다. 게스트 앱이 이 소스를 쓰는 동안만 마이크를 켠다.
                     // .nofail: 이 아래가 실패해도 pulseaudio 가 끝나지 않게 (-n 이라 load-module 하나만 실패해도 데몬째 내려가 소리 내보내기까지 잃는다)
@@ -711,10 +716,14 @@ public class GuiService extends Service {
             pb.redirectErrorStream(true);
             pb.redirectOutput(new File(new File(getFilesDir(), "gui"), "pulse.log"));
             pulse = pb.start();
+            // 새 pulseaudio 의 출력은 100% 로 뜬다: 지난 음량으로 되돌리면 소리가 커진다. 메인이 새로 읽어 다시 알린다
+            guestVolume = io.github.gjaku1031.pocketop.media.VolumeSync.NORM;
+            if (audio != null) audio.guestVolume(guestVolume);
             if (audio == null) {
                 AudioOut a = new AudioOut(this, new File(runtimeDir(), "audio.fifo"), audioTarget);
                 audio = a;
                 a.setTarget(audioTarget);   // 만드는 사이에 바뀐 출력
+                a.guestVolume(guestVolume);
                 a.start();
             }
             Log.i(TAG, "소리 시작");
