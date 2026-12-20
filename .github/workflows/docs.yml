@@ -36,3 +36,8 @@ jobs:
       # 남겨야 하는 부름은 docs/layers.md 의 허용 표에 까닭과 함께 둔다 (쓰지 않는 허용 줄도 실패). 자체 시험 포함, 1초
       - name: 층 검사 (부르는 방향)
         run: python3 tools/ci/layer-check.py --selftest && python3 tools/ci/layer-check.py -q --strict
+
+      # 공개 저장소 규칙(go-public): self-hosted 는 비공개일 때만 고르고, 릴리스 키 시크릿은 pull_request 에 닿지 않는다.
+      # 워크플로만 고친 PR 도 여기서 본다 (build.yml 은 문서만 고친 PR 을 건너뛰지만 이 job 은 늘 돈다). 자체 시험 포함, 1초
+      - name: 워크플로 검사 (공개 저장소 규칙)
+        run: python3 tools/ci/workflow-check.py --selftest && python3 tools/ci/workflow-check.py
