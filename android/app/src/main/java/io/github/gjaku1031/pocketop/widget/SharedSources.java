@@ -7,12 +7,18 @@ import java.util.Map;
 import java.util.function.Consumer;
 
 /**
- * 앱에 든 원천을 엔진 여럿이 함께 쓰게 나눈다 (#160): 폰 화면이 둘 겹쳐 있어도 배터리·폰 사용량을 두 번 재지 않는다.
+ * 앱에 든 원천을 엔진 여럿이 함께 쓰게 나눈다: 폰 화면이 둘 겹쳐 있어도 배터리·폰 사용량을 두 번 재지 않는다.
  * 처음 여는 쪽이 원천을 열고, 마지막으로 닫는 쪽이 닫는다. 나중에 온 쪽은 마지막 값을 바로 받는다. 한 스레드에서만 부른다
  */
 public final class SharedSources {
     private SharedSources() { }
 
+    /**
+     * 원천마다 나눠 쓰는 꺼풀을 씌운다.
+     *
+     * @param sources 앱에 든 원천의 이름 → 원천
+     * @return 같은 이름 → 나눠 쓰는 원천 (바꿀 수 없는 표)
+     */
     public static Map<String, WidgetEngine.Source> of(Map<String, WidgetEngine.Source> sources) {
         Map<String, WidgetEngine.Source> out = new HashMap<>();
         sources.forEach((name, s) -> out.put(name, new Shared(s)));

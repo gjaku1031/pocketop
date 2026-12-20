@@ -22,7 +22,7 @@ import java.util.function.Consumer;
 
 /**
  * 앱에 든 위젯 원천 ({@link BuiltinWidgets}): 시계, 배터리, 폰 사용량, 알림 목록. 그 값을 쓰는 위젯이 보이는 동안만 엔진이 열어 둔다.
- * 폰 화면 상태 묶음 밖에서 따로 돈다 (2초마다 묶음을 다시 모으지 않게, #464). 프로세스에 하나이고 폰 화면의 엔진들이 함께 쓴다
+ * 폰 화면 상태 묶음 밖에서 따로 돈다 (2초마다 묶음을 다시 모으지 않게). 프로세스에 하나이고 폰 화면의 엔진들이 함께 쓴다
  * ({@link SharedSources}). 메인 스레드 전용
  */
 @NotShown("디버그 인텐트의 답과 로그")
@@ -30,7 +30,13 @@ public final class WidgetSources {
     @android.annotation.SuppressLint("StaticFieldLeak")   // 쥐고 있는 것은 앱 Context 다 (of 가 getApplicationContext 로 바꿔 넣는다)
     private static WidgetSources instance;
 
-    /** 이 프로세스의 것 (처음 부를 때 만든다) */
+    /**
+     * 이 프로세스의 것 (처음 부를 때 만든다)
+     *
+     * @param c       아무 Context (앱 Context 로 바꿔 쥔다)
+     * @param session 모니터 앱이 문라이트인지와 스트림 값을 묻는 곳
+     * @return 프로세스에 하나인 것 (두 번째부터는 인자를 보지 않는다)
+     */
     public static WidgetSources of(Context c, Session session) {
         if (instance == null) instance = new WidgetSources(c.getApplicationContext(), session);
         return instance;
@@ -58,6 +64,11 @@ public final class WidgetSources {
         sampler = new UsageSampler(app, s -> { snapshot = s; drawUsage(); });
     }
 
+    /**
+     * 앱에 든 원천들 (나눠 쓰는 꺼풀을 씌운 것). 위젯 엔진에 넘긴다.
+     *
+     * @return 원천의 이름 → 원천
+     */
     public Map<String, WidgetEngine.Source> all() { return all; }
 
     // ================= 시계 =================
@@ -106,7 +117,7 @@ public final class WidgetSources {
     /** 문라이트가 모니터에 떠 있고 영상을 받는 동안만 스트림 수 (아니면 null) */
     private StreamUsage stream() { return session.monitorApp() == MonitorApp.MOONLIGHT ? session.moonlight().usage() : null; }
 
-    // ================= 알림 목록 (#195) =================
+    // ================= 알림 목록 =================
     /** 줄이 바뀌면 값을 낸다. 줄을 그리는 것은 {@code PhoneWidgets} 가 목록에서 직접 한다: 값은 바뀐 때를 알리는 것이다 */
     private Runnable openAlerts(Consumer<WidgetValue> out) {
         SideAlerts list = SideAlerts.get();
@@ -127,8 +138,11 @@ public final class WidgetSources {
     /**
      * 디버그 {@code gui "usage [on|off]"}: 빈 값이면 지금 값들을 한 줄로 (dumpsys 와 견줄 때). 위젯이 꺼져 있으면 마지막으로 읽은 값이다.
      * off·on 은 모으기·셸을 멈추고 다시 켠다 (모니터 박자를 견줄 때, 보이는 줄은 그대로 남는다). 앱을 다시 띄우면 켬.
-     * {@code battery <%> charging|full|plugged|protected|battery} 는 배터리 위젯을 가짜 값으로 (#464 실기: '충전 안 됨' 아이콘),
+     * {@code battery <%> charging|full|plugged|protected|battery} 는 배터리 위젯을 가짜 값으로 (실기: '충전 안 됨' 아이콘),
      * {@code battery off} 는 진짜 값으로
+     *
+     * @param command {@code usage} 뒤의 글
+     * @return 답 한 줄
      */
     public String debug(String command) {
         String c = command.trim();

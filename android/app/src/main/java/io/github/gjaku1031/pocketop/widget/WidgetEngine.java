@@ -47,6 +47,8 @@ public final class WidgetEngine {
     private boolean visible;
 
     /**
+     * 화면 하나의 위젯 엔진을 만든다. 원천은 보일 때만 연다.
+     *
      * @param sources 앱에 든 원천의 이름 → 원천
      * @param screen  그리는 쪽
      */

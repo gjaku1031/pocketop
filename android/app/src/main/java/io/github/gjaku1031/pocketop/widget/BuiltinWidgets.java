@@ -9,7 +9,7 @@ import java.util.List;
 public final class BuiltinWidgets {
     /** 앱에 든 원천의 이름 */
     public static final String CLOCK = "clock", BATTERY = "battery", PHONE_USAGE = "phone-usage";
-    /** 오른쪽 칸의 알림 목록 (#195). 값은 엔진에 바뀐 때만 알리고, 줄은 {@code PhoneWidgets} 가 목록에서 읽는다 */
+    /** 오른쪽 칸의 알림 목록. 값은 엔진에 바뀐 때만 알리고, 줄은 {@code PhoneWidgets} 가 목록에서 읽는다 */
     public static final String ALERTS = "alerts";
 
     /** 앱의 위젯 id 앞머리 */
@@ -23,7 +23,7 @@ public final class BuiltinWidgets {
             side("usage-detail", Widget.Shape.LIST, PHONE_USAGE),
             side("alerts", Widget.Shape.LIST, ALERTS));
 
-    /** 오른쪽 칸을 닫았을 때 머리줄의 시계와 배터리 (#140). 전체 화면이라 안드로이드의 상태 줄이 안 보인다 */
+    /** 오른쪽 칸을 닫았을 때 머리줄의 시계와 배터리. 전체 화면이라 안드로이드의 상태 줄이 안 보인다 */
     public static final List<Widget> WITHOUT_SIDE = List.of(
             new Widget(OWNER + "top-clock", Widget.Slot.PHONE_TOP, Widget.Shape.TEXT, null, CLOCK),
             new Widget(OWNER + "top-battery", Widget.Slot.PHONE_TOP, Widget.Shape.BATTERY, null, BATTERY));

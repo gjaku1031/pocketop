@@ -16,6 +16,7 @@ public record Widget(String id, Slot slot, Shape shape, String label, String sou
         PHONE_TOP
     }
 
+    /** 위젯이 내는 값의 모양: 그리는 쪽({@code ui} 의 위젯 뷰)이 이것으로 그릴 꼴을 고른다. */
     public enum Shape {
         TEXT,
         /** 한 줄에 막대 여럿 */
