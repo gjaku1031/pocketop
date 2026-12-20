@@ -50,7 +50,8 @@ public final class SettingsUbuntu {
             out.add(new Row(REFRESH, Kind.RUN, Texts.get(R.string.ubuntu_refresh_title), later(u, REFRESH, Texts.get(u.old ? R.string.settings_ubuntu_old : R.string.settings_ubuntu_fresh)),
                     null, false).explain(Texts.get(R.string.settings_ubuntu_refresh_sub)));
             if (!u.desktopDone)
-                out.add(new Row(DESKTOP, Kind.RUN, Texts.get(R.string.ubuntu_desktop_title), u.desktop && u.doing == null ? Texts.get(R.string.settings_ubuntu_cut) : null, Texts.get(R.string.settings_ubuntu_desktop_sub), false));
+                out.add(new Row(DESKTOP, Kind.RUN, Texts.get(R.string.ubuntu_desktop_title), u.desktop && u.doing == null ? Texts.get(R.string.settings_ubuntu_cut) : null, Texts.get(R.string.settings_ubuntu_desktop_sub), false)
+                        .explain(Texts.get(R.string.ubuntu_desktop_desc)));   // Wine 이 함께 깔린다는 것과 쓰는 양은 ⓘ 에
             // Wine 은 데스크탑의 일부다: 스위치가 없다 (메인 결정 12-20). 데스크탑을 지우면 함께 지운다
             if (u.desktopDone || u.desktopRemovable)
                 out.add(new Row(DESKTOP_REMOVE, Kind.RUN, Texts.get(R.string.ubuntu_desktop_remove_title), null, null, false).explain(Texts.get(R.string.settings_ubuntu_desktop_remove_sub)));
