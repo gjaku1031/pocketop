@@ -10,7 +10,7 @@ import android.os.BatteryManager;
 import java.util.function.Consumer;
 
 /**
- * USB-C 에 무언가 꽂힌 것이 보이는지 (#143). 앱 권한만으로 읽는다: 포트의 자세한 상태({@code UsbPortStatus})는 시스템 권한이 있어야 한다.
+ * USB-C 에 무언가 꽂힌 것이 보이는지. 앱 권한만으로 읽는다: 포트의 자세한 상태({@code UsbPortStatus})는 시스템 권한이 있어야 한다.
  * 하나로는 모자라 셋을 본다. 충전하지 않는 어댑터는 배터리에, 장치가 아닌 화면은 장치 목록에 나오지 않는다.
  */
 final class UsbPlug {

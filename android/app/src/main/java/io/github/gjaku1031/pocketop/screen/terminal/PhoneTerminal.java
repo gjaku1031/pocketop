@@ -43,8 +43,8 @@ import io.github.gjaku1031.pocketop.ui.KeyRows;
 import io.github.gjaku1031.pocketop.ui.TileGrid;
 
 /**
- * 폰 터미널 (#101): 폰 화면 전체에 로컬 터미널(게스트 bash)을 띄운다. 모니터에서 로컬 셸을 보던 '폰 (로컬)' 스페이스는
- * 없앴다 (#334, ADR-0029 결정 4): 로컬 셸은 여기서만 보인다. 셸은 세션의 로컬 터미널을 그대로 붙여 쓴다(새로 띄우지 않음).
+ * 폰 터미널: 폰 화면 전체에 로컬 터미널(게스트 bash)을 띄운다. 모니터에서 로컬 셸을 보던 '폰 (로컬)' 스페이스는
+ * 없앴다 (ADR-0029 결정 4): 로컬 셸은 여기서만 보인다. 셸은 세션의 로컬 터미널을 그대로 붙여 쓴다(새로 띄우지 않음).
  * 홈의 '폰 터미널' 타일로 열고 뒤로 가기로 닫는다.
  *
  * 한/영: 폰 키보드는 TYPE_NULL 입력란으로 받아 키 이벤트로 오게 하고, 한글은 IME 조합 대신 Pocketop 의 한/영 입력
@@ -68,6 +68,11 @@ public final class PhoneTerminal {
     private Preedit preedit;
     private TextView homeKey, hangulKey, ctrlKey;
 
+    /**
+     * 폰 터미널을 만든다. 여는 것은 따로다.
+     *
+     * @param act 폰 화면의 Activity
+     */
     public PhoneTerminal(PocketopActivity act) {
         this.act = act;
         comp = act.hangul.open(new HangulInput.Output() {
@@ -76,6 +81,11 @@ public final class PhoneTerminal {
         });
     }
 
+    /**
+     * 열려 있는지.
+     *
+     * @return 열려 있으면 참
+     */
     public boolean isOpen() { return open; }
 
     /** 이 화면이 보이는 로컬 셸, 닫혀 있으면 null */
@@ -124,7 +134,7 @@ public final class PhoneTerminal {
         // 창은 시스템 바 밑까지 그린다(immersive) → 키보드 높이는 insets 로 받아 직접 줄인다 (applyInsets)
         win.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
         savedOrientation = act.getRequestedOrientation();
-        // 폰을 돌린 대로 가로·세로 (#139). FULL_USER 는 자동 회전이 꺼져 있으면 잠긴 방향에 머문다
+        // 폰을 돌린 대로 가로·세로. FULL_USER 는 자동 회전이 꺼져 있으면 잠긴 방향에 머문다
         act.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_FULL_SENSOR);
         refreshKeys();
         host.requestFocus();
@@ -132,7 +142,7 @@ public final class PhoneTerminal {
         boolean hw = hardwareKeyboard();
         if (!hw) host.post(() -> setIme(true));
         Log.i(TAG, "열림 (하드웨어 키보드 " + (hw ? "있음 → 폰 키보드 안 띄움" : "없음 → 폰 키보드") + ")");
-        act.capture.phoneTerminal(true);   // 문라이트 스트림 중이었다면: PC 에 눌린 키를 뗀다 (#85)
+        act.capture.phoneTerminal(true);   // 문라이트 스트림 중이었다면: PC 에 눌린 키를 뗀다
         if (act.presentation != null) act.presentation.modal.focusChanged();
     }
 
@@ -181,7 +191,12 @@ public final class PhoneTerminal {
     private String homeLabel() { return Texts.get(R.string.pocketop_terminal_home); }
 
     // ================= 키 =================
-    /** 열려 있으면 키는 모두 여기(로컬 터미널)로 ({@link KeyRoute} 의 PHONE_TERMINAL. 볼륨·전원·홈은 거기서 안드로이드로 갔다) */
+    /**
+     * 열려 있으면 키는 모두 여기(로컬 터미널)로 ({@link KeyRoute} 의 PHONE_TERMINAL. 볼륨·전원·홈은 거기서 안드로이드로 갔다)
+     *
+     * @param e 키 사건
+     * @return 먹었으면 참 (닫혀 있으면 거짓)
+     */
     public boolean key(KeyEvent e) {
         if (!open) return false;
         int k = e.getKeyCode();
@@ -214,6 +229,8 @@ public final class PhoneTerminal {
     /**
      * KeyRoute 의 TEXT_SIZE (Ctrl + / − / 0) 가 폰 터미널이 열려 있을 때 온다. Ctrl+0 은 설정의 기본값으로.
      * 뷰가 글꼴을 다시 재고 TerminalGrid 로 열·행을 다시 계산한다.
+     *
+     * @param delta 글자 크기에 더할 px, {@code KeyRoute.TEXT_RESET} 이면 기본값으로
      */
     public void resizeText(int delta) {
         TerminalBackend b = local();
@@ -223,7 +240,7 @@ public final class PhoneTerminal {
         int px = resized(act.settings.phoneTextSize(), delta, (int) s.def, (int) s.min, (int) s.max);
         comp.flush();
         act.settings.setPhoneTextSize(px);
-        // 설정 반영 표 (#459): 화면 할 일이 이 터미널 글자 크기를 바꾸고, 듣는 쪽(폰 화면 상태 모으기)이 글자 크기 줄을 다시
+        // 설정 반영 표: 화면 할 일이 이 터미널 글자 크기를 바꾸고, 듣는 쪽(폰 화면 상태 모으기)이 글자 크기 줄을 다시
         io.github.gjaku1031.pocketop.settings.SettingEffects.of(act).changed(io.github.gjaku1031.pocketop.settings.PocketopSettings.PHONE_TEXT_SIZE);
         if (preedit != null) preedit.invalidate();
         Log.i(TAG, "글자 크기 " + px + "px");
@@ -382,14 +399,14 @@ public final class PhoneTerminal {
             super(c);
             setFocusable(true);
             setFocusableInTouchMode(true);
-            setDefaultFocusHighlightEnabled(false);   // 하드웨어 키보드로 치면 기본 포커스 강조가 터미널을 회색으로 덮는다 (#487, F-49)
+            setDefaultFocusHighlightEnabled(false);   // 하드웨어 키보드로 치면 기본 포커스 강조가 터미널을 회색으로 덮는다 (F-49)
         }
 
         @Override public boolean onCheckIsTextEditor() { return true; }
 
         /** 폰 키보드가 떠 있어도 하드웨어 Ctrl+Space 는 IME 보다 먼저 잡아 Pocketop 의 한/영으로 (IME 가 자판 바꾸기로 먹지 않게) */
         @Override public boolean onKeyPreIme(int keyCode, KeyEvent e) {
-            if (open && io.github.gjaku1031.pocketop.input.HangulKeys.of(e, false, false).isToggle()) {   // 설정의 한/영 바꾸기 키 (#229)
+            if (open && io.github.gjaku1031.pocketop.input.HangulKeys.of(e, false, false).isToggle()) {   // 설정의 한/영 바꾸기 키
                 if (e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0) {
                     Log.d(TAG, "Ctrl+Space: onKeyPreIme 에서 잡음 (IME 활성) → 한/영");
                     commitIme();
@@ -502,7 +519,7 @@ public final class PhoneTerminal {
 
         @Override protected void onDetachedFromWindow() { getViewTreeObserver().removeOnPreDrawListener(this); super.onDetachedFromWindow(); }
 
-        /** 조합 중에 커서가 옮겨 가면 따라간다: 폰을 돌리면 줄·칸 수가 바뀌고 셸이 프롬프트를 다시 그린다 (#139) */
+        /** 조합 중에 커서가 옮겨 가면 따라간다: 폰을 돌리면 줄·칸 수가 바뀌고 셸이 프롬프트를 다시 그린다 */
         @Override public boolean onPreDraw() {
             TerminalBackend b = local();
             if (b != null && !composing().isEmpty() && (b.cursorCol() != drawnCol || b.cursorRow() != drawnRow)) invalidate();

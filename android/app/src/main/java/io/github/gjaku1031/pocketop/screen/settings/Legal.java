@@ -10,7 +10,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * 앱에 담은 라이선스와 고지 (#15). 빌드가 저장소의 파일을 {@code assets/legal/<저장소 경로>} 로 넣는다 (app/build.gradle 의 legalAssets).
+ * 앱에 담은 라이선스와 고지. 빌드가 저장소의 파일을 {@code assets/legal/<저장소 경로>} 로 넣는다 (app/build.gradle 의 legalAssets).
  * 경로를 그대로 두는 까닭: NOTICE 가 그 경로로 가리킨다.
  */
 final class Legal {

@@ -16,7 +16,7 @@ import java.util.function.Function;
 import java.util.function.Supplier;
 
 /**
- * 폰 화면 상태 모으기 (#485, 용어집 '폰 화면 상태 묶음'): 원천마다 '지금 값 읽기 + 바뀜 구독' 을 쌍({@link Source})으로 쥐고,
+ * 폰 화면 상태 모으기 (용어집 '폰 화면 상태 묶음'): 원천마다 '지금 값 읽기 + 바뀜 구독' 을 쌍({@link Source})으로 쥐고,
  * 바깥에는 묶음({@link #state})과 '바뀌었다' 알림({@link #start} 의 changed)만 낸다. 새 낱값은 원천 하나와 여기 한 줄로 끝난다.
  * <ul>
  * <li>구독은 폰 화면이 보일 때만 ({@link #start}·{@link #stop}). 다시 보일 때 한 번 알린다 (안 보이는 동안 바뀐 것을 바로).</li>
@@ -63,11 +63,11 @@ public final class PhoneScreenGather {
     record Guest(PhoneHeadline.Guest headline, boolean desktopInstalled, Wine wine) {
         Guest(PhoneHeadline.Guest headline, boolean desktopInstalled) { this(headline, desktopInstalled, Wine.NONE); }
     }
-    /** 기준 화면 (#242): 상태, 모니터를 놓치는지, 페어링이 풀렸는지 (#456) */
+    /** 기준 화면: 상태, 모니터를 놓치는지, 페어링이 풀렸는지 */
     record Pacer(PacesetterStatus status, boolean missesMonitor, boolean pairingLost) { }
     /** 마우스·키보드 잡기 */
     record Capture(boolean mouse, boolean keyboard) { }
-    /** 문라이트: 홈 타일 부제, 와이파이 쉼 (#305), VPN 탓 손실 (#64) */
+    /** 문라이트: 홈 타일 부제, 와이파이 쉼, VPN 탓 손실 */
     record Moonlight(String label, boolean wifiNap, boolean napMobileData, boolean vpnLoss) { }
     /** 폰 화면이 읽는 설정: 고른 마이크·카메라·가로세로, 고른 주사율 (이 폰에서 안 되면 0), 홈과 데스크탑 페이지의 타일 자리, 오른쪽 칸 보이기 */
     record Settings(String mic, String camera, String orientation, int monitorHz, String homeTiles, String desktopTiles, boolean side) { }
@@ -85,7 +85,7 @@ public final class PhoneScreenGather {
     /** 모니터 (Display): 이름·해상도·걸 수 있는 주사율. 모니터가 없으면 원천이 null 을 낸다 */
     record Display(String name, int width, int height, List<Integer> rates) { }
 
-    /** 즐겨찾기 타일 (#157): 목록, 누른 뒤의 일, 페어링한 PC */
+    /** 즐겨찾기 타일: 목록, 누른 뒤의 일, 페어링한 PC */
     record Mine(Favourites list, FavouriteRuns.State runs, java.util.Set<String> pcs) {
         static final Mine NONE = new Mine(Favourites.of(""), FavouriteRuns.State.NONE, java.util.Set.of());
     }
@@ -94,10 +94,10 @@ public final class PhoneScreenGather {
     record Sources(Source<Boolean> commandWaiting, Source<Guest> guest, Source<Pacer> pacer, Source<Capture> capture,
                    Source<Moonlight> moonlight, Source<MediaInUse.Snapshot> media,
                    /* 머리줄 module 의 잠깐 알림·진행 글: 값은 그리는 쪽이 머리줄 module 에서 읽는다, 바뀜만 */ Source<?> toasts,
-                   Source<MonitorApp> app, /* 데스크탑이 뜨지 않는다 (#114) */ Source<Boolean> desktopFailed, Source<Settings> settings, Source<Audio> audio,
+                   Source<MonitorApp> app, /* 데스크탑이 뜨지 않는다 */ Source<Boolean> desktopFailed, Source<Settings> settings, Source<Audio> audio,
                    Source<List<MicChoice.Entry>> mics, Source<List<CameraList.Entry>> cams,
-                   Source<Display> display, /* 도는 주사율 (#270) */ Source<Double> refreshHz, /* 꽂힌 것은 보이는데 모니터가 없다 (#143) */ Source<Boolean> cable, Source<DesktopLimit> desktopLimit, /* Pocketop 알림 (#16) */ Source<NoticeBoard> notices, Source<Mine> mine,
-                   /* 설정 페이지가 보일 때만 읽는다 (#15) */ Source<SettingsPage.Values> settingsPage) {
+                   Source<Display> display, /* 도는 주사율 */ Source<Double> refreshHz, /* 꽂힌 것은 보이는데 모니터가 없다 */ Source<Boolean> cable, Source<DesktopLimit> desktopLimit, /* Pocketop 알림 */ Source<NoticeBoard> notices, Source<Mine> mine,
+                   /* 설정 페이지가 보일 때만 읽는다 */ Source<SettingsPage.Values> settingsPage) {
         List<Source<?>> all() {
             return List.of(commandWaiting, guest, pacer, capture, moonlight, media, toasts, app, desktopFailed, settings, audio, mics, cams, display, refreshHz, cable, desktopLimit, notices, mine, settingsPage);
         }
@@ -114,7 +114,7 @@ public final class PhoneScreenGather {
     private final java.util.concurrent.atomic.AtomicBoolean pending = new java.util.concurrent.atomic.AtomicBoolean();
     /** 아무 원천이 바뀜: 메인 스레드로 한 번 */
     private final Runnable onChange = this::post;
-    /** 모니터 상태 글 ('외부 모니터 없음' 등), 모니터에 띄웠으면 null (#464). Activity 가 알린다 */
+    /** 모니터 상태 글 ('외부 모니터 없음' 등), 모니터에 띄웠으면 null. Activity 가 알린다 */
     private String monitorProblem;
     /** 디버그 가짜 머리줄 (null = 진짜) */
     private PhoneHeadline.State fake;
@@ -155,19 +155,27 @@ public final class PhoneScreenGather {
     }
 
     // ================= Activity 가 알리는 원천 =================
-    /** 모니터 상태 글이 바뀌었을 수 있다 (모니터를 띄울 때마다). 문제가 없으면 null */
+    /**
+     * 모니터 상태 글이 바뀌었을 수 있다 (모니터를 띄울 때마다). 문제가 없으면 null
+     *
+     * @param problem 모니터 상태 글, 또는 null
+     */
     public void monitorProblem(String problem) {
         monitorProblem = problem;
         post();
     }
 
-    /** 마지막으로 들은 모니터 상태 글 */
+    /**
+     * 마지막으로 들은 모니터 상태 글
+     *
+     * @return 글, 또는 null
+     */
     public String monitorProblem() { return monitorProblem; }
 
     /** 소리 출력 고름이 바뀌었다 (값은 소리 출력 원천이 읽는다) */
     public void audioTargetChanged() { post(); }
 
-    /** 화면이 다시 앞으로 왔다 (그새 우분투가 깔렸을 수 있다, #303) */
+    /** 화면이 다시 앞으로 왔다 (그새 우분투가 깔렸을 수 있다) */
     public void resumed() { post(); }
 
     /** 디버그 {@code gui "headline …"}: 머리줄을 이 가짜 값으로 (null = 진짜) */
@@ -177,7 +185,11 @@ public final class PhoneScreenGather {
     }
 
     // ================= 묶음 =================
-    /** 지금 값으로 모은 폰 화면 상태 묶음 */
+    /**
+     * 지금 값으로 모은 폰 화면 상태 묶음
+     *
+     * @return 새 묶음
+     */
     public PhoneScreenState state() {
         PhoneScreenTiles.Page p = page.get();
         Guest guest = src.guest.read();
@@ -217,7 +229,7 @@ public final class PhoneScreenGather {
         return headline(src.guest.read(), src.capture.read(), src.moonlight.read(), src.pacer.read());
     }
 
-    /** 모니터 요약만 (주사율 목록 창, #474) */
+    /** 모니터 요약만 (주사율 목록 창) */
     MonitorSummary monitor() { return monitor(src.settings.read()); }
 
     private PhoneHeadline.State headline(Guest guest, Capture capture, Moonlight moon, Pacer pacer) {

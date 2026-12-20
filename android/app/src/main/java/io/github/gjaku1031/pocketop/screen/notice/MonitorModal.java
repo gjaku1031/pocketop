@@ -23,7 +23,7 @@ import io.github.gjaku1031.pocketop.ui.MonitorDraw;
 import io.github.gjaku1031.pocketop.ui.Theme;
 
 /**
- * 모니터 모달 (#19, ADR-0038): 기다리는 요청을 모니터 가운데에 하나씩, 답이 필요 없는 잠깐 알림을 구석에 띄운다.
+ * 모니터 모달 (ADR-0038): 기다리는 요청을 모니터 가운데에 하나씩, 답이 필요 없는 잠깐 알림을 구석에 띄운다.
  * 모니터 화면이 있는 동안만 ({@link #start}·{@link #stop}). 요청의 줄과 답은 폰 모달과 같은 {@link Notices} 다. 메인 스레드.
  * <p>
  * 모니터 창은 포커스도 누름도 받지 않는다. 키와 마우스는 폰 화면이 받아 넘긴다 ({@link #key}·{@link #pointer}): 창이 떠 있는 동안
@@ -40,11 +40,23 @@ public final class MonitorModal {
 
     /** 모니터 화면 쪽 */
     public interface Host {
-        /** 창이 뜨거나 닫혔다 (바뀔 때만): 떠 있는 동안 모니터 앱으로 가던 키와 마우스를 이쪽으로 돌린다 */
+        /**
+         * 창이 뜨거나 닫혔다 (바뀔 때만): 떠 있는 동안 모니터 앱으로 가던 키와 마우스를 이쪽으로 돌린다
+         *
+         * @param up 뜨면 참
+         */
         void shown(boolean up);
-        /** 앱의 화면이 포커스를 쥐고 있다: 키와 마우스가 {@link #key}·{@link #pointer} 로 올 수 있다. 바뀌면 {@link #focusChanged} */
+        /**
+         * 앱의 화면이 포커스를 쥐고 있다: 키와 마우스가 {@link #key}·{@link #pointer} 로 올 수 있다. 바뀌면 {@link #focusChanged}
+         *
+         * @return 쥐고 있으면 참
+         */
         boolean focused();
-        /** 폰 터미널이 열려 있어 키와 마우스가 모두 그쪽 것이다. 바뀌면 {@link #focusChanged} */
+        /**
+         * 폰 터미널이 열려 있어 키와 마우스가 모두 그쪽 것이다. 바뀌면 {@link #focusChanged}
+         *
+         * @return 열려 있으면 참
+         */
         boolean phoneTerminal();
     }
 
@@ -71,7 +83,13 @@ public final class MonitorModal {
     private String cornerText;
     private boolean cornerWarn;
 
-    /** @param monitor 모니터 화면의 Context (크기를 그 화면에서 읽는다) */
+    /**
+     * 모니터 모달을 만든다. 띄우기는 {@link #start} 부터다.
+     *
+     * @param monitor 모니터 화면의 Context (크기를 그 화면에서 읽는다)
+     * @param n       프로세스의 알림 묶음
+     * @param host    모니터 화면 쪽
+     */
     public MonitorModal(Context monitor, AndroidNotices n, Host host) {
         this.ctx = monitor;
         this.draw = new MonitorDraw(monitor);
@@ -99,6 +117,7 @@ public final class MonitorModal {
         layer.addView(corner, lp);
     }
 
+    /** 요청의 줄을 듣기 시작하고 기다리는 것을 띄운다 (모니터 화면이 뜰 때). 거듭 불러도 한 번이다. */
     public void start() {
         if (started) return;
         started = true;
@@ -106,6 +125,7 @@ public final class MonitorModal {
         flow.start(SystemClock.uptimeMillis());
     }
 
+    /** 듣기를 그만두고 창과 구석 알림을 내린다 (모니터 화면이 내려갈 때). */
     public void stop() {
         started = false;
         notices.removeObserver(observer);
@@ -113,7 +133,11 @@ public final class MonitorModal {
         corner.setVisibility(View.GONE);
     }
 
-    /** 창이 떠 있다 */
+    /**
+     * 창이 떠 있다
+     *
+     * @return 떠 있으면 참
+     */
     public boolean up() { return flow.up(); }
 
     /** 앱의 화면이 포커스를 얻거나 잃었다 (폰의 비밀값 창이 가져간다). 폰 터미널이 열리거나 닫혔다 */
@@ -121,7 +145,11 @@ public final class MonitorModal {
         if (buttons != null) buttons.setVisibility(!host.phoneTerminal() && rule.buttons(host.focused()) ? View.VISIBLE : View.GONE);
     }
 
-    /** 지금 보이는 것 한 줄 (디버그): 요청의 종류와 차례, 구석 알림이 떠 있으면 corner */
+    /**
+     * 지금 보이는 것 한 줄 (디버그): 요청의 종류와 차례, 구석 알림이 떠 있으면 corner
+     *
+     * @return 한 줄
+     */
     @NotShown("디버그 인텐트의 답")
     public String state() {
         MonitorModalRule.Card c = rule.card();
@@ -133,6 +161,7 @@ public final class MonitorModal {
     // ================= 키와 마우스 =================
     /**
      * 창이 떠 있는 동안의 키 누름 하나 ({@code KeyRoute.Kind.MONITOR_MODAL}, 뗌은 넘기지 않는다).
+     * @param code  안드로이드 키코드
      * @param bare  수식키(Ctrl·Alt·Shift·⌘) 없이
      * @param first 반복이 아닌 첫 누름
      * @param at    그 누름의 때 (uptime ms)
@@ -142,7 +171,13 @@ public final class MonitorModal {
         flow.key(MonitorModalRule.keyOf(code, bare), first, at, SystemClock.uptimeMillis());
     }
 
-    /** 창이 떠 있는 동안 마우스 왼쪽 버튼의 누름과 뗌. (x, y) = Pocketop 커서의 자리 ({@link #layer} 좌표 = 모니터 px) */
+    /**
+     * 창이 떠 있는 동안 마우스 왼쪽 버튼의 누름과 뗌. (x, y) = Pocketop 커서의 자리 ({@link #layer} 좌표 = 모니터 px)
+     *
+     * @param x    커서 x (모니터 px)
+     * @param y    커서 y (모니터 px)
+     * @param down 누름이면 참, 뗌이면 거짓
+     */
     public void pointer(float x, float y, boolean down) {
         MonitorModalRule.Side on = sideAt(x, y);
         long now = SystemClock.uptimeMillis();
@@ -217,6 +252,7 @@ public final class MonitorModal {
     // ================= 구석 알림 =================
     /**
      * 답이 필요 없는 잠깐 알림 (머리줄의 잠깐 알림과 같은 것). 수명은 부르는 쪽이 센다: 끝나면 null 로 부른다.
+     * @param text 보일 글, 내리려면 null
      * @param warn 실패·경고
      */
     public void corner(String text, boolean warn) {

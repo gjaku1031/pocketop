@@ -38,7 +38,7 @@ import java.util.Map;
 import java.util.function.Consumer;
 
 /**
- * 폰 화면의 위젯 (#42, ADR-0045): 정해진 구성({@link BuiltinWidgets})을 오른쪽 칸과 머리줄 끝에 놓고, 엔진이 낸 값을 그린다.
+ * 폰 화면의 위젯 (ADR-0045): 정해진 구성({@link BuiltinWidgets})을 오른쪽 칸과 머리줄 끝에 놓고, 엔진이 낸 값을 그린다.
  * 오른쪽 칸은 설정의 스위치로 열고 닫기만 한다 ({@link PocketopSettings#SIDE_COLUMN}, ADR-0069).
  * 값을 언제 읽는지는 {@link WidgetEngine}, 앱에 든 원천은 {@link WidgetSources}. {@link PhoneScreen} 마다 하나, 메인 스레드 전용
  */
@@ -98,7 +98,7 @@ final class PhoneWidgets {
     /** 오른쪽 칸을 끄기 바로 전에 부른다: 그때 보이는 타일로 껐을 때의 자리를 정하는 것은 폰 화면이다 */
     void beforeOff(Runnable r) { beforeOff = r; }
 
-    /** 오른쪽 칸을 보이거나 끈다 (#140) */
+    /** 오른쪽 칸을 보이거나 끈다 */
     void showSide(boolean on) {
         if (!on) beforeOff.run();
         act.settings.setSideColumn(on);
@@ -164,7 +164,7 @@ final class PhoneWidgets {
         return u;
     }
 
-    // ================= 알림 목록 (#195) =================
+    // ================= 알림 목록 =================
     /** 오른쪽 칸의 알림 목록: 줄마다 누른다. 엔진의 값은 바뀐 때만 알리고 줄은 목록에서 읽는다. 몇 분 전인지는 분마다 고친다 */
     private View alerts(Widget w) {
         LinearLayout list = new LinearLayout(act);

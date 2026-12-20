@@ -28,9 +28,20 @@ import java.util.List;
  * 글은 줄을 바꿔 모두 보인다: 폰의 글자 크기를 키우면 줄이 높아지고 넘치면 스크롤된다. 높이를 정해 두지 않는다
  */
 public final class SettingsView {
+    /** 설정 줄의 누름을 듣는 쪽 ({@code PhoneScreen}). 메인 스레드에서 부른다. */
     public interface Listener {
+        /**
+         * 줄이나 그 단추를 눌렀다.
+         *
+         * @param r 누른 줄
+         */
         public void press(Row r);
-        /** － 나 ＋ (dir -1·1) */
+        /**
+         * － 나 ＋ (dir -1·1)
+         *
+         * @param r   누른 줄 (밀대)
+         * @param dir -1 이면 －, 1 이면 ＋
+         */
         void step(Row r, int dir);
     }
 
@@ -47,6 +58,13 @@ public final class SettingsView {
     private Group group = Group.LOOK;
     private SettingsPage.Values values = SettingsPage.Values.NONE;
 
+    /**
+     * 설정 화면의 뷰를 만든다. 값은 {@link #show} 로 준다.
+     *
+     * @param c        그릴 화면의 Context
+     * @param iconFace 아이콘 글리프의 글꼴
+     * @param listener 누름을 들을 쪽
+     */
     public SettingsView(Context c, Typeface iconFace, Listener listener) {
         this.c = c;
         view = new LinearLayout(c);
@@ -61,16 +79,30 @@ public final class SettingsView {
         view.addView(listScroll, lp);
     }
 
+    /**
+     * 지금 편 묶음.
+     *
+     * @return 묶음
+     */
     public Group group() { return group; }
 
-    /** 그 묶음을 편다. 줄이 없는 묶음이면 {@link #show} 가 첫 묶음으로 바꾼다 */
+    /**
+     * 그 묶음을 편다. 줄이 없는 묶음이면 {@link #show} 가 첫 묶음으로 바꾼다
+     *
+     * @param g 펼 묶음
+     */
     public void open(Group g) {
         group = g;
         show(values);
         listScroll.scrollTo(0, 0);
     }
 
-    /** 그 묶음을 그 줄부터 보이게 편다. 화면에 놓인 뒤라야 줄의 자리를 안다 */
+    /**
+     * 그 묶음을 그 줄부터 보이게 편다. 화면에 놓인 뒤라야 줄의 자리를 안다
+     *
+     * @param g  펼 묶음
+     * @param id 먼저 보일 줄의 id
+     */
     public void open(Group g, String id) {
         open(g);
         listScroll.getViewTreeObserver().addOnPreDrawListener(new ViewTreeObserver.OnPreDrawListener() {
@@ -84,7 +116,11 @@ public final class SettingsView {
         });
     }
 
-    /** 이 값으로 그린다 */
+    /**
+     * 이 값으로 그린다
+     *
+     * @param v 설정 화면의 값
+     */
     public void show(SettingsPage.Values v) {
         values = v;
         List<Group> groups = SettingsPage.groups(v);
@@ -152,7 +188,11 @@ public final class SettingsView {
         }
     }
 
-    /** 지금 보이는 것 (디버그 {@code gui "page settings"}) */
+    /**
+     * 지금 보이는 것 (디버그 {@code gui "page settings"})
+     *
+     * @return 묶음과 보이는 줄
+     */
     public String describe() { return group + " " + rows.shown; }
 
     /**
@@ -289,6 +329,12 @@ public final class SettingsView {
     // ================= 설정 화면과 그 안의 페이지(라이선스)가 같이 쓰는 모양 =================
     private LinearLayout column() { return column(c); }
 
+    /**
+     * 세로로 쌓는 칸을 만든다.
+     *
+     * @param c 그릴 화면의 Context
+     * @return 칸
+     */
     public static LinearLayout column(Context c) {
         LinearLayout l = new LinearLayout(c);
         l.setOrientation(LinearLayout.VERTICAL);
@@ -304,6 +350,12 @@ public final class SettingsView {
 
     private LinearLayout.LayoutParams gap() { return gap(c); }
 
+    /**
+     * 줄 사이를 4dp 띄우는 배치값.
+     *
+     * @param c 그릴 화면의 Context (dp 를 잰다)
+     * @return 배치값 (너비는 가득)
+     */
     public static LinearLayout.LayoutParams gap(Context c) {
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
         lp.setMargins(0, dp(c, 4), 0, 0);
@@ -312,7 +364,16 @@ public final class SettingsView {
 
     private TextView text(String s, float sp, int color, boolean bold) { return text(c, s, sp, color, bold); }
 
-    /** 줄을 바꾸는 글 ({@link PhoneScreen#label} 은 한 줄로 자른다) */
+    /**
+     * 줄을 바꾸는 글 ({@link PhoneScreen#label} 은 한 줄로 자른다)
+     *
+     * @param c     그릴 화면의 Context
+     * @param s     글
+     * @param sp    글자 크기 (sp)
+     * @param color 글자색 0xAARRGGBB
+     * @param bold  굵게
+     * @return 글 뷰
+     */
     public static TextView text(Context c, String s, float sp, int color, boolean bold) {
         TextView t = new TextView(c);
         t.setText(s);
@@ -324,7 +385,14 @@ public final class SettingsView {
 
     private void press(View v, int color, Runnable r) { press(c, v, color, r); }
 
-    /** 누르면 타일처럼 색이 바뀌는 칸 */
+    /**
+     * 누르면 타일처럼 색이 바뀌는 칸
+     *
+     * @param c     그릴 화면의 Context
+     * @param v     칸 (포커스를 받지 않게 바꾼다)
+     * @param color 바탕색 0xAARRGGBB
+     * @param r     누르면 할 일
+     */
     public static void press(Context c, View v, int color, Runnable r) {
         StateListDrawable bg = new StateListDrawable();
         bg.addState(new int[]{android.R.attr.state_pressed}, round(c, color == TileGrid.PRESSED ? TileGrid.SUB : TileGrid.PRESSED));

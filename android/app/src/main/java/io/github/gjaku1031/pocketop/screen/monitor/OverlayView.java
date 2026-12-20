@@ -9,7 +9,7 @@ import io.github.gjaku1031.pocketop.ui.PocketopArrow;
 /**
  * 모니터 창의 맨 위 뷰: Pocketop 커서 module({@link PocketopCursor})이 넘긴 화살표만 그린다 (커서 레이어가 맡지 못할 때, F-23).
  * 무엇을 언제 그릴지는 module 이 정한다: 이 뷰는 창의 투명 영역을 막을지({@link #cover})와 다시 그리기({@link #redraw})를 받는다.
- * 모니터 터미널·메뉴·입력 상자는 #412 ② 에서 걷어 냈다.
+ * 모니터 터미널·메뉴·입력 상자는 앞 판에서 걷어 냈다.
  */
 public class OverlayView extends View implements PocketopCursor.Overlay {
     private final PocketopCursor<?> cursor;

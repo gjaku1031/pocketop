@@ -28,7 +28,7 @@ public class GhosttyView extends View implements Choreographer.FrameCallback {
     public int lineH = 20;
     private float baseline = 16;
 
-    // 화면 모델 (행별, 바뀐 줄 표시 #395)
+    // 화면 모델 (행별, 바뀐 줄 표시)
     private final TermRows screen = new TermRows();
     // 아래는 screen 의 값을 가리키는 별칭 (그리기 코드가 짧게 쓰게, pull 이 맞춘다)
     private int cols, rows;
@@ -37,7 +37,7 @@ public class GhosttyView extends View implements Choreographer.FrameCallback {
     private char[][] txt;
     private int defFg = 0xFFE6E6E6, defBg = Color.BLACK, cursorColor;
     /**
-     * 줄마다 기록해 둔 그림 (#395). 한 줄만 바뀌어도 모든 줄을 다시 기록하면 메인 스레드가 5~17ms 멈춰
+     * 줄마다 기록해 둔 그림. 한 줄만 바뀌어도 모든 줄을 다시 기록하면 메인 스레드가 5~17ms 멈춰
      * 같은 스레드가 받는 마우스가 밀렸다 (F-29 원인 3). onDraw 는 바뀐 줄만 다시 기록하고 나머지는 놓기만 한다.
      * 레이어 구성은 그대로다: 같은 뷰 안의 그리기 단위일 뿐 화면(Surface)이 따로 생기지 않는다 (F-23).
      */
@@ -55,6 +55,12 @@ public class GhosttyView extends View implements Choreographer.FrameCallback {
     private ByteBuffer snap;
     private boolean renderPending, forceFull = true;
 
+    /**
+     * 폰 터미널의 화면 뷰를 만든다 (화면을 켜 둔다).
+     *
+     * @param c 그릴 화면의 Context
+     * @param b 그릴 터미널
+     */
     public GhosttyView(Context c, GhosttyBackend b) {
         super(c);
         backend = b;
@@ -63,10 +69,11 @@ public class GhosttyView extends View implements Choreographer.FrameCallback {
         applyFont();
     }
 
+    /** 터미널의 글꼴과 글자 크기를 다시 입히고 다음 그리기는 모두 다시 그린다. */
     public void applyFont() {
         text.setTypeface(backend.typeface);
         text.setTextSize(backend.textSize);
-        // 획 두껍게 (#222): 안드로이드는 회색 AA 만 하고 맥처럼 획을 굵히지 않아 검은 바탕의 밝은 글자가 가늘고 거칠다.
+        // 획 두껍게: 안드로이드는 회색 AA 만 하고 맥처럼 획을 굵히지 않아 검은 바탕의 밝은 글자가 가늘고 거칠다.
         // 글자 테두리를 thicken px 만큼 덧그린다 (양쪽에 절반씩)
         text.setStyle(backend.thicken > 0 ? Paint.Style.FILL_AND_STROKE : Paint.Style.FILL);
         text.setStrokeWidth(backend.thicken);
@@ -98,7 +105,11 @@ public class GhosttyView extends View implements Choreographer.FrameCallback {
         forceFull = true;
     }
 
-    /** 다음 프레임에 스냅샷을 다시 읽고 그린다 */
+    /**
+     * 다음 프레임에 스냅샷을 다시 읽고 그린다
+     *
+     * @param full 바뀐 줄만이 아니라 모두 다시 그리면 참
+     */
     public void requestRender(boolean full) {
         if (full) forceFull = true;
         if (renderPending) return;
@@ -110,7 +121,7 @@ public class GhosttyView extends View implements Choreographer.FrameCallback {
 
     @Override public void doFrame(long t) {
         renderPending = false;
-        // 터미널을 쥔 뷰만 스냅샷을 읽는다: 바뀐 줄만 넘겨서 떼인 뷰가 읽으면 쥔 뷰의 갱신을 빼앗는다 (#101)
+        // 터미널을 쥔 뷰만 스냅샷을 읽는다: 바뀐 줄만 넘겨서 떼인 뷰가 읽으면 쥔 뷰의 갱신을 빼앗는다
         if (vt == null || backend.view != this) return;
         if ((vt.modes() & GhosttyVt.MODE_SYNC) != 0) {
             long now = android.os.SystemClock.uptimeMillis();
@@ -285,7 +296,7 @@ public class GhosttyView extends View implements Choreographer.FrameCallback {
                     c.restore();
                 } else if (span == 2 && w > 0 && w < room * 0.9f) {
                     // 한글 등 대체 폰트 글자가 2칸보다 좁으면 가로세로 같은 비율로 살짝 키워 간격을 줄임.
-                    // 가로로만 늘리면 뚱뚱해 보인다 (#56). D2Coding 한글은 1em, 주 글꼴 2칸은 1.2em 이라
+                    // 가로로만 늘리면 뚱뚱해 보인다. D2Coding 한글은 1em, 주 글꼴 2칸은 1.2em 이라
                     // 그대로 맞추면 너무 커져서 대문자 높이 비(Meslo 0.73·OpenMono 0.69 / D2Coding 0.69)를 조금 넘는 1.1배까지만.
                     float k = Math.min(room / w, WIDE_FALLBACK_MAX_SCALE), x = col * cellW + (room - w * k) / 2f;
                     c.save();

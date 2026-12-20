@@ -81,6 +81,12 @@ public final class PhoneModal {
     /** 건너뛰기가 켜졌다는 줄 (허용 요청에만) */
     private TextView skipView;
 
+    /**
+     * 폰 모달을 만든다. 띄우기는 {@link #start} 부터다.
+     *
+     * @param act 창을 띄울 Activity
+     * @param n   프로세스의 알림 묶음
+     */
     public PhoneModal(Activity act, AndroidNotices n) {
         this.act = act;
         this.notices = n.notices;
@@ -88,6 +94,7 @@ public final class PhoneModal {
         this.unlock = new AndroidUnlock(act, skip);
     }
 
+    /** 요청의 줄을 듣기 시작하고 기다리는 것을 띄운다 (Activity 가 보일 때). 거듭 불러도 한 번이다. */
     public void start() {
         if (started) return;
         started = true;
@@ -96,6 +103,7 @@ public final class PhoneModal {
         refresh();
     }
 
+    /** 듣기를 그만두고 창을 닫는다 (Activity 가 가려질 때). 기다리는 요청은 그대로다. */
     public void stop() {
         started = false;
         notices.removeObserver(observer);
@@ -105,14 +113,22 @@ public final class PhoneModal {
         close();
     }
 
-    /** 지금 보이는 것 한 줄 (디버그) */
+    /**
+     * 지금 보이는 것 한 줄 (디버그)
+     *
+     * @return 한 줄
+     */
     public String state() {
         ModalRule.Shown s = rule.shown();
         if (stay.ending()) return "SECRET ENDING";
         return rule.guiding() ? "NO_LOCK" : s == null ? "-" : s.waiting().request().kind() + " " + s.at() + "/" + s.total();
     }
 
-    /** 알림 타일이나 시스템 알림을 눌렀다: 미룬 것까지 다시 띄운다. 기다리는 것이 없으면 false */
+    /**
+     * 알림 타일이나 시스템 알림을 눌렀다: 미룬 것까지 다시 띄운다. 기다리는 것이 없으면 false
+     *
+     * @return 띄웠으면 참
+     */
     public boolean open() {
         rule.again(notices.waiting());
         refresh();
@@ -149,7 +165,7 @@ public final class PhoneModal {
         if (listed) list(card, r.list());
         else {
             TextView body = text(r.body(), 15, Theme.SUBTEXT0, false);
-            if (r.kind() == PocketopRequest.Kind.APPROVE && android.text.util.Linkify.addLinks(body, android.text.util.Linkify.WEB_URLS)) body.setLinkTextColor(Theme.BLUE);   // 약관 (#17)
+            if (r.kind() == PocketopRequest.Kind.APPROVE && android.text.util.Linkify.addLinks(body, android.text.util.Linkify.WEB_URLS)) body.setLinkTextColor(Theme.BLUE);   // 약관
             card.addView(scroll(body));
         }
         if (r.kind() == PocketopRequest.Kind.SHOW) {
@@ -464,7 +480,7 @@ public final class PhoneModal {
 
     private void dress(View card) {
         card.setPadding(dp(22), dp(18), dp(22), dp(16));
-        card.setBackground(round(Theme.BASE));   // 폰 화면의 색(TileGrid)이 아니다: 테마가 허용 확인창을 바꾸면 안 된다 (#43)
+        card.setBackground(round(Theme.BASE));   // 폰 화면의 색(TileGrid)이 아니다: 테마가 허용 확인창을 바꾸면 안 된다
     }
 
     private ScrollView scroll(View v) {

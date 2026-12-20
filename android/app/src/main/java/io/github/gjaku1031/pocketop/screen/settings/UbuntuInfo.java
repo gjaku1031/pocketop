@@ -19,7 +19,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * 설정의 우분투 묶음이 읽는 값 (#17). 도는 일과 설치 표시는 그때그때 읽고, 오래 걸리는 용량과 마지막 백업은 뒷 스레드에서 재어 둔다.
+ * 설정의 우분투 묶음이 읽는 값. 도는 일과 설치 표시는 그때그때 읽고, 오래 걸리는 용량과 마지막 백업은 뒷 스레드에서 재어 둔다.
  * 메인 프로세스에 하나
  */
 public final class UbuntuInfo {
@@ -29,6 +29,12 @@ public final class UbuntuInfo {
     @android.annotation.SuppressLint("StaticFieldLeak")   // 앱 Context 만 쥔다
     private static UbuntuInfo instance;
 
+    /**
+     * 프로세스에 하나인 것을 얻는다. 처음 부를 때 만든다.
+     *
+     * @param c 아무 Context (앱 Context 만 쥔다)
+     * @return 하나인 것
+     */
     public static synchronized UbuntuInfo of(Context c) {
         if (instance == null) instance = new UbuntuInfo(c.getApplicationContext());
         return instance;
@@ -49,10 +55,26 @@ public final class UbuntuInfo {
         });
     }
 
+    /**
+     * 값이 바뀔 때 부를 것을 단다. 바꾼 스레드에서 부른다 (뒷 스레드일 수 있다).
+     *
+     * @param r 부를 것
+     */
     public void addObserver(Runnable r) { observers.add(r); }
+    /**
+     * {@link #addObserver} 로 단 것을 뗀다.
+     *
+     * @param r 단 것
+     */
     public void removeObserver(Runnable r) { observers.remove(r); }
+    /** 값이 바뀌었다고 단 것들을 부른다 (미룬 일을 고쳤을 때 따위). */
     public void changed() { for (Runnable r : observers) r.run(); }
 
+    /**
+     * 지금 값을 읽는다. 잰 용량이 5분보다 오래됐으면 뒷 스레드에서 다시 잰다 (다 재면 단 것들을 부른다).
+     *
+     * @return 우분투 묶음의 값
+     */
     public SettingsUbuntu.Ubuntu read() {
         GuestState g = GuestState.read();
         GuestInstall gi = GuestInstall.get(app);

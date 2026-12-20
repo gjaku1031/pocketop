@@ -3,7 +3,7 @@ package io.github.gjaku1031.pocketop.screen.monitor;
 import io.github.gjaku1031.pocketop.gui.CursorPicture;
 
 /**
- * 커서 레이어 (#135, #162, #233): 모니터의 Pocketop 커서를 모니터 창과 따로 떠 있는 작은 레이어로 두고, 마우스가 움직이면 그 자리만 옮긴다.
+ * 커서 레이어: 모니터의 Pocketop 커서를 모니터 창과 따로 떠 있는 작은 레이어로 두고, 마우스가 움직이면 그 자리만 옮긴다.
  * <p>
  * 커서를 모니터 창({@code OverlayView})에 그리면 마우스가 움직이는 동안 프레임마다 창 전체(2560x1440)의 새 버퍼가
  * GPU 를 거쳐 올라간다. SurfaceFlinger 는 그 버퍼의 GPU 완료를 기다리느라 같은 화면의 프레임(문라이트 영상, 우분투 GUI 의
@@ -11,7 +11,7 @@ import io.github.gjaku1031.pocketop.gui.CursorPicture;
  * GPU 도 거치지 않는다.
  * <p>
  * 레이어는 모니터 앱의 화면(SurfaceView) 하나에 붙는다. 어느 앱의 화면인지는 여기서 가리지 않는다: 붙은 곳({@code H})만 기억한다.
- * (옛 모니터 터미널의 빈 화면 cursorHost 는 #412 ② 에서 모니터 터미널과 함께 없앴다.)
+ * (옛 모니터 터미널의 빈 화면 cursorHost 는 모니터 터미널과 함께 없앴다.)
  * <p>
  * 여기는 무엇을 언제 시킬지만 정한다 (안드로이드 클래스 없음, 단위 테스트). 실제 레이어는 {@link Sprite} 가 만든다:
  * 운영은 {@link CursorSprite} 의 SurfaceControl. 커서를 레이어에 둘지 오버레이에 그릴지는 Pocketop 커서 module({@link PocketopCursor})이 정한다.
@@ -26,7 +26,7 @@ final class CursorLayer<H> {
         boolean create(float scale);
         /**
          * 그 그림의 레이어를 (x, y) 로 옮기고 보이거나 숨긴다 (다른 그림은 숨긴다). (x, y) 는 커서가 가리키는 자리.
-         * picture 가 null 이면 Pocketop 화살표, 아니면 밖에서 받은 그림(데스크탑의 게스트 그림, #314)
+         * picture 가 null 이면 Pocketop 화살표, 아니면 밖에서 받은 그림(데스크탑의 게스트 그림)
          */
         void place(float x, float y, boolean visible, CursorPicture picture);
         /** 만든 레이어를 없앤다 */
@@ -48,7 +48,7 @@ final class CursorLayer<H> {
     H host() { return host; }
 
     /**
-     * 지금 커서를 레이어에 둘 수 있는 화면 상태인가 (#162). 모니터 앱을 가리지 않는 한 규칙이다: 레이어가 붙은 화면이 있고,
+     * 지금 커서를 레이어에 둘 수 있는 화면 상태인가. 모니터 앱을 가리지 않는 한 규칙이다: 레이어가 붙은 화면이 있고,
      * 그 화면이 보이고, 상태 글 화면이 그것을 덮지 않았다 — 레이어는 화면의 자식이라 모니터 창(상태 글·모니터 안내) 밑에 깔린다.
      * false 면 레이어를 숨기고 오버레이가 커서를 그린다 ({@link PocketopCursor}).
      *
@@ -85,7 +85,7 @@ final class CursorLayer<H> {
 
     /**
      * 커서를 (x, y) 에 그 그림(null = Pocketop 화살표)으로 보이거나 숨긴다. 레이어가 맡았으면 true — 창에 커서를 그릴 필요가 없다.
-     * false 면 레이어가 없으니 부른 쪽이 창에 그린다. 게스트가 그림을 바꾸면 새 그림 객체가 오므로 자리가 같아도 다시 놓는다 (#314)
+     * false 면 레이어가 없으니 부른 쪽이 창에 그린다. 게스트가 그림을 바꾸면 새 그림 객체가 오므로 자리가 같아도 다시 놓는다
      */
     boolean show(float x, float y, boolean visible, float scale, CursorPicture picture) {
         if (sprite == null) return false;

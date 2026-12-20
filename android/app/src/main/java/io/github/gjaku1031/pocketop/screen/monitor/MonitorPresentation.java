@@ -26,9 +26,9 @@ import io.github.gjaku1031.pocketop.ui.IdleView;
  * 외부 모니터 전체화면 (ADR-0031 결정 1). 모니터 앱 module({@link MonitorApps})이 정한 앞에 따라:
  *  - 데스크탑: 컴포지터가 그리는 SurfaceView (게스트 브라우저도 그 안). 보일 수 없는 동안은 그 위에 모니터 안내 ({@link MonitorNotice}, IdleView)
  *  - 문라이트: 디코더가 그리는 SurfaceView, 영상이 오기 전에는 그 위에 IdleView 로 상태 글
- * 그 위에 모니터 모달과 구석 알림 ({@link io.github.gjaku1031.pocketop.screen.notice.MonitorModal}, #19): 평소에는 없는 것과 같다.
+ * 그 위에 모니터 모달과 구석 알림 ({@link io.github.gjaku1031.pocketop.screen.notice.MonitorModal}): 평소에는 없는 것과 같다.
  * 그 위에 Pocketop 커서 (커서 레이어, 안 될 때 오버레이). 커서를 어디에 어떻게 그릴지는 Pocketop 커서 module({@link PocketopCursor})이 정하고,
- * 이 화면은 상태(Surface 가 생기고 사라짐, 앞 화면과 덮임, 배치)만 알린다 (#443).
+ * 이 화면은 상태(Surface 가 생기고 사라짐, 앞 화면과 덮임, 배치)만 알린다.
  */
 public class MonitorPresentation extends Presentation {
     /** 모니터 화면의 로그 태그 (만듦은 {@code PocketopActivity.showOnExternal}) */
@@ -41,12 +41,19 @@ public class MonitorPresentation extends Presentation {
     android.view.SurfaceView guiView;
     /** 문라이트 영상 (스트림의 디코더가 여기에 그린다). Surface 만 빌려주고 연결은 세션의 {@code MoonlightStream} 이 갖는다 */
     public android.view.SurfaceView moonView;
-    /** 모니터 모달과 구석 알림 (#19, ADR-0038): 기다리는 요청의 줄은 폰 모달과 같은 것이다 */
+    /** 모니터 모달과 구석 알림 (ADR-0038): 기다리는 요청의 줄은 폰 모달과 같은 것이다 */
     public io.github.gjaku1031.pocketop.screen.notice.MonitorModal modal;
     private FrameLayout root;
     /** Pocketop 커서 module (Activity 의 것): 이 화면은 상태만 알린다 */
     private final PocketopCursor<android.view.SurfaceView> cursor;
 
+    /**
+     * 모니터 화면을 만든다. 띄우는 것은 부르는 쪽({@code show})이다.
+     *
+     * @param act     폰 화면의 Activity
+     * @param session 지금 세션 (모니터 앱·문라이트)
+     * @param d       모니터 Display
+     */
     public MonitorPresentation(PocketopActivity act, Session session, Display d) {
         super(act, d);
         this.act = act;
@@ -79,8 +86,10 @@ public class MonitorPresentation extends Presentation {
     }
 
     /**
-     * 이 모니터가 실제로 도는 주사율 (#270·#408, F-39): 기준 화면 옆의 도는 주사율 module 의 값. 게스트에는 maxRefresh 가 아니라
+     * 이 모니터가 실제로 도는 주사율 (F-39): 기준 화면 옆의 도는 주사율 module 의 값. 게스트에는 maxRefresh 가 아니라
      * 이것을 알린다 (F-26). 연결 순간 경주로 120Hz 에 붙은 모니터를 DisplayManager 는 60Hz 모드로 알아 {@code Display} 로는 모른다
+     *
+     * @return Hz
      */
     public float actualRefresh() { return (float) io.github.gjaku1031.pocketop.pacesetter.ActualRefreshFeed.of(getContext()).hz(); }
 
@@ -106,9 +115,9 @@ public class MonitorPresentation extends Presentation {
         idle = new IdleView(getContext(), act.iconTypeface());
         root.addView(idle, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         // 컴포지터 프로세스가 다시 뜨면 SurfaceView 를 갈아 끼운다: 죽은 프로세스의 레이어가 옛 Surface 와 함께 사라진다.
-        // 데스크탑이 떴다·끝났다 (#412 ②): 모니터 안내를 다시 정한다.
-        // 주소를 연 브라우저가 앞에 왔다 (#355): '브라우저 여는 중' 안내를 걷는다. 못 했으면 폰에 한 줄 (까닭은 files/gui/browser.log).
-        // 이 화면이 닫히면(onStop) 푼다: 닫힌 화면을 가리킨 채 남지 않게 (#443)
+        // 데스크탑이 떴다·끝났다 (②): 모니터 안내를 다시 정한다.
+        // 주소를 연 브라우저가 앞에 왔다: '브라우저 여는 중' 안내를 걷는다. 못 했으면 폰에 한 줄 (까닭은 files/gui/browser.log).
+        // 이 화면이 닫히면(onStop) 푼다: 닫힌 화면을 가리킨 채 남지 않게
         act.gui.onServiceRestarted = onServiceRestarted;
         act.gui.onDesktopState = onDesktopState;
         act.gui.onBrowserShown = onBrowserShown;
@@ -148,7 +157,7 @@ public class MonitorPresentation extends Presentation {
     /** 머리줄의 잠깐 알림이 오거나 사라졌다 (아무 스레드에서나 온다) */
     private final Runnable onHeadline = () -> root.post(this::applyCorner);
 
-    /** 답이 필요 없는 알림은 모니터 구석에도 잠깐 (#19, 결정 41): 폰 머리줄의 잠깐 알림과 같은 것, 같은 수명 */
+    /** 답이 필요 없는 알림은 모니터 구석에도 잠깐 (결정 41): 폰 머리줄의 잠깐 알림과 같은 것, 같은 수명 */
     private void applyCorner() {
         if (closed) return;
         PhoneHeadline.Brief b = session.headline().brief();
@@ -164,10 +173,10 @@ public class MonitorPresentation extends Presentation {
         if (!ok) act.toast(PhoneHeadline.Toast.WARN, Texts.get(R.string.notice_browser_failed));
     }
 
-    /** 컴포지터에 넘긴 출력 너비 (게스트 커서 그림의 배율을 정한다, #314). 0 = 아직 */
+    /** 컴포지터에 넘긴 출력 너비 (게스트 커서 그림의 배율을 정한다). 0 = 아직 */
     private int guestOutputW;
 
-    /** 데스크탑 화면 픽셀 대 게스트 출력 픽셀 (#314): 게스트 커서 그림을 이만큼 키워 그린다. 지금은 화면 크기 그대로 넘겨 1 */
+    /** 데스크탑 화면 픽셀 대 게스트 출력 픽셀: 게스트 커서 그림을 이만큼 키워 그린다. 지금은 화면 크기 그대로 넘겨 1 */
     private float guestScale() {
         return io.github.gjaku1031.pocketop.gui.GuestCursor.scale(guiView == null ? 0 : guiView.getWidth(), guestOutputW);
     }
@@ -212,10 +221,10 @@ public class MonitorPresentation extends Presentation {
                 // PC 에 요청할 크기는 뷰 크기가 아니라 모니터의 실제 해상도
                 android.view.Display d = getDisplay();
                 android.view.Display.Mode m = d == null ? null : d.getMode();
-                // 어느 모니터인지도 함께 (#217: 모니터마다 잰 주사율을 따로 간직한다). 모니터가 실제로 도는 주사율은 스트림이 도는 주사율
-                // module 에서 읽는다 (#408)
+                // 어느 모니터인지도 함께 (모니터마다 잰 주사율을 따로 간직한다). 모니터가 실제로 도는 주사율은 스트림이 도는 주사율
+                // module 에서 읽는다
                 session.moonlight().surfaceReady(h.getSurface(), monitorWho(d, m), m == null ? w : m.getPhysicalWidth(), m == null ? hh : m.getPhysicalHeight());
-                cursor.surfaceReady(v, 1f);   // 문라이트에는 밖에서 받은 커서 그림이 없다 (영상 속 PC 커서, #400)
+                cursor.surfaceReady(v, 1f);   // 문라이트에는 밖에서 받은 커서 그림이 없다 (영상 속 PC 커서)
             }
             @Override public void surfaceDestroyed(android.view.SurfaceHolder h) {
                 cursor.surfaceGone(v);
@@ -280,7 +289,7 @@ public class MonitorPresentation extends Presentation {
             idle.icon = "\uf11b"; idle.title = Texts.get(R.string.home_moonlight); idle.message = stream.message();
             idle.progress = false;
         } else {
-            // 모니터 안내 (#412 ②, ADR-0031 결정 3): 데스크탑을 보일 수 없으면 까닭과 할 일. 뜨면 바로 데스크탑
+            // 모니터 안내 (②, ADR-0031 결정 3): 데스크탑을 보일 수 없으면 까닭과 할 일. 뜨면 바로 데스크탑
             MonitorNotice n = session.apps().notice();
             if (n.kind != lastNotice) {
                 android.util.Log.i("PocketopPresentation", "모니터 안내: " + n);
@@ -314,7 +323,7 @@ public class MonitorPresentation extends Presentation {
      */
     private boolean closed;
 
-    /** 커서 module 에 앞 화면과 덮임을 알린다 (#443). 모니터 앱·상태 글 화면이 바뀔 때 */
+    /** 커서 module 에 앞 화면과 덮임을 알린다. 모니터 앱·상태 글 화면이 바뀔 때 */
     private void sendScreen() {
         if (closed) return;
         // 모니터 모달이 떠 있으면 상태 글 화면이 덮은 것과 같다: 화살표를 모달 위(오버레이)에 그린다
@@ -340,8 +349,10 @@ public class MonitorPresentation extends Presentation {
     }
 
     /**
-     * 문라이트 영상이 그려진 사각형 (오버레이 좌표): 마우스 절대 좌표의 기준 (#85).
+     * 문라이트 영상이 그려진 사각형 (오버레이 좌표): 마우스 절대 좌표의 기준.
      * 지금은 모니터 전체다 — 스트림을 모니터 해상도로 요청해 레터박스가 없다. 영상 뷰를 줄여 그리게 되면 이 사각형이 따라간다
+     *
+     * @return 사각형 (px)
      */
     public Rect moonRect() {
         int[] o = offset(moonView);
@@ -349,8 +360,10 @@ public class MonitorPresentation extends Presentation {
     }
 
     /**
-     * 디버그 {@code gui monitor} (폰 관문 #337): 앞이 무엇인지와 모니터 크기 한 줄.
+     * 디버그 {@code gui monitor} (폰 관문): 앞이 무엇인지와 모니터 크기 한 줄.
      * {@code 앞: 데스크탑} · {@code 앞: 문라이트} · {@code 앞: 안내 <종류> <제목>}
+     *
+     * @return 한 줄
      */
     @NotShown("디버그 인텐트의 답")
     public String state() {
