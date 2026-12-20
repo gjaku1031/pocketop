@@ -15,7 +15,8 @@
 //   - 그런 svc 가 든 쪽만 프로세스 제 메모리가 된다 (익명 사본을 mremap 으로 끼운다: 파일에서 온 쪽을 고치는 execmod 는
 //     SELinux 가 앱에 허락하지 않는다, pidfd.c 와 같다). 나머지는 파일의 것 그대로다.
 //   - 찾은 자리는 파일의 확장 속성(user.pocketop.rawsvc)에 크기·시각과 함께 적어, 같은 파일은 한 번만 훑는다.
-//   - Go 프로그램은 건드리지 않는다: 고루틴 스택이 작아 이 코드가 못 돈다. Go 는 gosys(go_programs.c)가 따로 맡는다.
+//   - Go 실행 파일은 건드리지 않는다: gosys(go_programs.c)가 exec 할 때 따로 맡는다. dlopen 한 Go 라이브러리는 고치되, 고루틴
+//     스택이 작아 큰 스택으로 옮겨 가서 처리한다 (아래 다른 곳 11).
 //   - 끄기: 환경 변수 DDNATV_RAW_PATHS=0 이나 게스트의 파일 /etc/pocketop/rawsys-off 가 있으면 아무것도 바꾸지 않는다.
 //     폰에서 문제가 났을 때 새 훅 없이 끄는 길이다 (docs/DEBUGGING.md). 새로 뜨는 프로세스부터 듣는다.
 //   - 알림: Bun 실행 파일에서 F-37 이 소리 없이 돌아올 만한 것(번호를 못 읽은 svc, 고친 자리 0, 못 고친 묶음, 적어 둘 수 없을
@@ -51,6 +52,12 @@
 //      S24U 의 Chrome 158 과 Widevine 4.10.3112 에서 실측. 끄는 길로 견주면 고치지 않을 때만 키가 쓸 수 있게 된다).
 //      까닭은 모듈 안이라 보지 못했다 (제 코드를 검사하는 모듈이라 한 명령만 바뀌어도 멈추는 것으로 짐작한다).
 //      빼면 그 openat 은 0.5.5 때처럼 경로를 바꾸지 않고 커널에 간다 (그때의 덫은 Bun 실행 파일만 잡았다).
+//  11. dlopen 한 Go 라이브러리(-buildmode=c-shared: Electron·Node 의 네이티브 모듈로 Go 를 넣은 것)도 고친다. Cortex 와
+//      DroidDeck 은 Go 를 건너뛰고 gosys 는 exec 하는 Go 실행 파일만 고쳐, 그런 라이브러리의 os.MkdirAll·os.CreateTemp 는
+//      게스트 경로 그대로 커널에 가 실패했다 (Go 런타임이 든 Electron 프로그램이 첫 동기화에서 멈춤).
+//      Go 는 고루틴 스택(800바이트쯤 남음)에서 svc 를 부르므로, 이 라이브러리의 자리는 스레드마다 따로 잡은 큰 스택으로
+//      옮겨 가서 C 처리기를 부르는 ddnatv_rawsys_go_slow 로 보낸다. 번호를 스택에서 읽는 Go 의 Syscall6
+//      (internal/runtime/syscall, gosys 가 고치는 그 자리)도 고칠 자리로 친다. 주 실행 파일인 Go 는 전처럼 gosys 가 맡는다.
 
 #if !defined(DDNATV_HOST_TEST) && defined(__aarch64__)
 #define DDNATV_HAVE_RAWSYS 1
@@ -304,6 +311,87 @@ __asm__(
     "ddnatv_rawsys_tpl_end:\n"
     ".popsection\n");
 
+// Go 라이브러리의 자리 (Cortex 와 다른 곳 11): 스레드마다 하나씩 큰 스택. 처음 쓸 때 mmap 으로 잡고(아래 쪽 하나는 막아 둔다)
+// 스레드가 끝나도 놓지 않는다 (Go 의 스레드는 거의 끝나지 않는다). busy 는 그 스택 위에 있는 동안 1: 그 사이 시그널 처리기가
+// 다시 들어오면 스택을 겹쳐 쓰지 않게 커널에 그대로 보낸다. save 는 mmap 을 부르는 동안 시스템 콜 인자를 둘 곳이다.
+// initial-exec: 훅은 LD_PRELOAD 로 뜰 때 실려 정적 TLS 에 들어가므로 asm 에서 tpidr_el0 + 고정 거리로 읽는다.
+#define RAWSYS_GO_STACK (256 * 1024)
+struct rawsys_go_tls {
+    uint64_t top, busy, save[8];
+};
+__thread struct rawsys_go_tls ddnatv_rawsys_go_tls __attribute__((tls_model("initial-exec"), visibility("hidden")));
+
+// Go 라이브러리의 스텁 자리에서 br 로 들어온다 (ddnatv_rawsys_slow 와 같은 약속: x9 는 비어 있고 x30 은 사이트 스텁의 +8).
+// 고루틴 스택에는 16바이트만 더 쓴다 (사이트 스텁의 16 과 합쳐 32). 큰 스택으로 옮겨 ddnatv_rawsys_slow 를 부르고 돌아온다.
+// 스택을 못 잡았거나 이미 그 위면(겹쳐 들어옴) 사이트 스텁의 +16(svc 그대로)으로 돌아간다. 플래그는 건드리지 않는다
+// (tbnz·cbz·cbnz 만 쓴다).
+__asm__(
+    ".pushsection .text\n"
+    ".p2align 4\n"
+    ".type ddnatv_rawsys_go_slow, %function\n"
+    "ddnatv_rawsys_go_slow:\n"
+    "    hint #38\n"
+    "    str x10, [sp, #-16]!\n"
+    "    adrp x9, :gottprel:ddnatv_rawsys_go_tls\n"
+    "    ldr x9, [x9, #:gottprel_lo12:ddnatv_rawsys_go_tls]\n"
+    "    mrs x10, tpidr_el0\n"
+    "    add x9, x10, x9\n"                 // x9 = &ddnatv_rawsys_go_tls
+    "    ldr x10, [x9, #8]\n"
+    "    cbnz x10, 8f\n"                    // 이미 큰 스택 위: 그대로
+    "    ldr x10, [x9]\n"
+    "    cbnz x10, 2f\n"
+    // 처음: mmap(NULL, 크기, RW, PRIVATE|ANONYMOUS|NORESERVE) 와 맨 아래 쪽 mprotect(PROT_NONE). 인자 레지스터는 save 에
+    "    stp x0, x1, [x9, #16]\n"
+    "    stp x2, x3, [x9, #32]\n"
+    "    stp x4, x5, [x9, #48]\n"
+    "    str x8, [x9, #64]\n"
+    "    mov x0, #0\n"
+    "    mov x1, #0x40000\n"                 // RAWSYS_GO_STACK
+    "    mov x2, #3\n"
+    "    mov x3, #0x4022\n"
+    "    mov x4, #-1\n"
+    "    mov x5, #0\n"
+    "    mov x8, #222\n"                     // mmap
+    "    svc #0\n"
+    "    tbnz x0, #63, 1f\n"                 // -errno
+    "    mov x10, x0\n"
+    "    mov x1, #4096\n"
+    "    mov x2, #0\n"
+    "    mov x8, #226\n"                     // mprotect: 넘치면 조용히 남의 메모리를 쓰지 않고 죽게
+    "    svc #0\n"
+    "    add x10, x10, #0x40000\n"
+    "    str x10, [x9]\n"
+    "1:  ldp x0, x1, [x9, #16]\n"
+    "    ldp x2, x3, [x9, #32]\n"
+    "    ldp x4, x5, [x9, #48]\n"
+    "    ldr x8, [x9, #64]\n"
+    "    ldr x10, [x9]\n"
+    "    cbz x10, 8f\n"                      // 못 잡았다: 그대로
+    "2:  mov x10, #1\n"
+    "    str x10, [x9, #8]\n"                // busy
+    "    ldr x10, [x9]\n"
+    "    mov x9, sp\n"                       // 고루틴 스택
+    "    mov sp, x10\n"
+    "    stp x9, x30, [sp, #-16]!\n"
+    "    ldr x10, [x9]\n"                    // 들어올 때의 x10
+    "    bl ddnatv_rawsys_slow\n"            // x0 말고 모두 지킨다 (x9 는 빼고: 아래에서 다시 읽는다)
+    "    ldp x9, x30, [sp], #16\n"
+    "    mov sp, x9\n"
+    "    adrp x9, :gottprel:ddnatv_rawsys_go_tls\n"
+    "    ldr x9, [x9, #:gottprel_lo12:ddnatv_rawsys_go_tls]\n"
+    "    mrs x10, tpidr_el0\n"
+    "    add x9, x10, x9\n"
+    "    str xzr, [x9, #8]\n"
+    "    ldr x10, [sp], #16\n"
+    "    ret\n"
+    "8:  ldr x10, [sp], #16\n"
+    "    add x30, x30, #8\n"                 // 사이트 스텁의 +16: 원래 스택에서 svc
+    "    ret\n"
+    ".size ddnatv_rawsys_go_slow, .-ddnatv_rawsys_go_slow\n"
+    ".popsection\n");
+extern char ddnatv_rawsys_go_slow[] __attribute__((visibility("hidden")));
+_Static_assert(RAWSYS_GO_STACK == 0x40000, "asm 의 #0x40000 과 같게");
+
 extern char ddnatv_rawsys_slow[] __attribute__((visibility("hidden")));
 extern const char ddnatv_rawsys_tpl[] __attribute__((visibility("hidden")));
 extern const char ddnatv_rawsys_tpl_slow[] __attribute__((visibility("hidden")));
@@ -388,6 +476,14 @@ static int rawsys_site_kind(uintptr_t a, uintptr_t start, uintptr_t end, int reg
     if (nr == RAWSYS_NR_REG) return reg ? 1 : -1;
     if (nr == RAWSYS_NR_UNKNOWN) return -1;
     return rawsys_handles(nr);
+}
+
+// Go 의 internal/runtime/syscall.Syscall6: 번호와 인자를 스택에서 읽는 일곱 명령 바로 뒤의 svc (gosys 의 k_go_syscall6 와 같은 꼴:
+// ldr x8, [sp, #8]; ldr x0, [sp, #16] … ldr x5, [sp, #56]). Go 의 시스템 콜은 거의 다 이 한 자리를 지난다
+static int rawsys_is_go_syscall6(uintptr_t a, uintptr_t start) {
+    static const uint32_t k[7] = { 0xf94007e8u, 0xf9400be0u, 0xf9400fe1u, 0xf94013e2u, 0xf94017e3u, 0xf9401be4u, 0xf9401fe5u };
+    if (a - start < sizeof(k) || *(const uint32_t *)a != RAWSYS_SVC) return 0;
+    return memcmp((const void *)(a - sizeof(k)), k, sizeof(k)) == 0;
 }
 
 static uint32_t rawsys_b(uintptr_t from, uintptr_t to, uint32_t op) {
@@ -499,7 +595,7 @@ static int rawsys_patch_page(uintptr_t page, size_t pagesz, const uintptr_t *sit
 //   스텁 자리 = 갈림 코드(ddnatv_rawsys_tpl 사본: 끝에 ddnatv_rawsys_slow 주소와 표) + 자리마다 사이트 스텁:
 //     +0  stp x9, x30, [sp, #-16]!   +4  bl 갈림    +8  ldp x9, x30, [sp], #16   +12 b 자리+4      (훅이 처리한 길)
 //     +16 ldp x9, x30, [sp], #16     +20 svc #0     +24 b 자리+4                                    (커널에 그대로)
-static int rawsys_patch_cluster(const uintptr_t *sites, uint32_t *words, size_t n, size_t pagesz) {
+static int rawsys_patch_cluster(const uintptr_t *sites, uint32_t *words, size_t n, size_t pagesz, const char *slow) {
     size_t head = (size_t)(ddnatv_rawsys_tpl_end - ddnatv_rawsys_tpl);
     size_t size = (head + n * RAWSYS_SITE_STUB + pagesz - 1) & ~(pagesz - 1);
     uintptr_t area = rawsys_stub_area(sites[0], sites[n - 1], size, pagesz);
@@ -508,7 +604,7 @@ static int rawsys_patch_cluster(const uintptr_t *sites, uint32_t *words, size_t 
         return 0;
     }
     memcpy((void *)area, ddnatv_rawsys_tpl, head);
-    *(uint64_t *)(area + (size_t)(ddnatv_rawsys_tpl_slow - ddnatv_rawsys_tpl)) = (uint64_t)(uintptr_t)ddnatv_rawsys_slow;
+    *(uint64_t *)(area + (size_t)(ddnatv_rawsys_tpl_slow - ddnatv_rawsys_tpl)) = (uint64_t)(uintptr_t)slow;
     memcpy((void *)(area + (size_t)(ddnatv_rawsys_tpl_bits - ddnatv_rawsys_tpl)), g_rawsys_bits, sizeof(g_rawsys_bits));
     uintptr_t s = area + head;
     for (size_t i = 0; i < n; i++, s += RAWSYS_SITE_STUB) {
@@ -639,6 +735,7 @@ static void rawsys_notice(const char *what, const struct stat *st, size_t nsites
 }
 
 #define RAWSYS_MAIN_BUN 1 // 주 실행 파일이 Bun 으로 만든 것: 번호가 레지스터로 오는 svc 도 고치고 알림을 남긴다
+#define RAWSYS_GO_LIB 2   // dlopen 한 Go 라이브러리: Syscall6 자리도 고치고, 큰 스택으로 옮겨 가는 ddnatv_rawsys_go_slow 로 (다른 곳 11)
 
 // 올라온 것 하나(주 실행 파일이나 dlopen 한 라이브러리)의 자리를 고친다: 모두 고쳤으면 2, 없으면 1, 못 고친 것이 있으면 0
 static int rawsys_patch_image(const struct rawsys_image *imp, const char *what, int flags) {
@@ -646,7 +743,7 @@ static int rawsys_patch_image(const struct rawsys_image *imp, const char *what, 
     size_t pagesz = (size_t)sysconf(_SC_PAGESIZE);
     if (pagesz < 4096 || (pagesz & (pagesz - 1))) return 0;
     uintptr_t start = (im.lo + 3) & ~(uintptr_t)3;
-    int bun = (flags & RAWSYS_MAIN_BUN) != 0;
+    int bun = (flags & RAWSYS_MAIN_BUN) != 0, go = (flags & RAWSYS_GO_LIB) != 0;
 
     // 파일에 적어 둔 것: 훑었을 때의 그 파일 그대로일 때만 믿는다
     struct rawsys_cache *cache = mmap(NULL, sizeof(struct rawsys_cache), PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
@@ -699,7 +796,7 @@ static int rawsys_patch_image(const struct rawsys_image *imp, const char *what, 
         unknown = 0;
         for (int r = 0; r < im.nranges && !full; r++) {
             for (uintptr_t a = im.rlo[r]; a + 4 <= im.rhi[r]; a += 4) {
-                int kind = rawsys_site_kind(a, im.rlo[r], im.rhi[r], bun);
+                int kind = go && rawsys_is_go_syscall6(a, im.rlo[r]) ? 1 : rawsys_site_kind(a, im.rlo[r], im.rhi[r], bun);
                 if (kind < 0 && unknown < UINT32_MAX) unknown++;
                 if (kind <= 0) continue;
                 if (nsites == RAWSYS_MAX_SITES) { nsites = 0; full = 1; break; }
@@ -735,7 +832,7 @@ static int rawsys_patch_image(const struct rawsys_image *imp, const char *what, 
     for (size_t i = 0; i < nsites;) {
         size_t j = i + 1;
         while (j < nsites && sites[j] - sites[i] < RAWSYS_CLUSTER) j++;
-        if (!rawsys_patch_cluster(sites + i, words + i, j - i, pagesz)) all = 0;
+        if (!rawsys_patch_cluster(sites + i, words + i, j - i, pagesz, go ? ddnatv_rawsys_go_slow : ddnatv_rawsys_slow)) all = 0;
         areas++;
         i = j;
     }
@@ -830,7 +927,7 @@ static void ddnatv_rawsys_after_dlopen(void) {
             if (!rawsys_seen(nw->phdr[i]) && g_rawsys_nseen < RAWSYS_MAX_SEEN) {
                 g_rawsys_seen[g_rawsys_nseen++] = nw->phdr[i];
                 const char *base = strrchr(nw->path[i], '/') + 1;
-                if (nw->im[i].found && !nw->im[i].go) rawsys_patch_image(&nw->im[i], base, 0);
+                if (nw->im[i].found) rawsys_patch_image(&nw->im[i], base, nw->im[i].go ? RAWSYS_GO_LIB : 0);
             }
             pthread_mutex_unlock(&g_rawsys_lock);
         }

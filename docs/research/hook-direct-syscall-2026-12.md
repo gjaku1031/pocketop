@@ -11,6 +11,7 @@
 |---|---|
 | 동적 glibc (bash, git) | 된다 |
 | 정적 Go (gh) | 된다. 상류 훅이 처음 띄울 때 `Syscall6` 을 고친다. `DDNATV_BINDS` 로 묶은 자리와 `uname` 은 빠진다 |
+| dlopen 한 Go 라이브러리 (`-buildmode=c-shared`, Electron·Node 의 네이티브 모듈) | 12-21 부터 된다 (아래). 그 전에는 Go 의 `os.MkdirAll`·`os.CreateTemp` 가 게스트 경로 그대로 커널에 가 실패했다. Go 코드 안의 sqlite(cgo, libc) 는 전부터 됐다 |
 | Bun 으로 만든 동적 실행 파일 (Claude Code) | 일부만. `openat`·`newfstatat`·`faccessat` 을 rustix 로 바로 부르는 자리가 491곳이다. 끄는 환경 변수는 없다 |
 | 정적 glibc·musl·Rust | 안 된다. 훅이 실리지 않는다. 프로그램마다 껍데기로 푼다 |
 
@@ -78,6 +79,25 @@ F-37 은 새 판에서 소리 없이 돌아올 수 있다: 번호를 못 읽는 
 - `strace` 에서 걸린 호출은 훅이 다시 부른 rootfs 경로의 호출 한 줄로 보인다.
 - 일부러 훅을 비켜 가려는 시험 코드는 svc 앞에 `mov x8, #번호` 를 두지 않는다 (`noinline, noipa` 함수로 번호를 넘긴다, `test/openat2-test.c`).
   Bun 꼴 시험 프로그램에서는 그것도 고쳐지므로 이 길을 쓸 수 없다.
+
+## dlopen 한 Go 라이브러리 (12-21)
+
+Go 런타임이 든 Electron 프로그램이 첫 동기화에서 멈췄다: Go 코드의 임시 파일 `open` 이 `no such file or directory`. 그 Go 코드는
+`.node` 애드온(Go 노트가 있는 공유 라이브러리)으로 dlopen 된다. Cortex·DroidDeck 은 Go 이미지를 건너뛰고, gosys 는 exec 하는 Go
+실행 파일만 고친다. 그래서 그 라이브러리의 시스템 콜은 아무도 받지 않았다 (rawsys 의 덫 시절에도 같았다).
+
+- Go 의 경로 호출은 거의 다 `internal/runtime/syscall.Syscall6` 한 자리를 지난다: 번호와 인자를 스택에서 읽는 일곱 명령(gosys 의
+  `k_go_syscall6`) 뒤의 svc. 그 꼴을 Go 라이브러리에서만 고칠 자리로 친다.
+- Go 는 고루틴 스택에서 svc 를 부른다. 남는 것은 800바이트쯤이라 C 처리기(`PATH_MAX` 버퍼들)를 그 위에서 돌리면 넘친다. 그래서 Go
+  라이브러리의 스텁은 `ddnatv_rawsys_go_slow` 로 간다: 스레드마다 256 KiB 스택을 처음 쓸 때 mmap 으로 잡고(맨 아래 쪽은 막음),
+  그리로 옮겨 처리기를 부르고 돌아온다. 고루틴 스택에는 사이트 스텁의 16바이트와 이 길의 16바이트만 쓴다 (gosys 는 256바이트).
+  이미 그 스택 위에서 다시 들어오면(시그널 처리기) 커널에 그대로 보낸다.
+- 시험: `rawsys-test` 의 Go 라이브러리 꼴(Go 노트, 같은 일곱 명령, 4 KiB 스택 아래 막은 쪽). 큰 스택으로 옮기지 않으면 막은 쪽에
+  닿아 죽는 것까지 봤다. 진짜 Go(go1.27, c-shared) 로는 고루틴 64개가 3만 번씩 만들고 지우는 것을 GC 와 함께 돌렸다.
+- 남은 것: Go 런타임 자신의 직접 호출(`runtime.open` 등)은 번호를 `orr x8, xzr, #번호` 로 정해 고치지 않는다 (`/sys`·`/proc` 를 읽는
+  것들이다). 그 라이브러리가 띄우는 자식 프로세스의 `execve` 는 받지 않는다: Go 는 vfork 한 자식에서 부르는데 훅의 exec 은 그 안에서
+  돌릴 만하지 않다. 처음부터 실린(DT_NEEDED) Go 라이브러리는 고치지 않는다 (Cortex 처럼 뜰 때 실린 것은 주 실행 파일만 본다).
+  주 실행 파일인 Go 는 전처럼 gosys 가 맡는다.
 
 ## 남은 위험
 

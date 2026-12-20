@@ -7,6 +7,7 @@
 #   - 다른 런타임 꼴(PIE, 노트 없음: rustix 의 Rust, Zig): 같은 호출이 같이 된다
 #   - dlopen 으로 올린 라이브러리(네이티브 모듈)의 직접 호출도 된다. 그 라이브러리가 끌고 온 의존 라이브러리의 것도
 #   - 다만 Widevine 모듈(libwidevinecdm.so)은 고치지 않는다 (고치면 Chrome 의 보호된 영상이 멈춘다)
+#   - dlopen 한 Go 라이브러리 꼴(Go 노트, 스택에서 번호를 읽는 Syscall6, 4 KiB 고루틴 스택)도 고치고, 큰 스택으로 옮겨 처리한다
 #   - Bun 실행 파일에서는 번호가 레지스터로 오는 svc 도 고치고, 다른 프로그램에서는 그대로 둔다
 #   - 고친 자리가 128 MiB 넘게 떨어져 있으면 스텁 자리를 둘 잡는다 (areas=2)
 #   - Bun 실행 파일에 번호를 못 읽은 svc 가 있으면 게스트의 /var/log/pocketop-rawsys.log 에 한 줄, 여러 번 떠도 한 줄
@@ -40,6 +41,7 @@ gcc -O2 -fPIC -shared -DLIB -Wl,-soname,rawsys-module.node -o "$root/usr/lib/raw
 # Widevine 모듈 자리: 같은 직접 호출을 가진 라이브러리를 그 이름으로 (고치면 보호된 영상이 멈춘다: rawsys.c 의 다른 곳 10)
 mkdir -p "$root/usr/lib/widevine"
 gcc -O2 -fPIC -shared -DLIB -Wl,-soname,libwidevinecdm.so -o "$root/usr/lib/widevine/libwidevinecdm.so" "$here/rawsys-test.c"
+gcc -O2 -fPIC -shared -DLIB -DGOLIB -o "$root/usr/lib/rawsys-golike.node" "$here/rawsys-test.c"
 # 의존으로 끌려오는 라이브러리: rawsys-outer.node 를 dlopen 하면 rawsys-module.node 가 같이 올라온다
 printf 'int rawsys_outer = 1;\n' > "$t/outer.c"
 gcc -O2 -fPIC -shared -o "$root/usr/lib/rawsys-outer.node" "$t/outer.c" -Wl,--no-as-needed "$root/usr/lib/rawsys-module.node" -Wl,-rpath,"$root/usr/lib"
@@ -77,7 +79,7 @@ expect() {
 # 확장 속성(자리 기록)을 지운다: 시험마다 처음 훑는 길부터. cp 는 user.* 확장 속성을 옮기지 않는다 (가상 머신에는 python3 도 attr 도 없다)
 forget() {
   local f
-  for f in "$root/usr/bin/bunlike" "$root/usr/bin/bunfar" "$root/usr/bin/rustlike" "$root/usr/lib/rawsys-module.node"; do cp "$f" "$f.new" && mv -f "$f.new" "$f"; done
+  for f in "$root/usr/bin/bunlike" "$root/usr/bin/bunfar" "$root/usr/bin/rustlike" "$root/usr/lib/rawsys-module.node" "$root/usr/lib/rawsys-golike.node"; do cp "$f" "$f.new" && mv -f "$f.new" "$f"; done
 }
 # 이 파일 시스템에 user.* 확장 속성을 적을 수 있나 (없으면 적어 둔 자리 시험을 건너뛴다)
 printf '#include <sys/xattr.h>\nint main(int c, char **v) { return c > 1 && setxattr(v[1], "user.pocketop.probe", "1", 1, 0) == 0 ? 0 : 1; }\n' > "$t/xattr-probe.c"
@@ -98,6 +100,9 @@ suite() {
     expect "$prog: DDNATV_RAW_PATHS=0 이면 고치지 않음" 0 "ok" -- DDNATV_RAW_PATHS=0 /usr/bin/$prog raw-off
     expect "$prog: dlopen 한 라이브러리의 직접 호출" 0 "ok" -- /usr/bin/$prog lib /usr/lib/rawsys-module.node
     expect "$prog: dlopen 이 의존으로 끌고 온 라이브러리의 직접 호출" 0 "ok" -- /usr/bin/$prog lib /usr/lib/rawsys-outer.node
+    expect "$prog: dlopen 한 Go 라이브러리 꼴 (작은 스택의 Syscall6)" 0 "ok" -- /usr/bin/$prog lib /usr/lib/rawsys-golike.node
+    expect "$prog: Go 라이브러리 꼴을 스레드 여덟에서" 0 "ok" -- /usr/bin/$prog lib-threads /usr/lib/rawsys-golike.node
+    expect "$prog: DDNATV_RAW_PATHS=0 이면 Go 라이브러리 꼴도 고치지 않음" 0 "ok" -- DDNATV_RAW_PATHS=0 /usr/bin/$prog lib-untouched /usr/lib/rawsys-golike.node
     expect "$prog: Widevine 모듈은 고치지 않음" 0 "ok" -- /usr/bin/$prog lib-untouched /usr/lib/widevine/libwidevinecdm.so
   done
   touch "$root/etc/pocketop/rawsys-off"

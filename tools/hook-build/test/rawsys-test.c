@@ -2,6 +2,8 @@
 //   -DBUN       Bun 실행 파일 흉내: PIE 가 아니고 소유자 "Bun" 인 ELF 노트가 있다 (Claude Code 와 같은 꼴)
 //   (없으면)    다른 런타임 흉내: PIE 이고 노트가 없다 (rustix 를 쓰는 Rust, Zig 프로그램의 꼴)
 //   -DLIB       dlopen 으로 올리는 라이브러리 (Node·Bun 의 네이티브 모듈 꼴): rawsys_lib_paths() 하나를 낸다
+//   -DGOLIB     (-DLIB 과 함께) Go 라이브러리 꼴(-buildmode=c-shared): Go 의 노트가 있고, Go 의 Syscall6 처럼 번호와 인자를
+//               스택에서 읽어 svc 를 부른다. 그것을 4 KiB 밖에 없는 스택(아래는 막은 쪽)에서 부른다: 고루틴 스택 흉내
 //   -DFAR       (-DBUN 과 함께) 코드 하나를 .fartext 에 따로 둔다. 링크할 때 128 MiB 넘게 떨어뜨려 스텁 자리 묶음이 둘이 되게 한다
 //   -DODD       (-DBUN 과 함께) 번호를 메모리에서 읽는 svc 하나를 둔다: 훅이 번호를 못 읽어 알림을 남겨야 한다
 // 직접 부르는 자리는 거의 `mov w8, #번호` 바로 뒤의 `svc #0` 이다: Bun(rustix)·rustix 가 인라인 asm 으로 만드는 꼴.
@@ -133,7 +135,66 @@ static void check(const char *what, long got, long want) {
     g_failed = 1;
 }
 
-#ifdef LIB
+#if defined(LIB) && defined(GOLIB)
+#include <sys/mman.h>
+__asm__(".pushsection .note.go.buildid,\"a\",%note\n"
+        ".balign 4\n"
+        ".long 4, 8, 4\n"
+        ".asciz \"Go\"\n"
+        ".byte 0\n"
+        ".ascii \"rawsys-t\"\n"
+        ".popsection\n");
+// long golike_call(long nr, long a0, long a1, long a2, void *stack_top): stack_top 으로 스택을 옮겨, Go 의
+// internal/runtime/syscall.Syscall6 와 같은 일곱 명령(번호와 인자를 [sp+8]..[sp+56] 에서 읽기)과 svc 를 돈다
+long golike_call(long nr, long a0, long a1, long a2, void *stack_top);
+__asm__(".text\n"
+        ".p2align 4\n"
+        ".type golike_call, %function\n"
+        "golike_call:\n"
+        "    mov x9, sp\n"
+        "    mov sp, x4\n"
+        "    sub sp, sp, #80\n"
+        "    stp x9, x30, [sp, #64]\n"
+        "    str x0, [sp, #8]\n"
+        "    str x1, [sp, #16]\n"
+        "    str x2, [sp, #24]\n"
+        "    str x3, [sp, #32]\n"
+        "    str xzr, [sp, #40]\n"
+        "    str xzr, [sp, #48]\n"
+        "    str xzr, [sp, #56]\n"
+        "    ldr x8, [sp, #8]\n"
+        "    ldr x0, [sp, #16]\n"
+        "    ldr x1, [sp, #24]\n"
+        "    ldr x2, [sp, #32]\n"
+        "    ldr x3, [sp, #40]\n"
+        "    ldr x4, [sp, #48]\n"
+        "    ldr x5, [sp, #56]\n"
+        "    svc #0\n"
+        "    ldp x9, x30, [sp, #64]\n"
+        "    mov sp, x9\n"
+        "    ret\n"
+        ".size golike_call, .-golike_call\n");
+
+// 고루틴 스택 흉내: 쓸 수 있는 쪽 하나와 그 아래 막은 쪽 하나. 훅이 이 스택에서 C 처리기를 돌리면 막은 쪽에 닿아 죽는다
+long rawsys_lib_paths(void) {
+    char *m = mmap(NULL, 8192, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+    if (m == MAP_FAILED) return -1000;
+    mprotect(m, 4096, PROT_NONE);
+    void *top = m + 8192;
+    long r = golike_call(34, AT_FDCWD, (long)"/rawsys-only/go-dir", 0755, top); // os.MkdirAll
+    if (r != 0) return r;
+    long fd = golike_call(56, AT_FDCWD, (long)"/rawsys-only/go-dir/tmp", O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, top); // os.CreateTemp
+    if (fd < 0) return fd;
+    RAW(57, fd, 0, 0, 0, 0);
+    struct stat st;
+    r = golike_call(79, AT_FDCWD, (long)"/rawsys-only/marker", (long)&st, top);
+    if (r != 0) return r;
+    golike_call(35, AT_FDCWD, (long)"/rawsys-only/go-dir/tmp", 0, top);
+    r = golike_call(35, AT_FDCWD, (long)"/rawsys-only/go-dir", AT_REMOVEDIR, top); // os.RemoveAll
+    munmap(m, 8192);
+    return r == 0 ? (long)st.st_size : r;
+}
+#elif defined(LIB)
 // 라이브러리 안의 직접 호출: dlopen 한 뒤에도 경로가 바뀌는지
 long rawsys_lib_paths(void) {
     struct stat st;
@@ -245,6 +306,19 @@ static void raw_getcwd(const char *want) {
     }
 }
 
+// lib-threads: 같은 라이브러리 함수를 여러 번 (Go 라이브러리 꼴은 같은 이름을 만들고 지우므로 잠금으로 한 번에 하나씩)
+static pthread_mutex_t g_lib_lock = PTHREAD_MUTEX_INITIALIZER;
+static void *lib_thread(void *f) {
+    long r = 0;
+    for (int i = 0; i < 50 && r == 0; i++) {
+        pthread_mutex_lock(&g_lib_lock);
+        long got = ((long (*)(void))f)();
+        pthread_mutex_unlock(&g_lib_lock);
+        if (got != 8) r = got;
+    }
+    return (void *)(r == 0 ? 8L : r);
+}
+
 static long now_ns(void) {
     struct timespec t;
     clock_gettime(CLOCK_MONOTONIC, &t);
@@ -270,6 +344,18 @@ int main(int argc, char **argv) {
         long (*f)(void) = h ? (long (*)(void))dlsym(h, "rawsys_lib_paths") : NULL;
         if (!f) { printf("FAIL dlopen %s: %s\n", argv[2], dlerror()); return 1; }
         check("dlopen 한 라이브러리의 newfstatat", f(), 8);
+    } else if (!strcmp(mode, "lib-threads") && argc > 2) {
+        // 같은 라이브러리를 스레드 여덟에서 함께 (Go 라이브러리 꼴은 스레드마다 큰 스택을 따로 잡는다)
+        void *h = dlopen(argv[2], RTLD_NOW);
+        void *f = h ? dlsym(h, "rawsys_lib_paths") : NULL;
+        if (!f) { printf("FAIL dlopen %s: %s\n", argv[2], dlerror()); return 1; }
+        pthread_t t[8];
+        for (int i = 0; i < 8; i++) pthread_create(&t[i], NULL, lib_thread, f);
+        for (int i = 0; i < 8; i++) {
+            void *r;
+            pthread_join(t[i], &r);
+            check("스레드의 라이브러리 호출", (long)r, 8);
+        }
     } else if (!strcmp(mode, "lib-untouched") && argc > 2) {
         // 고치지 않는 라이브러리(Widevine 모듈): 직접 부른 호출은 게스트 경로 그대로 커널에 간다 (호스트에 없는 파일)
         void *h = dlopen(argv[2], RTLD_NOW);

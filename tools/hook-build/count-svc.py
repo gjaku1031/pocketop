@@ -128,11 +128,11 @@ def newest_claude():
     return os.path.join(d, max(vs, key=lambda n: tuple(int(x) for x in n.split("."))))
 
 
-def note_has_bun(mm, off, size):
+def note_has_bun(mm, off, size, owner=b"Bun\0"):
     at = 0
     while at + 16 <= size:
         namesz, descsz = struct.unpack_from("<II", mm, off + at)
-        if namesz == 4 and mm[off + at + 12:off + at + 16] == b"Bun\0":
+        if namesz == len(owner) and mm[off + at + 12:off + at + 12 + len(owner)] == owner:
             return True
         nxt = at + 12 + ((namesz + 3) & ~3) + ((descsz + 3) & ~3)
         if nxt <= at:
@@ -159,13 +159,17 @@ def main():
         print(f"count-svc: AArch64 실행 파일이 아님 (e_machine={e_machine})", file=sys.stderr)
         return 2
 
-    code, is_bun = [], False
+    code, is_bun, is_go = [], False, False
     for i in range(e_phnum):
         p_type, p_flags, p_offset, p_vaddr, _, p_filesz, _, _ = struct.unpack_from("<IIQQQQQQ", mm, e_phoff + i * e_phentsize)
         if p_type == 1 and p_flags & 1 and not p_flags & 2 and p_filesz:
             code.append((p_offset, p_vaddr, p_filesz))
-        elif p_type == 4 and note_has_bun(mm, p_offset, p_filesz):
-            is_bun = True
+        elif p_type == 4:
+            is_bun = is_bun or note_has_bun(mm, p_offset, p_filesz)
+            is_go = is_go or note_has_bun(mm, p_offset, p_filesz, b"Go\0\0")
+    go_lib = is_go and e_type == 3  # dlopen 하는 Go 라이브러리: 훅이 Syscall6 자리도 고친다 (Go 실행 파일은 gosys 가 맡는다)
+    go_syscall6 = struct.pack("<7I", 0xF94007E8, 0xF9400BE0, 0xF9400FE1, 0xF94013E2, 0xF94017E3, 0xF9401BE4, 0xF9401FE5)
+    go6 = 0
 
     counts, unknown, sites, reg = {}, [], [], 0
     for off, vaddr, size in code:
@@ -174,7 +178,10 @@ def main():
         while at >= 0:
             if (at - start) % 4 == 0:
                 nr = site_nr(mm, at, start, off + size)
-                if nr == REG and is_bun:
+                if go_lib and at - start >= 28 and mm[at - 28:at] == go_syscall6:
+                    go6 += 1
+                    sites.append(vaddr + at - off)
+                elif nr == REG and is_bun:
                     reg += 1
                     sites.append(vaddr + at - off)
                 elif nr < 0:
@@ -187,12 +194,12 @@ def main():
 
     lo = min((v for _, v, _ in code), default=0)
     hi = max((v + s for _, v, s in code), default=0)
-    total = sum(counts.values()) + len(unknown) + reg
+    total = sum(counts.values()) + len(unknown) + reg + go6
     print(f"파일: {path}")
     print(f"ELF: {'EXEC (PIE 아님)' if e_type == 2 else 'DYN (PIE)' if e_type == 3 else f'e_type={e_type}'}, "
           f"Bun 노트 {'있음' if is_bun else '없음'}, 실행 세그먼트 {len(code)}개 {lo:#x}-{hi:#x}")
     span = (max(sites) - min(sites)) >> 20 if sites else 0
-    print(f"svc #0 자리 {total} (훅이 고칠 자리 {len(sites)}, 그 가운데 번호가 레지스터로 오는 것 {reg}, "
+    print(f"svc #0 자리 {total} (훅이 고칠 자리 {len(sites)}, 그 가운데 번호가 레지스터로 오는 것 {reg}, Go 의 Syscall6 {go6}, "
           f"4 KiB 쪽 {len({a >> 12 for a in sites})}개, 폭 {span} MiB / 번호를 못 읽음 {len(unknown)})")
     print()
     print(f"{'번호':>5}  {'이름':<20} {'자리':>5}  경로?")
