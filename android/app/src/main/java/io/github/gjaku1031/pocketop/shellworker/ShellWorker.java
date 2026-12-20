@@ -68,6 +68,8 @@ public final class ShellWorker {
     /** 마지막으로 문에 닿았는가 (아무 스레드에서 읽는다) */
     private volatile boolean alive;
     private volatile boolean quitting;
+    /** Pocketop 종료가 시작됐다: 마지막 풀기에는 맡기지만 다시 띄우지는 않는다 (리뷰 셋째 확인 3) */
+    private volatile boolean ending;
     /** 잇달아 바쁘다고 한 횟수 */
     private int busies;
     /** 상주가 떠 있지만 답하지 않는다 (바쁨이 잇달았다) */
@@ -113,8 +115,23 @@ public final class ShellWorker {
         Log.i(TAG, now ? "일꾼 상주에 닿음: 셸 일은 상주가 한다" : "일꾼 상주에 닿지 않음: 셸 길로 간다");
         main.post(() -> { for (Runnable r : new ArrayList<>(observers)) r.run(); });
         // 쓰던 상주가 사라졌다 (리뷰 R3): 셸 길로 돌아간 김에 다시 띄운다. 쓰기를 껐거나 끝내는 중이면 띄우지 않는다
-        if (!now && use() && !quitting) ensure("일꾼 상주 사라짐");
+        if (relaunch(now, use(), quitting || ending)) ensure("일꾼 상주 사라짐");
     }
+
+    /**
+     * 닿다가 닿지 않게 됐을 때 다시 띄울지 (리뷰 R3). 쓰기를 껐거나 Pocketop 이 끝나는 중이면 띄우지 않는다: 종료 뒤에 상주가 남는다.
+     *
+     * @param now    지금 닿았는가
+     * @param use    설정 '무선 디버깅 쓰기'
+     * @param ending Pocketop 종료가 시작됐다
+     * @return 다시 띄운다
+     */
+    static boolean relaunch(boolean now, boolean use, boolean ending) { return !now && use && !ending; }
+
+    /**
+     * Pocketop 종료가 시작됐다 (아무 스레드): 이 뒤로는 상주를 띄우지 않는다. 기준 화면의 마지막 풀기는 아직 맡긴다 ({@link #stopForQuit} 이 그 뒤).
+     */
+    public void endingStarts() { ending = true; }
 
     /**
      * 바쁨이 잇달면 닿지 않은 것으로 바꾼다.
@@ -208,9 +225,9 @@ public final class ShellWorker {
      * @param why 로그에 적는 계기
      */
     public void ensure(String why) {
-        if (quitting || !use()) return;
+        if (quitting || ending || !use()) return;
         worker.execute(() -> {
-            if (quitting || !use()) return;
+            if (quitting || ending || !use()) return;
             if (current(call(WorkerRequest.of(WorkerVerb.WHO)), apk())) {
                 Log.i(TAG, why + ": 일꾼 상주가 떠 있음 (셸에 붙지 않음)");
                 return;

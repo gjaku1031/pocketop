@@ -159,4 +159,10 @@ class PocketopQuitTest {
         assertEquals(POCKETOP, PocketopQuit.uid("Name:\tbash\nUmask:\t0077\nUid:\t10345\t10345\t10345\t10345\nGid:\t10345\n"));
         assertEquals(-1, PocketopQuit.uid("Name:\tx\n"));
     }
+
+    @Test void 기다리는_사이_화면을_다시_열면_내리고_다시_연다() {
+        // 리뷰 셋째 확인 1: 꺼둠 표시는 화면이 열리면 풀린다. 그대로 내리면 사용자는 "열었는데 꺼짐" 을 본다
+        org.junit.jupiter.api.Assertions.assertEquals(PocketopQuit.Last.KILL, PocketopQuit.last(true));
+        org.junit.jupiter.api.Assertions.assertEquals(PocketopQuit.Last.REOPEN, PocketopQuit.last(false));
+    }
 }

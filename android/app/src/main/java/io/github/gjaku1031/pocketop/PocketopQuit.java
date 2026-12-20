@@ -79,6 +79,18 @@ final class PocketopQuit {
         return out;
     }
 
+    /** 마지막 단계에서 할 일 */
+    enum Last { KILL, REOPEN }
+
+    /**
+     * 마지막 단계(프로세스 내리기)에서 할 일 (리뷰 셋째 확인 1). 앞 단계의 뒷 일을 기다리는 사이 사용자가 화면을 다시 열면 꺼둠 표시가 풀린다
+     * ({@code PocketopActivity.onCreate}): 그대로 내리면 "열었는데 꺼짐" 이다. 이 프로세스는 반쯤 꺼져 있어, 내리고 새 프로세스로 다시 연다.
+     *
+     * @param stillOff 꺼둠 표시가 아직 있다 ({@link #press} 가 처음에 남긴 것)
+     * @return 할 일
+     */
+    static Last last(boolean stillOff) { return stillOff ? Last.KILL : Last.REOPEN; }
+
     /** 긴 일이 돌 때 머리줄에 띄울 글 */
     static String blocked(String work) { return Texts.get(R.string.pocketop_quit_blocked, work); }
 

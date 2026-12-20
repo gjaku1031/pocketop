@@ -673,7 +673,7 @@ class PacesetterFlowTest {
                 default: throw new AssertionError(r.verb().toString());
             }
         };
-        String line = withResident.releaseThenQuit(false, false, () -> { resident.asked.add("(quit)"); return "끝냄"; });
+        String line = withResident.releaseThenQuit(false, false, () -> { resident.asked.add("(quit)"); return "끝냄"; }).line();
         assertEquals(List.of("scheduler", "reset", "scheduler", "(quit)"), resident.asked, "보고, 풀고, 풀렸는지 본 뒤에 내린다");
         assertEquals(List.of(), adb.calls, "셸 길로는 붙지 않는다");
         assertTrue(line.endsWith("끝냄"), line);
@@ -749,7 +749,7 @@ class PacesetterFlowTest {
     void 상주가_계속_바쁘고_셸도_못_쓰면_풀렸는지_모르니_내리지_않는다() {
         FakeResident r = busyFirst(Integer.MAX_VALUE);
         List<String> quit = new ArrayList<>();
-        String line = flowWith(r).releaseThenQuit(false, false, () -> { quit.add("quit"); return "끝냄"; });
+        String line = flowWith(r).releaseThenQuit(false, false, () -> { quit.add("quit"); return "끝냄"; }).line();
         assertEquals(List.of(), quit, "모름을 없음으로 읽고 내리면 지정이 재부팅까지 남는다");
         assertTrue(line.contains("내리지 않음"), line);
         assertEquals(List.of(), adb.calls);
@@ -815,5 +815,16 @@ class PacesetterFlowTest {
         flowWith(r).releaseThenQuit(false, false, () -> { quit.add("quit"); return ""; });
         assertEquals(List.of("who", "scheduler", "reset", "scheduler"), r.asked);
         assertEquals(List.of("quit"), quit);
+    }
+
+    @Test
+    void 상주를_남겼는지를_돌려주고_쓰기를_꺼도_다음에_찾아_푼다() {
+        // 리뷰 셋째 확인 2: 쓰기가 꺼져 있으면 다시 시작한 뒤 상주가 "살아 있다" 가 오르지 않는다. 남겨 둔 표시로 찾는다
+        assertTrue(flowWith(busyFirst(Integer.MAX_VALUE)).releaseThenQuit(false, false, () -> "끝냄").left());
+        assertFalse(flowWith(new FakeResident()).releaseThenQuit(false, false, () -> "끝냄").left());
+        assertTrue(PacesetterFlow.retireLeftover(false, true, false), "다시 시작한 뒤: 살아 있다고 몰라도 표시가 있으면");
+        assertTrue(PacesetterFlow.retireLeftover(false, false, true));
+        assertFalse(PacesetterFlow.retireLeftover(false, false, false));
+        assertFalse(PacesetterFlow.retireLeftover(true, true, true), "쓰기가 켜져 있으면 보통 길(release)이 상주로 푼다");
     }
 }
