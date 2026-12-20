@@ -114,4 +114,48 @@ class WorkerDoorTest {
         assertFalse(ShellWorker.current(new WorkerDoor.Reply(true, 0, "/old/base.apk", null), "/a/base.apk"), "앱을 새로 깔았다: 갈아 끼운다");
         assertFalse(ShellWorker.current(new WorkerDoor.Reply(false, 0, "", "닿지 못함"), "/a/base.apk"));
     }
+
+    @Test void 부탁을_보낸_뒤_끊기면_닿은_것으로_본다() throws Exception {
+        // 같은 일을 셸로 두 번 하지 않는다: 상주가 부탁을 받고 일하다 끊겼을 수 있다
+        String t = DoorAuth.newToken();
+        try (ServerSocket ss = new ServerSocket(0, 1, InetAddress.getLoopbackAddress())) {
+            CompletableFuture<String> server = CompletableFuture.supplyAsync(() -> {
+                try (Socket c = ss.accept()) {
+                    c.setSoTimeout(3000);
+                    if (DoorAuth.serve(c.getInputStream(), c.getOutputStream(), t, WorkerDoor.HELLO, WorkerDoor.BIND) != null) return "거절";
+                    return DoorAuth.readLine(c.getInputStream());   // 받고 답하지 않은 채 닫는다
+                } catch (IOException e) { return "IOException " + e.getMessage(); }
+            });
+            WorkerDoor.Reply r = WorkerDoor.call(ss.getLocalPort(), t, WorkerRequest.of(WorkerVerb.TRIM));
+            assertEquals("trim", server.get(5, TimeUnit.SECONDS));
+            assertTrue(r.reached(), r.toString());
+            assertFalse(r.ok());
+        }
+    }
+
+    @Test void 붙었는데_확인_전에_시한이면_바쁨이고_닿은_것() throws Exception {
+        // 리뷰 R1: 상주는 연결을 하나씩 받는다. 앞 일(메모리 정리)을 하는 동안 온 부탁은 확인을 받지 못한다
+        try (ServerSocket ss = new ServerSocket(0, 4, InetAddress.getLoopbackAddress())) {
+            WorkerDoor.Reply r = WorkerDoor.call(ss.getLocalPort(), DoorAuth.newToken(), WorkerRequest.of(WorkerVerb.SCHEDULER), 300);
+            assertTrue(r.busy(), r.toString());
+            assertTrue(r.reached(), "셸로 다시 하지 않는다");
+            assertFalse(r.ok());
+        }
+    }
+
+    @Test void 바쁨이_잇달면_닿지_않은_것으로_내린다() {
+        WorkerDoor.Reply busy = new WorkerDoor.Reply(true, 0, "", WorkerDoor.BUSY);
+        assertTrue(ShellWorker.judge(busy, 0).reached());
+        assertTrue(ShellWorker.judge(busy, ShellWorker.BUSY_LIMIT - 2).reached());
+        assertFalse(ShellWorker.judge(busy, ShellWorker.BUSY_LIMIT - 1).reached(), "포트를 잡고 답하지 않는 것에 셸 길이 막히지 않게");
+        WorkerDoor.Reply ok = new WorkerDoor.Reply(true, 0, "x", null);
+        assertEquals(ok, ShellWorker.judge(ok, 99));
+    }
+
+    @Test void 문은_앱_uid_만_받는다() {
+        assertEquals(null, WorkerDoor.admit(10123, 10123));
+        assertTrue(WorkerDoor.admit(10999, 10123).startsWith("거절"), "폰의 다른 앱");
+        assertTrue(WorkerDoor.admit(2000, 10123).startsWith("거절"), "셸도 아니다");
+        assertTrue(WorkerDoor.admit(-1, 10123).contains("모름"), "uid 를 못 읽으면 거절");
+    }
 }

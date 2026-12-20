@@ -36,10 +36,14 @@ public enum PacesetterStatus {
      * 모니터가 없으면 기준 화면은 늘 폰이라 경고할 것이 없다. 무선 디버깅을 쓰지 않기로 한 사람(NOT_USED)에게도 조르지 않는다 (결정 50).
      * 이 폰에서 안 되는 것(UNSUPPORTED)도 사람이 할 일이 없다.
      */
-    /** 셸 길이 없어(우분투·페어링·무선 디버깅·포트) 걸지 못했다: 일꾼 상주가 닿으면 다시 건다 (ADR-0073) */
-    public boolean waitsForShell() { return this == NO_GUEST || this == NOT_PAIRED || this == WIRELESS_OFF || this == NO_PORT; }
-
     public boolean missesMonitor(boolean monitor) { return monitor && this != APPLIED && this != NOT_USED && this != UNSUPPORTED; }
+
+    /**
+     * 셸 길이 없어(우분투·페어링·무선 디버깅·포트) 걸지 못했다: 일꾼 상주가 닿으면 다시 건다 (ADR-0073).
+     *
+     * @return 셸 길을 기다리는 상태다
+     */
+    public boolean waitsForShell() { return this == NO_GUEST || this == NOT_PAIRED || this == WIRELESS_OFF || this == NO_PORT; }
 
     /**
      * 위와 같되 이 폰에서 안 되는 일은 알리지 않는다 (#20). 무선 디버깅이 꺼진 것은 꽂는 순간 고주사율에도 걸리므로 둘 다 안 될 때만 조용하다

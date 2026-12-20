@@ -26,9 +26,15 @@ import java.nio.charset.StandardCharsets;
 public final class WorkerDoor {
     /** 상주가 문의 포트를 적는 파일 (셸만 쓰는 폴더, 앱이 읽을 수 있게 0644) */
     public static final String PORT_FILE = "/data/local/tmp/pocketop-worker.port";
+    /** 문 인사의 끝 숫자는 동사·답의 꼴을 바꿀 때 올린다: 옛 판 상주는 인사에서 걸러져(닿지 않음) 셸 길로 간다 */
     static final String HELLO = "POCKETOPWORK1", BIND = "worker";
     /** 횟수를 넘었을 때의 까닭 */
     public static final String LIMIT = "limit";
+    /**
+     * 붙었는데 확인 전에 시한을 넘겼을 때의 까닭: 상주가 앞 일(메모리 정리는 길면 11초)을 하느라 아직 받지 못했다. 죽은 것이 아니므로 닿은 것으로 보고
+     * 셸로 다시 하지 않는다 (리뷰 R1). 잇달아 나면 {@code ShellWorker} 가 닿지 않은 것으로 내린다
+     */
+    public static final String BUSY = "busy";
     /** 출력의 상한 (바이트): SurfaceFlinger 덤프도 수백 KB 안쪽이다 */
     static final int MAX_OUT = 4 << 20;
     /** 앱 쪽 붙기 시한, 답 기다리기 시한 (메모리 정리는 정리 뒤 쉬는 3초와 {@code am} 이 들어 길다) */
@@ -71,9 +77,23 @@ public final class WorkerDoor {
 
         /** @return 상주가 횟수를 넘었다며 하지 않았다 */
         public boolean limited() { return reached && LIMIT.equals(why); }
+
+        /** @return 상주가 바빠 이번 부탁을 받지 못했다 ({@link #BUSY}) */
+        public boolean busy() { return reached && BUSY.equals(why); }
     }
 
     // ================= 상주 쪽 =================
+    /**
+     * 말을 섞기 전에 상대를 본다: 상대 소켓의 uid 가 앱의 것이 아니면 거절한다 (폰의 다른 앱). 토큰보다 먼저다.
+     *
+     * @param peerUid 상대 소켓의 uid ({@link DoorAuth#peerUid}, 모르면 음수)
+     * @param appUid  앱이 띄울 때 넘긴 제 uid
+     * @return 받으면 null, 아니면 로그 한 줄
+     */
+    public static String admit(int peerUid, int appUid) {
+        if (peerUid >= 0 && peerUid == appUid) return null;
+        return "거절 — 상대 uid " + (peerUid < 0 ? "모름" : String.valueOf(peerUid)) + " 가 앱(" + appUid + ")이 아님";
+    }
     /**
      * 연결 하나를 끝까지: 확인, 부탁 한 줄, 횟수, 일, 답.
      *
@@ -148,11 +168,30 @@ public final class WorkerDoor {
      * @return 답. 포트를 모르거나 아무도 듣지 않으면 {@link Reply#reached} 가 false
      */
     public static Reply call(int port, String token, WorkerRequest r) {
+        return call(port, token, r, READ_MS);
+    }
+
+    /**
+     * {@link #call(int, String, WorkerRequest)} 의 시한을 정하는 것 (시험이 짧게 쓴다).
+     *
+     * @param port   포트 (모르면 -1)
+     * @param token  토큰
+     * @param r      부탁
+     * @param readMs 답 기다리기 시한 (메모리 정리는 {@link #TRIM_READ_MS} 와 큰 쪽)
+     * @return 답. 붙었는데 확인 전에 시한을 넘기면 {@link Reply#busy}
+     */
+    static Reply call(int port, String token, WorkerRequest r, int readMs) {
         if (port <= 0) return Reply.unreached("포트 파일 없음");
+        boolean joined = false;
         try (Socket s = new Socket()) {
             s.connect(new InetSocketAddress(InetAddress.getLoopbackAddress(), port), CONNECT_MS);
-            s.setSoTimeout(r.verb() == WorkerVerb.TRIM ? TRIM_READ_MS : READ_MS);
+            joined = true;
+            s.setSoTimeout(r.verb() == WorkerVerb.TRIM ? Math.max(readMs, TRIM_READ_MS) : readMs);
             return call(s.getInputStream(), s.getOutputStream(), token, r);
+        } catch (java.net.SocketTimeoutException e) {
+            // 붙었고(누군가 듣는다) 확인 전에 시한: 상주가 앞 연결의 일을 하는 중이다. 확인 뒤의 시한은 위 call 이 따로 다룬다.
+            // 붙기 자체의 시한은 닿지 않은 것이다
+            return joined ? new Reply(true, 0, "", BUSY) : Reply.unreached("붙기 시한");
         } catch (IOException | RuntimeException e) {
             // 상주가 죽어 포트가 닫혔다(ConnectException) 등
             return Reply.unreached("닿지 못함 (" + e.getClass().getSimpleName() + ")");

@@ -163,6 +163,24 @@ final class PacesetterFlow {
         return o != null ? o : connected((u, t, port) -> releaseOn(adb(u, t), t));
     }
 
+    /**
+     * 일꾼 상주를 내리기 전에 (리뷰 B1·R2): 남은 강제 지정을 보고 풀고, <b>그 뒤에</b> quit 를 부른다. 상주가 먼저 끝나면 무선 디버깅이 꺼진 동안 건
+     * 지정을 풀 길이 없다. 한 뒷 스레드에서 차례로 돈다.
+     *
+     * @param shell 상주에 닿지 않으면 셸 길로 풀어도 되는가 (Pocketop 종료는 true, '무선 디버깅 쓰기' 를 끈 때는 false: 더 붙지 않는다)
+     * @param check 풀기를 볼 수 있는 조건이 맞다 ({@link #canRelease}). false 면 상주가 살아 있을 때만 상주로 본다
+     * @param quit  상주를 끝내는 일 (로그 한 줄을 돌려준다)
+     * @return 로그 한 줄: 풀기의 결과 · 끝내기의 결과
+     */
+    @NotShown("로그")
+    String releaseThenQuit(boolean shell, boolean check, java.util.function.Supplier<String> quit) {
+        Outcome o = viaResident(this::releaseOn);
+        if (o == null && shell && check) o = connected((u, t, port) -> releaseOn(adb(u, t), t));
+        String released = o == null ? "남은 강제 지정을 보지 못함 (일꾼 상주에 닿지 않음)" : o.status() + ": " + o.text();
+        if (o != null) for (String line : o.trace()) released += "\n  " + line;
+        return released + "\n" + quit.get();
+    }
+
     private Outcome releaseOn(Sf sf, List<String> t) {
         SfDump.Scheduler s = SfDump.scheduler(sf.scheduler().out());
         note(t, "→ " + s.describe());

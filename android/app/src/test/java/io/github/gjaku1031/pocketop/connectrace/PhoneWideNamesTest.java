@@ -24,6 +24,7 @@ class PhoneWideNamesTest {
         assertTrue(ConnectRaceMain.STATUS_FILE.getPath().startsWith(SHELL));
         assertTrue(ClipDoor.PORT_FILE.startsWith(SHELL));
         assertTrue(InputDoor.PORT_FILE.startsWith(SHELL));
+        assertTrue(io.github.gjaku1031.pocketop.shellworker.WorkerDoor.PORT_FILE.startsWith(SHELL));
     }
 
     @Test void 게스트가_붙는_소켓은_이름이_앱과_같다() throws IOException {

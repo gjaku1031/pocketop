@@ -109,9 +109,9 @@ public final class ShellWorkerMain {
         while (!quit[0]) {
             try (Socket s = door.accept()) {
                 // 토큰보다 먼저 상대의 uid: 다른 앱은 말을 섞기 전에 끊는다
-                int uid = DoorAuth.peerUid(s);
-                if (uid != appUid) {
-                    Log.w(TAG, "문: 거절 — 상대 uid " + (uid < 0 ? "모름" : uid) + " 가 앱(" + appUid + ")이 아님");
+                String no = WorkerDoor.admit(DoorAuth.peerUid(s), appUid);
+                if (no != null) {
+                    Log.w(TAG, "문: " + no);
                     continue;
                 }
                 DoorAuth.Deadline d = new DoorAuth.Deadline(s, DOOR_AUTH_MS);

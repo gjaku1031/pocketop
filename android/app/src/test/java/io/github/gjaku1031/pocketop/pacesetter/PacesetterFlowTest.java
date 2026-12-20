@@ -550,7 +550,7 @@ class PacesetterFlowTest {
 
     // ================= 일꾼 상주 (ADR-0073) =================
     /** 가짜 일꾼 상주: 부탁을 적고 respond 가 답한다. reached 가 false 면 닿지 않는다 */
-    static final class FakeResident implements PacesetterFlow.Resident {
+    static class FakeResident implements PacesetterFlow.Resident {
         boolean alive = true, reached = true;
         final List<String> asked = new ArrayList<>();
         Function<io.github.gjaku1031.pocketop.shellworker.WorkerRequest, String> respond = r -> {
@@ -630,5 +630,81 @@ class PacesetterFlowTest {
         assertEquals(PacesetterStatus.NO_MONITOR, PacesetterFlow.applyBlocker(null, new PacesetterFlow.Conditions(false, false, false, false, false, true)));
         assertEquals(PacesetterStatus.OFF, PacesetterFlow.applyBlocker(PacesetterStatus.OFF, noShell), "사람이 끈 것이 먼저");
         assertTrue(PacesetterFlow.canReset(noShell));
+    }
+
+    @Test
+    void 중간_부탁에서_상주가_사라지면_셸_길로_처음부터() {
+        FakeResident dying = new FakeResident() {
+            @Override public io.github.gjaku1031.pocketop.shellworker.WorkerDoor.Reply call(io.github.gjaku1031.pocketop.shellworker.WorkerRequest r) {
+                asked.add(r.line());
+                return r.verb() == io.github.gjaku1031.pocketop.shellworker.WorkerVerb.FORCE
+                        ? new io.github.gjaku1031.pocketop.shellworker.WorkerDoor.Reply(false, 0, "", "닿지 못함")
+                        : new io.github.gjaku1031.pocketop.shellworker.WorkerDoor.Reply(true, 0, DISPLAYS, null);
+            }
+        };
+        PacesetterFlow f = new PacesetterFlow(new PhoneLink(new AdbCommands(SOCK), adb, ports, new PhoneLink.Host() {
+            @Override public void later(long ms, Runnable r) { r.run(); }
+            @Override public void log(String line) { }
+        }), dying);
+        ports.last = 37123;
+        adb.respond = this::phone;
+        PacesetterFlow.Outcome o = f.apply();
+        assertEquals(PacesetterStatus.APPLIED, o.status());
+        assertEquals(List.of("displays", "force " + MONITOR), dying.asked);
+        assertEquals(List.of(
+                "connect 127.0.0.1:37123",
+                "-s 127.0.0.1:37123 wait-for-device",
+                "-s 127.0.0.1:37123 shell dumpsys SurfaceFlinger --displays",
+                "-s 127.0.0.1:37123 shell sfdo force-pacesetter " + MONITOR,
+                "-s 127.0.0.1:37123 shell dumpsys SurfaceFlinger --scheduler"), adb.calls, "화면 찾기부터 다시");
+    }
+
+    @Test
+    void 쓰기를_끄면_상주로_강제_지정을_푼_뒤에_상주를_내린다() {
+        // 리뷰 B1: 무선 디버깅이 꺼진 채 상주가 건 지정은 상주만 풀 수 있다. 내리기가 앞서면 남는다
+        resident.respond = r -> {
+            switch (r.verb()) {
+                case SCHEDULER: return scheduler(MONITOR, MONITOR);
+                case RESET: return "resetForcedPacesetter: Operation successful!\n";
+                default: throw new AssertionError(r.verb().toString());
+            }
+        };
+        String line = withResident.releaseThenQuit(false, false, () -> { resident.asked.add("(quit)"); return "끝냄"; });
+        assertEquals(List.of("scheduler", "reset", "scheduler", "(quit)"), resident.asked, "보고, 풀고, 풀렸는지 본 뒤에 내린다");
+        assertEquals(List.of(), adb.calls, "셸 길로는 붙지 않는다");
+        assertTrue(line.endsWith("끝냄"), line);
+    }
+
+    @Test
+    void 쓰기를_끌_때_상주에_닿지_않으면_셸로_가지_않고_내리기만() {
+        resident.reached = false;
+        ports.last = 37123;
+        adb.respond = this::phone;
+        List<String> quit = new ArrayList<>();
+        withResident.releaseThenQuit(false, true, () -> { quit.add("quit"); return "없음"; });
+        assertEquals(List.of(), adb.calls);
+        assertEquals(0, adb.starts);
+        assertEquals(List.of("quit"), quit);
+    }
+
+    @Test
+    void 종료_때는_상주에_닿지_않으면_셸로_푼_뒤에_내린다() {
+        resident.reached = false;
+        ports.last = 37123;
+        adb.respond = c -> c.endsWith("--scheduler") && adb.calls.stream().noneMatch(x -> x.endsWith("reset-forced-pacesetter"))
+                ? PhoneLink.Run.ok(scheduler(MONITOR, MONITOR)) : c.endsWith("--scheduler") ? PhoneLink.Run.ok(scheduler(PHONE, null)) : phone(c);
+        List<String> order = new ArrayList<>();
+        withResident.releaseThenQuit(true, true, () -> { order.add("quit after " + adb.calls.size()); return "끝냄"; });
+        assertTrue(adb.calls.contains("-s 127.0.0.1:37123 shell sfdo reset-forced-pacesetter"), adb.calls.toString());
+        assertEquals(List.of("quit after " + adb.calls.size()), order, "풀기를 다 한 뒤에");
+    }
+
+    @Test
+    void 종료_때_셸_조건이_없고_상주도_없으면_내리기만() {
+        resident.alive = false;
+        List<String> quit = new ArrayList<>();
+        withResident.releaseThenQuit(true, false, () -> { quit.add("quit"); return "없음"; });
+        assertEquals(List.of(), adb.calls);
+        assertEquals(List.of("quit"), quit);
     }
 }
