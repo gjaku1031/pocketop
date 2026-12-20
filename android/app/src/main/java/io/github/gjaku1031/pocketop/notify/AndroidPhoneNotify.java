@@ -29,7 +29,11 @@ public final class AndroidPhoneNotify implements Notifier.Phone {
     private final Deque<Integer> shown = new ArrayDeque<>();
     private int next = 1;
 
-    /** @param app 앱 Context */
+    /**
+     * 안드로이드 알림으로 띄우는 쪽을 만든다. 채널은 처음 띄울 때 만든다.
+     *
+     * @param app 앱 Context
+     */
     public AndroidPhoneNotify(Context app) { this.app = app.getApplicationContext(); }
 
     private NotificationManager nm() { return app.getSystemService(NotificationManager.class); }

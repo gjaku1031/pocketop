@@ -30,7 +30,11 @@ public final class NotifyFlood {
     private final LongSupplier clock;
     private final Deque<Long> times = new ArrayDeque<>();
 
-    /** @param clock 지금 (ms, 단조 시계면 된다) */
+    /**
+     * 쏟아짐 막기를 만든다. 앱에 하나를 두고 명령 표를 다시 만들어도 넘긴다.
+     *
+     * @param clock 지금 (ms, 단조 시계면 된다)
+     */
     public NotifyFlood(LongSupplier clock) { this.clock = clock; }
 
     /**
@@ -45,10 +49,18 @@ public final class NotifyFlood {
         return times.size() <= SHOWN ? Decision.SHOW : Decision.FOLD;
     }
 
-    /** @return 지금 창에서 묶인 수 (0 이상). {@link Decision#FOLD} 뒤에 묶음 줄의 글에 쓴다 */
+    /**
+     * 지금 창에서 묶인 알림 수.
+     *
+     * @return 지금 창에서 묶인 수 (0 이상). {@link Decision#FOLD} 뒤에 묶음 줄의 글에 쓴다
+     */
     public synchronized int folded() { return Math.max(0, times.size() - SHOWN); }
 
-    /** @return 거절이 풀리기까지 남은 초 (1 이상). 받는 중이면 0 */
+    /**
+     * 거절이 풀리기까지 기다릴 시간.
+     *
+     * @return 거절이 풀리기까지 남은 초 (1 이상). 받는 중이면 0
+     */
     public synchronized int waitSeconds() {
         if (times.size() < FOLDED) return 0;
         long left = WINDOW_MS - (clock.getAsLong() - times.peekFirst());
