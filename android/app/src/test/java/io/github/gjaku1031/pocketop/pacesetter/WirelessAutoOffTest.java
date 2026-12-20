@@ -12,7 +12,7 @@ import io.github.gjaku1031.pocketop.shellworker.WorkerDoor;
 
 import org.junit.jupiter.api.Test;
 
-/** 셸 상주를 띄운 뒤 무선 디버깅 스스로 끄기 (door-narrow 3): 조건이 모두 맞을 때만, 끈 뒤 상주가 답하지 않으면 되돌린다 */
+/** 셸 상주가 돌면 무선 디버깅 스스로 끄기 (door-narrow 3): 조건이 모두 맞을 때만, 끈 뒤 상주가 답하지 않으면 되돌린다 */
 class WirelessAutoOffTest {
     @Test void 조건이_모두_맞을_때만_끈다() {
         assertNull(WirelessAutoOff.blocker(true, false, true, true, true, true, false));
@@ -23,6 +23,22 @@ class WirelessAutoOffTest {
         assertTrue(WirelessAutoOff.blocker(true, false, true, true, false, true, false).contains("답하지 않음"), "상주가 없으면 끄지 않는다");
         assertTrue(WirelessAutoOff.blocker(true, false, true, true, true, false, false).contains("권한"));
         assertTrue(WirelessAutoOff.blocker(true, false, true, true, true, true, true).contains("페어링"), "페어링하는 동안은 무선 디버깅이 필요하다");
+    }
+
+    @Test void 상주가_이미_떠_있어도_시작_꽂음_설정을_켤_때_본다() {
+        // rc3 S24U: 띄운 직후만 보아, 상주가 살아 있던 채로 설정을 켠 폰은 다음 부팅까지 끄지 않았다
+        assertEquals(4, WirelessAutoOff.Trigger.values().length);
+        for (WirelessAutoOff.Trigger t : new WirelessAutoOff.Trigger[]{WirelessAutoOff.Trigger.LAUNCHED, WirelessAutoOff.Trigger.STARTED, WirelessAutoOff.Trigger.PLUGGED})
+            assertEquals(WirelessAutoOff.SETTLE_MS, t.waitMs, t + ": 다른 상주 둘이 뜰 틈");
+        assertTrue(WirelessAutoOff.Trigger.SWITCHED.waitMs < WirelessAutoOff.SETTLE_MS, "켠 사람이 오래 기다리지 않게");
+    }
+
+    @Test void 계기마다_끈_것과_끄지_않은_까닭을_한_줄로_적는다() {
+        String off = WirelessAutoOff.line(WirelessAutoOff.Trigger.PLUGGED, null);
+        assertTrue(off.contains("모니터 꽂힘") && off.contains("끔"), off);
+        String no = WirelessAutoOff.line(WirelessAutoOff.Trigger.STARTED, "설정 꺼짐");
+        assertTrue(no.contains("Pocketop 시작") && no.contains("하지 않음 — 설정 꺼짐"), "설정이 꺼져 지나간 것도 남긴다: " + no);
+        assertFalse(no.contains("끔."), no);
     }
 
     @Test void 끈_뒤_바쁨은_산_것이고_닿지_못하면_죽음_키를_못_쓰면_모름() {

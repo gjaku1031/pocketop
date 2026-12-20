@@ -235,7 +235,8 @@ final class AndroidPhoneScreenSources {
                 skip.devBuild(), skip.on(), BuildConfig.VERSION_NAME, io.github.gjaku1031.pocketop.update.Updater.get(act).line(),
                 new SettingsPage.Connection(WirelessDebugging.on(act), io.github.gjaku1031.pocketop.pacesetter.MonitorPacesetter.of(act).pairing(),
                         io.github.gjaku1031.pocketop.pacesetter.MonitorPacesetter.of(act).status(),
-                        io.github.gjaku1031.pocketop.shellinput.ShellInput.of(act).failure()),
+                        io.github.gjaku1031.pocketop.shellinput.ShellInput.of(act).failure(),
+                        io.github.gjaku1031.pocketop.pacesetter.WirelessAutoOff.of(act).keepsOff()),
                 UbuntuInfo.of(act).read(),
                 token(io.github.gjaku1031.pocketop.update.Updater.get(act)));
     }

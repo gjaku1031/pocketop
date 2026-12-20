@@ -34,7 +34,7 @@ public final class SettingEffects {
         void wirelessUse();
         /** 다른 앱을 열어도 모니터로: 입력 상주를 띄우거나 내린다 */
         void shellInput();
-        /** 셸 상주를 띄운 뒤 무선 디버깅 끄기: 다시 켜면 "끄니 죽음" 표시를 지워 한 번 더 해 본다 */
+        /** 셸 상주가 돌면 무선 디버깅 끄기: 켜면 "끄니 죽음" 표시를 지우고 곧 끌지 본다, 끄면 기다리던 것을 거둔다 */
         void wirelessAutoOff();
         /** 업데이트 채널이 바뀌었다 ({@link PocketopSettings#UPDATE_CHANNEL}): 알던 새 버전을 버리고 새 채널을 확인한다 */
         void updateChannel();

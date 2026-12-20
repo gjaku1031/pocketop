@@ -874,6 +874,7 @@
     <string name="settings_wireless_not_used">쓰지 않음</string>
     <string name="settings_wireless_enter_code">알림에 6자리 코드 입력</string>
     <string name="settings_wireless_ready">준비됨</string>
+    <string name="settings_wireless_kept_off">Pocketop이 꺼 둠 · 셸 상주가 돎</string>
     <string name="settings_info_show">설명 보기</string>
     <string name="settings_info_hide">설명 닫기</string>
     <string name="settings_pair_sub">개발자 옵션이 열림. Wi-Fi를 켠 채 무선 디버깅 &gt; ‘페어링 코드로 기기 페어링’에서 6자리 코드를 Pocketop 알림에 입력. 개발자 옵션이 없으면 소프트웨어 정보 &gt; ‘빌드번호’ 7번 누르기</string>
@@ -1207,8 +1208,8 @@
     <string name="settings_ubuntu_later">종료할 때</string>
 
     <!-- 키보드 배열 (input/KeyboardLayout, #30) -->
-    <string name="setting_wireless_auto_off">셸 상주를 띄운 뒤 무선 디버깅 끄기</string>
-    <string name="settings_wireless_auto_off_sub">USB 디버깅이 켜져 있을 때만. 끈 뒤 셸 상주가 멈추면 무선 디버깅을 다시 켜고, 이 설정을 다시 켤 때까지 끄지 않음</string>
+    <string name="setting_wireless_auto_off">셸 상주가 돌면 무선 디버깅 끄기</string>
+    <string name="settings_wireless_auto_off_sub">USB 디버깅이 켜져 있을 때만. Pocketop 시작·모니터 연결·셸 상주 시작 때 셸 상주가 돌고 있으면 끔. 끈 뒤 셸 상주가 멈추면 무선 디버깅을 다시 켜고, 이 설정을 다시 켤 때까지 끄지 않음</string>
     <string name="wireless_auto_off_done">무선 디버깅을 끔 · 셸 상주는 계속 돎</string>
     <string name="wireless_auto_off_back">무선 디버깅을 끄니 셸 상주가 멈춤 · 다시 켜고, 이 설정을 다시 켤 때까지 끄지 않음</string>
     <string name="setting_shell_input">다른 앱을 열어도 모니터로</string>

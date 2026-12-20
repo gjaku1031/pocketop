@@ -93,9 +93,10 @@ public final class SettingsPage {
      * 연결과 권한 묶음이 읽는 것.
      * @param wireless  폰의 무선 디버깅이 켜져 있다 (Pocketop 이 쓰기로 했는지와 따로)
      * @param inputFailure 켜 둔 '다른 앱을 열어도 모니터로' 가 되지 않는 까닭 ({@code shellinput.ShellInput#failure}). 없으면 null
+     * @param keptOff   무선 디버깅이 꺼진 것을 스스로 끄기가 맡고 있다 ({@code pacesetter.WirelessAutoOff#keepsOff}): 꺼져 있어도 켜기를 조르지 않는다
      */
-    public record Connection(boolean wireless, Pairing pairing, PacesetterStatus pacesetter, String inputFailure) {
-        Connection(boolean wireless, Pairing pairing, PacesetterStatus pacesetter) { this(wireless, pairing, pacesetter, null); }
+    public record Connection(boolean wireless, Pairing pairing, PacesetterStatus pacesetter, String inputFailure, boolean keptOff) {
+        Connection(boolean wireless, Pairing pairing, PacesetterStatus pacesetter) { this(wireless, pairing, pacesetter, null, false); }
 
         public static final Connection NONE = new Connection(false, Pairing.NONE, PacesetterStatus.OFF);
     }
@@ -193,7 +194,7 @@ public final class SettingsPage {
                 out.add(new Row(REPORT, Kind.OPEN, Texts.get(R.string.settings_report), null, null, false).explain(Texts.get(R.string.settings_report_sub)));
                 out.add(new Row(LICENSES, Kind.OPEN, Texts.get(R.string.settings_licenses), null, null, false));
                 out.add(new Row(PocketopSettings.DEVELOPER, Kind.SWITCH, Texts.get(R.string.settings_developer), null, null, v.developer()).explain(Texts.get(R.string.settings_developer_sub)));
-                // 셸 상주를 띄운 뒤 무선 디버깅 끄기: S24U 에서 확인하기 전까지 개발자 옵션 안에 (door-narrow 3)
+                // 셸 상주가 돌면 무선 디버깅 끄기: S24U 에서 확인하기 전까지 개발자 옵션 안에 (door-narrow 3)
                 if (v.developer()) {
                     Row off = toggle(PocketopSettings.WIRELESS_AUTO_OFF, v);
                     out.add(new Row(off.id, off.kind, off.label, null, null, off.on).explain(Texts.get(R.string.settings_wireless_auto_off_sub)));
@@ -248,7 +249,7 @@ public final class SettingsPage {
         if (!toggle(PocketopSettings.WIRELESS_USE, v).on) return Texts.get(R.string.shell_not_used);
         if (!v.ubuntu.installed()) return Texts.get(R.string.pacer_todo_guest);
         if (c.pairing != Pairing.PAIRED) return Texts.get(R.string.pacer_todo_pair);
-        if (!c.wireless) return Texts.get(R.string.pacer_todo_wireless);
+        if (!c.wireless && !c.keptOff) return Texts.get(R.string.pacer_todo_wireless);
         return on ? c.inputFailure : null;
     }
 
@@ -269,7 +270,7 @@ public final class SettingsPage {
     private static Row wireless(Values v) {
         Connection c = v.connection;
         Row use = toggle(PocketopSettings.WIRELESS_USE, v);
-        WirelessRow.Look look = WirelessRow.of(use.on, c.pairing, c.pacesetter, c.wireless);
+        WirelessRow.Look look = WirelessRow.of(use.on, c.pairing, c.pacesetter, c.wireless, c.keptOff);
         String info = Texts.get(use.on ? R.string.settings_wireless_use_on : R.string.settings_wireless_use_off) + "\n\n" + Texts.get(R.string.settings_pair_sub);
         Row again = look.pairAgain() ? new Row(PAIR, Kind.RUN, Texts.get(R.string.page_pc_pair_again), null, null, false) : null;
         return new Row(use.id, Kind.SWITCH, use.label, null, look.text(), use.on, info, again, tap(look));

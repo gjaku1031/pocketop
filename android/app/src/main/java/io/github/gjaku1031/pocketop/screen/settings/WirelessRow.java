@@ -15,12 +15,13 @@ import io.github.gjaku1031.pocketop.text.Texts;
 public final class WirelessRow {
     private WirelessRow() { }
 
-    /** 줄이 보이는 상태 여섯 */
+    /** 줄이 보이는 상태 일곱 */
     public enum State {
         /** Pocketop 이 무선 디버깅을 쓰지 않는다 */ OFF,
         /** 쓰기로 했으나 페어링한 적이 없다 */ NEED_PAIR,
         /** 페어링을 시작해 알림의 코드를 기다린다 */ PAIRING,
         /** 페어링은 됐으나 폰의 무선 디버깅이 꺼져 있다 */ WIRELESS_OFF,
+        /** 무선 디버깅 스스로 끄기가 꺼 두었고 셸 상주가 대신한다 */ KEPT_OFF,
         /** 페어링했던 키를 폰이 더 받지 않는다 */ LOST,
         /** 페어링됐고 무선 디버깅도 켜져 있다 */ READY
     }
@@ -51,18 +52,20 @@ public final class WirelessRow {
 
     /**
      * 읽은 값으로 상태를 가른다. 차례는 먼저 풀 것이 먼저다: 쓰기 → 페어링 중 → 페어링 → 폰의 스위치.
+     * 폰의 스위치가 꺼져 있어도 스스로 끄기가 꺼 둔 것이면 할 일이 아니다: 설정의 스위치는 '쓰기' 라 켜진 채로 남으므로, 줄의 글이 폰의 실제 상태를 말한다.
      * @param use       설정의 '무선 디버깅' 스위치가 켜져 있다
      * @param pairing   페어링 기록 ({@code MonitorPacesetter#pairing})
      * @param pacesetter 기준 화면 상태: 페어링 중인지는 이것만 안다 ({@link PacesetterStatus#PAIRING})
      * @param wireless  폰의 무선 디버깅이 켜져 있다
+     * @param keptOff   무선 디버깅이 꺼진 것을 스스로 끄기가 맡고 있다 (설정이 켜져 있고 일꾼 상주가 산다)
      * @return 줄의 상태
      */
-    public static State state(boolean use, Pairing pairing, PacesetterStatus pacesetter, boolean wireless) {
+    public static State state(boolean use, Pairing pairing, PacesetterStatus pacesetter, boolean wireless, boolean keptOff) {
         if (!use) return State.OFF;
         if (pacesetter == PacesetterStatus.PAIRING) return State.PAIRING;
         if (pairing == Pairing.LOST) return State.LOST;
         if (pairing != Pairing.PAIRED) return State.NEED_PAIR;
-        if (!wireless) return State.WIRELESS_OFF;
+        if (!wireless) return keptOff ? State.KEPT_OFF : State.WIRELESS_OFF;
         return State.READY;
     }
 
@@ -72,16 +75,19 @@ public final class WirelessRow {
      * @param pairing   페어링 기록
      * @param pacesetter 기준 화면 상태
      * @param wireless  폰의 무선 디버깅이 켜져 있다
+     * @param keptOff   무선 디버깅이 꺼진 것을 스스로 끄기가 맡고 있다
      * @return 줄의 모습
      */
-    public static Look of(boolean use, Pairing pairing, PacesetterStatus pacesetter, boolean wireless) {
-        State s = state(use, pairing, pacesetter, wireless);
+    public static Look of(boolean use, Pairing pairing, PacesetterStatus pacesetter, boolean wireless, boolean keptOff) {
+        State s = state(use, pairing, pacesetter, wireless, keptOff);
         boolean pairOnSwitch = pairing != Pairing.PAIRED;
         switch (s) {
             case OFF: return new Look(s, first(R.string.settings_wireless_not_used), Tap.SWITCH_ON, false, pairOnSwitch);
             case NEED_PAIR: return new Look(s, first(R.string.pacer_not_paired), Tap.PAIR, false, pairOnSwitch);
             case PAIRING: return new Look(s, first(R.string.settings_wireless_enter_code), Tap.DEVELOPER, false, pairOnSwitch);
             case WIRELESS_OFF: return new Look(s, first(R.string.pacer_todo_wireless), Tap.DEVELOPER, false, pairOnSwitch);
+            // 누르면 개발자 옵션: 잠깐 켜고 싶으면 거기서 켠다 (다음 계기에 다시 끈다)
+            case KEPT_OFF: return new Look(s, first(R.string.settings_wireless_kept_off), Tap.DEVELOPER, false, pairOnSwitch);
             case LOST: return new Look(s, first(R.string.shell_unpaired), Tap.PAIR, false, pairOnSwitch);
             default: return new Look(s, first(R.string.settings_wireless_ready), Tap.NONE, true, pairOnSwitch);
         }

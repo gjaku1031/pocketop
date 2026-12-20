@@ -229,7 +229,7 @@ class SettingsPageTest {
 
     private static Row shellInput(Map<String, ?> stored, SettingsUbuntu.Ubuntu u, boolean wireless, Pairing p, String failure) {
         return row("shellInput", new Values(stored, TermTheme.BUILT_IN, false, false, "0.1", "",
-                new SettingsPage.Connection(wireless, p, PacesetterStatus.APPLIED, failure), u, SettingsPage.Token.NONE));
+                new SettingsPage.Connection(wireless, p, PacesetterStatus.APPLIED, failure, false), u, SettingsPage.Token.NONE));
     }
 
     @Test void 다른_앱을_열어도_모니터로는_처음에_꺼져_있고_누르면_뒤집는다() {
@@ -261,6 +261,14 @@ class SettingsPageTest {
             assertEquals(now.equals("on"), off.on(), "쓸 수 없어도 고른 값을 보인다");
             assertEquals(SettingsPage.Press.What.COMMAND, SettingsPage.press(off).what());
         }
+    }
+
+    @Test void 스스로_끄기가_무선_디버깅을_꺼_두었으면_다른_앱을_열어도_모니터로는_켜기를_조르지_않는다() {
+        Values kept = new Values(Map.of("shellInput", "on"), TermTheme.BUILT_IN, false, false, "0.1", "",
+                new SettingsPage.Connection(false, Pairing.PAIRED, PacesetterStatus.APPLIED, null, true), UBUNTU, SettingsPage.Token.NONE);
+        assertEquals(null, row("shellInput", kept).sub(), "상주가 대신하니 무선 디버깅이 꺼져 있어도 쓸 수 있다");
+        assertEquals("지금 사용 불가: 무선 디버깅 켜기 필요", shellInput(Map.of("shellInput", "on"), UBUNTU, false, Pairing.PAIRED, null).sub(),
+                "스스로 끄기가 맡지 않았으면 그대로 조른다");
     }
 
     @Test void 켰는데_상주가_뜨지_않으면_그_까닭을_보인다() {
@@ -307,6 +315,21 @@ class SettingsPageTest {
         wirelessRow(wireless("on", false, Pairing.PAIRED, PacesetterStatus.WIRELESS_OFF), "무선 디버깅 켜기 필요", OPEN, OFF, false);
         wirelessRow(wireless("on", true, Pairing.LOST, PacesetterStatus.NOT_PAIRED), "페어링 해제됨", PAIR, OFF, false);
         wirelessRow(wireless("on", true, Pairing.PAIRED, PacesetterStatus.APPLIED), "준비됨", NOTHING, OFF, true);
+    }
+
+    @Test void 스스로_끄기가_꺼_둔_무선_디버깅은_켜기_필요가_아니라_꺼_둠이라_말한다() {
+        Row kept = row(PocketopSettings.WIRELESS_USE, values(Map.of(PocketopSettings.WIRELESS_USE, "on"), false, false,
+                new SettingsPage.Connection(false, Pairing.PAIRED, PacesetterStatus.APPLIED, null, true)));
+        wirelessRow(kept, "Pocketop이 꺼 둠 · 셸 상주가 돎", OPEN, OFF, false);
+        assertTrue(kept.on(), "스위치는 '쓰기' 라 켜진 채로");
+        Row on = row(PocketopSettings.WIRELESS_USE, values(Map.of(PocketopSettings.WIRELESS_USE, "on"), false, false,
+                new SettingsPage.Connection(true, Pairing.PAIRED, PacesetterStatus.APPLIED, null, true)));
+        assertEquals("준비됨", on.sub(), "폰의 무선 디버깅이 켜져 있으면 실제 상태대로 (아직 끄지 않았거나 사람이 켰다)");
+        TestTexts.use("en");
+        try {
+            assertEquals("Off by Pocketop · shell helpers running", row(PocketopSettings.WIRELESS_USE, values(Map.of(PocketopSettings.WIRELESS_USE, "on"), false, false,
+                    new SettingsPage.Connection(false, Pairing.PAIRED, PacesetterStatus.APPLIED, null, true))).sub());
+        } finally { TestTexts.use("ko"); }
     }
 
     @Test void 페어링된_폰은_무선_디버깅을_다시_켜도_페어링하지_않는다() {
