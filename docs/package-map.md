@@ -14,22 +14,20 @@
 
 | 차례 | 묶음 | 파일 | 줄 | 부르는 파일 | 짧은 이름 | 공개로 | 시험 | 이름이 적힌 곳 | 위험 |
 |---|---|---|---|---|---|---|---|---|---|
-| 3 | 작은 자리 옮김 | 4 | 536 | 4 | 5 | 2 | 3 | 없음 | 낮음 |
-| 4 | 기능 `monitorapp` | 6 | 594 | 11 | 2 | 5 | 11 | 없음 | 낮음 |
+| 4 | 기능 `monitorapp` | 6 | 594 | 11 | 2 | 4 | 11 | 없음 | 낮음 |
 | 5 | 기능 `input` 으로 합치기 | 8 | 1035 | 10 | 1 | 7 | 7 | `tools/ci/error-text-allow.txt` | 보통: `input ↔ shellinput` 물림이 생긴다 |
-| 6 | 기능 `session` | 10 | 926 | 17 | 12 | 6 | 6 | 없음 | 보통: 종료 순서, `process-check.py` 가 보는 이름 |
+| 6 | 기능 `session` | 10 | 926 | 17 | 12 | 5 | 6 | 없음 | 보통: 종료 순서, `process-check.py` 가 보는 이름 |
 | 7 | 화면 `screen.monitor` | 6 | 996 | 3 | 9 | 3 | 4 | `android/app/lint-baseline.xml` | 낮음: lint 기준선 경로 |
 | 8 | 화면 `screen.settings` | 7 | 1105 | 10 | 6 | 6 | 6 | 없음 | 낮음 |
 | 9 | 화면 `screen.moonlight`·`screen.terminal` | 3 | 1444 | 3 | 12 | 2 | 2 | `android/app/lint-baseline.xml` | 낮음: lint 기준선 경로 |
 | 10 | 화면 `screen.notice`·`screen.guide` | 5 | 1036 | 4 | 10 | 0 | 1 | `docs/FINDINGS.md` | 보통: package-private 멤버를 넓힐 것이 많다 |
-| 11 | 화면 `screen.phone` | 20 | 3874 | 14 | 21 | 5 | 12 | `android/app/lint-baseline.xml` | 높음: 크기, `PocketopActivity` 와 서로 package-private 를 부른다, lint 기준선 경로 |
+| 11 | 화면 `screen.phone` | 20 | 3876 | 14 | 19 | 5 | 12 | `android/app/lint-baseline.xml` | 높음: 크기, `PocketopActivity` 와 서로 package-private 를 부른다, lint 기준선 경로 |
 | 12 | 명령 `command` (다른 워커 뒤) | 4 | 1733 | 10 | 12 | 2 | 1 | `tools/ci/error-text-allow.txt` | 보통: 다른 워커의 파일과 겹친다 |
 
-옮긴 묶음: 1 기반 `log` (#PR) · 2 기능 `backup` (#PR). 그 파일은 아래 표에서 새 자리에 있다.
+옮긴 묶음: 1 기반 `log` (#PR) · 2 기능 `backup` (#PR) · 3 작은 자리 옮김 (#PR). 그 파일은 아래 표에서 새 자리에 있다.
 
 묶음마다 더 볼 것:
 
-- **3. 작은 자리 옮김**: 서로 다른 패키지로 가는 네 파일이라 하나씩 커밋한다. `TileIconFiles` 는 `docs/ARCHITECTURE.md` 의 그림에 나온다.
 - **4. 기능 `monitorapp`**: `MonitorApps` 는 `Session` 이 쥐고 `PocketopActivity` 가 연다. `DesktopApp`·`MoonlightApp` 이 `PocketopActivity` 를 아는 것(어긋남)은 옮긴 뒤에도 남는다: 경계 고침 카드의 몫.
 - **5. 기능 `input` 으로 합치기**: `InputCapture` 가 `shellinput` 의 받는 쪽을 쓰고 `shellinput` 은 `input.KeyStroke`·`KeyLocations` 를 써서 옮기면 `input ↔ shellinput` 이 물린다: 값 타입 둘을 아래로 떼거나 `InputCapture` 를 따로 두는 것은 경계 고침 카드. `KeyRoute` 는 `docs/ARCHITECTURE.md`·용어집에 나온다. `AndroidKeyGrab` 은 리플렉션으로 삼성 클래스를 찾는다(우리 이름과 무관, 옮겨도 된다).
 - **6. 기능 `session`**: `pacesetter.PairingReceiver` 가 `PocketopOff`(꺼둠 표시)를 읽어 옮기면 `pacesetter ↔ session` 이 물린다: 꺼둠 표시를 아래(예: `settings`)에 두거나 포트로 넘기는 것은 경계 고침 카드. `Session` 은 `process-check.py` 가 이름으로 본다(`:wayland` 에서 부르지 않기): 접근자 이름은 그대로라 검사도 그대로다. `QuitLater` 는 화면(`PhoneHeadline`·`SettingsUbuntu`·`UbuntuInfo`)을 불러 옮긴 뒤 기능 → 화면 어긋남으로 남는다.
@@ -65,7 +63,6 @@
 | `CursorLayer` | `screen.monitor` | 7 | 커서 레이어 |  |
 | `CursorSprite` | `screen.monitor` | 7 | 커서 레이어의 SurfaceControl |  |
 | `DebugCommands` | `command` | 12 | adb 디버그 입구 |  |
-| `DebugFiles` | `report` | 3 | 진단 로그 복사 (보고의 일) |  |
 | `DebugWords` | `command` | 12 | 디버그 낱말 해석 |  |
 | `DesktopApp` | `monitorapp` | 4 | 데스크탑 모니터 앱 |  |
 | `DesktopText` | `input` | 5 | 데스크탑 한글 내보낼 곳 |  |
@@ -123,15 +120,12 @@
 | `SettingsPage` | `screen.settings` | 8 | 설정 화면에 보일 것 (순수) |  |
 | `SettingsUbuntu` | `screen.settings` | 8 | 설정의 우분투 묶음 |  |
 | `SettingsView` | `screen.settings` | 8 | 설정 화면의 뷰 |  |
-| `SideClock` | `widget` | 3 | 시계 위젯의 글자 |  |
-| `TileIconFiles` | `settings` | 3 | 아이콘 그림 파일과 짝 (`TileIcons` 옆) |  |
 | `TileIconImages` | `screen.phone` | 11 | 타일 아이콘 읽기 |  |
 | `TimeZoneWatch` | `session` | 6 | 시간대 바뀜 |  |
 | `UbuntuInfo` | `screen.settings` | 8 | 우분투 묶음이 읽는 값 |  |
 | `UsbPlug` | `screen.phone` | 11 | USB-C 꽂힘 |  |
 | `Watchdog` |  |  | 감시 작업의 판단, 진입점 곁 |  |
 | `WatchdogJob` |  |  | 진입점 (매니페스트·예약 작업) | 매니페스트 |
-| `WidgetSources` | `widget` | 3 | 앱에 든 위젯 원천 |  |
 | `package-info` |  |  |  |  |
 
 ### `backup`
@@ -500,6 +494,7 @@
 | `Crash` |  |  |  |  |
 | `CrashBox` |  |  |  |  |
 | `CrashText` |  |  |  |  |
+| `DebugFiles` |  |  |  |  |
 | `GuestLogs` |  |  |  |  |
 | `KnownNames` |  |  |  |  |
 | `Redactor` |  |  |  |  |
@@ -520,6 +515,7 @@
 | `SettingEffects` |  |  |  |  |
 | `SettingsFile` |  |  |  |  |
 | `SettingsTransfer` |  |  |  |  |
+| `TileIconFiles` |  |  |  |  |
 | `TileIcons` |  |  |  |  |
 | `package-info` |  |  |  |  |
 
@@ -694,9 +690,11 @@
 |---|---|---|---|---|
 | `BuiltinWidgets` |  |  |  |  |
 | `SharedSources` |  |  |  |  |
+| `SideClock` |  |  |  |  |
 | `Widget` |  |  |  |  |
 | `WidgetEngine` |  |  |  |  |
 | `WidgetRows` |  |  |  |  |
+| `WidgetSources` |  |  |  |  |
 | `WidgetValue` |  |  |  |  |
 
 ### `wine`

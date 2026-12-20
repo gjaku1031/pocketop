@@ -13,6 +13,7 @@ import io.github.gjaku1031.pocketop.text.TestTexts;
 import io.github.gjaku1031.pocketop.ui.TileGrid;
 import io.github.gjaku1031.pocketop.usage.UsageRows;
 import io.github.gjaku1031.pocketop.usage.UsageSnapshot;
+import io.github.gjaku1031.pocketop.widget.SideClock;
 import io.github.gjaku1031.pocketop.widget.WidgetValue;
 
 import org.junit.jupiter.api.BeforeEach;

@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.gjaku1031.pocketop.failure.ShownFailure;
+import io.github.gjaku1031.pocketop.guest.GuestWork;
 import io.github.gjaku1031.pocketop.text.TestTexts;
 
 import org.junit.jupiter.api.Test;
@@ -15,7 +16,6 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
-import io.github.gjaku1031.pocketop.guest.GuestWork;
 
 /** 백업 진행 module (#480): 한 번에 백업 하나, 데스크탑 내리기·wake lock·머리줄 진행 글을 한 순서로 */
 class BackupRunnerTest {

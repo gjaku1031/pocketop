@@ -164,13 +164,13 @@ public final class Session {
     public MonitorApps apps() { return apps; }
 
     /** 지금 모니터 앱 ({@link MonitorApps#app}) */
-    MonitorApp monitorApp() { return apps.app(); }
+    public MonitorApp monitorApp() { return apps.app(); }
 
     /**
      * 문라이트 스트림. 처음 부를 때 만든다. 연결은 세션이 갖고(Activity 가 다시 만들어져도 이어진다),
      * 모니터 화면은 그릴 Surface 만 빌려준다 ({@link MonitorPresentation}).
      */
-    MoonlightStream moonlight() {
+    public MoonlightStream moonlight() {
         if (moonlight == null) moonlight = platform.newMoonlight();
         return moonlight;
     }

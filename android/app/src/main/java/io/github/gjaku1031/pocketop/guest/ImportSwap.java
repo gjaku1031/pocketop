@@ -1,6 +1,7 @@
 package io.github.gjaku1031.pocketop.guest;
 
 import io.github.gjaku1031.pocketop.R;
+import io.github.gjaku1031.pocketop.backup.BackupEntries;
 import io.github.gjaku1031.pocketop.failure.ShownFailure;
 import io.github.gjaku1031.pocketop.text.Texts;
 
@@ -11,7 +12,6 @@ import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.util.ArrayList;
 import java.util.List;
-import io.github.gjaku1031.pocketop.backup.BackupEntries;
 
 /**
  * 가져오기의 우분투 바꿔치기 (#103). 예전 우분투는 {@link #OLD} 에 두었다가 설정까지 다 넣은 뒤({@link #commit})에만 버린다.

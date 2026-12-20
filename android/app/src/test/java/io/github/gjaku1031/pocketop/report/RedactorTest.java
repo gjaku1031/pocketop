@@ -11,6 +11,7 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import java.util.List;
+
 import io.github.gjaku1031.pocketop.log.Masked;
 
 /** 보고에서 무엇이 지워지는지 (#29, 결정 75). 값은 모두 지어낸 것이다 */
