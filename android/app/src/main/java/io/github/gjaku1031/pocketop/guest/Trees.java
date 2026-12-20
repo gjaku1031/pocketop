@@ -7,7 +7,7 @@ import java.nio.file.Files;
 import java.nio.file.LinkOption;
 
 /**
- * 우분투 트리(linuxfs·그 형제·가져오기 stage)를 통째로 지운다: 셸의 find·chmod·rm 으로 (#231, F-30).
+ * 우분투 트리(linuxfs·그 형제·가져오기 stage)를 통째로 지운다: 셸의 find·chmod·rm 으로 (F-30).
  * Java 로 돌면 안 된다: java.io.File.list() 는 이름을 String 으로 만들다 UTF-8 이 아닌 이름에서 debuggable 빌드의 CheckJNI 가
  * 프로세스째 abort 하고(실기 11-30, 시험 풀기가 앞 시험의 stage 를 지우다 죽음), Path → File 로 바꾸면 그 이름을 잃는다.
  * 쓰기 권한 없는 폴더(0555) 안도 지울 수 있게 폴더만 먼저 u+rwx (-type d: 심볼릭 링크는 건드리지 않는다).
@@ -18,7 +18,12 @@ public final class Trees {
     /** 안드로이드는 /system/bin/sh (toybox), 단위 테스트(JVM)는 /bin/sh */
     static String sh() { return new File("/system/bin/sh").exists() ? "/system/bin/sh" : "/bin/sh"; }
 
-    /** f 와 그 아래를 지운다 (링크는 따라가지 않는다). 없으면 그대로. 남으면 IOException */
+    /**
+     * f 와 그 아래를 셸로 지운다 (링크는 따라가지 않는다). 없으면 그대로.
+     *
+     * @param f 지울 것 (얕은 경로는 거절한다)
+     * @throws IOException 얕은 경로이거나 지운 뒤에도 남았다
+     */
     public static void removeTree(File f) throws IOException {
         String path = f.getAbsolutePath();
         // 잘못 부르면 큰일이다: 루트나 얕은 경로는 거절

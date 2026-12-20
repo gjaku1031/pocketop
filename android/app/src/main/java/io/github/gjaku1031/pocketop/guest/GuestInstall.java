@@ -35,7 +35,7 @@ import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 
 /**
- * 게스트 설치를 앱 안에서 한다 (#230, ADR-0024). adb 가 필요 없다.
+ * 게스트 설치를 앱 안에서 한다 (ADR-0024). adb 가 필요 없다.
  * <ul>
  * <li>1단계 {@link Job#BASE}: 공식 Ubuntu base 받기 → linuxfs.new 에 풀기 → glibc 패치 → Pocketop 게스트 파일 → linuxfs 로 바꿔 넣기
  *     → 게스트 안에서 pocketop-guest-setup.</li>
@@ -47,7 +47,7 @@ import java.util.zip.ZipInputStream;
  * <li>{@link Job#DRIVER}: 깔린 DD-Turnip 이 앱에 박힌 판과 다르면 드라이버만 갈아 끼운다 ({@link #driverCheck}, {@link TurnipUpdate}).
  *     '우분투 갱신'({@link Job#REFRESH})도 끝에 같은 일을 한다.</li>
  * </ul>
- * 그 밖에 {@link Job#DESKTOP_REMOVE} 는 게스트 스크립트 하나다 (#17). Wine 을 켜고 끄는 일은 없다 (메인 결정 12-20: 데스크탑을 지우면 함께 지운다).
+ * 그 밖에 {@link Job#DESKTOP_REMOVE} 는 게스트 스크립트 하나다. Wine 을 켜고 끄는 일은 없다 (메인 결정 12-20: 데스크탑을 지우면 함께 지운다).
  * Chrome 은 깔지 않는다 (결정 105).
  * 프로세스에 하나이고 한 번에 한 가지만 돈다. 백업과도 겹치지 않는다 ({@link GuestWork}). 부르는 쪽(디버그 인텐트·명령)은 붙었다 떨어질 수 있어, 상태는 여기에 두고 그쪽은 읽기만 한다.
  * 앱이 죽으면 다음에 뜬 앱이 {@link #resume} 으로 이어서 한다 ({@link JobRecord}): 받던 파일은 이어받고, 스크립트는 다시 돌려도 된다.
@@ -58,6 +58,7 @@ public final class GuestInstall {
     /** 화면에 보여 줄 로그 줄 수 (전체는 files/guest-install.log) */
     private static final int LOG_LINES = 400;
 
+    /** 설치 일의 종류 (위 목록). 이름은 머리줄·알림에 보인다 */
     public enum Job {
         BASE(R.string.job_name_base), REFRESH(R.string.ubuntu_refresh_title), DESKTOP(R.string.ubuntu_desktop_title),
         DESKTOP_REMOVE(R.string.ubuntu_desktop_remove_title),
@@ -65,15 +66,26 @@ public final class GuestInstall {
 
         private final int title;
         Job(int title) { this.title = title; }
+        /**
+         * 일의 이름을 앱의 언어로.
+         *
+         * @return 머리줄·알림·설정 화면에 보일 이름 (예: '우분투 설치')
+         */
         public String title() { return Texts.get(title); }
     }
 
-    /** 상태가 바뀌면 아무 스레드에서나 불린다 */
-    public interface Listener { void onChanged(); }
+    /** 설치 상태를 듣는 쪽 (설정 화면·설치 가이드·폰 화면) */
+    public interface Listener {
+        /** 상태가 바뀌었다 (받는 바이트·로그 줄마다 올 수 있다). 아무 스레드에서나 불린다 */
+        void onChanged();
+    }
 
     /**
-     * 우분투가 있는지·온전한지가 바뀌었을 수 있을 때만 부르는 Listener (#71): rootfs 가 새로 들어갔을 때와 일이 시작되고 끝날 때.
+     * 우분투가 있는지·온전한지가 바뀌었을 수 있을 때만 부르는 Listener: rootfs 가 새로 들어갔을 때와 일이 시작되고 끝날 때.
      * {@link Listener#onChanged} 는 받는 바이트와 로그 줄마다 오므로, 파일로 상태를 읽는 쪽은 이것으로 거른다
+     *
+     * @param r 바뀌었을 수 있을 때 부를 일 (부른 스레드에서)
+     * @return {@link #addListener} 에 달 Listener
      */
     public Listener onGuestChanged(Runnable r) {
         java.util.concurrent.atomic.AtomicLong seen = new java.util.concurrent.atomic.AtomicLong(guestMark());
@@ -90,7 +102,9 @@ public final class GuestInstall {
      * 모두 메인 스레드에서 불린다. PocketopActivity 가 단다
      */
     public interface GuestUsers {
+        /** 게스트 프로그램(데스크탑·로컬 셸)을 멈춘다: rootfs 를 갈아 끼우기 직전 */
         void stop();
+        /** 멈춘 것을 다시 띄운다: 갈아 끼우기가 끝났거나 실패한 뒤 */
         void resume();
         /** 설치 일 하나가 끝까지 됐다 (1단계·갱신·2단계): 깔리기를 기다리던 것을 띄운다 */
         void installed();
@@ -110,10 +124,16 @@ public final class GuestInstall {
     @android.annotation.SuppressLint("StaticFieldLeak")   // 쥐고 있는 것은 앱 Context 다 (get 이 getApplicationContext 로 바꿔 넣는다)
     private static GuestInstall instance;
 
+    /**
+     * 프로세스에 하나인 것을 꺼낸다. 처음 부를 때 끊긴 바꿔 넣기·가져오기를 되돌린다 (디스크를 만진다).
+     *
+     * @param c 아무 Context. 앱이 {@link Host} 여야 한다
+     * @return 늘 같은 것
+     */
     public static synchronized GuestInstall get(Context c) {
         if (instance == null) {
             Context app = c.getApplicationContext();
-            // 긴 일이 도는 동안 프로세스가 살아 있게 (#510: 어떤 일이 긴지는 여기서 안다)
+            // 긴 일이 도는 동안 프로세스가 살아 있게 (어떤 일이 긴지는 여기서 안다)
             GuestInstall g = new GuestInstall(app, () -> ((Host) app).keepAlive(),
                     r -> new Thread(r, "pocketop-guest-install").start(), GuestWork.PROCESS,
                     // 우분투의 프로그램이 모두 끝났다: 다시 띄우면 우분투가 새로 켜진 것이다
@@ -142,7 +162,7 @@ public final class GuestInstall {
     private volatile boolean committed;
     private volatile Process guestProcess;
     private volatile Job job;
-    /** 지금 단계의 글을 꺼내는 길: 긴 일이 도는 동안 남으므로 글로 쥐지 않는다 (#11). 게스트 스크립트의 단계 이름은 온 글 그대로 */
+    /** 지금 단계의 글을 꺼내는 길: 긴 일이 도는 동안 남으므로 글로 쥐지 않는다 (그새 앱 언어가 바뀔 수 있다). 게스트 스크립트의 단계 이름은 온 글 그대로 */
     private volatile Supplier<String> step = NO_STEP;
     private volatile long done, total;
     /** 마지막 일이 실패한 까닭. 꺼낼 때 그 스레드의 언어로 만든다 (터미널은 영어, Texts.inTerminal) */
@@ -161,7 +181,7 @@ public final class GuestInstall {
         this.ubuntuOff = ubuntuOff;
     }
 
-    /** 지난번 가져오기가 우분투를 바꾸다 끊겼으면 예전 우분투를 제자리로 ({@link ImportSwap}, #103). 남은 것은 따로 도는 스레드에서 지운다 */
+    /** 지난번 가져오기가 우분투를 바꾸다 끊겼으면 예전 우분투를 제자리로 ({@link ImportSwap}). 남은 것은 따로 도는 스레드에서 지운다 */
     private void recoverInterruptedImport() {
         File files = app.getFilesDir();
         try {
@@ -196,29 +216,69 @@ public final class GuestInstall {
     }
 
     // ================= 화면이 읽는 것 =================
+    /**
+     * 설치 일이 도는지.
+     *
+     * @return 돌고 있으면 true
+     */
     public boolean running() { return active; }
     /**
      * 지금 멈출 수 있는가. 받기·풀기는 멈췄다 이어서 할 수 있지만, 게스트 스크립트는 멈추면 bash 만 죽고 그 밑의 apt·dpkg 가
      * 남아 돌면서 다음 실행과 잠금을 다툰다 — 끝까지 두게 한다
+     *
+     * @return 일이 돌고 있고 아직 되돌릴 수 없는 곳을 넘지 않았으면 true
      */
     public boolean cancellable() { return active && !committed; }
-    /** 우분투를 (다시) 까는 중이고 아직 쓰던 것을 바꾸지 않아 멈출 수 있다 */
+    /**
+     * 우분투를 (다시) 까는 중이고 아직 쓰던 것을 바꾸지 않아 멈출 수 있는지.
+     *
+     * @return 1단계가 멈출 수 있는 곳에 있으면 true
+     */
     public boolean replaceStoppable() { return job == Job.BASE && cancellable(); }
-    /** 돌고 있거나 마지막으로 돈 일. 한 번도 안 돌았으면 null */
+    /**
+     * 돌고 있거나 마지막으로 돈 일.
+     *
+     * @return 그 일. 한 번도 안 돌았으면 null
+     */
     public Job job() { return job; }
-    /** 지금 하는 단계 (사람이 읽는 글) */
+    /**
+     * 지금 하는 단계.
+     *
+     * @return 사람이 읽는 글 (앱의 언어 또는 게스트 스크립트가 준 글). 단계가 없으면 빈 글
+     */
     public String step() { return step.get(); }
-    /** 진행률을 아는 단계면 done/total, 모르면 total 이 0 */
+    /**
+     * 지금 단계에서 한 양 ({@link #total} 과 같은 단위, 받기면 바이트).
+     *
+     * @return 한 양. 진행률을 모르는 단계면 0
+     */
     public long done() { return done; }
+    /**
+     * 지금 단계의 전체 양.
+     *
+     * @return 전체 양. 진행률을 모르는 단계면 0
+     */
     public long total() { return total; }
-    /** 지금 단계와 몇 % 인지 한 줄 */
+    /**
+     * 지금 단계와 몇 % 인지 한 줄.
+     *
+     * @return "단계 42%" 꼴 (진행률을 모르면 단계만)
+     */
     public String progress() {
         long all = total;
         return step() + (all > 0 ? " " + done * 100 / all + "%" : "");
     }
-    /** 마지막 일이 실패했으면 그 이유, 아니면 null */
+    /**
+     * 마지막 일이 실패한 까닭.
+     *
+     * @return 사용자 글 (앱의 언어). 실패하지 않았으면 null
+     */
     public String error() { Supplier<String> e = error; return e == null ? null : e.get(); }
-    /** 마지막 일이 끝까지 됐다 */
+    /**
+     * 마지막 일이 끝까지 됐는지.
+     *
+     * @return 됐으면 true (돌고 있거나 실패했으면 false)
+     */
     public boolean finishedOk() { return finishedOk; }
 
     /** @return 로그 칸의 줄. 두 언어 줄({@link #SEP})은 부른 스레드의 쪽으로 (폰 화면은 폰의 언어, 터미널은 영어) */
@@ -247,36 +307,72 @@ public final class GuestInstall {
         return phone.equals(english) ? phone : phone + SEP + english;
     }
 
+    /**
+     * 설치 로그 파일. 일마다 새로 쓴다.
+     *
+     * @return files/guest-install.log
+     */
     public File logFile() { return new File(app.getFilesDir(), "guest-install.log"); }
 
+    /**
+     * 상태를 듣는 쪽을 단다 (같은 것을 두 번 달지 않는다).
+     *
+     * @param l 아무 스레드에서나 불린다
+     */
     public void addListener(Listener l) { listeners.addIfAbsent(l); }
+    /**
+     * 게스트 프로그램을 띄워 쓰는 쪽을 단다 (하나만, 갈아 끼운다). PocketopActivity 가 단다.
+     *
+     * @param u 메인 스레드에서 불린다
+     */
     public void setGuestUsers(GuestUsers u) { users = u; }
-    /** u 가 지금 달린 것일 때만 뗀다 (Activity 가 새로 만들어지며 먼저 단 뒤 옛 것이 떼는 순서 대비) */
+    /**
+     * u 가 지금 달린 것일 때만 뗀다 (Activity 가 새로 만들어지며 먼저 단 뒤 옛 것이 떼는 순서 대비).
+     *
+     * @param u 떼려는 것
+     */
     public void clearGuestUsers(GuestUsers u) { if (users == u) users = null; }
+    /**
+     * {@link #addListener} 로 단 것을 뗀다.
+     *
+     * @param l 단 것과 같은 객체
+     */
     public void removeListener(Listener l) { listeners.remove(l); }
 
     /** 받은 파일을 두는 곳. 캐시 폴더가 아니다: 0.9 GB 를 받는 중에 시스템이 지우면 안 된다 */
     private File downloads() { return new File(app.getFilesDir(), "guest-dl"); }
 
+    /**
+     * 앱 폴더가 있는 저장소의 남은 자리 (디버그 {@code guest free} 로 흉내 냈으면 그 값).
+     *
+     * @return 바이트
+     */
     public long freeBytes() {
         long pretend = pretendFree;
         return pretend >= 0 ? pretend : new StatFs(app.getFilesDir().getPath()).getAvailableBytes();
     }
 
-    /** 데스크탑 설치를 시작하는 데 필요한 빈자리. 이미 받아 둔 만큼은 뺀다 (끊겼다 다시 할 때) */
+    /**
+     * 데스크탑 설치를 시작하는 데 필요한 빈자리. 이미 받아 둔 만큼은 뺀다 (끊겼다 다시 할 때).
+     *
+     * @return 바이트 (적어도 1 GiB)
+     */
     public long desktopFree() {
         File pack = Fetch.file(downloads(), GuestManifest.DESKTOP, ".tar.zst");
         long have = pack.isFile() ? pack.length() : new File(pack.getPath() + ".part").length();
         return Math.max(GuestManifest.STAGE2_FREE - have, 1L << 30);
     }
 
-    /** 디버그 {@code guest free <MB>}: 폰을 채우지 않고 자리가 모자란 때를 본다 (#24). 음수면 진짜 값. 앱이 다시 뜨면 없어진다 */
+    /** 디버그 {@code guest free <MB>}: 폰을 채우지 않고 자리가 모자란 때를 본다. 음수면 진짜 값. 앱이 다시 뜨면 없어진다 */
     private volatile long pretendFree = -1;
 
     // ================= 시작 · 멈춤 =================
     /**
+     * 설치 일을 뒷 스레드에서 시작한다. 시작하면 포그라운드 서비스를 띄워 프로세스를 붙잡는다.
+     *
+     * @param j        할 일
      * @param keepHome BASE 에서만: 이미 있는 rootfs 를 갈아 끼울 때 /home/ubuntu 를 새 rootfs 로 옮긴다 ('다시 설치'). 거짓이면 전부 지운다 ('초기화')
-     * @return 이미 다른 일(백업 포함, {@link GuestWork})이 돌고 있으면 false
+     * @return 시작했으면 true. 이미 다른 일(백업 포함, {@link GuestWork})이 돌고 있으면 false
      */
     public boolean start(Job j, boolean keepHome) { return start(new JobRecord(j, keepHome, 1)); }
 
@@ -314,7 +410,11 @@ public final class GuestInstall {
     /** 다시 설치가 치울 rootfs 가 있다. 망가져 띄울 수 없는 것({@link LinuxRuntime#available})도 홈이 들어 있으니 있는 것이다 */
     static boolean hasRootfs(File files) { return new File(files, "linuxfs").exists(); }
 
-    /** 다시 설치하면 지워지는 우분투가 있다 (허용 모달의 글). 지우는 쪽과 같은 기준이다 */
+    /**
+     * 다시 설치하면 지워지는 우분투가 있는지 (허용 모달의 글). 지우는 쪽과 같은 기준이다.
+     *
+     * @return files/linuxfs 가 있으면 true (망가져 띄울 수 없는 것도)
+     */
     public boolean replaces() { return hasRootfs(app.getFilesDir()); }
 
     private synchronized boolean start(JobRecord rec) {
@@ -335,10 +435,13 @@ public final class GuestInstall {
     }
 
     /**
-     * 디버그 인텐트 {@code gui "guest <sub>"} (docs/DEBUGGING.md): 설치·복구를 adb 로 돌리고 본다. 사람이 까는 길은 설치 가이드다 (#24).
+     * 디버그 인텐트 {@code gui "guest <sub>"} (docs/DEBUGGING.md): 설치·복구를 adb 로 돌리고 본다. 사람이 까는 길은 설치 가이드다.
      * status | base(우분투가 없을 때만) | refresh | desktop | reinstall [wipe] | cancel | free <MB>|off (남은 자리 흉내).
      * reinstall 은 이미 깔린 우분투를 공식 base 부터 다시 (예전 설치 화면의 '다시 설치' = 홈 유지, wipe 면 '초기화' = 전부 지움).
-     * 게스트가 망가져 게스트의 pocketop 명령을 쓸 수 없을 때 adb 로 고치는 길이다 (#303). release 종류에서는 개발자 옵션을 켜야 돈다 (ADR-0039)
+     * 게스트가 망가져 게스트의 pocketop 명령을 쓸 수 없을 때 adb 로 고치는 길이다. release 종류에서는 개발자 옵션을 켜야 돈다 (ADR-0039)
+     *
+     * @param command 낱말들 (예: "reinstall wipe")
+     * @return 답 한 줄 (로그로 나가고 화면에는 보이지 않는다)
      */
     @NotShown("디버그 인텐트 gui guest 의 답. status 의 글은 따로 옮긴다")
     public String debug(String command) {
@@ -393,7 +496,11 @@ public final class GuestInstall {
         return sb.toString();
     }
 
-    /** 멈춘다. 받던 파일은 남아 다음에 이어받는다. 멈출 수 없으면 false */
+    /**
+     * 멈춘다. 받던 파일은 남아 다음에 이어받는다. 도는 게스트 프로그램은 죽인다.
+     *
+     * @return 멈춤을 받아들였으면 true. 멈출 수 없으면({@link #cancellable}) false
+     */
     public synchronized boolean cancel() {
         if (!cancellable()) return false;
         stop = true;
@@ -402,7 +509,11 @@ public final class GuestInstall {
         return true;
     }
 
-    /** 다시 설치를 멈춘다: 쓰던 우분투는 그대로다. 이미 바꿔 넣기 시작했거나 다른 일이 돌면 false */
+    /**
+     * 다시 설치를 멈춘다: 쓰던 우분투는 그대로다.
+     *
+     * @return 멈췄으면 true. 이미 바꿔 넣기 시작했거나 다른 일이 돌면 false
+     */
     public synchronized boolean cancelReplace() { return replaceStoppable() && cancel(); }
 
     /** 여기부터는 멈추지 않는다. 멈추라는 말이 먼저 왔으면 던진다: 받아들인 멈춤 뒤에 바꿔 넣는 일이 없게 한 잠금 안에서 */
@@ -450,10 +561,10 @@ public final class GuestInstall {
             error = ShownText.of(R.string.install_stopped)::get;
             line("== " + both(error));
         } catch (Exception e) {
-            // 화면 글은 사용자 말로, 예외 원문은 로그와 아래 설치 로그 줄에만 (#288)
+            // 화면 글은 사용자 말로, 예외 원문은 로그와 아래 설치 로그 줄에만
             error = stop ? ShownText.of(R.string.install_stopped)::get : e instanceof ScriptFailed f ? f.text::get : () -> FailureText.text(e);
             Log.e(TAG, j + " 실패", e);
-            line("!! " + both(error));   // 이 로그 칸·guest-install.log 도 화면에 보인다: 사용자 글로, 원문은 위 Log.e 에 (#288)
+            line("!! " + both(error));   // 이 로그 칸·guest-install.log 도 화면에 보인다: 사용자 글로, 원문은 위 Log.e 에
         } finally {
             if (j == Job.WINE_FINISH) wineHold.end();
             if (j == Job.BASE && !finishedOk) dropFresh();
@@ -563,6 +674,9 @@ public final class GuestInstall {
      * rootfs 를 갈아 끼우기 직전에 (다시 설치, 백업의 복원): 쓰는 쪽을 멈추고 그 안의 프로그램이 모두 끝난 것을 확인한다. 도는 채로 갈아 끼우면
      * 지워진 파일을 쥐고 있다가 새 rootfs 의 다른 라이브러리를 띄워 죽거나 새 홈에 옛 설정을 쓴다. 끝나지 않는 것이 있으면 던진다.
      * 짝은 {@link #resumeGuest} (던졌을 때도 부른다)
+     *
+     * @param root 갈아 끼울 rootfs (그 안에서 도는 프로그램을 찾는다)
+     * @throws IOException 끝나지 않은 게스트 프로그램이 있거나 기다리다 끊겼다 ({@link ShownFailure})
      */
     public void stopGuest(File root) throws IOException {
         ubuntuOff.run();
@@ -703,11 +817,11 @@ public final class GuestInstall {
     static final String TURNIP_ICD_ASSET = "turnip/ddturnip1_icd.json", TURNIP_ICD = "usr/local/share/vulkan/icd.d/ddturnip1_icd.json";
     /**
      * 게스트 안 DD-Turnip 드라이버 자리. 폴더 이름에 판을 넣지 않는다: 판은 {@link GuestManifest#TURNIP} 한 곳에만 두고,
-     * 판을 올려도 ICD(guest/assets/turnip/, library_path 가 이 자리)와 폴더를 다시 바꾸지 않게 (#455).
+     * 판을 올려도 ICD(guest/assets/turnip/, library_path 가 이 자리)와 폴더를 다시 바꾸지 않게.
      * 깔린 판은 함께 넣는 usr/share/licenses/dd-turnip/linux/meta.json 의 driverVersion 으로 본다
      */
     static final String TURNIP_LIB = "usr/local/lib/dd-turnip/libvulkan_freedreno.so";
-    /** 예전 판이 쓰던 드라이버 폴더: 새 드라이버와 ICD 를 넣은 뒤 지운다 (1.0 은 판이 든 이름이었다, #455) */
+    /** 예전 판이 쓰던 드라이버 폴더: 새 드라이버와 ICD 를 넣은 뒤 지운다 (1.0 은 판이 든 이름이었다) */
     static final String[] TURNIP_OLD_DIRS = {"usr/local/lib/dd-turnip-1.0"};
 
     /**
@@ -879,10 +993,18 @@ public final class GuestInstall {
     /** @return Windows 프로그램 준비가 돌며 데스크탑을 붙잡고 있다 ('나중에' 를 누를 수 있다) */
     public boolean wineFinishHolding() { return wineFinishing() && wineHold.held(); }
 
-    /** Windows 프로그램 준비가 지금 돈다 */
+    /**
+     * Windows 프로그램 준비가 지금 도는지.
+     *
+     * @return {@link Job#WINE_FINISH} 가 돌고 있으면 true
+     */
     public boolean wineFinishing() { return active && job == Job.WINE_FINISH; }
 
-    /** Wine 이 깔렸는데 Windows 프로그램 준비가 안 됐고 지금 돌지도 않는다: '다시 시도' 를 권한다 (안 됨·망 없음·이 판에서 그만둠) */
+    /**
+     * Wine 이 깔렸는데 Windows 프로그램 준비가 안 됐고 지금 돌지도 않는지: 그러면 '다시 시도' 를 권한다 (안 됨·망 없음·이 판에서 그만둠).
+     *
+     * @return 권할 때면 true
+     */
     public boolean wineFinishNeeded() { return wineState.needed() && !wineFinishing(); }
 
     /**

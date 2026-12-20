@@ -9,7 +9,7 @@ import java.nio.file.Paths;
 import java.nio.file.StandardCopyOption;
 
 /**
- * 우분투의 시간대 파일을 폰의 시간대로 맞춘다 (#61): {@code /etc/timezone} 의 이름과 {@code /etc/localtime} 링크.
+ * 우분투의 시간대 파일을 폰의 시간대로 맞춘다: {@code /etc/timezone} 의 이름과 {@code /etc/localtime} 링크.
  * 켜 둔 셸은 명령마다 앞의 파일을 다시 읽는다 (guest/assets/linux/pocketop-timezone). 안드로이드 API 를 쓰지 않는다 (GuestTimeZoneTest).
  */
 final class GuestTimeZone {

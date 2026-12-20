@@ -20,7 +20,7 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * tar 스트림을 게스트 rootfs 에 푼다 (#230). 폰에서 adb·toybox tar 없이 앱이 직접 푼다. 형식은 {@link TarReader} 가 읽는다.
+ * tar 스트림을 게스트 rootfs 에 푼다. 폰에서 adb·toybox tar 없이 앱이 직접 푼다. 형식은 {@link TarReader} 가 읽는다.
  * 압축은 부르는 쪽이 푼다 (base 는 GZIPInputStream, 데스크탑 팩은 게스트 zstd 의 출력).
  *
  * Android 앱 데이터 폴더에 맞춘 규칙:
@@ -40,15 +40,28 @@ public final class TarExtract {
 
     /** 항목마다 어디에 풀지 정한다 */
     public interface Rule {
-        /** @return 풀 곳 (rootfs 기준 상대 경로, 보통 path 그대로). null 이면 건너뛴다 */
+        /**
+         * 항목 하나를 풀 곳을 정한다.
+         *
+         * @param path tar 안의 경로 (정리한 상대 경로)
+         * @param dir  폴더 항목이면 true
+         * @return 풀 곳 (rootfs 기준 상대 경로, 보통 path 그대로). null 이면 건너뛴다
+         */
         String map(String path, boolean dir);
     }
 
+    /** 푸는 양을 듣는 쪽 (설치 진행률) */
     public interface Progress {
-        /** 가끔 불린다 (항목 수백 개마다): 지금까지 읽은 tar 바이트와 푼 항목 수 */
+        /**
+         * 가끔 불린다 (항목 수백 개마다). 푸는 스레드에서.
+         *
+         * @param tarBytes 지금까지 읽은 tar 바이트
+         * @param entries  지금까지 본 항목 수
+         */
         void at(long tarBytes, long entries);
     }
 
+    /** 푼 결과의 수들 (설치 로그에 한 줄로) */
     public static final class Result {
         /** 만든 파일·심링크·폴더 수 */
         public long written;
@@ -85,9 +98,16 @@ public final class TarExtract {
     }
 
     /**
+     * tar 흐름을 rootfs 에 끝까지 푼다 (위의 규칙대로). 부른 스레드를 막는다. 흐름은 닫지 않는다.
+     *
+     * @param tar          압축을 푼 tar 흐름
+     * @param root         풀 곳 (없으면 만든다)
      * @param keepExisting 참이면 이미 있는 파일·심링크는 덮지 않는다 (데스크탑 팩을 쓰고 있는 rootfs 위에 풀 때).
      *                     거짓이면 덮는다 (새 폴더에 base 를 풀 때)
-     * @param rule null 이면 전부 제자리에
+     * @param rule         null 이면 전부 제자리에
+     * @param progress     푸는 양을 들을 쪽
+     * @return 푼 수들
+     * @throws IOException tar 가 틀렸거나 끊겼거나, rootfs 밖에 쓰려 했거나, 쓰지 못했다
      */
     public static Result extract(InputStream tar, File root, boolean keepExisting, Rule rule, Progress progress) throws IOException {
         TarExtract t = new TarExtract(tar, root, keepExisting, rule, progress);

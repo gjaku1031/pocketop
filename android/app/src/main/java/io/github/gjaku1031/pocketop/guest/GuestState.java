@@ -9,7 +9,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 
 /**
- * 게스트가 어디까지 설치됐는지, rootfs 에 남긴 표시 파일로 읽는다 (#230, ADR-0024). 앱이 죽었다 켜져도 디스크가 답이다.
+ * 게스트가 어디까지 설치됐는지, rootfs 에 남긴 표시 파일로 읽는다 (ADR-0024). 앱이 죽었다 켜져도 디스크가 답이다.
  * <pre>
  * var/lib/pocketop/base               앱이 공식 base 로 만든 rootfs 면 그 판 이름 (없으면 예전에 손으로 넣은 rootfs)
  * var/lib/pocketop/guest-rev          pocketop-guest-setup 이 끝까지 돈 게스트 판
@@ -66,6 +66,11 @@ public final class GuestState {
         return DpkgStatus.installed(new File(root, "var/lib/dpkg/status"), "hangover-wine");
     }
 
+    /**
+     * 지금 앱의 rootfs 에서 설치 표시 파일들을 읽는다 (디스크를 읽는다).
+     *
+     * @return 읽은 상태. 앱 Context 가 없으면(단위 시험) 설치 안 된 것
+     */
     public static GuestState read() {
         // 앱 Context 가 없으면(단위 테스트) 설치 안 된 것으로
         if (LinuxRuntime.context() == null) return new GuestState(new File("/nonexistent"), false);
@@ -74,24 +79,47 @@ public final class GuestState {
 
     static GuestState read(File root, boolean installed) { return new GuestState(root, installed); }
 
-    /** 1단계가 끝났다: 터미널을 쓸 수 있다. 예전에 손으로 넣은 rootfs 는 판 기록이 없어도 끝난 것으로 본다 */
+    /**
+     * 1단계가 끝났는지: 터미널을 쓸 수 있다. 예전에 손으로 넣은 rootfs 는 판 기록이 없어도 끝난 것으로 본다.
+     *
+     * @return 끝났으면 true
+     */
     public boolean stage1Done() { return installed && (base == null || rev > 0); }
 
-    /** 1단계를 하다 끊겼다 (base 는 풀렸는데 pocketop-guest-setup 이 끝나지 않음) */
+    /**
+     * 1단계를 하다 끊겼는지 (base 는 풀렸는데 pocketop-guest-setup 이 끝나지 않음).
+     *
+     * @return 끊겼으면 true
+     */
     public boolean stage1Interrupted() { return installed && base != null && rev == 0; }
 
-    /** APK 가 새 게스트 판을 들고 왔다: '우분투 갱신'으로 pocketop-guest-setup 을 다시 돌릴 때 */
+    /**
+     * APK 가 새 게스트 판을 들고 왔는지: 그러면 '우분투 갱신'으로 pocketop-guest-setup 을 다시 돌릴 때다.
+     *
+     * @return 1단계가 끝났고 APK 의 판이 깔린 판보다 높으면 true
+     */
     public boolean refreshNeeded() { return stage1Done() && wantedRev > rev; }
 
+    /**
+     * 2단계(데스크탑)가 끝까지 됐는지: 팩이 풀렸고 마무리 표시가 있다.
+     *
+     * @return 됐으면 true
+     */
     public boolean desktopDone() { return installed && desktop != null && desktopUnpacked; }
 
     /**
      * 데스크탑 타일로 띄울 수 있다. 앱이 만든 rootfs 는 마무리까지 끝나야 하고, 예전에 손으로 넣은 rootfs 는
      * 표시 파일이 없을 수도 있어 데스크탑이 풀려 있기만 하면 된다 (쓰던 사람의 타일을 막지 않는다)
+     *
+     * @return 띄울 수 있으면 true
      */
     public boolean desktopUsable() { return installed && desktopUnpacked && (base == null || desktop != null); }
 
-    /** 데스크탑 팩을 풀다가, 또는 마무리하다 끊겼다 */
+    /**
+     * 데스크탑 팩을 풀다가, 또는 마무리하다 끊겼는지.
+     *
+     * @return 끊겼으면 true
+     */
     public boolean desktopInterrupted() { return installed && desktopUnpacked && desktop == null; }
 
     /** desktop-installed 의 내용 → 보여 줄 한 줄 */

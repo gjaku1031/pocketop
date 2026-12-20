@@ -35,16 +35,35 @@ public final class LinuxRuntime {
 
     private LinuxRuntime() { }
 
+    /**
+     * 앱 Context 를 쥔다. 앱이 뜰 때 한 번, 다른 메서드보다 먼저.
+     *
+     * @param c 아무 Context (앱 Context 로 바꿔 쥔다)
+     */
     public static void init(Context c) { app = c.getApplicationContext(); }
 
+    /**
+     * {@link #init} 에서 쥔 앱 Context.
+     *
+     * @return 앱 Context. init 전(단위 시험)이면 null
+     */
     public static Context context() { return app; }
 
     /** 우분투 rootfs 의 폴더 이름 (filesDir 아래). 백업 파일 안의 이름도 이것이다 ({@code BackupEntries.GUEST_DIR}) */
     public static final String DIR = "linuxfs";
 
+    /**
+     * 우분투 rootfs 의 폰 쪽 자리. 없을 수 있다.
+     *
+     * @return filesDir/{@value #DIR}
+     */
     public static File root() { return new File(app.getFilesDir(), DIR); }
 
-    /** rootfs 가 설치돼 있고 실행할 준비가 됐는지 */
+    /**
+     * rootfs 가 설치돼 있고 실행할 준비가 됐는지: 훅·ld.so·bash 가 있다.
+     *
+     * @return 있으면 true. init 전이면 false
+     */
     public static boolean available() {
         if (app == null) return false;
         File r = root();
@@ -100,7 +119,7 @@ public final class LinuxRuntime {
     }
 
 
-    /** 우분투의 시간대 파일을 폰의 시간대로 ({@link GuestTimeZone}, #61). 우분투가 없으면 아무것도 하지 않는다 */
+    /** 우분투의 시간대 파일을 폰의 시간대로 ({@link GuestTimeZone}). 우분투가 없으면 아무것도 하지 않는다 */
     public static synchronized void syncTimeZone() {
         if (!available()) return;
         String id = java.util.TimeZone.getDefault().getID();
@@ -111,7 +130,11 @@ public final class LinuxRuntime {
         }
     }
 
-    /** 게스트를 쓸 수 있고 준비({@link #prepare}: 계정·게스트 파일·pocketop-open·pocketop)가 됐는지. 안 됐으면 지금 준비한다 */
+    /**
+     * 게스트를 쓸 수 있고 준비({@link #prepare}: 계정·게스트 파일·pocketop-open·pocketop)가 됐는지. 안 됐으면 지금 준비한다 (디스크를 만진다).
+     *
+     * @return 준비됐으면 true. rootfs 가 없으면 false
+     */
     public static synchronized boolean prepared() {
         prepare();
         return prepared;
@@ -122,7 +145,11 @@ public final class LinuxRuntime {
 
     private static volatile int generation;
 
-    /** rootfs 가 통째로 새것으로 바뀐 횟수. 세션이 이 값이 바뀐 것을 보고 로컬 터미널의 셸을 새 게스트로 다시 띄운다 (#230) */
+    /**
+     * rootfs 가 통째로 새것으로 바뀐 횟수. 세션이 이 값이 바뀐 것을 보고 로컬 터미널의 셸을 새 게스트로 다시 띄운다.
+     *
+     * @return 프로세스가 뜬 뒤 바뀐 횟수 (0 부터)
+     */
     public static int generation() { return generation; }
 
     /** rootfs 를 새로 넣었다 (GuestInstall 의 1단계) */
@@ -148,7 +175,7 @@ public final class LinuxRuntime {
     }
 
     /**
-     * Pocketop 게스트 파일(스크립트·훅·libpocketopgpu)을 APK 것으로 맞춘다 ({@link GuestFiles}, #230).
+     * Pocketop 게스트 파일(스크립트·훅·libpocketopgpu)을 APK 것으로 맞춘다 ({@link GuestFiles}).
      * APK 가 바뀐 뒤 처음 한 번만: 표시 파일에 적힌 APK(versionCode·설치 시각)가 지금과 같으면 건너뛴다.
      * 훅은 돌고 있는 게스트 전부가 기대는 파일이라, 새 것으로 게스트 프로그램을 돌려 보고 될 때만 바꾼다.
      */
@@ -304,7 +331,7 @@ public final class LinuxRuntime {
             ". /usr/share/im-config/initializer"));
 
     /**
-     * 로그인 셸마다 'Failed to create stream fd: No such file or directory' 3줄 (F-21, #29).
+     * 로그인 셸마다 'Failed to create stream fd: No such file or directory' 3줄 (F-21).
      * im-config 의 profile 훅은 initializer 만 읽는데, initializer 가 IM_CONFIG_VERBOSE 를 "false"(빈 값 아님)로 채운 뒤
      * logger_debug 를 3번 불러 systemd-cat 을 띄운다. 게스트엔 journald(/run/systemd/journal/stdout)가 없어 systemd-cat 이
      * 매번 실패를 찍는다. 이 훅은 변수 몇 개만 정하고 하는 일이 없으니(설정 부분은 주석 처리됨) 빈 파일로 가린다.
@@ -375,7 +402,14 @@ public final class LinuxRuntime {
         return sb.toString();
     }
 
-    /** 게스트 프로그램(절대 게스트 경로)을 띄우는 호스트 argv. argv[0] 은 ld.so */
+    /**
+     * 게스트 프로그램을 띄우는 호스트 argv. argv[0] 은 ld.so. 준비가 안 됐으면 먼저 한다.
+     *
+     * @param program 실행 파일의 절대 게스트 경로 (예: "/usr/bin/bash")
+     * @param argv0   게스트 프로그램이 볼 제 이름
+     * @param args    넘길 인자
+     * @return 호스트에서 바로 띄울 argv
+     */
     public static String[] argv(String program, String argv0, String... args) {
         prepare();
         return argv0(program, argv0, args);
@@ -395,7 +429,13 @@ public final class LinuxRuntime {
         return v.toArray(new String[0]);
     }
 
-    /** 게스트 환경 변수 (훅 설정 + 기본 셸 환경). extra 는 "K=V" */
+    /**
+     * 게스트 환경 변수 (훅 설정 + 기본 셸 환경). 준비가 안 됐으면 먼저 한다.
+     *
+     * @param program 띄울 실행 파일의 절대 게스트 경로 (훅이 진짜 실행 파일로 안다)
+     * @param extra   더하거나 덮을 "K=V" ('=' 가 없는 것은 버린다)
+     * @return 넣은 차례대로의 환경
+     */
     public static Map<String, String> envMap(String program, String... extra) {
         prepare();
         return envMap0(program, extra);
@@ -417,22 +457,28 @@ public final class LinuxRuntime {
         e.put("SHELL", "/bin/bash");
         e.put("PATH", PATH);
         e.put("LANG", GuestLanguage.FIXED);   // 앱이 출력을 읽는 명령. 사람이 보는 터미널·데스크탑은 기기 언어 (env, GuiService.guestEnv)
-        e.put(GuestLanguage.VARIABLE, GuestLanguage.code());   // 앱이 돌리는 Pocketop 스크립트의 글만 앱 언어로 (#12): 폰 화면(설치 단계·로그 칸)에 보인다
+        e.put(GuestLanguage.VARIABLE, GuestLanguage.code());   // 앱이 돌리는 Pocketop 스크립트의 글만 앱 언어로: 폰 화면(설치 단계·로그 칸)에 보인다
         e.put("TERM", "xterm-256color");
         e.put("COLORTERM", "truecolor");
         e.put("TMPDIR", "/tmp");
         // 시간대: 폰 설정을 따라간다 (게스트 시계가 UTC 로 나오던 것). POCKETOP_TZ = 앱이 준 값이라는 표시:
-        // 셸은 TZ 가 이것과 같을 때만 바뀐 시간대로 고친다 (guest/assets/linux/pocketop-timezone, #61)
+        // 셸은 TZ 가 이것과 같을 때만 바뀐 시간대로 고친다 (guest/assets/linux/pocketop-timezone)
         e.put("TZ", java.util.TimeZone.getDefault().getID());
         e.put("POCKETOP_TZ", e.get("TZ"));
-        // 게스트가 여는 주소는 Pocketop 을 거쳐 모니터의 게스트 브라우저 새 탭으로 (#139, #355): xdg-open 은 화면(DISPLAY·WAYLAND_DISPLAY)이
+        // 게스트가 여는 주소는 Pocketop 을 거쳐 모니터의 게스트 브라우저 새 탭으로: xdg-open 은 화면(DISPLAY·WAYLAND_DISPLAY)이
         // 없으면 BROWSER 를 쓴다. 데스크탑 안은 pocketop-desktop.sh 가 기본 브라우저(pocketop-browser)로 바로 바꾼다
         e.put("BROWSER", "/usr/local/bin/pocketop-open");
         for (String kv : extra) { int i = kv.indexOf('='); if (i > 0) e.put(kv.substring(0, i), kv.substring(i + 1)); }
         return e;
     }
 
-    /** 폰 터미널 셸의 환경 ("K=V"): {@link #envMap} 에 기기 언어를 얹고, 스크립트 글의 언어({@link GuestLanguage#VARIABLE})는 뺀다 */
+    /**
+     * 폰 터미널 셸의 환경: {@link #envMap} 에 기기 언어를 얹고, 스크립트 글의 언어({@link GuestLanguage#VARIABLE})는 뺀다.
+     *
+     * @param program 띄울 실행 파일의 절대 게스트 경로
+     * @param extra   더하거나 덮을 "K=V" (LANG 도 덮을 수 있다)
+     * @return "K=V" 들
+     */
     public static String[] env(String program, String... extra) {
         String[] all = new String[extra.length + 1];
         all[0] = "LANG=" + GuestLanguage.lang();
@@ -444,15 +490,28 @@ public final class LinuxRuntime {
         return out.toArray(new String[0]);
     }
 
-    /** 게스트 홈의 호스트 경로 (pty 작업 디렉터리용) */
-    /** 게스트 /run/pocketop (XDG_RUNTIME_DIR) 안 파일의 폰 쪽 자리: 앱 files/.wayland-rt 가 묶여 있다 ({@link #binds}) */
+    /**
+     * 게스트 /run/pocketop (XDG_RUNTIME_DIR) 안 파일의 폰 쪽 자리: 앱 files/.wayland-rt 가 묶여 있다 ({@link #binds}).
+     *
+     * @param name 파일 이름 (예: 소켓 이름)
+     * @return 앱 쪽 파일 (없을 수 있다)
+     */
     public static File guestRun(String name) { return new File(new File(app.getFilesDir(), ".wayland-rt"), name); }
 
+    /**
+     * 게스트 홈의 호스트 경로 (pty 작업 디렉터리용).
+     *
+     * @return rootfs/home/ubuntu 의 폰 쪽 경로
+     */
     public static String hostHome() { return new File(root(), "home/" + USER).getPath(); }
 
     /**
      * 파이프로 쓰는 게스트 프로세스 (ssh 등). program 은 실행 파일(ELF)만: ld.so 로 띄우므로 스크립트의 #! 를 읽지 못하고
      * "invalid ELF header" 127 로 끝난다. 스크립트는 {@code process("/usr/bin/bash", 스크립트, …)} 로 부른다 (tools/ci/guest-program-check.py 가 본다)
+     *
+     * @param program 실행 파일의 절대 게스트 경로
+     * @param args    넘길 인자
+     * @return 작업 폴더(게스트 홈)와 환경을 맞춘 것. 아직 띄우지 않았다
      */
     public static ProcessBuilder process(String program, String... args) {
         String name = program.substring(program.lastIndexOf('/') + 1);

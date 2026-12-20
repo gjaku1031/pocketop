@@ -13,7 +13,16 @@ import java.io.IOException;
  * 폴더가 앱 전용(0700)이라 앱의 uid 만 닿고, 붙은 쪽의 uid 를 한 번 더 본다. 연결마다 스레드 하나이고, 할 일이 끝나면 닫는다.
  */
 public final class GuestSocket {
-    public interface Handler { void handle(LocalSocket s) throws IOException; }
+    /** 붙은 연결 하나를 맡는 쪽 */
+    public interface Handler {
+        /**
+         * 연결 하나를 처리한다. 연결마다의 스레드에서 불리고, 돌아오면 소켓을 닫는다.
+         *
+         * @param s 붙은 소켓 (uid 는 이미 확인했다)
+         * @throws IOException 주고받다 끊겼다 (로그만 남긴다)
+         */
+        void handle(LocalSocket s) throws IOException;
+    }
 
     private final String tag;
     private final File path;
@@ -22,6 +31,13 @@ public final class GuestSocket {
     /** 묶은 소켓. 닫히면 듣는 소켓의 파일 설명자도 닫히므로 쥐고 있는다 */
     private LocalSocket bound;
 
+    /**
+     * 소켓을 정한다. 묶는 것은 {@link #start} 에서.
+     *
+     * @param tag     로그 태그
+     * @param path    앱 쪽 소켓 파일 ({@code files/.wayland-rt/<이름>})
+     * @param handler 연결마다 부를 것
+     */
     public GuestSocket(String tag, File path, Handler handler) {
         this.tag = tag;
         this.path = path;

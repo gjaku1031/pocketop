@@ -22,16 +22,37 @@ public final class MarkedProcesses {
 
     /** 폰의 프로세스 */
     public interface Phone {
-        /** 표시가 이 조건에 맞는 프로세스들 */
+        /**
+         * 표시가 이 조건에 맞는 프로세스들.
+         *
+         * @param mark 프로세스 환경의 표시를 받아 맞는지 답한다
+         * @return 맞는 pid 들 (없으면 빈 목록)
+         */
         List<Integer> marked(Predicate<String> mark);
+        /**
+         * 프로세스에 신호를 보낸다.
+         *
+         * @param pid  보낼 프로세스
+         * @param kill true 면 KILL, false 면 TERM
+         */
         void signal(int pid, boolean kill);
-        /** 부른 스레드에서 기다린다 */
+        /**
+         * 부른 스레드에서 기다린다.
+         *
+         * @param ms 기다릴 밀리초
+         */
         void pause(long ms);
     }
 
     private MarkedProcesses() { }
 
-    /** 표시가 맞는 프로세스 모두에 TERM, 잠깐 뒤에 남은 것은 KILL. 부모가 먼저 끝나도 표시는 환경에 남아 있어 찾는다. 다 내려가거나 상한이 지나면 돌아온다 */
+    /**
+     * 표시가 맞는 프로세스 모두에 TERM, 잠깐 뒤에 남은 것은 KILL. 부모가 먼저 끝나도 표시는 환경에 남아 있어 찾는다. 다 내려가거나 상한이 지나면 돌아온다.
+     * 부른 스레드를 최대 {@link #GRACE_MS}+{@link #KILL_MS} 막는다.
+     *
+     * @param phone 폰의 프로세스 (시험은 가짜)
+     * @param mark  찾을 표시
+     */
     public static void end(Phone phone, Predicate<String> mark) {
         List<Integer> left = phone.marked(mark);
         for (int pid : left) phone.signal(pid, false);
