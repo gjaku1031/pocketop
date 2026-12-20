@@ -228,7 +228,7 @@ class SettingsPageTest {
 
     private static Row shellInput(Map<String, ?> stored, SettingsUbuntu.Ubuntu u, boolean wireless, Pairing p, String failure) {
         return row("shellInput", new Values(stored, TermTheme.BUILT_IN, false, false, "0.1", "",
-                new SettingsPage.Connection(wireless, p, PacesetterStatus.APPLIED, failure, false), u));
+                new SettingsPage.Connection(wireless, p, PacesetterStatus.APPLIED, failure, false, false), u));
     }
 
     @Test void 다른_앱을_열어도_모니터로는_처음에_꺼져_있고_누르면_뒤집는다() {
@@ -264,7 +264,7 @@ class SettingsPageTest {
 
     @Test void 스스로_끄기가_무선_디버깅을_꺼_두었으면_다른_앱을_열어도_모니터로는_켜기를_조르지_않는다() {
         Values kept = new Values(Map.of("shellInput", "on"), TermTheme.BUILT_IN, false, false, "0.1", "",
-                new SettingsPage.Connection(false, Pairing.PAIRED, PacesetterStatus.APPLIED, null, true), UBUNTU);
+                new SettingsPage.Connection(false, Pairing.PAIRED, PacesetterStatus.APPLIED, null, true, false), UBUNTU);
         assertEquals(null, row("shellInput", kept).sub(), "상주가 대신하니 무선 디버깅이 꺼져 있어도 쓸 수 있다");
         assertEquals("지금 사용 불가: 무선 디버깅 켜기 필요", shellInput(Map.of("shellInput", "on"), UBUNTU, false, Pairing.PAIRED, null).sub(),
                 "스스로 끄기가 맡지 않았으면 그대로 조른다");
@@ -316,18 +316,39 @@ class SettingsPageTest {
         wirelessRow(wireless("on", true, Pairing.PAIRED, PacesetterStatus.APPLIED), "준비됨", NOTHING, OFF, true);
     }
 
+    @Test void USB_디버깅이_꺼져_스스로_끄기가_쉬면_줄과_설명이_그_뜻을_말한다() {
+        Row ready = row(PocketopSettings.WIRELESS_USE, values(Map.of(PocketopSettings.WIRELESS_USE, "on"), false, false,
+                new SettingsPage.Connection(true, Pairing.PAIRED, PacesetterStatus.APPLIED, null, false, true)));
+        wirelessRow(ready, "준비됨 · USB 디버깅을 켜면 무선 디버깅을 꺼 둠", NOTHING, OFF, true);
+        assertTrue(ready.info().contains("USB 디버깅이 꺼져 있으면"), "까닭은 ⓘ 뒤에");
+        Row off = row(PocketopSettings.WIRELESS_USE, values(Map.of(PocketopSettings.WIRELESS_USE, "on"), false, false,
+                new SettingsPage.Connection(false, Pairing.PAIRED, PacesetterStatus.WIRELESS_OFF, null, false, true)));
+        wirelessRow(off, "무선 디버깅 켜기 필요", OPEN, OFF, false);
+        assertTrue(off.info().contains("USB 디버깅이 꺼져 있으면"), "사람이 꺼 상주가 죽었으면 켜기 필요, 까닭은 ⓘ");
+        Row usb = row(PocketopSettings.WIRELESS_USE, values(Map.of(PocketopSettings.WIRELESS_USE, "on"), false, false,
+                new SettingsPage.Connection(true, Pairing.PAIRED, PacesetterStatus.APPLIED)));
+        assertFalse(usb.info().contains("USB 디버깅이 꺼져 있으면"), "USB 디버깅이 켜져 있으면 말하지 않는다");
+        TestTexts.use("en");
+        try {
+            assertEquals("Ready · turn on USB debugging to keep wireless debugging off", row(PocketopSettings.WIRELESS_USE, values(Map.of(PocketopSettings.WIRELESS_USE, "on"), false, false,
+                    new SettingsPage.Connection(true, Pairing.PAIRED, PacesetterStatus.APPLIED, null, false, true))).sub());
+        } finally {
+            TestTexts.use("ko");
+        }
+    }
+
     @Test void 스스로_끄기가_꺼_둔_무선_디버깅은_켜기_필요가_아니라_준비됨이라_말한다() {
         Row kept = row(PocketopSettings.WIRELESS_USE, values(Map.of(PocketopSettings.WIRELESS_USE, "on"), false, false,
-                new SettingsPage.Connection(false, Pairing.PAIRED, PacesetterStatus.APPLIED, null, true)));
+                new SettingsPage.Connection(false, Pairing.PAIRED, PacesetterStatus.APPLIED, null, true, false)));
         wirelessRow(kept, "준비됨 · 무선 디버깅은 꺼 둠", NOTHING, OFF, true);
         assertTrue(kept.on(), "스위치는 '쓰기' 라 켜진 채로");
         Row on = row(PocketopSettings.WIRELESS_USE, values(Map.of(PocketopSettings.WIRELESS_USE, "on"), false, false,
-                new SettingsPage.Connection(true, Pairing.PAIRED, PacesetterStatus.APPLIED, null, true)));
+                new SettingsPage.Connection(true, Pairing.PAIRED, PacesetterStatus.APPLIED, null, true, false)));
         assertEquals("준비됨", on.sub(), "폰의 무선 디버깅이 켜져 있으면 실제 상태대로 (아직 끄지 않았거나 사람이 켰다)");
         TestTexts.use("en");
         try {
             assertEquals("Ready · wireless debugging kept off", row(PocketopSettings.WIRELESS_USE, values(Map.of(PocketopSettings.WIRELESS_USE, "on"), false, false,
-                    new SettingsPage.Connection(false, Pairing.PAIRED, PacesetterStatus.APPLIED, null, true))).sub());
+                    new SettingsPage.Connection(false, Pairing.PAIRED, PacesetterStatus.APPLIED, null, true, false))).sub());
         } finally { TestTexts.use("ko"); }
     }
 

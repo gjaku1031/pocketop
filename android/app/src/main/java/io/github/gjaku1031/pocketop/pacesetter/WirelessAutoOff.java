@@ -36,7 +36,7 @@ import java.util.concurrent.Executors;
  *     무선 디버깅을 다시 켜고 상주를 다시 띄운다. 그 뒤로는 스스로 끄지 않는다. 머리줄에 알린다. 바쁨·횟수 넘김은 산 것으로 보고,
  *     앱의 서명 키를 못 써 물어보지 못하면 다음 확인을 기다린다 (끝까지 모르면 표시 없이 되돌린다). 설정을 다시 켜면 표시를 지운다.</li>
  * <li>꺼진 동안 상주를 셸로 띄워야 하면({@link #needShell}: 상주가 죽음, 새 APK, 목표 주사율이 바뀜) {@value #VERIFY_MS}ms 뒤 상주를 다시 보고,
- *     하나라도 답하지 않으면 스스로 켠다. 켜지면 상주를 띄우는 길(무선 디버깅 켜짐을 듣는 쪽)이 돌고, {@value #RELAUNCH_MS}ms 뒤 다시 끌지 본다.
+ *     하나라도 답하지 않으면 스스로 켠다. USB 디버깅이 꺼져 있으면 켜지 않는다: 켠 뒤 다시 끌 수 없어, 사람이 끈 것을 되돌리기만 한다. 켜지면 상주를 띄우는 길(무선 디버깅 켜짐을 듣는 쪽)이 돌고, {@value #RELAUNCH_MS}ms 뒤 다시 끌지 본다.
  *     설정 권한이 없으면 지금처럼 켜 달라고 알린다. 고리가 돌지 않게 스스로 켜는 사이를 잇달수록 늘린다 ({@link #gap}, {@link #streakNow}).</li>
  * <li>사람이 켠 것(개발자 옵션·가이드·'무선 디버깅' 스위치·페어링)은 {@value #HAND_MS}ms 동안 끄지 않는다. 앱이 켠 것과는 켜기 직전의 표시로 가른다.</li>
  * <li>스스로 끈 것은 폰을 다시 켠 뒤의 다시 켜기({@link WirelessReturn})에 표시를 남기지 않는다: 다음 부팅에 다시 켜지고, 상주를 띄운 뒤 다시 끈다.</li>
@@ -291,13 +291,41 @@ public final class WirelessAutoOff {
     }
 
     /**
-     * 무선 디버깅이 꺼진 것을 스스로 끄기가 맡고 있는가: 설정이 켜져 있고, "끄니 죽음" 표시가 없고, 일꾼 상주가 산다. 싸다 (아무 스레드).
+     * 무선 디버깅이 꺼진 것을 스스로 끄기가 맡고 있는가: 설정이 켜져 있고, "끄니 죽음" 표시가 없고, USB 디버깅이 켜져 있고, 일꾼 상주가 산다. 싸다 (아무 스레드).
      * 설정 화면이 "켜기 필요" 대신 "준비됨" 을 말하고, 폰을 다시 켠 뒤의 다시 켜기가 켜 달라고 알리지 않을 때 쓴다.
+     * USB 디버깅이 꺼진 채 무선 디버깅이 꺼졌으면 adbd 가 내려가 상주도 죽었다: 맡은 것이 아니다 ({@link #usbBlocks})
      *
      * @return 맡고 있다
      */
     public boolean keepsOff() {
-        return PocketopSettings.wirelessAutoOff(app) && !prefs().getBoolean(KILLS, false) && ShellWorker.of(app).alive();
+        return PocketopSettings.wirelessAutoOff(app) && !prefs().getBoolean(KILLS, false) && usbDebugging() && ShellWorker.of(app).alive();
+    }
+
+    /**
+     * 스스로 끄기가 USB 디버깅이 꺼져 있어서만 쉬는가: 설정이 켜져 있고 "끄니 죽음" 표시가 없는데 USB 디버깅이 꺼져 있다. 싸다 (아무 스레드).
+     * AOSP {@code AdbService.stopAdbd} 는 USB·무선 디버깅이 둘 다 꺼질 때 {@code ctl.stop adbd} 를 하고, init 이 adbd 서비스를 멈추면
+     * 그 아래에서 뜬 셸 상주도 함께 죽는다 (S24U 12-21: 사람이 무선 디버깅을 끄자 상주 셋이 다 새 pid 로 다시 떴다).
+     * 설정 화면의 줄·ⓘ 와 {@code pocketop status} 가 "USB 디버깅을 켜면 꺼 둠" 을 말할 때 쓴다. 앱이 USB 디버깅을 켜지는 않는다
+     *
+     * @return USB 디버깅만 켜면 스스로 끌 수 있다
+     */
+    public boolean usbBlocks() {
+        return PocketopSettings.wirelessAutoOff(app) && !prefs().getBoolean(KILLS, false) && !usbDebugging();
+    }
+
+    /**
+     * {@code pocketop status} 의 무선 디버깅 한 줄 (명령의 답이라 영어 벌, 결정 128).
+     *
+     * @param on        폰의 무선 디버깅이 켜져 있다
+     * @param keptOff   꺼진 것을 스스로 끄기가 맡고 있다 ({@link #keepsOff})
+     * @param usbBlocks 스스로 끄기가 USB 디버깅이 꺼져 있어 쉰다 ({@link #usbBlocks})
+     * @return "Wireless debugging: On · turn on USB debugging to keep wireless debugging off" 꼴
+     */
+    public static String statusLine(boolean on, boolean keptOff, boolean usbBlocks) {
+        String state = Texts.get(on ? R.string.home_wireless_on : R.string.home_wireless_off);
+        if (usbBlocks) state += " · " + Texts.get(R.string.wireless_usb_hint);
+        else if (!on && keptOff) state += " · " + Texts.get(R.string.pocketop_wireless_kept_off);
+        return Texts.get(R.string.pocketop_wireless, state);
     }
 
     /** 계기 하나를 받아 그 계기의 때만큼 뒤에 본다 */
@@ -359,6 +387,8 @@ public final class WirelessAutoOff {
         String head = "무선 디버깅 스스로 끄기 (" + why + "): ";
         if (!PocketopSettings.wirelessAutoOff(app) || WirelessDebugging.on(app)) return;
         if (missing == null) { Log.i(TAG, head + "상주가 모두 답함 → 켜지 않음"); return; }
+        // USB 디버깅이 꺼져 있으면 켠 뒤에 다시 끌 수 없다 (끄면 adbd 와 상주가 함께 내려간다): 사람이 끈 것을 되돌리기만 한다 (S24U 12-21)
+        if (!usbDebugging()) { Log.i(TAG, head + missing + "가 답하지 않으나 USB 디버깅 꺼짐 → 켜지 않음 (켜면 다시 끌 수 없다)"); return; }
         long now = SystemClock.elapsedRealtime();
         streak = streakNow(streak, lastOnAt < 0 ? Long.MAX_VALUE : now - lastOnAt);
         long wait = lastOnAt < 0 ? 0 : lastOnAt + gap(streak) - now;
@@ -381,8 +411,11 @@ public final class WirelessAutoOff {
         WirelessDebugging.Failure f = WirelessDebugging.set(app, true);
         Log.i(TAG, head + missing + "가 답하지 않음 → 다시 띄우려고 무선 디버깅을 " + (f == null ? "켬, " + RELAUNCH_MS / 1000 + "초 뒤 다시 끌지 봄" : "켜지 못함 (" + f + ")")
                 + " · 다음 스스로 켜기는 " + gap(streak) / 1000 + "초 뒤부터");
-        if (f == null) soon(Trigger.RELAUNCHED);
-        else MonitorPacesetter.of(app).remindWireless();
+        if (f == null) {
+            // 사람이 방금 끈 것을 앱이 말없이 켜면 "꺼도 안 꺼진다" 로 보인다: 왜 켰는지 머리줄(모니터 구석)에 알린다
+            toast(false, Texts.get(R.string.wireless_auto_off_relaunch));
+            soon(Trigger.RELAUNCHED);
+        } else MonitorPacesetter.of(app).remindWireless();
     }
 
     /** @param last 마지막 확인 (그 뒤로는 확인 중이 아니다) */

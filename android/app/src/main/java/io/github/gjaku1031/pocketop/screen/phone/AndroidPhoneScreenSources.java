@@ -176,7 +176,14 @@ final class AndroidPhoneScreenSources {
                     install.addListener(l);
                     io.github.gjaku1031.pocketop.shellinput.ShellInput input = io.github.gjaku1031.pocketop.shellinput.ShellInput.of(act);
                     input.watchNotice(c);
+                    // 무선 디버깅 줄: 폰 설정·빠른 타일에서 바꾼 무선 디버깅과 USB 디버깅을 바로 비춘다 (USB 디버깅이 꺼져 있으면 스스로 끄기가 쉰다)
+                    android.database.ContentObserver adb = new android.database.ContentObserver(h) {
+                        @Override public void onChange(boolean self) { c.run(); }
+                    };
+                    WirelessDebugging.watch(act, adb);
+                    act.getContentResolver().registerContentObserver(android.provider.Settings.Global.getUriFor(android.provider.Settings.Global.ADB_ENABLED), false, adb);
                     return () -> {
+                        act.getContentResolver().unregisterContentObserver(adb);
                         input.unwatchNotice(c);
                         AndroidNotices.of(act).skip.removeObserver(c);
                         updates.removeObserver(c);
@@ -236,7 +243,8 @@ final class AndroidPhoneScreenSources {
                 new SettingsPage.Connection(WirelessDebugging.on(act), io.github.gjaku1031.pocketop.pacesetter.MonitorPacesetter.of(act).pairing(),
                         io.github.gjaku1031.pocketop.pacesetter.MonitorPacesetter.of(act).status(),
                         io.github.gjaku1031.pocketop.shellinput.ShellInput.of(act).failure(),
-                        io.github.gjaku1031.pocketop.pacesetter.WirelessAutoOff.of(act).keepsOff()),
+                        io.github.gjaku1031.pocketop.pacesetter.WirelessAutoOff.of(act).keepsOff(),
+                        io.github.gjaku1031.pocketop.pacesetter.WirelessAutoOff.of(act).usbBlocks()),
                 UbuntuInfo.of(act).read());
     }
 

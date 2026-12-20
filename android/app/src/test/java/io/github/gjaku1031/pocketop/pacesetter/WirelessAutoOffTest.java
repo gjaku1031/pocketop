@@ -9,6 +9,7 @@ import io.github.gjaku1031.pocketop.settings.CommandLocked;
 import io.github.gjaku1031.pocketop.settings.PocketopSettings;
 import io.github.gjaku1031.pocketop.settings.ServerLocked;
 import io.github.gjaku1031.pocketop.shellworker.WorkerDoor;
+import io.github.gjaku1031.pocketop.text.TestTexts;
 
 import org.junit.jupiter.api.Test;
 
@@ -87,5 +88,17 @@ class WirelessAutoOffTest {
     @Test void 서버는_바꾸지_못하고_이_폰의_명령으로는_바꾼다() {
         assertTrue(ServerLocked.locked(PocketopSettings.WIRELESS_AUTO_OFF), "원격 서버는 폰의 무선 디버깅을 끄고 켜게 하지 못한다");
         assertFalse(CommandLocked.locked("pocketop", PocketopSettings.WIRELESS_AUTO_OFF), "adb 로 디버깅하는 개발자가 명령으로 끈다 (settings set 은 개발자 옵션 등급)");
+    }
+
+    @Test void 상태_출력의_무선_디버깅_줄은_실제_켜짐과_USB_디버깅_때문에_쉬는지를_말한다() {
+        TestTexts.use("en");
+        try {
+            assertEquals("Wireless debugging: On · turn on USB debugging to keep wireless debugging off", WirelessAutoOff.statusLine(true, false, true));
+            assertEquals("Wireless debugging: Off · kept off by Pocketop", WirelessAutoOff.statusLine(false, true, false));
+            assertEquals("Wireless debugging: Off", WirelessAutoOff.statusLine(false, false, false), "사람이 껐고 스스로 끄기가 맡지 않았다");
+            assertEquals("Wireless debugging: On", WirelessAutoOff.statusLine(true, false, false));
+        } finally {
+            TestTexts.use("ko");
+        }
     }
 }
