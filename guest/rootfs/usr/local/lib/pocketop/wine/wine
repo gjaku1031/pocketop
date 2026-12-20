@@ -82,7 +82,7 @@ def environment(prefix):
     # (입력은 들어간다, F-177). QT_D3D_NO_VBLANK_THREAD=1 이면 Qt 가 6.8 까지의 타이머 길로 돈다. Wine 은 유닉스 환경의 QT_* 를
     # Windows 쪽에 넘기지 않으므로 WINE 을 앞에 붙인다 (Wine 이 떼고 넘긴다). Qt 가 아닌 프로그램에는 아무 일도 없다.
     # 뺄 수 있을 때: 상류 Wine MR 10246(WaitForVBlank 구현)이 깔리는 Hangover 에 들어와 WINEDEBUG=+dxgi 에 "WaitForVBlank … stub" 이 없을 때
-    # 목록: docs/UPSTREAM.md U-18
+    # 목록: docs/UPSTREAM.md U-20
     env.setdefault("WINEQT_D3D_NO_VBLANK_THREAD", "1")
     graphics(env)
     return env
