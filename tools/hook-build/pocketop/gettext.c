@@ -1,4 +1,5 @@
 // Pocketop: 상류에 없는 Pocketop 의 고침 (F-115). 게스트 프로그램의 gettext 가 번역을 게스트에서 찾게 한다.
+// 목록: docs/UPSTREAM.md U-05 (왜 있고 상류의 무엇이 바뀌면 지우는지)
 // build-hook.sh 가 상류 사본의 hook/pocketop/ 에 넣고, patches/pocketop-121-gettext.patch 가 넣는 줄을 단다.
 //
 // 왜: glibc 는 .mo 를 안쪽의 open 으로 열어 훅의 open 을 지나지 않는다. /usr/share/locale 을 안드로이드의 루트에서 찾으니

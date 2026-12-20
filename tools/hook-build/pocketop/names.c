@@ -1,4 +1,5 @@
 // Pocketop 의 새 파일 (DroidDeck 에 없음). 앱의 이름 찾기 소켓이 없거나 답하지 않을 때(DNS_RETRY) 망 없이 답할 수 있는 이름만 답한다.
+// 목록: docs/UPSTREAM.md U-15 (왜 있고 상류의 무엇이 바뀌면 지우는지)
 // 새 훅(DroidDeck#4013)은 이름을 모두 <rootfs>/run/nscd/socket 에 묻고, 소켓이 없으면 localhost 까지 EAI_AGAIN 이었다:
 // 앱의 소켓이 다시 열리기 전의 짧은 틈(소켓 파일이 지워짐, rootfs 를 바꿔 넣음, 앱 프로세스가 바뀜)에 localhost 로 붙는 프로그램이 멈췄다.
 // - rootfs 의 /etc/hosts 에 있는 이름: 그 주소 (glibc 의 files 와 같이 처음부터 끝까지, 주소 32개까지)

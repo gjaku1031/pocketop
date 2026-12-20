@@ -1,4 +1,5 @@
 Pocketop: 상류에 없는 Pocketop 의 고침. 긴 유닉스 소켓 이름도 제 이름의 자리에 파일로 있게 한다: 강제로 죽은 뒤
+목록: docs/UPSTREAM.md U-08 (왜 있고 상류의 무엇이 바뀌면 지우는지).
 남은 소켓을 프로그램이 스스로 보고 지울 수 있다 (LibreOffice 가 말없이 안 열리던 것).
 코드와 까닭은 tools/hook-build/pocketop/long-sock.c 에 있고 build-hook.sh 가 hook/pocketop/long-sock.c 로 넣는다. 이 패치는 부르는 줄만 달고,
 그 코드가 대신하는 상류의 unlink_mapped_unix_socket 을 뺀다. 시험은 test/long-sock-test.sh.

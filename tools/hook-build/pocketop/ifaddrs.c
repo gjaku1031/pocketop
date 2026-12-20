@@ -1,4 +1,5 @@
 // Pocketop: 상류에 없는 고침 (F-174). 안드로이드가 netlink 의 망 장치 목록을 막아도 getifaddrs·if_nameindex 가 장치를 돌려준다.
+// 목록: docs/UPSTREAM.md U-14 (왜 있고 상류의 무엇이 바뀌면 지우는지)
 // build-hook.sh 가 상류 사본의 hook/pocketop/ 에 넣고, patches/pocketop-ifaddrs.patch 가 부르는 줄을 단다. 시험은 test/ifaddrs-test.sh.
 //
 // 왜: 앱(targetSdk 28)은 SELinux 의 untrusted_app_27 이다. 안드로이드 13 부터 그 도메인은 NETLINK_ROUTE 소켓을 bind 하지 못하고

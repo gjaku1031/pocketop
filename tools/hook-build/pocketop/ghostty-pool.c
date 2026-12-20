@@ -1,4 +1,5 @@
 // Pocketop: 상류에 없는 Pocketop 의 고침 (F-155). 터미널(ghostty)이 색을 한꺼번에 많이 묻는 프로그램을 처음 띄울 때 드물게 죽는 것을 막는다.
+// 목록: docs/UPSTREAM.md U-13 (왜 있고 상류의 무엇이 바뀌면 지우는지)
 // build-hook.sh 가 상류 사본의 hook/pocketop/ 에 넣고, patches/pocketop-60-ghostty-pool.patch 가 부르는 줄을 단다 (pidfd.c 바로 뒤: 그 함수를 쓴다).
 //
 // 왜: ghostty 1.3.x 는 셸에 보낼 글을 64바이트 칸에 담아 줄 세우고, 칸은 돌려쓴다 (src/datastruct/segmented_pool.zig). 32칸이 다 차면

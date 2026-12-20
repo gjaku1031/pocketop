@@ -1,4 +1,5 @@
 Pocketop: 상류에 없는 Pocketop 의 고침 (#59). 옛 커널에서 ghostty 가 셸의 끝을 제대로 알게 한다 (빨간 "Command failed" 띠).
+목록: docs/UPSTREAM.md U-12 (왜 있고 상류의 무엇이 바뀌면 지우는지).
 코드와 까닭은 tools/hook-build/pocketop/pidfd.c 에 있고 build-hook.sh 가 hook/pocketop/pidfd.c 로 넣는다. 이 패치는 넣는 줄만 단다.
 시험은 test/pidfd-test.sh.
 

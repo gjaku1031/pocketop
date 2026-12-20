@@ -1,4 +1,5 @@
 Pocketop: 상류에 없는 Pocketop 의 고침 (guest-tar, F-11). 안드로이드가 막는 openat2 의 RESOLVE_BENEATH 를 훅이 걸어서 지킨다 (폴더가 든 압축을 tar 가 못 풀던 것).
+목록: docs/UPSTREAM.md U-16 (왜 있고 상류의 무엇이 바뀌면 지우는지).
 코드와 까닭은 tools/hook-build/pocketop/openat2.c 에 있고 build-hook.sh 가 hook/pocketop/openat2.c 로 넣는다. 이 패치는 부르는 줄만 단다.
 시험은 test/openat2-test.sh. 커널이 openat2 를 알면 전처럼 커널이 한다.
 

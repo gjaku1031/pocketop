@@ -1,4 +1,5 @@
 // Pocketop: 상류에 없는 Pocketop 의 고침 (이전 저장소 #420). 게스트 프로그램(Chrome 등)이 폰 카메라를 웹캠으로 보게 하는 가짜 V4L2 캡처 장치.
+// 목록: docs/UPSTREAM.md U-11 (왜 있고 상류의 무엇이 바뀌면 지우는지)
 // build-hook.sh 가 상류 사본의 hook/pocketop/ 에 넣고, patches/pocketop-420-camera.patch 가 부르는 줄을 단다. 상류 vdec.c(가짜 V4L2 디코더)와 같은 방식.
 //
 // 게스트 프로그램이 /dev/video0 을 열면 커널 장치 대신 memfd 를 주고, 그 fd 의 V4L2 ioctl·poll 을 여기서 답한다. 프레임 버퍼는 그 memfd

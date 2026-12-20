@@ -1,5 +1,6 @@
 // Pocketop: 상류 DroidDeck 에 없는 파일 (F-37). build-hook.sh 가 상류 사본의 hook/pocketop/ 에 넣고,
 // patches/pocketop-rawsys.patch 가 부르는 줄을 단다. 시험은 test/rawsys-test.sh, 새 Claude Code 판을 볼 때는 count-svc.py.
+// 목록: docs/UPSTREAM.md U-01 (이 파일), U-02 (나중에 실린 Go 라이브러리), U-03 (고치지 않는 모듈). 왜 있고 상류의 무엇이 바뀌면 지우는지는 거기에.
 //
 // 어디서 왔나: Cortex (https://github.com/ssfuisu/cortex, Apache-2.0) 1.30.8 의 app/src/main/cpp/hook/bun_syscalls.c
 // (commit 6e9d740a, 1.30.6 2ae595df·1.30.7 47190a58 에서 들어온 것)를 옮기고 고쳤다. DroidDeck 의 훅은 같은 Cortex 훅

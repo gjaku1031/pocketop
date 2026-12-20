@@ -1,4 +1,5 @@
 // Pocketop: 상류에 없는 Pocketop 의 고침 (F-165). 긴 유닉스 소켓 이름도 제 이름의 자리에 파일로 있게 한다.
+// 목록: docs/UPSTREAM.md U-08 (왜 있고 상류의 무엇이 바뀌면 지우는지)
 // build-hook.sh 가 상류 사본의 hook/pocketop/ 에 넣고, patches/pocketop-165-long-sock.patch 가 부르는 줄을 단다.
 //
 // 왜: sockaddr_un 의 이름은 108바이트까지인데 rootfs 의 경로가 55자라, 게스트에서 53자가 넘는 이름은 커널에 그대로 줄 수 없다.
