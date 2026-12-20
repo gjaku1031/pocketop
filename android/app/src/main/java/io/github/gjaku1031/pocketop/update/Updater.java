@@ -11,12 +11,12 @@ import java.util.List;
 import java.util.function.Consumer;
 
 /**
- * 자체 업데이트 (#6): 고른 채널({@link Channel}, #28)의 최신 GitHub Release 확인 → APK 받기 → PackageInstaller 로 설치.
+ * 자체 업데이트: 고른 채널({@link Channel})의 최신 GitHub Release 확인 → APK 받기 → PackageInstaller 로 설치.
  * Pocketop 이 켜질 때(PocketopService 시작)와 그 뒤 한 시간마다 확인하고, 새 버전은 {@link UpdateOffer} 가 Pocketop 알림으로 묻는다.
- * 설치가 끝나면 이 프로세스는 내려가고, 새 버전의 PocketopService 는 AutoStartReceiver 가 띄운다 (#28).
+ * 설치가 끝나면 이 프로세스는 내려가고, 새 버전의 PocketopService 는 AutoStartReceiver 가 띄운다.
  *
  * 여기엔 진행 규칙만 둔다 (busy 잠금, 같은 버전 한 번만 알리기, 설치 시간 초과, 지난 세션 결과 무시 …).
- * 바깥 일은 seam 셋 뒤에: 릴리스 읽기 {@link ReleaseSource}, APK 설치 {@link ApkInstaller}, 실행 {@link Runner} (#79).
+ * 바깥 일은 seam 셋 뒤에: 릴리스 읽기 {@link ReleaseSource}, APK 설치 {@link ApkInstaller}, 실행 {@link Runner} (시험은 가짜로 바꾼다).
  * 상태는 메인 스레드에서만 바꾼다. 네트워크·파일 일은 뒷 스레드에서 하고 결과를 메인으로 넘긴다.
  * Context 는 이 필드에 두지 않는다 (static 싱글턴이라 누수 경고): 필요한 곳에서 받는다. 결과 PendingIntent 용 application context 만 SystemInstaller 가 든다.
  */
@@ -32,6 +32,12 @@ public final class Updater {
 
     private static Updater instance;
 
+    /**
+     * 프로세스에 하나인 것을 꺼낸다. 처음 부를 때 GitHub·PackageInstaller·메인 Handler 로 만든다.
+     *
+     * @param c 아무 Context (쥐지 않는다)
+     * @return 늘 같은 것
+     */
     public static synchronized Updater get(Context c) {
         if (instance == null) {
             Context app = c.getApplicationContext();
@@ -69,9 +75,24 @@ public final class Updater {
     }
 
     // ================= 상태 =================
+    /**
+     * 지금 상태. 아무 스레드에서나 읽어도 된다 (바꾸지 않는 값).
+     *
+     * @return 지금 상태 (null 아님)
+     */
     public UpdateState state() { return state; }
 
+    /**
+     * 상태가 바뀌면 부를 것을 단다. 메인 스레드에서 단다.
+     *
+     * @param r 메인 스레드에서 불린다
+     */
     public void addObserver(Runnable r) { observers.add(r); }
+    /**
+     * {@link #addObserver} 로 단 것을 뗀다.
+     *
+     * @param r 단 것과 같은 객체
+     */
     public void removeObserver(Runnable r) { observers.remove(r); }
 
     private void set(UpdateState s) {
@@ -79,23 +100,49 @@ public final class Updater {
         for (Runnable r : new ArrayList<>(observers)) r.run();
     }
 
-    /** 토큰 만료까지 남은 날 (모르면 null) */
+    /**
+     * 토큰 만료까지 남은 날.
+     *
+     * @return 다 채운 날 수 (지났으면 음수). 만료를 모르면(토큰 없음·classic 토큰) null
+     */
     public Long tokenDaysLeft() {
         Instant e = source.tokenExpiry();
         return e == null ? null : TokenExpiry.daysLeft(e, Instant.now());
     }
 
+    /**
+     * 토큰 만료 시각 (마지막 응답 머리에서 읽은 것).
+     *
+     * @return 만료 시각. 모르면 null
+     */
     public Instant tokenExpiry() { return source.tokenExpiry(); }
 
-    /** 저장된 토큰이 있는지 (풀어 보지는 않는다, 메인 스레드용) */
+    /**
+     * 저장된 토큰이 있는지 (풀어 보지는 않는다, 메인 스레드용).
+     *
+     * @return 있으면 true
+     */
     public boolean hasToken() { return source.hasToken(); }
 
-    /** 저장된 토큰이 있는데 저장소가 공개돼 더 쓰지 않는다 */
+    /**
+     * 저장된 토큰이 있는데 저장소가 공개돼 더 쓰지 않는지.
+     *
+     * @return 그렇다면 true ({@link TokenOffer} 가 지울지 묻는다)
+     */
     public boolean tokenUnneeded() { return source.tokenUnneeded(); }
 
-    /** 시험용 debug 종류가 깔려 있다 ({@link Installed#devBuild}) */
+    /**
+     * 시험용 debug 종류가 깔려 있는지 ({@link Installed#devBuild}).
+     *
+     * @return debug 빌드면 true
+     */
     public boolean devBuild() { return installed().devBuild; }
 
+    /**
+     * 깔린 Pocketop 의 번호.
+     *
+     * @return versionCode (프로세스 동안 바뀌지 않는다)
+     */
     public int installedCode() { return installed().versionCode; }
 
     /**
@@ -107,10 +154,18 @@ public final class Updater {
         return installed;
     }
 
-    /** 업데이트 타일 글자: 지금 상태 + 토큰 만료 + 개발 빌드면 배지 없음 (#109) */
+    /**
+     * 업데이트 타일 글자: 지금 상태 + 토큰 만료 + 개발 빌드면 배지 없음.
+     *
+     * @return 그릴 글자
+     */
     public UpdateState.Tile tile() { return state.tile(tokenDaysLeft(), installed().devBuild); }
 
-    /** 상태 한 줄 (설정 화면, pocketop_status). 아무 스레드에서나 불러도 된다: 바꾸지 않는 값만 읽는다 */
+    /**
+     * 상태 한 줄 (설정 화면, pocketop_status). 아무 스레드에서나 불러도 된다: 바꾸지 않는 값만 읽는다.
+     *
+     * @return "윗줄 · 아랫줄" 꼴 (앱의 언어)
+     */
     public String line() {
         UpdateState.Tile t = tile();
         return t.label + (t.sub == null || t.sub.isEmpty() ? "" : " · " + t.sub);
@@ -124,7 +179,13 @@ public final class Updater {
     }
 
     // ================= 토큰 =================
-    /** 붙여 넣은 토큰을 뒷 스레드에서 암호화해 저장하고(Keystore), 끝나면 메인에서 onSaved 또는 onError 를 부른 뒤 확인한다 */
+    /**
+     * 붙여 넣은 토큰을 뒷 스레드에서 암호화해 저장하고(Keystore), 끝나면 메인에서 onSaved 또는 onError 를 부른 뒤 확인한다.
+     *
+     * @param t       붙여 넣은 토큰 (앞뒤 빈칸은 뗀다)
+     * @param onSaved 저장했을 때 (메인 스레드, 그 뒤 곧 확인)
+     * @param onError 저장하지 못했을 때 (메인 스레드)
+     */
     public void setToken(String t, Runnable onSaved, Runnable onError) {
         String trimmed = t.trim();
         runner.background("pocketop-update-token", () -> {
@@ -158,6 +219,7 @@ public final class Updater {
         runner.post(tick);
     }
 
+    /** 주기 확인을 멈춘다 (PocketopService 가 내려갈 때) */
     public void stopPeriodic() { runner.cancel(tick); }
 
     // ================= 채널 =================
@@ -211,7 +273,11 @@ public final class Updater {
     }
 
     // ================= 받기 =================
-    /** 새 버전 APK 를 앱 캐시에 받고 확인한 뒤 onReady 를 부른다 (메인 스레드) */
+    /**
+     * 새 버전 APK 를 앱 캐시에 받고 확인한 뒤 onReady 를 부른다 (메인 스레드). 다른 일이 돌거나 알던 새 버전이 없으면 아무것도 하지 않는다.
+     *
+     * @param onReady 받았을 때 (메인 스레드, 보통 곧 {@link #install})
+     */
     public void download(Runnable onReady) {
         Release r = state.release;
         if (busy || r == null) return;
@@ -274,6 +340,8 @@ public final class Updater {
     /**
      * 설치 중에 타일을 다시 눌렀을 때: 새 세션을 만들지 않고 그 세션의 시스템 확인 창을 다시 띄운다
      * (확인 창이 다른 앱에 가려진 경우). 아직 세션을 쓰는 중이면 아무것도 하지 않는다.
+     *
+     * @param c 확인 창을 띄울 Context (앞에 있는 Activity)
      */
     public void reopenInstall(Context c) {
         if (state.phase != UpdateState.Phase.INSTALLING || installConfirm == null) return;

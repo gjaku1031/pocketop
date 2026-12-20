@@ -11,6 +11,11 @@ public enum Channel {
 
     Channel(String tag) { this.tag = java.util.regex.Pattern.compile(tag); }
 
-    /** 저장된 설정 값 ({@code PocketopSettings.UPDATE_CHANNEL}) */
+    /**
+     * 저장된 설정 값으로 채널을 고른다.
+     *
+     * @param stored {@code PocketopSettings.UPDATE_CHANNEL} 의 값 ("dev"·"stable", null 이어도 된다)
+     * @return "dev" 면 개발판, 그 밖에는(모르는 값 포함) 안정판
+     */
     public static Channel of(String stored) { return "dev".equals(stored) ? DEV : STABLE; }
 }

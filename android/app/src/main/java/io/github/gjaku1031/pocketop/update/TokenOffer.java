@@ -20,7 +20,12 @@ public final class TokenOffer {
     private final BiConsumer<PocketopRequest, Consumer<Outcome>> ask;
     private boolean asked;
 
-    /** @param ask 알림에 세운다. 답은 메인 스레드로 */
+    /**
+     * 권유를 만든다. 만들 때 updater 의 바뀜을 듣기 시작한다 (떼지 않는다: 프로세스만큼 산다).
+     *
+     * @param updater 토큰이 필요 없어졌는지 알려 줄 쪽
+     * @param ask     알림에 세운다. 답은 메인 스레드로
+     */
     public TokenOffer(Updater updater, BiConsumer<PocketopRequest, Consumer<Outcome>> ask) {
         this.updater = updater;
         this.ask = ask;

@@ -35,12 +35,23 @@ public final class Release {
     private static final Pattern NAME_LINE = Pattern.compile("(?m)^versionName:\\s*(\\S+)\\s*$");
     private static final Pattern COMMIT_LINE = Pattern.compile("(?m)^- (.+) \\([0-9a-f]{7,40}\\)\\s*$");
 
-    /** 사람에게 보일 판: 이름에서 커밋을 뗀 것 (0.1.0, 0.1.0-dev.481234). 옛 개발판은 이름이 커밋뿐이라 번호 */
+    /**
+     * 사람에게 보일 판.
+     *
+     * @return 이름에서 커밋을 뗀 것 (0.1.0, 0.1.0-dev.481234). 옛 개발판은 이름이 커밋뿐이라 versionCode
+     */
     public String label() {
         return versionName.matches("\\d+\\.\\d+\\.\\d+(-.*)?") ? versionName.replaceFirst("\\+.*", "") : String.valueOf(versionCode);
     }
 
-    /** 릴리스 하나의 응답 JSON 을 읽는다. 그 채널의 것이 아니거나 모양이 다르면 {@link UpdateFailure.Reason#NO_RELEASE}. */
+    /**
+     * 릴리스 하나의 응답 JSON 을 읽는다.
+     *
+     * @param json    GitHub releases API 의 릴리스 하나
+     * @param channel 이 채널의 태그·자산 모양이어야 한다
+     * @return 읽은 릴리스
+     * @throws UpdateFailure 그 채널의 것이 아니거나 모양이 다르면 {@link UpdateFailure.Reason#NO_RELEASE}
+     */
     public static Release parse(String json, Channel channel) throws UpdateFailure {
         try {
             return parse(new JSONObject(json), channel);
@@ -50,8 +61,12 @@ public final class Release {
     }
 
     /**
-     * releases 목록 응답에서 개발판의 가장 큰 번호 (#231, {@link GitHubReleases#latest}). 초안·시험 릴리스(test-*)·안정판·
+     * releases 목록 응답에서 개발판의 가장 큰 번호 ({@link GitHubReleases#latest}). 초안·시험 릴리스(test-*)·안정판·
      * 모양이 다른 릴리스는 건너뛴다.
+     *
+     * @param listJson GitHub releases 목록 응답
+     * @return 개발판 가운데 versionCode 가 가장 큰 것
+     * @throws UpdateFailure 목록을 읽지 못했거나 개발판이 하나도 없다 ({@link UpdateFailure.Reason#NO_RELEASE})
      */
     public static Release pick(String listJson) throws UpdateFailure {
         JSONArray list;

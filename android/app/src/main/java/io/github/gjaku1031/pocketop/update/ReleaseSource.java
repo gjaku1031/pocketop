@@ -4,7 +4,7 @@ import java.time.Instant;
 
 /**
  * {@link Updater} 의 릴리스 읽기 seam: 토큰(있으면 쓴다), 최신 릴리스, APK 받기, 받아 둔 APK.
- * 운영은 {@link GitHubSource} (GitHub + Keystore 토큰 + 앱 캐시), 테스트는 가짜 (#79).
+ * 운영은 {@link GitHubSource} (GitHub + Keystore 토큰 + 앱 캐시), 테스트는 가짜.
  * "뒷 스레드" 라고 적힌 것은 네트워크·Keystore·파일을 쓰므로 메인 스레드에서 부르지 않는다.
  */
 interface ReleaseSource {
