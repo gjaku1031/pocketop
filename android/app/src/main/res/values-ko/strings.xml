@@ -1223,7 +1223,7 @@
     <string name="settings_ubuntu_fresh">최신</string>
     <string name="settings_ubuntu_refresh_sub">파일과 홈은 그대로</string>
     <string name="settings_ubuntu_cut">끊김 — 누르면 이어서</string>
-    <string name="settings_ubuntu_desktop_sub">Wine 포함 약 1.5GB, 빠른 네트워크에서 4분쯤</string>
+    <string name="settings_ubuntu_desktop_sub">약 1.5GB, 빠른 네트워크에서 4분쯤</string>
     <string name="settings_ubuntu_desktop_remove_sub">홈과 직접 설치한 패키지는 유지</string>
     <string name="settings_ubuntu_backup">백업</string>
     <string name="settings_ubuntu_backup_sub">우분투와 앱 설정을 암호화한 파일 하나. 그동안 데스크톱이 닫힘</string>

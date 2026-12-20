@@ -1223,7 +1223,7 @@
     <string name="settings_ubuntu_fresh">Up to date</string>
     <string name="settings_ubuntu_refresh_sub">Files and home are kept</string>
     <string name="settings_ubuntu_cut">Interrupted — tap to resume</string>
-    <string name="settings_ubuntu_desktop_sub">About 1.5 GB with Wine, about 4 minutes on a fast network</string>
+    <string name="settings_ubuntu_desktop_sub">About 1.5 GB, about 4 minutes on a fast network</string>
     <string name="settings_ubuntu_desktop_remove_sub">Home and packages you installed are kept</string>
     <string name="settings_ubuntu_backup">Back up</string>
     <string name="settings_ubuntu_backup_sub">Ubuntu and app settings in one encrypted file. The desktop closes meanwhile</string>
