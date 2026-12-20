@@ -15,6 +15,11 @@ public final class KeyRows extends ViewGroup {
     private final int min;
     private int perRow = 1, cellH;
 
+    /**
+     * 키 줄을 만든다. 칸의 수와 높이는 재어 볼 때 정한다.
+     *
+     * @param c 그릴 화면의 Context
+     */
     public KeyRows(Context c) {
         super(c);
         min = (int) Math.ceil(MIN_DP * c.getResources().getDisplayMetrics().density);

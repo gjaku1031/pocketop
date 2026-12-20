@@ -10,7 +10,7 @@ import android.view.View;
 
 /**
  * 모니터에 데스크탑·문라이트 영상 대신 띄우는 안내 화면: 아이콘 + 제목 + 상태 글 (예: 문라이트 "준비 중", 모니터 안내 {@code MonitorNotice}).
- * 글은 줄바꿈으로 여러 줄. {@link #progress} 면 아이콘 대신 가운데 작은 진행 표시를 돌리고 바탕이 검다 (데스크탑 띄우는 중, #412 ②).
+ * 글은 줄바꿈으로 여러 줄. {@link #progress} 면 아이콘 대신 가운데 작은 진행 표시를 돌리고 바탕이 검다 (데스크탑 띄우는 중).
  * 글이 비면 빈 화면.
  */
 public class IdleView extends View {
@@ -25,6 +25,12 @@ public class IdleView extends View {
     /** 바탕: 안내는 CRUST, 띄우는 중은 검정 */
     private static final int BG = Color.rgb(17, 17, 27);
 
+    /**
+     * 안내 화면을 만든다.
+     *
+     * @param c  그릴 화면의 Context
+     * @param tf 안내 글의 글꼴
+     */
     public IdleView(Context c, Typeface tf) {
         super(c);
         setBackgroundColor(BG);

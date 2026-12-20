@@ -9,7 +9,7 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * 폰 화면의 색 한 벌 (#43, 규격 3.7). 테마가 적은 색에, 적지 않은 것은 앱의 처음 색을 채운다.
+ * 폰 화면의 색 한 벌 (규격 3.7). 테마가 적은 색에, 적지 않은 것은 앱의 처음 색을 채운다.
  * <p>
  * 글은 어떤 테마에서도 읽힌다. 테마는 색을 몇 개만 적을 수 있어서, 밝은 바탕에 어두운 글만 적으면 처음 색인 어두운 타일 위의 글이 사라진다.
  * 그 화면에서는 테마를 풀 줄도 찾지 못한다. 그래서 글과 그 뒤의 색이 {@link #READABLE} 을 넘지 못하면 뒤의 색을 바탕에서 새로 만든다.
@@ -62,8 +62,11 @@ public final class PocketopColors {
     private PocketopColors() { }
 
     /**
+     * 테마가 적은 색으로 화면 색 벌을 만든다. 읽히지 않는 글자색은 읽히게 바꾸고 적지 않은 색은 채운다.
+     *
      * @param declared   테마가 적은 색: 규격의 이름 → 0xAARRGGBB. {@code background} 는 보지 않는다
      * @param background 지금의 바탕 (설정값)
+     * @return 색 벌
      */
     public static PocketopColors of(Map<String, Integer> declared, int background) {
         PocketopColors c = new PocketopColors();
@@ -79,7 +82,13 @@ public final class PocketopColors {
         return c;
     }
 
-    /** 적었지만 읽히지 않아 {@link #of} 가 바꿔 쓰는 색의 이름 (예제 colors.json) */
+    /**
+     * 적었지만 읽히지 않아 {@link #of} 가 바꿔 쓰는 색의 이름 (예제 colors.json)
+     *
+     * @param declared   테마가 적은 색
+     * @param background 지금의 바탕
+     * @return 바뀐 색의 이름들
+     */
     public static List<String> fixed(Map<String, Integer> declared, int background) {
         PocketopColors c = of(declared, background);
         List<String> out = new ArrayList<>();
@@ -87,6 +96,12 @@ public final class PocketopColors {
         return out;
     }
 
+    /**
+     * 그 쓰임의 색.
+     *
+     * @param s 쓰임 (글·막대·카드 따위)
+     * @return 색 0xAARRGGBB
+     */
     public int get(Shade s) { return all.get(s); }
 
     /** 글이 안 읽히는 카드는 바탕에서 글 쪽으로 조금 옮긴 색으로 */
@@ -101,7 +116,12 @@ public final class PocketopColors {
             all.put(s, mix(from, get(Shade.TEXT), f));
     }
 
-    /** 강조색으로 칠한 자리(배지, 큰 단추) 위의 글: 어두운 글과 흰 글 가운데 더 잘 읽히는 것 */
+    /**
+     * 강조색으로 칠한 자리(배지, 큰 단추) 위의 글: 어두운 글과 흰 글 가운데 더 잘 읽히는 것
+     *
+     * @param fill 칠한 색
+     * @return 글자색 (어두운 색 또는 흰색)
+     */
     public static int ink(int fill) { return contrast(Palette.CRUST, fill) >= contrast(0xFFFFFFFF, fill) ? Palette.CRUST : 0xFFFFFFFF; }
 
     /**
@@ -148,10 +168,20 @@ public final class PocketopColors {
     }
 
     // ================= 저장하는 글 =================
-    /** {@code "#rrggbb"} → 색. 꼴이 다르면 null */
+    /**
+     * {@code "#rrggbb"} → 색. 꼴이 다르면 null
+     *
+     * @param hex 글
+     * @return 불투명한 색, 또는 null
+     */
     public static Integer parse(String hex) { return hex != null && hex.matches(io.github.gjaku1031.pocketop.settings.PocketopSettings.HEX_COLOR) ? 0xFF000000 | Integer.parseInt(hex.substring(1), 16) : null; }
 
-    /** {@code "card=#ffffff text=#1d1d1f"} → 이름과 색. 읽을 수 없는 토막은 뺀다 */
+    /**
+     * {@code "card=#ffffff text=#1d1d1f"} → 이름과 색. 읽을 수 없는 토막은 뺀다
+     *
+     * @param saved 저장된 글 (null 은 안 된다)
+     * @return 이름 → 색 (적힌 차례)
+     */
     public static Map<String, Integer> read(String saved) {
         Map<String, Integer> out = new LinkedHashMap<>();
         for (String part : saved.split(" ")) {
@@ -162,7 +192,12 @@ public final class PocketopColors {
         return out;
     }
 
-    /** {@link #read} 가 읽는 글 */
+    /**
+     * {@link #read} 가 읽는 글
+     *
+     * @param colors 이름 → 색
+     * @return 저장할 글
+     */
     public static String write(Map<String, Integer> colors) {
         StringBuilder b = new StringBuilder();
         colors.forEach((name, c) -> b.append(b.length() == 0 ? "" : " ").append(name).append('=').append(Palette.hex(c)));

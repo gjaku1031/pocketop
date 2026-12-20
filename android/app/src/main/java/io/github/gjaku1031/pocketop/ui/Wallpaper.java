@@ -20,7 +20,7 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * 폰 화면의 배경 그림 (#43, 기획서 8.7). 넣을 때 작게 줄이고 흐려서 앱의 폴더에 둔다: 폰 화면을 세울 때 메인 스레드는 작은 파일 하나만 읽고,
+ * 폰 화면의 배경 그림 (기획서 8.7). 넣을 때 작게 줄이고 흐려서 앱의 폴더에 둔다: 폰 화면을 세울 때 메인 스레드는 작은 파일 하나만 읽고,
  * 그림을 준 확장이 사라져도 남는다. 파일의 이름은 내용에서 나오므로 같은 그림은 같은 이름이고, 이름이 다르면 그림이 다르다.
  * 그릴 때는 글이 읽힐 만큼 바탕색을 덮는다 ({@link PocketopColors#veil})
  */
@@ -39,13 +39,21 @@ public final class Wallpaper extends Drawable {
 
     private Wallpaper(Bitmap picture) { this.picture = picture; }
 
-    /** 저장하는 이름의 꼴. 빈 글은 '없음' 이다 */
+    /**
+     * 저장하는 이름의 꼴. 빈 글은 '없음' 이다
+     *
+     * @param name 설정에 저장된 이름
+     * @return UUID.png 꼴이거나 빈 글이면 참
+     */
     public static boolean valid(String name) { return name.matches("([0-9a-f-]{36}\\.png)?"); }
 
     /**
      * 그림을 폴더에 넣는다. 메인 스레드에서 부르지 않는다
      *
+     * @param folder 배경 그림 폴더
+     * @param image  고른 그림 파일
      * @return 설정 {@code phoneWallpaper} 에 둘 이름
+     * @throws IOException 그림을 읽지 못했거나 쓰지 못했다
      */
     public static String keep(File folder, File image) throws IOException {
         BitmapFactory.Options o = new BitmapFactory.Options();
@@ -72,13 +80,25 @@ public final class Wallpaper extends Drawable {
         return name;
     }
 
-    /** 그 이름들만 남기고 지운다 */
+    /**
+     * 그 이름들만 남기고 지운다
+     *
+     * @param folder 배경 그림 폴더
+     * @param names  남길 이름들
+     */
     public static void keepOnly(File folder, Set<String> names) {
         File[] files = folder.listFiles((d, n) -> !names.contains(n));
         if (files != null) for (File f : files) if (!f.delete()) Log.w(TAG, "쓰지 않는 배경 그림을 지우지 못함: " + f.getName());
     }
 
-    /** 그 이름의 그림에 바탕색을 덮은 것. 없거나 읽지 못하면 null (바탕색만 칠하면 된다) */
+    /**
+     * 그 이름의 그림에 바탕색을 덮은 것. 없거나 읽지 못하면 null (바탕색만 칠하면 된다)
+     *
+     * @param folder 배경 그림 폴더
+     * @param name   설정에 저장된 이름 (빈 글이면 없음)
+     * @param colors 화면 색 벌 (덮을 바탕색)
+     * @return 배경, 또는 null
+     */
     public static Wallpaper open(File folder, String name, PocketopColors colors) {
         if (name.isEmpty() || !valid(name)) return null;
         Bitmap b = BitmapFactory.decodeFile(new File(folder, name).getPath());
