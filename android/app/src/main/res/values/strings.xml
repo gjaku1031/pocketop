@@ -684,10 +684,9 @@
     <string name="page_hint_pair">Prepare a PC with the steps below, then tap Add PC</string>
     <string name="page_hint_connect">Tap Connect to connect to the selected PC</string>
     <string name="page_hint_show">Tap Show on monitor to switch the monitor to game streaming</string>
-    <string name="page_card_connecting">Connecting…</string>
-    <string name="page_card_connect">Tap to connect</string>
-    <string name="page_card_selected">Selected PC</string>
-    <string name="page_card_select">Tap to select</string>
+    <string name="page_pc_connecting">Connecting…</string>
+    <string name="page_pc_selected">Selected</string>
+    <string name="page_pc_select">Select</string>
     <string name="page_ok">OK</string>
     <string name="page_cancel">Cancel</string>
     <string name="page_add_pc">Add PC</string>

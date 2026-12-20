@@ -131,6 +131,7 @@ PocketopActivity.dispatchKeyEvent ─▶ InputCapture ─▶ KeyRoute ─▶ 폰
 - 화면 가운데 명령을 지나는 것은 설정 페이지뿐이다. 폰 화면의 다른 페이지(소리 출력, 타일, 즐겨찾기 등)는 명령과 같은 기능 코드를 바로 부른다: 누르는 일에 명령의 허용 창이 생기지 않게 (ADR-0072 결정 2 는 하지 않음).
 - 설정 화면에 무엇이 있는지는 `screen/settings/SettingsPage`, 그리기는 `screen/settings/SettingsView` 다. 누르면 `command/ScreenCalls` 로 명령줄과 같은 명령을 부른다 (ADR-0035). 우분투 묶음은 `screen/settings/SettingsUbuntu`, 그 값은 `screen/settings/UbuntuInfo` 가 모은다.
 - 게임 스트리밍의 PC 추가·관리·화질은 설정이 아니라 `screen/moonlight/MoonlightPage` 에 있고, 무엇을 보이는지는 `moonlight/StreamMenu` 다. 같은 명령 코어를 부른다.
+- 페이지를 쪽·칸으로 가르는 판은 `ui/Columns` 하나다: 너비가 칸 수를 정하고 좁으면 한 칸으로 접힌다. 게임 스트리밍 페이지가 두 쪽(상태·PC / 화질·관리)과 화질 두 칸에 쓰고, 설정·소리도 가를 때 이것을 쓴다.
 - 라이선스와 고지는 빌드의 `legalAssets` 가 저장소에서 골라 APK 에 담고 앱의 `screen/settings/Legal` 이 읽는다. 빠진 것은 `tools/ci/legal-check.py` 가 잡는다.
 - 명령 소켓은 명령줄이 보낸 토큰(`pocketop.token`, 앱이 뜰 때마다 새로)을 받는다 (`command/CommandToken`).
 - 무엇을 어떻게 부르는지는 `pocketop help` 가 다 말한다 (인자, `--json`, 등급과 끝 코드). 터미널에 찍히는 글은 앱의 언어와 상관없이 영어다 (결정 128, `Texts.inTerminal`). 앱은 게스트의 에이전트 설정(Claude Code 의 `~/.claude.json` 등)에 아무것도 써넣지 않는다.

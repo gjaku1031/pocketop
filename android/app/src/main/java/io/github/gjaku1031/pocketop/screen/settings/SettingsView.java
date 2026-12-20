@@ -53,8 +53,8 @@ public final class SettingsView {
      * 전에는 줄 안의 ⓘ·켬끔·단추도 {@link #TOUCH} 56dp 에 줄의 위아래 여백 8dp 씩이 더해져 72dp 였다
      */
     private static final int ROW = 48;
-    /** 줄 글의 위아래 여백, 줄 사이 (dp) */
-    private static final int ROW_PAD = 6, ROW_GAP = 3;
+    /** 줄 글의 위아래 여백, 줄 사이 (dp). 같은 꼴의 줄을 그리는 다른 페이지(게임 스트리밍)도 쓴다 */
+    public static final int ROW_PAD = 6, ROW_GAP = 3;
     /**
      * 줄 안 단추의 한 가지 꼴 ({@link #chip}, 주사율 줄의 '변경' 단추가 기준): 보이는 높이 32dp, 글 둘레 좌우 12dp, 모서리 8dp, 글 15sp.
      * 누르는 영역은 그보다 넓게 {@link #ROW} 48dp 이고, 보이는 칸은 그 안에 좌우 {@link #CHIP_INSET_X} 를 띄운다
@@ -494,10 +494,10 @@ public final class SettingsView {
 
     /**
      * 설정 줄·묶음·줄 안 단추의 크기: {@link #press}·{@link #plain} 의 56dp 대신 {@link #ROW} 48dp, 위아래 여백 {@link #ROW_PAD}.
-     * 폰 화면의 다른 페이지(소리)도 설정과 같은 줄로 보이게 쓴다
+     * 폰 화면의 다른 페이지(소리, 게임 스트리밍의 PC·관리·화질 줄)도 설정과 같은 줄로 보이게 쓴다
      *
      * @param c 그릴 화면의 Context
-     * @param v 줄이나 단추
+     * @param v 줄이나 단추 (여백과 가장 작은 크기를 바꾼다)
      */
     public static void slim(Context c, View v) {
         v.setPadding(dp(c, 12), dp(c, ROW_PAD), dp(c, 12), dp(c, ROW_PAD));

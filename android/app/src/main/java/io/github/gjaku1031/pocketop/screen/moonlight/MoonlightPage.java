@@ -1,25 +1,23 @@
 package io.github.gjaku1031.pocketop.screen.moonlight;
 
 import android.app.AlertDialog;
-import android.content.res.ColorStateList;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.Typeface;
-import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
-import android.graphics.drawable.RippleDrawable;
 import android.util.DisplayMetrics;
 import android.util.TypedValue;
 import android.text.InputType;
 import android.text.SpannableString;
+import android.text.SpannableStringBuilder;
 import android.text.Spanned;
+import android.text.style.ForegroundColorSpan;
 import android.text.style.ReplacementSpan;
 import android.view.Gravity;
 import android.view.View;
 import android.view.inputmethod.EditorInfo;
 import android.widget.Button;
 import android.widget.EditText;
-import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -27,6 +25,7 @@ import android.widget.TextView;
 import io.github.gjaku1031.pocketop.headline.PhoneHeadline;
 import io.github.gjaku1031.pocketop.screen.phone.PhoneScreen;
 import io.github.gjaku1031.pocketop.screen.phone.PhoneScreenTiles;
+import io.github.gjaku1031.pocketop.screen.settings.SettingsView;
 import io.github.gjaku1031.pocketop.PocketopActivity;
 import io.github.gjaku1031.pocketop.R;
 import io.github.gjaku1031.pocketop.input.InputCapture;
@@ -37,9 +36,9 @@ import io.github.gjaku1031.pocketop.moonlight.StreamMenu;
 import io.github.gjaku1031.pocketop.moonlight.StreamPc;
 import io.github.gjaku1031.pocketop.session.Session;
 import io.github.gjaku1031.pocketop.text.Texts;
-import io.github.gjaku1031.pocketop.ui.PocketopColors;
 import io.github.gjaku1031.pocketop.ui.Fonts;
 import io.github.gjaku1031.pocketop.ui.Theme;
+import io.github.gjaku1031.pocketop.ui.Columns;
 import io.github.gjaku1031.pocketop.ui.TileGrid;
 import io.github.gjaku1031.pocketop.ui.WrapRow;
 
@@ -52,19 +51,25 @@ import java.util.List;
  * {@link StreamMenu} 가 정한다. 페어링은 누가 시작했든 ({@link MoonlightStream#pair}) 이 페이지에 PIN 이 뜬다 ({@link MoonlightStream#pairingPin}).
  * 연결 순서는 그대로 {@link MoonlightStream} 이 정한다.
  * <p>
- * 배치는 공식 Moonlight(Android) 를 따른다 (로고·아이콘·이름은 따르지 않음): 위에 지금 상태와 단추 띠(마우스·키보드 잡기도 여기), 그 아래 PC 카드 격자
- * (큰 PC 아이콘·이름·상태). 글씨는 16dp 이상(창 포함), 글·바탕 대비는 4.5:1 이상으로 맞췄다.
+ * 배치 (가로 폰 기준, {@link Columns}): 왼쪽 쪽에 지금 상태와 작은 단추 띠(붙기·끊기·마우스·키보드 잡기), PIN, PC 줄 목록
+ * (이름 / 상태 · 주소 | '선택'·'연결'), PC 추가. 오른쪽 쪽에 화질 (짧은 값 하나씩이라 두 칸, 넓으면 셋), 그 아래 고른 PC 의 관리 (드물게 쓴다).
+ * 좁은 화면(세로·작은 창)에서는 한 쪽으로 접혀 왼쪽 것이 먼저 온다. 줄과 단추는 설정 화면과 같은 꼴이다
+ * ({@link SettingsView#slim}·{@link SettingsView#chip}: 48dp, 글 16·14·13sp): 공식 Moonlight 의 큰 정사각 PC 카드와 한 줄을 통째로 쓰던 화질 줄은
+ * 가로 폰에서 너무 크고 하나뿐일 때 휑해 걷었다 (사용자 12-20). 안내·PIN·창의 글씨는 16dp 이상, 글·바탕 대비는 4.5:1 이상으로 맞췄다.
  */
 public final class MoonlightPage {
-    /** Nerd Font(Font Awesome) 아이콘: PC */
-    static final String I_PC = "\uf108";
-    /** 카드 격자의 칸 수 (오른쪽 칸이 절반이던 때 왼쪽 절반 ≈ 440dp 에 카드 ≈ 140dp 로 정했다. 왼쪽이 2/3 이면 ≈ 590dp) */
-    static final int COLUMNS = 3;
     /**
-     * 글씨 크기 (dp, 글꼴 배율이 1 보다 크면 sp 대로 더 크게: {@link #size}). 이 페이지와 그 창의 가장 작은 글씨가 {@link #T_SMALL} 이다
-     * (완료 조건: 16dp 이상)
+     * 페이지의 두 쪽 (왼쪽 상태·PC, 오른쪽 화질·고른 PC 관리) 한 쪽의 가장 작은 너비와 두 쪽 사이 (dp). 가로 폰의 왼쪽 칸(≈ 570dp)이면 두 쪽,
+     * 세로·작은 창이면 한 쪽으로 접혀 위에서 아래로 (왼쪽 것이 먼저)
      */
-    static final float T_SMALL = 16, T_BODY = 18, T_NAME = 20, T_STATE = 22, T_ICON = 52, T_PIN = 64;
+    static final int PANE_MIN = 260, PANE_GAP = 16;
+    /** 화질·관리 칸 하나의 가장 작은 너비 (dp): 쪽 하나(≈ 280dp)에 두 칸, 넓으면 셋 */
+    static final int CELL_MIN = 130, CELL_MAX_COLUMNS = 3;
+    /**
+     * 안내·PIN·창의 글씨 크기 (dp, 글꼴 배율이 1 보다 크면 sp 대로 더 크게: {@link #size}). 그 가운데 가장 작은 글씨가 {@link #T_SMALL} 이다
+     * (16dp 이상). 줄의 글씨는 설정 줄과 같다 ({@link #row})
+     */
+    static final float T_SMALL = 16, T_BODY = 18, T_NAME = 20, T_PIN = 64;
 
     /** PC 의 브라우저에서 열 주소: Apollo 의 README 가 권하는 받는 곳 (2026-12-13 확인) */
     static final String APOLLO_URL = "https://github.com/ClassicOldSong/Apollo/releases";
@@ -78,7 +83,9 @@ public final class MoonlightPage {
     private final PocketopActivity act;
     private final Session session;
     public final ScrollView view;
-    private final LinearLayout list;
+    /** 두 쪽을 담는 판: 왼쪽 {@link #left}, 오른쪽 {@link #right} */
+    private final Columns page;
+    private final LinearLayout left, right;
     /** 스트림 상태가 바뀔 때 다시 그릴지 가르는 기억 (상태 + 글 + PIN + PC 수 + 고른 PC + 모니터 앱 + 화질 + 잡기) */
     private String shown;
     /** 마지막으로 그린 PIN. 새로 뜨면 맨 위로 올린다 */
@@ -107,12 +114,15 @@ public final class MoonlightPage {
         this.act = act;
         this.session = session;
         this.commander = commander;
-        list = new LinearLayout(act);
-        list.setOrientation(LinearLayout.VERTICAL);
-        list.setPadding(28, dp(4), 28, dp(20));   // 가로 28px 은 머리줄(‹ 문라이트)과 줄을 맞춘다
+        left = SettingsView.column(act);
+        right = SettingsView.column(act);
+        page = new Columns(act).setMinColumn(dp(PANE_MIN)).setMaxColumns(2).setGap(dp(PANE_GAP), dp(12));
+        page.setPadding(28, dp(4), 28, dp(20));   // 가로 28px 은 머리줄(‹ 문라이트)과 줄을 맞춘다
+        page.addView(left);
+        page.addView(right);
         view = new ScrollView(act);
         view.setFocusable(false);
-        view.addView(list);
+        view.addView(page);
     }
 
     private MoonlightStream stream() { return session.moonlight(); }
@@ -138,37 +148,48 @@ public final class MoonlightPage {
 
     void rebuild() {
         shown = key();
-        list.removeAllViews();
+        left.removeAllViews();
+        right.removeAllViews();
         MoonlightStream s = stream();
         StreamPc sel = s.selected();
-        list.addView(statusBand(s, sel), wide(0));
+
+        // ----- 왼쪽: 지금 상태와 붙기·끊기, PIN, PC 고르기 (자주 쓰는 것) -----
+        left.addView(statusBand(s, sel), wide(0));
         String pin = s.pairingPin();
-        if (pin != null) list.addView(pinCard(pin, s.message()), wide(dp(14)));
+        if (pin != null) left.addView(pinCard(pin, s.message()), wide(dp(10)));
         // 'PC 추가' 는 안내의 셋째 단계나 PC 목록 아래라 거기서 누르면 맨 위의 PIN 이 화면 밖이다
         if (pin != null && !pin.equals(shownPin)) view.scrollTo(0, 0);
         shownPin = pin;
-
-        // ----- 스트림 PC: 공식 Moonlight 의 PC 목록처럼 큰 카드 격자. 페어링한 PC 만 -----
-        list.addView(section(Texts.get(R.string.page_pcs), null), wide(dp(18)));
-        List<View> cards = new ArrayList<>();
-        for (StreamPc p : s.pcs()) cards.add(pairedCard(s, p, sel != null && sel.uuid.equals(p.uuid)));
-        grid(cards);
+        left.addView(section(Texts.get(R.string.page_pcs), null), wide(dp(14)));
+        List<View> pcs = new ArrayList<>();
+        for (StreamPc p : s.pcs()) pcs.add(pcRow(s, p, sel != null && sel.uuid.equals(p.uuid)));
         List<Step> guide = guide(!s.pcs().isEmpty());
-        for (int i = 0; i < guide.size(); i++) list.addView(stepCard(i + 1, guide.get(i)), wide(dp(10)));
-        if (guide.isEmpty()) list.addView(row(Texts.get(R.string.page_add_pc), null, this::addPc), wide(dp(12)));
+        if (guide.isEmpty()) pcs.add(row(Texts.get(R.string.page_add_pc), null, false, this::addPc));
+        for (int i = 0; i < pcs.size(); i++) left.addView(pcs.get(i), wide(dp(i == 0 ? 6 : SettingsView.ROW_GAP)));
+        for (int i = 0; i < guide.size(); i++) left.addView(stepCard(i + 1, guide.get(i)), wide(dp(10)));
 
+        // ----- 오른쪽: 화질 (짧은 값 하나씩이라 두 칸), 고른 PC 의 관리 (드물게 쓴다: 맨 뒤) -----
+        right.addView(section(Texts.get(R.string.page_quality), Texts.get(R.string.page_quality_next)), wide(0));
+        Columns quality = cells();
+        for (StreamMenu.Row r : StreamMenu.rows(s::setting)) quality.addView(row(r.label(), r.value(), true, () -> pickQuality(r.key())));
+        right.addView(quality, wide(dp(6)));
         if (sel != null) {
-            list.addView(section(sel.name, null), wide(dp(18)));
-            list.addView(row(Texts.get(R.string.page_pc_address), endpoint(sel), () -> addresses(sel)), wide(dp(8)));
-            list.addView(row(Texts.get(R.string.page_pc_pair_again), null, () -> commander.run(StreamMenu.pairAgain(sel))), wide(dp(8)));
-            list.addView(row(Texts.get(R.string.moon_cmd_quit_title), null, () -> confirm(Texts.get(R.string.moon_cmd_quit_title), Texts.get(R.string.page_quit_ask, sel.name),
-                    Texts.get(R.string.page_quit_yes), StreamMenu.quitSession())), wide(dp(8)));
-            list.addView(row(Texts.get(R.string.page_pc_remove), null, () -> confirm(Texts.get(R.string.page_pc_remove), Texts.get(R.string.page_remove_ask, sel.name),
-                    Texts.get(R.string.page_remove_yes), StreamMenu.remove(sel))), wide(dp(8)));
+            right.addView(section(sel.name, null), wide(dp(14)));
+            Columns manage = cells();
+            manage.addWide(row(Texts.get(R.string.page_pc_address), endpoint(sel), true, () -> addresses(sel)));   // 주소는 길다
+            manage.addView(row(Texts.get(R.string.page_pc_pair_again), null, false, () -> commander.run(StreamMenu.pairAgain(sel))));
+            manage.addView(row(Texts.get(R.string.moon_cmd_quit_title), null, false, () -> confirm(Texts.get(R.string.moon_cmd_quit_title), Texts.get(R.string.page_quit_ask, sel.name),
+                    Texts.get(R.string.page_quit_yes), StreamMenu.quitSession())));
+            manage.addView(row(Texts.get(R.string.page_pc_remove), null, false, () -> confirm(Texts.get(R.string.page_pc_remove), Texts.get(R.string.page_remove_ask, sel.name),
+                    Texts.get(R.string.page_remove_yes), StreamMenu.remove(sel))));
+            right.addView(manage, wide(dp(6)));
         }
+    }
 
-        list.addView(section(Texts.get(R.string.page_quality), Texts.get(R.string.page_quality_next)), wide(dp(18)));
-        for (StreamMenu.Row r : StreamMenu.rows(s::setting)) list.addView(row(r.label(), r.value(), () -> pickQuality(r.key())), wide(dp(8)));
+    /** 짧은 줄들을 {@link #CELL_MIN} 칸으로 가르는 판: 설정 줄 사이와 같은 틈 */
+    private Columns cells() {
+        int gap = dp(SettingsView.ROW_GAP);
+        return new Columns(act).setMinColumn(dp(CELL_MIN)).setMaxColumns(CELL_MAX_COLUMNS).setGap(gap * 2, gap);
     }
 
     // ================= 처음 쓰는 사람의 안내 =================
@@ -193,12 +214,13 @@ public final class MoonlightPage {
         c.addView(para(step.text(), T_SMALL, TileGrid.NOTE), wide(dp(6)));
         if (step.url() != null) c.addView(para(step.url(), T_SMALL, TileGrid.ON), wide(dp(8)));
         WrapRow buttons = new WrapRow(act);
-        if (step.url() != null) buttons.addView(button(Texts.get(R.string.page_copy_address), Style.NORMAL, () -> {
+        buttons.setGap(dp(6));
+        if (step.url() != null) buttons.addView(button(Texts.get(R.string.page_copy_address), false, () -> {
             act.copy(step.url());
             act.toast(PhoneHeadline.Toast.INFO, Texts.get(R.string.page_address_copied));
         }));
-        if (step.addPc()) buttons.addView(button(Texts.get(R.string.page_add_pc), Style.PRIMARY, this::addPc));
-        if (buttons.getChildCount() > 0) c.addView(buttons, wide(dp(12)));
+        if (step.addPc()) buttons.addView(button(Texts.get(R.string.page_add_pc), true, this::addPc));
+        if (buttons.getChildCount() > 0) c.addView(buttons, wide(dp(4)));
         return c;
     }
 
@@ -225,18 +247,26 @@ public final class MoonlightPage {
         choose(StreamMenu.title(key), what);
     }
 
-    /** 누르면 무엇을 하거나 창을 여는 줄: 이름, 아래에 지금 값 */
-    private View row(String label, String value, Runnable r) {
+    /**
+     * 누르면 무엇을 하거나 창을 여는 줄: 설정 줄과 같은 꼴 ({@link SettingsView#slim}: 48dp, 이름 16sp, 값 14sp).
+     *
+     * @param label 이름
+     * @param value 이름 아래의 지금 값 (없으면 null)
+     * @param opens 누르면 고르는 창이 뜬다: 오른쪽에 › (설정의 고르기 줄과 같다)
+     * @param r     누르면 할 일
+     */
+    private View row(String label, String value, boolean opens, Runnable r) {
         LinearLayout l = new LinearLayout(act);
-        l.setOrientation(LinearLayout.VERTICAL);
         l.setGravity(Gravity.CENTER_VERTICAL);
-        l.setMinimumHeight(dp(56));
-        l.setPadding(dp(18), dp(10), dp(18), dp(10));
-        l.setBackground(ripple(round(TileGrid.TILE, 0)));
-        l.setFocusable(false);
-        l.addView(para(label, T_BODY, TileGrid.TEXT));
-        if (value != null) l.addView(para(value, T_SMALL, TileGrid.ON));
-        l.setOnClickListener(v -> { r.run(); act.recapture(); });
+        LinearLayout texts = SettingsView.column(act);
+        texts.setPadding(0, dp(SettingsView.ROW_PAD), 0, dp(SettingsView.ROW_PAD));
+        texts.addView(SettingsView.text(act, label, 16, TileGrid.TEXT, true));
+        if (value != null) texts.addView(SettingsView.text(act, value, 14, TileGrid.ACCENT, true));
+        l.addView(texts, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        if (opens) l.addView(SettingsView.text(act, "›", 15, TileGrid.SUB, true));
+        SettingsView.press(act, l, TileGrid.TILE, () -> { r.run(); act.recapture(); });
+        SettingsView.slim(act, l);
+        l.setPadding(dp(14), 0, dp(14), 0);   // 위아래 여백은 글 칸이 갖는다 (설정 줄과 같다)
         return l;
     }
 
@@ -261,35 +291,36 @@ public final class MoonlightPage {
     }
 
     // ================= 상태 띠 =================
-    /** 지금 상태 한 줄 (크게) + 글 + 단추. 단추는 공식 앱에 없는 Pocketop 의 동작이라 늘 보이는 자리에 둔다 */
+    /**
+     * 지금 상태 한 줄 + 글 + 작은 단추 (설정 줄 안 단추와 같은 꼴: {@link SettingsView#chip}). 단추는 공식 앱에 없는 Pocketop 의 동작이라
+     * 늘 보이는 자리(왼쪽 맨 위)에 둔다
+     */
     private View statusBand(MoonlightStream s, StreamPc sel) {
         LinearLayout band = new LinearLayout(act);
         band.setOrientation(LinearLayout.VERTICAL);
-        band.setPadding(dp(18), dp(14), dp(18), dp(16));
+        band.setPadding(dp(14), dp(SettingsView.ROW_PAD + 2), dp(10), dp(2));
         band.setBackground(round(TileGrid.TILE, 0));
         MoonlightStream.State st = s.state();
         String pcName = st == MoonlightStream.State.STREAMING ? s.label() : sel == null ? null : sel.name;
-        band.addView(text("● " + stateTitle(st, sel != null) + (pcName == null ? "" : " · " + pcName), T_STATE, stateColor(st), true));
+        band.addView(SettingsView.text(act, "● " + stateTitle(st, sel != null) + (pcName == null ? "" : " · " + pcName), 16, stateColor(st), true));
         // 페어링 중의 글(어디에 PIN 을 넣는지)은 아래 PIN 칸에 있다
         String msg = s.pairingPin() != null ? null : s.message().isEmpty() ? idleHint(st, sel != null, session.monitorApp()) : s.message();
-        if (msg != null) {
-            TextView m = para(msg, T_SMALL, TileGrid.TEXT);
-            m.setPadding(0, dp(4), 0, 0);
-            band.addView(m);
-        }
+        if (msg != null) band.addView(SettingsView.text(act, msg, 13, TileGrid.SUB, false));
         WrapRow row = new WrapRow(act);
-        row.setGap(dp(12));
         for (Action a : actions(st, session.monitorApp(), sel != null)) {
             switch (a) {
-                case SHOW_ON_MONITOR: row.addView(button(Texts.get(R.string.page_show), Style.PRIMARY, this::showOnMonitor)); break;
-                case CONNECT: row.addView(button(Texts.get(R.string.page_connect), Style.PRIMARY, this::showOnMonitor)); break;
-                case DISCONNECT: row.addView(button(Texts.get(R.string.page_disconnect), Style.NORMAL, s::disconnect)); break;
+                case SHOW_ON_MONITOR: row.addView(button(Texts.get(R.string.page_show), true, this::showOnMonitor)); break;
+                case CONNECT: row.addView(button(Texts.get(R.string.page_connect), true, this::showOnMonitor)); break;
+                case DISCONNECT: row.addView(button(Texts.get(R.string.page_disconnect), false, s::disconnect)); break;
             }
         }
         // 잡기가 꺼지면 되돌릴 길이 단축키뿐이라 이 페이지에도 둔다
         row.addView(toggle(PhoneScreenTiles.I_MOUSE, Texts.get(R.string.pocketop_mouse), act.capture.mouse(), () -> act.capture.toggleMouse(InputCapture.Cause.TILE)));
         row.addView(toggle(PhoneScreenTiles.I_KEYBOARD, Texts.get(R.string.pocketop_keyboard), act.capture.keyboard(), () -> act.capture.toggleKeyboard(InputCapture.Cause.TILE)));
-        band.addView(row, wide(dp(12)));
+        // 단추의 보이는 칸은 48dp 과녁 안에 좌우 4dp 를 띄운다: 단추 사이를 따로 띄우지 않는다
+        LinearLayout.LayoutParams lp = wide(dp(2));
+        lp.setMarginStart(-dp(4));
+        band.addView(row, lp);
         return band;
     }
 
@@ -332,122 +363,116 @@ public final class MoonlightPage {
 
     private void showOnMonitor() { act.openApp(MonitorApp.MOONLIGHT); }
 
-    // ================= PC 카드 =================
-    private View pairedCard(MoonlightStream s, StreamPc p, boolean on) {
-        MoonlightStream.State st = s.state();
-        String hint;
-        int hintColor;
-        String badge = null;
-        if (on && st == MoonlightStream.State.STREAMING) { hint = Texts.get(R.string.page_connected); hintColor = TileGrid.ON; badge = "●"; }
-        else if (on && st == MoonlightStream.State.CONNECTING) { hint = Texts.get(R.string.page_card_connecting); hintColor = TileGrid.CAUTION; }
-        else if (on) { hint = st == MoonlightStream.State.IDLE ? Texts.get(R.string.page_card_connect) : Texts.get(R.string.page_card_selected); hintColor = TileGrid.ON; }
-        else { hint = Texts.get(R.string.page_card_select); hintColor = TileGrid.NOTE; }
-        // 고른 PC 를 누르면 연결 (공식 앱의 PC 누르기 = 시작). 이미 붙었거나 붙는 중이면 아무 일 없음 (끊기는 위 단추)
-        Runnable tap = !on ? () -> s.select(p) : st == MoonlightStream.State.IDLE ? this::showOnMonitor : () -> { };
-        return card(I_PC, on ? TileGrid.ON : TileGrid.ACCENT, badge, p.name, hint, hintColor, endpoint(p), on, tap);
+    // ================= PC 줄 =================
+    /** PC 줄의 상태 글의 색 (뷰 밖에서 시험하려고 색 대신 이름) */
+    enum Tone { ON, CAUTION }
+
+    /**
+     * PC 줄 하나가 보일 것: 이름 아래의 상태 글과 오른쪽 단추의 글. 누르면 하는 일은 단추 글과 같다 ({@link #pcRow}).
+     *
+     * @param state  이름 아래의 상태 (없으면 null: 고르지 않은 PC 는 주소만)
+     * @param tone   상태 글의 색
+     * @param action 오른쪽 단추의 글 (없으면 null: 이미 붙었거나 붙는 중이라 누를 일이 없다)
+     */
+    record PcLook(String state, Tone tone, String action) { }
+
+    /**
+     * PC 줄이 보일 것. 고르지 않은 PC 는 '고르기', 고른 PC 는 연결이 없을 때 '연결' (공식 앱의 PC 누르기 = 시작).
+     * 끊기는 위 상태 띠의 단추다
+     *
+     * @param st 스트림 상태
+     * @param on 고른 PC 인지
+     * @return 상태 글과 단추 글
+     */
+    static PcLook pcLook(MoonlightStream.State st, boolean on) {
+        if (!on) return new PcLook(null, Tone.ON, Texts.get(R.string.page_pc_select));
+        switch (st) {
+            case STREAMING: return new PcLook(Texts.get(R.string.page_connected), Tone.ON, null);
+            case CONNECTING: return new PcLook(Texts.get(R.string.page_pc_connecting), Tone.CAUTION, null);
+            case IDLE: return new PcLook(Texts.get(R.string.page_pc_selected), Tone.ON, Texts.get(R.string.page_connect));
+            default: return new PcLook(Texts.get(R.string.page_pc_selected), Tone.ON, null);
+        }
     }
 
-    /** 카드에 보일 주소: 다른 주소를 더해 두었으면(`debug moon address add …`) 붙을 때 두드리는 차례로 모두 */
+    /**
+     * PC 줄: [이름 / 상태 · 주소 | 단추]. 설정 줄과 같은 꼴이고, 고른 PC 는 설정의 고른 묶음처럼 한 단 밝은 바탕에 초록 이름이다.
+     * 단추는 모양만이고 누름은 줄 전체가 받는다 (설정의 '변경' 줄과 같다)
+     */
+    private View pcRow(MoonlightStream s, StreamPc p, boolean on) {
+        MoonlightStream.State st = s.state();
+        PcLook look = pcLook(st, on);
+        LinearLayout l = new LinearLayout(act);
+        l.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout texts = SettingsView.column(act);
+        texts.setPadding(0, dp(SettingsView.ROW_PAD), 0, dp(SettingsView.ROW_PAD));
+        texts.addView(SettingsView.text(act, p.name, 16, on ? TileGrid.ON : TileGrid.TEXT, true));
+        String where = endpoint(p);
+        SpannableStringBuilder sub = new SpannableStringBuilder();
+        if (look.state() != null) {
+            sub.append(look.state(), new ForegroundColorSpan(look.tone() == Tone.CAUTION ? TileGrid.CAUTION : TileGrid.ON), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            if (!where.isEmpty()) sub.append(" · ");
+        }
+        sub.append(where);
+        if (sub.length() > 0) {
+            TextView t = SettingsView.text(act, "", 13, TileGrid.SUB, false);
+            t.setText(sub);
+            texts.addView(t);
+        }
+        l.addView(texts, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        if (look.action() != null) {
+            TextView side = SettingsView.text(act, look.action(), 15, on ? TileGrid.ON : TileGrid.TEXT, true);
+            SettingsView.chip(act, side, null);   // 모양만 단추: 누름은 줄이 받는다
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+            lp.setMarginStart(dp(6));
+            l.addView(side, lp);
+        }
+        // 고른 PC 를 누르면 연결. 이미 붙었거나 붙는 중이면 아무 일 없음 (끊기는 위 단추)
+        Runnable tap = !on ? () -> s.select(p) : st == MoonlightStream.State.IDLE ? this::showOnMonitor : () -> { };
+        SettingsView.press(act, l, on ? TileGrid.PRESSED : TileGrid.TILE, () -> { tap.run(); act.recapture(); });
+        SettingsView.slim(act, l);
+        l.setPadding(dp(14), 0, dp(look.action() != null ? 0 : 14), 0);   // 위아래 여백은 글 칸이, 오른쪽 끝은 단추의 과녁이 갖는다
+        return l;
+    }
+
+    /** 줄에 보일 주소: 다른 주소를 더해 두었으면(`debug moon address add …`) 붙을 때 두드리는 차례로 모두 */
     private static String endpoint(StreamPc p) {
         StringBuilder b = new StringBuilder();
         for (StreamPc.Endpoint e : p.routes()) b.append(b.length() == 0 ? "" : " · ").append(e.spec());
         return b.toString();
     }
 
-    /** 카드 하나: 큰 아이콘(+ 오른쪽 아래 작은 표시) · 이름 · 상태 · 주소. on 이면 초록 테두리 (타일의 켜짐과 같다) */
-    private View card(String icon, int iconColor, String badge, String name, String hint, int hintColor, String detail,
-                      boolean on, Runnable tap) {
-        FrameLayout card = new FrameLayout(act);
-        card.setBackground(ripple(round(TileGrid.TILE, on ? TileGrid.ON : 0)));
-        card.setFocusable(false);
-        card.setOnClickListener(v -> { tap.run(); act.recapture(); });
-
-        LinearLayout col = new LinearLayout(act);
-        col.setOrientation(LinearLayout.VERTICAL);
-        col.setGravity(Gravity.CENTER_HORIZONTAL);
-        col.setPadding(dp(10), dp(12), dp(10), dp(14));
-        FrameLayout art = new FrameLayout(act);
-        TextView ic = text(icon, T_ICON, iconColor, false);
-        ic.setTypeface(act.iconTypeface());
-        ic.setGravity(Gravity.CENTER);
-        art.addView(ic, new FrameLayout.LayoutParams(dp(84), dp(68), Gravity.CENTER));
-        if (badge != null) {
-            TextView b = text(badge, T_SMALL, TileGrid.ON, false);
-            b.setTypeface(act.iconTypeface());
-            b.setGravity(Gravity.CENTER);
-            GradientDrawable dot = new GradientDrawable();
-            dot.setShape(GradientDrawable.OVAL);
-            dot.setColor(PocketopColors.ink(TileGrid.ON));
-            b.setBackground(dot);
-            art.addView(b, new FrameLayout.LayoutParams(dp(28), dp(28), Gravity.BOTTOM | Gravity.END));
-        }
-        col.addView(art, new LinearLayout.LayoutParams(dp(84), dp(72)));
-        TextView n = text(name, T_NAME, TileGrid.TEXT, true);
-        n.setGravity(Gravity.CENTER);
-        col.addView(n, wide(dp(6)));
-        TextView h = text(hint, T_SMALL, hintColor, true);
-        h.setGravity(Gravity.CENTER);
-        col.addView(h, wide(dp(2)));
-        TextView d = text(detail, T_SMALL, TileGrid.NOTE, false);
-        d.setGravity(Gravity.CENTER);
-        col.addView(d, wide(dp(2)));
-        card.addView(col, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT));
-        return card;
-    }
-
-    /** 카드를 {@link #COLUMNS} 칸씩 줄로. 마지막 줄의 빈칸은 비워 둔다 (카드 너비가 줄마다 같게) */
-    private void grid(List<View> cards) {
-        for (int i = 0; i < cards.size(); i += COLUMNS) {
-            LinearLayout row = new LinearLayout(act);
-            row.setOrientation(LinearLayout.HORIZONTAL);
-            for (int c = 0; c < COLUMNS; c++) {
-                View v = i + c < cards.size() ? cards.get(i + c) : new View(act);
-                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f);
-                lp.setMargins(c == 0 ? 0 : dp(6), 0, c == COLUMNS - 1 ? 0 : dp(6), 0);
-                row.addView(v, lp);
-            }
-            list.addView(row, wide(i == 0 ? dp(8) : dp(12)));
-        }
-    }
-
     // ================= 부품 (이 페이지만) =================
-    private enum Style { PRIMARY, NORMAL }
-
     /**
-     * 큰 단추 (높이 52dp, 18sp). PRIMARY = 초록 바탕에 어두운 글씨, NORMAL = 밝은 글씨.
-     * 바탕은 카드보다 한 단 밝은 색 (처음 색은 SURFACE0: 그 위 글의 대비가 4.5:1 을 넉넉히 넘는다. SURFACE1 은 4.3 남짓)
+     * 작은 단추: 설정 줄 안 단추와 같은 꼴 ({@link SettingsView#chip}: 보이는 칸 32dp·15sp, 과녁 48dp).
+     *
+     * @param label   글
+     * @param primary 이 페이지의 주된 동작 (붙기·PC 추가): 글을 초록으로
+     * @param r       누르면 할 일 (그 뒤 폰 화면이 다시 마우스·키보드를 잡는다)
      */
-    private TextView button(String label, Style style, Runnable r) {
-        int fg = style == Style.PRIMARY ? PocketopColors.ink(TileGrid.ON) : TileGrid.TEXT;
-        TextView b = para(label, T_BODY, fg);   // 글자를 크게 쓰는 폰에서 줄보다 넓으면 자르지 않고 두 줄로
-        Fonts.pocketop(b, true);
-        b.setGravity(Gravity.CENTER);
-        b.setMinHeight(dp(52));
-        b.setPadding(dp(20), 0, dp(20), 0);
-        b.setBackground(ripple(style == Style.PRIMARY ? round(TileGrid.ON, 0) : round(TileGrid.BUTTON, 0)));
-        b.setFocusable(false);
-        b.setOnClickListener(v -> { r.run(); act.recapture(); });
+    private TextView button(String label, boolean primary, Runnable r) {
+        TextView b = SettingsView.text(act, label, 15, primary ? TileGrid.ON : TileGrid.TEXT, true);
+        SettingsView.chip(act, b, () -> { r.run(); act.recapture(); });
         return b;
     }
 
-    /** 켬/끔 단추: 아이콘과 이름. 켜짐은 타일처럼 초록 테두리와 초록 아이콘이다 */
+    /** 켬/끔 단추: 아이콘과 이름. 켜짐은 타일처럼 초록 아이콘이다 */
     private TextView toggle(String icon, String name, boolean on, Runnable r) {
-        TextView b = button(name, Style.NORMAL, r);
+        TextView b = button(name, false, r);
         SpannableString s = new SpannableString(icon + "  " + name);
         s.setSpan(new IconSpan(act.iconTypeface(), on ? TileGrid.ON : TileGrid.NOTE), 0, icon.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         b.setText(s);
         b.setContentDescription(name + ", " + PhoneScreenTiles.captured(on));
-        b.setBackground(ripple(round(TileGrid.BUTTON, on ? TileGrid.ON : 0)));
         return b;
     }
 
-    /** 구역 이름 (18sp) + 오른쪽 작은 글 */
+    /** 구역 이름 (설정 묶음 이름과 같은 16sp) + 오른쪽 작은 글 */
     private View section(String title, String aside) {
         LinearLayout r = new LinearLayout(act);
         r.setGravity(Gravity.BOTTOM);
-        r.addView(text(title, T_BODY, TileGrid.TEXT, true));
+        r.setPadding(dp(4), 0, dp(4), 0);
+        r.addView(SettingsView.text(act, title, 16, TileGrid.TEXT, true));
         if (aside != null) {
-            TextView a = text(aside, T_SMALL, TileGrid.NOTE, false);
+            TextView a = SettingsView.text(act, aside, 13, TileGrid.SUB, false);
             a.setGravity(Gravity.END);
             r.addView(a, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
         }
@@ -536,7 +561,7 @@ public final class MoonlightPage {
         rows.setOrientation(LinearLayout.VERTICAL);
         rows.setPadding(dp(24), dp(6), dp(24), dp(6));
         AlertDialog[] d = new AlertDialog[1];
-        what.forEach((name, r) -> rows.addView(row(name, null, () -> { d[0].dismiss(); r.run(); }), wide(dp(6))));
+        what.forEach((name, r) -> rows.addView(row(name, null, false, () -> { d[0].dismiss(); r.run(); }), wide(dp(6))));
         ScrollView scroll = new ScrollView(act);
         scroll.addView(rows);
         d[0] = show(box(title).setView(scroll).setNegativeButton(Texts.get(R.string.page_cancel), null));
@@ -611,12 +636,6 @@ public final class MoonlightPage {
         if (stroke != 0) d.setStroke(dp(3), stroke);
         return d;
     }
-
-    /** 카드의 글과 같은 쪽의 색: 밝은 카드에서는 어두워진다 */
-    private static ColorStateList press() { return ColorStateList.valueOf(PocketopColors.ink(TileGrid.TILE) & 0xFFFFFF | 60 << 24); }
-
-    /** 누르는 동안 밝아지는 물결 (타일의 눌림처럼 손끝에 답한다). content 가 불투명한 바탕일 때 */
-    private static Drawable ripple(Drawable content) { return new RippleDrawable(press(), content, null); }
 
     private int dp(float v) { return Math.round(v * act.getResources().getDisplayMetrics().density); }
 }

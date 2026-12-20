@@ -658,6 +658,7 @@
 |---|---|---|---|---|
 | `BatteryView` |  |  |  |  |
 | `BufferLayer` |  |  |  |  |
+| `Columns` |  |  |  |  |
 | `FontChoice` |  |  |  |  |
 | `Fonts` |  |  |  |  |
 | `IdleView` |  |  |  |  |
