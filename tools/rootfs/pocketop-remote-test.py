@@ -170,7 +170,7 @@ class FakeSshTest(unittest.TestCase):
     def run_remote(self, *argv, token=TOKEN, wait=True):
         p = subprocess.Popen([sys.executable, str(REMOTE)] + list(argv), stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                              env=self.env(), universal_newlines=True)
-        self.addCleanup(lambda: (p.poll() is None and p.kill(), p.wait(10), p.stdout.close(), p.stderr.close()))
+        self.addCleanup(RemoteTest.finish, p)
         p.stdin.write(token + "\n")
         p.stdin.flush()
         if wait:
