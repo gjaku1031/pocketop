@@ -72,6 +72,13 @@ public final class Command {
     /** 고를 값이 정해진 글 인자 */
     public Command choice(String name, String desc, boolean required, String... choices) { return param(name, "string", desc, required, choices); }
     public Command optInt(String name, String desc) { return param(name, "integer", desc, false, null); }
+    /**
+     * 꼭 줘야 하는 정수 인자.
+     * @param name 인자 이름
+     * @param desc 설명 (앱의 언어)
+     * @return 이 선언 (이어 적기)
+     */
+    public Command integer(String name, String desc) { return param(name, "integer", desc, true, null); }
     public Command optBool(String name, String desc) { return param(name, "boolean", desc, false, null); }
     public Command bool(String name, String desc) { return param(name, "boolean", desc, true, null); }
 
@@ -112,6 +119,17 @@ public final class Command {
      * @return 이 선언 (이어 적기)
      */
     public Command takesScreen() { takesScreen = true; return this; }
+
+    /**
+     * 안 줘도 되는 참·거짓 인자인데 명령줄에서는 {@code --이름} 으로만 받는다 (차례로 준 낱말이 이 인자로 새지 않게).
+     * @param name 인자 이름 (명령줄에서는 {@code --name})
+     * @param desc 설명 (앱의 언어)
+     * @return 이 선언 (이어 적기)
+     */
+    public Command optFlag(String name, String desc) {
+        params.add(new Param(name, "boolean", desc, false, null, true));
+        return this;
+    }
 
     /**
      * 안 줘도 되는 글 인자인데 명령줄에서는 {@code --이름 값} 으로만 받는다 (차례로 준 낱말이 이 인자로 새지 않게).
@@ -203,7 +221,7 @@ public final class Command {
     /** @return 쓰는 법 한 줄: {@code settings set <key> <value>} (꼭 줄 인자는 {@code <>}, 안 줘도 되는 것은 {@code []}) */
     public String usage() {
         StringBuilder sb = new StringBuilder(cli());
-        for (Param p : params) sb.append(p.named ? " [--" + p.name + " <" + p.name + ">]" : p.required ? " <" + p.name + ">" : " [" + p.name + "]");
+        for (Param p : params) sb.append(p.named && p.type.equals("boolean") ? " [--" + p.name + "]" : p.named ? " [--" + p.name + " <" + p.name + ">]" : p.required ? " <" + p.name + ">" : " [" + p.name + "]");
         return sb.toString();
     }
 }

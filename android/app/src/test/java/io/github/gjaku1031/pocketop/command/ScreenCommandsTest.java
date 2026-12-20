@@ -83,8 +83,13 @@ class ScreenCommandsTest {
         @Override public String shot(String screen, String guestPath) { did.add("shot " + screen + " " + guestPath); return "찍음"; }
     };
 
+    final InputCommands.Port input = new InputCommands.Port() {
+        @Override public String keys(int[] codes, boolean real) { did.add((real ? "real " : "keys ") + java.util.Arrays.toString(codes)); return refuse; }
+        @Override public String click(int x, int y, String button) { did.add("click " + x + " " + y + " " + button); return refuse; }
+    };
+
     long clock = 0;
-    final Commands cs = new Commands(c -> ScreenPorts.add(c, new ScreenPorts(monitor, media, home, work), settings), new Gate(from -> developer, () -> clock));
+    final Commands cs = new Commands(c -> ScreenPorts.add(c, new ScreenPorts(monitor, media, home, work, input), settings), new Gate(from -> developer, () -> clock));
 
     /** 부를 때마다 시계를 한 창만큼 밀어 되풀이 한도에 걸리지 않게 (한도 시험만 끈다) */
     boolean tick = true;
@@ -100,6 +105,52 @@ class ScreenCommandsTest {
             assertEquals(want, c.grade(), c.cli());
         }
         for (String n : always) assertNotNull(cs.parse(n).command, n);
+    }
+
+    @Test void 입력_넣기는_개발자_옵션이고_기본은_앱_입구로_묻지_않는다() {
+        Reply r = run(Entrance.GUEST, "input", "key", "Enter").reply();
+        assertEquals(Exit.OK, r.exit, r.text);
+        assertEquals(Exit.OK, run(Entrance.GUEST, "input", "combo", "ctrl+space").reply().exit);
+        assertEquals(Exit.OK, run(Entrance.GUEST, "input", "combo", "ctrl", "alt", "t").reply().exit);
+        assertEquals(Exit.OK, run(Entrance.GUEST, "input", "click", "10", "20", "right").reply().exit);
+        assertEquals(List.of("keys [66]", "keys [113, 62]", "keys [113, 57, 48]", "click 10 20 right"), did);
+        assertTrue(phone.asked.isEmpty(), "기본 길은 폰에 묻지 않는다: " + phone.asked);
+        developer = false;
+        assertEquals(Exit.DEVELOPER_OFF, run(Entrance.GUEST, "input", "key", "a").reply().exit);
+    }
+
+    @Test void 입력_넣기의_real_은_폰_허용을_받고_창에_키를_보인다() {
+        phone.allow = false;
+        Reply r = run(Entrance.GUEST, "input", "combo", "ctrl+c", "--real").reply();
+        assertEquals(Exit.DENIED, r.exit, r.text);
+        assertTrue(did.isEmpty(), "거절하면 넣지 않는다");
+        assertTrue(phone.asked.get(0).contains("ctrl+c") && phone.asked.get(0).contains("앞에 있는 앱"), phone.asked.toString());
+        phone.allow = true;
+        assertEquals(Exit.OK, run(Entrance.GUEST, "input", "key", "a", "--real").reply().exit);
+        assertEquals(List.of("real [29]"), did);
+    }
+
+    @Test void 입력_넣기는_키보드_키만_받고_폰의_키와_모르는_이름은_묻기_전에_거절한다() {
+        phone.allow = true;
+        for (String[] argv : new String[][]{{"input", "key", "home_button"}, {"input", "key", "power"}, {"input", "key", "back"}, {"input", "key", "volume_up"},
+                {"input", "key", "ctrl+c"}, {"input", "combo", "a+b+c+d+e+f+g"}, {"input", "combo", "a+a"}, {"input", "key", "26"}, {"input", "combo", "3; reboot"},
+                {"input", "click", "-1", "5"}, {"input", "click", "5", "99999"}, {"input", "click", "5", "5", "side"}}) {
+            Reply r = run(Entrance.GUEST, argv).reply();
+            assertTrue(r.error, String.join(" ", argv) + " → " + r.text);
+        }
+        assertTrue(did.isEmpty(), did.toString());
+        assertTrue(phone.asked.isEmpty(), phone.asked.toString());
+        // 폰의 키(홈 3·뒤로 4·전원 26·볼륨 24/25·앱 전환 187)는 표에 없다
+        for (int phoneKey : new int[]{3, 4, 24, 25, 26, 82, 187}) assertFalse(InputCommands.KEYS.containsValue(phoneKey), String.valueOf(phoneKey));
+        assertEquals("input keyboard keyevent 66", InputCommands.shellLine(new int[]{66}));
+        assertEquals("input keyboard keycombination 113 31", InputCommands.shellLine(new int[]{113, 31}));
+        assertThrows(IllegalArgumentException.class, () -> InputCommands.shellLine(new int[]{3}));
+    }
+
+    @Test void 입력_넣기는_서버에서_안_된다() {
+        for (String[] argv : new String[][]{{"input", "key", "a"}, {"input", "combo", "ctrl+c"}, {"input", "click", "1", "1"}})
+            assertEquals(Exit.NOT_FROM_SERVER, run(Entrance.REMOTE, argv).reply().exit, String.join(" ", argv));
+        assertTrue(did.isEmpty());
     }
 
     @Test void 개발자_옵션이_꺼지면_바꾸는_명령은_막히고_읽기는_된다() {
