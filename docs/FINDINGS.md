@@ -292,6 +292,13 @@
 - 원인: Plasma 6.6 의 `kstart --application` 은 `.desktop` 을 뗀 이름만 안다. 붙이면 `No such service ""` 를 내고, 띄우지도 끝나지도 않는다. 없는 프로그램의 이름을 줘도 같다. `xdg-mime` 의 답에는 `.desktop` 이 붙어 있다.
 - 대처: `pocketop-browser` 가 이름에서 `.desktop` 을 떼고, 30초 안에 끝나지 않은 `kstart` 를 `KILL` 로 치운다 (되면 1초 안에 끝난다. 앱이 부르면 `TERM` 이 막혀 있다, F-61). 시험은 `tools/rootfs/browser-test.sh` (진짜 `kstart`)와 `desktop-default-test.sh`.
 
+<a id="f-175"></a>
+### F-175. CPU 로 그리는 프로그램이 GL 문맥을 만들자마자 `Illegal instruction` 으로 죽는다
+- 증상: `LIBGL_ALWAYS_SOFTWARE=1 GALLIUM_DRIVER=llvmpipe` 로 띄운 프로그램이 끝 코드 132 로 끝난다. Wine 없이 `es2gears_wayland` 도 같다. Wine 의 D3D 프로그램은 `EXCEPTION_ILLEGAL_INSTRUCTION`(c000001d) 뒤 `invalid frame` 을 남기고 끝난다 (12-20 S24U).
+- 원인: Mesa 의 llvmpipe(LLVM 21)는 커널이 알리는 Features 가 아니라 CPU 이름을 보고 명령을 고른다. SM8650 의 코어 이름(cortex-a520·a720·x4)은 SVE2 를 뜻하지만 이 폰의 커널은 SVE 를 열어 주지 않는다 (`/proc/cpuinfo` 에 `sve` 없음). gdb 로 보면 JIT 코드의 SVE 명령(`index z1.s, #0, #1`)에서 죽는다. 같은 조건에서 softpipe 는 돈다.
+- 대처: Wine 감싸개는 GPU(zink → Turnip)로 그리는 것이 기본이다. `POCKETOP_WINE_GPU=0` 으로 CPU 를 고르면 커널이 `sve` 를 알릴 때만 llvmpipe 이고, 아니면 softpipe 다 (`guest/rootfs/usr/local/lib/pocketop/wine/wine` 의 `cpu_driver`, [ADR-0071](adr/0071-wine-one-prefix-and-wrapper.md) 덧붙임).
+- 남은 것: 데스크탑의 안전 모드(`pocketop-desktop.sh` 의 llvmpipe)에서 GL 을 쓰는 리눅스 프로그램은 같은 까닭으로 죽을 수 있다 (확인하지 않음). 정석은 Mesa 가 HWCAP 에 없는 SVE 를 끄는 것이다.
+
 ## 우분투 런타임
 
 <a id="f-08"></a>
@@ -333,6 +340,12 @@
   Wine 의 nsiproxy 가 연결 상태(MediaConnectState)를 읽는 `/sys/class/net/<장치>/carrier` 도 막혀 늘 '모름' 이었다: 막혔을 때만 장치가 RUNNING 이면 1 을 준다. `address` 도 위의 주소로 준다.
 - 남은 것: 주소가 없는 장치, `AF_PACKET` 항목(통계), 장치가 바뀌었다는 알림(Wine 의 `poll_events`)은 여전히 없다. 프로그램이 직접 여는 netlink(Chrome·Firefox 의 망 상태 감시)는 훅이 거치지 않는다.
 - 시험: `tools/hook-build/test/ifaddrs-test.sh` (seccomp 로 netlink 의 bind 와 `SIOCGIFHWADDR`·`/sys/class/net/*/carrier` 를 막고, 막지 않은 glibc·커널의 답과 견준다. 지어낸 MAC 은 로컬 관리 비트·다시 물어도 같음·진짜 주소가 아님을 본다).
+
+<a id="f-178"></a>
+### F-178. 제 호스트 이름을 풀지 못한다: 빈 `/etc/hosts`
+- 증상: Wine 이 `Failed to resolve your host name IP` 를 남기고, sudo 가 `unable to resolve host pocketop` 이라 한다 (12-20 S24U).
+- 원인: 우분투 base 의 `/etc/hosts` 가 0바이트다. 게스트에는 제 이름을 알려 줄 다른 길(systemd-resolved 의 nss-myhostname 등)도 없다.
+- 대처: 앱이 게스트를 준비할 때 `localhost` 줄과 제 이름 줄이 없으면 덧붙인다. 사람이 적은 줄은 그대로 둔다 (`guest/GuestHosts`). 훅의 이름 찾기는 앱의 소켓이 없을 때도 `/etc/hosts` 와 `localhost` 는 망 없이 답한다 (F-08).
 
 <a id="f-12"></a>
 ### F-12. 훅을 빌드할 때 GCC 15 와 glibc 2.43 에서 막힌다
@@ -598,6 +611,22 @@
 - 되살리기보다 먼저 데스크탑의 클립보드가 한 번 비면(복사한 프로그램이 바로 끝남) Klipper 는 빈 자리를 메우는 것과 되살리기를 겹쳐 같은 글을 몇 ms 사이에 여러 번 내놓는다. 그래서 데스크탑이 비어도 폰의 글을 잊지 않고, 한 번이 아니라 2초 동안 본다.
 - KDE 설정으로는 풀지 않았다: `KeepClipboardContents=false` 면 되살리지 않지만 남은 기록까지 지운다. `PreventEmptyClipboard=false` 는 듣지 않는다.
 - 시험: `tools/dev/clip-bridge-test.py`, 진짜 Klipper 로는 `--kwin`.
+
+## Wine
+
+<a id="f-176"></a>
+### F-176. x64 프로그램이 `mimalloc.dll` 에서 접근 위반으로 죽는다
+- 증상: mimalloc 을 싣고 오는 x64 프로그램(예: 카카오톡 Qt6 판)이 뜨는 도중 `mimalloc.dll` 안에서 c0000005 로 끝난다. 죽는 스레드와 때가 그때그때 다르다 (12-20 S24U, 9번 가운데 6번).
+- 원인: mimalloc-redirect 가 Wine 의 ucrtbase 에서 `_msize_base`·`_expand_base`·`_recalloc_base` 를 찾지 못해(`MIMALLOC_VERBOSE=1` 의 경고) 반만 걸린다. 그래서 mimalloc 이 할당하지 않은 메모리를 mimalloc 의 free 로 푼다. 어느 호출이 섞는지는 확인하지 못했다. Wine 버그 56227 과 비슷하다.
+- 대처: Wine 감싸개가 `MIMALLOC_DISABLE_REDIRECT=1` 을 기본으로 준다 (사람이 준 값은 그대로). redirect 는 빠르게 하는 장치일 뿐이라 꺼도 프로그램은 ucrtbase 의 할당기로 돈다. 끈 뒤 8번 모두 죽지 않았다.
+- 남은 것: 근본 고침은 Wine 의 ucrtbase 에 위 세 함수를 더하는 것이다.
+
+<a id="f-177"></a>
+### F-177. Qt 6.10 프로그램이 처음 한두 번만 그리고 그 뒤로 화면이 바뀌지 않는다
+- 증상: 창은 뜨지만 글을 쳐도, 체크 상자를 눌러도 화면이 그대로다. 사람에게는 "입력이 안 먹는다" 로 보인다 (카카오톡 Qt6 판, 12-20 S24U).
+- 원인 (확정된 것): 입력은 들어간다. Wayland 기록에 글쇠와 누름이 오고, Qt 의 캐럿 자리는 친 만큼 옮겨 간다. 그런데 `trace+dxgi` 의 `Present` 는 창이 뜰 때 1~2번뿐이고 그 뒤로는 0번이다. Qt 가 다음 그리기를 청하지 않는다. XWayland 로 띄워도, 사람 화면과 떨어진 가상 KWin 에서도 같다. 같은 자리에서 notepad 는 다시 그려진다: Wine 전반이 아니라 Qt 6.10(또는 Qt 6.10 과 Wine 의 조합)의 문제다.
+- 해 보고 듣지 않은 것: `QT_D3D_NO_VBLANK_THREAD=1`, `QT_D3D_MAX_FRAME_LATENCY=0`, `QSG_RENDER_LOOP=basic|threaded`, `QT_QUICK_BACKEND=software`, softpipe, Mesa 의 present 방식 바꾸기. `QSG_RHI_BACKEND=opengl` 은 KWin 이 프로그램을 끊었다.
+- 남은 것: 앱에서 고칠 거리를 찾지 못했다. 짐작은 Qt 의 갱신 요청(vblank 서비스나 타이머)이 Wine 에서 돌아오지 않는 것이다 (Wine 의 `dxgi_output_WaitForVBlank` 는 스텁). x86_64 PC 의 Wine 에서도 재현되는지 보고 상류에 낼 일이다. 그때까지 카카오톡 Qt6 판은 쓸 수 없다.
 
 ## 확장
 
