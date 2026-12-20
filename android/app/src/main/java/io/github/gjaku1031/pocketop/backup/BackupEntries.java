@@ -3,7 +3,7 @@ package io.github.gjaku1031.pocketop.backup;
 import io.github.gjaku1031.pocketop.settings.TileIcons;
 
 /**
- * Pocketop 백업(tar) 안의 이름 규칙 (#231). 내보낼 때와 가져올 때 같은 규칙을 쓴다.
+ * Pocketop 백업(tar) 안의 이름 규칙. 내보낼 때와 가져올 때 같은 규칙을 쓴다.
  * <ul>
  * <li>{@code linuxfs/…}: 게스트 우분투 (filesDir/linuxfs, 홈의 ~/.ssh 키 포함)</li>
  * <li>{@code files/…}: 앱 파일 중 {@link #APP_KEEP} 에 적은 것만 (filesDir 기준, 문라이트 페어링 키 moonlight/client.*, 글꼴, 폰 화면의 배경 사진, 홈 타일의 아이콘 이미지)</li>
@@ -11,7 +11,7 @@ import io.github.gjaku1031.pocketop.settings.TileIcons;
  * </ul>
  * 백업 파일은 남이 만든 것일 수 있으므로, 거슬러 올라가는 이름이나 정해진 자리 밖 이름은 null (건너뜀).
  * 앱 파일은 '담는 목록'이다: filesDir 에는 우분투 복사본(linuxfs.backup-*, 시험 우분투 linuxfs.test.*)·받는 중인 rootfs·진단 기록처럼
- * 수 GB 짜리가 생겨, 빼는 목록이면 그것까지 담아 내보내기가 끝나지 않았다 (#231 실기 11-30). 옮겨야 할 앱 데이터를 filesDir 에 새로 두면 여기 더한다.
+ * 수 GB 짜리가 생겨, 빼는 목록이면 그것까지 담아 내보내기가 끝나지 않았다 (실기 11-30). 옮겨야 할 앱 데이터를 filesDir 에 새로 두면 여기 더한다.
  */
 public final class BackupEntries {
     public static final String GUEST_DIR = io.github.gjaku1031.pocketop.guest.LinuxRuntime.DIR, APP_FILES = "files/";
@@ -22,11 +22,13 @@ public final class BackupEntries {
      * 고른 사진의 원본({@code background/})은 여기 없어 가져오지 않는다
      */
     static final String[] APP_KEEP = {"moonlight", "font.ttf", "wallpaper", TileIcons.DIR};
-    /** 그 안에서도 담지 않는 것 (filesDir 기준, / 로 끝나면 폴더째): 문라이트 프레임 기록(디버그)과 날짜별 기록 (#65) */
+    /** 그 안에서도 담지 않는 것 (filesDir 기준, / 로 끝나면 폴더째): 문라이트 프레임 기록(디버그)과 날짜별 기록 (다시 만들어지는 진단 기록이라 옮길 까닭이 없다) */
     static final String[] RUNTIME_FILES = {"moonlight/frames.csv", "moonlight/log/"};
 
+    /** tar 이름의 갈래: 우분투·앱 파일·앱 설정·머리표 */
     public enum Kind { GUEST, APP_FILE, PREFS, MANIFEST }
 
+    /** 가른 tar 이름 하나: 갈래와 풀 자리 */
     public static final class Entry {
         public final Kind kind;
         /** GUEST: tar 이름 그대로 (linuxfs/…), APP_FILE: filesDir 기준, 나머지: tar 이름 */
@@ -36,7 +38,12 @@ public final class BackupEntries {
 
     private BackupEntries() { }
 
-    /** tar 이름 하나를 가른다. 담지 않는 이름이면 null */
+    /**
+     * tar 이름 하나를 가른다.
+     *
+     * @param name tar 안의 이름 (남이 만든 값일 수 있다)
+     * @return 갈래와 자리. 담지 않는 이름이거나 거슬러 올라가는 이름이면 null (건너뜀)
+     */
     public static Entry of(String name) {
         if (name.equals(PREFS)) return new Entry(Kind.PREFS, name);
         if (name.equals(MANIFEST)) return new Entry(Kind.MANIFEST, name);
@@ -49,7 +56,12 @@ public final class BackupEntries {
         return null;
     }
 
-    /** filesDir 기준 경로 rel 을 앱 파일로 담는지 (폴더면 끝 / 가 있어도 된다) */
+    /**
+     * filesDir 기준 경로를 앱 파일로 담는지.
+     *
+     * @param rel filesDir 기준 경로 (폴더면 끝 / 가 있어도 된다)
+     * @return {@link #APP_KEEP} 아래이고 {@link #RUNTIME_FILES} 가 아니며 안전한 이름이면 true
+     */
     public static boolean appFile(String rel) {
         String top = rel.split("/", 2)[0];
         boolean keep = false;

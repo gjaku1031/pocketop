@@ -17,7 +17,7 @@ import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
 
 /**
- * 마지막 백업이 언제였나 (#17, 결정 71). 사람은 이 날짜를 보고 우분투를 지울지 정하므로, 파일이 없어졌으면 없는 것으로 친다.
+ * 마지막 백업이 언제였나 (결정 71). 사람은 이 날짜를 보고 우분투를 지울지 정하므로, 파일이 없어졌으면 없는 것으로 친다.
  * 이 폰의 사실이라 백업에 담지 않는다 ({@link BackupPrefs}): 담으면 복원이 날짜를 되돌린다
  */
 public final class LastBackup {
@@ -33,18 +33,33 @@ public final class LastBackup {
     @android.annotation.SuppressLint("ApplySharedPref")   // 쓰다가 프로세스가 죽어도 지워져 있어야 한다
     static void forget(Context c) { prefs(c).edit().remove("at").remove("uri").commit(); }
 
-    /** 백업이나 복원이 도는 동안 남는 표시. 끝나면 지운다 */
+    /**
+     * 백업이나 복원이 도는 동안 남는 표시를 남기거나 지운다. 디스크에 바로 쓴다 (commit).
+     *
+     * @param c  아무 Context
+     * @param on true 면 시작, false 면 끝
+     */
     @android.annotation.SuppressLint("ApplySharedPref")   // 바로 뒤에 프로세스가 죽어도 남아야 한다
     public static void running(Context c, boolean on) { prefs(c).edit().putBoolean("running", on).commit(); }
 
-    /** 앞 프로세스가 백업이나 복원을 하다 죽었나. 한 번만 답하고 지운다 */
+    /**
+     * 앞 프로세스가 백업이나 복원을 하다 죽었는지. 한 번만 답하고 지운다.
+     *
+     * @param c 아무 Context
+     * @return 표시가 남아 있었으면 true (그 뒤로는 false)
+     */
     public static boolean interrupted(Context c) {
         if (!prefs(c).getBoolean("running", false)) return false;
         running(c, false);
         return true;
     }
 
-    /** 마지막 백업의 때 (ms). 없으면 0. 파일을 열어 보므로 뒷 스레드에서 */
+    /**
+     * 마지막 백업의 때. 적어 둔 파일이 없어졌으면 다운로드/Pocketop 의 최근 백업을 본다. 파일을 열어 보므로 뒷 스레드에서.
+     *
+     * @param c 아무 Context
+     * @return epoch ms. 없으면 0
+     */
     public static long at(Context c) {
         SharedPreferences p = prefs(c);
         String uri = p.getString("uri", null);
@@ -65,7 +80,14 @@ public final class LastBackup {
 
     private static SharedPreferences prefs(Context c) { return c.getSharedPreferences(PREFS, Context.MODE_PRIVATE); }
 
-    /** "3일 전" 같은 글. 달력의 날로 센다 */
+    /**
+     * "3일 전" 같은 글. 24시간이 아니라 달력의 날로 센다.
+     *
+     * @param at   마지막 백업 (epoch ms, 0 이하면 '한 적 없음')
+     * @param now  지금 (epoch ms)
+     * @param zone 날을 가를 시간대
+     * @return 앱의 언어로 된 글 (오늘·어제·N일 전·한 적 없음)
+     */
     public static String text(long at, long now, ZoneId zone) {
         if (at <= 0) return Texts.get(R.string.backup_never);
         long days = ChronoUnit.DAYS.between(day(at, zone), day(now, zone));

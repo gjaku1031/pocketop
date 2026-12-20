@@ -20,7 +20,7 @@ import javax.crypto.spec.GCMParameterSpec;
 import javax.crypto.spec.SecretKeySpec;
 
 /**
- * Pocketop 백업 파일의 비밀번호 암호화 (#231). 백업에는 ssh 키·문라이트 클라이언트 키가 들어 있어 늘 암호화한다.
+ * Pocketop 백업 파일의 비밀번호 암호화. 백업에는 ssh 키·문라이트 클라이언트 키가 들어 있어 늘 암호화한다.
  * <pre>
  * 머리 (33바이트, 모든 조각의 AAD): "POCKETOP" | kdf 1(PBKDF2-HMAC-SHA256) | 반복 수 int | salt 16 | 조각 크기 int
  * 조각: AES-256-GCM(평문 조각) + 태그 16. nonce = 조각 번호 long | 0 0 0 | 마지막이면 1
@@ -48,7 +48,12 @@ public final class BackupCipher {
 
     private BackupCipher() { }
 
-    /** 파일 첫 바이트들이 암호화된 Pocketop 백업인지 (예전 우분투 백업은 tar.gz: 1f 8b) */
+    /**
+     * 파일 첫 바이트들이 암호화된 Pocketop 백업인지 (예전 우분투 백업은 tar.gz: 1f 8b).
+     *
+     * @param head 파일의 첫 바이트들 (8 바이트보다 짧으면 false)
+     * @return 머리가 "POCKETOP" 이면 true
+     */
     public static boolean isEncrypted(byte[] head) {
         return head.length >= MAGIC.length && Arrays.equals(Arrays.copyOf(head, MAGIC.length), MAGIC);
     }
@@ -58,6 +63,15 @@ public final class BackupCipher {
         return head.length >= OLD_MAGIC.length && Arrays.equals(Arrays.copyOf(head, OLD_MAGIC.length), OLD_MAGIC);
     }
 
+    /**
+     * 암호화해 쓰는 스트림을 연다: 머리를 곧바로 쓰고, 평문은 1 MiB 조각마다 봉한다. 닫으면 마지막 조각을 쓰고 out 도 닫는다.
+     * 열쇠를 만드는 데(PBKDF2 60만 번) 1초쯤 걸린다.
+     *
+     * @param out      암호문을 받을 곳
+     * @param password 비밀번호 (지우는 것은 부르는 쪽)
+     * @return 평문을 쓸 스트림
+     * @throws IOException 머리를 쓰지 못했거나 열쇠를 만들지 못했다
+     */
     public static OutputStream encrypt(OutputStream out, char[] password) throws IOException {
         return encrypt(out, password, ITERATIONS, CHUNK);
     }
@@ -72,7 +86,14 @@ public final class BackupCipher {
         return new Sealer(out, key, header, chunk);
     }
 
-    /** 머리를 읽고 열쇠를 만든다. 비밀번호가 틀리면 첫 read 에서 {@link #WRONG_PASSWORD} */
+    /**
+     * 머리를 읽고 열쇠를 만들어 푸는 스트림을 연다. 조각마다 태그를 확인한 것만 내보낸다.
+     *
+     * @param in       암호문 (머리부터)
+     * @param password 비밀번호 (지우는 것은 부르는 쪽)
+     * @return 평문을 읽을 스트림. 비밀번호가 틀리면 첫 read 에서 {@link #WRONG_PASSWORD} 의 {@link ShownFailure}
+     * @throws IOException 머리가 짧거나 맞지 않거나 값이 터무니없다 ({@link #DAMAGED} 등)
+     */
     public static InputStream decrypt(InputStream in, char[] password) throws IOException {
         byte[] header = new byte[HEADER];
         if (readUpTo(in, header, 0, HEADER) != HEADER) throw new ShownFailure(Texts.get(DAMAGED));
@@ -99,7 +120,7 @@ public final class BackupCipher {
 
     /**
      * PBKDF2-HMAC-SHA256, 32바이트 (RFC 8018, 비밀번호는 UTF-8). SecretKeyFactory 를 쓰지 않는 까닭: 안드로이드의 PBKDF2WithHmacSHA256 은
-     * Java 구현(BC)이라 60만 번이 오래 걸릴 수 있다 (#231 실기, 내보내기가 '열쇠를 만드는 중' 에서 멈춘 것처럼 보였다).
+     * Java 구현(BC)이라 60만 번이 오래 걸릴 수 있다 (실기에서 내보내기가 '열쇠를 만드는 중' 에서 멈춘 것처럼 보였다).
      * Mac("HmacSHA256")은 Conscrypt(BoringSSL)라 빠르다. 값은 표준 구현과 같다 (BackupCipherTest).
      */
     static byte[] pbkdf2(char[] password, byte[] salt, int iterations) throws IOException {

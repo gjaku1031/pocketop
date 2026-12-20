@@ -8,7 +8,7 @@ import java.util.ArrayList;
 import java.util.Map;
 
 /**
- * 다른 패키지의 앱이 만든 백업의 설정을 옮기는 표 (#103). 같은 앱의 백업은 모두 그대로 넣지만, 다른 앱의 값은 종류와 뜻이 다를 수 있고
+ * 다른 패키지의 앱이 만든 백업의 설정을 옮기는 표. 같은 앱의 백업은 모두 그대로 넣지만, 다른 앱의 값은 종류와 뜻이 다를 수 있고
  * (종류가 다른 값을 읽으면 앱이 죽는다) 그 앱에만 맞는 값도 있어, 아는 것만 옮기고 나머지는 이름을 알린다. 표는 ADR-0023 에 있다.
  */
 final class ImportPrefs {
@@ -31,7 +31,7 @@ final class ImportPrefs {
         }
     }
 
-    /** 이름은 같고 값의 종류가 달라진 설정. 자동 시작은 참·거짓이었다가 선택 항목이 됐다 (#15) */
+    /** 이름은 같고 값의 종류가 달라진 설정. 자동 시작은 참·거짓이었다가 선택 항목이 됐다 */
     private static Object translate(String store, String key, Object v) {
         return store.equals("pocketop") && key.equals(PocketopSettings.AUTO_START) && v instanceof Boolean ? ((Boolean) v ? "on" : "off") : v;
     }
