@@ -38,7 +38,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * 기준 화면을 모니터로 (#242, ADR-0025): 모니터를 꽂을 때마다 Pocketop 이 이 폰의 무선 디버깅에 게스트 adb 로 붙어
+ * 기준 화면을 모니터로 (ADR-0025): 모니터를 꽂을 때마다 Pocketop 이 이 폰의 무선 디버깅에 게스트 adb 로 붙어
  * {@code sfdo force-pacesetter <모니터>} 를 건다. SurfaceFlinger 와 앱의 Choreographer 가 모니터 vsync 로 돌아,
  * 모니터로 가는 합성이 폰 박자에 줄을 서던 것(F-28, 맥놀이)이 없어진다 (11-30 실측: 마우스 사건→표시 40.7 → 27.7ms).
  * <p>
@@ -62,7 +62,7 @@ public final class MonitorPacesetter {
     static final long WIRELESS_MS = 3_000;
     static final String CHANNEL = "pocketop-pacesetter", KEY_CODE = "code";
     static final int NOTE_PAIRING = 2421;
-    /** Pocketop 알림의 열쇠 (#16) */
+    /** Pocketop 알림의 열쇠 */
     private static final String ASK_PAIR = "pacesetter-pair", ASK_WIRELESS = "pacesetter-wireless";
 
     /**
@@ -89,17 +89,17 @@ public final class MonitorPacesetter {
     private final PacesetterFlow flow;
     /** 일꾼 상주 (ADR-0073): 살아 있으면 걸기·풀기를 맡긴다 */
     private final io.github.gjaku1031.pocketop.shellworker.ShellWorker shellWorker;
-    /** '페어링함'·페어링된 적·'풀렸어요' 알림을 띄울지 (#481). 페어링하는 중인지도 여기 */
+    /** '페어링함'·페어링된 적·'풀렸어요' 알림을 띄울지. 페어링하는 중인지도 여기 */
     private final PairingRecord record;
     private final List<Runnable> observers = new ArrayList<>(), onPaired = new ArrayList<>();
 
     private PacesetterStatus status;
-    /** 상태의 설명 (없으면 null). 오래 남으므로 글로 쥐지 않는다 (#11) */
+    /** 상태의 설명 (없으면 null). 오래 남으므로 글로 쥐지 않는다 */
     private ShownText detail;
-    /** 걸었을 때 SurfaceFlinger 에서 읽은 모니터의 지금 모드 주사율 (Hz, #270). 걸린 동안만, 모르면 0 */
+    /** 걸었을 때 SurfaceFlinger 에서 읽은 모니터의 지금 모드 주사율 (Hz). 걸린 동안만, 모르면 0 */
     private double sfHz;
     private boolean started;
-    /** Pocketop 종료 (#496, {@link #releaseForQuit}): 이 뒤로는 걸지 않는다 */
+    /** Pocketop 종료 ({@link #releaseForQuit}): 이 뒤로는 걸지 않는다 */
     private boolean quitting;
     /** 뒷 스레드에서 adb 일이 도는 중. 그동안 온 걸기 요청은 끝난 뒤 한 번 더 (again) */
     private boolean busy;
@@ -107,14 +107,20 @@ public final class MonitorPacesetter {
     private ShownText scheduledWhy;
     /** {@link #scheduled} 가 걸려 있다 (메인 스레드) */
     private boolean scheduledPending;
-    /** 접속 실패로 잇달아 다시 건 횟수 (#321). 다시 걸기가 아닌 걸기·모니터 꽂기·뽑기·걸림에 0 */
+    /** 접속 실패로 잇달아 다시 건 횟수. 다시 걸기가 아닌 걸기·모니터 꽂기·뽑기·걸림에 0 */
     private int retries;
     /**
-     * 모니터가 없는데 SF 에 강제 지정이 남았는지 봐서 풀 일이 있다 (#383, 메인 스레드). 뒷 스레드가 다른 일로 바쁠 때 줄을 세워 두고,
+     * 모니터가 없는데 SF 에 강제 지정이 남았는지 봐서 풀 일이 있다 (메인 스레드). 뒷 스레드가 다른 일로 바쁠 때 줄을 세워 두고,
      * 그 일이 끝나면 푼다 ({@link #afterWork}). SF 는 그 화면이 빠져도 강제 지정을 지우지 않는다 (12-05 실기)
      */
     private String releaseWhy;
 
+    /**
+     * 만든다. 아직 걸지 않는다. {@link MonitorParts} 가 메인 스레드에서 하나 만든다.
+     *
+     * @param c       아무 Context (앱 Context 로 바꿔 쥔다)
+     * @param monitor 모니터 module 의 운영 adapter
+     */
     public MonitorPacesetter(Context c, MonitorFeed monitor) {
         app = c.getApplicationContext();
         prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
@@ -138,28 +144,63 @@ public final class MonitorPacesetter {
     }
 
     // ================= 상태 =================
+    /**
+     * 지금 상태 (메인 스레드).
+     *
+     * @return 상태
+     */
     public PacesetterStatus status() { return status; }
+    /**
+     * 지금 상태의 설명 (예: 왜 거는지, 페어링이 왜 실패했는지), 앱의 언어로.
+     *
+     * @return 설명. 없으면 빈 글
+     */
     public String detail() { return detail == null ? "" : detail.get(); }
+    /**
+     * 기준 화면 걸기가 켜져 있는지 (설정 {@link PocketopSettings#PACESETTER}).
+     *
+     * @return 켜져 있으면 true
+     */
     public boolean on() { return "on".equals(settings.getString(PocketopSettings.PACESETTER)); }
-    /** 설정 '무선 디버깅 쓰기' (#18) */
+    /** 설정 '무선 디버깅 쓰기' */
     private boolean use() { return PocketopSettings.wirelessUse(app); }
     /** 사람이 꺼 둔 까닭 ({@link PacesetterFlow#turnedOff}), 켜져 있으면 null */
     private PacesetterStatus off() { return PacesetterFlow.turnedOff(on(), use()); }
-    /** 모니터가 꽂혔는데 기준 화면이 모니터가 아님 ({@link PacesetterStatus#missesMonitor}, #276) */
+    /**
+     * 모니터가 꽂혔는데 기준 화면이 모니터가 아닌지 ({@link PacesetterStatus#missesMonitor}). 이 기기에서 안 되는 것이면 아니다.
+     *
+     * @return 머리줄이 재촉할 때면 true
+     */
     public boolean missesMonitor() {
         CapabilityTable t = capabilities.table();
         return status.missesMonitor(monitor(), t.get(Capability.MONITOR_PACING).no(), t.get(Capability.PLUG_HZ).no());
     }
+    /**
+     * 상태가 바뀔 때 부를 것을 단다 (메인 스레드에서 달고 부른다).
+     *
+     * @param r 바뀔 때마다 불린다
+     */
     public void addObserver(Runnable r) { observers.add(r); }
+    /**
+     * {@link #addObserver} 로 단 것을 뗀다.
+     *
+     * @param r 단 것과 같은 객체
+     */
     public void removeObserver(Runnable r) { observers.remove(r); }
 
-    /** 페어링이 막 됐다: 이제 폰 셸을 쓸 수 있다 (메인 스레드에서 달고 부른다) */
+    /**
+     * 페어링이 막 됐을 때 부를 것을 단다: 이제 폰 셸을 쓸 수 있다 (메인 스레드에서 달고 부른다).
+     *
+     * @param r 페어링이 될 때마다 불린다
+     */
     public void onPaired(Runnable r) { onPaired.add(r); }
 
     /**
-     * 기준 화면이 아직 모니터가 아니지만 곧 걸릴 수 있다 (#270, 메인 스레드): 켜져 있고 모니터가 꽂혔고, 거는 중이거나 걸기가 예약됐다
+     * 기준 화면이 아직 모니터가 아니지만 곧 걸릴 수 있다 (메인 스레드): 켜져 있고 모니터가 꽂혔고, 거는 중이거나 걸기가 예약됐다
      * (Pocketop 시작·모니터 꽂기·무선 디버깅 켜기 뒤 {@value #SETTLE_MS}ms 안팎. 실패 뒤의 다시 걸기는 넣지 않는다: 5초 넘게 뒤다).
      * 문라이트가 첫 연결을 이만큼 미뤄 모니터 박자로 요청한다 (12-02 실기: 프로세스 시작 2.6초 뒤 APPLIED)
+     *
+     * @return 곧 걸릴 수 있으면 true
      */
     public boolean applying() {
         if (off() != null || !monitor() || status == PacesetterStatus.APPLIED) return false;
@@ -170,10 +211,12 @@ public final class MonitorPacesetter {
      * 기준 화면이 모니터일 때(APPLIED), 걸면서 SurfaceFlinger 에서 읽은 모니터의 지금 모드 주사율 (Hz, 메인 스레드). 아니면 0.
      * 연결 순간 경주(ADR-0030)가 이번 연결을 120Hz 로 걸었는지 앱이 아는 길이다: DisplayManager 의 모드는 60 이다 (F-39).
      * 도는 주사율({@link ActualRefresh})은 이 값과 맞는 대체 주사율만 잰 박자의 이름으로 받는다 ({@link MonitorRate})
+     *
+     * @return Hz. 걸려 있지 않거나 모르면 0
      */
     public double sfHz() { return status == PacesetterStatus.APPLIED ? sfHz : 0; }
 
-    /** 접속 실패 뒤의 다시 걸기인지 (#321) */
+    /** 접속 실패 뒤의 다시 걸기인지 */
     private static boolean retry(ShownText why) { return why.id() == R.string.pacer_why_retry; }
 
     private void set(PacesetterStatus s, ShownText d) {
@@ -186,14 +229,23 @@ public final class MonitorPacesetter {
 
     private void changed() { for (Runnable r : new ArrayList<>(observers)) r.run(); }
 
-    /** 페어링이 풀렸다 (#456): 지금 페어링이 없는데 이 폰에서 페어링된 적은 있다. 머리줄이 '풀렸어요' 로 말한다 */
+    /**
+     * 페어링이 풀렸는지: 지금 페어링이 없는데 이 폰에서 페어링된 적은 있다. 머리줄이 '풀렸어요' 로 말한다.
+     *
+     * @return 풀렸으면 true
+     */
     public boolean pairingLost() { return status == PacesetterStatus.NOT_PAIRED && record.lost(); }
 
     private boolean monitor() { return monitor.monitor().connected(); }
 
+    /** 이 폰의 무선 디버깅과의 페어링: 한 적 없음, 돼 있음, 풀림 (설정 화면) */
     public enum Pairing { NONE, PAIRED, LOST }
 
-    /** 페어링 (설정 화면, #18) */
+    /**
+     * 페어링 (설정 화면).
+     *
+     * @return 기기에 적어 둔 기록으로 본 페어링
+     */
     public Pairing pairing() { return record.paired() ? Pairing.PAIRED : record.lost() ? Pairing.LOST : Pairing.NONE; }
 
     /** 무선 디버깅이 켜져 있나. 못 읽으면(앞으로 막히면) 켜졌다고 보고 붙어 본다 */
@@ -216,13 +268,13 @@ public final class MonitorPacesetter {
         shellWorker.addObserver(() -> {
             if (shellWorker.alive() && monitor() && status.waitsForShell()) apply(ShownText.of(R.string.pacer_why_worker));
         });
-        // 우분투가 깔리면 (#71): 듣지 않으면 모니터를 다시 꽂을 때까지 '우분투가 있어야 해요' 가 남는다
+        // 우분투가 깔리면: 듣지 않으면 모니터를 다시 꽂을 때까지 '우분투가 있어야 해요' 가 남는다
         io.github.gjaku1031.pocketop.guest.GuestInstall install = io.github.gjaku1031.pocketop.guest.GuestInstall.get(app);
         install.addListener(install.onGuestChanged(() -> main.post(() -> {
             if (PacesetterFlow.guestArrived(status, GuestAdb.guest())) apply(ShownText.of(R.string.pacer_why_guest));
         })));
         schedule(ShownText.of(R.string.pacer_why_start), SETTLE_MS);
-        // 앞 프로세스가 건 강제 지정이 모니터를 뺀 뒤에도 남았을 수 있다 (#383): 모니터가 없으면 SF 를 보고 푼다
+        // 앞 프로세스가 건 강제 지정이 모니터를 뺀 뒤에도 남았을 수 있다: 모니터가 없으면 SF 를 보고 푼다
         if (on() && !monitor()) release("Pocketop 시작 (모니터 없음)");
     }
 
@@ -242,9 +294,9 @@ public final class MonitorPacesetter {
             record.monitorRemoved();
             notices.withdraw(ASK_WIRELESS);
             if (off() == null && !record.pairing()) set(PacesetterStatus.NO_MONITOR, ShownText.of(R.string.pacer_unplugged));
-            else changed();   // 상태는 그대로여도 홈 경고(missesMonitor, #276)는 모니터가 있는지에 따라 바뀐다
+            else changed();   // 상태는 그대로여도 홈 경고(missesMonitor)는 모니터가 있는지에 따라 바뀐다
             // SF 는 화면이 빠져도 강제 지정(forcedPacesetterDisplayId)을 지우지 않아 pacesetterDisplayId 가 뽑은 모니터로 남는다
-            // (#383, 12-05 실기. ADR-0025 가 기댄 Scheduler::unregisterDisplay 는 지우지 않았다): SF 를 보고 남았으면 푼다. 다음에 꽂으면 다시 건다
+            // (12-05 실기. ADR-0025 가 기댄 Scheduler::unregisterDisplay 는 지우지 않았다): SF 를 보고 남았으면 푼다. 다음에 꽂으면 다시 건다
             release("모니터 뺌");
         }
     }
@@ -278,14 +330,18 @@ public final class MonitorPacesetter {
     }
 
     // ================= 걸기 · 풀기 =================
-    /** 지금 건다 (메인 스레드). why 는 거는 동안 상태의 설명으로 보이고 로그에 남는다 */
+    /**
+     * 지금 건다 (메인 스레드). 걸 수 없으면 그 까닭을 상태로 두고, 이미 거는 중이면 끝난 뒤 한 번 더 건다.
+     *
+     * @param why 거는 동안 상태의 설명으로 보이고 로그에 남는다
+     */
     public void apply(ShownText why) {
         if (quitting) { Log.i(TAG, why + ": 걸지 않음 (Pocketop 종료 중)"); return; }
         if (!retry(why)) retries = 0;
         PacesetterStatus block = PacesetterFlow.applyBlocker(off(), conditions());
         if (block != null) {
             Log.i(TAG, why + ": 걸지 않음 (" + block + ")");
-            // 무선 디버깅이 꺼졌으면 폰 알림 없이 머리줄만 (#499 사용자 12-09: 은행 앱 때문에 타일로 꺼 둘 수 있다. PhoneHeadline.pacerLine)
+            // 무선 디버깅이 꺼졌으면 폰 알림 없이 머리줄만 (사용자 12-09: 은행 앱 때문에 타일로 꺼 둘 수 있다. PhoneHeadline.pacerLine)
             if (block == PacesetterStatus.NOT_PAIRED && record.notPairedBlocked(monitor())) noticePairingLost();
             // 같은 상태면 앞의 설명(예: 페어링이 왜 실패했는지)을 남긴다
             if (!(record.pairing() && block == PacesetterStatus.NOT_PAIRED)) set(block, block == status ? detail : null);
@@ -300,7 +356,11 @@ public final class MonitorPacesetter {
         });
     }
 
-    /** 켜기·끄기 (홈 타일의 창, 전체 설정). 끄면 걸어 둔 것을 푼다 (sfdo reset-forced-pacesetter) */
+    /**
+     * 켜기·끄기 (홈 타일의 창, 전체 설정). 설정에 적고, 켜면 곧 걸고 끄면 걸어 둔 것을 푼다 (sfdo reset-forced-pacesetter).
+     *
+     * @param on 켜면 true
+     */
     public void setOn(boolean on) {
         settings.setString(PocketopSettings.PACESETTER, on ? "on" : "off");
         Log.i(TAG, on ? "켬" : "끔");
@@ -308,8 +368,8 @@ public final class MonitorPacesetter {
     }
 
     /**
-     * 설정 '무선 디버깅 쓰기' 가 바뀌었다 (#18, 메인 스레드). 끄면 예약한 걸기와 떠 있는 알림을 거두고, 걸어 둔 것만 풀고는 더 붙지 않는다:
-     * 남겨 두면 모니터를 뺀 뒤에도 SF 에 강제 지정이 남는데(#383) 그때는 풀러 붙을 수 없다
+     * 설정 '무선 디버깅 쓰기' 가 바뀌었다 (메인 스레드). 끄면 예약한 걸기와 떠 있는 알림을 거두고, 걸어 둔 것만 풀고는 더 붙지 않는다:
+     * 남겨 두면 모니터를 뺀 뒤에도 SF 에 강제 지정이 남는데 그때는 풀러 붙을 수 없다
      */
     public void useChanged() {
         Log.i(TAG, "무선 디버깅 쓰기 " + (use() ? "켬" : "끔"));
@@ -347,7 +407,7 @@ public final class MonitorPacesetter {
     }
 
     /**
-     * 모니터가 없을 때 SF 에 남은 강제 지정을 푼다 (#383, 메인 스레드). Pocketop 이 건 것을 기억해 정하지 않고 {@code --scheduler} 의
+     * 모니터가 없을 때 SF 에 남은 강제 지정을 푼다 (메인 스레드). Pocketop 이 건 것을 기억해 정하지 않고 {@code --scheduler} 의
      * {@code forcedPacesetterDisplayId} 를 읽어 있으면 푼다 ({@link PacesetterFlow#release}): Pocketop 프로세스가 다시 떠도 푼다.
      * 뒷 스레드가 바쁘면 줄을 세워 두고 그 일이 끝난 뒤에 한다. 상태는 그대로(NO_MONITOR 등) 두고 결과는 로그로만.
      * 붙을 수 없으면(무선 디버깅 꺼짐 등) 그대로 둔다: 같은 모니터를 다시 꽂으면 물리 id 가 같아 그 지정이 바로 살아나고, 어차피 다시 건다
@@ -405,10 +465,11 @@ public final class MonitorPacesetter {
     }
 
     /**
-     * Pocketop 종료 (#496 종료 타일, 메인 스레드): 더는 걸지 않고(예약한 걸기를 지우고 무선 디버깅 켜짐을 듣지 않는다) SF 에 남은 강제 지정을 푼다.
+     * Pocketop 종료 (종료 타일, 메인 스레드): 더는 걸지 않고(예약한 걸기를 지우고 무선 디버깅 켜짐을 듣지 않는다) SF 에 남은 강제 지정을 푼다.
      * 모니터가 꽂혀 있어도 푼다: 꺼진 Pocketop 이 모니터 박자를 쥐고 있을 까닭이 없다 (종료 뒤 미러링이 보여도 둔다, 사용자 12-09).
      * 풀기는 게스트 adb 로 하므로 게스트를 내리기 전에 부른다. 뒷 스레드의 앞 일 뒤에 줄 선다.
-     * 돌려주는 값: 결과 한 줄이 나올 Future (붙을 수 없으면 바로 그 까닭)
+     *
+     * @return 결과 한 줄이 나올 Future (붙을 수 없으면 바로 그 까닭)
      */
     @NotShown("Pocketop 종료의 로그 줄")
     public java.util.concurrent.Future<String> releaseForQuit() {
@@ -478,13 +539,13 @@ public final class MonitorPacesetter {
             record.keyAccepted();
         if (s == PacesetterStatus.NOT_PAIRED) lostPairing(o.text());
         if (s == PacesetterStatus.APPLIED) notices.withdraw(ASK_WIRELESS);
-        // 도는 사이에 모니터를 뺐으면 기준 화면은 모니터가 아니다. 건 강제 지정은 SF 에 남는다 (#383): 뺄 때 줄 세운 풀기가 아래에서 푼다
+        // 도는 사이에 모니터를 뺐으면 기준 화면은 모니터가 아니다. 건 강제 지정은 SF 에 남는다: 뺄 때 줄 세운 풀기가 아래에서 푼다
         if (s == PacesetterStatus.APPLIED && !monitor()) s = PacesetterStatus.NO_MONITOR;
         if (offWhileBusy(s)) return;
         if (s == PacesetterStatus.OFF && off() != null) s = off();   // 풀기의 결과는 OFF 하나다: 왜 꺼 두었는지를 보인다
         if (s == PacesetterStatus.APPLIED) sfHz = o.sfHz();
         set(s, o.text());
-        // 거는 사이에 모니터를 뺐다 (#383): 뺄 때 줄 세운 풀기가 있으면 지금 한다. 방금 건 강제 지정도 그것이 푼다
+        // 거는 사이에 모니터를 뺐다: 뺄 때 줄 세운 풀기가 있으면 지금 한다. 방금 건 강제 지정도 그것이 푼다
         if (afterWork()) return;
         if (again != null) {
             ShownText w = again;
@@ -503,7 +564,7 @@ public final class MonitorPacesetter {
 
     // ================= 페어링 =================
     /**
-     * 페어링해 둔 키를 무선 디버깅이 더는 받지 않는다 (#456, F-47): 걸기·풀기가 붙다가 본 것. '페어링함' 을 지워 다음부터 붙어 보지 않고
+     * 페어링해 둔 키를 무선 디버깅이 더는 받지 않는다 (F-47): 걸기·풀기가 붙다가 본 것. '페어링함' 을 지워 다음부터 붙어 보지 않고
      * (머리줄은 NOT_PAIRED 로 '페어링이 풀렸어요'), Pocketop 알림으로 페어링을 묻는다 (그 뒤로는 모니터를 꽂을 때마다, {@link #apply}). 7일 adb 권한 시간 제한
      * ({@code adb_allowed_connection_time}) 으로 키가 빠진 것으로 본다
      */
@@ -516,7 +577,7 @@ public final class MonitorPacesetter {
     /**
      * 폰 셸({@link PhoneShell}·{@link PhoneCommand})이 붙다가 키를 거절당했다 (메인 스레드가 아니어도 된다). 그것만으로 '페어링함' 을 지우지 않고
      * ({@link PairingRecord#shellRejected}) 이 일꾼이 직접 붙어 본다 ({@link PacesetterFlow#recheck}): 기준 화면이 걸려 있으면 다시 걸지 않고
-     * 붙어만 보고(#481 U5), 아니면 모니터가 있으면 걸기, 없으면 남은 강제 지정 풀기. 그쪽이 NOT_PAIRED 를 보면 {@link #lostPairing}
+     * 붙어만 보고, 아니면 모니터가 있으면 걸기, 없으면 남은 강제 지정 풀기. 그쪽이 NOT_PAIRED 를 보면 {@link #lostPairing}
      */
     public void recheckPairing() {
         main.post(() -> {
@@ -531,7 +592,7 @@ public final class MonitorPacesetter {
     }
 
     /**
-     * 붙어만 본다 (#481 U5, 메인 스레드): 기준 화면은 걸린 채로 두고 무선 디버깅이 Pocketop 키를 받는지만. 상태는 그대로이고 결과는 로그로,
+     * 붙어만 본다 (메인 스레드): 기준 화면은 걸린 채로 두고 무선 디버깅이 Pocketop 키를 받는지만. 상태는 그대로이고 결과는 로그로,
      * 키 거절이면 '페어링이 풀렸어요' 알림. 다른 일이 도는 중이면 그 일이 붙으며 같은 것을 본다
      */
     private void check(@NotShown("로그") String why) {
@@ -542,7 +603,7 @@ public final class MonitorPacesetter {
         busy = true;
         worker.execute(() -> {
             PacesetterFlow.Outcome o = flow.check();
-            // 붙어 보기는 기준 화면이 걸린 채로 시작했다. 그 사이 모니터를 뺐으면 뺄 때 줄 세운 풀기가 푼다 (#383)
+            // 붙어 보기는 기준 화면이 걸린 채로 시작했다. 그 사이 모니터를 뺐으면 뺄 때 줄 세운 풀기가 푼다
             main.post(() -> connected(why, "붙어 보기", o, monitor() ? PacesetterStatus.APPLIED : null));
         });
     }
@@ -566,7 +627,7 @@ public final class MonitorPacesetter {
             String out = adb.install();
             main.post(() -> {
                 busy = false;
-                afterWork();   // 설치하는 사이 모니터를 뺐으면 (#383)
+                afterWork();   // 설치하는 사이 모니터를 뺐으면
                 if (adb.installed()) { askCode(); return; }
                 record.pairingEnded(false);
                 set(PacesetterStatus.FAILED, ShownText.of(R.string.pacer_no_adb, out));
@@ -611,7 +672,7 @@ public final class MonitorPacesetter {
         Log.i(TAG, "페어링 → " + o.status() + ": " + o.text());
         boolean ok = o.status() == PacesetterStatus.PAIRED;
         record.pairingEnded(ok);
-        afterWork();   // 페어링하는 사이 모니터를 뺐으면 (#383). 아래 걸기는 풀기가 끝난 뒤로 줄을 선다(again)
+        afterWork();   // 페어링하는 사이 모니터를 뺐으면. 아래 걸기는 풀기가 끝난 뒤로 줄을 선다(again)
         if (!ok) {
             notifyPairing(o.detail(), true);
             set(PacesetterStatus.NOT_PAIRED, o.text());
@@ -659,7 +720,7 @@ public final class MonitorPacesetter {
     }
 
     /**
-     * 페어링이 풀렸다는 알림 (#456). 띄울지는 페어링 기록이 정한다 ({@link PairingRecord}: 페어링된 적이 있을 때, 모니터 연결에 한 번).
+     * 페어링이 풀렸다는 알림. 띄울지는 페어링 기록이 정한다 ({@link PairingRecord}: 페어링된 적이 있을 때, 모니터 연결에 한 번).
      * '페어링' 은 {@link #startPairing} 과 같다: 코드 입력 알림이 뜨고 개발자 옵션이 열린다
      */
     private void noticePairingLost() {
@@ -673,8 +734,9 @@ public final class MonitorPacesetter {
     }
 
     /**
-     * 무선 디버깅을 켜 달라는 알림을 띄운다 (명령 pocketop pacesetter wireless remind #302, 재부팅 뒤 {@link WirelessReturn}). 누르면 개발자 옵션.
-     * 쓰지 않기로 했으면 띄우지 않고 false
+     * 무선 디버깅을 켜 달라는 알림을 띄운다 (명령 pocketop pacesetter wireless remind, 재부팅 뒤 {@link WirelessReturn}). 누르면 개발자 옵션.
+     *
+     * @return 띄웠으면 true. '무선 디버깅 쓰기' 를 껐으면 띄우지 않고 false
      */
     public boolean remindWireless() {
         if (!use()) return false;
@@ -685,6 +747,8 @@ public final class MonitorPacesetter {
     /**
      * 개발자 옵션의 무선 디버깅 줄로 (삼성은 강조 키를 무시할 수 있다: 그래도 개발자 옵션은 열린다).
      * 설정 앱의 창이 남아 있으면 안드로이드는 새 화면을 열지 않고 그 창을 앞으로만 가져온다: 비우고 연다
+     *
+     * @return 개발자 옵션을 여는 인텐트 (새 태스크)
      */
     public static Intent wirelessDebuggingIntent() {
         return new Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS)
@@ -692,6 +756,7 @@ public final class MonitorPacesetter {
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
     }
 
+    /** 개발자 옵션의 무선 디버깅 줄을 연다 ({@link #wirelessDebuggingIntent}). 열 화면이 없으면 로그만 남긴다 */
     public void openWirelessDebugging() {
         try {
             app.startActivity(wirelessDebuggingIntent());

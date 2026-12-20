@@ -16,6 +16,12 @@ public final class AndroidKeyExpiry {
     @android.annotation.SuppressLint("StaticFieldLeak")   // 쥐고 있는 것은 앱 Context 다
     private static AndroidKeyExpiry instance;
 
+    /**
+     * 프로세스에 하나인 것. 처음 부를 때 만든다.
+     *
+     * @param c 아무 Context (앱 Context 로 바꿔 쥔다)
+     * @return 늘 같은 것
+     */
     public static synchronized AndroidKeyExpiry of(Context c) {
         if (instance == null) instance = new AndroidKeyExpiry(c.getApplicationContext());
         return instance;
@@ -37,10 +43,14 @@ public final class AndroidKeyExpiry {
         look("Pocketop 시작");
     }
 
-    /** '무선 디버깅 쓰기' 를 바꿨을 때 (#18) */
+    /** '무선 디버깅 쓰기' 를 바꿨을 때 */
     public void useChanged() { look("무선 디버깅 쓰기"); }
 
-    /** 값을 보고 0 이 아니면 넣는다. 아무 스레드. 설정을 쓸 권한을 막 받았을 때도 부른다 ({@code ConnectRace}) */
+    /**
+     * 값을 보고 0 이 아니면 넣는다. 아무 스레드. 설정을 쓸 권한을 막 받았을 때도 부른다 ({@code ConnectRace}).
+     *
+     * @param why 왜 보는지 (로그에만)
+     */
     public void look(@NotShown("로그") String why) {
         boolean granted = app.checkSelfPermission(SecureSettingsGrant.PERMISSION) == PackageManager.PERMISSION_GRANTED;
         try {

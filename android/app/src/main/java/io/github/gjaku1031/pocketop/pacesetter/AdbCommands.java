@@ -7,7 +7,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * 게스트 adb(Debian 34.0.5)에 넘길 인자와 그 출력 읽기 (#242, ADR-0025). 안드로이드 API 를 쓰지 않는다.
+ * 게스트 adb(Debian 34.0.5)에 넘길 인자와 그 출력 읽기 (ADR-0025). 안드로이드 API 를 쓰지 않는다.
  * <p>
  * 모든 명령은 {@code -L localfilesystem:<소켓>} 의 adb 서버를 쓴다. 기본 서버 자리(TCP 127.0.0.1:5037)는
  * 폰의 다른 앱도 붙을 수 있어, 서버가 도는 동안 그 앱이 이 폰의 셸 권한을 얻는다. 소켓 파일은 앱 전용 폴더에 둔다.
@@ -61,7 +61,7 @@ final class AdbCommands {
      * <ul>
      *   <li>{@code failed to connect to '127.0.0.1:1': Connection refused} — 따옴표와 까닭: TCP 부터 안 붙었다 (포트가 닫힘). REFUSED.</li>
      *   <li>{@code failed to connect to 127.0.0.1:44577} — 따옴표·까닭 없음: TCP 는 붙었는데 그 뒤 TLS 에서 adbd 가 끊었다.
-     *       무선 디버깅의 adbd 가 이 키를 더는 믿지 않을 때 이 꼴이다 (#456, F-47: 12-07 실기, 페어링 7일 뒤 키가 keystore 에서 빠짐.
+     *       무선 디버깅의 adbd 가 이 키를 더는 믿지 않을 때 이 꼴이다 (F-47: 12-07 실기, 페어링 7일 뒤 키가 keystore 에서 빠짐.
      *       VM 에서 받기만 하고 끊는 TCP 서버에 붙여도 같은 글). DROPPED: 무선 디버깅이 꺼지는 순간·adbd 재시작도 이 꼴일 수 있어
      *       adb 의 경합(F-47)도 이 꼴이라, {@link PhoneLink} 가 서버의 기록({@link #drop})과 다시 보기로 가른다.</li>
      * </ul>

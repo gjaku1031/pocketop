@@ -45,6 +45,12 @@ public final class WirelessAutoOff {
     @android.annotation.SuppressLint("StaticFieldLeak")   // 쥐고 있는 것은 앱 Context 다
     private static WirelessAutoOff instance;
 
+    /**
+     * 프로세스에 하나인 것. 처음 부를 때 만든다.
+     *
+     * @param c 아무 Context (앱 Context 로 바꿔 쥔다)
+     * @return 늘 같은 것
+     */
     public static synchronized WirelessAutoOff of(Context c) {
         if (instance == null) instance = new WirelessAutoOff(c.getApplicationContext());
         return instance;

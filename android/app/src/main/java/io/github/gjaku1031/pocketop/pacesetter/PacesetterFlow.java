@@ -13,13 +13,13 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * 기준 화면을 모니터로 거는 순서 (#242, ADR-0025). 안드로이드 API 를 쓰지 않는다: 폰에 붙는 일은 {@link PhoneLink} 가 한다.
+ * 기준 화면을 모니터로 거는 순서 (ADR-0025). 안드로이드 API 를 쓰지 않는다: 폰에 붙는 일은 {@link PhoneLink} 가 한다.
  * 모든 일은 뒷 스레드에서 막히며 돈다 (adb 가 끝날 때까지 기다린다).
  * <p>
  * 걸기: 붙기 → {@code dumpsys SurfaceFlinger --displays} 의 외부 화면 → {@code sfdo force-pacesetter <id>} →
  * {@code --scheduler} 로 확인.
  * 일꾼 상주가 살아 있으면 같은 순서를 상주의 정해 둔 일로 한다 (ADR-0073, {@link Resident}): 무선 디버깅에 붙지 않는다. 닿지 않으면 셸 길.
- * 꽂을 때마다 다시 건다. 강제 지정은 SF 가 그 화면을 빼도(모니터를 뽑아도) 지워지지 않아(#383, 12-05 실기: 상류 코드의
+ * 꽂을 때마다 다시 건다. 강제 지정은 SF 가 그 화면을 빼도(모니터를 뽑아도) 지워지지 않아(12-05 실기: 상류 코드의
  * Scheduler::unregisterDisplay 를 읽고 지운다고 보았다) 뽑을 때 {@code sfdo reset-forced-pacesetter} 로 푼다 ({@link #canRelease}).
  */
 final class PacesetterFlow {
@@ -28,12 +28,12 @@ final class PacesetterFlow {
     static final long SHELL_MS = 10_000, PAIR_MS = 20_000;
     /** 걸고 바로 본 기준 화면이 그대로면 이만큼 쉬고 한 번 더 본다 */
     static final long VERIFY_PAUSE_MS = 300;
-    /** 모니터가 꽂힌 채 걸기가 접속 실패로 끝나면 이만큼 쉬고 다시 건다 (#321: 모니터를 다시 붙인 직후 한 번 거절된 적이 있다) */
+    /** 모니터가 꽂힌 채 걸기가 접속 실패로 끝나면 이만큼 쉬고 다시 건다 (모니터를 다시 붙인 직후 한 번 거절된 적이 있다) */
     static final long[] RETRY_MS = {5_000, 15_000, 30_000};
 
     /**
-     * 결과: 상태, 사람이 읽을 한 줄(오래 남으므로 번호로, #11), 단계마다의 기록 (로그용, 페어링 코드는 넣지 않는다), 걸 때 SurfaceFlinger 에서 읽은 모니터의
-     * 지금 모드 주사율 (Hz, {@link SfDump#externalActiveMode}. 연결 순간 경주로 120 에 붙었으면 120, #270). 못 읽었으면 0
+     * 결과: 상태, 사람이 읽을 한 줄(오래 남으므로 번호로), 단계마다의 기록 (로그용, 페어링 코드는 넣지 않는다), 걸 때 SurfaceFlinger 에서 읽은 모니터의
+     * 지금 모드 주사율 (Hz, {@link SfDump#externalActiveMode}. 연결 순간 경주로 120 에 붙었으면 120). 못 읽었으면 0
      */
     record Outcome(PacesetterStatus status, ShownText text, List<String> trace, double sfHz) {
         Outcome(PacesetterStatus status, ShownText text, List<String> trace) { this(status, text, trace, 0); }
@@ -90,7 +90,7 @@ final class PacesetterFlow {
         this.resident = resident;
     }
 
-    /** 사람이 꺼 둔 까닭 (null = 켜져 있다). on = 기준 화면 설정, use = 무선 디버깅 쓰기 (#18) */
+    /** 사람이 꺼 둔 까닭 (null = 켜져 있다). on = 기준 화면 설정, use = 무선 디버깅 쓰기 */
     static PacesetterStatus turnedOff(boolean on, boolean use) { return !use ? PacesetterStatus.NOT_USED : on ? null : PacesetterStatus.OFF; }
 
     /**
@@ -109,7 +109,7 @@ final class PacesetterFlow {
     }
 
     /**
-     * 우분투가 없어 걸지 못하던 것을 다시 볼 때인지 (#71). 다른 상태에서는 보지 않는다: 걸려 있는데 우분투를 다시 깔면 adb 가 잠깐 없어,
+     * 우분투가 없어 걸지 못하던 것을 다시 볼 때인지. 다른 상태에서는 보지 않는다: 걸려 있는데 우분투를 다시 깔면 adb 가 잠깐 없어,
      * 다시 걸기가 걸려 있는 것을 '페어링 안 됨' 으로 바꿔 버린다
      */
     static boolean guestArrived(PacesetterStatus status, boolean guest) { return status == PacesetterStatus.NO_GUEST && guest; }
@@ -120,7 +120,7 @@ final class PacesetterFlow {
     /**
      * 뒷 스레드 일이 도는 사이 껐다 (끄기는 도는 동안 풀기를 건너뛴다): 그 일이 끝나면 걸려 있는 것(APPLIED·IGNORED)은 풀고(RESET),
      * 못 걸었으면 꺼짐으로만(MARK_OFF). held = 일이 끝난 지금 걸려 있다고 보는 상태 — 걸기는 그 결과, 붙어 보기는 걸린 채로 시작해
-     * APPLIED, 남은 강제 지정 풀기는 걸어 둔 것을 모르므로 null (아무것도 하지 않는다, #481 리뷰)
+     * APPLIED, 남은 강제 지정 풀기는 걸어 둔 것을 모르므로 null (아무것도 하지 않는다)
      */
     static OffWhileBusy offWhileBusy(boolean on, PacesetterStatus held) {
         if (on || held == null || held == PacesetterStatus.OFF || held == PacesetterStatus.NOT_USED) return OffWhileBusy.NONE;
@@ -131,8 +131,8 @@ final class PacesetterFlow {
     enum Recheck { CHECK, APPLY, RELEASE }
 
     /**
-     * 폰 셸이 키를 거절당했다 (#456): 기준 화면 일꾼이 어떻게 직접 붙어 보는지. 걸려 있으면(APPLIED) 다시 걸지 않고 붙어만 본다
-     * ({@link #check}, #481 U5: 예전엔 건너뛰어 '페어링함' 이 남고 폰 셸이 30초마다 거절당했다). 아니면 모니터가 있으면 걸기,
+     * 폰 셸이 키를 거절당했다: 기준 화면 일꾼이 어떻게 직접 붙어 보는지. 걸려 있으면(APPLIED) 다시 걸지 않고 붙어만 본다
+     * ({@link #check}: 예전엔 건너뛰어 '페어링함' 이 남고 폰 셸이 30초마다 거절당했다). 아니면 모니터가 있으면 걸기,
      * 없으면 남은 강제 지정 풀기
      */
     static Recheck recheck(PacesetterStatus status, boolean monitor) {
@@ -146,7 +146,7 @@ final class PacesetterFlow {
     }
 
     /**
-     * 모니터를 뺀 뒤 남은 강제 지정을 풀 수 있는지 (#383): 모니터는 보지 않는다. SF 는 화면이 빠져도 강제 지정을 지우지 않는다
+     * 모니터를 뺀 뒤 남은 강제 지정을 풀 수 있는지: 모니터는 보지 않는다. SF 는 화면이 빠져도 강제 지정을 지우지 않는다
      * (12-05 실기: 뽑은 뒤에도 pacesetterDisplayId·forcedPacesetterDisplayId 가 모니터 id)
      */
     static boolean canRelease(Conditions c) {
@@ -165,7 +165,7 @@ final class PacesetterFlow {
     }
 
     /**
-     * 모니터가 없을 때 SF 에 남은 강제 지정을 푼다 (#383): {@code --scheduler} 의 {@code forcedPacesetterDisplayId} 를 읽어 있을 때만
+     * 모니터가 없을 때 SF 에 남은 강제 지정을 푼다: {@code --scheduler} 의 {@code forcedPacesetterDisplayId} 를 읽어 있을 때만
      * {@code sfdo reset-forced-pacesetter}. Pocketop 이 건 것을 기억하지 않고 SF 를 보고 정하므로 Pocketop 프로세스가 다시 떠도 푼다.
      * 없었으면 OFF 와 '강제 없음'. 부르는 쪽이 모니터가 없을 때만 부른다
      */
@@ -243,7 +243,7 @@ final class PacesetterFlow {
     }
 
     /**
-     * 붙어만 본다 (#481 U5): 무선 디버깅이 Pocketop 키를 받는지. 기준 화면은 건드리지 않는다. 받으면 PAIRED, 아니면 붙지 못한 까닭
+     * 붙어만 본다: 무선 디버깅이 Pocketop 키를 받는지. 기준 화면은 건드리지 않는다. 받으면 PAIRED, 아니면 붙지 못한 까닭
      * (키를 모르면 NOT_PAIRED)
      */
     Outcome check() {
@@ -259,7 +259,7 @@ final class PacesetterFlow {
             switch (AdbCommands.pair(r.out())) {
                 case PAIRED: return done(t, PacesetterStatus.PAIRED, ShownText.of(R.string.pacer_pair_ok));
                 case WRONG_CODE: return done(t, PacesetterStatus.NOT_PAIRED, ShownText.of(R.string.pacer_pair_wrong));
-                // adb 의 글은 위의 기록(로그)에만: 창이 닫혀 코드가 낡은 것이 거의 다다 (#110)
+                // adb 의 글은 위의 기록(로그)에만: 창이 닫혀 코드가 낡은 것이 거의 다다
                 default: return done(t, PacesetterStatus.NOT_PAIRED, ShownText.of(R.string.pacer_pair_failed));
             }
         });
@@ -347,7 +347,7 @@ final class PacesetterFlow {
         try (PhoneLink.Use u = link.use()) {
             return job.run(u, t);
         } catch (IOException e) {
-            return done(t, PacesetterStatus.FAILED, ShownText.of(R.string.pacer_server_failed, FailureText.text(e)));   // 원문은 GuestAdb 가 로그에 (#288)
+            return done(t, PacesetterStatus.FAILED, ShownText.of(R.string.pacer_server_failed, FailureText.text(e)));   // 원문은 GuestAdb 가 로그에
         }
     }
 

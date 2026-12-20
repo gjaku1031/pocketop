@@ -7,7 +7,7 @@ import java.util.function.LongSupplier;
 import java.util.function.Predicate;
 
 /**
- * mDNS 로 들리는 서비스에서 이 폰의 것 하나 고르기 (#101). 같은 와이파이의 다른 폰도 같은 서비스를 알리므로, 무엇이 먼저 들렸든
+ * mDNS 로 들리는 서비스에서 이 폰의 것 하나 고르기. 같은 와이파이의 다른 폰도 같은 서비스를 알리므로, 무엇이 먼저 들렸든
  * 이 폰의 것이 나올 때까지 시간껏 듣는다. 안드로이드 API 를 쓰지 않는다 (단위 시험, 운영의 {@link Source} 는 {@link AdbPorts}).
  */
 final class ServiceSearch {

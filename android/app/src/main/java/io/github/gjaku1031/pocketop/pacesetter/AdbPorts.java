@@ -20,11 +20,11 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 
 /**
- * 이 폰의 무선 디버깅 포트 찾기 (#242). 포트는 재부팅·무선 디버깅을 껐다 켜기마다 바뀌고, 켜진 채로도 바뀐 적이 있다 (#101).
+ * 이 폰의 무선 디버깅 포트 찾기. 포트는 재부팅·무선 디버깅을 껐다 켜기마다 바뀌고, 켜진 채로도 바뀐 적이 있다.
  * 게스트 adb(Debian 빌드)는 mDNS 를 빼고 빌드돼 스스로 찾지 못한다. 그래서 앱이 NsdManager 로 adbd 가 알리는 서비스
  * ({@code _adb-tls-connect._tcp}, 페어링 창이 열린 동안만 {@code _adb-tls-pairing._tcp})를 찾는다 (Shizuku 와 같은 길).
  * 같은 와이파이의 다른 폰도 같은 서비스를 알리므로, 풀어 낸 주소가 이 폰의 주소인 것만 쓴다 ({@link ServiceSearch}). 접속은 127.0.0.1 로 한다.
- * 무선 디버깅이 켜져 있어도 이 폰의 알림만 들리지 않을 때가 있다 (#101, 안드로이드 13 실기). 그때는 127.0.0.1 을 직접 훑는다 ({@link LocalAdbd}).
+ * 무선 디버깅이 켜져 있어도 이 폰의 알림만 들리지 않을 때가 있다 (안드로이드 13 실기). 그때는 127.0.0.1 을 직접 훑는다 ({@link LocalAdbd}).
  * 뒷 스레드에서만 부른다 (몇 초 막힌다).
  */
 final class AdbPorts implements PhoneLink.Ports {
@@ -58,7 +58,7 @@ final class AdbPorts implements PhoneLink.Ports {
         }
     }
 
-    /** 찾은 결과는 바뀔 때만 남긴다 (#456) */
+    /** 찾은 결과는 바뀔 때만 남긴다 */
     private static final DiscoveryLog LOG = new DiscoveryLog();
 
     /** 찾기는 프로세스에 하나씩: 안드로이드 14 전의 resolveService 는 앱에서 둘이 같이 부르면 하나가 실패한다 (FAILURE_ALREADY_ACTIVE) */

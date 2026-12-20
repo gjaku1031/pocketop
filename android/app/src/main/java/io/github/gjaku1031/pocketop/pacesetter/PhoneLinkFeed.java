@@ -17,13 +17,19 @@ import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 
 /**
- * 무선 디버깅 연결 하나({@link PhoneLink})의 기기 쪽 (#72): 게스트 adb 와 포트 찾기를 쥐고, 모니터가 꽂혔는지와 무선 디버깅이 꺼지는 것을 전한다.
+ * 무선 디버깅 연결 하나({@link PhoneLink})의 기기 쪽: 게스트 adb 와 포트 찾기를 쥐고, 모니터가 꽂혔는지와 무선 디버깅이 꺼지는 것을 전한다.
  * 프로세스에 하나이고 메인 프로세스에서만 쓴다: 다른 프로세스가 제 것을 만들면 같은 소켓 파일을 두고 서로의 서버를 지운다
  */
 public final class PhoneLinkFeed {
     @android.annotation.SuppressLint("StaticFieldLeak")   // 쥐고 있는 것은 앱 Context 다
     private static PhoneLinkFeed instance;
 
+    /**
+     * 프로세스에 하나인 것. 처음 부를 때 만든다.
+     *
+     * @param c 아무 Context (앱 Context 로 바꿔 쥔다)
+     * @return 늘 같은 것
+     */
     public static synchronized PhoneLinkFeed of(Context c) {
         if (instance == null) instance = new PhoneLinkFeed(c.getApplicationContext());
         return instance;
@@ -55,7 +61,11 @@ public final class PhoneLinkFeed {
         });
     }
 
-    /** 모니터 module 을 듣기 시작한다 (메인 스레드, 여러 번 불러도 한 번) */
+    /**
+     * 모니터 module 을 듣기 시작한다 (메인 스레드, 여러 번 불러도 한 번).
+     *
+     * @param m 모니터 module
+     */
     public void follow(Monitor m) {
         if (monitor != null) return;
         monitor = m;
@@ -64,7 +74,7 @@ public final class PhoneLinkFeed {
         look();
     }
 
-    /** 설정 '무선 디버깅 쓰기' 가 바뀌었다 (#18, 메인 스레드): 끄면 남은 것을 치우는 일이 끝나고 곧 끊는다 */
+    /** 설정 '무선 디버깅 쓰기' 가 바뀌었다 (메인 스레드): 끄면 남은 것을 치우는 일이 끝나고 곧 끊는다 */
     public void useChanged() { look(); }
 
     /** 우분투를 갈아 끼운다 (아무 스레드): 서버도 우분투의 프로그램이라, 쥐고 있으면 다 끝나기를 기다리는 쪽({@code GuestStop})이 헛되이 기다린다 */
