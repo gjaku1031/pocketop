@@ -59,7 +59,7 @@ class DeviceValuesTest {
 
     @Test void 옛_백업에_든_페어링과_부팅_표시는_어느_복원에서도_넣지_않는다() throws IOException {
         // 백업을 담는 곳(Backup 의 저장소 모으기)과 넣는 곳(applyPrefs) 둘 다 included 를 지난다
-        String backup = Files.readString(SRC.resolve("guest/Backup.java"));
+        String backup = Files.readString(SRC.resolve("backup/Backup.java"));
         assertTrue(backup.contains("if (BackupPrefs.included(name)) all.put(name"), "담을 때");
         assertTrue(backup.contains("if (!BackupPrefs.included(f.getKey())) continue;"), "넣을 때");
         // 화면의 복원(keepLocked=false)도 이 폰의 열쇠는 지금 값 그대로

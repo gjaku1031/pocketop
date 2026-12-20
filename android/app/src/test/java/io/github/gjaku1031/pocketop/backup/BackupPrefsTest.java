@@ -65,7 +65,7 @@ class BackupPrefsTest {
 
     @Test
     void 설정을_넣는_길은_이_폰의_값을_지키는_곳_하나다() throws IOException {
-        String backup = java.nio.file.Files.readString(java.nio.file.Path.of("src/main/java/io/github/gjaku1031/pocketop/guest/Backup.java"));
+        String backup = java.nio.file.Files.readString(java.nio.file.Path.of("src/main/java/io/github/gjaku1031/pocketop/backup/Backup.java"));
         assertEquals(1, backup.split("\\.edit\\(\\)", -1).length - 1);
         assertTrue(backup.contains("BackupPrefs.replaced(f.getKey(), f.getValue(), now.getAll(), keepLocked)"));
     }
