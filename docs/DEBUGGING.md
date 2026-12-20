@@ -241,7 +241,7 @@ SurfaceFlinger 의 `--timestats` 와 `moon "frames"` 의 기록(최근 68초의 
 
 - 예전 손질(맥 배치·상단바)을 쓰던 홈도 0.5.5 부터는 KDE 기본으로 뜬다 (#187). 손질 파일이 남아 있으면 내용이 바뀐 것이다: `retired-files.list` 는 낸 적이 있는 판만 지운다.
 - 주소 열기: 폰 터미널에서 `pocketop-open https://example.com`. 안 열리면 `gui/browser.log` 와 게스트의 `/run/pocketop/pocketop-session-env` 가 있는지 본다. KDE 가 '앱 고르기' 창을 띄우면 그 파일에 `XDG_CONFIG_DIRS` 가 빠진 것이다.
-- 옛 확장 `starter` 로 깐 Chrome 이 뜨지 않으면 `~/.local/share/applications/google-chrome.desktop` 의 `Exec=` 줄마다 `--no-sandbox` 가 있는지 본다 (게스트는 root 로 돈다). 확장을 없앤 뒤로는 사람이 고친다.
+- 옛 확장 `starter` 로 깐 Chrome 이 뜨지 않으면 `~/.local/share/applications/google-chrome.desktop` 의 `Exec=` 줄마다 `--no-sandbox` 가 있는지 본다 (게스트는 root 로 돈다). 확장을 없앤 뒤로는 사람이 고친다. `--no-sandbox` 경고 줄이 뜨면 `--test-type` 이 빠진 것이다 ([UBUNTU](UBUNTU.md)).
 - 폰 없이: `tools/rootfs/desktop-default-test.sh`.
 
 ## 데스크탑이 갑자기 꺼질 때: 자식 프로세스 한도

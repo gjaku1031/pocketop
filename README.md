@@ -79,7 +79,7 @@ What comes next is in the [product requirements](docs/PRD.md) (Korean).
 
 ## Programs and looks
 
-Pocketop takes care of the desktop, Wine, notifications and the phone screen. Programs such as a browser, and how the desktop looks, are up to you in Ubuntu, with `apt` and the KDE settings.
+Pocketop takes care of the desktop, Wine, notifications and the phone screen. Programs such as a browser, and how the desktop looks, are up to you in Ubuntu, with `apt` and the KDE settings. Ubuntu runs as root, so some programs need extra steps (such as Chrome and `--no-sandbox`): see [what you do yourself in Ubuntu](docs/UBUNTU.md) (Korean).
 
 The market and extensions were removed in 0.6.0. Programs and settings that an installed extension put in Ubuntu stay there, and the app doesn't remove them. The app only cleans up the extension engine files it put there itself, and only those nobody changed.
 
