@@ -148,6 +148,8 @@ public final class ConnectRace {
                             + " — 이 값으로는 이겼는지 모른다 (F-39), 판정은 상주 줄·race status");
                 }
                 ensure("모니터 연결");
+                // 상주의 logcat 은 셸 uid 라 앱 로그에 없다: 이긴지 진지(느린 폴링이었는지)를 상주가 적은 기록에서 옮긴다
+                worker.execute(() -> Log.i(TAG, "모니터 연결: " + recordLine(RaceRecord.read(ConnectRaceMain.STATUS_FILE))));
             }, MONITOR_MS);
         }
         @Override public void onDisplayRemoved(int id) { }
@@ -167,6 +169,16 @@ public final class ConnectRace {
         ensure(why);
         // 일꾼 상주 (ADR-0073): 경주를 꺼도(60Hz) 뜬다. 떠 있으면 셸에 붙지 않는다
         io.github.gjaku1031.pocketop.shellworker.ShellWorker.of(app).ensure(why);
+    }
+
+    /**
+     * 상주가 적은 마지막 경주 기록을 앱 로그 한 줄로.
+     *
+     * @param record {@link RaceRecord#read} 의 답 (못 읽었으면 null)
+     * @return 로그 줄
+     */
+    static String recordLine(String record) {
+        return record == null ? "상주의 경주 기록을 읽지 못함 (상주가 없거나, 앱이 읽게 두지 않은 앞 판 상주)" : "상주의 경주 기록 → " + record;
     }
 
     private static String alternatives(Display.Mode m) {

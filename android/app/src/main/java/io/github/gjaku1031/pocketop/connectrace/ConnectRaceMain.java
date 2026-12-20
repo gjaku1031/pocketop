@@ -19,9 +19,6 @@ import java.net.InetAddress;
 import java.net.ServerSocket;
 import java.net.Socket;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.StandardCopyOption;
-import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
@@ -263,25 +260,16 @@ public final class ConnectRaceMain {
     }
 
     // ================= 상태 파일 =================
-    /** 한 줄을 시각과 함께 갈아 쓴다 (옆 파일에 쓰고 이름을 바꿔 status 가 반쪽을 읽지 않게) */
+    /** 한 줄을 시각과 함께 갈아 쓴다 ({@link RaceRecord}: 앱이 꽂은 뒤 읽어 앱 로그에 옮기게 모두 읽기) */
     private static void writeStatus(String line) {
         try {
-            String text = new SimpleDateFormat("MM-dd HH:mm:ss", Locale.ROOT).format(new Date()) + " " + line + "\n";
-            File tmp = new File(STATUS_FILE.getPath() + ".tmp");
-            Files.write(tmp.toPath(), text.getBytes(StandardCharsets.UTF_8));
-            Files.move(tmp.toPath(), STATUS_FILE.toPath(), StandardCopyOption.REPLACE_EXISTING);
+            RaceRecord.write(STATUS_FILE, line, new Date());
         } catch (IOException | RuntimeException e) {
             Log.w(TAG, "상태 파일을 쓰지 못함: " + STATUS_FILE, e);
         }
     }
 
-    private static String readStatus() {
-        try {
-            return new String(Files.readAllBytes(STATUS_FILE.toPath()), StandardCharsets.UTF_8).trim();
-        } catch (IOException e) {
-            return null;
-        }
-    }
+    private static String readStatus() { return RaceRecord.read(STATUS_FILE); }
 
     // ================= SurfaceFlinger 의 눈 =================
     /** PATH 를 타지 않게 절대 경로로 (상주는 Pocketop 이 준 환경으로 오래 돈다) */

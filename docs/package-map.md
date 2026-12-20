@@ -167,6 +167,7 @@
 | `ModePick` |  |  |  |  |
 | `QtiDisplayConfig` |  |  |  |  |
 | `RaceLoop` |  |  |  |  |
+| `RaceRecord` |  |  |  |  |
 | `RaceShell` |  |  |  |  |
 | `RaceTrial` |  |  |  |  |
 | `Rehearsal` |  |  |  |  |

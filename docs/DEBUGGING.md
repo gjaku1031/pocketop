@@ -268,6 +268,7 @@ SurfaceFlinger 의 `--timestats` 와 `debug moon frames` 의 기록(최근 68초
 ## 연결 순간 경주
 
 모니터가 60Hz 로 붙으면 `debug race status` 와 `PocketopConnectRace` 를 본다 ([ADR-0030](adr/0030-connect-race-resident-shell-process.md)).
+상주의 logcat 줄은 셸 uid 라 `pocketop log read app` 에 나오지 않는다. 그래서 앱이 꽂고 8초쯤 뒤 상주가 적은 마지막 결과를 옮겨 적는다: `pocketop log read app 300 경주` 의 `모니터 연결: 상주의 경주 기록 → …` (`RaceRecord`). `느린 폴링` 이 들어 있으면 이른 신호가 늦어 HAL 에 1초마다 묻다가 늦게 본 것이다. `읽지 못함` 은 앞 판 상주(앱이 읽게 두지 않음)이거나 상주가 없는 것이다.
 
 | 로그 | 뜻 |
 |---|---|
