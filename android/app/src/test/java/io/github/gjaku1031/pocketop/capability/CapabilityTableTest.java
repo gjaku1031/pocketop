@@ -5,9 +5,9 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import io.github.gjaku1031.pocketop.settings.PocketopSettings;
 import io.github.gjaku1031.pocketop.capability.Readings.Found;
 import io.github.gjaku1031.pocketop.capability.Verdict.State;
-import io.github.gjaku1031.pocketop.settings.PocketopSettings;
 
 import org.junit.jupiter.api.Test;
 
@@ -59,9 +59,9 @@ class CapabilityTableTest {
     }
 
     @Test void 설정이_기대는_능력() {
-        assertEquals(Capability.MONITOR_PACING, Capability.ofSetting(PocketopSettings.PACESETTER));
-        assertEquals(Capability.PLUG_HZ, Capability.ofSetting(PocketopSettings.MONITOR_HZ));
-        assertNull(Capability.ofSetting(PocketopSettings.MOUSE_SPEED));
+        assertEquals(Capability.MONITOR_PACING, PocketopSettings.needs(PocketopSettings.PACESETTER));
+        assertEquals(Capability.PLUG_HZ, PocketopSettings.needs(PocketopSettings.MONITOR_HZ));
+        assertNull(PocketopSettings.needs(PocketopSettings.MOUSE_SPEED));
     }
 
     @Test void 확인된_기기는_모델_번호가_같을_때만() {

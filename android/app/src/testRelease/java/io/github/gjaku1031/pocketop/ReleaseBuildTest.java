@@ -8,7 +8,7 @@ import io.github.gjaku1031.pocketop.command.Call;
 import io.github.gjaku1031.pocketop.command.Command;
 import io.github.gjaku1031.pocketop.command.Commands;
 import io.github.gjaku1031.pocketop.command.Reply;
-import io.github.gjaku1031.pocketop.notice.NoticePhone;
+import io.github.gjaku1031.pocketop.command.NoticePhone;
 import io.github.gjaku1031.pocketop.notice.Notices;
 import io.github.gjaku1031.pocketop.notice.TestNotices;
 import io.github.gjaku1031.pocketop.notice.UnlockSkip;

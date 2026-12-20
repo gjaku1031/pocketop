@@ -2,7 +2,7 @@ package io.github.gjaku1031.pocketop.command;
 
 /**
  * 폰에서 사람에게 묻는 길 (#301): 위험한 명령의 '허용/거절' 과 비밀값 입력.
- * 운영은 {@code notice.NoticePhone}(Pocketop 알림의 폰 모달), 시험은 가짜. 묻는 동안은 {@link CommandStatus#waiting} 에 보인다.
+ * 운영은 {@link NoticePhone}(Pocketop 알림의 폰 모달), 시험은 가짜. 묻는 동안은 {@link CommandStatus#waiting} 에 보인다.
  */
 public interface Phone {
     /** 답을 기다리는 상한 (분). 넘으면 거절로 본다 */

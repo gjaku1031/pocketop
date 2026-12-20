@@ -14,7 +14,6 @@ import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 
 import io.github.gjaku1031.pocketop.headline.PhoneHeadline;
-import io.github.gjaku1031.pocketop.command.PocketopCommands;
 import io.github.gjaku1031.pocketop.R;
 import io.github.gjaku1031.pocketop.session.Session;
 import io.github.gjaku1031.pocketop.failure.ShownFailure;
@@ -107,7 +106,7 @@ public final class AndroidBackupPort implements BackupRunner.Port {
             if (u == null) throw new ShownFailure(Texts.get(R.string.backup_none_found));
             return source(u, Texts.get(R.string.backup_newest));
         }
-        File f = PocketopCommands.guestFile(guestPath);
+        File f = io.github.gjaku1031.pocketop.command.GuestPath.hostFile(guestPath);
         if (!f.isFile()) throw new ShownFailure(Texts.get(R.string.backup_no_file, guestPath));
         return source(Uri.fromFile(f), guestPath);
     }

@@ -57,9 +57,13 @@ public final class Capabilities {
         table = CapabilityTable.of(r);
     }
 
-    /** 이 폰에서 안 되면 그 까닭, 되거나 모르면 null */
-    public String unsupported(String setting) {
-        Capability c = Capability.ofSetting(setting);
+    /**
+     * 이 폰에서 안 되면 그 까닭. 설정 키에서 능력으로는 설정 쪽이 바꾼다 ({@code PocketopSettings.needs}): 기반은 설정을 모른다.
+     *
+     * @param c 볼 능력, null 이면 기대는 능력이 없는 것
+     * @return 안 되면 그 까닭, 되거나 모르거나 c 가 null 이면 null
+     */
+    public String unsupported(Capability c) {
         Verdict v = c == null ? null : table().get(c);
         return v != null && v.no() ? v.why() : null;
     }

@@ -9,7 +9,6 @@ import android.util.Log;
 import io.github.gjaku1031.pocketop.BuildConfig;
 import io.github.gjaku1031.pocketop.PocketopActivity;
 import io.github.gjaku1031.pocketop.R;
-import io.github.gjaku1031.pocketop.RestartActivity;
 import io.github.gjaku1031.pocketop.failure.ShownFailure;
 import io.github.gjaku1031.pocketop.guest.GuestInstall;
 import io.github.gjaku1031.pocketop.guest.LinuxRuntime;
@@ -20,14 +19,12 @@ import io.github.gjaku1031.pocketop.moonlight.StreamPc;
 import io.github.gjaku1031.pocketop.moonlight.StreamSettings;
 import io.github.gjaku1031.pocketop.notice.AndroidNotices;
 import io.github.gjaku1031.pocketop.notice.PocketopRequest;
-import io.github.gjaku1031.pocketop.notice.NoticePhone;
 import io.github.gjaku1031.pocketop.notice.Notices;
 import io.github.gjaku1031.pocketop.notice.Outcome;
 import io.github.gjaku1031.pocketop.pacesetter.MonitorPacesetter;
 import io.github.gjaku1031.pocketop.pacesetter.PacesetterStatus;
 import io.github.gjaku1031.pocketop.report.AndroidReport;
 import io.github.gjaku1031.pocketop.headline.PhoneHeadline;
-import io.github.gjaku1031.pocketop.session.QuitLater;
 import io.github.gjaku1031.pocketop.session.Session;
 import io.github.gjaku1031.pocketop.settings.PocketopSettings;
 import io.github.gjaku1031.pocketop.terminal.TermTheme;
@@ -306,15 +303,16 @@ public final class PocketopCommands {
 
     private PocketopSettings settings() { return new PocketopSettings(app); }
 
-    /** 게스트 경로의 폰 쪽 파일 */
-    public static File guestFile(String guestPath) {
-        return GuestPath.host(LinuxRuntime.root(), "/home/" + LinuxRuntime.USER, new File("/storage/emulated/0"), guestPath);
-    }
-
     /** Pocketop 을 내렸다 다시 띄운다 (가져온 설정·우분투로 새로 시작). 종료하면서 한 복원이 아니면 돌아오지 않는다 */
-    private void restartPocketop() {
-        if (QuitLater.of(app).instead()) return;
-        RestartActivity.restart(app);
+    private void restartPocketop() { ((Host) app).restartPocketop(); }
+
+    /**
+     * 명령이 앱에 부탁하는 일. 다시 띄우기는 조립의 진입점({@code RestartActivity})과 화면의 '나중에' 일을 알아야 해서 앱({@code PocketopApp})이 구현한다
+     * (docs/layers.md 꼴 3)
+     */
+    public interface Host {
+        /** Pocketop 을 내렸다 다시 띄운다 (가져온 설정·우분투로 새로 시작). 종료하면서 한 복원이면 다시 띄우지 않는다. 다시 띄우면 돌아오지 않는다 */
+        void restartPocketop();
     }
 
 
@@ -361,7 +359,7 @@ public final class PocketopCommands {
             onMainRun(() -> io.github.gjaku1031.pocketop.settings.SettingEffects.of(app).changed(key));
         }
 
-        @Override public String unsupported(String key) { return io.github.gjaku1031.pocketop.capability.Capabilities.of(app).unsupported(key); }
+        @Override public String unsupported(String key) { return io.github.gjaku1031.pocketop.capability.Capabilities.of(app).unsupported(PocketopSettings.needs(key)); }
         @Override public boolean hasUserFont() { return new File(app.getFilesDir(), "font.ttf").exists(); }
         @Override public List<TermTheme> importedThemes() { return settings().importedThemes(); }
     }
@@ -377,7 +375,7 @@ public final class PocketopCommands {
     // ================= 파일로 주고받는 설정 =================
     private final class FilePort implements FileCommands.Port {
         @Override public byte[] read(String guestPath, int max) throws IOException {
-            File f = guestFile(guestPath);
+            File f = GuestPath.hostFile(guestPath);
             if (!f.isFile()) throw new ShownFailure(Texts.get(R.string.pocketop_file_missing, guestPath));
             if (f.length() > max) throw new ShownFailure(Texts.get(R.string.pocketop_file_big, guestPath, f.length() / 1024, max / 1024));
             return java.nio.file.Files.readAllBytes(f.toPath());
@@ -400,7 +398,7 @@ public final class PocketopCommands {
         @Override public String pickedName(String picked) { return facts.fileName(picked); }
 
         @Override public void write(String guestPath, byte[] data) throws IOException {
-            File f = guestFile(guestPath);
+            File f = GuestPath.hostFile(guestPath);
             File dir = f.getParentFile();
             if (dir != null && !dir.isDirectory() && !dir.mkdirs()) throw new ShownFailure(Texts.get(R.string.pocketop_folder_failed, guestPath));
             java.nio.file.Files.write(f.toPath(), data);

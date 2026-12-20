@@ -28,7 +28,7 @@ import io.github.gjaku1031.pocketop.pacesetter.PhoneCommand;
 import io.github.gjaku1031.pocketop.screen.phone.PhoneScreen;
 import io.github.gjaku1031.pocketop.screen.phone.PhoneScreenState;
 import io.github.gjaku1031.pocketop.screen.phone.PhoneWallpaper;
-import io.github.gjaku1031.pocketop.session.QuitLater;
+import io.github.gjaku1031.pocketop.screen.settings.QuitLater;
 import io.github.gjaku1031.pocketop.text.Texts;
 import io.github.gjaku1031.pocketop.ui.TileGrid;
 import io.github.gjaku1031.pocketop.web.WebUrls;
@@ -278,11 +278,11 @@ final class ScreenFeatures implements MonitorCommands.Port, MediaCommands.Port, 
     }
 
     /** @return 게스트 경로의 그림 파일 주소. null 이면 null */
-    private static Uri picture(String guestPath) { return guestPath == null ? null : Uri.fromFile(PocketopCommands.guestFile(guestPath)); }
+    private static Uri picture(String guestPath) { return guestPath == null ? null : Uri.fromFile(GuestPath.hostFile(guestPath)); }
 
     /** @return 그림 파일이 없으면 그 이유 (앱의 언어), 있거나 경로가 null 이면 null */
     private static String missing(String guestPath) {
-        return guestPath == null || PocketopCommands.guestFile(guestPath).isFile() ? null : Texts.get(R.string.pocketop_file_missing, guestPath);
+        return guestPath == null || GuestPath.hostFile(guestPath).isFile() ? null : Texts.get(R.string.pocketop_file_missing, guestPath);
     }
 
     @Override public String wallpaper(String guestPath) {
@@ -368,8 +368,8 @@ final class ScreenFeatures implements MonitorCommands.Port, MediaCommands.Port, 
         boolean monitor = screen.equals("monitor");
         String path = guestPath.isEmpty()
                 ? WorkCommands.SHOT_DIR + screen + "-" + new SimpleDateFormat("yyMMdd-HHmmss", Locale.ROOT).format(new Date()) + ".png"
-                : io.github.gjaku1031.pocketop.command.GuestPath.guest("/home/" + io.github.gjaku1031.pocketop.guest.LinuxRuntime.USER, guestPath);
-        File out = PocketopCommands.guestFile(path);
+                : GuestPath.guest("/home/" + io.github.gjaku1031.pocketop.guest.LinuxRuntime.USER, guestPath);
+        File out = GuestPath.hostFile(path);
         // 1) 셸 권한(무선 디버깅 페어링)이 있으면 그 화면 전체: 폰의 다른 앱·커서·모달이 그대로 담긴다
         PhoneCommand.Result r = PhoneCommand.run(app, WorkCommands.shellShot(monitor, path), SHOT_SHELL_MS);
         if (r.ran()) {

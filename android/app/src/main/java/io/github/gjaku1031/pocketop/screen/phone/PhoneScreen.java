@@ -28,7 +28,7 @@ import io.github.gjaku1031.pocketop.screen.settings.ReportPage;
 import io.github.gjaku1031.pocketop.screen.settings.SettingsPage;
 import io.github.gjaku1031.pocketop.screen.settings.SettingsUbuntu;
 import io.github.gjaku1031.pocketop.screen.settings.SettingsView;
-import io.github.gjaku1031.pocketop.session.QuitLater;
+import io.github.gjaku1031.pocketop.screen.settings.QuitLater;
 import io.github.gjaku1031.pocketop.session.Session;
 import io.github.gjaku1031.pocketop.settings.PocketopSettings;
 import io.github.gjaku1031.pocketop.settings.HomeSlots;
@@ -924,7 +924,7 @@ public class PhoneScreen implements TileGrid.Listener {
 
     /** 주사율 창의 줄을 새로 만든다. 답 = 보인 목록 한 줄 */
     private String buildRates(RateWindow.View m) {
-        String why = io.github.gjaku1031.pocketop.capability.Capabilities.of(act).unsupported(PocketopSettings.MONITOR_HZ);
+        String why = io.github.gjaku1031.pocketop.capability.Capabilities.of(act).unsupported(PocketopSettings.needs(PocketopSettings.MONITOR_HZ));
         List<String> notes = new java.util.ArrayList<>();
         notes.add(m.canPick() ? Texts.get(R.string.monitor_rate_note) : Texts.get(R.string.capability_setting_unsupported, why == null ? "" : why));
         if (m.pickMissing()) notes.add(Texts.get(R.string.monitor_rate_missing, act.settings.monitorHz() + "Hz"));

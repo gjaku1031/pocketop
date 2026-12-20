@@ -146,3 +146,4 @@ private CommandScreen screen;        … screen.toast(kind, text);
 | 부르는 곳 | 받는 것 | 까닭 |
 |---|---|---|
 | `terminal.GhosttyBackend` | `screen.terminal.GhosttyView` | 터미널 엔진이 제 그림 뷰를 만들고 다시 그리게 한다(`TerminalBackend.createView`). 뷰와 엔진은 칸 크기·커서·글꼴을 함께 쓰는 한 짝이라, 인터페이스로 가르면 구현이 하나뿐인 메서드 여덟 개짜리 추상이 된다 |
+| `backup.AndroidBackupPort` | `command.GuestPath` | 백업 복원이 명령으로 받은 게스트 경로를 명령과 같은 규칙으로 푼다. 빈 경로는 명령의 '인자 잘못'(`Call.BadArgs`, 끝 코드 2)이라, 규칙을 기능 쪽으로 내리면 그 끝 코드를 기능이 알아야 한다 |

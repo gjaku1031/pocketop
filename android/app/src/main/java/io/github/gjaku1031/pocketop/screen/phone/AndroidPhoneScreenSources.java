@@ -104,7 +104,7 @@ final class AndroidPhoneScreenSources {
                     boolean side = act.settings.sideColumn();
                     return new PhoneScreenGather.Settings(act.settings.micDevice(), act.settings.camera(),
                             act.settings.getString(PocketopSettings.CAMERA_ORIENTATION),
-                            io.github.gjaku1031.pocketop.capability.Capabilities.of(act).unsupported(PocketopSettings.MONITOR_HZ) == null ? act.settings.monitorHz() : 0,
+                            io.github.gjaku1031.pocketop.capability.Capabilities.of(act).unsupported(PocketopSettings.needs(PocketopSettings.MONITOR_HZ)) == null ? act.settings.monitorHz() : 0,
                             act.settings.tiles(HomeSlots.Area.HOME.when(side)), act.settings.tiles(HomeSlots.Area.DESKTOP.when(side)), side);
                 }, c -> {
                     Consumer<String> o = key -> c.run();

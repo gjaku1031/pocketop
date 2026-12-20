@@ -7,10 +7,11 @@ import io.github.gjaku1031.pocketop.report.DebugFiles;
 
 /**
  * 앱 전체에서 쓰는 Context 를 우분투 런타임과 화면 틀 글꼴에 넘긴다. 프로세스에 하나인 설정 반영 표를 쥔다.
- * 기능이 위 층의 일(서비스 띄우기)을 부탁하는 인터페이스를 구현한다: 기능은 이 클래스를 모르고 제 패키지의 {@code Host} 만 안다 (docs/layers.md 꼴 2·3)
+ * 기능·명령이 위 층의 일(서비스 띄우기, 다시 띄우기)을 부탁하는 인터페이스를 구현한다: 기능은 이 클래스를 모르고 제 패키지의 {@code Host} 만 안다 (docs/layers.md 꼴 2·3)
  */
 public class PocketopApp extends Application implements io.github.gjaku1031.pocketop.settings.SettingEffects.Host,
-        io.github.gjaku1031.pocketop.media.MediaHost, io.github.gjaku1031.pocketop.guest.GuestInstall.Host {
+        io.github.gjaku1031.pocketop.media.MediaHost, io.github.gjaku1031.pocketop.guest.GuestInstall.Host,
+        io.github.gjaku1031.pocketop.session.Session.Host, io.github.gjaku1031.pocketop.command.PocketopCommands.Host {
     /** 설정 반영 표 (#459). 화면 없이 할 일은 여기 앱 Context 로, 화면 할 일은 PocketopActivity 가 붙인다. 처음 부를 때 만든다 */
     private io.github.gjaku1031.pocketop.settings.SettingEffects settingEffects;
 
@@ -37,6 +38,17 @@ public class PocketopApp extends Application implements io.github.gjaku1031.pock
 
     /** 우분투의 긴 일을 시작할 때 ({@link io.github.gjaku1031.pocketop.guest.GuestInstall.Host}) */
     @Override public void keepAlive() { PocketopService.keepAlive(this); }
+
+    /** 게스트의 주소 열기가 명령과 같은 되풀이 한도를 탄다 ({@link io.github.gjaku1031.pocketop.session.Session.Host}) */
+    @Override public String guestTakesScreen() {
+        return io.github.gjaku1031.pocketop.command.PocketopCommands.get(this).gate().takeScreen(io.github.gjaku1031.pocketop.command.Entrance.GUEST);
+    }
+
+    /** 가져오기·복원 뒤에 다시 띄운다. 종료 타일이 '나중에' 일로 한 복원이면 다시 띄우지 않는다 ({@link io.github.gjaku1031.pocketop.command.PocketopCommands.Host}) */
+    @Override public void restartPocketop() {
+        if (io.github.gjaku1031.pocketop.screen.settings.QuitLater.of(this).instead()) return;
+        RestartActivity.restart(this);
+    }
 
     /** 메인 스레드에서 ({@code SettingEffects.of}) */
     @Override public io.github.gjaku1031.pocketop.settings.SettingEffects settingEffects() {

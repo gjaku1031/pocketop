@@ -66,6 +66,15 @@ public final class Session {
 
     private static Session instance;
 
+    /**
+     * 세션이 앱에 부탁하는 일. 게스트가 화면을 빼앗는 일의 되풀이 한도는 명령의 문({@code command.Gate})이 쥐어, 명령을 모르는 이 패키지 대신
+     * 앱({@code PocketopApp})이 구현한다 (docs/layers.md 꼴 3)
+     */
+    public interface Host {
+        /** @return 게스트의 주소 열기(xdg-open·BROWSER)를 받지 않을 까닭, 받으면 null. 명령 open 과 같은 입구(GUEST)의 한도를 탄다 */
+        String guestTakesScreen();
+    }
+
     /** 이 프로세스의 세션. 처음 부를 때 만든다 (PocketopActivity 가 붙을 때) */
     public static Session get(Context c) {
         if (instance == null) instance = new Session(new AndroidSessionPlatform(c.getApplicationContext()));

@@ -2,6 +2,7 @@ package io.github.gjaku1031.pocketop.notice;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+import io.github.gjaku1031.pocketop.command.NoticePhone;
 import io.github.gjaku1031.pocketop.command.Call;
 import io.github.gjaku1031.pocketop.command.Command;
 import io.github.gjaku1031.pocketop.command.Commands;
