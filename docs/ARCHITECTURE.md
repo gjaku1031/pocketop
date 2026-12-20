@@ -271,12 +271,12 @@ PhoneScreenTiles.imaged (Tile.image) ─▶ TileGrid.Images = TileIconImages (�
 
 **알림 목록** (`notify/SideAlerts`, #195): 우분투의 프로그램이 보낸 알림은 메모리의 목록 하나로 가고, 폰 화면 오른쪽 칸의 앱 위젯 `pocketop/alerts` 가 그린다(`screen/phone/PhoneWidgets.alerts`). 남이 쓴 글이라 파일과 로그에 남기지 않는다 (ADR-0063 결정 3). 폰의 알림창에 띄우는 일은 알림의 입구가 한다 (결정 111).
 
-**폰 화면의 색과 배경** (`ui/PocketopColors`, `screen/phone/PhoneWallpaper`): 테마는 마켓과 함께 0.6.0 에 뺐다 (엔진의 `theme-*`, 설정 › 모양 › 테마).
+**폰 화면의 색과 배경** (`ui/PocketopColors`, `settings/BackgroundColor`): 테마는 마켓과 함께 0.6.0 에 뺐다 (엔진의 `theme-*`, 설정 › 모양 › 테마). 배경 사진도 0.6.0 에 뺐다 (결정 130).
 - 화면의 색은 `ui/PocketopColors` 에서 꺼낸다. 읽히지 않는 색을 고치는 것도 여기다. 새 화면에 `Palette` 의 색을 바로 쓰면 설정의 배경색을 따르지 않는다.
-- 설정 › 모양의 배경 사진은 `screen/phone/PhoneWallpaper` 가 줄이고 흐려 앱의 폴더에 두고 `PocketopSettings.PHONE_WALLPAPER` 에 이름을 적는다. 모니터 바탕은 KDE 의 바탕화면 설정에서 한다 (결정 114).
+- 배경색(`PocketopSettings.PHONE_COLOR`)은 `black`·`navy`·`#rrggbb` 다. 직접 고르는 창은 `screen/settings/ColorPicker` 이고, 창·`settings set`·가져오기가 모두 `settings/BackgroundColor` 를 지나 글이 읽히지 않는 밝은 색은 색조를 지킨 채 어둡게 맞춰 저장된다. 모니터 바탕은 KDE 의 바탕화면 설정에서 한다 (결정 114).
 
 **없앤 것: 마켓과 확장, MCP** ([ADR-0069](adr/0069-app-features-and-ubuntu-features.md)·[ADR-0070](adr/0070-command-line-and-grades.md), 0.6.0): 마켓, 확장 엔진(`ext_engine.py`, `pocketop-ext`), 공식 확장, 확장 목록과 그 서명, 확장의 타일·위젯·설정·알림·저절로 도는 프로그램을 없앴다. 꾸미기와 특정 앱은 우분투에서 사람이 한다.
-- 옛 폰: 앱이 놓았던 엔진 파일은 `retired-files.list` 가 해시로 치운다 (사람이 고친 것은 남김). 확장이 깐 파일·패키지·자료(`/opt/pocketop/ext`, `/opt/pocketop/bin` 의 감싸개, 엔진 기록)는 건드리지 않고, `RetiredFiles` 는 엔진 기록에 든 경로를 계속 남긴다. 앱의 `files/extensions`·`catalog`·`ext-install` 은 `settings/RetiredAppFiles` 가 앱이 뜰 때 치운다. `files/background`(옛 배경 사진의 원본 사본)는 남긴다.
+- 옛 폰: 앱이 놓았던 엔진 파일은 `retired-files.list` 가 해시로 치운다 (사람이 고친 것은 남김). 확장이 깐 파일·패키지·자료(`/opt/pocketop/ext`, `/opt/pocketop/bin` 의 감싸개, 엔진 기록)는 건드리지 않고, `RetiredFiles` 는 엔진 기록에 든 경로를 계속 남긴다. 앱의 `files/extensions`·`catalog`·`ext-install` 은 `settings/RetiredAppFiles` 가 앱이 뜰 때 치운다. `files/wallpaper`(없앤 배경 사진의 사본)도 같이 치운다. `files/background`(옛 배경 사진의 원본 사본)는 남긴다.
 - 옛 규격과 결정은 [확장 규격](history/extension-spec.md)과 ADR-0036~0067 에 기록으로 남는다.
 
 ## 앱에서 뺀 것

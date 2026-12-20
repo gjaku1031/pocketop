@@ -93,8 +93,6 @@
 | `notices list` | 늘 |  |  | 알림 목록 |
 | `notices clear` | 개발자 옵션 |  |  | 알림 모두 지우기 |
 | `side <state>` | 개발자 옵션 | 됨 |  | 오른쪽 칸 |
-| `wallpaper set <path>` | 개발자 옵션 |  |  | 배경 사진 설정 |
-| `wallpaper clear` | 개발자 옵션 |  |  | 배경 사진 없애기 |
 | `tile icon <tile> <path>` | 개발자 옵션 |  |  | 타일 아이콘 이미지 |
 | `tile icon-reset <tile>` | 개발자 옵션 |  |  | 기본 타일 아이콘 |
 | `open <url>` | 늘 |  |  | 주소 열기 |

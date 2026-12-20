@@ -19,9 +19,9 @@ public final class BackupEntries {
 
     /**
      * filesDir 바로 아래에서 앱 파일로 담는 것 (폴더면 그 아래 전부). 확장을 없앤 뒤(ADR-0069) 옛 백업에 든 확장의 장부({@code extensions/})와
-     * 고른 사진의 원본({@code background/})은 여기 없어 가져오지 않는다
+     * 고른 사진의 원본({@code background/}), 배경 사진을 없앤 뒤(0.6.0) 옛 백업에 든 배경 사진의 사본({@code wallpaper/})은 여기 없어 가져오지 않는다
      */
-    static final String[] APP_KEEP = {"moonlight", "font.ttf", "wallpaper", TileIcons.DIR};
+    static final String[] APP_KEEP = {"moonlight", "font.ttf", TileIcons.DIR};
     /** 그 안에서도 담지 않는 것 (filesDir 기준, / 로 끝나면 폴더째): 문라이트 프레임 기록(디버그)과 날짜별 기록 (다시 만들어지는 진단 기록이라 옮길 까닭이 없다) */
     static final String[] RUNTIME_FILES = {"moonlight/frames.csv", "moonlight/log/"};
 

@@ -727,20 +727,14 @@ public class PocketopActivity extends Activity implements Session.Ui, MouseContr
 
     /** 홈 타일의 아이콘 이미지 (사용자 12-15) */
     private static final int PICK_TILE_ICON = 68;
-    private static final int GUIDE = 70, PICK_BACKUP = 71, PICK_RESTORE = 72, PICK_PHOTO = 73;
+    private static final int GUIDE = 70, PICK_BACKUP = 71, PICK_RESTORE = 72;
     private static final String TILE_ICON_FOR = "tileIconFor";
     /** 갤러리에서 고르는 그림이 아이콘이 될 홈 타일의 id. 갤러리가 떠 있는 동안 앱이 죽어도 남는다 ({@link #onSaveInstanceState}) */
     private String tileIconFor;
 
     /**
-     * 폰 화면의 배경 사진을 폰의 갤러리에서 고른다: 안드로이드의 사진 선택기로, 없는 폰이면 파일 창으로. 파일 창은 앞서 쓴
-     * 폴더로 열려서 사진이 하나도 없을 수 있다. 둘 다 권한이 필요 없다. 고른 주소는 곧 못 쓰게 되어도 된다: 받자마자 사본을 만든다
-     * ({@link PhoneWallpaper#pick})
-     */
-    public void pickPhoto() { pickImage(PICK_PHOTO); }
-
-    /**
-     * 홈 타일의 아이콘 이미지를 갤러리에서 고른다 (사용자 12-15). 고르는 길은 {@link #pickPhoto} 와 같다. GIF·움직이는 WebP 도 고를 수 있다.
+     * 홈 타일의 아이콘 이미지를 갤러리에서 고른다 (사용자 12-15): 안드로이드의 사진 선택기로, 없는 폰이면 파일 창으로. 파일 창은 앞서 쓴
+     * 폴더로 열려서 사진이 하나도 없을 수 있다. 둘 다 권한이 필요 없다. GIF·움직이는 WebP 도 고를 수 있다.
      *
      * @param tile 아이콘을 바꿀 타일의 이름 (고르는 동안 화면이 다시 만들어져도 남긴다)
      */
@@ -803,10 +797,6 @@ public class PocketopActivity extends Activity implements Session.Ui, MouseContr
     @Override protected void onActivityResult(int request, int result, Intent data) {
         super.onActivityResult(request, result, data);
         android.net.Uri u = data == null ? null : data.getData();
-        if (request == PICK_PHOTO) {
-            if (result == RESULT_OK && u != null) pocketop.pickedPhoto(u);
-            return;
-        }
         if (request == PICK_TILE_ICON) {
             if (result == RESULT_OK && u != null && tileIconFor != null) pocketop.pickedTileIcon(tileIconFor, u);
             tileIconFor = null;

@@ -444,6 +444,7 @@
     <string name="set_phone_font_default">(모니터 글자 크기)</string>
     <string name="set_integer">(정수)</string>
     <string name="set_custom">커스텀: %1$s~%2$s 정수</string>
+    <string name="set_hex_color">#RRGGBB(너무 밝으면 어둡게 맞춤)</string>
     <string name="set_line_is_default">(기본값)</string>
     <string name="set_line_default">(기본값 %1$s)</string>
     <string name="set_out_of_range">%1$s (%2$s)은(는) %3$s: %4$s</string>
@@ -821,10 +822,6 @@
     <string name="guest_mic_name">Pocketop 마이크</string>
     <!-- 설정 화면 (#15) -->
     <string name="home_settings">설정</string>
-    <string name="setting_picture_none">고르지 않음</string>
-    <string name="setting_picture_pick">갤러리에서 고르기</string>
-    <string name="setting_picture_photo">갤러리에서 고른 그림</string>
-    <string name="setting_picture_failed">그림을 바꿀 수 없습니다</string>
     <string name="setting_picture_bad">읽을 수 없는 그림입니다</string>
     <string name="settings_group_look">모양</string>
     <string name="settings_group_input">키보드와 마우스</string>
@@ -832,13 +829,14 @@
     <string name="settings_group_connection">연결과 권한</string>
     <string name="settings_group_about">업데이트와 정보</string>
     <string name="settings_pocketop_color">앱 배경색</string>
-    <string name="settings_wallpaper">배경 사진</string>
-    <string name="settings_wallpaper_sub_phone">폰 화면</string>
     <string name="settings_color_navy">남색</string>
     <string name="settings_color_black">검정</string>
-    <string name="settings_color_graphite">짙은 회색</string>
-    <string name="settings_color_forest">짙은 초록</string>
-    <string name="settings_color_plum">짙은 자주</string>
+    <string name="settings_color_custom">직접 고르기</string>
+    <string name="settings_color_custom_now">직접 고르기 %1$s</string>
+    <string name="color_pick_title">배경색 직접 고르기</string>
+    <string name="color_pick_sample">글자 미리 보기</string>
+    <string name="color_pick_darkened">글이 읽히게 %1$s(으)로 어둡게 맞춤</string>
+    <string name="color_pick_apply">적용</string>
     <string name="settings_terminal_note">폰의 터미널에만 적용. 데스크톱의 터미널은 그대로</string>
     <string name="settings_text_size">글자 크기</string>
     <string name="settings_term_theme">색 테마</string>
@@ -1593,12 +1591,6 @@
     <string name="cmd_side_opened">오른쪽 칸 켜짐</string>
     <string name="cmd_side_closed">오른쪽 칸 꺼짐</string>
     <string name="cmd_picture_path">우분투의 그림 파일 경로 (폰 저장소는 /sdcard/…)</string>
-    <string name="cmd_wallpaper_set_title">배경 사진 설정</string>
-    <string name="cmd_wallpaper_set_desc">설정 › 모양 › 배경 사진처럼 그림을 폰 화면의 배경으로 쓴다.</string>
-    <string name="cmd_wallpaper_done">배경 사진을 바꾸는 중 (그림을 읽지 못하면 폰 머리줄에 알림)</string>
-    <string name="cmd_wallpaper_clear_title">배경 사진 없애기</string>
-    <string name="cmd_wallpaper_clear_desc">배경색으로 돌아간다.</string>
-    <string name="cmd_wallpaper_cleared">배경 사진 없앰</string>
     <string name="cmd_tile_icon_title">타일 아이콘 이미지</string>
     <string name="cmd_tile_icon_desc">홈 타일을 꾹 눌러 \'아이콘 이미지\'를 고른 것처럼 그림으로 그린다.</string>
     <string name="cmd_tile_icon_done">아이콘 이미지를 바꾸는 중 (그림을 읽지 못하면 폰 머리줄에 알림)</string>

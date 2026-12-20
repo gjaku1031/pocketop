@@ -44,6 +44,7 @@ class FirstValuesTest {
         });
         PocketopSettings.firstValues(p, files);
         PocketopSettings.dropRetired(p);
+        PocketopSettings.carryPhoneColor(p);
         return (String) stored.get(PocketopSettings.HOME_TILES);
     }
 
@@ -131,9 +132,34 @@ class FirstValuesTest {
         assertTrue(PocketopSettings.IMPORT_RULE.valid("pocketop", PocketopSettings.TERM_THEME, "Dracula"));
     }
 
-    @Test void 옮길_값에는_없앤_열쇠와_이_기기의_배경_그림이_없다() {
-        Map<String, Object> all = new HashMap<>(Map.of(PocketopSettings.LANGUAGE, "ko", PocketopSettings.PHONE_WALLPAPER, "a.png", "extensionsMuted", "example.a"));
+    @Test void 옮길_값에는_없앤_열쇠와_배경_사진이_없다() {
+        Map<String, Object> all = new HashMap<>(Map.of(PocketopSettings.LANGUAGE, "ko", "phoneWallpaper", "a.png", "extensionsMuted", "example.a"));
         assertEquals(Map.of(PocketopSettings.LANGUAGE, "ko"), PocketopSettings.portable(all));
+    }
+
+    @Test void 배경_사진을_골라_둔_폰은_올리면_배경색으로_돌아간다() {
+        stored.put(PocketopSettings.LANGUAGE, "ko");
+        stored.put("phoneWallpaper", "photo-1.jpg");
+        decide(true);
+        assertFalse(stored.containsKey("phoneWallpaper"));
+    }
+
+    @Test void 없앤_미리_둔_배경색은_같은_색의_직접_고른_색으로_잇는다() {
+        stored.put(PocketopSettings.LANGUAGE, "ko");
+        for (String[] old : new String[][]{{"graphite", "#161618"}, {"forest", "#0c1712"}, {"plum", "#1a0f1b"}}) {
+            stored.put(PocketopSettings.PHONE_COLOR, old[0]);
+            decide(true);
+            assertEquals(old[1], stored.get(PocketopSettings.PHONE_COLOR), old[0]);
+            assertEquals(old[1], PocketopSettings.portable(Map.of(PocketopSettings.PHONE_COLOR, old[0])).get(PocketopSettings.PHONE_COLOR), "옛 설정 파일에서 가져와도 " + old[0]);
+        }
+        for (String keep : new String[]{"black", "navy", "#203040"}) {
+            stored.put(PocketopSettings.PHONE_COLOR, keep);
+            decide(true);
+            assertEquals(keep, stored.get(PocketopSettings.PHONE_COLOR), "그대로 " + keep);
+        }
+        stored.put(PocketopSettings.PHONE_COLOR, "#FFFFFF");
+        decide(true);
+        assertEquals(BackgroundColor.pick("#ffffff"), stored.get(PocketopSettings.PHONE_COLOR), "글이 안 보이는 색은 읽히게 맞춘다");
     }
 
     @Test void 설정_가져오기는_켬과_끔만_받는다() {

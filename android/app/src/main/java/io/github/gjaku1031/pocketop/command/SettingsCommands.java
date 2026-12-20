@@ -240,6 +240,7 @@ public final class SettingsCommands {
             StringBuilder sb = new StringBuilder();
             for (int n = 0; n < c.values.length; n++) sb.append(n > 0 ? " | " : "").append(c.values[n]).append("(").append(c.label(n)).append(")");
             if (c.custom()) sb.append(" | ").append(Texts.get(R.string.set_custom, String.valueOf(c.customMin), String.valueOf(c.customMax)));
+            if (key.equals(PocketopSettings.PHONE_COLOR)) sb.append(" | ").append(Texts.get(R.string.set_hex_color));   // 직접 고른 색 (BackgroundColor#pick)
             return sb.toString();
         }
         return themeNames(port);   // TERM_THEME (EXTRA 는 이것 하나)

@@ -23,6 +23,7 @@ import io.github.gjaku1031.pocketop.favourite.Favourite;
 import io.github.gjaku1031.pocketop.input.InputCapture;
 import io.github.gjaku1031.pocketop.moonlight.StreamMenu;
 import io.github.gjaku1031.pocketop.screen.moonlight.MoonlightPage;
+import io.github.gjaku1031.pocketop.screen.settings.ColorPicker;
 import io.github.gjaku1031.pocketop.screen.settings.LicensePage;
 import io.github.gjaku1031.pocketop.screen.settings.ReportPage;
 import io.github.gjaku1031.pocketop.screen.settings.SettingsPage;
@@ -35,11 +36,10 @@ import io.github.gjaku1031.pocketop.settings.HomeSlots;
 import io.github.gjaku1031.pocketop.settings.TileIconFiles;
 import io.github.gjaku1031.pocketop.text.NotShown;
 import io.github.gjaku1031.pocketop.text.Texts;
+import io.github.gjaku1031.pocketop.ui.Palette;
 import io.github.gjaku1031.pocketop.ui.PocketopColors;
-import io.github.gjaku1031.pocketop.ui.PocketopLook;
 import io.github.gjaku1031.pocketop.ui.TileGrid;
 import io.github.gjaku1031.pocketop.ui.TileLayout;
-import io.github.gjaku1031.pocketop.ui.Wallpaper;
 
 import java.util.List;
 
@@ -657,11 +657,9 @@ public class PhoneScreen implements TileGrid.Listener {
         return s;
     }
 
-    /** 바탕을 칠한다: 배경 그림이 있으면 그림, 없으면 고른 배경색. 타일 페이지는 바탕을 칠하지 않아 이것이 비친다 */
+    /** 바탕을 고른 배경색으로 칠한다. 타일 페이지는 바탕을 칠하지 않아 이것이 비친다 */
     public void paint() {
-        PocketopLook look = act.look();
-        Wallpaper picture = Wallpaper.open(PocketopSettings.wallpapers(act), look.wallpaper(), look.colors());
-        root.getChildAt(0).setBackground(picture != null ? picture : new ColorDrawable(look.colors().get(PocketopColors.Shade.BACKGROUND)));
+        root.getChildAt(0).setBackground(new ColorDrawable(act.look().colors().get(PocketopColors.Shade.BACKGROUND)));
     }
 
     /** 언어가 바뀌었다: 한 번 적고 두는 글을 고친다. 나머지는 바로 뒤의 다시 그리기가 고친다 */
@@ -686,7 +684,6 @@ public class PhoneScreen implements TileGrid.Listener {
             case OPTIONS: showPick(r); break;
             case LICENSES: show(Page.LICENSES); break;
             case REPORT: show(Page.REPORT); break;
-            case WALLPAPER: wallpaperPick(r); break;
             case SIDE: widgets.showSide(!r.on()); break;
             case GUIDE: act.showGuide(); break;
             case RATES: showRates(); break;
@@ -708,23 +705,6 @@ public class PhoneScreen implements TileGrid.Listener {
         what.put(Texts.get(R.string.settings_wireless_off_yes), () -> command(p.command(), p::args));
         what.put(Texts.get(R.string.page_cancel), () -> { });
         ask(Texts.get(R.string.settings_wireless_off_ask), Texts.get(R.string.settings_wireless_off_warn), what);
-    }
-
-    /** 배경 사진의 고르기 창: 갤러리에서 고르기, 골랐으면 없애기 */
-    private void wallpaperPick(SettingsPage.Row r) {
-        java.util.Map<String, Runnable> what = new java.util.LinkedHashMap<>();
-        what.put(Texts.get(R.string.setting_picture_pick), act::pickPhoto);
-        if (!act.look().wallpaper().isEmpty()) what.put(Texts.get(R.string.setting_picture_none), () -> PhoneWallpaper.clear(act));
-        ask(r.label(), null, what);
-    }
-
-    /**
-     * 배경 사진을 갤러리에서 골랐다
-     *
-     * @param photo 고른 사진
-     */
-    public void pickedPhoto(android.net.Uri photo) {
-        PhoneWallpaper.pick(act, photo, why -> { if (!act.isDestroyed()) act.toast(PhoneHeadline.Toast.WARN, why); });
     }
 
     /** 설정 화면의 누름을 명령 코어로. 값이 바뀐 것은 줄에 보이니 답은 알릴 것이 있을 때만 머리줄에 */
@@ -937,11 +917,22 @@ public class PhoneScreen implements TileGrid.Listener {
             t.setGravity(Gravity.CENTER_VERTICAL);
             SettingsView.press(act, t, TileGrid.TILE, () -> {
                 closePick();
-                command(SettingsPage.SET, () -> SettingsPage.set(r.id(), o.value()));
+                if (o.value().equals(SettingsPage.CUSTOM_COLOR)) customColor(r.id());
+                else command(SettingsPage.SET, () -> SettingsPage.set(r.id(), o.value()));
             });
             pickRows.addView(t, SettingsView.gap(act));
         }
         pickPopup.setVisibility(View.VISIBLE);
+    }
+
+    /**
+     * 배경색의 '직접 고르기': 색을 고르는 창을 띄우고, 적용하면 다른 고르기와 같은 설정 명령으로 저장한다
+     *
+     * @param id 배경색 줄의 설정 키
+     */
+    private void customColor(String id) {
+        ColorPicker.show(act, new PocketopSettings(act).getString(id), Palette.CRUST,
+                hex -> command(SettingsPage.SET, () -> SettingsPage.set(id, hex)));
     }
 
     void closePick() {

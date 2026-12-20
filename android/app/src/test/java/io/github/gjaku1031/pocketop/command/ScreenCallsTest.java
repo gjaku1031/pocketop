@@ -66,8 +66,14 @@ class ScreenCallsTest {
     @Test void 화면에서_바꾼_값을_명령줄이_같게_읽는다() throws Exception {
         assertFalse(tap("settings_set", () -> Map.of("key", "phoneTextSize", "value", "28")).error);
         assertTrue(guest("settings_get", Map.of("key", "phoneTextSize")).text.startsWith("phoneTextSize = 28"));
-        assertFalse(tap("settings_set", () -> Map.of("key", "phoneColor", "value", "plum")).error);
-        assertTrue(guest("settings_get", Map.of("key", "phoneColor")).text.startsWith("phoneColor = plum"));
+        assertFalse(tap("settings_set", () -> Map.of("key", "phoneColor", "value", "black")).error);
+        assertTrue(guest("settings_get", Map.of("key", "phoneColor")).text.startsWith("phoneColor = black"));
+        // 직접 고른 색: 창이 넘기는 꼴과 명령줄이 받는 꼴이 같다. 밝은 색은 글이 읽히게 어둡게 맞춰 적는다
+        assertFalse(tap("settings_set", () -> Map.of("key", "phoneColor", "value", "#203040")).error);
+        assertTrue(guest("settings_get", Map.of("key", "phoneColor")).text.startsWith("phoneColor = #203040"));
+        assertFalse(tap("settings_set", () -> Map.of("key", "phoneColor", "value", "#FFFFFF")).error);
+        assertTrue(guest("settings_get", Map.of("key", "phoneColor")).text.startsWith("phoneColor = " + io.github.gjaku1031.pocketop.settings.BackgroundColor.pick("#ffffff")));
+        assertTrue(tap("settings_set", () -> Map.of("key", "phoneColor", "value", "plum")).error, "없앤 미리 둔 색");
     }
 
     @Test void 명령줄이_바꾼_값을_화면이_같게_보인다() {

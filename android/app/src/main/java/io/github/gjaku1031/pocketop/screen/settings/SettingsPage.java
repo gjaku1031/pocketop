@@ -4,10 +4,10 @@ import io.github.gjaku1031.pocketop.screen.phone.MonitorSummary;
 import io.github.gjaku1031.pocketop.R;
 import io.github.gjaku1031.pocketop.pacesetter.MonitorPacesetter.Pairing;
 import io.github.gjaku1031.pocketop.pacesetter.PacesetterStatus;
+import io.github.gjaku1031.pocketop.settings.BackgroundColor;
 import io.github.gjaku1031.pocketop.settings.PocketopSettings;
 import io.github.gjaku1031.pocketop.terminal.TermTheme;
 import io.github.gjaku1031.pocketop.text.Texts;
-import io.github.gjaku1031.pocketop.ui.PocketopColors;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -166,7 +166,6 @@ public final class SettingsPage {
         switch (g) {
             case LOOK:
                 out.add(pick(PocketopSettings.PHONE_COLOR, null, v));
-                out.add(wallpaper(v));
                 out.add(side(v));
                 out.add(pick(PocketopSettings.LANGUAGE, null, v).explain(Texts.get(R.string.settings_language_sub)));
                 break;
@@ -206,14 +205,6 @@ public final class SettingsPage {
             default: break;
         }
         return out;
-    }
-
-    /** 폰 화면의 배경 사진 ({@link PhoneWallpaper}). 고르면 갤러리에서 고르기와 없애기가 뜬다 */
-    private static Row wallpaper(Values v) {
-        Object name = v.stored.get(PocketopSettings.PHONE_WALLPAPER);
-        boolean has = name != null && !String.valueOf(name).isEmpty();
-        return new Row(PocketopSettings.PHONE_WALLPAPER, Kind.PICK, Texts.get(R.string.settings_wallpaper),
-                Texts.get(has ? R.string.setting_picture_photo : R.string.setting_picture_none), Texts.get(R.string.settings_wallpaper_sub_phone), false);
     }
 
     /** 오른쪽 칸 열기·닫기. 칸의 위젯은 정해져 있다 ({@code widget.BuiltinWidgets#SIDE}, ADR-0069) */
@@ -316,7 +307,7 @@ public final class SettingsPage {
         PocketopSettings.Choice c = (PocketopSettings.Choice) PocketopSettings.item(key);
         String now = chosen(c, v), value = now;
         for (int n = 0; n < c.values.length; n++) if (c.values[n].equals(now)) value = c.label(n);
-        if (key.equals(PocketopSettings.PHONE_COLOR) && PocketopColors.parse(now) != null) value = Texts.get(R.string.settings_pocketop_color_code, now);   // 고를 것에 없는 색 코드 (settings set 으로 넣은 것, 옛 테마가 남긴 것)
+        if (key.equals(PocketopSettings.PHONE_COLOR) && BackgroundColor.parse(now) != null) value = Texts.get(R.string.settings_pocketop_color_code, now);   // 직접 고른 색
         return new Row(key, Kind.PICK, label, value, sub, false);
     }
 
@@ -355,8 +346,19 @@ public final class SettingsPage {
         }
         PocketopSettings.Choice c = (PocketopSettings.Choice) PocketopSettings.item(id);
         for (int n = 0; n < c.values.length; n++) out.add(new Option(c.values[n], c.label(n), c.values[n].equals(chosen(c, v))));
+        // 배경색: 미리 둔 둘 뒤에 직접 고르기 (사용자 12-20). 고른 색이 있으면 그 코드를 함께 보인다
+        if (id.equals(PocketopSettings.PHONE_COLOR)) {
+            String now = chosen(c, v);
+            boolean mine = BackgroundColor.parse(now) != null;
+            out.add(new Option(CUSTOM_COLOR, mine ? Texts.get(R.string.settings_color_custom_now, now) : Texts.get(R.string.settings_color_custom), mine));
+        }
         return out;
     }
+
+    /**
+     * 배경색의 '직접 고르기' ({@link #options}). 이것을 고르면 값을 넣지 않고 색을 고르는 창을 띄운다 ({@code ColorPicker})
+     */
+    public static final String CUSTOM_COLOR = "custom-color";
 
     // ================= 누름 → 할 일 =================
     /**
@@ -379,7 +381,7 @@ public final class SettingsPage {
 
         /** 누름이 하는 일의 꼴. {@code COMMAND} 만 명령을 부르고 나머지는 화면이 한다. */
         public enum What { NONE, /** 개발자 옵션의 무선 디버깅 줄을 연다 */ WIRELESS_SETTINGS, COMMAND, OPTIONS, LICENSES, REPORT, SKIP, GUIDE, /** 주사율 창 */ RATES, /** 케이블 안내 */ CABLE_HELP, REFRESH, BACKUP, RESTORE,
-            /** 배경 사진: 갤러리에서 고르기·없애기 ({@link PhoneWallpaper}) */ WALLPAPER, /** 오른쪽 칸을 열거나 닫는다 */ SIDE }
+            /** 오른쪽 칸을 열거나 닫는다 */ SIDE }
 
         static Press of(What w) { return new Press(w, null, Map.of()); }
         static Press command(String name, Map<String, String> args) { return new Press(What.COMMAND, name, args); }
@@ -405,7 +407,6 @@ public final class SettingsPage {
             case PocketopSettings.DEVELOPER: return Press.command(r.on ? "developer_off" : "developer_on", Map.of());
             case LICENSES: return Press.of(Press.What.LICENSES);
             case REPORT: return Press.of(Press.What.REPORT);
-            case PocketopSettings.PHONE_WALLPAPER: return Press.of(Press.What.WALLPAPER);
             case PocketopSettings.SIDE_COLUMN: return Press.of(Press.What.SIDE);
             case SKIP: return Press.of(Press.What.SKIP);
             case TOKEN: return r.kind == Kind.PICK ? Press.of(Press.What.OPTIONS) : Press.command(TOKEN_SET, Map.of());

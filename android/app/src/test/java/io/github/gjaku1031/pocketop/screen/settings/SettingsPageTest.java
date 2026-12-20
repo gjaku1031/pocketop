@@ -38,7 +38,7 @@ class SettingsPageTest {
 
     @Test void 예전_모양의_줄은_셋으로_나뉘어_빠짐없이_있다() {
         Values v = values(Map.of(), false, false);
-        assertEquals(List.of("phoneColor", "phoneWallpaper", "sideColumn", "language"), ids(Group.LOOK, v));
+        assertEquals(List.of("phoneColor", "sideColumn", "language"), ids(Group.LOOK, v), "배경 사진은 0.6.0 에서 없앰");
         assertEquals(List.of("terminal_note", "phoneTextSize", "termTheme", "termFont"), ids(Group.TERMINAL, v), "결정 114: 글자 크기·색 테마·글꼴만");
         assertEquals(List.of("hangulToggle", "mouseSpeed", "cursorScale", "shellInput"), ids(Group.INPUT, v));
     }
@@ -57,13 +57,13 @@ class SettingsPageTest {
     @Test void 묶음을_나누기_앞에_고른_값이_그대로_보인다() {
         TermTheme theme = TermTheme.BUILT_IN.get(1);
         Values v = values(Map.of("phoneTextSize", 28, "termTheme", theme.name, "termFont", "d2coding", "mouseSpeed", 2.5f,
-                "cursorScale", 1.5f, "phoneColor", "plum", "language", "en"), false, false);
+                "cursorScale", 1.5f, "phoneColor", "black", "language", "en"), false, false);
         assertEquals("28px", row("phoneTextSize", v).value());
         assertEquals(theme.label(), row("termTheme", v).value());
         assertEquals("D2Coding", row("termFont", v).value());
         assertEquals("2.5×", row("mouseSpeed", v).value());
         assertEquals("1.5×", row("cursorScale", v).value());
-        assertEquals("짙은 자주", row("phoneColor", v).value());
+        assertEquals("검정", row("phoneColor", v).value());
         assertEquals("English", row("language", v).value());
     }
 
@@ -72,18 +72,28 @@ class SettingsPageTest {
         assertEquals("남색", row(PocketopSettings.PHONE_COLOR, v).value());
         assertEquals("기기 따라", row(PocketopSettings.LANGUAGE, v).value());
         assertEquals(TermTheme.BUILT_IN.get(0).label(), row(PocketopSettings.TERM_THEME, v).value());
-        v = values(Map.of(PocketopSettings.PHONE_COLOR, "plum", PocketopSettings.LANGUAGE, "en", PocketopSettings.PHONE_TEXT_SIZE, 28, PocketopSettings.TERM_THEME, "지운 테마"), false, false);
-        assertEquals("짙은 자주", row(PocketopSettings.PHONE_COLOR, v).value());
+        v = values(Map.of(PocketopSettings.PHONE_COLOR, "black", PocketopSettings.LANGUAGE, "en", PocketopSettings.PHONE_TEXT_SIZE, 28, PocketopSettings.TERM_THEME, "지운 테마"), false, false);
+        assertEquals("검정", row(PocketopSettings.PHONE_COLOR, v).value());
         assertEquals("English", row(PocketopSettings.LANGUAGE, v).value());
         assertEquals("28px", row(PocketopSettings.PHONE_TEXT_SIZE, v).value());
         assertEquals(TermTheme.BUILT_IN.get(0).label(), row(PocketopSettings.TERM_THEME, v).value(), "없는 테마면 실제로 쓰는 것");
-        assertEquals(List.of("plum"), SettingsPage.options(PocketopSettings.PHONE_COLOR, v).stream().filter(SettingsPage.Option::on).map(SettingsPage.Option::value).toList());
+        assertEquals(List.of("black"), SettingsPage.options(PocketopSettings.PHONE_COLOR, v).stream().filter(SettingsPage.Option::on).map(SettingsPage.Option::value).toList());
     }
 
-    @Test void 색_코드로_적힌_배경색은_고른_것과_가린다() {
-        Values v = values(Map.of(PocketopSettings.PHONE_COLOR, "#ececec"), false, false);
-        assertEquals("색 코드 #ececec", row(PocketopSettings.PHONE_COLOR, v).value());
-        assertEquals(List.of(), SettingsPage.options(PocketopSettings.PHONE_COLOR, v).stream().filter(SettingsPage.Option::on).toList());
+    @Test void 배경색은_검정_남색과_직접_고르기다() {
+        Values none = values(Map.of(), false, false);
+        List<SettingsPage.Option> o = SettingsPage.options(PocketopSettings.PHONE_COLOR, none);
+        assertEquals(List.of("black", "navy", SettingsPage.CUSTOM_COLOR), o.stream().map(SettingsPage.Option::value).toList());
+        assertEquals("직접 고르기", o.get(2).label());
+        assertEquals(List.of("navy"), o.stream().filter(SettingsPage.Option::on).map(SettingsPage.Option::value).toList());
+    }
+
+    @Test void 직접_고른_색은_색_코드로_보이고_직접_고르기에_표가_있다() {
+        Values v = values(Map.of(PocketopSettings.PHONE_COLOR, "#203040"), false, false);
+        assertEquals("색 코드 #203040", row(PocketopSettings.PHONE_COLOR, v).value());
+        List<SettingsPage.Option> on = SettingsPage.options(PocketopSettings.PHONE_COLOR, v).stream().filter(SettingsPage.Option::on).toList();
+        assertEquals(List.of(SettingsPage.CUSTOM_COLOR), on.stream().map(SettingsPage.Option::value).toList());
+        assertEquals("직접 고르기 #203040", on.get(0).label());
     }
 
     @Test void 글자_크기는_범위_끝에서_멈춘다() {
@@ -427,14 +437,6 @@ class SettingsPageTest {
         List<Legal.Doc> d = Legal.parse("LICENSE\nNOTICE\nandroid/x/enet/LICENSE\nandroid/x/opus/COPYING\nlicenses/wayland.txt\n");
         assertEquals(List.of("LICENSE", "NOTICE", "enet", "opus", "wayland"), d.stream().map(Legal.Doc::name).toList());
         assertEquals("android/x/enet/LICENSE", d.get(2).path());
-    }
-
-    @Test void 배경_사진은_고르기_창을_열고_골랐는지만_보인다() {
-        Row none = row(PocketopSettings.PHONE_WALLPAPER, values(Map.of(), false, false));
-        assertEquals(SettingsPage.Kind.PICK, none.kind());
-        assertEquals(SettingsPage.Press.What.WALLPAPER, SettingsPage.press(none).what());
-        assertEquals(none.value(), row(PocketopSettings.PHONE_WALLPAPER, values(Map.of(PocketopSettings.PHONE_WALLPAPER, ""), false, false)).value(), "빈 이름은 없는 것");
-        assertFalse(none.value().equals(row(PocketopSettings.PHONE_WALLPAPER, values(Map.of(PocketopSettings.PHONE_WALLPAPER, "photo-1.jpg"), false, false)).value()));
     }
 
     @Test void 오른쪽_칸은_스위치_하나로_열고_닫는다() {

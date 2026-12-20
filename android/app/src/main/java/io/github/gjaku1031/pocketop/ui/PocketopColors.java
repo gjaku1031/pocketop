@@ -50,8 +50,6 @@ public final class PocketopColors {
     /** 표시 색(켜짐, 경고, 흐린 글)이 묻히지 않을 만큼 */
     static final double VISIBLE = 2.5;
 
-    /** 배경 그림은 글이 읽히더라도 이만큼은 가라앉힌다 (기획서 8.7) */
-    private static final float VEIL = 0.5f;
     private static final Shade[] MARKS = {Shade.SUBTEXT, Shade.NOTE, Shade.ACCENT, Shade.OK, Shade.WARN, Shade.CAUTION, Shade.BAD, Shade.SPECIAL};
 
     /** 알리는 색은 테마가 적은 것도 보이게 고친다: 마켓의 "확인하지 않은 확장" 같은 글을 테마가 숨길 수 있으면 안 된다 */
@@ -124,48 +122,14 @@ public final class PocketopColors {
      */
     public static int ink(int fill) { return contrast(Palette.CRUST, fill) >= contrast(0xFFFFFFFF, fill) ? Palette.CRUST : 0xFFFFFFFF; }
 
-    /**
-     * 배경 그림에 바탕색을 덮는 정도 (0~1). 그림 위의 글이 바탕색 위에서만큼은 읽히게 하되, 적어도 {@link #VEIL} 은 덮는다
-     *
-     * @param low  그림의 색마다 가장 작은 값을 모은 것. 그림의 모든 점은 low 와 high 사이에 있다
-     * @param high 색마다 가장 큰 값
-     */
-    float veil(int low, int high) {
-        float f = VEIL;
-        while (f < 1 && !readableOn(mix(low, get(Shade.BACKGROUND), f), mix(high, get(Shade.BACKGROUND), f))) f += 0.05f;
-        return Math.min(f, 1);
-    }
-
-    private boolean readableOn(int low, int high) {
-        if (!apart(get(Shade.TEXT), low, high, READABLE_ON_BACKGROUND)) return false;
-        for (Shade s : MARKS) if (!apart(get(s), low, high, Math.min(VISIBLE, contrast(get(s), get(Shade.BACKGROUND))))) return false;
-        return true;
-    }
-
-    /** low 와 high 사이의 어느 색과도 명암비가 least 를 넘는가 */
-    private static boolean apart(int c, int low, int high, double least) {
-        double l = luminance(c);
-        return !(l > luminance(low) && l < luminance(high)) && Math.min(contrast(c, low), contrast(c, high)) >= least;
-    }
-
     static int mix(int a, int b, float f) {
         int out = 0xFF;
         for (int shift = 16; shift >= 0; shift -= 8) out = out << 8 | Math.round((a >> shift & 0xFF) * (1 - f) + (b >> shift & 0xFF) * f);
         return out;
     }
 
-    /** WCAG 2 의 명암비 1~21 */
-    static double contrast(int a, int b) {
-        double x = luminance(a), y = luminance(b);
-        return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
-    }
-
-    private static double luminance(int c) { return 0.2126 * linear(c >> 16) + 0.7152 * linear(c >> 8) + 0.0722 * linear(c); }
-
-    private static double linear(int channel) {
-        double v = (channel & 0xFF) / 255.0;
-        return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
-    }
+    /** WCAG 2 의 명암비 1~21 (배경색 설정과 같은 셈, {@code settings.BackgroundColor#contrast}) */
+    static double contrast(int a, int b) { return io.github.gjaku1031.pocketop.settings.BackgroundColor.contrast(a, b); }
 
     // ================= 저장하는 글 =================
     /**
@@ -174,7 +138,7 @@ public final class PocketopColors {
      * @param hex 글
      * @return 불투명한 색, 또는 null
      */
-    public static Integer parse(String hex) { return hex != null && hex.matches(io.github.gjaku1031.pocketop.settings.PocketopSettings.HEX_COLOR) ? 0xFF000000 | Integer.parseInt(hex.substring(1), 16) : null; }
+    public static Integer parse(String hex) { return io.github.gjaku1031.pocketop.settings.BackgroundColor.parse(hex); }
 
     /**
      * {@code "card=#ffffff text=#1d1d1f"} → 이름과 색. 읽을 수 없는 토막은 뺀다

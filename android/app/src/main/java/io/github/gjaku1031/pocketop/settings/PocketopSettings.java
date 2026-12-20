@@ -90,10 +90,10 @@ public final class PocketopSettings {
      */
     public static final String WIRELESS_AUTO_OFF = "wirelessAutoOff";
     /**
-     * 폰 화면의 색({@code ui.PocketopColors#write} 의 글), 글꼴의 이름, 배경 그림의 이름({@code ui.Wallpaper}, 설정 › 모양의 배경 사진). ITEMS 에 없다.
-     * 바탕색은 사람이 고르는 {@link #PHONE_COLOR} 하나이고, 거기에는 {@code #rrggbb} 도 들 수 있다
+     * 폰 화면의 색({@code ui.PocketopColors#write} 의 글)과 글꼴의 이름. ITEMS 에 없다.
+     * 바탕색은 사람이 고르는 {@link #PHONE_COLOR} 하나이고, 거기에는 직접 고른 {@code #rrggbb} 도 든다 ({@link BackgroundColor})
      */
-    public static final String PHONE_COLORS = "phoneColors", PHONE_FONT = "phoneFont", PHONE_WALLPAPER = "phoneWallpaper";
+    public static final String PHONE_COLORS = "phoneColors", PHONE_FONT = "phoneFont";
     /**
      * 이것이 안 되면 뜻이 없는 설정 (설정 → 기기 능력). 기반의 능력표({@code capability})는 설정을 모르므로 이쪽이 잇는다.
      *
@@ -106,7 +106,7 @@ public final class PocketopSettings {
         return null;
     }
 
-    /** {@link #PHONE_COLOR} 에 들 수 있는 {@code #rrggbb} 꼴 (색으로 푸는 것은 {@code ui.PocketopColors#parse}) */
+    /** {@link #PHONE_COLOR} 에 들 수 있는 {@code #rrggbb} 꼴 (색으로 푸는 것은 {@link BackgroundColor#parse}) */
     public static final String HEX_COLOR = "#[0-9a-fA-F]{6}";
 
     /** @param s 넣으려는 값 · @return {@link #HEX_COLOR} 꼴인지 (null 이면 아니다) */
@@ -123,11 +123,12 @@ public final class PocketopSettings {
     public static final String HOME_TILES_WIDE = "homeTilesWide", DESKTOP_PAGE_TILES_WIDE = "desktopPageTilesWide";
     /**
      * 없앤 기능의 설정 열쇠 (ADR-0069): 확장을 막거나 알림을 끈 목록, 확장들의 배경 차례, 위젯 배치와 위젯 묶음의 기록,
-     * 크래시 자동 보고의 동의 {@code crashReports}, 폰 터미널의 가져온 색 테마 {@code termThemes}·줄 간격·글자 폭·커서 모양과 깜박임 (0.6.0 에서 없앰, 결정 114). 앱이 열 때마다 지우고
+     * 크래시 자동 보고의 동의 {@code crashReports}, 폰 터미널의 가져온 색 테마 {@code termThemes}·줄 간격·글자 폭·커서 모양과 깜박임 (0.6.0 에서 없앰, 결정 114),
+     * 폰 화면의 배경 사진 {@code phoneWallpaper} (0.6.0 에서 없앰, 사용자 12-20: 그림의 사본은 {@link RetiredAppFiles} 가 지운다). 앱이 열 때마다 지우고
      * ({@link #dropRetired}), 내보내지도 가져오지도 않는다 ({@link #portable}). 옛 백업을 복원해도 다음에 열 때 지운다
      */
     static final Set<String> RETIRED = Set.of("extensionsBlocked", "extensionsMuted", "extensionTargetsMuted", "phoneWallpapers", "widgets", "widgetPresets",
-            "crashReports", "termThemes", "lineHeight", "cellWidth", "cursorShape", "cursorBlink");
+            "crashReports", "termThemes", "lineHeight", "cellWidth", "cursorShape", "cursorBlink", "phoneWallpaper");
 
     /**
      * 없앤 기능의 값: 가져온 글꼴을 고른 {@link #TERM_FONT} "file", 가져온 테마를 고른 {@link #TERM_THEME}. 열쇠는 남고 값만 기본으로 돌아간다
@@ -217,7 +218,8 @@ public final class PocketopSettings {
         public boolean custom() { return customMax > 0; }
 
         /**
-         * 저장할 값: 고를 값(값 이름·보일 이름, 대소문자 무시)이면 그 값 이름, 커스텀 범위의 정수(뒤에 "Hz" 를 붙여도 된다)면 그 정수 글.
+         * 저장할 값: 고를 값(값 이름·보일 이름, 대소문자 무시)이면 그 값 이름, 커스텀 범위의 정수(뒤에 "Hz" 를 붙여도 된다)면 그 정수 글,
+         * 배경색({@link #PHONE_COLOR})이면 직접 고른 {@code #RRGGBB} 를 읽히게 맞춘 글 ({@link BackgroundColor#pick}).
          *
          * @param text 사람이나 명령이 준 글 (앞뒤 빈칸은 뗀다)
          * @return 저장할 값. 받을 수 없으면 null
@@ -225,6 +227,7 @@ public final class PocketopSettings {
         public String pick(String text) {
             String t = text.trim();
             for (int n = 0; n < values.length; n++) if (values[n].equalsIgnoreCase(t) || label(n).equals(t)) return values[n];
+            if (key.equals(PHONE_COLOR)) return BackgroundColor.pick(t);
             if (!custom()) return null;
             String num = t.regionMatches(true, Math.max(0, t.length() - 2), "Hz", 0, 2) ? t.substring(0, t.length() - 2).trim() : t;
             if (!num.matches("\\d{1,4}")) return null;
@@ -251,9 +254,8 @@ public final class PocketopSettings {
                     new Object[]{R.string.setting_landscape, R.string.setting_portrait}, "landscape"),
             new Choice(MIC_DEVICE, R.string.setting_mic, new String[]{"builtin", "mute"},
                     new Object[]{R.string.setting_mic_phone, R.string.setting_mic_mute}, "builtin"),
-            new Choice(PHONE_COLOR, R.string.settings_pocketop_color, new String[]{"navy", "black", "graphite", "forest", "plum"},
-                    new Object[]{R.string.settings_color_navy, R.string.settings_color_black, R.string.settings_color_graphite,
-                            R.string.settings_color_forest, R.string.settings_color_plum}, "navy"),
+            new Choice(PHONE_COLOR, R.string.settings_pocketop_color, new String[]{BackgroundColor.BLACK, BackgroundColor.NAVY},
+                    new Object[]{R.string.settings_color_black, R.string.settings_color_navy}, BackgroundColor.NAVY),
             new Choice(LANGUAGE, R.string.settings_language, new String[]{"auto", "en", "ko"},
                     new Object[]{R.string.settings_language_auto, Locale.ENGLISH.getDisplayLanguage(Locale.ENGLISH), Locale.KOREAN.getDisplayLanguage(Locale.KOREAN)}, "auto"),
             new Choice(SHELL_INPUT, R.string.setting_shell_input, new String[]{"on", "off"}, new Object[]{R.string.setting_on, R.string.setting_off}, "off"),
@@ -395,6 +397,7 @@ public final class PocketopSettings {
         p = c.getSharedPreferences("pocketop", Context.MODE_PRIVATE);
         firstValues(p, c.getFilesDir());
         dropRetired(p);
+        carryPhoneColor(p);
     }
 
     /**
@@ -411,6 +414,31 @@ public final class PocketopSettings {
         p.edit().putString(HOME_TILES, used ? HomeSlots.HOME_WITH_MONITOR : "").apply();
     }
 
+    /**
+     * 배경색을 지금 고를 수 있는 값으로 잇는다 (0.6.0, 사용자 12-20): 없앤 미리 둔 색(짙은 회색·숲·자주)은 같은 색의 {@code #rrggbb} 로,
+     * 너무 밝은 {@code #rrggbb}(손으로 고친 저장소, 옛 테마)는 읽히게 맞춘 색으로. 올렸다고 보이는 색이 바뀌지 않게. 바꿀 것이 없으면 적지 않는다
+     *
+     * @param p 앱 설정 저장소
+     */
+    static void carryPhoneColor(SharedPreferences p) {
+        Object v = p.getAll().get(PHONE_COLOR);
+        String now = v instanceof String ? (String) v : null, next = carriedColor(now);
+        if (next != null && !next.equals(now)) p.edit().putString(PHONE_COLOR, next).apply();
+    }
+
+    /**
+     * 저장되었거나 들어온 배경색 값을 지금의 값으로 ({@link #carryPhoneColor}·{@link #portable}).
+     *
+     * @param v 값 (null 이어도 된다)
+     * @return 이을 값. 미리 둔 색이나 모르는 값이면 v 그대로
+     */
+    static String carriedColor(String v) {
+        if (v == null) return null;
+        String old = BackgroundColor.CARRIED.get(v);
+        String hex = BackgroundColor.pick(old != null ? old : v);
+        return hex != null ? hex : v;
+    }
+
     /** 없앤 기능의 열쇠({@link #RETIRED})와 값({@link #retiredValue})을 지운다. 없으면 아무것도 적지 않는다 */
     static void dropRetired(SharedPreferences p) {
         SharedPreferences.Editor e = null;
@@ -424,8 +452,8 @@ public final class PocketopSettings {
     }
 
     /**
-     * 다른 기기나 다른 앱으로 옮길 설정 값 (설정 내보내기·가져오기, 다른 앱의 백업 가져오기): 없앤 기능의 열쇠와 값, 이 기기에 있는 배경 그림의 이름을 뺀 것.
-     * 가져오는 쪽도 이것을 지나 옛 파일의 없앤 열쇠는 버린 것으로 알리지 않고 조용히 빠진다.
+     * 다른 기기나 다른 앱으로 옮길 설정 값 (설정 내보내기·가져오기, 다른 앱의 백업 가져오기): 없앤 기능의 열쇠와 값을 뺀 것.
+     * 가져오는 쪽도 이것을 지나 옛 파일의 없앤 열쇠(배경 사진 따위)는 버린 것으로 알리지 않고 조용히 빠지고, 옛 배경색 이름은 같은 색으로 이어진다 ({@link #carriedColor}).
      *
      * @param stored 저장소 {@code pocketop} 의 값 모두
      * @return 뺀 사본
@@ -434,7 +462,7 @@ public final class PocketopSettings {
         java.util.Map<String, Object> out = new java.util.TreeMap<>(stored);
         out.keySet().removeAll(RETIRED);
         out.entrySet().removeIf(kv -> retiredValue(kv.getKey(), kv.getValue()));
-        out.remove(PHONE_WALLPAPER);
+        if (out.get(PHONE_COLOR) instanceof String) out.put(PHONE_COLOR, carriedColor((String) out.get(PHONE_COLOR)));
         return out;
     }
 
@@ -557,28 +585,18 @@ public final class PocketopSettings {
     public void setSideColumn(boolean on) { p.edit().putString(SIDE_COLUMN, on ? "on" : "off").apply(); }
 
     /**
-     * 폰 화면 모습의 저장된 글. 색·글꼴로 푸는 것은 화면 쪽({@code ui.PocketopLook#of})이 한다: 설정은 화면의 색 계산을 모른다.
+     * 폰 화면 모습의 저장된 글. 색·글꼴로 푸는 것은 화면 쪽({@code ui.PocketopLook#of})이 한다. 배경색 값의 뜻은 {@link BackgroundColor} 에 있다.
      *
      * @param colors     테마가 적은 색 ({@link #PHONE_COLORS} 의 글, 없으면 빈 글)
      * @param background 바탕색 ({@link #PHONE_COLOR}: 이름이나 {@code #rrggbb})
      * @param font       폰 화면 글꼴 이름 ({@link #PHONE_FONT})
-     * @param wallpaper  배경 그림 이름 ({@link #PHONE_WALLPAPER}, 없으면 빈 글)
      */
-    public record Look(String colors, String background, String font, String wallpaper) { }
+    public record Look(String colors, String background, String font) { }
 
     /** @return 폰 화면 모습의 저장된 글 */
     public Look look() {
-        return new Look(p.getString(PHONE_COLORS, ""), getString(PHONE_COLOR), p.getString(PHONE_FONT, "default"), p.getString(PHONE_WALLPAPER, ""));
+        return new Look(p.getString(PHONE_COLORS, ""), getString(PHONE_COLOR), p.getString(PHONE_FONT, "default"));
     }
-
-    /**
-     * 배경 그림을 두는 폴더.
-     *
-     * @param c 아무 Context
-     * @return filesDir/wallpaper (없을 수 있다)
-     */
-    public static File wallpapers(Context c) { return new File(c.getFilesDir(), "wallpaper"); }
-
 
     /**
      * 개발자 옵션이 켜져 있는지 ({@link #DEVELOPER}).

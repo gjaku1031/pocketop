@@ -46,11 +46,6 @@ public final class HomeCommands {
          */
         String side(boolean on);
         /**
-         * @param guestPath 그림 파일의 게스트 경로. null 이면 배경 사진을 없앤다
-         * @return 할 수 없는 이유. 됐으면 null
-         */
-        String wallpaper(String guestPath);
-        /**
          * @param tile      홈 타일 id
          * @param guestPath 그림 파일의 게스트 경로. null 이면 기본 아이콘으로
          * @return 할 수 없는 이유. 됐으면 null
@@ -109,15 +104,6 @@ public final class HomeCommands {
                     boolean on = call.bool("state", true);
                     return MonitorCommands.done(port.side(on), on ? R.string.cmd_side_opened : R.string.cmd_side_closed);
                 }));
-        cs.add(Command.of("wallpaper_set", Texts.get(R.string.cmd_wallpaper_set_title)).grade(Grade.DEVELOPER)
-                .desc(Texts.get(R.string.cmd_wallpaper_set_desc))
-                .path("path", Texts.get(R.string.cmd_picture_path))
-                .inTurn()
-                .body(call -> MonitorCommands.done(port.wallpaper(call.str("path")), R.string.cmd_wallpaper_done)));
-        cs.add(Command.of("wallpaper_clear", Texts.get(R.string.cmd_wallpaper_clear_title)).grade(Grade.DEVELOPER)
-                .desc(Texts.get(R.string.cmd_wallpaper_clear_desc))
-                .inTurn()
-                .body(call -> MonitorCommands.done(port.wallpaper(null), R.string.cmd_wallpaper_cleared)));
         cs.add(Command.of("tile_icon", Texts.get(R.string.cmd_tile_icon_title)).grade(Grade.DEVELOPER)
                 .desc(Texts.get(R.string.cmd_tile_icon_desc))
                 .str("tile", Texts.get(R.string.cmd_tile_arg))
