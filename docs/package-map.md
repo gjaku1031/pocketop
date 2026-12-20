@@ -35,6 +35,7 @@
 | `RestartActivity` |  |  | 진입점 (매니페스트) | 매니페스트 |
 | `Watchdog` |  |  | 감시 작업의 판단, 진입점 곁 |  |
 | `WatchdogJob` |  |  | 진입점 (매니페스트·예약 작업) | 매니페스트 |
+| `WineDesktopGate` |  |  | Windows 프로그램 준비 동안 데스크톱을 붙잡는 조립 |  |
 | `package-info` |  |  |  |  |
 
 ### `backup`
@@ -98,8 +99,8 @@
 
 | 파일 | 갈 곳 | 묶음 | 까닭 | 표시 |
 |---|---|---|---|---|
-| `ClipRelay` |  |  |  |  |
 | `ClipboardHub` |  |  |  |  |
+| `ClipRelay` |  |  |  |  |
 | `ShellClip` |  |  |  |  |
 | `package-info` |  |  |  |  |
 
@@ -159,6 +160,7 @@
 | `ClipDoor` |  |  |  |  |
 | `ConnectRace` |  |  |  |  |
 | `ConnectRaceMain` |  |  |  | `class.getName()` 으로 상주를 띄우고 찾음 |
+| `DoorKeyProvider` |  |  | 진입점 (매니페스트, 상주에 공개 키를 주는 provider) | 매니페스트 |
 | `Hal` |  |  |  |  |
 | `HalFailure` |  |  |  |  |
 | `HalMode` |  |  |  |  |
@@ -182,6 +184,7 @@
 | `DumpableCheck` |  |  | 상주 셋이 함께 쓰는 문 |  |
 | `LegacyResident` |  |  | 상주 셋이 함께 쓰는 문 |  |
 | `Residents` |  |  | 상주 셋이 함께 쓰는 문 |  |
+| `package-info` |  |  |  |  |
 
 ### `failure`
 
@@ -206,9 +209,11 @@
 | 파일 | 갈 곳 | 묶음 | 까닭 | 표시 |
 |---|---|---|---|---|
 | `DesktopPack` |  |  |  |  |
+| `DpkgStatus` |  |  |  |  |
 | `Fetch` |  |  |  |  |
 | `GlibcPatch` |  |  |  |  |
 | `GuestFiles` |  |  |  |  |
+| `GuestHosts` |  |  |  |  |
 | `GuestInstall` |  |  |  |  |
 | `GuestManifest` |  |  |  |  |
 | `GuestNameLookups` |  |  |  |  |
@@ -234,6 +239,8 @@
 | `Trees` |  |  |  |  |
 | `TurnipUpdate` |  |  |  |  |
 | `WineFinish` |  |  |  |  |
+| `WineFinishHold` |  |  |  |  |
+| `WineFinishState` |  |  |  |  |
 | `package-info` |  |  |  |  |
 
 ### `gui`
@@ -242,10 +249,12 @@
 |---|---|---|---|---|
 | `AudioOut` |  |  |  |  |
 | `CompositorHold` |  |  |  |  |
+| `CursorPicture` |  |  |  |  |
 | `DesktopLeftovers` |  |  |  |  |
 | `DesktopLife` |  |  |  |  |
 | `DesktopOwner` |  |  |  |  |
 | `DesktopRestarts` |  |  |  |  |
+| `GuestCursor` |  |  |  |  |
 | `GuiClient` |  |  |  |  |
 | `GuiCommands` |  |  |  |  |
 | `GuiLink` |  |  |  |  |
@@ -271,14 +280,14 @@
 | `HangulInput` |  |  |  |  |
 | `HangulKeys` |  |  |  |  |
 | `InputCapture` |  |  |  |  |
-| `KeyGrab` |  |  |  |  |
-| `KeyLocations` |  |  |  |  |
-| `KeyRoute` |  |  |  |  |
-| `KeyStroke` |  |  |  |  |
 | `KeyboardGlyphs` |  |  |  | 상류에서 옴 |
 | `KeyboardLayout` |  |  |  |  |
 | `KeyboardLayoutMatch` |  |  |  |  |
 | `KeyboardLayoutWatch` |  |  |  |  |
+| `KeyGrab` |  |  |  |  |
+| `KeyLocations` |  |  |  |  |
+| `KeyRoute` |  |  |  |  |
+| `KeyStroke` |  |  |  |  |
 | `MouseCircle` |  |  |  |  |
 | `MouseController` |  |  |  |  |
 | `MouseLag` |  |  |  |  |
@@ -299,6 +308,7 @@
 | 파일 | 갈 곳 | 묶음 | 까닭 | 표시 |
 |---|---|---|---|---|
 | `BlockReasons` |  |  |  |  |
+| `MediaHost` |  |  |  |  |
 | `MediaInUse` |  |  |  |  |
 | `MediaPermission` |  |  |  |  |
 | `Mic` |  |  |  |  |
@@ -404,6 +414,7 @@
 | `Monitor` |  |  |  |  |
 | `MonitorFeed` |  |  |  |  |
 | `MonitorPacesetter` |  |  |  |  |
+| `MonitorParts` |  |  |  |  |
 | `MonitorRate` |  |  |  |  |
 | `PacesetterFlow` |  |  |  |  |
 | `PacesetterStatus` |  |  |  |  |
@@ -417,6 +428,7 @@
 | `SecureSettingsGrant` |  |  |  |  |
 | `ServiceSearch` |  |  |  |  |
 | `SfDump` |  |  |  |  |
+| `WirelessAutoOff` |  |  |  |  |
 | `WirelessDebugging` |  |  |  |  |
 | `WirelessReturn` |  |  |  |  |
 | `package-info` |  |  |  |  |
@@ -522,6 +534,7 @@
 | `SettingsUbuntu` |  |  |  |  |
 | `SettingsView` |  |  |  |  |
 | `UbuntuInfo` |  |  |  |  |
+| `WirelessRow` |  |  |  |  |
 
 ### `screen.terminal`
 
@@ -607,6 +620,7 @@
 | `WorkerDoor` |  |  |  |  |
 | `WorkerJobs` |  |  |  |  |
 | `WorkerLimits` |  |  |  |  |
+| `WorkerOutputs` |  |  |  |  |
 | `WorkerRequest` |  |  |  |  |
 | `WorkerShell` |  |  |  |  |
 | `WorkerVerb` |  |  |  |  |
@@ -619,12 +633,12 @@
 | `Backlog` |  |  |  |  |
 | `GhosttyBackend` |  |  |  |  |
 | `GlyphWidths` |  |  |  |  |
+| `TerminalBackend` |  |  |  |  |
+| `TerminalGrid` |  |  |  |  |
 | `TermLook` |  |  |  |  |
 | `TermRows` |  |  |  |  |
 | `TermTheme` |  |  |  |  |
 | `TermWheel` |  |  |  |  |
-| `TerminalBackend` |  |  |  |  |
-| `TerminalGrid` |  |  |  |  |
 | `package-info` |  |  |  |  |
 
 ### `text`
@@ -643,10 +657,8 @@
 |---|---|---|---|---|
 | `BatteryView` |  |  |  |  |
 | `BufferLayer` |  |  |  |  |
-| `CursorPicture` |  |  |  |  |
 | `FontChoice` |  |  |  |  |
 | `Fonts` |  |  |  |  |
-| `GuestCursor` |  |  |  |  |
 | `IdleView` |  |  |  |  |
 | `KeyRows` |  |  |  |  |
 | `MonitorDraw` |  |  |  |  |
@@ -674,9 +686,9 @@
 | `GitHubHttp` |  |  |  |  |
 | `GitHubReleases` |  |  |  |  |
 | `GitHubSource` |  |  |  |  |
+| `Installed` |  |  |  |  |
 | `InstallResult` |  |  |  |  |
 | `InstallResultReceiver` |  |  | 진입점 (매니페스트) | 매니페스트 |
-| `Installed` |  |  |  |  |
 | `MainRunner` |  |  |  |  |
 | `Release` |  |  |  |  |
 | `ReleaseSource` |  |  |  |  |
@@ -686,9 +698,9 @@
 | `TokenOffer` |  |  |  |  |
 | `UpdateFailure` |  |  |  |  |
 | `UpdateOffer` |  |  |  |  |
+| `Updater` |  |  |  |  |
 | `UpdateState` |  |  |  |  |
 | `UpdateToken` |  |  |  |  |
-| `Updater` |  |  |  |  |
 | `package-info` |  |  |  |  |
 
 ### `usage`
