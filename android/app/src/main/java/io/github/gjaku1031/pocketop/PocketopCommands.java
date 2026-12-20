@@ -112,6 +112,8 @@ final class PocketopCommands {
     /** Pocketop 알림 (#16) 과, 명령이 사람에게 묻는 길 */
     private final Notices notices;
     private final NoticePhone phone;
+    /** 폰 화면의 기능에 닿는 명령의 포트 (ADR-0070 결정 2): 화면이 부르는 그 메서드를 부른다 */
+    private final ScreenFeatures screenFeatures;
     /** 설정 화면이 부르는 길 (#15) */
     final ScreenCalls screen;
     /** 지금 살아 있는 화면 (없으면 null). 메인 스레드에서만 읽고 쓴다 */
@@ -119,6 +121,11 @@ final class PocketopCommands {
 
     private PocketopCommands(Context app) {
         this.app = app;
+        screenFeatures = new ScreenFeatures(app, new ScreenFeatures.Host() {
+            @Override public <T> T onMain(Callable<T> c) { return PocketopCommands.this.onMain(c); }
+            @Override public PocketopActivity activity() { return activity; }
+            @Override public Jobs jobs() { return jobs; }
+        });
         notices = AndroidNotices.of(app).notices;
         phone = new NoticePhone(notices);
         jobs = new Jobs(new File(app.getFilesDir(), "mcp"), work -> pool.execute(() -> {
@@ -183,7 +190,7 @@ final class PocketopCommands {
                     @Override public void set(boolean on) { developer(on); }
                     @Override public boolean on() { return settings().developer(); }
                 },
-                notifier, remote));
+                notifier, remote, screenFeatures.ports()));
     }
 
     /** 옛 판의 MCP 서버가 쓰던 소켓과 토큰 (ADR-0070 으로 없앰): 게스트의 /run/pocketop 에 남은 것을 치운다 */

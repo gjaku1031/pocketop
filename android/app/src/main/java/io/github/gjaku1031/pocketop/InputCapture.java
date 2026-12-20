@@ -27,7 +27,7 @@ final class InputCapture {
     /** 잡기를 바꾼 것 (#391, F-40: 잡기가 왜 꺼졌는지 몰라 원인 찾기가 늦었다 → 바꿀 때마다 무엇이 바꿨는지 로그 한 줄) */
     @NotShown("로그")
     enum Cause {
-        TILE("타일"), SHORTCUT("단축키"), DEBUG("디버그 인텐트"), AUTO("자동");
+        TILE("타일"), SHORTCUT("단축키"), DEBUG("디버그 인텐트"), AUTO("자동"), COMMAND("명령");
         final String label;
         Cause(String label) { this.label = label; }
     }

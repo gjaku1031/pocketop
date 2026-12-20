@@ -112,6 +112,51 @@ final class FavouriteDesk {
         act.toast(PhoneHeadline.Toast.INFO, Texts.get(R.string.favourite_added));
     }
 
+    /**
+     * 명령 {@code favourite add} (ADR-0070 결정 3): 빈칸을 눌러 고른 것과 같은 검사({@link Favourite#valid})와 저장으로 홈 끝에 만든다.
+     * 앱 타일은 앱 목록의 그림 없이 글자 아이콘으로 만든다.
+     * @param kind  종류
+     * @param name  이름. 빈 글이면 할 일에서 짓는다 (앱은 id, PC 는 PC 의 이름)
+     * @param value 앱은 데스크톱 항목 id, 단축키는 {@code Ctrl+Alt+T} 꼴, 명령은 셸 명령, PC 는 PC 의 이름이나 uuid
+     * @return 만들 수 없는 이유 (앱의 언어). 만들었으면 null
+     */
+    String addFromCommand(Favourite.Kind kind, String name, String value) {
+        Favourites all = act.settings.favourites();
+        if (all.full()) return Texts.get(R.string.favourite_full);
+        String v = value.strip(), shown = null;
+        switch (kind) {
+            case KEYS: { Shortcut s = Shortcut.parse(v); v = s == null ? null : s.text(); break; }
+            case COMMAND: v = Favourite.command(v); break;
+            case PC:
+                String found = null;
+                for (StreamPc p : session.moonlight().pcs())
+                    if (p.uuid.equalsIgnoreCase(v) || p.name.equalsIgnoreCase(v)) { found = p.uuid; shown = p.name; }
+                v = found;
+                break;
+            default: shown = v; break;
+        }
+        if (v == null) return Texts.get(R.string.favourite_unusable);
+        String n = Favourite.name(name.isEmpty() ? (shown != null ? shown : auto(kind, v)) : name);
+        if (n == null) n = kind.label();
+        Favourite f = new Favourite(all.next(), kind, n, v, "", "");
+        if (!f.valid()) return Texts.get(R.string.favourite_unusable);
+        place(PhoneScreenTiles.added(act.settings::tiles, act.settings.sideColumn(), pocketop.homeTiles(), f.id(), -1));
+        save(all.with(f));
+        return null;
+    }
+
+    /**
+     * 명령 {@code favourite remove}: 꾹 눌러 '삭제' 와 같다.
+     * @param id 즐겨찾기 타일 id
+     * @return 없는 타일이면 false
+     */
+    boolean removeById(String id) {
+        Favourite f = act.settings.favourites().find(id);
+        if (f == null) return false;
+        remove(f);
+        return true;
+    }
+
     // ================= 고치기 =================
     /** 꾹 눌러 제자리에 놓았다 */
     void edit(Favourite f) {

@@ -88,7 +88,8 @@ class NotCommandsTest {
         for (Entrance e : OUTSIDE) assertEquals(Exit.NOT_A_COMMAND, t.run(e, "mic", "record", "5").reply().exit, e.name());
         for (Command c : t.commands.all()) {
             String n = c.name.toLowerCase(java.util.Locale.ROOT);
-            assertFalse(n.contains("record") || n.contains("mic_"), c.name);
+            // 마이크 명령은 켜고 끄기와 켜짐·쓰는 중 보기뿐이다 (ADR-0070 결정 5): 소리를 꺼내는 이름은 없다
+            assertFalse(n.contains("record") || n.startsWith("mic_") && !java.util.Set.of("mic_status", "mic_on", "mic_off").contains(n), c.name);
         }
     }
 
