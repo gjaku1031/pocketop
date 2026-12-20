@@ -559,12 +559,16 @@ class PacesetterFlowTest {
                 case SCHEDULER: return scheduler(MONITOR, MONITOR);
                 case FORCE: return OK;
                 case RESET: return "resetForcedPacesetter: Operation successful!\n";
+                case WHO: return "/a.apk";   // 내리기 전에 살아 있는지 다시 묻는다
                 default: throw new AssertionError("기준 화면은 이 일을 맡기지 않는다: " + r.verb());
             }
         };
+        final List<Long> pauses = new ArrayList<>();
         @Override public boolean alive() { return alive; }
+        @Override public void pause(long ms) { pauses.add(ms); }
         @Override public io.github.gjaku1031.pocketop.shellworker.WorkerDoor.Reply call(io.github.gjaku1031.pocketop.shellworker.WorkerRequest r) {
             asked.add(r.line());
+            if (!reached) alive = false;   // ShellWorker 처럼: 닿지 않으면 없다고 본다
             return reached ? new io.github.gjaku1031.pocketop.shellworker.WorkerDoor.Reply(true, 0, respond.apply(r), null)
                     : new io.github.gjaku1031.pocketop.shellworker.WorkerDoor.Reply(false, 0, "", "닿지 못함");
         }
@@ -705,6 +709,111 @@ class PacesetterFlowTest {
         List<String> quit = new ArrayList<>();
         withResident.releaseThenQuit(true, false, () -> { quit.add("quit"); return "없음"; });
         assertEquals(List.of(), adb.calls);
+        assertEquals(List.of("quit"), quit);
+    }
+
+    // ================= 리뷰 다시 확인 A1: "모름" 을 "없음" 으로 읽지 않는다 =================
+    private static io.github.gjaku1031.pocketop.shellworker.WorkerDoor.Reply busy() {
+        return new io.github.gjaku1031.pocketop.shellworker.WorkerDoor.Reply(true, 0, "", io.github.gjaku1031.pocketop.shellworker.WorkerDoor.BUSY);
+    }
+
+    /** 처음 n 번은 바쁘다고 하고 그 뒤로는 FakeResident 처럼 답하는 상주 */
+    private static FakeResident busyFirst(int n) {
+        return new FakeResident() {
+            int left = n;
+            @Override public io.github.gjaku1031.pocketop.shellworker.WorkerDoor.Reply call(io.github.gjaku1031.pocketop.shellworker.WorkerRequest r) {
+                if (left > 0) { left--; asked.add(r.line() + " (바쁨)"); return busy(); }
+                return super.call(r);
+            }
+        };
+    }
+
+    private PacesetterFlow flowWith(FakeResident r) {
+        return new PacesetterFlow(new PhoneLink(new AdbCommands(SOCK), adb, ports, new PhoneLink.Host() {
+            @Override public void later(long ms, Runnable x) { x.run(); }
+            @Override public void log(String line) { }
+        }), r);
+    }
+
+    @Test
+    void 상주가_한_번_바쁘면_쉬었다가_다시_묻고_푼다() {
+        FakeResident r = busyFirst(1);
+        List<String> quit = new ArrayList<>();
+        flowWith(r).releaseThenQuit(false, false, () -> { quit.add("quit"); return "끝냄"; });
+        assertEquals(List.of("scheduler (바쁨)", "scheduler", "reset", "scheduler"), r.asked);
+        assertEquals(List.of(PacesetterFlow.BUSY_RETRY_MS), r.pauses);
+        assertEquals(List.of("quit"), quit, "풀린 것을 본 뒤에 내린다");
+    }
+
+    @Test
+    void 상주가_계속_바쁘고_셸도_못_쓰면_풀렸는지_모르니_내리지_않는다() {
+        FakeResident r = busyFirst(Integer.MAX_VALUE);
+        List<String> quit = new ArrayList<>();
+        String line = flowWith(r).releaseThenQuit(false, false, () -> { quit.add("quit"); return "끝냄"; });
+        assertEquals(List.of(), quit, "모름을 없음으로 읽고 내리면 지정이 재부팅까지 남는다");
+        assertTrue(line.contains("내리지 않음"), line);
+        assertEquals(List.of(), adb.calls);
+    }
+
+    @Test
+    void 상주가_계속_바쁘면_셸을_써도_될_때_셸로_풀고_내린다() {
+        FakeResident r = busyFirst(Integer.MAX_VALUE);
+        ports.last = 37123;
+        adb.respond = c -> c.endsWith("--scheduler") && adb.calls.stream().noneMatch(x -> x.endsWith("reset-forced-pacesetter"))
+                ? PhoneLink.Run.ok(scheduler(MONITOR, MONITOR)) : c.endsWith("--scheduler") ? PhoneLink.Run.ok(scheduler(PHONE, null)) : phone(c);
+        List<String> quit = new ArrayList<>();
+        flowWith(r).releaseThenQuit(true, true, () -> { quit.add("quit"); return "끝냄"; });
+        assertTrue(adb.calls.contains("-s 127.0.0.1:37123 shell sfdo reset-forced-pacesetter"), adb.calls.toString());
+        assertEquals(List.of("quit"), quit);
+    }
+
+    @Test
+    void 상주가_강제_지정을_읽지_못하면_없음이_아니다() {
+        // 상주가 거절(횟수 넘음 등)하면 실패한 Run 이다. 예전에는 빈 덤프로 읽어 "강제 없음" 이 됐다
+        resident.respond = r -> { throw new AssertionError(); };
+        FakeResident refusing = new FakeResident() {
+            @Override public io.github.gjaku1031.pocketop.shellworker.WorkerDoor.Reply call(io.github.gjaku1031.pocketop.shellworker.WorkerRequest r) {
+                asked.add(r.line());
+                return new io.github.gjaku1031.pocketop.shellworker.WorkerDoor.Reply(true, 0, "", io.github.gjaku1031.pocketop.shellworker.WorkerDoor.LIMIT);
+            }
+        };
+        PacesetterFlow f = flowWith(refusing);
+        PacesetterFlow.Outcome o = f.release();
+        assertEquals(PacesetterStatus.FAILED, o.status());
+        assertFalse(PacesetterFlow.settled(o));
+        List<String> quit = new ArrayList<>();
+        f.releaseThenQuit(false, false, () -> { quit.add("quit"); return ""; });
+        assertEquals(List.of(), quit);
+    }
+
+    @Test
+    void 걸기에서도_바쁘면_한_번_다시_묻는다() {
+        FakeResident r = busyFirst(1);
+        assertEquals(PacesetterStatus.APPLIED, flowWith(r).apply().status());
+        assertEquals("displays (바쁨)", r.asked.get(0));
+        assertEquals(List.of(), adb.calls);
+    }
+
+    @Test
+    void 풀렸다는_것의_확인() {
+        assertFalse(PacesetterFlow.settled(null));
+        assertTrue(PacesetterFlow.settled(new PacesetterFlow.Outcome(PacesetterStatus.OFF, null, List.of(), 0)));
+        assertFalse(PacesetterFlow.settled(new PacesetterFlow.Outcome(PacesetterStatus.NO_PORT, null, List.of(), 0)));
+    }
+
+    @Test
+    void 내리기_전에는_상주가_없다고_봐도_한_번_다시_묻는다() {
+        // '쓰기' 끔 길도 종료 길처럼: 바쁨이 잇달아 "없음" 으로 내려간 직후라도 상주로 푼다
+        FakeResident r = new FakeResident() {
+            @Override public io.github.gjaku1031.pocketop.shellworker.WorkerDoor.Reply call(io.github.gjaku1031.pocketop.shellworker.WorkerRequest q) {
+                if (q.verb() == io.github.gjaku1031.pocketop.shellworker.WorkerVerb.WHO) { asked.add("who"); alive = true; return new io.github.gjaku1031.pocketop.shellworker.WorkerDoor.Reply(true, 0, "/a.apk", null); }
+                return super.call(q);
+            }
+        };
+        r.alive = false;
+        List<String> quit = new ArrayList<>();
+        flowWith(r).releaseThenQuit(false, false, () -> { quit.add("quit"); return ""; });
+        assertEquals(List.of("who", "scheduler", "reset", "scheduler"), r.asked);
         assertEquals(List.of("quit"), quit);
     }
 }

@@ -1081,6 +1081,7 @@
     <string name="pacer_sf">기준 %1$s, 강제 %2$s</string>
     <string name="pacer_sf_unknown">모름</string>
     <string name="pacer_sf_none">없음</string>
+    <string name="pacer_forced_unread">강제 지정을 읽지 못함 · %1$s</string>
     <string name="pacer_nothing_forced">해제할 강제 지정 없음 · %1$s</string>
     <string name="pacer_key_ok">무선 디버깅이 Pocketop의 키를 받음 · 포트 %1$s</string>
     <string name="pacer_pair_ok">페어링됨</string>

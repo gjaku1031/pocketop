@@ -1081,6 +1081,7 @@
     <string name="pacer_sf">reference %1$s, forced %2$s</string>
     <string name="pacer_sf_unknown">unknown</string>
     <string name="pacer_sf_none">none</string>
+    <string name="pacer_forced_unread">Couldn’t read the forced display · %1$s</string>
     <string name="pacer_nothing_forced">Nothing to release · %1$s</string>
     <string name="pacer_key_ok">Wireless debugging accepts Pocketop’s key · port %1$s</string>
     <string name="pacer_pair_ok">Paired</string>

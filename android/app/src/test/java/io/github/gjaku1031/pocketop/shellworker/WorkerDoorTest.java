@@ -158,4 +158,11 @@ class WorkerDoorTest {
         assertTrue(WorkerDoor.admit(2000, 10123).startsWith("거절"), "셸도 아니다");
         assertTrue(WorkerDoor.admit(-1, 10123).contains("모름"), "uid 를 못 읽으면 거절");
     }
+
+    @Test void 쓰기를_끈_뒤에는_기준_화면_풀기만_맡긴다() {
+        assertEquals(null, ShellWorker.refusal(false, true, false));
+        assertTrue(ShellWorker.refusal(false, false, false).contains("무선 디버깅 쓰지 않음"), "내리기가 실패해 남은 상주를 메모리 정리·사용량이 쓰지 않는다");
+        assertEquals(null, ShellWorker.refusal(false, false, true), "남은 강제 지정은 상주로 푼다");
+        assertTrue(ShellWorker.refusal(true, true, true).contains("종료"));
+    }
 }

@@ -70,6 +70,8 @@ public final class ShellWorker {
     private volatile boolean quitting;
     /** 잇달아 바쁘다고 한 횟수 */
     private int busies;
+    /** 상주가 떠 있지만 답하지 않는다 (바쁨이 잇달았다) */
+    private volatile boolean stuck;
     private boolean following;
 
     private ShellWorker(Context c) {
@@ -133,12 +135,42 @@ public final class ShellWorker {
      *         상주가 앞 일로 바쁘면 {@link WorkerDoor.Reply#busy} (닿았다: 셸로 다시 하지 않는다)
      */
     public WorkerDoor.Reply call(WorkerRequest r) {
-        if (quitting) return WorkerDoor.Reply.unreached("맡기지 않음 (Pocketop 종료 중)");
+        String no = refusal(quitting, use(), false);
+        return no != null ? WorkerDoor.Reply.unreached(no) : callToRelease(r);
+    }
+
+    /**
+     * 맡기지 않을 까닭. '쓰기' 를 끈 뒤에는 기준 화면 풀기만 맡긴다: 내리기가 실패해 남은 상주를 메모리 정리·사용량이 계속 쓰지 않게 (리뷰 다시 확인).
+     *
+     * @param quitting  Pocketop 이 끝나는 중
+     * @param use       설정 '무선 디버깅 쓰기'
+     * @param toRelease 기준 화면이 남은 강제 지정을 푸는 부탁이다
+     * @return 맡기면 null, 아니면 로그에 적을 까닭
+     */
+    @NotShown("로그")
+    static String refusal(boolean quitting, boolean use, boolean toRelease) {
+        if (quitting) return "맡기지 않음 (Pocketop 종료 중)";
+        if (!use && !toRelease) return "맡기지 않음 (무선 디버깅 쓰지 않음)";
+        return null;
+    }
+
+    /**
+     * {@link #call} 과 같되 '무선 디버깅 쓰기' 를 보지 않는다: 기준 화면이 쓰기를 끈 뒤에도 상주로 남은 강제 지정을 풀 때 (뒷 스레드).
+     *
+     * @param r 부탁
+     * @return 답 ({@link #call} 과 같다)
+     */
+    public WorkerDoor.Reply callToRelease(WorkerRequest r) {
+        String no = refusal(quitting, true, true);
+        if (no != null) return WorkerDoor.Reply.unreached(no);
         WorkerDoor.Reply reply;
         // 앱 안의 부탁도 줄 세운다: 상주는 연결을 하나씩 받으므로, 겹쳐 보내면 뒤의 것이 바쁨이 될 뿐이다. 바쁨은 남(게스트)이 쓰는 동안에만 난다
         synchronized (this) {
-            reply = judge(WorkerDoor.call(DoorAuth.readPort(WorkerDoor.PORT_FILE), token(), r), busies);
+            WorkerDoor.Reply raw = WorkerDoor.call(DoorAuth.readPort(WorkerDoor.PORT_FILE), token(), r);
+            reply = judge(raw, busies);
             busies = reply.busy() ? busies + 1 : 0;
+            // 바쁨이 잇달아 닿지 않음으로 내렸다: 상주는 떠 있지만 멈췄다. 다시 띄울 때 먼저 내린다 (같은 인자의 새것은 쌍둥이로 보고 물러나므로)
+            if (raw.reached()) stuck = !reply.reached();
         }
         seen(reply.reached());
         return reply;
@@ -183,7 +215,9 @@ public final class ShellWorker {
                 Log.i(TAG, why + ": 일꾼 상주가 떠 있음 (셸에 붙지 않음)");
                 return;
             }
-            PhoneCommand.Result r = PhoneCommand.run(app, WorkerShell.launch(apk(), token(), android.os.Process.myUid()), SHELL_MS);
+            boolean replace = stuck;
+            PhoneCommand.Result r = PhoneCommand.run(app, WorkerShell.launch(replace, apk(), token(), android.os.Process.myUid()), SHELL_MS);
+            if (replace) Log.i(TAG, why + ": 멈춘 일꾼 상주를 내리고 새로 띄움");
             if (!r.ran()) { Log.i(TAG, why + ": 일꾼 상주를 띄우지 못함 — " + r.why()); return; }
             for (int i = 0; i < WAIT_TRIES; i++) {
                 if (current(call(WorkerRequest.of(WorkerVerb.WHO)), apk())) { Log.i(TAG, why + ": 일꾼 상주를 띄움"); return; }
