@@ -1654,6 +1654,7 @@
     <string name="cmd_input_no_stream">게임 스트리밍 PC로는 넣지 않음: 다른 컴퓨터에 사람 대신 치지 않는다</string>
     <string name="cmd_input_modal_open">모니터에 Pocketop의 창이 떠 있어 넣지 않음: 창에는 사람이 답한다</string>
     <string name="cmd_input_system_key">안드로이드로 가는 키라 넣지 않음</string>
+    <string name="cmd_input_phone_field">폰 화면의 설정 검색 칸에 치는 중이라 넣지 않음</string>
     <string name="cmd_input_no_desktop">데스크톱이 떠 있지 않음: pocketop desktop open 뒤에</string>
     <string name="cmd_input_not_front">Pocketop이 앞에 있지 않아 넣지 않음: 키는 앞에 있는 앱이 받는다</string>
     <string name="cmd_input_real_combo_old">real 길의 조합은 안드로이드 13부터</string>

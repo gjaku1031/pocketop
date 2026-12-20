@@ -26,6 +26,7 @@ class InputCaptureTest {
         @Override public void flushText() { log.add("flush"); }
         @Override public void updateCursor() { mouse.updateCursor(); }
         @Override public void liftMouse() { log.add("lift mouse"); }
+        @Override public void leaveField() { log.add("leave field"); }
     };
     private final InputCapture.Apps apps = new InputCapture.Apps() {
         @Override public void releaseInput() { log.add("release"); }
@@ -135,7 +136,7 @@ class InputCaptureTest {
     @Test void 폰_글_칸에_치는_동안은_키가_칸으로_가고_포인터를_잡지_않는다() {
         capture.phoneField(true);
         assertEquals(List.of("pointer off", "release"), log, "얻으면 포인터를 풀고 모니터 앱에 눌러 둔 것을 뗀다");
-        assertEquals(KeyRoute.Kind.SYSTEM, capture.route(down(KeyEvent.KEYCODE_A)).kind, "키보드를 잡고 있어도 칸으로");
+        assertEquals(KeyRoute.Kind.PHONE_FIELD, capture.route(down(KeyEvent.KEYCODE_A)).kind, "키보드를 잡고 있어도 칸으로");
         log.clear();
         capture.touched();
         capture.focus(true);
@@ -146,6 +147,24 @@ class InputCaptureTest {
         assertEquals(List.of(), log, "두 번 와도 한 번");
         capture.phoneField(false);
         assertEquals(List.of("pointer", "release"), log, "잃으면 마우스가 모니터로 돌아간다");
+        assertEquals(KeyRoute.Kind.GUI, capture.route(down(KeyEvent.KEYCODE_A)).kind);
+    }
+
+    /** 칸에 치다가 Ctrl+Alt+Shift+K·M: 뒤집지 않고 칸에서 나와 모니터로 돌아간다 (키보드를 잡은 채라 뒤집으면 놓게 된다) */
+    @Test void 글_칸에서_잡기_단축키를_누르면_칸에서_나와_모니터로() {
+        capture.phoneField(true);
+        log.clear();
+        assertEquals(KeyRoute.Kind.TOGGLE_KEYBOARD, capture.route(ctrlAltShift(down(KeyEvent.KEYCODE_K))).kind);
+        assertTrue(log.contains("leave field") && log.contains("pointer"), "칸의 포커스를 거두고 포인터를 다시 잡는다: " + log);
+        assertTrue(capture.keyboard() && capture.mouse(), "잡은 것은 그대로");
+        assertEquals(KeyRoute.Kind.GUI, capture.route(down(KeyEvent.KEYCODE_A)).kind, "다음 키는 데스크톱으로");
+
+        capture.toggleMouse(InputCapture.Cause.TILE);   // 마우스를 놓은 채 칸에 들어갔다
+        capture.phoneField(true);
+        log.clear();
+        capture.route(ctrlAltShift(down(KeyEvent.KEYCODE_M)));
+        assertTrue(log.contains("leave field"), log.toString());
+        assertTrue(capture.mouse() && capture.keyboard(), "M 은 마우스를 잡는 쪽으로만");
         assertEquals(KeyRoute.Kind.GUI, capture.route(down(KeyEvent.KEYCODE_A)).kind);
     }
 

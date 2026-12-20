@@ -90,6 +90,8 @@ public final class SettingsView {
     private final ScrollView listScroll;
     /** 묶음과 항목 (검색 중에는 숨는다) */
     private final LinearLayout content;
+    /** 검색 칸을 두른 띠 (칸에 포커스가 있으면 테두리) */
+    private LinearLayout bar;
     /** 검색 칸과 그 지우기 단추 */
     private final EditText search;
     private final TextView clear;
@@ -131,9 +133,9 @@ public final class SettingsView {
         press(clear, TileGrid.TILE, this::clearSearch);
         slim(c, clear);
         clear.setVisibility(View.GONE);
-        LinearLayout bar = new LinearLayout(c);
+        bar = new LinearLayout(c);
         bar.setGravity(Gravity.CENTER_VERTICAL);
-        bar.setBackground(round(c, TileGrid.TILE));
+        outline(false);
         bar.addView(search, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
         bar.addView(clear, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT));
         results = column();
@@ -179,18 +181,25 @@ public final class SettingsView {
             @Override public void onTextChanged(CharSequence s, int at, int before, int n) { }
             @Override public void afterTextChanged(Editable s) { refresh(); }
         });
-        // 셸 길('다른 앱을 열어도 모니터로')이 쥔 키보드를 포커스가 있는 동안 이 칸에 돌려준다. 앱 안의 키 갈래는 listener 가 (InputCapture).
-        // 창의 포커스를 보는 ShellInput.typing(칸) 은 쓰지 않는다: 이 칸은 폰 화면 창에 늘 있어 키보드를 늘 놓게 된다
-        Context act = c;
-        e.setOnFocusChangeListener((v, has) -> {
-            if (!has) { typed(); return; }
-            ShellInput.of(act).typing(this, true);
-            listener.typing(true);
+        // 칸에 포커스가 있고 창도 포커스를 쥔 동안(FieldFocus) 키보드를 이 칸에 돌려준다: 셸 길('다른 앱을 열어도 모니터로')과 앱 안의 키 갈래(listener → InputCapture) 둘 다.
+        // ShellInput.typing(칸) 은 창 포커스만 봐서 쓰지 않는다: 이 칸은 폰 화면 창에 늘 있어 키보드를 늘 놓게 된다
+        FieldFocus focus = new FieldFocus(on -> {
+            if (on) ShellInput.of(c).typing(this, true);
+            else ShellInput.of(c).typing(this, false);
+            listener.typing(on);
         });
-        // 포커스를 쥔 채 화면이 내려가도 돌려준다 (폰 화면을 새로 세울 때)
+        e.setOnFocusChangeListener((v, has) -> {
+            focus.view(has, v.hasWindowFocus());
+            outline(has);
+        });
+        ViewTreeObserver.OnWindowFocusChangeListener window = focus::window;
         e.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
-            @Override public void onViewAttachedToWindow(View v) { }
-            @Override public void onViewDetachedFromWindow(View v) { typed(); }
+            @Override public void onViewAttachedToWindow(View v) { v.getViewTreeObserver().addOnWindowFocusChangeListener(window); }
+            // 포커스를 쥔 채 화면이 내려가도 돌려준다 (폰 화면을 새로 세울 때)
+            @Override public void onViewDetachedFromWindow(View v) {
+                v.getViewTreeObserver().removeOnWindowFocusChangeListener(window);
+                focus.gone();
+            }
         });
         e.setOnKeyListener((v, code, ev) -> {
             if (code != KeyEvent.KEYCODE_ESCAPE) return false;
@@ -205,10 +214,15 @@ public final class SettingsView {
         return e;
     }
 
-    /** 검색 칸이 포커스를 잃었다: 셸 길과 앱 안의 키 갈래에 키보드를 돌려준다. 두 번 불러도 같다 */
-    private void typed() {
-        ShellInput.of(c).typing(this, false);
-        listener.typing(false);
+    /**
+     * 검색 칸에 포커스가 있으면 테두리를 강조색으로 그린다: 데스크톱에 치는 줄 알고 비밀번호를 칸에 치지 않게, 키가 어디로 가는지 보이게.
+     *
+     * @param focused 칸에 포커스가 있다
+     */
+    private void outline(boolean focused) {
+        android.graphics.drawable.GradientDrawable bg = TileGrid.card(TileGrid.TILE, dp(8));
+        if (focused) bg.setStroke(dp(2), TileGrid.ACCENT);
+        bar.setBackground(bg);
     }
 
     /** 검색 칸의 글로 찾은 줄의 목록을 다시 그린다. 비었으면 묶음과 항목으로 돌아간다 */
@@ -258,12 +272,18 @@ public final class SettingsView {
     public boolean clearSearch() {
         boolean had = search.length() > 0 || search.hasFocus();
         if (search.length() > 0) search.setText("");
-        if (search.hasFocus()) {
-            InputMethodManager imm = c.getSystemService(InputMethodManager.class);
-            if (imm != null) imm.hideSoftInputFromWindow(search.getWindowToken(), 0);
-            search.clearFocus();
-        }
+        releaseFocus();
         return had;
+    }
+
+    /**
+     * 검색 칸의 포커스와 터치 키보드만 거둔다: 친 글은 남는다 (잡기 단축키로 데스크톱에 돌아갈 때, {@code InputCapture.Host#leaveField}).
+     */
+    public void releaseFocus() {
+        if (!search.hasFocus()) return;
+        InputMethodManager imm = c.getSystemService(InputMethodManager.class);
+        if (imm != null) imm.hideSoftInputFromWindow(search.getWindowToken(), 0);
+        search.clearFocus();
     }
 
     /**
