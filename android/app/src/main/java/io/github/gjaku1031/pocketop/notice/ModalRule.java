@@ -10,7 +10,7 @@ import java.util.Set;
  * 폰 모달에 무엇을 보이고 언제부터 누름을 받을지. 기다리는 요청을 온 차례로 하나씩 보인다. 바깥을 눌러 미룬 요청은 저절로 다시 뜨지 않고,
  * 알림 타일이나 시스템 알림을 누르면 다시 뜬다. 조용한 권유({@link PocketopRequest#quiet})는 처음부터 미룬 것으로 친다. 안드로이드 API 를 쓰지 않는다 (단위 시험).
  */
-final class ModalRule {
+public final class ModalRule {
     /**
      * 창이 바뀐 뒤 이만큼(ms)은 누름과 키를 받지 않는다. 보이던 요청은 사람 손 없이도 끝난다 (부른 쪽이 그만두거나 시간이 넘음).
      * 그 자리에 다음 요청이 뜨면, 앞의 것을 읽고 내려가던 손가락이 읽지 않은 요청을 허용한다. 부른 쪽이 그때를 고를 수도 있다.
@@ -19,10 +19,10 @@ final class ModalRule {
     static final long GUARD_MS = 700;
 
     /** @param at 몇 번째 (1부터), total 기다리는 수 */
-    record Shown(Notices.Waiting waiting, int at, int total) { }
+    public record Shown(Notices.Waiting waiting, int at, int total) { }
 
     /** 창에 할 일: 그대로, 수만 고침(넣던 글을 잃지 않게), 닫고 {@link #shown} 을 새로 */
-    enum Act { KEEP, COUNT, SWAP }
+    public enum Act { KEEP, COUNT, SWAP }
 
     private final Set<Long> later = new HashSet<>();
     /** 이미 한 번 미룬 조용한 권유: 사람이 연 뒤에 다시 미루지 않게 */
@@ -38,11 +38,11 @@ final class ModalRule {
     private boolean discarded;
 
     /** 지금 보이는 요청. 없으면 null */
-    Shown shown() { return shown; }
-    boolean guiding() { return guiding; }
+    public Shown shown() { return shown; }
+    public boolean guiding() { return guiding; }
 
     /** 기다리는 줄이 바뀌었다 */
-    Act update(List<Notices.Waiting> waiting, long now) {
+    public Act update(List<Notices.Waiting> waiting, long now) {
         if (guiding) return Act.KEEP;
         Shown next = pick(waiting);
         if (java.util.Objects.equals(next, shown)) return Act.KEEP;
@@ -58,7 +58,7 @@ final class ModalRule {
     /**
      * 그때 시작한 누름(손가락을 댄 때)이나 키를 이 창의 것으로 받는가. 뗀 때로 가르면 창이 바뀌기 전에 댄 손가락이 지나간다
      */
-    boolean takes(long startedAt) { return startedAt - since >= GUARD_MS; }
+    public boolean takes(long startedAt) { return startedAt - since >= GUARD_MS; }
 
     /**
      * 그때 답이 아닌 키를 쳤다 (모니터 모달, #19): 글을 치는 중이다. 그 키부터 다시 {@link #GUARD_MS} 동안 답을 받지 않는다.
@@ -67,10 +67,10 @@ final class ModalRule {
     void typed(long at) { since = Math.max(since, at); }
 
     /** 비밀값 창에 온 키로 할 일: 버림, 안드로이드에 그대로, 입력칸에 포커스를 준 뒤 그대로, 넣은 글을 건넴 */
-    enum SecretKey { DROP, PASS, TO_FIELD, ENTER }
+    public enum SecretKey { DROP, PASS, TO_FIELD, ENTER }
 
     /** 비밀값 창에서 포커스가 있는 곳 */
-    enum SecretFocus { FIELD, BUTTON, NONE }
+    public enum SecretFocus { FIELD, BUTTON, NONE }
 
     /**
      * 비밀값 창에 온 물리 키보드의 키. 글은 포커스가 어디 있든 입력칸으로 가고, Enter 는 '입력' 이다 (빈 칸이면 부른 쪽이 아무 일도 하지 않는다).
@@ -85,7 +85,7 @@ final class ModalRule {
      * @param system 안드로이드의 키 (뒤로, 볼륨 등. {@link KeyEvent#isSystem})
      * @param glyph  글자를 내는 키 (띄어쓰기는 아니다)
      */
-    SecretKey secretKey(int code, int action, boolean canceled, boolean system, boolean glyph, SecretFocus focus, long downAt, long at) {
+    public SecretKey secretKey(int code, int action, boolean canceled, boolean system, boolean glyph, SecretFocus focus, long downAt, long at) {
         if (!takes(downAt)) {
             if (action == KeyEvent.ACTION_DOWN && !system) {
                 typed(at);
@@ -103,10 +103,10 @@ final class ModalRule {
     }
 
     /** 이 비밀값 창에서 치던 글을 버렸다: 답은 '입력' 단추로만 받는다 */
-    boolean discarded() { return discarded; }
+    public boolean discarded() { return discarded; }
 
     /** 목록을 더 보아야 한다: 허용을 받지 않는다 */
-    boolean unread() { return unread; }
+    public boolean unread() { return unread; }
 
     /**
      * 목록을 넘겼거나 처음 그렸다. 끝이 보이면 읽은 것이고, 그때부터 다시 {@link #GUARD_MS} 동안 누름을 받지 않는다:
@@ -117,7 +117,7 @@ final class ModalRule {
      * @param room  보이는 자리의 높이. 0 이면 아무것도 보이지 않는다
      * @return 지금 막 끝을 보았다
      */
-    boolean saw(int end, int total, int room, long now) {
+    public boolean saw(int end, int total, int room, long now) {
         if (!unread || room <= 0 || total <= 0 || end < total) return false;
         unread = false;
         since = Math.max(since, now);
@@ -136,7 +136,7 @@ final class ModalRule {
     }
 
     /** 답하지 않고 닫았다 */
-    void later(List<Notices.Waiting> waiting) {
+    public void later(List<Notices.Waiting> waiting) {
         for (Notices.Waiting w : waiting) later.add(w.id());
         shown = null;
     }
@@ -145,17 +145,17 @@ final class ModalRule {
      * 미룬 것도, 지금 기다리는 조용한 권유도 다시. 시스템 알림을 눌러 앱이 처음 뜰 때는 첫 {@link #update} 보다 먼저 불린다:
      * 그래서 아직 본 적 없는 권유도 여기서 받아 둔다
      */
-    void again(List<Notices.Waiting> waiting) {
+    public void again(List<Notices.Waiting> waiting) {
         later.clear();
         for (Notices.Waiting w : waiting) if (w.request().quiet()) quieted.add(w.id());
     }
 
     /** 화면 잠금 안내로 바꾼다 */
-    void guide(long now) { guiding = true; shown = null; since = now; }
+    public void guide(long now) { guiding = true; shown = null; since = now; }
 
     /** 안내를 닫았다. 다음 요청은 {@link #update} 가 띄운다 */
-    void guided() { guiding = false; }
+    public void guided() { guiding = false; }
 
     /** 화면이 내려가 창을 닫았다 */
-    void reset() { guiding = false; shown = null; }
+    public void reset() { guiding = false; shown = null; }
 }

@@ -1,4 +1,4 @@
-package io.github.gjaku1031.pocketop.setup;
+package io.github.gjaku1031.pocketop.screen.guide;
 
 import android.annotation.SuppressLint;
 import android.app.Activity;
@@ -19,9 +19,9 @@ import io.github.gjaku1031.pocketop.ui.Theme;
 
 /** 권한마다 이름·까닭·허용 단추. 권한 화면({@link SetupActivity})과 설치 가이드가 같이 쓴다 (#24) */
 public final class PermissionRows {
-    static boolean mediaGranted(Context c) { return MediaPermission.missing(c).length == 0; }
+    public static boolean mediaGranted(Context c) { return MediaPermission.missing(c).length == 0; }
     public static boolean notificationsOn(Context c) { return c.getSystemService(NotificationManager.class).areNotificationsEnabled(); }
-    static boolean batteryExempt(Context c) { return c.getSystemService(PowerManager.class).isIgnoringBatteryOptimizations(c.getPackageName()); }
+    public static boolean batteryExempt(Context c) { return c.getSystemService(PowerManager.class).isIgnoringBatteryOptimizations(c.getPackageName()); }
 
     private final Activity act;
     private final GuideViews views;

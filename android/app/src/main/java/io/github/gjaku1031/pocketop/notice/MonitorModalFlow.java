@@ -7,9 +7,9 @@ import android.util.Log;
  * 화면({@link Screen})에 잇는다. 그려 둔 창과 쥔 입력은 늘 규칙이 지금 보이는 요청에서 나온다 ({@link #show}): 무엇이 그것을 바꿨는지는 가리지 않는다.
  * 안드로이드 API 를 쓰지 않는다 (로그만, 단위 시험). 메인 스레드 전용.
  */
-final class MonitorModalFlow {
+public final class MonitorModalFlow {
     /** 모니터 화면 쪽 */
-    interface Screen {
+    public interface Screen {
         /** 설정 '모니터에서도 알림 받기' 가 켜져 있다 */
         boolean enabled();
         void open(MonitorModalRule.Card c);
@@ -20,38 +20,38 @@ final class MonitorModalFlow {
         void hold(boolean on);
     }
 
-    final MonitorModalRule rule = new MonitorModalRule();
+    public final MonitorModalRule rule = new MonitorModalRule();
     private final Notices notices;
     private final Screen screen;
     private boolean started, up;
     /** 화면에 그려 둔 창. 없으면 null */
     private MonitorModalRule.Card drawn;
 
-    MonitorModalFlow(Notices notices, Screen screen) {
+    public MonitorModalFlow(Notices notices, Screen screen) {
         this.notices = notices;
         this.screen = screen;
     }
 
-    void start(long now) {
+    public void start(long now) {
         started = true;
         refresh(now);
     }
 
     /** 모니터 화면이 닫혔다 */
-    void stop() {
+    public void stop() {
         started = false;
         rule.reset();
         show(null);
     }
 
     /** 창이 떠 있다 = 키와 마우스를 쥐고 있다 */
-    boolean up() { return up; }
+    public boolean up() { return up; }
 
     /** 창이 떠 있는 동안의 키 누름 하나 ({@link MonitorModalRule#key}) */
-    void key(MonitorModalRule.Key k, boolean first, long at, long now) { reply(rule.key(k, first, at), now); }
+    public void key(MonitorModalRule.Key k, boolean first, long at, long now) { reply(rule.key(k, first, at), now); }
 
     /** 마우스 왼쪽 버튼을 뗐다 ({@link MonitorModalRule#release}) */
-    void release(MonitorModalRule.Side on, long now) { reply(rule.release(on), now); }
+    public void release(MonitorModalRule.Side on, long now) { reply(rule.release(on), now); }
 
     private void reply(MonitorModalRule.Reply r, long now) {
         MonitorModalRule.Card c = rule.card();
@@ -68,7 +68,7 @@ final class MonitorModalFlow {
     }
 
     /** 기다리는 줄이나 설정이 바뀌었다 */
-    void refresh(long now) {
+    public void refresh(long now) {
         if (!started) return;
         rule.update(notices.waiting(), screen.enabled(), now);
         show(rule.card());

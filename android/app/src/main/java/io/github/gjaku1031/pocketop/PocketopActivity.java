@@ -186,7 +186,7 @@ public class PocketopActivity extends Activity implements Session.Ui, MouseContr
     public PhoneScreen pocketop;
     /** 폰 모달 (#16): 사람의 답을 기다리는 요청. 폰 화면이 보이는 동안만 뜬다 */
     private io.github.gjaku1031.pocketop.notice.AndroidNotices notices;
-    io.github.gjaku1031.pocketop.notice.PhoneModal modal;
+    io.github.gjaku1031.pocketop.screen.notice.PhoneModal modal;
     private final Handler main = new Handler(Looper.getMainLooper());
     private SharedPreferences prefs;
     /** 폰 화면의 바탕. 포커스와 잡은 포인터를 쥐므로 Activity 가 사는 동안 하나다. 폰 화면은 그 안에 있다 */
@@ -290,7 +290,7 @@ public class PocketopActivity extends Activity implements Session.Ui, MouseContr
         termTypeface = loadTypeface();
         capture.addObserver(cursor::update);   // 잡기가 바뀜: Pocketop 커서 보임 (폰 타일은 폰 화면 상태 모으기가 따로 듣는다)
         notices = io.github.gjaku1031.pocketop.notice.AndroidNotices.of(this);
-        modal = new io.github.gjaku1031.pocketop.notice.PhoneModal(this, notices);
+        modal = new io.github.gjaku1031.pocketop.screen.notice.PhoneModal(this, notices);
         buildPhoneUi();
 
         // 살아 있는 세션이 있으면 다시 붙고, 없으면 만든다. 순서는 Session.attach 가 정한다

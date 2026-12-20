@@ -7,6 +7,8 @@ import android.os.Bundle;
 
 import io.github.gjaku1031.pocketop.R;
 import io.github.gjaku1031.pocketop.media.MediaPermission;
+import io.github.gjaku1031.pocketop.screen.guide.GuideViews;
+import io.github.gjaku1031.pocketop.screen.guide.PermissionRows;
 import io.github.gjaku1031.pocketop.text.Texts;
 import io.github.gjaku1031.pocketop.ui.Theme;
 

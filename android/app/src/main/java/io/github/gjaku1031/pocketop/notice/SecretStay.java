@@ -7,13 +7,13 @@ package io.github.gjaku1031.pocketop.notice;
  * 어느 길로 끝나도 키보드는 돌아온다: 버리는 일은 {@link #MOST_MS} 를 넘지 않고, 화면이 내려가면({@link #closed}) 거기서 끝난다.
  * 안드로이드 API 를 쓰지 않는다 (단위 시험).
  */
-final class SecretStay {
+public final class SecretStay {
     /** 이만큼(ms) 키가 없으면 손을 멈춘 것이다 */
     static final long QUIET_MS = ModalRule.GUARD_MS;
     /** 눌린 채 남은 키나 다른 프로그램이 넣는 키로 끝없이 잡지 않게. 긴 암호를 마저 치고도 남는 시간이다 */
     static final long MOST_MS = 20_000;
 
-    interface Port {
+    public interface Port {
         /** 키보드와 마우스를 폰에 잡아 둔다 (true) · 돌려준다 */
         void keep(boolean phone);
         /** 이만큼 뒤에 {@link SecretStay#look} 을 부른다. 앞에 맡긴 것은 없다 */
@@ -28,19 +28,19 @@ final class SecretStay {
     private boolean open, ending;
     private long endedAt, lastAt;
 
-    SecretStay(Port port) { this.port = port; }
+    public SecretStay(Port port) { this.port = port; }
 
     /** 저절로 끝나 남은 키를 버리는 중이다 */
-    boolean ending() { return ending; }
+    public boolean ending() { return ending; }
 
     /** 창을 띄우기 바로 전 */
-    void opening() {
+    public void opening() {
         open = true;
         port.keep(true);
     }
 
     /** 사람이 답하지 않았는데 요청이 끝났다 */
-    void vanished(long now) {
+    public void vanished(long now) {
         if (!open || ending) return;
         ending = true;
         endedAt = lastAt = now;
@@ -48,16 +48,16 @@ final class SecretStay {
     }
 
     /** 버리는 동안 키나 누름이 왔다 */
-    void pressed(long at) { if (ending) lastAt = Math.max(lastAt, at); }
+    public void pressed(long at) { if (ending) lastAt = Math.max(lastAt, at); }
 
-    void look(long now) {
+    public void look(long now) {
         if (!ending) return;
         long left = Math.min(lastAt + QUIET_MS, endedAt + MOST_MS) - now;
         if (left > 0) port.wake(left); else port.done();
     }
 
     /** 창을 닫았다. 까닭이 무엇이든 돌려준다 */
-    void closed() {
+    public void closed() {
         if (!open) return;
         open = ending = false;
         port.sleep();
