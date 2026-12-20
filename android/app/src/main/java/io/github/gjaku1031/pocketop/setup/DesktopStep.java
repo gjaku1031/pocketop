@@ -2,12 +2,13 @@ package io.github.gjaku1031.pocketop.setup;
 
 import io.github.gjaku1031.pocketop.childlimit.ChildProcessLimit;
 
-/** 설치 가이드의 데스크탑 단계가 무엇을 보일지 (결정 69). 안드로이드 클래스를 쓰지 않는다 (단위 시험) */
+/** 설치 가이드의 데스크탑 단계가 무엇을 보일지 (결정 69). {@code GuideActivity} 가 그릴 때 고른다. 안드로이드 클래스를 쓰지 않는다 (단위 시험) */
 public enum DesktopStep {
     /** 우분투를 만지는 일이 돈다: 진행을 보인다 */
     WORKING,
     /** 이미 깔렸다 */
     READY,
+    /** 우분투 1단계가 아직 끝나지 않았다: 그 단계로 돌려보낸다 */
     NO_UBUNTU,
     /** 자식 프로세스 한도가 켜져 있고 풀 셸 길도 없다: 안드로이드가 데스크탑을 죽인다 */
     LIMITED,
@@ -17,6 +18,7 @@ public enum DesktopStep {
     SHORT,
     /** 깔다가 끊겼다 */
     CONTINUE,
+    /** 깔 수 있다: 설치 단추를 보인다 */
     INSTALL;
 
     /**
