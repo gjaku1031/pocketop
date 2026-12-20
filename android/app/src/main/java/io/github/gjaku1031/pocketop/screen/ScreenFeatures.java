@@ -70,6 +70,8 @@ public final class ScreenFeatures implements CommandScreen, MonitorCommands.Port
     private static ScreenFeatures instance;
 
     /**
+     * 프로세스에 하나인 화면 쪽 기능 묶음을 얻는다. 처음 부를 때 만든다.
+     *
      * @param c 아무 Context (앱의 것으로 바꿔 쓴다)
      * @return 프로세스에 하나인 것
      */
@@ -205,7 +207,7 @@ public final class ScreenFeatures implements CommandScreen, MonitorCommands.Port
         if (busy == null) busy = GuestWork.PROCESS.now();
         if (busy != null) return Texts.get(R.string.ubuntu_work_busy, busy);
         return withScreen(a -> {
-            // 답이 부른 쪽에 닿을 틈을 두고 종료 타일과 같은 길로 ('나중에' 로 미룬 우분투 일부터, #17)
+            // 답이 부른 쪽에 닿을 틈을 두고 종료 타일과 같은 길로 ('나중에' 로 미룬 우분투 일부터)
             main.postDelayed(() -> {
                 PocketopActivity now = activity;
                 if (now == null || QuitLater.of(now).run(now)) return;

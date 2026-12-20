@@ -14,7 +14,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * 설정 화면에 무엇을 보이고 누르면 어느 명령을 부르는지 (#15, ADR-0035). 값의 범위와 저장은 명령 코어의 것이고 여기는 고를 것만 안다.
+ * 설정 화면에 무엇을 보이고 누르면 어느 명령을 부르는지 (ADR-0035). 값의 범위와 저장은 명령 코어의 것이고 여기는 고를 것만 안다.
  * <p>
  * 항목을 더하려면 {@link #rows} 의 묶음에 줄 하나, 누름이 명령이면 {@link #press} 에 하나. 줄이 없는 묶음은 화면에 나오지 않는다.
  * 안드로이드 클래스를 쓰지 않는다 (단위 시험). 그리는 쪽은 {@link SettingsView}.
@@ -50,18 +50,37 @@ public final class SettingsPage {
             SettingsUbuntu.Ubuntu ubuntu, Token token, MonitorSummary monitor) {
         public static final Values NONE = new Values(Map.of(), List.of(), false, false, "", "", Connection.NONE, SettingsUbuntu.Ubuntu.NONE, Token.NONE);
 
+        /**
+         * 모니터 요약 없이 값을 만든다 ({@link MonitorSummary#NONE}).
+         *
+         * @param stored     저장된 설정
+         * @param themes     고를 수 있는 터미널 테마
+         * @param devBuild   debug 종류인가
+         * @param skip       '생체 확인 건너뛰기' 가 켜져 있다
+         * @param version    앱의 판
+         * @param update     업데이트 상태 한 줄
+         * @param connection 폰에서 읽는 것
+         * @param ubuntu     우분투 묶음의 값
+         * @param token      업데이트 토큰
+         */
         public Values(Map<String, ?> stored, List<TermTheme> themes, boolean devBuild, boolean skip, String version, String update, Connection connection,
                 SettingsUbuntu.Ubuntu ubuntu, Token token) {
             this(stored, themes, devBuild, skip, version, update, connection, ubuntu, token, MonitorSummary.NONE);
         }
 
+        /**
+         * 모니터 요약만 바꾼 값.
+         *
+         * @param m 모니터 요약
+         * @return 새 값
+         */
         public Values monitor(MonitorSummary m) { return new Values(stored, themes, devBuild, skip, version, update, connection, ubuntu, token, m); }
 
         boolean developer() { return Boolean.TRUE.equals(stored.get(PocketopSettings.DEVELOPER)); }
     }
 
     /**
-     * 업데이트 토큰 줄이 읽는 것 (#31). 토큰의 값은 읽지 않는다.
+     * 업데이트 토큰 줄이 읽는 것. 토큰의 값은 읽지 않는다.
      * @param unneeded 저장소가 공개돼 쓰지 않는다
      * @param days    만료까지 남은 날 (모르면 null)
      * @param problem 마지막 확인이 토큰 때문에 안 된 까닭 (아니면 null)
@@ -71,7 +90,7 @@ public final class SettingsPage {
     }
 
     /**
-     * 연결과 권한 묶음이 읽는 것 (#18).
+     * 연결과 권한 묶음이 읽는 것.
      * @param wireless  폰의 무선 디버깅이 켜져 있다 (Pocketop 이 쓰기로 했는지와 따로)
      * @param inputFailure 켜 둔 '다른 앱을 열어도 모니터로' 가 되지 않는 까닭 ({@code shellinput.ShellInput#failure}). 없으면 null
      */
@@ -82,7 +101,7 @@ public final class SettingsPage {
     }
 
     enum Kind { /** 홈과 같은 타일: 누르면 바로 뒤집는다 (결정 66) */ TILE, /** 누르면 고를 것이 뜬다 */ PICK, /** － 와 ＋ */ STEP, /** 켬·끔 */ SWITCH, /** 바로 한다 */ RUN, /** 다른 페이지로 */ OPEN, /** 보기만 */ INFO, /** 보기만, 값이 문제를 알린다 */ PROBLEM, /** 묶음을 설명하는 글 한 줄 (label) */ NOTE,
-        /** 값 옆의 '변경 ▾' 단추: 값만으로는 바꿀 수 있는 줄인지 모른다 (#133) */ CHANGE, /** 값 옆의 '목록 보기' 단추: 고르지는 못한다 */ VIEW }
+        /** 값 옆의 '변경 ▾' 단추: 값만으로는 바꿀 수 있는 줄인지 모른다 */ CHANGE, /** 값 옆의 '목록 보기' 단추: 고르지는 못한다 */ VIEW }
 
     /**
      * 설정 줄 하나.
@@ -94,9 +113,21 @@ public final class SettingsPage {
      * @param tap    줄을 누르면 할 일의 이름. 없으면(null) {@code id} 로 가른다. 스위치 줄에 이것이 있으면 오른쪽 켬·끔은 따로 눌린다 ({@link #flip})
      */
     public record Row(String id, Kind kind, String label, String value, String sub, boolean on, String info, Row button, String tap) {
+        /**
+         * ⓘ·단추·할 일 이름 없는 줄을 만든다.
+         *
+         * @param id    줄 id (설정 키나 할 일)
+         * @param kind  줄의 꼴
+         * @param label 제목
+         * @param value 고른 값의 글 (없으면 null)
+         * @param sub   작은 글 (없으면 null)
+         * @param on    스위치가 켜졌는지
+         */
         public Row(String id, Kind kind, String label, String value, String sub, boolean on) { this(id, kind, label, value, sub, on, null, null, null); }
 
         /**
+         * ⓘ 설명을 단다.
+         *
          * @param text ⓘ 의 설명
          * @return 같은 줄에 ⓘ 설명을 단 것
          */
@@ -123,6 +154,13 @@ public final class SettingsPage {
         return out;
     }
 
+    /**
+     * 그 묶음에 보일 줄들. 개발판·개발자 옵션에 따라 줄이 빠진다.
+     *
+     * @param g 묶음
+     * @param v 설정 화면의 값
+     * @return 줄들 (보일 차례, 비면 그 묶음을 보이지 않는다)
+     */
     public static List<Row> rows(Group g, Values v) {
         List<Row> out = new ArrayList<>();
         switch (g) {
@@ -134,7 +172,7 @@ public final class SettingsPage {
                 break;
             case TERMINAL:
                 // 결정 114: 글자 크기·색 테마·글꼴만. 고르는 것은 들어 있는 것 가운데서
-                // 명령의 답은 묶음 없이 읽혀 "터미널 글꼴" 이라 하고, 여기서는 묶음이 말하므로 뗀다 (#137)
+                // 명령의 답은 묶음 없이 읽혀 "터미널 글꼴" 이라 하고, 여기서는 묶음이 말하므로 뗀다
                 out.add(new Row(TERMINAL_NOTE, Kind.NOTE, Texts.get(R.string.settings_terminal_note), null, null, false));
                 out.add(steps(PocketopSettings.PHONE_TEXT_SIZE, Texts.get(R.string.settings_text_size), v));
                 out.add(new Row(PocketopSettings.TERM_THEME, Kind.PICK, Texts.get(R.string.settings_term_theme), theme(v).label(), null, false));
@@ -161,7 +199,7 @@ public final class SettingsPage {
                     Row off = toggle(PocketopSettings.WIRELESS_AUTO_OFF, v);
                     out.add(new Row(off.id, off.kind, off.label, null, null, off.on).explain(Texts.get(R.string.settings_wireless_auto_off_sub)));
                 }
-                // 결정 92: 개발자 옵션 안에만
+                // 생체 확인 건너뛰기: 개발판에서 개발자 옵션을 켰을 때만 보인다
                 if (v.developer() && v.devBuild)
                     out.add(new Row(SKIP, Kind.SWITCH, Texts.get(R.string.settings_skip), null, null, v.skip).explain(Texts.get(R.string.settings_skip_sub)));
                 break;
@@ -178,7 +216,7 @@ public final class SettingsPage {
                 Texts.get(has ? R.string.setting_picture_photo : R.string.setting_picture_none), Texts.get(R.string.settings_wallpaper_sub_phone), false);
     }
 
-    /** 오른쪽 칸 열기·닫기 (#140). 칸의 위젯은 정해져 있다 ({@code widget.BuiltinWidgets#SIDE}, ADR-0069) */
+    /** 오른쪽 칸 열기·닫기. 칸의 위젯은 정해져 있다 ({@code widget.BuiltinWidgets#SIDE}, ADR-0069) */
     private static Row side(Values v) {
         boolean on = !"off".equals(String.valueOf(v.stored.get(PocketopSettings.SIDE_COLUMN)));
         return new Row(PocketopSettings.SIDE_COLUMN, Kind.SWITCH, Texts.get(R.string.widgets_side_show), null, null, on)
@@ -235,7 +273,7 @@ public final class SettingsPage {
 
     /**
      * '무선 디버깅' 한 줄: 스위치와 페어링을 같이 ({@link WirelessRow}). 줄의 글은 지금 상태, 누르면 다음 할 일, 긴 안내는 ⓘ 뒤.
-     * 끈 채로 안 되는 것의 까닭은 #20 의 능력표가 들어오면 그것을 보인다
+     * 끈 채로 안 되는 것의 까닭은 능력표가 들어오면 그것을 보인다
      */
     private static Row wireless(Values v) {
         Connection c = v.connection;
@@ -300,7 +338,13 @@ public final class SettingsPage {
         return s instanceof Number ? ((Number) s).floatValue() : slider(key).def;
     }
 
-    /** {@link Kind#PICK} 줄의 고를 것 */
+    /**
+     * {@link Kind#PICK} 줄의 고를 것
+     *
+     * @param id 줄 id
+     * @param v  설정 화면의 값
+     * @return 고를 것들
+     */
     public static List<Option> options(String id, Values v) {
         if (SettingsUbuntu.replace(id)) return SettingsUbuntu.options();
         if (id.equals(TOKEN)) return List.of(new Option(TOKEN_SET, Texts.get(R.string.settings_token_again), false), new Option(TOKEN_CLEAR, Texts.get(R.string.settings_token_clear), false));
@@ -320,8 +364,16 @@ public final class SettingsPage {
      * @param then 명령이 잘 된 뒤 이어 부를 명령 (인자 없음). 없으면 null
      */
     public record Press(What what, String command, Map<String, String> args, String then) {
+        /**
+         * 이어 부를 명령 없는 할 일.
+         *
+         * @param what    할 일의 꼴
+         * @param command 부를 명령, 명령이 아니면 null
+         * @param args    명령의 인자
+         */
         public Press(What what, String command, Map<String, String> args) { this(what, command, args, null); }
 
+        /** 누름이 하는 일의 꼴. {@code COMMAND} 만 명령을 부르고 나머지는 화면이 한다. */
         public enum What { NONE, /** 개발자 옵션의 무선 디버깅 줄을 연다 */ WIRELESS_SETTINGS, COMMAND, OPTIONS, LICENSES, REPORT, SKIP, GUIDE, /** 주사율 창 */ RATES, /** 케이블 안내 */ CABLE_HELP, REFRESH, BACKUP, RESTORE,
             /** 배경 사진: 갤러리에서 고르기·없애기 ({@link PhoneWallpaper}) */ WALLPAPER, /** 오른쪽 칸을 열거나 닫는다 */ SIDE }
 
@@ -329,6 +381,12 @@ public final class SettingsPage {
         static Press command(String name, Map<String, String> args) { return new Press(What.COMMAND, name, args); }
     }
 
+    /**
+     * 줄을 눌렀을 때 할 일.
+     *
+     * @param r 누른 줄
+     * @return 할 일 (할 일이 없으면 what 이 NONE)
+     */
     public static Press press(Row r) {
         Press ubuntu = SettingsUbuntu.press(r);
         if (ubuntu != null) return ubuntu;
@@ -368,26 +426,55 @@ public final class SettingsPage {
         return desktopOpen && p.what() == Press.What.COMMAND && SET.equals(p.command()) && set(PocketopSettings.WIRELESS_USE, "off").equals(p.args());
     }
 
-    /** 고른 값을 넣는 명령의 인자 ({@link #SET}) */
+    /**
+     * 고른 값을 넣는 명령의 인자 ({@link #SET})
+     *
+     * @param key   설정 키
+     * @param value 넣을 값
+     * @return 인자
+     */
     public static Map<String, String> set(String key, String value) { return Map.of("key", key, "value", value); }
 
     public static final String SET = "settings_set";
     private static final String PAIR_COMMAND = "pacesetter_pair", PACER_COMMAND = "pacesetter_apply", TOKEN_SET = "update_token_set", TOKEN_CLEAR = "update_token_clear", UPDATE_COMMAND = "update_check";
     private static final java.util.Set<String> QUIET = java.util.Set.of(SET, PAIR_COMMAND, PACER_COMMAND, TOKEN_SET, TOKEN_CLEAR, UPDATE_COMMAND);
 
-    /** 잘 된 답을 머리줄에 알리지 않는 명령: 바뀐 것이 줄에 보인다 */
+    /**
+     * 잘 된 답을 머리줄에 알리지 않는 명령: 바뀐 것이 줄에 보인다
+     *
+     * @param command 명령 이름
+     * @return 알리지 않으면 참
+     */
     public static boolean quiet(String command) { return QUIET.contains(command) || SettingsUbuntu.quiet(command); }
 
-    /** 고를 것이 값이 아니라 할 일인 줄 (고른 표시가 없다) */
+    /**
+     * 고를 것이 값이 아니라 할 일인 줄 (고른 표시가 없다)
+     *
+     * @param id 줄 id
+     * @return 할 일이면 참
+     */
     public static boolean actions(String id) { return id.equals(TOKEN) || SettingsUbuntu.replace(id); }
 
-    /** 고른 것 ({@link #options}) 으로 부를 명령 */
+    /**
+     * 고른 것 ({@link #options}) 으로 부를 명령
+     *
+     * @param id    줄 id
+     * @param value 고른 것의 값
+     * @return 할 일
+     */
     public static Press choose(String id, String value) {
         if (id.equals(TOKEN)) return Press.command(value, Map.of());
         return SettingsUbuntu.replace(id) ? SettingsUbuntu.choose(value) : Press.command(SET, set(id, value));
     }
 
-    /** － 나 ＋ 한 칸 (dir -1·1). 끝이면 그 자리다 */
+    /**
+     * － 나 ＋ 한 칸 (dir -1·1). 끝이면 그 자리다
+     *
+     * @param key 설정 키 (밀대)
+     * @param dir -1 이면 －, 1 이면 ＋
+     * @param v   설정 화면의 값 (지금 값을 읽는다)
+     * @return {@link #SET} 의 인자
+     */
     public static Map<String, String> step(String key, int dir, Values v) {
         PocketopSettings.Slider s = slider(key);
         float to = Math.max(s.min, Math.min(s.max, number(key, v) + dir * s.step));

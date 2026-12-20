@@ -16,7 +16,7 @@ import java.util.HashMap;
 import java.util.Map;
 
 /**
- * 홈 타일의 게스트 그림 (즐겨찾기 앱 타일이 그 앱의 아이콘으로 쓴다, #157). 이름은 그림의 게스트 경로다.
+ * 홈 타일의 게스트 그림 (즐겨찾기 앱 타일이 그 앱의 아이콘으로 쓴다). 이름은 그림의 게스트 경로다.
  * 게스트의 프로그램이 바꿀 수 있으므로 읽을 때마다 크기와 자리를 다시 본다. 메인 스레드 전용.
  */
 final class GuestPictures implements TileGrid.Pictures {

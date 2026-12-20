@@ -16,8 +16,8 @@ import io.github.gjaku1031.pocketop.ui.TileGrid;
 import java.util.List;
 
 /**
- * 지난 알림 페이지 (#16): 알림 타일로 연다. 무엇을 보이는지는 {@link NoticeBoard},
- * 언제 다시 그리는지는 {@link PhoneScreenPages} 가 정한다 ({@link PhoneScreen} 에서 떼어 냄, #187)
+ * 지난 알림 페이지: 알림 타일로 연다. 무엇을 보이는지는 {@link NoticeBoard},
+ * 언제 다시 그리는지는 {@link PhoneScreenPages} 가 정한다 ({@link PhoneScreen} 에서 떼어 냄)
  */
 final class NoticePage {
     final ScrollView view;

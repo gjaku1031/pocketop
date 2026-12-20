@@ -29,7 +29,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 
 /**
- * 종료 타일의 기기 쪽 ({@link PocketopQuit.Device}, #496). 순서는 {@link PocketopQuit} 가 정하고, 여기는 단계마다 안드로이드·Pocketop 의 일을 한다.
+ * 종료 타일의 기기 쪽 ({@link PocketopQuit.Device}). 순서는 {@link PocketopQuit} 가 정하고, 여기는 단계마다 안드로이드·Pocketop 의 일을 한다.
  * 뒷 스레드에서 불리며, 화면·세션 일은 메인 스레드에 넘기고 기다린다. 단계마다 기다림에 상한을 둔다: 끄려고 누른 것이라 하나가 막혀도 다음으로 간다.
  * 로그 태그 {@value #TAG}. 화면 층에 둔다: 폰 화면(Activity)을 닫고 서비스·감시 작업을 내리는, 화면에 매인 일이라서다 (docs/layers.md 꼴 4).
  */
@@ -59,6 +59,11 @@ public final class AndroidPocketopQuit implements PocketopQuit.Device {
     /** 기준 화면 단계가 남긴 뒷 일: 프로세스를 내리기 전에 마저 기다린다 */
     private QuitWait pacer;
 
+    /**
+     * Pocketop 끝내기를 만든다.
+     *
+     * @param act 폰 화면의 Activity (끝낼 때 닫는다)
+     */
     public AndroidPocketopQuit(PocketopActivity act) {
         this.act = act;
         this.app = act.getApplicationContext();
@@ -70,7 +75,7 @@ public final class AndroidPocketopQuit implements PocketopQuit.Device {
         if (io.github.gjaku1031.pocketop.guest.GuestInstall.get(app).running()) return Texts.get(R.string.pocketop_quit_ubuntu);
         String job = PocketopCommands.get(app).runningJob();
         if (job != null) return job;
-        if (io.github.gjaku1031.pocketop.backup.AndroidBackupPort.runner(app).busy()) return Texts.get(R.string.pocketop_quit_backup);   // 백업 진행 module (#480): 내보내기·가져오기·시험 풀기
+        if (io.github.gjaku1031.pocketop.backup.AndroidBackupPort.runner(app).busy()) return Texts.get(R.string.pocketop_quit_backup);   // 백업 진행 module: 내보내기·가져오기·시험 풀기
         return null;
     }
 
@@ -121,7 +126,7 @@ public final class AndroidPocketopQuit implements PocketopQuit.Device {
                 if (pacer != null) Log.i(TAG, "기준 화면 뒷 일 → " + pacer.await());
                 // 그 사이 다시 뜬 게스트 프로그램(사용량 읽기 등)이 남지 않게 한 번 더
                 String last = signal(PocketopQuit.guests(procs(), self, uid, null), 9, "SIGKILL");
-                // 알림도 한 번 더 (#496 리뷰): 알림 단계 뒤에 온 알림(명령의 허용 요청)이 남아 그 단추가 Pocketop 을 다시 깨우지 않게
+                // 알림도 한 번 더: 알림 단계 뒤에 온 알림(명령의 허용 요청)이 남아 그 단추가 Pocketop 을 다시 깨우지 않게
                 app.getSystemService(android.app.NotificationManager.class).cancelAll();
                 // 기다리는 사이 사용자가 화면을 다시 열었으면(꺼둠 표시가 풀림) 그 화면째 내리지 않고, 내린 뒤 새 프로세스로 다시 연다
                 // (리뷰 셋째 확인 1): 이 프로세스는 반쯤 꺼진 채라 그대로 쓸 수 없다. 다시 여는 길은 앱 재시작과 같다 (RestartActivity, F-59)
@@ -139,7 +144,7 @@ public final class AndroidPocketopQuit implements PocketopQuit.Device {
     }
 
     /**
-     * 미룬 업데이트 (#28): 시스템 설치 확인 창을 띄우고 사람의 답을 기다린다. 깔리면 안드로이드가 이 프로세스를 내리고,
+     * 미룬 업데이트: 시스템 설치 확인 창을 띄우고 사람의 답을 기다린다. 깔리면 안드로이드가 이 프로세스를 내리고,
      * 꺼둠 표시가 있어 새 판은 스스로 뜨지 않는다. 취소하거나 {@value #UPDATE_MS}ms 안에 답이 없으면 그냥 끈다
      */
     @NotShown("종료 단계의 로그")
@@ -199,7 +204,7 @@ public final class AndroidPocketopQuit implements PocketopQuit.Device {
 
     /**
      * 앱 프로세스(메인·:wayland)는 안드로이드에도 묻는다: release 종류에서는 앱 프로세스가 dumpable 이 아니라,
-     * 남의 프로세스를 감추는 /proc(hidepid)에서 같은 uid 끼리도 보이지 않을 수 있다 (#28). 게스트 프로그램은 exec 를 거쳐 보인다
+     * 남의 프로세스를 감추는 /proc(hidepid)에서 같은 uid 끼리도 보이지 않을 수 있다. 게스트 프로그램은 exec 를 거쳐 보인다
      */
     private List<PocketopQuit.Proc> procs() {
         List<PocketopQuit.Proc> out = scan();

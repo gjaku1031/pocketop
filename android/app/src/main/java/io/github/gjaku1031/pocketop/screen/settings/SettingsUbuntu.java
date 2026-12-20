@@ -12,7 +12,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
-/** 설정의 우분투 묶음 (#17): 무엇을 보이고 누르면 어느 명령을 부르는지. 안드로이드 클래스를 쓰지 않는다 (단위 시험) */
+/** 설정의 우분투 묶음: 무엇을 보이고 누르면 어느 명령을 부르는지. 안드로이드 클래스를 쓰지 않는다 (단위 시험) */
 public final class SettingsUbuntu {
     private SettingsUbuntu() { }
 
@@ -88,7 +88,12 @@ public final class SettingsUbuntu {
     /** 고른 것 → 다시 설치 명령 */
     static Press choose(String keepHome) { return Press.command(REPLACE, Map.of("keep_home", keepHome)); }
 
-    /** 갱신의 인자. 데스크탑이 떠 있으면 내리고 한다 (결정 71) */
+    /**
+     * 갱신의 인자. 데스크탑이 떠 있으면 내리고 한다 (결정 71)
+     *
+     * @param desktopOpen 데스크탑이 떠 있으면 참
+     * @return 갱신 명령의 인자
+     */
     public static Map<String, String> refresh(boolean desktopOpen) { return desktopOpen ? Map.of("close_desktop", "true") : Map.of(); }
 
     /** 예약한 일의 답('예약했어요')은 이 화면에 진행이 보이므로 알리지 않는다 */

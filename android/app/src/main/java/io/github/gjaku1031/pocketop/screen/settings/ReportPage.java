@@ -25,7 +25,7 @@ import java.io.IOException;
 import java.util.List;
 
 /**
- * 문제 보고 페이지 (#29, #191): 저장과 공유, 보고의 모든 줄. 설정 안의 페이지다.
+ * 문제 보고 페이지: 저장과 공유, 보고의 모든 줄. 설정 안의 페이지다.
  * 열 때 한 번 모으고, 보인 그 글을 저장하고 공유한다. 사람이 공유를 고르기 전에는 폰 밖으로 나가는 것이 없다.
  * 앱이 저절로 보내는 크래시 보고는 0.6.0 에서 없앴다 (결정 115): 죽은 자리는 폰에만 남고 이 보고의 '앱이 꺼진 기록' 묶음에 든다.
  */
@@ -39,6 +39,11 @@ public final class ReportPage {
     /** 열 때마다 는다: 늦게 끝난 앞의 모으기가 새것을 덮지 않게 */
     private int opened;
 
+    /**
+     * 설정 안의 '문제 보고' 페이지를 만든다. 보고는 열 때 모은다.
+     *
+     * @param act 폰 화면의 Activity
+     */
     public ReportPage(PocketopActivity act) {
         this.act = act;
         view = SettingsView.column(act);
@@ -124,6 +129,11 @@ public final class ReportPage {
         }
     }
 
+    /**
+     * 지금 보이는 것 (디버그 {@code gui page}).
+     *
+     * @return 상태 글과 줄 수
+     */
     public String describe() { return status.getText() + " | " + lines.getCount(); }
 
     /** 줄마다 뷰 하나: 수천 줄을 글 하나로 그리면 화면이 멈춘다 */

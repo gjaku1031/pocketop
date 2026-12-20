@@ -24,6 +24,12 @@ public final class QuitLater {
     @android.annotation.SuppressLint("StaticFieldLeak")   // 앱 Context 만 쥔다
     private static QuitLater instance;
 
+    /**
+     * 프로세스에 하나인 것을 얻는다.
+     *
+     * @param c 아무 Context (앱 Context 만 쥔다)
+     * @return 하나인 것
+     */
     public static synchronized QuitLater of(Context c) {
         if (instance == null) instance = new QuitLater(c.getApplicationContext());
         return instance;
@@ -40,21 +46,36 @@ public final class QuitLater {
 
     private SharedPreferences prefs() { return app.getSharedPreferences("pocketop-later", Context.MODE_PRIVATE); }
 
-    /** 미룬 명령. 없으면 null */
+    /**
+     * 미룬 명령. 없으면 null
+     *
+     * @return 명령 이름, 또는 null
+     */
     public String command() { return prefs().getString("command", null); }
 
-    /** @param picked 복원할 파일 ({@code Call.picked}), 없으면 null */
+    /**
+     * 종료할 때 할 명령을 적는다 (앞의 것은 바꾼다).
+     *
+     * @param command 명령 이름
+     * @param picked 복원할 파일 ({@code Call.picked}), 없으면 null
+     */
     public void set(String command, String picked) {
         prefs().edit().clear().putString("command", command).putString("picked", picked).apply();
         UbuntuInfo.of(app).changed();
     }
 
+    /** 미룬 명령을 지운다. */
     public void clear() {
         prefs().edit().clear().apply();
         UbuntuInfo.of(app).changed();
     }
 
-    /** 종료 타일을 눌렀다. 미룬 일이 있으면 그것부터 하고 true */
+    /**
+     * 종료 타일을 눌렀다. 미룬 일이 있으면 그것부터 하고 true
+     *
+     * @param act 폰 화면의 Activity (머리줄 알림)
+     * @return 미룬 일을 시작했거나 하는 중이면 참
+     */
     public boolean run(PocketopActivity act) {
         if (quitting) return true;
         String command = command(), picked = prefs().getString("picked", null);
@@ -73,7 +94,11 @@ public final class QuitLater {
         return true;
     }
 
-    /** 복원이 끝나 앱을 다시 띄울 차례다. 종료하는 중이었으면 다시 띄우지 않게 true */
+    /**
+     * 복원이 끝나 앱을 다시 띄울 차례다. 종료하는 중이었으면 다시 띄우지 않게 true
+     *
+     * @return 끄면 참
+     */
     public boolean instead() {
         restored = quitting;
         return restored;

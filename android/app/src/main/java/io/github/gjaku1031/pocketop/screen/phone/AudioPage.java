@@ -18,7 +18,7 @@ import java.util.List;
 
 /**
  * 소리 페이지: 왼쪽은 출력 장치, 오른쪽은 음량. 무엇을 보이는지는 {@link PhoneScreenState#audioRows},
- * 언제 다시 그리는지는 {@link PhoneScreenPages} 가 정한다 ({@link PhoneScreen} 에서 떼어 냄, #187)
+ * 언제 다시 그리는지는 {@link PhoneScreenPages} 가 정한다 ({@link PhoneScreen} 에서 떼어 냄)
  */
 final class AudioPage {
     final LinearLayout view;

@@ -7,8 +7,8 @@ import io.github.gjaku1031.pocketop.ui.TileGrid;
 import java.util.List;
 
 /**
- * 폰 화면 다시 그리기 하나 (#458): {@link PhoneScreenState 폰 화면 상태 묶음} 하나를 받아 머리줄과 모든 페이지를 그린다.
- * 타일은 {@link PhoneScreenTiles} 가 짓는다 (#484).
+ * 폰 화면 다시 그리기 하나: {@link PhoneScreenState 폰 화면 상태 묶음} 하나를 받아 머리줄과 모든 페이지를 그린다.
+ * 타일은 {@link PhoneScreenTiles} 가 짓는다.
  * 다시 그리는 계기는 모두 {@link PhoneScreenGather 폰 화면 상태 모으기}의 '바뀌었다' 알림(과 페이지 바꿈) → {@code PhoneScreen.redraw} → 여기 {@link #draw} 한 길이다.
  * <ul>
  * <li>타일 페이지(홈·데스크탑)는 매번 새 타일로. 마이크·카메라 페이지는 그 목록을 담았을 때(보일 때)만.</li>
@@ -26,9 +26,9 @@ final class PhoneScreenPages {
         void camera(List<TileGrid.Tile> tiles);
         /** 오디오 출력 페이지를 이 줄들로 새로 만든다 */
         void audio(List<PhoneScreenState.AudioRow> rows);
-        /** 지난 알림 페이지를 이 줄들로 새로 만든다 (#16) */
+        /** 지난 알림 페이지를 이 줄들로 새로 만든다 */
         void notices(List<NoticeBoard.Row> rows);
-        /** 설정 페이지를 이 값으로 그린다 (#15) */
+        /** 설정 페이지를 이 값으로 그린다 */
         void settings(SettingsPage.Values v);
     }
 

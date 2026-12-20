@@ -36,7 +36,7 @@ import java.util.function.Consumer;
 import java.util.function.UnaryOperator;
 
 /**
- * 즐겨찾기 타일을 만들고 고치고 누르는 폰의 화면 (#157, ADR-0058).
+ * 즐겨찾기 타일을 만들고 고치고 누르는 폰의 화면 (ADR-0058).
  * 목록을 쓰는 자리는 이 클래스 하나다: 명령을 담은 타일을 사람이 폰에서 적은 것만 있게 하려고, 명령·디버그 인텐트에는 쓰는 길을 두지 않는다.
  */
 final class FavouriteDesk {

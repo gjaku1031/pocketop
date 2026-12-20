@@ -17,21 +17,49 @@ import io.github.gjaku1031.pocketop.media.MediaPermission;
 import io.github.gjaku1031.pocketop.text.Texts;
 import io.github.gjaku1031.pocketop.ui.Theme;
 
-/** 권한마다 이름·까닭·허용 단추. 권한 화면({@link SetupActivity})과 설치 가이드가 같이 쓴다 (#24) */
+/** 권한마다 이름·까닭·허용 단추. 권한 화면({@link SetupActivity})과 설치 가이드가 같이 쓴다 */
 public final class PermissionRows {
+    /**
+     * 카메라·마이크 권한이 모두 있는지.
+     *
+     * @param c 아무 Context
+     * @return 모두 있으면 참
+     */
     public static boolean mediaGranted(Context c) { return MediaPermission.missing(c).length == 0; }
+    /**
+     * 앱의 알림이 켜져 있는지.
+     *
+     * @param c 아무 Context
+     * @return 켜졌으면 참
+     */
     public static boolean notificationsOn(Context c) { return c.getSystemService(NotificationManager.class).areNotificationsEnabled(); }
+    /**
+     * 배터리 최적화에서 빠졌는지 (뒤에서도 멈추지 않는다).
+     *
+     * @param c 아무 Context
+     * @return 빠졌으면 참
+     */
     public static boolean batteryExempt(Context c) { return c.getSystemService(PowerManager.class).isIgnoringBatteryOptimizations(c.getPackageName()); }
 
     private final Activity act;
     private final GuideViews views;
 
+    /**
+     * 권한 줄을 만드는 것을 만든다.
+     *
+     * @param act 권한 창과 설정을 열 Activity
+     */
     public PermissionRows(Activity act) {
         this.act = act;
         views = new GuideViews(act);
     }
 
-    /** @param notices 알림을 허용하는 길. null 이면 안드로이드의 알림 설정을 연다 */
+    /**
+     * 권한마다 한 줄(이름·까닭·허용 단추)을 몸통에 더한다.
+     *
+     * @param body    줄을 더할 곳
+     * @param notices 알림을 허용하는 길. null 이면 안드로이드의 알림 설정을 연다
+     */
     @SuppressLint("BatteryLife")   // Play 에 올리지 않는 앱이다 (targetSdk 28, 배포는 GitHub Release 만)
     public void addTo(LinearLayout body, Runnable notices) {
         String pkg = act.getPackageName();
@@ -42,7 +70,7 @@ public final class PermissionRows {
                 () -> open(new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, self)));
         row(body, R.string.setup_install, R.string.setup_install_why, act.getPackageManager().canRequestPackageInstalls(),
                 () -> open(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, self)));
-        // 카메라·마이크 (#420, ADR-0026 결정 5 개정): 런타임 권한이라 안드로이드 권한 창으로 묻는다. 한 번 거절해 창이 더 뜨지 않으면 앱 정보 화면으로
+        // 카메라·마이크 (ADR-0026 결정 5 개정): 런타임 권한이라 안드로이드 권한 창으로 묻는다. 한 번 거절해 창이 더 뜨지 않으면 앱 정보 화면으로
         row(body, R.string.setup_media, R.string.setup_media_why, mediaGranted(act), () -> {
             String[] miss = MediaPermission.missing(act);
             boolean ask = false;

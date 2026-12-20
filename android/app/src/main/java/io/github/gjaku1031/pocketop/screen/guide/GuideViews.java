@@ -15,11 +15,22 @@ import io.github.gjaku1031.pocketop.ui.Theme;
 public final class GuideViews {
     private final Context c;
 
+    /**
+     * 글·단추를 만드는 도구를 만든다.
+     *
+     * @param c 그릴 화면의 Context
+     */
     public GuideViews(Context c) { this.c = c; }
 
     /** 제목, 굴러가는 몸통, 아래 단추 줄 */
     public record Page(TextView title, LinearLayout body, LinearLayout buttons) { }
 
+    /**
+     * Activity 에 안내 페이지의 틀을 세운다 (화면은 켜 둔다).
+     *
+     * @param act 틀을 세울 Activity (setContentView 를 바꾼다)
+     * @return 제목·몸통·단추 줄
+     */
     public static Page page(Activity act) {
         act.getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         GuideViews v = new GuideViews(act);
@@ -42,6 +53,15 @@ public final class GuideViews {
         return new Page(title, body, buttons);
     }
 
+    /**
+     * 글 하나를 만든다.
+     *
+     * @param s     글
+     * @param sp    글자 크기 (sp)
+     * @param color 글자색 0xAARRGGBB
+     * @param bold  굵게
+     * @return 글 뷰
+     */
     public TextView text(String s, float sp, int color, boolean bold) {
         TextView t = new TextView(c);
         t.setText(s);
@@ -51,6 +71,12 @@ public final class GuideViews {
         return t;
     }
 
+    /**
+     * 설명 문단을 만든다 (흐린 글, 줄 사이를 띄운다).
+     *
+     * @param s 글
+     * @return 글 뷰
+     */
     public TextView para(String s) {
         TextView t = text(s, 15, Theme.SUBTEXT0, false);
         t.setLineSpacing(6, 1f);
@@ -58,6 +84,12 @@ public final class GuideViews {
         return t;
     }
 
+    /**
+     * 작은 제목을 만든다 (위를 띄운다).
+     *
+     * @param s 글
+     * @return 글 뷰
+     */
     public TextView heading(String s) {
         TextView t = text(s, 17, Theme.TEXT, true);
         t.setPadding(0, 26, 0, 2);
@@ -67,7 +99,12 @@ public final class GuideViews {
     /** 그림 안내의 줄 하나. tap 은 거기서 할 일, 누르지 않고 지나가는 줄이면 null */
     public record Line(String text, String tap) { }
 
-    /** 폰 설정 화면을 흉내 낸 그림: 누를 줄에 테두리와 할 일을 단다. 글자라서 언어를 따르고 글자 크기를 따른다 */
+    /**
+     * 폰 설정 화면을 흉내 낸 그림: 누를 줄에 테두리와 할 일을 단다. 글자라서 언어를 따르고 글자 크기를 따른다
+     *
+     * @param lines 위에서부터의 줄들
+     * @return 그림
+     */
     public LinearLayout picture(Line... lines) {
         LinearLayout p = new LinearLayout(c);
         p.setOrientation(LinearLayout.VERTICAL);
@@ -100,7 +137,15 @@ public final class GuideViews {
         return d;
     }
 
-    /** @param press null 이면 막힌 단추: 흐리고 눌리지 않는다 */
+    /**
+     * 둥근 단추를 만든다.
+     *
+     * @param label 단추 글
+     * @param bg    바탕색 0xAARRGGBB
+     * @param fg    글자색 0xAARRGGBB
+     * @param press null 이면 막힌 단추: 흐리고 눌리지 않는다
+     * @return 단추
+     */
     public TextView pill(String label, int bg, int fg, Runnable press) {
         TextView t = text(label, 16, fg, true);
         t.setPadding(44, 22, 44, 22);
@@ -111,7 +156,11 @@ public final class GuideViews {
         return t;
     }
 
-    /** 글만큼의 너비, 위아래 사이 */
+    /**
+     * 글만큼의 너비, 위아래 사이
+     *
+     * @return 배치값
+     */
     public static LinearLayout.LayoutParams wrap() {
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
         lp.setMargins(0, 10, 14, 4);

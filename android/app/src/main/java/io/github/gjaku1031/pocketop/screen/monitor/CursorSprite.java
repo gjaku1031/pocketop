@@ -20,11 +20,11 @@ import java.util.LinkedHashMap;
 import java.util.function.Supplier;
 
 /**
- * 커서 레이어의 실제 SurfaceControl ({@link CursorLayer.Sprite} 의 기기 쪽, #443 에서 MonitorPresentation 밖으로): 모니터 앱의 화면
+ * 커서 레이어의 실제 SurfaceControl ({@link CursorLayer.Sprite} 의 기기 쪽, MonitorPresentation 에서 떼어 냈다): 모니터 앱의 화면
  * SurfaceView 의 자식 레이어 (화면 위, 모니터 창 아래 — 창은 그 자리가 투명하다). 커서 그림은 만들 때 소프트웨어 캔버스로 한 번만
  * 그린다 (GPU 를 거치지 않는다, {@link BufferLayer}). 그 뒤로는 자리·보임만 트랜잭션으로 바꾼다.
  * <p>
- * 어디에 어떤 z 로 두나 (#162). 부모는 {@code SurfaceView.getSurfaceControl()} = 그 뷰의 묶음 레이어이고 z 는 1 이다.
+ * 어디에 어떤 z 로 두나. 부모는 {@code SurfaceView.getSurfaceControl()} = 그 뷰의 묶음 레이어이고 z 는 1 이다.
  * 그 묶음의 다른 자식은 버퍼를 받는 레이어({@code SurfaceView[…](BLAST)}, z 0)와 바탕색 레이어(맨 아래)뿐이다:
  * <pre>
  * 모니터 창 VRI-…                      ← 화면 자리는 투명, 그릴 것이 없으면 합성에서 빠진다 (PocketopCursor.Overlay.cover)
@@ -43,18 +43,18 @@ import java.util.function.Supplier;
  * 바뀌지 않는다)다 — 수는 그대로 둘이고 창이 빠진다. 컴포지터가 overlay 레이어를 띄우면(전체 화면 창 위에 다른 창
  * 하나) 셋이 되는데, 데스크탑은 중첩 KWin 이 창 하나만 보내 11-29 실측에서 overlay 가 뜨지 않았다.
  * 잰 것 (11-29, F-23 의 표): 모니터에 레이어가 둘이던 실측은 모두 DEVICE 였다 (데스크탑 커서·game, 문라이트 영상·커서).
- * 셋이던 실측 세 번은 모두 위의 둘이 GPU 로 합쳐졌다 (문라이트 영상·커서·창 한 번, #153 에서 없앤 모니터 앱의
+ * 셋이던 실측 세 번은 모두 위의 둘이 GPU 로 합쳐졌다 (문라이트 영상·커서·창 한 번, 지금은 없앤 모니터 앱의
  * overlay 가 낀 두 번). 데스크탑에서 셋인 경우는 재지 않았다. 상류 sc_layer.c 는 "2 is the cap" 이라 적지만 이 모니터의
  * 한계가 늘 둘인지, 무엇에 따라 갈리는지는 모른다.
  * <p>
- * 레이어는 Pocketop 화살표 하나와, 밖에서 받은 그림(게스트 그림 #314)마다 하나. 화면에 올라가는 것은 늘 하나다. 메인 스레드 전용.
+ * 레이어는 Pocketop 화살표 하나와, 밖에서 받은 그림(게스트 그림)마다 하나. 화면에 올라가는 것은 늘 하나다. 메인 스레드 전용.
  */
 public final class CursorSprite implements CursorLayer.Sprite {
     private static final String TAG = "PocketopPresentation";
     /** 화면의 버퍼 레이어(z 0)와 그 자식들 위 */
     private static final int ABOVE_SCREEN = 1;
     /**
-     * 밖에서 받은 그림의 레이어를 최근 몇 개까지 간직하나 (#314): 게스트 커서는 I빔·손·화살표를 오가므로 다시 그리지 않고 보이기만
+     * 밖에서 받은 그림의 레이어를 최근 몇 개까지 간직하나: 게스트 커서는 I빔·손·화살표를 오가므로 다시 그리지 않고 보이기만
      * 바꾼다. 밀려난 레이어는 새 것을 보인 뒤에 놓는다 (거꾸로면 한 박자 커서가 없다)
      */
     private static final int PICTURES = 8;
@@ -62,7 +62,7 @@ public final class CursorSprite implements CursorLayer.Sprite {
     private final SurfaceControl parent;
     /** 밖에서 받은 그림을 그릴 배율: 그 화면 대 게스트 출력 ({@code GuestCursor.scale}) */
     private final float pictureScale;
-    /** 마우스 지연을 재는 곳 (#233, 재지 않거나 안드로이드 13 미만이면 null) */
+    /** 마우스 지연을 재는 곳 (재지 않거나 안드로이드 13 미만이면 null) */
     private final Supplier<MouseLagProbe> lagProbe;
     private final PocketopArrow.Brush brush = new PocketopArrow.Brush();
     /** Pocketop 화살표의 레이어와 그 배율 */
@@ -86,6 +86,13 @@ public final class CursorSprite implements CursorLayer.Sprite {
         }
     }
 
+    /**
+     * 모니터 앱 화면 위의 커서 레이어를 만든다. 레이어는 처음 그릴 때 만든다.
+     *
+     * @param parent       붙일 모니터 앱 화면의 레이어
+     * @param pictureScale 밖에서 받은 그림을 그릴 배율
+     * @param lagProbe     마우스 지연 재기 (보일 때 묻는다, 재지 않으면 null 을 준다)
+     */
     public CursorSprite(SurfaceControl parent, float pictureScale, Supplier<MouseLagProbe> lagProbe) {
         this.parent = parent;
         this.pictureScale = pictureScale;
@@ -143,7 +150,7 @@ public final class CursorSprite implements CursorLayer.Sprite {
         int[] box = d == null ? PocketopArrow.box(scale) : d.box;
         BufferLayer old = current == l ? null : current;
         current = l;
-        // 마우스 지연을 재는 중이면(#233) 옮긴 자리가 모니터에 표시된 시각을 같은 트랜잭션으로 받는다
+        // 마우스 지연을 재는 중이면 옮긴 자리가 모니터에 표시된 시각을 같은 트랜잭션으로 받는다
         MouseLagProbe probe = visible ? lagProbe.get() : null;
         l.place(x - box[2], y - box[3], visible, probe == null ? null : probe.forLayer());
         // 새 그림을 보인 뒤에 옛 그림을 숨긴다: 거꾸로 하면 한 박자는 커서가 없다

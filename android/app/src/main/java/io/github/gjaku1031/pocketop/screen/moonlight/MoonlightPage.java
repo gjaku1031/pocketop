@@ -47,29 +47,29 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * 폰 화면의 문라이트 페이지 (#229, ADR-0016 "문라이트 페이지는 폰 화면"): 페어링한 PC 고르기 · 붙기 · 끊기, 페어링 중이면 PC 에 넣을 PIN 을 크게,
- * 그 아래 PC 추가와 고른 PC 의 관리·화질 (#31). 페어링한 PC 가 없으면 PC 에 Apollo 를 까는 것부터의 안내 ({@link #guide}). 관리와 화질은 명령줄과 같은 명령을 부르고 ({@link Commander}, ADR-0035) 무엇을 보이는지는
+ * 폰 화면의 문라이트 페이지 (ADR-0016 "문라이트 페이지는 폰 화면"): 페어링한 PC 고르기 · 붙기 · 끊기, 페어링 중이면 PC 에 넣을 PIN 을 크게,
+ * 그 아래 PC 추가와 고른 PC 의 관리·화질. 페어링한 PC 가 없으면 PC 에 Apollo 를 까는 것부터의 안내 ({@link #guide}). 관리와 화질은 명령줄과 같은 명령을 부르고 ({@link Commander}, ADR-0035) 무엇을 보이는지는
  * {@link StreamMenu} 가 정한다. 페어링은 누가 시작했든 ({@link MoonlightStream#pair}) 이 페이지에 PIN 이 뜬다 ({@link MoonlightStream#pairingPin}).
  * 연결 순서는 그대로 {@link MoonlightStream} 이 정한다.
  * <p>
- * 배치는 공식 Moonlight(Android) 를 따른다 (#282, 로고·아이콘·이름은 따르지 않음): 위에 지금 상태와 단추 띠(마우스·키보드 잡기도 여기, #130), 그 아래 PC 카드 격자
+ * 배치는 공식 Moonlight(Android) 를 따른다 (로고·아이콘·이름은 따르지 않음): 위에 지금 상태와 단추 띠(마우스·키보드 잡기도 여기), 그 아래 PC 카드 격자
  * (큰 PC 아이콘·이름·상태). 글씨는 16dp 이상(창 포함), 글·바탕 대비는 4.5:1 이상으로 맞췄다.
  */
 public final class MoonlightPage {
     /** Nerd Font(Font Awesome) 아이콘: PC */
     static final String I_PC = "\uf108";
-    /** 카드 격자의 칸 수 (가로 폰의 왼쪽 절반 ≈ 440dp 에 카드 ≈ 140dp, #464 전엔 2/3 ≈ 590dp) */
+    /** 카드 격자의 칸 수 (오른쪽 칸이 절반이던 때 왼쪽 절반 ≈ 440dp 에 카드 ≈ 140dp 로 정했다. 왼쪽이 2/3 이면 ≈ 590dp) */
     static final int COLUMNS = 3;
     /**
      * 글씨 크기 (dp, 글꼴 배율이 1 보다 크면 sp 대로 더 크게: {@link #size}). 이 페이지와 그 창의 가장 작은 글씨가 {@link #T_SMALL} 이다
-     * (#282 완료 조건: 16dp 이상)
+     * (완료 조건: 16dp 이상)
      */
     static final float T_SMALL = 16, T_BODY = 18, T_NAME = 20, T_STATE = 22, T_ICON = 52, T_PIN = 64;
 
-    /** PC 의 브라우저에서 열 주소: Apollo 의 README 가 권하는 받는 곳 (#138, 2026-12-13 확인) */
+    /** PC 의 브라우저에서 열 주소: Apollo 의 README 가 권하는 받는 곳 (2026-12-13 확인) */
     static final String APOLLO_URL = "https://github.com/ClassicOldSong/Apollo/releases";
 
-    /** 처음 쓰는 사람의 안내 한 단계 (#138). url 은 글로 보이고 복사할 주소, addPc 면 'PC 추가' 단추가 붙는다 */
+    /** 처음 쓰는 사람의 안내 한 단계. url 은 글로 보이고 복사할 주소, addPc 면 'PC 추가' 단추가 붙는다 */
     record Step(String title, String text, String url, boolean addPc) { }
 
     /** 상태 띠의 단추. 보일 것은 {@link #actions} 가 정한다 */
@@ -89,6 +89,13 @@ public final class MoonlightPage {
 
     private final Commander commander;
 
+    /**
+     * 폰 화면의 문라이트 페이지를 만든다. 줄은 {@link #shown} 에서 채운다.
+     *
+     * @param act       폰 화면의 Activity
+     * @param session   지금 세션 (문라이트 스트림)
+     * @param commander 명령을 부르는 것
+     */
     public MoonlightPage(PocketopActivity act, Session session, Commander commander) {
         this.act = act;
         this.session = session;
@@ -103,6 +110,7 @@ public final class MoonlightPage {
 
     private MoonlightStream stream() { return session.moonlight(); }
 
+    /** 페이지가 보였다: 줄을 지금 값으로 다시 만든다. */
     public void shown() { rebuild(); }
 
     /** 스트림 상태나 잡기가 바뀜 (폰 화면이 다시 그릴 때 부른다). 바뀐 것이 있을 때만 다시 그린다 */
@@ -114,7 +122,11 @@ public final class MoonlightPage {
                 + "|" + session.monitorApp() + "|" + (s.selected() == null ? "" : endpoint(s.selected())) + "|" + StreamMenu.rows(s::setting) + "|" + describe();
     }
 
-    /** 잡기 단추가 보이는 값: 다시 그릴지 가르고, 디버그 {@code gui page} 의 답이다 */
+    /**
+     * 잡기 단추가 보이는 값: 다시 그릴지 가르고, 디버그 {@code gui page} 의 답이다
+     *
+     * @return 한 줄
+     */
     public String describe() { return "mouse=" + act.capture.mouse() + " keyboard=" + act.capture.keyboard(); }
 
     void rebuild() {
@@ -152,7 +164,7 @@ public final class MoonlightPage {
         for (StreamMenu.Row r : StreamMenu.rows(s::setting)) list.addView(row(r.label(), r.value(), () -> pickQuality(r.key())), wide(dp(8)));
     }
 
-    // ================= 처음 쓰는 사람의 안내 (#138) =================
+    // ================= 처음 쓰는 사람의 안내 =================
     /** 페어링한 PC 가 없을 때 차례대로 보일 것. 하나라도 있으면 비어 있다. 앱은 안내만 하고 PC 에 무엇을 깔지 않는다 */
     static List<Step> guide(boolean hasPc) {
         if (hasPc) return List.of();
@@ -183,7 +195,7 @@ public final class MoonlightPage {
         return c;
     }
 
-    // ================= PC 추가·관리, 화질 (#31) =================
+    // ================= PC 추가·관리, 화질 =================
     private void addPc() {
         type(Texts.get(R.string.page_add_pc), Texts.get(R.string.page_add_pc_text), Texts.get(R.string.page_address_hint), Texts.get(R.string.page_pair),
                 StreamMenu::address, v -> commander.run(StreamMenu.pair(v)));
@@ -267,14 +279,14 @@ public final class MoonlightPage {
                 case DISCONNECT: row.addView(button(Texts.get(R.string.page_disconnect), Style.NORMAL, s::disconnect)); break;
             }
         }
-        // 잡기가 꺼지면 되돌릴 길이 단축키뿐이라 이 페이지에도 둔다 (#391)
+        // 잡기가 꺼지면 되돌릴 길이 단축키뿐이라 이 페이지에도 둔다
         row.addView(toggle(PhoneScreenTiles.I_MOUSE, Texts.get(R.string.pocketop_mouse), act.capture.mouse(), () -> act.capture.toggleMouse(InputCapture.Cause.TILE)));
         row.addView(toggle(PhoneScreenTiles.I_KEYBOARD, Texts.get(R.string.pocketop_keyboard), act.capture.keyboard(), () -> act.capture.toggleKeyboard(InputCapture.Cause.TILE)));
         band.addView(row, wide(dp(12)));
         return band;
     }
 
-    /** 상태 이름 (영문 enum 대신, #282) */
+    /** 상태 이름 (영문 enum 대신) */
     static String stateTitle(MoonlightStream.State st, boolean hasPc) {
         switch (st) {
             case PAIRING: return Texts.get(R.string.page_pairing);
@@ -328,7 +340,7 @@ public final class MoonlightPage {
         return card(I_PC, on ? TileGrid.ON : TileGrid.ACCENT, badge, p.name, hint, hintColor, endpoint(p), on, tap);
     }
 
-    /** 카드에 보일 주소: 다른 주소를 더해 두었으면(#285, `moon "address add …"`) 붙을 때 두드리는 차례로 모두 */
+    /** 카드에 보일 주소: 다른 주소를 더해 두었으면(`moon "address add …"`) 붙을 때 두드리는 차례로 모두 */
     private static String endpoint(StreamPc p) {
         StringBuilder b = new StringBuilder();
         for (StreamPc.Endpoint e : p.routes()) b.append(b.length() == 0 ? "" : " · ").append(e.spec());
@@ -411,7 +423,7 @@ public final class MoonlightPage {
         return b;
     }
 
-    /** 켬/끔 단추: 아이콘과 이름. 켜짐은 타일처럼 초록 테두리와 초록 아이콘이다 (#130) */
+    /** 켬/끔 단추: 아이콘과 이름. 켜짐은 타일처럼 초록 테두리와 초록 아이콘이다 */
     private TextView toggle(String icon, String name, boolean on, Runnable r) {
         TextView b = button(name, Style.NORMAL, r);
         SpannableString s = new SpannableString(icon + "  " + name);
@@ -471,7 +483,7 @@ public final class MoonlightPage {
     }
 
     /**
-     * 글씨 크기: v dp 와 v sp 중 큰 것 (#282). 이 폰은 글꼴 배율이 0.9 라 sp 만 쓰면 16sp 가 14.4dp 로 작아진다.
+     * 글씨 크기: v dp 와 v sp 중 큰 것. 이 폰은 글꼴 배율이 0.9 라 sp 만 쓰면 16sp 가 14.4dp 로 작아진다.
      * 배율을 키운 사람에게는 sp 대로 커진다
      */
     private void size(TextView t, float v) {
@@ -525,14 +537,29 @@ public final class MoonlightPage {
 
     /**
      * 글 한 줄을 받는 창. 쓸 수 없는 글이면 창을 닫지 않고 칸에 알린다.
-     * @param text 설명 (없으면 null)
-     * @param read 넣은 글을 쓸 값으로, 쓸 수 없으면 null
+     *
+     * @param title 창 제목
+     * @param text  설명 (없으면 null)
+     * @param hint  빈 칸의 안내
+     * @param yes   확인 단추의 글
+     * @param read  넣은 글을 쓸 값으로, 쓸 수 없으면 null
+     * @param done  쓸 값을 받을 곳
      */
     public void type(String title, String text, String hint, String yes, java.util.function.UnaryOperator<String> read, java.util.function.Consumer<String> done) {
         type(title, text, hint, yes, read, done, e -> { });
     }
 
-    /** @param setup 글 칸을 더 맞춘다 (처음 글, 자판의 종류, 길이) */
+    /**
+     * 글 한 줄을 받는 창 (글 칸을 더 맞추는 꼴).
+     *
+     * @param title 창 제목
+     * @param text  설명 (없으면 null)
+     * @param hint  빈 칸의 안내
+     * @param yes   확인 단추의 글
+     * @param read  넣은 글을 쓸 값으로, 쓸 수 없으면 null
+     * @param done  쓸 값을 받을 곳
+     * @param setup 글 칸을 더 맞춘다 (처음 글, 자판의 종류, 길이)
+     */
     public void type(String title, String text, String hint, String yes, java.util.function.UnaryOperator<String> read, java.util.function.Consumer<String> done, java.util.function.Consumer<EditText> setup) {
         LinearLayout box = new LinearLayout(act);
         box.setOrientation(LinearLayout.VERTICAL);

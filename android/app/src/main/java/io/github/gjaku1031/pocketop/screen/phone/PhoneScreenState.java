@@ -14,13 +14,13 @@ import java.util.Objects;
 import java.util.Set;
 
 /**
- * 폰 화면 상태 묶음 (#458, 용어집): 폰 화면을 한 번 그리는 데 쓰는 값 전부. 모든 페이지(홈·데스크탑·마이크·카메라·오디오 출력·문라이트 잡기 띠)와
- * 머리줄이 이 묶음 하나로 그린다. 다시 그릴 때마다 {@link PhoneScreenGather 폰 화면 상태 모으기}가 새로 모은다 (#485).
+ * 폰 화면 상태 묶음 (용어집): 폰 화면을 한 번 그리는 데 쓰는 값 전부. 모든 페이지(홈·데스크탑·마이크·카메라·오디오 출력·문라이트 잡기 띠)와
+ * 머리줄이 이 묶음 하나로 그린다. 다시 그릴 때마다 {@link PhoneScreenGather 폰 화면 상태 모으기}가 새로 모은다.
  * <ul>
  * <li>머리줄 값({@link PhoneHeadline.State})을 품는다. 카메라·마이크 사용 중({@code MediaInUse.Snapshot})은 그 안에 통째로 있다.</li>
  * <li>디버그 가짜 머리줄은 {@link #withHeadline} 한 길로 바꿔 끼운다.</li>
  * <li>Camera2 를 묻는 카메라 목록·마이크 장치 목록은 그 페이지가 보일 때만 담는다 (없으면 null).</li>
- * <li>모니터 요약({@link MonitorSummary}, #464): 설정의 모니터 묶음과 모니터 상태 창. 사용량·배터리는 묶음 밖에서 따로 그린다 ({@code UsagePanel}).</li>
+ * <li>모니터 요약({@link MonitorSummary}): 설정의 모니터 묶음과 모니터 상태 창. 사용량·배터리는 묶음 밖에서 따로 그린다 ({@code UsagePanel}).</li>
  * </ul>
  * 안드로이드 클래스를 쓰지 않는다 (단위 시험).
  */
@@ -65,7 +65,7 @@ public final class PhoneScreenState {
     final boolean mouse, keyboard;
     /** 우분투에 데스크탑이 깔려 있음 ({@code GuestState.desktopUsable}) */
     final boolean desktopInstalled;
-    /** 데스크탑이 뜨지 않는다: 타일을 누르면 다시 띄운다 ({@link MonitorApps#desktopFailed}, #114) */
+    /** 데스크탑이 뜨지 않는다: 타일을 누르면 다시 띄운다 ({@link MonitorApps#desktopFailed}) */
     final boolean desktopFailed;
     /** Windows 프로그램 준비 중이거나 안 됨: 데스크탑 타일의 부제 */
     final PhoneScreenGather.Wine wine;
@@ -80,21 +80,21 @@ public final class PhoneScreenState {
     final List<MicChoice.Entry> mics;
     /** 카메라 페이지가 보일 때만: 열 수 있는 카메라 + 끄기. 아니면 null */
     final List<CameraList.Entry> cams;
-    /** 모니터 요약 (#464) */
+    /** 모니터 요약 */
     final MonitorSummary monitor;
     /** 자식 프로세스 한도 (홈의 데스크탑 타일 부제) */
     final PhoneScreenGather.DesktopLimit desktopLimit;
-    /** 오른쪽 칸을 보인다 (#140). 아래 두 자리는 이에 맞는 것이다 ({@code HomeSlots.Area.when}) */
+    /** 오른쪽 칸을 보인다. 아래 두 자리는 이에 맞는 것이다 ({@code HomeSlots.Area.when}) */
     final boolean side;
-    /** 저장된 홈 타일의 자리 ({@link io.github.gjaku1031.pocketop.settings.HomeSlots}, #27). 비었으면 처음 배치 */
+    /** 저장된 홈 타일의 자리 ({@link io.github.gjaku1031.pocketop.settings.HomeSlots}). 비었으면 처음 배치 */
     final String homeTiles;
-    /** 저장된 데스크탑 페이지 타일의 자리 (#129) */
+    /** 저장된 데스크탑 페이지 타일의 자리 */
     final String desktopTiles;
-    /** 쓰는 사람이 만든 타일 (#157) */
+    /** 쓰는 사람이 만든 타일 */
     final PhoneScreenGather.Mine mine;
-    /** Pocketop 알림 (#16) */
+    /** Pocketop 알림 */
     final NoticeBoard notices;
-    /** 설정 페이지가 보일 때만: 그 페이지가 읽는 값. 아니면 null (#15) */
+    /** 설정 페이지가 보일 때만: 그 페이지가 읽는 값. 아니면 null */
     final SettingsPage.Values settings;
 
     private PhoneScreenState(Builder b) {
@@ -133,12 +133,16 @@ public final class PhoneScreenState {
         return b.build();
     }
 
-    // ================= 묶음 → 페이지 (타일은 PhoneScreenTiles, #484) =================
+    // ================= 묶음 → 페이지 (타일은 PhoneScreenTiles) =================
     /** 데스크탑 타일로 띄울 수 있는가 */
     boolean desktopUsable() { return !headline.guest.unusable() && desktopInstalled; }
 
 
-    /** 오디오 출력 페이지의 줄: 맨 위 자동(지금 나가는 곳), 그 아래 출력 장치. 고른 줄이 켜짐 */
+    /**
+     * 오디오 출력 페이지의 줄: 맨 위 자동(지금 나가는 곳), 그 아래 출력 장치. 고른 줄이 켜짐
+     *
+     * @return 줄들 (맨 위가 자동)
+     */
     public List<AudioRow> audioRows() {
         List<AudioRow> rows = new ArrayList<>();
         rows.add(new AudioRow(AUTO, Texts.get(R.string.pocketop_audio_auto), Texts.get(R.string.pocketop_audio_now, audioNow == null ? Texts.get(R.string.pocketop_audio_default) : audioNow), AUTO.equals(audioTarget)));
@@ -184,9 +188,28 @@ public final class PhoneScreenState {
         SettingsPage.Values settings;
 
         Builder page(PhoneScreenTiles.Page p) { page = p; return this; }
+        /**
+         * 머리줄 값을 넣는다.
+         *
+         * @param h 머리줄 값
+         * @return 이 빌더
+         */
         public Builder headline(PhoneHeadline.State h) { headline = h; return this; }
+        /**
+         * 모니터 앱과 문라이트 타일의 작은 글씨를 넣는다.
+         *
+         * @param a    지금 모니터 앱
+         * @param moon 문라이트 타일의 작은 글씨 ({@code MoonlightStream.label})
+         * @return 이 빌더
+         */
         public Builder app(MonitorApp a, String moon) { app = a; moonLabel = moon; return this; }
         Builder capture(boolean m, boolean k) { mouse = m; keyboard = k; return this; }
+        /**
+         * 데스크탑이 깔렸는지 넣는다.
+         *
+         * @param d 깔렸으면 참
+         * @return 이 빌더
+         */
         public Builder desktopInstalled(boolean d) { desktopInstalled = d; return this; }
         Builder desktopFailed(boolean f) { desktopFailed = f; return this; }
         Builder wine(PhoneScreenGather.Wine w) { wine = w; return this; }
@@ -195,6 +218,12 @@ public final class PhoneScreenState {
         Builder mic(String key, List<MicChoice.Entry> list) { micKey = key; mics = list; return this; }
         Builder camera(String key, String orient, List<CameraList.Entry> list) { cameraKey = key; orientation = orient; cams = list; return this; }
         Builder monitor(MonitorSummary m) { monitor = m; return this; }
+        /**
+         * 데스크탑을 막는 자식 프로세스 제한의 상태를 넣는다.
+         *
+         * @param l 제한의 상태
+         * @return 이 빌더
+         */
         public Builder desktopLimit(PhoneScreenGather.DesktopLimit l) { desktopLimit = l; return this; }
         Builder side(boolean on) { side = on; return this; }
         Builder homeTiles(String saved) { homeTiles = saved; return this; }
@@ -203,6 +232,11 @@ public final class PhoneScreenState {
         Builder notices(NoticeBoard n) { notices = n; return this; }
         Builder settings(SettingsPage.Values v) { settings = v; return this; }
 
+        /**
+         * 넣은 값으로 묶음을 만든다.
+         *
+         * @return 새 묶음
+         */
         public PhoneScreenState build() { return new PhoneScreenState(this); }
     }
 }

@@ -34,7 +34,7 @@ import java.util.function.Function;
 import java.util.function.Supplier;
 
 /**
- * 폰 화면 상태 모으기({@link PhoneScreenGather})의 안드로이드 쪽 원천 (#485): 원천마다 지금 값 읽기와 바뀜 구독을 짝으로 둔다.
+ * 폰 화면 상태 모으기({@link PhoneScreenGather})의 안드로이드 쪽 원천: 원천마다 지금 값 읽기와 바뀜 구독을 짝으로 둔다.
  * 예전엔 읽기는 PhoneScreen 한 메서드, 다시 그리는 계기는 PhoneScreen 의 시작과 PocketopActivity 열 곳에 갈라져 있어, 낱값 하나에 세 곳을 알아야 했다.
  */
 final class AndroidPhoneScreenSources {
@@ -53,12 +53,12 @@ final class AndroidPhoneScreenSources {
         io.github.gjaku1031.pocketop.favourite.FavouriteRuns favourites = io.github.gjaku1031.pocketop.favourite.AndroidFavouritePort.runs();
         AudioManager am = (AudioManager) act.getSystemService(android.content.Context.AUDIO_SERVICE);
         return new PhoneScreenGather.Sources(
-                // 명령이 사람 답을 기다리는지: 폰 모달의 허용·입력 (#302)
+                // 명령이 사람 답을 기다리는지: 폰 모달의 허용·입력
                 source(() -> io.github.gjaku1031.pocketop.command.CommandStatus.waiting() != null, c -> {
                     io.github.gjaku1031.pocketop.command.CommandStatus.addObserver(c);
                     return () -> io.github.gjaku1031.pocketop.command.CommandStatus.removeObserver(c);
                 }),
-                // 우분투 상태는 파일을 읽는다 (#230). 설치 일이 시작되고 끝날 때, rootfs 가 들어갈 때 알린다 (#71)
+                // 우분투 상태는 파일을 읽는다. 설치 일이 시작되고 끝날 때, rootfs 가 들어갈 때 알린다
                 source(() -> {
                     io.github.gjaku1031.pocketop.guest.GuestState g = io.github.gjaku1031.pocketop.guest.GuestState.read();
                     io.github.gjaku1031.pocketop.guest.GuestInstall gi = io.github.gjaku1031.pocketop.guest.GuestInstall.get(act);
@@ -86,12 +86,12 @@ final class AndroidPhoneScreenSources {
                     m.addListener(c);
                     return () -> m.removeListener(c);
                 }),
-                // 카메라·마이크 사용 중 (#420)
+                // 카메라·마이크 사용 중
                 source(MediaInUse::now, c -> {
                     MediaInUse.addObserver(c);
                     return () -> MediaInUse.removeObserver(c);
                 }),
-                // 머리줄 module 의 잠깐 알림·진행 글 (#461): 값은 그릴 때 머리줄 module 에서 읽는다
+                // 머리줄 module 의 잠깐 알림·진행 글: 값은 그릴 때 머리줄 module 에서 읽는다
                 PhoneScreenGather.watchOnly(c -> {
                     session.headline().addObserver(c);
                     return () -> session.headline().removeObserver(c);
@@ -102,7 +102,7 @@ final class AndroidPhoneScreenSources {
                 }),
                 // 바뀜은 위의 모니터 앱 원천이 같이 알린다 (MonitorApps.noticeChanged)
                 PhoneScreenGather.readOnly(() -> session.apps().desktopFailed()),
-                // 설정 반영 표를 거친 바뀜 (명령·폰 타일·디버그·폰 터미널의 Ctrl +/− 글자 크기, #459). 키와 상관없이 다시 그린다
+                // 설정 반영 표를 거친 바뀜 (명령·폰 타일·디버그·폰 터미널의 Ctrl +/− 글자 크기). 키와 상관없이 다시 그린다
                 source(() -> {
                     boolean side = act.settings.sideColumn();
                     return new PhoneScreenGather.Settings(act.settings.micDevice(), act.settings.camera(),
@@ -114,7 +114,7 @@ final class AndroidPhoneScreenSources {
                     SettingEffects.of(act).addObserver(o);
                     return () -> SettingEffects.of(act).removeObserver(o);
                 }),
-                // 소리 출력 (#448): 장치가 붙거나 빠지면 (블루투스 이어폰 등). 붙일 때 안드로이드가 지금 장치로 한 번 부르는 것도 바뀜이다.
+                // 소리 출력: 장치가 붙거나 빠지면 (블루투스 이어폰 등). 붙일 때 안드로이드가 지금 장치로 한 번 부르는 것도 바뀜이다.
                 // 고른 출력(act.audioTarget)이 바뀌는 것은 Activity 가 알린다 (PhoneScreenGather.audioTargetChanged)
                 source(() -> audio(am, act.audioTarget), c -> {
                     android.media.AudioDeviceCallback cb = new android.media.AudioDeviceCallback() {
@@ -126,14 +126,14 @@ final class AndroidPhoneScreenSources {
                 }),
                 PhoneScreenGather.readOnly(() -> io.github.gjaku1031.pocketop.media.Mic.entries(act)),
                 PhoneScreenGather.readOnly(() -> io.github.gjaku1031.pocketop.camera.CameraChoice.entries(act)),
-                // 모니터 (#353): 꽂고 빼기·깨어남. 머리줄의 '기준 화면이 모니터가 아님' 도 이것으로 바뀐다
+                // 모니터: 꽂고 빼기·깨어남. 머리줄의 '기준 화면이 모니터가 아님' 도 이것으로 바뀐다
                 source(() -> display(MonitorFeed.of(act).display()), c -> {
                     io.github.gjaku1031.pocketop.pacesetter.Monitor m = MonitorFeed.of(act).monitor();
                     m.listen(c);
                     return () -> m.unlisten(c);
                 }),
-                // 도는 주사율 (#270, #408). 아무 스레드에서나 온다. 곧 잴 것이면 모른다고 한다: 꽂은 직후의 값은 잰 것이 아니라 Display 의
-                // 모드(60, F-39)라, 144Hz 로 붙은 모니터에 '다시 꽂으면 144Hz' 가 스친다 (#133)
+                // 도는 주사율. 아무 스레드에서나 온다. 곧 잴 것이면 모른다고 한다: 꽂은 직후의 값은 잰 것이 아니라 Display 의
+                // 모드(60, F-39)라, 144Hz 로 붙은 모니터에 '다시 꽂으면 144Hz' 가 스친다
                 source(() -> {
                     io.github.gjaku1031.pocketop.pacesetter.ActualRefresh r = ActualRefreshFeed.of(act);
                     return r.coming() ? 0.0 : r.hz();
@@ -160,12 +160,12 @@ final class AndroidPhoneScreenSources {
                     AndroidNotices.of(act).notices.addObserver(c);
                     return () -> AndroidNotices.of(act).notices.removeObserver(c);
                 }),
-                // 즐겨찾기 타일 (#157). 목록의 바뀜은 위 설정 원천이, PC 의 바뀜은 위 문라이트 원천이 알린다
+                // 즐겨찾기 타일. 목록의 바뀜은 위 설정 원천이, PC 의 바뀜은 위 문라이트 원천이 알린다
                 source(() -> new PhoneScreenGather.Mine(act.settings.favourites(), favourites.state(), FavouriteDesk.pcs(session)), c -> {
                     favourites.addObserver(c);
                     return () -> favourites.removeObserver(c);
                 }),
-                // 설정 페이지 (#15). 저장된 값의 바뀜은 위 설정 원천이, 기준 화면은 위 기준 화면 원천이 알린다: 여기는 저장하지 않는 건너뛰기와 우분투 일 (#17), 업데이트 상태와 토큰 (#28, #31)
+                // 설정 페이지. 저장된 값의 바뀜은 위 설정 원천이, 기준 화면은 위 기준 화면 원천이 알린다: 여기는 저장하지 않는 건너뛰기와 우분투 일, 업데이트 상태와 토큰
                 source(() -> settingsPage(act), c -> {
                     io.github.gjaku1031.pocketop.update.Updater updates = io.github.gjaku1031.pocketop.update.Updater.get(act);
                     AndroidNotices.of(act).skip.addObserver(c);
@@ -186,7 +186,7 @@ final class AndroidPhoneScreenSources {
                 }));
     }
 
-    /** 꽂힌 것은 보이는데 모니터가 없는지 (#143). 폰 화면이 보이는 동안만 센다 */
+    /** 꽂힌 것은 보이는데 모니터가 없는지. 폰 화면이 보이는 동안만 센다 */
     private static final class Cable implements Source<Boolean> {
         private final PocketopActivity act;
         private final MonitorShow.Timer timer;
@@ -271,7 +271,7 @@ final class AndroidPhoneScreenSources {
             // 대체 주사율은 안드로이드 12 부터 (minSdk 30): 그 아래는 모드의 주사율만
             if (io.github.gjaku1031.pocketop.capability.Api.android12()) alt[i] = ms[i].getAlternativeRefreshRates();
         }
-        // 주사율 칸은 도는 주사율 (#270, 도는 주사율 원천): Display 모드 값은 경주로 120Hz 에 붙은 모니터를 60Hz 로 알린다 (F-39)
+        // 주사율 칸은 도는 주사율 (도는 주사율 원천): Display 모드 값은 경주로 120Hz 에 붙은 모니터를 60Hz 로 알린다 (F-39)
         return new PhoneScreenGather.Display(d.getName(), cur.getPhysicalWidth(), cur.getPhysicalHeight(),
                 MonitorSummary.rates(cur.getPhysicalWidth(), cur.getPhysicalHeight(), w, hh, hz, alt));
     }
