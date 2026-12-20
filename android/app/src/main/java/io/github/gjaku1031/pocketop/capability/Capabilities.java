@@ -12,7 +12,7 @@ import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
- * 이 폰의 능력표 (#20). 메인 프로세스에 하나이고 처음 부를 때 한 번 검사한다. 앱이 볼 수 없는 것은 무선 디버깅에 붙었을 때
+ * 이 폰의 능력표. 메인 프로세스에 하나이고 처음 부를 때 한 번 검사한다. 앱이 볼 수 없는 것은 무선 디버깅에 붙었을 때
  * 셸이 한 번 답하고({@link #needsShell}), 그 답은 안드로이드가 갱신될 때까지 간직한다. 아무 스레드에서나 부른다.
  */
 public final class Capabilities {
@@ -22,6 +22,12 @@ public final class Capabilities {
     @android.annotation.SuppressLint("StaticFieldLeak")   // 쥐고 있는 것은 앱 Context 다
     private static Capabilities instance;
 
+    /**
+     * 프로세스에 하나인 것을 꺼낸다. 처음 부를 때 앱이 읽을 수 있는 것을 검사하고, 간직한 셸 답이 있으면 더한다.
+     *
+     * @param c 아무 Context. 그 앱 Context 만 쥔다
+     * @return 늘 같은 것 (null 아님)
+     */
     public static synchronized Capabilities of(Context c) {
         if (instance == null) instance = new Capabilities(c.getApplicationContext());
         return instance;
@@ -46,6 +52,11 @@ public final class Capabilities {
         Log.i(TAG, "능력표: " + table + "\n" + report());
     }
 
+    /**
+     * 지금 능력표. 로컬 네트워크 권한은 사람이 폰 설정에서 바꿀 수 있어 부를 때마다 다시 본다.
+     *
+     * @return 능력마다의 판정 (null 아님)
+     */
     public synchronized CapabilityTable table() {
         boolean local = LocalNetwork.allowed(app);
         if (local != readings.localNetwork()) read(readings.localNetwork(local));
@@ -68,16 +79,33 @@ public final class Capabilities {
         return v != null && v.no() ? v.why() : null;
     }
 
-    /** 표가 바뀌면 (셸이 답했다) 바꾼 스레드에서 부른다 */
+    /**
+     * 표가 바뀌면(셸이 답했다) 부를 것을 단다. 떼는 길은 없다: 프로세스만큼 사는 쪽이 단다.
+     *
+     * @param r 바꾼 스레드(셸 답을 받은 뒷 스레드)에서 불린다
+     */
     public void addObserver(Runnable r) { observers.add(r); }
 
     // ================= 셸 =================
-    /** 이 안드로이드 빌드에서 셸에 아직 묻지 않았다 */
+    /**
+     * 셸에 물어야 하는지.
+     *
+     * @return 이 안드로이드 빌드(Build.FINGERPRINT)에서 셸의 온전한 답을 아직 받지 못했으면 true
+     */
     public boolean needsShell() { return !shellDone; }
 
+    /**
+     * 셸 권한으로 돌릴 검사 명령 ({@code connectrace.ConnectRace} 가 무선 디버깅에 붙었을 때 돌린다).
+     *
+     * @return sh 한 줄 (출력은 {@link #shellAnswered} 로)
+     */
     public static String shellCommand() { return ShellAnswer.COMMAND; }
 
-    /** {@link #shellCommand} 의 출력. 답이 모자라면 간직하지 않고 다음에 다시 묻는다 */
+    /**
+     * 셸이 답했다: 표를 고치고 관찰자를 부른다. 답이 모자라면 이번 표에는 쓰되 간직하지 않고 다음에 다시 묻는다.
+     *
+     * @param out {@link #shellCommand} 의 출력 (뒷 스레드에서 부른다)
+     */
     public void shellAnswered(String out) {
         ShellAnswer a = ShellAnswer.parse(out);
         if (a.complete()) {
@@ -90,7 +118,11 @@ public final class Capabilities {
     }
 
     // ================= 보이기 =================
-    /** 기기와 능력표. 보고 로그 맨 위에 그대로 넣는다 */
+    /**
+     * 기기와 능력표를 글로. 보고 로그 맨 위에 그대로 넣는다.
+     *
+     * @return 첫 줄은 제조사·모델·안드로이드 판·One UI·SoC·확인 여부, 그 뒤 능력마다 한 줄 (앱의 언어)
+     */
     public String report() {
         StringBuilder sb = new StringBuilder();
         sb.append(Texts.get(R.string.capability_device)).append(": ").append(Build.MANUFACTURER).append(' ').append(Build.MODEL)
@@ -112,10 +144,18 @@ public final class Capabilities {
         }
     }
 
-    /** 실기로 확인한 기기인가 */
+    /**
+     * 실기로 확인한 기기인지 (PRD 13장의 지원 표 '확인됨').
+     *
+     * @return 모델 번호가 확인한 목록에 있으면 true
+     */
     public static boolean confirmed() { return CapabilityTable.confirmed(Build.MODEL); }
 
-    /** 확인 안 된 기기라고 알릴 차례면 true. 한 번만 그렇다 (결정 6) */
+    /**
+     * 확인 안 된 기기라고 알릴 차례인지. 한 번만 그렇다 (결정 6): true 를 돌려주며 이 모델을 알렸다고 적는다.
+     *
+     * @return 확인 안 된 기기이고 이 모델로 아직 알리지 않았으면 true
+     */
     public boolean tellUnconfirmed() {
         if (confirmed() || Build.MODEL.equals(prefs.getString(TOLD, null))) return false;
         prefs.edit().putString(TOLD, Build.MODEL).apply();
