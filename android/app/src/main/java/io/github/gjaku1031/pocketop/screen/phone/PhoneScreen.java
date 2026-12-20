@@ -237,7 +237,7 @@ public class PhoneScreen implements TileGrid.Listener {
         licensePage = new LicensePage(act, emptyScroll(), emptyScroll(), () -> show(Page.LICENSE));
         reportPage = new ReportPage(act);
         pages.addView(reportPage.view, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
-        moonPage = new MoonlightPage(act, session, c -> command(c.command(), c::args, null, StreamMenu.quiet(c.command())));
+        moonPage = new MoonlightPage(act, session, c -> command(c.command(), c::args, null, StreamMenu.quiet(c.command()), null));
         pages.addView(moonPage.view, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
 
         // 고르기 창: 설정의 고를 것, 주사율 목록 (#474). 줄은 띄울 때마다 채운다. 모니터 상태 창보다 먼저 달아 상태 창이 위에 뜨게
@@ -652,7 +652,11 @@ public class PhoneScreen implements TileGrid.Listener {
     private void pressSetting(SettingsPage.Row r) {
         SettingsPage.Press p = SettingsPage.press(r);
         switch (p.what()) {
-            case COMMAND: command(p.command(), p::args); break;
+            case COMMAND:
+                if (p.then() == null) command(p.command(), p::args);
+                else command(p.command(), p::args, null, SettingsPage.quiet(p.command()), () -> command(p.then(), java.util.Map::of));
+                break;
+            case WIRELESS_SETTINGS: openWirelessSettings(); break;
             case OPTIONS: showPick(r); break;
             case LICENSES: show(Page.LICENSES); break;
             case REPORT: show(Page.REPORT); break;
@@ -689,13 +693,23 @@ public class PhoneScreen implements TileGrid.Listener {
     /** 설정 화면의 누름을 명령 코어로. 값이 바뀐 것은 줄에 보이니 답은 알릴 것이 있을 때만 머리줄에 */
     private void command(String name, java.util.function.Supplier<java.util.Map<String, String>> args) { command(name, args, null); }
 
-    private void command(String name, java.util.function.Supplier<java.util.Map<String, String>> args, android.net.Uri picked) { command(name, args, picked, SettingsPage.quiet(name)); }
+    private void command(String name, java.util.function.Supplier<java.util.Map<String, String>> args, android.net.Uri picked) { command(name, args, picked, SettingsPage.quiet(name), null); }
+
+    /** 개발자 옵션의 무선 디버깅 줄 (설정의 '무선 디버깅' 줄이 페어링 중이거나 폰의 스위치가 꺼졌을 때). 값을 바꾸지 않는 화면 열기라 명령을 지나지 않는다 */
+    private void openWirelessSettings() {
+        try {
+            act.startActivity(io.github.gjaku1031.pocketop.pacesetter.MonitorPacesetter.wirelessDebuggingIntent());
+        } catch (android.content.ActivityNotFoundException e) {
+            android.util.Log.w(PocketopActivity.TAG, "개발자 옵션을 열지 못함", e);
+        }
+    }
 
     /**
      * @param picked 시스템 파일 창에서 고른 파일, 없으면 null
      * @param quiet  잘 된 답은 알리지 않는다 (바뀐 것이 화면에 보인다)
+     * @param then   잘 됐을 때 이어 할 일 (화면 스레드에서), 없으면 null
      */
-    private void command(String name, java.util.function.Supplier<java.util.Map<String, String>> args, android.net.Uri picked, boolean quiet) {
+    private void command(String name, java.util.function.Supplier<java.util.Map<String, String>> args, android.net.Uri picked, boolean quiet, Runnable then) {
         android.content.Context app = act.getApplicationContext();
         PocketopCommands commands = PocketopCommands.get(act);
         commands.screen.run(name, args, picked == null ? null : picked.toString(), reply -> {
@@ -704,6 +718,7 @@ public class PhoneScreen implements TileGrid.Listener {
             if (reply.error && name.equals(SettingsUbuntu.RESTORE)) act.runOnUiThread(act::openGuide);   // 설치 가이드에서 고른 복원을 그만뒀다: 우분투 단계로 돌아간다
             if (reply.error) commands.tell(PhoneHeadline.Toast.WARN, reply.text.split("\n")[0]);
             else if (!quiet) commands.tell(PhoneHeadline.Toast.INFO, reply.text);
+            if (!reply.error && then != null) act.runOnUiThread(then);
         });
         act.recapture();
     }

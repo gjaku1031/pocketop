@@ -144,6 +144,9 @@ public final class SettingsView {
                 Row x = a.get(i), y = b.get(i);
                 // 이름이 다르면 언어가 바뀐 것이다: 버튼의 읽기용 이름도 새로 적게 다시 만든다
                 if (!x.id().equals(y.id()) || x.kind() != y.kind() || !x.label().equals(y.label())) return false;
+                // ⓘ·단추·따로 눌리는 스위치는 줄을 만들 때 붙인다: 생기거나 없어지면 다시 만든다
+                if ((x.info() == null) != (y.info() == null) || (x.tap() == null) != (y.tap() == null)) return false;
+                if (x.button() == null ? y.button() != null : y.button() == null || !x.button().label().equals(y.button().label())) return false;
             }
             return true;
         }
@@ -152,12 +155,19 @@ public final class SettingsView {
     /** 지금 보이는 것 (디버그 {@code gui "page settings"}) */
     public String describe() { return group + " " + rows.shown; }
 
-    /** 줄 하나: [이름, 값, 설명 | 오른쪽에 － ＋ 나 켬·끔이나 › 나 단추] */
+    /**
+     * 줄 하나: [이름, 값, 짧은 글 (펼친 설명) | 오른쪽에 단추, － ＋ 나 켬·끔이나 › 나 단추, ⓘ].
+     * ⓘ 를 누르면 그 줄 아래에 긴 설명이 펴지고 다시 누르면 접힌다 (줄을 다시 만들 때까지 기억한다)
+     */
     private static final class Cell {
         final LinearLayout root;
         private final Context c;
         private final Listener listener;
-        private final TextView label, value, sub, side;
+        private final TextView label, value, sub, side, info;
+        /** ⓘ 단추, 줄 오른쪽의 단추 (없으면 null) */
+        private TextView infoButton, extra;
+        /** 설명이 펴져 있다 */
+        private boolean infoOpen;
         /** {@link Kind#TILE} 의 아이콘 (다른 줄이면 null) */
         private TextView icon;
         private Row row;
@@ -170,6 +180,8 @@ public final class SettingsView {
             value = text(c, "", 15, TileGrid.ACCENT, true);
             sub = text(c, "", 13, TileGrid.SUB, false);
             side = text(c, "", 16, TileGrid.SUB, true);
+            info = text(c, "", 13, TileGrid.SUB, false);
+            info.setVisibility(View.GONE);
             root.setGravity(Gravity.CENTER_VERTICAL);
             LinearLayout texts = column(c);
             if (r.kind() == Kind.TILE) {
@@ -182,6 +194,7 @@ public final class SettingsView {
             texts.addView(label);
             texts.addView(value);
             texts.addView(sub);
+            texts.addView(info);
             if (icon != null) root.addView(texts);
             else root.addView(texts, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
             if (r.kind() == Kind.STEP) {
@@ -190,13 +203,33 @@ public final class SettingsView {
             } else if (icon == null) {
                 LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
                 lp.setMarginStart(dp(c, 10));
-                if (r.kind() == Kind.CHANGE || r.kind() == Kind.VIEW) {
+                if (r.button() != null) {
+                    extra = text(c, r.button().label(), 15, TileGrid.TEXT, true);
+                    extra.setGravity(Gravity.CENTER);
+                    press(c, extra, TileGrid.PRESSED, () -> listener.press(row.button()));
+                    root.addView(extra, lp);
+                    lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+                    lp.setMarginStart(dp(c, 10));
+                }
+                if (r.kind() == Kind.SWITCH && r.tap() != null) {
+                    // 줄의 누름은 다음 할 일이다: 켬·끔은 저만 받는다
+                    side.setGravity(Gravity.CENTER);
+                    press(c, side, TileGrid.PRESSED, () -> listener.press(row.flip()));
+                } else if (r.kind() == Kind.CHANGE || r.kind() == Kind.VIEW) {
                     // 모양만 단추다: 누름은 줄 전체가 받는다
                     side.setBackground(round(c, TileGrid.PRESSED));
                     side.setPadding(dp(c, 12), dp(c, 8), dp(c, 12), dp(c, 8));
                     side.setTextColor(TileGrid.TEXT);
                 }
                 root.addView(side, lp);
+            }
+            if (r.info() != null) {
+                infoButton = text(c, "ⓘ", 20, TileGrid.SUB, false);
+                infoButton.setGravity(Gravity.CENTER);
+                press(c, infoButton, TileGrid.TILE, () -> { infoOpen = !infoOpen; showInfo(); });
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+                lp.setMarginStart(dp(c, 4));
+                root.addView(infoButton, lp);
             }
             if (r.kind() == Kind.NOTE) {
                 // 칸을 그리지 않는다: 설정 항목처럼 보이면 누르려 한다
@@ -227,6 +260,8 @@ public final class SettingsView {
             put(label, r.label());
             put(value, r.value());
             put(sub, r.sub());
+            if (extra != null && r.button() != null) put(extra, r.button().label());
+            showInfo();
             if (icon != null) {
                 icon.setText(r.on() ? PhoneScreenTiles.I_WIRELESS : PhoneScreenTiles.I_WIRELESS_OFF);   // 타일은 아직 무선 디버깅 하나다
                 icon.setTextColor(r.on() ? TileGrid.ON : TileGrid.SUB);
@@ -236,6 +271,13 @@ public final class SettingsView {
                 side.setTextColor(r.on() ? TileGrid.ON : TileGrid.SUB);
             } else if (r.kind() == Kind.CHANGE || r.kind() == Kind.VIEW) side.setText(Texts.get(r.kind() == Kind.CHANGE ? R.string.settings_change : R.string.settings_view_list));
             else side.setText(r.kind() == Kind.PICK || r.kind() == Kind.OPEN ? "›" : "");
+        }
+
+        /** ⓘ 의 설명을 펴거나 접고, 읽기용 이름을 그에 맞춘다 */
+        private void showInfo() {
+            if (infoButton == null || row.info() == null) return;
+            put(info, infoOpen ? row.info() : null);
+            infoButton.setContentDescription(Texts.get(infoOpen ? R.string.settings_info_hide : R.string.settings_info_show) + ": " + row.label());
         }
 
         private void put(TextView t, String s) {

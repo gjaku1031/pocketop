@@ -78,12 +78,12 @@
     <!-- 셸 권한이 없는 까닭 (PhoneShell): usage_shell 뒤에 붙는다 -->
     <string name="shell_connecting">connecting</string>
     <string name="shell_no_guest">Ubuntu not installed</string>
-    <string name="shell_not_used">“Use wireless debugging” is off in Settings</string>
-    <string name="shell_not_paired">none — tap “Pairing” in Settings &gt; Connections and permissions</string>
+    <string name="shell_not_used">“Wireless debugging” is off in Settings</string>
+    <string name="shell_not_paired">none — tap “Wireless debugging” in Settings &gt; Connections and permissions</string>
     <string name="shell_wireless_off">wireless debugging is off</string>
     <string name="shell_no_port">wireless debugging port not found — turn wireless debugging off and on</string>
     <string name="shell_port_dropped">wireless debugging disconnected — if it continues, turn it off and on</string>
-    <string name="shell_pairing_lost">unpaired — tap “Pairing” in Settings &gt; Connections and permissions</string>
+    <string name="shell_pairing_lost">unpaired — tap “Wireless debugging” in Settings &gt; Connections and permissions</string>
     <string name="shell_stopped">stopped</string>
     <string name="shell_ended">shell ended (reconnecting)</string>
 
@@ -202,7 +202,7 @@
     <string name="notice_pair_lost_text">Wireless debugging no longer accepts Pocketop’s key. Tap Pair to open developer options, keep “Pair device with pairing code” open, and enter the 6-digit code in the notification</string>
     <string name="notice_pair_lost_yes">Pair</string>
     <string name="notice_wireless_title">Wireless debugging is off</string>
-    <string name="notice_wireless_text">It turns off when the phone restarts. Turn it on for high refresh rate on the monitor. To stop using it, turn off “Use wireless debugging” in Settings &gt; Connections and permissions</string>
+    <string name="notice_wireless_text">It turns off when the phone restarts. Turn it on for high refresh rate on the monitor. To stop using it, turn off “Wireless debugging” in Settings &gt; Connections and permissions</string>
     <string name="notice_wireless_yes">Developer options</string>
     <string name="ask_text">A program in Ubuntu wants to run “%1$s”</string>
     <string name="ask_busy">Waiting on the phone to allow “%1$s”. Try again after it is answered</string>
@@ -504,7 +504,7 @@
     <string name="pacer_off">off</string>
     <string name="pacer_off_text">Off: the reference display stays on the phone. On: it switches to the monitor to reduce lag and stutter</string>
     <string name="pacer_not_used">wireless debugging not used</string>
-    <string name="pacer_not_used_text">“Use wireless debugging” is off in Settings &gt; Connections and permissions. Turn it on to use this</string>
+    <string name="pacer_not_used_text">“Wireless debugging” is off in Settings &gt; Connections and permissions. Turn it on to use this</string>
     <string name="pacer_no_guest">no Ubuntu</string>
     <string name="pacer_no_guest_text">Available after Ubuntu is installed (uses Ubuntu’s adb)</string>
     <string name="pacer_not_paired">pairing needed</string>
@@ -902,8 +902,11 @@
     <string name="settings_wireless_use_off">Also turns off the phone’s wireless debugging. Desktop apps may be closed unless the program limit is lifted (on Android 14 and later, “Disable child process restrictions” in developer options is the recommended way). The monitor runs at its default rate. Phone terminal and game streaming still work</string>
     <string name="settings_pair">Pairing</string>
     <string name="settings_pair_done">Paired</string>
-    <string name="settings_pair_lost">Unpaired — pair again</string>
-    <string name="settings_pair_none">Not paired</string>
+    <string name="settings_wireless_not_used">Not used</string>
+    <string name="settings_wireless_enter_code">Enter the 6-digit code in the notification</string>
+    <string name="settings_wireless_ready">Ready</string>
+    <string name="settings_info_show">Show description</string>
+    <string name="settings_info_hide">Hide description</string>
     <string name="settings_pair_sub">Opens Developer options. With Wi-Fi on, open Wireless debugging &gt; “Pair device with pairing code” and enter the 6-digit code in Pocketop’s notification</string>
     <string name="settings_pacesetter_sub">Reduces stutter and lag on the monitor</string>
     <string name="settings_pacesetter_again">Set reference display again</string>
