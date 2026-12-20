@@ -8,7 +8,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 
 /**
- * 모니터를 꽂을 때 화면보다 먼저 움직이는 신호 (#271). <b>삼성 폰 전용</b>이다: 삼성 커널의 usb_notify·dp_sec 드라이버가 내는
+ * 모니터를 꽂을 때 화면보다 먼저 움직이는 신호. <b>삼성 폰 전용</b>이다: 삼성 커널의 usb_notify·dp_sec 드라이버가 내는
  * sysfs 두 파일이고, 다른 폰에는 없다 (없으면 {@link #look} 이 null → {@link RaceLoop} 가 늘 빠르게 묻는다).
  * <ul>
  * <li>{@value #OTG_SPEED}: USB 에 붙은 기기의 속도. 아무것도 없으면 {@code UNKNOWN}. 키보드·허브만 꽂아도 {@code HIGH} 가 된다.</li>

@@ -9,7 +9,7 @@ import android.util.Log;
 import io.github.gjaku1031.pocketop.text.NotShown;
 
 /**
- * 퀄컴 디스플레이 HAL 의 AIDL 서비스 {@value #SERVICE} 를 바인더로 바로 부른다 (#271, 조사 3.5·4.2).
+ * 퀄컴 디스플레이 HAL 의 AIDL 서비스 {@value #SERVICE} 를 바인더로 바로 부른다 (조사 3.5·4.2).
  * <b>셸 uid 에서만 된다</b>: 일반 앱은 이 서비스를 찾지 못한다 (sepolicy). 그래서 이 클래스는 상주 프로세스에서만 쓴다.
  * <p>
  * 메서드 번호는 {@code IDisplayConfig.aidl} 의 순서다. 안정 AIDL 이라 판이 올라도 앞쪽 번호는 그대로다 (v1 과 v11 이 같다).

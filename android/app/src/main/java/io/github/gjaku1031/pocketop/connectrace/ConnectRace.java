@@ -22,10 +22,10 @@ import java.util.concurrent.Executors;
 import java.util.function.Consumer;
 
 /**
- * 연결 순간 경주의 Pocketop 쪽 (#271, ADR-0030): 셸 uid 의 상주 프로세스({@link ConnectRaceMain})를 Pocketop 의 셸 권한으로
+ * 연결 순간 경주의 Pocketop 쪽 (ADR-0030): 셸 uid 의 상주 프로세스({@link ConnectRaceMain})를 Pocketop 의 셸 권한으로
  * 띄우고 내리고 상태를 묻는다. 길은 {@link PhoneCommand} (게스트 adb → 이 폰의 무선 디버깅, ADR-0025).
  * <p>
- * <b>켜고 끄는 것과 목표 주사율은 Pocketop 설정 {@link PocketopSettings#MONITOR_HZ}</b> (#270·#389, 기본 "120", ADR-0030 개정):
+ * <b>켜고 끄는 것과 목표 주사율은 Pocketop 설정 {@link PocketopSettings#MONITOR_HZ}</b> (기본 "120", ADR-0030 개정):
  * 60 이면 끔, 그 밖(120·144·커스텀 정수)이면 그 주사율이 목표다. {@code pocketop settings set} 으로 바꾸면 바로 상주를 띄우거나(목표가 바뀌면
  * 새 상주가 옛것을 내린다, {@link Residents}) 내린다 ({@link #settingChanged}). release 빌드에서도 같다 — 디버그 인텐트가 없어도 Pocketop 이
  * 시작할 때 띄운다. 시험용으로 목표·폴링 간격을 따로 줄 수 있다: 디버그 인텐트 {@code --es race "on [목표Hz] [폴링us]|off|status"}
@@ -51,13 +51,19 @@ public final class ConnectRace {
     /** Pocketop 이 뜬 뒤·무선 디버깅이 켜진 뒤(adbd 가 포트를 열기까지)·모니터가 붙은 뒤(판정이 끝나기까지) 기다렸다 본다 */
     private static final long START_MS = 4_000, WIRELESS_MS = 4_000, MONITOR_MS = 8_000;
     private static final long SHELL_MS = 20_000;
-    /** 클립보드 문의 토큰 (#407, {@link ClipDoor}). 이 기기의 것: 한 번 만들어 간직한다 */
+    /** 클립보드 문의 토큰 ({@link ClipDoor}). 이 기기의 것: 한 번 만들어 간직한다 */
     /** 지난 것 둘 (지운다): 앞 판의 클립보드 문 토큰, door-narrow 의 문 토큰 (상주의 제 키로 바뀜, ADR-0074) */
     private static final String CLIP_TOKEN = "clipToken", DOOR_TOKEN = "doorToken";   // 둘 다 지난 것: 지운다
 
     @android.annotation.SuppressLint("StaticFieldLeak")   // 쥐고 있는 것은 앱 Context 다
     private static ConnectRace instance;
 
+    /**
+     * 프로세스에 하나인 연결 순간 경주의 앱 쪽을 얻는다. 처음 부르면 만든다 (앱 Context 만 쥔다).
+     *
+     * @param c 아무 Context
+     * @return 프로세스에 하나인 것
+     */
     public static synchronized ConnectRace of(Context c) {
         if (instance == null) instance = new ConnectRace(c);
         return instance;
@@ -71,9 +77,9 @@ public final class ConnectRace {
     private final Handler main = new Handler(Looper.getMainLooper());
     private final ExecutorService worker = Executors.newSingleThreadExecutor(r -> new Thread(r, "pocketop-connect-race"));
     private boolean started;
-    /** Pocketop 종료 (#496, {@link #stopForQuit}): 이 뒤로는 상주를 띄우지 않는다. 아무 스레드에서 */
+    /** Pocketop 종료 ({@link #stopForQuit}): 이 뒤로는 상주를 띄우지 않는다. 아무 스레드에서 */
     private volatile boolean quitting;
-    /** 종료 타일의 무선 디버깅 끄기에 쓸 권한을 셸로 주는 때 (#496): 이 셸 길과 같은 때에 본다 */
+    /** 종료 타일의 무선 디버깅 끄기에 쓸 권한을 셸로 주는 때: 이 셸 길과 같은 때에 본다 */
     private final io.github.gjaku1031.pocketop.pacesetter.SecureSettingsGrant secureGrant = new io.github.gjaku1031.pocketop.pacesetter.SecureSettingsGrant();
 
     private ConnectRace(Context c) {
@@ -92,7 +98,11 @@ public final class ConnectRace {
     /** 앱의 문 서명 키 (ADR-0074). 상주는 시작 인자로 패키지 이름을 받아 공개 키를 앱에게서 받는다 */
     private final DoorAuth.Signer signer = DoorKey.signer();
 
-    /** @return 클립보드 문에 붙을 때 쓰는 것: 앱의 서명 키와 상주가 적어 둔 공개 키 (아무 스레드) */
+    /**
+     * 클립보드 문에 붙을 때 쓸 키 짝. 상주의 공개 키는 부를 때마다 파일에서 다시 읽는다: 상주가 다시 뜨면 키가 바뀐다.
+     *
+     * @return 클립보드 문에 붙을 때 쓰는 것: 앱의 서명 키와 상주가 적어 둔 공개 키 (아무 스레드)
+     */
     public DoorAuth.App clipSide() { return new DoorAuth.App(signer, DoorKeys.residentKey(DoorKeys.pubFile(ClipDoor.PORT_FILE))); }
 
     /** 지난 토큰들을 지운다 (ADR-0074, 아무 스레드). 앞 판 상주는 다음에 셸로 띄울 때 인자가 달라 갈아 치운다 */
@@ -114,7 +124,7 @@ public final class ConnectRace {
         worker.execute(this::dropLegacyToken);
         dm.registerDisplayListener(displays, main);
         io.github.gjaku1031.pocketop.pacesetter.WirelessDebugging.watch(app, wirelessWatch);
-        // 페어링 전의 시작과 무선 디버깅 켜짐은 셸에 닿지 못한다: 듣지 않으면 모니터를 다시 꽂을 때까지 상주가 없다 (#110)
+        // 페어링 전의 시작과 무선 디버깅 켜짐은 셸에 닿지 못한다: 듣지 않으면 모니터를 다시 꽂을 때까지 상주가 없다
         io.github.gjaku1031.pocketop.pacesetter.MonitorPacesetter.of(app).onPaired(() -> shellReady("페어링함"));
         main.postDelayed(() -> {
             shellReady("Pocketop 시작");
@@ -171,7 +181,7 @@ public final class ConnectRace {
     private boolean wireless() { return io.github.gjaku1031.pocketop.pacesetter.WirelessDebugging.on(app); }
 
     /**
-     * 종료 타일(#496)이 무선 디버깅을 끌 수 있게 WRITE_SECURE_SETTINGS 를 셸로 준다 ({@link io.github.gjaku1031.pocketop.pacesetter.SecureSettingsGrant}):
+     * 종료 타일이 무선 디버깅을 끌 수 있게 WRITE_SECURE_SETTINGS 를 셸로 준다 ({@link io.github.gjaku1031.pocketop.pacesetter.SecureSettingsGrant}):
      * 무선 디버깅이 켜져 있고 권한이 없을 때, 이 프로세스에서 셸이 한 번 돌 때까지. 경주가 꺼져 있어도 본다. 결과는 로그로만.
      * 같은 uid 인 게스트도 secure·global 설정을 쓸 수 있게 된다 (ADR-0025 결과)
      */
@@ -191,7 +201,7 @@ public final class ConnectRace {
         });
     }
 
-    /** 능력표의 셸만 볼 수 있는 칸을 채운다 (#20): 무선 디버깅에 붙을 수 있을 때, 이 안드로이드 빌드에서 한 번. 경주가 꺼져 있어도 묻는다 */
+    /** 능력표의 셸만 볼 수 있는 칸을 채운다: 무선 디버깅에 붙을 수 있을 때, 이 안드로이드 빌드에서 한 번. 경주가 꺼져 있어도 묻는다 */
     private void askCapabilities() {
         io.github.gjaku1031.pocketop.capability.Capabilities caps = io.github.gjaku1031.pocketop.capability.Capabilities.of(app);
         if (quitting || !caps.needsShell() || !(wireless() || io.github.gjaku1031.pocketop.shellworker.ShellWorker.of(app).alive())) return;
@@ -223,9 +233,12 @@ public final class ConnectRace {
     }
 
     /**
-     * Pocketop 종료 (#496 종료 타일, 메인 스레드): 상주를 내리고 더는 띄우지 않는다 (모니터 연결·무선 디버깅 켜짐을 듣지 않는다).
+     * Pocketop 종료 (종료 타일, 메인 스레드): 상주를 내리고 더는 띄우지 않는다 (모니터 연결·무선 디버깅 켜짐을 듣지 않는다).
      * 상주는 셸 uid 라 Pocketop 프로세스를 내려도 남는다: 게스트 adb 가 살아 있을 때 먼저 내린다. 내리기는 뒷 스레드의 줄 선 일 뒤에서
-     * 셸 시간 제한 timeoutMs 로 돈다. 돌려주는 값: 상태 줄이 나올 Future (못 돌렸으면 "실패: …")
+     * 셸 시간 제한 timeoutMs 로 돈다.
+     *
+     * @param timeoutMs 상주를 내리는 셸 명령의 시간 제한 (밀리초)
+     * @return 상태 줄이 나올 Future (못 돌렸으면 "실패: …")
      */
     public java.util.concurrent.Future<String> stopForQuit(long timeoutMs) {
         quitting = true;
@@ -250,7 +263,7 @@ public final class ConnectRace {
     }
 
     /**
-     * 설정 '무선 디버깅 쓰기' 가 바뀌었다 (#18, 메인 스레드). 끄면 상주를 내린다: 상주는 셸 uid 라 두면 Pocketop 이 붙지 않아도 계속 돈다.
+     * 설정 '무선 디버깅 쓰기' 가 바뀌었다 (메인 스레드). 끄면 상주를 내린다: 상주는 셸 uid 라 두면 Pocketop 이 붙지 않아도 계속 돈다.
      * 켜면 다시 띄운다. 꺼진 동안의 {@link #ensure} 는 {@link PhoneCommand} 가 막는다
      */
     public void useChanged() {
@@ -259,7 +272,12 @@ public final class ConnectRace {
     }
 
     // ================= 디버그 명령 =================
-    /** 디버그 인텐트 {@code --es race "<명령>"} (DebugCommands). 셸을 거쳐 몇 초 걸려, 답은 뒷 스레드에서 answer 로 */
+    /**
+     * 디버그 인텐트 {@code --es race "<명령>"} (DebugCommands). 셸을 거쳐 몇 초 걸려, 답은 뒷 스레드에서 answer 로.
+     *
+     * @param command {@code on [목표Hz] [폴링us]}·{@code off}·{@code status} 같은 명령 ({@link RaceShell#parse} 가 푼다)
+     * @param answer  답 한 줄을 받을 쪽. 명령이 틀렸으면 부른 스레드에서 바로, 아니면 뒷 스레드에서 부른다
+     */
     public void debug(String command, Consumer<String> answer) {
         RaceShell.Request r = RaceShell.parse(command);
         if (r.error() != null) { answer.accept(r.error()); return; }

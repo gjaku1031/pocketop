@@ -3,9 +3,9 @@ package io.github.gjaku1031.pocketop.connectrace;
 import io.github.gjaku1031.pocketop.text.NotShown;
 
 /**
- * 연결 순간 경주의 이 기기 시험 값 (#270): 상주의 목표 주사율과 폴링 간격. 디버그 인텐트 {@code race "on [목표Hz] [폴링us]"} 로만
- * 바꾸고, Pocketop 설정 {@code monitorHz} 가 바뀌면({@code pocketop settings set}·전체 설정) 지워 기본값으로 돌린다 (#270 리뷰: 시험 값이
- * 남으면 설정으로 다시 켜도 예전 목표로 돈다). 목표의 기본값은 그 설정의 주사율이다 (#389: 60·120·144·커스텀).
+ * 연결 순간 경주의 이 기기 시험 값: 상주의 목표 주사율과 폴링 간격. 디버그 인텐트 {@code race "on [목표Hz] [폴링us]"} 로만
+ * 바꾸고, Pocketop 설정 {@code monitorHz} 가 바뀌면({@code pocketop settings set}·전체 설정) 지워 기본값으로 돌린다 (시험 값이
+ * 남으면 설정으로 다시 켜도 예전 목표로 돈다). 목표의 기본값은 그 설정의 주사율이다 (60·120·144·커스텀).
  * <p>
  * 안드로이드 클래스를 쓰지 않는다 (단위 테스트). 운영의 저장소는 SharedPreferences {@value ConnectRace#PREFS}
  */

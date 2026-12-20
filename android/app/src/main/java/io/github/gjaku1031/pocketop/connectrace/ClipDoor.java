@@ -9,13 +9,13 @@ import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 
 /**
- * 클립보드 문 (#407, ADR-0030 개정): 셸 uid 의 상주가 Pocketop 에게서 글 하나를 받아 {@code com.android.shell} 이름으로 폰 클립보드에 넣는다.
+ * 클립보드 문 (ADR-0030 개정): 셸 uid 의 상주가 Pocketop 에게서 글 하나를 받아 {@code com.android.shell} 이름으로 폰 클립보드에 넣는다.
  * 삼성 SystemUI 는 출처가 셸·SystemUI 이고 {@code SUPPRESS_CLIPBOARD_OVERLAY} 가 붙은 클립에만 '복사했어요' 팝업을 띄우지 않는다
  * (폰의 SystemUI.apk 를 읽어 확인, AOSP {@code ClipboardListener.shouldSuppressOverlay} 와 같다). 앱 이름으로는 막을 길이 없다.
  * <p>
  * 문은 127.0.0.1 TCP 이고, 상대의 uid·앱의 서명·시한으로 지킨다 ({@link DoorAuth}, ADR-0074). 서로 확인한 뒤의 말:
  * <ol>
- * <li>Pocketop → {@code <바이트 수>} 줄과 UTF-8 글. 비밀로 표시된 글이면 {@code <바이트 수> secret} (#160). 이 말을 모르는 앞 판의 상주는 거절하고,
+ * <li>Pocketop → {@code <바이트 수>} 줄과 UTF-8 글. 비밀로 표시된 글이면 {@code <바이트 수> secret}. 이 말을 모르는 앞 판의 상주는 거절하고,
  *     Pocketop 은 앱 이름으로 넣는다</li>
  * <li>상주 → {@code ok} 또는 {@code err <까닭>}</li>
  * </ol>
@@ -41,18 +41,31 @@ public final class ClipDoor {
     public static final int MAX_BYTES = 2 * 1024 * 1024;
 
     /** 상주 쪽: 받은 글을 클립보드에 넣는다. 넣었으면 null, 아니면 까닭 */
-    public interface Setter { String set(String text, boolean secret); }
+    public interface Setter {
+        /**
+         * 받은 글을 폰 클립보드에 넣는다 (상주의 문 스레드).
+         *
+         * @param text   받은 글 (UTF-8 로 푼 것)
+         * @param secret 비밀로 표시된 글이다 (클립보드 미리보기에 내용을 보이지 않게)
+         * @return 넣었으면 null, 아니면 까닭 한 줄
+         */
+        String set(String text, boolean secret);
+    }
 
     private ClipDoor() { }
 
     /**
      * 상주 쪽: 연결 하나를 끝까지. 서명이 맞지 않거나 형식이 틀리면 글을 받지 않고 끝낸다.
      *
-     * @param door 앱의 공개 키와 상주의 제 키
-     * @param port 이 문이 듣는 포트
+     * @param in     붙은 소켓에서 읽는 쪽 (시한을 건 것)
+     * @param out    붙은 소켓에 쓰는 쪽
+     * @param door   앱의 공개 키와 상주의 제 키
+     * @param port   이 문이 듣는 포트
      * @param about  {@value #WHO} 에 답할 제 시작 인자 ({@code <목표Hz> <폴링us> <APK 경로>})
+     * @param setter 받은 글을 클립보드에 넣는 쪽
      * @param authed 서로 확인한 뒤에 부른다 (글을 받는 동안 시한을 늘린다)
      * @return 결과 한 줄 (로그용, 글 내용 없음)
+     * @throws IOException 읽거나 쓰지 못했다 (끊김, 시한 넘김, 글이 말한 길이보다 짧음)
      */
     public static String serve(InputStream in, OutputStream out, DoorAuth.Door door, int port, String about, Setter setter, Runnable authed)
             throws IOException {
@@ -76,9 +89,14 @@ public final class ClipDoor {
     /**
      * Pocketop 쪽: 글 하나를 넘긴다.
      *
-     * @param app  앱의 서명 키와 상주의 공개 키
-     * @param port 붙은 포트
+     * @param in     상주에 붙은 소켓에서 읽는 쪽
+     * @param out    상주에 붙은 소켓에 쓰는 쪽
+     * @param app    앱의 서명 키와 상주의 공개 키
+     * @param port   붙은 포트
+     * @param text   넘길 글 (UTF-8 로 {@value #MAX_BYTES} 바이트까지, 넘으면 보내지 않고 까닭을 돌려준다)
+     * @param secret 비밀로 표시된 글이다 (비밀번호 관리자에서 복사한 것 등)
      * @return 상주가 넣었으면 null, 아니면 까닭 한 줄
+     * @throws IOException 읽거나 쓰지 못했다
      */
     public static String send(InputStream in, OutputStream out, DoorAuth.App app, int port, String text, boolean secret) throws IOException {
         byte[] b = text.getBytes(StandardCharsets.UTF_8);
@@ -98,9 +116,12 @@ public final class ClipDoor {
     /**
      * Pocketop 쪽: 상주에게 시작 인자를 묻는다. 확인이 안 되거나(서명을 받지 않았다, 다른 것이 포트를 잡았다) 앞 판이면 null.
      *
+     * @param in   상주에 붙은 소켓에서 읽는 쪽
+     * @param out  상주에 붙은 소켓에 쓰는 쪽
      * @param app  앱의 서명 키와 상주의 공개 키
      * @param port 붙은 포트
      * @return {@code <목표Hz> <폴링us> <APK 경로>} 또는 null
+     * @throws IOException 읽거나 쓰지 못했다
      */
     public static String ask(InputStream in, OutputStream out, DoorAuth.App app, int port) throws IOException {
         if (DoorAuth.join(in, out, app, HELLO, "", port) != null) return null;
