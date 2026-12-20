@@ -15,32 +15,32 @@ import java.util.Set;
 /**
  * Pocketop 설정. 슬라이더·선택 항목은 ITEMS 에 등록한다. 값은 설정 화면과 명령줄이 같은 명령 {@code pocketop settings …} 로 바꾼다 (ADR-0035).
  * 설정 화면에 보일 항목은 {@code SettingsPage} 가 고른다.
- * 새 설정 추가: 키 상수 + ITEMS 에 Slider/Choice 한 줄 + 설정 반영 표({@link SettingEffects})에 할 일 한 줄 (화면 없이 / 화면이 있으면, #459).
+ * 새 설정 추가: 키 상수 + ITEMS 에 Slider/Choice 한 줄 + 설정 반영 표({@link SettingEffects})에 할 일 한 줄 (화면 없이 / 화면이 있으면).
  * 값을 바꾸는 길(명령·폰 타일·디버그)은 저장한 뒤 {@link SettingEffects#changed} 를 부른다.
  * 그 꼴에 맞지 않는 설정(예: MACHINES 의 머신 목록)은 전용 읽기·쓰기 메서드를 둔다.
  */
 public final class PocketopSettings {
     public static final String CURSOR_SCALE = "cursorScale", MOUSE_SPEED = "mouseSpeed",
             KEEP_AWAKE = "keepAwake",
-            /** 한/영 바꾸기 키 ({@code input.HangulInput.ToggleKey}, "auto" = 폰 언어로, #229) */
+            /** 한/영 바꾸기 키 ({@code input.HangulInput.ToggleKey}, "auto" = 폰 언어로) */
             HANGUL_TOGGLE = "hangulToggle",
-            /** 터미널 글꼴 "openmono"·"d2coding"·"mono"(시스템 고정폭) (#229). 옛 판의 "file"(가져온 글꼴)은 앱이 열 때 지운다 ({@link #dropRetired}) */
+            /** 터미널 글꼴 "openmono"·"d2coding"·"mono"(시스템 고정폭). 옛 판의 "file"(가져온 글꼴)은 앱이 열 때 지운다 ({@link #dropRetired}) */
             TERM_FONT = "termFont";
     /**
-     * 모니터를 꽂을 때마다 기준 화면을 모니터로 거는지 "on"/"off" (#242, 기본 켬, ADR-0025). ITEMS 의 선택 항목.
-     * 페어링·상태는 설정의 연결과 권한과 명령 pocketop pacesetter 로, 모니터가 아니면 폰 머리줄이 알린다 (#303). 페어링 여부·포트는 기기 것이라 이 저장소가 아니라 {@code pocketop-pacesetter} 에 둔다 (내보내지 않는다)
+     * 모니터를 꽂을 때마다 기준 화면을 모니터로 거는지 "on"/"off" (기본 켬, ADR-0025). ITEMS 의 선택 항목.
+     * 페어링·상태는 설정의 연결과 권한과 명령 pocketop pacesetter 로, 모니터가 아니면 폰 머리줄이 알린다. 페어링 여부·포트는 기기 것이라 이 저장소가 아니라 {@code pocketop-pacesetter} 에 둔다 (내보내지 않는다)
      */
     public static final String PACESETTER = "pacesetter";
     /**
-     * 모니터 주사율: 정수 Hz 글 "60"·"120"·"144" 또는 커스텀({@value #MONITOR_HZ_MIN}~{@value #MONITOR_HZ_MAX} 정수) (#270·#389, 기본 120,
+     * 모니터 주사율: 정수 Hz 글 "60"·"120"·"144" 또는 커스텀({@value #MONITOR_HZ_MIN}~{@value #MONITOR_HZ_MAX} 정수) (기본 120,
      * ADR-0030 개정). 60 이 아니면 모니터를 꽂는 순간 연결 순간 경주로 그 주사율의 모드를 건다 (셸 uid 의 상주, 무선 디버깅이 켜져 있어야
      * 한다). 모니터가 그 주사율(±1Hz)의 모드를 내놓지 않으면 걸지 않고 선호 모드로 붙는다 (상주 로그·{@code race status} 한 줄).
      * 60 이면 상주를 내린다: 모니터는 연결 순간의 모드(EDID 선호, 60)대로 붙는다 (F-01). 다음에 꽂을 때부터 바뀐다.
-     * ITEMS 의 선택 항목이다. 사람은 설정의 모니터 묶음에서 고른다: 모니터가 알리는 값만 보인다 (#31). 읽기는 {@link #monitorHz}
+     * ITEMS 의 선택 항목이다. 사람은 설정의 모니터 묶음에서 고른다: 모니터가 알리는 값만 보인다. 읽기는 {@link #monitorHz}
      */
     public static final String MONITOR_HZ = "monitorHz";
     /**
-     * 게스트 웹캠으로 낼 폰 카메라와 영상 방향 "landscape"(가로 1280×720)·"portrait"(세로 720×1280) (#420, 기본 전면·가로).
+     * 게스트 웹캠으로 낼 폰 카메라와 영상 방향 "landscape"(가로 1280×720)·"portrait"(세로 720×1280) (기본 전면·가로).
      * 카메라 값은 카메라 고르기의 열쇠 ({@code camera.CameraList}, 사용자 12-06 '카메라 고르기'): "front"(전면)·"back"(후면)·"off"(끄기),
      * 따로 열리는 렌즈는 "back:ultrawide"·"back:tele3" 처럼, USB 카메라는 "usb"·"usb:2". ITEMS 에는 어느 폰에나 있는 셋만 두고,
      * 나머지 열쇠는 폰 화면 카메라 타일·{@code gui "camera use"} 가 쓴다 (가져오기는 꼴만 본다, {@link #cameraKey}).
@@ -50,7 +50,7 @@ public final class PocketopSettings {
      */
     public static final String CAMERA_FACING = "cameraFacing", CAMERA_ORIENTATION = "cameraOrientation";
     /**
-     * 게스트 'Pocketop 마이크' 로 낼 폰 입력 장치 (#420, 사용자 12-06 '마이크 고르기'): {@code media.MicChoice} 의 열쇠.
+     * 게스트 'Pocketop 마이크' 로 낼 폰 입력 장치 (사용자 12-06 '마이크 고르기'): {@code media.MicChoice} 의 열쇠.
      * "builtin"(폰 내장, 기본)·"mute"(무음), 그 밖의 장치는 "<종류>:<이름>" (예: "7:Galaxy Buds2"). ITEMS 에는 앞의 둘만 두고,
      * 장치 열쇠는 폰 화면 마이크 타일·{@code gui "mic use"} 가 쓴다 (가져오기는 꼴만 본다, {@link #micKey}). 쓰는 중에도 바로 바뀐다
      */
@@ -59,28 +59,28 @@ public final class PocketopSettings {
     public static final int MONITOR_HZ_MIN = 30, MONITOR_HZ_MAX = 360;
     /** {@link #MONITOR_HZ} 가 이 값이면 연결 순간 경주를 끈다 */
     public static final int MONITOR_HZ_OFF = 60;
-    /** 폰 터미널의 글자 크기 (ITEMS 의 슬라이더, Ctrl + / − / 0 으로도, #101) */
+    /** 폰 터미널의 글자 크기 (ITEMS 의 슬라이더, Ctrl + / − / 0 으로도) */
     public static final String PHONE_TEXT_SIZE = "phoneTextSize";
-    /** 터미널 색 테마 이름: 들어 있는 테마({@code terminal.TermTheme#BUILT_IN}) 가운데 하나 (ITEMS 밖, #229) */
+    /** 터미널 색 테마 이름: 들어 있는 테마({@code terminal.TermTheme#BUILT_IN}) 가운데 하나 (ITEMS 밖) */
     public static final String TERM_THEME = "termTheme";
-    /** 앱 글과 게스트 {@code LANG} 의 언어 "auto"(기기 따라)·"en"·"ko", 폰 화면 배경색 ({@code ui.Palette#pocketop}) (#15) */
+    /** 앱 글과 게스트 {@code LANG} 의 언어 "auto"(기기 따라)·"en"·"ko", 폰 화면 배경색 ({@code ui.Palette#pocketop}) */
     public static final String LANGUAGE = "language", PHONE_COLOR = "phoneColor";
     /**
-     * 무선 디버깅 "on"/"off" (#18, 결정 50·69, 기본 켬). 0.5.5 부터 설정의 스위치 하나가 이 값과 폰의 무선 디버깅
+     * 무선 디버깅 "on"/"off" (결정 50·69, 기본 켬). 0.5.5 부터 설정의 스위치 하나가 이 값과 폰의 무선 디버깅
      * ({@code pacesetter.WirelessDebugging}, {@code adb_wifi_enabled})을 함께 켜고 끈다. 끄면 Pocketop 이 붙지 않고 켜 달라고도 하지 않는다
      */
     public static final String WIRELESS_USE = "wirelessDebugging";
-    /** 자동 시작 "on"/"off": 폰을 켜거나 Pocketop 을 업데이트한 뒤, 그리고 Pocketop 이 꺼진 채 남았을 때 세션을 스스로 띄운다 (#28, #65, 기본 켬). 끄면 Pocketop 을 열 때만 돈다 */
+    /** 자동 시작 "on"/"off": 폰을 켜거나 Pocketop 을 업데이트한 뒤, 그리고 Pocketop 이 꺼진 채 남았을 때 세션을 스스로 띄운다 (기본 켬). 끄면 Pocketop 을 열 때만 돈다 */
     public static final String AUTO_START = "autoStart";
     /**
-     * 개발자 옵션 (참·거짓, #15). ITEMS 에 없다: 켜려면 본인 확인이 있어야 하므로 {@code settings_set} 과 설정 가져오기가 켜지 못하게 하고,
+     * 개발자 옵션 (참·거짓). ITEMS 에 없다: 켜려면 본인 확인이 있어야 하므로 {@code settings_set} 과 설정 가져오기가 켜지 못하게 하고,
      * 명령 {@code developer_on} 만 바꾼다
      */
     public static final String DEVELOPER = "developer";
-    /** 업데이트 채널 "stable"/"dev" (#28, ADR-0039). 처음은 안정판. 읽는 쪽은 {@code update.Channel#of} */
+    /** 업데이트 채널 "stable"/"dev" (ADR-0039). 처음은 안정판. 읽는 쪽은 {@code update.Channel#of} */
     public static final String UPDATE_CHANNEL = "updateChannel";
     /**
-     * 다른 앱을 열어도 모니터로 "on"/"off" (#85, ADR-0037, 기본 끔): 바깥 키보드와 마우스를 셸에서 읽는다 ({@code shellinput.ShellInput}).
+     * 다른 앱을 열어도 모니터로 "on"/"off" (ADR-0037, 기본 끔): 바깥 키보드와 마우스를 셸에서 읽는다 ({@code shellinput.ShellInput}).
      * 디버그 명령 {@code gui "shellinput on|off"} 도 이 값을 바꾼다
      */
     public static final String SHELL_INPUT = "shellInput";
@@ -90,7 +90,7 @@ public final class PocketopSettings {
      */
     public static final String WIRELESS_AUTO_OFF = "wirelessAutoOff";
     /**
-     * 폰 화면의 색({@code ui.PocketopColors#write} 의 글), 글꼴의 이름, 배경 그림의 이름({@code ui.Wallpaper}, 설정 › 모양의 배경 사진) (#43). ITEMS 에 없다.
+     * 폰 화면의 색({@code ui.PocketopColors#write} 의 글), 글꼴의 이름, 배경 그림의 이름({@code ui.Wallpaper}, 설정 › 모양의 배경 사진). ITEMS 에 없다.
      * 바탕색은 사람이 고르는 {@link #PHONE_COLOR} 하나이고, 거기에는 {@code #rrggbb} 도 들 수 있다
      */
     public static final String PHONE_COLORS = "phoneColors", PHONE_FONT = "phoneFont", PHONE_WALLPAPER = "phoneWallpaper";
@@ -111,12 +111,12 @@ public final class PocketopSettings {
 
     /** @param s 넣으려는 값 · @return {@link #HEX_COLOR} 꼴인지 (null 이면 아니다) */
     private static boolean hexColor(String s) { return s != null && s.matches(HEX_COLOR); }
-    /** 홈 타일의 자리 ({@link HomeSlots}, #27). ITEMS 에 없다: 폰에서 끌어서 바꾼다. 없으면 처음 배치 */
+    /** 홈 타일의 자리 ({@link HomeSlots}). ITEMS 에 없다: 폰에서 끌어서 바꾼다. 없으면 처음 배치 */
     public static final String HOME_TILES = "homeTiles";
-    /** 데스크탑 페이지 타일의 자리 (#129). 홈과 같은 규칙이다 ({@link HomeSlots.Area}) */
+    /** 데스크탑 페이지 타일의 자리. 홈과 같은 규칙이다 ({@link HomeSlots.Area}) */
     public static final String DESKTOP_PAGE_TILES = "desktopPageTiles";
     /**
-     * 폰 화면의 오른쪽 칸 보이기 "on"/"off" (#140, 처음 값 켬). ITEMS 에 없다: 설정 › 모양의 스위치로 바꾸고, 처음 끌 때 폰 화면이 타일의 자리도 정한다
+     * 폰 화면의 오른쪽 칸 보이기 "on"/"off" (처음 값 켬). ITEMS 에 없다: 설정 › 모양의 스위치로 바꾸고, 처음 끌 때 폰 화면이 타일의 자리도 정한다
      */
     public static final String SIDE_COLUMN = "sideColumn";
     /** 오른쪽 칸을 껐을 때의 타일 자리 ({@link HomeSlots.Area#when}) */
@@ -142,7 +142,7 @@ public final class PocketopSettings {
         return false;
     }
     /**
-     * 즐겨찾기 타일의 목록 ({@code favourite.Favourites}, #157, ADR-0058). ITEMS 에 없고 설정 파일로도 오가지 않는다({@link SettingsFile#DEVICE_ONLY}):
+     * 즐겨찾기 타일의 목록 ({@code favourite.Favourites}, ADR-0058). ITEMS 에 없고 설정 파일로도 오가지 않는다({@link SettingsFile#DEVICE_ONLY}):
      * 명령을 담으므로, 만들고 고치는 길은 폰의 화면뿐이다. 사람이 폰에서 허용하는 전체 백업에는 든다
      */
     public static final String FAVOURITES = "favourites";
@@ -154,13 +154,20 @@ public final class PocketopSettings {
     /** 게임 스트리밍의 홈 타일. 저장된 자리({@link #HOME_TILES})에 남는 이름이라 바꾸면 자리가 끊긴다 */
     public static final String STREAMING_TILE = "moonlight";
 
+    /** 설정 화면과 명령 {@code settings_set} 이 다루는 설정 하나 ({@link #ITEMS}): 열쇠와 보일 이름 */
     public abstract static class Item {
         public final String key;
         private final int label;
         Item(String key, int label) { this.key = key; this.label = label; }
+        /**
+         * 보일 이름을 앱의 언어로.
+         *
+         * @return 설정 화면의 줄 제목
+         */
         public String label() { return Texts.get(label); }
     }
 
+    /** 수를 밀어 고르는 설정: 범위·눈금·기본값·단위. 정수면 int 로, 아니면 float 로 저장한다 */
     public static final class Slider extends Item {
         public final float min, max, step, def;
         public final boolean integer;
@@ -169,15 +176,22 @@ public final class PocketopSettings {
             super(key, label);
             this.min = min; this.max = max; this.step = step; this.def = def; this.integer = integer; this.unit = unit;
         }
+        /**
+         * 값을 보일 글로.
+         *
+         * @param v 값
+         * @return 정수면 그대로, 눈금이 0.1 보다 작으면 소수 둘째 자리, 아니면 첫째 자리까지에 단위를 붙인 글 (예: "1.6×")
+         */
         public String format(float v) { return (integer ? String.valueOf((int) v) : String.format(step < 0.1f ? "%.2f" : "%.1f", v)) + unit; }
     }
 
+    /** 몇 값 가운데 고르는 설정. 고를 값 밖의 정수(커스텀)를 받는 것도 있다 (모니터 주사율) */
     public static final class Choice extends Item {
         public final String[] values;
         /** 보일 이름: 글의 번호(Integer), 어느 언어에서나 같은 이름은 글 그대로 */
         private final Object[] labels;
         public final String def;
-        /** 고를 값 밖에 넣을 수 있는 정수의 범위 (커스텀, #389). 없으면 둘 다 0 */
+        /** 고를 값 밖에 넣을 수 있는 정수의 범위 (커스텀). 없으면 둘 다 0 */
         public final int customMin, customMax;
         Choice(String key, int label, String[] values, Object[] labels, String def) {
             this(key, label, values, labels, def, 0, 0);
@@ -187,15 +201,26 @@ public final class PocketopSettings {
             this.values = values; this.labels = labels; this.def = def; this.customMin = customMin; this.customMax = customMax;
         }
 
-        /** values[n] 의 보일 이름 */
+        /**
+         * 고를 값 하나의 보일 이름.
+         *
+         * @param n values 의 자리
+         * @return 앱의 언어로 된 이름 (언어마다 같은 이름은 그대로)
+         */
         public String label(int n) { return labels[n] instanceof Integer ? Texts.get((Integer) labels[n]) : (String) labels[n]; }
 
-        /** 커스텀 정수를 받는다 */
+        /**
+         * 커스텀 정수를 받는지.
+         *
+         * @return customMax 가 0 보다 크면 true
+         */
         public boolean custom() { return customMax > 0; }
 
         /**
          * 저장할 값: 고를 값(값 이름·보일 이름, 대소문자 무시)이면 그 값 이름, 커스텀 범위의 정수(뒤에 "Hz" 를 붙여도 된다)면 그 정수 글.
-         * 아니면 null
+         *
+         * @param text 사람이나 명령이 준 글 (앞뒤 빈칸은 뗀다)
+         * @return 저장할 값. 받을 수 없으면 null
          */
         public String pick(String text) {
             String t = text.trim();
@@ -239,36 +264,76 @@ public final class PocketopSettings {
                     new Object[]{R.string.settings_channel_stable, R.string.settings_channel_dev}, "stable")
     );
 
-    /** 저장된 언어. 우분투 프로세스에서도 부르므로 저장소를 고치는 생성자를 거치지 않는다 */
+    /**
+     * 저장된 언어. 우분투 프로세스에서도 부르므로 저장소를 고치는 생성자를 거치지 않는다.
+     *
+     * @param c 아무 Context
+     * @return "auto"·"en"·"ko" ({@link #LANGUAGE})
+     */
     public static String language(Context c) { return c.getSharedPreferences("pocketop", Context.MODE_PRIVATE).getString(LANGUAGE, "auto"); }
 
-    /** {@link #UPDATE_CHANNEL}. 아무 스레드에서 */
+    /**
+     * {@link #UPDATE_CHANNEL} 을 읽는다. 아무 스레드에서.
+     *
+     * @param c 아무 Context
+     * @return "stable"·"dev"
+     */
     public static String updateChannel(Context c) { return c.getSharedPreferences("pocketop", Context.MODE_PRIVATE).getString(UPDATE_CHANNEL, "stable"); }
 
-    /** {@link #WIRELESS_USE}. 아무 스레드에서 */
+    /**
+     * {@link #WIRELESS_USE} 를 읽는다. 아무 스레드에서.
+     *
+     * @param c 아무 Context
+     * @return 켜져 있으면 true
+     */
     public static boolean wirelessUse(Context c) { return switchedOn(c, WIRELESS_USE); }
 
-    /** {@link #WIRELESS_AUTO_OFF}. 아무 스레드에서 */
+    /**
+     * {@link #WIRELESS_AUTO_OFF} 를 읽는다. 아무 스레드에서.
+     *
+     * @param c 아무 Context
+     * @return 켜져 있으면 true
+     */
     public static boolean wirelessAutoOff(Context c) { return switchedOn(c, WIRELESS_AUTO_OFF); }
 
-    /** {@link #SHELL_INPUT}. 아무 스레드에서 */
+    /**
+     * {@link #SHELL_INPUT} 을 읽는다. 아무 스레드에서.
+     *
+     * @param c 아무 Context
+     * @return 켜져 있으면 true
+     */
     public static boolean shellInput(Context c) { return switchedOn(c, SHELL_INPUT); }
 
-    /** {@link #AUTO_START} */
+    /**
+     * {@link #AUTO_START} 를 읽는다 (부팅·업데이트 방송이 세션을 띄울지 정할 때).
+     *
+     * @param c 아무 Context
+     * @return 켜져 있으면 true
+     */
     public static boolean autoStart(Context c) { return switchedOn(c, AUTO_START); }
 
 
     private static boolean switchedOn(Context c, String key) { return "on".equals(c.getSharedPreferences("pocketop", Context.MODE_PRIVATE).getString(key, ((Choice) item(key)).def)); }
 
-    /** {@link #CAMERA_FACING} 에 둘 수 있는 열쇠 꼴: front·back·off, 그 뒤 ":" 와 영문·숫자 (렌즈), usb·usb:숫자 */
+    /**
+     * {@link #CAMERA_FACING} 에 둘 수 있는 열쇠 꼴인지: front·back·off, 그 뒤 ":" 와 영문·숫자 (렌즈), usb·usb:숫자.
+     *
+     * @param v 넣으려는 값
+     * @return 맞는 꼴이면 true (null 이면 false)
+     */
     public static boolean cameraKey(String v) { return v != null && v.matches("(front|back|usb)(:[a-z0-9]{1,16})?|off"); }
 
-    /** {@link #MIC_DEVICE} 에 둘 수 있는 열쇠 꼴: builtin·mute, 또는 "<종류 숫자>:<이름>" (이름 128자까지) */
+    /**
+     * {@link #MIC_DEVICE} 에 둘 수 있는 열쇠 꼴인지: builtin·mute, 또는 "&lt;종류 숫자&gt;:&lt;이름&gt;" (이름 128자까지).
+     *
+     * @param v 넣으려는 값
+     * @return 맞는 꼴이면 true (null 이면 false)
+     */
     public static boolean micKey(String v) { return v != null && (v.equals("builtin") || v.equals("mute") || v.matches("\\d{1,3}:[^\\n]{0,128}")); }
 
     /**
-     * 설정 가져오기의 규칙 (#229 리뷰, {@link SettingsFile#check}): pocketop 은 ITEMS(범위·고를 값)와 ITEMS 밖 키의 꼴,
-     * moonlight 는 모두 글이고 PC 기록·화질 값이 읽히는 것만. 화면 상태(#400 전의 pcCursorHidden 등)는 옮기지 않는다
+     * 설정 가져오기의 규칙 ({@link SettingsFile#check}): pocketop 은 ITEMS(범위·고를 값)와 ITEMS 밖 키의 꼴,
+     * moonlight 는 모두 글이고 PC 기록·화질 값이 읽히는 것만. 화면 상태(옛 판의 pcCursorHidden 등)는 옮기지 않는다
      */
     public static final SettingsFile.Rule IMPORT_RULE = new SettingsFile.Rule() {
         @Override public Class<?> type(String store, String key) {
@@ -321,6 +386,11 @@ public final class PocketopSettings {
 
     private final SharedPreferences p;
 
+    /**
+     * 앱 설정 저장소("pocketop")를 연다. 처음이면 사람마다 다른 처음 값을 적고, 없앤 기능의 값을 지운다 (디스크를 읽는다).
+     *
+     * @param c 아무 Context
+     */
     public PocketopSettings(Context c) {
         p = c.getSharedPreferences("pocketop", Context.MODE_PRIVATE);
         firstValues(p, c.getFilesDir());
@@ -328,7 +398,7 @@ public final class PocketopSettings {
     }
 
     /**
-     * 처음 값이 사람마다 다른 설정을 한 번 정해 적는다: 홈 타일의 자리 (#134). 쓰던 사람은 모니터 타일이 있던 때의 자리,
+     * 처음 값이 사람마다 다른 설정을 한 번 정해 적는다: 홈 타일의 자리. 쓰던 사람은 모니터 타일이 있던 때의 자리,
      * 처음 깐 사람은 빈 글 = {@link HomeSlots} 의 처음 배치.
      * 앞 판이 남긴 것이 있으면 쓰던 사람이다: 저장된 설정 하나(v0.1.0 부터는 위젯 배치가 적혀 있었다), 또는 {@link #RUN_DIR} (그 앞의 판은 폴더만 남긴다).
      * 설치 시각은 보지 않는다: 앱 데이터를 지운 사람은 처음 깐 사람인데 시각은 남는다.
@@ -368,52 +438,126 @@ public final class PocketopSettings {
         return out;
     }
 
+    /**
+     * 열쇠로 설정 항목을 찾는다.
+     *
+     * @param key {@link #ITEMS} 에 있는 열쇠
+     * @return 그 항목
+     * @throws IllegalArgumentException ITEMS 에 없는 열쇠
+     */
     public static Item item(String key) {
         for (Item i : ITEMS) if (i.key.equals(key)) return i;
         throw new IllegalArgumentException(key);
     }
 
+    /**
+     * 슬라이더 설정의 값. 저장된 것이 없으면 기본값.
+     *
+     * @param key {@link Slider} 의 열쇠
+     * @return 값 (정수 슬라이더도 float 로)
+     */
     public float getFloat(String key) {
         Slider s = (Slider) item(key);
         return s.integer ? p.getInt(key, (int) s.def) : p.getFloat(key, s.def);
     }
 
+    /**
+     * 슬라이더 설정에 적는다. 범위를 넘으면 자르고, 정수 슬라이더는 반올림한다.
+     *
+     * @param key {@link Slider} 의 열쇠
+     * @param v   값
+     */
     public void setFloat(String key, float v) {
         Slider s = (Slider) item(key);
         v = Math.max(s.min, Math.min(s.max, v));
         if (s.integer) p.edit().putInt(key, Math.round(v)).apply(); else p.edit().putFloat(key, v).apply();
     }
 
-    /** 폰 터미널 글자 크기 (px) */
+    /**
+     * 폰 터미널 글자 크기.
+     *
+     * @return px (12~96)
+     */
     public int phoneTextSize() { return (int) getFloat(PHONE_TEXT_SIZE); }
 
-    /** 범위는 슬라이더 그대로 (넘으면 자른다) */
+    /**
+     * 폰 터미널 글자 크기를 적는다. 범위는 슬라이더 그대로 (넘으면 자른다).
+     *
+     * @param px 글자 크기 (px)
+     */
     public void setPhoneTextSize(int px) { setFloat(PHONE_TEXT_SIZE, px); }
 
-    /** 고른 색 테마 (없거나 사라졌으면 기본) */
+    /**
+     * 고른 터미널 색 테마.
+     *
+     * @return 그 테마. 없거나 사라졌으면 기본 테마
+     */
     public io.github.gjaku1031.pocketop.terminal.TermTheme termTheme() {
         return io.github.gjaku1031.pocketop.terminal.TermTheme.find(p.getString(TERM_THEME, ""));
     }
+    /**
+     * 터미널 색 테마를 적는다.
+     *
+     * @param name 테마 이름 ({@code terminal.TermTheme#BUILT_IN} 가운데 하나)
+     */
     public void setTermTheme(String name) { p.edit().putString(TERM_THEME, name).apply(); }
 
-    /** 저장된 타일 자리. 없으면 빈 글 = 처음 배치 */
+    /**
+     * 저장된 타일 자리.
+     *
+     * @param a 어느 페이지인지
+     * @return {@link HomeSlots#save} 꼴의 글. 없으면 빈 글 = 처음 배치
+     */
     public String tiles(HomeSlots.Area a) { return p.getString(a.key, ""); }
+    /**
+     * 타일 자리를 적는다.
+     *
+     * @param a 어느 페이지인지
+     * @param v {@link HomeSlots#save} 의 글
+     */
     public void setTiles(HomeSlots.Area a, String v) { p.edit().putString(a.key, v).apply(); }
 
-    /** 즐겨찾기 타일의 목록 ({@link #FAVOURITES}) */
+    /**
+     * 즐겨찾기 타일의 목록 ({@link #FAVOURITES}).
+     *
+     * @return 읽은 목록 (없으면 빈 것)
+     */
     public io.github.gjaku1031.pocketop.favourite.Favourites favourites() { return io.github.gjaku1031.pocketop.favourite.Favourites.of(p.getString(FAVOURITES, "")); }
+    /**
+     * 즐겨찾기 타일의 목록을 적는다.
+     *
+     * @param f 새 목록
+     */
     public void setFavourites(io.github.gjaku1031.pocketop.favourite.Favourites f) { p.edit().putString(FAVOURITES, f.save()).apply(); }
 
-    /** 홈 타일의 아이콘 이미지 ({@link #TILE_ICONS}) */
+    /**
+     * 홈 타일의 아이콘 이미지 ({@link #TILE_ICONS}).
+     *
+     * @return 타일 id → 그림 파일 (없으면 빈 것)
+     */
     public TileIcons tileIcons() { return TileIcons.of(p.getString(TILE_ICONS, "")); }
+    /**
+     * 홈 타일의 아이콘 이미지를 적는다.
+     *
+     * @param t 새 표
+     */
     public void setTileIcons(TileIcons t) { p.edit().putString(TILE_ICONS, t.save()).apply(); }
 
-    /** 폰 화면의 오른쪽 칸을 보인다 ({@link #SIDE_COLUMN}) */
+    /**
+     * 폰 화면의 오른쪽 칸을 보이는지 ({@link #SIDE_COLUMN}).
+     *
+     * @return "off" 가 아니면 true (처음 값 켬)
+     */
     public boolean sideColumn() { return !"off".equals(p.getString(SIDE_COLUMN, "on")); }
+    /**
+     * 폰 화면의 오른쪽 칸 보이기를 적는다.
+     *
+     * @param on 보이면 true
+     */
     public void setSideColumn(boolean on) { p.edit().putString(SIDE_COLUMN, on ? "on" : "off").apply(); }
 
     /**
-     * 폰 화면 모습의 저장된 글 (#43). 색·글꼴로 푸는 것은 화면 쪽({@code ui.PocketopLook#of})이 한다: 설정은 화면의 색 계산을 모른다.
+     * 폰 화면 모습의 저장된 글. 색·글꼴로 푸는 것은 화면 쪽({@code ui.PocketopLook#of})이 한다: 설정은 화면의 색 계산을 모른다.
      *
      * @param colors     테마가 적은 색 ({@link #PHONE_COLORS} 의 글, 없으면 빈 글)
      * @param background 바탕색 ({@link #PHONE_COLOR}: 이름이나 {@code #rrggbb})
@@ -427,31 +571,75 @@ public final class PocketopSettings {
         return new Look(p.getString(PHONE_COLORS, ""), getString(PHONE_COLOR), p.getString(PHONE_FONT, "default"), p.getString(PHONE_WALLPAPER, ""));
     }
 
-    /** 배경 그림을 두는 폴더 */
+    /**
+     * 배경 그림을 두는 폴더.
+     *
+     * @param c 아무 Context
+     * @return filesDir/wallpaper (없을 수 있다)
+     */
     public static File wallpapers(Context c) { return new File(c.getFilesDir(), "wallpaper"); }
 
 
+    /**
+     * 개발자 옵션이 켜져 있는지 ({@link #DEVELOPER}).
+     *
+     * @return 켜져 있으면 true (처음 값 끔)
+     */
     public boolean developer() { return p.getBoolean(DEVELOPER, false); }
 
-    /** 저장된 적이 있는지 (기본값과 구별: 예전 판에서 올라온 값 옮기기) */
+    /**
+     * 저장된 적이 있는지 (기본값과 구별: 예전 판에서 올라온 값 옮기기).
+     *
+     * @param key 열쇠
+     * @return 저장소에 있으면 true
+     */
     public boolean has(String key) { return p.contains(key); }
 
+    /**
+     * 선택 설정의 값. 저장된 것이 없으면 기본값.
+     *
+     * @param key {@link Choice} 의 열쇠
+     * @return 저장된 값이나 기본값
+     */
     public String getString(String key) { return p.getString(key, ((Choice) item(key)).def); }
 
-    /** 모니터 주사율 설정 (Hz, {@link #MONITOR_HZ}). {@link #MONITOR_HZ_OFF} 면 연결 순간 경주를 끈다 */
+    /**
+     * 모니터 주사율 설정 ({@link #MONITOR_HZ}).
+     *
+     * @return Hz. {@link #MONITOR_HZ_OFF} 면 연결 순간 경주를 끈다
+     */
     public int monitorHz() { return monitorHzOf(getString(MONITOR_HZ)); }
 
-    /** {@link #MONITOR_HZ} 글을 Hz 로. 받을 수 없는 글(손으로 고친 저장소)이면 기본값 */
+    /**
+     * {@link #MONITOR_HZ} 글을 Hz 로.
+     *
+     * @param stored 저장된 글 (null 이어도 된다)
+     * @return Hz. 받을 수 없는 글(손으로 고친 저장소)이면 기본값 120
+     */
     public static int monitorHzOf(String stored) {
         Choice c = (Choice) item(MONITOR_HZ);
         String v = stored == null ? null : c.pick(stored);
         return Integer.parseInt(v != null ? v : c.def);
     }
+    /**
+     * 선택 설정에 적는다. 값을 검사하지 않는다: 부르는 쪽이 {@link Choice#pick} 으로 고른 값을 준다.
+     *
+     * @param key 열쇠
+     * @param v   저장할 값
+     */
     public void setString(String key, String v) { p.edit().putString(key, v).apply(); }
 
-    /** 고른 마이크 열쇠 ({@link #MIC_DEVICE}). 꼴이 틀리면(손으로 고친 저장소) 기본 */
+    /**
+     * 고른 마이크 열쇠 ({@link #MIC_DEVICE}).
+     *
+     * @return 열쇠. 꼴이 틀리면(손으로 고친 저장소) "builtin"
+     */
     public String micDevice() { String v = getString(MIC_DEVICE); return micKey(v) ? v : "builtin"; }
 
-    /** 고른 카메라 열쇠 ({@link #CAMERA_FACING}). 꼴이 틀리면 기본 */
+    /**
+     * 고른 카메라 열쇠 ({@link #CAMERA_FACING}).
+     *
+     * @return 열쇠. 꼴이 틀리면 "front"
+     */
     public String camera() { String v = getString(CAMERA_FACING); return cameraKey(v) ? v : "front"; }
 }

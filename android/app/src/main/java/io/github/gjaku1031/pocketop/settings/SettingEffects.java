@@ -9,38 +9,54 @@ import java.util.Set;
 import java.util.function.Consumer;
 
 /**
- * 설정 반영 표 (#459, 용어집): 설정 키마다 값이 바뀌면 할 일을 한 표로. 설정을 바꾸는 길(명령 {@code pocketop settings …}, 폰 화면 타일,
+ * 설정 반영 표 (용어집): 설정 키마다 값이 바뀌면 할 일을 한 표로. 설정을 바꾸는 길(명령 {@code pocketop settings …}, 폰 화면 타일,
  * 디버그 {@code mic use}·{@code camera use})은 값을 저장한 뒤 모두 {@link #changed} 를 부른다.
  * 프로세스에 하나 ({@link #of}). 메인 스레드에서 부른다.
  */
 public final class SettingEffects {
     /** 화면 없이 하는 일이 닿는 곳 (진짜는 PocketopApp: 서비스·기준 화면·경주·마이크·카메라). 각자 저장된 값을 읽는다 */
     public interface Apps {
+        /** 화면 꺼져도 세션 유지가 바뀌었다 ({@link PocketopSettings#KEEP_AWAKE}): 저장된 값을 읽어 반영한다 */
         void keepAwake();
+        /** 기준 화면 걸기가 바뀌었다 ({@link PocketopSettings#PACESETTER}): 저장된 값을 읽어 반영한다 */
         void pacesetter();
+        /** 모니터 주사율이 바뀌었다 ({@link PocketopSettings#MONITOR_HZ}): 저장된 값을 읽어 반영한다 */
         void monitorHz();
+        /** 게스트로 낼 마이크가 바뀌었다 ({@link PocketopSettings#MIC_DEVICE}): 저장된 값을 읽어 반영한다 */
         void mic();
+        /** 게스트로 낼 카메라나 영상 방향이 바뀌었다 ({@link PocketopSettings#CAMERA_FACING}·{@link PocketopSettings#CAMERA_ORIENTATION}): 저장된 값을 읽어 반영한다 */
         void camera();
+        /** 앱 언어가 바뀌었다 ({@link PocketopSettings#LANGUAGE}): 저장된 값을 읽어 반영한다 */
         void language();
+        /** 개발자 옵션이 바뀌었다 ({@link PocketopSettings#DEVELOPER}): 저장된 값을 읽어 반영한다 */
         void developer();
+        /** 무선 디버깅 쓰기가 바뀌었다 ({@link PocketopSettings#WIRELESS_USE}): 저장된 값을 읽어 반영한다 */
         void wirelessUse();
-        /** 다른 앱을 열어도 모니터로 (#85): 입력 상주를 띄우거나 내린다 */
+        /** 다른 앱을 열어도 모니터로: 입력 상주를 띄우거나 내린다 */
         void shellInput();
         /** 셸 상주를 띄운 뒤 무선 디버깅 끄기: 다시 켜면 "끄니 죽음" 표시를 지워 한 번 더 해 본다 */
         void wirelessAutoOff();
+        /** 업데이트 채널이 바뀌었다 ({@link PocketopSettings#UPDATE_CHANNEL}): 알던 새 버전을 버리고 새 채널을 확인한다 */
         void updateChannel();
     }
 
     /** 화면(PocketopActivity)이 떠 있으면 하는 일. 각자 저장된 값을 읽는다 */
     public interface Screen {
+        /** 폰 터미널 글자 크기가 바뀌었다 ({@link PocketopSettings#PHONE_TEXT_SIZE}): 저장된 값을 읽어 반영한다 */
         void phoneTextSize();
+        /** 커서 크기가 바뀌었다 ({@link PocketopSettings#CURSOR_SCALE}): 저장된 값을 읽어 반영한다 */
         void cursorScale();
+        /** 마우스 빠르기가 바뀌었다 ({@link PocketopSettings#MOUSE_SPEED}): 저장된 값을 읽어 반영한다 */
         void mouseSpeed();
+        /** 터미널 글꼴이 바뀌었다 ({@link PocketopSettings#TERM_FONT}): 저장된 값을 읽어 반영한다 */
         void termFont();
+        /** 터미널 색 테마가 바뀌었다 ({@link PocketopSettings#TERM_THEME}): 저장된 값을 읽어 반영한다 */
         void look();
+        /** 한/영 바꾸기 키가 바뀌었다 ({@link PocketopSettings#HANGUL_TOGGLE}): 저장된 값을 읽어 반영한다 */
         void hangulToggle();
         /** 폰 화면의 색·글꼴·배경 그림 */
         void pocketopLook();
+        /** 앱 언어가 바뀌었다 ({@link PocketopSettings#LANGUAGE}): 화면의 글을 다시 쓴다 */
         void language();
     }
 
@@ -90,10 +106,14 @@ public final class SettingEffects {
         row(PocketopSettings.FAVOURITES,          null,                  null);
         row(PocketopSettings.TILE_ICONS,          null,                  null);
         row(PocketopSettings.SIDE_COLUMN,         null,                  null);
-        // 폰 화면(타일 자리·위젯·부제·설정 화면)은 표가 아니라 듣는 쪽({@link #addObserver}, 폰 화면 상태 모으기 #485)이 다시 그린다
+        // 폰 화면(타일 자리·위젯·부제·설정 화면)은 표가 아니라 듣는 쪽({@link #addObserver}, 폰 화면 상태 모으기)이 다시 그린다
     }
 
-    /** 표에 줄이 있는 키 */
+    /**
+     * 표에 줄이 있는 키 (시험이 설정 키가 모두 표에 있는지 견준다).
+     *
+     * @return 고칠 수 없는 집합
+     */
     public static Set<String> keys() { return Collections.unmodifiableSet(TABLE.keySet()); }
 
     /**
@@ -114,23 +134,50 @@ public final class SettingEffects {
     private final Apps apps;
     /** 떠 있는 화면 (없으면 null) */
     private Screen screen;
-    /** 바뀐 키를 듣는 쪽 (폰 화면 상태 모으기, 폰 화면이 보이는 동안만 #485). 부르는 곳은 모두 메인 스레드다 (명령은 onMainRun 으로 넘겨 부른다) */
+    /** 바뀐 키를 듣는 쪽 (폰 화면 상태 모으기, 폰 화면이 보이는 동안만). 부르는 곳은 모두 메인 스레드다 (명령은 onMainRun 으로 넘겨 부른다) */
     private final java.util.List<Consumer<String>> observers = new java.util.concurrent.CopyOnWriteArrayList<>();
 
+    /**
+     * 표를 만든다. 앱({@code PocketopApp})이 하나 만들어 쥔다.
+     *
+     * @param apps 화면 없이 하는 일이 닿는 곳
+     */
     public SettingEffects(Apps apps) { this.apps = apps; }
 
-    /** 화면이 떴다: 그 화면의 할 일을 표에 붙인다 */
+    /**
+     * 화면이 떴다: 그 화면의 할 일을 표에 붙인다. 붙어 있던 화면은 갈아 끼운다.
+     *
+     * @param s 뜬 화면
+     */
     public void attach(Screen s) { screen = s; }
 
-    /** 화면이 내려간다: 그 화면이 붙어 있으면 뗀다 (새 화면이 먼저 붙었으면 그대로) */
+    /**
+     * 화면이 내려간다: 그 화면이 붙어 있으면 뗀다 (새 화면이 먼저 붙었으면 그대로).
+     *
+     * @param s 내려가는 화면
+     */
     public void detach(Screen s) { if (screen == s) screen = null; }
 
-    /** 표에 줄이 있는 키가 바뀌면 그 키로 o 를 부른다 (할 일을 한 뒤) */
+    /**
+     * 표에 줄이 있는 키가 바뀌면 그 키로 부를 것을 단다 (할 일을 한 뒤).
+     *
+     * @param o 바뀐 키를 받는다 (메인 스레드)
+     */
     public void addObserver(Consumer<String> o) { observers.add(o); }
 
+    /**
+     * {@link #addObserver} 로 단 것을 뗀다.
+     *
+     * @param o 단 것과 같은 객체
+     */
     public void removeObserver(Consumer<String> o) { observers.remove(o); }
 
-    /** 저장된 값이 바뀌었다: 화면 없이 할 일을 하고, 화면이 떠 있으면 화면 할 일도, 그 뒤 듣는 쪽에 알린다. 모르는 키면 아무 일 없다 */
+    /**
+     * 저장된 값이 바뀌었다: 화면 없이 할 일을 하고, 화면이 떠 있으면 화면 할 일도, 그 뒤 듣는 쪽에 알린다. 모르는 키면 아무 일 없다.
+     * 값을 저장한 뒤에 부른다 (메인 스레드).
+     *
+     * @param key 바뀐 설정 키
+     */
     public void changed(String key) {
         Row r = TABLE.get(key);
         if (r == null) return;
