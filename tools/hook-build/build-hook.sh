@@ -7,6 +7,7 @@
 #   고정 commit 이 이미 담고 있으면 건너뛰고 지우라고 알린다. 얹지도 되돌리지도 못하면 멈춘다.
 #   patches/pocketop-*.patch 는 상류에 없는 Pocketop 의 고침이다.
 #   pocketop/rawsys.c + patches/pocketop-rawsys.patch 는 프로그램이 직접 부르는 경로 시스템 콜(Bun·rustix·Zig)을 받는다: Cortex 의 방식(F-37). 시험은 test/rawsys-test.sh.
+#   pocketop/rawtrap.c + patches/pocketop-rawtrap.patch 는 그렇게 고치지 못한 라이브러리의 호출을 seccomp 덫으로 받는다 (기본 꺼짐, F-37).
 #   지금은 당겨 온 상류 고침이 없다 (12-20 에 고정 commit 을 상류 main 으로 올려 셋 다 들어갔다). test/readlink-test.sh 는 그 가운데
 #   readlink 답 끝의 NUL(DroidDeck#3386, #386)을 계속 본다.
 #   pocketop-glibc-repatch-off.patch 는 상류의 libc 다시 패치(DroidDeck#4030)를 끈다: 우리는 ADR-0004 의 apt 훅이 한다.

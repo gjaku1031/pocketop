@@ -343,6 +343,7 @@ Wine 은 데스크탑의 일부다 ([ADR-0071](adr/0071-wine-one-prefix-and-wrap
 - 한 번만 끄기: `DDNATV_RAW_PATHS=0 <프로그램>`.
 - 끄면 사라지는 것: 직접 부른 경로 호출이 rootfs 로 바뀌지 않는다. Claude Code 가 `~/.claude.json`·MCP 설정·작업 폴더의 파일을 못 찾고, Bun 스크립트와 `cargo add` 도 게스트 경로를 못 연다. libc 를 거치는 프로그램(bash, git, 데스크탑)과 Go 프로그램은 그대로다. 예전의 Bun 전용 덫은 이제 없어 대신 받는 것도 없다.
 - 끄기 전에 볼 것: 게스트의 `/var/log/pocketop-rawsys.log` (Bun 실행 파일의 새 판을 훅이 다 받지 못할 때 남는 줄), `DDNATV_RAW_LOG=/tmp/raw.log <프로그램>` 의 `patch … ok=0` (메모리를 고치지 못함). 이 줄들을 문제 보고에 붙인다.
+- 고치지 못한 라이브러리의 호출까지 받기 (기본 꺼짐): `sudo mkdir -p /etc/pocketop && sudo touch /etc/pocketop/rawtrap-on`, 한 번만은 `DDNATV_RAW_TRAP=1 <프로그램>`. 훅이 번호를 다 읽지 못한 라이브러리(`DDNATV_RAW_LOG` 의 `leave …`, `patch … unknown=` 이 0 이 아닌 줄)의 코드 범위에 seccomp 덫을 걸어 받는다. 걸면 로그에 `trap <이름> ranges=… rc=0`. 필터는 그 프로세스와 자손에 남으므로 끄려면 파일을 지우고 프로그램을 다시 띄운다.
 
 ## 그 밖의 확인
 

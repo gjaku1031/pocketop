@@ -14,8 +14,11 @@
 #   - Bun 실행 파일에 번호를 못 읽은 svc 가 있으면 게스트의 /var/log/pocketop-rawsys.log 에 한 줄, 여러 번 떠도 한 줄
 #   - 게스트의 /etc/pocketop/rawsys-off 가 있으면 고치지 않는다 (새 훅 없이 끄는 길)
 #   - 직접 부른 getcwd: Bun 은 긴 경로 그대로(Claude 의 지난 대화 폴더), 다른 프로그램은 게스트 경로
+#   - 덫(pocketop/rawtrap.c, 기본 꺼짐)을 DDNATV_RAW_TRAP=1 이나 게스트의 /etc/pocketop/rawtrap-on 으로 켜면: 고치지 않은
+#     라이브러리의 직접 호출도 rootfs 로 가고 그 코드는 파일과 같다 (자기 검사하는 모듈 흉내). 번호를 레지스터로 넘기는 꼴,
+#     번호를 스택에서 읽는 꼴(작은 스택)도 받는다. 프로그램의 SIGSYS 처리기와 겹쳐도, fork·exec 뒤에도 된다
 #   - DDNATV_RAW_PATHS=0 이면 고치지 않는다. 찾은 자리는 파일의 확장 속성에 남아 다음에는 훑지 않는다
-#   - 훅은 seccomp 필터를 달지 않는다: Bun 프로세스가 띄운 정적 프로그램이 어느 주소에 있든 돌고 필터를 물려받지 않는다
+#   - 덫을 켜지 않으면 훅은 seccomp 필터를 달지 않는다: Bun 프로세스가 띄운 정적 프로그램이 어느 주소에 있든 돌고 필터를 물려받지 않는다
 #   - 안드로이드 앱 필터 흉내(android-filter) 아래에서도 같다
 # usage: tools/hook-build/test/rawsys-test.sh <libddnatv-hook.so>   (aarch64 리눅스, gcc 와 정적 libc)
 set -euo pipefail
@@ -39,10 +42,12 @@ gcc -O2 -fPIE -pie -o "$root/usr/bin/rustlike" "$here/rawsys-test.c" -lpthread
 # 둘째 묶음: .fartext 를 bunlike 의 코드에서 256 MiB 쯤 떨어진 곳에 (b 가 닿는 128 MiB 밖)
 gcc -O2 -no-pie -DBUN -DFAR -DODD -Wl,--section-start=.fartext=0x10400000 -o "$root/usr/bin/bunfar" "$here/rawsys-test.c" -lpthread
 gcc -O2 -fPIC -shared -DLIB -Wl,-soname,rawsys-module.node -o "$root/usr/lib/rawsys-module.node" "$here/rawsys-test.c"
-# 다 읽지 못한 라이브러리: 읽을 수 있는 자리 셋에 번호를 감춘 svc 여덟 (rawsys.c 의 다른 곳 10). 하나만 섞인 것은 전처럼 고친다
+# 다 읽지 못한 라이브러리: 읽을 수 있는 자리 셋에 번호를 감춘 svc 아홉(메모리에서 읽는 것 여덟, 레지스터로 받는 것 하나) (rawsys.c 의 다른 곳 10). 하나만 섞인 것은 전처럼 고친다
 gcc -O2 -fPIC -shared -DLIB -DOPAQUE=8 -o "$root/usr/lib/rawsys-opaque.node" "$here/rawsys-test.c"
 gcc -O2 -fPIC -shared -DLIB -DOPAQUE=1 -o "$root/usr/lib/rawsys-mixed.node" "$here/rawsys-test.c"
 gcc -O2 -fPIC -shared -DLIB -DGOLIB -o "$root/usr/lib/rawsys-golike.node" "$here/rawsys-test.c"
+# 번호를 스택에서 읽는 꼴인데 Go 노트가 없는 라이브러리: 훅이 고치지 못한다 (덫을 켜면 받는다)
+gcc -O2 -fPIC -shared -DLIB -DGOLIB -DNONOTE -o "$root/usr/lib/rawsys-stackread.node" "$here/rawsys-test.c"
 # 의존으로 끌려오는 라이브러리: rawsys-outer.node 를 dlopen 하면 rawsys-module.node 가 같이 올라온다
 printf 'int rawsys_outer = 1;\n' > "$t/outer.c"
 gcc -O2 -fPIC -shared -o "$root/usr/lib/rawsys-outer.node" "$t/outer.c" -Wl,--no-as-needed "$root/usr/lib/rawsys-module.node" -Wl,-rpath,"$root/usr/lib"
@@ -81,7 +86,7 @@ expect() {
 forget() {
   local f
   for f in "$root/usr/bin/bunlike" "$root/usr/bin/bunfar" "$root/usr/bin/rustlike" "$root/usr/lib/rawsys-module.node" "$root/usr/lib/rawsys-golike.node" \
-    "$root/usr/lib/rawsys-opaque.node" "$root/usr/lib/rawsys-mixed.node"; do cp "$f" "$f.new" && mv -f "$f.new" "$f"; done
+    "$root/usr/lib/rawsys-opaque.node" "$root/usr/lib/rawsys-mixed.node" "$root/usr/lib/rawsys-stackread.node"; do cp "$f" "$f.new" && mv -f "$f.new" "$f"; done
 }
 # 이 파일 시스템에 user.* 확장 속성을 적을 수 있나 (없으면 적어 둔 자리 시험을 건너뛴다)
 printf '#include <sys/xattr.h>\nint main(int c, char **v) { return c > 1 && setxattr(v[1], "user.pocketop.probe", "1", 1, 0) == 0 ? 0 : 1; }\n' > "$t/xattr-probe.c"
@@ -135,7 +140,7 @@ suite() {
   rm -f "$log"
   expect "다 읽지 못한 라이브러리: 처음" 0 "ok" -- DDNATV_RAW_LOG="$log" /usr/bin/rustlike lib-untouched /usr/lib/rawsys-opaque.node
   expect "다 읽지 못한 라이브러리: 다시 뜰 때" 0 "ok" -- DDNATV_RAW_LOG="$log" /usr/bin/rustlike lib-untouched /usr/lib/rawsys-opaque.node
-  if [ "$(grep -c ' leave rawsys-opaque.node sites=3 unknown=8$' "$log" 2>/dev/null)" != 2 ] || grep -qs ' patch rawsys-opaque.node ' "$log"; then
+  if [ "$(grep -c ' leave rawsys-opaque.node sites=3 unknown=9$' "$log" 2>/dev/null)" != 2 ] || grep -qs ' patch rawsys-opaque.node ' "$log"; then
     echo "FAIL 다 읽지 못한 라이브러리의 로그: $(grep opaque "$log" | head -c 300)"; fail=1
   fi
 
@@ -152,6 +157,30 @@ suite() {
   fi
 
   expect "Bun 이 띄운 정적 프로그램: 같은 주소여도 돌고 필터를 물려받지 않음" 0 "static ok filters=$filters" -- /usr/bin/bunlike exec /usr/bin/static-overlap
+
+  # 덫 (기본 꺼짐): 고치지 않은 라이브러리의 코드 범위만 seccomp 로
+  local prog
+  for prog in bunlike rustlike; do
+    expect "$prog 덫: 다 읽지 못한 라이브러리의 직접 호출, 코드는 파일 그대로" 0 "ok" -- DDNATV_RAW_TRAP=1 /usr/bin/$prog lib-same /usr/lib/rawsys-opaque.node
+    expect "$prog 덫: 번호를 레지스터로 넘기는 꼴, 제 SIGSYS 처리기가 있는 프로그램" 0 "ok" -- DDNATV_RAW_TRAP=1 /usr/bin/$prog lib-trapped /usr/lib/rawsys-opaque.node
+    expect "$prog 덫: 번호를 스택에서 읽는 꼴 (4 KiB 스택)" 0 "ok" -- DDNATV_RAW_TRAP=1 /usr/bin/$prog lib /usr/lib/rawsys-stackread.node
+    expect "$prog 덫: 그 꼴을 스레드 여덟에서" 0 "ok" -- DDNATV_RAW_TRAP=1 /usr/bin/$prog lib-threads /usr/lib/rawsys-stackread.node
+    expect "$prog 덫: 고쳐 쓴 라이브러리에 못 읽은 svc 가 섞여 있어도" 0 "ok" -- DDNATV_RAW_TRAP=1 /usr/bin/$prog lib /usr/lib/rawsys-mixed.node
+    expect "$prog 덫: fork 한 자식, exec 한 훅 프로그램" 0 "ok" -- DDNATV_RAW_TRAP=1 /usr/bin/$prog lib-fork-exec /usr/lib/rawsys-opaque.node /usr/bin/rustlike paths
+    expect "$prog 덫: exec 한 정적 프로그램은 필터를 물려받고 돈다" 0 "static ok filters=$((filters + 1)) nnp=1" -- DDNATV_RAW_TRAP=1 /usr/bin/$prog lib-fork-exec /usr/lib/rawsys-opaque.node /usr/bin/static-overlap
+    expect "$prog 덫: 켜지 않으면 스택에서 번호 읽는 꼴은 그대로" 1 "FAIL" -- /usr/bin/$prog lib /usr/lib/rawsys-stackread.node
+    expect "$prog 덫: 직접 시스템 콜 받기를 끄면 덫도 달지 않음" 0 "ok" -- DDNATV_RAW_TRAP=1 DDNATV_RAW_PATHS=0 /usr/bin/$prog lib-untouched /usr/lib/rawsys-opaque.node
+  done
+  expect "덫 대조: 고쳐 쓴 라이브러리의 코드는 파일과 다르다" 0 "ok" -- /usr/bin/rustlike lib-changed /usr/lib/rawsys-module.node
+  touch "$root/etc/pocketop/rawtrap-on"
+  expect "덫: /etc/pocketop/rawtrap-on 으로 켬" 0 "ok" -- /usr/bin/rustlike lib-same /usr/lib/rawsys-opaque.node
+  expect "덫: 파일이 있어도 DDNATV_RAW_TRAP=0 이면 꺼짐" 0 "ok" -- DDNATV_RAW_TRAP=0 /usr/bin/rustlike lib-untouched /usr/lib/rawsys-opaque.node
+  rm -f "$root/etc/pocketop/rawtrap-on"
+  rm -f "$log"
+  expect "덫: 로그" 0 "ok" -- DDNATV_RAW_TRAP=1 DDNATV_RAW_LOG="$log" /usr/bin/rustlike lib-same /usr/lib/rawsys-opaque.node
+  if ! { grep -qs ' trap rawsys-opaque.node ranges=1 unknown=9 rc=[01]$' "$log" && grep -qs ' trap nr=79 ret=0$' "$log"; }; then
+    echo "FAIL 덫 로그: $(grep trap "$log" | head -c 300)"; fail=1
+  fi
 }
 
 echo "== 필터 없는 프로세스에서"

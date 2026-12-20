@@ -4,7 +4,8 @@
 // 어디서 왔나: Cortex (https://github.com/ssfuisu/cortex, Apache-2.0) 1.30.8 의 app/src/main/cpp/hook/bun_syscalls.c
 // (commit 6e9d740a, 1.30.6 2ae595df·1.30.7 47190a58 에서 들어온 것)를 옮기고 고쳤다. DroidDeck 의 훅은 같은 Cortex 훅
 // (libcortex-hook)에서 이름만 바꿔(cortex → ddnatv) 갈라져 나온 것이라, 이 파일이 부르는 함수들도 거의 같은 자리에 있다.
-// 이 파일이 들어오며 Pocketop 이 쓰던 seccomp 덫(pocketop-308-bun-rawtrap)을 뺐다.
+// 이 파일이 들어오며 Pocketop 이 쓰던 seccomp 덫(pocketop-308-bun-rawtrap)을 뺐다. 고치지 못한 라이브러리만 받는 좁은 덫은
+// pocketop/rawtrap.c 에 따로 있다 (기본 꺼짐).
 //
 // 무엇을 하나: libc 를 거치지 않고 프로그램 자신의 코드에서 `svc #0` 으로 부르는 경로 시스템 콜은 LD_PRELOAD 훅이 못 본다.
 // Bun 과 Bun 으로 묶은 실행 파일(Claude Code, opencode), rustix 를 쓰는 Rust 프로그램(cargo), Zig 프로그램이 그렇다.
@@ -111,6 +112,9 @@ static int rawsys_handles(long nr) {
         return 0;
     }
 }
+
+struct rawsys_image;
+static void ddnatv_rawtrap_cover(const struct rawsys_image *im, const char *what, uint32_t unknown); // pocketop/rawtrap.c
 
 static int g_rawsys_log_on = 0;
 static char g_rawsys_log[PATH_MAX];
@@ -742,6 +746,10 @@ static void rawsys_notice(const char *what, const struct stat *st, size_t nsites
 #define RAWSYS_LIB 4      // dlopen 한 라이브러리 (Go 아님): 다 읽지 못했으면 고치지 않는다 (다른 곳 10)
 #define RAWSYS_GO_LIB 2   // dlopen 한 Go 라이브러리: Syscall6 자리도 고치고, 큰 스택으로 옮겨 가는 ddnatv_rawsys_go_slow 로 (다른 곳 11)
 
+// rawsys_patch_image 가 마지막으로 본 것의 번호를 못 읽은 svc 수 (g_rawsys_lock 안에서만 쓴다). 덫(pocketop/rawtrap.c)이 읽는다
+static uint32_t g_rawsys_last_unknown = 0;
+#define DDNATV_HAVE_RAWSYS_UNKNOWN 1
+
 // 올라온 것 하나(주 실행 파일이나 dlopen 한 라이브러리)의 자리를 고친다: 모두 고쳤으면 2, 없으면 1, 못 고친 것이 있으면 0,
 // 다 읽지 못한 라이브러리라 손대지 않았으면 3
 static int rawsys_patch_image(const struct rawsys_image *imp, const char *what, int flags) {
@@ -750,6 +758,7 @@ static int rawsys_patch_image(const struct rawsys_image *imp, const char *what, 
     if (pagesz < 4096 || (pagesz & (pagesz - 1))) return 0;
     uintptr_t start = (im.lo + 3) & ~(uintptr_t)3;
     int bun = (flags & RAWSYS_MAIN_BUN) != 0, go = (flags & RAWSYS_GO_LIB) != 0, lib = (flags & RAWSYS_LIB) != 0;
+    g_rawsys_last_unknown = 0;
 
     // 파일에 적어 둔 것: 훑었을 때의 그 파일 그대로일 때만 믿는다
     struct rawsys_cache *cache = mmap(NULL, sizeof(struct rawsys_cache), PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
@@ -769,6 +778,7 @@ static int rawsys_patch_image(const struct rawsys_image *imp, const char *what, 
                  (cache->count == RAWSYS_CACHE_SCAN || (cache->count <= RAWSYS_CACHE_MAX && n == (ssize_t)(RAWSYS_CACHE_HEAD + cache->count * 4)));
     }
     if (cached && cache->count == 0) {
+        g_rawsys_last_unknown = cache->unknown;
         if (bun) rawsys_notice(what, &st, 0, cache->unknown, 1, 0); // Bun 인데 고칠 자리가 없다
         if (fd >= 0) libc_syscall(SYS_close, fd);
         munmap(cache, sizeof(*cache));
@@ -811,6 +821,7 @@ static int rawsys_patch_image(const struct rawsys_image *imp, const char *what, 
         }
     }
     int scan = full || nsites > RAWSYS_CACHE_MAX;
+    g_rawsys_last_unknown = unknown;
     if (!cached && have_st) {
         memcpy(cache->magic, RAWSYS_MAGIC, 4);
         cache->unknown = unknown;
@@ -938,7 +949,11 @@ static void ddnatv_rawsys_after_dlopen(void) {
             if (!rawsys_seen(nw->phdr[i]) && g_rawsys_nseen < RAWSYS_MAX_SEEN) {
                 g_rawsys_seen[g_rawsys_nseen++] = nw->phdr[i];
                 const char *base = strrchr(nw->path[i], '/') + 1;
-                if (nw->im[i].found) rawsys_patch_image(&nw->im[i], base, nw->im[i].go ? RAWSYS_GO_LIB : RAWSYS_LIB);
+                if (nw->im[i].found) {
+                    rawsys_patch_image(&nw->im[i], base, nw->im[i].go ? RAWSYS_GO_LIB : RAWSYS_LIB);
+                    // 번호를 못 읽은 svc 가 남은 라이브러리는 그 코드 범위를 덫으로 받는다 (켜 두었을 때만, pocketop/rawtrap.c)
+                    if (!nw->im[i].go) ddnatv_rawtrap_cover(&nw->im[i], base, g_rawsys_last_unknown);
+                }
             }
             pthread_mutex_unlock(&g_rawsys_lock);
         }

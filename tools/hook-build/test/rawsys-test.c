@@ -14,6 +14,10 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <limits.h>
+#include <link.h>
+#include <signal.h>
+#include <sys/mman.h>
+#include <sys/wait.h>
 #include <pthread.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -132,6 +136,38 @@ __asm__(".text\n"
         ".endr\n"
         "    ret\n"
         ".size opaque_calls, .-opaque_calls\n");
+// 번호를 레지스터로 받는 직접 호출 (`mov x8, x0` 뒤의 svc): 라이브러리에서는 훅이 고치지 않는다. 덫을 켜면 받는다
+long lib_reg_call(long nr, long a, long b, long c, long d);
+__asm__(".text\n"
+        ".p2align 4\n"
+        ".type lib_reg_call, %function\n"
+        "lib_reg_call:\n"
+        "    mov x8, x0\n"
+        "    mov x0, x1\n"
+        "    mov x1, x2\n"
+        "    mov x2, x3\n"
+        "    mov x3, x4\n"
+        "    mov x4, #0\n"
+        "    mov x5, #0\n"
+        "    svc #0\n"
+        "    ret\n"
+        ".size lib_reg_call, .-lib_reg_call\n");
+// 덫으로만 받을 수 있는 호출들: 열기, 만들고 지우기, 안드로이드 앱 필터가 막는 번호(faccessat2: 래퍼가 다시 부르다 또 걸린다)
+long rawsys_lib_trapped(void) {
+    struct stat st;
+    memset(&st, 0, sizeof(st));
+    long fd = lib_reg_call(56, AT_FDCWD, (long)"/rawsys-only/marker", O_RDONLY | O_CLOEXEC, 0);
+    if (fd < 0) return fd;
+    lib_reg_call(57, fd, 0, 0, 0);
+    long r = lib_reg_call(34, AT_FDCWD, (long)"/rawsys-only/trap-dir", 0755, 0);
+    if (r != 0) return r - 1000;
+    r = lib_reg_call(35, AT_FDCWD, (long)"/rawsys-only/trap-dir", AT_REMOVEDIR, 0);
+    if (r != 0) return r - 2000;
+    r = lib_reg_call(439, AT_FDCWD, (long)"/rawsys-only/marker", R_OK, 0);
+    if (r != 0) return r - 3000;
+    r = lib_reg_call(79, AT_FDCWD, (long)"/rawsys-only/marker", (long)&st, 0);
+    return r == 0 ? (long)st.st_size : r;
+}
 #endif
 
 #if defined(BUN) && defined(ODD)
@@ -155,7 +191,7 @@ static void check(const char *what, long got, long want) {
 }
 
 #if defined(LIB) && defined(GOLIB)
-#include <sys/mman.h>
+#ifndef NONOTE // NONOTE: Go 노트 없이 같은 꼴 (훅이 Go 로 알아보지 못해 번호를 못 읽은 svc 로 센다: 덫이 받는다)
 __asm__(".pushsection .note.go.buildid,\"a\",%note\n"
         ".balign 4\n"
         ".long 4, 8, 4\n"
@@ -163,6 +199,7 @@ __asm__(".pushsection .note.go.buildid,\"a\",%note\n"
         ".byte 0\n"
         ".ascii \"rawsys-t\"\n"
         ".popsection\n");
+#endif
 // long golike_call(long nr, long a0, long a1, long a2, void *stack_top): stack_top 으로 스택을 옮겨, Go 의
 // internal/runtime/syscall.Syscall6 와 같은 일곱 명령(번호와 인자를 [sp+8]..[sp+56] 에서 읽기)과 svc 를 돈다
 long golike_call(long nr, long a0, long a1, long a2, void *stack_top);
@@ -325,10 +362,13 @@ static void raw_getcwd(const char *want) {
     }
 }
 
+static void own_altstack(void);
+
 // lib-threads: 같은 라이브러리 함수를 여러 번 (Go 라이브러리 꼴은 같은 이름을 만들고 지우므로 잠금으로 한 번에 하나씩)
 static pthread_mutex_t g_lib_lock = PTHREAD_MUTEX_INITIALIZER;
 static void *lib_thread(void *f) {
     long r = 0;
+    own_altstack();
     for (int i = 0; i < 50 && r == 0; i++) {
         pthread_mutex_lock(&g_lib_lock);
         long got = ((long (*)(void))f)();
@@ -338,6 +378,44 @@ static void *lib_thread(void *f) {
     return (void *)(r == 0 ? 8L : r);
 }
 
+// 신호 스택: 작은 스택에서 도는 코드(고루틴)를 가진 프로그램은 스레드마다 이것을 둔다 (Go 런타임이 그렇게 한다)
+static void own_altstack(void) {
+    stack_t ss = { .ss_sp = mmap(NULL, 65536, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0), .ss_size = 65536 };
+    if (ss.ss_sp != MAP_FAILED) sigaltstack(&ss, NULL);
+}
+
+// 올라온 라이브러리의 코드가 파일의 것과 같은가: 같으면 1, 다르면 0, 못 봤으면 -1
+struct same_arg { ElfW(Addr) base; const char *path; int same; };
+static int same_cb(struct dl_phdr_info *info, size_t size, void *data) {
+    (void)size;
+    struct same_arg *a = data;
+    if (info->dlpi_addr != a->base) return 0;
+    int fd = open(a->path, O_RDONLY | O_CLOEXEC);
+    if (fd < 0) return 1;
+    a->same = 1;
+    for (int i = 0; i < info->dlpi_phnum; i++) {
+        const ElfW(Phdr) *ph = &info->dlpi_phdr[i];
+        if (ph->p_type != PT_LOAD || !(ph->p_flags & PF_X)) continue;
+        char *buf = malloc(ph->p_filesz);
+        if (!buf || pread(fd, buf, ph->p_filesz, (off_t)ph->p_offset) != (ssize_t)ph->p_filesz ||
+            memcmp(buf, (const void *)(info->dlpi_addr + ph->p_vaddr), ph->p_filesz) != 0)
+            a->same = 0;
+        free(buf);
+    }
+    close(fd);
+    return 1;
+}
+static int lib_code_same(void *h) {
+    struct link_map *lm = NULL;
+    if (dlinfo(h, RTLD_DI_LINKMAP, &lm) != 0 || !lm) return -1;
+    struct same_arg a = { lm->l_addr, lm->l_name, -1 };
+    dl_iterate_phdr(same_cb, &a);
+    return a.same;
+}
+
+static volatile int g_own_sigsys = 0;
+static void own_sigsys(int sig) { (void)sig; g_own_sigsys++; }
+
 static long now_ns(void) {
     struct timespec t;
     clock_gettime(CLOCK_MONOTONIC, &t);
@@ -346,6 +424,7 @@ static long now_ns(void) {
 
 int main(int argc, char **argv) {
     const char *mode = argc > 1 ? argv[1] : "";
+    own_altstack();
     if (!strcmp(mode, "paths")) {
         paths((void *)"main");
         pthread_t t;
@@ -381,6 +460,41 @@ int main(int argc, char **argv) {
         long (*f)(void) = h ? (long (*)(void))dlsym(h, "rawsys_lib_paths") : NULL;
         if (!f) { printf("FAIL dlopen %s: %s\n", argv[2], dlerror()); return 1; }
         check("고치지 않은 라이브러리의 newfstatat", f(), -ENOENT);
+    } else if ((!strcmp(mode, "lib-same") || !strcmp(mode, "lib-changed")) && argc > 2) {
+        // 직접 부른 호출이 rootfs 로 가고, 올라온 코드가 파일과 같은지(lib-same: 덫) 다른지(lib-changed: 고쳐 쓰기)
+        void *h = dlopen(argv[2], RTLD_NOW);
+        long (*f)(void) = h ? (long (*)(void))dlsym(h, "rawsys_lib_paths") : NULL;
+        if (!f) { printf("FAIL dlopen %s: %s\n", argv[2], dlerror()); return 1; }
+        check("라이브러리의 newfstatat", f(), 8);
+        check("올라온 코드가 파일과 같은가", lib_code_same(h), !strcmp(mode, "lib-same"));
+    } else if (!strcmp(mode, "lib-trapped") && argc > 2) {
+        // 번호를 레지스터로 넘기는 호출들. 프로그램이 제 SIGSYS 처리기를 달아 두어도 훅이 먼저 받고, 그 처리기는 불리지 않는다
+        struct sigaction sa;
+        memset(&sa, 0, sizeof(sa));
+        sa.sa_handler = own_sigsys;
+        sigaction(SIGSYS, &sa, NULL);
+        void *h = dlopen(argv[2], RTLD_NOW);
+        long (*f)(void) = h ? (long (*)(void))dlsym(h, "rawsys_lib_trapped") : NULL;
+        if (!f) { printf("FAIL dlopen %s: %s\n", argv[2], dlerror()); return 1; }
+        check("레지스터 번호의 직접 호출들", f(), 8);
+        check("프로그램의 SIGSYS 처리기가 불린 수", g_own_sigsys, 0);
+        check("올라온 코드가 파일과 같은가", lib_code_same(h), 1);
+    } else if (!strcmp(mode, "lib-fork-exec") && argc > 3) {
+        // 덫을 단 뒤: fork 한 자식에서도 받고, exec 한 프로그램(argv[3]…)은 필터를 물려받은 채 돈다
+        void *h = dlopen(argv[2], RTLD_NOW);
+        long (*f)(void) = h ? (long (*)(void))dlsym(h, "rawsys_lib_paths") : NULL;
+        if (!f) { printf("FAIL dlopen %s: %s\n", argv[2], dlerror()); return 1; }
+        check("라이브러리의 newfstatat", f(), 8);
+        fflush(stdout);
+        pid_t pid = fork();
+        if (pid == 0) _exit(f() == 8 ? 0 : 1);
+        int st = -1;
+        waitpid(pid, &st, 0);
+        check("fork 한 자식의 같은 호출", st, 0);
+        if (g_failed) { puts("FAILED"); return 1; }
+        execv(argv[3], argv + 3);
+        printf("exec 실패 errno=%d\n", errno);
+        return 126;
     } else if (!strcmp(mode, "exec") && argc > 2) {
         execv(argv[2], argv + 2);
         printf("exec 실패 errno=%d\n", errno);
