@@ -23,16 +23,16 @@ import java.io.OutputStream;
 import java.util.List;
 
 /**
- * 게스트 웹캠의 앱 쪽 (#420): 파일 소켓 {@code files/.wayland-rt/camera.sock} = 게스트 {@code /run/pocketop/camera.sock}.
- * 게스트 훅의 가짜 V4L2 장치(tools/hook-build/pocketop/camera.c)가 장치를 한 번 열 때마다 연결 하나로 붙는다 (T6). 규약은 그 파일 머리말:
+ * 게스트 웹캠의 앱 쪽: 파일 소켓 {@code files/.wayland-rt/camera.sock} = 게스트 {@code /run/pocketop/camera.sock}.
+ * 게스트 훅의 가짜 V4L2 장치(tools/hook-build/pocketop/camera.c)가 장치를 한 번 열 때마다 연결 하나로 붙는다. 규약은 그 파일 머리말:
  * <ul>
- * <li>{@code open <프로그램>} → {@code size <가로> <세로>}: 설정 {@code PocketopSettings.CAMERA_ORIENTATION} 의 크기 하나 (T9).</li>
- * <li>{@code on} → {@code ok} 뒤 프레임(머리 16바이트 + I420). 카메라는 여기서만 켠다 (T4).
- *     다른 연결이 찍는 중이면 {@code busy}(게스트 EBUSY, T8), 권한이 없으면 {@code denied}(게스트 EACCES)와 폰 권한 창.
+ * <li>{@code open <프로그램>} → {@code size <가로> <세로>}: 설정 {@code PocketopSettings.CAMERA_ORIENTATION} 의 크기 하나.</li>
+ * <li>{@code on} → {@code ok} 뒤 프레임(머리 16바이트 + I420). 카메라는 여기서만 켠다.
+ *     다른 연결이 찍는 중이면 {@code busy}(게스트 EBUSY), 권한이 없으면 {@code denied}(게스트 EACCES)와 폰 권한 창.
  *     카메라 고르기가 '끄기' 면 권한을 보지 않고 켜서 검은 프레임을 보낸다 (사용자 12-06).</li>
  * <li>{@code off} → 카메라를 끄고 끝 머리(크기 0). 연결이 끊겨도 끈다.</li>
  * </ul>
- * 메인 프로세스({@code PocketopService})에서 돈다 (T1): '사용 중'({@link MediaInUse})이 메인 프로세스 값이다.
+ * 메인 프로세스({@code PocketopService})에서 돈다: '사용 중'({@link MediaInUse})이 메인 프로세스 값이다.
  * 폴더가 앱 전용(0700)이라 Pocketop 의 uid 만 붙지만 붙은 쪽 uid 를 한 번 더 본다 ({@code command.CommandSocket} 과 같다).
  */
 public final class CameraFeed {
@@ -43,6 +43,12 @@ public final class CameraFeed {
     @android.annotation.SuppressLint("StaticFieldLeak")   // 쥐고 있는 것은 앱 Context 다 (get 이 getApplicationContext 로 바꿔 넣는다)
     private static CameraFeed instance;
 
+    /**
+     * 프로세스에 하나인 카메라 소켓 주인을 얻는다. 처음 부르면 만든다 (앱 Context 만 쥔다).
+     *
+     * @param c 아무 Context
+     * @return 프로세스에 하나인 것
+     */
     public static synchronized CameraFeed get(Context c) {
         if (instance == null) instance = new CameraFeed(c.getApplicationContext());
         return instance;
@@ -73,7 +79,7 @@ public final class CameraFeed {
 
     /**
      * 거절된 연결 c 가 켠 '카메라 권한 없음' 을 끈다 (c 가 null 이면 모두). 다른 거절된 연결이 남았으면 그대로 둔다.
-     * 찍는 세션의 까닭은 세션이 제 자리로 따로 켜고 끈다 (막힘 까닭 #460). 리뷰 지적: 세션이 없으니 연결이 끝나도 아무도 지우지 않았다
+     * 찍는 세션의 까닭은 세션이 제 자리로 따로 켜고 끈다. 리뷰 지적: 세션이 없으니 연결이 끝나도 아무도 지우지 않았다
      */
     private void clearDenied(Conn c) {
         synchronized (this) {
@@ -93,6 +99,7 @@ public final class CameraFeed {
         if (s != null) s.reselect();
     }
 
+    /** 카메라 소켓을 열고 받는 스레드를 띄운다 (메인 프로세스, {@code PocketopService}). 두 번째부터는 아무것도 하지 않는다. */
     public synchronized void start() {
         if (thread != null) return;
         thread = new Thread(this::serve, "pocketop-camera-accept");
@@ -143,8 +150,11 @@ public final class CameraFeed {
     private synchronized void release(Conn c) { if (owner == c) owner = null; }
 
     /**
-     * 상태 한 줄 (디버그 gui "camera status", #420 T12). 프레임을 꺼내는 길은 두지 않는다 (사용자 결정).
-     * headline = 머리줄 module 의 카메라·마이크 글 (폰 관문이 읽는 '머리줄 [...]' 안, #461)
+     * 상태 한 줄 (디버그 gui "camera status"). 프레임을 꺼내는 길은 두지 않는다 (사용자 결정).
+     * headline = 머리줄 module 의 카메라·마이크 글 (폰 관문이 읽는 '머리줄 [...]' 안)
+     *
+     * @param headline 머리줄의 카메라·마이크 글 (폰 관문이 읽는 '머리줄 [...]' 안)
+     * @return 상태 한 줄과 고를 목록
      */
     @NotShown("디버그 답")
     public static String status(String headline) {
@@ -177,6 +187,10 @@ public final class CameraFeed {
     /**
      * 디버그 {@code gui "camera use <번호|off>"}: 카메라 고르기 (설정 cameraFacing, 찍는 중이면 바로). 번호는 {@code gui "camera status"} 목록.
      * 메인 프로세스에서 부른다. 답
+     *
+     * @param c   아무 Context
+     * @param arg 목록의 번호 (1 부터) 또는 off·끄기
+     * @return 답 한 줄
      */
     @NotShown("디버그 답")
     public static String use(Context c, String arg) {
@@ -195,7 +209,7 @@ public final class CameraFeed {
                 java.util.Map.of(io.github.gjaku1031.pocketop.settings.PocketopSettings.CAMERA_FACING, ps.getString(io.github.gjaku1031.pocketop.settings.PocketopSettings.CAMERA_FACING))))
             return "꺼진 카메라는 여기서 켜지 않음: pocketop camera on (폰 허용) 또는 폰 화면의 카메라 타일";
         ps.setString(io.github.gjaku1031.pocketop.settings.PocketopSettings.CAMERA_FACING, key);
-        io.github.gjaku1031.pocketop.settings.SettingEffects.of(c).changed(io.github.gjaku1031.pocketop.settings.PocketopSettings.CAMERA_FACING);   // 설정 반영 표 (#459): 찍는 중이면 바로, 폰 타일 부제도
+        io.github.gjaku1031.pocketop.settings.SettingEffects.of(c).changed(io.github.gjaku1031.pocketop.settings.PocketopSettings.CAMERA_FACING);   // 설정 반영 표: 찍는 중이면 바로, 폰 타일 부제도
         Log.i(TAG, "고름: " + io.github.gjaku1031.pocketop.log.Masked.of(CameraList.label(key, list)) + " [" + key + "]");
         return "카메라 고름: " + CameraList.label(key, list) + (get(c).session() != null ? " (바로)" : " (다음에 켤 때부터)");
     }
@@ -275,7 +289,7 @@ public final class CameraFeed {
             } catch (ErrnoException e) {
                 Log.w(TAG, "게스트 소켓의 보내기 시간 한도를 걸지 못함", e);
             }
-            // 화면이 꺼져 있어도 카메라를 쓸 수 있게 포그라운드 서비스를 다시 건다 (T1, 마이크와 같은 길)
+            // 화면이 꺼져 있어도 카메라를 쓸 수 있게 포그라운드 서비스를 다시 건다 (마이크와 같은 길)
             io.github.gjaku1031.pocketop.media.MediaHost.opening(app);
             Log.i(TAG, "켬: " + prog + " 가 " + w + "x" + h + " 를 엶 (" + c.key + ")");
             CameraSession s = new CameraSession(app, c.portrait, w, h, fd.getFd(), prog, this::gone);

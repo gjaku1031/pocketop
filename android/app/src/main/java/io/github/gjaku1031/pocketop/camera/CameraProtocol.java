@@ -9,7 +9,7 @@ import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
 
 /**
- * 게스트 훅의 가짜 V4L2 장치(tools/hook-build/pocketop/camera.c)와 앱 사이 소켓 규약의 글·머리 (#420). {@link CameraFeed} 가 쓴다.
+ * 게스트 훅의 가짜 V4L2 장치(tools/hook-build/pocketop/camera.c)와 앱 사이 소켓 규약의 글·머리. {@link CameraFeed} 가 쓴다.
  * 요청 줄: {@code open <프로그램>}·{@code on}·{@code off}. 답 줄: {@code size W H}·{@code ok}·{@code busy}·{@code denied}.
  * 프레임 머리 16바이트(작은 끝): 표시 "DCAM", 가로, 세로, 크기 (0 = 스트림 끝). 머리는 hook 의 {@code struct dcam_head} 와 같다.
  * 안드로이드 클래스를 쓰지 않는다 (단위 시험).

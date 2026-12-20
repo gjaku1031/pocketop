@@ -2,7 +2,7 @@ package io.github.gjaku1031.pocketop.camera;
 
 import java.nio.ByteBuffer;
 
-/** 카메라 프레임을 게스트 형식(I420)으로 바꿔 소켓에 쓰는 네이티브 (cpp/pocketopcam.c, #420) */
+/** 카메라 프레임을 게스트 형식(I420)으로 바꿔 소켓에 쓰는 네이티브 (cpp/pocketopcam.c) */
 final class FrameSender {
     static { System.loadLibrary("pocketopcam"); }
 
