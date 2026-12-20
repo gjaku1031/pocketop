@@ -20,10 +20,57 @@ class RemoteCommandsTest {
         assertTrue(t.remoteDid.isEmpty(), "허용 전에는 우분투에 닿지 않는다");
         String msg = t.phone.messages.get(0);
         assertTrue(msg.contains("우분투의 프로그램이") && msg.contains("\"dev\"") && msg.contains("60분"), msg);
+        assertTrue(msg.contains("실제로 닿을 곳: \"me@192.0.2.10:22\"") && msg.contains("묻지 않고"), "닿을 곳과 묻지 않고 도는 것을 보인다: " + msg);
         t.phone.allow = true;
         Reply ok = t.run(Entrance.GUEST, "remote", "open", "dev", "15").reply();
         assertEquals(Exit.OK, ok.exit, ok.text);
         assertEquals(List.of("start dev 900", "shown dev"), t.remoteDid);
+        assertEquals("me@192.0.2.10:22", t.remoteTo, "창에 보인 곳을 통로 프로그램에 준다");
+    }
+
+    @Test void 통로_밖의_것이_설정된_Host_는_묻기_전에_거절한다() {
+        t.developer = true;
+        t.phone.allow = true;
+        t.remoteResolves = null;
+        Reply r = t.run(Entrance.GUEST, "remote", "open", "dev").reply();
+        assertTrue(r.error && r.text.contains("remoteforward"), r.text);
+        assertTrue(t.phone.asked.isEmpty());
+        assertTrue(t.remoteDid.isEmpty());
+    }
+
+    @Test void 폰의_파일과_기록을_다루는_명령은_통로로_부를_수_없다() {
+        t.developer = true;
+        t.phone.allow = true;
+        String[][] phoneOnly = {{"settings", "export", "~/.ssh/config"}, {"settings", "import", "~/x.json"}, {"font", "import", "~/a.ttf"},
+                {"theme", "import", "~/t.json"}, {"backup", "import", "~/b.tar"}, {"backup", "export"}, {"backup", "check"},
+                {"log", "read", "app"}, {"log", "export"}, {"remote", "open", "other"}};
+        for (String[] argv : phoneOnly) {
+            Reply r = t.run(Entrance.REMOTE, argv).reply();
+            assertEquals(Exit.NOT_FROM_SERVER, r.exit, String.join(" ", argv) + " → " + r.text);
+            assertTrue(r.text.contains("서버에서 부를 수 없음"), r.text);
+            assertTrue(t.run(Entrance.GUEST, argv).reply().exit != Exit.NOT_FROM_SERVER, "우분투에서는 된다: " + String.join(" ", argv));
+        }
+        t.phone.asked.clear();
+        t.run(Entrance.REMOTE, "settings", "export", "~/x");
+        assertTrue(t.phone.asked.isEmpty(), "묻지도 않는다");
+    }
+
+    @Test void 허용을_기다리는_동안_통로가_닫히면_허용해도_돌지_않는다() {
+        t.developer = true;
+        t.phone.allow = true;
+        t.stored.put("phoneTextSize", 20);
+        t.remoteLive = false;   // 폰이 묻는 동안 닫혔다고 친다 (몸통 바로 전에 본다)
+        Reply r = t.run(Entrance.REMOTE, "settings", "reset-all").reply();
+        assertTrue(r.error && r.text.contains("통로가 닫혀"), r.text);
+        assertEquals(1, t.phone.asked.size(), "허용은 물었다");
+        assertEquals(20, t.stored.get("phoneTextSize"), "그대로");
+    }
+
+    @Test void 서버에서_온_알림은_앞에_서버_이름이_붙는다() {
+        assertEquals(Exit.OK, t.run(Entrance.REMOTE, "notify", "빌드 끝").reply().exit);
+        assertTrue(t.shown.get(0).startsWith("서버 dev: 빌드 끝|"), t.shown.toString());
+        t.run(Entrance.GUEST, "notify", "그냥");
+        assertTrue(t.shown.get(1).startsWith("그냥|"), t.shown.toString());
     }
 
     @Test void 옵션처럼_보이는_이름과_넘는_시간은_묻기_전에_거절한다() {
@@ -41,7 +88,7 @@ class RemoteCommandsTest {
         t.developer = true;
         t.phone.allow = true;
         Reply r = t.run(Entrance.REMOTE, "remote", "open", "other").reply();
-        assertTrue(r.error, r.text);
+        assertEquals(Exit.NOT_FROM_SERVER, r.exit, r.text);
         assertTrue(t.phone.asked.isEmpty());
         assertTrue(t.remoteDid.isEmpty());
     }

@@ -1426,6 +1426,8 @@
     <string name="exit_unreachable">앱에 연결하지 못함 (Pocketop이 꺼져 있음)</string>
     <string name="exit_not_a_command">명령으로 둘 수 없는 일 (폰 화면에서만)</string>
     <string name="exit_too_often">너무 잦음 (잠시 뒤 다시)</string>
+    <string name="exit_not_from_server">서버에서는 부를 수 없음 (폰의 파일·기록을 다루는 명령)</string>
+    <string name="gate_not_from_server">%1$s 명령은 서버에서 부를 수 없음: 폰의 파일·기록을 다루거나 통로를 여는 명령. 폰의 우분투 터미널에서 부를 것</string>
     <string name="not_cmd_developer">개발자 옵션 켜기</string>
     <string name="not_cmd_developer_where">설정 &gt; 업데이트와 정보 &gt; 개발자 옵션</string>
     <string name="not_cmd_wireless">무선 디버깅 켜기</string>
@@ -1471,7 +1473,10 @@
     <string name="remote_open_desc">폰의 우분투가 ~/.ssh/config의 서버로 ssh 통로를 열어, 그 서버에서 폰의 pocketop 명령을 부를 수 있게 한다. 서버에는 셸을 주지 않고 명령만 받는다. 등급과 폰 허용은 우분투에서 부를 때와 같다. 닫거나 시간이 지나면(기본 %1$d분, 길게는 %2$d분) 닫히고, 앱을 다시 띄워도 저절로 열지 않는다.</string>
     <string name="remote_arg_host">~/.ssh/config의 Host 이름</string>
     <string name="remote_arg_minutes">열어 둘 시간(분). 기본 %1$d, %2$d~%3$d</string>
-    <string name="remote_open_warn">서버 %1$s에서 그 계정으로 도는 프로그램이 %2$d분 동안 폰의 pocketop 명령을 부를 수 있게 됨 (위험한 명령은 그때마다 폰에서 허용)</string>
+    <string name="remote_cannot_show">폰의 알림이 꺼져 있어 통로가 열려 있음을 보일 수 없음: Pocketop의 알림(원격 통로)을 켠 뒤 다시 열 것</string>
+    <string name="remote_gone">%1$s: 허용을 기다리는 동안 원격 통로가 닫혀 하지 않음</string>
+    <string name="remote_notify_from">서버 %1$s: %2$s</string>
+    <string name="remote_open_warn">서버 %1$s에서 그 계정으로 도는 프로그램이 %2$d분 동안 폰의 pocketop 명령을 부를 수 있게 됨.\n실제로 닿을 곳: %3$s\n개발자 옵션 등급 명령(설정 바꾸기·우분투 갱신·업데이트 받기 등)은 묻지 않고 돌고, 위험한 명령만 그때마다 폰에서 허용. 폰의 파일과 로그는 서버로 열지 않음</string>
     <string name="remote_opening">%1$s에 통로를 여는 중</string>
     <string name="remote_opened">%1$s와 통로를 엶 (%2$d분). 서버에서 ~/.pocketop/pocketop help</string>
     <string name="remote_closed">%1$s와의 통로를 닫음</string>
@@ -1481,7 +1486,6 @@
     <string name="remote_already">이미 %1$s와 통로가 열려 있음. 먼저 pocketop remote close</string>
     <string name="remote_bad_host">‘%1$s’는 쓸 수 없는 이름. ~/.ssh/config의 Host 이름(영문·숫자·._-)을 줄 것</string>
     <string name="remote_bad_minutes">시간은 %1$d~%2$d분</string>
-    <string name="remote_not_from_remote">통로로 온 부름은 통로를 열 수 없음. 폰의 우분투에서 열 것</string>
     <string name="remote_close_title">원격 통로 닫기</string>
     <string name="remote_close_desc">열린 원격 통로를 닫는다. 서버에 둔 통로 토큰과 소켓을 지운다.</string>
     <string name="remote_status_title">원격 통로 상태</string>

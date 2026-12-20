@@ -37,6 +37,8 @@ public final class Exchange {
     private final Entrance from;
     /** 원격 통로로 왔으면 그 서버의 이름 (허용 창의 머리글). 아니면 null */
     private final String server;
+    /** 들어온 길이 아직 열려 있는가 (원격 통로가 닫히면 false) */
+    private final java.util.function.BooleanSupplier live;
 
     /**
      * @param commands 명령 코어
@@ -51,8 +53,17 @@ public final class Exchange {
      * @param from     입구
      * @param server   원격 통로({@link Entrance#REMOTE})면 그 서버의 이름 (~/.ssh/config 의 Host), 아니면 null
      */
-    public Exchange(Commands commands, Phone phone, Entrance from, String server) {
-        this.commands = commands; this.phone = phone; this.from = from; this.server = server;
+    public Exchange(Commands commands, Phone phone, Entrance from, String server) { this(commands, phone, from, server, () -> true); }
+
+    /**
+     * @param commands 명령 코어
+     * @param phone    폰 모달로 묻는 길
+     * @param from     입구
+     * @param server   원격 통로면 그 서버의 이름, 아니면 null
+     * @param live     들어온 통로가 아직 열려 있으면 true. 닫혔으면 폰이 허용했어도 몸통을 돌지 않는다
+     */
+    public Exchange(Commands commands, Phone phone, Entrance from, String server, java.util.function.BooleanSupplier live) {
+        this.commands = commands; this.phone = phone; this.from = from; this.server = server; this.live = live;
     }
 
     /** 읽은 명령의 명령줄 이름과 답 */
@@ -67,7 +78,7 @@ public final class Exchange {
     public Result run(List<String> argv, Consumer<String> progress) {
         Commands.Parsed p = commands.parse(argv);
         if (p.command == null) return new Result(null, Reply.fail(p.error, p.exit));
-        Reply r = commands.run(new Call(p.command, p.args, Commands.phoneIo(phone, from, server, progress)));
+        Reply r = commands.run(new Call(p.command, p.args, Commands.phoneIo(phone, from, server, live, progress)));
         return new Result(p.command.cli(), r);
     }
 

@@ -2,11 +2,14 @@
 """원격 통로 (pocketop remote open, docs/REMOTE.md). 원본: 저장소 guest/assets/linux/pocketop-remote — 앱이 켤 때마다 덮어쓰니 여기서 고치지 않는다.
 
 앱이 사람의 `pocketop remote open <Host>` 를 받아 띄운다. 직접 부르지 않는다.
-usage: pocketop-remote <Host> <초>      (통로 토큰 한 줄은 표준 입력으로: 명령줄 인자에 두지 않는다)
+usage: pocketop-remote --resolve <Host>          닿을 곳 한 줄 (@dest user@hostname:port [via …]) 또는 @fail
+       pocketop-remote <Host> <초> <닿을 곳>       (통로 토큰 한 줄은 표준 입력으로: 명령줄 인자에 두지 않는다)
 
 하는 일
 1. <Host> 가 ~/.ssh/config 의 Host 이름인지 본다 (와일드카드·부정·Include 한 파일의 이름은 받지 않는다). ssh 의 옵션으로 읽히지 않게
    이름의 글자를 좁히고 ssh 에는 `--` 뒤에 준다. 키·비밀번호는 받지 않고 BatchMode 라 묻지 않는다. 호스트 키 확인은 끄지 않는다.
+   `ssh -G` 로 풀린 설정을 읽어, 우리 -R 말고 딸려 열릴 것(LocalForward·RemoteForward·DynamicForward·Tunnel, 배경으로 떨어지기 등)이
+   있는 Host 는 열지 않는다. 앱이 허용 창에 보인 닿을 곳(user@hostname:port, 거쳐 가는 곳)과 지금 풀린 값이 다르면 열지 않는다.
 2. 서버의 ~/.pocketop/ (0700) 에 명령줄 클라이언트 `pocketop` 하나를 놓는다 (서버의 python3 로).
 3. `ssh -R <서버의 ~/.pocketop/r-<무작위>.sock>:<우분투의 앱 소켓>` 을 연다. 셸은 열지 않는다: 통로 끝은 앱의 명령 소켓 하나이고,
    그 소켓은 첫 줄이 통로 토큰이어야 명령 코어로 넘긴다 (command.CommandSocket). 토큰은 이 통로에만 쓰이고 닫히면 앱이 버린다.
@@ -34,9 +37,18 @@ SSH = os.environ.get("POCKETOP_SSH", "ssh")
 # 셸에 그대로 쳐도 되고 ssh 의 옵션(-)·토큰(%)으로 읽히지 않는 이름. 앱의 remote.RemoteHost 와 같다
 HOST = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_.-]{0,63}")
 TOKEN = re.compile(r"[0-9a-f]{64}")
-# 사람이 고른 설정 밖의 것은 열지 않는다: 에이전트·X11 넘기기, 터미널, 로컬 명령
+# 사람이 고른 설정 밖의 것은 열지 않는다: 에이전트·X11 넘기기, 터미널, 로컬 명령, 원격 명령 바꾸기, tun 장치.
+# 연결을 나눠 쓰지 않는다 (ControlMaster): 마스터가 배경에 남아 닫은 뒤에도 config 의 포워딩이 살아 있거나, 이미 열린 마스터를 타서 이 옵션들이 안 걸린다.
+# 명령줄의 -o 가 config 보다 앞선다. config 의 *Forward 는 -o 로 지울 수 없어(ClearAllForwardings 는 우리 -R 까지 지운다) forbidden() 이 거절한다
 OPTIONS = ["-T", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10", "-o", "ServerAliveInterval=15", "-o", "ServerAliveCountMax=3",
-           "-o", "ForwardAgent=no", "-o", "ForwardX11=no", "-o", "PermitLocalCommand=no", "-o", "LogLevel=ERROR"]
+           "-o", "ForwardAgent=no", "-o", "ForwardX11=no", "-o", "ForwardX11Trusted=no", "-o", "PermitLocalCommand=no",
+           "-o", "ControlMaster=no", "-o", "ControlPath=none", "-o", "ControlPersist=no", "-o", "Tunnel=no", "-o", "RemoteCommand=none",
+           "-o", "LogLevel=ERROR"]
+# ssh -G 의 열쇠: 하나라도 있으면 열지 않는다 (서버 → 폰 방향으로 다른 길이 열린다)
+FORWARDS = ("localforward", "remoteforward", "dynamicforward")
+# ssh -G 의 열쇠와 받아도 되는 값: 다르면 열지 않는다 (배경으로 떨어진 ssh 가 앱 모르게 남거나, 토큰을 못 건네거나, 원격 명령이 돌지 않는다)
+MUST = {"tunnel": ("false", "no"), "forkafterauthentication": ("no",), "stdinnull": ("no",), "sessiontype": ("default",),
+        "controlmaster": ("false", "no"), "forwardagent": ("no",), "forwardx11": ("no",)}
 # 거쳐 갈 서버에 붙는 ssh 는 BatchMode 를 물려받지 않는다: 그것이 묻는 것도 답 없이 실패하게
 SILENT = {"SSH_ASKPASS": "/usr/bin/false", "SSH_ASKPASS_REQUIRE": "force"}
 if os.environ.get("POCKETOP_SSH_CONFIG"):
@@ -160,6 +172,40 @@ def client_for_server():
     return text.replace(marker, "\nREMOTE = True\n", 1)
 
 
+def clean(text, limit=200):
+    """서버·ssh 가 준 글을 폰의 글·터미널에 실어도 되게: 제어 글자(ESC 시퀀스 포함)와 방향 글자는 ? 로, 길이는 limit 까지"""
+    s = "".join("?" if ord(c) < 0x20 or 0x7f <= ord(c) < 0xa0 or 0x200e <= ord(c) <= 0x200f or 0x202a <= ord(c) <= 0x202e
+                or 0x2066 <= ord(c) <= 0x2069 else c for c in text)
+    return s[:limit]
+
+
+def resolve(host, env):
+    """ssh -G 로 풀린 설정 → (닿을 곳 한 줄, None) 또는 (None, 열지 않는 까닭)"""
+    try:
+        r = subprocess.run([SSH] + OPTIONS + ["-G", "--", host], stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                           universal_newlines=True, timeout=15, env=env)
+    except subprocess.TimeoutExpired:
+        return None, t("ssh 설정을 읽지 못함", "Couldn’t read the ssh settings")
+    if r.returncode != 0:
+        return None, t("ssh 설정을 읽지 못함: ", "Couldn’t read the ssh settings: ") + clean((r.stderr.strip().splitlines() or [""])[-1])
+    conf = {}
+    for line in r.stdout.splitlines():
+        k, _, v = line.partition(" ")
+        conf.setdefault(k.lower(), []).append(v.strip())
+    bad = [k for k in FORWARDS if k in conf]
+    bad += [k for k, ok in MUST.items() if k in conf and conf[k][0].lower() not in ok]
+    if bad:
+        return None, t("이 Host 에는 통로 밖의 것(%s)이 설정되어 있어 열지 않음: ~/.ssh/config 에 통로용 Host 를 따로 둘 것",
+                       "This Host has settings beyond the tunnel (%s), so it won’t be opened: add a separate Host for the tunnel in ~/.ssh/config") % ", ".join(bad)
+    one = lambda k: (conf.get(k) or [""])[0]
+    dest = "%s@%s:%s" % (one("user"), one("hostname"), one("port"))
+    if one("proxyjump") not in ("", "none"):
+        dest += " via " + one("proxyjump")
+    elif one("proxycommand") not in ("", "none"):
+        dest += " via ProxyCommand"
+    return clean(dest), None
+
+
 def ssh_failed(err):
     """ssh 의 표준 오류 → 사람이 할 일 한 줄"""
     e = err.lower()
@@ -171,23 +217,39 @@ def ssh_failed(err):
         return t("서버가 소켓 넘기기를 막음 (sshd 의 AllowStreamLocalForwarding)", "The server does not allow socket forwarding (sshd AllowStreamLocalForwarding)")
     if "command not found" in e or "python3: not found" in e or "no such file" in e:
         return t("서버에 python3 가 없음", "python3 is missing on the server")
+    # ssh 는 기계가 읽을 오류 코드를 주지 않는다: 위는 OpenSSH 의 영어 글로 가른 것. 모르면 마지막 줄을 다듬어 그대로
     tail = err.strip().splitlines()[-1:] or [""]
-    return t("서버에 붙지 못함: ", "Couldn’t connect to the server: ") + tail[0][:200]
+    return t("서버에 붙지 못함: ", "Couldn’t connect to the server: ") + clean(tail[0])
 
 
 def main(argv):
-    if len(argv) != 2 or not HOST.fullmatch(argv[0]) or not argv[1].isdigit():
-        out("@fail " + t("쓰는 법: pocketop-remote <Host> <초>", "usage: pocketop-remote <Host> <seconds>"))
+    resolving = len(argv) == 2 and argv[0] == "--resolve"
+    if resolving:
+        argv = argv[1:]
+    if not resolving and (len(argv) != 3 or not argv[1].isdigit()) or not HOST.fullmatch(argv[0]):
+        out("@fail " + t("쓰는 법: pocketop-remote <Host> <초> <닿을 곳>", "usage: pocketop-remote <Host> <seconds> <destination>"))
         return 2
-    host, seconds = argv[0], min(int(argv[1]), MAX_SECONDS)
+    host = argv[0]
     if host not in hosts():
         out("@fail " + t("~/.ssh/config 에 Host %s 가 없음 (Include 한 파일과 와일드카드는 보지 않음)", "Host %s is not in ~/.ssh/config (Include files and wildcards are not read)") % host)
+        return 2
+    env = dict(os.environ, **SILENT)
+    dest, why = resolve(host, env)
+    if why:
+        out("@fail " + why)
+        return 2
+    if resolving:
+        out("@dest " + dest)
+        return 0
+    seconds, shown = min(int(argv[1]), MAX_SECONDS), argv[2]
+    if dest != shown:
+        # 허용 창에 보인 곳과 지금 풀린 곳이 다르다: 그 사이에 config 가 바뀌었다
+        out("@fail " + t("허용한 뒤 Host %s 의 닿을 곳이 바뀜 (%s → %s): 다시 열 것", "Host %s now points elsewhere (%s → %s): open it again") % (host, clean(shown), dest))
         return 2
     token = sys.stdin.readline().strip()
     if not TOKEN.fullmatch(token):
         out("@fail token")
         return 2
-    env = dict(os.environ, **SILENT)
 
     # 1) 서버 맞추기: 클라이언트를 놓고 홈을 듣는다
     program = "CLIENT = %r\n%s" % (client_for_server(), PREPARE)

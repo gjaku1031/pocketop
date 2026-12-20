@@ -42,12 +42,21 @@ public final class RemoteTunnel {
         /**
          * 통로 프로그램을 띄워 열릴 때까지 기다린다.
          * @param host    ~/.ssh/config 의 Host 이름 ({@link #HOST} 를 지났다)
+         * @param destination 허용 창에 보인 닿을 곳 ({@link #resolve}). 프로그램이 다시 풀어 다르면 열지 않는다
          * @param token   통로 토큰 (프로그램의 표준 입력으로 준다)
          * @param seconds 시간 한도. 프로그램도 이만큼 지나면 스스로 닫는다
          * @return 열린 통로
          * @throws IOException 열지 못함. 메시지는 사람이 읽을 한 줄 (앱의 언어)
          */
-        Running start(String host, String token, long seconds) throws IOException;
+        Running start(String host, String destination, String token, long seconds) throws IOException;
+
+        /**
+         * ssh 설정에서 이 Host 가 실제로 닿을 곳을 읽는다 ({@code ssh -G}). 통로 밖의 것(다른 포워딩 등)이 설정된 Host 는 거절한다.
+         * @param host ~/.ssh/config 의 Host 이름 ({@link #HOST} 를 지났다)
+         * @return 닿을 곳 한 줄 ({@code user@hostname:port}, 거쳐 가면 {@code via …})
+         * @throws IOException 읽지 못했거나 열 수 없는 Host. 메시지는 사람이 읽을 한 줄
+         */
+        String resolve(String host) throws IOException;
 
         /** @return 단조 시계 (ms) */
         long now();
@@ -58,6 +67,9 @@ public final class RemoteTunnel {
 
     /** 폰에 보이는 표시 (열려 있는 동안의 알림과 '닫기') */
     public interface Display {
+        /** @return 열려 있음을 폰에 보일 수 있으면 true (알림이 꺼져 있으면 false: 그러면 열지 않는다) */
+        boolean canShow();
+
         /**
          * @param host  서버 이름
          * @param until 닫히는 때 (벽시계 ms)
@@ -74,6 +86,8 @@ public final class RemoteTunnel {
     // 아래는 이 객체의 잠금 아래에서만
     private String host, token;
     private long until, untilWall;
+    /** 통로마다 늘리는 수: 닫힌 통로로 받아 둔 부름이 다음 통로에서 돌지 않게 ({@link #peer}) */
+    private long generation;
     private Running running;
     private boolean opening, cancelled;
 
@@ -90,15 +104,29 @@ public final class RemoteTunnel {
     public static boolean validHost(String host) { return host != null && HOST.matcher(host).matches(); }
 
     /**
+     * 이 Host 가 닿을 곳을 읽는다 (허용 창에 보이려고). 그 값을 {@link #open} 에 주면 통로 프로그램이 다시 읽어 같을 때만 연다.
+     * @param host ~/.ssh/config 의 Host 이름
+     * @return 닿을 곳 한 줄 ({@code user@hostname:port [via …]})
+     * @throws IOException 읽지 못했거나 열 수 없는 Host (사람이 읽을 까닭)
+     */
+    public String destination(String host) throws IOException {
+        if (!validHost(host)) throw new ShownFailure(Texts.get(R.string.remote_bad_host, host));
+        return port.resolve(host);
+    }
+
+    /**
      * 통로를 연다. 이미 다른 서버와 열려 있으면 열지 않는다. 열릴 때까지(서버에 붙고 소켓 넘기기가 될 때까지) 돌아오지 않는다.
      * @param host    ~/.ssh/config 의 Host 이름
      * @param minutes 시간 한도 (분, {@link #MIN_MINUTES}~{@link #MAX_MINUTES})
+     * @param destination 사람이 허용 창에서 본 닿을 곳 ({@link #destination}). 지금 풀린 곳이 다르면 열지 않는다
      * @return 한 일 한 줄 (앱의 언어)
      * @throws IOException 열지 못함 (사람이 읽을 까닭)
      */
-    public String open(String host, int minutes) throws IOException {
+    public String open(String host, int minutes, String destination) throws IOException {
         if (!validHost(host)) throw new ShownFailure(Texts.get(R.string.remote_bad_host, host));
         if (minutes < MIN_MINUTES || minutes > MAX_MINUTES) throw new ShownFailure(Texts.get(R.string.remote_bad_minutes, MIN_MINUTES, MAX_MINUTES));
+        if (!display.canShow()) throw new ShownFailure(Texts.get(R.string.remote_cannot_show));
+        if (destination == null || destination.isEmpty()) throw new ShownFailure(Texts.get(R.string.remote_open_failed));
         String t;
         synchronized (this) {
             check();
@@ -111,7 +139,7 @@ public final class RemoteTunnel {
         Running r = null;
         boolean drop;
         try {
-            r = port.start(host, t, minutes * 60L);
+            r = port.start(host, destination, t, minutes * 60L);
         } finally {
             synchronized (this) {
                 opening = false;
@@ -122,6 +150,7 @@ public final class RemoteTunnel {
                     this.running = r;
                     this.until = port.now() + minutes * 60_000L;
                     this.untilWall = port.wall() + minutes * 60_000L;
+                    this.generation++;
                 }
             }
         }
@@ -170,13 +199,42 @@ public final class RemoteTunnel {
      */
     public String server(String first) {
         String h, t;
-        synchronized (this) {
+        synchronized (this) {   // peer() 가 이 잠금을 쥔 채 부른다 (같은 스레드라 다시 쥘 수 있다)
             if (running == null || port.now() >= until) return null;
             h = host;
             t = token;
         }
         byte[] want = (HELLO + t).getBytes(StandardCharsets.UTF_8);
         return first != null && MessageDigest.isEqual(want, first.getBytes(StandardCharsets.UTF_8)) ? h : null;
+    }
+
+    /** 통로로 붙은 쪽: 서버 이름과, 그 통로가 아직 열려 있는지 */
+    public interface Peer {
+        /** @return 서버 이름 (폰이 연 Host) */
+        String host();
+        /** @return 붙을 때의 통로가 아직 열려 있고 시간이 남았으면 true (닫혔다 다시 열린 통로는 다른 통로다) */
+        boolean open();
+    }
+
+    /**
+     * {@link #server} 와 같되, 뒤에 그 통로가 아직 열려 있는지 물을 수 있다 (폰 허용을 기다리는 동안 닫혔으면 돌지 않게).
+     * @param first 붙은 쪽이 보낸 첫 줄
+     * @return 맞으면 그 통로의 붙은 쪽, 아니면 null
+     */
+    public Peer peer(String first) {
+        long g;
+        String h;
+        synchronized (this) {
+            g = generation;
+            h = server(first);
+            if (h == null) return null;
+        }
+        return new Peer() {
+            @Override public String host() { return h; }
+            @Override public boolean open() {
+                synchronized (RemoteTunnel.this) { return running != null && generation == g && port.now() < until; }
+            }
+        };
     }
 
     /** @return 지금 열린 통로의 서버 이름. 없으면 null */

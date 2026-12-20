@@ -25,9 +25,11 @@ public enum Exit {
     /** 명령으로 두지 않는 일: 폰 화면에서만 된다 ({@link NotCommands}) */
     NOT_A_COMMAND(6, R.string.exit_not_a_command),
     /** 너무 잦다: 잠시 뒤 다시 (알림 쏟아짐 막기) */
-    TOO_OFTEN(7, R.string.exit_too_often);
+    TOO_OFTEN(7, R.string.exit_too_often),
+    /** 원격 통로(서버)로는 부를 수 없는 명령: 폰의 파일·기록을 다루거나 통로를 연다 ({@link Command#phoneOnly}) */
+    NOT_FROM_SERVER(8, R.string.exit_not_from_server);
 
-    /** 종료 코드 (0~7) */
+    /** 종료 코드 (0~8) */
     public final int code;
     @StringRes private final int label;
 
