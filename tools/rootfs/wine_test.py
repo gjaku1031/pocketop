@@ -375,6 +375,17 @@ class Wrapper(unittest.TestCase):
                 sys.stdin = stdin
         self.assertEqual(["opening.py", "prepare", "fex_cache", "tray.py", "exec"], order)
 
+    def running(self, *args):
+        """도는 프로세스 (인자는 그 명령줄에 남는다). 새 프로그램이 뜬 뒤에 돌려준다: Popen 은 exec 가 시작되면 돌아오는데,
+        커널은 그 뒤에야 새 명령줄을 붙이므로 그 사이 /proc/<번호>/cmdline 은 비었거나 부모의 것이다 (CI 에서 가끔 실패했다. 12-20 에 이 서버에서 Popen 바로 뒤에 읽어 2000 번 중 57~1194 번 재현)"""
+        p = subprocess.Popen([sys.executable, "-c", "import sys, time; print('뜸', flush=True); time.sleep(30)", *args],
+                             stdout=subprocess.PIPE, text=True)
+        self.addCleanup(p.wait)
+        self.addCleanup(p.kill)
+        self.addCleanup(p.stdout.close)
+        self.assertEqual("뜸\n", p.stdout.readline())
+        return p
+
     def test_tray_number(self):
         """도우미의 번호는 그 폴더의 tray.py 일 때만 믿는다: 빈 파일·0·다른 프로세스의 번호에는 신호를 보내지 않는다 (0 이면 kill 이 제 묶음 전부에 보낸다)"""
         os.makedirs(self.prefix)
@@ -384,13 +395,11 @@ class Wrapper(unittest.TestCase):
             with open(number, "w") as f:
                 f.write(text)
             self.assertIsNone(wrapper.tray_pid(self.prefix), repr(text))
-        other = subprocess.Popen(["sleep", "30"])
-        self.addCleanup(other.kill)
+        other = self.running()
         with open(number, "w") as f:
             f.write("%d\n" % other.pid)
         self.assertIsNone(wrapper.tray_pid(self.prefix), "번호를 다시 받은 다른 프로세스")
-        tray = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(30)", os.path.join(wrapper.HERE, "tray.py"), self.prefix])
-        self.addCleanup(tray.kill)
+        tray = self.running(os.path.join(wrapper.HERE, "tray.py"), self.prefix)
         with open(number, "w") as f:
             f.write("%d\n" % tray.pid)
         self.assertEqual(tray.pid, wrapper.tray_pid(self.prefix))
@@ -404,8 +413,7 @@ class Wrapper(unittest.TestCase):
         fcntl.flock(lock, fcntl.LOCK_EX)
         with open(self.prefix + "/.pocketop-tray.pid", "w") as f:
             f.write("")
-        other = subprocess.Popen(["sleep", "30"])
-        self.addCleanup(other.kill)
+        other = self.running()
         for text in ("", "%d\n" % other.pid):
             with open(self.prefix + "/.pocketop-tray.pid", "w") as f:
                 f.write(text)
