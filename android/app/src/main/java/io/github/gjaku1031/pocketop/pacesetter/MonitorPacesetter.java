@@ -310,10 +310,15 @@ public final class MonitorPacesetter {
         notices.withdraw(ASK_PAIR);
         nm.cancel(NOTE_PAIRING);
         releaseWhy = null;
-        if (busy || status == PacesetterStatus.APPLIED || status == PacesetterStatus.IGNORED) { turnOff(); return; }
-        unschedule();
-        record.pairingEnded(false);
-        set(PacesetterStatus.NOT_USED, null);
+        if (busy || status == PacesetterStatus.APPLIED || status == PacesetterStatus.IGNORED) turnOff();
+        else {
+            unschedule();
+            record.pairingEnded(false);
+            set(PacesetterStatus.NOT_USED, null);
+        }
+        // 일꾼 상주(ADR-0073)는 무선 디버깅 없이 건 지정을 풀 수 있는 유일한 길이다 (리뷰 B1): 뒷 스레드의 앞 일(걸기·위의 풀기) 뒤에서 상주로 남은
+        // 지정을 보고 푼 다음에 상주를 내린다. 셸 길로는 더 붙지 않는다
+        worker.execute(() -> Log.i(TAG, "무선 디버깅 쓰지 않음 → " + flow.releaseThenQuit(false, false, () -> shellWorker.quit("무선 디버깅 쓰지 않음"))));
     }
 
     /** 걸어 둔 것을 푼다. 뒷 스레드가 바쁘면 그 일이 끝난 뒤에 ({@link #offWhileBusy}) */
@@ -339,9 +344,20 @@ public final class MonitorPacesetter {
      * 뒷 스레드가 바쁘면 줄을 세워 두고 그 일이 끝난 뒤에 한다. 상태는 그대로(NO_MONITOR 등) 두고 결과는 로그로만.
      * 붙을 수 없으면(무선 디버깅 꺼짐 등) 그대로 둔다: 같은 모니터를 다시 꽂으면 물리 id 가 같아 그 지정이 바로 살아나고, 어차피 다시 건다
      */
-    private void release(@NotShown("로그") String why) {
+    private void release(@NotShown("로그") String why) { release(why, false); }
+
+    /** @param asked 일꾼 상주가 살아 있는지 방금 다시 물었다 */
+    private void release(@NotShown("로그") String why, boolean asked) {
         if (!use()) return;   // 걸어 둔 것은 쓰기를 끌 때 풀었다 (useChanged)
         if (!PacesetterFlow.canRelease(conditions())) {
+            if (!asked) {
+                // "상주가 없다" 는 마지막으로 물었을 때의 것이다 (리뷰 R1): 뒷 스레드에서 한 번 다시 묻고 정한다
+                worker.execute(() -> {
+                    shellWorker.call(io.github.gjaku1031.pocketop.shellworker.WorkerRequest.of(io.github.gjaku1031.pocketop.shellworker.WorkerVerb.WHO));
+                    main.post(() -> { if (!monitor()) release(why, true); });
+                });
+                return;
+            }
             Log.i(TAG, why + ": 남은 강제 지정을 보지 못함 (일꾼 상주도, adb·페어링·무선 디버깅도 없다) — 다음에 꽂을 때 다시 건다");
             return;
         }
@@ -372,12 +388,15 @@ public final class MonitorPacesetter {
         again = null;
         releaseWhy = null;
         if (started) app.getContentResolver().unregisterContentObserver(wirelessWatch);
-        if (!use() || !PacesetterFlow.canRelease(conditions()))
-            return java.util.concurrent.CompletableFuture.completedFuture("풀지 못함 (adb·페어링·무선 디버깅이 없다)");
+        // 셸 길은 쓰기가 켜져 있고 조건이 맞을 때만. 일꾼 상주는 뒷 스레드에서 다시 묻는다(리뷰 R1). 상주는 풀기가 끝난 뒤에 같은 뒷 스레드에서
+        // 끝낸다 (리뷰 R2): 앞 일이 길어 이 Future 를 기다리는 쪽이 먼저 시한을 넘겨도, 상주가 풀기를 앞질러 끝나지 않는다
+        boolean shell = use() && PacesetterFlow.canRelease(conditions());
         return worker.submit(() -> {
-            PacesetterFlow.Outcome o = flow.release();
-            for (String line : o.trace()) Log.i(TAG, "  " + line);
-            return o.status() + ": " + o.text();
+            if (!shellWorker.alive())
+                shellWorker.call(io.github.gjaku1031.pocketop.shellworker.WorkerRequest.of(io.github.gjaku1031.pocketop.shellworker.WorkerVerb.WHO));
+            String line = flow.releaseThenQuit(true, shell, shellWorker::stopForQuit);
+            Log.i(TAG, "Pocketop 종료 → " + line);
+            return line.replace("\n", " · ");
         });
     }
 

@@ -70,18 +70,7 @@ final class AndroidPocketopQuit implements PocketopQuit.Device {
                     io.github.gjaku1031.pocketop.shellinput.ShellInput.of(app).stopForQuit();
                     return io.github.gjaku1031.pocketop.connectrace.ConnectRace.of(app).stopForQuit(RACE_MS);
                 }).get(RACE_MS + MAIN_MS, TimeUnit.MILLISECONDS);
-            case PACESETTER: {
-                String released;
-                try {
-                    released = onMain(() -> io.github.gjaku1031.pocketop.pacesetter.MonitorPacesetter.of(app).releaseForQuit()).get(PACESETTER_MS, TimeUnit.MILLISECONDS);
-                } catch (java.util.concurrent.ExecutionException | java.util.concurrent.TimeoutException e) {
-                    // 풀기가 막혀도 상주는 끝낸다
-                    Log.w(TAG, "기준 화면 풀기를 기다리지 못함", e);
-                    released = "기준 화면 풀기를 기다리지 못함";
-                }
-                // 풀기도 일꾼 상주에게 맡겼을 수 있어 그 뒤에 끝낸다 (셸 uid 라 앱을 내려도 남는다, ADR-0073)
-                return released + " · " + io.github.gjaku1031.pocketop.shellworker.ShellWorker.of(app).stopForQuit();
-            }
+            case PACESETTER: return onMain(() -> io.github.gjaku1031.pocketop.pacesetter.MonitorPacesetter.of(app).releaseForQuit()).get(PACESETTER_MS, TimeUnit.MILLISECONDS);
             case MOONLIGHT: return moonlight();
             case DESKTOP:
                 return onMain(() -> {

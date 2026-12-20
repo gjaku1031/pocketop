@@ -150,7 +150,7 @@ public final class UsageSampler {
             shell.start(ShellUsage.script(Process.myUid(), (int) (PERIOD_MS / 1000)), shellOut);
             return;
         }
-        if (r.limited()) return;   // 다음 표본에 다시
+        if (r.limited() || r.busy()) return;   // 횟수를 넘었거나 상주가 앞 일(메모리 정리)을 하는 중: 다음 표본에 다시
         if (!r.ok()) {
             // 까닭은 로그로만 (화면에는 셸이 끝났을 때와 같은 글)
             Log.i(TAG, "일꾼 상주가 사용량을 못 읽음: " + r.why());

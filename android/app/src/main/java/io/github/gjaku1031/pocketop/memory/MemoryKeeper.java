@@ -92,6 +92,7 @@ public final class MemoryKeeper {
     @NotShown("로그")
     static String byWorker(String why, WorkerDoor.Reply w) {
         if (w.limited()) return "kill-all 건너뜀 (" + why + "): 일꾼 상주가 1분에 한 번만 받음";
+        if (w.busy()) return "kill-all 건너뜀 (" + why + "): 일꾼 상주가 앞 일을 하는 중 — 다음 차례에";
         if (!w.ok()) return "kill-all 실패 (" + why + ", 일꾼 상주): " + w.why();
         MemoryTrim.Result m = MemoryTrim.parse(w.out());
         return (m != null ? MemoryTrim.describe(why, m) : "kill-all (" + why + "): MemAvailable 을 못 읽음 — " + w.out().trim()) + " · 일꾼 상주";

@@ -24,7 +24,9 @@ import java.util.concurrent.Executors;
  * <p>
  * 띄우는 때({@link #ensure})는 다른 상주와 같다: 앱 시작, 무선 디버깅 켜짐, 페어링 ({@code connectrace.ConnectRace} 의 셸 길이 열릴 때).
  * 이미 떠 있고 지금 APK 의 것이면 셸에 붙지 않는다. 앱이 새로 깔렸으면 새 상주가 옛것을 갈아 치운다.
- * 설정 '무선 디버깅 쓰기' 를 끄면 문으로 끝내라고 하고 더 맡기지 않는다. 프로세스에 하나 ({@link #of}), 메인 프로세스에서만. 로그 태그 {@value #TAG}.
+ * 쓰는 도중 상주가 사라지면(adbd 재시작 등) 셸 길이 열려 있을 때 한 번 다시 띄운다 (리뷰 R3).
+ * 설정 '무선 디버깅 쓰기' 를 끄거나 Pocketop 을 끝내면, 기준 화면 쪽이 상주로 남은 강제 지정을 푼 <b>뒤에</b> {@link #quit} 로 끝낸다
+ * ({@code MonitorPacesetter}, 리뷰 B1·R2). 프로세스에 하나 ({@link #of}), 메인 프로세스에서만. 로그 태그 {@value #TAG}.
  */
 @NotShown("로그")
 public final class ShellWorker {
@@ -36,6 +38,10 @@ public final class ShellWorker {
     /** 띄운 뒤 문이 열리기를 기다리는 횟수와 간격 */
     private static final int WAIT_TRIES = 6;
     private static final long WAIT_MS = 500;
+    /** 잇달아 이만큼 바쁘다고 하면({@link WorkerDoor#BUSY}) 닿지 않은 것으로 본다: 포트를 잡고 답하지 않는 것에 셸 길을 막히지 않게 */
+    static final int BUSY_LIMIT = 3;
+    /** 끝낼 때 바쁘다고 하면 이만큼 쉬고 한 번 더 */
+    private static final long QUIT_RETRY_MS = 3_000;
 
     @android.annotation.SuppressLint("StaticFieldLeak")   // 쥐고 있는 것은 앱 Context 다
     private static ShellWorker instance;
@@ -62,6 +68,8 @@ public final class ShellWorker {
     /** 마지막으로 문에 닿았는가 (아무 스레드에서 읽는다) */
     private volatile boolean alive;
     private volatile boolean quitting;
+    /** 잇달아 바쁘다고 한 횟수 */
+    private int busies;
     private boolean following;
 
     private ShellWorker(Context c) {
@@ -84,11 +92,11 @@ public final class ShellWorker {
 
     /**
      * 상주가 살아 있다고 보는가: 마지막으로 문에 물었을 때 닿았다. 싸다 (메인 스레드에서도 부른다). 맞지 않을 수 있다: 맡겨 보다 닿지 않으면 바로 false 가 되고,
-     * 부른 쪽은 셸 길로 간다.
+     * 부른 쪽은 셸 길로 간다. 설정 '무선 디버깅 쓰기' 는 보지 않는다: 그것은 셸 길을 써도 되는가이고, 쓰기를 끈 순간에도 상주로 강제 지정을 풀어야 한다 (리뷰 B1).
      *
      * @return 살아 있다고 본다
      */
-    public boolean alive() { return alive && use() && !quitting; }
+    public boolean alive() { return alive && !quitting; }
 
     /**
      * {@link #alive} 가 바뀔 때 부를 것 (메인 스레드에서 부른다).
@@ -102,17 +110,36 @@ public final class ShellWorker {
         alive = now;
         Log.i(TAG, now ? "일꾼 상주에 닿음: 셸 일은 상주가 한다" : "일꾼 상주에 닿지 않음: 셸 길로 간다");
         main.post(() -> { for (Runnable r : new ArrayList<>(observers)) r.run(); });
+        // 쓰던 상주가 사라졌다 (리뷰 R3): 셸 길로 돌아간 김에 다시 띄운다. 쓰기를 껐거나 끝내는 중이면 띄우지 않는다
+        if (!now && use() && !quitting) ensure("일꾼 상주 사라짐");
+    }
+
+    /**
+     * 바쁨이 잇달면 닿지 않은 것으로 바꾼다.
+     *
+     * @param reply  문의 답
+     * @param busies 이 답 앞에 잇달아 바쁘다고 한 횟수
+     * @return 셈에 쓸 답 ({@link #BUSY_LIMIT} 번째 바쁨이면 닿지 않음)
+     */
+    static WorkerDoor.Reply judge(WorkerDoor.Reply reply, int busies) {
+        return reply.busy() && busies + 1 >= BUSY_LIMIT ? WorkerDoor.Reply.unreached("일꾼 상주가 잇달아 답하지 않음") : reply;
     }
 
     /**
      * 상주에게 일 하나를 맡긴다. 막히며 돈다: 뒷 스레드에서만.
      *
      * @param r 부탁
-     * @return 답. 상주에 닿지 못했거나 맡기지 않을 때(무선 디버깅 쓰기 끔, Pocketop 종료 중)는 {@link WorkerDoor.Reply#reached} 가 false: 셸 길로 간다
+     * @return 답. 상주에 닿지 못했거나 Pocketop 이 끝나는 중이면 {@link WorkerDoor.Reply#reached} 가 false: 셸 길로 간다.
+     *         상주가 앞 일로 바쁘면 {@link WorkerDoor.Reply#busy} (닿았다: 셸로 다시 하지 않는다)
      */
     public WorkerDoor.Reply call(WorkerRequest r) {
-        if (quitting || !use()) return WorkerDoor.Reply.unreached("맡기지 않음");
-        WorkerDoor.Reply reply = WorkerDoor.call(DoorAuth.readPort(WorkerDoor.PORT_FILE), token(), r);
+        if (quitting) return WorkerDoor.Reply.unreached("맡기지 않음 (Pocketop 종료 중)");
+        WorkerDoor.Reply reply;
+        // 앱 안의 부탁도 줄 세운다: 상주는 연결을 하나씩 받으므로, 겹쳐 보내면 뒤의 것이 바쁨이 될 뿐이다. 바쁨은 남(게스트)이 쓰는 동안에만 난다
+        synchronized (this) {
+            reply = judge(WorkerDoor.call(DoorAuth.readPort(WorkerDoor.PORT_FILE), token(), r), busies);
+            busies = reply.busy() ? busies + 1 : 0;
+        }
         seen(reply.reached());
         return reply;
     }
@@ -176,30 +203,42 @@ public final class ShellWorker {
     static boolean current(WorkerDoor.Reply who, String apk) { return who.ok() && who.out().equals(apk); }
 
     /**
-     * 설정 '무선 디버깅 쓰기' 가 바뀌었다 (메인 스레드). 끄면 상주를 문으로 끝낸다(셸 uid 라 두면 계속 돈다). 문이 답하지 않으면 셸로 내린다.
-     * 켜면 {@link #ensure}.
+     * 상주를 끝낸다 (뒷 스레드, 막힌다): 문으로 {@link WorkerVerb#QUIT}. 바쁘면 조금 쉬고 한 번 더, 그래도 끝내지 못하면 셸로 내린다(셸 uid 라 두면 계속 돈다). 듣는 것이 없으면 할 일이 없다.
+     * 기준 화면 쪽이 상주로 강제 지정을 푼 뒤에 부른다 ({@code MonitorPacesetter} 의 뒷 스레드, 리뷰 B1·R2).
+     *
+     * @param why 로그에 적는 계기
+     * @return 로그 한 줄
      */
-    public void useChanged() {
-        if (use()) { ensure("무선 디버깅 쓰기"); return; }
-        worker.execute(() -> {
-            WorkerDoor.Reply q = WorkerDoor.call(DoorAuth.readPort(WorkerDoor.PORT_FILE), token(), WorkerRequest.of(WorkerVerb.QUIT));
-            seen(false);
-            if (q.reached()) { Log.i(TAG, "무선 디버깅 쓰지 않음: 일꾼 상주를 끝냄"); return; }
+    @NotShown("로그")
+    public String quit(String why) {
+        int port = DoorAuth.readPort(WorkerDoor.PORT_FILE);
+        WorkerDoor.Reply q = WorkerDoor.call(port, token(), WorkerRequest.of(WorkerVerb.QUIT));
+        if (q.busy()) {
+            try { Thread.sleep(QUIT_RETRY_MS); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
+            q = WorkerDoor.call(port, token(), WorkerRequest.of(WorkerVerb.QUIT));
+        }
+        seen(false);
+        String line;
+        if (q.ok()) line = "일꾼 상주를 끝냄";
+        else if (!q.reached()) line = "일꾼 상주 없음 (" + q.why() + ")";   // 듣는 것이 없다: 내릴 것도 없다
+        else {
+            // 듣고는 있는데 끝내지 못했다 (계속 바쁨 등): 셸 uid 라 두면 계속 돈다
             PhoneCommand.Result r = PhoneCommand.cleanUp(app, WorkerShell.stop(apk()), SHELL_MS);
-            Log.i(TAG, "무선 디버깅 쓰지 않음: 일꾼 상주 내리기 → " + (r.ran() ? r.out().trim() : r.why()));
-        });
+            line = "일꾼 상주를 셸로 내림 (" + q.why() + ") → " + (r.ran() ? r.out().trim() : r.why());
+        }
+        Log.i(TAG, why + ": " + line);
+        return line;
     }
 
     /**
-     * Pocketop 종료 (아무 스레드, 막힌다): 이 뒤로는 띄우지도 맡기지도 않고, 상주를 문으로 끝낸다. 기준 화면 풀기가 끝난 뒤에 부른다
-     * (풀기도 상주에게 맡긴다).
+     * Pocketop 종료 (뒷 스레드, 막힌다): 이 뒤로는 띄우지도 맡기지도 않고 {@link #quit}. 기준 화면 풀기가 끝난 뒤에, 같은 뒷 스레드에서 부른다
+     * ({@code MonitorPacesetter#releaseForQuit}).
      *
      * @return 로그 한 줄
      */
     public String stopForQuit() {
-        WorkerDoor.Reply q = WorkerDoor.call(DoorAuth.readPort(WorkerDoor.PORT_FILE), token(), WorkerRequest.of(WorkerVerb.QUIT));
         quitting = true;
         alive = false;
-        return q.reached() ? "일꾼 상주를 끝냄" : "일꾼 상주 없음 (" + q.why() + ")";
+        return quit("Pocketop 종료");
     }
 }
