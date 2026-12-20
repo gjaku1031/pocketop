@@ -6,7 +6,7 @@ import io.github.gjaku1031.pocketop.text.NotShown;
 import java.util.Locale;
 
 /**
- * 연결 순간 경주의 순서 (#271, 조사 4.1·4.3). 안드로이드 API 를 쓰지 않는다: HAL 은 {@link Hal}, SurfaceFlinger 의 눈은 {@link Sf},
+ * 연결 순간 경주의 순서 (조사 4.1·4.3). 안드로이드 API 를 쓰지 않는다: HAL 은 {@link Hal}, SurfaceFlinger 의 눈은 {@link Sf},
  * 시계는 {@link Clock} 뒤에 있다 (운영은 {@link ConnectRaceMain}, 시험은 가짜). 스레드 하나에서 {@link #tick} 을 되풀이해 부른다.
  * <p>
  * <b>틈을 잡는 법.</b> 모니터를 꽂으면 HWC 가 화면을 만들고(이때부터 {@code isDisplayConnected} 가 참), 폰 화면의 커밋 한 번을
@@ -331,7 +331,7 @@ final class RaceLoop {
     }
 
     /**
-     * 모니터가 목표의 모드를 내놓지 않는다 (#389: 설정 monitorHz 가 144·커스텀인데 모니터에 없다): 걸지 않고, 모니터는 선호 모드
+     * 모니터가 목표의 모드를 내놓지 않는다 (설정 monitorHz 가 144·커스텀인데 모니터에 없다): 걸지 않고, 모니터는 선호 모드
      * (연결 순간의 모드)로 붙는다. 목표에서 {@value ModePick#TOLERANCE_HZ}Hz 넘게 벗어난 모드는 고르지 않는다 ({@link ModePick})
      */
     private String noTarget(int count) {
