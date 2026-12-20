@@ -16,7 +16,13 @@ public final class WineOpenings {
     /** 한 번에 알릴 수의 상한. 넘는 것은 알리지 않는다 */
     static final int MOST = 8;
 
-    /** 알리거나 거둘 하나 */
+    /**
+     * 알리거나 거둘 하나.
+     *
+     * @param id   게스트 폴더의 파일 이름(프로세스 번호). 알림을 가르는 열쇠
+     * @param name 알림에 둘 프로그램 이름 (다듬은 것, 비지 않음)
+     * @param show true 면 띄우고 false 면 거둔다
+     */
     public record Change(String id, String name, boolean show) {}
 
     /** 지금 알리고 있는 것: 파일 이름 → 이름 */
