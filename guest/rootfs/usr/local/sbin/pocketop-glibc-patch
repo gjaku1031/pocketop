@@ -5,8 +5,18 @@
 #  - termios: TCGETS2/TCSETS2 를 TCGETS/TCSETS 로 (SELinux 가 앱 pty 에서 막는다)
 # 안전장치: 패치 뒤에도 막히는 호출 지점이 남아 있으면 (glibc 의 컴파일 결과가 달라져 규칙이 못 찾은 경우)
 # 진짜 경로는 그대로 두고(지금 쓰는 패치된 libc 유지), libc6 를 지금 버전에 고정하고 경고를 남긴다.
+# 두 파일은 한 짝이다: 판이 다른 ld.so 와 libc 를 함께 두면 모든 프로그램이 죽는다 (docs/adr/0004-glibc-patch-on-apt.md).
+#  - 둘 다 깨끗하고 판 글자("… stable release version …")가 같을 때만 둘 다 바꿔 넣는다. 하나라도 안 되면 둘 다 지금 것을 지킨다
+#  - 바꿔 넣기: 둘 다 *.pocketop-pair 에 써서 디스크에 내린 뒤 표시 파일(/var/lib/pocketop/glibc-swap)을 두고 차례로 이름을 바꾼다.
+#    그 사이에 끊기면 다음에 이 스크립트나 앱(GlibcPatch.recover, 게스트 밖)이 표시를 보고 남은 것을 마저 바꾼다. 표시가 없는 *.pocketop-pair 는 쓰다 끊긴 것이라 지운다
+# 시험: tools/rootfs/glibc-pair-test.sh (가짜 ELF, 1초), tools/rootfs/glibc-apt-test.sh (진짜 apt·훅, aarch64)
+# usage: pocketop-glibc-patch                (apt 의 DPkg::Post-Invoke)
+#        pocketop-glibc-patch --root <폴더>   (시험: 그 폴더를 / 로 보고. dpkg 는 <폴더>/var/lib/dpkg)
+#        pocketop-glibc-patch --file <파일…>  (시험: 파일마다 그 자리에서 패치만)
 use strict;
 use warnings;
+use Fcntl qw(O_RDONLY O_DIRECTORY);
+use IO::Handle;
 
 my $SVC = 0xd4000001; my $NOP = 0xd503201f; my $ENOSYS = 0x928004a0;
 my %SC = (0xd2800c68 => $NOP, 0xd2803668 => $ENOSYS, 0xd28024a8 => $ENOSYS);   # mov x8,#99 / #435 / #293
@@ -98,14 +108,16 @@ sub slurp { my ($f) = @_; open(my $h, '<:raw', $f) or return undef; local $/; my
 sub fail {
     my ($real, @why) = @_;
     my $at = join(', ', @why[0 .. ($#why < 4 ? $#why : 4)]);
-    my $msg = t("Pocketop: $real 를 Android 용으로 패치하지 못했어요 ($at).\n      지금 쓰는 libc 를 그대로 두고 libc6 를 현재 버전에 고정했어요 ($PIN). Pocketop 쪽 패치 규칙을 고쳐야 해요.\n",
-                "Pocketop: couldn’t patch $real for Android ($at).\n      The libc in use is kept and libc6 is pinned to the current version ($PIN). Pocketop’s patch rules need a fix.\n");
+    my $msg = t("Pocketop: $real 를 Android 용으로 패치하지 못했어요 ($at).\n      지금 쓰는 ld.so 와 libc 를 그대로 두고 libc6 를 현재 버전에 고정했어요 ($PIN). Pocketop 쪽 패치 규칙을 고쳐야 해요.\n",
+                "Pocketop: couldn’t patch $real for Android ($at).\n      The ld.so and libc in use are kept and libc6 is pinned to the current version ($PIN). Pocketop’s patch rules need a fix.\n");
     print STDERR "\n!!! $msg\n";
     return if $main::test;
-    system('mkdir', '-p', '/var/lib/pocketop');
-    if (open(my $f, '>', $FLAG)) { print $f $msg; close $f }
-    my $ver = `dpkg-query -W -f '\${Version}' libc6 2>/dev/null`;
-    if ($ver ne '' && open(my $p, '>', $PIN)) {
+    system('mkdir', '-p', "$main::ROOT/var/lib/pocketop");
+    if (open(my $f, '>', "$main::ROOT$FLAG")) { print $f $msg; close $f }
+    my @admin = $main::ROOT eq '' ? () : ("--admindir=$main::ROOT/var/lib/dpkg");
+    my $ver = '';
+    if (open(my $q, '-|', 'dpkg-query', @admin, '-W', '-f', '${Version}', 'libc6')) { local $/; $ver = <$q> // ''; close $q }
+    if ($ver ne '' && open(my $p, '>', "$main::ROOT$PIN")) {
         print $p t("# pocketop-glibc-patch 가 새 libc6 를 패치하지 못해 고정함. 규칙을 고친 뒤 이 파일을 지우세요.\n",
                    "# Pinned because pocketop-glibc-patch couldn’t patch the new libc6. Delete this file once the rules are fixed.\n");
         print $p "Package: libc6 libc-bin libc-dev-bin libc6-dev locales\nPin: version $ver\nPin-Priority: 1001\n";
@@ -113,25 +125,120 @@ sub fail {
     }
 }
 
-our $test = $ARGV[0] && $ARGV[0] eq '--file';
-my @files = $test ? @ARGV[1 .. $#ARGV] : ('/usr/lib/aarch64-linux-gnu/ld-linux-aarch64.so.1', '/usr/lib/aarch64-linux-gnu/libc.so.6');
-my $ok = 1;
+# glibc 의 판 글자: ld.so 는 "ld.so (Ubuntu GLIBC 2.43-2ubuntu2.8) stable release version 2.43", libc 는 "GNU C Library (…) stable release version 2.43".
+# 괄호 안과 끝의 판을 돌려준다. 같은 libc6 에서 나온 두 파일은 같다. 못 찾으면 undef
+sub glibc_version {
+    my ($b) = @_;
+    return $$b =~ /\(([^()\n]{1,80})\) stable release version ([0-9][0-9.]*[0-9])/ ? "$1 $2" : undef;
+}
+
+# 디렉터리의 이름 바꾸기를 디스크에 내린다 (전원이 나가도 남게). 안 되면 그냥 지나간다
+sub sync_dir {
+    my ($d) = @_;
+    if (sysopen(my $h, $d, O_RDONLY | O_DIRECTORY)) { $h->sync; close $h }
+}
+
+sub dir_of { my ($f) = @_; (my $d = $f) =~ s{/[^/]*$}{}; return $d eq '' ? '/' : $d }
+
+our $ROOT = '';
+our $test = @ARGV && $ARGV[0] eq '--file';
+if (@ARGV >= 2 && $ARGV[0] eq '--root') { $ROOT = $ARGV[1]; $ROOT =~ s{/+$}{} }
+
+# --file: 파일마다 그 자리에서 (시험)
+if ($test) {
+    for my $f (@ARGV[1 .. $#ARGV]) {
+        my $data = slurp($f); next unless defined $data;
+        my $n = patch_buf(\$data);
+        my @left = residual(\$data);
+        if (@left) { fail($f, @left); next }
+        open(my $o, '>:raw', $f) or die "pocketop-glibc-patch: $f: $!\n";
+        print $o $data; close $o or die "pocketop-glibc-patch: $f: $!\n";
+        print STDERR "pocketop-glibc-patch: $f ($n)\n";
+    }
+    exit 0;
+}
+
+my @files = map { "$ROOT$_" } ('/usr/lib/aarch64-linux-gnu/ld-linux-aarch64.so.1', '/usr/lib/aarch64-linux-gnu/libc.so.6');
+my $MARK = "$ROOT/var/lib/pocketop/glibc-swap";
+my $PAIR = '.pocketop-pair';
+sub shown { my ($f) = @_; return substr($f, length $ROOT) }
+
+# 지난번 바꿔 넣기가 끊겼으면: 표시가 있으면 남은 것을 마저 바꾸고(둘 다 써 둔 뒤에야 표시를 두므로 짝이 맞는다), 없으면 쓰다 만 것을 지운다
+sub recover {
+    my $marked = -e $MARK;
+    for my $real (@files) {
+        next unless -e "$real$PAIR";
+        if ($marked) {
+            rename("$real$PAIR", $real) or die "pocketop-glibc-patch: ${\ shown($real)}: $!\n";
+            print STDERR t("pocketop-glibc-patch: 끊긴 바꿔 넣기를 마저 했어요: ${\ shown($real)}\n", "pocketop-glibc-patch: finished an interrupted swap: ${\ shown($real)}\n");
+        } else {
+            unlink "$real$PAIR";
+        }
+    }
+    if ($marked) { sync_dir(dir_of($files[0])); unlink $MARK; sync_dir(dir_of($MARK)) }
+}
+
+# 바꿀 파일들(진짜 경로 → 새 내용)을 한 짝으로 바꿔 넣는다
+sub swap {
+    my (%new) = @_;
+    for my $real (sort keys %new) {
+        my $tmp = "$real$PAIR";
+        open(my $o, '>:raw', $tmp) or die "pocketop-glibc-patch: ${\ shown($tmp)}: $!\n";
+        print $o $new{$real}; $o->flush; $o->sync or die "pocketop-glibc-patch: ${\ shown($tmp)}: $!\n";
+        close $o or die "pocketop-glibc-patch: ${\ shown($tmp)}: $!\n";
+        chmod 0755, $tmp;
+    }
+    sync_dir(dir_of($files[0]));
+    system('mkdir', '-p', dir_of($MARK));
+    open(my $m, '>', "$MARK.new") or die "pocketop-glibc-patch: ${\ shown($MARK)}: $!\n";
+    print $m map { shown($_) . "\n" } sort keys %new; $m->flush; $m->sync; close $m;
+    rename("$MARK.new", $MARK) or die "pocketop-glibc-patch: ${\ shown($MARK)}: $!\n";
+    sync_dir(dir_of($MARK));
+    for my $real (sort keys %new) {
+        next if rename("$real$PAIR", $real);
+        # 그 사이 앱(GlibcPatch.recover)이 마저 바꿨으면 이미 새 내용이다
+        my $cur = slurp($real);
+        die "pocketop-glibc-patch: ${\ shown($real)}: $!\n" unless defined $cur && $cur eq $new{$real};
+    }
+    sync_dir(dir_of($files[0]));
+    unlink $MARK;
+    sync_dir(dir_of($MARK));
+}
+
+recover();
+my (%new, %count, @left);
 for my $real (@files) {
-    my $src = $test ? $real : "$real.distrib";
+    my $src = "$real.distrib";
     next unless -f $src;
     my $data = slurp($src); next unless defined $data;
-    my $n = patch_buf(\$data);
-    my @left = residual(\$data);
-    if (@left) { fail($real, @left); $ok = 0; next }
-    my $cur = slurp($real);
-    next if defined $cur && $cur eq $data;
-    my $tmp = "$real.pocketop-new";
-    open(my $o, '>:raw', $tmp) or die "pocketop-glibc-patch: $tmp: $!\n";
-    print $o $data; close $o or die "pocketop-glibc-patch: $tmp: $!\n";
-    chmod 0755, $tmp;
-    rename($tmp, $real) or die "pocketop-glibc-patch: $real: $!\n";
-    print STDERR "pocketop-glibc-patch: $real ($n)\n";
+    $count{$real} = patch_buf(\$data);
+    push @left, map { (split m{/}, $real)[-1] . " $_" } residual(\$data);
+    $new{$real} = $data;
+}
+# 바꾼 뒤의 짝이 한 판인지: 새것이 있으면 새것, 없으면 지금 것
+my %ver;
+for my $real (@files) {
+    my $d = exists $new{$real} ? $new{$real} : slurp($real);
+    my $v = defined $d ? glibc_version(\$d) : undef;
+    $ver{$real} = $v if defined $v;
+}
+my @kinds = do { my %u = map { $_ => 1 } values %ver; sort keys %u };
+push @left, t("판이 서로 달라요: ", "versions differ: ") . join(' / ', @kinds) if @kinds > 1;
+my $ok = 1;
+if (@left) {
+    fail('ld.so·libc', @left); $ok = 0;
+    # 지금 깔린 짝이 이미 섞였으면 (앞 판의 이 스크립트가 하나만 바꿨을 때) 알린다: 판이 다르면 프로그램이 돌지 않을 수 있다
+    my %cur;
+    for my $real (@files) { my $d = slurp($real); my $v = defined $d ? glibc_version(\$d) : undef; $cur{$v} = 1 if defined $v }
+    print STDERR t("!!! Pocketop: 지금 ld.so 와 libc 의 판이 서로 달라요 (" . join(' / ', sort keys %cur) . "). 우분투를 다시 설치해야 할 수 있어요.\n",
+                   "!!! Pocketop: the ld.so and libc in use are from different versions (" . join(' / ', sort keys %cur) . "). Ubuntu may need reinstalling.\n") if keys %cur > 1;
+} else {
+    my %change = map { my $c = slurp($_); (defined $c && $c eq $new{$_}) ? () : ($_ => $new{$_}) } keys %new;
+    if (%change) {
+        swap(%change);
+        print STDERR "pocketop-glibc-patch: ${\ shown($_)} ($count{$_})\n" for sort keys %change;
+    }
 }
 # 다시 성공하면 (규칙을 고친 뒤 등) 경고와 우리가 건 고정을 푼다
-if ($ok && !$test && -e $FLAG) { unlink $FLAG; unlink $PIN; print STDERR t("pocketop-glibc-patch: libc6 고정을 풀었어요\n", "pocketop-glibc-patch: libc6 is no longer pinned\n") }
-exit($ok ? 0 : 0);   # apt 를 실패로 만들지는 않는다 (경고만)
+if ($ok && -e "$ROOT$FLAG") { unlink "$ROOT$FLAG"; unlink "$ROOT$PIN"; print STDERR t("pocketop-glibc-patch: libc6 고정을 풀었어요\n", "pocketop-glibc-patch: libc6 is no longer pinned\n") }
+exit 0;   # apt 를 실패로 만들지는 않는다 (경고만)

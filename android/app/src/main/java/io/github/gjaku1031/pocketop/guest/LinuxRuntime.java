@@ -72,8 +72,8 @@ public final class LinuxRuntime {
             Log.w(TAG, "계정 파일", e);
         }
         new File(shmDir()).mkdirs();
-        // apt 가 libc6 를 패치 없이 덮어썼을 때를 대비 (보통은 게스트의 pocketop-glibc-patch 가 처리)
-        GlibcPatch.ensure(r);
+        // apt 가 libc6 를 패치 없이 덮어썼을 때, 짝 바꿔 넣기가 끊겼을 때, 판이 섞인 짝이 깔렸을 때를 대비 (보통은 게스트의 pocketop-glibc-patch 가 처리)
+        GlibcPatch.check(r);
         retireGuestFiles(r);
         syncGuestFilesLater(r);
         // 호스트 이름: uname 은 훅이 DDNATV_HOSTNAME 으로, 정적 Go 프로그램(oh-my-posh 등)이 읽는
