@@ -15,7 +15,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * 죽은 자리를 폰에 남긴다 (#23). 죽는 순간에는 파일 하나만 쓰고({@link #watch}), 그 기록은 사람이 만드는 문제 보고의 '앱이 꺼진 기록' 묶음에 든다
+ * 죽은 자리를 폰에 남긴다. 죽는 순간에는 파일 하나만 쓰고({@link #watch}), 그 기록은 사람이 만드는 문제 보고의 '앱이 꺼진 기록' 묶음에 든다
  * ({@link #lines}). 앱이 저절로 서버로 보내는 크래시 보고는 0.6.0 에서 없앴다 (결정 115).
  */
 public final class AndroidCrash {

@@ -5,7 +5,7 @@ import org.json.JSONObject;
 
 
 /**
- * 크래시 하나, 가리기 전 (#23). 폰 안에만 있고, 문제 보고를 지나서만 나간다.
+ * 크래시 하나, 가리기 전. 폰 안에만 있고, 문제 보고를 지나서만 나간다.
  * @param at      난 때 (epoch ms)
  * @param process 우리 프로세스의 이름에서 패키지를 뺀 것 (메인은 "")
  * @param version 그때 돌던 앱의 판

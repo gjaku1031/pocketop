@@ -33,7 +33,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.function.Predicate;
 
-/** 이 폰에서 보고를 모으고 파일로 낸다 (#29). 뒷 스레드에서 부른다. 담는 것의 목록은 ADR-0047 */
+/** 이 폰에서 보고를 모으고 파일로 낸다. 뒷 스레드에서 부른다. 담는 것의 목록은 ADR-0047 */
 public final class AndroidReport {
     static final String TAG = "PocketopReport";
     private static final long RECENT_MS = 30 * 60_000;
@@ -42,14 +42,21 @@ public final class AndroidReport {
 
     private AndroidReport() { }
 
-    /** @param monitor 지금 모니터의 글. 메인 스레드의 것이라 부르는 쪽이 읽어 온다 */
+    /**
+     * 문제 보고 하나를 모은다: 크래시·설정·앱 로그·스트림·설치·데스크탑·컴포지터 로그를 이 폰이 아는 이름으로 가려 담는다.
+     * logcat 과 파일을 읽어 오래 걸리므로 메인 스레드에서 부르지 않는다.
+     *
+     * @param c       아무 Context
+     * @param monitor 지금 모니터의 글 ({@link #monitor}). 메인 스레드의 것이라 부르는 쪽이 읽어 온다
+     * @return 가린 보고
+     */
     public static Report collect(Context c, List<String> monitor) {
         Context app = c.getApplicationContext();
         File files = app.getFilesDir();
 
         List<Report.Section> s = new ArrayList<>();
         List<String> crash = exits(app);
-        crash.addAll(AndroidCrash.lines(app));   // 폰에 남긴 Java 크래시의 스택 (#23)
+        crash.addAll(AndroidCrash.lines(app));   // 폰에 남긴 Java 크래시의 스택
         crash.addAll(logcat(LogPick::crash, "-b", "crash"));
         s.add(Report.Section.facts(Texts.get(R.string.report_crash), crash));
         s.add(Report.Section.facts(Texts.get(R.string.report_monitor), monitor));
@@ -67,19 +74,28 @@ public final class AndroidReport {
         return Report.of(head, s, redactor(app));
     }
 
-    /** {@link #collect} 에 넘길 지금 모니터의 글. 메인 스레드에서 */
+    /**
+     * {@link #collect} 에 넘길 지금 모니터의 글. 메인 스레드에서
+     *
+     * @param c 아무 Context
+     * @return 모니터 상태 한 줄과 실제 주사율 한 줄
+     */
     public static List<String> monitor(Context c) { return List.of(MonitorFeed.of(c).monitor().describe(), ActualRefreshFeed.of(c).describe()); }
 
     /** logcat 이 받는 시각 */
     static String stamp(long at) { return new SimpleDateFormat("MM-dd HH:mm:ss.SSS", Locale.US).format(new Date(at)); }
 
-    // ================= 늘 쓰는 앱 로그 (#191) =================
+    // ================= 늘 쓰는 앱 로그 =================
     /** files/log 의 app.log 에 2.5MB 씩 넷, 10MB 쯤을 돌려 가며 쓴다. 폰 밖으로는 문제 보고를 지나서만 나간다 */
     static final String LOG_DIR = "log", LOG_FILE = "app.log";
     /** 보고에 담는 앞 파일과 지금 파일의 끝 */
     private static final int KEPT_BEFORE_BYTES = 1 << 20, KEPT_NOW_BYTES = 2 << 20;
 
-    /** 프로세스가 뜰 때 한 번. 앞 프로세스의 logcat 이 아직 쓰고 있으면 둔다 */
+    /**
+     * 프로세스가 뜰 때 한 번. 앞 프로세스의 logcat 이 아직 쓰고 있으면 둔다
+     *
+     * @param c 아무 Context (앱 폴더 files/log 에 쓴다)
+     */
     public static void keepLog(Context c) {
         File dir = new File(c.getApplicationContext().getFilesDir(), LOG_DIR), pid = new File(dir, "logcat.pid");
         if (!dir.isDirectory() && !dir.mkdirs()) { Log.w(TAG, "로그 폴더를 만들지 못함"); return; }
@@ -144,7 +160,14 @@ public final class AndroidReport {
     /** 저장한 파일 */
     public record Saved(Uri uri, String name) { }
 
-    /** 다운로드/Pocketop 에 저장한다. 공유도 이 파일의 주소를 준다. 로그가 파일로 나가는 길은 여기 하나다 (LogOutletTest) */
+    /**
+     * 다운로드/Pocketop 에 저장한다. 공유도 이 파일의 주소를 준다. 로그가 파일로 나가는 길은 여기 하나다 (LogOutletTest)
+     *
+     * @param c      아무 Context
+     * @param report 저장할 보고 ({@link #collect} 의 것)
+     * @return 저장한 파일의 주소와 이름
+     * @throws IOException 다운로드 폴더에 만들거나 쓰지 못했다
+     */
     public static Saved save(Context c, Report report) throws IOException {
         ContentResolver cr = c.getContentResolver();
         String name = "pocketop-report-" + new SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(new Date()) + ".txt";

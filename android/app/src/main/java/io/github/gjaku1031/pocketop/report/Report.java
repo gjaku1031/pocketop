@@ -10,7 +10,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * 문제 보고 한 장 (#29). 미리보기, 파일, 공유가 모두 이 글 하나를 쓴다: 사람이 본 것과 나가는 것이 같다.
+ * 문제 보고 한 장. 미리보기, 파일, 공유가 모두 이 글 하나를 쓴다: 사람이 본 것과 나가는 것이 같다.
  * 만드는 길은 {@link #of} 하나이고 모든 줄이 {@link Redactor} 를 지난다.
  * 안드로이드 API 를 쓰지 않는다 (단위 시험).
  */
@@ -21,10 +21,18 @@ public final class Report {
     /** 가리지 않은 글로는 만들 수 없게 감춘다 */
     private Report(String summary, List<String> lines) { this.summary = summary; this.lines = lines; }
 
-    /** 앱 판과 기기·능력표 */
+    /**
+     * 앱 판과 기기·능력표
+     *
+     * @return 머리 여러 줄 (가린 것)
+     */
     public String summary() { return summary; }
 
-    /** 보고의 모든 줄 */
+    /**
+     * 보고의 모든 줄
+     *
+     * @return 가린 줄들 (바꿀 수 없는 목록)
+     */
     public List<String> lines() { return lines; }
 
     /** 묶음 하나에 담는 글의 상한. 넘으면 오래된 10초 줄({@link LogPick#periodic})부터, 그래도 넘으면 오래된 앞쪽을 빼고 뺀 줄 수를 적는다 */
@@ -39,12 +47,25 @@ public final class Report {
      * @param log 로그다: 이 폰이 아는 이름을 다 모으지 못했으면({@link Redactor#complete}) 빼고 뺐다고 적는다
      */
     public record Section(String title, List<String> lines, boolean log) {
-        /** 로그 */
+        /**
+         * 로그
+         *
+         * @param title 묶음 제목 (보이는 글)
+         * @param lines 로그 줄들
+         */
         public Section(String title, List<String> lines) { this(title, lines, true); }
         /** 우리가 고른 값만 적은 묶음 (모니터, 설정) */
         static Section facts(String title, List<String> lines) { return new Section(title, lines, false); }
     }
 
+    /**
+     * 묶음들을 가리고 줄여 보고를 만든다. 가리지 않은 글로 보고를 만드는 길은 이것 하나다.
+     *
+     * @param summary  머리 (앱 판과 기기·능력표, 여러 줄)
+     * @param sections 묶음들 (차례대로 적는다)
+     * @param known    이 폰이 아는 이름으로 거르는 것. 로그에서 찾은 이름을 더해 쓴다
+     * @return 가린 보고
+     */
     public static Report of(String summary, List<Section> sections, Redactor known) {
         Redactor redactor = known;
         for (Section s : sections) redactor = redactor.and(LogPick.names(s.lines));
@@ -92,11 +113,17 @@ public final class Report {
         return out;
     }
 
+    /**
+     * 파일에 쓸 글 전체.
+     *
+     * @return 줄들을 줄바꿈으로 이은 글 (끝에 줄바꿈)
+     */
     public String text() { return String.join("\n", lines) + "\n"; }
 
     /**
      * 설정값. 설정 표({@link PocketopSettings#ITEMS})에 있는 것만, 값도 표가 아는 것만 적는다. 그 밖의 값(이어폰의 이름 등)은 바꾼 적이 있다는 것만.
      * @param stored 저장된 설정 (키 → 값)
+     * @return 설정마다 한 줄
      */
     public static List<String> settings(Map<String, ?> stored) {
         List<String> out = new ArrayList<>();
