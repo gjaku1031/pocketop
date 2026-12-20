@@ -1,7 +1,8 @@
 #!/usr/bin/python3
 """층 검사 (ADR-0072): 앱 Java 의 부름이 정한 방향(조립 → 화면 → 명령 → 기능 → 기반)을 거스르는 곳을 찾는다.
 
-규칙은 docs/layers.md 의 표 셋이다: 층마다 부를 수 있는 층, 패키지마다의 층, 패키지와 다른 층에 있는 클래스.
+규칙은 docs/layers.md 의 표 넷이다: 층마다 부를 수 있는 층, 패키지마다의 층, 패키지와 다른 층에 있는 클래스,
+그리고 까닭을 적고 남겨 둔 어긋남(허용).
 그 파일만 고치면 검사가 따라간다. 이 스크립트에는 패키지 이름이 없다.
 
 무엇을 '부름' 으로 보나 (파일 하나 → 클래스 하나를 한 번만 센다, 줄은 처음 나온 곳):
@@ -13,6 +14,8 @@
 어긋남은 둘이다.
 - 방향: 부르는 클래스의 층이 받는 클래스의 층을 부를 수 없다 (기능 → 조립, 명령 → 화면 …).
 - 서로 물림: 기능 층의 두 패키지가 서로를 부른다. 기능끼리는 부를 수 있으나 한쪽으로만.
+허용 표의 줄(부르는 곳 → 받는 것)에 맞는 부름은 둘 어디에도 세지 않는다. 이름이 대문자로 끝나면 클래스, 아니면 패키지(그 아래 패키지 포함)다.
+아무 부름에도 맞지 않는 허용 줄은 낡은 줄로 알린다: 고쳤으면 줄을 지운다.
 
 지금은 세어 보고만 한다 (끝 코드 0). --strict 를 주면 어긋남이 하나라도 있거나 층을 모르는 패키지가 있으면 1.
 보고의 숫자는 구조를 옮길 때마다 줄어야 한다: 옮긴 뒤에는 docs/layers.md 의 클래스 표에서 그 줄을 지운다.
@@ -90,7 +93,7 @@ def names(cell):
 class Rules:
     def __init__(self, text):
         t = tables(text)
-        for need in ("층", "패키지", "클래스"):
+        for need in ("층", "패키지", "클래스"):   # 허용 표는 없어도 된다
             if need not in t:
                 raise SystemExit("%s: '## %s' 표가 없다" % (RULES, need))
         self.order, self.allowed = [], {}
@@ -106,6 +109,9 @@ class Rules:
         for row in t["클래스"]:
             for c in names(row[0]):
                 self.classes[c] = self.layer_name(row[1], row[0])
+        self.allows = []   # [(부르는 곳 이름들, 받는 것 이름들)]
+        for row in t.get("허용", []):
+            self.allows.append((names(row[0]), names(row[1])))
         for layer, ok in self.allowed.items():
             for o in ok:
                 if o not in self.allowed:
@@ -126,9 +132,24 @@ class Rules:
             p = p.rpartition(".")[0]
         return self.packages.get("") if pkg == "" else None
 
+    def allowance(self, src, dst):
+        """(패키지, 클래스) → (패키지, 클래스) 부름에 맞는 허용 줄의 번호, 없으면 None"""
+        for i, (callers, callees) in enumerate(self.allows):
+            if any(matches(n, *src) for n in callers) and any(matches(n, *dst) for n in callees):
+                return i
+        return None
+
     def of_class(self, pkg, cls):
         key = (pkg + "." + cls) if pkg else cls
         return self.classes.get(key) or self.of_package(pkg)
+
+
+def matches(name, pkg, cls):
+    """허용 표의 이름이 그 클래스를 가리키나: 대문자로 끝나면 클래스(맨 위는 클래스 이름만), 아니면 패키지와 그 아래"""
+    last = name.rpartition(".")[2]
+    if last[:1].isupper():
+        return name == ((pkg + "." + cls) if pkg else cls)
+    return pkg == name or pkg.startswith(name + ".")
 
 
 # ---------------------------------------------------------------- 코드 읽기
@@ -205,6 +226,7 @@ def check(root, strict=False, quiet=False):
     deps = refs(files)
     bad, tally = [], collections.Counter()
     edges = collections.Counter()   # (기능 패키지, 기능 패키지) → 부르는 수
+    used = set()   # 맞는 부름이 있던 허용 줄
     for path, pkg, cls, _ in files:
         src = rules.of_class(pkg, cls)
         if src is None:
@@ -212,6 +234,10 @@ def check(root, strict=False, quiet=False):
         for (tp, tc), line in sorted(deps[path].items(), key=lambda x: x[1]):
             dst = rules.of_class(tp, tc)
             if dst is None:
+                continue
+            allow = rules.allowance((pkg, cls), (tp, tc))
+            if allow is not None:
+                used.add(allow)
                 continue
             if dst not in rules.allowed[src]:
                 tally[(src, dst)] += 1
@@ -237,7 +263,11 @@ def check(root, strict=False, quiet=False):
         print("층을 모르는 패키지 (%s 의 패키지 표에 적는다): %s" % (RULES, ", ".join(unknown)))
     if stale:
         print("클래스 표에 있는데 그 자리에 없는 클래스 (옮겼으면 줄을 지운다): %s" % ", ".join(stale))
-    failing = bool(bad or mutual or unknown or stale)
+    unused = [rules.allows[i] for i in range(len(rules.allows)) if i not in used]
+    if unused:
+        print("맞는 부름이 없는 허용 줄 (고쳤으면 %s 의 허용 표에서 지운다): %s" % (
+            RULES, "; ".join("%s → %s" % (", ".join(a), ", ".join(b)) for a, b in unused)))
+    failing = bool(bad or mutual or unknown or stale or unused)
     if strict:
         return 1 if failing else 0
     if failing:
@@ -270,6 +300,14 @@ SELF_RULES = """# 층
 | 클래스 | 층 | 까닭 |
 |---|---|---|
 | `Page` | 화면 | 맨 위에 남은 화면 |
+"""
+
+SELF_ALLOW = """
+## 허용
+| 부르는 곳 | 받는 것 | 까닭 |
+|---|---|---|
+| `a.A` | `App` | 시험 |
+| `b` | `a` | 시험 |
 """
 
 
@@ -322,7 +360,20 @@ def selftest():
         code, out = quietly(run, t, True)
         if code != 1 or "층을 모르는 패키지" not in out or ": c" not in out:
             sys.exit("selftest: 표에 없는 패키지를 못 찾음\n" + out)
+        # 허용 표: 맞는 부름은 세지 않고(방향·서로 물림 모두), 맞는 것이 없는 줄은 알린다
         os.remove(os.path.join(d, "c/C.java"))
+        open(os.path.join(t, RULES), "w").write(SELF_RULES + SELF_ALLOW)
+        put("a/A.java", "public class A { void f() { io.github.gjaku1031.pocketop.App.go(); %s.b.B x; } }" % PKG)
+        put("b/B.java", "import %s.a.A;\npublic class B { }" % PKG)
+        code, out = quietly(run, t, True)
+        if code != 0:
+            sys.exit("selftest: 허용 표의 부름을 셌음\n" + out)
+        put("a/A.java", "public class A { }")
+        put("b/B.java", "public class B { }")
+        code, out = quietly(run, t, True)
+        if code != 1 or "맞는 부름이 없는 허용 줄" not in out or "a.A → App" not in out:
+            sys.exit("selftest: 맞는 것이 없는 허용 줄을 못 찾음\n" + out)
+        open(os.path.join(t, RULES), "w").write(SELF_RULES)
         os.remove(os.path.join(d, "Page.java"))
         code, out = quietly(run, t, True)
         if code != 1 or "그 자리에 없는 클래스" not in out:
