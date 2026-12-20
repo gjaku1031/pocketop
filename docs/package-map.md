@@ -14,19 +14,17 @@
 
 | 차례 | 묶음 | 파일 | 줄 | 부르는 파일 | 짧은 이름 | 공개로 | 시험 | 이름이 적힌 곳 | 위험 |
 |---|---|---|---|---|---|---|---|---|---|
-| 6 | 기능 `session` | 10 | 929 | 17 | 9 | 5 | 6 | 없음 | 보통: 종료 순서, `process-check.py` 가 보는 이름 |
-| 7 | 화면 `screen.monitor` | 6 | 1001 | 3 | 4 | 3 | 4 | `android/app/lint-baseline.xml` | 낮음: lint 기준선 경로 |
-| 8 | 화면 `screen.settings` | 7 | 1105 | 10 | 6 | 6 | 6 | 없음 | 낮음 |
-| 9 | 화면 `screen.moonlight`·`screen.terminal` | 3 | 1447 | 3 | 9 | 2 | 2 | `android/app/lint-baseline.xml` | 낮음: lint 기준선 경로 |
+| 7 | 화면 `screen.monitor` | 6 | 1002 | 3 | 3 | 3 | 4 | `android/app/lint-baseline.xml` | 낮음: lint 기준선 경로 |
+| 8 | 화면 `screen.settings` | 7 | 1106 | 10 | 5 | 4 | 6 | 없음 | 낮음 |
+| 9 | 화면 `screen.moonlight`·`screen.terminal` | 3 | 1448 | 3 | 8 | 2 | 2 | `android/app/lint-baseline.xml` | 낮음: lint 기준선 경로 |
 | 10 | 화면 `screen.notice`·`screen.guide` | 5 | 1036 | 4 | 10 | 0 | 1 | `docs/FINDINGS.md` | 보통: package-private 멤버를 넓힐 것이 많다 |
-| 11 | 화면 `screen.phone` | 20 | 3883 | 14 | 15 | 5 | 12 | `android/app/lint-baseline.xml` | 높음: 크기, `PocketopActivity` 와 서로 package-private 를 부른다, lint 기준선 경로 |
-| 12 | 명령 `command` (다른 워커 뒤) | 4 | 1736 | 10 | 10 | 2 | 1 | `tools/ci/error-text-allow.txt` | 보통: 다른 워커의 파일과 겹친다 |
+| 11 | 화면 `screen.phone` | 20 | 3888 | 14 | 13 | 5 | 12 | `android/app/lint-baseline.xml` | 높음: 크기, `PocketopActivity` 와 서로 package-private 를 부른다, lint 기준선 경로 |
+| 12 | 명령 `command` (다른 워커 뒤) | 4 | 1739 | 10 | 8 | 2 | 1 | `tools/ci/error-text-allow.txt` | 보통: 다른 워커의 파일과 겹친다 |
 
-옮긴 묶음: 1 기반 `log` (#PR) · 2 기능 `backup` (#PR) · 3 작은 자리 옮김 (#PR) · 4 기능 `monitorapp` (#PR) · 5 기능 `input` 으로 합치기 (#PR). 그 파일은 아래 표에서 새 자리에 있다.
+옮긴 묶음: 1 기반 `log` (#PR) · 2 기능 `backup` (#PR) · 3 작은 자리 옮김 (#PR) · 4 기능 `monitorapp` (#PR) · 5 기능 `input` 으로 합치기 (#PR) · 6 기능 `session` (#PR). 그 파일은 아래 표에서 새 자리에 있다.
 
 묶음마다 더 볼 것:
 
-- **6. 기능 `session`**: `pacesetter.PairingReceiver` 가 `PocketopOff`(꺼둠 표시)를 읽어 옮기면 `pacesetter ↔ session` 이 물린다: 꺼둠 표시를 아래(예: `settings`)에 두거나 포트로 넘기는 것은 경계 고침 카드. `Session` 은 `process-check.py` 가 이름으로 본다(`:wayland` 에서 부르지 않기): 접근자 이름은 그대로라 검사도 그대로다. `QuitLater` 는 화면(`PhoneHeadline`·`SettingsUbuntu`·`UbuntuInfo`)을 불러 옮긴 뒤 기능 → 화면 어긋남으로 남는다.
 - **7. 화면 `screen.monitor`**: `MonitorPresentation` 은 `PocketopActivity` 의 필드다. `OverlayView` 는 lint 기준선(`lint-baseline.xml`)에 경로가 있어 같이 고친다(안 고치면 기준선이 안 맞아 lint 가 실패한다).
 - **8. 화면 `screen.settings`**: `Legal` 은 빌드의 `legalAssets` 와 짝이지만 클래스 이름은 빌드가 모른다.
 - **9. 화면 `screen.moonlight`·`screen.terminal`**: `GhosttyView` 는 `terminal.GhosttyBackend` 가 부른다(기능 → 화면, 옮긴 뒤에도 남음).
@@ -50,8 +48,6 @@
 | 파일 | 갈 곳 | 묶음 | 까닭 | 표시 |
 |---|---|---|---|---|
 | `AndroidPhoneScreenSources` | `screen.phone` | 11 | 상태의 기기 쪽 원천 |  |
-| `AndroidPocketopQuit` | `session` | 6 | 종료의 기기 쪽 |  |
-| `AndroidSessionPlatform` | `session` | 6 | 세션의 기기 쪽 |  |
 | `AudioPage` | `screen.phone` | 11 | 소리 페이지 |  |
 | `AutoStartReceiver` |  |  | 진입점 (매니페스트) | 매니페스트 |
 | `CableHelp` | `screen.phone` | 11 | 케이블 안내 |  |
@@ -62,7 +58,6 @@
 | `FavouriteDesk` | `screen.phone` | 11 | 즐겨찾기 타일 화면 |  |
 | `GuestPictures` | `screen.phone` | 11 | 타일의 게스트 그림 |  |
 | `GuideActivity` |  |  | 진입점 (매니페스트) | 매니페스트 |
-| `KeepAwake` | `session` | 6 | 폰을 깨워 둘지 |  |
 | `Legal` | `screen.settings` | 8 | 앱에 담은 라이선스 읽기 |  |
 | `LicensePage` | `screen.settings` | 8 | 라이선스 페이지 |  |
 | `MonitorPresentation` | `screen.monitor` | 7 | 모니터 전체화면 |  |
@@ -87,23 +82,16 @@
 | `PocketopCommands` | `command` | 12 | 명령 코어를 세우고 포트를 잇는다 |  |
 | `PocketopCursor` | `screen.monitor` | 7 | 모니터 커서 |  |
 | `PocketopDebugWords` |  |  | Activity 에 붙는 디버그 낱말: Activity 를 아는 조립 |  |
-| `PocketopOff` | `session` | 6 | 꺼둠 표시 |  |
-| `PocketopQuit` | `session` | 6 | 종료 순서 (순수) |  |
 | `PocketopService` |  |  | 진입점 (매니페스트) | 매니페스트 |
-| `QuitLater` | `session` | 6 | 종료 때로 미룬 우분투 일 |  |
-| `QuitWait` | `session` | 6 | 종료 전에 기다릴 뒷 일 |  |
 | `RateWindow` | `screen.phone` | 11 | 주사율 창 |  |
 | `RemoteCloseReceiver` |  |  | 진입점 (매니페스트) | 매니페스트 |
 | `ReportPage` | `screen.settings` | 8 | 문제 보고 페이지 |  |
 | `RestartActivity` |  |  | 진입점 (매니페스트) | 매니페스트 |
 | `ScreenFeatures` | `command` | 12 | 화면 기능의 명령 포트 구현 |  |
-| `Session` | `session` | 6 | 세션 |  |
-| `SessionNotice` | `session` | 6 | 상시 알림의 글 |  |
 | `SettingsPage` | `screen.settings` | 8 | 설정 화면에 보일 것 (순수) |  |
 | `SettingsUbuntu` | `screen.settings` | 8 | 설정의 우분투 묶음 |  |
 | `SettingsView` | `screen.settings` | 8 | 설정 화면의 뷰 |  |
 | `TileIconImages` | `screen.phone` | 11 | 타일 아이콘 읽기 |  |
-| `TimeZoneWatch` | `session` | 6 | 시간대 바뀜 |  |
 | `UbuntuInfo` | `screen.settings` | 8 | 우분투 묶음이 읽는 값 |  |
 | `UsbPlug` | `screen.phone` | 11 | USB-C 꽂힘 |  |
 | `Watchdog` |  |  | 감시 작업의 판단, 진입점 곁 |  |
@@ -501,6 +489,21 @@
 | `Redactor` |  |  |  |  |
 | `Report` |  |  |  |  |
 | `package-info` |  |  |  |  |
+
+### `session`
+
+| 파일 | 갈 곳 | 묶음 | 까닭 | 표시 |
+|---|---|---|---|---|
+| `AndroidPocketopQuit` |  |  |  |  |
+| `AndroidSessionPlatform` |  |  |  |  |
+| `KeepAwake` |  |  |  |  |
+| `PocketopOff` |  |  |  |  |
+| `PocketopQuit` |  |  |  |  |
+| `QuitLater` |  |  |  |  |
+| `QuitWait` |  |  |  |  |
+| `Session` |  |  |  |  |
+| `SessionNotice` |  |  |  |  |
+| `TimeZoneWatch` |  |  |  |  |
 
 ### `settings`
 

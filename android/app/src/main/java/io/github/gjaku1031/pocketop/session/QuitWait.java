@@ -1,4 +1,4 @@
-package io.github.gjaku1031.pocketop;
+package io.github.gjaku1031.pocketop.session;
 
 import io.github.gjaku1031.pocketop.text.NotShown;
 

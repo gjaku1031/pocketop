@@ -86,4 +86,3 @@
 | `notice.PhoneModal`, `notice.MonitorModal`, `notice.SecretCard` | 화면 | 모달의 뷰 (`screen.notice`) |
 | `setup.GuideViews`, `setup.PermissionRows` | 화면 | 설치 가이드의 뷰 (`screen.guide`) |
 | `PocketopCommands`, `ScreenFeatures`, `DebugCommands`, `DebugWords` | 명령 | 명령 코어를 세우고 포트를 잇는 것, adb 디버그 입구 (`command`) |
-| `Session`, `AndroidSessionPlatform`, `SessionNotice`, `KeepAwake`, `PocketopOff`, `PocketopQuit`, `AndroidPocketopQuit`, `QuitLater`, `QuitWait`, `TimeZoneWatch` | 기능 | 세션과 종료 (`session`) |

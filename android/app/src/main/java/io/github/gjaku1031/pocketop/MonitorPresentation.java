@@ -13,6 +13,7 @@ import io.github.gjaku1031.pocketop.monitorapp.MonitorApp;
 import io.github.gjaku1031.pocketop.monitorapp.MonitorApps;
 import io.github.gjaku1031.pocketop.monitorapp.MonitorModes;
 import io.github.gjaku1031.pocketop.monitorapp.MonitorNotice;
+import io.github.gjaku1031.pocketop.session.Session;
 import io.github.gjaku1031.pocketop.text.NotShown;
 import io.github.gjaku1031.pocketop.text.Texts;
 import io.github.gjaku1031.pocketop.ui.IdleView;

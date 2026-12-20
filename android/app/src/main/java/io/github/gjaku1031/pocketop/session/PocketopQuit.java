@@ -1,5 +1,6 @@
-package io.github.gjaku1031.pocketop;
+package io.github.gjaku1031.pocketop.session;
 
+import io.github.gjaku1031.pocketop.R;
 import io.github.gjaku1031.pocketop.text.NotShown;
 import io.github.gjaku1031.pocketop.text.Texts;
 
@@ -22,7 +23,7 @@ import java.util.function.Consumer;
  * 한 단계가 실패해도 다음 단계로 간다 (끄려고 누른 것이다). 긴 일(우분투 설치·예약한 명령의 일·Pocketop 백업)이 돌면 아무것도 끄지 않는다.
  * 안드로이드 클래스를 쓰지 않는다: 기기 일은 {@link Device} (진짜는 {@link AndroidPocketopQuit}, 시험은 가짜).
  */
-final class PocketopQuit {
+public final class PocketopQuit {
     /** 게스트 프로세스에 SIGTERM 을 보낸 뒤 SIGKILL 까지 기다리는 시간 (사용자 12-09 결정 '3초 뒤 강제로') */
     static final long GUEST_GRACE_MS = 3_000;
 
@@ -67,7 +68,7 @@ final class PocketopQuit {
     private boolean running;
 
     /** @param background 뒷 스레드 하나를 띄우는 길: 순서 전체, 그리고 그와 함께 도는 문라이트 단계 */
-    PocketopQuit(Device device, Consumer<Runnable> background) {
+    public PocketopQuit(Device device, Consumer<Runnable> background) {
         this.device = device;
         this.background = background;
     }
@@ -98,7 +99,7 @@ final class PocketopQuit {
      * 종료 타일을 누름 (메인 스레드). 긴 일이 돌면 아무것도 끄지 않고 머리줄 글을 돌려준다. 아니면 끄기를 뒷 스레드에서 시작하고 null.
      * @param wireless 무선 디버깅도 끈다 (타일). 시험용 디버그 인텐트는 false
      */
-    synchronized String press(boolean wireless) {
+    public synchronized String press(boolean wireless) {
         if (running) { device.log("종료: 이미 끄는 중"); return null; }
         String work = device.longWork();
         if (work != null) {

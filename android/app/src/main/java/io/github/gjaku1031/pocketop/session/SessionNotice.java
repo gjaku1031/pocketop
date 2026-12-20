@@ -1,5 +1,6 @@
-package io.github.gjaku1031.pocketop;
+package io.github.gjaku1031.pocketop.session;
 
+import io.github.gjaku1031.pocketop.R;
 import io.github.gjaku1031.pocketop.guest.GuestInstall;
 import io.github.gjaku1031.pocketop.guest.GuestWork;
 import io.github.gjaku1031.pocketop.text.Texts;
@@ -10,8 +11,8 @@ import io.github.gjaku1031.pocketop.text.Texts;
  * 안드로이드 클래스를 쓰지 않는다 (단위 시험)
  * @param percent 0~100, 얼마나 걸릴지 모르는 단계면 {@link #UNKNOWN}, 도는 일이 없으면 {@link #NONE}
  */
-record SessionNotice(String title, String text, int percent) {
-    static final int NONE = -1, UNKNOWN = -2;
+public record SessionNotice(String title, String text, int percent) {
+    public static final int NONE = -1, UNKNOWN = -2;
 
     /**
      * @param job  돌거나 마지막에 돈 설치 일의 이름. 없으면 null
@@ -27,7 +28,7 @@ record SessionNotice(String title, String text, int percent) {
         return new SessionNotice(Texts.get(R.string.session_title), input != null ? input : Texts.get(R.string.session_text), NONE);
     }
 
-    static SessionNotice of(GuestInstall g, boolean seen, String input) {
+    public static SessionNotice of(GuestInstall g, boolean seen, String input) {
         GuestInstall.Job j = g.job();
         return of(g.running() && j != null, j == null ? null : j.title(), g.step(), g.done(), g.total(), GuestWork.PROCESS.failed(), g.finishedOk(), seen, input);
     }

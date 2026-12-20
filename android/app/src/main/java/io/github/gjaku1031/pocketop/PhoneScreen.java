@@ -16,6 +16,8 @@ import io.github.gjaku1031.pocketop.PhoneScreenTiles.Page;
 import io.github.gjaku1031.pocketop.favourite.Favourite;
 import io.github.gjaku1031.pocketop.input.InputCapture;
 import io.github.gjaku1031.pocketop.moonlight.StreamMenu;
+import io.github.gjaku1031.pocketop.session.QuitLater;
+import io.github.gjaku1031.pocketop.session.Session;
 import io.github.gjaku1031.pocketop.settings.PocketopSettings;
 import io.github.gjaku1031.pocketop.settings.HomeSlots;
 import io.github.gjaku1031.pocketop.settings.TileIconFiles;

@@ -1,9 +1,11 @@
-package io.github.gjaku1031.pocketop;
+package io.github.gjaku1031.pocketop.session;
 
 import android.content.Context;
 import android.os.Handler;
 import android.os.Looper;
 
+import io.github.gjaku1031.pocketop.PocketopCommands;
+import io.github.gjaku1031.pocketop.R;
 import io.github.gjaku1031.pocketop.moonlight.AndroidStreamEngine;
 import io.github.gjaku1031.pocketop.moonlight.MoonlightStream;
 import io.github.gjaku1031.pocketop.text.Texts;

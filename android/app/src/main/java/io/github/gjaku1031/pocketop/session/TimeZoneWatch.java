@@ -1,4 +1,4 @@
-package io.github.gjaku1031.pocketop;
+package io.github.gjaku1031.pocketop.session;
 
 import android.content.BroadcastReceiver;
 import android.content.Context;

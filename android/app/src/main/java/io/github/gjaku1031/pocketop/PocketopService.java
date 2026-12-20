@@ -15,6 +15,9 @@ import android.util.Log;
 
 import io.github.gjaku1031.pocketop.guest.GuestInstall;
 import io.github.gjaku1031.pocketop.guest.GuestWork;
+import io.github.gjaku1031.pocketop.session.KeepAwake;
+import io.github.gjaku1031.pocketop.session.SessionNotice;
+import io.github.gjaku1031.pocketop.session.TimeZoneWatch;
 import io.github.gjaku1031.pocketop.setup.Guide;
 import io.github.gjaku1031.pocketop.text.Texts;
 

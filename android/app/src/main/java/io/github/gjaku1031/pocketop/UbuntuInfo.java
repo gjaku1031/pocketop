@@ -9,6 +9,7 @@ import io.github.gjaku1031.pocketop.guest.GuestState;
 import io.github.gjaku1031.pocketop.guest.GuestWork;
 import io.github.gjaku1031.pocketop.backup.LastBackup;
 import io.github.gjaku1031.pocketop.guest.LinuxRuntime;
+import io.github.gjaku1031.pocketop.session.QuitLater;
 import io.github.gjaku1031.pocketop.text.Texts;
 
 import java.time.ZoneId;
@@ -21,14 +22,14 @@ import java.util.regex.Pattern;
  * 설정의 우분투 묶음이 읽는 값 (#17). 도는 일과 설치 표시는 그때그때 읽고, 오래 걸리는 용량과 마지막 백업은 뒷 스레드에서 재어 둔다.
  * 메인 프로세스에 하나
  */
-final class UbuntuInfo {
+public final class UbuntuInfo {
     /** 쓰는 동안에도 용량이 바뀐다: 이보다 오래된 값은 보일 때 다시 잰다 (ms) */
     private static final long FRESH_MS = 5 * 60_000;
     private static final Pattern VERSION = Pattern.compile("\\d+\\.\\d+(\\.\\d+)?");
     @android.annotation.SuppressLint("StaticFieldLeak")   // 앱 Context 만 쥔다
     private static UbuntuInfo instance;
 
-    static synchronized UbuntuInfo of(Context c) {
+    public static synchronized UbuntuInfo of(Context c) {
         if (instance == null) instance = new UbuntuInfo(c.getApplicationContext());
         return instance;
     }
@@ -50,7 +51,7 @@ final class UbuntuInfo {
 
     void addObserver(Runnable r) { observers.add(r); }
     void removeObserver(Runnable r) { observers.remove(r); }
-    void changed() { for (Runnable r : observers) r.run(); }
+    public void changed() { for (Runnable r : observers) r.run(); }
 
     SettingsUbuntu.Ubuntu read() {
         GuestState g = GuestState.read();
