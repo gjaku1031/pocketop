@@ -41,7 +41,7 @@ public final class SettingsUbuntu {
 
     static List<Row> rows(Ubuntu u) {
         List<Row> out = new ArrayList<>();
-        if (u.doing != null) out.add(new Row(DOING, Kind.INFO, Texts.get(R.string.settings_ubuntu_doing), u.doing, Texts.get(R.string.settings_ubuntu_doing_sub), false));
+        if (u.doing != null) out.add(new Row(DOING, Kind.INFO, Texts.get(R.string.settings_ubuntu_doing), u.doing, null, false).explain(Texts.get(R.string.settings_ubuntu_doing_sub)));
         if (u.doing != null && u.stoppable)
             out.add(new Row(STOP, Kind.RUN, Texts.get(R.string.settings_ubuntu_stop), null, u.installed ? Texts.get(R.string.settings_ubuntu_stop_sub) : null, false));
         if (u.doing == null && u.failed != null) out.add(new Row(FAILED, Kind.INFO, Texts.get(R.string.settings_ubuntu_failed), u.failed, null, false));
@@ -49,15 +49,15 @@ public final class SettingsUbuntu {
                 u.installed ? Texts.get(R.string.settings_ubuntu_rev, u.rev) : null, false));
         if (u.installed) {
             out.add(new Row(REFRESH, Kind.RUN, Texts.get(R.string.ubuntu_refresh_title), later(u, REFRESH, Texts.get(u.old ? R.string.settings_ubuntu_old : R.string.settings_ubuntu_fresh)),
-                    Texts.get(R.string.settings_ubuntu_refresh_sub), false));
+                    null, false).explain(Texts.get(R.string.settings_ubuntu_refresh_sub)));
             if (!u.desktopDone)
                 out.add(new Row(DESKTOP, Kind.RUN, Texts.get(R.string.ubuntu_desktop_title), u.desktop && u.doing == null ? Texts.get(R.string.settings_ubuntu_cut) : null, Texts.get(R.string.settings_ubuntu_desktop_sub), false));
             // Wine 은 데스크탑 위의 앱 기능이다: 켜면 깔고, 끄면 지운다 (윈도우 프로그램의 데이터는 남는다)
             if (u.desktopDone) out.add(new Row(WINE, Kind.SWITCH, Texts.get(R.string.settings_wine), null, Texts.get(R.string.settings_wine_sub), u.wine));
             if (u.desktopDone || u.desktopRemovable)
-                out.add(new Row(DESKTOP_REMOVE, Kind.RUN, Texts.get(R.string.ubuntu_desktop_remove_title), null, Texts.get(R.string.settings_ubuntu_desktop_remove_sub), false));
+                out.add(new Row(DESKTOP_REMOVE, Kind.RUN, Texts.get(R.string.ubuntu_desktop_remove_title), null, null, false).explain(Texts.get(R.string.settings_ubuntu_desktop_remove_sub)));
         }
-        out.add(new Row(BACKUP, Kind.RUN, Texts.get(R.string.settings_ubuntu_backup), Texts.get(R.string.ubuntu_last_backup, u.lastBackup), Texts.get(R.string.settings_ubuntu_backup_sub), false));
+        out.add(new Row(BACKUP, Kind.RUN, Texts.get(R.string.settings_ubuntu_backup), Texts.get(R.string.ubuntu_last_backup, u.lastBackup), null, false).explain(Texts.get(R.string.settings_ubuntu_backup_sub)));
         out.add(new Row(RESTORE, Kind.RUN, Texts.get(R.string.settings_ubuntu_restore), later(u, RESTORE, null), Texts.get(R.string.settings_ubuntu_restore_sub), false));
         if (u.installed) out.add(new Row(REPLACE, Kind.PICK, Texts.get(R.string.settings_ubuntu_replace), null, Texts.get(R.string.settings_ubuntu_replace_sub), false));
         else out.add(new Row(INSTALL, Kind.RUN, Texts.get(R.string.job_name_base), null, Texts.get(R.string.settings_ubuntu_install_sub), false));

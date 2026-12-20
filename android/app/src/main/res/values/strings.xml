@@ -485,7 +485,7 @@
     <string name="setting_wireless_use">Wireless debugging</string>
     <string name="setting_auto_start">Start automatically</string>
     <string name="setting_keep_awake">Keep the session when the screen is off</string>
-    <string name="setting_pacesetter">Make the monitor the reference display (wireless debugging)</string>
+    <string name="setting_pacesetter">Make the monitor the reference display</string>
     <string name="setting_monitor_hz">Monitor refresh rate (other than 60 needs wireless debugging; from the next connection)</string>
     <string name="setting_hz_60">60Hz (race off)</string>
     <string name="setting_camera">Webcam camera (changes right away; other lenses and USB on the phone tile)</string>
@@ -624,6 +624,7 @@
     <!-- 설정의 모니터 묶음 (SettingsPage)과 모니터 상태 글 (PocketopActivity) -->
     <string name="monitor_rate">Refresh rate</string>
     <string name="monitor_rate_waits">%1$s · %2$s after you replug the cable</string>
+    <string name="monitor_rate_next">Applies from the next connection</string>
     <string name="monitor_rate_note">Applies from the next connection. Anything other than 60Hz needs wireless debugging</string>
     <string name="monitor_rate_missing">This monitor doesn’t offer %1$s, so it runs as connected</string>
     <string name="monitor_state">Status</string>
@@ -908,7 +909,7 @@
     <string name="settings_info_show">Show description</string>
     <string name="settings_info_hide">Hide description</string>
     <string name="settings_pair_sub">Opens Developer options. With Wi-Fi on, open Wireless debugging &gt; “Pair device with pairing code” and enter the 6-digit code in Pocketop’s notification</string>
-    <string name="settings_pacesetter_sub">Reduces stutter and lag on the monitor</string>
+    <string name="settings_pacesetter_sub">Reduces stutter and lag on the monitor. Needs wireless debugging</string>
     <string name="settings_pacesetter_again">Set reference display again</string>
     <string name="settings_auto_start_sub">Starts after a phone restart or update. When off, only after you open it</string>
     <string name="settings_keep_awake_sub">When off, terminal work may slow down or stop while the screen is off. Uses less battery</string>
@@ -1230,7 +1231,7 @@
     <string name="settings_ubuntu_later">When quitting</string>
 
     <!-- 키보드 배열 (input/KeyboardLayout, #30) -->
-    <string name="setting_wireless_auto_off">Turn off wireless debugging after starting shell helpers</string>
+    <string name="setting_wireless_auto_off">Turn off wireless debugging when helpers run</string>
     <string name="settings_wireless_auto_off_sub">Only when USB debugging is on. If a shell helper stops after it’s turned off, Pocketop turns wireless debugging back on and won’t turn it off until you switch this setting on again</string>
     <string name="wireless_auto_off_done">Turned off wireless debugging · shell helpers keep running</string>
     <string name="wireless_auto_off_back">Shell helpers stopped when wireless debugging was off · turned it back on and won’t turn it off until you switch this setting on again</string>
