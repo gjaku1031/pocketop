@@ -88,6 +88,8 @@ public class PocketopService extends Service {
         compositor.holdIfRunning();
         // 메모리 몰아주기 (#312): 모니터가 꽂혀 있는 동안. Activity 가 없어도 (#353)
         io.github.gjaku1031.pocketop.memory.MemoryKeeper.of(app).follow(io.github.gjaku1031.pocketop.pacesetter.MonitorFeed.of(app).monitor());
+        // 일꾼 상주 (ADR-0073): 살아 있는지 지금과 모니터를 꽂을 때 묻는다. 띄우기는 아래 경주의 셸 길이 열릴 때 같이 한다
+        io.github.gjaku1031.pocketop.shellworker.ShellWorker.of(app).follow(io.github.gjaku1031.pocketop.pacesetter.MonitorFeed.of(app).monitor());
         // 자식 프로세스 한도 풀기 (#21): 모니터가 꽂힐 때와 셸 길이 막 됐을 때. 안 풀면 안드로이드가 데스크탑의 프로그램을 죽인다
         io.github.gjaku1031.pocketop.childlimit.ChildProcessLimitKeeper.of(app).follow(
                 io.github.gjaku1031.pocketop.pacesetter.MonitorFeed.of(app).monitor(), io.github.gjaku1031.pocketop.pacesetter.MonitorPacesetter.of(app));

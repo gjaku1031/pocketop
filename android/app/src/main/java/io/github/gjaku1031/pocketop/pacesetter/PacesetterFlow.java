@@ -2,6 +2,9 @@ package io.github.gjaku1031.pocketop.pacesetter;
 
 import io.github.gjaku1031.pocketop.R;
 import io.github.gjaku1031.pocketop.failure.FailureText;
+import io.github.gjaku1031.pocketop.shellworker.WorkerDoor;
+import io.github.gjaku1031.pocketop.shellworker.WorkerRequest;
+import io.github.gjaku1031.pocketop.shellworker.WorkerVerb;
 import io.github.gjaku1031.pocketop.text.NotShown;
 import io.github.gjaku1031.pocketop.text.ShownText;
 
@@ -15,6 +18,7 @@ import java.util.List;
  * <p>
  * 걸기: 붙기 → {@code dumpsys SurfaceFlinger --displays} 의 외부 화면 → {@code sfdo force-pacesetter <id>} →
  * {@code --scheduler} 로 확인.
+ * 일꾼 상주가 살아 있으면 같은 순서를 상주의 정해 둔 일로 한다 (ADR-0073, {@link Resident}): 무선 디버깅에 붙지 않는다. 닿지 않으면 셸 길.
  * 꽂을 때마다 다시 건다. 강제 지정은 SF 가 그 화면을 빼도(모니터를 뽑아도) 지워지지 않아(#383, 12-05 실기: 상류 코드의
  * Scheduler::unregisterDisplay 를 읽고 지운다고 보았다) 뽑을 때 {@code sfdo reset-forced-pacesetter} 로 푼다 ({@link #canRelease}).
  */
@@ -38,12 +42,42 @@ final class PacesetterFlow {
         String detail() { return text.get(); }
     }
 
-    /** 걸 수 있는지 보는 것들 (운영은 MonitorPacesetter 가 기기에서 읽는다) */
-    record Conditions(boolean guest, boolean adb, boolean paired, boolean monitor, boolean wireless) { }
+    /**
+     * 걸 수 있는지 보는 것들 (운영은 MonitorPacesetter 가 기기에서 읽는다).
+     * worker = 일꾼 상주가 살아 있다고 본다 (ADR-0073): 그러면 adb·페어링·무선 디버깅 없이 상주에게 맡긴다
+     */
+    record Conditions(boolean guest, boolean adb, boolean paired, boolean monitor, boolean wireless, boolean worker) {
+        Conditions(boolean guest, boolean adb, boolean paired, boolean monitor, boolean wireless) { this(guest, adb, paired, monitor, wireless, false); }
+    }
+
+    /** 일꾼 상주 (ADR-0073, 운영은 {@code shellworker.ShellWorker}, 시험은 가짜) */
+    interface Resident {
+        /** 살아 있다고 본다 (싸다) */
+        boolean alive();
+
+        /** 일 하나. 닿지 못하면 {@link WorkerDoor.Reply#reached} 가 false */
+        WorkerDoor.Reply call(WorkerRequest r);
+    }
+
+    /** 상주에게 맡긴 일의 기록 첫 줄 (MonitorPacesetter 가 셸 길과 가른다) */
+    @NotShown("단계마다의 기록: 로그로만")
+    static final String BY_RESIDENT = "일꾼 상주에게 맡김";
+
+    /** 상주가 없는 것 */
+    static final Resident NO_RESIDENT = new Resident() {
+        @Override public boolean alive() { return false; }
+        @Override public WorkerDoor.Reply call(WorkerRequest r) { throw new IllegalStateException("상주 없음"); }
+    };
 
     private final PhoneLink link;
+    private final Resident resident;
 
-    PacesetterFlow(PhoneLink link) { this.link = link; }
+    PacesetterFlow(PhoneLink link) { this(link, NO_RESIDENT); }
+
+    PacesetterFlow(PhoneLink link, Resident resident) {
+        this.link = link;
+        this.resident = resident;
+    }
 
     /** 사람이 꺼 둔 까닭 (null = 켜져 있다). on = 기준 화면 설정, use = 무선 디버깅 쓰기 (#18) */
     static PacesetterStatus turnedOff(boolean on, boolean use) { return !use ? PacesetterStatus.NOT_USED : on ? null : PacesetterStatus.OFF; }
@@ -54,6 +88,8 @@ final class PacesetterFlow {
      */
     static PacesetterStatus applyBlocker(PacesetterStatus off, Conditions c) {
         if (off != null) return off;
+        // 상주가 살아 있으면 셸 길의 조건(우분투·adb·페어링·무선 디버깅)이 필요 없다. 닿지 않으면 걸기가 셸 길로 간다
+        if (c.worker()) return c.monitor() ? null : PacesetterStatus.NO_MONITOR;
         if (!c.guest()) return PacesetterStatus.NO_GUEST;
         if (!c.adb() || !c.paired()) return PacesetterStatus.NOT_PAIRED;
         if (!c.monitor()) return PacesetterStatus.NO_MONITOR;
@@ -95,7 +131,7 @@ final class PacesetterFlow {
 
     /** 끌 때 풀 일이 있고 풀 수 있는지. 모니터가 없으면 뺄 때 풀었다 ({@link #canRelease}) */
     static boolean canReset(Conditions c) {
-        return c.guest() && c.adb() && c.paired() && c.monitor() && c.wireless();
+        return c.worker() && c.monitor() || c.guest() && c.adb() && c.paired() && c.monitor() && c.wireless();
     }
 
     /**
@@ -103,13 +139,19 @@ final class PacesetterFlow {
      * (12-05 실기: 뽑은 뒤에도 pacesetterDisplayId·forcedPacesetterDisplayId 가 모니터 id)
      */
     static boolean canRelease(Conditions c) {
-        return c.guest() && c.adb() && c.paired() && c.wireless();
+        return c.worker() || c.guest() && c.adb() && c.paired() && c.wireless();
     }
 
     // ================= 걸기 · 풀기 · 페어링 =================
-    Outcome apply() { return connected(this::applyOn); }
+    Outcome apply() {
+        Outcome o = viaResident((sf, t) -> applyOn(sf, t, -1));
+        return o != null ? o : connected((u, t, port) -> applyOn(adb(u, t), t, port));
+    }
 
-    Outcome reset() { return connected((u, t, port) -> resetOn(u, t)); }
+    Outcome reset() {
+        Outcome o = viaResident(this::resetOn);
+        return o != null ? o : connected((u, t, port) -> resetOn(adb(u, t), t));
+    }
 
     /**
      * 모니터가 없을 때 SF 에 남은 강제 지정을 푼다 (#383): {@code --scheduler} 의 {@code forcedPacesetterDisplayId} 를 읽어 있을 때만
@@ -117,12 +159,15 @@ final class PacesetterFlow {
      * 없었으면 OFF 와 '강제 없음'. 부르는 쪽이 모니터가 없을 때만 부른다
      */
     Outcome release() {
-        return connected((u, t, port) -> {
-            SfDump.Scheduler s = SfDump.scheduler(shell(u, t, SCHEDULER).out());
-            note(t, "→ " + s.describe());
-            if (s.forced() == null) return done(t, PacesetterStatus.OFF, ShownText.of(R.string.pacer_nothing_forced, s.describe()));
-            return resetOn(u, t);
-        });
+        Outcome o = viaResident(this::releaseOn);
+        return o != null ? o : connected((u, t, port) -> releaseOn(adb(u, t), t));
+    }
+
+    private Outcome releaseOn(Sf sf, List<String> t) {
+        SfDump.Scheduler s = SfDump.scheduler(sf.scheduler().out());
+        note(t, "→ " + s.describe());
+        if (s.forced() == null) return done(t, PacesetterStatus.OFF, ShownText.of(R.string.pacer_nothing_forced, s.describe()));
+        return resetOn(sf, t);
     }
 
     /**
@@ -150,6 +195,71 @@ final class PacesetterFlow {
 
     private interface Job { Outcome run(PhoneLink.Use u, List<String> trace) throws IOException; }
 
+    /**
+     * SurfaceFlinger 에 하는 일 넷. 셸 길({@link #adb})과 일꾼 상주의 길({@link #viaResident})이 같은 순서를 쓴다.
+     * 결과는 셸 길의 {@link PhoneLink.Run} 꼴이다: 상주는 프로그램의 종료 값과 출력을 그대로 넘긴다
+     */
+    private interface Sf {
+        PhoneLink.Run displays();
+        PhoneLink.Run scheduler();
+        PhoneLink.Run force(long id, String idText);
+        PhoneLink.Run reset();
+        void pause(long ms);
+    }
+
+    /** 상주의 길에서 일을 하는 순서 */
+    private interface ResidentJob { Outcome run(Sf sf, List<String> trace); }
+
+    /** 상주에 닿지 못했다: 셸 길로 간다 */
+    private static final class Unreached extends RuntimeException {
+        Unreached(String why) { super(why, null, false, false); }
+    }
+
+    /** 셸 길: 붙은 adb 의 셸로 */
+    private static Sf adb(PhoneLink.Use u, List<String> t) {
+        return new Sf() {
+            @Override public PhoneLink.Run displays() { return shell(u, t, DISPLAYS); }
+            @Override public PhoneLink.Run scheduler() { return shell(u, t, SCHEDULER); }
+            @Override public PhoneLink.Run force(long id, String idText) { return shell(u, t, FORCE + idText); }
+            @Override public PhoneLink.Run reset() { return shell(u, t, RESET); }
+            @Override public void pause(long ms) { u.pause(ms); }
+        };
+    }
+
+    /**
+     * 일꾼 상주가 살아 있다고 보면 그에게 맡긴다 (ADR-0073). 상주에 닿지 못하면 null: 부른 쪽이 셸 길로 간다 (중간에 끊겼으면 처음부터 다시 한다:
+     * 걸기·풀기는 되풀이해도 같다). 상주가 없다고 보면 바로 null
+     */
+    private Outcome viaResident(ResidentJob job) {
+        if (!resident.alive()) return null;
+        List<String> t = new ArrayList<>();
+        note(t, BY_RESIDENT);
+        Sf sf = new Sf() {
+            @Override public PhoneLink.Run displays() { return ask(t, WorkerRequest.of(WorkerVerb.DISPLAYS)); }
+            @Override public PhoneLink.Run scheduler() { return ask(t, WorkerRequest.of(WorkerVerb.SCHEDULER)); }
+            @Override public PhoneLink.Run force(long id, String idText) { return ask(t, WorkerRequest.force(id)); }
+            @Override public PhoneLink.Run reset() { return ask(t, WorkerRequest.of(WorkerVerb.RESET)); }
+            @Override public void pause(long ms) {
+                try { Thread.sleep(ms); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
+            }
+        };
+        try {
+            return job.run(sf, t);
+        } catch (Unreached e) {
+            return null;
+        }
+    }
+
+    /** 상주에게 하나. 거절·실패는 셸 길의 실패한 Run 꼴로 (종료 1, 까닭을 출력으로) */
+    private PhoneLink.Run ask(List<String> t, WorkerRequest r) {
+        WorkerDoor.Reply reply = resident.call(r);
+        if (!reply.reached()) throw new Unreached(reply.why());
+        PhoneLink.Run run = reply.ok() ? new PhoneLink.Run(reply.exit(), reply.out(), false) : new PhoneLink.Run(1, reply.why(), false);
+        note(t, "상주 " + r.line() + " → " + (r.verb() == WorkerVerb.DISPLAYS || r.verb() == WorkerVerb.SCHEDULER
+                ? "종료 " + run.exit() + ", " + run.out().length() + "자" : AdbCommands.tail(run.out(), 2)));
+        return run;
+    }
+
     /** 붙은 뒤의 일. port 는 사람에게 보일 때만 쓴다 */
     private interface Connected { Outcome run(PhoneLink.Use u, List<String> trace, int port); }
 
@@ -169,8 +279,9 @@ final class PacesetterFlow {
         });
     }
 
-    private Outcome applyOn(PhoneLink.Use u, List<String> t, int port) {
-        PhoneLink.Run d = shell(u, t, DISPLAYS);
+    /** @param port 셸 길이면 붙은 포트, 상주의 길이면 -1 (사람에게 보일 때만 쓴다) */
+    private Outcome applyOn(Sf sf, List<String> t, int port) {
+        PhoneLink.Run d = sf.displays();
         if (d.failed()) return done(t, PacesetterStatus.FAILED, ShownText.of(R.string.pacer_no_displays, why(d)));
         SfDump.Display ext = SfDump.externalDisplay(d.out());
         if (ext == null) return done(t, PacesetterStatus.NO_MONITOR, ShownText.of(R.string.pacer_no_external));
@@ -180,31 +291,32 @@ final class PacesetterFlow {
         SfDump.ActiveMode mode = SfDump.externalActiveMode(d.out());
         double sfHz = mode == null ? 0 : mode.hz();
         note(t, "외부 화면: " + target + (mode == null ? " · 지금 모드를 못 읽음" : " · 지금 모드 " + mode.resolution() + "@" + mode.hz() + "Hz"));
-        PhoneLink.Run f = shell(u, t, FORCE + ext.idText());
+        PhoneLink.Run f = sf.force(ext.id(), ext.idText());
         if (AdbCommands.noSfdo(f.exit(), f.out())) return done(t, PacesetterStatus.UNSUPPORTED, ShownText.of(R.string.pacer_no_sfdo));
         if (f.failed() || !AdbCommands.sfdoOk(f.out())) return done(t, PacesetterStatus.FAILED, ShownText.of(R.string.pacer_sfdo, why(f)));
-        SfDump.Scheduler s = verify(u, t, ext.id());
+        SfDump.Scheduler s = verify(sf, t, ext.id());
         if (s.pacesetter() != null && s.pacesetter() == ext.id())
-            return new Outcome(PacesetterStatus.APPLIED, ShownText.of(R.string.pacer_applied_line, target, s.describe(), String.valueOf(port)), t, sfHz);
+            return new Outcome(PacesetterStatus.APPLIED, port < 0 ? ShownText.of(R.string.pacer_applied_worker, target, s.describe())
+                    : ShownText.of(R.string.pacer_applied_line, target, s.describe(), String.valueOf(port)), t, sfHz);
         return done(t, PacesetterStatus.IGNORED, ShownText.of(R.string.pacer_ignored_line, target, s.describe()));
     }
 
     /** 걸고 바로 본 기준 화면이 아직 바라는 것이 아니면 한 번 더 본다 (SF 가 다음 합성에서 바꿀 수 있다) */
-    private SfDump.Scheduler verify(PhoneLink.Use u, List<String> t, long want) {
-        SfDump.Scheduler s = SfDump.scheduler(shell(u, t, SCHEDULER).out());
+    private SfDump.Scheduler verify(Sf sf, List<String> t, long want) {
+        SfDump.Scheduler s = SfDump.scheduler(sf.scheduler().out());
         note(t, "→ " + s.describe());
         if (s.pacesetter() != null && s.pacesetter() == want) return s;
-        u.pause(VERIFY_PAUSE_MS);
-        s = SfDump.scheduler(shell(u, t, SCHEDULER).out());
+        sf.pause(VERIFY_PAUSE_MS);
+        s = SfDump.scheduler(sf.scheduler().out());
         note(t, "→ " + s.describe());
         return s;
     }
 
-    private Outcome resetOn(PhoneLink.Use u, List<String> t) {
-        PhoneLink.Run r = shell(u, t, RESET);
+    private Outcome resetOn(Sf sf, List<String> t) {
+        PhoneLink.Run r = sf.reset();
         if (AdbCommands.noSfdo(r.exit(), r.out())) return done(t, PacesetterStatus.UNSUPPORTED, ShownText.of(R.string.pacer_no_sfdo));
         if (r.failed() || !AdbCommands.sfdoOk(r.out())) return done(t, PacesetterStatus.FAILED, ShownText.of(R.string.pacer_sfdo, why(r)));
-        SfDump.Scheduler s = SfDump.scheduler(shell(u, t, SCHEDULER).out());
+        SfDump.Scheduler s = SfDump.scheduler(sf.scheduler().out());
         return done(t, PacesetterStatus.OFF, ShownText.of(R.string.pacer_released, s.describe()));
     }
 

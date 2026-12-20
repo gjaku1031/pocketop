@@ -154,6 +154,8 @@ public final class ConnectRace {
         grantSecureSettings(why);
         askCapabilities();
         ensure(why);
+        // 일꾼 상주 (ADR-0073): 경주를 꺼도(60Hz) 뜬다. 떠 있으면 셸에 붙지 않는다
+        io.github.gjaku1031.pocketop.shellworker.ShellWorker.of(app).ensure(why);
     }
 
     private static String alternatives(Display.Mode m) {
@@ -248,6 +250,7 @@ public final class ConnectRace {
      * 켜면 다시 띄운다. 꺼진 동안의 {@link #ensure} 는 {@link PhoneCommand} 가 막는다
      */
     public void useChanged() {
+        if (!PocketopSettings.wirelessUse(app)) io.github.gjaku1031.pocketop.shellworker.ShellWorker.of(app).useChanged();
         if (PocketopSettings.wirelessUse(app)) shellReady("무선 디버깅 쓰기");
         else worker.execute(() -> Log.i(TAG, "무선 디버깅 쓰지 않음: 상주 내리기 → " + statusLine(PhoneCommand.cleanUp(app, RaceShell.stop(apk()), SHELL_MS))));
     }
