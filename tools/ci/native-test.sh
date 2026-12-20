@@ -1,7 +1,7 @@
 #!/bin/bash
 # usage: tools/ci/native-test.sh — 안드로이드 없이 돌 수 있는 네이티브 코드의 시험을 호스트 컴파일러로 돌린다 (#13).
 # CI(build.yml 의 shellcheck job)와 손으로 둘 다. 모니터 시계(순수 계산)와 모니터 박자(가짜 컴포지터·가짜 fence, 진짜 스레드), 로그의 창 제목 —
-# android/app/src/main/cpp/pocketoppace/. 컴포지터에 옮긴 상류 고침은 compositor-test.sh. 몇 초 걸린다. 문라이트의 암호는 맨 아래.
+# android/app/src/main/cpp/pocketoppace/. 폰 터미널의 휠 바이트(aarch64 에서만). 컴포지터에 옮긴 상류 고침은 compositor-test.sh. 몇 초 걸린다. 문라이트의 암호는 맨 아래.
 set -euo pipefail
 root=$(cd "$(dirname "$0")/../.." && pwd)
 src=$root/android/app/src/main/cpp/pocketoppace
@@ -26,6 +26,17 @@ native=$root/android/moonlight/src/test/native
 "$out/monitor_pace_test"
 "${CC:-cc}" "${flags[@]}" -D_GNU_SOURCE -o "$out/masked_title_test" "$src/masked_title.c" "$src/test/masked_title_test.c"
 "$out/masked_title_test"
+
+# 폰 터미널의 휠이 프로그램에 가는 바이트 (android/app/src/main/cpp/vt_wheel.h). 엔진은 앱에 묶는 arm64-v8a .a 를 그대로 링크하는데,
+# 그 .a 는 aarch64 리눅스에서만 링크된다: 다른 기계(CI 의 x64)에서는 건너뛴다. 엔진은 남의 코드라 SYSTEM 헤더로 둔다
+vt=$root/android/third_party/ghostty-vt
+if [ "$(uname -m)" = aarch64 ]; then
+  "${CXX:-c++}" -std=c++17 -O1 -g -Wall -Wextra -Werror "-fsanitize=address,undefined" -fno-sanitize-recover=undefined \
+    -isystem "$vt/include" -o "$out/vt_wheel_test" "$root/android/app/src/main/cpp/test/vt_wheel_test.cpp" "$vt/arm64-v8a/libghostty-vt.a"
+  "$out/vt_wheel_test"
+else
+  echo "vt_wheel_test: $(uname -m) 이라 건너뜀 (엔진 .a 가 aarch64 용)"
+fi
 
 # 컴포지터에 옮긴 상류 고침 (상류 DroidDeck 의 함수 시험)
 bash "$root/tools/ci/compositor-test.sh"

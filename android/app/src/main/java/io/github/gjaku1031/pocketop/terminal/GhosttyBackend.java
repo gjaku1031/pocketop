@@ -220,6 +220,25 @@ public class GhosttyBackend implements TerminalBackend {
         if (view != null) view.requestRender(true);
     }
 
+    /** 휠을 받을 때마다 바뀌는 보고 자리와 메타 상태 ({@link #wheelOut} 이 쓴다) */
+    private float wheelX, wheelY;
+    private int wheelMeta;
+    private final TermWheel wheel = new TermWheel();
+    private final TermWheel.Out wheelOut = new TermWheel.Out() {
+        @Override public void scroll(int lines) { scrollBy(lines); }
+        @Override public void report(boolean up) {
+            writeBytes(vt.encodeWheel(up, wheelX, wheelY, wheelMeta, view.getWidth(), view.getHeight(), Math.round(view.cellW), view.lineH));
+        }
+        // 키 인코더가 커서 키 모드(DECCKM)에 맞춰 CSI A 나 SS3 A 를 고른다
+        @Override public void arrow(boolean up) { writeBytes(vt.encodeKey(up ? KeyEvent.KEYCODE_DPAD_UP : KeyEvent.KEYCODE_DPAD_DOWN, 1, 0, 0, null)); }
+    };
+
+    @Override public void wheel(float notches, float x, float y, int meta) {
+        if (vt == null || view == null) return;
+        wheelX = x; wheelY = y; wheelMeta = meta;
+        wheel.wheel(notches, vt.modes(), wheelOut);
+    }
+
     // ---- 모드 ----
     @Override public boolean isMouseTracking() { return vt != null && (vt.modes() & GhosttyVt.MODE_MOUSE) != 0; }
     @Override public boolean isAlternateBuffer() { return vt != null && (vt.modes() & GhosttyVt.MODE_ALT_SCREEN) != 0; }

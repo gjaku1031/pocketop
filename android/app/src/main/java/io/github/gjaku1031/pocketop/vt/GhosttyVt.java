@@ -13,7 +13,7 @@ public final class GhosttyVt implements AutoCloseable {
             F_BG_NONE = 1 << 10, F_SELECTED = 1 << 11;
     public static final int EV_BELL = 1, EV_TITLE = 2, EV_CLIPBOARD = 4;
     public static final int MODE_MOUSE = 1, MODE_BRACKETED = 2, MODE_ALT_SCREEN = 4, MODE_CURSOR_KEYS = 8,
-            MODE_FOCUS = 16, MODE_SYNC = 32;
+            MODE_FOCUS = 16, MODE_SYNC = 32, MODE_ALT_SCROLL = 64;
     public static final int HEADER_INTS = 12, ROW_HEADER_INTS = 4, CELL_BYTES = 16;
 
     private long h;
@@ -39,6 +39,22 @@ public final class GhosttyVt implements AutoCloseable {
     }
     /** {total, offset, len} */
     public long[] scrollbar() { return nScrollbar(h); }
+    /**
+     * 휠 한 칸을 프로그램이 켠 마우스 보고 꼴(X10·SGR 따위)의 바이트로 만든다. 꼴과 추적 모드는 엔진이 터미널 상태로 정한다.
+     *
+     * @param up 위로 굴렸으면 true (단추 4), 아래면 false (단추 5)
+     * @param x 뷰 안의 가로 픽셀
+     * @param y 뷰 안의 세로 픽셀
+     * @param meta 안드로이드 메타 상태 (KeyEvent.META_*): Shift·Ctrl·Alt 를 보고에 싣는다
+     * @param w 뷰 너비 (픽셀)
+     * @param hgt 뷰 높이 (픽셀)
+     * @param cw 칸 너비 (픽셀)
+     * @param ch 칸 높이 (픽셀)
+     * @return 프로그램에 쓸 바이트. 마우스 보고가 꺼져 있으면 null
+     */
+    public byte[] encodeWheel(boolean up, float x, float y, int meta, int w, int hgt, int cw, int ch) {
+        return nEncodeWheel(h, up, x, y, meta, w, hgt, cw, ch);
+    }
     /** OSC 52 로 프로그램이 쓴 클립보드 텍스트 (없으면 null) */
     public String takeClipboard() { byte[] b = nTakeClipboard(h); return b == null ? null : new String(b, java.nio.charset.StandardCharsets.UTF_8); }
     /** screen=false: viewport 좌표, true: 스크롤백 포함 화면 전체 좌표 (끝 포함) */
@@ -100,6 +116,7 @@ public final class GhosttyVt implements AutoCloseable {
     private static native byte[] nEncodePaste(long h, byte[] data);
     private static native long[] nScrollbar(long h);
     private static native int[] nSelectLine(long h, int col, int row);
+    private static native byte[] nEncodeWheel(long h, boolean up, float x, float y, int meta, int w, int hgt, int cw, int ch);
     private static native byte[] nSelectionText(long h, int c1, int r1, int c2, int r2, boolean screen);
     private static native byte[] nTakeClipboard(long h);
 }

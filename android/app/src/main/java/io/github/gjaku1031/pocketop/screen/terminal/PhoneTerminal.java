@@ -429,6 +429,21 @@ public final class PhoneTerminal {
             }
         }
 
+        /**
+         * 마우스 휠. 폰 터미널이 열려 있는 동안은 마우스 잡기를 풀어 포인터가 폰 화면에 있으므로({@code InputCapture#phoneTerminal})
+         * 휠은 포인터 아래의 이 칸에 ACTION_SCROLL 로 온다. 터미널 뷰와 조합 글자 칸은 받지 않고 여기로 넘긴다.
+         * 터치패드의 두 손가락 끌기는 안드로이드 판에 따라 손가락 터치({@link #onTouchEvent})나 소수 값의 ACTION_SCROLL(여기)로 온다
+         */
+        @Override public boolean onGenericMotionEvent(MotionEvent e) {
+            if (e.isFromSource(InputDevice.SOURCE_CLASS_POINTER) && e.getActionMasked() == MotionEvent.ACTION_SCROLL) {
+                TerminalBackend b = local();
+                // 뷰는 이 칸을 꽉 채우고 (0, 0) 에서 시작하므로 이 칸의 좌표가 곧 뷰의 좌표다
+                if (b != null) b.wheel(e.getAxisValue(MotionEvent.AXIS_VSCROLL), e.getX(), e.getY(), e.getMetaState());
+                return true;
+            }
+            return super.onGenericMotionEvent(e);
+        }
+
         /** 누르기 = 폰 키보드 띄우기, 하드웨어 키보드가 있으면 띄우지 않는다 (접근성 도구의 클릭도 같은 길) */
         @Override public boolean performClick() {
             super.performClick();

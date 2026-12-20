@@ -55,6 +55,15 @@ public interface TerminalBackend {
     /** 스크롤 위치: 0 = 맨 아래, 음수 = 스크롤백으로 올라간 줄 수 */
     int topRow();
     void scrollBy(int lines);
+    /**
+     * 터미널 뷰 위에서 굴린 마우스 휠 한 번. 스크롤백을 볼지, 프로그램에 보낼지는 {@link TermWheel} 이 터미널 모드로 정한다.
+     *
+     * @param notches 안드로이드 AXIS_VSCROLL 값: 위로 굴리면 양수, 한 칸이 1 (고해상도 휠·터치패드는 소수)
+     * @param x 뷰 안의 가로 픽셀 (마우스 보고에 실을 칸)
+     * @param y 뷰 안의 세로 픽셀
+     * @param meta 안드로이드 메타 상태 (KeyEvent.META_*): 마우스 보고에 Shift·Ctrl·Alt 를 싣는다
+     */
+    void wheel(float notches, float x, float y, int meta);
 
     // ---- 모드 ----
     boolean isMouseTracking();

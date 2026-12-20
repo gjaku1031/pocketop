@@ -608,6 +608,7 @@
 | `TermLook` |  |  |  |  |
 | `TermRows` |  |  |  |  |
 | `TermTheme` |  |  |  |  |
+| `TermWheel` |  |  |  |  |
 | `TerminalBackend` |  |  |  |  |
 | `TerminalGrid` |  |  |  |  |
 | `package-info` |  |  |  |  |

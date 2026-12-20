@@ -35,6 +35,7 @@ public class FakeTerminal implements TerminalBackend {
     @Override public int cursorRow() { return 0; }
     @Override public int topRow() { return 0; }
     @Override public void scrollBy(int lines) { }
+    @Override public void wheel(float notches, float x, float y, int meta) { }
     @Override public boolean isMouseTracking() { return false; }
     @Override public boolean isAlternateBuffer() { return false; }
     @Override public int[] selectLine(int col, int screenRow) { return null; }

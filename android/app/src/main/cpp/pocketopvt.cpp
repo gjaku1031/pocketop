@@ -10,6 +10,7 @@
 #include <vector>
 #include <ghostty/vt.h>
 #include "pocketop_jni.h"
+#include "vt_wheel.h"
 
 #define LOGE(...) __android_log_print(ANDROID_LOG_ERROR, "PocketopVt", __VA_ARGS__)
 
@@ -33,6 +34,9 @@ struct Session {
   GhosttyRenderStateRowCells cells = nullptr;
   GhosttyKeyEncoder keyEnc = nullptr;
   GhosttyKeyEvent keyEv = nullptr;
+  /** 휠을 마우스 보고로 보낼 때만 쓴다 (nEncodeWheel) */
+  GhosttyMouseEncoder mouseEnc = nullptr;
+  GhosttyMouseEvent mouseEv = nullptr;
   std::vector<uint8_t> reply;
   std::vector<uint8_t> clip;
   jint events = 0;
@@ -91,6 +95,8 @@ jbyteArray toJava(JNIEnv* env, const uint8_t* d, size_t n) {
 
 void destroy(Session* s) {
   if (!s) return;
+  if (s->mouseEv) ghostty_mouse_event_free(s->mouseEv);
+  if (s->mouseEnc) ghostty_mouse_encoder_free(s->mouseEnc);
   if (s->keyEv) ghostty_key_event_free(s->keyEv);
   if (s->keyEnc) ghostty_key_encoder_free(s->keyEnc);
   if (s->cells) ghostty_render_state_row_cells_free(s->cells);
@@ -188,7 +194,9 @@ JNIEXPORT jlong JNICALL FN(nCreate)(JNIEnv*, jclass, jint cols, jint rows, jint 
       ghostty_render_state_row_iterator_new(nullptr, &s->rows) != GHOSTTY_SUCCESS ||
       ghostty_render_state_row_cells_new(nullptr, &s->cells) != GHOSTTY_SUCCESS ||
       ghostty_key_encoder_new(nullptr, &s->keyEnc) != GHOSTTY_SUCCESS ||
-      ghostty_key_event_new(nullptr, &s->keyEv) != GHOSTTY_SUCCESS) {
+      ghostty_key_event_new(nullptr, &s->keyEv) != GHOSTTY_SUCCESS ||
+      ghostty_mouse_encoder_new(nullptr, &s->mouseEnc) != GHOSTTY_SUCCESS ||
+      ghostty_mouse_event_new(nullptr, &s->mouseEv) != GHOSTTY_SUCCESS) {
     LOGE("create failed");
     destroy(s);
     return 0;
@@ -306,7 +314,10 @@ JNIEXPORT void JNICALL FN(nScroll)(JNIEnv*, jclass, jlong h, jint kind, jint del
   ghostty_terminal_scroll_viewport(s->term, b);
 }
 
-/** bit0 마우스 추적, bit1 bracketed paste, bit2 대체 화면, bit3 커서키 앱 모드, bit4 포커스 이벤트, bit5 동기화 출력 중 */
+/**
+ * bit0 마우스 추적, bit1 bracketed paste, bit2 대체 화면, bit3 커서키 앱 모드, bit4 포커스 이벤트, bit5 동기화 출력 중,
+ * bit6 대체 화면 스크롤(1007: 대체 화면의 휠을 위·아래 화살표로, 엔진 기본 켬)
+ */
 JNIEXPORT jint JNICALL FN(nModes)(JNIEnv*, jclass, jlong h) {
   Session* s = S(h);
   if (!s) return 0;
@@ -319,6 +330,7 @@ JNIEXPORT jint JNICALL FN(nModes)(JNIEnv*, jclass, jlong h) {
   if (modeOn(s, GHOSTTY_MODE_CURSOR_KEYS)) r |= 8;
   if (modeOn(s, GHOSTTY_MODE_FOCUS_EVENT)) r |= 16;
   if (modeOn(s, GHOSTTY_MODE_SYNCHRONIZED_OUTPUT)) r |= 32;
+  if (modeOn(s, GHOSTTY_MODE_MOUSE_ALTERNATE_SCROLL)) r |= 64;
   return r;
 }
 
@@ -535,6 +547,20 @@ JNIEXPORT jlongArray JNICALL FN(nScrollbar)(JNIEnv* env, jclass, jlong h) {
   jlongArray a = env->NewLongArray(3);
   if (a) env->SetLongArrayRegion(a, 0, 3, v);
   return a;
+}
+
+/**
+ * 휠 한 칸을 프로그램이 켠 마우스 보고 꼴로 (vt_wheel.h). up = 위로, (x, y) = 뷰 안의 픽셀, meta = 안드로이드 메타 상태.
+ * 보고가 꺼져 있으면 null
+ */
+JNIEXPORT jbyteArray JNICALL FN(nEncodeWheel)(JNIEnv* env, jclass, jlong h, jboolean up, jfloat x, jfloat y, jint meta,
+                                               jint screenW, jint screenH, jint cellW, jint cellH) {
+  Session* s = S(h);
+  if (!s || screenW <= 0 || screenH <= 0 || cellW <= 0 || cellH <= 0) return nullptr;
+  pocketop::WheelGeometry g{uint32_t(screenW), uint32_t(screenH), uint32_t(cellW), uint32_t(cellH)};
+  uint8_t buf[64];
+  size_t n = pocketop::encodeWheel(s->term, s->mouseEnc, s->mouseEv, up, x, y, mapMods(meta), g, buf, sizeof(buf));
+  return toJava(env, buf, n);
 }
 
 /** 화면(viewport) 좌표 c1,r1 ~ c2,r2(끝 포함) 텍스트 */
