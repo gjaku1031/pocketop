@@ -36,7 +36,12 @@ public final class KeyRoute {
         /** 문라이트 Ctrl+Alt+Shift+K: 키보드·마우스를 함께 놓기/잡기 (놓은 상태에서도) */
         STREAM_GRAB,
         /** Ctrl + / − / 0: 폰 터미널 글자 크기 ({@link #textDelta}) */
-        TEXT_SIZE
+        TEXT_SIZE,
+        /**
+         * 명령({@code input key}·{@code input combo})이 넣은 키인데 가려던 갈래가 막힌 곳이다: 버린다. 가려던 갈래는 {@link Route#refused}.
+         * 막힌 곳은 안드로이드(시스템 키·폰 뒤로), 모니터 모달, 게임 스트리밍 PC 다 (명령이 사람 대신 Pocketop 의 창에 답하거나 다른 컴퓨터에 치지 않게)
+         */
+        REFUSED
     }
 
     /** {@link Kind#TEXT_SIZE} 의 textDelta: 기본 크기로 */
@@ -47,8 +52,11 @@ public final class KeyRoute {
         public final Kind kind;
         /** TEXT_SIZE 일 때만: +2 / −2 / {@link #TEXT_RESET} */
         public final int textDelta;
-        private Route(Kind kind, int textDelta) { this.kind = kind; this.textDelta = textDelta; }
-        @Override public String toString() { return kind + (kind == Kind.TEXT_SIZE ? " " + textDelta : ""); }
+        /** REFUSED 일 때만: 넣은 키가 가려던 갈래. 그 밖에는 null */
+        public final Kind refused;
+        private Route(Kind kind, int textDelta) { this(kind, textDelta, null); }
+        private Route(Kind kind, int textDelta, Kind refused) { this.kind = kind; this.textDelta = textDelta; this.refused = refused; }
+        @Override public String toString() { return kind + (kind == Kind.TEXT_SIZE ? " " + textDelta : kind == Kind.REFUSED ? " " + refused : ""); }
     }
 
     private static Route to(Kind k) { return new Route(k, 0); }
@@ -78,6 +86,8 @@ public final class KeyRoute {
         boolean heldSinceModal;
         /** 한/영 토글 키인지 (HangulKeys 가 만든 키의 isToggle: 눌러 둔 Ctrl 타일 포함) */
         public boolean hangulToggle;
+        /** 명령({@code input key}·{@code input combo})이 넣은 키 (바깥 키보드가 아니다): 막힌 갈래면 {@link Kind#REFUSED} */
+        public boolean injected;
 
         /** 키보드를 잡고 있는지 (놓으면 안드로이드로) */
         boolean keyboardCapture;
@@ -93,6 +103,20 @@ public final class KeyRoute {
     }
 
     static Route route(Input in) {
+        Route r = natural(in);
+        if (!in.injected) return r;
+        // 명령이 넣은 키는 바깥 키보드와 같은 규칙으로 갈래를 정한 뒤, 사람만 가야 할 곳이면 버린다 (ADR-0070 결정 4).
+        // Pocketop 의 단축키(잡기 바꿈·모니터 앱 전환)·데스크탑·폰 터미널·글자 크기는 그대로다: 게스트 프로그램이 이미 가진 힘보다 늘지 않는다
+        switch (r.kind) {
+            case SYSTEM: case PHONE_BACK: case MONITOR_MODAL: case STREAM: case STREAM_HANGUL: case STREAM_GRAB:
+                return new Route(Kind.REFUSED, 0, r.kind);
+            default:
+                return r;
+        }
+    }
+
+    /** 바깥 키보드의 키가 가는 갈래 (위에서부터 처음 맞는 칸) */
+    private static Route natural(Input in) {
         int k = in.key;
         // 폰 터미널: 잡기 토글·키보드 놓기보다 먼저 (모니터가 없을 때 쓰는 화면이라 모니터 쪽 규칙은 타지 않는다). 볼륨·전원·홈만 안드로이드로
         // 글자 크기(Ctrl + / − / 0)는 TEXT_SIZE 칸에 (폰 터미널 크기, #101)

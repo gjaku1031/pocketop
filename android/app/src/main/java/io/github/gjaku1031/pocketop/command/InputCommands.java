@@ -75,6 +75,17 @@ public final class InputCommands {
 
     private InputCommands() { }
 
+    /** 진짜 길에서 받지 않는 키: Meta(⊞·⌘). 안드로이드의 시스템 단축키(Meta+H 홈 등)를 낼 수 있다 (판·제조사마다 다르다) */
+    static final java.util.Set<Integer> NOT_REAL = java.util.Set.of(117, 118);
+
+    /** 키 인자를 폰에 묻기 전에 거른다: 모르는 이름·중복·너무 많음, 진짜 길의 Meta. 됐으면 null */
+    private static String check(Call call, String text, int max) {
+        int[] cs = codes(text, max);
+        if (cs == null) return Texts.get(R.string.cmd_input_bad_key, text, MAX_KEYS);
+        if (call.bool("real", false)) for (int c : cs) if (NOT_REAL.contains(c)) return Texts.get(R.string.cmd_input_real_meta);
+        return null;
+    }
+
     /**
      * @param cs   채울 명령 코어
      * @param port 폰 화면 (문서를 만들 때는 null)
@@ -84,7 +95,7 @@ public final class InputCommands {
                 .desc(Texts.get(R.string.cmd_input_key_desc))
                 .str("key", Texts.get(R.string.cmd_input_key_arg))
                 .optFlag("real", Texts.get(R.string.cmd_input_real_arg))
-                .check(call -> codes(call.str("key"), 1) == null ? Texts.get(R.string.cmd_input_bad_key, call.str("key"), MAX_KEYS) : null)
+                .check(call -> check(call, call.str("key"), 1))
                 .asksWhen(call -> call.bool("real", false))
                 .warn(call -> Texts.get(R.string.cmd_input_real_warn, call.str("key")))
                 .body(call -> keys(port, call, 1)));
@@ -92,7 +103,7 @@ public final class InputCommands {
                 .desc(Texts.get(R.string.cmd_input_combo_desc))
                 .str("keys", Texts.get(R.string.cmd_input_combo_arg, MAX_KEYS))
                 .optFlag("real", Texts.get(R.string.cmd_input_real_arg))
-                .check(call -> codes(call.str("keys"), MAX_KEYS) == null ? Texts.get(R.string.cmd_input_bad_key, call.str("keys"), MAX_KEYS) : null)
+                .check(call -> check(call, call.str("keys"), MAX_KEYS))
                 .asksWhen(call -> call.bool("real", false))
                 .warn(call -> Texts.get(R.string.cmd_input_real_warn, call.str("keys")))
                 .body(call -> keys(port, call, MAX_KEYS)));
