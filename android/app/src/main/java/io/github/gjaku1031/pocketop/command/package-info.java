@@ -7,6 +7,7 @@
  *        │  유닉스 소켓 /run/pocketop/pocketop.sock, 줄 단위 JSON
  *        ▼
  *  CommandSocket ── 첫 줄 토큰(CommandToken) ── 요청 {"argv":[…]}
+ *        │          └─ 첫 줄이 원격 통로 토큰이면 (remote.RemoteTunnel, docs/REMOTE.md) 입구 = REMOTE, 서버 이름을 단다
  *        ▼
  *  Exchange(입구 = GUEST)        ◀── adb 디버그 인텐트 pocketop "…" 도 같은 길 (입구 = ADB, PocketopCommands.debug)
  *        │  Commands.parse(argv): 가장 긴 명령 이름 + 인자, NotCommands 에 걸리면 끝 6

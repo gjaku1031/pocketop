@@ -23,6 +23,24 @@ final class TestCatalog {
     final FakePhone phone = new FakePhone();
     /** commands 보다 먼저: Commands 는 만들 때 표를 채운다 */
     private final NotifyFlood flood = new NotifyFlood(() -> now);
+    /** 원격 통로의 가짜 우분투: 띄운 것과 닫은 것을 적는다 */
+    final List<String> remoteDid = new ArrayList<>();
+    final io.github.gjaku1031.pocketop.remote.RemoteTunnel remote = new io.github.gjaku1031.pocketop.remote.RemoteTunnel(
+            new io.github.gjaku1031.pocketop.remote.RemoteTunnel.Port() {
+                @Override public io.github.gjaku1031.pocketop.remote.RemoteTunnel.Running start(String host, String token, long seconds) {
+                    remoteDid.add("start " + host + " " + seconds);
+                    return new io.github.gjaku1031.pocketop.remote.RemoteTunnel.Running() {
+                        @Override public boolean alive() { return true; }
+                        @Override public void stop() { remoteDid.add("stop " + host); }
+                    };
+                }
+                @Override public long now() { return now; }
+                @Override public long wall() { return now; }
+            },
+            new io.github.gjaku1031.pocketop.remote.RemoteTunnel.Display() {
+                @Override public void shown(String host, long until) { remoteDid.add("shown " + host); }
+                @Override public void hidden() { remoteDid.add("hidden"); }
+            });
     final Commands commands = new Commands(c -> CommandCatalog.fill(c, ports()), new Gate(from -> developer));
 
     @SuppressWarnings("unchecked")
@@ -54,11 +72,11 @@ final class TestCatalog {
                     @Override public void set(boolean on) { devSwitch.add(on ? "켬" : "끔"); }
                     @Override public boolean on() { return developer; }
                 },
-                new Notifier(notifyPhone, flood));
+                new Notifier(notifyPhone, flood), remote);
     }
 
     /** 그 입구의 주고받기 */
-    Exchange exchange(Entrance from) { return new Exchange(commands, phone, from); }
+    Exchange exchange(Entrance from) { return new Exchange(commands, phone, from, from == Entrance.REMOTE ? "dev" : null); }
 
     /** 낱말들을 그 입구로 */
     Exchange.Result run(Entrance from, String... argv) { return exchange(from).run(List.of(argv), t -> { }); }

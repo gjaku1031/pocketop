@@ -12,7 +12,7 @@ import org.junit.jupiter.api.Test;
 
 /** "명령 없음" 넷은 어떤 입구로도, 설정 키로 돌아서도 되지 않는다 (ADR-0070) */
 class NotCommandsTest {
-    static final Entrance[] OUTSIDE = {Entrance.GUEST, Entrance.ADB};
+    static final Entrance[] OUTSIDE = {Entrance.GUEST, Entrance.ADB, Entrance.REMOTE};
     final TestCatalog t = new TestCatalog();
 
     NotCommandsTest() {

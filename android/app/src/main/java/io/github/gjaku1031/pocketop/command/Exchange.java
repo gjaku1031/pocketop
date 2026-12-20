@@ -35,14 +35,24 @@ public final class Exchange {
     private final Commands commands;
     private final Phone phone;
     private final Entrance from;
+    /** 원격 통로로 왔으면 그 서버의 이름 (허용 창의 머리글). 아니면 null */
+    private final String server;
 
     /**
      * @param commands 명령 코어
      * @param phone    폰 모달로 묻는 길 (위험한 명령의 '허용', 비밀값)
      * @param from     이 주고받기가 들어온 입구 ({@link Entrance#GUEST}·{@link Entrance#ADB})
      */
-    public Exchange(Commands commands, Phone phone, Entrance from) {
-        this.commands = commands; this.phone = phone; this.from = from;
+    public Exchange(Commands commands, Phone phone, Entrance from) { this(commands, phone, from, null); }
+
+    /**
+     * @param commands 명령 코어
+     * @param phone    폰 모달로 묻는 길
+     * @param from     입구
+     * @param server   원격 통로({@link Entrance#REMOTE})면 그 서버의 이름 (~/.ssh/config 의 Host), 아니면 null
+     */
+    public Exchange(Commands commands, Phone phone, Entrance from, String server) {
+        this.commands = commands; this.phone = phone; this.from = from; this.server = server;
     }
 
     /** 읽은 명령의 명령줄 이름과 답 */
@@ -57,7 +67,7 @@ public final class Exchange {
     public Result run(List<String> argv, Consumer<String> progress) {
         Commands.Parsed p = commands.parse(argv);
         if (p.command == null) return new Result(null, Reply.fail(p.error, p.exit));
-        Reply r = commands.run(new Call(p.command, p.args, Commands.phoneIo(phone, from, progress)));
+        Reply r = commands.run(new Call(p.command, p.args, Commands.phoneIo(phone, from, server, progress)));
         return new Result(p.command.cli(), r);
     }
 

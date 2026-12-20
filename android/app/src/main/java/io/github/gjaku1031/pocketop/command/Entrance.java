@@ -13,5 +13,7 @@ public enum Entrance {
      * 개발 컴퓨터의 adb 디버그 인텐트 {@code am start -n …/.PocketopDebug --es pocketop "<명령>"}. debug 빌드도 개발자 옵션을 켜야 한다 (사용자 12-20).
      * 그 입구(activity-alias)는 shell 만 가진 DUMP 권한을 걸어 폰의 다른 앱은 보내지 못한다 ({@code DebugCommands.door}).
      */
-    ADB
+    ADB,
+    /** 서버에서 원격 통로로 ({@code pocketop remote open <Host>}, docs/REMOTE.md): 통로 토큰을 보낸 서버의 명령줄. 허용 창의 머리글은 "서버 <Host>에서" */
+    REMOTE
 }

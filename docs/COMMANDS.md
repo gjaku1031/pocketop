@@ -6,6 +6,8 @@
 폰 안 우분투의 터미널에서 `pocketop <명령> [인자…]` 로 부른다. 같은 목록을 `pocketop help` 가 앱의 언어로 보이고, `pocketop help <명령>` 이 인자를 설명한다.
 인자는 차례대로 주거나 `--이름 값`·`이름=값` 으로 준다. 마지막 인자는 남은 낱말을 다 받는다. 개발 컴퓨터의 adb 디버그 인텐트도 같은 명령을 받는다: `adb shell am start -n io.github.gjaku1031.pocketop/.PocketopDebug --es pocketop "<명령>"` (답은 logcat 태그 `Pocketop`, [DEBUGGING](DEBUGGING.md)).
 
+다른 컴퓨터(서버)에서는 `pocketop remote open <Host>` 로 연 통로로 서버의 `~/.pocketop/pocketop` 이 같은 명령을 부른다 ([REMOTE](REMOTE.md)).
+
 ## 등급
 
 | 등급 | 누가 언제 |
@@ -63,6 +65,9 @@
 | `pacesetter pair` | 개발자 옵션 | 오래 | 무선 디버깅 페어링 |
 | `pacesetter wireless remind` | 개발자 옵션 |  | 무선 디버깅 켜기 알림 |
 | `developer off` | 개발자 옵션 |  | 개발자 옵션 끄기 |
+| `remote open <host> [minutes]` | 개발자 옵션 + 폰에서 허용 |  | 서버와 원격 통로 열기 |
+| `remote close` | 늘 |  | 원격 통로 닫기 |
+| `remote status` | 늘 |  | 원격 통로 상태 |
 
 - 오래: 끝날 때까지 기다리며 진행을 한 줄씩 보인다. 명령줄을 끊어도 앱에서 일은 이어진다.
 - 예약: 부른 쪽(우분투·Pocketop)을 끝낼 수 있는 일이라 "예약함" 을 먼저 답하고 조금 뒤에 돈다. 결과는 다시 연결한 뒤 `pocketop status` 의 마지막 예약 일.

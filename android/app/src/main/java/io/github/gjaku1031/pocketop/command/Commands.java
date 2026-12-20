@@ -168,23 +168,28 @@ public final class Commands {
         for (java.util.Iterator<String> it = call.args.keys(); it.hasNext(); ) {
             String k = it.next();
             Object v = call.args.opt(k);
-            shownArgs.put(k, v instanceof String && !((String) v).trim().isEmpty() ? shown(v) : v);
+            // 글 인자만 다듬는다: 정수·참거짓 인자가 글로 왔으면 그대로 두어 경고 글이 수로 읽게
+            boolean text = false;
+            for (Command.Param p : c.params()) if (p.name.equals(k)) text = "string".equals(p.type);
+            shownArgs.put(k, text && v instanceof String && !((String) v).trim().isEmpty() ? shown(v) : v);
         }
-        if (c.warning() == null) return approvalText(c, call.args, call.entrance());
-        return head(c, call.entrance()) + "\n\n" + c.warning().text(call.withArgs(shownArgs));
+        if (c.warning() == null) return approvalText(c, call.args, call.entrance(), call.server());
+        return head(c, call.entrance(), call.server()) + "\n\n" + c.warning().text(call.withArgs(shownArgs));
     }
 
     /** 누가 하려는지: 사람, 우분투의 프로그램, adb. 앱은 어느 프로그램이 불렀는지 모른다 */
-    private static String head(Command c, Entrance from) {
+    private static String head(Command c, Entrance from, String server) {
         if (from == Entrance.SCREEN) return Texts.get(R.string.ask_text_hand, c.title);
+        // 원격 통로: 폰이 연 Host 이름 (서버가 고른 글이 아니다)
+        if (server != null) return Texts.get(R.string.ask_text_server, c.title, shown(server));
         return Texts.get(from == Entrance.ADB ? R.string.ask_text_adb : R.string.ask_text, c.title);
     }
 
-    static String approvalText(Command c, JSONObject args, boolean byHand) { return approvalText(c, args, byHand ? Entrance.SCREEN : Entrance.GUEST); }
+    static String approvalText(Command c, JSONObject args, boolean byHand) { return approvalText(c, args, byHand ? Entrance.SCREEN : Entrance.GUEST, null); }
 
     /** 폰 모달에 보일 글: 무엇을 어떤 값으로 하려는지 (인자는 비밀이 아니다 — 비밀값은 인자로 받지 않는다). 인자마다 따로 된 줄에 {@code 이름 = "값"} */
-    static String approvalText(Command c, JSONObject args, Entrance from) {
-        StringBuilder sb = new StringBuilder(head(c, from));
+    static String approvalText(Command c, JSONObject args, Entrance from, String server) {
+        StringBuilder sb = new StringBuilder(head(c, from, server));
         for (Command.Param p : c.params()) {
             if (!args.has(p.name) || args.isNull(p.name)) continue;
             sb.append('\n').append(p.name).append(" = ").append(shown(args.opt(p.name)));
@@ -346,9 +351,20 @@ public final class Commands {
      * @param progress 진행 한 줄. 명령이 도는 스레드에서 불린다
      * @return 이 부름의 길
      */
-    public static Call.Io phoneIo(Phone phone, Entrance from, Consumer<String> progress) {
+    public static Call.Io phoneIo(Phone phone, Entrance from, Consumer<String> progress) { return phoneIo(phone, from, null, progress); }
+
+    /**
+     * {@link #phoneIo(Phone, Entrance, Consumer)} 에 부른 서버의 이름을 더한 것 (원격 통로)
+     * @param phone    폰 모달로 묻는 길
+     * @param from     입구
+     * @param server   서버의 이름 (허용 창의 머리글 "서버 …에서"). 없으면 null
+     * @param progress 진행 한 줄
+     * @return 이 부름의 길
+     */
+    public static Call.Io phoneIo(Phone phone, Entrance from, String server, Consumer<String> progress) {
         return new Call.Io() {
             @Override public Entrance entrance() { return from; }
+            @Override public String server() { return server; }
             @Override public void progress(String text) { progress.accept(text); }
             @Override public boolean approveOnPhone(String title, String message) throws InterruptedException, java.io.IOException {
                 Object waiting = CommandStatus.beginWait(Texts.get(R.string.ask_wait_allow, title));
@@ -357,7 +373,9 @@ public final class Commands {
             }
             @Override public char[] secret(String title, String hint) throws InterruptedException, java.io.IOException {
                 Object waiting = CommandStatus.beginWait(Texts.get(R.string.ask_wait_secret, title));
-                try { return phone.secret(title, hint); }
+                // 통로로 온 부름도 비밀값은 이 폰의 입력 창에만 넣는다 (서버로 보내지 않는다): 창에 어느 서버의 요청인지 보인다
+                String shownHint = server == null ? hint : Texts.get(R.string.ask_secret_remote, shown(server)) + (hint == null || hint.isEmpty() ? "" : "\n" + hint);
+                try { return phone.secret(title, shownHint); }
                 finally { CommandStatus.endWait(waiting); }
             }
         };

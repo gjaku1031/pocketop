@@ -28,7 +28,17 @@ public final class CommandSocket {
     /** 첫 줄과 요청을 기다리는 한도. 게스트 명령은 붙자마자 보낸다 */
     private static final int REQUEST_MS = 10_000;
 
+    /** 원격 통로의 첫 줄을 받는 문 ({@code remote.RemoteTunnel}) */
+    public interface RemoteDoor {
+        /**
+         * @param first 붙은 쪽이 보낸 첫 줄 (끝 줄바꿈 없음)
+         * @return 열린 통로의 토큰이 맞으면 그 통로의 주고받기 (입구 {@link Entrance#REMOTE}), 아니면 null
+         */
+        Exchange open(String first);
+    }
+
     private final Exchange exchange;
+    private volatile RemoteDoor remote;
     private final File token;
     private final CommandToken auth = new CommandToken();
     private final GuestSocket socket;
@@ -43,6 +53,12 @@ public final class CommandSocket {
         token = new File(path.getParentFile(), "pocketop.token");
         socket = new GuestSocket(TAG, path, this::connection);
     }
+
+    /**
+     * 원격 통로의 문을 단다. 통로는 서버에서 이 소켓으로 ssh 포워딩을 건다: 서버에는 게스트의 토큰이 없고 통로 토큰만 있다.
+     * @param door 통로의 첫 줄을 보는 문. null 이면 게스트 토큰만 받는다
+     */
+    public void remote(RemoteDoor door) { remote = door; }
 
     /** 소켓을 연다. 여러 번 불러도 된다. 아무 스레드에서나 */
     public synchronized void start() {
@@ -62,7 +78,10 @@ public final class CommandSocket {
         OutputStream out = s.getOutputStream();
         BufferedReader in = new BufferedReader(new InputStreamReader(s.getInputStream(), StandardCharsets.UTF_8), 65536);
         s.setSoTimeout(REQUEST_MS);
-        if (!auth.check(readLine(in, MAX_TOKEN_LINE))) {
+        String first = readLine(in, MAX_TOKEN_LINE);
+        RemoteDoor door = remote;
+        Exchange ex = auth.check(first) ? exchange : first == null || door == null ? null : door.open(first);
+        if (ex == null) {
             Log.w(TAG, "거절: 토큰이 없거나 다름");
             send(out, Exchange.end(null, io.github.gjaku1031.pocketop.command.Reply.fail(
                     io.github.gjaku1031.pocketop.text.Texts.get(io.github.gjaku1031.pocketop.R.string.cli_bad_token), Exit.USAGE)));
@@ -72,7 +91,7 @@ public final class CommandSocket {
         String request = readLine(in, MAX_LINE);
         if (request == null) return;
         s.setSoTimeout(0);
-        exchange.handle(request, json -> send(out, json));
+        ex.handle(request, json -> send(out, json));
     }
 
     private static void send(OutputStream out, String line) throws IOException {

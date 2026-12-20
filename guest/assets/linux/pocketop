@@ -11,6 +11,9 @@
   ← {"ok": true, "exit": 0, "command": "settings get", "text": "…"}
 출력: 답은 표준 출력, 진행과 실패의 까닭은 표준 오류. --json 이면 마지막 줄을 그대로 표준 출력에.
 끝 코드는 앱이 준 것 (0 됨, 1 실패, 2 사용법, 3 개발자 옵션 꺼짐, 4 폰에서 거절, 6 명령 없음, 7 너무 잦음). 앱에 닿지 못하면 5.
+
+원격 통로(pocketop remote open, docs/REMOTE.md)가 이 파일을 REMOTE = True 로 바꿔 서버의 ~/.pocketop/pocketop 에 놓는다.
+그때는 옆의 ~/.pocketop/remote (통로 소켓 이름과 통로 토큰: 통로가 열려 있는 동안만 있다) 를 읽고 첫 줄을 pocketop-remote 1 <토큰> 으로 보낸다.
 """
 import itertools
 import json
@@ -19,9 +22,25 @@ import socket
 import sys
 import time
 
+REMOTE = False
 SOCKET = os.environ.get("POCKETOP_SOCKET", "/run/pocketop/pocketop.sock")
 TOKEN = os.environ.get("POCKETOP_TOKEN", os.path.join(os.path.dirname(SOCKET), "pocketop.token"))
+HELLO = "pocketop 1"
 WAIT_SECONDS = float(os.environ.get("POCKETOP_WAIT", "10"))   # Pocketop 이 다시 뜨는 동안 (업데이트 설치 직후 등)
+if REMOTE:
+    HERE = os.path.dirname(os.path.abspath(__file__))
+    TOKEN, HELLO, WAIT_SECONDS = os.path.join(HERE, "remote"), "pocketop-remote 1", 2.0
+
+
+def read_token():
+    """→ (소켓, 토큰). 원격이면 통로 파일에서 둘 다. 없으면 FileNotFoundError"""
+    with open(TOKEN, encoding="ascii") as f:
+        words = f.read().split()
+    if REMOTE:
+        if len(words) != 2 or "/" in words[0]:
+            raise FileNotFoundError(2, "bad tunnel file", TOKEN)
+        return os.path.join(HERE, words[0]), words[1]
+    return SOCKET, (words or [""])[0]
 UNREACHABLE = 5
 
 # 글은 앱의 언어로: 앱이 POCKETOP_LANG 을 넘기고, 없으면 LANG
@@ -36,12 +55,12 @@ def say(text):
     print("pocketop: " + text, file=sys.stderr, flush=True)
 
 
-def connect():
+def connect(path):
     deadline = time.monotonic() + WAIT_SECONDS
     while True:
         s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
         try:
-            s.connect(SOCKET)
+            s.connect(path)
             return s
         except OSError:
             s.close()
@@ -79,15 +98,20 @@ def main(argv):
             say(text)
         return UNREACHABLE
 
+    path = SOCKET
+    if REMOTE:
+        try:
+            path = read_token()[0]
+        except OSError:
+            return unreachable(t("통로가 닫혀 있음: 폰의 우분투에서 pocketop remote open 으로 엶", "the tunnel is closed: open it with pocketop remote open in the phone’s Ubuntu"))
     try:
-        sock = connect()
+        sock = connect(path)
     except OSError as e:
-        return unreachable("%s: %s" % (SOCKET, e.strerror or e))
+        return unreachable("%s: %s" % (path, e.strerror or e))
     with sock:
         try:
-            with open(TOKEN, encoding="ascii") as f:
-                token = f.read().strip()
-            sock.sendall(("pocketop 1 %s\n" % token).encode())
+            token = read_token()[1]   # 붙은 뒤에 읽는다: 앱이 다시 뜨는 동안 기다렸으면 새 토큰
+            sock.sendall(("%s %s\n" % (HELLO, token)).encode())
             sock.sendall((json.dumps({"argv": words}, ensure_ascii=False) + "\n").encode("utf-8"))
             end = None
             got = lines(sock)
@@ -106,7 +130,7 @@ def main(argv):
                 end = msg
                 break
         except OSError as e:
-            return unreachable("%s: %s" % (TOKEN if isinstance(e, FileNotFoundError) else SOCKET, e.strerror or e))
+            return unreachable("%s: %s" % (TOKEN if isinstance(e, FileNotFoundError) else path, e.strerror or e))
         except KeyboardInterrupt:
             # 앱에서 돌던 일은 이어진다 (명령줄만 끊긴다)
             say(t("명령줄만 끊음. 앱에서는 일이 이어짐", "Stopped waiting. The job continues in the app"))
