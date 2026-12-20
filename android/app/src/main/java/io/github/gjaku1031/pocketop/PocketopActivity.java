@@ -27,6 +27,10 @@ import io.github.gjaku1031.pocketop.monitorapp.DesktopApp;
 import io.github.gjaku1031.pocketop.monitorapp.MonitorApp;
 import io.github.gjaku1031.pocketop.monitorapp.MonitorApps;
 import io.github.gjaku1031.pocketop.monitorapp.MonitorNotice;
+import io.github.gjaku1031.pocketop.screen.monitor.CursorSprite;
+import io.github.gjaku1031.pocketop.screen.monitor.MonitorPresentation;
+import io.github.gjaku1031.pocketop.screen.monitor.MonitorShow;
+import io.github.gjaku1031.pocketop.screen.monitor.PocketopCursor;
 import io.github.gjaku1031.pocketop.session.AndroidPocketopQuit;
 import io.github.gjaku1031.pocketop.session.PocketopOff;
 import io.github.gjaku1031.pocketop.session.PocketopQuit;
@@ -59,7 +63,7 @@ public class PocketopActivity extends Activity implements Session.Ui, MouseContr
      * Pocketop 커서 module (#443): 모니터 위 커서의 자리·보임·모양과 그릴 곳(커서 레이어 / 모니터 창의 오버레이). 마우스·잡기·설정·게스트
      * 그림이 바뀌면 {@link PocketopCursor#update}, 모니터 화면은 제 상태를 알린다. 커서 레이어는 화면마다 {@link CursorSprite}
      */
-    final PocketopCursor<android.view.SurfaceView> cursor = new PocketopCursor<>(new PocketopCursor.Pointer() {
+    public final PocketopCursor<android.view.SurfaceView> cursor = new PocketopCursor<>(new PocketopCursor.Pointer() {
         @Override public float x() { return mouse.x; }
         @Override public float y() { return mouse.y; }
         @Override public boolean visible() { return mouse.visible(); }
@@ -72,9 +76,9 @@ public class PocketopActivity extends Activity implements Session.Ui, MouseContr
      */
     private boolean mouseUnbuffered = true;
     /** 모니터 없이 폰 화면 전체에 로컬 터미널 (#101). 열려 있으면 키를 먼저 가져간다 */
-    final PhoneTerminal phoneTerminal = new PhoneTerminal(this);
+    public final PhoneTerminal phoneTerminal = new PhoneTerminal(this);
     /** 우분투 GUI 앱(데스크탑) 컴포지터 연결 */
-    final io.github.gjaku1031.pocketop.gui.GuiClient gui = new io.github.gjaku1031.pocketop.gui.GuiClient(this);
+    public final io.github.gjaku1031.pocketop.gui.GuiClient gui = new io.github.gjaku1031.pocketop.gui.GuiClient(this);
     /** 게스트 데스크탑에 넘길 키보드 배열 (#30) */
     KeyboardLayoutWatch keyboardLayouts;
     /** 폰 클립보드 ↔ 데스크탑·문라이트 PC (#87) */
@@ -116,7 +120,7 @@ public class PocketopActivity extends Activity implements Session.Ui, MouseContr
      * 입력 잡기 module (#352): 키보드·마우스 잡기, 키 갈래, 키 잡기(⌘ 조합을 Pocketop 창으로), Pocketop 커서 보임 규칙.
      * 이 Activity 는 사건(쉬어 감·돌아옴·포커스·키)을 알리고 안드로이드 쪽 일(포인터 캡처)만 한다
      */
-    final InputCapture capture = new InputCapture(new InputCapture.Host() {
+    public final InputCapture capture = new InputCapture(new InputCapture.Host() {
         @Override public void capturePointer() { requestCapture(); }
         @Override public void refocus(boolean pointer) {
             if (root == null) return;
@@ -556,7 +560,7 @@ public class PocketopActivity extends Activity implements Session.Ui, MouseContr
      * 폰 쪽 아이콘 글꼴 (#462): 터미널 글꼴 설정과 무관하게 늘 내장 OpenMono Nerd ({@link io.github.gjaku1031.pocketop.ui.FontChoice}).
      * 예전엔 터미널 글꼴을 그대로 써서 {@code mono} 등을 고르면 타일 아이콘이 빈 네모였고, 글꼴을 바꾼 뒤에도 이미 만든 폰 화면은 옛 글꼴을 쥐었다
      */
-    Typeface iconTypeface() { return Fonts.icons(io.github.gjaku1031.pocketop.ui.FontChoice.ICON_ASSET); }
+    public Typeface iconTypeface() { return Fonts.icons(io.github.gjaku1031.pocketop.ui.FontChoice.ICON_ASSET); }
 
     /** 머리줄 맨 앞의 잠깐 알림 (#461, 수명은 종류대로: 진행 글은 다음 알림까지, 결과·안내·실패·경고는 5초). 로그에도 남긴다 */
     public void toast(PhoneHeadline.Toast kind, String s) {

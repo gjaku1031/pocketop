@@ -1,4 +1,4 @@
-package io.github.gjaku1031.pocketop;
+package io.github.gjaku1031.pocketop.screen.monitor;
 
 import io.github.gjaku1031.pocketop.text.NotShown;
 import io.github.gjaku1031.pocketop.ui.CursorPicture;
@@ -26,12 +26,12 @@ import java.util.function.Supplier;
  *
  * @param <H> 커서 레이어가 붙는 화면 (운영에서는 SurfaceView)
  */
-final class PocketopCursor<H> {
+public final class PocketopCursor<H> {
     /** 로그 태그: 모니터 화면의 것과 같다 (tools/debug/moon-frames.sh·logcat-keep.py 가 이 태그로 모은다) */
     private static final String TAG = "PocketopPresentation";
 
     /** 마우스 쪽 ({@code MouseController}) */
-    interface Pointer {
+    public interface Pointer {
         /** 커서가 가리키는 자리 (모니터 px, 오버레이 좌표). 클릭·호버가 가는 자리와 같다 (#256) */
         float x();
         float y();
@@ -53,7 +53,7 @@ final class PocketopCursor<H> {
     }
 
     /** 화면에 커서 레이어를 만드는 것 ({@code CursorSprite}). pictureScale = 그 화면에 밖에서 받은 그림을 그릴 배율 */
-    interface Sprites<H> {
+    public interface Sprites<H> {
         CursorLayer.Sprite make(H host, float pictureScale);
     }
 
@@ -98,7 +98,7 @@ final class PocketopCursor<H> {
     private Arrow arrow;
     private boolean covering, told;
 
-    PocketopCursor(Pointer pointer, Supplier<GuestCursor> guest, DoubleSupplier scale, Sprites<H> sprites) {
+    public PocketopCursor(Pointer pointer, Supplier<GuestCursor> guest, DoubleSupplier scale, Sprites<H> sprites) {
         this.pointer = pointer;
         this.guest = guest;
         this.scale = scale;
@@ -171,7 +171,7 @@ final class PocketopCursor<H> {
      * 커서의 자리·보임·모양·배율이 바뀌었을 수 있다 (마우스 이동, 잡기·문라이트 커서가 바뀜, 설정, 게스트 그림): 그릴 곳에 맞춘다.
      * 바뀐 것이 없으면 아무 일도 없다. 맞춘 뒤 커서 레이어가 커서를 맡았으면 true
      */
-    boolean update() {
+    public boolean update() {
         float x = pointer.x(), y = pointer.y(), s = (float) scale.getAsDouble();
         boolean show = pointer.visible();
         CursorPicture picture = null;   // null = Pocketop 화살표

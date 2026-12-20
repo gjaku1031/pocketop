@@ -107,8 +107,8 @@ public final class PhoneHeadline {
         changed();
     }
 
-    void addObserver(Runnable r) { observers.add(r); }
-    void removeObserver(Runnable r) { observers.remove(r); }
+    public void addObserver(Runnable r) { observers.add(r); }
+    public void removeObserver(Runnable r) { observers.remove(r); }
 
     private void changed() { for (Runnable r : observers) r.run(); }
 
@@ -129,13 +129,13 @@ public final class PhoneHeadline {
     }
 
     /** 잠깐 알림 하나 (모니터 구석에도 같은 것을 보인다, #19) */
-    record Brief(String text, boolean warn) { }
+    public record Brief(String text, boolean warn) { }
 
     /**
      * 지금 살아 있는 잠깐 알림 (없으면 null). 머리줄과 달리 진행 글은 넣지 않는다: 끝날 때까지 남는 글이라 잠깐 뜨는 알림이 아니다.
      * 알림이 오고 사라질 때 듣는 쪽({@link #addObserver})이 불린다
      */
-    synchronized Brief brief() {
+    public synchronized Brief brief() {
         Shown t = alive(clock.nowMs());
         return t == null ? null : new Brief(t.text, t.kind == Toast.WARN);
     }

@@ -1,4 +1,4 @@
-package io.github.gjaku1031.pocketop;
+package io.github.gjaku1031.pocketop.screen.monitor;
 
 import android.app.Presentation;
 import android.graphics.Rect;
@@ -9,6 +9,10 @@ import android.view.ViewGroup;
 import android.view.WindowManager;
 import android.widget.FrameLayout;
 
+import io.github.gjaku1031.pocketop.PhoneHeadline;
+import io.github.gjaku1031.pocketop.PhoneScreenTiles;
+import io.github.gjaku1031.pocketop.PocketopActivity;
+import io.github.gjaku1031.pocketop.R;
 import io.github.gjaku1031.pocketop.monitorapp.MonitorApp;
 import io.github.gjaku1031.pocketop.monitorapp.MonitorApps;
 import io.github.gjaku1031.pocketop.monitorapp.MonitorModes;
@@ -28,22 +32,22 @@ import io.github.gjaku1031.pocketop.ui.IdleView;
  */
 public class MonitorPresentation extends Presentation {
     /** 모니터 화면의 로그 태그 (만듦은 {@code PocketopActivity.showOnExternal}) */
-    static final String TAG = "PocketopPresentation";
+    public static final String TAG = "PocketopPresentation";
     final PocketopActivity act;
     private final Session session;
-    OverlayView overlay;
+    public OverlayView overlay;
     IdleView idle;
     /** 우분투 GUI 앱 화면 (Wayland 컴포지터가 여기에 그린다) */
     android.view.SurfaceView guiView;
     /** 문라이트 영상 (스트림의 디코더가 여기에 그린다). Surface 만 빌려주고 연결은 세션의 {@code MoonlightStream} 이 갖는다 */
-    android.view.SurfaceView moonView;
+    public android.view.SurfaceView moonView;
     /** 모니터 모달과 구석 알림 (#19, ADR-0038): 기다리는 요청의 줄은 폰 모달과 같은 것이다 */
-    io.github.gjaku1031.pocketop.notice.MonitorModal modal;
+    public io.github.gjaku1031.pocketop.notice.MonitorModal modal;
     private FrameLayout root;
     /** Pocketop 커서 module (Activity 의 것): 이 화면은 상태만 알린다 */
     private final PocketopCursor<android.view.SurfaceView> cursor;
 
-    MonitorPresentation(PocketopActivity act, Session session, Display d) {
+    public MonitorPresentation(PocketopActivity act, Session session, Display d) {
         super(act, d);
         this.act = act;
         this.session = session;
@@ -78,7 +82,7 @@ public class MonitorPresentation extends Presentation {
      * 이 모니터가 실제로 도는 주사율 (#270·#408, F-39): 기준 화면 옆의 도는 주사율 module 의 값. 게스트에는 maxRefresh 가 아니라
      * 이것을 알린다 (F-26). 연결 순간 경주로 120Hz 에 붙은 모니터를 DisplayManager 는 60Hz 모드로 알아 {@code Display} 로는 모른다
      */
-    float actualRefresh() { return (float) io.github.gjaku1031.pocketop.pacesetter.ActualRefreshFeed.of(getContext()).hz(); }
+    public float actualRefresh() { return (float) io.github.gjaku1031.pocketop.pacesetter.ActualRefreshFeed.of(getContext()).hz(); }
 
     @Override
     protected void onCreate(Bundle b) {
@@ -253,7 +257,7 @@ public class MonitorPresentation extends Presentation {
      * 앱 상태에 맞춰 본문 전환. 데스크탑 화면(guiView)은 Pocketop 이 일부러 데스크탑을 내린 동안(백업·다시 설치·끄기, {@link MonitorApps#hold}) 숨긴다:
      * Surface 가 없으면 컴포지터가 데스크탑을 다시 띄우지 않는다. 풀리면 다시 보여 Surface 를 넘긴다 (다시 띄움)
      */
-    void applyApp() {
+    public void applyApp() {
         MonitorApps apps = session.apps();
         boolean gui = apps.guiSurface(), moon = apps.streamSurface();
         if (gui) act.gui.bind();
@@ -268,7 +272,7 @@ public class MonitorPresentation extends Presentation {
     private final Runnable recheckNotice = this::applyIdle;
 
     /** 상태 글 화면(idle)을 보일지와 그 글. 모니터 앱이나 문라이트 스트림의 상태가 바뀌면 부른다 */
-    void applyIdle() {
+    public void applyIdle() {
         if (session.apps().streamSurface()) {
             io.github.gjaku1031.pocketop.moonlight.MoonlightStream stream = session.moonlight();
             // 영상이 오는 동안만 걷는다. 그 밖(PC 없음·페어링·연결 중·끊김)에는 영상 위를 덮고 한 줄로 알린다
@@ -339,7 +343,7 @@ public class MonitorPresentation extends Presentation {
      * 문라이트 영상이 그려진 사각형 (오버레이 좌표): 마우스 절대 좌표의 기준 (#85).
      * 지금은 모니터 전체다 — 스트림을 모니터 해상도로 요청해 레터박스가 없다. 영상 뷰를 줄여 그리게 되면 이 사각형이 따라간다
      */
-    Rect moonRect() {
+    public Rect moonRect() {
         int[] o = offset(moonView);
         return new Rect(o[0], o[1], o[0] + moonView.getWidth(), o[1] + moonView.getHeight());
     }
@@ -349,7 +353,7 @@ public class MonitorPresentation extends Presentation {
      * {@code 앞: 데스크탑} · {@code 앞: 문라이트} · {@code 앞: 안내 <종류> <제목>}
      */
     @NotShown("디버그 인텐트의 답")
-    String state() {
+    public String state() {
         String size = " · 화면 w=" + overlay.getWidth() + " h=" + overlay.getHeight();
         switch (session.apps().front()) {
             case MOONLIGHT: return "앞: 문라이트 · " + session.moonlight().status() + size;

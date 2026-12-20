@@ -1,4 +1,4 @@
-package io.github.gjaku1031.pocketop;
+package io.github.gjaku1031.pocketop.screen.monitor;
 
 import android.graphics.Bitmap;
 import android.graphics.Paint;
@@ -49,7 +49,7 @@ import java.util.function.Supplier;
  * <p>
  * 레이어는 Pocketop 화살표 하나와, 밖에서 받은 그림(게스트 그림 #314)마다 하나. 화면에 올라가는 것은 늘 하나다. 메인 스레드 전용.
  */
-final class CursorSprite implements CursorLayer.Sprite {
+public final class CursorSprite implements CursorLayer.Sprite {
     private static final String TAG = "PocketopPresentation";
     /** 화면의 버퍼 레이어(z 0)와 그 자식들 위 */
     private static final int ABOVE_SCREEN = 1;
@@ -86,7 +86,7 @@ final class CursorSprite implements CursorLayer.Sprite {
         }
     }
 
-    CursorSprite(SurfaceControl parent, float pictureScale, Supplier<MouseLagProbe> lagProbe) {
+    public CursorSprite(SurfaceControl parent, float pictureScale, Supplier<MouseLagProbe> lagProbe) {
         this.parent = parent;
         this.pictureScale = pictureScale;
         this.lagProbe = lagProbe;

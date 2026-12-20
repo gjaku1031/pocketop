@@ -106,7 +106,7 @@
         errorLine1="class OverlayView extends View {"
         errorLine2="      ~~~~~~~~~~~">
         <location
-            file="src/main/java/io/github/gjaku1031/pocketop/OverlayView.java"
+            file="src/main/java/io/github/gjaku1031/pocketop/screen/monitor/OverlayView.java"
             line="15"
             column="7"/>
     </issue>
