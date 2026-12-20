@@ -17,6 +17,7 @@ FEATURES.md 의 표 줄(첫 칸이 '기능' 인 머리줄을 가진 표) 하나�
 3. '없음' 에는 정해진 이유가 있다.
 4. 등급 칸이 그 줄 명령들의 등급과 같다 (빠진 것도 남는 것도 없이).
 5. 같은 기능 이름이 두 번 나오지 않는다.
+6. '서버에서 안 되는 명령:' 줄의 명령들이 COMMANDS.md 의 '서버' 칸이 '안 됨' 인 명령과 같다 (원격 통로, docs/REMOTE.md).
 
 usage: tools/ci/features-check.py [저장소 폴더 (기본 이 저장소)]   어긋나면 1
        tools/ci/features-check.py --selftest                      어긋난 예시에서 실패하는지 (임시 폴더)
@@ -29,6 +30,7 @@ import tempfile
 REASONS = ("화면에서만 뜻이 있음", "개발자 옵션 켜기", "무선 디버깅 켜기", "비밀값", "마이크 소리 꺼내기")
 NONE_GRADE = "명령 없음"
 CMD_ROW = re.compile(r"^\|\s*`([^`]+)`\s*\|\s*([^|]+?)\s*\|")
+NOT_FROM_SERVER = "서버에서 안 되는 명령:"
 NAME = re.compile(r"`([^`]+)`")
 
 
@@ -42,10 +44,27 @@ def cells(line):
 
 def commands(text):
     """COMMANDS.md 의 '## 명령' 표: {명령줄 이름: 등급}. 이름은 인자(<…>·[…])를 뗀 앞 낱말들"""
-    out, inside = {}, False
+    return {name: grade for name, grade, _ in command_rows(text)}
+
+
+def server_refused(text):
+    """COMMANDS.md 에서 '서버' 칸이 '안 됨' 인 명령 이름들. 그 칸이 없으면 None"""
+    rows = list(command_rows(text))
+    if not rows or rows[0][2] is None:
+        return None
+    return {name for name, _, server in rows if server == "안 됨"}
+
+
+def command_rows(text):
+    """COMMANDS.md 의 '## 명령' 표의 (이름, 등급, 서버 칸 또는 None)"""
+    inside, server_col = False, None
     for line in text.splitlines():
         if line.startswith("## "):
             inside = line.strip() == "## 명령"
+            continue
+        c = cells(line) if inside else None
+        if c and c[0] == "명령":
+            server_col = c.index("서버") if "서버" in c else None
             continue
         m = CMD_ROW.match(line) if inside else None
         if not m:
@@ -55,8 +74,7 @@ def commands(text):
             if w.startswith(("<", "[")):
                 break
             words.append(w)
-        out[" ".join(words)] = m.group(2).strip()
-    return out
+        yield " ".join(words), m.group(2).strip(), (c[server_col] if server_col is not None and server_col < len(c) else None)
 
 
 def features(text):
@@ -128,6 +146,17 @@ def check(root):
         have = [g.strip() for g in grade.split("·")]
         if sorted(have) != sorted(want) and all(c in known for c in listed):
             errors.append(f"{where}: '{name}' 의 등급 칸은 '{' · '.join(want)}' 이어야 함: {grade}")
+    refused = server_refused(cmd_text)
+    lines = [l for l in feat_text.splitlines() if l.startswith(NOT_FROM_SERVER)]
+    if refused is not None:
+        if len(lines) != 1:
+            errors.append(f"docs/FEATURES.md: '{NOT_FROM_SERVER}' 줄이 하나 있어야 함 (지금 {len(lines)}개)")
+        else:
+            listed = set(NAME.findall(lines[0]))
+            for c in sorted(refused - listed):
+                errors.append(f"docs/FEATURES.md: `{c}` 는 서버에서 안 되는 명령인데 '{NOT_FROM_SERVER}' 줄에 없음")
+            for c in sorted(listed - refused):
+                errors.append(f"docs/FEATURES.md: `{c}` 는 '{NOT_FROM_SERVER}' 줄에 있지만 docs/COMMANDS.md 의 '서버' 칸이 '안 됨' 이 아님")
     for c in known:
         if c not in used:
             errors.append(f"docs/COMMANDS.md: 명령 `{c}` 이 docs/FEATURES.md 의 어느 기능에도 달려 있지 않음")
@@ -135,10 +164,10 @@ def check(root):
 
 
 def selftest():
-    good_cmd = "# 명령 목록\n\n## 명령\n\n| 명령 | 등급 | 오래·예약 | 하는 일 |\n|---|---|---|---|\n" \
-               "| `help [topic]` | 늘 |  | 명령 목록 |\n| `settings set <key> <value>` | 개발자 옵션 |  | 설정 바꾸기 |\n" \
-               "| `ubuntu replace <keep_home>` | 개발자 옵션 + 폰에서 허용 | 예약 | 다시 설치 |\n\n## 끝 코드\n\n| `x` | 늘 | | |\n"
-    good_feat = "# 기능\n\n| 기능 | 하는 일 | 화면의 자리 | 명령 | 등급 |\n|---|---|---|---|---|\n" \
+    good_cmd = "# 명령 목록\n\n## 명령\n\n| 명령 | 등급 | 서버 | 오래·예약 | 하는 일 |\n|---|---|---|---|---|\n" \
+               "| `help [topic]` | 늘 |  |  | 명령 목록 |\n| `settings set <key> <value>` | 개발자 옵션 |  |  | 설정 바꾸기 |\n" \
+               "| `ubuntu replace <keep_home>` | 개발자 옵션 + 폰에서 허용 | 안 됨 | 예약 | 다시 설치 |\n\n## 끝 코드\n\n| `x` | 늘 | | |\n"
+    good_feat = "# 기능\n\n서버에서 안 되는 명령: `ubuntu replace`\n\n| 기능 | 하는 일 | 화면의 자리 | 명령 | 등급 |\n|---|---|---|---|---|\n" \
                 "| 도움말 | 명령 목록 | (명령줄) | `help` | 늘 |\n" \
                 "| 설정 | 바꾼다 | 설정 | `settings set` | 개발자 옵션 |\n" \
                 "| 다시 설치 | 지운다 | 설정 › 우분투 | `ubuntu replace` · `settings set` | 개발자 옵션 + 폰에서 허용 · 개발자 옵션 |\n" \
@@ -154,6 +183,9 @@ def selftest():
         "빈 명령 칸": good_feat.replace("| `help` |", "| 도움말 |"),
         "같은 기능 둘": good_feat + "| 설정 | 또 | 설정 | `settings set` | 개발자 옵션 |\n",
         "칸 수": good_feat + "| 넷 | 칸 | `help` | 늘 |\n",
+        "서버 줄 빠짐": good_feat.replace("서버에서 안 되는 명령: `ubuntu replace`\n", ""),
+        "서버 줄에 남는 것": good_feat.replace("`ubuntu replace`\n", "`ubuntu replace` · `help`\n"),
+        "서버 줄에 빠진 것": good_feat.replace("서버에서 안 되는 명령: `ubuntu replace`", "서버에서 안 되는 명령: 없음"),
     }
     with tempfile.TemporaryDirectory() as d:
         os.makedirs(os.path.join(d, "docs"))

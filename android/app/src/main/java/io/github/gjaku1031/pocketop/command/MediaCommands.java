@@ -103,9 +103,9 @@ public final class MediaCommands {
                 }));
         cs.add(Command.of("audio_use", Texts.get(R.string.cmd_audio_use_title)).grade(Grade.DEVELOPER)
                 .desc(Texts.get(R.string.cmd_audio_use_desc))
-                .str("output", Texts.get(R.string.cmd_audio_use_arg))
+                .str("target", Texts.get(R.string.cmd_audio_use_arg))
                 .body(call -> {
-                    String key = call.str("output");
+                    String key = call.str("target");
                     for (String[] o : port.outputs()) {
                         if (!o[0].equals(key)) continue;
                         String why = port.useOutput(key);

@@ -68,6 +68,42 @@
 | `remote open <host> [minutes]` | 개발자 옵션 + 폰에서 허용 | 안 됨 |  | 서버와 원격 통로 열기 |
 | `remote close` | 늘 |  |  | 원격 통로 닫기 |
 | `remote status` | 늘 |  |  | 원격 통로 상태 |
+| `desktop open` | 개발자 옵션 |  |  | 데스크톱 열기 |
+| `desktop close` | 개발자 옵션 |  |  | 데스크톱 끄기 |
+| `stream open [pc]` | 개발자 옵션 |  |  | 게임 스트리밍 연결 |
+| `stream close` | 개발자 옵션 |  |  | 게임 스트리밍 연결 끊기 |
+| `terminal open` | 개발자 옵션 |  |  | 폰 터미널 열기 |
+| `terminal close` | 개발자 옵션 |  |  | 폰 터미널 닫기 |
+| `capture status` | 늘 |  |  | 입력 잡기 상태 |
+| `capture mouse [state]` | 개발자 옵션 |  |  | 마우스 잡기 |
+| `capture keyboard [state]` | 개발자 옵션 |  |  | 키보드 잡기 |
+| `quit` | 개발자 옵션 |  | 예약 | Pocketop 종료 |
+| `tile list` | 늘 |  |  | 타일 목록 |
+| `tile press <tile>` | 개발자 옵션 |  |  | 타일 누르기 |
+| `monitor status` | 늘 |  |  | 모니터 상태 |
+| `camera status` | 늘 |  |  | 카메라 상태 |
+| `camera on [camera]` | 개발자 옵션 + 폰에서 허용 | 안 됨 |  | 카메라 켜기 |
+| `camera off` | 개발자 옵션 |  |  | 카메라 끄기 |
+| `mic status` | 늘 |  |  | 마이크 상태 |
+| `mic on [device]` | 개발자 옵션 + 폰에서 허용 | 안 됨 |  | 마이크 켜기 |
+| `mic off` | 개발자 옵션 |  |  | 마이크 끄기 |
+| `audio status` | 늘 |  |  | 소리 상태 |
+| `audio use <target>` | 개발자 옵션 |  |  | 소리 출력 고르기 |
+| `audio volume <level>` | 개발자 옵션 |  |  | 미디어 음량 |
+| `favourite add <kind> <value> [--name <name>]` | 개발자 옵션 + 폰에서 허용 | 안 됨 |  | 즐겨찾기 타일 추가 |
+| `favourite remove <tile>` | 개발자 옵션 |  |  | 즐겨찾기 타일 삭제 |
+| `notices list` | 늘 |  |  | 알림 목록 |
+| `notices clear` | 개발자 옵션 |  |  | 알림 모두 지우기 |
+| `side <state>` | 개발자 옵션 |  |  | 오른쪽 칸 |
+| `wallpaper set <path>` | 개발자 옵션 | 안 됨 |  | 배경 사진 설정 |
+| `wallpaper clear` | 개발자 옵션 |  |  | 배경 사진 없애기 |
+| `tile icon <tile> <path>` | 개발자 옵션 | 안 됨 |  | 타일 아이콘 이미지 |
+| `tile icon-reset <tile>` | 개발자 옵션 |  |  | 기본 타일 아이콘 |
+| `open <url>` | 늘 |  |  | 주소 열기 |
+| `job list` | 늘 |  |  | 진행 중인 작업 |
+| `job stop` | 개발자 옵션 |  |  | 진행 중인 작업 중지 |
+| `wine status` | 늘 |  |  | Wine 상태 |
+| `screen shot [screen] [path]` | 개발자 옵션 + 폰에서 허용 | 안 됨 |  | 화면 찍기 |
 
 - 서버: 원격 통로로 온 부름이다. '안 됨' 이면 폰의 파일·기록을 다루거나, 서버가 준 주소로 폰이 밖에 붙거나, 통로를 여는 명령이라 거절한다. 그 밖에는 위의 등급 그대로다.
 - 오래: 끝날 때까지 기다리며 진행을 한 줄씩 보인다. 명령줄을 끊어도 앱에서 일은 이어진다.
