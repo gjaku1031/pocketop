@@ -19,17 +19,17 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * 폰 클립보드(ClipboardManager)를 가운데 두고 Ubuntu 데스크탑·문라이트 PC 와 텍스트 클립보드를 잇는다 (#87).
+ * 폰 클립보드(ClipboardManager)를 가운데 두고 Ubuntu 데스크탑·문라이트 PC 와 텍스트 클립보드를 잇는다.
  * 무엇을 어디로 보낼지는 {@link ClipRelay} 가 정하고, 여기는 안드로이드·컴포지터·스트림에 나르기만 한다.
  * <ul>
  * <li>폰 → 데스크탑: {@link GuiClient#clipboard} (컴포지터 wl_clipboard.c 가 게스트에 내놓는다).</li>
  * <li>데스크탑 → 폰: {@link GuiClient#onGuestClipboard} → setPrimaryClip.</li>
  * <li>폰 → 문라이트 PC: 스트림 중에 {@link MoonlightStream#sendClipboard}, 스트림이 붙을 때도 한 번.</li>
- * <li>문라이트 PC → 폰 (#394): PC 는 바뀜을 알려 주지 않아 가져온다 ({@link MoonlightStream#pullClipboard}). 주기적으로 묻지 않고
+ * <li>문라이트 PC → 폰: PC 는 바뀜을 알려 주지 않아 가져온다 ({@link MoonlightStream#pullClipboard}). 주기적으로 묻지 않고
  *     문라이트를 떠날 때(모니터 앱 바뀜·사용자가 끊음, MoonlightStream 이 끊기 전에)와 스트림 중 Pocketop 이 포커스를 다시 얻을 때.</li>
  * <li>폰 터미널 → 폰: 셸 프로그램의 복사(OSC 52, PocketopActivity.copy → {@link #copy}). 그 바뀜도 여기 알림으로 와서 퍼진다.</li>
  * </ul>
- * 폰 클립보드에 넣는 길은 {@link #put} 하나다 (#407): 셸 uid 의 상주에게 넘겨({@link ShellClip}) 셸 이름으로 넣는다 — 앱 이름으로
+ * 폰 클립보드에 넣는 길은 {@link #put} 하나다: 셸 uid 의 상주에게 넘겨({@link ShellClip}) 셸 이름으로 넣는다 — 앱 이름으로
  * 넣으면 삼성 SystemUI 가 넣을 때마다 '복사했어요' 팝업을 띄운다. 상주가 없거나 실패하면 앱 이름으로 넣고(팝업이 뜬다) 로그 한 줄.
  * 넣기는 뒷 스레드라 늦게 끝난다: 그사이 오는 바뀜 알림의 옛 글은 {@link ClipRelay} 가 거른다.
  * 안드로이드 10 부터 클립보드는 포커스를 가진 앱만 읽는다: Pocketop 이 뒤에 있는 동안 다른 앱에서 복사한 것은 바뀜 알림이 오지 않는다.
@@ -44,17 +44,24 @@ public final class ClipboardHub {
     private final GuiClient gui;
     private final MoonlightStream stream;
     private final ClipRelay relay;
-    /** 상주에게 넘기는 길 (#407). 상주와 소켓으로 이야기해 뒷 스레드 하나에서 줄 서서 */
+    /** 상주에게 넘기는 길. 상주와 소켓으로 이야기해 뒷 스레드 하나에서 줄 서서 */
     private final ShellClip shellClip;
     private final ExecutorService putter = Executors.newSingleThreadExecutor(r -> new Thread(r, "pocketop-clip-put"));
     private final Handler main = new Handler(Looper.getMainLooper());
-    /** 넣은 글의 바뀜 알림을 기다리는 시간 (#407, {@link #put}) */
+    /** 넣은 글의 바뀜 알림을 기다리는 시간 ({@link #put}) */
     private static final long SETTLE_MS = 500;
     private final ClipboardManager.OnPrimaryClipChangedListener changed = this::sync;
     private final Runnable streamStarted;
-    /** 스트림 PC 에서 가져온 글 (#394). 건너뛴 까닭은 로그 한 줄 */
+    /** 스트림 PC 에서 가져온 글. 건너뛴 까닭은 로그 한 줄 */
     private final MoonlightStream.PcClipboard fromPc;
 
+    /**
+     * 폰 클립보드와 데스크탑·문라이트 PC 를 잇는 쪽을 만든다. 듣기는 {@link #start} 부터다 (메인 스레드).
+     *
+     * @param ctx    폰 클립보드를 읽고 쓸 Context (Activity: 포커스가 있어야 읽힌다)
+     * @param gui    데스크탑 컴포지터와의 통로 (데스크탑 클립보드)
+     * @param stream 문라이트 스트림 (PC 클립보드)
+     */
     public ClipboardHub(Context ctx, GuiClient gui, MoonlightStream stream) {
         this.ctx = ctx;
         this.cm = ctx.getSystemService(ClipboardManager.class);
@@ -96,22 +103,29 @@ public final class ClipboardHub {
         putter.shutdown();   // 줄 선 넣기는 끝까지 간다
     }
 
-    /** Pocketop 이 창 포커스를 다시 얻었다: 뒤에 있는 동안 다른 앱이나 스트림 PC 에서 복사했을 수 있다 (PC 는 스트림 중일 때만, #394) */
+    /** Pocketop 이 창 포커스를 다시 얻었다: 뒤에 있는 동안 다른 앱이나 스트림 PC 에서 복사했을 수 있다 (PC 는 스트림 중일 때만) */
     public void focused() {
         // 뒤에 있는 동안 폰에서 새로 복사했으면 그 글이 PC 로 가는 중이다: 이번엔 PC 에서 가져오지 않는다 (PC 의 예전 글이 덮지 않게)
         if (sync()) { Log.i(TAG, "포커스: 폰 클립보드가 새 글이라 PC 에서 가져오지 않음"); return; }
         stream.pullClipboard();
     }
 
-    /** 폰에서 복사한 글(폰 터미널의 OSC 52, 안내의 주소)을 폰 클립보드에 (PocketopActivity.copy). 바뀜 알림으로 데스크탑·PC 에도 간다 */
+    /**
+     * 폰에서 복사한 글(폰 터미널의 OSC 52, 안내의 주소)을 폰 클립보드에 (PocketopActivity.copy). 바뀜 알림으로 데스크탑·PC 에도 간다
+     *
+     * @param text 넣을 글 (null·빈 글은 무시)
+     */
     public void copy(String text) {
         if (text == null || text.isEmpty()) return;
         put(text, false, "폰 화면 → 폰 클립보드");
     }
 
     /**
-     * 디버그 {@code gui "clip [put]"} (#407): put 이면 시험 글 하나를 같은 길로 넣는다 (데스크탑 복사 없이 팝업이 뜨는지 센다.
+     * 디버그 {@code gui "clip [put]"}: put 이면 시험 글 하나를 같은 길로 넣는다 (데스크탑 복사 없이 팝업이 뜨는지 센다.
      * 바뀜 알림으로 데스크탑·PC 에도 간다). 결과는 태그 PocketopClip 줄. 답 한 줄
+     *
+     * @param command {@code clip} 뒤의 글 ({@code put} 만 안다)
+     * @return 답 한 줄
      */
     @NotShown("디버그 답")
     public String debug(String command) {
@@ -122,7 +136,7 @@ public final class ClipboardHub {
     }
 
     /**
-     * 폰 클립보드에 넣는다 (#407): 상주에게 넘기고, 안 되면 앱 이름으로. 뒷 스레드에서 하고 끝은 메인 스레드에서
+     * 폰 클립보드에 넣는다: 상주에게 넘기고, 안 되면 앱 이름으로. 뒷 스레드에서 하고 끝은 메인 스레드에서
      * {@link ClipRelay#phonePut} 로 알린다. 넣었으면 {@link #SETTLE_MS} 뒤에 알린다: 그 글의 바뀜 알림이 넣기 끝보다 늦게 와도
      * 그동안은 ClipRelay 가 옛 글로 거른다 (데스크탑에서 연달아 복사했을 때 앞 글의 늦은 알림). what 은 로그 머리
      */
@@ -151,7 +165,7 @@ public final class ClipboardHub {
         else relay.phonePut(text, false);
     }
 
-    /** 앱 이름으로 넣는다 (#87 의 길, 삼성 팝업이 뜬다). 넣었으면 true */
+    /** 앱 이름으로 넣는다 (앱의 길, 삼성 팝업이 뜬다). 넣었으면 true */
     private boolean appPut(String text, boolean secret) {
         try {
             ClipData clip = ClipData.newPlainText("pocketop", text);
@@ -180,7 +194,7 @@ public final class ClipboardHub {
             ClipData c = cm.getPrimaryClip();   // 포커스가 없으면 안드로이드 10+ 은 null 을 준다
             if (c == null || c.getItemCount() == 0) return null;
             ClipDescription d = c.getDescription();
-            if (d != null && !d.hasMimeType("text/*")) return null;   // 텍스트만 (#87)
+            if (d != null && !d.hasMimeType("text/*")) return null;   // 텍스트만
             CharSequence t = c.getItemAt(0).coerceToText(ctx);
             return t == null ? null : t.toString();
         } catch (RuntimeException e) {
