@@ -31,6 +31,11 @@ final class AndroidPocketopQuit implements PocketopQuit.Device {
     private static final long RACE_MS = 4_000;
     /** 기준 화면 풀기를 기다리는 시간 (ms) */
     private static final long PACESETTER_MS = 5_000;
+    /**
+     * 기준 화면 풀기와 일꾼 상주 내리기(같은 뒷 일)를 프로세스를 내리기 전까지 기다리는 전체 시한 (ms, 그 단계를 시작한 때부터).
+     * 바쁜 상주를 다시 묻고(8초) 쉬었다 한 번 더(3초) 하는 것이 겹쳐도 들어가게
+     */
+    private static final long PACESETTER_TOTAL_MS = 15_000;
     /** 스트림 PC 가 PC 세션 끝내기에 답하기를 기다리는 시간 (ms). PC 가 꺼져 있으면 엔진의 시간 제한(10초)보다 먼저 넘어간다 */
     private static final long MOONLIGHT_MS = 3_000;
     /** 미룬 업데이트의 설치 확인 창에 답할 시간 */
@@ -43,6 +48,8 @@ final class AndroidPocketopQuit implements PocketopQuit.Device {
     private final int self = android.os.Process.myPid(), uid = android.os.Process.myUid();
     /** 컴포지터 프로세스의 이름 (매니페스트 android:process=":wayland") */
     private final String wayland;
+    /** 기준 화면 단계가 남긴 뒷 일: 프로세스를 내리기 전에 마저 기다린다 */
+    private QuitWait pacer;
 
     AndroidPocketopQuit(PocketopActivity act) {
         this.act = act;
@@ -70,7 +77,17 @@ final class AndroidPocketopQuit implements PocketopQuit.Device {
                     io.github.gjaku1031.pocketop.shellinput.ShellInput.of(app).stopForQuit();
                     return io.github.gjaku1031.pocketop.connectrace.ConnectRace.of(app).stopForQuit(RACE_MS);
                 }).get(RACE_MS + MAIN_MS, TimeUnit.MILLISECONDS);
-            case PACESETTER: return onMain(() -> io.github.gjaku1031.pocketop.pacesetter.MonitorPacesetter.of(app).releaseForQuit()).get(PACESETTER_MS, TimeUnit.MILLISECONDS);
+            case PACESETTER: {
+                long start = android.os.SystemClock.elapsedRealtime();
+                java.util.concurrent.Future<String> work = onMain(() -> io.github.gjaku1031.pocketop.pacesetter.MonitorPacesetter.of(app).releaseForQuit());
+                pacer = new QuitWait(work, start + PACESETTER_TOTAL_MS, android.os.SystemClock::elapsedRealtime);
+                try {
+                    return work.get(PACESETTER_MS, TimeUnit.MILLISECONDS);
+                } catch (java.util.concurrent.TimeoutException e) {
+                    // 다음 단계로 가되, 프로세스를 내리기 전에 남은 시한만큼 더 기다린다 (일꾼 상주가 풀기를 마치고 내려가게)
+                    return "아직 도는 중 — 프로세스를 내리기 전에 더 기다린다";
+                }
+            }
             case MOONLIGHT: return moonlight();
             case DESKTOP:
                 return onMain(() -> {
@@ -92,6 +109,8 @@ final class AndroidPocketopQuit implements PocketopQuit.Device {
             case UPDATE: return update();
             case TASK: return onMain(() -> { act.finishAndRemoveTask(); return "닫음"; });
             case PROCESS: {
+                // 기준 화면 풀기·일꾼 상주 내리기가 아직 돌면 남은 시한까지 (ADR-0073)
+                if (pacer != null) Log.i(TAG, "기준 화면 뒷 일 → " + pacer.await());
                 // 그 사이 다시 뜬 게스트 프로그램(사용량 읽기 등)이 남지 않게 한 번 더
                 String last = signal(PocketopQuit.guests(procs(), self, uid, null), 9, "SIGKILL");
                 // 알림도 한 번 더 (#496 리뷰): 알림 단계 뒤에 온 알림(명령의 허용 요청)이 남아 그 단추가 Pocketop 을 다시 깨우지 않게

@@ -57,11 +57,22 @@ final class PacesetterFlow {
 
         /** 일 하나. 닿지 못하면 {@link WorkerDoor.Reply#reached} 가 false */
         WorkerDoor.Reply call(WorkerRequest r);
+
+        /** 바쁜 상주에게 다시 묻기 전에 쉰다 (시험은 쉬지 않는다) */
+        default void pause(long ms) {
+            try { Thread.sleep(ms); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
+        }
     }
+
+    /** 상주가 바쁘다고 하면 이만큼 쉬고 한 번 더 묻는다 (메모리 정리가 끝나기를) */
+    static final long BUSY_RETRY_MS = 3_000;
 
     /** 상주에게 맡긴 일의 기록 첫 줄 (MonitorPacesetter 가 셸 길과 가른다) */
     @NotShown("단계마다의 기록: 로그로만")
     static final String BY_RESIDENT = "일꾼 상주에게 맡김";
+    /** 바쁜 상주에 다시 물어도 바빴다: 셸 길로 간다 (로그로만) */
+    @NotShown("로그")
+    private static final String BUSY_WHY = "일꾼 상주가 바쁨";
 
     /** 상주가 없는 것 */
     static final Resident NO_RESIDENT = new Resident() {
@@ -174,15 +185,36 @@ final class PacesetterFlow {
      */
     @NotShown("로그")
     String releaseThenQuit(boolean shell, boolean check, java.util.function.Supplier<String> quit) {
+        // "상주가 없다" 는 마지막으로 물었을 때의 것이다: 내리기 전 마지막 풀기라 한 번 다시 묻는다 (리뷰 R1·다시 확인)
+        if (!resident.alive()) resident.call(WorkerRequest.of(WorkerVerb.WHO));
         Outcome o = viaResident(this::releaseOn);
         if (o == null && shell && check) o = connected((u, t, port) -> releaseOn(adb(u, t), t));
+        if (!settled(o) && resident.alive()) {
+            // 풀렸는지 모른다 (리뷰 다시 확인 A1): 상주가 살아 있으면 쉬었다가 한 번 더
+            resident.pause(BUSY_RETRY_MS);
+            Outcome again = viaResident(this::releaseOn);
+            if (again != null) o = again;
+        }
         String released = o == null ? "남은 강제 지정을 보지 못함 (일꾼 상주에 닿지 않음)" : o.status() + ": " + o.text();
         if (o != null) for (String line : o.trace()) released += "\n  " + line;
+        // "모름" 을 "없음" 으로 읽고 내리면 지정이 재부팅까지 남는다: 풀 길(살아 있는 상주)을 남겨 둔다. 다음에 뺄 때나 시작할 때 푼다
+        if (!settled(o) && resident.alive()) return released + "\n일꾼 상주를 내리지 않음 (강제 지정이 풀렸는지 모른다)";
         return released + "\n" + quit.get();
     }
 
+    /**
+     * 풀기의 결과가 "SF 에 강제 지정이 없다" 를 확인한 것인가: 없었거나(OFF) 풀었다(OFF). 읽지 못했거나 붙지 못한 것은 확인이 아니다.
+     *
+     * @param o 풀기의 결과 (해 보지 못했으면 null)
+     * @return 확인했다
+     */
+    static boolean settled(Outcome o) { return o != null && o.status() == PacesetterStatus.OFF; }
+
     private Outcome releaseOn(Sf sf, List<String> t) {
-        SfDump.Scheduler s = SfDump.scheduler(sf.scheduler().out());
+        PhoneLink.Run read = sf.scheduler();
+        // 읽지 못한 것(상주의 거절·끊김, 셸의 실패)을 "강제 없음" 으로 읽지 않는다 (리뷰 다시 확인 A1)
+        if (read.failed()) return done(t, PacesetterStatus.FAILED, ShownText.of(R.string.pacer_forced_unread, why(read)));
+        SfDump.Scheduler s = SfDump.scheduler(read.out());
         note(t, "→ " + s.describe());
         if (s.forced() == null) return done(t, PacesetterStatus.OFF, ShownText.of(R.string.pacer_nothing_forced, s.describe()));
         return resetOn(sf, t);
@@ -271,6 +303,13 @@ final class PacesetterFlow {
     /** 상주에게 하나. 거절·실패는 셸 길의 실패한 Run 꼴로 (종료 1, 까닭을 출력으로) */
     private PhoneLink.Run ask(List<String> t, WorkerRequest r) {
         WorkerDoor.Reply reply = resident.call(r);
+        if (reply.busy()) {
+            // 앞 일(메모리 정리)을 하는 중: 쉬었다가 한 번 더. 그래도 바쁘면 닿지 않은 것처럼 셸 길로 (걸기·풀기는 되풀이해도 같다, 리뷰 다시 확인 A1)
+            note(t, "상주 " + r.line() + " → 바쁨, " + BUSY_RETRY_MS + "ms 뒤 다시");
+            resident.pause(BUSY_RETRY_MS);
+            reply = resident.call(r);
+            if (reply.busy()) throw new Unreached(BUSY_WHY);
+        }
         if (!reply.reached()) throw new Unreached(reply.why());
         PhoneLink.Run run = reply.ok() ? new PhoneLink.Run(reply.exit(), reply.out(), false) : new PhoneLink.Run(1, reply.why(), false);
         note(t, "상주 " + r.line() + " → " + (r.verb() == WorkerVerb.DISPLAYS || r.verb() == WorkerVerb.SCHEDULER

@@ -30,6 +30,19 @@ final class WorkerShell {
     }
 
     /**
+     * {@link #launch(String, String, int)} 와 같되, 멈춘 상주를 갈아 치울 때는 먼저 모두 내린다. 같은 인자의 새 상주는 떠 있는 것을 쌍둥이로 보고 물러나기 때문이다.
+     *
+     * @param replace 떠 있는 상주가 답하지 않는다 (먼저 내린다)
+     * @param apk     지금 APK 경로
+     * @param token   문의 토큰
+     * @param appUid  문이 받을 상대
+     * @return 셸 한 줄
+     */
+    static String launch(boolean replace, String apk, String token, int appUid) {
+        return replace ? stop(apk) + "; " + launch(apk, token, appUid) : launch(apk, token, appUid);
+    }
+
+    /**
      * @param apk 지금 APK 경로
      * @return 상주를 모두 내리는 셸 한 줄
      */

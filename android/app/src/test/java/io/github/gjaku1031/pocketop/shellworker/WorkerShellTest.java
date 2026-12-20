@@ -22,4 +22,10 @@ class WorkerShellTest {
         assertEquals("trap '' HUP; CLASSPATH='/a'\\''b' app_process /system/bin io.github.gjaku1031.pocketop.shellworker.ShellWorkerMain run '/a'\\''b' 't'\\''; reboot' 1 </dev/null >/dev/null 2>&1 & sleep 1",
                 WorkerShell.launch("/a'b", "t'; reboot", 1));
     }
+
+    @Test void 멈춘_상주를_갈아_치울_때는_먼저_모두_내린다() {
+        // 같은 인자의 새 상주는 떠 있는 것을 쌍둥이로 보고 물러난다 (Residents.plan)
+        assertEquals(HEAD + "stop; " + WorkerShell.launch(APK, "ab12", 10051), WorkerShell.launch(true, APK, "ab12", 10051));
+        assertEquals(WorkerShell.launch(APK, "ab12", 10051), WorkerShell.launch(false, APK, "ab12", 10051));
+    }
 }

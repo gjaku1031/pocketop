@@ -123,7 +123,8 @@ public final class MonitorPacesetter {
         shellWorker = io.github.gjaku1031.pocketop.shellworker.ShellWorker.of(app);
         flow = new PacesetterFlow(phone.link, new PacesetterFlow.Resident() {
             @Override public boolean alive() { return shellWorker.alive(); }
-            @Override public io.github.gjaku1031.pocketop.shellworker.WorkerDoor.Reply call(io.github.gjaku1031.pocketop.shellworker.WorkerRequest r) { return shellWorker.call(r); }
+            // 기준 화면은 '쓰기' 를 끈 뒤에도 상주로 푼다 (다른 기능은 그때 상주를 쓰지 않는다: ShellWorker.call)
+            @Override public io.github.gjaku1031.pocketop.shellworker.WorkerDoor.Reply call(io.github.gjaku1031.pocketop.shellworker.WorkerRequest r) { return shellWorker.callToRelease(r); }
         });
         record = new PairingRecord(new PairingPrefs(prefs));
         status = off() == null ? PacesetterStatus.NO_MONITOR : off();
@@ -318,7 +319,7 @@ public final class MonitorPacesetter {
         }
         // 일꾼 상주(ADR-0073)는 무선 디버깅 없이 건 지정을 풀 수 있는 유일한 길이다 (리뷰 B1): 뒷 스레드의 앞 일(걸기·위의 풀기) 뒤에서 상주로 남은
         // 지정을 보고 푼 다음에 상주를 내린다. 셸 길로는 더 붙지 않는다
-        worker.execute(() -> Log.i(TAG, "무선 디버깅 쓰지 않음 → " + flow.releaseThenQuit(false, false, () -> shellWorker.quit("무선 디버깅 쓰지 않음"))));
+        worker.execute(() -> releaseAndRetire("무선 디버깅 쓰지 않음"));
     }
 
     /** 걸어 둔 것을 푼다. 뒷 스레드가 바쁘면 그 일이 끝난 뒤에 ({@link #offWhileBusy}) */
@@ -346,9 +347,21 @@ public final class MonitorPacesetter {
      */
     private void release(@NotShown("로그") String why) { release(why, false); }
 
+    /**
+     * 뒷 스레드: '쓰기' 를 끈 뒤 상주로 남은 지정을 보고 풀고 상주를 내린다. 상주가 없다고 보면 한 번 다시 묻는다 (종료 길과 같은 {@link PacesetterFlow#releaseThenQuit}).
+     * 풀렸는지 모르면 상주를 남긴다 ({@link PacesetterFlow#releaseThenQuit}): 모니터를 뺄 때 다시 한다.
+     */
+    private void releaseAndRetire(@NotShown("로그") String why) {
+        Log.i(TAG, why + " → " + flow.releaseThenQuit(false, false, () -> shellWorker.quit(why)));
+    }
+
     /** @param asked 일꾼 상주가 살아 있는지 방금 다시 물었다 */
     private void release(@NotShown("로그") String why, boolean asked) {
-        if (!use()) return;   // 걸어 둔 것은 쓰기를 끌 때 풀었다 (useChanged)
+        if (!use()) {
+            // 걸어 둔 것은 쓰기를 끌 때 풀었다 (useChanged). 그때 풀렸는지 몰라 상주를 남겼으면 지금 다시 하고 내린다
+            if (shellWorker.alive()) worker.execute(() -> releaseAndRetire(why + " (무선 디버깅 쓰지 않음)"));
+            return;
+        }
         if (!PacesetterFlow.canRelease(conditions())) {
             if (!asked) {
                 // "상주가 없다" 는 마지막으로 물었을 때의 것이다 (리뷰 R1): 뒷 스레드에서 한 번 다시 묻고 정한다
@@ -392,8 +405,6 @@ public final class MonitorPacesetter {
         // 끝낸다 (리뷰 R2): 앞 일이 길어 이 Future 를 기다리는 쪽이 먼저 시한을 넘겨도, 상주가 풀기를 앞질러 끝나지 않는다
         boolean shell = use() && PacesetterFlow.canRelease(conditions());
         return worker.submit(() -> {
-            if (!shellWorker.alive())
-                shellWorker.call(io.github.gjaku1031.pocketop.shellworker.WorkerRequest.of(io.github.gjaku1031.pocketop.shellworker.WorkerVerb.WHO));
             String line = flow.releaseThenQuit(true, shell, shellWorker::stopForQuit);
             Log.i(TAG, "Pocketop 종료 → " + line);
             return line.replace("\n", " · ");
