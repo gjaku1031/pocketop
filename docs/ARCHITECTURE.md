@@ -7,7 +7,7 @@
 
 | 프로세스 | 하는 일 |
 |---|---|
-| 메인 | 폰 화면, 모니터 화면(`MonitorPresentation`), 입력, 세션(`Session`), 게임 스트리밍, 카메라·마이크, 명령 소켓, 우분투 설치·백업, 업데이트 |
+| 메인 | 폰 화면, 모니터 화면(`screen/monitor/MonitorPresentation`), 입력, 세션(`session/Session`), 게임 스트리밍, 카메라·마이크, 명령 소켓, 우분투 설치·백업, 업데이트 |
 | `:wayland` | `gui/GuiService`: 컴포지터, 데스크탑 실행, pulseaudio, 소리 내기. 컴포지터를 멈출 수 없어 끝낼 때 프로세스째 내린다. 메인이 죽어도 남아 다시 뜬 메인이 이어 쓴다 ([F-62](FINDINGS.md#f-62)) |
 | 셸 uid 상주 | `connectrace/ConnectRaceMain`: 모니터를 꽂는 순간 고주사율을 건다 ([ADR-0030](adr/0030-connect-race-resident-shell-process.md)) |
 | 셸 uid 일꾼 상주 | `shellworker/ShellWorkerMain`: 메모리 정리·기준 화면·폰 사용량의 셸 일을 정해 둔 일로만 받는다 ([ADR-0073](adr/0073-shell-worker-resident.md)). 메인의 `shellworker.ShellWorker` 가 띄우고 맡긴다. 닿지 않으면 그 기능은 셸 길(무선 디버깅)로 간다 |
@@ -16,7 +16,22 @@
 
 - `PocketopService`(포그라운드)가 메인 프로세스와 **세션**을 붙잡는다. 화면(`PocketopActivity`)을 닫아도 세션은 이어진다. 화면은 세션에 붙고 떨어질 뿐이다.
 - 메인과 `:wayland` 는 Binder 로 말한다 (`GuiClient` → `GuiService`, 코드는 `GuiService` 의 `T_*`).
-- **`:wayland` 에서 `Session.get()` 같은 "프로세스마다 하나" 접근자를 부르면 빈 객체가 새로 생긴다.** 컴파일도 시험도 통과하고 폰에서만 아무 일이 안 난다. `tools/ci/process-check.py` 가 막는다. 메인의 상태는 Binder 로 넘긴다.
+- **`:wayland` 에서 `session/Session.get()` 같은 "프로세스마다 하나" 접근자를 부르면 빈 객체가 새로 생긴다.** 컴파일도 시험도 통과하고 폰에서만 아무 일이 안 난다. `tools/ci/process-check.py` 가 막는다. 메인의 상태는 Binder 로 넘긴다.
+
+## 패키지
+
+층은 조립 → 화면 → 명령 → 기능 → 기반의 한 방향이다 ([ADR-0072](adr/0072-screen-command-feature-and-comments.md)). 패키지마다의 층과 맡은 일은 [층과 패키지](layers.md), 파일마다의 자리는 [패키지 지도](package-map.md)에 있고, `tools/ci/layer-check.py` 가 거스르는 부름을 센다.
+
+| 층 | 패키지 |
+|---|---|
+| 조립 | 맨 위: 매니페스트의 진입점(`PocketopActivity`·`PocketopService`·`PocketopApp`·리시버들·`GuideActivity`·`RestartActivity`), 조립(`PocketopDebugWords`, `Watchdog`) |
+| 화면 | `screen.phone`(폰 화면과 그 페이지), `screen.settings`, `screen.monitor`(모니터 창·커서), `screen.moonlight`, `screen.terminal`, `screen.notice`(모달의 뷰), `screen.guide`(설치 가이드의 뷰), 그리기 부품 `ui` |
+| 명령 | `command`: 명령 코어와 입구, 명령이 기능에 닿는 포트(`PocketopCommands`·`ScreenFeatures`), adb 디버그 입구(`DebugCommands`) |
+| 기능 | `session`(세션·종료·꺼둠), `monitorapp`(데스크탑과 문라이트), `input`, `backup`, `guest`, `gui`, `moonlight`, `pacesetter`, `notice`, `notify`, `settings`, `setup`, `widget`, `report`, `terminal`, `update`, `usage`, 그 밖의 작은 것 |
+| 기반 | `log`(로그 가리기), `text`, `failure`, `capability` |
+
+- 이름이 박힌 것은 층과 달라도 자리를 옮기지 않는다: 매니페스트의 진입점(`gui/GuiService`, `setup/SetupActivity`, 리시버, `.PocketopDebug` 별칭), JNI 가 이름으로 찾는 클래스(`vt/GhosttyVt`·`vt/Pty`, `camera/FrameSender`, `com.droiddeck`), `getName()` 으로 띄우는 셸 상주(`connectrace/ConnectRaceMain`, `shellinput/ShellInputMain`, `shellworker/ShellWorkerMain`).
+- 아직 남은 어긋남(기능 → 조립, 화면 → 조립, 서로 물린 기능 패키지)은 포트·생성자로 넘기기·명령으로 푼다. 지금의 수는 `python3 tools/ci/layer-check.py` 로 본다.
 
 ## 화면
 
@@ -31,7 +46,7 @@
 - 모니터 창에 그리는 것은 모니터 안내, 모니터 모달, 구석 알림뿐이고 모두 떠 있는 동안만 뷰가 있다. 늘 보이는 것을 모니터 창에 더하지 않는다.
 - 게스트의 `/run/pocketop` 은 앱의 `files/.wayland-rt` 다. 소켓과 파이프가 여기 있다.
 
-**모니터 앱**(`MonitorApps`)은 데스크탑과 문라이트 중 무엇이 앞인지 정한다. 앱마다 다른 일은 `DesktopApp`·`MoonlightApp` 이 한다. Ctrl+Alt+Shift+Q 는 켜져 있는 다음 앱으로 간다. 켜져 있는지는 앱마다 답한다 (`Adapter.switchable`, [ADR-0031](adr/0031-monitor-is-desktop-and-moonlight.md)). 데스크탑을 보일 수 없으면 `MonitorNotice` 가 까닭을 정해 안내 화면을 띄운다. 백업이나 우분투 다시 깔기는 `MonitorApps.hold(까닭)` 으로 데스크탑을 내린다.
+**모니터 앱**(`monitorapp/MonitorApps`)은 데스크탑과 문라이트 중 무엇이 앞인지 정한다. 앱마다 다른 일은 `monitorapp/DesktopApp`·`monitorapp/MoonlightApp` 이 한다. Ctrl+Alt+Shift+Q 는 켜져 있는 다음 앱으로 간다. 켜져 있는지는 앱마다 답한다 (`Adapter.switchable`, [ADR-0031](adr/0031-monitor-is-desktop-and-moonlight.md)). 데스크탑을 보일 수 없으면 `monitorapp/MonitorNotice` 가 까닭을 정해 안내 화면을 띄운다. 백업이나 우분투 다시 깔기는 `monitorapp/MonitorApps.hold(까닭)` 으로 데스크탑을 내린다.
 
 ## 모니터와 주사율
 
@@ -41,7 +56,7 @@ DisplayManager ─┐
 ```
 
 - "모니터가 꽂혔나, 기준 화면이 모니터인가" 는 `pacesetter/Monitor` 한 곳만 판단한다. 다른 곳에서 화면 목록을 따로 묻지 않는다.
-- **케이블 안내** (`CableHelp`): 안드로이드는 케이블의 종류도 영상이 되는지도 알려 주지 않는다. 그래서 판정하지 않고, 외부 화면이 없으면 모니터를 쓰는 화면(데스크탑·게임 스트리밍 페이지는 머리줄 안의 주황 글, 설정은 모니터 묶음)에 확인할 차례를 둔다. 따로 된 줄로 두지 않는다: 격자가 낮아져 타일이 작아진다. USB-C 에 꽂힌 것이 보이는지(`UsbPlug`)는 충전기와 가르지 못해 글만 바꾸고 창이나 알림을 스스로 띄우지 않는다.
+- **케이블 안내** (`screen/phone/CableHelp`): 안드로이드는 케이블의 종류도 영상이 되는지도 알려 주지 않는다. 그래서 판정하지 않고, 외부 화면이 없으면 모니터를 쓰는 화면(데스크탑·게임 스트리밍 페이지는 머리줄 안의 주황 글, 설정은 모니터 묶음)에 확인할 차례를 둔다. 따로 된 줄로 두지 않는다: 격자가 낮아져 타일이 작아진다. USB-C 에 꽂힌 것이 보이는지(`screen/phone/UsbPlug`)는 충전기와 가르지 못해 글만 바꾸고 창이나 알림을 스스로 띄우지 않는다.
 - **기준 화면 걸기** (`MonitorPacesetter` → `PacesetterFlow` → `GuestAdb`): 게스트의 adb 가 이 폰의 무선 디버깅에 붙어 `sfdo force-pacesetter` 를 부른다. 모니터가 빠지면 푼다 ([ADR-0025](adr/0025-monitor-pacesetter-guest-adb.md)). 일꾼 상주가 살아 있으면 같은 순서를 상주에게 맡겨 무선 디버깅에 붙지 않는다(뺄 때 풀기도, [ADR-0073](adr/0073-shell-worker-resident.md)).
 - **도는 주사율** (`ActualRefresh`): 모니터가 실제로 도는 Hz 는 이 값 하나다. `Display` 가 말하는 값은 틀릴 수 있다 ([F-39](FINDINGS.md#f-39)). 기준 화면이 모니터일 때 잰 박자가 모드나 SF 가 확인한 주사율과 1% 안이면 그 박자를 쓴다. 스트리밍 요청, 게스트 KWin, 지연 기록이 모두 이것을 본다.
 - **메모리 정리** (`memory/MemoryKeeper`): 모니터가 꽂히고 10초 뒤, 그 뒤 30분마다 셸 권한으로 `am kill-all` 을 한 번 부른다. 일꾼 상주가 살아 있으면 그에게 맡기고, 아니면 무선 디버깅의 셸로 한다. 쉬는 앱만 내린다. 데스크탑이 쉬는 앱으로 보이지 않게, 화면 없이 되살아난 세션 서비스는 `:wayland` 를 묶어 둔다 (`gui/CompositorHold`, [F-150](FINDINGS.md#f-150)).
@@ -56,16 +71,16 @@ PocketopActivity.dispatchKeyEvent ─▶ InputCapture ─▶ KeyRoute ─▶ 폰
 포인터 캡처 ─▶ MouseController ─▶ 모니터 모달(왼쪽 버튼) · 데스크탑(절대 좌표) · 스트림 PC(이동량)
 ```
 
-- `KeyRoute` 는 키를 어디로 보낼지만 정하는 순수 함수다. **규칙의 순서가 곧 뜻이다.** 폰 터미널이 열려 있으면 가장 먼저 받는다.
+- `input/KeyRoute` 는 키를 어디로 보낼지만 정하는 순수 함수다. **규칙의 순서가 곧 뜻이다.** 폰 터미널이 열려 있으면 가장 먼저 받는다.
 - 데스크탑이 앞이면 볼륨·전원 말고는 모두 게스트로 간다. 예외는 Ctrl+Alt+Shift+Q(다음 모니터 앱으로)인데, 갈 앱이 없으면 그것도 게스트로 간다. 스트리밍 중에 앱이 받는 것은 이 Q 와 K(잡기 바꿈)뿐이다.
-- ⌘ 조합과 Alt+Tab 은 삼성의 키 잡기(`AndroidKeyGrab`)로 받는다. 안드로이드의 공식 키 잡기는 쓰지 않는다 ([F-50](FINDINGS.md#f-50)).
-- 데스크탑에는 키의 자리만 보내고 글자는 게스트의 KWin 이 제 배열로 푼다. 그 배열은 `KeyboardLayoutWatch` 가 정해 `:wayland` 프로세스로 넘기고(`GuiLink` 가 연결될 때마다 Surface 보다 먼저), 게스트의 `pocketop-keyboard-layout` 이 KWin 설정에 쓴다. 설정에서 고른 값이 먼저고, 없으면 바깥 키보드에 안드로이드가 쓰는 배열을 글자로 읽어 알아낸다 (`input/KeyLocations`, `KeyboardLayoutMatch`, [ADR-0040](adr/0040-keyboard-layout-from-glyphs-kwin-only.md)). 폰 터미널·Pocketop 단축키·한글 조합은 안드로이드가 푼 키를 쓰고 스트림 PC 는 제 배열로 풀어, 이 배열과 무관하다.
+- ⌘ 조합과 Alt+Tab 은 삼성의 키 잡기(`input/AndroidKeyGrab`)로 받는다. 안드로이드의 공식 키 잡기는 쓰지 않는다 ([F-50](FINDINGS.md#f-50)).
+- 데스크탑에는 키의 자리만 보내고 글자는 게스트의 KWin 이 제 배열로 푼다. 그 배열은 `input/KeyboardLayoutWatch` 가 정해 `:wayland` 프로세스로 넘기고(`GuiLink` 가 연결될 때마다 Surface 보다 먼저), 게스트의 `pocketop-keyboard-layout` 이 KWin 설정에 쓴다. 설정에서 고른 값이 먼저고, 없으면 바깥 키보드에 안드로이드가 쓰는 배열을 글자로 읽어 알아낸다 (`input/KeyLocations`, `KeyboardLayoutMatch`, [ADR-0040](adr/0040-keyboard-layout-from-glyphs-kwin-only.md)). 폰 터미널·Pocketop 단축키·한글 조합은 안드로이드가 푼 키를 쓰고 스트림 PC 는 제 배열로 풀어, 이 배열과 무관하다.
 - 한글은 `input/HangulInput` 하나가 조합하고 내보낼 곳만 다르다 ([ADR-0008](adr/0008-desktop-hangul-ime.md)). 스트리밍 중에는 Ctrl+Space 를 PC 의 한/영 키로 보내고 조합은 Windows 가 한다.
-- 마우스 이동은 박자에 모으지 않고 오는 대로 받는다 (`requestUnbufferedDispatch`). 커서는 작은 레이어의 자리만 옮긴다 (`PocketopCursor`, `CursorLayer`). 모니터 창에 그리면 움직일 때마다 창 전체가 다시 올라간다.
+- 마우스 이동은 박자에 모으지 않고 오는 대로 받는다 (`requestUnbufferedDispatch`). 커서는 작은 레이어의 자리만 옮긴다 (`screen/monitor/PocketopCursor`, `screen/monitor/CursorLayer`). 모니터 창에 그리면 움직일 때마다 창 전체가 다시 올라간다.
 - **보이는 커서의 자리는 늘 누르는 자리다.** 앞당겨 그리지 않는다 ([F-31](FINDINGS.md#f-31)).
 - 잡기를 놓거나 화면이 꺼지면 눌러 둔 키와 버튼을 모두 뗀다.
-- 모니터 모달이 떠 있는 동안 모니터 앱으로 가던 키와 마우스는 모두 모달로 간다 (`KeyRoute` 의 `MONITOR_MODAL` 칸, `MouseController.Host.modal`). 뜰 때 앱에 눌러 둔 것을 떼고, 모달이 삼킨 것은 닫힌 뒤에도 손을 뗄 때까지 앱에 가지 않는다. 모니터 앱으로 가는 새 입력 길을 만들면 이 둘을 지나게 한다. 창을 여닫는 일과 입력을 쥐고 놓는 일은 `MonitorModalFlow` 한 곳에서 같이 한다.
-- 위 그림은 Pocketop 의 창이 포커스를 가질 때의 길이다. 다른 앱이 앞에 있어도 받으려고 입력 상주가 장치를 직접 읽는다 (`shellinput`, [ADR-0037](adr/0037-input-read-in-shell.md)): 판단은 `InputRelay`, 오가는 바이트는 `InputWire`, 문은 `InputDoor` 다. 메인 쪽은 `ShellInput` 이 상주를 띄우고 붙어, 받은 것을 `InputClient` 가 안드로이드가 주던 값으로 풀어(`ShellKeyboard`·`ShellMouse`) 위 그림과 같은 입구(`PocketopActivity.keyIn`, `MouseController`)에 넣는다. 무엇을 쥘지는 `InputCapture` 가, 언제 쥘지(폰 화면이 켜져 있고 풀려 있을 때)는 `PocketopService` 와 함께 사는 `ShellInput` 이 정한다. 폰의 키(볼륨·전원·홈 등)는 안드로이드로 돌려준다. 기본은 끔이다.
+- 모니터 모달이 떠 있는 동안 모니터 앱으로 가던 키와 마우스는 모두 모달로 간다 (`input/KeyRoute` 의 `MONITOR_MODAL` 칸, `MouseController.Host.modal`). 뜰 때 앱에 눌러 둔 것을 떼고, 모달이 삼킨 것은 닫힌 뒤에도 손을 뗄 때까지 앱에 가지 않는다. 모니터 앱으로 가는 새 입력 길을 만들면 이 둘을 지나게 한다. 창을 여닫는 일과 입력을 쥐고 놓는 일은 `MonitorModalFlow` 한 곳에서 같이 한다.
+- 위 그림은 Pocketop 의 창이 포커스를 가질 때의 길이다. 다른 앱이 앞에 있어도 받으려고 입력 상주가 장치를 직접 읽는다 (`shellinput`, [ADR-0037](adr/0037-input-read-in-shell.md)): 판단은 `InputRelay`, 오가는 바이트는 `InputWire`, 문은 `InputDoor` 다. 메인 쪽은 `ShellInput` 이 상주를 띄우고 붙어, 받은 것을 `InputClient` 가 안드로이드가 주던 값으로 풀어(`ShellKeyboard`·`ShellMouse`) 위 그림과 같은 입구(`PocketopActivity.keyIn`, `MouseController`)에 넣는다. 무엇을 쥘지는 `input/InputCapture` 가, 언제 쥘지(폰 화면이 켜져 있고 풀려 있을 때)는 `PocketopService` 와 함께 사는 `ShellInput` 이 정한다. 폰의 키(볼륨·전원·홈 등)는 안드로이드로 돌려준다. 기본은 끔이다.
 
 ## 게임 스트리밍 (`moonlight/`)
 
@@ -111,9 +126,9 @@ PocketopActivity.dispatchKeyEvent ─▶ InputCapture ─▶ KeyRoute ─▶ 폰
 - 위험한 명령(`Command.dangerous()`)은 사람이 폰에서 허용해야 돈다. 비밀값은 폰에서만 받는다. 둘 다 Pocketop 알림을 거친다.
 - 부른 쪽을 끝내는 명령(가져오기, 업데이트 설치, 우분투 다시 설치)은 예약했다고 먼저 답하고 2초 뒤에 돈다. 안 되면 까닭을 머리줄에 알린다. 결과는 `files/mcp/last-job.json` 에 남는다.
 - 설정을 바꾸면 할 일은 `settings/SettingEffects` 의 표에 있다.
-- 설정 화면에 무엇이 있는지는 `SettingsPage`, 그리기는 `SettingsView` 다. 누르면 `command/ScreenCalls` 로 명령줄과 같은 명령을 부른다 (ADR-0035). 우분투 묶음은 `SettingsUbuntu`, 그 값은 `UbuntuInfo` 가 모은다.
-- 게임 스트리밍의 PC 추가·관리·화질은 설정이 아니라 `MoonlightPage` 에 있고, 무엇을 보이는지는 `moonlight/StreamMenu` 다. 같은 명령 코어를 부른다.
-- 라이선스와 고지는 빌드의 `legalAssets` 가 저장소에서 골라 APK 에 담고 앱의 `Legal` 이 읽는다. 빠진 것은 `tools/ci/legal-check.py` 가 잡는다.
+- 설정 화면에 무엇이 있는지는 `screen/settings/SettingsPage`, 그리기는 `screen/settings/SettingsView` 다. 누르면 `command/ScreenCalls` 로 명령줄과 같은 명령을 부른다 (ADR-0035). 우분투 묶음은 `screen/settings/SettingsUbuntu`, 그 값은 `screen/settings/UbuntuInfo` 가 모은다.
+- 게임 스트리밍의 PC 추가·관리·화질은 설정이 아니라 `screen/moonlight/MoonlightPage` 에 있고, 무엇을 보이는지는 `moonlight/StreamMenu` 다. 같은 명령 코어를 부른다.
+- 라이선스와 고지는 빌드의 `legalAssets` 가 저장소에서 골라 APK 에 담고 앱의 `screen/settings/Legal` 이 읽는다. 빠진 것은 `tools/ci/legal-check.py` 가 잡는다.
 - 명령 소켓은 명령줄이 보낸 토큰(`pocketop.token`, 앱이 뜰 때마다 새로)을 받는다 (`command/CommandToken`).
 - 무엇을 어떻게 부르는지는 `pocketop help` 가 다 말한다 (인자, `--json`, 등급과 끝 코드). 앱은 게스트의 에이전트 설정(Claude Code 의 `~/.claude.json` 등)에 아무것도 써넣지 않는다.
 - 옛 MCP 서버(0.5.x)가 남긴 것은 앱이 치운다: `/run/pocketop/mcp.sock`·`mcp.token`, 게스트의 다리(`guest/assets/retired-files.list`), 우분투 `~/.claude.json` 의 옛 항목 중 앱이 쓴 꼴 그대로인 것만 (`guest/OldMcpEntries`, 원본 `guest/assets/mcp-unlink.py`).
@@ -131,7 +146,7 @@ PocketopActivity.dispatchKeyEvent ─▶ InputCapture ─▶ KeyRoute ─▶ 폰
 - 사람의 답이 필요한 새 일은 `PocketopRequest` 의 종류 가운데 하나로 묻는다. 따로 시스템 알림에 버튼을 달지 않는다.
 - 모니터 모달이 끝낼 수 있는 것은 하기(`ACT`)와 거절뿐이다. 허용과 비밀값은 폰 모달에서만 끝난다: 모니터의 키와 마우스는 게스트가 흉내 낼 수 있다. 무엇이 답이 되는지는 `MonitorModalRule` 하나가 정하고, 거기에 허용을 더하지 않는다 ([ADR-0038](adr/0038-monitor-modal-same-queue.md)).
 - 앱이 스스로 꺼낸 급하지 않은 권유는 `PocketopRequest.offer` 로 묻는다. 창으로 뜨지 않고 알림 타일과 시스템 알림에서 기다린다. 누르면 폰 모달이다 (`ModalRule.again`).
-- 답이 필요 없는 알림은 머리줄의 잠깐 알림(`PhoneHeadline.toast`)으로 낸다. 모니터 구석에도 같은 것이 뜬다.
+- 답이 필요 없는 알림은 머리줄의 잠깐 알림(`screen/phone/PhoneHeadline.toast`)으로 낸다. 모니터 구석에도 같은 것이 뜬다.
 - 무선 디버깅 페어링 코드만 알림의 답장 칸으로 받는다. 까닭은 [ADR-0034](adr/0034-pocketop-notices-phone-modal.md).
 
 ## 기기 능력표 (`capability/`)
@@ -153,7 +168,7 @@ PocketopActivity.dispatchKeyEvent ─▶ InputCapture ─▶ KeyRoute ─▶ 폰
 앱 logcat · 꺼진 기록 · 모니터 · 설정 · 우분투 로그 ─▶ LogPick(담을 줄) ─▶ Redactor(가리기) ─▶ Report ─▶ 미리보기 · 파일 · 공유
 ```
 
-- 화면은 `ReportPage` (설정 › 업데이트와 정보 › 문제 보고). 문제 보고를 앱이 스스로 보내는 길은 없다.
+- 화면은 `screen/settings/ReportPage` (설정 › 업데이트와 정보 › 문제 보고). 문제 보고를 앱이 스스로 보내는 길은 없다.
 - 새 로그 태그는 `LogPick.APP` 에 적어야 보고에 들어간다. 사람의 이름이나 기기 이름을 로그에 적을 때는 `Masked.of` 로, 화면에도 보이는 글이면 `ShownText.Name` 으로 두른다. 새 종류의 기기를 다루면 `AndroidNames` 에도 더한다: 보고를 만들 때 이 폰이 아는 이름을 한 번 더 지운다 ([ADR-0047](adr/0047-problem-report-allowlist-and-preview.md)).
 
 **죽은 자리** (#23)
@@ -178,7 +193,7 @@ Wine   설정 › 우분투의 스위치 ─▶ pocketop-wine-install (켜기) /
 - 어디까지 됐는지는 rootfs 의 표시 파일 `var/lib/pocketop/*` 로 안다 (`GuestState`). 앱이 죽어도 이어서 한다.
 - Wine 은 확장이 아니라 앱 기능이다 (PRD 결정 107·116, [ADR-0071](adr/0071-wine-one-prefix-and-wrapper.md)). 켜면 Hangover 와 FEX 를 받아 깔고 `/usr/local/bin/wine` 을 감싸개 `/usr/local/lib/pocketop/wine/wine` 에 잇는다. 윈도우 폴더는 `~/.wine` 하나, 폴더마다 도우미(`tray.py`) 하나. 창이 늦게 뜨는 동안 게스트가 `/run/pocketop/wine-opening/` 에 파일을 두면 앱이 폰 알림으로 보인다 (`wine/AndroidWineOpenings`). 켜져 있다는 표시는 `var/lib/pocketop/wine-installed` 다.
 - 처음 까는 사람에게는 **설치 가이드**(`GuideActivity`, 차례는 `setup/Guide`)가 기기 확인, 권한, 우분투 1단계, DeX 끄기, 무선 디버깅, 데스크탑을 묶어 보인다. 스스로 하는 일은 없고 있는 것을 부른다. 누구에게 뜨는지와 알림을 묻는 때는 [ADR-0043](adr/0043-setup-guide-chains-existing-parts.md), 무선 디버깅과 데스크탑의 순서는 [ADR-0044](adr/0044-setup-guide-wireless-before-desktop.md).
-- 까는 동안의 진행은 상시 알림에 보인다 (`SessionNotice`).
+- 까는 동안의 진행은 상시 알림에 보인다 (`session/SessionNotice`).
 - DD-Turnip 은 2단계에서만 함께 깔린다. 깔린 판(`usr/share/licenses/dd-turnip/linux/meta.json` 의 driverVersion)이 `GuestManifest.TURNIP` 과 다르면, 앱이 뜰 때(`GuestInstall.driverCheck`)와 '우분투 갱신' 끝에 드라이버 zip 만 받아 갈아 끼운다 (`TurnipUpdate`, 메인 결정 12-20). 데스크탑이 도는 동안에는 하지 않고, 안 되면 옛 드라이버로 뜨고 다음에 다시 한다.
 - 다시 설치는 옛 rootfs 를 옆으로 치우고 한다. 중간에 끊기면 다음에 `GuestInstall.recoverSwap` 이 되돌리거나 마무리한다.
 
@@ -230,7 +245,7 @@ BuiltinWidgets.shown(오른쪽 칸) ─▶ PhoneWidgets ─▶ WidgetRows ─▶
                             └ 앱 · 명령 ─▶ FavouriteRuns (도는 중, 안 된 까닭) ─▶ AndroidFavouritePort ─▶ 게스트 pocketop-favourite.py
 ```
 
-- 목록을 쓰는 자리는 `FavouriteDesk` 하나로 둔다. 다른 길(디버그)을 더하지 않는다: 명령을 담은 값이다.
+- 목록을 쓰는 자리는 `screen/phone/FavouriteDesk` 하나로 둔다. 다른 길(디버그)을 더하지 않는다: 명령을 담은 값이다.
 - `FavouriteRuns` 는 `PocketopApp` 이 쥔다. 폰 화면이 다시 세워져도 도는 중과 까닭이 남는다.
 - 시험은 `tools/rootfs/favourite-test.py` (가짜 KWin 으로).
 
@@ -247,11 +262,11 @@ PhoneScreenTiles.imaged (Tile.image) ─▶ TileGrid.Images = TileIconImages (�
 - 파일과 짝을 바꾸는 일은 `TileIconFiles` 의 스레드 하나에서 차례로 한다. 지운 즐겨찾기의 그림은 지우고, 지금 안 보일 뿐인 타일의 그림은 자리처럼 남긴다. 폰 화면을 세울 때 짝 없는 파일과 파일 없는 짝을 치운다: 옛 백업을 복원한 뒤도 여기서 맞춰진다.
 - 백업에는 그림 폴더(`BackupEntries.APP_KEEP`)와 짝(설정)이 같이 든다. 설정 파일로는 옮기지 않는다 (`SettingsFile.DEVICE_ONLY`).
 
-**알림 목록** (`notify/SideAlerts`, #195): 우분투의 프로그램이 보낸 알림은 메모리의 목록 하나로 가고, 폰 화면 오른쪽 칸의 앱 위젯 `pocketop/alerts` 가 그린다(`PhoneWidgets.alerts`). 남이 쓴 글이라 파일과 로그에 남기지 않는다 (ADR-0063 결정 3). 폰의 알림창에 띄우는 일은 알림의 입구가 한다 (결정 111).
+**알림 목록** (`notify/SideAlerts`, #195): 우분투의 프로그램이 보낸 알림은 메모리의 목록 하나로 가고, 폰 화면 오른쪽 칸의 앱 위젯 `pocketop/alerts` 가 그린다(`screen/phone/PhoneWidgets.alerts`). 남이 쓴 글이라 파일과 로그에 남기지 않는다 (ADR-0063 결정 3). 폰의 알림창에 띄우는 일은 알림의 입구가 한다 (결정 111).
 
-**폰 화면의 색과 배경** (`ui/PocketopColors`, `PhoneWallpaper`): 테마는 0.5.6 에 뺐다 (엔진의 `theme-*`, 설정 › 모양 › 테마).
+**폰 화면의 색과 배경** (`ui/PocketopColors`, `screen/phone/PhoneWallpaper`): 테마는 0.5.6 에 뺐다 (엔진의 `theme-*`, 설정 › 모양 › 테마).
 - 화면의 색은 `ui/PocketopColors` 에서 꺼낸다. 읽히지 않는 색을 고치는 것도 여기다. 새 화면에 `Palette` 의 색을 바로 쓰면 설정의 배경색을 따르지 않는다.
-- 설정 › 모양의 배경 사진은 `PhoneWallpaper` 가 줄이고 흐려 앱의 폴더에 두고 `PocketopSettings.PHONE_WALLPAPER` 에 이름을 적는다. 모니터 바탕은 KDE 의 바탕화면 설정에서 한다 (결정 114).
+- 설정 › 모양의 배경 사진은 `screen/phone/PhoneWallpaper` 가 줄이고 흐려 앱의 폴더에 두고 `PocketopSettings.PHONE_WALLPAPER` 에 이름을 적는다. 모니터 바탕은 KDE 의 바탕화면 설정에서 한다 (결정 114).
 
 **없앤 것: 마켓과 확장** ([ADR-0069](adr/0069-app-features-and-ubuntu-features.md), 0.6.0): 마켓, 확장 엔진(`ext_engine.py`, `pocketop-ext`), 공식 확장, 확장 목록과 그 서명, 확장의 타일·위젯·설정·알림·저절로 도는 프로그램을 없앴다. 꾸미기와 특정 앱은 우분투에서 사람이 한다.
 - 옛 폰: 앱이 놓았던 엔진 파일은 `retired-files.list` 가 해시로 치운다 (사람이 고친 것은 남김). 확장이 깐 파일·패키지·자료(`/opt/pocketop/ext`, `/opt/pocketop/bin` 의 감싸개, 엔진 기록)는 건드리지 않고, `RetiredFiles` 는 엔진 기록에 든 경로를 계속 남긴다. 앱의 `files/extensions`·`catalog`·`ext-install` 은 `settings/RetiredAppFiles` 가 앱이 뜰 때 치운다. `files/background`(옛 배경 사진의 원본 사본)는 남긴다.

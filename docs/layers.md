@@ -26,12 +26,12 @@
 ## 패키지
 
 패키지의 층은 그 아래 패키지에도 간다 (`screen` 이면 `screen.phone` 도). 맨 위 패키지(`(맨 위)`)만 물려주지 않는다.
-아직 없는 패키지(`screen`·`session`·`monitorapp`·`backup`·`log`)는 옮길 곳으로 미리 적어 둔다 ([패키지 지도](package-map.md)).
+파일마다의 자리는 [패키지 지도](package-map.md)에 있다.
 
 | 패키지 | 층 | 맡은 일 |
 |---|---|---|
-| `(맨 위)` | 조립 | 진입점과 조립. 층이 다른 클래스는 아래 클래스 표에 적는다 (옮기기 전까지) |
-| `screen` | 화면 | 화면 (옮길 곳: `screen.phone`·`screen.settings`·`screen.monitor`·`screen.moonlight`·`screen.terminal`·`screen.notice`·`screen.guide`) |
+| `(맨 위)` | 조립 | 진입점과 조립. 층이 다른 클래스는 아래 클래스 표에 적는다 |
+| `screen` | 화면 | 화면: `screen.phone`(폰 화면)·`screen.settings`·`screen.monitor`(모니터 창·커서)·`screen.moonlight`·`screen.terminal`·`screen.notice`(모달의 뷰)·`screen.guide`(설치 가이드의 뷰) |
 | `ui` | 화면 | 그리기 부품: 타일 격자, 색·글꼴, 커서 그림, 배터리·사용량 뷰 |
 | `command` | 명령 | 명령 코어와 입구, 명령의 포트 |
 | `camera` | 기능 | 폰 카메라 → 게스트의 가짜 웹캠 |
@@ -61,20 +61,20 @@
 | `web` | 기능 | 게스트가 연 주소 → 브라우저 |
 | `widget` | 기능 | 폰 화면 위젯의 구성과 값 |
 | `wine` | 기능 | Wine 이 창을 여는 동안의 폰 알림 |
-| `session` | 기능 | (옮길 곳) 세션, 종료, 꺼둠 |
-| `monitorapp` | 기능 | (옮길 곳) 모니터 앱: 데스크탑과 문라이트 가운데 앞에 둘 것 |
-| `backup` | 기능 | (옮길 곳) Pocketop 백업과 가져오기 |
+| `session` | 기능 | 세션, 종료, 꺼둠 |
+| `monitorapp` | 기능 | 모니터 앱: 데스크탑과 문라이트 가운데 앞에 둘 것 |
+| `backup` | 기능 | Pocketop 백업과 가져오기 |
 | `capability` | 기반 | 기기 능력표, DeX 감시, API 판 |
 | `failure` | 기반 | 예외 → 화면의 실패 글 |
 | `text` | 기반 | 화면 글 꺼내기, 게스트 언어 |
-| `log` | 기반 | (옮길 곳) 로그와 보고에서 이름·비밀 가리기 |
+| `log` | 기반 | 로그와 보고에서 이름·비밀 가리기 |
 
 ## 클래스
 
-패키지의 층과 다른 클래스다. 대부분 옮길 곳이 정해진 것이고, [패키지 지도](package-map.md)의 묶음대로 옮기면 이 줄을 지운다 (남아 있으면 검사가 알린다).
+패키지의 층과 다른 클래스다. 층이 다른 클래스를 새로 두면 여기 적거나, 맞는 패키지로 옮긴다.
 진입점은 어느 패키지에 있든 조립이다: 매니페스트가 이름으로 찾아 옮기지 않는다.
 
-| 클래스 | 층 | 까닭 (옮길 곳) |
+| 클래스 | 층 | 까닭 |
 |---|---|---|
 | `setup.SetupActivity`, `vt.VtTestActivity` | 조립 | 매니페스트의 진입점 |
 | `R`, `BuildConfig` | 기반 | 빌드가 만드는 클래스 (리소스 번호, 빌드 값). 저장소에 파일이 없다 |
