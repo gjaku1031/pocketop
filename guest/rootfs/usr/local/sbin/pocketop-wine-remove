@@ -1,7 +1,7 @@
 #!/bin/bash
-# Pocketop: Wine 끄기 (설정 › 우분투의 Wine 스위치, 데스크톱 지우기도 먼저 부른다). pocketop-wine-install 이 더한 것을 지운다:
+# Pocketop: Wine 지우기 (데스크톱 지우기가 먼저 부른다. Wine 은 데스크톱의 일부라 따로 끄는 스위치는 없다). pocketop-wine-install 이 더한 것을 지운다:
 # 감싸개 /usr/local/bin/wine, Hangover 와 FEX 패키지, 한글 배열 목록, 그 일 전에는 없던 우분투 패키지 가운데 남은 프로그램이 쓰지 않는 것.
-# 윈도우 폴더(~/.wine 등 WINEPREFIX)는 지우지 않는다: 그 안에 깐 프로그램과 그 데이터가 있다. 다시 켜면 그대로 쓴다.
+# 윈도우 폴더(~/.wine 등 WINEPREFIX)는 지우지 않는다: 그 안에 깐 프로그램과 그 데이터가 있다. 데스크톱을 다시 깔면 그대로 쓴다.
 # Wine 이 만든 메뉴 항목(~/.local/share/applications/wine)도 남는다: 다시 켜면 그대로 열린다. 그때까지는 눌러도 열리지 않는다.
 # 여러 번 돌려도 된다 (끊기면 앱이 다시 돌린다).
 set -euo pipefail

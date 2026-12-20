@@ -1,5 +1,5 @@
 #!/usr/bin/python3
-"""앱의 Wine(설정 › 우분투의 스위치, ADR-0071) 스크립트 시험 (#141). tools/rootfs/wine-script-test.sh 가 우분투 26.04 컨테이너 안에서 돌린다. 네트워크는 쓰지 않는다.
+"""앱의 Wine(데스크탑의 일부, PRD 결정 129·ADR-0071) 스크립트 시험 (#141). tools/rootfs/wine-script-test.sh 가 우분투 26.04 컨테이너 안에서 돌린다. 네트워크는 쓰지 않는다.
 
 진짜 Hangover·FEX 를 받아 깔고 윈도우 프로그램을 띄우는 것은 tools/rootfs/wine-app-test.sh (KWin 과 함께, 400 MB 를 받는다).
 """
@@ -430,7 +430,7 @@ class Wrapper(unittest.TestCase):
         os.unlink(self.d + "/share/wine.inf")
         r = self.wine("notepad")
         self.assertEqual(1, r.returncode)
-        self.assertIn("Settings › Ubuntu", r.stderr)
+        self.assertIn("Windows program setup", r.stderr)
 
     def test_no_helpers_outside_the_desktop(self):
         """데스크탑이 아닌 곳(폰 터미널·ssh)에서는 도우미도 '여는 중' 도 띄우지 않는다"""
@@ -541,7 +541,7 @@ def status(name):
 
 
 class Switch(unittest.TestCase):
-    """설정 › 우분투의 Wine 스위치가 부르는 pocketop-wine-install·pocketop-wine-remove. Hangover 를 받는 길은 손으로 본다 (wine-raise-test.sh)"""
+    """앱이 데스크탑과 함께·Windows 프로그램 준비로 부르는 pocketop-wine-install 과 데스크탑을 지울 때의 pocketop-wine-remove. Hangover 를 받는 길은 손으로 본다 (wine-raise-test.sh)"""
 
     def setUp(self):
         self.d = tempfile.mkdtemp()
@@ -561,7 +561,7 @@ class Switch(unittest.TestCase):
             f.write("#!/bin/sh\n# 사람이 둔 명령\n")
         r = self.run_("pocketop-wine-install")
         self.assertEqual(1, r.returncode, r.stdout)
-        self.assertIn("치운 뒤 다시 켜십시오", r.stdout)
+        self.assertIn("치운 뒤 다시 시도하십시오", r.stdout)
         self.assertEqual([], os.listdir(self.d + "/state"), "아무것도 적지 않았다")
         with open(self.env["POCKETOP_WINE_LINK"]) as f:
             self.assertIn("사람이 둔 명령", f.read())
@@ -670,7 +670,7 @@ class Switch(unittest.TestCase):
 
     def test_finish_on_a_phone_where_the_extension_installed_wine(self):
         """0.5.5 의 확장(wine·kakaotalk)이 Hangover 를 깐 폰 (12-20 S24U): 앱의 켜짐 표시도 감싸개도 없다.
-        --finish 가 마저 깔고 표시를 적어 앱의 스위치가 켜진다"""
+        --finish 가 마저 깔고 앱의 표시를 적는다"""
         net, fex = self.old_phone()
         os.unlink(self.d + "/state/wine-installed")
         os.unlink(self.d + "/state/wine-packages")

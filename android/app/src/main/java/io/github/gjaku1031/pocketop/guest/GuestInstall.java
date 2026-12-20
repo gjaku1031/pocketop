@@ -40,12 +40,14 @@ import java.util.zip.ZipInputStream;
  * <li>1단계 {@link Job#BASE}: 공식 Ubuntu base 받기 → linuxfs.new 에 풀기 → glibc 패치 → Pocketop 게스트 파일 → linuxfs 로 바꿔 넣기
  *     → 게스트 안에서 pocketop-guest-setup.</li>
  * <li>{@link Job#REFRESH}: pocketop-guest-setup 만 다시 (1단계가 끊겼거나 게스트 판이 올랐을 때).</li>
- * <li>2단계 {@link Job#DESKTOP}: 데스크탑 팩·DD-Turnip 받기 → 게스트 zstd 의 출력을 {@link TarExtract} 로 풀기 → pocketop-desktop-install.</li>
- * <li>{@link Job#WINE_FINISH}: 앞 판에서 켠 Wine 에 새 판의 몫(감싸개·FEX·글꼴)을 마저 깐다 ({@link #wineFinishCheck}, {@link WineFinish}).
+ * <li>2단계 {@link Job#DESKTOP}: 데스크탑 팩·DD-Turnip 받기 → 게스트 zstd 의 출력을 {@link TarExtract} 로 풀기 → pocketop-desktop-install
+ *     → Wine (pocketop-wine-install). Wine 은 데스크탑의 일부다: 안 돼도 데스크탑 설치는 끝나고 'Windows 프로그램 준비 못 함 · 다시 시도' 만 남는다.</li>
+ * <li>{@link Job#WINE_FINISH} ('Windows 프로그램 준비'): 데스크탑이 있는데 Wine 이 없거나 모자라면 깐다 ({@link #wineFinishCheck}, {@link WineFinish}).
+ *     Wine 이 없던 폰·0.5.5 의 확장이 깐 폰·앞 판에서 스위치로 켠 폰이 올라왔을 때.
  * <li>{@link Job#DRIVER}: 깔린 DD-Turnip 이 앱에 박힌 판과 다르면 드라이버만 갈아 끼운다 ({@link #driverCheck}, {@link TurnipUpdate}).
  *     '우분투 갱신'({@link Job#REFRESH})도 끝에 같은 일을 한다.</li>
  * </ul>
- * 그 밖에 {@link Job#DESKTOP_REMOVE} 와 Wine 켜기·끄기({@link Job#WINE}, {@link Job#WINE_REMOVE}: 설정 › 우분투의 스위치)는 게스트 스크립트 하나다 (#17).
+ * 그 밖에 {@link Job#DESKTOP_REMOVE} 는 게스트 스크립트 하나다 (#17). Wine 을 켜고 끄는 일은 없다 (메인 결정 12-20: 데스크탑을 지우면 함께 지운다).
  * Chrome 은 깔지 않는다 (결정 105).
  * 프로세스에 하나이고 한 번에 한 가지만 돈다. 백업과도 겹치지 않는다 ({@link GuestWork}). 부르는 쪽(디버그 인텐트·명령)은 붙었다 떨어질 수 있어, 상태는 여기에 두고 그쪽은 읽기만 한다.
  * 앱이 죽으면 다음에 뜬 앱이 {@link #resume} 으로 이어서 한다 ({@link JobRecord}): 받던 파일은 이어받고, 스크립트는 다시 돌려도 된다.
@@ -58,7 +60,7 @@ public final class GuestInstall {
 
     public enum Job {
         BASE(R.string.job_name_base), REFRESH(R.string.ubuntu_refresh_title), DESKTOP(R.string.ubuntu_desktop_title),
-        DESKTOP_REMOVE(R.string.ubuntu_desktop_remove_title), WINE(R.string.wine_on_title), WINE_REMOVE(R.string.wine_off_title),
+        DESKTOP_REMOVE(R.string.ubuntu_desktop_remove_title),
         DRIVER(R.string.job_name_driver), WINE_FINISH(R.string.job_name_wine_finish);
 
         private final int title;
@@ -405,20 +407,14 @@ public final class GuestInstall {
                     guestSetup();
                     driverAfterRefresh();
                     break;
-                case DESKTOP: desktop(); break;
+                case DESKTOP:
+                    desktop();
+                    wineWithDesktop();
+                    break;
                 case DRIVER: driver(false); break;
                 case DESKTOP_REMOVE:
                     step(ShownText.of(R.string.install_removing_desktop));
                     guest("/usr/local/sbin/pocketop-desktop-remove");
-                    break;
-                case WINE:
-                    if (!GuestState.read().desktopUsable()) throw new ShownFailure(Texts.get(R.string.ubuntu_no_desktop));
-                    step(ShownText.of(R.string.install_wine_on));
-                    guest("/usr/local/sbin/pocketop-wine-install");
-                    break;
-                case WINE_REMOVE:
-                    step(ShownText.of(R.string.install_wine_off));
-                    guest("/usr/local/sbin/pocketop-wine-remove");
                     break;
                 case WINE_FINISH: wineFinish(); break;
             }
@@ -612,6 +608,25 @@ public final class GuestInstall {
         step(ShownText.of(R.string.install_packages));
         guest("/usr/local/sbin/pocketop-guest-setup");
         LinuxRuntime.reset();
+    }
+
+    /**
+     * 데스크탑 설치의 끝: Wine (데스크탑의 일부, 메인 결정 12-20). 같은 진행 표시 안에서 단계가 이어진다.
+     * 안 돼도 데스크탑 설치는 끝난다: 데스크탑을 못 쓰게 되면 안 된다. 'Windows 프로그램 준비 못 함 · 다시 시도' 만 남는다 ({@link #wineFinishNeeded})
+     */
+    private void wineWithDesktop() {
+        int code = -1;
+        try {
+            step(ShownText.of(R.string.notice_wine_preparing));
+            code = guestCode(true, "/usr/local/sbin/pocketop-wine-install");
+        } catch (IOException e) {
+            Log.w(TAG, "데스크탑과 함께 까는 Wine 이 안 됨", e);
+        }
+        wineState.finished(code == 0);
+        if (code != 0) {
+            Log.w(TAG, "데스크탑과 함께 까는 Wine 이 안 됨: 끝 코드 " + code + " (데스크탑 설치는 끝남)");
+            line("!! " + Texts.get(R.string.wine_finish_failed));
+        }
     }
 
     // ================= 2단계 =================
@@ -864,22 +879,30 @@ public final class GuestInstall {
         int tries = prefs.getInt(wineFinishKey(), 0);
         boolean fexNow = new File(root, WINE_FEX).lastModified() >= installedAt();
         boolean busy = running(), net = online();
-        // 표시 파일이 아니라 지금 깔린 Hangover 로 본다: 0.5.5 의 확장이 깐 것도(앱의 표시가 없다), apt remove 로 지운 것은 빼고
-        // 데스크탑을 다시 띄우기 직전(checkDesktop 이 false, 메인 스레드)에는 수 MB 의 dpkg 상태를 읽지 않고, 미룰 때 뒷 스레드에서 본 것을 쓴다 (리뷰 12-20)
+        // 표시 파일이 아니라 지금 깔린 Hangover 로 본다 (dpkg 상태): 0.5.5 의 확장이 깐 것도(앱의 표시가 없다).
+        // 앱이 깐 표시가 있는데 Hangover 가 없으면 사람이 지운 것이다 (apt remove): 저절로 다시 깔지도, 권하지도 않는다 (리뷰 12-20)
+        // 데스크탑을 다시 띄우기 직전(checkDesktop 이 false, 메인 스레드)에는 수 MB 의 dpkg 상태를 읽지 않고, 미룰 때 뒷 스레드에서 본 것을 쓴다
         Boolean seen = wineHangover;
-        boolean hangover = !checkDesktop && seen != null ? seen : GuestState.hangoverInstalled(root), on = hangover;
+        boolean hangover = !checkDesktop && seen != null ? seen : GuestState.hangoverInstalled(root);
         wineHangover = hangover;
-        WineFinish.Plan plan = WineFinish.plan(on, wrapper, g.wineFex, fexNow, busy, net, asked ? 0 : tries, false);
+        boolean removed = !asked && WineFinish.removed(g.wine, hangover);
+        boolean cannot = prefs.getBoolean(WINE_CANNOT, false);
+        // 모바일 데이터라도 사람이 '다시 시도' 를 눌렀으면 받는다
+        boolean metered = !asked && metered();
+        boolean desktop = g.desktopUsable();
+        WineFinish.Plan plan = WineFinish.plan(desktop, hangover, removed, cannot, wrapper, g.wineFex, fexNow, busy, net, metered, asked ? 0 : tries, false);
         // 데스크탑이 떠 있는지는 돌릴 때만 본다 (/proc 을 훑는다)
         if (plan == WineFinish.Plan.RUN && checkDesktop && TurnipUpdate.desktopRunning(java.nio.file.Paths.get("/proc"), root))
-            plan = WineFinish.plan(on, wrapper, g.wineFex, fexNow, busy, net, asked ? 0 : tries, true);
-        Log.i(TAG, "Windows 프로그램 준비: " + plan + " (표시 " + g.wine + ", Hangover " + hangover + ", 감싸개 " + wrapper + ", 번역기 " + g.wineFex
-                + ", 해 본 수 " + tries + ", 다른 일 " + busy + ", 망 " + net + (asked ? ", 사람이 시킴" : "") + ")");
+            plan = WineFinish.plan(desktop, hangover, removed, cannot, wrapper, g.wineFex, fexNow, busy, net, metered, asked ? 0 : tries, true);
+        Log.i(TAG, "Windows 프로그램 준비: " + plan + (WineFinish.full(hangover, cannot) ? " (처음부터)" : "") + " (표시 " + g.wine + ", Hangover " + hangover
+                + (removed ? " 사람이 지움" : "") + ", 감싸개 " + wrapper + ", 번역기 " + g.wineFex + ", 해 본 수 " + tries + ", 다른 일 " + busy + ", 망 " + net
+                + (metered ? " 데이터" : "") + (asked ? ", 사람이 시킴" : "") + ")");
         wineState.planned(plan, busy);
         changed();
         switch (plan) {
             case NONE: return Texts.get(R.string.wine_finish_nothing);
             case GAVE_UP: return "";
+            case METERED: return Texts.get(R.string.wine_finish_metered);
             case LATER:
                 return busy ? Texts.get(R.string.ubuntu_busy, status()) : Texts.get(R.string.wine_finish_offline);
             case DESKTOP_RUNNING:
@@ -910,6 +933,8 @@ public final class GuestInstall {
     }
 
     private static final String WINE_FEX = "var/lib/pocketop/wine-fex";
+    /** 앞서 마저 깔기가 "할 수 없음"(깔린 Hangover 의 판이 다름)으로 끝났다: 다음에는 처음부터 깐다 */
+    private static final String WINE_CANNOT = "cannot";
 
     private android.content.SharedPreferences wineFinishPrefs() { return app.getSharedPreferences("wine-finish", Context.MODE_PRIVATE); }
 
@@ -930,8 +955,12 @@ public final class GuestInstall {
      */
     private void wineFinish() throws IOException {
         step(ShownText.of(R.string.notice_wine_preparing));
-        int code = guestCode(true, "/usr/local/sbin/pocketop-wine-install", "--finish");
         android.content.SharedPreferences prefs = wineFinishPrefs();
+        // Hangover 가 없으면(Wine 이 없던 폰) 처음부터: 약 310 MB 를 받는다. 있으면 없는 것만 (--finish, Hangover 는 받지 않음)
+        boolean full = WineFinish.full(GuestState.hangoverInstalled(LinuxRuntime.root()), prefs.getBoolean(WINE_CANNOT, false));
+        int code = full ? guestCode(true, "/usr/local/sbin/pocketop-wine-install") : guestCode(true, "/usr/local/sbin/pocketop-wine-install", "--finish");
+        if (code == 0 && full) prefs.edit().remove(WINE_CANNOT).apply();
+        if (code == WineFinish.CANNOT && !full) prefs.edit().putBoolean(WINE_CANNOT, true).apply();
         int tries = prefs.getInt(wineFinishKey(), 1);
         prefs.edit().putInt(wineFinishKey(), WineFinish.after(tries, code)).apply();
         Log.i(TAG, "Windows 프로그램 준비 (" + tries + "/" + WineFinish.MOST + "): 끝 코드 " + code + ", x86 번역기 "
@@ -939,9 +968,18 @@ public final class GuestInstall {
         wineState.finished(code == 0);
         if (code == 0) return;
         // 안 됐다: 상시 알림·홈 타일에 보이고, 이 실행에서는 사람이 '다시 시도' 를 누를 때까지 다시 돌지 않는다
-        // 3: 할 수 없는 상태 (Wine 이 꺼짐, 깔린 Hangover 의 판이 다름 — 0.5.5 의 확장이 깐 것). 스위치로 다시 켜면 맞는 판을 깐다
-        if (code == WineFinish.CANNOT) throw new ShownFailure(Texts.get(R.string.wine_finish_switch));
+        // 3: 깔린 Hangover 의 판이 다름 (0.5.5 의 확장이 깐 것 등). '다시 시도' 는 처음부터 깔아 맞는 판을 받는다
+        if (code == WineFinish.CANNOT && !full) throw new ShownFailure(Texts.get(R.string.wine_finish_switch));
         throw new ShownFailure(Texts.get(R.string.install_script_failed, "pocketop-wine-install", code));
+    }
+
+    /** 받는 양을 세는 망이다 (모바일 데이터 등) */
+    private boolean metered() {
+        try {
+            return app.getSystemService(android.net.ConnectivityManager.class).isActiveNetworkMetered();
+        } catch (RuntimeException e) {
+            return true;
+        }
     }
 
     /** 인터넷에 닿는 망이 있다 */

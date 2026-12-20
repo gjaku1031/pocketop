@@ -197,7 +197,8 @@ def later(prefix, old, want):
 def prepare(prefix, env):
     """윈도우 환경을 만들거나 맞춘다. 맞으면 바로 끝난다. 둘이 같이 불려도 하나만 맞춘다 (잠금)"""
     if not os.path.exists(INF) or not os.path.exists(REAL):
-        fail(t("Wine 이 깔려 있지 않아요. 설정 › 우분투에서 켜 주세요", "Wine isn’t installed. Turn it on in Settings › Ubuntu"))
+        fail(t("Wine 이 깔려 있지 않아요. 폰 알림이나 홈의 데스크톱 타일에서 'Windows 프로그램 준비' 를 다시 시도해 주세요",
+                "Wine isn’t installed. Retry ‘Windows program setup’ from the phone notification or the desktop tile on Home"))
     want, stamp = wanted(), os.path.join(prefix, STAMP)
 
     def read():

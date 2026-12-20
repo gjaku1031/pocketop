@@ -122,7 +122,7 @@ class RemoteCommandsTest {
         t.developer = true;
         t.phone.allow = true;
         assertEquals(Exit.OK, t.run(Entrance.REMOTE, "settings", "set", "phoneTextSize", "20").reply().exit);
-        for (String[] argv : new String[][]{{"settings", "reset-all"}, {"update", "install"}, {"ubuntu", "replace"}, {"camera", "on"}, {"wine", "off"}}) {
+        for (String[] argv : new String[][]{{"settings", "reset-all"}, {"update", "install"}, {"ubuntu", "replace"}, {"camera", "on"}, {"ubuntu", "desktop", "remove"}}) {
             Reply r = t.run(Entrance.REMOTE, argv).reply();
             assertEquals(Exit.NOT_FROM_SERVER, r.exit, String.join(" ", argv) + " → " + r.text);
         }
