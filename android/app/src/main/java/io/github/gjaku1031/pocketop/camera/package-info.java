@@ -1,5 +1,5 @@
 /**
- * 폰 카메라를 게스트의 웹캠으로 (#420). 게스트 훅의 가짜 V4L2 장치 {@code /dev/video0}(tools/hook-build/patches/pocketop-420-camera.patch)이
+ * 폰 카메라를 게스트의 웹캠으로. 게스트 훅의 가짜 V4L2 장치 {@code /dev/video0}(tools/hook-build/patches/pocketop-420-camera.patch)이
  * 프레임을 받아 가는 곳이다.
  * <ul>
  * <li>{@link io.github.gjaku1031.pocketop.camera.CameraFeed}: 파일 소켓 {@code /run/pocketop/camera.sock}(앱 files/.wayland-rt). 게스트가 스트림을 켜면(STREAMON) 카메라를 열고, 끄거나 닫으면 닫는다. 상태는 디버그 {@code gui "camera status"}.</li>
