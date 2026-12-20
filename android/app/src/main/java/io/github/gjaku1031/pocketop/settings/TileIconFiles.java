@@ -41,10 +41,21 @@ public final class TileIconFiles {
 
     private TileIconFiles() { }
 
+    /**
+     * 아이콘 그림을 두는 폴더.
+     *
+     * @param c 아무 Context
+     * @return filesDir/{@value TileIcons#DIR} (없을 수 있다)
+     */
     public static File dir(Context c) { return new File(c.getFilesDir(), TileIcons.DIR); }
 
     /**
      * 고른 그림을 그 타일의 아이콘으로. 움직이는 GIF·WebP 는 받은 그대로({@link TileIcons#MAX_BYTES} 까지), 나머지는 줄여 다시 쓴다.
+     * 곧 돌아온다: 일은 쓰기 스레드에서 한다.
+     *
+     * @param c      아무 Context
+     * @param id     타일 id
+     * @param uri    사람이 고른 그림 (사본을 만들고 주소는 쥐지 않는다)
      * @param tilePx 지금 타일 한 변 (모르면 0)
      * @param saved  메인 스레드에서: 바뀐 파일 이름
      * @param failed 메인 스레드에서: 사람에게 보일 까닭
@@ -63,7 +74,13 @@ public final class TileIconFiles {
         });
     }
 
-    /** 그 타일을 기본 아이콘으로. 짝이 없으면 아무 일 없다. 끝나면 메인 스레드에서 지운 파일 이름 (없었으면 null) */
+    /**
+     * 그 타일을 기본 아이콘으로. 짝이 없으면 아무 일 없다. 곧 돌아온다: 일은 쓰기 스레드에서 한다.
+     *
+     * @param c       아무 Context
+     * @param id      타일 id
+     * @param dropped 끝나면 메인 스레드에서: 지운 파일 이름 (없었으면 null)
+     */
     public static void drop(Context c, String id, Consumer<String> dropped) {
         Context app = c.getApplicationContext();
         Handler main = new Handler(Looper.getMainLooper());
@@ -82,7 +99,9 @@ public final class TileIconFiles {
 
     /**
      * 짝과 폴더를 맞춘다 ({@link TileIcons#tidy}): 앱이 뜰 때. 백업을 복원하면 앱이 다시 뜨므로 옛 백업으로 짝이 없어진 그림도 여기서 지워진다.
-     * @param gone 아주 사라진 타일인가 (지운 즐겨찾기)
+     *
+     * @param c    아무 Context
+     * @param gone 아주 사라진 타일인가 (지운 즐겨찾기). 쓰기 스레드에서 불린다
      */
     public static void tidy(Context c, Predicate<String> gone) {
         Context app = c.getApplicationContext();

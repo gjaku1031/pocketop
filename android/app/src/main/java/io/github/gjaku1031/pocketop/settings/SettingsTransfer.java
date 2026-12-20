@@ -10,13 +10,18 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * 설정 내보내기·가져오기를 저장소(SharedPreferences)에 잇는다 (#229, 파일 글의 규칙은 {@link SettingsFile}).
- * 설정 화면에 있던 순서를 화면 없이 쓸 수 있게 옮겼다 (#302: 명령 pocketop settings export·import 가 게스트 경로의 파일로 쓴다).
+ * 설정 내보내기·가져오기를 저장소(SharedPreferences)에 잇는다 (파일 글의 규칙은 {@link SettingsFile}).
+ * 설정 화면에 있던 순서를 화면 없이 쓸 수 있게 옮겼다 (명령 pocketop settings export·import 가 게스트 경로의 파일로 쓴다).
  */
 public final class SettingsTransfer {
     private SettingsTransfer() { }
 
-    /** Pocketop·문라이트 설정을 파일 글 하나로 (토큰·ssh 키·기기에 묶인 값은 빼고) */
+    /**
+     * Pocketop·문라이트 설정을 파일 글 하나로 (토큰·ssh 키·기기에 묶인 값·없앤 기능의 값은 빼고).
+     *
+     * @param c 아무 Context
+     * @return {@link SettingsFile#encode} 의 글
+     */
     public static String export(Context c) {
         Map<String, Map<String, ?>> stores = new LinkedHashMap<>();
         for (String st : SettingsFile.STORES) stores.put(st, c.getSharedPreferences(st, Context.MODE_PRIVATE).getAll());
@@ -34,7 +39,11 @@ public final class SettingsTransfer {
 
     /**
      * 파일 글에서 이 Pocketop 이 읽을 수 있는 값만 고른다 (꼴이 다른 값을 넣으면 앱이 읽을 때마다 죽는다, {@link SettingsFile#check}).
-     * Pocketop 설정 파일이 아니면 ShownFailure
+     *
+     * @param c    아무 Context
+     * @param text 파일 글
+     * @return 넣을 값·버린 키·파일에 든 키 (아직 아무것도 바꾸지 않았다)
+     * @throws ShownFailure Pocketop 설정 파일이 아니거나 더 새 판이다
      */
     public static Plan plan(Context c, String text) throws ShownFailure {
         Map<String, Map<String, Object>> file = SettingsFile.decode(text);
@@ -49,11 +58,17 @@ public final class SettingsTransfer {
      * 저장소를 파일의 것으로 바꾼다: 파일에 없는 키는 지우고(기기에 묶인 값은 빼고), 버린 키는 지금 값을 둔다.
      * keepLocked 면 명령으로 바뀌지 않는 열쇠({@link CommandLocked})는 지우지도 넣지도 않고, 켜려면 폰 허용이 필요한 열쇠({@link AskToTurnOn})는 켜는 값을 넣지 않는다 (명령으로 시작한 가져오기).
      * commit 으로 쓴다 — 부른 쪽이 곧 Pocketop 을 다시 띄운다 (모든 화면·연결이 새 값으로 시작하게): apply 의 뒤늦은 쓰기는 사라질 수 있다
+     *
+     * @param c    아무 Context
+     * @param plan {@link #plan} 의 결과
      */
     public static void apply(Context c, Plan plan) { apply(c, plan, false); }
 
     /**
      * {@link #apply(Context, Plan)} 와 같고, keepLocked 면 {@link CommandLocked} 의 열쇠는 지금 값 그대로, {@link AskToTurnOn} 의 열쇠는 켜지 않은 것을 켜지 않는다.
+     *
+     * @param c          아무 Context
+     * @param plan       {@link #plan} 의 결과
      * @param keepLocked 명령줄·adb 에서 시작한 가져오기면 true, 폰 화면에서 사람이 한 것이면 false
      * @return 켜려면 폰 허용이 필요한 열쇠 가운데 꺼진 채 둔 것 (답에 "그대로 둠" 으로 적는다)
      */
