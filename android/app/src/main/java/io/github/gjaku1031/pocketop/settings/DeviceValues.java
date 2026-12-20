@@ -5,7 +5,7 @@ import java.util.Set;
 
 /**
  * 이 폰의 값: 백업에 담지도, 백업에서 넣지도 않는 설정 저장소(SharedPreferences)와 열쇠. 한 곳의 목록이다.
- * 이 폰에서 얻은 것(무선 디버깅 페어링, 물어본 권한, 이번 부팅에 한 일), 이 폰의 열쇠로 묶인 비밀값, 사람이 이 폰의 화면에서 한 동의라서
+ * 이 폰에서 얻은 것(무선 디버깅 페어링, 물어본 권한, 이번 부팅에 한 일), 이 폰의 열쇠로 묶인 비밀값, 사람이 이 폰의 화면에서 켠 것이라서
  * 다른 폰의 백업에서 옮겨 오면 뜻이 없거나, 사람이 꺼 둔 것을 돌아서 켠다. 예: {@code pocketop-pacesetter} 의 {@code paired}·
  * {@code wirelessReturnBoot} 를 넣으면 다시 뜬 앱이 꺼 둔 무선 디버깅을 켠다 (리뷰 B1). 옛 백업에 들어 있어도 넣지 않는다.
  * 화면에서 사람이 한 복원과 명령으로 시작한 복원이 같다.
@@ -37,8 +37,8 @@ public final class DeviceValues {
             "pocketop-pacesetter", "setup", "pocketop-off", "pocketop-connect-race", "pocketop-capability", "pocketop-shell-input",
             "gui-pace", "pocketop-opened", "wine-finish");
 
-    /** 옮기는 저장소의 이 폰 열쇠: 크래시 보고의 동의, 개발자 옵션 (사람이 이 폰의 화면에서 켠다) */
-    public static final Map<String, Set<String>> KEYS = Map.of("pocketop", Set.of(PocketopSettings.CRASH_REPORTS, PocketopSettings.DEVELOPER));
+    /** 옮기는 저장소의 이 폰 열쇠: 개발자 옵션 (사람이 이 폰의 화면에서 켠다). 옛 크래시 보고의 동의는 물러난 열쇠다 ({@code PocketopSettings.RETIRED}) */
+    public static final Map<String, Set<String>> KEYS = Map.of("pocketop", Set.of(PocketopSettings.DEVELOPER));
 
     /** 백업이 옮기는 저장소: Pocketop 설정({@link #KEYS} 빼고), 문라이트(PC 목록·페어링·기기 ID: 새 폰에서도 같은 PC 에 붙게) */
     public static final Set<String> CARRIED = Set.of("pocketop", "moonlight");

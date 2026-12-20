@@ -88,7 +88,7 @@ final class SettingsPage {
     /** 고를 것 하나 */
     record Option(String value, String label, boolean on) { }
 
-    /** 크래시 자동 보고가 무엇을 보내는지. 바로 아래가 켜는 스위치다 */
+    /** 열쇠가 아닌 줄의 이름 */
     private static final String VERSION = "version", LICENSES = "licenses", REPORT = "report", UPDATE = "update", SKIP = "skip",
             PAIR = "pair", GUIDE = "guide", TOKEN = "token", PACER_AGAIN = "pacesetter_again",
             PACER_STATE = "pacesetter_state", TERMINAL_NOTE = "terminal_note", MONITOR_STATE = "monitor_state", CABLE_HELP = "cable_help", MONITOR_NAME = "monitor_name", MONITOR_RESOLUTION = "monitor_resolution",

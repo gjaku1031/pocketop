@@ -67,10 +67,10 @@ class GuideTest {
         assertTrue(guide().pending(), "가이드는 그대로 이어진다");
     }
 
-    @Test void 크래시_동의는_권한_다음이다() {
-        assertEquals(List.of(Step.DEVICE, Step.PERMISSIONS, Step.CRASH_REPORT, Step.UBUNTU, Step.DEX, Step.WIRELESS, Step.DESKTOP, Step.EXTRAS), guide().steps());
-        assertEquals(Step.CRASH_REPORT, guide().after(Step.PERMISSIONS));
-        assertEquals(Step.CRASH_REPORT, guide().before(Step.UBUNTU));
+    @Test void 우분투는_권한_다음이다() {
+        assertEquals(List.of(Step.DEVICE, Step.PERMISSIONS, Step.UBUNTU, Step.DEX, Step.WIRELESS, Step.DESKTOP, Step.EXTRAS), guide().steps());
+        assertEquals(Step.UBUNTU, guide().after(Step.PERMISSIONS));
+        assertEquals(Step.PERMISSIONS, guide().before(Step.UBUNTU));
         assertNull(guide().after(Step.EXTRAS));
         assertNull(guide().before(Step.DEVICE));
         saved.put("step", "없는 단계");
@@ -80,6 +80,11 @@ class GuideTest {
     @Test void 없앤_추천_확장_단계에서_멈춘_사람은_마지막_단계에서_잇는다() {
         saved.put("step", Guide.OLD_EXTENSIONS);
         assertEquals(Step.EXTRAS, guide().step());
+    }
+
+    @Test void 없앤_크래시_동의_단계에서_멈춘_사람은_우분투_단계에서_잇는다() {
+        saved.put("step", Guide.OLD_CRASH_REPORT);
+        assertEquals(Step.UBUNTU, guide().step());
     }
 
     @Test void DeX_가_없는_폰에는_그_단계가_없다() {

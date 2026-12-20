@@ -126,7 +126,7 @@
     <string name="pair_busy">Another device is pairing</string>
     <string name="pair_refused">The PC refused</string>
 
-    <!-- 문라이트 페이지와 모니터에 보이는 스트림의 상태 글, MCP 문라이트 명령의 답 (MoonlightStream, RelaunchDecision) -->
+    <!-- 문라이트 페이지와 모니터에 보이는 스트림의 상태 글, 문라이트 명령의 답 (MoonlightStream, RelaunchDecision) -->
     <string name="moon_bad_pin">The PIN must be 4 digits</string>
     <string name="moon_enter_pin">Enter PIN %2$s in Apollo or Sunshine on the PC (PIN at https://%1$s:47990)</string>
     <string name="moon_paired">Paired with %1$s</string>
@@ -560,7 +560,7 @@
     <string name="upd_cancelled">Install cancelled</string>
     <string name="upd_install_failed">Install failed</string>
 
-    <!-- pocketop status 와 MCP 명령의 답 (PocketopMcp) -->
+    <!-- pocketop status 와 명령의 답 (PocketopMcp) -->
     <string name="pocketop_status_title">Pocketop status</string>
     <string name="pocketop_status_desc">Everything about Pocketop at a glance: version, monitor app, Ubuntu, updates, reference display, game streaming, anything waiting for the user, and the result of the last scheduled job. Good to call before doing anything else.</string>
     <string name="pocketop_none">none</string>
@@ -1272,10 +1272,6 @@
     <string name="guide_home">Go to home</string>
     <string name="guide_finish">Start using Pocketop</string>
     <string name="guide_permissions_intro">You can change these later in Settings › Connections and permissions</string>
-    <string name="guide_crash">Crash reports</string>
-    <string name="guide_crash_text">Send crash details automatically? Used only for fixes; no usage statistics.</string>
-    <string name="guide_crash_yes">Send</string>
-    <string name="guide_crash_no">Don\'t send</string>
     <string name="guide_ubuntu_intro">Downloads the official Ubuntu from Canonical and adapts it to this phone. The terminal and desktop run inside it.</string>
     <string name="guide_ubuntu_space">Needs %1$s · %2$s free · downloads about %3$s</string>
     <string name="guide_ubuntu_short">Not enough space. Free up %1$s more, then come back.</string>
@@ -1342,9 +1338,7 @@
 
     <!-- 문제 보고와 깊은 진단 (#29) -->
     <string name="settings_report">Report a problem</string>
-    <string name="settings_report_sub">A report to save or share, and automatic crash reports</string>
-    <string name="report_crash_on">Automatic crash reports are on</string>
-    <string name="report_crash_off">Automatic crash reports are off</string>
+    <string name="settings_report_sub">A report to save or share</string>
     <string name="report_save">Save to file</string>
     <string name="report_share">Share</string>
     <string name="report_collecting">Collecting the report…</string>
@@ -1366,9 +1360,6 @@
     <string name="report_desktop_log">Desktop log</string>
     <string name="report_compositor_log">Monitor display log</string>
 
-    <!-- 크래시 자동 보고 (#23) -->
-    <string name="crash_notice">What is sent: when and where the app crashed (process and thread names, the message left), app version and update channel, Android and One UI versions, device model, chip, GPU, supported features, and the recent app log. IP addresses and host, machine, user, earphone and monitor names are hidden. Typed text, clipboard and files are never included.\nReports go through Cloudflare to the maintainer’s server.\nDeleted after 30 days.</string>
-    <string name="crash_ask">Report crashes automatically?</string>
 
     <!-- 요청의 결과 (notice/Outcome) -->
     <string name="notice_blocked">Denied, and requests blocked</string>
@@ -1455,7 +1446,7 @@
     <string name="help_scheduled">Scheduled</string>
     <string name="help_optional">(optional)</string>
     <string name="help_notes_title">How to read this</string>
-    <string name="help_notes" tools:ignore="TypographyDashes">pocketop help &lt;command|group&gt;: shows the arguments and the values they accept.\n--json: prints one JSON line {\"ok\", \"exit\", \"command\", \"text\"} on standard output. Progress and waiting go to standard error.\nDeveloper-option commands run only while Settings &gt; Updates and about &gt; Developer options is on on the phone. If it’s off, the exit code is 3.\nAllow-on-phone commands run only after the user taps Allow on the phone and confirms with fingerprint or screen lock. With no answer in 5 minutes they’re denied (exit code 4). Tell the user to look at the phone before running one.\n[Takes a while] waits until the job ends and shows progress. Stopping the command line doesn’t stop the job in the app.\n[Scheduled] answers right away and runs shortly after. This session may be cut off. The result is “Last scheduled job” in pocketop status.\nSecrets (tokens, passwords) are never arguments. The user types them in the input window on the phone.</string>
+    <string name="help_notes" tools:ignore="TypographyDashes">pocketop help &lt;command|group&gt;: shows the arguments and the values they accept.\n--json: prints one JSON line {\"ok\", \"exit\", \"command\", \"text\"} on standard output. Progress and waiting go to standard error.\nDeveloper-option commands run only while Developer options is turned on in the phone’s Settings &gt; Updates and about. If it’s off, the exit code is 3.\nAllow-on-phone commands run only after the user taps Allow on the phone and confirms with fingerprint or screen lock. With no answer in 5 minutes they’re denied (exit code 4). Tell the user to look at the phone before running one.\n[Takes a while] waits until the job ends and shows progress. Stopping the command line doesn’t stop the job in the app.\n[Scheduled] answers right away and runs shortly after. This session may be cut off. The result is “Last scheduled job” in pocketop status.\nSecrets (tokens, passwords) are never arguments. The user types them in the input window on the phone.</string>
     <string name="notify_title">Send a phone notification</string>
     <string name="notify_desc">Show one notification on the phone. Title up to %1$d characters, text up to %2$d (longer is cut). More than five a minute are folded into one line; more than thirty are refused. This notification channel can be turned off in the phone settings.</string>
     <string name="notify_arg_title">Title</string>

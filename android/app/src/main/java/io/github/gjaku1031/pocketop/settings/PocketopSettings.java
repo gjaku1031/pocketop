@@ -16,10 +16,10 @@ import java.util.Locale;
 import java.util.Set;
 
 /**
- * Pocketop 설정. 슬라이더·선택 항목은 ITEMS 에 등록한다. 값은 설정 화면과 MCP 가 같은 명령 {@code settings_*} 로 바꾼다 (ADR-0035).
+ * Pocketop 설정. 슬라이더·선택 항목은 ITEMS 에 등록한다. 값은 설정 화면과 명령줄이 같은 명령 {@code pocketop settings …} 로 바꾼다 (ADR-0035).
  * 설정 화면에 보일 항목은 {@code SettingsPage} 가 고른다.
  * 새 설정 추가: 키 상수 + ITEMS 에 Slider/Choice 한 줄 + 설정 반영 표({@link SettingEffects})에 할 일 한 줄 (화면 없이 / 화면이 있으면, #459).
- * 값을 바꾸는 길(MCP·폰 타일·디버그)은 저장한 뒤 {@link SettingEffects#changed} 를 부른다.
+ * 값을 바꾸는 길(명령·폰 타일·디버그)은 저장한 뒤 {@link SettingEffects#changed} 를 부른다.
  * 그 꼴에 맞지 않는 설정(예: MACHINES 의 머신 목록)은 전용 읽기·쓰기 메서드를 둔다.
  */
 public final class PocketopSettings {
@@ -34,7 +34,7 @@ public final class PocketopSettings {
             TERM_FONT = "termFont";
     /**
      * 모니터를 꽂을 때마다 기준 화면을 모니터로 거는지 "on"/"off" (#242, 기본 켬, ADR-0025). ITEMS 의 선택 항목.
-     * 페어링·상태는 설정의 연결과 권한과 MCP 로, 모니터가 아니면 폰 머리줄이 알린다 (#303). 페어링 여부·포트는 기기 것이라 이 저장소가 아니라 {@code pocketop-pacesetter} 에 둔다 (내보내지 않는다)
+     * 페어링·상태는 설정의 연결과 권한과 명령 pocketop pacesetter 로, 모니터가 아니면 폰 머리줄이 알린다 (#303). 페어링 여부·포트는 기기 것이라 이 저장소가 아니라 {@code pocketop-pacesetter} 에 둔다 (내보내지 않는다)
      */
     public static final String PACESETTER = "pacesetter";
     /**
@@ -83,11 +83,6 @@ public final class PocketopSettings {
      * 명령 {@code developer_on} 만 바꾼다
      */
     public static final String DEVELOPER = "developer";
-    /**
-     * 크래시 자동 보고에 동의했다 (참·거짓, #23, 기본 끔). ITEMS 에 없다: 폰 밖으로 보내는 동의라 사람이 화면(설정, 설치 가이드)에서만 켠다.
-     * {@code settings_set} 과 설정 가져오기는 바꾸지 못한다 (ADR-0056)
-     */
-    public static final String CRASH_REPORTS = "crashReports";
     /** 업데이트 채널 "stable"/"dev" (#28, ADR-0039). 처음은 안정판. 읽는 쪽은 {@code update.Channel#of} */
     public static final String UPDATE_CHANNEL = "updateChannel";
     /**
@@ -111,10 +106,12 @@ public final class PocketopSettings {
     /** 오른쪽 칸을 껐을 때의 타일 자리 ({@link HomeSlots.Area#when}) */
     public static final String HOME_TILES_WIDE = "homeTilesWide", DESKTOP_PAGE_TILES_WIDE = "desktopPageTilesWide";
     /**
-     * 없앤 기능의 설정 열쇠 (ADR-0069): 확장을 막거나 알림을 끈 목록, 확장들의 배경 차례, 위젯 배치와 위젯 묶음의 기록. 앱이 열 때마다 지우고
+     * 없앤 기능의 설정 열쇠 (ADR-0069): 확장을 막거나 알림을 끈 목록, 확장들의 배경 차례, 위젯 배치와 위젯 묶음의 기록,
+     * 크래시 자동 보고의 동의 {@code crashReports} (0.6.0 에서 없앰). 앱이 열 때마다 지우고
      * ({@link #dropRetired}), 내보내지도 가져오지도 않는다 ({@link #portable}). 옛 백업을 복원해도 다음에 열 때 지운다
      */
-    static final Set<String> RETIRED = Set.of("extensionsBlocked", "extensionsMuted", "extensionTargetsMuted", "phoneWallpapers", "widgets", "widgetPresets");
+    static final Set<String> RETIRED = Set.of("extensionsBlocked", "extensionsMuted", "extensionTargetsMuted", "phoneWallpapers", "widgets", "widgetPresets",
+            "crashReports");
     /**
      * 즐겨찾기 타일의 목록 ({@code favourite.Favourites}, #157, ADR-0058). ITEMS 에 없고 설정 파일로도 오가지 않는다({@link SettingsFile#DEVICE_ONLY}):
      * 명령을 담으므로, 만들고 고치는 길은 폰의 화면뿐이다. 사람이 폰에서 허용하는 전체 백업에는 든다
@@ -230,15 +227,6 @@ public final class PocketopSettings {
 
     /** {@link #AUTO_START} */
     public static boolean autoStart(Context c) { return switchedOn(c, AUTO_START); }
-
-    /** {@link #CRASH_REPORTS}. 아무 스레드에서 */
-    public static boolean crashReports(Context c) { return c.getSharedPreferences("pocketop", Context.MODE_PRIVATE).getBoolean(CRASH_REPORTS, false); }
-
-    /** 사람이 보낼지 말지를 고른 적이 있다 */
-    public static boolean crashReportsAnswered(Context c) { return c.getSharedPreferences("pocketop", Context.MODE_PRIVATE).contains(CRASH_REPORTS); }
-
-    /** 화면에서 사람이 답했다. 저장한 뒤 {@link SettingEffects#changed} 를 부르는 것은 부른 쪽의 몫이다 */
-    public static void setCrashReports(Context c, boolean on) { c.getSharedPreferences("pocketop", Context.MODE_PRIVATE).edit().putBoolean(CRASH_REPORTS, on).apply(); }
 
 
     private static boolean switchedOn(Context c, String key) { return "on".equals(c.getSharedPreferences("pocketop", Context.MODE_PRIVATE).getString(key, ((Choice) item(key)).def)); }

@@ -27,8 +27,8 @@ import java.util.regex.Pattern;
  */
 public final class BackupPrefs {
     /**
-     * 사람이 이 폰의 화면에서만 바꾸는 값. 담지도, 백업에서 넣지도 않는다: 크래시 보고의 동의 (ADR-0056),
-     * 개발자 옵션 (켜기는 경고와 본인 확인). 통째로 이 폰의 것인 저장소와 함께 {@link DeviceValues} 한 곳에 있다
+     * 사람이 이 폰의 화면에서만 바꾸는 값. 담지도, 백업에서 넣지도 않는다:
+     * 개발자 옵션 (켜면 adb·다른 앱·우분투 프로그램이 위험한 명령을 부를 수 있다. 켜기는 경고와 본인 확인). 통째로 이 폰의 것인 저장소와 함께 {@link DeviceValues} 한 곳에 있다
      */
     private static final Map<String, Set<String>> BY_HAND = DeviceValues.KEYS;
     private static final Pattern NAME = Pattern.compile("[A-Za-z0-9._-]{1,100}");

@@ -136,7 +136,7 @@ class SettingsFileTest {
     @Test
     void 파일로는_개발자_옵션을_켤_수_없다() {
         Map<String, Map<String, Object>> file = new LinkedHashMap<>();
-        file.put("pocketop", new LinkedHashMap<>(Map.of(PocketopSettings.DEVELOPER, true, PocketopSettings.CRASH_REPORTS, true, PocketopSettings.LANGUAGE, "en")));
+        file.put("pocketop", new LinkedHashMap<>(Map.of(PocketopSettings.DEVELOPER, true, "crashReports", true, PocketopSettings.LANGUAGE, "en")));
         Map<String, Map<String, ?>> now = new LinkedHashMap<>();
         now.put("pocketop", Map.of(PocketopSettings.DEVELOPER, false));
         assertEquals(Map.of(PocketopSettings.LANGUAGE, "en"), SettingsFile.check(file, now, PocketopSettings.IMPORT_RULE).accepted.get("pocketop"));
@@ -167,7 +167,7 @@ class SettingsFileTest {
 
     @Test
     void 즐겨찾기_타일은_설정_파일로_오가지_않는다() {
-        // 명령을 담는다: 게스트의 프로그램도 부르는 MCP settings_import 로 만들 수 있으면 안 된다 (#157, ADR-0058)
+        // 명령을 담는다: 게스트의 프로그램도 부르는 pocketop settings import 로 만들 수 있으면 안 된다 (#157, ADR-0058)
         String tiles = "[{\"no\":1,\"kind\":\"command\",\"name\":\"a\",\"value\":\"ls\"}]";
         SettingsFile.Checked c = SettingsFile.check(pocketop(PocketopSettings.FAVOURITES, tiles), new LinkedHashMap<>(), PocketopSettings.IMPORT_RULE);
         assertTrue(c.accepted.getOrDefault("pocketop", Map.of()).isEmpty());

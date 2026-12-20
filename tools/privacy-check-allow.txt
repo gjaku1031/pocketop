@@ -18,7 +18,7 @@ email \bnoreply@github\.com\b
 home (?:/|%2[Ff])home(?:\\*/|%2[Ff])ubuntu(?![\w-]|\.\w)
 home -home-ubuntu(?=-)
 
-# 이메일이 아니라 systemd 저널 이름 공간의 설정 파일 이름 (server/report/deploy, #22)
+# 이메일이 아니라 systemd 저널 이름 공간의 설정 파일 이름 (지운 server/report/deploy, #22). 그 파일은 0.6.0 에서 지웠지만 PR 검사가 이력도 본다
 email \bjournald@pocketop-report\.conf\b
 
 # 기기를 가리키지 않는 주소: 루프백, 모든 주소, 넷마스크
@@ -37,7 +37,7 @@ ipv4 \b(?:192\.0\.2|198\.51\.100|203\.0\.113)\.\d+\b
 ipv6 \b2001:db8:[0-9a-fA-F:]*
 email [\w.+%-]+@(?:[\w-]+\.)*example\.(?:com|net|org)\b
 
-# 앱이 오류 보고를 보내는 공개 주소 (기획서 결정 89). 이 호스트 이름 하나만, 그 이름이 든 다른 자리는 걸린다.
+# 앱이 오류 보고를 보내던 공개 주소 (기획서 결정 89, 0.6.0 에서 크래시 자동 보고와 함께 없앰). 이 호스트 이름 하나만, 그 이름이 든 다른 자리는 걸린다.
 # 점을 \. 로 쓰면 이 줄이 스스로 걸려 그대로 둔다
 * (?<![\w.-])report.maekr.cloud(?![\w-]|\.\w)
 

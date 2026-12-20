@@ -125,11 +125,11 @@ class LogOutletTest {
                 "MonitorPresentation.java"), having("(?s)\\b(?:Display|InputDevice)\\b.*\\.getName\\(\\)"));
     }
 
-    /** 문제 보고와 크래시 보고가 같은 거름을 쓴다 */
+    /** 폰 밖으로 갈 보고는 문제 보고 하나이고 그 거름을 쓴다 */
     @Test void 거르는_것을_만드는_곳은_하나다() throws IOException {
         assertEquals(Set.of("KnownNames.java", "Redactor.java"), having("new Redactor\\("));
         assertEquals(Set.of("AndroidReport.java"), having("KnownNames\\.redactor\\("));
-        assertEquals(Set.of("AndroidCrash.java"), having("AndroidReport\\.redactor\\("));
+        assertEquals(Set.of(), having("AndroidReport\\.redactor\\("));
         assertTrue(Files.readString(SRC.resolve("report/AndroidReport.java")).contains("return Report.of(head, s, redactor(app));"));
     }
 
@@ -138,18 +138,12 @@ class LogOutletTest {
     }
 
     @Test void 보고는_가리기를_거쳐서만_만들어진다() {
-        for (Constructor<?> c : CrashReport.class.getDeclaredConstructors()) assertTrue(Modifier.isPrivate(c.getModifiers()), c.toString());
         for (Constructor<?> c : Report.class.getDeclaredConstructors()) assertTrue(Modifier.isPrivate(c.getModifiers()), c.toString());
     }
 
-    @Test void 서버로_보내는_길은_크래시_보고_하나다() throws IOException {
-        assertEquals(Set.of("ReportServer.java"), having(Pattern.quote(ReportServer.ADDRESS)));
-        assertEquals(Set.of("AndroidCrash.java"), having("new ReportServer\\("));
-        assertTrue(Files.readString(SRC.resolve("report/CrashSender.java")).contains("server.send(r.bytes(), "));
-    }
-
-    @Test void 네이티브_크래시의_기록을_여는_곳은_스택만_꺼낸다() throws IOException {
-        assertEquals(Set.of("AndroidCrash.java"), having("\\.getTraceInputStream\\("));
-        assertTrue(Files.readString(SRC.resolve("report/AndroidCrash.java")).contains("return Tombstone.read(all.toByteArray());"));
+    /** 앱이 저절로 보고를 서버로 보내는 길은 없다 (0.6.0 에서 크래시 자동 보고를 없앰). 사람이 고른 공유만 폰 밖으로 간다 */
+    @Test void 저절로_서버로_보내는_길은_없다() throws IOException {
+        assertEquals(Set.of(), having("\\bReportServer\\b|/v1/reports"));
+        assertEquals(Set.of(), having("\\.getTraceInputStream\\("), "네이티브 크래시의 기록에는 메모리의 글이 들어 있다");
     }
 }

@@ -21,7 +21,7 @@ import java.util.List;
  * 안드로이드 클래스를 쓰지 않는다 (단위 시험).
  */
 final class PhoneScreenTiles {
-    /** LICENSES 는 설정 안의 라이선스 목록, LICENSE 는 그 가운데 하나의 글 (#15), REPORT 는 문제 보고와 크래시 자동 보고 (#29, #191) */
+    /** LICENSES 는 설정 안의 라이선스 목록, LICENSE 는 그 가운데 하나의 글 (#15), REPORT 는 문제 보고 (#29, #191) */
     enum Page { HOME, DESKTOP, AUDIO, MOONLIGHT, MIC, CAMERA, NOTICES, SETTINGS, LICENSES, LICENSE, REPORT }
 
     static final String I_POWER = "\uf011", I_SOUND = "\uf028";
@@ -227,7 +227,7 @@ final class PhoneScreenTiles {
     }
 
     /**
-     * 데스크탑 페이지 타일 (차례는 자리와 상관없다, {@link HomeSlots.Area#DESKTOP}): 홈 · 마우스 · 키보드 · 소리 · 마이크 · 카메라 · 데스크탑 끄기. 데스크탑 로그는 설정의 로그 내보내기와 MCP log_read 로.
+     * 데스크탑 페이지 타일 (차례는 자리와 상관없다, {@link HomeSlots.Area#DESKTOP}): 홈 · 마우스 · 키보드 · 소리 · 마이크 · 카메라 · 데스크탑 끄기. 데스크탑 로그는 설정의 로그 내보내기와 pocketop log read 로.
      * 한/영 타일은 없다: 한/영은 단축키로 바꾼다 (#293).
      * 데스크탑 끄기는 남긴다 (메인 12-07, ADR-0031 결정 2): 끄면 모니터는 '데스크탑 꺼짐' 안내, 우분투 데스크탑 타일로 다시 띄운다.
      * 마이크·카메라(#420)는 게스트 Chrome 화상회의의 마이크·웹캠이라 데스크탑 페이지에 따로 둔다 (사용자 12-06): 누르면 고르는 페이지,
