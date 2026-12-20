@@ -72,7 +72,7 @@ public final class SettingsCommands {
                     screenOnly(call, k);
                     Object before = port.stored(k);
                     Object v = parse(port, k, call.str("value"));
-                    mediaOn(call, k, v);
+                    ownCommand(call, k, v);
                     port.store(k, v);
                     port.applied(k);
                     return Reply.ok(label(k) + " (" + k + "): " + show(k, before) + " → " + show(k, v));
@@ -84,8 +84,8 @@ public final class SettingsCommands {
                 .body(call -> {
                     String k = known(call.str("key"));
                     screenOnly(call, k);
-                    mediaOn(call, k, null);
                     Object before = port.stored(k);
+                    if (keptOff(port, call, k)) return Reply.ok(Texts.get(R.string.set_kept_off, k));
                     port.store(k, null);
                     port.applied(k);
                     return Reply.ok(Texts.get(R.string.set_reset_one, label(k), k, show(k, before), show(k, null)));
@@ -98,15 +98,19 @@ public final class SettingsCommands {
                 .body(call -> {
                     List<String> changed = new ArrayList<>();
                     List<String> kept = new ArrayList<>();
+                    List<String> keptOff = new ArrayList<>();
                     for (String k : keys()) {
                         if (port.stored(k) == null) continue;
                         if (locked(call, k)) { kept.add(k); continue; }
+                        if (keptOff(port, call, k)) { keptOff.add(k); continue; }
                         port.store(k, null);
                         port.applied(k);
                         changed.add(k);
                     }
                     String done = changed.isEmpty() ? Texts.get(R.string.set_reset_nothing) : Texts.get(R.string.set_reset_done, changed.size(), String.join(", ", changed));
-                    return Reply.ok(kept.isEmpty() ? done : done + "\n" + Texts.get(R.string.set_reset_kept_locked, String.join(", ", kept)));
+                    if (!kept.isEmpty()) done += "\n" + Texts.get(R.string.set_reset_kept_locked, String.join(", ", kept));
+                    if (!keptOff.isEmpty()) done += "\n" + Texts.get(R.string.set_kept_off, String.join(", ", keptOff));
+                    return Reply.ok(done);
                 }));
     }
 
@@ -123,7 +127,8 @@ public final class SettingsCommands {
     static boolean turnsOn(Port port, Call call) {
         if (call.byHand()) return false;
         String k = known(call.str("key"));
-        return AskToTurnOn.listed("pocketop", k) && AskToTurnOn.turnsOn("pocketop", k, parse(port, k, call.str("value")));
+        return AskToTurnOn.listed("pocketop", k) && AskToTurnOn.rule(k).onCommand() == null
+                && AskToTurnOn.turnsOn("pocketop", k, parse(port, k, call.str("value")));
     }
 
     /** 화면 밖에서 명령으로 바뀌지 않는 열쇠를 건드리면 저장소에 닿기 전에 거절한다 ({@link Exit#NOT_A_COMMAND}) */
@@ -134,13 +139,28 @@ public final class SettingsCommands {
     }
 
     /**
-     * 화면 밖에서 카메라·마이크를 켜는 쓰기는 폰 허용이 있는 {@code camera on}·{@code mic on} 으로만 받는다 (사생활, {@link MediaCommands}).
-     * 끄는 값은 그대로 받는다.
+     * 켜는 명령이 따로 있는 열쇠(카메라·마이크, {@link AskToTurnOn.Rule#onCommand})를 화면 밖에서 켜는 쓰기는 그 명령으로 안내하며 거절한다.
+     * 그 명령은 폰 허용을 받고 서버에서는 안 된다. 끄는 값은 그대로 받는다.
      */
-    private static void mediaOn(Call call, String key, Object value) {
-        if (call.byHand() || !MediaCommands.turnsOn(key, value)) return;
-        boolean camera = PocketopSettings.CAMERA_FACING.equals(key);
-        throw new Call.BadArgs(Texts.get(R.string.cmd_media_use_command, key, camera ? "pocketop camera on" : "pocketop mic on"), Exit.USAGE);
+    private static void ownCommand(Call call, String key, Object value) {
+        AskToTurnOn.Rule r = AskToTurnOn.rule(key);
+        if (call.byHand() || r == null || r.onCommand() == null || !AskToTurnOn.turnsOn("pocketop", key, value)) return;
+        throw new Call.BadArgs(Texts.get(R.string.cmd_media_use_command, key, r.onCommand()), Exit.USAGE);
+    }
+
+    /**
+     * 화면 밖에서 온 되돌리기가 이 열쇠를 지우면(기본값) 꺼진 것이 켜지는가 ({@link AskToTurnOn#held}). 그러면 지금 값 그대로 둔다.
+     * @param port 설정 저장소
+     * @param call 이 부름
+     * @param key  열쇠
+     * @return 지우지 않고 둘 것이면 true
+     */
+    private static boolean keptOff(Port port, Call call, String key) {
+        if (call.byHand()) return false;
+        Map<String, Object> now = new java.util.HashMap<>();
+        Object v = port.stored(key);
+        if (v != null) now.put(key, v);
+        return AskToTurnOn.held("pocketop", key, null, now);
     }
 
     public static List<String> keys() {

@@ -260,7 +260,7 @@ final class ScreenFeatures implements MonitorCommands.Port, MediaCommands.Port, 
     @Override public List<String[]> notices() {
         List<String[]> out = new ArrayList<>();
         SimpleDateFormat f = new SimpleDateFormat("MM-dd HH:mm", Locale.ROOT);
-        for (Notices.Past p : board().past()) out.add(new String[]{f.format(new Date(p.at())), p.title(), ""});
+        for (Notices.Past p : board().past()) out.add(new String[]{f.format(new Date(p.at())), p.title(), p.outcome() == null ? "" : Texts.get(p.outcome().label)});
         return out;
     }
 
@@ -311,7 +311,12 @@ final class ScreenFeatures implements MonitorCommands.Port, MediaCommands.Port, 
 
     @Override public String open(String url) {
         if (!WebUrls.allowed(url)) return Texts.get(R.string.web_refused, WebUrls.forLog(url));
-        return withScreen(a -> { a.session.browser().open(url); return null; });   // 게스트의 pocketop-open 과 같은 길
+        return withScreen(a -> {
+            // 게스트의 pocketop-open 과 같은 길. 붙은 화면이 없으면 BrowserOpen 은 주소를 버린다: 열었다고 답하지 않는다
+            if (!a.session.browser().attached()) return Texts.get(R.string.cmd_no_screen);
+            a.session.browser().open(url);
+            return null;
+        });
     }
 
     // ================= 진행 중인 일 =================
@@ -358,11 +363,10 @@ final class ScreenFeatures implements MonitorCommands.Port, MediaCommands.Port, 
     }
 
     // ================= 화면 찍기 =================
-    @android.annotation.SuppressLint("SdCardPath")   // 게스트 안의 이름이다: 게스트와 폰의 셸이 같은 /sdcard 를 본다 (command.GuestPath)
     @Override public String shot(String screen, String guestPath) throws Exception {
         boolean monitor = screen.equals("monitor");
         String path = guestPath.isEmpty()
-                ? "/sdcard/Pictures/Pocketop/" + screen + "-" + new SimpleDateFormat("yyMMdd-HHmmss", Locale.ROOT).format(new Date()) + ".png"
+                ? WorkCommands.SHOT_DIR + screen + "-" + new SimpleDateFormat("yyMMdd-HHmmss", Locale.ROOT).format(new Date()) + ".png"
                 : io.github.gjaku1031.pocketop.command.GuestPath.guest("/home/" + io.github.gjaku1031.pocketop.guest.LinuxRuntime.USER, guestPath);
         File out = PocketopCommands.guestFile(path);
         // 1) 셸 권한(무선 디버깅 페어링)이 있으면 그 화면 전체: 폰의 다른 앱·커서·모달이 그대로 담긴다
@@ -376,6 +380,8 @@ final class ScreenFeatures implements MonitorCommands.Port, MediaCommands.Port, 
         Bitmap bmp = windowShot(monitor);
         File dir = out.getParentFile();
         if (dir != null && !dir.isDirectory() && !dir.mkdirs()) throw new ShownFailure(Texts.get(R.string.pocketop_folder_failed, path));
+        File noMedia = new File(dir, WorkCommands.NO_MEDIA);   // 갤러리에 잡히지 않게 (셸 길은 touch 로 같은 일)
+        if (!noMedia.isFile() && !noMedia.createNewFile()) throw new ShownFailure(Texts.get(R.string.pocketop_folder_failed, path));
         try (FileOutputStream o = new FileOutputStream(out)) {
             if (!bmp.compress(Bitmap.CompressFormat.PNG, 100, o)) throw new IOException("PNG 로 쓰지 못함");
         } finally {

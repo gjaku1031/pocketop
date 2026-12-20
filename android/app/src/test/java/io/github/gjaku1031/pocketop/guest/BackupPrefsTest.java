@@ -104,4 +104,17 @@ class BackupPrefsTest {
         assertEquals(Map.of(s, "off"), BackupPrefs.replaced("pocketop", Map.of(s, "off"), Map.of(s, "on"), true), "끄는 값은 넣는다");
         assertEquals(Map.of("phoneTextSize", 14, s, "on"), BackupPrefs.replaced("pocketop", old, Map.of(s, "off"), false), "폰 화면에서 한 복원은 백업대로");
     }
+
+    @Test void 명령으로_시작한_복원은_꺼진_카메라와_마이크를_켜지_않는다() throws IOException {
+        // 기본값이 켜짐인 열쇠: 백업에 켜는 값이 있어도, 열쇠가 빠져(지운 뒤 넣는 복원에서 기본값이 되어도) 켜지 않는다 (보안 리뷰 cmd-more B1)
+        String cam = PocketopSettings.CAMERA_FACING, mic = PocketopSettings.MIC_DEVICE;
+        Map<String, Object> on = BackupPrefs.fromJson("{\"pocketop\":{\"cameraFacing\":{\"s\":\"front\"},\"phoneTextSize\":{\"i\":14}}}").get("pocketop");
+        Map<String, Object> now = Map.of(cam, "off", mic, "mute");
+        assertEquals(Map.of("phoneTextSize", 14, cam, "off", mic, "mute"), BackupPrefs.replaced("pocketop", on, now, true), "켜는 값과 빠진 열쇠 모두 지금 값");
+        assertEquals(java.util.List.of(cam, mic), BackupPrefs.keptOff("pocketop", on, now, true), "답에 적을 열쇠 (지우고 넣는 복원)");
+        assertEquals(java.util.List.of(cam), BackupPrefs.keptOff("pocketop", on, now, false), "얹는 복원에서 빠진 열쇠는 그대로라 적지 않는다");
+        assertEquals(Map.of("phoneTextSize", 14, cam, "front"), BackupPrefs.replaced("pocketop", on, Map.of(cam, "back"), true), "켜진 폰은 백업대로 (켜짐 → 켜짐)");
+        assertEquals(Map.of(cam, "off"), BackupPrefs.replaced("pocketop", Map.of(cam, "off"), Map.of(cam, "front"), true), "끄는 값은 넣는다");
+        assertEquals(Map.of("phoneTextSize", 14, cam, "front"), BackupPrefs.replaced("pocketop", on, now, false), "폰 화면에서 한 복원은 백업대로");
+    }
 }

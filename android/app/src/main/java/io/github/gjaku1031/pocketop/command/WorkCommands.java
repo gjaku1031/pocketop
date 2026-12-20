@@ -67,6 +67,8 @@ public final class WorkCommands {
                 .choice("screen", Texts.get(R.string.cmd_shot_screen), false, SCREENS)
                 .optPath("path", Texts.get(R.string.cmd_shot_path))
                 .dangerous()
+                .warn(call -> Texts.get(R.string.cmd_shot_warn, call.str("screen").isEmpty() ? SCREENS[0] : call.str("screen"),
+                        call.has("path") && !call.str("path").isEmpty() ? call.str("path") : SHOT_DIR + "…", SHOT_DIR))
                 .check(call -> {
                     String s = call.str("screen");
                     if (!s.isEmpty() && !java.util.Arrays.asList(SCREENS).contains(s)) throw new Call.BadArgs(Texts.get(R.string.cmd_shot_screen_bad, s));
@@ -74,6 +76,14 @@ public final class WorkCommands {
                 })
                 .body(call -> Reply.ok(port.shot(call.str("screen").isEmpty() ? SCREENS[0] : call.str("screen"), call.str("path")))));
     }
+
+    /**
+     * 화면 찍기를 두는 폴더 (게스트와 폰의 셸에서 같은 경로). 이 폴더 밖에는 쓰지 않는다: 셸(shell uid)은 남의 앱 폴더({@code /sdcard/Android/data/…})도 쓸 수 있어서다.
+     * 폴더에 {@link #NO_MEDIA} 를 두어 갤러리·사진 권한 앱·사진 백업에 잡히지 않게 한다 (찍힌 것에는 스트리밍 PC 화면·다른 앱이 담긴다, 보안 리뷰 R1).
+     */
+    public static final String SHOT_DIR = "/sdcard/Pictures/Pocketop/shots/";
+    /** 미디어 색인에서 빼는 표시 파일 */
+    public static final String NO_MEDIA = ".nomedia";
 
     /** {@link #shellShot} 이 찍을 화면을 찾지 못했을 때 내는 낱말 */
     public static final String NO_DISPLAY = "POCKETOP_NO_DISPLAY";
@@ -89,18 +99,18 @@ public final class WorkCommands {
         if (shotPathProblem(guestPath) != null) throw new IllegalArgumentException("찍을 경로의 꼴이 틀림");
         String dir = guestPath.substring(0, guestPath.lastIndexOf('/'));
         return "id=$(dumpsys SurfaceFlinger --display-id | awk '/^Display [0-9]+ \\(HWC display/ && (/HWC display 0\\)/ == " + (monitor ? 0 : 1) + ") { print $2; exit }'); "
-                + "if [ -z \"$id\" ]; then echo " + NO_DISPLAY + "; else mkdir -p '" + dir + "' && screencap -p -d \"$id\" '" + guestPath + "'; fi";
+                + "if [ -z \"$id\" ]; then echo " + NO_DISPLAY + "; else mkdir -p '" + dir + "' && touch '" + dir + "/" + NO_MEDIA + "' && screencap -p -d \"$id\" '" + guestPath + "'; fi";
     }
 
     /**
-     * 화면 찍기의 저장 경로를 본다. 셸(폰의 shell 사용자)이 쓸 수 있는 폰 저장소 안이어야 하고, 셸 명령에 그대로 넣으므로 글자를 좁힌다.
+     * 화면 찍기의 저장 경로를 본다. {@link #SHOT_DIR} 바로 아래의 {@code 이름.png} 만 받는다 (하위 폴더·숨은 파일 없음). 셸 명령에 그대로 넣으므로 글자를 좁힌다.
      * @param guestPath 사람이 준 게스트 경로
      * @return 받을 수 없는 이유. 받을 수 있으면 null
      */
     static String shotPathProblem(String guestPath) {
         String p = GuestPath.guest("/home/ubuntu", guestPath);
-        if (!p.startsWith("/sdcard/") || !p.endsWith(".png") || !p.matches("[A-Za-z0-9._/-]+") || p.contains("/."))
-            return Texts.get(R.string.cmd_shot_path_bad, guestPath);
+        String name = p.startsWith(SHOT_DIR) ? p.substring(SHOT_DIR.length()) : "";
+        if (!name.matches("[A-Za-z0-9][A-Za-z0-9._-]{0,99}\\.png")) return Texts.get(R.string.cmd_shot_path_bad, guestPath, SHOT_DIR);
         return null;
     }
 }

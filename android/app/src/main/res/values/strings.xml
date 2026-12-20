@@ -1429,6 +1429,7 @@
     <string name="exit_unreachable">Couldn’t reach the app (Pocketop isn’t running)</string>
     <string name="exit_not_a_command">Not available as a command (phone screen only)</string>
     <string name="exit_too_often">Too often (try again shortly)</string>
+    <string name="gate_screen_too_often">Commands that take over the screen came too often: not accepted for %1$d s (turn off Developer options on the phone if a program keeps doing this)</string>
     <string name="exit_not_from_server">Not available from a server (works on the phone’s files, logs or outside addresses)</string>
     <string name="gate_not_from_server">“%1$s” can’t be run from a server: it works on the phone’s files or logs, connects the phone to an outside address, or opens the tunnel. Run it in the Ubuntu terminal on the phone</string>
     <string name="not_cmd_developer">Turning on developer options</string>
@@ -1469,6 +1470,7 @@
     <string name="set_reset_all_title">Reset all settings</string>
     <string name="set_reset_all_desc">Put every Pocketop setting back to its default (game streaming PCs are kept). Runs only after it is allowed on the phone.</string>
     <string name="set_reset_kept_locked">Left values that commands can’t change as they are: %1$s (change them on the phone screen)</string>
+    <string name="set_kept_off">Left these keys as they are because a command doesn’t turn on something that is off: %1$s (turn it on with its own command, allowed on the phone, or on the phone screen)</string>
     <string name="backup_check_title">Test-restore backup</string>
     <string name="backup_check_desc">Unpack the last exported Pocketop backup inside the app to check it (settings and Ubuntu stay as they are). The password is asked in the phone’s input box.</string>
     <string name="backup_checked">Backup unpacked: %1$s</string>
@@ -1600,13 +1602,13 @@
     <string name="cmd_picture_path">Picture file path in Ubuntu (phone storage is /sdcard/…)</string>
     <string name="cmd_wallpaper_set_title">Set background picture</string>
     <string name="cmd_wallpaper_set_desc">Use a picture as the phone screen background, like Settings &gt; Look &gt; Background picture.</string>
-    <string name="cmd_wallpaper_done">Background picture set</string>
+    <string name="cmd_wallpaper_done">Setting the background picture (if it can’t be read, the phone’s status line says so)</string>
     <string name="cmd_wallpaper_clear_title">Remove background picture</string>
     <string name="cmd_wallpaper_clear_desc">Go back to the background colour.</string>
     <string name="cmd_wallpaper_cleared">Background picture removed</string>
     <string name="cmd_tile_icon_title">Tile icon picture</string>
     <string name="cmd_tile_icon_desc">Draw a home tile with a picture, like Icon picture after a long press.</string>
-    <string name="cmd_tile_icon_done">Icon picture set</string>
+    <string name="cmd_tile_icon_done">Setting the icon picture (if it can’t be read, the phone’s status line says so)</string>
     <string name="cmd_tile_icon_reset_title">Default tile icon</string>
     <string name="cmd_tile_icon_reset_desc">Go back to the default icon of a home tile.</string>
     <string name="cmd_tile_icon_reset_done">Default icon</string>
@@ -1633,11 +1635,14 @@
     <string name="cmd_shot_title">Screenshot</string>
     <string name="cmd_shot_desc">Save the monitor or phone screen as PNG in phone storage. With shell access (wireless debugging paired) the whole screen, which can include other apps; without it, only Pocketop’s own window. Allowed on the phone each time.</string>
     <string name="cmd_shot_screen">monitor or phone (default monitor)</string>
-    <string name="cmd_shot_path">Where to save: /sdcard/….png (default /sdcard/Pictures/Pocketop/)</string>
+    <string name="cmd_shot_path">Where to save: a file name.png in /sdcard/Pictures/Pocketop/shots/ (default: an automatic name there)</string>
     <string name="cmd_shot_screen_bad">Not a screen: %1$s (monitor, phone)</string>
-    <string name="cmd_shot_path_bad">Can’t save there: %1$s (a .png under /sdcard/, letters, digits, . _ - /)</string>
+    <string name="cmd_shot_path_bad">Can’t save there: %1$s (only name.png directly in %2$s: letters, digits, . _ -)</string>
     <string name="cmd_shot_no_monitor">No monitor to capture.</string>
     <string name="cmd_shot_failed">Couldn’t take the screenshot. %1$s</string>
     <string name="cmd_shot_done_full">Saved the whole screen: %1$s</string>
     <string name="cmd_shot_done_app">Saved Pocketop’s window only: %1$s (no shell: %2$s)</string>
+    <string name="cmd_shot_warn">screen = %1$s\npath = %2$s\n\nWhat is on that screen is captured as it is: with shell access the whole screen (other apps, the streamed PC screen), otherwise only the Pocketop window. The folder %3$s is kept out of the gallery</string>
+    <string name="cmd_camera_on_warn">camera = %1$s\n\nUntil you turn it off, any program in Ubuntu can record with this camera (turn off: pocketop camera off)</string>
+    <string name="cmd_mic_on_warn">device = %1$s\n\nUntil you turn it off, any program in Ubuntu can record with this microphone (turn off: pocketop mic off)</string>
 </resources>

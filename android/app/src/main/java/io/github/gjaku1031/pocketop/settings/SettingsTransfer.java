@@ -53,19 +53,25 @@ public final class SettingsTransfer {
     /**
      * {@link #apply(Context, Plan)} 와 같고, keepLocked 면 {@link CommandLocked} 의 열쇠는 지금 값 그대로, {@link AskToTurnOn} 의 열쇠는 켜지 않은 것을 켜지 않는다.
      * @param keepLocked 명령줄·adb 에서 시작한 가져오기면 true, 폰 화면에서 사람이 한 것이면 false
+     * @return 켜려면 폰 허용이 필요한 열쇠 가운데 꺼진 채 둔 것 (답에 "그대로 둠" 으로 적는다)
      */
     @android.annotation.SuppressLint("ApplySharedPref")
-    public static void apply(Context c, Plan plan, boolean keepLocked) {
+    public static java.util.List<String> apply(Context c, Plan plan, boolean keepLocked) {
+        java.util.List<String> kept = new java.util.ArrayList<>();
         for (Map.Entry<String, Map<String, Object>> st : plan.checked.accepted.entrySet()) {
             SharedPreferences p = c.getSharedPreferences(st.getKey(), Context.MODE_PRIVATE);
+            Map<String, ?> now = p.getAll();
             SharedPreferences.Editor e = p.edit();
-            for (String k : p.getAll().keySet()) {
+            for (String k : now.keySet()) {
                 boolean inFile = plan.file.get(st.getKey()).containsKey(k);
-                if (!inFile && !SettingsFile.deviceOnly(st.getKey(), k) && !(keepLocked && CommandLocked.locked(st.getKey(), k))) e.remove(k);
+                if (inFile || SettingsFile.deviceOnly(st.getKey(), k) || keepLocked && CommandLocked.locked(st.getKey(), k)) continue;
+                // 파일에 없어 지우면 기본값이 된다: 기본값이 켜짐인 열쇠가 꺼져 있으면 지우지 않는다 (카메라·마이크)
+                if (keepLocked && AskToTurnOn.held(st.getKey(), k, null, now)) { kept.add(k); continue; }
+                e.remove(k);
             }
             for (Map.Entry<String, Object> kv : st.getValue().entrySet()) {
                 if (keepLocked && CommandLocked.locked(st.getKey(), kv.getKey())) continue;
-                if (keepLocked && AskToTurnOn.held(st.getKey(), kv.getKey(), kv.getValue(), p.getAll())) continue;   // 지금 값(끔·없음)을 둔다
+                if (keepLocked && AskToTurnOn.held(st.getKey(), kv.getKey(), kv.getValue(), now)) { kept.add(kv.getKey()); continue; }   // 지금 값(끔·없음)을 둔다
                 Object v = kv.getValue();
                 if (v instanceof String) e.putString(kv.getKey(), (String) v);
                 else if (v instanceof Integer) e.putInt(kv.getKey(), (Integer) v);
@@ -80,5 +86,6 @@ public final class SettingsTransfer {
             }
             e.commit();
         }
+        return kept;
     }
 }

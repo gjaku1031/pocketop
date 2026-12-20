@@ -129,7 +129,8 @@ public final class Help {
             String run = c.run() == Command.Run.TASK ? "오래" : c.run() == Command.Run.SCHEDULED ? "예약" : "";
             sb.append("| `").append(c.usage().replace("|", "\\|")).append("` | ").append(c.grade().label()).append(" | ").append(c.isPhoneOnly() ? "안 됨" : "").append(" | ").append(run).append(" | ").append(c.title).append(" |\n");
         }
-        sb.append("\n- 서버: 원격 통로로 온 부름이다. '안 됨' 이면 폰의 파일·기록을 다루거나, 서버가 준 주소로 폰이 밖에 붙거나, 통로를 여는 명령이라 거절한다. 그 밖에는 위의 등급 그대로다.\n");
+        sb.append("\n- 서버: 원격 통로로 온 부름이다. '안 됨' 이면 폰의 파일·기록을 다루거나, 서버가 준 주소로 폰이 밖에 붙거나, 통로를 여는 명령이거나, 폰 화면의 기능 가운데 서버 허용 목록에 없는 것(카메라·마이크 켜기, 화면·입력 빼앗기, 셸을 돌리는 타일 등)이라 거절한다. 그 밖에는 위의 등급 그대로다.\n");
+        sb.append("- 화면이나 입력을 빼앗는 명령(데스크톱·스트리밍·터미널 열기, 잡기, 종료, 타일 누르기, 주소 열기)은 화면 밖 입구마다 ").append(ScreenTakeLimit.WINDOW_MS / 1000).append("초에 ").append(ScreenTakeLimit.MAX).append("번까지다. 넘으면 끝 코드 7.\n");
         sb.append("- 오래: 끝날 때까지 기다리며 진행을 한 줄씩 보인다. 명령줄을 끊어도 앱에서 일은 이어진다.\n");
         sb.append("- 예약: 부른 쪽(우분투·Pocketop)을 끝낼 수 있는 일이라 \"예약함\" 을 먼저 답하고 조금 뒤에 돈다. 결과는 다시 연결한 뒤 `pocketop status` 의 마지막 예약 일.\n\n");
         sb.append("## 명령 없음\n\n| 일 | 대신 |\n|---|---|\n");
@@ -140,8 +141,16 @@ public final class Help {
         sb.append("`settings reset-all`·설정 가져오기·백업 가져오기는 지금 값을 그대로 둔다. 폰 화면에서 사람이 한 가져오기·복원은 그대로 바꾼다.\n\n");
         List<String> ask = new ArrayList<>(io.github.gjaku1031.pocketop.settings.AskToTurnOn.POCKETOP);
         java.util.Collections.sort(ask);
-        sb.append("켜려면 폰 허용이 필요한 설정 열쇠(`").append(String.join("`, `", ask)).append("`)는 명령으로 켜는 것만 개발자 옵션 + 폰 허용 등급이다: `settings set … on` 은 폰의 허용 창을 지나야 돌고, ");
-        sb.append("명령으로 시작한 설정 가져오기·백업 가져오기는 꺼진 것을 켜지 않는다. 끄기·`settings reset`(기본값 끔)·폰 화면에서 켜기는 그대로다.\n\n");
+        sb.append("켜려면 폰 허용이 필요한 설정 열쇠(`").append(String.join("`, `", ask)).append("`)는 명령으로 켜는 것만 개발자 옵션 + 폰 허용 등급이다. ");
+        sb.append("명령으로 시작한 어떤 길도 꺼진 것을 켜지 않는다: 켜는 것은 그 열쇠의 켜기 명령뿐이다 (");
+        List<String> how = new ArrayList<>();
+        for (String k : ask) {
+            String on = io.github.gjaku1031.pocketop.settings.AskToTurnOn.rule(k).onCommand();
+            how.add("`" + k + "` → " + (on == null ? "`settings set " + k + " on`" : "`" + on.replace("pocketop ", "") + "`"));
+        }
+        sb.append(String.join(", ", how)).append("). ");
+        sb.append("`settings set` 으로 다른 열쇠의 켜는 값을 쓰면 그 명령으로 안내하며 거절하고, `settings reset`·`settings reset-all`·설정 가져오기·백업 가져오기는 꺼진 열쇠를 지금 값 그대로 두고 답에 적는다. ");
+        sb.append("끄기와 폰 화면에서 켜기는 그대로다.\n\n");
         sb.append("## 끝 코드\n\n| 코드 | 뜻 |\n|---|---|\n");
         for (Exit e : Exit.values()) sb.append("| ").append(e.code).append(" | ").append(e.label()).append(" |\n");
         sb.append("\n## 답의 꼴\n\n");

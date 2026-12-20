@@ -29,8 +29,10 @@ class PhoneOnlyTest {
         Set<String> got = new TreeSet<>();
         for (Command c : new TestCatalog().commands.all()) if (c.isPhoneOnly()) got.add(c.cli());
         // 바꾸면 docs/REMOTE.md 의 표와 함께 (서버에서 무엇이 안 되는지를 사람이 정한다)
-        assertEquals(new TreeSet<>(Set.of("backup check", "backup export", "backup import", "camera on", "favourite add", "font import", "log export", "log read",
-                "mic on", "remote open", "screen shot", "settings export", "settings import", "stream address", "stream pair", "theme import", "tile icon", "wallpaper set")), got);
+        assertEquals(new TreeSet<>(Set.of("backup check", "backup export", "backup import", "camera on", "capture keyboard", "capture mouse", "desktop close",
+                "favourite add", "favourite remove", "font import", "log export", "log read", "mic on", "notices clear", "notices list", "open", "quit",
+                "remote open", "screen shot", "settings export", "settings import", "stream address", "stream pair", "terminal open", "theme import",
+                "tile icon", "tile icon-reset", "tile press", "wallpaper clear", "wallpaper set")), got);
     }
 
     @Test void 통로에서만_거절하고_다른_입구는_그대로() {

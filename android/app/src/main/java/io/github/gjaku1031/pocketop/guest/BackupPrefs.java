@@ -11,9 +11,11 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.regex.Pattern;
@@ -61,6 +63,21 @@ public final class BackupPrefs {
             io.github.gjaku1031.pocketop.settings.CommandLocked.keepNow(file, out, now);
             io.github.gjaku1031.pocketop.settings.AskToTurnOn.keepNow(file, out, now);
         }
+        return out;
+    }
+
+    /**
+     * 명령으로 시작한 복원이 꺼진 채 둘 열쇠 ({@link #replaced} 의 keepLocked 가 지금 값으로 바꾸는 것, 답에 적는다).
+     * @param file   설정 파일 이름
+     * @param backup 백업의 값
+     * @param now    지금 값
+     * @param clear  지금 값을 지우고 넣는가 (아니면 백업에 없는 열쇠는 그대로라 켜지지 않는다)
+     * @return 열쇠들 (차례 고정)
+     */
+    static List<String> keptOff(String file, Map<String, Object> backup, Map<String, ?> now, boolean clear) {
+        List<String> out = new ArrayList<>();
+        for (String k : new java.util.TreeSet<>(io.github.gjaku1031.pocketop.settings.AskToTurnOn.POCKETOP))
+            if ((clear || backup.containsKey(k)) && io.github.gjaku1031.pocketop.settings.AskToTurnOn.held(file, k, backup.get(k), now)) out.add(k);
         return out;
     }
 

@@ -1429,6 +1429,7 @@
     <string name="exit_unreachable">앱에 연결하지 못함 (Pocketop이 꺼져 있음)</string>
     <string name="exit_not_a_command">명령으로 둘 수 없는 일 (폰 화면에서만)</string>
     <string name="exit_too_often">너무 잦음 (잠시 뒤 다시)</string>
+    <string name="gate_screen_too_often">화면을 빼앗는 명령이 너무 잦아 %1$d초 동안 받지 않습니다 (프로그램이 되풀이하면 폰에서 개발자 옵션을 끄면 멈춥니다)</string>
     <string name="exit_not_from_server">서버에서는 부를 수 없음 (폰의 파일·기록이나 밖의 주소를 다루는 명령)</string>
     <string name="gate_not_from_server">%1$s 명령은 서버에서 부를 수 없음: 폰의 파일·기록을 다루거나, 폰을 밖의 주소에 붙이거나, 통로를 여는 명령. 폰의 우분투 터미널에서 부를 것</string>
     <string name="not_cmd_developer">개발자 옵션 켜기</string>
@@ -1469,6 +1470,7 @@
     <string name="set_reset_all_title">모든 설정 기본값으로</string>
     <string name="set_reset_all_desc">Pocketop 설정을 모두 기본값으로 되돌린다 (게임 스트리밍의 PC는 그대로). 폰에서 허용해야 돈다.</string>
     <string name="set_reset_kept_locked">명령으로 바뀌지 않는 값은 그대로 둠: %1$s (바꾸기는 폰 화면에서만)</string>
+    <string name="set_kept_off">꺼진 것은 명령으로 켜지 않아 이 열쇠는 그대로 둠: %1$s (켜기는 폰에서 허용하는 켜기 명령이나 폰 화면에서)</string>
     <string name="backup_check_title">백업 시험 풀기</string>
     <string name="backup_check_desc">마지막으로 내보낸 Pocketop 백업을 앱 안에 풀어 보기만 한다 (설정과 우분투는 바꾸지 않는다). 비밀번호는 폰의 입력 창에서 받는다.</string>
     <string name="backup_checked">백업을 풀어 봄: %1$s</string>
@@ -1600,13 +1602,13 @@
     <string name="cmd_picture_path">우분투의 그림 파일 경로 (폰 저장소는 /sdcard/…)</string>
     <string name="cmd_wallpaper_set_title">배경 사진 설정</string>
     <string name="cmd_wallpaper_set_desc">설정 › 모양 › 배경 사진처럼 그림을 폰 화면의 배경으로 쓴다.</string>
-    <string name="cmd_wallpaper_done">배경 사진 설정됨</string>
+    <string name="cmd_wallpaper_done">배경 사진을 바꾸는 중 (그림을 읽지 못하면 폰 머리줄에 알림)</string>
     <string name="cmd_wallpaper_clear_title">배경 사진 없애기</string>
     <string name="cmd_wallpaper_clear_desc">배경색으로 돌아간다.</string>
     <string name="cmd_wallpaper_cleared">배경 사진 없앰</string>
     <string name="cmd_tile_icon_title">타일 아이콘 이미지</string>
     <string name="cmd_tile_icon_desc">홈 타일을 꾹 눌러 \'아이콘 이미지\'를 고른 것처럼 그림으로 그린다.</string>
-    <string name="cmd_tile_icon_done">아이콘 이미지 설정됨</string>
+    <string name="cmd_tile_icon_done">아이콘 이미지를 바꾸는 중 (그림을 읽지 못하면 폰 머리줄에 알림)</string>
     <string name="cmd_tile_icon_reset_title">기본 타일 아이콘</string>
     <string name="cmd_tile_icon_reset_desc">홈 타일을 기본 아이콘으로 되돌린다.</string>
     <string name="cmd_tile_icon_reset_done">기본 아이콘</string>
@@ -1633,11 +1635,14 @@
     <string name="cmd_shot_title">화면 찍기</string>
     <string name="cmd_shot_desc">모니터나 폰 화면을 폰 저장소에 PNG로 둔다. 셸 권한(무선 디버깅 페어링)이 있으면 화면 전체라 다른 앱이 담길 수 있고, 없으면 Pocketop 창만. 그때마다 폰에서 허용한다.</string>
     <string name="cmd_shot_screen">monitor, phone (기본 monitor)</string>
-    <string name="cmd_shot_path">저장할 곳: /sdcard/….png (기본 /sdcard/Pictures/Pocketop/)</string>
+    <string name="cmd_shot_path">저장할 곳: /sdcard/Pictures/Pocketop/shots/ 안의 이름.png (기본: 그 폴더에 자동 이름)</string>
     <string name="cmd_shot_screen_bad">화면이 아님: %1$s (monitor, phone)</string>
-    <string name="cmd_shot_path_bad">그곳에 저장할 수 없습니다: %1$s (/sdcard/ 아래 .png, 영문·숫자·. _ - /)</string>
+    <string name="cmd_shot_path_bad">그곳에 저장할 수 없습니다: %1$s (%2$s 바로 아래의 이름.png, 영문·숫자·. _ -)</string>
     <string name="cmd_shot_no_monitor">찍을 모니터가 없습니다.</string>
     <string name="cmd_shot_failed">화면을 찍을 수 없습니다. %1$s</string>
     <string name="cmd_shot_done_full">화면 전체 저장: %1$s</string>
     <string name="cmd_shot_done_app">Pocketop 창만 저장: %1$s (셸 없음: %2$s)</string>
+    <string name="cmd_shot_warn">screen = %1$s\npath = %2$s\n\n그 화면에 보이는 것이 그대로 찍힘: 셸 권한이 있으면 화면 전체(다른 앱·스트리밍 PC 화면), 없으면 Pocketop 창만. 갤러리에 잡히지 않는 폴더에 저장: %3$s</string>
+    <string name="cmd_camera_on_warn">camera = %1$s\n\n끌 때까지 우분투의 어떤 프로그램이든 이 카메라로 찍을 수 있음 (끄기: pocketop camera off)</string>
+    <string name="cmd_mic_on_warn">device = %1$s\n\n끌 때까지 우분투의 어떤 프로그램이든 이 마이크로 녹음할 수 있음 (끄기: pocketop mic off)</string>
 </resources>

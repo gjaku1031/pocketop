@@ -623,8 +623,10 @@ public final class Backup {
         try {
             if (guest) ImportSwap.swap(files, stage, install::stopGuest);
             if (appFiles) moveInto(new File(stage, BackupEntries.APP_FILES), files);
-            if (table != null) applyPrefs(c, table.kept, false, keepLocked);
-            else if (prefs != null) applyPrefs(c, prefs, true, keepLocked);
+            List<String> keptOff = new ArrayList<>();
+            if (table != null) keptOff = applyPrefs(c, table.kept, false, keepLocked);
+            else if (prefs != null) keptOff = applyPrefs(c, prefs, true, keepLocked);
+            if (!keptOff.isEmpty()) p.on(Texts.get(R.string.set_kept_off, String.join(", ", keptOff)));
             if (guest) {
                 ImportSwap.commit(files);
                 LinuxRuntime.rootReplaced();
@@ -956,11 +958,16 @@ public final class Backup {
         }
     }
 
-    /** 설정 파일마다 다시 넣는다. clear 면 있던 값을 지우고, 아니면 얹는다 (commit: 앱을 곧 다시 띄우므로 디스크에 쓰인 뒤에 돌아온다) */
-    private static void applyPrefs(Context c, Map<String, Map<String, Object>> prefs, boolean clear, boolean keepLocked) throws IOException {
+    /**
+     * 설정 파일마다 다시 넣는다. clear 면 있던 값을 지우고, 아니면 얹는다 (commit: 앱을 곧 다시 띄우므로 디스크에 쓰인 뒤에 돌아온다)
+     * @return 명령으로 시작한 복원이라 꺼진 채 둔 열쇠들 ({@link io.github.gjaku1031.pocketop.settings.AskToTurnOn})
+     */
+    private static List<String> applyPrefs(Context c, Map<String, Map<String, Object>> prefs, boolean clear, boolean keepLocked) throws IOException {
+        List<String> keptOff = new ArrayList<>();
         for (Map.Entry<String, Map<String, Object>> f : prefs.entrySet()) {
             if (!BackupPrefs.included(f.getKey())) continue;
             android.content.SharedPreferences now = c.getSharedPreferences(f.getKey(), Context.MODE_PRIVATE);
+            if (keepLocked) keptOff.addAll(BackupPrefs.keptOff(f.getKey(), f.getValue(), now.getAll(), clear));
             android.content.SharedPreferences.Editor ed = now.edit();
             if (clear) ed.clear();
             for (Map.Entry<String, Object> e : BackupPrefs.replaced(f.getKey(), f.getValue(), now.getAll(), keepLocked).entrySet()) {
@@ -978,6 +985,7 @@ public final class Backup {
             }
             if (!ed.commit()) throw new ShownFailure(Texts.get(R.string.backup_no_write_prefs, f.getKey()));
         }
+        return keptOff;
     }
 
     /**

@@ -12,7 +12,7 @@ import java.util.List;
  * 같은 길({@link SettingsCommands.Port#store}·{@link SettingsCommands.Port#applied}, 설정 반영 표)로 바꾼다. 영상과 소리를 꺼내는 명령은 없다.
  * <ul>
  * <li>켜기는 사생활에 닿아 개발자 옵션 + 폰 허용, 끄기는 개발자 옵션, 상태는 늘.</li>
- * <li>{@code settings set} 으로 켜는 옆길은 {@link SettingsCommands} 가 막는다 ({@link #turnsOn}).</li>
+ * <li>{@code settings set}·{@code reset}·{@code reset-all}·가져오기·복원으로 켜는 옆길은 {@link io.github.gjaku1031.pocketop.settings.AskToTurnOn} 한 곳이 막는다.</li>
  * </ul>
  * 소리는 폰 화면 소리 페이지의 출력 장치 고르기와 미디어 음량이다. 안드로이드 API 를 쓰지 않는다 (MediaCommandsTest).
  */
@@ -49,18 +49,6 @@ public final class MediaCommands {
     private MediaCommands() { }
 
     /**
-     * 설정 쓰기가 게스트에 카메라나 마이크를 붙이는가 (끈 것에서 켜는 것만이 아니라 켠 값을 쓰는 모든 것).
-     * @param key   설정 열쇠
-     * @param value 넣을 값. null 이면 기본값(카메라 전면·마이크 폰 내장, 켜짐)
-     * @return 켜는 쓰기면 true
-     */
-    public static boolean turnsOn(String key, Object value) {
-        if (PocketopSettings.CAMERA_FACING.equals(key)) return !CAMERA_OFF.equals(value);
-        if (PocketopSettings.MIC_DEVICE.equals(key)) return !MIC_OFF.equals(value);
-        return false;
-    }
-
-    /**
      * @param cs       채울 명령 코어
      * @param port     장치 목록과 소리 (문서를 만들 때는 null)
      * @param settings 설정 저장소: 폰 화면의 고르기와 같은 열쇠를 같은 길로 쓴다
@@ -72,7 +60,8 @@ public final class MediaCommands {
         cs.add(Command.of("camera_on", Texts.get(R.string.cmd_camera_on_title))
                 .desc(Texts.get(R.string.cmd_camera_on_desc))
                 .optStr("camera", Texts.get(R.string.cmd_camera_arg))
-                .dangerous().phoneOnly()   // 서버에서 폰의 카메라·마이크를 켜지 못하게 (docs/REMOTE.md)
+                .dangerous()
+                .warn(call -> Texts.get(R.string.cmd_camera_on_warn, call.str("camera").isEmpty() ? "front" : call.str("camera")))
                 .inTurn()
                 .check(call -> pick(port.cameras(), call.str("camera"), "front", CAMERA_OFF) == null ? Texts.get(R.string.cmd_no_device, call.str("camera")) : null)
                 .body(call -> choose(settings, PocketopSettings.CAMERA_FACING, pick(port.cameras(), call.str("camera"), "front", CAMERA_OFF), port.cameras())));
@@ -86,7 +75,8 @@ public final class MediaCommands {
         cs.add(Command.of("mic_on", Texts.get(R.string.cmd_mic_on_title))
                 .desc(Texts.get(R.string.cmd_mic_on_desc))
                 .optStr("device", Texts.get(R.string.cmd_mic_arg))
-                .dangerous().phoneOnly()   // 서버에서 폰의 카메라·마이크를 켜지 못하게 (docs/REMOTE.md)
+                .dangerous()
+                .warn(call -> Texts.get(R.string.cmd_mic_on_warn, call.str("device").isEmpty() ? "builtin" : call.str("device")))
                 .inTurn()
                 .check(call -> pick(port.mics(), call.str("device"), "builtin", MIC_OFF) == null ? Texts.get(R.string.cmd_no_device, call.str("device")) : null)
                 .body(call -> choose(settings, PocketopSettings.MIC_DEVICE, pick(port.mics(), call.str("device"), "builtin", MIC_OFF), port.mics())));

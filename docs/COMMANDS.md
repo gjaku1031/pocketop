@@ -69,17 +69,17 @@
 | `remote close` | 늘 |  |  | 원격 통로 닫기 |
 | `remote status` | 늘 |  |  | 원격 통로 상태 |
 | `desktop open` | 개발자 옵션 |  |  | 데스크톱 열기 |
-| `desktop close` | 개발자 옵션 |  |  | 데스크톱 끄기 |
+| `desktop close` | 개발자 옵션 | 안 됨 |  | 데스크톱 끄기 |
 | `stream open [pc]` | 개발자 옵션 |  |  | 게임 스트리밍 연결 |
 | `stream close` | 개발자 옵션 |  |  | 게임 스트리밍 연결 끊기 |
-| `terminal open` | 개발자 옵션 |  |  | 폰 터미널 열기 |
+| `terminal open` | 개발자 옵션 | 안 됨 |  | 폰 터미널 열기 |
 | `terminal close` | 개발자 옵션 |  |  | 폰 터미널 닫기 |
 | `capture status` | 늘 |  |  | 입력 잡기 상태 |
-| `capture mouse [state]` | 개발자 옵션 |  |  | 마우스 잡기 |
-| `capture keyboard [state]` | 개발자 옵션 |  |  | 키보드 잡기 |
-| `quit` | 개발자 옵션 |  | 예약 | Pocketop 종료 |
+| `capture mouse [state]` | 개발자 옵션 | 안 됨 |  | 마우스 잡기 |
+| `capture keyboard [state]` | 개발자 옵션 | 안 됨 |  | 키보드 잡기 |
+| `quit` | 개발자 옵션 | 안 됨 | 예약 | Pocketop 종료 |
 | `tile list` | 늘 |  |  | 타일 목록 |
-| `tile press <tile>` | 개발자 옵션 |  |  | 타일 누르기 |
+| `tile press <tile>` | 개발자 옵션 | 안 됨 |  | 타일 누르기 |
 | `monitor status` | 늘 |  |  | 모니터 상태 |
 | `camera status` | 늘 |  |  | 카메라 상태 |
 | `camera on [camera]` | 개발자 옵션 + 폰에서 허용 | 안 됨 |  | 카메라 켜기 |
@@ -91,21 +91,22 @@
 | `audio use <target>` | 개발자 옵션 |  |  | 소리 출력 고르기 |
 | `audio volume <level>` | 개발자 옵션 |  |  | 미디어 음량 |
 | `favourite add <kind> <value> [--name <name>]` | 개발자 옵션 + 폰에서 허용 | 안 됨 |  | 즐겨찾기 타일 추가 |
-| `favourite remove <tile>` | 개발자 옵션 |  |  | 즐겨찾기 타일 삭제 |
-| `notices list` | 늘 |  |  | 알림 목록 |
-| `notices clear` | 개발자 옵션 |  |  | 알림 모두 지우기 |
+| `favourite remove <tile>` | 개발자 옵션 | 안 됨 |  | 즐겨찾기 타일 삭제 |
+| `notices list` | 늘 | 안 됨 |  | 알림 목록 |
+| `notices clear` | 개발자 옵션 | 안 됨 |  | 알림 모두 지우기 |
 | `side <state>` | 개발자 옵션 |  |  | 오른쪽 칸 |
 | `wallpaper set <path>` | 개발자 옵션 | 안 됨 |  | 배경 사진 설정 |
-| `wallpaper clear` | 개발자 옵션 |  |  | 배경 사진 없애기 |
+| `wallpaper clear` | 개발자 옵션 | 안 됨 |  | 배경 사진 없애기 |
 | `tile icon <tile> <path>` | 개발자 옵션 | 안 됨 |  | 타일 아이콘 이미지 |
-| `tile icon-reset <tile>` | 개발자 옵션 |  |  | 기본 타일 아이콘 |
-| `open <url>` | 늘 |  |  | 주소 열기 |
+| `tile icon-reset <tile>` | 개발자 옵션 | 안 됨 |  | 기본 타일 아이콘 |
+| `open <url>` | 늘 | 안 됨 |  | 주소 열기 |
 | `job list` | 늘 |  |  | 진행 중인 작업 |
 | `job stop` | 개발자 옵션 |  |  | 진행 중인 작업 중지 |
 | `wine status` | 늘 |  |  | Wine 상태 |
 | `screen shot [screen] [path]` | 개발자 옵션 + 폰에서 허용 | 안 됨 |  | 화면 찍기 |
 
-- 서버: 원격 통로로 온 부름이다. '안 됨' 이면 폰의 파일·기록을 다루거나, 서버가 준 주소로 폰이 밖에 붙거나, 통로를 여는 명령이라 거절한다. 그 밖에는 위의 등급 그대로다.
+- 서버: 원격 통로로 온 부름이다. '안 됨' 이면 폰의 파일·기록을 다루거나, 서버가 준 주소로 폰이 밖에 붙거나, 통로를 여는 명령이거나, 폰 화면의 기능 가운데 서버 허용 목록에 없는 것(카메라·마이크 켜기, 화면·입력 빼앗기, 셸을 돌리는 타일 등)이라 거절한다. 그 밖에는 위의 등급 그대로다.
+- 화면이나 입력을 빼앗는 명령(데스크톱·스트리밍·터미널 열기, 잡기, 종료, 타일 누르기, 주소 열기)은 화면 밖 입구마다 60초에 5번까지다. 넘으면 끝 코드 7.
 - 오래: 끝날 때까지 기다리며 진행을 한 줄씩 보인다. 명령줄을 끊어도 앱에서 일은 이어진다.
 - 예약: 부른 쪽(우분투·Pocketop)을 끝낼 수 있는 일이라 "예약함" 을 먼저 답하고 조금 뒤에 돈다. 결과는 다시 연결한 뒤 `pocketop status` 의 마지막 예약 일.
 
@@ -120,7 +121,7 @@
 
 이 일을 켜는 설정 열쇠(`developer`, `wirelessDebugging`)는 명령으로 바뀌지 않는다: `settings set`·`settings reset` 은 값과 상관없이 끝 코드 6으로 거절하고, `settings reset-all`·설정 가져오기·백업 가져오기는 지금 값을 그대로 둔다. 폰 화면에서 사람이 한 가져오기·복원은 그대로 바꾼다.
 
-켜려면 폰 허용이 필요한 설정 열쇠(`shellInput`)는 명령으로 켜는 것만 개발자 옵션 + 폰 허용 등급이다: `settings set … on` 은 폰의 허용 창을 지나야 돌고, 명령으로 시작한 설정 가져오기·백업 가져오기는 꺼진 것을 켜지 않는다. 끄기·`settings reset`(기본값 끔)·폰 화면에서 켜기는 그대로다.
+켜려면 폰 허용이 필요한 설정 열쇠(`cameraFacing`, `micDevice`, `shellInput`)는 명령으로 켜는 것만 개발자 옵션 + 폰 허용 등급이다. 명령으로 시작한 어떤 길도 꺼진 것을 켜지 않는다: 켜는 것은 그 열쇠의 켜기 명령뿐이다 (`cameraFacing` → `camera on`, `micDevice` → `mic on`, `shellInput` → `settings set shellInput on`). `settings set` 으로 다른 열쇠의 켜는 값을 쓰면 그 명령으로 안내하며 거절하고, `settings reset`·`settings reset-all`·설정 가져오기·백업 가져오기는 꺼진 열쇠를 지금 값 그대로 두고 답에 적는다. 끄기와 폰 화면에서 켜기는 그대로다.
 
 ## 끝 코드
 
