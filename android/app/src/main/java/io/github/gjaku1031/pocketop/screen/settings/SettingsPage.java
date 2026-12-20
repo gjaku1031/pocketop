@@ -82,7 +82,7 @@ public final class SettingsPage {
      * @param wireless  폰의 무선 디버깅이 켜져 있다 (Pocketop 이 쓰기로 했는지와 따로)
      * @param inputFailure 켜 둔 '다른 앱을 열어도 모니터로' 가 되지 않는 까닭 ({@code shellinput.ShellInput#failure}). 없으면 null
      * @param keptOff   무선 디버깅이 꺼진 것을 스스로 끄기가 맡고 있다 ({@code pacesetter.WirelessAutoOff#keepsOff}): 꺼져 있어도 켜기를 조르지 않는다
-     * @param usbOff    스스로 끄기가 USB 디버깅이 꺼져 있어 쉰다 ({@code pacesetter.WirelessAutoOff#usbBlocks}): 줄과 ⓘ 가 그 뜻을 말한다
+     * @param usbOff    스스로 끄기가 USB 디버깅이 꺼져 있어 쉰다 ({@code pacesetter.WirelessAutoOff#usbBlocks}): ⓘ 가 그 이유를 말한다 (줄은 그냥 준비됨: USB 디버깅을 권하지 않는다)
      */
     public record Connection(boolean wireless, Pairing pairing, PacesetterStatus pacesetter, String inputFailure, boolean keptOff, boolean usbOff) {
         Connection(boolean wireless, Pairing pairing, PacesetterStatus pacesetter) { this(wireless, pairing, pacesetter, null, false, false); }
@@ -253,7 +253,7 @@ public final class SettingsPage {
     private static Row wireless(Values v) {
         Connection c = v.connection;
         Row use = toggle(PocketopSettings.WIRELESS_USE, v);
-        WirelessRow.Look look = WirelessRow.of(use.on, c.pairing, c.pacesetter, c.wireless, c.keptOff, c.usbOff);
+        WirelessRow.Look look = WirelessRow.of(use.on, c.pairing, c.pacesetter, c.wireless, c.keptOff);
         String info = Texts.get(use.on ? R.string.settings_wireless_use_on : R.string.settings_wireless_use_off)
                 + (use.on && c.usbOff ? "\n\n" + Texts.get(R.string.settings_wireless_usb_info) : "") + "\n\n" + Texts.get(R.string.settings_pair_sub);
         Row again = look.pairAgain() ? new Row(PAIR, Kind.RUN, Texts.get(R.string.page_pc_pair_again), null, null, false) : null;

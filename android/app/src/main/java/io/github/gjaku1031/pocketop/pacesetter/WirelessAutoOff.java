@@ -305,7 +305,7 @@ public final class WirelessAutoOff {
      * 스스로 끄기가 USB 디버깅이 꺼져 있어서만 쉬는가: 설정이 켜져 있고 "끄니 죽음" 표시가 없는데 USB 디버깅이 꺼져 있다. 싸다 (아무 스레드).
      * AOSP {@code AdbService.stopAdbd} 는 USB·무선 디버깅이 둘 다 꺼질 때 {@code ctl.stop adbd} 를 하고, init 이 adbd 서비스를 멈추면
      * 그 아래에서 뜬 셸 상주도 함께 죽는다 (S24U 12-21: 사람이 무선 디버깅을 끄자 상주 셋이 다 새 pid 로 다시 떴다).
-     * 설정 화면의 줄·ⓘ 와 {@code pocketop status} 가 "USB 디버깅을 켜면 꺼 둠" 을 말할 때 쓴다. 앱이 USB 디버깅을 켜지는 않는다
+     * 설정 화면의 ⓘ 와 {@code pocketop status} 가 켜 두는 이유를 사실로만 말할 때 쓴다. USB 디버깅을 권하지 않고 앱이 켜지도 않는다 (은행 앱 등이 싫어한다, 사용자 12-21)
      *
      * @return USB 디버깅만 켜면 스스로 끌 수 있다
      */
@@ -319,11 +319,11 @@ public final class WirelessAutoOff {
      * @param on        폰의 무선 디버깅이 켜져 있다
      * @param keptOff   꺼진 것을 스스로 끄기가 맡고 있다 ({@link #keepsOff})
      * @param usbBlocks 스스로 끄기가 USB 디버깅이 꺼져 있어 쉰다 ({@link #usbBlocks})
-     * @return "Wireless debugging: On · turn on USB debugging to keep wireless debugging off" 꼴
+     * @return "Wireless debugging: On · kept on because USB debugging is off" 꼴
      */
     public static String statusLine(boolean on, boolean keptOff, boolean usbBlocks) {
         String state = Texts.get(on ? R.string.home_wireless_on : R.string.home_wireless_off);
-        if (usbBlocks) state += " · " + Texts.get(R.string.wireless_usb_hint);
+        if (on && usbBlocks) state += " · " + Texts.get(R.string.pocketop_wireless_usb_off);
         else if (!on && keptOff) state += " · " + Texts.get(R.string.pocketop_wireless_kept_off);
         return Texts.get(R.string.pocketop_wireless, state);
     }

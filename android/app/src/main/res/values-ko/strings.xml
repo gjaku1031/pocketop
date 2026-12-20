@@ -534,6 +534,7 @@
     <string name="pocketop_moonlight">게임 스트리밍: %1$s</string>
     <string name="pocketop_waiting">사람의 답을 기다리는 일: %1$s</string>
     <string name="pocketop_wireless">무선 디버깅: %1$s</string>
+    <string name="pocketop_wireless_usb_off">USB 디버깅이 꺼져 있어 켜 둠</string>
     <string name="pocketop_wireless_kept_off">Pocketop이 꺼 둠</string>
     <string name="pocketop_last_job">마지막 예약한 일: %1$s</string>
     <string name="pocketop_file_missing">파일 없음: %1$s (게스트 경로로 적을 것. 폰 저장소는 /sdcard/…)</string>
@@ -845,8 +846,7 @@
     <string name="settings_wireless_enter_code">알림에 6자리 코드 입력</string>
     <string name="settings_wireless_ready">준비됨</string>
     <string name="settings_wireless_kept_off">준비됨 · 무선 디버깅은 꺼 둠</string>
-    <string name="wireless_usb_hint">USB 디버깅을 켜면 무선 디버깅을 꺼 둠</string>
-    <string name="settings_wireless_usb_info">USB 디버깅이 꺼져 있으면 무선 디버깅을 끌 때 셸 상주도 함께 꺼짐. 그래서 무선 디버깅을 스스로 꺼 두는 것은 USB 디버깅이 켜져 있을 때만</string>
+    <string name="settings_wireless_usb_info">USB 디버깅이 꺼진 폰에서는 무선 디버깅을 켜 둠 (둘 다 끄면 안드로이드가 셸 상주를 내림)</string>
     <string name="settings_info_show">설명 보기</string>
     <string name="settings_info_hide">설명 닫기</string>
     <string name="settings_pair_sub">개발자 옵션이 열림. Wi-Fi를 켠 채 무선 디버깅 &gt; ‘페어링 코드로 기기 페어링’에서 6자리 코드를 Pocketop 알림에 입력. 개발자 옵션이 없으면 소프트웨어 정보 &gt; ‘빌드번호’ 7번 누르기</string>
