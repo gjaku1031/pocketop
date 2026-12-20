@@ -166,14 +166,14 @@ PocketopActivity.dispatchKeyEvent ─▶ InputCapture ─▶ KeyRoute ─▶ 폰
 - 공개 API 가 있는지는 `Api.android13()` 처럼 묻는다. `SDK_INT` 를 이 패키지 밖에서 보면 `tools/ci/sdk-int-check.py` 가 막는다.
 - `DexWatch` 는 DeX 가 켜져 있고 앱에 모니터가 없으면 Pocketop 알림을 하나 낸다. DeX 가 꺼지면 거둔다. DeX 가 있는지와 켜졌는지를 무엇으로 아는지는 `DexSigns` 에 있다: 시스템 서비스 `desktopmode` 가 있는 폰(노트20)은 거기에, 없는 폰(One UI 9 의 S24U)은 삼성의 기능 목록과 설정값 `dex_on_external_display` 에 묻는다. 앱이 그 값을 읽지 못하면 무선 디버깅의 셸로 읽는다.
 
-## 문제 보고 (`report/`)
+## 문제 보고 (`report/`, 담을 줄은 `log/`)
 
 ```
 앱 logcat · 꺼진 기록 · 모니터 · 설정 · 우분투 로그 ─▶ LogPick(담을 줄) ─▶ Redactor(가리기) ─▶ Report ─▶ 미리보기 · 파일 · 공유
 ```
 
 - 화면은 `screen/settings/ReportPage` (설정 › 업데이트와 정보 › 문제 보고). 문제 보고를 앱이 스스로 보내는 길은 없다.
-- 새 로그 태그는 `LogPick.APP` 에 적어야 보고에 들어간다. 사람의 이름이나 기기 이름을 로그에 적을 때는 `Masked.of` 로, 화면에도 보이는 글이면 `ShownText.Name` 으로 두른다. 새 종류의 기기를 다루면 `AndroidNames` 에도 더한다: 보고를 만들 때 이 폰이 아는 이름을 한 번 더 지운다 ([ADR-0047](adr/0047-problem-report-allowlist-and-preview.md)).
+- 새 로그 태그는 `log/LogPick` 의 `APP` 에 적어야 보고에 들어간다. 사람의 이름이나 기기 이름을 로그에 적을 때는 `Masked.of` 로, 화면에도 보이는 글이면 `ShownText.Name` 으로 두른다. 새 종류의 기기를 다루면 `AndroidNames` 에도 더한다: 보고를 만들 때 이 폰이 아는 이름을 한 번 더 지운다 ([ADR-0047](adr/0047-problem-report-allowlist-and-preview.md)).
 
 **죽은 자리** (#23)
 
