@@ -46,6 +46,11 @@
 //   8. dlopen 뒤에 새 라이브러리를 고치기 전에 dlopen(RTLD_NOLOAD) 로 붙잡는다: 다른 스레드가 그 사이 내려도 풀린 메모리를
 //      읽지 않는다. Cortex 는 dl_iterate_phdr 로 본 것을 잡지 않고 고친다. 훑는 중 fork 한 자식은 잠금을 새로 만든다.
 //   9. 읽기 권한(PF_R)이 없는 코드 세그먼트(실행 전용)는 훑지 않는다: 읽으면 그 자리에서 죽는다.
+//  10. Widevine 모듈(libwidevinecdm.so: Chrome·Firefox 가 보호된 영상을 풀 때 dlopen 한다)은 고치지 않는다. 코드에 직접 부르는
+//      openat 이 한 자리 있어 고치면, 라이선스를 받은 뒤 세션이 끝나지 않아 보호된 영상이 00:00 에서 돈다 (0.6.0 시험판의 회귀,
+//      S24U 의 Chrome 158 과 Widevine 4.10.3112 에서 실측. 끄는 길로 견주면 고치지 않을 때만 키가 쓸 수 있게 된다).
+//      까닭은 모듈 안이라 보지 못했다 (제 코드를 검사하는 모듈이라 한 명령만 바뀌어도 멈추는 것으로 짐작한다).
+//      빼면 그 openat 은 0.5.5 때처럼 경로를 바꾸지 않고 커널에 간다 (그때의 덫은 Bun 실행 파일만 잡았다).
 
 #if !defined(DDNATV_HOST_TEST) && defined(__aarch64__)
 #define DDNATV_HAVE_RAWSYS 1
@@ -784,6 +789,7 @@ static int rawsys_new_cb(struct dl_phdr_info *info, size_t size, void *data) {
         strncmp(base, "libpthread.so", 13) == 0 || strncmp(base, "libdl.so", 8) == 0 || strncmp(base, "libm.so", 7) == 0 ||
         strncmp(base, "librt.so", 8) == 0)
         return 0;
+    if (strncmp(base, "libwidevinecdm", 14) == 0) return 0; // 손대면 보호된 영상이 멈춘다 (Cortex 와 다른 곳 10)
     uintptr_t dyn = 0;
     for (int i = 0; i < info->dlpi_phnum; i++)
         if (info->dlpi_phdr[i].p_type == PT_DYNAMIC) dyn = info->dlpi_addr + info->dlpi_phdr[i].p_vaddr;

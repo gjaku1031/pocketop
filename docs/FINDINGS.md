@@ -393,6 +393,7 @@
 - 대처: 훅이 동적 프로그램의 `svc` 자리를 메모리에서 스텁으로 가는 분기로 바꿔 훅의 래퍼로 넘긴다. Cortex 의 방식을 옮겼다 (`tools/hook-build/pocketop/rawsys.c`, [조사](research/hook-direct-syscall-2026-12.md)). 12-20 까지는 Bun 실행 파일만 seccomp 덫으로 받았다.
 - 새 판에서 다시 날 수 있다 (번호를 다른 꼴로 정하는 svc). 훅은 Bun 실행 파일에서 그런 것을 보면 게스트의 `/var/log/pocketop-rawsys.log` 에 한 줄 남긴다. 그 줄이 보이거나 새 판이 나오면 `tools/hook-build/count-svc.py` 로 훅이 못 받는 자리가 있는지 본다.
 - 끄기는 `DDNATV_RAW_PATHS=0` 이나 게스트의 `/etc/pocketop/rawsys-off` ([DEBUGGING](DEBUGGING.md#직접-시스템-콜-받기-끄기)), 걸린 호출 보기는 `DDNATV_RAW_LOG=<절대 경로>`.
+- 빼는 것: Widevine 모듈(`libwidevinecdm.so`). 0.6.0 시험판에서 Chrome 의 보호된 영상이 00:00 에서 돌기만 했다. 그 모듈의 직접 부른 `openat` 한 자리를 고치면 라이선스를 받은 뒤 세션이 끝나지 않는다 (S24U, Chrome 158, Widevine 4.10.3112: 임시 프로필로 끄고 켜며 견줌). 까닭은 모듈 안이라 보지 못했다.
 
 <a id="f-38"></a>
 ### F-38. S24U 는 안드로이드 가상 머신(AVF)을 못 쓴다

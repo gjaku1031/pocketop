@@ -6,7 +6,7 @@
 //   -DODD       (-DBUN 과 함께) 번호를 메모리에서 읽는 svc 하나를 둔다: 훅이 번호를 못 읽어 알림을 남겨야 한다
 // 직접 부르는 자리는 거의 `mov w8, #번호` 바로 뒤의 `svc #0` 이다: Bun(rustix)·rustix 가 인라인 asm 으로 만드는 꼴.
 // reg_syscall 은 번호를 레지스터로 받는 꼴(인라인되지 않은 syscall(번호, …), Bun 1.5 의 syscall_at)이다.
-// 쓰기: rawsys-test paths | raw-off | getcwd <바라는 답> | lib <라이브러리> | exec <프로그램> [인자…] | bench
+// 쓰기: rawsys-test paths | raw-off | getcwd <바라는 답> | lib <라이브러리> | lib-untouched <라이브러리> | exec <프로그램> [인자…] | bench
 #define _GNU_SOURCE
 #include <dlfcn.h>
 #include <errno.h>
@@ -270,6 +270,12 @@ int main(int argc, char **argv) {
         long (*f)(void) = h ? (long (*)(void))dlsym(h, "rawsys_lib_paths") : NULL;
         if (!f) { printf("FAIL dlopen %s: %s\n", argv[2], dlerror()); return 1; }
         check("dlopen 한 라이브러리의 newfstatat", f(), 8);
+    } else if (!strcmp(mode, "lib-untouched") && argc > 2) {
+        // 고치지 않는 라이브러리(Widevine 모듈): 직접 부른 호출은 게스트 경로 그대로 커널에 간다 (호스트에 없는 파일)
+        void *h = dlopen(argv[2], RTLD_NOW);
+        long (*f)(void) = h ? (long (*)(void))dlsym(h, "rawsys_lib_paths") : NULL;
+        if (!f) { printf("FAIL dlopen %s: %s\n", argv[2], dlerror()); return 1; }
+        check("고치지 않은 라이브러리의 newfstatat", f(), -ENOENT);
     } else if (!strcmp(mode, "exec") && argc > 2) {
         execv(argv[2], argv + 2);
         printf("exec 실패 errno=%d\n", errno);
@@ -290,7 +296,7 @@ int main(int argc, char **argv) {
         RAW(57, fd, 0, 0, 0, 0);
         return 0;
     } else {
-        fprintf(stderr, "쓰기: %s paths | raw-off | getcwd <답> | lib <라이브러리> | exec <프로그램> [인자…] | bench\n", argv[0]);
+        fprintf(stderr, "쓰기: %s paths | raw-off | getcwd <답> | lib <라이브러리> | lib-untouched <라이브러리> | exec <프로그램> [인자…] | bench\n", argv[0]);
         return 2;
     }
     puts(g_failed ? "FAILED" : "ok");
