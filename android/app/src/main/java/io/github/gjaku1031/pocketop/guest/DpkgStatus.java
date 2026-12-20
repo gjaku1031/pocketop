@@ -13,7 +13,7 @@ final class DpkgStatus {
     /**
      * @param status  dpkg 상태 파일
      * @param name    패키지 이름 (아키텍처가 붙은 여러 항목이면 어느 하나라도)
-     * @return 그 패키지의 Status 가 "install ok installed" 다. 파일이 없거나 읽지 못하면 false
+     * @return 그 패키지의 Status 가 "… ok installed" 다 ("install" 과 apt-mark hold 한 "hold"). 파일이 없거나 읽지 못하면 false
      */
     static boolean installed(File status, String name) {
         try (BufferedReader r = Files.newBufferedReader(status.toPath(), StandardCharsets.UTF_8)) {
@@ -21,7 +21,7 @@ final class DpkgStatus {
             for (String l; (l = r.readLine()) != null; ) {
                 if (l.isEmpty()) mine = false;
                 else if (l.startsWith("Package: ")) mine = l.substring(9).trim().equals(name);
-                else if (mine && l.startsWith("Status: ") && l.substring(8).trim().equals("install ok installed")) return true;
+                else if (mine && l.startsWith("Status: ") && l.substring(8).trim().endsWith(" ok installed")) return true;
             }
         } catch (IOException | RuntimeException e) {
             return false;

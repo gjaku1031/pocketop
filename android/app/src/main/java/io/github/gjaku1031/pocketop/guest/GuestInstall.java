@@ -789,6 +789,8 @@ public final class GuestInstall {
     private final WineFinishHold wineHold = new WineFinishHold(() -> gate.close(), () -> gate.open());
     /** 이 프로세스에서 기다리는 것 (못 함·다른 일 뒤·데스크탑 시작 전) */
     private final WineFinishState wineState = new WineFinishState();
+    /** 마지막으로 본 "Hangover 가 깔려 있다" (뒷 스레드에서 dpkg 상태로). 아직 보지 않았으면 null */
+    private volatile Boolean wineHangover;
     /** 시간 한도를 볼 간격 (밀리초). 잠든 동안 멈추는 Handler 시계가 아니라 elapsedRealtime 과 견주므로 깨어난 뒤 첫 확인에 푼다 */
     private static final long WINE_LIMIT_LOOK_MS = 10_000;
 
@@ -820,7 +822,7 @@ public final class GuestInstall {
      */
     public boolean beforeDesktop() {
         if (!wineState.desktopStarting()) return false;
-        return wineFinishStart(false, false) == null;
+        return wineFinishStart(false, false) == null;   // 메인 스레드: dpkg 상태를 다시 읽지 않고 미룰 때 본 것을 쓴다
     }
 
     /**
@@ -863,7 +865,10 @@ public final class GuestInstall {
         boolean fexNow = new File(root, WINE_FEX).lastModified() >= installedAt();
         boolean busy = running(), net = online();
         // 표시 파일이 아니라 지금 깔린 Hangover 로 본다: 0.5.5 의 확장이 깐 것도(앱의 표시가 없다), apt remove 로 지운 것은 빼고
-        boolean hangover = GuestState.hangoverInstalled(root), on = hangover;
+        // 데스크탑을 다시 띄우기 직전(checkDesktop 이 false, 메인 스레드)에는 수 MB 의 dpkg 상태를 읽지 않고, 미룰 때 뒷 스레드에서 본 것을 쓴다 (리뷰 12-20)
+        Boolean seen = wineHangover;
+        boolean hangover = !checkDesktop && seen != null ? seen : GuestState.hangoverInstalled(root), on = hangover;
+        wineHangover = hangover;
         WineFinish.Plan plan = WineFinish.plan(on, wrapper, g.wineFex, fexNow, busy, net, asked ? 0 : tries, false);
         // 데스크탑이 떠 있는지는 돌릴 때만 본다 (/proc 을 훑는다)
         if (plan == WineFinish.Plan.RUN && checkDesktop && TurnipUpdate.desktopRunning(java.nio.file.Paths.get("/proc"), root))
