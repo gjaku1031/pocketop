@@ -1,4 +1,4 @@
-package io.github.gjaku1031.pocketop.guest;
+package io.github.gjaku1031.pocketop.backup;
 
 import android.content.ContentResolver;
 import android.content.ContentValues;
@@ -35,6 +35,12 @@ import java.util.Map;
 import java.util.TreeMap;
 import java.util.zip.Deflater;
 import java.util.zip.GZIPOutputStream;
+import io.github.gjaku1031.pocketop.guest.GuestFiles;
+import io.github.gjaku1031.pocketop.guest.GuestInstall;
+import io.github.gjaku1031.pocketop.guest.ImportSwap;
+import io.github.gjaku1031.pocketop.guest.LinuxRuntime;
+import io.github.gjaku1031.pocketop.guest.OneGzip;
+import io.github.gjaku1031.pocketop.guest.Trees;
 
 /**
  * Pocketop 백업 (#231): 앱 설정·앱 파일(문라이트 페어링 키 등)·우분투(ssh 키 포함)를 비밀번호로 암호화한 파일 하나로.

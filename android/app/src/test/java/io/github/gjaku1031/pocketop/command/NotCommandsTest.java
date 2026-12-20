@@ -82,7 +82,7 @@ class NotCommandsTest {
                 for (Entrance e : OUTSIDE) assertEquals(Exit.NOT_A_COMMAND, t.run(e, "settings", "reset", k).reply().exit, k);
         // 비밀값(업데이트 토큰)의 저장소는 설정 파일에도 백업에도 들지 않는다
         assertFalse(io.github.gjaku1031.pocketop.settings.SettingsFile.STORES.contains("pocketop-update"));
-        assertFalse(io.github.gjaku1031.pocketop.guest.BackupPrefs.included("pocketop-update"));
+        assertFalse(io.github.gjaku1031.pocketop.backup.BackupPrefs.included("pocketop-update"));
     }
 
     @Test void 마이크_소리를_꺼내는_명령은_없다() {

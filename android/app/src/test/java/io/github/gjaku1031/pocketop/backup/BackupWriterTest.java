@@ -1,4 +1,4 @@
-package io.github.gjaku1031.pocketop.guest;
+package io.github.gjaku1031.pocketop.backup;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;

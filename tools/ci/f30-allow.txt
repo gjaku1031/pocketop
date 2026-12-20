@@ -3,11 +3,11 @@
 # 줄을 고치면 여기도 같이 고친다 (줄 번호는 보지 않는다). 우분투 트리(files/linuxfs·그 형제·stage)면 넣지 말고 셸·게스트 tar 로.
 
 # 앱의 shared_prefs: 이름은 SharedPreferences 가 지은 .xml 뿐
-android/app/src/main/java/io/github/gjaku1031/pocketop/guest/Backup.java: String[] xml = new File(c.getApplicationInfo().dataDir, "shared_prefs").list();
+android/app/src/main/java/io/github/gjaku1031/pocketop/backup/Backup.java: String[] xml = new File(c.getApplicationInfo().dataDir, "shared_prefs").list();
 # 백업 내보내기의 앱 파일 칸: BackupEntries.appFile 로 거른 files/ 의 APP_KEEP(moonlight·font.ttf) 아래만 돈다 (우분투는 GuestTar)
-android/app/src/main/java/io/github/gjaku1031/pocketop/guest/Backup.java: String[] kids = f.list();
+android/app/src/main/java/io/github/gjaku1031/pocketop/backup/Backup.java: String[] kids = f.list();
 # 가져오기의 앱 파일 칸(stage/files/): Java 가 백업에서 읽은 이름(String)으로 만든 파일만 있다. 우분투 칸은 시스템 tar 가 stage/linuxfs 에 따로 푼다
-android/app/src/main/java/io/github/gjaku1031/pocketop/guest/Backup.java: String[] kids = from.list();
+android/app/src/main/java/io/github/gjaku1031/pocketop/backup/Backup.java: String[] kids = from.list();
 # 받기 폴더 files/guest-dl: 앱이 지은 이름(고정값 이름 + sha 앞 16자)만
 android/app/src/main/java/io/github/gjaku1031/pocketop/guest/Fetch.java: File[] all = dir.listFiles();
 # 안드로이드의 /sys 폴더가 읽히는지만 본다 (null 여부, 이름은 쓰지 않음)

@@ -14,23 +14,21 @@
 
 | 차례 | 묶음 | 파일 | 줄 | 부르는 파일 | 짧은 이름 | 공개로 | 시험 | 이름이 적힌 곳 | 위험 |
 |---|---|---|---|---|---|---|---|---|---|
-| 2 | 기능 `backup` | 10 | 2439 | 8 | 12 | 1 | 19 | `CODING_STANDARDS.md`, `android/app/src/main/AndroidManifest.xml`, `android/app/src/main/res/values-ko/strings.xml`, `android/app/src/main/res/values/strings.xml`, `docs/FINDINGS.md`, 옛 이름 검사의 허용 목록, `tools/ci/f30-allow.txt`, `tools/ci/f30-check.sh` | 보통: 백업 형식이 머지 조건(파일만 옮기고 diff 검사), 시험이 가장 많다 |
 | 3 | 작은 자리 옮김 | 4 | 536 | 4 | 5 | 2 | 3 | 없음 | 낮음 |
-| 4 | 기능 `monitorapp` | 6 | 594 | 11 | 2 | 6 | 11 | 없음 | 낮음 |
+| 4 | 기능 `monitorapp` | 6 | 594 | 11 | 2 | 5 | 11 | 없음 | 낮음 |
 | 5 | 기능 `input` 으로 합치기 | 8 | 1035 | 10 | 1 | 7 | 7 | `tools/ci/error-text-allow.txt` | 보통: `input ↔ shellinput` 물림이 생긴다 |
-| 6 | 기능 `session` | 10 | 926 | 17 | 12 | 7 | 6 | 없음 | 보통: 종료 순서, `process-check.py` 가 보는 이름 |
+| 6 | 기능 `session` | 10 | 926 | 17 | 12 | 6 | 6 | 없음 | 보통: 종료 순서, `process-check.py` 가 보는 이름 |
 | 7 | 화면 `screen.monitor` | 6 | 996 | 3 | 9 | 3 | 4 | `android/app/lint-baseline.xml` | 낮음: lint 기준선 경로 |
 | 8 | 화면 `screen.settings` | 7 | 1105 | 10 | 6 | 6 | 6 | 없음 | 낮음 |
 | 9 | 화면 `screen.moonlight`·`screen.terminal` | 3 | 1444 | 3 | 12 | 2 | 2 | `android/app/lint-baseline.xml` | 낮음: lint 기준선 경로 |
 | 10 | 화면 `screen.notice`·`screen.guide` | 5 | 1036 | 4 | 10 | 0 | 1 | `docs/FINDINGS.md` | 보통: package-private 멤버를 넓힐 것이 많다 |
-| 11 | 화면 `screen.phone` | 20 | 3874 | 14 | 21 | 6 | 12 | `android/app/lint-baseline.xml` | 높음: 크기, `PocketopActivity` 와 서로 package-private 를 부른다, lint 기준선 경로 |
-| 12 | 명령 `command` (다른 워커 뒤) | 4 | 1733 | 10 | 12 | 3 | 1 | `tools/ci/error-text-allow.txt` | 보통: 다른 워커의 파일과 겹친다 |
+| 11 | 화면 `screen.phone` | 20 | 3874 | 14 | 21 | 5 | 12 | `android/app/lint-baseline.xml` | 높음: 크기, `PocketopActivity` 와 서로 package-private 를 부른다, lint 기준선 경로 |
+| 12 | 명령 `command` (다른 워커 뒤) | 4 | 1733 | 10 | 12 | 2 | 1 | `tools/ci/error-text-allow.txt` | 보통: 다른 워커의 파일과 겹친다 |
 
-옮긴 묶음: 1 기반 `log` (#PR). 그 파일은 아래 표에서 새 자리에 있다.
+옮긴 묶음: 1 기반 `log` (#PR) · 2 기능 `backup` (#PR). 그 파일은 아래 표에서 새 자리에 있다.
 
 묶음마다 더 볼 것:
 
-- **2. 기능 `backup`**: 백업 형식(머지 조건)은 그대로다: 파일만 옮긴다. `guest/BackupEntries` 는 `CODING_STANDARDS.md` 에 경로째 나온다. `ImportSwap`(바꿔치기 되돌리기는 설치가 한다)·`GuestWork`(설치와 같이 잡는 자리)·`Trees` 는 `guest` 에 남겨 `backup → guest` 한쪽으로만 부르게 한다. 다만 `ImportSwap` 이 우분투 폴더 이름을 `BackupEntries.GUEST_DIR` 로 읽어 `guest → backup` 이 하나 남는다: 그 이름을 `guest` 쪽 상수로 두고 `BackupEntries` 가 그것을 쓰게 하면 풀린다(같은 값, 동작 그대로).
 - **3. 작은 자리 옮김**: 서로 다른 패키지로 가는 네 파일이라 하나씩 커밋한다. `TileIconFiles` 는 `docs/ARCHITECTURE.md` 의 그림에 나온다.
 - **4. 기능 `monitorapp`**: `MonitorApps` 는 `Session` 이 쥐고 `PocketopActivity` 가 연다. `DesktopApp`·`MoonlightApp` 이 `PocketopActivity` 를 아는 것(어긋남)은 옮긴 뒤에도 남는다: 경계 고침 카드의 몫.
 - **5. 기능 `input` 으로 합치기**: `InputCapture` 가 `shellinput` 의 받는 쪽을 쓰고 `shellinput` 은 `input.KeyStroke`·`KeyLocations` 를 써서 옮기면 `input ↔ shellinput` 이 물린다: 값 타입 둘을 아래로 떼거나 `InputCapture` 를 따로 두는 것은 경계 고침 카드. `KeyRoute` 는 `docs/ARCHITECTURE.md`·용어집에 나온다. `AndroidKeyGrab` 은 리플렉션으로 삼성 클래스를 찾는다(우리 이름과 무관, 옮겨도 된다).
@@ -57,7 +55,6 @@
 
 | 파일 | 갈 곳 | 묶음 | 까닭 | 표시 |
 |---|---|---|---|---|
-| `AndroidBackupPort` | `backup` | 2 | 백업 진행의 기기 쪽 |  |
 | `AndroidKeyGrab` | `input` | 5 | 키 잡기의 삼성 구현 |  |
 | `AndroidPhoneScreenSources` | `screen.phone` | 11 | 상태의 기기 쪽 원천 |  |
 | `AndroidPocketopQuit` | `session` | 6 | 종료의 기기 쪽 |  |
@@ -136,6 +133,21 @@
 | `WatchdogJob` |  |  | 진입점 (매니페스트·예약 작업) | 매니페스트 |
 | `WidgetSources` | `widget` | 3 | 앱에 든 위젯 원천 |  |
 | `package-info` |  |  |  |  |
+
+### `backup`
+
+| 파일 | 갈 곳 | 묶음 | 까닭 | 표시 |
+|---|---|---|---|---|
+| `AndroidBackupPort` |  |  |  |  |
+| `Backup` |  |  |  |  |
+| `BackupCipher` |  |  |  |  |
+| `BackupEntries` |  |  |  |  |
+| `BackupPrefs` |  |  |  |  |
+| `BackupRunner` |  |  |  |  |
+| `GuestTar` |  |  |  |  |
+| `ImportPrefs` |  |  |  |  |
+| `LastBackup` |  |  |  |  |
+| `Relocation` |  |  |  |  |
 
 ### `camera`
 
@@ -276,11 +288,6 @@
 
 | 파일 | 갈 곳 | 묶음 | 까닭 | 표시 |
 |---|---|---|---|---|
-| `Backup` | `backup` | 2 | 백업 파일 쓰기·풀기·복원 |  |
-| `BackupCipher` | `backup` | 2 | 백업 암호화 |  |
-| `BackupEntries` | `backup` | 2 | 백업 안의 이름 규칙 |  |
-| `BackupPrefs` | `backup` | 2 | 백업의 앱 설정 |  |
-| `BackupRunner` | `backup` | 2 | 백업 진행 (프로세스에 하나) |  |
 | `DesktopPack` |  |  |  |  |
 | `Fetch` |  |  |  |  |
 | `GlibcPatch` |  |  |  |  |
@@ -296,18 +303,14 @@
 | `GuestSocket` |  |  |  |  |
 | `GuestState` |  |  |  |  |
 | `GuestStop` |  |  |  |  |
-| `GuestTar` | `backup` | 2 | 백업의 우분투 칸을 tar 로 |  |
 | `GuestTimeZone` |  |  |  |  |
 | `GuestWork` |  |  |  |  |
-| `ImportPrefs` | `backup` | 2 | 다른 앱 백업의 설정 옮기기 |  |
 | `ImportSwap` |  |  |  |  |
 | `JobRecord` |  |  |  |  |
-| `LastBackup` | `backup` | 2 | 마지막 백업 날짜 |  |
 | `LinuxRuntime` |  |  |  |  |
 | `MarkedProcesses` |  |  |  |  |
 | `OldMcpEntries` |  |  |  |  |
 | `OneGzip` |  |  |  |  |
-| `Relocation` | `backup` | 2 | 백업 안 우분투를 이 앱 자리로 |  |
 | `RetiredFiles` |  |  |  |  |
 | `TarExtract` |  |  |  |  |
 | `TarReader` |  |  |  |  |

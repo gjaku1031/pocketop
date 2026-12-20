@@ -683,7 +683,7 @@ class PhoneScreen implements TileGrid.Listener {
         android.content.Context app = act.getApplicationContext();
         PocketopCommands commands = PocketopCommands.get(act);
         commands.screen.run(name, args, picked == null ? null : picked.toString(), reply -> {
-            if (reply.error && picked != null && name.equals("backup_export")) io.github.gjaku1031.pocketop.guest.Backup.deleteIfEmpty(app, picked);
+            if (reply.error && picked != null && name.equals("backup_export")) io.github.gjaku1031.pocketop.backup.Backup.deleteIfEmpty(app, picked);
             // 몇 분 걸리는 일은 그새 화면이 새로 만들어졌을 수 있다: 지금 화면에 알린다. 로그 꼬리 같은 뒷줄은 머리줄에 맞지 않아 첫 줄만
             if (reply.error && name.equals(SettingsUbuntu.RESTORE)) act.runOnUiThread(act::openGuide);   // 설치 가이드에서 고른 복원을 그만뒀다: 우분투 단계로 돌아간다
             if (reply.error) commands.tell(PhoneHeadline.Toast.WARN, reply.text.split("\n")[0]);

@@ -200,8 +200,8 @@ class JobsAndFilesTest {
     }
 
     // ---- 백업 ----
-    final io.github.gjaku1031.pocketop.guest.FakeBackupPort backupPort = new io.github.gjaku1031.pocketop.guest.FakeBackupPort();
-    final io.github.gjaku1031.pocketop.guest.BackupRunner backups = new io.github.gjaku1031.pocketop.guest.BackupRunner(backupPort, new io.github.gjaku1031.pocketop.guest.GuestWork());
+    final io.github.gjaku1031.pocketop.backup.FakeBackupPort backupPort = new io.github.gjaku1031.pocketop.backup.FakeBackupPort();
+    final io.github.gjaku1031.pocketop.backup.BackupRunner backups = new io.github.gjaku1031.pocketop.backup.BackupRunner(backupPort, new io.github.gjaku1031.pocketop.guest.GuestWork());
 
     Commands backup() { return backup(jobs()); }
 
@@ -214,7 +214,7 @@ class JobsAndFilesTest {
     boolean exported() { return backupPort.did.stream().anyMatch(d -> d.startsWith("export ")); }
 
     /** 백업이 풀려 있다 (다른 백업을 잡을 수 있다) */
-    void free() throws IOException { backups.tryStart(io.github.gjaku1031.pocketop.guest.BackupRunner.Kind.EXPORT).close(); }
+    void free() throws IOException { backups.tryStart(io.github.gjaku1031.pocketop.backup.BackupRunner.Kind.EXPORT).close(); }
 
     @Test void 백업_내보내기는_폰_허용과_폰에서_받은_비밀번호로만() throws IOException {
         phone.allow = false;
@@ -260,7 +260,7 @@ class JobsAndFilesTest {
         phone.secret = "pw-12345".toCharArray();
         Reply r = run(backup(), "backup import /sdcard/Download/Pocketop/b.pocketopbak");
         assertTrue(r.text.contains("예약됨"), r.text);
-        assertThrows(io.github.gjaku1031.pocketop.failure.ShownFailure.class, () -> backups.tryStart(io.github.gjaku1031.pocketop.guest.BackupRunner.Kind.EXPORT),
+        assertThrows(io.github.gjaku1031.pocketop.failure.ShownFailure.class, () -> backups.tryStart(io.github.gjaku1031.pocketop.backup.BackupRunner.Kind.EXPORT),
                 "예약한 일이 돌기 전에도 백업 중이다");
         later.get(0).run();
         assertTrue(backupPort.did.contains("restore /sdcard/Download/Pocketop/b.pocketopbak pw-12345 (잠긴 열쇠 둠)"), backupPort.did.toString());   // 명령(adb)으로 시작한 복원: 리뷰 B1

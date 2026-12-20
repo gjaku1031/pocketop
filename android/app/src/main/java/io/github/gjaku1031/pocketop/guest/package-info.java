@@ -3,8 +3,8 @@
  * <ul>
  * <li>{@link io.github.gjaku1031.pocketop.guest.LinuxRuntime}: 실행 인자·바인드·환경 변수, 가짜 렌더 노드.</li>
  * <li>{@link io.github.gjaku1031.pocketop.guest.GlibcPatch}: seccomp·SELinux 회피용 ld.so/libc 패치 (docs/adr/0004).</li>
- * <li>{@link io.github.gjaku1031.pocketop.guest.Backup}: Pocketop 백업 — 설정·앱 파일·우분투를 비밀번호로 암호화한 파일 하나로 내보내기·가져오기 (#231).
- * 이름 규칙 {@link io.github.gjaku1031.pocketop.guest.BackupEntries}, 설정 {@link io.github.gjaku1031.pocketop.guest.BackupPrefs}, 암호화 {@link io.github.gjaku1031.pocketop.guest.BackupCipher}.</li>
+ * <li>{@link io.github.gjaku1031.pocketop.backup.Backup}: Pocketop 백업 — 설정·앱 파일·우분투를 비밀번호로 암호화한 파일 하나로 내보내기·가져오기 (#231).
+ * 이름 규칙 {@link io.github.gjaku1031.pocketop.backup.BackupEntries}, 설정 {@link io.github.gjaku1031.pocketop.backup.BackupPrefs}, 암호화 {@link io.github.gjaku1031.pocketop.backup.BackupCipher}.</li>
  * <li>설치 (docs/adr/0024): {@link io.github.gjaku1031.pocketop.guest.GuestInstall} 이 1단계(공식 base)·2단계(데스크탑 팩)를 돌린다.
  *     받는 것의 고정값 {@link io.github.gjaku1031.pocketop.guest.GuestManifest}, 받기 {@link io.github.gjaku1031.pocketop.guest.Fetch}, 풀기 {@link io.github.gjaku1031.pocketop.guest.TarExtract}
  *     (+ 팩 규칙 {@link io.github.gjaku1031.pocketop.guest.DesktopPack}), 어디까지 됐는지 {@link io.github.gjaku1031.pocketop.guest.GuestState}.</li>

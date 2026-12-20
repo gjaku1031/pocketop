@@ -983,7 +983,7 @@
     <string name="fetch_too_big">The file is larger than expected (it may be a different file)</string>
     <string name="fetch_dropped">Connection lost during the download</string>
 
-    <!-- 백업 (guest/Backup*): 진행 줄과 실패 -->
+    <!-- 백업 (backup/Backup*): 진행 줄과 실패 -->
     <string name="backup_busy">Another backup is still running. Call this again when it’s done</string>
     <string name="backup_needs_screen">Open Pocketop on the phone once, then call this again (the Ubuntu desktop has to be closed first, and that needs Pocketop open on the phone)</string>
     <string name="backup_export_failed">Couldn’t export the backup</string>

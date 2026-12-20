@@ -16,7 +16,7 @@ import io.github.gjaku1031.pocketop.terminal.TerminalBackend;
  * Activity 는 {@link #attach} 와 {@link #detach} 만 알린다. 새 Activity 의 onCreate 가 옛 Activity 의 onDestroy 보다
  * 먼저 올 수 있어서, 누가 지금 붙어 있는지는 여기서만 정한다. 메인 스레드 전용.
  */
-final class Session {
+public final class Session {
     static final String TAG = "PocketopSession";
     /** 셸이 끝난 뒤 새 셸을 띄우기까지 (ms) */
     private static final long RESTART_DELAY_MS = 300;
@@ -69,12 +69,12 @@ final class Session {
     }
 
     /** 이 프로세스의 세션, 아직 없으면 null (만들지 않는다: 화면 없이 세션을 만들면 안 되는 곳, #480 T21 백업 진행). 메인 스레드 */
-    static Session ifMade() { return instance; }
+    public static Session ifMade() { return instance; }
 
     Session(Platform platform) { this.platform = platform; }
 
     /** 화면(Activity)이 붙어 있다. 메인 스레드 */
-    boolean hasUi() { return attached != null; }
+    public boolean hasUi() { return attached != null; }
 
     /** 머리줄의 잠깐 알림이 사라질 때 다시 그리기 예약 (필드 초기화에서 platform 을 바로 잡을 수 없어 메서드로) */
     private void headlineLater(long ms, Runnable r) { platform.later(ms, r); }
@@ -158,10 +158,10 @@ final class Session {
     io.github.gjaku1031.pocketop.web.BrowserOpen browser() { return browser; }
 
     /** 머리줄 module (#461): 상태·잠깐 알림·알릴 것 없을 때 글을 한 목록으로 */
-    PhoneHeadline headline() { return headline; }
+    public PhoneHeadline headline() { return headline; }
 
     /** 모니터 앱 module (#163): 바꾸기·앞·데스크탑 내리기·앱별 입력 */
-    MonitorApps apps() { return apps; }
+    public MonitorApps apps() { return apps; }
 
     /** 지금 모니터 앱 ({@link MonitorApps#app}) */
     MonitorApp monitorApp() { return apps.app(); }

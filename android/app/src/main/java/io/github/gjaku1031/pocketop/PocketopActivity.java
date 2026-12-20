@@ -28,7 +28,7 @@ import io.github.gjaku1031.pocketop.ui.Fonts;
  * 폰 터미널의 셸·모니터 앱·알림은 {@link Session} 이 쥐고, 이 Activity 는 onCreate 에 붙고 onDestroy 에 떨어진다.
  */
 public class PocketopActivity extends Activity implements Session.Ui, MouseController.Host {
-    static final String TAG = "Pocketop";
+    public static final String TAG = "Pocketop";
     /** 키가 어디로 갔는지 (Cmd 조합·F2, 폰 관문 #26 이 읽는다) */
     static final String KEY_TAG = "PocketopKeys";
 
@@ -764,7 +764,7 @@ public class PocketopActivity extends Activity implements Session.Ui, MouseContr
     void pickBackup(boolean restore) {
         Intent i = new Intent(restore ? Intent.ACTION_OPEN_DOCUMENT : Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
                 .setType(restore ? "*/*" : "application/octet-stream");   // .pocketopbak 은 시스템이 모르는 종류라 열 때는 거르지 않는다
-        if (!restore) i.putExtra(Intent.EXTRA_TITLE, io.github.gjaku1031.pocketop.guest.Backup.newName());
+        if (!restore) i.putExtra(Intent.EXTRA_TITLE, io.github.gjaku1031.pocketop.backup.Backup.newName());
         openPicker(i, restore ? PICK_RESTORE : PICK_BACKUP);
     }
 

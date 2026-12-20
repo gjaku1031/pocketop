@@ -1,7 +1,7 @@
 # 옛 이름 검사(tools/ci/deck-check.py)의 허용 목록 (#201). 형식: 경로 glob<탭>정규식<탭>까닭. 정규식이 맞는 범위 안의 걸린 것(deck·덱·치환 흉터·긴 스레드 이름)만 지나간다.
 
 # 옛 백업을 알아보고 읽지 못한다고 알린다 (읽지는 않는다)
-android/app/src/main/java/io/github/gjaku1031/pocketop/guest/BackupCipher.java	"DECKBK01"	이름을 바꾸기 전(0.5.3 이하) 백업의 머리: 알아보고 읽지 못한다고 알린다
+android/app/src/main/java/io/github/gjaku1031/pocketop/backup/BackupCipher.java	"DECKBK01"	이름을 바꾸기 전(0.5.3 이하) 백업의 머리: 알아보고 읽지 못한다고 알린다
 
 # 물러난 게스트 파일 목록의 주석
 guest/assets/retired-files.list	이전 앱 Deck	물러난 게스트 파일: 이전 앱의 해시도 적는다는 주석

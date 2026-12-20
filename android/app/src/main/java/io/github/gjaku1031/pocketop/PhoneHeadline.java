@@ -22,12 +22,12 @@ import java.util.concurrent.CopyOnWriteArrayList;
  * 안드로이드 없이 시험한다. 아무 스레드에서나 부른다. 바뀌면(알림이 오고 사라짐, 진행 글) {@link #addObserver} 로 단 것을 부른다.
  * 누르면 아무 일 없다 — 할 일이 있으면 어느 화면에서 하는지를 글로 알린다 (#31).
  */
-final class PhoneHeadline {
+public final class PhoneHeadline {
     /**
      * 잠깐 알림의 종류 (부르는 쪽이 정한다). 더 새 알림이 오면 그것으로 바뀌고, 같은 글이 또 와도 그때부터 다시 센다.
      * 수명 동안은 진행 글과 주황 '알릴 것' 보다 앞이다. 진행 글은 열쇠가 있는 다른 길 ({@link #progress})
      */
-    enum Toast {
+    public enum Toast {
         /** 결과·안내: {@value #TOAST_MS}ms 회색 */
         INFO,
         /** 실패·경고: {@value #TOAST_MS}ms 주황. 그동안 회색 알림에 밀리지 않는다 (회색은 밑에서 제 수명만큼 기다린다) */
@@ -75,7 +75,7 @@ final class PhoneHeadline {
     }
 
     /** 잠깐 알림 하나 (로그에도 남긴다는 부르는 쪽 몫). 아무 스레드에서나 */
-    void toast(Toast kind, String text) {
+    public void toast(Toast kind, String text) {
         synchronized (this) {
             long now = clock.nowMs();
             Shown t = new Shown(kind, text, now);
@@ -90,7 +90,7 @@ final class PhoneHeadline {
      * 진행 글 (백업 중 등): 낸 쪽이 {@link #progressEnd} 로 끝낼 때까지 회색으로 남는다. 같은 열쇠면 글만 바꾼다.
      * 그 사이 온 잠깐 알림은 앞에 보였다가 수명이 끝나면 진행 글이 다시 보인다. 열쇠가 여럿이면 나중에 바뀐 것
      */
-    void progress(String key, String text) {
+    public void progress(String key, String text) {
         synchronized (this) {
             if (text.equals(progress.get(key))) return;
             progress.remove(key);
@@ -100,7 +100,7 @@ final class PhoneHeadline {
     }
 
     /** 그 열쇠의 진행 글을 끝낸다 (없으면 아무 일 없다) */
-    void progressEnd(String key) {
+    public void progressEnd(String key) {
         synchronized (this) {
             if (progress.remove(key) == null) return;
         }

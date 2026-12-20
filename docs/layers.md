@@ -89,7 +89,6 @@
 | `Session`, `AndroidSessionPlatform`, `SessionNotice`, `KeepAwake`, `PocketopOff`, `PocketopQuit`, `AndroidPocketopQuit`, `QuitLater`, `QuitWait`, `TimeZoneWatch` | 기능 | 세션과 종료 (`session`) |
 | `MonitorApps`, `MonitorApp`, `MonitorModes`, `DesktopApp`, `MoonlightApp`, `MonitorNotice` | 기능 | 모니터 앱 (`monitorapp`) |
 | `InputCapture`, `KeyRoute`, `RouteTally`, `KeyGrab`, `AndroidKeyGrab`, `KeyboardLayoutWatch`, `DesktopText`, `MouseLagProbe` | 기능 | 입력 (`input`) |
-| `AndroidBackupPort` | 기능 | 백업의 기기 쪽 (`backup`) |
 | `WidgetSources`, `SideClock` | 기능 | 위젯 원천 (`widget`) |
 | `TileIconFiles` | 기능 | 타일 아이콘 파일 (`settings`) |
 | `DebugFiles` | 기능 | 진단 로그 복사 (`report`) |

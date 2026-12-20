@@ -33,13 +33,13 @@ public final class GuestFiles {
         boolean works(File staged);
     }
 
-    static final class Entry {
+    public static final class Entry {
         final int mode;
-        final String path;
+        public final String path;
         Entry(int mode, String path) { this.mode = mode; this.path = path; }
     }
 
-    static List<Entry> index(Source src) throws IOException {
+    public static List<Entry> index(Source src) throws IOException {
         List<Entry> out = new ArrayList<>();
         String text;
         try (InputStream in = src.open(INDEX)) {
