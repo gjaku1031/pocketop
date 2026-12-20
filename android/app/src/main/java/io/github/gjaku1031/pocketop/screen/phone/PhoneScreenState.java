@@ -1,5 +1,6 @@
-package io.github.gjaku1031.pocketop;
+package io.github.gjaku1031.pocketop.screen.phone;
 
+import io.github.gjaku1031.pocketop.R;
 import io.github.gjaku1031.pocketop.camera.CameraList;
 import io.github.gjaku1031.pocketop.media.MicChoice;
 import io.github.gjaku1031.pocketop.monitorapp.MonitorApp;
@@ -22,20 +23,20 @@ import java.util.Set;
  * </ul>
  * 안드로이드 클래스를 쓰지 않는다 (단위 시험).
  */
-final class PhoneScreenState {
+public final class PhoneScreenState {
     /** 오디오 출력 장치 하나: 고를 열쇠({@code AudioOut.key})와 보일 이름 */
     static final class Output {
-        final String key, label;
+        public final String key, label;
         Output(String key, String label) { this.key = key; this.label = label; }
     }
 
     /** 오디오 출력 페이지의 한 줄. 이 목록이 바뀔 때만 그 페이지를 다시 만든다 */
-    static final class AudioRow {
-        final String key, label;
+    public static final class AudioRow {
+        public final String key, label;
         /** 줄 아래 작은 글 (자동 줄의 '지금: …'), 없으면 null */
         final String sub;
         /** 고른 줄 */
-        final boolean on;
+        public final boolean on;
 
         AudioRow(String key, String label, String sub, boolean on) {
             this.key = key; this.label = label; this.sub = sub; this.on = on;
@@ -134,7 +135,7 @@ final class PhoneScreenState {
 
 
     /** 오디오 출력 페이지의 줄: 맨 위 자동(지금 나가는 곳), 그 아래 출력 장치. 고른 줄이 켜짐 */
-    List<AudioRow> audioRows() {
+    public List<AudioRow> audioRows() {
         List<AudioRow> rows = new ArrayList<>();
         rows.add(new AudioRow(AUTO, Texts.get(R.string.pocketop_audio_auto), Texts.get(R.string.pocketop_audio_now, audioNow == null ? Texts.get(R.string.pocketop_audio_default) : audioNow), AUTO.equals(audioTarget)));
         for (Output o : outputs) rows.add(new AudioRow(o.key, o.label, null, o.key.equals(audioTarget)));
@@ -157,7 +158,7 @@ final class PhoneScreenState {
     }
 
     /** 묶음 만들기. 빈 값은 조용한 기본 (시험이 필요한 것만 바꾼다) */
-    static final class Builder {
+    public static final class Builder {
         PhoneScreenTiles.Page page = PhoneScreenTiles.Page.HOME;
         PhoneHeadline.State headline = new PhoneHeadline.State(false, PhoneHeadline.Guest.OK,
                 io.github.gjaku1031.pocketop.pacesetter.PacesetterStatus.APPLIED, false);
@@ -178,17 +179,17 @@ final class PhoneScreenState {
         SettingsPage.Values settings;
 
         Builder page(PhoneScreenTiles.Page p) { page = p; return this; }
-        Builder headline(PhoneHeadline.State h) { headline = h; return this; }
-        Builder app(MonitorApp a, String moon) { app = a; moonLabel = moon; return this; }
+        public Builder headline(PhoneHeadline.State h) { headline = h; return this; }
+        public Builder app(MonitorApp a, String moon) { app = a; moonLabel = moon; return this; }
         Builder capture(boolean m, boolean k) { mouse = m; keyboard = k; return this; }
-        Builder desktopInstalled(boolean d) { desktopInstalled = d; return this; }
+        public Builder desktopInstalled(boolean d) { desktopInstalled = d; return this; }
         Builder desktopFailed(boolean f) { desktopFailed = f; return this; }
         Builder audio(String target, String now) { audioTarget = target == null ? AUTO : target; audioNow = now; return this; }
         Builder output(String key, String label) { outputs.add(new Output(key, label)); return this; }
         Builder mic(String key, List<MicChoice.Entry> list) { micKey = key; mics = list; return this; }
         Builder camera(String key, String orient, List<CameraList.Entry> list) { cameraKey = key; orientation = orient; cams = list; return this; }
         Builder monitor(MonitorSummary m) { monitor = m; return this; }
-        Builder desktopLimit(PhoneScreenGather.DesktopLimit l) { desktopLimit = l; return this; }
+        public Builder desktopLimit(PhoneScreenGather.DesktopLimit l) { desktopLimit = l; return this; }
         Builder side(boolean on) { side = on; return this; }
         Builder homeTiles(String saved) { homeTiles = saved; return this; }
         Builder desktopTiles(String saved) { desktopTiles = saved; return this; }
@@ -196,6 +197,6 @@ final class PhoneScreenState {
         Builder notices(NoticeBoard n) { notices = n; return this; }
         Builder settings(SettingsPage.Values v) { settings = v; return this; }
 
-        PhoneScreenState build() { return new PhoneScreenState(this); }
+        public PhoneScreenState build() { return new PhoneScreenState(this); }
     }
 }

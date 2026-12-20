@@ -6,6 +6,8 @@ import io.github.gjaku1031.pocketop.gui.GuiCommands;
 import io.github.gjaku1031.pocketop.input.MouseCircle;
 import io.github.gjaku1031.pocketop.monitorapp.MonitorApp;
 import io.github.gjaku1031.pocketop.moonlight.MoonlightStream;
+import io.github.gjaku1031.pocketop.screen.phone.PhoneHeadline;
+import io.github.gjaku1031.pocketop.screen.phone.PhoneScreenTiles;
 import io.github.gjaku1031.pocketop.text.NotShown;
 
 import java.util.function.BiFunction;
@@ -21,7 +23,7 @@ import java.util.function.Supplier;
  * (DebugCommandsTest). 붙이기는 주인이 한다 (PocketopDebugWords·PhoneScreen).
  */
 @NotShown("디버그 인텐트의 답과 로그")
-final class DebugWords {
+public final class DebugWords {
     private DebugWords() { }
 
     /** 메인 스레드에서 나중에 (누르고 떼기 사이) */
@@ -284,12 +286,12 @@ final class DebugWords {
 
     // ================= gui 낱말: 폰 화면·머리줄·모니터 =================
     /** headline claude|keyboard|…|off (#303): 폰 머리줄 상태 글을 그 경우로. 빈 값 = off (진짜 값) */
-    static Word headline(Function<String, String> fake) {
+    public static Word headline(Function<String, String> fake) {
         return rest -> fake.apply(first(rest, "off"));
     }
 
     /** 폰 화면 페이지 (#303 스크린샷): 모니터 앱은 그대로, 폰만. show = 그 페이지로 가고 그린 타일·줄 (실기 비교, #482). 빈 값 = home */
-    static Word page(Function<PhoneScreenTiles.Page, String> show) {
+    public static Word page(Function<PhoneScreenTiles.Page, String> show) {
         return rest -> {
             String name = first(rest, "home");
             PhoneScreenTiles.Page p;
@@ -303,7 +305,7 @@ final class DebugWords {
      * 머리줄 잠깐 알림 (#461 실기): toast info|warn &lt;글&gt; = 5초 뒤 사라진다, toast progress &lt;글&gt; = 진행 글, toast end = 진행 글 끝.
      * progress 는 글, null 이면 진행 글 끝
      */
-    static Word toast(BiFunction<PhoneHeadline.Toast, String, String> toast, Function<String, String> progress) {
+    public static Word toast(BiFunction<PhoneHeadline.Toast, String, String> toast, Function<String, String> progress) {
         return rest -> {
             String[] a = rest.split("\\s+");
             if (a.length == 1 && a[0].equals("end")) return progress.apply(null);
@@ -329,7 +331,7 @@ final class DebugWords {
      * 모니터 화면 한 줄 (#337 폰 관문). monitor notice [글] = 폰 화면의 모니터 상태 창을 그 글로 (#464, 빈 글이면 '외부 모니터 없음'),
      * monitor rates = 폰 화면의 주사율 목록 창 (#474), monitor help = 폰 화면의 케이블 안내 창 (#143)
      */
-    static Word monitor(Supplier<String> state, Function<String, String> notice, Supplier<String> rates, Supplier<String> help) {
+    public static Word monitor(Supplier<String> state, Function<String, String> notice, Supplier<String> rates, Supplier<String> help) {
         return rest -> {
             String[] a = rest.split("\\s+");
             if (a.length == 1 && a[0].equals("rates")) return rates.get();

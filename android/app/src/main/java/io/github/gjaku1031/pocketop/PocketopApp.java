@@ -5,6 +5,7 @@ import android.app.Application;
 import io.github.gjaku1031.pocketop.guest.LinuxRuntime;
 import io.github.gjaku1031.pocketop.backup.AndroidBackupPort;
 import io.github.gjaku1031.pocketop.report.DebugFiles;
+import io.github.gjaku1031.pocketop.screen.phone.PhoneHeadline;
 import io.github.gjaku1031.pocketop.session.Session;
 
 /** 앱 전체에서 쓰는 Context 를 우분투 런타임과 화면 틀 글꼴에 넘긴다. 프로세스에 하나인 모니터 module·기준 화면 일꾼·도는 주사율·백업 진행 module 을 쥔다 */
@@ -111,13 +112,13 @@ public class PocketopApp extends Application {
     private io.github.gjaku1031.pocketop.favourite.FavouriteRuns favourites;
 
     /** 즐겨찾기 타일이 우분투에서 하는 일 (#157). 메인 스레드에서 */
-    io.github.gjaku1031.pocketop.favourite.AndroidFavouritePort favouritePort() {
+    public io.github.gjaku1031.pocketop.favourite.AndroidFavouritePort favouritePort() {
         if (favouritePort == null) favouritePort = new io.github.gjaku1031.pocketop.favourite.AndroidFavouritePort(text -> toast(PhoneHeadline.Toast.WARN, text));
         return favouritePort;
     }
 
     /** 즐겨찾기 타일을 누른 뒤 (#157). 메인 스레드에서 */
-    io.github.gjaku1031.pocketop.favourite.FavouriteRuns favourites() {
+    public io.github.gjaku1031.pocketop.favourite.FavouriteRuns favourites() {
         if (favourites == null) favourites = new io.github.gjaku1031.pocketop.favourite.FavouriteRuns(favouritePort());
         return favourites;
     }

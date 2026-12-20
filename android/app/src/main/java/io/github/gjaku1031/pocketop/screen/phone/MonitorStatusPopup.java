@@ -1,4 +1,4 @@
-package io.github.gjaku1031.pocketop;
+package io.github.gjaku1031.pocketop.screen.phone;
 
 /**
  * 모니터 상태 창을 언제 띄우고 닫는지 (#464 결정 9): 예전엔 머리줄이 알릴 것이 없을 때 '외부 모니터 없음'·'모니터 분리됨'·'깨어나는 중'·

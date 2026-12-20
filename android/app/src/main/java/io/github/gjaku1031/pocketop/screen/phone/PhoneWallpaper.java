@@ -1,4 +1,4 @@
-package io.github.gjaku1031.pocketop;
+package io.github.gjaku1031.pocketop.screen.phone;
 
 import android.content.Context;
 import android.graphics.Bitmap;
@@ -9,6 +9,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.util.Log;
 
+import io.github.gjaku1031.pocketop.R;
 import io.github.gjaku1031.pocketop.failure.FailureText;
 import io.github.gjaku1031.pocketop.failure.ShownFailure;
 import io.github.gjaku1031.pocketop.settings.PocketopSettings;
@@ -28,7 +29,7 @@ import java.util.function.Consumer;
  * {@link PocketopSettings#PHONE_WALLPAPER} 에 적는다. 앞의 그림은 지운다. 모니터 바탕은 KDE 의 바탕화면 설정에서 한다 (ADR-0069, PRD 결정 114).
  * 파일 일은 한 줄로 차례대로 한다: 메인 스레드에서 하지 않는다
  */
-final class PhoneWallpaper {
+public final class PhoneWallpaper {
     private static final String TAG = "PocketopWallpaper";
     /** 읽을 때의 긴 변. 저장하는 그림은 이보다 훨씬 작다 ({@link Wallpaper}) */
     private static final int SIDE = 1024;
@@ -69,7 +70,7 @@ final class PhoneWallpaper {
      *
      * @param c 아무 Context
      */
-    static void clear(Context c) {
+    public static void clear(Context c) {
         Context app = c.getApplicationContext();
         WRITES.execute(() -> {
             put(app, "");

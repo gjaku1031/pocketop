@@ -24,9 +24,9 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
-import io.github.gjaku1031.pocketop.PhoneHeadline;
-import io.github.gjaku1031.pocketop.PhoneScreen;
-import io.github.gjaku1031.pocketop.PhoneScreenTiles;
+import io.github.gjaku1031.pocketop.screen.phone.PhoneHeadline;
+import io.github.gjaku1031.pocketop.screen.phone.PhoneScreen;
+import io.github.gjaku1031.pocketop.screen.phone.PhoneScreenTiles;
 import io.github.gjaku1031.pocketop.PocketopActivity;
 import io.github.gjaku1031.pocketop.R;
 import io.github.gjaku1031.pocketop.input.InputCapture;

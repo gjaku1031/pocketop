@@ -1,4 +1,4 @@
-package io.github.gjaku1031.pocketop;
+package io.github.gjaku1031.pocketop.screen.phone;
 
 import android.graphics.Typeface;
 import android.graphics.drawable.ColorDrawable;
@@ -12,7 +12,12 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
-import io.github.gjaku1031.pocketop.PhoneScreenTiles.Page;
+import io.github.gjaku1031.pocketop.DebugCommands;
+import io.github.gjaku1031.pocketop.DebugWords;
+import io.github.gjaku1031.pocketop.PocketopActivity;
+import io.github.gjaku1031.pocketop.PocketopCommands;
+import io.github.gjaku1031.pocketop.R;
+import io.github.gjaku1031.pocketop.screen.phone.PhoneScreenTiles.Page;
 import io.github.gjaku1031.pocketop.favourite.Favourite;
 import io.github.gjaku1031.pocketop.input.InputCapture;
 import io.github.gjaku1031.pocketop.moonlight.StreamMenu;
@@ -49,7 +54,7 @@ public class PhoneScreen implements TileGrid.Listener {
     final PocketopActivity act;
     private final Session session;
     /** 폰 화면 전체: [왼쪽 2/3 | 오른쪽 1/3] 이나 왼쪽만, 그 위에 모니터 상태 창이 덮인다 */
-    final FrameLayout root;
+    public final FrameLayout root;
     final TextView title, status;
     /** 타일·머리줄 아이콘 글꼴 (#462: 터미널 글꼴과 무관하게 늘 내장 OpenMono Nerd, {@link PocketopActivity#iconTypeface}) */
     private final Typeface iconFace;
@@ -104,7 +109,7 @@ public class PhoneScreen implements TileGrid.Listener {
      * 폰 화면 상태 모으기 (#485): 묶음과 '바뀌었다' 알림. 원천마다 읽기·구독은 그 안({@link AndroidPhoneScreenSources}). 보이는 동안만 구독한다.
      * Activity 는 제가 쥔 값(모니터 상태 글·소리 출력 고름·화면 돌아옴)만 여기에 알린다
      */
-    final PhoneScreenGather gather;
+    public final PhoneScreenGather gather;
     /** 폰 화면 다시 그리기 하나 (#458): 묶음을 받아 머리줄과 모든 페이지를 그린다 */
     private final PhoneScreenPages drawn = new PhoneScreenPages(new PhoneScreenPages.Screen() {
         @Override public void headline(PhoneHeadline.State s) { refreshHeadline(s); }
@@ -116,7 +121,7 @@ public class PhoneScreen implements TileGrid.Listener {
         @Override public void notices(List<NoticeBoard.Row> rows) { noticePage.show(rows); }
         @Override public void settings(SettingsPage.Values v) { settingsView.show(v); }
     });
-    PhoneScreen(PocketopActivity act, Session session, Typeface iconFace) {
+    public PhoneScreen(PocketopActivity act, Session session, Typeface iconFace) {
         this.iconFace = iconFace;
         this.act = act;
         this.session = session;
@@ -338,7 +343,7 @@ public class PhoneScreen implements TileGrid.Listener {
 
     // ================= 화면 전환 =================
     /** 시작 페이지 ({@link PhoneScreenTiles#startPage}: 모니터에 떠 있는 앱의 페이지, #102) 로 간다 */
-    void showStartPage() {
+    public void showStartPage() {
         Page p = PhoneScreenTiles.startPage(session.monitorApp());
         android.util.Log.i(PocketopActivity.TAG, "폰 시작 페이지 " + p + " (모니터 앱 " + session.monitorApp() + ")");
         show(p);
@@ -380,7 +385,7 @@ public class PhoneScreen implements TileGrid.Listener {
     }
 
     /** 뒤로 키: 모니터 상태 창·케이블 안내 창·고르기 창이 떠 있으면 창부터 닫는다 */
-    boolean onBackKey() {
+    public boolean onBackKey() {
         if (popup.getVisibility() == View.VISIBLE) { closePopup(); return true; }
         if (cablePopup.getVisibility() == View.VISIBLE) { closeCableHelp(); return true; }
         if (pickPopup.getVisibility() == View.VISIBLE) { closePick(); return true; }
@@ -503,7 +508,7 @@ public class PhoneScreen implements TileGrid.Listener {
      * 주사율 목록 창(#474) 디버그 명령을 붙인다. gui monitor 의 모니터 화면 한 줄(#337)도 여기: 답에 폰 화면 창을 함께 쓰는 낱말이다
      */
     @NotShown("디버그 인텐트의 답")
-    void attachDebug(DebugCommands d) {
+    public void attachDebug(DebugCommands d) {
         d.attach("usage", widgets.sources::debug);
         d.attach("widget", widgets::debug);
         d.attach("headline", DebugWords.headline(this::fakeHeadline));
@@ -539,7 +544,7 @@ public class PhoneScreen implements TileGrid.Listener {
     }
 
     /** 붙인 낱말을 뗀다 (Activity 가 떠날 때) */
-    void detachDebug(DebugCommands d) {
+    public void detachDebug(DebugCommands d) {
         for (String w : DEBUG_WORDS) d.detach(w);
     }
 
@@ -603,7 +608,7 @@ public class PhoneScreen implements TileGrid.Listener {
 
     // ================= 알림 (#16) =================
     /** 알림 타일·시스템 알림 누름: 기다리는 요청이 있으면 폰 모달이 차례로, 없으면 지난 알림 목록 (결정 41) */
-    void openNotices() {
+    public void openNotices() {
         if (act.modal.open()) return;
         show(Page.NOTICES);
         io.github.gjaku1031.pocketop.notice.AndroidNotices.of(act).notices.markRead();
@@ -627,14 +632,14 @@ public class PhoneScreen implements TileGrid.Listener {
     }
 
     /** 바탕을 칠한다: 배경 그림이 있으면 그림, 없으면 고른 배경색. 타일 페이지는 바탕을 칠하지 않아 이것이 비친다 */
-    void paint() {
+    public void paint() {
         PocketopLook look = act.look();
         Wallpaper picture = Wallpaper.open(PocketopSettings.wallpapers(act), look.wallpaper(), look.colors());
         root.getChildAt(0).setBackground(picture != null ? picture : new ColorDrawable(look.colors().get(PocketopColors.Shade.BACKGROUND)));
     }
 
     /** 언어가 바뀌었다: 한 번 적고 두는 글을 고친다. 나머지는 바로 뒤의 다시 그리기가 고친다 */
-    void relabel() {
+    public void relabel() {
         title.setText(PhoneScreenTiles.title(tiles.page()));
         popupTitle.setText(MonitorSummary.title());
         noticeClear.setText(Texts.get(R.string.notice_clear));
@@ -676,7 +681,7 @@ public class PhoneScreen implements TileGrid.Listener {
     }
 
     /** 배경 사진을 갤러리에서 골랐다 */
-    void pickedPhoto(android.net.Uri photo) {
+    public void pickedPhoto(android.net.Uri photo) {
         PhoneWallpaper.pick(act, photo, why -> { if (!act.isDestroyed()) act.toast(PhoneHeadline.Toast.WARN, why); });
     }
 
@@ -710,13 +715,13 @@ public class PhoneScreen implements TileGrid.Listener {
     }
 
     /** 설치 가이드의 '백업에서 가져오기' (#24) */
-    void restoreFromGuide() { if (free()) act.pickBackup(true); }
+    public void restoreFromGuide() { if (free()) act.pickBackup(true); }
 
     /** 설정의 글꼴·테마 파일을 시스템 파일 창에서 골랐다 */
-    void pickedFor(String command, android.net.Uri file) { command(command, java.util.Map::of, file); }
+    public void pickedFor(String command, android.net.Uri file) { command(command, java.util.Map::of, file); }
 
     /** 시스템 파일 창에서 백업을 골랐다 */
-    void picked(boolean restore, android.net.Uri file) {
+    public void picked(boolean restore, android.net.Uri file) {
         if (!restore) { command("backup_export", java.util.Map::of, file); return; }
         nowOrLater(null, SettingsUbuntu.RESTORE, file);
     }
@@ -764,11 +769,11 @@ public class PhoneScreen implements TileGrid.Listener {
     int picks() { return picks; }
 
     /** 홈에 그린 타일 */
-    List<TileGrid.Tile> homeTiles() { return home.tiles; }
+    public List<TileGrid.Tile> homeTiles() { return home.tiles; }
 
     // ================= 명령이 부르는 길 (ADR-0070 결정 2) =================
     /** @return 명령 {@code tile list} 가 보이는 타일: 홈과 데스크톱 페이지에 그린 것 */
-    List<TileGrid.Tile> commandTiles() {
+    public List<TileGrid.Tile> commandTiles() {
         List<TileGrid.Tile> out = new java.util.ArrayList<>(home.tiles);
         out.addAll(desktop.tiles);
         return out;
@@ -779,7 +784,7 @@ public class PhoneScreen implements TileGrid.Listener {
      * @param id 홈이나 데스크톱 페이지의 타일 id
      * @return 그런 타일이 없으면 false
      */
-    boolean pressTile(String id) {
+    public boolean pressTile(String id) {
         for (TileGrid.Tile t : commandTiles()) {
             if (!t.id.equals(id)) continue;
             onTile(t);
@@ -789,7 +794,7 @@ public class PhoneScreen implements TileGrid.Listener {
     }
 
     /** @param on 오른쪽 칸을 연다/닫는다: 설정 › 모양의 스위치와 같은 길 (명령 {@code side}) */
-    void showSide(boolean on) { widgets.showSide(on); }
+    public void showSide(boolean on) { widgets.showSide(on); }
 
     /**
      * 명령 {@code favourite add}: 즐겨찾기 타일을 홈 끝에 만든다 ({@link FavouriteDesk#addFromCommand}).
@@ -798,13 +803,13 @@ public class PhoneScreen implements TileGrid.Listener {
      * @param value 할 일
      * @return 만들 수 없는 이유. 만들었으면 null
      */
-    String addFavourite(io.github.gjaku1031.pocketop.favourite.Favourite.Kind kind, String name, String value) { return favourites.addFromCommand(kind, name, value); }
+    public String addFavourite(io.github.gjaku1031.pocketop.favourite.Favourite.Kind kind, String name, String value) { return favourites.addFromCommand(kind, name, value); }
 
     /**
      * @param id 즐겨찾기 타일 id
      * @return 지운다 (명령 {@code favourite remove}). 없는 타일이면 false
      */
-    boolean removeFavourite(String id) { return favourites.removeById(id); }
+    public boolean removeFavourite(String id) { return favourites.removeById(id); }
 
     // ================= 아이콘 이미지 (사용자 12-15) =================
     /** 즐겨찾기가 아닌 홈 타일을 꾹 눌러 제자리에 놓았다: 고칠 수 있는 것은 아이콘 이미지뿐이다 */
@@ -821,10 +826,10 @@ public class PhoneScreen implements TileGrid.Listener {
     }
 
     /** 그 타일을 기본 아이콘으로. 그림이 없으면 아무 일 없다 */
-    void dropTileIcon(String id) { TileIconFiles.drop(act, id, name -> { if (name != null) tileIconChanged(name); }); }
+    public void dropTileIcon(String id) { TileIconFiles.drop(act, id, name -> { if (name != null) tileIconChanged(name); }); }
 
     /** 갤러리에서 그 타일의 아이콘 이미지를 골랐다. 그새 홈에서 사라진 타일이면 버린다 */
-    void pickedTileIcon(String id, android.net.Uri photo) {
+    public void pickedTileIcon(String id, android.net.Uri photo) {
         if (home.tiles.stream().noneMatch(t -> t.id.equals(id))) return;
         TileIconFiles.save(act, id, photo, home.tileSize(), this::tileIconChanged, why -> {
             if (!act.isDestroyed()) act.toast(PhoneHeadline.Toast.WARN, why);
@@ -956,7 +961,7 @@ public class PhoneScreen implements TileGrid.Listener {
     private boolean started;
 
     /** 모습이 바뀌어 새로 세운 폰 화면이 앞의 폰 화면에서 보이던 것을 잇는다. 앞의 것은 멈추고 다시 쓰지 않는다 */
-    void succeed(PhoneScreen old) {
+    public void succeed(PhoneScreen old) {
         boolean shown = old.started;
         if (shown) old.stop();
         licensePage.succeed(old.licensePage);
@@ -971,7 +976,7 @@ public class PhoneScreen implements TileGrid.Listener {
     }
 
     /** Activity 가 보이기 시작할 때: 위젯을 돌리기 시작, 폰 화면 상태 구독 (멈춘 동안 바뀐 것을 바로 그린다) */
-    void start() {
+    public void start() {
         started = true;
         widgets.start();
         gather.start(this::redraw);
@@ -979,7 +984,7 @@ public class PhoneScreen implements TileGrid.Listener {
     }
 
     /** Activity 가 안 보일 때: 듣기와 위젯을 멈춘다 (뒤에서 다시 그리지 않게, 옛 Activity 가 붙잡히지 않게, 셸 권한을 닫게) */
-    void stop() {
+    public void stop() {
         started = false;
         widgets.stop();
         gather.stop();

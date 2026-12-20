@@ -24,7 +24,7 @@ import java.util.function.Consumer;
  * gui 낱말은 {@link #GUI_WORDS} 에 늘 있다: 주인이 떨어져 있으면 '모르는 명령' 이 아니라 '폰 화면 없음' 같은 주인 없음 답이다.
  */
 @NotShown("디버그 인텐트의 답과 로그")
-final class DebugCommands {
+public final class DebugCommands {
     static final String GUICMD = "guicmd", MOON = "moon", GUI = "gui", WEB = "web", FONT = "font", MOUSE = "mouse", POCKETOP = "pocketop", RACE = "race";
     /** 한 인텐트에 여럿이 오면 이 순서로 */
     static final String[] KEYS = {GUICMD, MOON, GUI, WEB, FONT, MOUSE, POCKETOP, RACE};
@@ -63,7 +63,7 @@ final class DebugCommands {
     }
 
     /** 처리기 하나: 받은 글을 해석해 일을 하고 답 한 줄. gui 낱말은 낱말 뒤 글, 키는 명령 전체 (앞뒤 공백 없음) */
-    interface Word { String run(String rest); }
+    public interface Word { String run(String rest); }
 
     /** 끝나야 답하는 처리기 (pocketop·race·ext): 뒷 스레드에서 돌고 끝나면 answer 에 답 */
     interface Later { void run(String command, Consumer<String> answer); }
@@ -91,13 +91,13 @@ final class DebugCommands {
 
     // ================= 등록표 =================
     /** gui 낱말의 처리기를 붙인다 (있던 것은 바꾼다). 낱말은 {@link #GUI_WORDS} 에 있어야 한다 */
-    void attach(String word, Word h) {
+    public void attach(String word, Word h) {
         if (!GUI_WORDS.containsKey(word)) throw new IllegalArgumentException("gui 낱말 목록에 없음: " + word);
         words.put(word, h);
     }
 
     /** gui 낱말의 처리기를 뗀다: 낱말은 남고 주인 없음으로 답한다 */
-    void detach(String word) { words.remove(word); }
+    public void detach(String word) { words.remove(word); }
 
     /** 명령 전체를 받는 키(guicmd·moon·web·font·mouse)의 처리기를 붙인다. gui 는 낱말마다 {@link #attach} */
     void key(String key, Word h) {
