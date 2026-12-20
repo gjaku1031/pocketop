@@ -47,6 +47,8 @@ public final class Notifier {
     }
 
     /**
+     * 알림 하나를 보낸 결과.
+     *
      * @param outcome 결과
      * @param count   {@link Outcome#FOLDED} 면 묶인 수, {@link Outcome#TOO_OFTEN} 이면 다시 보낼 수 있기까지의 초, 그 밖에는 0
      */

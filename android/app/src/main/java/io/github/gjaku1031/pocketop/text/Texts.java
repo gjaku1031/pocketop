@@ -22,7 +22,16 @@ import java.util.Locale;
  */
 public final class Texts {
     /** 글이 나오는 곳: 앱에서는 리소스, 단위 시험에서는 res 의 XML. */
-    public interface Source { String get(int id, Object... args); }
+    public interface Source {
+        /**
+         * 글을 꺼낸다.
+         *
+         * @param id   R.string 의 번호
+         * @param args 글의 자리(%s 등)에 끼울 값
+         * @return 끼운 글
+         */
+        String get(int id, Object... args);
+    }
 
     private static volatile Source source;
     /** 터미널 글의 원천 (늘 영어). 없으면 {@link #source} */
@@ -31,7 +40,15 @@ public final class Texts {
     private static final ThreadLocal<Boolean> TERMINAL = new ThreadLocal<>();
 
     /** 감싸서 돌 일. 값을 돌려주고 확인된 예외 하나를 그대로 넘길 수 있다. */
-    public interface Work<T, E extends Exception> { T run() throws E; }
+    public interface Work<T, E extends Exception> {
+        /**
+         * 일을 한다.
+         *
+         * @return 일의 값
+         * @throws E 일이 던진 확인된 예외 (그대로 넘긴다)
+         */
+        T run() throws E;
+    }
 
     private Texts() { }
 

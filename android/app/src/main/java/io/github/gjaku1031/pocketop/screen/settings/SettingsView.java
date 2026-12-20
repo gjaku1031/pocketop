@@ -151,6 +151,11 @@ public final class SettingsView {
             view = column(c);
         }
 
+        /**
+         * 줄들을 그린다. 같은 줄들이면 글만 고친다. 메인 스레드.
+         *
+         * @param rows 보일 줄들 (위에서 아래로)
+         */
         public void show(List<Row> rows) {
             // 같은 줄들이면 글만 고친다: 뷰를 갈아 끼우면 잇달아 누르던 ＋ 의 누름이 사라지고 스크롤이 튄다
             if (same(rows, shown)) for (int i = 0; i < rows.size(); i++) cells.get(i).set(rows.get(i));

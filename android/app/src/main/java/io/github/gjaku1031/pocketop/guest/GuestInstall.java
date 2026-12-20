@@ -936,7 +936,11 @@ public final class GuestInstall {
         @Override public void deferToDesktop() { }
     };
 
-    /** @param g 앱이 뜰 때 한 번 (PocketopApp) */
+    /**
+     * 데스크탑 관문을 단다: Windows 프로그램 준비가 데스크탑을 내리고 붙잡는 길.
+     *
+     * @param g 앱이 뜰 때 한 번 (PocketopApp)
+     */
     public static void desktopGate(DesktopGate g) { gate = g; }
 
     /** 데스크탑을 붙잡고 푸는 짝. 끝·실패·나중에·시간 한도 가운데 먼저 온 것이 푼다 */

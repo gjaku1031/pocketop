@@ -9,7 +9,17 @@ import java.util.Arrays;
  */
 public final class GlyphWidths {
     /** 글자 폭을 실제로 재는 쪽 (보통 {@code Paint.measureText}). */
-    public interface Measure { float of(char[] t, int s, int l); }
+    public interface Measure {
+        /**
+         * 글자 폭을 잰다.
+         *
+         * @param t 글자 배열
+         * @param s 시작 자리
+         * @param l 길이 (UTF-16 단위)
+         * @return 폭 (px)
+         */
+        float of(char[] t, int s, int l);
+    }
 
     private static final int CAP = 4096, MAX = CAP * 3 / 4;
     private final long[] keys = new long[CAP];   // 0 = 빈칸

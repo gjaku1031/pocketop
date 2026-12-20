@@ -74,6 +74,8 @@ public final class RemoteTunnel {
         boolean canShow();
 
         /**
+         * 통로가 열려 있음을 폰에 보인다 (이미 보이면 고친다).
+         *
          * @param host  서버 이름
          * @param until 닫히는 때 (벽시계 ms). 0 이면 시간 한도 없음 (닫을 때까지)
          */
@@ -95,6 +97,8 @@ public final class RemoteTunnel {
     private boolean opening, cancelled;
 
     /**
+     * 닫힌 통로를 만든다.
+     *
      * @param port    우분투의 통로 프로그램을 띄우는 길
      * @param display 폰의 표시
      */

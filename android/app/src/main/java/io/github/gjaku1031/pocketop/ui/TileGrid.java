@@ -120,7 +120,14 @@ public class TileGrid extends View {
     }
 
     /** 타일을 짧게 누름을 듣는 쪽 (메인 스레드). */
-    public interface Listener { void onTile(Tile t); }
+    public interface Listener {
+        /**
+         * 타일을 짧게 눌렀다.
+         *
+         * @param t 누른 타일 (빈칸은 오지 않는다)
+         */
+        void onTile(Tile t);
+    }
 
     /** 꾹 눌러 끈 타일을 그 칸에 놓음 (빈칸도 센 번호). 새 자리를 저장하고 {@link #set} 으로 다시 그리는 것은 듣는 쪽이다 */
     public interface Mover {
@@ -145,11 +152,26 @@ public class TileGrid extends View {
         default void onStay(Tile t) { }
     }
 
-    /** 빈칸을 짧게 누름 (즐겨찾기 타일 만들기). cell 은 칸 번호 */
-    public interface Adder { void onAdd(int cell); }
+    /** 빈칸을 짧게 누름 (즐겨찾기 타일 만들기) */
+    public interface Adder {
+        /**
+         * 빈칸을 짧게 눌렀다.
+         *
+         * @param cell 칸 번호 (0부터, 빈칸도 센 번호)
+         */
+        void onAdd(int cell);
+    }
 
-    /** {@link Tile#picture} 의 그림. 그릴 때마다 부르므로 바로 답한다. 없거나 아직 읽지 못했으면 null */
-    public interface Pictures { android.graphics.Bitmap get(String name); }
+    /** {@link Tile#picture} 의 그림. 그릴 때마다 부르므로 바로 답한다 */
+    public interface Pictures {
+        /**
+         * 그림을 찾는다.
+         *
+         * @param name {@link Tile#picture} 의 이름
+         * @return 그림, 없거나 아직 읽지 못했으면 null
+         */
+        android.graphics.Bitmap get(String name);
+    }
 
     /**
      * {@link Tile#image} 의 그림. 그릴 때마다 부르므로 바로 답한다. 없거나 아직 읽지 못했으면 null.

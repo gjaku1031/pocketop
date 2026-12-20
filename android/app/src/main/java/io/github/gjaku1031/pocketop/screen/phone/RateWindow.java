@@ -9,7 +9,13 @@ import java.util.List;
  * 안드로이드 클래스를 쓰지 않는다 (단위 시험). 그리는 쪽은 {@code PhoneScreen}.
  */
 final class RateWindow {
-    /** @param pickMissing 고른 값을 이 모니터가 알리지 않는다 */
+    /**
+     * 주사율 창에 보일 것.
+     *
+     * @param rates       모니터가 알린 주사율들
+     * @param canPick     고를 수 있는가
+     * @param pickMissing 고른 값을 이 모니터가 알리지 않는다
+     */
     public record View(List<MonitorSummary.Rate> rates, boolean canPick, boolean pickMissing) { }
 
     /** 지금 보이는 것 (null = 닫힘) */

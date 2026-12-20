@@ -136,7 +136,11 @@ public final class MonitorApps {
         if (hold != null) desktop.wanted(false);
     }
 
-    /** @param b 데스크톱을 띄우기 직전에 물을 곳 (참이면 그쪽이 데스크톱을 붙잡았다) */
+    /**
+     * 데스크톱을 띄우기 직전에 물을 곳을 단다 (미뤄 둔 Windows 프로그램 준비가 그때 데스크톱을 붙잡는다).
+     *
+     * @param b 물을 곳 (참이면 그쪽이 데스크톱을 붙잡았다)
+     */
     public void beforeDesktop(java.util.function.BooleanSupplier b) { beforeDesktop = b; }
 
     /** @return 데스크톱을 띄우기 전에 할 일이 시작되어 그쪽이 붙잡았다 */

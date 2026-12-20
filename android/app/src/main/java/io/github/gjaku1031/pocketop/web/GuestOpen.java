@@ -30,7 +30,14 @@ public final class GuestOpen {
     static final int MAX = 8192;
 
     /** 받은 주소를 여는 쪽 ({@link BrowserOpen#open}). 메인 스레드에서 불린다. */
-    public interface Opener { void open(String url); }
+    public interface Opener {
+        /**
+         * 주소를 폰의 브라우저로 연다.
+         *
+         * @param url 게스트가 보낸 주소 한 줄 ({@value #MAX} 자 이하)
+         */
+        void open(String url);
+    }
 
     private final Opener opener;
     private final Handler main = new Handler(Looper.getMainLooper());

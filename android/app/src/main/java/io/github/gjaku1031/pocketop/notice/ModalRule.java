@@ -18,7 +18,13 @@ public final class ModalRule {
      */
     static final long GUARD_MS = 700;
 
-    /** @param at 몇 번째 (1부터), total 기다리는 수 */
+    /**
+     * 창에 보이는 요청과 그 차례.
+     *
+     * @param waiting 보이는 요청
+     * @param at      몇 번째 (1부터)
+     * @param total   기다리는 수
+     */
     public record Shown(Notices.Waiting waiting, int at, int total) { }
 
     /** 창에 할 일: 그대로, 수만 고침(넣던 글을 잃지 않게), 닫고 {@link #shown} 을 새로 */

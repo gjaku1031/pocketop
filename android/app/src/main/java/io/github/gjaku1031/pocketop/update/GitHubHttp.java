@@ -18,7 +18,11 @@ public final class GitHubHttp {
 
     private final String api, token;
 
-    /** @param token null 이면 토큰 없이 (공개 저장소) */
+    /**
+     * GitHub API 의 기본 주소로 만든다.
+     *
+     * @param token null 이면 토큰 없이 (공개 저장소)
+     */
     public GitHubHttp(String token) { this(API, token); }
 
     /**

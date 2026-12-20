@@ -19,7 +19,15 @@ import java.util.function.Consumer;
  */
 public final class WidgetEngine {
     /** 앱에 든 원천. 열면 지금 값부터 낸다. 돌려준 것을 부르면 그만 낸다 */
-    public interface Source { Runnable open(Consumer<WidgetValue> out); }
+    public interface Source {
+        /**
+         * 원천을 연다. 지금 값을 바로 한 번 내고, 바뀔 때마다 낸다 (엔진의 스레드에서).
+         *
+         * @param out 값을 받는 곳
+         * @return 부르면 그만 내는 것
+         */
+        Runnable open(Consumer<WidgetValue> out);
+    }
 
     /** 그리는 쪽 */
     public interface Screen {
