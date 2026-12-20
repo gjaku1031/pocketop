@@ -7,6 +7,7 @@ package io.github.gjaku1031.pocketop.pacesetter;
  * <li>폰을 켤 때마다 한 번: 그 뒤에 사람이 끈 것은 그대로 둔다 (은행 앱이 막아서 끈다, 사용자 12-09).</li>
  * <li>와이파이가 붙기를 기다린다: 없으면 안드로이드가 켜자마자 도로 끈다.</li>
  * <li>켜지 못했으면(권한 없음, 처음 보는 와이파이) 켜 달라고 한 번 알린다.</li>
+ * <li>무선 디버깅 스스로 끄기가 꺼 둔 것이면(상주가 산다) 켜지도 알리지도 않는다 ({@link WirelessAutoOff#keepsOff}).</li>
  * </ul>
  * 안드로이드 클래스를 쓰지 않는다 (단위 시험). 운영은 {@link AndroidWirelessReturn}. 메인 스레드에서 부른다
  */
@@ -27,6 +28,8 @@ final class WirelessReturn {
         void later(long ms, Runnable r);
         /** 켜 달라는 알림 */
         void ask();
+        /** 무선 디버깅 스스로 끄기가 꺼 두었고 상주가 산다: 켤 까닭이 없다 */
+        boolean keptOff();
     }
 
     /** 켠 뒤 안드로이드가 도로 끄지 않았는지 볼 때까지. 끄는 것은 시스템의 한 메시지 안이라 넉넉하다 */
@@ -47,8 +50,8 @@ final class WirelessReturn {
     private void bringBack() {
         if (!phone.use()) return;
         phone.markDone();
-        if (phone.on()) return;
+        if (phone.on() || phone.keptOff()) return;
         if (!phone.turnOn()) { phone.ask(); return; }
-        phone.later(CHECK_MS, () -> { if (phone.use() && !phone.on()) phone.ask(); });
+        phone.later(CHECK_MS, () -> { if (phone.use() && !phone.on() && !phone.keptOff()) phone.ask(); });
     }
 }

@@ -864,7 +864,7 @@
     <string name="settings_developer_sub">Development and testing features. While on, programs in Ubuntu, connected computers and other apps can use pocketop commands to change Pocketop’s settings, Ubuntu and updates. Asks for a warning and your confirmation to turn on</string>
     <string name="settings_skip">Skip the fingerprint check</string>
     <string name="settings_skip_sub">Test builds only. Turns off when the app restarts</string>
-    <string name="settings_wireless_use_on">Also turns on the phone’s wireless debugging. Keeps desktop apps running and enables high refresh rate. Turned back on after a restart</string>
+    <string name="settings_wireless_use_on">Also turns on the phone’s wireless debugging. Keeps desktop apps running and enables high refresh rate. Once shell helpers start, wireless debugging is turned off for security and only turned on briefly to restart them. Turned back on after a restart</string>
     <string name="settings_wireless_use_off">Also turns off the phone’s wireless debugging. Desktop apps may be closed unless the program limit is lifted (on Android 14 and later, “Disable child process restrictions” in developer options is the recommended way). The monitor runs at its default rate. Phone terminal and game streaming still work</string>
     <string name="settings_pair">Pairing</string>
     <string name="settings_pair_done">Paired</string>
@@ -874,7 +874,7 @@
     <string name="settings_wireless_not_used">Not used</string>
     <string name="settings_wireless_enter_code">Enter the 6-digit code in the notification</string>
     <string name="settings_wireless_ready">Ready</string>
-    <string name="settings_wireless_kept_off">Off by Pocketop · shell helpers running</string>
+    <string name="settings_wireless_kept_off">Ready · wireless debugging kept off</string>
     <string name="settings_info_show">Show description</string>
     <string name="settings_info_hide">Hide description</string>
     <string name="settings_pair_sub">Opens Developer options. With Wi-Fi on, open Wireless debugging &gt; “Pair device with pairing code” and enter the 6-digit code in Pocketop’s notification</string>
@@ -1208,8 +1208,7 @@
     <string name="settings_ubuntu_later">When quitting</string>
 
     <!-- 키보드 배열 (input/KeyboardLayout, #30) -->
-    <string name="setting_wireless_auto_off">Turn off wireless debugging when helpers run</string>
-    <string name="settings_wireless_auto_off_sub">Only when USB debugging is on. Turned off when Pocketop starts, a monitor connects or shell helpers start, if they’re running. If a shell helper stops after it’s turned off, Pocketop turns wireless debugging back on and won’t turn it off until you switch this setting on again</string>
+    <string name="setting_wireless_auto_off">Turn off wireless debugging while helpers run</string>
     <string name="wireless_auto_off_done">Turned off wireless debugging · shell helpers keep running</string>
     <string name="wireless_auto_off_back">Shell helpers stopped when wireless debugging was off · turned it back on and won’t turn it off until you switch this setting on again</string>
     <string name="setting_shell_input">Stay on the monitor when another app is open</string>
@@ -1296,7 +1295,7 @@
     <string name="guide_wireless_skip_text_developer">If the developer options switch lifted the limit, you can install the desktop without pairing. The phone terminal and game streaming still work.</string>
     <string name="guide_wireless_limit_ok">No limit on programs, so the desktop won’t be closed</string>
     <string name="guide_wireless_limit_wait">Lifting the program limit. If it fails, Pocketop tries again when a monitor is connected</string>
-    <string name="guide_wireless_return_ok">Wireless debugging turns off on restart. Pocketop turns it back on once Wi-Fi connects</string>
+    <string name="guide_wireless_return_ok">Wireless debugging turns off on restart. Pocketop turns it back on once Wi-Fi connects, then turns it off again for security once shell helpers start</string>
     <string name="guide_wireless_return_wait">Permission to turn wireless debugging back on isn’t granted yet. It comes soon if wireless debugging is on</string>
     <string name="guide_open_developer">Open Developer options</string>
     <string name="guide_developer_text">Turn on the hidden Developer options first: tap the build number 7 times, enter your screen lock, then come back.</string>

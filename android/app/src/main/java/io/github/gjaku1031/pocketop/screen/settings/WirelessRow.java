@@ -21,7 +21,7 @@ public final class WirelessRow {
         /** 쓰기로 했으나 페어링한 적이 없다 */ NEED_PAIR,
         /** 페어링을 시작해 알림의 코드를 기다린다 */ PAIRING,
         /** 페어링은 됐으나 폰의 무선 디버깅이 꺼져 있다 */ WIRELESS_OFF,
-        /** 무선 디버깅 스스로 끄기가 꺼 두었고 셸 상주가 대신한다 */ KEPT_OFF,
+        /** 무선 디버깅 스스로 끄기가 꺼 두었고 셸 상주가 대신한다: 준비됨과 같다 */ KEPT_OFF,
         /** 페어링했던 키를 폰이 더 받지 않는다 */ LOST,
         /** 페어링됐고 무선 디버깅도 켜져 있다 */ READY
     }
@@ -86,8 +86,8 @@ public final class WirelessRow {
             case NEED_PAIR: return new Look(s, first(R.string.pacer_not_paired), Tap.PAIR, false, pairOnSwitch);
             case PAIRING: return new Look(s, first(R.string.settings_wireless_enter_code), Tap.DEVELOPER, false, pairOnSwitch);
             case WIRELESS_OFF: return new Look(s, first(R.string.pacer_todo_wireless), Tap.DEVELOPER, false, pairOnSwitch);
-            // 누르면 개발자 옵션: 잠깐 켜고 싶으면 거기서 켠다 (다음 계기에 다시 끈다)
-            case KEPT_OFF: return new Look(s, first(R.string.settings_wireless_kept_off), Tap.DEVELOPER, false, pairOnSwitch);
+            // 상주가 대신하니 할 일이 없다: 준비됨과 같다 (결정 131)
+            case KEPT_OFF: return new Look(s, first(R.string.settings_wireless_kept_off), Tap.NONE, true, pairOnSwitch);
             case LOST: return new Look(s, first(R.string.shell_unpaired), Tap.PAIR, false, pairOnSwitch);
             default: return new Look(s, first(R.string.settings_wireless_ready), Tap.NONE, true, pairOnSwitch);
         }

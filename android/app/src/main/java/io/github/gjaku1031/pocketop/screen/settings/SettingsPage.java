@@ -194,11 +194,7 @@ public final class SettingsPage {
                 out.add(new Row(REPORT, Kind.OPEN, Texts.get(R.string.settings_report), null, null, false).explain(Texts.get(R.string.settings_report_sub)));
                 out.add(new Row(LICENSES, Kind.OPEN, Texts.get(R.string.settings_licenses), null, null, false));
                 out.add(new Row(PocketopSettings.DEVELOPER, Kind.SWITCH, Texts.get(R.string.settings_developer), null, null, v.developer()).explain(Texts.get(R.string.settings_developer_sub)));
-                // 셸 상주가 돌면 무선 디버깅 끄기: S24U 에서 확인하기 전까지 개발자 옵션 안에 (door-narrow 3)
-                if (v.developer()) {
-                    Row off = toggle(PocketopSettings.WIRELESS_AUTO_OFF, v);
-                    out.add(new Row(off.id, off.kind, off.label, null, null, off.on).explain(Texts.get(R.string.settings_wireless_auto_off_sub)));
-                }
+                // 무선 디버깅 스스로 끄기는 늘 하는 동작이라 줄이 없다: 끄는 것은 명령뿐 (결정 131)
                 // 생체 확인 건너뛰기: 개발판에서 개발자 옵션을 켰을 때만 보인다
                 if (v.developer() && v.devBuild)
                     out.add(new Row(SKIP, Kind.SWITCH, Texts.get(R.string.settings_skip), null, null, v.skip).explain(Texts.get(R.string.settings_skip_sub)));
@@ -413,7 +409,7 @@ public final class SettingsPage {
             case TOKEN: return r.kind == Kind.PICK ? Press.of(Press.What.OPTIONS) : Press.command(TOKEN_SET, Map.of());
             case PACER_AGAIN: return Press.command(PACER_COMMAND, Map.of());
             case PocketopSettings.WIRELESS_USE: case PocketopSettings.AUTO_START: case PocketopSettings.PACESETTER: case PocketopSettings.KEEP_AWAKE: case PocketopSettings.SHELL_INPUT:
-            case PocketopSettings.WIRELESS_AUTO_OFF: return Press.command(SET, set(r.id, r.on ? "off" : "on"));
+                return Press.command(SET, set(r.id, r.on ? "off" : "on"));
             case PAIR: return Press.command(PAIR_COMMAND, Map.of());
             case GUIDE: return Press.of(Press.What.GUIDE);
             default: return Press.of(r.kind == Kind.PICK ? Press.What.OPTIONS : Press.What.NONE);

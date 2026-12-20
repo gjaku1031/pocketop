@@ -292,7 +292,12 @@ public final class ShellWorker {
             boolean replace = stuck;
             PhoneCommand.Result r = PhoneCommand.run(app, WorkerShell.launch(replace, apk(), app.getPackageName(), android.os.Process.myUid()), SHELL_MS);
             if (replace) Log.i(TAG, why + ": 멈춘 일꾼 상주를 내리고 새로 띄움");
-            if (!r.ran()) { Log.i(TAG, why + ": 일꾼 상주를 띄우지 못함 — " + r.why()); return; }
+            if (!r.ran()) {
+                Log.i(TAG, why + ": 일꾼 상주를 띄우지 못함 — " + r.why());
+                // 스스로 끈 동안이면 켜서 다시 띄운다 (무선 디버깅이 켜져 있으면 할 일이 없다)
+                io.github.gjaku1031.pocketop.pacesetter.WirelessAutoOff.of(app).needShell("일꾼 상주 · " + why);
+                return;
+            }
             // 셸로 띄웠다: 인자가 달라 새것이 앞 판 상주를 내렸다. 앞 판 토큰은 쓸 일이 없다
             prefs.edit().remove(LEGACY_TOKEN).apply();
             for (int i = 0; i < WAIT_TRIES; i++) {
@@ -307,6 +312,13 @@ public final class ShellWorker {
             Log.w(TAG, why + ": 일꾼 상주를 띄웠으나 문이 답하지 않음 (logcat " + TAG + ")");
         });
     }
+
+    /**
+     * 지금 APK 의 일꾼 상주가 문에서 답하는가 (뒷 스레드, 막힌다). 무선 디버깅 스스로 끄기가 끄기 전에 본다.
+     *
+     * @return 답한다
+     */
+    public boolean answers() { return current(call(WorkerRequest.of(WorkerVerb.WHO)), apk()); }
 
     /**
      * {@link WorkerVerb#WHO} 의 답이 지금 APK 의 상주인가.
