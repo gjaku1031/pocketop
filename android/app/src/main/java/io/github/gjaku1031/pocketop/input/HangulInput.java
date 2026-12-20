@@ -10,19 +10,40 @@ import java.util.List;
  */
 public final class HangulInput {
     /** 한/영 상태가 바뀌면 */
-    public interface Listener { void onHangulChanged(boolean hangul); }
+    public interface Listener {
+        /**
+         * 한/영 상태가 바뀌었다 (바꾼 스레드에서, 보통 메인).
+         *
+         * @param hangul 이제 한글이면 true
+         */
+        void onHangulChanged(boolean hangul);
+    }
 
     /** 내보낼 곳 (adapter) */
     public interface Output {
-        /** 확정된 글자 (빈 문자열은 오지 않는다) */
+        /**
+         * 확정된 글자를 내보낸다.
+         *
+         * @param text 확정된 글자 (빈 문자열은 오지 않는다)
+         */
         void commit(String text);
-        /** 조합 중 글자가 바뀌었다 ("" = 조합 끝) */
+        /**
+         * 조합 중 글자가 바뀌었다.
+         *
+         * @param composing 조합 중 글자, "" 면 조합 끝
+         */
         default void preedit(String composing) { }
-        /** 지금 글자를 받을 입력란이 있나. 없으면 A–Z 를 조합하지 않고 그대로 흘린다 (데스크탑: 입력란 포커스가 없을 때) */
+        /**
+         * 지금 글자를 받을 입력란이 있나. 없으면 A–Z 를 조합하지 않고 그대로 흘린다 (데스크탑: 입력란 포커스가 없을 때).
+         *
+         * @return 입력란이 있으면 true (기본)
+         */
         default boolean acceptsText() { return true; }
         /**
          * 조합할 글자를 받기 직전마다 묻는다: 아직 같은 입력란인가.
          * false 면 조합 중이던 글자는 버린다 (데스크탑: pocketop-ime 가 이전 입력란에서 이미 확정했다, ADR-0008).
+         *
+         * @return 같은 입력란이면 true (기본)
          */
         default boolean sameField() { return true; }
     }
@@ -57,21 +78,37 @@ public final class HangulInput {
             this.ctrlLatched = ctrlLatched; this.altLatched = altLatched;
         }
 
-        /** A–Z (소문자로) */
+        /**
+         * 글자 키 A–Z 를 만든다.
+         *
+         * @param latinLower 영문 글자 (소문자)
+         * @return 누름인 글자 키
+         */
         public static Key letter(char latinLower) { return new Key(Kind.LETTER, latinLower); }
 
-        /** 뗌 */
+        /** @return 같은 키의 뗌 (새 값, 이것은 그대로) */
         public Key up() { return new Key(kind, letter, true, repeat, shift, ctrl, alt, meta, ctrlLatched, altLatched); }
-        /** 누른 채 반복된 횟수 */
+        /**
+         * 누른 채 반복된 횟수를 붙인다.
+         *
+         * @param n 반복 횟수 (처음 누름은 0)
+         * @return 새 값
+         */
         public Key repeat(int n) { return new Key(kind, letter, up, n, shift, ctrl, alt, meta, ctrlLatched, altLatched); }
+        /** @return Shift 를 붙인 새 값 */
         public Key shift() { return new Key(kind, letter, up, repeat, true, ctrl, alt, meta, ctrlLatched, altLatched); }
+        /** @return Ctrl 을 붙인 새 값 */
         public Key ctrl() { return new Key(kind, letter, up, repeat, shift, true, alt, meta, ctrlLatched, altLatched); }
+        /** @return Alt 를 붙인 새 값 */
         public Key alt() { return new Key(kind, letter, up, repeat, shift, ctrl, true, meta, ctrlLatched, altLatched); }
+        /** @return Meta(⌘) 를 붙인 새 값 */
         public Key meta() { return new Key(kind, letter, up, repeat, shift, ctrl, alt, true, ctrlLatched, altLatched); }
+        /** @return 폰 화면 Ctrl 타일로 눌러 둔 Ctrl 을 붙인 새 값 */
         public Key ctrlLatched() { return new Key(kind, letter, up, repeat, shift, ctrl, alt, meta, true, altLatched); }
+        /** @return 폰 화면 Alt 타일로 눌러 둔 Alt 를 붙인 새 값 */
         public Key altLatched() { return new Key(kind, letter, up, repeat, shift, ctrl, alt, meta, ctrlLatched, true); }
 
-        /** 한/영 바꾸기 키 ({@link HangulInput#toggleKey()} 에 따라: Ctrl+Space·Shift+Space, 그리고 키보드의 한/영 키) */
+        /** @return 한/영 바꾸기 키인가 ({@link HangulInput#toggleKey()} 에 따라: Ctrl+Space·Shift+Space, 그리고 키보드의 한/영 키) */
         public boolean isToggle() {
             switch (toggleKey) {
                 case CTRL_SPACE: return kind == Kind.LANG || kind == Kind.SPACE && ctrl;
@@ -97,7 +134,12 @@ public final class HangulInput {
 
         private Composition(Output out) { this.out = out; }
 
-        /** 키를 받는다. 먹었으면 true (그 키를 내보낼 곳에 그대로 보내지 않는다) */
+        /**
+         * 키를 받는다: 한글이면 글자를 조합하고, 그 밖의 키는 조합을 확정한 뒤 흘린다.
+         *
+         * @param k 받은 키
+         * @return 먹었으면 true (그 키를 내보낼 곳에 그대로 보내지 않는다)
+         */
         public boolean key(Key k) {
             boolean down = !k.up;
             if (k.isToggle()) {
@@ -135,9 +177,10 @@ public final class HangulInput {
             return false;
         }
 
+        /** @return 조합 중인 글자가 있는가 */
         public boolean isComposing() { return composer.isComposing(); }
 
-        /** 조합 중 글자 (없으면 "") */
+        /** @return 조합 중 글자 (없으면 "") */
         public String composing() { return composer.composing(); }
 
         /** 조합 중 글자를 내보내지 않고 버린다 */
@@ -152,7 +195,7 @@ public final class HangulInput {
     }
 
     /**
-     * 한/영을 바꾸는 키 (#229, 설정 '한/영 전환'). 프로세스에 하나: 모든 입력 경로(터미널·데스크탑·입력 상자)가 같은 키를 쓴다.
+     * 한/영을 바꾸는 키 (설정 '한/영 전환'). 프로세스에 하나: 모든 입력 경로(터미널·데스크탑·입력 상자)가 같은 키를 쓴다.
      * 끄면(OFF) Ctrl+Space 는 터미널에 그대로 간다 (emacs·tmux 의 C-Space).
      */
     public enum ToggleKey {
@@ -165,7 +208,9 @@ public final class HangulInput {
         /**
          * 설정 값 → 키. "auto"(기본)는 폰 언어로 정한다: 한국어면 Ctrl+Space (예전 Pocketop 과 같다), 아니면 한/영 키만 —
          * 한글을 쓰지 않는 사용자의 Ctrl+Space 를 가로채지 않게.
+         * @param setting       설정 값 ({@link #value} 가운데 하나, 그 밖의 값은 "auto" 로 본다)
          * @param phoneLanguage 폰 언어 (Locale.getLanguage, 예: "ko")
+         * @return 키
          */
         public static ToggleKey of(String setting, String phoneLanguage) {
             for (ToggleKey k : values()) if (k.value.equals(setting)) return k;
@@ -175,28 +220,50 @@ public final class HangulInput {
 
     private static volatile ToggleKey toggleKey = ToggleKey.CTRL_SPACE;
 
+    /**
+     * 한/영을 바꾸는 키를 정한다 (설정이 바뀔 때). 모든 입력 경로가 바로 따른다.
+     *
+     * @param k 새 키
+     */
     public static void setToggleKey(ToggleKey k) { toggleKey = k; }
 
+    /** @return 지금 한/영을 바꾸는 키 */
     public static ToggleKey toggleKey() { return toggleKey; }
 
     private final Listener listener;
     private final List<Composition> opened = new ArrayList<>();
     private boolean hangul;
 
+    /**
+     * 영문 상태로 만든다.
+     *
+     * @param listener 한/영이 바뀔 때 듣는 쪽
+     */
     public HangulInput(Listener listener) { this.listener = listener; }
 
-    /** 내보낼 곳 하나를 연다. 한/영이 바뀌면 열린 조합은 모두 확정된다 */
+    /**
+     * 내보낼 곳 하나를 연다. 한/영이 바뀌면 열린 조합은 모두 확정된다.
+     *
+     * @param out 내보낼 곳
+     * @return 그곳의 조합
+     */
     public Composition open(Output out) {
         Composition c = new Composition(out);
         opened.add(c);
         return c;
     }
 
+    /** @return 지금 한글 상태인가 */
     public boolean isHangul() { return hangul; }
 
+    /** 한/영을 뒤집는다 ({@link #setHangul}) */
     public void toggle() { setHangul(!hangul); }
 
-    /** 한/영을 바꾸는 유일한 길: 조합 중이던 글자를 모두 확정하고 알린다 */
+    /**
+     * 한/영을 바꾸는 유일한 길: 조합 중이던 글자를 모두 확정하고 알린다.
+     *
+     * @param on 한글로 두려면 true (지금과 같으면 아무것도 하지 않는다)
+     */
     public void setHangul(boolean on) {
         if (on == hangul) return;
         for (Composition c : opened) c.flush();

@@ -6,9 +6,24 @@ import android.view.KeyEvent;
 public final class HangulKeys {
     private HangulKeys() { }
 
-    /** @param ctrlLatched·altLatched 폰 화면 Ctrl·Alt 타일로 눌러 둔 수식키 */
+    /**
+     * 안드로이드 키를 한글 입력의 키로 옮긴다.
+     *
+     * @param e           안드로이드 키
+     * @param ctrlLatched 폰 화면 Ctrl 타일로 눌러 둔 Ctrl
+     * @param altLatched  폰 화면 Alt 타일로 눌러 둔 Alt
+     * @return 한글 입력의 키
+     */
     public static HangulInput.Key of(KeyEvent e, boolean ctrlLatched, boolean altLatched) { return of(KeyStroke.of(e), ctrlLatched, altLatched); }
 
+    /**
+     * 키 값을 한글 입력의 키로 옮긴다: 글자·빈칸·지우기·한/영·수식키·그 밖으로 가르고 누름·반복·수식키를 붙인다.
+     *
+     * @param s           키 값
+     * @param ctrlLatched 폰 화면 Ctrl 타일로 눌러 둔 Ctrl
+     * @param altLatched  폰 화면 Alt 타일로 눌러 둔 Alt
+     * @return 한글 입력의 키 (ACTION_MULTIPLE 도 뗌으로)
+     */
     public static HangulInput.Key of(KeyStroke s, boolean ctrlLatched, boolean altLatched) {
         int k = s.code();
         HangulInput.Key key;

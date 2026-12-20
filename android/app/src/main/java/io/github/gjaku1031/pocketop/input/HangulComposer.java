@@ -22,6 +22,13 @@ public class HangulComposer {
     private char cho, jung, jong;
     private final List<Character> keys = new ArrayList<>();
 
+    /**
+     * 두벌식 자리의 자모를 찾는다.
+     *
+     * @param latinLower 영문 자판의 글자 (소문자)
+     * @param shift      Shift 를 눌렀으면 true (된소리·ㅒ·ㅖ)
+     * @return 자모, 글자 키가 아니면 0
+     */
     public static char jamoFor(char latinLower, boolean shift) {
         int i = KEYS.indexOf(latinLower);
         return i < 0 ? 0 : (shift ? UPPER : LOWER).charAt(i);
@@ -38,8 +45,10 @@ public class HangulComposer {
         return null;
     }
 
+    /** @return 조합 중인 글자가 있는가 */
     public boolean isComposing() { return cho != 0 || jung != 0; }
 
+    /** @return 조합 중인 글자 (음절이나 낱자), 없으면 "" */
     public String composing() {
         if (cho != 0 && jung != 0) return String.valueOf(syllable(cho, jung, jong));
         if (cho != 0) return String.valueOf(cho);
@@ -52,6 +61,11 @@ public class HangulComposer {
         return (char) (0xAC00 + (ci * 21 + vi) * 28 + fi);
     }
 
+    /**
+     * 조합 중인 것을 확정하고 비운다.
+     *
+     * @return 확정한 글자, 없었으면 ""
+     */
     public String commit() {
         String s = composing();
         cho = jung = jong = 0;
@@ -59,6 +73,12 @@ public class HangulComposer {
         return s;
     }
 
+    /**
+     * 자모 하나를 넣는다. 앞 음절에 붙지 않으면 앞 음절을 확정한다 (받침이 다음 모음으로 넘어가는 것 포함).
+     *
+     * @param j 자모 ({@link #jamoFor} 의 값)
+     * @return 이 입력으로 확정된 글자, 없으면 ""
+     */
     public String input(char j) {
         StringBuilder out = new StringBuilder();
         if (isVowel(j)) {
@@ -95,7 +115,11 @@ public class HangulComposer {
         return out.toString();
     }
 
-    /** 조합 중이면 마지막 자모를 지우고 true */
+    /**
+     * 조합 중이면 마지막 자모를 지운다.
+     *
+     * @return 지웠으면 true, 조합 중이 아니면 false (부른 쪽이 글자를 지운다)
+     */
     public boolean backspace() {
         if (keys.isEmpty()) return false;
         List<Character> k = new ArrayList<>(keys.subList(0, keys.size() - 1));

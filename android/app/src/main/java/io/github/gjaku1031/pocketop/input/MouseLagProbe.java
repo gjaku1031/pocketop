@@ -22,15 +22,15 @@ import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 
 /**
- * 마우스 지연 재기의 기기 쪽 (#233, 디버그 명령 {@code debug mouse lag}): 커서 갱신이 모니터에 표시된 시각을 받아
+ * 마우스 지연 재기의 기기 쪽 (디버그 명령 {@code debug mouse lag}): 커서 갱신이 모니터에 표시된 시각을 받아
  * {@link MouseLag} 에 넘기고, 기록을 정해진 시간 뒤에 끝내 파일로 쓴다. 무엇을 언제 적는지는 {@link MouseLag} 가 정한다.
  * <p>
  * 커서 레이어의 자리를 옮기는 그 트랜잭션에 싣는다 ({@link #forLayer}). 안드로이드 15 부터는 트랜잭션의 완료 소식
- *     ({@code Transaction.addTransactionCompletedListener})이 주는 그 합성의 present fence (#256): 버퍼를 갈아 끼우지 않아, 문라이트의
- *     시계가 같은 레이어의 버퍼를 프레임마다 갈아 끼우는 동안(#173)에도 서로 fence 를 빼앗지 않고, 재는 트랜잭션도 운영처럼 자리만 옮긴다.
+ *     ({@code Transaction.addTransactionCompletedListener})이 주는 그 합성의 present fence: 버퍼를 갈아 끼우지 않아, 문라이트의
+ *     시계가 같은 레이어의 버퍼를 프레임마다 갈아 끼우는 동안에도 서로 fence 를 빼앗지 않고, 재는 트랜잭션도 운영처럼 자리만 옮긴다.
  *     소식은 그 합성이 집힌 시각도 준다: 자리마다 재면({@code stats}) 같은 값끼리가 한 합성이라 박자마다 실제로 나간 자리를 안다.
- *     그 전이거나 {@code debug mouse probe swap} 이면 커서 레이어의 버퍼를 같은 그림의 다음 장으로 갈아 끼운 release fence (#233).
- * 커서를 모니터 창에 그리는 길(오버레이)은 재지 않는다: 그 길로 커서를 그리던 모니터 터미널은 #412 ② 에서 걷어 냈다.
+ *     그 전이거나 {@code debug mouse probe swap} 이면 커서 레이어의 버퍼를 같은 그림의 다음 장으로 갈아 끼운 release fence.
+ * 커서를 모니터 창에 그리는 길(오버레이)은 재지 않는다: 그 길로 커서를 그리던 모니터 터미널은 걷어 냈다.
  * 메인 스레드에서 부른다. fence 는 SurfaceFlinger 의 스레드로 오고, 신호를 기다리는 일은 제 스레드(pocketop-mouse-lag)가 한다.
  * 안드로이드 13 부터다 (release fence 를 받는 공개 API).
  */
@@ -55,11 +55,11 @@ public final class MouseLagProbe {
     private int run;
     /** 커서 레이어의 표시 시각을 받는 길 (디버그 {@code debug mouse probe …}) */
     public enum Way {
-        /** 트랜잭션 완료 소식, 커서 레이어로 나간 자리마다 (#256, 안드로이드 15 부터의 기본) */
+        /** 트랜잭션 완료 소식, 커서 레이어로 나간 자리마다 (안드로이드 15 부터의 기본) */
         STATS("트랜잭션 완료 소식 (자리마다)"),
         /** 트랜잭션 완료 소식, 8.4ms 에 하나: 자리마다 재는 것이 결과를 바꾸는지 견줄 때 */
         SPARSE("트랜잭션 완료 소식 (8.4ms 에 하나)"),
-        /** 커서 레이어의 버퍼 갈아 끼우기 (#233, 안드로이드 14 까지의 기본) */
+        /** 커서 레이어의 버퍼 갈아 끼우기 (안드로이드 14 까지의 기본) */
         SWAP("버퍼 갈아 끼우기");
 
         final String label;
@@ -68,13 +68,26 @@ public final class MouseLagProbe {
 
     private Way way = Api.android15() ? Way.STATS : Way.SWAP;
 
+    /**
+     * 기기 쪽 재기를 만든다. 받는 길은 안드로이드 15 부터 {@link Way#STATS}, 그 아래는 {@link Way#SWAP}.
+     *
+     * @param lag      기록하는 곳
+     * @param main     메인 스레드 (기록을 끝내는 예약)
+     * @param filesDir 기록 파일을 둘 앱 files/
+     */
     public MouseLagProbe(MouseLag lag, Handler main, File filesDir) {
         this.lag = lag;
         this.main = main;
         out = new File(filesDir, FILE);
     }
 
-    /** seconds 초 동안 기록한다 (하던 기록은 버린다). 끝나면 파일을 쓰고 done 에 요약 한 줄을 준다 (메인 스레드) */
+    /**
+     * 정해진 시간 동안 기록한다 (하던 기록은 버린다). 메인 스레드.
+     *
+     * @param seconds    기록할 시간 (초)
+     * @param conditions 기록 머리에 적을 조건 한 줄
+     * @param done       끝나면 파일을 쓰고 요약 한 줄을 받는 것
+     */
     public void start(int seconds, String conditions, Consumer<String> done) {
         int mine = ++run;
         // 앞 기록의 파일이 새 기록의 것으로 읽히지 않게
@@ -107,7 +120,12 @@ public final class MouseLagProbe {
         }
     }
 
-    /** 디버그 {@code debug mouse probe stats|sparse|swap} (#256): 커서 레이어의 표시 시각을 받는 길. Pocketop 을 다시 띄우면 안드로이드 15 부터 stats. 답 */
+    /**
+     * 디버그 {@code debug mouse probe stats|sparse|swap}: 커서 레이어의 표시 시각을 받는 길을 바꾼다. Pocketop 을 다시 띄우면 안드로이드 15 부터 stats.
+     *
+     * @param to 새 길 (안드로이드 15 아래에서는 {@link Way#SWAP} 만)
+     * @return 답 한 줄
+     */
     public String probe(Way to) {
         if (to != Way.SWAP && !Api.android15())
             return "실패: 트랜잭션 완료 소식은 안드로이드 15 부터 — 버퍼 갈아 끼우기로 잰다";
@@ -115,11 +133,11 @@ public final class MouseLagProbe {
         return "커서 레이어의 표시 시각: " + method() + " (다음 기록부터)";
     }
 
-    /** 기록 머리의 조건에 적을 표시 시각을 받는 길 */
+    /** @return 기록 머리의 조건에 적을 표시 시각을 받는 길 (사람이 읽는 이름) */
     public String method() { return way.label; }
 
     /**
-     * 자리를 옮기는 트랜잭션에 같이 싣는 표시 시각 재기 (마우스 지연 재기, #233·#256). 자리와 한 트랜잭션이라 같은 합성에 집힌다.
+     * 자리를 옮기는 트랜잭션에 같이 싣는 표시 시각 재기 (마우스 지연 재기). 자리와 한 트랜잭션이라 같은 합성에 집힌다.
      * 커서 레이어({@code ui.BufferLayer#place})가 받는다: 재는 쪽(입력)이 꼴을 정하고 그리는 쪽(화면)이 따른다
      */
     public interface Mark {
@@ -136,6 +154,8 @@ public final class MouseLagProbe {
     /**
      * 커서 레이어가 지금 자리를 옮긴다: 그 트랜잭션에 함께 실을 표시 시각 재기. 재지 않는 이동이면 null
      * (기록 중이 아니다, 마우스 이동을 처리하는 중이 아니다, 표본을 건너뛴다)
+     *
+     * @return 실을 재기, 재지 않으면 null
      */
     public Mark forLayer() {
         if (!lag.pending()) return null;
@@ -151,7 +171,7 @@ public final class MouseLagProbe {
     }
 
     /**
-     * 트랜잭션 t 가 든 합성이 표시된 시각을 표본 id 에 (#256): 완료 소식은 그 합성 뒤에 오고, 소식의 present fence 가 그 합성이 화면에
+     * 트랜잭션 t 가 든 합성이 표시된 시각을 표본 id 에: 완료 소식은 그 합성 뒤에 오고, 소식의 present fence 가 그 합성이 화면에
      * 나간 vsync 에 신호된다. 집힌 시각은 그 합성을 SurfaceFlinger 가 시작한 때라, 같은 합성의 트랜잭션은 같은 값을 받는다.
      * 그 레이어에 올릴 버퍼가 없는 동안 온 자리 트랜잭션은 fence 도 집힌 시각도 없이 "끝났다" 고만 온다 (문라이트 시계가 커서
      * 레이어의 버퍼를 프레임마다 갈아 끼울 때, 앞 합성이 집힌 뒤부터 그 갈아 끼우기까지 — 12-01 실측 13%, F-31): 분석이 뒤의 합성에 넣는다.
