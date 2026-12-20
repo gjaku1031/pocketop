@@ -24,6 +24,10 @@ public final class Columns extends ViewGroup {
     /** 마지막으로 잰 자리 ({@link #onMeasure} 가 채우고 {@link #onLayout} 이 쓴다) */
     private List<Slot> slots = List.of();
     private int[] rowTop = new int[0];
+    /** {@link #onMeasure} 이 쓰는 그릇: 잴 때마다 새로 만들지 않는다 (lint DrawAllocation). 보이는 칸, 넓은 칸인지, 줄의 높이 */
+    private final List<View> shown = new ArrayList<>();
+    private final List<Boolean> flags = new ArrayList<>();
+    private int[] rowHeight = new int[0];
     private int cellWidth;
 
     /**
@@ -111,8 +115,8 @@ public final class Columns extends ViewGroup {
         int inner = width - getPaddingLeft() - getPaddingRight();
         int n = count(inner, minColumn, gapX, maxColumns);
         cellWidth = (inner - gapX * (n - 1)) / n;
-        List<View> shown = new ArrayList<>();
-        List<Boolean> flags = new ArrayList<>();
+        shown.clear();
+        flags.clear();
         for (int i = 0; i < getChildCount(); i++) {
             View v = getChildAt(i);
             if (v.getVisibility() == GONE) continue;
@@ -121,7 +125,11 @@ public final class Columns extends ViewGroup {
         }
         slots = place(flags, n);
         int rows = slots.isEmpty() ? 0 : slots.get(slots.size() - 1).row() + 1;
-        int[] height = new int[rows];
+        // 줄 수가 늘 때만 늘린다. 앞의 값은 지운다
+        if (rowHeight.length < rows) rowHeight = java.util.Arrays.copyOf(rowHeight, rows);
+        if (rowTop.length < rows) rowTop = java.util.Arrays.copyOf(rowTop, rows);
+        java.util.Arrays.fill(rowHeight, 0, rows, 0);
+        int[] height = rowHeight;
         for (int i = 0; i < shown.size(); i++) {
             Slot s = slots.get(i);
             shown.get(i).measure(MeasureSpec.makeMeasureSpec(span(s), MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED));
@@ -133,7 +141,6 @@ public final class Columns extends ViewGroup {
             if (shown.get(i).getMeasuredHeight() != height[s.row()])
                 shown.get(i).measure(MeasureSpec.makeMeasureSpec(span(s), MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(height[s.row()], MeasureSpec.EXACTLY));
         }
-        rowTop = new int[rows];
         int y = getPaddingTop();
         for (int r = 0; r < rows; r++) {
             rowTop[r] = y;
