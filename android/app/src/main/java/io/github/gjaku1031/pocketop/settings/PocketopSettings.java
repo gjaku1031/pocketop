@@ -91,6 +91,11 @@ public final class PocketopSettings {
      */
     public static final String SHELL_INPUT = "shellInput";
     /**
+     * 셸 상주를 띄운 뒤 무선 디버깅을 스스로 끈다 (기본 끔, 개발자 옵션 안, {@code pacesetter.WirelessAutoOff}). USB 디버깅이 켜진 폰에서만.
+     * S24U 에서 상주가 사는 것을 본 뒤 기본값을 정한다
+     */
+    public static final String WIRELESS_AUTO_OFF = "wirelessAutoOff";
+    /**
      * 폰 화면의 색({@link PocketopColors#write} 의 글), 글꼴의 이름, 배경 그림의 이름({@code ui.Wallpaper}, 설정 › 모양의 배경 사진) (#43). ITEMS 에 없다.
      * 바탕색은 사람이 고르는 {@link #PHONE_COLOR} 하나이고, 거기에는 {@code #rrggbb} 도 들 수 있다
      */
@@ -207,6 +212,7 @@ public final class PocketopSettings {
             new Choice(LANGUAGE, R.string.settings_language, new String[]{"auto", "en", "ko"},
                     new Object[]{R.string.settings_language_auto, Locale.ENGLISH.getDisplayLanguage(Locale.ENGLISH), Locale.KOREAN.getDisplayLanguage(Locale.KOREAN)}, "auto"),
             new Choice(SHELL_INPUT, R.string.setting_shell_input, new String[]{"on", "off"}, new Object[]{R.string.setting_on, R.string.setting_off}, "off"),
+            new Choice(WIRELESS_AUTO_OFF, R.string.setting_wireless_auto_off, new String[]{"on", "off"}, new Object[]{R.string.setting_on, R.string.setting_off}, "off"),
             new Choice(WIRELESS_USE, R.string.setting_wireless_use, new String[]{"on", "off"}, new Object[]{R.string.setting_on, R.string.setting_off}, "on"),
             new Choice(AUTO_START, R.string.setting_auto_start, new String[]{"on", "off"}, new Object[]{R.string.setting_on, R.string.setting_off}, "on"),
             new Choice(UPDATE_CHANNEL, R.string.settings_channel, new String[]{"stable", "dev"},
@@ -221,6 +227,9 @@ public final class PocketopSettings {
 
     /** {@link #WIRELESS_USE}. 아무 스레드에서 */
     public static boolean wirelessUse(Context c) { return switchedOn(c, WIRELESS_USE); }
+
+    /** {@link #WIRELESS_AUTO_OFF}. 아무 스레드에서 */
+    public static boolean wirelessAutoOff(Context c) { return switchedOn(c, WIRELESS_AUTO_OFF); }
 
     /** {@link #SHELL_INPUT}. 아무 스레드에서 */
     public static boolean shellInput(Context c) { return switchedOn(c, SHELL_INPUT); }

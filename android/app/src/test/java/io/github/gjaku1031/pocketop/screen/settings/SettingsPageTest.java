@@ -108,7 +108,17 @@ class SettingsPageTest {
     @Test void 설정_화면에_없는_항목은_까닭이_있다() {
         java.util.Set<String> elsewhere = java.util.Set.of(PocketopSettings.CAMERA_FACING, PocketopSettings.CAMERA_ORIENTATION, PocketopSettings.MIC_DEVICE);   // 데스크탑 페이지의 타일
         Values v = values(Map.of(), false, false, new SettingsPage.Connection(true, Pairing.PAIRED, PacesetterStatus.APPLIED)).monitor(dell(120, 120));
-        for (PocketopSettings.Item i : PocketopSettings.ITEMS) assertEquals(!elsewhere.contains(i.key), row(i.key, v) != null, i.key);
+        for (PocketopSettings.Item i : PocketopSettings.ITEMS) {
+            if (i.key.equals(PocketopSettings.WIRELESS_AUTO_OFF)) continue;   // 개발자 옵션 안 (아래 시험)
+            assertEquals(!elsewhere.contains(i.key), row(i.key, v) != null, i.key);
+        }
+    }
+
+    @Test void 무선_디버깅_스스로_끄기는_개발자_옵션을_켰을_때만_보이고_누르면_설정을_바꾼다() {
+        assertEquals(null, row(PocketopSettings.WIRELESS_AUTO_OFF, values(Map.of(), false, false)));
+        Row r = row(PocketopSettings.WIRELESS_AUTO_OFF, values(Map.of(PocketopSettings.DEVELOPER, true), false, false));
+        assertFalse(r.on(), "기본 끔");
+        assertEquals(new SettingsPage.Press(SettingsPage.Press.What.COMMAND, SettingsPage.SET, SettingsPage.set(PocketopSettings.WIRELESS_AUTO_OFF, "on")), SettingsPage.press(r));
     }
 
     private static MonitorSummary dell(double hz, int picked) {
