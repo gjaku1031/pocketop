@@ -79,7 +79,6 @@
 | `setup.SetupActivity`, `vt.VtTestActivity` | 조립 | 매니페스트의 진입점 |
 | `R`, `BuildConfig` | 기반 | 빌드가 만드는 클래스 (리소스 번호, 빌드 값). 저장소에 파일이 없다 |
 | `AudioPage`, `CableHelp`, `FavouriteDesk`, `GuestPictures`, `MonitorStatusPopup`, `MonitorSummary`, `NoticeBoard`, `NoticePage`, `PhoneHeadline`, `PhoneScreen`, `PhoneScreenGather`, `PhoneScreenPages`, `PhoneScreenState`, `PhoneScreenTiles`, `AndroidPhoneScreenSources`, `PhoneWallpaper`, `PhoneWidgets`, `RateWindow`, `TileIconImages`, `UsbPlug` | 화면 | 폰 화면 (`screen.phone`) |
-| `SettingsPage`, `SettingsView`, `SettingsUbuntu`, `UbuntuInfo`, `ReportPage`, `LicensePage`, `Legal` | 화면 | 설정 화면 (`screen.settings`) |
 | `MoonlightPage` | 화면 | 문라이트 페이지 (`screen.moonlight`) |
 | `PhoneTerminal`, `terminal.GhosttyView` | 화면 | 폰 터미널 화면 (`screen.terminal`) |
 | `notice.PhoneModal`, `notice.MonitorModal`, `notice.SecretCard` | 화면 | 모달의 뷰 (`screen.notice`) |

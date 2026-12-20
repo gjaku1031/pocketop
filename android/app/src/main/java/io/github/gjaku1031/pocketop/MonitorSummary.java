@@ -21,7 +21,7 @@ import java.util.TreeSet;
  * @param problem       모니터 상태 글 ('외부 모니터 없음'·'모니터 깨어나는 중' 등, 모니터 상태 창이 띄우는 것). 문제가 없으면 null
  * @param plugged       USB-C 에 꽂힌 것은 보이는데 모니터가 한참 없다 ({@link CableHelp#late}, #143). 모니터가 있으면 false
  */
-record MonitorSummary(String name, int width, int height, double hz, List<Integer> rates, int picked, String problem, boolean plugged) {
+public record MonitorSummary(String name, int width, int height, double hz, List<Integer> rates, int picked, String problem, boolean plugged) {
     /** 주사율 목록 창의 한 줄 (#474): 지금 도는 것이면 current, 고른 것이면 picked (#31) */
     record Rate(int hz, boolean current, boolean picked) {
         String text() { return hz + "Hz"; }
@@ -31,37 +31,37 @@ record MonitorSummary(String name, int width, int height, double hz, List<Intege
     }
 
     /** 누르면 주사율 목록 창을 띄우는 줄 (#474), 그 창의 제목 */
-    static String rateLabel() { return Texts.get(R.string.monitor_rate); }
+    public static String rateLabel() { return Texts.get(R.string.monitor_rate); }
 
     /** 모니터를 아직 모를 때 (묶음의 기본값) */
-    static final MonitorSummary NONE = new MonitorSummary(null, 0, 0, 0, List.of(), 0, null);
+    public static final MonitorSummary NONE = new MonitorSummary(null, 0, 0, 0, List.of(), 0, null);
 
-    MonitorSummary(String name, int width, int height, double hz, List<Integer> rates, int picked, String problem) {
+    public MonitorSummary(String name, int width, int height, double hz, List<Integer> rates, int picked, String problem) {
         this(name, width, height, hz, rates, picked, problem, false);
     }
 
-    MonitorSummary {
+    public MonitorSummary {
         rates = List.copyOf(rates);
     }
 
-    boolean connected() { return name != null; }
+    public boolean connected() { return name != null; }
 
     /** 설정의 묶음 이름이자 모니터 상태 창의 제목 */
     static String title() { return Texts.get(R.string.monitor_title); }
 
-    String resolution() { return width > 0 && height > 0 ? width + "×" + height : "—"; }
+    public String resolution() { return width > 0 && height > 0 ? width + "×" + height : "—"; }
 
     /** 도는 주사율. 고른 값이 아직 안 걸렸으면 무엇을 하면 되는지도 (#133) */
-    String rateText() {
+    public String rateText() {
         if (hz <= 0) return "—";   // 재는 중: 다 재면 고른 값과 견준다
         return pickWaits() ? Texts.get(R.string.monitor_rate_waits, hzText(hz), picked + "Hz") : hzText(hz);
     }
 
     /** 고른 값이 다음에 꽂을 때를 기다린다. 이 모니터에 없는 값(기본 120 과 60Hz 모니터)은 꽂아도 걸리지 않으니 아니다 */
-    boolean pickWaits() { return hz > 0 && picked != Math.round(hz) && rates.contains(picked); }
+    public boolean pickWaits() { return hz > 0 && picked != Math.round(hz) && rates.contains(picked); }
 
     /** 이 폰에서 주사율을 고를 수 있다 */
-    boolean canPick() { return picked > 0; }
+    public boolean canPick() { return picked > 0; }
 
     /** 고른 주사율을 이 모니터가 알리지 않는다: 꽂힌 그대로 돈다. 도는 값을 모를 때는 말하지 않는다: 목록에 없는 값으로 돌 수도 있다 (F-39) */
     boolean pickMissing() { return canPick() && hz > 0 && rateList().stream().noneMatch(Rate::picked); }

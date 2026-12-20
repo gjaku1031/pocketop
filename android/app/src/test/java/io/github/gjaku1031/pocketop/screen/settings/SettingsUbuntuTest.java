@@ -1,14 +1,14 @@
-package io.github.gjaku1031.pocketop;
+package io.github.gjaku1031.pocketop.screen.settings;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import io.github.gjaku1031.pocketop.SettingsPage.Kind;
-import io.github.gjaku1031.pocketop.SettingsPage.Press;
-import io.github.gjaku1031.pocketop.SettingsPage.Row;
-import io.github.gjaku1031.pocketop.SettingsUbuntu.Ubuntu;
+import io.github.gjaku1031.pocketop.screen.settings.SettingsPage.Kind;
+import io.github.gjaku1031.pocketop.screen.settings.SettingsPage.Press;
+import io.github.gjaku1031.pocketop.screen.settings.SettingsPage.Row;
+import io.github.gjaku1031.pocketop.screen.settings.SettingsUbuntu.Ubuntu;
 import io.github.gjaku1031.pocketop.guest.GuestSize;
 import io.github.gjaku1031.pocketop.text.TestTexts;
 

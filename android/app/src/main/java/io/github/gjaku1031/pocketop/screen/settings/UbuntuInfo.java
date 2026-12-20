@@ -1,7 +1,9 @@
-package io.github.gjaku1031.pocketop;
+package io.github.gjaku1031.pocketop.screen.settings;
 
 import android.content.Context;
 
+import io.github.gjaku1031.pocketop.PocketopApp;
+import io.github.gjaku1031.pocketop.R;
 import io.github.gjaku1031.pocketop.backup.BackupRunner;
 import io.github.gjaku1031.pocketop.guest.GuestInstall;
 import io.github.gjaku1031.pocketop.guest.GuestSize;
@@ -49,11 +51,11 @@ public final class UbuntuInfo {
         });
     }
 
-    void addObserver(Runnable r) { observers.add(r); }
-    void removeObserver(Runnable r) { observers.remove(r); }
+    public void addObserver(Runnable r) { observers.add(r); }
+    public void removeObserver(Runnable r) { observers.remove(r); }
     public void changed() { for (Runnable r : observers) r.run(); }
 
-    SettingsUbuntu.Ubuntu read() {
+    public SettingsUbuntu.Ubuntu read() {
         GuestState g = GuestState.read();
         GuestInstall gi = GuestInstall.get(app);
         BackupRunner backups = ((PocketopApp) app).backups();

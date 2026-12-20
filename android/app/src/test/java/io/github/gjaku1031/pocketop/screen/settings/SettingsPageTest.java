@@ -1,12 +1,13 @@
-package io.github.gjaku1031.pocketop;
+package io.github.gjaku1031.pocketop.screen.settings;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import io.github.gjaku1031.pocketop.SettingsPage.Group;
-import io.github.gjaku1031.pocketop.SettingsPage.Row;
-import io.github.gjaku1031.pocketop.SettingsPage.Values;
+import io.github.gjaku1031.pocketop.MonitorSummary;
+import io.github.gjaku1031.pocketop.screen.settings.SettingsPage.Group;
+import io.github.gjaku1031.pocketop.screen.settings.SettingsPage.Row;
+import io.github.gjaku1031.pocketop.screen.settings.SettingsPage.Values;
 import io.github.gjaku1031.pocketop.pacesetter.MonitorPacesetter.Pairing;
 import io.github.gjaku1031.pocketop.pacesetter.PacesetterStatus;
 import io.github.gjaku1031.pocketop.settings.PocketopSettings;

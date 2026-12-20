@@ -1,4 +1,4 @@
-package io.github.gjaku1031.pocketop;
+package io.github.gjaku1031.pocketop.screen.settings;
 
 import android.content.Context;
 import android.graphics.Typeface;
@@ -11,9 +11,11 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
-import io.github.gjaku1031.pocketop.SettingsPage.Group;
-import io.github.gjaku1031.pocketop.SettingsPage.Kind;
-import io.github.gjaku1031.pocketop.SettingsPage.Row;
+import io.github.gjaku1031.pocketop.PhoneScreenTiles;
+import io.github.gjaku1031.pocketop.R;
+import io.github.gjaku1031.pocketop.screen.settings.SettingsPage.Group;
+import io.github.gjaku1031.pocketop.screen.settings.SettingsPage.Kind;
+import io.github.gjaku1031.pocketop.screen.settings.SettingsPage.Row;
 import io.github.gjaku1031.pocketop.text.Texts;
 import io.github.gjaku1031.pocketop.ui.Fonts;
 import io.github.gjaku1031.pocketop.ui.TileGrid;
@@ -25,9 +27,9 @@ import java.util.List;
  * 설정 화면의 뷰: 왼쪽에 묶음, 오른쪽에 항목. 무엇을 보이는지는 {@link SettingsPage}, 누른 뒤의 일은 {@link Listener}({@code PhoneScreen}).
  * 글은 줄을 바꿔 모두 보인다: 폰의 글자 크기를 키우면 줄이 높아지고 넘치면 스크롤된다. 높이를 정해 두지 않는다
  */
-final class SettingsView {
-    interface Listener {
-        void press(Row r);
+public final class SettingsView {
+    public interface Listener {
+        public void press(Row r);
         /** － 나 ＋ (dir -1·1) */
         void step(Row r, int dir);
     }
@@ -37,7 +39,7 @@ final class SettingsView {
     /** 빠른 타일의 가장 작은 한 변 (dp): 글이 길거나 크면 늘어난다 */
     private static final int TILE = 116;
 
-    final LinearLayout view;
+    public final LinearLayout view;
     private final Context c;
     private final LinearLayout tabs;
     private final Rows rows;
@@ -45,7 +47,7 @@ final class SettingsView {
     private Group group = Group.LOOK;
     private SettingsPage.Values values = SettingsPage.Values.NONE;
 
-    SettingsView(Context c, Typeface iconFace, Listener listener) {
+    public SettingsView(Context c, Typeface iconFace, Listener listener) {
         this.c = c;
         view = new LinearLayout(c);
         view.setOrientation(LinearLayout.HORIZONTAL);
@@ -59,17 +61,17 @@ final class SettingsView {
         view.addView(listScroll, lp);
     }
 
-    Group group() { return group; }
+    public Group group() { return group; }
 
     /** 그 묶음을 편다. 줄이 없는 묶음이면 {@link #show} 가 첫 묶음으로 바꾼다 */
-    void open(Group g) {
+    public void open(Group g) {
         group = g;
         show(values);
         listScroll.scrollTo(0, 0);
     }
 
     /** 그 묶음을 그 줄부터 보이게 편다. 화면에 놓인 뒤라야 줄의 자리를 안다 */
-    void open(Group g, String id) {
+    public void open(Group g, String id) {
         open(g);
         listScroll.getViewTreeObserver().addOnPreDrawListener(new ViewTreeObserver.OnPreDrawListener() {
             @Override public boolean onPreDraw() {
@@ -83,7 +85,7 @@ final class SettingsView {
     }
 
     /** 이 값으로 그린다 */
-    void show(SettingsPage.Values v) {
+    public void show(SettingsPage.Values v) {
         values = v;
         List<Group> groups = SettingsPage.groups(v);
         if (!groups.contains(group)) group = groups.get(0);
@@ -99,7 +101,7 @@ final class SettingsView {
 
     /** 설정 줄의 목록 */
     static final class Rows {
-        final LinearLayout view;
+        public final LinearLayout view;
         private final Context c;
         private final Typeface iconFace;
         private final Listener listener;
@@ -113,7 +115,7 @@ final class SettingsView {
             view = column(c);
         }
 
-        void show(List<Row> rows) {
+        public void show(List<Row> rows) {
             // 같은 줄들이면 글만 고친다: 뷰를 갈아 끼우면 잇달아 누르던 ＋ 의 누름이 사라지고 스크롤이 튄다
             if (same(rows, shown)) for (int i = 0; i < rows.size(); i++) cells.get(i).set(rows.get(i));
             else {
@@ -148,7 +150,7 @@ final class SettingsView {
     }
 
     /** 지금 보이는 것 (디버그 {@code gui "page settings"}) */
-    String describe() { return group + " " + rows.shown; }
+    public String describe() { return group + " " + rows.shown; }
 
     /** 줄 하나: [이름, 값, 설명 | 오른쪽에 － ＋ 나 켬·끔이나 › 나 단추] */
     private static final class Cell {
@@ -245,7 +247,7 @@ final class SettingsView {
     // ================= 설정 화면과 그 안의 페이지(라이선스)가 같이 쓰는 모양 =================
     private LinearLayout column() { return column(c); }
 
-    static LinearLayout column(Context c) {
+    public static LinearLayout column(Context c) {
         LinearLayout l = new LinearLayout(c);
         l.setOrientation(LinearLayout.VERTICAL);
         return l;
@@ -260,7 +262,7 @@ final class SettingsView {
 
     private LinearLayout.LayoutParams gap() { return gap(c); }
 
-    static LinearLayout.LayoutParams gap(Context c) {
+    public static LinearLayout.LayoutParams gap(Context c) {
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
         lp.setMargins(0, dp(c, 4), 0, 0);
         return lp;
@@ -269,7 +271,7 @@ final class SettingsView {
     private TextView text(String s, float sp, int color, boolean bold) { return text(c, s, sp, color, bold); }
 
     /** 줄을 바꾸는 글 ({@link PhoneScreen#label} 은 한 줄로 자른다) */
-    static TextView text(Context c, String s, float sp, int color, boolean bold) {
+    public static TextView text(Context c, String s, float sp, int color, boolean bold) {
         TextView t = new TextView(c);
         t.setText(s);
         t.setTextSize(sp);
@@ -281,7 +283,7 @@ final class SettingsView {
     private void press(View v, int color, Runnable r) { press(c, v, color, r); }
 
     /** 누르면 타일처럼 색이 바뀌는 칸 */
-    static void press(Context c, View v, int color, Runnable r) {
+    public static void press(Context c, View v, int color, Runnable r) {
         StateListDrawable bg = new StateListDrawable();
         bg.addState(new int[]{android.R.attr.state_pressed}, round(c, color == TileGrid.PRESSED ? TileGrid.SUB : TileGrid.PRESSED));
         bg.addState(new int[0], round(c, color));

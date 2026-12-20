@@ -12,6 +12,8 @@ import io.github.gjaku1031.pocketop.notice.NoticePhone;
 import io.github.gjaku1031.pocketop.notice.Notices;
 import io.github.gjaku1031.pocketop.notice.TestNotices;
 import io.github.gjaku1031.pocketop.notice.UnlockSkip;
+import io.github.gjaku1031.pocketop.screen.settings.SettingsPage;
+import io.github.gjaku1031.pocketop.screen.settings.SettingsUbuntu;
 import io.github.gjaku1031.pocketop.settings.PocketopSettings;
 
 import org.json.JSONObject;

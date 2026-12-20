@@ -9,8 +9,8 @@ import io.github.gjaku1031.pocketop.PhoneHeadline;
 import io.github.gjaku1031.pocketop.PocketopActivity;
 import io.github.gjaku1031.pocketop.PocketopCommands;
 import io.github.gjaku1031.pocketop.R;
-import io.github.gjaku1031.pocketop.SettingsUbuntu;
-import io.github.gjaku1031.pocketop.UbuntuInfo;
+import io.github.gjaku1031.pocketop.screen.settings.SettingsUbuntu;
+import io.github.gjaku1031.pocketop.screen.settings.UbuntuInfo;
 import io.github.gjaku1031.pocketop.guest.GuestWork;
 import io.github.gjaku1031.pocketop.text.Texts;
 
