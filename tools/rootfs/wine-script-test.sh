@@ -8,14 +8,26 @@ set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd); repo=$(cd "$here/../.." && pwd)
 # PATH 는 앱이 게스트의 명령에 주는 것과 같다 (LinuxRuntime.PATH). 정하지 않으면 docker 와 cross-run.sh 가 저마다 다른 것을 준다: 뒤의 것에는 /usr/local/bin 이 없다
 run=(env PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin PYTHONPATH=/repo/tools/rootfs PYTHONDONTWRITEBYTECODE=1 python3 -m unittest -v "$@" wine_test)
+# named <명령…>: 돌리고, 실패하면 끝에 실패한 시험의 이름(FAIL·ERROR 줄)을 다시 적는다.
+# 긴 출력의 끝만 보면(tail, CI 요약) 어느 시험인지 모를 때가 있었다
+named() {
+  local out rc; out=$(mktemp)
+  set +e; "$@" 2>&1 | tee "$out"; rc=${PIPESTATUS[0]}; set -e
+  if [ "$rc" != 0 ]; then
+    echo "wine-script-test.sh: 실패 (끝 코드 $rc). 실패한 시험:" >&2
+    grep -E '^(FAIL|ERROR): ' "$out" | sed 's/^/  /' >&2 || echo "  (unittest 가 시험 이름을 남기기 전에 끝났다: 위 출력의 끝을 본다)" >&2
+  fi
+  rm -f "$out"; return "$rc"
+}
 if ! unshare --user --map-root-user true 2> /dev/null; then
   command -v docker > /dev/null || { echo "wine-script-test.sh: 사용자 네임스페이스도 docker 도 쓸 수 없음" >&2; exit 1; }
   # shellcheck disable=SC2016  # 컨테이너 안의 셸에서 풀린다
-  exec docker run --rm -v "$repo:/repo:ro" ubuntu:26.04 bash -c '
+  rc=0; named docker run --rm -v "$repo:/repo:ro" ubuntu:26.04 bash -c '
     export DEBIAN_FRONTEND=noninteractive
     { apt-get update && apt-get install -y --no-install-recommends python3; } > /tmp/setup.log 2>&1 || { tail -20 /tmp/setup.log; exit 1; }
     cp /repo/guest/rootfs/etc/apt/apt.conf.d/50pocketop /etc/apt/apt.conf.d/
-    exec "$@"' _ "${run[@]}"
+    exec "$@"' _ "${run[@]}" || rc=$?
+  exit $rc
 fi
 # 우분투 base 의 고정값은 tools/guest-bin/cross-setup.sh 와 같다
 case $(uname -m) in
@@ -50,4 +62,5 @@ cp -a "$env/root" "$work/root"
 # 게스트와 같은 apt 기본값 (폰은 앱이 이것을 둔다): 받기·풀기를 _apt 사용자로 넘기지 않는다. 네임스페이스에 uid 가 하나뿐이라
 # 넘기면 apt 가 setgroups·seteuid 에서 100 으로 끝난다 (CI 의 빌드 기계, 12-20). 시험 쪽 환경만 맞추는 것이고 스크립트는 그대로다
 cp "$repo/guest/rootfs/etc/apt/apt.conf.d/50pocketop" "$work/root/etc/apt/apt.conf.d/"
-"$here/../guest-bin/cross-run.sh" "$work/root" "$repo" "${run[@]}"
+rc=0; named "$here/../guest-bin/cross-run.sh" "$work/root" "$repo" "${run[@]}" || rc=$?
+exit $rc
