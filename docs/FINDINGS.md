@@ -329,12 +329,12 @@
 - 시험: `tools/hook-build/test/openat2-test.sh` (진짜 커널의 답과 견주고, 진짜 tar 로 밖에 쓰기를 막는지 본다).
 
 <a id="f-174"></a>
-### F-174. 게스트의 망 장치 목록이 비어 카카오톡이 망이 없다며 기다린다: netlink EACCES
-- 증상: 카카오톡(Wine)이 켜진 뒤 로그인까지 약 70초, 그 가운데 55초를 기다린다. `WINEDEBUG` 기록에서 카카오톡이 10초마다 `GetAdaptersInfo` 를 부르고, 그때마다 `err:nsi:update_if_table if_nameindex failed, errno 13.` 이 난다(12-15 실측 8번). 여섯 번쯤 뒤에 넘어간다. 앞서 `err:nsi:poll_events bind failed, errno 13.` 도 한 번.
+### F-174. 게스트의 망 장치 목록이 비어 Windows 프로그램이 망이 없다며 기다린다: netlink EACCES
+- 증상: 망 어댑터를 묻는 Windows 프로그램(Wine)이 켜진 뒤 로그인까지 약 70초, 그 가운데 55초를 기다린다 (알아낸 것은 카카오톡). `WINEDEBUG` 기록에서 프로그램이 10초마다 `GetAdaptersInfo` 를 부르고, 그때마다 `err:nsi:update_if_table if_nameindex failed, errno 13.` 이 난다(12-15 실측 8번). 여섯 번쯤 뒤에 넘어간다. 앞서 `err:nsi:poll_events bind failed, errno 13.` 도 한 번.
 - 원인 (SELinux 정책과 위 기록으로 확인, 폰에서 시스템 콜을 찍어 보지는 않음): 앱은 `targetSdk 28` 이라 SELinux 의 `untrusted_app_27` 이다. 안드로이드 13 부터 그 도메인에서 `NETLINK_ROUTE` 소켓의 `bind` 와 `RTM_GETLINK`(`nlmsg_readpriv`)가 빠졌다 (12 까지는 있었다, b/141455849). glibc 의 `if_nameindex`·`getifaddrs` 는 bind 한 뒤 `RTM_GETLINK` 를 보내므로 bind 에서 EACCES 로 끝난다. Wine 의 nsiproxy 는 `if_nameindex` 로 장치 표를 만들어 `GetAdaptersInfo` 가 빈 목록이다.
   같은 까닭으로 `SIOCGIFHWADDR` ioctl(앱에 열린 ioctl 목록 `unpriv_sock_ioctls` 에 없다), `/proc/net/*`(F-08), `/sys/class/net/*/` 의 파일도 앱은 못 읽는다.
 - 대처: 진짜 함수가 EACCES·EPERM 일 때만 훅이 bionic 처럼 bind 없이 `RTM_GETADDR` 를 보내 주소를 받고(이것은 앱도 된다), 이름과 플래그는 `SIOCGIFNAME`·`SIOCGIFFLAGS` 로 채운다. netlink 가 아예 안 되면 `SIOCGIFCONF` 로 IPv4 만. `SIOCGIFHWADDR` 가 막히면 장치의 종류를 답한다: 루프백(0 주소), 또는 이더넷(브로드캐스트 장치). 그래야 Wine 이 lo 를 어댑터 목록에서 뺀다 (`tools/hook-build/pocketop/ifaddrs.c`).
-- 기본 게이트웨이(0.5.5): 앱이 `/proc/net/route` 를 못 읽으면(EACCES) 훅이 netlink 경로 표로 같은 꼴의 파일을 만들어 준다. main 표에 더해, Android 가 망마다 따로 둔 표의 게이트웨이 있는 기본 경로도 넣는다. 카카오톡이 10초마다 `GetAdaptersInfo` 를 부르며 게이트웨이를 찾던 것(로그인이 느림) 때문이며, 폰에서 확인은 아직이다.
+- 기본 게이트웨이(0.5.5): 앱이 `/proc/net/route` 를 못 읽으면(EACCES) 훅이 netlink 경로 표로 같은 꼴의 파일을 만들어 준다. main 표에 더해, Android 가 망마다 따로 둔 표의 게이트웨이 있는 기본 경로도 넣는다. Windows 프로그램이 10초마다 `GetAdaptersInfo` 를 부르며 게이트웨이를 찾던 것(로그인이 느림) 때문이며, 폰에서 확인은 아직이다.
 - MAC 과 연결 상태(0.6.0, ADR-0071): 0 주소면 `GetAdaptersInfo` 의 MAC 이 0 이라 MAC 으로 기기를 알아보는 윈도우 프로그램이 걸릴 수 있다. 진짜 MAC 은 앱이 못 읽고, 읽어도 남에게 기기를 알리는 값이라 쓰지 않는다.
   대신 게스트의 `/etc/machine-id`(데스크탑이 처음 뜰 때 무작위로 만든다)와 장치 이름의 해시로 지어낸 주소를 준다. 첫 바이트가 '로컬 관리·유니캐스트'(x2·x6·xA·xE)라 어느 제조사의 주소와도 겹치지 않고, 우분투를 다시 깔기 전까지 같다. machine-id 가 없으면 전처럼 0.
   Wine 의 nsiproxy 가 연결 상태(MediaConnectState)를 읽는 `/sys/class/net/<장치>/carrier` 도 막혀 늘 '모름' 이었다: 막혔을 때만 장치가 RUNNING 이면 1 을 준다. `address` 도 위의 주소로 준다.
@@ -615,18 +615,18 @@
 ## Wine
 
 <a id="f-176"></a>
-### F-176. x64 프로그램이 `mimalloc.dll` 에서 접근 위반으로 죽는다
-- 증상: mimalloc 을 싣고 오는 x64 프로그램(예: 카카오톡 Qt6 판)이 뜨는 도중 `mimalloc.dll` 안에서 c0000005 로 끝난다. 죽는 스레드와 때가 그때그때 다르다 (12-20 S24U, 9번 가운데 6번).
+### F-176. mimalloc 을 싣고 오는 x64 Windows 프로그램이 Wine 에서 `mimalloc.dll` 접근 위반으로 죽는다
+- 증상: mimalloc(과 mimalloc-redirect)을 함께 싣고 오는 x64 프로그램이 뜨는 도중 `mimalloc.dll` 안에서 c0000005 로 끝난다. 죽는 스레드와 때가 그때그때 다르다 (12-20 S24U, 9번 가운데 6번).
 - 원인: mimalloc-redirect 가 Wine 의 ucrtbase 에서 `_msize_base`·`_expand_base`·`_recalloc_base` 를 찾지 못해(`MIMALLOC_VERBOSE=1` 의 경고) 반만 걸린다. 그래서 mimalloc 이 할당하지 않은 메모리를 mimalloc 의 free 로 푼다. 어느 호출이 섞는지는 확인하지 못했다. Wine 버그 56227 과 비슷하다.
 - 대처: Wine 감싸개가 `MIMALLOC_DISABLE_REDIRECT=1` 을 기본으로 준다 (사람이 준 값은 그대로). redirect 는 빠르게 하는 장치일 뿐이라 꺼도 프로그램은 ucrtbase 의 할당기로 돈다. 끈 뒤 8번 모두 죽지 않았다.
 - 남은 것: 근본 고침은 Wine 의 ucrtbase 에 위 세 함수를 더하는 것이다.
 
 <a id="f-177"></a>
-### F-177. Qt 6.10 프로그램이 처음 한두 번만 그리고 그 뒤로 화면이 바뀌지 않는다
-- 증상: 창은 뜨지만 글을 쳐도, 체크 상자를 눌러도 화면이 그대로다. 사람에게는 "입력이 안 먹는다" 로 보인다 (카카오톡 Qt6 판, 12-20 S24U).
+### F-177. Qt 6.10 으로 만든 x64 Windows 프로그램이 Wine 에서 첫 화면 뒤 다시 그리지 않는다
+- 증상: 창은 뜨지만 글을 쳐도, 체크 상자를 눌러도 화면이 그대로다. 사람에게는 "입력이 안 먹는다" 로 보인다 (12-20 S24U, 알아낸 것은 카카오톡의 Qt6 판).
 - 원인 (확정된 것): 입력은 들어간다. Wayland 기록에 글쇠와 누름이 오고, Qt 의 캐럿 자리는 친 만큼 옮겨 간다. 그런데 `trace+dxgi` 의 `Present` 는 창이 뜰 때 1~2번뿐이고 그 뒤로는 0번이다. Qt 가 다음 그리기를 청하지 않는다. XWayland 로 띄워도, 사람 화면과 떨어진 가상 KWin 에서도 같다. 같은 자리에서 notepad 는 다시 그려진다: Wine 전반이 아니라 Qt 6.10(또는 Qt 6.10 과 Wine 의 조합)의 문제다.
 - 해 보고 듣지 않은 것: `QT_D3D_NO_VBLANK_THREAD=1`, `QT_D3D_MAX_FRAME_LATENCY=0`, `QSG_RENDER_LOOP=basic|threaded`, `QT_QUICK_BACKEND=software`, softpipe, Mesa 의 present 방식 바꾸기. `QSG_RHI_BACKEND=opengl` 은 KWin 이 프로그램을 끊었다.
-- 남은 것: 앱에서 고칠 거리를 찾지 못했다. 짐작은 Qt 의 갱신 요청(vblank 서비스나 타이머)이 Wine 에서 돌아오지 않는 것이다 (Wine 의 `dxgi_output_WaitForVBlank` 는 스텁). x86_64 PC 의 Wine 에서도 재현되는지 보고 상류에 낼 일이다. 그때까지 카카오톡 Qt6 판은 쓸 수 없다.
+- 남은 것: 앱에서 고칠 거리를 찾지 못했다. 짐작은 Qt 의 갱신 요청(vblank 서비스나 타이머)이 Wine 에서 돌아오지 않는 것이다 (Wine 의 `dxgi_output_WaitForVBlank` 는 스텁). x86_64 PC 의 Wine 에서도 재현되는지 보고 상류에 낼 일이다. 그때까지 이런 프로그램은 쓸 수 없다.
 
 ## 확장
 
