@@ -33,8 +33,6 @@ struct Session {
   GhosttyRenderStateRowCells cells = nullptr;
   GhosttyKeyEncoder keyEnc = nullptr;
   GhosttyKeyEvent keyEv = nullptr;
-  GhosttyMouseEncoder mouseEnc = nullptr;
-  GhosttyMouseEvent mouseEv = nullptr;
   std::vector<uint8_t> reply;
   std::vector<uint8_t> clip;
   jint events = 0;
@@ -93,8 +91,6 @@ jbyteArray toJava(JNIEnv* env, const uint8_t* d, size_t n) {
 
 void destroy(Session* s) {
   if (!s) return;
-  if (s->mouseEv) ghostty_mouse_event_free(s->mouseEv);
-  if (s->mouseEnc) ghostty_mouse_encoder_free(s->mouseEnc);
   if (s->keyEv) ghostty_key_event_free(s->keyEv);
   if (s->keyEnc) ghostty_key_encoder_free(s->keyEnc);
   if (s->cells) ghostty_render_state_row_cells_free(s->cells);
@@ -192,9 +188,7 @@ JNIEXPORT jlong JNICALL FN(nCreate)(JNIEnv*, jclass, jint cols, jint rows, jint 
       ghostty_render_state_row_iterator_new(nullptr, &s->rows) != GHOSTTY_SUCCESS ||
       ghostty_render_state_row_cells_new(nullptr, &s->cells) != GHOSTTY_SUCCESS ||
       ghostty_key_encoder_new(nullptr, &s->keyEnc) != GHOSTTY_SUCCESS ||
-      ghostty_key_event_new(nullptr, &s->keyEv) != GHOSTTY_SUCCESS ||
-      ghostty_mouse_encoder_new(nullptr, &s->mouseEnc) != GHOSTTY_SUCCESS ||
-      ghostty_mouse_event_new(nullptr, &s->mouseEv) != GHOSTTY_SUCCESS) {
+      ghostty_key_event_new(nullptr, &s->keyEv) != GHOSTTY_SUCCESS) {
     LOGE("create failed");
     destroy(s);
     return 0;
@@ -541,45 +535,6 @@ JNIEXPORT jlongArray JNICALL FN(nScrollbar)(JNIEnv* env, jclass, jlong h) {
   jlongArray a = env->NewLongArray(3);
   if (a) env->SetLongArrayRegion(a, 0, 3, v);
   return a;
-}
-
-/**
- * 마우스 이벤트 인코딩(터미널의 추적 모드·형식 반영). action 0=press 1=release 2=motion,
- * button 0=없음 1=left 2=middle 3=right 4=wheel up 5=wheel down. 좌표는 픽셀.
- */
-JNIEXPORT jbyteArray JNICALL FN(nEncodeMouse)(JNIEnv* env, jclass, jlong h, jint action, jint button, jfloat x, jfloat y,
-                                               jint meta, jint screenW, jint screenH, jint cellW, jint cellH, jboolean anyPressed) {
-  Session* s = S(h);
-  if (!s) return nullptr;
-  ghostty_mouse_encoder_set_from_terminal(s->mouseEnc, s->term);
-  GhosttyMouseEncoderSize sz{};
-  sz.size = sizeof(sz);
-  sz.screen_width = uint32_t(screenW); sz.screen_height = uint32_t(screenH);
-  sz.cell_width = uint32_t(cellW); sz.cell_height = uint32_t(cellH);
-  ghostty_mouse_encoder_set(s->mouseEnc, GHOSTTY_MOUSE_ENCODER_OPT_SIZE, &sz);
-  bool any = anyPressed;
-  ghostty_mouse_encoder_set(s->mouseEnc, GHOSTTY_MOUSE_ENCODER_OPT_ANY_BUTTON_PRESSED, &any);
-  bool track = true;
-  ghostty_mouse_encoder_set(s->mouseEnc, GHOSTTY_MOUSE_ENCODER_OPT_TRACK_LAST_CELL, &track);
-
-  ghostty_mouse_event_set_action(s->mouseEv, action == 0 ? GHOSTTY_MOUSE_ACTION_PRESS
-                                         : action == 1 ? GHOSTTY_MOUSE_ACTION_RELEASE : GHOSTTY_MOUSE_ACTION_MOTION);
-  switch (button) {
-    case 1: ghostty_mouse_event_set_button(s->mouseEv, GHOSTTY_MOUSE_BUTTON_LEFT); break;
-    case 2: ghostty_mouse_event_set_button(s->mouseEv, GHOSTTY_MOUSE_BUTTON_MIDDLE); break;
-    case 3: ghostty_mouse_event_set_button(s->mouseEv, GHOSTTY_MOUSE_BUTTON_RIGHT); break;
-    case 4: ghostty_mouse_event_set_button(s->mouseEv, GHOSTTY_MOUSE_BUTTON_FOUR); break;
-    case 5: ghostty_mouse_event_set_button(s->mouseEv, GHOSTTY_MOUSE_BUTTON_FIVE); break;
-    default: ghostty_mouse_event_clear_button(s->mouseEv); break;
-  }
-  ghostty_mouse_event_set_mods(s->mouseEv, mapMods(meta));
-  GhosttyMousePosition pos{};
-  pos.x = x; pos.y = y;
-  ghostty_mouse_event_set_position(s->mouseEv, pos);
-  uint8_t buf[64];
-  size_t written = 0;
-  if (ghostty_mouse_encoder_encode(s->mouseEnc, s->mouseEv, buf, sizeof(buf), &written) != GHOSTTY_SUCCESS) return nullptr;
-  return toJava(env, buf, written);
 }
 
 /** 화면(viewport) 좌표 c1,r1 ~ c2,r2(끝 포함) 텍스트 */

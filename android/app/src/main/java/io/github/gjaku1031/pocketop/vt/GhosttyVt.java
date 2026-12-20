@@ -39,10 +39,6 @@ public final class GhosttyVt implements AutoCloseable {
     }
     /** {total, offset, len} */
     public long[] scrollbar() { return nScrollbar(h); }
-    /** action 0=press 1=release 2=motion, button 0=없음 1=L 2=M 3=R 4=휠↑ 5=휠↓ */
-    public byte[] encodeMouse(int action, int button, float x, float y, int meta, int w, int hgt, int cw, int ch, boolean anyPressed) {
-        return nEncodeMouse(h, action, button, x, y, meta, w, hgt, cw, ch, anyPressed);
-    }
     /** OSC 52 로 프로그램이 쓴 클립보드 텍스트 (없으면 null) */
     public String takeClipboard() { byte[] b = nTakeClipboard(h); return b == null ? null : new String(b, java.nio.charset.StandardCharsets.UTF_8); }
     /** screen=false: viewport 좌표, true: 스크롤백 포함 화면 전체 좌표 (끝 포함) */
@@ -104,7 +100,6 @@ public final class GhosttyVt implements AutoCloseable {
     private static native byte[] nEncodePaste(long h, byte[] data);
     private static native long[] nScrollbar(long h);
     private static native int[] nSelectLine(long h, int col, int row);
-    private static native byte[] nEncodeMouse(long h, int action, int button, float x, float y, int meta, int w, int hgt, int cw, int ch, boolean any);
     private static native byte[] nSelectionText(long h, int c1, int r1, int c2, int r2, boolean screen);
     private static native byte[] nTakeClipboard(long h);
 }
