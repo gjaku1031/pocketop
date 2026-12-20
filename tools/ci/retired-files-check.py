@@ -2,6 +2,7 @@
 """물러난 게스트 파일 목록의 해시 검사 (#191, ADR-0065): guest/assets/retired-files.list 에 빠진 판이 없는지.
 
 목록의 경로마다 저장소에서 그 파일이 있던 자리(guest/rootfs/<경로>)의 모든 판을 git log --all --follow 로 모아
+(이름을 바꾸기 앞의 판도 guest/rootfs 아래에 있던 것만: 그 밖의 자리, 예를 들어 옛 확장 폴더의 판은 게스트에 그대로 놓인 적이 없다)
 sha256 을 셈하고, 목록에 없는 해시가 있으면 실패한다. 빠진 판이 깔린 폰에서는 '사람이 고친 것' 으로 보여 남는다.
 목록에만 있는 해시(스크립트가 printf 로 쓰던 것, 이전 앱의 판)는 이력으로 셀 수 없으니 실패로 치지 않고 센다.
 ~/ 경로(게스트 홈)는 저장소에 자리가 없어 이력을 보지 않는다.
@@ -47,6 +48,8 @@ def history(repo, rel):
         if line.startswith("@"):
             commit = line[1:]
         elif line.strip() and commit:
+            if not line.strip().startswith(ROOTFS):
+                continue   # --follow 가 이름 바꾸기 앞의 다른 자리(옛 확장 폴더 등)까지 간 판: 게스트의 이 자리에 놓인 적이 없다
             data = git(repo, "show", "%s:%s" % (commit, line.strip()), binary=True)
             if data is not None:
                 out.add(hashlib.sha256(data).hexdigest())
