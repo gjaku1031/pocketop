@@ -20,7 +20,7 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * 진단 도구가 읽는 로그를 adb 셸이 읽을 수 있는 자리에 복사한다 (#28, 디버그 {@code gui files}). 밖에 내는 release 종류에서는 run-as 가 안 된다.
+ * 진단 도구가 읽는 로그를 adb 셸이 읽을 수 있는 자리에 복사한다 (디버그 {@code gui files}). 밖에 내는 release 종류에서는 run-as 가 안 된다.
  * 자리는 앱 전용 바깥 저장소({@code Android/data/<패키지>/files/debug})다: adb 셸은 읽고, 안드로이드 11 부터 다른 앱은 읽지 못한다.
  * 앱의 파일은 주인만 읽는 600 이고 Files.copy 는 그 권한째 옮긴다. 안드로이드 17 은 그대로 지켜 셸도 막힌다: 복사본은 640 으로 둔다.
  * 그 자리의 그룹(ext_data_rw)에 셸이 들어 있고, 그 밖(다른 앱)에는 열지 않는다.
@@ -39,6 +39,12 @@ public final class DebugFiles {
         return out == null ? null : new File(out, "debug");
     }
 
+    /**
+     * 앱 폴더의 로그를 바깥 저장소의 debug 폴더로 옮겨 셸({@code adb pull})이 읽게 한다 (디버그 인텐트). 앞의 복사본은 지운다.
+     *
+     * @param c 아무 Context
+     * @return 답 한 줄 (옮긴 수, 또는 실패 까닭)
+     */
     @NotShown("디버그 인텐트의 답")
     public static String copy(Context c) {
         File to = dir(c);
@@ -53,7 +59,14 @@ public final class DebugFiles {
         }
     }
 
-    /** 돌려주는 값: 옮긴 파일 수. 셸이 읽지 못할 것이 하나라도 있으면 던진다 */
+    /**
+     * 돌려주는 값: 옮긴 파일 수. 셸이 읽지 못할 것이 하나라도 있으면 던진다
+     *
+     * @param from 앱의 files 폴더
+     * @param to   바깥 저장소의 debug 폴더
+     * @return 옮긴 파일 수
+     * @throws IOException 복사하지 못했거나 복사본을 셸이 읽지 못한다
+     */
     public static int copy(File from, File to) throws IOException {
         int n = 0;
         for (String[] l : LOGS) {
@@ -83,6 +96,11 @@ public final class DebugFiles {
 
     private static boolean groupCan(Path p, PosixFilePermission what) throws IOException { return Files.getPosixFilePermissions(p).contains(what); }
 
+    /**
+     * 바깥 저장소의 debug 폴더를 지운다 (로그가 오래 남지 않게). 지우지 못하면 로그에 남기고 넘어간다.
+     *
+     * @param c 아무 Context
+     */
     public static void clear(Context c) {
         File d = dir(c);
         try {

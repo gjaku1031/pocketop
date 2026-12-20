@@ -14,7 +14,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 
 /**
- * 보고를 만들 때 이 폰이 아는 이름(화면, 소리 장치, 입력 장치, 블루투스, PC, 머신)을 모아 {@link Redactor} 로 만든다 (#23, ADR-0047).
+ * 보고를 만들 때 이 폰이 아는 이름(화면, 소리 장치, 입력 장치, 블루투스, PC, 머신)을 모아 {@link Redactor} 로 만든다 (ADR-0047).
  * 로그에 두르지 않고 적은 이름이 있어도 여기서 지워진다. 자리 하나라도 읽지 못하면 다 거르지 못한 것이고({@link Redactor#complete}),
  * 보고는 로그를 빼고 만든다. 던지지 않고 {@link #WAIT_MS} 넘게 기다리지도 않는다: 안드로이드의 서비스가 답하지 않을 수 있다.
  * 안드로이드의 장치 API 를 쓰지 않는다 (단위 시험). 이 폰의 자리들은 {@link AndroidNames}.
