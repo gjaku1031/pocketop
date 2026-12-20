@@ -1478,7 +1478,7 @@
     <string name="backup_check_desc">마지막으로 내보낸 Pocketop 백업을 앱 안에 풀어 보기만 한다 (설정과 우분투는 바꾸지 않는다). 비밀번호는 폰의 입력 창에서 받는다.</string>
     <string name="backup_checked">백업을 풀어 봄: %1$s</string>
     <string name="remote_open_title">서버와 원격 통로 열기</string>
-    <string name="remote_open_desc">폰의 우분투가 ~/.ssh/config의 서버로 ssh 통로를 열어, 그 서버에서 폰의 pocketop 명령을 부를 수 있게 한다. 서버에는 셸을 주지 않고 명령만 받는다. 서버에서는 허용 목록의 명령(상태 읽기, 알림, 위험하지 않은 바꾸기)만 우분투에서와 같은 등급으로 되고, 폰에서 허용이 필요한 명령은 안 된다. 기본은 닫을 때까지 열려 있고(열린 동안 폰 알림이 늘 보이고 거기서 닫는다), --minutes를 주면 그 시간 뒤 닫힌다(길게는 %1$d분). 폰을 다시 켜거나 앱이 끝나면 닫히고, 저절로 다시 열지 않는다.</string>
+    <string name="remote_open_desc">폰의 우분투가 ~/.ssh/config의 서버로 ssh 통로를 열어, 그 서버에서 폰의 pocketop 명령을 부를 수 있게 한다. 서버에는 셸을 주지 않고 명령만 받는다. 서버에서는 허용 목록의 명령(상태 읽기, 알림, 위험하지 않은 바꾸기)만 우분투에서와 같은 등급으로 되고, 폰에서 허용이 필요한 명령은 안 된다. 기본은 닫을 때까지 열려 있고(열린 동안 폰 알림이 늘 보이고 거기서 닫는다), 열어 둘 분(minutes)을 주면 그 시간 뒤 닫힌다(길게는 %1$d분). 폰을 다시 켜거나 앱이 끝나면 닫히고, 저절로 다시 열지 않는다.</string>
     <string name="remote_arg_host">~/.ssh/config의 Host 이름</string>
     <string name="remote_arg_minutes">열어 둘 시간(분, %1$d~%2$d). 주지 않으면 닫을 때까지</string>
     <string name="remote_cannot_show">폰의 알림이 꺼져 있어 통로가 열려 있음을 보일 수 없음: Pocketop의 알림(원격 통로)을 켠 뒤 다시 열 것</string>
