@@ -40,7 +40,13 @@ public final class MonitorModalRule {
     /** 창의 두 버튼 */
     public enum Side { NO, YES }
 
-    /** @param text 요청이 정한 글. null 이면 label */
+    /**
+     * 모니터 모달의 버튼 하나.
+     *
+     * @param label 기본 글의 리소스
+     * @param text  요청이 정한 글. null 이면 label
+     * @param reply 누르면 보낼 답
+     */
     public record Button(@StringRes int label, String text, Reply reply) { }
 
     /**

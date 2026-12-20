@@ -8,6 +8,8 @@ import java.util.List;
  */
 public final class GuestScripts {
     /**
+     * 앱이 rootfs 에 까는 스크립트 하나.
+     *
      * @param asset 원본: 저장소 guest/assets/linux 의 이름 (assets/linux 로 묶인다)
      * @param at    rootfs 안 자리
      */

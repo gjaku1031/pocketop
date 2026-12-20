@@ -20,10 +20,22 @@ public final class StreamMenu {
     static final List<String> KEYS = List.of(StreamSettings.KEY_RES, StreamSettings.KEY_FPS, StreamSettings.KEY_BITRATE, StreamSettings.KEY_CODEC,
             StreamSettings.KEY_ULL, StreamSettings.KEY_APP);
 
-    /** @param value 지금 값의 보일 이름 */
+    /**
+     * 화질 목록의 한 줄.
+     *
+     * @param key   설정 키
+     * @param label 보일 이름
+     * @param value 지금 값의 보일 이름
+     */
     public record Row(String key, String label, String value) { }
 
-    /** @param value 저장할 값 (빈 글 = 기본) */
+    /**
+     * 한 설정의 고를 값 하나.
+     *
+     * @param value 저장할 값 (빈 글 = 기본)
+     * @param label 보일 이름
+     * @param on    지금 고른 값이면 true
+     */
     public record Option(String value, String label, boolean on) { }
 
     /** 부를 명령과 인자 */

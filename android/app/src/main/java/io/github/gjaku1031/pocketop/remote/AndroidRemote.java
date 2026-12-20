@@ -42,7 +42,11 @@ public final class AndroidRemote implements RemoteTunnel.Port, RemoteTunnel.Disp
     private final Context app;
     private final NotificationManager nm;
 
-    /** @param app 앱 Context */
+    /**
+     * 원격 통로의 폰 쪽 표시(알림)를 만든다.
+     *
+     * @param app 아무 Context (앱 Context 를 쥔다)
+     */
     public AndroidRemote(Context app) {
         this.app = app.getApplicationContext();
         nm = this.app.getSystemService(NotificationManager.class);

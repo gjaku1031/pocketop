@@ -44,7 +44,13 @@ public record PocketopRequest(Kind kind, String key, String title, String body, 
      */
     public record Checklist(String about, String warning, String always, List<Group> groups) { }
 
-    /** @param loud 눈에 띄게 (로그인할 때 도는 것처럼, 깔고 난 뒤에도 계속 힘을 쓰는 것) */
+    /**
+     * 확인 목록의 한 무리: 제목과 줄들.
+     *
+     * @param title 무리 제목
+     * @param lines 줄들
+     * @param loud  눈에 띄게 (로그인할 때 도는 것처럼, 깔고 난 뒤에도 계속 힘을 쓰는 것)
+     */
     public record Group(String title, List<String> lines, boolean loud) { }
 
     /**

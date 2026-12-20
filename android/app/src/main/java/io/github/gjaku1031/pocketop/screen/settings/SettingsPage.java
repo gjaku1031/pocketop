@@ -359,9 +359,13 @@ public final class SettingsPage {
     }
 
     // ================= 누름 → 할 일 =================
-    /** 부를 명령과 인자. 명령이 아닌 것은 command 가 null 이고 what 으로 가른다 */
     /**
-     * @param then 명령이 잘 된 뒤 이어 부를 명령 (인자 없음). 없으면 null
+     * 부를 명령과 인자. 명령이 아닌 것은 command 가 null 이고 what 으로 가른다.
+     *
+     * @param what    할 일의 꼴
+     * @param command 부를 명령, 명령이 아니면 null
+     * @param args    명령의 인자
+     * @param then    명령이 잘 된 뒤 이어 부를 명령 (인자 없음). 없으면 null
      */
     public record Press(What what, String command, Map<String, String> args, String then) {
         /**

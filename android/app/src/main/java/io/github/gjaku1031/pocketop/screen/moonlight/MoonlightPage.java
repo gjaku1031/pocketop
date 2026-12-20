@@ -85,7 +85,14 @@ public final class MoonlightPage {
     private String shownPin;
 
     /** 명령 코어를 부른다. 실패는 머리줄에 뜬다 */
-    public interface Commander { void run(StreamMenu.Call call); }
+    public interface Commander {
+        /**
+         * 명령을 부른다 (메인 스레드에서 불린다).
+         *
+         * @param call 부를 명령과 인자
+         */
+        void run(StreamMenu.Call call);
+    }
 
     private final Commander commander;
 
