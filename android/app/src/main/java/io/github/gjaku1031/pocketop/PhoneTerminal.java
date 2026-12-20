@@ -33,6 +33,7 @@ import android.widget.TextView;
 
 import io.github.gjaku1031.pocketop.input.HangulInput;
 import io.github.gjaku1031.pocketop.input.HangulKeys;
+import io.github.gjaku1031.pocketop.input.KeyRoute;
 import io.github.gjaku1031.pocketop.terminal.TerminalBackend;
 import io.github.gjaku1031.pocketop.text.Texts;
 import io.github.gjaku1031.pocketop.ui.KeyRows;

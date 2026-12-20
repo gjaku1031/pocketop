@@ -1,4 +1,4 @@
-package io.github.gjaku1031.pocketop;
+package io.github.gjaku1031.pocketop.input;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;

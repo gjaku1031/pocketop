@@ -1,12 +1,10 @@
-package io.github.gjaku1031.pocketop;
-
-import io.github.gjaku1031.pocketop.input.HangulInput;
+package io.github.gjaku1031.pocketop.input;
 
 import java.util.Set;
 
 /** 데스크탑 내보낼 곳: 게스트 pocketop-ime (조합 중 = preedit, 완성 = commit, ADR-0008) */
-final class DesktopText implements HangulInput.Output {
-    interface Guest {
+public final class DesktopText implements HangulInput.Output {
+    public interface Guest {
         /** pocketop-ime 가 실행 폴더에 두는 표시의 번호 (없으면 "") */
         String mark(String name);
         void commit(String text);
@@ -17,7 +15,7 @@ final class DesktopText implements HangulInput.Output {
 
     private final Guest guest;
     /** 데스크탑으로 내보내는 조합 */
-    final HangulInput.Composition composition;
+    public final HangulInput.Composition composition;
     /** 마지막으로 조합한 입력란의 pocketop-ime 활성화 번호 */
     private String seq = "";
     /** 검색칸을 청하고 이어서 조합하고 있는 앱 메뉴의 번호 (없으면 "") */
@@ -32,7 +30,7 @@ final class DesktopText implements HangulInput.Output {
     /** 포커스나 선택만 옮기고 글을 넣지 않는 키: Tab, 화살표, Home·End·PageUp·PageDown */
     private static final Set<Integer> MOVES = Set.of(15, 103, 105, 106, 108, 102, 104, 107, 109);
 
-    DesktopText(HangulInput hangul, Guest guest) {
+    public DesktopText(HangulInput hangul, Guest guest) {
         this.guest = guest;
         composition = hangul.open(this);
     }
@@ -41,14 +39,14 @@ final class DesktopText implements HangulInput.Output {
     private String menu() { return guest.mark("pocketop-ime.menu"); }
 
     /** 데스크탑에 키를 그대로 눌렀다 */
-    void pressed(int scan) {
+    public void pressed(int scan) {
         if (MODIFIERS.contains(scan)) return;
         asked = "";
         if (!MOVES.contains(scan)) touched = menu();
     }
 
     /** 데스크탑을 마우스로 눌렀다 */
-    void clicked() {
+    public void clicked() {
         asked = "";
         touched = menu();
     }

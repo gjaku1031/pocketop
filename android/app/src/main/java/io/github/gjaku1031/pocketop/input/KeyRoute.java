@@ -1,4 +1,4 @@
-package io.github.gjaku1031.pocketop;
+package io.github.gjaku1031.pocketop.input;
 
 import android.view.KeyEvent;
 
@@ -40,13 +40,13 @@ public final class KeyRoute {
     }
 
     /** {@link Kind#TEXT_SIZE} 의 textDelta: 기본 크기로 */
-    static final int TEXT_RESET = Integer.MIN_VALUE;
+    public static final int TEXT_RESET = Integer.MIN_VALUE;
 
     /** 판단 결과 */
-    static final class Route {
-        final Kind kind;
+    public static final class Route {
+        public final Kind kind;
         /** TEXT_SIZE 일 때만: +2 / −2 / {@link #TEXT_RESET} */
-        final int textDelta;
+        public final int textDelta;
         private Route(Kind kind, int textDelta) { this.kind = kind; this.textDelta = textDelta; }
         @Override public String toString() { return kind + (kind == Kind.TEXT_SIZE ? " " + textDelta : ""); }
     }
@@ -55,19 +55,19 @@ public final class KeyRoute {
 
     /** 키 하나와 그때 상태. KeyEvent 를 읽어 채우는 일은 PocketopActivity 가 한다 (단위 테스트의 android.jar 는 껍데기라) */
     public static final class Input {
-        int key;
+        public int key;
         /** KeyEvent.ACTION_DOWN / ACTION_UP / ACTION_MULTIPLE */
-        int action;
-        int repeat;
-        boolean ctrl, alt, shift, meta;
+        public int action;
+        public int repeat;
+        public boolean ctrl, alt, shift, meta;
         /** 화면 내비게이션 바(가상 키보드 장치)에서 온 키 */
-        boolean virtualKeyboard;
+        public boolean virtualKeyboard;
         /** KeyEvent.isModifierKey(key) */
-        boolean modifierKey;
+        public boolean modifierKey;
         /** 폰 터미널이 열려 있음 (#101) */
         boolean phoneTerminal;
         /** 마우스 장치가 만든 키 (옆 버튼·우클릭 → BACK·FORWARD) */
-        boolean mouseSource;
+        public boolean mouseSource;
         /** 마우스를 잡고 있는지 (포인터 캡처: 마우스 버튼은 MouseController 가 받는다) */
         boolean mouseCapture;
         /** 모니터 앱을 바꾼 단축키의 글자 키(Q)가 그 뒤로 아직 눌려 있다 */
@@ -77,7 +77,7 @@ public final class KeyRoute {
         /** 모니터 모달이 삼킨 키가 모달이 닫힌 뒤에도 아직 눌려 있다 */
         boolean heldSinceModal;
         /** 한/영 토글 키인지 (HangulKeys 가 만든 키의 isToggle: 눌러 둔 Ctrl 타일 포함) */
-        boolean hangulToggle;
+        public boolean hangulToggle;
 
         /** 키보드를 잡고 있는지 (놓으면 안드로이드로) */
         boolean keyboardCapture;

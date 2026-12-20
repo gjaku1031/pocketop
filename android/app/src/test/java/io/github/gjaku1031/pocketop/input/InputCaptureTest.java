@@ -1,12 +1,10 @@
-package io.github.gjaku1031.pocketop;
+package io.github.gjaku1031.pocketop.input;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import android.view.KeyEvent;
-
-import io.github.gjaku1031.pocketop.input.MouseController;
 
 import java.util.ArrayList;
 import java.util.List;

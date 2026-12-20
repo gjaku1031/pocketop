@@ -1,4 +1,4 @@
-package io.github.gjaku1031.pocketop;
+package io.github.gjaku1031.pocketop.input;
 
 import android.hardware.SyncFence;
 import android.os.Handler;
@@ -7,8 +7,8 @@ import android.view.SurfaceControl;
 
 import androidx.annotation.RequiresApi;
 
+import io.github.gjaku1031.pocketop.PocketopActivity;
 import io.github.gjaku1031.pocketop.capability.Api;
-import io.github.gjaku1031.pocketop.input.MouseLag;
 import io.github.gjaku1031.pocketop.text.NotShown;
 import io.github.gjaku1031.pocketop.ui.BufferLayer;
 
@@ -38,10 +38,10 @@ import java.util.function.Consumer;
  */
 @RequiresApi(33)
 @NotShown("디버그 인텐트의 답과 로그")
-final class MouseLagProbe {
+public final class MouseLagProbe {
     private static final String TAG = PocketopActivity.TAG;
     /** 기록 파일 (앱 files 폴더 아래). tools/debug/mouse-lag.sh 가 받아 간다 */
-    static final String FILE = "mouse-lag.tsv";
+    public static final String FILE = "mouse-lag.tsv";
     /** 기록을 멈춘 뒤 마지막 fence 들을 기다리는 시간 */
     private static final long SETTLE_MS = 400;
     /** fence 하나가 신호되기를 기다리는 한도. 보통 두세 박자 안에 신호된다 */
@@ -56,7 +56,7 @@ final class MouseLagProbe {
     /** 기록 번호: 새 기록을 시작하면 앞 기록의 끝내기 예약은 아무 일도 하지 않는다 */
     private int run;
     /** 커서 레이어의 표시 시각을 받는 길 (디버그 {@code gui "mouse probe …"}) */
-    enum Way {
+    public enum Way {
         /** 트랜잭션 완료 소식, 커서 레이어로 나간 자리마다 (#256, 안드로이드 15 부터의 기본) */
         STATS("트랜잭션 완료 소식 (자리마다)"),
         /** 트랜잭션 완료 소식, 8.4ms 에 하나: 자리마다 재는 것이 결과를 바꾸는지 견줄 때 */
@@ -70,14 +70,14 @@ final class MouseLagProbe {
 
     private Way way = Api.android15() ? Way.STATS : Way.SWAP;
 
-    MouseLagProbe(MouseLag lag, Handler main, File filesDir) {
+    public MouseLagProbe(MouseLag lag, Handler main, File filesDir) {
         this.lag = lag;
         this.main = main;
         out = new File(filesDir, FILE);
     }
 
     /** seconds 초 동안 기록한다 (하던 기록은 버린다). 끝나면 파일을 쓰고 done 에 요약 한 줄을 준다 (메인 스레드) */
-    void start(int seconds, String conditions, Consumer<String> done) {
+    public void start(int seconds, String conditions, Consumer<String> done) {
         int mine = ++run;
         // 앞 기록의 파일이 새 기록의 것으로 읽히지 않게
         if (out.exists() && !out.delete()) Log.w(TAG, "mouse lag: 앞 기록 파일을 지우지 못함");
@@ -110,7 +110,7 @@ final class MouseLagProbe {
     }
 
     /** 디버그 {@code gui "mouse probe stats|sparse|swap"} (#256): 커서 레이어의 표시 시각을 받는 길. Pocketop 을 다시 띄우면 안드로이드 15 부터 stats. 답 */
-    String probe(Way to) {
+    public String probe(Way to) {
         if (to != Way.SWAP && !Api.android15())
             return "실패: 트랜잭션 완료 소식은 안드로이드 15 부터 — 버퍼 갈아 끼우기로 잰다";
         way = to;
@@ -118,13 +118,13 @@ final class MouseLagProbe {
     }
 
     /** 기록 머리의 조건에 적을 표시 시각을 받는 길 */
-    String method() { return way.label; }
+    public String method() { return way.label; }
 
     /**
      * 커서 레이어가 지금 자리를 옮긴다: 그 트랜잭션에 함께 실을 표시 시각 재기. 재지 않는 이동이면 null
      * (기록 중이 아니다, 마우스 이동을 처리하는 중이 아니다, 표본을 건너뛴다)
      */
-    BufferLayer.Mark forLayer() {
+    public BufferLayer.Mark forLayer() {
         if (!lag.pending()) return null;
         int id = lag.applied(MouseLag.LAYER);
         if (id < 0) return null;

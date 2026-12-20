@@ -14,20 +14,18 @@
 
 | 차례 | 묶음 | 파일 | 줄 | 부르는 파일 | 짧은 이름 | 공개로 | 시험 | 이름이 적힌 곳 | 위험 |
 |---|---|---|---|---|---|---|---|---|---|
-| 5 | 기능 `input` 으로 합치기 | 8 | 1035 | 10 | 1 | 6 | 7 | `tools/ci/error-text-allow.txt` | 보통: `input ↔ shellinput` 물림이 생긴다 |
 | 6 | 기능 `session` | 10 | 929 | 17 | 9 | 5 | 6 | 없음 | 보통: 종료 순서, `process-check.py` 가 보는 이름 |
-| 7 | 화면 `screen.monitor` | 6 | 1000 | 3 | 5 | 3 | 4 | `android/app/lint-baseline.xml` | 낮음: lint 기준선 경로 |
+| 7 | 화면 `screen.monitor` | 6 | 1001 | 3 | 4 | 3 | 4 | `android/app/lint-baseline.xml` | 낮음: lint 기준선 경로 |
 | 8 | 화면 `screen.settings` | 7 | 1105 | 10 | 6 | 6 | 6 | 없음 | 낮음 |
-| 9 | 화면 `screen.moonlight`·`screen.terminal` | 3 | 1445 | 3 | 11 | 2 | 2 | `android/app/lint-baseline.xml` | 낮음: lint 기준선 경로 |
+| 9 | 화면 `screen.moonlight`·`screen.terminal` | 3 | 1447 | 3 | 9 | 2 | 2 | `android/app/lint-baseline.xml` | 낮음: lint 기준선 경로 |
 | 10 | 화면 `screen.notice`·`screen.guide` | 5 | 1036 | 4 | 10 | 0 | 1 | `docs/FINDINGS.md` | 보통: package-private 멤버를 넓힐 것이 많다 |
-| 11 | 화면 `screen.phone` | 20 | 3882 | 14 | 16 | 5 | 12 | `android/app/lint-baseline.xml` | 높음: 크기, `PocketopActivity` 와 서로 package-private 를 부른다, lint 기준선 경로 |
-| 12 | 명령 `command` (다른 워커 뒤) | 4 | 1735 | 10 | 11 | 2 | 1 | `tools/ci/error-text-allow.txt` | 보통: 다른 워커의 파일과 겹친다 |
+| 11 | 화면 `screen.phone` | 20 | 3883 | 14 | 15 | 5 | 12 | `android/app/lint-baseline.xml` | 높음: 크기, `PocketopActivity` 와 서로 package-private 를 부른다, lint 기준선 경로 |
+| 12 | 명령 `command` (다른 워커 뒤) | 4 | 1736 | 10 | 10 | 2 | 1 | `tools/ci/error-text-allow.txt` | 보통: 다른 워커의 파일과 겹친다 |
 
-옮긴 묶음: 1 기반 `log` (#PR) · 2 기능 `backup` (#PR) · 3 작은 자리 옮김 (#PR) · 4 기능 `monitorapp` (#PR). 그 파일은 아래 표에서 새 자리에 있다.
+옮긴 묶음: 1 기반 `log` (#PR) · 2 기능 `backup` (#PR) · 3 작은 자리 옮김 (#PR) · 4 기능 `monitorapp` (#PR) · 5 기능 `input` 으로 합치기 (#PR). 그 파일은 아래 표에서 새 자리에 있다.
 
 묶음마다 더 볼 것:
 
-- **5. 기능 `input` 으로 합치기**: `InputCapture` 가 `shellinput` 의 받는 쪽을 쓰고 `shellinput` 은 `input.KeyStroke`·`KeyLocations` 를 써서 옮기면 `input ↔ shellinput` 이 물린다: 값 타입 둘을 아래로 떼거나 `InputCapture` 를 따로 두는 것은 경계 고침 카드. `KeyRoute` 는 `docs/ARCHITECTURE.md`·용어집에 나온다. `AndroidKeyGrab` 은 리플렉션으로 삼성 클래스를 찾는다(우리 이름과 무관, 옮겨도 된다).
 - **6. 기능 `session`**: `pacesetter.PairingReceiver` 가 `PocketopOff`(꺼둠 표시)를 읽어 옮기면 `pacesetter ↔ session` 이 물린다: 꺼둠 표시를 아래(예: `settings`)에 두거나 포트로 넘기는 것은 경계 고침 카드. `Session` 은 `process-check.py` 가 이름으로 본다(`:wayland` 에서 부르지 않기): 접근자 이름은 그대로라 검사도 그대로다. `QuitLater` 는 화면(`PhoneHeadline`·`SettingsUbuntu`·`UbuntuInfo`)을 불러 옮긴 뒤 기능 → 화면 어긋남으로 남는다.
 - **7. 화면 `screen.monitor`**: `MonitorPresentation` 은 `PocketopActivity` 의 필드다. `OverlayView` 는 lint 기준선(`lint-baseline.xml`)에 경로가 있어 같이 고친다(안 고치면 기준선이 안 맞아 lint 가 실패한다).
 - **8. 화면 `screen.settings`**: `Legal` 은 빌드의 `legalAssets` 와 짝이지만 클래스 이름은 빌드가 모른다.
@@ -51,7 +49,6 @@
 
 | 파일 | 갈 곳 | 묶음 | 까닭 | 표시 |
 |---|---|---|---|---|
-| `AndroidKeyGrab` | `input` | 5 | 키 잡기의 삼성 구현 |  |
 | `AndroidPhoneScreenSources` | `screen.phone` | 11 | 상태의 기기 쪽 원천 |  |
 | `AndroidPocketopQuit` | `session` | 6 | 종료의 기기 쪽 |  |
 | `AndroidSessionPlatform` | `session` | 6 | 세션의 기기 쪽 |  |
@@ -62,15 +59,10 @@
 | `CursorSprite` | `screen.monitor` | 7 | 커서 레이어의 SurfaceControl |  |
 | `DebugCommands` | `command` | 12 | adb 디버그 입구 |  |
 | `DebugWords` | `command` | 12 | 디버그 낱말 해석 |  |
-| `DesktopText` | `input` | 5 | 데스크탑 한글 내보낼 곳 |  |
 | `FavouriteDesk` | `screen.phone` | 11 | 즐겨찾기 타일 화면 |  |
 | `GuestPictures` | `screen.phone` | 11 | 타일의 게스트 그림 |  |
 | `GuideActivity` |  |  | 진입점 (매니페스트) | 매니페스트 |
-| `InputCapture` | `input` | 5 | 키보드·마우스 잡기 |  |
 | `KeepAwake` | `session` | 6 | 폰을 깨워 둘지 |  |
-| `KeyGrab` | `input` | 5 | 키 잡기 포트 |  |
-| `KeyRoute` | `input` | 5 | 키 갈래 (순수) |  |
-| `KeyboardLayoutWatch` | `input` | 5 | 게스트에 넘길 키보드 배열 |  |
 | `Legal` | `screen.settings` | 8 | 앱에 담은 라이선스 읽기 |  |
 | `LicensePage` | `screen.settings` | 8 | 라이선스 페이지 |  |
 | `MonitorPresentation` | `screen.monitor` | 7 | 모니터 전체화면 |  |
@@ -78,7 +70,6 @@
 | `MonitorStatusPopup` | `screen.phone` | 11 | 모니터 상태 창 |  |
 | `MonitorSummary` | `screen.phone` | 11 | 모니터 요약 |  |
 | `MoonlightPage` | `screen.moonlight` | 9 | 문라이트 페이지 |  |
-| `MouseLagProbe` | `input` | 5 | 마우스 지연 재기 |  |
 | `NoticeBoard` | `screen.phone` | 11 | 알림 타일·페이지가 보일 것 |  |
 | `NoticePage` | `screen.phone` | 11 | 지난 알림 페이지 |  |
 | `OverlayView` | `screen.monitor` | 7 | 모니터 창의 맨 위 뷰 |  |
@@ -105,7 +96,6 @@
 | `RemoteCloseReceiver` |  |  | 진입점 (매니페스트) | 매니페스트 |
 | `ReportPage` | `screen.settings` | 8 | 문제 보고 페이지 |  |
 | `RestartActivity` |  |  | 진입점 (매니페스트) | 매니페스트 |
-| `RouteTally` | `input` | 5 | 키 갈래 세기 |  |
 | `ScreenFeatures` | `command` | 12 | 화면 기능의 명령 포트 구현 |  |
 | `Session` | `session` | 6 | 세션 |  |
 | `SessionNotice` | `session` | 6 | 상시 알림의 글 |  |
@@ -327,17 +317,25 @@
 
 | 파일 | 갈 곳 | 묶음 | 까닭 | 표시 |
 |---|---|---|---|---|
+| `AndroidKeyGrab` |  |  |  |  |
+| `DesktopText` |  |  |  |  |
 | `HangulComposer` |  |  |  |  |
 | `HangulInput` |  |  |  |  |
 | `HangulKeys` |  |  |  |  |
+| `InputCapture` |  |  |  |  |
+| `KeyGrab` |  |  |  |  |
 | `KeyLocations` |  |  |  |  |
+| `KeyRoute` |  |  |  |  |
 | `KeyStroke` |  |  |  |  |
 | `KeyboardGlyphs` |  |  |  | 상류에서 옴 |
 | `KeyboardLayout` |  |  |  |  |
 | `KeyboardLayoutMatch` |  |  |  |  |
+| `KeyboardLayoutWatch` |  |  |  |  |
 | `MouseCircle` |  |  |  |  |
 | `MouseController` |  |  |  |  |
 | `MouseLag` |  |  |  |  |
+| `MouseLagProbe` |  |  |  |  |
+| `RouteTally` |  |  |  |  |
 | `package-info` |  |  |  |  |
 
 ### `log`

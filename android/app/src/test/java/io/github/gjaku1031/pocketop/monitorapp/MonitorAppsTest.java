@@ -6,7 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import io.github.gjaku1031.pocketop.KeyRoute;
+import io.github.gjaku1031.pocketop.input.KeyRoute;
 import io.github.gjaku1031.pocketop.PocketopActivity;
 import io.github.gjaku1031.pocketop.input.HangulInput;
 import io.github.gjaku1031.pocketop.moonlight.FakeStreamEngine;

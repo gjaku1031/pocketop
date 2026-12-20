@@ -87,4 +87,3 @@
 | `setup.GuideViews`, `setup.PermissionRows` | 화면 | 설치 가이드의 뷰 (`screen.guide`) |
 | `PocketopCommands`, `ScreenFeatures`, `DebugCommands`, `DebugWords` | 명령 | 명령 코어를 세우고 포트를 잇는 것, adb 디버그 입구 (`command`) |
 | `Session`, `AndroidSessionPlatform`, `SessionNotice`, `KeepAwake`, `PocketopOff`, `PocketopQuit`, `AndroidPocketopQuit`, `QuitLater`, `QuitWait`, `TimeZoneWatch` | 기능 | 세션과 종료 (`session`) |
-| `InputCapture`, `KeyRoute`, `RouteTally`, `KeyGrab`, `AndroidKeyGrab`, `KeyboardLayoutWatch`, `DesktopText`, `MouseLagProbe` | 기능 | 입력 (`input`) |

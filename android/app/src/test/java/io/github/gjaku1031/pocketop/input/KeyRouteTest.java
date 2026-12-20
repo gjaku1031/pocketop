@@ -1,9 +1,8 @@
-package io.github.gjaku1031.pocketop;
+package io.github.gjaku1031.pocketop.input;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import android.view.KeyEvent;
-
 
 import org.junit.jupiter.api.Test;
 

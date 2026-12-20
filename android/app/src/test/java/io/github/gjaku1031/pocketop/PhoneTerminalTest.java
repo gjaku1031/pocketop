@@ -6,6 +6,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
 
+import io.github.gjaku1031.pocketop.input.KeyRoute;
+
 /** 폰 터미널: 폰 키보드 글자를 키로 바꿀지, 글자 크기 (#101) */
 class PhoneTerminalTest {
     @Test

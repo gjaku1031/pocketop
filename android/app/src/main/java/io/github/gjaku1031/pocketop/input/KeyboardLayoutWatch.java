@@ -1,4 +1,4 @@
-package io.github.gjaku1031.pocketop;
+package io.github.gjaku1031.pocketop.input;
 
 import android.content.Context;
 import android.hardware.input.InputManager;
@@ -6,9 +6,6 @@ import android.os.Handler;
 import android.os.Looper;
 import android.util.Log;
 
-import io.github.gjaku1031.pocketop.input.KeyLocations;
-import io.github.gjaku1031.pocketop.input.KeyboardLayout;
-import io.github.gjaku1031.pocketop.input.KeyboardLayoutMatch;
 import io.github.gjaku1031.pocketop.text.NotShown;
 
 import java.util.ArrayList;
@@ -21,14 +18,14 @@ import java.util.function.Consumer;
  * 화면이 다시 보일 때 다시 읽는다. 폰 터미널·Pocketop 단축키·한글 조합은 안드로이드가 푼 키를 그대로 쓰므로 여기와 무관하다.
  * {@link #detected} 만 아무 스레드에서, 나머지는 메인 스레드에서 부른다.
  */
-final class KeyboardLayoutWatch {
+public final class KeyboardLayoutWatch {
     static final String TAG = "PocketopKeyboard";
     /** 장치 소식은 몰려 온다 (붙는 동안 여러 번, 배터리 값): 잠잠해진 뒤 한 번만 읽는다 */
     private static final long SETTLE_MS = 500;
 
     /** 다시 읽는 까닭. 로그에만 적는다 */
     @NotShown("로그")
-    enum Why {
+    public enum Why {
         START("시작"), DEVICES("바깥 키보드 소식"), RESUMED("화면이 다시 보임"), DEBUG("디버그");
         final String log;
         Why(String log) { this.log = log; }
@@ -49,17 +46,17 @@ final class KeyboardLayoutWatch {
         @Override public void onInputDeviceChanged(int id) { soon(); }
     };
 
-    KeyboardLayoutWatch(Context c, Consumer<String> guest) {
+    public KeyboardLayoutWatch(Context c, Consumer<String> guest) {
         input = c.getSystemService(InputManager.class);
         this.guest = guest;
     }
 
-    void start() {
+    public void start() {
         input.registerInputDeviceListener(devices, main);
         look(Why.START);
     }
 
-    void stop() {
+    public void stop() {
         input.unregisterInputDeviceListener(devices);
         main.removeCallbacks(devicesChanged);
     }
@@ -71,7 +68,7 @@ final class KeyboardLayoutWatch {
 
     /** 다시 정해 게스트에 알린다. 바뀐 것이 있을 때만 로그에 적는다 */
     @NotShown("로그")
-    void look(Why why) {
+    public void look(Why why) {
         List<KeyboardLayout> each = new ArrayList<>();
         StringBuilder found = new StringBuilder();
         for (int id : KeyLocations.externalKeyboards()) {
@@ -93,11 +90,11 @@ final class KeyboardLayoutWatch {
     KeyboardLayout detected() { return detected; }
 
     /** 데스크탑에 알린 배열 */
-    KeyboardLayout effective() { return KeyboardLayout.effective(detected); }
+    public KeyboardLayout effective() { return KeyboardLayout.effective(detected); }
 
     /** 디버그 {@code gui "keyboard"}: 지금 다시 읽고 답한다 */
     @NotShown("디버그 인텐트의 답")
-    String describe() {
+    public String describe() {
         look(Why.DEBUG);
         return line;
     }

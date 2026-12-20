@@ -1,6 +1,6 @@
 package io.github.gjaku1031.pocketop.monitorapp;
 
-import io.github.gjaku1031.pocketop.KeyRoute;
+import io.github.gjaku1031.pocketop.input.KeyRoute;
 import io.github.gjaku1031.pocketop.PocketopActivity;
 
 /**
