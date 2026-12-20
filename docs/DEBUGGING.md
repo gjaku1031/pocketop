@@ -61,12 +61,29 @@ logcat 태그는 대부분 `Pocketop` 으로 시작한다.
 | `PocketopShellInput` | 입력을 셸에서 읽는 길: 앱 쪽과 입력 상주가 같은 태그를 쓴다 (상주는 셸 uid 라 `--pid` 로 거르면 안 보인다). 친 키는 남기지 않는다 |
 | `PocketopCommand`, `PocketopGuestInstall`, `PocketopBackup`, `PocketopUpdate` | 명령, 우분투 설치, 백업, 업데이트 |
 | `PocketopMic`, `PocketopCamera`, `PocketopAudio`, `PocketopClip`, `PocketopWeb` | 마이크, 카메라, 소리, 클립보드, 주소 열기 |
+| `PocketopWine`, `PocketopRemote`, `PocketopChildLimit`, `PocketopCapability` | Windows 프로그램을 여는 중, 원격 통로, 자식 프로세스 한도, 기기 능력표 |
 
-폰만 있을 때는 우분투의 `pocketop log read` 가 같은 것을 준다 (개발자 옵션).
+폰만 있을 때는 우분투의 `pocketop log read <원천>` 이 같은 것을 준다 (개발자 옵션). 원천은 `app`·`terminal`·`desktop`·`moonlight`·`moonlight_file`·`update`·`pacesetter`·`command`·`ubuntu_install`·`desktop_apps`·`compositor` 이고, 태그나 위 파일을 고른다.
+
+## 명령줄로 보기
+
+앱의 상태는 명령으로 묻는다. 우분투 터미널에서는 `pocketop <명령>`, 개발 컴퓨터에서는 같은 명령을 adb 입구로 보낸다 (아래 [앱 디버그 인텐트](#앱-디버그-인텐트)의 `pocketop` 키). 답은 영어다 (터미널 글, 결정 128). 등급과 인자는 [COMMANDS](COMMANDS.md).
+
+| 명령 | 보는 것 |
+|---|---|
+| `status` | 한눈에: 버전, 모니터 앱, 우분투, 업데이트, 기준 화면, 게임 스트리밍, 기다리는 요청, 마지막 예약 일의 결과 |
+| `monitor status`, `pacesetter status` | 모니터와 앞의 모니터 앱, 기준 화면 |
+| `ubuntu status`, `wine status`, `job list` | 우분투·데스크탑·Windows 프로그램 준비, 지금 도는 우분투 일 |
+| `capture status`, `camera status`, `mic status`, `audio status` | 잡기, 카메라·마이크를 누가 쓰는지, 소리 출력 |
+| `notices list`, `remote status`, `update status` | 기다리는 요청과 지난 알림, 원격 통로, 업데이트 |
+| `log read <원천> [줄 수] [거를 글]` | 위 로그 (개발자 옵션) |
+
+- 끝 코드: 0 됨, 1 실패, 2 사용법, 3 개발자 옵션 꺼짐, 4 폰에서 거절, 5 앱에 닿지 못함, 6 명령 없음, 7 너무 잦음, 8 서버에서는 안 되는 명령. 5 면 앱의 소켓(`/run/pocketop/pocketop.sock`)에 닿지 못한 것이다.
+- 개발자 옵션이 필요한 명령은 설정 › 업데이트와 정보 › 개발자 옵션을 켜야 돈다. 위험한 명령은 그때마다 폰에 허용 창이 뜬다.
 
 ## 앱 디버그 인텐트
 
-앱은 adb 로 명령을 받는다. 받는 곳은 `.PocketopDebug` 이고 shell 만 가진 권한(DUMP)을 걸어 폰의 다른 앱은 보내지 못한다. 설정의 **개발자 옵션**이 켜져 있을 때만 받고 아니면 `실패: … 개발자 옵션을 켜야 받음` 한 줄을 남긴다. debug 종류도 같다 (PRD 결정 110).
+앱은 adb 로 명령을 받는다 (명령의 입구 넷 가운데 `ADB`). 받는 곳은 `.PocketopDebug` 이고 shell 만 가진 권한(DUMP)을 걸어 폰의 다른 앱은 보내지 못한다. 설정의 **개발자 옵션**이 켜져 있을 때만 받고 아니면 `실패: … 개발자 옵션을 켜야 받음` 한 줄을 남긴다. debug 종류도 같다 (PRD 결정 110).
 
 ```bash
 tools/debug/gui.sh gui 'app ubuntu'
@@ -241,7 +258,7 @@ SurfaceFlinger 의 `--timestats` 와 `moon "frames"` 의 기록(최근 68초의 
 
 - 예전 손질(맥 배치·상단바)을 쓰던 홈도 0.5.5 부터는 KDE 기본으로 뜬다 (#187). 손질 파일이 남아 있으면 내용이 바뀐 것이다: `retired-files.list` 는 낸 적이 있는 판만 지운다.
 - 주소 열기: 폰 터미널에서 `pocketop-open https://example.com`. 안 열리면 `gui/browser.log` 와 게스트의 `/run/pocketop/pocketop-session-env` 가 있는지 본다. KDE 가 '앱 고르기' 창을 띄우면 그 파일에 `XDG_CONFIG_DIRS` 가 빠진 것이다.
-- 옛 확장 `starter` 로 깐 Chrome 이 뜨지 않으면 `~/.local/share/applications/google-chrome.desktop` 의 `Exec=` 줄마다 `--no-sandbox` 가 있는지 본다 (게스트는 root 로 돈다). 확장을 없앤 뒤로는 사람이 고친다. `--no-sandbox` 경고 줄이 뜨면 `--test-type` 이 빠진 것이다 ([UBUNTU](UBUNTU.md)).
+- Chromium 계열 브라우저가 뜨지 않으면 실행 항목(예: `~/.local/share/applications/google-chrome.desktop`)의 `Exec=` 줄마다 `--no-sandbox` 가 있는지 본다 (게스트는 root 로 돈다). 앱은 브라우저를 다루지 않는다 (결정 112). `--no-sandbox` 경고 줄이 뜨면 `--test-type` 이 빠진 것이다 ([UBUNTU](UBUNTU.md)).
 - 폰 없이: `tools/rootfs/desktop-default-test.sh`.
 
 ## 데스크탑이 갑자기 꺼질 때: 자식 프로세스 한도
@@ -251,11 +268,11 @@ SurfaceFlinger 의 `--timestats` 와 `moon "frames"` 의 기록(최근 68초의 
 | 볼 것 | 명령 | 뜻 |
 |---|---|---|
 | 풀렸나 | `adb shell settings get global settings_enable_monitor_phantom_procs` | `false` 면 죽이지 않는다. 안드로이드 12 는 `adb shell device_config get activity_manager max_phantom_processes` |
-| 앱이 한 일 | logcat `PocketopChildLimit` | `풀었음`, `꺼져 있음`, 또는 `풀지 못함` 과 까닭(페어링 없음, 무선 디버깅 꺼짐). `계기` 는 `MONITOR`(모니터 꽂힘)·`PAIRED`·`APPLIED`(위 기준 화면 표) |
+| 앱이 한 일 | logcat `PocketopChildLimit` | 이미 풀려 있음, 받아 둔 `WRITE_SECURE_SETTINGS` 로 앱이 직접 풂, 셸(무선 디버깅)로 풂, 또는 풀지 못함과 까닭 (`ChildProcessLimit.Way`). `계기` 는 `MONITOR`(모니터 꽂힘)·`PAIRED`·`APPLIED`(위 기준 화면 표) |
 | 시스템이 죽였나 | logcat `ActivityManager` 의 `Trimming phantom processes` | 이 줄이 있으면 한도에 걸린 것이다 |
 | 지금 세는 수 | `adb shell dumpsys activity processes` 의 `All Active App Child Processes` | 시스템이 자식으로 세는 프로세스 |
 
-- 설정은 폰에 남는다. 한 번 풀리면 무선 디버깅이 꺼져 있어도 그대로다.
+- 설정은 폰에 남는다. 한 번 풀리면 무선 디버깅이 꺼져 있어도 그대로다. 권한을 받아 둔 폰은 무선 디버깅 없이도 앱이 직접 푼다 (결정 125).
 - 손으로 되돌리기: `adb shell settings put global settings_enable_monitor_phantom_procs true`.
 - 안드로이드 14 부터는 개발자 옵션의 "하위 프로세스 제한 사용 중지" 가 같은 값이다.
 
@@ -265,6 +282,25 @@ SurfaceFlinger 의 `--timestats` 와 `moon "frames"` 의 기록(최근 68초의 
 
 - 셸에 다시 묻게 하기(debug 종류만): `adb shell run-as io.github.gjaku1031.pocketop rm shared_prefs/pocketop-capability.xml` 뒤 앱을 다시 띄운다. "확인 안 된 기기" 줄도 다시 나온다.
 - DeX: 화면이 바뀌고 4초 뒤 `DeX 켜짐, 앱이 쓰는 모니터 없음` 이면 Pocketop 알림이 뜬다. 앱이 뜰 때 `DeX 가 있는 폰: 새 DeX, 종류 …, 앱이 읽은 상태 …` 한 줄이 나온다 (DeX 가 없는 폰에는 없다). 새 DeX 의 상태가 `UNKNOWN` 이면 앱이 설정값을 읽지 못하는 폰이라 셸에 묻고, 무선 디버깅이 안 되면 `DeX 모름` 이고 알리지 않는다. 셸로는 `adb shell settings get system dex_on_external_display` (1 = DeX 가 모니터에서 돎).
+
+## Windows 프로그램 (Wine)
+
+Wine 은 데스크탑의 일부다 ([ADR-0071](adr/0071-wine-one-prefix-and-wrapper.md), 까는 법은 [UBUNTU](UBUNTU.md#wine-으로-windows-프로그램-깔기)).
+
+| 볼 것 | 어디 | 뜻 |
+|---|---|---|
+| 준비됐나 | `pocketop wine status`, 폰 알림 'Windows 프로그램 준비 중' | 데스크탑만 있고 Wine 이 덜 깔린 폰은 앱이 뜰 때 마저 깐다 (`guest/WineFinish`). 그동안 데스크탑 타일과 `desktop open` 은 기다린다. 실패하면 앱의 판마다 세 번까지, 그 뒤는 `pocketop wine finish` 로 |
+| 준비의 기록 | `PocketopGuestInstall`, `files/guest-install.log` (`log read ubuntu_install`) | `pocketop-wine-install --finish` 의 출력 |
+| 여는 중 | `PocketopWine`, 게스트의 `/run/pocketop/wine-opening/` | 창이 늦게 뜨는 동안 감싸개가 파일을 두고, 앱이 폰 알림으로 보인다 |
+| 프로그램이 죽음 | 우분투 터미널에서 `WINEDEBUG=+seh,+loaddll wine <프로그램>` | `c000001d`(잘못된 명령)면 그리기를 의심한다 ([F-175](FINDINGS.md#f-175)). `mimalloc.dll` 의 `c0000005` 는 [F-176](FINDINGS.md#f-176) |
+
+- 그리기는 GPU(zink)가 기본이다. 창이 그려지지 않으면 `POCKETOP_WINE_GPU=0 wine …` 로 CPU 를 견준다 (SVE 가 없는 폰은 softpipe 라 느리다).
+- 감싸개가 주는 기본값(`WINEDLLOVERRIDES`, `MIMALLOC_DISABLE_REDIRECT=1` 등)은 사람이 같은 변수를 주면 그대로 둔다. 감싸개를 거치지 않으려면 `/usr/bin/wine` 을 바로 부른다.
+- 폰 없이: `tools/rootfs/wine-script-test.sh` (감싸개·설치 스크립트).
+
+## 원격 통로
+
+`pocketop remote status` 가 열렸는지, 서버 이름, 언제까지를 답한다. 열리지 않으면 `PocketopRemote` 를 본다: 개발자 옵션 꺼짐, 폰 알림 권한이나 "원격 통로" 채널 꺼짐, 허용 뒤 `ssh -G` 의 닿을 곳이 바뀜이면 열지 않는다. 서버에서 끝 코드 8 은 서버 허용 목록 밖의 명령이다 ([REMOTE](REMOTE.md)).
 
 ## 직접 시스템 콜 받기 끄기
 
@@ -279,6 +315,5 @@ SurfaceFlinger 의 `--timestats` 와 `moon "frames"` 의 기록(최근 68초의 
 
 - 실시간 스케줄링 한도: `run-as … cat /proc/<pid>/limits | grep realtime` (debug 종류만) ([F-04](FINDINGS.md#f-04)).
 - KWin 이 쓰는 GPU 드라이버: `/proc/<kwin pid>/maps` 에 `dd-turnip` 이 있는지.
-- 게스트에서 명령이 앱에 닿는지: `pocketop status`. 끝 코드 5 면 앱의 소켓(`/run/pocketop/pocketop.sock`)에 닿지 못한 것이다.
 - 브라우저가 주소를 안 열면: `gui/browser.log`, 게스트의 `/run/pocketop/pocketop-session-bus` 가 있는지.
 - 죽은 기록: `tools/debug/logs.sh` 의 `crash.txt` 와 `tombstone.txt`. crash 버퍼가 비어 있고 tombstone 에만 남는 폰이 있다.
