@@ -438,7 +438,8 @@
     <string name="set_get_desc">Current value, default and allowed values of one Pocketop setting.</string>
     <string name="set_get_key">Setting key (from pocketop settings list)</string>
     <string name="set_set_title">Change setting</string>
-    <string name="set_set_desc">Change one Pocketop setting. It takes effect on screen right away. See allowed values with pocketop settings get. Undo with pocketop settings reset.</string>
+    <string name="set_set_desc">Change one Pocketop setting. It takes effect on screen right away. See allowed values with pocketop settings get. Undo with pocketop settings reset. Turning on shellInput runs after you allow it on the phone.</string>
+    <string name="set_ask_turn_on">key = %1$s\nvalue = %2$s\n\nWhen on, Pocketop reads the keyboard and mouse connected to the phone even while another app is open (including text typed in other apps)</string>
     <string name="set_set_key">Setting key</string>
     <string name="set_set_value">New value (numbers as they are, choices by value name)</string>
     <string name="set_reset_title">Reset settings</string>

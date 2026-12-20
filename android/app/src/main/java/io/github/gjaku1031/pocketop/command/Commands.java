@@ -102,7 +102,7 @@ public final class Commands {
             if (missing != null) return Reply.fail(Texts.get(R.string.cmd_missing, c.usage(), missing), Exit.USAGE);
             String why = c.check() == null ? null : c.check().text(call);
             if (why != null) return Reply.fail(why);
-            if (c.isDangerous() && !c.isAskingItself()) {
+            if (c.asksPhone(call)) {
                 // 화면 밖에서 온 허용 요청은 한 번에 하나, 잇단 거절 뒤에는 잠깐 묻지 않는다 (ApprovalLimit)
                 // 창에 다 보일 수 없는 인자는 받지 않는다: 허용한 것과 실행되는 것이 같게 (리뷰 B4 권고)
                 String tooLong = tooLongArg(call);

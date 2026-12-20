@@ -1,6 +1,7 @@
 package io.github.gjaku1031.pocketop.command;
 
 import io.github.gjaku1031.pocketop.R;
+import io.github.gjaku1031.pocketop.settings.AskToTurnOn;
 import io.github.gjaku1031.pocketop.settings.CommandLocked;
 import io.github.gjaku1031.pocketop.settings.PocketopSettings;
 import io.github.gjaku1031.pocketop.terminal.TermTheme;
@@ -19,6 +20,7 @@ import java.util.stream.Collectors;
  * 값은 넣기 전에 범위·고를 값을 본다 (화면의 슬라이더는 잘라 넣지만 여기서는 틀린 값을 거절하고 범위를 알린다).
  * 화면 상태(웹 주소·배율)는 설정 값이 아니다.
  * 명령으로 바뀌지 않는 열쇠({@link CommandLocked}: 무선 디버깅 쓰기 등)는 화면 밖에서 온 set·reset 을 값과 상관없이 거절하고(끝 코드 6), reset-all 은 건너뛴다.
+ * 켜려면 폰 허용이 필요한 열쇠({@link AskToTurnOn}: 입력 상주)는 화면 밖에서 온 set 이 켜는 값이면 폰 허용을 받는다. 끄기·reset(기본값 끔)은 그대로.
  * 저장된 값끼리 견주지 않는다: 설정 값은 켬인데 안드로이드에서 꺼 둔 무선 디버깅을 "같은 값" 쓰기로 다시 켜는 길이 생긴다.
  * 안드로이드 API 를 쓰지 않는다 (SettingsCommandsTest 가 가짜 {@link Port} 로 돌린다).
  */
@@ -62,6 +64,8 @@ public final class SettingsCommands {
                 .desc(Texts.get(R.string.set_set_desc))
                 .str("key", Texts.get(R.string.set_set_key))
                 .str("value", Texts.get(R.string.set_set_value))
+                .asksWhen(call -> turnsOn(port, call))
+                .warn(call -> Texts.get(R.string.set_ask_turn_on, call.str("key"), call.str("value")))
                 .inTurn()
                 .body(call -> {
                     String k = known(call.str("key"));
@@ -106,6 +110,19 @@ public final class SettingsCommands {
 
     /** 화면 밖에서 온 일이고 명령으로 바뀌지 않는 열쇠인가 */
     private static boolean locked(Call call, String key) { return !call.byHand() && CommandLocked.locked("pocketop", key); }
+
+    /**
+     * 화면 밖에서 온 {@code settings set} 이 켜려면 폰 허용이 필요한 열쇠를 켜는가 ({@link AskToTurnOn}). 폰 화면에서 사람이 켜는 것은 묻지 않는다.
+     * 지금 값과 견주지 않는다: 이미 켜진 것을 "켬" 으로 쓰는 것도 묻는다 (저장소 값과 실제 상태가 어긋난 때 켜는 길이 되지 않게, 리뷰 B2 와 같은 까닭).
+     * @param port 설정 저장소 (값 읽기)
+     * @param call 이 부름
+     * @return 폰 허용을 받아야 하면 true. 모르는 열쇠·틀린 값이면 {@link Call.BadArgs}
+     */
+    static boolean turnsOn(Port port, Call call) {
+        if (call.byHand()) return false;
+        String k = known(call.str("key"));
+        return AskToTurnOn.listed("pocketop", k) && AskToTurnOn.turnsOn("pocketop", k, parse(port, k, call.str("value")));
+    }
 
     /** 화면 밖에서 명령으로 바뀌지 않는 열쇠를 건드리면 저장소에 닿기 전에 거절한다 ({@link Exit#NOT_A_COMMAND}) */
     private static void screenOnly(Call call, String key) {

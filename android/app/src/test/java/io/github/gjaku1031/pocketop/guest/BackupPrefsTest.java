@@ -93,4 +93,15 @@ class BackupPrefsTest {
         for (String k : io.github.gjaku1031.pocketop.settings.CommandLocked.POCKETOP)
             assertEquals(Map.of(k, "지금"), BackupPrefs.replaced("pocketop", Map.of(k, "백업"), Map.of(k, "지금"), true), k);
     }
+
+    @Test void 명령으로_시작한_복원은_꺼진_입력_상주를_켜지_않는다() throws IOException {
+        // 켜려면 폰 허용이 필요한 열쇠 (settings.AskToTurnOn): 백업 되돌리기를 허용한 것은 입력 상주를 켜는 허용이 아니다
+        Map<String, Object> old = BackupPrefs.fromJson("{\"pocketop\":{\"shellInput\":{\"s\":\"on\"},\"phoneTextSize\":{\"i\":14}}}").get("pocketop");
+        String s = PocketopSettings.SHELL_INPUT;
+        assertEquals(Map.of("phoneTextSize", 14), BackupPrefs.replaced("pocketop", old, Map.of(), true), "값이 없던 폰은 없는 채 (기본 끔)");
+        assertEquals(Map.of("phoneTextSize", 14, s, "off"), BackupPrefs.replaced("pocketop", old, Map.of(s, "off"), true), "끈 폰은 끈 채");
+        assertEquals(Map.of("phoneTextSize", 14, s, "on"), BackupPrefs.replaced("pocketop", old, Map.of(s, "on"), true), "켠 폰은 켠 채");
+        assertEquals(Map.of(s, "off"), BackupPrefs.replaced("pocketop", Map.of(s, "off"), Map.of(s, "on"), true), "끄는 값은 넣는다");
+        assertEquals(Map.of("phoneTextSize", 14, s, "on"), BackupPrefs.replaced("pocketop", old, Map.of(s, "off"), false), "폰 화면에서 한 복원은 백업대로");
+    }
 }
