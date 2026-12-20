@@ -77,14 +77,12 @@ class GuideTest {
         assertEquals(Step.DEVICE, guide().step(), "모르는 단계가 적혀 있으면 처음부터");
     }
 
-    @Test void 없앤_추천_확장_단계에서_멈춘_사람은_마지막_단계에서_잇는다() {
-        saved.put("step", Guide.OLD_EXTENSIONS);
-        assertEquals(Step.EXTRAS, guide().step());
-    }
-
-    @Test void 없앤_크래시_동의_단계에서_멈춘_사람은_우분투_단계에서_잇는다() {
-        saved.put("step", Guide.OLD_CRASH_REPORT);
-        assertEquals(Step.UBUNTU, guide().step());
+    /** 옛 판의 단계 이름을 잇지 않는다 (결정 120): 없앤 단계에서 멈춘 사람은 처음부터 다시 간다 */
+    @Test void 없앤_단계가_적혀_있으면_처음부터() {
+        for (String old : new String[]{"EXTENSIONS", "CRASH_REPORT"}) {
+            saved.put("step", old);
+            assertEquals(Step.DEVICE, guide().step(), old);
+        }
     }
 
     @Test void DeX_가_없는_폰에는_그_단계가_없다() {

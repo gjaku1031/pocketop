@@ -16,7 +16,7 @@ import java.nio.charset.StandardCharsets;
  */
 public final class GitHubReleases {
     static final String API = GitHubHttp.API;
-    /** 앱의 저장소. 확장 목록도 여기서 받는다 */
+    /** 앱의 저장소 */
     public static final String HOME = "https://github.com/gjaku1031/pocketop";
     static final String NAME = HOME.substring("https://github.com/".length());
     static final String REPO = API + "repos/" + NAME;

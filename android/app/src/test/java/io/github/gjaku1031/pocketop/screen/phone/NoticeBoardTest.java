@@ -54,7 +54,7 @@ class NoticeBoardTest {
     }
 
     @Test void 지난_알림_줄은_기기_언어로() {
-        NoticeBoard n = new NoticeBoard(0, 0, List.of(new Notices.Past(0, "t", Outcome.NO_LOCK, null)));
+        NoticeBoard n = new NoticeBoard(0, 0, List.of(new Notices.Past(0, "t", Outcome.NO_LOCK)));
         assertTrue(n.rows().get(0).sub().startsWith("화면 잠금이 없어 거절됨 · "), n.rows().toString());
         TestTexts.use("en");
         assertTrue(n.rows().get(0).sub().startsWith("Denied: no screen lock · "), n.rows().toString());

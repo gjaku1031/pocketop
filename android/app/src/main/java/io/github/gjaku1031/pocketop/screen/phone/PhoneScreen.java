@@ -224,7 +224,7 @@ public class PhoneScreen implements TileGrid.Listener {
         widgets.beforeOff(() -> { fill(HomeSlots.Area.HOME_WIDE, home); fill(HomeSlots.Area.DESKTOP_WIDE, desktop); });
         audioPage = new AudioPage(act, drawn::renewAudio);
         pages.addView(audioPage.view, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
-        noticePage = new NoticePage(act, this::openFrom);
+        noticePage = new NoticePage(act);
         pages.addView(noticePage.view, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         SettingsView.Listener pressed = new SettingsView.Listener() {
             @Override public void press(SettingsPage.Row r) { pressSetting(r); }
@@ -615,13 +615,6 @@ public class PhoneScreen implements TileGrid.Listener {
         io.github.gjaku1031.pocketop.notice.AndroidNotices.of(act).notices.markRead();
     }
 
-    private void openFrom(io.github.gjaku1031.pocketop.notice.Notices.Opens to) {
-        switch (to) {
-            case CRASH_REPORTS:
-                show(Page.REPORT);
-                break;
-        }
-    }
 
     // ================= 설정 (#15, ADR-0035) =================
     private ScrollView emptyScroll() {

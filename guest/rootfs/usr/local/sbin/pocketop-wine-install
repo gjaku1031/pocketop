@@ -5,7 +5,7 @@
 #     2609 부터 번역을 디스크에 남겨 둘째부터 빨리 뜬다. Hangover 의 의존이 "hangover-libarm64ecfex | fex-emu-wine" 이라 맞바꿀 수 있다.
 #     PPA 를 apt 원천으로 더하지 않는다: 판이 저절로 오르지 않게, 그리고 받은 것을 해시로 확인하게.
 #     받는 곳은 Pocketop 의 Release(같은 파일을 다시 나눔: PPA 는 새 판이 오면 옛 deb 를 치우고 30일 뒤 지운다) → PPA 차례.
-#     어디서도 받지 못하거나 해시가 다르면 Hangover 에 든 FEX 로 둔다: 번역 캐시만 없고 전처럼 돈다. Wine 켜기는 그 때문에 실패하지 않는다.
+#     어디서도 받지 못하거나 해시가 다르면 Hangover 에 든 FEX 로 둔다: 번역 캐시만 없고 전처럼 돈다. Wine 깔기는 그 때문에 실패하지 않는다.
 #     Hangover 의 FEX 는 새 FEX 의 해시를 확인한 뒤에 한 번의 apt 로 맞바꾼다. 어느 FEX 인지는 $DIR/wine-fex 에 적는다 (감싸개·앱이 본다)
 # 다 깔리면 /usr/local/bin/wine 을 감싸개(wine)로 잇는다: 게스트의 wine 이 모두 Pocketop 의 설정을 입는다.
 # 묻는 것 없이 끝까지 간다. 여러 번 돌려도 된다 (끊기면 앱이 다시 돌린다). 끄는 것은 pocketop-wine-remove.

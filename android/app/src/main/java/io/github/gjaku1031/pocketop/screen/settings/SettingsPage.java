@@ -278,7 +278,7 @@ public final class SettingsPage {
         PocketopSettings.Choice c = (PocketopSettings.Choice) PocketopSettings.item(key);
         String now = chosen(c, v), value = now;
         for (int n = 0; n < c.values.length; n++) if (c.values[n].equals(now)) value = c.label(n);
-        if (key.equals(PocketopSettings.PHONE_COLOR) && PocketopColors.parse(now) != null) value = Texts.get(R.string.settings_pocketop_color_theme, now);   // 고를 것에 없는, 테마가 넣은 색
+        if (key.equals(PocketopSettings.PHONE_COLOR) && PocketopColors.parse(now) != null) value = Texts.get(R.string.settings_pocketop_color_code, now);   // 고를 것에 없는 색 코드 (settings set 으로 넣은 것, 옛 테마가 남긴 것)
         return new Row(key, Kind.PICK, label, value, sub, false);
     }
 

@@ -64,10 +64,10 @@
     <string name="usage_thermal_critical">발열 위험</string>
     <string name="usage_shell">셸 권한: %1$s</string>
     <!-- 설정의 모양 묶음: 테마 색, 오른쪽 칸 스위치 (SettingsPage, #140) -->
-    <string name="settings_pocketop_color_theme">테마의 색 %1$s</string>
+    <string name="settings_pocketop_color_code">색 코드 %1$s</string>
     <string name="widgets_side_show">오른쪽 칸 보이기</string>
     <string name="widgets_side_on">끄면 왼쪽이 화면 전체를 쓰고 한 줄에 타일이 더 들어감</string>
-    <string name="widgets_side_off">켜면 위젯과 타일 자리가 그대로 돌아옴. 꺼 둔 동안 이 칸의 위젯은 쉼</string>
+    <string name="widgets_side_off">켜면 오른쪽 칸과 타일 자리가 그대로 돌아옴. 꺼 둔 동안 이 칸은 쉼</string>
     <!-- 오른쪽 칸의 알림 목록 (#195) -->
     <string name="side_alerts_none">알림 없음</string>
     <string name="side_alerts_now">방금</string>
@@ -305,7 +305,7 @@
     <string name="update_token_none">저장된 토큰 없음</string>
     <string name="update_token_cleared">토큰 삭제됨</string>
     <string name="token_unneeded_title">업데이트 토큰이 더는 필요하지 않음</string>
-    <string name="token_unneeded_text">Pocketop 저장소가 공개되어 토큰 없이 업데이트와 확장 목록을 받음. 이 폰의 토큰을 지우고 GitHub 설정에서도 폐기 권장</string>
+    <string name="token_unneeded_text">Pocketop 저장소가 공개되어 토큰 없이 업데이트를 받음. 이 폰의 토큰을 지우고 GitHub 설정에서도 폐기 권장</string>
 
     <!-- 백업 명령의 설명과 답 (command/BackupCommands) -->
     <string name="backup_export_title">Pocketop 백업 내보내기</string>
@@ -950,7 +950,7 @@
     <string name="wine_finish_metered">모바일 데이터 — Windows 프로그램에 약 330 MB가 필요해 다시 시도를 눌러야 받음</string>
     <string name="wine_finish_opens_after">Windows 프로그램 준비 중 — 끝나면 데스크톱 열림</string>
     <string name="cmd_wine_finish_title">Windows 프로그램 다시 준비</string>
-    <string name="cmd_wine_finish_desc">앞 판에서 켠 Wine에 이 판이 더한 것(wine 명령·x86 번역기·한글 글꼴)을 설치한다. ‘나중에’로 건너뛰었거나 안 됐을 때 쓴다. 도는 동안 데스크톱은 닫힌 채다. `wine later`로 먼저 연다.</string>
+    <string name="cmd_wine_finish_desc">앞 판에서 깐 Wine에 이 판이 더한 것(wine 명령·x86 번역기·한글 글꼴)을 설치한다. ‘나중에’로 건너뛰었거나 안 됐을 때 쓴다. 도는 동안 데스크톱은 닫힌 채다. `wine later`로 먼저 연다.</string>
     <string name="cmd_wine_later_title">Windows 프로그램 준비 전에 데스크톱 열기</string>
     <string name="cmd_wine_later_desc">폰 알림의 ‘나중에’와 같다. 준비는 끝까지 이어진다(apt를 중간에 끊으면 잠금이 남는다). Pocketop을 다시 켜거나 `wine finish`를 하기 전에는 다시 시작하지 않는다.</string>
     <string name="cmd_wine_later_done">데스크톱 열림 · Windows 프로그램 준비는 이어짐</string>
@@ -1619,7 +1619,7 @@
     <string name="cmd_job_stopped">중지됨: %1$s</string>
     <string name="cmd_job_nothing_to_stop">멈출 작업이 없습니다. 우분투 갱신과 데스크톱 설치는 끝까지 갑니다.</string>
     <string name="cmd_wine_status_title">Wine 상태</string>
-    <string name="cmd_wine_status_desc">Wine이 켜져 있는지, 데스크톱이 설치되어 있는지, 지금 도는 우분투 작업.</string>
+    <string name="cmd_wine_status_desc">Windows 프로그램이 준비되어 있는지(Wine), 데스크톱이 설치되어 있는지, 지금 도는 우분투 작업.</string>
     <string name="cmd_wine_on">Windows 프로그램 준비됨 (Wine)</string>
     <string name="cmd_wine_off">Windows 프로그램 준비 안 됨</string>
     <string name="cmd_wine_removed">Wine 지워짐 · 우분투에서 지운 것은 다시 깔지 않습니다. 다시 준비하려면 ‘wine finish’</string>

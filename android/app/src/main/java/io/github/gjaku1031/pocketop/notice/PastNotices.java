@@ -24,12 +24,11 @@ final class PastNotices {
     private static final class Row {
         final long id, at;
         final String title;
-        final Notices.Opens opens;
         Outcome outcome;
         boolean unread;
 
-        Row(long id, long at, String title, Outcome outcome, boolean unread, Notices.Opens opens) {
-            this.id = id; this.at = at; this.title = title; this.outcome = outcome; this.unread = unread; this.opens = opens;
+        Row(long id, long at, String title, Outcome outcome, boolean unread) {
+            this.id = id; this.at = at; this.title = title; this.outcome = outcome; this.unread = unread;
         }
     }
 
@@ -54,7 +53,7 @@ final class PastNotices {
                 boolean unread = o.optBoolean("unread");
                 // 지난 프로세스가 답을 기다리다 꺼졌다: 묻던 명령도 같이 사라졌으니 거절이다
                 if (out == Outcome.WAITING) { out = Outcome.LOST; unread = true; lost = true; }
-                rows.add(new Row(-1, o.getLong("at"), o.getString("title"), out, unread, o.has("opens") ? Notices.Opens.valueOf(o.getString("opens")) : null));
+                rows.add(new Row(-1, o.getLong("at"), o.getString("title"), out, unread));   // 옛 판의 "opens"(누르면 여는 자리)는 읽지 않는다
             }
         } catch (JSONException | IllegalArgumentException e) {
             rows.clear();   // 깨졌거나 모르는 판의 파일: 목록은 잃어도 되는 것이라 새로 시작한다
@@ -63,24 +62,15 @@ final class PastNotices {
     }
 
     /** id 는 이 프로세스의 요청 번호 ({@link #set} 이 찾는다) */
-    void add(long id, long at, String title, Outcome outcome) { add(id, at, title, outcome, null); }
-
-    private void add(long id, long at, String title, Outcome outcome, Notices.Opens opens) {
-        rows.add(0, new Row(id, at, title, outcome, outcome.unseen, opens));
+    void add(long id, long at, String title, Outcome outcome) {
+        rows.add(0, new Row(id, at, title, outcome, outcome.unseen));
         while (rows.size() > MAX) rows.remove(rows.size() - 1);
         save();
     }
 
-    void tell(long id, long at, String title, Notices.Opens opens) {
+    void tell(long id, long at, String title) {
         rows.removeIf(r -> r.outcome == Outcome.TOLD && r.title.equals(title));
-        add(id, at, title, Outcome.TOLD, opens);
-    }
-
-    /** 바뀐 것이 있으면 true */
-    boolean untell(Notices.Opens opens) {
-        if (!rows.removeIf(r -> r.opens == opens)) return false;
-        save();
-        return true;
+        add(id, at, title, Outcome.TOLD);
     }
 
     /** 그 요청의 결과. 목록에 없으면 (처음부터 적지 않았거나 밀려났으면) 새로 적는다 */
@@ -133,7 +123,7 @@ final class PastNotices {
         return false;
     }
 
-    private static Notices.Past past(Row r) { return new Notices.Past(r.at, r.title, r.outcome, r.opens); }
+    private static Notices.Past past(Row r) { return new Notices.Past(r.at, r.title, r.outcome); }
 
     /** 끝난 것만 (기다리는 것은 모달이 보인다) */
     List<Notices.Past> list() {
@@ -146,8 +136,7 @@ final class PastNotices {
         JSONArray a = new JSONArray();
         try {
             for (Row r : rows)
-                a.put(new JSONObject().put("at", r.at).put("title", r.title).put("outcome", r.outcome.name()).put("unread", r.unread)
-                        .putOpt("opens", r.opens == null ? null : r.opens.name()));
+                a.put(new JSONObject().put("at", r.at).put("title", r.title).put("outcome", r.outcome.name()).put("unread", r.unread));
         } catch (JSONException e) { throw new IllegalStateException(e); }
         store.save(a.toString());
     }

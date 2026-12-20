@@ -1,5 +1,5 @@
 #!/usr/bin/python3
-"""Pocketop 의 wine 명령 (ADR-0071). 설정 › 우분투에서 Wine 을 켜면 pocketop-wine-install 이 /usr/local/bin/wine 을 이 파일로 잇는다.
+"""Pocketop 의 wine 명령 (ADR-0071). 데스크탑을 깔 때 함께 도는 pocketop-wine-install 이 /usr/local/bin/wine 을 이 파일로 잇는다 (Wine 은 데스크탑의 일부, 결정 129).
 
 게스트의 PATH 에서 /usr/local/bin 이 /usr/bin 보다 앞이라 터미널의 wine, .exe 두 번 누르기(wine.desktop 의 "wine start /unix"),
 Wine 이 만든 메뉴 항목("env WINEPREFIX=… wine …")이 모두 여기를 지난다. 하는 일:
