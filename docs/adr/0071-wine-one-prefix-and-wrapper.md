@@ -35,7 +35,7 @@
 - `/usr/local/bin/wine` 은 `pocketop-` 이름이 아니므로 Wine 을 끌 때 함께 지운다.
 
 ## 구현 (0.6.0)
-- 감싸개 `guest/rootfs/usr/local/lib/pocketop/wine/wine` (Python): 환경(Wayland·그리기·한글 배열·FEX 캐시·mimalloc) → 데스크탑에서 띄우는 부름이면 '여는 중' → 폴더 맞추기(표시 `.pocketop-wine`, 잠금으로 하나만) → x86 번역 캐시를 FEX 의 판에 맞춤 → 데스크탑에서 불렸으면 폴더의 도우미 → `exec /usr/bin/wine`.
+- 감싸개 `guest/rootfs/usr/local/lib/pocketop/wine/wine` (Python): 환경(Wayland·그리기·한글 배열·FEX 캐시·mimalloc·Qt 의 vblank 스레드 끄기 `WINEQT_D3D_NO_VBLANK_THREAD=1`, F-177) → 데스크탑에서 띄우는 부름이면 '여는 중' → 폴더 맞추기(표시 `.pocketop-wine`, 잠금으로 하나만) → x86 번역 캐시를 FEX 의 판에 맞춤 → 데스크탑에서 불렸으면 폴더의 도우미 → `exec /usr/bin/wine`.
   '여는 중' 을 맞추기 앞에 두는 것은 처음 준비(폰에서 1분쯤)가 가장 길어서다 (결정 6). 앱의 언어만 바뀌었을 때 그 폴더에 사람이 띄운 프로그램이 돌면 맞추지 않고 다음으로 미룬다 (맞추려면 모두 끝내야 한다).
   Wine 이 폴더에 복사한 제 파일을 패키지로 잇는 링크로 바꾸지 않는다: 설치 프로그램이 system32 의 dll 을 덮으면 링크 너머 `/usr/lib/wine` 의 파일이 바뀐다. 전에 만든 링크는 다음에 맞출 때 복사본이 된다.
   새 폴더를 맞추는 동안에는 winemenubuilder 를 끈다: 세션마다 처음 도는 `winemenubuilder -a -r` 이 파일 연결 끄기가 레지스트리에 들어가기 전에 '다음으로 열기' 항목을 만들었다 (컨테이너에서 6개).
