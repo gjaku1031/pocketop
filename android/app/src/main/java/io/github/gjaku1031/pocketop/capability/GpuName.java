@@ -14,6 +14,11 @@ public final class GpuName {
 
     private GpuName() { }
 
+    /**
+     * GPU 이름을 읽는다. 처음 한 번만 EGL 을 띄우고 그 뒤로는 간직한 값. 메인이 아닌 스레드에서 부른다.
+     *
+     * @return GL_RENDERER 글. 읽지 못하면 빈 글 (null 아님)
+     */
     public static synchronized String read() {
         if (name != null) return name;
         name = ask();

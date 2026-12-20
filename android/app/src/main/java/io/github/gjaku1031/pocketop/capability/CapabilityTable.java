@@ -10,7 +10,7 @@ import java.util.EnumMap;
 import java.util.Map;
 import java.util.Set;
 
-/** 능력마다의 판정 한 벌. 안드로이드 API 를 쓰지 않는다 (단위 시험) */
+/** 능력마다의 판정 한 벌. {@link Capabilities} 가 읽은 값({@code Readings})으로 만든다. 안드로이드 API 를 쓰지 않는다 (단위 시험) */
 public final class CapabilityTable {
     /** 실기로 확인한 기기 (PRD 13장의 지원 표 '확인됨'). 같은 이름이라도 지역판마다 SoC 가 달라 모델 번호 그대로 견준다 */
     private static final Set<String> CONFIRMED = Set.of("SM-N986N", "SM-S928N");
@@ -41,12 +41,26 @@ public final class CapabilityTable {
                 : new Verdict(State.MAYBE, R.string.capability_why_unknown));
     }
 
+    /**
+     * 능력 하나의 판정.
+     *
+     * @param c 볼 능력
+     * @return 판정. 표에 없는 능력이면 null
+     */
     public Verdict get(Capability c) { return rows.get(c); }
 
-    /** 능력과 판정, {@link Capability} 의 차례. 지원 표와 설치 가이드가 이것을 그린다 */
+    /**
+     * 능력과 판정 전부. 지원 표와 설치 가이드가 이것을 그린다.
+     *
+     * @return 고칠 수 없는 맵, {@link Capability} 의 차례
+     */
     public Map<Capability, Verdict> rows() { return Collections.unmodifiableMap(rows); }
 
-    /** 능력마다 한 줄. 보고 로그 맨 위에 들어간다 */
+    /**
+     * 능력마다 한 줄 "능력: 판정 — 까닭". 보고 로그 맨 위에 들어간다.
+     *
+     * @return 줄마다 줄바꿈으로 끝나는 글 (앱의 언어)
+     */
     public String text() {
         StringBuilder sb = new StringBuilder();
         rows.forEach((c, v) -> sb.append(Texts.get(c.label)).append(": ").append(Texts.get(v.state().label)).append(" — ").append(v.why()).append('\n'));

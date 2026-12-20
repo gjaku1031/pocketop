@@ -19,7 +19,7 @@ public enum Capability {
     WIRELESS_DEBUGGING(R.string.capability_wireless),
     /** 안드로이드에서 고른 물리 키보드 배열을 읽을 수 있다 (결정 73·91). 안 되면 설정에서 직접 고른다 */
     KEYBOARD_LAYOUT(R.string.capability_keyboard_layout),
-    /** 같은 망의 기기 찾기와 붙기: 페어링 포트, 집 안의 스트림 PC (#110) */
+    /** 같은 망의 기기 찾기와 붙기: 페어링 포트, 집 안의 스트림 PC (안드로이드 17 의 로컬 네트워크 권한에 달렸다) */
     LOCAL_NETWORK(R.string.capability_local_network);
 
     @StringRes public final int label;
