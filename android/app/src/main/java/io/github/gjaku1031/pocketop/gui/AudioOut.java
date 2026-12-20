@@ -27,7 +27,7 @@ public class AudioOut {
     static final String TAG = "PocketopAudio";
     /** 출력 선택: "auto"(모니터 우선) 또는 장치 키 (종류:이름 — 다시 꽂으면 id 가 바뀌어서) */
     public static final String AUTO = "auto";
-    /** 선택을 두는 곳: 메인 프로세스 prefs (PocketopActivity 가 쓰고, 문라이트 소리 StreamAudio 가 듣는다, #86) */
+    /** 선택을 두는 곳: 메인 프로세스 prefs (PocketopActivity 가 쓰고, 문라이트 소리 StreamAudio 가 듣는다) */
     public static final String PREFS = "pocketop", PREF_TARGET = "audioTarget";
     static final int RATE = 48000, FRAME = 4;
 
@@ -38,6 +38,13 @@ public class AudioOut {
     private volatile AudioTrack track;
     private volatile boolean running;
 
+    /**
+     * 게스트 소리를 재생할 출력을 만든다. 장치가 붙고 빠질 때마다 출력 장치를 다시 고른다. 재생은 {@link #start} 부터.
+     *
+     * @param ctx    아무 Context
+     * @param fifo   게스트 pulseaudio 가 쓰는 fifo (48kHz 16비트 스테레오)
+     * @param target 출력 선택 ({@link #AUTO} 또는 {@link #key} 의 값), null 이면 자동
+     */
     public AudioOut(Context ctx, File fifo, String target) {
         this.ctx = ctx;
         this.fifo = fifo;
@@ -49,11 +56,27 @@ public class AudioOut {
         }, new Handler(Looper.getMainLooper()));
     }
 
+    /**
+     * 출력 선택을 바꾸고 지금 재생에 바로 따른다.
+     *
+     * @param t {@link #AUTO} 또는 {@link #key} 의 값, null 이면 자동
+     */
     public void setTarget(String t) { target = t == null ? AUTO : t; route(); }
 
+    /**
+     * 장치의 선택 키: 종류와 이름 (다시 꽂으면 id 가 바뀌어서 id 는 쓰지 않는다).
+     *
+     * @param d 출력 장치
+     * @return "종류:이름" (이름에 사람 이름이 들 수 있어 로그에는 가려 낸다)
+     */
     public static String key(AudioDeviceInfo d) { return d.getType() + ":" + d.getProductName(); }
 
-    /** 목록에 보일 출력 장치 (통화용·내부 장치 제외) */
+    /**
+     * 목록에 보일 출력 장치인가 (통화용·내부 장치 제외).
+     *
+     * @param d 출력 장치
+     * @return 보이면 true
+     */
     public static boolean usable(AudioDeviceInfo d) {
         switch (d.getType()) {
             case AudioDeviceInfo.TYPE_HDMI: case AudioDeviceInfo.TYPE_HDMI_ARC: case AudioDeviceInfo.TYPE_HDMI_EARC:
@@ -67,7 +90,12 @@ public class AudioOut {
         }
     }
 
-    /** 사람이 읽을 이름 */
+    /**
+     * 사람이 읽을 이름.
+     *
+     * @param d 출력 장치
+     * @return 보일 이름: 종류, 블루투스·USB 면 "종류 · 장치 이름"
+     */
     public static String label(AudioDeviceInfo d) {
         String name = String.valueOf(d.getProductName());
         if (name.isEmpty() || name.matches("[0-9]+")) return kind(d);
@@ -83,7 +111,12 @@ public class AudioOut {
         }
     }
 
-    /** 장치의 종류. 이름(사람 이름이 들 수 있다)은 넣지 않는다 */
+    /**
+     * 장치의 종류. 이름(사람 이름이 들 수 있다)은 넣지 않는다.
+     *
+     * @param d 출력 장치
+     * @return 종류 이름 (로그·상태 글)
+     */
     public static String kind(AudioDeviceInfo d) {
         switch (d.getType()) {
             case AudioDeviceInfo.TYPE_HDMI: case AudioDeviceInfo.TYPE_HDMI_ARC: case AudioDeviceInfo.TYPE_HDMI_EARC:
@@ -99,7 +132,13 @@ public class AudioOut {
         }
     }
 
-    /** 지금 실제로 쓰는 장치 (자동이면 모니터, 없으면 null = 시스템 기본) */
+    /**
+     * 지금 실제로 쓰는 장치를 고른다.
+     *
+     * @param am     오디오 관리자
+     * @param target 출력 선택 ({@link #AUTO}·{@link #key})
+     * @return 장치 (자동이면 모니터), 없으면 null (시스템 기본)
+     */
     public static AudioDeviceInfo resolve(AudioManager am, String target) {
         AudioDeviceInfo mon = null;
         for (AudioDeviceInfo d : am.getDevices(AudioManager.GET_DEVICES_OUTPUTS)) {
@@ -121,6 +160,7 @@ public class AudioOut {
         Log.i(TAG, "출력: " + (want == null ? "시스템 기본" : io.github.gjaku1031.pocketop.log.Masked.of(label(want) + " [" + key(want) + "]")) + " (선택 " + io.github.gjaku1031.pocketop.log.Masked.of(target) + ")");
     }
 
+    /** 재생 스레드를 띄운다 (fifo 를 읽어 재생). 이미 돌면 그대로 */
     public void start() {
         if (running) return;
         running = true;

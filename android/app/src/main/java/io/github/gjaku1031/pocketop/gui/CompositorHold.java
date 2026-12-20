@@ -34,6 +34,11 @@ public final class CompositorHold {
 
     CompositorHold(Port port) { this.port = port; }
 
+    /**
+     * 묶지 않은 채로 만든다.
+     *
+     * @param c 아무 Context (앱 Context 로 묶는다)
+     */
     public CompositorHold(Context c) { this(new AndroidPort(c.getApplicationContext())); }
 
     /** 돌고 있는 컴포지터가 있으면 묶는다. 이미 묶었으면 그대로 */
@@ -44,6 +49,7 @@ public final class CompositorHold {
         port.bind(this::release);
     }
 
+    /** 묶음을 푼다 (프로세스가 내려가도 불린다). 묶지 않았으면 그대로 */
     public void release() {
         if (!held) return;
         held = false;
