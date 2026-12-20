@@ -94,7 +94,7 @@ public final class Command {
 
     /**
      * 폰에서만 부르는 명령: 원격 통로({@link Entrance#REMOTE})로 온 부름은 {@link Gate} 가 끝 {@link Exit#NOT_FROM_SERVER} 로 거절한다.
-     * 폰의 파일을 만들거나 읽는 것, 폰의 기록(로그)을 내보내는 것, 통로를 여는 것. 경로 인자({@link #path})를 선언하면 저절로 붙는다.
+     * 폰의 파일을 만들거나 읽는 것, 폰의 기록(로그)을 내보내는 것, 서버가 준 주소로 폰이 밖에 붙는 것, 통로를 여는 것. 경로 인자({@link #path})를 선언하면 저절로 붙는다.
      * @return 이 선언 (이어 적기)
      */
     public Command phoneOnly() { phoneOnly = true; return this; }

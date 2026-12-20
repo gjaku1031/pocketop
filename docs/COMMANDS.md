@@ -6,7 +6,7 @@
 폰 안 우분투의 터미널에서 `pocketop <명령> [인자…]` 로 부른다. 같은 목록을 `pocketop help` 가 앱의 언어로 보이고, `pocketop help <명령>` 이 인자를 설명한다.
 인자는 차례대로 주거나 `--이름 값`·`이름=값` 으로 준다. 마지막 인자는 남은 낱말을 다 받는다. 개발 컴퓨터의 adb 디버그 인텐트도 같은 명령을 받는다: `adb shell am start -n io.github.gjaku1031.pocketop/.PocketopDebug --es pocketop "<명령>"` (답은 logcat 태그 `Pocketop`, [DEBUGGING](DEBUGGING.md)).
 
-다른 컴퓨터(서버)에서는 `pocketop remote open <Host>` 로 연 통로로 서버의 `~/.pocketop/pocketop` 이 같은 명령을 같은 등급으로 부른다 ([REMOTE](REMOTE.md)). 다만 폰의 파일·기록을 다루는 명령은 서버에서 부를 수 없다 (아래 표의 '서버' 칸, 끝 코드 8).
+다른 컴퓨터(서버)에서는 `pocketop remote open <Host>` 로 연 통로로 서버의 `~/.pocketop/pocketop` 이 같은 명령을 같은 등급으로 부른다 ([REMOTE](REMOTE.md)). 다만 폰의 파일·기록을 다루거나 폰을 밖의 주소에 붙이는 명령은 서버에서 부를 수 없다 (아래 표의 '서버' 칸, 끝 코드 8).
 
 ## 등급
 
@@ -56,10 +56,10 @@
 | `backup check` | 개발자 옵션 | 안 됨 | 오래 | 백업 시험 풀기 |
 | `stream status` | 늘 |  |  | 게임 스트리밍 상태 |
 | `stream set <key> [value]` | 개발자 옵션 |  |  | 게임 스트리밍 화질 바꾸기 |
-| `stream address <action> [address]` | 개발자 옵션 |  |  | 스트림 PC 주소 |
+| `stream address <action> [address]` | 개발자 옵션 | 안 됨 |  | 스트림 PC 주소 |
 | `stream pc remove <pc>` | 개발자 옵션 |  |  | 스트림 PC 지우기 |
 | `stream session quit` | 개발자 옵션 |  |  | PC 세션 끝내기 |
-| `stream pair <address>` | 개발자 옵션 |  | 오래 | 스트림 PC 페어링 |
+| `stream pair <address>` | 개발자 옵션 | 안 됨 | 오래 | 스트림 PC 페어링 |
 | `pacesetter status` | 늘 |  |  | 기준 화면 상태 |
 | `pacesetter apply` | 개발자 옵션 |  |  | 기준 화면 다시 걸기 |
 | `pacesetter pair` | 개발자 옵션 |  | 오래 | 무선 디버깅 페어링 |
@@ -69,7 +69,7 @@
 | `remote close` | 늘 |  |  | 원격 통로 닫기 |
 | `remote status` | 늘 |  |  | 원격 통로 상태 |
 
-- 서버: 원격 통로로 온 부름이다. '안 됨' 이면 폰의 파일·기록을 다루거나 통로를 여는 명령이라 거절한다. 그 밖에는 위의 등급 그대로다.
+- 서버: 원격 통로로 온 부름이다. '안 됨' 이면 폰의 파일·기록을 다루거나, 서버가 준 주소로 폰이 밖에 붙거나, 통로를 여는 명령이라 거절한다. 그 밖에는 위의 등급 그대로다.
 - 오래: 끝날 때까지 기다리며 진행을 한 줄씩 보인다. 명령줄을 끊어도 앱에서 일은 이어진다.
 - 예약: 부른 쪽(우분투·Pocketop)을 끝낼 수 있는 일이라 "예약함" 을 먼저 답하고 조금 뒤에 돈다. 결과는 다시 연결한 뒤 `pocketop status` 의 마지막 예약 일.
 
@@ -98,7 +98,7 @@
 | 5 | 앱에 연결하지 못함 (Pocketop이 꺼져 있음) |
 | 6 | 명령으로 둘 수 없는 일 (폰 화면에서만) |
 | 7 | 너무 잦음 (잠시 뒤 다시) |
-| 8 | 서버에서는 부를 수 없음 (폰의 파일·기록을 다루는 명령) |
+| 8 | 서버에서는 부를 수 없음 (폰의 파일·기록이나 밖의 주소를 다루는 명령) |
 
 ## 답의 꼴
 

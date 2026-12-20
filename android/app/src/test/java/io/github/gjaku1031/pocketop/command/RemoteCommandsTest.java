@@ -43,7 +43,8 @@ class RemoteCommandsTest {
         t.phone.allow = true;
         String[][] phoneOnly = {{"settings", "export", "~/.ssh/config"}, {"settings", "import", "~/x.json"}, {"font", "import", "~/a.ttf"},
                 {"theme", "import", "~/t.json"}, {"backup", "import", "~/b.tar"}, {"backup", "export"}, {"backup", "check"},
-                {"log", "read", "app"}, {"log", "export"}, {"remote", "open", "other"}};
+                {"log", "read", "app"}, {"log", "export"}, {"remote", "open", "other"},
+                {"stream", "pair", "192.0.2.5"}, {"stream", "address", "add", "192.0.2.5"}};
         for (String[] argv : phoneOnly) {
             Reply r = t.run(Entrance.REMOTE, argv).reply();
             assertEquals(Exit.NOT_FROM_SERVER, r.exit, String.join(" ", argv) + " → " + r.text);
