@@ -32,12 +32,34 @@ public final class ShellMouse {
 
     /** 낸 것이 가는 곳. 받지 않았으면(마우스 잡기가 꺼져 있다) false */
     public interface Out {
-        /** 이동과 그때의 버튼 상태. eventNs = 마지막 보고를 상주가 읽은 때, oldestNs = 모인 것 가운데 첫 보고, samples = 모인 보고 수 (이동이 없으면 0) */
+        /**
+         * 이동과 그때의 버튼 상태를 낸다 (메인 스레드).
+         *
+         * @param eventNs  마지막 보고를 상주가 읽은 때 (단조 시계 ns)
+         * @param oldestNs 모인 것 가운데 첫 보고를 읽은 때
+         * @param samples  모인 보고 수 (이동이 없으면 0)
+         * @param dx       가로로 움직인 양 (장치 단위, 오른쪽이 +)
+         * @param dy       세로로 움직인 양 (장치 단위, 아래가 +)
+         * @param buttons  눌린 버튼 비트 (evdev 버튼 번호 − BTN_MOUSE)
+         * @return 받았으면 참, 마우스 잡기가 꺼져 있어 버렸으면 거짓
+         */
         boolean move(long eventNs, long oldestNs, int samples, float dx, float dy, int buttons);
+        /**
+         * 휠을 낸다.
+         *
+         * @param vertical   세로 칸 수 (위가 +, 고해상도 휠이면 소수)
+         * @param horizontal 가로 칸 수 (오른쪽이 +)
+         * @return 받았으면 참, 아니면 거짓
+         */
         boolean wheel(float vertical, float horizontal);
     }
 
-    /** 그 키 번호가 마우스 버튼인가 (EV_KEY 는 키보드의 키와 마우스의 버튼이 같이 쓴다) */
+    /**
+     * 그 키 번호가 마우스 버튼인지 본다 (EV_KEY 는 키보드의 키와 마우스의 버튼이 같이 쓴다).
+     *
+     * @param code evdev 키 번호
+     * @return BTN_MOUSE(0x110) 이상 0x120 미만이면 참
+     */
     public static boolean button(int code) { return code >= BTN_MOUSE && code < BTN_MOUSE_END; }
 
     private final Out out;
@@ -55,13 +77,25 @@ public final class ShellMouse {
     private int dx, dy, samples;
     private long oldestNs, newestNs;
 
+    /**
+     * 마우스 풀이를 만든다.
+     *
+     * @param out   낸 것이 가는 곳
+     * @param tally 휠·버린 이동을 세는 곳
+     * @param hiRes 고해상도 휠 값(칸의 1/120)을 쓴다: 안드로이드 16 부터만 참으로 준다
+     */
     public ShellMouse(Out out, InputTally tally, boolean hiRes) {
         this.out = out;
         this.tally = tally;
         this.hiRes = hiRes;
     }
 
-    /** 이동·휠 하나 (evdev 의 EV_REL) */
+    /**
+     * 이동·휠 하나를 받는다 (evdev 의 EV_REL). 묶음 끝({@link #report})까지 모은다.
+     *
+     * @param code  축 (REL_X·REL_Y·REL_WHEEL·REL_HWHEEL 과 고해상도 휠, 그 밖은 버린다)
+     * @param value 움직인 양 (장치 단위)
+     */
     public void rel(int code, int value) {
         switch (code) {
             case REL_X: reportX += value; break;
@@ -74,14 +108,24 @@ public final class ShellMouse {
         }
     }
 
-    /** 버튼 하나 (evdev 의 EV_KEY 가운데 {@link #button} 인 것) */
+    /**
+     * 버튼 하나를 받는다 (evdev 의 EV_KEY 가운데 {@link #button(int)} 인 것).
+     *
+     * @param index 상주의 장치 번호
+     * @param code  evdev 버튼 번호
+     * @param value 0 이면 뗌, 아니면 누름
+     */
     public void button(int index, int code, int value) {
         int bit = 1 << (code - BTN_MOUSE), was = held.getOrDefault(index, 0);
         held.put(index, value != 0 ? was | bit : was & ~bit);
         reportButtons = true;
     }
 
-    /** 보고 하나가 끝났다 (SYN_REPORT). timeNs = 상주가 읽은 때 */
+    /**
+     * 보고 하나가 끝났다 (SYN_REPORT). 버튼이나 휠이 있으면 모은 이동과 함께 바로 내고, 이동만이면 {@link #flush} 까지 모은다.
+     *
+     * @param timeNs 상주가 읽은 때 (단조 시계 ns)
+     */
     public void report(long timeNs) {
         float wheel = reportWheelFine != 0 ? reportWheelFine / HI_RES_NOTCH : reportWheel;
         float hwheel = reportHWheelFine != 0 ? reportHWheelFine / HI_RES_NOTCH : reportHWheel;
@@ -106,14 +150,23 @@ public final class ShellMouse {
     /** 한 번에 받은 덩이를 다 읽었다: 모은 이동을 낸다 */
     public void flush() { if (samples > 0) emit(); }
 
-    /** 그 장치에 눌린 버튼을 뗀다 (장치가 빠짐) */
+    /**
+     * 그 장치에 눌린 버튼을 뗀다 (장치가 빠짐).
+     *
+     * @param index 상주의 장치 번호
+     * @param nowNs 뗌의 시각 (단조 시계 ns)
+     */
     public void release(int index, long nowNs) {
         if (held.remove(index) == null) return;
         newestNs = nowNs;
         emit();
     }
 
-    /** 모든 마우스에 눌린 버튼을 뗀다 (연결이 끊김, 마우스 잡기를 끄기 직전). 읽다 만 보고와 모은 이동은 버린다 */
+    /**
+     * 모든 마우스에 눌린 버튼을 뗀다 (연결이 끊김, 마우스 잡기를 끄기 직전). 읽다 만 보고와 모은 이동은 버린다.
+     *
+     * @param nowNs 뗌의 시각 (단조 시계 ns)
+     */
     public void releaseAll(long nowNs) {
         held.clear();
         reportX = reportY = reportWheel = reportHWheel = reportWheelFine = reportHWheelFine = dx = dy = samples = 0;
@@ -122,7 +175,11 @@ public final class ShellMouse {
         emit();
     }
 
-    /** 눌린 버튼이 있나 */
+    /**
+     * 눌린 버튼이 있는지.
+     *
+     * @return 어느 장치든 눌러 둔 버튼이 있으면 참
+     */
     public boolean anyDown() { return buttons() != 0; }
 
     /** 모은 이동과 지금 버튼 상태를 낸다. 이동도 없고 버튼도 그대로면 아무것도 */

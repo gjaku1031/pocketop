@@ -82,14 +82,40 @@ public final class ShellInput {
      * 모두 메인 스레드에서 부른다
      */
     public interface Receiver {
-        /** 키 하나 (폰의 키({@link PhoneKeys})는 오지 않는다). 받는 쪽이 다 보냈으면 true. false 면 넘길 길이 없어 버린다 */
+        /**
+         * 키 하나를 받는다 (폰의 키({@link PhoneKeys})는 오지 않는다).
+         *
+         * @param s 안드로이드가 주던 것과 같은 꼴의 키
+         * @return 받는 쪽이 다 보냈으면 참, 넘길 길이 없어 버렸으면 거짓
+         */
         boolean key(KeyStroke s);
-        /** 이동과 그때의 버튼 상태 ({@link ShellMouse.Out#move}). 받지 않았으면(마우스 잡기가 꺼져 있다) false */
+        /**
+         * 이동과 그때의 버튼 상태를 받는다 ({@link ShellMouse.Out#move} 와 같은 값).
+         *
+         * @param eventNs  마지막 보고를 상주가 읽은 때 (단조 시계 ns)
+         * @param oldestNs 모인 것 가운데 첫 보고를 읽은 때
+         * @param samples  모인 보고 수 (이동이 없으면 0)
+         * @param dx       가로로 움직인 양 (장치 단위)
+         * @param dy       세로로 움직인 양 (장치 단위)
+         * @param buttons  눌린 버튼 비트
+         * @return 받았으면 참, 마우스 잡기가 꺼져 있어 버렸으면 거짓
+         */
         boolean move(long eventNs, long oldestNs, int samples, float dx, float dy, int buttons);
+        /**
+         * 휠을 받는다.
+         *
+         * @param vertical   세로 칸 수 (위가 +)
+         * @param horizontal 가로 칸 수 (오른쪽이 +)
+         * @return 받았으면 참
+         */
         boolean wheel(float vertical, float horizontal);
         /**
          * 상주가 알린 것이 바뀌었다 ({@link InputClient#seesKeyboard}·{@link InputClient#holdsKeyboard}, 사용자가 누른 단축키).
          * 붙을 때({@link #attach}) 한 번, 그 뒤로는 바뀔 때마다
+         *
+         * @param seesKeyboard  상주가 놓고 잡는 단축키를 볼 수 있다
+         * @param holdsKeyboard 상주가 키보드를 독점해 그 키가 이 길로 온다
+         * @param chord         사용자가 단축키를 눌렀으면 그 결과, 아니면 NONE
          */
         void relay(boolean seesKeyboard, boolean holdsKeyboard, io.github.gjaku1031.pocketop.input.InputCapture.Chord chord);
     }
@@ -97,6 +123,12 @@ public final class ShellInput {
     @android.annotation.SuppressLint("StaticFieldLeak")   // 쥐고 있는 것은 앱 Context 다
     private static ShellInput instance;
 
+    /**
+     * 프로세스에 하나인 셸 입력 길을 얻는다. 처음 부르면 만든다 (메인 스레드, 앱 Context 만 쥔다).
+     *
+     * @param c 아무 Context
+     * @return 프로세스에 하나인 것
+     */
     public static synchronized ShellInput of(Context c) {
         if (instance == null) instance = new ShellInput(c);
         return instance;
@@ -160,7 +192,11 @@ public final class ShellInput {
         client = new InputClient(this::send, KeyLocations::deviceFor, keyboard, mouse, tally, System::nanoTime, this::relayChanged);
     }
 
-    /** 켜 두었나 (기본 끔) */
+    /**
+     * 설정 '셸 입력' 을 켜 두었는지 (기본 끔). 아무 스레드에서.
+     *
+     * @return 켜 두었으면 참
+     */
     public boolean on() { return PocketopSettings.shellInput(app); }
 
     /** 상주를 띄운 적이 있다 (앞 판은 토큰이 그 표시였다). 아무 스레드에서 */
@@ -188,7 +224,11 @@ public final class ShellInput {
 
     private String apk() { return app.getApplicationInfo().sourceDir; }
 
-    /** 켜 두었는데 되지 않는 까닭 (되거나 아직 모르면 null). 아무 스레드에서. 바뀌면 {@link #watchNotice} 로 알린다 */
+    /**
+     * 켜 두었는데 되지 않는 까닭 (되거나 아직 모르면 null). 아무 스레드에서. 바뀌면 {@link #watchNotice} 로 알린다
+     *
+     * @return 까닭 한 줄 (사용자에게 보이는 글), 되거나 아직 모르면 null
+     */
     public String failure() { return failure; }
 
     private void failed(String why) {
@@ -237,6 +277,7 @@ public final class ShellInput {
      * 폰에 글이나 비밀번호를 받는 창이 떴다·닫혔다 ({@link HoldRule#typing}, 메인 스레드). 그런 창을 띄우는 쪽은 어느 화면에서든 뜨기 전에 부른다.
      * 화면이 내려갈 때 스스로 닫지 않는 창이면 {@link #typing(View)} 를 쓴다.
      *
+     * @param up  창이 떴으면 참, 닫혔으면 거짓
      * @param who 부른 쪽. 닫을 때도 같은 것
      */
     public void typing(Object who, boolean up) {
@@ -247,7 +288,11 @@ public final class ShellInput {
         relayChanged(io.github.gjaku1031.pocketop.input.InputCapture.Chord.NONE);
     }
 
-    /** 글 칸 하나가 키보드를 받는 동안 ({@link FieldHold}). 칸의 창을 띄우기 바로 전에 한 번 부른다 */
+    /**
+     * 글 칸 하나가 키보드를 받는 동안 ({@link FieldHold}). 칸의 창을 띄우기 바로 전에 한 번 부른다
+     *
+     * @param field 키보드를 받을 글 칸 (그 칸이 창을 닫거나 화면에서 떨어지면 닫힌 것으로 친다)
+     */
     public void typing(View field) { FieldHold.watch(field, up -> typing(field, up)); }
 
     private final ContentObserver wirelessWatch = new ContentObserver(main) {
@@ -293,13 +338,21 @@ public final class ShellInput {
     }
 
     // ================= 받는 쪽 =================
-    /** 받는 쪽을 붙인다 (있던 것은 바꾼다: 새 Activity 가 옛것보다 먼저 붙는다). 지금 상태를 한 번 알린다 */
+    /**
+     * 받는 쪽을 붙인다 (있던 것은 바꾼다: 새 Activity 가 옛것보다 먼저 붙는다). 지금 상태를 한 번 알린다
+     *
+     * @param r 받는 쪽 (모니터 화면의 Activity)
+     */
     public void attach(Receiver r) {
         receiver = r;
         relayChanged(io.github.gjaku1031.pocketop.input.InputCapture.Chord.NONE);
     }
 
-    /** 받는 쪽을 뗀다. 지금 받는 쪽일 때만이다: 쥐던 것을 놓는다 */
+    /**
+     * 받는 쪽을 뗀다. 지금 받는 쪽일 때만이다: 쥐던 것을 놓는다
+     *
+     * @param r 떼는 받는 쪽 (지금 붙은 것이 아니면 아무것도 하지 않는다)
+     */
     public void detach(Receiver r) {
         if (receiver != r) return;
         want(r, 0);
@@ -309,6 +362,9 @@ public final class ShellInput {
     /**
      * 그 종류를 쥐어 달라 (0 = 모두 놓아라, {@link InputClient#want}). 지금 받는 쪽의 말만 듣는다: 사라지는 Activity 가 새 것의 말을
      * 덮지 못한다. 꺼 두었으면 적어만 둔다
+     *
+     * @param from  말하는 받는 쪽
+     * @param kinds {@link InputWire#KEYBOARD}·{@link InputWire#MOUSE}·{@link InputWire#WATCH_KEYBOARD} 비트, 0 = 모두 놓아라
      */
     public void want(Receiver from, int kinds) {
         if (from != receiver) return;
@@ -319,7 +375,12 @@ public final class ShellInput {
         if (kinds != 0 && link == null) connect();
     }
 
-    /** 이 길로 눌러 둔 그 종류의 키·버튼을 지금 뗀다 ({@link InputClient#lift}). 받는 쪽이 잡기를 끄기 전에 부른다 */
+    /**
+     * 이 길로 눌러 둔 그 종류의 키·버튼을 지금 뗀다 ({@link InputClient#lift}). 받는 쪽이 잡기를 끄기 전에 부른다
+     *
+     * @param from  말하는 받는 쪽 (지금 붙은 것이 아니면 무시한다)
+     * @param kinds 뗄 종류 ({@link InputWire#KEYBOARD}·{@link InputWire#MOUSE} 비트)
+     */
     public void lift(Receiver from, int kinds) { if (from == receiver) client.lift(kinds); }
 
     /** 키보드 배열이 바뀌었을 수 있다 (안드로이드 설정에서 배열을 고름): 다음 누름부터 다시 묻는다 */
@@ -339,12 +400,25 @@ public final class ShellInput {
     }
 
     // ================= 어디로 가는지 알리기 =================
-    /** 알림 글({@link #notice})이나 되지 않는 까닭({@link #failure})이 바뀌면 r 을 부른다 (메인 스레드) */
+    /**
+     * 알림 글({@link #notice})이나 되지 않는 까닭({@link #failure})이 바뀌면 r 을 부른다 (메인 스레드)
+     *
+     * @param r 바뀔 때 부를 것 ({@link #unwatchNotice} 로 뗀다)
+     */
     public void watchNotice(Runnable r) { noticeWatchers.add(r); }
 
+    /**
+     * {@link #watchNotice} 로 붙인 것을 뗀다.
+     *
+     * @param r 붙일 때 준 것
+     */
     public void unwatchNotice(Runnable r) { noticeWatchers.remove(r); }
 
-    /** 키보드와 마우스가 어디로 가는지 한 줄. 말할 것이 없으면(길을 꺼 두었다, 모니터 화면이 없다) null */
+    /**
+     * 키보드와 마우스가 어디로 가는지 한 줄. 말할 것이 없으면(길을 꺼 두었다, 모니터 화면이 없다) null
+     *
+     * @return 사용자에게 보일 한 줄, 또는 null
+     */
     public String notice() {
         switch (where) {
             case MONITOR: return Texts.get(R.string.input_to_monitor);
@@ -496,7 +570,7 @@ public final class ShellInput {
     private void repeatTick() { keyboard.repeat(SystemClock.uptimeMillis()); }
 
     /**
-     * 화면이 꺼져 잠기지 않게 (#89 리뷰 권고): 독점한 장치의 입력은 안드로이드가 보지 못해, 다른 앱이 앞인 채 모니터에서만 일하면
+     * 화면이 꺼져 잠기지 않게: 독점한 장치의 입력은 안드로이드가 보지 못해, 다른 앱이 앞인 채 모니터에서만 일하면
      * 폰은 아무도 쓰지 않는 줄 안다. 이 길로 입력이 오는 동안만 짧은 시한으로 켜 둔다. 놓일 때 안드로이드의 화면 시한이 새로 선다
      */
     private void keepScreen() {
@@ -545,7 +619,12 @@ public final class ShellInput {
     }
 
     // ================= 디버그 명령 =================
-    /** 디버그 {@code gui "shellinput on|off|status|stats|stats reset"} (메인 스레드). 답 한 줄 */
+    /**
+     * 디버그 {@code gui "shellinput on|off|status|stats|stats reset"} (메인 스레드). 답 한 줄
+     *
+     * @param rest {@code shellinput} 뒤의 글 (on·off·status·stats·stats reset)
+     * @return 답 한 줄 (모르는 말이면 쓰는 법)
+     */
     public String debug(String rest) {
         String[] a = rest.trim().split("\\s+");
         switch (a[0]) {
