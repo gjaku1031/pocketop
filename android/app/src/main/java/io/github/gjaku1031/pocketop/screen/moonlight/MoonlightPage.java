@@ -135,11 +135,48 @@ public final class MoonlightPage {
         arrange(0);
     }
 
+    /**
+     * 굴리는 칸. 막대는 내용 바깥(오른쪽 여백)에 그리고 내용이 정말 넘칠 때만 켠다: 안 넘치는데 늘 보이던 막대가
+     * 줄 끝의 › 와 '다음 연결부터' 를 가렸다 (rc5)
+     */
     private ScrollView scroller() {
         ScrollView sv = new ScrollView(act);
         sv.setFocusable(false);
+        sv.setScrollBarStyle(View.SCROLLBARS_OUTSIDE_OVERLAY);
+        sv.setScrollbarFadingEnabled(true);
+        sv.setVerticalScrollBarEnabled(false);
+        sv.setPaddingRelative(0, 0, dp(6), 0);   // 막대의 자리: 내용과 겹치지 않게
+        sv.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
+            View child = sv.getChildCount() == 0 ? null : sv.getChildAt(0);
+            boolean over = child != null && child.getHeight() > sv.getHeight() - sv.getPaddingTop() - sv.getPaddingBottom();
+            if (over != sv.isVerticalScrollBarEnabled()) sv.setVerticalScrollBarEnabled(over);
+        });
         return sv;
     }
+
+    /** 오른쪽 쪽의 줄 하나 (dp): 설정 줄과 같은 48dp ({@link SettingsView#slim}), 칸 사이·줄 사이 {@link SettingsView#ROW_GAP} */
+    static final float ROW_DP = 48;
+    /** 두 쪽일 때 묶음 사이 (dp) */
+    static final int SECTION_GAP_TWO = 8;
+
+    /**
+     * 두 쪽 배치에서 오른쪽 쪽의 높이 (dp): [화질 제목, 화질 칸들, (고른 PC: 이름·주소 한 줄, 관리 단추 칸들)].
+     * 줄 높이는 모두 48dp 이고 칸은 두 줄로 놓인다 ({@link #cells}). 안드로이드 클래스를 쓰지 않는다: 단위 시험이 S24U 가로 높이에 드는지 본다
+     *
+     * @param titleDp  묶음 제목 한 줄의 높이 (dp, 글자 크기를 따른다)
+     * @param quality  화질 칸 수
+     * @param manage   관리 단추 칸 수 (고른 PC 가 없으면 0: 이름·주소 줄도 없다)
+     * @param columns  한 줄의 칸 수
+     * @return 높이 (dp)
+     */
+    static float rightHeight(float titleDp, int quality, int manage, int columns) {
+        float gap = SettingsView.ROW_GAP;
+        float h = titleDp + 6 + lines(quality, columns) * (ROW_DP + gap) - gap;
+        if (manage > 0) h += SECTION_GAP_TWO + ROW_DP + gap + lines(manage, columns) * (ROW_DP + gap) - gap;
+        return h;
+    }
+
+    private static int lines(int cells, int columns) { return (cells + columns - 1) / columns; }
 
     /**
      * 두 쪽으로 놓을 너비인가: 쪽 하나가 {@link #PANE_MIN} 보다 좁아지지 않으면 (안드로이드 클래스를 쓰지 않는다: 단위 시험)
@@ -219,7 +256,7 @@ public final class MoonlightPage {
         right.removeAllViews();
         // 두 쪽: 오른쪽이 화면 높이에 들어가게 사이를 좁히고, 화질 줄은 글을 한 단계 작게 해 48dp 에 들게, 주소는 한 줄 꼴(이름 … 값)로
         boolean two = Boolean.TRUE.equals(twoPanes);
-        int sectionGap = dp(two ? 8 : 14);
+        int sectionGap = dp(two ? SECTION_GAP_TWO : 14);
         MoonlightStream s = stream();
         StreamPc sel = s.selected();
 
@@ -244,16 +281,22 @@ public final class MoonlightPage {
         for (StreamMenu.Row r : StreamMenu.rows(s::setting)) quality.addView(two ? compact(row(r.label(), r.value(), true, () -> pickQuality(r.key()))) : row(r.label(), r.value(), true, () -> pickQuality(r.key())));
         right.addView(quality, wide(dp(6)));
         if (sel != null) {
-            right.addView(section(sel.name, null), wide(sectionGap));
             Columns manage = cells();
-            manage.addWide(two ? inline(Texts.get(R.string.page_pc_address), endpoint(sel), () -> addresses(sel))
-                    : row(Texts.get(R.string.page_pc_address), endpoint(sel), true, () -> addresses(sel)));   // 주소는 길다
+            // 두 쪽: 제목 줄 대신 이름·주소 한 줄 [PC 이름 … 주소 ›] 로 (오른쪽이 굴리지 않고 들게, rightHeight). 한 쪽은 제목 + 주소 줄
+            if (two) manage.addWide(inline(sel.name, endpoint(sel), () -> addresses(sel)));
+            else {
+                right.addView(section(sel.name, null), wide(sectionGap));
+                manage.addWide(row(Texts.get(R.string.page_pc_address), endpoint(sel), true, () -> addresses(sel)));   // 주소는 길다
+            }
             manage.addView(row(Texts.get(R.string.page_pc_pair_again), null, false, () -> commander.run(StreamMenu.pairAgain(sel))));
             manage.addView(row(Texts.get(R.string.moon_cmd_quit_title), null, false, () -> confirm(Texts.get(R.string.moon_cmd_quit_title), Texts.get(R.string.page_quit_ask, sel.name),
                     Texts.get(R.string.page_quit_yes), StreamMenu.quitSession())));
-            manage.addView(row(Texts.get(R.string.page_pc_remove), null, false, () -> confirm(Texts.get(R.string.page_pc_remove), Texts.get(R.string.page_remove_ask, sel.name),
-                    Texts.get(R.string.page_remove_yes), StreamMenu.remove(sel))));
-            right.addView(manage, wide(dp(6)));
+            View remove = row(Texts.get(R.string.page_pc_remove), null, false, () -> confirm(Texts.get(R.string.page_pc_remove), Texts.get(R.string.page_remove_ask, sel.name),
+                    Texts.get(R.string.page_remove_yes), StreamMenu.remove(sel)));
+            // 지우기는 위험하다: 홀로 마지막 줄에, 이름은 빨강으로 (누르면 묻는 창도 그대로)
+            ((TextView) ((LinearLayout) ((LinearLayout) remove).getChildAt(0)).getChildAt(0)).setTextColor(TileGrid.BAD);
+            manage.addView(remove);
+            right.addView(manage, wide(two ? sectionGap : dp(6)));
         }
     }
 

@@ -18,6 +18,17 @@ import java.util.List;
 /** 폰 화면 문라이트 페이지의 상태 띠 단추·상태 이름 (#282), 손으로 누를 것만 (#303) */
 class MoonlightPageTest {
     @Test
+    void 가로_S24U_에서_오른쪽은_굴리지_않고_든다() {
+        // rc5 사용자 화면 (2340×1080px, 밀도 2.625): 오른쪽 굴림 칸은 y 125px 에서 바닥 여백 8dp 위까지 = 약 356dp.
+        // 묶음 제목 한 줄(16sp)은 56px ≈ 21.4dp. 연결된 PC 가 있어 관리 단추 셋이 다 나온 가장 긴 경우
+        float view = (1080 - 125) / 2.625f - 8;
+        float h = MoonlightPage.rightHeight(21.4f, 6, 3, 2);
+        assertTrue(h <= view - 8, "오른쪽 " + h + "dp 가 " + view + "dp 에 들지 않는다");
+        // 전에는 제목 줄 'PC 이름' 과 주소 줄이 따로라 약 363dp 로 7dp 넘쳐 막대가 늘 보이고 거의 움직이지 않았다
+        assertTrue(h + 21.4f + MoonlightPage.SECTION_GAP_TWO > view);
+    }
+
+    @Test
     void 가로_폰은_두_쪽이고_세로나_모르는_너비는_한_쪽() {
         // S24U 가로의 폰 화면 왼쪽 칸 ≈ 570dp (밀도 2.8), 세로 ≈ 384dp
         assertTrue(MoonlightPage.twoPanes(Math.round(570 * 2.8f), 2.8f));
