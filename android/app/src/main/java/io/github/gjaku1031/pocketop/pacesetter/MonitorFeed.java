@@ -8,12 +8,12 @@ import android.util.Log;
 import android.view.Display;
 
 /**
- * 모니터 module({@link Monitor})에 안드로이드의 것을 넣는 adapter (#353). 메인 프로세스에 하나이고 {@code PocketopApp} 이 쥔다 ({@link #of}).
+ * 모니터 module({@link Monitor})에 안드로이드의 것을 넣는 adapter. 메인 프로세스에 하나이고 {@code PocketopApp} 이 쥔다 ({@link #of}).
  * <ul>
  * <li>화면: DisplayManager 리스너 하나. Activity 가 없어도 듣는다. Presentation 화면 목록을 묻는 곳은 앱에서 여기 하나다.</li>
  * <li>기준 화면: {@link MonitorPacesetter} 의 관찰자 ({@link #follow}).</li>
  * </ul>
- * 바뀔 때마다 로그 한 줄 (태그 {@value #TAG}). {@code :wayland} 프로세스에서는 만들지 않는다 (#342, 게스트에는 메인이 바인더로 넘긴다).
+ * 바뀔 때마다 로그 한 줄 (태그 {@value #TAG}). {@code :wayland} 프로세스에서는 만들지 않는다 (게스트에는 메인이 바인더로 넘긴다).
  */
 public final class MonitorFeed {
     public static final String TAG = "PocketopMonitor";
@@ -30,6 +30,11 @@ public final class MonitorFeed {
     private final Monitor monitor;
     private String logged = "";
 
+    /**
+     * 만들고 DisplayManager 리스너를 단다 (메인 스레드). {@link MonitorParts} 가 하나 만든다.
+     *
+     * @param app 앱 Context
+     */
     public MonitorFeed(Context app) {
         dm = app.getSystemService(DisplayManager.class);
         monitor = new Monitor(this::first);
@@ -42,16 +47,29 @@ public final class MonitorFeed {
         }, new Handler(Looper.getMainLooper()));
     }
 
-    /** 기준 화면 일꾼의 상태를 듣는다 ({@link MonitorParts} 가 둘을 만든 뒤 한 번) */
+    /**
+     * 기준 화면 일꾼의 상태를 듣는다 ({@link MonitorParts} 가 둘을 만든 뒤 한 번). 지금 상태를 곧 한 번 넘긴다.
+     *
+     * @param pacesetter 기준 화면 일꾼
+     */
     public void follow(MonitorPacesetter pacesetter) {
         Runnable read = () -> monitor.pacesetter(pacesetter.status(), pacesetter.sfHz());
         pacesetter.addObserver(read);
         read.run();
     }
 
+    /**
+     * 쥔 모니터 module.
+     *
+     * @return 늘 같은 것
+     */
     public Monitor monitor() { return monitor; }
 
-    /** 모니터의 Display (모드·이름·Presentation 을 띄울 곳). 없으면 null */
+    /**
+     * 모니터의 Display (모드·이름·Presentation 을 띄울 곳).
+     *
+     * @return Display. 모니터가 없으면 null
+     */
     public Display display() {
         int id = monitor.displayId();
         return id < 0 ? null : dm.getDisplay(id);

@@ -1,7 +1,7 @@
 package io.github.gjaku1031.pocketop.pacesetter;
 
 /**
- * 기준 화면 페어링 기록 (#481, ADR-0025 결정 4·7): '페어링함'(지금 무선 디버깅이 Pocketop 키를 받는다고 믿는지)과 '페어링된 적'을 쥐고,
+ * 기준 화면 페어링 기록 (ADR-0025 결정 4·7): '페어링함'(지금 무선 디버깅이 Pocketop 키를 받는다고 믿는지)과 '페어링된 적'을 쥐고,
  * 사건을 받아 '페어링이 풀렸어요' 알림을 띄울지 정한다. 머리줄 글은 {@code PhoneHeadline.pacerLine} 의 몫이다.
  * 안드로이드 클래스를 쓰지 않는다: 저장소는 {@link Store} (운영은 {@link PairingPrefs}, 시험은 가짜).
  * <p>
@@ -14,13 +14,13 @@ final class PairingRecord {
     interface Store {
         /** '페어링함' */
         boolean paired();
-        /** 이 폰에서 페어링된 적 (null = 기록 없음: #456 전 설치) */
+        /** 이 폰에서 페어링된 적 (null = 기록 없음: 이 기록을 남기기 전에 깐 것) */
         Boolean pairedOnce();
         void write(boolean paired, boolean pairedOnce);
     }
 
     private final Store store;
-    /** 이번 모니터 연결에서 '페어링이 풀렸어요' 알림을 띄웠다 (#456, 모니터를 뽑으면 다시: 알림을 지운 뒤에도 페어링할 길이 보이게) */
+    /** 이번 모니터 연결에서 '페어링이 풀렸어요' 알림을 띄웠다 (모니터를 뽑으면 다시: 알림을 지운 뒤에도 페어링할 길이 보이게) */
     private boolean noticed;
     /** 페어링 알림(코드 입력)을 띄운 뒤 결과가 오기 전 */
     private boolean pairing;
@@ -30,7 +30,7 @@ final class PairingRecord {
     // ================= 값 =================
     boolean paired() { return store.paired(); }
 
-    /** 이 폰에서 페어링된 적이 있다 (#456): '풀렸어요' 알림·머리줄은 그때만 */
+    /** 이 폰에서 페어링된 적이 있다: '풀렸어요' 알림·머리줄은 그때만 */
     boolean pairedOnce() {
         return paired() || Boolean.TRUE.equals(store.pairedOnce());
     }

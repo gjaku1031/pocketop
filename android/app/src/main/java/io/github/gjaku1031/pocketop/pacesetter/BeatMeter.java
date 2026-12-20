@@ -3,7 +3,7 @@ package io.github.gjaku1031.pocketop.pacesetter;
 import java.util.Arrays;
 
 /**
- * 박자 길이 재기 (#217): Choreographer 가 박자마다 알려 주는 박자 길이에서 그 화면의 실제 주사율을 읽는다.
+ * 박자 길이 재기: Choreographer 가 박자마다 알려 주는 박자 길이에서 그 화면의 실제 주사율을 읽는다.
  * <p>
  * 기준 화면이 모니터인 동안(ADR-0025) 이 값이 모니터의 실제 주사율이다 (QHD 60 은 59.951Hz). 스트림을 그 주사율로 받아야
  * 박자마다 한 장이 된다: {@code Display} 의 주사율(60.000004)로 받으면 20초에 한 장이 남는다.

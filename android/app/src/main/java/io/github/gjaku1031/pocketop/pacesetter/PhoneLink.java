@@ -8,7 +8,7 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * 이 폰의 무선 디버깅에 붙은 연결 하나 (#72). 셸 권한을 쓰는 일(기준 화면 {@link PacesetterFlow}, 한 번 셸 {@link PhoneCommand},
+ * 이 폰의 무선 디버깅에 붙은 연결 하나. 셸 권한을 쓰는 일(기준 화면 {@link PacesetterFlow}, 한 번 셸 {@link PhoneCommand},
  * 오래 도는 셸 {@link PhoneShell})이 모두 이것을 나눠 쓴다.
  * <p>
  * <b>하나여야 하는 까닭</b>: 안드로이드는 무선으로 붙은 것을 키마다 하나로 센다 (AOSP 13·15·16 {@code AdbDebuggingManager} 의
@@ -23,9 +23,9 @@ import java.util.Set;
  * (운영은 {@link PhoneLinkFeed}, 시험은 가짜). {@link #keep}·{@link #drop} 말고는 막히므로 뒷 스레드에서만 부른다.
  */
 final class PhoneLink {
-    /** CONNECT_MS 는 adb 안의 연결 기다림({@link AdbCommands#ADB_WAIT_FOR_CONNECTION_MS}, 10초)보다 짧아야 한다 (#456, 시험이 지킨다) */
+    /** CONNECT_MS 는 adb 안의 연결 기다림({@link AdbCommands#ADB_WAIT_FOR_CONNECTION_MS}, 10초)보다 짧아야 한다 (시험이 지킨다) */
     static final long CONNECT_MS = 6_000, READY_MS = 5_000;
-    /** connect 가 키 거절로 보이면 이만큼 쉬고 한 번 더 본다 (#456: 무선 디버깅이 꺼지는 순간·adbd 재시작과 가른다) */
+    /** connect 가 키 거절로 보이면 이만큼 쉬고 한 번 더 본다 (무선 디버깅이 꺼지는 순간·adbd 재시작과 가른다) */
     static final long RECONNECT_PAUSE_MS = 1_000;
     /**
      * 악수가 끝나기 전에 끊긴 것({@link AdbCommands.Drop#IN_HANDSHAKE})은 adb 의 경합이라 (F-47) 조금 쉬고 여러 번 해 본다.
@@ -253,7 +253,7 @@ final class PhoneLink {
 
     /**
      * 마지막 포트, 거기 adbd 가 없으면 찾은 포트들.
-     * 지난 포트는 먼저 adbd 인지 묻는다: 그 사이 다른 프로그램이 그 포트를 쓰면 adb 로는 키 거절과 구별되지 않는다 (#101)
+     * 지난 포트는 먼저 adbd 인지 묻는다: 그 사이 다른 프로그램이 그 포트를 쓰면 adb 로는 키 거절과 구별되지 않는다
      */
     private Reached reachAny(List<String> t) {
         Set<Integer> tried = new LinkedHashSet<>();
@@ -298,7 +298,7 @@ final class PhoneLink {
                 adb.pause(DROPPED_PAUSE_MS);
                 continue;
             }
-            // 한 번으로는 키를 모른다고 정하지 않는다: 무선 디버깅이 꺼지는 순간·adbd 재시작도 같은 꼴이다 (#456)
+            // 한 번으로는 키를 모른다고 정하지 않는다: 무선 디버깅이 꺼지는 순간·adbd 재시작도 같은 꼴이다
             if (++rejected == 2) return Reach.REJECTED;
             adb.pause(RECONNECT_PAUSE_MS);
         }

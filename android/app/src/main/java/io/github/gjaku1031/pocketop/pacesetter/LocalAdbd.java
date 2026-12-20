@@ -13,7 +13,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * 이 폰의 adbd 를 127.0.0.1 에서 직접 찾기 (#101). mDNS 알림이 사라진 폰에서도 무선 디버깅 포트를 안다. 다른 기기의 것은 나올 수 없다.
+ * 이 폰의 adbd 를 127.0.0.1 에서 직접 찾기. mDNS 알림이 사라진 폰에서도 무선 디버깅 포트를 안다. 다른 기기의 것은 나올 수 없다.
  * <ul>
  * <li>adbd 는 포트 0 으로 열어 커널이 임시 포트 범위에서 고른다 (AOSP daemon/adb_wifi.cpp). 그 범위만 본다.</li>
  * <li>포트마다 먼저 bind 해 본다: 누가 쓰는 포트만 실패한다. 앱의 connect 는 하나마다 netd 를 거쳐 2만 8천 번이면 길고, bind 는 남의
