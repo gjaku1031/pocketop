@@ -16,7 +16,12 @@ public final class Palette {
 
     private Palette() { }
 
-    /** 폰 화면 배경색 설정의 값 → 색: 고를 이름(모두 처음 타일색보다 어둡다)이나 테마의 {@code #rrggbb}. 모르는 값이면 처음 색 */
+    /**
+     * 폰 화면 배경색 설정의 값 → 색: 고를 이름(모두 처음 타일색보다 어둡다)이나 테마의 {@code #rrggbb}. 모르는 값이면 처음 색
+     *
+     * @param name 설정 값 (고를 이름 또는 "#rrggbb")
+     * @return 색 0xAARRGGBB
+     */
     public static int pocketop(String name) {
         switch (name) {
             case "black": return 0xFF000000;
@@ -29,6 +34,11 @@ public final class Palette {
         }
     }
 
-    /** "#rrggbb" (게스트 위젯이 읽는 꼴) */
+    /**
+     * "#rrggbb" (게스트 위젯이 읽는 꼴)
+     *
+     * @param argb 색 (알파는 버린다)
+     * @return "#rrggbb"
+     */
     public static String hex(int argb) { return String.format("#%06x", argb & 0xFFFFFF); }
 }

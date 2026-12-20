@@ -4,14 +4,23 @@ import android.content.Context;
 import android.view.View;
 import android.view.ViewGroup;
 
-/** 뷰를 왼쪽부터 제 크기대로 놓고, 폭이 모자라면 다음 줄로 넘기는 줄 (#130). 한 뷰가 줄보다 넓으면 줄의 폭에 맞춘다 */
+/** 뷰를 왼쪽부터 제 크기대로 놓고, 폭이 모자라면 다음 줄로 넘기는 줄. 한 뷰가 줄보다 넓으면 줄의 폭에 맞춘다 */
 public final class WrapRow extends ViewGroup {
     private final Cursor cursor = new Cursor();
     private int gap;
 
+    /**
+     * 넘치면 다음 줄로 흐르는 가로 줄을 만든다.
+     *
+     * @param c 그릴 화면의 Context
+     */
     public WrapRow(Context c) { super(c); }
 
-    /** 뷰 사이와 줄 사이의 틈 (px) */
+    /**
+     * 뷰 사이와 줄 사이의 틈 (px)
+     *
+     * @param px 틈 (px)
+     */
     public void setGap(int px) { gap = px; requestLayout(); }
 
     @Override protected void onMeasure(int widthSpec, int heightSpec) {

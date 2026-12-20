@@ -1,7 +1,7 @@
 package io.github.gjaku1031.pocketop.ui;
 
 /**
- * 폰 타일의 긴 글(라벨·작은 글씨)이 타일 안에서 옆으로 흐르는 자리 (#448).
+ * 폰 타일의 긴 글(라벨·작은 글씨)이 타일 안에서 옆으로 흐르는 자리.
  * 안드로이드 클래스를 쓰지 않는다: 너비 판단과 흐름 위치만 계산하고, 그리기는 {@link TileGrid} 가 한다.
  */
 final class TileMarquee {
@@ -13,7 +13,7 @@ final class TileMarquee {
     /** 글자를 줄여 넣을 때의 가장 작은 배율: 이보다 줄이면 폰을 손에 들고 읽기 어렵다 */
     static final float MIN_SCALE = 0.78f;
 
-    /** 조금 넘치는 글은 글자를 줄여 다 보인다 (#27: 영어 이름이 잘려 보였다). 줄여도 넘치면 1: 본디 크기로 흐른다 */
+    /** 조금 넘치는 글은 글자를 줄여 다 보인다 (영어 이름이 잘려 보였다). 줄여도 넘치면 1: 본디 크기로 흐른다 */
     static float scale(float textW, float boxW) {
         float s = textW <= 0 ? 1f : boxW / textW;
         return s >= 1f || s < MIN_SCALE ? 1f : s;
@@ -32,7 +32,7 @@ final class TileMarquee {
 
     /**
      * 시각 ms 에서 다음에 자리가 바뀔 때까지 남은 ms: 흐르는 중이면 0(매 프레임), 멈춤 중이면 멈춤이 끝날 때까지,
-     * 흐르지 않는 글은 -1(다시 그릴 일 없음). 멈춤 동안 매 프레임 다시 그리지 않게 한다 (#448 리뷰: UI 스레드가 입력 잡기도 맡음)
+     * 흐르지 않는 글은 -1(다시 그릴 일 없음). 멈춤 동안 매 프레임 다시 그리지 않게 한다 (UI 스레드가 입력 잡기도 맡음)
      */
     static long waitMs(float textW, float boxW, float pxPerSec, long ms) {
         if (!flows(textW, boxW)) return -1;
