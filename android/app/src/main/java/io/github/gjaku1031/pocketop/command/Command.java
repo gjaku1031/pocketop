@@ -9,7 +9,7 @@ import java.util.List;
  * 명령 코어의 명령 하나 (#301·#302, ADR-0070). 같은 명령이 게스트 명령 {@code pocketop} 이자 디버그 인텐트 {@code pocketop "<명령>"}(개발 VM)이다:
  * 이름·설명·인자·위험 여부·등급을 한 곳에 적고 모든 입구(설정 화면, 게스트 명령 {@code pocketop}, adb)와 도움말·docs/COMMANDS.md 가 같이 읽는다.
  * 안드로이드 API 를 쓰지 않는다 (CommandsTest).
- * <pre>Command.of("settings_set", "설정 바꾸기").desc("…").str("key", "설정 키").str("value", "새 값").grade(Grade.DEVELOPER).body(call -> …)</pre>
+ * <pre>Command.of("settings_set", "설정 바꾸기").fromServer().desc("…").str("key", "설정 키").str("value", "새 값").grade(Grade.DEVELOPER).body(call -> …)</pre>
  * 명령줄의 이름은 선언 이름의 {@code _} 를 빈칸으로 바꾼 것이고({@code settings set}), 다르게 부르려면 {@link #cli} 로 적는다.
  */
 public final class Command {
@@ -52,7 +52,7 @@ public final class Command {
     public final String title;
     private String description = "";
     private final List<Param> params = new ArrayList<>();
-    private boolean dangerous, asksItself, inTurn, phoneOnly, takesScreen;
+    private boolean dangerous, asksItself, inTurn, fromServer, paths, takesScreen;
     private Grade grade;
     private String cli;
     private Run run = Run.NOW;
@@ -76,13 +76,13 @@ public final class Command {
     public Command bool(String name, String desc) { return param(name, "boolean", desc, true, null); }
 
     /**
-     * 꼭 줘야 하는 경로 인자: 폰 우분투(게스트)의 파일. 경로를 받는 명령은 원격 통로에서 부를 수 없다 ({@link #phoneOnly}, docs/REMOTE.md).
-     * 글 인자로 경로를 받지 않는다: {@code PhoneOnlyTest} 가 인자 이름·설명으로 잡는다.
+     * 꼭 줘야 하는 경로 인자: 폰 우분투(게스트)의 파일. 경로를 받는 명령에는 {@link #fromServer} 를 달 수 없다 (서버로는 폰의 파일을 열지 않는다, docs/REMOTE.md).
+     * 글 인자로 경로를 받지 않는다: {@code FromServerTest} 가 인자 이름·설명으로 잡는다.
      * @param name 인자 이름 (보통 {@code "path"})
      * @param desc 설명 (앱의 언어)
      * @return 이 선언 (이어 적기)
      */
-    public Command path(String name, String desc) { phoneOnly = true; return param(name, "string", desc, true, null); }
+    public Command path(String name, String desc) { paths = true; serverStillOk(); return param(name, "string", desc, true, null); }
 
     /**
      * 안 줘도 되는 경로 인자 ({@link #path} 와 같다).
@@ -90,14 +90,21 @@ public final class Command {
      * @param desc 설명 (앱의 언어)
      * @return 이 선언 (이어 적기)
      */
-    public Command optPath(String name, String desc) { phoneOnly = true; return param(name, "string", desc, false, null); }
+    public Command optPath(String name, String desc) { paths = true; serverStillOk(); return param(name, "string", desc, false, null); }
 
     /**
-     * 폰에서만 부르는 명령: 원격 통로({@link Entrance#REMOTE})로 온 부름은 {@link Gate} 가 끝 {@link Exit#NOT_FROM_SERVER} 로 거절한다.
-     * 폰의 파일을 만들거나 읽는 것, 폰의 기록(로그)을 내보내는 것, 서버가 준 주소로 폰이 밖에 붙는 것, 통로를 여는 것. 경로 인자({@link #path})를 선언하면 저절로 붙는다.
+     * 원격 통로(서버, {@link Entrance#REMOTE})로도 부를 수 있는 명령. 기본은 서버 거부다: 이 표시가 없으면 {@link Gate} 가 끝 {@link Exit#NOT_FROM_SERVER} 로 거절한다
+     * (docs/REMOTE.md 의 허용 목록, {@code FromServerTest} 가 목록을 못 박는다). 달아도 되는 것:
+     * 폰의 기록·개인 정보를 돌려주지 않는 읽기, 알림 보내기, 통로 닫기, 그리고 일을 잃게 하지 않고 폰에 창을 띄우지 않으며 폰이 밖으로 붙지 않는 바꾸기.
+     * 폰 허용을 받는 명령({@link #dangerous})과 경로 인자({@link #path})가 있는 명령에는 달 수 없다 (선언할 때 {@link IllegalStateException}).
      * @return 이 선언 (이어 적기)
      */
-    public Command phoneOnly() { phoneOnly = true; return this; }
+    public Command fromServer() { fromServer = true; serverStillOk(); return this; }
+
+    /** 서버 허용 표시와 어긋나는 선언을 막는다: 서버에서는 폰에 허용 창을 띄우지 않고, 폰의 파일을 열지 않는다 */
+    private void serverStillOk() {
+        if (fromServer && (dangerous || paths)) throw new IllegalStateException(name + ": 서버 허용 표시는 폰 허용·경로 인자가 있는 명령에 달 수 없음");
+    }
 
     /**
      * 폰 화면이나 모니터를 빼앗는 명령 (데스크톱·스트리밍·터미널 열기, 잡기, 종료, 타일 누르기, 주소 열기): 화면 밖 입구마다 되풀이 한도를 {@link Gate} 가 지킨다
@@ -123,7 +130,7 @@ public final class Command {
     }
 
     /** 폰 모달에서 '허용' 을 눌러야 도는 명령 (#301: 초기화·백업·토큰 지우기·우분투 교체). 등급은 {@link Grade#PHONE} 이 된다 */
-    public Command dangerous() { dangerous = true; if (grade == null) grade = Grade.PHONE; return this; }
+    public Command dangerous() { dangerous = true; if (grade == null) grade = Grade.PHONE; serverStillOk(); return this; }
 
     /**
      * 등급을 정한다. 명령마다 꼭 정한다 ({@link Commands#add} 가 빠진 것을 막는다).
@@ -134,6 +141,7 @@ public final class Command {
     public Command grade(Grade g) {
         grade = java.util.Objects.requireNonNull(g);
         if (g == Grade.PHONE) dangerous = true;
+        serverStillOk();
         return this;
     }
 
@@ -148,7 +156,7 @@ public final class Command {
      * 위험한 명령인데 물을지와 무엇을 물을지가 하다 보아야 나온다 (확장, ADR-0055): 허용은 몸통이 부르는 쪽이 제 확인창으로 받는다.
      * 코어는 묻지 않는다. 언제 묻는지는 명령의 설명에 적는다
      */
-    public Command asksItself() { dangerous = true; asksItself = true; return this; }
+    public Command asksItself() { dangerous = true; asksItself = true; serverStillOk(); return this; }
     /**
      * 늘 위험하지는 않은데 어떤 인자면 폰 허용을 받는 명령 (켜려면 폰 허용이 필요한 설정 열쇠, {@code settings.AskToTurnOn}).
      * 등급은 그대로이고, 참이면 {@link #dangerous} 와 같은 자리·같은 글({@link Commands} 의 approvalText)로 묻는다. 인자 확인과 {@link #check} 뒤, 줄 서기 전에 부른다.
@@ -171,8 +179,10 @@ public final class Command {
     public boolean isDangerous() { return dangerous; }
     public boolean isAskingItself() { return asksItself; }
     public boolean isInTurn() { return inTurn; }
-    /** @return 폰에서만 부르는가 (원격 통로에서는 거절, {@link #phoneOnly}) */
-    public boolean isPhoneOnly() { return phoneOnly; }
+    /** @return 원격 통로(서버)로도 부를 수 있는가 ({@link #fromServer}). 아니면 서버에서는 거절 */
+    public boolean isFromServer() { return fromServer; }
+    /** @return 경로 인자({@link #path})가 있는가 */
+    public boolean takesPath() { return paths; }
     /** @return 화면을 빼앗는 명령인가 ({@link #takesScreen}) */
     public boolean isTakingScreen() { return takesScreen; }
     public Run run() { return run; }

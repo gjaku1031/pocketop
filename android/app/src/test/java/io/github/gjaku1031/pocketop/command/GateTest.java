@@ -16,7 +16,7 @@ class GateTest {
     final FakePhone phone = new FakePhone();
     final List<String> ran = new ArrayList<>();
     final Commands cs = new Commands(null, new Gate(from -> developer))
-            .add(Command.of("look", "보기").grade(Grade.ALWAYS).body(c -> { ran.add("look"); return Reply.ok("봄"); }))
+            .add(Command.of("look", "보기").grade(Grade.ALWAYS).fromServer().body(c -> { ran.add("look"); return Reply.ok("봄"); }))
             .add(Command.of("change", "바꾸기").grade(Grade.DEVELOPER).body(c -> { ran.add("change"); return Reply.ok("바꿈"); }))
             .add(Command.of("wipe", "지우기").grade(Grade.PHONE).body(c -> { ran.add("wipe"); return Reply.ok("지움"); }))
             .add(Command.of("developer_on", "개발자 옵션 켜기").grade(Grade.SCREEN).dangerous().body(c -> { ran.add("developer on"); return Reply.ok("켬"); }));

@@ -16,7 +16,7 @@ public final class NotifyCommands {
      * @param notifier 알림 기능 (앱에 하나)
      */
     public static void add(Commands cs, Notifier notifier) {
-        cs.add(Command.of("notify", Texts.get(R.string.notify_title)).grade(Grade.ALWAYS)
+        cs.add(Command.of("notify", Texts.get(R.string.notify_title)).fromServer().grade(Grade.ALWAYS)
                 .desc(Texts.get(R.string.notify_desc, Notifier.TITLE, Notifier.TEXT))
                 .str("title", Texts.get(R.string.notify_arg_title))
                 .optStr("text", Texts.get(R.string.notify_arg_text))

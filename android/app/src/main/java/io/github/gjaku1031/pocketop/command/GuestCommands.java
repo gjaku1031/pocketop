@@ -59,7 +59,7 @@ public final class GuestCommands {
     private GuestCommands() { }
 
     public static void add(Commands cs, Port port, Jobs jobs, UbuntuFacts facts) {
-        cs.add(Command.of("ubuntu_status", Texts.get(R.string.ubuntu_status_title)).grade(Grade.ALWAYS)
+        cs.add(Command.of("ubuntu_status", Texts.get(R.string.ubuntu_status_title)).fromServer().grade(Grade.ALWAYS)
                 .desc(Texts.get(R.string.ubuntu_status_desc))
                 .body(call -> Reply.ok(port.status() + "\n" + port.size() + "\n" + Texts.get(R.string.ubuntu_last_backup, facts.lastBackup()))));
         cs.add(Command.of("ubuntu_refresh", Texts.get(R.string.ubuntu_refresh_title)).grade(Grade.DEVELOPER)
@@ -127,7 +127,7 @@ public final class GuestCommands {
                         return finish(port, job, port.startReplace(keep));
                     });
                 }));
-        cs.add(Command.of("ubuntu_replace_stop", Texts.get(R.string.ubuntu_replace_stop_title)).grade(Grade.DEVELOPER)
+        cs.add(Command.of("ubuntu_replace_stop", Texts.get(R.string.ubuntu_replace_stop_title)).fromServer().grade(Grade.DEVELOPER)
                 .desc(Texts.get(R.string.ubuntu_replace_stop_desc))
                 .body(call -> port.stopReplace() ? Reply.ok(Texts.get(R.string.ubuntu_replace_stopping)) : Reply.fail(Texts.get(R.string.ubuntu_replace_no_stop))));
     }

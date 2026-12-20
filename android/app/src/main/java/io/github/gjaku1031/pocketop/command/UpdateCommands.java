@@ -40,7 +40,7 @@ public final class UpdateCommands {
     private UpdateCommands() { }
 
     public static void add(Commands cs, Port port, Jobs jobs) {
-        cs.add(Command.of("update_status", Texts.get(R.string.update_status_title)).grade(Grade.ALWAYS)
+        cs.add(Command.of("update_status", Texts.get(R.string.update_status_title)).fromServer().grade(Grade.ALWAYS)
                 .desc(Texts.get(R.string.update_status_desc))
                 .body(call -> Reply.ok(port.status())));
         cs.add(Command.of("update_check", Texts.get(R.string.update_check_title)).grade(Grade.ALWAYS)

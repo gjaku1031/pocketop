@@ -62,26 +62,26 @@ public final class MonitorCommands {
      * @param port 폰 화면과 세션 (문서를 만들 때는 null)
      */
     public static void add(Commands cs, Port port) {
-        cs.add(Command.of("desktop_open", Texts.get(R.string.cmd_desktop_open_title)).grade(Grade.DEVELOPER)
+        cs.add(Command.of("desktop_open", Texts.get(R.string.cmd_desktop_open_title)).fromServer().grade(Grade.DEVELOPER)
                 .desc(Texts.get(R.string.cmd_desktop_open_desc))
                 .body(call -> done(port.openDesktop(), R.string.cmd_desktop_opened)));
         cs.add(Command.of("desktop_close", Texts.get(R.string.cmd_desktop_close_title)).grade(Grade.DEVELOPER)
                 .desc(Texts.get(R.string.cmd_desktop_close_desc))
                 .body(call -> done(port.closeDesktop(), R.string.cmd_desktop_closed)));
-        cs.add(Command.of("stream_open", Texts.get(R.string.cmd_stream_open_title)).grade(Grade.DEVELOPER)
+        cs.add(Command.of("stream_open", Texts.get(R.string.cmd_stream_open_title)).fromServer().grade(Grade.DEVELOPER)
                 .desc(Texts.get(R.string.cmd_stream_open_desc))
                 .optStr("pc", Texts.get(R.string.cmd_stream_open_pc))
                 .body(call -> done(port.openStream(call.str("pc")), R.string.cmd_stream_opened)));
-        cs.add(Command.of("stream_close", Texts.get(R.string.cmd_stream_close_title)).grade(Grade.DEVELOPER)
+        cs.add(Command.of("stream_close", Texts.get(R.string.cmd_stream_close_title)).fromServer().grade(Grade.DEVELOPER)
                 .desc(Texts.get(R.string.cmd_stream_close_desc))
                 .body(call -> done(port.closeStream(), R.string.cmd_stream_closed)));
         cs.add(Command.of("terminal_open", Texts.get(R.string.cmd_terminal_open_title)).grade(Grade.DEVELOPER)
                 .desc(Texts.get(R.string.cmd_terminal_open_desc))
                 .body(call -> done(port.openTerminal(), R.string.cmd_terminal_opened)));
-        cs.add(Command.of("terminal_close", Texts.get(R.string.cmd_terminal_close_title)).grade(Grade.DEVELOPER)
+        cs.add(Command.of("terminal_close", Texts.get(R.string.cmd_terminal_close_title)).fromServer().grade(Grade.DEVELOPER)
                 .desc(Texts.get(R.string.cmd_terminal_close_desc))
                 .body(call -> done(port.closeTerminal(), R.string.cmd_terminal_closed)));
-        cs.add(Command.of("capture_status", Texts.get(R.string.cmd_capture_status_title)).grade(Grade.ALWAYS)
+        cs.add(Command.of("capture_status", Texts.get(R.string.cmd_capture_status_title)).fromServer().grade(Grade.ALWAYS)
                 .desc(Texts.get(R.string.cmd_capture_status_desc))
                 .body(call -> Reply.ok(port.captureState())));
         for (boolean keyboard : new boolean[]{false, true}) {
@@ -100,7 +100,7 @@ public final class MonitorCommands {
                 .desc(Texts.get(R.string.cmd_quit_desc))
                 .scheduled()
                 .body(call -> done(port.quit(), R.string.cmd_quit_scheduled)));
-        cs.add(Command.of("tile_list", Texts.get(R.string.cmd_tile_list_title)).grade(Grade.ALWAYS)
+        cs.add(Command.of("tile_list", Texts.get(R.string.cmd_tile_list_title)).fromServer().grade(Grade.ALWAYS)
                 .desc(Texts.get(R.string.cmd_tile_list_desc))
                 .body(call -> {
                     List<String[]> ts = port.tiles();
@@ -117,7 +117,7 @@ public final class MonitorCommands {
                     String why = port.press(call.str("tile"));
                     return why != null ? Reply.fail(why) : Reply.ok(Texts.get(R.string.cmd_tile_pressed, call.str("tile")));
                 }));
-        cs.add(Command.of("monitor_status", Texts.get(R.string.cmd_monitor_status_title)).grade(Grade.ALWAYS)
+        cs.add(Command.of("monitor_status", Texts.get(R.string.cmd_monitor_status_title)).fromServer().grade(Grade.ALWAYS)
                 .desc(Texts.get(R.string.cmd_monitor_status_desc))
                 .body(call -> Reply.ok(port.monitor())));
     }

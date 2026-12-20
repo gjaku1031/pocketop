@@ -26,10 +26,10 @@ public final class PacesetterCommands {
     private PacesetterCommands() { }
 
     public static void add(Commands cs, Port port) {
-        cs.add(Command.of("pacesetter_status", Texts.get(R.string.pace_status_title)).grade(Grade.ALWAYS)
+        cs.add(Command.of("pacesetter_status", Texts.get(R.string.pace_status_title)).fromServer().grade(Grade.ALWAYS)
                 .desc(Texts.get(R.string.pace_status_desc))
                 .body(call -> Reply.ok(port.status())));
-        cs.add(Command.of("pacesetter_apply", Texts.get(R.string.pace_apply_title)).grade(Grade.DEVELOPER)
+        cs.add(Command.of("pacesetter_apply", Texts.get(R.string.pace_apply_title)).fromServer().grade(Grade.DEVELOPER)
                 .desc(Texts.get(R.string.pace_apply_desc))
                 .body(call -> {
                     port.apply();

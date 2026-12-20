@@ -237,6 +237,9 @@ final class PocketopCommands {
     }
 
     /** 예약했거나 도는 일의 제목 (#301 {@link Jobs#running}), 없으면 null. 종료 타일이 그동안 끄지 않는다 (#496) */
+    /** @return 등급의 문 (명령 밖의 길이 같은 한도를 탈 때, {@code AndroidSessionPlatform}) */
+    io.github.gjaku1031.pocketop.command.Gate gate() { return commands.gate(); }
+
     String runningJob() { return jobs.running(); }
 
     /** 지금 화면의 머리줄에 알린다. 화면이 없으면 버린다. 아무 스레드에서나 */

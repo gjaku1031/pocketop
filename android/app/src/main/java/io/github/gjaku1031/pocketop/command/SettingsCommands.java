@@ -47,23 +47,24 @@ public final class SettingsCommands {
     private SettingsCommands() { }
 
     public static void add(Commands cs, Port port) {
-        cs.add(Command.of("settings_list", Texts.get(R.string.set_list_title)).grade(Grade.ALWAYS)
+        cs.add(Command.of("settings_list", Texts.get(R.string.set_list_title)).fromServer().grade(Grade.ALWAYS)
                 .desc(Texts.get(R.string.set_list_desc))
                 .body(call -> {
                     StringBuilder sb = new StringBuilder();
                     for (String k : keys()) sb.append(line(port, k)).append('\n');
                     return Reply.ok(sb.toString().trim());
                 }));
-        cs.add(Command.of("settings_get", Texts.get(R.string.set_get_title)).grade(Grade.ALWAYS)
+        cs.add(Command.of("settings_get", Texts.get(R.string.set_get_title)).fromServer().grade(Grade.ALWAYS)
                 .desc(Texts.get(R.string.set_get_desc))
                 .str("key", Texts.get(R.string.set_get_key))
                 .body(call -> {
                     return Reply.ok(line(port, known(call.str("key"))));
                 }));
-        cs.add(Command.of("settings_set", Texts.get(R.string.set_set_title)).grade(Grade.DEVELOPER)
+        cs.add(Command.of("settings_set", Texts.get(R.string.set_set_title)).fromServer().grade(Grade.DEVELOPER)
                 .desc(Texts.get(R.string.set_set_desc))
                 .str("key", Texts.get(R.string.set_set_key))
                 .str("value", Texts.get(R.string.set_set_value))
+                .check(SettingsCommands::serverKey)
                 .asksWhen(call -> turnsOn(port, call))
                 .warn(call -> Texts.get(R.string.set_ask_turn_on, call.str("key"), call.str("value")))
                 .inTurn()
@@ -77,9 +78,10 @@ public final class SettingsCommands {
                     port.applied(k);
                     return Reply.ok(label(k) + " (" + k + "): " + show(k, before) + " → " + show(k, v));
                 }));
-        cs.add(Command.of("settings_reset", Texts.get(R.string.set_reset_title)).grade(Grade.DEVELOPER)
+        cs.add(Command.of("settings_reset", Texts.get(R.string.set_reset_title)).fromServer().grade(Grade.DEVELOPER)
                 .desc(Texts.get(R.string.set_reset_desc))
                 .str("key", Texts.get(R.string.set_reset_key))
+                .check(SettingsCommands::serverKey)
                 .inTurn()
                 .body(call -> {
                     String k = known(call.str("key"));
@@ -132,6 +134,19 @@ public final class SettingsCommands {
     }
 
     /** 화면 밖에서 명령으로 바뀌지 않는 열쇠를 건드리면 저장소에 닿기 전에 거절한다 ({@link Exit#NOT_A_COMMAND}) */
+    /**
+     * 서버(원격 통로)에서는 바꾸지 못하는 열쇠를 묻기 전에 거절한다 ({@code settings.ServerLocked}). 명령으로 안 바뀌는 열쇠는 몸통이 끝 6 으로 거절한다.
+     * @param call 이 부름
+     * @return 늘 null (거절은 {@link Call.BadArgs} 로, 끝 {@link Exit#NOT_FROM_SERVER})
+     */
+    private static String serverKey(Call call) {
+        if (call.entrance() != Entrance.REMOTE) return null;
+        String k = known(call.str("key"));
+        if (io.github.gjaku1031.pocketop.settings.ServerLocked.locked(k) && !locked(call, k))
+            throw new Call.BadArgs(Texts.get(R.string.set_not_from_server, k), Exit.NOT_FROM_SERVER);
+        return null;
+    }
+
     private static void screenOnly(Call call, String key) {
         if (!locked(call, key)) return;
         NotCommands.Item i = NotCommands.forSetting(key);

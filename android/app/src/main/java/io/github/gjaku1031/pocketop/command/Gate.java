@@ -11,7 +11,7 @@ import io.github.gjaku1031.pocketop.text.Texts;
  * <li>설정 화면({@link Entrance#SCREEN}): 사람이 폰 앞에 있다. 등급을 보지 않는다.</li>
  * <li>그 밖의 입구: {@link Grade#ALWAYS} 는 늘, {@link Grade#DEVELOPER}·{@link Grade#PHONE} 은 개발자 옵션이 켜져야,
  *     {@link Grade#SCREEN} 은 늘 막는다. {@link Grade#PHONE} 의 폰 '허용' 은 이 문을 지난 뒤 코어가 묻는다.</li>
- * <li>원격 통로({@link Entrance#REMOTE}): 위와 같고, 폰에서만 부르는 명령({@link Command#phoneOnly}: 경로 인자, 폰의 기록, 통로 열기)은 늘 막는다.</li>
+ * <li>원격 통로({@link Entrance#REMOTE}): 기본 거부. 서버 허용 표시({@link Command#fromServer})가 있는 명령만 위의 등급대로 지나간다. 나머지는 늘 막는다.</li>
  * <li>화면을 빼앗는 명령({@link Command#takesScreen}): 화면 밖 입구마다 {@link ScreenTakeLimit} 의 되풀이 한도. 넘으면 {@link Exit#TOO_OFTEN}.</li>
  * </ul>
  * 안드로이드 API 를 쓰지 않는다 (GateTest).
@@ -52,15 +52,22 @@ public final class Gate {
         if (from == Entrance.SCREEN) return null;
         Grade g = c.grade();
         if (g == null || !g.onCommandLine()) return Reply.fail(NotCommands.why(c.cli()), Exit.NOT_A_COMMAND);
-        // 원격 통로: 폰의 파일·기록은 서버로 열지 않는다 (docs/REMOTE.md). 등급과 상관없이 먼저 거절한다
-        if (from == Entrance.REMOTE && c.isPhoneOnly()) return Reply.fail(Texts.get(R.string.gate_not_from_server, c.cli()), Exit.NOT_FROM_SERVER);
+        // 원격 통로: 기본 거부, 허용 표시가 있는 명령만 (docs/REMOTE.md). 등급과 상관없이 먼저 거절한다
+        if (from == Entrance.REMOTE && !c.isFromServer()) return Reply.fail(Texts.get(R.string.gate_not_from_server, c.cli()), Exit.NOT_FROM_SERVER);
         if (g.needsDeveloper() && !developer.on(from)) return Reply.fail(Texts.get(R.string.gate_developer_off, c.cli()), Exit.DEVELOPER_OFF);
         if (c.isTakingScreen()) {
-            String busy = takes(from).take();
+            String busy = takeScreen(from);
             if (busy != null) return Reply.fail(busy, Exit.TOO_OFTEN);
         }
         return null;
     }
+
+    /**
+     * 명령 밖에서 화면을 빼앗는 길(게스트의 xdg-open·BROWSER → {@code @pocketop-open})도 같은 되풀이 한도를 탄다 (보안 리뷰 cmd-more).
+     * @param from 들어온 입구 (화면 밖이어야 센다)
+     * @return 한도를 넘었으면 그 글 (앱의 언어), 지나가면 null
+     */
+    public String takeScreen(Entrance from) { return from == Entrance.SCREEN ? null : takes(from).take(); }
 
     /** @return 이 입구의 화면 빼앗기 한도 (처음이면 만든다) */
     private synchronized ScreenTakeLimit takes(Entrance from) { return takes.computeIfAbsent(from, e -> new ScreenTakeLimit(clock)); }

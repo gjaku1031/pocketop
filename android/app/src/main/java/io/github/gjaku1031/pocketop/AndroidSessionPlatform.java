@@ -18,7 +18,14 @@ final class AndroidSessionPlatform implements Session.Platform {
 
     AndroidSessionPlatform(Context app) { this.app = app; }
 
-    @Override public void listenOpen(io.github.gjaku1031.pocketop.web.GuestOpen.Opener open) { new io.github.gjaku1031.pocketop.web.GuestOpen(open).start(); }
+    @Override public void listenOpen(io.github.gjaku1031.pocketop.web.GuestOpen.Opener open) {
+        // 게스트의 xdg-open·BROWSER 는 명령 open 과 같이 모니터를 빼앗는다: 명령과 같은 입구(GUEST)의 되풀이 한도를 탄다 (Gate.takeScreen)
+        new io.github.gjaku1031.pocketop.web.GuestOpen(url -> {
+            String busy = PocketopCommands.get(app).gate().takeScreen(io.github.gjaku1031.pocketop.command.Entrance.GUEST);
+            if (busy != null) { android.util.Log.w("PocketopWeb", "주소 열기를 받지 않음: " + busy); return; }
+            open.open(url);
+        }).start();
+    }
 
     @Override public MoonlightStream newMoonlight() {
         // 문라이트의 자체 페이서와 스트림 주사율은 기준 화면이 모니터라는 전제로 돈다 (#217, ADR-0025). 모니터가 실제로 도는 주사율(#270,

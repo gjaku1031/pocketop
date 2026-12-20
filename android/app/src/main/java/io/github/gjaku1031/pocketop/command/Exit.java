@@ -26,7 +26,7 @@ public enum Exit {
     NOT_A_COMMAND(6, R.string.exit_not_a_command),
     /** 너무 잦다: 잠시 뒤 다시 (알림 쏟아짐 막기) */
     TOO_OFTEN(7, R.string.exit_too_often),
-    /** 원격 통로(서버)로는 부를 수 없는 명령: 폰의 파일·기록을 다루거나 통로를 연다 ({@link Command#phoneOnly}) */
+    /** 원격 통로(서버)로는 부를 수 없는 명령: 서버 허용 표시({@link Command#fromServer})가 없는 명령 (기본은 서버 거부) */
     NOT_FROM_SERVER(8, R.string.exit_not_from_server);
 
     /** 종료 코드 (0~8) */

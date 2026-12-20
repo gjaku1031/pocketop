@@ -23,7 +23,7 @@ public final class Help {
      * @param cs 명령 코어 (목록을 그 안에서 읽는다)
      */
     public static void add(Commands cs) {
-        cs.add(Command.of("help", Texts.get(R.string.help_title)).grade(Grade.ALWAYS)
+        cs.add(Command.of("help", Texts.get(R.string.help_title)).fromServer().grade(Grade.ALWAYS)
                 .desc(Texts.get(R.string.help_desc))
                 .optStr("topic", Texts.get(R.string.help_arg_topic))
                 .body(call -> {
@@ -114,7 +114,7 @@ public final class Help {
         sb.append("인자는 차례대로 주거나 `--이름 값`·`이름=값` 으로 준다. 마지막 인자는 남은 낱말을 다 받는다. 개발 컴퓨터의 adb 디버그 인텐트도 같은 명령을 받는다: ");
         sb.append("`adb shell am start -n io.github.gjaku1031.pocketop/.PocketopDebug --es pocketop \"<명령>\"` (답은 logcat 태그 `Pocketop`, [DEBUGGING](DEBUGGING.md)).\n\n");
         sb.append("다른 컴퓨터(서버)에서는 `pocketop remote open <Host>` 로 연 통로로 서버의 `~/.pocketop/pocketop` 이 같은 명령을 같은 등급으로 부른다 ([REMOTE](REMOTE.md)). ");
-        sb.append("다만 폰의 파일·기록을 다루거나 폰을 밖의 주소에 붙이는 명령은 서버에서 부를 수 없다 (아래 표의 '서버' 칸, 끝 코드 ").append(Exit.NOT_FROM_SERVER.code).append(").\n\n");
+        sb.append("다만 서버에서는 허용 목록의 명령만 된다 (아래 표의 '서버' 칸이 '됨'). 나머지는 끝 코드 ").append(Exit.NOT_FROM_SERVER.code).append(" 로 거절한다.\n\n");
         sb.append("## 등급\n\n| 등급 | 누가 언제 |\n|---|---|\n");
         sb.append("| ").append(Grade.ALWAYS.label()).append(" | 게스트의 아무 프로그램. 개발자 옵션과 상관없다 |\n");
         sb.append("| ").append(Grade.DEVELOPER.label()).append(" | 폰의 설정 › 업데이트와 정보 › 개발자 옵션이 켜져 있을 때 |\n");
@@ -127,9 +127,11 @@ public final class Help {
         sb.append("| 명령 | 등급 | 서버 | 오래·예약 | 하는 일 |\n|---|---|---|---|---|\n");
         for (Command c : listed(cs)) {
             String run = c.run() == Command.Run.TASK ? "오래" : c.run() == Command.Run.SCHEDULED ? "예약" : "";
-            sb.append("| `").append(c.usage().replace("|", "\\|")).append("` | ").append(c.grade().label()).append(" | ").append(c.isPhoneOnly() ? "안 됨" : "").append(" | ").append(run).append(" | ").append(c.title).append(" |\n");
+            sb.append("| `").append(c.usage().replace("|", "\\|")).append("` | ").append(c.grade().label()).append(" | ").append(c.isFromServer() ? "됨" : "").append(" | ").append(run).append(" | ").append(c.title).append(" |\n");
         }
-        sb.append("\n- 서버: 원격 통로로 온 부름이다. '안 됨' 이면 폰의 파일·기록을 다루거나, 서버가 준 주소로 폰이 밖에 붙거나, 통로를 여는 명령이거나, 폰 화면의 기능 가운데 서버 허용 목록에 없는 것(카메라·마이크 켜기, 화면·입력 빼앗기, 셸을 돌리는 타일 등)이라 거절한다. 그 밖에는 위의 등급 그대로다.\n");
+        sb.append("\n- 서버: 원격 통로로 온 부름이다. 기본은 거절이고, '됨' 인 명령만 위의 등급 그대로 돈다. 되는 것은 폰의 기록·개인 정보를 돌려주지 않는 읽기, 알림, 통로 닫기, ");
+        sb.append("그리고 일을 잃게 하지 않고 폰에 창을 띄우지 않으며 폰이 밖으로 붙지 않는 바꾸기다. 폰 허용이 필요한 명령(").append(Grade.PHONE.label()).append(")은 서버에서 늘 안 된다. ");
+        sb.append("`settings set`·`settings reset` 은 열쇠에 따라 서버에서 거절한다 ([REMOTE](REMOTE.md)).\n");
         sb.append("- 화면이나 입력을 빼앗는 명령(데스크톱·스트리밍·터미널 열기, 잡기, 종료, 타일 누르기, 주소 열기)은 화면 밖 입구마다 ").append(ScreenTakeLimit.WINDOW_MS / 1000).append("초에 ").append(ScreenTakeLimit.MAX).append("번까지다. 넘으면 끝 코드 7.\n");
         sb.append("- 오래: 끝날 때까지 기다리며 진행을 한 줄씩 보인다. 명령줄을 끊어도 앱에서 일은 이어진다.\n");
         sb.append("- 예약: 부른 쪽(우분투·Pocketop)을 끝낼 수 있는 일이라 \"예약함\" 을 먼저 답하고 조금 뒤에 돈다. 결과는 다시 연결한 뒤 `pocketop status` 의 마지막 예약 일.\n\n");

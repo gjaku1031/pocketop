@@ -99,7 +99,7 @@ public final class HomeCommands {
         cs.add(Command.of("notices_clear", Texts.get(R.string.cmd_notices_clear_title)).grade(Grade.DEVELOPER)
                 .desc(Texts.get(R.string.cmd_notices_clear_desc))
                 .body(call -> { port.clearNotices(); return Reply.ok(Texts.get(R.string.notice_cleared)); }));
-        cs.add(Command.of("side", Texts.get(R.string.cmd_side_title)).grade(Grade.DEVELOPER)
+        cs.add(Command.of("side", Texts.get(R.string.cmd_side_title)).fromServer().grade(Grade.DEVELOPER)
                 .desc(Texts.get(R.string.cmd_side_desc))
                 .choice("state", Texts.get(R.string.cmd_side_state), true, "on", "off")
                 .inTurn()

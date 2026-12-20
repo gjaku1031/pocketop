@@ -54,6 +54,7 @@ class NotCommandsTest {
                 assertEquals(Exit.NOT_A_COMMAND, direct("settings_set", e, new JSONObject().put("key", "wirelessDebugging").put("value", "on")).exit, e.name());
                 assertEquals(Exit.NOT_A_COMMAND, direct("settings_reset", e, new JSONObject().put("key", "wirelessDebugging")).exit, e.name());
                 Reply all = t.run(e, "settings", "reset-all").reply();
+                if (e == Entrance.REMOTE) { assertEquals(Exit.NOT_FROM_SERVER, all.exit, all.text); continue; }   // 폰 허용 명령은 서버에서 안 된다
                 assertEquals(Exit.OK, all.exit, all.text);
                 if (before != null) assertTrue(all.text.contains("명령으로 바뀌지 않는 값은 그대로 둠: wirelessDebugging"), all.text);
             }

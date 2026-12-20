@@ -6,7 +6,7 @@
 폰 안 우분투의 터미널에서 `pocketop <명령> [인자…]` 로 부른다. 같은 목록을 `pocketop help` 가 앱의 언어로 보이고, `pocketop help <명령>` 이 인자를 설명한다.
 인자는 차례대로 주거나 `--이름 값`·`이름=값` 으로 준다. 마지막 인자는 남은 낱말을 다 받는다. 개발 컴퓨터의 adb 디버그 인텐트도 같은 명령을 받는다: `adb shell am start -n io.github.gjaku1031.pocketop/.PocketopDebug --es pocketop "<명령>"` (답은 logcat 태그 `Pocketop`, [DEBUGGING](DEBUGGING.md)).
 
-다른 컴퓨터(서버)에서는 `pocketop remote open <Host>` 로 연 통로로 서버의 `~/.pocketop/pocketop` 이 같은 명령을 같은 등급으로 부른다 ([REMOTE](REMOTE.md)). 다만 폰의 파일·기록을 다루거나 폰을 밖의 주소에 붙이는 명령은 서버에서 부를 수 없다 (아래 표의 '서버' 칸, 끝 코드 8).
+다른 컴퓨터(서버)에서는 `pocketop remote open <Host>` 로 연 통로로 서버의 `~/.pocketop/pocketop` 이 같은 명령을 같은 등급으로 부른다 ([REMOTE](REMOTE.md)). 다만 서버에서는 허용 목록의 명령만 된다 (아래 표의 '서버' 칸이 '됨'). 나머지는 끝 코드 8 로 거절한다.
 
 ## 등급
 
@@ -23,89 +23,89 @@
 
 | 명령 | 등급 | 서버 | 오래·예약 | 하는 일 |
 |---|---|---|---|---|
-| `help [topic]` | 늘 |  |  | 명령 목록 |
-| `status` | 늘 |  |  | Pocketop 상태 |
-| `notify <title> [text] [--group <group>]` | 늘 |  |  | 폰 알림 보내기 |
-| `settings list` | 늘 |  |  | 설정 목록 |
-| `settings get <key>` | 늘 |  |  | 설정 보기 |
-| `settings set <key> <value>` | 개발자 옵션 |  |  | 설정 바꾸기 |
-| `settings reset <key>` | 개발자 옵션 |  |  | 설정 기본값으로 |
+| `help [topic]` | 늘 | 됨 |  | 명령 목록 |
+| `status` | 늘 | 됨 |  | Pocketop 상태 |
+| `notify <title> [text] [--group <group>]` | 늘 | 됨 |  | 폰 알림 보내기 |
+| `settings list` | 늘 | 됨 |  | 설정 목록 |
+| `settings get <key>` | 늘 | 됨 |  | 설정 보기 |
+| `settings set <key> <value>` | 개발자 옵션 | 됨 |  | 설정 바꾸기 |
+| `settings reset <key>` | 개발자 옵션 | 됨 |  | 설정 기본값으로 |
 | `settings reset-all` | 개발자 옵션 + 폰에서 허용 |  |  | 모든 설정 기본값으로 |
-| `log read <source> [lines] [grep]` | 개발자 옵션 | 안 됨 |  | 로그 읽기 |
-| `log export` | 개발자 옵션 | 안 됨 |  | 로그 내보내기 |
-| `settings export <path>` | 개발자 옵션 | 안 됨 |  | 설정 내보내기 |
-| `settings import <path>` | 개발자 옵션 | 안 됨 | 예약 | 설정 가져오기 |
-| `font import [path]` | 개발자 옵션 | 안 됨 |  | 터미널 글꼴 가져오기 |
-| `theme import [path] [name]` | 개발자 옵션 | 안 됨 |  | 터미널 색 테마 가져오기 |
-| `update status` | 늘 |  |  | 업데이트 상태 |
+| `log read <source> [lines] [grep]` | 개발자 옵션 |  |  | 로그 읽기 |
+| `log export` | 개발자 옵션 |  |  | 로그 내보내기 |
+| `settings export <path>` | 개발자 옵션 |  |  | 설정 내보내기 |
+| `settings import <path>` | 개발자 옵션 |  | 예약 | 설정 가져오기 |
+| `font import [path]` | 개발자 옵션 |  |  | 터미널 글꼴 가져오기 |
+| `theme import [path] [name]` | 개발자 옵션 |  |  | 터미널 색 테마 가져오기 |
+| `update status` | 늘 | 됨 |  | 업데이트 상태 |
 | `update check` | 늘 |  |  | 업데이트 확인 |
 | `update download` | 개발자 옵션 |  | 오래 | 업데이트 받기 |
 | `update install` | 개발자 옵션 |  | 예약 | 업데이트 설치 |
 | `update token set` | 개발자 옵션 |  |  | 업데이트 토큰 넣기 |
 | `update token clear` | 개발자 옵션 + 폰에서 허용 |  |  | 업데이트 토큰 지우기 |
-| `ubuntu status` | 늘 |  |  | 우분투 상태 |
+| `ubuntu status` | 늘 | 됨 |  | 우분투 상태 |
 | `ubuntu refresh [close_desktop]` | 개발자 옵션 |  | 오래 | 우분투 갱신 |
 | `ubuntu desktop install` | 개발자 옵션 |  | 오래 | 우분투 데스크톱 설치 |
 | `ubuntu desktop remove` | 개발자 옵션 + 폰에서 허용 |  | 예약 | 우분투 데스크톱 삭제 |
 | `wine on` | 개발자 옵션 |  | 오래 | Wine 켜기 |
 | `wine off` | 개발자 옵션 + 폰에서 허용 |  | 오래 | Wine 끄기 |
 | `ubuntu replace <keep_home>` | 개발자 옵션 + 폰에서 허용 |  | 예약 | 우분투 다시 설치 |
-| `ubuntu replace stop` | 개발자 옵션 |  |  | 우분투 다시 설치 멈추기 |
-| `backup export` | 개발자 옵션 + 폰에서 허용 | 안 됨 | 오래 | Pocketop 백업 내보내기 |
-| `backup import [path]` | 개발자 옵션 + 폰에서 허용 | 안 됨 | 예약 | Pocketop 백업 가져오기 |
-| `backup check` | 개발자 옵션 | 안 됨 | 오래 | 백업 시험 풀기 |
-| `stream status` | 늘 |  |  | 게임 스트리밍 상태 |
-| `stream set <key> [value]` | 개발자 옵션 |  |  | 게임 스트리밍 화질 바꾸기 |
-| `stream address <action> [address]` | 개발자 옵션 | 안 됨 |  | 스트림 PC 주소 |
+| `ubuntu replace stop` | 개발자 옵션 | 됨 |  | 우분투 다시 설치 멈추기 |
+| `backup export` | 개발자 옵션 + 폰에서 허용 |  | 오래 | Pocketop 백업 내보내기 |
+| `backup import [path]` | 개발자 옵션 + 폰에서 허용 |  | 예약 | Pocketop 백업 가져오기 |
+| `backup check` | 개발자 옵션 |  | 오래 | 백업 시험 풀기 |
+| `stream status` | 늘 | 됨 |  | 게임 스트리밍 상태 |
+| `stream set <key> [value]` | 개발자 옵션 | 됨 |  | 게임 스트리밍 화질 바꾸기 |
+| `stream address <action> [address]` | 개발자 옵션 |  |  | 스트림 PC 주소 |
 | `stream pc remove <pc>` | 개발자 옵션 |  |  | 스트림 PC 지우기 |
 | `stream session quit` | 개발자 옵션 |  |  | PC 세션 끝내기 |
-| `stream pair <address>` | 개발자 옵션 | 안 됨 | 오래 | 스트림 PC 페어링 |
-| `pacesetter status` | 늘 |  |  | 기준 화면 상태 |
-| `pacesetter apply` | 개발자 옵션 |  |  | 기준 화면 다시 걸기 |
+| `stream pair <address>` | 개발자 옵션 |  | 오래 | 스트림 PC 페어링 |
+| `pacesetter status` | 늘 | 됨 |  | 기준 화면 상태 |
+| `pacesetter apply` | 개발자 옵션 | 됨 |  | 기준 화면 다시 걸기 |
 | `pacesetter pair` | 개발자 옵션 |  | 오래 | 무선 디버깅 페어링 |
 | `pacesetter wireless remind` | 개발자 옵션 |  |  | 무선 디버깅 켜기 알림 |
-| `developer off` | 개발자 옵션 |  |  | 개발자 옵션 끄기 |
-| `remote open <host> [minutes]` | 개발자 옵션 + 폰에서 허용 | 안 됨 |  | 서버와 원격 통로 열기 |
-| `remote close` | 늘 |  |  | 원격 통로 닫기 |
-| `remote status` | 늘 |  |  | 원격 통로 상태 |
-| `desktop open` | 개발자 옵션 |  |  | 데스크톱 열기 |
-| `desktop close` | 개발자 옵션 | 안 됨 |  | 데스크톱 끄기 |
-| `stream open [pc]` | 개발자 옵션 |  |  | 게임 스트리밍 연결 |
-| `stream close` | 개발자 옵션 |  |  | 게임 스트리밍 연결 끊기 |
-| `terminal open` | 개발자 옵션 | 안 됨 |  | 폰 터미널 열기 |
-| `terminal close` | 개발자 옵션 |  |  | 폰 터미널 닫기 |
-| `capture status` | 늘 |  |  | 입력 잡기 상태 |
-| `capture mouse [state]` | 개발자 옵션 | 안 됨 |  | 마우스 잡기 |
-| `capture keyboard [state]` | 개발자 옵션 | 안 됨 |  | 키보드 잡기 |
-| `quit` | 개발자 옵션 | 안 됨 | 예약 | Pocketop 종료 |
-| `tile list` | 늘 |  |  | 타일 목록 |
-| `tile press <tile>` | 개발자 옵션 | 안 됨 |  | 타일 누르기 |
-| `monitor status` | 늘 |  |  | 모니터 상태 |
-| `camera status` | 늘 |  |  | 카메라 상태 |
-| `camera on [camera]` | 개발자 옵션 + 폰에서 허용 | 안 됨 |  | 카메라 켜기 |
-| `camera off` | 개발자 옵션 |  |  | 카메라 끄기 |
-| `mic status` | 늘 |  |  | 마이크 상태 |
-| `mic on [device]` | 개발자 옵션 + 폰에서 허용 | 안 됨 |  | 마이크 켜기 |
-| `mic off` | 개발자 옵션 |  |  | 마이크 끄기 |
-| `audio status` | 늘 |  |  | 소리 상태 |
-| `audio use <target>` | 개발자 옵션 |  |  | 소리 출력 고르기 |
-| `audio volume <level>` | 개발자 옵션 |  |  | 미디어 음량 |
-| `favourite add <kind> <value> [--name <name>]` | 개발자 옵션 + 폰에서 허용 | 안 됨 |  | 즐겨찾기 타일 추가 |
-| `favourite remove <tile>` | 개발자 옵션 | 안 됨 |  | 즐겨찾기 타일 삭제 |
-| `notices list` | 늘 | 안 됨 |  | 알림 목록 |
-| `notices clear` | 개발자 옵션 | 안 됨 |  | 알림 모두 지우기 |
-| `side <state>` | 개발자 옵션 |  |  | 오른쪽 칸 |
-| `wallpaper set <path>` | 개발자 옵션 | 안 됨 |  | 배경 사진 설정 |
-| `wallpaper clear` | 개발자 옵션 | 안 됨 |  | 배경 사진 없애기 |
-| `tile icon <tile> <path>` | 개발자 옵션 | 안 됨 |  | 타일 아이콘 이미지 |
-| `tile icon-reset <tile>` | 개발자 옵션 | 안 됨 |  | 기본 타일 아이콘 |
-| `open <url>` | 늘 | 안 됨 |  | 주소 열기 |
-| `job list` | 늘 |  |  | 진행 중인 작업 |
-| `job stop` | 개발자 옵션 |  |  | 진행 중인 작업 중지 |
-| `wine status` | 늘 |  |  | Wine 상태 |
-| `screen shot [screen] [path]` | 개발자 옵션 + 폰에서 허용 | 안 됨 |  | 화면 찍기 |
+| `developer off` | 개발자 옵션 | 됨 |  | 개발자 옵션 끄기 |
+| `remote open <host> [minutes]` | 개발자 옵션 + 폰에서 허용 |  |  | 서버와 원격 통로 열기 |
+| `remote close` | 늘 | 됨 |  | 원격 통로 닫기 |
+| `remote status` | 늘 | 됨 |  | 원격 통로 상태 |
+| `desktop open` | 개발자 옵션 | 됨 |  | 데스크톱 열기 |
+| `desktop close` | 개발자 옵션 |  |  | 데스크톱 끄기 |
+| `stream open [pc]` | 개발자 옵션 | 됨 |  | 게임 스트리밍 연결 |
+| `stream close` | 개발자 옵션 | 됨 |  | 게임 스트리밍 연결 끊기 |
+| `terminal open` | 개발자 옵션 |  |  | 폰 터미널 열기 |
+| `terminal close` | 개발자 옵션 | 됨 |  | 폰 터미널 닫기 |
+| `capture status` | 늘 | 됨 |  | 입력 잡기 상태 |
+| `capture mouse [state]` | 개발자 옵션 |  |  | 마우스 잡기 |
+| `capture keyboard [state]` | 개발자 옵션 |  |  | 키보드 잡기 |
+| `quit` | 개발자 옵션 |  | 예약 | Pocketop 종료 |
+| `tile list` | 늘 | 됨 |  | 타일 목록 |
+| `tile press <tile>` | 개발자 옵션 |  |  | 타일 누르기 |
+| `monitor status` | 늘 | 됨 |  | 모니터 상태 |
+| `camera status` | 늘 | 됨 |  | 카메라 상태 |
+| `camera on [camera]` | 개발자 옵션 + 폰에서 허용 |  |  | 카메라 켜기 |
+| `camera off` | 개발자 옵션 | 됨 |  | 카메라 끄기 |
+| `mic status` | 늘 | 됨 |  | 마이크 상태 |
+| `mic on [device]` | 개발자 옵션 + 폰에서 허용 |  |  | 마이크 켜기 |
+| `mic off` | 개발자 옵션 | 됨 |  | 마이크 끄기 |
+| `audio status` | 늘 | 됨 |  | 소리 상태 |
+| `audio use <target>` | 개발자 옵션 | 됨 |  | 소리 출력 고르기 |
+| `audio volume <level>` | 개발자 옵션 | 됨 |  | 미디어 음량 |
+| `favourite add <kind> <value> [--name <name>]` | 개발자 옵션 + 폰에서 허용 |  |  | 즐겨찾기 타일 추가 |
+| `favourite remove <tile>` | 개발자 옵션 |  |  | 즐겨찾기 타일 삭제 |
+| `notices list` | 늘 |  |  | 알림 목록 |
+| `notices clear` | 개발자 옵션 |  |  | 알림 모두 지우기 |
+| `side <state>` | 개발자 옵션 | 됨 |  | 오른쪽 칸 |
+| `wallpaper set <path>` | 개발자 옵션 |  |  | 배경 사진 설정 |
+| `wallpaper clear` | 개발자 옵션 |  |  | 배경 사진 없애기 |
+| `tile icon <tile> <path>` | 개발자 옵션 |  |  | 타일 아이콘 이미지 |
+| `tile icon-reset <tile>` | 개발자 옵션 |  |  | 기본 타일 아이콘 |
+| `open <url>` | 늘 |  |  | 주소 열기 |
+| `job list` | 늘 | 됨 |  | 진행 중인 작업 |
+| `job stop` | 개발자 옵션 | 됨 |  | 진행 중인 작업 중지 |
+| `wine status` | 늘 | 됨 |  | Wine 상태 |
+| `screen shot [screen] [path]` | 개발자 옵션 + 폰에서 허용 |  |  | 화면 찍기 |
 
-- 서버: 원격 통로로 온 부름이다. '안 됨' 이면 폰의 파일·기록을 다루거나, 서버가 준 주소로 폰이 밖에 붙거나, 통로를 여는 명령이거나, 폰 화면의 기능 가운데 서버 허용 목록에 없는 것(카메라·마이크 켜기, 화면·입력 빼앗기, 셸을 돌리는 타일 등)이라 거절한다. 그 밖에는 위의 등급 그대로다.
+- 서버: 원격 통로로 온 부름이다. 기본은 거절이고, '됨' 인 명령만 위의 등급 그대로 돈다. 되는 것은 폰의 기록·개인 정보를 돌려주지 않는 읽기, 알림, 통로 닫기, 그리고 일을 잃게 하지 않고 폰에 창을 띄우지 않으며 폰이 밖으로 붙지 않는 바꾸기다. 폰 허용이 필요한 명령(개발자 옵션 + 폰에서 허용)은 서버에서 늘 안 된다. `settings set`·`settings reset` 은 열쇠에 따라 서버에서 거절한다 ([REMOTE](REMOTE.md)).
 - 화면이나 입력을 빼앗는 명령(데스크톱·스트리밍·터미널 열기, 잡기, 종료, 타일 누르기, 주소 열기)은 화면 밖 입구마다 60초에 5번까지다. 넘으면 끝 코드 7.
 - 오래: 끝날 때까지 기다리며 진행을 한 줄씩 보인다. 명령줄을 끊어도 앱에서 일은 이어진다.
 - 예약: 부른 쪽(우분투·Pocketop)을 끝낼 수 있는 일이라 "예약함" 을 먼저 답하고 조금 뒤에 돈다. 결과는 다시 연결한 뒤 `pocketop status` 의 마지막 예약 일.
@@ -135,7 +135,7 @@
 | 5 | 앱에 연결하지 못함 (Pocketop이 꺼져 있음) |
 | 6 | 명령으로 둘 수 없는 일 (폰 화면에서만) |
 | 7 | 너무 잦음 (잠시 뒤 다시) |
-| 8 | 서버에서는 부를 수 없음 (폰의 파일·기록이나 밖의 주소를 다루는 명령) |
+| 8 | 서버에서는 부를 수 없음 (허용 목록 밖의 명령, 서버에서 바꾸지 못하는 설정) |
 
 ## 답의 꼴
 

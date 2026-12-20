@@ -23,8 +23,8 @@ public final class RemoteCommands {
      * @param tunnel 원격 통로 (앱에 하나). 문서를 만들 때는 null
      */
     public static void add(Commands cs, RemoteTunnel tunnel) {
-        // 통로로 온 부름은 통로를 열지 못한다 (phoneOnly: 서버가 통로를 다른 서버로 옮기거나 늘리지 못하게)
-        cs.add(Command.of("remote_open", Texts.get(R.string.remote_open_title)).dangerous().phoneOnly()
+        // 통로로 온 부름은 통로를 열지 못한다 (서버 허용 표시 없음: 서버가 통로를 다른 서버로 옮기거나 늘리지 못하게)
+        cs.add(Command.of("remote_open", Texts.get(R.string.remote_open_title)).dangerous()
                 .desc(Texts.get(R.string.remote_open_desc, RemoteTunnel.DEFAULT_MINUTES, RemoteTunnel.MAX_MINUTES))
                 .str("host", Texts.get(R.string.remote_arg_host))
                 .optInt("minutes", Texts.get(R.string.remote_arg_minutes, RemoteTunnel.DEFAULT_MINUTES, RemoteTunnel.MIN_MINUTES, RemoteTunnel.MAX_MINUTES))
@@ -45,10 +45,10 @@ public final class RemoteCommands {
                     // 열지 못하면 ShownFailure: 그 글(호스트 키를 모름, 로그인 거절 등)이 답에 간다
                     return Reply.ok(tunnel.open(call.str("host"), call.integer("minutes", RemoteTunnel.DEFAULT_MINUTES), call.str(TO)));
                 }));
-        cs.add(Command.of("remote_close", Texts.get(R.string.remote_close_title)).grade(Grade.ALWAYS)
+        cs.add(Command.of("remote_close", Texts.get(R.string.remote_close_title)).fromServer().grade(Grade.ALWAYS)
                 .desc(Texts.get(R.string.remote_close_desc))
                 .body(call -> Reply.ok(tunnel.close())));
-        cs.add(Command.of("remote_status", Texts.get(R.string.remote_status_title)).grade(Grade.ALWAYS)
+        cs.add(Command.of("remote_status", Texts.get(R.string.remote_status_title)).fromServer().grade(Grade.ALWAYS)
                 .desc(Texts.get(R.string.remote_status_desc))
                 .body(call -> Reply.ok(tunnel.status())));
     }

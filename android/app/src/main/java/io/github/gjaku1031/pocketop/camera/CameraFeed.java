@@ -189,7 +189,12 @@ public final class CameraFeed {
             if (n >= 1 && n <= list.size()) key = list.get(n - 1).key;
         }
         if (key == null) return "쓰는 법: camera use <번호|off> (번호는 gui \"camera status\" 목록)";
-        new io.github.gjaku1031.pocketop.settings.PocketopSettings(c).setString(io.github.gjaku1031.pocketop.settings.PocketopSettings.CAMERA_FACING, key);
+        io.github.gjaku1031.pocketop.settings.PocketopSettings ps = new io.github.gjaku1031.pocketop.settings.PocketopSettings(c);
+        // 꺼진 카메라는 여기서 켜지 않는다: 켜기는 명령 camera on(폰 허용)이나 폰 화면 (AskToTurnOn 의 규칙, 보안 리뷰 cmd-more). 끄기와 켜진 것끼리 바꾸기는 된다
+        if (io.github.gjaku1031.pocketop.settings.AskToTurnOn.held("pocketop", io.github.gjaku1031.pocketop.settings.PocketopSettings.CAMERA_FACING, key,
+                java.util.Map.of(io.github.gjaku1031.pocketop.settings.PocketopSettings.CAMERA_FACING, ps.getString(io.github.gjaku1031.pocketop.settings.PocketopSettings.CAMERA_FACING))))
+            return "꺼진 카메라는 여기서 켜지 않음: pocketop camera on (폰 허용) 또는 폰 화면의 카메라 타일";
+        ps.setString(io.github.gjaku1031.pocketop.settings.PocketopSettings.CAMERA_FACING, key);
         io.github.gjaku1031.pocketop.settings.SettingEffects.of(c).changed(io.github.gjaku1031.pocketop.settings.PocketopSettings.CAMERA_FACING);   // 설정 반영 표 (#459): 찍는 중이면 바로, 폰 타일 부제도
         Log.i(TAG, "고름: " + io.github.gjaku1031.pocketop.report.Masked.of(CameraList.label(key, list)) + " [" + key + "]");
         return "카메라 고름: " + CameraList.label(key, list) + (get(c).session() != null ? " (바로)" : " (다음에 켤 때부터)");

@@ -54,7 +54,7 @@ public final class MediaCommands {
      * @param settings 설정 저장소: 폰 화면의 고르기와 같은 열쇠를 같은 길로 쓴다
      */
     public static void add(Commands cs, Port port, SettingsCommands.Port settings) {
-        cs.add(Command.of("camera_status", Texts.get(R.string.cmd_camera_status_title)).grade(Grade.ALWAYS)
+        cs.add(Command.of("camera_status", Texts.get(R.string.cmd_camera_status_title)).fromServer().grade(Grade.ALWAYS)
                 .desc(Texts.get(R.string.cmd_camera_status_desc))
                 .body(call -> Reply.ok(state(port.cameras(), now(settings, PocketopSettings.CAMERA_FACING, "front"), port.cameraUser()))));
         cs.add(Command.of("camera_on", Texts.get(R.string.cmd_camera_on_title))
@@ -65,11 +65,11 @@ public final class MediaCommands {
                 .inTurn()
                 .check(call -> pick(port.cameras(), call.str("camera"), "front", CAMERA_OFF) == null ? Texts.get(R.string.cmd_no_device, call.str("camera")) : null)
                 .body(call -> choose(settings, PocketopSettings.CAMERA_FACING, pick(port.cameras(), call.str("camera"), "front", CAMERA_OFF), port.cameras())));
-        cs.add(Command.of("camera_off", Texts.get(R.string.cmd_camera_off_title)).grade(Grade.DEVELOPER)
+        cs.add(Command.of("camera_off", Texts.get(R.string.cmd_camera_off_title)).fromServer().grade(Grade.DEVELOPER)
                 .desc(Texts.get(R.string.cmd_camera_off_desc))
                 .inTurn()
                 .body(call -> choose(settings, PocketopSettings.CAMERA_FACING, CAMERA_OFF, port.cameras())));
-        cs.add(Command.of("mic_status", Texts.get(R.string.cmd_mic_status_title)).grade(Grade.ALWAYS)
+        cs.add(Command.of("mic_status", Texts.get(R.string.cmd_mic_status_title)).fromServer().grade(Grade.ALWAYS)
                 .desc(Texts.get(R.string.cmd_mic_status_desc))
                 .body(call -> Reply.ok(state(port.mics(), now(settings, PocketopSettings.MIC_DEVICE, "builtin"), port.micUser()))));
         cs.add(Command.of("mic_on", Texts.get(R.string.cmd_mic_on_title))
@@ -80,18 +80,18 @@ public final class MediaCommands {
                 .inTurn()
                 .check(call -> pick(port.mics(), call.str("device"), "builtin", MIC_OFF) == null ? Texts.get(R.string.cmd_no_device, call.str("device")) : null)
                 .body(call -> choose(settings, PocketopSettings.MIC_DEVICE, pick(port.mics(), call.str("device"), "builtin", MIC_OFF), port.mics())));
-        cs.add(Command.of("mic_off", Texts.get(R.string.cmd_mic_off_title)).grade(Grade.DEVELOPER)
+        cs.add(Command.of("mic_off", Texts.get(R.string.cmd_mic_off_title)).fromServer().grade(Grade.DEVELOPER)
                 .desc(Texts.get(R.string.cmd_mic_off_desc))
                 .inTurn()
                 .body(call -> choose(settings, PocketopSettings.MIC_DEVICE, MIC_OFF, port.mics())));
-        cs.add(Command.of("audio_status", Texts.get(R.string.cmd_audio_status_title)).grade(Grade.ALWAYS)
+        cs.add(Command.of("audio_status", Texts.get(R.string.cmd_audio_status_title)).fromServer().grade(Grade.ALWAYS)
                 .desc(Texts.get(R.string.cmd_audio_status_desc))
                 .body(call -> {
                     StringBuilder sb = new StringBuilder(Texts.get(R.string.cmd_audio_volume_now, port.volume()));
                     for (String[] o : port.outputs()) sb.append('\n').append("on".equals(o[2]) ? "* " : "  ").append(o[0]).append(" — ").append(o[1]);
                     return Reply.ok(sb.toString());
                 }));
-        cs.add(Command.of("audio_use", Texts.get(R.string.cmd_audio_use_title)).grade(Grade.DEVELOPER)
+        cs.add(Command.of("audio_use", Texts.get(R.string.cmd_audio_use_title)).fromServer().grade(Grade.DEVELOPER)
                 .desc(Texts.get(R.string.cmd_audio_use_desc))
                 .str("target", Texts.get(R.string.cmd_audio_use_arg))
                 .body(call -> {
@@ -103,7 +103,7 @@ public final class MediaCommands {
                     }
                     return Reply.fail(Texts.get(R.string.cmd_no_device, key), Exit.USAGE);
                 }));
-        cs.add(Command.of("audio_volume", Texts.get(R.string.cmd_audio_volume_title)).grade(Grade.DEVELOPER)
+        cs.add(Command.of("audio_volume", Texts.get(R.string.cmd_audio_volume_title)).fromServer().grade(Grade.DEVELOPER)
                 .desc(Texts.get(R.string.cmd_audio_volume_desc))
                 .str("level", Texts.get(R.string.cmd_audio_volume_arg))
                 .body(call -> {

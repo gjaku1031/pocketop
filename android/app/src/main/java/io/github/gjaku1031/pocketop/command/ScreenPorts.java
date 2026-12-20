@@ -22,25 +22,16 @@ public record ScreenPorts(MonitorCommands.Port monitor, MediaCommands.Port media
         ScreenPorts q = p == null ? none() : p;
         java.util.Set<String> before = new java.util.HashSet<>();
         for (Command c : cs.all()) before.add(c.name);
+        // 서버(원격 통로)에서 되는지는 명령마다 선언에 적는다 (Command.fromServer, 기본은 서버 거부)
         MonitorCommands.add(cs, q.monitor());
         MediaCommands.add(cs, q.media(), settings);
         HomeCommands.add(cs, q.home());
         WorkCommands.add(cs, q.work());
         for (Command c : cs.all()) {
             if (before.contains(c.name)) continue;
-            if (!SERVER_OK.contains(c.cli())) c.phoneOnly();
             if (TAKES_SCREEN.contains(c.cli())) c.takesScreen();
         }
     }
-
-    /**
-     * 이 묶음에서 원격 통로(서버)로 불러도 되는 명령: 허용 목록이다 (보안 리뷰 cmd-more R2). 여기 없는 새 명령은 저절로 폰에서만({@link Command#phoneOnly}).
-     * 읽기(폰의 기록인 알림 목록은 빼고)와, 끄기·되돌리기처럼 사람의 것을 빼앗거나 남기지 않는 동작만 둔다.
-     * 셸을 돌리는 타일 누르기, 주소 열기, 알림 기록, 화면·입력을 빼앗거나 일을 잃게 하는 것(데스크톱 끄기·터미널·잡기·종료)은 서버에서 안 된다 (docs/REMOTE.md).
-     */
-    static final java.util.Set<String> SERVER_OK = java.util.Set.of(
-            "capture status", "tile list", "monitor status", "camera status", "mic status", "audio status", "job list", "wine status",
-            "desktop open", "stream open", "stream close", "terminal close", "camera off", "mic off", "audio use", "audio volume", "side", "job stop");
 
     /** 폰 화면이나 모니터·입력을 빼앗는 명령: 화면 밖 입구마다 되풀이 한도 ({@link Command#takesScreen}, {@link ScreenTakeLimit}) */
     static final java.util.Set<String> TAKES_SCREEN = java.util.Set.of(
