@@ -340,6 +340,18 @@ class SettingsPageTest {
         }
     }
 
+    @Test void 데스크탑이_열려_있을_때만_무선_디버깅을_끄기_전에_묻는다() {
+        Row on = wireless("on", true, Pairing.PAIRED, PacesetterStatus.APPLIED);
+        SettingsPage.Press off = SettingsPage.press(on.flip());
+        assertEquals(OFF, off);
+        assertTrue(SettingsPage.asksFirst(off, true), "데스크탑이 열려 있으면 확인 창");
+        assertFalse(SettingsPage.asksFirst(off, false), "닫혀 있으면 묻지 않는다");
+        assertFalse(SettingsPage.asksFirst(ON, true), "켜기는 묻지 않는다");
+        assertFalse(SettingsPage.asksFirst(ON_PAIR, true));
+        assertFalse(SettingsPage.asksFirst(SettingsPage.press(on), true), "준비됨 줄의 누름은 할 일이 없다");
+        assertFalse(SettingsPage.asksFirst(SettingsPage.Press.command(SettingsPage.SET, SettingsPage.set(PocketopSettings.AUTO_START, "off")), true), "다른 스위치는 묻지 않는다");
+    }
+
     @Test void 연결과_권한에는_페어링_줄이_따로_없다() {
         assertFalse(ids(Group.CONNECTION, values(Map.of(), false, false)).contains("pair"));
     }

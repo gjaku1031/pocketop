@@ -653,7 +653,8 @@ public class PhoneScreen implements TileGrid.Listener {
         SettingsPage.Press p = SettingsPage.press(r);
         switch (p.what()) {
             case COMMAND:
-                if (p.then() == null) command(p.command(), p::args);
+                if (SettingsPage.asksFirst(p, act.desktopOpen())) askWirelessOff(p);
+                else if (p.then() == null) command(p.command(), p::args);
                 else command(p.command(), p::args, null, SettingsPage.quiet(p.command()), () -> command(p.then(), java.util.Map::of));
                 break;
             case WIRELESS_SETTINGS: openWirelessSettings(); break;
@@ -675,6 +676,14 @@ public class PhoneScreen implements TileGrid.Listener {
             default: break;
         }
         act.recapture();
+    }
+
+    /** 데스크탑이 열린 채 무선 디버깅을 끄려 한다: 끄기·취소를 묻는다 ({@link SettingsPage#asksFirst}) */
+    private void askWirelessOff(SettingsPage.Press p) {
+        java.util.Map<String, Runnable> what = new java.util.LinkedHashMap<>();
+        what.put(Texts.get(R.string.settings_wireless_off_yes), () -> command(p.command(), p::args));
+        what.put(Texts.get(R.string.page_cancel), () -> { });
+        ask(Texts.get(R.string.settings_wireless_off_ask), Texts.get(R.string.settings_wireless_off_warn), what);
     }
 
     /** 배경 사진의 고르기 창: 갤러리에서 고르기, 골랐으면 없애기 */

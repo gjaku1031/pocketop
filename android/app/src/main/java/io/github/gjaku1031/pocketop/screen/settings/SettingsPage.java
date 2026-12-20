@@ -365,6 +365,18 @@ public final class SettingsPage {
         }
     }
 
+    /**
+     * 누르기 전에 확인 창을 띄울 누름: 데스크탑이 열려 있을 때 '무선 디버깅' 을 끄는 것 (프로그램 수 한도를 풀지 않았으면 데스크톱 앱이 닫힐 수 있다).
+     * 데스크탑이 닫혀 있으면 묻지 않는다. 명령({@code settings set})으로 끄는 길에는 창이 없다
+     *
+     * @param p           줄을 누른 것
+     * @param desktopOpen 데스크탑이 열려 있다
+     * @return 확인을 받고 부른다
+     */
+    public static boolean asksFirst(Press p, boolean desktopOpen) {
+        return desktopOpen && p.what() == Press.What.COMMAND && SET.equals(p.command()) && set(PocketopSettings.WIRELESS_USE, "off").equals(p.args());
+    }
+
     /** 고른 값을 넣는 명령의 인자 ({@link #SET}) */
     public static Map<String, String> set(String key, String value) { return Map.of("key", key, "value", value); }
 
