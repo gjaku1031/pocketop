@@ -1,6 +1,6 @@
 # 0070. MCP 대신 명령줄 `pocketop` 하나, 등급 넷, 모든 기능은 명령으로
 
-- 상태: 채택 (2026-12-20, 0.6.0). 사용자 결정. 기획서 결정 110·111. [ADR-0027](0027-pocketop-mcp-server-in-app.md)·[ADR-0066](0066-server-agents-use-mcp.md) 을 대체하고, [ADR-0035](0035-settings-screen-same-commands.md) 의 "MCP 와 같은 명령" 을 "명령줄과 같은 명령" 으로, [ADR-0058](0058-favourite-tiles-written-on-the-phone.md) 결정 1 의 "명령에는 만드는 길을 두지 않는다" 를 아래 결정 3 으로 바꾼다
+- 상태: 채택 (2026-12-20, 0.6.0). 사용자 결정. 기획서 결정 110·111. [ADR-0027](../history/adr/0027-pocketop-mcp-server-in-app.md)·[ADR-0066](../history/adr/0066-server-agents-use-mcp.md) 을 대체하고, [ADR-0035](0035-settings-screen-same-commands.md) 의 "MCP 와 같은 명령" 을 "명령줄과 같은 명령" 으로, [ADR-0058](0058-favourite-tiles-written-on-the-phone.md) 결정 1 의 "명령에는 만드는 길을 두지 않는다" 를 아래 결정 3 으로 바꾼다
 
 ## 맥락
 - 앱에는 바깥에서 앱을 다루는 통로가 셋 있었다: 게스트의 MCP 서버(도구 46개), adb 로 보내는 디버그 인텐트, 확장의 부탁 통로. 셋이 등급과 검사를 따로 가졌다. 디버그 인텐트에는 폰 허용을 건너뛰는 길(우분투 다시 설치의 지우기, 비밀번호를 인자로 받는 백업 내보내기)이 있었고, MCP 의 `settings_set` 은 무선 디버깅을 확인 없이 켰다.

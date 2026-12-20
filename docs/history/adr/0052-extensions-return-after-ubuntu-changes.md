@@ -1,6 +1,6 @@
 # 0052. 우분투가 바뀐 뒤의 확장: 장부와 묶음을 폰에 두고, 한 번 묻고 그 판 그대로 다시 깐다
 
-- 상태: **[0.6.0: ADR-0069 로 물러남]** 채택 (2026-12-13, #35). 제품 결정은 기획서 17장 1·2차. 규칙은 [확장 규격](../extension-spec.md) 5.4. 묻고 까는 차례는 [ADR-0041](0041-extension-model-one-consent-gate.md), 같은 판을 다시 까는 길은 [ADR-0046](0046-extension-update-commit-and-services.md), 백업은 [ADR-0023](0023-pocketop-backup-encrypted.md)
+- 상태: **[0.6.0: ADR-0069 로 물러남]** 채택 (2026-12-13, #35). 제품 결정은 기획서 17장 1·2차. 규칙은 [확장 규격](../extension-spec.md) 5.4. 묻고 까는 차례는 [ADR-0041](0041-extension-model-one-consent-gate.md), 같은 판을 다시 까는 길은 [ADR-0046](0046-extension-update-commit-and-services.md), 백업은 [ADR-0023](../../adr/0023-pocketop-backup-encrypted.md)
 
 ## 폰에 두는 것
 1. **`files/extensions/` 에 장부(`extensions.json`)와 깔 때 쓴 묶음의 사본을 둔다** (`PhoneRecords`). 폴더째 백업에 든다.

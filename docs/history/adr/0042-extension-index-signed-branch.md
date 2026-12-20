@@ -105,4 +105,4 @@ CC0-1.0·CC-BY-4.0·CC-BY-SA-4.0 은 OSI 의 것이 아니지만 배경 그림�
 
 - 앱: `CatalogTest`(서명이 틀리면 거절하고 캐시), `OfferTest`(해시가 다르면 거절), `MinisignTest`(진짜 minisign 의 서명).
 - 도구: `tools/ci/ext-index-test.py`(임시 저장소를 GitHub 처럼), `tools/ci/ext-publish-test.sh`(job 사이에 넘기기, 버릴 키로 서명·올리기·키 바꾸기·키 준비).
-- 비공개인 동안의 토큰은 [ADR-0013](0013-update-token-pasted-on-phone.md) 의 것을 같이 쓴다. 앱 저장소에만 싣고 남의 저장소에는 싣지 않는다 (`GitHubCatalogTest`).
+- 비공개인 동안의 토큰은 [ADR-0013](../../adr/0013-update-token-pasted-on-phone.md) 의 것을 같이 쓴다. 앱 저장소에만 싣고 남의 저장소에는 싣지 않는다 (`GitHubCatalogTest`).
