@@ -3,7 +3,7 @@
 
 앱이 사람의 `pocketop remote open <Host>` 를 받아 띄운다. 직접 부르지 않는다.
 usage: pocketop-remote --resolve <Host>          닿을 곳 한 줄 (@dest user@hostname:port [via …]) 또는 @fail
-       pocketop-remote <Host> <초> <닿을 곳>       (통로 토큰 한 줄은 표준 입력으로: 명령줄 인자에 두지 않는다)
+       pocketop-remote <Host> <초> <닿을 곳>       (초가 0 이면 시간 한도 없이 닫을 때까지. 통로 토큰 한 줄은 표준 입력으로: 명령줄 인자에 두지 않는다)
 
 하는 일
 1. <Host> 가 ~/.ssh/config 의 Host 이름인지 본다 (와일드카드·부정·Include 한 파일의 이름은 받지 않는다). ssh 의 옵션으로 읽히지 않게
@@ -14,7 +14,7 @@ usage: pocketop-remote --resolve <Host>          닿을 곳 한 줄 (@dest user@
 3. `ssh -R <서버의 ~/.pocketop/r-<무작위>.sock>:<우분투의 앱 소켓>` 을 연다. 셸은 열지 않는다: 통로 끝은 앱의 명령 소켓 하나이고,
    그 소켓은 첫 줄이 통로 토큰이어야 명령 코어로 넘긴다 (command.CommandSocket). 토큰은 이 통로에만 쓰이고 닫히면 앱이 버린다.
    서버 쪽은 토큰을 ~/.pocketop/remote (0600) 에 두었다가 통로가 닫히면 소켓과 함께 지운다.
-4. 정한 시간이 지나거나 앱이 내리면(SIGTERM) 닫는다. 끊겨도 다시 붙지 않는다: 다시 여는 것은 사람이 한다.
+4. 앱이 내리면(SIGTERM) 닫는다. 초를 주었으면 그 시간이 지나도 닫는다 (0 은 한도 없음: 앱의 알림이 늘 보이고 거기서 닫는다). 끊겨도 다시 붙지 않는다: 다시 여는 것은 사람이 한다.
 
 앱에 주는 줄 (표준 출력): `@ready`, `@fail <까닭 한 줄>`, `@closed <까닭>`. 그 밖의 줄은 앱 로그로 간다.
 """
@@ -227,7 +227,7 @@ def main(argv):
     if resolving:
         argv = argv[1:]
     if not resolving and (len(argv) != 3 or not argv[1].isdigit()) or not HOST.fullmatch(argv[0]):
-        out("@fail " + t("쓰는 법: pocketop-remote <Host> <초> <닿을 곳>", "usage: pocketop-remote <Host> <seconds> <destination>"))
+        out("@fail " + t("쓰는 법: pocketop-remote <Host> <초, 0 이면 닫을 때까지> <닿을 곳>", "usage: pocketop-remote <Host> <seconds, 0 = until closed> <destination>"))
         return 2
     host = argv[0]
     if host not in hosts():
@@ -328,12 +328,12 @@ def main(argv):
                 out("@fail " + t("서버가 소켓 넘기기를 막음 (sshd 의 AllowStreamLocalForwarding)", "The server does not allow socket forwarding (sshd AllowStreamLocalForwarding)"))
                 return 1
     out("@ready")
-    until = time.monotonic() + seconds
+    until = time.monotonic() + seconds if seconds else None   # 0: 시간 한도 없음, 앱이 닫을 때까지 (앱의 알림이 늘 보인다)
     while True:
         if stop["why"]:
             close("stopped")
             return 0
-        if time.monotonic() >= until:
+        if until is not None and time.monotonic() >= until:
             close("time")
             return 0
         if p.poll() is not None:

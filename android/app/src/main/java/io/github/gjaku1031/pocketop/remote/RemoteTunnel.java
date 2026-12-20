@@ -12,7 +12,8 @@ import java.util.regex.Pattern;
 
 /**
  * 원격 통로 하나 (docs/REMOTE.md): 폰의 우분투가 서버로 {@code ssh -R} 을 걸어, 서버에서 폰의 {@code pocketop} 명령을 부르게 한다.
- * 사람이 {@code pocketop remote open <Host>} 로 열 때만 열리고, 닫기·시간 한도·연결 끊김·앱이 내려감 가운데 먼저 오는 것에 닫힌다.
+ * 사람이 {@code pocketop remote open <Host>} 로 열 때만 열리고, 닫기·연결 끊김·앱이 내려감(폰을 다시 켬 포함)·시간 한도(준 때만) 가운데 먼저 오는 것에 닫힌다.
+ * 기본은 시간 한도 없이 닫을 때까지다: 열려 있는 동안 폰 알림이 늘 보여({@link Display}) 사람이 잊지 않는다.
  * 다시 붙거나 앱이 다시 뜰 때 저절로 열지 않는다 (상태는 메모리에만 둔다).
  * <p>
  * 통로 토큰: 열 때마다 새로 짓고 서버에 건넨다. 앱의 명령 소켓은 첫 줄이 {@code pocketop-remote 1 <통로 토큰>} 이면 그 서버의 부름으로 받는다
@@ -24,8 +25,10 @@ import java.util.regex.Pattern;
 public final class RemoteTunnel {
     /** 원격 통로의 첫 줄 앞 (판 1) */
     public static final String HELLO = "pocketop-remote 1 ";
-    /** 시간 한도 (분): 주지 않으면, 가장 짧게, 가장 길게 */
-    public static final int DEFAULT_MINUTES = 60, MIN_MINUTES = 1, MAX_MINUTES = 720;
+    /** 시간 한도 없음 (닫을 때까지): {@link #open} 의 분에 주면 */
+    public static final int NO_LIMIT = 0;
+    /** 시간 한도 (분): 주면 가장 짧게, 가장 길게. 주지 않으면 {@link #NO_LIMIT} */
+    public static final int MIN_MINUTES = 1, MAX_MINUTES = 720;
     /** 셸에 그대로 쳐도 되고 ssh 의 옵션(-)·토큰(%)으로 읽히지 않는 Host 이름. 게스트의 pocketop-remote 와 같다 */
     static final Pattern HOST = Pattern.compile("[A-Za-z0-9_][A-Za-z0-9_.-]{0,63}");
 
@@ -44,7 +47,7 @@ public final class RemoteTunnel {
          * @param host    ~/.ssh/config 의 Host 이름 ({@link #HOST} 를 지났다)
          * @param destination 허용 창에 보인 닿을 곳 ({@link #resolve}). 프로그램이 다시 풀어 다르면 열지 않는다
          * @param token   통로 토큰 (프로그램의 표준 입력으로 준다)
-         * @param seconds 시간 한도. 프로그램도 이만큼 지나면 스스로 닫는다
+         * @param seconds 시간 한도. 프로그램도 이만큼 지나면 스스로 닫는다. 0 이면 한도 없음 (닫을 때까지)
          * @return 열린 통로
          * @throws IOException 열지 못함. 메시지는 사람이 읽을 한 줄 (앱의 언어)
          */
@@ -72,7 +75,7 @@ public final class RemoteTunnel {
 
         /**
          * @param host  서버 이름
-         * @param until 닫히는 때 (벽시계 ms)
+         * @param until 닫히는 때 (벽시계 ms). 0 이면 시간 한도 없음 (닫을 때까지)
          */
         void shown(String host, long until);
 
@@ -104,6 +107,12 @@ public final class RemoteTunnel {
     public static boolean validHost(String host) { return host != null && HOST.matcher(host).matches(); }
 
     /**
+     * @param minutes 사람이 준 분, 또는 {@link #NO_LIMIT}
+     * @return 시간 한도로 쓸 수 있으면 true
+     */
+    public static boolean validMinutes(int minutes) { return minutes == NO_LIMIT || minutes >= MIN_MINUTES && minutes <= MAX_MINUTES; }
+
+    /**
      * 이 Host 가 닿을 곳을 읽는다 (허용 창에 보이려고). 그 값을 {@link #open} 에 주면 통로 프로그램이 다시 읽어 같을 때만 연다.
      * @param host ~/.ssh/config 의 Host 이름
      * @return 닿을 곳 한 줄 ({@code user@hostname:port [via …]})
@@ -117,14 +126,14 @@ public final class RemoteTunnel {
     /**
      * 통로를 연다. 이미 다른 서버와 열려 있으면 열지 않는다. 열릴 때까지(서버에 붙고 소켓 넘기기가 될 때까지) 돌아오지 않는다.
      * @param host    ~/.ssh/config 의 Host 이름
-     * @param minutes 시간 한도 (분, {@link #MIN_MINUTES}~{@link #MAX_MINUTES})
+     * @param minutes 시간 한도 (분, {@link #MIN_MINUTES}~{@link #MAX_MINUTES}). {@link #NO_LIMIT} 이면 닫을 때까지
      * @param destination 사람이 허용 창에서 본 닿을 곳 ({@link #destination}). 지금 풀린 곳이 다르면 열지 않는다
      * @return 한 일 한 줄 (앱의 언어)
      * @throws IOException 열지 못함 (사람이 읽을 까닭)
      */
     public String open(String host, int minutes, String destination) throws IOException {
         if (!validHost(host)) throw new ShownFailure(Texts.get(R.string.remote_bad_host, host));
-        if (minutes < MIN_MINUTES || minutes > MAX_MINUTES) throw new ShownFailure(Texts.get(R.string.remote_bad_minutes, MIN_MINUTES, MAX_MINUTES));
+        if (!validMinutes(minutes)) throw new ShownFailure(Texts.get(R.string.remote_bad_minutes, MIN_MINUTES, MAX_MINUTES));
         if (!display.canShow()) throw new ShownFailure(Texts.get(R.string.remote_cannot_show));
         if (destination == null || destination.isEmpty()) throw new ShownFailure(Texts.get(R.string.remote_open_failed));
         String t;
@@ -148,8 +157,8 @@ public final class RemoteTunnel {
                     this.host = host;
                     this.token = t;
                     this.running = r;
-                    this.until = port.now() + minutes * 60_000L;
-                    this.untilWall = port.wall() + minutes * 60_000L;
+                    this.until = minutes == NO_LIMIT ? Long.MAX_VALUE : port.now() + minutes * 60_000L;
+                    this.untilWall = minutes == NO_LIMIT ? 0 : port.wall() + minutes * 60_000L;
                     this.generation++;
                 }
             }
@@ -159,7 +168,7 @@ public final class RemoteTunnel {
             throw new ShownFailure(Texts.get(R.string.remote_closed, host));
         }
         display.shown(host, untilWall);
-        return Texts.get(R.string.remote_opened, host, minutes);
+        return minutes == NO_LIMIT ? Texts.get(R.string.remote_opened_no_limit, host) : Texts.get(R.string.remote_opened, host, minutes);
     }
 
     /**
@@ -175,6 +184,7 @@ public final class RemoteTunnel {
     public synchronized String status() {
         check();
         if (running == null) return Texts.get(R.string.remote_none);
+        if (until == Long.MAX_VALUE) return Texts.get(R.string.remote_status_open_no_limit, host);
         return Texts.get(R.string.remote_status_open, host, Math.max(1, (until - port.now() + 59_999) / 60_000));
     }
 

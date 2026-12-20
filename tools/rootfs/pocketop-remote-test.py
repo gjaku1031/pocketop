@@ -214,6 +214,15 @@ class FakeSshTest(unittest.TestCase):
         self.assertTrue(self.calls()[-1].get("closed"), "가짜 ssh 가 표준 입력의 끝을 보고 끝났다")
         self.assertEqual([], wait_gone(str(self.tmp)), "ssh 가 남지 않는다")
 
+    def test_초가_0_이면_닫을_때까지_열려_있다(self):
+        p, _ = self.run_remote("dev", "0", "me@192.0.2.10:22", wait=False)
+        self.assertEqual("@ready", p.stdout.readline().strip())
+        time.sleep(2)
+        self.assertIsNone(p.poll(), "0 초는 곧바로 닫는 것이 아니라 한도 없음")
+        p.send_signal(signal.SIGTERM)
+        self.assertEqual("@closed stopped", p.stdout.readline().strip())
+        p.wait(10)
+
     def test_통로_밖의_것이_설정된_Host_는_ssh_를_잇지_않는다(self):
         for extra, word in (("remoteforward 127.0.0.1:9 127.0.0.1:22\n", "remoteforward"), ("localforward 127.0.0.1:9 127.0.0.1:22\n", "localforward"),
                             ("dynamicforward 127.0.0.1:1080\n", "dynamicforward"), ("forkafterauthentication yes\n", "forkafterauthentication"),

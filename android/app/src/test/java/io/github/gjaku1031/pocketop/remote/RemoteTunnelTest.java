@@ -22,6 +22,7 @@ class RemoteTunnelTest {
     boolean canShow = true;
     String to;
     final List<String> did = new ArrayList<>();
+    long shownUntil = -1;
     /** 허용 창에 보였다고 치는 닿을 곳 */
     static final String D = "me@192.0.2.10:22";
     final RemoteTunnel tunnel = new RemoteTunnel(new RemoteTunnel.Port() {
@@ -41,7 +42,7 @@ class RemoteTunnelTest {
         @Override public long wall() { return now; }
     }, new RemoteTunnel.Display() {
         @Override public boolean canShow() { return canShow; }
-        @Override public void shown(String host, long until) { did.add("shown " + host); }
+        @Override public void shown(String host, long until) { did.add("shown " + host); shownUntil = until; }
         @Override public void hidden() { did.add("hidden"); }
     });
 
@@ -68,6 +69,23 @@ class RemoteTunnelTest {
         tunnel.open("dev", 5, D);
         assertFalse(first.equals(token));
         assertNull(tunnel.server(RemoteTunnel.HELLO + first));
+    }
+
+    @Test void 한도_없이_열면_닫을_때까지_열려_있고_알림은_닫을_때까지로_보인다() throws IOException {
+        now = 1_000;
+        tunnel.open("dev", RemoteTunnel.NO_LIMIT, D);
+        assertEquals(List.of("start dev 0", "shown dev"), did, "통로 프로그램에도 한도 없음(0)");
+        assertEquals(0, shownUntil, "알림에는 닫힐 때가 없다");
+        assertTrue(tunnel.status().contains("한도 없음"), tunnel.status());
+        now += 30L * 24 * 3600_000;   // 한 달 뒤에도
+        assertFalse(tunnel.check());
+        assertEquals("dev", tunnel.server(RemoteTunnel.HELLO + token));
+        RemoteTunnel.Peer peer = tunnel.peer(RemoteTunnel.HELLO + token);
+        assertTrue(peer.open());
+        tunnel.close();
+        assertFalse(peer.open());
+        assertNull(tunnel.server(RemoteTunnel.HELLO + token));
+        assertTrue(did.contains("hidden"));
     }
 
     @Test void 시간이_지나면_토큰을_받지_않고_check_가_닫는다() throws IOException {
@@ -100,7 +118,7 @@ class RemoteTunnelTest {
     @Test void 이름과_시간은_좁게_받는다() {
         for (String bad : new String[]{"-oProxyCommand=x", "-p", "a b", "a%h", "", "a;b", "user@host", "x".repeat(65), null})
             assertThrows(IOException.class, () -> tunnel.open(bad, 10, D), String.valueOf(bad));
-        assertThrows(IOException.class, () -> tunnel.open("dev", 0, D));
+        assertThrows(IOException.class, () -> tunnel.open("dev", -1, D));
         assertThrows(IOException.class, () -> tunnel.open("dev", RemoteTunnel.MAX_MINUTES + 1, D));
         assertTrue(did.isEmpty(), "우분투에 닿지 않는다");
         assertTrue(RemoteTunnel.validHost("my-server.example_1"));

@@ -19,13 +19,24 @@ class RemoteCommandsTest {
         assertEquals(Exit.DENIED, denied.exit, denied.text);
         assertTrue(t.remoteDid.isEmpty(), "허용 전에는 우분투에 닿지 않는다");
         String msg = t.phone.messages.get(0);
-        assertTrue(msg.contains("우분투의 프로그램이") && msg.contains("\"dev\"") && msg.contains("60분"), msg);
+        assertTrue(msg.contains("우분투의 프로그램이") && msg.contains("\"dev\"") && msg.contains("닫을 때까지(폰 알림의 닫기"), "분을 주지 않으면 닫을 때까지: " + msg);
         assertTrue(msg.contains("실제로 닿을 곳: \"me@192.0.2.10:22\"") && msg.contains("묻지 않고"), "닿을 곳과 묻지 않고 도는 것을 보인다: " + msg);
         t.phone.allow = true;
         Reply ok = t.run(Entrance.GUEST, "remote", "open", "dev", "15").reply();
         assertEquals(Exit.OK, ok.exit, ok.text);
         assertEquals(List.of("start dev 900", "shown dev"), t.remoteDid);
         assertEquals("me@192.0.2.10:22", t.remoteTo, "창에 보인 곳을 통로 프로그램에 준다");
+        assertTrue(t.phone.messages.get(1).contains("15분 동안"), t.phone.messages.get(1));
+        assertTrue(t.run(Entrance.GUEST, "remote", "status").reply().text.contains("분 남음"));
+        t.run(Entrance.GUEST, "remote", "close");
+        Reply open = t.run(Entrance.GUEST, "remote", "open", "dev").reply();
+        assertEquals(Exit.OK, open.exit, open.text);
+        assertTrue(open.text.contains("닫을 때까지"), open.text);
+        assertTrue(t.remoteDid.contains("start dev 0"), "분을 주지 않으면 한도 없음: " + t.remoteDid);
+        assertTrue(t.run(Entrance.GUEST, "remote", "status").reply().text.contains("시간 한도 없음"));
+        t.run(Entrance.GUEST, "remote", "close");
+        assertEquals(Exit.OK, t.run(Entrance.GUEST, "remote", "open", "dev", "--minutes", "5").reply().exit);
+        assertTrue(t.remoteDid.contains("start dev 300"), "--minutes 를 줄 때만 한도: " + t.remoteDid);
     }
 
     @Test void 통로_밖의_것이_설정된_Host_는_묻기_전에_거절한다() {
