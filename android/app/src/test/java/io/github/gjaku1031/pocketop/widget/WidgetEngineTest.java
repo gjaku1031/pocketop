@@ -11,7 +11,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
 
-/** 위젯의 값을 언제 읽는가 (결정 38): 보이는 동안만 앱에 든 원천을 연다 */
+/** 위젯의 값을 언제 읽는가: 보이는 동안만 앱에 든 원천을 연다 */
 class WidgetEngineTest {
     private final Map<String, String> screen = new HashMap<>();
     private final List<String> drawn = new ArrayList<>();

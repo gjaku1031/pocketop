@@ -9,7 +9,7 @@ import java.util.Map;
 import java.util.function.Consumer;
 
 /**
- * 위젯의 값을 언제 읽는가 (결정 38). 그리는 것은 {@link Screen} 이 한다.
+ * 위젯의 값을 언제 읽는가: 보이는 동안만 읽어 폰 화면이 가려진 뒤에 힘을 쓰지 않는다. 그리는 것은 {@link Screen} 이 한다.
  * <ul>
  * <li>보이는 동안({@link #start}~{@link #stop})만 원천을 열어 둔다.</li>
  * <li>앱에 든 원천은 값이 바뀔 때 스스로 알린다. 같은 원천을 여러 위젯이 써도 한 번만 연다.</li>
