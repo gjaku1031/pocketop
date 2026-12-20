@@ -6,7 +6,7 @@ import java.util.Collections;
 import java.util.List;
 
 /**
- * 명령 코어의 명령 하나 (#301·#302, ADR-0070). 같은 명령이 게스트 명령 {@code pocketop} 이자 디버그 인텐트 {@code pocketop "<명령>"}(개발 VM)이다:
+ * 명령 코어의 명령 하나 (ADR-0070). 같은 명령이 게스트 명령 {@code pocketop} 이자 디버그 인텐트 {@code pocketop "<명령>"}(개발 VM)이다:
  * 이름·설명·인자·위험 여부·등급을 한 곳에 적고 모든 입구(설정 화면, 게스트 명령 {@code pocketop}, adb)와 도움말·docs/COMMANDS.md 가 같이 읽는다.
  * 안드로이드 API 를 쓰지 않는다 (CommandsTest).
  * <pre>Command.of("settings_set", "설정 바꾸기").fromServer().desc("…").str("key", "설정 키").str("value", "새 값").grade(Grade.DEVELOPER).body(call -> …)</pre>
@@ -24,13 +24,40 @@ public final class Command {
     }
 
     /** 명령의 몸통. 아무 스레드에서나 불린다 (게스트 명령의 연결 스레드·설정 화면의 뒷 스레드·디버그 인텐트의 뒷 스레드) */
-    public interface Body { Reply run(Call call) throws Exception; }
+    public interface Body {
+        /**
+         * 명령의 일을 한다. 인자 확인·등급·폰 허용은 코어가 이미 지났다.
+         *
+         * @param call 이 부름 (인자와 부른 쪽에 닿는 길)
+         * @return 부른 쪽에 줄 답
+         * @throws Exception 실패. 코어가 사용자 글 한 줄로 바꾸고 원문은 로그로 보낸다 ({@link Call.BadArgs} 는 글 그대로)
+         */
+        Reply run(Call call) throws Exception;
+    }
 
     /** 명령의 부름을 보고 글 하나를 낸다 ({@link #check}·{@link #warn}) */
-    public interface Say { String text(Call call) throws Exception; }
+    public interface Say {
+        /**
+         * 이 부름에 맞는 글을 만든다.
+         *
+         * @param call 이 부름
+         * @return 글 (부른 쪽의 언어), 낼 것이 없으면 null
+         * @throws Exception 글을 만들지 못했다 (코어가 실패로 답한다)
+         */
+        String text(Call call) throws Exception;
+    }
 
     /** 명령의 부름을 보고 폰 허용을 받을지 정한다 ({@link #asksWhen}) */
-    public interface Ask { boolean now(Call call) throws Exception; }
+    public interface Ask {
+        /**
+         * 이 부름이 폰 허용을 받아야 하는가.
+         *
+         * @param call 이 부름
+         * @return 받아야 하면 true
+         * @throws Exception 틀린 인자면 {@link Call.BadArgs}
+         */
+        boolean now(Call call) throws Exception;
+    }
 
     /** 인자 하나 */
     public static final class Param {
@@ -62,15 +89,55 @@ public final class Command {
 
     private Command(String name, String title) { this.name = name; this.title = title; }
 
+    /**
+     * 명령 선언을 시작한다. 이어 적은 뒤 {@link Commands#add} 로 넣는다.
+     *
+     * @param name  선언 이름, 소문자와 {@code _} ({@code settings_set})
+     * @param title 사람이 읽는 짧은 이름 (폰 모달·머리줄, 앱의 언어)
+     * @return 새 선언
+     */
     public static Command of(String name, String title) { return new Command(name, title); }
 
+    /**
+     * 도움말과 docs/COMMANDS.md 에 보일 설명을 적는다.
+     *
+     * @param d 설명 (앱의 언어, 여러 문장 가능)
+     * @return 이 선언 (이어 적기)
+     */
     public Command desc(String d) { description = d; return this; }
-    /** 꼭 줘야 하는 글 인자 */
+    /**
+     * 꼭 줘야 하는 글 인자.
+     *
+     * @param name 인자 이름
+     * @param desc 설명 (앱의 언어)
+     * @return 이 선언 (이어 적기)
+     */
     public Command str(String name, String desc) { return param(name, "string", desc, true, null); }
-    /** 안 줘도 되는 글 인자 */
+    /**
+     * 안 줘도 되는 글 인자.
+     *
+     * @param name 인자 이름
+     * @param desc 설명 (앱의 언어)
+     * @return 이 선언 (이어 적기)
+     */
     public Command optStr(String name, String desc) { return param(name, "string", desc, false, null); }
-    /** 고를 값이 정해진 글 인자 */
+    /**
+     * 고를 값이 정해진 글 인자. 도움말이 값들을 보인다.
+     *
+     * @param name     인자 이름
+     * @param desc     설명 (앱의 언어)
+     * @param required 꼭 줘야 하면 true
+     * @param choices  받는 값들
+     * @return 이 선언 (이어 적기)
+     */
     public Command choice(String name, String desc, boolean required, String... choices) { return param(name, "string", desc, required, choices); }
+    /**
+     * 안 줘도 되는 정수 인자.
+     *
+     * @param name 인자 이름
+     * @param desc 설명 (앱의 언어)
+     * @return 이 선언 (이어 적기)
+     */
     public Command optInt(String name, String desc) { return param(name, "integer", desc, false, null); }
     /**
      * 꼭 줘야 하는 정수 인자.
@@ -79,7 +146,21 @@ public final class Command {
      * @return 이 선언 (이어 적기)
      */
     public Command integer(String name, String desc) { return param(name, "integer", desc, true, null); }
+    /**
+     * 안 줘도 되는 참·거짓 인자 (차례로 준 낱말로도 받는다. 이름으로만 받으려면 {@link #optFlag}).
+     *
+     * @param name 인자 이름
+     * @param desc 설명 (앱의 언어)
+     * @return 이 선언 (이어 적기)
+     */
     public Command optBool(String name, String desc) { return param(name, "boolean", desc, false, null); }
+    /**
+     * 꼭 줘야 하는 참·거짓 인자.
+     *
+     * @param name 인자 이름
+     * @param desc 설명 (앱의 언어)
+     * @return 이 선언 (이어 적기)
+     */
     public Command bool(String name, String desc) { return param(name, "boolean", desc, true, null); }
 
     /**
@@ -147,7 +228,11 @@ public final class Command {
         return this;
     }
 
-    /** 폰 모달에서 '허용' 을 눌러야 도는 명령 (#301: 초기화·백업·토큰 지우기·우분투 교체). 등급은 {@link Grade#PHONE} 이 된다 */
+    /**
+     * 폰 모달에서 '허용' 을 눌러야 도는 명령 (초기화·백업·토큰 지우기·우분투 교체처럼 되돌릴 수 없는 일). 등급은 {@link Grade#PHONE} 이 된다.
+     *
+     * @return 이 선언 (이어 적기)
+     */
     public Command dangerous() { dangerous = true; if (grade == null) grade = Grade.PHONE; serverStillOk(); return this; }
 
     /**
@@ -173,6 +258,8 @@ public final class Command {
     /**
      * 위험한 명령인데 물을지와 무엇을 물을지가 하다 보아야 나온다 (확장, ADR-0055): 허용은 몸통이 부르는 쪽이 제 확인창으로 받는다.
      * 코어는 묻지 않는다. 언제 묻는지는 명령의 설명에 적는다
+     *
+     * @return 이 선언 (이어 적기)
      */
     public Command asksItself() { dangerous = true; asksItself = true; serverStillOk(); return this; }
     /**
@@ -182,20 +269,55 @@ public final class Command {
      * @return 이 선언 (이어 적기)
      */
     public Command asksWhen(Ask when) { asks = when; return this; }
-    /** 설정을 바꾸는 명령: 화면과 명령줄에서 같이 와도 하나씩 돈다 ({@link Commands#run}). 사람을 기다리는 일은 몸통에서 하지 않는다 */
+    /**
+     * 설정을 바꾸는 명령: 화면과 명령줄에서 같이 와도 하나씩 돈다 ({@link Commands#run}). 사람을 기다리는 일은 몸통에서 하지 않는다.
+     *
+     * @return 이 선언 (이어 적기)
+     */
     public Command inTurn() { inTurn = true; return this; }
+    /**
+     * 오래 걸리는 명령으로 둔다 ({@link Run#TASK}): 끝날 때까지 진행을 한 줄씩 알린다.
+     *
+     * @return 이 선언 (이어 적기)
+     */
     public Command task() { run = Run.TASK; return this; }
+    /**
+     * 부른 쪽을 끝내는 일로 둔다 ({@link Run#SCHEDULED}): 예약하고 바로 답한다.
+     *
+     * @return 이 선언 (이어 적기)
+     */
     public Command scheduled() { run = Run.SCHEDULED; return this; }
-    /** 할 수 없으면 그 까닭을 내는 검사 (할 수 있으면 null). 위험한 명령이면 사람에게 묻기 전에 본다: 허용받고서 못 한다고 하지 않게 */
+    /**
+     * 할 수 없으면 그 까닭을 내는 검사 (할 수 있으면 null). 위험한 명령이면 사람에게 묻기 전에 본다: 허용받고서 못 한다고 하지 않게.
+     *
+     * @param why 까닭 글을 내는 것 (할 수 있으면 null 을 낸다)
+     * @return 이 선언 (이어 적기)
+     */
     public Command check(Say why) { check = why; return this; }
-    /** 허용 모달에 인자 대신 보일 글: 무엇이 지워지고 무엇이 남는지 */
+    /**
+     * 허용 모달에 인자 대신 보일 글: 무엇이 지워지고 무엇이 남는지.
+     *
+     * @param text 모달 본문을 내는 것 (앱의 언어)
+     * @return 이 선언 (이어 적기)
+     */
     public Command warn(Say text) { warning = text; return this; }
+    /**
+     * 명령의 몸통을 단다. 명령마다 꼭 있어야 한다.
+     *
+     * @param b 몸통
+     * @return 이 선언 (이어 적기)
+     */
     public Command body(Body b) { body = b; return this; }
 
+    /** @return 설명 (앱의 언어), 적지 않았으면 "" */
     public String description() { return description; }
+    /** @return 선언한 차례의 인자들 (바꿀 수 없는 목록) */
     public List<Param> params() { return Collections.unmodifiableList(params); }
+    /** @return 폰 허용을 받는 명령인가 ({@link #dangerous}·{@link #asksItself}) */
     public boolean isDangerous() { return dangerous; }
+    /** @return 허용을 몸통이 스스로 받는가 ({@link #asksItself}) */
     public boolean isAskingItself() { return asksItself; }
+    /** @return 하나씩 도는 명령인가 ({@link #inTurn}) */
     public boolean isInTurn() { return inTurn; }
     /**
      * 개발 컴퓨터의 adb 디버그 입구({@link Entrance#ADB})에서만 부를 수 있다: 게스트·서버에서는 {@link Gate} 가 거절하고 도움말에도 보이지 않는다
@@ -213,6 +335,7 @@ public final class Command {
     public boolean takesPath() { return paths; }
     /** @return 화면을 빼앗는 명령인가 ({@link #takesScreen}) */
     public boolean isTakingScreen() { return takesScreen; }
+    /** @return 언제 답하는가 (기본 {@link Run#NOW}) */
     public Run run() { return run; }
     /** @return 선언한 등급. 아직 정하지 않은 선언이면 null */
     public Grade grade() { return grade; }

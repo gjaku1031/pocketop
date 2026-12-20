@@ -6,39 +6,63 @@ import io.github.gjaku1031.pocketop.text.Texts;
 import java.io.IOException;
 
 /**
- * 업데이트 명령 (#301 기능 표 "업데이트 확인·받기·채널 → 명령 / 설치는 폰", "업데이트 토큰 → 폰 모달").
+ * 업데이트 명령: 확인·받기는 명령, 설치는 폰, 토큰은 폰 모달.
  * 토큰은 명령 인자로 받지 않는다: {@code pocketop update token set} 이 폰 모달로 받아 Pocketop 안에서만 저장한다 (ADR-0013 개정).
- * 토큰 지우기는 위험한 명령이다 (폰 모달의 '허용' 뒤에만). 채널은 설정이다: {@code settings_set updateChannel} (#28, ADR-0039).
+ * 토큰 지우기는 위험한 명령이다 (폰 모달의 '허용' 뒤에만). 채널은 설정이다: {@code settings_set updateChannel} (ADR-0039).
  */
 public final class UpdateCommands {
     /** 업데이트 일꾼. 운영은 update.Updater (메인 스레드) */
     public interface Port {
-        /** 지금 상태 여러 줄: 깔린 판, 새 버전·받기·설치 상태, 토큰 */
+        /** @return 지금 상태 여러 줄: 깔린 판, 새 버전·받기·설치 상태, 토큰 */
         String status();
-        /** 최신 릴리스를 확인하고 끝난 뒤의 상태를 돌려준다 */
+        /**
+         * 최신 릴리스를 확인한다. 끝날 때까지 막는다.
+         *
+         * @return 끝난 뒤의 상태 ({@link #status} 와 같은 꼴)
+         * @throws InterruptedException 기다리는 동안 스레드가 끊겼다
+         */
         String check() throws InterruptedException;
-        /** 지금 단계: idle·checking·latest·available·downloading·ready·installing·failed */
+        /** @return 지금 단계: idle·checking·latest·available·downloading·ready·installing·failed */
         String phase();
-        /** 받는 중이면 진행률 0~100 */
+        /** @return 받는 중이면 진행률 0~100 */
         int percent();
-        /** 새 버전의 판 번호 (모르면 0) */
+        /** @return 새 버전의 판 번호 (versionCode), 모르면 0 */
         int newVersion();
         /** 새 버전 받기를 시작한다 */
         void download();
         /** 받아 둔 APK 의 설치를 시작한다: 시스템 설치 확인 창이 필요하다 */
         void install();
-        /** 설치 확인 창을 다시 여는 요청을 Pocketop 알림에 세운다 (Pocketop 이 앞에 없으면 확인 창이 저절로 뜨지 못한다) */
+        /**
+         * 설치 확인 창을 다시 여는 요청을 Pocketop 알림에 세운다 (Pocketop 이 앞에 없으면 확인 창이 저절로 뜨지 못한다).
+         *
+         * @param version 깔 판의 versionCode
+         */
         void askInstall(int version);
         /** 설치가 끝났거나 그만뒀다: 그 요청을 거둔다 */
         void installOver();
+        /** @return 업데이트 토큰이 저장돼 있는가 */
         boolean hasToken();
-        /** 토큰을 저장한다 (Keystore 로 암호화). 저장하지 못하면 IOException */
+        /**
+         * 토큰을 저장한다 (Keystore 로 암호화).
+         *
+         * @param token 받은 토큰 (부른 쪽이 다 쓰고 지운다)
+         * @throws IOException          저장하지 못했다
+         * @throws InterruptedException 기다리는 동안 스레드가 끊겼다
+         */
         void saveToken(char[] token) throws IOException, InterruptedException;
+        /** 저장한 토큰을 지운다 */
         void clearToken();
     }
 
     private UpdateCommands() { }
 
+    /**
+     * 업데이트 명령을 넣는다.
+     *
+     * @param cs   넣을 명령 코어
+     * @param port 업데이트 일꾼
+     * @param jobs 예약한 일 (설치는 Pocketop 을 내리므로 예약한다)
+     */
     public static void add(Commands cs, Port port, Jobs jobs) {
         cs.add(Command.of("update_status", Texts.get(R.string.update_status_title)).fromServer().grade(Grade.ALWAYS)
                 .desc(Texts.get(R.string.update_status_desc))

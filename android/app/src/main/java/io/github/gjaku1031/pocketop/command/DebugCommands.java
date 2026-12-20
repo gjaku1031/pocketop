@@ -23,10 +23,10 @@ import java.util.function.Consumer;
  * 나머지 진단은 이 등록표의 낱말로 남아 명령 {@code debug <낱말> [글]} 이 부른다 ({@link #add}: 등급 개발자 옵션, adb 입구만).
  * 옛 키로 보내면 돌리지 않고 옮긴 곳을 답한다.
  * <p>
- * PocketopActivity 의 두 진입점은 넘기기만 한다: Pocketop 이 떠 있지 않을 때 보낸 인텐트는 onCreate 로, 떠 있으면 onNewIntent 로 온다 (#158).
+ * PocketopActivity 의 두 진입점은 넘기기만 한다: Pocketop 이 떠 있지 않을 때 보낸 인텐트는 onCreate 로, 떠 있으면 onNewIntent 로 온다.
  * 실행은 메인 스레드에 미룬다: onCreate 가 세션에 붙고 모니터 화면을 띄우고 Activity 가 앞에 나온 뒤에 돈다.
  * <p>
- * 낱말 → 처리기 등록표 (#483): 여기는 꺼내기·관문·답 줄만 하고, 낱말의 해석과 실행은 각 주인이 붙인 처리기
+ * 낱말 → 처리기 등록표: 여기는 꺼내기·관문·답 줄만 하고, 낱말의 해석과 실행은 각 주인이 붙인 처리기
  * ({@link DebugWords} 의 해석 + 주인의 일)가 한다. 붙이는 곳은 PocketopActivity({@code PocketopDebugWords})와 폰 화면({@code PhoneScreen#attachDebug}).
  * 낱말은 {@link #AREAS} 에 늘 있다: 주인이 떨어져 있으면 '모르는 명령' 이 아니라 '폰 화면 없음' 같은 주인 없음 답이다.
  */
@@ -49,7 +49,7 @@ public final class DebugCommands {
     public static final String GUICMD = "guicmd", MOON = "moon", FONT = "font";
     /** 끝나야 답하는 낱말 (연결 순간 경주: 뒷 스레드에서 돌고 끝나면 답) */
     public static final String RACE = "race";
-    /** 닫혀 있을 때의 답 (#231, #28) */
+    /** 닫혀 있을 때의 답 */
     static final String CLOSED = "실패: 디버그 인텐트는 설정의 개발자 옵션을 켜야 받음 (무시)";
     /** 주인 없음 답: 폰 화면의 낱말 (usage·headline·toast·page·monitor·notice·widget, 폰 화면이 떨어진 뒤) */
     static final String NO_POCKETOP = "폰 화면 없음";
@@ -79,10 +79,26 @@ public final class DebugCommands {
     private static final String[] LATER_AREAS = {RACE};
 
     /** 처리기 하나: 받은 글을 해석해 일을 하고 답 한 줄. 받는 글은 낱말 뒤 글 (앞뒤 공백 없음) */
-    public interface Word { String run(String rest); }
+    public interface Word {
+        /**
+         * 낱말 하나를 처리한다. 메인 스레드에서 불린다.
+         *
+         * @param rest 낱말 뒤 글 (앞뒤 공백 없음, 없으면 "")
+         * @return 답 한 줄 (한국어 로그 줄)
+         */
+        String run(String rest);
+    }
 
     /** 끝나야 답하는 처리기 (pocketop·race): 뒷 스레드에서 돌고 끝나면 answer 에 답 */
-    public interface Later { void run(String command, Consumer<String> answer); }
+    public interface Later {
+        /**
+         * 끝나야 답하는 일을 시작한다. 뒷 스레드에서 불리고, 끝나면 answer 를 한 번 부른다.
+         *
+         * @param command 낱말 뒤 글
+         * @param answer  답 한 줄을 받는 것
+         */
+        void run(String command, Consumer<String> answer);
+    }
 
     /** 인텐트의 문자열 extra 를 꺼내며 지운다 (진짜는 Intent, 시험은 Map) */
     interface Extras { String take(String key); }
@@ -106,7 +122,9 @@ public final class DebugCommands {
     private Later pocketop;
 
     /**
-     * @param main 메인 스레드에서 다음 차례에 돌리기
+     * 디버그 인텐트의 받는 곳을 만든다.
+     *
+     * @param main 메인 스레드에서 다음 차례에 돌리기 (낱말은 Activity 가 앞에 나온 뒤에 돈다)
      * @param reply 답 한 줄 남기기 (운영: logcat 태그 Pocketop)
      * @param open 개발자 옵션이 켜졌는가 (ADR-0039). 인텐트는 앱을 앞으로 가져오므로 꺼져 있으면 명령을 꺼내기만 하고 돌리지 않는다.
      *                   보내는 쪽은 DUMP 권한을 단 입구({@link #DOOR})로 가려 폰의 다른 앱은 막는다
@@ -226,23 +244,43 @@ public final class DebugCommands {
 
     private static boolean door(Intent i) { return i.getComponent() != null && door(i.getComponent().getClassName()); }
 
-    /** onCreate 에서 */
+    /**
+     * PocketopActivity.onCreate 에서 받은 인텐트를 넘긴다. 디버그 입구로 온 것만 본다.
+     *
+     * @param i           Activity 를 띄운 인텐트, 없으면 null
+     * @param firstCreate 처음 만들어졌으면 true (복원이면 false: 같은 명령을 다시 돌리지 않는다)
+     */
     public void created(Intent i, boolean firstCreate) {
         if (i != null && door(i)) created(extras(i), fromHistory(i), firstCreate);
     }
 
-    /** onNewIntent 에서. 디버그 명령이었으면 true: 아니면(최근 앱 목록에서 다시 연 것 포함) PocketopActivity 가 폰 화면을 시작 페이지로 (#102) */
+    /**
+     * PocketopActivity.onNewIntent 에서 받은 인텐트를 넘긴다.
+     *
+     * @param i 새로 온 인텐트
+     * @return 디버그 명령이었으면 true. false 면(최근 앱 목록에서 다시 연 것 포함) PocketopActivity 가 폰 화면을 시작 페이지로 돌린다
+     */
     public boolean newIntent(Intent i) { return door(i) && newIntent(extras(i), fromHistory(i)); }
 
     /**
      * onCreate: 처음 만들어질 때만. 복원(savedInstanceState 있음)에서 같은 명령을 다시 돌리지 않는다 (예: moon pair).
      * 최근 앱 목록에서 다시 연 것도 건너뛴다: 처음 띄운 인텐트(디버그 extra 포함)가 그대로 다시 온다
+     *
+     * @param e           인텐트의 extra
+     * @param fromHistory 최근 앱 목록에서 다시 연 것이면 true
+     * @param firstCreate 처음 만들어졌으면 true
      */
     public void created(Extras e, boolean fromHistory, boolean firstCreate) {
         if (firstCreate && !fromHistory) take(e);
     }
 
-    /** onNewIntent: 최근 앱 목록에서 다시 연 것은 명령으로 보지 않는다. 디버그 명령이었으면 true */
+    /**
+     * onNewIntent: 최근 앱 목록에서 다시 연 것은 명령으로 보지 않는다.
+     *
+     * @param e           인텐트의 extra
+     * @param fromHistory 최근 앱 목록에서 다시 연 것이면 true
+     * @return 디버그 명령이었으면 true
+     */
     public boolean newIntent(Extras e, boolean fromHistory) {
         return !fromHistory && take(e);
     }

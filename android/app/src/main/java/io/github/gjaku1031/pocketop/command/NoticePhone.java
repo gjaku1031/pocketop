@@ -17,6 +17,11 @@ import java.util.concurrent.TimeUnit;
 public final class NoticePhone implements Phone {
     private final Notices notices;
 
+    /**
+     * 알림 묶음 위에 폰 모달로 묻는 길을 만든다.
+     *
+     * @param notices Pocketop 알림 (요청의 줄)
+     */
     public NoticePhone(Notices notices) { this.notices = notices; }
 
     @Override public boolean approve(String title, String message) throws InterruptedException, IOException {

@@ -7,56 +7,99 @@ import io.github.gjaku1031.pocketop.text.Texts;
 import java.io.IOException;
 
 /**
- * 우분투(게스트) 명령 (#301 기능 표 "우분투 갱신 → 오래 걸리는 명령", "우분투 처음 설치·교체 → adb (교체는 예약 + 폰 허용)").
+ * 우분투(게스트) 명령: 갱신은 오래 걸리는 명령, 다시 설치(교체)는 예약 + 폰 허용.
  * 실제 일은 {@code guest.GuestInstall} 이 한다 (프로세스에 하나, 한 번에 한 가지). 처음 설치는 여기 없다: 우분투가 없으면
  * 명령을 부를 게스트도 없다 — 디버그 인텐트 {@code debug guest base} 로 한다.
  */
 public final class GuestCommands {
     /** 우분투 설치 일꾼. 운영은 guest.GuestInstall */
     public interface Port {
-        /** 한 줄 상태: 우분투 판·게스트 판·데스크탑·도는 일 */
+        /** @return 한 줄 상태: 우분투 판·게스트 판·데스크탑·도는 일 */
         String status();
-        /** 갱신(pocketop-guest-setup 다시)을 시작한다. 이미 다른 일이 돌면 false */
+        /**
+         * 갱신(pocketop-guest-setup 다시)을 시작한다. 일은 뒤에서 돈다.
+         *
+         * @return 시작했으면 true, 이미 다른 일이 돌면 false
+         */
         boolean startRefresh();
-        /** 데스크탑 설치(2단계)를 시작한다. 이미 다른 일이 돌면 false */
+        /**
+         * 데스크탑 설치(2단계)를 시작한다.
+         *
+         * @return 시작했으면 true, 이미 다른 일이 돌면 false
+         */
         boolean startDesktop();
-        /** 데스크탑 지우기를 시작한다. 이미 다른 일이 돌면 false */
+        /**
+         * 데스크탑 지우기를 시작한다.
+         *
+         * @return 시작했으면 true, 이미 다른 일이 돌면 false
+         */
         boolean startDesktopRemove();
-        /** Windows 프로그램 준비(앞 판에서 켠 Wine 마저 깔기)를 다시 시작한다. 시작하지 못하면 그 까닭, 됐으면 null */
+        /**
+         * Windows 프로그램 준비(앞 판에서 켠 Wine 마저 깔기)를 다시 시작한다.
+         *
+         * @return 시작하지 못하면 그 까닭 (사용자 글), 됐으면 null
+         */
         String startWineFinish();
-        /** Windows 프로그램 준비가 붙잡은 데스크톱을 바로 연다 ('나중에'). 붙잡고 있지 않았으면 false */
+        /**
+         * Windows 프로그램 준비가 붙잡은 데스크톱을 바로 연다 ('나중에').
+         *
+         * @return 열었으면 true, 붙잡고 있지 않았으면 false
+         */
         boolean wineLater();
-        /** 데스크탑을 내린다 / 내린 것을 다시 띄운다 */
+        /** 데스크탑을 내린다 (우분투를 만지는 일 앞에) */
         void closeDesktop();
+        /** 내린 데스크탑을 다시 띄운다 */
         void reopenDesktop();
-        /** 우분투를 만지는 일이 돌고 있으면 그 이름 (백업 포함), 아니면 null */
+        /** @return 우분투를 만지는 일이 돌고 있으면 그 이름 (백업 포함), 아니면 null */
         String busy();
+        /** @return 우분투가 깔려 있어 게스트 프로그램을 띄울 수 있는가 */
         boolean installed();
-        /** 다시 설치하면 지워지는 우분투가 있다. 망가져서 installed 가 아닌 것도 (지우는 쪽과 같은 기준) */
+        /** @return 다시 설치하면 지워지는 우분투가 있는가. 망가져서 installed 가 아닌 것도 (지우는 쪽과 같은 기준) */
         boolean replaces();
+        /** @return 데스크탑(2단계)이 깔려 있는가 */
         boolean hasDesktop();
-        /** 데스크탑을 깔 때 적은 패키지 목록이 있어 지울 수 있다 */
+        /** @return 데스크탑을 깔 때 적은 패키지 목록이 있어 지울 수 있는가 */
         boolean desktopRemovable();
-        /** 용량 한 줄 (재는 데 몇 초 걸린다) */
+        /** @return 용량 한 줄 (재는 데 몇 초 걸린다: 뒷 스레드에서 부른다) */
         String size();
+        /** @return 설치 일꾼의 일이 돌고 있는가 */
         boolean running();
-        /** 지금 단계와 진행 (사람이 읽는 글) */
+        /** @return 지금 단계와 진행 (사람이 읽는 글) */
         String step();
-        /** 마지막 일이 실패했으면 그 까닭, 아니면 null */
+        /** @return 마지막 일이 실패했으면 그 까닭, 아니면 null */
         String error();
-        /** 설치 로그의 끝 몇 줄 */
+        /**
+         * 설치 로그의 끝을 읽는다.
+         *
+         * @param lines 몇 줄 (1 이상)
+         * @return 끝 줄들을 줄바꿈으로 이은 글 (로그가 없으면 "")
+         */
         String logTail(int lines);
         /**
-         * 우분투를 새 base 로 갈아 끼우기 시작한다 (1단계 다시). keepHome 이면 /home/ubuntu 를 새 우분투로 옮기고, 아니면 전부 지운다.
-         * 시작하지 못하면 그 까닭, 됐으면 null. 게스트 프로그램(이 명령을 부른 쪽 포함)은 모두 멈춘다
+         * 우분투를 새 base 로 갈아 끼우기 시작한다 (1단계 다시). 게스트 프로그램(이 명령을 부른 쪽 포함)은 모두 멈춘다.
+         *
+         * @param keepHome true 면 /home/ubuntu 를 새 우분투로 옮기고, false 면 전부 지운다
+         * @return 시작하지 못하면 그 까닭, 됐으면 null
          */
         String startReplace(boolean keepHome);
-        /** 다시 설치를 멈춘다. 쓰던 우분투를 바꾸기 시작했거나 다시 설치하는 중이 아니면 false */
+        /**
+         * 다시 설치를 멈춘다.
+         *
+         * @return 멈췄으면 true. 쓰던 우분투를 바꾸기 시작했거나 다시 설치하는 중이 아니면 false
+         */
         boolean stopReplace();
     }
 
     private GuestCommands() { }
 
+    /**
+     * 우분투 명령(상태·갱신·데스크탑 설치·지우기·다시 설치 …)을 넣는다.
+     *
+     * @param cs    넣을 명령 코어
+     * @param port  우분투 설치 일꾼
+     * @param jobs  예약한 일 (다시 설치는 부른 게스트를 멈추므로 예약한다)
+     * @param facts 허용 창에 보일 사실 (마지막 백업, 모니터가 열려 있는지)
+     */
     public static void add(Commands cs, Port port, Jobs jobs, UbuntuFacts facts) {
         cs.add(Command.of("ubuntu_status", Texts.get(R.string.ubuntu_status_title)).fromServer().grade(Grade.ALWAYS)
                 .desc(Texts.get(R.string.ubuntu_status_desc))

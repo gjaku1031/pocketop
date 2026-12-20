@@ -57,7 +57,12 @@ public final class NotCommands {
         return null;
     }
 
-    /** @return 이 일은 명령으로 하지 못한다는 한 줄과 폰에서 할 곳 (앱의 언어) */
+    /**
+     * 명령으로 하지 못하는 일의 거절 글을 만든다.
+     *
+     * @param i 명령이 아닌 일
+     * @return 이 일은 명령으로 하지 못한다는 한 줄과 폰에서 할 곳 (앱의 언어)
+     */
     public static String why(Item i) { return Texts.get(R.string.not_cmd_refused, i.what(), i.where()); }
 
     /**

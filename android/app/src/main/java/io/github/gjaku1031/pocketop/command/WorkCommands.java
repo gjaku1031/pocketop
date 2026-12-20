@@ -43,6 +43,8 @@ public final class WorkCommands {
     private WorkCommands() { }
 
     /**
+     * 일 목록·화면 찍기 명령을 넣는다.
+     *
      * @param cs   채울 명령 코어
      * @param port 진행 중인 일과 화면 찍기 (문서를 만들 때는 null)
      */

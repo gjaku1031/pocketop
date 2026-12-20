@@ -12,18 +12,35 @@ import java.util.regex.Pattern;
 import java.util.regex.PatternSyntaxException;
 
 /**
- * 로그 명령 (#301 기능 표 "앱·터미널·데스크탑 로그 보기, 로그 내보내기"): {@code log read}·{@code log export}.
+ * 로그 명령 (앱·터미널·데스크탑 로그 보기, 로그 내보내기): {@code log read}·{@code log export}.
  * 폰 화면의 '앱 로그'·'터미널 로그'·'데스크탑 로그' 타일이 보이던 것(logcat 의 Pocketop 줄)과 files/ 의 로그 파일 끝을 읽는다.
  * 줄마다 비밀 값(토큰·주소의 비밀)을 가린다 — 가리기는 {@link Port} 쪽이 한다 (로그 내보내기와 같은 규칙).
  */
 public final class LogCommands {
     /** 로그를 읽는 곳. 운영은 logcat 과 앱의 files/ */
     public interface Port {
-        /** logcat 의 Pocketop(이 앱 uid) 줄들, 오래된 것부터. tag 는 태그 정규식 (null 이면 전부) */
+        /**
+         * logcat 의 Pocketop(이 앱 uid) 줄들을 읽는다.
+         *
+         * @param tag 태그 정규식, null 이면 전부
+         * @return 줄들, 오래된 것부터
+         * @throws IOException logcat 을 읽지 못했다
+         */
         List<String> logcat(String tag) throws IOException;
-        /** 앱 files/ 아래 로그 파일의 끝부분 줄들. 파일이 없으면 null. 경로가 / 로 끝나면 그 폴더의 날짜별 .log 가운데 새것 둘 (자정 뒤에도 앞이 보이게) */
+        /**
+         * 앱 files/ 아래 로그 파일의 끝부분 줄들을 읽는다.
+         *
+         * @param path files/ 아래 경로. / 로 끝나면 그 폴더의 날짜별 .log 가운데 새것 둘 (자정 뒤에도 앞이 보이게)
+         * @return 줄들, 파일이 없으면 null
+         * @throws IOException 읽지 못했다
+         */
         List<String> file(String path) throws IOException;
-        /** 문제 보고와 같은 글(ADR-0047)을 다운로드/Pocketop 에 파일로 만든다. 돌려주는 값: 저장한 자리 */
+        /**
+         * 문제 보고와 같은 글(ADR-0047)을 다운로드/Pocketop 에 파일로 만든다.
+         *
+         * @return 저장한 자리 (사람이 읽는 경로)
+         * @throws IOException 쓰지 못했다
+         */
         String export() throws IOException;
     }
 
@@ -52,6 +69,12 @@ public final class LogCommands {
 
     private LogCommands() { }
 
+    /**
+     * 로그 명령({@code log read}·{@code log export})을 넣는다.
+     *
+     * @param cs   넣을 명령 코어
+     * @param port 로그를 읽는 곳
+     */
     public static void add(Commands cs, Port port) {
         StringBuilder kinds = new StringBuilder();
         for (Map.Entry<String, Source> e : SOURCES.entrySet()) kinds.append(kinds.length() > 0 ? ", " : "").append(e.getKey()).append(" = ").append(e.getValue().text());

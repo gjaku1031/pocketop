@@ -27,7 +27,15 @@ import java.util.function.Consumer;
  */
 public final class Exchange {
     /** 답 한 줄을 보내는 길. 보내지 못하면(연결 끊김) IOException */
-    public interface Out { void line(String json) throws IOException; }
+    public interface Out {
+        /**
+         * 답 한 줄을 보낸다.
+         *
+         * @param json JSON 한 줄 (줄바꿈 없이)
+         * @throws IOException 보내지 못했다 (연결 끊김)
+         */
+        void line(String json) throws IOException;
+    }
 
     /** 낱말 하나·전체 낱말 수의 상한: 명령줄 인자는 짧다. 큰 것은 게스트 경로로 받는다 */
     static final int MAX_WORDS = 64, MAX_WORD = 8192;
@@ -41,6 +49,8 @@ public final class Exchange {
     private final java.util.function.BooleanSupplier live;
 
     /**
+     * 원격이 아닌 입구의 주고받기를 만든다.
+     *
      * @param commands 명령 코어
      * @param phone    폰 모달로 묻는 길 (위험한 명령의 '허용', 비밀값)
      * @param from     이 주고받기가 들어온 입구 ({@link Entrance#GUEST}·{@link Entrance#ADB})
@@ -48,6 +58,8 @@ public final class Exchange {
     public Exchange(Commands commands, Phone phone, Entrance from) { this(commands, phone, from, null); }
 
     /**
+     * 들어온 길이 늘 열려 있는 것으로 보는 주고받기를 만든다.
+     *
      * @param commands 명령 코어
      * @param phone    폰 모달로 묻는 길
      * @param from     입구
@@ -56,6 +68,8 @@ public final class Exchange {
     public Exchange(Commands commands, Phone phone, Entrance from, String server) { this(commands, phone, from, server, () -> true); }
 
     /**
+     * 주고받기를 만든다. 연결 하나에 하나다.
+     *
      * @param commands 명령 코어
      * @param phone    폰 모달로 묻는 길
      * @param from     입구

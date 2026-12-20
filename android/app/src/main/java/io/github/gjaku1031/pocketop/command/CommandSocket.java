@@ -47,6 +47,8 @@ public final class CommandSocket {
     private boolean started;
 
     /**
+     * 게스트 명령의 소켓을 만든다. 여는 것은 {@link #start}.
+     *
      * @param exchange 게스트 입구의 주고받기
      * @param path     소켓 파일. 토큰 파일은 같은 폴더의 {@code pocketop.token}
      */

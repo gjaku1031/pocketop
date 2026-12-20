@@ -24,7 +24,11 @@ public final class ScreenTakeLimit {
     private final ArrayDeque<Long> recent = new ArrayDeque<>();
     private long pausedUntil = Long.MIN_VALUE;
 
-    /** @param clock 단조 시계 (ms) */
+    /**
+     * 빈 한도를 만든다.
+     *
+     * @param clock 단조 시계 (ms)
+     */
     public ScreenTakeLimit(LongSupplier clock) { this.clock = clock; }
 
     /**
