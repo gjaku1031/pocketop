@@ -14,7 +14,7 @@ import java.nio.charset.StandardCharsets;
 
 /**
  * 일꾼 상주의 문 (ADR-0073): 127.0.0.1 TCP, 연결 하나에 부탁 하나. 서로 확인하는 법은 다른 상주의 문과 같다 ({@link DoorAuth}: 상대 uid,
- * 토큰 HMAC, 시한). HMAC 에 섞는 이름이 달라 다른 문에서 엿본 증명을 쓰지 못한다. 서로 확인한 뒤의 말:
+ * 앱의 Keystore 서명, 시한, ADR-0074). 서명에 섞는 이름과 포트가 달라 다른 문에서 엿본 서명을 쓰지 못한다. 확인한 뒤의 말:
  * <ol>
  * <li>앱 → 부탁 한 줄 ({@link WorkerRequest#line}).</li>
  * <li>상주 → {@code ok <종료 값> <바이트 수>} 줄과 출력(UTF-8), 또는 {@code err <까닭>} 한 줄. 까닭 {@value #LIMIT} 은 횟수를 넘었다는 뜻이다
@@ -27,7 +27,9 @@ public final class WorkerDoor {
     /** 상주가 문의 포트를 적는 파일 (셸만 쓰는 폴더, 앱이 읽을 수 있게 0644) */
     public static final String PORT_FILE = "/data/local/tmp/pocketop-worker.port";
     /** 문 인사의 끝 숫자는 동사·답의 꼴을 바꿀 때 올린다: 옛 판 상주는 인사에서 걸러져(닿지 않음) 셸 길로 간다 */
-    static final String HELLO = "POCKETOPWORK1", BIND = "worker";
+    static final String HELLO = "POCKETOPWORK2", BIND = "worker";
+    /** 앞 판(HMAC 토큰)의 문: 올라온 폰에서 남은 상주를 끝낼 때만 ({@code LegacyResident}) */
+    static final String LEGACY_HELLO = "POCKETOPWORK1";
     /** 횟수를 넘었을 때의 까닭 */
     public static final String LIMIT = "limit";
     /**
@@ -97,17 +99,18 @@ public final class WorkerDoor {
     /**
      * 연결 하나를 끝까지: 확인, 부탁 한 줄, 횟수, 일, 답.
      *
-     * @param token  앱이 시작 인자로 준 토큰
+     * @param door     앱의 공개 키와 문 토큰
+     * @param port     문이 듣는 포트
      * @param jobs   일을 하는 쪽
      * @param limits 횟수 (문 스레드 하나가 쥔다)
      * @param nowMs  지금 (단조 시계, ms)
      * @param authed 확인이 끝나 부탁을 받은 뒤에 부른다 (일을 하는 동안 시한을 늘린다)
      * @return 로그 한 줄 (출력은 넣지 않는다)
      */
-    public static String serve(InputStream in, OutputStream out, String token, Jobs jobs, WorkerLimits limits, long nowMs, Runnable authed)
-            throws IOException {
-        DoorAuth.Refusal no = DoorAuth.serve(in, out, token, HELLO, BIND);
-        if (no == DoorAuth.Refusal.TOKEN) return "거절: 토큰이 맞지 않음";
+    public static String serve(InputStream in, OutputStream out, DoorAuth.Door door, int port, Jobs jobs, WorkerLimits limits, long nowMs,
+            Runnable authed) throws IOException {
+        DoorAuth.Refusal no = DoorAuth.serve(in, out, door, HELLO, BIND, port);
+        if (no == DoorAuth.Refusal.PROOF) return "거절: 앱의 서명이 아님";
         if (no != null) return "거절: 형식이 틀림";
         WorkerRequest r = WorkerRequest.parse(DoorAuth.readLine(in));
         if (r == null) { DoorAuth.writeLine(out, "err bad"); return "거절: 모르는 부탁"; }
@@ -124,16 +127,18 @@ public final class WorkerDoor {
 
     // ================= 앱 쪽 =================
     /**
-     * 스트림 위에서 부탁 하나 (시험과 {@link #call(int, String, WorkerRequest)} 가 쓴다).
+     * 스트림 위에서 부탁 하나 (시험과 {@link #call(int, DoorAuth.App, WorkerRequest)} 가 쓴다).
      *
-     * @param token 상주에게 준 토큰
-     * @param r     부탁
+     * @param app    앱의 서명 키와 문 토큰
+     * @param port   붙은 포트
+     * @param r      부탁
      * @return 답
      */
-    static Reply call(InputStream in, OutputStream out, String token, WorkerRequest r) throws IOException {
-        DoorAuth.Refusal no = DoorAuth.join(in, out, token, HELLO, BIND);
-        if (no == DoorAuth.Refusal.NOT_DOOR) return Reply.unreached("일꾼 상주가 아닌 것이 답함");
-        if (no != null) return Reply.unreached("일꾼 상주를 확인하지 못함 (토큰이 다르거나 다른 것이 포트를 잡음)");
+    static Reply call(InputStream in, OutputStream out, DoorAuth.App app, int port, WorkerRequest r) throws IOException {
+        DoorAuth.Refusal no = DoorAuth.join(in, out, app, HELLO, BIND, port);
+        if (no == DoorAuth.Refusal.NOT_DOOR) return Reply.unreached("일꾼 상주가 아닌 것이 답함 (앞 판의 상주일 수 있다)");
+        if (no == DoorAuth.Refusal.NO_KEY) return Reply.unreached("앱의 서명 키를 쓰지 못함");
+        if (no != null) return Reply.unreached("일꾼 상주를 확인하지 못함 (다른 것이 포트를 잡았거나 공개 키·문 토큰이 다름)");
         DoorAuth.writeLine(out, r.line());
         String head;
         try {
@@ -163,31 +168,31 @@ public final class WorkerDoor {
      * 127.0.0.1 의 그 포트에 붙어 부탁 하나. 막히며 돈다 (뒷 스레드에서만).
      *
      * @param port  상주가 {@link #PORT_FILE} 에 적은 포트 (모르면 -1)
-     * @param token 상주에게 준 토큰
-     * @param r     부탁
+     * @param app    앱의 서명 키와 문 토큰
+     * @param r      부탁
      * @return 답. 포트를 모르거나 아무도 듣지 않으면 {@link Reply#reached} 가 false
      */
-    public static Reply call(int port, String token, WorkerRequest r) {
-        return call(port, token, r, READ_MS);
+    public static Reply call(int port, DoorAuth.App app, WorkerRequest r) {
+        return call(port, app, r, READ_MS);
     }
 
     /**
-     * {@link #call(int, String, WorkerRequest)} 의 시한을 정하는 것 (시험이 짧게 쓴다).
+     * {@link #call(int, DoorAuth.App, WorkerRequest)} 의 시한을 정하는 것 (시험이 짧게 쓴다).
      *
      * @param port   포트 (모르면 -1)
-     * @param token  토큰
+     * @param app    앱의 서명 키와 문 토큰
      * @param r      부탁
      * @param readMs 답 기다리기 시한 (메모리 정리는 {@link #TRIM_READ_MS} 와 큰 쪽)
      * @return 답. 붙었는데 확인 전에 시한을 넘기면 {@link Reply#busy}
      */
-    static Reply call(int port, String token, WorkerRequest r, int readMs) {
+    static Reply call(int port, DoorAuth.App app, WorkerRequest r, int readMs) {
         if (port <= 0) return Reply.unreached("포트 파일 없음");
         boolean joined = false;
         try (Socket s = new Socket()) {
             s.connect(new InetSocketAddress(InetAddress.getLoopbackAddress(), port), CONNECT_MS);
             joined = true;
             s.setSoTimeout(r.verb() == WorkerVerb.TRIM ? Math.max(readMs, TRIM_READ_MS) : readMs);
-            return call(s.getInputStream(), s.getOutputStream(), token, r);
+            return call(s.getInputStream(), s.getOutputStream(), app, port, r);
         } catch (java.net.SocketTimeoutException e) {
             // 붙었고(누군가 듣는다) 확인 전에 시한: 상주가 앞 연결의 일을 하는 중이다. 확인 뒤의 시한은 위 call 이 따로 다룬다.
             // 붙기 자체의 시한은 닿지 않은 것이다

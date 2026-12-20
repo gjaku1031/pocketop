@@ -54,7 +54,7 @@ final class InputLink {
     }
 
     private final IntSupplier port;
-    private final String token;
+    private final DoorAuth.App side;
     private final Executor main;
     private final Events events;
     private final Runnable beforeRead;
@@ -68,12 +68,13 @@ final class InputLink {
 
     /**
      * @param port       입력 문의 포트 (상주가 적어 둔 파일에서). 모르면 음수
+     * @param side       앱의 문 서명 키와 문 토큰 (ADR-0074)
      * @param main       메인 스레드에서 돌리기
      * @param beforeRead 읽기 스레드가 붙은 뒤 읽기 전에 한 번 (스레드 우선순위 올리기). 시험에서는 빈 것
      */
-    InputLink(IntSupplier port, String token, Executor main, Events events, Runnable beforeRead) {
+    InputLink(IntSupplier port, DoorAuth.App side, Executor main, Events events, Runnable beforeRead) {
         this.port = port;
-        this.token = token;
+        this.side = side;
         this.main = main;
         this.events = events;
         this.beforeRead = beforeRead;
@@ -125,10 +126,11 @@ final class InputLink {
             socket.setSoTimeout(AUTH_MS);
             InputStream in = socket.getInputStream();
             OutputStream o = socket.getOutputStream();
-            DoorAuth.Refusal no = InputDoor.join(in, o, token);
+            DoorAuth.Refusal no = InputDoor.join(in, o, side, p);
             if (no != null) {
-                end(no == DoorAuth.Refusal.NOT_DOOR ? "그 포트에 있는 것이 입력 문이 아님"
-                        : "토큰이 맞지 않음 (옛 상주가 떠 있거나 다른 것이 그 포트를 잡았다)", null);
+                end(no == DoorAuth.Refusal.NOT_DOOR ? "그 포트에 있는 것이 입력 문이 아님 (앞 판의 상주일 수 있다)"
+                        : no == DoorAuth.Refusal.NO_KEY ? "앱의 서명 키를 쓰지 못함"
+                        : "상주를 확인하지 못함 (다른 것이 그 포트를 잡았거나 공개 키·문 토큰이 다름)", null);
                 return;
             }
             socket.setSoTimeout(0);

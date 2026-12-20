@@ -49,7 +49,8 @@ public final class ConnectRace {
     private static final long START_MS = 4_000, WIRELESS_MS = 4_000, MONITOR_MS = 8_000;
     private static final long SHELL_MS = 20_000;
     /** 클립보드 문의 토큰 (#407, {@link ClipDoor}). 이 기기의 것: 한 번 만들어 간직한다 */
-    private static final String CLIP_TOKEN = "clipToken";
+    /** 앞 판의 클립보드 문 토큰 (지운다), 문 토큰 (ADR-0074) */
+    private static final String CLIP_TOKEN = "clipToken", DOOR_TOKEN = "doorToken";
 
     @android.annotation.SuppressLint("StaticFieldLeak")   // 쥐고 있는 것은 앱 Context 다
     private static ConnectRace instance;
@@ -85,19 +86,27 @@ public final class ConnectRace {
         dm = app.getSystemService(DisplayManager.class);
     }
 
+    /** 앱의 문 서명 키 (ADR-0074). 상주는 시작 인자로 패키지 이름을 받아 공개 키를 앱에게서 받는다 */
+    private final DoorAuth.Signer signer = DoorKey.signer();
+
     /**
-     * 상주의 클립보드 문 토큰 (#407). 없으면 만든다. 상주는 시작 인자로 받는다: 토큰이 바뀌면 인자가 달라져 다음에 띄울 때 새 상주가
-     * 옛것을 갈아 치운다. 아무 스레드에서
+     * 경주 상주의 문 토큰 (ADR-0074). 없으면 만든다. 문이 앱에게 제가 그 상주임을 보이는 데만 쓴다: 앱에게 부탁하는 쪽의 증명은 서명이다.
+     * 상주는 시작 인자로 받는다: 바뀌면 인자가 달라져 다음에 띄울 때 새 상주가 옛것을 갈아 치운다. 아무 스레드에서
      */
-    public synchronized String clipToken() {
-        String t = prefs.getString(CLIP_TOKEN, null);
+    private synchronized String doorToken() {
+        String t = prefs.getString(DOOR_TOKEN, null);
         if (t == null) {
             t = DoorAuth.newToken();
-            // 디스크에 쓰기 전에 죽으면 다음에 새 토큰을 만들고, 인자가 달라진 새 상주가 옛것을 갈아 치운다
-            prefs.edit().putString(CLIP_TOKEN, t).apply();
+            prefs.edit().putString(DOOR_TOKEN, t).apply();
         }
         return t;
     }
+
+    /** @return 클립보드 문에 붙을 때 쓰는 것 (아무 스레드) */
+    public DoorAuth.App clipSide() { return new DoorAuth.App(signer, doorToken()); }
+
+    /** 앞 판이 쓰던 클립보드 문 토큰을 지운다 (ADR-0074, 아무 스레드). 앞 판 상주는 다음에 셸로 띄울 때 인자가 달라 갈아 치운다 */
+    private void dropLegacyToken() { if (prefs.contains(CLIP_TOKEN)) prefs.edit().remove(CLIP_TOKEN).apply(); }
 
     /** 꽂는 순간 모드를 걸지 (Pocketop 설정이 60 이 아니다, 기본 120 = 켬) */
     private boolean on() { return settings.monitorHz() != PocketopSettings.MONITOR_HZ_OFF; }
@@ -111,6 +120,8 @@ public final class ConnectRace {
     public void start() {
         if (started) return;
         started = true;
+        // 앞 판의 클립보드 문 토큰: 클립보드 문에는 끝내라는 말이 없어 옛 상주는 다음에 셸로 띄울 때 갈아 끼운다 (LegacyResident). 토큰은 쓸 일이 없다
+        worker.execute(this::dropLegacyToken);
         dm.registerDisplayListener(displays, main);
         io.github.gjaku1031.pocketop.pacesetter.WirelessDebugging.watch(app, wirelessWatch);
         // 페어링 전의 시작과 무선 디버깅 켜짐은 셸에 닿지 못한다: 듣지 않으면 모니터를 다시 꽂을 때까지 상주가 없다 (#110)
@@ -208,13 +219,13 @@ public final class ConnectRace {
         int hz = trial.hz(), pollUs = trial.pollUs();
         worker.execute(() -> {
             if (quitting) return;   // 줄 서 있는 사이 Pocketop 종료가 시작됐다: 내린 상주를 다시 띄우지 않게
-            String about = ClipDoor.ask(DoorAuth.readPort(ClipDoor.PORT_FILE), clipToken());
+            String about = ClipDoor.ask(DoorAuth.readPort(ClipDoor.PORT_FILE), clipSide());
             if (ClipDoor.same(about, hz, pollUs, apk())) {
                 Log.i(TAG, why + ": 상주 확인 → 상주의 문이 답함 (목표 " + hz + "Hz, 셸에 붙지 않음)");
                 return;
             }
             Log.i(TAG, why + ": 상주 확인 (문: " + (about == null ? "답 없음" : "설정이 다름") + ") → "
-                    + shell(RaceShell.launch(apk(), hz, pollUs, clipToken(), android.os.Process.myUid())));
+                    + shell(RaceShell.launch(apk(), hz, pollUs, app.getPackageName(), doorToken(), android.os.Process.myUid())));
         });
     }
 
@@ -266,7 +277,7 @@ public final class ConnectRace {
                 trial.choose(r.hz(), r.pollUs());
                 int hz = trial.hz();
                 Log.i(TAG, setting());
-                worker.execute(() -> answer.accept(answer(shell(RaceShell.launch(apk(), hz, r.pollUs(), clipToken(), android.os.Process.myUid())))));
+                worker.execute(() -> answer.accept(answer(shell(RaceShell.launch(apk(), hz, r.pollUs(), app.getPackageName(), doorToken(), android.os.Process.myUid())))));
                 break;
             }
             case OFF:

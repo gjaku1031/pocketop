@@ -79,7 +79,7 @@ public final class ConnectRaceMain {
     // ================= run =================
     private static void run(String[] args) {
         if (args.length < 4) {
-            Log.w(TAG, "run 은 인자 셋(다섯): <목표Hz> <폴링us> <APK 경로> [클립보드 토큰 Pocketop uid]");
+            Log.w(TAG, "run 은 인자 셋(여섯): <목표Hz> <폴링us> <APK 경로> [Pocketop 패키지 문 토큰 Pocketop uid]");
             System.exit(2);
         }
         int hz = Integer.parseInt(args[1]);
@@ -108,7 +108,11 @@ public final class ConnectRaceMain {
             Log.w(TAG, "setsid 실패", e);
         }
         // 우선순위를 올리기 전에 띄운다: 새 스레드는 만든 스레드의 nice 를 물려받는다 (문은 급하지 않다)
-        String door = args.length >= 6 ? openClipDoor(args[4], Integer.parseInt(args[5]), ClipDoor.describe(hz, Integer.parseInt(args[2]), args[3])) : "클립보드 문 없음";
+        // 다섯째 인자는 Pocketop 의 패키지 이름: 문 서명의 공개 키를 그 앱의 Provider 에게서 받는다 (ADR-0074). 여섯째는 문 토큰
+        String door = args.length >= 7 && DoorKeys.validPackage(args[4])
+                ? openClipDoor(new DoorAuth.Door(DoorKeys.forPackage(args[4]), args[5]), Integer.parseInt(args[6]),
+                        ClipDoor.describe(hz, Integer.parseInt(args[2]), args[3]))
+                : "클립보드 문 없음";
         String priority;
         try {
             // 틈이 좁다: 폰이 바쁠 때 밀리지 않게 (셸 uid 로 안 되면 그대로 돈다)
@@ -163,7 +167,7 @@ public final class ConnectRaceMain {
      * 127.0.0.1 의 빈 포트에 문을 열고 포트를 {@link ClipDoor#PORT_FILE} 에 적는다. 연결은 한 번에 하나씩, 상대가 Pocketop 의 uid 일 때만
      * 받는다. 문이 열리지 않거나 문 스레드가 죽어도 경주는 돈다 (Pocketop 은 앱 이름으로 넣는다 — 팝업이 뜬다). 한 줄 (로그용)
      */
-    private static String openClipDoor(String token, int pocketopUid, String about) {
+    private static String openClipDoor(DoorAuth.Door door, int pocketopUid, String about) {
         ServerSocket ss;
         try {
             ss = new ServerSocket(0, 4, InetAddress.getLoopbackAddress());
@@ -173,11 +177,12 @@ public final class ConnectRaceMain {
             return "클립보드 문 못 엶";
         }
         String where = ss.getInetAddress().getHostAddress() + ":" + ss.getLocalPort();
+        int port = ss.getLocalPort();
         Thread t = new Thread(() -> {
             ShellClipboard clip = new ShellClipboard();
             while (true) {
                 try (Socket s = ss.accept()) {
-                    // 토큰보다 먼저 상대의 uid: 다른 앱(옛 포트를 잡고 중계하는 것 포함)은 말을 섞기 전에 끊는다
+                    // 서명보다 먼저 상대의 uid: 다른 앱(옛 포트를 잡고 중계하는 것 포함)은 말을 섞기 전에 끊는다
                     int uid = DoorAuth.peerUid(s);
                     if (uid != pocketopUid) {
                         Log.w(TAG, "클립보드 문: 거절 — 상대 uid " + (uid < 0 ? "모름" : uid) + " 가 Pocketop(" + pocketopUid + ")이 아님");
@@ -185,7 +190,7 @@ public final class ConnectRaceMain {
                     }
                     DoorAuth.Deadline d = new DoorAuth.Deadline(s, DOOR_AUTH_MS);
                     // 글 내용은 쓰지 않는다: 바이트 수만 (#87)
-                    Log.i(TAG, "클립보드 문: " + ClipDoor.serve(d.in(), s.getOutputStream(), token, about, clip, () -> d.extend(DOOR_TEXT_MS)));
+                    Log.i(TAG, "클립보드 문: " + ClipDoor.serve(d.in(), s.getOutputStream(), door, port, about, clip, () -> d.extend(DOOR_TEXT_MS)));
                 } catch (Throwable e) {
                     // 무엇이 나도(너무 큰 글의 OutOfMemoryError 포함) 이 연결만 버린다: 상주와 경주가 같이 죽지 않게
                     Log.w(TAG, "클립보드 문: 연결 하나 실패 (" + e.getClass().getSimpleName() + ")");

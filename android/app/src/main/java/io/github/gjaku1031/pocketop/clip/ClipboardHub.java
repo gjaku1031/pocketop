@@ -61,7 +61,7 @@ public final class ClipboardHub {
         this.gui = gui;
         this.stream = stream;
         ConnectRace race = ConnectRace.of(ctx);
-        this.shellClip = new ShellClip(race::clipToken);
+        this.shellClip = new ShellClip(race::clipSide);
         this.relay = new ClipRelay(new ClipRelay.Out() {
             @Override public void send(ClipRelay.Side to, String text, Runnable delivered) {
                 if (to == ClipRelay.Side.DESKTOP) { if (gui.clipboard(text)) delivered.run(); }
