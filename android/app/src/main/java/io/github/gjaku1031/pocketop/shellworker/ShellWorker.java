@@ -49,6 +49,8 @@ public final class ShellWorker {
     private static ShellWorker instance;
 
     /**
+     * 프로세스에 하나인 일꾼 상주의 앱 쪽을 얻는다. 처음 부르면 만든다 (앱 Context 만 쥔다).
+     *
      * @param c 아무 Context
      * @return 프로세스에 하나인 것
      */

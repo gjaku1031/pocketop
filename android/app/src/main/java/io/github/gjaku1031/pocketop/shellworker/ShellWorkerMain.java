@@ -50,6 +50,11 @@ public final class ShellWorkerMain {
 
     private ShellWorkerMain() { }
 
+    /**
+     * {@code app_process} 가 부르는 진입점 (셸 uid). 명령은 위의 run·stop·status 가운데 하나다.
+     *
+     * @param args 첫 칸이 명령, run 이면 그 뒤에 APK 경로·토큰·앱 uid
+     */
     public static void main(String[] args) {
         String cmd = args.length > 0 ? args[0] : "";
         try {

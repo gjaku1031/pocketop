@@ -27,13 +27,18 @@ public record WorkerRequest(WorkerVerb verb, long id) {
      *
      * @param id SurfaceFlinger 화면 id ({@code pacesetter.SfDump.Display#idText} 의 수)
      * @return 부탁
+     * @throws IllegalArgumentException id 가 음수다
      */
     public static WorkerRequest force(long id) {
         if (id < 0) throw new IllegalArgumentException("화면 id 는 0 이상");
         return new WorkerRequest(WorkerVerb.FORCE, id);
     }
 
-    /** @return 문에 보낼 한 줄 */
+    /**
+     * 문에 보낼 꼴로 적는다. {@link #parse} 가 되읽는 꼴이다.
+     *
+     * @return 문에 보낼 한 줄 (줄바꿈 없음)
+     */
     public String line() { return verb == WorkerVerb.FORCE ? verb.wire() + " " + id : verb.wire(); }
 
     /**

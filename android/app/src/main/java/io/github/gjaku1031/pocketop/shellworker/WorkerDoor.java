@@ -76,13 +76,25 @@ public final class WorkerDoor {
     public record Reply(boolean reached, int exit, String out, String why) {
         static Reply unreached(String why) { return new Reply(false, 0, "", why); }
 
-        /** @return 상주가 일을 했다 */
+        /**
+         * 상주가 부탁을 받아 일을 했는지. 일의 종료 값이 0 이 아니어도 참이다: {@link #exit} 를 따로 본다.
+         *
+         * @return 상주가 일을 했다
+         */
         public boolean ok() { return reached && why == null; }
 
-        /** @return 상주가 횟수를 넘었다며 하지 않았다 */
+        /**
+         * 상주가 횟수 상한({@link WorkerLimits})에 걸려 거절했는지. 부른 쪽은 셸 길로 가지 않고 기다린다.
+         *
+         * @return 상주가 횟수를 넘었다며 하지 않았다
+         */
         public boolean limited() { return reached && LIMIT.equals(why); }
 
-        /** @return 상주가 바빠 이번 부탁을 받지 못했다 ({@link #BUSY}) */
+        /**
+         * 상주가 다른 연결을 받는 중이라 거절했는지.
+         *
+         * @return 상주가 바빠 이번 부탁을 받지 못했다 ({@link #BUSY})
+         */
         public boolean busy() { return reached && BUSY.equals(why); }
     }
 
@@ -101,13 +113,16 @@ public final class WorkerDoor {
     /**
      * 연결 하나를 끝까지: 확인, 부탁 한 줄, 횟수, 일, 답.
      *
-     * @param door     앱의 공개 키와 상주의 제 키
-     * @param port     문이 듣는 포트
+     * @param in     붙은 소켓에서 읽는 쪽 (시한을 건 것)
+     * @param out    붙은 소켓에 쓰는 쪽
+     * @param door   앱의 공개 키와 상주의 제 키
+     * @param port   문이 듣는 포트
      * @param jobs   일을 하는 쪽
      * @param limits 횟수 (문 스레드 하나가 쥔다)
      * @param nowMs  지금 (단조 시계, ms)
      * @param authed 확인이 끝나 부탁을 받은 뒤에 부른다 (일을 하는 동안 시한을 늘린다)
      * @return 로그 한 줄 (출력은 넣지 않는다)
+     * @throws IOException 줄을 읽거나 쓰지 못했다 (끊김, 시한 넘김)
      */
     public static String serve(InputStream in, OutputStream out, DoorAuth.Door door, int port, Jobs jobs, WorkerLimits limits, long nowMs,
             Runnable authed) throws IOException {

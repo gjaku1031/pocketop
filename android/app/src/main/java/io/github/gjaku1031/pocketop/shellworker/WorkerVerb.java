@@ -39,7 +39,11 @@ public enum WorkerVerb {
 
     WorkerVerb(int perWindow) { this.perWindow = perWindow; }
 
-    /** @return 문에서 쓰는 이름 (소문자) */
+    /**
+     * 문의 말에 쓰는 이름. enum 이름을 소문자로, {@code _} 를 {@code -} 로 바꾼 것이다.
+     *
+     * @return 문에서 쓰는 이름 (소문자)
+     */
     public String wire() { return name().toLowerCase(Locale.ROOT).replace('_', '-'); }
 
     /**
