@@ -4,8 +4,8 @@
 usage: stuffing.py <pace-raw.tsv | mouse-lag.tsv>...
        stuffing.py --selftest
 
-  pace-raw.tsv   데스크탑 화면 레이어 (gui "pace raw 40 12")
-  mouse-lag.tsv  커서 레이어 (gui "mouse lag 40 12", 안드로이드 15 부터 집은 때가 있다)
+  pace-raw.tsv   데스크탑 화면 레이어 (pocketop "debug pace raw 40 12")
+  mouse-lag.tsv  커서 레이어 (pocketop "debug mouse lag 40 12", 안드로이드 15 부터 집은 때가 있다)
   문라이트 영상은 tools/debug/moon-frames.sh 의 "집힌 뒤 표시까지" 줄이 같은 것을 센다 (코덱의 표시 소식은 쓸 수 없다, F-22)
 
 읽는 법

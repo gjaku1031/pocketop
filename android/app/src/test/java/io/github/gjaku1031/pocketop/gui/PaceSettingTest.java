@@ -7,7 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
 
-/** 디버그 명령 gui "pace ..." 의 값 읽기와 저장 (#13) */
+/** 디버그 명령 debug pace ... 의 값 읽기와 저장 (#13) */
 class PaceSettingTest {
 
     private static void same(int mode, int offsetUs, PaceSetting p) {

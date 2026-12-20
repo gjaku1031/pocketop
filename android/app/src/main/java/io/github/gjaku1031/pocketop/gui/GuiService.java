@@ -331,7 +331,7 @@ public class GuiService extends Service {
         WaylandCompositor.nativeSetMonitorPace(pace.mode, pace.offsetUs, outHz > 0 ? outHz : 60f);
     }
 
-    /** 디버그: gui "pace raw [초] [기다림초]" (docs/DEBUGGING.md, F-24). 박자·fence 사건을 files/gui/pace-raw.tsv 에 쓴다 */
+    /** 디버그: debug pace raw [초] [기다림초] (docs/DEBUGGING.md, F-24). 박자·fence 사건을 files/gui/pace-raw.tsv 에 쓴다 */
     private void recordPace(String text) {
         PaceSetting.Raw r = PaceSetting.Raw.parse(text);
         if (r == null) {
@@ -346,7 +346,7 @@ public class GuiService extends Service {
         }
     }
 
-    /** 디버그: gui "pace off|on [오프셋us]|commit [오프셋us]" (docs/DEBUGGING.md). 다시 떠도 남는다. raw 는 recordPace 로 */
+    /** 디버그: debug pace off|on [오프셋us]|commit [오프셋us] (docs/DEBUGGING.md). 다시 떠도 남는다. raw 는 recordPace 로 */
     private void setPace(String text) {
         if (PaceSetting.Raw.is(text)) { recordPace(text); return; }
         PaceSetting p = PaceSetting.parse(text);

@@ -1,7 +1,6 @@
 package io.github.gjaku1031.pocketop.command;
 
 import io.github.gjaku1031.pocketop.command.DebugCommands.Word;
-import io.github.gjaku1031.pocketop.gui.GuiClient;
 import io.github.gjaku1031.pocketop.gui.GuiCommands;
 import io.github.gjaku1031.pocketop.input.MouseCircle;
 import io.github.gjaku1031.pocketop.monitorapp.MonitorApp;
@@ -10,26 +9,19 @@ import io.github.gjaku1031.pocketop.headline.PhoneHeadline;
 import io.github.gjaku1031.pocketop.text.NotShown;
 
 import java.util.function.BiFunction;
-import java.util.List;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.IntConsumer;
 import java.util.function.Supplier;
 
 /**
- * 디버그 명령의 해석 (#483): 처리기({@link Word})를 만드는 곳. 받은 글을 읽어 주인의 일을 부르고 답 글을 만든다 —
- * 명령 이름·답 글은 tools/debug 스크립트와 docs/DEBUGGING.md 가 쓰니 바꾸지 않는다. 주인의 일은 함수로 받아 안드로이드 없이 시험한다
+ * 진단 낱말의 해석 (#483): 명령 {@code debug <낱말>} 이 부르는 처리기({@link Word})를 만드는 곳. 받은 글을 읽어 주인의 일을 부르고 답 글을 만든다 —
+ * 낱말과 답 글은 tools/debug 스크립트와 docs/DEBUGGING.md 가 쓰니 함부로 바꾸지 않는다. 주인의 일은 함수로 받아 안드로이드 없이 시험한다
  * (DebugCommandsTest). 붙이기는 주인이 한다 (PocketopDebugWords·PhoneScreen).
  */
 @NotShown("디버그 인텐트의 답과 로그")
 public final class DebugWords {
     private DebugWords() { }
-
-    /** 메인 스레드에서 나중에 (누르고 떼기 사이) */
-    public interface Delay { void post(Runnable r, long delayMs); }
-
-    /** 모니터 좌표 (x, y) 에 무엇을 한다 */
-    public interface Point { void at(int x, int y); }
 
     /** gui mouse 가 부르는 Pocketop 의 마우스 재기 (#187·#233·#256) */
     public interface MouseMeasure {
@@ -45,21 +37,13 @@ public final class DebugWords {
         String probe(String way);
     }
 
-    /** mouse 키가 부르는 진짜 마우스 입구 (#247·#314) */
-    public interface MouseEntry {
-        /** 넣을 수 없는 까닭 (모니터 화면 없음·마우스 잡기 꺼짐, #247). 넣을 수 있으면 null */
-        String blocked();
-        /** 커서를 모니터 좌표 (x, y) 로 */
-        public void move(int x, int y);
-    }
-
     /** 낱말 뒤 글의 첫 낱말, 없으면 orElse */
     private static String first(String rest, String orElse) { return rest.isEmpty() ? orElse : rest.split("\\s+")[0]; }
 
     /** 첫 낱말 뒤의 글 (띄어쓰기째) */
     private static String afterFirst(String rest) { return rest.isEmpty() ? "" : rest.substring(rest.split("\\s+")[0].length()).trim(); }
 
-    // ================= 키 =================
+    // ================= 옛 키: 게스트 명령·스트리밍 =================
     /** guicmd: 컴포지터 명령 하나. 연결 전이면 GuiClient 가 쥐었다가 보낸다 */
     public static Word guicmd(GuiCommands gui) {
         return c -> gui.cmd(c) ? "보냄 (결과는 files/gui/cmd.log)" : "연결되면 보냄 (결과는 files/gui/cmd.log)";
@@ -71,46 +55,6 @@ public final class DebugWords {
             if (MoonlightStream.opensMonitorApp(c) && app.get() != MonitorApp.MOONLIGHT) open.accept(MonitorApp.MOONLIGHT);
             return moon.apply(c);
         };
-    }
-
-    static final String MOUSE_USAGE = "move X Y";
-
-    /**
-     * mouse 키 (#247·#314): {@code move X Y} — 진짜 마우스 입구로 Pocketop 커서를 모니터 좌표로 옮긴다. 데스크탑이면 게스트가 커서 아래에
-     * 맞춰 바꾸는 커서 그림을 Pocketop 커서 자리에서 본다 (데스크탑 커서 진단). 누르기는 {@code gui click} (컴포지터로 바로).
-     * 문라이트에서는 받지 않는다: 이동량이 PC 로 간다
-     */
-    public static Word mouseInput(Supplier<MonitorApp> app, MouseEntry entry) {
-        return c -> {
-            String[] a = c.split("\\s+");
-            if (!a[0].equals("move")) return "모르는 명령: " + a[0] + " (" + MOUSE_USAGE + ")";
-            int x, y;
-            try { x = num(a, 1); y = num(a, 2); }
-            catch (NumberFormatException | ArrayIndexOutOfBoundsException e) { return "쓰는 법: " + MOUSE_USAGE; }
-            if (x < 0 || y < 0) return "모르는 값: " + x + "," + y + " — 모니터 좌표는 0 이상 (" + MOUSE_USAGE + ")";
-            if (a.length > 3) return "모르는 값: " + a[3] + " — 옮기기에는 수식키·버튼이 없다 (" + MOUSE_USAGE + ")";
-            if (app.get() == MonitorApp.MOONLIGHT) return "실패: 문라이트 중 (이동량이 PC 로 간다)";
-            String blocked = entry.blocked();
-            if (blocked != null) return blocked;
-            entry.move(x, y);
-            return "넣음: 옮기기 " + x + "," + y;
-        };
-    }
-
-    // ================= gui 낱말: 모니터 앱·Pocketop =================
-    /** app ubuntu|moonlight: 옛 이름 terminal·browser 는 데스크탑 (ADR-0031 결정 1). 모르는 이름은 열지 않는다 */
-    public static Word app(Consumer<MonitorApp> open) {
-        return rest -> {
-            String name = first(rest, null);
-            MonitorApp app = MonitorApp.of(name);
-            if (app == null) return "모르는 값: " + (name != null ? name : "(이름 없음)") + " — ubuntu|moonlight (열지 않음)";
-            open.accept(app);
-            return "모니터 앱 " + app.id;
-        };
-    }
-
-    public static Word quit(Runnable quitDesktop) {
-        return rest -> { quitDesktop.run(); return "데스크탑 끔"; };
     }
 
     /** pocketopquit: 종료 타일의 시험용 길 (#496). quit = Pocketop 끄기 (무선 디버깅은 그대로), 막았으면 그 까닭 */
@@ -166,68 +110,6 @@ public final class DebugWords {
             return guest.apply(rest);
         };
     }
-
-    // ================= gui 낱말: 데스크탑 입력 (컴포지터로 바로, 한글 조합·클릭 전 확정을 거치지 않는다) =================
-    public static Word move(GuiCommands gui) {
-        return rest -> {
-            String[] a = rest.split("\\s+");
-            try { return sent(gui.move(num(a, 0), num(a, 1))); }
-            catch (NumberFormatException | ArrayIndexOutOfBoundsException e) { return "쓰는 법: move X Y"; }
-        };
-    }
-
-    /** click·rclick X Y: Pocketop 커서를 그 자리에 보이고(point, 모니터에서 어디를 눌렀는지 보이게) 옮기고 누르고 뗀다 */
-    public static Word click(boolean right, GuiCommands gui, Point point, Delay later) {
-        String usage = (right ? "rclick" : "click") + " X Y";
-        int btn = right ? GuiClient.BTN_RIGHT : GuiClient.BTN_LEFT;
-        return rest -> {
-            String[] a = rest.split("\\s+");
-            int x, y;
-            try { x = num(a, 0); y = num(a, 1); }
-            catch (NumberFormatException | ArrayIndexOutOfBoundsException e) { return "쓰는 법: " + usage; }
-            point.at(x, y);
-            // 옮기기가 버려졌으면(연결 없음) 누르기·떼기를 잡지 않는다: 그새 연결되면 엉뚱한 자리를 누른다
-            if (!gui.move(x, y)) return sent(false);
-            later.post(() -> gui.button(btn, true), 60);
-            later.post(() -> gui.button(btn, false), 140);
-            return sent(true);
-        };
-    }
-
-    public static Word key(GuiCommands gui, Delay later) {
-        return rest -> {
-            int k;
-            try { k = Integer.parseInt(rest.split("\\s+")[0]); }
-            catch (NumberFormatException e) { return "쓰는 법: key <evdev>"; }
-            if (!gui.key(k, true)) return sent(false);
-            later.post(() -> gui.key(k, false), 60);
-            return sent(true);
-        };
-    }
-
-    /** combo 29 57 = Ctrl+Space (스캔코드, 누르고 거꾸로 뗀다) */
-    public static Word combo(GuiCommands gui, Delay later) {
-        return rest -> {
-            String usage = "쓰는 법: combo <evdev> <evdev> …";
-            if (rest.isEmpty()) return usage;
-            String[] a = rest.split("\\s+");
-            int[] cs = new int[a.length];
-            try { for (int j = 0; j < a.length; j++) cs[j] = Integer.parseInt(a[j]); }
-            catch (NumberFormatException e) { return usage; }
-            // 눌린 데까지만 뗀다 (중간에 연결이 끊기면 나머지는 누르지 않는다)
-            int pressed = 0;
-            while (pressed < cs.length && gui.key(cs[pressed], true)) pressed++;
-            if (pressed == 0) return sent(false);
-            int n = pressed;
-            later.post(() -> { for (int j = n - 1; j >= 0; j--) gui.key(cs[j], false); }, 80);
-            return n == cs.length ? sent(true) : "실패: " + n + "/" + cs.length + " 개만 누름 (컴포지터 연결이 끊김)";
-        };
-    }
-
-    /** 입력은 연결이 없으면 GuiClient 가 버린다 (늦게 들어가면 엉뚱한 곳을 누른다) */
-    private static String sent(boolean ok) { return ok ? "보냄" : "버림: 컴포지터에 연결 안 됨 (데스크탑을 띄운 뒤 다시)"; }
-
-    private static int num(String[] a, int i) { return Integer.parseInt(a[i]); }
 
     // ================= gui mouse: 마우스 재기 =================
     /** 마우스 지연 재기의 기본·최대 시간과 가장 긴 기다림 (초) */
@@ -324,17 +206,6 @@ public final class DebugWords {
             PhoneHeadline.Toast k = a.length > 1 ? PhoneHeadline.Toast.of(a[0]) : null;
             if (k == null) return "쓰는 법: toast info|warn|progress <글> | toast end";
             return toast.apply(k, afterFirst(rest));
-        };
-    }
-
-    /** 키보드·마우스 잡기 (#391): 타일·단축키와 같은 길로 뒤집는다 (머리줄 '키보드 잡기 꺼짐' 확인). 빈 값 = 지금 상태만 */
-    public static Word capture(Runnable toggleKeyboard, Runnable toggleMouse, Supplier<String> describe) {
-        return rest -> {
-            String what = first(rest, "");
-            if (what.equals("keyboard")) toggleKeyboard.run();
-            else if (what.equals("mouse")) toggleMouse.run();
-            else if (!what.isEmpty()) return "쓰는 법: capture [keyboard|mouse]";
-            return describe.get();
         };
     }
 

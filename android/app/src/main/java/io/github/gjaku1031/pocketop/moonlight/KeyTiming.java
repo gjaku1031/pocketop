@@ -9,7 +9,7 @@ import java.util.Arrays;
 import java.util.Locale;
 
 /**
- * 키 지연 재기 (디버그 {@code moon "keytime on|off"}·{@code moon "keytime"}): 문라이트로 보낸 키 누름마다
+ * 키 지연 재기 (디버그 {@code debug moon keytime on|off}·{@code debug moon keytime}): 문라이트로 보낸 키 누름마다
  * 사건(키보드에서 신호가 들어온 때, KeyEvent 의 시각) → Pocketop 이 받음 → 문라이트로 내보냄의 시각만 적는다.
  * 키 값은 적지 않는다 (친 글이 남으면 안 된다). 켠 동안 최근 {@value #MAX} 번. 시각은 모두 CLOCK_MONOTONIC (ms 단위의 사건 시각만 1ms 해상도).
  * 내보낸 때의 벽시계(ms)도 적어 tools/debug/key-lag.py 가 PC 에 키가 닿은 시각과 맞춘다.

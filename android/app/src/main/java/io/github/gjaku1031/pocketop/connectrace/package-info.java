@@ -15,6 +15,6 @@
  *   상주를 띄우고 내리고 상태를 묻는다. 셸에 보낼 명령 줄은 {@link io.github.gjaku1031.pocketop.connectrace.RaceShell}.</li>
  * </ul>
  * 켜고 끄는 것과 목표는 Pocketop 설정 {@code monitorHz} (60 = 끔, 120(기본)·144·커스텀 정수 = 목표, {@code pocketop settings set}). 디버그 인텐트
- * {@code --es race "on [Hz] [us]|off|status"} 는 시험 값(목표·폴링)과 상태 보기 (docs/DEBUGGING.md "연결 순간 경주").
+ * {@code pocketop "debug race on [Hz] [us]|off|status"} 는 시험 값(목표·폴링)과 상태 보기 (docs/DEBUGGING.md "연결 순간 경주").
  */
 package io.github.gjaku1031.pocketop.connectrace;

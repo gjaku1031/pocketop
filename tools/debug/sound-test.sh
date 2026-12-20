@@ -98,7 +98,7 @@ if [ -n "$play" ]; then
   total=$((wait + secs + 10))
   judge tone "$tmp/tone.wav" "$total" "${gap[@]}" || usage
   as_app sh -c "'cat > $GUEST'" < "$tmp/tone.wav" || die "시험음을 우분투에 넣지 못함 (데스크탑이 떠 있나)"
-  intent guicmd "timeout $total $play /run/pocketop/${GUEST##*/}"
+  intent "debug guicmd timeout $total $play /run/pocketop/${GUEST##*/}"
   sleep "$wait"
 fi
 

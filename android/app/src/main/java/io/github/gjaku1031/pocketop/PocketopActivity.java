@@ -62,7 +62,7 @@ public class PocketopActivity extends Activity implements Session.Ui, MouseContr
     /** 한/영 상태. 바뀌면 onHangulChanged 가 폰 터미널 키를 다시 그린다 (폰 화면에는 한/영 표시 없음, #293) */
     public final HangulInput hangul = new HangulInput(this::onHangulChanged);
     final MouseController mouse = new MouseController(this);
-    /** 마우스 지연 재기 (#233, 디버그 {@code gui "mouse lag"}): 기록은 mouseLag, 표시 시각을 받는 기기 쪽은 lagProbe (안드로이드 13 부터) */
+    /** 마우스 지연 재기 (#233, 디버그 {@code debug mouse lag}): 기록은 mouseLag, 표시 시각을 받는 기기 쪽은 lagProbe (안드로이드 13 부터) */
     private final io.github.gjaku1031.pocketop.input.MouseLag mouseLag = new io.github.gjaku1031.pocketop.input.MouseLag(System::nanoTime);
     private MouseLagProbe lagProbe;
     /**
@@ -78,7 +78,7 @@ public class PocketopActivity extends Activity implements Session.Ui, MouseContr
             (v, pictureScale) -> new CursorSprite(v.getSurfaceControl(), pictureScale, this::lagProbe));
     /**
      * 잡은 마우스의 이동을 폰 박자에 묶지 않고 오는 대로 받는다 (#233, {@link #unbufferMouse}).
-     * 디버그 {@code gui "mouse unbuffered off"} 가 꺼서 견준다
+     * 디버그 {@code debug mouse unbuffered off} 가 꺼서 견준다
      */
     private boolean mouseUnbuffered = true;
     /** 모니터 없이 폰 화면 전체에 로컬 터미널 (#101). 열려 있으면 키를 먼저 가져간다 */
@@ -201,11 +201,19 @@ public class PocketopActivity extends Activity implements Session.Ui, MouseContr
     private boolean customFont;
 
     /**
-     * 디버그 명령 (adb 의 am start --es gui|guicmd|moon, docs/DEBUGGING.md): onCreate·onNewIntent 둘 다 여기로 넘긴다 (#158).
+     * adb 디버그 입구 (am start --es pocketop, docs/DEBUGGING.md): onCreate·onNewIntent 둘 다 여기로 넘긴다 (#158).
      * 낱말 → 처리기 등록표 (#483): 이 Activity 의 것은 {@link PocketopDebugWords}, 폰 화면의 것은 {@link PhoneScreen#attachDebug} 가 붙인다
      */
     private final DebugCommands debug = new DebugCommands(main::post, line -> Log.i(TAG, line),
             () -> new PocketopSettings(this).developer());
+
+    /**
+     * 명령 {@code debug <낱말> [글]} 이 이 화면의 진단 낱말을 부른다 ({@link DebugCommands#ask}). 메인 스레드에서 부른다.
+     * @param area 낱말
+     * @param rest 낱말 뒤 글
+     * @param answer 답을 받을 곳
+     */
+    public void debugAsk(String area, String rest, java.util.function.Consumer<String> answer) { debug.ask(area, rest, answer); }
 
     @Override
     protected void onNewIntent(android.content.Intent i) {
@@ -473,7 +481,7 @@ public class PocketopActivity extends Activity implements Session.Ui, MouseContr
         getWindow().setAttributes(lp);
     }
 
-    /** 모니터 앱을 바꾼다 (폰 타일·문라이트 페이지·디버그 gui "app …"). 바꾸는 일은 모니터 앱 module ({@link MonitorApps#open}) */
+    /** 모니터 앱을 바꾼다 (폰 타일·문라이트 페이지·명령 desktop open·stream open). 바꾸는 일은 모니터 앱 module ({@link MonitorApps#open}) */
     public void openApp(MonitorApp app) { session.apps().open(app); }
 
     /**
@@ -633,9 +641,6 @@ public class PocketopActivity extends Activity implements Session.Ui, MouseContr
         }
         return "thicken " + thicken;
     }
-
-    /** 디버그 명령 {@code web} (#355): 게스트 브라우저에 열기 ({@link io.github.gjaku1031.pocketop.web.BrowserOpen#debug}) */
-    String webDebug(String c) { return session.browser().debug(c); }
 
     private static final io.github.gjaku1031.pocketop.favourite.Shortcut FIND = io.github.gjaku1031.pocketop.favourite.Shortcut.parse("Ctrl+F");
 
@@ -906,7 +911,7 @@ public class PocketopActivity extends Activity implements Session.Ui, MouseContr
         if (mouseUnbuffered) root.requestUnbufferedDispatch(android.view.InputDevice.SOURCE_CLASS_TRACKBALL);
     }
 
-    /** 디버그 {@code gui "mouse unbuffered on|off"} (#233). 답 */
+    /** 디버그 {@code debug mouse unbuffered on|off} (#233). 답 */
     @NotShown("디버그 인텐트의 답")
     String setMouseUnbuffered(boolean on) {
         mouseUnbuffered = on;
@@ -917,7 +922,7 @@ public class PocketopActivity extends Activity implements Session.Ui, MouseContr
     /** 표시 시각을 받는 쪽. 안드로이드 13 미만이면 null */
     MouseLagProbe lagProbe() { return lagProbe; }
 
-    /** 디버그 {@code gui "mouse probe stats|sparse|swap"} (#256): 마우스 지연 재기가 커서 레이어의 표시 시각을 받는 길. 답 */
+    /** 디버그 {@code debug mouse probe stats|sparse|swap} (#256): 마우스 지연 재기가 커서 레이어의 표시 시각을 받는 길. 답 */
     @NotShown("디버그 인텐트의 답")
     String setMouseProbe(String way) {
         if (!io.github.gjaku1031.pocketop.capability.Api.android13() || lagProbe == null) return "실패: 안드로이드 13 부터 잴 수 있음";
@@ -925,7 +930,7 @@ public class PocketopActivity extends Activity implements Session.Ui, MouseContr
     }
 
     /**
-     * 디버그 {@code gui "mouse lag [초] [기다림초]"} (#233): 기다린 뒤 그동안의 마우스 이동마다 사건→받음→내보냄→모니터 표시를
+     * 디버그 {@code debug mouse lag [초] [기다림초]} (#233): 기다린 뒤 그동안의 마우스 이동마다 사건→받음→내보냄→모니터 표시를
      * 적는다. 끝나면 답 줄 {@code mouse lag 끝: …} 과 files/mouse-lag.tsv (tools/debug/mouse-lag.sh). 답
      */
     @NotShown("디버그 인텐트의 답")
@@ -950,21 +955,6 @@ public class PocketopActivity extends Activity implements Session.Ui, MouseContr
                         io.github.gjaku1031.pocketop.pacesetter.ActualRefreshFeed.of(this).modeHz(), mouse.sensitivity);
         lagProbe.start(seconds, conditions, line -> Log.i(TAG, "mouse lag 끝: " + line));
         return seconds + "초 재기 시작 (" + conditions + ") — 끝나면 'mouse lag 끝' 줄과 files/" + MouseLagProbe.FILE;
-    }
-
-    /** 디버그 {@code mouse move} (#247·#314) 를 지금 넣을 수 없는 까닭. 넣을 수 있으면 null */
-    @NotShown("디버그 인텐트의 답")
-    String mouseBlocked() {
-        if (presentation == null || presentation.overlay == null) return "실패: 모니터 화면 없음";
-        // 마우스를 놓으면 진짜 마우스 사건은 이 입구로 오지 않는다 (폰 화면의 마우스)
-        if (!capture.mouse()) return "실패: 마우스 잡기 꺼짐 (Ctrl+Alt+Shift+M 으로 켠 뒤)";
-        return null;
-    }
-
-    /** 디버그 {@code mouse move X Y} (#247·#314): 진짜 마우스 입구로 커서를 그 자리에 ({@link MouseController#inject}). 한 줄 남긴다 */
-    void mouseMove(int x, int y) {
-        mouse.inject(x, y);
-        Log.i(TAG, "mouse 사건: 옮기기 " + x + "," + y);
     }
 
     @Override
@@ -1080,11 +1070,11 @@ public class PocketopActivity extends Activity implements Session.Ui, MouseContr
     }
 
     /**
-     * 명령 {@code input click}: 앱의 마우스 입구로 커서를 (x, y) 에 옮기고 버튼을 누르고 조금 뒤 뗀다. 메인 스레드에서 부른다.
+     * 명령 {@code input click}·{@code input move}: 앱의 마우스 입구로 커서를 (x, y) 에 옮기고, 버튼이 있으면 누르고 조금 뒤 뗀다. 메인 스레드에서 부른다.
      * 모니터 모달이 떠 있거나 게임 스트리밍 중이면 누르지 않는다 (Pocketop 의 창에 답하거나 다른 컴퓨터를 누르지 않게).
      * @param x    모니터 가로 픽셀
      * @param y    모니터 세로 픽셀
-     * @param mask {@code MotionEvent.BUTTON_*}
+     * @param mask {@code MotionEvent.BUTTON_*}, 옮기기만 하면 0
      * @return 할 수 없는 이유 (앱의 언어), 됐으면 null
      */
     public String injectClick(int x, int y, int mask) {
@@ -1092,6 +1082,8 @@ public class PocketopActivity extends Activity implements Session.Ui, MouseContr
         if (session.apps().stream() != null) return Texts.get(R.string.cmd_input_no_stream);
         if (session.apps().gui() == null) return Texts.get(R.string.cmd_input_no_desktop);
         mouse.inject(x, y);
+        cursor.update();
+        if (mask == 0) return null;   // 옮기기만 (input move)
         mouse.press(mask, true);
         cursor.update();
         main.postDelayed(() -> { mouse.press(mask, false); cursor.update(); }, 80);

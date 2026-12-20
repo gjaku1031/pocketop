@@ -189,7 +189,7 @@ public final class SettingsView {
     }
 
     /**
-     * 지금 보이는 것 (디버그 {@code gui "page settings"})
+     * 지금 보이는 것 (디버그 {@code debug page settings})
      *
      * @return 묶음과 보이는 줄
      */

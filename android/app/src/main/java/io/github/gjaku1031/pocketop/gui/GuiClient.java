@@ -218,12 +218,12 @@ public class GuiClient implements GuiCommands {
         link.clearSurface();
     }
 
-    /** 키·마우스는 연결이 없으면 버린다. 보냈으면 true (디버그 명령의 답) */
-    @Override public boolean move(int x, int y) { return link.input(GuiService.T_MOVE, x, y); }
-    @Override public boolean button(int btn, boolean down) { return link.input(GuiService.T_BUTTON, btn, down ? 1 : 0); }
+    /** 키·마우스는 연결이 없으면 버린다. 보냈으면 true */
+    public boolean move(int x, int y) { return link.input(GuiService.T_MOVE, x, y); }
+    public boolean button(int btn, boolean down) { return link.input(GuiService.T_BUTTON, btn, down ? 1 : 0); }
     /** value120 단위, 양수 = 아래/오른쪽 */
     public boolean axis(int v120, int h120) { return link.input(GuiService.T_AXIS, v120, h120); }
-    @Override public boolean key(int evdev, boolean down) { return link.input(GuiService.T_KEY, evdev, down ? 1 : 0); }
+    public boolean key(int evdev, boolean down) { return link.input(GuiService.T_KEY, evdev, down ? 1 : 0); }
 
     /** 데스크탑 클립보드에 넣는다 (#87). 연결될 때마다 다시 넣는다. 이것 때문에 컴포지터 프로세스를 띄우지는 않는다. 지금 보냈으면 true (#371) */
     public boolean clipboard(String text) { return link.clipboard(text); }

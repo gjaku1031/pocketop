@@ -4,13 +4,13 @@
 usage: content-lag.py <pace-raw.tsv>
        content-lag.py --selftest
 
-커서 화살표는 따로 잰다 (`gui "mouse lag"`: 커서는 제 레이어라 게스트를 거치지 않는다). 여기서 보는 것은 창 끌기·호버·글자처럼
+커서 화살표는 따로 잰다 (`pocketop "debug mouse lag"`: 커서는 제 레이어라 게스트를 거치지 않는다). 여기서 보는 것은 창 끌기·호버·글자처럼
 게스트가 그려 보내는 화면이다:
   포인터 이동을 게스트에 보냄 (I) → 게스트(중첩 KWin)가 새 장을 보냄 (G) → 컴포지터가 그 장을 SurfaceFlinger 로 보냄 (S)
   → SurfaceFlinger 가 집음 (C) → 모니터 표시 (P)
-기록은 `gui "pace raw [초] [기다림초]"` 가 만든다 (열의 뜻: android/app/src/main/cpp/pocketoppace/pace_record.h).
+기록은 `pocketop "debug pace raw [초] [기다림초]"` 가 만든다 (열의 뜻: android/app/src/main/cpp/pocketoppace/pace_record.h).
 재는 동안 게스트 화면이 계속 바뀌어야 한다 (움직이는 화면, 끌리는 창). 포인터 줄은 포인터가 움직일 때만 나온다:
-`gui "pace raw 20 8; mouse circle 30"` 처럼 같이 건다. 화면이 포인터를 따라 바뀌는 때(끌기, 포인터를 따라 그리는 창)에만
+`pocketop "debug pace raw 20 8; mouse circle 30"` 처럼 같이 건다. 화면이 포인터를 따라 바뀌는 때(끌기, 포인터를 따라 그리는 창)에만
 "이동 → 게스트 장" 이 뜻이 있다 — 아니면 그 줄은 우연히 가까운 장과의 사이일 뿐이다.
 
 읽는 법:

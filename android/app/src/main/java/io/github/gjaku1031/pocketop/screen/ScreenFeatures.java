@@ -13,6 +13,7 @@ import io.github.gjaku1031.pocketop.PocketopActivity;
 import io.github.gjaku1031.pocketop.R;
 import io.github.gjaku1031.pocketop.command.CommandScreen;
 import io.github.gjaku1031.pocketop.command.CommandStatus;
+import io.github.gjaku1031.pocketop.command.DebugCommands;
 import io.github.gjaku1031.pocketop.command.GuestPath;
 import io.github.gjaku1031.pocketop.command.HomeCommands;
 import io.github.gjaku1031.pocketop.command.InputCommands;
@@ -31,6 +32,7 @@ import io.github.gjaku1031.pocketop.guest.LinuxRuntime;
 import io.github.gjaku1031.pocketop.input.InputCapture;
 import io.github.gjaku1031.pocketop.media.MediaInUse;
 import io.github.gjaku1031.pocketop.monitorapp.MonitorApp;
+import io.github.gjaku1031.pocketop.text.NotShown;
 import io.github.gjaku1031.pocketop.moonlight.MoonlightStream;
 import io.github.gjaku1031.pocketop.moonlight.StreamPc;
 import io.github.gjaku1031.pocketop.notice.AndroidNotices;
@@ -66,7 +68,8 @@ import java.util.concurrent.TimeUnit;
  * 화면 층에 둔다: 명령은 화면을 모르고 포트({@link CommandScreen})만 안다. 앱({@code PocketopApp})이 이것을 명령에 넘기고,
  * 폰 화면(PocketopActivity)이 뜨고 질 때 {@link #attach}·{@link #detach} 한다 (docs/layers.md 꼴 4). 프로세스에 하나 ({@link #get}).
  */
-public final class ScreenFeatures implements CommandScreen, MonitorCommands.Port, MediaCommands.Port, HomeCommands.Port, WorkCommands.Port, InputCommands.Port {
+public final class ScreenFeatures implements CommandScreen, MonitorCommands.Port, MediaCommands.Port, HomeCommands.Port, WorkCommands.Port, InputCommands.Port,
+        DebugCommands.Port {
     @android.annotation.SuppressLint("StaticFieldLeak")   // 쥐고 있는 것은 앱 Context 다 (화면은 detach 로 놓는다)
     private static ScreenFeatures instance;
 
@@ -85,6 +88,8 @@ public final class ScreenFeatures implements CommandScreen, MonitorCommands.Port
     private static final long SHOT_SHELL_MS = 15_000;
     /** 셸로 키를 넣기를 기다리는 상한 (input --real) */
     private static final long INPUT_SHELL_MS = 10_000;
+    /** 명령 {@code debug} 가 낱말의 답을 기다리는 상한 (초): 연결 순간 경주처럼 셸을 거치는 낱말이 있다 */
+    private static final int DEBUG_WAIT_SEC = 60;
 
     private final Context app;
     private final Handler main = new Handler(Looper.getMainLooper());
@@ -112,7 +117,7 @@ public final class ScreenFeatures implements CommandScreen, MonitorCommands.Port
     public void detach(PocketopActivity a) { if (activity == a) activity = null; }
 
     /** @return 명령 표에 넣을 포트 묶음 */
-    @Override public ScreenPorts ports() { return new ScreenPorts(this, this, this, this, this); }
+    @Override public ScreenPorts ports() { return new ScreenPorts(this, this, this, this, this, this); }
 
     @Override public boolean open() { return activity != null; }
 
@@ -481,9 +486,31 @@ public final class ScreenFeatures implements CommandScreen, MonitorCommands.Port
     }
 
     @Override public String click(int x, int y, String button) {
-        int mask = button.equals("right") ? android.view.MotionEvent.BUTTON_SECONDARY
+        int mask = button.isEmpty() ? 0 : button.equals("right") ? android.view.MotionEvent.BUTTON_SECONDARY
                 : button.equals("middle") ? android.view.MotionEvent.BUTTON_TERTIARY : android.view.MotionEvent.BUTTON_PRIMARY;
         return withScreen(a -> a.injectClick(x, y, mask));
+    }
+
+    @NotShown("디버그 인텐트의 답")
+    @Override public String ask(String area, String rest) {
+        // 낱말은 메인 스레드에서 돈다: 메인에서 기다리면 영영 오지 않는다 (명령 코어는 뒷 스레드에서 부른다)
+        if (Looper.myLooper() == Looper.getMainLooper()) return "실패: 메인 스레드에서 부름";
+        java.util.concurrent.CompletableFuture<String> f = new java.util.concurrent.CompletableFuture<>();
+        main.post(() -> {
+            PocketopActivity a = activity;
+            if (a == null) f.complete(DebugCommands.NO_SCREEN);
+            else a.debugAsk(area, rest, f::complete);
+        });
+        try {
+            return f.get(DEBUG_WAIT_SEC, java.util.concurrent.TimeUnit.SECONDS);
+        } catch (java.util.concurrent.TimeoutException e) {
+            return "실패: " + DEBUG_WAIT_SEC + "초 안에 답이 없음";
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return "실패: 기다리다 끊김";
+        } catch (java.util.concurrent.ExecutionException e) {
+            return "실패: " + e.getCause();
+        }
     }
 
     /** 키코드의 스캔코드 (리눅스 evdev 번호): 데스크톱은 스캔코드로 받는다. 안드로이드 기본 키 표({@code Generic.kl})에서 처음 나오는 번호, 없으면 0 */

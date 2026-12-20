@@ -167,7 +167,7 @@ public final class MicChoice {
     }
 
     /**
-     * 로그·{@code gui "mic"} 의 장치 글: AudioRecord 가 실제로 붙은 장치({@code getRoutedDevice}), 아직 모르면 요청한 장치에 "(요청)",
+     * 로그·{@code debug mic} 의 장치 글: AudioRecord 가 실제로 붙은 장치({@code getRoutedDevice}), 아직 모르면 요청한 장치에 "(요청)",
      * 둘 다 없으면 "기본". 종류 숫자는 {@code AudioDeviceInfo.TYPE_*}.
      * 이어폰 이름에는 주인의 이름이 든다: 로그에 남는 글이라 두른다
      *

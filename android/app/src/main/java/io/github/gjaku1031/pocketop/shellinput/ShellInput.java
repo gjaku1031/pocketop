@@ -46,7 +46,7 @@ import java.util.concurrent.Executors;
  * Activity 의 창이라, Activity 가 없으면 모니터에 받을 것도 없다: 그때는 놓아 폰으로 보낸다.
  * <p>
  * <b>기본은 끔이다.</b> 설정 '다른 앱을 열어도 모니터로'({@link PocketopSettings#SHELL_INPUT})로 켜고, 디버그 명령
- * {@code gui "shellinput on|off|status|stats|stats reset"} (docs/DEBUGGING.md)도 같은 값을 바꾼다. 꺼 두었거나 상주에 붙지 못하면 아무 일도 하지 않는다: 입력은 지금처럼 안드로이드가 주는 길로 온다.
+ * {@code debug shellinput on|off|status|stats|stats reset} (docs/DEBUGGING.md)도 같은 값을 바꾼다. 꺼 두었거나 상주에 붙지 못하면 아무 일도 하지 않는다: 입력은 지금처럼 안드로이드가 주는 길로 온다.
  * <p>
  * 켜 둔 동안 상주가 떠 있게 한다: Pocketop 시작, 무선 디버깅이 켜질 때, 쥘 것이 있는데 붙지 못할 때 (셸은 {@value #LAUNCH_GAP_MS}ms 에
  * 한 번까지). 붙어 있는 동안 메인 스레드의 시계가 1초마다 살아 있다고 말한다: 메인이 멈추면 그 말도 멈춰 상주가 장치를 놓는다.
@@ -620,7 +620,7 @@ public final class ShellInput {
 
     // ================= 디버그 명령 =================
     /**
-     * 디버그 {@code gui "shellinput on|off|status|stats|stats reset"} (메인 스레드). 답 한 줄
+     * 디버그 {@code debug shellinput on|off|status|stats|stats reset} (메인 스레드). 답 한 줄
      *
      * @param rest {@code shellinput} 뒤의 글 (on·off·status·stats·stats reset)
      * @return 답 한 줄 (모르는 말이면 쓰는 법)

@@ -52,7 +52,7 @@ public final class Command {
     public final String title;
     private String description = "";
     private final List<Param> params = new ArrayList<>();
-    private boolean dangerous, asksItself, inTurn, fromServer, paths, takesScreen;
+    private boolean dangerous, asksItself, inTurn, fromServer, paths, takesScreen, adbOnly;
     private Grade grade;
     private String cli;
     private Run run = Run.NOW;
@@ -110,7 +110,7 @@ public final class Command {
 
     /** 서버 허용 표시와 어긋나는 선언을 막는다: 서버에서는 폰에 허용 창을 띄우지 않고, 폰의 파일을 열지 않는다 */
     private void serverStillOk() {
-        if (fromServer && (dangerous || paths)) throw new IllegalStateException(name + ": 서버 허용 표시는 폰 허용·경로 인자가 있는 명령에 달 수 없음");
+        if (fromServer && (dangerous || paths || adbOnly)) throw new IllegalStateException(name + ": 서버 허용 표시는 폰 허용·경로 인자가 있는 명령에 달 수 없음");
     }
 
     /**
@@ -197,6 +197,16 @@ public final class Command {
     public boolean isDangerous() { return dangerous; }
     public boolean isAskingItself() { return asksItself; }
     public boolean isInTurn() { return inTurn; }
+    /**
+     * 개발 컴퓨터의 adb 디버그 입구({@link Entrance#ADB})에서만 부를 수 있다: 게스트·서버에서는 {@link Gate} 가 거절하고 도움말에도 보이지 않는다
+     * (명령 {@code debug}: 답이 한국어 로그 줄이고 앱을 죽이는 시험용 낱말이 있다). 서버 허용 표시와 같이 달 수 없다.
+     * @return 이 선언 (이어 적기)
+     */
+    public Command adbOnly() { adbOnly = true; serverStillOk(); return this; }
+
+    /** @return adb 입구에서만 부를 수 있는가 ({@link #adbOnly}) */
+    public boolean isAdbOnly() { return adbOnly; }
+
     /** @return 원격 통로(서버)로도 부를 수 있는가 ({@link #fromServer}). 아니면 서버에서는 거절 */
     public boolean isFromServer() { return fromServer; }
     /** @return 경로 인자({@link #path})가 있는가 */

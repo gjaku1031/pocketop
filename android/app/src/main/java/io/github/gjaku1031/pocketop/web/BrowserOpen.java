@@ -45,7 +45,7 @@ public final class BrowserOpen {
     public enum Notice { OPENED, FAILED }
 
     /** {@link #open} 의 답 */
-    @NotShown("디버그 web open 과 로그")
+    @NotShown("로그")
     private static final String OPENED = "브라우저에 엶", OPENED_BEHIND = "브라우저에 엶 (문라이트 중: 탭만)", REFUSED = "열 수 없는 주소",
             NO_SCREEN = "Pocketop 화면이 없어 열지 못함";
 
@@ -73,10 +73,10 @@ public final class BrowserOpen {
     public void detach(Port p) { if (port == p) port = null; }
 
     /**
-     * 주소 하나를 연다. 한 줄 답 (디버그 web open 과 로그)
+     * 주소 하나를 연다. 한 줄 답 (로그)
      *
      * @param url 게스트가 넘긴 주소 (믿지 않는다: http·https 가 아니면 열지 않는다)
-     * @return 한 줄 답 (디버그 web open 과 로그)
+     * @return 한 줄 답 (로그)
      */
     public String open(String url) {
         Port p = port;
@@ -100,16 +100,4 @@ public final class BrowserOpen {
         return OPENED;
     }
 
-    /**
-     * 디버그 명령 {@code web} (docs/DEBUGGING.md): open &lt;주소&gt; = 게스트가 연 것과 같은 길. 한 줄 답
-     *
-     * @param c {@code web} 뒤의 글 (null 이면 빈 글로)
-     * @return 한 줄 답
-     */
-    @NotShown("디버그 답")
-    public String debug(String c) {
-        String t = c == null ? "" : c.trim();
-        if (t.startsWith("open ")) return open(t.substring(5).trim());
-        return "모르는 명령: " + t + " (open <주소>)";
-    }
 }

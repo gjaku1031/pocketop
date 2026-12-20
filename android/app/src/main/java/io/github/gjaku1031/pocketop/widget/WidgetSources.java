@@ -53,9 +53,9 @@ public final class WidgetSources {
     private Consumer<WidgetValue> clock, battery, usage;
     private Battery power;
     private UsageSnapshot snapshot;
-    /** 디버그 {@code gui "usage battery …"} 로 끼운 가짜 배터리. null 이면 진짜 */
+    /** 디버그 {@code debug usage battery …} 로 끼운 가짜 배터리. null 이면 진짜 */
     private Battery fake;
-    /** 디버그 {@code gui "usage off"} 로 껐다 (모으기를 켜고 끄며 모니터 박자를 견줄 때) */
+    /** 디버그 {@code debug usage off} 로 껐다 (모으기를 켜고 끄며 모니터 박자를 견줄 때) */
     private boolean off;
 
     private WidgetSources(Context app, Session session) {
@@ -136,7 +136,7 @@ public final class WidgetSources {
     private static final String USAGE = "usage [on|off] | usage battery <%> charging|full|plugged|protected|battery | usage battery off";
 
     /**
-     * 디버그 {@code gui "usage [on|off]"}: 빈 값이면 지금 값들을 한 줄로 (dumpsys 와 견줄 때). 위젯이 꺼져 있으면 마지막으로 읽은 값이다.
+     * 디버그 {@code debug usage [on|off]}: 빈 값이면 지금 값들을 한 줄로 (dumpsys 와 견줄 때). 위젯이 꺼져 있으면 마지막으로 읽은 값이다.
      * off·on 은 모으기·셸을 멈추고 다시 켠다 (모니터 박자를 견줄 때, 보이는 줄은 그대로 남는다). 앱을 다시 띄우면 켬.
      * {@code battery <%> charging|full|plugged|protected|battery} 는 배터리 위젯을 가짜 값으로 (실기: '충전 안 됨' 아이콘),
      * {@code battery off} 는 진짜 값으로

@@ -426,7 +426,7 @@ final class CameraSession {
         session = null; device = null; reader = null;
     }
 
-    /** 상태 한 줄 (디버그 gui "camera status") */
+    /** 상태 한 줄 (디버그 debug camera status) */
     @NotShown("디버그 답")
     String status() {
         ShownText b = blocked;

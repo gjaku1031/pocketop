@@ -3,7 +3,7 @@ package io.github.gjaku1031.pocketop.input;
 import io.github.gjaku1031.pocketop.text.NotShown;
 
 /**
- * 디버그 명령 {@code gui "mouse circle"} 의 원 궤적 (#187): 박자마다 원 위의 다음 자리까지의 상대 이동(모니터 px)을 낸다.
+ * 디버그 명령 {@code debug mouse circle} 의 원 궤적 (#187): 박자마다 원 위의 다음 자리까지의 상대 이동(모니터 px)을 낸다.
  * 사람이 원을 그리던 "마우스를 움직일 때" 측정 조건을 사람 없이 만든다. 지금 커서 자리에서 시작해 원을 돌고,
  * 끝나는 박자에 시작 자리로 돌아온다 (낸 이동의 합이 0). 시각은 박자의 시각(Choreographer frameTimeNanos)이라
  * 박자 하나가 늦으면 다음 이동이 그만큼 커진다 — 진짜 마우스처럼 시간에 따른 자리를 따른다.
