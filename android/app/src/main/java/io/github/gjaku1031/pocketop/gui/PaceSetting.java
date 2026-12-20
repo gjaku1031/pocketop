@@ -1,7 +1,7 @@
 package io.github.gjaku1031.pocketop.gui;
 
 /**
- * 컴포지터 박자를 어디서 받을지 (#13, ADR-0019). 디버그 명령 {@code debug pace ...} 의 값이고, 같은 글자로 저장한다.
+ * 컴포지터 박자를 어디서 받을지 (ADR-0019). 디버그 명령 {@code debug pace ...} 의 값이고, 같은 글자로 저장한다.
  * 같은 명령의 {@code raw} 는 설정이 아니라 원시 기록을 시작하는 일이다 ({@link Raw}).
  * 안드로이드 클래스를 쓰지 않는다 (단위 테스트).
  */
@@ -14,7 +14,7 @@ final class PaceSetting {
     static final int COMMIT = 2;
     /** 박자를 모니터 vsync 에서 옮길 수 있는 한도: 60Hz 한 주기(16.7ms) 안 */
     static final int MAX_OFFSET_US = 16000;
-    /** 기본은 commit: 폰 60Hz 실측에서 모니터 기준 끊김이 off 의 절반 (#13, ADR-0019) */
+    /** 기본은 commit: 폰 60Hz 실측에서 모니터 기준 끊김이 off 의 절반 (ADR-0019) */
     static final PaceSetting DEFAULT = new PaceSetting(COMMIT, 0);
 
     /** 네이티브 enum monitor_pace_mode 와 같은 값 */

@@ -37,7 +37,7 @@ final class DesktopLeftovers {
             "at-spi-bus-launcher", "at-spi2-registryd",
             "xdg-desktop-portal", "xdg-desktop-portal-kde", "xdg-desktop-portal-gtk", "xdg-document-portal", "xdg-permission-store",
             "pocketop-ime", "pocketop-plasmashell-keeper", "pocketop-clip-bridge",
-            "pocketop-desktop-term"));   // 앱 0.5.0 까지의 바탕 터미널 지킴이 (#188): 남아 있으면 새 데스크탑에 그 터미널을 다시 띄운다
+            "pocketop-desktop-term"));   // 앱 0.5.0 까지의 바탕 터미널 지킴이: 남아 있으면 새 데스크탑에 그 터미널을 다시 띄운다
 
     /**
      * Qt 가 Wayland 컴포지터에 이어질 때만 만드는 스레드 (QWaylandDisplay 의 WaylandEventThread, 커널이 15자로 자른 이름).

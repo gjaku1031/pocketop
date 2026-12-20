@@ -35,11 +35,11 @@ import java.nio.charset.StandardCharsets;
  */
 public class GuiService extends Service {
     static final String TAG = "PocketopGui";
-    public static final int T_SURFACE = 1, T_CLEAR = 2, T_MOVE = 3, T_BUTTON = 4, T_AXIS = 5, T_KEY = 6, T_QUIT = 7, T_COMMIT = 8, T_PREEDIT = 9, T_AUDIO = 10, T_CMD = 11, T_PACE = 13, T_REFRESH = 14, T_OPEN = 15, T_CURSOR_WATCH = 16, T_PACESETTER = 17, T_CLIPBOARD = 18, T_INSTALLED = 20, T_KEYBOARD_LAYOUT = 21, T_FRONT = 22, T_DESKTOP = 23, T_AWAIT_FIELD = 24;   // 12 는 없앤 T_APP(브라우저/데스크탑 고르기, #153)
+    public static final int T_SURFACE = 1, T_CLEAR = 2, T_MOVE = 3, T_BUTTON = 4, T_AXIS = 5, T_KEY = 6, T_QUIT = 7, T_COMMIT = 8, T_PREEDIT = 9, T_AUDIO = 10, T_CMD = 11, T_PACE = 13, T_REFRESH = 14, T_OPEN = 15, T_CURSOR_WATCH = 16, T_PACESETTER = 17, T_CLIPBOARD = 18, T_INSTALLED = 20, T_KEYBOARD_LAYOUT = 21, T_FRONT = 22, T_DESKTOP = 23, T_AWAIT_FIELD = 24;   // 12 는 없앤 T_APP(브라우저/데스크탑 고르기)
     /**
-     * 메인 프로세스의 받는 쪽 Binder({@link GuiClient}) 에 보내는 것: 게스트 커서 그림 (#314),
-     * 데스크탑에서 복사한 글 (#87, UTF-8 바이트), 브라우저 앞으로 끝남 (#355), 데스크탑 상태 (#412 ②, {@link #DESKTOP_UP} 등),
-     * 앞으로 낸 확장의 모니터 앱이 창을 띄웠다 (#40, 그 실행 표시)
+     * 메인 프로세스의 받는 쪽 Binder({@link GuiClient}) 에 보내는 것: 게스트 커서 그림,
+     * 데스크탑에서 복사한 글 (UTF-8 바이트), 브라우저 앞으로 끝남, 데스크탑 상태 ({@link #DESKTOP_UP} 등),
+     * 앞으로 낸 확장의 모니터 앱이 창을 띄웠다 (그 실행 표시)
      */
     static final int T_GUEST_CURSOR = 1, T_GUEST_CLIPBOARD = 2, T_BROWSER_SHOWN = 3, T_DESKTOP_STATE = 4, T_FRONT_SHOWN = 5;
     /**
@@ -62,28 +62,28 @@ public class GuiService extends Service {
     private volatile AudioOut audio;
     private volatile String audioTarget = AudioOut.AUTO;
     /**
-     * 데스크탑(KWin)이 키를 풀 XKB 배열 (#30, "de"·"ch:fr"). 메인 프로세스가 연결될 때마다, 그리고 바뀔 때 알린다
+     * 데스크탑(KWin)이 키를 풀 XKB 배열 ("de"·"ch:fr"). 메인 프로세스가 연결될 때마다, 그리고 바뀔 때 알린다
      * ({@code input.KeyboardLayout#xkb}). 아직 모르면 null: 게스트의 배열을 건드리지 않는다
      */
     private volatile String keyboardLayout;
     /** 떠 있는 데스크탑에 배열을 넣는 일은 한 번에 하나: 잇달아 바꿀 때 앞의 것이 나중에 덮지 않게 */
     private final Object layoutLock = new Object();
-    /** 모니터의 앞 (#40): 확장의 모니터 앱의 실행 표시, 데스크탑이면 빈 글. 컴포지터가 그 표시를 가진 창만 보인다 */
+    /** 모니터의 앞: 확장의 모니터 앱의 실행 표시, 데스크탑이면 빈 글. 컴포지터가 그 표시를 가진 창만 보인다 */
     private volatile String front = "";
     /** 창이 떴다고 알린 앞. 박자 스레드만 쓴다 */
     private String frontTold = "";
-    /** 데스크탑을 바라나 (#40), Surface 를 쥐고 있나. lock */
+    /** 데스크탑을 바라나, Surface 를 쥐고 있나. lock */
     private boolean desktopWanted = true, attached;
-    /** 컴포지터 박자를 어디서 받을지 (#13, ADR-0019). 디버그 명령으로 바꾸고 이 프로세스의 설정 파일에 남는다 */
+    /** 컴포지터 박자를 어디서 받을지 (ADR-0019). 디버그 명령으로 바꾸고 이 프로세스의 설정 파일에 남는다 */
     private PaceSetting pace;
     private float outHz;
     private static final String PACE_PREFS = "gui-pace", PACE_KEY = "pace";
 
-    /** 게스트 커서 그림(#314)과 데스크탑 복사(#87)를 받을 메인 프로세스의 Binder. 연결마다 GuiClient 가 새로 준다 */
+    /** 게스트 커서 그림과 데스크탑 복사를 받을 메인 프로세스의 Binder. 연결마다 GuiClient 가 새로 준다 */
     private volatile IBinder cursorWatcher;
     /** 받는 쪽이 바뀌었다: 지금 그림을 serial 과 상관없이 한 번 보낸다 */
     private volatile boolean cursorResend;
-    /** 데스크탑 클립보드에 넣을 폰 클립보드 글 (#87). 컴포지터가 뜨기 전에 오면 뜰 때 넣는다. lock */
+    /** 데스크탑 클립보드에 넣을 폰 클립보드 글. 컴포지터가 뜨기 전에 오면 뜰 때 넣는다. lock */
     private String clipboard;
     /** 아래 둘은 박자 스레드만 쓴다 */
     private int cursorSent;
@@ -112,7 +112,7 @@ public class GuiService extends Service {
                     case T_CURSOR_WATCH: {
                         cursorWatcher = data.readStrongBinder();
                         cursorResend = true;
-                        // 새로 붙은 메인은 앞과 데스크탑을 처음 값으로 안다 (#40). 다르면 이 뒤에 오는 원하는 상태가 바꾼다 (GuiLink)
+                        // 새로 붙은 메인은 앞과 데스크탑을 처음 값으로 안다. 다르면 이 뒤에 오는 원하는 상태가 바꾼다 (GuiLink)
                         setFront("");
                         setDesktopWanted(true);
                         // 메인 프로세스가 새로 붙었다 (다시 떴을 수 있다): 이미 뜬 데스크탑이면 알린다. 안 뜬 것은 뜰 때 알린다
@@ -120,7 +120,7 @@ public class GuiService extends Service {
                         return true;
                     }
                     case T_PACE: setPace(data.readString()); return true;
-                    // 기준 화면이 모니터로 걸렸는지 (#342): 상태는 메인 프로세스의 MonitorPacesetter 만 안다 (이 서비스는 :wayland)
+                    // 기준 화면이 모니터로 걸렸는지: 상태는 메인 프로세스의 MonitorPacesetter 만 안다 (이 서비스는 :wayland)
                     case T_PACESETTER: WaylandCompositor.nativeSetPacesetterMonitor(data.readInt() != 0); return true;
                     case T_INSTALLED: desktop.installed(); return true;
                     case T_CLIPBOARD: setClipboard(data.readString()); return true;
@@ -130,7 +130,7 @@ public class GuiService extends Service {
                     case T_DESKTOP: setDesktopWanted(data.readInt() != 0); return true;
                     case T_COMMIT: {
                         if (!front.isEmpty()) { WaylandCompositor.textInputCommit(data.readString()); return true; }
-                        // 한글은 데스크탑 안 pocketop-ime 로 (ADR-0008). 컴포지터 text-input 으로 넣던 것은 없앤 브라우저 타일 길 (#153)
+                        // 한글은 데스크탑 안 pocketop-ime 로 (ADR-0008). 컴포지터 text-input 으로 넣던 것은 없앤 브라우저 타일 길
                         imeSend('C', data.readString());
                         return true;
                     }
@@ -196,7 +196,7 @@ public class GuiService extends Service {
                 // 커밋 즉시 그리기(render-on-commit)도 이 모드에서만 켜진다.
                 WaylandCompositor.nativeSetFpsLimit(-1);
                 // zero-copy: 게스트 DD-Turnip(≥0.9)이 그릴 버퍼를 컴포지터가 화면용(gralloc)으로 만들어 주고,
-                // 그 버퍼를 복사 없이 화면 레이어에 바로 올린다 (DroidDeck 0.7.11, PR #2905). 기본값이 꺼짐이라 켜야 한다
+                // 그 버퍼를 복사 없이 화면 레이어에 바로 올린다 (DroidDeck PR #2905, 0.7.11). 기본값이 꺼짐이라 켜야 한다
                 WaylandCompositor.nativeSetZeroCopy(true);
                 WaylandCompositor.nativeSetDisplayBufferDriver(true);
                 // 컴포지터 GPU 드라이버: Turnip(adrenotools) — Qualcomm 드라이버는 게스트 dmabuf 를 못 받는다
@@ -206,7 +206,7 @@ public class GuiService extends Service {
                         drv == null ? null : "vulkan.ad07xx.so", getApplicationInfo().nativeLibraryDir, true);
                 outW = w; outH = h;
                 started = true;
-                // 데스크탑 복사 → 메인 프로세스의 ClipboardHub 가 폰 클립보드에 넣는다 (#87)
+                // 데스크탑 복사 → 메인 프로세스의 ClipboardHub 가 폰 클립보드에 넣는다
                 WaylandCompositor.setClipboardListener(this::sendGuestClipboard);
                 if (clipboard != null) WaylandCompositor.setClipboardText(clipboard);
                 // 모니터 주사율을 SurfaceFlinger 에 요청 (DroidDeck CompositorHost.pace 와 같음).
@@ -234,7 +234,7 @@ public class GuiService extends Service {
         }
     }
 
-    /** 모니터의 앞을 바꾼다 (#40). 데스크탑 없이 뜨는 프로그램도 소리를 내야 하므로 소리 서버도 띄운다 */
+    /** 모니터의 앞을 바꾼다. 데스크탑 없이 뜨는 프로그램도 소리를 내야 하므로 소리 서버도 띄운다 */
     private void setFront(String run) {
         front = run == null ? "" : run;
         WaylandCompositor.nativePocketopFront(front);
@@ -243,7 +243,7 @@ public class GuiService extends Service {
 
     private void soundForProgram() { new Thread(this::startPulse, "pocketop-gui-sound").start(); }
 
-    /** 데스크탑을 바라나 (#40). 바라지 않으면 떠 있는 데스크탑을 내린다. 컴포지터는 남는다 */
+    /** 데스크탑을 바라나. 바라지 않으면 떠 있는 데스크탑을 내린다. 컴포지터는 남는다 */
     private void setDesktopWanted(boolean on) {
         synchronized (lock) {
             if (on == desktopWanted) return;
@@ -266,7 +266,7 @@ public class GuiService extends Service {
         if (!p.waitFor(3, java.util.concurrent.TimeUnit.SECONDS)) p.destroyForcibly();
     }
 
-    /** 앞으로 낸 프로그램의 창이 떴으면 메인 프로세스에 한 번 알린다 (#40): 모니터의 '띄우는 중' 안내를 걷는다. 박자 스레드 */
+    /** 앞으로 낸 프로그램의 창이 떴으면 메인 프로세스에 한 번 알린다: 모니터의 '띄우는 중' 안내를 걷는다. 박자 스레드 */
     private void sendFrontShown() {
         if (front.isEmpty()) { frontTold = ""; return; }
         String shown = WaylandCompositor.nativePocketopFrontShown();
@@ -283,7 +283,7 @@ public class GuiService extends Service {
         } finally { d.recycle(); }
     }
 
-    /** 폰 클립보드 글을 데스크탑 클립보드로 (#87). 같은 글 거르기는 메인의 ClipRelay 와 컴포지터(wl_clipboard.c)가 한다 */
+    /** 폰 클립보드 글을 데스크탑 클립보드로. 같은 글 거르기는 메인의 ClipRelay 와 컴포지터(wl_clipboard.c)가 한다 */
     private void setClipboard(String text) {
         synchronized (lock) {
             clipboard = text;
@@ -292,7 +292,7 @@ public class GuiService extends Service {
     }
 
     /**
-     * 데스크탑에서 복사한 글을 메인 프로세스로 (#87). 컴포지터 스레드에서 불린다. 받는 곳은 커서 그림과 같은 Binder (연결마다 새로).
+     * 데스크탑에서 복사한 글을 메인 프로세스로. 컴포지터 스레드에서 불린다. 받는 곳은 커서 그림과 같은 Binder (연결마다 새로).
      * 글 내용은 로그에 쓰지 않는다
      */
     private void sendGuestClipboard(String text, boolean secret) {
@@ -311,7 +311,7 @@ public class GuiService extends Service {
 
     /**
      * 모니터가 도는 주사율이 바뀌었다 (Surface 는 그대로): 게스트에 알린 주사율만 따라간다 (F-26). 메인의 도는 주사율 module 이
-     * 박자를 잰 뒤에 알린다 (#408: 경주로 120Hz 에 붙은 모니터는 처음에 모드의 60, 잰 뒤 119.998)
+     * 박자를 잰 뒤에 알린다 (경주로 120Hz 에 붙은 모니터는 처음에 모드의 60, 잰 뒤 119.998)
      */
     private void guestRefresh(float activeHz) {
         synchronized (lock) {
@@ -408,7 +408,7 @@ public class GuiService extends Service {
         }, "pocketop-gui-cmd").start();
     }
 
-    // ================= 게스트 브라우저를 앞으로 (#139, #355). 무엇이 기본 브라우저인지는 KDE 설정을 따른다 (#25) =================
+    // ================= 게스트 브라우저를 앞으로. 무엇이 기본 브라우저인지는 KDE 설정을 따른다 =================
     /** 데스크탑이 뜨기를 기다리는 주소 */
     private final java.util.ArrayDeque<String> browserUrls = new java.util.ArrayDeque<>();
     private boolean browserWaiting;
@@ -420,8 +420,8 @@ public class GuiService extends Service {
     private static final long BROWSER_FRONT_MS = 20_000;
 
     /**
-     * 게스트의 기본 브라우저를 데스크탑 맨 앞에 최대화해 둔다 (#355). url 이 있으면 먼저 그 주소를 새 탭으로 (게스트가 연 주소, ADR-0031 결정 7).
-     * 브라우저는 데스크탑(중첩 KWin 의 wayland-1) 안에서만 뜬다 (#153): 데스크탑이 아직 없으면 뜰 때까지 쥐었다가 연다.
+     * 게스트의 기본 브라우저를 데스크탑 맨 앞에 최대화해 둔다. url 이 있으면 먼저 그 주소를 새 탭으로 (게스트가 연 주소, ADR-0031 결정 7).
+     * 브라우저는 데스크탑(중첩 KWin 의 wayland-1) 안에서만 뜬다: 데스크탑이 아직 없으면 뜰 때까지 쥐었다가 연다.
      * 데스크탑은 모니터 앱을 데스크탑으로 바꿀 때 뜬다 (attach). 주소는 셸을 거치지 않고 인자로 넘긴다.
      * 끝나면(실패도) 메인 프로세스에 알린다 ({@link #T_BROWSER_SHOWN}): 모니터의 "띄우는 중" 안내를 걷는다
      */
@@ -443,7 +443,7 @@ public class GuiService extends Service {
         boolean logged = false;
         while (true) {
             // 파일만 보면 안 된다: 앞 KWin 이 남긴 소켓 파일이 있어도 새 KWin 이 아직 받지 않으면 브라우저가
-            // "Failed to connect to Wayland display: Connection refused" 로 바로 끝난다 (#139 폰 확인 11-30).
+            // "Failed to connect to Wayland display: Connection refused" 로 바로 끝난다 (폰 확인 11-30).
             if (desktop.running() && sock.exists() && answers(sock)) break;
             if (!logged) { Log.i(TAG, "브라우저: 데스크탑이 뜨면 연다"); logged = true; }
             if (android.os.SystemClock.elapsedRealtime() > until) {
@@ -491,7 +491,7 @@ public class GuiService extends Service {
         }
     }
 
-    /** 메인 프로세스에 브라우저 앞으로가 끝났음을 (#355). 받는 쪽이 없으면(연결 전) 그만 */
+    /** 메인 프로세스에 브라우저 앞으로가 끝났음을. 받는 쪽이 없으면(연결 전) 그만 */
     private void sendBrowserShown(boolean ok) {
         IBinder to = cursorWatcher;
         if (to == null) return;
@@ -508,14 +508,18 @@ public class GuiService extends Service {
     private static final byte[] WL_SYNC = {1, 0, 0, 0, 0, 0, 12, 0, 2, 0, 0, 0};
     private static final int WL_ANSWER_MS = 2_000;
 
-    /** 데스크탑이 떠 있다 (중첩 KWin 이 wayland-1 에서 답한다). 컴포지터 밖의 프로세스에서도 부른다. 멈춘 KWin 이면 2초 걸리니 뒷 스레드에서 */
+    /**
+     * 데스크탑이 떠 있는지 본다 (중첩 KWin 이 wayland-1 에서 답하는지). 컴포지터 밖의 프로세스에서도 부른다. 멈춘 KWin 이면 2초 걸리니 뒷 스레드에서.
+     *
+     * @return 소켓이 있고 답하면 true
+     */
     public static boolean desktopListening() {
         File sock = LinuxRuntime.guestRun("wayland-1");
         return sock.exists() && answers(sock);
     }
 
     /**
-     * 그 Wayland 소켓의 컴포지터가 답하는지. 연결만 해 보면 안 된다 (#114): wayland-1 을 여는 것은 kwin_wayland_wrapper 라
+     * 그 Wayland 소켓의 컴포지터가 답하는지. 연결만 해 보면 안 된다: wayland-1 을 여는 것은 kwin_wayland_wrapper 라
      * KWin 이 뜨기 전이나 멈춘 뒤에도 연결은 된다
      */
     private static boolean answers(File sock) {
@@ -539,19 +543,19 @@ public class GuiService extends Service {
         e.put("WAYLAND_DISPLAY", "wayland-0");
         e.put("XDG_SESSION_TYPE", "wayland");
         e.put("GDK_BACKEND", "wayland");
-        // 기기 언어 (#10). KDE 는 pocketop-desktop.sh 가 이 값을 설정 파일에 옮겨 쓴다. 떠 있는 데스크탑은 다시 띄울 때 바뀐다
+        // 기기 언어. KDE 는 pocketop-desktop.sh 가 이 값을 설정 파일에 옮겨 쓴다. 떠 있는 데스크탑은 다시 띄울 때 바뀐다
         e.put("LANG", io.github.gjaku1031.pocketop.text.GuestLanguage.lang());
         e.put("LANGUAGE", io.github.gjaku1031.pocketop.text.GuestLanguage.language());
         // 데스크톱의 터미널(Konsole)에서 돌린 Pocketop 스크립트는 영어로 찍게 (결정 128). GUI 글(트레이·kdialog)은 LANG 을 따른다
         e.remove(io.github.gjaku1031.pocketop.text.GuestLanguage.VARIABLE);
         e.put("PULSE_SERVER", "unix:/run/pocketop/pulse-native");
-        // 키보드 배열 (#30): pocketop-desktop.sh 가 KWin 이 뜨기 전에 KWin 설정에 옮겨 쓴다
+        // 키보드 배열: pocketop-desktop.sh 가 KWin 이 뜨기 전에 KWin 설정에 옮겨 쓴다
         String layout = keyboardLayout;
         if (layout != null) e.put("POCKETOP_KEYBOARD_LAYOUT", layout);
     }
 
     /**
-     * 키보드 배열이 정해졌거나 바뀌었다 (#30). 데스크탑이 떠 있으면 바로 바꾼다: 게스트 도우미가 KWin 설정에 쓰고 알린다.
+     * 키보드 배열이 정해졌거나 바뀌었다. 데스크탑이 떠 있으면 바로 바꾼다: 게스트 도우미가 KWin 설정에 쓰고 알린다.
      * 떠 있지 않으면 쥐고만 있다가 다음에 띄울 때 넘긴다 ({@link #guestEnv}): 배열 때문에 게스트 프로세스를 띄우지 않는다.
      */
     private void setKeyboardLayout(String layout) {
@@ -585,7 +589,7 @@ public class GuiService extends Service {
             if (!started) return;
             WaylandCompositor.nativeSetSurface(null);
             // 박자를 하나 내 컴포지터가 Surface 를 놓게 깨운다 (다음 Choreographer 박자를 기다리지 않는다).
-            // 모니터 박자가 돌고 있으면(#13) 네이티브가 이 박자를 넘기지 않지만, 한 주기 안에 모니터 박자가 깨운다.
+            // 모니터 박자가 돌고 있으면 네이티브가 이 박자를 넘기지 않지만, 한 주기 안에 모니터 박자가 깨운다.
             // 이 시각은 Choreographer 격자 밖이라 pace 줄의 폰 박자 `빗나감` 에 1 이 잡힐 수 있다 (폰 시계의 주기는 그대로)
             WaylandCompositor.nativeVsync(System.nanoTime());
             WaylandCompositor.nativeWaitSurface(1000);
@@ -626,7 +630,7 @@ public class GuiService extends Service {
     }
 
     /**
-     * 게스트 커서 그림이 바뀌었으면 메인 프로세스에 넘긴다 (#314, 박자 스레드에서 박자마다).
+     * 게스트 커서 그림이 바뀌었으면 메인 프로세스에 넘긴다 (박자 스레드에서 박자마다).
      * 커서 레이어는 메인 프로세스(MonitorPresentation)에 있고 그림은 이 프로세스의 컴포지터에 있다. 보는 것은 컴포지터의 serial
      * (그림·숨김이 바뀔 때만 는다) 하나라 박자마다 묻는 값은 정수 하나이고, 그림은 바뀔 때만 oneway 로 한 번 보낸다 —
      * 마우스가 움직일 때마다 넘기지 않는다. 컴포지터 스레드에서 바로 알리는 길은 상류 네이티브를 고쳐야 해서 두지 않았다:
@@ -661,14 +665,14 @@ public class GuiService extends Service {
         } finally { d.recycle(); }
     }
 
-    /** 남은 pulseaudio pid 파일 가운데 그 번호가 pulseaudio 가 아닌 것을 지우는 bash 조각 (#299) */
+    /** 남은 pulseaudio pid 파일 가운데 그 번호가 pulseaudio 가 아닌 것을 지우는 bash 조각 */
     static final String STALE_PULSE_PID = "for f in /tmp/pulse-*/pid \"$HOME\"/.config/pulse/*-runtime/pid; do"
             + " [ -f \"$f\" ] || continue;"
             + " [ \"$(cat /proc/$(cat \"$f\")/comm 2>/dev/null)\" = pulseaudio ] || rm -f \"$f\";"
             + " done;";
 
     /**
-     * 지난 pulseaudio 가 남긴 마이크 fifo 를 지우는 bash 조각 (#420 실기 12-06). module-pipe-source 는 pipe-sink 와 달리 fifo 가 있으면
+     * 지난 pulseaudio 가 남긴 마이크 fifo 를 지우는 bash 조각 (실기 12-06). module-pipe-source 는 pipe-sink 와 달리 fifo 가 있으면
      * 실패한다 (pulseaudio 16 module-pipe-source.c: {@code mkfifo} 가 EEXIST 여도 {@code goto fail}, pipe-sink 는 EEXIST 를 넘긴다) —
      * .nofail 이라 조용히 'Pocketop 마이크' 소스만 없어진다. 살아 있는 pulseaudio 가 있으면(STALE_PULSE_PID 뒤에도 pid 파일이 남음) 그것의
      * fifo 이므로 두고, fifo 일 때만 지운다. STALE_PULSE_PID 뒤에 붙인다
@@ -679,7 +683,7 @@ public class GuiService extends Service {
     @NotShown("게스트 설정 파일의 주석")
     private static final String PULSE_HEAD = "# Pocketop: 게스트 소리 → 파이프 → 앱(AudioTrack) → 고른 스피커\n";
 
-    /** 게스트 PulseAudio: 소리를 /run/pocketop/audio.fifo 로 → AudioOut 이 재생, 폰 마이크는 메인 프로세스의 media.Mic → /run/pocketop/mic.fifo → 소스 pocketop_mic (#420) */
+    /** 게스트 PulseAudio: 소리를 /run/pocketop/audio.fifo 로 → AudioOut 이 재생, 폰 마이크는 메인 프로세스의 media.Mic → /run/pocketop/mic.fifo → 소스 pocketop_mic */
     private synchronized void startPulse() {
         Process old = pulse;
         if (old != null && old.isAlive()) return;
@@ -690,14 +694,14 @@ public class GuiService extends Service {
                     + "load-module module-native-protocol-unix auth-anonymous=1 socket=/run/pocketop/pulse-native\n"
                     + "load-module module-pipe-sink file=/run/pocketop/audio.fifo sink_name=pocketop sink_properties=device.description=Pocketop format=s16le rate=48000 channels=2\n"
                     + "set-default-sink pocketop\n"
-                    // 폰 마이크 (#420): 메인 프로세스의 media.Mic 이 /run/pocketop/mic.fifo 에 쓴다. 게스트 앱이 이 소스를 쓰는 동안만 마이크를 켠다.
+                    // 폰 마이크: 메인 프로세스의 media.Mic 이 /run/pocketop/mic.fifo 에 쓴다. 게스트 앱이 이 소스를 쓰는 동안만 마이크를 켠다.
                     // .nofail: 이 아래가 실패해도 pulseaudio 가 끝나지 않게 (-n 이라 load-module 하나만 실패해도 데몬째 내려가 소리 내보내기까지 잃는다)
                     + ".nofail\n"
                     + "load-module module-pipe-source file=/run/pocketop/mic.fifo source_name=" + io.github.gjaku1031.pocketop.media.MicDemand.SOURCE
                     + " source_properties='device.description=\"" + Texts.get(R.string.guest_mic_name) + "\"' format=s16le rate=" + io.github.gjaku1031.pocketop.media.MicDemand.RATE + " channels=1\n"
                     + "set-default-source " + io.github.gjaku1031.pocketop.media.MicDemand.SOURCE + "\n").getBytes(java.nio.charset.StandardCharsets.UTF_8));
             // bash 를 거쳐 실행: 훅이 RUNPATH(/usr/lib/pulseaudio 등)를 라이브러리 경로에 넣어 준다.
-            // 먼저 지난 pulseaudio 의 pid 파일을 지운다 (#299): 게스트 /tmp 는 폰 저장소라 재설치 뒤에도 남고, 그 번호를
+            // 먼저 지난 pulseaudio 의 pid 파일을 지운다: 게스트 /tmp 는 폰 저장소라 재설치 뒤에도 남고, 그 번호를
             // 안드로이드의 남의 프로세스가 쓰면 살아 있나 검사가 EPERM 이라 '이미 돎'으로 보고 새 pulseaudio 가 바로 끝난다.
             // 그 번호가 정말 pulseaudio 일 때만 둔다 (그때는 새 것이 '이미 돎'으로 끝나는 게 맞다)
             // 그다음 지난 pulseaudio 가 남긴 mic.fifo 를 지운다 (STALE_MIC_FIFO: 남아 있으면 'Pocketop 마이크' 소스가 안 생긴다)
@@ -793,7 +797,7 @@ public class GuiService extends Service {
     private static final long RELAUNCH_DELAY_MS = 2_000;
 
     /**
-     * 데스크탑(중첩 KWin)이 wayland-1 에서 받기 시작하면 메인 프로세스에 알린다 (#412 ②): 모니터의 '띄우는 중' 안내를 걷는다.
+     * 데스크탑(중첩 KWin)이 wayland-1 에서 받기 시작하면 메인 프로세스에 알린다: 모니터의 '띄우는 중' 안내를 걷는다.
      * 소켓 파일만 보면 앞 KWin 이 남긴 것일 수 있어 답을 받아 본다 ({@link #answers})
      */
     private void watchDesktopUp(Process p) {
@@ -812,7 +816,7 @@ public class GuiService extends Service {
         }, "pocketop-gui-desktop-up").start();
     }
 
-    /** 메인 프로세스에 데스크탑 상태를 (#412 ②). 받는 쪽이 없으면(연결 전) 그만: 붙을 때 T_CURSOR_WATCH 에서 다시 알린다 */
+    /** 메인 프로세스에 데스크탑 상태를. 받는 쪽이 없으면(연결 전) 그만: 붙을 때 T_CURSOR_WATCH 에서 다시 알린다 */
     private void sendDesktopState(int state) {
         IBinder to = cursorWatcher;
         if (to == null) return;
@@ -847,7 +851,7 @@ public class GuiService extends Service {
 
     /** 'C' 의 답을 기다리는 시간. 그동안 뒤따르는 키는 Binder 줄에서 기다린다 */
     private static final int IME_WAIT_MS = 150;
-    /** 'C' 를 보내고 아직 읽지 못한 답의 수. 기다리다 지나친 답은 다음 'C' 의 답보다 먼저 온다 (#98) */
+    /** 'C' 를 보내고 아직 읽지 못한 답의 수. 기다리다 지나친 답은 다음 'C' 의 답보다 먼저 온다 */
     private int imeOwed;
 
     /**

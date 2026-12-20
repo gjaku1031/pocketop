@@ -75,7 +75,7 @@ final class DesktopOwner implements Runnable {
     }
 
     /**
-     * 데스크탑만 내린다 (#40): 컴포지터와 그 위에 뜬 확장의 모니터 앱은 남는다. 다음 {@link #surface} 알림까지 다시 띄우지 않는다.
+     * 데스크탑만 내린다: 컴포지터와 그 위에 뜬 확장의 모니터 앱은 남는다. 다음 {@link #surface} 알림까지 다시 띄우지 않는다.
      * 떠 있는 데스크탑을 준다 (없으면 null): 부른 쪽이 끝내고, 남은 프로세스는 주인 스레드가 치운다 (새로 띄우는 것과 겹치지 않게)
      */
     synchronized Process stop() {
@@ -144,7 +144,7 @@ final class DesktopOwner implements Runnable {
         boolean again, stopped, loggedOut;
         synchronized (this) {
             running = null;
-            // 사람이 시작 메뉴에서 로그아웃했다 (#169): 떠 있던 세션이 0 으로 끝난다. KWin 이 죽은 것은 pocketop-kwin 이 신호로 끝내 143 이다 (F-61, kwin-death-test)
+            // 사람이 시작 메뉴에서 로그아웃했다: 떠 있던 세션이 0 으로 끝난다. KWin 이 죽은 것은 pocketop-kwin 이 신호로 끝내 143 이다 (F-61, kwin-death-test)
             loggedOut = up && code == 0;
             up = false;
             stopped = stopping && !quitting;

@@ -3,11 +3,11 @@ package io.github.gjaku1031.pocketop.gui;
 import io.github.gjaku1031.pocketop.text.NotShown;
 
 /**
- * 모니터 주사율 둘을 가른다 (#181, F-26). 안드로이드 클래스를 쓰지 않는다 (단위 테스트).
+ * 모니터 주사율 둘을 가른다 (F-26). 안드로이드 클래스를 쓰지 않는다 (단위 테스트).
  * <ul>
  * <li>바라는 주사율: 모드 목록에서 고른 가장 높은 것 ({@code MonitorPresentation.maxRefresh()}).
  *     SurfaceFlinger 에 "이 화면은 이만큼 원한다" 고 요청할 때와 모니터 시계의 출발점(ADR-0019)에 쓴다.</li>
- * <li>도는 주사율: 모니터가 실제로 도는 것 (메인 프로세스의 {@code pacesetter.ActualRefresh}, #408). 게스트에는 이것을 알린다.
+ * <li>도는 주사율: 모니터가 실제로 도는 것 (메인 프로세스의 {@code pacesetter.ActualRefresh}). 게스트에는 이것을 알린다.
  *     경주로 120Hz 에 붙은 모니터를 DisplayManager 는 60 모드로 말해(F-39) 모드의 값이 아니다.</li>
  * </ul>
  * 삼성은 외부 모니터를 60Hz 에 묶어(F-01) 둘이 다르다. 바라는 120 을 게스트에 알렸더니 중첩 KWin 이
