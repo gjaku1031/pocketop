@@ -864,7 +864,7 @@
     <string name="settings_developer_sub">개발·시험용 기능. 켜 두면 우분투의 프로그램과 adb로 연결된 컴퓨터, 폰의 다른 앱이 pocketop 명령으로 Pocketop의 설정·우분투·업데이트를 다룰 수 있음. 켤 때 경고와 본인 확인</string>
     <string name="settings_skip">생체 확인 건너뛰기</string>
     <string name="settings_skip_sub">시험용 빌드 전용. 앱을 다시 시작하면 꺼짐</string>
-    <string name="settings_wireless_use_on">켜면 폰의 무선 디버깅도 켬. 데스크톱 앱 종료 방지, 고주사율·기준 화면에 필요. 폰을 다시 시작하면 자동으로 다시 켬</string>
+    <string name="settings_wireless_use_on">켜면 폰의 무선 디버깅도 켬. 데스크톱 앱 종료 방지, 고주사율·기준 화면에 필요. 셸 상주를 띄운 뒤에는 보안을 위해 무선 디버깅을 끄고, 상주를 다시 띄울 때만 잠깐 켬. 폰을 다시 시작하면 자동으로 다시 켬</string>
     <string name="settings_wireless_use_off">끄면 폰의 무선 디버깅도 끔. 프로그램 수 한도를 풀지 않았으면 데스크톱 앱이 종료될 수 있음(안드로이드 14 이상은 개발자 옵션의 ‘자식 프로세스 제한 사용 중지’로 해제 권장). 모니터는 기본 주사율. 폰 터미널과 게임 스트리밍은 그대로</string>
     <string name="settings_pair">페어링</string>
     <string name="settings_pair_done">페어링됨</string>
@@ -874,7 +874,7 @@
     <string name="settings_wireless_not_used">쓰지 않음</string>
     <string name="settings_wireless_enter_code">알림에 6자리 코드 입력</string>
     <string name="settings_wireless_ready">준비됨</string>
-    <string name="settings_wireless_kept_off">Pocketop이 꺼 둠 · 셸 상주가 돎</string>
+    <string name="settings_wireless_kept_off">준비됨 · 무선 디버깅은 꺼 둠</string>
     <string name="settings_info_show">설명 보기</string>
     <string name="settings_info_hide">설명 닫기</string>
     <string name="settings_pair_sub">개발자 옵션이 열림. Wi-Fi를 켠 채 무선 디버깅 &gt; ‘페어링 코드로 기기 페어링’에서 6자리 코드를 Pocketop 알림에 입력. 개발자 옵션이 없으면 소프트웨어 정보 &gt; ‘빌드번호’ 7번 누르기</string>
@@ -1209,7 +1209,6 @@
 
     <!-- 키보드 배열 (input/KeyboardLayout, #30) -->
     <string name="setting_wireless_auto_off">셸 상주가 돌면 무선 디버깅 끄기</string>
-    <string name="settings_wireless_auto_off_sub">USB 디버깅이 켜져 있을 때만. Pocketop 시작·모니터 연결·셸 상주 시작 때 셸 상주가 돌고 있으면 끔. 끈 뒤 셸 상주가 멈추면 무선 디버깅을 다시 켜고, 이 설정을 다시 켤 때까지 끄지 않음</string>
     <string name="wireless_auto_off_done">무선 디버깅을 끔 · 셸 상주는 계속 돎</string>
     <string name="wireless_auto_off_back">무선 디버깅을 끄니 셸 상주가 멈춤 · 다시 켜고, 이 설정을 다시 켤 때까지 끄지 않음</string>
     <string name="setting_shell_input">다른 앱을 열어도 모니터로</string>
@@ -1296,7 +1295,7 @@
     <string name="guide_wireless_skip_text_developer">개발자 옵션의 스위치로 한도를 풀었으면 페어링 없이 데스크톱 설치 가능. 폰 터미널과 게임 스트리밍은 그대로 사용 가능.</string>
     <string name="guide_wireless_limit_ok">프로그램 수 한도 없음. 데스크톱이 종료되지 않음</string>
     <string name="guide_wireless_limit_wait">프로그램 수 한도 해제 중. 안 되면 모니터 연결 시 다시 시도</string>
-    <string name="guide_wireless_return_ok">폰을 다시 시작하면 무선 디버깅이 꺼짐. Wi-Fi에 연결되면 자동으로 다시 켬</string>
+    <string name="guide_wireless_return_ok">폰을 다시 시작하면 무선 디버깅이 꺼짐. Wi-Fi에 연결되면 자동으로 다시 켜고, 셸 상주를 띄운 뒤에는 보안을 위해 다시 끔</string>
     <string name="guide_wireless_return_wait">다시 시작 후 무선 디버깅을 켤 권한을 아직 받지 못함. 무선 디버깅이 켜져 있으면 곧 받음</string>
     <string name="guide_open_developer">개발자 옵션 열기</string>
     <string name="guide_developer_text">숨어 있는 개발자 옵션을 먼저 켜야 합니다. 빌드번호를 7번 누르고 잠금 비밀번호를 입력한 뒤 돌아오십시오.</string>

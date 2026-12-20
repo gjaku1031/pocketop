@@ -113,6 +113,8 @@ public class PocketopService extends Service {
         io.github.gjaku1031.pocketop.shellinput.ShellInput.of(app).start();
         io.github.gjaku1031.pocketop.shellinput.ShellInput.of(app).watchNotice(noticeChanged);
         // 재부팅이 끈 무선 디버깅을 다시 켠다. 켜지면 위의 기준 화면과 경주가 듣고 붙는다
+        // 사람이 켠 무선 디버깅을 가리려면 다시 켜기보다 먼저 듣는다
+        io.github.gjaku1031.pocketop.pacesetter.WirelessAutoOff.of(app).start();
         io.github.gjaku1031.pocketop.pacesetter.AndroidWirelessReturn.of(app).start();
         // 명령 소켓 (ADR-0070): 우분투의 pocketop 이 /run/pocketop/pocketop.sock 으로 붙는다. 화면이 없어도 세션이 사는 동안 듣는다
         PocketopCommands.get(app).start();

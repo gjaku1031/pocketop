@@ -85,8 +85,9 @@ public final class PocketopSettings {
      */
     public static final String SHELL_INPUT = "shellInput";
     /**
-     * 셸 상주가 돌면 무선 디버깅을 스스로 끈다 (기본 끔, 개발자 옵션 안, {@code pacesetter.WirelessAutoOff}). USB 디버깅이 켜진 폰에서만.
-     * S24U 에서 상주가 사는 것을 본 뒤 기본값을 정한다
+     * 셸 상주가 다 살아 있으면 무선 디버깅을 스스로 끈다 ({@code pacesetter.WirelessAutoOff}, PRD 결정 131). USB 디버깅이 켜진 폰에서만.
+     * 기본 켬이고 화면에 줄이 없다: 끄는 것은 명령 {@code settings set wirelessAutoOff off} 뿐이다 (adb 로 디버깅하는 개발자, 등급은 개발자 옵션).
+     * 값을 저장한 적 없는 폰은 기본값을 따르고, 저장한 폰은 그 값을 따른다
      */
     public static final String WIRELESS_AUTO_OFF = "wirelessAutoOff";
     /**
@@ -259,7 +260,7 @@ public final class PocketopSettings {
             new Choice(LANGUAGE, R.string.settings_language, new String[]{"auto", "en", "ko"},
                     new Object[]{R.string.settings_language_auto, Locale.ENGLISH.getDisplayLanguage(Locale.ENGLISH), Locale.KOREAN.getDisplayLanguage(Locale.KOREAN)}, "auto"),
             new Choice(SHELL_INPUT, R.string.setting_shell_input, new String[]{"on", "off"}, new Object[]{R.string.setting_on, R.string.setting_off}, "off"),
-            new Choice(WIRELESS_AUTO_OFF, R.string.setting_wireless_auto_off, new String[]{"on", "off"}, new Object[]{R.string.setting_on, R.string.setting_off}, "off"),
+            new Choice(WIRELESS_AUTO_OFF, R.string.setting_wireless_auto_off, new String[]{"on", "off"}, new Object[]{R.string.setting_on, R.string.setting_off}, "on"),
             new Choice(WIRELESS_USE, R.string.setting_wireless_use, new String[]{"on", "off"}, new Object[]{R.string.setting_on, R.string.setting_off}, "on"),
             new Choice(AUTO_START, R.string.setting_auto_start, new String[]{"on", "off"}, new Object[]{R.string.setting_on, R.string.setting_off}, "on"),
             new Choice(UPDATE_CHANNEL, R.string.settings_channel, new String[]{"stable", "dev"},

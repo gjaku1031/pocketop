@@ -618,6 +618,8 @@ public final class MonitorPacesetter {
         if (!GuestAdb.guest()) { set(PacesetterStatus.NO_GUEST, null); return; }
         if (busy) { set(status, ShownText.of(R.string.pacer_wait_other)); return; }
         notices.withdraw(ASK_PAIR);
+        // 페어링하려고 무선 디버깅을 켠다: 그동안과 조금 뒤까지 스스로 끄지 않는다
+        WirelessAutoOff.of(app).pairingStarts();
         record.pairingStarted();
         unschedule();   // 예약된 다시 걸기가 페어링 사이에 끼지 않게
         if (adb.installed()) { askCode(); return; }

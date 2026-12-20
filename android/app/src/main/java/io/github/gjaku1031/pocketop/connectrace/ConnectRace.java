@@ -227,9 +227,21 @@ public final class ConnectRace {
                 Log.i(TAG, why + ": 상주 확인 → 상주의 문이 답함 (목표 " + hz + "Hz, 셸에 붙지 않음)");
                 return;
             }
-            Log.i(TAG, why + ": 상주 확인 (문: " + (about == null ? "답 없음" : "설정이 다름") + ") → "
-                    + shell(RaceShell.launch(apk(), hz, pollUs, app.getPackageName(), android.os.Process.myUid())));
+            PhoneCommand.Result r = PhoneCommand.run(app, RaceShell.launch(apk(), hz, pollUs, app.getPackageName(), android.os.Process.myUid()), SHELL_MS);
+            Log.i(TAG, why + ": 상주 확인 (문: " + (about == null ? "답 없음" : "설정이 다름") + ") → " + statusLine(r));
+            // 스스로 끈 동안이면 켜서 다시 띄운다 (무선 디버깅이 켜져 있으면 할 일이 없다)
+            if (!r.ran()) io.github.gjaku1031.pocketop.pacesetter.WirelessAutoOff.of(app).needShell("경주 상주 · " + why);
         });
+    }
+
+    /**
+     * 켜 두었으면 지금 목표·폴링·APK 의 상주가 문에서 답하는가 (뒷 스레드, 막힌다). 무선 디버깅 스스로 끄기가 끄기 전에 본다.
+     *
+     * @return 답한다 (꺼 두었으면 쓸 상주가 없어 참)
+     */
+    public boolean residentAnswers() {
+        if (!on()) return true;
+        return ClipDoor.same(ClipDoor.ask(DoorAuth.readPort(ClipDoor.PORT_FILE), clipSide()), trial.hz(), trial.pollUs(), apk());
     }
 
     /**

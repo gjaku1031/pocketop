@@ -4,6 +4,7 @@ import android.app.Application;
 
 import io.github.gjaku1031.pocketop.guest.LinuxRuntime;
 import io.github.gjaku1031.pocketop.report.DebugFiles;
+import io.github.gjaku1031.pocketop.text.NotShown;
 
 /**
  * 앱 전체에서 쓰는 Context 를 우분투 런타임과 화면 틀 글꼴에 넘긴다. 프로세스에 하나인 설정 반영 표를 쥔다.
@@ -44,6 +45,14 @@ public class PocketopApp extends Application implements io.github.gjaku1031.pock
 
     /** 우분투가 다 꺼졌다 ({@link io.github.gjaku1031.pocketop.guest.GuestInstall.Host}): 기준 화면의 폰 연결에 알린다 */
     @Override public void ubuntuOff() { io.github.gjaku1031.pocketop.pacesetter.PhoneLinkFeed.of(this).ubuntuOff(); }
+
+    /** 무선 디버깅 스스로 끄기가 끄기 전에 상주 셋을 본다 ({@link io.github.gjaku1031.pocketop.pacesetter.WirelessAutoOff.Host}, 뒷 스레드) */
+    @NotShown("로그")
+    @Override public String residentMissing() {
+        if (!io.github.gjaku1031.pocketop.shellworker.ShellWorker.of(this).answers()) return "일꾼 상주";
+        if (!io.github.gjaku1031.pocketop.connectrace.ConnectRace.of(this).residentAnswers()) return "경주 상주";
+        return io.github.gjaku1031.pocketop.shellinput.ShellInput.of(this).residentAnswers() ? null : "입력 상주";
+    }
 
     /** 무선 디버깅 스스로 끄기의 알림을 머리줄에 ({@link io.github.gjaku1031.pocketop.pacesetter.WirelessAutoOff.Host}) */
     @Override public void wirelessAutoOffSaid(boolean warn, String text) {

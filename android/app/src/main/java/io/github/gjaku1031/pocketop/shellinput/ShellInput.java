@@ -231,6 +231,13 @@ public final class ShellInput {
      */
     public String failure() { return failure; }
 
+    /**
+     * 켜 두었으면 입력 상주에 붙어 있는가 (아무 스레드). 무선 디버깅 스스로 끄기가 끄기 전에 본다.
+     *
+     * @return 붙어 있다 (꺼 두었으면 쓸 상주가 없어 참)
+     */
+    public boolean residentAnswers() { return !on() || client.connected(); }
+
     private void failed(String why) {
         if (java.util.Objects.equals(why, failure)) return;
         failure = why;
@@ -456,6 +463,8 @@ public final class ShellInput {
             PhoneCommand.Result done = PhoneCommand.run(app, InputShell.launch(apk, app.getPackageName(), uid), SHELL_MS);
             // 셸로 띄웠다: 인자가 달라 새것이 앞 판 상주를 내렸다. 앞 판 토큰은 쓸 일이 없다
             if (done.ran()) prefs.edit().remove(LEGACY_TOKEN).apply();
+            // 스스로 끈 동안이면 켜서 다시 띄운다. 이미 떠 있는 상주에 붙으면 그쪽이 다시 보고 켜지 않는다
+            else io.github.gjaku1031.pocketop.pacesetter.WirelessAutoOff.of(app).needShell("입력 상주 · " + why);
             String line = why + " → " + statusLine(done);
             String unable = !done.ran() ? done.why() : InputShell.running(done.out()) ? null : Texts.get(R.string.shell_input_not_started);
             main.post(() -> {

@@ -117,16 +117,15 @@ class SettingsPageTest {
         java.util.Set<String> elsewhere = java.util.Set.of(PocketopSettings.CAMERA_FACING, PocketopSettings.CAMERA_ORIENTATION, PocketopSettings.MIC_DEVICE);   // 데스크탑 페이지의 타일
         Values v = values(Map.of(), false, false, new SettingsPage.Connection(true, Pairing.PAIRED, PacesetterStatus.APPLIED)).monitor(dell(120, 120));
         for (PocketopSettings.Item i : PocketopSettings.ITEMS) {
-            if (i.key.equals(PocketopSettings.WIRELESS_AUTO_OFF)) continue;   // 개발자 옵션 안 (아래 시험)
+            if (i.key.equals(PocketopSettings.WIRELESS_AUTO_OFF)) continue;   // 늘 하는 동작이라 화면이 없다, 명령으로만 (아래 시험)
             assertEquals(!elsewhere.contains(i.key), row(i.key, v) != null, i.key);
         }
     }
 
-    @Test void 무선_디버깅_스스로_끄기는_개발자_옵션을_켰을_때만_보이고_누르면_설정을_바꾼다() {
+    @Test void 무선_디버깅_스스로_끄기는_개발자_옵션을_켜도_줄이_없다() {
+        // 결정 131: 보안을 위한 늘 하는 동작. 끄는 것은 settings set wirelessAutoOff off 뿐
         assertEquals(null, row(PocketopSettings.WIRELESS_AUTO_OFF, values(Map.of(), false, false)));
-        Row r = row(PocketopSettings.WIRELESS_AUTO_OFF, values(Map.of(PocketopSettings.DEVELOPER, true), false, false));
-        assertFalse(r.on(), "기본 끔");
-        assertEquals(new SettingsPage.Press(SettingsPage.Press.What.COMMAND, SettingsPage.SET, SettingsPage.set(PocketopSettings.WIRELESS_AUTO_OFF, "on")), SettingsPage.press(r));
+        assertEquals(null, row(PocketopSettings.WIRELESS_AUTO_OFF, values(Map.of(PocketopSettings.DEVELOPER, true), true, false)));
     }
 
     private static MonitorSummary dell(double hz, int picked) {
@@ -317,17 +316,17 @@ class SettingsPageTest {
         wirelessRow(wireless("on", true, Pairing.PAIRED, PacesetterStatus.APPLIED), "준비됨", NOTHING, OFF, true);
     }
 
-    @Test void 스스로_끄기가_꺼_둔_무선_디버깅은_켜기_필요가_아니라_꺼_둠이라_말한다() {
+    @Test void 스스로_끄기가_꺼_둔_무선_디버깅은_켜기_필요가_아니라_준비됨이라_말한다() {
         Row kept = row(PocketopSettings.WIRELESS_USE, values(Map.of(PocketopSettings.WIRELESS_USE, "on"), false, false,
                 new SettingsPage.Connection(false, Pairing.PAIRED, PacesetterStatus.APPLIED, null, true)));
-        wirelessRow(kept, "Pocketop이 꺼 둠 · 셸 상주가 돎", OPEN, OFF, false);
+        wirelessRow(kept, "준비됨 · 무선 디버깅은 꺼 둠", NOTHING, OFF, true);
         assertTrue(kept.on(), "스위치는 '쓰기' 라 켜진 채로");
         Row on = row(PocketopSettings.WIRELESS_USE, values(Map.of(PocketopSettings.WIRELESS_USE, "on"), false, false,
                 new SettingsPage.Connection(true, Pairing.PAIRED, PacesetterStatus.APPLIED, null, true)));
         assertEquals("준비됨", on.sub(), "폰의 무선 디버깅이 켜져 있으면 실제 상태대로 (아직 끄지 않았거나 사람이 켰다)");
         TestTexts.use("en");
         try {
-            assertEquals("Off by Pocketop · shell helpers running", row(PocketopSettings.WIRELESS_USE, values(Map.of(PocketopSettings.WIRELESS_USE, "on"), false, false,
+            assertEquals("Ready · wireless debugging kept off", row(PocketopSettings.WIRELESS_USE, values(Map.of(PocketopSettings.WIRELESS_USE, "on"), false, false,
                     new SettingsPage.Connection(false, Pairing.PAIRED, PacesetterStatus.APPLIED, null, true))).sub());
         } finally { TestTexts.use("ko"); }
     }

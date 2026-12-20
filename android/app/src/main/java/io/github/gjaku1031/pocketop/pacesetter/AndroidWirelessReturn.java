@@ -75,7 +75,10 @@ public final class AndroidWirelessReturn implements WirelessReturn.Phone {
     @Override public void markDone() { prefs(app).edit().putInt(DONE_BOOT, boot()).apply(); }
     @Override public void later(long ms, Runnable r) { main.postDelayed(r, ms); }
 
+    @Override public boolean keptOff() { return WirelessAutoOff.of(app).keepsOff(); }
+
     @Override public boolean turnOn() {
+        WirelessAutoOff.of(app).selfTurningOn();   // 앱이 켠다: 사람이 켠 것으로 보지 않아 상주를 띄운 뒤 끈다
         WirelessDebugging.Failure why = WirelessDebugging.set(app, true);
         Log.i(MonitorPacesetter.TAG, "꺼진 무선 디버깅 다시 켜기 → " + (why == null ? "켬" : why));
         return why == null;
