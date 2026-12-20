@@ -97,6 +97,18 @@ public final class PocketopSettings {
      * 바탕색은 사람이 고르는 {@link #PHONE_COLOR} 하나이고, 거기에는 {@code #rrggbb} 도 들 수 있다
      */
     public static final String PHONE_COLORS = "phoneColors", PHONE_FONT = "phoneFont", PHONE_WALLPAPER = "phoneWallpaper";
+    /**
+     * 이것이 안 되면 뜻이 없는 설정 (설정 → 기기 능력). 기반의 능력표({@code capability})는 설정을 모르므로 이쪽이 잇는다.
+     *
+     * @param key 설정 키
+     * @return 그 설정이 기대는 능력, 없으면 null
+     */
+    public static io.github.gjaku1031.pocketop.capability.Capability needs(String key) {
+        if (PACESETTER.equals(key)) return io.github.gjaku1031.pocketop.capability.Capability.MONITOR_PACING;
+        if (MONITOR_HZ.equals(key)) return io.github.gjaku1031.pocketop.capability.Capability.PLUG_HZ;
+        return null;
+    }
+
     /** {@link #PHONE_COLOR} 에 들 수 있는 {@code #rrggbb} 꼴 (색으로 푸는 것은 {@code ui.PocketopColors#parse}) */
     public static final String HEX_COLOR = "#[0-9a-fA-F]{6}";
 

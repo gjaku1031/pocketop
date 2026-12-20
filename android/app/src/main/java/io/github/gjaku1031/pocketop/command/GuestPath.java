@@ -15,6 +15,16 @@ public final class GuestPath {
     private GuestPath() { }
 
     /**
+     * 게스트 경로의 폰 쪽 파일: 파일을 받는 명령과 백업 복원이 게스트 경로를 인자로 받는다.
+     *
+     * @param guestPath 게스트가 보는 경로 ({@code ~}·상대 경로는 게스트 홈에서). 비었으면 인자 잘못({@link Call.BadArgs})
+     * @return 폰의 진짜 경로
+     */
+    public static File hostFile(String guestPath) {
+        return host(io.github.gjaku1031.pocketop.guest.LinuxRuntime.root(), "/home/" + io.github.gjaku1031.pocketop.guest.LinuxRuntime.USER, new File("/storage/emulated/0"), guestPath);
+    }
+
+    /**
      * @param root rootfs 의 호스트 경로 (files/linuxfs)
      * @param home 게스트 홈 (게스트 경로, /home/ubuntu)
      * @param shared 폰 저장소의 호스트 경로 (/storage/emulated/0)

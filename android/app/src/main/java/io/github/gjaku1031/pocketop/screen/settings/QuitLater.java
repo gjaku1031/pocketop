@@ -1,4 +1,4 @@
-package io.github.gjaku1031.pocketop.session;
+package io.github.gjaku1031.pocketop.screen.settings;
 
 import android.content.Context;
 import android.content.SharedPreferences;
@@ -9,8 +9,6 @@ import io.github.gjaku1031.pocketop.headline.PhoneHeadline;
 import io.github.gjaku1031.pocketop.PocketopActivity;
 import io.github.gjaku1031.pocketop.command.PocketopCommands;
 import io.github.gjaku1031.pocketop.R;
-import io.github.gjaku1031.pocketop.screen.settings.SettingsUbuntu;
-import io.github.gjaku1031.pocketop.screen.settings.UbuntuInfo;
 import io.github.gjaku1031.pocketop.guest.GuestWork;
 import io.github.gjaku1031.pocketop.text.Texts;
 
@@ -18,7 +16,8 @@ import java.util.Map;
 
 /**
  * '나중에(종료 때)' 로 미룬 우분투 일 하나 (결정 71): 데스크탑이 닫히는 갱신과 복원. 종료 타일을 누르면 이 일부터 하고, 끝나면 끈다.
- * 안 됐거나 허용하지 않았으면 끄지 않고 까닭을 보인다. 다시 누르면 그냥 꺼진다. 그 사이 앱이 다시 떠도 남게 디스크에 둔다. 메인 스레드
+ * 안 됐거나 허용하지 않았으면 끄지 않고 까닭을 보인다. 다시 누르면 그냥 꺼진다. 그 사이 앱이 다시 떠도 남게 디스크에 둔다. 메인 스레드.
+ * 화면 층이다: 미룬 일을 설정 화면과 같은 명령의 길({@code PocketopCommands.screen})로 돌리고 머리줄·우분투 정보를 고친다
  */
 public final class QuitLater {
     private static final long POLL_MS = 300;

@@ -1,14 +1,19 @@
-package io.github.gjaku1031.pocketop.notice;
+package io.github.gjaku1031.pocketop.command;
 
 import io.github.gjaku1031.pocketop.R;
 import io.github.gjaku1031.pocketop.failure.ShownFailure;
-import io.github.gjaku1031.pocketop.command.Phone;
+import io.github.gjaku1031.pocketop.notice.Notices;
+import io.github.gjaku1031.pocketop.notice.Outcome;
+import io.github.gjaku1031.pocketop.notice.PocketopRequest;
 import io.github.gjaku1031.pocketop.text.Texts;
 
 import java.io.IOException;
 import java.util.concurrent.TimeUnit;
 
-/** 명령 코어가 사람에게 묻는 길을 Pocketop 알림에 잇는다. 부른 스레드가 답을 기다린다 */
+/**
+ * 명령 코어가 사람에게 묻는 길({@link Phone})을 Pocketop 알림에 잇는다. 부른 스레드가 답을 기다린다.
+ * 포트를 정한 명령 층에 둔다: 알림(기능)은 명령을 모른다 (docs/layers.md 꼴 4)
+ */
 public final class NoticePhone implements Phone {
     private final Notices notices;
 

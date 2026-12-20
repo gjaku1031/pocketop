@@ -113,10 +113,10 @@
 | `Call` |  |  |  |  |
 | `Command` |  |  |  |  |
 | `CommandCatalog` |  |  |  |  |
+| `Commands` |  |  |  |  |
 | `CommandSocket` |  |  |  |  |
 | `CommandStatus` |  |  |  |  |
 | `CommandToken` |  |  |  |  |
-| `Commands` |  |  |  |  |
 | `DebugCommands` |  |  |  |  |
 | `DebugWords` |  |  |  |  |
 | `DeveloperCommands` |  |  |  |  |
@@ -127,7 +127,7 @@
 | `Gate` |  |  |  |  |
 | `Grade` |  |  |  |  |
 | `GuestCommands` |  |  |  |  |
-| `GuestPath` |  |  |  |  |
+| `GuestPath` |  |  | 게스트 경로 풀기 (빈 경로는 명령의 인자 잘못). 백업 복원도 같은 규칙으로 쓴다 |  |
 | `Help` |  |  |  |  |
 | `HomeCommands` |  |  |  |  |
 | `Jobs` |  |  |  |  |
@@ -136,6 +136,7 @@
 | `MonitorCommands` |  |  |  |  |
 | `MoonlightCommands` |  |  |  |  |
 | `NotCommands` |  |  |  |  |
+| `NoticePhone` |  |  | 경계 고침: 명령의 포트 `Phone` 의 구현이라 명령 층으로 |  |
 | `NotifyCommands` |  |  |  |  |
 | `PacesetterCommands` |  |  |  |  |
 | `Phone` |  |  |  |  |
@@ -204,8 +205,8 @@
 | `GuestManifest` |  |  |  |  |
 | `GuestNameLookups` |  |  |  |  |
 | `GuestNameProtocol` |  |  |  | 상류에서 옴 |
-| `GuestNameServer` |  |  |  | 상류에서 옴 |
 | `GuestNames` |  |  |  | 상류에서 옴 |
+| `GuestNameServer` |  |  |  | 상류에서 옴 |
 | `GuestScripts` |  |  |  |  |
 | `GuestSize` |  |  |  |  |
 | `GuestSocket` |  |  |  |  |
@@ -358,7 +359,6 @@
 | `ModalRule` |  |  |  |  |
 | `MonitorModalFlow` |  |  |  |  |
 | `MonitorModalRule` |  |  |  |  |
-| `NoticePhone` |  |  |  |  |
 | `Notices` |  |  |  |  |
 | `Outcome` |  |  |  |  |
 | `PastNotices` |  |  |  |  |
@@ -500,6 +500,7 @@
 |---|---|---|---|---|
 | `Legal` |  |  |  |  |
 | `LicensePage` |  |  |  |  |
+| `QuitLater` |  |  | 경계 고침: 미룬 일을 설정 화면과 같은 명령의 길로 돌리고 머리줄·우분투 정보를 고치는 화면의 일 |  |
 | `ReportPage` |  |  |  |  |
 | `SettingsPage` |  |  |  |  |
 | `SettingsUbuntu` |  |  |  |  |
@@ -522,7 +523,6 @@
 | `KeepAwake` |  |  |  |  |
 | `PocketopOff` |  |  |  |  |
 | `PocketopQuit` |  |  |  |  |
-| `QuitLater` |  |  |  |  |
 | `QuitWait` |  |  |  |  |
 | `Session` |  |  |  |  |
 | `SessionNotice` |  |  |  |  |

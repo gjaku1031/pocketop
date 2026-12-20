@@ -4,7 +4,6 @@ import android.content.Context;
 import android.os.Handler;
 import android.os.Looper;
 
-import io.github.gjaku1031.pocketop.command.PocketopCommands;
 import io.github.gjaku1031.pocketop.R;
 import io.github.gjaku1031.pocketop.moonlight.AndroidStreamEngine;
 import io.github.gjaku1031.pocketop.moonlight.MoonlightStream;
@@ -23,7 +22,7 @@ final class AndroidSessionPlatform implements Session.Platform {
     @Override public void listenOpen(io.github.gjaku1031.pocketop.web.GuestOpen.Opener open) {
         // 게스트의 xdg-open·BROWSER 는 명령 open 과 같이 모니터를 빼앗는다: 명령과 같은 입구(GUEST)의 되풀이 한도를 탄다 (Gate.takeScreen)
         new io.github.gjaku1031.pocketop.web.GuestOpen(url -> {
-            String busy = PocketopCommands.get(app).gate().takeScreen(io.github.gjaku1031.pocketop.command.Entrance.GUEST);
+            String busy = ((Session.Host) app).guestTakesScreen();
             if (busy != null) { android.util.Log.w("PocketopWeb", "주소 열기를 받지 않음: " + busy); return; }
             open.open(url);
         }).start();

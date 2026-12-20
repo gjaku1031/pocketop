@@ -10,7 +10,6 @@ import io.github.gjaku1031.pocketop.guest.GuestState;
 import io.github.gjaku1031.pocketop.guest.GuestWork;
 import io.github.gjaku1031.pocketop.backup.LastBackup;
 import io.github.gjaku1031.pocketop.guest.LinuxRuntime;
-import io.github.gjaku1031.pocketop.session.QuitLater;
 import io.github.gjaku1031.pocketop.text.Texts;
 
 import java.time.ZoneId;
