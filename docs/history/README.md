@@ -4,7 +4,7 @@
 
 | 무엇 | 자리 |
 |---|---|
-| 기획서의 물러난 결정과 장 (마켓, 확장, MCP, 스타터, 확장별 기획) | [prd-retired.md](prd-retired.md) |
+| 기획서의 물러난 결정과 장 (마켓, 확장, MCP, 스타터, 확장별 기획, 17장의 기술 결정 일부) | [prd-retired.md](prd-retired.md) |
 | 대체된 ADR 24개 | [adr/](adr/) (목록과 상태는 [ADR 목록](../adr/README.md) 에 그대로 있다) |
 | 확장 규격 (apiVersion 1) | [extension-spec.md](extension-spec.md) |
 
