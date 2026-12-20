@@ -24,7 +24,8 @@ class GuestCommandsTest {
     private final Fakes.FakePhone phone = new Fakes.FakePhone();
     private final Commands cs = new Commands();
     private boolean installed = true, replaces = true, stoppable, desktop = true, removable = true, wine;
-    private String busy, error;
+    private String busy, error, wineFinishWhy;
+    private boolean wineHolding;
     {
         GuestCommands.add(cs, new GuestCommands.Port() {
             private boolean start(String what) { did.add(what); return true; }
@@ -35,6 +36,8 @@ class GuestCommandsTest {
             @Override public boolean startDesktopRemove() { return start("remove"); }
             @Override public boolean startWine() { return start("wine on"); }
             @Override public boolean startWineRemove() { return start("wine off"); }
+            @Override public String startWineFinish() { start("wine finish"); return wineFinishWhy; }
+            @Override public boolean wineLater() { did.add("wine later"); return wineHolding; }
             @Override public boolean hasWine() { return wine; }
             @Override public void closeDesktop() { did.add("close"); }
             @Override public void reopenDesktop() { did.add("reopen"); }
@@ -104,6 +107,28 @@ class GuestCommandsTest {
         assertFalse(run("ubuntu_wine_off", Map.of()).error);
         assertTrue(phone.asked.get(0).contains("유지: 설치한 Windows 프로그램과 그 데이터"), phone.asked.get(0));
         assertEquals(List.of("wine off"), did);
+    }
+
+    /** 상시 알림의 '다시 시도' 와 같은 일: 시작하지 못하면 까닭을 그대로 */
+    @Test void Windows_프로그램_다시_준비는_못_한_까닭을_알린다() {
+        wineFinishWhy = "네트워크 없음";
+        Reply r = run("ubuntu_wine_finish", Map.of());
+        assertTrue(r.error);
+        assertTrue(r.text.contains("네트워크 없음"), r.text);
+        wineFinishWhy = null;
+        assertFalse(run("ubuntu_wine_finish", Map.of()).error);
+        assertEquals(List.of("wine finish", "wine finish"), did);
+        installed = false;
+        assertTrue(run("ubuntu_wine_finish", Map.of()).error, "우분투가 없으면 부르지 않는다");
+        assertEquals(2, did.size());
+    }
+
+    /** 상시 알림의 '나중에' 와 같은 일 */
+    @Test void 나중에는_붙잡은_데스크톱이_있을_때만_된다() {
+        assertTrue(run("ubuntu_wine_later", Map.of()).error);
+        wineHolding = true;
+        assertFalse(run("ubuntu_wine_later", Map.of()).error);
+        assertEquals(List.of("wine later", "wine later"), did);
     }
 
     @Test void 패키지_목록이_없는_데스크탑은_다시_설치를_알려_준다() {

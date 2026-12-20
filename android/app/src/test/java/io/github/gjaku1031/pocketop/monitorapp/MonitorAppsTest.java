@@ -307,6 +307,26 @@ class MonitorAppsTest {
     }
 
     @Test
+    void 데스크탑을_띄우기_전에_미뤄_둔_일이_있으면_그쪽이_붙잡는다() {
+        int wine = io.github.gjaku1031.pocketop.R.string.notice_wine_preparing;
+        apps.quitDesktop();
+        apps.beforeDesktop(() -> { apps.hold(wine, io.github.gjaku1031.pocketop.R.string.notice_wine_preparing_hint); return true; });
+        apps.open(MonitorApp.DESKTOP);   // 꺼 둔 데스크탑을 다시 고름 → Windows 프로그램 준비가 먼저
+        assertEquals(Integer.valueOf(wine), apps.hold());
+        assertEquals(Integer.valueOf(io.github.gjaku1031.pocketop.R.string.notice_wine_preparing_hint), apps.holdHint());
+        assertFalse(apps.guiSurface());
+        apps.release(wine);
+        assertTrue(apps.guiSurface());
+    }
+
+    @Test
+    void 붙잡을_때_그_전의_까닭과_글을_알_수_있다() {
+        apps.quitDesktop();
+        assertEquals(Integer.valueOf(MonitorNotice.QUIT), apps.hold());
+        assertEquals(Integer.valueOf(MonitorNotice.QUIT_HINT), apps.holdHint());
+    }
+
+    @Test
     void 데스크탑을_끈_채_언어를_바꾸면_안내도_그_언어이고_고르면_다시_띄운다() {
         apps.quitDesktop();
         assertEquals("데스크톱 꺼짐", apps.notice().title);

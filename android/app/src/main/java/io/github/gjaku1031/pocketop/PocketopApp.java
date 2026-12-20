@@ -24,6 +24,8 @@ public class PocketopApp extends Application implements io.github.gjaku1031.pock
         LinuxRuntime.init(this);
         io.github.gjaku1031.pocketop.ui.Fonts.init(getAssets());   // Theme 글꼴보다 먼저
         if (getPackageName().equals(getProcessName())) {
+            // Windows 프로그램 준비 동안 데스크톱을 붙잡는 곳: 앱이 뜰 때의 마무리 확인보다 먼저
+            io.github.gjaku1031.pocketop.guest.GuestInstall.desktopGate(WineDesktopGate.get(this));
             // 없앤 확장·마켓이 files 에 남긴 장부와 캐시 (ADR-0069), 없앤 크래시 자동 보고의 파일. 화면을 막지 않게 뒷 스레드에서
             new Thread(() -> {
                 java.util.List<String> gone = io.github.gjaku1031.pocketop.settings.RetiredAppFiles.sweep(getFilesDir());

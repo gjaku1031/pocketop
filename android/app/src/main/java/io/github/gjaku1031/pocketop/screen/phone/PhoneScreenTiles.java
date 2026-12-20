@@ -150,6 +150,9 @@ public final class PhoneScreenTiles {
         t = new TileGrid.Tile("ubuntu", I_UBUNTU, Texts.get(R.string.home_desktop)); t.sub = "KDE Plasma"; t.on = s.app == MonitorApp.DESKTOP;
         if (s.headline.guest.unusable()) { t.sub = Texts.get(R.string.home_desktop_no_guest); t.dim = true; }   // 누르면 설정 › 우분투
         else if (!s.desktopUsable()) { t.sub = Texts.get(R.string.home_desktop_not_installed); t.dim = true; }
+        // Windows 프로그램 준비 (앞 판에서 켠 Wine 마저 깔기): 도는 동안 데스크탑은 끝날 때까지 기다린다. 진행은 상시 알림에
+        else if (s.wine == PhoneScreenGather.Wine.PREPARING) t.sub = Texts.get(R.string.notice_wine_preparing);
+        else if (s.wine == PhoneScreenGather.Wine.FAILED) { t.sub = Texts.get(R.string.home_desktop_wine_failed); t.alert = true; }
         else if (s.desktopFailed) { t.sub = Texts.get(R.string.home_desktop_failed); t.alert = true; }   // 모니터의 '멈췄어요' 안내와 같은 할 일 (#114)
         else if (s.desktopLimit.gate() != ChildProcessLimit.Gate.OPEN) t.sub = limitSub(s.desktopLimit);   // 알리기만 한다: 이미 깐 데스크탑은 그대로 열린다 (결정 69)
         hs.add(t);

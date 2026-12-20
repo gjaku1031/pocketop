@@ -25,6 +25,10 @@ public final class GuestCommands {
         /** Wine 켜기(pocketop-wine-install) / 끄기를 시작한다. 이미 다른 일이 돌면 false */
         boolean startWine();
         boolean startWineRemove();
+        /** Windows 프로그램 준비(앞 판에서 켠 Wine 마저 깔기)를 다시 시작한다. 시작하지 못하면 그 까닭, 됐으면 null */
+        String startWineFinish();
+        /** Windows 프로그램 준비가 붙잡은 데스크톱을 바로 연다 ('나중에'). 붙잡고 있지 않았으면 false */
+        boolean wineLater();
         /** 앱의 Wine 이 켜져 있다 */
         boolean hasWine();
         /** 데스크탑을 내린다 / 내린 것을 다시 띄운다 */
@@ -112,6 +116,18 @@ public final class GuestCommands {
                 })
                 .warn(call -> Texts.get(R.string.wine_off_warn))
                 .body(call -> wait(port, call, port.startWineRemove(), Texts.get(R.string.wine_off_title))));
+        cs.add(Command.of("ubuntu_wine_finish", Texts.get(R.string.cmd_wine_finish_title)).grade(Grade.DEVELOPER).cli("wine finish")
+                .desc(Texts.get(R.string.cmd_wine_finish_desc))
+                .task()
+                .check(call -> cannot(port, true))
+                .body(call -> {
+                    String why = port.startWineFinish();
+                    if (why != null) return Reply.fail(Texts.get(R.string.cmd_wine_finish_title) + ": " + why);
+                    return wait(port, call, true, Texts.get(R.string.cmd_wine_finish_title));
+                }));
+        cs.add(Command.of("ubuntu_wine_later", Texts.get(R.string.cmd_wine_later_title)).grade(Grade.DEVELOPER).cli("wine later")
+                .desc(Texts.get(R.string.cmd_wine_later_desc))
+                .body(call -> port.wineLater() ? Reply.ok(Texts.get(R.string.cmd_wine_later_done)) : Reply.fail(Texts.get(R.string.cmd_wine_later_none))));
         cs.add(Command.of("ubuntu_replace", Texts.get(R.string.ubuntu_replace_title))
                 .desc(Texts.get(R.string.ubuntu_replace_desc))
                 .bool("keep_home", Texts.get(R.string.ubuntu_replace_arg))

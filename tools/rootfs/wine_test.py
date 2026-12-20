@@ -211,6 +211,18 @@ class Wrapper(unittest.TestCase):
         self.assertEqual(0, self.wine("notepad", "a.txt").returncode)
         self.assertEqual([["notepad", "a.txt"]], [c["args"] for c in self.calls()], "맞춘 폴더는 다시 맞추지 않는다")
 
+    def test_prefix_made_by_bare_wine_is_finished_without_addon_windows(self):
+        """감싸개가 없을 때 맨 Wine(/usr/bin/wine)이 만들다 만 ~/.wine (Wine Mono 설치 창에서 '취소'): 다음 감싸개 실행이
+        그 폴더를 Mono·Gecko 를 묻지 않는 환경의 wineboot -u 로 마저 맞추고 설정을 넣은 뒤 프로그램을 띄운다"""
+        os.makedirs(self.prefix + "/drive_c/users/root")
+        with open(self.prefix + "/system.reg", "w") as f:
+            f.write("WINE REGISTRY\n")
+        r = self.wine("setup.exe")
+        self.assertEqual(0, r.returncode, r.stderr)
+        self.assertEqual([["wineboot", "-u"], ["regedit", "/S"], ["setup.exe"]], [c["args"][:2] for c in self.calls()])
+        self.assertEqual(["mscoree,mshtml="] * 3, [c["env"]["WINEDLLOVERRIDES"] for c in self.calls()])
+        self.assertTrue(os.path.exists(self.prefix + "/seen.reg"), "Pocketop 의 설정(한글·파일 연결 끄기)이 들어간다")
+
     def test_language_or_wine_change_updates(self):
         """앱의 언어나 Wine 의 판(wine.inf)이 바뀌면 다음 부름에서 wineboot -u 로 맞춘다"""
         self.wine("notepad")
@@ -655,6 +667,20 @@ class Switch(unittest.TestCase):
         self.assertTrue(os.path.exists(self.d + "/state/wine-installed"))
         r = self.run_("pocketop-wine-install", "--status")
         self.assertEqual("Wine: 켜짐 (Hangover 11.16~resolute+pocketop1)\nx86 번역기: 공식 FEX 2612.1-1~r (번역 캐시 씀)\n", r.stdout)
+
+    def test_finish_on_a_phone_where_the_extension_installed_wine(self):
+        """0.5.5 의 확장(wine·kakaotalk)이 Hangover 를 깐 폰 (12-20 S24U): 앱의 켜짐 표시도 감싸개도 없다.
+        --finish 가 마저 깔고 표시를 적어 앱의 스위치가 켜진다"""
+        net, fex = self.old_phone()
+        os.unlink(self.d + "/state/wine-installed")
+        os.unlink(self.d + "/state/wine-packages")
+        shutil.copy(fex, net + "/" + LAUNCHPAD.replace("/", "_"))
+        r = self.run_("pocketop-wine-install", "--finish")
+        self.assertEqual(0, r.returncode, r.stdout)
+        self.assertEqual(WINE + "/wine", os.readlink(self.env["POCKETOP_WINE_LINK"]))
+        with open(self.d + "/state/wine-installed") as f:
+            self.assertEqual("11.16~resolute+pocketop1\n", f.read())
+        self.assertTrue(os.path.exists(self.d + "/state/wine-packages"), "끌 때 지울 것을 적는다")
 
     def test_finish_keeps_hangover_fex_when_fex_is_gone(self):
         """FEX 를 어디서도 받지 못하면(주소가 사라짐) 실패하지 않고 Hangover 의 FEX 로 둔다. 해시가 다른 것은 깔지 않는다"""
