@@ -230,8 +230,8 @@ if (@left) {
     # 지금 깔린 짝이 이미 섞였으면 (앞 판의 이 스크립트가 하나만 바꿨을 때) 알린다: 판이 다르면 프로그램이 돌지 않을 수 있다
     my %cur;
     for my $real (@files) { my $d = slurp($real); my $v = defined $d ? glibc_version(\$d) : undef; $cur{$v} = 1 if defined $v }
-    print STDERR t("!!! Pocketop: 지금 ld.so 와 libc 의 판이 서로 달라요 (" . join(' / ', sort keys %cur) . "). 우분투를 다시 설치해야 할 수 있어요.\n",
-                   "!!! Pocketop: the ld.so and libc in use are from different versions (" . join(' / ', sort keys %cur) . "). Ubuntu may need reinstalling.\n") if keys %cur > 1;
+    my $now = join(' / ', sort keys %cur);
+    print STDERR t("!!! Pocketop: 지금 ld.so 와 libc 의 판이 서로 달라요 ($now). 우분투를 다시 설치해야 할 수 있어요.\n", "!!! Pocketop: the ld.so and libc in use are from different versions ($now). Ubuntu may need reinstalling.\n") if keys %cur > 1;
 } else {
     my %change = map { my $c = slurp($_); (defined $c && $c eq $new{$_}) ? () : ($_ => $new{$_}) } keys %new;
     if (%change) {

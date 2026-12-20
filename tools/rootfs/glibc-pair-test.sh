@@ -8,6 +8,7 @@
 #  - 규칙이 고쳐져 다시 성공하면 고정과 경고를 푼다
 # 진짜 apt·훅으로 libc6 를 올리는 시험은 tools/rootfs/glibc-apt-test.sh (aarch64).
 # usage: tools/rootfs/glibc-pair-test.sh   하나라도 틀리면 1
+# shellcheck disable=SC2016,SC2317,SC2329  # check 의 조건은 eval 로 푼다, 그 안에서만 부르는 함수 (CI 의 0.9.0 은 SC2317, 새 판은 SC2329)
 set -uo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 P=$here/../../guest/rootfs/usr/local/sbin/pocketop-glibc-patch
