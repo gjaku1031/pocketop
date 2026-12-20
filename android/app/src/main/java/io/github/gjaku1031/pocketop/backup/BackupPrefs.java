@@ -20,9 +20,9 @@ import java.util.Set;
 import java.util.regex.Pattern;
 
 /**
- * Pocketop 백업의 앱 설정 (#231): SharedPreferences 파일마다 모든 값을 종류와 함께 JSON 으로.
+ * Pocketop 백업의 앱 설정: SharedPreferences 파일마다 모든 값을 종류와 함께 JSON 으로.
  * 파일(shared_prefs/*.xml)을 그대로 덮지 않고 Editor 로 다시 넣는다: 앱이 메모리에 든 값을 나중에 다시 써 복원을 덮지 않게,
- * 그리고 패키지 이름이 바뀐 앱(#232)에서도 그대로 들어가게.
+ * 그리고 패키지 이름이 바뀐 앱에서도 그대로 들어가게.
  * <pre>{"pocketop":{"phoneTextSize":{"i":14},"font":{"s":"…"},"usage":{"ss":["claude"]}}}</pre>
  * 종류: s 문자열, i int, l long, f float, b boolean, ss 문자열 집합.
  */
@@ -80,6 +80,13 @@ public final class BackupPrefs {
         return out;
     }
 
+    /**
+     * 설정 파일들의 값을 백업에 담을 JSON 으로. NaN·무한대 float 처럼 JSON 에 못 넣는 값은 건너뛴다.
+     *
+     * @param files 설정 파일 이름 → (키 → 값). 값은 String·Integer·Long·Float·Boolean·Set&lt;String&gt;
+     * @return 한 줄 JSON (위의 꼴)
+     * @throws IOException JSON 을 만들지 못했다
+     */
     public static String toJson(Map<String, ? extends Map<String, ?>> files) throws IOException {
         try {
             JSONObject root = new JSONObject();
@@ -116,7 +123,13 @@ public final class BackupPrefs {
         return o;
     }
 
-    /** 설정 파일 이름 → (키 → 값). 이름·종류가 이상하면 IOException (가져오기 전체를 멈춘다) */
+    /**
+     * 백업의 JSON 을 설정 값으로 읽는다.
+     *
+     * @param json {@link #toJson} 꼴의 글 (남이 만든 것일 수 있다)
+     * @return 설정 파일 이름 → (키 → 값)
+     * @throws IOException 이름·종류가 이상하다 (가져오기 전체를 멈춘다)
+     */
     public static Map<String, Map<String, Object>> fromJson(String json) throws IOException {
         try {
             JSONObject root = new JSONObject(json);

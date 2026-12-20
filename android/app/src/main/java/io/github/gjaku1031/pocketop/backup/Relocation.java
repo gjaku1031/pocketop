@@ -17,7 +17,7 @@ import io.github.gjaku1031.pocketop.guest.LinuxRuntime;
 import io.github.gjaku1031.pocketop.guest.TarExtract;
 
 /**
- * 백업 안의 우분투를 지금 앱의 자리로 옮기는 규칙 (#103). 백업을 만든 앱의 패키지 이름은 머리표에서 받는다: 코드에 적어 둔 이름은 없다.
+ * 백업 안의 우분투를 지금 앱의 자리로 옮기는 규칙. 백업을 만든 앱의 패키지 이름은 머리표에서 받는다: 코드에 적어 둔 이름은 없다.
  * <ul>
  * <li><b>링크</b>: 훅은 절대 링크를 폰의 진짜 경로({@code …/files/linuxfs/usr/…})로 만들고 읽을 때 앞부분을 뗀다. 그래서 게스트 tar 가 담은
  * 백업에는 {@code /usr/…} 로 들어 있다. 그대로 풀면 훅을 거치지 않는 접근(ld.so, 폴더 안에서 상대 이름으로 열기)이 폰의 /usr 를 찾아 실패하므로

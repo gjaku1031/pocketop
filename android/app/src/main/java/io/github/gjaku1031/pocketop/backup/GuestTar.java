@@ -20,13 +20,13 @@ import java.util.Arrays;
 import java.util.List;
 
 /**
- * Pocketop 백업의 우분투 칸(linuxfs/…)을 tar 로 묶고 푼다 (#231).
+ * Pocketop 백업의 우분투 칸(linuxfs/…)을 tar 로 묶고 푼다.
  * Java 로 돌면 안 되는 까닭: 우분투 안에는 이름이 UTF-8 이 아닌 파일이 있고, File.list() 가 그 이름을 String 으로 만들다
  * debuggable 빌드의 CheckJNI 에서 프로세스째 abort 했다 (실기 11-30, "input is not valid Modified UTF-8"). release 빌드여도 이름이 깨진다.
  * tar 는 이름을 바이트 그대로 다룬다.
  * <ul>
  * <li>묶기: 게스트의 GNU tar (`/usr/bin/tar`, 게스트 안에서 filesDir 는 같은 경로로 보인다). 표준 출력을 백업 스트림에 그대로 잇는다.</li>
- * <li>풀기: 시스템 tar (`/system/bin/tar`, toybox). 패키지 이름을 바꾼 새 앱(#232)엔 아직 게스트가 없어서.</li>
+ * <li>풀기: 시스템 tar (`/system/bin/tar`, toybox). 패키지 이름을 바꾼 새 앱엔 아직 게스트가 없어서.</li>
  * </ul>
  */
 public final class GuestTar {
@@ -125,7 +125,7 @@ public final class GuestTar {
         }
     }
 
-    /** tar 가 실패했을 때의 사용자 글. tar 의 글(영어 stderr)은 로그에만 (#288) */
+    /** tar 가 실패했을 때의 사용자 글. tar 의 글(영어 stderr)은 로그에만 */
     static ShownFailure failed(String what, int code, File log) {
         String t = tail(log);
         Log.w(TAG, what + " — tar 종료 " + code + ": " + t);

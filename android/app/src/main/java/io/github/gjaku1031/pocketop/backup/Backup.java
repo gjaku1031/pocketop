@@ -43,8 +43,8 @@ import io.github.gjaku1031.pocketop.text.NotShown;
 import io.github.gjaku1031.pocketop.text.Texts;
 
 /**
- * Pocketop 백업 (#231): 앱 설정·앱 파일(문라이트 페어링 키 등)·우분투(ssh 키 포함)를 비밀번호로 암호화한 파일 하나로.
- * 서명 키·패키지 이름을 바꿀 때(#232)·새 폰으로 옮길 때 쓴다. 안의 이름 규칙은 {@link BackupEntries}, 암호화는 {@link BackupCipher}.
+ * Pocketop 백업: 앱 설정·앱 파일(문라이트 페어링 키 등)·우분투(ssh 키 포함)를 비밀번호로 암호화한 파일 하나로.
+ * 서명 키·패키지 이름을 바꿀 때(새 앱에는 옛 앱의 데이터가 없다)·새 폰으로 옮길 때 쓴다. 안의 이름 규칙은 {@link BackupEntries}, 암호화는 {@link BackupCipher}.
  * <pre>파일 = BackupCipher( gzip( tar[ pocketop/manifest.json, pocketop/prefs.json, files/…, linuxfs/… ] ) )</pre>
  * 예전 우분투 백업(암호화 없는 tar.gz, linuxfs 만)도 그대로 가져온다. 예전 백업에 든 tailscale/(ADR-0017)은 규칙 밖이라 건너뛴다.
  * tar 는 직접 쓴다 (ustar + GNU 긴 이름 'L'/'K'). 정규 파일·폴더·심볼릭 링크만 (소켓·파이프는 건너뜀).
@@ -52,9 +52,17 @@ import io.github.gjaku1031.pocketop.text.Texts;
  */
 public final class Backup {
     static final String TAG = "PocketopBackup";
-    public interface Progress { void on(String text); }
+    /** 진행 글을 받는 쪽. 내보내기·가져오기를 도는 뒷 스레드(와 진행 타이머 스레드)에서 불린다 */
+    public interface Progress {
+        /**
+         * 진행 한 줄.
+         *
+         * @param text 사용자에게 보일 글 (앱의 언어)
+         */
+        void on(String text);
+    }
 
-    /** 이 형식의 판. 가져올 때 이보다 크면 거절 (더 새 Pocketop 이 만든 백업). 3: 머리와 안의 이름을 pocketop 으로 (#201, 2 도 읽는다) */
+    /** 이 형식의 판. 가져올 때 이보다 크면 거절 (더 새 Pocketop 이 만든 백업). 3: 머리와 안의 이름을 pocketop 으로 (앱 이름을 바꾸며, 2 도 읽는다) */
     static final int FORMAT = 3;
     /** 머리표·설정 JSON 의 상한 (tar 의 크기 칸은 남이 쓴 값이라 그대로 메모리를 잡지 않는다) */
     private static final int MAX_MANIFEST = 64 << 10, MAX_PREFS = 8 << 20;
@@ -72,10 +80,24 @@ public final class Backup {
     /** 마지막으로 내보낸 파일 (시험용) */
     public static volatile Uri lastExport;
 
-    /** 새 백업 파일의 이름 */
+    /**
+     * 새 백업 파일의 이름.
+     *
+     * @return "pocketop-backup-yyyyMMdd-HHmm.pocketopbak" (지금 시각, 기기 시간대)
+     */
     public static String newName() { return "pocketop-backup-" + new SimpleDateFormat("yyyyMMdd-HHmm", Locale.KOREA).format(new Date()) + ".pocketopbak"; }
 
-    /** 사람이 시스템 파일 창에서 고른 파일로 (#17). 쓰다 실패하면 그 파일을 지운다: 반쯤 쓴 것이 백업으로 보이지 않게 */
+    /**
+     * 사람이 시스템 파일 창에서 고른 파일로 내보낸다. 쓰다 실패하면 그 파일을 지운다: 반쯤 쓴 것이 백업으로 보이지 않게.
+     * 수 분 걸린다: 뒷 스레드에서 부른다.
+     *
+     * @param c        아무 Context
+     * @param to       고른 파일의 content URI (있던 내용은 덮어쓴다)
+     * @param password 비밀번호. 다 쓰면 지운다
+     * @param p        진행 글을 받을 곳
+     * @return 저장한 파일의 보일 이름
+     * @throws IOException 쓰지 못했다
+     */
     public static String exportTo(Context c, Uri to, char[] password, Progress p) throws IOException {
         boolean ok = false;
         LastBackup.forget(c);   // 예전 백업을 골라 덮어쓰는 것일 수 있다: 열면 비워진다
@@ -99,7 +121,12 @@ public final class Backup {
         }
     }
 
-    /** 파일 창이 만들어 둔 빈 파일을 치운다 (백업을 시작하지 못했을 때). 내용이 있으면 사람이 덮어쓰려던 예전 백업일 수 있어 둔다 */
+    /**
+     * 파일 창이 만들어 둔 빈 파일을 치운다 (백업을 시작하지 못했을 때). 내용이 있으면 사람이 덮어쓰려던 예전 백업일 수 있어 둔다.
+     *
+     * @param c 아무 Context
+     * @param u 파일 창이 준 content URI (이미 없어도 된다)
+     */
     public static void deleteIfEmpty(Context c, Uri u) {
         try (android.os.ParcelFileDescriptor f = c.getContentResolver().openFileDescriptor(u, "r")) {
             if (f == null || f.getStatSize() != 0) return;
@@ -109,7 +136,13 @@ public final class Backup {
         delete(c, u);
     }
 
-    /** 파일의 보일 이름 */
+    /**
+     * 파일의 보일 이름을 묻는다.
+     *
+     * @param c 아무 Context
+     * @param u content URI
+     * @return DISPLAY_NAME. 읽지 못하면 '고른 파일' 이라는 글
+     */
     public static String displayName(Context c, Uri u) {
         try (android.database.Cursor cur = c.getContentResolver().query(u, new String[]{android.provider.OpenableColumns.DISPLAY_NAME}, null, null, null)) {
             if (cur != null && cur.moveToFirst() && cur.getString(0) != null) return cur.getString(0);
@@ -119,7 +152,15 @@ public final class Backup {
         return Texts.get(R.string.backup_picked);
     }
 
-    /** 다운로드/Pocketop/pocketop-backup-날짜.pocketopbak 로. 돌려주는 값: 저장한 이름. password 는 다 쓰면 지운다 */
+    /**
+     * 다운로드/Pocketop/pocketop-backup-날짜.pocketopbak 로 내보낸다. 수 분 걸린다: 뒷 스레드에서 부른다.
+     *
+     * @param c        아무 Context
+     * @param password 비밀번호. 다 쓰면 지운다
+     * @param p        진행 글을 받을 곳
+     * @return 저장한 자리 (다운로드 아래 경로와 이름)
+     * @throws IOException 쓰지 못했다
+     */
     public static String export(Context c, char[] password, Progress p) throws IOException {
         deleteStalePending(c.getContentResolver());
         String name = newName();
@@ -164,7 +205,7 @@ public final class Backup {
         Writer w = open(raw, password, p, OS);
         long now = System.currentTimeMillis() / 1000;
         p.on(Texts.get(R.string.backup_key_made, System.currentTimeMillis() - t0));
-        // 진행 줄은 쓰는 길과 따로 도는 타이머가 낸다: 읽기·쓰기 한 번이 막혀도 어디서 얼마나 멈췄는지 보이게 (#231 실기)
+        // 진행 줄은 쓰는 길과 따로 도는 타이머가 낸다: 읽기·쓰기 한 번이 막혀도 어디서 얼마나 멈췄는지 보이게
         java.util.concurrent.ScheduledExecutorService beat = java.util.concurrent.Executors.newSingleThreadScheduledExecutor(
                 r -> { Thread t = new Thread(r, "pocketop-export-beat"); t.setDaemon(true); return t; });
         beat.scheduleWithFixedDelay(() -> {
@@ -219,7 +260,10 @@ public final class Backup {
 
     /**
      * 다운로드/Pocketop 의 가장 최근 Pocketop 백업 (이 앱이 만든 것만 보인다). 시험 풀기(restoretest)가 메모리의 {@link #lastExport} 를
-     * 못 쓸 때 (프로세스가 다시 떴을 때 등). 없으면 null
+     * 못 쓸 때 (프로세스가 다시 떴을 때 등).
+     *
+     * @param c 아무 Context
+     * @return 그 파일의 MediaStore URI. 없으면 null
      */
     public static Uri latestExport(Context c) {
         Found f = latest(c);
@@ -265,8 +309,12 @@ public final class Backup {
     }
 
     /**
-     * 내보내기·가져오기 동안 CPU 가 잠들지 않게 (화면이 꺼지거나 배경에 있어도 수 분짜리 일이 이어지게, #231 실기).
+     * 내보내기·가져오기 동안 CPU 가 잠들지 않게 (화면이 꺼지거나 배경에 있어도 수 분짜리 일이 이어지게).
      * 상한을 두어 놓치더라도 풀린다
+     *
+     * @param c    아무 Context
+     * @param what wake lock 이름의 뒷말 ("pocketop:" 뒤)
+     * @return 잡은 wake lock (세지 않는 것, 3시간 뒤 저절로 풀린다). 다 쓰면 release
      */
     public static android.os.PowerManager.WakeLock awake(Context c, String what) {
         android.os.PowerManager pm = (android.os.PowerManager) c.getSystemService(Context.POWER_SERVICE);
@@ -545,7 +593,14 @@ public final class Backup {
 
     // ================= 가져오기 =================
 
-    /** 파일이 암호화된 Pocketop 백업인지 (가져오기 전에 비밀번호를 물을지 정한다) */
+    /**
+     * 파일이 암호화된 Pocketop 백업인지 (가져오기 전에 비밀번호를 물을지 정한다). 첫 8 바이트만 읽는다.
+     *
+     * @param c   아무 Context
+     * @param src 백업 파일의 URI
+     * @return 암호화된 백업이면 true. 예전 tar.gz 나 다른 파일이면 false
+     * @throws IOException 열지 못했다
+     */
     public static boolean encrypted(Context c, Uri src) throws IOException {
         try (InputStream raw = c.getContentResolver().openInputStream(src)) {
             if (raw == null) throw new ShownFailure(Texts.get(R.string.backup_no_open));
@@ -559,11 +614,17 @@ public final class Backup {
     /**
      * 백업 파일을 filesDir/import 에 다 풀고 끝까지 확인한 뒤에야 바꾼다 (실패하면 기존 그대로):
      * 우분투는 linuxfs 바꿔치기, 앱 파일은 하나씩 덮기, 설정은 Editor 로 다시 넣기. 끝나면 앱을 다시 띄워야 한다.
-     * 다른 패키지의 앱이 만든 백업이면 경로와 설정을 이 앱의 것으로 바꿔 넣는다 ({@link Relocation}, {@link ImportPrefs}, #103).
+     * 다른 패키지의 앱이 만든 백업이면 경로와 설정을 이 앱의 것으로 바꿔 넣는다 ({@link Relocation}, {@link ImportPrefs}).
      * 바꾸기 전에 터미널·데스크탑을 멈추고 게스트 프로그램이 끝난 것을 확인한다. 됐으면 멈춘 채로 둔다: 다시 뜬 앱이 복원한 우분투에서 띄운다.
-     * @param password 암호화된 백업이면 필요 (없으면 {@link NeedsPassword}). 다 쓰면 지운다. 예전 tar.gz 면 null 이어도 된다
-     * @param swap false: 시험용 — filesDir/import 에 풀기만 하고 바꾸지 않는다
+     *
+     * @param c          아무 Context
+     * @param src        백업 파일의 URI
+     * @param password   암호화된 백업이면 필요 (없으면 {@link NeedsPassword}). 다 쓰면 지운다. 예전 tar.gz 면 null 이어도 된다
+     * @param p          진행 글을 받을 곳
+     * @param swap       false: 시험용 — filesDir/import 에 풀기만 하고 바꾸지 않는다
+     * @param keepLocked 명령으로 바뀌지 않는 설정 열쇠(settings.CommandLocked)는 지금 값을 둔다 (명령으로 시작한 복원)
      * @return 사용자가 볼 남은 일 (옮기지 못한 것이 있을 때). 없으면 null
+     * @throws IOException 풀거나 확인하거나 바꾸지 못했다 (비밀번호가 없으면 {@link NeedsPassword})
      */
     public static String restore(Context c, Uri src, char[] password, Progress p, boolean swap, boolean keepLocked) throws IOException {
         File files = c.getFilesDir();
@@ -617,7 +678,7 @@ public final class Backup {
         Map<String, Map<String, Object>> prefs = prefsJson == null ? null : BackupPrefs.fromJson(prefsJson);
         String what = (guest ? Texts.get(R.string.backup_part_ubuntu) : "") + (prefs != null ? Texts.get(R.string.backup_part_prefs, prefs.size()) : "")
                 + (appFiles ? Texts.get(R.string.backup_part_files) : "");
-        // '끝: …' 으로 시작: 로그 줄이 'restoretest 끝: …' 이 되어 tools/debug/gui-wait.sh 의 끝 패턴 'restoretest (끝|실패)' 와 맞는다 (#480)
+        // '끝: …' 으로 시작: 로그 줄이 'restoretest 끝: …' 이 되어 tools/debug/gui-wait.sh 의 끝 패턴 'restoretest (끝|실패)' 와 맞는다
         if (!swap) {
             @NotShown("시험 풀기의 진행은 로그로만 간다") String end = String.format(Locale.KOREA, "끝: 시험 풀기 %s· 파일 %,d개 · %s (import/)", what, count, mb(bytes));
             p.on(end);
@@ -662,7 +723,7 @@ public final class Backup {
         try {
             in = new OneGzip(plain, 1 << 16, () -> new ShownFailure(Texts.get(R.string.backup_not_ours)));
         } catch (java.util.zip.ZipException | java.io.EOFException e) {
-            // 암호화도 gzip 도 아닌 파일 (12-01 실기: 글 파일을 고르면 'Not in GZIP format' 이 화면에 나갔다, #288)
+            // 암호화도 gzip 도 아닌 파일 (12-01 실기: 글 파일을 고르면 'Not in GZIP format' 이 화면에 나갔다)
             throw new ShownFailure(Texts.get(R.string.backup_not_pocketopbak), e);
         }
         to.read(in);
@@ -735,7 +796,7 @@ public final class Backup {
 
     /**
      * 백업 tar 스트림을 stage 에 푼다. 설정·머리표는 메모리로, 앱 파일(files/…)은 Java 로, 우분투(linuxfs/…)는 tar 블록을
-     * 바이트 그대로 sink 의 tar 에 흘린다: 우분투 안에는 이름이 UTF-8 이 아닌 파일이 있어 Java 로 만들면 이름이 깨진다 (#231 실기,
+     * 바이트 그대로 sink 의 tar 에 흘린다: 우분투 안에는 이름이 UTF-8 이 아닌 파일이 있어 Java 로 만들면 이름이 깨진다 (실기,
      * File.list() 가 CheckJNI 에서 프로세스째 멈춤). 우분투 항목은 이름이 linuxfs/ 로 시작하고 ".." 이 없는 것만 넘긴다.
      */
     static Unpacked unpack(InputStream in, File stage, GuestSink sink, Progress p) throws IOException {

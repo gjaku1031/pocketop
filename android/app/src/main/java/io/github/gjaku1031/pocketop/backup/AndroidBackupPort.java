@@ -21,15 +21,15 @@ import io.github.gjaku1031.pocketop.text.NotShown;
 import io.github.gjaku1031.pocketop.text.Texts;
 
 /**
- * 백업 진행 module({@link BackupRunner}, #480)의 Pocketop 쪽: 백업 파일 일({@link Backup}), 데스크탑 내리기·풀기(모니터 앱 module),
+ * 백업 진행 module({@link BackupRunner})의 Pocketop 쪽: 백업 파일 일({@link Backup}), 데스크탑 내리기·풀기(모니터 앱 module),
  * wake lock, 폰 머리줄. 메인 프로세스에 하나 ({@link #runner}).
  * 세션은 메인 스레드에서만, 이미 있을 때만 쓴다 (T21: 화면 없이 세션을 만들지 않는다).
  */
 public final class AndroidBackupPort implements BackupRunner.Port {
     private static final String TAG = "Pocketop";   // 폰 화면(PocketopActivity)과 같은 태그
-    /** 머리줄 진행 글의 열쇠 (#461) */
+    /** 머리줄 진행 글의 열쇠 */
     private static final String HEADLINE_KEY = "backup";
-    /** 데스크탑 프로그램이 내려갈 시간 (#231 실기). TODO(#490): 고정 시간 대신 데스크탑이 내려갔다는 신호를 기다린다 */
+    /** 데스크탑 프로그램이 내려갈 시간 (실기에서 잰 값). TODO(#490): 고정 시간 대신 데스크탑이 내려갔다는 신호를 기다린다 */
     private static final long SETTLE_MS = 1500;
     /** 메인 스레드의 답을 기다리는 상한 */
     private static final long MAIN_WAIT_SEC = 30;
@@ -37,13 +37,18 @@ public final class AndroidBackupPort implements BackupRunner.Port {
     private final Context app;
     private final Handler main = new Handler(Looper.getMainLooper());
 
+    /**
+     * Pocketop 쪽 일을 만든다. 운영은 {@link #runner} 하나가 쥔다.
+     *
+     * @param app 아무 Context (앱의 것으로 바꿔 쓴다)
+     */
     public AndroidBackupPort(Context app) { this.app = app.getApplicationContext(); }
 
     /** 프로세스에 하나인 백업 진행 module ({@link #runner}) */
     private static BackupRunner runner;
 
     /**
-     * 백업 진행 module (#480): 명령·디버그 백업이 모두 여기서 잡는다. 처음 부를 때 만든다. 아무 스레드에서.
+     * 백업 진행 module: 명령·디버그 백업이 모두 여기서 잡는다. 처음 부를 때 만든다. 아무 스레드에서.
      *
      * @param c 아무 Context (앱의 것으로 바꿔 쓴다)
      * @return 프로세스에 하나인 백업 진행 module
@@ -79,7 +84,7 @@ public final class AndroidBackupPort implements BackupRunner.Port {
         });
     }
 
-    /** 수 분짜리 일: 화면이 꺼지거나 Pocketop 이 배경이어도 CPU 가 잠들지 않게 (#231 실기) */
+    /** 수 분짜리 일: 화면이 꺼지거나 Pocketop 이 배경이어도 CPU 가 잠들지 않게 (실기에서 확인한 일) */
     @Override public Runnable awake(String what) {
         android.os.PowerManager.WakeLock w = Backup.awake(app, what);
         io.github.gjaku1031.pocketop.backup.LastBackup.running(app, true);
