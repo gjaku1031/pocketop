@@ -142,6 +142,7 @@ public class PocketopActivity extends Activity implements Session.Ui, MouseContr
         @Override public void flushText() { guiText.flush(); }
         @Override public void updateCursor() { mouse.updateCursor(); }
         @Override public void liftMouse() { mouse.retarget(); }
+        @Override public void leaveField() { if (pocketop != null) pocketop.leaveField(); }
     }, new InputCapture.Apps() {
         @Override public void releaseInput() { session.apps().releaseInput(); }
         @Override public void fillRoute(KeyRoute.Input in) { session.apps().fillRoute(in); }
@@ -989,7 +990,7 @@ public class PocketopActivity extends Activity implements Session.Ui, MouseContr
     public boolean dispatchKeyEvent(KeyEvent e) {
         KeyRoute.Kind left = keyIn(KeyStroke.of(e), false);
         if (left == null) return true;
-        return left == KeyRoute.Kind.SYSTEM ? super.dispatchKeyEvent(e) : phoneTerminal.key(e);
+        return left == KeyRoute.Kind.SYSTEM || left == KeyRoute.Kind.PHONE_FIELD ? super.dispatchKeyEvent(e) : phoneTerminal.key(e);
     }
 
     /**
@@ -997,7 +998,7 @@ public class PocketopActivity extends Activity implements Session.Ui, MouseContr
      * 여기는 보내기만 한다. KeyEvent 를 모른다: 어느 길로 읽은 키든 같은 값이면 같은 결과다.
      * @param s        키 하나
      * @param injected 명령({@code input key}·{@code input combo})이 넣은 키: 막힌 갈래면 {@link KeyRoute.Kind#REFUSED} 로 버린다
-     * @return 다 보냈으면 null. KeyEvent 가 있어야 보낼 수 있는 갈래({@code SYSTEM}·{@code PHONE_TERMINAL})면 그 갈래: 부른 쪽이 보낸다.
+     * @return 다 보냈으면 null. KeyEvent 가 있어야 보낼 수 있는 갈래({@code SYSTEM}·{@code PHONE_FIELD}·{@code PHONE_TERMINAL})면 그 갈래: 부른 쪽이 보낸다.
      *         넣은 키를 버렸으면 {@code REFUSED} (까닭은 {@link #injectDropped})
      */
     KeyRoute.Kind keyIn(KeyStroke s, boolean injected) {
@@ -1023,12 +1024,14 @@ public class PocketopActivity extends Activity implements Session.Ui, MouseContr
         else if (down && in.ctrl) Log.d(TAG, "key " + KeyEvent.keyCodeToString(k) + " ctrl=" + in.ctrl + " meta=" + in.meta + " → " + r);
         switch (r.kind) {
             case SYSTEM:
+            case PHONE_FIELD:
             case PHONE_TERMINAL:
                 return r.kind;
             case PHONE_BACK: if (pocketop != null) pocketop.onBackKey(); return null;
             // 명령이 넣은 키가 막힌 갈래로 가려 했다 (KeyRoute 가 정한다, KeyRouteTest)
             case REFUSED:
                 if (down) injectDropped = r.refused == KeyRoute.Kind.MONITOR_MODAL ? R.string.cmd_input_modal_open
+                        : r.refused == KeyRoute.Kind.PHONE_FIELD ? R.string.cmd_input_phone_field
                         : r.refused == KeyRoute.Kind.SYSTEM || r.refused == KeyRoute.Kind.PHONE_BACK ? R.string.cmd_input_system_key : R.string.cmd_input_no_stream;
                 return KeyRoute.Kind.REFUSED;
             // 앱 몫의 갈래는 그 앱의 adapter 가 보낸다 (데스크탑 = 컴포지터, 문라이트 = 스트림 PC)

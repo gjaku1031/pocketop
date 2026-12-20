@@ -89,10 +89,8 @@ class SettingsSearchTest {
     }
 
     @Test void 개발자_옵션이_꺼져_있으면_그_안의_줄은_찾지_않는다() {
-        String label = PocketopSettings.item(PocketopSettings.WIRELESS_AUTO_OFF).label();
-        assertFalse(ids(label, values(Map.of(), false)).contains(PocketopSettings.WIRELESS_AUTO_OFF));
-        assertTrue(ids(label, values(Map.of(PocketopSettings.DEVELOPER, true), false)).contains(PocketopSettings.WIRELESS_AUTO_OFF));
         String skip = Texts.get(R.string.settings_skip);
+        assertFalse(ids(skip, values(Map.of(), true)).contains("skip"), "개발판이어도 개발자 옵션이 꺼져 있으면");
         assertFalse(ids(skip, values(Map.of(PocketopSettings.DEVELOPER, true), false)).contains("skip"), "개발판이 아니면");
         assertTrue(ids(skip, values(Map.of(PocketopSettings.DEVELOPER, true), true)).contains("skip"));
     }

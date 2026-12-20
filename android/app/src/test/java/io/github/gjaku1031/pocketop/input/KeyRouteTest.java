@@ -416,10 +416,14 @@ class KeyRouteTest {
     @Test void 폰_글_칸에_포커스가_있으면_글쇠는_안드로이드로_Pocketop_단축키와_뒤로는_그대로() {
         KeyRoute.Input a = key(KeyEvent.KEYCODE_A);
         a.phoneField = true;
-        assertEquals("SYSTEM", route(a), "검색 칸이 받는다");
+        assertEquals("PHONE_FIELD", route(a), "검색 칸이 받는다");
         KeyRoute.Input esc = key(KeyEvent.KEYCODE_ESCAPE);
         esc.phoneField = true;
-        assertEquals("SYSTEM", route(esc), "Esc 도 칸이 받아 검색을 비운다");
+        assertEquals("PHONE_FIELD", route(esc), "Esc 도 칸이 받아 검색을 비운다");
+        KeyRoute.Input released = key(KeyEvent.KEYCODE_A);
+        released.keyboardCapture = false;
+        released.phoneField = true;
+        assertEquals("PHONE_FIELD", route(released), "키보드를 놓았어도 칸 갈래 (거절 까닭을 가르려고)");
         KeyRoute.Input k = shift(ctrl(key(KeyEvent.KEYCODE_K)));
         k.alt = true;
         k.phoneField = true;
@@ -428,5 +432,16 @@ class KeyRouteTest {
         back.virtualKeyboard = true;
         back.phoneField = true;
         assertEquals("PHONE_BACK", route(back), "화면의 뒤로는 폰 화면이 받아 검색부터 비운다");
+    }
+
+    /** 명령({@code input key})이 넣은 키는 폰 화면의 설정 검색 칸에 닿지 않는다: 까닭(PHONE_FIELD)이 거절 글을 가른다 */
+    @Test void 넣은_키는_폰_글_칸에_닿지_않는다() {
+        KeyRoute.Input a = injected(key(KeyEvent.KEYCODE_A));
+        a.phoneField = true;
+        assertEquals("REFUSED PHONE_FIELD", route(a));
+        KeyRoute.Input released = injected(key(KeyEvent.KEYCODE_A));
+        released.keyboardCapture = false;
+        released.phoneField = true;
+        assertEquals("REFUSED PHONE_FIELD", route(released), "키보드를 놓았어도 까닭은 칸");
     }
 }

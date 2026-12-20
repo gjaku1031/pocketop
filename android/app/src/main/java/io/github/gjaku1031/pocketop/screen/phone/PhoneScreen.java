@@ -423,6 +423,9 @@ public class PhoneScreen implements TileGrid.Listener {
         return true;
     }
 
+    /** 잡기 단축키로 모니터에 돌아간다: 설정 검색 칸의 포커스를 거둔다 (친 글은 남는다) */
+    public void leaveField() { settingsView.releaseFocus(); }
+
     /** 모니터 상태 창을 사람이 닫음 (바깥 누름·뒤로 키) */
     private void closePopup() {
         popupRule.dismissed();
