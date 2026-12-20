@@ -93,4 +93,3 @@
 | `WidgetSources`, `SideClock` | 기능 | 위젯 원천 (`widget`) |
 | `TileIconFiles` | 기능 | 타일 아이콘 파일 (`settings`) |
 | `DebugFiles` | 기능 | 진단 로그 복사 (`report`) |
-| `LogRedact`, `report.Masked`, `report.LogPick` | 기반 | 로그 가리기 (`log`) |

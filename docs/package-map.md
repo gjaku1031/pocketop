@@ -14,22 +14,22 @@
 
 | 차례 | 묶음 | 파일 | 줄 | 부르는 파일 | 짧은 이름 | 공개로 | 시험 | 이름이 적힌 곳 | 위험 |
 |---|---|---|---|---|---|---|---|---|---|
-| 1 | 기반 `log` | 3 | 198 | 20 | 0 | 1 | 5 | `android/app/src/main/cpp/pocketoppace/masked_title.h`, `docs/adr/0047-problem-report-allowlist-and-preview.md`, `guest/libpocketopgpu/crash.c` | 낮음: import 만 |
 | 2 | 기능 `backup` | 10 | 2439 | 8 | 12 | 1 | 19 | `CODING_STANDARDS.md`, `android/app/src/main/AndroidManifest.xml`, `android/app/src/main/res/values-ko/strings.xml`, `android/app/src/main/res/values/strings.xml`, `docs/FINDINGS.md`, 옛 이름 검사의 허용 목록, `tools/ci/f30-allow.txt`, `tools/ci/f30-check.sh` | 보통: 백업 형식이 머지 조건(파일만 옮기고 diff 검사), 시험이 가장 많다 |
 | 3 | 작은 자리 옮김 | 4 | 536 | 4 | 5 | 2 | 3 | 없음 | 낮음 |
 | 4 | 기능 `monitorapp` | 6 | 594 | 11 | 2 | 6 | 11 | 없음 | 낮음 |
 | 5 | 기능 `input` 으로 합치기 | 8 | 1035 | 10 | 1 | 7 | 7 | `tools/ci/error-text-allow.txt` | 보통: `input ↔ shellinput` 물림이 생긴다 |
-| 6 | 기능 `session` | 10 | 900 | 17 | 11 | 7 | 6 | 없음 | 보통: 종료 순서, `process-check.py` 가 보는 이름 |
+| 6 | 기능 `session` | 10 | 926 | 17 | 12 | 7 | 6 | 없음 | 보통: 종료 순서, `process-check.py` 가 보는 이름 |
 | 7 | 화면 `screen.monitor` | 6 | 996 | 3 | 9 | 3 | 4 | `android/app/lint-baseline.xml` | 낮음: lint 기준선 경로 |
 | 8 | 화면 `screen.settings` | 7 | 1105 | 10 | 6 | 6 | 6 | 없음 | 낮음 |
 | 9 | 화면 `screen.moonlight`·`screen.terminal` | 3 | 1444 | 3 | 12 | 2 | 2 | `android/app/lint-baseline.xml` | 낮음: lint 기준선 경로 |
 | 10 | 화면 `screen.notice`·`screen.guide` | 5 | 1036 | 4 | 10 | 0 | 1 | `docs/FINDINGS.md` | 보통: package-private 멤버를 넓힐 것이 많다 |
 | 11 | 화면 `screen.phone` | 20 | 3874 | 14 | 21 | 6 | 12 | `android/app/lint-baseline.xml` | 높음: 크기, `PocketopActivity` 와 서로 package-private 를 부른다, lint 기준선 경로 |
-| 12 | 명령 `command` (다른 워커 뒤) | 4 | 1729 | 9 | 13 | 3 | 1 | `tools/ci/error-text-allow.txt` | 보통: 다른 워커의 파일과 겹친다 |
+| 12 | 명령 `command` (다른 워커 뒤) | 4 | 1733 | 10 | 12 | 3 | 1 | `tools/ci/error-text-allow.txt` | 보통: 다른 워커의 파일과 겹친다 |
+
+옮긴 묶음: 1 기반 `log` (#PR). 그 파일은 아래 표에서 새 자리에 있다.
 
 묶음마다 더 볼 것:
 
-- **1. 기반 `log`**: `Masked` 를 스무 파일이 쓴다(import 만 바뀜). 지금은 `layers.md` 의 클래스 표가 이 셋을 기반으로 쳐 주지만, 실제 패키지는 `report` 라 `report` 와 `text`·`gui`·`moonlight`·`pacesetter` 가 물린 꼴이다. 옮기면 표의 세 줄이 빠진다. 먼저 하면 뒤 묶음의 import 가 한 번에 맞는다.
 - **2. 기능 `backup`**: 백업 형식(머지 조건)은 그대로다: 파일만 옮긴다. `guest/BackupEntries` 는 `CODING_STANDARDS.md` 에 경로째 나온다. `ImportSwap`(바꿔치기 되돌리기는 설치가 한다)·`GuestWork`(설치와 같이 잡는 자리)·`Trees` 는 `guest` 에 남겨 `backup → guest` 한쪽으로만 부르게 한다. 다만 `ImportSwap` 이 우분투 폴더 이름을 `BackupEntries.GUEST_DIR` 로 읽어 `guest → backup` 이 하나 남는다: 그 이름을 `guest` 쪽 상수로 두고 `BackupEntries` 가 그것을 쓰게 하면 풀린다(같은 값, 동작 그대로).
 - **3. 작은 자리 옮김**: 서로 다른 패키지로 가는 네 파일이라 하나씩 커밋한다. `TileIconFiles` 는 `docs/ARCHITECTURE.md` 의 그림에 나온다.
 - **4. 기능 `monitorapp`**: `MonitorApps` 는 `Session` 이 쥐고 `PocketopActivity` 가 연다. `DesktopApp`·`MoonlightApp` 이 `PocketopActivity` 를 아는 것(어긋남)은 옮긴 뒤에도 남는다: 경계 고침 카드의 몫.
@@ -46,7 +46,7 @@
 
 클래스 표 없이 패키지 표만으로 셈한 값이다 (진입점은 조립으로). 남는 것은 옮기기로 풀리지 않는 부름이라 경계 고침(포트·생성자로 넘기기·명령으로)의 몫이다.
 
-- 방향 어긋남 74 곳: 기능 → 조립 21, 화면 → 조립 17, 기능 → 화면 12, 명령 → 화면 8, 기반 → 기능 7, 명령 → 조립 5, 기능 → 명령 4
+- 방향 어긋남 77 곳: 기능 → 조립 22, 화면 → 조립 17, 기능 → 화면 12, 명령 → 화면 8, 기반 → 기능 7, 기능 → 명령 6, 명령 → 조립 5
 - 서로 물린 기능 패키지 8 쌍: `backup` ↔ `guest`, `connectrace` ↔ `settings`, `connectrace` ↔ `shellworker`, `guest` ↔ `pacesetter`, `input` ↔ `shellinput`, `pacesetter` ↔ `session`, `pacesetter` ↔ `shellworker`, `usage` ↔ `widget`
 
 ## 파일마다
@@ -82,7 +82,6 @@
 | `KeyboardLayoutWatch` | `input` | 5 | 게스트에 넘길 키보드 배열 |  |
 | `Legal` | `screen.settings` | 8 | 앱에 담은 라이선스 읽기 |  |
 | `LicensePage` | `screen.settings` | 8 | 라이선스 페이지 |  |
-| `LogRedact` | `log` | 1 | 명령 답의 로그에서 비밀 가리기 |  |
 | `MonitorApp` | `monitorapp` | 4 | 모니터 앱 하나의 꼴 |  |
 | `MonitorApps` | `monitorapp` | 4 | 모니터 앱의 앞을 정함 |  |
 | `MonitorModes` | `monitorapp` | 4 | 모니터 모드 고르기 |  |
@@ -352,6 +351,14 @@
 | `MouseLag` |  |  |  |  |
 | `package-info` |  |  |  |  |
 
+### `log`
+
+| 파일 | 갈 곳 | 묶음 | 까닭 | 표시 |
+|---|---|---|---|---|
+| `LogPick` |  |  |  |  |
+| `LogRedact` |  |  |  |  |
+| `Masked` |  |  |  |  |
+
 ### `media`
 
 | 파일 | 갈 곳 | 묶음 | 까닭 | 표시 |
@@ -492,8 +499,6 @@
 | `CrashText` |  |  |  |  |
 | `GuestLogs` |  |  |  |  |
 | `KnownNames` |  |  |  |  |
-| `LogPick` | `log` | 1 | 보고에 담을 로그 태그 표. 로그를 남기는 기능이 본다 |  |
-| `Masked` | `log` | 1 | 로그에 사람·기기 이름 가리기. 기능 넷이 이것 하나로 `report` 와 물린다 |  |
 | `Redactor` |  |  |  |  |
 | `Report` |  |  |  |  |
 | `package-info` |  |  |  |  |
@@ -508,6 +513,7 @@
 | `HomeSlots` |  |  |  |  |
 | `PocketopSettings` |  |  |  |  |
 | `RetiredAppFiles` |  |  |  |  |
+| `ServerLocked` |  |  |  |  |
 | `SettingEffects` |  |  |  |  |
 | `SettingsFile` |  |  |  |  |
 | `SettingsTransfer` |  |  |  |  |

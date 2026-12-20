@@ -66,6 +66,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
 import java.util.regex.Pattern;
+import io.github.gjaku1031.pocketop.log.LogRedact;
 
 /**
  * 명령 코어를 세우고 Pocketop 에 잇는다 (ADR-0070). 메인 프로세스에 하나.

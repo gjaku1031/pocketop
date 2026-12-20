@@ -7,6 +7,7 @@ import io.github.gjaku1031.pocketop.text.Texts;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import io.github.gjaku1031.pocketop.log.LogPick;
 
 /**
  * 문제 보고 한 장 (#29). 미리보기, 파일, 공유가 모두 이 글 하나를 쓴다: 사람이 본 것과 나가는 것이 같다.

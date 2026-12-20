@@ -161,7 +161,7 @@ public final class Mic {
                 return "꺼진 마이크는 여기서 켜지 않음: pocketop mic on (폰 허용) 또는 폰 화면의 마이크 타일";
             ps.setString(PocketopSettings.MIC_DEVICE, key);
             io.github.gjaku1031.pocketop.settings.SettingEffects.of(app).changed(PocketopSettings.MIC_DEVICE);   // 설정 반영 표 (#459): 쓰는 중이면 바로, 폰 타일 부제도
-            Log.i(TAG, "고름: " + io.github.gjaku1031.pocketop.report.Masked.of(MicChoice.label(key) + " [" + key + "]"));
+            Log.i(TAG, "고름: " + io.github.gjaku1031.pocketop.log.Masked.of(MicChoice.label(key) + " [" + key + "]"));
             return "마이크 고름: " + MicChoice.label(key) + (in.state() == MicIn.State.OFF ? " (다음에 켤 때부터)" : " (바로)");
         }
         if (!a.isEmpty()) return "쓰는 법: mic | mic use <번호|mute>";

@@ -478,7 +478,7 @@ final class InputRelay {
     }
 
     private static String label(ExternalDevices.Identity id) {
-        return id.node() + " " + io.github.gjaku1031.pocketop.report.Masked.of(id.name()) + (id.keyboard() ? " 키보드" : "") + (id.mouse() ? " 마우스" : "");
+        return id.node() + " " + io.github.gjaku1031.pocketop.log.Masked.of(id.name()) + (id.keyboard() ? " 키보드" : "") + (id.mouse() ? " 마우스" : "");
     }
 
     /** 커널의 기록은 이 기계의 바이트 순서다 (arm·x86 모두 little-endian) */

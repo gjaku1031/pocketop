@@ -2,7 +2,7 @@ package io.github.gjaku1031.pocketop.text;
 
 import androidx.annotation.StringRes;
 
-import io.github.gjaku1031.pocketop.report.Masked;
+import io.github.gjaku1031.pocketop.log.Masked;
 
 import java.util.List;
 

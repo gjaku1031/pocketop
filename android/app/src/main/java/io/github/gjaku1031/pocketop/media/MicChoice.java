@@ -1,7 +1,7 @@
 package io.github.gjaku1031.pocketop.media;
 
 import io.github.gjaku1031.pocketop.R;
-import io.github.gjaku1031.pocketop.report.Masked;
+import io.github.gjaku1031.pocketop.log.Masked;
 import io.github.gjaku1031.pocketop.text.NotShown;
 import io.github.gjaku1031.pocketop.text.ShownText;
 import io.github.gjaku1031.pocketop.text.Texts;

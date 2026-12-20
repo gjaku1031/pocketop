@@ -10,6 +10,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Predicate;
+import io.github.gjaku1031.pocketop.log.LogPick;
 
 /** 보고에 담을 우분투 쪽의 글: 로그 파일의 끝. 뒷 스레드에서 */
 final class GuestLogs {

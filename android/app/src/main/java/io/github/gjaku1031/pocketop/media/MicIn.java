@@ -229,7 +229,7 @@ final class MicIn {
     private void fallback(boolean f) {
         if (fallback == f) return;
         fallback = f;
-        Log.i(TAG, f ? "고른 마이크(" + io.github.gjaku1031.pocketop.report.Masked.of(MicChoice.label(choice)) + ")가 없음: 폰 마이크로" : "고른 마이크를 씀");
+        Log.i(TAG, f ? "고른 마이크(" + io.github.gjaku1031.pocketop.log.Masked.of(MicChoice.label(choice)) + ")가 없음: 폰 마이크로" : "고른 마이크를 씀");
         listener.onFallback(f);
     }
 
@@ -267,7 +267,7 @@ final class MicIn {
                     MicChoice.Pick np = pick();
                     fallback(np.fallback);
                     if (!same(pick, np)) {
-                        Log.i(TAG, "마이크 바꿈: " + (np.mute ? "무음" : np.entry == null ? "기본" : io.github.gjaku1031.pocketop.report.Masked.of(np.entry.label)));
+                        Log.i(TAG, "마이크 바꿈: " + (np.mute ? "무음" : np.entry == null ? "기본" : io.github.gjaku1031.pocketop.log.Masked.of(np.entry.label)));
                         synchronized (sessionLock) { forget(); block(null); }
                         if (rec != null) { rec.close(); rec = null; }
                         if (sco) { Sco.release(am); sco = false; }
@@ -471,7 +471,7 @@ final class MicIn {
                     am.startBluetoothSco();
                     am.setBluetoothScoOn(true);
                 }
-                Log.i(TAG, "블루투스 마이크: " + io.github.gjaku1031.pocketop.report.Masked.of(in.getProductName()));
+                Log.i(TAG, "블루투스 마이크: " + io.github.gjaku1031.pocketop.log.Masked.of(in.getProductName()));
                 return true;
             } catch (Exception e) {
                 Log.w(TAG, "블루투스 마이크", e);

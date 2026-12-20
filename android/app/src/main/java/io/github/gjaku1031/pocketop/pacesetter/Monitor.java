@@ -82,7 +82,7 @@ public final class Monitor {
     @NotShown("로그와 디버그 답")
     public String describe() {
         if (seen == null) return "모니터 없음";
-        return "모니터 " + io.github.gjaku1031.pocketop.report.Masked.of(seen.name()) + " (" + seen.id() + (seen.awake() ? "" : ", 꺼짐") + ") · 기준 화면 "
+        return "모니터 " + io.github.gjaku1031.pocketop.log.Masked.of(seen.name()) + " (" + seen.id() + (seen.awake() ? "" : ", 꺼짐") + ") · 기준 화면 "
                 + (onPacesetter() ? "모니터" + (appliedSfHz > 0 ? String.format(java.util.Locale.ROOT, " %.2fHz", appliedSfHz) : "") : "폰");
     }
 

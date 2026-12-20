@@ -1,4 +1,4 @@
-package io.github.gjaku1031.pocketop.report;
+package io.github.gjaku1031.pocketop.log;
 
 import io.github.gjaku1031.pocketop.text.NotShown;
 
@@ -54,9 +54,9 @@ public final class LogPick {
         return from.compareTo(to) <= 0 ? after && before : after || before;
     }
 
-    static boolean app(String line) { return tagged(line, APP); }
+    public static boolean app(String line) { return tagged(line, APP); }
 
-    static boolean crash(String line) { return tagged(line, CRASH); }
+    public static boolean crash(String line) { return tagged(line, CRASH); }
 
     /** 두른 값이 모니터나 키보드·마우스의 이름 그대로인 태그 */
     private static final Set<String> NAMES = Set.of("PocketopConnectRace", "PocketopMonitor", "PocketopPacesetter", "PocketopPresentation", "PocketopShellInput");
@@ -67,7 +67,7 @@ public final class LogPick {
      * 로그가 두른 값에서 얻는 기기의 이름. 보고를 만들 때 이미 뽑은 기기는 안드로이드가 이름을 주지 않는다(모니터를 뽑다 죽은 크래시):
      * 한 줄이라도 둘렀으면 두르지 않은 줄에서도 지울 수 있다. 창의 제목과 명령은 흔한 말이 많아 얻지 않는다
      */
-    static List<String> names(List<String> lines) {
+    public static List<String> names(List<String> lines) {
         List<String> out = new ArrayList<>();
         for (String l : lines) {
             if (!app(l)) continue;
@@ -109,7 +109,7 @@ public final class LogPick {
     /**
      * 데스크탑 로그(files/gui/app.log)의 줄. 우분투에서 연 모든 프로그램의 글이 섞이는 파일이라, 데스크탑을 이루는 프로그램이 적은 것만 담는다.
      */
-    static boolean desktop(String line) { return DESKTOP.matcher(line).find() && !PERSONAL.matcher(line).find(); }
+    public static boolean desktop(String line) { return DESKTOP.matcher(line).find() && !PERSONAL.matcher(line).find(); }
 
     private static final Pattern DESKTOP = Pattern.compile("^(?:\\[[\\d., :]+\\]\\s*)?(?:kwin\\w*|plasmashell|pocketop-[\\w-]+|startplasma[\\w-]*|kscreen\\w*|ksplash\\w*|kded6|qt\\.qpa\\.\\S+|"
             + "org\\.kde\\.(?:kwin|plasma)\\S*|MESA(?:-\\w+)?|TU|libEGL|dbus-daemon|file:///usr/share/(?:plasma|kwin)\\S*)\\b");
@@ -124,11 +124,11 @@ public final class LogPick {
     private static final Pattern STREAM = Pattern.compile("^\\d\\d-\\d\\d \\d\\d:\\d\\d:\\d\\d\\.\\d{3} [IWE] (?:나빠짐|스트림 길): ");
 
     /** 컴포지터가 10초마다 적는 셈 (compositor.c, pocketoppace). 앱 로그의 거의 다를 차지한다 */
-    static boolean periodic(String line) { return PERIODIC.matcher(line).find(); }
+    public static boolean periodic(String line) { return PERIODIC.matcher(line).find(); }
 
     @NotShown("기록의 줄머리")
     private static final Pattern PERIODIC = Pattern.compile("DroidDeckWayland\\s*: \\[[\\w-]+\\] (?:last 10 s|최근 10초):");
 
     /** 컴포지터 로그 */
-    static boolean compositor(String line) { return !PERSONAL.matcher(line).find(); }
+    public static boolean compositor(String line) { return !PERSONAL.matcher(line).find(); }
 }

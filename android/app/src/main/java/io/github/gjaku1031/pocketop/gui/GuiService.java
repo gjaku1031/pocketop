@@ -400,7 +400,7 @@ public class GuiService extends Service {
                 pb.redirectErrorStream(true);
                 pb.redirectOutput(new File(new File(getFilesDir(), "gui"), "cmd.log"));
                 int code = pb.start().waitFor();
-                Log.i(TAG, "명령 끝 " + code + ": " + io.github.gjaku1031.pocketop.report.Masked.of(cmd));
+                Log.i(TAG, "명령 끝 " + code + ": " + io.github.gjaku1031.pocketop.log.Masked.of(cmd));
             } catch (Exception e) {
                 Log.w(TAG, "명령 실패", e);
             }
