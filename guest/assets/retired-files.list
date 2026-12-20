@@ -203,11 +203,3 @@ e841be801766e6ec6186ece1eef51cd44eef642ae3f83f2fca2ecbe77dbaeb41 usr/local/bin/p
 8ce1ac38e023a16c7975ca03715d15328f893cf4a38bdeaff78fd2d9920f4c91 usr/local/lib/pocketop/mcp-server-bridge
 400146a22a6f58cf8015c399b7271b5bd4c13ef6a171454f220ebd257643d439 usr/local/lib/pocketop/mcp-server-setup.py
 
-# 위 옛 Wine 명령의 앞선 판: 확장 wine 의 extensions/wine/bin/pocketop-wine (확장 폴더에 깔려 이 자리에 놓인 적은 없다). retired-files-check 가
-# git log --follow 로 그 이름 바꾸기 앞까지 세므로 같이 적는다. 이 자리에 없던 판이라 지울 일은 없다
-03cac693244241898de087ec97042735edbb1ba18d7095815f75b2aa3a0e5f2f usr/local/lib/pocketop/wine/pocketop-wine
-b93d707027f7302ed1abd47f42260e266a652c4aabba2b472998ee98faf74ea6 usr/local/lib/pocketop/wine/pocketop-wine
-c1d05c4acce464024133d2ecc2d8d45d5ebf2095e25f1915e8802dde00e4af15 usr/local/lib/pocketop/wine/pocketop-wine
-cb616569541c5e4ee725abe57137074596c6852bd19ccc2e73b095200c94ddb3 usr/local/lib/pocketop/wine/pocketop-wine
-d92e57be30dffa360f7b4dd001dffb223552fee7c7e791cda062333822cae6a6 usr/local/lib/pocketop/wine/pocketop-wine
-fad608fe264b0ac4e56a85dbd7e26e3637853dbcfa6e0022f3dd2947fa491963 usr/local/lib/pocketop/wine/pocketop-wine
