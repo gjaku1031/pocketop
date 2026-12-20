@@ -272,7 +272,7 @@ jobs:
       - name: 시간대 시험
         run: bash tools/rootfs/timezone-test.sh
 
-      # 게스트 스크립트의 글이 앱의 언어를 따르는지(#12): 실제 스크립트를 POCKETOP_LANG·LANG 을 바꿔 가며, 1초
+      # 게스트 스크립트가 터미널에 찍는 글이 언어와 상관없이 영어인지(결정 128): 실제 스크립트를 POCKETOP_LANG·LANG 을 바꿔 가며, 1초
       - name: 게스트 글 언어 시험
         run: bash tools/rootfs/guest-lang-test.sh
 

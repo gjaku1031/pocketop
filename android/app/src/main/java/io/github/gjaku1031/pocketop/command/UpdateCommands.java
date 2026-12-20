@@ -90,7 +90,7 @@ public final class UpdateCommands {
                 .desc(Texts.get(R.string.token_set_desc))
                 .body(call -> {
                     call.progress(Texts.get(R.string.token_waiting));
-                    char[] token = call.secret(Texts.get(R.string.update_token_set_title), Texts.get(R.string.update_token_hint));
+                    char[] token = call.secret(R.string.update_token_set_title, R.string.update_token_hint);
                     if (token == null) return Reply.fail(Texts.get(R.string.token_missing, Phone.WAIT_MINUTES));
                     try {
                         port.saveToken(token);

@@ -26,8 +26,8 @@ public final class Commands {
 
     private Map<String, Command> byName = new LinkedHashMap<>();
     private final Consumer<Commands> fill;
-    /** {@link #byName} 을 채운 언어 */
-    private String language;
+    /** 언어마다 채운 명령들: 터미널(영어)과 폰 화면(앱의 언어)이 같이 쓴다 ({@link Texts#inTerminal}) */
+    private final Map<String, Map<String, Command>> byLanguage = new java.util.HashMap<>();
 
     private final Gate gate;
     /** 화면 밖에서 온 폰 허용 요청의 쏟아짐 막기: 입구마다 하나 (한 입구의 프로그램이 다른 입구의 허용을 막지 않게) */
@@ -52,13 +52,14 @@ public final class Commands {
     private synchronized Map<String, Command> table() {
         if (fill == null) return byName;
         String now = Texts.get(R.string.language_tag);
-        if (!now.equals(language)) {
+        Map<String, Command> t = byLanguage.get(now);
+        if (t == null) {
             Commands next = new Commands(null, gate);
             fill.accept(next);
-            byName = next.byName;
-            language = now;
+            t = next.byName;
+            byLanguage.put(now, t);
         }
-        return byName;
+        return t;
     }
     /** {@link Command#inTurn} 명령의 줄 (온 차례로) */
     private final ReentrantLock turn = new ReentrantLock(true);
@@ -117,7 +118,10 @@ public final class Commands {
                 Boolean allowed = null;
                 try {
                     call.progress(Texts.get(R.string.ask_waiting, c.title));
-                    allowed = call.io().approveOnPhone(c.title, approvalText(call));
+                    // 허용 창은 폰 화면의 글: 터미널에서 불렀어도 앱의 언어로 (같은 명령의 그 언어 선언)
+                    Command onPhone = Texts.onPhone(() -> sameIn(c));
+                    String text = Texts.onPhone(() -> approvalText(call, onPhone));
+                    allowed = call.io().approveOnPhone(onPhone.title, text);
                 } finally {
                     if (limit != null) limit.done(allowed);
                 }
@@ -166,8 +170,13 @@ public final class Commands {
      * 게스트가 줄바꿈·방향 바꾸는 글자를 넣어 창에 앱의 글처럼 보이는 줄을 지어 넣지 못한다 (리뷰 B4).
      * 명령의 경고 글({@link Command#warn})도 다듬은 인자로 그린다.
      */
-    private static String approvalText(Call call) throws Exception {
-        Command c = call.command;
+    /** @return 지금 언어로 채운 같은 이름의 명령 (없으면 c) */
+    private Command sameIn(Command c) {
+        Command x = fill == null ? null : table().get(c.name);
+        return x == null ? c : x;
+    }
+
+    private static String approvalText(Call call, Command c) throws Exception {
         JSONObject shownArgs = new JSONObject();
         for (java.util.Iterator<String> it = call.args.keys(); it.hasNext(); ) {
             String k = it.next();

@@ -5,7 +5,9 @@
 # Wine 이 만든 메뉴 항목(~/.local/share/applications/wine)도 남는다: 다시 켜면 그대로 열린다. 그때까지는 눌러도 열리지 않는다.
 # 여러 번 돌려도 된다 (끊기면 앱이 다시 돌린다).
 set -euo pipefail
-case ${POCKETOP_LANG:-${LC_ALL:-${LC_MESSAGES:-${LANG:-}}}} in ko*) ko=1 ;; *) ko='' ;; esac
+# 글의 언어 (기획서 결정 128): 앱이 돌리면 앱이 넘기는 POCKETOP_LANG (출력이 폰 화면의 설치 단계·로그 칸에 보인다),
+# 사람이 터미널에서 돌리면 영어 (터미널 글은 영어만: 터미널 셸에는 POCKETOP_LANG 이 없고 LANG 은 보지 않는다). t·say 는 (한국어, 영어)
+case ${POCKETOP_LANG:-} in ko*) ko=1 ;; *) ko='' ;; esac
 t() { if [ -n "$ko" ]; then printf '%s\n' "$1"; else printf '%s\n' "$2"; fi; }
 say() { printf '== '; t "$@"; }
 export DEBIAN_FRONTEND=noninteractive

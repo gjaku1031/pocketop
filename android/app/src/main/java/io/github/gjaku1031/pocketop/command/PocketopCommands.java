@@ -432,7 +432,7 @@ public final class PocketopCommands {
         @Override public String addTheme(String name, String text) throws IOException {
             PocketopSettings st = settings();
             List<TermTheme> ts = new ArrayList<>(st.importedThemes());
-            String n = name.isEmpty() ? TermTheme.freeName(Texts.get(R.string.pocketop_theme_name), ts) : name;
+            String n = name.isEmpty() ? TermTheme.freeName(Texts.onPhone(() -> Texts.get(R.string.pocketop_theme_name)), ts) : name;
             for (TermTheme b : TermTheme.BUILT_IN) if (b.name.equals(n) || b.label().equals(n)) throw new ShownFailure(Texts.get(R.string.pocketop_theme_taken, n));
             TermTheme t = TermTheme.parse(n, text);
             if (t == null) throw new ShownFailure(Texts.get(R.string.pocketop_theme_unreadable));

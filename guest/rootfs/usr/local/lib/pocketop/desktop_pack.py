@@ -26,8 +26,10 @@ import importlib.util
 import os
 import sys
 
-# 글은 앱의 언어로 (#12): 앱이 POCKETOP_LANG 을 넘기고, 없으면 LANG
-KO = next((v for v in map(os.environ.get, ("POCKETOP_LANG", "LC_ALL", "LC_MESSAGES", "LANG")) if v), "").startswith("ko")
+
+
+# 글의 언어 (기획서 결정 128): 앱이 돌리면 앱이 넘기는 POCKETOP_LANG (출력이 폰 화면의 설치 로그 칸에 보인다), 터미널에서 돌리면 영어
+KO = os.environ.get("POCKETOP_LANG", "").startswith("ko")
 
 
 def t(ko, en):

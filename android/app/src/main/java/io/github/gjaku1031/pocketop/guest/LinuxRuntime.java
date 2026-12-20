@@ -413,7 +413,7 @@ public final class LinuxRuntime {
         e.put("SHELL", "/bin/bash");
         e.put("PATH", PATH);
         e.put("LANG", GuestLanguage.FIXED);   // 앱이 출력을 읽는 명령. 사람이 보는 터미널·데스크탑은 기기 언어 (env, GuiService.guestEnv)
-        e.put(GuestLanguage.VARIABLE, GuestLanguage.code());   // Pocketop 스크립트의 글만 앱 언어로 (#12)
+        e.put(GuestLanguage.VARIABLE, GuestLanguage.code());   // 앱이 돌리는 Pocketop 스크립트의 글만 앱 언어로 (#12): 폰 화면(설치 단계·로그 칸)에 보인다
         e.put("TERM", "xterm-256color");
         e.put("COLORTERM", "truecolor");
         e.put("TMPDIR", "/tmp");
@@ -428,13 +428,15 @@ public final class LinuxRuntime {
         return e;
     }
 
-    /** 폰 터미널 셸의 환경 ("K=V"): {@link #envMap} 에 기기 언어를 얹는다 */
+    /** 폰 터미널 셸의 환경 ("K=V"): {@link #envMap} 에 기기 언어를 얹고, 스크립트 글의 언어({@link GuestLanguage#VARIABLE})는 뺀다 */
     public static String[] env(String program, String... extra) {
         String[] all = new String[extra.length + 1];
         all[0] = "LANG=" + GuestLanguage.lang();
         System.arraycopy(extra, 0, all, 1, extra.length);
         List<String> out = new ArrayList<>();
-        for (Map.Entry<String, String> kv : envMap(program, all).entrySet()) out.add(kv.getKey() + "=" + kv.getValue());
+        Map<String, String> e = envMap(program, all);
+        e.remove(GuestLanguage.VARIABLE);   // 터미널 글은 영어만 (결정 128): 터미널에서 돌린 Pocketop 스크립트는 영어로 찍는다
+        for (Map.Entry<String, String> kv : e.entrySet()) out.add(kv.getKey() + "=" + kv.getValue());
         return out.toArray(new String[0]);
     }
 

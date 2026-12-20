@@ -542,6 +542,8 @@ public class GuiService extends Service {
         // 기기 언어 (#10). KDE 는 pocketop-desktop.sh 가 이 값을 설정 파일에 옮겨 쓴다. 떠 있는 데스크탑은 다시 띄울 때 바뀐다
         e.put("LANG", io.github.gjaku1031.pocketop.text.GuestLanguage.lang());
         e.put("LANGUAGE", io.github.gjaku1031.pocketop.text.GuestLanguage.language());
+        // 데스크톱의 터미널(Konsole)에서 돌린 Pocketop 스크립트는 영어로 찍게 (결정 128). GUI 글(트레이·kdialog)은 LANG 을 따른다
+        e.remove(io.github.gjaku1031.pocketop.text.GuestLanguage.VARIABLE);
         e.put("PULSE_SERVER", "unix:/run/pocketop/pulse-native");
         // 키보드 배열 (#30): pocketop-desktop.sh 가 KWin 이 뜨기 전에 KWin 설정에 옮겨 쓴다
         String layout = keyboardLayout;

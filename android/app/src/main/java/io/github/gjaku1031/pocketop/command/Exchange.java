@@ -76,6 +76,12 @@ public final class Exchange {
      * @return 명령 이름(못 읽었으면 null)과 답. 던지지 않는다
      */
     public Result run(List<String> argv, Consumer<String> progress) {
+        // 터미널 글은 영어만 (결정 128): 읽기·도움말·답·오류를 이 스레드에서 영어로 만든다. 폰 화면에 보일 글은 코어가 다시 앱의 언어로
+        if (from == Entrance.SCREEN) return runHere(argv, progress);
+        return io.github.gjaku1031.pocketop.text.Texts.inTerminal(() -> runHere(argv, progress));
+    }
+
+    private Result runHere(List<String> argv, Consumer<String> progress) {
         Commands.Parsed p = commands.parse(argv);
         if (p.command == null) return new Result(null, Reply.fail(p.error, p.exit));
         Reply r = commands.run(new Call(p.command, p.args, Commands.phoneIo(phone, from, server, live, progress)));
@@ -93,7 +99,7 @@ public final class Exchange {
         try {
             argv = argv(request);
         } catch (JSONException | IllegalArgumentException e) {
-            out.line(end(null, Reply.fail(Texts.get(R.string.cli_bad_request), Exit.USAGE)));
+            out.line(end(null, Texts.inTerminal(() -> Reply.fail(Texts.get(R.string.cli_bad_request), Exit.USAGE))));
             return;
         }
         boolean[] gone = {false};

@@ -13,7 +13,8 @@ public final class GuestLanguage {
 
     /**
      * 게스트 스크립트가 제 글의 언어를 고르는 변수 (#12): {@link #code}. 앱이 출력을 읽는 명령에도 넘긴다.
-     * LANG 을 바꾸지 않으므로 apt·tar 의 글은 영어로 남고, 설치 단계 이름처럼 앱이 그대로 보이는 글만 따라온다
+     * LANG 을 바꾸지 않으므로 apt·tar 의 글은 영어로 남고, 설치 단계 이름처럼 앱이 그대로 보이는 글만 따라온다.
+     * 사람이 쓰는 터미널·데스크톱에는 넘기지 않는다: 거기서 돌린 스크립트의 글은 영어다 (터미널 글은 영어만, 기획서 결정 128)
      */
     public static final String VARIABLE = "POCKETOP_LANG";
 

@@ -37,11 +37,13 @@ STAMP, FEX_STAMP, LOCK = ".pocketop-wine", ".pocketop-fex", ".pocketop-wine.lock
 TRAY_LOCK, TRAY_PID = ".pocketop-tray", ".pocketop-tray.pid"   # 도우미가 쥐는 잠금과, 다 쓴 뒤 이름을 바꿔 두는 번호 (tray.py)
 FEX_DLLS = ("aarch64-windows/libarm64ecfex.dll", "aarch64-windows/libwow64fex.dll")
 FEX_CACHE_MAX = 1 << 30   # 바이트. 번역 캐시가 이보다 커지면 다음에 열 때 비운다 (프로그램을 많이 쓰면 끝없이 는다)
+# 앱의 언어: Wine 프로그램의 LC_ALL 과 설정에 쓴다 (터미널 글은 언어와 상관없이 영어)
 KO = next((v for v in map(os.environ.get, ("POCKETOP_LANG", "LC_ALL", "LC_MESSAGES", "LANG")) if v), "").startswith("ko")
 
 
 def t(ko, en):
-    return ko if KO else en
+    """터미널 글은 영어만 (기획서 결정 128): (한국어, 영어) 가운데 영어. 첫 인자는 옛 꼴이라 남아 있다 (읽지 않는다)"""
+    return en
 
 
 def fail(text):
