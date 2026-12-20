@@ -13,12 +13,12 @@ public class PocketopApp extends Application implements io.github.gjaku1031.pock
         io.github.gjaku1031.pocketop.media.MediaHost, io.github.gjaku1031.pocketop.guest.GuestInstall.Host,
         io.github.gjaku1031.pocketop.session.Session.Host, io.github.gjaku1031.pocketop.command.PocketopCommands.Host,
         io.github.gjaku1031.pocketop.pacesetter.WirelessAutoOff.Host {
-    /** 설정 반영 표 (#459). 화면 없이 할 일은 여기 앱 Context 로, 화면 할 일은 PocketopActivity 가 붙인다. 처음 부를 때 만든다 */
+    /** 설정 반영 표. 화면 없이 할 일은 여기 앱 Context 로, 화면 할 일은 PocketopActivity 가 붙인다. 처음 부를 때 만든다 */
     private io.github.gjaku1031.pocketop.settings.SettingEffects settingEffects;
 
     @Override public void onCreate() {
         super.onCreate();
-        io.github.gjaku1031.pocketop.report.AndroidCrash.watch(this);   // 무엇보다 먼저: 아래에서 죽은 것도 남게 (#23)
+        io.github.gjaku1031.pocketop.report.AndroidCrash.watch(this);   // 무엇보다 먼저: 아래에서 죽은 것도 남게
         io.github.gjaku1031.pocketop.text.Texts.init(this, io.github.gjaku1031.pocketop.settings.PocketopSettings.language(this));   // 글을 꺼내는 다른 것보다 먼저
         new io.github.gjaku1031.pocketop.settings.PocketopSettings(this);   // 쓰던 사람인지를 정한다: 이 앱이 파일을 남기기 전에 (firstValues)
         LinuxRuntime.init(this);
@@ -72,13 +72,13 @@ public class PocketopApp extends Application implements io.github.gjaku1031.pock
         if (settingEffects == null) settingEffects = new io.github.gjaku1031.pocketop.settings.SettingEffects(new io.github.gjaku1031.pocketop.settings.SettingEffects.Apps() {
             private io.github.gjaku1031.pocketop.settings.PocketopSettings settings() { return new io.github.gjaku1031.pocketop.settings.PocketopSettings(PocketopApp.this); }
             @Override public void keepAwake() { PocketopService.start(PocketopApp.this); }
-            // 기준 화면 (#242): 켜면 바로 걸고, 끄면 걸어 둔 것을 푼다
+            // 기준 화면: 켜면 바로 걸고, 끄면 걸어 둔 것을 푼다
             @Override public void pacesetter() { io.github.gjaku1031.pocketop.pacesetter.MonitorPacesetter.of(PocketopApp.this).setOn("on".equals(settings().getString(io.github.gjaku1031.pocketop.settings.PocketopSettings.PACESETTER))); }
-            // 모니터 주사율 (#270): 120 이면 연결 순간 경주의 상주를 띄우고 60 이면 내린다 (다음에 꽂을 때부터)
+            // 모니터 주사율: 120 이면 연결 순간 경주의 상주를 띄우고 60 이면 내린다 (다음에 꽂을 때부터)
             @Override public void monitorHz() { io.github.gjaku1031.pocketop.connectrace.ConnectRace.of(PocketopApp.this).settingChanged(); }
-            // 게스트 마이크 (#420, 사용자 12-06 '마이크 고르기'): 쓰는 중이면 바로 바꾼다
+            // 게스트 마이크 (사용자 12-06 '마이크 고르기'): 쓰는 중이면 바로 바꾼다
             @Override public void mic() { io.github.gjaku1031.pocketop.media.Mic.of(PocketopApp.this).choiceChanged(); }
-            // 웹캠 카메라·가로·세로 (#420, 사용자 12-06): 찍는 중이면 바로 바꾼다. 가로·세로는 장치 크기를 그대로 두고 그 프레임 가운데에 넣는다
+            // 웹캠 카메라·가로·세로 (사용자 12-06): 찍는 중이면 바로 바꾼다. 가로·세로는 장치 크기를 그대로 두고 그 프레임 가운데에 넣는다
             @Override public void camera() { io.github.gjaku1031.pocketop.camera.CameraFeed.get(PocketopApp.this).choiceChanged(); }
             // 우분투에는 다음에 켤 때 넘어간다 (text/GuestLanguage)
             // 무선 디버깅 스스로 끄기 (door-narrow 3): 켜면 이 폰의 "끄니 죽음" 표시를 지운다 (리뷰 R4)
@@ -94,7 +94,7 @@ public class PocketopApp extends Application implements io.github.gjaku1031.pock
             }
             @Override public void updateChannel() { io.github.gjaku1031.pocketop.update.Updater.get(PocketopApp.this).channelChanged(); }
             @Override public void shellInput() { io.github.gjaku1031.pocketop.shellinput.ShellInput.of(PocketopApp.this).switched(); }
-            // 무선 디버깅 (#18): 폰의 무선 디버깅도 같이 켜고 끈 뒤, 붙은 것을 치우거나 다시 붙는다. 되풀이로 붙는 다른 일(메모리 정리 등)은
+            // 무선 디버깅: 폰의 무선 디버깅도 같이 켜고 끈 뒤, 붙은 것을 치우거나 다시 붙는다. 되풀이로 붙는 다른 일(메모리 정리 등)은
             // 붙을 때마다 값을 읽는다. 켜지 못하면(권한 없음 등) 켜 달라고 알린다
             @Override public void wirelessUse() {
                 boolean use = io.github.gjaku1031.pocketop.settings.PocketopSettings.wirelessUse(PocketopApp.this);
