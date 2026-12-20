@@ -8,56 +8,80 @@ import io.github.gjaku1031.pocketop.text.NotShown;
 /**
  * 포인터 캡처된 상대 이동 마우스 → 모니터 위 커서. 데스크탑은 컴포지터로, 문라이트는 스트림 PC 로.
  * 모니터 안내 화면(데스크탑이 아직 없음, ADR-0031 결정 3)에서는 Pocketop 커서만 움직인다: 누를 것이 없다.
- * 모니터 모달이 떠 있는 동안은 어느 앱으로도 가지 않고 Pocketop 커서와 모달의 버튼만 움직인다 ({@link Host#modal}, #19)
+ * 모니터 모달이 떠 있는 동안은 어느 앱으로도 가지 않고 Pocketop 커서와 모달의 버튼만 움직인다 ({@link Host#modal})
  */
 public class MouseController {
+    /** 모니터 화면 쪽: 크기와 마우스가 갈 곳 */
     public interface Host {
+        /** @return 모니터 화면의 너비 (px). 아직 배치되지 않았으면 0 */
         int viewWidth();
+        /** @return 모니터 화면의 높이 (px). 아직 배치되지 않았으면 0 */
         int viewHeight();
         /**
          * 커서의 자리·보임이 바뀌었을 수 있다. 그릴 곳(커서 레이어 / 모니터 창의 오버레이)은 Pocketop 커서 module 이 정한다
          * ({@code PocketopCursor.update}): 커서 레이어가 맡는 동안 모니터 창은 다시 그리지 않는다 (F-23)
          */
         void cursorMoved();
-        /** 모니터에 우분투 GUI 앱(데스크탑)이 떠 있으면 그 연결, 아니면 null */
+        /** @return 모니터에 우분투 GUI 앱(데스크탑)이 떠 있으면 그 연결, 아니면 null */
         default io.github.gjaku1031.pocketop.gui.GuiClient gui() { return null; }
         /** GUI 클릭 직전: 조합 중인 한글을 확정 (다른 입력란으로 넘어가지 않게) */
         default void guiBeforeClick() { }
-        /** 모니터 앱이 문라이트면 스트림 PC 로 가는 입력, 아니면 null (#85) */
+        /** @return 모니터 앱이 문라이트면 스트림 PC 로 가는 입력, 아니면 null */
         default StreamInput stream() { return null; }
-        /** 문라이트 영상이 그려진 사각형 (모니터 좌표) */
+        /** @return 문라이트 영상이 그려진 사각형 (모니터 좌표) */
         default android.graphics.Rect streamRect() { return new android.graphics.Rect(); }
         /**
-         * Pocketop 커서를 보일 수 있나 (규칙은 입력 잡기 module {@code InputCapture.pocketopCursor}: 마우스 잡기 && 문라이트 PC 커서가 아님, #352).
+         * Pocketop 커서를 보일 수 있나 (규칙은 입력 잡기 module {@code InputCapture.pocketopCursor}: 마우스 잡기 && 문라이트 PC 커서가 아님).
          * 기본은 잡은 채로 본다 (시험의 가짜 화면)
+         *
+         * @return 보일 수 있으면 true
          */
         default boolean pocketopCursor() { StreamInput s = stream(); return s == null || s.pocketopCursor(); }
         /**
-         * 모니터 모달이 떠 있으면 그 마우스 쪽, 아니면 null (#19, 결정 41). 떠 있는 동안 이동·버튼·휠은 데스크탑과 스트림 PC 로
-         * 가지 않는다
+         * 모니터 모달의 마우스 쪽 (결정 41). 떠 있는 동안 이동·버튼·휠은 데스크탑과 스트림 PC 로 가지 않는다
+         *
+         * @return 모니터 모달이 떠 있으면 그 마우스 쪽, 아니면 null
          */
         default Modal modal() { return null; }
     }
 
     /** 모니터 모달의 마우스 쪽: 왼쪽 버튼의 누름과 뗌. (x, y) = 그때의 Pocketop 커서 자리 (모니터 px) */
     public interface Modal {
+        /**
+         * 왼쪽 버튼을 눌렀거나 뗐다.
+         *
+         * @param x    그때의 Pocketop 커서 x (모니터 px)
+         * @param y    그때의 Pocketop 커서 y (모니터 px)
+         * @param down 눌렀으면 true, 뗐으면 false
+         */
         void button(float x, float y, boolean down);
     }
 
     final Host host;
     public float x = 200, y = 200;
-    /** Pocketop 커서가 보인다. 쓰는 곳은 {@link #updateCursor} 하나 (#352) */
+    /** Pocketop 커서가 보인다. 쓰는 곳은 {@link #updateCursor} 하나 */
     private boolean visible;
     public float sensitivity = 1.6f;
 
+    /**
+     * 커서를 (0, 0) 에 숨긴 채로 만든다. 메인 스레드에서만 쓴다.
+     *
+     * @param host 모니터 화면 쪽
+     */
     public MouseController(Host host) { this.host = host; }
 
+    /** @return Pocketop 커서가 보이는가 ({@link #updateCursor} 가 정한 것) */
     public boolean visible() { return visible; }
 
     /** Pocketop 커서 보임을 규칙({@link Host#pocketopCursor})대로 다시 정한다. 커서가 움직였을 때·잡기나 문라이트 커서가 바뀌었을 때 */
     public void updateCursor() { visible = host.pocketopCursor(); }
 
-    /** 디버그 {@code gui click·rclick} (#281): 커서를 그 자리로. 보임은 규칙대로 (문라이트 PC 커서 모드면 숨긴 채) */
+    /**
+     * 디버그 {@code gui click·rclick}: 커서를 그 자리로. 보임은 규칙대로 (문라이트 PC 커서 모드면 숨긴 채).
+     *
+     * @param px 커서 x (모니터 px)
+     * @param py 커서 y (모니터 px)
+     */
     public void pointAt(float px, float py) {
         x = px;
         y = py;
@@ -69,7 +93,7 @@ public class MouseController {
     private int stale;
 
     /**
-     * 마우스가 갈 곳이 곧 바뀐다 (모니터 모달이 뜨거나 닫힌다, #19). 바뀌기 전에 부른다: 누르고 있던 버튼을 지금 갈 곳에서 떼고,
+     * 마우스가 갈 곳이 곧 바뀐다 (모니터 모달이 뜨거나 닫힌다). 바뀌기 전에 부른다: 누르고 있던 버튼을 지금 갈 곳에서 떼고,
      * 손을 뗄 때까지 새 곳에는 누른 것으로 치지 않는다. 그러지 않으면 끌던 버튼이 게스트에 눌린 채 남고, 모달이 뜨기 전에 누른
      * 버튼이 모달의 버튼을 누른다
      */
@@ -87,22 +111,33 @@ public class MouseController {
     }
 
     /**
-     * 마우스 지연 재기 (#233, {@link MouseLag}): 이동 하나가 들어온 때와 그 처리가 끝난 때를 받는 곳. 그 사이에 나간 커서 갱신이
+     * 마우스 지연 재기 ({@link MouseLag}): 이동 하나가 들어온 때와 그 처리가 끝난 때를 받는 곳. 그 사이에 나간 커서 갱신이
      * 그 이동의 것이다. 재지 않을 때는 받는 쪽이 바로 돌아간다
      */
     public interface Trace {
         /**
+         * 이동 하나가 들어왔다 (처리하기 전).
+         *
          * @param eventNs  사건 시각 (커널이 찍은 것, CLOCK_MONOTONIC ns). 묶여 온 사건이면 마지막 것
          * @param oldestNs 묶여 온 사건의 첫 것 (하나면 eventNs 와 같다)
          * @param samples  묶인 사건 수: 안드로이드가 박자에 모아 넘기면 여럿이다
          * @param real     진짜 마우스. false 는 원 그리기 (사건 시각은 그 박자의 시각)
          */
         void moved(long eventNs, long oldestNs, int samples, boolean real);
-        /** 그 이동의 처리가 끝났다. (x, y) = 이동 뒤의 Pocketop 커서 자리 (모니터 px): 커서는 늘 이 자리에 그린다 */
+        /**
+         * 그 이동의 처리가 끝났다. 커서는 늘 이 자리에 그린다.
+         *
+         * @param x 이동 뒤의 Pocketop 커서 x (모니터 px)
+         * @param y 이동 뒤의 Pocketop 커서 y (모니터 px)
+         */
         void done(float x, float y);
         /**
-         * 진짜 마우스의 버튼 상태가 바뀌었다 (#256, 클릭 자리 재기). buttons = 바뀐 뒤의 상태 (MotionEvent.BUTTON_*),
-         * (x, y) = 그때의 Pocketop 커서 자리 = 클릭·끌기가 가는 자리
+         * 진짜 마우스의 버튼 상태가 바뀌었다 (클릭 자리 재기).
+         *
+         * @param eventNs 사건 시각 (CLOCK_MONOTONIC ns)
+         * @param buttons 바뀐 뒤의 상태 (MotionEvent.BUTTON_* 비트)
+         * @param x       그때의 Pocketop 커서 x = 클릭·끌기가 가는 자리 (모니터 px)
+         * @param y       그때의 Pocketop 커서 y (모니터 px)
          */
         default void buttons(long eventNs, int buttons, float x, float y) { }
     }
@@ -110,7 +145,11 @@ public class MouseController {
     /** 없으면 재지 않는다 */
     public Trace trace;
 
-    /** 포인터 캡처된 진짜 마우스 한 사건 */
+    /**
+     * 포인터 캡처된 진짜 마우스 한 사건을 받는다: 이동·버튼·휠을 지금 갈 곳(모달·스트림 PC·데스크탑)으로.
+     *
+     * @param ev 포인터 캡처로 받은 사건
+     */
     public void onCapturedEvent(MotionEvent ev) {
         if (ev.getActionMasked() == MotionEvent.ACTION_SCROLL) {
             captured(true, 0, 0, lastButtons, ev.getAxisValue(MotionEvent.AXIS_VSCROLL), ev.getAxisValue(MotionEvent.AXIS_HSCROLL));
@@ -139,12 +178,24 @@ public class MouseController {
     /**
      * 입력 상주가 읽은 마우스의 이동과 버튼 상태 (ADR-0037, {@code shellinput.ShellMouse}): 포인터 캡처로 받은 것과 같은 입구로 넣는다.
      * 모니터 모달·지연 재기·원 그리기 멈춤을 같이 탄다. 값의 뜻은 {@link Trace#moved} 와 같다 (samples 는 이동이 없으면 0)
+     *
+     * @param eventNs  사건 시각 (CLOCK_MONOTONIC ns), 묶여 온 사건이면 마지막 것
+     * @param oldestNs 묶여 온 사건의 첫 것
+     * @param samples  묶인 사건 수, 이동이 없으면 0
+     * @param dx       가로 이동 (마우스 단위)
+     * @param dy       세로 이동 (마우스 단위)
+     * @param buttons  버튼 상태 (MotionEvent.BUTTON_* 비트)
      */
     public void shellMoved(long eventNs, long oldestNs, int samples, float dx, float dy, int buttons) {
         moved(eventNs, oldestNs, samples, dx, dy, buttons);
     }
 
-    /** 입력 상주가 읽은 휠 (칸 수, 위·오른쪽이 양수): 포인터 캡처의 휠과 같은 입구로 */
+    /**
+     * 입력 상주가 읽은 휠: 포인터 캡처의 휠과 같은 입구로.
+     *
+     * @param vertical   세로 칸 수 (위가 양수)
+     * @param horizontal 가로 칸 수 (오른쪽이 양수)
+     */
     public void shellWheel(float vertical, float horizontal) { captured(true, 0, 0, lastButtons, vertical, horizontal); }
 
     /** 사건 시각 (ns). history < 0 이면 마지막 것, 아니면 묶인 것 가운데 그 차례. 안드로이드 14 전에는 ms 단위로만 읽힌다 */
@@ -155,8 +206,11 @@ public class MouseController {
     }
 
     /**
-     * 디버그 {@code mouse move} (#247·#314): 커서를 모니터 좌표 (tx, ty) 로 옮기는 상대 이동을 {@link #onCapturedEvent} 와 같은 길로
+     * 디버그 {@code mouse move}: 커서를 모니터 좌표 (tx, ty) 로 옮기는 상대 이동을 {@link #onCapturedEvent} 와 같은 길로
      * 보낸다 (데스크탑이면 컴포지터의 커서 모양이 바뀐다). 버튼은 지금 상태 그대로. 메인 스레드에서 부른다
+     *
+     * @param tx 갈 자리 x (모니터 px)
+     * @param ty 갈 자리 y (모니터 px)
      */
     public void inject(float tx, float ty) {
         float k = gain();
@@ -204,7 +258,7 @@ public class MouseController {
     }
 
     /**
-     * 모니터 모달이 떠 있다 (#19): Pocketop 커서만 움직이고, 왼쪽 버튼의 누름과 뗌을 그 자리와 함께 모달에 알린다. 다른 버튼은 삼킨다.
+     * 모니터 모달이 떠 있다: Pocketop 커서만 움직이고, 왼쪽 버튼의 누름과 뗌을 그 자리와 함께 모달에 알린다. 다른 버튼은 삼킨다.
      * 모달이 그 답으로 닫히며 {@link #retarget} 을 부를 수 있어 버튼 상태를 먼저 적는다
      */
     private void modalMove(Modal m, float dx, float dy, int buttons) {
@@ -226,8 +280,11 @@ public class MouseController {
     }
 
     /**
-     * Pocketop 커서를 w x h 안으로 들인다 (해상도가 줄었다, Pocketop 커서 module 이 부른다 #443). 그러지 않으면 다음 이동까지 화면 밖에
+     * Pocketop 커서를 w x h 안으로 들인다 (해상도가 줄었다, Pocketop 커서 module 이 부른다). 그러지 않으면 다음 이동까지 화면 밖에
      * 있어 보이지 않는다. 데스크탑·PC 로는 보내지 않는다: 다음 이동이 들인 자리에서 간다
+     *
+     * @param w 새 너비 (px)
+     * @param h 새 높이 (px)
      */
     public void keepInside(int w, int h) {
         x = Math.max(0, Math.min(w - 1, x));
@@ -263,7 +320,7 @@ public class MouseController {
             {MotionEvent.BUTTON_BACK, StreamInput.BUTTON_X1}, {MotionEvent.BUTTON_FORWARD, StreamInput.BUTTON_X2}};
 
     /**
-     * 문라이트: 스트림 PC 로 (#85). 상대 모드 하나 (#400): Pocketop 커서는 그 자리에 두고 이동량을 감도 없이 그대로 보낸다
+     * 문라이트: 스트림 PC 로. 상대 모드 하나: Pocketop 커서는 그 자리에 두고 이동량을 감도 없이 그대로 보낸다
      * (PC 커서가 움직인다).
      */
     void streamMove(StreamInput s, float dx, float dy, int buttons) {
@@ -273,10 +330,17 @@ public class MouseController {
         lastButtons = buttons;
     }
 
-    // ================= 원 그리기 (디버그 debug mouse circle, #187) =================
+    // ================= 원 그리기 (디버그 debug mouse circle) =================
 
-    /** 박자를 주는 곳: 다음 박자에 그 시각(ns)으로 부른다. 진짜는 메인 스레드의 Choreographer(폰 박자), 시험은 가짜 */
-    public interface Frames { void next(java.util.function.LongConsumer frame); }
+    /** 박자를 주는 곳. 진짜는 메인 스레드의 Choreographer(폰 박자), 시험은 가짜 */
+    public interface Frames {
+        /**
+         * 다음 박자에 한 번 부른다.
+         *
+         * @param frame 그 박자의 시각(ns)을 받는 것
+         */
+        void next(java.util.function.LongConsumer frame);
+    }
 
     Frames frames = f -> android.view.Choreographer.getInstance().postFrameCallback(f::accept);
     private MouseCircle circle;
@@ -291,6 +355,9 @@ public class MouseController {
      * 첫 박자에 커서를 원의 시작 자리(모니터 가운데 + 반지름, 가운데 높이)로 한 번에 옮긴다: 커서가 모서리 근처면 원이 화면 끝에
      * 걸려 납작해진다. 첫 박자까지 미루는 것은 모니터 화면이 아직 배치되지 않았을 수 있어서다 (크기 0, 디버그 인텐트로 막 뜬 때).
      * 그때도 크기가 없으면 옮기지 않고 그 자리에서 돈다. 문라이트는 PC 커서 자리를 모르므로 옮기지 않는다
+     *
+     * @param c    원 궤적
+     * @param show false 면 커서의 보임을 바꾸지 않는다
      */
     public void circle(MouseCircle c, boolean show) {
         circle = c;
@@ -312,13 +379,18 @@ public class MouseController {
         if (sx != x || sy != y) relative((sx - x) / k, (sy - y) / k, lastButtons, false);
     }
 
-    /** 문라이트 (상대 모드 하나, #400): 이동량이 감도 없이 PC 로 간다 */
+    /** 문라이트 (상대 모드 하나): 이동량이 감도 없이 PC 로 간다 */
     private boolean streamRelative() { return host.stream() != null; }
 
     /** 감도 (0 이하로 잘못 들어와도 나누지 않게) */
     private float gain() { return sensitivity > 0 ? sensitivity : 1; }
 
-    /** 돌고 있으면 멈추고 true */
+    /**
+     * 원 그리기가 돌고 있으면 멈춘다.
+     *
+     * @param why 멈춘 까닭 (로그)
+     * @return 돌고 있었으면 true
+     */
     public boolean stopCircle(@NotShown("로그") String why) {
         MouseCircle c = circle;
         if (c == null) return false;
@@ -327,6 +399,7 @@ public class MouseController {
         return true;
     }
 
+    /** @return 원 그리기가 도는 중인가 */
     public boolean circling() { return circle != null; }
 
     private void circleFrame(MouseCircle c, long frameNanos) {
@@ -352,7 +425,7 @@ public class MouseController {
     /** PocketopActivity.TAG 와 같다 (디버그 명령의 답 줄과 같이 보이게) */
     private static final String LOG_TAG = "Pocketop";
 
-    /** 문라이트: Pocketop 마우스의 지금 자리를 StreamInput 에 알린다 (PC 로는 보내지 않는다: PC 커서 확인이 PC 커서를 거기 둔다, #400) */
+    /** 문라이트: Pocketop 마우스의 지금 자리를 StreamInput 에 알린다 (PC 로는 보내지 않는다: PC 커서 확인이 PC 커서를 거기 둔다) */
     public void syncStream() {
         StreamInput s = host.stream();
         if (s == null) return;

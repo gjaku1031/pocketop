@@ -13,7 +13,7 @@ import java.util.List;
 import java.util.function.Consumer;
 
 /**
- * 게스트 데스크탑에 넘길 키보드 배열 지켜보기 (#30, 결정 73·91, ADR-0040). 바깥 키보드에 안드로이드가 쓰는 배열을 읽고, 읽지
+ * 게스트 데스크탑에 넘길 키보드 배열 지켜보기 (결정 73·91, ADR-0040). 바깥 키보드에 안드로이드가 쓰는 배열을 읽고, 읽지
  * 못했으면 미국 배열이다 ({@link KeyboardLayout#effective}). 앱에 따로 고르는 설정은 없다 (0.5.5). 그 배열은 안드로이드 설정에서 바뀌므로 장치 소식이 올 때와
  * 화면이 다시 보일 때 다시 읽는다. 폰 터미널·Pocketop 단축키·한글 조합은 안드로이드가 푼 키를 그대로 쓰므로 여기와 무관하다.
  * {@link #detected} 만 아무 스레드에서, 나머지는 메인 스레드에서 부른다.
@@ -46,16 +46,24 @@ public final class KeyboardLayoutWatch {
         @Override public void onInputDeviceChanged(int id) { soon(); }
     };
 
+    /**
+     * 지켜보기를 만든다. 듣기는 {@link #start} 부터.
+     *
+     * @param c     아무 Context (입력 관리자를 얻는다)
+     * @param guest XKB 배열({@link KeyboardLayout#xkb})을 받는 쪽. 같은 값을 다시 줘도 된다
+     */
     public KeyboardLayoutWatch(Context c, Consumer<String> guest) {
         input = c.getSystemService(InputManager.class);
         this.guest = guest;
     }
 
+    /** 장치 소식을 듣기 시작하고 지금 한 번 읽는다 */
     public void start() {
         input.registerInputDeviceListener(devices, main);
         look(Why.START);
     }
 
+    /** 장치 소식 듣기를 그만둔다 (미뤄 둔 읽기도 버린다) */
     public void stop() {
         input.unregisterInputDeviceListener(devices);
         main.removeCallbacks(devicesChanged);
@@ -66,7 +74,11 @@ public final class KeyboardLayoutWatch {
         main.postDelayed(devicesChanged, SETTLE_MS);
     }
 
-    /** 다시 정해 게스트에 알린다. 바뀐 것이 있을 때만 로그에 적는다 */
+    /**
+     * 다시 정해 게스트에 알린다. 바뀐 것이 있을 때만 로그에 적는다.
+     *
+     * @param why 다시 읽는 까닭 (로그에만)
+     */
     @NotShown("로그")
     public void look(Why why) {
         List<KeyboardLayout> each = new ArrayList<>();
@@ -89,10 +101,14 @@ public final class KeyboardLayoutWatch {
     /** 안드로이드의 배열에서 알아낸 것. 모르면 null */
     KeyboardLayout detected() { return detected; }
 
-    /** 데스크탑에 알린 배열 */
+    /** @return 데스크탑에 알린 배열 (null 이 아니다) */
     public KeyboardLayout effective() { return KeyboardLayout.effective(detected); }
 
-    /** 디버그 {@code debug keyboard}: 지금 다시 읽고 답한다 */
+    /**
+     * 디버그 {@code debug keyboard}: 지금 다시 읽고 답한다.
+     *
+     * @return 정한 배열과 키보드마다 읽은 것을 적은 한 줄
+     */
     @NotShown("디버그 인텐트의 답")
     public String describe() {
         look(Why.DEBUG);

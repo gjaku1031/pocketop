@@ -4,10 +4,26 @@ import java.util.Set;
 
 /** 데스크탑 내보낼 곳: 게스트 pocketop-ime (조합 중 = preedit, 완성 = commit, ADR-0008) */
 public final class DesktopText implements HangulInput.Output {
+    /** 게스트 pocketop-ime 에 닿는 길 */
     public interface Guest {
-        /** pocketop-ime 가 실행 폴더에 두는 표시의 번호 (없으면 "") */
+        /**
+         * pocketop-ime 가 실행 폴더에 두는 표시의 번호를 읽는다 (입력란·앱 메뉴가 바뀌었는지 가른다).
+         *
+         * @param name 표시 파일 이름 ({@code pocketop-ime.active}·{@code pocketop-ime.menu})
+         * @return 번호, 없으면 ""
+         */
         String mark(String name);
+        /**
+         * 완성된 글을 넣는다.
+         *
+         * @param text 넣을 글
+         */
         void commit(String text);
+        /**
+         * 조합 중인 글을 보인다 (빈 글이면 지운다).
+         *
+         * @param composing 조합 중인 글
+         */
         void preedit(String composing);
         /** 앱 메뉴의 검색칸에 포커스를 달라고 한다. pocketop-ime 는 그 칸이 생길 때까지 뒤의 글자를 쥔다 */
         void searchMenu();
@@ -30,6 +46,12 @@ public final class DesktopText implements HangulInput.Output {
     /** 포커스나 선택만 옮기고 글을 넣지 않는 키: Tab, 화살표, Home·End·PageUp·PageDown */
     private static final Set<Integer> MOVES = Set.of(15, 103, 105, 106, 108, 102, 104, 107, 109);
 
+    /**
+     * 데스크탑으로 내보낼 곳을 만든다.
+     *
+     * @param hangul 한글 입력 (조합 상태를 쥔다)
+     * @param guest  게스트 pocketop-ime 에 닿는 길
+     */
     public DesktopText(HangulInput hangul, Guest guest) {
         this.guest = guest;
         composition = hangul.open(this);
@@ -38,7 +60,11 @@ public final class DesktopText implements HangulInput.Output {
     private String field() { return guest.mark("pocketop-ime.active"); }
     private String menu() { return guest.mark("pocketop-ime.menu"); }
 
-    /** 데스크탑에 키를 그대로 눌렀다 */
+    /**
+     * 데스크탑에 키를 그대로 눌렀다: 글을 넣는 키면 앱 메뉴의 검색칸을 청할지 본다.
+     *
+     * @param scan 리눅스 키 번호 (수식키·움직이는 키는 보지 않는다)
+     */
     public void pressed(int scan) {
         if (MODIFIERS.contains(scan)) return;
         asked = "";
