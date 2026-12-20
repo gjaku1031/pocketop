@@ -41,6 +41,9 @@ public final class BrowserOpen {
     /** 화면이 붙었다: 그 뒤로 여는 주소는 이 화면으로 */
     public void attach(Port p) { port = p; }
 
+    /** @return 주소를 받을 화면이 붙어 있는가 (없으면 {@link #open} 이 주소를 버린다) */
+    public boolean attached() { return port != null; }
+
     /** 화면이 떨어졌다. 다른 화면이 먼저 붙었으면 아무것도 안 한다 (새 Activity 의 onCreate 가 옛 onDestroy 보다 먼저 올 수 있다) */
     public void detach(Port p) { if (port == p) port = null; }
 

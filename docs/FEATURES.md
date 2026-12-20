@@ -51,9 +51,9 @@
 | 마우스·키보드 잡기 | 바깥 마우스·키보드를 모니터 쪽으로 잡고 놓는다 | 데스크톱 페이지·게임 스트리밍 페이지 › 마우스·키보드 | `capture status` · `capture mouse` · `capture keyboard` | 늘 · 개발자 옵션 |
 | 소리 출력 고르기 | 데스크톱 소리가 나올 장치를 고른다 | 데스크톱 페이지 › 소리 › 출력 장치 | `audio status` · `audio use` | 늘 · 개발자 옵션 |
 | 미디어 음량 | 폰의 미디어 음량 | 소리 페이지 › 음량 막대·＋·－ | `audio volume` | 개발자 옵션 |
-| 마이크 켜고 끄기 | 우분투의 'Pocketop 마이크' 로 줄 폰 입력 장치를 고르거나 무음으로 | 데스크톱 페이지 › 마이크 페이지 | `mic status` · `mic on` · `mic off` | 늘 · 개발자 옵션 + 폰에서 허용 · 개발자 옵션 |
+| 마이크 켜고 끄기 | 우분투의 'Pocketop 마이크' 로 줄 폰 입력 장치를 고르거나 무음으로. 명령으로 켜는 것은 `mic on`(폰에서 허용)뿐이고, 다른 길은 꺼진 마이크를 켜지 않는다 | 데스크톱 페이지 › 마이크 페이지 | `mic status` · `mic on` · `mic off` | 늘 · 개발자 옵션 + 폰에서 허용 · 개발자 옵션 |
 | 마이크 소리 꺼내기 | (두지 않음) 우분투 프로그램이 'Pocketop 마이크' 입력을 직접 연다 | — | 없음: 마이크 소리 꺼내기 | 명령 없음 |
-| 카메라 켜고 끄기 | 우분투에 웹캠으로 줄 폰 카메라를 고르거나 끈다 | 데스크톱 페이지 › 카메라 페이지 | `camera status` · `camera on` · `camera off` | 늘 · 개발자 옵션 + 폰에서 허용 · 개발자 옵션 |
+| 카메라 켜고 끄기 | 우분투에 웹캠으로 줄 폰 카메라를 고르거나 끈다. 명령으로 켜는 것은 `camera on`(폰에서 허용)뿐이고, `settings set`·되돌리기·가져오기·복원은 꺼진 카메라를 켜지 않는다 | 데스크톱 페이지 › 카메라 페이지 | `camera status` · `camera on` · `camera off` | 늘 · 개발자 옵션 + 폰에서 허용 · 개발자 옵션 |
 | 카메라 가로·세로 | 웹캠 영상의 방향 | 카메라 페이지 › 가로·세로 | `settings set` | 개발자 옵션 |
 | 데스크톱 끄기 | 우분투 데스크톱을 끈다 | 데스크톱 페이지 › 데스크톱 끄기 | `desktop close` | 개발자 옵션 |
 
@@ -103,14 +103,14 @@
 |---|---|---|---|---|
 | 한/영 바꾸기 키 | 한/영을 바꾸는 키 | 설정 › 입력 › 한/영 | `settings set` | 개발자 옵션 |
 | 마우스 속도·커서 크기 | 모니터 커서 | 설정 › 입력 | `settings set` | 개발자 옵션 |
-| 다른 앱을 열어도 모니터로 | 바깥 키보드·마우스를 셸에서 읽는다 | 설정 › 입력 › 다른 앱을 열어도 모니터로 | `settings set` | 개발자 옵션 |
+| 다른 앱을 열어도 모니터로 | 바깥 키보드·마우스를 셸에서 읽는다. 명령으로 켜는 것은 폰에서 허용해야 하고, 명령으로 시작한 가져오기·복원·되돌리기는 꺼진 것을 켜지 않는다 | 설정 › 입력 › 다른 앱을 열어도 모니터로 | `settings set` | 개발자 옵션 |
 
 ## 설정 › 우분투
 
 | 기능 | 하는 일 | 화면의 자리 | 명령 | 등급 |
 |---|---|---|---|---|
 | 우분투 상태·용량 | 설치 상태·버전·도는 작업·용량·마지막 백업 | 설정 › 우분투 | `ubuntu status` | 늘 |
-| 처음 설치 | 우분투를 받아 설치한다 | 설치 가이드, 설정 › 우분투 › 설치 | 없음: 화면에서만 뜻이 있음 — 우분투가 없으면 명령줄도 없다 | 명령 없음 |
+| 처음 설치 | 우분투를 받아 설치한다 | 설치 가이드, 설정 › 우분투 › 설치 | 없음: 화면에서만 뜻이 있음 — 설치 가이드의 단계(권한 창·저장 공간 확인)를 사람이 거친다. 우분투가 없으면 우분투의 명령줄도 없다 (adb 입구는 있다) | 명령 없음 |
 | 갱신 | 우분투의 Pocketop 파일을 새로 맞춘다 | 설정 › 우분투 › 갱신 | `ubuntu refresh` | 개발자 옵션 |
 | 데스크톱 설치 | 데스크톱 패키지를 받는다 | 설정 › 우분투 › 데스크톱 설치 | `ubuntu desktop install` | 개발자 옵션 |
 | 데스크톱 삭제 | 데스크톱 패키지를 지운다 | 설정 › 우분투 › 데스크톱 삭제 | `ubuntu desktop remove` | 개발자 옵션 + 폰에서 허용 |
@@ -179,8 +179,10 @@
 | 통로 닫기 | 통로를 닫는다 | 폰 알림 › 닫기 | `remote close` | 늘 |
 | 통로 상태 | 열린 서버·남은 시간 | 폰 알림 | `remote status` | 늘 |
 
-서버에서는 같은 명령을 같은 등급으로 부른다 ([REMOTE](REMOTE.md)). 다만 폰의 파일·기록을 다루거나, 폰 앞의 사람만 해야 하는 일은 서버에서 부르면 끝 코드 8 로 거절한다.
+서버에서는 같은 명령을 같은 등급으로 부른다 ([REMOTE](REMOTE.md)). 다만 폰의 파일·기록을 다루거나, 서버가 준 주소로 폰이 밖에 붙거나, 폰 앞의 사람만 해야 하는 일(카메라·마이크 켜기, 화면·입력 빼앗기, 셸을 돌리는 타일)은 서버에서 부르면 끝 코드 8 로 거절한다.
 
-서버에서 안 되는 명령: `settings export` · `settings import` · `font import` · `theme import` · `backup export` · `backup import` · `backup check` · `log read` · `log export` · `remote open` · `wallpaper set` · `tile icon` · `screen shot` · `camera on` · `mic on` · `favourite add`
+서버에서 안 되는 명령: `settings export` · `settings import` · `font import` · `theme import` · `backup export` · `backup import` · `backup check` · `log read` · `log export` · `remote open` · `stream pair` · `stream address` · `wallpaper set` · `wallpaper clear` · `tile icon` · `tile icon-reset` · `screen shot` · `camera on` · `mic on` · `favourite add` · `favourite remove` · `tile press` · `notices list` · `notices clear` · `open` · `desktop close` · `terminal open` · `capture mouse` · `capture keyboard` · `quit`
 
-서버에서 되는 명령: 위에 없는 모든 명령 (읽기, 설정 바꾸기, 데스크톱·스트리밍 열고 닫기, 카메라·마이크 끄기, 타일 누르기, 알림 보내기 등).
+서버에서 되는 명령: 위에 없는 모든 명령. 폰 화면의 기능에 닿는 명령(`command/ScreenPorts`)은 허용 목록이다: 읽기(알림 기록은 빼고), `desktop open`·`stream open`·`stream close`·`terminal close`, `camera off`·`mic off`, `audio use`·`audio volume`, `side`, `job stop`. 그 밖의 새 화면 명령은 저절로 서버에서 안 된다.
+
+화면이나 입력을 빼앗는 명령(`desktop open`·`desktop close`·`stream open`·`terminal open`·`capture mouse`·`capture keyboard`·`quit`·`tile press`·`open`)은 화면 밖 입구마다 1분에 5번까지다. 넘으면 1분 동안 끝 코드 7.

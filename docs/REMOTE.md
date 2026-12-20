@@ -40,7 +40,13 @@ pocketop remote close
 | `wallpaper set`·`tile icon` | 폰 우분투의 그림 파일을 읽는다 |
 | `screen shot` | 폰 화면을 찍어 폰에 파일을 만든다 |
 | `camera on`·`mic on` | 폰의 카메라·마이크를 켜는 일은 폰 앞의 사람만 |
-| `favourite add` | 명령 타일은 폰에서 셸 명령을 돌린다: 서버가 심지 못하게 |
+| `favourite add`·`tile press` | 명령 타일은 폰에서 셸 명령을 돌린다: 서버가 심지도, 고른 때에 누르지도 못하게 |
+| `notices list`·`notices clear` | 폰이 받은 요청의 기록이다: 서버가 읽거나 지우지 못하게 |
+| `open` | 사람이 로그인한 브라우저에 서버가 고른 주소를 띄우지 못하게 |
+| `desktop close`·`terminal open`·`capture mouse`·`capture keyboard`·`quit` | 사람의 화면·입력을 빼앗거나 저장 안 한 일을 잃게 한다 |
+| `favourite remove`·`wallpaper clear`·`tile icon-reset` | 되돌릴 수 없이 사람이 만든 것을 지운다 |
+
+폰 화면의 기능에 닿는 명령(`command/ScreenPorts`)은 **허용 목록**이다: `ScreenPorts.SERVER_OK` 에 있는 것(읽기, `desktop open`·`stream open`·`stream close`·`terminal close`, `camera off`·`mic off`, `audio use`·`audio volume`, `side`, `job stop`)만 서버에서 되고, 새로 더하는 화면 명령은 저절로 안 된다.
 
 명령 선언에서 경로 인자는 `Command.path`/`optPath`, 경로 없이 파일·기록·밖의 주소를 다루는 명령은 `.phoneOnly()` 로 표시하고, 문(`command.Gate`) 한 곳에서 거절한다. 새 명령이 경로·주소를 글 인자로 받으면 시험 `PhoneOnlyTest` 가 잡는다(인자 이름·설명).
 

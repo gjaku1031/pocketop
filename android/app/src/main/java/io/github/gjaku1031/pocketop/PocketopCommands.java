@@ -414,11 +414,12 @@ final class PocketopCommands {
 
         @Override public String importSettings(String text, boolean keepLocked) throws IOException {
             io.github.gjaku1031.pocketop.settings.SettingsTransfer.Plan p = io.github.gjaku1031.pocketop.settings.SettingsTransfer.plan(app, text);
-            io.github.gjaku1031.pocketop.settings.SettingsTransfer.apply(app, p, keepLocked);
+            List<String> kept = io.github.gjaku1031.pocketop.settings.SettingsTransfer.apply(app, p, keepLocked);
             List<String> bad = p.checked.rejected;
-            Log.i(TAG, "설정 가져옴: " + p.checked.accepted.keySet() + ", 버림 " + bad);
+            Log.i(TAG, "설정 가져옴: " + p.checked.accepted.keySet() + ", 버림 " + bad + ", 꺼진 채 둠 " + kept);
             return Texts.get(R.string.pocketop_settings_imported, String.join("·", p.checked.accepted.keySet()))
-                    + (bad.isEmpty() ? "" : " " + Texts.get(R.string.pocketop_settings_skipped, bad.size(), String.join(", ", bad.subList(0, Math.min(8, bad.size()))) + (bad.size() > 8 ? " …" : "")));
+                    + (bad.isEmpty() ? "" : " " + Texts.get(R.string.pocketop_settings_skipped, bad.size(), String.join(", ", bad.subList(0, Math.min(8, bad.size()))) + (bad.size() > 8 ? " …" : "")))
+                    + (kept.isEmpty() ? "" : "\n" + Texts.get(R.string.set_kept_off, String.join(", ", kept)));
         }
 
         @Override public void restartPocketop() { PocketopCommands.this.restartPocketop(); }

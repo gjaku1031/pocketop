@@ -52,7 +52,7 @@ public final class Command {
     public final String title;
     private String description = "";
     private final List<Param> params = new ArrayList<>();
-    private boolean dangerous, asksItself, inTurn, phoneOnly;
+    private boolean dangerous, asksItself, inTurn, phoneOnly, takesScreen;
     private Grade grade;
     private String cli;
     private Run run = Run.NOW;
@@ -98,6 +98,13 @@ public final class Command {
      * @return 이 선언 (이어 적기)
      */
     public Command phoneOnly() { phoneOnly = true; return this; }
+
+    /**
+     * 폰 화면이나 모니터를 빼앗는 명령 (데스크톱·스트리밍·터미널 열기, 잡기, 종료, 타일 누르기, 주소 열기): 화면 밖 입구마다 되풀이 한도를 {@link Gate} 가 지킨다
+     * ({@link ScreenTakeLimit}). 되풀이로 사람이 폰 화면에서 개발자 옵션을 끄러 가지 못하게 하는 길을 막는다.
+     * @return 이 선언 (이어 적기)
+     */
+    public Command takesScreen() { takesScreen = true; return this; }
 
     /**
      * 안 줘도 되는 글 인자인데 명령줄에서는 {@code --이름 값} 으로만 받는다 (차례로 준 낱말이 이 인자로 새지 않게).
@@ -166,6 +173,8 @@ public final class Command {
     public boolean isInTurn() { return inTurn; }
     /** @return 폰에서만 부르는가 (원격 통로에서는 거절, {@link #phoneOnly}) */
     public boolean isPhoneOnly() { return phoneOnly; }
+    /** @return 화면을 빼앗는 명령인가 ({@link #takesScreen}) */
+    public boolean isTakingScreen() { return takesScreen; }
     public Run run() { return run; }
     /** @return 선언한 등급. 아직 정하지 않은 선언이면 null */
     public Grade grade() { return grade; }

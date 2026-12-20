@@ -12,6 +12,7 @@ import io.github.gjaku1031.pocketop.text.Texts;
  * <li>그 밖의 입구: {@link Grade#ALWAYS} 는 늘, {@link Grade#DEVELOPER}·{@link Grade#PHONE} 은 개발자 옵션이 켜져야,
  *     {@link Grade#SCREEN} 은 늘 막는다. {@link Grade#PHONE} 의 폰 '허용' 은 이 문을 지난 뒤 코어가 묻는다.</li>
  * <li>원격 통로({@link Entrance#REMOTE}): 위와 같고, 폰에서만 부르는 명령({@link Command#phoneOnly}: 경로 인자, 폰의 기록, 통로 열기)은 늘 막는다.</li>
+ * <li>화면을 빼앗는 명령({@link Command#takesScreen}): 화면 밖 입구마다 {@link ScreenTakeLimit} 의 되풀이 한도. 넘으면 {@link Exit#TOO_OFTEN}.</li>
  * </ul>
  * 안드로이드 API 를 쓰지 않는다 (GateTest).
  */
@@ -29,9 +30,18 @@ public final class Gate {
     public static final Gate DEVELOPER_ON = new Gate(from -> true);
 
     private final Developer developer;
+    /** 입구마다 화면을 빼앗는 명령의 되풀이 한도 */
+    private final java.util.Map<Entrance, ScreenTakeLimit> takes = new java.util.EnumMap<>(Entrance.class);
+    private final java.util.function.LongSupplier clock;
 
     /** @param developer 개발자 옵션을 읽는 길. 부를 때마다 읽는다: 켜고 끄면 다음 부름부터 바로 따른다 */
-    public Gate(Developer developer) { this.developer = developer; }
+    public Gate(Developer developer) { this(developer, () -> System.nanoTime() / 1_000_000); }
+
+    /**
+     * @param developer 개발자 옵션을 읽는 길
+     * @param clock     단조 시계 (ms, 되풀이 한도)
+     */
+    public Gate(Developer developer, java.util.function.LongSupplier clock) { this.developer = developer; this.clock = clock; }
 
     /**
      * @param c    부르려는 명령
@@ -45,8 +55,15 @@ public final class Gate {
         // 원격 통로: 폰의 파일·기록은 서버로 열지 않는다 (docs/REMOTE.md). 등급과 상관없이 먼저 거절한다
         if (from == Entrance.REMOTE && c.isPhoneOnly()) return Reply.fail(Texts.get(R.string.gate_not_from_server, c.cli()), Exit.NOT_FROM_SERVER);
         if (g.needsDeveloper() && !developer.on(from)) return Reply.fail(Texts.get(R.string.gate_developer_off, c.cli()), Exit.DEVELOPER_OFF);
+        if (c.isTakingScreen()) {
+            String busy = takes(from).take();
+            if (busy != null) return Reply.fail(busy, Exit.TOO_OFTEN);
+        }
         return null;
     }
+
+    /** @return 이 입구의 화면 빼앗기 한도 (처음이면 만든다) */
+    private synchronized ScreenTakeLimit takes(Entrance from) { return takes.computeIfAbsent(from, e -> new ScreenTakeLimit(clock)); }
 
     /** @return 개발자 옵션이 켜진 것으로 보는가 (도움말이 지금 부를 수 있는 것을 가를 때) */
     public boolean developerOn(Entrance from) { return from == Entrance.SCREEN || developer.on(from); }

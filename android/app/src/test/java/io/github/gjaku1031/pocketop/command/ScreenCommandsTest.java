@@ -85,9 +85,13 @@ class ScreenCommandsTest {
         @Override public String shot(String screen, String guestPath) { did.add("shot " + screen + " " + guestPath); return "찍음"; }
     };
 
-    final Commands cs = new Commands(c -> ScreenPorts.add(c, new ScreenPorts(monitor, media, home, work), settings), new Gate(from -> developer));
+    long clock = 0;
+    final Commands cs = new Commands(c -> ScreenPorts.add(c, new ScreenPorts(monitor, media, home, work), settings), new Gate(from -> developer, () -> clock));
 
-    Exchange.Result run(Entrance from, String... argv) { return new Exchange(cs, phone, from).run(List.of(argv), t -> { }); }
+    /** 부를 때마다 시계를 한 창만큼 밀어 되풀이 한도에 걸리지 않게 (한도 시험만 끈다) */
+    boolean tick = true;
+
+    Exchange.Result run(Entrance from, String... argv) { if (tick) clock += ScreenTakeLimit.WINDOW_MS; return new Exchange(cs, phone, from).run(List.of(argv), t -> { }); }
 
     @Test void 등급은_읽기가_늘_켜기와_만들기와_찍기가_폰_허용_나머지는_개발자_옵션() {
         List<String> always = List.of("capture status", "tile list", "monitor status", "camera status", "mic status", "audio status",
@@ -162,21 +166,38 @@ class ScreenCommandsTest {
         Exchange ex = new Exchange(all, phone, Entrance.GUEST);
         assertEquals(Exit.USAGE, ex.run(List.of("settings", "set", "cameraFacing", "front"), t -> { }).reply().exit);
         assertEquals(Exit.USAGE, ex.run(List.of("settings", "set", "micDevice", "builtin"), t -> { }).reply().exit);
-        assertEquals(Exit.USAGE, ex.run(List.of("settings", "reset", "cameraFacing"), t -> { }).reply().exit);
         assertTrue(did.isEmpty(), did.toString());
+        assertTrue(phone.asked.isEmpty(), "켜는 명령이 따로 있는 열쇠는 허용 창도 띄우지 않는다");
         assertEquals(Exit.OK, ex.run(List.of("settings", "set", "cameraFacing", "off"), t -> { }).reply().exit);
         // 폰 화면(사람)은 그대로 고른다
         Exchange screen = new Exchange(all, phone, Entrance.SCREEN);
         assertEquals(Exit.OK, screen.run(List.of("settings", "set", "cameraFacing", "front"), t -> { }).reply().exit);
     }
 
-    @Test void 켜는_쓰기를_가린다() {
-        assertTrue(MediaCommands.turnsOn(PocketopSettings.CAMERA_FACING, "front"));
-        assertTrue(MediaCommands.turnsOn(PocketopSettings.CAMERA_FACING, null));
-        assertFalse(MediaCommands.turnsOn(PocketopSettings.CAMERA_FACING, "off"));
-        assertTrue(MediaCommands.turnsOn(PocketopSettings.MIC_DEVICE, "7:Buds"));
-        assertFalse(MediaCommands.turnsOn(PocketopSettings.MIC_DEVICE, "mute"));
-        assertFalse(MediaCommands.turnsOn(PocketopSettings.PHONE_COLOR, "navy"));
+    @Test void 되돌리기는_꺼진_카메라와_마이크를_켜지_않고_답에_적는다() {
+        Commands all = new Commands(c -> { SettingsCommands.add(c, settings); }, new Gate(from -> true));
+        stored.put(PocketopSettings.CAMERA_FACING, "off");
+        stored.put(PocketopSettings.MIC_DEVICE, "mute");
+        stored.put(PocketopSettings.PHONE_COLOR, "black");
+        Reply r = new Exchange(all, phone, Entrance.GUEST).run(List.of("settings", "reset", "cameraFacing"), t -> { }).reply();
+        assertEquals(Exit.OK, r.exit);
+        assertTrue(r.text.contains("cameraFacing"), r.text);
+        assertEquals("off", stored.get(PocketopSettings.CAMERA_FACING));
+        phone.allow = true;
+        r = new Exchange(all, phone, Entrance.GUEST).run(List.of("settings", "reset-all"), t -> { }).reply();
+        assertEquals(Exit.OK, r.exit);
+        assertEquals("off", stored.get(PocketopSettings.CAMERA_FACING), "reset-all (명령) 뒤에도 꺼진 채");
+        assertEquals("mute", stored.get(PocketopSettings.MIC_DEVICE));
+        assertNull(stored.get(PocketopSettings.PHONE_COLOR), "다른 열쇠는 되돌린다");
+        assertTrue(r.text.contains("cameraFacing, micDevice"), r.text);
+        // 켜져 있던 것을 되돌리는 것(켜짐 → 기본 켜짐)은 그대로
+        stored.put(PocketopSettings.CAMERA_FACING, "back");
+        assertEquals(Exit.OK, new Exchange(all, phone, Entrance.GUEST).run(List.of("settings", "reset", "cameraFacing"), t -> { }).reply().exit);
+        assertNull(stored.get(PocketopSettings.CAMERA_FACING));
+        // 폰 화면의 되돌리기는 사람이 한 것이라 그대로 지운다
+        stored.put(PocketopSettings.MIC_DEVICE, "mute");
+        assertEquals(Exit.OK, new Exchange(all, phone, Entrance.SCREEN).run(List.of("settings", "reset", "micDevice"), t -> { }).reply().exit);
+        assertNull(stored.get(PocketopSettings.MIC_DEVICE));
     }
 
     @Test void 음량은_0에서_100과_up_down() {
@@ -200,31 +221,58 @@ class ScreenCommandsTest {
 
     @Test void 화면_찍기는_허용_전에_경로를_보고_셸_명령은_좁힌_경로만() {
         phone.allow = true;
-        assertEquals(Exit.FAILED, run(Entrance.GUEST, "screen", "shot", "monitor", "/home/ubuntu/a.png").reply().exit);
-        assertEquals(Exit.FAILED, run(Entrance.GUEST, "screen", "shot", "phone", "/sdcard/a b.png").reply().exit);
-        assertEquals(Exit.FAILED, run(Entrance.GUEST, "screen", "shot", "phone", "/sdcard/../etc/a.png").reply().exit);
+        String dir = WorkCommands.SHOT_DIR;
+        for (String bad : List.of("/home/ubuntu/a.png", "/sdcard/a.png", "/sdcard/Pictures/a.png", dir + "a b.png", dir + "../a.png", dir + "x/a.png",
+                dir + ".a.png", dir + "a.jpg", "/sdcard/Android/data/com.example/a.png"))
+            assertEquals(Exit.FAILED, run(Entrance.GUEST, "screen", "shot", "phone", bad).reply().exit, bad);
         assertTrue(phone.asked.isEmpty(), phone.asked.toString());
-        assertEquals(Exit.OK, run(Entrance.GUEST, "screen", "shot", "phone", "/sdcard/Pictures/a.png").reply().exit);
-        assertEquals(List.of("shot phone /sdcard/Pictures/a.png"), did);
-        assertNull(WorkCommands.shotPathProblem("/sdcard/Pictures/Pocketop/monitor-201220-101010.png"));
-        String sh = WorkCommands.shellShot(true, "/sdcard/Pictures/x.png");
-        assertTrue(sh.contains("screencap -p -d \"$id\" '/sdcard/Pictures/x.png'"), sh);
+        assertEquals(Exit.OK, run(Entrance.GUEST, "screen", "shot", "phone", dir + "a.png").reply().exit);
+        assertEquals(List.of("shot phone " + dir + "a.png"), did);
+        assertTrue(phone.asked.get(0).contains("Pocketop"), "허용 창에 그대로 찍힌다는 경고: " + phone.asked);
+        assertNull(WorkCommands.shotPathProblem(dir + "monitor-201220-101010.png"));
+        String sh = WorkCommands.shellShot(true, dir + "x.png");
+        assertTrue(sh.contains("screencap -p -d \"$id\" '" + dir + "x.png'"), sh);
+        assertTrue(sh.contains("touch '" + dir + ".nomedia'"), "갤러리에 잡히지 않게: " + sh);
         assertTrue(sh.contains("== 0)"), sh);
-        assertTrue(WorkCommands.shellShot(false, "/sdcard/x.png").contains("== 1)"));
-        assertThrows(IllegalArgumentException.class, () -> WorkCommands.shellShot(true, "/sdcard/x';rm -rf /;'.png"));
+        assertTrue(WorkCommands.shellShot(false, dir + "x.png").contains("== 1)"));
+        assertThrows(IllegalArgumentException.class, () -> WorkCommands.shellShot(true, dir + "x';rm -rf /;'.png"));
     }
 
-    @Test void 서버에서는_켜기와_찍기와_파일과_명령_타일을_거절하고_나머지는_된다() {
+    @Test void 카메라_마이크_켜기의_허용_창은_끌_때까지_모든_프로그램이_쓴다고_알린다() {
         phone.allow = true;
-        assertEquals(Exit.NOT_FROM_SERVER, run(Entrance.REMOTE, "camera", "on").reply().exit);
-        assertEquals(Exit.NOT_FROM_SERVER, run(Entrance.REMOTE, "mic", "on").reply().exit);
-        assertEquals(Exit.NOT_FROM_SERVER, run(Entrance.REMOTE, "screen", "shot").reply().exit);
-        assertEquals(Exit.NOT_FROM_SERVER, run(Entrance.REMOTE, "wallpaper", "set", "/sdcard/a.png").reply().exit);
-        assertEquals(Exit.NOT_FROM_SERVER, run(Entrance.REMOTE, "favourite", "add", "keys", "ctrl+c").reply().exit);
+        assertEquals(Exit.OK, run(Entrance.GUEST, "camera", "on").reply().exit);
+        assertTrue(phone.asked.get(0).contains("front"), phone.asked.toString());
+        assertTrue(phone.asked.get(0).contains("camera off"), phone.asked.toString());
+    }
+
+    @Test void 서버에서는_허용_목록의_명령만_되고_나머지는_허용_창_전에_거절한다() {
+        phone.allow = true;
+        for (String[] argv : new String[][]{{"camera", "on"}, {"mic", "on"}, {"screen", "shot"}, {"wallpaper", "set", "/sdcard/a.png"},
+                {"favourite", "add", "keys", "ctrl+c"}, {"tile", "press", "fav:1"}, {"notices", "list"}, {"notices", "clear"}, {"open", "https://example.com"},
+                {"desktop", "close"}, {"terminal", "open"}, {"capture", "mouse", "off"}, {"quit"}, {"favourite", "remove", "fav:1"}})
+            assertEquals(Exit.NOT_FROM_SERVER, run(Entrance.REMOTE, argv).reply().exit, String.join(" ", argv));
         assertTrue(phone.asked.isEmpty(), phone.asked.toString());
         assertTrue(did.isEmpty(), did.toString());
         assertEquals(Exit.OK, run(Entrance.REMOTE, "camera", "off").reply().exit);
         assertEquals(Exit.OK, run(Entrance.REMOTE, "tile", "list").reply().exit);
+        assertEquals(Exit.OK, run(Entrance.REMOTE, "desktop", "open").reply().exit);
+        for (Command c : cs.all()) assertEquals(!ScreenPorts.SERVER_OK.contains(c.cli()), c.isPhoneOnly(), c.cli());
+        // 우분투에서는 그대로 된다
+        assertEquals(Exit.OK, run(Entrance.GUEST, "notices", "list").reply().exit);
+    }
+
+    @Test void 화면을_빼앗는_명령은_입구마다_되풀이_한도가_있다() {
+        tick = false;
+        for (int i = 0; i < ScreenTakeLimit.MAX; i++) assertEquals(Exit.OK, run(Entrance.GUEST, "terminal", "open").reply().exit, "번째 " + i);
+        Reply r = run(Entrance.GUEST, "desktop", "open").reply();
+        assertEquals(Exit.TOO_OFTEN, r.exit, "한도는 화면을 빼앗는 명령끼리 같이 센다");
+        assertEquals(Exit.OK, run(Entrance.GUEST, "tile", "list").reply().exit, "읽기는 세지 않는다");
+        assertEquals(Exit.OK, run(Entrance.ADB, "terminal", "open").reply().exit, "다른 입구는 따로 센다");
+        clock += ScreenTakeLimit.PAUSE_MS;
+        assertEquals(Exit.OK, run(Entrance.GUEST, "terminal", "open").reply().exit, "쉰 뒤에는 다시");
+        for (String n : ScreenPorts.TAKES_SCREEN) assertTrue(cs.parse(n).command.isTakingScreen(), n);
+        // 폰 화면에서 사람이 누른 것은 세지 않는다
+        for (int i = 0; i < ScreenTakeLimit.MAX * 2; i++) assertEquals(Exit.OK, run(Entrance.SCREEN, "terminal", "open").reply().exit);
     }
 
     @Test void 멈출_것이_없으면_실패로_알린다() {

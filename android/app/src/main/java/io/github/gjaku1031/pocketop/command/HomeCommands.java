@@ -74,7 +74,6 @@ public final class HomeCommands {
                 .desc(Texts.get(R.string.cmd_favourite_add_desc))
                 .choice("kind", Texts.get(R.string.cmd_favourite_kind), true, KINDS)
                 .str("value", Texts.get(R.string.cmd_favourite_value))
-                .phoneOnly()   // 명령 타일은 폰에서 셸 명령을 돌린다: 서버가 그것을 심지 못하게 (docs/REMOTE.md)
                 .optNamed("name", Texts.get(R.string.cmd_favourite_name))
                 .dangerous()
                 .inTurn()
