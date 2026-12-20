@@ -22,7 +22,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Supplier;
 
-/** 설정 화면과 MCP 가 같은 명령으로 같은 값을 다룬다 (#15 완료 조건) */
+/** 설정 화면과 명령줄이 같은 명령으로 같은 값을 다룬다 (#15 완료 조건) */
 class ScreenCallsTest {
     private final Map<String, Object> store = new ConcurrentHashMap<>();
     private final AtomicInteger inside = new AtomicInteger(), most = new AtomicInteger();
@@ -60,19 +60,19 @@ class ScreenCallsTest {
         return r;
     }
 
-    /** MCP 로 온 부름 */
+    /** 게스트 명령줄로 온 부름 */
     private Reply mcp(String name, Map<String, String> args) {
         return cs.run(new Call(cs.find(name), new JSONObject(args), Commands.phoneIo(phone, t -> { })));
     }
 
-    @Test void 화면에서_바꾼_값을_MCP_가_같게_읽는다() throws Exception {
+    @Test void 화면에서_바꾼_값을_명령줄이_같게_읽는다() throws Exception {
         assertFalse(tap("settings_set", () -> Map.of("key", "phoneTextSize", "value", "28")).error);
         assertTrue(mcp("settings_get", Map.of("key", "phoneTextSize")).text.startsWith("phoneTextSize = 28"));
         assertFalse(tap("settings_set", () -> Map.of("key", "phoneColor", "value", "plum")).error);
         assertTrue(mcp("settings_get", Map.of("key", "phoneColor")).text.startsWith("phoneColor = plum"));
     }
 
-    @Test void MCP_가_바꾼_값을_화면이_같게_보인다() {
+    @Test void 명령줄이_바꾼_값을_화면이_같게_보인다() {
         // 화면은 저장된 값을 SettingsPage 로 그린다: 저장된 꼴(정수·글)이 화면이 읽는 꼴과 같아야 한다
         assertFalse(mcp("settings_set", Map.of("key", "phoneTextSize", "value", "40")).error);
         assertFalse(mcp("settings_set", Map.of("key", "language", "value", "en")).error);
@@ -89,7 +89,7 @@ class ScreenCallsTest {
         assertEquals(25, store.get(PocketopSettings.PHONE_TEXT_SIZE));
     }
 
-    @Test void 화면과_MCP_가_같이_바꿔도_하나씩_돈다() throws Exception {
+    @Test void 화면과_명령줄이_같이_바꿔도_하나씩_돈다() throws Exception {
         CountDownLatch done = new CountDownLatch(8);
         for (int i = 0; i < 8; i++) {
             String v = String.valueOf(20 + i);

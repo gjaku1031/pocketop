@@ -8,9 +8,9 @@ import io.github.gjaku1031.pocketop.text.Texts;
 import java.io.IOException;
 
 /**
- * 우분투(게스트) 명령 (#301 기능 표 "우분투 갱신 → MCP Task", "우분투 처음 설치·교체 → adb (교체는 MCP 예약 + 폰 허용)").
+ * 우분투(게스트) 명령 (#301 기능 표 "우분투 갱신 → 오래 걸리는 명령", "우분투 처음 설치·교체 → adb (교체는 예약 + 폰 허용)").
  * 실제 일은 {@code guest.GuestInstall} 이 한다 (프로세스에 하나, 한 번에 한 가지). 처음 설치는 여기 없다: 우분투가 없으면
- * MCP 를 부를 게스트도 없다 — 디버그 인텐트 {@code gui "guest base"} 로 한다.
+ * 명령을 부를 게스트도 없다 — 디버그 인텐트 {@code gui "guest base"} 로 한다.
  */
 public final class GuestCommands {
     /** 우분투 설치 일꾼. 운영은 guest.GuestInstall */
@@ -50,7 +50,7 @@ public final class GuestCommands {
         String logTail(int lines);
         /**
          * 우분투를 새 base 로 갈아 끼우기 시작한다 (1단계 다시). keepHome 이면 /home/ubuntu 를 새 우분투로 옮기고, 아니면 전부 지운다.
-         * 시작하지 못하면 그 까닭, 됐으면 null. 게스트 프로그램(이 명령을 부른 Claude 포함)은 모두 멈춘다
+         * 시작하지 못하면 그 까닭, 됐으면 null. 게스트 프로그램(이 명령을 부른 쪽 포함)은 모두 멈춘다
          */
         String startReplace(boolean keepHome);
         /** 다시 설치를 멈춘다. 쓰던 우분투를 바꾸기 시작했거나 다시 설치하는 중이 아니면 false */

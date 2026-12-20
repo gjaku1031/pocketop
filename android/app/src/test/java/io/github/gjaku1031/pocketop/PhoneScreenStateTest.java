@@ -52,7 +52,7 @@ class PhoneScreenStateTest {
     }
 
     @Test void 줄_목록이_그대로면_오디오_출력_페이지를_다시_만들지_않는다() {
-        // 음량 막대를 끄는 중·스크롤 중에 다른 계기(MCP·사용 중)로 다시 그려도 뷰를 갈아 끼우지 않는다
+        // 음량 막대를 끄는 중·스크롤 중에 다른 계기(명령·사용 중)로 다시 그려도 뷰를 갈아 끼우지 않는다
         FakeScreen screen = new FakeScreen();
         PhoneScreenPages pages = new PhoneScreenPages(screen);
         pages.draw(audioPage().build());

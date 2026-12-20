@@ -7,8 +7,8 @@ import io.github.gjaku1031.pocketop.text.Texts;
 import java.io.IOException;
 
 /**
- * 업데이트 명령 (#301 기능 표 "업데이트 확인·받기·채널 → MCP / 설치는 폰", "업데이트 토큰 → 폰 모달").
- * 토큰은 MCP 인자로 받지 않는다: {@code update_token_set} 이 폰 모달로 받아 Pocketop 안에서만 저장한다 (ADR-0013 개정).
+ * 업데이트 명령 (#301 기능 표 "업데이트 확인·받기·채널 → 명령 / 설치는 폰", "업데이트 토큰 → 폰 모달").
+ * 토큰은 명령 인자로 받지 않는다: {@code pocketop update token set} 이 폰 모달로 받아 Pocketop 안에서만 저장한다 (ADR-0013 개정).
  * 토큰 지우기는 위험한 명령이다 (폰 모달의 '허용' 뒤에만). 채널은 설정이다: {@code settings_set updateChannel} (#28, ADR-0039).
  */
 public final class UpdateCommands {

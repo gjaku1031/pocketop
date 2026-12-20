@@ -5,8 +5,7 @@ import io.github.gjaku1031.pocketop.text.NotShown;
 
 /**
  * 명령의 답: 사람과 모델이 읽는 글 하나. 실패는 {@link #fail} — 예외 원문이 아니라 "무엇이 안 됐는지: 까닭과 할 일".
- * 구조화한 값(MCP structuredContent)은 내지 않는다: Claude Code 는 그것이 있으면 글 대신 그 JSON 만 모델에 보여, 공들여 쓴 한 줄
- * ("글자 크기: 30 → 28")이 사라진다 (12-02 실측).
+ * 한 줄("글자 크기: 30 → 28")을 공들여 쓴다. 기계가 읽을 꼴은 명령줄의 {@code --json} 이 이 글과 끝 코드를 싸서 낸다.
  */
 public final class Reply {
     public final String text;

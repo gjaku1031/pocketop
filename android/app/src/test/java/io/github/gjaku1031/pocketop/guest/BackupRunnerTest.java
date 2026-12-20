@@ -74,7 +74,7 @@ class BackupRunnerTest {
                 "진행 끝",
                 "release 백업 내보내는 중",
                 "안내 백업 저장됨: 다운로드/Pocketop/b.pocketopbak"), did);
-        assertEquals(List.of("준비 중…", "담는 중"), told, "부른 쪽(MCP Task)에도 진행 줄");
+        assertEquals(List.of("준비 중…", "담는 중"), told, "부른 쪽(오래 걸리는 명령)에도 진행 줄");
     }
 
     @Test void 내보내기가_실패해도_데스크탑과_wake_lock_을_풀고_실패를_주황으로_알린다() throws Exception {
@@ -119,7 +119,7 @@ class BackupRunnerTest {
     }
 
     @Test void 취소는_데스크탑이_내려가기를_기다리는_동안만_받는다() throws Exception {
-        port.settleInterrupted = true;   // MCP 취소가 1.5초 기다림에 닿음
+        port.settleInterrupted = true;   // 부른 스레드의 interrupt 가 1.5초 기다림에 닿음
         try (BackupRunner.Run run = backups.tryStart(BackupRunner.Kind.EXPORT)) {
             assertThrows(InterruptedException.class, () -> run.export("pw-12345".toCharArray(), null, t -> { }));
         }
@@ -130,7 +130,7 @@ class BackupRunnerTest {
     @Test void 데스크탑을_내린_뒤에_온_취소는_받지_않고_끝까지_돈다() throws Exception {
         Thread caller = Thread.currentThread();
         port.exportWork = p -> {
-            caller.interrupt();   // MCP tasks/cancel 은 부른 스레드를 interrupt 한다
+            caller.interrupt();   // 부른 스레드를 interrupt 한다 (프로세스를 내릴 때)
             try { Thread.sleep(50); }   // 담는 쪽(게스트 tar 기다리기)에는 닿지 않아야 한다
             catch (InterruptedException e) { throw new java.io.InterruptedIOException("담다가 멈춤"); }
             return "다운로드/Pocketop/b.pocketopbak";

@@ -6,7 +6,7 @@ import io.github.gjaku1031.pocketop.text.NotShown;
 import java.util.regex.Pattern;
 
 /**
- * MCP 의 {@code log_read} 가 답하는 로그 줄에서 토큰과 주소의 비밀 값을 지운다. 이 폰의 우분투 안에서 진단하는 사람과 에이전트가 읽는 답이라
+ * 명령 {@code pocketop log read} 가 답하는 로그 줄에서 토큰과 주소의 비밀 값을 지운다. 이 폰의 우분투 안에서 진단하는 사람과 에이전트가 읽는 답이라
  * 나머지는 둔다. 폰 밖으로 나갈 파일은 여기가 아니라 {@code report.Redactor} 를 지난다 (ADR-0047).
  */
 final class LogRedact {

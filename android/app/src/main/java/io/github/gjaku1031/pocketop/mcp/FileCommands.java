@@ -8,8 +8,8 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 
 /**
- * 파일을 주고받는 설정 명령 (#301 기능 표 "설정 내보내기·가져오기", "글꼴·테마 파일 가져오기 → MCP (게스트 경로 인자, SAF 없앰)").
- * 파일은 게스트 경로로 받는다 ({@link GuestPath}): 게스트의 Claude 가 만든·받은 파일을 그대로 쓴다. 폰 저장소는 /sdcard.
+ * 파일을 주고받는 설정 명령 (#301 기능 표 "설정 내보내기·가져오기", "글꼴·테마 파일 가져오기 → 명령 (게스트 경로 인자, SAF 없앰)").
+ * 파일은 게스트 경로로 받는다 ({@link GuestPath}): 게스트의 프로그램이 만든·받은 파일을 그대로 쓴다. 폰 저장소는 /sdcard.
  * 글꼴과 색 테마는 설정 화면에서 사람이 고른 파일({@link Call#picked})로도 받는다 (#31, ADR-0035 결정 9).
  */
 public final class FileCommands {

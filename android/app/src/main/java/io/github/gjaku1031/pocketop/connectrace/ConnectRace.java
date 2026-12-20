@@ -23,7 +23,7 @@ import java.util.function.Consumer;
  * 띄우고 내리고 상태를 묻는다. 길은 {@link PhoneCommand} (게스트 adb → 이 폰의 무선 디버깅, ADR-0025).
  * <p>
  * <b>켜고 끄는 것과 목표 주사율은 Pocketop 설정 {@link PocketopSettings#MONITOR_HZ}</b> (#270·#389, 기본 "120", ADR-0030 개정):
- * 60 이면 끔, 그 밖(120·144·커스텀 정수)이면 그 주사율이 목표다. MCP {@code settings set} 으로 바꾸면 바로 상주를 띄우거나(목표가 바뀌면
+ * 60 이면 끔, 그 밖(120·144·커스텀 정수)이면 그 주사율이 목표다. {@code pocketop settings set} 으로 바꾸면 바로 상주를 띄우거나(목표가 바뀌면
  * 새 상주가 옛것을 내린다, {@link Residents}) 내린다 ({@link #settingChanged}). release 빌드에서도 같다 — 디버그 인텐트가 없어도 Pocketop 이
  * 시작할 때 띄운다. 시험용으로 목표·폴링 간격을 따로 줄 수 있다: 디버그 인텐트 {@code --es race "on [목표Hz] [폴링us]|off|status"}
  * (on 은 설정이 60 이면 120 으로, off 는 60 으로 바꾼다). 그 둘은 이 기기의 것이라 Pocketop 설정과 다른 저장소({@value #PREFS})에 두고,
@@ -231,7 +231,7 @@ public final class ConnectRace {
     }
 
     /**
-     * Pocketop 설정 {@link PocketopSettings#MONITOR_HZ} 가 바뀌었다 (MCP {@code settings set}, 메인 스레드): 60 이 아니면 그 목표로 상주를 띄우고
+     * Pocketop 설정 {@link PocketopSettings#MONITOR_HZ} 가 바뀌었다 ({@code pocketop settings set}, 메인 스레드): 60 이 아니면 그 목표로 상주를 띄우고
      * (목표가 바뀌었으면 새 상주가 옛것을 내린다) 60 이면 내린다.
      * 디버그 인텐트로 바꾼 목표·폴링은 지워 기본값으로 돌린다 ({@link RaceTrial}). 지금 붙은 모니터는 그대로다 — 모드는 꽂는 순간에만
      * 걸린다 (F-01). 결과는 로그로만

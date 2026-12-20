@@ -33,7 +33,7 @@ class WatchdogTest {
 
     @Test
     void 자동_시작을_껐으면_감시_작업도_띄우지_않는다() {
-        // #230: 마법사·MCP 의 자동 시작 끔
+        // #230: 마법사·명령의 자동 시작 끔
         assertEquals(Watchdog.Action.NOTHING, Watchdog.decide(false, false, false));
     }
 

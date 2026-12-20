@@ -85,7 +85,7 @@ public final class CameraFeed {
     }
 
     /**
-     * 고른 카메라나 가로·세로가 바뀌었다 (폰 타일·MCP·디버그가 설정 반영 표 {@code settings.SettingEffects} 를 거쳐 부른다, 설정은 이미 바뀐 뒤): 찍는 중이면 바로 바꾼다. 아니면 다음에 켤 때 읽는다.
+     * 고른 카메라나 가로·세로가 바뀌었다 (폰 타일·명령·디버그가 설정 반영 표 {@code settings.SettingEffects} 를 거쳐 부른다, 설정은 이미 바뀐 뒤): 찍는 중이면 바로 바꾼다. 아니면 다음에 켤 때 읽는다.
      * 가로·세로는 장치 크기를 바꾸지 않고 프레임 안에 넣는다 ({@code CameraSession}); 다음에 장치를 열 때는 그 방향의 크기를 알린다
      */
     public void choiceChanged() {

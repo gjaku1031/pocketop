@@ -47,7 +47,7 @@ import java.util.zip.ZipInputStream;
  * </ul>
  * 그 밖에 {@link Job#DESKTOP_REMOVE} 와 Wine 켜기·끄기({@link Job#WINE}, {@link Job#WINE_REMOVE}: 설정 › 우분투의 스위치)는 게스트 스크립트 하나다 (#17).
  * Chrome 은 깔지 않는다 (결정 105).
- * 프로세스에 하나이고 한 번에 한 가지만 돈다. 백업과도 겹치지 않는다 ({@link GuestWork}). 부르는 쪽(디버그 인텐트·MCP)은 붙었다 떨어질 수 있어, 상태는 여기에 두고 그쪽은 읽기만 한다.
+ * 프로세스에 하나이고 한 번에 한 가지만 돈다. 백업과도 겹치지 않는다 ({@link GuestWork}). 부르는 쪽(디버그 인텐트·명령)은 붙었다 떨어질 수 있어, 상태는 여기에 두고 그쪽은 읽기만 한다.
  * 앱이 죽으면 다음에 뜬 앱이 {@link #resume} 으로 이어서 한다 ({@link JobRecord}): 받던 파일은 이어받고, 스크립트는 다시 돌려도 된다.
  * 쓰던 우분투를 아직 바꾸지 않은 다시 설치만은 이어서 하지 않는다: 지우는 일을 옛 허락으로 다시 시작하지 않는다.
  */
@@ -300,7 +300,7 @@ public final class GuestInstall {
      * 디버그 인텐트 {@code gui "guest <sub>"} (docs/DEBUGGING.md): 설치·복구를 adb 로 돌리고 본다. 사람이 까는 길은 설치 가이드다 (#24).
      * status | base(우분투가 없을 때만) | refresh | desktop | reinstall [wipe] | cancel | free <MB>|off (남은 자리 흉내).
      * reinstall 은 이미 깔린 우분투를 공식 base 부터 다시 (예전 설치 화면의 '다시 설치' = 홈 유지, wipe 면 '초기화' = 전부 지움).
-     * 게스트가 망가져 Claude·MCP 가 없을 때 adb 로 고치는 길이다 (#303). release 종류에서는 개발자 옵션을 켜야 돈다 (ADR-0039)
+     * 게스트가 망가져 게스트의 pocketop 명령을 쓸 수 없을 때 adb 로 고치는 길이다 (#303). release 종류에서는 개발자 옵션을 켜야 돈다 (ADR-0039)
      */
     @NotShown("디버그 인텐트 gui guest 의 답. status 의 글은 따로 옮긴다")
     public String debug(String command) {

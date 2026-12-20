@@ -18,8 +18,8 @@ import java.util.function.Consumer;
  * <li>무선 디버깅 끄기 (시험용 디버그 인텐트는 건너뜀: VM 의 adb 가 끊기지 않게).</li>
  * <li>Pocketop 알림 지우기 → 감시 작업 취소 → '나중에(종료 때)' 로 미룬 업데이트의 설치 확인 창 (#28, 화면이 있어야 뜬다) → 화면 닫기(finishAndRemoveTask) → 프로세스 내리기.</li>
  * </ol>
- * PocketopService 만 멈추면 프로세스 안 리스너(기준 화면·경주·메모리 몰아주기·MCP)가 남는다: 끝까지 밟고 프로세스를 내린다.
- * 한 단계가 실패해도 다음 단계로 간다 (끄려고 누른 것이다). 긴 일(우분투 설치·MCP 예약 일·Pocketop 백업)이 돌면 아무것도 끄지 않는다.
+ * PocketopService 만 멈추면 프로세스 안 리스너(기준 화면·경주·메모리 몰아주기·명령 소켓)가 남는다: 끝까지 밟고 프로세스를 내린다.
+ * 한 단계가 실패해도 다음 단계로 간다 (끄려고 누른 것이다). 긴 일(우분투 설치·예약한 명령의 일·Pocketop 백업)이 돌면 아무것도 끄지 않는다.
  * 안드로이드 클래스를 쓰지 않는다: 기기 일은 {@link Device} (진짜는 {@link AndroidPocketopQuit}, 시험은 가짜).
  */
 final class PocketopQuit {
@@ -48,7 +48,7 @@ final class PocketopQuit {
 
     /** 끄는 일을 실제로 하는 쪽 */
     interface Device {
-        /** 지금 도는 긴 일의 이름 ('우분투 설치', MCP 예약 일 제목 …). 없으면 null */
+        /** 지금 도는 긴 일의 이름 ('우분투 설치', 예약한 명령의 제목 …). 없으면 null */
         String longWork();
         /** 꺼둠 표시를 남긴다 (디스크에 바로) */
         void markOff();

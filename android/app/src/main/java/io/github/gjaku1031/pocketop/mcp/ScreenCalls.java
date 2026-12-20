@@ -9,7 +9,7 @@ import java.util.function.Consumer;
 import java.util.function.Supplier;
 
 /**
- * 설정 화면이 명령 코어를 부르는 길 (#15, ADR-0035). 화면은 값을 스스로 저장하지 않고 MCP 와 같은 명령을 부른다.
+ * 설정 화면이 명령 코어를 부르는 길 (#15, ADR-0035). 화면은 값을 스스로 저장하지 않고 명령줄과 같은 명령을 부른다.
  * 안드로이드 API 를 쓰지 않는다 (단위 시험).
  */
 public final class ScreenCalls {
@@ -40,7 +40,7 @@ public final class ScreenCalls {
                 answer.accept(commands.run(new Call(c, new JSONObject(args.get()), new HandIo(picked)))));
     }
 
-    /** 사람이 폰 앞에 있다: 머리줄의 'Claude 가 입력을 기다려요' 를 띄우지 않는다 */
+    /** 사람이 폰 앞에 있다: 머리줄의 '명령이 폰 답을 기다림' 을 띄우지 않는다 */
     private final class HandIo implements Call.Io {
         private final String picked;
         HandIo(String picked) { this.picked = picked; }

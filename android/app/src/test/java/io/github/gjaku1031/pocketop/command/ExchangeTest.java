@@ -74,7 +74,7 @@ class ExchangeTest {
         assertTrue(help.indexOf("notify <title>") > always && help.indexOf("notify <title>") < dev, "[4] " + help);
         assertTrue(help.indexOf("settings set <key> <value>") > dev && help.indexOf("settings set <key> <value>") < phone, "[5] " + help);
         assertTrue(help.indexOf("ubuntu desktop remove") > phone && help.indexOf("ubuntu replace stop") < phone, "[6] " + help);
-        assertFalse(help.contains("extension list") || help.contains("alerts"), "MCP 에만 남은 명령은 없다");
+        assertFalse(help.contains("extension list") || help.contains("alerts"), "없앤 명령이 남지 않았다");
         String one = argv("help", "settings", "set").getString("text");
         assertTrue(one.startsWith("settings set <key> <value>") && one.contains("개발자 옵션"), one);
         assertEquals(2, argv("help", "nope").getInt("exit"));

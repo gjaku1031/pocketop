@@ -11,7 +11,7 @@ import java.util.Set;
 
 /**
  * 설정 내보내기·가져오기를 저장소(SharedPreferences)에 잇는다 (#229, 파일 글의 규칙은 {@link SettingsFile}).
- * 설정 화면에 있던 순서를 화면 없이 쓸 수 있게 옮겼다 (#302: MCP 의 settings_export·settings_import 가 게스트 경로의 파일로 쓴다).
+ * 설정 화면에 있던 순서를 화면 없이 쓸 수 있게 옮겼다 (#302: 명령 pocketop settings export·import 가 게스트 경로의 파일로 쓴다).
  */
 public final class SettingsTransfer {
     private SettingsTransfer() { }
@@ -52,7 +52,7 @@ public final class SettingsTransfer {
 
     /**
      * {@link #apply(Context, Plan)} 와 같고, keepLocked 면 {@link CommandLocked} 의 열쇠는 지금 값 그대로 둔다.
-     * @param keepLocked 명령줄·adb·MCP 에서 시작한 가져오기면 true, 폰 화면에서 사람이 한 것이면 false
+     * @param keepLocked 명령줄·adb 에서 시작한 가져오기면 true, 폰 화면에서 사람이 한 것이면 false
      */
     @android.annotation.SuppressLint("ApplySharedPref")
     public static void apply(Context c, Plan plan, boolean keepLocked) {
