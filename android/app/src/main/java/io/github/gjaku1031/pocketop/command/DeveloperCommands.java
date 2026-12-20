@@ -23,7 +23,7 @@ public final class DeveloperCommands {
                 .inTurn()
                 .warn(call -> Texts.get(R.string.developer_on_warn))
                 .body(call -> { port.set(true); return Reply.ok(Texts.get(R.string.developer_on_done)); }));
-        cs.add(Command.of("developer_off", Texts.get(R.string.developer_off_title)).grade(Grade.DEVELOPER)
+        cs.add(Command.of("developer_off", Texts.get(R.string.developer_off_title)).fromServer().grade(Grade.DEVELOPER)
                 .desc(Texts.get(R.string.developer_off_desc))
                 .inTurn()
                 .body(call -> { port.set(false); return Reply.ok(Texts.get(R.string.developer_off_done)); }));

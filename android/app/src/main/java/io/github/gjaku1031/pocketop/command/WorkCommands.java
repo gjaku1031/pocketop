@@ -47,19 +47,19 @@ public final class WorkCommands {
      * @param port 진행 중인 일과 화면 찍기 (문서를 만들 때는 null)
      */
     public static void add(Commands cs, Port port) {
-        cs.add(Command.of("job_list", Texts.get(R.string.cmd_job_list_title)).grade(Grade.ALWAYS)
+        cs.add(Command.of("job_list", Texts.get(R.string.cmd_job_list_title)).fromServer().grade(Grade.ALWAYS)
                 .desc(Texts.get(R.string.cmd_job_list_desc))
                 .body(call -> {
                     String r = port.running();
                     return Reply.ok(r == null || r.isEmpty() ? Texts.get(R.string.cmd_job_none) : r);
                 }));
-        cs.add(Command.of("job_stop", Texts.get(R.string.cmd_job_stop_title)).grade(Grade.DEVELOPER)
+        cs.add(Command.of("job_stop", Texts.get(R.string.cmd_job_stop_title)).fromServer().grade(Grade.DEVELOPER)
                 .desc(Texts.get(R.string.cmd_job_stop_desc))
                 .body(call -> {
                     String stopped = port.stop();
                     return stopped == null ? Reply.fail(Texts.get(R.string.cmd_job_nothing_to_stop)) : Reply.ok(Texts.get(R.string.cmd_job_stopped, stopped));
                 }));
-        cs.add(Command.of("wine_status", Texts.get(R.string.cmd_wine_status_title)).grade(Grade.ALWAYS)
+        cs.add(Command.of("wine_status", Texts.get(R.string.cmd_wine_status_title)).fromServer().grade(Grade.ALWAYS)
                 .desc(Texts.get(R.string.cmd_wine_status_desc))
                 .body(call -> Reply.ok(port.wine())));
         cs.add(Command.of("screen_shot", Texts.get(R.string.cmd_shot_title))

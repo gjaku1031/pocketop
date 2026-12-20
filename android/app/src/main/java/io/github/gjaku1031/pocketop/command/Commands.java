@@ -103,6 +103,8 @@ public final class Commands {
             String why = c.check() == null ? null : c.check().text(call);
             if (why != null) return Reply.fail(why);
             if (c.asksPhone(call)) {
+                // 서버(원격 통로)에서는 폰에 허용 창을 띄우지 않는다: 허용 표시가 있는 명령이라도 이 부름이 물어야 하면 거절한다 (docs/REMOTE.md)
+                if (call.entrance() == Entrance.REMOTE) return Reply.fail(Texts.get(R.string.gate_not_from_server, c.cli()), Exit.NOT_FROM_SERVER);
                 // 화면 밖에서 온 허용 요청은 한 번에 하나, 잇단 거절 뒤에는 잠깐 묻지 않는다 (ApprovalLimit)
                 // 창에 다 보일 수 없는 인자는 받지 않는다: 허용한 것과 실행되는 것이 같게 (리뷰 B4 권고)
                 String tooLong = tooLongArg(call);
@@ -175,23 +177,21 @@ public final class Commands {
             for (Command.Param p : c.params()) if (p.name.equals(k)) text = "string".equals(p.type);
             shownArgs.put(k, text && v instanceof String && !((String) v).trim().isEmpty() ? shown(v) : v);
         }
-        if (c.warning() == null) return approvalText(c, call.args, call.entrance(), call.server());
-        return head(c, call.entrance(), call.server()) + "\n\n" + c.warning().text(call.withArgs(shownArgs));
+        if (c.warning() == null) return approvalText(c, call.args, call.entrance());
+        return head(c, call.entrance()) + "\n\n" + c.warning().text(call.withArgs(shownArgs));
     }
 
-    /** 누가 하려는지: 사람, 우분투의 프로그램, adb. 앱은 어느 프로그램이 불렀는지 모른다 */
-    private static String head(Command c, Entrance from, String server) {
+    /** 누가 하려는지: 사람, 우분투의 프로그램, adb. 앱은 어느 프로그램이 불렀는지 모른다. 원격 통로(서버)의 부름은 묻지 않고 거절하므로 여기 오지 않는다 */
+    private static String head(Command c, Entrance from) {
         if (from == Entrance.SCREEN) return Texts.get(R.string.ask_text_hand, c.title);
-        // 원격 통로: 폰이 연 Host 이름 (서버가 고른 글이 아니다)
-        if (server != null) return Texts.get(R.string.ask_text_server, c.title, shown(server));
         return Texts.get(from == Entrance.ADB ? R.string.ask_text_adb : R.string.ask_text, c.title);
     }
 
-    static String approvalText(Command c, JSONObject args, boolean byHand) { return approvalText(c, args, byHand ? Entrance.SCREEN : Entrance.GUEST, null); }
+    static String approvalText(Command c, JSONObject args, boolean byHand) { return approvalText(c, args, byHand ? Entrance.SCREEN : Entrance.GUEST); }
 
     /** 폰 모달에 보일 글: 무엇을 어떤 값으로 하려는지 (인자는 비밀이 아니다 — 비밀값은 인자로 받지 않는다). 인자마다 따로 된 줄에 {@code 이름 = "값"} */
-    static String approvalText(Command c, JSONObject args, Entrance from, String server) {
-        StringBuilder sb = new StringBuilder(head(c, from, server));
+    static String approvalText(Command c, JSONObject args, Entrance from) {
+        StringBuilder sb = new StringBuilder(head(c, from));
         for (Command.Param p : c.params()) {
             if (!args.has(p.name) || args.isNull(p.name)) continue;
             sb.append('\n').append(p.name).append(" = ").append(shown(args.opt(p.name)));
@@ -386,10 +386,10 @@ public final class Commands {
                 finally { CommandStatus.endWait(waiting); }
             }
             @Override public char[] secret(String title, String hint) throws InterruptedException, java.io.IOException {
+                // 서버(원격 통로)에서는 폰에 입력 창을 띄우지 않는다 (허용 목록에 비밀값을 묻는 명령은 없다: 남은 길을 막는 둘째 문)
+                if (from == Entrance.REMOTE) return null;
                 Object waiting = CommandStatus.beginWait(Texts.get(R.string.ask_wait_secret, title));
-                // 통로로 온 부름도 비밀값은 이 폰의 입력 창에만 넣는다 (서버로 보내지 않는다): 창에 어느 서버의 요청인지 보인다
-                String shownHint = server == null ? hint : Texts.get(R.string.ask_secret_remote, shown(server)) + (hint == null || hint.isEmpty() ? "" : "\n" + hint);
-                try { return phone.secret(title, shownHint); }
+                try { return phone.secret(title, hint); }
                 finally { CommandStatus.endWait(waiting); }
             }
         };

@@ -42,7 +42,7 @@ public final class CommandCatalog {
      */
     public static void fill(Commands cs, Ports p) {
         Help.add(cs);
-        cs.add(Command.of("pocketop_status", Texts.get(R.string.pocketop_status_title)).grade(Grade.ALWAYS).cli("status")
+        cs.add(Command.of("pocketop_status", Texts.get(R.string.pocketop_status_title)).fromServer().grade(Grade.ALWAYS).cli("status")
                 .desc(Texts.get(R.string.pocketop_status_desc))
                 .body(call -> Reply.ok(p.status().get())));
         NotifyCommands.add(cs, p.notifier());

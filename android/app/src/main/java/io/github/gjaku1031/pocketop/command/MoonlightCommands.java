@@ -39,7 +39,7 @@ public final class MoonlightCommands {
 
     public static void add(Commands all, Port port) {
         Consumer<Command> cs = all::add;
-        cs.accept(Command.of("moonlight_status", Texts.get(R.string.moon_cmd_status_title)).grade(Grade.ALWAYS).cli("stream status")
+        cs.accept(Command.of("moonlight_status", Texts.get(R.string.moon_cmd_status_title)).fromServer().grade(Grade.ALWAYS).cli("stream status")
                 .desc(Texts.get(R.string.moon_cmd_status_desc))
                 .body(call -> {
                     StringBuilder sb = new StringBuilder();
@@ -49,7 +49,7 @@ public final class MoonlightCommands {
                     }
                     return Reply.ok(Texts.get(R.string.moon_cmd_status, port.status(), port.pcs(), sb.toString().trim()));
                 }));
-        cs.accept(Command.of("moonlight_set", Texts.get(R.string.moon_cmd_set_title)).grade(Grade.DEVELOPER).cli("stream set")
+        cs.accept(Command.of("moonlight_set", Texts.get(R.string.moon_cmd_set_title)).fromServer().grade(Grade.DEVELOPER).cli("stream set")
                 .desc(Texts.get(R.string.moon_cmd_set_desc))
                 .str("key", Texts.get(R.string.moon_cmd_set_key))
                 .optStr("value", Texts.get(R.string.moon_cmd_set_value))
@@ -62,8 +62,7 @@ public final class MoonlightCommands {
                     return Reply.ok(Texts.get(R.string.moon_cmd_changed, key,
                             before.isEmpty() ? Texts.get(R.string.moon_cmd_default) : before, value.isEmpty() ? Texts.get(R.string.moon_cmd_default) : value));
                 }));
-        // 주소를 받아 폰이 그리로 붙는 명령은 원격 통로(서버)로 부르지 않는다: 서버가 고른 곳으로 폰이 밖에 붙게 되므로 (Command.phoneOnly)
-        cs.accept(Command.of("moonlight_address", Texts.get(R.string.moon_cmd_address_title)).grade(Grade.DEVELOPER).cli("stream address").phoneOnly()
+        cs.accept(Command.of("moonlight_address", Texts.get(R.string.moon_cmd_address_title)).grade(Grade.DEVELOPER).cli("stream address")
                 .desc(Texts.get(R.string.moon_cmd_address_desc))
                 .choice("action", Texts.get(R.string.moon_cmd_address_action), true, "list", "add", "remove", "set")
                 .optStr("address", Texts.get(R.string.moon_cmd_address_arg))
@@ -90,7 +89,7 @@ public final class MoonlightCommands {
         cs.accept(Command.of("moonlight_session_quit", Texts.get(R.string.moon_cmd_quit_title)).grade(Grade.DEVELOPER).cli("stream session quit")
                 .desc(Texts.get(R.string.moon_cmd_quit_desc))
                 .body(call -> Reply.ok(port.command("quit"))));
-        cs.accept(Command.of("moonlight_pair", Texts.get(R.string.moon_cmd_pair_title)).grade(Grade.DEVELOPER).cli("stream pair").phoneOnly()
+        cs.accept(Command.of("moonlight_pair", Texts.get(R.string.moon_cmd_pair_title)).grade(Grade.DEVELOPER).cli("stream pair")
                 .desc(Texts.get(R.string.moon_cmd_pair_desc))
                 .str("address", Texts.get(R.string.moon_cmd_pair_arg))
                 .task()

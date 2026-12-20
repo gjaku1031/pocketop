@@ -29,8 +29,7 @@ public final class BackupCommands {
 
     /** @param restartPocketop 가져온 설정·우분투로 Pocketop 을 다시 띄운다. 돌아왔으면 다시 띄우지 않은 것이다 (종료하면서 한 복원) */
     public static void add(Commands cs, BackupRunner backups, Runnable restartPocketop, Jobs jobs, UbuntuFacts facts) {
-        // 백업은 폰의 파일을 만들고 읽는다: 원격 통로로는 부르지 않는다 (Command.phoneOnly)
-        cs.add(Command.of("backup_export", Texts.get(R.string.backup_export_title)).phoneOnly()
+        cs.add(Command.of("backup_export", Texts.get(R.string.backup_export_title))
                 .desc(Texts.get(R.string.backup_export_desc))
                 .dangerous()
                 .task()
@@ -101,7 +100,7 @@ public final class BackupCommands {
     
         // 시험 풀기: 마지막으로 내보낸 파일을 files/import 에 풀어 보기만 한다 (예전 디버그 인텐트 gui restoretest <비밀번호>).
         // 비밀번호는 인자가 아니라 폰의 입력 창으로 받는다 (ADR-0070: 비밀값은 명령이 받지 않는다)
-        cs.add(Command.of("backup_check", Texts.get(R.string.backup_check_title)).grade(Grade.DEVELOPER).phoneOnly()
+        cs.add(Command.of("backup_check", Texts.get(R.string.backup_check_title)).grade(Grade.DEVELOPER)
                 .desc(Texts.get(R.string.backup_check_desc))
                 .task()
                 .body(call -> {

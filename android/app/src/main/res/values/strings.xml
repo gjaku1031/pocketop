@@ -209,7 +209,6 @@
     <string name="ask_arg_long">Argument %1$s is longer than %2$d characters and cannot be shown in full on the phone. Use a shorter one</string>
     <string name="ask_paused">Denied on the phone several times in a row. Not asking again for %1$d s</string>
     <string name="ask_text_adb">adb wants to run “%1$s”</string>
-    <string name="ask_text_server">Server %2$s wants to run “%1$s”</string>
     <string name="ask_waiting">Waiting for Allow in Pocketop on the phone: %1$s</string>
     <string name="ask_denied">%1$s: not done because it wasn’t allowed on the phone (denied, or no answer within %2$d minutes)</string>
     <string name="ask_wait_allow">%1$s (allow on the phone)</string>
@@ -1433,8 +1432,9 @@
     <string name="exit_not_a_command">Not available as a command (phone screen only)</string>
     <string name="exit_too_often">Too often (try again shortly)</string>
     <string name="gate_screen_too_often">Commands that take over the screen came too often: not accepted for %1$d s (turn off Developer options on the phone if a program keeps doing this)</string>
-    <string name="exit_not_from_server">Not available from a server (works on the phone’s files, logs or outside addresses)</string>
-    <string name="gate_not_from_server">“%1$s” can’t be run from a server: it works on the phone’s files or logs, connects the phone to an outside address, or opens the tunnel. Run it in the Ubuntu terminal on the phone</string>
+    <string name="exit_not_from_server">Not available from a server (a command outside the allow list, or a setting a server can’t change)</string>
+    <string name="set_not_from_server">The “%1$s” setting can’t be changed from a server: change it in the phone’s settings or the Ubuntu terminal</string>
+    <string name="gate_not_from_server">“%1$s” can’t be run from a server: only allow-listed commands work there (status, notifications and harmless changes). Run it in the Ubuntu terminal on the phone</string>
     <string name="not_cmd_developer">Turning on developer options</string>
     <string name="not_cmd_developer_where">Settings &gt; Updates and about &gt; Developer options</string>
     <string name="not_cmd_wireless">Turning on wireless debugging</string>
@@ -1504,7 +1504,6 @@
     <string name="remote_notice_close">Close</string>
     <string name="remote_no_ubuntu">Ubuntu is not ready yet</string>
     <string name="remote_open_failed">Couldn’t open the tunnel</string>
-    <string name="ask_secret_remote">Requested from server %1$s. The value stays on this phone and is not sent to the server</string>
     <!-- 폰 화면의 기능에 닿는 명령 (ADR-0070 결정 2, command/*Commands) -->
     <string name="cmd_no_screen">Open Pocketop on the phone once, then call this again</string>
     <string name="cmd_no_tile">No such tile: %1$s (see pocketop tile list)</string>

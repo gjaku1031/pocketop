@@ -256,7 +256,6 @@ class ScreenCommandsTest {
         assertEquals(Exit.OK, run(Entrance.REMOTE, "camera", "off").reply().exit);
         assertEquals(Exit.OK, run(Entrance.REMOTE, "tile", "list").reply().exit);
         assertEquals(Exit.OK, run(Entrance.REMOTE, "desktop", "open").reply().exit);
-        for (Command c : cs.all()) assertEquals(!ScreenPorts.SERVER_OK.contains(c.cli()), c.isPhoneOnly(), c.cli());
         // 우분투에서는 그대로 된다
         assertEquals(Exit.OK, run(Entrance.GUEST, "notices", "list").reply().exit);
     }

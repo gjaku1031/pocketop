@@ -155,7 +155,11 @@ public final class Mic {
         if (a.startsWith("use")) {
             String key = pickArg(a.substring("use".length()).trim(), list);
             if (key == null) return "쓰는 법: mic use <번호|mute> (번호는 gui \"mic\" 목록)";
-            new PocketopSettings(app).setString(PocketopSettings.MIC_DEVICE, key);
+            PocketopSettings ps = new PocketopSettings(app);
+            // 꺼진 마이크는 여기서 켜지 않는다: 켜기는 명령 mic on(폰 허용)이나 폰 화면 (AskToTurnOn 의 규칙, 보안 리뷰 cmd-more). 끄기와 켜진 것끼리 바꾸기는 된다
+            if (io.github.gjaku1031.pocketop.settings.AskToTurnOn.held("pocketop", PocketopSettings.MIC_DEVICE, key, java.util.Map.of(PocketopSettings.MIC_DEVICE, ps.getString(PocketopSettings.MIC_DEVICE))))
+                return "꺼진 마이크는 여기서 켜지 않음: pocketop mic on (폰 허용) 또는 폰 화면의 마이크 타일";
+            ps.setString(PocketopSettings.MIC_DEVICE, key);
             io.github.gjaku1031.pocketop.settings.SettingEffects.of(app).changed(PocketopSettings.MIC_DEVICE);   // 설정 반영 표 (#459): 쓰는 중이면 바로, 폰 타일 부제도
             Log.i(TAG, "고름: " + io.github.gjaku1031.pocketop.report.Masked.of(MicChoice.label(key) + " [" + key + "]"));
             return "마이크 고름: " + MicChoice.label(key) + (in.state() == MicIn.State.OFF ? " (다음에 켤 때부터)" : " (바로)");
