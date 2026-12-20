@@ -11,7 +11,7 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * 모니터로 보낼 단축키 하나 (#157): 수식키 몇 개와 키 하나. {@code Ctrl+Shift+I} 처럼 적는다. 수식키만도 된다 ({@code Meta}: 시작 메뉴).
+ * 모니터로 보낼 단축키 하나: 수식키 몇 개와 키 하나. {@code Ctrl+Shift+I} 처럼 적는다. 수식키만도 된다 ({@code Meta}: 시작 메뉴).
  * 잇달아 치는 조합(Ctrl+K 다음 Ctrl+S)은 없다.
  * <p>
  * 글자는 자리가 아니라 글자로 기억한다: 데스크탑은 자리(스캔코드)를 받아 제 배열로 풀므로 보낼 때의 배열에서 그 글자의 자리를 찾고,
@@ -65,7 +65,12 @@ public record Shortcut(Set<Mod> mods, String key) {
         NAMED.put("Delete", 111);
     }
 
-    /** 적은 글을 읽는다. 대소문자와 빈칸은 가리지 않는다. 읽을 수 없으면 null */
+    /**
+     * 적은 글을 읽는다. 대소문자와 빈칸은 가리지 않는다. 읽을 수 없으면 null
+     *
+     * @param typed 사람이 적은 글 ("ctrl+shift+t" 같은 꼴)
+     * @return 읽은 단축키 또는 null
+     */
     public static Shortcut parse(String typed) {
         EnumSet<Mod> mods = EnumSet.noneOf(Mod.class);
         String key = "";
@@ -91,7 +96,11 @@ public record Shortcut(Set<Mod> mods, String key) {
         return null;
     }
 
-    /** 저장하고 보이는 꼴. 수식키의 차례는 늘 같다 */
+    /**
+     * 저장하고 보이는 꼴. 수식키의 차례는 늘 같다
+     *
+     * @return "Ctrl+Shift+T" 같은 글
+     */
     public String text() {
         List<String> parts = new ArrayList<>();
         for (Mod m : Mod.values()) if (mods.contains(m)) parts.add(m.shown);
@@ -99,7 +108,11 @@ public record Shortcut(Set<Mod> mods, String key) {
         return String.join("+", parts);
     }
 
-    /** 누르면 글자가 찍히지 않는 조합이다: Ctrl·Alt·Meta 가 들었거나 F1~F12 */
+    /**
+     * 누르면 글자가 찍히지 않는 조합이다: Ctrl·Alt·Meta 가 들었거나 F1~F12
+     *
+     * @return 글자가 찍히지 않는 조합이면 참
+     */
     public boolean command() {
         if (key.isEmpty()) return false;
         return mods.contains(Mod.CTRL) || mods.contains(Mod.ALT) || mods.contains(Mod.META) || key.length() > 1 && key.matches("F[0-9]+");
@@ -109,6 +122,7 @@ public record Shortcut(Set<Mod> mods, String key) {
      * 누르는 차례대로의 리눅스 키 번호. 떼는 것은 거꾸로다. Shift 를 눌러야 찍히는 글자(Ctrl+?)에는 Shift 를 더한다.
      * 숫자에는 더하지 않는다: 숫자에 Shift 가 드는 배열(프랑스)에서도 단축키는 그 자리를 그냥 친다
      * @param layout 받는 쪽이 자리를 푸는 배열
+     * @return 리눅스 키 번호 (수식키 먼저, 키는 맨 끝)
      */
     public List<Integer> scans(KeyboardLayout layout) {
         Set<Mod> held = EnumSet.noneOf(Mod.class);
