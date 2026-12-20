@@ -209,7 +209,6 @@
     <string name="ask_arg_long">인자 %1$s가 %2$d자를 넘어 폰의 허용 창에 다 보일 수 없음. 더 짧게 줄 것</string>
     <string name="ask_paused">폰에서 잇달아 거절해 %1$d초 동안 허용을 묻지 않습니다</string>
     <string name="ask_text_adb">adb에서 이 작업을 하려고 함: %1$s</string>
-    <string name="ask_text_server">서버 %2$s의 에이전트가 이 작업을 하려고 함: %1$s</string>
     <string name="ask_waiting">폰의 Pocketop에서 ‘허용’ 대기 중: %1$s</string>
     <string name="ask_denied">%1$s: 폰에서 허용하지 않아 하지 않았습니다 (거절했거나 %2$d분 안에 답이 없음)</string>
     <string name="ask_wait_allow">%1$s (폰에서 허용)</string>

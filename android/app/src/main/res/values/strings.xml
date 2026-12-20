@@ -209,7 +209,6 @@
     <string name="ask_arg_long">Argument %1$s is longer than %2$d characters and cannot be shown in full on the phone. Use a shorter one</string>
     <string name="ask_paused">Denied on the phone several times in a row. Not asking again for %1$d s</string>
     <string name="ask_text_adb">adb wants to run “%1$s”</string>
-    <string name="ask_text_server">The agent on server %2$s wants to run “%1$s”</string>
     <string name="ask_waiting">Waiting for Allow in Pocketop on the phone: %1$s</string>
     <string name="ask_denied">%1$s: not done because it wasn’t allowed on the phone (denied, or no answer within %2$d minutes)</string>
     <string name="ask_wait_allow">%1$s (allow on the phone)</string>
