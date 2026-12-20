@@ -189,5 +189,5 @@ public final class Session {
     }
 
     /** 만들어 둔 문라이트 스트림. 아직 없으면 null (여기서 만들지 않는다: 엔진·박자 재기를 엿보기만 하는 곳이 쓴다) */
-    MoonlightStream moonlightIfMade() { return moonlight; }
+    public MoonlightStream moonlightIfMade() { return moonlight; }
 }

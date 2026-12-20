@@ -21,7 +21,7 @@ import java.util.function.Consumer;
  * </ol>
  * PocketopService 만 멈추면 프로세스 안 리스너(기준 화면·경주·메모리 몰아주기·명령 소켓)가 남는다: 끝까지 밟고 프로세스를 내린다.
  * 한 단계가 실패해도 다음 단계로 간다 (끄려고 누른 것이다). 긴 일(우분투 설치·예약한 명령의 일·Pocketop 백업)이 돌면 아무것도 끄지 않는다.
- * 안드로이드 클래스를 쓰지 않는다: 기기 일은 {@link Device} (진짜는 {@link AndroidPocketopQuit}, 시험은 가짜).
+ * 안드로이드 클래스를 쓰지 않는다: 기기 일은 {@link Device} (진짜는 {@code screen.AndroidPocketopQuit}, 시험은 가짜).
  */
 public final class PocketopQuit {
     /** 게스트 프로세스에 SIGTERM 을 보낸 뒤 SIGKILL 까지 기다리는 시간 (사용자 12-09 결정 '3초 뒤 강제로') */
@@ -29,7 +29,7 @@ public final class PocketopQuit {
 
     /** 끄는 단계. 차례는 {@link #steps} */
     @NotShown("로그")
-    enum Step {
+    public enum Step {
         RACE("연결 순간 경주 상주 내리기"),
         PACESETTER("기준 화면 풀기"),
         MOONLIGHT("문라이트 끊기·PC 세션 끝내기"),
@@ -47,8 +47,8 @@ public final class PocketopQuit {
         Step(String text) { this.text = text; }
     }
 
-    /** 끄는 일을 실제로 하는 쪽 */
-    interface Device {
+    /** 끄는 일을 실제로 하는 쪽 (진짜는 화면 층의 {@code screen.AndroidPocketopQuit}: 화면·서비스를 만진다, 시험은 가짜) */
+    public interface Device {
         /** 지금 도는 긴 일의 이름 ('우분투 설치', 예약한 명령의 제목 …). 없으면 null */
         String longWork();
         /** 꺼둠 표시를 남긴다 (디스크에 바로) */
@@ -81,7 +81,7 @@ public final class PocketopQuit {
     }
 
     /** 마지막 단계에서 할 일 */
-    enum Last { KILL, REOPEN }
+    public enum Last { KILL, REOPEN }
 
     /**
      * 마지막 단계(프로세스 내리기)에서 할 일 (리뷰 셋째 확인 1). 앞 단계의 뒷 일을 기다리는 사이 사용자가 화면을 다시 열면 꺼둠 표시가 풀린다
@@ -90,7 +90,7 @@ public final class PocketopQuit {
      * @param stillOff 꺼둠 표시가 아직 있다 ({@link #press} 가 처음에 남긴 것)
      * @return 할 일
      */
-    static Last last(boolean stillOff) { return stillOff ? Last.KILL : Last.REOPEN; }
+    public static Last last(boolean stillOff) { return stillOff ? Last.KILL : Last.REOPEN; }
 
     /** 긴 일이 돌 때 머리줄에 띄울 글 */
     static String blocked(String work) { return Texts.get(R.string.pocketop_quit_blocked, work); }
@@ -114,15 +114,21 @@ public final class PocketopQuit {
 
     // ================= 게스트 프로세스 고르기 =================
     /** {@code /proc} 의 프로세스 하나: 실제 uid, 명령 줄 첫 인자, SIGTERM 이 막혀 있는지({@link #deaf}) */
-    record Proc(int pid, int uid, String name, boolean deaf) { }
+    public record Proc(int pid, int uid, String name, boolean deaf) { }
 
     /**
      * 시그널을 보낼 Pocketop uid 의 프로세스들 (pid 차례): 나(self)와 이름이 spare 인 것은 뺀다.
      * 게스트(우분투 프로그램·게스트 adb 서버)는 Pocketop 과 같은 uid 로 돈다 (ADR-0003): 부모를 죽여도 init 으로 옮겨 살아남으므로 하나씩 보낸다.
      * SIGTERM 때는 컴포지터(:wayland)를 뺀다 — 제가 데스크탑을 정상 종료한 뒤 내려간다. SIGKILL 때는 나만 뺀다.
      * 셸 uid(경주 상주)·남의 앱은 고르지 않는다 (보낼 수도 없다)
+     *
+     * @param all   {@code /proc} 에서 읽은 프로세스
+     * @param self  이 프로세스의 pid
+     * @param uid   Pocketop 의 uid
+     * @param spare 빼고 보낼 이름 (컴포지터), 없으면 null
+     * @return 보낼 pid (차례대로)
      */
-    static List<Integer> guests(List<Proc> all, int self, int uid, String spare) {
+    public static List<Integer> guests(List<Proc> all, int self, int uid, String spare) {
         List<Integer> out = new ArrayList<>();
         for (Proc p : all) {
             if (p.uid() != uid || p.pid() == self || p.name().equals(spare)) continue;
@@ -135,15 +141,26 @@ public final class PocketopQuit {
     /**
      * 스스로 끝나기를 기다릴 것들. SIGTERM 이 막힌 것은 들을 수 없으니 기다리지 않고 바로 SIGKILL 로 간다: 앱이 띄운 게스트(소리, 게스트 adb 서버)는
      * 막힌 채 떠서 (F-61), 하나만 남아도 늘 한도를 다 기다렸다. 컴포지터는 막혀 있어도 기다린다 — 시그널이 아니라 시킨 대로 데스크탑을 내리는 중이다
+     *
+     * @param all        {@code /proc} 에서 읽은 프로세스
+     * @param self       이 프로세스의 pid
+     * @param uid        Pocketop 의 uid
+     * @param compositor 막혀 있어도 기다릴 이름 (컴포지터)
+     * @return 기다릴 pid (차례대로)
      */
-    static List<Integer> awaited(List<Proc> all, int self, int uid, String compositor) {
+    public static List<Integer> awaited(List<Proc> all, int self, int uid, String compositor) {
         List<Proc> hearing = new ArrayList<>();
         for (Proc p : all) if (!p.deaf() || p.name().equals(compositor)) hearing.add(p);
         return guests(hearing, self, uid, null);
     }
 
-    /** {@code /proc/<pid>/status} 의 SigBlk(막은 시그널, 16진수)에 SIGTERM(15)이 있는지. 줄이 없거나 읽을 수 없으면 false: 기다린다 */
-    static boolean deaf(String status) {
+    /**
+     * {@code /proc/<pid>/status} 의 SigBlk(막은 시그널, 16진수)에 SIGTERM(15)이 있는지.
+     *
+     * @param status status 파일의 글
+     * @return 막혀 있다. 줄이 없거나 읽을 수 없으면 false (기다린다)
+     */
+    public static boolean deaf(String status) {
         for (String line : status.split("\n")) {
             if (!line.startsWith("SigBlk:")) continue;
             try { return (Long.parseUnsignedLong(line.substring(7).trim(), 16) >> 14 & 1) == 1; } catch (NumberFormatException e) { return false; }
@@ -151,8 +168,11 @@ public final class PocketopQuit {
         return false;
     }
 
-    /** {@code /proc/<pid>/status} 의 Uid 줄의 실제 uid. 없으면 -1 */
-    static int uid(String status) {
+    /**
+     * @param status {@code /proc/<pid>/status} 의 글
+     * @return Uid 줄의 실제 uid. 없으면 -1
+     */
+    public static int uid(String status) {
         for (String line : status.split("\n")) {
             if (!line.startsWith("Uid:")) continue;
             String[] f = line.substring(4).trim().split("\\s+");

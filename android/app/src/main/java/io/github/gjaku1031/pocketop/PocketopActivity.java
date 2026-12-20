@@ -38,7 +38,7 @@ import io.github.gjaku1031.pocketop.headline.PhoneHeadline;
 import io.github.gjaku1031.pocketop.screen.phone.PhoneScreen;
 import io.github.gjaku1031.pocketop.screen.settings.SettingsPage;
 import io.github.gjaku1031.pocketop.screen.terminal.PhoneTerminal;
-import io.github.gjaku1031.pocketop.session.AndroidPocketopQuit;
+import io.github.gjaku1031.pocketop.screen.AndroidPocketopQuit;
 import io.github.gjaku1031.pocketop.session.PocketopOff;
 import io.github.gjaku1031.pocketop.session.PocketopQuit;
 import io.github.gjaku1031.pocketop.session.Session;

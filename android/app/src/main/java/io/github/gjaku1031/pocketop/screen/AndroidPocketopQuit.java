@@ -1,4 +1,4 @@
-package io.github.gjaku1031.pocketop.session;
+package io.github.gjaku1031.pocketop.screen;
 
 import android.content.Context;
 import android.content.Intent;
@@ -12,6 +12,8 @@ import io.github.gjaku1031.pocketop.PocketopService;
 import io.github.gjaku1031.pocketop.R;
 import io.github.gjaku1031.pocketop.RestartActivity;
 import io.github.gjaku1031.pocketop.WatchdogJob;
+import io.github.gjaku1031.pocketop.session.PocketopOff;
+import io.github.gjaku1031.pocketop.session.PocketopQuit;
 import io.github.gjaku1031.pocketop.text.NotShown;
 import io.github.gjaku1031.pocketop.text.Texts;
 
@@ -29,7 +31,7 @@ import java.util.concurrent.atomic.AtomicReference;
 /**
  * 종료 타일의 기기 쪽 ({@link PocketopQuit.Device}, #496). 순서는 {@link PocketopQuit} 가 정하고, 여기는 단계마다 안드로이드·Pocketop 의 일을 한다.
  * 뒷 스레드에서 불리며, 화면·세션 일은 메인 스레드에 넘기고 기다린다. 단계마다 기다림에 상한을 둔다: 끄려고 누른 것이라 하나가 막혀도 다음으로 간다.
- * 로그 태그 {@value #TAG}.
+ * 로그 태그 {@value #TAG}. 화면 층에 둔다: 폰 화면(Activity)을 닫고 서비스·감시 작업을 내리는, 화면에 매인 일이라서다 (docs/layers.md 꼴 4).
  */
 public final class AndroidPocketopQuit implements PocketopQuit.Device {
     static final String TAG = "PocketopQuit";
