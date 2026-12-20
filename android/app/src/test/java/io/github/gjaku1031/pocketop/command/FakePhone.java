@@ -1,6 +1,5 @@
 package io.github.gjaku1031.pocketop.command;
 
-import io.github.gjaku1031.pocketop.mcp.Phone;
 
 import java.util.ArrayList;
 import java.util.List;

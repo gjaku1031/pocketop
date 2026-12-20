@@ -1,4 +1,4 @@
-package io.github.gjaku1031.pocketop.mcp;
+package io.github.gjaku1031.pocketop.command;
 
 import java.util.ArrayList;
 import java.util.List;

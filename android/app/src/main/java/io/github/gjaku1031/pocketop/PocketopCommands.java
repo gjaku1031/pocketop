@@ -9,23 +9,23 @@ import android.util.Log;
 import io.github.gjaku1031.pocketop.failure.ShownFailure;
 import io.github.gjaku1031.pocketop.guest.GuestInstall;
 import io.github.gjaku1031.pocketop.guest.LinuxRuntime;
-import io.github.gjaku1031.pocketop.mcp.Call;
-import io.github.gjaku1031.pocketop.mcp.BackupCommands;
-import io.github.gjaku1031.pocketop.mcp.Command;
-import io.github.gjaku1031.pocketop.mcp.Commands;
-import io.github.gjaku1031.pocketop.mcp.DeveloperCommands;
-import io.github.gjaku1031.pocketop.mcp.FileCommands;
-import io.github.gjaku1031.pocketop.mcp.GuestCommands;
-import io.github.gjaku1031.pocketop.mcp.GuestPath;
-import io.github.gjaku1031.pocketop.mcp.Jobs;
-import io.github.gjaku1031.pocketop.mcp.LogCommands;
-import io.github.gjaku1031.pocketop.mcp.McpStatus;
-import io.github.gjaku1031.pocketop.mcp.MoonlightCommands;
-import io.github.gjaku1031.pocketop.mcp.PacesetterCommands;
-import io.github.gjaku1031.pocketop.mcp.Reply;
-import io.github.gjaku1031.pocketop.mcp.ScreenCalls;
-import io.github.gjaku1031.pocketop.mcp.SettingsCommands;
-import io.github.gjaku1031.pocketop.mcp.UpdateCommands;
+import io.github.gjaku1031.pocketop.command.Call;
+import io.github.gjaku1031.pocketop.command.BackupCommands;
+import io.github.gjaku1031.pocketop.command.Command;
+import io.github.gjaku1031.pocketop.command.Commands;
+import io.github.gjaku1031.pocketop.command.DeveloperCommands;
+import io.github.gjaku1031.pocketop.command.FileCommands;
+import io.github.gjaku1031.pocketop.command.GuestCommands;
+import io.github.gjaku1031.pocketop.command.GuestPath;
+import io.github.gjaku1031.pocketop.command.Jobs;
+import io.github.gjaku1031.pocketop.command.LogCommands;
+import io.github.gjaku1031.pocketop.command.CommandStatus;
+import io.github.gjaku1031.pocketop.command.MoonlightCommands;
+import io.github.gjaku1031.pocketop.command.PacesetterCommands;
+import io.github.gjaku1031.pocketop.command.Reply;
+import io.github.gjaku1031.pocketop.command.ScreenCalls;
+import io.github.gjaku1031.pocketop.command.SettingsCommands;
+import io.github.gjaku1031.pocketop.command.UpdateCommands;
 import io.github.gjaku1031.pocketop.moonlight.MoonlightStream;
 import io.github.gjaku1031.pocketop.moonlight.StreamPc;
 import io.github.gjaku1031.pocketop.moonlight.StreamSettings;
@@ -77,16 +77,16 @@ import java.util.regex.Pattern;
  * 명령은 뒷 스레드에서 돈다. Pocketop 의 것(세션·업데이트·문라이트·화면)은 메인 스레드 것이라 {@link #onMain} 으로 넘겨 부른다.
  * 바뀐 설정은 설정 반영 표({@link io.github.gjaku1031.pocketop.settings.SettingEffects}, #459)가 반영한다: 화면 없이 할 일과, 화면이 떠 있으면 그 화면 할 일.
  */
-final class PocketopMcp {
+final class PocketopCommands {
     static final String TAG = "PocketopCommand";
     /** 메인 스레드의 답을 기다리는 상한 */
     private static final long MAIN_WAIT_SEC = 30;
 
     @android.annotation.SuppressLint("StaticFieldLeak")   // 쥐고 있는 것은 앱 Context 다
-    private static PocketopMcp instance;
+    private static PocketopCommands instance;
 
-    static synchronized PocketopMcp get(Context c) {
-        if (instance == null) instance = new PocketopMcp(c.getApplicationContext());
+    static synchronized PocketopCommands get(Context c) {
+        if (instance == null) instance = new PocketopCommands(c.getApplicationContext());
         return instance;
     }
 
@@ -116,7 +116,7 @@ final class PocketopMcp {
     /** 지금 살아 있는 화면 (없으면 null). 메인 스레드에서만 읽고 쓴다 */
     private PocketopActivity activity;
 
-    private PocketopMcp(Context app) {
+    private PocketopCommands(Context app) {
         this.app = app;
         notices = AndroidNotices.of(app).notices;
         phone = new NoticePhone(notices);
@@ -153,8 +153,8 @@ final class PocketopMcp {
     private void offerUpdates() {
         if (offer != null) return;
         offer = new io.github.gjaku1031.pocketop.update.UpdateOffer(Updater.get(app), new io.github.gjaku1031.pocketop.update.UpdateOffer.Port() {
-            @Override public boolean monitorOpen() { return PocketopMcp.this.monitorOpen(); }
-            @Override public void ask(PocketopRequest r, Consumer<Outcome> answer) { PocketopMcp.this.ask(r, answer); }
+            @Override public boolean monitorOpen() { return PocketopCommands.this.monitorOpen(); }
+            @Override public void ask(PocketopRequest r, Consumer<Outcome> answer) { PocketopCommands.this.ask(r, answer); }
             @Override public void withdraw(String key) { notices.withdraw(key); }
             @Override public void failed(String text) { if (activity != null) activity.toast(PhoneHeadline.Toast.WARN, text); }
         });
@@ -307,7 +307,7 @@ final class PocketopMcp {
             MonitorPacesetter p = MonitorPacesetter.of(app);
             sb.append(Texts.get(R.string.pace_line, p.status().sub())).append(p.detail().isEmpty() ? "" : " — " + p.detail()).append('\n');
             sb.append(Texts.get(R.string.pocketop_moonlight, s.moonlight().status())).append('\n');
-            String w = McpStatus.waiting(), j = McpStatus.lastJob();
+            String w = CommandStatus.waiting(), j = CommandStatus.lastJob();
             sb.append(Texts.get(R.string.pocketop_waiting, w == null ? Texts.get(R.string.pocketop_none) : w)).append('\n');
             sb.append(Texts.get(R.string.pocketop_last_job, j == null ? Texts.get(R.string.pocketop_none) : j));
             return sb.toString();
@@ -390,7 +390,7 @@ final class PocketopMcp {
                     + (bad.isEmpty() ? "" : " " + Texts.get(R.string.pocketop_settings_skipped, bad.size(), String.join(", ", bad.subList(0, Math.min(8, bad.size()))) + (bad.size() > 8 ? " …" : "")));
         }
 
-        @Override public void restartPocketop() { PocketopMcp.this.restartPocketop(); }
+        @Override public void restartPocketop() { PocketopCommands.this.restartPocketop(); }
 
         @Override public void installFont(byte[] font) throws IOException {
             File tmp = new File(app.getFilesDir(), "font.ttf.new"), to = new File(app.getFilesDir(), "font.ttf");
@@ -516,7 +516,7 @@ final class PocketopMcp {
 
         @Override public void askInstall(int version) {
             String text = Texts.get(R.string.notice_install_text);
-            if (onMain(PocketopMcp.this::monitorOpen)) text += "\n\n" + Texts.get(R.string.update_closes_programs);
+            if (onMain(PocketopCommands.this::monitorOpen)) text += "\n\n" + Texts.get(R.string.update_closes_programs);
             notices.post(PocketopRequest.act(ASK_INSTALL, Texts.get(R.string.notice_install_title, version), text,
                     Texts.get(R.string.notice_install_yes)), a -> { if (a.outcome() == Outcome.ALLOWED) main.post(() -> up().reopenInstall(app)); });
         }
@@ -538,11 +538,11 @@ final class PocketopMcp {
     }
 
     // ================= 우분투 =================
-    private final io.github.gjaku1031.pocketop.mcp.UbuntuFacts facts = new io.github.gjaku1031.pocketop.mcp.UbuntuFacts() {
+    private final io.github.gjaku1031.pocketop.command.UbuntuFacts facts = new io.github.gjaku1031.pocketop.command.UbuntuFacts() {
         @Override public String lastBackup() {
             return io.github.gjaku1031.pocketop.guest.LastBackup.text(io.github.gjaku1031.pocketop.guest.LastBackup.at(app), System.currentTimeMillis(), java.time.ZoneId.systemDefault());
         }
-        @Override public boolean monitorOpen() { return onMain(PocketopMcp.this::monitorOpen); }
+        @Override public boolean monitorOpen() { return onMain(PocketopCommands.this::monitorOpen); }
         @Override public String fileName(String picked) { return io.github.gjaku1031.pocketop.guest.Backup.displayName(app, android.net.Uri.parse(picked)); }
     };
 

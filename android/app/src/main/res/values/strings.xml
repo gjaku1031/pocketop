@@ -236,7 +236,7 @@
     <string name="fail_memory">Not enough memory. Close other apps and try again</string>
     <string name="fail_other">Unknown reason. For details, use Export logs in Settings &gt; Updates and about</string>
 
-    <!-- 명령 코어의 답과 진행 (mcp/Commands, Call, GuestPath). 폰 알림에도 나온다 -->
+    <!-- 명령 코어의 답과 진행 (command/Commands, Call, GuestPath). 폰 알림에도 나온다 -->
     <string name="cmd_missing">Usage: %1$s — %2$s is missing</string>
     <string name="cmd_stopped">%1$s: cancelled</string>
     <string name="cmd_failed">%1$s failed</string>
@@ -244,11 +244,11 @@
     <string name="cmd_bool">%1$s must be true or false: %2$s</string>
     <string name="cmd_path_empty">The path is empty</string>
 
-    <!-- 사람의 답을 기다리는 일 (mcp/McpStatus): 폰 머리줄과 pocketop status 에 -->
+    <!-- 사람의 답을 기다리는 일 (command/CommandStatus): 폰 머리줄과 pocketop status 에 -->
     <string name="wait_one">A command is waiting for an answer: %1$s</string>
     <string name="wait_more">A command is waiting for an answer: %1$s and %2$d more</string>
 
-    <!-- 예약한 일의 상태와 결과 (mcp/Jobs): 폰 머리줄과 pocketop status 에 -->
+    <!-- 예약한 일의 상태와 결과 (command/Jobs): 폰 머리줄과 pocketop status 에 -->
     <string name="job_installed">Installed (version %1$d)</string>
     <string name="job_not_installed">Not installed (still version %1$d). Check pocketop update status</string>
     <string name="job_interrupted">Pocketop restarted before it finished (last progress: %1$s)</string>
@@ -261,7 +261,7 @@
     <string name="job_doing">in progress</string>
 
 
-    <!-- 우분투 명령의 설명과 답 (mcp/GuestCommands) -->
+    <!-- 우분투 명령의 설명과 답 (command/GuestCommands) -->
     <string name="ubuntu_status_title">Ubuntu status</string>
     <string name="ubuntu_status_desc">Install state of the guest Ubuntu: base version, guest revision (applied/wanted by Pocketop — an update is needed if they differ), desktop, and any install job running now.</string>
     <string name="ubuntu_refresh_title">Update Ubuntu</string>
@@ -277,7 +277,7 @@
     <string name="ubuntu_failed">%1$s failed: %2$s\nEnd of the log:\n%3$s</string>
     <string name="ubuntu_done">%1$s: done. %2$s</string>
 
-    <!-- 업데이트 명령의 설명과 답 (mcp/UpdateCommands) -->
+    <!-- 업데이트 명령의 설명과 답 (command/UpdateCommands) -->
     <string name="update_status_title">Update status</string>
     <string name="update_status_desc">Installed Pocketop version, whether a new version is available, download and install state, and whether there is a token and how many days until it expires.</string>
     <string name="update_check_title">Check for updates</string>
@@ -308,7 +308,7 @@
     <string name="token_unneeded_title">Update token no longer needed</string>
     <string name="token_unneeded_text">The repository is public, so updates work without a token. Remove the token here and revoke it on GitHub</string>
 
-    <!-- 백업 명령의 설명과 답 (mcp/BackupCommands) -->
+    <!-- 백업 명령의 설명과 답 (command/BackupCommands) -->
     <string name="backup_export_title">Export Pocketop backup</string>
     <string name="backup_password_new">Choose a backup password</string>
     <string name="backup_password_new_hint">New password (at least %1$d characters; can’t be recovered)</string>
@@ -327,7 +327,7 @@
     <string name="backup_imported">Imported from %1$s. Pocketop was restarted</string>
     <string name="backup_imported_notice">Backup imported</string>
 
-    <!-- 파일로 주고받는 명령의 설명과 답 (mcp/FileCommands) -->
+    <!-- 파일로 주고받는 명령의 설명과 답 (command/FileCommands) -->
     <string name="file_settings_export_title">Export settings</string>
     <string name="file_settings_export_desc">Write Pocketop settings and game streaming settings (quality and paired PCs) to one JSON file (tokens and ssh keys are not included). path is a guest path (phone storage is /sdcard/…).</string>
     <string name="file_settings_export_arg">Guest path of the file to write (for example ~/pocketop-settings.json)</string>
@@ -346,7 +346,7 @@
     <string name="file_theme_arg_name">Theme name (“Imported theme N” if empty)</string>
     <string name="file_theme_done">Color theme imported and applied: %1$s</string>
 
-    <!-- 문라이트 명령의 설명과 답 (mcp/MoonlightCommands, PocketopMcp) -->
+    <!-- 문라이트 명령의 설명과 답 (command/MoonlightCommands, PocketopCommands) -->
     <string name="moon_cmd_status_title">Game streaming status</string>
     <string name="moon_cmd_status_desc">State of game streaming (connected or not), the paired streaming PCs and the selected one, and the current quality settings.</string>
     <string name="moon_cmd_status">%1$s\n\nStreaming PCs:\n%2$s\n\nQuality settings (pocketop stream set):\n%3$s</string>
@@ -389,7 +389,7 @@
     <string name="moon_set_margin">Display margin in ms (0–16)</string>
     <string name="moon_set_slack">Slack for late frames in ms (0–60, default 16)</string>
 
-    <!-- 로그 명령의 설명과 답 (mcp/LogCommands) -->
+    <!-- 로그 명령의 설명과 답 (command/LogCommands) -->
     <string name="log_app">the whole Pocketop app (logcat)</string>
     <string name="log_terminal">phone terminal and key routing</string>
     <string name="log_desktop">Ubuntu desktop, compositor and sound (logcat)</string>
@@ -415,7 +415,7 @@
     <string name="log_export_desc">Save the same content as “Report a problem” (device, monitor, changed settings, the last 30 minutes of the app log, Ubuntu logs) as one file in the phone’s Download/Pocketop folder. Passwords, addresses and names are hidden. The guest sees it in /sdcard/Download/Pocketop/.</string>
     <string name="log_exported">Logs saved: %1$s (review before sharing)</string>
 
-    <!-- 기준 화면 명령의 설명과 답 (mcp/PacesetterCommands, PocketopMcp) -->
+    <!-- 기준 화면 명령의 설명과 답 (command/PacesetterCommands, PocketopCommands) -->
     <string name="pace_status_title">Reference display status</string>
     <string name="pace_status_desc">Whether the reference display (the display Android times its frames to) is the monitor, and if not, why and what to do. Turn it on or off with pocketop settings set pacesetter on|off.</string>
     <string name="pace_apply_title">Set reference display again</string>
@@ -431,7 +431,7 @@
     <string name="pace_setting_off">(setting pacesetter = off)</string>
     <string name="pace_not_monitor">A monitor is connected but isn’t the reference display</string>
 
-    <!-- 설정 명령의 설명과 답 (mcp/SettingsCommands) -->
+    <!-- 설정 명령의 설명과 답 (command/SettingsCommands) -->
     <string name="set_list_title">List settings</string>
     <string name="set_list_desc">Show every Pocketop setting with its current value, default and allowed values. Call this before changing a setting.</string>
     <string name="set_get_title">Show setting</string>
@@ -560,7 +560,7 @@
     <string name="upd_cancelled">Install cancelled</string>
     <string name="upd_install_failed">Install failed</string>
 
-    <!-- pocketop status 와 명령의 답 (PocketopMcp) -->
+    <!-- pocketop status 와 명령의 답 (PocketopCommands) -->
     <string name="pocketop_status_title">Pocketop status</string>
     <string name="pocketop_status_desc">Everything about Pocketop at a glance: version, monitor app, Ubuntu, updates, reference display, game streaming, anything waiting for the user, and the result of the last scheduled job. Good to call before doing anything else.</string>
     <string name="pocketop_none">none</string>
@@ -1148,7 +1148,7 @@
     <string name="notice_dex_text">Pocketop can’t show the desktop while DeX uses the monitor. Turn off DeX and its auto start in Settings › Connected devices › Samsung DeX.</string>
     <string name="notice_dex_text_renewed">Pocketop can’t show the desktop while DeX uses the monitor. Choose mirroring in Settings › Connected devices › Samsung DeX › Connected display.</string>
 
-    <!-- 설정의 우분투 묶음과 그 명령 (SettingsUbuntu, mcp/GuestCommands·BackupCommands, #17) -->
+    <!-- 설정의 우분투 묶음과 그 명령 (SettingsUbuntu, command/GuestCommands·BackupCommands, #17) -->
     <string name="backup_picked">the chosen file</string>
     <string name="backup_never">none yet</string>
     <string name="backup_today">today</string>

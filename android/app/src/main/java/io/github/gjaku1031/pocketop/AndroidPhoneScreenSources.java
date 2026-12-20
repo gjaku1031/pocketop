@@ -47,9 +47,9 @@ final class AndroidPhoneScreenSources {
         AudioManager am = (AudioManager) act.getSystemService(android.content.Context.AUDIO_SERVICE);
         return new PhoneScreenGather.Sources(
                 // 명령이 사람 답을 기다리는지: 폰 모달의 허용·입력 (#302)
-                source(() -> io.github.gjaku1031.pocketop.mcp.McpStatus.waiting() != null, c -> {
-                    io.github.gjaku1031.pocketop.mcp.McpStatus.addObserver(c);
-                    return () -> io.github.gjaku1031.pocketop.mcp.McpStatus.removeObserver(c);
+                source(() -> io.github.gjaku1031.pocketop.command.CommandStatus.waiting() != null, c -> {
+                    io.github.gjaku1031.pocketop.command.CommandStatus.addObserver(c);
+                    return () -> io.github.gjaku1031.pocketop.command.CommandStatus.removeObserver(c);
                 }),
                 // 우분투 상태는 파일을 읽는다 (#230). 설치 일이 시작되고 끝날 때, rootfs 가 들어갈 때 알린다 (#71)
                 source(() -> {

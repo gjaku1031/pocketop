@@ -1,4 +1,4 @@
-package io.github.gjaku1031.pocketop.mcp;
+package io.github.gjaku1031.pocketop.command;
 
 /** 우분투를 지우거나 덮는 명령이 묻기 전에 사람에게 알려 줄 사실 (#17). 명령의 뒷 스레드에서 불린다 */
 public interface UbuntuFacts {

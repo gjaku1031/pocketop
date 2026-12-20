@@ -236,7 +236,7 @@
     <string name="fail_memory">메모리 부족. 다른 앱을 닫고 다시 시도하십시오</string>
     <string name="fail_other">이유를 알 수 없음. 자세한 내용은 설정 &gt; 업데이트와 정보 &gt; ‘로그 내보내기’</string>
 
-    <!-- 명령 코어의 답과 진행 (mcp/Commands, Call, GuestPath). 폰 알림에도 나온다 -->
+    <!-- 명령 코어의 답과 진행 (command/Commands, Call, GuestPath). 폰 알림에도 나온다 -->
     <string name="cmd_missing">쓰는 법: %1$s — %2$s 없음</string>
     <string name="cmd_stopped">%1$s: 취소됨</string>
     <string name="cmd_failed">%1$s 실패</string>
@@ -244,11 +244,11 @@
     <string name="cmd_bool">%1$s은(는) true 또는 false여야 합니다: %2$s</string>
     <string name="cmd_path_empty">경로가 비어 있음</string>
 
-    <!-- 사람의 답을 기다리는 일 (mcp/McpStatus): 폰 머리줄과 pocketop status 에 -->
+    <!-- 사람의 답을 기다리는 일 (command/CommandStatus): 폰 머리줄과 pocketop status 에 -->
     <string name="wait_one">명령이 답을 기다리는 중: %1$s</string>
     <string name="wait_more">명령이 답을 기다리는 중: %1$s 외 %2$d건</string>
 
-    <!-- 예약한 일의 상태와 결과 (mcp/Jobs): 폰 머리줄과 pocketop status 에 -->
+    <!-- 예약한 일의 상태와 결과 (command/Jobs): 폰 머리줄과 pocketop status 에 -->
     <string name="job_installed">설치됨 (버전 %1$d)</string>
     <string name="job_not_installed">설치 안 됨 (지금 버전 %1$d). pocketop update status로 확인</string>
     <string name="job_interrupted">끝나기 전에 Pocketop이 다시 시작됨 (마지막 진행: %1$s)</string>
@@ -261,7 +261,7 @@
     <string name="job_doing">하는 중</string>
 
 
-    <!-- 우분투 명령의 설명과 답 (mcp/GuestCommands) -->
+    <!-- 우분투 명령의 설명과 답 (command/GuestCommands) -->
     <string name="ubuntu_status_title">우분투 상태</string>
     <string name="ubuntu_status_desc">게스트 우분투의 설치 상태: 우분투 base 버전, 게스트 판(적용된 것/Pocketop이 바라는 것 — 다르면 갱신이 필요하다), 데스크톱, 지금 도는 설치 일.</string>
     <string name="ubuntu_refresh_title">우분투 갱신</string>
@@ -277,7 +277,7 @@
     <string name="ubuntu_failed">%1$s 실패: %2$s\n로그 끝:\n%3$s</string>
     <string name="ubuntu_done">%1$s 끝. %2$s</string>
 
-    <!-- 업데이트 명령의 설명과 답 (mcp/UpdateCommands) -->
+    <!-- 업데이트 명령의 설명과 답 (command/UpdateCommands) -->
     <string name="update_status_title">업데이트 상태</string>
     <string name="update_status_desc">설치된 Pocketop 버전, 새 버전이 있는지, 받기·설치 상태, 토큰이 있는지와 만료까지 남은 날.</string>
     <string name="update_check_title">업데이트 확인</string>
@@ -308,7 +308,7 @@
     <string name="token_unneeded_title">업데이트 토큰이 더는 필요하지 않음</string>
     <string name="token_unneeded_text">Pocketop 저장소가 공개되어 토큰 없이 업데이트와 확장 목록을 받음. 이 폰의 토큰을 지우고 GitHub 설정에서도 폐기 권장</string>
 
-    <!-- 백업 명령의 설명과 답 (mcp/BackupCommands) -->
+    <!-- 백업 명령의 설명과 답 (command/BackupCommands) -->
     <string name="backup_export_title">Pocketop 백업 내보내기</string>
     <string name="backup_password_new">백업 비밀번호 정하기</string>
     <string name="backup_password_new_hint">새 비밀번호 (%1$d자 이상, 잊으면 복구 불가)</string>
@@ -327,7 +327,7 @@
     <string name="backup_imported">%1$s에서 가져옴. Pocketop 다시 시작됨</string>
     <string name="backup_imported_notice">백업 가져옴</string>
 
-    <!-- 파일로 주고받는 명령의 설명과 답 (mcp/FileCommands) -->
+    <!-- 파일로 주고받는 명령의 설명과 답 (command/FileCommands) -->
     <string name="file_settings_export_title">설정 내보내기</string>
     <string name="file_settings_export_desc">Pocketop 설정과 게임 스트리밍 설정(화질·페어링한 PC 기록)을 JSON 파일 하나로 쓴다 (토큰·ssh 키는 담지 않는다). path는 게스트 경로 (폰 저장소는 /sdcard/…).</string>
     <string name="file_settings_export_arg">쓸 파일의 게스트 경로 (예: ~/pocketop-settings.json)</string>
@@ -346,7 +346,7 @@
     <string name="file_theme_arg_name">테마 이름 (비우면 \'가져온 테마 N\')</string>
     <string name="file_theme_done">색 테마를 가져와 적용: %1$s</string>
 
-    <!-- 문라이트 명령의 설명과 답 (mcp/MoonlightCommands, PocketopMcp) -->
+    <!-- 문라이트 명령의 설명과 답 (command/MoonlightCommands, PocketopCommands) -->
     <string name="moon_cmd_status_title">게임 스트리밍 상태</string>
     <string name="moon_cmd_status_desc">게임 스트리밍의 상태(연결·끊김), 페어링한 스트림 PC 목록과 고른 PC, 화질 설정의 지금 값.</string>
     <string name="moon_cmd_status">%1$s\n\n스트림 PC:\n%2$s\n\n화질 설정 (pocketop stream set):\n%3$s</string>
@@ -389,7 +389,7 @@
     <string name="moon_set_margin">표시 여유 ms (0~16)</string>
     <string name="moon_set_slack">늦음 받이 ms (0~60, 기본 16)</string>
 
-    <!-- 로그 명령의 설명과 답 (mcp/LogCommands) -->
+    <!-- 로그 명령의 설명과 답 (command/LogCommands) -->
     <string name="log_app">Pocketop 앱 전체 (logcat)</string>
     <string name="log_terminal">폰 터미널·키 갈래</string>
     <string name="log_desktop">우분투 데스크톱·컴포지터·소리 (logcat)</string>
@@ -415,7 +415,7 @@
     <string name="log_export_desc">문제 보고와 같은 내용(기기, 모니터, 바꾼 설정, 앱 로그 30분, 우분투 로그)을 파일 하나로 폰의 다운로드/Pocketop 폴더에 만든다. 비밀번호·주소·이름은 가린다. 게스트에서는 /sdcard/Download/Pocketop/에 보인다.</string>
     <string name="log_exported">로그 저장됨: %1$s (보내기 전에 열어 보고 개인 정보 삭제 권장)</string>
 
-    <!-- 기준 화면 명령의 설명과 답 (mcp/PacesetterCommands, PocketopMcp) -->
+    <!-- 기준 화면 명령의 설명과 답 (command/PacesetterCommands, PocketopCommands) -->
     <string name="pace_status_title">기준 화면 상태</string>
     <string name="pace_status_desc">기준 화면(안드로이드가 박자를 맞추는 화면)이 모니터인지, 아니면 왜 아닌지와 할 일. 켜기·끄기는 pocketop settings set pacesetter on|off.</string>
     <string name="pace_apply_title">기준 화면 다시 걸기</string>
@@ -431,7 +431,7 @@
     <string name="pace_setting_off">(설정 pacesetter = off)</string>
     <string name="pace_not_monitor">모니터가 연결되어 있지만 기준 화면이 아님</string>
 
-    <!-- 설정 명령의 설명과 답 (mcp/SettingsCommands) -->
+    <!-- 설정 명령의 설명과 답 (command/SettingsCommands) -->
     <string name="set_list_title">설정 목록</string>
     <string name="set_list_desc">Pocketop 설정의 모든 키와 지금 값·기본값·넣을 수 있는 값을 보여 준다. 설정을 바꾸기 전에 먼저 부른다.</string>
     <string name="set_get_title">설정 보기</string>
@@ -560,7 +560,7 @@
     <string name="upd_cancelled">설치 취소됨</string>
     <string name="upd_install_failed">설치 실패</string>
 
-    <!-- pocketop status 와 명령의 답 (PocketopMcp) -->
+    <!-- pocketop status 와 명령의 답 (PocketopCommands) -->
     <string name="pocketop_status_title">Pocketop 상태</string>
     <string name="pocketop_status_desc">Pocketop 전체 상태 한눈에: 버전, 모니터 앱, 우분투, 업데이트, 기준 화면, 게임 스트리밍, 사람의 답을 기다리는 일, 마지막으로 예약한 일의 결과. 무엇이든 하기 전에 먼저 부르면 좋다.</string>
     <string name="pocketop_none">없음</string>
@@ -1148,7 +1148,7 @@
     <string name="notice_dex_text">DeX가 모니터를 쓰는 동안 데스크톱을 띄울 수 없습니다. DeX를 끄고, 설정 › 기기 간 연결 › Samsung DeX에서 자동 시작도 끄십시오.</string>
     <string name="notice_dex_text_renewed">DeX가 모니터를 쓰는 동안 데스크톱을 띄울 수 없습니다. 설정 › 기기 간 연결 › Samsung DeX › 연결된 디스플레이에서 미러링을 선택하십시오.</string>
 
-    <!-- 설정의 우분투 묶음과 그 명령 (SettingsUbuntu, mcp/GuestCommands·BackupCommands, #17) -->
+    <!-- 설정의 우분투 묶음과 그 명령 (SettingsUbuntu, command/GuestCommands·BackupCommands, #17) -->
     <string name="backup_picked">고른 파일</string>
     <string name="backup_never">아직 없음</string>
     <string name="backup_today">오늘</string>

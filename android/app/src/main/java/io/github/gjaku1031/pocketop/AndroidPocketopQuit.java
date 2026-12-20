@@ -53,7 +53,7 @@ final class AndroidPocketopQuit implements PocketopQuit.Device {
     /** 메인 스레드에서 불린다 ({@link PocketopQuit#press}) */
     @Override public String longWork() {
         if (io.github.gjaku1031.pocketop.guest.GuestInstall.get(app).running()) return Texts.get(R.string.pocketop_quit_ubuntu);
-        String job = PocketopMcp.get(app).runningJob();
+        String job = PocketopCommands.get(app).runningJob();
         if (job != null) return job;
         if (((PocketopApp) app).backups().busy()) return Texts.get(R.string.pocketop_quit_backup);   // 백업 진행 module (#480): 내보내기·가져오기·시험 풀기
         return null;
@@ -111,7 +111,7 @@ final class AndroidPocketopQuit implements PocketopQuit.Device {
     @NotShown("종료 단계의 로그")
     private String update() throws Exception {
         io.github.gjaku1031.pocketop.update.Updater u = io.github.gjaku1031.pocketop.update.Updater.get(app);
-        if (!onMain(() -> { boolean ready = PocketopMcp.get(app).updateAtQuit(); if (ready) u.install(); return ready; })) return "없음";
+        if (!onMain(() -> { boolean ready = PocketopCommands.get(app).updateAtQuit(); if (ready) u.install(); return ready; })) return "없음";
         long until = System.currentTimeMillis() + UPDATE_MS;
         while (System.currentTimeMillis() < until && u.state().phase == io.github.gjaku1031.pocketop.update.UpdateState.Phase.INSTALLING) Thread.sleep(200);
         return "설치하지 않음 (" + u.state().phase + ")";

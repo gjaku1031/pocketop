@@ -83,7 +83,7 @@ final class PhoneScreenGather {
     }
 
     /** 원천 전부 */
-    record Sources(Source<Boolean> mcpWaiting, Source<Guest> guest, Source<Pacer> pacer, Source<Capture> capture,
+    record Sources(Source<Boolean> commandWaiting, Source<Guest> guest, Source<Pacer> pacer, Source<Capture> capture,
                    Source<Moonlight> moonlight, Source<MediaInUse.Snapshot> media,
                    /* 머리줄 module 의 잠깐 알림·진행 글: 값은 그리는 쪽이 머리줄 module 에서 읽는다, 바뀜만 */ Source<?> toasts,
                    Source<MonitorApp> app, /* 데스크탑이 뜨지 않는다 (#114) */ Source<Boolean> desktopFailed, Source<Settings> settings, Source<Audio> audio,
@@ -91,7 +91,7 @@ final class PhoneScreenGather {
                    Source<Display> display, /* 도는 주사율 (#270) */ Source<Double> refreshHz, /* 꽂힌 것은 보이는데 모니터가 없다 (#143) */ Source<Boolean> cable, Source<DesktopLimit> desktopLimit, /* Pocketop 알림 (#16) */ Source<NoticeBoard> notices, Source<Mine> mine,
                    /* 설정 페이지가 보일 때만 읽는다 (#15) */ Source<SettingsPage.Values> settingsPage) {
         List<Source<?>> all() {
-            return List.of(mcpWaiting, guest, pacer, capture, moonlight, media, toasts, app, desktopFailed, settings, audio, mics, cams, display, refreshHz, cable, desktopLimit, notices, mine, settingsPage);
+            return List.of(commandWaiting, guest, pacer, capture, moonlight, media, toasts, app, desktopFailed, settings, audio, mics, cams, display, refreshHz, cable, desktopLimit, notices, mine, settingsPage);
         }
     }
 
@@ -212,7 +212,7 @@ final class PhoneScreenGather {
     MonitorSummary monitor() { return monitor(src.settings.read()); }
 
     private PhoneHeadline.State headline(Guest guest, Capture capture, Moonlight moon, Pacer pacer) {
-        return new PhoneHeadline.State(src.mcpWaiting.read(), guest.headline(), pacer.status(), pacer.missesMonitor())
+        return new PhoneHeadline.State(src.commandWaiting.read(), guest.headline(), pacer.status(), pacer.missesMonitor())
                 .pairingLost(pacer.pairingLost()).keyboardOff(!capture.keyboard()).wifiNap(moon.wifiNap(), moon.napMobileData()).vpnLoss(moon.vpnLoss()).media(src.media.read());
     }
 

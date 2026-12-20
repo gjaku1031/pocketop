@@ -8,10 +8,10 @@
  *        ▼
  *  CommandSocket ── 첫 줄 토큰(CommandToken) ── 요청 {"argv":[…]}
  *        ▼
- *  Exchange(입구 = GUEST)        ◀── adb 디버그 인텐트 pocketop "…" 도 같은 길 (입구 = ADB, PocketopMcp.debug)
+ *  Exchange(입구 = GUEST)        ◀── adb 디버그 인텐트 pocketop "…" 도 같은 길 (입구 = ADB, PocketopCommands.debug)
  *        │  Commands.parse(argv): 가장 긴 명령 이름 + 인자, NotCommands 에 걸리면 끝 6
  *        ▼
- *  Commands.run ── Gate.refuse(명령, 입구): 등급 검사 한 곳 ── Command 의 몸통 (mcp/*Commands, 기능의 Port)
+ *  Commands.run ── Gate.refuse(명령, 입구): 등급 검사 한 곳 ── Command 의 몸통 (command/*Commands, 기능의 Port)
  *        ▼
  *  Reply(ok·exit·text) ─▶ {"progress":…} 줄들, 끝 줄 {"ok","exit","command","text"}
  * </pre>

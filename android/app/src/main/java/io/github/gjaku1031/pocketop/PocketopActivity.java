@@ -275,7 +275,7 @@ public class PocketopActivity extends Activity implements Session.Ui, MouseContr
         // 살아 있는 세션이 있으면 다시 붙고, 없으면 만든다. 순서는 Session.attach 가 정한다
         session.attach(this);
         session.apps().attach(appScreen, desktopApp);
-        PocketopMcp.get(this).attach(this);   // 명령의 백업·상태가 이 화면을 본다 (#302)
+        PocketopCommands.get(this).attach(this);   // 명령의 백업·상태가 이 화면을 본다 (#302)
         io.github.gjaku1031.pocketop.settings.SettingEffects.of(this).attach(settingScreen);   // 바뀐 설정을 이 화면에 바로 (#459)
         session.moonlight().setListener(streamListener);
         clips = new io.github.gjaku1031.pocketop.clip.ClipboardHub(this, gui, session.moonlight());
@@ -386,7 +386,7 @@ public class PocketopActivity extends Activity implements Session.Ui, MouseContr
         // 세션은 끝내지 않는다: 떨어진다고만 알린다. 문라이트 스트림도 그대로 이어진다 (Surface 는 위에서 이미 돌려줬다)
         session.apps().detach(appScreen);
         session.detach(this);
-        PocketopMcp.get(this).detach(this);
+        PocketopCommands.get(this).detach(this);
         io.github.gjaku1031.pocketop.settings.SettingEffects.of(this).detach(settingScreen);
         io.github.gjaku1031.pocketop.guest.GuestInstall.get(this).clearGuestUsers(guestUsers);
         super.onDestroy();

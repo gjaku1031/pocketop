@@ -1,7 +1,6 @@
-package io.github.gjaku1031.pocketop.mcp;
+package io.github.gjaku1031.pocketop.command;
 
 import io.github.gjaku1031.pocketop.R;
-import io.github.gjaku1031.pocketop.command.Grade;
 import io.github.gjaku1031.pocketop.failure.ShownFailure;
 import io.github.gjaku1031.pocketop.text.Texts;
 

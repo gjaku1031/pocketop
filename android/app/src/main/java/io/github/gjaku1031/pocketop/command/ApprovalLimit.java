@@ -8,7 +8,7 @@ import java.util.function.LongSupplier;
 /**
  * 폰 허용 창의 쏟아짐 막기 (리뷰 R2): 입구 하나(게스트 소켓·adb·원격 통로)에서 온 허용 요청은 한 번에 하나만 기다리고,
  * 잇달아 {@link #DENIALS} 번 거절되면 {@link #PAUSE_MS} 동안 묻지 않는다. 막으면 끝 코드 {@link Exit#TOO_OFTEN}.
- * 스크립트가 같은 위험한 명령을 거듭 불러 사람이 지쳐 '허용' 을 누르게 하는 길을 좁힌다. 입구마다 하나를 두어({@code mcp.Commands})
+ * 스크립트가 같은 위험한 명령을 거듭 불러 사람이 지쳐 '허용' 을 누르게 하는 길을 좁힌다. 입구마다 하나를 두어({@code command.Commands})
  * 한 입구의 프로그램이 다른 입구의 허용을 막지 않는다. 폰 화면에서 사람이 누른 것은 세지 않는다.
  * 안드로이드 API 를 쓰지 않는다 (ApprovalLimitTest). 아무 스레드에서나.
  */

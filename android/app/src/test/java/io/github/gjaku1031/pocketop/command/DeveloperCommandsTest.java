@@ -1,6 +1,5 @@
-package io.github.gjaku1031.pocketop.mcp;
+package io.github.gjaku1031.pocketop.command;
 
-import io.github.gjaku1031.pocketop.command.Entrance;
 import static org.junit.jupiter.api.Assertions.*;
 
 import io.github.gjaku1031.pocketop.R;

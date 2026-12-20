@@ -12,7 +12,7 @@ import java.util.List;
  * 명령으로 두지 않는 일 (등급 넷째, 사용자 12-20): 폰 화면에서 사람이 할 때만 된다. 어떤 입구(게스트 명령·adb)로도,
  * 설정 키로 돌아서도 하지 못한다. 막는 자리는 셋이다.
  * <ul>
- * <li>명령의 선언: 이 일을 하는 명령은 {@link Grade#SCREEN} 으로만 둔다 ({@code developer_on}). {@code mcp.Commands#add} 가 어긋난 선언을 막는다.</li>
+ * <li>명령의 선언: 이 일을 하는 명령은 {@link Grade#SCREEN} 으로만 둔다 ({@code developer_on}). {@code command.Commands#add} 가 어긋난 선언을 막는다.</li>
  * <li>명령줄: 여기 적은 낱말로 부르면 모르는 명령이 아니라 "폰에서 하는 일" 이라고 답한다 ({@link Exit#NOT_A_COMMAND}).</li>
  * <li>설정 열쇠: 이 일을 켜는 설정 열쇠({@link Item#setting})는 명령으로 바뀌지 않는 열쇠({@code settings.CommandLocked})다.
  *     {@code settings set}·{@code reset} 은 값과 상관없이 끝 코드 6, {@code reset-all}·설정 가져오기·백업 가져오기는 지금 값을 둔다.</li>

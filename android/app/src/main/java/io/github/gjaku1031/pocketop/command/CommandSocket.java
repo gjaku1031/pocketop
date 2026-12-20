@@ -64,7 +64,7 @@ public final class CommandSocket {
         s.setSoTimeout(REQUEST_MS);
         if (!auth.check(readLine(in, MAX_TOKEN_LINE))) {
             Log.w(TAG, "거절: 토큰이 없거나 다름");
-            send(out, Exchange.end(null, io.github.gjaku1031.pocketop.mcp.Reply.fail(
+            send(out, Exchange.end(null, io.github.gjaku1031.pocketop.command.Reply.fail(
                     io.github.gjaku1031.pocketop.text.Texts.get(io.github.gjaku1031.pocketop.R.string.cli_bad_token), Exit.USAGE)));
             return;
         }

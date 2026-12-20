@@ -47,7 +47,7 @@ class LogOutletTest {
     }
 
     @Test void logcat_을_읽는_곳은_보고와_log_read_뿐이다() throws IOException {
-        assertEquals(Set.of("AndroidReport.java", "PocketopMcp.java"), having("\"logcat\""));
+        assertEquals(Set.of("AndroidReport.java", "PocketopCommands.java"), having("\"logcat\""));
         assertEquals(Set.of(), having("\"logcat -"));
     }
 
@@ -134,7 +134,7 @@ class LogOutletTest {
     }
 
     @Test void 로그_내보내기는_문제_보고를_저장한다() throws IOException {
-        assertTrue(Files.readString(SRC.resolve("PocketopMcp.java")).contains("AndroidReport.save(app, AndroidReport.collect(app, monitor))"));
+        assertTrue(Files.readString(SRC.resolve("PocketopCommands.java")).contains("AndroidReport.save(app, AndroidReport.collect(app, monitor))"));
     }
 
     @Test void 보고는_가리기를_거쳐서만_만들어진다() {

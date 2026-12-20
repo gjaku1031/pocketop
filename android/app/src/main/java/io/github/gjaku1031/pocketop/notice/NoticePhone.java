@@ -2,7 +2,7 @@ package io.github.gjaku1031.pocketop.notice;
 
 import io.github.gjaku1031.pocketop.R;
 import io.github.gjaku1031.pocketop.failure.ShownFailure;
-import io.github.gjaku1031.pocketop.mcp.Phone;
+import io.github.gjaku1031.pocketop.command.Phone;
 import io.github.gjaku1031.pocketop.text.Texts;
 
 import java.io.IOException;

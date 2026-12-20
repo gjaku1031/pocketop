@@ -229,7 +229,7 @@ public class GuideActivity extends Activity {
             boolean on = value.equals(PocketopSettings.language(this));
             // 설정 화면과 같은 명령 (ADR-0035). 바뀌면 settings 가 다시 그린다
             row.addView(views.pill(language.label(i), on ? Theme.BLUE : Theme.SURFACE0, on ? Theme.CRUST : Theme.TEXT,
-                    () -> PocketopMcp.get(this).screen.run(SettingsPage.SET, () -> SettingsPage.set(PocketopSettings.LANGUAGE, value), reply -> {
+                    () -> PocketopCommands.get(this).screen.run(SettingsPage.SET, () -> SettingsPage.set(PocketopSettings.LANGUAGE, value), reply -> {
                         if (reply.error) Log.w(PocketopActivity.TAG, "설치 가이드: 언어를 바꾸지 못함");
                     })), GuideViews.wrap());
         }
@@ -438,7 +438,7 @@ public class GuideActivity extends Activity {
 
     /** 설정 화면의 스위치와 같은 명령 (ADR-0035) */
     private void useWireless() {
-        PocketopMcp.get(this).screen.run(SettingsPage.SET, () -> SettingsPage.set(PocketopSettings.WIRELESS_USE, "on"), reply -> {
+        PocketopCommands.get(this).screen.run(SettingsPage.SET, () -> SettingsPage.set(PocketopSettings.WIRELESS_USE, "on"), reply -> {
             if (reply.error) Log.w(PocketopActivity.TAG, "설치 가이드: 무선 디버깅 쓰기를 켜지 못함");
         });
     }
