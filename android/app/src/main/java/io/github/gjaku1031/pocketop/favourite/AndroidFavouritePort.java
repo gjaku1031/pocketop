@@ -40,7 +40,7 @@ public final class AndroidFavouritePort implements FavouriteRuns.Port {
     private static FavouriteRuns runs;
 
     /**
-     * 즐겨찾기 타일이 우분투에서 하는 일 (#157). 처음 부를 때 만든다. 메인 스레드에서.
+     * 즐겨찾기 타일이 우분투에서 하는 일. 처음 부를 때 만든다. 메인 스레드에서.
      *
      * @return 프로세스에 하나인 것. 실패 글은 폰 머리줄의 경고로 낸다
      */
@@ -50,7 +50,7 @@ public final class AndroidFavouritePort implements FavouriteRuns.Port {
     }
 
     /**
-     * 즐겨찾기 타일을 누른 뒤 (#157). 처음 부를 때 만든다. 메인 스레드에서.
+     * 즐겨찾기 타일을 누른 뒤. 처음 부를 때 만든다. 메인 스레드에서.
      *
      * @return 프로세스에 하나인 것
      */
@@ -80,7 +80,11 @@ public final class AndroidFavouritePort implements FavouriteRuns.Port {
     private final Handler main = new Handler(Looper.getMainLooper());
     private final Consumer<String> tell;
 
-    /** @param tell 폰 머리줄의 잠깐 알림 (경고) */
+    /**
+     * 우분투에 즐겨찾기 일을 시키는 쪽을 만든다 (게스트의 {@code pocketop-favourite.py}).
+     *
+     * @param tell 폰 머리줄의 잠깐 알림 (경고)
+     */
     public AndroidFavouritePort(Consumer<String> tell) { this.tell = tell; }
 
     @Override public void tell(String text) { tell.accept(text); }
@@ -119,7 +123,11 @@ public final class AndroidFavouritePort implements FavouriteRuns.Port {
         };
     }
 
-    /** 데스크탑 메뉴에 나오는 앱들. done 은 메인 스레드에서: 목록, 읽지 못했으면 null 과 까닭 */
+    /**
+     * 데스크탑 메뉴에 나오는 앱들. done 은 메인 스레드에서: 목록, 읽지 못했으면 null 과 까닭
+     *
+     * @param done 메인 스레드에서 한 번: 앱 목록과 null, 또는 null 과 까닭
+     */
     public void apps(BiConsumer<List<App>, String> done) {
         List<App> out = new ArrayList<>();
         start("apps", () -> {
