@@ -9,14 +9,17 @@
 #  - 판이 다른 짝(ld.so 2.43 + libc 2.42)이면 프로그램이 뜨지 않는다. 게스트 밖에서(앱의 GlibcPatch 처럼) 원본으로 바로잡으면 다시 뜬다
 # 가짜 ELF 로 보는 빠른 시험은 tools/rootfs/glibc-pair-test.sh.
 # 처음 한 번은 우분투 base 와 deb 다섯을 받아 ~/.cache/pocketop-glibc-test/ 에 둔다. 시험은 30초쯤.
-# usage: tools/rootfs/glibc-apt-test.sh <libddnatv-hook.so>   (aarch64 리눅스, gcc·dpkg-deb·curl)
+# x86_64 리눅스면 받기만 여기서 하고, 시험은 tools/guest-bin/vm.sh 의 arm64 가상 머신(망 없음) 안에서 이 스크립트를 다시 돌린다
+# (seccomp 가 걸려야 하는 시험이라 qemu-user 로는 안 된다. 흉내 낸 CPU 라 몇 분. CI 는 느린 층의 guest-bin job).
+# usage: tools/rootfs/glibc-apt-test.sh <libddnatv-hook.so>   (aarch64 리눅스: gcc·dpkg-deb·perl·curl / x86_64: curl 과 tools/guest-bin/cross-setup.sh 의 환경)
 # shellcheck disable=SC2016,SC2317,SC2329  # check 의 조건은 eval 로 푼다, 그 안에서만 부르는 함수 (CI 의 0.9.0 은 SC2317, 새 판은 SC2329)
 set -euo pipefail
+export LC_ALL=C.UTF-8   # 가상 머신 안에는 LANG 이 없다: grep 의 . 이 한 글자(둥근 따옴표 3 바이트)에 맞게
 hook=$(realpath "${1:?libddnatv-hook.so}")
 here=$(cd "$(dirname "$0")" && pwd)
 P=$here/../../guest/rootfs/usr/local/sbin/pocketop-glibc-patch
 APTHOOK=$here/../../guest/rootfs/etc/apt/apt.conf.d/60pocketop-glibc
-[ "$(uname -m)" = aarch64 ] || { echo "aarch64 리눅스에서만 돈다 (지금: $(uname -m))" >&2; exit 1; }
+case $(uname -m) in aarch64 | x86_64) ;; *) echo "aarch64·x86_64 리눅스에서만 돈다 (지금: $(uname -m))" >&2; exit 1 ;; esac
 
 # 받을 것: 이름과 sha256. 우분투 base 의 값은 tools/guest-bin/cross-setup.sh 와 같다
 base=ubuntu-base-26.04.1-base-arm64.tar.gz
@@ -29,22 +32,45 @@ debs=(
   "coreutils-from-gnu_0.0.0~ubuntu25_all.deb 862be75c7dd5d92815f2b80149bbcf819d11d21b1dba734f62b545bc5acb0eb7"
 )
 cache=$HOME/.cache/pocketop-glibc-test
-mkdir -p "$cache"
+mkdir -p "$cache/dl"
 exec 9> "$cache/lock"; flock 9
-if [ ! -e "$cache/ok" ]; then
-  echo "… 우분투 base 와 deb 를 받는다 → $cache (처음 한 번)"
-  rm -rf "$cache/root" "$cache/deb"; mkdir -p "$cache/root" "$cache/deb"
-  curl -fsSL --retry 3 -o "$cache/$base" "https://cdimage.ubuntu.com/ubuntu-base/releases/26.04/release/$base"
-  echo "$base_sha  $cache/$base" | sha256sum -c --quiet -
-  tar -xzf "$cache/$base" -C "$cache/root" --no-same-owner --exclude='dev/*'; rm "$cache/$base"
-  for d in "${debs[@]}"; do
-    read -r name sha <<< "$d"
-    curl -fsSL --retry 3 -o "$cache/deb/$name" "https://launchpad.net/ubuntu/+archive/primary/+files/$name"
-    echo "$sha  $cache/deb/$name" | sha256sum -c --quiet -
-  done
+# 받은 것은 $cache/dl 에 그대로 둔다 (가상 머신에 넣을 것). 이미 있고 해시가 맞으면 받지 않는다
+get() { # get <이름> <sha256> <주소>
+  [ -e "$cache/dl/$1" ] && echo "$2  $cache/dl/$1" | sha256sum -c --quiet - 2> /dev/null && return
+  echo "… 받는다: $1 → $cache/dl"
+  curl -fsSL --retry 3 -o "$cache/dl/$1.part" "$3"
+  echo "$2  $cache/dl/$1.part" | sha256sum -c --quiet -
+  mv "$cache/dl/$1.part" "$cache/dl/$1"
+}
+get "$base" "$base_sha" "https://cdimage.ubuntu.com/ubuntu-base/releases/26.04/release/$base"
+for d in "${debs[@]}"; do
+  read -r name sha <<< "$d"
+  get "$name" "$sha" "https://launchpad.net/ubuntu/+archive/primary/+files/$name"
+done
+flock -u 9
+
+if [ "$(uname -m)" = x86_64 ]; then
+  env=$("$here/../guest-bin/cross-setup.sh")
+  w=$(mktemp -d "${TMPDIR:-/tmp}/pocketop-glibc-vm.XXXXXX"); trap 'rm -rf "$w"' EXIT
+  mkdir -p "$w/in/tools/rootfs" "$w/in/guest/rootfs/usr/local/sbin" "$w/in/guest/rootfs/etc/apt/apt.conf.d"
+  cp "$0" "$w/in/tools/rootfs/glibc-apt-test.sh"; cp "$hook" "$w/in/hook.so"; cp -r "$cache/dl" "$w/in/dl"
+  cp "$P" "$w/in/guest/rootfs/usr/local/sbin/"; cp "$APTHOOK" "$w/in/guest/rootfs/etc/apt/apt.conf.d/"
+  # 가상 머신 안의 HOME 은 /tmp (tmpfs). 받은 것을 캐시 자리에 두면 안에서는 받지 않는다
+  printf '%s\n' 'set -e; mkdir -p "$HOME/.cache/pocketop-glibc-test"; mv dl "$HOME/.cache/pocketop-glibc-test/"' \
+    'exec bash tools/rootfs/glibc-apt-test.sh hook.so' > "$w/in/vm-run.sh"
+  tar -cf "$w/in.tar" -C "$w/in" .
+  # 안의 /tmp(메모리의 반)에 rootfs 넷과 캐시가 들어간다: aarch64 에서 재 보면 700 MB 쯤이라 2 GB 의 반으로는 빠듯하다
+  rc=0; POCKETOP_VM_MEM=3072 "$here/../guest-bin/vm.sh" "$env" "$w/in.tar" || rc=$?
+  exit $rc
+fi
+
+exec 9> "$cache/lock"; flock 9
+if [ ! -e "$cache/root-ok" ]; then
+  rm -rf "$cache/root" "$cache/deb" "$cache/ok"; mkdir -p "$cache/root"   # deb·ok: 받은 것을 dl 에 두기 전의 꼴
+  tar -xzf "$cache/dl/$base" -C "$cache/root" --no-same-owner --exclude='dev/*'
   # 폰의 1단계처럼 GNU coreutils 로 (base 의 uutils 는 ld.so 로 직접 띄우면 제 이름을 몰라 죽는다)
-  dpkg-deb -x "$cache/deb/coreutils-from-gnu_0.0.0~ubuntu25_all.deb" "$cache/root"
-  touch "$cache/ok"
+  dpkg-deb -x "$cache/dl/coreutils-from-gnu_0.0.0~ubuntu25_all.deb" "$cache/root"
+  touch "$cache/root-ok"
 fi
 flock -u 9
 
@@ -88,19 +114,18 @@ gcc -O2 -o "$t/thr" "$t/thr.c" -lpthread
 # fake <판> <ld-linux-aarch64.so.1|libc.so.6>
 fake() {
   local w=$t/fake-$1; rm -rf "$w"; mkdir -p "$w"
-  dpkg-deb -R "$cache/deb/libc6_2.43-2ubuntu2.8_arm64.deb" "$w/l6"
-  dpkg-deb -R "$cache/deb/libc-gconv-modules-extra_2.43-2ubuntu2.8_arm64.deb" "$w/gx"
-  python3 - "$w/l6/$L/$2" <<'PY'
-import struct, sys
-d = bytearray(open(sys.argv[1], "rb").read())
-at = next(i for i in range(0, len(d) - 3, 4) if struct.unpack_from("<I", d, i)[0] == 0xd2800c68)
-struct.pack_into("<I", d, at, 0x52800c68)
-open(sys.argv[1], "wb").write(d)
-PY
+  dpkg-deb -R "$cache/dl/libc6_2.43-2ubuntu2.8_arm64.deb" "$w/l6"
+  dpkg-deb -R "$cache/dl/libc-gconv-modules-extra_2.43-2ubuntu2.8_arm64.deb" "$w/gx"
+  # perl: 가상 머신의 디스크(cross-setup.sh)에는 python3 이 없다
+  perl -e 'local $/; open my $f, "+<:raw", $ARGV[0] or die "$ARGV[0]: $!"; my $d = <$f>;
+    for (my $i = 0; $i + 4 <= length $d; $i += 4) {
+      next unless unpack("V", substr($d, $i, 4)) == 0xd2800c68;
+      seek $f, $i, 0; print $f pack("V", 0x52800c68); close $f or die; exit 0 }
+    die "mov x8,#99 를 못 찾음\n"' "$w/l6/$L/$2"
   sed -i "s/2.43-2ubuntu2.8/$1/g" "$w/l6/DEBIAN/control" "$w/gx/DEBIAN/control"
   dpkg-deb --root-owner-group -b "$w/l6" "$w/libc6_${1}_arm64.deb" > /dev/null
   dpkg-deb --root-owner-group -b "$w/gx" "$w/libc-gconv-modules-extra_${1}_arm64.deb" > /dev/null
-  cp "$cache/deb/libc-bin_2.43-2ubuntu2.8_arm64.deb" "$w/"
+  cp "$cache/dl/libc-bin_2.43-2ubuntu2.8_arm64.deb" "$w/"
 }
 
 # 게스트 프로그램 띄우기: guest <rootfs> <게스트 경로> [인자…]
@@ -132,7 +157,7 @@ vers() { for f in ld-linux-aarch64.so.1 libc.so.6; do grep -ao 'GLIBC [^)]*' "$r
 kept() { cmp -s "$r/$L/ld-linux-aarch64.so.1" "$t/$1-before-ld-linux-aarch64.so.1" && cmp -s "$r/$L/libc.so.6" "$t/$1-before-libc.so.6"; }
 runs() { guest "$r" /usr/bin/true 2> /dev/null && [ "$(guest "$r" /usr/local/bin/thr 2> /dev/null)" = thread ]; }
 
-mkdir -p "$t/deb-2.8"; cp "$cache"/deb/libc*2.43-2ubuntu2.8*.deb "$t/deb-2.8/"
+mkdir -p "$t/deb-2.8"; cp "$cache"/dl/libc*2.43-2ubuntu2.8*.deb "$t/deb-2.8/"
 setup real "$t/deb-2.8"
 check "올리기 전에도 프로그램(스레드 포함)이 돈다" runs
 upgrade real
@@ -140,18 +165,19 @@ check "2.3 → 2.8: apt 가 끝난다" 'grep -q "Setting up libc6:arm64 (2.43-2u
 check "2.3 → 2.8: 둘 다 2.8 패치본" 'grep -aq "GLIBC 2.43-2ubuntu2.8" "$r/$L/ld-linux-aarch64.so.1" && grep -aq "GLIBC 2.43-2ubuntu2.8" "$r/$L/libc.so.6" && [ "$(vers)" = 1 ]'
 check "2.3 → 2.8: 그 뒤 프로그램(스레드 포함)이 돈다" runs
 
+# 알림 글은 언어와 상관없이 영어다 (터미널 글은 영어만, 115cb00a). couldn.t 의 . 은 둥근 따옴표
 for miss in libc.so.6 ld-linux-aarch64.so.1; do
   v=2.43-2ubuntu2.9; [ $miss = libc.so.6 ] || v=2.43-2ubuntu2.10
   fake $v $miss
   setup "miss-${miss%%.*}" "$t/fake-$v"
   upgrade "miss-${miss%%.*}"
-  check "$miss 를 못 고치는 판: 알리고 libc6 를 고정한다" 'grep -q "패치하지 못했어요" "$t/miss-${miss%%.*}.log" && [ -e "$r/etc/apt/preferences.d/pocketop-libc6-hold" ]'
+  check "$miss 를 못 고치는 판: 알리고 libc6 를 고정한다" 'grep -q "Pocketop: couldn.t patch ld.so·libc" "$t/miss-${miss%%.*}.log" && [ -e "$r/etc/apt/preferences.d/pocketop-libc6-hold" ]'
   check "$miss 를 못 고치는 판: 둘 다 지금 것을 지킨다" 'kept "miss-${miss%%.*}" && [ "$(vers)" = 1 ]'
   check "$miss 를 못 고치는 판: 그 뒤 프로그램(스레드 포함)이 돈다" runs
 done
 
 # 판이 다른 짝: 앞 판의 스크립트가 남길 수 있던 꼴
-r=$t/real; dpkg-deb -x "$cache/deb/libc6_2.42-0ubuntu3_arm64.deb" "$t/v242"
+r=$t/real; dpkg-deb -x "$cache/dl/libc6_2.42-0ubuntu3_arm64.deb" "$t/v242"
 cp "$t/v242/$L/libc.so.6" "$r/$L/libc.so.6"; perl "$P" --file "$r/$L/libc.so.6" 2> /dev/null
 check "판이 다른 짝(ld.so 2.43 + libc 2.42)은 프로그램이 뜨지 않는다" '! guest "$r" /usr/bin/true 2> /dev/null'
 # 게스트 밖에서 바로잡기 (앱의 GlibcPatch.repairMixed 와 같은 일을 이 기계의 perl 로)

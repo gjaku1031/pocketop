@@ -9,7 +9,7 @@
 #  - 앱(GlibcPatch.check)이 잠금을 쥐고 있으면 기다린다 (같은 fcntl 잠금: 여기서는 파이썬의 lockf 로 쥔다)
 #  - 쓰다 실패해도 apt 를 실패로 만들지 않는다 (끝 코드 0, 진짜 경로 그대로, 임시 파일 없음). 로그인 경고는 남기고 고정은 걸지 않는다
 #  - 규칙이 고쳐져 다시 성공하면 고정과 경고를 푼다
-# 진짜 apt·훅으로 libc6 를 올리는 시험은 tools/rootfs/glibc-apt-test.sh (aarch64).
+# 진짜 apt·훅으로 libc6 를 올리는 시험은 tools/rootfs/glibc-apt-test.sh (aarch64, x86_64 는 arm64 가상 머신. CI 는 느린 층).
 # usage: tools/rootfs/glibc-pair-test.sh   하나라도 틀리면 1
 # shellcheck disable=SC2016,SC2034,SC2317,SC2329  # check 의 조건은 eval 로 푼다, 그 안에서만 쓰는 변수·함수 (CI 의 0.9.0 은 SC2317, 새 판은 SC2329)
 set -uo pipefail
