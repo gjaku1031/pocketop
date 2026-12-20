@@ -92,6 +92,17 @@ class PhoneScreenTilesTest {
         assertEquals("desktopquit", ids(tiles(new PhoneScreenState.Builder().side(false).desktopTiles(saved)).desktop()).get(13));
     }
 
+    @Test void Windows_프로그램_준비는_데스크탑_타일이_알린다() {
+        TileGrid.Tile t = tile(tiles(new PhoneScreenState.Builder().wine(PhoneScreenGather.Wine.PREPARING)).home(), "ubuntu");
+        assertEquals("Windows 프로그램 준비 중", t.sub);
+        assertFalse(t.alert);
+        assertFalse(t.dim, "눌러도 된다: 데스크탑은 끝날 때까지 기다린다");
+        t = tile(tiles(new PhoneScreenState.Builder().wine(PhoneScreenGather.Wine.FAILED)).home(), "ubuntu");
+        assertEquals("Windows 프로그램 준비 못 함 — 알림에서 다시 시도", t.sub);
+        assertTrue(t.alert);
+        assertFalse(t.dim, "안 됐어도 데스크탑은 열린다");
+    }
+
     @Test void 멈춘_데스크탑은_타일이_알리고_누르면_다시_띄운다() {
         TileGrid.Tile t = tile(tiles(new PhoneScreenState.Builder().desktopFailed(true)).home(), "ubuntu");
         assertEquals("멈춤 — 눌러서 다시 띄우기", t.sub);

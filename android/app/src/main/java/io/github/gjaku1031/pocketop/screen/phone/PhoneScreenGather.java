@@ -56,8 +56,13 @@ public final class PhoneScreenGather {
         };
     }
 
-    /** 우분투 상태: 머리줄 값과 데스크탑이 깔렸는지 */
-    record Guest(PhoneHeadline.Guest headline, boolean desktopInstalled) { }
+    /** Windows 프로그램 준비 (앞 판에서 켠 Wine 마저 깔기, {@code GuestInstall.Job#WINE_FINISH}): 데스크탑 타일의 부제 */
+    enum Wine { NONE, PREPARING, FAILED }
+
+    /** 우분투 상태: 머리줄 값과 데스크탑이 깔렸는지, Windows 프로그램 준비 */
+    record Guest(PhoneHeadline.Guest headline, boolean desktopInstalled, Wine wine) {
+        Guest(PhoneHeadline.Guest headline, boolean desktopInstalled) { this(headline, desktopInstalled, Wine.NONE); }
+    }
     /** 기준 화면 (#242): 상태, 모니터를 놓치는지, 페어링이 풀렸는지 (#456) */
     record Pacer(PacesetterStatus status, boolean missesMonitor, boolean pairingLost) { }
     /** 마우스·키보드 잡기 */
@@ -188,6 +193,7 @@ public final class PhoneScreenGather {
                 .app(src.app.read(), moon.label())
                 .capture(capture.mouse(), capture.keyboard())
                 .desktopInstalled(guest.desktopInstalled())
+                .wine(guest.wine())
                 .desktopFailed(src.desktopFailed.read())
                 .audio(audio.target(), audio.now())
                 .mic(settings.mic(), p == PhoneScreenTiles.Page.MIC ? src.mics.read() : null)

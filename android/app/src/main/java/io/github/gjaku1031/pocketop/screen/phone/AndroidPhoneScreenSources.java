@@ -61,7 +61,10 @@ final class AndroidPhoneScreenSources {
                 // 우분투 상태는 파일을 읽는다 (#230). 설치 일이 시작되고 끝날 때, rootfs 가 들어갈 때 알린다 (#71)
                 source(() -> {
                     io.github.gjaku1031.pocketop.guest.GuestState g = io.github.gjaku1031.pocketop.guest.GuestState.read();
-                    return new PhoneScreenGather.Guest(PhoneHeadline.Guest.of(g, io.github.gjaku1031.pocketop.guest.GuestInstall.get(act).running()), g.desktopUsable());
+                    io.github.gjaku1031.pocketop.guest.GuestInstall gi = io.github.gjaku1031.pocketop.guest.GuestInstall.get(act);
+                    PhoneScreenGather.Wine wine = gi.wineFinishing() ? PhoneScreenGather.Wine.PREPARING
+                            : gi.wineFinishNeeded() ? PhoneScreenGather.Wine.FAILED : PhoneScreenGather.Wine.NONE;
+                    return new PhoneScreenGather.Guest(PhoneHeadline.Guest.of(g, gi.running()), g.desktopUsable(), wine);
                 }, c -> {
                     io.github.gjaku1031.pocketop.guest.GuestInstall install = io.github.gjaku1031.pocketop.guest.GuestInstall.get(act);
                     io.github.gjaku1031.pocketop.guest.GuestInstall.Listener l = install.onGuestChanged(c);

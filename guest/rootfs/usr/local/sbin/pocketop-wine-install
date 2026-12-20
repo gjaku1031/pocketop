@@ -79,7 +79,9 @@ if [ -e "$LINK" ] || [ -L "$LINK" ]; then
 fi
 
 if [ -n "$finish" ]; then
-  [ -e "$DIR/wine-installed" ] || { t "Wine이 꺼져 있어 마저 깔지 않았습니다" "Wine is off, so nothing was finished"; exit 3; }
+  # 앱의 표시가 없어도 Hangover 가 깔려 있으면 마저 깐다: 0.5.5 의 확장(wine·kakaotalk)이 깐 폰. 끝에 표시를 적어 앱의 스위치가 켜진다
+  [ -e "$DIR/wine-installed" ] || [ -n "$(version hangover-wine)" ] ||
+    { t "Wine이 꺼져 있어 마저 깔지 않았습니다" "Wine is off, so nothing was finished"; exit 3; }
   have hangover-wine "$VERSION~resolute$TAIL" ||
     { t "깔린 Hangover의 판이 달라 마저 깔지 않았습니다. Wine을 껐다 켜십시오" "The installed Hangover is a different version, so nothing was finished. Turn Wine off and on"; exit 3; }
 fi

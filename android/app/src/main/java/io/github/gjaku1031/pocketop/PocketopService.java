@@ -36,6 +36,8 @@ public class PocketopService extends Service {
     private static volatile boolean running;
     /** 매체 쪽 다시 걸기 ({@link #refreshForeground}): startForeground 만 다시 부른다 */
     static final String ACTION_MEDIA = "io.github.gjaku1031.pocketop.MEDIA_FOREGROUND";
+    /** 상시 알림의 단추: Windows 프로그램 준비의 '나중에'·'다시 시도' */
+    static final String ACTION_WINE_LATER = "io.github.gjaku1031.pocketop.WINE_LATER", ACTION_WINE_RETRY = "io.github.gjaku1031.pocketop.WINE_RETRY";
 
     /** 서비스가 이 프로세스에 떠 있는지. 감시 작업({@link WatchdogJob})이 띄울지 판단할 때 본다 (#65) */
     static boolean isRunning() { return running; }
@@ -165,10 +167,34 @@ public class PocketopService extends Service {
                 .setOnlyAlertOnce(true)
                 .setOngoing(true);
         if (s.percent() != SessionNotice.NONE) b.setProgress(100, Math.max(0, s.percent()), s.percent() == SessionNotice.UNKNOWN);
+        // Windows 프로그램 준비: 도는 동안은 '나중에'(데스크톱을 바로 연다), 안 됐으면 '다시 시도'
+        GuestInstall g = GuestInstall.get(this);
+        if (g.wineFinishHolding()) b.addAction(wineAction(ACTION_WINE_LATER, R.string.wine_finish_later));
+        else if (g.wineFinishNeeded()) b.addAction(wineAction(ACTION_WINE_RETRY, R.string.wine_finish_retry));
         return b.build();
     }
 
+    private Notification.Action wineAction(String action, int label) {
+        PendingIntent p = PendingIntent.getService(this, action.hashCode(), new Intent(this, PocketopService.class).setAction(action),
+                PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+        return new Notification.Action.Builder(null, Texts.get(label), p).build();
+    }
+
+    /** 알림 단추를 눌렀다 */
+    private void wineButton(String action) {
+        GuestInstall g = GuestInstall.get(this);
+        if (ACTION_WINE_LATER.equals(action)) {
+            if (g.wineFinishLater()) Log.i(TAG, "Windows 프로그램 준비: 알림의 '나중에'");
+        } else if (ACTION_WINE_RETRY.equals(action)) {
+            new Thread(() -> {
+                String why = g.wineFinishRetry();
+                if (why != null) main.post(() -> android.widget.Toast.makeText(this, Texts.get(R.string.wine_finish_failed) + ": " + why, android.widget.Toast.LENGTH_LONG).show());
+            }, "pocketop-wine-retry").start();
+        }
+    }
+
     @Override public int onStartCommand(Intent intent, int flags, int startId) {
+        if (intent != null && (ACTION_WINE_LATER.equals(intent.getAction()) || ACTION_WINE_RETRY.equals(intent.getAction()))) wineButton(intent.getAction());
         NotificationManager nm = getSystemService(NotificationManager.class);
         nm.createNotificationChannel(new NotificationChannel(CHANNEL, Texts.get(R.string.session_channel), NotificationManager.IMPORTANCE_LOW));
         if (GuestWork.PROCESS.now() == null && intent != null && ACTION_MEDIA.equals(intent.getAction())) seen = true;   // 화면이 보일 때마다 이 길로 온다

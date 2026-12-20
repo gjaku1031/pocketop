@@ -74,6 +74,8 @@ public final class MonitorApps {
     private MonitorApp app = MonitorApp.DESKTOP;
     /** Pocketop 이 일부러 데스크탑을 내린 까닭과 그 아래 글 (백업·다시 설치·데스크탑 끄기). 없으면 null */
     private Integer hold, holdHint;
+    /** 데스크톱을 띄우기 직전에 묻는 곳: 참이면 그쪽이 데스크톱을 붙잡았다 (Windows 프로그램 준비를 미뤄 둔 것, {@code WineDesktopGate}). 없으면 null */
+    private java.util.function.BooleanSupplier beforeDesktop;
 
     public MonitorApps(MoonlightApp moonlight) {
         adapters.put(MonitorApp.MOONLIGHT, moonlight);
@@ -87,6 +89,12 @@ public final class MonitorApps {
         adapters.put(MonitorApp.DESKTOP, desktop);
         if (hold != null) desktop.wanted(false);
     }
+
+    /** @param b 데스크톱을 띄우기 직전에 물을 곳 (참이면 그쪽이 데스크톱을 붙잡았다) */
+    public void beforeDesktop(java.util.function.BooleanSupplier b) { beforeDesktop = b; }
+
+    /** @return 데스크톱을 띄우기 전에 할 일이 시작되어 그쪽이 붙잡았다 */
+    private boolean askBeforeDesktop() { return beforeDesktop != null && beforeDesktop.getAsBoolean(); }
 
     /** 그 화면이 떨어진다 (그새 다른 Activity 가 붙었으면 그대로) */
     public void detach(Screen screen) {
@@ -110,7 +118,10 @@ public final class MonitorApps {
      */
     public void open(MonitorApp to) {
         enter(to);
-        if (to == MonitorApp.DESKTOP && hold != null && hold == MonitorNotice.QUIT) setHold(null, null);
+        if (to == MonitorApp.DESKTOP && hold != null && hold == MonitorNotice.QUIT) {
+            setHold(null, null);
+            askBeforeDesktop();   // 미뤄 둔 Windows 프로그램 준비가 있으면 그쪽이 다시 붙잡는다
+        }
         else if (to == MonitorApp.DESKTOP && desktop != null && desktopFailed()) desktop.restart();
         settle();
     }
@@ -261,4 +272,7 @@ public final class MonitorApps {
 
     /** Pocketop 이 일부러 데스크탑을 내린 까닭 (없으면 null) */
     public Integer hold() { return hold; }
+
+    /** @return 내린 까닭 아래의 글 (없으면 null: 기본 글) */
+    public Integer holdHint() { return holdHint; }
 }
