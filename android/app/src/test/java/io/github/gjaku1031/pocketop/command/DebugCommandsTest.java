@@ -6,7 +6,6 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import io.github.gjaku1031.pocketop.PocketopActivity;
 import io.github.gjaku1031.pocketop.gui.GuiClient;
 import io.github.gjaku1031.pocketop.gui.GuiCommands;
 import io.github.gjaku1031.pocketop.monitorapp.MonitorApp;
@@ -34,7 +33,7 @@ class DebugCommandsTest {
     /** 가짜 종료의 막은 까닭 (null = 끄는 중) */
     String quitBlocked;
     /** 가짜 무선 디버깅 타일이 뒤집은 뒤의 상태 */
-    String wirelessAfter = PocketopActivity.WIRELESS_OFF;
+    String wirelessAfter = DebugWords.WIRELESS_OFF;
     /** pocketop 명령의 답은 끝난 뒤에 온다: 시험이 불러 준다 */
     final List<java.util.function.Consumer<String>> pocketopAnswers = new ArrayList<>();
     final List<java.util.function.Consumer<String>> raceAnswers = new ArrayList<>();
@@ -88,7 +87,7 @@ class DebugCommandsTest {
         debug.attach("toast", DebugWords.toast((kind, text) -> { did.add("toast " + kind + " " + text); return "가짜 알림"; },
                 text -> { did.add("progress " + text); return "가짜 진행"; }));
         debug.attach("mic", c -> { did.add("mic " + c); return "마이크 OFF"; });
-        debug.attach("page", DebugWords.page(p -> { did.add("page " + p); return "가짜 페이지"; }));
+        debug.attach("page", DebugWords.page(io.github.gjaku1031.pocketop.screen.phone.PhoneScreenTiles.Page.class, p -> { did.add("page " + p); return "가짜 페이지"; }));
         debug.attach("capture", DebugWords.capture(() -> did.add("capture keyboard"), () -> did.add("capture mouse"), () -> "가짜 잡기"));
         debug.attach("monitor", DebugWords.monitor(() -> { did.add("monitor"); return "앞: 데스크탑"; },
                 t -> { did.add("notice " + t); return "가짜 창"; }, () -> { did.add("rates"); return "가짜 목록"; },
@@ -192,7 +191,7 @@ class DebugCommandsTest {
         }
         assertEquals(List.of(), did, "잘못된 값이면 토글 0번");
         did.clear();
-        wirelessAfter = PocketopActivity.WIRELESS_ON;
+        wirelessAfter = DebugWords.WIRELESS_ON;
         assertEquals("gui wireless → 켜짐", debug.run("gui", "wireless 20"), "켠 것은 되돌리지 않는다");
         assertEquals(List.of("wireless"), did);
     }

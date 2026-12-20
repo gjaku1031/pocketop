@@ -1,4 +1,4 @@
-package io.github.gjaku1031.pocketop.command;
+package io.github.gjaku1031.pocketop.screen;
 
 import android.content.Context;
 import android.graphics.Bitmap;
@@ -11,6 +11,17 @@ import android.view.Window;
 
 import io.github.gjaku1031.pocketop.PocketopActivity;
 import io.github.gjaku1031.pocketop.R;
+import io.github.gjaku1031.pocketop.command.CommandScreen;
+import io.github.gjaku1031.pocketop.command.CommandStatus;
+import io.github.gjaku1031.pocketop.command.GuestPath;
+import io.github.gjaku1031.pocketop.command.HomeCommands;
+import io.github.gjaku1031.pocketop.command.Jobs;
+import io.github.gjaku1031.pocketop.command.MediaCommands;
+import io.github.gjaku1031.pocketop.command.MonitorCommands;
+import io.github.gjaku1031.pocketop.command.PocketopCommands;
+import io.github.gjaku1031.pocketop.command.ScreenPorts;
+import io.github.gjaku1031.pocketop.command.WorkCommands;
+import io.github.gjaku1031.pocketop.headline.PhoneHeadline;
 import io.github.gjaku1031.pocketop.failure.ShownFailure;
 import io.github.gjaku1031.pocketop.guest.GuestInstall;
 import io.github.gjaku1031.pocketop.guest.GuestState;
@@ -48,48 +59,74 @@ import java.util.concurrent.TimeUnit;
 /**
  * 폰 화면의 기능에 닿는 명령들의 포트 구현 ({@link ScreenPorts}, ADR-0070 결정 2). 명령 전용의 둘째 구현을 두지 않는다:
  * 폰 화면의 타일·페이지·설정이 부르는 그 메서드(세션의 모니터 앱, 폰 터미널, 잡기, 즐겨찾기 책상, 설정 반영 표 …)를 그대로 부른다.
- * 화면(Activity)에 매인 것은 화면이 없으면 "폰에서 Pocketop 을 연 뒤" 라고 답한다. 메인 스레드의 것은 {@link Host#onMain} 으로 넘긴다.
+ * 화면(Activity)에 매인 것은 화면이 없으면 "폰에서 Pocketop 을 연 뒤" 라고 답한다. 메인 스레드의 것은 {@link #onMain} 으로 넘긴다.
+ * <p>
+ * 화면 층에 둔다: 명령은 화면을 모르고 포트({@link CommandScreen})만 안다. 앱({@code PocketopApp})이 이것을 명령에 넘기고,
+ * 폰 화면(PocketopActivity)이 뜨고 질 때 {@link #attach}·{@link #detach} 한다 (docs/layers.md 꼴 4). 프로세스에 하나 ({@link #get}).
  */
-final class ScreenFeatures implements MonitorCommands.Port, MediaCommands.Port, HomeCommands.Port, WorkCommands.Port {
-    /** {@link PocketopCommands} 가 넘기는 것 */
-    interface Host {
-        /**
-         * @param c 메인 스레드에서 돌릴 일
-         * @param <T> 답의 형
-         * @return 그 일의 답 (기다린다)
-         */
-        <T> T onMain(Callable<T> c);
-        /** @return 지금 살아 있는 화면, 없으면 null. 메인 스레드에서만 부른다 */
-        PocketopActivity activity();
-        /** @return 예약한 일 */
-        Jobs jobs();
+public final class ScreenFeatures implements CommandScreen, MonitorCommands.Port, MediaCommands.Port, HomeCommands.Port, WorkCommands.Port {
+    @android.annotation.SuppressLint("StaticFieldLeak")   // 쥐고 있는 것은 앱 Context 다 (화면은 detach 로 놓는다)
+    private static ScreenFeatures instance;
+
+    /**
+     * @param c 아무 Context (앱의 것으로 바꿔 쓴다)
+     * @return 프로세스에 하나인 것
+     */
+    public static synchronized ScreenFeatures get(Context c) {
+        if (instance == null) instance = new ScreenFeatures(c.getApplicationContext());
+        return instance;
     }
 
     /** 셸로 찍기를 기다리는 상한 */
     private static final long SHOT_SHELL_MS = 15_000;
 
     private final Context app;
-    private final Host host;
     private final Handler main = new Handler(Looper.getMainLooper());
+    /** 지금 살아 있는 화면 (없으면 null). 메인 스레드에서만 읽고 쓴다 */
+    private PocketopActivity activity;
+
+    /** @param app 앱 Context */
+    private ScreenFeatures(Context app) { this.app = app; }
 
     /**
-     * @param app  앱 Context
-     * @param host 메인 스레드와 화면
+     * 화면이 세션에 붙었다 (메인 스레드). 지난 프로세스가 남긴 알림이 있으면 명령이 이 화면의 머리줄에 낸다.
+     *
+     * @param a 붙은 화면
      */
-    ScreenFeatures(Context app, Host host) {
-        this.app = app;
-        this.host = host;
+    public void attach(PocketopActivity a) {
+        activity = a;
+        PocketopCommands.get(app).screenAttached();
     }
 
+    /**
+     * 화면이 떨어진다 (메인 스레드). 새 화면이 먼저 붙었으면 그대로 둔다.
+     *
+     * @param a 떨어지는 화면
+     */
+    public void detach(PocketopActivity a) { if (activity == a) activity = null; }
+
     /** @return 명령 표에 넣을 포트 묶음 */
-    ScreenPorts ports() { return new ScreenPorts(this, this, this, this); }
+    @Override public ScreenPorts ports() { return new ScreenPorts(this, this, this, this); }
+
+    @Override public boolean open() { return activity != null; }
+
+    @Override public void toast(PhoneHeadline.Toast kind, String text) { if (activity != null) activity.toast(kind, text); }
+
+    @Override public void quitPocketop() { if (activity != null) activity.quitPocketop(true); }
+
+    @Override public boolean monitorOpen() { return activity != null && activity.monitorOpen(); }
+
+    @Override public boolean fontReadable(File f) { return io.github.gjaku1031.pocketop.ui.Fonts.userTerminal(f) != null; }
+
+    /** 메인 스레드에서 돌리고 답을 기다린다 (명령과 같은 상한) */
+    private <T> T onMain(Callable<T> c) { return PocketopCommands.get(app).onMain(c); }
 
     /** 화면에 매인 일 하나를 메인 스레드에서: 화면이 없으면 그 이유 */
     private interface OnScreen { String run(PocketopActivity a); }
 
     private String withScreen(OnScreen r) {
-        return host.onMain(() -> {
-            PocketopActivity a = host.activity();
+        return onMain(() -> {
+            PocketopActivity a = activity;
             return a == null ? Texts.get(R.string.cmd_no_screen) : r.run(a);
         });
     }
@@ -153,8 +190,8 @@ final class ScreenFeatures implements MonitorCommands.Port, MediaCommands.Port, 
     }
 
     @Override public String captureState() {
-        return host.onMain(() -> {
-            PocketopActivity a = host.activity();
+        return onMain(() -> {
+            PocketopActivity a = activity;
             if (a == null) return Texts.get(R.string.cmd_no_screen);
             return Texts.get(R.string.cmd_capture_now, onOff(a.capture.mouse()), onOff(a.capture.keyboard()));
         });
@@ -163,13 +200,13 @@ final class ScreenFeatures implements MonitorCommands.Port, MediaCommands.Port, 
     private static String onOff(boolean on) { return Texts.get(on ? R.string.setting_on : R.string.setting_off); }
 
     @Override public String quit() {
-        String busy = host.jobs().running();
+        String busy = PocketopCommands.get(app).runningJob();
         if (busy == null) busy = GuestWork.PROCESS.now();
         if (busy != null) return Texts.get(R.string.ubuntu_work_busy, busy);
         return withScreen(a -> {
             // 답이 부른 쪽에 닿을 틈을 두고 종료 타일과 같은 길로 ('나중에' 로 미룬 우분투 일부터, #17)
             main.postDelayed(() -> {
-                PocketopActivity now = host.activity();
+                PocketopActivity now = activity;
                 if (now == null || QuitLater.of(now).run(now)) return;
                 now.quitPocketop(true);
             }, Jobs.DELAY_MS);
@@ -178,9 +215,9 @@ final class ScreenFeatures implements MonitorCommands.Port, MediaCommands.Port, 
     }
 
     @Override public List<String[]> tiles() {
-        return host.onMain(() -> {
+        return onMain(() -> {
             List<String[]> out = new ArrayList<>();
-            PocketopActivity a = host.activity();
+            PocketopActivity a = activity;
             if (a == null || phone(a) == null) return out;
             for (TileGrid.Tile t : phone(a).commandTiles())
                 out.add(new String[]{t.id, t.label, t.sub == null ? "" : t.sub, t.on ? "on" : "off"});
@@ -195,7 +232,7 @@ final class ScreenFeatures implements MonitorCommands.Port, MediaCommands.Port, 
         });
     }
 
-    @Override public String monitor() { return host.onMain(() -> String.join("\n", io.github.gjaku1031.pocketop.report.AndroidReport.monitor(app))); }
+    @Override public String monitor() { return onMain(() -> String.join("\n", io.github.gjaku1031.pocketop.report.AndroidReport.monitor(app))); }
 
     // ================= 카메라·마이크·소리 =================
     @Override public List<String[]> cameras() {
@@ -221,9 +258,9 @@ final class ScreenFeatures implements MonitorCommands.Port, MediaCommands.Port, 
     }
 
     @Override public List<String[]> outputs() {
-        return host.onMain(() -> {
+        return onMain(() -> {
             List<String[]> out = new ArrayList<>();
-            PocketopActivity a = host.activity();
+            PocketopActivity a = activity;
             if (a == null || phone(a) == null) return out;
             for (PhoneScreenState.AudioRow r : phone(a).gather.state().audioRows()) out.add(new String[]{r.key, r.label, r.on ? "on" : "off"});
             return out;
@@ -325,12 +362,12 @@ final class ScreenFeatures implements MonitorCommands.Port, MediaCommands.Port, 
         List<String> lines = new ArrayList<>();
         String guest = GuestWork.PROCESS.now();
         if (guest != null) lines.add(Texts.get(R.string.cmd_job_ubuntu, guest, GuestInstall.get(app).running() ? GuestInstall.get(app).progress() : ""));
-        String job = host.jobs().running();
+        String job = PocketopCommands.get(app).runningJob();
         if (job != null) lines.add(Texts.get(R.string.cmd_job_scheduled, job));
         String waiting = CommandStatus.waiting();
         if (waiting != null) lines.add(Texts.get(R.string.cmd_job_waiting, waiting));
-        host.onMain(() -> {
-            PocketopActivity a = host.activity();
+        onMain(() -> {
+            PocketopActivity a = activity;
             if (a != null && a.session.moonlight().state() == MoonlightStream.State.PAIRING) lines.add(Texts.get(R.string.cmd_job_stream_pairing));
             PacesetterStatus p = MonitorPacesetter.of(app).status();
             if (p == PacesetterStatus.PAIRING || p == PacesetterStatus.INSTALLING || p == PacesetterStatus.WORKING) lines.add(Texts.get(R.string.cmd_job_pacesetter, p.sub()));
@@ -344,8 +381,8 @@ final class ScreenFeatures implements MonitorCommands.Port, MediaCommands.Port, 
         // 설정 › 우분투의 '중지' (명령 ubuntu replace stop 과 같은 일)
         if (GuestInstall.get(app).cancelReplace()) stopped.add(Texts.get(R.string.ubuntu_replace_stop_title));
         // 페어링 PIN 알림에서 '거절' 을 누른 것과 같다
-        host.onMain(() -> {
-            PocketopActivity a = host.activity();
+        onMain(() -> {
+            PocketopActivity a = activity;
             if (a != null && a.session.moonlight().state() == MoonlightStream.State.PAIRING) {
                 a.session.moonlight().disconnect();
                 stopped.add(Texts.get(R.string.cmd_job_stream_pairing));
@@ -393,20 +430,20 @@ final class ScreenFeatures implements MonitorCommands.Port, MediaCommands.Port, 
 
     /** Pocketop 의 창(폰 화면 또는 모니터의 Presentation)을 PixelCopy 로. 창이 없거나 찍지 못하면 ShownFailure */
     private Bitmap windowShot(boolean monitor) throws ShownFailure, InterruptedException {
-        Window w = host.onMain(() -> {
-            PocketopActivity a = host.activity();
+        Window w = onMain(() -> {
+            PocketopActivity a = activity;
             if (a == null) return null;
             if (!monitor) return a.getWindow();
             return a.presentation == null ? null : a.presentation.getWindow();
         });
         if (w == null) throw new ShownFailure(Texts.get(monitor ? R.string.cmd_shot_no_monitor : R.string.cmd_no_screen));
-        int[] size = host.onMain(() -> new int[]{w.getDecorView().getWidth(), w.getDecorView().getHeight()});
+        int[] size = onMain(() -> new int[]{w.getDecorView().getWidth(), w.getDecorView().getHeight()});
         int width = size[0], height = size[1];
         if (width <= 0 || height <= 0) throw new ShownFailure(Texts.get(R.string.cmd_no_screen));
         Bitmap bmp = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
         CountDownLatch done = new CountDownLatch(1);
         int[] result = {PixelCopy.ERROR_UNKNOWN};
-        host.onMain(() -> {
+        onMain(() -> {
             PixelCopy.request(w, bmp, code -> { result[0] = code; done.countDown(); }, main);
             return null;
         });

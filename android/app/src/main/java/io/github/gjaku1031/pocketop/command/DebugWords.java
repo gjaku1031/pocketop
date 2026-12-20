@@ -1,6 +1,5 @@
 package io.github.gjaku1031.pocketop.command;
 
-import io.github.gjaku1031.pocketop.PocketopActivity;
 import io.github.gjaku1031.pocketop.command.DebugCommands.Word;
 import io.github.gjaku1031.pocketop.gui.GuiClient;
 import io.github.gjaku1031.pocketop.gui.GuiCommands;
@@ -8,7 +7,6 @@ import io.github.gjaku1031.pocketop.input.MouseCircle;
 import io.github.gjaku1031.pocketop.monitorapp.MonitorApp;
 import io.github.gjaku1031.pocketop.moonlight.MoonlightStream;
 import io.github.gjaku1031.pocketop.headline.PhoneHeadline;
-import io.github.gjaku1031.pocketop.screen.phone.PhoneScreenTiles;
 import io.github.gjaku1031.pocketop.text.NotShown;
 
 import java.util.function.BiFunction;
@@ -135,11 +133,16 @@ public final class DebugWords {
             // 무선 디버깅 켜기는 명령으로 두지 않는다 (ADR-0070): 켜져 있을 때 끄고 되돌리는 시험만 받는다
             if (!on.getAsBoolean()) return "실패: 무선 디버깅이 꺼져 있음 (켜기는 폰 화면에서만)";
             String r = toggle.get();
-            if (back == 0 || !r.equals(PocketopActivity.WIRELESS_OFF)) return r;
+            if (back == 0 || !r.equals(WIRELESS_OFF)) return r;
             backOnAfter.accept(back);
             return r + " (" + back + "초 뒤 다시 켬)";
         };
     }
+
+    /** 무선 디버깅 타일을 누른 뒤의 답: 켜졌다 ({@link #wireless} 의 toggle 이 낸다) */
+    public static final String WIRELESS_ON = "켜짐";
+    /** 무선 디버깅 타일을 누른 뒤의 답: 꺼졌다. 이때만 다시 켤 초를 건다 */
+    public static final String WIRELESS_OFF = "꺼짐";
 
     /** gui wireless 의 다시 켤 초: 1~60 정수면 그 값, 아니면 -1 (잘못된 값) */
     static int backSeconds(String s) {
@@ -291,12 +294,19 @@ public final class DebugWords {
         return rest -> fake.apply(first(rest, "off"));
     }
 
-    /** 폰 화면 페이지 (#303 스크린샷): 모니터 앱은 그대로, 폰만. show = 그 페이지로 가고 그린 타일·줄 (실기 비교, #482). 빈 값 = home */
-    public static Word page(Function<PhoneScreenTiles.Page, String> show) {
+    /**
+     * 폰 화면 페이지 (#303 스크린샷): 모니터 앱은 그대로, 폰만. 빈 값 = home. 페이지의 꼴은 화면이 정한다 (명령은 화면을 모른다).
+     *
+     * @param pages 페이지 enum (이름을 대문자로 맞춰 찾는다)
+     * @param show  그 페이지로 가고 그린 타일·줄을 답한다 (실기 비교, #482)
+     * @param <P>   페이지의 형
+     * @return 디버그 낱말
+     */
+    public static <P extends Enum<P>> Word page(Class<P> pages, Function<P, String> show) {
         return rest -> {
             String name = first(rest, "home");
-            PhoneScreenTiles.Page p;
-            try { p = PhoneScreenTiles.Page.valueOf(name.toUpperCase(java.util.Locale.ROOT)); }
+            P p;
+            try { p = Enum.valueOf(pages, name.toUpperCase(java.util.Locale.ROOT)); }
             catch (IllegalArgumentException e) { return "모르는 페이지: " + name; }
             return "폰 페이지 " + p + ": " + show.apply(p);
         };

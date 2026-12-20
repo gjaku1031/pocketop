@@ -7,7 +7,6 @@ import android.os.Looper;
 import android.util.Log;
 
 import io.github.gjaku1031.pocketop.BuildConfig;
-import io.github.gjaku1031.pocketop.PocketopActivity;
 import io.github.gjaku1031.pocketop.R;
 import io.github.gjaku1031.pocketop.failure.ShownFailure;
 import io.github.gjaku1031.pocketop.guest.GuestInstall;
@@ -102,20 +101,14 @@ public final class PocketopCommands {
     /** Pocketop 알림 (#16) 과, 명령이 사람에게 묻는 길 */
     private final Notices notices;
     private final NoticePhone phone;
-    /** 폰 화면의 기능에 닿는 명령의 포트 (ADR-0070 결정 2): 화면이 부르는 그 메서드를 부른다 */
-    private final ScreenFeatures screenFeatures;
+    /** 명령이 닿는 폰 화면 (ADR-0070 결정 2): 화면 층이 구현해 앱이 넘긴다 ({@link Host#commandScreen}). 메인 스레드에서만 부른다 */
+    private final CommandScreen phoneScreen;
     /** 설정 화면이 부르는 길 (#15) */
     public final ScreenCalls screen;
-    /** 지금 살아 있는 화면 (없으면 null). 메인 스레드에서만 읽고 쓴다 */
-    private PocketopActivity activity;
 
     private PocketopCommands(Context app) {
         this.app = app;
-        screenFeatures = new ScreenFeatures(app, new ScreenFeatures.Host() {
-            @Override public <T> T onMain(Callable<T> c) { return PocketopCommands.this.onMain(c); }
-            @Override public PocketopActivity activity() { return activity; }
-            @Override public Jobs jobs() { return jobs; }
-        });
+        phoneScreen = ((Host) app).commandScreen();
         notices = AndroidNotices.of(app).notices;
         phone = new NoticePhone(notices);
         jobs = new Jobs(new File(app.getFilesDir(), "mcp"), work -> pool.execute(() -> {
@@ -151,8 +144,8 @@ public final class PocketopCommands {
     /** 세션이 시작되면 하나 ({@link #start}). 메인 스레드 */
     private io.github.gjaku1031.pocketop.update.UpdateOffer offer;
 
-    /** {@link PocketopActivity#monitorOpen}. 화면이 없으면 컴포지터도 놓아 열린 것이 없다. 메인 스레드 */
-    private boolean monitorOpen() { return activity != null && activity.monitorOpen(); }
+    /** {@link CommandScreen#monitorOpen}. 메인 스레드 */
+    private boolean monitorOpen() { return phoneScreen.monitorOpen(); }
 
     /** 종료 타일이 깔 업데이트가 받아져 있다. 메인 스레드 */
     public boolean updateAtQuit() { return offer != null && offer.readyAtQuit(); }
@@ -163,7 +156,7 @@ public final class PocketopCommands {
             @Override public boolean monitorOpen() { return PocketopCommands.this.monitorOpen(); }
             @Override public void ask(PocketopRequest r, Consumer<Outcome> answer) { PocketopCommands.this.ask(r, answer); }
             @Override public void withdraw(String key) { notices.withdraw(key); }
-            @Override public void failed(String text) { if (activity != null) activity.toast(PhoneHeadline.Toast.WARN, text); }
+            @Override public void failed(String text) { phoneScreen.toast(PhoneHeadline.Toast.WARN, text); }
         });
         new io.github.gjaku1031.pocketop.update.TokenOffer(Updater.get(app), this::ask);   // Updater 가 쥔다
     }
@@ -180,7 +173,7 @@ public final class PocketopCommands {
                     @Override public void set(boolean on) { developer(on); }
                     @Override public boolean on() { return settings().developer(); }
                 },
-                notifier, remote, screenFeatures.ports()));
+                notifier, remote, phoneScreen.ports()));
     }
 
     /** 옛 판의 MCP 서버가 쓰던 소켓과 토큰 (ADR-0070 으로 없앰): 게스트의 /run/pocketop 에 남은 것을 치운다 */
@@ -233,18 +226,13 @@ public final class PocketopCommands {
     public String runningJob() { return jobs.running(); }
 
     /** 지금 화면의 머리줄에 알린다. 화면이 없으면 버린다. 아무 스레드에서나 */
-    public void tell(PhoneHeadline.Toast kind, String text) { main.post(() -> { if (activity != null) activity.toast(kind, text); }); }
+    public void tell(PhoneHeadline.Toast kind, String text) { main.post(() -> phoneScreen.toast(kind, text)); }
 
     /** 종료 타일과 같은 길로 끈다 (메인 스레드). 화면이 없으면 끌 길이 없어 그대로 둔다 */
-    public void quitPocketop() { if (activity != null) activity.quitPocketop(true); }
+    public void quitPocketop() { phoneScreen.quitPocketop(); }
 
-    /** 화면이 세션에 붙었다 (메인 스레드) */
-    public void attach(PocketopActivity a) {
-        activity = a;
-        announce();
-    }
-
-    public void detach(PocketopActivity a) { if (activity == a) activity = null; }
+    /** 화면이 세션에 붙었다 (메인 스레드, {@code screen.ScreenFeatures#attach} 가 부른다): 남긴 알림이 있으면 머리줄에 */
+    public void screenAttached() { announce(); }
 
     /**
      * 지난 프로세스가 끝냈거나 하다 만 일이 다시 뜬 Pocketop 에 남긴 알림 ({@link Jobs#load}, #480 U3: '백업을 가져왔어요'). 화면이 붙으면 머리줄에 한 번.
@@ -255,8 +243,8 @@ public final class PocketopCommands {
     private void announceLater(String text) { main.post(() -> { announce = text; announce(); }); }
 
     private void announce() {
-        if (announce == null || activity == null) return;
-        activity.toast(PhoneHeadline.Toast.INFO, announce);
+        if (announce == null || !phoneScreen.open()) return;
+        phoneScreen.toast(PhoneHeadline.Toast.INFO, announce);
         announce = null;
     }
 
@@ -284,8 +272,15 @@ public final class PocketopCommands {
 
     // ================= 도우미 =================
 
-    /** 메인 스레드에서 돌리고 답을 기다린다 */
-    private <T> T onMain(Callable<T> c) {
+    /**
+     * 메인 스레드에서 돌리고 답을 기다린다 ({@value #MAIN_WAIT_SEC}초 상한). 메인 스레드에서 부르면 바로 돈다.
+     * 명령의 포트를 구현하는 화면 층({@code screen.ScreenFeatures})도 이 길을 쓴다.
+     *
+     * @param c 돌릴 일
+     * @param <T> 답의 형
+     * @return 그 일의 답
+     */
+    public <T> T onMain(Callable<T> c) {
         try {
             if (Looper.myLooper() == Looper.getMainLooper()) return c.call();
             FutureTask<T> f = new FutureTask<>(c);
@@ -307,12 +302,15 @@ public final class PocketopCommands {
     private void restartPocketop() { ((Host) app).restartPocketop(); }
 
     /**
-     * 명령이 앱에 부탁하는 일. 다시 띄우기는 조립의 진입점({@code RestartActivity})과 화면의 '나중에' 일을 알아야 해서 앱({@code PocketopApp})이 구현한다
-     * (docs/layers.md 꼴 3)
+     * 명령이 앱에 부탁하는 일. 다시 띄우기는 조립의 진입점({@code RestartActivity})과 화면의 '나중에' 일을, 폰 화면은 화면 층을 알아야 해서
+     * 앱({@code PocketopApp})이 구현한다 (docs/layers.md 꼴 3·4)
      */
     public interface Host {
         /** Pocketop 을 내렸다 다시 띄운다 (가져온 설정·우분투로 새로 시작). 종료하면서 한 복원이면 다시 띄우지 않는다. 다시 띄우면 돌아오지 않는다 */
         void restartPocketop();
+
+        /** @return 명령이 닿는 폰 화면 (화면 층의 구현). 프로세스에 하나 */
+        CommandScreen commandScreen();
     }
 
 
@@ -325,7 +323,7 @@ public final class PocketopCommands {
             StringBuilder sb = new StringBuilder();
             sb.append("Pocketop ").append(BuildConfig.VERSION_NAME).append(" (").append(BuildConfig.VERSION_CODE).append(", ").append(BuildConfig.BUILD_TYPE).append(")\n");
             Session s = session();
-            sb.append(Texts.get(R.string.pocketop_monitor_app, s.monitorApp().id == null ? Texts.get(R.string.pocketop_none) : s.monitorApp().id)).append(activity == null ? " " + Texts.get(R.string.pocketop_screen_closed) : "").append('\n');
+            sb.append(Texts.get(R.string.pocketop_monitor_app, s.monitorApp().id == null ? Texts.get(R.string.pocketop_none) : s.monitorApp().id)).append(!phoneScreen.open() ? " " + Texts.get(R.string.pocketop_screen_closed) : "").append('\n');
             sb.append(Texts.get(R.string.pocketop_ubuntu, ubuntu)).append('\n');
             sb.append(Texts.get(R.string.pocketop_update, Updater.get(app).line())).append('\n');
             MonitorPacesetter p = MonitorPacesetter.of(app);
@@ -421,7 +419,7 @@ public final class PocketopCommands {
         @Override public void installFont(byte[] font) throws IOException {
             File tmp = new File(app.getFilesDir(), "font.ttf.new"), to = new File(app.getFilesDir(), "font.ttf");
             java.nio.file.Files.write(tmp.toPath(), font);
-            if (io.github.gjaku1031.pocketop.ui.Fonts.userTerminal(tmp) == null) {
+            if (!phoneScreen.fontReadable(tmp)) {
                 tmp.delete();
                 throw new ShownFailure(Texts.get(R.string.pocketop_font_unreadable));
             }
@@ -606,7 +604,7 @@ public final class PocketopCommands {
 
         @Override public String startReplace(boolean keepHome) {
             // 쓰던 rootfs 를 갈아 끼우기 전에 게스트 프로그램(데스크탑·로컬 셸)을 멈추는 것은 화면이 단 GuestUsers 다
-            if (onMain(() -> activity == null)) return Texts.get(R.string.backup_needs_screen);   // 우분투 교체도 데스크탑을 끄는 길이 화면에 있다 (백업과 같은 글)
+            if (onMain(() -> !phoneScreen.open())) return Texts.get(R.string.backup_needs_screen);   // 우분투 교체도 데스크탑을 끄는 길이 화면에 있다 (백업과 같은 글)
             return gi().start(GuestInstall.Job.BASE, keepHome) ? null : Texts.get(R.string.ubuntu_busy, status());
         }
 
