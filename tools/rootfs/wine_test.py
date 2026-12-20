@@ -119,7 +119,8 @@ FAKE_WINE = r"""#!/usr/bin/python3
 import json, os, sys, time
 p, a = os.environ.get("WINEPREFIX", ""), sys.argv[1:]
 keys = ("WINEDEBUG", "WINEDLLOVERRIDES", "FEX_DISKCACHE", "FEX_DISKCACHEANONCACHING", "FEX_APP_CONFIG_LOCATION", "XDG_CURRENT_DESKTOP",
-        "DISPLAY", "LC_ALL", "LIBGL_ALWAYS_SOFTWARE", "XKB_CONFIG_ROOT")
+        "DISPLAY", "LC_ALL", "LIBGL_ALWAYS_SOFTWARE", "XKB_CONFIG_ROOT", "MIMALLOC_DISABLE_REDIRECT", "GALLIUM_DRIVER",
+        "MESA_LOADER_DRIVER_OVERRIDE", "VK_ICD_FILENAMES")
 with open(os.environ["FAKE_LOG"], "a") as f:
     f.write(json.dumps({"args": a, "env": {k: os.environ.get(k) for k in keys}}) + "\n")
 if a[:1] == ["wineboot"]:
@@ -171,7 +172,8 @@ class Wrapper(unittest.TestCase):
         self.env = {"PATH": os.environ["PATH"], "HOME": self.d + "/house", "LANG": "C.UTF-8", "FAKE_LOG": self.log,
                     "POCKETOP_WINE_REAL": real, "POCKETOP_WINE_BUILTIN": self.d + "/lib", "POCKETOP_WINE_INF": self.d + "/share/wine.inf",
                     "POCKETOP_WINE_HANGUL": self.d + "/hangul", "POCKETOP_WINE_OPENING": self.d + "/opening", "DISPLAY": ":0",
-                    "POCKETOP_WINE_FEX_MARK": self.d + "/wine-fex", "POCKETOP_WINE_PROC": self.d + "/proc"}
+                    "POCKETOP_WINE_FEX_MARK": self.d + "/wine-fex", "POCKETOP_WINE_PROC": self.d + "/proc",
+                    "POCKETOP_WINE_CPUINFO": self.d + "/cpuinfo"}
 
     def wine(self, *args, **more):
         return subprocess.run([WINE + "/wine", *args], env=dict(self.env, **more), stdin=subprocess.DEVNULL,
@@ -285,13 +287,42 @@ class Wrapper(unittest.TestCase):
         env = self.calls()[-1]["env"]
         self.assertEqual(("-all", "mscoree,mshtml=", "1", "0", "KDE", None, "1"),
                          tuple(env[k] for k in ("WINEDEBUG", "WINEDLLOVERRIDES", "FEX_DISKCACHE", "FEX_DISKCACHEANONCACHING",
-                                                "XDG_CURRENT_DESKTOP", "DISPLAY", "LIBGL_ALWAYS_SOFTWARE")))
+                                                "XDG_CURRENT_DESKTOP", "DISPLAY", "MIMALLOC_DISABLE_REDIRECT")))
         self.assertEqual(self.prefix + "/fex-emu/", env["FEX_APP_CONFIG_LOCATION"])
         self.assertIsNone(env["XKB_CONFIG_ROOT"], "한글 배열 목록이 없으면 넣지 않는다")
         os.makedirs(self.d + "/hangul")
-        self.wine("notepad", WINEDEBUG="+seh", FEX_DISKCACHE="0", XDG_CURRENT_DESKTOP="X")
+        self.wine("notepad", WINEDEBUG="+seh", FEX_DISKCACHE="0", XDG_CURRENT_DESKTOP="X", MIMALLOC_DISABLE_REDIRECT="0")
         env = self.calls()[-1]["env"]
-        self.assertEqual(("+seh", "0", "X", self.d + "/hangul"), tuple(env[k] for k in ("WINEDEBUG", "FEX_DISKCACHE", "XDG_CURRENT_DESKTOP", "XKB_CONFIG_ROOT")))
+        self.assertEqual(("+seh", "0", "X", self.d + "/hangul", "0"),
+                         tuple(env[k] for k in ("WINEDEBUG", "FEX_DISKCACHE", "XDG_CURRENT_DESKTOP", "XKB_CONFIG_ROOT", "MIMALLOC_DISABLE_REDIRECT")))
+
+    def drawing(self, **more):
+        self.wine("notepad", **more)
+        env = self.calls()[-1]["env"]
+        return tuple(env[k] for k in ("LIBGL_ALWAYS_SOFTWARE", "GALLIUM_DRIVER", "MESA_LOADER_DRIVER_OVERRIDE"))
+
+    def cpu(self, features):
+        with open(self.d + "/cpuinfo", "w") as f:
+            f.write("processor\t: 0\nFeatures\t: " + features + "\nCPU part\t: 0xd80\n\n")
+
+    def test_drawing_is_gpu_by_default_and_never_the_llvmpipe_that_dies_without_sve(self):
+        """그리기는 GPU(zink)가 기본. CPU 로 그릴 때 llvmpipe 는 커널이 SVE 를 열어 줄 때만, 아니면 softpipe (12-20 S24U: llvmpipe 가 SIGILL)"""
+        self.assertEqual((None, "zink", "zink"), self.drawing(), "폰 터미널에서 불러도 zink")
+        self.assertEqual((None, "zink", "zink"), self.drawing(POCKETOP_WINE_GPU="1"), "예전의 GPU 켜기도 같다")
+        self.cpu("fp asimd evtstrm aes pmull sha1 sha2 crc32 atomics fphp asimdhp cpuid asimdrdm lrcpc dcpop asimddp")
+        self.assertEqual(("1", "softpipe", None), self.drawing(POCKETOP_WINE_GPU="0", MESA_LOADER_DRIVER_OVERRIDE="zink"))
+        self.assertEqual("/dev/null", self.calls()[-1]["env"]["VK_ICD_FILENAMES"], "CPU 로 그릴 때는 Vulkan 도 쓰지 않는다")
+        self.cpu("fp asimd sve sve2 svebf16")
+        self.assertEqual(("1", "llvmpipe", None), self.drawing(POCKETOP_WINE_GPU="0"))
+        self.cpu("fp asimd sveaes")
+        self.assertEqual(("1", "softpipe", None), self.drawing(POCKETOP_WINE_GPU="0"), "이름이 sve 로 시작하는 다른 기능은 아니다")
+
+    def test_drawing_keeps_what_the_session_chose_but_not_a_dying_llvmpipe(self):
+        """데스크탑이 준 값(zink·안전 모드)은 따르되, 안전 모드의 llvmpipe 는 SVE 를 못 쓰면 softpipe 로. 사람이 고른 드라이버는 그대로"""
+        self.assertEqual(("1", "softpipe", None), self.drawing(LIBGL_ALWAYS_SOFTWARE="1", GALLIUM_DRIVER="llvmpipe"), "안전 모드")
+        self.cpu("fp asimd sve")
+        self.assertEqual(("1", "llvmpipe", None), self.drawing(LIBGL_ALWAYS_SOFTWARE="1", GALLIUM_DRIVER="llvmpipe"))
+        self.assertEqual((None, "freedreno", "zink"), self.drawing(GALLIUM_DRIVER="freedreno"))
 
     def test_cache_only_with_the_official_fex(self):
         """번역 캐시는 공식 FEX 일 때만 건다: Hangover 에 든 FEX(받지 못했을 때)나 표시가 없으면 걸지 않는다"""

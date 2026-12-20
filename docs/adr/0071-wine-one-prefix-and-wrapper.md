@@ -29,7 +29,7 @@
 - `/usr/local/bin/wine` 은 `pocketop-` 이름이 아니므로 Wine 을 끌 때 함께 지운다.
 
 ## 구현 (0.6.0)
-- 감싸개 `guest/rootfs/usr/local/lib/pocketop/wine/wine` (Python): 환경(Wayland·CPU 그리기·한글 배열·FEX 캐시) → 데스크탑에서 띄우는 부름이면 '여는 중' → 폴더 맞추기(표시 `.pocketop-wine`, 잠금으로 하나만) → x86 번역 캐시를 FEX 의 판에 맞춤 → 데스크탑에서 불렸으면 폴더의 도우미 → `exec /usr/bin/wine`.
+- 감싸개 `guest/rootfs/usr/local/lib/pocketop/wine/wine` (Python): 환경(Wayland·그리기·한글 배열·FEX 캐시·mimalloc) → 데스크탑에서 띄우는 부름이면 '여는 중' → 폴더 맞추기(표시 `.pocketop-wine`, 잠금으로 하나만) → x86 번역 캐시를 FEX 의 판에 맞춤 → 데스크탑에서 불렸으면 폴더의 도우미 → `exec /usr/bin/wine`.
   '여는 중' 을 맞추기 앞에 두는 것은 처음 준비(폰에서 1분쯤)가 가장 길어서다 (결정 6). 앱의 언어만 바뀌었을 때 그 폴더에 사람이 띄운 프로그램이 돌면 맞추지 않고 다음으로 미룬다 (맞추려면 모두 끝내야 한다).
   Wine 이 폴더에 복사한 제 파일을 패키지로 잇는 링크로 바꾸지 않는다: 설치 프로그램이 system32 의 dll 을 덮으면 링크 너머 `/usr/lib/wine` 의 파일이 바뀐다. 전에 만든 링크는 다음에 맞출 때 복사본이 된다.
   새 폴더를 맞추는 동안에는 winemenubuilder 를 끈다: 세션마다 처음 도는 `winemenubuilder -a -r` 이 파일 연결 끄기가 레지스트리에 들어가기 전에 '다음으로 열기' 항목을 만들었다 (컨테이너에서 6개).
@@ -39,3 +39,8 @@
   공식 FEX 일 때만 `FEX_DISKCACHE=1`, `FEX_DISKCACHEANONCACHING=0`. 캐시는 폴더 안 `AppData/Local/fex-emu/DiskCache`, FEX dll 의 크기·시각이 바뀌거나 1 GiB 를 넘으면 비운다. 32비트는 Hangover 의 기본(wowbox64)을 그대로 둔다.
 - 데스크탑이 도는 동안 앱이 Wi-Fi 멀티캐스트 잠금을 쥔다 (`gui/DesktopOwner.Port.running`). 같은 망의 기기 찾기(mDNS·SSDP)가 막히지 않게.
 - 시험: `tools/rootfs/wine-script-test.sh`(감싸개·스위치, 1분), `wine-app-test.sh`(진짜 Hangover·FEX·KWin), `wine-tray-test.sh`, `wine-raise-test.sh`, `wine-paste-test.sh`.
+
+## 덧붙임 (12-20, 그리기와 mimalloc)
+- 결정 5 의 "그리기는 CPU" 를 GPU(zink → Turnip)로 바꾼다. 폰에서 Qt6·D3D 를 쓰는 x64 프로그램의 창이 zink 로 떴다. CPU 로 그리던 llvmpipe 는 CPU 이름을 보고 SVE 명령을 만드는데, 커널이 SVE 를 열어 주지 않는 폰(SM8650)에서는 GL 문맥을 만들자마자 SIGILL 로 죽었다 (Wine 없이 `es2gears_wayland` 도 같다). GL·D3D 를 쓰는 모든 Wine 프로그램이 해당한다.
+- `POCKETOP_WINE_GPU=0` 이면 CPU 로 그린다. llvmpipe 는 `/proc/cpuinfo` 의 Features 에 `sve` 가 있을 때만, 아니면 softpipe(느리지만 죽지 않음). 데스크탑의 안전 모드가 준 llvmpipe 도 같은 규칙으로 바꾼다. 정석은 Mesa 의 llvmpipe 가 HWCAP 에 없는 SVE 를 끄는 것이다 (우리 Mesa 꾸러미에 고칠 거리).
+- 감싸개가 `MIMALLOC_DISABLE_REDIRECT=1` 을 기본으로 준다 (사람이 준 값은 그대로). Wine 의 ucrtbase 에 `_msize_base`·`_expand_base`·`_recalloc_base` 가 없어 mimalloc-redirect 가 반만 걸리고, 할당기가 섞여 `mimalloc.dll` 에서 죽었다 (Wine 버그 56227 과 같은 갈래). Wine 의 ucrtbase 가 그 셋을 갖추면 뺀다.

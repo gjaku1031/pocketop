@@ -10,7 +10,7 @@ Wine 이 만든 메뉴 항목("env WINEPREFIX=… wine …")이 모두 여기를
   5. 진짜 Wine(/usr/bin/wine)이 된다. 프로세스 번호는 그대로다
 데스크탑에서 프로그램을 띄우는 부름이면 1 보다 먼저 '여는 중' 을 맡긴다 (opening.py): 창이 늦게 뜨면 폰에 알린다. 2 의 처음 준비(폰에서 1분쯤)도 덮는다
 프로그램 이름은 모른다: 어떤 윈도우 프로그램에도 같다. 미리 데워 두지 않는다 (wineserver 는 처음 부를 때 뜬다).
-사람이 준 WINEPREFIX·WINEDEBUG·WINEDLLOVERRIDES·FEX_* 는 그대로 둔다. POCKETOP_WINE_GPU=1 이면 GPU 로 그린다 (기본은 CPU).
+사람이 준 WINEPREFIX·WINEDEBUG·WINEDLLOVERRIDES·FEX_*·MIMALLOC_DISABLE_REDIRECT 는 그대로 둔다. 그리기는 GPU(zink)가 기본, POCKETOP_WINE_GPU=0 이면 CPU.
 """
 import fcntl
 import os
@@ -33,6 +33,7 @@ HANGUL = os.environ.get("POCKETOP_WINE_HANGUL", "/usr/local/share/pocketop/wine-
 OPENING = os.environ.get("POCKETOP_WINE_OPENING", "/run/pocketop/wine-opening")   # 앱이 보는 폴더 (앱의 wine/AndroidWineOpenings)
 # 어느 FEX 가 깔렸나 (pocketop-wine-install 이 적는다): "fex-emu-wine <판>" 이면 공식 PPA 의 것, "hangover <판>" 이면 Hangover 에 든 것
 FEX_MARK = os.environ.get("POCKETOP_WINE_FEX_MARK", "/var/lib/pocketop/wine-fex")
+CPUINFO = os.environ.get("POCKETOP_WINE_CPUINFO", "/proc/cpuinfo")   # 시험은 흉내를 준다
 STAMP, FEX_STAMP, LOCK = ".pocketop-wine", ".pocketop-fex", ".pocketop-wine.lock"
 TRAY_LOCK, TRAY_PID = ".pocketop-tray", ".pocketop-tray.pid"   # 도우미가 쥐는 잠금과, 다 쓴 뒤 이름을 바꿔 두는 번호 (tray.py)
 FEX_DLLS = ("aarch64-windows/libarm64ecfex.dll", "aarch64-windows/libwow64fex.dll")
@@ -71,11 +72,50 @@ def environment(prefix):
         env["XKB_CONFIG_ROOT"] = HANGUL
     if KO:
         env["LC_ALL"] = "ko_KR.UTF-8"
-    if os.environ.get("POCKETOP_WINE_GPU") != "1":   # GPU 로 Wine 창이 되는지는 아직 폰에서 확인하지 않았다
+    # x64 프로그램이 싣고 오는 mimalloc-redirect 를 끈다. Wine 의 ucrtbase 에 _msize_base·_expand_base·_recalloc_base 가 없어
+    # redirect 가 반만 걸리고, Wine(arm64ec 의 ARM64 쪽)이 잡은 메모리를 mimalloc 의 free 가 풀다 죽는다 (Wine 버그 56227 과 같은 갈래,
+    # 12-20 S24U 에서 켬 9번 중 6번 죽음 → 끔 8번 중 0번). redirect 는 빠르게 하는 장치일 뿐이라 끄면 ucrtbase 의 할당기로 돈다.
+    # 뺄 수 있을 때: 깔리는 Hangover 의 ucrtbase 가 그 셋을 내보내고(winedump 로 본다), 이 값 없이 mimalloc.dll 을 싣는 프로그램이 안 죽을 때
+    env.setdefault("MIMALLOC_DISABLE_REDIRECT", "1")
+    graphics(env)
+    return env
+
+
+def sve_usable():
+    """커널이 이 CPU 의 SVE 명령을 열어 주나 (/proc/cpuinfo 의 Features 에 sve)"""
+    try:
+        with open(CPUINFO, encoding="utf-8", errors="replace") as f:
+            for line in f:
+                if line.startswith("Features") and "sve" in line.partition(":")[2].split():
+                    return True
+    except OSError:
+        pass
+    return False
+
+
+def cpu_driver():
+    """CPU 로 그릴 Mesa 드라이버. llvmpipe 는 커널의 Features 가 아니라 CPU 이름(cortex-a520·a720·x4 는 SVE2 를 뜻함)을 보고
+    SVE 명령을 만든다: 커널이 SVE 를 열어 주지 않는 폰(12-20 S24U, SM8650)에서는 GL 문맥을 만들자마자 SIGILL 로 죽는다
+    (Wine 없이 es2gears_wayland 도 끝 132). 그래서 커널이 sve 를 내보일 때만 llvmpipe, 아니면 느려도 죽지 않는 softpipe.
+    SVE 가 없는 옛 CPU 도 softpipe 가 된다: CPU 그리기는 사람이 고른 길이고 빠르기보다 죽지 않는 쪽을 택한다"""
+    return "llvmpipe" if sve_usable() else "softpipe"
+
+
+def graphics(env):
+    """그리기. 기본은 GPU: 데스크탑과 같은 zink(OpenGL) → Turnip(Vulkan). 12-20 S24U 에서 Qt6·D3D 를 쓰는 x64 프로그램의 창이 zink 로 떴다.
+    데스크탑 밖(폰 터미널)에서 불러도 같게 zink 를 기본으로 준다: 아무것도 주지 않으면 Mesa 가 소프트웨어(llvmpipe)로 물러나 위처럼 죽을 수 있다.
+    POCKETOP_WINE_GPU=0 이면 CPU (cpu_driver). 데스크탑의 안전 모드처럼 이미 llvmpipe 를 고른 환경에서도 SVE 를 못 쓰면 softpipe 로"""
+    if os.environ.get("POCKETOP_WINE_GPU") == "0":
         for k in ("MESA_LOADER_DRIVER_OVERRIDE", "LIBGL_KOPPER_DRI2"):
             env.pop(k, None)
-        env.update(LIBGL_ALWAYS_SOFTWARE="1", GALLIUM_DRIVER="llvmpipe", VK_DRIVER_FILES="/dev/null", VK_ICD_FILENAMES="/dev/null")
-    return env
+        env.update(LIBGL_ALWAYS_SOFTWARE="1", GALLIUM_DRIVER=cpu_driver(), VK_DRIVER_FILES="/dev/null", VK_ICD_FILENAMES="/dev/null")
+        return
+    if env.get("LIBGL_ALWAYS_SOFTWARE") != "1":
+        env.setdefault("MESA_LOADER_DRIVER_OVERRIDE", "zink")
+        env.setdefault("GALLIUM_DRIVER", "zink")
+        env.setdefault("LIBGL_KOPPER_DRI2", "true")
+    if env.get("GALLIUM_DRIVER") == "llvmpipe" and not sve_usable():
+        env["GALLIUM_DRIVER"] = "softpipe"
 
 
 def new_fex():
