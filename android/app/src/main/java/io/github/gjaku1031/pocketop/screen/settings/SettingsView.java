@@ -55,6 +55,12 @@ public final class SettingsView {
     private static final int ROW = 48;
     /** 줄 글의 위아래 여백, 줄 사이 (dp) */
     private static final int ROW_PAD = 6, ROW_GAP = 3;
+    /**
+     * 줄 안 단추의 한 가지 꼴 ({@link #chip}, 주사율 줄의 '변경' 단추가 기준): 보이는 높이 32dp, 글 둘레 좌우 12dp, 모서리 8dp, 글 15sp.
+     * 누르는 영역은 그보다 넓게 {@link #ROW} 48dp 이고, 보이는 칸은 그 안에 좌우 {@link #CHIP_INSET_X} 를 띄운다
+     */
+    private static final int CHIP_H = 32, CHIP_PAD_X = 12, CHIP_INSET_X = 4;
+    private static final float CHIP_SP = 15;
     /** 빠른 타일의 가장 작은 한 변 (dp): 글이 길거나 크면 늘어난다 */
     private static final int TILE = 116;
 
@@ -249,6 +255,7 @@ public final class SettingsView {
         private Row row;
 
         Cell(Context c, Typeface iconFace, Listener listener, InfoBubble bubble, Row r) {
+            // 줄 안 단추(－ 값 ＋, 켬·끔, 다시 페어링 같은 단추, 변경·목록 보기)는 모두 chip() 한 꼴이다
             this.c = c;
             this.listener = listener;
             this.bubble = bubble;
@@ -269,34 +276,30 @@ public final class SettingsView {
                 root.setGravity(Gravity.CENTER);
             }
             texts.addView(label);
-            texts.addView(value);
+            if (r.kind() != Kind.STEP) texts.addView(value);   // 밀대의 값은 － ＋ 사이에 둔다
             texts.addView(sub);
             if (icon != null) root.addView(texts);
             else root.addView(texts, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
             if (r.kind() == Kind.STEP) {
-                root.addView(stepper("－", R.string.settings_less, -1));
-                root.addView(stepper("＋", R.string.settings_more, 1));
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+                lp.setMarginStart(dp(c, 10));
+                root.addView(stepper(), lp);
             } else if (icon == null) {
                 LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
                 lp.setMarginStart(dp(c, 10));
                 if (r.button() != null) {
-                    extra = text(c, r.button().label(), 15, TileGrid.TEXT, true);
-                    extra.setGravity(Gravity.CENTER);
-                    press(c, extra, TileGrid.PRESSED, () -> listener.press(row.button()));
-                    slim(c, extra);
+                    extra = text(c, r.button().label(), CHIP_SP, TileGrid.TEXT, true);
+                    chip(c, extra, () -> listener.press(row.button()));
                     root.addView(extra, lp);
                     lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-                    lp.setMarginStart(dp(c, 10));
+                    lp.setMarginStart(dp(c, 6));
                 }
                 if (r.kind() == Kind.SWITCH && r.tap() != null) {
                     // 줄의 누름은 다음 할 일이다: 켬·끔은 저만 받는다
-                    side.setGravity(Gravity.CENTER);
-                    press(c, side, TileGrid.PRESSED, () -> listener.press(row.flip()));
-                    slim(c, side);
+                    chip(c, side, () -> listener.press(row.flip()));
                 } else if (r.kind() == Kind.CHANGE || r.kind() == Kind.VIEW) {
                     // 모양만 단추다: 누름은 줄 전체가 받는다
-                    side.setBackground(round(c, TileGrid.PRESSED));
-                    side.setPadding(dp(c, 12), dp(c, 6), dp(c, 12), dp(c, 6));
+                    chip(c, side, null);
                     side.setTextColor(TileGrid.TEXT);
                 }
                 root.addView(side, lp);
@@ -331,16 +334,31 @@ public final class SettingsView {
             set(r);
         }
 
-        private View stepper(String sign, int name, int dir) {
-            TextView b = text(c, sign, 22, TileGrid.TEXT, true);
-            b.setGravity(Gravity.CENTER);
+        /** [－ 값 ＋] 한 덩어리: 바탕 하나에 －·＋ 는 누를 때만 칸이 보인다 */
+        private View stepper() {
+            LinearLayout box = new LinearLayout(c);
+            box.setGravity(Gravity.CENTER_VERTICAL);
+            box.setMinimumHeight(dp(c, ROW));
+            box.setBackground(chipShape(c, TileGrid.PRESSED));
+            box.setPadding(0, 0, 0, 0);   // InsetDrawable 의 띄움이 여백으로 들어오지 않게 (덩어리가 48dp 를 넘는다)
+            box.addView(stepKey("－", R.string.settings_less, -1));
+            value.setTextSize(CHIP_SP);
+            value.setGravity(Gravity.CENTER);
+            box.addView(value);
+            box.addView(stepKey("＋", R.string.settings_more, 1));
+            return box;
+        }
+
+        private View stepKey(String sign, int name, int dir) {
+            TextView b = text(c, sign, CHIP_SP, TileGrid.TEXT, true);
+            chip(c, b, () -> listener.step(row, dir));
+            // 바탕은 덩어리가 그린다: 누르는 동안만 칸을 보인다
+            StateListDrawable bg = new StateListDrawable();
+            bg.addState(new int[]{android.R.attr.state_pressed}, chipShape(c, TileGrid.SUB));
+            int pad = b.getPaddingLeft();
+            b.setBackground(bg);
+            b.setPadding(pad, 0, pad, 0);
             b.setContentDescription(Texts.get(name));
-            press(c, b, TileGrid.PRESSED, () -> listener.step(row, dir));
-            slim(c, b);
-            b.setPadding(dp(c, 10), 0, dp(c, 10), 0);
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-            lp.setMarginStart(dp(c, 8));
-            b.setLayoutParams(lp);
             return b;
         }
 
@@ -469,6 +487,39 @@ public final class SettingsView {
         v.setPadding(dp(c, 12), dp(c, ROW_PAD), dp(c, 12), dp(c, ROW_PAD));
         v.setMinimumHeight(dp(c, ROW));
         v.setMinimumWidth(dp(c, ROW));
+    }
+
+    /**
+     * 설정 줄 안 단추의 한 가지 꼴을 입힌다: 보이는 칸 {@link #CHIP_H} dp·좌우 {@link #CHIP_PAD_X} dp·모서리 8dp·{@link #CHIP_SP} sp,
+     * 누르는 영역은 {@link #ROW} 48dp (보이는 칸 둘레의 빈 곳까지). 포커스는 받지 않는다 (잡은 마우스가 풀리지 않게)
+     *
+     * @param c 그릴 화면의 Context
+     * @param v 단추가 될 글 뷰
+     * @param r 누르면 할 일. null 이면 모양만 단추다 (누름은 줄이 받는다)
+     */
+    private static void chip(Context c, TextView v, Runnable r) {
+        v.setTextSize(CHIP_SP);
+        v.setGravity(Gravity.CENTER);
+        // 바탕을 먼저 입힌다: InsetDrawable 의 띄움이 여백으로 들어오므로 여백은 뒤에 다시 정한다
+        if (r == null) v.setBackground(chipShape(c, TileGrid.PRESSED));
+        else {
+            StateListDrawable bg = new StateListDrawable();
+            bg.addState(new int[]{android.R.attr.state_pressed}, chipShape(c, TileGrid.SUB));
+            bg.addState(new int[0], chipShape(c, TileGrid.PRESSED));
+            v.setBackground(bg);
+            v.setOnClickListener(x -> r.run());
+        }
+        int side = dp(c, CHIP_INSET_X + CHIP_PAD_X);
+        v.setPadding(side, 0, side, 0);
+        v.setMinimumHeight(dp(c, ROW));
+        v.setMinimumWidth(dp(c, ROW));
+        v.setFocusable(false);
+    }
+
+    /** 단추의 보이는 칸: 48dp 영역 안에 위아래 (48-32)/2, 좌우 {@link #CHIP_INSET_X} 를 띄운 둥근 칸 */
+    private static Drawable chipShape(Context c, int color) {
+        int y = dp(c, (ROW - CHIP_H) / 2f), x = dp(c, CHIP_INSET_X);
+        return new android.graphics.drawable.InsetDrawable(round(c, color), x, y, x, y);
     }
 
     private static Drawable round(Context c, int color) { return TileGrid.card(color, dp(c, 8)); }
