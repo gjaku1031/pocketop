@@ -135,6 +135,10 @@ public final class Help {
         java.util.Collections.sort(locked);
         sb.append("\n이 일을 켜는 설정 열쇠(`").append(String.join("`, `", locked)).append("`)는 명령으로 바뀌지 않는다: `settings set`·`settings reset` 은 값과 상관없이 끝 코드 6으로 거절하고, ");
         sb.append("`settings reset-all`·설정 가져오기·백업 가져오기는 지금 값을 그대로 둔다. 폰 화면에서 사람이 한 가져오기·복원은 그대로 바꾼다.\n\n");
+        List<String> ask = new ArrayList<>(io.github.gjaku1031.pocketop.settings.AskToTurnOn.POCKETOP);
+        java.util.Collections.sort(ask);
+        sb.append("켜려면 폰 허용이 필요한 설정 열쇠(`").append(String.join("`, `", ask)).append("`)는 명령으로 켜는 것만 개발자 옵션 + 폰 허용 등급이다: `settings set … on` 은 폰의 허용 창을 지나야 돌고, ");
+        sb.append("명령으로 시작한 설정 가져오기·백업 가져오기는 꺼진 것을 켜지 않는다. 끄기·`settings reset`(기본값 끔)·폰 화면에서 켜기는 그대로다.\n\n");
         sb.append("## 끝 코드\n\n| 코드 | 뜻 |\n|---|---|\n");
         for (Exit e : Exit.values()) sb.append("| ").append(e.code).append(" | ").append(e.label()).append(" |\n");
         sb.append("\n## 답의 꼴\n\n");

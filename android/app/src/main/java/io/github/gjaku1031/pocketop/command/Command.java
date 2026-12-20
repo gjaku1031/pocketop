@@ -29,6 +29,9 @@ public final class Command {
     /** 명령의 부름을 보고 글 하나를 낸다 ({@link #check}·{@link #warn}) */
     public interface Say { String text(Call call) throws Exception; }
 
+    /** 명령의 부름을 보고 폰 허용을 받을지 정한다 ({@link #asksWhen}) */
+    public interface Ask { boolean now(Call call) throws Exception; }
+
     /** 인자 하나 */
     public static final class Param {
         public final String name, type, description;
@@ -55,6 +58,7 @@ public final class Command {
     private Run run = Run.NOW;
     private Body body;
     private Say check, warning;
+    private Ask asks;
 
     private Command(String name, String title) { this.name = name; this.title = title; }
 
@@ -114,6 +118,13 @@ public final class Command {
      * 코어는 묻지 않는다. 언제 묻는지는 명령의 설명에 적는다
      */
     public Command asksItself() { dangerous = true; asksItself = true; return this; }
+    /**
+     * 늘 위험하지는 않은데 어떤 인자면 폰 허용을 받는 명령 (켜려면 폰 허용이 필요한 설정 열쇠, {@code settings.AskToTurnOn}).
+     * 등급은 그대로이고, 참이면 {@link #dangerous} 와 같은 자리·같은 글({@link Commands} 의 approvalText)로 묻는다. 인자 확인과 {@link #check} 뒤, 줄 서기 전에 부른다.
+     * @param when 이 부름이 폰 허용을 받아야 하면 true. 틀린 인자면 {@link Call.BadArgs} 를 던져도 된다
+     * @return 이 선언 (이어 적기)
+     */
+    public Command asksWhen(Ask when) { asks = when; return this; }
     /** 설정을 바꾸는 명령: 화면과 명령줄에서 같이 와도 하나씩 돈다 ({@link Commands#run}). 사람을 기다리는 일은 몸통에서 하지 않는다 */
     public Command inTurn() { inTurn = true; return this; }
     public Command task() { run = Run.TASK; return this; }
@@ -137,6 +148,12 @@ public final class Command {
     Body body() { return body; }
     Say check() { return check; }
     Say warning() { return warning; }
+
+    /**
+     * @param call 이 부름
+     * @return 코어가 폰 허용을 받아야 하는가 ({@link #dangerous} 이고 스스로 묻지 않거나, {@link #asksWhen} 이 참)
+     */
+    boolean asksPhone(Call call) throws Exception { return dangerous && !asksItself || asks != null && asks.now(call); }
 
     /** @return 쓰는 법 한 줄: {@code settings set <key> <value>} (꼭 줄 인자는 {@code <>}, 안 줘도 되는 것은 {@code []}) */
     public String usage() {

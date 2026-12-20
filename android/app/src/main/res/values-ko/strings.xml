@@ -437,7 +437,8 @@
     <string name="set_get_desc">Pocketop 설정 하나의 지금 값·기본값·넣을 수 있는 값.</string>
     <string name="set_get_key">설정 키 (pocketop settings list의 키)</string>
     <string name="set_set_title">설정 바꾸기</string>
-    <string name="set_set_desc">Pocketop 설정 하나를 바꾼다. 바로 화면에 반영된다. 넣을 수 있는 값은 pocketop settings get으로 본다. 되돌리려면 pocketop settings reset.</string>
+    <string name="set_set_desc">Pocketop 설정 하나를 바꾼다. 바로 화면에 반영된다. 넣을 수 있는 값은 pocketop settings get으로 본다. 되돌리려면 pocketop settings reset. 입력 상주(shellInput)를 켜는 것은 폰에서 허용한 뒤에 돈다.</string>
+    <string name="set_ask_turn_on">key = %1$s\nvalue = %2$s\n\n켜면 다른 앱을 연 동안에도 폰에 연결한 키보드·마우스의 입력을 Pocketop이 읽음 (다른 앱에 입력한 글 포함)</string>
     <string name="set_set_key">설정 키</string>
     <string name="set_set_value">새 값 (숫자는 숫자 그대로, 선택 항목은 값 이름)</string>
     <string name="set_reset_title">설정 기본값으로</string>
