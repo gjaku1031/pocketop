@@ -175,7 +175,13 @@ suite() {
   touch "$root/etc/pocketop/rawtrap-on"
   expect "덫: /etc/pocketop/rawtrap-on 으로 켬" 0 "ok" -- /usr/bin/rustlike lib-same /usr/lib/rawsys-opaque.node
   expect "덫: 파일이 있어도 DDNATV_RAW_TRAP=0 이면 꺼짐" 0 "ok" -- DDNATV_RAW_TRAP=0 /usr/bin/rustlike lib-untouched /usr/lib/rawsys-opaque.node
-  rm -f "$root/etc/pocketop/rawtrap-on"
+  touch "$root/etc/pocketop/rawtrap-pass"
+  expect "덫: rawtrap-pass 가 같이 있으면 걸기만 하고 경로는 그대로" 0 "ok" -- /usr/bin/rustlike lib-untouched /usr/lib/rawsys-opaque.node
+  rm -f "$root/etc/pocketop/rawtrap-on" "$root/etc/pocketop/rawtrap-pass" "$log"
+  expect "덫: DDNATV_RAW_TRAP=2 도 같다" 0 "ok" -- DDNATV_RAW_TRAP=2 DDNATV_RAW_LOG="$log" /usr/bin/rustlike lib-untouched /usr/lib/rawsys-opaque.node
+  if ! grep -qs ' trap pass nr=79 ret=-2$' "$log"; then
+    echo "FAIL 덫 가려 보기 로그: $(grep trap "$log" | head -c 300)"; fail=1
+  fi
   rm -f "$log"
   expect "덫: 로그" 0 "ok" -- DDNATV_RAW_TRAP=1 DDNATV_RAW_LOG="$log" /usr/bin/rustlike lib-same /usr/lib/rawsys-opaque.node
   if ! { grep -qs ' trap rawsys-opaque.node ranges=1 unknown=9 rc=[01]$' "$log" && grep -qs ' trap nr=79 ret=0$' "$log"; }; then

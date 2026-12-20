@@ -9,6 +9,8 @@
 //   - 처리기: 훅의 SIGSYS 처리기(signals.c)가 그 번호를 보고 ddnatv_rawtrap_handle 로 넘긴다. 걸린 호출을 rawsys.c 의
 //     ddnatv_rawsys_call(고쳐 쓴 자리가 가는 그 함수)로 처리해, 고쳐 쓴 호출·libc 를 거친 호출과 똑같이 다룬다.
 // 기본은 꺼짐이다. 켜기: 환경 변수 DDNATV_RAW_TRAP=1, 또는 게스트의 파일 /etc/pocketop/rawtrap-on (새 훅 없이 폰에서 켜는 길).
+// 가려 보기: DDNATV_RAW_TRAP=2 (또는 rawtrap-on 과 함께 /etc/pocketop/rawtrap-pass)면 덫은 걸되 걸린 호출의 경로를 바꾸지 않고
+// 그대로 다시 부른다. 어떤 모듈이 덫을 켜면 멈출 때, 덫이 걸린 것 자체 탓인지 경로가 바뀐 탓인지 가른다. 환경 변수가 있으면 파일은 안 본다.
 // 직접 시스템 콜 받기를 통째로 끄면(DDNATV_RAW_PATHS=0, /etc/pocketop/rawsys-off) 이것도 달지 않는다.
 // 물려받은 필터의 덫을 받는 처리기는 켜고 끄는 것과 상관없이 늘 있다 (필터는 뗄 수 없어 자손에 남는다).
 //
@@ -36,6 +38,7 @@
 #define RAWTRAP_COOKIE 0x50c7                  // 이 필터의 덫: 안드로이드 앱 필터는 0, clockshift 는 0x44c5, 샌드박스는 작은 번호
 #define RAWTRAP_MARK 0x000050c7a17eb10cULL     // 다시 부를 때 여섯째 인자에 다는 표시 (모든 프로세스에서 같다)
 #define RAWTRAP_ON_FILE "/etc/pocketop/rawtrap-on"
+#define RAWTRAP_PASS_FILE "/etc/pocketop/rawtrap-pass"
 #define RAWTRAP_MAX 16                         // 한 프로세스가 다는 필터 수 (라이브러리마다 하나). 넘으면 더 달지 않는다
 #define RAWTRAP_STACK (256 * 1024)
 
@@ -44,7 +47,7 @@ struct rawtrap_range {
 };
 static struct rawtrap_range g_rawtrap[RAWTRAP_MAX * RAWSYS_MAX_RANGES]; // 이 프로세스(와 fork 한 부모)가 건 범위
 static int g_rawtrap_n = 0, g_rawtrap_filters = 0;
-static int g_rawtrap_on = -1; // -1: 아직 안 봄
+static int g_rawtrap_on = -1; // -1: 아직 안 봄, 0: 끔, 1: 켬, 2: 걸기만 하고 경로는 바꾸지 않음
 
 struct rawtrap_tls {
     uintptr_t top; // 큰 스택의 꼭대기 (처음 걸릴 때 잡는다)
@@ -78,11 +81,14 @@ __asm__(
 static int rawtrap_enabled(void) {
     if (g_rawtrap_on >= 0) return g_rawtrap_on;
     const char *e = getenv("DDNATV_RAW_TRAP");
-    int on = e && strcmp(e, "1") == 0;
-    if (!on && !(e && strcmp(e, "0") == 0) && g_ddnatv_root_len > 0 && libc_syscall) {
+    int on = e && e[0] >= '1' && e[0] <= '2' && !e[1] ? e[0] - '0' : 0;
+    if (!e && g_ddnatv_root_len > 0 && libc_syscall) {
         char flag[PATH_MAX];
         if (snprintf(flag, sizeof(flag), "%s" RAWTRAP_ON_FILE, g_ddnatv_root) < (int)sizeof(flag))
             on = libc_syscall(SYS_faccessat, AT_FDCWD, flag, F_OK, 0) == 0;
+        if (on && snprintf(flag, sizeof(flag), "%s" RAWTRAP_PASS_FILE, g_ddnatv_root) < (int)sizeof(flag) &&
+            libc_syscall(SYS_faccessat, AT_FDCWD, flag, F_OK, 0) == 0)
+            on = 2;
     }
     g_rawtrap_on = on;
     return on;
@@ -193,10 +199,15 @@ static int ddnatv_rawtrap_handle(siginfo_t *info, ucontext_t *uc) {
     call_orig_syscall(SYS_rt_sigprocmask, SIG_UNBLOCK, (unsigned long)&sigsys, 0, sizeof(sigsys), 0, 0);
     long ret;
     struct rawtrap_tls *t = &t_rawtrap;
-    if (t->depth || !rawtrap_mine((uintptr_t)uc->uc_mcontext.pc - 4)) {
+    if (t->depth || g_rawtrap_on == 2 || !rawtrap_mine((uintptr_t)uc->uc_mcontext.pc - 4)) {
         // 내가 건 범위가 아니다 (물려받은 옛 필터에 다른 코드가 걸림), 또는 래퍼를 도는 중 다시 걸렸다 (끼어든 시그널의 처리기):
         // 경로는 건드리지 않고 표시만 달아 그대로 부른다
         ret = rawsys_svc(nr, (long)x[0], (long)x[1], (long)x[2], (long)x[3], (long)x[4], (long)RAWTRAP_MARK);
+        if (g_rawtrap_on == 2 && g_rawsys_log_on && !t->depth) {
+            t->depth = 1;
+            rawsys_log("trap pass nr=%ld ret=%ld", nr, ret);
+            t->depth = 0;
+        }
     } else {
         if (!t->top) {
             long m = rawsys_svc(222 /* mmap */, 0, RAWTRAP_STACK, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE, -1, 0);
