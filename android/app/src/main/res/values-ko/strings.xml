@@ -485,7 +485,7 @@
     <string name="setting_wireless_use">무선 디버깅</string>
     <string name="setting_auto_start">자동 시작</string>
     <string name="setting_keep_awake">화면 꺼져도 세션 유지</string>
-    <string name="setting_pacesetter">모니터를 기준 화면으로 (무선 디버깅)</string>
+    <string name="setting_pacesetter">모니터를 기준 화면으로</string>
     <string name="setting_monitor_hz">모니터 주사율 (60이 아니면 연결 순간에 걸기, 무선 디버깅 필요, 다음 연결부터)</string>
     <string name="setting_hz_60">60Hz (경주 끔)</string>
     <string name="setting_camera">웹캠 카메라 (사용 중에도 바로 변경, 다른 렌즈·USB는 폰 타일에서)</string>
@@ -624,6 +624,7 @@
     <!-- 설정의 모니터 묶음 (SettingsPage)과 모니터 상태 글 (PocketopActivity) -->
     <string name="monitor_rate">주사율</string>
     <string name="monitor_rate_waits">%1$s · 케이블을 다시 꽂으면 %2$s</string>
+    <string name="monitor_rate_next">다음 연결부터 적용</string>
     <string name="monitor_rate_note">다음 연결부터 적용. 60Hz가 아니면 무선 디버깅 필요</string>
     <string name="monitor_rate_missing">이 모니터에 %1$s 없음. 연결된 그대로 사용</string>
     <string name="monitor_state">상태</string>
@@ -908,7 +909,7 @@
     <string name="settings_info_show">설명 보기</string>
     <string name="settings_info_hide">설명 닫기</string>
     <string name="settings_pair_sub">개발자 옵션이 열림. Wi-Fi를 켠 채 무선 디버깅 &gt; ‘페어링 코드로 기기 페어링’에서 6자리 코드를 Pocketop 알림에 입력. 개발자 옵션이 없으면 소프트웨어 정보 &gt; ‘빌드번호’ 7번 누르기</string>
-    <string name="settings_pacesetter_sub">모니터의 끊김·지연 감소. 모니터 연결 시 전환, 뽑으면 폰으로</string>
+    <string name="settings_pacesetter_sub">모니터의 끊김·지연 감소. 모니터 연결 시 전환, 뽑으면 폰으로. 무선 디버깅 필요</string>
     <string name="settings_pacesetter_again">기준 화면 다시 걸기</string>
     <string name="settings_auto_start_sub">폰을 다시 시작하거나 업데이트하면 자동 실행. 끄면 앱을 열 때만</string>
     <string name="settings_keep_awake_sub">끄면 화면이 꺼진 동안 터미널 작업이 느려지거나 멈출 수 있음. 배터리 사용 감소</string>

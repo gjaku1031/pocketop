@@ -133,7 +133,8 @@ class SettingsPageTest {
         assertEquals(SettingsPage.Press.What.RATES, SettingsPage.press(r).what());
         Row waiting = row(PocketopSettings.MONITOR_HZ, values(Map.of(), false, false).monitor(dell(119.998, 144)));
         assertEquals("120Hz · 케이블을 다시 꽂으면 144Hz", waiting.value());
-        assertTrue(waiting.sub().contains("무선 디버깅"), "다시 꽂아도 안 걸리는 까닭까지");
+        assertEquals("다음 연결부터 적용", waiting.sub());
+        assertTrue(waiting.info().contains("무선 디버깅"), "다시 꽂아도 안 걸리는 까닭까지 (ⓘ)");
     }
 
     @Test void 고를_수_없는_폰의_주사율_줄은_목록_보기다() {
@@ -177,7 +178,7 @@ class SettingsPageTest {
     @Test void 기준_화면의_지금은_켜고_끄는_줄이_없거나_다시_걸_수_없어도_보인다() {
         Values notUsed = values(Map.of(PocketopSettings.WIRELESS_USE, "off"), false, false, new SettingsPage.Connection(false, Pairing.PAIRED, PacesetterStatus.NOT_USED));
         assertEquals(List.of("cable_help", "monitor_name", "pacesetter_state"), monitorRows(notUsed));
-        assertTrue(row("pacesetter_state", notUsed).sub().contains("‘무선 디버깅’"), "무엇을 하면 되는지");
+        assertTrue(row("pacesetter_state", notUsed).info().contains("‘무선 디버깅’"), "무엇을 하면 되는지");
         Values notPaired = values(Map.of(), false, false, new SettingsPage.Connection(true, Pairing.NONE, PacesetterStatus.NOT_PAIRED));
         assertEquals(List.of("cable_help", "monitor_name", PocketopSettings.PACESETTER, "pacesetter_state"), monitorRows(notPaired));
         Values off = values(Map.of(PocketopSettings.PACESETTER, "off"), false, false, PAIRED);
@@ -228,7 +229,8 @@ class SettingsPageTest {
         assertEquals(SettingsPage.Kind.SWITCH, off.kind());
         assertEquals("다른 앱을 열어도 모니터로", off.label());
         assertFalse(off.on());
-        assertFalse(off.sub().contains("지금은 쓸 수 없어요"), off.sub());
+        assertEquals(null, off.sub(), "쓸 수 있으면 줄에는 제목만, 설명은 ⓘ");
+        assertTrue(off.info().contains("Ctrl+Alt+Shift+K"), off.info());
         assertEquals("settings_set", SettingsPage.press(off).command());
         assertEquals(Map.of("key", "shellInput", "value", "on"), SettingsPage.press(off).args());
         Row on = shellInput(Map.of("shellInput", "on"), UBUNTU, true, Pairing.PAIRED, null);
@@ -255,7 +257,7 @@ class SettingsPageTest {
 
     @Test void 켰는데_상주가_뜨지_않으면_그_까닭을_보인다() {
         assertEquals("지금 사용 불가: 뜨지 않음", shellInput(Map.of("shellInput", "on"), UBUNTU, true, Pairing.PAIRED, "뜨지 않음").sub());
-        assertFalse(shellInput(Map.of(), UBUNTU, true, Pairing.PAIRED, "뜨지 않음").sub().contains("뜨지 않음"), "꺼 두었으면 띄우지 않는다");
+        assertEquals(null, shellInput(Map.of(), UBUNTU, true, Pairing.PAIRED, "뜨지 않음").sub(), "꺼 두었으면 띄우지 않는다");
     }
 
     @Test void 무선_디버깅을_끄면_페어링_줄이_없고_따로_된_타일도_없다() {
@@ -314,6 +316,27 @@ class SettingsPageTest {
             assertEquals("Pair again", wireless("on", true, Pairing.PAIRED, PacesetterStatus.APPLIED).button().label());
         } finally {
             TestTexts.use("ko");
+        }
+    }
+
+    /** docs/WRITING.md 7절: 줄에는 제목과 짧은 상태만. 긴 설명은 ⓘ (값은 그때그때 달라 보지 않는다) */
+    private static final int LABEL_KO = 20, LABEL_EN = 44, SUB_KO = 30, SUB_EN = 66;
+
+    @Test void 설정_줄의_제목과_작은_글은_한도_안이고_긴_설명은_설명_단추_뒤에_있다() {
+        SettingsUbuntu.Ubuntu busy = new SettingsUbuntu.Ubuntu(true, "26.04.1", 1, true, true, false, true, false, "설치 중 3/7", true, null, null, "3일 전", null);
+        for (String lang : List.of("ko", "en")) {
+            TestTexts.use(lang);
+            boolean ko = lang.equals("ko");
+            for (SettingsPage.Connection c : List.of(PAIRED, SettingsPage.Connection.NONE, new SettingsPage.Connection(true, Pairing.NONE, PacesetterStatus.PAIRING)))
+                for (SettingsUbuntu.Ubuntu u : List.of(UBUNTU, SettingsUbuntu.Ubuntu.NONE, busy)) {
+                    Values v = new Values(Map.of(PocketopSettings.DEVELOPER, true), TermTheme.BUILT_IN, true, true, "0.1", "", c, u, SettingsPage.Token.NONE).monitor(dell(120, 144));
+                    for (Group g : Group.values()) for (Row r : SettingsPage.rows(g, v)) {
+                        int label = r.kind() == SettingsPage.Kind.NOTE ? (ko ? SUB_KO : SUB_EN) : ko ? LABEL_KO : LABEL_EN;
+                        assertTrue(r.label().length() <= label, lang + " 제목: " + r.label());
+                        assertTrue(r.sub() == null || r.sub().length() <= (ko ? SUB_KO : SUB_EN), lang + " 작은 글: " + r.label() + " — " + r.sub());
+                        assertTrue(r.info() == null || !r.info().isBlank(), "빈 ⓘ: " + r.label());
+                    }
+                }
         }
     }
 

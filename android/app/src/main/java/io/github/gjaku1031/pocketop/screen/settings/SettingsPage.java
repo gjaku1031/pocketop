@@ -97,6 +97,12 @@ public final class SettingsPage {
         public Row(String id, Kind kind, String label, String value, String sub, boolean on) { this(id, kind, label, value, sub, on, null, null, null); }
 
         /**
+         * @param text ⓘ 의 설명
+         * @return 같은 줄에 ⓘ 설명을 단 것
+         */
+        public Row explain(String text) { return new Row(id, kind, label, value, sub, on, text, button, tap); }
+
+        /**
          * 오른쪽 켬·끔을 눌렀을 때의 줄. 켜져 있으면 줄의 할 일을 떼어 그냥 끄고, 꺼져 있으면 줄을 누른 것과 같다
          * @return 스위치를 누른 것으로 넘길 줄
          */
@@ -128,16 +134,16 @@ public final class SettingsPage {
                 out.add(pick(PocketopSettings.PHONE_COLOR, null, v));
                 out.add(wallpaper(v));
                 out.add(side(v));
-                out.add(pick(PocketopSettings.LANGUAGE, Texts.get(R.string.settings_language_sub), v));
+                out.add(pick(PocketopSettings.LANGUAGE, null, v).explain(Texts.get(R.string.settings_language_sub)));
                 break;
             case TERMINAL:
                 // 명령의 답은 묶음 없이 읽혀 "터미널 글꼴" 이라 하고, 여기서는 묶음이 말하므로 뗀다 (#137)
                 out.add(new Row(TERMINAL_NOTE, Kind.NOTE, Texts.get(R.string.settings_terminal_note), null, null, false));
                 out.add(steps(PocketopSettings.PHONE_TEXT_SIZE, Texts.get(R.string.settings_text_size), v));
                 out.add(new Row(PocketopSettings.TERM_THEME, Kind.PICK, Texts.get(R.string.settings_term_theme), theme(v).label(), null, false));
-                out.add(new Row(THEME_FILE, Kind.RUN, Texts.get(R.string.settings_theme_file), null, Texts.get(R.string.settings_theme_file_sub), false));
+                out.add(new Row(THEME_FILE, Kind.RUN, Texts.get(R.string.settings_theme_file), null, null, false).explain(Texts.get(R.string.settings_theme_file_sub)));
                 out.add(pick(PocketopSettings.TERM_FONT, Texts.get(R.string.settings_term_font), null, v));
-                out.add(new Row(FONT_FILE, Kind.RUN, Texts.get(R.string.settings_font_file), null, Texts.get(R.string.settings_font_file_sub), false));
+                out.add(new Row(FONT_FILE, Kind.RUN, Texts.get(R.string.settings_font_file), null, null, false).explain(Texts.get(R.string.settings_font_file_sub)));
                 for (String key : List.of(PocketopSettings.LINE_HEIGHT, PocketopSettings.CELL_WIDTH)) out.add(steps(key, slider(key).label(), v));
                 out.add(pick(PocketopSettings.CURSOR_SHAPE, Texts.get(R.string.settings_cursor_shape), null, v));
                 out.add(pick(PocketopSettings.CURSOR_BLINK, Texts.get(R.string.settings_cursor_blink), null, v));
@@ -152,20 +158,20 @@ public final class SettingsPage {
             case CONNECTION: connection(out, v); break;
             case ABOUT:
                 out.add(new Row(VERSION, Kind.INFO, Texts.get(R.string.settings_version), v.version, null, false));
-                out.add(new Row(UPDATE, Kind.RUN, Texts.get(R.string.settings_update), v.update, Texts.get(R.string.settings_update_sub), false));
-                out.add(pick(PocketopSettings.UPDATE_CHANNEL, Texts.get(R.string.settings_channel_sub), v));
-                out.add(new Row(TOKEN, v.token.stored ? Kind.PICK : Kind.RUN, Texts.get(R.string.settings_token), token(v.token), Texts.get(R.string.settings_token_sub), false));
-                out.add(new Row(REPORT, Kind.OPEN, Texts.get(R.string.settings_report), null, Texts.get(R.string.settings_report_sub), false));
+                out.add(new Row(UPDATE, Kind.RUN, Texts.get(R.string.settings_update), v.update, null, false).explain(Texts.get(R.string.settings_update_sub)));
+                out.add(pick(PocketopSettings.UPDATE_CHANNEL, null, v).explain(Texts.get(R.string.settings_channel_sub)));
+                out.add(new Row(TOKEN, v.token.stored ? Kind.PICK : Kind.RUN, Texts.get(R.string.settings_token), token(v.token), null, false).explain(Texts.get(R.string.settings_token_sub)));
+                out.add(new Row(REPORT, Kind.OPEN, Texts.get(R.string.settings_report), null, null, false).explain(Texts.get(R.string.settings_report_sub)));
                 out.add(new Row(LICENSES, Kind.OPEN, Texts.get(R.string.settings_licenses), null, null, false));
-                out.add(new Row(PocketopSettings.DEVELOPER, Kind.SWITCH, Texts.get(R.string.settings_developer), null, Texts.get(R.string.settings_developer_sub), v.developer()));
+                out.add(new Row(PocketopSettings.DEVELOPER, Kind.SWITCH, Texts.get(R.string.settings_developer), null, null, v.developer()).explain(Texts.get(R.string.settings_developer_sub)));
                 // 셸 상주를 띄운 뒤 무선 디버깅 끄기: S24U 에서 확인하기 전까지 개발자 옵션 안에 (door-narrow 3)
                 if (v.developer()) {
                     Row off = toggle(PocketopSettings.WIRELESS_AUTO_OFF, v);
-                    out.add(new Row(off.id, off.kind, off.label, null, Texts.get(R.string.settings_wireless_auto_off_sub), off.on));
+                    out.add(new Row(off.id, off.kind, off.label, null, null, off.on).explain(Texts.get(R.string.settings_wireless_auto_off_sub)));
                 }
                 // 결정 92: 개발자 옵션 안에만
                 if (v.developer() && v.devBuild)
-                    out.add(new Row(SKIP, Kind.SWITCH, Texts.get(R.string.settings_skip), null, Texts.get(R.string.settings_skip_sub), v.skip));
+                    out.add(new Row(SKIP, Kind.SWITCH, Texts.get(R.string.settings_skip), null, null, v.skip).explain(Texts.get(R.string.settings_skip_sub)));
                 break;
             default: break;
         }
@@ -183,8 +189,8 @@ public final class SettingsPage {
     /** 오른쪽 칸 열기·닫기 (#140). 칸의 위젯은 정해져 있다 ({@code widget.BuiltinWidgets#SIDE}, ADR-0069) */
     private static Row side(Values v) {
         boolean on = !"off".equals(String.valueOf(v.stored.get(PocketopSettings.SIDE_COLUMN)));
-        return new Row(PocketopSettings.SIDE_COLUMN, Kind.SWITCH, Texts.get(R.string.widgets_side_show), null,
-                Texts.get(on ? R.string.widgets_side_on : R.string.widgets_side_off), on);
+        return new Row(PocketopSettings.SIDE_COLUMN, Kind.SWITCH, Texts.get(R.string.widgets_side_show), null, null, on)
+                .explain(Texts.get(on ? R.string.widgets_side_on : R.string.widgets_side_off));
     }
 
     private static void monitor(List<Row> out, Values v) {
@@ -196,23 +202,23 @@ public final class SettingsPage {
         if (m.connected()) {
             out.add(new Row(MONITOR_RESOLUTION, Kind.INFO, Texts.get(R.string.monitor_resolution), m.resolution(), null, false));
             out.add(new Row(PocketopSettings.MONITOR_HZ, m.canPick() ? Kind.CHANGE : Kind.VIEW, MonitorSummary.rateLabel(), m.rateText(),
-                    m.pickWaits() ? Texts.get(R.string.monitor_rate_note) : null, false));
+                    m.pickWaits() ? Texts.get(R.string.monitor_rate_next) : null, false).explain(Texts.get(R.string.monitor_rate_note)));
         }
         // 기준 화면: 무선 디버깅을 쓰지 않으면 켜고 끌 것이 없고, 페어링 전에는 다시 걸어도 걸리지 않는다. 그때도 지금 상태와 할 일은 보인다
         boolean use = toggle(PocketopSettings.WIRELESS_USE, v).on;
         Row pacer = toggle(PocketopSettings.PACESETTER, v);
-        if (use) out.add(new Row(pacer.id, pacer.kind, pacer.label, null, Texts.get(R.string.settings_pacesetter_sub), pacer.on));
+        if (use) out.add(new Row(pacer.id, pacer.kind, pacer.label, null, null, pacer.on).explain(Texts.get(R.string.settings_pacesetter_sub)));
         if (use && pacer.on && c.pairing == Pairing.PAIRED)
-            out.add(new Row(PACER_AGAIN, Kind.RUN, Texts.get(R.string.settings_pacesetter_again), c.pacesetter.sub(), c.pacesetter.message(), false));
+            out.add(new Row(PACER_AGAIN, Kind.RUN, Texts.get(R.string.settings_pacesetter_again), c.pacesetter.sub(), null, false).explain(c.pacesetter.message()));
         else if (!use || pacer.on)
-            out.add(new Row(PACER_STATE, Kind.INFO, Texts.get(R.string.monitor_pacesetter), c.pacesetter.sub(), c.pacesetter.message(), false));
+            out.add(new Row(PACER_STATE, Kind.INFO, Texts.get(R.string.monitor_pacesetter), c.pacesetter.sub(), null, false).explain(c.pacesetter.message()));
     }
 
     /** 쓸 수 없어도 켜고 끌 수 있다: 까닭이 풀리면 저절로 된다 */
     private static Row shellInput(Values v) {
         Row r = toggle(PocketopSettings.SHELL_INPUT, v);
         String why = shellInputUnable(v, r.on);
-        return new Row(r.id, r.kind, r.label, null, why == null ? Texts.get(R.string.settings_shell_input_sub) : Texts.get(R.string.settings_shell_input_unable, why), r.on);
+        return new Row(r.id, r.kind, r.label, null, why == null ? null : Texts.get(R.string.settings_shell_input_unable, why), r.on).explain(Texts.get(R.string.settings_shell_input_sub));
     }
 
     /** 입력 상주를 띄울 수 없는 까닭 (null = 쓸 수 있다). 차례는 {@code pacesetter.PhoneShell} 이 붙기 전에 보는 것과 같다: 먼저 풀 것이 먼저다 */
@@ -229,9 +235,9 @@ public final class SettingsPage {
         Connection c = v.connection;
         out.add(wireless(v));
         Row auto = toggle(PocketopSettings.AUTO_START, v);
-        out.add(new Row(auto.id, auto.kind, auto.label, null, Texts.get(R.string.settings_auto_start_sub), auto.on));
+        out.add(new Row(auto.id, auto.kind, auto.label, null, null, auto.on).explain(Texts.get(R.string.settings_auto_start_sub)));
         Row awake = toggle(PocketopSettings.KEEP_AWAKE, v);
-        out.add(new Row(awake.id, awake.kind, awake.label, null, Texts.get(R.string.settings_keep_awake_sub), awake.on));
+        out.add(new Row(awake.id, awake.kind, awake.label, null, null, awake.on).explain(Texts.get(R.string.settings_keep_awake_sub)));
         out.add(new Row(GUIDE, Kind.OPEN, Texts.get(R.string.settings_guide), null, null, false));
     }
 
