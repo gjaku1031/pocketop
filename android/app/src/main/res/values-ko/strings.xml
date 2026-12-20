@@ -815,7 +815,6 @@
     <string name="color_pick_sample">글자 미리 보기</string>
     <string name="color_pick_darkened">글이 읽히게 %1$s(으)로 어둡게 맞춤</string>
     <string name="color_pick_apply">적용</string>
-    <string name="settings_terminal_note">폰의 터미널에만 적용. 데스크톱의 터미널은 그대로</string>
     <string name="settings_text_size">글자 크기</string>
     <string name="settings_term_theme">색 테마</string>
     <string name="settings_term_font">글꼴</string>
@@ -856,9 +855,6 @@
     <string name="settings_keep_awake_sub">끄면 화면이 꺼진 동안 터미널 작업이 느려지거나 멈출 수 있음. 배터리 사용 감소</string>
     <string name="settings_change">변경 ▾</string>
     <string name="settings_view_list">목록 보기</string>
-    <string name="settings_search_hint">설정 검색</string>
-    <string name="settings_search_none">맞는 설정 없음</string>
-    <string name="settings_search_clear">검색 지우기</string>
     <string name="settings_on">켬</string>
     <string name="settings_off">끔</string>
     <string name="settings_less">줄이기</string>
@@ -1630,7 +1626,6 @@
     <string name="cmd_input_no_stream">게임 스트리밍 PC로는 넣지 않음: 다른 컴퓨터에 사람 대신 치지 않는다</string>
     <string name="cmd_input_modal_open">모니터에 Pocketop의 창이 떠 있어 넣지 않음: 창에는 사람이 답한다</string>
     <string name="cmd_input_system_key">안드로이드로 가는 키라 넣지 않음</string>
-    <string name="cmd_input_phone_field">폰 화면의 설정 검색 칸에 치는 중이라 넣지 않음</string>
     <string name="cmd_input_no_desktop">데스크톱이 떠 있지 않음: pocketop desktop open 뒤에</string>
     <string name="cmd_input_not_front">Pocketop이 앞에 있지 않아 넣지 않음: 키는 앞에 있는 앱이 받는다</string>
     <string name="cmd_input_real_combo_old">real 길의 조합은 안드로이드 13부터</string>

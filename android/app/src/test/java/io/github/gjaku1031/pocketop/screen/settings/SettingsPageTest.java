@@ -39,17 +39,16 @@ class SettingsPageTest {
     @Test void 예전_모양의_줄은_셋으로_나뉘어_빠짐없이_있다() {
         Values v = values(Map.of(), false, false);
         assertEquals(List.of("phoneColor", "sideColumn", "language"), ids(Group.LOOK, v), "배경 사진은 0.6.0 에서 없앰");
-        assertEquals(List.of("terminal_note", "phoneTextSize", "termTheme", "termFont"), ids(Group.TERMINAL, v), "결정 114: 글자 크기·색 테마·글꼴만");
+        assertEquals(List.of("phoneTextSize", "termTheme", "termFont"), ids(Group.TERMINAL, v), "결정 114: 글자 크기·색 테마·글꼴만");
         assertEquals(List.of("hangulToggle", "mouseSpeed", "cursorScale", "shellInput"), ids(Group.INPUT, v));
     }
 
-    @Test void 폰_터미널의_줄은_이름에_터미널을_되풀이하지_않고_첫머리가_어느_터미널인지_말한다() {
+    /** 묶음 이름이 '터미널' 이라 줄 이름에 되풀이하지 않는다. 어느 터미널인지 덧붙이던 글 줄은 12-21 사용자가 뺐다 (군말) */
+    @Test void 폰_터미널의_줄은_이름에_터미널을_되풀이하지_않는다() {
         for (String lang : List.of("ko", "en")) {
             TestTexts.use(lang);
             List<Row> rows = SettingsPage.rows(Group.TERMINAL, values(Map.of(), false, false));
-            assertEquals(SettingsPage.Kind.NOTE, rows.get(0).kind());
-            assertEquals(SettingsPage.Press.What.NONE, SettingsPage.press(rows.get(0)).what());
-            for (Row r : rows.subList(1, rows.size())) assertFalse(r.label().matches("(?i).*(터미널|terminal).*"), r.label());
+            for (Row r : rows) assertFalse(r.label().matches("(?i).*(터미널|terminal).*"), r.label());
         }
     }
 
@@ -382,7 +381,7 @@ class SettingsPageTest {
                 for (SettingsUbuntu.Ubuntu u : List.of(UBUNTU, SettingsUbuntu.Ubuntu.NONE, busy)) {
                     Values v = new Values(Map.of(PocketopSettings.DEVELOPER, true), TermTheme.BUILT_IN, true, true, "0.1", "", c, u).monitor(dell(120, 144));
                     for (Group g : Group.values()) for (Row r : SettingsPage.rows(g, v)) {
-                        int label = r.kind() == SettingsPage.Kind.NOTE ? (ko ? SUB_KO : SUB_EN) : ko ? LABEL_KO : LABEL_EN;
+                        int label = ko ? LABEL_KO : LABEL_EN;
                         assertTrue(r.label().length() <= label, lang + " 제목: " + r.label());
                         assertTrue(r.sub() == null || r.sub().length() <= (ko ? SUB_KO : SUB_EN), lang + " 작은 글: " + r.label() + " — " + r.sub());
                         assertTrue(r.info() == null || !r.info().isBlank(), "빈 ⓘ: " + r.label());

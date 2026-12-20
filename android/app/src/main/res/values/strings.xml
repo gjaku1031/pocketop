@@ -815,7 +815,6 @@
     <string name="color_pick_sample">Text preview</string>
     <string name="color_pick_darkened">Darkened to %1$s so text stays readable</string>
     <string name="color_pick_apply">Apply</string>
-    <string name="settings_terminal_note">Only the phone terminal. Desktop terminals don’t change</string>
     <string name="settings_text_size">Text size</string>
     <string name="settings_term_theme">Color theme</string>
     <string name="settings_term_font">Font</string>
@@ -856,9 +855,6 @@
     <string name="settings_keep_awake_sub">When off, terminal work may slow down or stop while the screen is off. Uses less battery</string>
     <string name="settings_change">Change ▾</string>
     <string name="settings_view_list">View list</string>
-    <string name="settings_search_hint">Search settings</string>
-    <string name="settings_search_none">No matching settings</string>
-    <string name="settings_search_clear">Clear search</string>
     <string name="settings_on">On</string>
     <string name="settings_off">Off</string>
     <string name="settings_less">Decrease</string>
@@ -1630,7 +1626,6 @@
     <string name="cmd_input_no_stream">Not sent to the game streaming PC: commands don’t type on another computer</string>
     <string name="cmd_input_modal_open">Not sent: a Pocketop dialog is on the monitor, and a person answers it</string>
     <string name="cmd_input_system_key">Not sent: that key goes to Android</string>
-    <string name="cmd_input_phone_field">Not sent: the settings search box on the phone has the keyboard</string>
     <string name="cmd_input_no_desktop">The desktop isn’t open: run pocketop desktop open first</string>
     <string name="cmd_input_not_front">Not sent: Pocketop isn’t in front, and the app in front would get the keys</string>
     <string name="cmd_input_real_combo_old">Combinations on the real path need Android 13 or later</string>

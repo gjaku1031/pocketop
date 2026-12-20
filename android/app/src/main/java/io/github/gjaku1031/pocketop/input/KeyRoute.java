@@ -19,8 +19,6 @@ public final class KeyRoute {
         CONSUME,
         /** 폰 터미널이 열려 있다: 키는 모두 그쪽으로 ({@link PhoneTerminal#key}, 뒤로 가기·한/영 조합 포함) */
         PHONE_TERMINAL,
-        /** 폰 화면의 글 칸(설정 검색)에 포커스가 있다: 안드로이드에 넘겨 그 칸이 받는다 (super.dispatchKeyEvent) */
-        PHONE_FIELD,
         /** 폰 화면 뒤로 (화면 내비게이션 바 뒤로를 뗄 때) */
         PHONE_BACK,
         /** 모니터 모달이 떠 있다: 모니터 앱으로 갈 키는 모두 모달이 받는다. 답이 아닌 키는 모달이 삼킨다 */
@@ -77,8 +75,6 @@ public final class KeyRoute {
         public boolean modifierKey;
         /** 폰 터미널이 열려 있음 */
         boolean phoneTerminal;
-        /** 폰 화면의 글 칸(설정 검색)에 포커스가 있다: 글쇠는 그 칸으로 (안드로이드 갈래) */
-        boolean phoneField;
         /** 마우스 장치가 만든 키 (옆 버튼·우클릭 → BACK·FORWARD) */
         public boolean mouseSource;
         /** 마우스를 잡고 있는지 (포인터 캡처: 마우스 버튼은 MouseController 가 받는다) */
@@ -113,7 +109,7 @@ public final class KeyRoute {
         // 명령이 넣은 키는 바깥 키보드와 같은 규칙으로 갈래를 정한 뒤, 사람만 가야 할 곳이면 버린다 (ADR-0070 결정 4).
         // Pocketop 의 단축키(잡기 바꿈·모니터 앱 전환)·데스크탑·폰 터미널·글자 크기는 그대로다: 게스트 프로그램이 이미 가진 힘보다 늘지 않는다
         switch (r.kind) {
-            case SYSTEM: case PHONE_FIELD: case PHONE_BACK: case MONITOR_MODAL: case STREAM: case STREAM_HANGUL: case STREAM_GRAB:
+            case SYSTEM: case PHONE_BACK: case MONITOR_MODAL: case STREAM: case STREAM_HANGUL: case STREAM_GRAB:
                 return new Route(Kind.REFUSED, 0, r.kind);
             default:
                 return r;
@@ -151,8 +147,6 @@ public final class KeyRoute {
             if (!in.firstDown()) return to(Kind.CONSUME);
             return to(k == KeyEvent.KEYCODE_K ? Kind.TOGGLE_KEYBOARD : Kind.TOGGLE_MOUSE);
         }
-        // 폰 화면의 글 칸에 치는 중: 키보드를 잡고 있어도 그 칸이 받는다 (안드로이드가 포커스 뷰에 준다). 위의 Pocketop 단축키는 그대로다
-        if (in.phoneField) return to(Kind.PHONE_FIELD);
         if (!in.keyboardCapture) return to(Kind.SYSTEM);
         // 모니터 모달 (결정 41): 떠 있는 동안 모니터 앱으로 갈 키는 모두 모달이 받는다. 게스트와 스트림 PC 에는 하나도 가지 않는다.
         // 위의 Pocketop 단축키(잡기 바꿈, 모니터 앱 전환)는 그대로다: 모달이 떠 있어도 키보드를 폰으로 돌릴 수 있어야 한다.
