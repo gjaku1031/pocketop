@@ -10,7 +10,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.function.Consumer;
 
 /**
- * 게스트가 Pocketop 마이크를 쓰기 시작·그만두는 것을 지켜본다 (#420): 게스트 {@code pactl subscribe} 를 메인 프로세스에서 띄워 그 출력을 읽고,
+ * 게스트가 Pocketop 마이크를 쓰기 시작·그만두는 것을 지켜본다: 게스트 {@code pactl subscribe} 를 메인 프로세스에서 띄워 그 출력을 읽고,
  * 녹음 스트림(source-output)·소스에 일이 생길 때마다 {@link MicDemand#QUERY} 로 다시 세어 넘긴다 ({@link MicDemand.Users}).
  * 게스트에 따로 감시 스크립트·소켓을 두지 않는다: pactl 은 데스크탑이 까는 pulseaudio-utils 에 있다.
  */
