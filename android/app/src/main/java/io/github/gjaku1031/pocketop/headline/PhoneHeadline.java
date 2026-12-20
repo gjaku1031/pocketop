@@ -1,4 +1,4 @@
-package io.github.gjaku1031.pocketop.screen.phone;
+package io.github.gjaku1031.pocketop.headline;
 
 import io.github.gjaku1031.pocketop.R;
 import io.github.gjaku1031.pocketop.guest.GuestState;
@@ -162,19 +162,24 @@ public final class PhoneHeadline {
             return OK;
         }
 
-        /** 터미널·데스크탑을 띄울 우분투가 없다: 그 타일은 부제만 바꾸고 눌러도 아무 일 없다 */
-        boolean unusable() { return this == MISSING || this == INSTALLING || this == INTERRUPTED; }
+        /**
+         * 터미널·데스크탑을 띄울 우분투가 없다: 그 타일은 부제만 바꾸고 눌러도 아무 일 없다.
+         *
+         * @return 없음·설치 중·설치가 끊김이면 true
+         */
+        public boolean unusable() { return this == MISSING || this == INSTALLING || this == INTERRUPTED; }
     }
 
     /** 머리줄이 읽는 값 한 벌 (디버그 {@code gui "headline …"} 가 가짜로 바꿔 끼운다) */
     public static final class State {
         final boolean commandWaiting;
-        final Guest guest;
+        /** 게스트 우분투의 상태 (폰 화면 타일의 부제도 읽는다) */
+        public final Guest guest;
         final PacesetterStatus pacer;
         /** 모니터가 꽂혔는데 기준 화면이 모니터가 아님 ({@link PacesetterStatus#missesMonitor}) */
-        final boolean pacerMisses;
+        public final boolean pacerMisses;
         /** 키보드 잡기가 꺼짐 ({@code InputCapture.keyboard() == false}, #391): 키가 PC·터미널 대신 안드로이드로 간다 */
-        final boolean keyboardOff;
+        public final boolean keyboardOff;
         /** 문라이트가 와이파이 쉼을 봤다 ({@code MoonlightStream.wifiNapping}, #305, F-36) */
         final boolean wifiNap;
         /** 그때 모바일 데이터가 켜져 있었다: 글의 할 일이 다르다 ({@code MoonlightStream.napMobileData}, #65) */
@@ -182,9 +187,9 @@ public final class PhoneHeadline {
         /** VPN 앱을 지나는 스트림이 프레임을 자주 잃는다 ({@code MoonlightStream.vpnLosing}, #64) */
         final boolean vpnLoss;
         /** 게스트가 폰 카메라·마이크를 쓰는 중·막힘 ({@code media.MediaInUse}, #420) */
-        final MediaInUse.Snapshot media;
+        public final MediaInUse.Snapshot media;
         /** 기준 화면 페어링이 풀렸다 ({@code MonitorPacesetter.pairingLost}, #456): 페어링된 적이 있는데 지금 없다 */
-        final boolean pairingLost;
+        public final boolean pairingLost;
 
         public State(boolean commandWaiting, Guest guest, PacesetterStatus pacer, boolean pacerMisses) {
             this(commandWaiting, guest, pacer, pacerMisses, false, false, false, false, MediaInUse.Snapshot.NONE, false);
@@ -223,8 +228,11 @@ public final class PhoneHeadline {
          * 디버그로 한 경우만 켠 값 (#303 완료 조건: 머리줄 글 각 경우의 스크린샷). 모르는 이름이면 null.
          * claude · keyboard · wifi · wifi2(모바일 데이터가 꺼진 채) · vpn · camera · mic · media(둘 다) · blocked(통화 중) · pacer · ubuntu · refresh · all.
          * camera·mic 의 연 프로그램은 'chrome' 으로 둔다
+         *
+         * @param what 경우의 이름 (위 목록)
+         * @return 그 경우만 켠 값, 모르는 이름이면 null
          */
-        static State fake(String what) {
+        public static State fake(String what) {
             boolean all = what.equals("all");
             switch (what) {
                 case "claude": case "keyboard": case "wifi": case "wifi2": case "vpn": case "camera": case "mic": case "media": case "blocked": case "pacer": case "ubuntu": case "refresh": case "all": break;

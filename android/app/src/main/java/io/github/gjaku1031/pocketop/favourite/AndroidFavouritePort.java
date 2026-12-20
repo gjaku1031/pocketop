@@ -34,6 +34,38 @@ import java.util.function.Predicate;
  * 명령의 글은 로그에 남기지 않는다: 비밀번호나 주소가 들었을 수 있고 문제 보고에 로그가 실린다.
  */
 public final class AndroidFavouritePort implements FavouriteRuns.Port {
+    /** 프로세스에 하나 ({@link #get}) */
+    private static AndroidFavouritePort shared;
+    /** 프로세스에 하나 ({@link #runs}) */
+    private static FavouriteRuns runs;
+
+    /**
+     * 즐겨찾기 타일이 우분투에서 하는 일 (#157). 처음 부를 때 만든다. 메인 스레드에서.
+     *
+     * @return 프로세스에 하나인 것. 실패 글은 폰 머리줄의 경고로 낸다
+     */
+    public static AndroidFavouritePort get() {
+        if (shared == null) shared = new AndroidFavouritePort(AndroidFavouritePort::warn);
+        return shared;
+    }
+
+    /**
+     * 즐겨찾기 타일을 누른 뒤 (#157). 처음 부를 때 만든다. 메인 스레드에서.
+     *
+     * @return 프로세스에 하나인 것
+     */
+    public static FavouriteRuns runs() {
+        if (runs == null) runs = new FavouriteRuns(get());
+        return runs;
+    }
+
+    /** 폰 머리줄의 잠깐 경고. 아무 스레드에서. 화면이 뜬 적이 없으면(세션이 없으면) 보일 곳이 없다 */
+    private static void warn(String text) {
+        new Handler(Looper.getMainLooper()).post(() -> {
+            io.github.gjaku1031.pocketop.session.Session s = io.github.gjaku1031.pocketop.session.Session.ifMade();
+            if (s != null) s.headline().toast(io.github.gjaku1031.pocketop.headline.PhoneHeadline.Toast.WARN, text);
+        });
+    }
     private static final String TAG = "PocketopFavourite", SCRIPT = "/usr/local/lib/pocketop/pocketop-favourite.py";
     /** 돌린 명령과 그것이 낳은 프로세스의 표시 ({@link MarkedProcesses}) */
     private static final String MARK = "POCKETOP_FAVOURITE";

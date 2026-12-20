@@ -5,9 +5,9 @@ import android.media.AudioManager;
 import android.os.Handler;
 import android.view.Display;
 
+import io.github.gjaku1031.pocketop.headline.PhoneHeadline;
 import io.github.gjaku1031.pocketop.BuildConfig;
 import io.github.gjaku1031.pocketop.PocketopActivity;
-import io.github.gjaku1031.pocketop.PocketopApp;
 import io.github.gjaku1031.pocketop.screen.phone.PhoneScreenGather.Source;
 import io.github.gjaku1031.pocketop.gui.AudioOut;
 import io.github.gjaku1031.pocketop.media.MediaInUse;
@@ -50,7 +50,7 @@ final class AndroidPhoneScreenSources {
     /** 이 Activity 의 원천. h = 메인 스레드 Handler (오디오 장치·설정 관찰자가 거기로 받는다) */
     static PhoneScreenGather.Sources of(PocketopActivity act, Session session, Handler h) {
         MonitorPacesetter pacer = MonitorPacesetter.of(act);
-        io.github.gjaku1031.pocketop.favourite.FavouriteRuns favourites = ((PocketopApp) act.getApplication()).favourites();
+        io.github.gjaku1031.pocketop.favourite.FavouriteRuns favourites = io.github.gjaku1031.pocketop.favourite.AndroidFavouritePort.runs();
         AudioManager am = (AudioManager) act.getSystemService(android.content.Context.AUDIO_SERVICE);
         return new PhoneScreenGather.Sources(
                 // 명령이 사람 답을 기다리는지: 폰 모달의 허용·입력 (#302)

@@ -1,5 +1,6 @@
 package io.github.gjaku1031.pocketop.screen.phone;
 
+import io.github.gjaku1031.pocketop.headline.PhoneHeadline;
 import io.github.gjaku1031.pocketop.camera.CameraList;
 import io.github.gjaku1031.pocketop.favourite.FavouriteRuns;
 import io.github.gjaku1031.pocketop.favourite.Favourites;

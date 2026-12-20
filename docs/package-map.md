@@ -245,6 +245,13 @@
 | `PaceSetting` |  |  |  |  |
 | `package-info` |  |  |  |  |
 
+### `headline`
+
+| 파일 | 갈 곳 | 묶음 | 까닭 | 표시 |
+|---|---|---|---|---|
+| `PhoneHeadline` |  |  | 경계 고침: 세션·백업·명령이 쓰는 뷰 없는 목록이라 `screen.phone` 에서 옮김 |  |
+| `package-info` |  |  |  |  |
+
 ### `input`
 
 | 파일 | 갈 곳 | 묶음 | 까닭 | 표시 |
@@ -476,7 +483,6 @@
 | `MonitorSummary` |  |  |  |  |
 | `NoticeBoard` |  |  |  |  |
 | `NoticePage` |  |  |  |  |
-| `PhoneHeadline` |  |  |  |  |
 | `PhoneScreen` |  |  |  |  |
 | `PhoneScreenGather` |  |  |  |  |
 | `PhoneScreenPages` |  |  |  |  |

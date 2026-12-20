@@ -9,7 +9,7 @@ import android.provider.Settings;
 import android.util.Log;
 
 import io.github.gjaku1031.pocketop.R;
-import io.github.gjaku1031.pocketop.screen.phone.PhoneHeadline;
+import io.github.gjaku1031.pocketop.headline.PhoneHeadline;
 import io.github.gjaku1031.pocketop.session.Session;
 import io.github.gjaku1031.pocketop.settings.PocketopSettings;
 import io.github.gjaku1031.pocketop.shellworker.ShellWorker;

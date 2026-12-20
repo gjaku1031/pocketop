@@ -10,7 +10,7 @@ import io.github.gjaku1031.pocketop.media.MicChoice;
 import io.github.gjaku1031.pocketop.monitorapp.MonitorApp;
 import io.github.gjaku1031.pocketop.moonlight.StreamUsage;
 import io.github.gjaku1031.pocketop.pacesetter.PacesetterStatus;
-import io.github.gjaku1031.pocketop.screen.phone.PhoneHeadline;
+import io.github.gjaku1031.pocketop.headline.PhoneHeadline;
 import io.github.gjaku1031.pocketop.screen.phone.PhoneScreenGather;
 import io.github.gjaku1031.pocketop.screen.phone.PhoneScreenState;
 import io.github.gjaku1031.pocketop.screen.phone.PhoneScreenTiles;

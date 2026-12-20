@@ -5,8 +5,10 @@ import android.graphics.Color;
 import android.graphics.Paint;
 import android.graphics.Path;
 
+import io.github.gjaku1031.pocketop.gui.CursorPicture;
+
 /**
- * Pocketop 화살표: Pocketop 이 직접 그리는 커서 모양은 이것 하나다 (#443). 데스크탑 화면에서는 게스트가 정한 그림({@link GuestCursor})을 쓰고,
+ * Pocketop 화살표: Pocketop 이 직접 그리는 커서 모양은 이것 하나다 (#443). 데스크탑 화면에서는 게스트가 정한 그림({@link io.github.gjaku1031.pocketop.gui.GuestCursor})을 쓰고,
  * 그 밖(모니터 안내·문라이트 상태 글)과 게스트가 아직 정하지 않은 동안 이 화살표다. 웹 칸의 I빔·손(#138)은 #443 에서 지웠다.
  * <p>
  * 모니터 창의 오버레이와 커서 레이어가 같은 그림을 쓴다 (#233). 크기 계산({@link #extent}·{@link #box})은 순수하고, 그리기는

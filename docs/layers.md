@@ -97,6 +97,7 @@ private CommandScreen screen;        … screen.toast(kind, text);
 | `favourite` | 기능 | 즐겨찾기 타일의 값과 실행 |
 | `guest` | 기능 | 게스트 우분투: 런타임·설치·tar·게스트 파일 |
 | `gui` | 기능 | `:wayland` 컴포지터 서비스와 메인 쪽 연결, 데스크탑 수명, 소리 내기 |
+| `headline` | 기능 | 폰 머리줄에 보일 것 (잠깐 알림·카메라·마이크·알릴 것): 뷰가 없는 목록 |
 | `input` | 기능 | 마우스·한글 조합·키보드 배열 |
 | `media` | 기능 | 마이크, 쓰는 중 표시, 권한 |
 | `memory` | 기능 | 모니터가 꽂히면 메모리 정리 |
@@ -144,3 +145,4 @@ private CommandScreen screen;        … screen.toast(kind, text);
 
 | 부르는 곳 | 받는 것 | 까닭 |
 |---|---|---|
+| `terminal.GhosttyBackend` | `screen.terminal.GhosttyView` | 터미널 엔진이 제 그림 뷰를 만들고 다시 그리게 한다(`TerminalBackend.createView`). 뷰와 엔진은 칸 크기·커서·글꼴을 함께 쓰는 한 짝이라, 인터페이스로 가르면 구현이 하나뿐인 메서드 여덟 개짜리 추상이 된다 |

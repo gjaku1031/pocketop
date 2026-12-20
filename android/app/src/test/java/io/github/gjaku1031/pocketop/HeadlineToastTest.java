@@ -4,14 +4,14 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import io.github.gjaku1031.pocketop.screen.phone.PhoneHeadline.Guest;
-import io.github.gjaku1031.pocketop.screen.phone.PhoneHeadline.Part;
-import io.github.gjaku1031.pocketop.screen.phone.PhoneHeadline.Shade;
-import io.github.gjaku1031.pocketop.screen.phone.PhoneHeadline.State;
-import io.github.gjaku1031.pocketop.screen.phone.PhoneHeadline.Toast;
+import io.github.gjaku1031.pocketop.headline.PhoneHeadline.Guest;
+import io.github.gjaku1031.pocketop.headline.PhoneHeadline.Part;
+import io.github.gjaku1031.pocketop.headline.PhoneHeadline.Shade;
+import io.github.gjaku1031.pocketop.headline.PhoneHeadline.State;
+import io.github.gjaku1031.pocketop.headline.PhoneHeadline.Toast;
 import io.github.gjaku1031.pocketop.media.MediaInUse;
 import io.github.gjaku1031.pocketop.pacesetter.PacesetterStatus;
-import io.github.gjaku1031.pocketop.screen.phone.PhoneHeadline;
+import io.github.gjaku1031.pocketop.headline.PhoneHeadline;
 import io.github.gjaku1031.pocketop.text.ShownText;
 
 import org.junit.jupiter.api.Test;

@@ -11,7 +11,7 @@ import androidx.annotation.RequiresApi;
 import io.github.gjaku1031.pocketop.capability.Api;
 import io.github.gjaku1031.pocketop.input.MouseLagProbe;
 import io.github.gjaku1031.pocketop.ui.BufferLayer;
-import io.github.gjaku1031.pocketop.ui.CursorPicture;
+import io.github.gjaku1031.pocketop.gui.CursorPicture;
 import io.github.gjaku1031.pocketop.ui.PocketopArrow;
 
 import java.util.ArrayList;

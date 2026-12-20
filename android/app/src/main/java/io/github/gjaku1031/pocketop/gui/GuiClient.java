@@ -13,7 +13,6 @@ import android.util.Log;
 import android.view.Surface;
 
 import io.github.gjaku1031.pocketop.media.Mic;
-import io.github.gjaku1031.pocketop.ui.GuestCursor;
 
 /**
  * 메인 프로세스 쪽: GuiService(:wayland) 에 모니터 Surface 와 입력을 넘긴다.

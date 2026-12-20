@@ -637,15 +637,15 @@ public class GuiService extends Service {
         boolean resend = cursorResend;
         if (serial == 0 || (serial == cursorSent && !resend)) return;
         cursorResend = false;
-        if (cursorSnap == null) cursorSnap = new int[io.github.gjaku1031.pocketop.ui.GuestCursor.SNAPSHOT_INTS];
+        if (cursorSnap == null) cursorSnap = new int[GuestCursor.SNAPSHOT_INTS];
         int n = WaylandCompositor.nativeCursorSnapshot(cursorSnap);
-        if (n < io.github.gjaku1031.pocketop.ui.GuestCursor.HEADER) return;
+        if (n < GuestCursor.HEADER) return;
         cursorSent = cursorSnap[0];
-        if (!io.github.gjaku1031.pocketop.ui.GuestCursor.sendable(cursorSnap, n)) {
+        if (!GuestCursor.sendable(cursorSnap, n)) {
             // 머리만 보내되 크기를 0 으로: 메인은 그림을 모르는 것으로 보고 Pocketop 화살표로 돌아간다 (앞 그림이 남지 않게)
             Log.w(TAG, "게스트 커서 그림이 너무 커서 넘기지 않음 " + cursorSnap[2] + "x" + cursorSnap[3]);
             cursorSnap[2] = cursorSnap[3] = 0;
-            n = io.github.gjaku1031.pocketop.ui.GuestCursor.HEADER;
+            n = GuestCursor.HEADER;
         }
         Parcel d = Parcel.obtain();
         try {

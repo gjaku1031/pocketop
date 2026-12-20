@@ -9,7 +9,7 @@ import android.view.ViewGroup;
 import android.view.WindowManager;
 import android.widget.FrameLayout;
 
-import io.github.gjaku1031.pocketop.screen.phone.PhoneHeadline;
+import io.github.gjaku1031.pocketop.headline.PhoneHeadline;
 import io.github.gjaku1031.pocketop.screen.phone.PhoneScreenTiles;
 import io.github.gjaku1031.pocketop.PocketopActivity;
 import io.github.gjaku1031.pocketop.R;
@@ -169,7 +169,7 @@ public class MonitorPresentation extends Presentation {
 
     /** 데스크탑 화면 픽셀 대 게스트 출력 픽셀 (#314): 게스트 커서 그림을 이만큼 키워 그린다. 지금은 화면 크기 그대로 넘겨 1 */
     private float guestScale() {
-        return io.github.gjaku1031.pocketop.ui.GuestCursor.scale(guiView == null ? 0 : guiView.getWidth(), guestOutputW);
+        return io.github.gjaku1031.pocketop.gui.GuestCursor.scale(guiView == null ? 0 : guiView.getWidth(), guestOutputW);
     }
 
     /** 우분투 GUI 를 받는 SurfaceView (Surface 를 컴포지터에 넘긴다) */
