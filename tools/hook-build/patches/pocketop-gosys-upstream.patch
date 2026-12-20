@@ -1,4 +1,5 @@
 Pocketop: 상류 Cortex 1.30.9·1.30.11 의 정적 Go(gosys) 고침을 DroidDeck 의 훅에 옮긴 것. DroidDeck 최신(12-20)에도 아직 없다.
+목록: docs/UPSTREAM.md U-19 (왜 있고 상류의 무엇이 바뀌면 지우는지).
 - go_programs.c: 넣는 코드가 Syscall6 의 자리에서 128MB 넘게 떨어지면(코드가 큰 Go 프로그램) 가지(b) 대신
   "adrp x16 / add x16 / br x16" 로 잇는다 (Cortex 1.30.9, Cortex#112). 트레일러의 reserved 0번 비트가 그 표시.
   DroidDeck 이 더한 RawSyscallNoError 자리들은 먼 연결일 때 그대로 둔다 (Cortex 는 Syscall6 만 고친다).

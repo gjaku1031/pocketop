@@ -40,17 +40,17 @@
 | U-15 | `pocketop/names.c`, `patches/pocketop-names.patch` | 앱의 이름 찾기 소켓이 없거나 답하지 않을 때 `/etc/hosts` 와 localhost 는 망 없이 답하고, 기다리는 기한을 5초로 | 소켓이 다시 열리는 짧은 틈에 localhost 로 붙는 프로그램이 멈춤 | DroidDeck#4013 의 이름 찾기 위에 얹음. 상류에는 없음 | 상류의 이름 찾기가 소켓 없이 hosts·localhost 를 답하면 | `test/names-test.sh` | `dd:hook/net.c` `말:guest_dns` `말:localhost` `말:EAI_AGAIN` |
 | U-16 | `pocketop/openat2.c`, `patches/pocketop-openat2.patch` | 안드로이드가 막는 `openat2` 의 `RESOLVE_BENEATH` 를 훅이 걸어서 지킨다 | [F-11](FINDINGS.md#f-11): 폴더가 든 압축을 tar 가 못 풂 | DroidDeck 없음. Cortex 에 있음 (`hook/openat2_walk.c`, 커널 것과 견준 시험이 있다) | DroidDeck 이 같은 것을 들이면 | `test/openat2-test.sh` | `cortex:hook/openat2_walk.c` `dd:hook/files.c` `말:openat2` `말:RESOLVE_BENEATH` |
 | U-17 | `patches/pocketop-glibc-repatch-off.patch` | 상류가 exec 마다 하는 libc 다시 패치를 끈다 | [ADR-0004](adr/0004-glibc-patch-on-apt.md): 우리는 apt 훅이 하고, 패치 뒤 남은 위험 자리를 본다 | 상류의 기능 (DroidDeck#4030) 을 끈 것 | 상류 것이 패치 뒤 확인을 하게 되면 우리 apt 훅을 버리고 이 패치를 지운다 | `tools/guest-bin/test.sh`, 폰에서 `apt upgrade` 뒤 프로그램이 뜨는지 | `dd:hook/loader_patch.c` `말:loader_patch` `말:repatch` |
+| U-19 | `patches/pocketop-gosys-upstream.patch` | 정적 Go 프로그램 고침: 코드가 큰 프로그램의 먼 연결, 빌드 정보로 Go 알아보기, 메타데이터가 낀 빈틈 | 큰 Go 프로그램과 메타데이터가 낀 Go 프로그램이 게스트 경로를 못 찾음 | Cortex 1.30.9·1.30.11 에 있는 것을 옮김. DroidDeck 에는 아직 없음 | DroidDeck 이 같은 고침을 들이면 (고정 commit 을 올릴 때 이 패치가 "이미 담고 있음"으로 나오면 지운다) | `test/gosys-far-test.sh` | `dd:hook/go_programs.c` `dd:hook/static_programs.c` `cortex:hook/go_programs.c` `말:Syscall6` `말:buildinf` |
 
 ## 훅 밖의 우회
 
 | id | 자리 | 무엇을 | 왜 | 상류 상태 | 없앨 조건 | 지울 때 돌릴 시험 | 지켜볼 것 |
 |---|---|---|---|---|---|---|---|
-| U-18 | `guest/rootfs/usr/local/lib/pocketop/wine/wine` (안) | 모든 Wine 프로그램에 `WINEQT_D3D_NO_VBLANK_THREAD=1` | [F-177](FINDINGS.md#f-177): Qt 6.9 뒤로 만든 Windows 프로그램이 첫 화면 뒤 다시 그리지 않음 | Wine 에 고침이 올라가 있다 (MR 10246, `WaitForVBlank`) | 깔리는 Wine 에 그 고침이 들어와 `WINEDEBUG=+dxgi` 에 `WaitForVBlank … stub` 이 없으면 | 폰에서 그 프로그램의 화면이 다시 그려지는지 | `꾸러미:hangover-wine` |
+| U-20 | `guest/rootfs/usr/local/lib/pocketop/wine/wine` (안) | 모든 Wine 프로그램에 `WINEQT_D3D_NO_VBLANK_THREAD=1` | [F-177](FINDINGS.md#f-177): Qt 6.9 뒤로 만든 Windows 프로그램이 첫 화면 뒤 다시 그리지 않음 | Wine 에 고침이 올라가 있다 (MR 10246, `WaitForVBlank`) | 깔리는 Wine 에 그 고침이 들어와 `WINEDEBUG=+dxgi` 에 `WaitForVBlank … stub` 이 없으면 | 폰에서 그 프로그램의 화면이 다시 그려지는지 | `꾸러미:hangover-wine` |
 
-## 넣지 않기로 한 것, 가져올 것 (2026-12-21)
+## 넣지 않기로 한 것 (2026-12-21)
 
 상류에 없다고 우리가 만들지 않는다. 상류가 넣으면 받는다.
 
 - **정적 glibc·musl·Rust 프로그램의 경로**: Cortex 는 실행기가 메모리에 올리며 고친다 (1.30.7). DroidDeck 은 아직이다. 그때까지 이런 프로그램은 게스트 경로를 못 찾을 수 있다.
 - **고쳐 쓰지 못한 라이브러리를 seccomp 덫으로 받기**: 서버에서 지어 시험까지 했지만 넣지 않았다. 상류가 같은 방향으로 가면 그것을 받는다.
-- **정적 Go 프로그램의 먼 연결·메타데이터가 낀 빈틈**: Cortex 1.30.9·1.30.11 에 있다. 상류 것을 그대로 가져온다 (가져오면 이 줄을 지운다).
