@@ -13,6 +13,7 @@ import java.util.function.Consumer;
  * 배터리만 보이는데 표본을 돌리면 2초마다 /proc 를 훑고 셸 권한을 쓰기 때문이다.
  *
  * @param pct       % (모르면 -1)
+ * @param charge    충전 상태 ({@link Charge})
  * @param protect   삼성 배터리 보호 설정 원값 ({@link #PROTECT_KEY}), 없으면 -1
  * @param threshold 그 한도 원값 ({@link #PROTECT_THRESHOLD_KEY}), 없으면 -1
  * @param currentMa 배터리로 드는 전류 mA (+ 충전, − 방전). 모르면 null
@@ -20,7 +21,7 @@ import java.util.function.Consumer;
 public record Battery(int pct, Charge charge, int protect, int threshold, Integer currentMa) {
     /**
      * 충전 상태. PLUGGED_IDLE = 꽂혀 있는데 충전되지 않음 (12-01: 모니터에 꽂힌 채 충전 안 된 구간이 있었다),
-     * PROTECTED = 꽂혀 있는데 삼성 배터리 보호 한도에서 일부러 멈춤 (#464 결정 10: 빨간 경고가 아니라 회색)
+     * PROTECTED = 꽂혀 있는데 삼성 배터리 보호 한도에서 일부러 멈춤 (고장이 아니라 사용자가 고른 것이라 빨간 경고가 아니라 회색)
      */
     public enum Charge { CHARGING, FULL, PLUGGED_IDLE, PROTECTED, BATTERY, UNKNOWN }
 
@@ -50,7 +51,14 @@ public record Battery(int pct, Charge charge, int protect, int threshold, Intege
         return unknown ? Charge.UNKNOWN : Charge.BATTERY;
     }
 
-    /** 지금 값부터, 시스템이 알릴 때마다 메인 스레드에서 out. 돌려주는 것을 부르면 그만 듣는다 */
+    /**
+     * 배터리를 듣기 시작한다: 지금 값을 곧바로 한 번, 그 뒤 시스템이 알릴 때마다 메인 스레드에서 out 에 준다.
+     * 폰 화면 위젯({@code widget.WidgetSources})이 보이는 동안 쓴다.
+     *
+     * @param c   아무 Context. 그 앱 Context 에 receiver 를 건다
+     * @param out 값을 받을 곳 (메인 스레드)
+     * @return 부르면 그만 듣는다 (한 번만 부른다: 두 번 부르면 unregisterReceiver 가 던진다)
+     */
     public static Runnable watch(Context c, Consumer<Battery> out) {
         Context app = c.getApplicationContext();
         BroadcastReceiver r = new BroadcastReceiver() {

@@ -1,7 +1,7 @@
 package io.github.gjaku1031.pocketop.usage;
 
 /**
- * 폰 사용량 패널(#283)의 한 표본: 폰 쪽 수 ({@link UsageSampler} 가 2초마다 만든다). 모르는 값은 NaN·-1·null.
+ * 폰 사용량 패널의 한 표본: 폰 쪽 수 ({@link UsageSampler} 가 2초마다 만든다). 모르는 값은 NaN·-1·null.
  * 배터리는 여기 없다 ({@link Battery}).
  */
 public final class UsageSnapshot {
