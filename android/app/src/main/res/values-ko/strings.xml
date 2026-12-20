@@ -1669,4 +1669,30 @@
     <string name="cmd_shot_warn">screen = %1$s\npath = %2$s\n\n그 화면에 보이는 것이 그대로 찍힘: 셸 권한이 있으면 화면 전체(다른 앱·스트리밍 PC 화면), 없으면 Pocketop 창만. 갤러리에 잡히지 않는 폴더에 저장: %3$s</string>
     <string name="cmd_camera_on_warn">camera = %1$s\n\n끌 때까지 우분투의 어떤 프로그램이든 이 카메라로 찍을 수 있음 (끄기: pocketop camera off)</string>
     <string name="cmd_mic_on_warn">device = %1$s\n\n끌 때까지 우분투의 어떤 프로그램이든 이 마이크로 녹음할 수 있음 (끄기: pocketop mic off)</string>
+    <string name="cmd_input_key_title">키 넣기</string>
+    <string name="cmd_input_key_desc">키 하나를 누르고 뗀다. 기본은 바깥 키보드의 키가 지나는 Pocketop의 입력 입구(한글 조합·키 갈래·단축키)를 타고 데스크톱이나 폰 터미널로 간다. real을 주면 폰의 셸로 안드로이드에 넣는 진짜 키보드의 길이고(무선 디버깅, 폰에서 허용), Pocketop이 앞에 있을 때만 넣는다. 게임 스트리밍 PC와 모니터의 창으로는 넣지 않는다.</string>
+    <string name="cmd_input_key_arg">키 이름 (a~z, 0~9, f1~f12, enter, space, tab, backspace, escape, up, left, ctrl, shift, alt, meta 등)</string>
+    <string name="cmd_input_combo_title">키 조합 넣기</string>
+    <string name="cmd_input_combo_desc">키 여럿을 차례로 누르고 거꾸로 뗀다 (ctrl+space, ctrl+alt+t). 길은 키 넣기와 같다.</string>
+    <string name="cmd_input_combo_arg">+ 로 이은 키 이름들 (%1$d개까지)</string>
+    <string name="cmd_input_real_arg">진짜 키보드의 길 (폰의 셸로 안드로이드에, 폰에서 허용)</string>
+    <string name="cmd_input_click_title">마우스 누르기</string>
+    <string name="cmd_input_click_desc">Pocketop의 마우스 입구로 커서를 모니터의 그 자리에 옮기고 버튼을 누르고 뗀다. 데스크톱이 떠 있을 때만이고, 게임 스트리밍 중이거나 모니터에 Pocketop의 창이 떠 있으면 누르지 않는다.</string>
+    <string name="cmd_input_click_x">모니터 가로 픽셀</string>
+    <string name="cmd_input_click_y">모니터 세로 픽셀</string>
+    <string name="cmd_input_click_button">버튼 (기본 left)</string>
+    <string name="cmd_input_bad_key">넣을 수 없는 키: %1$s (키 이름은 pocketop help input key, 한 번에 %2$d개까지, 같은 키는 한 번)</string>
+    <string name="cmd_input_bad_point">자리는 0~%1$d 픽셀</string>
+    <string name="cmd_input_sent">넣음: %1$s</string>
+    <string name="cmd_input_sent_real">안드로이드에 넣음: %1$s</string>
+    <string name="cmd_input_clicked">누름: %1$d,%2$d (%3$s)</string>
+    <string name="cmd_input_no_stream">게임 스트리밍 PC로는 넣지 않음: 다른 컴퓨터에 사람 대신 치지 않는다</string>
+    <string name="cmd_input_modal_open">모니터에 Pocketop의 창이 떠 있어 넣지 않음: 창에는 사람이 답한다</string>
+    <string name="cmd_input_system_key">안드로이드로 가는 키라 넣지 않음</string>
+    <string name="cmd_input_no_desktop">데스크톱이 떠 있지 않음: pocketop desktop open 뒤에</string>
+    <string name="cmd_input_not_front">Pocketop이 앞에 있지 않아 넣지 않음: 키는 앞에 있는 앱이 받는다</string>
+    <string name="cmd_input_real_combo_old">real 길의 조합은 안드로이드 13부터</string>
+    <string name="cmd_input_real_failed">안드로이드에 넣지 못함: %1$s</string>
+    <string name="cmd_input_real_warn">우분투의 프로그램이 폰의 셸로 안드로이드에 키를 넣으려 함: %1$s\n지금 앞에 있는 앱이 받는다 (Pocketop이 앞에 없으면 넣지 않음)</string>
+    <string name="cmd_input_bad_button">버튼은 left·right·middle 가운데 하나: %1$s</string>
 </resources>

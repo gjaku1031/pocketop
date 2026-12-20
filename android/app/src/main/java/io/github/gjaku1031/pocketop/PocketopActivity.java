@@ -1047,18 +1047,84 @@ public class PocketopActivity extends Activity implements Session.Ui, MouseContr
             case GUI:
             case STREAM:
             case STREAM_HANGUL:
+                // 명령이 넣는 키는 게임 스트리밍 PC 로 보내지 않는다: 다른 컴퓨터에 사람 대신 치지 않게 (command.InputCommands)
+                if (injecting && r.kind != KeyRoute.Kind.GUI) { injectDropped = Texts.get(R.string.cmd_input_no_stream); return null; }
                 session.apps().key(r.kind, new MonitorApps.Key(k, s.scan(), s.device(), down, s.up(), s.repeat(), streamModifiers(s),
                         s.eventTime(), System.nanoTime(), hk));
                 return null;
             case TEXT_SIZE: phoneTerminal.resizeText(r.textDelta); return null;   // 폰 터미널이 열려 있을 때만 온다 (#101)
             // 모니터 모달 (#19): 답인지는 모달이 정하고, 아닌 키도 여기서 먹는다 (게스트와 스트림 PC 로 가지 않는다)
             case MONITOR_MODAL:
+                // 명령이 넣는 키는 Pocketop 이 묻는 창에 답하지 않는다
+                if (injecting) { injectDropped = Texts.get(R.string.cmd_input_modal_open); return null; }
                 if (down && presentation != null)
                     presentation.modal.key(k, !(in.ctrl || in.alt || in.shift || in.meta), s.repeat() == 0, s.eventTime());
                 return null;
             // 먹기만 한다. 잡기 토글·문라이트 K·Q 는 입력 잡기 module 이 이미 했다
             default: return null;
         }
+    }
+
+    /** 명령이 넣는 키를 {@link #keyIn} 에 넣는 중 (메인 스레드만) */
+    private boolean injecting;
+    /** 넣는 중에 넣지 않은 까닭 (마지막 것, 앱의 언어). 메인 스레드만 */
+    private String injectDropped;
+
+    /**
+     * 명령 {@code input key}·{@code input combo} 의 기본 길 (ADR-0070 결정 4): 바깥 키보드의 키와 같은 값({@link KeyStroke})을 {@link #keyIn} 에 넣어
+     * 한글 조합·키 갈래·단축키를 그대로 탄다. 차례로 누르고 조금 뒤 거꾸로 뗀다. 게임 스트리밍 PC·모니터 모달·안드로이드(시스템 키)로 가는 갈래는 넣지 않는다.
+     * 메인 스레드에서 부른다.
+     * @param codes 안드로이드 키코드들 (누르는 차례)
+     * @param scans 그 키의 스캔코드들 (리눅스 evdev 번호, 없으면 0)
+     * @return 넣지 않은 키가 있으면 그 까닭 (앱의 언어), 다 넣었으면 null
+     */
+    public String injectKeys(int[] codes, int[] scans) {
+        injectDropped = null;
+        boolean[] mods = new boolean[4];
+        for (int i = 0; i < codes.length; i++) stroke(codes[i], scans[i], true, mods);
+        String why = injectDropped;
+        main.postDelayed(() -> { for (int i = codes.length - 1; i >= 0; i--) stroke(codes[i], scans[i], false, mods); }, 60);
+        return why;
+    }
+
+    /** 넣는 키 하나. mods = shift·ctrl·alt·meta 를 쥐고 있는지 (누르고 떼며 바꾼다) */
+    private void stroke(int code, int scan, boolean down, boolean[] mods) {
+        int m = code == KeyEvent.KEYCODE_SHIFT_LEFT || code == KeyEvent.KEYCODE_SHIFT_RIGHT ? 0
+                : code == KeyEvent.KEYCODE_CTRL_LEFT || code == KeyEvent.KEYCODE_CTRL_RIGHT ? 1
+                : code == KeyEvent.KEYCODE_ALT_LEFT || code == KeyEvent.KEYCODE_ALT_RIGHT ? 2
+                : code == KeyEvent.KEYCODE_META_LEFT || code == KeyEvent.KEYCODE_META_RIGHT ? 3 : -1;
+        if (m >= 0) mods[m] = down;
+        long now = android.os.SystemClock.uptimeMillis();
+        KeyStroke s = new KeyStroke(code, scan, KeyStroke.VIRTUAL_KEYBOARD, down ? KeyEvent.ACTION_DOWN : KeyEvent.ACTION_UP, 0,
+                mods[0], mods[1], mods[2], mods[3], KeyEvent.isModifierKey(code), false, now);
+        injecting = true;
+        KeyRoute.Kind left;
+        try { left = keyIn(s); } finally { injecting = false; }
+        if (left == KeyRoute.Kind.PHONE_TERMINAL) {
+            int meta = (mods[0] ? KeyEvent.META_SHIFT_ON : 0) | (mods[1] ? KeyEvent.META_CTRL_ON : 0) | (mods[2] ? KeyEvent.META_ALT_ON : 0) | (mods[3] ? KeyEvent.META_META_ON : 0);
+            phoneTerminal.key(new KeyEvent(now, now, s.action(), code, 0, meta, KeyStroke.VIRTUAL_KEYBOARD, scan, 0, android.view.InputDevice.SOURCE_KEYBOARD));
+        } else if (left == KeyRoute.Kind.SYSTEM && down) {
+            injectDropped = Texts.get(R.string.cmd_input_system_key);
+        }
+    }
+
+    /**
+     * 명령 {@code input click}: 앱의 마우스 입구로 커서를 (x, y) 에 옮기고 버튼을 누르고 조금 뒤 뗀다. 메인 스레드에서 부른다.
+     * 모니터 모달이 떠 있거나 게임 스트리밍 중이면 누르지 않는다 (Pocketop 의 창에 답하거나 다른 컴퓨터를 누르지 않게).
+     * @param x    모니터 가로 픽셀
+     * @param y    모니터 세로 픽셀
+     * @param mask {@code MotionEvent.BUTTON_*}
+     * @return 할 수 없는 이유 (앱의 언어), 됐으면 null
+     */
+    public String injectClick(int x, int y, int mask) {
+        if (capture.monitorModal()) return Texts.get(R.string.cmd_input_modal_open);
+        if (session.apps().stream() != null) return Texts.get(R.string.cmd_input_no_stream);
+        if (session.apps().gui() == null) return Texts.get(R.string.cmd_input_no_desktop);
+        mouse.inject(x, y);
+        mouse.press(mask, true);
+        cursor.update();
+        main.postDelayed(() -> { mouse.press(mask, false); cursor.update(); }, 80);
+        return null;
     }
 
     // ================= TerminalBackend.Listener =================

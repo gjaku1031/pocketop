@@ -165,6 +165,15 @@ public class MouseController {
         captured(false, dx, dy, lastButtons | stale, 0, 0);   // 손이 누르고 있는 버튼 그대로 (없는 것으로 치는 것도 그대로 둔다)
     }
 
+    /**
+     * 명령 {@code input click}: 버튼 하나를 누르거나 뗀다. 진짜 마우스와 같은 입구({@link #captured})로, 다른 버튼은 지금 상태 그대로. 메인 스레드에서 부른다.
+     * @param mask {@code MotionEvent.BUTTON_PRIMARY}·{@code BUTTON_SECONDARY}·{@code BUTTON_TERTIARY}
+     * @param down 누름이면 true, 뗌이면 false
+     */
+    public void press(int mask, boolean down) {
+        captured(false, 0, 0, down ? (lastButtons | stale | mask) : ((lastButtons | stale) & ~mask), 0, 0);
+    }
+
     /** 진짜 마우스 (MotionEvent 를 푼 것, 단위 테스트는 여기로). 원을 그리는 중에 사람이 움직이거나 누르면 원을 멈춘다: 사람 입력이 이긴다 */
     void captured(boolean scroll, float dx, float dy, int buttons, float v, float h) {
         // 갈 곳이 바뀔 때 누르고 있던 버튼은 뗄 때까지 없는 것이다 ({@link #retarget}). 휠 사건에는 버튼의 지금 상태가 없다

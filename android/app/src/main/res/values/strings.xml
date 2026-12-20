@@ -1669,4 +1669,30 @@
     <string name="cmd_shot_warn">screen = %1$s\npath = %2$s\n\nWhat is on that screen is captured as it is: with shell access the whole screen (other apps, the streamed PC screen), otherwise only the Pocketop window. The folder %3$s is kept out of the gallery</string>
     <string name="cmd_camera_on_warn">camera = %1$s\n\nUntil you turn it off, any program in Ubuntu can record with this camera (turn off: pocketop camera off)</string>
     <string name="cmd_mic_on_warn">device = %1$s\n\nUntil you turn it off, any program in Ubuntu can record with this microphone (turn off: pocketop mic off)</string>
+    <string name="cmd_input_key_title">Send a key</string>
+    <string name="cmd_input_key_desc">Press and release one key. By default it goes through Pocketop’s input path for external keyboards (Hangul composition, key routing, shortcuts) to the desktop or the phone terminal. With real, it takes the real keyboard path, sent into Android with the phone’s shell (wireless debugging, approval on the phone), and only while Pocketop is in front. Keys are never sent to the game streaming PC or to dialogs on the monitor.</string>
+    <string name="cmd_input_key_arg">Key name (a–z, 0–9, f1–f12, enter, space, tab, backspace, escape, up, left, ctrl, shift, alt, meta and so on)</string>
+    <string name="cmd_input_combo_title">Send a key combination</string>
+    <string name="cmd_input_combo_desc">Press several keys in order and release them in reverse (ctrl+space, ctrl+alt+t). Same paths as sending a key.</string>
+    <string name="cmd_input_combo_arg">Key names joined with + (up to %1$d)</string>
+    <string name="cmd_input_real_arg">Real keyboard path (into Android with the phone’s shell, approval on the phone)</string>
+    <string name="cmd_input_click_title">Click the mouse</string>
+    <string name="cmd_input_click_desc">Move the cursor to that point on the monitor through Pocketop’s mouse path, then press and release a button. Only while the desktop is open; nothing is clicked during game streaming or while a Pocketop dialog is on the monitor.</string>
+    <string name="cmd_input_click_x">Monitor x in pixels</string>
+    <string name="cmd_input_click_y">Monitor y in pixels</string>
+    <string name="cmd_input_click_button">Button (default left)</string>
+    <string name="cmd_input_bad_key">Can’t send key: %1$s (key names: pocketop help input key, up to %2$d at once, each key once)</string>
+    <string name="cmd_input_bad_point">The point must be 0–%1$d pixels</string>
+    <string name="cmd_input_sent">Sent: %1$s</string>
+    <string name="cmd_input_sent_real">Sent into Android: %1$s</string>
+    <string name="cmd_input_clicked">Clicked: %1$d,%2$d (%3$s)</string>
+    <string name="cmd_input_no_stream">Not sent to the game streaming PC: commands don’t type on another computer</string>
+    <string name="cmd_input_modal_open">Not sent: a Pocketop dialog is on the monitor, and a person answers it</string>
+    <string name="cmd_input_system_key">Not sent: that key goes to Android</string>
+    <string name="cmd_input_no_desktop">The desktop isn’t open: run pocketop desktop open first</string>
+    <string name="cmd_input_not_front">Not sent: Pocketop isn’t in front, and the app in front would get the keys</string>
+    <string name="cmd_input_real_combo_old">Combinations on the real path need Android 13 or later</string>
+    <string name="cmd_input_real_failed">Couldn’t send into Android: %1$s</string>
+    <string name="cmd_input_real_warn">A program in Ubuntu wants to send keys into Android with the phone’s shell: %1$s\nThe app in front gets them (nothing is sent if Pocketop isn’t in front)</string>
+    <string name="cmd_input_bad_button">The button must be left, right or middle: %1$s</string>
 </resources>

@@ -15,6 +15,7 @@ import io.github.gjaku1031.pocketop.command.CommandScreen;
 import io.github.gjaku1031.pocketop.command.CommandStatus;
 import io.github.gjaku1031.pocketop.command.GuestPath;
 import io.github.gjaku1031.pocketop.command.HomeCommands;
+import io.github.gjaku1031.pocketop.command.InputCommands;
 import io.github.gjaku1031.pocketop.command.Jobs;
 import io.github.gjaku1031.pocketop.command.MediaCommands;
 import io.github.gjaku1031.pocketop.command.MonitorCommands;
@@ -65,7 +66,7 @@ import java.util.concurrent.TimeUnit;
  * 화면 층에 둔다: 명령은 화면을 모르고 포트({@link CommandScreen})만 안다. 앱({@code PocketopApp})이 이것을 명령에 넘기고,
  * 폰 화면(PocketopActivity)이 뜨고 질 때 {@link #attach}·{@link #detach} 한다 (docs/layers.md 꼴 4). 프로세스에 하나 ({@link #get}).
  */
-public final class ScreenFeatures implements CommandScreen, MonitorCommands.Port, MediaCommands.Port, HomeCommands.Port, WorkCommands.Port {
+public final class ScreenFeatures implements CommandScreen, MonitorCommands.Port, MediaCommands.Port, HomeCommands.Port, WorkCommands.Port, InputCommands.Port {
     @android.annotation.SuppressLint("StaticFieldLeak")   // 쥐고 있는 것은 앱 Context 다 (화면은 detach 로 놓는다)
     private static ScreenFeatures instance;
 
@@ -80,6 +81,8 @@ public final class ScreenFeatures implements CommandScreen, MonitorCommands.Port
 
     /** 셸로 찍기를 기다리는 상한 */
     private static final long SHOT_SHELL_MS = 15_000;
+    /** 셸로 키를 넣기를 기다리는 상한 (input --real) */
+    private static final long INPUT_SHELL_MS = 10_000;
 
     private final Context app;
     private final Handler main = new Handler(Looper.getMainLooper());
@@ -107,7 +110,7 @@ public final class ScreenFeatures implements CommandScreen, MonitorCommands.Port
     public void detach(PocketopActivity a) { if (activity == a) activity = null; }
 
     /** @return 명령 표에 넣을 포트 묶음 */
-    @Override public ScreenPorts ports() { return new ScreenPorts(this, this, this, this); }
+    @Override public ScreenPorts ports() { return new ScreenPorts(this, this, this, this, this); }
 
     @Override public boolean open() { return activity != null; }
 
@@ -459,5 +462,33 @@ public final class ScreenFeatures implements CommandScreen, MonitorCommands.Port
             throw new ShownFailure(Texts.get(R.string.cmd_shot_failed, "PixelCopy " + result[0]));
         }
         return bmp;
+    }
+
+    // ================= 입력 넣기 =================
+    @Override public String keys(int[] codes, boolean real) {
+        if (!real) {
+            int[] scans = new int[codes.length];
+            for (int i = 0; i < codes.length; i++) scans[i] = scanOf(codes[i]);
+            return withScreen(a -> a.injectKeys(codes, scans));
+        }
+        // 진짜 길: 안드로이드에 든 키는 앞에 있는 앱이 받는다. Pocketop 이 앞에 있을 때만 (허용과 넣기 사이의 틈은 남는다: 허용 창 글이 말한다)
+        String notFront = withScreen(a -> a.hasWindowFocus() ? null : Texts.get(R.string.cmd_input_not_front));
+        if (notFront != null) return notFront;
+        if (codes.length > 1 && !io.github.gjaku1031.pocketop.capability.Api.android13()) return Texts.get(R.string.cmd_input_real_combo_old);
+        PhoneCommand.Result r = PhoneCommand.run(app, InputCommands.shellLine(codes), INPUT_SHELL_MS);
+        if (!r.ran()) return Texts.get(R.string.cmd_input_real_failed, r.why());
+        return r.out().isBlank() ? null : Texts.get(R.string.cmd_input_real_failed, r.out().trim());
+    }
+
+    @Override public String click(int x, int y, String button) {
+        int mask = button.equals("right") ? android.view.MotionEvent.BUTTON_SECONDARY
+                : button.equals("middle") ? android.view.MotionEvent.BUTTON_TERTIARY : android.view.MotionEvent.BUTTON_PRIMARY;
+        return withScreen(a -> a.injectClick(x, y, mask));
+    }
+
+    /** 키코드의 스캔코드 (리눅스 evdev 번호): 데스크톱은 스캔코드로 받는다. 안드로이드 기본 키 표({@code Generic.kl})에서 처음 나오는 번호, 없으면 0 */
+    private static int scanOf(int code) {
+        for (int scan = 1; scan < 584; scan++) if (io.github.gjaku1031.pocketop.shellinput.EvdevKeys.keyCode(scan) == code) return scan;
+        return 0;
     }
 }
