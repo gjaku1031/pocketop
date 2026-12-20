@@ -40,11 +40,6 @@ public final class GuestState {
     public final boolean desktopRemovable;
     /** 앱의 Wine 이 켜져 있다 (설정 › 우분투의 스위치) */
     public final boolean wine;
-    /**
-     * Hangover 가 깔려 있다 (dpkg). 앱의 스위치로 켰으면 {@link #wine} 과 같고, 0.5.5 의 확장(wine·kakaotalk)이 깔았으면 이것만 참이다:
-     * 그런 폰도 Windows 프로그램 준비가 감싸개·FEX·글꼴을 마저 깔고 앱의 표시를 적는다 (12-20 S24U)
-     */
-    public final boolean hangover;
     /** 어느 x86 번역기로 도나: "fex-emu-wine 판" | "hangover 판". 적힌 것이 없으면 null (Wine 이 꺼졌거나 이 표시 전에 켬) */
     public final String wineFex;
 
@@ -58,8 +53,17 @@ public final class GuestState {
         desktopRemovable = new File(root, "var/lib/pocketop/desktop-packages").isFile();
         wine = new File(root, "var/lib/pocketop/wine-installed").isFile();
         wineFex = read(new File(root, "var/lib/pocketop/wine-fex"));
-        // 이름에 아키텍처가 붙는 꼴(Multi-Arch: same)도 본다
-        hangover = new File(root, "var/lib/dpkg/info/hangover-wine.list").isFile() || new File(root, "var/lib/dpkg/info/hangover-wine:arm64.list").isFile();
+    }
+
+    /**
+     * Hangover 가 지금 깔려 있다 (dpkg 상태의 "install ok installed"). 앱의 스위치로 켰으면 {@link #wine} 과 같고, 0.5.5 의 확장(wine·kakaotalk)이 깔았으면 이것만 참이다:
+     * 그런 폰도 Windows 프로그램 준비가 감싸개·FEX·글꼴을 마저 깔고 앱의 표시를 적는다 (12-20 S24U).
+     * {@code info/*.list} 파일은 지운 뒤에도 남을 수 있어(conffiles) 상태 파일을 본다. 수 MB 를 흘려 읽으므로 뒷 스레드에서
+     * @param root 게스트 rootfs
+     * @return 깔려 있다
+     */
+    public static boolean hangoverInstalled(File root) {
+        return DpkgStatus.installed(new File(root, "var/lib/dpkg/status"), "hangover-wine");
     }
 
     public static GuestState read() {

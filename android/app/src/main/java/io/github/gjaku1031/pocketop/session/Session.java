@@ -77,8 +77,24 @@ public final class Session {
 
     /** 이 프로세스의 세션. 처음 부를 때 만든다 (PocketopActivity 가 붙을 때) */
     public static Session get(Context c) {
-        if (instance == null) instance = new Session(new AndroidSessionPlatform(c.getApplicationContext()));
+        if (instance == null) {
+            instance = new Session(new AndroidSessionPlatform(c.getApplicationContext()));
+            for (java.util.function.Consumer<Session> w : made) w.accept(instance);
+            made.clear();
+        }
         return instance;
+    }
+
+    /** 세션이 생기기를 기다리는 쪽 (메인 스레드) */
+    private static final java.util.List<java.util.function.Consumer<Session>> made = new java.util.ArrayList<>();
+
+    /**
+     * 세션이 있으면 바로, 없으면 생길 때 한 번 부른다 (화면 없이 뜬 앱이 나중에 화면을 띄울 때). 메인 스레드
+     * @param w 세션을 받을 쪽
+     */
+    public static void whenMade(java.util.function.Consumer<Session> w) {
+        if (instance != null) w.accept(instance);
+        else made.add(w);
     }
 
     /** 이 프로세스의 세션, 아직 없으면 null (만들지 않는다: 화면 없이 세션을 만들면 안 되는 곳, #480 T21 백업 진행). 메인 스레드 */

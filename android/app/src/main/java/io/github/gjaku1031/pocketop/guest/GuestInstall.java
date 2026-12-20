@@ -446,10 +446,7 @@ public final class GuestInstall {
             work.free();
             changed();
             // 이 일 때문에 미룬 Windows 프로그램 준비 (드라이버 갈아 끼우기와 같은 실행에 왔다)
-            if (j != Job.WINE_FINISH && wineAfterJob) {
-                wineAfterJob = false;
-                new Thread(this::wineFinishCheck, "pocketop-wine-finish").start();
-            }
+            if (wineState.jobEnded(j == Job.WINE_FINISH)) new Thread(this::wineFinishCheck, "pocketop-wine-finish").start();
         }
     }
 
@@ -790,16 +787,10 @@ public final class GuestInstall {
 
     /** 데스크탑을 붙잡고 푸는 짝. 끝·실패·나중에·시간 한도 가운데 먼저 온 것이 푼다 */
     private final WineFinishHold wineHold = new WineFinishHold(() -> gate.close(), () -> gate.open());
-    /** 이 프로세스에서 사람이 '나중에' 를 눌렀거나 실패했다: 다음 앱 시작이나 사람이 '다시 시도' 를 누를 때까지 다시 돌지 않는다 */
-    private volatile boolean wineQuiet;
-    /** 앱이 뜰 때 데스크탑이 이미 떠 있어 미뤘다: 다음 데스크탑 시작 전에 ({@link #beforeDesktop}) */
-    private volatile boolean wineAfterDesktop;
-    /** 다른 우분투 일(드라이버 갈아 끼우기 등)이 줄을 잡고 있어 미뤘다: 그 일이 끝나면 바로 다시 본다 ({@link #run} 의 끝) */
-    private volatile boolean wineAfterJob;
-    /** Wine 이 깔렸는데 준비가 안 됐다 (안 됨·망 없음·이 판에서 그만둠): 홈 타일과 상시 알림이 '다시 시도' 를 권한다 */
-    private volatile boolean wineNeeded;
-    /** 시간 한도의 차례 (늦게 온 예약이 다음 일의 것을 풀지 않게) */
-    private final java.util.concurrent.atomic.AtomicInteger wineRound = new java.util.concurrent.atomic.AtomicInteger();
+    /** 이 프로세스에서 기다리는 것 (못 함·다른 일 뒤·데스크탑 시작 전) */
+    private final WineFinishState wineState = new WineFinishState();
+    /** 시간 한도를 볼 간격 (밀리초). 잠든 동안 멈추는 Handler 시계가 아니라 elapsedRealtime 과 견주므로 깨어난 뒤 첫 확인에 푼다 */
+    private static final long WINE_LIMIT_LOOK_MS = 10_000;
 
     /**
      * 이미 Wine 을 켠 폰에서 새 판의 설치를 마저 한다 (메인 결정 12-20, {@link WineFinish}). 앱이 뜰 때 부른다.
@@ -819,7 +810,6 @@ public final class GuestInstall {
      * @return 시작하지 못한 까닭 (사람에게 보일 글), 시작했으면 null
      */
     public String wineFinishRetry() {
-        wineQuiet = false;
         return wineFinishStart(true, true);
     }
 
@@ -829,20 +819,17 @@ public final class GuestInstall {
      * @return 시작했다 (데스크탑은 끝난 뒤 열린다)
      */
     public boolean beforeDesktop() {
-        if (!wineAfterDesktop || wineQuiet) return false;
-        wineAfterDesktop = false;
+        if (!wineState.desktopStarting()) return false;
         return wineFinishStart(false, false) == null;
     }
 
     /**
      * '나중에' (상시 알림·명령 {@code wine later}): 데스크탑을 바로 연다. 도는 스크립트는 끊지 않고 끝까지 간다
      * (apt·dpkg 를 중간에 끊으면 잠금과 반쯤 깐 패키지가 사람의 apt 에 남는다: 우분투 갱신·데스크톱 설치를 화면에서 멈추지 않는 것과 같은 까닭).
-     * 이 프로세스에서는 다시 돌지 않는다
      * @return 붙잡고 있던 데스크탑을 열었다
      */
     public boolean wineFinishLater() {
         if (!wineFinishing() || !wineHold.held()) return false;
-        wineQuiet = true;
         wineHold.end();
         return true;
     }
@@ -854,7 +841,7 @@ public final class GuestInstall {
     public boolean wineFinishing() { return active && job == Job.WINE_FINISH; }
 
     /** Wine 이 깔렸는데 Windows 프로그램 준비가 안 됐고 지금 돌지도 않는다: '다시 시도' 를 권한다 (안 됨·망 없음·이 판에서 그만둠) */
-    public boolean wineFinishNeeded() { return wineNeeded && !wineFinishing(); }
+    public boolean wineFinishNeeded() { return wineState.needed() && !wineFinishing(); }
 
     /**
      * @param asked 사람이 시켰다 (횟수·'나중에' 를 따지지 않는다)
@@ -863,8 +850,8 @@ public final class GuestInstall {
      */
     private String wineFinishStart(boolean asked, boolean checkDesktop) {
         if (!LinuxRuntime.available()) return Texts.get(R.string.notice_no_ubuntu);
-        if (wineQuiet && !asked) {
-            Log.i(TAG, "Windows 프로그램 준비: 이 실행에서는 '나중에'·실패 뒤라 다시 하지 않음");
+        if (!asked && !wineState.auto()) {
+            Log.i(TAG, "Windows 프로그램 준비: 이 실행에서는 못 한 뒤라 저절로 다시 하지 않음 ('다시 시도' 를 기다림)");
             return "";
         }
         File root = LinuxRuntime.root();
@@ -875,46 +862,46 @@ public final class GuestInstall {
         int tries = prefs.getInt(wineFinishKey(), 0);
         boolean fexNow = new File(root, WINE_FEX).lastModified() >= installedAt();
         boolean busy = running(), net = online();
-        boolean on = g.wine || g.hangover;   // 0.5.5 의 확장이 깐 Hangover 도 (앱의 표시가 없다)
+        // 표시 파일이 아니라 지금 깔린 Hangover 로 본다: 0.5.5 의 확장이 깐 것도(앱의 표시가 없다), apt remove 로 지운 것은 빼고
+        boolean hangover = GuestState.hangoverInstalled(root), on = hangover;
         WineFinish.Plan plan = WineFinish.plan(on, wrapper, g.wineFex, fexNow, busy, net, asked ? 0 : tries, false);
         // 데스크탑이 떠 있는지는 돌릴 때만 본다 (/proc 을 훑는다)
         if (plan == WineFinish.Plan.RUN && checkDesktop && TurnipUpdate.desktopRunning(java.nio.file.Paths.get("/proc"), root))
             plan = WineFinish.plan(on, wrapper, g.wineFex, fexNow, busy, net, asked ? 0 : tries, true);
-        Log.i(TAG, "Windows 프로그램 준비: " + plan + " (표시 " + g.wine + ", Hangover " + g.hangover + ", 감싸개 " + wrapper + ", 번역기 " + g.wineFex
+        Log.i(TAG, "Windows 프로그램 준비: " + plan + " (표시 " + g.wine + ", Hangover " + hangover + ", 감싸개 " + wrapper + ", 번역기 " + g.wineFex
                 + ", 해 본 수 " + tries + ", 다른 일 " + busy + ", 망 " + net + (asked ? ", 사람이 시킴" : "") + ")");
-        wineNeeded = plan == WineFinish.Plan.LATER || plan == WineFinish.Plan.GAVE_UP || (plan == WineFinish.Plan.DESKTOP_RUNNING && wineNeeded);
-        if (wineNeeded) changed();
+        wineState.planned(plan, busy);
+        changed();
         switch (plan) {
             case NONE: return Texts.get(R.string.wine_finish_nothing);
             case GAVE_UP: return "";
             case LATER:
-                if (!busy) return Texts.get(R.string.wine_finish_offline);
-                wineAfterJob = true;   // 상시 알림이 떠 있는 한 '다음 실행' 은 오지 않는다: 그 일이 끝나면 다시
-                return Texts.get(R.string.ubuntu_busy, status());
+                return busy ? Texts.get(R.string.ubuntu_busy, status()) : Texts.get(R.string.wine_finish_offline);
             case DESKTOP_RUNNING:
-                wineAfterDesktop = true;
                 gate.deferToDesktop();
                 return Texts.get(R.string.wine_finish_desktop_open);
             default: break;
         }
         prefs.edit().putInt(wineFinishKey(), tries + 1).apply();
-        wineHold.begin();
+        wineHold.begin(android.os.SystemClock.elapsedRealtime());
         if (!start(new JobRecord(Job.WINE_FINISH, false, 1))) {
             wineHold.end();
             prefs.edit().putInt(wineFinishKey(), tries).apply();
-            wineNeeded = true;
-            wineAfterJob = true;
+            wineState.refused();
             return Texts.get(R.string.ubuntu_busy, status());
         }
-        // 갇히지 않게: 시간 한도가 지나면 데스크탑을 연다 (일은 이어진다)
-        int round = wineRound.incrementAndGet();
-        new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() -> {
-            if (wineRound.get() == round && wineFinishing() && wineHold.held()) {
-                Log.w(TAG, "Windows 프로그램 준비가 " + WineFinish.LIMIT_MS / 60_000 + "분을 넘음: 데스크탑을 엶 (일은 이어진다)");
-                wineHold.end();
-            }
-        }, WineFinish.LIMIT_MS);
+        lookAtLimit();
         return null;
+    }
+
+    /** 갇히지 않게: 시간 한도가 지나면 데스크탑을 연다 (일은 이어진다). 붙잡은 동안 몇 초마다 본다 */
+    private void lookAtLimit() {
+        new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() -> {
+            if (!wineHold.held()) return;
+            if (wineHold.expire(android.os.SystemClock.elapsedRealtime()))
+                Log.w(TAG, "Windows 프로그램 준비가 " + WineFinish.LIMIT_MS / 60_000 + "분을 넘음: 데스크탑을 엶 (일은 이어진다)");
+            else lookAtLimit();
+        }, WINE_LIMIT_LOOK_MS);
     }
 
     private static final String WINE_FEX = "var/lib/pocketop/wine-fex";
@@ -944,13 +931,9 @@ public final class GuestInstall {
         prefs.edit().putInt(wineFinishKey(), WineFinish.after(tries, code)).apply();
         Log.i(TAG, "Windows 프로그램 준비 (" + tries + "/" + WineFinish.MOST + "): 끝 코드 " + code + ", x86 번역기 "
                 + GuestState.read().wineFex);
-        if (code == 0) {
-            wineNeeded = false;
-            return;
-        }
+        wineState.finished(code == 0);
+        if (code == 0) return;
         // 안 됐다: 상시 알림·홈 타일에 보이고, 이 실행에서는 사람이 '다시 시도' 를 누를 때까지 다시 돌지 않는다
-        wineQuiet = true;
-        wineNeeded = true;
         // 3: 할 수 없는 상태 (Wine 이 꺼짐, 깔린 Hangover 의 판이 다름 — 0.5.5 의 확장이 깐 것). 스위치로 다시 켜면 맞는 판을 깐다
         if (code == WineFinish.CANNOT) throw new ShownFailure(Texts.get(R.string.wine_finish_switch));
         throw new ShownFailure(Texts.get(R.string.install_script_failed, "pocketop-wine-install", code));
