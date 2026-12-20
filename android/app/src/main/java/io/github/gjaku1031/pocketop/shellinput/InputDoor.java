@@ -29,7 +29,10 @@ public final class InputDoor {
      *
      * @param door 앱의 공개 키와 상주의 제 키
      * @param port 문이 듣는 포트
+     * @param in  붙은 소켓에서 읽는 쪽 (시한을 건 것)
+     * @param out 붙은 소켓에 쓰는 쪽
      * @return 됐으면 null
+     * @throws IOException 줄을 읽거나 쓰지 못했다 (끊김, 시한 넘김)
      */
     public static DoorAuth.Refusal admit(InputStream in, OutputStream out, DoorAuth.Door door, int port) throws IOException {
         return DoorAuth.serve(in, out, door, HELLO, BIND, port);
@@ -40,7 +43,10 @@ public final class InputDoor {
      *
      * @param app  앱의 서명 키와 상주의 공개 키
      * @param port 붙은 포트
+     * @param in  문에 붙은 소켓에서 읽는 쪽
+     * @param out 문에 붙은 소켓에 쓰는 쪽
      * @return 됐으면 null
+     * @throws IOException 줄을 읽거나 쓰지 못했다
      */
     public static DoorAuth.Refusal join(InputStream in, OutputStream out, DoorAuth.App app, int port) throws IOException {
         return DoorAuth.join(in, out, app, HELLO, BIND, port);
@@ -50,7 +56,10 @@ public final class InputDoor {
      * 앱 쪽: 앞 판(HMAC 토큰)의 입력 상주에게 끝내라고 한다 (ADR-0074 올라오는 폰).
      *
      * @param token 앞 판의 토큰
+     * @param in  앞 판 문에 붙은 소켓에서 읽는 쪽
+     * @param out 앞 판 문에 붙은 소켓에 쓰는 쪽
      * @return 보냈으면 null
+     * @throws IOException 읽거나 쓰지 못했다
      */
     public static DoorAuth.Refusal quitLegacy(InputStream in, OutputStream out, String token) throws IOException {
         DoorAuth.Refusal no = DoorAuth.joinLegacy(in, out, token, LEGACY_HELLO, BIND);
