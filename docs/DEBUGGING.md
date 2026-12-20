@@ -59,10 +59,10 @@ logcat 태그는 대부분 `Pocketop` 으로 시작한다.
 | `PocketopMoonlight`, `com.limelight.LimeLog`, `moonlight-common-c` | 스트리밍: 우리 쪽, 상류 Java, 상류 네이티브 |
 | `PocketopKeys`, `PocketopKeyGrab` | 키가 간 곳, 키 잡기 |
 | `PocketopShellInput` | 입력을 셸에서 읽는 길: 앱 쪽과 입력 상주가 같은 태그를 쓴다 (상주는 셸 uid 라 `--pid` 로 거르면 안 보인다). 친 키는 남기지 않는다 |
-| `PocketopMcp`, `PocketopGuestInstall`, `PocketopBackup`, `PocketopUpdate` | MCP, 우분투 설치, 백업, 업데이트 |
+| `PocketopCommand`, `PocketopGuestInstall`, `PocketopBackup`, `PocketopUpdate` | 명령, 우분투 설치, 백업, 업데이트 |
 | `PocketopMic`, `PocketopCamera`, `PocketopAudio`, `PocketopClip`, `PocketopWeb` | 마이크, 카메라, 소리, 클립보드, 주소 열기 |
 
-폰만 있을 때는 MCP 의 `log_read` 가 같은 것을 준다.
+폰만 있을 때는 우분투의 `pocketop log read` 가 같은 것을 준다 (개발자 옵션).
 
 ## 앱 디버그 인텐트
 
@@ -98,7 +98,7 @@ adb logcat -d -s Pocketop | grep -F ' → ' | tail -1
 | `gui "page home"` | 그 페이지로 가서 그린 타일을 칸 차례로. 홈의 빈칸은 `(빈칸)`, 알림 타일의 강조색과 배지는 `강조·배지 3`, 사람이 아이콘 이미지를 고른 타일은 `이미지` |
 | `gui "guest base"` | 우분투 바탕(rootfs)의 상태. `guest free 100` 은 남은 자리가 100 MB 인 척한다 (`guest free off` 나 앱이 다시 뜰 때까지). 다시 설치·지우기는 `pocketop "ubuntu replace …"` 로 옮겼다 (폰 허용을 거친다) |
 | `gui "guide"` | 설치 가이드가 어디까지 갔는지 (`step=UBUNTU pending=true …`). `guide open` 은 지금 띄우고, `guide reset` 은 다음에 앱을 열 때 처음부터 뜨게 한다 (우분투가 있으면 그래도 뜨지 않는다). 다른 디버그 명령을 보내면 떠 있던 가이드가 닫히니 그 뒤에 `guide open` 으로 다시 띄운다 |
-| `gui "crash"` | 크래시 자동 보고: 동의, 기다리는 보고, 오늘 만든 보고, 보낸 보고의 수와 보낼 곳. `crash java` 와 `crash native` 는 **앱을 죽인다**. `crash look` 은 한 시간을 기다리지 않고 지금 본다. `crash server http://127.0.0.1:<포트>` 는 로컬 서버로 보내고 `off` 로 되돌린다 (debug 종류만, 컴퓨터의 서버는 `adb reverse tcp:<포트> tcp:<포트>`). 하는 일은 로그 태그 `PocketopReport`. 같은 크래시는 하루에 한 건이다 |
+| `gui "crash"` | 폰에 남은 꺼진 기록의 수 (`files/crash/raw`, 가장 새것 다섯). `crash java` 와 `crash native` 는 **앱을 죽인다**. 남은 기록은 문제 보고의 '앱이 꺼진 기록' 묶음에서 본다. 0.6.0 에서 크래시 자동 보고를 없애 `look`·`server` 는 없다 |
 | `pocketop "settings reset-all"` | 게스트가 망가져 명령줄이 안 될 때 설정 되돌리기 (폰에서 허용). 하나만은 `settings reset <키>` |
 | `moon "stats"`, `moon "monitor"` | 스트리밍 통계, 잰 모니터 주사율 |
 | `gui "capture"` | 키보드·마우스 잡기 상태 |
@@ -279,7 +279,6 @@ SurfaceFlinger 의 `--timestats` 와 `moon "frames"` 의 기록(최근 68초의 
 
 - 실시간 스케줄링 한도: `run-as … cat /proc/<pid>/limits | grep realtime` (debug 종류만) ([F-04](FINDINGS.md#f-04)).
 - KWin 이 쓰는 GPU 드라이버: `/proc/<kwin pid>/maps` 에 `dd-turnip` 이 있는지.
-- 게스트에서 MCP 가 닿는지: `pocketop-mcp --check`.
-- 서버의 에이전트가 MCP 에 닿지 않으면: 앱 로그의 태그 `PocketopMcpLink` (서버마다 `통로를 엶`·`통로가 끊김 (까닭)`). 까닭 낱말은 `away`(닿지 않음), `denied`(로그인·호스트 키), `no-python`(서버에 python3 없음), `forward`(서버에 남은 소켓). 개발자 옵션이 켜져 있는지, 우분투 `~/.ssh/config` 에 그 서버의 Host 가 있고 비밀번호 없이(`BatchMode`) 붙는지(`ssh -o BatchMode=yes <이름> true`) 본다. 서버에서는 `python3 -c 'import socket;s=socket.socket(socket.AF_UNIX);s.connect("'$HOME'/.pocketop/mcp.sock")'` 로 소켓이 살아 있는지.
+- 게스트에서 명령이 앱에 닿는지: `pocketop status`. 끝 코드 5 면 앱의 소켓(`/run/pocketop/pocketop.sock`)에 닿지 못한 것이다.
 - 브라우저가 주소를 안 열면: `gui/browser.log`, 게스트의 `/run/pocketop/pocketop-session-bus` 가 있는지.
 - 죽은 기록: `tools/debug/logs.sh` 의 `crash.txt` 와 `tombstone.txt`. crash 버퍼가 비어 있고 tombstone 에만 남는 폰이 있다.

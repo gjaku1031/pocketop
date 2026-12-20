@@ -71,7 +71,7 @@ The wait exists to protect people from scammers who rush them. If someone is tel
 - **The phone is the control panel.** Tiles, a phone terminal, camera, microphone and sound controls, and the place where you allow or refuse risky actions. One key sends the keyboard and mouse to the monitor or to the phone.
 - **High refresh rate.** Some phones lock external monitors to 60 Hz. Pocketop can get 120 Hz or more on the ones where a way is known.
 - **Game streaming** from a Windows PC running Apollo (Moonlight compatible).
-- **MCP server in the app**, so an assistant in the Ubuntu guest can change settings and read logs. Risky actions need your approval on the phone.
+- **One command line, `pocketop`**, so you, a script or any assistant in the Ubuntu guest can change settings and read logs. `pocketop help` lists everything. Risky actions need your approval on the phone.
 
 <!-- Photos 2 to 4: the desktop with a few windows, an approval dialog, the phone terminal -->
 
@@ -97,9 +97,8 @@ For ssh or game streaming, the phone and your computer have to reach each other.
 
 ## Privacy
 
-Pocketop sends no usage statistics. Automatic crash reports are off, and are sent only if you agree.
+Pocketop sends no usage statistics and no crash reports. When the app crashes, it keeps the details on the phone, and they leave only in a problem report you save or share yourself.
 
-- **Automatic crash reports:** if you turn them on, Pocketop sends the maintainer's server (through Cloudflare) where in the code the app crashed, details of the app and the device, and the app log from just before. Addresses and names are hidden on the phone before anything is sent. Reports are deleted after 30 days, and you can delete yours from the app before that. Turn this on or off any time in **Settings › Updates and about › Automatic crash reports**.
 - **What it connects to by itself:** GitHub, for updates and parts of the desktop, and the package servers of Ubuntu. They see your IP address, as with any download.
 - **Camera and microphone** turn on only while a program in Ubuntu uses them, and go only to that program.
 - **Programs you install in Ubuntu** follow their own rules.

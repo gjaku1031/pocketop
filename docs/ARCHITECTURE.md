@@ -7,7 +7,7 @@
 
 | 프로세스 | 하는 일 |
 |---|---|
-| 메인 | 폰 화면, 모니터 화면(`MonitorPresentation`), 입력, 세션(`Session`), 게임 스트리밍, 카메라·마이크, MCP 서버, 우분투 설치·백업, 업데이트 |
+| 메인 | 폰 화면, 모니터 화면(`MonitorPresentation`), 입력, 세션(`Session`), 게임 스트리밍, 카메라·마이크, 명령 소켓, 우분투 설치·백업, 업데이트 |
 | `:wayland` | `gui/GuiService`: 컴포지터, 데스크탑 실행, pulseaudio, 소리 내기. 컴포지터를 멈출 수 없어 끝낼 때 프로세스째 내린다. 메인이 죽어도 남아 다시 뜬 메인이 이어 쓴다 ([F-62](FINDINGS.md#f-62)) |
 | 셸 uid 상주 | `connectrace/ConnectRaceMain`: 모니터를 꽂는 순간 고주사율을 건다 ([ADR-0030](adr/0030-connect-race-resident-shell-process.md)) |
 | 셸 uid 입력 상주 | `shellinput/ShellInputMain`: 바깥 키보드·마우스를 직접 읽고 독점해 메인에 넘긴다 ([ADR-0037](adr/0037-input-read-in-shell.md)). 메인의 `shellinput.ShellInput` 이 띄우고 붙는다 (기본 끔) |
@@ -96,13 +96,12 @@ PocketopActivity.dispatchKeyEvent ─▶ InputCapture ─▶ KeyRoute ─▶ 폰
 - 가짜 카메라의 원본은 `tools/hook-build/pocketop/camera.c` 다.
 - 스트리밍 소리는 메인 프로세스에서 따로 낸다. 출력 장치는 같은 설정을 따른다.
 
-## 명령 (명령줄·화면·adb·MCP)
+## 명령 (명령줄·화면·adb)
 
 ```
 우분투의 pocketop ─ /run/pocketop/pocketop.sock ─ command/CommandSocket ─ Exchange(GUEST) ─┐
 개발 컴퓨터 ─ adb ─ --es pocketop "<명령>" ─ DebugCommands ─ Exchange(ADB) ──────────────────┤
-설정 화면 ─ mcp/ScreenCalls (SCREEN) ───────────────────────────────────────────────────────┤
-게스트의 MCP 클라이언트 ─ pocketop-mcp ─ /run/pocketop/mcp.sock ─ McpServer (MCP) ───────────┴▶ mcp.Commands ─ command/Gate (등급) ─▶ 포트 ─▶ PocketopMcp
+설정 화면 ─ mcp/ScreenCalls (SCREEN) ───────────────────────────────────────────────────────┴▶ mcp.Commands ─ command/Gate (등급) ─▶ 포트 ─▶ PocketopMcp
 ```
 
 - 관리 기능은 모두 명령 코어(`mcp.Commands`)의 명령이다. 입구가 무엇이든 같은 몸통이 돈다. 명령마다 등급(`command.Grade`)을 적고, 문(`command.Gate`)이 `Commands.run` 맨 앞 한 곳에서 입구와 개발자 옵션을 본다 ([ADR-0070](adr/0070-command-line-and-grades.md)). 화면에서만 하는 일은 `command.NotCommands` 에 있다.
@@ -114,9 +113,10 @@ PocketopActivity.dispatchKeyEvent ─▶ InputCapture ─▶ KeyRoute ─▶ 폰
 - 설정 화면에 무엇이 있는지는 `SettingsPage`, 그리기는 `SettingsView` 다. 누르면 `mcp/ScreenCalls` 로 명령줄과 같은 명령을 부른다 (ADR-0035). 우분투 묶음은 `SettingsUbuntu`, 그 값은 `UbuntuInfo` 가 모은다.
 - 게임 스트리밍의 PC 추가·관리·화질은 설정이 아니라 `MoonlightPage` 에 있고, 무엇을 보이는지는 `moonlight/StreamMenu` 다. 같은 명령 코어를 부른다.
 - 라이선스와 고지는 빌드의 `legalAssets` 가 저장소에서 골라 APK 에 담고 앱의 `Legal` 이 읽는다. 빠진 것은 `tools/ci/legal-check.py` 가 잡는다.
-- 소켓은 다리가 보낸 토큰을 받고, 옛 확장 엔진이 띄운 프로그램이면 거절한다 (`McpAuth`, [ADR-0048](adr/0048-extension-asks-caller-from-process.md)). 확장을 없앤 뒤로 예외는 없다 (ADR-0069).
-- 개발자 옵션이 켜진 동안 앱은 게스트 프로그램 `pocketop-mcp-link run` 을 띄워 둔다 (`mcp/McpLink`, 죽으면 늘려 가며 다시). 그것이 우분투의 `~/.claude.json` 에 MCP 서버 `pocketop` 을 넣고, 우분투 `~/.ssh/config` 의 Host 마다 `ssh -N -R` 통로를 연다. 서버 쪽 다리(`~/.pocketop/mcp-bridge`)와 서버의 `~/.claude.json` 항목은 붙을 때마다 `ssh <서버> python3 -` 로 놓는다 (원본 `guest/assets/linux/pocketop-mcp-server-*`). 중계는 첫 줄에 `server <이름>` 을 붙이고, 앱은 조상에 확장이 없고 개발자 옵션이 켜져 있을 때만 받는다 (`McpAuth`). 끄면 `McpSocket.servers` 가 서버의 연결을 그 자리에서 끊고, `McpLink` 가 run 을 내린 뒤 `pocketop-mcp-link off` 로 우분투와 서버에 넣은 것을 뺀다 ([ADR-0066](adr/0066-server-agents-use-mcp.md)).
-- 까닭은 [ADR-0027](adr/0027-pocketop-mcp-server-in-app.md).
+- 명령 소켓은 명령줄이 보낸 토큰(`pocketop.token`, 앱이 뜰 때마다 새로)을 받는다 (`command/CommandToken`).
+- 무엇을 어떻게 부르는지는 `pocketop help` 가 다 말한다 (인자, `--json`, 등급과 끝 코드). 앱은 게스트의 에이전트 설정(Claude Code 의 `~/.claude.json` 등)에 아무것도 써넣지 않는다.
+- 옛 MCP 서버(0.5.x)가 남긴 것은 앱이 치운다: `/run/pocketop/mcp.sock`·`mcp.token`, 게스트의 다리(`guest/assets/retired-files.list`), 우분투 `~/.claude.json` 의 옛 항목 중 앱이 쓴 꼴 그대로인 것만 (`guest/OldMcpEntries`, 원본 `guest/assets/mcp-unlink.py`).
+- 까닭은 [ADR-0070](adr/0070-command-line-and-grades.md).
 
 ## Pocketop 알림 (`notice/`)
 
@@ -155,16 +155,14 @@ PocketopActivity.dispatchKeyEvent ─▶ InputCapture ─▶ KeyRoute ─▶ 폰
 - 화면은 `ReportPage` (설정 › 업데이트와 정보 › 문제 보고). 문제 보고를 앱이 스스로 보내는 길은 없다.
 - 새 로그 태그는 `LogPick.APP` 에 적어야 보고에 들어간다. 사람의 이름이나 기기 이름을 로그에 적을 때는 `Masked.of` 로, 화면에도 보이는 글이면 `ShownText.Name` 으로 두른다. 새 종류의 기기를 다루면 `AndroidNames` 에도 더한다: 보고를 만들 때 이 폰이 아는 이름을 한 번 더 지운다 ([ADR-0047](adr/0047-problem-report-allowlist-and-preview.md)).
 
-**크래시 자동 보고** (#23, [ADR-0056](adr/0056-crash-reports-consent-and-stack-only.md))
+**죽은 자리** (#23)
 
 ```
-죽는 순간 (프로세스마다)  잡히지 않은 예외 ─▶ CrashText ─▶ files/crash/raw ─┐
-안드로이드가 적은 것      ApplicationExitInfo 의 네이티브 기록 ─▶ Tombstone ─┴▶ CrashSender ─▶ LogPick·Redactor ─▶ CrashReport ─▶ files/crash/out ─▶ ReportServer
+죽는 순간 (프로세스마다)  잡히지 않은 예외 ─▶ CrashText ─▶ files/crash/raw (가장 새것 다섯) ─▶ 문제 보고의 '앱이 꺼진 기록'
 ```
 
-- 보내는 것은 메인 프로세스의 스레드 하나(`pocketop-crash`)다. 앱이 뜰 때와 한 시간마다 본다. 동의(`PocketopSettings.CRASH_REPORTS`)가 꺼져 있으면 남은 것을 지운다.
-- 장부(`files/crash/state.json`)에 하루 한도와 보낸 보고의 번호가 있다. 화면은 `CrashPage`.
-- 쓰던 사람에게는 `CrashAsk` 가 지난 알림에 한 번 넣는다. 넣었다는 표시는 `files/crash/asked`.
+- `report/AndroidCrash.watch` 가 프로세스마다 맨 먼저 건다. 폰 밖으로는 문제 보고를 지나서만 나간다 (가리기는 `Report`).
+- 앱이 저절로 서버로 보내던 크래시 자동 보고는 0.6.0 에서 없앴다 (기획서 결정 115, [ADR-0056](adr/0056-crash-reports-consent-and-stack-only.md) 대체). 옛 판의 `files/crash/out`·`state.json`·`asked` 는 `AndroidCrash.sweep` 이 지운다.
 
 ## 게스트 우분투
 
@@ -231,7 +229,7 @@ BuiltinWidgets.shown(오른쪽 칸) ─▶ PhoneWidgets ─▶ WidgetRows ─▶
                             └ 앱 · 명령 ─▶ FavouriteRuns (도는 중, 안 된 까닭) ─▶ AndroidFavouritePort ─▶ 게스트 pocketop-favourite.py
 ```
 
-- 목록을 쓰는 자리는 `FavouriteDesk` 하나로 둔다. 다른 길(MCP, 디버그)을 더하지 않는다: 명령을 담은 값이다.
+- 목록을 쓰는 자리는 `FavouriteDesk` 하나로 둔다. 다른 길(디버그)을 더하지 않는다: 명령을 담은 값이다.
 - `FavouriteRuns` 는 `PocketopApp` 이 쥔다. 폰 화면이 다시 세워져도 도는 중과 까닭이 남는다.
 - 시험은 `tools/rootfs/favourite-test.py` (가짜 KWin 으로).
 
