@@ -8,10 +8,10 @@ import android.view.KeyEvent;
  * 모니터 앱은 데스크탑·문라이트 둘이다 (ADR-0031): Pocketop 의 Cmd 단축키는 없다. 데스크탑의 ⌘ 조합은 모두 게스트 KDE(Super)로 간다.
  * 모니터 화면이 없어도 키는 지금 모니터 앱으로 간다 (데스크탑이 없으면 GuiClient 가 버린다).
  */
-final class KeyRoute {
+public final class KeyRoute {
     private KeyRoute() { }
 
-    enum Kind {
+    public enum Kind {
         /** 안드로이드에 넘긴다 (super.dispatchKeyEvent: 볼륨·전원 등) */
         SYSTEM,
         /** 먹고 아무것도 하지 않는다 (단축키의 뗌·반복, 단축키가 없는 Cmd 조합) */
@@ -54,7 +54,7 @@ final class KeyRoute {
     private static Route to(Kind k) { return new Route(k, 0); }
 
     /** 키 하나와 그때 상태. KeyEvent 를 읽어 채우는 일은 PocketopActivity 가 한다 (단위 테스트의 android.jar 는 껍데기라) */
-    static final class Input {
+    public static final class Input {
         int key;
         /** KeyEvent.ACTION_DOWN / ACTION_UP / ACTION_MULTIPLE */
         int action;
@@ -82,11 +82,11 @@ final class KeyRoute {
         /** 키보드를 잡고 있는지 (놓으면 안드로이드로) */
         boolean keyboardCapture;
         /** 모니터 앱이 데스크탑 */
-        boolean guiApp;
+        public boolean guiApp;
         /** 모니터 앱이 문라이트 */
-        boolean moonlightApp;
+        public boolean moonlightApp;
         /** 전환이 갈 다른 모니터 앱이 있다. 저장된 PC 를 읽는 값이라 그 단축키일 때만 묻는다 */
-        java.util.function.BooleanSupplier canSwitch = () -> false;
+        public java.util.function.BooleanSupplier canSwitch = () -> false;
 
         boolean down() { return action == KeyEvent.ACTION_DOWN; }
         boolean firstDown() { return down() && repeat == 0; }

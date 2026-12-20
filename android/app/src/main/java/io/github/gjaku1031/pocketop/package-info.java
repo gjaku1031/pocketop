@@ -2,7 +2,7 @@
  * Pocketop 앱 뼈대.
  * <ul>
  * <li>{@link io.github.gjaku1031.pocketop.PocketopActivity}: 폰 화면(폰 화면)과 키·마우스 입력의 중심. 모니터 앱(ubuntu·moonlight)을 고르고 입력을 그쪽으로 보낸다.</li>
- * <li>{@link io.github.gjaku1031.pocketop.MonitorPresentation}: 모니터 화면(Presentation). 우분투 GUI·문라이트 영상용 SurfaceView, 모니터 안내({@link io.github.gjaku1031.pocketop.MonitorNotice}), 오버레이({@link io.github.gjaku1031.pocketop.OverlayView}).</li>
+ * <li>{@link io.github.gjaku1031.pocketop.MonitorPresentation}: 모니터 화면(Presentation). 우분투 GUI·문라이트 영상용 SurfaceView, 모니터 안내({@link io.github.gjaku1031.pocketop.monitorapp.MonitorNotice}), 오버레이({@link io.github.gjaku1031.pocketop.OverlayView}).</li>
  * <li>{@link io.github.gjaku1031.pocketop.PocketopCursor}: Pocketop 커서 module. 커서의 자리·모양과 그릴 곳(커서 레이어 {@link io.github.gjaku1031.pocketop.CursorLayer}·{@link io.github.gjaku1031.pocketop.CursorSprite} / 오버레이), #443.</li>
  * <li>{@link io.github.gjaku1031.pocketop.PhoneScreen}: 폰 화면 (뷰와 타일 누름의 할 일 하기). 페이지별 타일·누름 → 할 일은 {@link io.github.gjaku1031.pocketop.PhoneScreenTiles}.</li>
  * <li>{@link io.github.gjaku1031.pocketop.DesktopBarFeed}: 데스크탑 위 막대의 값 (칩·창 셋, ADR-0031 결정 5).</li>

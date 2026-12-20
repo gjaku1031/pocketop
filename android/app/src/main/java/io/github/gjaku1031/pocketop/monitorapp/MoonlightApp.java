@@ -1,20 +1,22 @@
-package io.github.gjaku1031.pocketop;
+package io.github.gjaku1031.pocketop.monitorapp;
 
 import android.util.Log;
 
+import io.github.gjaku1031.pocketop.KeyRoute;
+import io.github.gjaku1031.pocketop.PocketopActivity;
 import io.github.gjaku1031.pocketop.moonlight.MoonlightStream;
 
 /**
  * 문라이트 모니터 앱의 adapter ({@link MonitorApps}): 오면 마지막 스트림 PC 에 붙고, 떠나면 연결만 끊는다 (#15 정한 것 7).
  * 키는 스트림 PC 로, 진짜 뗌이 오지 않을 때는 PC 에 눌러 둔 키·버튼을 뗀다 (#85·#352). 세션에 하나 (스트림이 세션 것이다)
  */
-final class MoonlightApp implements MonitorApps.Adapter {
+public final class MoonlightApp implements MonitorApps.Adapter {
     /** 세션의 스트림 (처음 부를 때 만든다) */
     private final java.util.function.Supplier<MoonlightStream> stream;
     /** 만들어 둔 스트림만 (없으면 null, 여기서 만들지 않는다) */
     private final java.util.function.Supplier<MoonlightStream> made;
 
-    MoonlightApp(java.util.function.Supplier<MoonlightStream> stream, java.util.function.Supplier<MoonlightStream> made) {
+    public MoonlightApp(java.util.function.Supplier<MoonlightStream> stream, java.util.function.Supplier<MoonlightStream> made) {
         this.stream = stream;
         this.made = made;
     }

@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 
+import io.github.gjaku1031.pocketop.monitorapp.MonitorApp;
 import io.github.gjaku1031.pocketop.moonlight.FakeStreamEngine;
 import io.github.gjaku1031.pocketop.moonlight.MoonlightStream;
 import io.github.gjaku1031.pocketop.terminal.TerminalBackend;

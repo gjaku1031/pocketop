@@ -16,6 +16,10 @@ import io.github.gjaku1031.pocketop.input.HangulInput;
 import io.github.gjaku1031.pocketop.input.HangulKeys;
 import io.github.gjaku1031.pocketop.input.KeyStroke;
 import io.github.gjaku1031.pocketop.input.MouseController;
+import io.github.gjaku1031.pocketop.monitorapp.DesktopApp;
+import io.github.gjaku1031.pocketop.monitorapp.MonitorApp;
+import io.github.gjaku1031.pocketop.monitorapp.MonitorApps;
+import io.github.gjaku1031.pocketop.monitorapp.MonitorNotice;
 import io.github.gjaku1031.pocketop.terminal.TerminalBackend;
 import io.github.gjaku1031.pocketop.terminal.GhosttyBackend;
 import io.github.gjaku1031.pocketop.settings.PocketopSettings;
@@ -648,7 +652,7 @@ public class PocketopActivity extends Activity implements Session.Ui, MouseContr
     }
 
     /** Pocketop 이 데스크탑을 내린 까닭 (모니터 안내 제목, {@link MonitorNotice}). 백업의 것은 백업 진행 module 이 쥔다 ({@code BackupRunner.Kind.hold}, #480) */
-    static final int REINSTALL_HOLD = R.string.notice_reinstalling;
+    public static final int REINSTALL_HOLD = R.string.notice_reinstalling;
 
     /**
      * 데스크탑(우분투 GUI) 끄기 (데스크탑 페이지 타일, 디버그 gui quit, ADR-0031 결정 2): 컴포지터 프로세스째 내린다.

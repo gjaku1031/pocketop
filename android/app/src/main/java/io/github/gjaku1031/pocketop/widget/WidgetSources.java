@@ -4,7 +4,7 @@ import android.content.Context;
 import android.os.Handler;
 import android.os.Looper;
 
-import io.github.gjaku1031.pocketop.MonitorApp;
+import io.github.gjaku1031.pocketop.monitorapp.MonitorApp;
 import io.github.gjaku1031.pocketop.PocketopApp;
 import io.github.gjaku1031.pocketop.Session;
 import io.github.gjaku1031.pocketop.TimeZoneWatch;

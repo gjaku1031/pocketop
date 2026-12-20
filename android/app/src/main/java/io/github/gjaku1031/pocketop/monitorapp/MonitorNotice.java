@@ -1,5 +1,6 @@
-package io.github.gjaku1031.pocketop;
+package io.github.gjaku1031.pocketop.monitorapp;
 
+import io.github.gjaku1031.pocketop.R;
 import io.github.gjaku1031.pocketop.text.NotShown;
 import io.github.gjaku1031.pocketop.text.Texts;
 
@@ -10,11 +11,11 @@ import io.github.gjaku1031.pocketop.text.Texts;
  * 차례가 규칙이다: 우분투가 없으면 데스크탑을 물을 것도 없고, 데스크탑이 깔리지 않았으면 띄우는 중일 수 없다.
  * 백업·다시 설치처럼 Pocketop 이 일부러 내린 동안(hold)은 그 까닭이 먼저다.
  */
-final class MonitorNotice {
+public final class MonitorNotice {
     /** '띄우는 중'이 이보다 길면 깨짐 (c) 으로 본다 (ms, #412 기술 결정 3c) */
-    static final long STARTING_LIMIT_MS = 90_000;
+    public static final long STARTING_LIMIT_MS = 90_000;
 
-    enum Kind {
+    public enum Kind {
         /** 안내 없음: 데스크탑이 보인다 */
         NONE,
         /** 데스크탑 띄우는 중 (검은 바탕, 가운데 작은 글과 진행 표시) */
@@ -32,30 +33,30 @@ final class MonitorNotice {
     }
 
     /** 안내 하나를 정할 때의 상태 */
-    static final class State {
+    public static final class State {
         /** 우분투가 없음 / 1단계가 끊김 / 설치 일이 도는 중 (앞의 둘이어도 아직 안 된 것뿐이다) */
-        boolean noUbuntu, ubuntuInterrupted, installing;
+        public boolean noUbuntu, ubuntuInterrupted, installing;
         /** 데스크탑을 띄울 수 있게 깔렸다 ({@code GuestState.desktopUsable}) */
-        boolean desktopInstalled;
+        public boolean desktopInstalled;
         /** Pocketop 이 일부러 데스크탑을 내린 까닭 (없으면 null)과 그 아래 글 (null 이면 {@link #HELD_HINT}) */
         Integer held, heldHint;
         /** 게스트 데스크탑이 떴다 (중첩 KWin 이 받는다) */
-        boolean desktopUp;
+        public boolean desktopUp;
         /** 컴포지터가 다시 띄우기를 그만뒀다 (잇달아 끝남) */
-        boolean gaveUp;
+        public boolean gaveUp;
         /** 떠 있던 데스크탑이 스스로 끝났다 (#114): 열려 있던 프로그램이 닫혔다 */
-        boolean lost;
+        public boolean lost;
         /** 띄우기 시작한 뒤 흐른 시간 (ms) */
-        long startingMs;
+        public long startingMs;
         /** 게스트 브라우저를 앞으로 가져오는 중 */
-        boolean browserStarting;
+        public boolean browserStarting;
     }
 
-    final Kind kind;
+    public final Kind kind;
     /** 가운데 제목 한 줄과 그 아래 글 (줄바꿈으로 여러 줄) */
-    final String title, message;
+    public final String title, message;
     /** 이 안내가 뜰 때 폰 화면에도 잠깐 알릴 한 줄 (#114). 없으면 null */
-    final String phone;
+    public final String phone;
 
     private MonitorNotice(Kind kind, String title, String message) { this(kind, title, message, null); }
 
@@ -69,7 +70,7 @@ final class MonitorNotice {
     static final MonitorNotice NONE = new MonitorNotice(Kind.NONE, "", "");
 
     /** 진행 표시를 돌린다 (띄우는 중·브라우저 여는 중) */
-    boolean progress() { return kind == Kind.STARTING || kind == Kind.BROWSER; }
+    public boolean progress() { return kind == Kind.STARTING || kind == Kind.BROWSER; }
 
     static MonitorNotice of(State s) {
         if (s.held != null) return new MonitorNotice(Kind.HELD, Texts.get(s.held), Texts.get(s.heldHint != null ? s.heldHint : HELD_HINT));
