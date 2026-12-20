@@ -39,6 +39,12 @@ final class WorkerJobs implements WorkerDoor.Jobs {
         String read(String path);
 
         /**
+         * @param path 경로
+         * @return 그 파일이 있다
+         */
+        boolean exists(String path);
+
+        /**
          * 쉰다.
          *
          * @param ms 쉴 시간
@@ -47,19 +53,23 @@ final class WorkerJobs implements WorkerDoor.Jobs {
     }
 
     private final Phone phone;
-    private final String apk;
-    private final int appUid;
+    private final String apk, pkg;
+    private final int appUid, sdk;
     private final Runnable quit;
 
     /**
      * @param apk    상주가 띄워진 APK 경로 ({@link WorkerVerb#WHO} 의 답)
+     * @param pkg    앱의 패키지 이름 ({@link WorkerVerb#GRANT_SECURE}, 띄울 때 받아 꼴을 본 것)
      * @param appUid 앱 uid ({@link WorkerVerb#USAGE} 의 GPU 시간)
+     * @param sdk    안드로이드 API 수준 ({@link WorkerVerb#CHILD_LIMIT})
      * @param quit   {@link WorkerVerb#QUIT}: 답을 보낸 뒤 끝내는 일
      */
-    WorkerJobs(Phone phone, String apk, int appUid, Runnable quit) {
+    WorkerJobs(Phone phone, String apk, String pkg, int appUid, int sdk, Runnable quit) {
         this.phone = phone;
         this.apk = apk;
+        this.pkg = pkg;
         this.appUid = appUid;
+        this.sdk = sdk;
         this.quit = quit;
     }
 
@@ -75,8 +85,26 @@ final class WorkerJobs implements WorkerDoor.Jobs {
             case QUIT:
                 quit.run();
                 return new WorkerDoor.Done(0, "");
+            case GRANT_SECURE: return phone.exec(WorkerOutputs.grantSecure(pkg));
+            case CAPABILITY:
+                return new WorkerDoor.Done(0, WorkerOutputs.capabilityBlock(phone.exists(SFDO), phone.exec(WorkerOutputs.halCheck()).out()));
+            case CHILD_LIMIT: return childLimit();
+            case DEX: return phone.exec(WorkerOutputs.dex());
             default: return new WorkerDoor.Done(2, "unknown");
         }
+    }
+
+    /** 셸 길의 {@code a; b; c} 처럼 차례대로 돌려 출력을 잇는다. 종료 값은 마지막 것 */
+    private WorkerDoor.Done childLimit() {
+        StringBuilder b = new StringBuilder();
+        int exit = 0;
+        for (List<String> argv : WorkerOutputs.childLimitOff(sdk)) {
+            WorkerDoor.Done d = phone.exec(argv);
+            b.append(d.out());
+            if (!d.out().isEmpty() && !d.out().endsWith("\n")) b.append('\n');
+            exit = d.exit();
+        }
+        return new WorkerDoor.Done(exit, b.toString());
     }
 
     /** 셸 길의 {@code grep MemAvailable; am kill-all; sleep 3; grep MemAvailable} 과 같은 출력 */

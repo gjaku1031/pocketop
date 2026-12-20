@@ -111,7 +111,9 @@ public final class DexWatch {
         Found dex = unplugged ? Found.NO : SamsungDex.on(app);
         if (!renewed || dex != Found.UNKNOWN || monitor) { settled(dex, monitor); return; }
         new Thread(() -> {
-            PhoneCommand.Result r = PhoneCommand.run(app, DexSigns.COMMAND, SHELL_MS);
+            // 일꾼 상주가 살아 있으면 그에게: 무선 디버깅에 붙지 않는다
+            PhoneCommand.Result r = io.github.gjaku1031.pocketop.shellworker.ShellWorker.of(app).orShell(
+                    io.github.gjaku1031.pocketop.shellworker.WorkerVerb.DEX, DexSigns.COMMAND, SHELL_MS);
             Found shell = r.ran() ? DexSigns.on(r.out()) : Found.UNKNOWN;
             if (shell == Found.UNKNOWN) { Log.i(Capabilities.TAG, "DeX 모름: 앱이 읽지 못하고 셸의 답도 없음 (" + (r.ran() ? r.out().trim() : r.why()) + ")"); return; }   // 앞의 알림은 그대로 둔다
             main.post(() -> { if (now == turn) settled(shell, false); });
