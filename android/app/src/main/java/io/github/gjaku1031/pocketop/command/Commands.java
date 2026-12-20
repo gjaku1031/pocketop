@@ -170,22 +170,21 @@ public final class Commands {
             Object v = call.args.opt(k);
             shownArgs.put(k, v instanceof String && !((String) v).trim().isEmpty() ? shown(v) : v);
         }
-        if (c.warning() == null) return approvalText(c, call.args, call.entrance(), call.server());
-        return head(c, call.entrance(), call.server()) + "\n\n" + c.warning().text(call.withArgs(shownArgs));
+        if (c.warning() == null) return approvalText(c, call.args, call.entrance());
+        return head(c, call.entrance()) + "\n\n" + c.warning().text(call.withArgs(shownArgs));
     }
 
-    /** 누가 하려는지: 사람, 우분투의 프로그램, adb, 서버. 앱은 어느 프로그램이 불렀는지 모른다 */
-    private static String head(Command c, Entrance from, String server) {
+    /** 누가 하려는지: 사람, 우분투의 프로그램, adb. 앱은 어느 프로그램이 불렀는지 모른다 */
+    private static String head(Command c, Entrance from) {
         if (from == Entrance.SCREEN) return Texts.get(R.string.ask_text_hand, c.title);
-        if (server != null) return Texts.get(R.string.ask_text_server, c.title, shown(server));
         return Texts.get(from == Entrance.ADB ? R.string.ask_text_adb : R.string.ask_text, c.title);
     }
 
-    static String approvalText(Command c, JSONObject args, boolean byHand) { return approvalText(c, args, byHand ? Entrance.SCREEN : Entrance.GUEST, null); }
+    static String approvalText(Command c, JSONObject args, boolean byHand) { return approvalText(c, args, byHand ? Entrance.SCREEN : Entrance.GUEST); }
 
     /** 폰 모달에 보일 글: 무엇을 어떤 값으로 하려는지 (인자는 비밀이 아니다 — 비밀값은 인자로 받지 않는다). 인자마다 따로 된 줄에 {@code 이름 = "값"} */
-    static String approvalText(Command c, JSONObject args, Entrance from, String server) {
-        StringBuilder sb = new StringBuilder(head(c, from, server));
+    static String approvalText(Command c, JSONObject args, Entrance from) {
+        StringBuilder sb = new StringBuilder(head(c, from));
         for (Command.Param p : c.params()) {
             if (!args.has(p.name) || args.isNull(p.name)) continue;
             sb.append('\n').append(p.name).append(" = ").append(shown(args.opt(p.name)));

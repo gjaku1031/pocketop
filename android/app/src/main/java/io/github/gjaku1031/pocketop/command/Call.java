@@ -20,8 +20,6 @@ public final class Call {
         Entrance entrance();
         /** 설정 화면에서 사람이 손으로 불렀는가 (모달의 글이 '우분투의 프로그램이' 가 아니다) */
         default boolean byHand() { return entrance() == Entrance.SCREEN; }
-        /** 서버에서 불렀으면 그 서버의 이름 (모달의 글이 '서버 … 의 에이전트가'). 아니면 null */
-        default String server() { return null; }
         /** 사람이 시스템 파일 창에서 고른 파일의 주소. 없으면 null. 명령의 인자로는 받지 않는다: 부른 프로그램이 앱이 열 수 있는 아무 주소나 줄 수 없게 */
         default String picked() { return null; }
         /** 비밀값을 폰 모달로만 받는다 (부른 프로그램을 거치지 않는다). 받지 못하면 null. 다 쓰면 지운다 */
@@ -64,7 +62,6 @@ public final class Call {
     public boolean byHand() { return io.byHand(); }
     /** @return 이 부름이 들어온 입구 */
     public Entrance entrance() { return io.entrance(); }
-    public String server() { return io.server(); }
     public String picked() { return io.picked(); }
     Io io() { return io; }
 
