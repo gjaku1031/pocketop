@@ -117,7 +117,7 @@ class PhoneScreenTilesTest {
         TileGrid.Tile t = tiles(new PhoneScreenState.Builder().desktopLimit(LIMIT_UNKNOWN)).home().get(1);
         assertEquals("프로그램 수 한도 확인 안 됨 — 무선 디버깅 필요", t.sub);
         assertFalse(t.dim);
-        assertEquals("프로그램 수 한도 켜짐 — 무선 디버깅 또는 개발자 옵션 필요", tiles(new PhoneScreenState.Builder().desktopLimit(new PhoneScreenGather.DesktopLimit(
+        assertEquals("프로그램 수 한도 켜짐 — 개발자 옵션 또는 무선 디버깅 필요", tiles(new PhoneScreenState.Builder().desktopLimit(new PhoneScreenGather.DesktopLimit(
                 io.github.gjaku1031.pocketop.childlimit.ChildProcessLimit.Gate.LIMITED, true))).home().get(1).sub, "14 이상은 개발자 옵션 길도");
         assertEquals("KDE Plasma", tiles(new PhoneScreenState.Builder()).home().get(1).sub);
         // 더 급한 까닭이 먼저
