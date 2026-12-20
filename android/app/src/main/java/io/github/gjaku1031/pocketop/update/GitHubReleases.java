@@ -11,7 +11,7 @@ import java.nio.charset.StandardCharsets;
 
 /**
  * 이 저장소의 GitHub Release 를 읽고 APK 를 받는다 (GitHub REST).
- * 토큰은 있으면 쓴다: 비공개 저장소는 fine-grained 토큰이 있어야 보이고(ADR-0013), 공개 저장소는 토큰 없이 된다 (ADR-0022, #231).
+ * 토큰은 있으면 쓴다: 비공개 저장소는 fine-grained 토큰이 있어야 보이고(ADR-0013), 공개 저장소는 토큰 없이 된다 (ADR-0022).
  * 연결과 토큰을 싣는 자리는 {@link GitHubHttp} 가 정한다.
  */
 public final class GitHubReleases {
@@ -25,7 +25,15 @@ public final class GitHubReleases {
     /** 안정판: GitHub 의 latest. 개발판은 prerelease 라 여기 오지 않는다 (tools/ci/release.sh) */
     static final String LATEST = REPO + "/releases/latest";
 
-    public interface Progress { void percent(int p); }
+    /** 받는 진행을 받는 쪽 (받는 뒷 스레드에서 불린다) */
+    public interface Progress {
+        /**
+         * 받은 만큼.
+         *
+         * @param p 0~100 (%)
+         */
+        void percent(int p);
+    }
 
     /** 응답 머리의 토큰 만료 시각 (fine-grained 토큰만 준다). 없으면 null */
     public String tokenExpiration;
@@ -34,12 +42,23 @@ public final class GitHubReleases {
     private final String token;
     private final GitHubHttp http;
 
+    /**
+     * 읽는 쪽을 만든다.
+     *
+     * @param token fine-grained 토큰. null 이면 토큰 없이 (공개 저장소)
+     */
     public GitHubReleases(String token) {
         this.token = token;
         this.http = new GitHubHttp(token);
     }
 
-    /** 그 채널의 최신 */
+    /**
+     * 그 채널의 최신 릴리스를 묻는다. 망을 쓴다: 뒷 스레드에서. 응답 머리의 토큰 만료를 {@link #tokenExpiration} 에 적는다.
+     *
+     * @param channel 안정판이면 GitHub 의 latest, 개발판이면 최근 목록의 가장 큰 번호
+     * @return 최신 릴리스 (null 아님)
+     * @throws UpdateFailure 묻지 못했거나 릴리스가 없다 (까닭은 {@link UpdateFailure#reason})
+     */
     public Release latest(Channel channel) throws UpdateFailure {
         HttpURLConnection c = null;
         try {
@@ -72,7 +91,14 @@ public final class GitHubReleases {
         }
     }
 
-    /** 자산을 dest 에 받는다. 크기가 릴리스에 적힌 것과 다르면 실패 */
+    /**
+     * 자산을 dest 에 받는다. 크기가 릴리스에 적힌 것과 다르면 실패. 망을 쓴다: 뒷 스레드에서.
+     *
+     * @param r        받을 릴리스
+     * @param dest     쓸 파일 (덮어쓴다)
+     * @param progress 진행을 받을 곳
+     * @throws UpdateFailure 받지 못했다
+     */
     public void download(Release r, File dest, Progress progress) throws UpdateFailure {
         HttpURLConnection c = null;
         try {

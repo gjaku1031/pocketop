@@ -21,15 +21,24 @@ public final class GitHubHttp {
     /** @param token null 이면 토큰 없이 (공개 저장소) */
     public GitHubHttp(String token) { this(API, token); }
 
-    /** 시험은 api 자리에 로컬 서버를 준다 */
+    /**
+     * API 주소를 바꿔 만든다. 시험은 api 자리에 로컬 서버를 준다.
+     *
+     * @param api   API 주소의 앞 (끝이 /). 토큰은 이 주소로 가는 요청에만 싣는다
+     * @param token null 이면 토큰 없이 (공개 저장소)
+     */
     public GitHubHttp(String api, String token) {
         this.api = api;
         this.token = token;
     }
 
     /**
-     * 저장소가 토큰 없이 보이는지 (공개). 요청 한도나 서버 오류처럼 알 수 없는 답이면 null.
+     * 저장소가 토큰 없이 보이는지 (공개). 망을 쓴다: 뒷 스레드에서.
+     *
+     * @param api  API 주소의 앞 ({@link #API})
      * @param repo "주인/이름"
+     * @return 200 이면 TRUE, 404 면 FALSE. 요청 한도나 서버 오류처럼 알 수 없는 답이면 null
+     * @throws IOException 연결하지 못했다
      */
     public static Boolean isPublic(String api, String repo) throws IOException {
         HttpURLConnection c = new GitHubHttp(api, null).follow(api + "repos/" + repo, "application/vnd.github+json");
@@ -41,7 +50,14 @@ public final class GitHubHttp {
         }
     }
 
-    /** 리다이렉트는 따라가지 않는다 */
+    /**
+     * 연결을 만든다 (아직 보내지 않았다). 리다이렉트는 따라가지 않는다. 시간 제한은 연결·읽기 각 20초.
+     *
+     * @param url    주소
+     * @param accept Accept 머리
+     * @return 연결. 토큰이 있고 API 주소면 Authorization 을 실었다
+     * @throws IOException 주소가 이상하다
+     */
     public HttpURLConnection open(String url, String accept) throws IOException {
         HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
         c.setConnectTimeout(TIMEOUT_MS);
@@ -54,7 +70,15 @@ public final class GitHubHttp {
         return c;
     }
 
-    /** 리다이렉트를 끝까지 따라간 연결. 평문으로 내려가는 주소는 따라가지 않는다 (network_security_config 도 막는다) */
+    /**
+     * 리다이렉트를 끝까지(다섯 번까지) 따라간 연결. 평문으로 내려가는 주소는 따라가지 않는다 (network_security_config 도 막는다).
+     * API 밖으로 넘어가면 토큰을 싣지 않는다.
+     *
+     * @param url    처음 주소
+     * @param accept Accept 머리
+     * @return 마지막 연결 (응답 코드를 이미 읽었다)
+     * @throws IOException 연결하지 못했거나 리다이렉트가 이상하다
+     */
     public HttpURLConnection follow(String url, String accept) throws IOException {
         HttpURLConnection c = open(url, accept);
         for (int hops = 0; redirect(c.getResponseCode()); hops++) {
@@ -66,7 +90,12 @@ public final class GitHubHttp {
         return c;
     }
 
-    /** 토큰을 싣는 자리인지. 아니면 403 이 토큰 문제가 아니라 서명된 주소의 만료다 */
+    /**
+     * 토큰을 싣는 자리인지. 아니면 403 이 토큰 문제가 아니라 서명된 주소의 만료다.
+     *
+     * @param url 주소
+     * @return API 주소로 시작하면 true
+     */
     public boolean onApi(String url) { return url.startsWith(api); }
 
     private static boolean redirect(int code) { return code == 301 || code == 302 || code == 303 || code == 307 || code == 308; }

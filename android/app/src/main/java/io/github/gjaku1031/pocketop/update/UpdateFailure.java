@@ -3,8 +3,9 @@ package io.github.gjaku1031.pocketop.update;
 import io.github.gjaku1031.pocketop.R;
 import io.github.gjaku1031.pocketop.text.Texts;
 
-/** 업데이트가 멈춘 이유. 타일에 {@link Reason#tile} 을 보여 준다. 글(getMessage)과 원래 예외(getCause)는 로그에만 (#288) */
+/** 업데이트가 멈춘 이유. 타일에 {@link Reason#tile} 을 보여 준다. 글(getMessage)과 원래 예외(getCause)는 로그에만 */
 public final class UpdateFailure extends Exception {
+    /** 멈춘 까닭의 갈래. 갈래마다 타일 아랫줄의 짧은 말과 토큰 창을 띄울지가 있다 */
     public enum Reason {
         NETWORK(R.string.upd_network, false),
         NO_TOKEN(R.string.upd_no_token, true),
@@ -30,17 +31,34 @@ public final class UpdateFailure extends Exception {
         public final boolean tokenProblem;
         Reason(int tile, boolean tokenProblem) { this.tile = tile; this.tokenProblem = tokenProblem; }
 
+        /**
+         * 타일 아랫줄의 짧은 말을 앱의 언어로.
+         *
+         * @return 짧은 말 (예: '토큰 필요')
+         */
         public String tile() { return Texts.get(tile); }
     }
 
     public final Reason reason;
 
+    /**
+     * 까닭만으로 만든다.
+     *
+     * @param reason 까닭
+     * @param detail 로그에 남길 글 (화면에 보이지 않는다)
+     */
     public UpdateFailure(Reason reason, String detail) {
         super(detail);
         this.reason = reason;
     }
 
-    /** cause: 로그에 남길 원래 예외 */
+    /**
+     * 원래 예외를 감싸 만든다.
+     *
+     * @param reason 까닭
+     * @param detail 로그에 남길 글
+     * @param cause  로그에 남길 원래 예외
+     */
     public UpdateFailure(Reason reason, String detail, Throwable cause) {
         super(detail, cause);
         this.reason = reason;
@@ -48,7 +66,10 @@ public final class UpdateFailure extends Exception {
 
     /**
      * GitHub API(api.github.com)가 200 이 아닌 코드를 줬을 때. 404 는 {@link #notFound} 로 따로 가린다.
-     * @param rateLimitRemaining 응답 머리 x-ratelimit-remaining (없으면 null)
+     *
+     * @param code               HTTP 응답 코드
+     * @param rateLimitRemaining 응답 머리 x-ratelimit-remaining (없으면 null). "0" 인 403 은 요청 한도다
+     * @return 429·한도 → RATE_LIMITED, 401 → TOKEN_REJECTED, 403 → TOKEN_FORBIDDEN, 404 → NO_RELEASE, 그 밖 → SERVER
      */
     public static UpdateFailure fromHttp(int code, String rateLimitRemaining) {
         Reason r;
@@ -63,7 +84,10 @@ public final class UpdateFailure extends Exception {
     /**
      * 릴리스 목록이 404 일 때. 릴리스가 없어도, 비공개 저장소가 안 보여도 404 라
      * 저장소 자체를 한 번 더 물어본 결과로 가린다.
-     * @param withToken 토큰을 실어 물었는지. 토큰 없이 안 보이면 저장소가 아직 비공개라 토큰이 필요한 것 (#231)
+     *
+     * @param repoVisible 저장소 자체는 보였는지
+     * @param withToken   토큰을 실어 물었는지. 토큰 없이 안 보이면 저장소가 아직 비공개라 토큰이 필요한 것
+     * @return NO_RELEASE·TOKEN_NO_ACCESS·NO_TOKEN 가운데 하나
      */
     public static UpdateFailure notFound(boolean repoVisible, boolean withToken) {
         if (repoVisible) return new UpdateFailure(Reason.NO_RELEASE, "릴리스가 하나도 없음");
@@ -76,17 +100,33 @@ public final class UpdateFailure extends Exception {
         return reason == Reason.NO_RELEASE && channel == Channel.STABLE ? new UpdateFailure(Reason.NO_STABLE, getMessage(), getCause()) : this;
     }
 
-    /** 리다이렉트된 저장소 주소(토큰을 보내지 않음)가 200 이 아닐 때. 서명된 주소가 만료됐거나 저장소 오류 */
+    /**
+     * 리다이렉트된 저장소 주소(토큰을 보내지 않음)가 200 이 아닐 때. 서명된 주소가 만료됐거나 저장소 오류.
+     *
+     * @param code HTTP 응답 코드
+     * @return DOWNLOAD_FAILED
+     */
     public static UpdateFailure fromStorage(int code) {
         return new UpdateFailure(Reason.DOWNLOAD_FAILED, "저장소 응답 " + code);
     }
 
-    /** 연결·읽기 중 입출력 오류 (DNS 없음, 끊김, 시간 초과 모두) */
+    /**
+     * 연결·읽기 중 입출력 오류 (DNS 없음, 끊김, 시간 초과 모두).
+     *
+     * @param e 원래 예외 (로그에)
+     * @return NETWORK
+     */
     public static UpdateFailure fromIo(java.io.IOException e) {
         return new UpdateFailure(Reason.NETWORK, "입출력 실패", e);
     }
 
-    /** PackageInstaller 세션 결과(EXTRA_STATUS)가 실패일 때 */
+    /**
+     * PackageInstaller 세션 결과(EXTRA_STATUS)가 실패일 때.
+     *
+     * @param status  {@code PackageInstaller.STATUS_*}
+     * @param message EXTRA_STATUS_MESSAGE (없으면 null, 로그에만)
+     * @return CONFLICT → SIGNATURE_MISMATCH, ABORTED → CANCELLED, STORAGE → STORAGE, 그 밖 → INSTALL_FAILED
+     */
     public static UpdateFailure fromInstallStatus(int status, String message) {
         Reason r;
         switch (status) {

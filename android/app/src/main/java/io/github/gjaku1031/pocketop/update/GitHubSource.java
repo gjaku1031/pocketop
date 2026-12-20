@@ -17,7 +17,7 @@ import java.util.function.Supplier;
 /**
  * {@link ReleaseSource} 의 운영 adapter: 토큰은 {@link UpdateToken}(Keystore), 릴리스는 {@link GitHubReleases},
  * APK 는 {@link ApkCache}. Context 는 들지 않는다 (Updater 가 static 싱글턴이라).
- * 토큰이 없거나 풀리지 않으면 토큰 없이 묻는다 (공개 저장소, #231). 비공개 저장소면 그때 NO_TOKEN 으로 실패한다.
+ * 토큰이 없거나 풀리지 않으면 토큰 없이 묻는다 (공개 저장소). 비공개 저장소면 그때 NO_TOKEN 으로 실패한다.
  * 토큰이 있어도 저장소가 공개됐으면 쓰지 않는다: 만료된 토큰을 실으면 공개 저장소도 401 을 준다.
  */
 final class GitHubSource implements ReleaseSource {
