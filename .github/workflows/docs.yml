@@ -32,7 +32,7 @@ jobs:
       - name: 옛 이름 검사 (deck 을 새로 쓰지 않기)
         run: python3 tools/ci/deck-check.py --selftest && python3 tools/ci/deck-check.py
 
-      # 층(ADR-0072): 화면 → 명령 → 기능 → 기반의 방향을 거스르는 부름과 서로 물린 기능 패키지를 센다 (규칙 docs/layers.md).
-      # 지금은 보고만 한다 (옮기기가 끝나면 arch-boundary 가 --strict 로). 자체 시험 포함, 1초
-      - name: 층 검사 (부르는 방향, 보고만)
+      # 층(ADR-0072): 화면 → 명령 → 기능 → 기반의 방향을 거스르는 부름과 서로 물린 기능 패키지를 막는다 (규칙 docs/layers.md).
+      # 남겨야 하는 부름은 docs/layers.md 의 허용 표에 까닭과 함께 둔다 (쓰지 않는 허용 줄도 실패). 자체 시험 포함, 1초
+      - name: 층 검사 (부르는 방향)
         run: python3 tools/ci/layer-check.py --selftest && python3 tools/ci/layer-check.py -q --strict
