@@ -52,7 +52,7 @@ import java.util.List;
 import java.util.function.Consumer;
 
 /**
- * 설치 가이드의 화면 (#24·#26, ADR-0043·0044). 차례는 {@link Guide} 가 정하고, 단계마다의 일은 있던 것을 부른다: 권한은 {@link PermissionRows},
+ * 설치 가이드의 화면 (ADR-0043·0044). 차례는 {@link Guide} 가 정하고, 단계마다의 일은 있던 것을 부른다: 권한은 {@link PermissionRows},
  * 우분투와 데스크탑은 {@link GuestInstall}, 페어링은 {@link MonitorPacesetter}, 복원은 폰 화면. 나가도 설치는 이어지고, 앱을 다시 열면 하던 단계에서 뜬다.
  */
 public class GuideActivity extends Activity {
@@ -80,7 +80,7 @@ public class GuideActivity extends Activity {
     /** 무선 디버깅 단계에 그려 둔 것 */
     private Wireless wirelessDrawn;
     private PhoneModal modal;
-    /** 데스크탑 단계의 케이블 글 (#143). 다른 단계면 null */
+    /** 데스크탑 단계의 케이블 글. 다른 단계면 null */
     private TextView cable;
     private Monitor monitor;
     /** 모니터를 꽂으면 그 자리에서 사라진다. 줄 하나만 바꾼다: 통째로 다시 그리면 누르던 단추가 사라진다 */
@@ -337,7 +337,7 @@ public class GuideActivity extends Activity {
         else fill();
     }
 
-    // ================= DeX · 무선 디버깅 · 데스크탑 (#26) =================
+    // ================= DeX · 무선 디버깅 · 데스크탑 =================
     private void dex() {
         boolean renewed = DexWatch.renewed(this);
         para(Texts.get(renewed ? R.string.guide_dex_intro_renewed : R.string.guide_dex_intro));

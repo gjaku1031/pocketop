@@ -13,15 +13,15 @@ import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
- * 머리줄 module (#303·#461, ADR-0026): 폰 화면 머리줄 오른쪽에 보일 것을 한 목록으로 만든다. 받는 것은 둘 —
+ * 머리줄 module (ADR-0026): 폰 화면 머리줄 오른쪽에 보일 것을 한 목록으로 만든다. 받는 것은 둘 —
  * 상태({@link State}: 카메라·마이크 사용 중과 주황 '알릴 것'), 잠깐 알림({@link #toast}·{@link #progress}). 알릴 것이 없으면 빈 줄이다
- * (#464: 예전 회색 '글자 크기 · 모니터' 글은 없앴다 — 모니터 정보는 설정의 모니터 묶음, 모니터 상태 글은 모니터 상태 창).
+ * (예전 회색 '글자 크기 · 모니터' 글은 없앴다 — 모니터 정보는 설정의 모니터 묶음, 모니터 상태 글은 모니터 상태 창).
  * 화면 그림({@link #parts})과 글({@link #text}: 디버그 {@code gui headline}, 카메라·마이크만은 {@link #media}: 폰 관문이 읽는 '머리줄 [...]')을
- * 같은 목록에서 낸다. 차례: 잠깐 알림 → 카메라·마이크(아이콘) → 알릴 것(급한 것부터). 머리줄이 좁으면 옆으로 흐른다 (#464).
+ * 같은 목록에서 낸다. 차례: 잠깐 알림 → 카메라·마이크(아이콘) → 알릴 것(급한 것부터). 머리줄이 좁으면 옆으로 흐른다.
  * <p>
  * 프로세스에 하나 ({@code Session.headline}): 화면이 없어도 잠깐 알림은 온 때부터 시계로 센다. 시계와 다시 그리기 예약을 주입받아
  * 안드로이드 없이 시험한다. 아무 스레드에서나 부른다. 바뀌면(알림이 오고 사라짐, 진행 글) {@link #addObserver} 로 단 것을 부른다.
- * 누르면 아무 일 없다 — 할 일이 있으면 어느 화면에서 하는지를 글로 알린다 (#31).
+ * 누르면 아무 일 없다 — 할 일이 있으면 어느 화면에서 하는지를 글로 알린다.
  */
 public final class PhoneHeadline {
     /**
@@ -34,7 +34,12 @@ public final class PhoneHeadline {
         /** 실패·경고: {@value #TOAST_MS}ms 주황. 그동안 회색 알림에 밀리지 않는다 (회색은 밑에서 제 수명만큼 기다린다) */
         WARN;
 
-        /** 디버그 {@code debug toast <종류> <글>} 의 종류 이름: info·warn (안내·경고). 모르면 null */
+        /**
+         * 디버그 {@code debug toast <종류> <글>} 의 종류 이름을 읽는다.
+         *
+         * @param name info·warn 또는 안내·경고
+         * @return 종류, 모르면 null
+         */
         @NotShown("디버그 인텐트의 종류 이름")
         public static Toast of(String name) {
             switch (name) {
@@ -49,10 +54,21 @@ public final class PhoneHeadline {
     public static final long TOAST_MS = 5_000;
 
     /** 지금 시각 ms (진짜는 단조 시계) */
-    public interface Clock { long nowMs(); }
+    public interface Clock {
+        /** @return 지금 시각 (ms, 단조 시계: 차이만 뜻이 있다) */
+        long nowMs();
+    }
 
     /** ms 뒤에 다시 그리게 예약 (알림이 사라질 때) */
-    public interface Later { void after(long ms, Runnable r); }
+    public interface Later {
+        /**
+         * 나중에 한 번 부르게 예약한다.
+         *
+         * @param ms 기다릴 시간 (ms)
+         * @param r  그때 부를 것
+         */
+        void after(long ms, Runnable r);
+    }
 
     private static final class Shown {
         final Toast kind;
@@ -70,12 +86,23 @@ public final class PhoneHeadline {
     /** 진행 글: 낸 쪽의 열쇠 → 글. 나중에 바뀐 것이 뒤 (보이는 것). this 잠금 */
     private final java.util.LinkedHashMap<String, String> progress = new java.util.LinkedHashMap<>();
 
+    /**
+     * 알림이 없는 머리줄을 만든다.
+     *
+     * @param clock 지금 시각 (진짜는 단조 시계, 시험은 가짜)
+     * @param later 알림이 사라질 때 다시 그리게 예약하는 곳
+     */
     public PhoneHeadline(Clock clock, Later later) {
         this.clock = clock;
         this.later = later;
     }
 
-    /** 잠깐 알림 하나 (로그에도 남긴다는 부르는 쪽 몫). 아무 스레드에서나 */
+    /**
+     * 잠깐 알림 하나를 띄운다 (로그에 남기는 것은 부르는 쪽 몫). 아무 스레드에서나.
+     *
+     * @param kind 종류: 경고면 앞의 회색 알림을 지운다
+     * @param text 보일 글 (사용자 언어)
+     */
     public void toast(Toast kind, String text) {
         synchronized (this) {
             long now = clock.nowMs();
@@ -90,6 +117,9 @@ public final class PhoneHeadline {
     /**
      * 진행 글 (백업 중 등): 낸 쪽이 {@link #progressEnd} 로 끝낼 때까지 회색으로 남는다. 같은 열쇠면 글만 바꾼다.
      * 그 사이 온 잠깐 알림은 앞에 보였다가 수명이 끝나면 진행 글이 다시 보인다. 열쇠가 여럿이면 나중에 바뀐 것
+     *
+     * @param key  낸 쪽의 열쇠 (끝낼 때 같은 열쇠로)
+     * @param text 보일 글 (사용자 언어, null 이 아니어야 한다)
      */
     public void progress(String key, String text) {
         synchronized (this) {
@@ -100,7 +130,11 @@ public final class PhoneHeadline {
         changed();
     }
 
-    /** 그 열쇠의 진행 글을 끝낸다 (없으면 아무 일 없다) */
+    /**
+     * 그 열쇠의 진행 글을 끝낸다 (없으면 아무 일 없다).
+     *
+     * @param key {@link #progress} 에 준 열쇠
+     */
     public void progressEnd(String key) {
         synchronized (this) {
             if (progress.remove(key) == null) return;
@@ -108,7 +142,17 @@ public final class PhoneHeadline {
         changed();
     }
 
+    /**
+     * 머리줄이 바뀔 때(알림이 오고 사라질 때·진행 글) 불릴 것을 단다. 부르는 스레드는 바꾼 쪽의 것이다.
+     *
+     * @param r 불릴 것
+     */
     public void addObserver(Runnable r) { observers.add(r); }
+    /**
+     * {@link #addObserver} 로 단 것을 뗀다.
+     *
+     * @param r 뗄 것
+     */
     public void removeObserver(Runnable r) { observers.remove(r); }
 
     private void changed() { for (Runnable r : observers) r.run(); }
@@ -129,12 +173,14 @@ public final class PhoneHeadline {
         return gray != null && gray.alive(now) ? gray : null;
     }
 
-    /** 잠깐 알림 하나 (모니터 구석에도 같은 것을 보인다, #19) */
+    /** 잠깐 알림 하나 (모니터 구석에도 같은 것을 보인다) */
     public record Brief(String text, boolean warn) { }
 
     /**
      * 지금 살아 있는 잠깐 알림 (없으면 null). 머리줄과 달리 진행 글은 넣지 않는다: 끝날 때까지 남는 글이라 잠깐 뜨는 알림이 아니다.
      * 알림이 오고 사라질 때 듣는 쪽({@link #addObserver})이 불린다
+     *
+     * @return 살아 있는 잠깐 알림, 없으면 null
      */
     public synchronized Brief brief() {
         Shown t = alive(clock.nowMs());
@@ -145,7 +191,7 @@ public final class PhoneHeadline {
     public enum Guest {
         /** 없음 (설치 전) */
         MISSING,
-        /** 지금 까는 중: 디스크의 표시만 보면 없거나 끊긴 것과 같다 (#169). 진행은 시스템 알림과 설정 › 우분투에 있어 머리줄에는 적지 않는다 */
+        /** 지금 까는 중: 디스크의 표시만 보면 없거나 끊긴 것과 같다. 진행은 시스템 알림과 설정 › 우분투에 있어 머리줄에는 적지 않는다 */
         INSTALLING,
         /** 1단계를 하다 끊김 */
         INTERRUPTED,
@@ -153,7 +199,13 @@ public final class PhoneHeadline {
         REFRESH,
         OK;
 
-        /** @param installing 설치 일이 돌고 있다 ({@code GuestInstall.running}) */
+        /**
+         * 디스크의 게스트 상태와 설치 일에서 머리줄의 단계를 낸다.
+         *
+         * @param g          디스크의 게스트 상태
+         * @param installing 설치 일이 돌고 있다 ({@code GuestInstall.running})
+         * @return 단계
+         */
         public static Guest of(GuestState g, boolean installing) {
             if (installing && !g.stage1Done()) return INSTALLING;
             if (!g.installed) return MISSING;
@@ -178,19 +230,27 @@ public final class PhoneHeadline {
         final PacesetterStatus pacer;
         /** 모니터가 꽂혔는데 기준 화면이 모니터가 아님 ({@link PacesetterStatus#missesMonitor}) */
         public final boolean pacerMisses;
-        /** 키보드 잡기가 꺼짐 ({@code InputCapture.keyboard() == false}, #391): 키가 PC·터미널 대신 안드로이드로 간다 */
+        /** 키보드 잡기가 꺼짐 ({@code InputCapture.keyboard() == false}): 키가 PC·터미널 대신 안드로이드로 간다 */
         public final boolean keyboardOff;
-        /** 문라이트가 와이파이 쉼을 봤다 ({@code MoonlightStream.wifiNapping}, #305, F-36) */
+        /** 문라이트가 와이파이 쉼을 봤다 ({@code MoonlightStream.wifiNapping}, F-36) */
         final boolean wifiNap;
-        /** 그때 모바일 데이터가 켜져 있었다: 글의 할 일이 다르다 ({@code MoonlightStream.napMobileData}, #65) */
+        /** 그때 모바일 데이터가 켜져 있었다: 글의 할 일이 다르다 ({@code MoonlightStream.napMobileData}) */
         final boolean napMobileData;
-        /** VPN 앱을 지나는 스트림이 프레임을 자주 잃는다 ({@code MoonlightStream.vpnLosing}, #64) */
+        /** VPN 앱을 지나는 스트림이 프레임을 자주 잃는다 ({@code MoonlightStream.vpnLosing}) */
         final boolean vpnLoss;
-        /** 게스트가 폰 카메라·마이크를 쓰는 중·막힘 ({@code media.MediaInUse}, #420) */
+        /** 게스트가 폰 카메라·마이크를 쓰는 중·막힘 ({@code media.MediaInUse}) */
         public final MediaInUse.Snapshot media;
-        /** 기준 화면 페어링이 풀렸다 ({@code MonitorPacesetter.pairingLost}, #456): 페어링된 적이 있는데 지금 없다 */
+        /** 기준 화면 페어링이 풀렸다 ({@code MonitorPacesetter.pairingLost}): 페어링된 적이 있는데 지금 없다 */
         public final boolean pairingLost;
 
+        /**
+         * 기본 값 한 벌을 만든다: 나머지(키보드 잡기·와이파이 쉼·VPN·카메라·마이크·페어링 풀림)는 꺼짐. 바꿀 때는 아래의 바꾼 값 메서드로.
+         *
+         * @param commandWaiting 명령이 폰의 답을 기다린다
+         * @param guest          게스트 우분투의 단계
+         * @param pacer          기준 화면 일꾼의 상태
+         * @param pacerMisses    모니터가 꽂혔는데 기준 화면이 모니터가 아님
+         */
         public State(boolean commandWaiting, Guest guest, PacesetterStatus pacer, boolean pacerMisses) {
             this(commandWaiting, guest, pacer, pacerMisses, false, false, false, false, MediaInUse.Snapshot.NONE, false);
         }
@@ -209,23 +269,49 @@ public final class PhoneHeadline {
             this.media = media;
         }
 
-        /** 키보드 잡기만 바꾼 값 */
+        /**
+         * 키보드 잡기만 바꾼 값.
+         *
+         * @param off 키보드 잡기가 꺼짐
+         * @return 새 값 (이것은 그대로)
+         */
         public State keyboardOff(boolean off) { return new State(commandWaiting, guest, pacer, pacerMisses, off, wifiNap, napMobileData, vpnLoss, media, pairingLost); }
 
-        /** 와이파이 쉼만 바꾼 값 */
+        /**
+         * 와이파이 쉼만 바꾼 값.
+         *
+         * @param nap        문라이트가 와이파이 쉼을 봤다
+         * @param mobileData 그때 모바일 데이터가 켜져 있었다
+         * @return 새 값 (이것은 그대로)
+         */
         public State wifiNap(boolean nap, boolean mobileData) { return new State(commandWaiting, guest, pacer, pacerMisses, keyboardOff, nap, mobileData, vpnLoss, media, pairingLost); }
 
-        /** VPN 탓 손실만 바꾼 값 */
+        /**
+         * VPN 탓 손실만 바꾼 값.
+         *
+         * @param loss VPN 앱을 지나는 스트림이 프레임을 자주 잃는다
+         * @return 새 값 (이것은 그대로)
+         */
         public State vpnLoss(boolean loss) { return new State(commandWaiting, guest, pacer, pacerMisses, keyboardOff, wifiNap, napMobileData, loss, media, pairingLost); }
 
-        /** 카메라·마이크 사용 중만 바꾼 값 */
+        /**
+         * 카메라·마이크 사용 중만 바꾼 값.
+         *
+         * @param m 게스트의 카메라·마이크 사용
+         * @return 새 값 (이것은 그대로)
+         */
         public State media(MediaInUse.Snapshot m) { return new State(commandWaiting, guest, pacer, pacerMisses, keyboardOff, wifiNap, napMobileData, vpnLoss, m, pairingLost); }
 
-        /** 페어링 풀림만 바꾼 값 */
+        /**
+         * 페어링 풀림만 바꾼 값.
+         *
+         * @param lost 기준 화면 페어링이 풀렸다
+         * @return 새 값 (이것은 그대로)
+         */
         public State pairingLost(boolean lost) { return new State(commandWaiting, guest, pacer, pacerMisses, keyboardOff, wifiNap, napMobileData, vpnLoss, media, lost); }
 
         /**
-         * 디버그로 한 경우만 켠 값 (#303 완료 조건: 머리줄 글 각 경우의 스크린샷). 모르는 이름이면 null.
+         * 디버그로 한 경우만 켠 값 (완료 조건: 머리줄 글 각 경우의 스크린샷). 모르는 이름이면 null.
          * claude · keyboard · wifi · wifi2(모바일 데이터가 꺼진 채) · vpn · camera · mic · media(둘 다) · blocked(통화 중) · pacer · ubuntu · refresh · all.
          * camera·mic 의 연 프로그램은 'chrome' 으로 둔다
          *
@@ -263,6 +349,13 @@ public final class PhoneHeadline {
         public final MediaInUse.Tone tone;
         public final Shade shade;
 
+        /**
+         * 토막 하나를 만든다.
+         *
+         * @param text  보일 글 (아이콘 글자일 수 있다)
+         * @param tone  아이콘의 색, 글이면 null
+         * @param shade 글의 색 갈래
+         */
         public Part(String text, MediaInUse.Tone tone, Shade shade) {
             this.text = text;
             this.tone = tone;
@@ -289,12 +382,12 @@ public final class PhoneHeadline {
     }
 
     /**
-     * 머리줄 한 목록. 차례: 잠깐 알림(수명 동안, 주황 '알릴 것' 보다 앞) → 카메라·마이크 사용 중(막힌 까닭·대신 씀 포함, #420: 알림 뒤에 늘 남는다)
+     * 머리줄 한 목록. 차례: 잠깐 알림(수명 동안, 주황 '알릴 것' 보다 앞) → 카메라·마이크 사용 중(막힌 까닭·대신 씀 포함, 알림 뒤에 늘 남는다)
      * → 명령이 폰 답을 기다림 > 키보드 잡기 꺼짐 > 와이파이 쉼 > VPN 탓 손실 > 우분투 없음 > 기준 화면 > 우분투 갱신. 새 업데이트는 넣지 않는다 (사용자 12-02).
-     * 키보드 잡기는 지금 친 키가 어디로 가는지라 우분투·기준 화면보다 앞 (#391: 꺼진 줄 모르고 문라이트에서 키가 안 된다고 헤맸다).
-     * 와이파이 쉼은 지금 보고 있는 영상이 끊기는 까닭이라 그다음 (#305). VPN 탓 손실도 같다 (#64).
-     * 카메라·마이크는 알릴 것 맨 앞 (#420, 사용자 12-06): 게스트 앱이 폰 카메라·마이크를 열어 둔 것을 모르고 지나치지 않게 (안드로이드 초록 점과 같은 뜻).
-     * 터미널 머신 연결은 알리지 않는다 (#332 단순화). 아무것도 없으면 빈 목록 (#464)
+     * 키보드 잡기는 지금 친 키가 어디로 가는지라 우분투·기준 화면보다 앞 (꺼진 줄 모르고 문라이트에서 키가 안 된다고 헤맸다).
+     * 와이파이 쉼은 지금 보고 있는 영상이 끊기는 까닭이라 그다음. VPN 탓 손실도 같다.
+     * 카메라·마이크는 알릴 것 맨 앞 (사용자 12-06): 게스트 앱이 폰 카메라·마이크를 열어 둔 것을 모르고 지나치지 않게 (안드로이드 초록 점과 같은 뜻).
+     * 터미널 머신 연결은 알리지 않는다 (단순화). 아무것도 없으면 빈 목록
      */
     private List<Entry> entries(State s) {
         List<Entry> out = new ArrayList<>();
@@ -309,7 +402,10 @@ public final class PhoneHeadline {
 
     /**
      * 화면에 그릴 머리줄 (한 목록 그대로): 카메라·마이크는 글 대신 아이콘 (사용자 12-06) — 켜짐 = 아이콘 + 연 프로그램,
-     * 골라서 끔 = 빗금 아이콘 + 프로그램, 막힘 = 노란 아이콘 + 까닭. 나머지는 글 그대로. 토막 사이는 {@link #SEP}. 알릴 것이 없으면 빈 목록
+     * 골라서 끔 = 빗금 아이콘 + 프로그램, 막힘 = 노란 아이콘 + 까닭. 나머지는 글 그대로. 토막 사이는 {@link #SEP}.
+     *
+     * @param s 머리줄이 읽는 값
+     * @return 그릴 토막들, 알릴 것이 없으면 빈 목록
      */
     public List<Part> parts(State s) {
         List<Part> out = new ArrayList<>();
@@ -323,7 +419,12 @@ public final class PhoneHeadline {
         return out;
     }
 
-    /** 머리줄 전체를 글로 (디버그 {@code gui headline} 의 답, 로그). 아무것도 없으면 null */
+    /**
+     * 머리줄 전체를 글로 (디버그 {@code gui headline} 의 답, 로그).
+     *
+     * @param s 머리줄이 읽는 값
+     * @return {@link #SEP} 로 이은 글, 아무것도 없으면 null
+     */
     public String text(State s) {
         List<String> ts = new ArrayList<>();
         for (Entry e : entries(s)) ts.add(e.text);
@@ -332,7 +433,10 @@ public final class PhoneHeadline {
 
     /**
      * 같은 목록에서 카메라·마이크 부분만 글로: ' / ' 로 잇고, 없으면 "없음".
-     * 디버그 {@code gui mic}·{@code gui camera} 의 '머리줄 [...]' 을 폰 관문이 읽는다 (#420 T12)
+     * 디버그 {@code gui mic}·{@code gui camera} 의 '머리줄 [...]' 을 폰 관문이 읽는다
+     *
+     * @param s 머리줄이 읽는 값
+     * @return 카메라·마이크 글, 없으면 "없음"
      */
     @NotShown("폰 관문이 읽는 디버그 답")
     public String media(State s) {
@@ -341,13 +445,18 @@ public final class PhoneHeadline {
         return ts.isEmpty() ? "없음" : String.join(" / ", ts);
     }
 
-    /** {@link #media(State)} 를 카메라·마이크 상태만으로 (디버그 {@code gui mic}·{@code gui camera} 답: 화면이 없어도) */
+    /**
+     * {@link #media(State)} 를 카메라·마이크 상태만으로 (디버그 {@code gui mic}·{@code gui camera} 답: 화면이 없어도).
+     *
+     * @param m 카메라·마이크 사용
+     * @return 카메라·마이크 글, 없으면 "없음"
+     */
     public String media(MediaInUse.Snapshot m) {
         return media(new State(false, Guest.OK, PacesetterStatus.APPLIED, false).media(m));
     }
 
     /**
-     * 카메라·마이크 밖의 알림 글들 (급한 차례). 키보드 잡기 꺼짐(#391)과 와이파이 쉼(#305)은 폰 머리줄에만: 모니터에는 띄우지 않는다 (사용자 12-06).
+     * 카메라·마이크 밖의 알림 글들 (급한 차례). 키보드 잡기 꺼짐과 와이파이 쉼은 폰 머리줄에만: 모니터에는 띄우지 않는다 (사용자 12-06).
      * 와이파이 쉼은 마지막으로 본 뒤 1분 남는다 ({@code moonlight.WifiNap.SHOW_MS})
      */
     private static List<String> others(State s) {
@@ -364,9 +473,9 @@ public final class PhoneHeadline {
     }
 
     /**
-     * 모니터가 꽂혔는데 기준 화면이 모니터가 아닐 때의 한 줄. 페어링된 적이 있는데 풀렸으면(lost) 그것이 곧 까닭이라 앞말 없이 말한다 (#456:
+     * 모니터가 꽂혔는데 기준 화면이 모니터가 아닐 때의 한 줄. 페어링된 적이 있는데 풀렸으면(lost) 그것이 곧 까닭이라 앞말 없이 말한다 (풀림:
      * 무선 디버깅이 Pocketop 키를 더는 믿지 않을 때. 폰 알림의 '페어링' 을 누르면 다시 한다). 처음 페어링 전이면 할 일만.
-     * 무선 디버깅이 꺼졌으면 그것만 (#499 사용자 12-09): 은행 앱 때문에 타일로 꺼 둘 수 있고, 자동으로 켜지는 않는다.
+     * 무선 디버깅이 꺼졌으면 그것만 (사용자 12-09): 은행 앱 때문에 타일로 꺼 둘 수 있고, 자동으로 켜지는 않는다.
      * 꽂는 순간의 연결 순간 경주(ADR-0030)가 상주를 써야 120Hz 라 '다시 꽂으면'
      */
     static String pacerLine(PacesetterStatus p, boolean lost) {
@@ -378,10 +487,10 @@ public final class PhoneHeadline {
     /** 기준 화면이 모니터가 아닐 때 사람이 할 일 한 마디 (PacesetterStatus 의 상태마다) */
     static String pacerTodo(PacesetterStatus p) {
         switch (p) {
-            case WIRELESS_OFF: return Texts.get(R.string.pacer_todo_wireless);   // 쓰이지 않음, switch 를 다 채우려고 둠 (머리줄은 pacerLine 이 따로, #499)
+            case WIRELESS_OFF: return Texts.get(R.string.pacer_todo_wireless);   // 쓰이지 않음, switch 를 다 채우려고 둠 (머리줄은 pacerLine 이 따로)
             case NO_PORT: return Texts.get(R.string.pacer_todo_port);
             case PAIRING: return Texts.get(R.string.pacer_todo_code);
-            case NOT_PAIRED: return Texts.get(R.string.pacer_todo_pair);   // 풀렸으면 pacerLine 이 따로 (#456)
+            case NOT_PAIRED: return Texts.get(R.string.pacer_todo_pair);   // 풀렸으면 pacerLine 이 따로
             case OFF: return Texts.get(R.string.pacer_todo_on);
             case NO_GUEST: return Texts.get(R.string.pacer_todo_guest);
             case INSTALLING: case WORKING: case PAIRED: return Texts.get(R.string.pacer_todo_working);

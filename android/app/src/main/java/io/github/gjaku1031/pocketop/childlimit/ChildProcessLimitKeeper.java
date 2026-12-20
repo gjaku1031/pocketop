@@ -34,6 +34,12 @@ public final class ChildProcessLimitKeeper {
 
     private static ChildProcessLimitKeeper instance;
 
+    /**
+     * 프로세스에 하나인 한도 지킴이를 꺼낸다 (처음 부를 때 만든다).
+     *
+     * @param c 아무 Context (앱 Context 를 쥔다)
+     * @return 한도 지킴이
+     */
     public static synchronized ChildProcessLimitKeeper of(Context c) {
         if (instance == null) instance = new ChildProcessLimitKeeper(c);
         return instance;
@@ -51,7 +57,12 @@ public final class ChildProcessLimitKeeper {
 
     private ChildProcessLimitKeeper(Context c) { app = c.getApplicationContext(); }
 
-    /** 모니터와 기준 화면 일꾼을 듣기 시작한다 (메인 스레드, 여러 번 불러도 한 번) */
+    /**
+     * 모니터와 기준 화면 일꾼을 듣기 시작한다 (메인 스레드, 여러 번 불러도 한 번).
+     *
+     * @param m 모니터 module: 꽂히면 한도를 푼다
+     * @param p 기준 화면 일꾼: 셸 길이 막 열리면 한도를 푼다
+     */
     public void follow(Monitor m, MonitorPacesetter p) {
         if (following) return;
         following = true;
@@ -76,7 +87,7 @@ public final class ChildProcessLimitKeeper {
     /** @param why 로그에 적는 계기: {@link #MONITOR} 나 기준 화면 일꾼의 상태 이름 (PAIRED·APPLIED) */
     private void check(String why) { worker.execute(() -> unlimit(why)); }
 
-    /** 지금 폰의 값 (아무 스레드) */
+    /** @return 지금 폰의 한도 값 (아무 스레드). 설정을 읽지 못하면 값이 없는 것으로 본다 */
     public ChildProcessLimit.Status status() {
         String global = null;
         try {
