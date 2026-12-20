@@ -7,6 +7,7 @@ import android.graphics.drawable.StateListDrawable;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewTreeObserver;
+import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -45,13 +46,22 @@ public final class SettingsView {
         void step(Row r, int dir);
     }
 
-    /** 누를 것의 가장 작은 크기 (dp) */
+    /** 누를 것의 가장 작은 크기 (dp): 설정 밖의 창(고르기 창 등)이 쓰는 {@link #press} */
     private static final int TOUCH = 56;
+    /**
+     * 설정 줄과 줄 안 단추의 가장 작은 높이 (dp): 터치 과녁 48dp. 줄은 제목 한 줄 + 짧은 상태 한 줄이 들어가는 만큼만 커진다.
+     * 전에는 줄 안의 ⓘ·켬끔·단추도 {@link #TOUCH} 56dp 에 줄의 위아래 여백 8dp 씩이 더해져 72dp 였다
+     */
+    private static final int ROW = 48;
+    /** 줄 글의 위아래 여백, 줄 사이 (dp) */
+    private static final int ROW_PAD = 6, ROW_GAP = 3;
     /** 빠른 타일의 가장 작은 한 변 (dp): 글이 길거나 크면 늘어난다 */
     private static final int TILE = 116;
 
-    public final LinearLayout view;
+    /** 설정 칸: 묶음·줄 위에 ⓘ 말풍선 층을 겹친다 */
+    public final FrameLayout view;
     private final Context c;
+    private final InfoBubble bubble;
     private final LinearLayout tabs;
     private final Rows rows;
     private final ScrollView listScroll;
@@ -67,16 +77,22 @@ public final class SettingsView {
      */
     public SettingsView(Context c, Typeface iconFace, Listener listener) {
         this.c = c;
-        view = new LinearLayout(c);
-        view.setOrientation(LinearLayout.HORIZONTAL);
-        view.setPadding(dp(10), dp(3), dp(10), dp(8));
+        LinearLayout content = new LinearLayout(c);
+        content.setOrientation(LinearLayout.HORIZONTAL);
+        content.setPadding(dp(10), dp(3), dp(10), dp(8));
         tabs = column();
-        rows = new Rows(c, iconFace, listener);
+        bubble = new InfoBubble(c);
+        rows = new Rows(c, iconFace, listener, bubble);
         listScroll = scroll(rows.view);
-        view.addView(scroll(tabs), new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 3f));
+        // 굴리면 ⓘ 와 풍선이 어긋난다: 닫는다
+        listScroll.setOnScrollChangeListener((v, x, y, ox, oy) -> bubble.close());
+        content.addView(scroll(tabs), new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 3f));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 7f);
         lp.setMarginStart(dp(10));
-        view.addView(listScroll, lp);
+        content.addView(listScroll, lp);
+        view = new FrameLayout(c);
+        view.addView(content, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        view.addView(bubble.layer, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
     }
 
     /**
@@ -92,6 +108,7 @@ public final class SettingsView {
      * @param g 펼 묶음
      */
     public void open(Group g) {
+        bubble.close();
         group = g;
         show(values);
         listScroll.scrollTo(0, 0);
@@ -130,7 +147,10 @@ public final class SettingsView {
             TextView t = text(g.title(), 16, g == group ? TileGrid.ON : TileGrid.TEXT, true);
             t.setGravity(Gravity.CENTER_VERTICAL);
             press(t, g == group ? TileGrid.PRESSED : TileGrid.TILE, () -> { if (g != group) open(g); });
-            tabs.addView(t, gap());
+            slim(c, t);
+            LinearLayout.LayoutParams lp = gap();
+            lp.topMargin = dp(ROW_GAP);
+            tabs.addView(t, lp);
         }
         rows.show(SettingsPage.rows(group, v));
     }
@@ -141,13 +161,15 @@ public final class SettingsView {
         private final Context c;
         private final Typeface iconFace;
         private final Listener listener;
+        private final InfoBubble bubble;
         private final List<Cell> cells = new ArrayList<>();
         List<Row> shown = List.of();
 
-        Rows(Context c, Typeface iconFace, Listener listener) {
+        Rows(Context c, Typeface iconFace, Listener listener, InfoBubble bubble) {
             this.c = c;
             this.iconFace = iconFace;
             this.listener = listener;
+            this.bubble = bubble;
             view = column(c);
         }
 
@@ -160,12 +182,14 @@ public final class SettingsView {
             // 같은 줄들이면 글만 고친다: 뷰를 갈아 끼우면 잇달아 누르던 ＋ 의 누름이 사라지고 스크롤이 튄다
             if (same(rows, shown)) for (int i = 0; i < rows.size(); i++) cells.get(i).set(rows.get(i));
             else {
+                bubble.close();   // 가리키던 ⓘ 가 없어진다
                 view.removeAllViews();
                 cells.clear();
                 for (Row r : rows) {
-                    Cell cell = new Cell(c, iconFace, listener, r);
+                    Cell cell = new Cell(c, iconFace, listener, bubble, r);
                     cells.add(cell);
                     LinearLayout.LayoutParams lp = gap(c);
+                    lp.topMargin = dp(c, ROW_GAP);
                     if (r.kind() == Kind.TILE) lp.width = LinearLayout.LayoutParams.WRAP_CONTENT;
                     view.addView(cell.root, lp);
                 }
@@ -201,34 +225,42 @@ public final class SettingsView {
     public String describe() { return group + " " + rows.shown; }
 
     /**
-     * 줄 하나: [이름, 값, 짧은 글 (펼친 설명) | 오른쪽에 단추, － ＋ 나 켬·끔이나 › 나 단추, ⓘ].
-     * ⓘ 를 누르면 그 줄 아래에 긴 설명이 펴지고 다시 누르면 접힌다 (줄을 다시 만들 때까지 기억한다)
+     * 떠 있는 ⓘ 말풍선을 닫는다 (뒤로·Esc, 다른 페이지로 갈 때).
+     *
+     * @return 떠 있던 것을 닫았다 (아니면 거짓: 뒤로를 다른 데 쓴다)
+     */
+    public boolean closeInfo() { return bubble.close(); }
+
+    /**
+     * 줄 하나: [이름, 값, 짧은 글 | 오른쪽에 단추, － ＋ 나 켬·끔이나 › 나 단추, ⓘ].
+     * ⓘ 를 누르면 긴 설명이 ⓘ 를 가리키는 말풍선({@link InfoBubble})으로 뜬다: 줄의 높이는 바뀌지 않는다.
+     * 높이는 글이 든 만큼에 위아래 {@link #ROW_PAD} 이고, 가장 작게는 {@link #ROW} (터치 과녁)
      */
     private static final class Cell {
         final LinearLayout root;
         private final Context c;
         private final Listener listener;
-        private final TextView label, value, sub, side, info;
+        private final InfoBubble bubble;
+        private final TextView label, value, sub, side;
         /** ⓘ 단추, 줄 오른쪽의 단추 (없으면 null) */
         private TextView infoButton, extra;
-        /** 설명이 펴져 있다 */
-        private boolean infoOpen;
         /** {@link Kind#TILE} 의 아이콘 (다른 줄이면 null) */
         private TextView icon;
         private Row row;
 
-        Cell(Context c, Typeface iconFace, Listener listener, Row r) {
+        Cell(Context c, Typeface iconFace, Listener listener, InfoBubble bubble, Row r) {
             this.c = c;
             this.listener = listener;
+            this.bubble = bubble;
             root = new LinearLayout(c);
-            label = text(c, "", 17, TileGrid.TEXT, true);
-            value = text(c, "", 15, TileGrid.ACCENT, true);
+            label = text(c, "", 16, TileGrid.TEXT, true);
+            value = text(c, "", 14, TileGrid.ACCENT, true);
             sub = text(c, "", 13, TileGrid.SUB, false);
-            side = text(c, "", 16, TileGrid.SUB, true);
-            info = text(c, "", 13, TileGrid.SUB, false);
-            info.setVisibility(View.GONE);
+            side = text(c, "", 15, TileGrid.SUB, true);
             root.setGravity(Gravity.CENTER_VERTICAL);
             LinearLayout texts = column(c);
+            // 글 칸에만 위아래 여백: 오른쪽 단추(48dp)가 줄 높이에 여백을 더하지 않게
+            texts.setPadding(0, dp(c, ROW_PAD), 0, dp(c, ROW_PAD));
             if (r.kind() == Kind.TILE) {
                 icon = text(c, "", 34, TileGrid.ACCENT, false);
                 icon.setTypeface(iconFace);
@@ -239,7 +271,6 @@ public final class SettingsView {
             texts.addView(label);
             texts.addView(value);
             texts.addView(sub);
-            texts.addView(info);
             if (icon != null) root.addView(texts);
             else root.addView(texts, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
             if (r.kind() == Kind.STEP) {
@@ -252,6 +283,7 @@ public final class SettingsView {
                     extra = text(c, r.button().label(), 15, TileGrid.TEXT, true);
                     extra.setGravity(Gravity.CENTER);
                     press(c, extra, TileGrid.PRESSED, () -> listener.press(row.button()));
+                    slim(c, extra);
                     root.addView(extra, lp);
                     lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
                     lp.setMarginStart(dp(c, 10));
@@ -260,20 +292,23 @@ public final class SettingsView {
                     // 줄의 누름은 다음 할 일이다: 켬·끔은 저만 받는다
                     side.setGravity(Gravity.CENTER);
                     press(c, side, TileGrid.PRESSED, () -> listener.press(row.flip()));
+                    slim(c, side);
                 } else if (r.kind() == Kind.CHANGE || r.kind() == Kind.VIEW) {
                     // 모양만 단추다: 누름은 줄 전체가 받는다
                     side.setBackground(round(c, TileGrid.PRESSED));
-                    side.setPadding(dp(c, 12), dp(c, 8), dp(c, 12), dp(c, 8));
+                    side.setPadding(dp(c, 12), dp(c, 6), dp(c, 12), dp(c, 6));
                     side.setTextColor(TileGrid.TEXT);
                 }
                 root.addView(side, lp);
             }
             if (r.info() != null) {
-                infoButton = text(c, "ⓘ", 20, TileGrid.SUB, false);
+                infoButton = text(c, "ⓘ", 19, TileGrid.SUB, false);
                 infoButton.setGravity(Gravity.CENTER);
-                press(c, infoButton, TileGrid.TILE, () -> { infoOpen = !infoOpen; showInfo(); });
+                // 떠 있을 때 다시 누르면 풍선의 바깥 누름이라 닫힌다: 여기 오는 것은 열 때뿐이다
+                press(c, infoButton, TileGrid.TILE, () -> bubble.open(infoButton, row.info()));
+                slim(c, infoButton);
+                infoButton.setPadding(0, 0, 0, 0);
                 LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-                lp.setMarginStart(dp(c, 4));
                 root.addView(infoButton, lp);
             }
             if (r.kind() == Kind.NOTE) {
@@ -282,18 +317,27 @@ public final class SettingsView {
                 label.setTextColor(TileGrid.SUB);
                 label.setTypeface(Fonts.pocketop(false));
                 root.setPadding(dp(c, 14), dp(c, 4), dp(c, 14), dp(c, 4));
-            } else if (r.kind() == Kind.STEP || r.kind() == Kind.INFO || r.kind() == Kind.PROBLEM) plain(c, root);
-            else press(c, root, TileGrid.TILE, () -> listener.press(row));
+            } else {
+                if (r.kind() == Kind.STEP || r.kind() == Kind.INFO || r.kind() == Kind.PROBLEM) plain(c, root);
+                else press(c, root, TileGrid.TILE, () -> listener.press(row));
+                if (icon == null) {
+                    slim(c, root);
+                    // 위아래 여백은 글 칸이 갖는다. 오른쪽 끝은 단추·ⓘ 가 제 너비로 채운다
+                    root.setPadding(dp(c, 14), 0, dp(c, infoButton != null || side.getBackground() != null || extra != null || r.kind() == Kind.STEP ? 4 : 14), 0);
+                }
+            }
             if (icon != null) { root.setMinimumWidth(dp(c, TILE)); root.setMinimumHeight(dp(c, TILE)); }
             if (r.kind() == Kind.PROBLEM) value.setTextColor(TileGrid.WARN);
             set(r);
         }
 
         private View stepper(String sign, int name, int dir) {
-            TextView b = text(c, sign, 24, TileGrid.TEXT, true);
+            TextView b = text(c, sign, 22, TileGrid.TEXT, true);
             b.setGravity(Gravity.CENTER);
             b.setContentDescription(Texts.get(name));
             press(c, b, TileGrid.PRESSED, () -> listener.step(row, dir));
+            slim(c, b);
+            b.setPadding(dp(c, 10), 0, dp(c, 10), 0);
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
             lp.setMarginStart(dp(c, 8));
             b.setLayoutParams(lp);
@@ -318,11 +362,10 @@ public final class SettingsView {
             else side.setText(r.kind() == Kind.PICK || r.kind() == Kind.OPEN ? "›" : "");
         }
 
-        /** ⓘ 의 설명을 펴거나 접고, 읽기용 이름을 그에 맞춘다 */
+        /** ⓘ 의 읽기용 이름 (말풍선 쪽은 "설명 닫기") */
         private void showInfo() {
             if (infoButton == null || row.info() == null) return;
-            put(info, infoOpen ? row.info() : null);
-            infoButton.setContentDescription(Texts.get(infoOpen ? R.string.settings_info_hide : R.string.settings_info_show) + ": " + row.label());
+            infoButton.setContentDescription(Texts.get(R.string.settings_info_show) + ": " + row.label());
         }
 
         private void put(TextView t, String s) {
@@ -417,6 +460,15 @@ public final class SettingsView {
         v.setPadding(dp(c, 14), dp(c, 8), dp(c, 14), dp(c, 8));
         v.setMinimumHeight(dp(c, TOUCH));
         v.setMinimumWidth(dp(c, TOUCH));
+    }
+
+    /**
+     * 설정 줄·묶음·줄 안 단추의 크기: {@link #press}·{@link #plain} 의 56dp 대신 {@link #ROW} 48dp, 위아래 여백 {@link #ROW_PAD}
+     */
+    private static void slim(Context c, View v) {
+        v.setPadding(dp(c, 12), dp(c, ROW_PAD), dp(c, 12), dp(c, ROW_PAD));
+        v.setMinimumHeight(dp(c, ROW));
+        v.setMinimumWidth(dp(c, ROW));
     }
 
     private static Drawable round(Context c, int color) { return TileGrid.card(color, dp(c, 8)); }
