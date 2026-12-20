@@ -15,12 +15,13 @@ DIR=${POCKETOP_STATE:-/var/lib/pocketop}
 LIST=$DIR/desktop-packages
 KEEP=$DIR/desktop-remove.keep
 # pocketop-desktop-install 이 팩 밖에서 깐 것
-OURS=(pulseaudio pulseaudio-utils dbus-x11 xdg-utils fonts-noto-color-emoji ghostty
+OURS=(pulseaudio pulseaudio-utils dbus-x11 xdg-utils fonts-noto-color-emoji
       language-pack-ko language-pack-ko-base language-pack-gnome-ko language-pack-gnome-ko-base
       libegl-mesa0 libgbm1 libgl1-mesa-dri libglx-mesa0 mesa-libgallium)
 HOLD=(kwin-common kwin-data kwin-wayland libkwin6 libegl-mesa0 libgbm1 libgl1-mesa-dri libglx-mesa0 mesa-libgallium)
-# 이것이 남으면 데스크탑이 뜨거나(앞의 둘) 데스크탑 없이는 쓸 수 없다(Chrome). 기대는 것까지 함께 지운다
-CORE=(plasma-workspace kwin-wayland google-chrome-stable)
+# 이것이 남으면 데스크탑이 뜬다. 기대는 것까지 함께 지운다. 사람이 깐 프로그램(브라우저 등)은 이름을 모르고 건드리지 않는다 (결정 108·112):
+# 그것이 기대는 데스크탑 패키지는 apt 가 남기고, 기대지 않는 것만 지워진다
+CORE=(plasma-workspace kwin-wayland)
 say() { printf '== '; t "$@"; }
 installed() { dpkg-query -W -f='${db:Status-Status} ${Package}\n' "$@" 2>/dev/null | sed -n 's/^installed //p' | sort -u || true; }
 orphans() { apt-get -s autoremove | sed -n 's/^Remv \([^ :]*\).*/\1/p' | sort -u; }
@@ -41,7 +42,7 @@ before() { sed -n 's/^Package: //p' "$DIR/status.before-desktop" 2>/dev/null | s
 mapfile -t names < <(comm -23 <({ cat "$LIST"; printf '%s\n' "${OURS[@]}"; } | sort -u) <(before))
 mapfile -t ours < <(installed "${names[@]}")
 
-say "2/3 데스크탑과 Chrome 지우기" "2/3 Removing the desktop and Chrome"
+say "2/3 데스크탑 지우기" "2/3 Removing the desktop"
 mapfile -t core < <(installed "${CORE[@]}")
 [ ${#core[@]} -eq 0 ] || apt-get purge -y "${core[@]}"
 [ ${#ours[@]} -eq 0 ] || mapfile -t ours < <(installed "${ours[@]}")

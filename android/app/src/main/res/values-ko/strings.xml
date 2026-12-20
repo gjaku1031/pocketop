@@ -268,7 +268,7 @@
     <string name="ubuntu_desktop_title">우분투 데스크톱 설치</string>
     <string name="ubuntu_desktop_desc">우분투 데스크톱(KDE Plasma, 2단계)과 Windows 프로그램을 돌리는 Wine을 받아 설치한다. 약 1.5 GB를 받고(한국어 번역 포함, 설치하면 약 4.4 GB 더 쓴다) 빠른 망에서 4분쯤 걸린다. 끊긴 설치는 이어서 한다.</string>
     <string name="ubuntu_replace_title">우분투 다시 설치</string>
-    <string name="ubuntu_replace_desc">게스트 우분투를 공식 base에서 새로 설치한다 (1단계 다시, 약 100 MB 받음). keep_home=true면 /home/ubuntu(파일·ssh 키·Claude 설정)는 새 우분투로 옮기고 설치해 둔 패키지·데스크톱은 사라진다. keep_home=false는 초기화: 홈까지 전부 지운다. 게스트 프로그램이 모두 멈추므로 이 세션도 끝난다. 데스크톱은 그 뒤 pocketop ubuntu desktop install로 다시 설치한다.</string>
+    <string name="ubuntu_replace_desc">게스트 우분투를 공식 base에서 새로 설치한다 (1단계 다시, 약 100 MB 받음). keep_home=true면 /home/ubuntu(파일·ssh 키·프로그램 설정)는 새 우분투로 옮기고 설치해 둔 패키지·데스크톱은 사라진다. keep_home=false는 초기화: 홈까지 전부 지운다. 게스트 프로그램이 모두 멈추므로 이 세션도 끝난다. 데스크톱은 그 뒤 pocketop ubuntu desktop install로 다시 설치한다.</string>
     <string name="ubuntu_replace_arg">true = 홈을 지킨다 (다시 설치), false = 전부 지운다 (초기화)</string>
     <string name="ubuntu_reinstall">우분투 다시 설치 (홈 유지)</string>
     <string name="ubuntu_reset">우분투 초기화 (홈까지 지움)</string>
@@ -1164,14 +1164,14 @@
     <string name="ubuntu_no_desktop">데스크톱 미설치</string>
     <string name="ubuntu_desktop_old">패키지 목록을 기록하지 않던 이전 버전이 설치한 데스크톱이라 따로 지울 수 없습니다. 홈을 유지하고 우분투를 다시 설치하면 없어집니다</string>
     <string name="ubuntu_desktop_remove_title">우분투 데스크톱 삭제</string>
-    <string name="ubuntu_desktop_remove_desc">우분투 데스크톱(KDE Plasma)과 Chrome, Wine을 지운다. 홈과 사용자가 설치한 패키지는 남는다. 데스크톱이 닫힌다. 다시 설치할 때는 pocketop ubuntu desktop install.</string>
-    <string name="ubuntu_desktop_remove_warn">삭제: 데스크톱(KDE Plasma)과 함께 설치된 프로그램, Chrome, Wine\n유지: 홈(파일, Chrome 프로필)과 직접 설치한 패키지</string>
+    <string name="ubuntu_desktop_remove_desc">우분투 데스크톱(KDE Plasma)과 Wine을 지운다. 홈과 사용자가 설치한 패키지는 남는다. 데스크톱이 닫힌다. 다시 설치할 때는 pocketop ubuntu desktop install.</string>
+    <string name="ubuntu_desktop_remove_warn">삭제: 데스크톱(KDE Plasma)과 함께 설치된 프로그램, Wine\n유지: 홈(파일, 프로그램 설정)과 직접 설치한 패키지</string>
     <string name="wine_opening_channel">Windows 프로그램 여는 중</string>
     <string name="wine_opening_title">%1$s 여는 중</string>
     <string name="wine_opening_text">Windows 프로그램은 처음 열 때 시간이 걸립니다</string>
     <string name="ubuntu_replace_warn_none">약 100MB를 받아 우분투 설치. 삭제되는 것 없음</string>
-    <string name="ubuntu_replace_warn_keep">삭제: 설치한 패키지, 데스크톱, Chrome, 시스템 설정\n유지: 홈(파일·ssh 키·Claude 설정)과 앱 설정\n마지막 백업: %1$s</string>
-    <string name="ubuntu_replace_warn_wipe">삭제: 우분투 전부, 홈(파일·ssh 키·Claude 설정) 포함. 되돌릴 수 없음\n유지: 앱 설정만\n마지막 백업: %1$s</string>
+    <string name="ubuntu_replace_warn_keep">삭제: 설치한 패키지, 데스크톱, 시스템 설정\n유지: 홈(파일·ssh 키·프로그램 설정)과 앱 설정\n마지막 백업: %1$s</string>
+    <string name="ubuntu_replace_warn_wipe">삭제: 우분투 전부, 홈(파일·ssh 키·프로그램 설정) 포함. 되돌릴 수 없음\n유지: 앱 설정만\n마지막 백업: %1$s</string>
     <string name="ubuntu_replace_stop_title">우분투 다시 설치 멈추기</string>
     <string name="ubuntu_replace_stop_desc">도는 우분투 다시 설치(pocketop ubuntu replace)를 멈춘다. 새 우분투를 받고 푸는 동안만 되고, 쓰던 우분투는 그대로 남는다. 바꿔 넣기 시작한 뒤에는 멈출 수 없다.</string>
     <string name="ubuntu_replace_stopping">중지됨. 삭제된 것 없음</string>

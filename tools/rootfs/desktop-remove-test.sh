@@ -1,7 +1,8 @@
 #!/bin/bash
 # pocketop-desktop-remove 가 무엇을 지우고 남기는지 (#17). 가짜 apt·dpkg 로 본다: 우분투·폰 없이, 1초.
 #  - 데스크탑 전부터 있던 것(status.before-desktop)과 전부터 autoremove 후보이던 것은 건드리지 않는다
-#  - 데스크탑과 Chrome 은 지우고, 끊겼다 다시 돌아도 처음에 적은 후보를 쓴다
+#  - 데스크탑은 지우고, 끊겼다 다시 돌아도 처음에 적은 후보를 쓴다
+#  - 사람이 깐 프로그램(여기서는 브라우저 google-chrome-stable)은 이름을 모르고 남긴다 (결정 108·112)
 #  - 지운 앱 목록과 그 apt 규칙도 지운다 (결정 104)
 #  - 앱의 Wine 이 켜져 있으면(켜다 끊긴 것도) 먼저 끈다 (pocketop-wine-remove)
 # usage: tools/rootfs/desktop-remove-test.sh   하나라도 틀리면 1
@@ -41,11 +42,12 @@ setup() {
 }
 run() { T=$t PATH=$t/bin:$PATH POCKETOP_WINE_REMOVE=$t/bin/wine-remove POCKETOP_STATE=$t/state POCKETOP_PIN=$t/pin POCKETOP_DESKTOP_BIN=$t/startplasma bash "$root/guest/rootfs/usr/local/sbin/pocketop-desktop-remove" > "$t/log" 2>&1; }
 same() { if [ "$2" = "$3" ]; then echo "ok   $1"; else echo "FAIL $1: '$3' (바란 것 '$2')"; cat "$t/log"; fail=1; fi; }
-left="bash jq libused oldorphan"
+left="bash jq google-chrome-stable libused oldorphan"
 
 setup; run; same "끝까지 돈다" 0 $?
-same "남는 것: 전부터 있던 것·직접 깐 것·그것이 쓰는 것" "$left" "$(tr '\n' ' ' < "$t/installed" | sed 's/ $//')"
+same "남는 것: 전부터 있던 것·직접 깐 것(브라우저 포함)·그것이 쓰는 것" "$left" "$(tr '\n' ' ' < "$t/installed" | sed 's/ $//')"
 same "전부터 있던 것은 저절로 깔린 것으로 표시하지 않는다" 0 "$(grep -c 'auto.*bash' "$t/did")"
+same "사람이 깐 브라우저를 지우지도 표시하지도 않는다" 0 "$(grep -c chrome "$t/did")"
 same "표시와 목록을 지운다" "" "$(ls "$t/state")"
 same "지운 앱 목록과 apt 규칙을 지운다" ":" "$(test ! -e "$t/state/removed-apps" || echo removed-apps):$(ls "$t/pin" 2>/dev/null)"
 run; same "목록이 없으면 아무것도 하지 않고 1" 1 $?
@@ -55,7 +57,7 @@ setup; echo pkt > "$t/state/wine-packages"
 run; same "Wine 이 켜져 있어도 끝까지 돈다" 0 $?
 same "Wine 을 먼저 끈다" "wine-remove" "$(head -1 "$t/did")"
 
-setup; sed -i '/^kwin-wayland$\|^plasma-workspace$\|^google-chrome-stable$/d' "$t/installed"; rm "$t/startplasma"; touch "$t/break"
+setup; sed -i '/^kwin-wayland$\|^plasma-workspace$/d' "$t/installed"; rm "$t/startplasma"; touch "$t/break"
 run; same "마지막 단계가 끊기면 실패" 100 $?
 same "끊기면 목록을 남긴다" 1 "$(grep -c '^bash$' "$t/state/desktop-packages")"
 run; same "다시 돌면 끝난다" 0 $?
