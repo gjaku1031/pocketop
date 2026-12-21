@@ -265,6 +265,7 @@ final class AndroidPhoneScreenSources {
                         act.clips == null ? null : act.clips.awayState().why(new PocketopSettings(act).monitorHz()),
                         io.github.gjaku1031.pocketop.pacesetter.WirelessAutoOff.of(act).keepsOff(),
                         io.github.gjaku1031.pocketop.pacesetter.WirelessAutoOff.of(act).usbBlocks(),
+                        io.github.gjaku1031.pocketop.pacesetter.DebugFlags.of(act).known(io.github.gjaku1031.pocketop.pacesetter.DebugFlag.USB),
                         io.github.gjaku1031.pocketop.phonefiles.PhoneFiles.state(act)),
                 UbuntuInfo.of(act).read());
     }

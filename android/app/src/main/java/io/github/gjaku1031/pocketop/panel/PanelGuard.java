@@ -7,7 +7,7 @@ import java.util.Locale;
 /**
  * 폰 패널 지킴이의 규칙: 끄고, 지켜보다, 까닭이 하나라도 생기면 켜질 때까지 켠다. 패널이 꺼진 채 남는 것이 가장 나쁘므로 모르는 것은 모두 켜는 쪽이다.
  * <ul>
- * <li>끄기 전에 켤 길이 모두 있는지 본다: 읽을 입력 장치, 앱, 모니터, 전원 상태를 확인할 글. 하나라도 없으면 끄지 않는다.</li>
+ * <li>끄기 전에 켤 길이 모두 있는지 본다: 읽을 입력 장치, 진동(전화·알람)의 상태, 앱, 모니터, 전원 상태를 확인할 글. 하나라도 없으면 끄지 않는다.</li>
  * <li>'꺼짐' 을 파일에 먼저 적고 끈다. 끄는 도중 이 프로세스가 죽어도 상주와 앱이 그 글을 보고 켠다.</li>
  * <li>켜졌다고 보는 것은 SurfaceFlinger 의 글이 켜짐일 때와, 안드로이드가 잠들어 있을 때(깨어나며 스스로 켠다)뿐이다.</li>
  * </ul>
@@ -53,6 +53,8 @@ final class PanelGuard {
         POWER_KEY,
         /** 읽던 입력 장치가 사라짐 */
         INPUT_LOST,
+        /** 되풀이해 떤다: 전화나 알람 */
+        RINGING,
         /** 안드로이드가 잠듦 */
         ASLEEP,
         /** 다른 것이 패널을 자꾸 다시 켬 */
@@ -218,7 +220,7 @@ final class PanelGuard {
     /** 켜질 때까지. 한 걸음이 실패해도 다음 걸음으로 간다 */
     private void on(Why why) {
         quietly(() -> phone.say(state(PanelState.What.TURNING, why.word())));
-        boolean wake = why == Why.POWER_KEY;
+        boolean wake = why == Why.POWER_KEY, asleep = false;
         if (wake) {
             // 안드로이드에게 이 버튼은 '끄기' 다: 먼저 켜 두고, 잠들면 다시 깨운다
             quietly(() -> phone.power(true));
@@ -233,7 +235,14 @@ final class PanelGuard {
                 quietly(() -> phone.sleep(WAKE_SETTLE_MS));
                 continue;
             }
-            if (!awake) return;
+            if (!awake) {
+                // 잠들다 바로 깨면 안드로이드는 화면을 끈 적이 없어 다시 켜지도 않는다: 정말 잠들었는지 한 번 더 본다
+                if (asleep) return;
+                asleep = true;
+                quietly(() -> phone.sleep(SLEEP_SETTLE_MS));
+                continue;
+            }
+            asleep = false;
             quietly(() -> phone.power(true));
             try { if (shows(PanelDump.Mode.ON)) return; } catch (RuntimeException | LinkageError ignored) { /* 모름: 다시 */ }
             quietly(() -> phone.note(state(PanelState.What.TURNING, why.word())));

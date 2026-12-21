@@ -1752,7 +1752,7 @@
     <string name="setting_phone_screen_off">Turn off the phone screen automatically</string>
     <string name="setting_minute_1">1 minute</string>
     <string name="setting_minute_5">5 minutes</string>
-    <string name="settings_phone_screen_off_sub">While a monitor is connected, only the phone screen turns off after the phone hasn’t been touched for this long. The phone stays unlocked while its screen is off.\n\nTo turn it on: double-tap the phone screen, press both volume keys together, or press the power button. It also turns on for calls and approval windows, and when the monitor is unplugged.\n\nWithout the shell service, the screen is only dimmed.</string>
+    <string name="settings_phone_screen_off_sub">While a monitor is connected, only the phone screen turns off after the phone hasn’t been touched for this long. The phone stays unlocked while its screen is off.\n\nTo turn it on: double-tap the phone screen, press both volume keys together, or press the power button. It also turns on for calls, alarms and approval windows, and when the monitor is unplugged. With both sound and vibration off, some messenger calls don’t turn it on.\n\nWithout the shell service, or unless USB debugging is known to be on, the screen is only dimmed: losing Wi-Fi could leave nothing to turn it back on.</string>
     <string name="favourite_phone_screen">Turn the phone screen off</string>
     <string name="phone_dark_tile">Phone screen</string>
     <string name="phone_dark_hint">Double-tap to turn on</string>
@@ -1766,9 +1766,9 @@
     <string name="phone_dark_settling">The monitor is still starting: try again in a few seconds</string>
     <string name="phone_dark_not_in_front">Pocketop isn’t in front on the phone</string>
     <string name="phone_dark_phone_is_monitor">The phone is in use as the second screen</string>
-    <string name="phone_dark_call">A call is in progress</string>
+    <string name="phone_dark_call">A call or alarm is active</string>
     <string name="phone_dark_asking">An approval window is open on the phone</string>
-    <string name="phone_dark_stuck">If the phone screen stays off, press the power button twice</string>
+    <string name="phone_dark_stuck">If the phone screen stays off, press the power button, wait 3 seconds, and press it again</string>
     <string name="cmd_phone_screen_off_title">Turn off the phone screen</string>
     <string name="cmd_phone_screen_off_desc">Turn off only the phone screen while a monitor is connected. The monitor stays on and the phone stays unlocked. Without the shell service, the phone screen is dimmed instead.</string>
     <string name="cmd_phone_screen_on_title">Turn on the phone screen</string>
@@ -1776,4 +1776,9 @@
     <string name="cmd_phone_screen_status_title">Phone screen status</string>
     <string name="cmd_phone_screen_status_desc">Whether the phone screen is on, dimmed or off, and the automatic setting.</string>
     <string name="cmd_phone_screen_now">Phone screen: %1$s\nTurn off automatically: %2$s</string>
+    <string name="phone_dark_dim_usb_off">Dimmed (USB debugging is off)</string>
+    <string name="phone_dark_dim_usb_unknown">Dimmed (can’t tell if USB debugging is on)</string>
+    <string name="phone_dark_dim_calls">Dimmed (can’t read the call state)</string>
+    <string name="settings_phone_screen_usb_off">USB debugging is off: dims only</string>
+    <string name="settings_phone_screen_usb_unknown">Can’t tell if USB debugging is on: dims only</string>
 </resources>

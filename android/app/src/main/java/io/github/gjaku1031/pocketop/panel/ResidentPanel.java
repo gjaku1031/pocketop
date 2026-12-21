@@ -64,7 +64,10 @@ public final class ResidentPanel implements PanelDesk.Port {
 
     @Override public boolean light() {
         try {
-            if (!hands.awake()) return true;   // 깨어날 때 안드로이드가 켠다
+            if (!hands.awake()) {
+                sleep(PanelGuard.SLEEP_SETTLE_MS);   // 잠들다 만 것이면 안드로이드가 다시 켜지 않는다
+                if (!hands.awake()) return true;   // 깨어날 때 안드로이드가 켠다
+            }
         } catch (RuntimeException e) {
             Log.w(PanelHands.TAG, "깨어 있는지 모름", e);
         }

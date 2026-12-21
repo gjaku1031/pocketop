@@ -86,15 +86,16 @@ public final class SettingsPage {
      * @param clipFailure 그 스위치를 켜 둔 동안 다른 앱에서 복사한 글을 바로 받지 못하는 까닭 ({@code clip.ClipAway}). 없으면 null
      * @param keptOff   무선 디버깅이 꺼진 것을 스스로 끄기가 맡고 있다 ({@code pacesetter.WirelessAutoOff#keepsOff}): 꺼져 있어도 켜기를 조르지 않는다
      * @param usb       스스로 끄기를 쉬게 하는 USB 디버깅: 꺼짐이나 모름, 그 때문이 아니면 켜짐 ({@code pacesetter.WirelessAutoOff#usbBlocks}): ⓘ 가 그 이유를 말한다 (줄은 그냥 준비됨: USB 디버깅을 권하지 않는다)
+     * @param usbNow    USB 디버깅을 아는 만큼 (위 {@code usb} 와 달리 스스로 끄기와 상관없이): 확실히 켜져 있지 않으면 폰 화면을 끄지 않고 어둡게만 한다
      * @param phoneFiles 우분투에서 폰 파일 쓰기의 지금 상태
      */
     public record Connection(Known wireless, Pairing pairing, PacesetterStatus pacesetter, String inputFailure, String clipFailure, boolean keptOff, Known usb,
-                             PhoneFilesSwitch.State phoneFiles) {
-        Connection(Known wireless, Pairing pairing, PacesetterStatus pacesetter, String inputFailure, String clipFailure, boolean keptOff, Known usb) {
-            this(wireless, pairing, pacesetter, inputFailure, clipFailure, keptOff, usb, PhoneFilesSwitch.State.OFF);
+                             Known usbNow, PhoneFilesSwitch.State phoneFiles) {
+        Connection(Known wireless, Pairing pairing, PacesetterStatus pacesetter, String inputFailure, String clipFailure, boolean keptOff, Known usb, Known usbNow) {
+            this(wireless, pairing, pacesetter, inputFailure, clipFailure, keptOff, usb, usbNow, PhoneFilesSwitch.State.OFF);
         }
 
-        Connection(Known wireless, Pairing pairing, PacesetterStatus pacesetter) { this(wireless, pairing, pacesetter, null, null, false, Known.ON); }
+        Connection(Known wireless, Pairing pairing, PacesetterStatus pacesetter) { this(wireless, pairing, pacesetter, null, null, false, Known.ON, Known.ON); }
 
         public static final Connection NONE = new Connection(Known.OFF, Pairing.NONE, PacesetterStatus.OFF);
     }
@@ -222,7 +223,9 @@ public final class SettingsPage {
         if (m.heldBack())
             out.add(new Row(RATE_RETRY, Kind.RUN, Texts.get(R.string.monitor_rate_retry), null, Texts.get(R.string.monitor_rate_retry_sub, m.heldHz() + "Hz"), false)
                     .explain(Texts.get(R.string.monitor_rate_retry_info, m.heldHz() + "Hz")));
-        out.add(pick(PocketopSettings.PHONE_SCREEN_OFF, null, v).explain(Texts.get(R.string.settings_phone_screen_off_sub)));
+        Known usb = v.connection.usbNow;
+        out.add(pick(PocketopSettings.PHONE_SCREEN_OFF, usb == Known.ON ? null
+                : Texts.get(usb == Known.OFF ? R.string.settings_phone_screen_usb_off : R.string.settings_phone_screen_usb_unknown), v).explain(Texts.get(R.string.settings_phone_screen_off_sub)));
         // 기준 화면: 무선 디버깅을 쓰지 않으면 켜고 끌 것이 없고, 페어링 전에는 다시 걸어도 걸리지 않는다. 그때도 지금 상태와 할 일은 보인다
         boolean use = toggle(PocketopSettings.WIRELESS_USE, v).on;
         Row pacer = toggle(PocketopSettings.PACESETTER, v);

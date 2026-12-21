@@ -472,6 +472,7 @@
 
 | 파일 | 갈 곳 | 묶음 | 까닭 | 표시 |
 |---|---|---|---|---|
+| `Buzz` |  |  |  |  |
 | `PanelDesk` |  |  |  |  |
 | `PanelDump` |  |  |  |  |
 | `PanelGuard` |  |  |  |  |
@@ -490,6 +491,7 @@
 |---|---|---|---|---|
 | `PhoneDark` |  |  |  |  |
 | `PhoneDarkFeed` |  |  |  |  |
+| `Ringing` |  |  |  |  |
 | `package-info` |  |  |  |  |
 
 ### `remote`

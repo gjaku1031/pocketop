@@ -1037,6 +1037,9 @@ public class PocketopActivity extends Activity implements Session.Ui, MouseContr
         if (hasFocus) { immersive(); clips.focused(); }   // 안드로이드 10+: 뒤에 있는 동안 바뀐 클립보드는 포커스를 얻어야 읽힌다
     }
 
+    /** 사람이 폰을 쓰는 중이다 (폰 키보드의 글은 이 창에 터치도 키도 오지 않는다): 폰 화면 저절로 끄기를 다시 센다 */
+    public void phoneUsed() { darkCover.touched(); }
+
     /** 폰 화면에 닿은 손가락: 저절로 끄기를 다시 센다 */
     @Override
     public boolean dispatchTouchEvent(android.view.MotionEvent e) {

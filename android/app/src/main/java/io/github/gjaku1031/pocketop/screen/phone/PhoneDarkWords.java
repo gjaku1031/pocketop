@@ -22,8 +22,14 @@ public final class PhoneDarkWords {
         switch (d.mode()) {
             case OFF: return Texts.get(R.string.phone_dark_off);
             case DIM:
-                return Texts.get(d.dimWhy() == null ? R.string.phone_dark_dim
-                        : d.dimWhy() == PhoneDark.Panel.UNREACHED ? R.string.phone_dark_dim_no_shell : R.string.phone_dark_dim_failed);
+                if (d.dimWhy() == null) return Texts.get(R.string.phone_dark_dim);
+                switch (d.dimWhy()) {
+                    case UNREACHED: return Texts.get(R.string.phone_dark_dim_no_shell);
+                    case USB_OFF: return Texts.get(R.string.phone_dark_dim_usb_off);
+                    case USB_UNKNOWN: return Texts.get(R.string.phone_dark_dim_usb_unknown);
+                    case CALLS_UNKNOWN: return Texts.get(R.string.phone_dark_dim_calls);
+                    default: return Texts.get(R.string.phone_dark_dim_failed);
+                }
             default: return Texts.get(d.turningOn() ? R.string.phone_dark_turning_on : R.string.phone_dark_on);
         }
     }

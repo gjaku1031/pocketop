@@ -46,7 +46,7 @@ public final class PhoneDark {
         NOT_IN_FRONT,
         /** 폰을 둘째 화면으로 쓰는 중 */
         PHONE_IS_MONITOR,
-        /** 통화 중이거나 전화가 온다 */
+        /** 통화 중이거나 전화·알람이 울린다 */
         CALL,
         /** 허용·본인 확인 창이 떠 있다 */
         ASKING
@@ -75,7 +75,9 @@ public final class PhoneDark {
         /** 지킴이가 켰다 */
         GUARD,
         /** 지킴이의 소식이 끊김 */
-        GUARD_LOST
+        GUARD_LOST,
+        /** 꺼진 동안 켤 길이 확실하지 않게 됨 ({@link Facts#bar}) */
+        UNSURE
     }
 
     /** 패널 부탁의 답 */
@@ -87,7 +89,13 @@ public final class PhoneDark {
         /** 상주에 닿지 않았다 */
         UNREACHED,
         /** 됐는지 모른다 */
-        UNKNOWN
+        UNKNOWN,
+        /** 부탁하지 않았다: USB 디버깅이 꺼져 있어, 무선 연결이 끊기면 켜 줄 셸 프로세스가 모두 죽는다 */
+        USB_OFF,
+        /** 부탁하지 않았다: USB 디버깅이 켜져 있는지 모른다 */
+        USB_UNKNOWN,
+        /** 부탁하지 않았다: 전화가 오는지 읽지 못한다 */
+        CALLS_UNKNOWN
     }
 
     /**
@@ -97,10 +105,11 @@ public final class PhoneDark {
      * @param settled        기준 화면 맞추기가 끝났다 (하는 중이 아니다)
      * @param front          Pocketop 이 폰에서 앞이고 포커스가 있다
      * @param asking         허용·본인 확인 창이 떠 있다
-     * @param call           통화 중이거나 전화가 온다
+     * @param call           통화 중이거나 전화·알람이 울린다 ({@link Ringing})
      * @param phoneIsMonitor 폰을 둘째 화면으로 쓰는 중
+     * @param bar            패널을 끄면 안 되는 까닭 (어둡게만 한다), 없으면 null
      */
-    public record Facts(int monitor, boolean settled, boolean front, boolean asking, boolean call, boolean phoneIsMonitor) { }
+    public record Facts(int monitor, boolean settled, boolean front, boolean asking, boolean call, boolean phoneIsMonitor, Panel bar) { }
 
     /** 규칙이 시키는 일과 읽는 것 */
     public interface Port {
@@ -167,6 +176,8 @@ public final class PhoneDark {
     private long monitorSince, touchedAt, litAt, busyAt;
     /** 패널이 꺼져 있을 수 있다: 끄라고 한 뒤로 켜졌다는 확인이 없다 */
     private boolean maybeOff;
+    /** 마지막 끄기 앞에도 켜졌다는 확인이 없었다: 이번에 끄지 못했다고 켜진 것이 아니다 */
+    private boolean wasMaybeOff;
     private boolean dimmed;
     /** 마지막으로 보았을 때 끌 수 있었다. 끌 수 없다가 풀린 때부터 저절로 끄기를 센다 */
     private boolean free;
@@ -176,13 +187,14 @@ public final class PhoneDark {
     private long againAt;
 
     /**
-     * 만든다. 켜진 상태에서 시작한다.
+     * 만든다. 켜진 상태에서 시작하되, 앞의 앱 프로세스가 꺼 둔 패널이 남아 있으면 켜졌다는 확인이 올 때까지 켜 달라고 한다.
      *
      * @param port 시키는 일과 읽는 것
      */
     public PhoneDark(Port port) {
         this.port = port;
         touchedAt = litAt = busyAt = port.now();
+        maybeOff = asked = darkOnFile();
     }
 
     /** @return 지금 상태 */
@@ -207,7 +219,7 @@ public final class PhoneDark {
         No no = refusal(f);
         if (mode != Mode.LIT) return null;
         if (no != null) return no;
-        darken("명령·타일");
+        darken("명령·타일", f);
         return null;
     }
 
@@ -230,6 +242,16 @@ public final class PhoneDark {
         look();
     }
 
+    /** 켠다 (명령). 켜져 있다고 알아도 늘 부탁을 보낸다: 여기서 아는 것과 진짜 패널이 다를 때 사람이 쓰는 길이다 */
+    public void on() {
+        if (mode != Mode.LIT) {
+            light(Why.COMMAND);
+        } else if (!waiting) {
+            send(true);
+            port.changed();
+        }
+    }
+
     /** 사용자가 폰 화면을 만졌다 */
     public void touched() { touchedAt = port.now(); }
 
@@ -239,13 +261,13 @@ public final class PhoneDark {
         look();
     }
 
-    /** 안드로이드가 폰 화면을 껐다가 다시 켰다: 패널을 안드로이드가 켰다 */
+    /**
+     * 안드로이드가 폰 화면을 껐다가 다시 켰다고 한다. 패널이 켜졌다는 뜻은 아니다: 꺼지는 그림이 도는 사이(0.4초) 깨어나면 안드로이드는 패널에
+     * 손대지 않는다. 그래서 켜졌다는 확인이 없으면 바로 다시 부탁한다.
+     */
     public void cycled() {
-        if (mode != Mode.LIT || !maybeOff) return;
-        port.log("안드로이드가 폰 화면을 다시 켬");
-        ask++;   // 기다리던 답은 이제 볼 것이 없다
-        waiting = false;
-        lit();
+        if (mode != Mode.LIT || !maybeOff || waiting) return;
+        send(true);
         look();
     }
 
@@ -259,16 +281,18 @@ public final class PhoneDark {
         if (n != ask || !waiting) return;
         waiting = false;
         if (asked) {
+            // 상주가 켜지 못했다고 하거나 꺼짐이 적혀 있으면, 켜졌다고 알고 있었어도 꺼져 있는 것이다
+            maybeOff |= r == Panel.UNKNOWN || darkOnFile();
             if (r == Panel.DONE || r == Panel.LIT) lit();
-            else failed(r);
+            else if (maybeOff) failed(r);
         } else {
             port.log("패널 끄기 → " + r);
             if (mode == Mode.DIM) {
                 if (r == Panel.DONE) mode = Mode.OFF;
                 else dimWhy = r;
             }
-            maybeOff = r == Panel.DONE || r == Panel.UNKNOWN;
-            if (r == Panel.UNKNOWN) send(true);
+            maybeOff = wasMaybeOff || r == Panel.DONE || r == Panel.UNKNOWN;
+            if (maybeOff && r != Panel.DONE) send(true);
         }
         port.changed();
         look();
@@ -280,7 +304,7 @@ public final class PhoneDark {
         long now = port.now();
         if (mode != Mode.LIT) {
             Why why = why(f);
-            if (why == null && mode == Mode.OFF) why = guard(now);
+            if (why == null && mode == Mode.OFF) why = f.bar() != null ? Why.UNSURE : guard(now);
             if (why != null) {
                 light(why);
                 return;
@@ -308,20 +332,23 @@ public final class PhoneDark {
             return;
         }
         long due = Math.max(touchedAt, Math.max(litAt, busyAt)) + minutes * MINUTE_MS;
-        if (now >= due) darken("저절로 " + minutes + "분");
+        if (now >= due) darken("저절로 " + minutes + "분", f);
         else port.lookIn(due - now);
     }
 
-    private void darken(String why) {
-        port.log("폰 화면 끄기: " + why);
+    private void darken(String why, Facts f) {
+        port.log("폰 화면 끄기: " + why + (f.bar() != null ? " (어둡게만: " + f.bar() + ")" : ""));
         mode = Mode.DIM;
-        dimWhy = null;
+        dimWhy = f.bar();
         dimmed = true;
         port.cover(true);
         port.dim(true);
         fails = 0;
-        maybeOff = true;
-        send(false);
+        if (f.bar() == null) {
+            wasMaybeOff = maybeOff;
+            maybeOff = true;
+            send(false);
+        }
         port.changed();
         port.lookIn(DARK_LOOK_MS);
     }
@@ -352,6 +379,12 @@ public final class PhoneDark {
     }
 
     // ================= 켜기 =================
+    /** 상태 파일에 꺼짐이 남아 있다. 폰을 다시 켜기 전에 적은 것(앞날의 시각)은 세지 않는다 */
+    private boolean darkOnFile() {
+        PanelState s = port.guard();
+        return s != null && s.dark() && s.at() <= port.now();
+    }
+
     private static Why why(Facts f) {
         if (f.monitor() < 0) return Why.MONITOR;
         if (f.phoneIsMonitor()) return Why.PHONE_IS_MONITOR;

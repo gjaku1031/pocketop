@@ -39,6 +39,8 @@ public final class PanelGuardMain implements PanelGuard.Phone {
     private final byte[] buf = new byte[RECORD_BYTES * 64];
     /** 띄운 상주. 표준 입력이 닫힌 것을 놓쳐도 부모가 바뀐 것으로 안다 */
     private final int resident = Os.getppid();
+    private final Buzz buzz = new Buzz();
+    private long sampleAt;
     private int app;
 
     private PanelGuardMain(PanelHands hands, int uid) {
@@ -72,6 +74,12 @@ public final class PanelGuardMain implements PanelGuard.Phone {
 
     @Override public String prepare() {
         app = hands.appPid(uid);
+        try {
+            hands.vibrating();
+        } catch (RuntimeException e) {
+            Log.w(PanelHands.TAG, "진동 상태를 읽지 못함", e);
+            return "vibration-unknown";   // 진동으로 둔 폰에 전화가 와도 모른다
+        }
         boolean touch = false, buttons = false;
         for (WakeDevices.Device d : WakeDevices.pick(hands.inputs())) {
             try {
@@ -104,6 +112,10 @@ public final class PanelGuardMain implements PanelGuard.Phone {
     @Override public PanelGuard.Why await(long ms) {
         long end = now() + ms;
         for (long left = ms; left > 0; left = end - now()) {
+            if (now() >= sampleAt) {
+                sampleAt = now() + Buzz.SAMPLE_MS;
+                if (buzz.sample(hands.vibrating())) return PanelGuard.Why.RINGING;
+            }
             StructPollfd[] fds = new StructPollfd[inputs.size() + 1];
             for (int i = 0; i < fds.length; i++) {
                 fds[i] = new StructPollfd();
@@ -111,7 +123,7 @@ public final class PanelGuardMain implements PanelGuard.Phone {
                 fds[i].events = (short) OsConstants.POLLIN;
             }
             try {
-                Os.poll(fds, (int) left);
+                Os.poll(fds, (int) Math.min(left, Buzz.SAMPLE_MS));
             } catch (ErrnoException e) {
                 if (e.errno == OsConstants.EINTR) continue;
                 throw new IllegalStateException("poll", e);

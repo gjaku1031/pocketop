@@ -319,7 +319,7 @@ public final class ScreenFeatures implements CommandScreen, MonitorCommands.Port
         String no = onMainText(() -> {
             PhoneDark dark = PhoneDarkFeed.of(app).dark();
             if (!on) return io.github.gjaku1031.pocketop.screen.phone.PhoneDarkWords.no(dark.off());
-            dark.light(PhoneDark.Why.COMMAND);
+            dark.on();
             return null;
         });
         if (no != null) return no;

@@ -1752,7 +1752,7 @@
     <string name="setting_phone_screen_off">폰 화면 저절로 끄기</string>
     <string name="setting_minute_1">1분</string>
     <string name="setting_minute_5">5분</string>
-    <string name="settings_phone_screen_off_sub">모니터 연결 중 이 시간 동안 폰을 만지지 않으면 폰 화면만 꺼짐. 화면이 꺼져도 폰은 잠기지 않은 상태.\n\n켜는 법: 폰 화면 두 번 두드리기, 볼륨 위아래 동시에 누르기, 전원 버튼. 전화·허용 창이 뜨거나 모니터를 뽑아도 켜짐.\n\n셸 상주가 없으면 끄지 않고 어둡게만 표시</string>
+    <string name="settings_phone_screen_off_sub">모니터 연결 중 이 시간 동안 폰을 만지지 않으면 폰 화면만 꺼짐. 화면이 꺼져도 폰은 잠기지 않은 상태.\n\n켜는 법: 폰 화면 두 번 두드리기, 볼륨 위아래 동시에 누르기, 전원 버튼. 전화·알람이 울리거나 허용 창이 뜨거나 모니터를 뽑아도 켜짐. 소리와 진동을 모두 꺼 두면 일부 메신저 통화에는 켜지지 않음.\n\n셸 상주가 없거나 USB 디버깅이 켜진 것이 확인되지 않으면 끄지 않고 어둡게만 표시: Wi-Fi가 끊기면 다시 켤 방법이 사라질 수 있음</string>
     <string name="favourite_phone_screen">폰 화면 끄기</string>
     <string name="phone_dark_tile">폰 화면</string>
     <string name="phone_dark_hint">두 번 두드리면 켜짐</string>
@@ -1766,9 +1766,9 @@
     <string name="phone_dark_settling">모니터 연결 직후 — 몇 초 뒤 다시 시도</string>
     <string name="phone_dark_not_in_front">폰에 다른 화면이 떠 있음</string>
     <string name="phone_dark_phone_is_monitor">폰을 둘째 화면으로 사용 중</string>
-    <string name="phone_dark_call">통화 중</string>
+    <string name="phone_dark_call">통화 중이거나 전화·알람이 울림</string>
     <string name="phone_dark_asking">폰에 허용 창이 떠 있음</string>
-    <string name="phone_dark_stuck">폰 화면이 켜지지 않으면 전원 버튼 두 번 누르기</string>
+    <string name="phone_dark_stuck">폰 화면이 켜지지 않으면 전원 버튼을 누르고 3초 뒤 다시 누르기</string>
     <string name="cmd_phone_screen_off_title">폰 화면 끄기</string>
     <string name="cmd_phone_screen_off_desc">모니터가 연결된 동안 폰 화면만 끈다. 모니터는 그대로고 폰은 잠기지 않는다. 셸 상주가 없으면 끄는 대신 어둡게 한다.</string>
     <string name="cmd_phone_screen_on_title">폰 화면 켜기</string>
@@ -1776,4 +1776,9 @@
     <string name="cmd_phone_screen_status_title">폰 화면 상태</string>
     <string name="cmd_phone_screen_status_desc">폰 화면이 켜져 있는지, 어둡게인지, 꺼져 있는지와 저절로 끄기 설정.</string>
     <string name="cmd_phone_screen_now">폰 화면: %1$s\n저절로 끄기: %2$s</string>
+    <string name="phone_dark_dim_usb_off">어둡게 (USB 디버깅 꺼짐)</string>
+    <string name="phone_dark_dim_usb_unknown">어둡게 (USB 디버깅 확인 안 됨)</string>
+    <string name="phone_dark_dim_calls">어둡게 (전화 상태를 읽지 못함)</string>
+    <string name="settings_phone_screen_usb_off">USB 디버깅 꺼짐 — 어둡게만</string>
+    <string name="settings_phone_screen_usb_unknown">USB 디버깅 확인 안 됨 — 어둡게만</string>
 </resources>

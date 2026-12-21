@@ -7,6 +7,7 @@ import android.system.ErrnoException;
 import android.system.Os;
 import android.util.Log;
 
+import io.github.gjaku1031.pocketop.capability.Api;
 import io.github.gjaku1031.pocketop.text.NotShown;
 
 import java.io.ByteArrayOutputStream;
@@ -34,6 +35,8 @@ final class PanelHands {
     private static final int MAX_OUT = 1 << 20;
 
     private final String apk, pkg;
+    /** 진동 서비스의 바인더 (처음 물을 때 얻는다) */
+    private Object vibrator;
 
     /**
      * @param apk 지금 APK 경로
@@ -85,6 +88,28 @@ final class PanelHands {
             return (Boolean) Class.forName("android.os.IPowerManager").getMethod("isInteractive").invoke(power);
         } catch (ReflectiveOperationException e) {
             throw new IllegalStateException("isInteractive", e);
+        }
+    }
+
+    /**
+     * 폰이 지금 떨고 있는지. 앱에는 주지 않고 셸에는 준다 ({@code ACCESS_VIBRATOR_STATE}).
+     *
+     * @return 진동 모터 가운데 하나라도 돈다
+     */
+    @SuppressLint({"PrivateApi", "DiscouragedPrivateApi"})
+    boolean vibrating() {
+        try {
+            boolean many = Api.android12();
+            if (vibrator == null) {
+                IBinder b = (IBinder) Class.forName("android.os.ServiceManager").getMethod("getService", String.class).invoke(null, many ? "vibrator_manager" : "vibrator");
+                vibrator = Class.forName(many ? "android.os.IVibratorManagerService$Stub" : "android.os.IVibratorService$Stub").getMethod("asInterface", IBinder.class).invoke(null, b);
+            }
+            Class<?> c = Class.forName(many ? "android.os.IVibratorManagerService" : "android.os.IVibratorService");
+            if (!many) return (Boolean) c.getMethod("isVibrating").invoke(vibrator);
+            for (int id : (int[]) c.getMethod("getVibratorIds").invoke(vibrator)) if ((Boolean) c.getMethod("isVibrating", int.class).invoke(vibrator, id)) return true;
+            return false;
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException("isVibrating", e);
         }
     }
 
