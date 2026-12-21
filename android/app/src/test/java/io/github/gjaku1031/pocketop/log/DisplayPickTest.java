@@ -17,7 +17,7 @@ import java.util.List;
 
 /** 시스템 로그에서 화면의 줄만 고르고 가린다. 줄은 실제 꼴을 닮게 지어낸 것이다 */
 class DisplayPickTest {
-    private static String line(String tag, String text) { return "12-22 10:20:30.123  1234  1250 I " + tag + ": " + text; }
+    private static String line(String tag, String text) { return "12-22 10:20:30.123  1000  1234  1250 I " + tag + ": " + text; }
 
     /** 보고에 실릴 꼴: 고르기 뒤에 보고의 가리기까지 */
     private static String shown(String tag, String text) {
@@ -31,13 +31,12 @@ class DisplayPickTest {
             "SDM | HWCSession::CreatePluggableDisplays: Create pluggable display successful: SDM id 2",
             "SDM | HWCDisplay::SubmitDisplayConfig: Active configuration changed to: 3",
             "SDM | DisplayBase::SetActiveConfig: num_configs = 11",
-            "secdp | link training done, lanes 4",
+            "SDM | Create pluggable display successful",
             "SurfaceFlinger | External display initial mode 2560x1440 at 60.00 Hz",
             "SurfaceFlinger | setDesiredMode: Attempted to set mode on external display",
             "SurfaceFlinger | [ActiveConfig] Set mode 3",
             "HWComposer | onHotplug: connected",
             "Scheduler | setPacesetterDisplay: changed",
-            "DisplayManagerService | Display device removed: 1920 x 1080",
             "libc | Fatal signal 6 (SIGABRT), code -1 (SI_QUEUE) in tid 777 (surfaceflinger), pid 777 (surfaceflinger)",
             "libc | Fatal signal 11 (SIGSEGV), code 1 (SEGV_MAPERR), fault addr 0x0 in tid 801 (binder:801_2), pid 801 (composer-servic)"})
     void 화면의_줄은_그대로_담는다(String tag, String text) {
@@ -52,6 +51,10 @@ class DisplayPickTest {
             "DisplayManagerService | Brightness [0.42] reason changing to: 'manual'",
             "SDM | HWCSession::SetDisplayBrightness: level 0.42",
             "SDM | surface lcd state 2",
+            "SDM | 정한 낱말이 없는 모르는 줄",
+            "SDM | HWCSession:: Buffer handle is detected as null for layer: 지어낸 창",
+            "secdp | vendor:ZZZ, monitor:FAKE U2799X hotplug",
+            "DisplayDeviceRepository | Display device added: FAKE U2799X 모르는 꼴",
             "SDM | HWCSession::GetDisplayIdentificationData: EDID 00 ff ff ff",
             "SurfaceFlinger | pacesetter title=지어낸 문서",
             "libc | Fatal signal 11 (SIGSEGV), code 1 in tid 4321 (main), pid 4321 (om.example.bank)",
@@ -59,6 +62,13 @@ class DisplayPickTest {
             "PocketopKeys | 친 키 hotplug"})
     void 맞지_않는_줄은_버린다(String tag, String text) {
         assertNull(DisplayPick.pick(line(tag, text)));
+    }
+
+    /** 리뷰 재현: comm 은 패키지 이름의 끝 15자라, 이름에 composer 가 든 앱의 조각이 남았다 */
+    @ParameterizedTest
+    @ValueSource(strings = {"le.songcomposer", "m.fake.composer", "composer", "composer-servicX", "my surfaceflinger"})
+    void 이름에_composer_가_든_다른_앱의_죽음은_버린다(String name) {
+        assertNull(DisplayPick.pick(line("libc", "Fatal signal 11 (SIGSEGV), code 1 (SEGV_MAPERR), fault addr 0x0 in tid 4321 (" + name + "), pid 4321 (" + name + ")")));
     }
 
     @ParameterizedTest
@@ -98,7 +108,7 @@ class DisplayPickTest {
     void 개인_값은_가린다(String text, String gone) {
         String s = shown("SurfaceFlinger", text);
         assertFalse(s.contains(gone), s);
-        assertTrue(s.startsWith("12-22 10:20:30.123  1234  1250 I SurfaceFlinger: "), s);
+        assertTrue(s.startsWith("12-22 10:20:30.123  1000  1234  1250 I SurfaceFlinger: "), s);
     }
 
     @Test void MAC_주소는_가린다() {
@@ -106,18 +116,28 @@ class DisplayPickTest {
         assertFalse(shown("SDM", "hotplug " + mac + " ok").contains("5e:10"));
     }
 
-    @Test void 가린_뒤에도_해상도와_모드는_남는다() {
-        String s = shown("DisplayManagerService", "Display device added: DisplayDeviceInfo{\"FAKE U2799X\": uniqueId=\"local:4616378849748030981\", 2560 x 1440, modeId 7, renderFrameRate 60.000004, "
-                + "supportedModes [{id=7, width=2560, height=1440, fps=60.000004}, {id=8, width=2560, height=1440, fps=119.88}], address {port=5, model=0x401f2e3d4c5b}, "
-                + "deviceProductInfo DeviceProductInfo{name=FAKE U2799X, manufacturerPnpId=ZZZ, productId=99, modelYear=null}, state ON}");
-        for (String kept : new String[]{"2560 x 1440", "modeId 7", "fps=60.000004", "fps=119.88", "state ON"}) assertTrue(s.contains(kept), kept + " ← " + s);
-        for (String gone : new String[]{"U2799X", "4616378849748030981", "401f2e", "ZZZ"}) assertFalse(s.contains(gone), gone + " ← " + s);
+    /** 안드로이드 14 부터의 태그와 칸(brightnessMinimum). 이름에 따옴표가 든 모니터도 있다 */
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', quoteCharacter = '`', value = {"DisplayDeviceRepository | FAKE U2799X", "DisplayDeviceRepository | FAKE 27\" UHD", "DisplayManagerService | FAKE, 1920 x 1080, state ZZ\": x"})
+    void 화면_장치의_줄은_아는_칸만_담고_모니터_이름은_남지_않는다(String tag, String name) {
+        String s = shown(tag, "Display device added: DisplayDeviceInfo{\"" + name + "\": uniqueId=\"local:4616378849748030981\", 2560 x 1440, modeId 7, renderFrameRate 60.000004, defaultModeId 7, "
+                + "supportedModes [{id=7, width=2560, height=1440, fps=60.000004, alternativeRefreshRates=[]}, {id=8, width=2560, height=1440, fps=119.88}], density 160, "
+                + "address {port=5, model=0x401f2e3d4c5b}, deviceProductInfo DeviceProductInfo{name=" + name + ", manufacturerPnpId=ZZZ, productId=99, modelYear=null}, "
+                + "state ON, committedState ON, brightnessMinimum 0.0, brightnessMaximum 1.0, owner com.example.bank (uid 10321)}");
+        assertEquals(line(tag, "Display device added: 2560 x 1440 modeId 7 renderFrameRate 60.000004 defaultModeId 7 {id=7, width=2560, height=1440, fps=60.000004}"
+                + " {id=8, width=2560, height=1440, fps=119.88}"), s);
     }
 
+    /** 태그는 아무 앱이나 쓸 수 있다 */
+    @ParameterizedTest
+    @ValueSource(strings = {"12-22 10:20:30.123 10321  1234  1250 I SDM: HWCSession:: x", "12-22 10:20:30.123  1234  1250 I SDM: HWCSession:: x",
+            "12-22 10:20:30.123 10321  4321  4321 F libc: Fatal signal 6 (SIGABRT), code 0 in tid 1 (surfaceflinger), pid 1 (surfaceflinger)"})
+    void 시스템의_줄이_아니면_버린다(String l) { assertNull(DisplayPick.pick(l)); }
+
     @Test void 링크_속도와_클럭은_페어링_코드로_지워지지_않는다() {
-        assertTrue(shown("secdp", "link training done, lanes 4 rate 540000").endsWith("lanes 4 rate 540,000"));
-        assertTrue(shown("SDM", "mode clk: 497750 fps 119").endsWith("clk: 497,750 fps 119"));
-        assertFalse(shown("SDM", "코드 048213").contains("048213"));
+        assertTrue(shown("SDM", "HWCSession:: lanes 4 rate 540000").endsWith("lanes 4 rate 540,000"));
+        assertTrue(shown("SDM", "HWCSession:: mode clk: 497750 fps 119").endsWith("clk: 497,750 fps 119"));
+        assertFalse(shown("SDM", "hotplug 코드 048213").contains("048213"));
     }
 
     @Test void logcat_에는_적힌_태그만_청한다() {
