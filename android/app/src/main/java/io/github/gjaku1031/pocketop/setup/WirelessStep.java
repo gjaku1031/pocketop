@@ -1,5 +1,6 @@
 package io.github.gjaku1031.pocketop.setup;
 
+import io.github.gjaku1031.pocketop.pacesetter.Known;
 import io.github.gjaku1031.pocketop.pacesetter.PacesetterStatus;
 
 /**
@@ -19,7 +20,7 @@ public enum WirelessStep {
     PREPARING,
     /** 알림이 꺼져 있다: 코드를 넣을 답장 칸이 뜨지 않는다 */
     NO_NOTICES,
-    /** 개발자 옵션이 아직 없다 */
+    /** 개발자 옵션이 아직 없다 (확실히 알 때만: 모르면 페어링을 막지 않고 여는 법을 곁들인다, ADR-0076) */
     DEVELOPER,
     /** 알림의 답장 칸에서 코드를 기다린다 */
     CODE,
@@ -34,10 +35,10 @@ public enum WirelessStep {
      * @param paired    이미 페어링했다
      * @param ubuntu    우분투 1단계가 끝났다
      * @param notices   앱의 알림이 켜져 있다
-     * @param developer 폰의 개발자 옵션이 켜져 있다
+     * @param developer 폰의 개발자 옵션을 아는 만큼
      * @param pacer     모니터 맞추개의 지금 상태 (adb 까는 중·페어링 코드 기다림 등)
      */
-    public record Phone(boolean possible, boolean use, boolean paired, boolean ubuntu, boolean notices, boolean developer, PacesetterStatus pacer) { }
+    public record Phone(boolean possible, boolean use, boolean paired, boolean ubuntu, boolean notices, Known developer, PacesetterStatus pacer) { }
 
     /**
      * 사람이 다음에 할 일 하나를 고른다. 앞의 조건부터 본다: 안 됨 → 안 씀 → 됨 → 우분투 → 준비 → 알림 → 개발자 옵션.
@@ -52,7 +53,7 @@ public enum WirelessStep {
         if (!p.ubuntu) return NO_UBUNTU;
         if (p.pacer == PacesetterStatus.INSTALLING) return PREPARING;
         if (!p.notices) return NO_NOTICES;
-        if (!p.developer) return DEVELOPER;
+        if (p.developer == Known.OFF) return DEVELOPER;
         return p.pacer == PacesetterStatus.PAIRING ? CODE : PAIR;
     }
 }

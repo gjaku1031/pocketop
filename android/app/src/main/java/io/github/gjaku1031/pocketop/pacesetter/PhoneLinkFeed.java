@@ -2,10 +2,7 @@ package io.github.gjaku1031.pocketop.pacesetter;
 
 import android.content.Context;
 import android.content.SharedPreferences;
-import android.database.ContentObserver;
 import android.net.nsd.NsdManager;
-import android.os.Handler;
-import android.os.Looper;
 import android.util.Log;
 
 import io.github.gjaku1031.pocketop.settings.PocketopSettings;
@@ -55,10 +52,11 @@ public final class PhoneLinkFeed {
         link = new PhoneLink(adb.commands(), adb, ports, new PhoneLink.Host() {
             @Override public void later(long ms, Runnable r) { worker.schedule(r, ms, TimeUnit.MILLISECONDS); }
             @Override public void log(@NotShown("로그") String line) { Log.i(MonitorPacesetter.TAG, line); }
+            @Override public boolean mayTry() { return DebugFlags.of(app).mayTry(); }
+            @Override public void tried(PhoneLink.Reached r) { DebugFlags.of(app).tried(r.sawPort()); }
         });
-        WirelessDebugging.watch(app, new ContentObserver(new Handler(Looper.getMainLooper())) {
-            @Override public void onChange(boolean self) { if (!WirelessDebugging.on(app)) link.drop(); }
-        });
+        // 모르면 놓는다: 꺼졌으면 이미 끊긴 연결이고, 켜졌으면 붙어 있던 것이 없다
+        WirelessDebugging.watch(app, () -> { if (WirelessDebugging.known(app) != Known.ON) link.drop(); });
     }
 
     /**

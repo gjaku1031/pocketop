@@ -24,4 +24,17 @@ class PacesetterStatusTest {
         assertFalse(PacesetterStatus.WIRELESS_OFF.missesMonitor(true, true, true));
         assertTrue(PacesetterStatus.FAILED.missesMonitor(true, false, true));
     }
+
+    @Test
+    void 켜졌는지_모르면_꺼짐이나_켜져_있지만_이라고_하지_않는다() {
+        for (PacesetterStatus s : PacesetterStatus.values()) {
+            for (Known sure : new Known[]{Known.ON, Known.OFF}) assertEquals(s, PacesetterStatus.honest(s, sure), "알면 그대로");
+            boolean about = s == PacesetterStatus.WIRELESS_OFF || s == PacesetterStatus.NO_PORT;
+            assertEquals(about ? PacesetterStatus.WIRELESS_UNKNOWN : s, PacesetterStatus.honest(s, Known.UNKNOWN));
+        }
+        String said = PacesetterStatus.WIRELESS_UNKNOWN.message();
+        assertFalse(said.contains("꺼짐") || said.contains("켜져 있지만"), said);
+        assertTrue(PacesetterStatus.WIRELESS_UNKNOWN.missesMonitor(true, true, false), "꺼짐과 같은 무게로 알린다");
+        assertEquals(PacesetterFlow.RETRY_MS[0], PacesetterFlow.retryDelay(PacesetterStatus.WIRELESS_UNKNOWN, true, 0), "못 붙은 것과 같이 다시 건다");
+    }
 }

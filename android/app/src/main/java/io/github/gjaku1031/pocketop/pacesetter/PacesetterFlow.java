@@ -44,6 +44,7 @@ final class PacesetterFlow {
 
     /**
      * 걸 수 있는지 보는 것들 (운영은 MonitorPacesetter 가 기기에서 읽는다).
+     * wireless = 무선 디버깅에 붙어 볼 만하다 ({@link DebugFlags#mayReach}).
      * worker = 일꾼 상주가 살아 있다고 본다 (ADR-0073): 그러면 adb·페어링·무선 디버깅 없이 상주에게 맡긴다
      */
     record Conditions(boolean guest, boolean adb, boolean paired, boolean monitor, boolean wireless, boolean worker) {
@@ -410,7 +411,7 @@ final class PacesetterFlow {
      * attempt = 이번 모니터 연결에서 이미 다시 건 횟수. 접속 실패(NO_PORT)·FAILED 만, 모니터가 꽂혀 있을 때만.
      */
     static long retryDelay(PacesetterStatus s, boolean monitor, int attempt) {
-        if (!monitor || (s != PacesetterStatus.NO_PORT && s != PacesetterStatus.FAILED)) return -1;
+        if (!monitor || (s != PacesetterStatus.NO_PORT && s != PacesetterStatus.WIRELESS_UNKNOWN && s != PacesetterStatus.FAILED)) return -1;
         return attempt < RETRY_MS.length ? RETRY_MS[attempt] : -1;
     }
 

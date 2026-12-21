@@ -26,7 +26,8 @@ import java.nio.charset.StandardCharsets;
 public final class WorkerDoor {
     /** 상주가 문의 포트를 적는 파일 (셸만 쓰는 폴더, 앱이 읽을 수 있게 0644) */
     public static final String PORT_FILE = "/data/local/tmp/pocketop-worker.port";
-    /** 문 인사의 끝 숫자는 동사·답·확인의 꼴을 바꿀 때 올린다 (2: Keystore 서명, 3: 꽂는 순간의 일 넷·상주의 제 키). 숫자가 다른 상주는 인사에서 걸러져(닿지 않음) 모든 일이 셸 길로 간다 */
+    /** 문 인사의 끝 숫자는 동사·답·확인의 꼴을 바꿀 때 올린다 (2: Keystore 서명, 3: 꽂는 순간의 일 넷·상주의 제 키). 숫자가 다른 상주는 인사에서 걸러져(닿지 않음) 모든 일이 셸 길로 간다.
+     * 일을 더하기만 할 때는 올리지 않는다: 모르는 상주는 {@code err bad} 로 답하고 나머지 일은 그대로 한다 ({@link WorkerVerb#DEBUG_FLAGS}) */
     static final String HELLO = "POCKETOPWORK3", BIND = "worker";
     /** 앞 판(HMAC 토큰)의 문: 올라온 폰에서 남은 상주를 끝낼 때만 ({@code LegacyResident}) */
     static final String LEGACY_HELLO = "POCKETOPWORK1";

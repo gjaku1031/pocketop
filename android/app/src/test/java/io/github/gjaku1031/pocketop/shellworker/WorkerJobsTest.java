@@ -136,4 +136,12 @@ class WorkerJobsTest {
         for (int i = 0; i < 5; i++) assertTrue(l.allow(WorkerVerb.CHILD_LIMIT, 0));
         assertTrue(!l.allow(WorkerVerb.CHILD_LIMIT, 1));
     }
+
+    @Test void 디버깅_설정은_셋을_읽기만_한다() {
+        childOuts.addAll(List.of("0\n", "1\n", "null\n"));
+        WorkerDoor.Done d = jobs.run(WorkerRequest.of(WorkerVerb.DEBUG_FLAGS));
+        assertEquals(List.of(List.of("/system/bin/settings", "get", "global", "adb_enabled"), List.of("/system/bin/settings", "get", "global", "adb_wifi_enabled"),
+                List.of("/system/bin/settings", "get", "global", "development_settings_enabled")), ran);
+        assertEquals("pocketop-debug adb_enabled=0\npocketop-debug adb_wifi_enabled=1\npocketop-debug development_settings_enabled=null\n", d.out());
+    }
 }

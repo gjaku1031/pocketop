@@ -6,7 +6,6 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.SharedPreferences;
-import android.database.ContentObserver;
 import android.media.AudioManager;
 import android.os.Handler;
 import android.os.Looper;
@@ -23,6 +22,7 @@ import io.github.gjaku1031.pocketop.capability.Api;
 import io.github.gjaku1031.pocketop.door.DoorAuth;
 import io.github.gjaku1031.pocketop.input.KeyLocations;
 import io.github.gjaku1031.pocketop.input.KeyStroke;
+import io.github.gjaku1031.pocketop.pacesetter.Known;
 import io.github.gjaku1031.pocketop.pacesetter.MonitorPacesetter;
 import io.github.gjaku1031.pocketop.pacesetter.PhoneCommand;
 import io.github.gjaku1031.pocketop.pacesetter.WirelessDebugging;
@@ -302,12 +302,19 @@ public final class ShellInput {
      */
     public void typing(View field) { FieldHold.watch(field, up -> typing(field, up)); }
 
-    private final ContentObserver wirelessWatch = new ContentObserver(main) {
-        @Override public void onChange(boolean self) {
-            failed(null);   // 앞의 까닭은 바뀌기 전의 것이다
-            if (on() && WirelessDebugging.on(app)) main.postDelayed(() -> launch("무선 디버깅 켜짐", true), WIRELESS_MS);
-        }
-    };
+    private final Runnable wirelessWatch = this::wirelessChanged;
+
+    private void wirelessChanged() {
+        failed(null);   // 앞의 까닭은 바뀌기 전의 것이다
+        if (on() && WirelessDebugging.known(app) != Known.OFF) main.postDelayed(() -> launch("무선 디버깅 켜짐", true), WIRELESS_MS);
+    }
+
+    /**
+     * 셸에 다시 붙을 수 있게 됐다 (Wi-Fi 가 늦게 붙음, 메인 스레드): 켜 두었는데 상주에 붙어 있지 않으면 띄운다.
+     *
+     * @param why 로그에 적는 계기
+     */
+    public void shellBack(String why) { if (!residentAnswers()) launch(why, true); }
 
     /** 설정 '다른 앱을 열어도 모니터로' 가 바뀌었다 (설정 화면·명령·디버그, 메인 스레드). 켜면 상주를 띄워 붙고, 끄면 내린다 */
     public void switched() {
@@ -465,6 +472,8 @@ public final class ShellInput {
             if (done.ran()) prefs.edit().remove(LEGACY_TOKEN).apply();
             // 스스로 끈 동안이면 켜서 다시 띄운다. 이미 떠 있는 상주에 붙으면 그쪽이 다시 보고 켜지 않는다
             else io.github.gjaku1031.pocketop.pacesetter.WirelessAutoOff.of(app).needShell("입력 상주 · " + why);
+            String died = done.ran() ? io.github.gjaku1031.pocketop.pacesetter.EarlyExit.of(done.out()) : null;
+            if (died != null) Log.w(TAG, why + ": 입력 상주를 " + died);
             String line = why + " → " + statusLine(done);
             String unable = !done.ran() ? done.why() : InputShell.running(done.out()) ? null : Texts.get(R.string.shell_input_not_started);
             main.post(() -> {

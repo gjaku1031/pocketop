@@ -155,13 +155,21 @@ public final class PhoneShell {
         return PocketopSettings.wirelessUse(app) ? unable(app, record, adb) : Texts.get(R.string.shell_not_used);
     }
 
-    /** 쓰기로 했어도 붙어 볼 수 없는 까닭 (null = 붙어 본다) */
+    /** 쓰기로 했어도 붙어 볼 수 없는 까닭 (null = 붙어 본다). 켜졌는지 모르면 상주에게 묻느라 막힐 수 있다: 뒷 스레드에서만 */
     static String unable(Context app, PairingRecord record, GuestAdb adb) {
         if (!GuestAdb.guest()) return Texts.get(R.string.shell_no_guest);
         if (!adb.installed() || !record.paired())
             return Texts.get(R.string.shell_not_paired);
-        if (!WirelessDebugging.on(app)) return Texts.get(R.string.shell_wireless_off);
-        return null;
+        DebugFlags flags = DebugFlags.of(app);
+        Known wireless = flags.sure(DebugFlag.WIRELESS);
+        if (wireless == Known.OFF) return Texts.get(R.string.shell_wireless_off);
+        return wireless == Known.ON || flags.mayReach() ? null : Texts.get(R.string.shell_wireless_unknown);
+    }
+
+    /** 붙지 못한 까닭 (키 거절 말고). 켜졌는지 모르는 채 찾지 못했으면 껐다 켜라고 하지 않는다 */
+    static String unreached(Context app, PhoneLink.Reached reached) {
+        if (reached.sawPort()) return Texts.get(R.string.shell_port_dropped);
+        return Texts.get(WirelessDebugging.known(app) == Known.UNKNOWN ? R.string.shell_wireless_unknown : R.string.shell_no_port);
     }
 
     /** 붙어 셸을 끝날 때까지 돌린다. 끝난 까닭 */
@@ -175,7 +183,7 @@ public final class PhoneShell {
         try (use) {
             PhoneLink.Reached reached = use.connect(new ArrayList<>());
             if (!reached.ready()) {
-                if (!reached.rejected()) return Texts.get(reached.sawPort() ? R.string.shell_port_dropped : R.string.shell_no_port);
+                if (!reached.rejected()) return unreached(app, reached);
                 // 페어링함을 지우고 알리는 것은 기준 화면 일꾼이 직접 붙어 본 뒤에. 지워지면 다음부터 blocked 가 막아 붙어 보지 않는다
                 MonitorPacesetter.of(app).recheckPairing();
                 return Texts.get(R.string.shell_pairing_lost);

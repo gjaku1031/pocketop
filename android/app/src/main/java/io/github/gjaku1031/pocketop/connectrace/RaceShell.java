@@ -33,7 +33,7 @@ final class RaceShell {
     static String launch(String apk, int hz, int pollUs, String pkg, int pocketopUid, int epoch) {
         // 비밀은 넘기지 않는다: 패키지 이름으로 앱의 공개 키를 받고, 상주는 제 키를 스스로 만든다 (ADR-0074). Pocketop uid 는 클립보드 문이 받을 상대
         return "trap '' HUP; " + main(apk, ConnectRaceMain.RUN + " " + hz + " " + pollUs + " " + quote(apk) + " " + quote(pkg) + " " + pocketopUid + " " + epoch)
-                + " </dev/null >/dev/null 2>&1 & sleep 2; " + status(apk);
+                + " </dev/null >/dev/null 2>&1" + io.github.gjaku1031.pocketop.pacesetter.EarlyExit.watch(2) + "; " + status(apk);
     }
 
     static String stop(String apk) { return main(apk, ConnectRaceMain.STOP); }

@@ -411,7 +411,7 @@ class DebugCommandsTest {
     @Test
     void 꺼진_무선_디버깅을_gui_wireless_로_켜지_못한다() {
         wirelessOn = false;
-        assertEquals("gui wireless → 실패: 무선 디버깅이 꺼져 있음 (켜기는 폰 화면에서만)", run("gui", "wireless 10"));
+        assertEquals("gui wireless → 실패: 무선 디버깅이 꺼져 있거나 켜졌는지 모름 (켜기는 폰 화면에서만)", run("gui", "wireless 10"));
         assertTrue(did.isEmpty(), did.toString());
     }
 

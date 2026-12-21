@@ -237,7 +237,7 @@ SurfaceFlinger 의 `--timestats` 와 `debug moon frames` 의 기록(최근 68초
 | 끝 줄 | 할 일 |
 |---|---|
 | `NOT_PAIRED` | 페어링이 풀렸다. 다시 페어링한다 ([F-47](FINDINGS.md#f-47)) |
-| 포트를 못 찾음, `Connection refused` | 무선 디버깅이 꺼졌거나 포트가 바뀌었다. 껐다 켠다. 앱은 mDNS 로 듣고, 안 들리면 127.0.0.1 을 훑는다 (로그 `PocketopPacesetter` 의 `127.0.0.1 훑기`) |
+| 포트를 못 찾음, `Connection refused` | 무선 디버깅이 꺼졌거나 포트가 바뀌었다. 껐다 켠다. 앱은 mDNS 를 1초 듣고, 안 들리면 127.0.0.1 을 훑고, 그래도 없으면 3초 더 듣는다 (로그 `PocketopPacesetter` 의 `127.0.0.1 훑기`) |
 | `sfdo` 없음 | 이 폰은 안 된다 (Android 17 계열에만 있다) |
 
 손으로 풀기: `adb shell sfdo reset-forced-pacesetter`.
@@ -251,6 +251,10 @@ SurfaceFlinger 의 `--timestats` 와 `debug moon frames` 의 기록(최근 68초
 | 붙고 끊은 때 | logcat `PocketopPacesetter` 의 `무선 디버깅에 붙음`·`무선 디버깅 연결을 닫음` | 모니터를 꽂은 뒤 한 번 붙고, 뺀 뒤 30초쯤에 닫는다 |
 | 알림이 뜬 횟수 | `adb logcat -b events -d -v time -s notification_enqueue` 에서 `android,62,` 가 든 줄 | 62 가 "무선 디버깅 연결됨" 의 번호다 (AOSP 의 `NOTE_ADB_WIFI_ACTIVE`). 줄 끝의 `0` 은 새로 뜬 것이다 |
 | 키가 풀리는 시간 | `adb shell settings get global adb_allowed_connection_time` | `0` 이면 안 풀린다. 앱이 넣으면 `adb 키가 풀리는 시간 … → 0` 이 남는다 |
+| 이 폰이 디버깅 설정을 앱에 가리나 | `pocketop status` 의 `Debugging settings as apps see them` (안드로이드 17 이상에만 나온다) | `readable` 은 읽힌다, `hidden` 은 켜져 있는데 앱에는 0 이다. `not known` 은 꺼져 있거나 상주가 없어 가를 수 없다: 그 디버깅을 켠 채 다시 본다 ([ADR-0076](adr/0076-debug-settings-may-be-hidden.md)) |
+| 모르는 채 붙어 보기를 쉼 | logcat `PocketopPacesetter` 의 `무선 디버깅이 켜졌는지 모르고 얼마 전에 못 붙었다: 쉬는 중` | 헛되이 두드리지 않게 4초부터 두 배로 1시간까지 쉰다. 무선 디버깅을 껐다 켜거나 모니터를 다시 꽂으면 바로 붙어 본다 |
+| Wi-Fi 가 늦게 붙음 | 같은 로그의 `Wi-Fi 가 붙었는데 … 답하지 않음 → 상주를 다시 띄움` | 상주가 다 살아 있으면 아무 줄도 없다 |
+| 상주가 뜨자마자 죽음 | 상주마다의 로그에 `띄운 직후 신호 N 로 죽음`·`띄운 직후 끝남 (끝 코드 N)` | 같은 상주가 이미 떠 있어 물러난 것(0)은 남기지 않는다 |
 
 개발 컴퓨터가 무선으로 붙어 있으면 그 키도 같은 모음에 든다. 모음이 비지 않으므로 앱이 붙었다 끊어도 알림이 뜨지 않는다: 알림을 셀 때는 USB 로 붙거나 떼어 두고 나중에 기록을 읽는다.
 
@@ -264,7 +268,7 @@ SurfaceFlinger 의 `--timestats` 와 `debug moon frames` 의 기록(최근 68초
 | 다시 띄우려고 켬 | 같은 로그의 `… 가 답하지 않음 → 다시 띄우려고 무선 디버깅을 켬` | 꺼진 동안 상주가 죽었거나 새 APK·새 목표 주사율이라 셸이 필요했다. 45초 뒤 다시 끈다. `N번 잇달아 켰음 → M초 뒤 다시 봄` 은 고리를 막으려 물러선 것이다. 켤 때 머리줄과 모니터 구석에 "셸 상주를 다시 띄우려고 무선 디버깅을 잠깐 켬" 이 뜬다 |
 | 끄니 죽음 | `끈 뒤 일꾼 상주 답하지 않음 → 이 폰에 표시` | 이 폰에서는 더 끄지 않는다. 표시를 지우려면 `settings set wirelessAutoOff off` 뒤 `on` |
 | 설정 줄 | 설정 › 연결과 권한 › 무선 디버깅 | 꺼 둔 동안 "준비됨 · 무선 디버깅은 꺼 둠" (스위치는 '쓰기' 라 켜진 채). 폰 설정에서 바꾼 무선·USB 디버깅은 줄이 보이는 동안 바로 비친다 |
-| USB 디버깅 꺼짐 | `하지 않음 — USB 디버깅 꺼짐`, `pocketop status` 의 `Wireless debugging: On · kept on because USB debugging is off` | USB·무선 디버깅이 둘 다 꺼지면 안드로이드가 adbd 를 멈추고 셸 상주도 함께 죽는다 (AOSP `AdbService.stopAdbd`, S24U 12-21 에서 사람이 끄자 상주 셋이 새 pid 로 다시 뜸). 그래서 끄지 않고, 사람이 끈 뒤 상주가 죽어도 스스로 켜지 않는다 (`USB 디버깅 꺼짐 → 켜지 않음`). 줄은 그냥 "준비됨", 이유는 ⓘ 에만. USB 디버깅을 권하지 않는다 (은행 앱 등이 싫어한다) |
+| USB 디버깅 꺼짐 | `하지 않음 — USB 디버깅 꺼짐`, `pocketop status` 의 `Wireless debugging: On · kept on because USB debugging is off` | USB·무선 디버깅이 둘 다 꺼지면 안드로이드가 adbd 를 멈추고 셸 상주도 함께 죽는다 (AOSP `AdbService.stopAdbd`, S24U 12-21 에서 사람이 끄자 상주 셋이 새 pid 로 다시 뜸). 그래서 끄지 않고, 사람이 끈 뒤 상주가 죽어도 스스로 켜지 않는다 (`USB 디버깅 꺼짐 → 켜지 않음`). `USB 디버깅이 켜졌는지 모름` 은 안드로이드 17 이 값을 가리고 상주도 답하지 않은 것이다: 이때도 끄지 않는다. 줄은 그냥 "준비됨", 이유는 ⓘ 에만. USB 디버깅을 권하지 않는다 (은행 앱 등이 싫어한다) |
 
 ## 연결 순간 경주
 

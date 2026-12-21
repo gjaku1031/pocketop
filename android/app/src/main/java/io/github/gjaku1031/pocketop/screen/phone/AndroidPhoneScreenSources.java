@@ -149,18 +149,18 @@ final class AndroidPhoneScreenSources {
                     race.addHeldObserver(c);
                     return () -> race.removeHeldObserver(c);
                 }),
-                // 자식 프로세스 한도 (데스크탑 타일): 무선 디버깅이 켜져 있으면 꽂을 때 풀리므로 열린 것으로 본다. 무선 디버깅은 타일·개발자 옵션·
+                // 자식 프로세스 한도 (데스크탑 타일): 무선 디버깅이 켜져 있으면 꽂을 때 풀리므로 열린 것으로 본다 (모르면 막지 않는다, ADR-0076). 무선 디버깅은 타일·개발자 옵션·
                 // 시스템 어느 쪽이 바꿔도, 한도 설정은 앱·셸이 써도 알린다. 개발자 옵션 스위치(시스템 속성)는 들을 길이 없어 다른 바뀜 때 다시 읽는다.
                 // 쓰기 설정의 바뀜은 위 설정 원천이 알린다
                 source(() -> new PhoneScreenGather.DesktopLimit(io.github.gjaku1031.pocketop.childlimit.ChildProcessLimit.gate(
-                        io.github.gjaku1031.pocketop.childlimit.ChildProcessLimitKeeper.of(act).status(), PocketopSettings.wirelessUse(act) && WirelessDebugging.on(act)),
+                        io.github.gjaku1031.pocketop.childlimit.ChildProcessLimitKeeper.of(act).status(), PocketopSettings.wirelessUse(act) && WirelessDebugging.known(act) != io.github.gjaku1031.pocketop.pacesetter.Known.OFF),
                         io.github.gjaku1031.pocketop.capability.Api.android14()), c -> {
                     android.database.ContentObserver o = new android.database.ContentObserver(h) {
                         @Override public void onChange(boolean self) { c.run(); }
                     };
-                    WirelessDebugging.watch(act, o);
+                    Runnable un = watchFlags(act, c);
                     act.getContentResolver().registerContentObserver(android.provider.Settings.Global.getUriFor(io.github.gjaku1031.pocketop.childlimit.ChildProcessLimit.SETTING), false, o);
-                    return () -> act.getContentResolver().unregisterContentObserver(o);
+                    return () -> { un.run(); act.getContentResolver().unregisterContentObserver(o); };
                 }),
                 source(() -> NoticeBoard.of(AndroidNotices.of(act).notices), c -> {
                     AndroidNotices.of(act).notices.addObserver(c);
@@ -183,13 +183,9 @@ final class AndroidPhoneScreenSources {
                     io.github.gjaku1031.pocketop.shellinput.ShellInput input = io.github.gjaku1031.pocketop.shellinput.ShellInput.of(act);
                     input.watchNotice(c);
                     // 무선 디버깅 줄: 폰 설정·빠른 타일에서 바꾼 무선 디버깅과 USB 디버깅을 바로 비춘다 (USB 디버깅이 꺼져 있으면 스스로 끄기가 쉰다)
-                    android.database.ContentObserver adb = new android.database.ContentObserver(h) {
-                        @Override public void onChange(boolean self) { c.run(); }
-                    };
-                    WirelessDebugging.watch(act, adb);
-                    act.getContentResolver().registerContentObserver(android.provider.Settings.Global.getUriFor(android.provider.Settings.Global.ADB_ENABLED), false, adb);
+                    Runnable adb = watchFlags(act, c);
                     return () -> {
-                        act.getContentResolver().unregisterContentObserver(adb);
+                        adb.run();
                         input.unwatchNotice(c);
                         AndroidNotices.of(act).skip.removeObserver(c);
                         updates.removeObserver(c);
@@ -197,6 +193,19 @@ final class AndroidPhoneScreenSources {
                         install.removeListener(l);
                     };
                 }));
+    }
+
+    /** 무선·USB 디버깅이 바뀌거나, 가려진 값을 앱이 새로 알게 될 때 c. 돌려준 것을 부르면 그만 듣는다 */
+    private static Runnable watchFlags(PocketopActivity act, Runnable c) {
+        io.github.gjaku1031.pocketop.pacesetter.DebugFlags flags = io.github.gjaku1031.pocketop.pacesetter.DebugFlags.of(act);
+        flags.watch(io.github.gjaku1031.pocketop.pacesetter.DebugFlag.WIRELESS, c);
+        flags.watch(io.github.gjaku1031.pocketop.pacesetter.DebugFlag.USB, c);
+        flags.onTold(c);
+        return () -> {
+            flags.unwatch(io.github.gjaku1031.pocketop.pacesetter.DebugFlag.WIRELESS, c);
+            flags.unwatch(io.github.gjaku1031.pocketop.pacesetter.DebugFlag.USB, c);
+            flags.offTold(c);
+        };
     }
 
     /** 꽂힌 것은 보이는데 모니터가 없는지. 폰 화면이 보이는 동안만 센다 */
@@ -246,7 +255,7 @@ final class AndroidPhoneScreenSources {
         io.github.gjaku1031.pocketop.notice.UnlockSkip skip = AndroidNotices.of(act).skip;
         return new SettingsPage.Values(act.getSharedPreferences("pocketop", android.content.Context.MODE_PRIVATE).getAll(), themes,
                 skip.devBuild(), skip.on(), BuildConfig.VERSION_NAME, io.github.gjaku1031.pocketop.update.Updater.get(act).line(),
-                new SettingsPage.Connection(WirelessDebugging.on(act), io.github.gjaku1031.pocketop.pacesetter.MonitorPacesetter.of(act).pairing(),
+                new SettingsPage.Connection(WirelessDebugging.known(act), io.github.gjaku1031.pocketop.pacesetter.MonitorPacesetter.of(act).pairing(),
                         io.github.gjaku1031.pocketop.pacesetter.MonitorPacesetter.of(act).status(),
                         io.github.gjaku1031.pocketop.shellinput.ShellInput.of(act).failure(),
                         io.github.gjaku1031.pocketop.pacesetter.WirelessAutoOff.of(act).keepsOff(),

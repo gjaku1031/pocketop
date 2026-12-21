@@ -31,6 +31,9 @@ import io.github.gjaku1031.pocketop.notice.AndroidNotices;
 import io.github.gjaku1031.pocketop.screen.notice.PhoneModal;
 import io.github.gjaku1031.pocketop.pacesetter.Monitor;
 import io.github.gjaku1031.pocketop.pacesetter.MonitorFeed;
+import io.github.gjaku1031.pocketop.pacesetter.DebugFlag;
+import io.github.gjaku1031.pocketop.pacesetter.DebugFlags;
+import io.github.gjaku1031.pocketop.pacesetter.Known;
 import io.github.gjaku1031.pocketop.pacesetter.MonitorPacesetter;
 import io.github.gjaku1031.pocketop.pacesetter.PacesetterStatus;
 import io.github.gjaku1031.pocketop.pacesetter.SecureSettingsGrant;
@@ -352,18 +355,20 @@ public class GuideActivity extends Activity {
     /**
      * 무선 디버깅 단계가 읽는 것 모두.
      * @param detail  페어링 일꾼의 마지막 설명 (실패한 까닭)
-     * @param on      폰의 무선 디버깅이 켜져 있다
+     * @param on      폰의 무선 디버깅을 아는 만큼
+     * @param developer 폰의 개발자 옵션을 아는 만큼
      * @param limited 자식 프로세스 한도가 아직 있다
      * @param granted 재부팅 뒤 무선 디버깅을 다시 켤 권한을 받았다
      */
-    private record Wireless(WirelessStep step, PacesetterStatus pacer, String detail, boolean on, boolean limited, boolean granted) { }
+    private record Wireless(WirelessStep step, PacesetterStatus pacer, String detail, Known on, Known developer, boolean limited, boolean granted) { }
 
     private Wireless wirelessLook() {
         MonitorPacesetter p = MonitorPacesetter.of(this);
+        Known developer = DebugFlags.of(this).known(DebugFlag.DEVELOPER);
         WirelessStep step = WirelessStep.of(new WirelessStep.Phone(!Capabilities.of(this).table().get(Capability.WIRELESS_DEBUGGING).no(), PocketopSettings.wirelessUse(this),
                 p.pairing() == MonitorPacesetter.Pairing.PAIRED, GuestState.read().stage1Done(), PermissionRows.notificationsOn(this),
-                Settings.Global.getInt(getContentResolver(), Settings.Global.DEVELOPMENT_SETTINGS_ENABLED, 0) == 1, p.status()));
-        return new Wireless(step, p.status(), p.detail(), WirelessDebugging.on(this), ChildProcessLimitKeeper.of(this).status().limited(),
+                developer, p.status()));
+        return new Wireless(step, p.status(), p.detail(), WirelessDebugging.known(this), developer, ChildProcessLimitKeeper.of(this).status().limited(),
                 checkSelfPermission(SecureSettingsGrant.PERMISSION) == PackageManager.PERMISSION_GRANTED);
     }
 
@@ -380,8 +385,7 @@ public class GuideActivity extends Activity {
         boolean developerWay = Api.android14();
         para(Texts.get(developerWay ? R.string.guide_wireless_intro_developer : R.string.guide_wireless_intro));
         // 개발자 옵션이 숨어 있으면 열 화면이 없다: 그때는 아래 DEVELOPER 칸이 먼저 켜는 법을 보인다
-        boolean developerShown = Settings.Global.getInt(getContentResolver(), Settings.Global.DEVELOPMENT_SETTINGS_ENABLED, 0) == 1;
-        if (developerWay && developerShown && look.limited && look.step != WirelessStep.DONE) pill(R.string.guide_desktop_open_developer, false, this::openDeveloperOptions);
+        if (developerWay && look.developer != Known.OFF && look.limited && look.step != WirelessStep.DONE) pill(R.string.guide_desktop_open_developer, false, this::openDeveloperOptions);
         switch (look.step) {
             case IMPOSSIBLE: warn(Capabilities.of(this).table().get(Capability.WIRELESS_DEBUGGING).why()); break;
             case NOT_USED:
@@ -412,20 +416,25 @@ public class GuideActivity extends Activity {
     private void wirelessDone(Wireless look) {
         body(views.heading(Texts.get(R.string.settings_pair_done)));
         if (look.limited) {
-            if (look.on) para(Texts.get(R.string.guide_wireless_limit_wait));
-            else warn(PacesetterStatus.WIRELESS_OFF.message());
+            if (look.on == Known.ON) para(Texts.get(R.string.guide_wireless_limit_wait));
+            else warn((look.on == Known.OFF ? PacesetterStatus.WIRELESS_OFF : PacesetterStatus.WIRELESS_UNKNOWN).message());
         } else para(Texts.get(R.string.guide_wireless_limit_ok));
         para(Texts.get(look.granted ? R.string.guide_wireless_return_ok : R.string.guide_wireless_return_wait));
-        if (!look.on) pill(R.string.guide_open_developer, false, () -> MonitorPacesetter.of(this).openWirelessDebugging());
+        if (look.on != Known.ON) pill(R.string.guide_open_developer, false, () -> MonitorPacesetter.of(this).openWirelessDebugging());
         nextButton(R.string.guide_next);
     }
 
     private void developer() {
         para(Texts.get(R.string.guide_developer_text));
+        developerHow(true);
+    }
+
+    /** 개발자 옵션을 켜는 자리의 그림과 단추 */
+    private void developerHow(boolean first) {
         GuideViews.Line build = line(R.string.guide_developer_build, R.string.guide_developer_tap);
         // 삼성만 한 칸 더 들어간다
         page.body().addView(Build.MANUFACTURER.equalsIgnoreCase("samsung") ? views.picture(line(R.string.guide_developer_software, R.string.guide_tap), build) : views.picture(build));
-        pill(R.string.guide_developer_open, true, () -> open(new Intent(Settings.ACTION_DEVICE_INFO_SETTINGS)));
+        pill(R.string.guide_developer_open, first, () -> open(new Intent(Settings.ACTION_DEVICE_INFO_SETTINGS)));
     }
 
     private void pairing(Wireless look) {
@@ -436,6 +445,11 @@ public class GuideActivity extends Activity {
         para(look.step == WirelessStep.CODE ? PacesetterStatus.PAIRING.message() : Texts.get(R.string.guide_pair_text));
         page.body().addView(views.picture(line(R.string.home_wireless, R.string.guide_pair_tap_on), line(R.string.guide_pair_row, R.string.guide_tap),
                 line(R.string.guide_pair_notice, R.string.guide_pair_tap_code)));
+        para(Texts.get(R.string.guide_pair_always));
+        if (look.developer != Known.UNKNOWN) return;
+        // 개발자 옵션이 켜졌는지 앱이 읽지 못한다 (ADR-0076): 막지 않고 켜는 법을 곁들인다
+        para(Texts.get(R.string.guide_developer_unknown));
+        developerHow(false);
     }
 
     private void pair() {

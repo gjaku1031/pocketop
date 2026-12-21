@@ -3,11 +3,9 @@ package io.github.gjaku1031.pocketop.pacesetter;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
-import android.database.ContentObserver;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
-import android.provider.Settings;
 import android.util.Log;
 
 import io.github.gjaku1031.pocketop.R;
@@ -29,14 +27,14 @@ import java.util.concurrent.Executors;
  * <ul>
  * <li>끄는 때 ({@link Trigger}): 일꾼 상주를 셸로 띄운 직후, Pocketop 이 시작하거나 모니터가 꽂혔을 때 지금 APK 의 일꾼 상주가 이미 떠 있으면,
  *     설정을 켰을 때, 상주를 다시 띄우려고 스스로 켠 뒤, 사람이 켠 뒤 {@value #HAND_MS}ms 가 지났을 때다. 계기가 겹치면 마지막 것 하나만 본다.</li>
- * <li>조건 ({@link #blocker}): 설정이 켜져 있고, 이 폰에서 끄면 상주가 죽는다는 표시가 없고, USB 디버깅이 켜져 있고(꺼져 있으면 adbd 가
- *     내려가 상주가 죽을 수 있다), 무선 디버깅이 켜져 있고, 페어링 중이 아니고, 사람이 방금 켜지 않았고,
+ * <li>조건 ({@link #blocker}): 설정이 켜져 있고, 이 폰에서 끄면 상주가 죽는다는 표시가 없고, USB 디버깅이 <b>확실히</b> 켜져 있고(꺼져 있으면 adbd 가
+ *     내려가 상주가 죽을 수 있다. 안드로이드 17 은 값을 가릴 수 있어, 모르면 끄지 않는다: ADR-0076), 무선 디버깅이 켜져 있고, 페어링 중이 아니고, 사람이 방금 켜지 않았고,
  *     쓰는 상주가 다 답하고({@link Host#residentMissing}: 띄우는 중이면 아직 답하지 않는다), 설정 권한이 있다.</li>
  * <li>끈 뒤 {@value #CHECK1_MS}ms·{@value #CHECK2_MS}ms 에 일꾼 상주에게 묻는다. 답이 없으면 이 폰에 표시({@value #KILLS})를 남기고
  *     무선 디버깅을 다시 켜고 상주를 다시 띄운다. 그 뒤로는 스스로 끄지 않는다. 머리줄에 알린다. 바쁨·횟수 넘김은 산 것으로 보고,
  *     앱의 서명 키를 못 써 물어보지 못하면 다음 확인을 기다린다 (끝까지 모르면 표시 없이 되돌린다). 설정을 다시 켜면 표시를 지운다.</li>
  * <li>꺼진 동안 상주를 셸로 띄워야 하면({@link #needShell}: 상주가 죽음, 새 APK, 목표 주사율이 바뀜) {@value #VERIFY_MS}ms 뒤 상주를 다시 보고,
- *     하나라도 답하지 않으면 스스로 켠다. USB 디버깅이 꺼져 있으면 켜지 않는다: 켠 뒤 다시 끌 수 없어, 사람이 끈 것을 되돌리기만 한다. 켜지면 상주를 띄우는 길(무선 디버깅 켜짐을 듣는 쪽)이 돌고, {@value #RELAUNCH_MS}ms 뒤 다시 끌지 본다.
+ *     하나라도 답하지 않으면 스스로 켠다. USB 디버깅이 꺼져 있거나 모르면 켜지 않는다: 켠 뒤 다시 끌 수 없어, 사람이 끈 것을 되돌리기만 한다. 켜지면 상주를 띄우는 길(무선 디버깅 켜짐을 듣는 쪽)이 돌고, {@value #RELAUNCH_MS}ms 뒤 다시 끌지 본다.
  *     설정 권한이 없으면 지금처럼 켜 달라고 알린다. 고리가 돌지 않게 스스로 켜는 사이를 잇달수록 늘린다 ({@link #gap}, {@link #streakNow}).</li>
  * <li>사람이 켠 것(개발자 옵션·가이드·'무선 디버깅' 스위치·페어링)은 {@value #HAND_MS}ms 동안 끄지 않는다. 앱이 켠 것과는 켜기 직전의 표시로 가른다.</li>
  * <li>스스로 끈 것은 폰을 다시 켠 뒤의 다시 켜기({@link WirelessReturn})에 표시를 남기지 않는다: 다음 부팅에 다시 켜지고, 상주를 띄운 뒤 다시 끈다.</li>
@@ -130,7 +128,8 @@ public final class WirelessAutoOff {
     /** 스스로 켠 때와 잇단 횟수 */
     private long lastOnAt = -1;
     private int streak;
-    private boolean started, wasOn;
+    private boolean started;
+    private Known was = Known.UNKNOWN;
 
     private WirelessAutoOff(Context app) { this.app = app; }
 
@@ -139,19 +138,21 @@ public final class WirelessAutoOff {
      *
      * @param setting  설정이 켜져 있다
      * @param killed   이 폰에서 끄니 상주가 죽었다는 표시가 있다
-     * @param usb      USB 디버깅이 켜져 있다
-     * @param wireless 무선 디버깅이 켜져 있다
+     * @param usb      USB 디버깅을 아는 만큼. 모르면 끄지 않는다: 잘못 끄면 상주가 모두 죽는다
+     * @param wireless 무선 디버깅을 아는 만큼
      * @param pairing  페어링 중이다
      * @param byHand   사람이 방금 켰다 ({@link #byHand})
      * @param missing  답하지 않는 상주 (다 답하면 null)
      * @param granted  {@code WRITE_SECURE_SETTINGS} 가 있다
      * @return 끄면 null, 아니면 로그에 적을 까닭
      */
-    static String blocker(boolean setting, boolean killed, boolean usb, boolean wireless, boolean pairing, boolean byHand, String missing, boolean granted) {
+    static String blocker(boolean setting, boolean killed, Known usb, Known wireless, boolean pairing, boolean byHand, String missing, boolean granted) {
         if (!setting) return "설정 꺼짐";
         if (killed) return "이 폰은 끄면 상주가 죽음 (표시 있음)";
-        if (!usb) return "USB 디버깅 꺼짐 (끄면 adbd 가 내려갈 수 있다)";
-        if (!wireless) return "무선 디버깅이 이미 꺼짐";
+        if (usb == Known.OFF) return "USB 디버깅 꺼짐 (끄면 adbd 가 내려갈 수 있다)";
+        if (wireless == Known.OFF) return "무선 디버깅이 이미 꺼짐";
+        if (usb == Known.UNKNOWN) return "USB 디버깅이 켜졌는지 모름 (안드로이드가 값을 가릴 수 있고 상주도 답하지 않음)";
+        if (wireless == Known.UNKNOWN) return "무선 디버깅이 켜졌는지 모름";
         if (pairing) return "페어링 중";
         if (byHand) return "사람이 방금 켬";
         if (missing != null) return missing + "가 답하지 않음 (띄우는 중이거나 없음)";
@@ -167,6 +168,16 @@ public final class WirelessAutoOff {
      * @return 끄지 않는 동안이다
      */
     static boolean byHand(long now, long handAt) { return handAt >= 0 && now - handAt < HAND_MS; }
+
+    /**
+     * 설정이 바뀌었다는 소식을 사람이 켠 것으로 볼지. 켜졌는지 모르면 켠 것으로 본다: 방금 켠 것을 끄는 것보다 10분 늦게 끄는 것이 낫다.
+     *
+     * @param was  바뀌기 전에 알던 것
+     * @param now  지금 아는 것
+     * @param self 앱이 켠다고 표시한 동안이다
+     * @return 사람이 켰다고 본다
+     */
+    static boolean turnedOnByHand(Known was, Known now, boolean self) { return !self && now != Known.OFF && was != Known.ON; }
 
     /**
      * 잇단 스스로 켜기의 횟수: 오래 켜지 않았으면 잊는다.
@@ -213,17 +224,15 @@ public final class WirelessAutoOff {
     public void start() {
         if (started) return;
         started = true;
-        wasOn = WirelessDebugging.on(app);
-        WirelessDebugging.watch(app, wirelessWatch);
+        was = wireless();
+        WirelessDebugging.watch(app, () -> {
+            Known now = wireless();
+            if (turnedOnByHand(was, now, SystemClock.elapsedRealtime() <= selfUntil)) handOn("개발자 옵션이나 다른 앱에서 켬");
+            was = now;
+        });
+        // 바뀐 것이 아니라 상주에게 들어 알게 된 것: 다음에 바뀔 때 견줄 값만 고친다
+        DebugFlags.of(app).onTold(() -> was = wireless());
     }
-
-    private final ContentObserver wirelessWatch = new ContentObserver(main) {
-        @Override public void onChange(boolean self) {
-            boolean now = WirelessDebugging.on(app);
-            if (now && !wasOn && SystemClock.elapsedRealtime() > selfUntil) handOn("개발자 옵션이나 다른 앱에서 켬");
-            wasOn = now;
-        }
-    };
 
     /**
      * 앱이 곧 무선 디버깅을 켠다 (메인 스레드): 그 켜짐을 사람이 켠 것으로 보지 않는다. 폰을 다시 켠 뒤의 다시 켜기({@link WirelessReturn})가 부른다
@@ -281,10 +290,11 @@ public final class WirelessAutoOff {
     public void needShell(String why) {
         main.post(() -> {
             if (verifying || !PocketopSettings.wirelessAutoOff(app) || !PocketopSettings.wirelessUse(app) || !AndroidWirelessReturn.paired(app)
-                    || WirelessDebugging.on(app)) return;
+                    || wireless() == Known.ON) return;
             verifying = true;
             main.postDelayed(() -> worker.execute(() -> {
                 String missing = host().residentMissing();
+                DebugFlags.of(app).refresh();
                 main.post(() -> { verifying = false; relaunch(why, missing); });
             }), VERIFY_MS);
         });
@@ -298,33 +308,32 @@ public final class WirelessAutoOff {
      * @return 맡고 있다
      */
     public boolean keepsOff() {
-        return PocketopSettings.wirelessAutoOff(app) && !prefs().getBoolean(KILLS, false) && usbDebugging() && ShellWorker.of(app).alive();
+        return PocketopSettings.wirelessAutoOff(app) && !prefs().getBoolean(KILLS, false) && usb() == Known.ON && ShellWorker.of(app).alive();
     }
 
     /**
-     * 스스로 끄기가 USB 디버깅이 꺼져 있어서만 쉬는가: 설정이 켜져 있고 "끄니 죽음" 표시가 없는데 USB 디버깅이 꺼져 있다. 싸다 (아무 스레드).
+     * 스스로 끄기가 USB 디버깅 때문에만 쉬는가: 설정이 켜져 있고 "끄니 죽음" 표시가 없는데 USB 디버깅이 꺼져 있거나 켜졌는지 모른다. 싸다 (아무 스레드).
      * AOSP {@code AdbService.stopAdbd} 는 USB·무선 디버깅이 둘 다 꺼질 때 {@code ctl.stop adbd} 를 하고, init 이 adbd 서비스를 멈추면
      * 그 아래에서 뜬 셸 상주도 함께 죽는다 (S24U 12-21: 사람이 무선 디버깅을 끄자 상주 셋이 다 새 pid 로 다시 떴다).
      * 설정 화면의 ⓘ 와 {@code pocketop status} 가 켜 두는 이유를 사실로만 말할 때 쓴다. USB 디버깅을 권하지 않고 앱이 켜지도 않는다 (은행 앱 등이 싫어한다, 사용자 12-21)
      *
-     * @return USB 디버깅만 켜면 스스로 끌 수 있다
+     * @return 쉬게 하는 USB 디버깅의 상태: 꺼짐이나 모름. USB 디버깅 때문이 아니면 켜짐
      */
-    public boolean usbBlocks() {
-        return PocketopSettings.wirelessAutoOff(app) && !prefs().getBoolean(KILLS, false) && !usbDebugging();
-    }
+    public Known usbBlocks() { return PocketopSettings.wirelessAutoOff(app) && !prefs().getBoolean(KILLS, false) ? usb() : Known.ON; }
 
     /**
      * {@code pocketop status} 의 무선 디버깅 한 줄 (명령의 답이라 영어 벌, 결정 128).
      *
-     * @param on        폰의 무선 디버깅이 켜져 있다
+     * @param wireless  폰의 무선 디버깅을 아는 만큼. 모르면 모른다고 한다
      * @param keptOff   꺼진 것을 스스로 끄기가 맡고 있다 ({@link #keepsOff})
-     * @param usbBlocks 스스로 끄기가 USB 디버깅이 꺼져 있어 쉰다 ({@link #usbBlocks})
+     * @param usbBlocks 스스로 끄기를 쉬게 하는 USB 디버깅 ({@link #usbBlocks}). 그 때문이 아니면 켜짐
      * @return "Wireless debugging: On · kept on because USB debugging is off" 꼴
      */
-    public static String statusLine(boolean on, boolean keptOff, boolean usbBlocks) {
-        String state = Texts.get(on ? R.string.home_wireless_on : R.string.home_wireless_off);
-        if (on && usbBlocks) state += " · " + Texts.get(R.string.pocketop_wireless_usb_off);
-        else if (!on && keptOff) state += " · " + Texts.get(R.string.pocketop_wireless_kept_off);
+    public static String statusLine(Known wireless, boolean keptOff, Known usbBlocks) {
+        String state = Texts.get(wireless == Known.ON ? R.string.home_wireless_on : wireless == Known.OFF ? R.string.home_wireless_off : R.string.pocketop_wireless_unknown);
+        if (wireless == Known.ON && usbBlocks != Known.ON)
+            state += " · " + Texts.get(usbBlocks == Known.OFF ? R.string.pocketop_wireless_usb_off : R.string.pocketop_wireless_usb_unknown);
+        else if (wireless == Known.OFF && keptOff) state += " · " + Texts.get(R.string.pocketop_wireless_kept_off);
         return Texts.get(R.string.pocketop_wireless, state);
     }
 
@@ -343,7 +352,9 @@ public final class WirelessAutoOff {
 
     private SharedPreferences prefs() { return app.getSharedPreferences(MonitorPacesetter.PREFS, Context.MODE_PRIVATE); }
 
-    private boolean usbDebugging() { return Settings.Global.getInt(app.getContentResolver(), Settings.Global.ADB_ENABLED, 0) == 1; }
+    private Known usb() { return DebugFlags.of(app).known(DebugFlag.USB); }
+
+    private Known wireless() { return WirelessDebugging.known(app); }
 
     private boolean granted() { return app.checkSelfPermission(SecureSettingsGrant.PERMISSION) == PackageManager.PERMISSION_GRANTED; }
 
@@ -352,12 +363,13 @@ public final class WirelessAutoOff {
     /** 상주를 묻는 것은 뒷 스레드, 판단은 메인 스레드 */
     private void maybeTurnOff(Trigger t) {
         if (checking) { Log.i(TAG, line(t, "앞서 끈 뒤 일꾼 상주를 보는 중")); return; }
-        if (!PocketopSettings.wirelessAutoOff(app) || !WirelessDebugging.on(app)) {   // 물을 것도 없다
+        if (!PocketopSettings.wirelessAutoOff(app) || wireless() == Known.OFF) {   // 물을 것도 없다
             decide(t, null);
             return;
         }
         worker.execute(() -> {
             String missing = host().residentMissing();
+            DebugFlags.of(app).refresh();   // 가려진 값이면 앞에 들은 것이 아니라 지금 값으로 정한다
             main.post(() -> decide(t, missing));
         });
     }
@@ -365,7 +377,7 @@ public final class WirelessAutoOff {
     private void decide(Trigger t, String missing) {
         if (checking) { Log.i(TAG, line(t, "앞서 끈 뒤 일꾼 상주를 보는 중")); return; }
         long now = SystemClock.elapsedRealtime();
-        String no = blocker(PocketopSettings.wirelessAutoOff(app), prefs().getBoolean(KILLS, false), usbDebugging(), WirelessDebugging.on(app),
+        String no = blocker(PocketopSettings.wirelessAutoOff(app), prefs().getBoolean(KILLS, false), usb(), wireless(),
                 MonitorPacesetter.of(app).status() == PacesetterStatus.PAIRING, byHand(now, handAt), missing, granted());
         if (no != null) {
             Log.i(TAG, line(t, no));
@@ -385,10 +397,14 @@ public final class WirelessAutoOff {
     /** 꺼진 동안 상주를 띄워야 한다는 말을 듣고 다시 본 뒤 (메인 스레드) */
     private void relaunch(String why, String missing) {
         String head = "무선 디버깅 스스로 끄기 (" + why + "): ";
-        if (!PocketopSettings.wirelessAutoOff(app) || WirelessDebugging.on(app)) return;
+        if (!PocketopSettings.wirelessAutoOff(app) || wireless() == Known.ON) return;
         if (missing == null) { Log.i(TAG, head + "상주가 모두 답함 → 켜지 않음"); return; }
         // USB 디버깅이 꺼져 있으면 켠 뒤에 다시 끌 수 없다 (끄면 adbd 와 상주가 함께 내려간다): 사람이 끈 것을 되돌리기만 한다 (S24U 12-21)
-        if (!usbDebugging()) { Log.i(TAG, head + missing + "가 답하지 않으나 USB 디버깅 꺼짐 → 켜지 않음 (켜면 다시 끌 수 없다)"); return; }
+        // 모르면 켜지 않는다: 사람이 USB 디버깅까지 꺼서 상주가 죽었을 수 있다 (ADR-0076)
+        if (usb() != Known.ON) {
+            Log.i(TAG, head + missing + "가 답하지 않으나 USB 디버깅 " + (usb() == Known.OFF ? "꺼짐" : "모름") + " → 켜지 않음 (켜면 다시 끌 수 없다)");
+            return;
+        }
         long now = SystemClock.elapsedRealtime();
         streak = streakNow(streak, lastOnAt < 0 ? Long.MAX_VALUE : now - lastOnAt);
         long wait = lastOnAt < 0 ? 0 : lastOnAt + gap(streak) - now;

@@ -172,6 +172,20 @@ public final class ShellWorker {
     }
 
     /**
+     * 상주에게 디버깅 설정 셋의 진짜 값을 묻는다 (ADR-0076, 뒷 스레드에서만). 살아 있는지의 판단({@link #alive})은 바꾸지 않는다: 살펴보는 물음이
+     * 상주를 다시 띄우는 계기가 되지 않게. 앞 판의 상주는 이 일을 몰라 답하지 못한다.
+     *
+     * @return {@link WorkerOutputs#debugFlagsBlock} 의 글, 답을 받지 못했으면 null
+     */
+    public String debugFlags() {
+        if (refusal(quitting, use(), false) != null) return null;
+        synchronized (this) {
+            WorkerDoor.Reply r = WorkerDoor.call(DoorAuth.readPort(WorkerDoor.PORT_FILE), side(), WorkerRequest.of(WorkerVerb.DEBUG_FLAGS));
+            return r.ok() ? r.out() : null;
+        }
+    }
+
+    /**
      * 정해 둔 일 하나를 상주에게 먼저 맡기고, 닿지 않으면 그 일의 셸 길로 간다 (꽂는 순간의 셸 일, 뒷 스레드에서만).
      * 상주가 닿았는데 하지 못했으면(횟수를 넘음·바쁨·거절) 셸로 다시 하지 않는다 (ADR-0073 결정 5).
      *
@@ -291,6 +305,8 @@ public final class ShellWorker {
             }
             boolean replace = stuck;
             PhoneCommand.Result r = PhoneCommand.run(app, WorkerShell.launch(replace, apk(), app.getPackageName(), android.os.Process.myUid()), SHELL_MS);
+            String died = r.ran() ? io.github.gjaku1031.pocketop.pacesetter.EarlyExit.of(r.out()) : null;
+            if (died != null) Log.w(TAG, why + ": 일꾼 상주를 " + died);
             if (replace) Log.i(TAG, why + ": 멈춘 일꾼 상주를 내리고 새로 띄움");
             if (!r.ran()) {
                 Log.i(TAG, why + ": 일꾼 상주를 띄우지 못함 — " + r.why());

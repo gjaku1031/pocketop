@@ -25,7 +25,7 @@ final class InputShell {
      */
     static String launch(String apk, String pkg, int appUid) {
         return "trap '' HUP; " + main(apk, ShellInputMain.RUN + " " + quote(apk) + " " + quote(pkg) + " " + appUid)
-                + " </dev/null >/dev/null 2>&1 & sleep 2; " + status(apk);
+                + " </dev/null >/dev/null 2>&1" + io.github.gjaku1031.pocketop.pacesetter.EarlyExit.watch(2) + "; " + status(apk);
     }
 
     static String stop(String apk) { return main(apk, ShellInputMain.STOP); }

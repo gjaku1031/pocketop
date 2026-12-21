@@ -178,4 +178,8 @@ class PhoneHeadlineTest {
         assertTrue(Guest.INSTALLING.unusable());
         assertEquals(List.of(), head.parts(new State(false, Guest.INSTALLING, PacesetterStatus.APPLIED, false)), "까는 중에는 끊겼다고 하지 않는다");
     }
+
+    @Test void 켜졌는지_모르면_확인하라고_한다() {
+        assertEquals("기준 화면이 모니터가 아님 — 무선 디버깅이 켜져 있는지 확인", PhoneHeadline.pacerLine(PacesetterStatus.WIRELESS_UNKNOWN, false));
+    }
 }
