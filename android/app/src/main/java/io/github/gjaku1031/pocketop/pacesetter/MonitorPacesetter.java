@@ -488,7 +488,7 @@ public final class MonitorPacesetter {
         main.postDelayed(() -> {
             if (quitting || monitor() || record != lastUnplug || !use()) return;
             worker.execute(() -> {
-                flow.peek(record.later());
+                if (!flow.peek(record.later())) record.unseen("몇 초 뒤의 값은 일꾼 상주가 없어 읽지 않음");
                 record.save();
             });
         }, LATER_MS);
