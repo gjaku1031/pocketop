@@ -491,6 +491,9 @@ public final class ScreenFeatures implements CommandScreen, MonitorCommands.Port
         if (!PhoneFiles.on(app)) {
             path = WorkCommands.SHOT_DIR_UBUNTU + out.getName();
             out = GuestPath.hostFile(path);
+            // 우분투의 프로그램이 그 폴더를 링크로 바꿔 두었으면 앱이 링크 너머(폰, 앱 폴더)에 쓰게 된다
+            if (java.nio.file.Files.isSymbolicLink(out.getParentFile().toPath())) throw new ShownFailure(Texts.get(R.string.pocketop_folder_failed, path));
+            PhoneStorage.checkWrite(app, out);
         }
         File dir = out.getParentFile();
         if (dir != null && !dir.isDirectory() && !dir.mkdirs()) throw new ShownFailure(Texts.get(R.string.pocketop_folder_failed, path));

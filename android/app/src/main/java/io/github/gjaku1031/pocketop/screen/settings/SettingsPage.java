@@ -5,6 +5,7 @@ import io.github.gjaku1031.pocketop.R;
 import io.github.gjaku1031.pocketop.pacesetter.Known;
 import io.github.gjaku1031.pocketop.pacesetter.MonitorPacesetter.Pairing;
 import io.github.gjaku1031.pocketop.pacesetter.PacesetterStatus;
+import io.github.gjaku1031.pocketop.phonefiles.PhoneFilesSwitch;
 import io.github.gjaku1031.pocketop.settings.BackgroundColor;
 import io.github.gjaku1031.pocketop.settings.PocketopSettings;
 import io.github.gjaku1031.pocketop.terminal.TermTheme;
@@ -85,8 +86,14 @@ public final class SettingsPage {
      * @param clipFailure 그 스위치를 켜 둔 동안 다른 앱에서 복사한 글을 바로 받지 못하는 까닭 ({@code clip.ClipAway}). 없으면 null
      * @param keptOff   무선 디버깅이 꺼진 것을 스스로 끄기가 맡고 있다 ({@code pacesetter.WirelessAutoOff#keepsOff}): 꺼져 있어도 켜기를 조르지 않는다
      * @param usb       스스로 끄기를 쉬게 하는 USB 디버깅: 꺼짐이나 모름, 그 때문이 아니면 켜짐 ({@code pacesetter.WirelessAutoOff#usbBlocks}): ⓘ 가 그 이유를 말한다 (줄은 그냥 준비됨: USB 디버깅을 권하지 않는다)
+     * @param phoneFiles 우분투에서 폰 파일 쓰기의 지금 상태
      */
-    public record Connection(Known wireless, Pairing pairing, PacesetterStatus pacesetter, String inputFailure, String clipFailure, boolean keptOff, Known usb) {
+    public record Connection(Known wireless, Pairing pairing, PacesetterStatus pacesetter, String inputFailure, String clipFailure, boolean keptOff, Known usb,
+                             PhoneFilesSwitch.State phoneFiles) {
+        Connection(Known wireless, Pairing pairing, PacesetterStatus pacesetter, String inputFailure, String clipFailure, boolean keptOff, Known usb) {
+            this(wireless, pairing, pacesetter, inputFailure, clipFailure, keptOff, usb, PhoneFilesSwitch.State.OFF);
+        }
+
         Connection(Known wireless, Pairing pairing, PacesetterStatus pacesetter) { this(wireless, pairing, pacesetter, null, null, false, Known.ON); }
 
         public static final Connection NONE = new Connection(Known.OFF, Pairing.NONE, PacesetterStatus.OFF);
@@ -249,7 +256,11 @@ public final class SettingsPage {
         out.add(wireless(v));
         Row auto = toggle(PocketopSettings.AUTO_START, v);
         out.add(new Row(auto.id, auto.kind, auto.label, null, null, auto.on).explain(Texts.get(R.string.settings_auto_start_sub)));
-        out.add(toggle(PocketopSettings.PHONE_FILES, v).explain(Texts.get(R.string.settings_phone_files_sub)));
+        Row files = toggle(PocketopSettings.PHONE_FILES, v);
+        // 껐어도 권한이 남아 있으면 링크로 닿는다: 꺼짐으로만 보이지 않게
+        String left = c.phoneFiles == PhoneFilesSwitch.State.ENDING ? Texts.get(R.string.settings_phone_files_ending)
+                : c.phoneFiles == PhoneFilesSwitch.State.ALLOWED ? Texts.get(R.string.settings_phone_files_allowed) : null;
+        out.add(new Row(files.id, files.kind, files.label, null, left, c.phoneFiles == PhoneFilesSwitch.State.ON).explain(Texts.get(R.string.settings_phone_files_sub)));
         Row awake = toggle(PocketopSettings.KEEP_AWAKE, v);
         out.add(new Row(awake.id, awake.kind, awake.label, null, null, awake.on).explain(Texts.get(R.string.settings_keep_awake_sub)));
         out.add(new Row(GUIDE, Kind.OPEN, Texts.get(R.string.settings_guide), null, null, false));

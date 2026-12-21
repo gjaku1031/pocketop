@@ -28,7 +28,7 @@ public class PocketopApp extends Application implements io.github.gjaku1031.pock
         if (getPackageName().equals(getProcessName())) {
             // Windows 프로그램 준비 동안 데스크톱을 붙잡는 곳: 앱이 뜰 때의 마무리 확인보다 먼저
             io.github.gjaku1031.pocketop.guest.GuestInstall.desktopGate(WineDesktopGate.get(this));
-            // 안드로이드 설정에서 저장소 권한을 거뒀으면 스위치도 끈다: 거두면 앱 프로세스가 죽으므로 뜰 때 보면 된다
+            // 안드로이드 설정에서 저장소 권한을 거뒀으면 스위치도 끈다: 거두면 앱 프로세스가 죽으므로 뜰 때 보면 된다. 껐는데 권한이 남아 있으면 또 내려놓는다
             if (io.github.gjaku1031.pocketop.phonefiles.PhoneFiles.tidy(this)) android.util.Log.i("Pocketop", "저장소 권한이 없어 폰 파일 쓰기를 끔");
             // 없앤 확장·마켓이 files 에 남긴 장부와 캐시와 알림 채널 (ADR-0069), 없앤 크래시 자동 보고의 파일, 없앤 업데이트 토큰. 화면을 막지 않게 뒷 스레드에서
             new Thread(() -> {
@@ -140,6 +140,8 @@ public class PocketopApp extends Application implements io.github.gjaku1031.pock
                 DebugFiles.clear(PocketopApp.this);
             }
             @Override public void updateChannel() { io.github.gjaku1031.pocketop.update.Updater.get(PocketopApp.this).channelChanged(); }
+            // 폰 파일 쓰기: 설정 명령·되돌리기로 값만 꺼도 권한을 내려놓는다
+            @Override public void phoneFiles() { io.github.gjaku1031.pocketop.phonefiles.PhoneFiles.tidy(PocketopApp.this); }
             @Override public void shellInput() { io.github.gjaku1031.pocketop.shellinput.ShellInput.of(PocketopApp.this).switched(); }
             // 무선 디버깅: 폰의 무선 디버깅도 같이 켜고 끈 뒤, 붙은 것을 치우거나 다시 붙는다. 되풀이로 붙는 다른 일(메모리 정리 등)은
             // 붙을 때마다 값을 읽는다. 켜지 못하면(권한 없음 등) 켜 달라고 알린다

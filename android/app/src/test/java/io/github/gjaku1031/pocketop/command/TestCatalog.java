@@ -55,11 +55,15 @@ final class TestCatalog {
     boolean storageGranted;
     Boolean storageAnswer = true;
     int storageAsked;
+    boolean storageDropping;
     final io.github.gjaku1031.pocketop.phonefiles.PhoneFilesSwitch phoneFiles = new io.github.gjaku1031.pocketop.phonefiles.PhoneFilesSwitch(
             new io.github.gjaku1031.pocketop.phonefiles.PhoneFilesSwitch.Port() {
                 @Override public boolean stored() { return "on".equals(stored.get("phoneFiles")); }
                 @Override public void store(boolean on) { stored.put("phoneFiles", on ? "on" : "off"); }
                 @Override public boolean granted() { return storageGranted; }
+                @Override public boolean held() { return storageGranted; }
+                @Override public void drop() { storageDropping = true; }
+                @Override public boolean dropping() { return storageDropping; }
                 @Override public boolean ask() {
                     storageAsked++;
                     if (storageAnswer != null) storageGranted = storageAnswer;

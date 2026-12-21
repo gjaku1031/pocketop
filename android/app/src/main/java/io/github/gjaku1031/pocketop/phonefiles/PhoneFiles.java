@@ -7,8 +7,10 @@ import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.util.Log;
 
+import io.github.gjaku1031.pocketop.capability.Api;
 import io.github.gjaku1031.pocketop.settings.PocketopSettings;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
@@ -32,6 +34,8 @@ public final class PhoneFiles implements PhoneFilesSwitch.Port {
     /** 권한 창의 답을 기다리는 상한 (초) */
     private static final int WAIT_SEC = 60;
     private static final List<CountDownLatch> waiting = new CopyOnWriteArrayList<>();
+    /** 권한을 내려놓는다고 말했다. 거둬질 때는 이 프로세스가 없으므로 저장하지 않는다: 다시 떴는데 권한이 남아 있으면 {@link #tidy} 가 또 말한다 */
+    private static volatile boolean dropping;
 
     private final Context app;
     private final Consumer<String> save;
@@ -65,13 +69,23 @@ public final class PhoneFiles implements PhoneFilesSwitch.Port {
     }
 
     /**
-     * 앱이 뜰 때: 안드로이드 설정에서 권한을 거뒀으면 스위치도 끈다.
+     * 설정 화면이 보일 상태.
      *
      * @param c 아무 Context
-     * @return 껐으면 참
+     * @return 지금 상태
      */
-    public static boolean tidy(Context c) {
-        return new PhoneFilesSwitch(new PhoneFiles(c, v -> prefs(c).edit().putString(PocketopSettings.PHONE_FILES, v).commit())).tidy();
+    public static PhoneFilesSwitch.State state(Context c) { return toggle(c).state(); }
+
+    /**
+     * 앱이 뜰 때와 저장한 값이 바뀔 때 권한과 맞춘다 ({@link PhoneFilesSwitch#tidy}). 메인 프로세스에서 부른다.
+     *
+     * @param c 아무 Context
+     * @return 켬을 끔으로 고쳤으면 참
+     */
+    public static boolean tidy(Context c) { return toggle(c).tidy(); }
+
+    private static PhoneFilesSwitch toggle(Context c) {
+        return new PhoneFilesSwitch(new PhoneFiles(c, v -> prefs(c).edit().putString(PocketopSettings.PHONE_FILES, v).commit()));
     }
 
     /** 권한 창의 답을 받았다 (PocketopActivity, 메인 스레드) */
@@ -91,6 +105,40 @@ public final class PhoneFiles implements PhoneFilesSwitch.Port {
     @Override public void store(boolean on) { save.accept(on ? "on" : "off"); }
 
     @Override public boolean granted() { return granted(app); }
+
+    @Override public boolean held() { return !heldOf(permissions()).isEmpty(); }
+
+    @Override public boolean dropping() { return dropping; }
+
+    /**
+     * 안드로이드 13 부터의 {@code revokeSelfPermissionsOnKill}: 우리 uid 의 프로세스가 모두 끝난 순간 거둬진다 (AOSP 의 OneTimePermissionUserManager,
+     * 스스로 거둔 것은 기다림 0). 앱만 다시 띄우면({@code RestartActivity}) uid 가 남아 거둬지지 않는다: '종료' 를 지나야 한다.
+     */
+    @Override public void drop() {
+        if (!Api.android13() || dropping) return;
+        try {
+            app.revokeSelfPermissionsOnKill(heldOf(permissions()));
+            dropping = true;
+            Log.i(TAG, "저장소 권한을 내려놓음: Pocketop 이 종료되면 거둬진다");
+        } catch (RuntimeException e) {
+            Log.w(TAG, "저장소 권한을 내려놓지 못함", e);
+            return;
+        }
+        // 저장소를 허용하면 안드로이드가 같이 준 미디어 권한. 우리 targetSdk 에서는 이것만으로 파일이 열리지 않지만 안드로이드 설정에 '허용' 으로 남는다.
+        // 따로 말한다: 이 가운데 하나를 안드로이드가 물리쳐도 위의 둘은 거둬지게
+        List<String> media = heldOf(Manifest.permission.READ_MEDIA_IMAGES, Manifest.permission.READ_MEDIA_VIDEO, Manifest.permission.READ_MEDIA_AUDIO);
+        try {
+            if (!media.isEmpty()) app.revokeSelfPermissionsOnKill(media);
+        } catch (RuntimeException e) {
+            Log.w(TAG, "미디어 권한을 내려놓지 못함", e);
+        }
+    }
+
+    private List<String> heldOf(String... names) {
+        List<String> held = new ArrayList<>();
+        for (String p : names) if (app.checkSelfPermission(p) == PackageManager.PERMISSION_GRANTED) held.add(p);
+        return held;
+    }
 
     @Override public boolean ask() throws InterruptedException {
         CountDownLatch answer = new CountDownLatch(1);

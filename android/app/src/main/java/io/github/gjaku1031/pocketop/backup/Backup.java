@@ -162,7 +162,7 @@ public final class Backup {
      * @throws IOException 쓰지 못했다
      */
     public static String export(Context c, char[] password, Progress p) throws IOException {
-        deleteStalePending(c.getContentResolver());
+        deleteStalePending(c);
         String name = newName();
         ContentResolver cr = c.getContentResolver();
         ContentValues v = new ContentValues();
@@ -246,7 +246,8 @@ public final class Backup {
      */
     private static final java.util.regex.Pattern BACKUP_NAME = java.util.regex.Pattern.compile("(pocketop-backup-\\d{8}-\\d{4}( \\(\\d+\\))?\\.pocketopbak)");
     /** 그 이름을 MediaStore 에서 찾는 조건 */
-    private static final String BACKUP_LIKE = "(" + MediaStore.MediaColumns.DISPLAY_NAME + " LIKE 'pocketop-backup-%')";
+    /** 이 앱이 만든 백업 (인자: 앱의 패키지 이름). 저장소 권한을 받으면 남의 파일도 보이므로 만든 앱을 꼭 묻는다 (ADR-0078) */
+    static final String OUR_BACKUP = "(" + MediaStore.MediaColumns.DISPLAY_NAME + " LIKE 'pocketop-backup-%' AND " + MediaStore.MediaColumns.OWNER_PACKAGE_NAME + "=?)";
 
     /** 가장 늦게 더한 Pocketop 백업 (같으면 id 가 큰 것). 없으면 null */
     static Found newestBackup(List<Found> all) {
@@ -280,7 +281,7 @@ public final class Backup {
         List<Found> all = new ArrayList<>();
         String[] cols = {MediaStore.MediaColumns._ID, MediaStore.MediaColumns.DISPLAY_NAME, MediaStore.MediaColumns.DATE_ADDED};
         try (android.database.Cursor cur = c.getContentResolver().query(MediaStore.Downloads.EXTERNAL_CONTENT_URI, cols,
-                BACKUP_LIKE, null, null)) {
+                OUR_BACKUP, new String[]{c.getPackageName()}, null)) {
             while (cur != null && cur.moveToNext()) all.add(new Found(cur.getLong(0), cur.getString(1), cur.getLong(2)));
         } catch (Exception e) {
             Log.w(TAG, "내보낸 파일 찾기 실패: " + e);
@@ -291,11 +292,13 @@ public final class Backup {
         return f;
     }
 
-    /** 지난 내보내기가 프로세스째 끝나 남긴 .pending 백업 파일을 지운다 (이 앱이 만든 것만 보인다) */
-    private static void deleteStalePending(ContentResolver cr) {
+    /** 지난 내보내기가 프로세스째 끝나 남긴 .pending 백업 파일을 지운다 (이 앱이 만든 것만: {@link #OUR_BACKUP}) */
+    private static void deleteStalePending(Context c) {
+        ContentResolver cr = c.getContentResolver();
         android.os.Bundle q = new android.os.Bundle();
         q.putString(android.content.ContentResolver.QUERY_ARG_SQL_SELECTION,
-                MediaStore.MediaColumns.IS_PENDING + "=1 AND " + BACKUP_LIKE);
+                MediaStore.MediaColumns.IS_PENDING + "=1 AND " + OUR_BACKUP);
+        q.putStringArray(android.content.ContentResolver.QUERY_ARG_SQL_SELECTION_ARGS, new String[]{c.getPackageName()});
         q.putInt(MediaStore.QUERY_ARG_MATCH_PENDING, MediaStore.MATCH_INCLUDE);
         try (android.database.Cursor cur = cr.query(MediaStore.Downloads.EXTERNAL_CONTENT_URI, new String[] {MediaStore.MediaColumns._ID}, q, null)) {
             if (cur == null) return;

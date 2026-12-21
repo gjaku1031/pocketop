@@ -1708,22 +1708,24 @@
     <string name="cmd_appimage_remove_id">`appimage list`가 보이는 id</string>
     <!-- 우분투에서 폰 파일 쓰기 (phonefiles, ADR-0078) -->
     <string name="setting_phone_files">우분투에서 폰 파일 쓰기</string>
-    <string name="settings_phone_files_sub">켜면 우분투의 모든 프로그램이 폰의 파일(다운로드·사진·문서)을 읽고 바꾸고 지울 수 있음. 파일 관리자의 ‘폰 파일’, 터미널의 /sdcard\n\n데스크톱은 다시 열 때, 터미널은 새로 열 때 반영. 꺼도 안드로이드 권한은 남아 일부 프로그램은 계속 열 수 있음. 완전히 막으려면 안드로이드 설정 › 앱 › Pocketop › 권한에서 파일 권한 끄기</string>
+    <string name="settings_phone_files_sub">켜면 우분투의 모든 프로그램이 폰의 파일(다운로드·사진·문서)을 읽고 바꾸고 지울 수 있음. 파일 관리자의 ‘폰 파일’, 터미널의 /sdcard. 데스크톱은 다시 열 때, 터미널은 새로 열 때 반영\n\n끄기는 Pocketop을 종료했다가 다시 열면 끝남. 그전에는 우분투의 프로그램이 폰 파일을 가리키는 링크로 계속 읽고 지울 수 있음. 바로 막으려면 안드로이드 설정 › 앱 › Pocketop › 권한에서 파일 권한 끄기 (Pocketop이 닫힘)\n\n꺼진 동안 /sdcard에 저장한 파일은 폰이 아니라 우분투 안에 남고, 우분투를 다시 설치하면 지워짐</string>
+    <string name="phone_files_is_ending">끄는 중: Pocketop을 종료했다가 다시 열면 끝남. 그전에는 우분투의 프로그램이 폰 파일을 가리키는 링크로 계속 읽고 지울 수 있음</string>
+    <string name="phone_files_is_allowed">아직 꺼지지 않음: 안드로이드의 파일 권한이 남아 우분투의 프로그램이 폰 파일을 가리키는 링크로 읽고 지울 수 있음. 안드로이드 설정 › 앱 › Pocketop › 권한에서 끄기</string>
+    <string name="phone_files_still_ending">아직 끄는 중이라 켤 수 없습니다. Pocketop을 종료했다가 다시 연 뒤 켜십시오.</string>
+    <string name="settings_phone_files_ending">끄는 중 · Pocketop을 종료하면 끝남</string>
+    <string name="settings_phone_files_allowed">안드로이드 설정에서 권한 끄기 필요</string>
     <string name="phone_files_place">폰 파일</string>
     <string name="phone_files_is_on">켜짐: 우분투의 /sdcard에 폰 파일이 보임</string>
-    <string name="phone_files_is_off">꺼짐: 우분투에서 폰 파일이 보이지 않음</string>
-    <string name="phone_files_is_off_granted">꺼짐: 우분투에서 폰 파일이 보이지 않음. 안드로이드 권한은 허용된 채 남음 (안드로이드 설정 › 앱 › Pocketop › 권한)</string>
+    <string name="phone_files_is_off">꺼짐: 우분투에서 폰 파일을 열 수 없음</string>
     <string name="phone_files_turned_on">폰 파일 켜짐. 데스크톱을 다시 열거나 터미널을 새로 열면 /sdcard에 보임</string>
-    <string name="phone_files_turned_off">폰 파일 꺼짐. 이미 열린 데스크톱과 터미널에서는 다시 열 때까지 보임</string>
-    <string name="phone_files_turned_off_granted">폰 파일 꺼짐. 이미 열린 데스크톱과 터미널에서는 다시 열 때까지 보임. 완전히 막으려면 안드로이드 설정 › 앱 › Pocketop › 권한에서 끄기</string>
     <string name="phone_files_denied">안드로이드의 파일 권한이 없어 켤 수 없습니다. 권한 창이 뜨지 않았으면 안드로이드 설정 › 앱 › Pocketop › 권한에서 허용한 뒤 다시 켜십시오.</string>
     <string name="phone_files_no_answer">안드로이드 권한 창의 답이 없어 켤 수 없습니다. 폰에서 Pocketop을 연 뒤 다시 켜십시오.</string>
     <string name="phone_files_needed">‘우분투에서 폰 파일 쓰기’가 꺼져 있어 폰 저장소를 쓸 수 없습니다. 설정에서 켜거나(pocketop phone-files on) 우분투 안의 경로를 쓰십시오.</string>
     <string name="cmd_phone_files_status_title">폰 파일 상태</string>
-    <string name="cmd_phone_files_status_desc">우분투에서 폰의 파일을 쓸 수 있는지. 안드로이드 권한을 거뒀으면 꺼짐으로 나온다.</string>
+    <string name="cmd_phone_files_status_desc">우분투에서 폰의 파일을 쓸 수 있는지: 켜짐, 꺼짐, 끄는 중. 꺼짐은 안드로이드 권한도 없다는 뜻이다.</string>
     <string name="cmd_phone_files_on_title">우분투에서 폰 파일 쓰기</string>
     <string name="cmd_phone_files_on_desc">설정의 스위치처럼 폰의 다운로드·사진·문서를 우분투의 /sdcard로 보인다. 그 뒤 우분투의 모든 프로그램이 읽고 바꾸고 지울 수 있다. 그때마다 폰에서 허용하고, 안드로이드도 파일 권한을 묻는다.</string>
     <string name="cmd_phone_files_on_warn">끌 때까지 우분투의 모든 프로그램이 폰의 파일을 읽고 바꾸고 지울 수 있음 (끄기: pocketop phone-files off)</string>
     <string name="cmd_phone_files_off_title">우분투에서 폰 파일 쓰지 않기</string>
-    <string name="cmd_phone_files_off_desc">우분투에서 폰의 파일을 보이지 않게 한다. 열린 데스크톱과 터미널은 다시 열 때 바뀐다. 안드로이드 권한은 남는다.</string>
+    <string name="cmd_phone_files_off_desc">우분투에서 폰의 파일을 쓰지 않고 안드로이드의 파일 권한을 내려놓는다. Pocketop이 종료되면 끝난다: 그전에는 우분투의 프로그램이 폰 파일을 가리키는 링크로 계속 닿을 수 있다.</string>
 </resources>
