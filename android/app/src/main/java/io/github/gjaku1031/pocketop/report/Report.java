@@ -44,18 +44,19 @@ public final class Report {
 
     /**
      * 보고의 묶음 하나.
-     * @param log 로그다: 이 폰이 아는 이름을 다 모으지 못했으면({@link Redactor#complete}) 빼고 뺐다고 적는다
+     * @param log  로그다: 이 폰이 아는 이름을 다 모으지 못했으면({@link Redactor#complete}) 빼고 뺐다고 적는다
+     * @param note 제목 바로 아래에 늘 적는 우리 말 한 줄 (없으면 null). 줄이 넘쳐 앞이 잘려도 남는다
      */
-    public record Section(String title, List<String> lines, boolean log) {
+    public record Section(String title, List<String> lines, boolean log, String note) {
         /**
          * 로그
          *
          * @param title 묶음 제목 (보이는 글)
          * @param lines 로그 줄들
          */
-        public Section(String title, List<String> lines) { this(title, lines, true); }
+        public Section(String title, List<String> lines) { this(title, lines, true, null); }
         /** 우리가 고른 값만 적은 묶음 (모니터, 설정) */
-        static Section facts(String title, List<String> lines) { return new Section(title, lines, false); }
+        static Section facts(String title, List<String> lines) { return new Section(title, lines, false, null); }
     }
 
     /**
@@ -73,6 +74,7 @@ public final class Report {
         for (Section s : sections) {
             out.add("");
             out.add("== " + redactor.clean(s.title) + " ==");
+            if (s.note != null) out.add(redactor.clean(s.note));
             if (s.log && !redactor.complete() && !s.lines.isEmpty()) {
                 out.add(Texts.get(R.string.report_no_names));
                 continue;
@@ -88,6 +90,22 @@ public final class Report {
             out.addAll(kept.subList(from, kept.size()));
         }
         return new Report(String.join("\n", head), List.copyOf(out));
+    }
+
+    /**
+     * logcat 을 실행하지 못했을 때 앱 로그 묶음에 적을 말: 아래의 줄은 그때까지의 옛 기록이다. 적지 않으면 옛 로그가 지금 것처럼 읽힌다.
+     *
+     * @param runs logcat 을 실행할 수 있다
+     * @param kept 파일에 남은 앱 로그
+     * @return 남은 기록의 마지막 시각이 든 한 줄. 실행할 수 있으면 null
+     */
+    static String unreadNote(boolean runs, List<String> kept) {
+        if (runs) return null;
+        for (int n = kept.size() - 1; n >= 0; n--) {
+            String at = LogPick.time(kept.get(n));
+            if (at != null) return Texts.get(R.string.report_app_log_unread, at);
+        }
+        return Texts.get(R.string.report_app_log_unread_empty);
     }
 
     /** 상한을 넘는 만큼 오래된 10초 줄을 뺀다: 그 줄이 묶음을 다 채워 정작 일이 일어난 줄이 밀려나지 않게 */

@@ -42,8 +42,13 @@ public final class LogPick {
 
     private LogPick() { }
 
-    /** 줄의 시각 (MM-dd HH:mm:ss.SSS), logcat 줄이 아니면 null */
-    static String time(String line) {
+    /**
+     * 줄의 시각.
+     *
+     * @param line logcat {@code -v threadtime} 한 줄
+     * @return {@code MM-dd HH:mm:ss.SSS}, logcat 줄이 아니면 null
+     */
+    public static String time(String line) {
         Matcher m = LINE.matcher(line);
         return m.matches() ? m.group(1) : null;
     }

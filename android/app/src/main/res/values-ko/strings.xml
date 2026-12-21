@@ -391,6 +391,7 @@
     <string name="log_bad_grep">grep 정규식을 읽을 수 없습니다: %1$s</string>
     <string name="log_no_file">기록 없음 (%1$s: 파일 없음)</string>
     <string name="log_empty">기록 없음 (%1$s)</string>
+    <string name="log_no_logcat">이 폰의 logcat을 실행할 수 없습니다</string>
     <string name="log_cut">(앞의 %1$d줄 생략 — lines를 늘리거나 grep으로 좁힐 것)</string>
     <string name="log_export_title">로그 내보내기</string>
     <string name="log_export_desc">문제 보고와 같은 내용(기기, 모니터, 바꾼 설정, 앱 로그 30분, 우분투 로그)을 파일 하나로 폰의 다운로드/Pocketop 폴더에 만든다. 비밀번호·주소·이름은 가린다. 게스트에서는 /sdcard/Download/Pocketop/에 보인다.</string>
@@ -1351,6 +1352,8 @@
     <string name="report_monitor">모니터</string>
     <string name="report_settings">바꾼 설정</string>
     <string name="report_app_log">앱 로그 (최근 30분)</string>
+    <string name="report_app_log_unread">앱 로그를 읽지 못함: 이 폰의 logcat 실행 안 됨. 아래는 %1$s까지 남은 기록</string>
+    <string name="report_app_log_unread_empty">앱 로그를 읽지 못함: 이 폰의 logcat 실행 안 됨. 남은 기록 없음</string>
     <string name="report_stream_log">게임 스트리밍이 나빠진 때 (최근 이틀)</string>
     <string name="report_install_log">우분투 설치 로그</string>
     <string name="report_desktop_log">데스크톱 로그</string>

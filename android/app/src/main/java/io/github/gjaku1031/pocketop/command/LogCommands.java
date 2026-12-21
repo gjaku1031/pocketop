@@ -1,6 +1,8 @@
 package io.github.gjaku1031.pocketop.command;
 
 import io.github.gjaku1031.pocketop.R;
+import io.github.gjaku1031.pocketop.failure.ShownFailure;
+import io.github.gjaku1031.pocketop.log.Logcat;
 import io.github.gjaku1031.pocketop.text.Texts;
 
 import java.io.IOException;
@@ -8,6 +10,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Predicate;
 import java.util.regex.Pattern;
 import java.util.regex.PatternSyntaxException;
 
@@ -68,6 +71,22 @@ public final class LogCommands {
     }
 
     private LogCommands() { }
+
+    /**
+     * logcat 을 돌린다. 실행하지 못하면 그렇게 말한다: 예외 종류로 고른 글(권한 없음)은 "파일이면 다시 선택하라" 고 해 맞지 않는다.
+     *
+     * @param argv 프로그램과 인자
+     * @param pick 담을 줄
+     * @return 담은 줄들
+     * @throws ShownFailure 이 폰의 logcat 을 실행하지 못했다
+     */
+    static List<String> runLogcat(List<String> argv, Predicate<String> pick) throws IOException {
+        try {
+            return Logcat.read(argv, pick);
+        } catch (Logcat.NotRun e) {
+            throw new ShownFailure(Texts.get(R.string.log_no_logcat), e);
+        }
+    }
 
     /**
      * 로그 명령({@code log read}·{@code log export})을 넣는다.
