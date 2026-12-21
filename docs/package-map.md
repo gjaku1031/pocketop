@@ -642,6 +642,7 @@
 | 파일 | 갈 곳 | 묶음 | 까닭 | 표시 |
 |---|---|---|---|---|
 | `DisplayLog` |  |  |  |  |
+| `DoorTurns` |  |  |  |  |
 | `ShellWorker` |  |  |  |  |
 | `ShellWorkerMain` |  |  |  | `class.getName()` 으로 상주를 띄우고 찾음 |
 | `WorkerDoor` |  |  |  |  |

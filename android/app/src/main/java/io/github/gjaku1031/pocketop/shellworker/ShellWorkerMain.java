@@ -126,18 +126,19 @@ public final class ShellWorkerMain {
         WorkerJobs jobs = new WorkerJobs(PHONE, apk, args[2], appUid, io.github.gjaku1031.pocketop.capability.Api.level(), () -> quit[0] = true);
         WorkerLimits limits = new WorkerLimits();
         say("일꾼 상주 시작: pid " + me + ", 문 127.0.0.1:" + door.getLocalPort() + ", 앱 uid " + appUid + ", " + session);
-        // 연결은 한 번에 하나씩: 일이 겹치지 않고(메모리 정리와 SF 덤프), 프로세스가 커지지 않는다
-        while (!quit[0]) {
-            try (Socket s = door.accept()) {
+        // 연결은 한 번에 하나씩: 일이 겹치지 않고(메모리 정리와 SF 덤프), 프로세스가 커지지 않는다. 화면 기록 모으기만 비켜 준다 (DoorTurns)
+        DoorTurns.run(door, () -> quit[0], (s, pass) -> {
+            android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND);
+            try {
                 // 서명보다 먼저 상대의 uid: 다른 앱은 말을 섞기 전에 끊는다
                 String no = WorkerDoor.admit(DoorAuth.peerUid(s), appUid);
                 if (no != null) {
                     Log.w(TAG, "문: " + no);
                     record.add("문: " + no);
-                    continue;
+                    return;
                 }
                 DoorAuth.Deadline d = new DoorAuth.Deadline(s, DOOR_AUTH_MS);
-                String did = WorkerDoor.serve(d.in(), s.getOutputStream(), verifier, door.getLocalPort(), jobs, limits, SystemClock.elapsedRealtime(),
+                String did = WorkerDoor.serve(d.in(), s.getOutputStream(), verifier, door.getLocalPort(), DoorTurns.passing(jobs, pass), limits, SystemClock.elapsedRealtime(),
                         () -> d.extend(DOOR_JOB_MS));
                 Log.i(TAG, "문: " + did);
                 // 사용량은 패널이 보이는 내내 2초마다 온다: 기록을 다 채운다
@@ -146,9 +147,8 @@ public final class ShellWorkerMain {
                 // 무엇이 나도 이 연결만 버린다: 상주가 같이 죽지 않게
                 Log.w(TAG, "문: 연결 하나 실패 (" + e.getClass().getSimpleName() + ")");
                 record.add("문: 연결 하나 실패 (" + e.getClass().getSimpleName() + ")");
-                SystemClock.sleep(100);
             }
-        }
+        });
         say("일꾼 상주 끝 (앱이 끝내라고 함)");
         record.flush();
     }

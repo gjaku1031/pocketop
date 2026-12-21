@@ -21,6 +21,7 @@ import io.github.gjaku1031.pocketop.pacesetter.ActualRefreshFeed;
 import io.github.gjaku1031.pocketop.pacesetter.MonitorFeed;
 import io.github.gjaku1031.pocketop.pacesetter.MonitorPacesetter;
 import io.github.gjaku1031.pocketop.shellworker.ShellWorker;
+import io.github.gjaku1031.pocketop.shellworker.WorkerVerb;
 import io.github.gjaku1031.pocketop.text.Texts;
 
 import java.io.File;
@@ -78,7 +79,7 @@ public final class AndroidReport {
     }
 
     /** 화면 기록 묶음: 사람이 보고를 만들거나 {@code log read display} 를 부른 이때만 일꾼 상주에게 한 번 모으게 한다 */
-    private static Report.Section display(Context app) { return DisplayRecord.collect(MonitorPacesetter.unplugs(app), ShellWorker.of(app)::call, DisplayRecord.WAIT_MS); }
+    private static Report.Section display(Context app) { return DisplayRecord.collect(MonitorPacesetter.unplugs(app), r -> r.verb() == WorkerVerb.DISPLAY_LOG ? ShellWorker.of(app).displayLog() : ShellWorker.of(app).call(r), DisplayRecord.WAIT_MS); }
 
     /**
      * 보고의 화면 기록 묶음만, 보고와 똑같이 가려서 ({@code log read display}). 뒷 스레드에서.
