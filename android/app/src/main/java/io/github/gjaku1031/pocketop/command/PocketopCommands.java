@@ -31,10 +31,8 @@ import io.github.gjaku1031.pocketop.text.Texts;
 import io.github.gjaku1031.pocketop.update.UpdateState;
 import io.github.gjaku1031.pocketop.update.Updater;
 
-import java.io.BufferedReader;
 import java.io.File;
 import java.io.IOException;
-import java.io.InputStreamReader;
 import java.io.RandomAccessFile;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
@@ -442,15 +440,10 @@ public final class PocketopCommands {
 
         @Override public List<String> logcat(String tag) throws IOException {
             // logcat 은 앱에 제 uid 의 줄만 보인다 (메인·:wayland 두 프로세스)
-            Process p = new ProcessBuilder("logcat", "-d", "-v", "time", "-t", "4000").redirectErrorStream(true).start();
             Pattern pat = tag == null ? null : Pattern.compile("[VDIWEF]/(" + tag + ")\\b");
             List<String> out = new ArrayList<>();
-            try (BufferedReader r = new BufferedReader(new InputStreamReader(p.getInputStream(), StandardCharsets.UTF_8))) {
-                for (String line; (line = r.readLine()) != null; ) {
-                    if (pat != null ? !pat.matcher(line).find() : line.contains("ViewPostIme")) continue;
-                    out.add(LogRedact.redact(line));
-                }
-            }
+            for (String line : LogCommands.runLogcat(List.of("logcat", "-d", "-v", "time", "-t", "4000"),
+                    l -> pat != null ? pat.matcher(l).find() : !l.contains("ViewPostIme"))) out.add(LogRedact.redact(line));
             return out;
         }
 
