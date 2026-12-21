@@ -614,6 +614,14 @@
 - KDE 설정으로는 풀지 않았다: `KeepClipboardContents=false` 면 되살리지 않지만 남은 기록까지 지운다. `PreventEmptyClipboard=false` 는 듣지 않는다.
 - 시험: `tools/dev/clip-bridge-test.py`, 진짜 Klipper 로는 `--kwin`.
 
+<a id="f-179"></a>
+### F-179. 폰의 다른 앱에서 복사한 글이 우분투에 붙지 않는다
+- 증상: '다른 앱을 열어도 모니터로' 를 켜고 폰에서 다른 앱의 글을 복사한 뒤 모니터에서 바로 붙이면 옛 글이 나온다. Pocketop 을 한 번 앞에 냈다 붙이면 된다. 컴포지터 기록에 `Android clipboard → guest` 줄이 없다.
+- 원인: 안드로이드는 앞에 있는 앱에게만 클립보드를 읽히고 바뀜을 알린다. 키보드와 마우스는 셸이 읽어 모니터로 가므로, Pocketop 이 앞에 오지 않은 채 붙일 수 있다.
+- 대처: 그동안은 셸 uid 의 상주가 듣고 앱에 알린다 ([ADR-0079](adr/0079-clipboard-watch-while-behind.md)). 안 되는 까닭은 `pocketop capture status` 와 설정의 그 줄에 나온다.
+- 같이 고친 것: 데스크탑에서 A 를 복사한 뒤 폰에서 B, 다시 A 를 복사하면 데스크탑에 B 가 남았다. 컴포지터(`wl_clipboard.c`)가 데스크탑이 준 글 A 를 계속 기억해 메아리로 보고 버렸다. 폰의 새 글이 들어오면 잊는다.
+- 시험: `ClipAwayTest`, `ClipDoorTest`, `tools/ci/compositor-test.sh`.
+
 ## Wine
 
 <a id="f-176"></a>

@@ -82,11 +82,12 @@ public final class SettingsPage {
      * 연결과 권한 묶음이 읽는 것.
      * @param wireless  폰의 무선 디버깅을 아는 만큼 (Pocketop 이 쓰기로 했는지와 따로)
      * @param inputFailure 켜 둔 '다른 앱을 열어도 모니터로' 가 되지 않는 까닭 ({@code shellinput.ShellInput#failure}). 없으면 null
+     * @param clipFailure 그 스위치를 켜 둔 동안 다른 앱에서 복사한 글을 바로 받지 못하는 까닭 ({@code clip.ClipAway}). 없으면 null
      * @param keptOff   무선 디버깅이 꺼진 것을 스스로 끄기가 맡고 있다 ({@code pacesetter.WirelessAutoOff#keepsOff}): 꺼져 있어도 켜기를 조르지 않는다
      * @param usb       스스로 끄기를 쉬게 하는 USB 디버깅: 꺼짐이나 모름, 그 때문이 아니면 켜짐 ({@code pacesetter.WirelessAutoOff#usbBlocks}): ⓘ 가 그 이유를 말한다 (줄은 그냥 준비됨: USB 디버깅을 권하지 않는다)
      */
-    public record Connection(Known wireless, Pairing pairing, PacesetterStatus pacesetter, String inputFailure, boolean keptOff, Known usb) {
-        Connection(Known wireless, Pairing pairing, PacesetterStatus pacesetter) { this(wireless, pairing, pacesetter, null, false, Known.ON); }
+    public record Connection(Known wireless, Pairing pairing, PacesetterStatus pacesetter, String inputFailure, String clipFailure, boolean keptOff, Known usb) {
+        Connection(Known wireless, Pairing pairing, PacesetterStatus pacesetter) { this(wireless, pairing, pacesetter, null, null, false, Known.ON); }
 
         public static final Connection NONE = new Connection(Known.OFF, Pairing.NONE, PacesetterStatus.OFF);
     }
@@ -228,7 +229,9 @@ public final class SettingsPage {
     private static Row shellInput(Values v) {
         Row r = toggle(PocketopSettings.SHELL_INPUT, v);
         String why = shellInputUnable(v, r.on);
-        return new Row(r.id, r.kind, r.label, null, why == null ? null : Texts.get(R.string.settings_shell_input_unable, why), r.on).explain(Texts.get(R.string.settings_shell_input_sub));
+        String clip = why == null && r.on ? v.connection.clipFailure : null;   // 입력부터 안 되면 그 까닭이 먼저다
+        String sub = why != null ? Texts.get(R.string.settings_shell_input_unable, why) : clip != null ? Texts.get(R.string.settings_clip_away_unable, clip) : null;
+        return new Row(r.id, r.kind, r.label, null, sub, r.on).explain(Texts.get(R.string.settings_shell_input_sub));
     }
 
     /** 입력 상주를 띄울 수 없는 까닭 (null = 쓸 수 있다). 차례는 {@code pacesetter.PhoneShell} 이 붙기 전에 보는 것과 같다: 먼저 풀 것이 먼저다 */

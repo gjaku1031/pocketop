@@ -258,6 +258,7 @@ final class AndroidPhoneScreenSources {
                 new SettingsPage.Connection(WirelessDebugging.known(act), io.github.gjaku1031.pocketop.pacesetter.MonitorPacesetter.of(act).pairing(),
                         io.github.gjaku1031.pocketop.pacesetter.MonitorPacesetter.of(act).status(),
                         io.github.gjaku1031.pocketop.shellinput.ShellInput.of(act).failure(),
+                        act.clips == null ? null : act.clips.awayState().why(new PocketopSettings(act).monitorHz()),
                         io.github.gjaku1031.pocketop.pacesetter.WirelessAutoOff.of(act).keepsOff(),
                         io.github.gjaku1031.pocketop.pacesetter.WirelessAutoOff.of(act).usbBlocks()),
                 UbuntuInfo.of(act).read());

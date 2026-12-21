@@ -32,8 +32,8 @@ import java.util.concurrent.locks.LockSupport;
  * 셸 uid 라야 디스플레이 HAL 을 부를 수 있다 ({@link QtiDisplayConfig}).
  * <ul>
  * <li>{@code run <목표Hz> <폴링us> <APK 경로> [Pocketop 패키지 Pocketop uid 세대]}: 상주. 모니터를 꽂기 전부터 떠서 {@link RaceLoop} 를 돈다. 받는 것은
- *   클립보드 문({@link ClipDoor}) 하나뿐이다: 토큰을 주면 문을 열어 Pocketop 이 넘긴 글을 셸 이름으로 폰 클립보드에 넣는다
- *   (ADR-0030 결정 2·2-1). 경주의 설정은 시작 인자뿐이고, 끄는 길은 죽이는 것이다. APK 경로는 쓰지 않고 명령 줄에만 남긴다:
+ *   클립보드 문({@link ClipDoor}) 하나뿐이다: 토큰을 주면 문을 열어 Pocketop 이 넘긴 글을 셸 이름으로 폰 클립보드에 넣고, Pocketop 이
+ *   부탁한 동안 폰에서 새로 복사한 글을 알린다 (ADR-0030 결정 2·2-1, ADR-0079). 경주의 설정은 시작 인자뿐이고, 끄는 길은 죽이는 것이다. APK 경로는 쓰지 않고 명령 줄에만 남긴다:
  *   Pocketop 이 새로 깔리면 인자가 달라져 새 상주가 옛것을 갈아 치운다 ({@link Residents}).</li>
  * <li>{@code stop}: 상주를 모두 내린다. 지금 걸린 모드는 건드리지 않는다 (다시 꽂으면 모니터의 선호 모드로 돌아간다).</li>
  * <li>{@code status}: 한 줄 ({@value #STATUS_HEAD} 로 시작): 상주가 떠 있는지, 외부 화면의 지금 모드, 마지막 결과.</li>
@@ -197,8 +197,12 @@ public final class ConnectRaceMain {
         int port = ss.getLocalPort();
         Thread t = new Thread(() -> {
             ShellClipboard clip = new ShellClipboard();
+            Socket watching = null;   // 지켜보는 연결은 하나: 새로 부탁하면 앞의 것을 끊는다
             while (true) {
-                try (Socket s = ss.accept()) {
+                Socket s = null;
+                boolean handed = false;
+                try {
+                    s = ss.accept();
                     // 서명보다 먼저 상대의 uid: 다른 앱(옛 포트를 잡고 중계하는 것 포함)은 말을 섞기 전에 끊는다
                     int uid = DoorAuth.peerUid(s);
                     if (uid != pocketopUid) {
@@ -207,16 +211,47 @@ public final class ConnectRaceMain {
                     }
                     DoorAuth.Deadline d = new DoorAuth.Deadline(s, DOOR_AUTH_MS);
                     // 글 내용은 쓰지 않는다: 바이트 수만 (복사한 글이 로그에 남으면 안 된다)
-                    Log.i(TAG, "클립보드 문: " + ClipDoor.serve(d.in(), s.getOutputStream(), door, port, about, clip, () -> d.extend(DOOR_TEXT_MS)));
+                    String did = ClipDoor.serve(d.in(), s.getOutputStream(), door, port, about, clip, () -> d.extend(DOOR_TEXT_MS));
+                    Log.i(TAG, "클립보드 문: " + did);
+                    if (did.equals(ClipDoor.WATCHING)) {
+                        close(watching);
+                        watchClipboard(s);
+                        watching = s;
+                        handed = true;
+                    }
                 } catch (Throwable e) {
                     // 무엇이 나도(너무 큰 글의 OutOfMemoryError 포함) 이 연결만 버린다: 상주와 경주가 같이 죽지 않게
                     Log.w(TAG, "클립보드 문: 연결 하나 실패 (" + e.getClass().getSimpleName() + ")");
+                } finally {
+                    if (!handed) close(s);
                 }
             }
         }, "pocketop-clip-door");
         t.setDaemon(true);
         t.start();
         return "클립보드 문 " + where;
+    }
+
+    /** 확인을 마친 연결로 폰 클립보드를 지켜본다 ({@link ClipWatch}). 제 스레드에서 돌아 문은 바로 다음 연결을 받는다: 넣기와 물음이 밀리지 않게 */
+    private static void watchClipboard(Socket s) throws IOException {
+        s.setSoTimeout(0);   // 앱이 앞으로 올 때까지 몇 시간이라도 이어진다
+        Thread t = new Thread(() -> {
+            try {
+                Log.i(TAG, "클립보드 지켜보기 끝: " + ClipWatch.run(s.getInputStream(), s.getOutputStream(), new ShellClipboard()));
+            } catch (Throwable e) {
+                Log.w(TAG, "클립보드 지켜보기 실패 (" + e.getClass().getSimpleName() + ")");
+            } finally {
+                close(s);
+            }
+        }, "pocketop-clip-eye");
+        t.setDaemon(true);
+        t.start();
+    }
+
+    private static void close(Socket s) {
+        if (s == null) return;
+        try { s.close(); }
+        catch (IOException e) { /* 어차피 버리는 소켓이다 */ }
     }
 
     // ================= stop · status =================

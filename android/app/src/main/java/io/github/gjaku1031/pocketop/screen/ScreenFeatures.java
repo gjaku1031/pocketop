@@ -11,6 +11,7 @@ import android.view.Window;
 
 import io.github.gjaku1031.pocketop.PocketopActivity;
 import io.github.gjaku1031.pocketop.R;
+import io.github.gjaku1031.pocketop.clip.ClipAway;
 import io.github.gjaku1031.pocketop.command.CommandScreen;
 import io.github.gjaku1031.pocketop.command.CommandStatus;
 import io.github.gjaku1031.pocketop.command.DebugCommands;
@@ -43,6 +44,7 @@ import io.github.gjaku1031.pocketop.pacesetter.PhoneCommand;
 import io.github.gjaku1031.pocketop.screen.phone.PhoneScreen;
 import io.github.gjaku1031.pocketop.screen.phone.PhoneScreenState;
 import io.github.gjaku1031.pocketop.screen.settings.QuitLater;
+import io.github.gjaku1031.pocketop.settings.PocketopSettings;
 import io.github.gjaku1031.pocketop.text.Texts;
 import io.github.gjaku1031.pocketop.ui.TileGrid;
 import io.github.gjaku1031.pocketop.web.WebUrls;
@@ -247,8 +249,18 @@ public final class ScreenFeatures implements CommandScreen, MonitorCommands.Port
         return onMainText(() -> {
             PocketopActivity a = activity;
             if (a == null) return Texts.get(R.string.cmd_no_screen);
-            return Texts.get(R.string.cmd_capture_now, onOff(a.capture.mouse()), onOff(a.capture.keyboard()));
+            return Texts.get(R.string.cmd_capture_now, onOff(a.capture.mouse()), onOff(a.capture.keyboard())) + "\n" + clipState(a);
         });
+    }
+
+    /** 폰의 다른 앱에서 복사한 글이 언제 우분투로 가나 한 줄 */
+    private static String clipState(PocketopActivity a) {
+        if (!PocketopSettings.shellInput(a))
+            return Texts.get(R.string.cmd_capture_clip_wait, Texts.get(R.string.cmd_capture_clip_off, Texts.get(R.string.setting_shell_input)));
+        ClipAway.State s = a.clips.awayState();
+        String why = s.why(new PocketopSettings(a).monitorHz());
+        if (why != null) return Texts.get(R.string.cmd_capture_clip_wait, why);
+        return Texts.get(s == ClipAway.State.OK ? R.string.cmd_capture_clip_now : R.string.cmd_capture_clip_untried);
     }
 
     private static String onOff(boolean on) { return Texts.get(on ? R.string.setting_on : R.string.setting_off); }
