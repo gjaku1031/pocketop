@@ -158,7 +158,7 @@ final class PanelHands {
      * @param s 상태
      * @return 적었다
      */
-    static boolean record(PanelState s) {
+    static boolean note(PanelState s) {
         File tmp = new File(PanelState.FILE + "." + android.os.Process.myPid());
         try (FileOutputStream out = new FileOutputStream(tmp)) {
             out.write((s.line() + "\n").getBytes(StandardCharsets.UTF_8));

@@ -39,6 +39,8 @@ import io.github.gjaku1031.pocketop.moonlight.StreamPc;
 import io.github.gjaku1031.pocketop.notice.AndroidNotices;
 import io.github.gjaku1031.pocketop.notice.Notices;
 import io.github.gjaku1031.pocketop.pacesetter.MonitorPacesetter;
+import io.github.gjaku1031.pocketop.phonescreen.PhoneDark;
+import io.github.gjaku1031.pocketop.phonescreen.PhoneDarkFeed;
 import io.github.gjaku1031.pocketop.pacesetter.PacesetterStatus;
 import io.github.gjaku1031.pocketop.pacesetter.PhoneCommand;
 import io.github.gjaku1031.pocketop.phonefiles.PhoneFiles;
@@ -310,6 +312,28 @@ public final class ScreenFeatures implements CommandScreen, MonitorCommands.Port
         return io.github.gjaku1031.pocketop.connectrace.ConnectRace.of(app).retryRate() ? null : Texts.get(R.string.cmd_monitor_retry_none);
     }
 
+    /** 상주가 패널을 끄고 켰다고 답하기를 기다리는 시한과 보는 사이 */
+    private static final long PHONE_DARK_WAIT_MS = 15_000, PHONE_DARK_LOOK_MS = 200;
+
+    @Override public String phoneScreen(boolean on) {
+        String no = onMainText(() -> {
+            PhoneDark dark = PhoneDarkFeed.of(app).dark();
+            if (!on) return io.github.gjaku1031.pocketop.screen.phone.PhoneDarkWords.no(dark.off());
+            dark.light(PhoneDark.Why.COMMAND);
+            return null;
+        });
+        if (no != null) return no;
+        for (long end = android.os.SystemClock.elapsedRealtime() + PHONE_DARK_WAIT_MS; android.os.SystemClock.elapsedRealtime() < end; ) {
+            if (onMain(() -> PhoneDarkFeed.of(app).dark().quiet())) break;
+            android.os.SystemClock.sleep(PHONE_DARK_LOOK_MS);
+        }
+        return null;
+    }
+
+    @Override public String phoneScreenState() {
+        return onMainText(() -> io.github.gjaku1031.pocketop.screen.phone.PhoneDarkWords.status(app));
+    }
+
     // ================= 카메라·마이크·소리 =================
     @Override public List<String[]> cameras() {
         List<String[]> out = new ArrayList<>();
@@ -367,7 +391,7 @@ public final class ScreenFeatures implements CommandScreen, MonitorCommands.Port
 
     // ================= 홈·모양 =================
     @Override public String addFavourite(String kind, String name, String value) {
-        io.github.gjaku1031.pocketop.favourite.Favourite.Kind k = io.github.gjaku1031.pocketop.favourite.Favourite.Kind.valueOf(kind.toUpperCase(Locale.ROOT));
+        io.github.gjaku1031.pocketop.favourite.Favourite.Kind k = io.github.gjaku1031.pocketop.favourite.Favourite.Kind.valueOf(kind.toUpperCase(Locale.ROOT).replace('-', '_'));
         return withScreen(a -> phone(a) == null ? () -> Texts.get(R.string.cmd_no_screen) : fixed(phone(a).addFavourite(k, name, value)));
     }
 

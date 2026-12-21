@@ -77,6 +77,19 @@ Android Open Source Project (https://source.android.com) - Apache-2.0
   The key number table in shellinput/EvdevKeys.java is taken from
   frameworks/base data/keyboards/Generic.kl (android-13.0.0_r1).
 
+scrcpy (https://github.com/Genymobile/scrcpy) - Apache-2.0, modified
+  Copyright (C) 2018 Genymobile
+  Copyright (C) 2018-2026 Romain Vimont
+  (licenses/Apache-2.0.txt)
+  Getting the display token in panel/PanelPowerMain.java, commit 3d624f8b.
+
+OpalDesk (https://github.com/lengsukq/OpalDesk) - MIT, modified
+  Copyright (c) 2026 ExtBridge Contributors
+  Copyright (c) 2026 OpalDesk Contributors (lengsukq)
+  (licenses/opaldesk.txt)
+  The double tap rule in panel/WakeKeys.java and the separate process in
+  panel/PanelPowerMain.java, commit c1c397f1.
+
 Fonts, all under the SIL Open Font License 1.1 (texts in
 android/app/src/main/assets/fonts/)
   OpenMono Nerd       Copyright 2015-2026 Renzhi Li, 2025 Ahmed Hatem,

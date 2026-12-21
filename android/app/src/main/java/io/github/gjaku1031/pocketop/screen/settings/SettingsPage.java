@@ -222,6 +222,7 @@ public final class SettingsPage {
         if (m.heldBack())
             out.add(new Row(RATE_RETRY, Kind.RUN, Texts.get(R.string.monitor_rate_retry), null, Texts.get(R.string.monitor_rate_retry_sub, m.heldHz() + "Hz"), false)
                     .explain(Texts.get(R.string.monitor_rate_retry_info, m.heldHz() + "Hz")));
+        out.add(pick(PocketopSettings.PHONE_SCREEN_OFF, null, v).explain(Texts.get(R.string.settings_phone_screen_off_sub)));
         // 기준 화면: 무선 디버깅을 쓰지 않으면 켜고 끌 것이 없고, 페어링 전에는 다시 걸어도 걸리지 않는다. 그때도 지금 상태와 할 일은 보인다
         boolean use = toggle(PocketopSettings.WIRELESS_USE, v).on;
         Row pacer = toggle(PocketopSettings.PACESETTER, v);

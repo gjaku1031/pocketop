@@ -59,6 +59,8 @@ public class PocketopActivity extends Activity implements Session.Ui, MouseContr
 
     /** 이 프로세스의 세션. onCreate 에서 받는다 */
     public Session session;
+    /** 폰 화면 끄기의 덮개와 밝기 (ADR-0080) */
+    private io.github.gjaku1031.pocketop.screen.phone.DarkCover darkCover;
     /** 한/영 상태. 바뀌면 onHangulChanged 가 폰 터미널 키를 다시 그린다 (폰 화면에는 한/영 표시 없음) */
     public final HangulInput hangul = new HangulInput(this::onHangulChanged);
     final MouseController mouse = new MouseController(this);
@@ -338,6 +340,8 @@ public class PocketopActivity extends Activity implements Session.Ui, MouseContr
         capture.addObserver(cursor::update);   // 잡기가 바뀜: Pocketop 커서 보임 (폰 타일은 폰 화면 상태 모으기가 따로 듣는다)
         notices = io.github.gjaku1031.pocketop.notice.AndroidNotices.of(this);
         modal = new io.github.gjaku1031.pocketop.screen.notice.PhoneModal(this, notices);
+        darkCover = new io.github.gjaku1031.pocketop.screen.phone.DarkCover(this, modal::showing);
+        modal.watch(darkCover::askingChanged);
         buildPhoneUi();
 
         // 살아 있는 세션이 있으면 다시 붙고, 없으면 만든다. 순서는 Session.attach 가 정한다
@@ -368,6 +372,7 @@ public class PocketopActivity extends Activity implements Session.Ui, MouseContr
         shellInput.attach(shellReceiver);
         shellInput.watchNotice(clipAway);
         showOnExternal();
+        darkCover.attach();
         PocketopDebugWords.attach(this, debug);
         pocketop.attachDebug(debug);
         // 앱이 떠 있지 않을 때 보낸 디버그 인텐트는 onNewIntent 가 아니라 여기로 온다. 처음 만들어질 때만(b == null)
@@ -442,6 +447,7 @@ public class PocketopActivity extends Activity implements Session.Ui, MouseContr
     @Override
     protected void onDestroy() {
         phoneOutput.close();
+        darkCover.detach();
         mouse.stopCircle("Activity 끝");   // 디버그 원 그리기의 박자가 사라진 화면에 남지 않게
         pocketop.detachDebug(debug);   // 이미 미뤄 둔 명령이 사라진 폰 화면을 부르지 않게 ('폰 화면 없음')
         show.cancel();
@@ -909,6 +915,7 @@ public class PocketopActivity extends Activity implements Session.Ui, MouseContr
     @Override
     protected void onPause() {
         capture.paused();
+        darkCover.front(false);
         super.onPause();
     }
 
@@ -926,6 +933,7 @@ public class PocketopActivity extends Activity implements Session.Ui, MouseContr
         if (pocketop != null) pocketop.gather.resumed();
         // 키 잡기·풀린 포인터 캡처를 다시 (창 포커스가 그대로면 onWindowFocusChanged 가 오지 않는다, F-19)
         capture.resumed();
+        darkCover.front(hasWindowFocus());
         main.postDelayed(this::tellUnconfirmed, 1_000);
     }
 
@@ -1022,17 +1030,27 @@ public class PocketopActivity extends Activity implements Session.Ui, MouseContr
     public void onWindowFocusChanged(boolean hasFocus) {
         super.onWindowFocusChanged(hasFocus);
         capture.focus(hasFocus);
+        darkCover.front(hasFocus);
         if (presentation != null) presentation.modal.focusChanged();
         clipAway.run();
         if (hasFocus) { immersive(); clips.focused(); }   // 안드로이드 10+: 뒤에 있는 동안 바뀐 클립보드는 포커스를 얻어야 읽힌다
+    }
+
+    /** 폰 화면에 닿은 손가락: 저절로 끄기를 다시 센다 */
+    @Override
+    public boolean dispatchTouchEvent(android.view.MotionEvent e) {
+        darkCover.touched();
+        return super.dispatchTouchEvent(e);
     }
 
     // ================= 키 입력 =================
     /** 안드로이드가 준 키: 값으로 옮겨 {@link #keyIn} 에 넣고, KeyEvent 가 있어야 보낼 수 있는 두 갈래만 여기서 보낸다 */
     @Override
     public boolean dispatchKeyEvent(KeyEvent e) {
+        darkCover.key(e);
         KeyRoute.Kind left = keyIn(KeyStroke.of(e), false);
         if (left == null) return true;
+        if (left == KeyRoute.Kind.PHONE_TERMINAL) darkCover.touched();
         return left == KeyRoute.Kind.SYSTEM ? super.dispatchKeyEvent(e) : phoneTerminal.key(e);
     }
 

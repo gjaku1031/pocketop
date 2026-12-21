@@ -171,7 +171,7 @@ class SettingsPageTest {
 
     @Test void 모니터_묶음은_정보와_주사율과_기준_화면과_알림이다() {
         Values v = values(Map.of(), false, false, PAIRED).monitor(dell(119.998, 120));
-        assertEquals(List.of("monitor_name", "monitor_resolution", PocketopSettings.MONITOR_HZ, PocketopSettings.PACESETTER, "pacesetter_again"), monitorRows(v));
+        assertEquals(List.of("monitor_name", "monitor_resolution", PocketopSettings.MONITOR_HZ, PocketopSettings.PHONE_SCREEN_OFF, PocketopSettings.PACESETTER, "pacesetter_again"), monitorRows(v));
         assertEquals("DELL S2725DC", row("monitor_name", v).value());
         assertEquals("2560×1440", row("monitor_resolution", v).value());
         Values waking = v.monitor(new MonitorSummary("DELL", 2560, 1440, 0, List.of(60), 60, "모니터 깨어나는 중"));
@@ -182,7 +182,7 @@ class SettingsPageTest {
 
     @Test void 모니터가_없어도_모니터_묶음은_멀쩡하다() {
         Values v = values(Map.of(), false, false, PAIRED);
-        assertEquals(List.of("cable_help", "monitor_name", PocketopSettings.PACESETTER, "pacesetter_again"), monitorRows(v));
+        assertEquals(List.of("cable_help", "monitor_name", PocketopSettings.PHONE_SCREEN_OFF, PocketopSettings.PACESETTER, "pacesetter_again"), monitorRows(v));
         assertEquals("연결된 모니터 없음", row("monitor_name", v).value());
     }
 
@@ -199,12 +199,12 @@ class SettingsPageTest {
 
     @Test void 기준_화면의_지금은_켜고_끄는_줄이_없거나_다시_걸_수_없어도_보인다() {
         Values notUsed = values(Map.of(PocketopSettings.WIRELESS_USE, "off"), false, false, new SettingsPage.Connection(Known.OFF, Pairing.PAIRED, PacesetterStatus.NOT_USED));
-        assertEquals(List.of("cable_help", "monitor_name", "pacesetter_state"), monitorRows(notUsed));
+        assertEquals(List.of("cable_help", "monitor_name", PocketopSettings.PHONE_SCREEN_OFF, "pacesetter_state"), monitorRows(notUsed));
         assertTrue(row("pacesetter_state", notUsed).info().contains("‘무선 디버깅’"), "무엇을 하면 되는지");
         Values notPaired = values(Map.of(), false, false, new SettingsPage.Connection(Known.ON, Pairing.NONE, PacesetterStatus.NOT_PAIRED));
-        assertEquals(List.of("cable_help", "monitor_name", PocketopSettings.PACESETTER, "pacesetter_state"), monitorRows(notPaired));
+        assertEquals(List.of("cable_help", "monitor_name", PocketopSettings.PHONE_SCREEN_OFF, PocketopSettings.PACESETTER, "pacesetter_state"), monitorRows(notPaired));
         Values off = values(Map.of(PocketopSettings.PACESETTER, "off"), false, false, PAIRED);
-        assertEquals(List.of("cable_help", "monitor_name", PocketopSettings.PACESETTER), monitorRows(off), "끈 것은 스위치가 말한다");
+        assertEquals(List.of("cable_help", "monitor_name", PocketopSettings.PHONE_SCREEN_OFF, PocketopSettings.PACESETTER), monitorRows(off), "끈 것은 스위치가 말한다");
     }
 
     @Test void 한_줄은_한_묶음에만_있다() {

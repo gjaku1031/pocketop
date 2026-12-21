@@ -468,6 +468,30 @@
 | `PhoneStorage` |  |  |  |  |
 | `package-info` |  |  |  |  |
 
+### `panel`
+
+| 파일 | 갈 곳 | 묶음 | 까닭 | 표시 |
+|---|---|---|---|---|
+| `PanelDesk` |  |  |  |  |
+| `PanelDump` |  |  |  |  |
+| `PanelGuard` |  |  |  |  |
+| `PanelGuardMain` |  |  |  | `class.getName()` 으로 띄움 |
+| `PanelHands` |  |  |  |  |
+| `PanelPowerMain` |  |  |  | `class.getName()` 으로 띄움. 일부 상류에서 옴 |
+| `PanelState` |  |  |  |  |
+| `ResidentPanel` |  |  |  |  |
+| `WakeDevices` |  |  |  |  |
+| `WakeKeys` |  |  |  | 일부 상류에서 옴 |
+| `package-info` |  |  |  |  |
+
+### `phonescreen`
+
+| 파일 | 갈 곳 | 묶음 | 까닭 | 표시 |
+|---|---|---|---|---|
+| `PhoneDark` |  |  |  |  |
+| `PhoneDarkFeed` |  |  |  |  |
+| `package-info` |  |  |  |  |
+
 ### `remote`
 
 | 파일 | 갈 곳 | 묶음 | 까닭 | 표시 |
@@ -547,6 +571,7 @@
 | `MonitorSummary` |  |  |  |  |
 | `NoticeBoard` |  |  |  |  |
 | `NoticePage` |  |  |  |  |
+| `PhoneDarkWords` |  |  |  |  |
 | `PhoneScreen` |  |  |  |  |
 | `PhoneScreenGather` |  |  |  |  |
 | `PhoneScreenPages` |  |  |  |  |

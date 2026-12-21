@@ -126,7 +126,7 @@ class LogOutletTest {
         assertEquals(Set.of("AndroidNames.java"), having("\\bBluetoothDevice\\b|\\.getBondedDevices\\("));
         assertEquals(Set.of("PacesetterFlow.java"), having("SfDump\\.externalDisplay\\("));
         assertEquals(Set.of("AndroidNames.java", "AndroidPhoneScreenSources.java", "AndroidStreamEngine.java", "ConnectRace.java", "PocketopActivity.java", "MonitorFeed.java", "MonitorPacesetter.java",
-                "MonitorPresentation.java"), having("(?s)\\b(?:Display|InputDevice)\\b.*\\.getName\\(\\)"));
+                "MonitorPresentation.java", "PanelHands.java"), having("(?s)\\b(?:Display|InputDevice)\\b.*\\.getName\\(\\)"));
     }
 
     /** 폰 밖으로 갈 보고는 문제 보고 하나이고 그 거름을 쓴다 */

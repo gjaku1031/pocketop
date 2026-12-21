@@ -17,7 +17,7 @@ import java.util.List;
  */
 public final class HomeCommands {
     /** 즐겨찾기의 종류: 명령줄 낱말 (저장하는 말과 같다, {@code favourite.Favourite.Kind}) */
-    static final String[] KINDS = {"app", "keys", "command", "pc"};
+    static final String[] KINDS = {"app", "keys", "command", "pc", "phone-screen"};
 
     /** 폰 홈과 모양. 운영은 {@code ScreenFeatures}. 할 수 없으면 그 이유(앱의 언어), 됐으면 null */
     public interface Port {
@@ -25,7 +25,7 @@ public final class HomeCommands {
          * 즐겨찾기 타일을 홈 끝에 만든다 (홈의 빈칸을 눌러 만드는 것과 같은 검사·저장).
          * @param kind  {@link #KINDS} 중 하나
          * @param name  타일 이름 (빈 글이면 할 일에서 짓는다)
-         * @param value 앱은 데스크톱 항목 id, 단축키는 {@code Ctrl+Alt+T} 꼴, 명령은 셸 명령, PC 는 PC 의 이름이나 uuid
+         * @param value 앱은 데스크톱 항목 id, 단축키는 {@code Ctrl+Alt+T} 꼴, 명령은 셸 명령, PC 는 PC 의 이름이나 uuid, 폰 화면은 {@code toggle}
          * @return 할 수 없는 이유. 됐으면 null
          */
         String addFavourite(String kind, String name, String value);

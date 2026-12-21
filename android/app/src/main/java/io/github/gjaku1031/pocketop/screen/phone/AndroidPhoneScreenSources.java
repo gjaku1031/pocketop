@@ -166,10 +166,14 @@ final class AndroidPhoneScreenSources {
                     AndroidNotices.of(act).notices.addObserver(c);
                     return () -> AndroidNotices.of(act).notices.removeObserver(c);
                 }),
-                // 즐겨찾기 타일. 목록의 바뀜은 위 설정 원천이, PC 의 바뀜은 위 문라이트 원천이 알린다
-                source(() -> new PhoneScreenGather.Mine(act.settings.favourites(), favourites.state(), FavouriteDesk.pcs(session)), c -> {
+                // 즐겨찾기 타일. 목록의 바뀜은 위 설정 원천이, PC 의 바뀜은 위 문라이트 원천이, 폰 화면의 상태는 폰 화면 끄기가 알린다
+                source(() -> new PhoneScreenGather.Mine(act.settings.favourites(), favourites.state(), FavouriteDesk.pcs(session), PhoneDarkWords.tile(act)), c -> {
                     favourites.addObserver(c);
-                    return () -> favourites.removeObserver(c);
+                    io.github.gjaku1031.pocketop.phonescreen.PhoneDarkFeed.of(act).addObserver(c);
+                    return () -> {
+                        favourites.removeObserver(c);
+                        io.github.gjaku1031.pocketop.phonescreen.PhoneDarkFeed.of(act).removeObserver(c);
+                    };
                 }),
                 // 설정 페이지. 저장된 값의 바뀜은 위 설정 원천이, 기준 화면은 위 기준 화면 원천이 알린다: 여기는 저장하지 않는 건너뛰기와 우분투 일, 업데이트 상태와 토큰
                 source(() -> settingsPage(act), c -> {

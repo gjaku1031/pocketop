@@ -83,6 +83,7 @@ final class FavouriteDesk {
         what.put(Favourite.Kind.KEYS.label(), () -> keys("", keys -> name(auto(Favourite.Kind.KEYS, keys), n -> create(cell, Favourite.Kind.KEYS, n, keys, ""))));
         what.put(Favourite.Kind.COMMAND.label(), () -> command("", c -> name(auto(Favourite.Kind.COMMAND, c), n -> create(cell, Favourite.Kind.COMMAND, n, c, ""))));
         if (!session.moonlight().pcs().isEmpty()) what.put(Favourite.Kind.PC.label(), () -> addPc(cell));
+        what.put(Favourite.Kind.PHONE_SCREEN.label(), () -> create(cell, Favourite.Kind.PHONE_SCREEN, Texts.get(R.string.phone_dark_tile), Favourite.TOGGLE, ""));
         pocketop.ask(Texts.get(R.string.favourite_add), null, what);
     }
 
@@ -129,7 +130,7 @@ final class FavouriteDesk {
      * 앱 타일은 앱 목록의 그림 없이 글자 아이콘으로 만든다.
      * @param kind  종류
      * @param name  이름. 빈 글이면 할 일에서 짓는다 (앱은 id, PC 는 PC 의 이름)
-     * @param value 앱은 데스크톱 항목 id, 단축키는 {@code Ctrl+Alt+T} 꼴, 명령은 셸 명령, PC 는 PC 의 이름이나 uuid
+     * @param value 앱은 데스크톱 항목 id, 단축키는 {@code Ctrl+Alt+T} 꼴, 명령은 셸 명령, PC 는 PC 의 이름이나 uuid, 폰 화면은 {@code toggle}
      * @return 만들 수 없는 이유 (앱의 언어). 만들었으면 null
      */
     String addFromCommand(Favourite.Kind kind, String name, String value) {
@@ -145,6 +146,7 @@ final class FavouriteDesk {
                     if (p.uuid.equalsIgnoreCase(v) || p.name.equalsIgnoreCase(v)) { found = p.uuid; shown = p.name; }
                 v = found;
                 break;
+            case PHONE_SCREEN: shown = Texts.get(R.string.phone_dark_tile); break;
             default: shown = v; break;
         }
         if (v == null) return Texts.get(R.string.favourite_unusable);
@@ -288,6 +290,11 @@ final class FavouriteDesk {
                 else runs().command(f);
                 break;
             case PC: stream(f); break;
+            case PHONE_SCREEN: {
+                String no = PhoneDarkWords.flip(act);
+                if (no != null) warn(no);
+                break;
+            }
         }
     }
 

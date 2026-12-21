@@ -113,7 +113,7 @@ final class PanelGuard {
          * @param s 상태
          * @return 적었다
          */
-        boolean record(PanelState s);
+        boolean note(PanelState s);
 
         /**
          * 상주에게 알린다.
@@ -144,7 +144,7 @@ final class PanelGuard {
      */
     PanelState run() {
         String no = refusal();
-        if (no == null && !phone.record(state(PanelState.What.OFF, PanelState.NONE))) no = "no-state-file";
+        if (no == null && !phone.note(state(PanelState.What.OFF, PanelState.NONE))) no = "no-state-file";
         if (no != null) {
             PanelState s = state(PanelState.What.REFUSED, no);
             phone.say(s);
@@ -159,7 +159,7 @@ final class PanelGuard {
         // 알림보다 켜기가 먼저다: 받을 쪽이 죽었어도 켠다
         on(why);
         PanelState s = state(PanelState.What.ON, why.word());
-        quietly(() -> phone.record(s));
+        quietly(() -> phone.note(s));
         quietly(() -> phone.say(s));
         return s;
     }
@@ -204,7 +204,7 @@ final class PanelGuard {
             if (!phone.awake()) return Why.ASLEEP;
             long now = phone.now();
             if (now - beat >= BEAT_MS) {
-                phone.record(state(PanelState.What.OFF, PanelState.NONE));
+                phone.note(state(PanelState.What.OFF, PanelState.NONE));
                 beat = now;
             }
             if (now < look) continue;
@@ -236,7 +236,7 @@ final class PanelGuard {
             if (!awake) return;
             quietly(() -> phone.power(true));
             try { if (shows(PanelDump.Mode.ON)) return; } catch (RuntimeException | LinkageError ignored) { /* 모름: 다시 */ }
-            quietly(() -> phone.record(state(PanelState.What.TURNING, why.word())));
+            quietly(() -> phone.note(state(PanelState.What.TURNING, why.word())));
             long again = AGAIN_MS[Math.min(i, AGAIN_MS.length - 1)];
             quietly(() -> phone.sleep(again));
         }

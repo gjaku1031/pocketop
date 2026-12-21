@@ -1,0 +1,226 @@
+package io.github.gjaku1031.pocketop.phonescreen;
+
+import android.content.BroadcastReceiver;
+import android.content.Context;
+import android.content.Intent;
+import android.content.IntentFilter;
+import android.media.AudioManager;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.SystemClock;
+import android.util.Log;
+
+import io.github.gjaku1031.pocketop.capability.Api;
+import io.github.gjaku1031.pocketop.pacesetter.Monitor;
+import io.github.gjaku1031.pocketop.pacesetter.MonitorFeed;
+import io.github.gjaku1031.pocketop.pacesetter.MonitorPacesetter;
+import io.github.gjaku1031.pocketop.pacesetter.PacesetterStatus;
+import io.github.gjaku1031.pocketop.panel.PanelState;
+import io.github.gjaku1031.pocketop.settings.PocketopSettings;
+import io.github.gjaku1031.pocketop.shellworker.ShellWorker;
+import io.github.gjaku1031.pocketop.shellworker.WorkerDoor;
+import io.github.gjaku1031.pocketop.shellworker.WorkerRequest;
+import io.github.gjaku1031.pocketop.shellworker.WorkerVerb;
+import io.github.gjaku1031.pocketop.text.NotShown;
+
+import java.io.File;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
+/**
+ * 폰 화면 끄기의 안드로이드 쪽: {@link PhoneDark} 에 지금의 폰을 알리고, 시키는 일을 화면({@link Screen})과 일꾼 상주에 넘긴다.
+ * 프로세스에 하나 ({@link #of}), 메인 스레드에서 쓴다. 로그 태그 {@value #TAG}.
+ */
+public final class PhoneDarkFeed {
+    static final String TAG = "PocketopPhoneDark";
+
+    /** 폰 화면이 해 주는 일 */
+    public interface Screen {
+        /**
+         * 검은 덮개를 얹거나 걷는다.
+         *
+         * @param on 얹는다
+         */
+        void cover(boolean on);
+
+        /**
+         * 이 창의 밝기를 최저로 하거나 안드로이드의 밝기로 되돌린다.
+         *
+         * @param on 최저로
+         */
+        void dim(boolean on);
+
+        /** @return 이 화면이 앞이고 포커스가 있다 */
+        boolean front();
+
+        /** @return 허용·본인 확인 창이 떠 있다 */
+        boolean asking();
+    }
+
+    /** 앱이 해 주는 일 ({@code PocketopApp}) */
+    public interface Host {
+        /** @return 폰을 확장 모니터로 쓰는 중이다. 그동안은 폰 화면을 끄지 않는다 */
+        boolean phoneIsMonitor();
+
+        /** 켜 달라고 해도 폰 화면이 켜졌다는 답이 없다: 사용자에게 할 일을 알린다 (모니터에도 보이게) */
+        void phoneDarkStuck();
+    }
+
+    private static PhoneDarkFeed instance;
+
+    /**
+     * 프로세스에 하나인 것. 처음 부를 때 만든다 (메인 스레드).
+     *
+     * @param c 아무 Context
+     * @return 폰 화면 끄기
+     */
+    public static synchronized PhoneDarkFeed of(Context c) {
+        if (instance == null) instance = new PhoneDarkFeed(c.getApplicationContext());
+        return instance;
+    }
+
+    private final Context app;
+    private final Host host;
+    private final Handler main = new Handler(Looper.getMainLooper());
+    private final Monitor monitor;
+    private final AudioManager audio;
+    private final PocketopSettings settings;
+    /** 부탁은 보낸 차례대로: 켜기가 끄기를 앞지르지 않게 */
+    private final ExecutorService asks = Executors.newSingleThreadExecutor(r -> {
+        Thread t = new Thread(r, "pocketop-phone-dark");
+        t.setDaemon(true);
+        return t;
+    });
+    private final List<Runnable> observers = new ArrayList<>();
+    private final Runnable look = this::look;
+    private Screen screen;
+    private final PhoneDark dark;
+
+    private PhoneDarkFeed(Context app) {
+        this.app = app;
+        host = (Host) app;
+        monitor = MonitorFeed.of(app).monitor();
+        audio = app.getSystemService(AudioManager.class);
+        settings = new PocketopSettings(app);
+        dark = new PhoneDark(new Hands());
+        monitor.listen(this::look);
+        IntentFilter f = new IntentFilter(Intent.ACTION_SCREEN_OFF);
+        f.addAction(Intent.ACTION_SCREEN_ON);
+        app.registerReceiver(new BroadcastReceiver() {
+            @Override public void onReceive(Context c, Intent i) {
+                if (Intent.ACTION_SCREEN_OFF.equals(i.getAction())) dark.light(PhoneDark.Why.POWER);
+                else dark.cycled();
+            }
+        }, f);
+        if (Api.android12()) audio.addOnModeChangedListener(main::post, m -> look());   // 안드로이드 11 은 look 때마다 읽는 것으로 안다
+    }
+
+    /** @return 규칙 (상태를 읽고, 켜고 끈다) */
+    public PhoneDark dark() { return dark; }
+
+    /**
+     * 폰 화면이 생겼다.
+     *
+     * @param s 그 화면
+     */
+    public void attach(Screen s) {
+        screen = s;
+        look();
+    }
+
+    /**
+     * 폰 화면이 사라진다. 어두웠으면 켠다. 다른 화면이 먼저 붙었으면 아무 일도 하지 않는다.
+     *
+     * @param s 그 화면
+     */
+    public void detach(Screen s) {
+        if (screen != s) return;
+        dark.light(PhoneDark.Why.HIDDEN);
+        screen = null;
+        look();
+    }
+
+    /** 무엇인가 바뀌었다: 켤지 끌지 다시 본다 */
+    public void look() { dark.look(); }
+
+    /**
+     * 상태가 바뀔 때 부를 것을 단다 (메인 스레드에서 부른다).
+     *
+     * @param r 부를 것
+     */
+    public void addObserver(Runnable r) { observers.add(r); }
+
+    /**
+     * 단 것을 뗀다.
+     *
+     * @param r {@link #addObserver} 에 준 것
+     */
+    public void removeObserver(Runnable r) { observers.remove(r); }
+
+    /**
+     * 상주의 답을 규칙의 답으로.
+     *
+     * @param on      켜 달라고 했다
+     * @param r       상주의 답
+     * @param guard   그 뒤에 읽은 지킴이의 상태, 없으면 null
+     * @param askedAt 부탁한 때 (부팅 뒤 ms). 이보다 앞에 적은 상태는 보지 않는다
+     * @return 규칙의 답
+     */
+    static PhoneDark.Panel judge(boolean on, WorkerDoor.Reply r, PanelState guard, long askedAt) {
+        if (r.ok() && r.exit() == 0) return PhoneDark.Panel.DONE;
+        PanelState now = guard != null && guard.at() >= askedAt ? guard : null;
+        if (now != null) return now.dark() ? PhoneDark.Panel.UNKNOWN : PhoneDark.Panel.LIT;
+        if (!r.reached()) return PhoneDark.Panel.UNREACHED;
+        // 끄기 전에 거절했으면 상태를 적지 않는다
+        return on ? PhoneDark.Panel.UNKNOWN : PhoneDark.Panel.LIT;
+    }
+
+    private static PanelState readGuard() {
+        try {
+            return PanelState.parse(new String(Files.readAllBytes(new File(PanelState.FILE).toPath()), StandardCharsets.UTF_8));
+        } catch (IOException e) {
+            return null;
+        }
+    }
+
+    /** 규칙이 시키는 일 */
+    @NotShown("로그")
+    private final class Hands implements PhoneDark.Port {
+        @Override public PhoneDark.Facts facts() {
+            int mode = audio.getMode();
+            boolean call = mode != AudioManager.MODE_NORMAL && mode != AudioManager.MODE_INVALID && mode != AudioManager.MODE_CURRENT;
+            return new PhoneDark.Facts(monitor.connected() ? monitor.displayId() : -1,
+                    MonitorPacesetter.of(app).status() != PacesetterStatus.WORKING,
+                    screen != null && screen.front(), screen != null && screen.asking(), call, host.phoneIsMonitor());
+        }
+        @Override public long now() { return SystemClock.elapsedRealtime(); }
+        @Override public int autoMinutes() { return settings.phoneScreenOffMinutes(); }
+        @Override public void cover(boolean on) { if (screen != null) screen.cover(on); }
+        @Override public void dim(boolean on) { if (screen != null) screen.dim(on); }
+        @Override public PanelState guard() { return readGuard(); }
+        @Override public void panel(int ask, boolean on) {
+            asks.execute(() -> {
+                long at = SystemClock.elapsedRealtime();
+                ShellWorker w = ShellWorker.of(app);
+                // 켜기는 '무선 디버깅 쓰기' 를 껐어도 맡긴다
+                WorkerDoor.Reply r = on ? w.callToRelease(WorkerRequest.of(WorkerVerb.PANEL_ON)) : w.call(WorkerRequest.of(WorkerVerb.PANEL_OFF));
+                PhoneDark.Panel p = judge(on, r, readGuard(), at);
+                Log.i(TAG, "상주에게 패널 " + (on ? "켜기" : "끄기") + " → " + p + " (" + (r.ok() ? r.out() : r.why()) + ")");
+                if (on && p == PhoneDark.Panel.UNREACHED) w.ensure("폰 화면 켜기");   // 새 상주가 뜨면 꺼진 채 남은 패널을 켠다
+                main.post(() -> dark.answer(ask, p));
+            });
+        }
+        @Override public void lookIn(long ms) {
+            main.removeCallbacks(look);
+            if (ms >= 0) main.postDelayed(look, ms);
+        }
+        @Override public void changed() { for (Runnable r : new ArrayList<>(observers)) r.run(); }
+        @Override public void stuck() { host.phoneDarkStuck(); }
+        @Override public void log(String line) { Log.i(TAG, line); }
+    }
+}
