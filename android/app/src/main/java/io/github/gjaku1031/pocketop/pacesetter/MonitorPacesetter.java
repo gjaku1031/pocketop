@@ -113,6 +113,12 @@ public final class MonitorPacesetter {
      * 그 일이 끝나면 푼다 ({@link #afterWork}). SF 는 그 화면이 빠져도 강제 지정을 지우지 않는다 (12-05 실기)
      */
     private String releaseWhy;
+    /** 지금 뽑힌 것의 기록. 풀기가 돌면 그 일이 가져간다 (메인 스레드) */
+    private UnplugRecord unplug;
+    /** 마지막으로 뽑힌 것의 기록: 몇 초 뒤 읽기가 그 사이의 다른 꽂음·뽑음을 가른다 (메인 스레드) */
+    private UnplugRecord lastUnplug;
+    /** 뽑고 풀기가 끝난 뒤 한 번 더 읽기까지 */
+    private static final long LATER_MS = 3_000;
 
     /**
      * 만든다. 아직 걸지 않는다. {@link MonitorParts} 가 메인 스레드에서 하나 만든다.
@@ -289,8 +295,10 @@ public final class MonitorPacesetter {
             Log.i(TAG, "모니터 연결: " + (d == null ? "?" : io.github.gjaku1031.pocketop.log.Masked.of(d.getName())));
             retries = 0;
             DebugFlags.of(app).nudge();
+            unseen("다시 꽂힘");
             schedule(ShownText.of(R.string.pacer_why_monitor), SETTLE_MS);
         } else {
+            unplug = lastUnplug = new UnplugRecord(unplugStore, System.currentTimeMillis(), status, busy);
             unschedule();
             retries = 0;
             record.monitorRemoved();
@@ -436,6 +444,7 @@ public final class MonitorPacesetter {
     private void release(@NotShown("로그") String why, boolean asked) {
         if (!use()) {
             // 걸어 둔 것은 쓰기를 끌 때 풀었다 (useChanged). 그때 풀렸는지 몰라 상주를 남겼으면 지금 다시 하고 내린다
+            unseen("무선 디버깅 쓰지 않음");
             if (PacesetterFlow.retireLeftover(false, prefs.getBoolean(WORKER_LEFT, false), shellWorker.alive()))
                 worker.execute(() -> releaseAndRetire(why + " (무선 디버깅 쓰지 않음)"));
             return;
@@ -449,6 +458,7 @@ public final class MonitorPacesetter {
                 });
                 return;
             }
+            unseen("일꾼 상주도 무선 디버깅도 없음");
             Log.i(TAG, why + ": 남은 강제 지정을 보지 못함 (일꾼 상주도, adb·페어링·무선 디버깅도 없다) — 다음에 꽂을 때 다시 건다");
             return;
         }
@@ -460,10 +470,53 @@ public final class MonitorPacesetter {
         releaseWhy = null;
         busy = true;
         Log.i(TAG, why + ": 남은 강제 지정을 보고 푼다");
+        UnplugRecord record = unplug;
+        unplug = null;
         worker.execute(() -> {
-            PacesetterFlow.Outcome o = flow.release();
-            main.post(() -> connected(why, "강제 지정 풀기", o, null));
+            PacesetterFlow.Outcome o = record == null ? flow.release() : flow.release(record);
+            main.post(() -> {
+                if (record != null) released(record);
+                connected(why, "강제 지정 풀기", o, null);
+            });
         });
+    }
+
+    // ================= 뽑을 때의 기록 =================
+    /** 풀기가 끝났다: 적고, 몇 초 뒤 한 번만 더 읽어 적는다. 그 사이 다시 꽂거나 끝내면 읽지 않는다 */
+    private void released(UnplugRecord record) {
+        record.save();
+        main.postDelayed(() -> {
+            if (quitting || monitor() || record != lastUnplug || !use()) return;
+            worker.execute(() -> {
+                flow.peek(record.later());
+                record.save();
+            });
+        }, LATER_MS);
+    }
+
+    /** 뽑힌 뒤 강제 지정을 읽지 못하고 지나갔다 */
+    private void unseen(@NotShown("기록") String why) {
+        if (unplug == null) return;
+        unplug.unseen(why);
+        unplug.save();
+        unplug = null;
+    }
+
+    /** 이 기기의 기록이라 {@link #PREFS} 에 둔다 */
+    private static final String UNPLUGS = "unplugs";
+    private final UnplugRecord.Store unplugStore = new UnplugRecord.Store() {
+        @Override public String get() { return prefs.getString(UNPLUGS, ""); }
+        @Override public void put(String text) { prefs.edit().putString(UNPLUGS, text).apply(); }
+    };
+
+    /**
+     * 최근에 모니터를 뽑았을 때 SurfaceFlinger 에 강제 지정이 남았는지의 기록 (문제 보고, 아무 스레드).
+     *
+     * @param c 아무 Context
+     * @return 줄들, 오래된 것부터. 뽑은 적이 없으면 빈 목록
+     */
+    public static List<String> unplugs(Context c) {
+        return UnplugRecord.lines(c.getApplicationContext().getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(UNPLUGS, ""));
     }
 
     /**
