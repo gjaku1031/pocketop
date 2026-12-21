@@ -42,7 +42,7 @@ class WorkerJobsTest {
     private String serviceCheck = "Service vendor.qti.hardware.display.config.IDisplayConfig/default: found";
     private final List<String> childOuts = new ArrayList<>();
 
-    private final WorkerJobs jobs = new WorkerJobs(phone, "/data/app/x/base.apk", "io.example.app", 10123, 34, () -> quit = true);
+    private final WorkerJobs jobs = new WorkerJobs(phone, "/data/app/x/base.apk", "io.example.app", 10123, 34, () -> quit = true, null);
 
     @Test void 기준_화면의_일은_정해_둔_인자로만() {
         jobs.run(WorkerRequest.of(WorkerVerb.DISPLAYS));
