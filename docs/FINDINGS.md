@@ -12,6 +12,7 @@
 - 원인: 연결되는 순간 퀄컴 HWC 가 EDID 의 선호 모드(1440p60)를 고른다. 그 뒤의 모드 바꾸기는 퀄컴이 고친 SurfaceFlinger 가 외부 화면이면 모두 거절한다. 대역폭 문제가 아니고, DeX 도 모드를 바꾸지 못한다.
 - 대처: 연결을 알아챈 뒤 몇 ms 안에 셸 uid 로 디스플레이 HAL 에 고주사율을 건다. SF 가 그 모드를 읽어 간다 ([ADR-0030](adr/0030-connect-race-resident-shell-process.md), [조사](research/external-display-120hz-2026-12.md)). 이겼는지는 SF 의 `activeMode` 로 본다 (F-39).
 - 같이 알게 된 것: 모니터를 빼도 SF 는 강제로 건 기준 화면을 지우지 않는다. 앱이 `sfdo reset-forced-pacesetter` 로 푼다.
+  - 다시 볼 것: 12-05 실기에서는 남았는데, 안드로이드 공개 소스의 `Scheduler::unregisterDisplay` 는 뽑힌 화면의 강제 지정을 푼다. 삼성 판의 차이인지, 잰 때의 차이인지 모른다. 앱이 뽑을 때마다 풀기 전·푼 뒤·3초 뒤의 값을 남긴다 (`UnplugRecord`): 모니터를 한 번 뽑고 `pocketop log read display` 의 끝을 본다.
 
 <a id="f-39"></a>
 ### F-39. 모니터는 120Hz 로 도는데 앱의 `Display` 는 60Hz 라고 한다
