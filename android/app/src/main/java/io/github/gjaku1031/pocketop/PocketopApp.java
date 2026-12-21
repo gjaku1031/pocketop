@@ -99,12 +99,6 @@ public class PocketopApp extends Application implements io.github.gjaku1031.pock
         return true;
     }
 
-    /**
-     * 폰을 확장 모니터로 쓰는 중인지 ({@link io.github.gjaku1031.pocketop.phonescreen.PhoneDarkFeed.Host}): 그동안은 폰 화면을 끄지 않는다.
-     * 확장 모니터 기능이 들어오면 여기서 그 상태를 답하고, 바뀔 때 {@code PhoneDarkFeed.look} 을 부른다
-     */
-    @Override public boolean phoneIsMonitor() { return false; }
-
     /** 폰 화면이 켜졌다는 답이 없다 ({@link io.github.gjaku1031.pocketop.phonescreen.PhoneDarkFeed.Host}): 폰이 어두워도 보이게 모니터 구석에도 뜨는 머리줄로 */
     @Override public void phoneDarkStuck() {
         io.github.gjaku1031.pocketop.session.Session s = io.github.gjaku1031.pocketop.session.Session.ifMade();

@@ -98,6 +98,7 @@ public class PocketopActivity extends Activity implements Session.Ui, MouseContr
                     if (on) phoneTerminal.close();
                     pocketop.root.setVisibility(on ? android.view.View.GONE : android.view.View.VISIBLE);
                     recapture();
+                    darkCover.changed();   // 둘째 화면인 동안은 폰 화면을 끄지 않는다
                 }
             });
     /** 게스트 데스크탑에 넘길 키보드 배열 */
@@ -340,8 +341,8 @@ public class PocketopActivity extends Activity implements Session.Ui, MouseContr
         capture.addObserver(cursor::update);   // 잡기가 바뀜: Pocketop 커서 보임 (폰 타일은 폰 화면 상태 모으기가 따로 듣는다)
         notices = io.github.gjaku1031.pocketop.notice.AndroidNotices.of(this);
         modal = new io.github.gjaku1031.pocketop.screen.notice.PhoneModal(this, notices);
-        darkCover = new io.github.gjaku1031.pocketop.screen.phone.DarkCover(this, modal::showing);
-        modal.watch(darkCover::askingChanged);
+        darkCover = new io.github.gjaku1031.pocketop.screen.phone.DarkCover(this, modal::showing, phoneOutput::shown);
+        modal.watch(darkCover::changed);
         buildPhoneUi();
 
         // 살아 있는 세션이 있으면 다시 붙고, 없으면 만든다. 순서는 Session.attach 가 정한다

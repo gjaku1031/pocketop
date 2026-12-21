@@ -60,13 +60,13 @@ public final class PhoneDarkFeed {
 
         /** @return 허용·본인 확인 창이 떠 있다 */
         boolean asking();
+
+        /** @return 폰 화면이 데스크탑의 둘째 화면이다 (ADR-0081). 그동안은 끄지 않는다 */
+        boolean secondScreen();
     }
 
     /** 앱이 해 주는 일 ({@code PocketopApp}) */
     public interface Host {
-        /** @return 폰을 확장 모니터로 쓰는 중이다. 그동안은 폰 화면을 끄지 않는다 */
-        boolean phoneIsMonitor();
-
         /** 켜 달라고 해도 폰 화면이 켜졌다는 답이 없다: 사용자에게 할 일을 알린다 (모니터에도 보이게) */
         void phoneDarkStuck();
     }
@@ -197,7 +197,7 @@ public final class PhoneDarkFeed {
             boolean call = mode != AudioManager.MODE_NORMAL && mode != AudioManager.MODE_INVALID && mode != AudioManager.MODE_CURRENT;
             return new PhoneDark.Facts(monitor.connected() ? monitor.displayId() : -1,
                     MonitorPacesetter.of(app).status() != PacesetterStatus.WORKING,
-                    screen != null && screen.front(), screen != null && screen.asking(), call, host.phoneIsMonitor());
+                    screen != null && screen.front(), screen != null && screen.asking(), call, screen != null && screen.secondScreen());
         }
         @Override public long now() { return SystemClock.elapsedRealtime(); }
         @Override public int autoMinutes() { return settings.phoneScreenOffMinutes(); }

@@ -1765,7 +1765,7 @@
     <string name="phone_dark_no_monitor">연결된 모니터 없음</string>
     <string name="phone_dark_settling">모니터 연결 직후 — 몇 초 뒤 다시 시도</string>
     <string name="phone_dark_not_in_front">폰에 다른 화면이 떠 있음</string>
-    <string name="phone_dark_phone_is_monitor">폰을 확장 모니터로 사용 중</string>
+    <string name="phone_dark_phone_is_monitor">폰을 둘째 화면으로 사용 중</string>
     <string name="phone_dark_call">통화 중</string>
     <string name="phone_dark_asking">폰에 허용 창이 떠 있음</string>
     <string name="phone_dark_stuck">폰 화면이 켜지지 않으면 전원 버튼 두 번 누르기</string>
