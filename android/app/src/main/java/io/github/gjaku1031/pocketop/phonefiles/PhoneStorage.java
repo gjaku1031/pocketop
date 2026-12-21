@@ -72,7 +72,7 @@ public final class PhoneStorage {
         return null;
     }
 
-    /** 앱이 만든 파일을 MediaStore 에서. 경로로 열면 권한이 없는 앱은 제 파일도 열지 못한다 (F-179) */
+    /** 앱이 만든 파일을 MediaStore 에서. 경로로 열면 권한이 없는 앱은 제 파일도 열지 못한다 (F-180) */
     private static Uri ours(Context c, String at) {
         int cut = at.lastIndexOf('/') + 1;
         String where = MediaStore.MediaColumns.RELATIVE_PATH + "=? AND " + MediaStore.MediaColumns.DISPLAY_NAME + "=? AND " + MediaStore.MediaColumns.OWNER_PACKAGE_NAME + "=?";

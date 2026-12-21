@@ -21,7 +21,7 @@ import java.util.function.Consumer;
  * '우분투에서 폰 파일 쓰기' 의 저장된 값과 안드로이드의 저장소 권한 ({@link PhoneFilesSwitch.Port} 의 운영 구현).
  * <p>
  * 권한은 예전 저장소 권한(READ·WRITE_EXTERNAL_STORAGE)이다. targetSdk 28 인 앱은 이것만으로 폰의 공용 폴더 전체를 경로로 읽고 쓴다
- * (안드로이드 17 의 AOSP 소스로 확인, F-179). "모든 파일 접근" 은 쓰지 않는다. targetSdk 를 30 이상으로 올리면 이 길이 사라진다.
+ * (안드로이드 17 의 AOSP 소스로 확인, F-180). "모든 파일 접근" 은 쓰지 않는다. targetSdk 를 30 이상으로 올리면 이 길이 사라진다.
  * <p>
  * 권한 창은 Activity 만 띄울 수 있어 {@link #ask} 가 PocketopActivity 를 {@link #ACTION} 으로 부르고, 답이 오면 그쪽이 {@link #answered} 를 부른다.
  */

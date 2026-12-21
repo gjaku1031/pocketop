@@ -5,7 +5,7 @@ package io.github.gjaku1031.pocketop.phonefiles;
  * 둘을 따로 보여 주면 권한을 거둔 뒤에도 켜진 줄로 안다.
  * <p>
  * <b>꺼짐은 권한이 하나도 없을 때다.</b> 게스트에 가린 것({@code guest.PhoneBind})은 이름만 막아, 홈에 만든 폰 링크로는 보통 프로그램도 읽고 지운다
- * (F-179). 그래서 끄면 권한을 내려놓고, 실제로 거둬질 때까지는 꺼졌다고 하지 않는다 ({@link State#ENDING}). 안드로이드 API 를 쓰지 않는다 (PhoneFilesSwitchTest).
+ * (F-180). 그래서 끄면 권한을 내려놓고, 실제로 거둬질 때까지는 꺼졌다고 하지 않는다 ({@link State#ENDING}). 안드로이드 API 를 쓰지 않는다 (PhoneFilesSwitchTest).
  */
 public final class PhoneFilesSwitch {
     /** 저장된 값과 안드로이드의 권한. 운영은 {@link PhoneFiles} */

@@ -9,7 +9,7 @@
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
     <!-- ACCESS_LOCAL_NETWORK 는 적지 않는다 (F-57): targetSdk 36 이하인 앱은 INTERNET 으로 저절로 받는데, 적으면 물어야 받는 권한이 된다 -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
-    <!-- 우분투에서 폰 파일 쓰기 (ADR-0078): 설정에서 켤 때만 묻는다. targetSdk 28 이라 이 둘로 공용 폴더 전체를 읽고 쓴다 (F-179).
+    <!-- 우분투에서 폰 파일 쓰기 (ADR-0078): 설정에서 켤 때만 묻는다. targetSdk 28 이라 이 둘로 공용 폴더 전체를 읽고 쓴다 (F-180).
          maxSdkVersion 을 달지 않는다: 안드로이드 17 에서도 이 권한으로 된다 -->
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" />
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" tools:ignore="ScopedStorage" />

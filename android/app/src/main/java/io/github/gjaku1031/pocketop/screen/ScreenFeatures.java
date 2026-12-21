@@ -487,7 +487,7 @@ public final class ScreenFeatures implements CommandScreen, MonitorCommands.Port
         }
         // 2) 셸이 없으면 Pocketop 이 그린 창만 (폰 화면이나 모니터 화면)
         Bitmap bmp = windowShot(monitor);
-        // 폰 파일 쓰기가 꺼져 있으면 앱은 폰 저장소에 경로로 쓰지 못한다 (F-179): 우분투의 임시 폴더에 둔다
+        // 폰 파일 쓰기가 꺼져 있으면 앱은 폰 저장소에 경로로 쓰지 못한다 (F-180): 우분투의 임시 폴더에 둔다
         if (!PhoneFiles.on(app)) {
             path = WorkCommands.SHOT_DIR_UBUNTU + out.getName();
             out = GuestPath.hostFile(path);
