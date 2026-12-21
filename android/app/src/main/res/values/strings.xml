@@ -1765,7 +1765,7 @@
     <string name="phone_dark_no_monitor">No monitor connected</string>
     <string name="phone_dark_settling">The monitor is still starting: try again in a few seconds</string>
     <string name="phone_dark_not_in_front">Pocketop isn’t in front on the phone</string>
-    <string name="phone_dark_phone_is_monitor">The phone is in use as an extra monitor</string>
+    <string name="phone_dark_phone_is_monitor">The phone is in use as the second screen</string>
     <string name="phone_dark_call">A call is in progress</string>
     <string name="phone_dark_asking">An approval window is open on the phone</string>
     <string name="phone_dark_stuck">If the phone screen stays off, press the power button twice</string>

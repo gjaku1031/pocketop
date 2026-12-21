@@ -34,7 +34,7 @@ public final class DarkCover implements PhoneDarkFeed.Screen {
     private static final int HINT = Color.rgb(0x50, 0x50, 0x50);
 
     private final Activity act;
-    private final BooleanSupplier asking;
+    private final BooleanSupplier asking, secondScreen;
     private final PhoneDarkFeed feed;
     private final Runnable move = this::moveHint;
     private boolean front, volumeUp, volumeDown;
@@ -46,12 +46,14 @@ public final class DarkCover implements PhoneDarkFeed.Screen {
     /**
      * 만든다. {@link #attach} 부터 폰 화면 끄기가 이 창에 닿는다.
      *
-     * @param act    덮을 창의 Activity
-     * @param asking 허용·본인 확인 창이 떠 있는지
+     * @param act          덮을 창의 Activity
+     * @param asking       허용·본인 확인 창이 떠 있는지
+     * @param secondScreen 폰 화면이 데스크탑의 둘째 화면인지
      */
-    public DarkCover(Activity act, BooleanSupplier asking) {
+    public DarkCover(Activity act, BooleanSupplier asking, BooleanSupplier secondScreen) {
         this.act = act;
         this.asking = asking;
+        this.secondScreen = secondScreen;
         feed = PhoneDarkFeed.of(act);
     }
 
@@ -71,8 +73,8 @@ public final class DarkCover implements PhoneDarkFeed.Screen {
         feed.look();
     }
 
-    /** 허용·본인 확인 창이 뜨거나 닫혔다 */
-    public void askingChanged() { feed.look(); }
+    /** 허용·본인 확인 창이나 둘째 화면이 뜨거나 닫혔다 */
+    public void changed() { feed.look(); }
 
     /** 사람이 폰을 썼다 (터치, 폰 터미널에 친 키) */
     public void touched() { feed.dark().touched(); }
@@ -92,6 +94,7 @@ public final class DarkCover implements PhoneDarkFeed.Screen {
 
     @Override public boolean front() { return front; }
     @Override public boolean asking() { return asking.getAsBoolean(); }
+    @Override public boolean secondScreen() { return secondScreen.getAsBoolean(); }
 
     @Override public void dim(boolean on) {
         WindowManager.LayoutParams p = act.getWindow().getAttributes();

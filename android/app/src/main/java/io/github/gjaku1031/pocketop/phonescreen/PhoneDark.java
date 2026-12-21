@@ -44,7 +44,7 @@ public final class PhoneDark {
         SETTLING,
         /** 폰에 Pocketop 이 아닌 화면이 있다 */
         NOT_IN_FRONT,
-        /** 폰을 확장 모니터로 쓰는 중 */
+        /** 폰을 둘째 화면으로 쓰는 중 */
         PHONE_IS_MONITOR,
         /** 통화 중이거나 전화가 온다 */
         CALL,
@@ -68,7 +68,7 @@ public final class PhoneDark {
         CALL,
         /** 폰에 다른 화면이 앞으로 옴, 또는 이 화면이 끝남 */
         HIDDEN,
-        /** 폰을 확장 모니터로 쓰기 시작 */
+        /** 폰을 둘째 화면으로 쓰기 시작 */
         PHONE_IS_MONITOR,
         /** 안드로이드가 폰 화면을 끔 (전원 버튼) */
         POWER,
@@ -98,7 +98,7 @@ public final class PhoneDark {
      * @param front          Pocketop 이 폰에서 앞이고 포커스가 있다
      * @param asking         허용·본인 확인 창이 떠 있다
      * @param call           통화 중이거나 전화가 온다
-     * @param phoneIsMonitor 폰을 확장 모니터로 쓰는 중
+     * @param phoneIsMonitor 폰을 둘째 화면으로 쓰는 중
      */
     public record Facts(int monitor, boolean settled, boolean front, boolean asking, boolean call, boolean phoneIsMonitor) { }
 
