@@ -8,7 +8,6 @@ import android.provider.MediaStore;
 
 import io.github.gjaku1031.pocketop.R;
 import io.github.gjaku1031.pocketop.failure.ShownFailure;
-import io.github.gjaku1031.pocketop.guest.PhoneBind;
 import io.github.gjaku1031.pocketop.text.Texts;
 
 import java.io.File;
@@ -19,6 +18,8 @@ import java.io.IOException;
  * 앱이 내보낸 다운로드/Pocketop 의 것만 예외다: 권한 없이도 앱의 것이라, 내보낸 백업을 그 경로로 가져오던 길이 그대로 된다.
  */
 public final class PhoneStorage {
+    /** 폰의 사용자 폴더 (안드로이드의 경로) */
+    public static final String SHARED = "/storage/emulated/0";
     /** 앱이 내보내는 폴더 (폰 저장소 안의 자리) */
     static final String OURS = "Download/Pocketop/";
 
@@ -33,7 +34,7 @@ public final class PhoneStorage {
      * @throws ShownFailure 폰 저장소인데 폰 파일 쓰기가 꺼져 있다
      */
     public static Uri readable(Context c, File f) throws ShownFailure {
-        String at = within(PhoneBind.PHONE, f);
+        String at = within(SHARED, f);
         if (at == null || PhoneFiles.on(c)) return f.isFile() ? Uri.fromFile(f) : null;
         if (!at.startsWith(OURS)) throw new ShownFailure(Texts.get(R.string.phone_files_needed));
         return ours(c, at);
@@ -47,7 +48,7 @@ public final class PhoneStorage {
      * @throws ShownFailure 폰 저장소인데 폰 파일 쓰기가 꺼져 있다
      */
     public static void checkWrite(Context c, File f) throws ShownFailure {
-        if (within(PhoneBind.PHONE, f) != null && !PhoneFiles.on(c)) throw new ShownFailure(Texts.get(R.string.phone_files_needed));
+        if (within(SHARED, f) != null && !PhoneFiles.on(c)) throw new ShownFailure(Texts.get(R.string.phone_files_needed));
     }
 
     /**

@@ -1,5 +1,7 @@
 package io.github.gjaku1031.pocketop.guest;
 
+import io.github.gjaku1031.pocketop.phonefiles.PhoneStorage;
+
 import java.io.File;
 import java.nio.file.Files;
 import java.util.ArrayList;
@@ -20,11 +22,9 @@ import java.util.List;
 public final class PhoneBind {
     /** 훅이 읽는 묶기 목록의 환경 변수 */
     static final String VARIABLE = "DDNATV_BINDS";
-    /** 폰의 사용자 폴더 (안드로이드의 경로) */
-    public static final String PHONE = "/storage/emulated/0";
     /** 게스트가 보는 자리 */
     @android.annotation.SuppressLint("SdCardPath")   // 게스트 안의 이름이다
-    public static final String GUEST = "/sdcard";
+    private static final String GUEST = "/sdcard";
 
     /** 훅이 안드로이드로 지나가게 두는 폰 저장소의 두 이름 */
     @android.annotation.SuppressLint("SdCardPath")
@@ -59,7 +59,7 @@ public final class PhoneBind {
         List<String> out = new ArrayList<>();
         for (String b : binds.split("\\|"))
             if (HIDDEN.stream().noneMatch(at -> b.endsWith(":" + at))) out.add(b);
-        out.add(PHONE + ":" + GUEST);
+        out.add(PhoneStorage.SHARED + ":" + GUEST);
         return String.join("|", out);
     }
 }
