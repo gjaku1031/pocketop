@@ -1527,7 +1527,7 @@
     <string name="cmd_second_on_desc">Use the phone screen as the Ubuntu desktop’s second screen. The desktop must be open on the monitor. Arrange it in KDE’s display settings.</string>
     <string name="cmd_second_restart_arg">Reopen the desktop if this is the first time (open programs close)</string>
     <string name="cmd_second_on">Second screen on</string>
-    <string name="cmd_second_needs_restart">The desktop has to reopen the first time: add --restart if its open programs can close</string>
+    <string name="cmd_second_needs_restart" tools:ignore="TypographyDashes">The desktop has to reopen the first time: add --restart if its open programs can close</string>
     <string name="cmd_second_off_title">Turn off the second screen</string>
     <string name="cmd_second_off_desc">Give the phone screen back. Windows on it move to the monitor.</string>
     <string name="cmd_second_off">Second screen off</string>

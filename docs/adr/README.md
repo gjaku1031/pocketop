@@ -71,5 +71,6 @@
 | [0074](0074-resident-doors-keystore-signature.md) | 상주 셋의 문: 토큰 대신 Android Keystore 서명으로 앱만 닿게 좁힌다 | 채택 |
 | [0075](0075-back-off-unstable-refresh-rate.md) | 못 버티는 고주사율에서 스스로 물러나기: 이어서 두 번이면 절반이나 선호 모드로, 모니터마다 기억 | 채택 |
 | [0076](0076-debug-settings-may-be-hidden.md) | 디버깅 설정값이 앱에 가려질 수 있다: 0 을 "꺼짐" 이 아니라 "모름" 으로 읽고, 상주에게 묻거나 물러나며 붙어 본다 | 채택 |
+| [0081](0081-phone-as-second-output.md) | 폰 화면은 KWin 의 둘째 출력으로: 켠 적 있는 폰에서만 출력 둘, 배치는 KDE, 마우스 넘김은 앱 | 채택 |
 
 새 ADR 은 빈 번호 가운데 가장 큰 것 다음을 쓴다. 되돌리기 어렵거나, 코드만 봐서는 까닭을 알 수 없는 결정만 적는다.
