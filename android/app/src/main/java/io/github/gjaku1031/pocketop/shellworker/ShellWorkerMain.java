@@ -123,7 +123,8 @@ public final class ShellWorkerMain {
         DoorAuth.Door verifier = new DoorAuth.Door(appKey, DoorKeys.selfKey(WorkerDoor.PORT_FILE));
         DoorAuth.writePort(WorkerDoor.PORT_FILE, door.getLocalPort());
         boolean[] quit = {false};
-        WorkerJobs jobs = new WorkerJobs(PHONE, apk, args[2], appUid, io.github.gjaku1031.pocketop.capability.Api.level(), () -> quit[0] = true);
+        WorkerJobs jobs = new WorkerJobs(PHONE, apk, args[2], appUid, io.github.gjaku1031.pocketop.capability.Api.level(), () -> quit[0] = true,
+                io.github.gjaku1031.pocketop.panel.ResidentPanel.open(apk, args[2], appUid));
         WorkerLimits limits = new WorkerLimits();
         say("일꾼 상주 시작: pid " + me + ", 문 127.0.0.1:" + door.getLocalPort() + ", 앱 uid " + appUid + ", " + session);
         // 연결은 한 번에 하나씩: 일이 겹치지 않고(메모리 정리와 SF 덤프), 프로세스가 커지지 않는다. 화면 기록 모으기만 비켜 준다 (DoorTurns)

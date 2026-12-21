@@ -1,5 +1,6 @@
 package io.github.gjaku1031.pocketop.shellworker;
 
+import io.github.gjaku1031.pocketop.panel.PanelDesk;
 import io.github.gjaku1031.pocketop.text.NotShown;
 
 import java.util.List;
@@ -67,6 +68,7 @@ final class WorkerJobs implements WorkerDoor.Jobs {
     private final String apk, pkg;
     private final int appUid, sdk;
     private final Runnable quit;
+    private final PanelDesk panel;
 
     /**
      * @param apk    상주가 띄워진 APK 경로 ({@link WorkerVerb#WHO} 의 답)
@@ -74,14 +76,16 @@ final class WorkerJobs implements WorkerDoor.Jobs {
      * @param appUid 앱 uid ({@link WorkerVerb#USAGE} 의 GPU 시간)
      * @param sdk    안드로이드 API 수준 ({@link WorkerVerb#CHILD_LIMIT})
      * @param quit   {@link WorkerVerb#QUIT}: 답을 보낸 뒤 끝내는 일
+     * @param panel  {@link WorkerVerb#PANEL_OFF}·{@link WorkerVerb#PANEL_ON}: 폰 패널을 끄고 켜는 자리
      */
-    WorkerJobs(Phone phone, String apk, String pkg, int appUid, int sdk, Runnable quit) {
+    WorkerJobs(Phone phone, String apk, String pkg, int appUid, int sdk, Runnable quit, PanelDesk panel) {
         this.phone = phone;
         this.apk = apk;
         this.pkg = pkg;
         this.appUid = appUid;
         this.sdk = sdk;
         this.quit = quit;
+        this.panel = panel;
     }
 
     @Override public WorkerDoor.Done run(WorkerRequest r) {
@@ -103,6 +107,8 @@ final class WorkerJobs implements WorkerDoor.Jobs {
             case DEX: return phone.exec(WorkerOutputs.dex());
             case DEBUG_FLAGS: return debugFlags();
             case DISPLAY_LOG: return new WorkerDoor.Done(0, DisplayLog.collect(phone));
+            case PANEL_OFF: return panel(panel.off());
+            case PANEL_ON: return panel(panel.on());
             default: return new WorkerDoor.Done(2, "unknown");
         }
     }
@@ -112,6 +118,7 @@ final class WorkerJobs implements WorkerDoor.Jobs {
         for (String s : WorkerOutputs.DEBUG_SETTINGS) values.add(phone.exec(WorkerOutputs.debugFlag(s)).out());
         return new WorkerDoor.Done(0, WorkerOutputs.debugFlagsBlock(values));
     }
+    private static WorkerDoor.Done panel(PanelDesk.Answer a) { return new WorkerDoor.Done(a.ok() ? 0 : 1, a.text()); }
 
     /** 셸 길의 {@code a; b; c} 처럼 차례대로 돌려 출력을 잇는다. 종료 값은 마지막 것 */
     private WorkerDoor.Done childLimit() {

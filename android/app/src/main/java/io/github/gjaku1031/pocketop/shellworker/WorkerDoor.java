@@ -44,7 +44,7 @@ public final class WorkerDoor {
     public static final String BUSY = "busy";
     /** 출력의 상한 (바이트): SurfaceFlinger 덤프도 수백 KB 안쪽이다 */
     static final int MAX_OUT = 4 << 20;
-    /** 앱 쪽 붙기 시한, 답 기다리기 시한 (메모리 정리는 정리 뒤 쉬는 3초와 {@code am} 이 들어 길다) */
+    /** 앱 쪽 붙기 시한, 답 기다리기 시한 (메모리 정리는 정리 뒤 쉬는 3초와 {@code am} 이, 폰 패널은 지킴이가 켜질 때까지 다시 하는 시간이 들어 길다) */
     static final int CONNECT_MS = 500, READ_MS = 8_000, TRIM_READ_MS = 20_000;
 
     private WorkerDoor() { }
@@ -209,7 +209,7 @@ public final class WorkerDoor {
      * @param port   포트 (모르면 -1)
      * @param app    앱의 서명 키와 상주의 공개 키
      * @param r      부탁
-     * @param readMs 답 기다리기 시한 (메모리 정리는 {@link #TRIM_READ_MS} 와 큰 쪽)
+     * @param readMs 답 기다리기 시한 ({@link WorkerVerb#slow} 인 일은 {@link #TRIM_READ_MS} 와 큰 쪽)
      * @return 답. 붙었는데 확인 전에 시한을 넘기면 {@link Reply#busy}
      */
     static Reply call(int port, DoorAuth.App app, WorkerRequest r, int readMs) {
@@ -218,7 +218,7 @@ public final class WorkerDoor {
         try (Socket s = new Socket()) {
             s.connect(new InetSocketAddress(InetAddress.getLoopbackAddress(), port), CONNECT_MS);
             joined = true;
-            s.setSoTimeout(r.verb() == WorkerVerb.TRIM ? Math.max(readMs, TRIM_READ_MS) : readMs);
+            s.setSoTimeout(r.verb().slow() ? Math.max(readMs, TRIM_READ_MS) : readMs);
             return call(s.getInputStream(), s.getOutputStream(), app, port, r);
         } catch (java.net.SocketTimeoutException e) {
             // 붙었고(누군가 듣는다) 확인 전에 시한: 상주가 앞 연결의 일을 하는 중이다. 확인 뒤의 시한은 위 call 이 따로 다룬다.
