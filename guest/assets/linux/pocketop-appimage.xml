@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- AppImage 의 파일 형식 (ADR-0077). 원본: 저장소 guest/assets/linux/pocketop-appimage.xml (앱이 데스크탑을 켤 때마다 덮어씀)
+     표준의 application/vnd.appimage 는 실행 파일의 한 갈래라 KDE 가 여는 프로그램을 부르지 않는다: 스스로 띄우려 하거나 막는다.
+     같은 파일을 실행 파일이 아닌 형식으로 알아보게 하면 실행 권한과 상관없이 늘 pocketop-appimage 가 한 번 묻는다. 무게와 앞섬은 표준(50)보다 높게 -->
+<mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
+  <mime-type type="application/x-pocketop-appimage">
+    <comment>AppImage application</comment>
+    <comment xml:lang="ko">AppImage 프로그램</comment>
+    <generic-icon name="application-x-executable"/>
+    <magic priority="90">
+      <match type="string" offset="0" value="\177ELF">
+        <match type="string" offset="8" value="AI"/>
+      </match>
+    </magic>
+    <glob pattern="*.appimage" weight="80"/>
+  </mime-type>
+</mime-info>

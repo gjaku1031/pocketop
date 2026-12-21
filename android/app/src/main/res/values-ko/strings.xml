@@ -1697,4 +1697,12 @@
     <string name="cmd_debug_bad_area">모르는 진단 낱말: %1$s (%2$s)</string>
     <string name="cmd_input_real_meta">진짜 길에는 meta를 넣지 않음: 안드로이드의 시스템 단축키가 될 수 있다</string>
     <string name="cmd_input_real_waiting">폰 허용 요청이 기다리는 중이라 진짜 길로 넣지 않음: 답한 뒤 다시</string>
+    <string name="cmd_appimage_open_title">AppImage 열기</string>
+    <string name="cmd_appimage_open_desc">파일 관리자에서 연 것처럼 실행할지 데스크톱에서 묻는다. 처음 한 번 ~/.local/share/pocketop/appimages에 풀고, 메뉴에 넣을 수 있다. 데스크톱이 열려 있어야 하고 arm64(2형) AppImage만 된다.</string>
+    <string name="cmd_appimage_open_path">우분투 안의 AppImage 파일 (상대 경로는 홈 폴더에서)</string>
+    <string name="cmd_appimage_list_title">풀어 둔 AppImage</string>
+    <string name="cmd_appimage_list_desc">풀어 둔 AppImage를 한 줄씩: id, 이름, 메뉴에 있는지, 크기, 원래 파일.</string>
+    <string name="cmd_appimage_remove_title">풀어 둔 AppImage 제거</string>
+    <string name="cmd_appimage_remove_desc">메뉴 항목과 풀어 둔 파일을 지운다. AppImage 파일과 프로그램의 설정·자료는 남는다. 프로그램이 도는 동안에는 거절한다.</string>
+    <string name="cmd_appimage_remove_id">`appimage list`가 보이는 id</string>
 </resources>

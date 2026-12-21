@@ -471,7 +471,7 @@ public class GuiService extends Service {
 
     /** 게스트의 데스크탑 프로그램들 ({@link GuestScripts#DESKTOP}): 켤 때마다 최신으로 쓴다 */
     private void writeDesktopScripts() {
-        for (String dir : new String[] {"usr/local/bin", "usr/local/share/applications"}) new File(LinuxRuntime.root(), dir).mkdirs();
+        for (String dir : new String[] {"usr/local/bin", "usr/local/share/applications", "usr/local/share/mime/packages"}) new File(LinuxRuntime.root(), dir).mkdirs();
         for (GuestScripts.Script g : GuestScripts.DESKTOP) {
             File f = new File(LinuxRuntime.root(), g.at());
             copyAsset("linux/" + g.asset(), f);

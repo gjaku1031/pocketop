@@ -316,6 +316,10 @@ jobs:
       - name: 즐겨찾기 타일 시험
         run: python3 tools/rootfs/favourite-test.py
 
+      # AppImage 열기(ADR-0077): 여기서 만든 가짜 AppImage 로 묻기·풀기·다시 열기·끊김·이상한 이름·메뉴. squashfs-tools 가 있어야 한다, 10초
+      - name: AppImage 열기 시험
+        run: python3 tools/rootfs/appimage-test.py
+
       # 앱의 Wine(설정 › 우분투의 스위치, #141): 버리는 우분투 26.04 컨테이너(사용자 네임스페이스 + chroot)에서 진짜 dpkg·apt 로
       # pocketop-wine-install·remove 와 deb 줄이기를 돌린다. 처음 한 번은 우분투 base 를 받아 runner 사용자의 ~/.cache/pocketop-wine-test 에 둔다 (1분),
       # 그 뒤는 시험만. 빠른 층(PR)에서도 돈다: 이 job 은 android job 보다 짧아 PR 의 시간을 늘리지 않는다
