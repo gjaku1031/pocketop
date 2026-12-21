@@ -14,7 +14,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 
-/** 상주의 문이 연결을 받는 차례: 기록 모으기만 다른 부탁을 막지 않는다 */
+/** 상주의 문이 연결을 받는 차례: 기록 모으기와 폰 패널만 다른 부탁을 막지 않는다 */
 class DoorTurnsTest {
     private final TestDoorKeys keys = TestDoorKeys.make();
     private final CountDownLatch started = new CountDownLatch(1), finish = new CountDownLatch(1);
@@ -56,6 +56,10 @@ class DoorTurnsTest {
     }
 
     @Test void 기록을_모으는_동안에도_풀기는_바로_된다() throws Exception { assertTrue(resetPasses(WorkerVerb.DISPLAY_LOG)); }
+
+    @Test void 폰_패널을_끄고_켜는_동안에도_풀기는_바로_된다() throws Exception {
+        assertTrue(resetPasses(WorkerVerb.PANEL_OFF));
+    }
 
     @Test void 다른_일은_하나씩_한다() throws Exception { assertFalse(resetPasses(WorkerVerb.DISPLAYS)); }
 }
