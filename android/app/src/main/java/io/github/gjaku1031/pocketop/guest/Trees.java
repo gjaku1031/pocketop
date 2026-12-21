@@ -20,6 +20,7 @@ public final class Trees {
     static String sh() { return new File("/system/bin/sh").exists() ? "/system/bin/sh" : "/bin/sh"; }
 
     /** 폰의 사용자 파일이 있는 곳 (안드로이드의 진짜 경로). 이 아래는 지우지 않는다 */
+    @android.annotation.SuppressLint("SdCardPath")   // 여는 것이 아니라 거절할 이름이다
     private static final List<String> PHONE = List.of("/storage", "/sdcard", "/mnt", "/data/media");
 
     /**
