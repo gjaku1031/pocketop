@@ -1216,7 +1216,7 @@
     <string name="settings_shell_input_sub">Keyboard and mouse keep working on the monitor while another app is open. Ctrl+Alt+Shift+K sends the keyboard to the phone. Text you copy in the other app goes to Ubuntu too; text the app marks as sensitive goes when you return to Pocketop</string>
     <string name="settings_shell_input_unable">Not available now: %1$s</string>
     <string name="settings_clip_away_unable">Text copied in another app goes to Ubuntu only after you return to Pocketop: %1$s</string>
-    <string name="clip_away_no_helper">the helper program isn’t running</string>
+    <string name="clip_away_no_helper">the helper program isn’t running or is from an older version</string>
     <string name="clip_away_hz60">not available at a monitor refresh rate of 60Hz</string>
     <string name="clip_away_refused">Android blocks the helper program from reading the clipboard</string>
     <string name="shell_input_not_started">the input program didn’t start — turn this off and on</string>

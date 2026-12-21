@@ -356,6 +356,28 @@ class ClipDoorTest {
         });
     }
 
+    @Test void 지켜보기를_모르는_앞_판의_상주는_안드로이드가_막은_것이_아니다() throws Exception {
+        TestDoorKeys k = TestDoorKeys.make();
+        try (ServerSocket ss = new ServerSocket(0, 1, InetAddress.getLoopbackAddress());
+             Socket c = new Socket(InetAddress.getLoopbackAddress(), ss.getLocalPort())) {
+            CompletableFuture<Void> old = CompletableFuture.runAsync(() -> {
+                try (Socket s = ss.accept()) {
+                    DoorAuth.serve(s.getInputStream(), s.getOutputStream(), k.door(), ClipDoor.HELLO, "", ss.getLocalPort());
+                    DoorAuth.readLine(s.getInputStream());
+                    DoorAuth.writeLine(s.getOutputStream(), "err 길이가 숫자가 아님");   // 0.6.0 의 답 그대로
+                } catch (IOException e) { throw new java.io.UncheckedIOException(e); }
+            });
+            c.setSoTimeout(5000);
+            ClipDoor.WatchEnd end = ClipDoor.watch(c.getInputStream(), c.getOutputStream(), k.app(), ss.getLocalPort(), new ClipDoor.Heard() {
+                @Override public void ready() { throw new AssertionError("듣기 시작하지 않았다"); }
+                @Override public void text(String text) { throw new AssertionError("글이 오지 않는다"); }
+                @Override public void skipped(ClipDoor.Skip why) { throw new AssertionError("건너뛴 것이 없다"); }
+            });
+            old.get(5, TimeUnit.SECONDS);
+            assertFalse(end.refused(), end.why());
+        }
+    }
+
     @Test void 안드로이드가_막으면_까닭과_함께_끝난다() throws Exception {
         FakePhone phone = new FakePhone();
         phone.refuse = "클립보드 듣기가 안 됨 (SecurityException)";

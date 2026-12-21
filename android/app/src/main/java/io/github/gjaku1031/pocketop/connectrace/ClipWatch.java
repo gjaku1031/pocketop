@@ -18,8 +18,9 @@ import java.nio.charset.StandardCharsets;
  */
 @NotShown("셸 프로세스의 로그와 문의 말")
 public final class ClipWatch {
-    /** 문의 말: 지켜보기 시작, 새 글({@code text <바이트 수>} 와 글), 보내지 않은 까닭({@code skip <까닭>}), 못 읽음({@code err <까닭>}) */
-    static final String READY = "ok", TEXT = "text ", SKIP = "skip ", ERR = "err ";
+    /** 문의 말: 지켜보기 시작, 새 글({@code text <바이트 수>} 와 글), 보내지 않은 까닭({@code skip <까닭>}), 못 읽음({@code denied <까닭>}).
+     * 못 읽음은 문의 다른 답({@code err})과 다른 말이다: 이 말을 모르는 앞 판의 상주도 {@code err} 로 답해, 같으면 안드로이드가 막은 것으로 보인다 */
+    static final String READY = "ok", TEXT = "text ", SKIP = "skip ", DENIED = "denied ";
     /** {@link #SKIP} 의 까닭 */
     static final String SECRET = "secret", BIG = "big", NONE = "none";
 
@@ -90,7 +91,7 @@ public final class ClipWatch {
         try {
             synchronized (line) {   // 듣자마자 온 바뀜이 첫 답보다 먼저 나가지 않게
                 String why = source.listen(tell);
-                DoorAuth.writeLine(out, why == null ? READY : ERR + why.replace('\n', ' '));
+                DoorAuth.writeLine(out, why == null ? READY : DENIED + why.replace('\n', ' '));
                 if (why != null) return "듣지 못함 (" + why + ")";
             }
             tell.run();
@@ -115,7 +116,7 @@ public final class ClipWatch {
             }
             case SECRET: DoorAuth.writeLine(out, SKIP + SECRET); return;
             case NONE: DoorAuth.writeLine(out, SKIP + NONE); return;
-            case DENIED: DoorAuth.writeLine(out, ERR + g.text().replace('\n', ' ')); return;
+            case DENIED: DoorAuth.writeLine(out, DENIED + g.text().replace('\n', ' ')); return;
             default:   // 글이 아니다: 나를 것이 없다
         }
     }

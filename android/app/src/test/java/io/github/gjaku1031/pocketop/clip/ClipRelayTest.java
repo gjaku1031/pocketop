@@ -159,6 +159,34 @@ class ClipRelayTest {
         assertEquals("PC 새 글", relay.phone());
     }
 
+    @Test void PC_가_받지_못한_폰의_새_글을_PC_의_옛_글이_덮지_않는다() {
+        out.streaming = true;
+        out.pcLater = true;                       // PC 가 받지 않는다: delivered 가 오지 않는다
+        relay.phoneChanged("폰 새 글");           // 뒤에 있는 동안 상주에게서 들었다
+        assertFalse(relay.phoneChanged("폰 새 글"), "돌아와서 읽으니 이미 아는 글이라 PC 에서 가져온다");
+        out.sent.clear();
+        relay.fromPc("PC 옛 글");
+        assertEquals("폰 새 글", relay.phone());
+        assertEquals(List.of(), out.sent, "폰과 데스크탑의 새 글이 그대로다");
+        relay.fromPc("PC 옛 글");                 // 또 돌아왔다
+        assertEquals(List.of(), out.sent);
+        relay.fromPc("PC 새 글");                 // 그 뒤에 PC 에서 복사한 것은 새 글이 분명하다
+        assertEquals("PC 새 글", relay.phone());
+        assertEquals(List.of("PHONE PC 새 글", "DESKTOP PC 새 글"), out.sent);
+    }
+
+    @Test void 새로_붙은_PC_의_옛_글도_받지_못한_폰_글을_덮지_않는다() {
+        out.streaming = true;
+        out.pcLater = true;
+        relay.phoneChanged("폰 글");
+        relay.fromPc("앞 PC 의 글");
+        relay.sideUp(ClipRelay.Side.PC, "폰 글");  // 다른 PC 일 수 있다: 앞에서 견준 것은 쓸 수 없다
+        out.sent.clear();
+        relay.fromPc("새 PC 의 옛 글");
+        assertEquals("폰 글", relay.phone());
+        assertEquals(List.of(), out.sent);
+    }
+
     @Test void 실패한_전송은_기록하지_않아_다시_복사하면_다시_간다() {
         // #371: 실패도 '보냄'으로 기록하면 같은 글을 다시 복사해도 데스크탑에 다시 가지 않았다
         out.desktopFails = true;

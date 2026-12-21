@@ -1,5 +1,6 @@
 package io.github.gjaku1031.pocketop.clip;
 
+import android.app.KeyguardManager;
 import android.content.ClipData;
 import android.content.ClipDescription;
 import android.content.ClipboardManager;
@@ -84,7 +85,7 @@ public final class ClipboardHub {
         });
         this.away = new ClipAway(events -> new ShellClipWatch(race::clipSide, main::post, events).start(), new ClipAway.Out() {
             @Override public void text(String text) { relay.phoneChanged(text); }
-            @Override public boolean hadText() { return relay.phone() != null; }
+            @Override public boolean expectsText() { return relay.phone() != null && !ctx.getSystemService(KeyguardManager.class).isDeviceLocked(); }
             @Override public void log(String line) { Log.i(TAG, line); }
         }, new ClipAway.Timer() {
             private Runnable set;

@@ -74,6 +74,8 @@ public final class ClipRelay {
     private final ArrayDeque<String> putting = new ArrayDeque<>();
     /** 마지막으로 가져온 PC 클립보드 글 (줄바꿈을 LF 로 바꾼 것). 모르면 null */
     private String lastFromPc;
+    /** 지금 폰 글이 생긴 뒤로 지금 PC 의 글을 한 번 보았다: 그 뒤에 다른 글이 오면 PC 에서 새로 복사한 것이다 ({@link #fromPc}) */
+    private boolean pcSeen;
 
     /**
      * 판단하는 쪽을 만든다. 처음에는 어느 쪽이 무엇을 갖는지 모른다.
@@ -104,6 +106,7 @@ public final class ClipRelay {
         }
         if (tooBig(text, "폰 클립보드")) return false;
         boolean fresh = !text.equals(phone);
+        if (fresh) pcSeen = false;
         phone = text;
         for (Side s : Side.values()) offer(s, text);
         return fresh;
@@ -128,6 +131,7 @@ public final class ClipRelay {
         known.put(Side.DESKTOP, text);
         if (text.equals(phone)) { out.log("데스크탑 복사 " + text.length() + "자: 폰 클립보드와 같아 넣지 않음"); return; }
         phone = text;
+        pcSeen = false;
         out.log("데스크탑 → 폰 클립보드 " + text.length() + "자" + (secret ? " (비밀로 표시됨)" : ""));
         toPhone(text, secret);
     }
@@ -136,7 +140,9 @@ public final class ClipRelay {
      * 문라이트 PC 클립보드에서 가져왔다: 폰 클립보드에 넣고 데스크탑에도 바로 보낸다. 폰의 바뀜 알림은 Pocketop 이 포커스를 갖지
      * 않으면 읽지 못해(안드로이드 10+) 그것에 기대지 않는다. PC 는 이미 그 글을 가져 되돌려 보내지 않는다.
      * Windows 클립보드는 줄바꿈이 CRLF 라 (Apollo 가 그대로 준다) LF 로 바꾼다: 폰에서 보낸 여러 줄 글이 돌아와도 같은 글이다.
-     * 지난번 가져온 글과 같으면 PC 에서 새로 복사한 것이 없다: 넣지 않는다 (그사이 폰에서 복사한 글을 덮지 않게)
+     * 지난번 가져온 글과 같으면 PC 에서 새로 복사한 것이 없다: 넣지 않는다 (그사이 폰에서 복사한 글을 덮지 않게).
+     * PC 가 지금 폰 글을 받지 못했으면(권한 없음, 전송 실패, 아직 가는 중) 처음 본 PC 글이 그보다 옛것인지 알 수 없다: 넣지 않고 적어만
+     * 둔다. 그다음에 온 다른 글은 PC 에서 새로 복사한 것이라 넣는다
      *
      * @param raw PC 에서 받은 글 그대로 (CRLF 일 수 있다, null·빈 글은 무시)
      */
@@ -145,10 +151,13 @@ public final class ClipRelay {
         String text = raw.replace("\r\n", "\n");
         if (tooBig(text, "PC 클립보드")) return;
         boolean same = text.equals(lastFromPc);
+        boolean unsure = phone != null && !phone.equals(known.get(Side.PC)) && !pcSeen;
         lastFromPc = text;
+        pcSeen = true;
         known.put(Side.PC, text);
         if (same && !text.equals(phone)) { out.log("PC 클립보드 " + text.length() + "자: 지난번 가져온 뒤로 그대로라 넣지 않음"); return; }
         if (text.equals(phone)) { out.log("PC 클립보드 " + text.length() + "자: 폰 클립보드와 같아 넣지 않음"); return; }
+        if (unsure) { out.log("PC 클립보드 " + text.length() + "자: PC 가 폰 글을 받지 못해 어느 쪽이 새 글인지 몰라 넣지 않음"); return; }
         phone = text;
         out.log("PC → 폰 클립보드 " + text.length() + "자");
         toPhone(text, false);
@@ -184,6 +193,7 @@ public final class ClipRelay {
      */
     public void sideUp(Side s, String current) {
         known.remove(s);
+        if (s == Side.PC) pcSeen = false;
         epoch.merge(s, 1, Integer::sum);
         if (current != null && !current.isEmpty()) phoneChanged(current);
         else if (phone != null) offer(s, phone);

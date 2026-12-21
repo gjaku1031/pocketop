@@ -1216,7 +1216,7 @@
     <string name="settings_shell_input_sub">폰에서 다른 앱을 열어도 키보드·마우스를 모니터에서 계속 사용. 키보드를 폰으로 보내려면 Ctrl+Alt+Shift+K. 폰이 잠기거나 화면이 꺼지면 폰으로. 그 앱에서 복사한 글도 우분투로 감. 비밀로 표시된 글은 Pocketop으로 돌아온 뒤</string>
     <string name="settings_shell_input_unable">지금 사용 불가: %1$s</string>
     <string name="settings_clip_away_unable">다른 앱에서 복사한 글은 Pocketop으로 돌아온 뒤에만 우분투로 감: %1$s</string>
-    <string name="clip_away_no_helper">도우미 프로그램이 꺼져 있음</string>
+    <string name="clip_away_no_helper">도우미 프로그램이 꺼져 있거나 이전 버전임</string>
     <string name="clip_away_hz60">모니터 주사율 60Hz에서는 사용 불가</string>
     <string name="clip_away_refused">안드로이드가 도우미 프로그램의 클립보드 읽기를 막음</string>
     <string name="shell_input_not_started">입력을 읽는 프로그램이 시작되지 않음 — 스위치를 껐다 켜기</string>
