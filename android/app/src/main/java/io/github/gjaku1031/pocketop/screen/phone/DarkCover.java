@@ -121,7 +121,7 @@ public final class DarkCover implements PhoneDarkFeed.Screen {
         hint.setTextColor(HINT);
         hint.setTextSize(15);
         hint.setTypeface(Theme.UI);
-        cover.addView(hint, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.TOP | Gravity.LEFT));
+        cover.addView(hint, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.TOP | Gravity.START));
         // 창의 맨 위에: 폰 터미널을 여닫으며 내용(setContentView)을 갈아도 남는다
         ((ViewGroup) act.getWindow().getDecorView()).addView(cover, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         cover.post(move);
