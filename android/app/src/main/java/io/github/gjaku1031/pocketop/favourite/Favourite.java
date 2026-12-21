@@ -42,7 +42,7 @@ public record Favourite(int no, Kind kind, String name, String value, String ico
     }
 
     /** 타일 id 의 머리. {@code settings.HomeSlots} 가 받는 글자만 쓴다 */
-    private static final String HEAD = "fav:";
+    static final String HEAD = "fav:";
     /** 폰 화면 타일이 하는 일: 켜져 있으면 끄고, 꺼져 있으면 켠다 */
     public static final String TOGGLE = "toggle";
     public static final int MAX_NAME = 40, MAX_COMMAND = 2000;

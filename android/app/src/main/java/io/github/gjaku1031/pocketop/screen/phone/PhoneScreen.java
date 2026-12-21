@@ -223,7 +223,7 @@ public class PhoneScreen implements TileGrid.Listener {
         home.setImages(tileImages);
         // 지운 즐겨찾기와 없앤 타일(마켓·확장, ADR-0069)의 그림, 옛 백업을 복원해 짝이 없어진 그림 (복원하면 앱이 다시 뜬다)
         android.content.Context app = act.getApplicationContext();
-        TileIconFiles.tidy(app, id -> HomeSlots.gone(id) || Favourite.mine(id) && new PocketopSettings(app).favourites().find(id) == null);
+        TileIconFiles.tidy(app, id -> HomeSlots.gone(id) || Favourite.mine(id) && !new PocketopSettings(app).favourites().has(id));
         desktop = grid(iconFace);
         desktop.setMover((t, to) -> move(HomeSlots.Area.DESKTOP, desktop, t, to));
         mic = grid(iconFace);
