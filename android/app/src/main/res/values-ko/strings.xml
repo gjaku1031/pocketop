@@ -1513,7 +1513,7 @@
     <string name="cmd_second_on_desc">폰 화면을 우분투 데스크톱의 둘째 화면으로 쓴다. 모니터에 데스크톱이 열려 있어야 한다. 배치는 우분투의 디스플레이 설정에서 바꾼다.</string>
     <string name="cmd_second_restart_arg">처음 켤 때 데스크톱을 다시 연다 (열린 프로그램이 닫힌다)</string>
     <string name="cmd_second_on">둘째 화면 켜짐</string>
-    <string name="cmd_second_needs_restart">처음 켤 때는 데스크톱을 다시 열어야 합니다. 열린 프로그램을 닫아도 되면 --restart 옵션을 추가합니다.</string>
+    <string name="cmd_second_needs_restart" tools:ignore="TypographyDashes">처음 켤 때는 데스크톱을 다시 열어야 합니다. 열린 프로그램을 닫아도 되면 --restart 옵션을 추가합니다.</string>
     <string name="cmd_second_off_title">둘째 화면 끄기</string>
     <string name="cmd_second_off_desc">폰 화면을 돌려받는다. 폰에 있던 창은 모니터로 옮겨진다.</string>
     <string name="cmd_second_off">둘째 화면 꺼짐</string>
