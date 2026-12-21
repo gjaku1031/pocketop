@@ -6,7 +6,7 @@ import io.github.gjaku1031.pocketop.text.Texts;
 import java.util.List;
 
 /**
- * 모니터와 폰 홈의 동작 명령 (ADR-0070 결정 2 "모든 기능은 명령으로"): 데스크톱·게임 스트리밍·폰 터미널 열고 닫기, 마우스·키보드 잡기,
+ * 모니터와 폰 홈의 동작 명령 (ADR-0070 결정 2 "모든 기능은 명령으로"): 데스크톱·게임 스트리밍·폰 터미널 열고 닫기, 폰을 둘째 화면으로, 마우스·키보드 잡기,
  * Pocketop 종료, 홈 타일 보기·누르기, 모니터 상태. 폰 화면의 타일이 부르는 것과 같은 기능을 부른다 (구현은 앱의 {@link Port}).
  * 등급은 읽기가 늘, 나머지는 개발자 옵션이다. 안드로이드 API 를 쓰지 않는다 (MonitorCommandsTest).
  */
@@ -32,6 +32,16 @@ public final class MonitorCommands {
         String openTerminal();
         /** @return 폰 터미널을 닫는다 (터미널의 뒤로). 셸은 그대로 돈다. 할 수 없는 이유, 됐으면 null */
         String closeTerminal();
+        /**
+         * 폰 화면을 데스크톱의 둘째 화면으로 쓰기 시작한다 (홈의 '폰을 둘째 화면으로' 타일).
+         * @param restart 처음 켤 때 데스크톱을 다시 열어도 된다 (열린 프로그램이 닫힌다)
+         * @return 할 수 없는 이유. 됐으면 null
+         */
+        String secondScreenOn(boolean restart);
+        /** @return 폰 화면을 돌려받는다. 할 수 없는 이유, 됐으면 null */
+        String secondScreenOff();
+        /** @return 둘째 화면의 상태 한 줄 */
+        String secondScreen();
         /**
          * 마우스나 키보드 잡기를 바꾼다 (데스크톱 페이지의 마우스·키보드 타일).
          * @param keyboard true 면 키보드, 아니면 마우스
@@ -85,6 +95,16 @@ public final class MonitorCommands {
         cs.add(Command.of("terminal_close", Texts.get(R.string.cmd_terminal_close_title)).fromServer().grade(Grade.DEVELOPER)
                 .desc(Texts.get(R.string.cmd_terminal_close_desc))
                 .body(call -> done(port.closeTerminal(), R.string.cmd_terminal_closed)));
+        cs.add(Command.of("second_screen_on", Texts.get(R.string.cmd_second_on_title)).grade(Grade.DEVELOPER).cli("second-screen on")
+                .desc(Texts.get(R.string.cmd_second_on_desc))
+                .optFlag("restart", Texts.get(R.string.cmd_second_restart_arg))
+                .body(call -> done(port.secondScreenOn(call.bool("restart", false)), R.string.cmd_second_on)));
+        cs.add(Command.of("second_screen_off", Texts.get(R.string.cmd_second_off_title)).fromServer().grade(Grade.DEVELOPER).cli("second-screen off")
+                .desc(Texts.get(R.string.cmd_second_off_desc))
+                .body(call -> done(port.secondScreenOff(), R.string.cmd_second_off)));
+        cs.add(Command.of("second_screen_status", Texts.get(R.string.cmd_second_status_title)).fromServer().grade(Grade.ALWAYS).cli("second-screen status")
+                .desc(Texts.get(R.string.cmd_second_status_desc))
+                .body(call -> Reply.ok(port.secondScreen())));
         cs.add(Command.of("capture_status", Texts.get(R.string.cmd_capture_status_title)).fromServer().grade(Grade.ALWAYS)
                 .desc(Texts.get(R.string.cmd_capture_status_desc))
                 .body(call -> Reply.ok(port.captureState())));

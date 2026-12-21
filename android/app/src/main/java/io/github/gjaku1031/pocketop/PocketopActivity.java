@@ -90,8 +90,13 @@ public class PocketopActivity extends Activity implements Session.Ui, MouseContr
             new io.github.gjaku1031.pocketop.phoneoutput.PhoneOutput(new io.github.gjaku1031.pocketop.phoneoutput.PhoneOutput.Host() {
                 @Override public android.app.Activity activity() { return PocketopActivity.this; }
                 @Override public io.github.gjaku1031.pocketop.gui.GuiClient gui() { return gui; }
-                @Override public boolean desktopUp() { return session.monitorApp() == MonitorApp.DESKTOP && gui.desktopUp(); }
+                @Override public boolean desktopFront() { return presentation != null && session.monitorApp() == MonitorApp.DESKTOP; }
                 @Override public void cursorChanged() { mouse.updateCursor(); cursor.update(); }
+                @Override public void covered(boolean on) {
+                    if (on) phoneTerminal.close();
+                    pocketop.root.setVisibility(on ? android.view.View.GONE : android.view.View.VISIBLE);
+                    recapture();
+                }
             });
     /** 게스트 데스크탑에 넘길 키보드 배열 */
     public KeyboardLayoutWatch keyboardLayouts;
@@ -157,7 +162,7 @@ public class PocketopActivity extends Activity implements Session.Ui, MouseContr
         @Override public void releaseInput() { session.apps().releaseInput(); }
         @Override public void fillRoute(KeyRoute.Input in) { session.apps().fillRoute(in); }
         @Override public void switchNext() { session.apps().switchNext(); }
-        @Override public void togglePhoneOutput() { phoneOutput.toggle(); }
+        @Override public void togglePhoneOutput() { pocketop.togglePhoneOutput(); }
         @Override public boolean pcCursor() {
             io.github.gjaku1031.pocketop.moonlight.StreamInput s = session.apps().stream();   // 문라이트일 때만 있다
             return s != null && !s.pocketopCursor();
@@ -381,6 +386,7 @@ public class PocketopActivity extends Activity implements Session.Ui, MouseContr
         tellPacesetter();
         io.github.gjaku1031.pocketop.pacesetter.Monitor m = monitor.monitor();
         if (presentation != null && presentation.getDisplay().getDisplayId() != m.displayId()) {
+            phoneOutput.off();   // 모니터 없는 데스크탑의 둘째 화면만 남지 않게: 폰은 원래 화면으로
             releasePresentation();
             tellMonitorProblem(Texts.get(R.string.monitor_unplugged));
         }
@@ -1039,7 +1045,7 @@ public class PocketopActivity extends Activity implements Session.Ui, MouseContr
             case SYSTEM:
             case PHONE_TERMINAL:
                 return r.kind;
-            case PHONE_BACK: if (pocketop != null) pocketop.onBackKey(); return null;
+            case PHONE_BACK: if (!phoneOutput.back() && pocketop != null) pocketop.onBackKey(); return null;
             // 명령이 넣은 키가 막힌 갈래로 가려 했다 (KeyRoute 가 정한다, KeyRouteTest)
             case REFUSED:
                 if (down) injectDropped = r.refused == KeyRoute.Kind.MONITOR_MODAL ? R.string.cmd_input_modal_open

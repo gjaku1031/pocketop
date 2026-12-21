@@ -74,6 +74,11 @@ public class GuiClient implements GuiCommands {
                 main.post(() -> { if (onFrontShown != null) onFrontShown.accept(run); });
                 return true;
             }
+            if (code == GuiService.T_PHONE_STATE) {
+                int st = data.readInt();
+                main.post(() -> phoneState(st));
+                return true;
+            }
             if (code != GuiService.T_GUEST_CURSOR) return false;
             int[] snap = data.createIntArray();
             GuestCursor g = snap == null ? null : GuestCursor.parse(snap, snap.length);
@@ -87,13 +92,11 @@ public class GuiClient implements GuiCommands {
             Log.i(TAG, "서비스 연결" + (link.lost() ? " (다시)" : ""));
             BinderWire w = new BinderWire(b);
             wire = w;
-
             // 앞 연결의 그림은 버린다: 새 컴포지터는 게스트가 정한 것이 있으면 곧(한 박자 안에) 보낸다
             setCursor(null);
             w.watchCursor(cursorWatcher);
+            if (phoneSpec != null) w.phoneSize(phoneSpec);   // Surface 보다 먼저: 컴포지터가 뜰 때 둘째 출력을 안다
             link.connected(w);
-            // 폰 출력: 다시 붙은 컴포지터에 크기와 Surface 를 다시 준다
-            if (phoneSpec != null) link.text(GuiService.T_PHONE_OUTPUT, phoneSpec);
             if (phoneSurface != null) w.phoneSurface(phoneSurface);
             // 데스크탑의 pulseaudio 가 뜨는 프로세스가 붙었다: 게스트 앱이 Pocketop 마이크를 쓰는지, 데스크탑 음량이 바뀌는지 지켜본다
             GuestPulse.of(ctx).start(link::guestVolume);
@@ -102,6 +105,7 @@ public class GuiClient implements GuiCommands {
             link.disconnected();
             wire = null;
             Log.w(TAG, "서비스 끊김");
+            phoneState(GuiService.PHONE_ABSENT);
             micGone();
             setCursor(null);   // 죽은 컴포지터의 그림을 쥐고 있지 않는다: 다시 뜬 데스크탑이 정할 때까지 Pocketop 화살표
             browserUp = false;
@@ -149,7 +153,7 @@ public class GuiClient implements GuiCommands {
      * @param activeHz 모니터가 지금 도는 주사율 (게스트에 알림, F-26)
      */
     public void setSurface(Surface s, int w, int h, float wantedHz, float activeHz) {
-        if (onMonitorSurface != null) onMonitorSurface.size(w, h);   // 폰 출력의 크기를 데스크탑이 뜨기 전에 정한다
+        if (phoneOutput != null) phoneOutput.monitorSize(w, h);
         if (desktop.surface(now())) desktopChanged();   // 모니터 Surface 를 받으면 컴포지터가 데스크탑을 띄운다
         link.setSurface(s, w, h, wantedHz, activeHz);
     }
@@ -161,31 +165,54 @@ public class GuiClient implements GuiCommands {
     public Runnable onDesktopState;
 
     // ================= 폰 출력 (폰 화면을 데스크탑의 둘째 출력으로, phoneoutput 패키지) =================
-    /** 모니터 화면의 크기를 받는 곳 */
-    public interface MonitorSize {
+    /** 폰 출력이 알아야 하는 컴포지터 쪽의 일 (모두 메인 스레드) */
+    public interface PhoneOutputEvents {
         /**
+         * 모니터 Surface 를 컴포지터에 넘기기 직전.
+         *
          * @param w 모니터 출력의 너비 (게스트 픽셀)
          * @param h 높이
          */
-        void size(int w, int h);
+        void monitorSize(int w, int h);
+
+        /** 데스크탑이 떴다고 컴포지터가 알렸다. {@link #desktopChanged} 뒤에 온다 */
+        void desktopUp();
+
+        /** {@link #desktopUp()}·{@link #desktopGaveUp()} 이 바뀌었을 수 있다 */
+        void desktopChanged();
+
+        /** {@link #phoneState()} 가 바뀌었다 */
+        void phoneState();
     }
 
-    /** 모니터 Surface 를 컴포지터에 넘기기 직전 (메인 스레드) */
-    public MonitorSize onMonitorSurface;
-    /** 데스크탑이 떴다고 컴포지터가 알렸을 때 (메인 스레드) */
-    public Runnable onDesktopUp;
+    /** 폰 출력 (phoneoutput 패키지). 없으면 null */
+    public PhoneOutputEvents phoneOutput;
     private BinderWire wire;
+    /** 폰 출력의 크기 "너비 높이". 이 프로세스에서 켠 적 없으면 null: 아무것도 보내지 않는다 */
     private String phoneSpec;
     private Surface phoneSurface;
+    private int phoneState = GuiService.PHONE_ABSENT;
+
+    /** @return 폰 출력의 상태 ({@code GuiService.PHONE_*}) */
+    public int phoneState() { return phoneState; }
+
+    private void phoneState(int st) {
+        if (st == phoneState) return;
+        phoneState = st;
+        if (phoneOutput != null) phoneOutput.phoneState();
+    }
 
     /**
-     * 폰 출력의 크기와 배치를 컴포지터에 넘긴다. 연결 전이면 연결될 때 간다.
+     * 폰 출력의 크기를 컴포지터에 넘긴다. 연결 전이면 연결될 때 간다. 같은 크기는 다시 보내지 않는다.
      *
-     * @param spec "너비 높이 모니터x 모니터y 폰x 폰y" (게스트 픽셀, KWin 전체 좌표)
+     * @param w 너비 (게스트 픽셀)
+     * @param h 높이
      */
-    public void phoneOutput(String spec) {
+    public void phoneSize(int w, int h) {
+        String spec = w + " " + h;
+        if (spec.equals(phoneSpec)) return;
         phoneSpec = spec;
-        link.text(GuiService.T_PHONE_OUTPUT, spec);
+        if (wire != null) wire.phoneSize(spec);
     }
 
     /**
@@ -246,7 +273,10 @@ public class GuiClient implements GuiCommands {
 
     private static long now() { return android.os.SystemClock.elapsedRealtime(); }
 
-    private void desktopChanged() { if (onDesktopState != null) onDesktopState.run(); }
+    private void desktopChanged() {
+        if (onDesktopState != null) onDesktopState.run();
+        if (phoneOutput != null) phoneOutput.desktopChanged();
+    }
 
     /**
      * 뜨지 않는 데스크탑을 사용자가 다시 띄운다: 컴포지터 프로세스째 새로. 데스크탑이 죽은 까닭이 컴포지터에 쌓인 것(열린 파일 등)이면
@@ -281,7 +311,7 @@ public class GuiClient implements GuiCommands {
         if (st == GuiService.DESKTOP_STARTING) { starting(); return; }
         if (st == GuiService.DESKTOP_UP) desktop.cameUp(); else desktop.stopped();
         desktopChanged();
-        if (st == GuiService.DESKTOP_UP && onDesktopUp != null) onDesktopUp.run();   // 폰 출력: 게스트의 둘째 출력을 켜거나 꺼 둔다
+        if (st == GuiService.DESKTOP_UP && phoneOutput != null) phoneOutput.desktopUp();
     }
 
     /**
@@ -410,6 +440,8 @@ public class GuiClient implements GuiCommands {
     /** 데스크탑과 컴포지터 프로세스를 끝낸다 */
     public void quit() {
         link.quit();
+        wire = null;
+        phoneState(GuiService.PHONE_ABSENT);
         micGone();
         setCursor(null);
         browserUp = false;
@@ -445,6 +477,17 @@ public class GuiClient implements GuiCommands {
             } catch (Exception e) {
                 Log.w(TAG, "setSurface", e);
                 return false;
+            } finally { d.recycle(); }
+        }
+
+        /** 폰 출력의 크기. 동기: 뒤따르는 Surface 나 끝내기가 앞지르지 않게 */
+        void phoneSize(String spec) {
+            Parcel d = Parcel.obtain();
+            try {
+                d.writeString(spec);
+                b.transact(GuiService.T_PHONE_OUTPUT, d, null, 0);
+            } catch (Exception e) {
+                Log.w(TAG, "phoneSize", e);
             } finally { d.recycle(); }
         }
 

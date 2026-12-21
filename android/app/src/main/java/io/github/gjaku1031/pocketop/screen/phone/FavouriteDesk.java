@@ -72,8 +72,13 @@ final class FavouriteDesk {
     // ================= 만들기 =================
     /** 홈의 빈칸을 눌렀다: 무엇을 만들지 고른다 */
     void add(int cell) {
-        if (act.settings.favourites().full()) { warn(Texts.get(R.string.favourite_full)); return; }
+        boolean phone = !PhoneScreenTiles.placedPhoneOutput(act.settings.tiles(HomeSlots.Area.HOME.when(act.settings.sideColumn())))
+                && pocketop.gather.state().desktopUsable();
+        if (act.settings.favourites().full() && !phone) { warn(Texts.get(R.string.favourite_full)); return; }
         Map<String, Runnable> what = new LinkedHashMap<>();
+        if (phone) what.put(Texts.get(R.string.home_phone_output), () -> placed(
+                PhoneScreenTiles.added(act.settings::tiles, act.settings.sideColumn(), pocketop.homeTiles(), PhoneScreenTiles.PHONE_OUTPUT, cell)));
+        if (act.settings.favourites().full()) { pocketop.ask(Texts.get(R.string.favourite_add), null, what); return; }
         what.put(Favourite.Kind.APP.label(), () -> addApp(cell));
         what.put(Favourite.Kind.KEYS.label(), () -> keys("", keys -> name(auto(Favourite.Kind.KEYS, keys), n -> create(cell, Favourite.Kind.KEYS, n, keys, ""))));
         what.put(Favourite.Kind.COMMAND.label(), () -> command("", c -> name(auto(Favourite.Kind.COMMAND, c), n -> create(cell, Favourite.Kind.COMMAND, n, c, ""))));
@@ -216,6 +221,18 @@ final class FavouriteDesk {
     private void drawn(Favourite f, String glyph) {
         change(f.drawn(glyph));
         pocketop.dropTileIcon(f.id());
+    }
+
+    /** 둘째 화면 타일을 홈에서 뺀다. 고른 아이콘 그림도 뗀다 */
+    void removePhoneOutput() {
+        placed(PhoneScreenTiles.removed(act.settings::tiles, PhoneScreenTiles.PHONE_OUTPUT));
+        pocketop.dropTileIcon(PhoneScreenTiles.PHONE_OUTPUT);
+    }
+
+    /** 자리를 적고 다시 그린다 (즐겨찾기 목록은 그대로) */
+    private void placed(Map<HomeSlots.Area, String> slots) {
+        place(slots);
+        SettingEffects.of(act).changed(PocketopSettings.HOME_TILES);
     }
 
     private void place(Map<HomeSlots.Area, String> slots) { slots.forEach(act.settings::setTiles); }

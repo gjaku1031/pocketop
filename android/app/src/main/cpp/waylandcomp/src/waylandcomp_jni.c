@@ -804,20 +804,20 @@ Java_com_droiddeck_launcher_wayland_WaylandCompositor_nativeSetFpsLimit(JNIEnv *
 }
 
 /* ---- Pocketop: 폰 출력 (폰 화면을 게스트 데스크탑의 둘째 출력으로) ---- */
-extern void sc_layer_set_phone_window(ANativeWindow *win);
-extern void pocketop_wayland_set_phone_output(int w, int h, int monitor_x, int monitor_y, int phone_x, int phone_y);
+extern void pocketop_wayland_set_phone_window(ANativeWindow *win);
+extern void pocketop_wayland_set_phone_output(int w, int h);
 extern void pocketop_wayland_send_phone_touch(int action, int x, int y);
-extern int pocketop_wayland_phone_cursor(int *x, int *y);
+extern int pocketop_wayland_phone_state(void);
 
 JNIEXPORT void JNICALL
 Java_com_droiddeck_launcher_wayland_WaylandCompositor_nativeSetPhoneSurface(JNIEnv *env, jclass clazz, jobject surface) {
-    sc_layer_set_phone_window(surface ? ANativeWindow_fromSurface(env, surface) : NULL);
+    pocketop_wayland_set_phone_window(surface ? ANativeWindow_fromSurface(env, surface) : NULL);
 }
 
 JNIEXPORT void JNICALL
 Java_com_droiddeck_launcher_wayland_WaylandCompositor_nativeSetPhoneOutput(
-        JNIEnv *env, jclass clazz, jint w, jint h, jint monitorX, jint monitorY, jint phoneX, jint phoneY) {
-    pocketop_wayland_set_phone_output(w, h, monitorX, monitorY, phoneX, phoneY);
+        JNIEnv *env, jclass clazz, jint w, jint h) {
+    pocketop_wayland_set_phone_output(w, h);
 }
 
 JNIEXPORT void JNICALL
@@ -825,15 +825,9 @@ Java_com_droiddeck_launcher_wayland_WaylandCompositor_nativeSendPhoneTouch(JNIEn
     pocketop_wayland_send_phone_touch(action, x, y);
 }
 
-JNIEXPORT jboolean JNICALL
-Java_com_droiddeck_launcher_wayland_WaylandCompositor_nativePhoneCursor(JNIEnv *env, jclass clazz, jintArray out) {
-    int x = 0, y = 0;
-    const int on = pocketop_wayland_phone_cursor(&x, &y);
-    if (out && (*env)->GetArrayLength(env, out) >= 2) {
-        jint v[2] = {x, y};
-        (*env)->SetIntArrayRegion(env, out, 0, 2, v);
-    }
-    return on ? JNI_TRUE : JNI_FALSE;
+JNIEXPORT jint JNICALL
+Java_com_droiddeck_launcher_wayland_WaylandCompositor_nativePhoneState(JNIEnv *env, jclass clazz) {
+    return pocketop_wayland_phone_state();
 }
 
 JNIEXPORT void JNICALL

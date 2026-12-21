@@ -68,4 +68,44 @@ public class PhoneOutputPointerTest {
         assertEquals(490f, s.x, 0);
         assertEquals(50f, s.y, 0);
     }
+
+    @Test public void 데스크탑_배율이_달라도_가장자리에서_넘어간다() {
+        // 모니터 2560x1440 을 150% 로 (논리 1707x960), 폰 출력 1080x498 은 100%, 모니터 아래
+        PhoneOutputPointer p = new PhoneOutputPointer();
+        p.pixels(2560, 1440, 1080, 498);
+        p.layout(new PhoneOutputLayout(0, 0, 1707, 960, 313, 960, 1080, 498, true));
+        PhoneOutputPointer.Spot s = p.move(1280, 1200, 0, 30);
+        assertFalse(s.phone, "논리 크기로만 견주면 960 을 넘어 벌써 폰으로 갔을 자리");
+        assertEquals(1230f, s.y, 0.01f);
+        s = p.move(1280, 1439, 0, 16);
+        assertTrue(s.phone);
+        assertEquals(1280 * 1707 / 2560f - 313, s.x, 0.01f);
+        assertEquals(1455 * 960 / 1440f - 960, s.y, 0.01f);
+        s = p.move(0, 0, 0, -30);
+        assertFalse(s.phone);
+        assertEquals(1280f, s.x, 0.01f);
+        assertEquals(1425f, s.y, 0.01f);
+    }
+
+    @Test public void 폰_출력의_배율이_다르면_폰_픽셀로_돌려준다() {
+        PhoneOutputPointer p = new PhoneOutputPointer();
+        p.pixels(2560, 1440, 1080, 498);
+        p.layout(new PhoneOutputLayout(0, 0, 2560, 1440, 0, 1440, 540, 249, true));   // 폰만 200%
+        PhoneOutputPointer.Spot s = p.move(100, 1430, 0, 20);
+        assertTrue(s.phone);
+        assertEquals(200f, s.x, 0.01f);
+        assertEquals(20f, s.y, 0.01f);
+        s = p.move(0, 0, 5000, 0);
+        assertEquals(1079f, s.x, 0.01f);
+    }
+
+    @Test public void 폰을_돌려_작아지면_마우스도_안으로() {
+        PhoneOutputPointer p = new PhoneOutputPointer();
+        p.pixels(2560, 1440, 1080, 498);
+        p.layout(BELOW);
+        p.touch(1000, 400);
+        p.pixels(2560, 1440, 498, 1080);
+        assertEquals(497f, p.phoneX(), 0);
+        assertEquals(400f, p.phoneY(), 0);
+    }
 }

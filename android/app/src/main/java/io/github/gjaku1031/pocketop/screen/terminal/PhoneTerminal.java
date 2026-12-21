@@ -99,6 +99,7 @@ public final class PhoneTerminal {
     public void open() {
         TerminalBackend shell = act.session == null ? null : act.session.local();
         if (shell == null || shown != null) return;
+        act.phoneOutput.off();   // 폰 화면은 하나다: 둘째 화면으로 쓰고 있었으면 돌려받는다
         shown = shell;
         show(shell);
     }

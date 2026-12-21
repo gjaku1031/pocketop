@@ -44,6 +44,9 @@ class ScreenCommandsTest {
         @Override public String closeStream() { return say("stream close"); }
         @Override public String openTerminal() { return say("terminal open"); }
         @Override public String closeTerminal() { return say("terminal close"); }
+        @Override public String secondScreenOn(boolean restart) { return say("second on" + (restart ? " restart" : "")); }
+        @Override public String secondScreenOff() { return say("second off"); }
+        @Override public String secondScreen() { return "켜짐"; }
         @Override public String capture(boolean keyboard, Boolean on) { return say("capture " + (keyboard ? "keyboard" : "mouse") + " " + on); }
         @Override public String captureState() { return "잡기"; }
         @Override public String quit() { return say("quit"); }
@@ -103,7 +106,7 @@ class ScreenCommandsTest {
     Exchange.Result run(Entrance from, String... argv) { if (tick) clock += ScreenTakeLimit.WINDOW_MS; return new Exchange(cs, phone, from).run(List.of(argv), t -> { }); }
 
     @Test void 등급은_읽기가_늘_켜기와_만들기와_찍기가_폰_허용_나머지는_개발자_옵션() {
-        List<String> always = List.of("capture status", "tile list", "monitor status", "camera status", "mic status", "audio status",
+        List<String> always = List.of("capture status", "second-screen status", "tile list", "monitor status", "camera status", "mic status", "audio status",
                 "notices list", "open", "job list", "wine status");
         List<String> phoneGrade = List.of("camera on", "mic on", "favourite add", "screen shot");
         for (Command c : cs.all()) {
@@ -404,5 +407,15 @@ class ScreenCommandsTest {
         Commands doc = new Commands();
         ScreenPorts.add(doc, null, null);
         assertTrue(doc.all().size() >= 30, String.valueOf(doc.all().size()));
+    }
+
+    @Test void 둘째_화면을_켜고_끄고_본다() {
+        assertEquals(Exit.OK, run(Entrance.GUEST, "second-screen", "on").reply().exit);
+        assertEquals(Exit.OK, run(Entrance.GUEST, "second-screen", "on", "--restart").reply().exit);
+        assertEquals(Exit.OK, run(Entrance.GUEST, "second-screen", "off").reply().exit);
+        assertEquals(List.of("second on", "second on restart", "second off"), did);
+        assertEquals("켜짐", run(Entrance.GUEST, "second-screen", "status").reply().text);
+        refuse = "데스크톱 없음";
+        assertEquals("데스크톱 없음", run(Entrance.GUEST, "second-screen", "on").reply().text);
     }
 }

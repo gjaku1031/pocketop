@@ -216,6 +216,23 @@ public final class ScreenFeatures implements CommandScreen, MonitorCommands.Port
         });
     }
 
+    @Override public String secondScreenOn(boolean restart) {
+        return withScreen(a -> {
+            if (a.phoneOutput.on(restart)) return null;
+            return a.phoneOutput.usable() ? () -> Texts.get(R.string.cmd_second_needs_restart) : () -> Texts.get(R.string.second_screen_no_desktop);
+        });
+    }
+
+    @Override public String secondScreenOff() { return withScreen(a -> { a.phoneOutput.off(); return null; }); }
+
+    @Override public String secondScreen() {
+        return onMainText(() -> {
+            PocketopActivity a = activity;
+            if (a == null) return Texts.get(R.string.cmd_no_screen);
+            return a.phoneOutput.status();
+        });
+    }
+
     @Override public String capture(boolean keyboard, Boolean on) {
         return withScreen(a -> {
             boolean now = keyboard ? a.capture.keyboard() : a.capture.mouse();
