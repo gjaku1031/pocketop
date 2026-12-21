@@ -690,7 +690,7 @@ public class PocketopActivity extends Activity implements Session.Ui, MouseContr
      * @return 바뀐 뒤 상태 {@link DebugWords#WIRELESS_ON}·{@link DebugWords#WIRELESS_OFF}, 못 바꿨으면 까닭 ({@code WirelessDebugging.set}). 디버그 답
      */
     String toggleWireless() {
-        boolean was = io.github.gjaku1031.pocketop.pacesetter.WirelessDebugging.on(this);
+        boolean was = io.github.gjaku1031.pocketop.pacesetter.WirelessDebugging.known(this) == io.github.gjaku1031.pocketop.pacesetter.Known.ON;
         io.github.gjaku1031.pocketop.pacesetter.WirelessDebugging.Failure why = io.github.gjaku1031.pocketop.pacesetter.WirelessDebugging.set(this, !was);
         if (why != null) {
             toast(PhoneHeadline.Toast.WARN, why.text());

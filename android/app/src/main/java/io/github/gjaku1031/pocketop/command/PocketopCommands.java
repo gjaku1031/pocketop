@@ -348,6 +348,8 @@ public final class PocketopCommands {
     /** pocketop_status 의 글 */
     private String status() {
         String ubuntu = GuestInstall.get(app).debug("status");
+        io.github.gjaku1031.pocketop.pacesetter.DebugFlags flags = io.github.gjaku1031.pocketop.pacesetter.DebugFlags.of(app);
+        flags.refresh();   // 상주에게 묻는 것은 막히므로 메인 스레드에 가기 전에
         return onMainText(() -> {
             StringBuilder sb = new StringBuilder();
             sb.append("Pocketop ").append(BuildConfig.VERSION_NAME).append(" (").append(BuildConfig.VERSION_CODE).append(", ").append(BuildConfig.BUILD_TYPE).append(")\n");
@@ -359,7 +361,9 @@ public final class PocketopCommands {
             sb.append(Texts.get(R.string.pace_line, p.status().sub())).append(p.detail().isEmpty() ? "" : " — " + p.detail()).append('\n');
             io.github.gjaku1031.pocketop.pacesetter.WirelessAutoOff off = io.github.gjaku1031.pocketop.pacesetter.WirelessAutoOff.of(app);
             sb.append(io.github.gjaku1031.pocketop.pacesetter.WirelessAutoOff.statusLine(
-                    io.github.gjaku1031.pocketop.pacesetter.WirelessDebugging.on(app), off.keepsOff(), off.usbBlocks())).append('\n');
+                    io.github.gjaku1031.pocketop.pacesetter.WirelessDebugging.known(app), off.keepsOff(), off.usbBlocks())).append('\n');
+            String sight = flags.sightLine();
+            if (sight != null) sb.append(sight).append('\n');
             sb.append(Texts.get(R.string.pocketop_moonlight, s.moonlight().status())).append('\n');
             String w = CommandStatus.waiting(), j = CommandStatus.lastJob();
             sb.append(Texts.get(R.string.pocketop_waiting, w == null ? Texts.get(R.string.pocketop_none) : w)).append('\n');

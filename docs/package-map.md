@@ -415,9 +415,14 @@
 | `AndroidKeyExpiry` |  |  |  |  |
 | `AndroidWirelessReturn` |  |  |  |  |
 | `BeatMeter` |  |  |  |  |
+| `DebugFlag` |  |  |  |  |
+| `DebugFlags` |  |  |  |  |
 | `DiscoveryLog` |  |  |  |  |
+| `EarlyExit` |  |  |  |  |
+| `FlagReading` |  |  |  |  |
 | `GuestAdb` |  |  |  |  |
 | `KeyExpiry` |  |  |  |  |
+| `Known` |  |  |  |  |
 | `LocalAdbd` |  |  |  |  |
 | `Monitor` |  |  |  |  |
 | `MonitorFeed` |  |  |  |  |
@@ -436,7 +441,9 @@
 | `SecureSettingsGrant` |  |  |  |  |
 | `ServiceSearch` |  |  |  |  |
 | `SfDump` |  |  |  |  |
+| `ShellTries` |  |  |  |  |
 | `SlowPlug` |  |  |  |  |
+| `WifiArrival` |  |  |  |  |
 | `WirelessAutoOff` |  |  |  |  |
 | `WirelessDebugging` |  |  |  |  |
 | `WirelessReturn` |  |  |  |  |

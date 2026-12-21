@@ -74,6 +74,10 @@ final class PhoneLink {
         /** ms 뒤에 뒷 스레드에서 */
         void later(long ms, Runnable r);
         void log(@NotShown("로그") String line);
+        /** 새로 붙어 봐도 되는가: 무선 디버깅이 켜졌는지 모르는 채 헛되이 붙어 본 뒤 쉬는 동안이면 false (ADR-0076) */
+        default boolean mayTry() { return true; }
+        /** 새로 붙어 본 결과. 쉬는 사이를 정한다 */
+        default void tried(Reached r) { }
     }
 
     /**
@@ -232,8 +236,14 @@ final class PhoneLink {
                 note(t, "방금 다른 일이 붙어 보고 못 붙었다: 찾은 포트 " + last.found());
                 return last;
             }
+            // 줄 서 있던 일마다 여기서 묻는다: 앞의 일이 막 헛되이 찾았으면 뒤의 일은 찾아 나서지 않는다
+            if (!host.mayTry()) {
+                note(t, "무선 디버깅이 켜졌는지 모르고 얼마 전에 못 붙었다: 쉬는 중");
+                return new Reached(0, false, List.of());
+            }
             attempts++;
             last = reachAny(t);
+            host.tried(last);
             port = last.port();
             if (port > 0) host.log("무선 디버깅에 붙음 (포트 " + port + ")");
             return last;

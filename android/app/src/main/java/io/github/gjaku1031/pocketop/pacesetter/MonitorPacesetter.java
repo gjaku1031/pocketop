@@ -9,7 +9,6 @@ import android.content.ActivityNotFoundException;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
-import android.database.ContentObserver;
 import android.graphics.drawable.Icon;
 import android.os.Handler;
 import android.os.Looper;
@@ -248,12 +247,14 @@ public final class MonitorPacesetter {
      */
     public Pairing pairing() { return record.paired() ? Pairing.PAIRED : record.lost() ? Pairing.LOST : Pairing.NONE; }
 
-    /** 무선 디버깅이 켜져 있나. 못 읽으면(앞으로 막히면) 켜졌다고 보고 붙어 본다 */
-    private boolean wireless() { return WirelessDebugging.on(app); }
+    private Known wireless() { return WirelessDebugging.known(app); }
 
-    private PacesetterFlow.Conditions conditions() {
+    /** 무선 디버깅이 켜졌는지 모르면 쉬는 동안이 아닐 때 붙어 본다 (ADR-0076) */
+    private PacesetterFlow.Conditions conditions() { return conditions(DebugFlags.of(app).mayReach()); }
+
+    private PacesetterFlow.Conditions conditions(boolean wireless) {
         boolean guest = GuestAdb.guest();
-        return new PacesetterFlow.Conditions(guest, guest && adb.installed(), record.paired(), monitor(), wireless(), shellWorker.alive());
+        return new PacesetterFlow.Conditions(guest, guest && adb.installed(), record.paired(), monitor(), wireless, shellWorker.alive());
     }
 
     // ================= 듣기 =================
@@ -287,6 +288,7 @@ public final class MonitorPacesetter {
             Display d = monitor.display();
             Log.i(TAG, "모니터 연결: " + (d == null ? "?" : io.github.gjaku1031.pocketop.log.Masked.of(d.getName())));
             retries = 0;
+            DebugFlags.of(app).nudge();
             schedule(ShownText.of(R.string.pacer_why_monitor), SETTLE_MS);
         } else {
             unschedule();
@@ -301,16 +303,16 @@ public final class MonitorPacesetter {
         }
     }
 
-    private final ContentObserver wirelessWatch = new ContentObserver(main) {
-        @Override public void onChange(boolean self) {
-            boolean w = wireless();
-            Log.i(TAG, "무선 디버깅 " + (w ? "켜짐" : "꺼짐"));
-            // 꺼질 때는 할 일이 없다: 강제 지정은 SF 에 남는다
-            if (!w) return;
-            notices.withdraw(ASK_WIRELESS);
-            schedule(ShownText.of(R.string.pacer_why_wireless), WIRELESS_MS);
-        }
-    };
+    private final Runnable wirelessWatch = this::wirelessChanged;
+
+    private void wirelessChanged() {
+        Known w = wireless();
+        Log.i(TAG, "무선 디버깅 " + (w == Known.ON ? "켜짐" : w == Known.OFF ? "꺼짐" : "바뀜 (켜졌는지 모름)"));
+        // 꺼질 때는 할 일이 없다: 강제 지정은 SF 에 남는다
+        if (w == Known.OFF) return;
+        if (w == Known.ON) notices.withdraw(ASK_WIRELESS);
+        schedule(ShownText.of(w == Known.ON ? R.string.pacer_why_wireless : R.string.pacer_why_wireless_changed), WIRELESS_MS);
+    }
 
     private final Runnable scheduled = () -> {
         scheduledPending = false;
@@ -338,7 +340,7 @@ public final class MonitorPacesetter {
     public void apply(ShownText why) {
         if (quitting) { Log.i(TAG, why + ": 걸지 않음 (Pocketop 종료 중)"); return; }
         if (!retry(why)) retries = 0;
-        PacesetterStatus block = PacesetterFlow.applyBlocker(off(), conditions());
+        PacesetterStatus block = PacesetterStatus.honest(PacesetterFlow.applyBlocker(off(), conditions()), wireless());
         if (block != null) {
             Log.i(TAG, why + ": 걸지 않음 (" + block + ")");
             // 무선 디버깅이 꺼졌으면 폰 알림 없이 머리줄만 (사용자 12-09: 은행 앱 때문에 타일로 꺼 둘 수 있다. PhoneHeadline.pacerLine)
@@ -478,10 +480,11 @@ public final class MonitorPacesetter {
         unschedule();
         again = null;
         releaseWhy = null;
-        if (started) app.getContentResolver().unregisterContentObserver(wirelessWatch);
+        if (started) WirelessDebugging.unwatch(app, wirelessWatch);
         // 셸 길은 쓰기가 켜져 있고 조건이 맞을 때만. 일꾼 상주는 뒷 스레드에서 다시 묻는다(리뷰 R1). 상주는 풀기가 끝난 뒤에 같은 뒷 스레드에서
         // 끝낸다 (리뷰 R2): 앞 일이 길어 이 Future 를 기다리는 쪽이 먼저 시한을 넘겨도, 상주가 풀기를 앞질러 끝나지 않는다
-        boolean shell = use() && PacesetterFlow.canRelease(conditions());
+        // 켜졌는지 모르면 붙어 보지 않는다: 포트를 찾는 몇 초가 종료를 붙든다. 이 프로세스가 셸로 건 적이 있으면 켜진 것을 안다
+        boolean shell = use() && PacesetterFlow.canRelease(conditions(wireless() == Known.ON));
         return worker.submit(() -> {
             PacesetterFlow.Retire r = flow.releaseThenQuit(true, shell, shellWorker::stopForQuit);
             left(r.left());
@@ -533,7 +536,7 @@ public final class MonitorPacesetter {
         busy = false;
         for (String line : o.trace()) Log.i(TAG, "  " + line);
         Log.i(TAG, why + " → " + o.status() + ": " + o.text());
-        PacesetterStatus s = o.status();
+        PacesetterStatus s = PacesetterStatus.honest(o.status(), wireless());
         // 상주가 건 것은 키를 본 것이 아니다 (ADR-0073)
         if ((s == PacesetterStatus.APPLIED || s == PacesetterStatus.IGNORED) && !o.trace().isEmpty() && !o.trace().get(0).equals(PacesetterFlow.BY_RESIDENT))
             record.keyAccepted();
@@ -621,6 +624,7 @@ public final class MonitorPacesetter {
         // 페어링하려고 무선 디버깅을 켠다: 그동안과 조금 뒤까지 스스로 끄지 않는다
         WirelessAutoOff.of(app).pairingStarts();
         record.pairingStarted();
+        DebugFlags.of(app).expectChange();
         unschedule();   // 예약된 다시 걸기가 페어링 사이에 끼지 않게
         if (adb.installed()) { askCode(); return; }
         busy = true;
@@ -681,6 +685,8 @@ public final class MonitorPacesetter {
             return;
         }
         notifyPairing(Texts.get(R.string.pacer_note_paired), false);
+        // 방금 페어링했으니 켜져 있다: 앞의 헛된 붙어 보기 때문에 쉬지 않는다
+        DebugFlags.of(app).expectChange();
         set(PacesetterStatus.PAIRED, null);
         for (Runnable r : new ArrayList<>(onPaired)) r.run();
         // 연결 포트는 페어링 포트와 다르다: 걸기가 마지막 포트 → mDNS 순으로 찾는다
@@ -731,7 +737,8 @@ public final class MonitorPacesetter {
     }
 
     private void noticeWirelessOff() {
-        notices.post(PocketopRequest.act(ASK_WIRELESS, Texts.get(R.string.notice_wireless_title), Texts.get(R.string.notice_wireless_text),
+        boolean unknown = wireless() == Known.UNKNOWN;
+        notices.post(PocketopRequest.act(ASK_WIRELESS, Texts.get(unknown ? R.string.notice_wireless_unknown_title : R.string.notice_wireless_title), Texts.get(R.string.notice_wireless_text),
                 Texts.get(R.string.notice_wireless_yes)), a -> { if (a.outcome() == Outcome.ALLOWED) main.post(this::openWirelessDebugging); });
     }
 

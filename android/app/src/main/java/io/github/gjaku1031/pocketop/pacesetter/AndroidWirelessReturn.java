@@ -12,8 +12,14 @@ import android.provider.Settings;
 import android.util.Log;
 
 import io.github.gjaku1031.pocketop.settings.PocketopSettings;
+import io.github.gjaku1031.pocketop.shellworker.ShellWorker;
+import io.github.gjaku1031.pocketop.text.NotShown;
 
-/** {@link WirelessReturn} 의 기기 쪽. 프로세스에 하나, 메인 스레드에서 */
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.function.Consumer;
+
+/** {@link WirelessReturn} 과 {@link WifiArrival} 의 기기 쪽. 프로세스에 하나, 메인 스레드에서 */
 public final class AndroidWirelessReturn implements WirelessReturn.Phone {
     /** 이 값이 지금의 {@code BOOT_COUNT} 와 같으면 이번에 폰을 켠 뒤로 이미 했다 (이 기기의 것: {@link MonitorPacesetter#PREFS}) */
     private static final String DONE_BOOT = "wirelessReturnBoot";
@@ -43,8 +49,51 @@ public final class AndroidWirelessReturn implements WirelessReturn.Phone {
         net = app.getSystemService(ConnectivityManager.class);
     }
 
-    /** PocketopService 가 시작할 때 */
-    public void start() { rule.start(); }
+    /** PocketopService 가 시작할 때 (Wi-Fi 듣기는 여러 번 불러도 한 번) */
+    public void start() {
+        rule.start();
+        if (listening) return;
+        listening = true;
+        // 붙어 있으면 지금 한 번, 그 뒤로는 붙을 때마다 불린다. 앱이 도는 동안만 듣는다
+        net.registerNetworkCallback(wifi(), new ConnectivityManager.NetworkCallback() {
+            @Override public void onAvailable(Network n) { arrival.arrived(); }
+        }, main);
+    }
+
+    private static NetworkRequest wifi() { return new NetworkRequest.Builder().addTransportType(NetworkCapabilities.TRANSPORT_WIFI).build(); }
+
+    /** Wi-Fi 가 붙었을 때 상주가 없으면 앱에 부탁하는 일. 앱({@code PocketopApp})이 구현한다: 기준 화면 쪽은 경주·입력 패키지를 모른다 */
+    public interface Host {
+        /**
+         * 셸에 붙을 수 있게 됐다: 쓰는 상주 가운데 없는 것을 띄운다. 떠 있는 것에는 아무 일도 하지 않는다 (메인 스레드).
+         *
+         * @param why 로그에 적는 계기
+         */
+        void shellBack(@NotShown("로그") String why);
+    }
+
+    private boolean listening;
+    private final ExecutorService worker = Executors.newSingleThreadExecutor(r -> {
+        Thread t = new Thread(r, "pocketop-wifi");
+        t.setDaemon(true);
+        return t;
+    });
+    private final WifiArrival arrival = new WifiArrival(new WifiArrival.Phone() {
+        @Override public boolean use() { return AndroidWirelessReturn.this.use() && paired(); }
+        @Override public Known wireless() { return AndroidWirelessReturn.this.wireless(); }
+        @Override public void later(long ms, Runnable r) { main.postDelayed(r, ms); }
+        @Override public void missing(Consumer<String> then) {
+            worker.execute(() -> {
+                String missing = ((WirelessAutoOff.Host) app).residentMissing();
+                main.post(() -> then.accept(missing));
+            });
+        }
+        @Override public void launch(@NotShown("로그") String missing) {
+            Log.i(MonitorPacesetter.TAG, "Wi-Fi 가 붙었는데 " + missing + "가 답하지 않음 → 상주를 다시 띄움");
+            DebugFlags.of(app).nudge();
+            ((Host) app).shellBack("Wi-Fi 붙음");
+        }
+    });
 
     /** 설정 '무선 디버깅 쓰기' 가 바뀌었다 */
     public void useChanged() { rule.useChanged(); }
@@ -56,6 +105,19 @@ public final class AndroidWirelessReturn implements WirelessReturn.Phone {
      */
     @android.annotation.SuppressLint("ApplySharedPref")
     public static void turnedOffByQuit(Context c) { prefs(c).edit().remove(DONE_BOOT).commit(); }
+
+    /**
+     * 종료가 상주를 내리기 전에 묻는다: 다음에 열 때 무선 디버깅을 다시 켜야 하는데, 상주가 내려간 뒤에는 그것을 알 수 없는 폰인지 (ADR-0076).
+     * 값이 읽히는 폰은 끄는 순간의 값과 다음 시작 때의 확인({@link WirelessAutoOff#start})으로 충분하다.
+     *
+     * @param c 아무 Context
+     * @return 켜져 있거나 스스로 끄기가 꺼 둔 것인데 앱이 값을 읽지 못한다
+     */
+    public static boolean comesBackAfterQuit(Context c) {
+        DebugFlags flags = DebugFlags.of(c);
+        return flags.known(DebugFlag.WIRELESS) == Known.ON && !flags.readable(DebugFlag.WIRELESS)
+                || WirelessAutoOff.of(c).keepsOff() && !flags.readable(DebugFlag.USB);
+    }
 
     private static SharedPreferences prefs(Context c) { return c.getSharedPreferences(MonitorPacesetter.PREFS, Context.MODE_PRIVATE); }
 
@@ -70,7 +132,8 @@ public final class AndroidWirelessReturn implements WirelessReturn.Phone {
      * @return 페어링돼 있으면 true
      */
     public static boolean paired(Context c) { return new PairingPrefs(prefs(c)).paired(); }
-    @Override public boolean on() { return WirelessDebugging.on(app); }
+    @Override public Known wireless() { return WirelessDebugging.known(app); }
+    @Override public boolean resident() { return ShellWorker.of(app).alive(); }
     @Override public boolean done() { return prefs(app).getInt(DONE_BOOT, -1) == boot(); }
     @Override public void markDone() { prefs(app).edit().putInt(DONE_BOOT, boot()).apply(); }
     @Override public void later(long ms, Runnable r) { main.postDelayed(r, ms); }
@@ -101,6 +164,6 @@ public final class AndroidWirelessReturn implements WirelessReturn.Phone {
             }
         };
         waiting = cb;
-        net.registerNetworkCallback(new NetworkRequest.Builder().addTransportType(NetworkCapabilities.TRANSPORT_WIFI).build(), cb, main);
+        net.registerNetworkCallback(wifi(), cb, main);
     }
 }

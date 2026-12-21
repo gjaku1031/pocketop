@@ -32,7 +32,9 @@ public enum WorkerVerb {
     /** 자식 프로세스 한도를 푼다 (안드로이드 판에 따른 고정 명령, 풀었는지 읽어 낸다) */
     CHILD_LIMIT(5),
     /** 새 DeX 가 모니터에서 도는지 읽는다 ({@code settings get system dex_on_external_display}) */
-    DEX(30);
+    DEX(30),
+    /** 디버깅 설정 셋(USB·무선·개발자 옵션)의 진짜 값을 읽는다: 안드로이드 17 은 앱에 늘 0 을 줄 수 있다 (ADR-0076). 읽기만 한다 */
+    DEBUG_FLAGS(20);
 
     /** 시간 창({@link WorkerLimits#WINDOW_MS}) 안에 받는 횟수 */
     final int perWindow;

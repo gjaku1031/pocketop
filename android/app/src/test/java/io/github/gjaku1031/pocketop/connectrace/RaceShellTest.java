@@ -12,7 +12,7 @@ class RaceShellTest {
     static final String HEAD = "CLASSPATH='" + APK + "' app_process /system/bin io.github.gjaku1031.pocketop.connectrace.ConnectRaceMain ";
 
     @Test void 띄우기는_뒤로_돌리고_출력을_버린_뒤_상태를_묻는다() {
-        assertEquals("trap '' HUP; " + HEAD + "run 120 1000 '" + APK + "' 'io.example.app' 10051 3 </dev/null >/dev/null 2>&1 & sleep 2; " + HEAD + "status",
+        assertEquals("trap '' HUP; " + HEAD + "run 120 1000 '" + APK + "' 'io.example.app' 10051 3 </dev/null >/dev/null 2>&1 & p=$!; sleep 2; kill -0 $p 2>/dev/null || { wait $p; echo \"pocketop-exit $?\"; }; " + HEAD + "status",
                 RaceShell.launch(APK, 120, 1000, "io.example.app", 10051, 3));
     }
 

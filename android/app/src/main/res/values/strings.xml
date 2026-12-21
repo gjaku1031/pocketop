@@ -42,6 +42,7 @@
     <string name="headline_pairing_lost">Reference display unpaired — pair again in Settings &gt; Connections and permissions</string>
     <string name="headline_pacer">Monitor isn’t the reference display — %1$s</string>
     <string name="pacer_todo_wireless">turn on wireless debugging</string>
+    <string name="pacer_todo_wireless_check">check that wireless debugging is on</string>
     <string name="pacer_todo_port">turn wireless debugging off and on</string>
     <string name="pacer_todo_code">enter the pairing code in the notification</string>
     <string name="pacer_todo_pair">pair in Settings > Connections and permissions</string>
@@ -81,6 +82,7 @@
     <string name="shell_not_used">“Wireless debugging” is off in Settings</string>
     <string name="shell_not_paired">none — tap “Wireless debugging” in Settings &gt; Connections and permissions</string>
     <string name="shell_wireless_off">wireless debugging is off</string>
+    <string name="shell_wireless_unknown">can’t reach wireless debugging — check that it’s on in Developer options</string>
     <string name="shell_no_port">wireless debugging port not found — turn wireless debugging off and on</string>
     <string name="shell_port_dropped">wireless debugging disconnected — if it continues, turn it off and on</string>
     <string name="shell_pairing_lost">unpaired — tap “Wireless debugging” in Settings &gt; Connections and permissions</string>
@@ -202,6 +204,7 @@
     <string name="notice_pair_lost_text">Wireless debugging no longer accepts Pocketop’s key. Tap Pair to open developer options, keep “Pair device with pairing code” open, and enter the 6-digit code in the notification</string>
     <string name="notice_pair_lost_yes">Pair</string>
     <string name="notice_wireless_title">Wireless debugging is off</string>
+    <string name="notice_wireless_unknown_title">Check that wireless debugging is on</string>
     <string name="notice_wireless_text">It turns off when the phone restarts. Turn it on for high refresh rate on the monitor. To stop using it, turn off “Wireless debugging” in Settings &gt; Connections and permissions</string>
     <string name="notice_wireless_yes">Developer options</string>
     <string name="ask_text">A program in Ubuntu wants to run “%1$s”</string>
@@ -486,6 +489,7 @@
     <string name="pacer_paired_text">Paired</string>
     <string name="pacer_wireless_off">wireless debugging off</string>
     <string name="pacer_wireless_off_text">Turn on Developer options &gt; Wireless debugging (it turns off when the phone restarts)</string>
+    <string name="pacer_wireless_unknown_text">Can’t reach wireless debugging, and Android doesn’t say whether it’s on. Check Developer options &gt; Wireless debugging</string>
     <string name="pacer_no_port">can’t reach wireless debugging</string>
     <string name="pacer_no_port_text">Wireless debugging is on but can’t be reached. Turn it off and on</string>
     <string name="pacer_no_monitor">no monitor</string>
@@ -536,6 +540,12 @@
     <string name="pocketop_wireless">Wireless debugging: %1$s</string>
     <string name="pocketop_wireless_usb_off">kept on because USB debugging is off</string>
     <string name="pocketop_wireless_kept_off">kept off by Pocketop</string>
+    <string name="pocketop_wireless_unknown">Not known</string>
+    <string name="pocketop_wireless_usb_unknown">kept on because it’s not known whether USB debugging is on</string>
+    <string name="pocketop_debug_flags">Debugging settings as apps see them: developer options %1$s · USB debugging %2$s · wireless debugging %3$s</string>
+    <string name="pocketop_flag_readable">readable</string>
+    <string name="pocketop_flag_hidden">hidden (on, but reads as off)</string>
+    <string name="pocketop_flag_untold">not known (reads as off)</string>
     <string name="pocketop_last_job">Last scheduled job: %1$s</string>
     <string name="pocketop_file_missing">File not found: %1$s (use a guest path; phone storage is /sdcard/…)</string>
     <string name="pocketop_file_big">The file is too big: %1$s (%2$d KB, limit %3$d KB)</string>
@@ -854,6 +864,7 @@
     <string name="settings_wireless_ready">Ready</string>
     <string name="settings_wireless_kept_off">Ready · wireless debugging kept off</string>
     <string name="settings_wireless_usb_info">With USB debugging off, wireless debugging stays on (with both off, Android stops the shell helpers). Turned back on once after a restart; if you turn it off, it stays off</string>
+    <string name="settings_wireless_usb_unknown_info">Until USB debugging is known to be on, wireless debugging stays on (with both off, Android stops the shell helpers)</string>
     <string name="settings_info_show">Show description</string>
     <string name="settings_info_hide">Hide description</string>
     <string name="settings_pair_sub">Opens Developer options. With Wi-Fi on, open Wireless debugging &gt; “Pair device with pairing code” and enter the 6-digit code in Pocketop’s notification</string>
@@ -1026,6 +1037,7 @@
     <string name="pacer_why_start">Pocketop started</string>
     <string name="pacer_why_monitor">Monitor connected</string>
     <string name="pacer_why_wireless">Wireless debugging turned on</string>
+    <string name="pacer_why_wireless_changed">Wireless debugging changed</string>
     <string name="pacer_why_retry">Trying again %1$d/%2$d</string>
     <string name="pacer_why_on">Turned on</string>
     <string name="pacer_why_paired">Paired</string>
@@ -1279,11 +1291,13 @@
     <string name="guide_wireless_return_wait">Permission to turn wireless debugging back on isn’t granted yet. It comes soon if wireless debugging is on</string>
     <string name="guide_open_developer">Open Developer options</string>
     <string name="guide_developer_text">Turn on the hidden Developer options first: tap the build number 7 times, enter your screen lock, then come back.</string>
+    <string name="guide_developer_unknown">If Developer options doesn’t open, tap the build number 7 times first, then come back.</string>
     <string name="guide_developer_software">Software information</string>
     <string name="guide_developer_build">Build number</string>
     <string name="guide_developer_tap">Tap 7 times</string>
     <string name="guide_developer_open">Open About phone</string>
     <string name="guide_pair_text">With Wi-Fi on, tap Pairing to open Developer options. The code changes if you close its window, so keep it open, enter the code in the notification, then come back.</string>
+    <string name="guide_pair_always">If the phone asks about wireless debugging on this network, select “Always allow on this network”.</string>
     <string name="guide_pair_tap_on">Tap the name, turn on</string>
     <string name="guide_pair_row">Pair device with pairing code</string>
     <string name="guide_pair_notice">Notifications › Pocketop wireless debugging pairing</string>

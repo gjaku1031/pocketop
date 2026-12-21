@@ -90,8 +90,15 @@ final class WorkerJobs implements WorkerDoor.Jobs {
                 return new WorkerDoor.Done(0, WorkerOutputs.capabilityBlock(phone.exists(SFDO), phone.exec(WorkerOutputs.halCheck()).out()));
             case CHILD_LIMIT: return childLimit();
             case DEX: return phone.exec(WorkerOutputs.dex());
+            case DEBUG_FLAGS: return debugFlags();
             default: return new WorkerDoor.Done(2, "unknown");
         }
+    }
+
+    private WorkerDoor.Done debugFlags() {
+        List<String> values = new java.util.ArrayList<>();
+        for (String s : WorkerOutputs.DEBUG_SETTINGS) values.add(phone.exec(WorkerOutputs.debugFlag(s)).out());
+        return new WorkerDoor.Done(0, WorkerOutputs.debugFlagsBlock(values));
     }
 
     /** 셸 길의 {@code a; b; c} 처럼 차례대로 돌려 출력을 잇는다. 종료 값은 마지막 것 */

@@ -5,7 +5,6 @@ import io.github.gjaku1031.pocketop.door.DoorKey;
 import io.github.gjaku1031.pocketop.door.DoorKeys;
 import android.content.Context;
 import android.content.SharedPreferences;
-import android.database.ContentObserver;
 import android.hardware.display.DisplayManager;
 import android.os.Handler;
 import android.os.Looper;
@@ -178,11 +177,14 @@ public final class ConnectRace {
         @Override public void onDisplayChanged(int id) { }
     };
 
-    private final ContentObserver wirelessWatch = new ContentObserver(main) {
-        @Override public void onChange(boolean self) {
-            if (wireless()) main.postDelayed(() -> shellReady("무선 디버깅 켜짐"), WIRELESS_MS);
-        }
-    };
+    private final Runnable wirelessWatch = () -> { if (wireless()) main.postDelayed(() -> shellReady("무선 디버깅 켜짐"), WIRELESS_MS); };
+
+    /**
+     * 셸에 다시 붙을 수 있게 됐다 (Wi-Fi 가 늦게 붙음, 메인 스레드): 경주와 일꾼 상주 가운데 없는 것을 띄운다.
+     *
+     * @param why 로그에 적는 계기
+     */
+    public void shellBack(String why) { if (started && !quitting) shellReady(why); }
 
     /** 셸에 붙을 수 있게 됐을 때 할 일 모두 (메인 스레드) */
     private void shellReady(String why) {
@@ -212,7 +214,8 @@ public final class ConnectRace {
         return b.append(")").toString();
     }
 
-    private boolean wireless() { return io.github.gjaku1031.pocketop.pacesetter.WirelessDebugging.on(app); }
+    /** 무선 디버깅에 붙어 볼 만한지. 켜졌는지 모르면 붙어 보는 쪽이다 (ADR-0076) */
+    private boolean wireless() { return io.github.gjaku1031.pocketop.pacesetter.DebugFlags.of(app).mayReach(); }
 
     /**
      * 종료 타일이 무선 디버깅을 끌 수 있게 WRITE_SECURE_SETTINGS 를 셸로 준다 ({@link io.github.gjaku1031.pocketop.pacesetter.SecureSettingsGrant}):
@@ -263,6 +266,8 @@ public final class ConnectRace {
             }
             PhoneCommand.Result r = PhoneCommand.run(app, RaceShell.launch(apk(), hz, pollUs, app.getPackageName(), android.os.Process.myUid(), epoch), SHELL_MS);
             Log.i(TAG, why + ": 상주 확인 (문: " + (about == null ? "답 없음" : "설정이 다름") + ") → " + statusLine(r));
+            String died = r.ran() ? io.github.gjaku1031.pocketop.pacesetter.EarlyExit.of(r.out()) : null;
+            if (died != null) Log.w(TAG, why + ": 경주 상주를 " + died);
             // 스스로 끈 동안이면 켜서 다시 띄운다 (무선 디버깅이 켜져 있으면 할 일이 없다)
             if (!r.ran()) io.github.gjaku1031.pocketop.pacesetter.WirelessAutoOff.of(app).needShell("경주 상주 · " + why);
         });
@@ -290,7 +295,7 @@ public final class ConnectRace {
         quitting = true;
         if (started) {
             dm.unregisterDisplayListener(displays);
-            app.getContentResolver().unregisterContentObserver(wirelessWatch);
+            io.github.gjaku1031.pocketop.pacesetter.WirelessDebugging.unwatch(app, wirelessWatch);
         }
         return worker.submit(() -> shell(RaceShell.stop(apk()), timeoutMs));
     }

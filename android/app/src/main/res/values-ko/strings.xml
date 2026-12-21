@@ -42,6 +42,7 @@
     <string name="headline_pairing_lost">기준 화면 페어링 해제됨 — 설정 &gt; 연결과 권한에서 다시 페어링</string>
     <string name="headline_pacer">기준 화면이 모니터가 아님 — %1$s</string>
     <string name="pacer_todo_wireless">무선 디버깅 켜기 필요</string>
+    <string name="pacer_todo_wireless_check">무선 디버깅이 켜져 있는지 확인</string>
     <string name="pacer_todo_port">무선 디버깅을 껐다 켜기</string>
     <string name="pacer_todo_code">알림에 페어링 코드 입력</string>
     <string name="pacer_todo_pair">설정 > 연결과 권한에서 페어링</string>
@@ -81,6 +82,7 @@
     <string name="shell_not_used">설정에서 ‘무선 디버깅’ 꺼짐</string>
     <string name="shell_not_paired">셸 권한 없음 — 설정 &gt; 연결과 권한에서 ‘무선 디버깅’</string>
     <string name="shell_wireless_off">무선 디버깅 꺼짐</string>
+    <string name="shell_wireless_unknown">무선 디버깅에 연결 안 됨 — 개발자 옵션에서 켜져 있는지 확인</string>
     <string name="shell_no_port">무선 디버깅 포트 없음 — 무선 디버깅을 껐다 켜기</string>
     <string name="shell_port_dropped">무선 디버깅 연결 끊김 — 계속되면 무선 디버깅을 껐다 켜기</string>
     <string name="shell_pairing_lost">페어링 해제됨 — 설정 &gt; 연결과 권한에서 ‘무선 디버깅’</string>
@@ -202,6 +204,7 @@
     <string name="notice_pair_lost_text">무선 디버깅이 Pocketop의 키를 받지 않아 모니터를 기준 화면으로 바꿀 수 없음. ‘페어링’을 누르면 개발자 옵션이 열림. ‘페어링 코드로 기기 페어링’을 연 채로 알림에 6자리 코드 입력</string>
     <string name="notice_pair_lost_yes">페어링</string>
     <string name="notice_wireless_title">무선 디버깅 꺼짐</string>
+    <string name="notice_wireless_unknown_title">무선 디버깅이 켜져 있는지 확인</string>
     <string name="notice_wireless_text">폰을 다시 시작하면 꺼짐. 켜면 모니터를 고주사율과 기준 화면으로 사용. 사용하지 않으려면 설정 &gt; 연결과 권한에서 ‘무선 디버깅’ 끄기</string>
     <string name="notice_wireless_yes">개발자 옵션 열기</string>
     <string name="ask_text">우분투의 프로그램이 이 작업을 하려고 함: %1$s</string>
@@ -486,6 +489,7 @@
     <string name="pacer_paired_text">페어링됨</string>
     <string name="pacer_wireless_off">무선 디버깅 꺼짐</string>
     <string name="pacer_wireless_off_text">개발자 옵션 &gt; 무선 디버깅 켜기 필요 (폰을 다시 시작하면 꺼짐)</string>
+    <string name="pacer_wireless_unknown_text">무선 디버깅에 연결 안 됨. 켜져 있는지는 안드로이드가 알려 주지 않음. 개발자 옵션 &gt; 무선 디버깅에서 확인</string>
     <string name="pacer_no_port">무선 디버깅에 연결 안 됨</string>
     <string name="pacer_no_port_text">무선 디버깅이 켜져 있지만 연결 안 됨. 무선 디버깅을 껐다 켜기</string>
     <string name="pacer_no_monitor">모니터 없음</string>
@@ -536,6 +540,12 @@
     <string name="pocketop_wireless">무선 디버깅: %1$s</string>
     <string name="pocketop_wireless_usb_off">USB 디버깅이 꺼져 있어 켜 둠</string>
     <string name="pocketop_wireless_kept_off">Pocketop이 꺼 둠</string>
+    <string name="pocketop_wireless_unknown">모름</string>
+    <string name="pocketop_wireless_usb_unknown">USB 디버깅이 켜져 있는지 몰라 켜 둠</string>
+    <string name="pocketop_debug_flags">앱에 보이는 디버깅 설정: 개발자 옵션 %1$s · USB 디버깅 %2$s · 무선 디버깅 %3$s</string>
+    <string name="pocketop_flag_readable">읽힘</string>
+    <string name="pocketop_flag_hidden">가려짐 (켜져 있는데 꺼짐으로 읽힘)</string>
+    <string name="pocketop_flag_untold">모름 (꺼짐으로 읽힘)</string>
     <string name="pocketop_last_job">마지막 예약한 일: %1$s</string>
     <string name="pocketop_file_missing">파일 없음: %1$s (게스트 경로로 적을 것. 폰 저장소는 /sdcard/…)</string>
     <string name="pocketop_file_big">파일이 너무 큽니다: %1$s (%2$dKB, 상한 %3$dKB)</string>
@@ -854,6 +864,7 @@
     <string name="settings_wireless_ready">준비됨</string>
     <string name="settings_wireless_kept_off">준비됨 · 무선 디버깅은 꺼 둠</string>
     <string name="settings_wireless_usb_info">USB 디버깅이 꺼진 폰에서는 무선 디버깅을 켜 둠 (둘 다 끄면 안드로이드가 셸 상주를 내림). 폰을 다시 시작하면 한 번 다시 켜고, 직접 끈 것은 그대로 둠</string>
+    <string name="settings_wireless_usb_unknown_info">USB 디버깅이 켜져 있는지 확인되지 않으면 무선 디버깅을 켜 둠 (둘 다 끄면 안드로이드가 셸 상주를 내림)</string>
     <string name="settings_info_show">설명 보기</string>
     <string name="settings_info_hide">설명 닫기</string>
     <string name="settings_pair_sub">개발자 옵션이 열림. Wi-Fi를 켠 채 무선 디버깅 &gt; ‘페어링 코드로 기기 페어링’에서 6자리 코드를 Pocketop 알림에 입력. 개발자 옵션이 없으면 소프트웨어 정보 &gt; ‘빌드번호’ 7번 누르기</string>
@@ -1026,6 +1037,7 @@
     <string name="pacer_why_start">Pocketop 시작</string>
     <string name="pacer_why_monitor">모니터 연결</string>
     <string name="pacer_why_wireless">무선 디버깅 켜짐</string>
+    <string name="pacer_why_wireless_changed">무선 디버깅 바뀜</string>
     <string name="pacer_why_retry">다시 걸기 %1$d/%2$d</string>
     <string name="pacer_why_on">켬</string>
     <string name="pacer_why_paired">페어링</string>
@@ -1279,11 +1291,13 @@
     <string name="guide_wireless_return_wait">다시 시작 후 무선 디버깅을 켤 권한을 아직 받지 못함. 무선 디버깅이 켜져 있으면 곧 받음</string>
     <string name="guide_open_developer">개발자 옵션 열기</string>
     <string name="guide_developer_text">숨어 있는 개발자 옵션을 먼저 켜야 합니다. 빌드번호를 7번 누르고 잠금 비밀번호를 입력한 뒤 돌아오십시오.</string>
+    <string name="guide_developer_unknown">개발자 옵션이 열리지 않으면 빌드번호를 7번 눌러 먼저 켠 뒤 돌아오십시오.</string>
     <string name="guide_developer_software">소프트웨어 정보</string>
     <string name="guide_developer_build">빌드번호</string>
     <string name="guide_developer_tap">7번 누르기</string>
     <string name="guide_developer_open">휴대전화 정보 열기</string>
     <string name="guide_pair_text">Wi-Fi에 연결한 채 ‘페어링’을 누르면 개발자 옵션이 열립니다. 코드 창을 닫거나 다른 앱으로 가면 코드가 바뀌므로, 창을 띄운 채 알림을 내려 코드를 입력한 뒤 돌아오십시오.</string>
+    <string name="guide_pair_always">이 네트워크에서 무선 디버깅을 허용할지 물으면 ‘이 네트워크에서 항상 허용’을 선택하십시오.</string>
     <string name="guide_pair_tap_on">글자를 눌러 들어가 켜기</string>
     <string name="guide_pair_row">페어링 코드로 기기 페어링</string>
     <string name="guide_pair_notice">알림 › Pocketop 무선 디버깅 페어링</string>

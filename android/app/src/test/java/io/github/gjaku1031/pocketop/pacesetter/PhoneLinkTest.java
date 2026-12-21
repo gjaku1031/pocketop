@@ -77,6 +77,11 @@ class PhoneLinkTest {
         final List<String> log = new ArrayList<>();
         @Override public synchronized void later(long ms, Runnable r) { due.add(new Due(now + ms, r)); }
         @Override public synchronized void log(String line) { log.add(line); }
+        boolean mayTry = true;
+        /** 붙어 본 결과: adbd 를 찾았나 */
+        final List<Boolean> tried = new ArrayList<>();
+        @Override public boolean mayTry() { return mayTry; }
+        @Override public void tried(PhoneLink.Reached r) { tried.add(r.sawPort()); }
         void pass(long ms) {
             now += ms;
             for (Due d : List.copyOf(due)) if (d.at <= now && due.remove(d)) d.r.run();
@@ -270,5 +275,29 @@ class PhoneLinkTest {
         for (Thread t : threads) t.join(10_000);
         assertEquals(Set.of(), failed);
         assertEquals(2, phone.connects, "앞의 것 하나, 기다리던 둘이 나눠 쓴 하나");
+    }
+
+    @Test
+    void 켜졌는지_모르고_쉬는_동안에는_찾아_나서지_않고_결과는_한_번씩만_알린다() throws Exception {
+        phone.wireless = false;
+        ports.answers = false;
+        clock.mayTry = false;
+        PhoneLink.Reached r = job("dumpsys x");
+        assertFalse(r.ready() || r.sawPort() || r.rejected());
+        assertEquals(0, phone.connects + ports.discovers, "adb 도 mDNS 도 쓰지 않는다");
+        assertEquals(List.of(), clock.tried);
+
+        clock.mayTry = true;
+        job("dumpsys x");
+        assertEquals(List.of(false), clock.tried, "못 찾았다");
+        phone.wireless = ports.answers = true;
+        assertTrue(job("dumpsys x").ready());
+        assertEquals(List.of(false, true), clock.tried);
+        phone.knowsKey = false;
+        phone.wirelessOff();
+        phone.wireless = true;
+        link.drop();
+        assertTrue(job("dumpsys x").rejected());
+        assertEquals(List.of(false, true, true), clock.tried, "키를 거절해도 adbd 는 있다: 무선 디버깅은 켜져 있다");
     }
 }

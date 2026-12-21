@@ -13,7 +13,8 @@ import io.github.gjaku1031.pocketop.text.NotShown;
 public class PocketopApp extends Application implements io.github.gjaku1031.pocketop.settings.SettingEffects.Host,
         io.github.gjaku1031.pocketop.media.MediaHost, io.github.gjaku1031.pocketop.guest.GuestInstall.Host,
         io.github.gjaku1031.pocketop.session.Session.Host, io.github.gjaku1031.pocketop.command.PocketopCommands.Host,
-        io.github.gjaku1031.pocketop.pacesetter.WirelessAutoOff.Host, io.github.gjaku1031.pocketop.pacesetter.SlowPlug.Host {
+        io.github.gjaku1031.pocketop.pacesetter.WirelessAutoOff.Host, io.github.gjaku1031.pocketop.pacesetter.AndroidWirelessReturn.Host,
+        io.github.gjaku1031.pocketop.pacesetter.SlowPlug.Host {
     /** 설정 반영 표. 화면 없이 할 일은 여기 앱 Context 로, 화면 할 일은 PocketopActivity 가 붙인다. 처음 부를 때 만든다 */
     private io.github.gjaku1031.pocketop.settings.SettingEffects settingEffects;
 
@@ -55,6 +56,12 @@ public class PocketopApp extends Application implements io.github.gjaku1031.pock
         if (!io.github.gjaku1031.pocketop.shellworker.ShellWorker.of(this).answers()) return "일꾼 상주";
         if (!io.github.gjaku1031.pocketop.connectrace.ConnectRace.of(this).residentAnswers()) return "경주 상주";
         return io.github.gjaku1031.pocketop.shellinput.ShellInput.of(this).residentAnswers() ? null : "입력 상주";
+    }
+
+    /** Wi-Fi 가 붙었는데 상주가 없다 ({@link io.github.gjaku1031.pocketop.pacesetter.AndroidWirelessReturn.Host}, 메인 스레드) */
+    @Override public void shellBack(@NotShown("로그") String why) {
+        io.github.gjaku1031.pocketop.connectrace.ConnectRace.of(this).shellBack(why);
+        io.github.gjaku1031.pocketop.shellinput.ShellInput.of(this).shellBack(why);
     }
 
     /** 무선 디버깅 스스로 끄기의 알림을 머리줄에 ({@link io.github.gjaku1031.pocketop.pacesetter.WirelessAutoOff.Host}) */

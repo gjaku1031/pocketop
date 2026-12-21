@@ -79,7 +79,13 @@ public final class AndroidPocketopQuit implements PocketopQuit.Device {
         return null;
     }
 
-    @Override public void markOff() { PocketopOff.set(app, true); }
+    /** 다음에 열 때 무선 디버깅을 다시 켠다: 상주를 내리기 전에 알아 둔 것 */
+    private boolean wirelessComesBack;
+
+    @Override public void markOff() {
+        wirelessComesBack = io.github.gjaku1031.pocketop.pacesetter.AndroidWirelessReturn.comesBackAfterQuit(app);
+        PocketopOff.set(app, true);
+    }
 
     @NotShown("종료 단계의 로그")
     @Override public String run(PocketopQuit.Step s) throws Exception {
@@ -175,7 +181,7 @@ public final class AndroidPocketopQuit implements PocketopQuit.Device {
     /** 무선 디버깅 끄기: WRITE_SECURE_SETTINGS 가 있을 때만 (연결 순간 경주의 셸 길이 pm grant 로 준다, SecureSettingsGrant). 없으면 건너뛴다 */
     @NotShown("종료 단계의 로그")
     private String wirelessOff() {
-        boolean was = io.github.gjaku1031.pocketop.pacesetter.WirelessDebugging.on(app);
+        boolean was = wirelessComesBack || io.github.gjaku1031.pocketop.pacesetter.WirelessDebugging.known(app) == io.github.gjaku1031.pocketop.pacesetter.Known.ON;
         io.github.gjaku1031.pocketop.pacesetter.WirelessDebugging.Failure why = io.github.gjaku1031.pocketop.pacesetter.WirelessDebugging.set(app, false);
         if (why == null) {
             if (was) io.github.gjaku1031.pocketop.pacesetter.AndroidWirelessReturn.turnedOffByQuit(app);

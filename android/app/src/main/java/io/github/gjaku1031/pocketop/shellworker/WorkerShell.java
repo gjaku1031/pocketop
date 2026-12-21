@@ -1,5 +1,6 @@
 package io.github.gjaku1031.pocketop.shellworker;
 
+import io.github.gjaku1031.pocketop.pacesetter.EarlyExit;
 import io.github.gjaku1031.pocketop.text.NotShown;
 
 /**
@@ -17,7 +18,7 @@ final class WorkerShell {
     /**
      * 상주를 띄운다 (같은 것이 이미 떠 있으면 새것이 물러난다). 셸은 상주를 기다리지 않는다: 떴는지는 앱이 문에 물어 안다.
      * {@code trap '' HUP}·{@code &}·{@code /dev/null} 은 adb 연결이 끝나도 남게 하는 것이다 (다른 상주와 같다).
-     * {@code sleep 1} 은 상주가 뜨고(app_process ≈0.5초) 문을 열 때까지 연결을 쥐고 있으려는 것이다.
+     * {@code sleep 1} 은 상주가 뜨고(app_process ≈0.5초) 문을 열 때까지 연결을 쥐고 있으려는 것이다. 그 사이 죽었으면 끝 코드를 낸다 ({@link EarlyExit}).
      *
      * @param apk    지금 APK 경로
      * @param pkg       앱의 패키지 이름 (상주가 문 서명의 공개 키를 받을 곳, ADR-0074)
@@ -26,7 +27,7 @@ final class WorkerShell {
      */
     static String launch(String apk, String pkg, int appUid) {
         return "trap '' HUP; " + main(apk, ShellWorkerMain.RUN + " " + quote(apk) + " " + quote(pkg) + " " + appUid)
-                + " </dev/null >/dev/null 2>&1 & sleep 1";
+                + " </dev/null >/dev/null 2>&1" + EarlyExit.watch(1);
     }
 
     /**
