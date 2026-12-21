@@ -22,6 +22,11 @@ import java.util.List;
 public final class RetiredAppFiles {
     /** files 폴더 안의 이름 (폴더나 파일) */
     static final List<String> DIRS = List.of("extensions", "catalog", "ext-install", "font.ttf", "font.ttf.new", "wallpaper");
+    /**
+     * 없앤 기능의 알림 채널: 확장의 알림(pocketop-extension, ADR-0069). 앱을 올려도 채널은 안드로이드 설정에 남으므로
+     * {@code PocketopApp} 이 뜰 때마다 지운다 (없으면 아무 일 없다)
+     */
+    public static final List<String> CHANNELS = List.of("pocketop-extension");
 
     private RetiredAppFiles() { }
 

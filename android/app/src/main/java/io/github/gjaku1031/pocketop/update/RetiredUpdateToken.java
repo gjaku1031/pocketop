@@ -18,8 +18,11 @@ import java.util.Set;
 public final class RetiredUpdateToken {
     /** 토큰이 있던 앱 전용 저장소 */
     static final String PREFS = "pocketop-update";
-    /** 토큰을 잠그던 Keystore 열쇠 */
-    static final String KEY_ALIAS = "pocketop-update-token";
+    /**
+     * 토큰을 잠그던 Keystore 열쇠들: 지금 이름과 이름을 바꾸기 전(0.5.3 이하)의 이름.
+     * 옛 이름은 0.5.4·0.5.5 가 토큰을 처음 풀 때 옮기고 지웠으므로, 그 전에 올라와 토큰을 한 번도 풀지 않은 폰에만 남는다
+     */
+    static final List<String> KEY_ALIASES = List.of("pocketop-update-token", "deck-update-token");
     /** 그 저장소의 열쇠들 (암호문, IV, 만료일, 저장소가 공개돼 필요 없다는 표시) */
     static final List<String> KEYS = List.of("token.data", "token.iv", "token.expiry", "token.unneeded");
     private static final String TAG = "PocketopUpdate";
@@ -78,8 +81,9 @@ public final class RetiredUpdateToken {
         if (!left.isEmpty()) p.remove(left);
         boolean key = false;
         try {
-            if (p.hasKey(KEY_ALIAS)) {
-                p.deleteKey(KEY_ALIAS);
+            for (String alias : KEY_ALIASES) {
+                if (!p.hasKey(alias)) continue;
+                p.deleteKey(alias);
                 key = true;
             }
         } catch (Exception e) {

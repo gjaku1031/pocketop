@@ -136,6 +136,8 @@ a6aaec8aa3175a473bd21b740c028d863baa6fc28768b384ddad5fb9368b6f42 etc/apt/sources
 # 데스크탑 설치가 /etc/xdg 에 두던 기본 브라우저(Firefox) 지정: 기본 브라우저는 사람이 정한다
 91fb8bd46e445f8b8e963517193a08138d4e8f5d00b85e7fa5fc709b567eca8f etc/xdg/mimeapps.list
 d08bbf8b3adddfdccece275aa7253acfc18f1302ab8acc7af783461570522cef etc/xdg/mimeapps.list
+# 그 지정의 원본 (앱 0.5.5 까지 놓던 overlay 사본): 남으면 데스크탑을 다시 설치할 때 pocketop-desktop-install 의 overlay 복사가 위 파일을 되살린다
+91fb8bd46e445f8b8e963517193a08138d4e8f5d00b85e7fa5fc709b567eca8f usr/local/share/pocketop/desktop-overlay/etc/xdg/mimeapps.list
 
 # 확장 엔진과 그 명령 (ADR-0069, 앱 0.6.0): 마켓과 확장을 없앴다. 해시는 guest/rootfs 의 ext_engine.py·pocketop-bar-say 와 guest/assets/linux/pocketop-ext 의 모든 판
 04d19b8af79853ab6065a7b19d9263cc1e11ad9d7da686dc1520260cc632c711 usr/local/lib/pocketop/ext_engine.py

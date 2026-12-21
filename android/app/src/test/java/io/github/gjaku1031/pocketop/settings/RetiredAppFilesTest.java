@@ -45,4 +45,17 @@ class RetiredAppFilesTest {
         assertTrue(Files.exists(elsewhere.resolve("keep")));
         assertFalse(Files.exists(files.resolve("catalog"), java.nio.file.LinkOption.NOFOLLOW_LINKS));
     }
+
+    @Test void 지우는_알림_채널은_지금_쓰는_채널이_아니다() throws Exception {
+        java.util.Set<String> live = new java.util.HashSet<>();
+        java.util.regex.Pattern channel = java.util.regex.Pattern.compile("CHANNEL\\s*=\\s*\"([^\"]+)\"");
+        try (java.util.stream.Stream<Path> all = Files.walk(Path.of("src/main/java"))) {
+            for (Path f : (Iterable<Path>) all.filter(x -> x.toString().endsWith(".java"))::iterator) {
+                java.util.regex.Matcher m = channel.matcher(Files.readString(f));
+                while (m.find()) live.add(m.group(1));
+            }
+        }
+        assertTrue(live.contains("pocketop"), "채널 이름을 읽었다: " + live);
+        for (String gone : RetiredAppFiles.CHANNELS) assertFalse(live.contains(gone), gone + " 은 지금도 쓰는 채널");
+    }
 }
