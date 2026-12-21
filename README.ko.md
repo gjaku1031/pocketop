@@ -116,5 +116,6 @@ ssh 로 내 컴퓨터에 붙거나 게임 스트리밍을 하려면 폰과 그 �
 - 빌드와 기여: [CONTRIBUTING.md](CONTRIBUTING.md)
 - 구조·결정·문제 기록: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/adr/](docs/adr/README.md), [docs/FINDINGS.md](docs/FINDINGS.md)
 - 기능과 명령: [docs/FEATURES.md](docs/FEATURES.md), [docs/COMMANDS.md](docs/COMMANDS.md), 확인과 디버그: [docs/DEBUGGING.md](docs/DEBUGGING.md), 낱말: [GLOSSARY.md](GLOSSARY.md)
-- 라이선스는 [GPL-3.0](LICENSE) 이다. 가져온 코드의 출처는 [docs/third-party.md](docs/third-party.md) 와 [영어 README](README.md#where-the-code-comes-from) 에 있다.
+- 코드 주석의 `#123` 은 이전 비공개 저장소의 이슈이고 이 저장소의 것이 아니다. `ADR-…` 와 `F-…` 는 `docs/adr/` 와 `docs/FINDINGS.md` 에 있고, 없는 번호는 옮기지 않은 것이다.
+- 라이선스는 [GPL-3.0](LICENSE) 이다. 기여에는 sign-off 가 필요하다 (`git commit -s`, [DCO](https://developercertificate.org/)). 가져온 코드의 출처는 [docs/third-party.md](docs/third-party.md) 와 [영어 README](README.md#where-the-code-comes-from) 에 있다.
 - DroidDeck 을 비롯해 가져다 쓴 프로젝트들과, 이름이 나온 회사들(Canonical, KDE, Google, 삼성, Anthropic 등)과는 관계가 없다. 이름은 저마다의 것이다. 바탕이 된 것을 만든 모든 분께 고맙다.
