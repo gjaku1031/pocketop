@@ -19,7 +19,7 @@ import java.nio.charset.StandardCharsets;
  *     Pocketop 은 앱 이름으로 넣는다</li>
  * <li>상주 → {@code ok} 또는 {@code err <까닭>}</li>
  * </ol>
- * 글 대신 {@value #WHO} 한 줄을 보내면 상주는 {@code me <목표Hz> <폴링us> <APK 경로>} 로 답하고 끝낸다 ({@link #ask}). Pocketop 이 모니터를 꽂을 때
+ * 글 대신 {@value #WHO} 한 줄을 보내면 상주는 {@code me <목표Hz> <폴링us> <세대> <APK 경로>} 로 답하고 끝낸다 ({@link #ask}). Pocketop 이 모니터를 꽂을 때
  * 상주가 살아 있고 지금 설정과 같은지 셸(무선 디버깅)에 붙지 않고 보는 길이다. 이 말을 모르는 앞 판의 상주는 {@code err} 로 답해
  * Pocketop 이 예전처럼 셸로 띄운다.
  * <p>
@@ -61,7 +61,7 @@ public final class ClipDoor {
      * @param out    붙은 소켓에 쓰는 쪽
      * @param door   앱의 공개 키와 상주의 제 키
      * @param port   이 문이 듣는 포트
-     * @param about  {@value #WHO} 에 답할 제 시작 인자 ({@code <목표Hz> <폴링us> <APK 경로>})
+     * @param about  {@value #WHO} 에 답할 제 시작 인자 ({@link #describe})
      * @param setter 받은 글을 클립보드에 넣는 쪽
      * @param authed 서로 확인한 뒤에 부른다 (글을 받는 동안 시한을 늘린다)
      * @return 결과 한 줄 (로그용, 글 내용 없음)
@@ -120,7 +120,7 @@ public final class ClipDoor {
      * @param out  상주에 붙은 소켓에 쓰는 쪽
      * @param app  앱의 서명 키와 상주의 공개 키
      * @param port 붙은 포트
-     * @return {@code <목표Hz> <폴링us> <APK 경로>} 또는 null
+     * @return {@link #describe} 의 글 또는 null
      * @throws IOException 읽거나 쓰지 못했다
      */
     public static String ask(InputStream in, OutputStream out, DoorAuth.App app, int port) throws IOException {
@@ -158,11 +158,12 @@ public final class ClipDoor {
      * @param about  상주의 답 (null 이면 아니다)
      * @param hz     띄우려는 목표 주사율
      * @param pollUs 띄우려는 폴링 간격 (µs)
+     * @param epoch  물러난 모니터 기억의 지금 세대 (올렸으면 새 상주가 기억을 지운다, ADR-0075)
      * @param apk    지금 Pocketop APK 경로 (업데이트하면 바뀐다: 옛 코드의 상주는 갈아 치운다)
      * @return 같다
      */
-    public static boolean same(String about, int hz, int pollUs, String apk) {
-        return about != null && about.equals(describe(hz, pollUs, apk));
+    public static boolean same(String about, int hz, int pollUs, int epoch, String apk) {
+        return about != null && about.equals(describe(hz, pollUs, epoch, apk));
     }
 
     /**
@@ -170,10 +171,11 @@ public final class ClipDoor {
      *
      * @param hz     목표 주사율
      * @param pollUs 폴링 간격 (µs)
+     * @param epoch  물러난 모니터 기억의 세대
      * @param apk    APK 경로
-     * @return {@code <목표Hz> <폴링us> <APK 경로>}
+     * @return {@code <목표Hz> <폴링us> <세대> <APK 경로>}
      */
-    public static String describe(int hz, int pollUs, String apk) { return hz + " " + pollUs + " " + apk; }
+    public static String describe(int hz, int pollUs, int epoch, String apk) { return hz + " " + pollUs + " " + epoch + " " + apk; }
 
     private static byte[] readExactly(InputStream in, int n) throws IOException {
         byte[] b = new byte[n];

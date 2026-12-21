@@ -30,7 +30,7 @@ class CableHelpTest {
         now.forEach(Runnable::run);
     }
 
-    private static MonitorSummary none(boolean plugged) { return new MonitorSummary(null, 0, 0, 0, List.of(), 120, "외부 모니터 없음", plugged); }
+    private static MonitorSummary none(boolean plugged) { return new MonitorSummary(null, 0, 0, 0, List.of(), 120, "외부 모니터 없음", 0, plugged); }
 
     private static final MonitorSummary DELL = new MonitorSummary("DELL", 2560, 1440, 120, List.of(60, 120), 120, null);
 

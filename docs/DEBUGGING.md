@@ -271,7 +271,9 @@ SurfaceFlinger 의 `--timestats` 와 `debug moon frames` 의 기록(최근 68초
 모니터가 60Hz 로 붙으면 `debug race status` 와 `PocketopConnectRace` 를 본다 ([ADR-0030](adr/0030-connect-race-resident-shell-process.md)).
 상주의 logcat 줄은 셸 uid 라 `pocketop log read app` 에 나오지 않는다. 그래서 앱이 꽂고 8초쯤 뒤 상주가 적은 마지막 결과를 옮겨 적는다: `pocketop log read app 300 경주` 의 `모니터 연결: 상주의 경주 기록 → …` (`RaceRecord`). `느린 폴링` 이 들어 있으면 이른 신호가 늦어 HAL 에 1초마다 묻다가 늦게 본 것이다. `읽지 못함` 은 앞 판 상주(앱이 읽게 두지 않음)이거나 상주가 없는 것이다.
 
-목표(`monitorHz`)가 60 보다 높고 모니터가 그 주사율을 알리는데 박자로 확인된 도는 주사율이 그보다 낮으면, 그 꽂음에 한 번 머리줄과 모니터 구석에 "지금 60Hz · 케이블을 다시 꽂으면 120Hz" 가 경고로 뜬다 (`SlowPlug`). 앱을 끈 채 꽂았으면 폰 화면을 켤 때 뜬다. 로그: `pocketop log read app 300 "붙음"` 의 `60Hz 로 붙음 알림: 지금 …Hz, 목표 …Hz` (모니터가 목표를 알리지 않으면 `알리지 않음`).
+목표(`monitorHz`)가 60 보다 높고 모니터가 그 주사율을 알리는데 박자로 확인된 도는 주사율이 그보다 낮으면, 그 꽂음에 한 번 머리줄과 모니터 구석에 "지금 60Hz · 케이블을 다시 꽂으면 120Hz" 가 경고로 뜬다 (`SlowPlug`). 앱을 끈 채 꽂았으면 폰 화면을 켤 때 뜬다. 로그: `pocketop log read app 300 "붙음"` 의 `60Hz 로 붙음 알림: 지금 …Hz, 목표 …Hz` (모니터가 목표를 알리지 않으면 `알리지 않음`). 물러난 모니터에서는 뜨지 않는다.
+
+고른 주사율을 못 버티는 모니터에서는 상주가 물러난다 ([ADR-0075](adr/0075-back-off-unstable-refresh-rate.md)). 볼 곳: `pocketop monitor status` 의 `Refresh rate lowered`, `debug race status` 의 `물러남: …`, 상주 로그의 `못 버팀 1번`·`물러남: …`, 앱 로그의 `물러남 알림`. 풀기: `pocketop monitor retry` 뒤 다시 꽂는다.
 
 | 로그 | 뜻 |
 |---|---|

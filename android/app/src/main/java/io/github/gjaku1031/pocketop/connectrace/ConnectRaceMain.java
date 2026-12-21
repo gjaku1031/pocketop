@@ -31,7 +31,7 @@ import java.util.concurrent.locks.LockSupport;
  * {@code CLASSPATH=<Pocketop APK> app_process /system/bin io.github.gjaku1031.pocketop.connectrace.ConnectRaceMain <명령>} 을 돌린다 ({@link RaceShell}).
  * 셸 uid 라야 디스플레이 HAL 을 부를 수 있다 ({@link QtiDisplayConfig}).
  * <ul>
- * <li>{@code run <목표Hz> <폴링us> <APK 경로> [클립보드 토큰 Pocketop uid]}: 상주. 모니터를 꽂기 전부터 떠서 {@link RaceLoop} 를 돈다. 받는 것은
+ * <li>{@code run <목표Hz> <폴링us> <APK 경로> [Pocketop 패키지 Pocketop uid 세대]}: 상주. 모니터를 꽂기 전부터 떠서 {@link RaceLoop} 를 돈다. 받는 것은
  *   클립보드 문({@link ClipDoor}) 하나뿐이다: 토큰을 주면 문을 열어 Pocketop 이 넘긴 글을 셸 이름으로 폰 클립보드에 넣는다
  *   (ADR-0030 결정 2·2-1). 경주의 설정은 시작 인자뿐이고, 끄는 길은 죽이는 것이다. APK 경로는 쓰지 않고 명령 줄에만 남긴다:
  *   Pocketop 이 새로 깔리면 인자가 달라져 새 상주가 옛것을 갈아 치운다 ({@link Residents}).</li>
@@ -50,6 +50,8 @@ public final class ConnectRaceMain {
     static final String STATUS_HEAD = "경주 상태: ";
     /** 상주가 마지막 결과를 적어 두는 파일: status 는 다른 프로세스라 여기서 읽는다. 셸만 쓰는 폴더 */
     static final File STATUS_FILE = new File("/data/local/tmp/pocketop-connect-race.status");
+    /** 물러난 모니터의 기억 (셸만 읽는다)과, 앱이 읽는 지금 상태 한 줄 ({@link BackoffFiles}, ADR-0075) */
+    static final File BACKOFF_MEMORY = new File("/data/local/tmp/pocketop-connect-race.backoff"), HELD_BACK_FILE = new File("/data/local/tmp/pocketop-connect-race.held");
     /** 예열: 가짜 연결을 이만큼 돌리고, 폴링 호출을 이만큼 잰다 */
     private static final int WARMUP = 20, WARMUP_POLLS = 200;
     /** 클립보드 문의 연결 하나의 시한: 인증까지, 인증 뒤 글을 받기까지 (느린 쪽이 문을 붙잡지 못하게) */
@@ -60,7 +62,7 @@ public final class ConnectRaceMain {
     /**
      * {@code app_process} 가 부르는 진입점 (셸 uid). 명령은 위의 run·stop·status 가운데 하나다.
      *
-     * @param args 첫 칸이 명령, run 이면 그 뒤에 목표Hz·폴링us·APK 경로·[패키지 이름·Pocketop uid]
+     * @param args 첫 칸이 명령, run 이면 그 뒤에 목표Hz·폴링us·APK 경로·[패키지 이름·Pocketop uid·물러남 기억의 세대]
      */
     public static void main(String[] args) {
         String cmd = args.length > 0 ? args[0] : "";
@@ -86,11 +88,12 @@ public final class ConnectRaceMain {
     // ================= run =================
     private static void run(String[] args) {
         if (args.length < 4) {
-            Log.w(TAG, "run 은 인자 셋(다섯): <목표Hz> <폴링us> <APK 경로> [Pocketop 패키지 Pocketop uid]");
+            Log.w(TAG, "run 은 인자 셋(여섯): <목표Hz> <폴링us> <APK 경로> [Pocketop 패키지 Pocketop uid 세대]");
             System.exit(2);
         }
         int hz = Integer.parseInt(args[1]);
         long pollNs = Integer.parseInt(args[2]) * 1000L;
+        int epoch = args.length >= 7 ? Integer.parseInt(args[6]) : 0;
         int me = android.os.Process.myPid();
 
         // 하나만 돈다. 내 인자는 /proc 에서 다시 읽는다: 남의 것과 같은 잣대로 견준다
@@ -117,7 +120,7 @@ public final class ConnectRaceMain {
         // 우선순위를 올리기 전에 띄운다: 새 스레드는 만든 스레드의 nice 를 물려받는다 (문은 급하지 않다)
         // 다섯째 인자는 Pocketop 의 패키지 이름: 문 서명의 공개 키를 그 앱의 Provider 에게서 받는다 (ADR-0074)
         String door = args.length >= 6 && DoorKeys.validPackage(args[4])
-                ? openClipDoor(DoorKeys.forPackage(args[4]), Integer.parseInt(args[5]), ClipDoor.describe(hz, Integer.parseInt(args[2]), args[3]))
+                ? openClipDoor(DoorKeys.forPackage(args[4]), Integer.parseInt(args[5]), ClipDoor.describe(hz, Integer.parseInt(args[2]), epoch, args[3]))
                 : "클립보드 문 없음";
         String priority;
         try {
@@ -132,11 +135,16 @@ public final class ConnectRaceMain {
         writeStatus("상주 시작, 아직 연결 없음");
 
         warmUp(hz);
+        Backoff backoff = new Backoff(hz, epoch, System::currentTimeMillis,
+                new BackoffFiles(BACKOFF_MEMORY, HELD_BACK_FILE, e -> Log.w(TAG, "물러난 모니터의 기억을 쓰지 못함", e)));
         RaceLoop loop = new RaceLoop(new QtiDisplayConfig(QtiDisplayConfig.EXTERNAL), ConnectRaceMain::sfExternalActiveMode,
-                System::nanoTime, new SamsungPlugHint(), new RaceLoop.Report() {
+                new RaceLoop.Clock() {
+                    @Override public long nanos() { return System.nanoTime(); }
+                    @Override public long awakeOrAsleep() { return android.os.SystemClock.elapsedRealtimeNanos(); }
+                }, new SamsungPlugHint(), new RaceLoop.Report() {
                     @Override public void log(boolean warn, String line) { if (warn) Log.w(TAG, line); else Log.i(TAG, line); }
                     @Override public void status(String line) { writeStatus(line); }
-                }, hz, pollNs);
+                }, backoff, hz, pollNs);
         while (true) {
             long ns = loop.tick();
             if (ns > 0) LockSupport.parkNanos(ns);
@@ -254,6 +262,8 @@ public final class ConnectRaceMain {
         } catch (HalFailure e) {
             parts.add("HAL 을 부르지 못함: " + e.why);
         }
+        HeldBack held = BackoffFiles.shown(HELD_BACK_FILE);
+        if (held.now()) parts.add("물러남: " + held.goalHz() + "Hz 를 버티지 못해 " + held.usedHz() + "Hz");
         String last = readStatus();
         parts.add("마지막: " + (last == null ? "기록 없음" : last));
         return String.join(" · ", parts);

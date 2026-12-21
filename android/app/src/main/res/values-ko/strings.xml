@@ -583,6 +583,12 @@
     <string name="monitor_rate_next">다음 연결부터 적용</string>
     <string name="monitor_rate_note">다음 연결부터 적용. 60Hz가 아니면 무선 디버깅 필요</string>
     <string name="monitor_rate_missing">이 모니터에 %1$s 없음. 연결된 그대로 사용</string>
+    <string name="monitor_rate_held">%1$s · %2$s 유지 안 됨</string>
+    <string name="monitor_rate_retry">주사율 다시 시도</string>
+    <string name="monitor_rate_retry_sub">다음 연결부터 %1$s</string>
+    <string name="monitor_rate_retry_info">%1$s로 연결하면 금방 끊기고 다시 연결되기를 반복해 낮은 주사율로 사용. 케이블이나 허브가 원인일 수 있음. 다시 시도하면 다음 연결부터 %1$s</string>
+    <string name="notice_rate_held_title">모니터가 %1$s를 유지하지 못해 %2$s로 사용</string>
+    <string name="notice_rate_held_text">연결이 금방 끊기고 다시 연결되기를 반복함. 케이블이나 허브가 원인일 수 있음. 다시 시도하면 다음 연결부터 %1$s</string>
     <string name="monitor_state">상태</string>
     <string name="monitor_name">이름</string>
     <string name="monitor_not_connected">연결된 모니터 없음</string>
@@ -1512,6 +1518,11 @@
     <string name="cmd_tile_pressed">누름: %1$s</string>
     <string name="cmd_monitor_status_title">모니터 상태</string>
     <string name="cmd_monitor_status_desc">꽂힌 모니터: 이름, 해상도, 주사율, 연결 상태.</string>
+    <string name="cmd_monitor_held">주사율 낮춤: %1$s를 유지하지 못해 %2$s로 사용 (다시 시도: pocketop monitor retry)</string>
+    <string name="cmd_monitor_retry_title">주사율 다시 시도</string>
+    <string name="cmd_monitor_retry_desc">모니터가 유지하지 못해 낮춘 주사율을 다음 연결부터 다시 건다. 기억한 모니터를 모두 지운다.</string>
+    <string name="cmd_monitor_retry_done">다음 연결부터 고른 주사율 사용</string>
+    <string name="cmd_monitor_retry_none">주사율을 낮춘 모니터 없음</string>
     <string name="cmd_camera_status_title">카메라 상태</string>
     <string name="cmd_camera_status_desc">우분투에 웹캠으로 주는 폰 카메라, 쓰는 프로그램, 고를 수 있는 카메라. 영상을 꺼내는 명령은 없다.</string>
     <string name="cmd_camera_on_title">카메라 켜기</string>

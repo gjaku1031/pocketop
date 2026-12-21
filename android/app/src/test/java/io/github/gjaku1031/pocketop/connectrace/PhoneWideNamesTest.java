@@ -22,6 +22,8 @@ class PhoneWideNamesTest {
 
     @Test void 셸_폴더의_파일() {
         assertTrue(ConnectRaceMain.STATUS_FILE.getPath().startsWith(SHELL));
+        assertTrue(ConnectRaceMain.BACKOFF_MEMORY.getPath().startsWith(SHELL));
+        assertTrue(ConnectRaceMain.HELD_BACK_FILE.getPath().startsWith(SHELL));
         assertTrue(ClipDoor.PORT_FILE.startsWith(SHELL));
         assertTrue(InputDoor.PORT_FILE.startsWith(SHELL));
         assertTrue(io.github.gjaku1031.pocketop.shellworker.WorkerDoor.PORT_FILE.startsWith(SHELL));

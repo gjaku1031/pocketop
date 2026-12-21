@@ -49,7 +49,7 @@ final class SamsungPlugHint implements RaceLoop.Hint {
         // 모니터 값(제품·일련번호가 든다)은 견주기만 하고 로그에는 있고 없음만 적는다
         String text = "otg_speed " + (otg == null ? "못 읽음" : otg.isEmpty() ? "빈 값" : otg)
                 + " · monitor_info " + (monitor == null ? "못 읽음" : has ? "있음" : "빈 값");
-        return new Seen(has, otg + "\n" + monitor, text);
+        return new Seen(has, otg + "\n" + monitor, text, has ? monitor : null);
     }
 
     private static String read(File f) {

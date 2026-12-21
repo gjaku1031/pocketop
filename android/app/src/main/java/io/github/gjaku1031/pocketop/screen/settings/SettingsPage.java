@@ -136,7 +136,7 @@ public final class SettingsPage {
     /** 열쇠가 아닌 줄의 이름 */
     private static final String VERSION = "version", LICENSES = "licenses", REPORT = "report", UPDATE = "update", SKIP = "skip",
             PAIR = "pair", WIRELESS_ON = "wireless_on", WIRELESS_ON_PAIR = "wireless_on_pair", WIRELESS_SETTINGS = "wireless_settings", WIRELESS_IDLE = "wireless_idle", GUIDE = "guide", PACER_AGAIN = "pacesetter_again",
-            PACER_STATE = "pacesetter_state", MONITOR_STATE = "monitor_state", CABLE_HELP = "cable_help", MONITOR_NAME = "monitor_name", MONITOR_RESOLUTION = "monitor_resolution";
+            PACER_STATE = "pacesetter_state", MONITOR_STATE = "monitor_state", CABLE_HELP = "cable_help", MONITOR_NAME = "monitor_name", RATE_RETRY = "monitor_rate_retry", MONITOR_RESOLUTION = "monitor_resolution";
 
     static List<Group> groups(Values v) {
         List<Group> out = new ArrayList<>();
@@ -209,6 +209,10 @@ public final class SettingsPage {
             out.add(new Row(PocketopSettings.MONITOR_HZ, m.canPick() ? Kind.CHANGE : Kind.VIEW, MonitorSummary.rateLabel(), m.rateText(),
                     m.pickWaits() ? Texts.get(R.string.monitor_rate_next) : null, false).explain(Texts.get(R.string.monitor_rate_note)));
         }
+        // 물러난 모니터: 켜졌다 꺼졌다 해서 뽑아 둔 채로도 다시 시도할 수 있게, 모니터가 없어도 보인다
+        if (m.heldBack())
+            out.add(new Row(RATE_RETRY, Kind.RUN, Texts.get(R.string.monitor_rate_retry), null, Texts.get(R.string.monitor_rate_retry_sub, m.heldHz() + "Hz"), false)
+                    .explain(Texts.get(R.string.monitor_rate_retry_info, m.heldHz() + "Hz")));
         // 기준 화면: 무선 디버깅을 쓰지 않으면 켜고 끌 것이 없고, 페어링 전에는 다시 걸어도 걸리지 않는다. 그때도 지금 상태와 할 일은 보인다
         boolean use = toggle(PocketopSettings.WIRELESS_USE, v).on;
         Row pacer = toggle(PocketopSettings.PACESETTER, v);
@@ -388,6 +392,7 @@ public final class SettingsPage {
             case PocketopSettings.SIDE_COLUMN: return Press.of(Press.What.SIDE);
             case SKIP: return Press.of(Press.What.SKIP);
             case PACER_AGAIN: return Press.command(PACER_COMMAND, Map.of());
+            case RATE_RETRY: return Press.command(RETRY_COMMAND, Map.of());
             case PocketopSettings.WIRELESS_USE: case PocketopSettings.AUTO_START: case PocketopSettings.PACESETTER: case PocketopSettings.KEEP_AWAKE: case PocketopSettings.SHELL_INPUT:
                 return Press.command(SET, set(r.id, r.on ? "off" : "on"));
             case PAIR: return Press.command(PAIR_COMMAND, Map.of());
@@ -418,7 +423,7 @@ public final class SettingsPage {
     public static Map<String, String> set(String key, String value) { return Map.of("key", key, "value", value); }
 
     public static final String SET = "settings_set";
-    private static final String PAIR_COMMAND = "pacesetter_pair", PACER_COMMAND = "pacesetter_apply", UPDATE_COMMAND = "update_check";
+    private static final String PAIR_COMMAND = "pacesetter_pair", PACER_COMMAND = "pacesetter_apply", RETRY_COMMAND = "monitor_retry", UPDATE_COMMAND = "update_check";
     private static final java.util.Set<String> QUIET = java.util.Set.of(SET, PAIR_COMMAND, PACER_COMMAND, UPDATE_COMMAND);
 
     /**

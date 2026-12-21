@@ -51,8 +51,10 @@ public final class MonitorCommands {
          * @return 할 수 없는 이유. 됐으면 null
          */
         String press(String id);
-        /** @return 모니터 상태 (이름·해상도·주사율·연결 상태, 여러 줄) */
+        /** @return 모니터 상태 (이름·해상도·주사율·연결 상태, 물러난 주사율, 여러 줄) */
         String monitor();
+        /** @return 모니터가 버티지 못해 낮춘 주사율을 다음 연결부터 다시 건다 (ADR-0075). 할 수 없는 이유, 됐으면 null */
+        String retryRate();
     }
 
     private MonitorCommands() { }
@@ -122,6 +124,9 @@ public final class MonitorCommands {
         cs.add(Command.of("monitor_status", Texts.get(R.string.cmd_monitor_status_title)).fromServer().grade(Grade.ALWAYS)
                 .desc(Texts.get(R.string.cmd_monitor_status_desc))
                 .body(call -> Reply.ok(port.monitor())));
+        cs.add(Command.of("monitor_retry", Texts.get(R.string.cmd_monitor_retry_title)).grade(Grade.DEVELOPER)
+                .desc(Texts.get(R.string.cmd_monitor_retry_desc))
+                .body(call -> done(port.retryRate(), R.string.cmd_monitor_retry_done)));
     }
 
     /** 포트의 답을 명령의 답으로: 이유가 있으면 실패, 없으면 됐다는 한 줄 */

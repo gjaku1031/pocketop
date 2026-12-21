@@ -23,7 +23,7 @@ import java.util.concurrent.TimeUnit;
 /** 클립보드 문 (#407, ADR-0074): 앱의 키로 서명한 쪽만 글을 보내고, 상주는 받은 글을 넣기만 한다 */
 class ClipDoorTest {
     private static final String APK = "/data/app/~~x==/io.example-y==/base.apk";
-    private static final String ABOUT = ClipDoor.describe(120, 1000, APK);
+    private static final String ABOUT = ClipDoor.describe(120, 1000, 0, APK);
     private final List<String> put = new ArrayList<>();
     private final ClipDoor.Setter setter = (t, secret) -> { put.add(t + (secret ? " (비밀)" : "")); return null; };
 
@@ -238,15 +238,16 @@ class ClipDoorTest {
         assertEquals(ABOUT, r[0]);
         assertEquals("물음에 답함", r[1]);
         assertEquals(List.of(), put);
-        assertTrue(ClipDoor.same(r[0], 120, 1000, APK), "같으면 셸에 붙지 않는다");
-        assertFalse(ClipDoor.same(r[0], 144, 1000, APK), "목표가 바뀌었으면 셸로 다시 띄운다");
-        assertFalse(ClipDoor.same(r[0], 120, 1000, "/data/app/~~new==/base.apk"), "업데이트로 APK 가 바뀌었으면 셸로");
+        assertTrue(ClipDoor.same(r[0], 120, 1000, 0, APK), "같으면 셸에 붙지 않는다");
+        assertFalse(ClipDoor.same(r[0], 120, 1000, 1, APK), "물러난 기억을 지웠으면 셸로 다시 띄운다");
+        assertFalse(ClipDoor.same(r[0], 144, 1000, 0, APK), "목표가 바뀌었으면 셸로 다시 띄운다");
+        assertFalse(ClipDoor.same(r[0], 120, 1000, 0, "/data/app/~~new==/base.apk"), "업데이트로 APK 가 바뀌었으면 셸로");
     }
 
     @Test void 공개_키가_다르면_답을_믿지_않는다() throws Exception {
         String[] r = askAgainst(TestDoorKeys.make(), TestDoorKeys.make());
         assertNull(r[0]);
-        assertFalse(ClipDoor.same(r[0], 120, 1000, APK));
+        assertFalse(ClipDoor.same(r[0], 120, 1000, 0, APK));
     }
 
     @Test void 문이_답하지_않으면_셸_길로() throws Exception {

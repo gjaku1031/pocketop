@@ -23,6 +23,9 @@ import java.util.Locale;
  * </ol>
  * 상주가 뜰 때 이미 꽂혀 있던 연결은 건드리지 않는다: 연결 뒤의 전환은 SF 가 모른다 (12-05 실기). 번호만 봐 둔다.
  * <p>
+ * <b>물러나기</b> (ADR-0075): 이겨 건 연결이 금방 끊기고 다시 붙기를 되풀이하는 모니터에는 절반 주사율을 걸거나 걸지 않는다. 판단은 {@link Backoff}
+ * 가 하고, 이 고리는 일이 있을 때 알린다. 물러난 적이 없는 동안 걸기까지의 HAL 호출과 차례는 물러나기가 없을 때와 같다.
+ * <p>
  * <b>빠른 폴링과 느린 폴링.</b> 1ms 폴링은 1초에 바인더 호출 1000번이라 모니터가 없는 내내 돌리지 않는다 (12-05 실기: 상주 CPU 11~15%,
  * composer 9.6%). 화면이 생기기 전에 USB 쪽이 먼저 움직이므로 ({@link Hint}, 화면보다 수백 ms 앞), 그 신호가 움직인 때·화면이 사라진 때·
  * 상주가 뜬 때부터 {@link #FAST_WINDOW_NS} 동안만 빠르게 묻고, 나머지는 {@link #SLOW_NS} 마다 신호만 읽는다.
@@ -37,13 +40,18 @@ import java.util.Locale;
 final class RaceLoop {
     /** SurfaceFlinger 가 외부 화면을 지금 어느 모드로 아는가. 외부 화면이 아직 없거나 못 읽으면 null */
     interface Sf { SfDump.ActiveMode externalActiveMode(); }
-    interface Clock { long nanos(); }
+    interface Clock {
+        long nanos();
+        /** 폰이 잠든 동안도 가는 시계 (ns): 끊긴 뒤 얼마 만에 다시 붙었는지는 이것으로 잰다. 모니터 없이 잠든 폰에서 {@link #nanos} 는 멈춘다 */
+        default long awakeOrAsleep() { return nanos(); }
+    }
     /** 화면보다 먼저 오는 신호 (운영은 삼성 폰의 sysfs 두 파일, {@link SamsungPlugHint}) */
     interface Hint {
         /**
          * monitor = 모니터가 붙었다고 한다. raw = 견줄 값 (직전과 다르면 무언가 꽂히거나 빠진 것). text = 로그에 적을 글.
+         * who = 모니터가 스스로 말한 값 (일련번호가 들 수 있어 로그에 적지 않는다, {@link Backoff#whoFrom(String)}). 모르면 null
          */
-        record Seen(boolean monitor, String raw, String text) { }
+        record Seen(boolean monitor, String raw, String text, String who) { }
         /** 지금 값. 읽지 못하면 null (그 뒤로는 묻지 않는다) */
         Seen look();
     }
@@ -81,6 +89,7 @@ final class RaceLoop {
     private final Clock clock;
     private final Hint hint;
     private final Report report;
+    private final Backoff backoff;
     private final int targetHz;
     private final long pollNs;
 
@@ -95,6 +104,10 @@ final class RaceLoop {
     private long firstSeenAt = -1;
     private int original = -1, set = -1, retries;
     private boolean won, driftSaid;
+    /** 이번 연결이 시작된 때 ({@link Clock#awakeOrAsleep}), 건 모드, 이긴 뒤에 본 모니터 지문 (모르면 null) */
+    private long realConnectedAt;
+    private HalMode setMode;
+    private String who;
     // 폴링
     private long lastPollAt = -1, maxGapNs;
     /** 이때까지 빠르게 묻는다. gated 가 거짓이면 뜻이 없다 (늘 빠르게) */
@@ -110,12 +123,13 @@ final class RaceLoop {
     private String lastDown;
     private int wins, losses, failures;
 
-    RaceLoop(Hal hal, Sf sf, Clock clock, Hint hint, Report report, int targetHz, long pollNs) {
+    RaceLoop(Hal hal, Sf sf, Clock clock, Hint hint, Report report, Backoff backoff, int targetHz, long pollNs) {
         this.hal = hal;
         this.sf = sf;
         this.clock = clock;
         this.hint = hint;
         this.report = report;
+        this.backoff = backoff;
         this.targetHz = targetHz;
         this.pollNs = pollNs;
     }
@@ -233,11 +247,13 @@ final class RaceLoop {
     private long alreadyConnected() throws HalFailure {
         state = State.PRESENT;   // 아래 읽기가 실패해도 이 연결에는 걸지 않는다
         connectedAt = clock.nanos();
+        realConnectedAt = clock.awakeOrAsleep();
         guess = learn(hal, targetHz);
         String head = "이미 연결돼 있음: 지금 모드 " + guess.active() + " = " + guess.activeMode().describe() + " — 이 연결은 건드리지 않는다 (연결 뒤 전환은 SF 가 모른다). ";
         if (new ModePick(guess.activeMode(), targetHz).already()) result(false, head + "이미 목표(" + targetHz + "Hz)다");
         else if (guess.target() < 0) result(true, head + noTarget(guess.count()));
         else result(false, head + "다음 연결에 모드 " + guess.target() + " = " + guess.targetMode().describe() + " 를 건다");
+        if (backoff.concerned(realConnectedAt)) backoff.present(look(backoff.worthReading(guess.activeMode())));
         return PRESENT_NS;
     }
 
@@ -258,6 +274,8 @@ final class RaceLoop {
     /** t0 = 참을 받은 시각. setActiveConfig 까지 글자를 만들지 않는다 */
     private long race(long t0) throws HalFailure {
         connectedAt = t0;
+        realConnectedAt = clock.awakeOrAsleep();
+        who = null;
         set = -1;
         won = false;
         driftSaid = false;
@@ -270,13 +288,37 @@ final class RaceLoop {
         if (pick.already()) {
             stage = null;
             state = State.PRESENT;
+            backoff.forget();
+            backoff.normal();
             result(false, head(t0, active, am) + " — 이미 목표(" + targetHz + "Hz)라 걸지 않는다");
             return PRESENT_NS;
         }
         stage = "모드 고르기";
         int target = -1, reads = 2, count = -1;
         HalMode tm = null;
-        Guess g = guess;
+        String mine = null;
+        Backoff.Plan held = null;
+        if (backoff.concerned(realConnectedAt)) {   // 물러난 모니터가 있거나 방금 못 버텼을 때만
+            mine = look(backoff.worthReading(am));
+            held = backoff.plan(mine);
+        }
+        if (held != null) {
+            if (held.seeksHalf()) {
+                count = hal.configCount();
+                reads++;
+                for (int i = 0; i < count && target < 0; i++) {
+                    if (i == active) continue;
+                    reads++;
+                    HalMode m = hal.mode(i);
+                    if (held.fits(m, am)) {
+                        target = i;
+                        tm = m;
+                    }
+                }
+            }
+            if (target < 0) return stay(t0, active, am, held, mine);
+        }
+        Guess g = held == null ? guess : null;
         if (g != null && g.target() >= 0 && g.active() == active && g.activeMode().equals(am)) {
             HalMode again = hal.mode(g.target());
             reads++;
@@ -300,6 +342,8 @@ final class RaceLoop {
             stage = null;
             state = State.PRESENT;
             guess = new Guess(active, am, -1, null, count);
+            backoff.forget();
+            backoff.normal();
             result(true, head(t0, active, am) + " — 목표 없음: " + noTarget(count));
             return PRESENT_NS;
         }
@@ -315,7 +359,12 @@ final class RaceLoop {
             back = -1;   // 걸기는 됐다: 판정은 SF 덤프로 한다
         }
         // 여기부터는 급하지 않다
-        guess = new Guess(active, am, target, tm, count);
+        setMode = tm;
+        if (held == null) {
+            guess = new Guess(active, am, target, tm, count);   // 절반은 봐 두지 않는다: 다른 모니터의 빠른 길에 쓰이면 안 된다
+            backoff.normal();
+        } else if (backoff.took(held, mine, am, tm)) say(true, fell(tm));
+        else say(false, "물러난 모니터 (" + targetHz + "Hz 를 버티지 못했다): " + tm.describe() + " 를 건다");
         setDoneNs = tSet - t0;
         String line = head(t0, active, am) + " · 목표 모드 " + target + " = " + tm.describe()
                 + " (" + (count < 0 ? "빠른 길" : "표 " + count + "개") + ", HAL 읽기 " + reads + "번, +" + ms(tPicked - t0) + ")"
@@ -328,6 +377,47 @@ final class RaceLoop {
         state = State.JUDGING;
         judgeUntil = t0 + JUDGE_LIMIT_NS;
         return JUDGE_FIRST_NS;
+    }
+
+    /** 물러난 모니터에 걸 절반도 없다: 걸지 않고 모니터의 선호 모드로 둔다 */
+    private long stay(long t0, int active, HalMode am, Backoff.Plan held, String mine) {
+        stage = null;
+        state = State.PRESENT;
+        if (backoff.took(held, mine, am, null)) say(true, fell(null));
+        result(false, head(t0, active, am) + " — 물러난 모니터 (" + targetHz + "Hz 를 버티지 못했다): 걸지 않고 모니터의 선호 모드로 붙는다");
+        return PRESENT_NS;
+    }
+
+    private String fell(HalMode half) {
+        return "물러남: 이겨 건 연결이 " + Backoff.HOLD_NS / MS / 1000 + "초 안에 끊기고 다시 붙기를 이어서 " + Backoff.LIMIT + "번 — 이 모니터에는 이제부터 "
+                + (half == null ? "걸지 않는다" : targetHz + "Hz 대신 " + half.describe() + " 를 건다") + " ('다시 시도' 나 목표를 바꾸면 지운다)";
+    }
+
+    /**
+     * 지금 붙은 모니터의 지문. 모니터가 스스로 말한 값이 먼저고, 못 읽는 폰에서는 모드 표로 만든다.
+     *
+     * @param table 표를 읽어서라도 볼지
+     * @return 지문, 모르면 null
+     */
+    private String look(boolean table) throws HalFailure {
+        Hint.Seen s = hint.look();
+        String w = s == null ? null : Backoff.whoFrom(s.who());
+        if (w != null || !table) return w;
+        java.util.List<HalMode> all = new java.util.ArrayList<>();
+        int n = hal.configCount();
+        for (int i = 0; i < n; i++) all.add(hal.mode(i));
+        return Backoff.whoFrom(all);
+    }
+
+    /** 이긴 뒤 (급하지 않다): 누구인지 봐 두고, 앞 연결이 금방 끊겼으면 센다 */
+    private void remember() {
+        try {
+            who = look(true);
+        } catch (HalFailure e) {
+            who = null;   // 이번 연결은 세지 않는다
+        }
+        int n = backoff.won(who);
+        if (n > 0) say(true, "못 버팀 " + n + "번: 이겨 건 앞 연결이 " + Backoff.HOLD_NS / MS / 1000 + "초 안에 끊기고 같은 모니터가 다시 붙음 (이어서 " + Backoff.LIMIT + "번이면 물러난다)");
     }
 
     /**
@@ -361,9 +451,11 @@ final class RaceLoop {
             won = true;
             driftAt = clock.nanos() + DRIFT_NS;
             result(false, "이김: SurfaceFlinger 가 모니터를 " + sees + " 로 읽음 (setActiveConfig 는 연결 감지 +" + ms(setDoneNs) + " 에 끝남) · " + tally());
+            remember();
             return PRESENT_NS;
         }
         losses++;
+        backoff.forget();
         String line = "짐: SurfaceFlinger 는 모니터를 " + sees + " 로 읽음 (setActiveConfig 는 연결 감지 +" + ms(setDoneNs) + " 에 끝남, 늦었다)";
         set = -1;
         String undo;
@@ -392,7 +484,8 @@ final class RaceLoop {
     }
 
     private long gone(boolean warn, String what) {
-        long now = clock.nanos();
+        long now = clock.nanos(), real = clock.awakeOrAsleep();
+        backoff.gone(real, real - realConnectedAt, won ? who : null, setMode);
         say(warn, what + " (연결 " + String.format(Locale.ROOT, "%.1f", (now - connectedAt) / 1e9) + "초)");
         state = State.ABSENT;
         set = -1;
@@ -418,6 +511,7 @@ final class RaceLoop {
             }
             // 이번 연결은 끝. 화면이 사라질 때까지 기다린다
             failures++;
+            backoff.forget();
             set = -1;
             state = State.PRESENT;
             result(true, "실패: " + e.why + " (단계: " + at + ", " + RETRY_NS / MS + "ms 동안 다시 " + retries + "번) · " + tally());

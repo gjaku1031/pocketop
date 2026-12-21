@@ -143,6 +143,12 @@ final class AndroidPhoneScreenSources {
                     return () -> r.unlisten(c);
                 }),
                 new Cable(act, h),
+                // 모니터가 목표 주사율을 버티지 못해 상주가 물러난 것 (ADR-0075). 아무 스레드에서나 온다
+                source(() -> io.github.gjaku1031.pocketop.connectrace.ConnectRace.of(act).heldBack().goalHz(), c -> {
+                    io.github.gjaku1031.pocketop.connectrace.ConnectRace race = io.github.gjaku1031.pocketop.connectrace.ConnectRace.of(act);
+                    race.addHeldObserver(c);
+                    return () -> race.removeHeldObserver(c);
+                }),
                 // 자식 프로세스 한도 (데스크탑 타일): 무선 디버깅이 켜져 있으면 꽂을 때 풀리므로 열린 것으로 본다. 무선 디버깅은 타일·개발자 옵션·
                 // 시스템 어느 쪽이 바꿔도, 한도 설정은 앱·셸이 써도 알린다. 개발자 옵션 스위치(시스템 속성)는 들을 길이 없어 다른 바뀜 때 다시 읽는다.
                 // 쓰기 설정의 바뀜은 위 설정 원천이 알린다

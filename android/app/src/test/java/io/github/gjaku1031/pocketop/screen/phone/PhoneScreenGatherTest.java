@@ -53,11 +53,12 @@ class PhoneScreenGatherTest {
     private final Fake<PhoneScreenGather.Display> display = new Fake<>(null);
     private final Fake<Double> hz = new Fake<>(0.0);
     private final Fake<Boolean> cable = new Fake<>(false);
+    private final Fake<Integer> heldHz = new Fake<>(0);
     private final Fake<PhoneScreenGather.DesktopLimit> limit = new Fake<>(PhoneScreenGather.DesktopLimit.OPEN);
     private final Fake<NoticeBoard> notices = new Fake<>(NoticeBoard.NONE);
     private final Fake<PhoneScreenGather.Mine> mine = new Fake<>(PhoneScreenGather.Mine.NONE);
     private final Fake<SettingsPage.Values> settingsPage = new Fake<>(SettingsPage.Values.NONE);
-    private final List<Fake<?>> all = List.of(commandWaiting, guest, pacer, capture, moonlight, media, toasts, app, desktopFailed, settings, audio, mics, cams, display, hz, cable, limit, notices, mine, settingsPage);
+    private final List<Fake<?>> all = List.of(commandWaiting, guest, pacer, capture, moonlight, media, toasts, app, desktopFailed, settings, audio, mics, cams, display, hz, cable, heldHz, limit, notices, mine, settingsPage);
 
     private PhoneScreenTiles.Page page = PhoneScreenTiles.Page.HOME;
     /** 메인 스레드로 넘긴 일 (시험이 돌린다) */
@@ -66,7 +67,7 @@ class PhoneScreenGatherTest {
 
     private PhoneScreenGather gather() {
         PhoneScreenGather.Sources s = new PhoneScreenGather.Sources(commandWaiting, guest, pacer, capture, moonlight, media, toasts, app, desktopFailed, settings,
-                audio, mics, cams, display, hz, cable, limit, notices, mine, settingsPage);
+                audio, mics, cams, display, hz, cable, heldHz, limit, notices, mine, settingsPage);
         return new PhoneScreenGather(s, () -> page, posted::add);
     }
 

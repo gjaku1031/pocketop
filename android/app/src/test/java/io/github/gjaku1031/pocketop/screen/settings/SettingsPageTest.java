@@ -143,6 +143,20 @@ class SettingsPageTest {
         assertTrue(waiting.info().contains("무선 디버깅"), "다시 꽂아도 안 걸리는 까닭까지 (ⓘ)");
     }
 
+    @Test void 물러난_모니터는_줄에_상태가_보이고_다시_시도할_수_있다() {
+        Values v = values(Map.of(), false, false).monitor(dell(60, 120).held(120));
+        Row r = row(PocketopSettings.MONITOR_HZ, v);
+        assertEquals("60Hz · 120Hz 유지 안 됨", r.value());
+        assertEquals(null, r.sub(), "다시 꽂아도 120 이 되지 않으니 그렇게 말하지 않는다");
+        Row retry = row("monitor_rate_retry", v);
+        assertEquals("다음 연결부터 120Hz", retry.sub());
+        assertEquals("monitor_retry", SettingsPage.press(retry).command());
+        // 켜졌다 꺼졌다 해서 뽑아 둔 채로도
+        assertEquals("monitor_retry", SettingsPage.press(row("monitor_rate_retry", v.monitor(new MonitorSummary(null, 0, 0, 0, List.of(), 120, null, 120, false)))).command());
+        assertEquals(null, row("monitor_rate_retry", v.monitor(dell(60, 120))), "물러난 적 없으면 줄이 없다");
+        assertEquals("60Hz · 케이블을 다시 꽂으면 120Hz", row(PocketopSettings.MONITOR_HZ, v.monitor(dell(60, 120))).value());
+    }
+
     @Test void 고를_수_없는_폰의_주사율_줄은_목록_보기다() {
         Row r = row(PocketopSettings.MONITOR_HZ, values(Map.of(), false, false).monitor(dell(60, 0)));
         assertEquals(SettingsPage.Kind.VIEW, r.kind());
@@ -176,7 +190,7 @@ class SettingsPageTest {
         assertEquals("모니터가 보이지 않음", r.label());
         assertEquals(null, r.sub());
         assertEquals(SettingsPage.Press.What.CABLE_HELP, SettingsPage.press(r).what());
-        Row plugged = row("cable_help", v.monitor(new MonitorSummary(null, 0, 0, 0, List.of(), 120, null, true)));
+        Row plugged = row("cable_help", v.monitor(new MonitorSummary(null, 0, 0, 0, List.of(), 120, null, 0, true)));
         assertEquals("연결은 보이지만 모니터가 보이지 않음", plugged.sub());
         assertEquals(null, row("cable_help", v.monitor(dell(120, 120))));
     }
