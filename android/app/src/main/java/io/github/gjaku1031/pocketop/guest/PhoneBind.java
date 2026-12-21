@@ -13,6 +13,7 @@ import java.util.List;
  * <b>묶지 않는 것만으로는 가려지지 않는다.</b> 훅은 {@code /sdcard} 와 {@code /storage} 를 안드로이드의 경로로 보고 그대로 지나가게 둔다
  * (상류 {@code hook/paths.c} 의 is_android_host_path): 저장소 권한만 있으면 폰의 파일이 보인다. 그래서 늘 rootfs 의 같은 이름으로 묶어 가리고({@link #hide}),
  * 켜져 있을 때 사용자가 쓰는 프로그램(데스크탑, 폰 터미널, 즐겨찾기)에만 폰의 것으로 바꾼다({@link #add}).
+ * <b>가리는 것은 그 이름뿐이다:</b> 폰을 가리키는 링크로는 가려도 닿는다. 끈 뒤에 막는 것은 안드로이드의 권한이다 ({@code phonefiles.PhoneFilesSwitch}).
  * <p>
  * 앱이 스스로 돌리는 것(백업 tar, 설치·지우기 스크립트, 소리, 원격)에는 켜져 있어도 늘 가린다: 묶기는 경로를 바꿔 흉내 낸 것이라 tar 의
  * {@code --one-file-system} 이 알아보지 못하고, rootfs 에 {@code sdcard} 폴더가 있으면 백업에 폰의 파일이 통째로 담긴다

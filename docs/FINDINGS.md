@@ -441,7 +441,9 @@
 - targetSdk 28 인 앱은 READ·WRITE_EXTERNAL_STORAGE 를 받으면 공용 폴더 전체를 경로로 읽고 쓴다 (`SoftRestrictedPermissionPolicy` 의 `OP_LEGACY_STORAGE`, MediaProvider 의 `shouldBypassFuseRestrictions`). 제조사가 고친 폰은 다를 수 있다.
 - 권한을 **선언만 하고 받지 않으면** 앞보다 좁아진다. 선언하지 않은 앱은 제가 만든 파일을 경로로 열 수 있지만, 선언한 앱은 옛 규칙을 따라 EACCES 를 받는다. MediaStore 로는 제 파일이 그대로 열린다. 그래서 앱이 내보낸 파일은 MediaStore 로 연다 (`phonefiles/PhoneStorage`).
 - 훅은 `/sdcard` 와 `/storage` 를 안드로이드의 경로로 보고 rootfs 로 바꾸지 않는다 (상류 `hook/paths.c` 의 `is_android_host_path`). 묶기를 빼도 폰의 파일이 보이고, rootfs 에 `sdcard` 폴더가 있으면 `--one-file-system` 을 준 백업 tar 가 폰의 파일을 담는다.
-- 대처: 두 이름을 늘 rootfs 의 것으로 묶어 가린다 (`guest/PhoneBind`). 시험은 `tools/hook-build/test/phone-files-test.sh`.
+- 두 이름을 rootfs 의 것으로 묶으면 그 이름으로는 막히지만 **폰을 가리키는 링크로는 그대로 읽고 쓰고 지운다**: 링크의 대상이 안드로이드 이름이면 훅이 묶기를 보지 않고(상류 `hook/setup.c` 의 `rewrite_real_path_follow`), 길 가운데의 링크는 커널이 따라간다. 폰의 대역을 다른 이름으로 두고 시험하면 이것이 드러나지 않는다.
+- 앱이 권한을 스스로 내려놓는 길은 안드로이드 13 부터의 `Context.revokeSelfPermissionsOnKill` 이다. 권한을 '이번만 허용' 으로 바꾸고, uid 의 프로세스가 모두 사라진 순간 거둔다 (`OneTimePermissionUserManager`, 스스로 거둔 것은 기다림 0. `android13-release` 와 `android17-release` 에서 확인). 포그라운드 서비스가 돌거나 같은 uid 의 프로세스가 하나라도 있으면 남는다. targetSdk 28 의 파일 접근은 READ·WRITE_EXTERNAL_STORAGE 만 보므로 (MediaProvider 의 `PermissionUtils`) 이 둘이 거둬지면 링크로도 막힌다.
+- 대처: 두 이름을 늘 가리고 (`guest/PhoneBind`), 끄면 권한을 내려놓으며 거둬질 때까지 "끄는 중" 으로 보인다 (`phonefiles/PhoneFilesSwitch`). 시험은 `tools/hook-build/test/phone-files-test.sh`: 진짜 이름에서 링크 너머까지 본다.
 
 <a id="f-168"></a>
 ### F-168. 프롬프트와 파이썬의 현재 폴더가 폰의 긴 경로로 나온다
