@@ -1,5 +1,8 @@
 package io.github.gjaku1031.pocketop.connectrace;
 
+import io.github.gjaku1031.pocketop.door.DoorAuth;
+import io.github.gjaku1031.pocketop.door.DoorKeys;
+import io.github.gjaku1031.pocketop.door.Residents;
 import android.system.ErrnoException;
 import android.system.Os;
 import android.system.OsConstants;
@@ -16,9 +19,6 @@ import java.net.InetAddress;
 import java.net.ServerSocket;
 import java.net.Socket;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.StandardCopyOption;
-import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
@@ -27,12 +27,12 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.LockSupport;
 
 /**
- * 연결 순간 경주의 셸 쪽 진입점 (#271, ADR-0030). <b>Pocketop 앱 프로세스가 아니다</b>: Pocketop 이 제 셸 권한(게스트 adb, ADR-0025)으로
+ * 연결 순간 경주의 셸 쪽 진입점 (ADR-0030). <b>Pocketop 앱 프로세스가 아니다</b>: Pocketop 이 제 셸 권한(게스트 adb, ADR-0025)으로
  * {@code CLASSPATH=<Pocketop APK> app_process /system/bin io.github.gjaku1031.pocketop.connectrace.ConnectRaceMain <명령>} 을 돌린다 ({@link RaceShell}).
  * 셸 uid 라야 디스플레이 HAL 을 부를 수 있다 ({@link QtiDisplayConfig}).
  * <ul>
  * <li>{@code run <목표Hz> <폴링us> <APK 경로> [클립보드 토큰 Pocketop uid]}: 상주. 모니터를 꽂기 전부터 떠서 {@link RaceLoop} 를 돈다. 받는 것은
- *   클립보드 문({@link ClipDoor}, #407) 하나뿐이다: 토큰을 주면 문을 열어 Pocketop 이 넘긴 글을 셸 이름으로 폰 클립보드에 넣는다
+ *   클립보드 문({@link ClipDoor}) 하나뿐이다: 토큰을 주면 문을 열어 Pocketop 이 넘긴 글을 셸 이름으로 폰 클립보드에 넣는다
  *   (ADR-0030 결정 2·2-1). 경주의 설정은 시작 인자뿐이고, 끄는 길은 죽이는 것이다. APK 경로는 쓰지 않고 명령 줄에만 남긴다:
  *   Pocketop 이 새로 깔리면 인자가 달라져 새 상주가 옛것을 갈아 치운다 ({@link Residents}).</li>
  * <li>{@code stop}: 상주를 모두 내린다. 지금 걸린 모드는 건드리지 않는다 (다시 꽂으면 모니터의 선호 모드로 돌아간다).</li>
@@ -44,6 +44,8 @@ import java.util.concurrent.locks.LockSupport;
 public final class ConnectRaceMain {
     public static final String TAG = "PocketopConnectRace";
     static final String RUN = "run", STOP = "stop", STATUS = "status";
+    /** 셸의 명령 줄에서 이 상주를 알아보는 main 클래스 이름 ({@link Residents}) */
+    private static final String MAIN = ConnectRaceMain.class.getName();
     /** status·stop 이 내는 한 줄의 머리 (Pocketop 이 app_process 의 다른 출력과 가려 읽는다) */
     static final String STATUS_HEAD = "경주 상태: ";
     /** 상주가 마지막 결과를 적어 두는 파일: status 는 다른 프로세스라 여기서 읽는다. 셸만 쓰는 폴더 */
@@ -55,6 +57,11 @@ public final class ConnectRaceMain {
 
     private ConnectRaceMain() { }
 
+    /**
+     * {@code app_process} 가 부르는 진입점 (셸 uid). 명령은 위의 run·stop·status 가운데 하나다.
+     *
+     * @param args 첫 칸이 명령, run 이면 그 뒤에 목표Hz·폴링us·APK 경로·[패키지 이름·Pocketop uid]
+     */
     public static void main(String[] args) {
         String cmd = args.length > 0 ? args[0] : "";
         try {
@@ -79,7 +86,7 @@ public final class ConnectRaceMain {
     // ================= run =================
     private static void run(String[] args) {
         if (args.length < 4) {
-            Log.w(TAG, "run 은 인자 셋(다섯): <목표Hz> <폴링us> <APK 경로> [클립보드 토큰 Pocketop uid]");
+            Log.w(TAG, "run 은 인자 셋(다섯): <목표Hz> <폴링us> <APK 경로> [Pocketop 패키지 Pocketop uid]");
             System.exit(2);
         }
         int hz = Integer.parseInt(args[1]);
@@ -87,9 +94,9 @@ public final class ConnectRaceMain {
         int me = android.os.Process.myPid();
 
         // 하나만 돈다. 내 인자는 /proc 에서 다시 읽는다: 남의 것과 같은 잣대로 견준다
-        Residents.Proc self = Residents.read(me);
+        Residents.Proc self = Residents.read(me, MAIN);
         if (self == null) self = new Residents.Proc(me, Long.MAX_VALUE, List.of(args));
-        Residents.Plan plan = Residents.plan(self, Residents.running(me));
+        Residents.Plan plan = Residents.plan(self, Residents.running(me, MAIN, RUN));
         for (int pid : plan.kill()) {
             Log.i(TAG, "인자가 다른 옛 상주 pid " + pid + " 를 내림: " + kill(pid));
         }
@@ -108,7 +115,10 @@ public final class ConnectRaceMain {
             Log.w(TAG, "setsid 실패", e);
         }
         // 우선순위를 올리기 전에 띄운다: 새 스레드는 만든 스레드의 nice 를 물려받는다 (문은 급하지 않다)
-        String door = args.length >= 6 ? openClipDoor(args[4], Integer.parseInt(args[5])) : "클립보드 문 없음";
+        // 다섯째 인자는 Pocketop 의 패키지 이름: 문 서명의 공개 키를 그 앱의 Provider 에게서 받는다 (ADR-0074)
+        String door = args.length >= 6 && DoorKeys.validPackage(args[4])
+                ? openClipDoor(DoorKeys.forPackage(args[4]), Integer.parseInt(args[5]), ClipDoor.describe(hz, Integer.parseInt(args[2]), args[3]))
+                : "클립보드 문 없음";
         String priority;
         try {
             // 틈이 좁다: 폰이 바쁠 때 밀리지 않게 (셸 uid 로 안 되면 그대로 돈다)
@@ -158,34 +168,38 @@ public final class ConnectRaceMain {
         Log.i(TAG, "예열: 가짜 연결 " + WARMUP + "번 (이김 " + won + ") · " + polls);
     }
 
-    // ================= 클립보드 문 (#407) =================
+    // ================= 클립보드 문 =================
     /**
      * 127.0.0.1 의 빈 포트에 문을 열고 포트를 {@link ClipDoor#PORT_FILE} 에 적는다. 연결은 한 번에 하나씩, 상대가 Pocketop 의 uid 일 때만
      * 받는다. 문이 열리지 않거나 문 스레드가 죽어도 경주는 돈다 (Pocketop 은 앱 이름으로 넣는다 — 팝업이 뜬다). 한 줄 (로그용)
      */
-    private static String openClipDoor(String token, int pocketopUid) {
+    private static String openClipDoor(DoorAuth.Verifier app, int pocketopUid, String about) {
         ServerSocket ss;
+        DoorAuth.Door door;
         try {
             ss = new ServerSocket(0, 4, InetAddress.getLoopbackAddress());
+            // 제 키를 포트보다 먼저 적는다: 앱이 새 포트를 읽을 때 새 공개 키가 있게
+            door = new DoorAuth.Door(app, DoorKeys.selfKey(ClipDoor.PORT_FILE));
             DoorAuth.writePort(ClipDoor.PORT_FILE, ss.getLocalPort());
         } catch (IOException | RuntimeException e) {
             Log.w(TAG, "클립보드 문을 열지 못함", e);
             return "클립보드 문 못 엶";
         }
         String where = ss.getInetAddress().getHostAddress() + ":" + ss.getLocalPort();
+        int port = ss.getLocalPort();
         Thread t = new Thread(() -> {
             ShellClipboard clip = new ShellClipboard();
             while (true) {
                 try (Socket s = ss.accept()) {
-                    // 토큰보다 먼저 상대의 uid: 다른 앱(옛 포트를 잡고 중계하는 것 포함)은 말을 섞기 전에 끊는다
+                    // 서명보다 먼저 상대의 uid: 다른 앱(옛 포트를 잡고 중계하는 것 포함)은 말을 섞기 전에 끊는다
                     int uid = DoorAuth.peerUid(s);
                     if (uid != pocketopUid) {
                         Log.w(TAG, "클립보드 문: 거절 — 상대 uid " + (uid < 0 ? "모름" : uid) + " 가 Pocketop(" + pocketopUid + ")이 아님");
                         continue;
                     }
                     DoorAuth.Deadline d = new DoorAuth.Deadline(s, DOOR_AUTH_MS);
-                    // 글 내용은 쓰지 않는다: 바이트 수만 (#87)
-                    Log.i(TAG, "클립보드 문: " + ClipDoor.serve(d.in(), s.getOutputStream(), token, clip, () -> d.extend(DOOR_TEXT_MS)));
+                    // 글 내용은 쓰지 않는다: 바이트 수만 (복사한 글이 로그에 남으면 안 된다)
+                    Log.i(TAG, "클립보드 문: " + ClipDoor.serve(d.in(), s.getOutputStream(), door, port, about, clip, () -> d.extend(DOOR_TEXT_MS)));
                 } catch (Throwable e) {
                     // 무엇이 나도(너무 큰 글의 OutOfMemoryError 포함) 이 연결만 버린다: 상주와 경주가 같이 죽지 않게
                     Log.w(TAG, "클립보드 문: 연결 하나 실패 (" + e.getClass().getSimpleName() + ")");
@@ -199,7 +213,7 @@ public final class ConnectRaceMain {
 
     // ================= stop · status =================
     private static String stop() {
-        List<Residents.Proc> all = Residents.running(android.os.Process.myPid());
+        List<Residents.Proc> all = Residents.running(android.os.Process.myPid(), MAIN, RUN);
         if (all.isEmpty()) return "상주 없음 (내릴 것 없음)";
         List<String> done = new ArrayList<>();
         for (Residents.Proc p : all) done.add("pid " + p.pid() + " " + kill(p.pid()));
@@ -220,7 +234,7 @@ public final class ConnectRaceMain {
 
     private static String status() {
         List<String> parts = new ArrayList<>();
-        List<Residents.Proc> all = Residents.running(android.os.Process.myPid());
+        List<Residents.Proc> all = Residents.running(android.os.Process.myPid(), MAIN, RUN);
         if (all.isEmpty()) parts.add("상주 없음");
         for (Residents.Proc p : all) {
             List<String> a = p.args();
@@ -246,25 +260,16 @@ public final class ConnectRaceMain {
     }
 
     // ================= 상태 파일 =================
-    /** 한 줄을 시각과 함께 갈아 쓴다 (옆 파일에 쓰고 이름을 바꿔 status 가 반쪽을 읽지 않게) */
+    /** 한 줄을 시각과 함께 갈아 쓴다 ({@link RaceRecord}: 앱이 꽂은 뒤 읽어 앱 로그에 옮기게 모두 읽기) */
     private static void writeStatus(String line) {
         try {
-            String text = new SimpleDateFormat("MM-dd HH:mm:ss", Locale.ROOT).format(new Date()) + " " + line + "\n";
-            File tmp = new File(STATUS_FILE.getPath() + ".tmp");
-            Files.write(tmp.toPath(), text.getBytes(StandardCharsets.UTF_8));
-            Files.move(tmp.toPath(), STATUS_FILE.toPath(), StandardCopyOption.REPLACE_EXISTING);
+            RaceRecord.write(STATUS_FILE, line, new Date());
         } catch (IOException | RuntimeException e) {
             Log.w(TAG, "상태 파일을 쓰지 못함: " + STATUS_FILE, e);
         }
     }
 
-    private static String readStatus() {
-        try {
-            return new String(Files.readAllBytes(STATUS_FILE.toPath()), StandardCharsets.UTF_8).trim();
-        } catch (IOException e) {
-            return null;
-        }
-    }
+    private static String readStatus() { return RaceRecord.read(STATUS_FILE); }
 
     // ================= SurfaceFlinger 의 눈 =================
     /** PATH 를 타지 않게 절대 경로로 (상주는 Pocketop 이 준 환경으로 오래 돈다) */

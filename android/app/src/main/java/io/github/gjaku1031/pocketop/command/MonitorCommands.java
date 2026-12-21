@@ -1,0 +1,129 @@
+package io.github.gjaku1031.pocketop.command;
+
+import io.github.gjaku1031.pocketop.R;
+import io.github.gjaku1031.pocketop.text.Texts;
+
+import java.util.List;
+
+/**
+ * 모니터와 폰 홈의 동작 명령 (ADR-0070 결정 2 "모든 기능은 명령으로"): 데스크톱·게임 스트리밍·폰 터미널 열고 닫기, 마우스·키보드 잡기,
+ * Pocketop 종료, 홈 타일 보기·누르기, 모니터 상태. 폰 화면의 타일이 부르는 것과 같은 기능을 부른다 (구현은 앱의 {@link Port}).
+ * 등급은 읽기가 늘, 나머지는 개발자 옵션이다. 안드로이드 API 를 쓰지 않는다 (MonitorCommandsTest).
+ */
+public final class MonitorCommands {
+    /** 폰 화면과 세션. 운영은 {@code ScreenFeatures}. 할 수 없으면 그 이유(앱의 언어)를, 됐으면 null 이나 결과 한 줄을 돌려준다 */
+    public interface Port {
+        /**
+         * 모니터에 우분투 데스크톱을 띄운다 (홈의 '우분투 데스크톱' 타일과 같은 길). 꺼 둔 데스크톱은 다시 띄운다.
+         * @return 할 수 없는 이유. 됐으면 null
+         */
+        String openDesktop();
+        /** @return 데스크톱을 끈다 (데스크톱 페이지의 '데스크톱 끄기' 타일). 할 수 없는 이유, 됐으면 null */
+        String closeDesktop();
+        /**
+         * 모니터를 게임 스트리밍으로 바꾸고 고른 PC 에 연결한다 (게임 스트리밍 페이지의 '연결').
+         * @param pc PC 의 이름·uuid·주소. 빈 글이면 마지막으로 고른 PC
+         * @return 할 수 없는 이유. 됐으면 null
+         */
+        String openStream(String pc);
+        /** @return 스트리밍 연결을 끊는다 (게임 스트리밍 페이지의 '연결 끊기'). 할 수 없는 이유, 됐으면 null */
+        String closeStream();
+        /** @return 폰 터미널을 연다 (홈의 '폰 터미널' 타일). 할 수 없는 이유, 됐으면 null */
+        String openTerminal();
+        /** @return 폰 터미널을 닫는다 (터미널의 뒤로). 셸은 그대로 돈다. 할 수 없는 이유, 됐으면 null */
+        String closeTerminal();
+        /**
+         * 마우스나 키보드 잡기를 바꾼다 (데스크톱 페이지의 마우스·키보드 타일).
+         * @param keyboard true 면 키보드, 아니면 마우스
+         * @param on       켤지 끌지. null 이면 뒤집는다
+         * @return 할 수 없는 이유. 됐으면 null
+         */
+        String capture(boolean keyboard, Boolean on);
+        /** @return 잡기 상태 한 줄 (마우스·키보드) */
+        String captureState();
+        /** @return Pocketop 을 조금 뒤에 끈다 (홈의 '종료' 타일). 할 수 없는 이유, 예약했으면 null */
+        String quit();
+        /** @return 폰 화면의 타일들 (홈과 데스크톱 페이지): 줄마다 {id, 이름, 부제(없으면 빈 글), 켜짐 "on"/"off"}. 화면이 없으면 빈 목록 */
+        List<String[]> tiles();
+        /**
+         * 타일을 누른다: 폰 화면에서 그 타일을 손가락으로 누른 것과 같다.
+         * @param id {@link #tiles} 의 id (즐겨찾기 타일은 {@code fav:번호})
+         * @return 할 수 없는 이유. 됐으면 null
+         */
+        String press(String id);
+        /** @return 모니터 상태 (이름·해상도·주사율·연결 상태, 여러 줄) */
+        String monitor();
+    }
+
+    private MonitorCommands() { }
+
+    /**
+     * 모니터 화면 명령(데스크탑·스트리밍·터미널 열기, 잡기 …)을 넣는다.
+     *
+     * @param cs   채울 명령 코어
+     * @param port 폰 화면과 세션 (문서를 만들 때는 null)
+     */
+    public static void add(Commands cs, Port port) {
+        cs.add(Command.of("desktop_open", Texts.get(R.string.cmd_desktop_open_title)).fromServer().grade(Grade.DEVELOPER)
+                .desc(Texts.get(R.string.cmd_desktop_open_desc))
+                .body(call -> done(port.openDesktop(), R.string.cmd_desktop_opened)));
+        cs.add(Command.of("desktop_close", Texts.get(R.string.cmd_desktop_close_title)).grade(Grade.DEVELOPER)
+                .desc(Texts.get(R.string.cmd_desktop_close_desc))
+                .body(call -> done(port.closeDesktop(), R.string.cmd_desktop_closed)));
+        cs.add(Command.of("stream_open", Texts.get(R.string.cmd_stream_open_title)).fromServer().grade(Grade.DEVELOPER)
+                .desc(Texts.get(R.string.cmd_stream_open_desc))
+                .optStr("pc", Texts.get(R.string.cmd_stream_open_pc))
+                .body(call -> done(port.openStream(call.str("pc")), R.string.cmd_stream_opened)));
+        cs.add(Command.of("stream_close", Texts.get(R.string.cmd_stream_close_title)).fromServer().grade(Grade.DEVELOPER)
+                .desc(Texts.get(R.string.cmd_stream_close_desc))
+                .body(call -> done(port.closeStream(), R.string.cmd_stream_closed)));
+        cs.add(Command.of("terminal_open", Texts.get(R.string.cmd_terminal_open_title)).grade(Grade.DEVELOPER)
+                .desc(Texts.get(R.string.cmd_terminal_open_desc))
+                .body(call -> done(port.openTerminal(), R.string.cmd_terminal_opened)));
+        cs.add(Command.of("terminal_close", Texts.get(R.string.cmd_terminal_close_title)).fromServer().grade(Grade.DEVELOPER)
+                .desc(Texts.get(R.string.cmd_terminal_close_desc))
+                .body(call -> done(port.closeTerminal(), R.string.cmd_terminal_closed)));
+        cs.add(Command.of("capture_status", Texts.get(R.string.cmd_capture_status_title)).fromServer().grade(Grade.ALWAYS)
+                .desc(Texts.get(R.string.cmd_capture_status_desc))
+                .body(call -> Reply.ok(port.captureState())));
+        for (boolean keyboard : new boolean[]{false, true}) {
+            cs.add(Command.of(keyboard ? "capture_keyboard" : "capture_mouse", Texts.get(keyboard ? R.string.cmd_capture_keyboard_title : R.string.cmd_capture_mouse_title))
+                    .grade(Grade.DEVELOPER)
+                    .desc(Texts.get(R.string.cmd_capture_desc))
+                    .choice("state", Texts.get(R.string.cmd_capture_state), false, "on", "off", "toggle")
+                    .body(call -> {
+                        String s = call.str("state");
+                        Boolean on = s.isEmpty() || s.equals("toggle") ? null : call.bool("state", true);
+                        String why = port.capture(keyboard, on);
+                        return why != null ? Reply.fail(why) : Reply.ok(port.captureState());
+                    }));
+        }
+        cs.add(Command.of("pocketop_quit", Texts.get(R.string.cmd_quit_title)).grade(Grade.DEVELOPER).cli("quit")
+                .desc(Texts.get(R.string.cmd_quit_desc))
+                .scheduled()
+                .body(call -> done(port.quit(), R.string.cmd_quit_scheduled)));
+        cs.add(Command.of("tile_list", Texts.get(R.string.cmd_tile_list_title)).fromServer().grade(Grade.ALWAYS)
+                .desc(Texts.get(R.string.cmd_tile_list_desc))
+                .body(call -> {
+                    List<String[]> ts = port.tiles();
+                    if (ts.isEmpty()) return Reply.fail(Texts.get(R.string.cmd_no_screen));
+                    StringBuilder sb = new StringBuilder();
+                    for (String[] t : ts)
+                        sb.append("on".equals(t[3]) ? "* " : "  ").append(t[0]).append(" — ").append(t[1]).append(t[2].isEmpty() ? "" : " · " + t[2]).append('\n');
+                    return Reply.ok(sb.toString().trim());
+                }));
+        cs.add(Command.of("tile_press", Texts.get(R.string.cmd_tile_press_title)).grade(Grade.DEVELOPER)
+                .desc(Texts.get(R.string.cmd_tile_press_desc))
+                .str("tile", Texts.get(R.string.cmd_tile_arg))
+                .body(call -> {
+                    String why = port.press(call.str("tile"));
+                    return why != null ? Reply.fail(why) : Reply.ok(Texts.get(R.string.cmd_tile_pressed, call.str("tile")));
+                }));
+        cs.add(Command.of("monitor_status", Texts.get(R.string.cmd_monitor_status_title)).fromServer().grade(Grade.ALWAYS)
+                .desc(Texts.get(R.string.cmd_monitor_status_desc))
+                .body(call -> Reply.ok(port.monitor())));
+    }
+
+    /** 포트의 답을 명령의 답으로: 이유가 있으면 실패, 없으면 됐다는 한 줄 */
+    static Reply done(String why, int okText) { return why != null ? Reply.fail(why) : Reply.ok(Texts.get(okText)); }
+}

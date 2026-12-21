@@ -7,42 +7,27 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 
 /**
- * GitHub REST 에 묻는 연결 (업데이트, 확장 목록). 토큰을 어디에 싣는지를 여기 한 곳에서 정한다:
- * api.github.com 에만 싣는다. 파일 받기가 넘겨주는 주소(objects.githubusercontent.com, codeload.github.com)는 그 자체에 서명이 있어
- * 토큰이 필요 없고, 실으면 오히려 거절된다. 그래서 리다이렉트를 직접 따라가며 토큰을 뺀다.
+ * GitHub 에 묻는 연결 (업데이트). 저장소가 공개라 인증 머리를 싣지 않는다 (결정 132).
+ * 인증 없는 GitHub REST 는 IP 마다 시간당 60번까지다: 확인 한 번에 한 번만 묻고({@link GitHubReleases}),
+ * APK 는 REST 가 아닌 공개 자산 주소(github.com 의 releases/download)에서 받아 그 수에 들지 않게 한다.
+ * 자산 주소는 서명된 저장소 주소로 넘겨주므로 리다이렉트를 직접 따라간다.
  */
 public final class GitHubHttp {
     public static final String API = "https://api.github.com/";
     private static final int TIMEOUT_MS = 20_000;
     private static final int HOPS = 5;
 
-    private final String api, token;
-
-    /** @param token null 이면 토큰 없이 (공개 저장소) */
-    public GitHubHttp(String token) { this(API, token); }
-
-    /** 시험은 api 자리에 로컬 서버를 준다 */
-    public GitHubHttp(String api, String token) {
-        this.api = api;
-        this.token = token;
-    }
+    private GitHubHttp() { }
 
     /**
-     * 저장소가 토큰 없이 보이는지 (공개). 요청 한도나 서버 오류처럼 알 수 없는 답이면 null.
-     * @param repo "주인/이름"
+     * 연결을 만든다 (아직 보내지 않았다). 리다이렉트는 따라가지 않는다. 시간 제한은 연결·읽기 각 20초. 인증 머리는 없다.
+     *
+     * @param url    주소
+     * @param accept Accept 머리
+     * @return 연결
+     * @throws IOException 주소가 이상하다
      */
-    public static Boolean isPublic(String api, String repo) throws IOException {
-        HttpURLConnection c = new GitHubHttp(api, null).follow(api + "repos/" + repo, "application/vnd.github+json");
-        try {
-            int code = c.getResponseCode();
-            return code == 200 ? Boolean.TRUE : code == 404 ? Boolean.FALSE : null;
-        } finally {
-            c.disconnect();
-        }
-    }
-
-    /** 리다이렉트는 따라가지 않는다 */
-    public HttpURLConnection open(String url, String accept) throws IOException {
+    public static HttpURLConnection open(String url, String accept) throws IOException {
         HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
         c.setConnectTimeout(TIMEOUT_MS);
         c.setReadTimeout(TIMEOUT_MS);
@@ -50,24 +35,27 @@ public final class GitHubHttp {
         c.setRequestProperty("Accept", accept);
         c.setRequestProperty("X-GitHub-Api-Version", "2022-11-28");
         c.setRequestProperty("User-Agent", "pocketop");
-        if (token != null && onApi(url)) c.setRequestProperty("Authorization", "Bearer " + token);
         return c;
     }
 
-    /** 리다이렉트를 끝까지 따라간 연결. 평문으로 내려가는 주소는 따라가지 않는다 (network_security_config 도 막는다) */
-    public HttpURLConnection follow(String url, String accept) throws IOException {
+    /**
+     * 리다이렉트를 끝까지(다섯 번까지) 따라간 연결. https 가 아닌 주소로는 따라가지 않는다 (network_security_config 도 막는다).
+     *
+     * @param url    처음 주소
+     * @param accept Accept 머리
+     * @return 마지막 연결 (응답 코드를 이미 읽었다)
+     * @throws IOException 연결하지 못했거나 리다이렉트가 이상하다
+     */
+    public static HttpURLConnection follow(String url, String accept) throws IOException {
         HttpURLConnection c = open(url, accept);
         for (int hops = 0; redirect(c.getResponseCode()); hops++) {
             String next = c.getHeaderField("Location");
             c.disconnect();
-            if (next == null || hops >= HOPS || !(next.startsWith("https://") || onApi(next))) throw new BadRedirect();
+            if (next == null || hops >= HOPS || !next.startsWith("https://")) throw new BadRedirect();
             c = open(next, accept);
         }
         return c;
     }
-
-    /** 토큰을 싣는 자리인지. 아니면 403 이 토큰 문제가 아니라 서명된 주소의 만료다 */
-    public boolean onApi(String url) { return url.startsWith(api); }
 
     private static boolean redirect(int code) { return code == 301 || code == 302 || code == 303 || code == 307 || code == 308; }
 

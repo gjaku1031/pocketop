@@ -1,0 +1,9 @@
+# 상류에서 가져온 파일 (tools/ci/javadoc-check.py 가 보지 않는다). 상류 모양을 지키려 Javadoc·주석을 더하지 않는다 (docs/third-party.md).
+# android/app/src/main/java/com/droiddeck/ 아래는 검사가 통째로 뺀다. 우리 파일은 여기에 넣지 않는다.
+android/app/src/main/java/io/github/gjaku1031/pocketop/childlimit/ChildProcessLimit.java
+android/app/src/main/java/io/github/gjaku1031/pocketop/guest/GuestNames.java
+android/app/src/main/java/io/github/gjaku1031/pocketop/guest/GuestNameServer.java
+android/app/src/main/java/io/github/gjaku1031/pocketop/guest/GuestNameProtocol.java
+android/app/src/main/java/io/github/gjaku1031/pocketop/shellinput/EvdevKeys.java
+android/app/src/main/java/io/github/gjaku1031/pocketop/moonlight/DecoderStall.java
+android/app/src/main/java/io/github/gjaku1031/pocketop/input/KeyboardGlyphs.java

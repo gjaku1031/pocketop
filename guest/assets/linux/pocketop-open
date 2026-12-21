@@ -11,12 +11,11 @@ import os
 import socket
 import sys
 
-# 글은 앱의 언어로 (#12): 앱이 POCKETOP_LANG 을 넘기고, 없으면 LANG
-KO = next((v for v in map(os.environ.get, ("POCKETOP_LANG", "LC_ALL", "LC_MESSAGES", "LANG")) if v), "").startswith("ko")
 
 
 def t(ko, en):
-    return ko if KO else en
+    """터미널 글은 영어만 (기획서 결정 128): (한국어, 영어) 가운데 영어. 첫 인자는 옛 꼴이라 남아 있다 (읽지 않는다)"""
+    return en
 
 
 def main():

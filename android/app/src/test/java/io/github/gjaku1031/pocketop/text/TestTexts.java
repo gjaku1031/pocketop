@@ -19,7 +19,7 @@ import javax.xml.parsers.DocumentBuilderFactory;
 
 /**
  * 단위 시험의 글 (#10): 안드로이드 리소스 대신 res 의 strings.xml 을 바로 읽는다. 모든 시험에 저절로 붙고 (junit-platform.properties)
- * 시험마다 한국어로 되돌린다. 영어를 보는 시험은 {@code TestTexts.use("en")} 으로 시작한다.
+ * 시험마다 한국어로 되돌린다. 영어를 보는 시험은 {@code TestTexts.use("en")} 으로 시작한다. 터미널 글({@link Texts#inTerminal})은 늘 영어 벌이다.
  */
 public final class TestTexts implements BeforeAllCallback, BeforeEachCallback {
     private static final Map<String, Map<String, String>> LOADED = new HashMap<>();
@@ -31,12 +31,17 @@ public final class TestTexts implements BeforeAllCallback, BeforeEachCallback {
 
     /** @param language "ko"·"en" */
     public static void use(String language) {
+        Texts.use(source(language));
+        Texts.useTerminal(source("en"));   // 터미널 글은 늘 영어 (Texts.inTerminal)
+    }
+
+    private static Texts.Source source(String language) {
         Map<String, String> all = all(language);
-        Texts.use((id, args) -> {
+        return (id, args) -> {
             String name = NAMES.get(id), s = name == null ? null : all.get(name);
             if (s == null) throw new IllegalArgumentException("글이 없음: " + language + " " + name + " (" + id + ")");
             return args.length == 0 ? s : String.format(Locale.forLanguageTag(language), s, args);
-        });
+        };
     }
 
     /** 그 언어의 이름 → 글 */

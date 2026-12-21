@@ -1,5 +1,5 @@
 #!/bin/bash
-# 컨테이너 안 (tools/rootfs/desktop-ext-test.sh menu-hangul 이 부른다): 앱 메뉴를 열고 바로 친 첫 글자부터 한글로 들어가나 (F-171). 줄마다 ok 나 FAIL
+# 컨테이너 안 (tools/rootfs/menu-hangul-test.sh 가 부른다): 앱 메뉴를 열고 바로 친 첫 글자부터 한글로 들어가나 (F-171). 줄마다 ok 나 FAIL
 # 진짜 메뉴·KWin 스크립트·입력기(pocketop-ime)를 본다. 앱(DesktopText)이 할 일은 여기서 대신하고, 그 판단은 단위 시험 DesktopTextTest 가 본다.
 # 있던 글을 지우지 않나: 글이 s 뿐인 줄에서 파일 메뉴를 열고 s 로 저장한다. 첫 고침은 그 s 를 한글로 바꿨다
 set -u

@@ -1,0 +1,177 @@
+#!/bin/bash
+# Pocketop: Wine 깔기 (ADR-0071). Wine 은 데스크탑의 일부다: 데스크탑 설치의 끝과, 데스크탑이 있는데 Wine 이 없거나 모자란 폰의 'Windows 프로그램 준비' 가 부른다 (끄는 스위치는 없다). 우리는 주소와 sha256 만 갖고 있다:
+#   - Hangover(arm64 Wine) 11.16 을 공식 Release(GitHub)에서 받아 확인하고, 줄여서 깐다 (slim.py)
+#   - x86 번역기 FEX 는 Hangover 에 든 2608 대신 FEX 공식 PPA(Launchpad)의 fex-emu-wine 2612.1 을 deb 하나로 받아 확인하고 깐다.
+#     2609 부터 번역을 디스크에 남겨 둘째부터 빨리 뜬다. Hangover 의 의존이 "hangover-libarm64ecfex | fex-emu-wine" 이라 맞바꿀 수 있다.
+#     PPA 를 apt 원천으로 더하지 않는다: 판이 저절로 오르지 않게, 그리고 받은 것을 해시로 확인하게.
+#     받는 곳은 Pocketop 의 Release(같은 파일을 다시 나눔: PPA 는 새 판이 오면 옛 deb 를 치우고 30일 뒤 지운다) → PPA 차례.
+#     어디서도 받지 못하거나 해시가 다르면 Hangover 에 든 FEX 로 둔다: 번역 캐시만 없고 전처럼 돈다. Wine 깔기는 그 때문에 실패하지 않는다.
+#     Hangover 의 FEX 는 새 FEX 의 해시를 확인한 뒤에 한 번의 apt 로 맞바꾼다. 어느 FEX 인지는 $DIR/wine-fex 에 적는다 (감싸개·앱이 본다)
+# 다 깔리면 /usr/local/bin/wine 을 감싸개(wine)로 잇는다: 게스트의 wine 이 모두 Pocketop 의 설정을 입는다.
+# 묻는 것 없이 끝까지 간다. 여러 번 돌려도 된다 (끊기면 앱이 다시 돌린다). 끄는 것은 pocketop-wine-remove.
+#   pocketop-wine-install --finish   앱이 뜰 때 (GuestInstall.wineFinishCheck, 메인 결정 12-20): 이미 켠 Wine 에 새 판의 몫(FEX·글꼴·감싸개)만 마저 깐다.
+#     Hangover 를 다시 받아야 하거나 Wine 이 꺼져 있으면 아무것도 하지 않고 3 으로 끝난다. 켜짐 표시는 하는 동안에도 지우지 않는다.
+#     깔린 패키지는 올리지 않는다 (--no-upgrade). 공식 FEX 를 받지 못하면 Hangover 의 FEX 로 두고 0 (앱은 다음 판에서 다시 본다)
+#   pocketop-wine-install --status   켜졌는지와 어느 x86 번역기(FEX)로 도는지
+set -euo pipefail
+mode=${1:-}
+case $mode in '' | --finish | --status) ;; *) echo "usage: pocketop-wine-install [--finish | --status]" >&2; exit 2 ;; esac
+finish=''; [ "$mode" != --finish ] || finish=1
+# 글의 언어 (기획서 결정 128): 앱이 돌리면 앱이 넘기는 POCKETOP_LANG (출력이 폰 화면의 설치 단계·로그 칸에 보인다),
+# 사람이 터미널에서 돌리면 영어 (터미널 글은 영어만: 터미널 셸에는 POCKETOP_LANG 이 없고 LANG 은 보지 않는다). t·say 는 (한국어, 영어)
+case ${POCKETOP_LANG:-} in ko*) ko=1 ;; *) ko='' ;; esac
+# 앱이 한국어로 돌리면 한 줄에 두 언어 (한국어 U+001F 영어): 앱이 폰의 설치 화면에는 한국어, 터미널(pocketop ubuntu …)에는 영어를 고른다 (GuestInstall.SEP)
+t() { if [ -n "$ko" ]; then printf '%s\037%s\n' "$1" "$2"; else printf '%s\n' "$2"; fi; }
+say() { printf '== '; t "$@"; }
+export DEBIAN_FRONTEND=noninteractive
+DIR=${POCKETOP_STATE:-/var/lib/pocketop}
+HERE=${POCKETOP_WINE_HOME:-/usr/local/lib/pocketop/wine}
+LINK=${POCKETOP_WINE_LINK:-/usr/local/bin/wine}
+HANGUL=${POCKETOP_WINE_HANGUL:-/usr/local/share/pocketop/wine-hangul}
+# Hangover 밖에서 Wine 이 쓰는 우분투 패키지. 이 일 전부터 있던 것은 끌 때 남긴다 ($DIR/wine-packages 에 없는 것)
+# fonts-nanum: Wine 의 글꼴에 한글이 없어 대신 쓴다 (감싸개의 settings)
+APT=(ca-certificates curl fonts-nanum libdbus-1-3 libfontconfig1 libfreetype6 libgnutls30t64 python3-gi xkb-data)
+if [ -n "${POCKETOP_WINE_APT:-}" ]; then read -r -a APT <<< "$POCKETOP_WINE_APT"; fi   # 시험은 망 없이 돌게 이미 깔린 것만 준다
+VERSION=11.16 TAIL=+pocketop1
+FILE=hangover_${VERSION}_ubuntu2604_resolute_arm64.tar
+URL=https://github.com/AndreRH/hangover/releases/download/hangover-$VERSION/$FILE
+SHA=bdf7d91d67367a3dc6e856be3c6ab16e8d3b9049e7cd197844df20a7e4b45c52
+# FEX: 공식 PPA 에서만 받는다 (우리 Release 에는 올리지 않는다, 사용자 12-20). Launchpad 의 +files 는 파일을 지닌 librarian 으로 보낸다. 안 되면 pool 에서.
+# PPA 가 옛 판을 치워 둘 다 없으면 Hangover 에 든 FEX 로 둔다 (아래)
+FEX_VERSION=2612.1-1~r
+FEX_FILE=fex-emu-wine_${FEX_VERSION}_arm64.deb
+FEX_URLS=("https://launchpad.net/~fex-emu/+archive/ubuntu/fex/+files/$FEX_FILE" "https://ppa.launchpadcontent.net/fex-emu/fex/ubuntu/pool/main/f/fex-emu-wine/$FEX_FILE")
+FEX_SHA=${POCKETOP_WINE_FEX_SHA:-146bcf48276fd8d57bbf799ff0297113ff62972449cb0651694b48ce62de6532}   # 시험만 바꾼다 (지어낸 deb)
+# Hangover 가 FEX 를 담은 꾸러미 둘: fex-emu-wine 과 같이 깔 수 없다 (Conflicts)
+HANGOVER_FEX=(hangover-libarm64ecfex hangover-libwow64fex)
+NEED=1500   # MB. 받은 것 + 줄인 deb + 깔린 것 (재 본 값에 여유를 더함)
+installed() { dpkg-query -W -f='${db:Status-Status} ${Package}\n' "$@" 2>/dev/null | sed -n 's/^installed //p' | sort -u || true; }
+have() { [ "$(dpkg-query -W -f '${db:Status-Abbrev}${Version}' "$1" 2>/dev/null)" = "ii $2" ]; }
+# 깔린 판 ("ii <판>" 이 아니면 빈 줄)
+version() { local v; v=$(dpkg-query -W -f '${db:Status-Abbrev}${Version}' "$1" 2>/dev/null || true); [ "${v:0:3}" != "ii " ] || echo "${v:3}"; }
+# 지금 도는 x86 번역기: "fex-emu-wine <판>" | "hangover <판>" | none ($DIR/wine-fex 에 적는 줄)
+fex_now() {
+  if [ -n "$(version fex-emu-wine)" ]; then echo "fex-emu-wine $(version fex-emu-wine)"
+  elif [ -n "$(version "${HANGOVER_FEX[0]}")" ]; then echo "hangover $(version "${HANGOVER_FEX[0]}")"
+  else echo none; fi
+}
+fex_line() {
+  case $1 in
+    fex-emu-wine\ *) t "x86 번역기: 공식 FEX ${1#* } (번역 캐시 씀)" "x86 translator: official FEX ${1#* } (translation cache on)" ;;
+    hangover\ *) t "x86 번역기: Hangover에 든 FEX ${1#* } (번역 캐시 없음)" "x86 translator: the FEX in Hangover ${1#* } (no translation cache)" ;;
+    *) t "x86 번역기: 없음" "x86 translator: none" ;;
+  esac
+}
+
+if [ "$mode" = --status ]; then
+  if [ -e "$DIR/wine-installed" ]; then
+    on=$(cat "$DIR/wine-installed")
+    t "Wine: 켜짐 (Hangover $on)" "Wine: on (Hangover $on)"
+  else t "Wine: 꺼짐" "Wine: off"; fi
+  fex_line "$(fex_now)"
+  exit 0
+fi
+# 받기가 멈추면 끝낸다: 1분 동안 초당 1 KB 도 오지 않으면 실패 (앱의 줄을 끝없이 쥐지 않게, 리뷰 12-20). 전체 한도는 받는 곳마다
+STALL=(--connect-timeout 30 --speed-limit 1024 --speed-time 60)
+update() { apt-get update || apt-get update -o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources -o Dir::Etc::sourceparts=- -o APT::Get::List-Cleanup=0; }
+
+# 명령의 자리는 우리 것이거나 비어 있어야 한다. 사람이 둔 다른 것이 있으면 건드리지 않고 멈춘다
+if [ -e "$LINK" ] || [ -L "$LINK" ]; then
+  [ "$(readlink "$LINK" || true)" = "$HERE/wine" ] ||
+    { t "$LINK에 다른 것이 있어 Wine을 깔지 않았습니다. 그것을 치운 뒤 다시 시도하십시오" "Something else is at $LINK, so Wine wasn't installed. Move it away and try again"; exit 1; }
+fi
+
+if [ -n "$finish" ]; then
+  # 앱의 표시가 없어도 Hangover 가 깔려 있으면 마저 깐다: 0.5.5 의 확장(wine·kakaotalk)이 깐 폰. 끝에 표시를 적는다
+  [ -e "$DIR/wine-installed" ] || [ -n "$(version hangover-wine)" ] ||
+    { t "Wine이 꺼져 있어 마저 깔지 않았습니다" "Wine is off, so nothing was finished"; exit 3; }
+  have hangover-wine "$VERSION~resolute$TAIL" ||
+    { t "깔린 Hangover의 판이 달라 마저 깔지 않았습니다. 다시 시도하면 새로 받습니다" "The installed Hangover is a different version, so nothing was finished. Try again to download it anew"; exit 3; }
+fi
+
+say "1/4 필요한 패키지 설치" "1/4 Installing the packages Wine needs"
+[ -n "$finish" ] || rm -f "$DIR/wine-installed"
+mkdir -p "$DIR"
+# 마저 깔 때: 새 판이 더한 패키지 가운데 없던 것도 끌 때 지우게 적어 둔다
+if [ -n "$finish" ] && [ -e "$DIR/wine-packages" ]; then
+  comm -23 <(printf '%s\n' "${APT[@]}" | sort -u) <(installed "${APT[@]}") | cat "$DIR/wine-packages" - | sort -u > "$DIR/wine-packages.new"
+  mv "$DIR/wine-packages.new" "$DIR/wine-packages"
+fi
+# 처음 돌 때 없던 것만 적는다. 끊겼다 다시 돌 때는 처음 적은 것을 쓴다
+[ -e "$DIR/wine-packages" ] || { comm -23 <(printf '%s\n' "${APT[@]}" | sort -u) <(installed "${APT[@]}") > "$DIR/wine-packages.new"; mv "$DIR/wine-packages.new" "$DIR/wine-packages"; }
+dpkg --configure -a || true
+get=(-y --no-install-recommends -o DPkg::Lock::Timeout=60)
+[ -z "$finish" ] || get+=(--no-upgrade)   # 앱이 뒤에서 돌릴 때: 없는 것만 깐다. 사람 모르게 깔린 것을 올리지 않는다
+apt-get install "${get[@]}" "${APT[@]}" || { update && apt-get install "${get[@]}" "${APT[@]}"; }
+
+mkdir -p "$HANGUL"
+python3 "$HERE/hangul-keyboards.py" "$HANGUL"
+
+# 다시 돌 때: 이미 이 판이면 받지 않는다
+hangover='' fex=''
+have hangover-wine "$VERSION~resolute$TAIL" || hangover=1
+have fex-emu-wine "$FEX_VERSION" || fex=1
+if [ -n "$hangover$fex" ]; then
+  need=50; [ -z "$hangover" ] || need=$NEED
+  free=$(df -Pm / | awk 'NR == 2 { print $4 }')
+  [ "$free" -ge $need ] || { t "공간 부족: ${need} MB 필요, ${free} MB 남음" "Not enough space: ${need} MB needed, ${free} MB free"; exit 1; }
+  # 받은 것은 새 폴더에 둔다. 끝나면(실패해도) 지운다
+  mkdir -p /var/tmp
+  work=$(mktemp -d /var/tmp/pocketop-wine.XXXXXX)
+  trap 'rm -rf "${work:?}"' EXIT
+  if [ -n "$hangover" ]; then
+    say "2/4 Hangover $VERSION 받기 (308 MB)" "2/4 Downloading Hangover $VERSION (308 MB)"
+    curl -fsSL --retry 5 "${STALL[@]}" --max-time 3600 --proto '=https' --proto-redir '=https' -o "$work/$FILE" "$URL" ||
+      { t "Hangover를 받을 수 없습니다. 네트워크를 확인하고 다시 시도하십시오" "Couldn’t download Hangover. Check the network and try again"; exit 1; }
+    echo "$SHA  $work/$FILE" | sha256sum -c --quiet - ||
+      { t "받은 Hangover가 확인된 파일과 달라 설치하지 않았습니다" "The downloaded Hangover doesn’t match the checked file, so it wasn’t installed"; exit 1; }
+  fi
+  if [ -n "$fex" ]; then
+    say "2/4 x86 번역기 FEX ${FEX_VERSION%%-*} 받기 (2 MB)" "2/4 Downloading the x86 translator FEX ${FEX_VERSION%%-*} (2 MB)"
+    # 차례로 받아 본다. 없거나(404·망) 해시가 다르면 다음 곳으로
+    got='' odd=''
+    for u in "${FEX_URLS[@]}"; do
+      rm -f "$work/$FEX_FILE"
+      curl -fsSL --retry 3 "${STALL[@]}" --max-time 300 --proto '=https' --proto-redir '=https' -o "$work/$FEX_FILE" "$u" 2>/dev/null || continue
+      if echo "$FEX_SHA  $work/$FEX_FILE" | sha256sum -c --quiet - 2>/dev/null; then got=1; break; fi
+      odd=1
+    done
+    if [ -z "$got" ]; then
+      rm -f "$work/$FEX_FILE"; fex=''
+      if [ -n "$odd" ]; then
+        t "받은 FEX가 확인된 파일과 달라 깔지 않고 Hangover에 든 FEX로 둡니다 (번역 캐시 없음)" "The downloaded FEX doesn’t match the checked file, so it wasn’t installed and the FEX in Hangover stays (no translation cache)"
+      else
+        t "공식 FEX를 받을 수 없어 Hangover에 든 FEX로 둡니다 (번역 캐시 없음)" "Couldn’t download the official FEX, so the FEX in Hangover stays (no translation cache)"
+      fi
+    fi
+  fi
+  say "3/4 줄이고 설치하기" "3/4 Trimming and installing"
+  remove=()
+  if [ -n "$hangover" ]; then
+    python3 "$HERE/slim.py" "$work/$FILE" "$work"
+    # 새 FEX 를 확인했을 때만 Hangover 의 FEX 를 뺀다. 아니면 그것을 깐다
+    if [ -n "$fex" ]; then for p in "${HANGOVER_FEX[@]}"; do rm -f "$work/${p}_"*.deb; done; fi
+  fi
+  if [ -n "$fex" ]; then for p in "${HANGOVER_FEX[@]}"; do [ -z "$(installed "$p")" ] || remove+=("$p-"); done; fi
+  debs=()
+  for f in "$work"/*.deb; do [ ! -e "$f" ] || debs+=("$f"); done
+  if [ ${#debs[@]} -gt 0 ]; then
+    # 지울 것이 Hangover 의 FEX 꾸러미뿐인지 먼저 본다: 우분투의 wine 과는 같이 깔 수 없다. 사람이 깐 것을 지우지 않고 멈춘다
+    plan=$(apt-get install -s -y --no-install-recommends -o DPkg::Lock::Timeout=60 "${debs[@]}" "${remove[@]}" 2>&1) || plan="Remv ?"
+    other=$(sed -n 's/^Remv \([^ :]*\).*/\1/p' <<< "$plan" | grep -vxF -e "${HANGOVER_FEX[0]}" -e "${HANGOVER_FEX[1]}" || true)
+    if [ -n "$other" ] || ! apt-get install -y --no-install-recommends -o DPkg::Lock::Timeout=60 "${debs[@]}" "${remove[@]}"; then
+      t "Hangover를 설치할 수 없습니다. 우분투의 wine이 설치되어 있으면 먼저 제거하십시오" "Couldn’t install Hangover. If Ubuntu’s wine is installed, remove it first"; exit 1
+    fi
+  fi
+fi
+
+say "4/4 마무리" "4/4 Finishing"
+mkdir -p "$(dirname "$LINK")"
+ln -sfn "$HERE/wine" "$LINK"
+apt-get clean
+fex_now > "$DIR/wine-fex.new"
+mv "$DIR/wine-fex.new" "$DIR/wine-fex"
+fex_line "$(cat "$DIR/wine-fex")"
+dpkg-query -W -f '${Version}\n' hangover-wine > "$DIR/wine-installed.new"
+mv "$DIR/wine-installed.new" "$DIR/wine-installed"
+say "끝: Windows 프로그램 준비됨" "Done: Windows programs are ready"

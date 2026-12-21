@@ -1,7 +1,6 @@
 #!/bin/bash
 # 앱의 판 이름 (#28, ADR-0039). 저장소 맨 위 VERSION 은 '다음 안정판' 의 번호(X.Y.Z)다.
 #   개발판·PR·직접 한 빌드: X.Y.Z-dev.<versionCode>+<짧은 커밋>   안정판(태그 vX.Y.Z): X.Y.Z
-# 확장의 minAppVersion 은 앞의 숫자 셋과 견준다 (docs/extension-spec.md 7장).
 # 안정판을 낸 뒤에는 main 의 VERSION 을 올린다. 안 올리면 개발판이 이미 나온 번호를 달게 되어 tools/ci/release.sh 가 멈춘다.
 #
 # usage: tools/ci/version-name.sh dev <versionCode> <커밋>

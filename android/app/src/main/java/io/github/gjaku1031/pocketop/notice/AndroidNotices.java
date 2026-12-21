@@ -16,6 +16,12 @@ public final class AndroidNotices {
     @android.annotation.SuppressLint("StaticFieldLeak")   // 쥐고 있는 것은 앱 Context 다
     private static AndroidNotices instance;
 
+    /**
+     * 프로세스에 하나인 알림 묶음(요청의 줄·시스템 알림·생체 확인 건너뛰기)을 얻는다. 처음 부르면 files/notices.json 에서 읽어 만든다.
+     *
+     * @param c 아무 Context
+     * @return 프로세스에 하나인 것
+     */
     public static synchronized AndroidNotices of(Context c) {
         if (instance == null) instance = new AndroidNotices(c.getApplicationContext());
         return instance;

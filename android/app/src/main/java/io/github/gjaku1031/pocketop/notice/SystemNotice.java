@@ -39,7 +39,11 @@ public final class SystemNotice {
         notices.addObserver(this::update);
     }
 
-    /** 폰 화면이 보이기 시작했거나 가려졌다 */
+    /**
+     * 폰 화면이 보이기 시작했거나 가려졌다
+     *
+     * @param on 보이면 참 (그동안은 시스템 알림을 띄우지 않는다)
+     */
     public synchronized void visible(boolean on) {
         visible = on;
         update();

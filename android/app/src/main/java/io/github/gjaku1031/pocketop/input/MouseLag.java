@@ -8,19 +8,19 @@ import java.util.Locale;
 import java.util.function.LongSupplier;
 
 /**
- * 마우스 지연 재기 (#233): 마우스 이동 하나가 들어온 때부터 그 이동을 반영한 커서가 모니터에 표시될 때까지를 단계로 나눠 적는다.
+ * 마우스 지연 재기: 마우스 이동 하나가 들어온 때부터 그 이동을 반영한 커서가 모니터에 표시될 때까지를 단계로 나눠 적는다.
  * <pre>
  * 사건   커널이 그 이동에 찍은 시각 (MotionEvent 의 사건 시각)
  * 받음   Pocketop 의 메인 스레드가 그 사건을 받은 때. 안드로이드가 이동을 폰 박자에 모아 넘기는 시간이 "사건→받음" 에 든다
  * 내보냄 커서 갱신을 내보낸 때. 커서 레이어면 자리 트랜잭션을 보낸 때, 오버레이면 모니터 창을 다시 그리라고 한 때
- * 표시   그 갱신이 든 합성이 모니터에 표시된 때: 같은 트랜잭션의 완료 소식이 주는 present fence (안드로이드 15, #256), 또는
- *        같은 트랜잭션에 갈아 끼운 버퍼의 release fence (ADR-0019 와 같은 신호, {@code gui "mouse probe swap"})
+ * 표시   그 갱신이 든 합성이 모니터에 표시된 때: 같은 트랜잭션의 완료 소식이 주는 present fence (안드로이드 15), 또는
+ *        같은 트랜잭션에 갈아 끼운 버퍼의 release fence (ADR-0019 와 같은 신호, {@code debug mouse probe swap})
  * </pre>
- * 이동마다 그 뒤의 Pocketop 커서 자리도 적는다 ({@link #done}): 커서는 늘 그 자리에 그린다 (#256 에서 커서 예측을 뺐다). 분석
+ * 이동마다 그 뒤의 Pocketop 커서 자리도 적는다 ({@link #done}): 커서는 늘 그 자리에 그린다 (커서 예측은 뺐다: 보이는 자리와 클릭이 가는 자리가 같게). 분석
  * (tools/debug/mouse-lag.py)이 박자마다 화면에 나간 자리를 되살려 흔들림을 재고, 버튼이 바뀐 때의 자리({@link #buttons})와 그 순간
- * 화면에 보인 자리를 견준다 (클릭 자리 = 보이는 자리, #256).
+ * 화면에 보인 자리를 견준다 (클릭 자리 = 보이는 자리).
  * 트랜잭션 완료 소식으로 잴 때는 커서 레이어로 나간 자리마다 잰다 ({@link #probeGap} 0): 소식이 주는 "집힌 시각" 이 같은 것끼리가 한
- * 합성이라, 박자마다 모니터에 실제로 나간 자리(그 합성의 마지막 자리)를 어림 없이 안다 (#256, 기록의 latch_ns).
+ * 합성이라, 박자마다 모니터에 실제로 나간 자리(그 합성의 마지막 자리)를 어림 없이 안다 (기록의 latch_ns).
  * 버퍼를 갈아 끼워 잴 때는 이동마다 재지 않는다: {@link #PROBE_GAP_NS} 보다 촘촘히 하지 않는다. 한 합성에 버퍼가 여럿 오면
  * SurfaceFlinger 는 마지막 것만 올리고 앞의 것은 버리는데, 표시 fence 는 그 가운데 첫 갈아 끼우기가 받고 나머지는 "fence 없음" 을
  * 받는다 (올린 버퍼의 fence 를 그 앞 버퍼가 놓일 때 받기 때문이다, {@code BufferLayer}). 그래서 fence 가 없는 표본은 바로 앞에
@@ -31,7 +31,7 @@ import java.util.function.LongSupplier;
 @NotShown("디버그 인텐트의 답과 로그")
 public final class MouseLag implements MouseController.Trace {
     /**
-     * 커서 갱신이 나간 길: 커서 레이어 (재는 길은 이것 하나다). 모니터 창(오버레이)에 그리던 길의 'O' 는 #443 에서 지웠고,
+     * 커서 갱신이 나간 길: 커서 레이어 (재는 길은 이것 하나다). 모니터 창(오버레이)에 그리던 길의 'O' 는 지웠고,
      * 요약의 path 설명과 tools/debug/mouse-lag.py 는 옛 기록을 읽으려고 그 표기를 그대로 둔다
      */
     public static final char LAYER = 'L';
@@ -57,14 +57,14 @@ public final class MouseLag implements MouseController.Trace {
         /** fence 가 준 시각. 0 = 아직, 음수 = fence 없음(버려진 버퍼)·신호되지 않음 */
         long fenceNs;
         /**
-         * 트랜잭션 완료 소식이 준 것 (#256): 그 트랜잭션이 든 합성을 SurfaceFlinger 가 집은 시각 (0 = 모름: 버퍼 갈아 끼우기로 쟀다,
+         * 트랜잭션 완료 소식이 준 것: 그 트랜잭션이 든 합성을 SurfaceFlinger 가 집은 시각 (0 = 모름: 버퍼 갈아 끼우기로 쟀다,
          * 소식이 아직), 소식을 받은 때, fence 가 어땠나 (FENCE_*, 0 = 소식이 아직)
          */
         long latchNs, ackNs;
         char fence;
         /** 이동 뒤의 Pocketop 커서 자리 (모니터 px, 모르면 NaN) */
         float x = Float.NaN, y = Float.NaN;
-        /** 이동이 아니라 버튼 상태가 바뀐 줄 (#256): 바뀐 뒤의 버튼 상태 (MotionEvent.BUTTON_*). 이동 줄은 -1 */
+        /** 이동이 아니라 버튼 상태가 바뀐 줄: 바뀐 뒤의 버튼 상태 (MotionEvent.BUTTON_*). 이동 줄은 -1 */
         int buttons = -1;
     }
 
@@ -79,9 +79,18 @@ public final class MouseLag implements MouseController.Trace {
     private int open = -1;
     private int dropped;
 
+    /**
+     * 기록하지 않는 상태로 만든다.
+     *
+     * @param nanoTime 받음·내보냄을 찍는 시계 (CLOCK_MONOTONIC ns, 커널의 사건 시각과 같은 시계)
+     */
     public MouseLag(LongSupplier nanoTime) { this.nanoTime = nanoTime; }
 
-    /** 기록을 시작한다 (하던 기록은 버린다). conditions 는 기록 머리에 적을 조건 한 줄 */
+    /**
+     * 기록을 시작한다 (하던 기록은 버린다).
+     *
+     * @param conditions 기록 머리에 적을 조건 한 줄
+     */
     public synchronized void start(String conditions) {
         samples.clear();
         this.conditions = conditions;
@@ -95,9 +104,12 @@ public final class MouseLag implements MouseController.Trace {
     /**
      * 표시 시각을 재는 표본 사이의 최소 간격 (ns). 버퍼를 갈아 끼워 재면 {@link #PROBE_GAP_NS}, 트랜잭션 완료 소식으로 재면 0
      * (커서 레이어로 나간 자리마다: 버퍼를 건드리지 않아 촘촘히 재도 서로 덮지 않는다)
+     *
+     * @param ns 최소 간격 (ns, 음수는 0 으로)
      */
     public synchronized void probeGap(long ns) { probeGapNs = Math.max(0, ns); }
 
+    /** @return 기록하는 중인가 (잠그지 않고 읽는다: 재지 않을 때 이동마다 바로 돌아가게) */
     public boolean recording() { return recording; }
 
     @Override public void moved(long eventNs, long oldestNs, int batch, boolean real) {
@@ -143,7 +155,7 @@ public final class MouseLag implements MouseController.Trace {
         }
     }
 
-    /** 처리 중인 이동이 있고 그 커서 갱신이 아직 나가지 않았다: {@link #applied} 를 부를 만하다 */
+    /** @return 처리 중인 이동이 있고 그 커서 갱신이 아직 나가지 않았는가 ({@link #applied} 를 부를 만하다) */
     public boolean pending() {
         if (!recording) return false;
         synchronized (this) { return open >= 0 && samples.get(open).path == 0; }
@@ -151,7 +163,10 @@ public final class MouseLag implements MouseController.Trace {
 
     /**
      * 처리 중인 이동의 커서 갱신을 지금 path 로 내보낸다. 표시 시각을 잴 표본이면 그 번호 — 부른 쪽이 같은 트랜잭션에 버퍼를
-     * 갈아 끼우고 fence 의 시각을 {@link #shown} 으로 알린다. 재지 않는 표본·처리 중인 이동이 없음·이미 내보냄이면 -1
+     * 갈아 끼우고 fence 의 시각을 {@link #shown} 으로 알린다.
+     *
+     * @param path 내보낸 길의 표기 ({@link #LAYER}, 기록의 path 칸)
+     * @return 표시 시각을 잴 표본의 번호. 재지 않는 표본·처리 중인 이동이 없음·이미 내보냄이면 -1
      */
     public int applied(char path) {
         if (!recording) return -1;
@@ -168,14 +183,24 @@ public final class MouseLag implements MouseController.Trace {
         }
     }
 
-    /** 표본 id 의 버퍼가 모니터에 표시된 시각 (ns). fence 가 없거나 신호되지 않았으면 0 이하 */
+    /**
+     * 표본 id 의 버퍼가 모니터에 표시된 시각을 적는다 (버퍼 갈아 끼우기로 잴 때).
+     *
+     * @param id {@link #applied} 가 준 번호
+     * @param ns 표시된 시각 (ns). fence 가 없거나 신호되지 않았으면 0 이하
+     */
     public void shown(int id, long ns) {
         shown(id, ns, 0, 0, ns > 0 ? FENCE_OK : FENCE_NONE);
     }
 
     /**
-     * 표본 id 의 트랜잭션 완료 소식 (#256): 그 합성이 모니터에 표시된 시각 (fence 가 없거나 신호되지 않았으면 0 이하), 집힌 시각
-     * (모르면 0 이하), 소식을 받은 때, fence 가 어땠나 (FENCE_*)
+     * 표본 id 의 트랜잭션 완료 소식을 적는다.
+     *
+     * @param id      {@link #applied} 가 준 번호
+     * @param ns      그 합성이 모니터에 표시된 시각 (ns, fence 가 없거나 신호되지 않았으면 0 이하)
+     * @param latchNs SurfaceFlinger 가 그 합성을 집은 시각 (ns, 모르면 0 이하)
+     * @param ackNs   소식을 받은 때 (ns)
+     * @param fence   fence 가 어땠나 (FENCE_*)
      */
     public synchronized void shown(int id, long ns, long latchNs, long ackNs, char fence) {
         if (id < 0 || id >= samples.size()) return;
@@ -192,7 +217,11 @@ public final class MouseLag implements MouseController.Trace {
         open = -1;
     }
 
-    /** 기록을 끝내고 결과를 낸다. 그 뒤의 이동은 적지 않는다 */
+    /**
+     * 기록을 끝내고 결과를 낸다. 그 뒤의 이동은 적지 않는다.
+     *
+     * @return 끝난 기록 (원시 표와 요약)
+     */
     public synchronized Result finish() {
         recording = false;
         open = -1;
@@ -238,7 +267,7 @@ public final class MouseLag implements MouseController.Trace {
 
         private void add(int seq, Sample s, long shown, char how) {
             if (s.buttons >= 0) {
-                // 버튼 줄 (#256): 단계마다의 지연에는 넣지 않는다. batch 칸에 바뀐 뒤의 버튼 상태
+                // 버튼 줄: 단계마다의 지연에는 넣지 않는다. batch 칸에 바뀐 뒤의 버튼 상태
                 presses++;
                 rows.add(seq + "\t3\t" + s.buttons + "\t" + s.oldestNs + "\t" + s.eventNs + "\t" + s.handleNs + "\t-\t0\t0\t-"
                         + "\t" + px(s.x) + "\t" + px(s.y) + "\t" + px(s.x) + "\t" + px(s.y) + "\t0" + ack(s));
@@ -261,7 +290,7 @@ public final class MouseLag implements MouseController.Trace {
                     + "\t" + px(s.x) + "\t" + px(s.y) + "\t" + px(s.x) + "\t" + px(s.y) + "\t0" + ack(s));
         }
 
-        /** 트랜잭션 완료 소식의 세 칸 (#256): 집힌 시각, 소식을 받은 때, fence 가 어땠나 (없으면 0 0 -) */
+        /** 트랜잭션 완료 소식의 세 칸: 집힌 시각, 소식을 받은 때, fence 가 어땠나 (없으면 0 0 -) */
         private static String ack(Sample s) {
             return "\t" + s.latchNs + "\t" + s.ackNs + "\t" + (s.fence == 0 ? '-' : s.fence);
         }
@@ -269,10 +298,10 @@ public final class MouseLag implements MouseController.Trace {
         /** 자리 한 칸 (소수 한 자리, 없으면 -) */
         private static String px(float v) { return Float.isNaN(v) ? "-" : String.format(Locale.US, "%.1f", v); }
 
-        /** 받은 이동 수 */
+        /** @return 받은 이동 수 (진짜 마우스 + 원 그리기) */
         public int moves() { return real + synthetic; }
 
-        /** 원시 기록 (tools/debug/mouse-lag.py 가 읽는다). 시각은 모두 CLOCK_MONOTONIC ns, 없는 값은 0 */
+        /** @return 원시 기록 줄들 (tools/debug/mouse-lag.py 가 읽는다). 시각은 모두 CLOCK_MONOTONIC ns, 없는 값은 0 */
         public List<String> tsv() {
             List<String> out = new ArrayList<>();
             out.add("# pocketop mouse lag v5");
@@ -288,7 +317,7 @@ public final class MouseLag implements MouseController.Trace {
             return out;
         }
 
-        /** 요약 한 줄 (logcat 의 답) */
+        /** @return 요약 한 줄 (logcat 의 답) */
         public String summary() {
             if (moves() == 0) return "이동 0 — 기록하는 동안 마우스가 움직이지 않았다 (마우스 잡기가 켜져 있나, 원 그리기를 같이 보냈나)";
             return "이동 " + moves() + " (진짜 " + real + " · 원 그리기 " + synthetic + "), 표시 시각 잰 것 " + probed

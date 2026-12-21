@@ -1,0 +1,101 @@
+package io.github.gjaku1031.pocketop.screen.settings;
+
+import io.github.gjaku1031.pocketop.R;
+import io.github.gjaku1031.pocketop.screen.settings.SettingsPage.Kind;
+import io.github.gjaku1031.pocketop.screen.settings.SettingsPage.Option;
+import io.github.gjaku1031.pocketop.screen.settings.SettingsPage.Press;
+import io.github.gjaku1031.pocketop.screen.settings.SettingsPage.Row;
+import io.github.gjaku1031.pocketop.guest.GuestSize;
+import io.github.gjaku1031.pocketop.text.Texts;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+
+/** 설정의 우분투 묶음: 무엇을 보이고 누르면 어느 명령을 부르는지. 안드로이드 클래스를 쓰지 않는다 (단위 시험) */
+public final class SettingsUbuntu {
+    private SettingsUbuntu() { }
+
+    /**
+     * 화면이 읽는 우분투의 지금.
+     * @param version     "26.04.1" 같은 판. 모르면 빈 글
+     * @param old         적용된 게스트 판이 이 앱이 바라는 것보다 낮다 (1단계가 끊긴 것 포함)
+     * @param desktop     데스크탑 파일이 있다, desktopDone 끝까지 깔렸다
+     * @param doing       지금 도는 일과 진행 한 줄 (없으면 null)
+     * @param stoppable   지금 도는 일이 다시 설치이고 아직 멈출 수 있다 (쓰던 우분투를 바꾸기 전)
+     * @param failed      마지막 일이 실패한 까닭 (없으면 null)
+     * @param size        잰 용량 (아직 재는 중이면 null)
+     * @param lastBackup  "3일 전"
+     * @param later       종료할 때 하기로 한 명령 (없으면 null)
+     */
+    public record Ubuntu(boolean installed, String version, int rev, boolean old, boolean desktop, boolean desktopDone, boolean desktopRemovable,
+                  String doing, boolean stoppable, String failed, GuestSize size, String lastBackup, String later) {
+        public static final Ubuntu NONE = new Ubuntu(false, "", 0, false, false, false, false, null, false, null, null, "", null);
+    }
+
+    public static final String REFRESH = "ubuntu_refresh", RESTORE = "backup_import";
+    private static final String DOING = "ubuntu_doing", FAILED = "ubuntu_failed", STATE = "ubuntu_state", DESKTOP = "ubuntu_desktop_install",
+            DESKTOP_REMOVE = "ubuntu_desktop_remove", BACKUP = "backup_export", REPLACE = "ubuntu_replace",
+            STOP = "ubuntu_replace_stop", INSTALL = "ubuntu_install", SIZE = "ubuntu_size";
+
+    static List<Row> rows(Ubuntu u) {
+        List<Row> out = new ArrayList<>();
+        if (u.doing != null) out.add(new Row(DOING, Kind.INFO, Texts.get(R.string.settings_ubuntu_doing), u.doing, null, false).explain(Texts.get(R.string.settings_ubuntu_doing_sub)));
+        if (u.doing != null && u.stoppable)
+            out.add(new Row(STOP, Kind.RUN, Texts.get(R.string.settings_ubuntu_stop), null, u.installed ? Texts.get(R.string.settings_ubuntu_stop_sub) : null, false));
+        if (u.doing == null && u.failed != null) out.add(new Row(FAILED, Kind.INFO, Texts.get(R.string.settings_ubuntu_failed), u.failed, null, false));
+        out.add(new Row(STATE, Kind.INFO, Texts.get(R.string.settings_group_ubuntu), u.installed ? ("Ubuntu " + u.version).trim() : Texts.get(R.string.install_missing),
+                u.installed ? Texts.get(R.string.settings_ubuntu_rev, u.rev) : null, false));
+        if (u.installed) {
+            out.add(new Row(REFRESH, Kind.RUN, Texts.get(R.string.ubuntu_refresh_title), later(u, REFRESH, Texts.get(u.old ? R.string.settings_ubuntu_old : R.string.settings_ubuntu_fresh)),
+                    null, false).explain(Texts.get(R.string.settings_ubuntu_refresh_sub)));
+            if (!u.desktopDone)
+                out.add(new Row(DESKTOP, Kind.RUN, Texts.get(R.string.ubuntu_desktop_title), u.desktop && u.doing == null ? Texts.get(R.string.settings_ubuntu_cut) : null, Texts.get(R.string.settings_ubuntu_desktop_sub), false)
+                        .explain(Texts.get(R.string.ubuntu_desktop_desc)));   // Wine 이 함께 깔린다는 것과 쓰는 양은 ⓘ 에
+            // Wine 은 데스크탑의 일부다: 스위치가 없다 (메인 결정 12-20). 데스크탑을 지우면 함께 지운다
+            if (u.desktopDone || u.desktopRemovable)
+                out.add(new Row(DESKTOP_REMOVE, Kind.RUN, Texts.get(R.string.ubuntu_desktop_remove_title), null, null, false).explain(Texts.get(R.string.settings_ubuntu_desktop_remove_sub)));
+        }
+        out.add(new Row(BACKUP, Kind.RUN, Texts.get(R.string.settings_ubuntu_backup), Texts.get(R.string.ubuntu_last_backup, u.lastBackup), null, false).explain(Texts.get(R.string.settings_ubuntu_backup_sub)));
+        out.add(new Row(RESTORE, Kind.RUN, Texts.get(R.string.settings_ubuntu_restore), later(u, RESTORE, null), Texts.get(R.string.settings_ubuntu_restore_sub), false));
+        if (u.installed) out.add(new Row(REPLACE, Kind.PICK, Texts.get(R.string.settings_ubuntu_replace), null, Texts.get(R.string.settings_ubuntu_replace_sub), false));
+        else out.add(new Row(INSTALL, Kind.RUN, Texts.get(R.string.job_name_base), null, Texts.get(R.string.settings_ubuntu_install_sub), false));
+        out.add(new Row(SIZE, Kind.INFO, Texts.get(R.string.settings_ubuntu_size), u.size == null ? Texts.get(R.string.settings_ubuntu_measuring) : u.size.text(), null, false));
+        return out;
+    }
+
+    private static String later(Ubuntu u, String command, String value) { return command.equals(u.later) ? Texts.get(R.string.settings_ubuntu_later) : value; }
+
+    /** 이 묶음의 줄이 아니면 null */
+    static Press press(Row r) {
+        switch (r.id()) {
+            case REFRESH: return Press.of(Press.What.REFRESH);
+            case BACKUP: return Press.of(Press.What.BACKUP);
+            case RESTORE: return Press.of(Press.What.RESTORE);
+            case DESKTOP: case DESKTOP_REMOVE: case STOP: return Press.command(r.id(), Map.of());
+            case INSTALL: return choose("true");
+            default: return null;
+        }
+    }
+
+    /** {@link #REPLACE} 줄에서 고를 것 */
+    static List<Option> options() {
+        return List.of(new Option("true", Texts.get(R.string.settings_ubuntu_keep_home), false), new Option("false", Texts.get(R.string.settings_ubuntu_wipe), false));
+    }
+
+    static boolean replace(String row) { return row.equals(REPLACE); }
+
+    /** 고른 것 → 다시 설치 명령 */
+    static Press choose(String keepHome) { return Press.command(REPLACE, Map.of("keep_home", keepHome)); }
+
+    /**
+     * 갱신의 인자. 데스크탑이 떠 있으면 내리고 한다 (결정 71)
+     *
+     * @param desktopOpen 데스크탑이 떠 있으면 참
+     * @return 갱신 명령의 인자
+     */
+    public static Map<String, String> refresh(boolean desktopOpen) { return desktopOpen ? Map.of("close_desktop", "true") : Map.of(); }
+
+    /** 예약한 일의 답('예약했어요')은 이 화면에 진행이 보이므로 알리지 않는다 */
+    static boolean quiet(String command) { return command.equals(REPLACE) || command.equals(RESTORE) || command.equals(DESKTOP_REMOVE); }
+}

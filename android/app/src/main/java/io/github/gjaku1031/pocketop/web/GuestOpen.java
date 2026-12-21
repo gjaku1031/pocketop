@@ -17,10 +17,10 @@ import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 
 /**
- * 폰 게스트가 연 주소를 받는 곳 (#139, #14 스펙 17): abstract 소켓 {@code @pocketop-open}.
+ * 폰 게스트가 연 주소를 받는 곳 (스펙 17): abstract 소켓 {@code @pocketop-open}.
  * 게스트의 BROWSER(= /usr/local/bin/pocketop-open, 원본 guest/assets/linux/pocketop-open)가 xdg-open·BROWSER 로 연 주소를 한 줄 보내고
  * 답 한 줄을 받는다. abstract 소켓은 폰의 다른 앱도 붙을 수 있어 Pocketop 과 같은 uid(= 게스트 프로세스)만 받는다.
- * 받은 주소는 메인 스레드에서 {@link Opener} 로 넘긴다 (모니터의 게스트 브라우저 새 탭, #355). 열 수 있는 주소인지는 그쪽이 본다.
+ * 받은 주소는 메인 스레드에서 {@link Opener} 로 넘긴다 (모니터의 게스트 브라우저 새 탭). 열 수 있는 주소인지는 그쪽이 본다.
  */
 public final class GuestOpen {
     static final String TAG = "PocketopWeb";
@@ -29,15 +29,28 @@ public final class GuestOpen {
     /** 한 요청의 상한: 주소 한 줄 */
     static final int MAX = 8192;
 
-    /** 메인 스레드에서 불린다 */
-    public interface Opener { void open(String url); }
+    /** 받은 주소를 여는 쪽 ({@link BrowserOpen#open}). 메인 스레드에서 불린다. */
+    public interface Opener {
+        /**
+         * 주소를 폰의 브라우저로 연다.
+         *
+         * @param url 게스트가 보낸 주소 한 줄 ({@value #MAX} 자 이하)
+         */
+        void open(String url);
+    }
 
     private final Opener opener;
     private final Handler main = new Handler(Looper.getMainLooper());
     private Thread thread;
 
+    /**
+     * 소켓 받기를 만든다. 듣기는 {@link #start} 부터다.
+     *
+     * @param opener 받은 주소를 넘길 곳 (메인 스레드에서 부른다)
+     */
     public GuestOpen(Opener opener) { this.opener = opener; }
 
+    /** abstract 소켓 {@value #SOCKET} 을 열고 듣는 스레드를 띄운다. 두 번째부터는 아무것도 하지 않는다. */
     public void start() {
         if (thread != null) return;
         thread = new Thread(this::serve, "pocketop-open");
@@ -65,7 +78,8 @@ public final class GuestOpen {
                 continue;
             }
             try (LocalSocket c = s) {
-                handle(c);
+                // 답은 게스트의 pocketop-open 이 터미널에 찍는다: 터미널 글은 영어만 (결정 128)
+                Texts.inTerminal(() -> { handle(c); return null; });
             } catch (IOException e) {
                 Log.w(TAG, "@" + SOCKET + " 요청 실패", e);
             }

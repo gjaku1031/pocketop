@@ -27,15 +27,15 @@ class RemovedAppsTest(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.root = self.tmp.name
         self.put(ra.MARK, "pack=x\nlook=ubuntu\n")
-        self.put(ra.APPS, "# ubuntu-r1-rc7-desktop\nkate\nfirefox\nelisa\nkmines\n")
-        self.put(ra.PACK_NAMES, "kate\nfirefox\nelisa\nplasma-workspace\nkwin-wayland\nsnapd\nbluedevil\nlibfoo\n")
+        self.put(ra.APPS, "# ubuntu-r1-rc7-desktop\nkate\nharuna\nelisa\nkmines\n")
+        self.put(ra.PACK_NAMES, "kate\nharuna\nelisa\nplasma-workspace\nkwin-wayland\nsnapd\nbluedevil\nlibfoo\n")
         # elisa 는 사람이 apt 로 지웠고(설정만 남음), kmines 는 이 팩에 없던 앱, libfoo 는 앱이 아니다
-        self.status(pkg("plasma-workspace"), pkg("kwin-wayland"), pkg("kate"), pkg("firefox"),
+        self.status(pkg("plasma-workspace"), pkg("kwin-wayland"), pkg("kate"), pkg("haruna"),
                     pkg("elisa", "deinstall ok config-files"))
         self.lists(kate=["/usr", "/usr/bin", "/usr/bin/kate", "/usr/share/applications/org.kde.kate.desktop"],
-                   firefox=["/usr/bin/firefox", "/usr/lib/firefox/firefox", "/usr/share/applications/firefox.desktop"])
-        for p in ("usr/bin/kate", "usr/share/applications/org.kde.kate.desktop", "usr/bin/firefox",
-                  "usr/lib/firefox/firefox", "usr/share/applications/firefox.desktop"):
+                   haruna=["/usr/bin/haruna", "/usr/lib/haruna/haruna", "/usr/share/applications/haruna.desktop"])
+        for p in ("usr/bin/kate", "usr/share/applications/org.kde.kate.desktop", "usr/bin/haruna",
+                  "usr/lib/haruna/haruna", "usr/share/applications/haruna.desktop"):
             self.put(p, "x")
 
     def tearDown(self):
@@ -72,18 +72,18 @@ class RemovedAppsTest(unittest.TestCase):
         self.assertIn("Package: bluedevil elisa snapd\nPin: version *\nPin-Priority: -1\n", pin)
 
     def test_깔린_채_파일을_지운_앱도_적는다(self):
-        # S24U 에서 사람이 /usr/lib/firefox·/usr/bin/firefox·firefox.desktop 을 지운 것
-        for p in ("usr/bin/firefox", "usr/lib/firefox/firefox", "usr/share/applications/firefox.desktop"):
+        # 사람이 /usr/lib/haruna·/usr/bin/haruna·haruna.desktop 을 지운 것 (S24U 에서 Firefox 로 겪은 일)
+        for p in ("usr/bin/haruna", "usr/lib/haruna/haruna", "usr/share/applications/haruna.desktop"):
             os.remove(os.path.join(self.root, p))
-        self.assertIn("firefox", self.sync())
+        self.assertIn("haruna", self.sync())
 
     def test_실행_항목만_지운_앱은_지운_것이_아니다(self):
-        os.remove(os.path.join(self.root, "usr/share/applications/firefox.desktop"))
-        self.assertNotIn("firefox", self.sync(), "/usr/bin/firefox 가 남아 있다")
+        os.remove(os.path.join(self.root, "usr/share/applications/haruna.desktop"))
+        self.assertNotIn("haruna", self.sync(), "/usr/bin/haruna 가 남아 있다")
 
     def test_다시_깐_앱은_목록에서_뺀다(self):
         self.sync()
-        self.status(pkg("plasma-workspace"), pkg("kwin-wayland"), pkg("kate"), pkg("firefox"), pkg("elisa"))
+        self.status(pkg("plasma-workspace"), pkg("kwin-wayland"), pkg("kate"), pkg("haruna"), pkg("elisa"))
         self.lists(elisa=["/usr/bin/elisa"])
         self.put("usr/bin/elisa", "x")
         self.assertEqual({"snapd", "bluedevil"}, self.sync())
@@ -151,8 +151,8 @@ class RemovedAppsTest(unittest.TestCase):
         for f in ("snapd.md5sums", "snapd:arm64.postinst", "snapd-glib.list", "python3.list", "python3.12.list"):
             self.put("%s/%s" % (ra.INFO, f), "")
         ra.drop_info(self.root, {"snapd", "python3"})
-        self.assertEqual(["kate.list", "firefox.list", "python3.12.list", "snapd-glib.list"],
-                         [f for f in ("kate.list", "firefox.list", "python3.12.list", "snapd-glib.list", "snapd.md5sums",
+        self.assertEqual(["kate.list", "haruna.list", "python3.12.list", "snapd-glib.list"],
+                         [f for f in ("kate.list", "haruna.list", "python3.12.list", "snapd-glib.list", "snapd.md5sums",
                                       "snapd:arm64.postinst", "python3.list") if self.has("%s/%s" % (ra.INFO, f))])
 
 

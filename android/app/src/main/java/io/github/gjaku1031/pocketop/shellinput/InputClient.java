@@ -1,5 +1,7 @@
 package io.github.gjaku1031.pocketop.shellinput;
 
+import io.github.gjaku1031.pocketop.input.InputCapture.Chord;
+
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -21,11 +23,22 @@ import java.util.function.LongSupplier;
 public final class InputClient implements InputWire.Sink {
     /** 상주에 보내는 길 ({@link InputLink#send}). 연결이 없을 때는 부르지 않는다 */
     public interface Wire {
+        /**
+         * 상주에 바이트를 보낸다. 메인 스레드에서 부르며 막히지 않아야 한다 ({@link InputLink} 가 줄에 넣는다).
+         *
+         * @param bytes 보낼 말 한 마디 ({@link InputWire} 의 꼴, 머리 한 바이트와 인자)
+         */
         void send(byte[] bytes);
     }
 
     /** 안드로이드가 그 이름표로 아는 장치의 번호. 모르면 음수 ({@code input.KeyLocations.deviceFor}) */
     public interface Devices {
+        /**
+         * 안드로이드 장치 번호를 찾는다. 키보드 배열을 그 장치의 것으로 고르는 데 쓴다.
+         *
+         * @param descriptor 상주가 알린 장치의 이름표 ({@code InputDevice.getDescriptor} 와 같은 값)
+         * @return 안드로이드의 장치 id, 안드로이드가 그 장치를 모르면 음수
+         */
         int deviceFor(String descriptor);
     }
 
@@ -34,11 +47,13 @@ public final class InputClient implements InputWire.Sink {
      * 받는 쪽의 말({@link #want})로 바뀐 것은 알리지 않는다: 말한 쪽이 안다
      */
     public interface Listener {
+        /**
+         * 상주의 상태·장치가 바뀌었다. 받은 덩이를 다 푼 뒤 한 번만 부른다 (메인 스레드).
+         *
+         * @param chord 사용자가 놓고 잡는 단축키를 눌렀으면 그 결과 ({@link Chord#GRABBED}·{@link Chord#RELEASED}), 아니면 {@link Chord#NONE}
+         */
         void relayChanged(Chord chord);
     }
-
-    /** 사용자가 놓고 잡는 단축키(Ctrl+Alt+Shift+K)로 키보드를 어떻게 했나. 앱의 말이나 끊김으로 바뀐 상태는 {@link #NONE} 이다 */
-    public enum Chord { NONE, RELEASED, GRABBED }
 
     private static final class Device {
         final int kind;
@@ -75,7 +90,17 @@ public final class InputClient implements InputWire.Sink {
     private Chord chord = Chord.NONE;
     private Runnable onCounts;
 
-    /** @param nanos 단조 시계 ({@code System.nanoTime}: 상주의 사건 시각, uptime ms 와 같은 시계다) */
+    /**
+     * 판단하는 쪽을 만든다. 연결은 아직 없다: {@link #attached} 로 알린다.
+     *
+     * @param wire     상주에 보내는 길
+     * @param lookup   장치 이름표로 안드로이드 장치 번호를 찾는 곳
+     * @param keyboard 받은 키를 안드로이드 키로 바꿔 넣는 쪽
+     * @param mouse    받은 이동·버튼을 모니터 앱에 넘기는 쪽
+     * @param tally    키가 빠지거나 늦는지 세는 곳 (디버그 {@code input} 이 읽는다)
+     * @param nanos    단조 시계 ({@code System.nanoTime}: 상주의 사건 시각, uptime ms 와 같은 시계다)
+     * @param listener 상주가 알린 것이 바뀜을 듣는 쪽
+     */
     public InputClient(Wire wire, Devices lookup, ShellKeyboard keyboard, ShellMouse mouse, InputTally tally, LongSupplier nanos, Listener listener) {
         this.wire = wire;
         this.lookup = lookup;
@@ -87,14 +112,25 @@ public final class InputClient implements InputWire.Sink {
     }
 
     // ================= 읽기 =================
+    /**
+     * 문에 붙어 서로 확인을 마친 연결이 있는지.
+     *
+     * @return {@link #attached} 뒤 {@link #detached} 전이면 참
+     */
     public boolean connected() { return connected; }
 
-    /** 상주가 알린 상태 ({@link InputWire#IDLE}·{@link InputWire#HOLDING}·{@link InputWire#WATCHING}). 연결이 없으면 쉼 */
+    /**
+     * 상주가 알린 상태. 연결이 없으면 쉼이다.
+     *
+     * @return {@link InputWire#IDLE}·{@link InputWire#HOLDING}·{@link InputWire#WATCHING} 가운데 하나
+     */
     public int state() { return state; }
 
     /**
      * 상주가 키보드를 보고 있다 (쥐었거나, 단축키로 놓고 지켜본다): Ctrl+Alt+Shift+K 는 상주가 보고 상태로 알린다.
-     * 열린 장치 가운데 마우스가 아닌 것이 있을 때만이다: 키보드를 하나도 열지 못했으면 그 단축키를 볼 것이 없다
+     * 열린 장치 가운데 마우스가 아닌 것이 있을 때만이다: 키보드를 하나도 열지 못했으면 그 단축키를 볼 것이 없다.
+     *
+     * @return 놓고 잡는 단축키를 상주가 볼 수 있으면 참
      */
     public boolean seesKeyboard() {
         boolean asked = state == InputWire.WATCHING || (state == InputWire.HOLDING && (told & (InputWire.KEYBOARD | InputWire.WATCH_KEYBOARD)) != 0);
@@ -103,20 +139,30 @@ public final class InputClient implements InputWire.Sink {
         return asked && open > mice;
     }
 
-    /** 상주가 키보드를 독점해 그 키가 이 길로 온다 */
+    /**
+     * 상주가 키보드를 독점해 그 키가 이 길로 오는지. 놓으라고 한 장치는 빼고 센다.
+     *
+     * @return 독점한 키보드가 하나라도 있으면 참
+     */
     public boolean holdsKeyboard() {
         if (state != InputWire.HOLDING) return false;
         for (Device d : devices.values()) if (d.keyboard() && !d.let) return true;
         return false;
     }
 
-    /** 눌러 둔 키나 버튼이 있다 */
+    /**
+     * 이 길로 눌러 둔 것이 남았는지. 잡기를 끌 때 떼야 할 것이 있는지 보는 데 쓴다.
+     *
+     * @return 눌러 둔 키나 버튼이 있으면 참
+     */
     public boolean anyDown() { return keyboard.anyDown() || mouse.anyDown(); }
 
     // ================= 받는 쪽의 말 =================
     /**
-     * 그 종류를 쥐어 달라 ({@link InputWire#HOLD} 의 비트, 0 = 모두 놓아라). 연결이 없으면 적어 두었다가 붙을 때 말한다. 같은 말은
-     * 되풀이하지 않는다. 지켜보던 키보드를 쥐려면 놓으라고 한 뒤에 말한다: 그래야 상주가 쥔다 (멈춘 앱이 사용자의 단축키를 뒤집지 못하게)
+     * 그 종류를 쥐어 달라고 상주에 말한다. 연결이 없으면 적어 두었다가 붙을 때 말한다. 같은 말은
+     * 되풀이하지 않는다. 지켜보던 키보드를 쥐려면 놓으라고 한 뒤에 말한다: 그래야 상주가 쥔다 (멈춘 앱이 사용자의 단축키를 뒤집지 못하게).
+     *
+     * @param kinds {@link InputWire#KEYBOARD}·{@link InputWire#MOUSE}·{@link InputWire#WATCH_KEYBOARD} 비트, 0 = 모두 놓아라
      */
     public void want(int kinds) {
         wanted = kinds;
@@ -137,7 +183,11 @@ public final class InputClient implements InputWire.Sink {
         if ((kinds & InputWire.WATCH_KEYBOARD) != 0) state = InputWire.WATCHING;   // 상주가 곧 그렇게 알린다
     }
 
-    /** 이 길로 눌러 둔 그 종류의 키·버튼을 지금 뗀다. 받는 쪽이 잡기를 끄기 전에 부른다: 끈 뒤의 뗌은 모니터 앱에 닿지 않는다 */
+    /**
+     * 이 길로 눌러 둔 그 종류의 키·버튼을 지금 뗀다. 받는 쪽이 잡기를 끄기 전에 부른다: 끈 뒤의 뗌은 모니터 앱에 닿지 않는다.
+     *
+     * @param kinds 뗄 종류 ({@link InputWire#KEYBOARD}·{@link InputWire#MOUSE} 비트)
+     */
     public void lift(int kinds) {
         if ((kinds & InputWire.KEYBOARD) != 0) keyboard.releaseAll(nowMs());
         if ((kinds & InputWire.MOUSE) != 0) mouse.releaseAll(nanos.getAsLong());
@@ -146,14 +196,25 @@ public final class InputClient implements InputWire.Sink {
     /** 살아 있다고 말한다. 메인 스레드의 시계가 1초마다 부른다: 메인이 멈추면 이 말도 멈춰 상주가 놓는다 */
     public void alive() { if (connected) send(InputWire.ALIVE); }
 
-    /** 상주의 누적 수를 묻는다. 답이 오면 then (연결이 없거나 끊기면 부르지 않는다) */
+    /**
+     * 상주의 누적 수를 묻는다. 앞의 물음이 답을 받기 전에 다시 물으면 앞의 then 은 부르지 않는다.
+     *
+     * @param then 답이 와서 {@link InputTally} 에 넣은 뒤 부른다 (메인 스레드). 연결이 없거나 끊기면 부르지 않는다
+     */
     public void askCounts(Runnable then) {
         if (!connected) return;
         onCounts = then;
         send(InputWire.TALLY);
     }
 
-    /** 폰의 것인 키를 상주가 안드로이드에 넣게 한다 ({@link PhoneKeys#returned}). 연결이 없으면 false */
+    /**
+     * 폰의 것인 키를 상주가 안드로이드에 넣게 한다. 독점한 키보드에서 읽은 볼륨·미디어 키 같은 것이다.
+     *
+     * @param code   안드로이드 키코드 ({@link PhoneKeys#returned} 가 받는 것이어야 한다: 아니면 상주가 끊는다)
+     * @param down   누름이면 참, 뗌이면 거짓
+     * @param repeat 반복 횟수 (255 에서 자른다)
+     * @return 보냈으면 참, 연결이 없으면 거짓
+     */
     public boolean phoneKey(int code, boolean down, int repeat) {
         if (!connected) return false;
         wire.send(InputWire.phoneKey(code, down, repeat));
@@ -175,7 +236,14 @@ public final class InputClient implements InputWire.Sink {
         flush();
     }
 
-    /** 연결이 받은 덩이 하나를 푼다. rxNs = 연결이 받은 때. 형식이 어긋났으면 false: 부른 쪽이 끊는다 */
+    /**
+     * 연결이 받은 덩이 하나를 푼다 (메인 스레드). 다 풀면 {@link #flush} 를 따로 부른다.
+     *
+     * @param b    받은 바이트 (앞의 n 바이트만 쓴다)
+     * @param n    받은 길이
+     * @param rxNs 연결이 받은 때 (단조 시계 ns): 상주 → 연결 → 메인 스레드 사이 걸린 시간을 센다
+     * @return 풀었으면 참, 형식이 어긋났으면 거짓 (부른 쪽이 끊는다)
+     */
     public boolean bytes(byte[] b, int n, long rxNs) {
         this.rxNs = rxNs;
         nowNs = nanos.getAsLong();

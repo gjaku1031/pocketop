@@ -6,7 +6,7 @@ import android.view.ViewTreeObserver;
 import java.util.function.Consumer;
 
 /**
- * 글 칸이 키보드를 받을 수 있는 동안 (pocketop #155): 칸의 창이 포커스를 쥔 동안이다. 창이 닫히면 끝나고, 창을 둔 채 다른 앱으로 가면 쉬었다가
+ * 글 칸이 키보드를 받을 수 있는 동안: 칸의 창이 포커스를 쥔 동안이다. 창이 닫히면 끝나고, 창을 둔 채 다른 앱으로 가면 쉬었다가
  * 돌아오면 이어진다: 그 사이의 키보드는 '다른 앱을 열어도 모니터로' 가 하려는 대로 모니터의 것이다.
  */
 final class FieldHold implements ViewTreeObserver.OnWindowFocusChangeListener {

@@ -9,7 +9,7 @@ import org.junit.jupiter.api.Test;
 /** 폰을 다시 켠 뒤 무선 디버깅을 다시 켜는 규칙 (#18) */
 class WirelessReturnTest {
     private static final class Fake implements WirelessReturn.Phone {
-        boolean use = true, paired = true, on, done, canWrite = true, wifi = true, trusted = true;
+        boolean use = true, paired = true, on, done, canWrite = true, wifi = true, trusted = true, keptOff;
         int turnedOn, asked;
         Runnable waiting, later;
 
@@ -22,6 +22,7 @@ class WirelessReturnTest {
         @Override public void whenWifi(Runnable r) { waiting = r; if (wifi) connect(); }
         @Override public void later(long ms, Runnable r) { later = r; }
         @Override public void ask() { asked++; }
+        @Override public boolean keptOff() { return keptOff; }
 
         void connect() { Runnable r = waiting; waiting = null; if (r != null) r.run(); }
         void settle() { Runnable r = later; later = null; if (r != null) r.run(); }
@@ -82,6 +83,24 @@ class WirelessReturnTest {
         phone.trusted = false;
         new WirelessReturn(phone).start();
         phone.use = false;
+        phone.settle();
+        assertEquals(0, phone.asked);
+    }
+
+    @Test void 스스로_끄기가_꺼_두었고_상주가_살면_켜지도_알리지도_않는다() {
+        // 결정 131: 상주가 대신하니 켤 까닭이 없다. 앱만 다시 뜬 폰(부팅 뒤 처음 시작)에서
+        phone.keptOff = true;
+        phone.canWrite = false;   // 켤 일이 있었다면 알렸을 폰
+        new WirelessReturn(phone).start();
+        phone.settle();
+        assertEquals(0, phone.turnedOn + phone.asked);
+        assertTrue(phone.done, "이번 부팅에는 했다");
+    }
+
+    @Test void 켠_뒤_스스로_끄기가_끄면_켜_달라고_알리지_않는다() {
+        phone.trusted = false;   // 켜졌는지 볼 때 꺼져 있다
+        new WirelessReturn(phone).start();
+        phone.keptOff = true;    // 그사이 상주를 띄우고 스스로 껐다
         phone.settle();
         assertEquals(0, phone.asked);
     }

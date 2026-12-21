@@ -21,10 +21,10 @@ final class InputShell {
      * <li>{@code trap '' HUP}: adbd 는 연결이 끊기면 셸에 SIGHUP 을 보낸다. 무시는 자식이 물려받는다. 세션 분리는 상주가 스스로 한다.</li>
      * <li>{@code sleep 2}: 상주가 뜨고(app_process ≈0.5초) 문을 연 뒤에 상태를 묻는다.</li>
      * </ul>
-     * 토큰은 명령 줄에 남는다: 남의 프로세스의 명령 줄은 셸만 읽는다 (앱은 /proc 에서 남의 프로세스를 보지 못한다)
+     * 비밀은 넘기지 않는다: 상주는 패키지 이름으로 앱의 공개 키를 받고, 제 키는 스스로 만든다 (ADR-0074)
      */
-    static String launch(String apk, String token, int appUid) {
-        return "trap '' HUP; " + main(apk, ShellInputMain.RUN + " " + quote(apk) + " " + quote(token) + " " + appUid)
+    static String launch(String apk, String pkg, int appUid) {
+        return "trap '' HUP; " + main(apk, ShellInputMain.RUN + " " + quote(apk) + " " + quote(pkg) + " " + appUid)
                 + " </dev/null >/dev/null 2>&1 & sleep 2; " + status(apk);
     }
 

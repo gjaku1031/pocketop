@@ -1,6 +1,9 @@
 package io.github.gjaku1031.pocketop.connectrace;
 
+import io.github.gjaku1031.pocketop.door.DoorAuth;
+import io.github.gjaku1031.pocketop.door.TestDoorKeys;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -17,88 +20,89 @@ import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 
-/** 클립보드 문 (#407): 토큰을 아는 쪽끼리만 글이 오가고, 상주는 받은 글을 넣기만 한다 */
+/** 클립보드 문 (#407, ADR-0074): 앱의 키로 서명한 쪽만 글을 보내고, 상주는 받은 글을 넣기만 한다 */
 class ClipDoorTest {
+    private static final String APK = "/data/app/~~x==/io.example-y==/base.apk";
+    private static final String ABOUT = ClipDoor.describe(120, 1000, APK);
     private final List<String> put = new ArrayList<>();
     private final ClipDoor.Setter setter = (t, secret) -> { put.add(t + (secret ? " (비밀)" : "")); return null; };
 
     /** 127.0.0.1 에서 상주 한 연결과 Pocketop 한 번 보내기를 맞붙인다. [Pocketop 쪽 답, 상주 쪽 결과] */
-    private String[] exchange(String serverToken, String clientToken, String text, ClipDoor.Setter s) throws Exception { return exchange(serverToken, clientToken, text, false, s); }
+    private String[] exchange(TestDoorKeys server, TestDoorKeys client, String text, ClipDoor.Setter s) throws Exception { return exchange(server, client, text, false, s); }
 
-    private String[] exchange(String serverToken, String clientToken, String text, boolean secret, ClipDoor.Setter s) throws Exception {
+    private String[] exchange(TestDoorKeys serverKey, TestDoorKeys clientKey, String text, boolean secret, ClipDoor.Setter s) throws Exception {
         try (ServerSocket ss = new ServerSocket(0, 1, InetAddress.getLoopbackAddress())) {
             CompletableFuture<String> server = CompletableFuture.supplyAsync(() -> {
                 try (Socket c = ss.accept()) {
                     c.setSoTimeout(3000);
-                    return ClipDoor.serve(c.getInputStream(), c.getOutputStream(), serverToken, s, () -> { });
+                    return ClipDoor.serve(c.getInputStream(), c.getOutputStream(), serverKey.door(), ss.getLocalPort(), ABOUT, s, () -> { });
                 } catch (IOException e) { return "IOException " + e.getMessage(); }
             });
             String client;
             try (Socket c = new Socket(InetAddress.getLoopbackAddress(), ss.getLocalPort())) {
                 c.setSoTimeout(3000);
-                client = ClipDoor.send(c.getInputStream(), c.getOutputStream(), clientToken, text, secret);
+                client = ClipDoor.send(c.getInputStream(), c.getOutputStream(), clientKey.app(), ss.getLocalPort(), text, secret);
             } catch (IOException e) { client = "IOException " + e.getMessage(); }
             return new String[]{client, server.get(5, TimeUnit.SECONDS)};
         }
     }
 
-    @Test void 토큰이_맞으면_글이_그대로_간다() throws Exception {
-        String token = DoorAuth.newToken();
-        String[] r = exchange(token, token, "한글 😀 line\nend", setter);
+    @Test void 앱의_키로_서명하면_글이_그대로_간다() throws Exception {
+        TestDoorKeys k = TestDoorKeys.make();
+        String[] r = exchange(k, k, "한글 😀 line\nend", setter);
         assertNull(r[0]);
         assertEquals("넣음 " + "한글 😀 line\nend".getBytes("UTF-8").length + "바이트", r[1]);
         assertEquals(List.of("한글 😀 line\nend"), put);
     }
 
     @Test void 비밀이라는_표시도_간다() throws Exception {
-        String token = DoorAuth.newToken();
-        assertNull(exchange(token, token, "암호", true, setter)[0]);
+        TestDoorKeys k = TestDoorKeys.make();
+        assertNull(exchange(k, k, "암호", true, setter)[0]);
         assertEquals(List.of("암호 (비밀)"), put);
     }
 
-    @Test void 토큰을_모르는_앱은_넣지_못한다() throws Exception {
-        String[] r = exchange(DoorAuth.newToken(), DoorAuth.newToken(), "남의 글", setter);
-        assertEquals("거절: 토큰이 맞지 않음", r[1]);
+    @Test void 앱의_키가_아닌_것으로_서명하면_넣지_못한다() throws Exception {
+        String[] r = exchange(TestDoorKeys.make(), TestDoorKeys.make(), "남의 글", setter);
+        assertEquals("거절: 앱의 서명이 아님", r[1]);
         assertTrue(r[0].startsWith("IOException"), r[0]);   // 상주가 끊는다
         assertEquals(List.of(), put);
     }
 
     @Test void 상주가_넣지_못하면_까닭이_Pocketop_에_온다() throws Exception {
-        String token = DoorAuth.newToken();
-        String[] r = exchange(token, token, "글", (t, secret) -> "setPrimaryClip 이 SecurityException 를 던짐");
+        TestDoorKeys k = TestDoorKeys.make();
+        String[] r = exchange(k, k, "글", (t, secret) -> "setPrimaryClip 이 SecurityException 를 던짐");
         assertEquals("상주가 넣지 못함: setPrimaryClip 이 SecurityException 를 던짐", r[0]);
     }
 
     @Test void 상주를_흉내내는_것에는_글을_보내지_않는다() throws Exception {
-        // 상주가 죽은 뒤 그 포트를 다른 앱이 잡았다: 토큰을 모르니 증명을 못 하고, Pocketop 은 길이·글을 보내지 않는다
-        String token = DoorAuth.newToken();
+        // 상주가 죽은 뒤 그 포트를 다른 앱이 잡았다: 문 토큰을 모르니 제 증명을 못 하고, Pocketop 은 길이·글을 보내지 않는다
         java.io.ByteArrayOutputStream sent = new java.io.ByteArrayOutputStream();
         InputStream fake = new java.io.ByteArrayInputStream(
-                ("POCKETOPCLIP1 00112233445566778899aabbccddeeff\n" + "0".repeat(64) + "\n").getBytes("UTF-8"));
-        String r = ClipDoor.send(fake, sent, token, "비밀번호", true);
+                (ClipDoor.HELLO + " 00112233445566778899aabbccddeeff\n" + "0".repeat(64) + "\n").getBytes("UTF-8"));
+        String r = ClipDoor.send(fake, sent, TestDoorKeys.make().app(), 40000, "비밀번호", true);
         assertTrue(r.startsWith("상주를 확인하지 못함"), r);
-        assertEquals(1, sent.toString("UTF-8").split("\n").length, "nonce·증명 한 줄만 보냈다");
+        assertEquals(1, sent.toString("UTF-8").split("\n").length, "nonce·서명 한 줄만 보냈다");
         assertTrue(!sent.toString("UTF-8").contains("비밀번호"));
     }
 
     @Test void 상주가_아닌_것이_답하면_멈춘다() throws IOException {
         OutputStream sink = new java.io.ByteArrayOutputStream();
-        String r = ClipDoor.send(new java.io.ByteArrayInputStream("HTTP/1.1 400\n".getBytes("UTF-8")), sink, "t", "글", false);
-        assertEquals("상주가 아닌 것이 답함", r);
+        String r = ClipDoor.send(new java.io.ByteArrayInputStream("HTTP/1.1 400\n".getBytes("UTF-8")), sink, TestDoorKeys.make().app(), 1, "글", false);
+        assertTrue(r.startsWith("상주가 아닌 것이 답함"), r);
     }
 
     /** 상주 한 연결에 손으로 짠 Pocketop 쪽을 붙인다: client 가 소켓 스트림으로 말하고, 상주 쪽 결과를 돌려준다 */
-    private String serveAgainst(String token, ClientScript client) throws Exception {
+    private String serveAgainst(TestDoorKeys k, ClientScript client) throws Exception {
         try (ServerSocket ss = new ServerSocket(0, 1, InetAddress.getLoopbackAddress())) {
             CompletableFuture<String> server = CompletableFuture.supplyAsync(() -> {
                 try (Socket c = ss.accept()) {
                     DoorAuth.Deadline d = new DoorAuth.Deadline(c, 1000);
-                    return ClipDoor.serve(d.in(), c.getOutputStream(), token, setter, () -> d.extend(1000));
+                    return ClipDoor.serve(d.in(), c.getOutputStream(), k.door(), ss.getLocalPort(), ABOUT, setter, () -> d.extend(1000));
                 } catch (IOException e) { return "IOException " + e.getClass().getSimpleName(); }
             });
             try (Socket c = new Socket(InetAddress.getLoopbackAddress(), ss.getLocalPort())) {
                 c.setSoTimeout(5000);
-                client.talk(new java.io.BufferedReader(new java.io.InputStreamReader(c.getInputStream(), "UTF-8")), c.getOutputStream());
+                client.talk(new java.io.BufferedReader(new java.io.InputStreamReader(c.getInputStream(), "UTF-8")), c.getOutputStream(), ss.getLocalPort());
             } catch (IOException e) {
                 // 상주가 끊었다
             }
@@ -106,25 +110,54 @@ class ClipDoorTest {
         }
     }
 
-    interface ClientScript { void talk(java.io.BufferedReader in, OutputStream out) throws Exception; }
+    interface ClientScript { void talk(java.io.BufferedReader in, OutputStream out, int port) throws Exception; }
 
     private static void line(OutputStream out, String s) throws IOException { out.write((s + "\n").getBytes("UTF-8")); out.flush(); }
 
-    @Test void 예전_연결의_증명을_다시_보내도_받지_않는다() throws Exception {
-        // 재생: 지난 연결에서 엿본 Pocketop 의 증명 줄은 그 연결의 상주 nonce 에 묶여 있다
-        String token = DoorAuth.newToken();
-        String old = "00112233445566778899aabbccddeeff " + DoorAuth.mac(token, "c" + "ffeeddccbbaa99887766554433221100");
-        String r = serveAgainst(token, (in, out) -> { in.readLine(); line(out, old); in.readLine(); });
-        assertEquals("거절: 토큰이 맞지 않음", r);
+    @Test void 예전_연결의_서명을_다시_보내도_받지_않는다() throws Exception {
+        // 재생: 지난 연결에서 엿본 Pocketop 의 서명은 그 연결의 상주 nonce 에 묶여 있다
+        TestDoorKeys k = TestDoorKeys.make();
+        String app = "00112233445566778899aabbccddeeff";
+        String r = serveAgainst(k, (in, out, port) -> {
+            in.readLine();
+            line(out, app + " " + k.signer().sign(DoorAuth.proofText("", "ffeeddccbbaa99887766554433221100", app, port)));
+            in.readLine();
+        });
+        assertEquals("거절: 앱의 서명이 아님", r);
         assertEquals(List.of(), put);
     }
 
+    @Test void 다른_포트의_문에_한_서명은_받지_않는다() throws Exception {
+        // 중계: 옛 포트를 잡은 것이 앱과 새 문 사이에서 말을 나르면, 앱은 제가 붙은(옛) 포트로 서명해 새 문의 포트와 맞지 않는다
+        TestDoorKeys k = TestDoorKeys.make();
+        String app = "00112233445566778899aabbccddeeff";
+        String r = serveAgainst(k, (in, out, port) -> {
+            String nonce = in.readLine().split(" ")[1];
+            line(out, app + " " + k.signer().sign(DoorAuth.proofText("", nonce, app, port + 1)));
+            in.readLine();
+        });
+        assertEquals("거절: 앱의 서명이 아님", r);
+        assertEquals(List.of(), put);
+    }
+
+    @Test void 다른_문의_이름으로_한_서명은_받지_않는다() throws Exception {
+        TestDoorKeys k = TestDoorKeys.make();
+        String app = "00112233445566778899aabbccddeeff";
+        String r = serveAgainst(k, (in, out, port) -> {
+            String nonce = in.readLine().split(" ")[1];
+            line(out, app + " " + k.signer().sign(DoorAuth.proofText("worker", nonce, app, port)));
+            in.readLine();
+        });
+        assertEquals("거절: 앱의 서명이 아님", r);
+    }
+
     @Test void 인증_뒤_이상한_길이는_넣지_않는다() throws Exception {
-        String token = DoorAuth.newToken();
+        TestDoorKeys k = TestDoorKeys.make();
         for (String len : new String[]{"abc", "-5", String.valueOf(ClipDoor.MAX_BYTES + 1)}) {
-            String r = serveAgainst(token, (in, out) -> {
+            String r = serveAgainst(k, (in, out, port) -> {
                 String nonce = in.readLine().split(" ")[1];
-                line(out, "00112233445566778899aabbccddeeff " + DoorAuth.mac(token, "c" + nonce));
+                String app = "00112233445566778899aabbccddeeff";
+                line(out, app + " " + k.signer().sign(DoorAuth.proofText("", nonce, app, port)));
                 in.readLine();
                 line(out, len);
                 in.readLine();
@@ -136,9 +169,8 @@ class ClipDoorTest {
 
     @Test void 느리게_보내는_쪽은_인증_시한에_끊긴다() throws Exception {
         // 한 바이트씩 0.3초마다: 읽을 때마다의 시한(소켓 timeout)으로는 끊기지 않지만 전체 시한(1초)에 끊긴다
-        String token = DoorAuth.newToken();
         long t0 = System.nanoTime();
-        String r = serveAgainst(token, (in, out) -> {
+        String r = serveAgainst(TestDoorKeys.make(), (in, out, port) -> {
             in.readLine();
             for (int i = 0; i < 20; i++) { out.write('0'); out.flush(); Thread.sleep(300); }
         });
@@ -181,7 +213,61 @@ class ClipDoorTest {
 
     @Test void 너무_큰_글은_문을_쓰지_않는다() throws IOException {
         String big = "a".repeat(ClipDoor.MAX_BYTES + 1);
-        String r = ClipDoor.send(new java.io.ByteArrayInputStream(new byte[0]), new java.io.ByteArrayOutputStream(), "t", big, false);
+        String r = ClipDoor.send(new java.io.ByteArrayInputStream(new byte[0]), new java.io.ByteArrayOutputStream(), TestDoorKeys.make().app(), 1, big, false);
         assertTrue(r.startsWith("글이 커서"), r);
+    }
+
+    // ================= 상주에게 묻기: 모니터를 꽂을 때 셸 대신 =================
+    /** 127.0.0.1 에서 상주 한 연결(server 의 공개 키)에 Pocketop 이 묻는다 (client 의 키로 서명). [Pocketop 이 받은 답, 상주 쪽 결과] */
+    private String[] askAgainst(TestDoorKeys serverKey, TestDoorKeys client) throws Exception {
+        try (ServerSocket ss = new ServerSocket(0, 1, InetAddress.getLoopbackAddress())) {
+            CompletableFuture<String> server = CompletableFuture.supplyAsync(() -> {
+                try (Socket c = ss.accept()) {
+                    c.setSoTimeout(3000);
+                    return ClipDoor.serve(c.getInputStream(), c.getOutputStream(), serverKey.door(), ss.getLocalPort(), ABOUT, setter, () -> { });
+                } catch (IOException e) { return "IOException " + e.getMessage(); }
+            });
+            String about = ClipDoor.ask(ss.getLocalPort(), client.app());
+            return new String[]{about, server.get(5, TimeUnit.SECONDS)};
+        }
+    }
+
+    @Test void 상주의_문이_답하면_시작_인자를_알려_주고_글은_넣지_않는다() throws Exception {
+        TestDoorKeys k = TestDoorKeys.make();
+        String[] r = askAgainst(k, k);
+        assertEquals(ABOUT, r[0]);
+        assertEquals("물음에 답함", r[1]);
+        assertEquals(List.of(), put);
+        assertTrue(ClipDoor.same(r[0], 120, 1000, APK), "같으면 셸에 붙지 않는다");
+        assertFalse(ClipDoor.same(r[0], 144, 1000, APK), "목표가 바뀌었으면 셸로 다시 띄운다");
+        assertFalse(ClipDoor.same(r[0], 120, 1000, "/data/app/~~new==/base.apk"), "업데이트로 APK 가 바뀌었으면 셸로");
+    }
+
+    @Test void 공개_키가_다르면_답을_믿지_않는다() throws Exception {
+        String[] r = askAgainst(TestDoorKeys.make(), TestDoorKeys.make());
+        assertNull(r[0]);
+        assertFalse(ClipDoor.same(r[0], 120, 1000, APK));
+    }
+
+    @Test void 문이_답하지_않으면_셸_길로() throws Exception {
+        assertNull(ClipDoor.ask(-1, TestDoorKeys.make().app()), "포트 파일이 없다");
+        int closed;
+        try (ServerSocket ss = new ServerSocket(0, 1, InetAddress.getLoopbackAddress())) { closed = ss.getLocalPort(); }
+        assertNull(ClipDoor.ask(closed, TestDoorKeys.make().app()), "상주가 죽어 아무도 듣지 않는다");
+    }
+
+    @Test void 앞_판_HMAC_상주는_셸_길로() throws Exception {
+        // 앞 판의 상주: 첫 줄 머리가 POCKETOPCLIP1 이다. 새 앱은 문이 아닌 것으로 보고 셸로 갈아 끼운다
+        String token = TestDoorKeys.legacyToken();
+        try (ServerSocket ss = new ServerSocket(0, 1, InetAddress.getLoopbackAddress())) {
+            CompletableFuture<Void> old = CompletableFuture.runAsync(() -> {
+                try (Socket c = ss.accept()) {
+                    c.setSoTimeout(3000);
+                    TestDoorKeys.serveLegacy(c.getInputStream(), c.getOutputStream(), token, "POCKETOPCLIP1", "");
+                } catch (IOException e) { /* 끊김 */ }
+            });
+            assertNull(ClipDoor.ask(ss.getLocalPort(), TestDoorKeys.make().app()));
+            old.get(5, TimeUnit.SECONDS);
+        }
     }
 }

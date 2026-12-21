@@ -13,6 +13,10 @@ import android.util.Log;
 
 import io.github.gjaku1031.pocketop.R;
 import io.github.gjaku1031.pocketop.pacesetter.PhoneShell;
+import io.github.gjaku1031.pocketop.shellworker.ShellWorker;
+import io.github.gjaku1031.pocketop.shellworker.WorkerDoor;
+import io.github.gjaku1031.pocketop.shellworker.WorkerRequest;
+import io.github.gjaku1031.pocketop.shellworker.WorkerVerb;
 import io.github.gjaku1031.pocketop.text.Texts;
 
 import java.io.File;
@@ -23,23 +27,31 @@ import java.util.HashMap;
 import java.util.Map;
 
 /**
- * 폰 사용량 패널(#283)의 폰 쪽 수를 {@link #PERIOD_MS} 마다 모은다. 루트 없이:
+ * 폰 사용량 패널의 폰 쪽 수를 {@link #PERIOD_MS} 마다 모은다. 루트 없이:
  * <ul>
  * <li>앱이 바로 읽는 것: Pocketop uid 의 프로세스(/proc/&lt;pid&gt;/stat·statm — hidepid 라 제 uid 것만 보인다), /proc/meminfo,
  *   KGSL gpubusy, 삼성 AP 서미스터, PowerManager 열 상태.
- *   (데스크탑 컴포지터의 fps·끊김은 #464 에서 뺐다: 데스크탑이 화면이 바뀔 때만 그리는 것까지 끊김으로 세어 부정확했다)</li>
- * <li>셸 권한으로만 읽히는 것 (/proc/stat, dumpsys gpu --gpuwork, dumpsys thermalservice): {@link PhoneShell} 이 폰에서 셸 고리
- *   ({@link ShellUsage#script})를 돌려 같은 주기로 받는다. 페어링이 없거나 무선 디버깅이 꺼져 있으면 그 칸은 '—'.</li>
+ *   (데스크탑 컴포지터의 fps·끊김은 뺐다: 데스크탑이 화면이 바뀔 때만 그리는 것까지 끊김으로 세어 부정확했다)</li>
+ * <li>셸 권한으로만 읽히는 것 (/proc/stat, dumpsys gpu --gpuwork, dumpsys thermalservice): 일꾼 상주가 살아 있으면 표본마다 그에게 묻고
+ *   (ADR-0073), 아니면 {@link PhoneShell} 이 폰에서 셸 고리({@link ShellUsage#script})를 돌려 같은 주기로 받는다. 둘 다 없으면 그 칸은 '—'.</li>
  * </ul>
  * 모으기는 뒷 스레드("pocketop-usage", 가장 낮은 우선순위)에서 하고, 표본은 메인 스레드의 {@link Listener} 로 넘긴다:
- * 폰 화면이 모니터 박자를 다투지 않게 그리기는 표본마다 한 번뿐이다 (#283 정한 것). 보이는 동안만 돈다 ({@link #start}·{@link #stop}).
+ * 폰 화면이 모니터 박자를 다투지 않게 그리기는 표본마다 한 번뿐이다. 보이는 동안만 돈다 ({@link #start}·{@link #stop}).
  */
 public final class UsageSampler {
     public static final String TAG = "PocketopUsage";
-    /** 갱신 주기 (#283: 1~2초) */
+    /** 갱신 주기 (1~2초면 패널로 충분하다고 정했다) */
     public static final long PERIOD_MS = 2_000;
 
-    public interface Listener { void onUsage(UsageSnapshot s); }
+    /** 표본을 받는 쪽 (폰 화면 위젯 {@code widget.WidgetSources}) */
+    public interface Listener {
+        /**
+         * 새 표본이 모였다. 메인 스레드에서 {@link #PERIOD_MS} 마다.
+         *
+         * @param s 이번 표본 (null 아님, 모르는 값은 NaN·-1·null)
+         */
+        void onUsage(UsageSnapshot s);
+    }
 
     private static HandlerThread thread;
 
@@ -68,12 +80,20 @@ public final class UsageSampler {
     private final Map<Integer, Long> procTicks = new HashMap<>();
     private final Map<Integer, Boolean> guestPid = new HashMap<>();
     private long lastSampleNs;
+    /** 이번에 보이는 동안 셸 고리로 간다 (일꾼 상주에 닿지 못했다) */
+    private boolean shellStarted;
 
     // 셸 스레드가 쓰고 뒷 스레드가 읽는다
     private float shCpu = Float.NaN, shGpu = Float.NaN, shAp = Float.NaN, shSkin = Float.NaN;
     private long shAtMs;
     private String shNote = Texts.get(R.string.shell_connecting);
 
+    /**
+     * 모을 준비만 한다. 돌리기는 {@link #start} 부터.
+     *
+     * @param c        아무 Context. 그 앱 Context 만 쥔다
+     * @param listener 표본을 받을 곳 (메인 스레드)
+     */
     public UsageSampler(Context c, Listener listener) {
         app = c.getApplicationContext();
         this.listener = listener;
@@ -88,7 +108,7 @@ public final class UsageSampler {
     public void start() {
         if (running) return;
         running = true;
-        shell.start(ShellUsage.script(Process.myUid(), (int) (PERIOD_MS / 1000)), shellOut);
+        // 셸 고리는 일꾼 상주에 닿지 못할 때만 띄운다 (sample 이 정한다)
         // 멈춘 동안의 평균이 아니라 지금부터 센다
         bg.post(() -> { procTicks.clear(); lastSampleNs = 0; });
         bg.post(tick);
@@ -100,6 +120,8 @@ public final class UsageSampler {
         running = false;
         bg.removeCallbacks(tick);
         shell.stop();
+        // 다음에 보일 때 일꾼 상주부터 다시 본다
+        bg.post(() -> { if (!running) shellStarted = false; });
     }
 
     private final PhoneShell.Output shellOut = new PhoneShell.Output() {
@@ -118,7 +140,7 @@ public final class UsageSampler {
         @Override public void state(String why) {
             String before;
             synchronized (UsageSampler.this) { before = shNote; }
-            // 못 붙은 까닭은 바뀔 때만 (#456): 폰 셸은 30초마다 다시 붙어 보아 같은 줄이 하루 500줄 넘게 쌓였다
+            // 못 붙은 까닭은 바뀔 때만: 폰 셸은 30초마다 다시 붙어 보아 같은 줄이 하루 500줄 넘게 쌓였다
             if (why == null) Log.i(TAG, "셸 붙음");
             else if (!why.equals(before)) Log.i(TAG, "셸: " + why);
             shellUsage.reset();
@@ -129,10 +151,34 @@ public final class UsageSampler {
         }
     };
 
+    // ================= 일꾼 상주 (뒷 스레드) =================
+    /**
+     * 셸 권한으로만 읽히는 묶음을 일꾼 상주에게 한 번 묻는다 (ADR-0073): 패널이 보이는 동안 표본마다 한 번. 상주는 스스로 재지 않는다.
+     * 닿지 않으면 예전처럼 폰에서 셸 고리를 띄우고, 패널이 다시 보일 때까지 그 길로 간다
+     */
+    private void askWorker() {
+        WorkerDoor.Reply r = ShellWorker.of(app).call(WorkerRequest.of(WorkerVerb.USAGE));
+        if (!r.reached()) {
+            shellStarted = true;
+            shellUsage.reset();
+            shell.start(ShellUsage.script(Process.myUid(), (int) (PERIOD_MS / 1000)), shellOut);
+            return;
+        }
+        if (r.limited() || r.busy()) return;   // 횟수를 넘었거나 상주가 앞 일(메모리 정리)을 하는 중: 다음 표본에 다시
+        if (!r.ok()) {
+            // 까닭은 로그로만 (화면에는 셸이 끝났을 때와 같은 글)
+            Log.i(TAG, "일꾼 상주가 사용량을 못 읽음: " + r.why());
+            shellOut.state(Texts.get(R.string.shell_ended));
+            return;
+        }
+        for (String line : r.out().split("\n")) shellOut.line(line);
+    }
+
     // ================= 모으기 (뒷 스레드) =================
     private void sample() {
         if (!running) return;
         long t0 = SystemClock.elapsedRealtimeNanos();
+        if (!shellStarted) askWorker();
         UsageSnapshot s = new UsageSnapshot();
         try {
             readProcesses(s, t0);

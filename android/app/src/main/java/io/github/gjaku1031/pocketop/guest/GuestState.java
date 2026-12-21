@@ -9,12 +9,14 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 
 /**
- * 게스트가 어디까지 설치됐는지, rootfs 에 남긴 표시 파일로 읽는다 (#230, ADR-0024). 앱이 죽었다 켜져도 디스크가 답이다.
+ * 게스트가 어디까지 설치됐는지, rootfs 에 남긴 표시 파일로 읽는다 (ADR-0024). 앱이 죽었다 켜져도 디스크가 답이다.
  * <pre>
  * var/lib/pocketop/base               앱이 공식 base 로 만든 rootfs 면 그 판 이름 (없으면 예전에 손으로 넣은 rootfs)
  * var/lib/pocketop/guest-rev          pocketop-guest-setup 이 끝까지 돈 게스트 판
  * usr/local/share/pocketop/guest-rev  이 APK 가 바라는 게스트 판 (GuestFiles 가 넣는다)
  * var/lib/pocketop/desktop-installed  pocketop-desktop-install 이 끝까지 돈 표시: 줄마다 pack=·kde=·kwin=·mesa= (예전 것은 팩 이름이나 날짜 한 줄)
+ * var/lib/pocketop/wine-installed     pocketop-wine-install 이 끝까지 돈 표시 (깔린 Hangover 의 판). pocketop-wine-remove 가 먼저 지운다
+ * var/lib/pocketop/wine-fex           pocketop-wine-install 이 적는 x86 번역기: "fex-emu-wine 판" | "hangover 판" (공식 FEX 를 받지 못해 Hangover 의 것으로 둠)
  * </pre>
  */
 public final class GuestState {
@@ -36,6 +38,10 @@ public final class GuestState {
     public final boolean desktopUnpacked;
     /** 데스크탑을 지울 수 있다: 깔 때 적은 패키지 목록이 있다 (pocketop-desktop-remove). 이 목록을 적기 전에 깐 데스크탑에는 없다 */
     public final boolean desktopRemovable;
+    /** Wine 이 다 깔렸다 (pocketop-wine-install 이 끝까지 돈 표시). Wine 은 데스크탑의 일부다: 켜고 끄는 스위치는 없다 */
+    public final boolean wine;
+    /** 어느 x86 번역기로 도나: "fex-emu-wine 판" | "hangover 판". 적힌 것이 없으면 null (Wine 이 꺼졌거나 이 표시 전에 켬) */
+    public final String wineFex;
 
     private GuestState(File root, boolean installed) {
         this.installed = installed;
@@ -45,8 +51,26 @@ public final class GuestState {
         desktop = desktopLine(read(new File(root, "var/lib/pocketop/desktop-installed")));
         desktopUnpacked = new File(root, "usr/bin/startplasma-wayland").isFile();
         desktopRemovable = new File(root, "var/lib/pocketop/desktop-packages").isFile();
+        wine = new File(root, "var/lib/pocketop/wine-installed").isFile();
+        wineFex = read(new File(root, "var/lib/pocketop/wine-fex"));
     }
 
+    /**
+     * Hangover 가 지금 깔려 있다 (dpkg 상태의 "… ok installed", apt-mark hold 한 것도). 앱의 스위치로 켰으면 {@link #wine} 과 같고, 0.5.5 의 확장(wine·kakaotalk)이 깔았으면 이것만 참이다:
+     * 그런 폰도 Windows 프로그램 준비가 감싸개·FEX·글꼴을 마저 깔고 앱의 표시를 적는다 (12-20 S24U).
+     * {@code info/*.list} 파일은 지운 뒤에도 남을 수 있어(conffiles) 상태 파일을 본다. 수 MB 를 흘려 읽으므로 뒷 스레드에서
+     * @param root 게스트 rootfs
+     * @return 깔려 있다
+     */
+    public static boolean hangoverInstalled(File root) {
+        return DpkgStatus.installed(new File(root, "var/lib/dpkg/status"), "hangover-wine");
+    }
+
+    /**
+     * 지금 앱의 rootfs 에서 설치 표시 파일들을 읽는다 (디스크를 읽는다).
+     *
+     * @return 읽은 상태. 앱 Context 가 없으면(단위 시험) 설치 안 된 것
+     */
     public static GuestState read() {
         // 앱 Context 가 없으면(단위 테스트) 설치 안 된 것으로
         if (LinuxRuntime.context() == null) return new GuestState(new File("/nonexistent"), false);
@@ -55,24 +79,47 @@ public final class GuestState {
 
     static GuestState read(File root, boolean installed) { return new GuestState(root, installed); }
 
-    /** 1단계가 끝났다: 터미널을 쓸 수 있다. 예전에 손으로 넣은 rootfs 는 판 기록이 없어도 끝난 것으로 본다 */
+    /**
+     * 1단계가 끝났는지: 터미널을 쓸 수 있다. 예전에 손으로 넣은 rootfs 는 판 기록이 없어도 끝난 것으로 본다.
+     *
+     * @return 끝났으면 true
+     */
     public boolean stage1Done() { return installed && (base == null || rev > 0); }
 
-    /** 1단계를 하다 끊겼다 (base 는 풀렸는데 pocketop-guest-setup 이 끝나지 않음) */
+    /**
+     * 1단계를 하다 끊겼는지 (base 는 풀렸는데 pocketop-guest-setup 이 끝나지 않음).
+     *
+     * @return 끊겼으면 true
+     */
     public boolean stage1Interrupted() { return installed && base != null && rev == 0; }
 
-    /** APK 가 새 게스트 판을 들고 왔다: '우분투 갱신'으로 pocketop-guest-setup 을 다시 돌릴 때 */
+    /**
+     * APK 가 새 게스트 판을 들고 왔는지: 그러면 '우분투 갱신'으로 pocketop-guest-setup 을 다시 돌릴 때다.
+     *
+     * @return 1단계가 끝났고 APK 의 판이 깔린 판보다 높으면 true
+     */
     public boolean refreshNeeded() { return stage1Done() && wantedRev > rev; }
 
+    /**
+     * 2단계(데스크탑)가 끝까지 됐는지: 팩이 풀렸고 마무리 표시가 있다.
+     *
+     * @return 됐으면 true
+     */
     public boolean desktopDone() { return installed && desktop != null && desktopUnpacked; }
 
     /**
      * 데스크탑 타일로 띄울 수 있다. 앱이 만든 rootfs 는 마무리까지 끝나야 하고, 예전에 손으로 넣은 rootfs 는
      * 표시 파일이 없을 수도 있어 데스크탑이 풀려 있기만 하면 된다 (쓰던 사람의 타일을 막지 않는다)
+     *
+     * @return 띄울 수 있으면 true
      */
     public boolean desktopUsable() { return installed && desktopUnpacked && (base == null || desktop != null); }
 
-    /** 데스크탑 팩을 풀다가, 또는 마무리하다 끊겼다 */
+    /**
+     * 데스크탑 팩을 풀다가, 또는 마무리하다 끊겼는지.
+     *
+     * @return 끊겼으면 true
+     */
     public boolean desktopInterrupted() { return installed && desktopUnpacked && desktop == null; }
 
     /** desktop-installed 의 내용 → 보여 줄 한 줄 */

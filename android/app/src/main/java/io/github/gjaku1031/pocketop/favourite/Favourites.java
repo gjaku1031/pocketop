@@ -21,13 +21,23 @@ public final class Favourites {
 
     private Favourites(List<Favourite> all) { this.all = List.copyOf(all); }
 
-    /** 저장된 글의 목록. 읽을 수 없는 것은 빈 목록 */
+    /**
+     * 저장된 글의 목록. 읽을 수 없는 것은 빈 목록
+     *
+     * @param saved 설정에 저장된 JSON 글 (null·빈 글이면 빈 목록)
+     * @return 목록
+     */
     public static Favourites of(String saved) {
         List<Favourite> read = read(saved);
         return new Favourites(read == null ? List.of() : read);
     }
 
-    /** 저장할 수 있는 글: 모두 읽히고 번호가 겹치지 않는다 */
+    /**
+     * 저장할 수 있는 글: 모두 읽히고 번호가 겹치지 않는다
+     *
+     * @param saved 저장하려는 JSON 글 (가져온 백업 포함)
+     * @return 저장할 수 있으면 참
+     */
     public static boolean valid(String saved) { return read(saved) != null; }
 
     private static List<Favourite> read(String saved) {
@@ -51,6 +61,11 @@ public final class Favourites {
         return out;
     }
 
+    /**
+     * 설정에 저장할 JSON 글로 바꾼다.
+     *
+     * @return JSON 배열 글
+     */
     public String save() {
         JSONArray a = new JSONArray();
         try {
@@ -66,32 +81,68 @@ public final class Favourites {
         return a.toString();
     }
 
+    /**
+     * 모든 타일.
+     *
+     * @return 바꿀 수 없는 목록
+     */
     public List<Favourite> all() { return all; }
 
+    /**
+     * 더 만들 수 없는지.
+     *
+     * @return {@value #MAX} 개가 찼으면 참
+     */
     public boolean full() { return all.size() >= MAX; }
 
-    /** 그 타일. 그새 지워졌으면 null */
+    /**
+     * 그 타일. 그새 지워졌으면 null
+     *
+     * @param id 타일 id
+     * @return 그 타일 또는 null
+     */
     public Favourite find(String id) {
         for (Favourite f : all) if (f.id().equals(id)) return f;
         return null;
     }
 
-    /** 새 타일에 줄 번호 */
+    /**
+     * 새 타일에 줄 번호
+     *
+     * @return 지금 가장 큰 번호 + 1 (비었으면 1)
+     */
     public int next() { return all.stream().mapToInt(Favourite::no).max().orElse(0) + 1; }
 
+    /**
+     * 타일 하나를 더한 목록을 만든다.
+     *
+     * @param f 더할 타일 (번호는 {@link #next} 로 받은 것)
+     * @return 새 목록
+     */
     public Favourites with(Favourite f) {
         List<Favourite> s = new ArrayList<>(all);
         s.add(f);
         return new Favourites(s);
     }
 
-    /** 이름·값·아이콘을 바꾼 것으로 갈아 끼운다. 그새 지워졌으면 그대로 */
+    /**
+     * 이름·값·아이콘을 바꾼 것으로 갈아 끼운다. 그새 지워졌으면 그대로
+     *
+     * @param f 바꾼 타일 (같은 번호의 것을 갈아 끼운다)
+     * @return 새 목록
+     */
     public Favourites replaced(Favourite f) {
         List<Favourite> s = new ArrayList<>(all);
         s.replaceAll(x -> x.no() == f.no() ? f : x);
         return new Favourites(s);
     }
 
+    /**
+     * 타일 하나를 뺀 목록을 만든다.
+     *
+     * @param id 뺄 타일 id (없으면 그대로)
+     * @return 새 목록
+     */
     public Favourites without(String id) {
         List<Favourite> s = new ArrayList<>(all);
         s.removeIf(f -> f.id().equals(id));

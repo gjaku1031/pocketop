@@ -2,12 +2,12 @@
 
 [한국어](README.ko.md)
 
-Plug a monitor into your Android phone and work on it like a computer: an Ubuntu desktop (KDE Plasma) on the monitor, and the phone becomes the control pocketop.
+Plug a monitor into your Android phone and work on it like a computer: an Ubuntu desktop (KDE Plasma) on the monitor, and the phone becomes the control panel.
 
 <!-- Photo 1: a monitor with the desktop and the phone screen, in one shot -->
 <!-- Video: plug in, the desktop appears, send the keyboard to the monitor -->
 
-![The phone while it is the control pocketop: tiles for the phone terminal, the Ubuntu desktop, notifications, settings, the market and game streaming](docs/images/home.en.png)
+<!-- Photo: the phone's home screen in 0.6.0 (to be retaken: the old one showed the market tile) -->
 
 **Early days.** It is made by one person and tested on two phones. Expect rough edges, and keep backups of anything you care about.
 
@@ -27,8 +27,8 @@ Tried another phone? Please send a [device report](https://github.com/gjaku1031/
 ## What you need
 
 - A monitor and a USB-C cable that carries video. Look for "video output" or "DP Alt Mode" in the product description; charging cables don't work. For an HDMI monitor, use a USB-C to HDMI adapter that carries video.
-- About 6 GB of free storage. Setup downloads about 1.2 GB, so use Wi-Fi.
-- **Wireless debugging**, a switch in Android's Developer options. Without it Android closes the desktop's programs, so the desktop can't be installed. It is also what makes high refresh rates possible. The phone terminal and game streaming work without it.
+- About 6 GB of free storage. Setup downloads about 1.6 GB (Ubuntu, then the desktop with Wine), so use Wi-Fi.
+- **The program limit lifted.** Otherwise Android closes the desktop's programs, so the desktop can't be installed. On Android 14 and later, turn on "Disable child process restrictions" in Developer options (recommended). On Android 13 and earlier, or on phones where the app can't read that switch, pair **wireless debugging** (another switch in Developer options) instead. Wireless debugging also powers extras such as high refresh rates. The phone terminal and game streaming work without either.
 - A keyboard and a mouse, Bluetooth or USB. The phone does not replace them.
 
 Text input supports **English and Korean only**. Other CJK input methods are not supported.
@@ -38,7 +38,7 @@ Text input supports **English and Korean only**. Other CJK input methods are not
 1. On the phone, open [Releases](https://github.com/gjaku1031/pocketop/releases) and download the `.apk` file. Get it only from this repository.
 2. Open the file. If Android asks, allow your browser or file app to install unknown apps. You can turn that off again afterwards.
 3. Google Play Protect will probably warn you. [What it means, and what to tap](#if-play-protect-blocks-the-app).
-4. Open Pocketop and follow the setup guide. It installs Ubuntu, turns on wireless debugging with you, and installs the desktop.
+4. Open Pocketop and follow the setup guide. It installs Ubuntu, lifts the program limit with you (on Android 14 and later the Developer options switch comes first, then wireless debugging), and installs the desktop.
 5. Plug in the monitor and tap the **Ubuntu desktop** tile. If Samsung DeX starts instead, turn off its auto start (on newer One UI, choose mirroring instead of Extended); the guide shows where.
 
 ### If Play Protect blocks the app
@@ -65,26 +65,27 @@ During 2027 Android will start checking, on every way of installing apps, whethe
 
 The wait exists to protect people from scammers who rush them. If someone is telling you to do this right now, stop. Google describes the steps in its [FAQ](https://developer.android.com/developer-verification/guides/faq). If Pocketop gets registered, you won't need any of this, and this section will say so.
 
-## What it does
+## What the app does
 
-- **Desktop on the monitor.** Ubuntu runs inside the app, without root and without proot, with GPU acceleration on Adreno phones. Firefox is included and `apt` works.
-- **The phone is the control pocketop.** Tiles, a phone terminal, camera, microphone and sound controls, and the place where you allow or refuse risky actions. One key sends the keyboard and mouse to the monitor or to the phone.
+Pocketop does four things: the desktop (with Wine), notifications, the phone screen, and the command line that reaches them. Everything else is yours to do in Ubuntu (next section).
+
+- **Desktop on the monitor.** Ubuntu runs inside the app, without root and without proot, with GPU acceleration on Adreno phones. `apt` works.
+- **Windows programs.** Wine is part of the desktop and is set up with it. Every Windows program goes into one folder, `~/.wine`, and its shortcuts appear in the KDE menu. x86 programs are translated, so they are slower than on a PC, and some don't work yet ([how to install one](docs/UBUNTU.md#wine-으로-windows-프로그램-깔기), Korean).
+- **The phone is the control panel.** Tiles, a phone terminal, camera, microphone and sound controls, and the place where you allow or refuse risky actions. One key sends the keyboard and mouse to the monitor or to the phone.
 - **High refresh rate.** Some phones lock external monitors to 60 Hz. Pocketop can get 120 Hz or more on the ones where a way is known.
 - **Game streaming** from a Windows PC running Apollo (Moonlight compatible).
-- **MCP server in the app**, so an assistant in the Ubuntu guest can change settings, read logs, and make tiles and widgets for your home screen. Risky actions need your approval on the phone.
-- **Extensions and a market.** See below.
+- **One command line, `pocketop`**, so you, a script or any assistant in the Ubuntu guest can do what the phone screen does: change settings, read logs, open the desktop. `pocketop help` lists everything ([commands](docs/COMMANDS.md), Korean). Each command has a grade: some always work, some need Developer options in Pocketop, and risky ones need your approval on the phone (fingerprint or screen lock). A few things, such as turning on wireless debugging, can only be done on the phone screen.
+- **From another computer.** `pocketop remote open <Host>` opens a tunnel over ssh so a server can call the same commands, with the same grades and a shorter allow list. A notification stays on the phone while it is open ([remote tunnel](docs/REMOTE.md), Korean).
 
-<!-- Photos 2 to 5: the desktop with a few windows, the market, an approval dialog, the phone terminal -->
+<!-- Photos 2 to 4: the desktop with a few windows, an approval dialog, the phone terminal -->
 
 What comes next is in the [product requirements](docs/PRD.md) (Korean).
 
-## Extensions
+## What you do in Ubuntu
 
-Open **Market** on the home screen to install, update and remove extensions. The Official tab has a starter pack (the desktop exactly as the developer uses it: server connections, a terminal, a Mac-style starter with a dark theme, top bar chips, a launcher and a widget pack), game streaming, LibreOffice, and an unofficial extension that runs KakaoTalk for Windows on Wine. You can also install just one part of the starter pack. Some of them need Pocketop 0.5.0 or later. Before anything is installed you see what it can do and are asked to allow it.
+Pocketop takes care of the desktop, Wine, notifications and the phone screen. Programs such as a browser, and how the desktop looks, are up to you in Ubuntu, with `apt` and the KDE settings. Ubuntu runs as root, so some programs need extra steps (such as Chrome and `--no-sandbox`): see [what you do yourself in Ubuntu](docs/UBUNTU.md) (Korean).
 
-An extension has the same access as the app, and the app can't hold it back. For the official list, a person has read the exact version you get. Extensions marked as not reviewed come straight from their authors; install those only if you trust the author.
-
-You can [make your own](extensions/README.md) with a manifest and a few scripts, no Android code.
+There is no market, no extensions and no MCP server since 0.6.0. Programs and settings that an installed extension put in Ubuntu stay there, and the app doesn't remove them. The app only cleans up the extension engine files it put there itself, and only those nobody changed.
 
 ## Updates
 
@@ -100,13 +101,11 @@ For ssh or game streaming, the phone and your computer have to reach each other.
 
 ## Privacy
 
-Pocketop sends no usage statistics. Automatic crash reports are off, and are sent only if you agree.
+Pocketop sends no usage statistics and no crash reports. When the app crashes, it keeps the details on the phone, and they leave only in a problem report you save or share yourself.
 
-- **Automatic crash reports:** if you turn them on, Pocketop sends the maintainer's server (through Cloudflare) where in the code the app crashed, details of the app and the device, and the app log from just before. Addresses and names are hidden on the phone before anything is sent. Reports are deleted after 30 days, and you can delete yours from the app before that. Turn this on or off any time in **Settings › Updates and about › Automatic crash reports**.
-- **What it connects to by itself:** GitHub, for updates, the extension list and parts of the desktop, and the package servers of Ubuntu and Mozilla (Firefox). They see your IP address, as with any download.
+- **What it connects to by itself:** GitHub, for updates and parts of the desktop, and the package servers of Ubuntu. They see your IP address, as with any download.
 - **Camera and microphone** turn on only while a program in Ubuntu uses them, and go only to that program.
-- **Claude usage chip:** if you install the "Top bar chips" extension and place that chip, Pocketop uses the Claude Code login in your Ubuntu to ask Anthropic how much of your limit is left. Without the chip it does not.
-- **Extensions and programs you install in Ubuntu** follow their own rules.
+- **Programs you install in Ubuntu** follow their own rules.
 
 ## Report a problem
 
@@ -124,6 +123,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) (Korean).
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | How the code is split and how frames, input and sound flow |
 | [docs/adr/](docs/adr/README.md) | Design decisions |
 | [docs/FINDINGS.md](docs/FINDINGS.md) | Device problems we hit, and their causes |
+| [docs/FEATURES.md](docs/FEATURES.md) | Every feature, where it is on screen and which command does it |
 | [docs/DEBUGGING.md](docs/DEBUGGING.md) | Logs, debug commands, measuring stutter and latency |
 | [GLOSSARY.md](GLOSSARY.md) | Terms |
 
@@ -132,18 +132,6 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) (Korean).
 ## License
 
 Pocketop is licensed under the [GNU General Public License v3.0](LICENSE). Contributions need a sign-off (`git commit -s`, [DCO](https://developercertificate.org/)).
-
-## Muting alerts from some herdr panes
-
-This works with the “Server connections” extension, and in Ubuntu homes that an earlier version set up for [herdr](https://github.com/herdrdev/herdr). With the extension, `/opt/pocketop/bin/pocketop-ssh mute <machine> '<pane name>'` edits the list for you.
-
-On the machine where herdr runs, put pane names in `~/.config/pocketop/alert-mute`, one per line. `*` matches anything and `#` starts a comment line. The phone then neither vibrates nor notifies for those panes, from the next alert on:
-
-```sh
-mkdir -p ~/.config/pocketop && echo 'worker-*' >> ~/.config/pocketop/alert-mute
-```
-
-You can also just ask. An agent on that machine can edit the file. Claude Code in Ubuntu on the phone has the MCP tools `alerts_list`, `alerts_mute` and `alerts_unmute`: from Pocketop 0.5.1 they work for any extension whose notifications say what they are about, and they mute on that phone only. Targets that are off are listed in Settings › Connections and permissions, where a tap turns them back on. `/opt/pocketop/bin/pocketop-ssh alerts` shows both lists, and `unmute` there clears both.
 
 ## Where the code comes from
 
@@ -159,7 +147,6 @@ Third-party code in this repository. Every file and asset, with versions and ope
 | `android/moonlight/` | Artemis and moonlight-common-c, with enet, nanors, OpenSSL 3.5 (built from source) and opus | GPL-3.0; MIT, MIT, Apache-2.0, BSD. See [UPSTREAM.md](android/moonlight/UPSTREAM.md) |
 | `android/third_party/ghostty-vt/` | [Ghostty](https://github.com/ghostty-org/ghostty) libghostty-vt | MIT. See [UPSTREAM.md](android/third_party/ghostty-vt/UPSTREAM.md) |
 | `android/app/src/main/cpp/pocketopvt.cpp` (snapshot format and key mapping) | [expo-libghostty](https://github.com/arcboxlabs/expo-libghostty) | MIT |
-| `guest/rootfs/usr/share/plasma/desktoptheme/pocketop/`, `extensions/starter/theme/` | KDE Breeze, modified | LGPL-2.0-or-later (`LICENSE` in each folder) |
 | `android/app/src/main/assets/fonts/` | OpenMono Nerd, D2Coding, Pretendard, Noto Sans Symbols | OFL-1.1, icons in OpenMono Nerd under several licenses (`OFL-*` and `LICENSE-*` files in the folder) |
 
 The app also packs OkHttp, Okio, Kotlin, AndroidX Annotation (Apache-2.0), Bouncy Castle (MIT-style) and JCodec (BSD-2-Clause).

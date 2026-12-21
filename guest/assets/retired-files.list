@@ -12,24 +12,8 @@
 127b4007bb159934aa51ebd38029bbae711ec301a5f3199eaa2a9a255d1e6c78 usr/local/lib/pocketop/claude-usage-store.py
 3529943e01490bfc9d92aeb3e0cea4796f72b372f4ff56e05c87e8dc970b9a20 usr/local/lib/pocketop/claude-usage-store.py
 
-# 앱의 herdr 머신 붙기 (#187, 앱 0.5.5): 앱이 쓰던 우분투에서만 켤 때마다 놓던 것. 해시는 guest/assets/linux/pocketop-herdr* 의 모든 판
-# (usr/local/bin/herdr 는 이름을 바꾸기 전 deck-herdr 의 판도). 머신 붙기는 확장이 맡는다
-1625647e0c3b76998f544e5966981f51b8d3e8b315775d4b31d4c262c40fca7b usr/local/bin/pocketop-herdr
-1625647e0c3b76998f544e5966981f51b8d3e8b315775d4b31d4c262c40fca7b usr/local/bin/herdr
-30517fbcc88452864d460b1d65227d1c34b9531aa052f8c8672ea66be3496121 usr/local/bin/herdr
-8b8510141b806e9d1cb1aa678cfcf1030ff7975da8e0a41d04809510374c0d6c usr/local/bin/herdr
-a530a8a3d564462c8b8b6128ed15a80656c9819d60efcf2e4f491dd54521f927 usr/local/bin/herdr
-bd04779e3205d91d49ba4901727d299e5a3cac0426c218dd8e764f1a551158ec usr/local/bin/herdr
-e085ec4bd2d586decc87395a367a9064d7dfdfeed2031180aa5b91144b9c0387 usr/local/bin/herdr
-6c24c34c1855f048334b62cea5f5dcac466777a6a6d904419be2e10f28d2d6b5 usr/local/lib/pocketop/herdr-aliases.sh
-b6b0d34df5e3478de7a9e86e34e71447d3df837c4c3e71e142df36dc902d3e4b usr/local/lib/pocketop/herdr-bin/bash
-a31cf713e8e32540b77939495cf6bec684ae79a709542ac1641c044c88a20123 usr/local/lib/pocketop/herdr-bin/ssh
-44b11c0485a3bc04264f32a4b6b72b7e963993f86a8fcee6669d5f1970cd8b65 usr/local/lib/pocketop/herdr-bin/xdg-open
-34b4a6f6b72ba35dbb094c6636a3c161ac874b98a32ce329fe19b8da2456adf6 usr/local/lib/pocketop/herdr-pty
-usr/local/lib/pocketop/herdr-bin/
-
 # 예전 손질 (#187, 앱 0.5.5): 맥 배치·상단바·패널 테마·ghostty 설정. 예전 데스크탑을 쓰던 우분투에만 놓던 것이다. 같은 모양은 확장 starter 가
-# 게스트 홈(~/.local/share/plasma)에 따로 둔다. 해시는 guest/assets/linux/pocketop-desktop-tweaks.sh·pocketop-layout-dedupe.py 와 guest/rootfs 의 그 파일들의 모든 판
+# 게스트 홈(~/.local/share/plasma)에 따로 두었다 (확장은 0.6.0 에 없앰). 해시는 guest/assets/linux/pocketop-desktop-tweaks.sh·pocketop-layout-dedupe.py 와 guest/rootfs 의 그 파일들의 모든 판
 11ad136fb250983699e0fe69815410053ef4004bfc02a421d6c33517dce45d8e usr/local/bin/pocketop-desktop-tweaks
 1e1157c552f6c5ae7a8973711acbb79a3c802f4fc32f7cc048203eb1c6a1877c usr/local/bin/pocketop-desktop-tweaks
 1ebdb0964bdc943b1dc086095b9b9ddde68e0b602563f48814b168617180191c usr/local/bin/pocketop-desktop-tweaks
@@ -44,6 +28,11 @@ cf417656d2b2dab2adef4641725c61336254a700d816eebe16eded5fc81fd94d usr/local/bin/p
 d1a47710b43360746557050103de45e9e2126743bc204ef8844d06ef6b0e3e30 usr/local/bin/pocketop-desktop-tweaks
 65231a0d7db00f60cb5a90e3aa72a6149769a23d5db21f19e211a9ddd2809696 usr/local/bin/pocketop-layout-dedupe
 deaac70d7e785a5de53fed69a2c3cd2f6bda5018d16b16c077963005b80ab17e usr/local/bin/pocketop-layout-dedupe
+
+# 옛 Wine 명령 (ADR-0071, 앱 0.6.0): 프로그램마다 폴더를 따로 쓰던 pocketop-wine. Wine 은 이제 /usr/local/bin/wine 감싸개로 쓴다.
+# 그 명령을 가리키던 링크 /opt/pocketop/bin/pocketop-wine 은 끊긴 채 남는다 (옛 설치를 옮기는 코드는 두지 않는다). 해시는 guest/rootfs 의 그 파일의 모든 판
+031547045eef494ee9cef5941f24c2c84e9a9829c2cc31677ca46693c9568573 usr/local/lib/pocketop/wine/pocketop-wine
+d6fa8f5001e8beed6d514b79070ba25e4e8d93968f3ee5d26e5672a36814aa72 usr/local/lib/pocketop/wine/pocketop-wine
 e5b8f3f87259bb4cff94bf7e2c23fa3799ef30130561ee3dfe8ac024a501ee4f usr/local/bin/pocketop-layout-dedupe
 8aa39c538d8098bd0f165e2fb23eda892e47f2f5bc2c8546d44897eb8512c679 usr/local/share/pocketop/desktop-tweaks/updates/pocketop-mac-layout-2.js
 934bbffef7115e7d121c26e3356ac2be9b2fffbd8ba1fb979193cd2817846299 usr/local/share/pocketop/desktop-tweaks/updates/pocketop-mac-layout-2.js
@@ -134,3 +123,85 @@ d83b74840296d6e9060edca8ca16f96460fba6994b9dd18474332f8631ec58e6 usr/local/sbin/
 etc/opt/chrome/policies/managed/
 etc/opt/chrome/policies/
 etc/opt/chrome/
+
+# Firefox 감싸개와 설치 스크립트 (앱 0.5.6): Pocketop 은 Firefox 를 깔지도 띄우지도 않는다. 브라우저는 사람이 우분투에서 고른다 (예전에는 확장 starter 가 Chrome 을 깔았다, ADR-0069)
+b545dc2f7a04251a903dabb783948f1c8d69e602a6732f58cebaaf76cb0fb916 usr/local/bin/firefox
+11117131ca8a305fd3248b80932db6d3e4a59a90390ff8ed3eefd19a5c3adbfb usr/local/sbin/pocketop-firefox-install
+a4846d7ba9cf1bc78cb95ec3bac3626f951f4c920fb52e53b50602928ba8dbe1 usr/local/sbin/pocketop-firefox-install
+c4098755e5e8cfddad6c62020d2b36a2fd32a93db4053bc47d6eec68e0178bad usr/local/sbin/pocketop-firefox-install
+# Firefox 를 받던 Mozilla 저장소: 키(앱이 맞추던 파일)와, pocketop-firefox-install 이 쓰던 목록·고르기 규칙 (같은 판의 heredoc)
+3ecc63922b7795eb23fdc449ff9396f9114cb3cf186d6f5b53ad4cc3ebfbb11f etc/apt/keyrings/packages.mozilla.org.asc
+a6aaec8aa3175a473bd21b740c028d863baa6fc28768b384ddad5fb9368b6f42 etc/apt/sources.list.d/mozilla.sources
+6303ceda182c91cd1f81126f843267f31406921a62809dab1d0202c2327d2136 etc/apt/preferences.d/mozilla
+# 데스크탑 설치가 /etc/xdg 에 두던 기본 브라우저(Firefox) 지정: 기본 브라우저는 사람이 정한다
+91fb8bd46e445f8b8e963517193a08138d4e8f5d00b85e7fa5fc709b567eca8f etc/xdg/mimeapps.list
+d08bbf8b3adddfdccece275aa7253acfc18f1302ab8acc7af783461570522cef etc/xdg/mimeapps.list
+# 그 지정의 원본 (앱 0.5.5 까지 놓던 overlay 사본): 남으면 데스크탑을 다시 설치할 때 pocketop-desktop-install 의 overlay 복사가 위 파일을 되살린다
+91fb8bd46e445f8b8e963517193a08138d4e8f5d00b85e7fa5fc709b567eca8f usr/local/share/pocketop/desktop-overlay/etc/xdg/mimeapps.list
+
+# 확장 엔진과 그 명령 (ADR-0069, 앱 0.6.0): 마켓과 확장을 없앴다. 해시는 guest/rootfs 의 ext_engine.py·pocketop-bar-say 와 guest/assets/linux/pocketop-ext 의 모든 판
+04d19b8af79853ab6065a7b19d9263cc1e11ad9d7da686dc1520260cc632c711 usr/local/lib/pocketop/ext_engine.py
+12908348ccf19da980d5ec5448829761665019bd95644373a3d2748ab2f1c2e3 usr/local/lib/pocketop/ext_engine.py
+14cf0a9eaedad170ff0971db6a5ea82a6752dfc85d5e46bf3b477f1cdd962dea usr/local/lib/pocketop/ext_engine.py
+1f0c9cafc0e6e4cbdcd7274ad66eb6d7fb5f5a2aa26f1811038921c8a62ba138 usr/local/lib/pocketop/ext_engine.py
+30fad3695553316f369e41fdd0d9fd2e3eef428ea849f7cc7cbeee1d7eca2a27 usr/local/lib/pocketop/ext_engine.py
+32a39091360ced002b76fef7e98e86363e5d0aed3e5b44d92a3d477007c5532c usr/local/lib/pocketop/ext_engine.py
+4395b9a4cdb1e81d44f7e4480fa948bb43348a16a9d1066b8b83d75578422f30 usr/local/lib/pocketop/ext_engine.py
+44fa734b40b14878b21155a59c4fa79221ca7a1362835595c1f2dcf133cdc16b usr/local/lib/pocketop/ext_engine.py
+490451d07e32c180a625546fa984f17f486bded7158d8021b3c7e8c17e1f706e usr/local/lib/pocketop/ext_engine.py
+4f75ecdf2af7773d918c51c17b4413be548271fd44eb518a8448e6cd3ed324c6 usr/local/lib/pocketop/ext_engine.py
+50fee2ae4df73fc927ad529f5e79a50698bdc2827f8b09b806454f3d9b6bfced usr/local/lib/pocketop/ext_engine.py
+5371aa6a952be148277998761472c221ea2e55d895c719a101e3d27655530c99 usr/local/lib/pocketop/ext_engine.py
+537a69b5ec79b30f979616bd16055772ab5e33e72c0bb0b4fae005ce7352cb08 usr/local/lib/pocketop/ext_engine.py
+56832d70f562a0dd87f34cfe658a99e8992f702e5ce40619512d086f2fcf6449 usr/local/lib/pocketop/ext_engine.py
+56c2e020be3496e5d0e37bcc5e548b73abf60accd528496b77a153cf7500a493 usr/local/lib/pocketop/ext_engine.py
+5c062fccd182e8aec39f2cd497adf8170c17ce739add687c6401696988a251fc usr/local/lib/pocketop/ext_engine.py
+678a13dd23f1f0e11e19fd030493650279126ebd482f967ed564565c3ed85340 usr/local/lib/pocketop/ext_engine.py
+6a50f7a6b4c02a596268ab72a9fff318ce4bceae2c22a047d9d2741f07d7a2fe usr/local/lib/pocketop/ext_engine.py
+6be631b1b2607883002ea5b8365d8407f9e4dd751daefd069185bf901c73c258 usr/local/lib/pocketop/ext_engine.py
+6e6d193b4c9445cc6f65b1daf2b2413442ee45d31d43ab30377b50028410c0d8 usr/local/lib/pocketop/ext_engine.py
+774ea1f120c8dbc3af4a9c01d0c58a79a2733400485bc2536ec1e63eed0af833 usr/local/lib/pocketop/ext_engine.py
+7da005a0731af374981d95f23db28221f6f465f1b35a294464ad73f85e0ed817 usr/local/lib/pocketop/ext_engine.py
+7f423cd419a14af968202a6791e3964d4429ca7112546b6561acf4f253e2fedc usr/local/lib/pocketop/ext_engine.py
+8b6e0f9b1868da04d223c4a42bb9a95a667c68dff782cf91c7ee7045c8c3ca50 usr/local/lib/pocketop/ext_engine.py
+8e1a5a09dfedc223142a80898d600f6a1b4597fc38cb8fc4362bf88440658622 usr/local/lib/pocketop/ext_engine.py
+95c51e11756fc0ae034435338942fdaec47dd6edea51f92ff5f417e5dacd1eff usr/local/lib/pocketop/ext_engine.py
+9a9b3e53b8f36cf51f3695f0b1b6ccc67950774fb4a6ec414b27eff506f0c1a1 usr/local/lib/pocketop/ext_engine.py
+9f02540a0793e354104392cd28c6e1b28ea4d74ead85779bf8df755ef444fe89 usr/local/lib/pocketop/ext_engine.py
+a4f39b22d7d275af5517c62acfcb03f35eba088a707ad9e576eee85c18935ca5 usr/local/lib/pocketop/ext_engine.py
+a84e08f9ccff6d1fc9eb53033ee47422ebec43a7e1f2e01730358169765c4457 usr/local/lib/pocketop/ext_engine.py
+ac443ff7b6e9bbc9481ea2d18c8bd026b8d51c44d051719e78f41030134424bc usr/local/lib/pocketop/ext_engine.py
+af6c64c460a2c8be30d17eb8fc876fcc186b04b478af4913132b46262b0e960c usr/local/lib/pocketop/ext_engine.py
+b649a9669398e8e9750f20cd8524c7583eb965f8ef055b29bd5d02da1a1a9cb3 usr/local/lib/pocketop/ext_engine.py
+c298d06b16d2cfce4de2b435eff380cc630d8ce43c9dcdb13d24e390c3535005 usr/local/lib/pocketop/ext_engine.py
+cdd7b02e61991c43389c4947d25eccdb73ee10727cde761afad3e83d8d27407d usr/local/lib/pocketop/ext_engine.py
+e5cd7b72a98058d9cd5bd11fd6689728e17e34142dca8f12e6e812d3c11fa4d0 usr/local/lib/pocketop/ext_engine.py
+eccda379a225be7b18c363510d60adf115b188b94af3ccb38078c93d45da9bb2 usr/local/lib/pocketop/ext_engine.py
+f26b2ae3896116a28f148fb84ed8efe560e5cd4797e94faef268407cafe95383 usr/local/lib/pocketop/ext_engine.py
+35d6c03734fdd5adccc05db7fc312c74903705afe08ca33465a16fdef9e1df25 usr/local/lib/pocketop/pocketop-bar-say
+8f633102cca4b48aa4036226e05f16b5387fb205361f9d9060bf1c5994e7a255 usr/local/lib/pocketop/pocketop-bar-say
+ab630715449eabf08f1f44057f0b48c63dcb26acc36ffe658472ee96a340a83b usr/local/lib/pocketop/pocketop-bar-say
+e5e6b318955d889fc92017bb5ddf7f1552720141e28a09e0a0cc068b311b53d8 usr/local/lib/pocketop/pocketop-bar-say
+ff3b9c51dcc5160b0716bcf6bae117dd5ebbbac8286a09b04d2bd303dca6b12a usr/local/lib/pocketop/pocketop-bar-say
+191cabfad29561ccb1a1d298f95f4af98746874fd7ba2bd21d703381b1e7276e usr/local/bin/pocketop-ext
+1b8344b47b3d5983eea9431cd83d1c331e3aebc159dc1740f1cf830c33f95cc6 usr/local/bin/pocketop-ext
+567771fb36419478c9ce6c85b0403bc766f2d12b6387678a83aad345d7587b35 usr/local/bin/pocketop-ext
+6d679b0d9ae2df042775de46e4be67d11f5b1f5a762c34b04f5abc0163cb247f usr/local/bin/pocketop-ext
+a0b4043a76b710f979dfd9fdd61865820d99f1a5cc1b6fc3a87ba59f91bdff2a usr/local/bin/pocketop-ext
+e8c4b91f06dc116c556716056afee75fd5f7c5be4beeacd5b0a1d9bc86ebbfd0 usr/local/bin/pocketop-ext
+# 데스크탑 위 막대 위젯(확장 starter)이 읽던 화면 틀 글꼴 (#421): 해시는 android/app/src/main/assets/fonts 의 그 파일들의 모든 판
+3ffbacde6ab8411f1d2db54bb9b1f0b3ee2a738932033722cf0388c06aed1c93 usr/local/share/pocketop/fonts/Pretendard-Regular.otf
+d39e50e4bb52b4993b6a4eeb821a171254745bd824446af01e1f616b89fface0 usr/local/share/pocketop/fonts/Pretendard-Medium.otf
+2e91915fab54df71cc9598ebf608b2bdb54c6fe3c066ac61dff0bc44fca71cc7 usr/local/share/pocketop/fonts/Pretendard-Bold.otf
+usr/local/share/pocketop/fonts/
+
+# MCP 서버의 다리와 서버 잇기 (ADR-0070, 앱 0.6.0): 명령줄 pocketop 하나로 바꾸며 없앴다. 우분투 ~/.claude.json 에 넣은 항목은 앱이 따로 뺀다
+# (guest/OldMcpEntries). 해시는 guest/assets/linux/pocketop-mcp·pocketop-mcp-link·pocketop-mcp-server-bridge·pocketop-mcp-server-setup.py 의 모든 판
+6b495e71165651caccb1d8d45046bd9036ff85ce9dc1d202368c0be7cd5df9c5 usr/local/bin/pocketop-mcp
+89fdc590c05b0df0c87be34dbf9e445e4d4d0cef283c6f7664a993fb53860a28 usr/local/bin/pocketop-mcp
+96da0c602c0eafd1e2af355864c839d1430d61eae3fc616e2c71d49e2001e025 usr/local/bin/pocketop-mcp
+bbc87801cef3dc4188389d9feee083d04c7424c786214fd02ad3dfcd57e63887 usr/local/bin/pocketop-mcp
+e841be801766e6ec6186ece1eef51cd44eef642ae3f83f2fca2ecbe77dbaeb41 usr/local/bin/pocketop-mcp-link
+8ce1ac38e023a16c7975ca03715d15328f893cf4a38bdeaff78fd2d9920f4c91 usr/local/lib/pocketop/mcp-server-bridge
+400146a22a6f58cf8015c399b7271b5bd4c13ef6a171454f220ebd257643d439 usr/local/lib/pocketop/mcp-server-setup.py
+

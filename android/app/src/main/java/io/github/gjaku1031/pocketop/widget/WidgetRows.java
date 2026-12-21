@@ -13,20 +13,19 @@ import java.util.List;
 public final class WidgetRows {
     private WidgetRows() { }
 
-    /** 한 줄을 다 쓰는 모양 */
-    public static boolean wide(Shape s) { return s == Shape.BAR || s == Shape.BARS || s == Shape.LIST || s == Shape.GRAPH; }
-
-    /** 그 자리에 그릴 수 있나 (규격 3.6). 머리줄은 한 줄이라 막대·그래프·목록은 못 그리고, 데스크탑 막대는 짧은 막대까지 그린다. 바탕은 모두 그린다 */
-    public static boolean fits(Widget w) {
-        return switch (w.slot()) {
-            case PHONE_SIDE, DESKTOP -> true;
-            case PHONE_TOP -> !wide(w.shape());
-            case BAR_START, BAR_END -> w.shape() != Shape.GRAPH && w.shape() != Shape.LIST;
-        };
-    }
+    /**
+     * 한 줄을 다 쓰는 모양인가.
+     *
+     * @param s 모양
+     * @return 막대·목록이면 true
+     */
+    public static boolean wide(Shape s) { return s == Shape.BARS || s == Shape.LIST; }
 
     /**
-     * 오른쪽 칸의 줄 나누기. 아이콘·칩·배터리는 작아서 바로 앞 글 위젯의 줄 끝에 붙는다 (시계 줄 끝의 배터리). 앞이 글이 아니면 새 줄을 연다
+     * 오른쪽 칸의 줄 나누기. 배터리는 작아서 바로 앞 글 위젯의 줄 끝에 붙는다 (시계 줄 끝의 배터리). 앞이 글이 아니면 새 줄을 연다.
+     *
+     * @param widgets 놓인 차례의 위젯
+     * @return 줄마다의 위젯
      */
     public static List<List<Widget>> of(List<Widget> widgets) {
         List<List<Widget>> rows = new ArrayList<>();
@@ -40,22 +39,27 @@ public final class WidgetRows {
         return rows;
     }
 
-    /** {@link Shape#BAR}·{@link Shape#BARS} 의 막대. 막대를 내지 않은 명령은 값 하나가 막대 하나다 */
+    /**
+     * {@link Shape#BARS} 의 막대. 막대를 내지 않은 값은 값 하나가 막대 하나다.
+     *
+     * @param s 위젯과 값
+     * @return 그릴 막대. 목록이면 빈 것
+     */
     public static List<Bar> bars(Shown s) {
         WidgetValue v = s.value();
-        if (s.stopped() || s.widget().shape() == Shape.LIST) return List.of();
-        if (s.widget().shape() == Shape.BARS && !v.bars().isEmpty()) return v.bars();
+        if (s.widget().shape() == Shape.LIST) return List.of();
+        if (!v.bars().isEmpty()) return v.bars();
         return List.of(new Bar(label(s), v.value(), Float.NaN, v.text(), v.tone()));
     }
 
     /**
-     * 막대 밖의 줄: {@link Shape#LIST} 의 줄, 멈춘 위젯의 경고.
+     * 막대 밖의 줄: {@link Shape#LIST} 의 줄.
      *
-     * @param stopped 멈춘 위젯에 보일 글
+     * @param s 위젯과 값
+     * @return 그릴 줄. 목록이 아니면 빈 것
      */
-    public static List<Line> lines(Shown s, String stopped) {
+    public static List<Line> lines(Shown s) {
         WidgetValue v = s.value();
-        if (s.stopped()) return List.of(new Line(label(s), stopped, Tone.WARN, "", Tone.MUTED));
         if (s.widget().shape() != Shape.LIST) return List.of();
         return v.lines().isEmpty() ? List.of(new Line(label(s), v.text(), v.tone(), "", Tone.MUTED)) : v.lines();
     }

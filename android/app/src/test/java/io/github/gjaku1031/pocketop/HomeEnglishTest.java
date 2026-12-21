@@ -7,12 +7,18 @@ import io.github.gjaku1031.pocketop.camera.CameraList;
 import io.github.gjaku1031.pocketop.media.BlockReasons;
 import io.github.gjaku1031.pocketop.media.MediaInUse;
 import io.github.gjaku1031.pocketop.media.MicChoice;
+import io.github.gjaku1031.pocketop.monitorapp.MonitorApp;
 import io.github.gjaku1031.pocketop.moonlight.StreamUsage;
 import io.github.gjaku1031.pocketop.pacesetter.PacesetterStatus;
+import io.github.gjaku1031.pocketop.headline.PhoneHeadline;
+import io.github.gjaku1031.pocketop.screen.phone.PhoneScreenGather;
+import io.github.gjaku1031.pocketop.screen.phone.PhoneScreenState;
+import io.github.gjaku1031.pocketop.screen.phone.PhoneScreenTiles;
 import io.github.gjaku1031.pocketop.text.TestTexts;
 import io.github.gjaku1031.pocketop.ui.TileGrid;
-import io.github.gjaku1031.pocketop.usage.UsageRows;
+import io.github.gjaku1031.pocketop.widget.UsageRows;
 import io.github.gjaku1031.pocketop.usage.UsageSnapshot;
+import io.github.gjaku1031.pocketop.widget.SideClock;
 import io.github.gjaku1031.pocketop.widget.WidgetValue;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -37,10 +43,10 @@ class HomeEnglishTest {
 
     @Test void 홈_타일() {
         List<String> on = home(new PhoneScreenState.Builder().app(MonitorApp.DESKTOP, "PC"));
-        assertEquals(List.of("Phone terminal", "Ubuntu desktop", "KDE Plasma", "Notifications", "Nothing new", "Settings", "Quit", "Market", "Game streaming", "PC"),
+        assertEquals(List.of("Phone terminal", "Ubuntu desktop", "KDE Plasma", "Notifications", "Nothing new", "Settings", "Quit", "Game streaming", "PC"),
                 on.stream().filter(java.util.Objects::nonNull).toList());
         for (PhoneHeadline.Guest g : PhoneHeadline.Guest.values()) {
-            noHangul(home(new PhoneScreenState.Builder().app(MonitorApp.DESKTOP, "PC").wireless(false).desktopInstalled(false)
+            noHangul(home(new PhoneScreenState.Builder().app(MonitorApp.DESKTOP, "PC").desktopLimit(new PhoneScreenGather.DesktopLimit(io.github.gjaku1031.pocketop.childlimit.ChildProcessLimit.Gate.UNCONFIRMED, false)).desktopInstalled(false)
                     .headline(new PhoneHeadline.State(false, g, PacesetterStatus.APPLIED, false))));
         }
     }
@@ -84,7 +90,13 @@ class HomeEnglishTest {
             for (WidgetValue.Line r : UsageRows.of(s, new StreamUsage(60, 1, 4, 3, 18))) { out.add(r.label()); out.add(r.value()); out.add(r.note()); }
         }
         noHangul(out);
-        assertEquals("11.28 05:49 (Sat)", SideClock.format(1795812540000L));
-        assertEquals(java.util.List.of("Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"), io.github.gjaku1031.pocketop.ui.TopBarLine.days(), "데스크탑 시계의 요일");
+        // 시계는 기기의 시간대로 적는다: 그 시각을 서울 시간으로 본다 (GitHub 의 기계는 UTC 라 11.27 20:49 (Fri) 가 된다)
+        java.util.TimeZone saved = java.util.TimeZone.getDefault();
+        try {
+            java.util.TimeZone.setDefault(java.util.TimeZone.getTimeZone("Asia/Seoul"));
+            assertEquals("11.28 05:49 (Sat)", SideClock.format(1795812540000L));
+        } finally {
+            java.util.TimeZone.setDefault(saved);
+        }
     }
 }

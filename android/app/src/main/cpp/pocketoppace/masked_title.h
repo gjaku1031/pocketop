@@ -1,5 +1,5 @@
 /*
- * 컴포지터 로그에 적을 창 제목 (ADR-0047 결정 3). 제목에는 열어 둔 문서나 사이트의 이름이 들어, Java 의 report/Masked 와 같은
+ * 컴포지터 로그에 적을 창 제목 (ADR-0047 결정 3). 제목에는 열어 둔 문서나 사이트의 이름이 들어, Java 의 log/Masked 와 같은
  * 표시 ⟦ ⟧ 로 두른다: 폰의 로그에는 남고 문제 보고에서는 지워진다. 순수 계산이다. 시험: test/masked_title_test.c
  */
 #ifndef POCKETOP_MASKED_TITLE_H

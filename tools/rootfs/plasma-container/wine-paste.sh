@@ -10,7 +10,7 @@ trap 'chmod -R a+rwX /out' EXIT
 (unset WAYLAND_DISPLAY; KWIN_WAYLAND_NO_PERMISSION_CHECKS=1 KWIN_COMPOSE=Q exec kwin_wayland --virtual --socket wayland-5 --no-lockscreen) >> /out/kwin.log 2>&1 &
 until_ 20 test -S "$XDG_RUNTIME_DIR/wayland-5" || { echo "FAIL KWin 이 뜨지 않음"; exit 1; }
 
-# 시험 프로그램: extensions/wine/src/build.sh 와 같은 길로 빌드한다
+# 시험 프로그램: guest/wine-tray/build.sh 와 같은 길로 빌드한다
 w=$(mktemp -d)
 lib() { printf 'LIBRARY %s.dll\nEXPORTS\n' "$1" > "$w/$1.def"; printf '%s\n' "${@:2}" >> "$w/$1.def"; llvm-dlltool -m arm64 -d "$w/$1.def" -l "$w/$1.lib"; }
 lib kernel32 CreateFileW CreateThread ExitProcess GetStdHandle GlobalLock GlobalSize GlobalUnlock ReadFile WriteFile
@@ -35,11 +35,12 @@ png("/tmp/small.png", 3, 2, 6, [[255, 0, 0, 255, 0, 255, 0, 255, 0, 0, 255, 255]
 png("/tmp/big.png", 1920, 1080, 2, [[c for x in range(1920) for c in (x % 256, y % 256, 7)] for y in range(1080)])
 END
 
-W=/ext/bin/pocketop-wine P=/root/prefix
-$W prepare --no-gpu "$P" > /out/prepare.log 2>&1 || { echo "FAIL prepare"; exit 1; }
+# 앱의 Wine 감싸개(/usr/local/bin/wine 이 될 것)로: 처음 부를 때 폴더를 맞춘다. 폴더의 도우미(tray.py·tray.exe)는 감싸개가 띄운다
+export WINEPREFIX=/root/prefix POCKETOP_WINE_TRAY_RAISE=0
+W=/wine/wine
+$W wineboot < /dev/null > /out/prepare.log 2>&1 || { echo "FAIL prepare"; exit 1; }
 mkfifo /tmp/in; exec 7<> /tmp/in
-# 카카오톡 확장처럼 --tray 로: lib/tray.py 와 lib/tray.exe 가 같이 뜬다. 다리는 tray.exe 에 있다
-$W run --no-gpu --tray "$P" /tmp/paste.exe < /dev/null > /out/paste.log 2>&1 &
+$W /tmp/paste.exe < /dev/null > /out/paste.log 2>&1 &
 until_ 120 grep -q ready /out/paste.log || { echo "FAIL 시험 프로그램이 뜨지 않음"; exit 1; }
 until_ 60 pgrep -f 'tray[.]exe' > /dev/null || { echo "FAIL tray.exe 가 뜨지 않음"; exit 1; }
 # Wine 은 키보드를 가진 프로세스만 Wayland 의 클립보드를 받는다 (wine-paste.c): 카카오톡 창에 붙여넣을 때처럼 시험 창을 앞에 둔다

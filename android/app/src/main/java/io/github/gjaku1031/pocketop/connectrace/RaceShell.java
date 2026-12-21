@@ -3,7 +3,7 @@ package io.github.gjaku1031.pocketop.connectrace;
 import io.github.gjaku1031.pocketop.text.NotShown;
 
 /**
- * Pocketop 이 제 셸 권한(adb shell, ADR-0025)으로 폰에서 돌릴 명령 줄과, 디버그 명령·답 읽기 (#271). 안드로이드 API 를 쓰지 않는다.
+ * Pocketop 이 제 셸 권한(adb shell, ADR-0025)으로 폰에서 돌릴 명령 줄과, 디버그 명령·답 읽기. 안드로이드 API 를 쓰지 않는다.
  * <p>
  * 셋 다 {@code CLASSPATH=<Pocketop APK> app_process /system/bin <ConnectRaceMain> …} 이다: APK 는 셸 uid 가 읽을 수 있고
  * (scrcpy·Shizuku 와 같은 길), 따로 깔아 둘 파일이 없다.
@@ -29,10 +29,9 @@ final class RaceShell {
      * <li>{@code sleep 2}: 상주가 뜨고(app_process ≈0.5초) 예열을 마친 뒤에 상태를 묻는다.</li>
      * </ul>
      */
-    static String launch(String apk, int hz, int pollUs, String clipToken, int pocketopUid) {
-        // 토큰은 명령 줄에 남는다: 남의 프로세스 명령 줄은 셸만 읽는다 (앱은 /proc 에서 남의 프로세스를 보지 못한다).
-        // Pocketop uid 는 클립보드 문이 받을 상대 (#407)
-        return "trap '' HUP; " + main(apk, ConnectRaceMain.RUN + " " + hz + " " + pollUs + " " + quote(apk) + " " + quote(clipToken) + " " + pocketopUid)
+    static String launch(String apk, int hz, int pollUs, String pkg, int pocketopUid) {
+        // 비밀은 넘기지 않는다: 패키지 이름으로 앱의 공개 키를 받고, 상주는 제 키를 스스로 만든다 (ADR-0074). Pocketop uid 는 클립보드 문이 받을 상대
+        return "trap '' HUP; " + main(apk, ConnectRaceMain.RUN + " " + hz + " " + pollUs + " " + quote(apk) + " " + quote(pkg) + " " + pocketopUid)
                 + " </dev/null >/dev/null 2>&1 & sleep 2; " + status(apk);
     }
 

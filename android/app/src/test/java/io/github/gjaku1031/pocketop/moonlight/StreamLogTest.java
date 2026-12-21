@@ -3,7 +3,7 @@ package io.github.gjaku1031.pocketop.moonlight;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 
-import io.github.gjaku1031.pocketop.report.LogPick;
+import io.github.gjaku1031.pocketop.log.LogPick;
 
 import java.io.File;
 import java.io.IOException;

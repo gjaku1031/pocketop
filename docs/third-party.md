@@ -58,19 +58,21 @@ D2Coding 과 Pretendard 는 글꼴 이름을 예약해 두었다(Reserved Font N
 
 | 경로 | 출처 | 라이선스 | 판정 |
 |---|---|---|---|
-| `android/app/src/main/cpp/waylandcomp/` | DroidDeck. 117개 가운데 107개는 상류 판과 바이트가 같고 8개를 고쳤다. `src/gpuload_busy.h`·`gpuload_ring.h` 는 상류의 `tools/gpuload/src/` 것 | GPL-3.0. `protocols/` 와 `generated/` 는 파일 머리의 MIT 계열 | 그대로 |
+| `android/app/src/main/cpp/waylandcomp/` | DroidDeck. 바탕은 `2ce1563b5` (2026-11-26) 즈음의 main 이다 (그때 적어 두지 않아, 고치지 않은 파일과 바이트가 같은 상류 commit 으로 거꾸로 찾았다). 그 뒤 상류 고침 다섯을 손으로 옮겼다: `0f28cf1ab` (#2422, 프로토콜 오류 로그), `40d0e756c` (#4291, 지우기 생략), `b596b83bd` (#3378, 큐 우선순위), `ef7b956a6` (#3808, KGSL 우선순위), `ff3b746e6` (#3810, 쉬는 레이어 버퍼 놓기). 117개 가운데 10개는 "Pocketop 이 고친 파일" 이고, `src/vk_loader.c` 는 상류 `ef7b956a6` 과 바이트가 같다. `src/gpuload_busy.h`·`gpuload_ring.h` 는 상류의 `tools/gpuload/src/` 것. 옮긴 고침의 시험은 상류 `tools/tests/` 에서 옮겨 `android/app/src/test/native/waylandcomp/` 에 두었다 | GPL-3.0. `protocols/` 와 `generated/` 는 파일 머리의 MIT 계열 | 그대로 |
 | `android/app/src/main/java/com/droiddeck/` | DroidDeck, 고침 | GPL-3.0 | 그대로 |
 | `.../pocketop/childlimit/ChildProcessLimit.java` | DroidDeck `31c9fed1c` 의 `core/PhantomProcessLimit.kt` 에서 명령과 판정을 Java 로 옮김 | GPL-3.0 | 그대로 |
+| `.../pocketop/guest/GuestNames.java`, `GuestNameServer.java`, `GuestNameProtocol.java` | DroidDeck `4e33cc20e` 의 `runtime/GuestNameService.kt` (이름 찾기 소켓과 nscd 답)를 Java 로 옮기고 고침 (물음마다 기한, 스스로 다시 열기). `GuestNameLookups.java` 는 Pocketop 의 것 | GPL-3.0 | 그대로 |
 | `android/app/src/main/cpp/shaders/` | DroidDeck 을 거쳐 온 셰이더 15개 (상류 `d40c962b3` 과 같음). 원본과 처음 지은이는 아래 [셰이더](#셰이더) | GPL-3.0. 안에 MIT (AMD, NVIDIA, Winlator, SweetFX)와 BSD-3-Clause (Qualcomm) | 그대로 |
 | `android/app/src/main/cpp/shaders/THIRD_PARTY_NOTICES.txt` | DroidDeck `e3ba2bc68` 의 것 그대로. 이 판부터 AMD CAS 고지가 있다. 글에 나오는 `cas_ffx.frag`·`nis3.frag`·`nis_luma.frag` 는 우리에게 없다 | — | 그대로 |
-| `android/app/src/main/cpp/adrenotools/` | libadrenotools 와 linkernsbypass, DroidDeck 을 거쳐 옴 (53개 모두 상류와 같음) | BSD-2-Clause. `src/hook/kgsl.h` 는 GPL-2.0 WITH Linux-syscall-note, `tools/qtimapper-shim/ext/` 는 BSD-3-Clause·Apache-2.0 (앱에 빌드하지 않음) | 그대로 |
+| `android/app/src/main/cpp/adrenotools/` | libadrenotools 와 linkernsbypass, DroidDeck 을 거쳐 옴. 54개 가운데 53개는 DroidDeck `ef7b956a6` (#3808, 컴포지터의 KGSL 우선순위 훅 `src/hook/kgsl_priority_hook.c` 를 더함)과 바이트가 같다. `lib/linkernsbypass/android_linker_ns.cpp` 는 그보다 앞의 판이다 (상류 `bef26eb39` 의 안드로이드 9 고침을 받지 않았다) | BSD-2-Clause. DroidDeck 이 더한 KGSL 우선순위 훅과 그 고침은 머리에 라이선스가 없어 DroidDeck 저장소의 GPL-3.0 으로 본다. `src/hook/kgsl.h` 는 GPL-2.0 WITH Linux-syscall-note, `tools/qtimapper-shim/ext/` 는 BSD-3-Clause·Apache-2.0 (앱에 빌드하지 않음) | 그대로 |
 | `android/app/src/main/jniLibs/arm64-v8a/libwayland-server.so`, `.../waylandcomp/prebuilt/` | Wayland **1.26.0**. The412Banner/Bannerlator `eb452874` 가 Termux 의 clang 21 로 API 30 용으로 지은 파일과 바이트가 같다. DroidDeck 을 거쳐 옴 | MIT (`licenses/wayland.txt`) | 그대로 |
 | `android/app/src/main/jniLibs/arm64-v8a/libffi.so` | libffi, 3.4.7 로 보인다. Bannerlator `88e2626e` 가 넣은 파일과 바이트가 같다. DroidDeck 을 거쳐 옴 | MIT (`licenses/libffi.txt`) | **확인 필요** (판) |
 | `android/app/src/main/assets/graphics_driver/turnip25.1.0/` | Mesa Turnip, K11MCH1/AdrenoToolsDrivers 의 릴리스 `v25.0.0_r8` (zip 안의 파일과 sha256 이 같다). 릴리스 글에 바탕이 Mesa `365cd04375baeb8c607c1a49e85e9a364e193a08` 이고 더한 패치가 없다고 적혀 있다. 빌드 옵션은 적혀 있지 않다. 폴더 이름의 25.1.0 은 상류의 틀린 이름이다. DroidDeck 을 거쳐 옴 | MIT (`licenses/mesa-MIT.txt`) | 그대로 |
 | `.../pocketop/shellinput/EvdevKeys.java` | AOSP `frameworks/base` 의 `data/keyboards/Generic.kl` (`android-13.0.0_r1`)에서 키 번호와 키 이름의 짝 183개를 표로 옮김. 입력 상주가 읽은 키를 안드로이드와 같은 키코드로 푼다 ([ADR-0037](adr/0037-input-read-in-shell.md)) | Apache-2.0 (`licenses/Apache-2.0.txt`) | 그대로 |
 | `android/app/src/main/cpp/pocketopvt.cpp` | 화면 스냅샷 형식과 키 매핑을 [expo-libghostty](https://github.com/arcboxlabs/expo-libghostty) 를 참고해 다시 씀 | MIT (`licenses/expo-libghostty.txt`) | 그대로 |
-| `android/third_party/ghostty-vt/` | [Ghostty](https://github.com/ghostty-org/ghostty) `vt-1.0.2` 와 상류 수정 넷 ([UPSTREAM.md](../android/third_party/ghostty-vt/UPSTREAM.md)) | MIT (`LICENSE`). 안에 uucode `1fb73433` (MIT, 유니코드 자료는 Unicode-3.0, `licenses/uucode.txt`), Wuffs `7411f488` (Apache-2.0 또는 MIT, `licenses/wuffs.txt`), translate-c `02ff0c52` (MIT, `licenses/translate-c.txt`). 빌드할 때만 쓰는 aro `d0c8c4d9` 는 들어가지 않는다 | 그대로 |
-| `android/moonlight/` | Artemis `c5cf27f4`, moonlight-common-c `f007641b` ([UPSTREAM.md](../android/moonlight/UPSTREAM.md)). 가져온 커밋과 파일마다 견줘 고친 것이 그 문서의 표와 같다 | GPL-3.0 | 그대로 |
+| `android/third_party/ghostty-vt/` | [Ghostty](https://github.com/ghostty-org/ghostty) `vt-1.1.0` 그대로 ([UPSTREAM.md](../android/third_party/ghostty-vt/UPSTREAM.md)) | MIT (`LICENSE`). 안에 uucode `1fb73433` (MIT, 유니코드 자료는 Unicode-3.0, `licenses/uucode.txt`), Wuffs `7411f488` (Apache-2.0 또는 MIT, `licenses/wuffs.txt`), translate-c `02ff0c52` (MIT, `licenses/translate-c.txt`). 빌드할 때만 쓰는 aro `d0c8c4d9` 는 들어가지 않는다 | 그대로 |
+| `android/moonlight/` | Artemis `c5cf27f4`, moonlight-common-c `97dd7dd7` ([UPSTREAM.md](../android/moonlight/UPSTREAM.md)). 가져온 커밋과 파일마다 견줘 고친 것이 그 문서의 표와 같다 | GPL-3.0 | 그대로 |
+| `.../pocketop/moonlight/DecoderStall.java` | [Nightjar](https://github.com/RamazanKara/nightjar) `6c48bc70` 의 디코더 멈춤 판정(조건·문턱·되살아난 뒤 정리)을 따라 다시 씀 ([UPSTREAM.md](../android/moonlight/UPSTREAM.md)) | GPL-3.0 | 그대로 |
 | `.../moonlight-common-c/enet/`, `nanors/` | cgutman/enet `dc2b340a`, sleepybishop/nanors `5438d0e7` (바이트 같음) | MIT, MIT | 그대로 |
 | `.../moonlight-core/libopus/` | Opus 1.5.2, Artemis 를 거쳐 옴 | BSD-3-Clause (`COPYING`) | 그대로 |
 | `.../pocketop/input/KeyboardGlyphs.java` | [xkeyboard-config](https://gitlab.freedesktop.org/xkeyboard-config/xkeyboard-config) 2.46 의 배열 34개에서 자리마다 찍히는 글자만 뽑은 표. `tools/dev/keyboard-glyphs.py` 가 우분투 패키지 `xkb-data` 2.46-2 를 libxkbcommon 으로 풀어 만든다 (도구와 라이브러리는 앱에 들어가지 않는다) | 파일마다 MIT·X11 계열의 허용 라이선스 (`licenses/xkeyboard-config.txt`: 상류 `xkeyboard-config-2.46` 태그의 `COPYING` 과 바이트가 같다) | 그대로 |
@@ -104,14 +106,12 @@ Bannerlator 는 [The412Banner/Bannerlator](https://github.com/The412Banner/Banne
 
 | 경로 | 출처 | 라이선스 | 판정 |
 |---|---|---|---|
-| 훅 `libddnatv-hook.so` (`tools/hook-build/`) | 빌드할 때 DroidDeck `c0abf31a` 의 `tools/nativeguest` 를 받아 `patches/` 와 `pocketop/*.c` 를 얹는다 | Apache-2.0 | 그대로 |
+| 훅 `libddnatv-hook.so` (`tools/hook-build/`) | 빌드할 때 DroidDeck `ff0338b5` (12-19 의 main) 의 `tools/nativeguest` 와 `tools/linuxfs/preload/guest_dns.h` 를 받아 `patches/` 와 `pocketop/*.c` 를 얹는다. `guest_dns.h` 는 `patches/pocketop-names.patch` 가 고친다 (기다리는 기한). `pocketop/rawsys.c` 는 [Cortex](https://github.com/ssfuisu/cortex) 1.30.8 (`6e9d740a`) 의 `app/src/main/cpp/hook/bun_syscalls.c` 를 옮겨 고친 것이다 (다른 곳은 그 파일 머리에). `patches/pocketop-gosys-upstream.patch` 는 Cortex 1.30.9 (`e946e873`)·1.30.11 (`c3d3f4a1`) 의 정적 Go 고침(`hook/go_programs.c`·`hook/static_programs.c`)을 DroidDeck 의 같은 파일에 옮긴 것이고, 그 두 파일 머리에 "Pocketop 이 고친 파일" 을 단다. 시험 대역 `test/go-far/far.S`·`far.ld` 는 Cortex `tests/go/far` 의 것이다 (`far.S` 는 머리 주석만 고침). DroidDeck 의 훅이 Cortex 의 훅에서 갈라져 나왔다 | `tools/nativeguest` 와 Cortex 는 Apache-2.0. `guest_dns.h` 는 저장소 전체의 GPL-3.0 이라 지은 라이브러리는 통째로 GPL-3.0 으로 본다 | 그대로 |
 | `guest/libpocketopgpu/drm.c` | DroidDeck `tools/linuxfs/preload/drm.c` (바이트 같음). `pocketopgpu.c` 는 우리 것 | GPL-3.0 | 그대로 |
 | `guest/rootfs/etc/droiddeck/` | DroidDeck `tools/ubuntu/proc/` (8개 모두 같음) | GPL-3.0 | 그대로 |
 | `guest/rootfs/usr/local/bin/sudo`, `pkexec` | DroidDeck `tools/ubuntu/overlay-runtime/`, 고침 | GPL-3.0 | 그대로 |
 | `guest/assets/linux/pocketop-desktop.sh` | DroidDeck 의 데스크탑 스크립트를 바탕으로 씀 | GPL-3.0 | 그대로 |
-| `guest/rootfs/usr/share/plasma/desktoptheme/pocketop/`, `extensions/starter/theme/` (같은 것) | 패널 바탕(`panel-background.svg`)과 `colors` 는 KDE Breeze 것을 고침 ([libplasma](https://invent.kde.org/plasma/libplasma) 의 `src/desktoptheme/`, 고친 것은 `extensions/starter/NOTICE`) | LGPL-2.0-or-later (우분투 `plasma-desktoptheme` 의 copyright 로 확인. 전문은 폴더마다 `LICENSE`, 상류 `v6.6.4` 의 `LICENSES/LGPL-2.0-or-later.txt` 와 바이트가 같다) | 그대로 |
 | `guest/rootfs/usr/local/share/pocketop/desktop-overlay/` | DroidDeck 팩의 설정 두 개에서 모양을 Breeze Dark 로 바꿈 | GPL-3.0 | 그대로 |
-| `guest/rootfs/etc/apt/keyrings/packages.mozilla.org.asc` | Mozilla apt 저장소의 서명 공개키, `https://packages.mozilla.org/apt/repo-signing-key.gpg` (바이트 같음, 지문 `35BA A0B3 3E9E B396 F59C A838 C0BA 5CE6 DC63 15A3`) | 공개키라 따로 없음 | 그대로 |
 | 위젯·KWin 스크립트·그 밖의 `guest/` | 우리 것 | `metadata.json` 에 GPL-2.0-or-later, 나머지는 GPL-3.0 | 그대로 |
 
 ## 폰이 설치할 때 받는 것
@@ -123,11 +123,9 @@ Bannerlator 는 [The412Banner/Bannerlator](https://github.com/The412Banner/Banne
 | Ubuntu base 26.04.1 과 apt 로 받는 패키지 | Canonical | 패키지마다 (`/usr/share/doc/*/copyright`) | 그대로 |
 | 데스크탑 팩 `ubuntu-r1-rc7` | Droid-Deck/DroidDeck-Components | 묶음은 GPL-3.0, 안의 패키지는 저마다 (아래) | 아래 표 |
 | 고친 KWin 과 Mesa (`+droiddeck1`) | 같은 릴리스. 소스는 우분투 소스 패키지와 DroidDeck `tools/ubuntu/patches/` | GPL-2.0-or-later, MIT 등 | 그대로 |
-| DD-Turnip v1.4.0 | Droid-Deck/Drivers | GPL-3.0 과 Mesa 의 MIT 등 (zip 안 `LICENSES/`, `NOTICE`) | 그대로 |
+| DD-Turnip v1.8.0 | Droid-Deck/Drivers | GPL-3.0 과 Mesa 의 MIT 등 (zip 안 `LICENSES/`, `NOTICE`) | 그대로 |
 | herdr | herdrdev/herdr 의 릴리스. 예전 판이 준비한 우분투는 앱이 최신 것을 받는다. 이것을 고정해 받던 확장 ssh 는 #216 에서 저장소를 떠났다 | Apache-2.0 | 그대로 |
-| Firefox 와 한국어 언어팩 | Mozilla 의 apt 저장소 (`pocketop-firefox-install`). 고치지 않은 공식 판 | MPL-2.0. 이름과 로고는 Mozilla 의 상표 | 그대로 |
-| Hangover 11.16 (확장 `wine`) | [AndreRH/hangover](https://github.com/AndreRH/hangover) 의 Release, sha256 고정 (`extensions/wine/install.sh`). 폰에서 디버그 정보와 개발 파일만 빼고 다시 묶어 깐다 | Wine·Hangover LGPL-2.1-or-later, FEX·Box64 MIT | 그대로 (우리가 싣지 않음) |
-| 카카오톡 PC 판 (확장 `kakaotalk`) | 카카오의 공식 주소. 늘 새 판이라 해시 대신 카카오의 서명을 확인한다 (`extensions/kakaotalk/bin/kakaotalk`). 사용자가 카카오의 설치 창에서 약관에 동의해야 깔린다 | 오픈소스 아님. 이름은 카카오의 상표 | 그대로 (우리가 싣지 않음) |
+| Hangover 11.16 과 FEX 2612.1 (데스크탑과 함께 까는 Wine) | Hangover 는 [AndreRH/hangover](https://github.com/AndreRH/hangover) 의 Release, FEX 는 Hangover 에 든 것 대신 [FEX 공식 PPA](https://launchpad.net/~fex-emu/+archive/ubuntu/fex) 의 `fex-emu-wine` deb 하나. 둘 다 sha256 고정 (`guest/rootfs/usr/local/sbin/pocketop-wine-install`). Hangover 는 폰에서 디버그 정보와 개발 파일만 빼고 다시 묶어 깐다. FEX 는 그대로. PPA 는 새 판이 오면 옛 deb 를 치우고 30일 뒤 지운다. 이 저장소의 Release 에는 올리지 않으므로, 그 뒤 PPA 에서 받지 못하면 Hangover 에 든 FEX 를 쓴다 | Wine·Hangover LGPL-2.1-or-later, FEX·Box64 MIT | 그대로 (우리가 싣지도 다시 나누지도 않음) |
 
 ### 데스크탑 팩의 자산
 
@@ -156,13 +154,13 @@ Bannerlator 는 [The412Banner/Bannerlator](https://github.com/The412Banner/Banne
 | | | `oxygen-sounds` | LGPL-3.0-or-later | 그대로 |
 | | | `sound-theme-freedesktop` | CC-BY-3.0·CC-BY-SA-3.0·GPL-2 | 그대로 |
 | | | `sound-icons`, `alsa-utils`, `timgm6mb-soundfont` | GPL-2 계열 | 그대로 |
-| 프로그램 | `firefox` | Mozilla 가 만든 패키지 | MPL-2.0. 패키지 안에는 글이 없어 NOTICE 에 라이선스와 상표를 적었다 | 그대로. Mozilla 저장소 판으로 올린다 |
+| 프로그램 | `firefox` | Mozilla 가 만든 패키지 | MPL-2.0 | 들이지 않는다 (결정 106: 팩에서 풀린 파일을 걷는다) |
 
 풀지 않는 파일의 목록은 `DesktopPack.java` 의 `EXCLUDED` 다. 팩의 판을 올리면 이 표를 다시 확인한다.
 
 ## 대응 소스 (GPL-3.0 6조)
 
-Release 마다 APK 옆에 `pocketop-<번호>-source.tar.gz` 를 붙인다. 그 APK 를 만든 커밋의 저장소에, 저장소에는 미리 빌드한 것만 있거나 빌드할 때 받는 것의 소스를 더한 것이다: OpenSSL, Opus, Ghostty(cherry-pick 을 얹은 것)와 그 Zig 의존성, 게스트 훅(DroidDeck), Wayland, libffi, Mesa(Turnip), Java 라이브러리. 셰이더의 원본은 저장소에 있다.
+Release 마다 APK 옆에 `pocketop-<번호>-source.tar.gz` 를 붙인다. 그 APK 를 만든 커밋의 저장소에, 저장소에는 미리 빌드한 것만 있거나 빌드할 때 받는 것의 소스를 더한 것이다: OpenSSL, Opus, Ghostty 와 그 Zig 의존성, 게스트 훅(DroidDeck), Wayland, libffi, Mesa(Turnip), Java 라이브러리. 셰이더의 원본은 저장소에 있다.
 만드는 것은 `tools/ci/source-bundle.sh`, 목록은 `tools/ci/source-bundle.txt` 다. 앱에 묶는 것의 판을 바꾸면 목록도 고친다.
 
 libffi 는 판이 추정이다 (위 "확인 필요").

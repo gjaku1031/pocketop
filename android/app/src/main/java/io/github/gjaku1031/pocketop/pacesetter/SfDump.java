@@ -9,9 +9,9 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * dumpsys SurfaceFlinger 읽기 (#242). 줄 모양은 이 폰(S24U, Android 17 계열 SF)의 덤프에서 옮겼다.
+ * dumpsys SurfaceFlinger 읽기. 줄 모양은 이 폰(S24U, Android 17 계열 SF)의 덤프에서 옮겼다.
  * 화면 id 는 SurfaceFlinger 의 물리 화면 id (u64) 다. sfdo 는 i64 로 받는데, 이 폰의 값(≈4.6e18)은 그 안에 든다.
- * 연결 순간 경주의 상주(#271, {@code connectrace.ConnectRaceMain})도 쓴다: 셸 uid 의 다른 프로세스라 안드로이드 Context·앱 상태에 기대지 않는다.
+ * 연결 순간 경주의 상주({@code connectrace.ConnectRaceMain})도 쓴다: 셸 uid 의 다른 프로세스라 안드로이드 Context·앱 상태에 기대지 않는다.
  */
 public final class SfDump {
     private SfDump() { }
@@ -43,7 +43,13 @@ public final class SfDump {
         return new Display(b.id(), name);
     }
 
-    /** SF 가 그 화면에 지금 쓰는 모드: hwcId 는 HWC config 번호 (디스플레이 HAL 의 번호와 같다) */
+    /**
+     * SF 가 그 화면에 지금 쓰는 모드.
+     *
+     * @param hwcId      HWC config 번호 (디스플레이 HAL 의 번호와 같다)
+     * @param resolution "2560x1440" 꼴
+     * @param hz         vsyncRate (Hz)
+     */
     public record ActiveMode(int hwcId, String resolution, double hz) { }
 
     /** {@code activeMode={id=0, hwcId=0, resolution=2560x1440, vsyncRate=60.00 Hz, …}} */
@@ -51,8 +57,10 @@ public final class SfDump {
             "^\\s+activeMode=\\{id=\\d+, hwcId=(\\d+), resolution=(\\d+x\\d+), vsyncRate=([0-9.]+) Hz\\b.*$");
 
     /**
-     * 외부 화면의 {@code activeMode} (#271: 연결 순간 경주가 이겼는지 — SF 가 모니터를 어느 모드로 읽었나).
-     * 외부 화면이 없거나 그 줄을 못 읽으면 null.
+     * 외부 화면의 {@code activeMode} (연결 순간 경주가 이겼는지 — SF 가 모니터를 어느 모드로 읽었나).
+     *
+     * @param dump {@code dumpsys SurfaceFlinger --displays} 의 출력
+     * @return 그 모드. 외부 화면이 없거나 그 줄을 못 읽으면 null
      */
     public static ActiveMode externalActiveMode(String dump) {
         Block b = externalBlock(dump);
@@ -99,7 +107,7 @@ public final class SfDump {
 
     /** {@code dumpsys SurfaceFlinger --scheduler} 의 Policy 칸: 지금 기준 화면과 강제로 정한 기준 화면 (모르거나 없으면 null) */
     record Scheduler(Long pacesetter, Long forced) {
-        /** 보일 한 줄. 상태 설명에 끼워 오래 남으므로 번호로 쥔다 (#11) */
+        /** 보일 한 줄. 상태 설명에 끼워 오래 남으므로 번호로 쥔다 */
         ShownText describe() {
             return ShownText.of(R.string.pacer_sf, pacesetter == null ? ShownText.of(R.string.pacer_sf_unknown) : Long.toUnsignedString(pacesetter),
                     forced == null ? ShownText.of(R.string.pacer_sf_none) : Long.toUnsignedString(forced));

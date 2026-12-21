@@ -1,7 +1,7 @@
 package io.github.gjaku1031.pocketop.media;
 
 import io.github.gjaku1031.pocketop.R;
-import io.github.gjaku1031.pocketop.report.Masked;
+import io.github.gjaku1031.pocketop.log.Masked;
 import io.github.gjaku1031.pocketop.text.NotShown;
 import io.github.gjaku1031.pocketop.text.ShownText;
 import io.github.gjaku1031.pocketop.text.Texts;
@@ -12,7 +12,7 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * 마이크 고르기 (#420, 사용자 12-06): 폰에 붙은 입력 장치 목록, 고른 것의 기억, 지금 쓸 장치 셈.
+ * 마이크 고르기 (사용자 12-06): 폰에 붙은 입력 장치 목록, 고른 것의 기억, 지금 쓸 장치 셈.
  * <ul>
  * <li>목록: 폰 내장 마이크(여럿이어도 하나로), 블루투스·유선·USB 등 {@code AudioManager.getDevices(GET_DEVICES_INPUTS)} 의 사람용 입력,
  *     맨 끝에 '무음'.</li>
@@ -40,6 +40,13 @@ public final class MicChoice {
     public static final class Dev {
         public final int id, type;
         public final String name;
+        /**
+         * 장치 하나.
+         *
+         * @param id   {@code AudioDeviceInfo.getId}
+         * @param type {@code AudioDeviceInfo.TYPE_*}
+         * @param name 제품 이름 (null 이면 빈 글)
+         */
         public Dev(int id, int type, String name) { this.id = id; this.type = type; this.name = name == null ? "" : name; }
     }
 
@@ -55,8 +62,17 @@ public final class MicChoice {
         public final boolean mute, fallback;
         public final Entry entry;
         Pick(boolean mute, boolean fallback, Entry entry) { this.mute = mute; this.fallback = fallback; this.entry = entry; }
+        /**
+         * 지금 쓸 장치.
+         *
+         * @return 장치, 무음이거나 내장 마이크가 목록에 없으면 null
+         */
         public Dev dev() { return entry == null ? null : entry.dev; }
-        /** 블루투스라 통신 장치(SCO)를 잡아야 하나 */
+        /**
+         * 블루투스라 통신 장치(SCO)를 잡아야 하나
+         *
+         * @return 블루투스 SCO·LE 헤드셋이면 참
+         */
         public boolean bluetooth() { return entry != null && entry.dev != null && MicChoice.bluetooth(entry.dev.type); }
     }
 
@@ -70,12 +86,28 @@ public final class MicChoice {
         }
     }
 
+    /**
+     * 그 종류가 블루투스 입력인지 본다.
+     *
+     * @param type {@code AudioDeviceInfo.TYPE_*}
+     * @return SCO·LE 헤드셋이면 참
+     */
     public static boolean bluetooth(int type) { return type == BLUETOOTH_SCO || type == BLE_HEADSET; }
 
-    /** 장치의 열쇠 (내장은 몇 개든 {@value #BUILTIN}) */
+    /**
+     * 장치의 열쇠 (내장은 몇 개든 {@value #BUILTIN})
+     *
+     * @param d 장치
+     * @return 설정 {@code micDevice} 에 저장하는 열쇠 ("종류:이름" 또는 내장)
+     */
     public static String key(Dev d) { return d.type == BUILTIN_MIC ? BUILTIN : d.type + ":" + d.name; }
 
-    /** 열쇠의 보일 이름 (장치가 없어도: 고른 것이 빠졌을 때 부제) */
+    /**
+     * 열쇠의 보일 이름 (장치가 없어도: 고른 것이 빠졌을 때 부제)
+     *
+     * @param key 열쇠 (null·빈 글이면 내장)
+     * @return 보일 이름 (지금 앱 언어)
+     */
     public static String label(String key) {
         if (key == null || key.isEmpty() || key.equals(BUILTIN)) return Texts.get(R.string.mic_phone);
         if (key.equals(MUTE)) return Texts.get(R.string.mic_mute);
@@ -100,7 +132,12 @@ public final class MicChoice {
         }
     }
 
-    /** 고를 목록: 내장 마이크가 먼저, 그다음 붙은 순서, 같은 열쇠는 한 번, 맨 끝 '무음' */
+    /**
+     * 고를 목록: 내장 마이크가 먼저, 그다음 붙은 순서, 같은 열쇠는 한 번, 맨 끝 '무음'
+     *
+     * @param devs 지금 붙은 입력 장치들
+     * @return 고를 목록
+     */
     public static List<Entry> list(List<Dev> devs) {
         List<Entry> out = new ArrayList<>();
         Set<String> seen = new LinkedHashSet<>();
@@ -114,7 +151,13 @@ public final class MicChoice {
         return out;
     }
 
-    /** 고른 열쇠(null·빈 글 = 기본 내장)로 지금 쓸 것. 고른 장치가 목록에 없으면 내장으로 대신한다 */
+    /**
+     * 고른 열쇠(null·빈 글 = 기본 내장)로 지금 쓸 것. 고른 장치가 목록에 없으면 내장으로 대신한다
+     *
+     * @param choice 설정에 저장된 열쇠
+     * @param list   {@link #list} 의 목록
+     * @return 지금 쓸 것
+     */
     public static Pick resolve(String choice, List<Entry> list) {
         if (MUTE.equals(choice)) return new Pick(true, false, find(list, MUTE));
         String want = choice == null || choice.isEmpty() ? BUILTIN : choice;
@@ -124,9 +167,13 @@ public final class MicChoice {
     }
 
     /**
-     * 로그·{@code gui "mic"} 의 장치 글 (#423): AudioRecord 가 실제로 붙은 장치({@code getRoutedDevice}), 아직 모르면 요청한 장치에 "(요청)",
+     * 로그·{@code debug mic} 의 장치 글: AudioRecord 가 실제로 붙은 장치({@code getRoutedDevice}), 아직 모르면 요청한 장치에 "(요청)",
      * 둘 다 없으면 "기본". 종류 숫자는 {@code AudioDeviceInfo.TYPE_*}.
      * 이어폰 이름에는 주인의 이름이 든다: 로그에 남는 글이라 두른다
+     *
+     * @param routed    AudioRecord 가 실제로 붙은 장치, 모르면 null
+     * @param requested 요청한 장치, 없으면 null
+     * @return 장치 글 (이름은 두른 것)
      */
     @NotShown("로그와 디버그 답")
     public static String routed(Dev routed, Dev requested) {

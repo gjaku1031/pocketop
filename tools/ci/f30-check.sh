@@ -2,9 +2,9 @@
 # F-30 검사 (#261): 우분투 트리(files/linuxfs·그 형제·가져오기 stage)를 다루는 앱 코드에서 Java 로 폴더를 나열하지 않는다.
 # java.io.File 의 list()·listFiles() 는 이름을 String 으로 만들다 UTF-8 이 아닌 이름에서 debuggable 빌드의 CheckJNI 가
 # 프로세스째 abort 한다 (F-30, 11-30 백업 내보내기·시험 풀기). java.nio 의 Files.list·Files.walk 는 abort 하지 않지만
-# Path → File 로 바꾸면 그 이름을 잃는다. 우분투 트리는 셸(guest/Trees)·게스트 tar(guest/GuestTar)로 다룬다.
+# Path → File 로 바꾸면 그 이름을 잃는다. 우분투 트리는 셸(guest/Trees)·게스트 tar(backup/GuestTar)로 다룬다.
 #
-# 보는 파일: android/app/src/main 의 .java·.kt 가운데 guest 패키지(io/github/gjaku1031/pocketop/guest/)에 있거나 글에 linuxfs·stage 가 있는 것.
+# 보는 파일: android/app/src/main 의 .java·.kt 가운데 guest·backup 패키지(io/github/gjaku1031/pocketop/guest/, backup/)에 있거나 글에 linuxfs·stage 가 있는 것.
 # 그 안의 나열 호출(.list( .listFiles( Files.walk( Files.list()은 허용 목록 tools/ci/f30-allow.txt 에 있어야 한다:
 #   우분투 트리가 아닌 폴더(/sys, shared_prefs, 앱이 이름을 지은 폴더)만. 주석 줄(*, //, /*로 시작)은 보지 않는다.
 # usage: tools/ci/f30-check.sh [저장소 폴더 (기본 이 저장소)]   위반이면 1
@@ -26,7 +26,7 @@ check() {
   local -a files
   mapfile -t files < <(cd "$root" && find "$SRC" -type f \( -name '*.java' -o -name '*.kt' \) | sort)
   for f in "${files[@]}"; do
-    [[ $f == */io/github/gjaku1031/pocketop/guest/* ]] || grep -qE 'linuxfs|\bstage\b' "$root/$f" || continue
+    [[ $f == */io/github/gjaku1031/pocketop/guest/* || $f == */io/github/gjaku1031/pocketop/backup/* ]] || grep -qE 'linuxfs|\bstage\b' "$root/$f" || continue
     while IFS=: read -r n line; do
       t=$(trim "$line")
       [[ $t == \** || $t == //* || $t == /\** ]] && continue
@@ -41,7 +41,7 @@ check() {
     [ -n "${used[$key]:-}" ] || echo "f30-check.sh: 경고: 허용 목록의 줄이 코드에 없음 (지워도 됨): $key" >&2
   done
   if [ "$bad" = 1 ]; then
-    echo "우분투 트리면 셸(guest/Trees)·게스트 tar(guest/GuestTar)로 바꾼다. 우분투 트리가 아닌 폴더(이름을 앱이 지음)면"
+    echo "우분투 트리면 셸(guest/Trees)·게스트 tar(backup/GuestTar)로 바꾼다. 우분투 트리가 아닌 폴더(이름을 앱이 지음)면"
     echo "$ALLOW 에 '<파일>: <줄(앞뒤 공백 뺀 그대로)>' 과 바로 위 주석 줄에 까닭을 더한다."
     return 1
   fi

@@ -1,16 +1,16 @@
 // Pocketop <-> libghostty-vt JNI 브리지.
 // 화면 스냅샷 형식과 키 매핑은 expo-libghostty(MIT, arcboxlabs)의 ghostty_jni.cpp 를 참고해
-// libghostty-vt 1.0.2 API 에 맞춰 다시 작성했다.
+// libghostty-vt 1.0.2 API 에 맞춰 다시 작성했다 (1.1.0 은 더하기만 해서 그대로 쓴다).
 #include <jni.h>
 #include <android/keycodes.h>
 #include <android/input.h>
 #include <android/log.h>
 #include <cstdint>
 #include <cstring>
-#include <deque>
 #include <vector>
 #include <ghostty/vt.h>
 #include "pocketop_jni.h"
+#include "vt_wheel.h"
 
 #define LOGE(...) __android_log_print(ANDROID_LOG_ERROR, "PocketopVt", __VA_ARGS__)
 
@@ -25,9 +25,7 @@ constexpr size_t ROW_HEADER_INTS = 4;
 constexpr size_t CELL_BYTES = 16;
 constexpr uint32_t MAX_CELL_UNITS = 32;
 
-constexpr jint EV_BELL = 1, EV_TITLE = 2, EV_CLIPBOARD = 4, EV_NOTIFY = 8;
-// 쌓아 둘 알림 상한: Java 가 feed 마다 가져가므로 넘칠 일은 거의 없다 (넘치면 오래된 것부터 버린다)
-constexpr size_t MAX_NOTIFY = 16, MAX_NOTIFY_BYTES = 4096;
+constexpr jint EV_BELL = 1, EV_TITLE = 2, EV_CLIPBOARD = 4;
 
 struct Session {
   GhosttyTerminal term = nullptr;
@@ -36,12 +34,11 @@ struct Session {
   GhosttyRenderStateRowCells cells = nullptr;
   GhosttyKeyEncoder keyEnc = nullptr;
   GhosttyKeyEvent keyEv = nullptr;
+  /** 휠을 마우스 보고로 보낼 때만 쓴다 (nEncodeWheel) */
   GhosttyMouseEncoder mouseEnc = nullptr;
   GhosttyMouseEvent mouseEv = nullptr;
   std::vector<uint8_t> reply;
   std::vector<uint8_t> clip;
-  /** 받은 데스크탑 알림들: 제목 NUL 본문 (Java GhosttyVt.takeNotification) */
-  std::deque<std::vector<uint8_t>> notes;
   jint events = 0;
 };
 
@@ -74,23 +71,6 @@ void onClipboardWrite(GhosttyTerminal, void* ud, const GhosttyClipboardWrite* w)
     r.result = GHOSTTY_CLIPBOARD_WRITE_RESULT_UNSUPPORTED;
   }
   if (w->reply) w->reply(w, &r);
-}
-
-/**
- * OSC 9·777 데스크탑 알림 → 제목 NUL 본문 으로 쌓고 Java 가 가져감 (ADR-0029 결정 5: 모니터 herdr 의 [ui.toast] delivery = "terminal").
- * 글은 콜백이 끝나면 사라지므로 복사한다. 너무 긴 글은 자른다 (UTF-8 중간이 잘려도 Java 가 대체 문자로 읽는다)
- */
-void onDesktopNotification(GhosttyTerminal, void* ud, const GhosttyTerminalDesktopNotification* n) {
-  auto* s = static_cast<Session*>(ud);
-  std::vector<uint8_t> v;
-  size_t tl = n->title.len < MAX_NOTIFY_BYTES ? n->title.len : MAX_NOTIFY_BYTES;
-  size_t bl = n->body.len < MAX_NOTIFY_BYTES ? n->body.len : MAX_NOTIFY_BYTES;
-  if (tl) v.insert(v.end(), n->title.ptr, n->title.ptr + tl);
-  v.push_back(0);
-  if (bl) v.insert(v.end(), n->body.ptr, n->body.ptr + bl);
-  if (s->notes.size() >= MAX_NOTIFY) s->notes.pop_front();
-  s->notes.push_back(std::move(v));
-  s->events |= EV_NOTIFY;
 }
 
 int32_t argb(GhosttyColorRgb c) {
@@ -226,7 +206,6 @@ JNIEXPORT jlong JNICALL FN(nCreate)(JNIEnv*, jclass, jint cols, jint rows, jint 
   ghostty_terminal_set(s->term, GHOSTTY_TERMINAL_OPT_BELL, reinterpret_cast<const void*>(&onBell));
   ghostty_terminal_set(s->term, GHOSTTY_TERMINAL_OPT_TITLE_CHANGED, reinterpret_cast<const void*>(&onTitle));
   ghostty_terminal_set(s->term, GHOSTTY_TERMINAL_OPT_CLIPBOARD_WRITE, reinterpret_cast<const void*>(&onClipboardWrite));
-  ghostty_terminal_set(s->term, GHOSTTY_TERMINAL_OPT_DESKTOP_NOTIFICATION, reinterpret_cast<const void*>(&onDesktopNotification));
   size_t sb = size_t(scrollback);
   ghostty_terminal_set(s->term, GHOSTTY_TERMINAL_OPT_SCROLLBACK_MAX_LINES, &sb);
   GhosttyColorRgb bg{0x00, 0x00, 0x00}, fg{0xE6, 0xE6, 0xE6};
@@ -312,16 +291,6 @@ JNIEXPORT jbyteArray JNICALL FN(nTakeClipboard)(JNIEnv* env, jclass, jlong h) {
   return a;
 }
 
-JNIEXPORT jbyteArray JNICALL FN(nTakeNotification)(JNIEnv* env, jclass, jlong h) {
-  Session* s = S(h);
-  if (!s || s->notes.empty()) return nullptr;
-  const std::vector<uint8_t>& v = s->notes.front();
-  jbyteArray a = env->NewByteArray(jsize(v.size()));
-  if (a) env->SetByteArrayRegion(a, 0, jsize(v.size()), reinterpret_cast<const jbyte*>(v.data()));
-  s->notes.pop_front();
-  return a;
-}
-
 JNIEXPORT jbyteArray JNICALL FN(nTitle)(JNIEnv* env, jclass, jlong h) {
   Session* s = S(h);
   GhosttyString str{};
@@ -345,7 +314,10 @@ JNIEXPORT void JNICALL FN(nScroll)(JNIEnv*, jclass, jlong h, jint kind, jint del
   ghostty_terminal_scroll_viewport(s->term, b);
 }
 
-/** bit0 마우스 추적, bit1 bracketed paste, bit2 대체 화면, bit3 커서키 앱 모드, bit4 포커스 이벤트, bit5 동기화 출력 중 */
+/**
+ * bit0 마우스 추적, bit1 bracketed paste, bit2 대체 화면, bit3 커서키 앱 모드, bit4 포커스 이벤트, bit5 동기화 출력 중,
+ * bit6 대체 화면 스크롤(1007: 대체 화면의 휠을 위·아래 화살표로, 엔진 기본 켬)
+ */
 JNIEXPORT jint JNICALL FN(nModes)(JNIEnv*, jclass, jlong h) {
   Session* s = S(h);
   if (!s) return 0;
@@ -358,6 +330,7 @@ JNIEXPORT jint JNICALL FN(nModes)(JNIEnv*, jclass, jlong h) {
   if (modeOn(s, GHOSTTY_MODE_CURSOR_KEYS)) r |= 8;
   if (modeOn(s, GHOSTTY_MODE_FOCUS_EVENT)) r |= 16;
   if (modeOn(s, GHOSTTY_MODE_SYNCHRONIZED_OUTPUT)) r |= 32;
+  if (modeOn(s, GHOSTTY_MODE_MOUSE_ALTERNATE_SCROLL)) r |= 64;
   return r;
 }
 
@@ -577,42 +550,17 @@ JNIEXPORT jlongArray JNICALL FN(nScrollbar)(JNIEnv* env, jclass, jlong h) {
 }
 
 /**
- * 마우스 이벤트 인코딩(터미널의 추적 모드·형식 반영). action 0=press 1=release 2=motion,
- * button 0=없음 1=left 2=middle 3=right 4=wheel up 5=wheel down. 좌표는 픽셀.
+ * 휠 한 칸을 프로그램이 켠 마우스 보고 꼴로 (vt_wheel.h). up = 위로, (x, y) = 뷰 안의 픽셀, meta = 안드로이드 메타 상태.
+ * 보고가 꺼져 있으면 null
  */
-JNIEXPORT jbyteArray JNICALL FN(nEncodeMouse)(JNIEnv* env, jclass, jlong h, jint action, jint button, jfloat x, jfloat y,
-                                               jint meta, jint screenW, jint screenH, jint cellW, jint cellH, jboolean anyPressed) {
+JNIEXPORT jbyteArray JNICALL FN(nEncodeWheel)(JNIEnv* env, jclass, jlong h, jboolean up, jfloat x, jfloat y, jint meta,
+                                               jint screenW, jint screenH, jint cellW, jint cellH) {
   Session* s = S(h);
-  if (!s) return nullptr;
-  ghostty_mouse_encoder_set_from_terminal(s->mouseEnc, s->term);
-  GhosttyMouseEncoderSize sz{};
-  sz.size = sizeof(sz);
-  sz.screen_width = uint32_t(screenW); sz.screen_height = uint32_t(screenH);
-  sz.cell_width = uint32_t(cellW); sz.cell_height = uint32_t(cellH);
-  ghostty_mouse_encoder_set(s->mouseEnc, GHOSTTY_MOUSE_ENCODER_OPT_SIZE, &sz);
-  bool any = anyPressed;
-  ghostty_mouse_encoder_set(s->mouseEnc, GHOSTTY_MOUSE_ENCODER_OPT_ANY_BUTTON_PRESSED, &any);
-  bool track = true;
-  ghostty_mouse_encoder_set(s->mouseEnc, GHOSTTY_MOUSE_ENCODER_OPT_TRACK_LAST_CELL, &track);
-
-  ghostty_mouse_event_set_action(s->mouseEv, action == 0 ? GHOSTTY_MOUSE_ACTION_PRESS
-                                         : action == 1 ? GHOSTTY_MOUSE_ACTION_RELEASE : GHOSTTY_MOUSE_ACTION_MOTION);
-  switch (button) {
-    case 1: ghostty_mouse_event_set_button(s->mouseEv, GHOSTTY_MOUSE_BUTTON_LEFT); break;
-    case 2: ghostty_mouse_event_set_button(s->mouseEv, GHOSTTY_MOUSE_BUTTON_MIDDLE); break;
-    case 3: ghostty_mouse_event_set_button(s->mouseEv, GHOSTTY_MOUSE_BUTTON_RIGHT); break;
-    case 4: ghostty_mouse_event_set_button(s->mouseEv, GHOSTTY_MOUSE_BUTTON_FOUR); break;
-    case 5: ghostty_mouse_event_set_button(s->mouseEv, GHOSTTY_MOUSE_BUTTON_FIVE); break;
-    default: ghostty_mouse_event_clear_button(s->mouseEv); break;
-  }
-  ghostty_mouse_event_set_mods(s->mouseEv, mapMods(meta));
-  GhosttyMousePosition pos{};
-  pos.x = x; pos.y = y;
-  ghostty_mouse_event_set_position(s->mouseEv, pos);
+  if (!s || screenW <= 0 || screenH <= 0 || cellW <= 0 || cellH <= 0) return nullptr;
+  pocketop::WheelGeometry g{uint32_t(screenW), uint32_t(screenH), uint32_t(cellW), uint32_t(cellH)};
   uint8_t buf[64];
-  size_t written = 0;
-  if (ghostty_mouse_encoder_encode(s->mouseEnc, s->mouseEv, buf, sizeof(buf), &written) != GHOSTTY_SUCCESS) return nullptr;
-  return toJava(env, buf, written);
+  size_t n = pocketop::encodeWheel(s->term, s->mouseEnc, s->mouseEv, up, x, y, mapMods(meta), g, buf, sizeof(buf));
+  return toJava(env, buf, n);
 }
 
 /** 화면(viewport) 좌표 c1,r1 ~ c2,r2(끝 포함) 텍스트 */

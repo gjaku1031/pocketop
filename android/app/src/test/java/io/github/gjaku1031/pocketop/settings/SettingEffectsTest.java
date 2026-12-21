@@ -20,17 +20,14 @@ class SettingEffectsTest {
         @Override public void camera() { did.add("camera"); }
         @Override public void language() { did.add("language"); }
         @Override public void developer() { did.add("developer"); }
-        @Override public void crashReports() { did.add("crashReports"); }
         @Override public void updateChannel() { did.add("updateChannel"); }
         @Override public void wirelessUse() { did.add("wirelessUse"); }
         @Override public void shellInput() { did.add("shellInput"); }
-        @Override public void gameStreaming() { did.add("gameStreaming"); }
-        @Override public void clipHistory() { did.add("clipHistory"); }
+        @Override public void wirelessAutoOff() { did.add("wirelessAutoOff"); }
     };
 
     private final SettingEffects.Screen screen = new SettingEffects.Screen() {
         @Override public void phoneTextSize() { did.add("화면:phoneTextSize"); }
-        @Override public void spacing() { did.add("화면:spacing"); }
         @Override public void cursorScale() { did.add("화면:cursorScale"); }
         @Override public void mouseSpeed() { did.add("화면:mouseSpeed"); }
         @Override public void termFont() { did.add("화면:termFont"); }
@@ -38,11 +35,10 @@ class SettingEffectsTest {
         @Override public void hangulToggle() { did.add("화면:hangulToggle"); }
         @Override public void pocketopLook() { did.add("화면:pocketopLook"); }
         @Override public void language() { did.add("화면:language"); }
-        @Override public void search() { did.add("화면:search"); }
     };
 
     @Test void 화면이_없어도_카메라_방향을_바꾸면_찍는_쪽에_반영한다() {
-        // 예전엔 화면이 없을 때의 갈래(PocketopMcp)에 cameraOrientation 이 빠져, MCP 로 방향을 바꾸면 찍는 중에 반영되지 않았다
+        // 예전엔 화면이 없을 때의 갈래(PocketopCommands)에 cameraOrientation 이 빠져, 명령으로 방향을 바꾸면 찍는 중에 반영되지 않았다
         SettingEffects e = new SettingEffects(apps);
         e.changed(PocketopSettings.CAMERA_ORIENTATION);
         assertEquals(List.of("camera"), did);
@@ -78,7 +74,7 @@ class SettingEffectsTest {
     }
 
     @Test void 다른_앱을_열어도_모니터로는_화면이_없어도_반영한다() {
-        // 설정 화면·MCP·디버그가 모두 이 표를 지난다 (#85)
+        // 설정 화면·명령·디버그가 모두 이 표를 지난다 (#85)
         new SettingEffects(apps).changed(PocketopSettings.SHELL_INPUT);
         assertEquals(List.of("shellInput"), did);
     }
@@ -88,23 +84,23 @@ class SettingEffectsTest {
         SettingEffects e = new SettingEffects(apps);
         e.attach(screen);
         e.detach(new SettingEffects.Screen() {
-            @Override public void phoneTextSize() { } @Override public void spacing() { } @Override public void cursorScale() { }
+            @Override public void phoneTextSize() { } @Override public void cursorScale() { }
             @Override public void mouseSpeed() { } @Override public void termFont() { }
             @Override public void look() { } @Override public void hangulToggle() { }
-            @Override public void pocketopLook() { } @Override public void language() { } @Override public void search() { }
+            @Override public void pocketopLook() { } @Override public void language() { }
         });
         e.changed(PocketopSettings.MOUSE_SPEED);
         assertEquals(List.of("화면:mouseSpeed"), did);
     }
 
     @Test void 표에_모든_설정_키의_줄이_있다() {
-        // MCP 가 바꿀 수 있는 키 = ITEMS + 테마 (mcp.SettingsCommands.keys)
+        // 명령이 바꿀 수 있는 키 = ITEMS + 테마 (command.SettingsCommands.keys)
         List<String> missing = new ArrayList<>();
         for (PocketopSettings.Item i : PocketopSettings.ITEMS) if (!SettingEffects.keys().contains(i.key)) missing.add(i.key);
         if (!SettingEffects.keys().contains(PocketopSettings.TERM_THEME)) missing.add(PocketopSettings.TERM_THEME);
         assertEquals(List.of(), missing);
         for (String k : SettingEffects.keys()) {
-            if (List.of(PocketopSettings.AUTO_START, PocketopSettings.HOME_TILES, PocketopSettings.DESKTOP_PAGE_TILES, PocketopSettings.HOME_TILES_WIDE, PocketopSettings.DESKTOP_PAGE_TILES_WIDE, PocketopSettings.FAVOURITES, PocketopSettings.TILE_ICONS, PocketopSettings.SIDE_COLUMN, PocketopSettings.SEARCH_FIND, PocketopSettings.EXTENSIONS_BLOCKED, PocketopSettings.EXTENSIONS_MUTED, PocketopSettings.EXTENSION_TARGETS_MUTED, PocketopSettings.WIDGETS, PocketopSettings.WIDGET_PRESETS, PocketopSettings.THEME, PocketopSettings.PHONE_WALLPAPERS).contains(k)) continue;   // 바꿀 때 할 일이 없다: 폰을 켤 때, 듣는 쪽(폰 화면)이 다시 그릴 때 읽는다
+            if (List.of(PocketopSettings.AUTO_START, PocketopSettings.HOME_TILES, PocketopSettings.DESKTOP_PAGE_TILES, PocketopSettings.HOME_TILES_WIDE, PocketopSettings.DESKTOP_PAGE_TILES_WIDE, PocketopSettings.FAVOURITES, PocketopSettings.TILE_ICONS, PocketopSettings.SIDE_COLUMN).contains(k)) continue;   // 바꿀 때 할 일이 없다: 폰을 켤 때, 듣는 쪽(폰 화면)이 다시 그릴 때 읽는다
             did.clear();
             SettingEffects e = new SettingEffects(apps);
             e.attach(screen);

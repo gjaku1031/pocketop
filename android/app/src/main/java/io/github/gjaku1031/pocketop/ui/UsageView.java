@@ -14,11 +14,11 @@ import java.util.Collections;
 import java.util.List;
 
 /**
- * 폰 화면 위젯의 막대와 줄 (#283, #42): 맨 위 한 줄에 막대들, 그 아래 {@link Line} 줄들 (#464). 위젯 하나는 둘 가운데 하나만 쓴다.
+ * 폰 화면 위젯의 막대와 줄: 맨 위 한 줄에 막대들, 그 아래 {@link Line} 줄들. 위젯 하나는 둘 가운데 하나만 쓴다.
  * 막대 안에 색과 숫자를 넣는다 (사용자 12-08): 바탕 홈 위에 전체(파랑), 그 위 왼쪽부터 그 안의 몫(연보라)을 겹치고,
  * 왼쪽에 이름, 오른쪽에 숫자. 색은 반쯤 비쳐 그 위 글이 읽히게.
  * 뷰 하나가 Canvas 로 다 그린다: 2초마다 글이 바뀌어도 레이아웃을 다시 하지 않고 이 뷰만 다시 그린다
- * (폰 화면 그리기가 모니터 박자를 다투지 않게, #283 정한 것). 높이는 줄 수로만 정해진다.
+ * (폰 화면 그리기가 모니터 박자를 다투지 않게). 높이는 줄 수로만 정해진다.
  */
 public final class UsageView extends View {
     /** 막대 채움: 글이 읽히게 반쯤 비친다 */
@@ -31,6 +31,11 @@ public final class UsageView extends View {
     private List<Bar> meters = Collections.emptyList();
     private List<Line> rows = Collections.emptyList();
 
+    /**
+     * 사용량 막대·줄 뷰를 만든다. 처음에는 비어 있다.
+     *
+     * @param c 그릴 화면의 Context
+     */
     public UsageView(Context c) {
         super(c);
         float sp = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 1, getResources().getDisplayMetrics());
@@ -56,7 +61,12 @@ public final class UsageView extends View {
         setFocusable(false);
     }
 
-    /** 새 막대·줄 (메인 스레드). 줄 수가 바뀔 때만 레이아웃을 다시 한다 */
+    /**
+     * 새 막대·줄 (메인 스레드). 줄 수가 바뀔 때만 레이아웃을 다시 한다
+     *
+     * @param meters 맨 위 막대들 (비면 막대 줄이 없다)
+     * @param rows   그 아래 줄들
+     */
     public void set(List<Bar> meters, List<Line> rows) {
         boolean resize = rows.size() != this.rows.size() || meters.isEmpty() != this.meters.isEmpty();
         this.meters = meters;
@@ -129,7 +139,12 @@ public final class UsageView extends View {
         c.restore();
     }
 
-    /** 뜻 → 색. 위젯은 모두 이것을 쓴다 */
+    /**
+     * 뜻 → 색. 위젯은 모두 이것을 쓴다
+     *
+     * @param t 뜻 (보통·흐림·경고 따위)
+     * @return 색 0xAARRGGBB
+     */
     public static int color(Tone t) {
         switch (t) {
             case OK: return TileGrid.ON;

@@ -1,4 +1,5 @@
 // Pocketop: 상류에 없는 Pocketop 의 고침 (#59, F-51). 옛 커널에서 바탕 터미널(ghostty)이 셸의 끝을 제대로 알게 한다.
+// 목록: docs/UPSTREAM.md U-12 (왜 있고 상류의 무엇이 바뀌면 지우는지)
 // build-hook.sh 가 상류 사본의 hook/pocketop/ 에 넣고, patches/pocketop-59-pidfd.patch 가 부르는 줄을 단다.
 //
 // 왜: ghostty(1.3.0, 안의 libxev)는 셸을 pidfd 로 지켜본다. libc 를 거치지 않고 `svc #0` 으로 바로
@@ -10,7 +11,7 @@
 //   - pidfd_open: 파이프의 읽는 쪽을 준다. 스레드 하나가 그 셸이 끝나기를 (거두지 않고) 기다렸다가 파이프에 적어 읽을 수 있게 한다.
 //     진짜 pidfd 를 플래그 없이 여는 길은 쓰지 않는다: 안드로이드 11 은 앱의 pidfd_open 을 막고, 더 옛 커널에는 없다.
 //   - waitid(P_PIDFD): 그 fd 의 pid 로 waitid(P_PID) 를 부른다. 종료 코드가 그대로 가서, 셸이 정말 실패하면 띠가 맞게 나온다.
-//   - rawtrap.c 처럼 seccomp 로 걸지 않는 까닭: ghostty 는 PIE 라 주소가 그때그때 다른데, 필터는 셸과 그 자손에게 물려간다.
+//   - seccomp 덫으로 걸지 않는 까닭: ghostty 는 PIE 라 주소가 그때그때 다른데, 필터는 셸과 그 자손에게 물려간다.
 //   - 고치는 쪽은 익명 쪽으로 바꿔 끼운다: 파일에서 온 쪽을 고쳐 실행하는 것(execmod)은 SELinux 가 앱에 허락하지 않는다.
 // ghostty 가 이 호출들을 옛 커널에서도 되게 부르면 이 파일과 패치를 지운다. 시험은 test/pidfd-test.sh.
 

@@ -49,7 +49,7 @@ class MediaInUseTest {
             assertEquals(1, n.get(), "같은 값은 다시 알리지 않는다");
             assertTrue(MediaInUse.now().mic);
             assertFalse(MediaInUse.now().camera, "종류마다 따로");
-            MediaInUse.set(Kind.MIC, true, "firefox");
+            MediaInUse.set(Kind.MIC, true, "kdenlive");
             assertEquals(2, n.get(), "연 프로그램이 바뀌면 알린다");
             MediaInUse.block(BlockReasons.Source.MIC_RECORD, BlockReasons.Grade.BUSY, CALL);
             MediaInUse.set(Kind.MIC, false, "무시");

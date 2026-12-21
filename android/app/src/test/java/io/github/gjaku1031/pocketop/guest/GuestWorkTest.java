@@ -6,9 +6,6 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import io.github.gjaku1031.pocketop.failure.ShownFailure;
-import io.github.gjaku1031.pocketop.text.TestTexts;
-
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -19,11 +16,17 @@ import java.time.ZonedDateTime;
 import java.util.ArrayList;
 import java.util.List;
 
+import io.github.gjaku1031.pocketop.backup.BackupRunner;
+import io.github.gjaku1031.pocketop.backup.FakeBackupPort;
+import io.github.gjaku1031.pocketop.backup.LastBackup;
+import io.github.gjaku1031.pocketop.failure.ShownFailure;
+import io.github.gjaku1031.pocketop.text.TestTexts;
+
 /** 우분투 일은 하나씩, 죽으면 이어서 (#17) */
 class GuestWorkTest {
     @TempDir File files;
     private final GuestWork work = new GuestWork();
-    private final GuestInstall install = new GuestInstall(null, () -> { }, r -> { }, work, () -> false, new FakePrograms());
+    private final GuestInstall install = new GuestInstall(null, () -> { }, r -> { }, work, () -> { });
     private final BackupRunner backups = new BackupRunner(new FakeBackupPort(), work);
 
     @Test void 까는_동안에는_백업을_거절하고_무엇이_도는지_말한다() {

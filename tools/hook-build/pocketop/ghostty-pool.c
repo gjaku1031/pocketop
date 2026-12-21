@@ -1,9 +1,10 @@
-// Pocketop: 상류에 없는 Pocketop 의 고침 (pocketop#150, F-155). 터미널(ghostty)이 머신의 herdr 에 처음 붙을 때 드물게 죽는 것을 막는다.
+// Pocketop: 상류에 없는 Pocketop 의 고침 (F-155). 터미널(ghostty)이 색을 한꺼번에 많이 묻는 프로그램을 처음 띄울 때 드물게 죽는 것을 막는다.
+// 목록: docs/UPSTREAM.md U-13 (왜 있고 상류의 무엇이 바뀌면 지우는지)
 // build-hook.sh 가 상류 사본의 hook/pocketop/ 에 넣고, patches/pocketop-60-ghostty-pool.patch 가 부르는 줄을 단다 (pidfd.c 바로 뒤: 그 함수를 쓴다).
 //
 // 왜: ghostty 1.3.x 는 셸에 보낼 글을 64바이트 칸에 담아 줄 세우고, 칸은 돌려쓴다 (src/datastruct/segmented_pool.zig). 32칸이 다 차면
 //   두 배로 늘리는데, 그때 줄의 맨 앞이 0번 칸이 아니면 새 32칸을 쓴 뒤 **아직 줄에 있는 0번 칸을 다시 내준다**. 줄이 끊겨 답을 잃고,
-//   epoll 을 쓸 때는 죽은 등록이 남아 빈 줄을 꺼내다 죽는다 (널에서 0x108, libxev 의 queue.zig pop). herdr 는 붙을 때 256색을
+//   epoll 을 쓸 때는 죽은 등록이 남아 빈 줄을 꺼내다 죽는다 (널에서 0x108, libxev 의 queue.zig pop). 어떤 터미널 프로그램은 뜰 때 256색을
 //   한꺼번에 물어 답 260개쯤이 밀리므로 새로 뜬 ghostty 의 첫 붙기에서 난다. 안드로이드는 io_uring 을 막아 늘 epoll 이다.
 // 어떻게: 두 배(lsl #1)를 네 배(lsl #2)로 바꾼다. 늘린 뒤 쓸 수 있다고 세는 수는 원래 길이 그대로라, 새 칸(원래 길이의 세 배)을 다 쓰고
 //   0번으로 돌아올 때는 적어도 두 배만큼이 이미 나간 뒤다: 늘릴 때 줄에 있던 칸(많아야 원래 길이)은 모두 비어 있다. 몇 번을 늘려도 같다.
@@ -77,7 +78,7 @@ __attribute__((constructor(106))) static void dgpool_init(void) {
         char version[64] = "";
         dl_iterate_phdr(dgpool_version_cb, version);
         if (grows || !dgpool_gone(version))
-            fprintf(stderr, "ddnatv: ghostty(판 %s)의 쓰기 칸을 늘리는 자리를 찾지 못해 그대로 둔다 (%d): 머신에 붙을 때 드물게 죽을 수 있다 (pocketop#150)\n",
+            fprintf(stderr, "ddnatv: ghostty(판 %s)의 쓰기 칸을 늘리는 자리를 찾지 못해 그대로 둔다 (%d): 머신에 붙을 때 드물게 죽을 수 있다\n",
                     version[0] ? version : "모름", grows);
         goto out;
     }
@@ -87,7 +88,7 @@ __attribute__((constructor(106))) static void dgpool_init(void) {
     uintptr_t page = sites[0] & ~(uintptr_t)(size - 1);
     size_t span = (sites[3] & ~(uintptr_t)(size - 1)) + size - page;
     if (dpidfd_patch_page(page, span, sites, insns, n) != 0)
-        fprintf(stderr, "ddnatv: ghostty 의 쓰기 칸 늘리기를 고치지 못해 그대로 둔다: %s (pocketop#150)\n", strerror(errno));
+        fprintf(stderr, "ddnatv: ghostty 의 쓰기 칸 늘리기를 고치지 못해 그대로 둔다: %s\n", strerror(errno));
 out:
     errno = saved_errno;
 }

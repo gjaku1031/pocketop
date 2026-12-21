@@ -71,7 +71,7 @@ apt install -y -qq kate > /dev/null 2>&1
 eq "2. apt install kate 는 깔린다" "installed 1" "$(ver kate)"
 eq "2. 목록에서 빠지고 규칙 파일도 없다" ":no" "$(cat /var/lib/pocketop/removed-apps):$([ -e /etc/apt/preferences.d/pocketop-removed ] && echo yes || echo no)"
 
-# 3. 깔린 채 파일만 지움 (Firefox 의 폴더를 지운 것처럼), 그 뒤 새 판
+# 3. 깔린 채 파일만 지움 (앱의 폴더를 지운 것처럼), 그 뒤 새 판
 rm /usr/bin/kate /usr/share/applications/org.kde.kate.desktop
 deb kate 2; publish   # /usr/bin/apt-get update 는 껍데기를 지나지 않아도 훅(APT::Update::Post-Invoke)이 적는다
 eq "3. apt update 뒤 적힌다" kate "$(cat /var/lib/pocketop/removed-apps)"

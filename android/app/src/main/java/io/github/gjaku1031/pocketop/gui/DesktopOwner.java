@@ -3,7 +3,7 @@ package io.github.gjaku1031.pocketop.gui;
 import android.util.Log;
 
 /**
- * 데스크탑의 주인 (pocketop #47·#48): 띄우기·끝나기를 기다리기·다시 띄우기를 스레드 하나가 맡는다.
+ * 데스크탑의 주인: 띄우기·끝나기를 기다리기·다시 띄우기를 스레드 하나가 맡는다.
  * 밖에서는 바라는 것만 알린다 — 모니터 Surface 가 있다·없다({@link #surface}), 설치가 끝났다({@link #installed}), 끝내는 중({@link #quit}).
  * 몇 번을 겹쳐 알려도 띄우는 곳은 {@link #run} 한 곳이라 둘이 되지 않는다.
  * (전에는 알릴 때마다 띄우는 스레드를 만들었고, '떠 있나'로 보던 Process 는 그 스레드가 나중에 채워 그 사이의 알림이 하나를 더 띄웠다.)
@@ -23,6 +23,12 @@ final class DesktopOwner implements Runnable {
         void started(Process p);
         /** 메인 프로세스에 알린다 ({@code GuiService.DESKTOP_*}) */
         void state(int state);
+        /**
+         * 데스크탑이 돌기 시작했다·끝났다. 도는 동안 Wi-Fi 의 멀티캐스트를 받게 한다 (ADR-0071): 게스트의 프로그램(Wine 의 메신저 등)이
+         * 같은 망의 기기를 찾는 mDNS·SSDP 는 안드로이드가 막아 둔 멀티캐스트로 온다
+         * @param on 돌기 시작했으면 true, 끝났으면 false
+         */
+        void running(boolean on);
         /** 흐른 시각 (ms) */
         long now();
     }
@@ -69,7 +75,7 @@ final class DesktopOwner implements Runnable {
     }
 
     /**
-     * 데스크탑만 내린다 (#40): 컴포지터와 그 위에 뜬 확장의 모니터 앱은 남는다. 다음 {@link #surface} 알림까지 다시 띄우지 않는다.
+     * 데스크탑만 내린다: 컴포지터와 그 위에 뜬 확장의 모니터 앱은 남는다. 다음 {@link #surface} 알림까지 다시 띄우지 않는다.
      * 떠 있는 데스크탑을 준다 (없으면 null): 부른 쪽이 끝내고, 남은 프로세스는 주인 스레드가 치운다 (새로 띄우는 것과 겹치지 않게)
      */
     synchronized Process stop() {
@@ -105,9 +111,14 @@ final class DesktopOwner implements Runnable {
                     Process p = port.start();
                     boolean late;
                     synchronized (this) { running = p; late = quitting || stopping; }
-                    if (late) p.destroy();   // 띄우는 사이에 끝내라고 했다: quit·stop 은 이 프로세스를 못 봤다
-                    else port.started(p);
-                    code = p.waitFor();
+                    port.running(true);
+                    try {
+                        if (late) p.destroy();   // 띄우는 사이에 끝내라고 했다: quit·stop 은 이 프로세스를 못 봤다
+                        else port.started(p);
+                        code = p.waitFor();
+                    } finally {
+                        port.running(false);
+                    }
                     Log.i(GuiService.TAG, "데스크탑 종료 " + code);
                 } catch (InterruptedException e) {
                     throw e;
@@ -133,7 +144,7 @@ final class DesktopOwner implements Runnable {
         boolean again, stopped, loggedOut;
         synchronized (this) {
             running = null;
-            // 사람이 시작 메뉴에서 로그아웃했다 (#169): 떠 있던 세션이 0 으로 끝난다. KWin 이 죽은 것은 pocketop-kwin 이 신호로 끝내 143 이다 (F-61, kwin-death-test)
+            // 사람이 시작 메뉴에서 로그아웃했다: 떠 있던 세션이 0 으로 끝난다. KWin 이 죽은 것은 pocketop-kwin 이 신호로 끝내 143 이다 (F-61, kwin-death-test)
             loggedOut = up && code == 0;
             up = false;
             stopped = stopping && !quitting;

@@ -1,5 +1,0 @@
-# docx·xlsx·pptx 의 기본 앱 (#147). 사용자가 KDE 에서 고른 것이 이긴다
-[Default Applications]
-application/vnd.openxmlformats-officedocument.wordprocessingml.document=libreoffice-writer.desktop
-application/vnd.openxmlformats-officedocument.spreadsheetml.sheet=libreoffice-calc.desktop
-application/vnd.openxmlformats-officedocument.presentationml.presentation=libreoffice-impress.desktop

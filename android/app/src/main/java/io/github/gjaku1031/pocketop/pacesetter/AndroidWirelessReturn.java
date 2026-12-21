@@ -21,6 +21,12 @@ public final class AndroidWirelessReturn implements WirelessReturn.Phone {
     @android.annotation.SuppressLint("StaticFieldLeak")   // 쥐고 있는 것은 앱 Context 다
     private static AndroidWirelessReturn instance;
 
+    /**
+     * 프로세스에 하나인 것. 처음 부를 때 만든다.
+     *
+     * @param c 아무 Context (앱 Context 로 바꿔 쥔다)
+     * @return 늘 같은 것
+     */
     public static synchronized AndroidWirelessReturn of(Context c) {
         if (instance == null) instance = new AndroidWirelessReturn(c.getApplicationContext());
         return instance;
@@ -43,7 +49,11 @@ public final class AndroidWirelessReturn implements WirelessReturn.Phone {
     /** 설정 '무선 디버깅 쓰기' 가 바뀌었다 */
     public void useChanged() { rule.useChanged(); }
 
-    /** 켜져 있던 것을 종료 타일이 껐다: 사람이 끈 것이 아니므로 다음에 Pocketop 을 열면 다시 켠다. 곧 프로세스를 내리므로 바로 적는다 */
+    /**
+     * 켜져 있던 것을 종료 타일이 껐다: 사람이 끈 것이 아니므로 다음에 Pocketop 을 열면 다시 켠다. 곧 프로세스를 내리므로 바로 적는다 (commit).
+     *
+     * @param c 아무 Context
+     */
     @android.annotation.SuppressLint("ApplySharedPref")
     public static void turnedOffByQuit(Context c) { prefs(c).edit().remove(DONE_BOOT).commit(); }
 
@@ -53,14 +63,22 @@ public final class AndroidWirelessReturn implements WirelessReturn.Phone {
 
     @Override public boolean use() { return PocketopSettings.wirelessUse(app); }
     @Override public boolean paired() { return paired(app); }
-    /** 이 폰의 무선 디버깅과 페어링돼 있다 */
+    /**
+     * 이 폰의 무선 디버깅과 페어링돼 있는지 (기기에 적어 둔 기록).
+     *
+     * @param c 아무 Context
+     * @return 페어링돼 있으면 true
+     */
     public static boolean paired(Context c) { return new PairingPrefs(prefs(c)).paired(); }
     @Override public boolean on() { return WirelessDebugging.on(app); }
     @Override public boolean done() { return prefs(app).getInt(DONE_BOOT, -1) == boot(); }
     @Override public void markDone() { prefs(app).edit().putInt(DONE_BOOT, boot()).apply(); }
     @Override public void later(long ms, Runnable r) { main.postDelayed(r, ms); }
 
+    @Override public boolean keptOff() { return WirelessAutoOff.of(app).keepsOff(); }
+
     @Override public boolean turnOn() {
+        WirelessAutoOff.of(app).selfTurningOn();   // 앱이 켠다: 사람이 켠 것으로 보지 않아 상주를 띄운 뒤 끈다
         WirelessDebugging.Failure why = WirelessDebugging.set(app, true);
         Log.i(MonitorPacesetter.TAG, "꺼진 무선 디버깅 다시 켜기 → " + (why == null ? "켬" : why));
         return why == null;

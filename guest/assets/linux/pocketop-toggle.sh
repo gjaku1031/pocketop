@@ -1,5 +1,5 @@
 #!/bin/bash
-# Pocketop 앱 토글 (#209). 원본: 저장소 guest/assets/linux/pocketop-toggle.sh (앱이 켤 때마다 덮어씀). 앱(browser front)이 부른다. 손질이 걸던 Alt+1/T/F/,·⌘⌥D 단축키는 확장으로 옮겼다 (#199)
+# Pocketop 앱 토글 (#209). 원본: 저장소 guest/assets/linux/pocketop-toggle.sh (앱이 켤 때마다 덮어씀). 앱(browser front)이 부른다. 손질이 걸던 Alt+1/T/F/,·⌘⌥D 단축키는 확장으로 옮겼다가 0.6.0 에 확장과 함께 없앴다 (#199, ADR-0069)
 # usage: pocketop-toggle browser|terminal|files|settings [front] | dock
 #   dock: 왼쪽 독의 자동 숨김을 켜고 끈다 (⌘⌥D, 맥처럼, #427)
 #   front: 토글하지 않고 늘 앞으로 + 최대화 (게스트가 연 주소를 보일 때 앱이 데스크탑 밖에서 부른다, #355)
@@ -21,7 +21,9 @@ TERM_CLASS=pocketop.ghostty TERM_LOCK=$RUN/pocketop-term-window.lock
 case $1 in
   browser)
     # xdg-mime 은 KDE 의 설정 파일까지 봐야 답이 맞다: 앱이 부를 때는 이 표시가 없다
-    APP=$(XDG_CURRENT_DESKTOP=KDE KDE_SESSION_VERSION=6 xdg-mime query default x-scheme-handler/https 2>/dev/null); APP=${APP%.desktop}; APP=${APP:-firefox}
+    APP=$(XDG_CURRENT_DESKTOP=KDE KDE_SESSION_VERSION=6 xdg-mime query default x-scheme-handler/https 2>/dev/null); APP=${APP%.desktop}
+    # 기본 브라우저가 없으면 창을 찾을 것도 없다: pocketop-browser 가 까닭을 말하고 끝난다
+    [ -n "$APP" ] || exec /usr/local/bin/pocketop-browser
     Q=${APP##*.}; Q=${Q#google-}; CMD=(/usr/local/bin/pocketop-browser) ;;
   terminal)
     if command -v ghostty >/dev/null; then

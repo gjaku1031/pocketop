@@ -3,7 +3,7 @@
 
 지나가는 것:
   - 주석, 파이썬 docstring
-  - 두 언어를 같이 준 것: t "한국어" "English" · say "한국어" "English" · t("한국어", "English"),
+  - 두 언어를 같이 준 것: t "한국어" "English" · say "한국어" "English" · t("한국어", "English"[, 끼울 값]),
     데스크탑 항목·metadata.json 의 Name[ko]·Description[ko] (같은 파일에 [ko] 없는 것이 있을 때)
   - tools/ci/guest-hangul-allow.txt 에 적은 것: 로그, 앱과 주고받는 표식, 확장으로 나갈 개인 손질의 글 (#25)
 허용 목록은 줄기만 한다: 목록에 있는데 파일에 없으면 실패다. 새 글은 t 로 두 언어를 준다.
@@ -47,7 +47,7 @@ def python(text):
     for n in ast.walk(tree):
         if isinstance(n, ast.Expr) and isinstance(n.value, ast.Constant):
             skip.add(id(n.value))
-        if isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id == "t" and len(n.args) == 2:
+        if isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id == "t" and len(n.args) in (2, 3):   # 셋째는 끼울 값 (desktop_pack.t)
             en = [c.value for c in ast.walk(n.args[1]) if isinstance(c, ast.Constant)]
             if en and not any(HANGUL.search(str(v)) for v in en):
                 skip.update(id(c) for c in ast.walk(n.args[0]))
@@ -109,9 +109,12 @@ def flat(value):
 def collect():
     found, names = collections.defaultdict(list), files()
     for f in names:
-        with open(os.path.join(ROOT, f), encoding="utf-8") as h:
-            for line, value in scan(f, h.read()):
-                found[f, flat(value)].append(line)
+        with open(os.path.join(ROOT, f), "rb") as h:
+            data = h.read()
+        if b"\0" in data:
+            continue   # 미리 빌드한 프로그램 (예: Wine 의 tray.exe). 글은 그 소스에서 본다
+        for line, value in scan(f, data.decode("utf-8")):
+            found[f, flat(value)].append(line)
     return found, len(names)
 
 

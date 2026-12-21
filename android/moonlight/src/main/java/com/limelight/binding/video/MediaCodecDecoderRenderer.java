@@ -168,6 +168,10 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
     private volatile PocketopPacer pocketopPacer;
     /** Pocketop: 자체 페이서의 폰 박자 소식 받기 (startChoreographerThread 가 걸고 prepareForStop 이 뗀다). 없으면 null */
     private volatile Object pocketopVsync;
+    /** Pocketop: 디코더 멈춤 감시 (pocketopSetStallWatch). 없으면 상류 동작 그대로 */
+    private volatile PocketopStallWatch pocketopStallWatch;
+    /** Pocketop: 멈춤으로 키프레임을 요청해 그 사이 버려지는 프레임은 망 손실이 아니다 (pocketopSurfaceLock 안에서만) */
+    private boolean pocketopStallGap;
 
     private static final int CR_MAX_TRIES = 10;
     private static final int CR_RECOVERY_TYPE_NONE = 0;
@@ -472,7 +476,7 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
 
     /**
      * Pocketop: 디코더 오류를 프로세스 충돌로 만들지 않는다. 상류는 RendererException 을 던져 앱을 죽이는데(충돌 보고용),
-     * Pocketop 에서 프로세스가 죽으면 세션(터미널·ssh·herdr 연결)이 함께 끊긴다. 디코더만 멈추고 crashListener 에 알린다.
+     * Pocketop 에서 프로세스가 죽으면 세션(터미널·ssh 연결)이 함께 끊긴다. 디코더만 멈추고 crashListener 에 알린다.
      */
     private void pocketopDecoderFailed(RuntimeException e) {
         LimeLog.severe("Pocketop: 디코더 오류로 영상을 멈춤: " + e);
@@ -536,6 +540,39 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
     /** Pocketop: 자체 페이서를 정한다. 디코더를 만들기 전에 부른다. 정하면 렌더 스레드가 상류의 페이싱 갈래 대신 페이서를 따른다 */
     public void pocketopSetPacer(PocketopPacer pacer) {
         pocketopPacer = pacer;
+    }
+
+    /**
+     * Pocketop: 디코더 멈춤 감시. 일부 하드웨어 디코더는 오류 없이 입력만 받고 출력을 멈춘다. 상류(Artemis)에는 이것을 찾는 곳이
+     * 없어 화면이 굳은 채 머문다. 상류 Nightjar 의 고침(6c48bc70, Nightjar #291)을 따라 멈춤이면 키프레임을 일찍 요청하고,
+     * 되살아나면 나오지 않은 앞 프레임을 디코더 안의 수에서 뺀다. 판정은 Pocketop 코드가 한다 (DecoderStall)
+     */
+    public interface PocketopStallWatch {
+        /** 디코더를 (다시) 설정했거나 flush·reset 해 안이 비었다 (디코더를 만지는 스레드들이 멈춘 채) */
+        void reset();
+        /** 입력 스레드: 키프레임이 아닌 프레임을 넣기 전. true 면 넣지 않고 키프레임을 요청한다 */
+        boolean stalled(long nowNs);
+        /** 입력 스레드: 프레임 하나를 넣기 직전 (넣은 뒤에 알리면 렌더 스레드가 그 출력을 먼저 볼 수 있다) */
+        void queued(long ptsUs, boolean keyframe);
+        /** 입력 스레드: 넣으려던 프레임을 디코더가 받지 않았다 */
+        void rejected(long ptsUs);
+        /** 렌더 스레드: 디코더가 프레임 하나를 내놓았다 (화면으로 보내든 버리든) */
+        void output(long ptsUs, long nowNs);
+        /** 렌더 스레드: 기다렸는데 꺼낼 것이 없었다. 출력마다 첫 번만 부른다 */
+        void emptyPoll();
+    }
+
+    /** Pocketop: 디코더 멈춤 감시를 정한다. 디코더를 만들기 전에 부른다 */
+    public void pocketopSetStallWatch(PocketopStallWatch watch) {
+        pocketopStallWatch = watch;
+    }
+
+    /** Pocketop: 렌더 스레드가 디코더에서 프레임 하나를 꺼냈다 (멈춤 감시) */
+    private void pocketopStallOutput(long ptsUs) {
+        PocketopStallWatch watch = pocketopStallWatch;
+        if (watch != null) {
+            watch.output(ptsUs, System.nanoTime());
+        }
     }
 
     /** Pocketop: 디코더가 내놓은 프레임을 자체 페이서가 정한 시각표로 화면에 보낸다. 페이서가 버리라고 하면 보내지 않고 false */
@@ -959,6 +996,11 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
 
         // Pocketop: 이 디코더가 첫 장을 그리면 알린다 (pocketopSetOnFirstFrame)
         pocketopFirstFramePending = true;
+        // Pocketop: 새로 설정한 디코더는 비어 있다 (멈춤 감시. 설정·restart·reset 이 모두 여기를 지난다)
+        PocketopStallWatch pocketopWatch = pocketopStallWatch;
+        if (pocketopWatch != null) {
+            pocketopWatch.reset();
+        }
 
         // Pocketop: 저지연 키가 들어갔는지 한 줄로 남긴다 (#84 완료 조건: 퀄컴 저지연 키 적용 여부 로그)
         try {
@@ -1190,6 +1232,11 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
                     try {
                         videoDecoder.flush();
                         codecRecoveryType.set(CR_RECOVERY_TYPE_NONE);
+                        // Pocketop: flush 한 디코더는 비어 있다 (멈춤 감시. restart·reset 은 configureAndStartDecoder 가 알린다)
+                        PocketopStallWatch pocketopWatch = pocketopStallWatch;
+                        if (pocketopWatch != null) {
+                            pocketopWatch.reset();
+                        }
                     } catch (IllegalStateException e) {
                         e.printStackTrace();
 
@@ -1613,6 +1660,8 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
                 BufferInfo info = new BufferInfo();
                 // Pocketop: 자체 페이서 (#151). 있으면 아래 "가장 새 것만 바로 보내는 길" 을 타지 않는다: 내놓은 프레임을 모두 페이서에 묻는다
                 final PocketopPacer pocketopRenderPacer = pocketopPacer;
+                // Pocketop: 마지막 출력 뒤 디코더가 빈 것을 멈춤 감시에 알렸다
+                boolean pocketopSawEmpty = false;
                 while (!stopping) {
                     /* LATEST_ONLY_LOW_LATENCY */
                     if (!preferLowerDelays && pocketopRenderPacer == null) {
@@ -1624,6 +1673,9 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
 
                             // Drain non-blocking; keep only the newest buffer
                             while (__idx >= 0) {
+                                // Pocketop: 멈춤 감시는 버리는 것까지 꺼낸 프레임을 모두 센다 (이 길은 numFramesOut 을 세지 않는다)
+                                pocketopStallOutput(__tmpInfo.presentationTimeUs);
+                                pocketopSawEmpty = false;
                                 if (__last >= 0) {
                                     try { videoDecoder.releaseOutputBuffer(__last, false); } catch (Throwable ignored) {}
                                 }
@@ -1666,6 +1718,14 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
                             tryAgainStreak++;
                             int backoffUs = (tryAgainStreak <= 2) ? 250 : 500;
                             outIndex = videoDecoder.dequeueOutputBuffer(info, backoffUs);
+                            // Pocketop: 기다렸는데도 꺼낼 것이 없다: 디코더가 비었다 (멈춤 감시. 출력 뒤 첫 번만 알린다)
+                            if (outIndex == MediaCodec.INFO_TRY_AGAIN_LATER && !pocketopSawEmpty) {
+                                pocketopSawEmpty = true;
+                                PocketopStallWatch pocketopWatch = pocketopStallWatch;
+                                if (pocketopWatch != null) {
+                                    pocketopWatch.emptyPoll();
+                                }
+                            }
                         } else {
                             tryAgainStreak = 0;
                         }
@@ -1679,6 +1739,9 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
                             int lastIndex = outIndex;
 
                             numFramesOut++;
+                            // Pocketop: 멈춤 감시
+                            pocketopStallOutput(presentationTimeUs);
+                            pocketopSawEmpty = false;
 
                             // aggiorna inter-arrival
                             if (lastDecoderPtsUs != 0L) {
@@ -1704,6 +1767,7 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
                                     numFramesOut++;
                                     lastIndex = outIndex;
                                     presentationTimeUs = info.presentationTimeUs;
+                                    pocketopStallOutput(presentationTimeUs);   // Pocketop: 멈춤 감시
                                 }
 
                                 if (prefs.framePacing == PreferenceConfiguration.FRAME_PACING_MAX_SMOOTHNESS ||
@@ -2112,8 +2176,13 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
 
     private boolean queueNextInputBuffer(long timestampUs, int codecFlags) {
         boolean codecRecovered;
+        // Pocketop: 멈춤 감시는 그림 프레임만 센다 (파라미터 셋은 출력이 없다)
+        PocketopStallWatch pocketopWatch = (codecFlags & MediaCodec.BUFFER_FLAG_CODEC_CONFIG) == 0 ? pocketopStallWatch : null;
 
         try {
+            if (pocketopWatch != null) {
+                pocketopWatch.queued(timestampUs, (codecFlags & MediaCodec.BUFFER_FLAG_SYNC_FRAME) != 0);
+            }
             videoDecoder.queueInputBuffer(nextInputBufferIndex,
                     0, nextInputBuffer.position(),
                     timestampUs, codecFlags);
@@ -2125,6 +2194,10 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
             nextInputBufferIndex = -1;
             nextInputBuffer = null;
         } catch (IllegalStateException e) {
+            // Pocketop: 멈춤 감시에 넣지 못했다고 알린다
+            if (pocketopWatch != null) {
+                pocketopWatch.rejected(timestampUs);
+            }
             if (handleDecoderException(e)) {
                 // We encountered a transient error. In this case, just hold onto the buffer
                 // (to avoid leaking it), clear it, and keep it for the next frame. We'll return
@@ -2194,6 +2267,26 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
 
             // 여기서 예외가 나가면 callbacks.c 가 스레드를 떼면서 프로세스가 죽는다 ("We will crash here")
             try {
+                // 디코더 멈춤 감시 (pocketopSetStallWatch): 입력만 받고 출력이 멈췄으면 이 P 프레임을 넣지 않고 키프레임을 요청한다.
+                // P 프레임이 오는 동안은 common-c 가 IDR 을 기다리지 않는다: 이 요청이 다른 길의 요청과 겹치지 않는다.
+                // 복구 중이거나 디코더가 없으면 묻지 않는다 (복구가 끝나면 그 길이 IDR 을 요청한다)
+                PocketopStallWatch watch = pocketopStallWatch;
+                if (watch != null && !stopping && videoDecoder != null) {
+                    if (frameType == MoonBridge.FRAME_TYPE_IDR) {
+                        // common-c 가 요청한 IDR 까지 버린 프레임은 망 손실이 아니다 (위 IDR 기다림과 같다)
+                        if (pocketopStallGap && lastFrameNumber != 0 && frameNumber != lastFrameNumber) {
+                            lastFrameNumber = frameNumber - 1;
+                        }
+                        pocketopStallGap = false;
+                    } else {
+                        // 요청 뒤 P 프레임이 또 왔으면 뒤의 빈자리는 이 요청 때문이 아니다
+                        pocketopStallGap = codecRecoveryType.get() == CR_RECOVERY_TYPE_NONE && watch.stalled(System.nanoTime());
+                        if (pocketopStallGap) {
+                            return MoonBridge.DR_NEED_IDR;
+                        }
+                    }
+                }
+
                 return pocketopSubmitDecodeUnit(decodeUnitData, decodeUnitLength, decodeUnitType,
                         frameNumber, frameType, frameHostProcessingLatency, receiveTimeUs, enqueueTimeUs);
             } catch (RuntimeException e) {

@@ -13,7 +13,7 @@
 #   --gap       일부러 끊긴 시험음을 튼다 (이 도구가 끊김을 찾는지 볼 때)
 # 우분투에 시험음을 넣는 것은 run-as 라 debug 종류에서만 된다. release 종류에서는 --no-play 나 --any 로 잰다 (ADR-0039).
 # 예: sound-test.sh app                                                         데스크탑 소리
-#     sound-test.sh app --any                                                   Firefox 에서 영상을 틀어 놓고
+#     sound-test.sh app --any                                                   Chrome 에서 영상을 틀어 놓고
 #     sound-test.sh app 20 --no-play                                            스트림 PC 에서 시험음을 틀어 놓고
 # 종료: 0 통과, 1 소리 문제, 2 쓰는 법, 3 잴 수 없음(녹음이 막힘·스피커 없음·너무 작음), 5 남이 폰을 쓰는 중.
 #   mic 에서 안 들리는 것은 3 이다: 스피커가 없는 모니터일 수 있다. 폰 음소거는 1 이고, 그때는 녹음하지 않는다.
@@ -98,7 +98,7 @@ if [ -n "$play" ]; then
   total=$((wait + secs + 10))
   judge tone "$tmp/tone.wav" "$total" "${gap[@]}" || usage
   as_app sh -c "'cat > $GUEST'" < "$tmp/tone.wav" || die "시험음을 우분투에 넣지 못함 (데스크탑이 떠 있나)"
-  intent guicmd "timeout $total $play /run/pocketop/${GUEST##*/}"
+  intent "debug guicmd timeout $total $play /run/pocketop/${GUEST##*/}"
   sleep "$wait"
 fi
 

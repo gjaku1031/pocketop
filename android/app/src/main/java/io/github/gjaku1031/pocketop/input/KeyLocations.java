@@ -10,7 +10,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * 키의 자리를 그 키보드의 배열로 풀기: 안드로이드 설정에서 고른 물리 키보드 배열을 따른다 (#30, #85).
+ * 키의 자리를 그 키보드의 배열로 풀기: 안드로이드 설정에서 고른 물리 키보드 배열을 따른다: 단축키와 데스크탑 배열이 키보드에 찍힌 글자와 맞게.
  * '자리' 는 미국 배열에서 그 자리에 있는 키의 값이다 (독일어 배열의 Z 는 자리 {@link KeyEvent#KEYCODE_Y}).
  * 배열을 묻는 곳은 여기 하나다: 셸에서 읽은 스캔코드를 키로 푸는 쪽과 게스트에 넘길 배열을 알아내는 쪽이 같은 답을 쓴다.
  * 아무 스레드에서나 부른다.
@@ -33,7 +33,12 @@ public final class KeyLocations {
         KeyEvent.KEYCODE_M, KeyEvent.KEYCODE_COMMA, KeyEvent.KEYCODE_PERIOD, KeyEvent.KEYCODE_SLASH,
     };
 
-    /** 그 descriptor 의 장치. 지금 붙어 있지 않으면 -1 */
+    /**
+     * descriptor 로 지금 붙은 장치를 찾는다 (장치 번호는 다시 붙으면 바뀌고 descriptor 는 그대로다).
+     *
+     * @param descriptor {@code InputDevice.getDescriptor} 의 값
+     * @return 장치 번호, 지금 붙어 있지 않으면 -1
+     */
     public static int deviceFor(String descriptor) {
         for (int id : InputDevice.getDeviceIds()) {
             InputDevice d = InputDevice.getDevice(id);
@@ -45,6 +50,10 @@ public final class KeyLocations {
     /**
      * 그 장치에서 그 자리의 키가 내는 키 값. 자리→키를 묻는 API 는 안드로이드 13 부터라 그 아래에서는,
      * 그리고 장치가 없거나 답이 없으면 자리 값 그대로다 (미국 배열로 본다).
+     *
+     * @param deviceId        장치 번호
+     * @param locationKeyCode 자리 (미국 배열에서 그 자리의 키코드)
+     * @return 그 배열에서 그 자리의 키코드
      */
     public static int keyAt(int deviceId, int locationKeyCode) {
         if (!Api.android13()) return locationKeyCode;
@@ -53,10 +62,10 @@ public final class KeyLocations {
         return k == KeyEvent.KEYCODE_UNKNOWN ? locationKeyCode : k;
     }
 
-    /** 자리마다의 글자를 읽을 수 있는 폰인가: {@link #keyAt} 이 배열을 따르는 판 */
+    /** @return 자리마다의 글자를 읽을 수 있는 폰인가 (안드로이드 13 부터: {@link #keyAt} 이 배열을 따르는 판) */
     public static boolean readable() { return Api.android13(); }
 
-    /** 바깥(USB·블루투스)에 붙은 글자판 키보드들. 폰 몸체의 키와 화면 키보드는 뺀다 */
+    /** @return 바깥(USB·블루투스)에 붙은 글자판 키보드들의 장치 번호. 폰 몸체의 키와 화면 키보드는 뺀다 */
     public static List<Integer> externalKeyboards() {
         List<Integer> out = new ArrayList<>();
         for (int id : InputDevice.getDeviceIds()) {
@@ -69,7 +78,9 @@ public final class KeyLocations {
 
     /**
      * 그 장치에서 자리마다 찍히는 글자 셋(기본·Shift·AltGr), {@link KeyboardLayoutMatch#nearest} 에 넘기는 꼴.
-     * 장치가 없거나 자리를 물을 수 없는 판이면 null
+     *
+     * @param deviceId 장치 번호
+     * @return 기본·Shift·AltGr 세 글, 장치가 없거나 자리를 물을 수 없는 판이면 null
      */
     public static String[] glyphs(int deviceId) {
         InputDevice d = readable() ? InputDevice.getDevice(deviceId) : null;

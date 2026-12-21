@@ -24,12 +24,6 @@ public final class EvdevKeys {
     /** 그 키 번호의 안드로이드 키코드. 표에 없으면 {@link KeyEvent#KEYCODE_UNKNOWN} */
     public static int keyCode(int scan) { return scan >= 0 && scan < CODES.length ? CODES[scan] : KeyEvent.KEYCODE_UNKNOWN; }
 
-    /** 그 안드로이드 키코드를 내는 키 번호 가운데 첫 것. 없으면 0 */
-    public static int scan(int keyCode) {
-        for (int n = 1; n < CODES.length; n++) if (CODES[n] == keyCode) return n;
-        return 0;
-    }
-
     /** 표에 든 키 번호의 수 (시험이 원본의 줄 수와 견준다) */
     static int size() {
         int n = 0;

@@ -5,7 +5,7 @@ import io.github.gjaku1031.pocketop.capability.Readings.Found;
 import java.util.Arrays;
 
 /**
- * 삼성 DeX 가 있는지와 켜졌는지를 읽은 값으로 정한다 (#20). 안드로이드 API 를 쓰지 않는다 (단위 시험).
+ * 삼성 DeX 가 있는지와 켜졌는지를 읽은 값으로 정한다. 안드로이드 API 를 쓰지 않는다 (단위 시험).
  * <ul>
  * <li>옛 DeX (One UI 7 까지): 시스템 서비스 {@code desktopmode} 가 있고, 상태도 거기서 읽는다.</li>
  * <li>새 DeX (안드로이드의 데스크톱 창 위에서 도는 것): 그 서비스가 없다. 있는지는 삼성의 기능 목록으로, 켜졌는지는 설정값 {@link #SETTING} 으로 안다.</li>

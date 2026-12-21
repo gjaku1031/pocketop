@@ -1,0 +1,50 @@
+#!/bin/bash
+# Pocketop: Wine 지우기 (데스크톱 지우기가 먼저 부른다. Wine 은 데스크톱의 일부라 따로 끄는 스위치는 없다). pocketop-wine-install 이 더한 것을 지운다:
+# 감싸개 /usr/local/bin/wine, Hangover 와 FEX 패키지, 한글 배열 목록, 그 일 전에는 없던 우분투 패키지 가운데 남은 프로그램이 쓰지 않는 것.
+# 윈도우 폴더(~/.wine 등 WINEPREFIX)는 지우지 않는다: 그 안에 깐 프로그램과 그 데이터가 있다. 데스크톱을 다시 깔면 그대로 쓴다.
+# Wine 이 만든 메뉴 항목(~/.local/share/applications/wine)도 남는다: 다시 켜면 그대로 열린다. 그때까지는 눌러도 열리지 않는다.
+# 여러 번 돌려도 된다 (끊기면 앱이 다시 돌린다).
+set -euo pipefail
+# 글의 언어 (기획서 결정 128): 앱이 돌리면 앱이 넘기는 POCKETOP_LANG (출력이 폰 화면의 설치 단계·로그 칸에 보인다),
+# 사람이 터미널에서 돌리면 영어 (터미널 글은 영어만: 터미널 셸에는 POCKETOP_LANG 이 없고 LANG 은 보지 않는다). t·say 는 (한국어, 영어)
+case ${POCKETOP_LANG:-} in ko*) ko=1 ;; *) ko='' ;; esac
+# 앱이 한국어로 돌리면 한 줄에 두 언어 (한국어 U+001F 영어): 앱이 폰의 설치 화면에는 한국어, 터미널(pocketop ubuntu …)에는 영어를 고른다 (GuestInstall.SEP)
+t() { if [ -n "$ko" ]; then printf '%s\037%s\n' "$1" "$2"; else printf '%s\n' "$2"; fi; }
+say() { printf '== '; t "$@"; }
+export DEBIAN_FRONTEND=noninteractive
+DIR=${POCKETOP_STATE:-/var/lib/pocketop}
+HERE=${POCKETOP_WINE_HOME:-/usr/local/lib/pocketop/wine}
+LINK=${POCKETOP_WINE_LINK:-/usr/local/bin/wine}
+HANGUL=${POCKETOP_WINE_HANGUL:-/usr/local/share/pocketop/wine-hangul}
+KEEP=$DIR/wine-remove.keep
+installed() { dpkg-query -W -f='${db:Status-Status} ${Package}\n' "$@" 2>/dev/null | sed -n 's/^installed //p' | sort -u || true; }
+orphans() { apt-get -s autoremove | sed -n 's/^Remv \([^ :]*\).*/\1/p' | sort -u; }
+
+say "1/3 도는 윈도우 프로그램 끝내기" "1/3 Closing Windows programs"
+rm -f "$DIR/wine-installed"
+# 우리 것만 지운다. 같은 자리의 남의 것은 둔다
+[ "$(readlink "$LINK" 2>/dev/null || true)" != "$HERE/wine" ] || rm -f "$LINK"
+pkill -f "python3 $HERE/(tray|opening)\.py" || true
+pkill -x wineserver || true
+for _ in $(seq 20); do pgrep -x wineserver > /dev/null || break; sleep 0.5; done
+pkill -9 -x wineserver || true
+
+say "2/3 Hangover와 FEX 지우기" "2/3 Removing Hangover and FEX"
+dpkg --configure -a || true
+# 표시를 바꾸기 전의 후보. 끊겼다 다시 돌 때는 이미 바꾼 뒤라 처음에 적은 것을 쓴다
+[ -e "$KEEP" ] || { orphans > "$KEEP.new"; mv "$KEEP.new" "$KEEP"; }
+mapfile -t hangover < <(dpkg-query -W -f='${db:Status-Status} ${Package}\n' 'hangover-*' fex-emu-wine 2>/dev/null | sed -n 's/^installed //p' | sort -u || true)
+[ ${#hangover[@]} -eq 0 ] || apt-get purge -y "${hangover[@]}"
+rm -rf "$HANGUL"
+
+say "3/3 남은 프로그램이 쓰지 않는 패키지 지우기" "3/3 Removing packages nothing else uses"
+listed=()
+[ ! -s "$DIR/wine-packages" ] || mapfile -t listed < "$DIR/wine-packages"
+ours=()
+[ ${#listed[@]} -eq 0 ] || mapfile -t ours < <(installed "${listed[@]}")
+[ ${#ours[@]} -eq 0 ] || apt-mark auto "${ours[@]}" > /dev/null
+mapfile -t gone < <(comm -23 <(orphans) "$KEEP")
+[ ${#gone[@]} -eq 0 ] || apt-get purge -y "${gone[@]}"
+apt-get clean
+rm -f "$DIR/wine-packages" "$DIR/wine-fex" "$KEEP"
+say "끝: Wine을 껐어요" "Done: Wine is off"

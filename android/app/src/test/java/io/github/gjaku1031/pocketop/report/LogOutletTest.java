@@ -39,16 +39,15 @@ class LogOutletTest {
     }
 
     @Test void 다른_앱이_볼_파일을_내는_곳은_보고와_백업뿐이다() throws IOException {
-        // PocketopActivity 는 백업 파일의 자리를 고르는 창, ReportPage 는 저장한 보고의 공유.
-        // AndroidAskPort 는 확장이 준 글(4096자까지)을 사람이 폰 모달에서 보고 내보낼 때만 (ADR-0048): 앱의 로그를 읽지 않고 파일도 싣지 않는다
+        // PocketopActivity 는 백업 파일의 자리를 고르는 창, ReportPage 는 저장한 보고의 공유
         assertEquals(Set.of("AndroidReport.java", "Backup.java"), having("MediaStore\\.(?:Downloads|Files)\\.|openOutputStream\\("));
-        assertEquals(Set.of("AndroidAskPort.java", "PocketopActivity.java", "ReportPage.java"), having("ACTION_SEND|ACTION_CREATE_DOCUMENT"));
+        assertEquals(Set.of("PocketopActivity.java", "ReportPage.java"), having("ACTION_SEND|ACTION_CREATE_DOCUMENT"));
         // DebugFiles 는 보고를 지나지 않는다: adb 로 붙은 진단 도구만 읽는 앱 전용 자리이고, 개발자 옵션을 켜야 쓰고 끄면 지운다 (ADR-0039)
         assertEquals(Set.of("DebugFiles.java"), having("getExternal(?:Files|Cache|Media|StoragePublic)\\w*\\("));
     }
 
     @Test void logcat_을_읽는_곳은_보고와_log_read_뿐이다() throws IOException {
-        assertEquals(Set.of("AndroidReport.java", "PocketopMcp.java"), having("\"logcat\""));
+        assertEquals(Set.of("AndroidReport.java", "PocketopCommands.java"), having("\"logcat\""));
         assertEquals(Set.of(), having("\"logcat -"));
     }
 
@@ -126,31 +125,25 @@ class LogOutletTest {
                 "MonitorPresentation.java"), having("(?s)\\b(?:Display|InputDevice)\\b.*\\.getName\\(\\)"));
     }
 
-    /** 문제 보고와 크래시 보고가 같은 거름을 쓴다 */
+    /** 폰 밖으로 갈 보고는 문제 보고 하나이고 그 거름을 쓴다 */
     @Test void 거르는_것을_만드는_곳은_하나다() throws IOException {
         assertEquals(Set.of("KnownNames.java", "Redactor.java"), having("new Redactor\\("));
         assertEquals(Set.of("AndroidReport.java"), having("KnownNames\\.redactor\\("));
-        assertEquals(Set.of("AndroidCrash.java"), having("AndroidReport\\.redactor\\("));
+        assertEquals(Set.of(), having("AndroidReport\\.redactor\\("));
         assertTrue(Files.readString(SRC.resolve("report/AndroidReport.java")).contains("return Report.of(head, s, redactor(app));"));
     }
 
     @Test void 로그_내보내기는_문제_보고를_저장한다() throws IOException {
-        assertTrue(Files.readString(SRC.resolve("PocketopMcp.java")).contains("AndroidReport.save(app, AndroidReport.collect(app, monitor))"));
+        assertTrue(Files.readString(SRC.resolve("command/PocketopCommands.java")).contains("AndroidReport.save(app, AndroidReport.collect(app, monitor))"));
     }
 
     @Test void 보고는_가리기를_거쳐서만_만들어진다() {
-        for (Constructor<?> c : CrashReport.class.getDeclaredConstructors()) assertTrue(Modifier.isPrivate(c.getModifiers()), c.toString());
         for (Constructor<?> c : Report.class.getDeclaredConstructors()) assertTrue(Modifier.isPrivate(c.getModifiers()), c.toString());
     }
 
-    @Test void 서버로_보내는_길은_크래시_보고_하나다() throws IOException {
-        assertEquals(Set.of("ReportServer.java"), having(Pattern.quote(ReportServer.ADDRESS)));
-        assertEquals(Set.of("AndroidCrash.java"), having("new ReportServer\\("));
-        assertTrue(Files.readString(SRC.resolve("report/CrashSender.java")).contains("server.send(r.bytes(), "));
-    }
-
-    @Test void 네이티브_크래시의_기록을_여는_곳은_스택만_꺼낸다() throws IOException {
-        assertEquals(Set.of("AndroidCrash.java"), having("\\.getTraceInputStream\\("));
-        assertTrue(Files.readString(SRC.resolve("report/AndroidCrash.java")).contains("return Tombstone.read(all.toByteArray());"));
+    /** 앱이 저절로 보고를 서버로 보내는 길은 없다 (0.6.0 에서 크래시 자동 보고를 없앰). 사람이 고른 공유만 폰 밖으로 간다 */
+    @Test void 저절로_서버로_보내는_길은_없다() throws IOException {
+        assertEquals(Set.of(), having("\\bReportServer\\b|/v1/reports"));
+        assertEquals(Set.of(), having("\\.getTraceInputStream\\("), "네이티브 크래시의 기록에는 메모리의 글이 들어 있다");
     }
 }

@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""한 장 밀린 화면 보기 (Pocketop #99, F-80): SurfaceFlinger 가 집은 뒤 표시까지 한 박자인가 두 박자인가, 보낸 장이 줄을 섰나.
+"""한 장 밀린 화면 보기 (F-80): SurfaceFlinger 가 집은 뒤 표시까지 한 박자인가 두 박자인가, 보낸 장이 줄을 섰나.
 
 usage: stuffing.py <pace-raw.tsv | mouse-lag.tsv>...
        stuffing.py --selftest
 
-  pace-raw.tsv   데스크탑 화면 레이어 (gui "pace raw 40 12")
-  mouse-lag.tsv  커서 레이어 (gui "mouse lag 40 12", 안드로이드 15 부터 집은 때가 있다)
+  pace-raw.tsv   데스크탑 화면 레이어 (pocketop "debug pace raw 40 12")
+  mouse-lag.tsv  커서 레이어 (pocketop "debug mouse lag 40 12", 안드로이드 15 부터 집은 때가 있다)
   문라이트 영상은 tools/debug/moon-frames.sh 의 "집힌 뒤 표시까지" 줄이 같은 것을 센다 (코덱의 표시 소식은 쓸 수 없다, F-22)
 
 읽는 법

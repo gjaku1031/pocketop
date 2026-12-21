@@ -12,12 +12,12 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * 앞 데스크탑이 남긴 프로세스 찾기 (pocketop #47). 안드로이드가 자식 프로세스 한도로 {@code dbus-run-session} 을 죽이면 그 밑의
+ * 앞 데스크탑이 남긴 프로세스 찾기. 안드로이드가 자식 프로세스 한도로 {@code dbus-run-session} 을 죽이면 그 밑의
  * {@code startplasma-wayland}·KWin 은 부모 1 로 남아, 다시 띄운 데스크탑과 같은 화면·설정 파일을 함께 쓴다.
  * <p>
  * 고르는 것은 pocketop-desktop 이 낸 환경({@link #MARK})을 물려받은 것 가운데 <b>데스크탑 자체의 프로그램</b>({@link #PROGRAMS})과
  * <b>데스크탑의 화면에 이어져 있던 Qt 프로그램</b>({@link #QT_WAYLAND_THREAD})이다.
- * 환경만으로는 고를 수 없다: 데스크탑 터미널에서 띄운 일(뒤로 도는 작업, 폰 터미널에서 이어 쓰는 tmux·herdr)도 그것을 물려받는다.
+ * 환경만으로는 고를 수 없다: 데스크탑 터미널에서 띄운 일(뒤로 도는 작업, 폰 터미널에서 이어 쓰는 tmux)도 그것을 물려받는다.
  * <p>
  * 화면이 있는 프로그램은 대부분 KWin 이 내려가면 스스로 끝난다. 그때 다른 것을 기다리느라 멈춰 있던 Qt 프로그램만 그것을 모르고 남았다가
  * 나중에 새 데스크탑에 다시 이어진다 (F-110). Qt 가 아닌 것은 다시 잇지 않으므로 깨어나면 끝난다.
@@ -37,7 +37,7 @@ final class DesktopLeftovers {
             "at-spi-bus-launcher", "at-spi2-registryd",
             "xdg-desktop-portal", "xdg-desktop-portal-kde", "xdg-desktop-portal-gtk", "xdg-document-portal", "xdg-permission-store",
             "pocketop-ime", "pocketop-plasmashell-keeper", "pocketop-clip-bridge",
-            "pocketop-desktop-term"));   // 앱 0.5.0 까지의 바탕 터미널 지킴이 (#188): 남아 있으면 새 데스크탑에 그 터미널을 다시 띄운다
+            "pocketop-desktop-term"));   // 앱 0.5.0 까지의 바탕 터미널 지킴이: 남아 있으면 새 데스크탑에 그 터미널을 다시 띄운다
 
     /**
      * Qt 가 Wayland 컴포지터에 이어질 때만 만드는 스레드 (QWaylandDisplay 의 WaylandEventThread, 커널이 15자로 자른 이름).

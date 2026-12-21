@@ -17,7 +17,7 @@ import java.util.List;
 import java.util.concurrent.TimeUnit;
 
 /**
- * 게스트 우분투의 adb 를 띄우는 운영 adapter (#242, ADR-0025). 뒷 스레드에서만 부른다.
+ * 게스트 우분투의 adb 를 띄우는 운영 adapter (ADR-0025). 뒷 스레드에서만 부른다.
  * <ul>
  * <li>adb 의 HOME 은 {@code files/pacesetter-adb}: 페어링 키({@code .android/adbkey})가 linuxfs 밖이고 Pocketop 백업의 앱 파일 담는 목록에도
  *   없어 백업에 들어가지 않고 (ADR-0023), 게스트에서 사용자가 쓰는 adb 와도 섞이지 않는다. 앱 files 폴더는 게스트에서도 같은 경로다
@@ -118,7 +118,7 @@ final class GuestAdb implements PhoneLink.Adb {
     // ================= 설치 =================
     /**
      * 게스트에 adb 패키지를 깐다 (한 번, 몇 분). 목록이 낡아 패키지를 못 찾으면 apt-get update 뒤 한 번 더.
-     * 앱이 설치한 우분투는 1단계(pocketop-guest-setup, #230)가 adb 를 함께 깔아 이 길을 쓰지 않는다. 예전에 손으로 넣은 우분투용이다.
+     * 앱이 설치한 우분투는 1단계(pocketop-guest-setup)가 adb 를 함께 깔아 이 길을 쓰지 않는다. 예전에 손으로 넣은 우분투용이다.
      * @return 마지막 출력 몇 줄 (성공 여부는 {@link #installed()} 로 본다)
      */
     String install() {

@@ -1,9 +1,9 @@
 package io.github.gjaku1031.pocketop;
 
 /**
- * 감시 작업({@link WatchdogJob})·자동 시작({@link AutoStartReceiver})의 판단. 안드로이드 API 없이 단위 테스트한다 (#65).
+ * 감시 작업({@link WatchdogJob})·자동 시작({@link AutoStartReceiver})의 판단. 안드로이드 API 없이 단위 테스트한다.
  * 세션(터미널)은 PocketopService 가 붙잡는다: 서비스가 꺼진 채 남지 않게 한다.
- * 다만 사용자가 끈 Pocketop 은 띄우지 않는다: 자동 시작 설정을 껐거나(#230) 종료 타일로 껐을 때(꺼둠 표시 {@link PocketopOff}, #496).
+ * 다만 사용자가 끈 Pocketop 은 띄우지 않는다: 자동 시작 설정을 껐거나 종료 타일로 껐을 때(꺼둠 표시 {@link PocketopOff}).
  * VM 의 adb 통로는 공식 Tailscale 앱 몫이라 여기서 보지 않는다 (ADR-0017).
  */
 final class Watchdog {
@@ -30,7 +30,7 @@ final class Watchdog {
 
     /**
      * 자동 시작 뒤 몇 초 있다 한 번 더 확인할지. 업데이트 때는 MY_PACKAGE_REPLACED 로 띄운 직후
-     * 설치 마무리가 프로세스를 한 번 더 죽일 수 있다(11-28 events 로그: am_kill "pkg removed", #65).
+     * 설치 마무리가 프로세스를 한 번 더 죽일 수 있다(11-28 events 로그: am_kill "pkg removed").
      */
     static boolean recheckAfter(String action) {
         return UPDATE.equals(action);

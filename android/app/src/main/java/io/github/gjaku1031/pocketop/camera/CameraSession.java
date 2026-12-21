@@ -36,11 +36,11 @@ import java.util.concurrent.Executor;
 import java.util.concurrent.TimeUnit;
 
 /**
- * 게스트 장치 하나가 스트림을 켠 동안의 카메라 (#420): Camera2 로 YUV 를 찍어 프레임마다 {@link FrameSender} 로 게스트 소켓에 보낸다.
+ * 게스트 장치 하나가 스트림을 켠 동안의 카메라: Camera2 로 YUV 를 찍어 프레임마다 {@link FrameSender} 로 게스트 소켓에 보낸다.
  * 카메라 콜백·보내기·닫기는 한 스레드(pocketop-camera)에서 돈다: 닫기도 그 스레드에서 해서 보내는 중에 fd 가 닫히지 않게 한다.
  * <ul>
  * <li>막힘(다른 앱이 카메라를 가져감·카메라 오류·카메라 없음): 검은 프레임을 30fps 로 이어 보내 회의를 끊지 않고, 카메라가 다시 비면
- *     ({@link CameraManager.AvailabilityCallback}) 저절로 다시 연다 (#420 사용자 결정).</li>
+ *     ({@link CameraManager.AvailabilityCallback}) 저절로 다시 연다 (사용자 결정).</li>
  * <li>게스트로 보내기가 실패하면(연결 끊김) {@code onGone} 으로 알린다.</li>
  * <li>가로 설정이면 폰의 180도 뒤집힘만 센서({@link OrientationEventListener})를 따라 돌림을 바꾼다. USB 카메라는 폰 방향과 상관없다.</li>
  * <li>가로·세로를 바꾸면 쓰는 중에도 바로 (사용자 결정): 장치 크기(게스트 앱이 연 형식)는 그대로 두고, 고른 방향의 영상을 그 프레임
@@ -93,7 +93,7 @@ final class CameraSession {
     private boolean closed, gone, availabilityOn;
     /** 막힌 까닭. null 이면 카메라가 찍는 중이거나 여는 중 */
     private volatile ShownText blocked;
-    // 측정 (#420 완료 조건: 첫 프레임 2초 안, 30fps 유지, 변환 CPU)
+    // 측정 (완료 조건: 첫 프레임 2초 안, 30fps 유지, 변환 CPU)
     private long openedAt, firstAt, lastAt, convertNanos, maxGapMs;
     private volatile int frames, blackFrames;
 
@@ -120,7 +120,7 @@ final class CameraSession {
         });
     }
 
-    /** 고른 카메라가 바뀌었다 (폰 타일·MCP·디버그): 쓰는 중에도 바로 바꾼다 */
+    /** 고른 카메라가 바뀌었다 (폰 타일·명령·디버그): 쓰는 중에도 바로 바꾼다 */
     void reselect() {
         Handler hd = handler;
         if (hd != null) hd.post(this::select);
@@ -163,7 +163,7 @@ final class CameraSession {
         front = cur.front();
         external = cur.external();
         // 끄기에서 켜기로 바뀌면 포그라운드 서비스를 다시 건다 (화면이 꺼져 있어도 카메라를 쓰게, CameraFeed.on 과 같은 길)
-        io.github.gjaku1031.pocketop.PocketopService.mediaOpening(app);
+        io.github.gjaku1031.pocketop.media.MediaHost.opening(app);
         MediaInUse.set(MediaInUse.Kind.CAMERA, true, prog);
         openCamera();
     }
@@ -235,7 +235,7 @@ final class CameraSession {
                     d.close();
                     if (d != device) return;
                     device = null;
-                    lostCamera(BlockReasons.Grade.DEVICE, ShownText.of(R.string.block_camera_taken));   // 끊김: 열지 못함 등급 (#460)
+                    lostCamera(BlockReasons.Grade.DEVICE, ShownText.of(R.string.block_camera_taken));   // 끊김: 열지 못함 등급
                 }
                 @Override public void onError(CameraDevice d, int error) {
                     d.close();
@@ -426,7 +426,7 @@ final class CameraSession {
         session = null; device = null; reader = null;
     }
 
-    /** 상태 한 줄 (디버그 gui "camera status") */
+    /** 상태 한 줄 (디버그 debug camera status) */
     @NotShown("디버그 답")
     String status() {
         ShownText b = blocked;

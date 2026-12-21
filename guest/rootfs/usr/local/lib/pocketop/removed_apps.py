@@ -3,7 +3,7 @@
 
 없는 앱은 둘이다. 사람이 지운 것과, Pocketop 의 우분투에서 돌지 않아 처음부터 넣지 않은 것(LEFT_OUT).
  - 적는 곳: /var/lib/pocketop/removed-apps (이름 한 줄씩). 그 이름을 /etc/apt/preferences.d/pocketop-removed 에 Pin-Priority -1 로 적는다.
-   apt 는 갱신으로도, 다른 패키지의 의존성으로도 그것을 깔지 않는다. 깔린 채 파일만 지운 앱(Firefox 의 폴더를 지운 것)은 새 판을 받지 않는다.
+   apt 는 갱신으로도, 다른 패키지의 의존성으로도 그것을 깔지 않는다. 깔린 채 파일만 지운 앱(Kate 의 폴더를 지운 것)은 새 판을 받지 않는다.
  - 후보: 팩이 넣은 앱(desktop-apps.list ∩ 푼 팩의 이름)과 LEFT_OUT. 라이브러리는 적지 않는다: 막으면 사람이 나중에 까는 프로그램의 의존성이 깨진다.
  - 사람이 apt install <이름> 으로 깔면 풀린다. Pin -1 은 이름만 준 설치도 막아(판을 적으면 깔린다), apt·apt-get 앞의 껍데기가
    부르는 'apt' 가 apt 가 고르기 전에 그 이름을 목록에서 뺀다. 다른 길로 깔아도 다음 apt 실행 뒤의 sync 가 깔린 것을 목록에서 뺀다.
@@ -17,11 +17,11 @@ import fnmatch
 import os
 import sys
 
-KO = next((v for v in map(os.environ.get, ("POCKETOP_LANG", "LC_ALL", "LC_MESSAGES", "LANG")) if v), "").startswith("ko")
 
 
 def t(ko, en):
-    return ko if KO else en
+    """터미널 글은 영어만 (기획서 결정 128): (한국어, 영어) 가운데 영어. 첫 인자는 옛 꼴이라 남아 있다 (읽지 않는다)"""
+    return en
 
 
 STATE = "var/lib/pocketop/removed-apps"
@@ -42,6 +42,7 @@ LEFT_OUT = (
     "partitionmanager",                                                       # 디스크는 root 도우미(시스템 버스)와 블록 장치로 다룬다
     "bluedevil",                                                              # bluetoothd(시스템 버스)에 붙는다
     "kde-config-tablet",                                                      # 컴포지터가 KWin 에 태블릿을 넘기지 않는다
+    "firefox",                                                                # 공유 메모리 봉인을 끄는 감싸개 없이는 탭이 모두 바로 죽는다 (F-58)
 )
 INSTALLS = ("install", "reinstall")
 # 값을 하나 받는 apt 옵션: 그 값을 패키지 이름으로 읽지 않는다

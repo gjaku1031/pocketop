@@ -4,9 +4,11 @@
 # 앱이 푸는 규칙은 android 의 guest/DesktopPack.java: 이미 있는 파일은 덮지 않고, dpkg 상태·계정 파일은 /var/lib/pocketop/pack/ 에
 # 따로 꺼내 두며, Valve 자산은 풀지 않는다.
 set -euo pipefail
-# 글은 앱의 언어로 (#12): 앱이 POCKETOP_LANG 을 넘기고, 없으면 LANG. t·say 는 (한국어, 영어)
-case ${POCKETOP_LANG:-${LC_ALL:-${LC_MESSAGES:-${LANG:-}}}} in ko*) ko=1 ;; *) ko='' ;; esac
-t() { if [ -n "$ko" ]; then printf '%s\n' "$1"; else printf '%s\n' "$2"; fi; }
+# 글의 언어 (기획서 결정 128): 앱이 돌리면 앱이 넘기는 POCKETOP_LANG (출력이 폰 화면의 설치 단계·로그 칸에 보인다),
+# 사람이 터미널에서 돌리면 영어 (터미널 글은 영어만: 터미널 셸에는 POCKETOP_LANG 이 없고 LANG 은 보지 않는다). t·say 는 (한국어, 영어)
+case ${POCKETOP_LANG:-} in ko*) ko=1 ;; *) ko='' ;; esac
+# 앱이 한국어로 돌리면 한 줄에 두 언어 (한국어 U+001F 영어): 앱이 폰의 설치 화면에는 한국어, 터미널(pocketop ubuntu …)에는 영어를 고른다 (GuestInstall.SEP)
+t() { if [ -n "$ko" ]; then printf '%s\037%s\n' "$1" "$2"; else printf '%s\n' "$2"; fi; }
 export DEBIAN_FRONTEND=noninteractive
 PACK_ID=${1:-unknown}
 ASIDE=/var/lib/pocketop/pack
@@ -72,7 +74,7 @@ with tarfile.open(fileobj=sys.stdin.buffer, mode="r|") as t:
   [ ${#left[@]} -eq 0 ] || t "   번역을 넣지 못한 패키지: ${left[*]}" "   Packages left without translations: ${left[*]}"
   [ ${#left[@]} -lt ${#pkgs[@]} ]
 }
-# 사용자가 더한 저장소나 Mozilla·Google 저장소가 고장 나도 우분투 목록은 받는다
+# 사용자가 더한 저장소나 Google 저장소가 고장 나도 우분투 목록은 받는다
 update() { apt-get update || apt-get update -o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources -o Dir::Etc::sourceparts=- -o APT::Get::List-Cleanup=0; }
 
 if [ -s "$ASIDE/status" ]; then
@@ -135,15 +137,9 @@ if [ "$(cat "$MESA_STAMP" 2>/dev/null)" != "$mesa_now" ]; then
 fi
 apt-mark hold "${HOLD[@]}" >/dev/null
 
-say "5/6 Firefox (Mozilla 저장소)" "5/6 Firefox (from the Mozilla repository)"
+say "5/6 자동 업데이트 끄기" "5/6 Turning off automatic updates"
 rm -f /etc/apt/apt.conf.d/20auto-upgrades /etc/apt/apt.conf.d/50unattended-upgrades
-# 저장소를 못 받아도 데스크탑 설치는 끝까지 간다: 팩에 든 Firefox 가 이미 있다.
-# 사람이 지운 Firefox 는 다시 깔지 않는다 (결정 104). 다시 쓰려면 apt install firefox 나 pocketop-firefox-install 을 손으로
-if grep -qx firefox /var/lib/pocketop/removed-apps 2>/dev/null; then
-  t "   Firefox는 삭제한 앱이라 설치하지 않음" "   Firefox was removed, so it isn’t installed again"
-else
-  /usr/local/sbin/pocketop-firefox-install || true
-fi
+# 브라우저는 데스크탑이 깔지 않는다 (사람이 우분투에서 고른다, ADR-0069)
 if [ -n "$TRANSLATE" ]; then
   say "   한국어 번역 받기 (약 135 MB)" "   Downloading Korean translations (about 135 MB)"
   # 번역을 못 받아도 데스크탑은 쓸 수 있다. 다시 설치하면 빠진 것만 받는다

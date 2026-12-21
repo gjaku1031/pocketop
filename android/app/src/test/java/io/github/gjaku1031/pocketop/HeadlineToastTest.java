@@ -4,13 +4,14 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import io.github.gjaku1031.pocketop.PhoneHeadline.Guest;
-import io.github.gjaku1031.pocketop.PhoneHeadline.Part;
-import io.github.gjaku1031.pocketop.PhoneHeadline.Shade;
-import io.github.gjaku1031.pocketop.PhoneHeadline.State;
-import io.github.gjaku1031.pocketop.PhoneHeadline.Toast;
+import io.github.gjaku1031.pocketop.headline.PhoneHeadline.Guest;
+import io.github.gjaku1031.pocketop.headline.PhoneHeadline.Part;
+import io.github.gjaku1031.pocketop.headline.PhoneHeadline.Shade;
+import io.github.gjaku1031.pocketop.headline.PhoneHeadline.State;
+import io.github.gjaku1031.pocketop.headline.PhoneHeadline.Toast;
 import io.github.gjaku1031.pocketop.media.MediaInUse;
 import io.github.gjaku1031.pocketop.pacesetter.PacesetterStatus;
+import io.github.gjaku1031.pocketop.headline.PhoneHeadline;
 import io.github.gjaku1031.pocketop.text.ShownText;
 
 import org.junit.jupiter.api.Test;
@@ -53,10 +54,10 @@ class HeadlineToastTest {
     }
 
     @Test void 주황은_회색에_밀리지_않는다() {
-        head.toast(Toast.WARN, "⚠ herdr — 응답 필요");
+        head.toast(Toast.WARN, "⚠ 확장 — 응답 필요");
         now += 1_000;
         head.toast(Toast.INFO, "Chrome 에 엶: example.com");
-        assertEquals("⚠ herdr — 응답 필요", head.text(quiet()));
+        assertEquals("⚠ 확장 — 응답 필요", head.text(quiet()));
         assertEquals(Shade.ORANGE, head.parts(quiet()).get(0).shade);
         now += 4_000;
         assertEquals("Chrome 에 엶: example.com", head.text(quiet()), "주황이 끝나면 기다리던 회색이 남은 시간만큼");
@@ -85,8 +86,8 @@ class HeadlineToastTest {
         assertEquals("Chrome 에 엶: example.com", head.text(quiet()));
         now += 5_000;
         assertEquals("백업: 3/10", head.text(quiet()), "안내가 끝나면 진행 글");
-        head.toast(Toast.WARN, "⚠ herdr");
-        assertEquals("⚠ herdr", head.text(quiet()));
+        head.toast(Toast.WARN, "⚠ 확장");
+        assertEquals("⚠ 확장", head.text(quiet()));
         assertEquals(Shade.ORANGE, head.parts(quiet()).get(0).shade);
         now += 5_000;
         assertEquals("백업: 3/10", head.text(quiet()), "주황이 와도 진행 글은 지워지지 않는다");
@@ -126,21 +127,21 @@ class HeadlineToastTest {
     @Test void 카메라_마이크_아이콘은_알림_뒤에_남는다() {
         // #420: 사용 중 아이콘은 머리줄에서 사라지지 않는다. 넘치는 뒤쪽은 화면이 자른다
         State s = quiet().media(new MediaInUse.Snapshot(false, true, null, "chrome", null, null)).keyboardOff(true);
-        head.toast(Toast.WARN, "⚠ herdr");
+        head.toast(Toast.WARN, "⚠ 확장");
         List<Part> ps = head.parts(s);
-        assertEquals("⚠ herdr", ps.get(0).text);
+        assertEquals("⚠ 확장", ps.get(0).text);
         assertEquals(new Part(PhoneHeadline.SEP, null, Shade.GRAY), ps.get(1));
         assertEquals(MediaInUse.Tone.LIVE, ps.get(2).tone, "아이콘이 알림 바로 뒤");
         assertEquals(" chrome", ps.get(3).text);
-        assertEquals("⚠ herdr  ·  마이크 사용 중 · chrome  ·  키보드 잡기 꺼짐", head.text(s));
+        assertEquals("⚠ 확장  ·  마이크 사용 중 · chrome  ·  키보드 잡기 꺼짐", head.text(s));
     }
 
     @Test void 관문_글은_같은_목록의_카메라_마이크만() {
         State s = quiet().media(new MediaInUse.Snapshot(true, true, false, false, "chrome", "chrome", null, ShownText.of(R.string.block_mic_call), null, null));
-        head.toast(Toast.WARN, "⚠ herdr");
+        head.toast(Toast.WARN, "⚠ 확장");
         assertEquals("카메라·마이크 사용 중 · chrome / 통화 중 — 마이크 꺼짐", head.media(s));
         assertEquals("없음", head.media(quiet()));
-        assertTrue(head.text(s).startsWith("⚠ herdr  ·  카메라·마이크 사용 중 · chrome"));
+        assertTrue(head.text(s).startsWith("⚠ 확장  ·  카메라·마이크 사용 중 · chrome"));
     }
 
     @Test void 바뀌면_알린다() {

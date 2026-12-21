@@ -1,4 +1,5 @@
-// Pocketop: 상류에 없는 Pocketop 의 고침 (pocketop#168, F-168). 현재 폴더를 폰의 긴 경로가 아니라 게스트 경로로 답한다.
+// Pocketop: 상류에 없는 Pocketop 의 고침 (F-168). 현재 폴더를 폰의 긴 경로가 아니라 게스트 경로로 답한다.
+// 목록: docs/UPSTREAM.md U-04 (왜 있고 상류의 무엇이 바뀌면 지우는지)
 // build-hook.sh 가 상류 사본의 hook/pocketop/ 에 넣고, patches/pocketop-168-getcwd.patch 가 부르는 줄을 단다.
 //
 // 왜: 커널의 답은 폰의 진짜 경로(…/files/linuxfs/home/ubuntu)다. 상류는 realpath 와 /proc/self/cwd 의 답에서는 앞부분을 떼면서
@@ -9,12 +10,13 @@
 //   대신 뜰 때 PWD 를 지금 폴더의 게스트 경로로 맞춘다 (dcwd_fix_pwd). Claude Code 는 PWD 도 제 작업 폴더로 친다: 셸에서 켜면 맞게 와 있지만,
 //   폴더만 바꿔 띄우면 (파이썬의 subprocess.run(…, cwd=…)) 없거나 띄운 쪽의 폴더다. 그러면 Claude 가 띄운 셸의 pwd 가 준 게스트 경로를
 //   작업 폴더 밖으로 보고 읽기와 쓰기를 거절한다.
-// 훅을 지나지 않는 svc 로 부른 getcwd 는 그대로 긴 경로다. 정적 Go 프로그램은 gosys.c 가 따로 바꾼다.
+// 프로그램이 svc 로 직접 부른 getcwd 는 rawsys.c 가 이 getcwd 로 넘긴다. Bun 실행 파일의 것은 넘기지 않아 커널의 긴 경로 그대로다.
+// 정적 Go 프로그램은 gosys.c 가 따로 바꾼다.
 // 상류가 같은 일을 하게 되면 이 파일과 패치를 지운다. 시험은 test/getcwd-test.sh.
 
 #ifndef DDNATV_HOST_TEST
 
-static int g_main_is_bun = 0; // rawtrap.c 가 시작할 때 채운다
+static int g_main_is_bun = 0; // rawsys.c 가 시작할 때 채운다
 
 // 앞부분이 rootfs 면 떼고 1
 static int dcwd_strip_root(char *path) {
@@ -32,7 +34,7 @@ static void dcwd_to_guest(char *path) {
     if (!g_main_is_bun) dcwd_strip_root(path);
 }
 
-// Bun 실행 파일이 뜰 때 rawtrap.c 가 부른다 (main 보다 먼저). 지금 폴더를 가리키는 PWD 는 링크로 들어간 이름이어도 그대로 둔다.
+// Bun 실행 파일이 뜰 때 rawsys.c 가 부른다 (main 보다 먼저). 지금 폴더를 가리키는 PWD 는 링크로 들어간 이름이어도 그대로 둔다.
 // 긴 경로로 온 PWD 는 앞부분만 뗀다
 static void dcwd_fix_pwd(void) {
     char path[PATH_MAX];

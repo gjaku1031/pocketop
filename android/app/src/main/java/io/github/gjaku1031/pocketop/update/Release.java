@@ -18,7 +18,7 @@ import java.util.regex.Pattern;
 public final class Release {
     public final int versionCode;
     public final String versionName;
-    /** 자산 API 주소 (Accept: application/octet-stream 으로 받는다) */
+    /** 공개 자산 주소 (github.com/…/releases/download/…, 인증 없이 받는다) */
     public final String apkUrl;
     public final long apkSize;
     /** 이전 릴리스 이후 커밋 제목 (새 것이 앞) */
@@ -35,12 +35,23 @@ public final class Release {
     private static final Pattern NAME_LINE = Pattern.compile("(?m)^versionName:\\s*(\\S+)\\s*$");
     private static final Pattern COMMIT_LINE = Pattern.compile("(?m)^- (.+) \\([0-9a-f]{7,40}\\)\\s*$");
 
-    /** 사람에게 보일 판: 이름에서 커밋을 뗀 것 (0.1.0, 0.1.0-dev.481234). 옛 개발판은 이름이 커밋뿐이라 번호 */
+    /**
+     * 사람에게 보일 판.
+     *
+     * @return 이름에서 커밋을 뗀 것 (0.1.0, 0.1.0-dev.481234). 옛 개발판은 이름이 커밋뿐이라 versionCode
+     */
     public String label() {
         return versionName.matches("\\d+\\.\\d+\\.\\d+(-.*)?") ? versionName.replaceFirst("\\+.*", "") : String.valueOf(versionCode);
     }
 
-    /** 릴리스 하나의 응답 JSON 을 읽는다. 그 채널의 것이 아니거나 모양이 다르면 {@link UpdateFailure.Reason#NO_RELEASE}. */
+    /**
+     * 릴리스 하나의 응답 JSON 을 읽는다.
+     *
+     * @param json    GitHub releases API 의 릴리스 하나
+     * @param channel 이 채널의 태그·자산 모양이어야 한다
+     * @return 읽은 릴리스
+     * @throws UpdateFailure 그 채널의 것이 아니거나 모양이 다르면 {@link UpdateFailure.Reason#NO_RELEASE}
+     */
     public static Release parse(String json, Channel channel) throws UpdateFailure {
         try {
             return parse(new JSONObject(json), channel);
@@ -50,8 +61,12 @@ public final class Release {
     }
 
     /**
-     * releases 목록 응답에서 개발판의 가장 큰 번호 (#231, {@link GitHubReleases#latest}). 초안·시험 릴리스(test-*)·안정판·
+     * releases 목록 응답에서 개발판의 가장 큰 번호 ({@link GitHubReleases#latest}). 초안·시험 릴리스(test-*)·안정판·
      * 모양이 다른 릴리스는 건너뛴다.
+     *
+     * @param listJson GitHub releases 목록 응답
+     * @return 개발판 가운데 versionCode 가 가장 큰 것
+     * @throws UpdateFailure 목록을 읽지 못했거나 개발판이 하나도 없다 ({@link UpdateFailure.Reason#NO_RELEASE})
      */
     public static Release pick(String listJson) throws UpdateFailure {
         JSONArray list;
@@ -96,14 +111,24 @@ public final class Release {
             for (int i = 0; i < assets.length(); i++) {
                 JSONObject a = assets.getJSONObject(i);
                 if (!want.equals(a.optString("name"))) continue;
-                String url = a.getString("url");
-                // 이 주소에는 토큰을 실어 보낸다: GitHub API 가 아니면 받지 않는다 (ADR-0013)
-                if (!url.startsWith(GitHubReleases.API)) throw new UpdateFailure(UpdateFailure.Reason.NO_RELEASE, "자산 주소가 GitHub API 가 아님");
+                // REST 의 자산 주소(url)가 아니라 공개 자산 주소: 인증 없는 시간당 한도에 들지 않는다 (결정 132)
+                String url = a.getString("browser_download_url");
+                if (!publicAsset(url)) throw new UpdateFailure(UpdateFailure.Reason.NO_RELEASE, "자산 주소가 GitHub 의 releases/download 가 아님");
                 return new Release(code, versionName, url, a.getLong("size"), commits);
             }
             throw new UpdateFailure(UpdateFailure.Reason.NO_RELEASE, "릴리스에 " + want + " 이 없음");
         } catch (JSONException | NumberFormatException e) {
             throw new UpdateFailure(UpdateFailure.Reason.NO_RELEASE, "릴리스 응답을 읽지 못함", e);
         }
+    }
+
+    /**
+     * GitHub 의 공개 자산 주소인지 (https://github.com/주인/이름/releases/download/…). 다른 곳에서는 받지 않는다.
+     *
+     * @param url 릴리스 응답의 browser_download_url
+     * @return 그렇다면 true
+     */
+    static boolean publicAsset(String url) {
+        return url.startsWith("https://github.com/") && url.indexOf("/releases/download/") > "https://github.com/".length();
     }
 }

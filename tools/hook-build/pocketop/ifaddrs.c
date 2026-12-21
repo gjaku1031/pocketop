@@ -1,4 +1,5 @@
 // Pocketop: 상류에 없는 고침 (F-174). 안드로이드가 netlink 의 망 장치 목록을 막아도 getifaddrs·if_nameindex 가 장치를 돌려준다.
+// 목록: docs/UPSTREAM.md U-14 (왜 있고 상류의 무엇이 바뀌면 지우는지)
 // build-hook.sh 가 상류 사본의 hook/pocketop/ 에 넣고, patches/pocketop-ifaddrs.patch 가 부르는 줄을 단다. 시험은 test/ifaddrs-test.sh.
 //
 // 왜: 앱(targetSdk 28)은 SELinux 의 untrusted_app_27 이다. 안드로이드 13 부터 그 도메인은 NETLINK_ROUTE 소켓을 bind 하지 못하고
@@ -8,12 +9,15 @@
 //   1. bind 없이 RTM_GETADDR 만 보낸다 (nlmsg_read 는 앱도 된다). 이름은 SIOCGIFNAME, 플래그는 SIOCGIFFLAGS 로 (둘 다 앱에 열린 ioctl).
 //   2. netlink 가 아예 안 되면 SIOCGIFCONF 로 IPv4 주소가 있는 장치만.
 //   주소가 없는 장치와 AF_PACKET 항목(MAC, 통계)은 없다. 안드로이드가 앱에게 주지 않는 것이다.
-// SIOCGIFHWADDR 도 앱에게 막혀(EACCES) Wine 은 lo 를 루프백으로 알아보지 못하고 망 장치처럼 내놓는다. 그래서 그것이 막히면 장치의 종류만
-//   플래그로 답한다: 루프백이면 ARPHRD_LOOPBACK, 브로드캐스트를 하는 장치(Wi-Fi·이더넷)면 ARPHRD_ETHER 에 0 으로 찬 주소. 나머지는 그대로 EACCES.
+// SIOCGIFHWADDR 도 앱에게 막혀(EACCES) Wine 은 lo 를 루프백으로 알아보지 못하고 망 장치처럼 내놓는다. 그래서 그것이 막히면 플래그로
+//   장치의 종류를 답한다: 루프백이면 ARPHRD_LOOPBACK 에 0 주소, 브로드캐스트를 하는 장치(Wi-Fi·이더넷)면 ARPHRD_ETHER 에 지어낸 고정 MAC
+//   (아래 "고정 MAC"). 나머지는 그대로 EACCES.
+// 같은 까닭으로 막힌 /sys/class/net/<장치>/carrier·address 와 /proc/net/route 도 메모리 파일로 준다 (아래).
 // 메모리는 glibc 와 같은 꼴로 잡는다: freeifaddrs 는 맨 앞 항목 하나를 free 하고, if_freenameindex 는 이름마다 free 한 뒤 배열을 free 한다.
 
 #ifndef DDNATV_HOST_TEST
 
+#include <ctype.h>
 #include <ifaddrs.h>
 #include <linux/netlink.h>
 #include <linux/rtnetlink.h>
@@ -331,24 +335,74 @@ struct if_nameindex *if_nameindex(void) {
     return r;
 }
 
-// camera.c 의 ioctl 이 부른다: SIOCGIFHWADDR 가 막혔을 때(EACCES) 장치의 종류만 답한다. 답하지 못하면 -1 과 EACCES
-static int pif_hwaddr(int fd, void *arg) {
-    struct ifreq *ifr = arg, q;
+// ================= 고정 MAC (F-174) =================
+// 안드로이드는 앱에게 장치의 MAC 을 주지 않는다 (SIOCGIFHWADDR·/sys/class/net/*/address 가 막힘). 0 으로 답하면 Wine 의 GetAdaptersInfo 의
+//   MAC 이 0 이 되고, MAC 으로 기기를 알아보는 윈도우 프로그램(사용권·기기 등록)이 걸릴 수 있다.
+// 진짜 MAC 은 쓰지 않는다: 앱이 읽을 수 없고, 읽을 수 있어도 남에게 기기를 알리는 값이다. 대신 설치마다 고정된 지어낸 주소를 준다:
+//   게스트의 /etc/machine-id (데스크탑이 처음 뜰 때 무작위로 만든다, pocketop-desktop.sh) 와 장치 이름의 해시.
+//   첫 바이트의 아래 두 비트는 '로컬 관리 · 유니캐스트' (02) 라 어느 제조사의 주소와도 겹치지 않는다.
+//   우분투를 다시 깔면 machine-id 가 바뀌어 주소도 바뀐다. machine-id 가 아직 없으면 0 주소 (전과 같다).
+#define PIF_MACHINE_ID "/etc/machine-id"
+
+static uint64_t pif_mix(uint64_t h, const char *s, size_t n) { // FNV-1a
+    for (size_t i = 0; i < n; i++) h = (h ^ (unsigned char)s[i]) * 0x100000001b3ull;
+    return h;
+}
+
+// 0 이면 mac 에 주소. machine-id 를 읽지 못하면 -1
+static int pif_fake_mac(const char *ifname, unsigned char mac[6]) {
+    char host[PATH_MAX], id[64];
+    const char *path = rewrite_path_in_root(PIF_MACHINE_ID, host, sizeof(host));
+    long fd = path ? raw_open_read(path) : -1;
+    if (fd < 0) return -1;
+    long n = raw_read_fd(fd, id, sizeof(id));
+    raw_close_fd(fd);
+    if (n < 32) return -1;
+    for (int i = 0; i < 32; i++)
+        if (!isxdigit((unsigned char)id[i])) return -1;
+    uint64_t h = pif_mix(0xcbf29ce484222325ull, "pocketop-mac", 13);
+    h = pif_mix(h, id, 32);
+    h = pif_mix(h, ifname, strnlen(ifname, IF_NAMESIZE));
+    h ^= h >> 33; h *= 0xff51afd7ed558ccdull; h ^= h >> 33; h *= 0xc4ceb9fe1a85ec53ull; h ^= h >> 33; // 고르게 (murmur3 의 끝)
+    for (int i = 0; i < 6; i++) mac[i] = (unsigned char)(h >> (8 * i));
+    mac[0] = (unsigned char)((mac[0] & 0xfc) | 0x02);
+    return 0;
+}
+
+// 막힌 SIOCGIFHWADDR 대신 쓸 종류와 주소, 그리고 플래그. 플래그를 못 읽으면 -1.
+// 종류를 모르는 장치(점대점 등)는 *type 이 -1 이다 (SIOCGIFHWADDR 는 막힌 그대로)
+static int pif_link(int fd, const char *ifname, int *type, unsigned char mac[6], unsigned int *flags) {
+    struct ifreq q;
     memset(&q, 0, sizeof(q));
-    memcpy(q.ifr_name, ifr->ifr_name, IF_NAMESIZE);
-    q.ifr_name[IF_NAMESIZE - 1] = '\0';
+    memcpy(q.ifr_name, ifname, strnlen(ifname, IF_NAMESIZE - 1));
     int (*real)(int, unsigned long, ...) = (int (*)(int, unsigned long, ...))dlsym(RTLD_NEXT, "ioctl");
-    int type = -1;
-    if (real && real(fd, SIOCGIFFLAGS, &q) == 0) {
-        if (q.ifr_flags & IFF_LOOPBACK) type = ARPHRD_LOOPBACK;
-        else if ((q.ifr_flags & IFF_BROADCAST) && !(q.ifr_flags & IFF_POINTOPOINT)) type = ARPHRD_ETHER;
+    if (!real || real(fd, SIOCGIFFLAGS, &q) != 0) return -1;
+    if (flags) *flags = (unsigned short)q.ifr_flags;
+    memset(mac, 0, 6);
+    *type = -1;
+    if (q.ifr_flags & IFF_LOOPBACK) *type = ARPHRD_LOOPBACK;
+    else if ((q.ifr_flags & IFF_BROADCAST) && !(q.ifr_flags & IFF_POINTOPOINT)) {
+        *type = ARPHRD_ETHER;
+        pif_fake_mac(q.ifr_name, mac);
     }
-    if (type < 0) {
+    return 0;
+}
+
+// camera.c 의 ioctl 이 부른다: SIOCGIFHWADDR 가 막혔을 때(EACCES) 종류와 지어낸 주소로 답한다. 답하지 못하면 -1 과 EACCES
+static int pif_hwaddr(int fd, void *arg) {
+    struct ifreq *ifr = arg;
+    char name[IF_NAMESIZE];
+    memcpy(name, ifr->ifr_name, IF_NAMESIZE);
+    name[IF_NAMESIZE - 1] = '\0';
+    int type;
+    unsigned char mac[6];
+    if (pif_link(fd, name, &type, mac, NULL) != 0 || type < 0) {
         errno = EACCES;
         return -1;
     }
     memset(&ifr->ifr_hwaddr, 0, sizeof(ifr->ifr_hwaddr));
     ifr->ifr_hwaddr.sa_family = (sa_family_t)type;
+    memcpy(ifr->ifr_hwaddr.sa_data, mac, 6);
     return 0;
 }
 
@@ -462,40 +516,86 @@ out:
     return rc;
 }
 
-// files.c 의 open_proc_status 가 맨 앞에서 부른다. 이 파일이 아니거나 진짜 파일을 읽을 수 있으면 -2 (평소 길로).
+// ================= /sys/class/net/<장치>/carrier·address (F-174) =================
+// Wine 의 nsiproxy 는 carrier 로 MediaConnectState 를 정한다 (1 이면 연결됨). 앱에게 막혀 늘 '모름' 이었다:
+//   장치가 RUNNING 이면 1, 아니면 0 을 준다. address 는 위의 SIOCGIFHWADDR 과 같은 주소 (리눅스 프로그램이 읽는 자리).
+#define PIF_SYS_NET "/sys/class/net/"
+
+// files.c 의 open_proc_status 가 맨 앞에서 부른다. 이 파일들이 아니거나 진짜 파일을 읽을 수 있으면 -2 (평소 길로).
 // 메모리 파일, 또는 -1 과 진짜 errno.
 // 훅은 syscall() 도 받아 SYS_openat 을 openat 훅으로 돌리므로, 진짜 파일을 여는 동안 다시 들어오면 평소 길로 보낸다
 static __thread int g_pif_route_busy;
 
-static int pif_open_route(const char *path, int flags) {
-    if (g_pif_route_busy || !path || strcmp(path, PIF_ROUTE_PATH) != 0 || (flags & O_ACCMODE) != O_RDONLY) return -2;
+// 진짜 파일이 막혔으면 그 errno, 열 수 있으면 0. 진짜 파일은 O_NOCTTY 를 더해 연다 (시험의 seccomp 가 이 열기만 막는다)
+static int pif_real_denied(const char *path) {
     g_pif_route_busy = 1;
-    int fd = (int)syscall(SYS_openat, AT_FDCWD, PIF_ROUTE_PATH, PIF_ROUTE_FLAGS);
+    int fd = (int)syscall(SYS_openat, AT_FDCWD, path, PIF_ROUTE_FLAGS);
+    int err = errno;
     g_pif_route_busy = 0;
     if (fd >= 0) {
         syscall(SYS_close, fd);
-        return -2;
+        return 0;
     }
-    int err = errno;
-    if (!pif_denied(err)) return -2;
-    struct pif_text t = {0};
-    int mfd = -1;
-    if (pif_route_text(&t) == 0) mfd = (int)syscall(SYS_memfd_create, "route", (flags & O_CLOEXEC) ? MFD_CLOEXEC : 0);
-    for (size_t done = 0; mfd >= 0 && done < t.n; ) {
-        ssize_t n = (ssize_t)syscall(SYS_write, mfd, t.v + done, t.n - done);
+    return pif_denied(err) ? err : 0;
+}
+
+// 글을 메모리 파일로. 실패면 -1
+static int pif_memfd(const char *name, const char *text, size_t len, int flags) {
+    int mfd = (int)syscall(SYS_memfd_create, name, (flags & O_CLOEXEC) ? MFD_CLOEXEC : 0);
+    for (size_t done = 0; mfd >= 0 && done < len; ) {
+        ssize_t n = (ssize_t)syscall(SYS_write, mfd, text + done, len - done);
         if (n <= 0) {
             syscall(SYS_close, mfd);
-            mfd = -1;
-            break;
+            return -1;
         }
         done += (size_t)n;
     }
-    free(t.v);
-    if (mfd < 0) {
+    if (mfd >= 0) syscall(SYS_lseek, mfd, 0, SEEK_SET);
+    return mfd;
+}
+
+static int pif_open_sys(const char *path, int flags) {
+    const char *name = path + sizeof(PIF_SYS_NET) - 1, *slash = strchr(name, '/');
+    if (!slash || slash == name || slash - name >= IF_NAMESIZE || strchr(name, '.') == name) return -2;
+    int carrier = strcmp(slash + 1, "carrier") == 0;
+    if (!carrier && strcmp(slash + 1, "address") != 0) return -2;
+    int err = pif_real_denied(path);
+    if (!err) return -2;
+    char ifname[IF_NAMESIZE] = {0}, text[32];
+    memcpy(ifname, name, (size_t)(slash - name));
+    int sock = pif_inet_socket(), type = -1;
+    unsigned char mac[6];
+    unsigned int iff = 0;
+    int read = sock >= 0 && pif_link(sock, ifname, &type, mac, &iff) == 0;
+    if (sock >= 0) close(sock);
+    // 종류를 모르는 장치(점대점 등)도 carrier 는 답한다. address 는 막힌 그대로
+    if (!read) {
         errno = err;
         return -1;
     }
-    syscall(SYS_lseek, mfd, 0, SEEK_SET);
+    if (carrier) {
+        snprintf(text, sizeof(text), "%d\n", (iff & IFF_RUNNING) ? 1 : 0);
+    } else if (type >= 0) {
+        snprintf(text, sizeof(text), "%02x:%02x:%02x:%02x:%02x:%02x\n", mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]);
+    } else {
+        errno = err;
+        return -1;
+    }
+    int mfd = pif_memfd(carrier ? "carrier" : "address", text, strlen(text), flags);
+    if (mfd < 0) errno = err;
+    return mfd;
+}
+
+static int pif_open_net(const char *path, int flags) {
+    if (g_pif_route_busy || !path || (flags & O_ACCMODE) != O_RDONLY) return -2;
+    if (strncmp(path, PIF_SYS_NET, sizeof(PIF_SYS_NET) - 1) == 0) return pif_open_sys(path, flags);
+    if (strcmp(path, PIF_ROUTE_PATH) != 0) return -2;
+    int err = pif_real_denied(PIF_ROUTE_PATH);
+    if (!err) return -2;
+    struct pif_text t = {0};
+    int mfd = pif_route_text(&t) == 0 ? pif_memfd("route", t.v, t.n, flags) : -1;
+    free(t.v);
+    if (mfd < 0) errno = err;
     return mfd;
 }
 

@@ -57,19 +57,19 @@ class SettingsFileTest {
         // 꼴이 다른 값을 넣으면 앱이 읽을 때마다 ClassCastException (#229 리뷰)
         Map<String, Map<String, Object>> file = pocketop(
                 PocketopSettings.PHONE_TEXT_SIZE, 30,         // 맞음 (정수 슬라이더)
-                PocketopSettings.LINE_HEIGHT, "1.2",          // 꼴이 다름 (실수여야)
+                PocketopSettings.CURSOR_SCALE, "1.2",         // 꼴이 다름 (실수여야)
                 PocketopSettings.MOUSE_SPEED, 99f,            // 범위 밖
-                PocketopSettings.CURSOR_SHAPE, "bar",         // 고를 값
+                PocketopSettings.TERM_FONT, "d2coding",       // 고를 값
                 PocketopSettings.KEEP_AWAKE, "maybe",         // 고를 값이 아님
-                PocketopSettings.TERM_THEMES, Set.of("x"),    // ITEMS 밖 키의 꼴이 다름 (글이어야)
-                PocketopSettings.TERM_THEME, "mocha",         // ITEMS 밖 꼴 (글)
+                PocketopSettings.HOME_TILES, Set.of("x"),     // ITEMS 밖 키의 꼴이 다름 (글이어야)
+                PocketopSettings.TERM_THEME, "Dracula",       // ITEMS 밖 꼴 (글), 들어 있는 테마
                 "audioTarget", "hdmi",
                 "누구도모름", "x",                         // 규칙도 지금 값도 모름
                 "지금있음", 5);                            // 규칙은 모르지만 지금 정수로 저장돼 있음
         Map<String, Map<String, ?>> current = new LinkedHashMap<>();
         current.put("pocketop", Map.of("지금있음", 1));
         SettingsFile.Checked c = SettingsFile.check(file, current, PocketopSettings.IMPORT_RULE);
-        assertEquals(Set.of(PocketopSettings.PHONE_TEXT_SIZE, PocketopSettings.CURSOR_SHAPE, PocketopSettings.TERM_THEME, "audioTarget", "지금있음"),
+        assertEquals(Set.of(PocketopSettings.PHONE_TEXT_SIZE, PocketopSettings.TERM_FONT, PocketopSettings.TERM_THEME, "audioTarget", "지금있음"),
                 c.accepted.get("pocketop").keySet());
         assertEquals(5, c.rejected.size(), c.rejected.toString());
     }
@@ -136,7 +136,7 @@ class SettingsFileTest {
     @Test
     void 파일로는_개발자_옵션을_켤_수_없다() {
         Map<String, Map<String, Object>> file = new LinkedHashMap<>();
-        file.put("pocketop", new LinkedHashMap<>(Map.of(PocketopSettings.DEVELOPER, true, PocketopSettings.CRASH_REPORTS, true, PocketopSettings.LANGUAGE, "en")));
+        file.put("pocketop", new LinkedHashMap<>(Map.of(PocketopSettings.DEVELOPER, true, "crashReports", true, PocketopSettings.LANGUAGE, "en")));
         Map<String, Map<String, ?>> now = new LinkedHashMap<>();
         now.put("pocketop", Map.of(PocketopSettings.DEVELOPER, false));
         assertEquals(Map.of(PocketopSettings.LANGUAGE, "en"), SettingsFile.check(file, now, PocketopSettings.IMPORT_RULE).accepted.get("pocketop"));
@@ -155,19 +155,18 @@ class SettingsFileTest {
     }
 
     @Test
-    void 테마만_바꾸는_값은_옮기지_않는다() {
-        Map<String, Object> m = Map.of(PocketopSettings.PHONE_COLOR, "#ececec", PocketopSettings.THEME, "{}", PocketopSettings.PHONE_COLORS, "card=#ffffff", PocketopSettings.PHONE_FONT, "mono",
-                PocketopSettings.PHONE_WALLPAPER, "x.png");
+    void 이_폰의_화면만_바꾸는_값은_옮기지_않는다() {
+        Map<String, Object> m = Map.of(PocketopSettings.PHONE_COLOR, "#ececec", PocketopSettings.PHONE_COLORS, "card=#ffffff", PocketopSettings.PHONE_FONT, "mono");
         SettingsFile.Checked c = SettingsFile.check(Map.of("pocketop", m), new LinkedHashMap<>(), PocketopSettings.IMPORT_RULE);
         assertEquals(Map.of(PocketopSettings.PHONE_COLOR, "#ececec"), c.accepted.get("pocketop"));
         c = SettingsFile.check(Map.of("pocketop", Map.of(PocketopSettings.PHONE_COLOR, "#ecec")), new LinkedHashMap<>(), PocketopSettings.IMPORT_RULE);
         assertEquals(1, c.rejected.size());
-        for (String key : new String[] {PocketopSettings.THEME, PocketopSettings.PHONE_COLORS, PocketopSettings.PHONE_FONT, PocketopSettings.PHONE_WALLPAPER, PocketopSettings.PHONE_WALLPAPERS}) assertTrue(SettingsFile.deviceOnly("pocketop", key));
+        for (String key : new String[] {PocketopSettings.PHONE_COLORS, PocketopSettings.PHONE_FONT}) assertTrue(SettingsFile.deviceOnly("pocketop", key));
     }
 
     @Test
     void 즐겨찾기_타일은_설정_파일로_오가지_않는다() {
-        // 명령을 담는다: 게스트의 프로그램도 부르는 MCP settings_import 로 만들 수 있으면 안 된다 (#157, ADR-0058)
+        // 명령을 담는다: 게스트의 프로그램도 부르는 pocketop settings import 로 만들 수 있으면 안 된다 (#157, ADR-0058)
         String tiles = "[{\"no\":1,\"kind\":\"command\",\"name\":\"a\",\"value\":\"ls\"}]";
         SettingsFile.Checked c = SettingsFile.check(pocketop(PocketopSettings.FAVOURITES, tiles), new LinkedHashMap<>(), PocketopSettings.IMPORT_RULE);
         assertTrue(c.accepted.getOrDefault("pocketop", Map.of()).isEmpty());
@@ -175,13 +174,5 @@ class SettingsFileTest {
         now.put("pocketop", Map.of(PocketopSettings.FAVOURITES, tiles));
         assertFalse(SettingsFile.encode(now).contains(PocketopSettings.FAVOURITES));
         assertTrue(SettingsFile.deviceOnly("pocketop", PocketopSettings.FAVOURITES), "가져올 때 지금 것을 지우지도 않는다");
-    }
-
-    @Test void 클립보드_기록은_파일로_켜지_못하고_검색창의_값은_꼴을_본다() {
-        assertTrue(SettingsFile.deviceOnly("pocketop", PocketopSettings.CLIP_HISTORY));
-        Map<String, Object> bad = Map.of(PocketopSettings.SEARCH_KEY, "a", PocketopSettings.SEARCH_BOX, "maybe", PocketopSettings.SEARCH_FIND, "apps;rm");
-        Map<String, Object> good = Map.of(PocketopSettings.SEARCH_KEY, "Alt+Space", PocketopSettings.SEARCH_BOX, "off", PocketopSettings.SEARCH_FIND, "apps windows calc");
-        bad.forEach((k, v) -> assertFalse(PocketopSettings.IMPORT_RULE.valid("pocketop", k, v), k));
-        good.forEach((k, v) -> assertTrue(PocketopSettings.IMPORT_RULE.valid("pocketop", k, v), k));
     }
 }

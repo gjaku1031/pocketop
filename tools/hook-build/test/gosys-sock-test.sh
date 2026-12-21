@@ -1,5 +1,5 @@
 #!/bin/bash
-# 훅이 정적 Go 프로그램에 넣는 코드의 유닉스 소켓을 Go 없이 시험 (patches/pocketop-166-gosys.patch, pocketop#166).
+# 훅이 정적 Go 프로그램에 넣는 코드의 유닉스 소켓을 Go 없이 시험 (patches/pocketop-166-gosys.patch).
 # 훅 파일에 든 그 코드를 꺼내 시스템 콜 자리에서 부른다. rootfs 의 경로는 폰의 것과 같은 길이(55자)다 (long-sock-test.sh 와 같다).
 # usage: tools/hook-build/test/gosys-sock-test.sh <libddnatv-hook.so>   (aarch64 리눅스, gcc 와 정적 libc)
 set -euo pipefail

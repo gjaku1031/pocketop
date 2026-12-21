@@ -235,7 +235,8 @@
 - 증상: Dolphin 을 열거나, 파일 열기 창에 폴더가 보이거나, 바탕화면에 폴더가 생기면 그 프로그램의 주 스레드가 약 2분 멈춘다. 바탕화면이면 패널과 메뉴까지 멈춘다. `ps` 에 그 프로그램의 자식 `testparm` 과 `net` 이 좀비(`Z`)로 남는다. 노트20(커널 4.19)에서 쟀다.
 - 원인: Qt 의 결함이다 (6.10.2, 2026-12 의 dev 도 그대로). 커널이 `waitid(P_PIDFD)` 를 모르면(5.4 전) Qt 는 `SIGCHLD` 처리기로 자식의 끝을 안다. `QProcess::startDetached` 는 그 처리기를 `vfork` 한 자식 안에서 단다. 그러면 달았다는 표시는 부모와 나눠 쓰는 메모리에 남고 처리기는 자식에만 달린다. 그 뒤로 부모의 `QProcess` 는 자식의 끝을 모른다.
 - KDE 프로그램이 잘 걸리는 까닭: 파일을 읽는 KIO 워커를 `startDetached` 로 띄운다. 그다음 폴더가 공유된 것인지 보려고 `testparm` 과 `net` 을 부르며 30초씩 기다린다. `QProcess` 를 먼저 쓴 프로그램(Kate)은 걸리지 않는다.
-- 대처: 훅이 `__interceptor_vfork` 라는 이름을 옛 커널에서만 내놓는다 (`tools/hook-build/pocketop/qt-vfork.c`). Qt 는 이 이름이 보이면 `vfork` 대신 `fork` 를 쓴다. 새 커널에서는 전과 같다.
+- 대처: 훅이 `__interceptor_vfork` 라는 이름을 내놓는다 (`tools/hook-build/pocketop/qt-vfork.c`). Qt 는 이 이름이 보이면 `vfork` 대신 `fork` 를 쓴다.
+- 12-20 부터 모든 커널: 상류 훅(DroidDeck#3594)이 `syscall()` 로 부른 `waitid(P_PIDFD)` 를 커널과 상관없이 `EINVAL` 로 답한다. Qt 는 그렇게 묻으므로 새 커널(S24U)에서도 `SIGCHLD` 길로 가고 같은 결함에 걸린다. 그래서 이름을 늘 낸다. 전에는 커널이 `P_PIDFD` 를 알면 숨겨 Qt 가 pidfd 를 썼다.
 - 확인하는 법: `/proc/<pid>/status` 의 `SigCgt` 에 `0x10000`(SIGCHLD)이 있는지. 0 이면 아직 자식을 띄우지 않았거나 이것에 걸린 것이다.
 
 <a id="f-04"></a>
@@ -274,13 +275,14 @@
 - 원인: Firefox 는 memfd 봉인을 쓸 수 있으면 `/proc/self/fd/N` 을 다시 열어 읽기 전용 fd 를 만든다. 안드로이드의 SELinux 는 그 다시 열기를 거부한다 (게스트에서 해 보면 EACCES, 봉인 자체는 된다). Gecko 소스는 main 을 읽은 것이고 162.0 의 것과 맞대 보지 않았다.
 - 대처: `MOZ_SHM_NO_SEALS=1` 로 예전 길(`shm_open`)을 쓰게 한다. `/usr/local/bin/firefox` 감싸개가 Firefox 에만 준다. `/usr/bin/firefox` 를 바로 부르면 그대로 죽는다.
 - 잃는 것: 봉인. Gecko 는 읽기 전용 fd 가 본래의 막는 길이고 봉인은 겹쳐 두는 방어라고 적는다. 탭의 샌드박스는 켜진 채다. 샌드박스를 끄는 변수로 풀지 않는다.
+- 지금(12-20): 감싸개는 Firefox 를 공식 목록에서 내리며 이미 뺐다. 게스트 훅이 DroidDeck main(ff0338b5)으로 오르며 상류가 이 다시 열기를 풀었다: 거절된 읽기 전용 다시 열기에 같은 내용의 봉인한 memfd 를 준다 (DroidDeck#3734·#3905·#3942·#3767·#4279). 그래서 이 항목은 더는 해당하지 않는다. Chromium 158 계열 앱도 같은 고침을 받는다.
 
 <a id="f-155"></a>
 ### F-155. 새로 뜬 터미널(ghostty)이 머신의 herdr 에 처음 붙을 때 드물게 세그폴트로 죽는다
 - 증상: 붙은 지 몇 초 안에 종료 코드 139. 죽은 자리는 `io` 스레드, 주소 `0x108`, 우분투의 ghostty 1.3.0~us1-0ubuntu1.2 에서 `ghostty+0x14b63d4` ← `+0x148d7e4` (노트20, 2026-12-14). 죽지 않아도 herdr 가 물은 색의 답 일부가 사라질 수 있다. 백업 뒤에 처음 보였지만 백업과 상관없다.
 - 원인: ghostty 1.3.x 의 버그. 셸에 보낼 글을 담는 32칸이 다 차 두 배로 늘릴 때, 줄의 맨 앞이 0번 칸이 아니면 아직 줄에 있는 칸을 다시 내준다 (`src/datastruct/segmented_pool.zig`). herdr 는 붙을 때 256색을 한꺼번에 물어 답이 260개쯤 밀린다. 한 번 크게 늘어난 뒤에는 넘치지 않아 새로 뜬 ghostty 에서만 난다. 죽는 것은 epoll 을 쓸 때뿐인데, 안드로이드는 io_uring 을 막아 늘 epoll 이다. 게스트 훅은 까닭이 아니다: 컨테이너에서 훅 없이 60번 중 13번, 훅을 끼우고 60번 중 11번 죽었다.
 - 상류: [libxev#234](https://github.com/mitchellh/libxev/issues/234) 가 같은 죽음이다 (열려 있고, 칸 모음까지는 짚지 않았다). ghostty 1.4.0 은 이 모음을 없앴다 ([ghostty#13659](https://github.com/ghostty-org/ghostty/pull/13659)). 우분투 26.04 에는 1.4.0 이 없다 (2026-12-14).
-- 대처: 훅이 ghostty 의 기계어에서 늘리는 셈을 두 배에서 네 배로 바꾼다 (`tools/hook-build/pocketop/ghostty-pool.c`). 고칠 네 자리는 모두 바꾸거나 하나도 바꾸지 않는다. 자리를 찾지 못하거나 바꾸지 못하면 그대로 두고 로그에 `pocketop#150` 한 줄을 남긴다. 실행 파일에 적힌 꾸러미의 판이 1.4 이상이고 꼴이 없을 때만 조용하다 (우분투 꾸러미가 아니어서 판이 안 적힌 것은 1.4 여도 남긴다). 우분투의 ghostty 가 1.4 로 오르면 지운다.
+- 대처: 훅이 ghostty 의 기계어에서 늘리는 셈을 두 배에서 네 배로 바꾼다 (`tools/hook-build/pocketop/ghostty-pool.c`). 고칠 네 자리는 모두 바꾸거나 하나도 바꾸지 않는다. 자리를 찾지 못하거나 바꾸지 못하면 그대로 두고 로그에 한 줄을 남긴다. 실행 파일에 적힌 꾸러미의 판이 1.4 이상이고 꼴이 없을 때만 조용하다 (우분투 꾸러미가 아니어서 판이 안 적힌 것은 1.4 여도 남긴다). 우분투의 ghostty 가 1.4 로 오르면 지운다.
 - 다른 자리에서 죽으면: 우분투의 프로그램은 안드로이드의 tombstone 을 남기지 않으므로 `guest/libpocketopgpu/crash.c` 가 죽은 자리를 로그에 적는다. 문제 보고에 들어가고, 손으로는 `files/gui/app.log` 나 터미널 확장의 `~/.local/state/pocketop/ext/<확장>/log/` 에서 `pocketop-crash:` 를 찾는다.
   `#0` 의 파일이 `libgallium`·`libvulkan_*` 면 GPU 드라이버, `ghostty` 면 ghostty 다. 우분투는 ghostty 의 디버그 기호를 내지 않는다: 같은 판의 소스 꾸러미를 `-Dstrip=false` 로 빌드해 기계어를 맞대면 함수 이름이 나온다.
 
@@ -290,6 +292,13 @@
 - 원인: Plasma 6.6 의 `kstart --application` 은 `.desktop` 을 뗀 이름만 안다. 붙이면 `No such service ""` 를 내고, 띄우지도 끝나지도 않는다. 없는 프로그램의 이름을 줘도 같다. `xdg-mime` 의 답에는 `.desktop` 이 붙어 있다.
 - 대처: `pocketop-browser` 가 이름에서 `.desktop` 을 떼고, 30초 안에 끝나지 않은 `kstart` 를 `KILL` 로 치운다 (되면 1초 안에 끝난다. 앱이 부르면 `TERM` 이 막혀 있다, F-61). 시험은 `tools/rootfs/browser-test.sh` (진짜 `kstart`)와 `desktop-default-test.sh`.
 
+<a id="f-175"></a>
+### F-175. CPU 로 그리는 프로그램이 GL 문맥을 만들자마자 `Illegal instruction` 으로 죽는다
+- 증상: `LIBGL_ALWAYS_SOFTWARE=1 GALLIUM_DRIVER=llvmpipe` 로 띄운 프로그램이 끝 코드 132 로 끝난다. Wine 없이 `es2gears_wayland` 도 같다. Wine 의 D3D 프로그램은 `EXCEPTION_ILLEGAL_INSTRUCTION`(c000001d) 뒤 `invalid frame` 을 남기고 끝난다 (12-20 S24U).
+- 원인: Mesa 의 llvmpipe(LLVM 21)는 커널이 알리는 Features 가 아니라 CPU 이름을 보고 명령을 고른다. SM8650 의 코어 이름(cortex-a520·a720·x4)은 SVE2 를 뜻하지만 이 폰의 커널은 SVE 를 열어 주지 않는다 (`/proc/cpuinfo` 에 `sve` 없음). gdb 로 보면 JIT 코드의 SVE 명령(`index z1.s, #0, #1`)에서 죽는다. 같은 조건에서 softpipe 는 돈다.
+- 대처: Wine 감싸개는 GPU(zink → Turnip)로 그리는 것이 기본이다. `POCKETOP_WINE_GPU=0` 으로 CPU 를 고르면 커널이 `sve` 를 알릴 때만 llvmpipe 이고, 아니면 softpipe 다 (`guest/rootfs/usr/local/lib/pocketop/wine/wine` 의 `cpu_driver`, [ADR-0071](adr/0071-wine-one-prefix-and-wrapper.md) 덧붙임).
+- 남은 것: 데스크탑의 안전 모드(`pocketop-desktop.sh` 의 llvmpipe)에서 GL 을 쓰는 리눅스 프로그램은 같은 까닭으로 죽을 수 있다 (확인하지 않음). 정석은 Mesa 가 HWCAP 에 없는 SVE 를 끄는 것이다.
+
 ## 우분투 런타임
 
 <a id="f-08"></a>
@@ -297,6 +306,7 @@
 - seccomp 이 `rseq`·`set_robust_list`·`clone3` 을 막는다 → glibc 를 패치한다 ([ADR-0004](adr/0004-glibc-patch-on-apt.md)).
 - SELinux 가 앱 pty 의 `TCGETS2` ioctl 을 막는다 → glibc 2.42 이상에서 `isatty` 가 실패해 bash 가 빈 화면이 된다. 옛 번호(`TCGETS`)로 패치한다.
 - `/sys/bus/pci/devices` 를 못 읽는다 → libpci 가 끝나 Chrome 의 GPU 프로세스가 죽는다. 빈 폴더를 묶어 준다.
+- 이름 찾기: 12-20 부터 게스트 훅은 `getaddrinfo`·`gethostbyname` 을 DNS 서버에 직접 묻지 않고 rootfs 의 `run/nscd/socket` 으로 앱에 묻는다 (DroidDeck#4013). 앱은 안드로이드의 해석기로 답한다 (`guest/GuestNames`): 비공개 DNS·VPN(Tailscale 이름)을 따른다. 소켓이 없으면 rootfs 의 `/etc/hosts` 와 `localhost` 만 답하고 나머지는 `EAI_AGAIN` 이다 (`tools/hook-build/pocketop/names.c`). 훅은 답을 5초 기다리고 앱은 4.5초 안에 답한다: 기한이 지난 물음은 안드로이드에 묻지 않고, 같은 이름은 한 번만 묻는다. 소켓 파일이 지워지거나 rootfs 를 바꿔 넣으면 앱이 1초 안에 알아채 다시 연다. `resolv.conf` 의 서버는 그것을 직접 읽는 프로그램(`dig` 등)만 쓴다.
 
 <a id="f-09"></a>
 ### F-09. dpkg 가 `Bad system call` 로 죽는다
@@ -319,14 +329,23 @@
 - 시험: `tools/hook-build/test/openat2-test.sh` (진짜 커널의 답과 견주고, 진짜 tar 로 밖에 쓰기를 막는지 본다).
 
 <a id="f-174"></a>
-### F-174. 게스트의 망 장치 목록이 비어 카카오톡이 망이 없다며 기다린다: netlink EACCES
-- 증상: 카카오톡(Wine)이 켜진 뒤 로그인까지 약 70초, 그 가운데 55초를 기다린다. `WINEDEBUG` 기록에서 카카오톡이 10초마다 `GetAdaptersInfo` 를 부르고, 그때마다 `err:nsi:update_if_table if_nameindex failed, errno 13.` 이 난다(12-15 실측 8번). 여섯 번쯤 뒤에 넘어간다. 앞서 `err:nsi:poll_events bind failed, errno 13.` 도 한 번.
+### F-174. 게스트의 망 장치 목록이 비어 Windows 프로그램이 망이 없다며 기다린다: netlink EACCES
+- 증상: 망 어댑터를 묻는 Windows 프로그램(Wine)이 켜진 뒤 로그인까지 약 70초, 그 가운데 55초를 기다린다 (알아낸 것은 카카오톡). `WINEDEBUG` 기록에서 프로그램이 10초마다 `GetAdaptersInfo` 를 부르고, 그때마다 `err:nsi:update_if_table if_nameindex failed, errno 13.` 이 난다(12-15 실측 8번). 여섯 번쯤 뒤에 넘어간다. 앞서 `err:nsi:poll_events bind failed, errno 13.` 도 한 번.
 - 원인 (SELinux 정책과 위 기록으로 확인, 폰에서 시스템 콜을 찍어 보지는 않음): 앱은 `targetSdk 28` 이라 SELinux 의 `untrusted_app_27` 이다. 안드로이드 13 부터 그 도메인에서 `NETLINK_ROUTE` 소켓의 `bind` 와 `RTM_GETLINK`(`nlmsg_readpriv`)가 빠졌다 (12 까지는 있었다, b/141455849). glibc 의 `if_nameindex`·`getifaddrs` 는 bind 한 뒤 `RTM_GETLINK` 를 보내므로 bind 에서 EACCES 로 끝난다. Wine 의 nsiproxy 는 `if_nameindex` 로 장치 표를 만들어 `GetAdaptersInfo` 가 빈 목록이다.
   같은 까닭으로 `SIOCGIFHWADDR` ioctl(앱에 열린 ioctl 목록 `unpriv_sock_ioctls` 에 없다), `/proc/net/*`(F-08), `/sys/class/net/*/` 의 파일도 앱은 못 읽는다.
-- 대처: 진짜 함수가 EACCES·EPERM 일 때만 훅이 bionic 처럼 bind 없이 `RTM_GETADDR` 를 보내 주소를 받고(이것은 앱도 된다), 이름과 플래그는 `SIOCGIFNAME`·`SIOCGIFFLAGS` 로 채운다. netlink 가 아예 안 되면 `SIOCGIFCONF` 로 IPv4 만. `SIOCGIFHWADDR` 가 막히면 장치의 종류만 답한다: 루프백, 또는 0 주소의 이더넷(브로드캐스트 장치). 그래야 Wine 이 lo 를 어댑터 목록에서 뺀다 (`tools/hook-build/pocketop/ifaddrs.c`).
-- 기본 게이트웨이(0.5.5): 앱이 `/proc/net/route` 를 못 읽으면(EACCES) 훅이 netlink 경로 표로 같은 꼴의 파일을 만들어 준다. main 표에 더해, Android 가 망마다 따로 둔 표의 게이트웨이 있는 기본 경로도 넣는다. 카카오톡이 10초마다 `GetAdaptersInfo` 를 부르며 게이트웨이를 찾던 것(로그인이 느림) 때문이며, 폰에서 확인은 아직이다.
-- 남은 것: 주소가 없는 장치, `AF_PACKET` 항목(MAC·통계), MAC 주소, 장치가 바뀌었다는 알림(Wine 의 `poll_events`)은 여전히 없다. 프로그램이 직접 여는 netlink(Chrome·Firefox 의 망 상태 감시)는 훅이 거치지 않는다.
-- 시험: `tools/hook-build/test/ifaddrs-test.sh` (seccomp 로 netlink 의 bind 와 `SIOCGIFHWADDR` 를 막고, 막지 않은 glibc 의 목록과 견준다).
+- 대처: 진짜 함수가 EACCES·EPERM 일 때만 훅이 bionic 처럼 bind 없이 `RTM_GETADDR` 를 보내 주소를 받고(이것은 앱도 된다), 이름과 플래그는 `SIOCGIFNAME`·`SIOCGIFFLAGS` 로 채운다. netlink 가 아예 안 되면 `SIOCGIFCONF` 로 IPv4 만. `SIOCGIFHWADDR` 가 막히면 장치의 종류를 답한다: 루프백(0 주소), 또는 이더넷(브로드캐스트 장치). 그래야 Wine 이 lo 를 어댑터 목록에서 뺀다 (`tools/hook-build/pocketop/ifaddrs.c`).
+- 기본 게이트웨이(0.5.5): 앱이 `/proc/net/route` 를 못 읽으면(EACCES) 훅이 netlink 경로 표로 같은 꼴의 파일을 만들어 준다. main 표에 더해, Android 가 망마다 따로 둔 표의 게이트웨이 있는 기본 경로도 넣는다. Windows 프로그램이 10초마다 `GetAdaptersInfo` 를 부르며 게이트웨이를 찾던 것(로그인이 느림) 때문이며, 폰에서 확인은 아직이다.
+- MAC 과 연결 상태(0.6.0, ADR-0071): 0 주소면 `GetAdaptersInfo` 의 MAC 이 0 이라 MAC 으로 기기를 알아보는 윈도우 프로그램이 걸릴 수 있다. 진짜 MAC 은 앱이 못 읽고, 읽어도 남에게 기기를 알리는 값이라 쓰지 않는다.
+  대신 게스트의 `/etc/machine-id`(데스크탑이 처음 뜰 때 무작위로 만든다)와 장치 이름의 해시로 지어낸 주소를 준다. 첫 바이트가 '로컬 관리·유니캐스트'(x2·x6·xA·xE)라 어느 제조사의 주소와도 겹치지 않고, 우분투를 다시 깔기 전까지 같다. machine-id 가 없으면 전처럼 0.
+  Wine 의 nsiproxy 가 연결 상태(MediaConnectState)를 읽는 `/sys/class/net/<장치>/carrier` 도 막혀 늘 '모름' 이었다: 막혔을 때만 장치가 RUNNING 이면 1 을 준다. `address` 도 위의 주소로 준다.
+- 남은 것: 주소가 없는 장치, `AF_PACKET` 항목(통계), 장치가 바뀌었다는 알림(Wine 의 `poll_events`)은 여전히 없다. 프로그램이 직접 여는 netlink(Chrome·Firefox 의 망 상태 감시)는 훅이 거치지 않는다.
+- 시험: `tools/hook-build/test/ifaddrs-test.sh` (seccomp 로 netlink 의 bind 와 `SIOCGIFHWADDR`·`/sys/class/net/*/carrier` 를 막고, 막지 않은 glibc·커널의 답과 견준다. 지어낸 MAC 은 로컬 관리 비트·다시 물어도 같음·진짜 주소가 아님을 본다).
+
+<a id="f-178"></a>
+### F-178. 제 호스트 이름을 풀지 못한다: 빈 `/etc/hosts`
+- 증상: Wine 이 `Failed to resolve your host name IP` 를 남기고, sudo 가 `unable to resolve host pocketop` 이라 한다 (12-20 S24U).
+- 원인: 우분투 base 의 `/etc/hosts` 가 0바이트다. 게스트에는 제 이름을 알려 줄 다른 길(systemd-resolved 의 nss-myhostname 등)도 없다.
+- 대처: 앱이 게스트를 준비할 때 `localhost` 줄과 제 이름 줄이 없으면 덧붙인다. 사람이 적은 줄은 그대로 둔다 (`guest/GuestHosts`). 훅의 이름 찾기는 앱의 소켓이 없을 때도 `/etc/hosts` 와 `localhost` 는 망 없이 답한다 (F-08).
 
 <a id="f-12"></a>
 ### F-12. 훅을 빌드할 때 GCC 15 와 glibc 2.43 에서 막힌다
@@ -360,7 +379,7 @@
 ### F-56. 복원한 우분투에서 절대 링크가 어떤 때만 열리지 않는다
 - 증상: 절대 경로로 열면 되는데 그 폴더 안에서 이름으로 열거나 ld.so 가 열면 "No such file or directory".
 - 원인: 훅은 절대 링크를 폰의 진짜 경로(`…/files/linuxfs/usr/…`)로 만들고, 읽을 때 앞부분을 뗀다. 그래서 게스트 tar 가 담은 백업에는 `/usr/…` 로 들어 있다. 그대로 풀면 커널이 폰의 `/usr` 를 찾는다. 훅은 절대 경로로 열 때만 링크를 대신 따라간다.
-- 대처: 풀 때 지금 앱의 우분투 경로를 다시 붙인다 (`guest/Relocation`). 폰을 가리키는 것(`/proc`, `/sdcard` 들)은 둔다.
+- 대처: 풀 때 지금 앱의 우분투 경로를 다시 붙인다 (`backup/Relocation`). 폰을 가리키는 것(`/proc`, `/sdcard` 들)은 둔다.
 
 <a id="f-59"></a>
 ### F-59. 백업을 가져온 뒤 앱이 다시 열리지 않고 홈 화면에 멈춘다
@@ -371,8 +390,11 @@
 <a id="f-37"></a>
 ### F-37. 게스트의 Claude Code 가 있는 파일을 못 연다
 - 원인: 실행 파일이 `openat` 을 libc 를 거치지 않고 직접 불러, 훅이 경로를 바꾸지 못한다.
-- 대처: 그 시스템 콜을 seccomp 덫으로 받아 훅의 래퍼로 넘긴다 ([조사](research/hook-direct-syscall-2026-12.md)).
-- 새 판이 나오면 `tools/hook-build/count-svc.py` 로 덫에 없는 시스템 콜을 직접 부르는지 본다. 덫 끄기는 `DDNATV_NO_RAWTRAP=1`.
+- 대처: 훅이 동적 프로그램의 `svc` 자리를 메모리에서 스텁으로 가는 분기로 바꿔 훅의 래퍼로 넘긴다. Cortex 의 방식을 옮겼다 (`tools/hook-build/pocketop/rawsys.c`, [조사](research/hook-direct-syscall-2026-12.md)). 12-20 까지는 Bun 실행 파일만 seccomp 덫으로 받았다.
+- 새 판에서 다시 날 수 있다 (번호를 다른 꼴로 정하는 svc). 훅은 Bun 실행 파일에서 그런 것을 보면 게스트의 `/var/log/pocketop-rawsys.log` 에 한 줄 남긴다. 그 줄이 보이거나 새 판이 나오면 `tools/hook-build/count-svc.py` 로 훅이 못 받는 자리가 있는지 본다.
+- 끄기는 `DDNATV_RAW_PATHS=0` 이나 게스트의 `/etc/pocketop/rawsys-off` ([DEBUGGING](DEBUGGING.md#직접-시스템-콜-받기-끄기)), 걸린 호출 보기는 `DDNATV_RAW_LOG=<절대 경로>`.
+- dlopen 한 Go 라이브러리(Electron 의 `.node` 애드온 등)도 받는다 (12-21, 고루틴 스택이 작아 큰 스택으로 옮겨 처리한다. [조사](research/hook-direct-syscall-2026-12.md#dlopen-한-go-라이브러리-12-21)). 그 전에는 Go 런타임이 든 Electron 프로그램이 Go 코드의 임시 파일을 못 만들어 첫 동기화에서 멈췄다.
+- 빼는 것: Widevine 모듈(`libwidevinecdm.so`). 0.6.0 시험판에서 Chrome 의 보호된 영상이 00:00 에서 돌기만 했다. 그 모듈의 직접 부른 `openat` 한 자리를 고치면 라이선스를 받은 뒤 세션이 끝나지 않는다 (S24U, Chrome 158, Widevine 4.10.3112: 임시 프로필로 끄고 켜며 견줌). 까닭은 모듈 안이라 보지 못했다.
 
 <a id="f-38"></a>
 ### F-38. S24U 는 안드로이드 가상 머신(AVF)을 못 쓴다
@@ -416,6 +438,7 @@
 ### F-168. 프롬프트와 파이썬의 현재 폴더가 폰의 긴 경로로 나온다
 - 증상: Konsole 의 프롬프트가 `~` 대신 `/data/user/0/…/files/linuxfs/home/ubuntu` 다. `env -u PWD bash -c pwd`, 파이썬의 `os.getcwd()` 도 같다 (v0.4.0 까지). 터미널이 `PWD` 를 넘기면 셸이 그 값을 믿어 드러나지 않는다.
 - 원인: 훅이 `realpath` 와 `/proc/self/cwd` 의 답에서는 rootfs 의 앞부분을 떼지만 `getcwd` 에서는 바인드한 폴더(`/sdcard` 등)만 바꿨다.
+- 상류(12-20 확인): DroidDeck#3481 은 `getcwd(NULL, …)` 의 바인드한 폴더만 고쳤고 rootfs 앞부분은 여전히 떼지 않는다. #3734 는 오히려 `/proc/self/cwd` 를 `getcwd` 처럼 긴 경로로 답하게 바꿨다. 우리는 둘을 함께 게스트 경로로 둔다 (Bun 실행 파일만 긴 경로, `pocketop-168-getcwd.patch`).
 - 대처: `getcwd`·`getwd`·`get_current_dir_name` 이 게스트 경로로 답한다 (`tools/hook-build/pocketop/getcwd.c`). 바인드한 폴더와 폰의 폴더(`/proc`)는 전과 같다.
 - **Bun 실행 파일(Claude Code)의 `getcwd` 에는 긴 경로를 그대로 준다.** Claude Code 는 현재 폴더의 이름으로 지난 대화를 찾는다(`~/.claude/projects/<경로>`). 바꿔 보니 2.1.346 이 새 폴더를 만들어 지난 대화가 안 보인다. Claude 가 띄운 셸과 프로그램은 게스트 경로를 본다.
 - **그 대신 Bun 실행 파일이 뜰 때 훅이 `PWD` 를 지금 폴더의 게스트 경로로 맞춘다.** 이미 지금 폴더를 가리키면(링크로 들어간 이름 포함) 그대로 둔다. 맞추지 않으면 폴더만 바꿔 띄운 Claude(파이썬의 `subprocess.run(["claude", …], cwd=…)`)가 제 작업 폴더를 긴 경로로만 알아, 셸의 `pwd` 가 준 경로의 파일을 "작업 폴더 밖" 이라며 읽기와 쓰기를 거절한다.
@@ -528,7 +551,7 @@
 ### F-158. 비밀값 창에 친 글이 안 들어가고 Enter 가 창을 닫는다
 - 증상 (Galaxy Note20 Ultra, Android 13, 가로): 확장이 비밀값을 물을 때 화면 키보드가 뜨면 입력칸과 '입력' 이 안 보인다. `adb input` 으로 친 글은 사라지고(진짜 물리 키보드로는 보지 않았다) Enter 는 창을 '나중에' 로 닫는다.
 - 원인: 하나가 다른 하나를 부른다. 키보드가 뜨면 창이 438px(156dp)로 줄고, 세로 `LinearLayout` 은 위의 글부터 자리를 줘 입력칸의 줄이 높이 0 이 된다. 안드로이드는 크기가 0 이 된 뷰에서 포커스를 뺏고(targetSdk 28 부터), 다음 차례인 창의 바깥이 포커스를 받는다. `setOnClickListener` 를 단 뷰는 저절로 포커스도 받기 때문이다. 바깥이 포커스를 가지면 Enter 는 바깥을 누른 것이다.
-- 대처: 글이 줄고 줄은 줄지 않게 자리를 나눈다 (`notice/SecretCard`). 바깥과 카드는 `setFocusable(false)`, 포커스가 어디 있든 글은 입력칸으로 보낸다 (`ModalRule.secretKey`).
+- 대처: 글이 줄고 줄은 줄지 않게 자리를 나눈다 (`screen/notice/SecretCard`). 바깥과 카드는 `setFocusable(false)`, 포커스가 어디 있든 글은 입력칸으로 보낸다 (`ModalRule.secretKey`).
 - 화면 키보드와 함께 뜨는 창을 새로 만들 때도 같다: 입력칸이 눌려 0 이 될 수 있는지, 바깥이 포커스를 받는지 본다.
 
 <a id="f-159"></a>
@@ -591,7 +614,28 @@
 - KDE 설정으로는 풀지 않았다: `KeepClipboardContents=false` 면 되살리지 않지만 남은 기록까지 지운다. `PreventEmptyClipboard=false` 는 듣지 않는다.
 - 시험: `tools/dev/clip-bridge-test.py`, 진짜 Klipper 로는 `--kwin`.
 
+## Wine
+
+<a id="f-176"></a>
+### F-176. mimalloc 을 싣고 오는 x64 Windows 프로그램이 Wine 에서 `mimalloc.dll` 접근 위반으로 죽는다
+- 증상: mimalloc(과 mimalloc-redirect)을 함께 싣고 오는 x64 프로그램이 뜨는 도중 `mimalloc.dll` 안에서 c0000005 로 끝난다. 죽는 스레드와 때가 그때그때 다르다 (12-20 S24U, 9번 가운데 6번).
+- 원인: mimalloc-redirect 가 Wine 의 ucrtbase 에서 `_msize_base`·`_expand_base`·`_recalloc_base` 를 찾지 못해(`MIMALLOC_VERBOSE=1` 의 경고) 반만 걸린다. 그래서 mimalloc 이 할당하지 않은 메모리를 mimalloc 의 free 로 푼다. 어느 호출이 섞는지는 확인하지 못했다. Wine 버그 56227 과 비슷하다.
+- 대처: Wine 감싸개가 `MIMALLOC_DISABLE_REDIRECT=1` 을 기본으로 준다 (사람이 준 값은 그대로). redirect 는 빠르게 하는 장치일 뿐이라 꺼도 프로그램은 ucrtbase 의 할당기로 돈다. 끈 뒤 8번 모두 죽지 않았다.
+- 남은 것: 근본 고침은 Wine 의 ucrtbase 에 위 세 함수를 더하는 것이다.
+
+<a id="f-177"></a>
+### F-177. Qt 6.9 이후로 만든 x64 Windows 프로그램이 Wine 에서 첫 화면 뒤 다시 그리지 않는다
+- 증상: 창은 뜨지만 글을 쳐도, 체크 상자를 눌러도 화면이 그대로다. 사람에게는 "입력이 안 먹는다" 로 보인다 (12-20 S24U, 알아낸 것은 카카오톡의 Qt6 판). 입력은 들어간다: Qt 의 캐럿 자리는 친 만큼 옮겨 가고, `trace+dxgi` 의 `Present` 는 창이 뜰 때 한 번뿐이다.
+- 원인 (확정): 둘이 겹쳤다.
+  - Qt 6.9 부터 Windows 의 `QWindowsWindow::requestUpdate()` 는 D3D11/12 swapchain 이 있는 창의 다시 그리기를 vblank 스레드(`QDxgiVSyncService`)에 맡긴다. 그 스레드는 `IDXGIOutput::WaitForVBlank()` 가 실패하면 쉬기만 하고 그리기를 청하지 않는다. 물러설 타이머가 없다.
+  - Wine 의 `dxgi_output_WaitForVBlank` 는 `E_NOTIMPL` 을 돌려주는 스텁이다 (Wine master, Hangover 11.16 모두). 그래서 첫 프레임 뒤로 그리기가 오지 않는다.
+- 고침: 감싸개가 `WINEQT_D3D_NO_VBLANK_THREAD=1` 을 기본으로 준다 (사람이 준 값은 그대로). Qt 는 vblank 스레드를 끄고 6.8 까지의 타이머 길로 돈다. 가상 KWin 에서 확인: 그대로면 `Present` 1번·WaitForVBlank 1044번·화면 그대로, 고친 뒤 `Present` 36번·WaitForVBlank 0번·친 글이 보임. Qt 가 아닌 프로그램에는 아무 일도 없다.
+- `WINE` 을 앞에 붙이는 까닭: Wine 은 유닉스 환경의 `QT_`·`VK_` 로 시작하는 변수 등을 Windows 쪽에 넘기지 않고(`dlls/ntdll/unix/env.c` 의 `is_ignored_env_var`), 이름 앞의 `WINE` 은 떼고 넘긴다. 그래서 앞선 조사에서 "해 보고 듣지 않은 것" 으로 적었던 `QT_D3D_NO_VBLANK_THREAD=1`·`QT_D3D_MAX_FRAME_LATENCY=0`·`QT_QUICK_BACKEND=software` 는 프로그램에 닿지 않은 시험이었다 (`WINEQT_QUICK_BACKEND=software` 로 주면 다시 그려진다). `HKCU\Environment` 레지스트리로 준 값은 걸러지지 않는다.
+- 상류: Wine MR 10246 "dxgi: Implement IDXGIOutput::WaitForVBlank()" (아직 합쳐지지 않음, 설명이 바로 Qt 6.9 의 갱신). 뺄 때: 그 MR 이 깔리는 Hangover 에 들어와 `WINEDEBUG=+dxgi` 에 `WaitForVBlank … stub` 이 없을 때.
+
 ## 확장
+
+> 0.6.0 에서 마켓·확장 엔진·공식 확장을 없앴다 ([ADR-0069](adr/0069-app-features-and-ubuntu-features.md)). 아래는 지난 일의 기록이고, 적힌 경로는 이제 저장소에 없다.
 
 <a id="f-173"></a>
 ### F-173. 다시 띄운 KWin 스크립트가 떠 있다고 나오는데 아무 일도 하지 않는다
@@ -604,7 +648,7 @@
 <a id="f-100"></a>
 ### F-100. 확장이 연 터미널에서 띄운 Claude Code 가 Pocketop MCP 에 붙지 못한다
 - 증상: `pocketop-mcp` 가 "확장이 띄운 프로그램에서는 Pocketop MCP 를 쓸 수 없어요" 로 끝난다. 확장이 처음 띄운 tmux·herdr 서버 안의 셸도 같다: 서버가 확장의 환경을 물려받는다.
-- 원인: 앱이 조상의 환경에서 확장의 id 를 보고 거절한다 ([ADR-0048](adr/0048-extension-asks-caller-from-process.md)). 일부러 그렇게 했다. `permissions.mcp` 를 허락받은 공식 확장 "터미널" 의 창만 된다 (#148).
+- 원인: 앱이 조상의 환경에서 확장의 id 를 보고 거절한다 ([ADR-0048](history/adr/0048-extension-asks-caller-from-process.md)). 일부러 그렇게 했다. `permissions.mcp` 를 허락받은 공식 확장 "터미널" 의 창만 된다 (#148).
 - 대처: 폰 터미널이나 데스크탑 터미널을 새로 열어 띄운다. 공식 확장 "터미널" 인데도 안 되면 그 확장을 파일로 깔았거나(공식이 아니다), 안이나 바깥에 다른 확장이 있다. 누가 걸렸는지: `tr '\0' '\n' < /proc/<pid>/environ | grep POCKETOP_EXT_` 를 부모로 올라가며 본다.
 
 <a id="f-140"></a>
@@ -660,7 +704,7 @@ Plasma 6.6 을 컨테이너(X11)에서 띄워 쟀다 (2026-12-13, `tools/rootfs/
 - 창틀이 사라진다: 테마를 입은 채 껐다 켜고 해제하면 모든 창의 제목줄과 단추가 없다. 다시 켜도, 다른 테마를 입혀도 그대로다 (노트20 에서 두 번 다, 컨테이너에서도).
   - 원인: KWin 은 켜질 때 창틀이 `library=org.kde.kwin.aurorae` 에 `theme=__aurorae__svg__…` 이면 새 부품으로 옮긴다 (KWin 6.6 `decorationbridge.cpp` 의 `migrateAuroraeTheme`). 읽는 것은 기본값 층까지인데 쓰는 곳은 사람의 `~/.config/kwinrc` 라, 거기에 `library=org.kde.kwin.aurorae.v2` 한 줄이 남는다.
     해제하면 층의 `theme` 만 사라져 이름 없는 그림 창틀이 된다.
-  - 대처 (지금은 내린 `theme-pebble` 의 [`frame.sh`](https://github.com/gjaku1031/pocketop/blob/87d70fc6cf369bd5ca7c7afd7bc84937c690c26b/extensions/theme-pebble/theme/frame.sh). 같은 법이 [규격 3.7](extension-spec.md#37-테마-themes) 에 있다): 처음부터 `.v2` 로 적는다. 입힐 때와 해제할 때 사람의 `kwinrc` 에서 이름 없는 그림 창틀(`org.kde.kwin.aurorae…` 인데 `theme` 이 없거나 이 테마의 것)과 `library[$d]` 를 지운다. 시스템 설정은 그림 창틀을 늘 이름과 함께 적으므로 사람이 고른 것이 아니다. 이미 줄이 남은 우분투도 다시 입히거나 해제하면 낫는다.
+  - 대처 (지금은 내린 `theme-pebble` 의 [`frame.sh`](https://github.com/gjaku1031/pocketop/blob/87d70fc6cf369bd5ca7c7afd7bc84937c690c26b/extensions/theme-pebble/theme/frame.sh). 같은 법이 규격 3.7 (0.5.6 에 뺐다) 에 있다): 처음부터 `.v2` 로 적는다. 입힐 때와 해제할 때 사람의 `kwinrc` 에서 이름 없는 그림 창틀(`org.kde.kwin.aurorae…` 인데 `theme` 이 없거나 이 테마의 것)과 `library[$d]` 를 지운다. 시스템 설정은 그림 창틀을 늘 이름과 함께 적으므로 사람이 고른 것이 아니다. 이미 줄이 남은 우분투도 다시 입히거나 해제하면 낫는다.
   - `kwriteconfig6 --delete` 로 지우지 않는다. 기본값 층에 값이 있으면 `library[$d]`("기본값도 쓰지 않는다")를 남겨 다음에 입힐 때 테마의 창틀을 막는다.
   - KDE 는 고른 값이 기본값 층과 같으면 적지 않는다. 층이 `.v2` 인 동안 다른 그림 창틀을 고르면 `theme` 만 적히므로, 해제할 때 `library` 를 채워 고른 창틀을 남긴다.
   - `--session` 시험이 놓친 까닭: 사람의 `kwinrc` 를 견주지 않았고, KWin 이 그리는 창틀도 묻지 않았다 (화면은 찍기만 했다). 게다가 처음에 입혔다 해제하며 남긴 줄이 그 뒤의 모든 "입히기 전" 에 들어, 견줘도 같아 보인다. 이제 둘 다 보고, 처음의 해제 뒤를 KDE 의 창틀과 바로 견준다. 색만 바꾸는 `theme-dark` 와 `paper` 는 창틀을 적지 않아 이 길이 없다.

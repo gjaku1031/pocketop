@@ -1,0 +1,56 @@
+# 상류 위에 얹은 고침·우회 목록
+
+게스트 훅은 남의 것이다: 빌드할 때 DroidDeck 의 `tools/nativeguest` 를 고정한 commit 으로 받고, 그 훅의 뿌리는 Cortex 다 ([third-party](third-party.md)).
+이 층은 우리가 새로 발명해 고칠 곳이 아니라 **상류를 따라갈 곳**이다. 그래도 상류에 아직 없어 우리가 얹어 둔 것이 있고, 이 글이 그 전부다:
+하나에 한 줄, 왜 있는지와 **무엇이 바뀌면 지우는지**를 적는다. 상류가 같은 일을 하게 되면 우리 것을 지우고 상류 것을 쓴다.
+
+## 쓰는 법 (판을 내기 전마다)
+
+1. `tools/upstream/watch.py` 를 돌린다 (손으로, 망이 있어야 한다. CI 는 돌리지 않는다). 고정한 상류와 상류 최신 사이에 바뀐 파일·바뀐 점을 아래 표의 항목마다 보여 준다.
+2. `볼 것` 이 붙은 항목은 상류의 그 바뀐 점을 읽고 "없앨 조건"이 채워졌는지 본다. `꾸러미` 가 붙은 항목은 우분투에서 그 꾸러미의 판을 본다.
+3. 채워졌으면: 우리 파일·패치와 이 표의 줄을 지우고(상류 것을 쓰고), 그 줄의 "지울 때 돌릴 시험"과 `tools/guest-bin/test.sh` 를 돌린다. 폰에서 볼 것은 그 항목의 F-번호에 있다.
+4. 다 봤으면 `tools/upstream/cortex-seen` 을 본 commit 으로 올린다. DroidDeck 쪽은 `tools/guest-bin/droiddeck-commit` 을 올릴 때 같이 본 것이 된다.
+5. 고침을 새로 얹거나 지울 때는 이 표와 코드 머리의 `UPSTREAM.md U-번호` 를 같이 고친다. 어긋나면 `tools/ci/upstream-ledger-check.py` 가 CI 에서 막는다.
+
+## 표 읽는 법
+
+- **자리**: `pocketop/…`·`patches/…` 는 `tools/hook-build/` 아래, 그 밖은 저장소 뿌리부터. 한 파일에 항목이 여럿이면 `(안)` 을 붙인다.
+- **상류 상태**: DroidDeck 은 고정한 commit (`tools/guest-bin/droiddeck-commit`), Cortex 는 마지막으로 본 commit (`tools/upstream/cortex-seen`, 1.30.11) 을 기준으로 적는다. "Cortex 에 있음"은 같은 문제를 다룬 코드가 있다는 데까지다: 지우기 전에 줄 단위로 견준다.
+- **지켜볼 것**: 도구가 읽는다. `dd:` 는 DroidDeck 의 `tools/nativeguest/` 아래 파일, `cortex:` 는 Cortex 의 `app/src/main/cpp/` 아래 파일, `말:` 은 그 사이의 커밋 글과 Cortex 의 바뀐 점에서 찾을 낱말, `꾸러미:` 는 우분투에서 판을 볼 꾸러미.
+- **시험**: `test/…` 는 `tools/hook-build/test/` 아래. 훅을 지어 모두 돌리는 것은 `tools/guest-bin/test.sh`.
+
+## 게스트 훅에 얹은 것
+
+| id | 자리 | 무엇을 | 왜 | 상류 상태 | 없앨 조건 | 지울 때 돌릴 시험 | 지켜볼 것 |
+|---|---|---|---|---|---|---|---|
+| U-01 | `pocketop/rawsys.c`, `patches/pocketop-rawsys.patch` | 프로그램이 libc 를 거치지 않고 직접 부르는 경로 시스템 콜을 메모리에서 고쳐 훅의 래퍼로 넘긴다 | [F-37](FINDINGS.md#f-37): Bun 실행 파일·Rust·Zig 프로그램이 게스트 경로의 파일을 못 찾음 | DroidDeck 없음. Cortex 1.30.6~1.30.8 의 `hook/bun_syscalls.c` 를 옮긴 것 (다른 곳은 파일 머리에) | DroidDeck 이 같은 것을 들이면 우리 파일을 지우고 상류 것을 쓴다. 그 전에는 Cortex 의 그 파일이 바뀔 때마다 옮기고, 우리가 달리 한 곳을 Cortex 가 메우면 그곳을 지운다 | `test/rawsys-test.sh`, `tools/hook-build/count-svc.py` | `cortex:hook/bun_syscalls.c` `말:bun_syscalls` `말:direct syscall` `말:svc` |
+| U-02 | `pocketop/rawsys.c` (안) | 나중에 실린 Go 라이브러리의 직접 호출도 받는다 (작은 스택이라 큰 스택으로 옮겨 처리) | [F-37](FINDINGS.md#f-37): Go 런타임이 든 Electron 프로그램이 임시 파일을 못 만들어 첫 동기화에서 멈춤 (S24U 에서 확인) | 둘 다 없음 (Cortex 는 Go 노트가 있는 라이브러리를 건너뛴다) | 상류의 직접 호출 받기가 Go 라이브러리를 다루면 | `test/rawsys-test.sh` | `cortex:hook/bun_syscalls.c` `cortex:hook/go_programs.c` `말:c-shared` `말:goroutine` |
+| U-03 | `pocketop/rawsys.c` (안) | 보호된 영상을 푸는 모듈은 고치지 않는다 (지금은 파일 이름으로 가른다) | [F-37](FINDINGS.md#f-37): 읽힌 한 자리를 고치면 영상이 00:00 에서 멈춤 (S24U 에서 끄고 켜며 견줌). 까닭은 모듈 안이라 모름 | 둘 다 없음 | 상류가 이런 모듈을 가르거나 코드를 바꾸지 않고 받는 길을 넣으면 그것을 쓴다 | `test/rawsys-test.sh`, 폰에서 보호된 영상 | `cortex:hook/bun_syscalls.c` `말:widevine` `말:DRM` `말:seccomp` |
+| U-04 | `pocketop/getcwd.c`, `patches/pocketop-168-getcwd.patch` | 현재 폴더를 폰의 긴 경로가 아니라 게스트 경로로 답한다 (Bun 실행 파일에는 긴 경로 그대로) | [F-168](FINDINGS.md#f-168): 터미널의 프롬프트가 긴 경로 | DroidDeck 없음. Cortex 에 있음 (바뀐 점: `getcwd()` 가 우분투 경로, Bun 에는 진짜 경로) | DroidDeck 의 `getcwd` 가 게스트 경로를 답하면 | `test/getcwd-test.sh` | `dd:hook/paths.c` `dd:hook/fileops.c` `말:getcwd` |
+| U-05 | `pocketop/gettext.c`, `patches/pocketop-121-gettext.patch` | gettext 가 번역을 게스트에서 찾게 한다 | [F-115](FINDINGS.md#f-115): 한국어로 깐 데스크탑의 글이 영어 (glibc 안쪽의 open 은 훅을 지나지 않는다) | 둘 다 없음 | glibc 가 번역 폴더의 앞자리를 바꾸는 변수를 갖거나, 상류가 같은 일을 하면 | `test/gettext-test.sh` | `말:gettext` `말:bindtextdomain` `말:locale` `꾸러미:libc6` |
+| U-06 | `pocketop/qt-vfork.c`, `patches/pocketop-122-qt-vfork.patch` | Qt 가 vfork 대신 fork 를 쓰게 한다 | [F-111](FINDINGS.md#f-111): Qt 프로그램이 자식의 끝을 몰라 파일을 열 때마다 멈춤 | 둘 다 없음. DroidDeck#3594 가 pidfd 를 늘 거절해 모든 커널에서 걸린다 | Qt 가 SIGCHLD 처리기를 vfork 앞에서 달면 지운다. 상류가 pidfd 거절을 거두면 커널에 묻는 판단을 되살린다 | `test/qt-vfork-test.sh` | `dd:hook/syscalls.c` `dd:hook/privileged.c` `말:P_PIDFD` `말:pidfd` `꾸러미:libqt6core6t64` |
+| U-07 | `pocketop/qt-focus.c`, `patches/pocketop-147-qt-focus.patch` | Qt 의 포커스 견주기 한 곳의 답을 바꾼다 | [F-159](FINDINGS.md#f-159): 창을 숨겼다 띄우는 Qt 프로그램에서 한글만 안 쳐짐 (Qt 6.10.2 부터) | 훅의 상류와 상관없음 (Qt 의 버그) | Qt 가 줄에 넣은 것과 견주게 되면 | `test/qt-focus-test.sh` | `꾸러미:libqt6waylandclient6` |
+| U-08 | `pocketop/long-sock.c`, `patches/pocketop-165-long-sock.patch`, `patches/pocketop-166-sendto.patch` | 긴 유닉스 소켓 이름도 제 이름의 자리에 파일로 있게 하고, sendto·sendmsg 의 받는 쪽 경로도 게스트 경로로 본다 | [F-165](FINDINGS.md#f-165): 강제로 죽은 뒤 남은 소켓을 프로그램이 못 지워 말없이 안 열림 | DroidDeck 은 해시한 이름으로만 묶는다. Cortex 바뀐 점에 긴 소켓 경로 고침이 있다 (어디까지인지 안 견줌) | 상류가 긴 이름의 소켓을 제 이름의 자리에 두면 | `test/long-sock-test.sh` | `dd:hook/sockets.c` `cortex:hook/sockets.c` `말:sun_path` `말:socket path` |
+| U-09 | `patches/pocketop-166-gosys.patch` | 정적 Go 프로그램에 넣는 코드의 유닉스 소켓: 남은 소켓을 치우고 묶기, sendto 의 경로 | [F-165](FINDINGS.md#f-165) 와 같은 일을 Go 프로그램에서 | 둘 다 없음 | U-08 과 같이 | `test/gosys-sock-test.sh` | `dd:gosys/gosys.c` `cortex:gosys/gosys.c` |
+| U-10 | `pocketop/sysusers.c`, `patches/pocketop-167-sysusers.patch` | `systemd-sysusers` 를 부르면 게스트의 대신할 것을 띄운다 | 상류는 아무것도 하지 않고 성공으로 끝내, 꾸러미가 청한 시스템 계정이 없어 설치가 반쯤 깔린 채 남음 | DroidDeck 은 그대로. Cortex 는 가로채기를 그만두고 셸로 쓴 것을 넣었다 | DroidDeck 이 계정을 실제로 만들면 | `test/sysusers-test.sh` | `dd:hook/exec.c` `말:sysusers` |
+| U-11 | `pocketop/camera.c`, `patches/pocketop-420-camera.patch` | 폰 카메라를 웹캠으로 보이는 가짜 V4L2 장치 | 우리 기능이다 (우회가 아님). 상류 훅 안에 얹혀 있어 여기 적는다 | 없음 (상류 `vdec.c` 와 같은 방식) | 없음. 상류의 `files.c`·`fileops.c` 가 바뀌면 부르는 줄이 얹히는지만 본다 | `test/camera-test.sh` | `dd:hook/files.c` `dd:hook/fileops.c` |
+| U-12 | `pocketop/pidfd.c`, `patches/pocketop-59-pidfd.patch` | 옛 커널에서 터미널이 직접 부르는 pidfd 호출에 답한다 | [F-51](FINDINGS.md#f-51): 커널 4.19 에서 셸이 살아 있는데 실패 띠 | 둘 다 없음 | **지울 후보**: 커널 5.10 보다 옛 기기를 받지 않기로 하면 지운다 (새 커널에서는 스스로 꺼져 있다). 또는 그 터미널이 옛 커널에서도 되게 부르면 | `test/pidfd-test.sh` | `꾸러미:ghostty` |
+| U-13 | `pocketop/ghostty-pool.c`, `patches/pocketop-60-ghostty-pool.patch` | 터미널의 칸 모음 늘리기 네 자리를 고친다 | [F-155](FINDINGS.md#f-155): ghostty 1.3 이 색을 한꺼번에 많이 묻는 프로그램을 처음 띄울 때 드물게 죽음 | 훅의 상류와 상관없음 (그 터미널의 버그) | 우분투의 ghostty 가 1.4 로 오르면 | `test/ghostty-pool-test.sh` | `꾸러미:ghostty` |
+| U-14 | `pocketop/ifaddrs.c`, `patches/pocketop-ifaddrs.patch` | 안드로이드가 망 장치 목록을 막아도 `getifaddrs`·`if_nameindex` 가 답한다 | [F-174](FINDINGS.md#f-174): Wine 프로그램이 망이 없다며 기다림 | DroidDeck 없음. Cortex 에 있음 (`hook/ifaddrs.c`) | DroidDeck 이 같은 것을 들이면 | `test/ifaddrs-test.sh` | `cortex:hook/ifaddrs.c` `dd:hook/net.c` `말:getifaddrs` `말:if_nameindex` |
+| U-15 | `pocketop/names.c`, `patches/pocketop-names.patch` | 앱의 이름 찾기 소켓이 없거나 답하지 않을 때 `/etc/hosts` 와 localhost 는 망 없이 답하고, 기다리는 기한을 5초로 | 소켓이 다시 열리는 짧은 틈에 localhost 로 붙는 프로그램이 멈춤 | DroidDeck#4013 의 이름 찾기 위에 얹음. 상류에는 없음 | 상류의 이름 찾기가 소켓 없이 hosts·localhost 를 답하면 | `test/names-test.sh` | `dd:hook/net.c` `말:guest_dns` `말:localhost` `말:EAI_AGAIN` |
+| U-16 | `pocketop/openat2.c`, `patches/pocketop-openat2.patch` | 안드로이드가 막는 `openat2` 의 `RESOLVE_BENEATH` 를 훅이 걸어서 지킨다 | [F-11](FINDINGS.md#f-11): 폴더가 든 압축을 tar 가 못 풂 | DroidDeck 없음. Cortex 에 있음 (`hook/openat2_walk.c`, 커널 것과 견준 시험이 있다) | DroidDeck 이 같은 것을 들이면 | `test/openat2-test.sh` | `cortex:hook/openat2_walk.c` `dd:hook/files.c` `말:openat2` `말:RESOLVE_BENEATH` |
+| U-17 | `patches/pocketop-glibc-repatch-off.patch` | 상류가 exec 마다 하는 libc 다시 패치를 끈다 | [ADR-0004](adr/0004-glibc-patch-on-apt.md): 우리는 apt 훅이 하고, 패치 뒤 남은 위험 자리를 본다 | 상류의 기능 (DroidDeck#4030) 을 끈 것 | 상류 것이 패치 뒤 확인을 하게 되면 우리 apt 훅을 버리고 이 패치를 지운다 | `tools/guest-bin/test.sh`, 폰에서 `apt upgrade` 뒤 프로그램이 뜨는지 | `dd:hook/loader_patch.c` `말:loader_patch` `말:repatch` |
+| U-19 | `patches/pocketop-gosys-upstream.patch` | 정적 Go 프로그램 고침: 코드가 큰 프로그램의 먼 연결, 빌드 정보로 Go 알아보기, 메타데이터가 낀 빈틈 | 큰 Go 프로그램과 메타데이터가 낀 Go 프로그램이 게스트 경로를 못 찾음 | Cortex 1.30.9·1.30.11 에 있는 것을 옮김. DroidDeck 에는 아직 없음 | DroidDeck 이 같은 고침을 들이면 (고정 commit 을 올릴 때 이 패치가 "이미 담고 있음"으로 나오면 지운다) | `test/gosys-far-test.sh` | `dd:hook/go_programs.c` `dd:hook/static_programs.c` `cortex:hook/go_programs.c` `말:Syscall6` `말:buildinf` |
+
+## 훅 밖의 우회
+
+| id | 자리 | 무엇을 | 왜 | 상류 상태 | 없앨 조건 | 지울 때 돌릴 시험 | 지켜볼 것 |
+|---|---|---|---|---|---|---|---|
+| U-20 | `guest/rootfs/usr/local/lib/pocketop/wine/wine` (안) | 모든 Wine 프로그램에 `WINEQT_D3D_NO_VBLANK_THREAD=1` | [F-177](FINDINGS.md#f-177): Qt 6.9 뒤로 만든 Windows 프로그램이 첫 화면 뒤 다시 그리지 않음 | Wine 에 고침이 올라가 있다 (MR 10246, `WaitForVBlank`) | 깔리는 Wine 에 그 고침이 들어와 `WINEDEBUG=+dxgi` 에 `WaitForVBlank … stub` 이 없으면 | 폰에서 그 프로그램의 화면이 다시 그려지는지 | `꾸러미:hangover-wine` |
+
+## 넣지 않기로 한 것 (2026-12-21)
+
+상류에 없다고 우리가 만들지 않는다. 상류가 넣으면 받는다.
+
+- **정적 glibc·musl·Rust 프로그램의 경로**: Cortex 는 실행기가 메모리에 올리며 고친다 (1.30.7). DroidDeck 은 아직이다. 그때까지 이런 프로그램은 게스트 경로를 못 찾을 수 있다.
+- **고쳐 쓰지 못한 라이브러리를 seccomp 덫으로 받기**: 서버에서 지어 시험까지 했지만 넣지 않았다. 상류가 같은 방향으로 가면 그것을 받는다.

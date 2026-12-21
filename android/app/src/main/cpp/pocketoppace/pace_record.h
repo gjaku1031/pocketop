@@ -20,7 +20,7 @@ enum pace_record_kind {
     PACE_RECORD_RELEASE = 'R',      /* release fence 낱개. t: 신호 시각, u: 읽은 시각, aux: 낱개 번호 * 16 + 낱개 수, name: 드라이버/객체 */
     PACE_RECORD_PRESENT = 'P',      /* present fence 낱개. 열은 R 과 같다 */
     PACE_RECORD_LOST = 'X',         /* 시각을 못 얻은 fence. aux: 1 = release 못 읽음, 2 = release 넘쳐 버림, 3·4 = present 의 같은 것 */
-    /* 아래 셋은 화면의 "내용" 이 입력에서 표시까지 가는 길을 단계로 나누려는 것 (Pocketop #99, tools/debug/content-lag.py):
+    /* 아래 셋은 화면의 "내용" 이 입력에서 표시까지 가는 길을 단계로 나누려는 것 (tools/debug/content-lag.py):
      * 포인터 이동 I → 게스트가 그려 보낸 새 장 G → 그 장을 SurfaceFlinger 로 보냄 S → 집힘 C → 표시 P */
     PACE_RECORD_POINTER = 'I',      /* 포인터 이동을 게스트에 보냄. t: 보낸 시각, aux: 1 = 상대 이동 */
     PACE_RECORD_GUEST = 'G',        /* 게스트의 화면 창이 새 장을 commit 함. t: 받은 시각 */

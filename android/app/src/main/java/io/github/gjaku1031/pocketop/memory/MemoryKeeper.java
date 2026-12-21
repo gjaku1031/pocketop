@@ -5,6 +5,10 @@ import android.util.Log;
 
 import io.github.gjaku1031.pocketop.pacesetter.Monitor;
 import io.github.gjaku1031.pocketop.pacesetter.PhoneCommand;
+import io.github.gjaku1031.pocketop.shellworker.ShellWorker;
+import io.github.gjaku1031.pocketop.shellworker.WorkerDoor;
+import io.github.gjaku1031.pocketop.shellworker.WorkerRequest;
+import io.github.gjaku1031.pocketop.shellworker.WorkerVerb;
 import io.github.gjaku1031.pocketop.text.NotShown;
 
 import java.util.concurrent.Executors;
@@ -13,11 +17,12 @@ import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
 
 /**
- * 모니터를 쓰는 동안 폰 메모리를 Pocketop 에 몰아준다 (#312): 모니터가 꽂힐 때 한 번, 꽂혀 있는 동안 {@link #PERIOD_MIN}분마다
+ * 모니터를 쓰는 동안 폰 메모리를 Pocketop 에 몰아준다: 모니터가 꽂힐 때 한 번, 꽂혀 있는 동안 {@link #PERIOD_MIN}분마다
  * Pocketop 의 셸 권한({@link PhoneCommand}, 무선 디버깅)으로 {@code am kill-all} ({@link MemoryTrim}).
+ * 일꾼 상주가 살아 있으면 그에게 맡기고(ADR-0073), 닿지 않을 때만 셸로 한다.
  * 셸 권한이 없으면(페어링 안 됨·무선 디버깅 꺼짐) 조르지 않고 로그 한 줄로 건너뛴다.
  * <p>
- * 본체와 닿는 곳은 {@link #follow} 하나 ({@code PocketopService} 가 부른다): 모니터 module 의 꽂힘·빠짐을 듣는다 (#353, Activity 가 없어도).
+ * 본체와 닿는 곳은 {@link #follow} 하나 ({@code PocketopService} 가 부른다): 모니터 module 의 꽂힘·빠짐을 듣는다 (Activity 가 없어도: 서비스가 모니터 module 에 직접 붙는다).
  * 이 기능을 없앨 땐 이 패키지와 그 호출만 지운다.
  * 프로세스에 하나 ({@link #of}). 일은 스레드 하나("pocketop-memory")에서 한다. 로그 태그 {@value #TAG}.
  */
@@ -31,6 +36,12 @@ public final class MemoryKeeper {
 
     private static MemoryKeeper instance;
 
+    /**
+     * 프로세스에 하나인 것을 꺼낸다. 처음 부를 때 만든다.
+     *
+     * @param c 아무 Context. 그 앱 Context 만 쥔다
+     * @return 늘 같은 것 (null 아님)
+     */
     public static synchronized MemoryKeeper of(Context c) {
         if (instance == null) instance = new MemoryKeeper(c);
         return instance;
@@ -50,7 +61,11 @@ public final class MemoryKeeper {
 
     private MemoryKeeper(Context c) { app = c.getApplicationContext(); }
 
-    /** 모니터 module 을 듣기 시작한다 (메인 스레드, 여러 번 불러도 한 번) */
+    /**
+     * 모니터 module 을 듣기 시작한다 (메인 스레드, 여러 번 불러도 한 번). 부르는 때 이미 꽂혀 있으면 곧바로 주기를 건다.
+     *
+     * @param m 꽂힘·빠짐을 알려 줄 모니터 module
+     */
     public void follow(Monitor m) {
         if (following) return;
         following = true;
@@ -77,6 +92,22 @@ public final class MemoryKeeper {
     @NotShown("로그")
     private static String reason(int run) { return run == 0 ? "모니터 붙음" : PERIOD_MIN + "분 주기"; }
 
+    /**
+     * 상주가 한 정리의 로그 한 줄.
+     *
+     * @param why 계기
+     * @param w   상주의 답 (닿았다)
+     * @return 로그 한 줄
+     */
+    @NotShown("로그")
+    static String byWorker(String why, WorkerDoor.Reply w) {
+        if (w.limited()) return "kill-all 건너뜀 (" + why + "): 일꾼 상주가 1분에 한 번만 받음";
+        if (w.busy()) return "kill-all 건너뜀 (" + why + "): 일꾼 상주가 앞 일을 하는 중 — 다음 차례에";
+        if (!w.ok()) return "kill-all 실패 (" + why + ", 일꾼 상주): " + w.why();
+        MemoryTrim.Result m = MemoryTrim.parse(w.out());
+        return (m != null ? MemoryTrim.describe(why, m) : "kill-all (" + why + "): MemAvailable 을 못 읽음 — " + w.out().trim()) + " · 일꾼 상주";
+    }
+
     /** 뒷 스레드 */
     private void trim() {
         String why;
@@ -85,6 +116,9 @@ public final class MemoryKeeper {
             why = reason(runs++);
         }
         try {
+            // 일꾼 상주가 살아 있으면 그에게 (ADR-0073): 무선 디버깅에 붙지 않는다. 닿지 않을 때만 셸 길
+            WorkerDoor.Reply w = ShellWorker.of(app).call(WorkerRequest.of(WorkerVerb.TRIM));
+            if (w.reached()) { Log.i(TAG, byWorker(why, w)); return; }
             PhoneCommand.Result r = PhoneCommand.run(app, MemoryTrim.COMMAND, SHELL_MS);
             if (!r.ran()) { Log.i(TAG, "kill-all 건너뜀 (" + why + "): " + r.why()); return; }
             MemoryTrim.Result m = MemoryTrim.parse(r.out());

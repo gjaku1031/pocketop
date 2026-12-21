@@ -18,7 +18,7 @@
 설정만 남은 앱)은 상태를 두고 /etc 밖의 다시 풀린 것만 걷는다.
 
 팩이 들여온 패키지의 이름은 /var/lib/pocketop/desktop-packages 에 적는다: pocketop-desktop-remove 가 이것을 보고 지운다 (#17).
-팩에 든 이름 전부는 /var/lib/pocketop/desktop-pack-names 에 적는다: 확장 엔진이 먼저 있던 데스크탑의 것을 알아본다 (#167, ext_engine.py 의 desktop).
+팩에 든 이름 전부는 /var/lib/pocketop/desktop-pack-names 에 적는다: 지운 앱 걷기(removed_apps.py)가 먼저 있던 데스크탑의 것을 알아본다 (#167).
 
 사용법: desktop_pack.py merge [rootfs 폴더, 기본 /]
 """
@@ -26,12 +26,18 @@ import importlib.util
 import os
 import sys
 
-# 글은 앱의 언어로 (#12): 앱이 POCKETOP_LANG 을 넘기고, 없으면 LANG
-KO = next((v for v in map(os.environ.get, ("POCKETOP_LANG", "LC_ALL", "LC_MESSAGES", "LANG")) if v), "").startswith("ko")
 
 
-def t(ko, en):
-    return ko if KO else en
+# 글의 언어 (기획서 결정 128): 앱이 돌리면 앱이 넘기는 POCKETOP_LANG (출력이 폰 화면의 설치 로그 칸에 보인다), 터미널에서 돌리면 영어
+KO = os.environ.get("POCKETOP_LANG", "").startswith("ko")
+
+
+def t(ko, en, args=()):
+    """앱이 한국어로 돌리면 한 줄에 두 언어 (한국어 U+001F 영어): 앱이 화면에는 한국어, 터미널에는 영어를 고른다 (GuestInstall.SEP).
+    끼울 값(args)은 두 쪽에 따로 끼운다"""
+    if args != ():
+        ko, en = ko % args, en % args
+    return ko + "\x1f" + en if KO else en
 
 
 # 앱이 팩의 dpkg 파일 목록(var/lib/dpkg/info/*.list)을 따로 꺼내 두는 곳 (DesktopPack.LISTS)
@@ -208,7 +214,7 @@ def merge(root):
         orig_status = os.path.join(root, "usr/share/droiddeck/desktop/originals/var/lib/dpkg/status")
     for need in (os.path.join(aside, "status"), orig_status):
         if not os.path.isfile(need):
-            print("desktop_pack: " + t("없음: %s (팩을 먼저 풀어야 해요)", "missing: %s (unpack the pack first)") % need, file=sys.stderr)
+            print(t("desktop_pack: 없음: %s (팩을 먼저 풀어야 해요)", "desktop_pack: missing: %s (unpack the pack first)", need), file=sys.stderr)
             return 1
 
     ra = load_removed_apps()
@@ -224,7 +230,7 @@ def merge(root):
                  "".join(n + "\n" for n in desktop_names(pack, orig, parse_status(backup))))
     write_atomic(os.path.join(dpkg, "status"), "".join(block + "\n\n" for _, block in merged.values()))
     print(t("   패키지 %d개 더함 (전체 %d), 런타임 패키지 %d개는 apt 가 필요한 것만 깜",
-            "   %d packages added (%d in all); of %d runtime packages, apt installs only what is needed") % (len(added), len(merged), len(runtime)))
+            "   %d packages added (%d in all); of %d runtime packages, apt installs only what is needed", (len(added), len(merged), len(runtime))))
     # 들이지 않은 것의 파일은 앱이 이미 풀었다: 걷는다. dpkg 가 아직 아는 것(깔린 채 파일을 지운 앱, 설정만 남은 앱)은 비었던 자리에 다시 풀린 것을 걷는다
     left = sorted(set(left))
     hand = sorted(ra.recorded(root) & {k[0] for k in cur} & {k[0] for k in pack})
@@ -233,7 +239,7 @@ def merge(root):
     gone = ra.drop(root, left, lists) + ra.drop(root, hand, lists, keep_etc=True)
     ra.drop_info(root, set(left))
     if left or hand:
-        print(t("   들이지 않음: %s (파일 %d개 걷음)", "   Left out: %s (%d files taken back)") % (" ".join(left + hand), gone))
+        print(t("   들이지 않음: %s (파일 %d개 걷음)", "   Left out: %s (%d files taken back)", (" ".join(left + hand), gone)))
 
     div_path = os.path.join(dpkg, "diversions")
     with open(div_path, encoding="utf-8", errors="replace") as f:
@@ -245,7 +251,7 @@ def merge(root):
     all_div, extra = merge_diversions(cur_div, pack_div, added)
     if extra:
         write_atomic(div_path, "".join("%s\n%s\n%s\n" % d for d in all_div))
-    print(t("   diversion %d개 더함", "   %d diversions added") % len(extra))
+    print(t("   diversion %d개 더함", "   %d diversions added", len(extra)))
 
     triggers, passwd, group = os.path.join(dpkg, "triggers/File"), os.path.join(root, "etc/passwd"), os.path.join(root, "etc/group")
     users, groups = merge_accounts(read_lines(passwd), read_lines(group), read_lines(os.path.join(aside, "passwd")), read_lines(os.path.join(aside, "group")))
@@ -255,7 +261,7 @@ def merge(root):
             ("group", group, read_lines(group), (read_lines(group) + groups, groups))):
         if lines != cur_lines:
             write_atomic(target, "".join(l + "\n" for l in lines))
-        print(t("   %s %d줄 더함", "   %s: %d lines added") % (name, len(extra)))
+        print(t("   %s %d줄 더함", "   %s: %d lines added", (name, len(extra))))
     return 0
 
 

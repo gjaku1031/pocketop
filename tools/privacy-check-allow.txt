@@ -18,7 +18,7 @@ email \bnoreply@github\.com\b
 home (?:/|%2[Ff])home(?:\\*/|%2[Ff])ubuntu(?![\w-]|\.\w)
 home -home-ubuntu(?=-)
 
-# 이메일이 아니라 systemd 저널 이름 공간의 설정 파일 이름 (server/report/deploy, #22)
+# 이메일이 아니라 systemd 저널 이름 공간의 설정 파일 이름 (지운 server/report/deploy, #22). 그 파일은 0.6.0 에서 지웠지만 PR 검사가 이력도 본다
 email \bjournald@pocketop-report\.conf\b
 
 # 기기를 가리키지 않는 주소: 루프백, 모든 주소, 넷마스크
@@ -37,7 +37,7 @@ ipv4 \b(?:192\.0\.2|198\.51\.100|203\.0\.113)\.\d+\b
 ipv6 \b2001:db8:[0-9a-fA-F:]*
 email [\w.+%-]+@(?:[\w-]+\.)*example\.(?:com|net|org)\b
 
-# 앱이 오류 보고를 보내는 공개 주소 (기획서 결정 89). 이 호스트 이름 하나만, 그 이름이 든 다른 자리는 걸린다.
+# 앱이 오류 보고를 보내던 공개 주소 (기획서 결정 89, 0.6.0 에서 크래시 자동 보고와 함께 없앰). 이 호스트 이름 하나만, 그 이름이 든 다른 자리는 걸린다.
 # 점을 \. 로 쓰면 이 줄이 스스로 걸려 그대로 둔다
 * (?<![\w.-])report.maekr.cloud(?![\w-]|\.\w)
 
@@ -45,7 +45,7 @@ email [\w.+%-]+@(?:[\w-]+\.)*example\.(?:com|net|org)\b
 # 글꼴의 글자 외곽선 바이트 속에서 세 글자가 우연히 값과 같다. 앞뒤가 글자가 아닌 바이트인 것을 눈으로 보았다 (12-12)
 file 개인값 d39e50e4bb52b4993b6a4eeb821a171254745bd824446af01e1f616b89fface0 android/app/src/main/assets/fonts/Pretendard-Medium.otf
 # 리뷰 담당자는 계정 이름으로만 적을 수 있다 (저장소 주소에 이미 드러나는 이름)
-file 개인값 f3d174479fba3d85b72555200e9e6ab4af959e1fdae4479a1453df7f0901b0b9 .github/CODEOWNERS
+file 개인값 74de1f99e0261f0817b5dab6dcb8f5fe343519ed9f2dfc79ba9232c691bf855e .github/CODEOWNERS
 # xkeyboard-config 의 COPYING 그대로 (#30): 저작권 줄에 저작자의 이메일이 여섯 개 있고, 저작권 표시는 남겨야 한다
 file email fc03f6535d16b3fe9beece45b84214a37e6ca4b6550c03cadaed7e1b951fb294 licenses/xkeyboard-config.txt
 # uucode 의 라이선스 글 그대로 (#45): 안에 든 UTF-8 풀기 코드의 저작권 줄에 저작자의 이메일이 하나 있다
@@ -67,6 +67,7 @@ email \b(?:[OP]@pV0\.SqDZ|N@rFF0FF\.DD\.FF|h@jPZ\.XX\.ZfRRpRR|U@y\.ymx)\b
 # 주소가 아닌 판·절 번호: 글꼴, turnip 드라이버, GeForce Experience, C11 표준, JDK
 ipv4 (?<!\d)(?:1\.8\.4\.7|0\.3\.0\.2|1\.3\.0\.1|3\.20\.3\.63|3\.13\.1\.30|3\.15\.0\.164|21\.0\.13\.1)(?!\d)
 ipv4 §6\.7\.2\.2\b
+ipv4 RFC 5280 4\.1\.2\.2\b
 # moonlight-common-c 의 주석 속 예시 주소와 NAT64 의 정해진 주소 (RFC 7050)
 ipv4 \bsource=192\.168\.35\.177\b
 ipv4 \b192\.0\.0\.17[01]\b

@@ -67,14 +67,22 @@ class GuideTest {
         assertTrue(guide().pending(), "가이드는 그대로 이어진다");
     }
 
-    @Test void 크래시_동의는_권한_다음이다() {
-        assertEquals(List.of(Step.DEVICE, Step.PERMISSIONS, Step.CRASH_REPORT, Step.UBUNTU, Step.DEX, Step.WIRELESS, Step.DESKTOP, Step.EXTENSIONS, Step.EXTRAS), guide().steps());
-        assertEquals(Step.CRASH_REPORT, guide().after(Step.PERMISSIONS));
-        assertEquals(Step.CRASH_REPORT, guide().before(Step.UBUNTU));
+    @Test void 우분투는_권한_다음이다() {
+        assertEquals(List.of(Step.DEVICE, Step.PERMISSIONS, Step.UBUNTU, Step.DEX, Step.WIRELESS, Step.DESKTOP, Step.EXTRAS), guide().steps());
+        assertEquals(Step.UBUNTU, guide().after(Step.PERMISSIONS));
+        assertEquals(Step.PERMISSIONS, guide().before(Step.UBUNTU));
         assertNull(guide().after(Step.EXTRAS));
         assertNull(guide().before(Step.DEVICE));
         saved.put("step", "없는 단계");
         assertEquals(Step.DEVICE, guide().step(), "모르는 단계가 적혀 있으면 처음부터");
+    }
+
+    /** 옛 판의 단계 이름을 잇지 않는다 (결정 120): 없앤 단계에서 멈춘 사람은 처음부터 다시 간다 */
+    @Test void 없앤_단계가_적혀_있으면_처음부터() {
+        for (String old : new String[]{"EXTENSIONS", "CRASH_REPORT"}) {
+            saved.put("step", old);
+            assertEquals(Step.DEVICE, guide().step(), old);
+        }
     }
 
     @Test void DeX_가_없는_폰에는_그_단계가_없다() {

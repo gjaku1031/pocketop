@@ -1,11 +1,12 @@
 # 실패 문구 검사(tools/ci/error-text-check.py, #288)의 허용 목록: 예외를 글로 바꾸지만 사용자에게 가지 않는 곳.
 # 한 줄 = '<파일>: <줄(앞뒤 공백 뺀 그대로)>'. 바로 위 주석에 까닭. 코드에서 없어진 줄은 검사가 경고한다 (지운다).
 
-# 디버그 인텐트(adb, debuggable 빌드만)의 답: 개발자가 adb 로 받는 줄이라 원문이 낫다 (docs/DEBUGGING.md)
-android/app/src/main/java/io/github/gjaku1031/pocketop/DebugCommands.java: answer = "실패: " + ex;
-android/app/src/main/java/io/github/gjaku1031/pocketop/DebugWords.java: catch (IllegalArgumentException e) { return "모르는 값: " + e.getMessage() + " (" + GUI_MOUSE_USAGE + ")"; }
-# 디버그 gui "mouse lag" 의 답 (MouseLagProbe 는 그 명령으로만 돈다)
-android/app/src/main/java/io/github/gjaku1031/pocketop/MouseLagProbe.java: line = r.summary() + " | 기록 파일을 쓰지 못함: " + e;
+# 진단 낱말(pocketop "debug …", adb 에서만)의 답: 개발자가 adb 로 받는 줄이라 원문이 낫다 (docs/DEBUGGING.md)
+android/app/src/main/java/io/github/gjaku1031/pocketop/command/DebugCommands.java: try { l.run(rest.trim(), answer); } catch (RuntimeException ex) { answer.accept("실패: " + ex); }
+android/app/src/main/java/io/github/gjaku1031/pocketop/command/DebugCommands.java: return "실패: " + ex;
+android/app/src/main/java/io/github/gjaku1031/pocketop/command/DebugWords.java: catch (IllegalArgumentException e) { return "모르는 값: " + e.getMessage() + " (" + GUI_MOUSE_USAGE + ")"; }
+# pocketop "debug mouse lag" 의 답 (MouseLagProbe 는 그 명령으로만 돈다)
+android/app/src/main/java/io/github/gjaku1031/pocketop/input/MouseLagProbe.java: line = r.summary() + " | 기록 파일을 쓰지 못함: " + e;
 # 디버그 moon frames 의 답
 android/app/src/main/java/io/github/gjaku1031/pocketop/moonlight/AndroidStreamEngine.java: return line + " | 프레임마다의 기록을 쓰지 못함: " + e;
 
@@ -26,5 +27,13 @@ android/app/src/main/java/io/github/gjaku1031/pocketop/clip/ShellClip.java: retu
 android/app/src/main/java/io/github/gjaku1031/pocketop/connectrace/ShellClipboard.java: return "setPrimaryClip 이 " + c.getClass().getSimpleName() + " 를 던짐";
 # #407: 위와 같다 (로그 한 줄)
 android/app/src/main/java/io/github/gjaku1031/pocketop/connectrace/ShellClipboard.java: return "IClipboard 를 찾지 못함 (" + e.getClass().getSimpleName() + ")";
-# 크래시 보고 (#23): 폰의 파일에만 적고, 나가기 전에 report.Redactor 가 예외의 글을 지운다
+# 죽은 자리 기록 (#23): 폰의 파일에만 적고, 문제 보고로 나가기 전에 report.Redactor 가 예외의 글을 지운다
 android/app/src/main/java/io/github/gjaku1031/pocketop/report/CrashText.java: sb.append(head(t.getClass().getName(), t.getMessage())).append('\n');
+# 이름 찾기 (GuestNames): 안드로이드의 해석 실패 글에서 오류 이름만 읽어 "없음/다시" 를 가른다. 화면에도 로그에도 내지 않는다
+android/app/src/main/java/io/github/gjaku1031/pocketop/guest/GuestNameProtocol.java: String m = cause.getMessage();
+# 위와 같다
+android/app/src/main/java/io/github/gjaku1031/pocketop/guest/GuestNameProtocol.java: String m = error.getMessage();
+# 일꾼 상주의 답의 까닭: 로그로만 간다 (사용량 패널은 이 글 대신 shell_ended 를 보인다, ADR-0073)
+android/app/src/main/java/io/github/gjaku1031/pocketop/shellworker/WorkerDoor.java: return new Reply(true, 0, "", "답이 끊김 (" + e.getClass().getSimpleName() + ")");
+# 같은 까닭: 닿지 못한 까닭은 셸 길로 갈 때 로그로만
+android/app/src/main/java/io/github/gjaku1031/pocketop/shellworker/WorkerDoor.java: return Reply.unreached("닿지 못함 (" + e.getClass().getSimpleName() + ")");

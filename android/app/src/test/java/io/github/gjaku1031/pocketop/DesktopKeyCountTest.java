@@ -4,7 +4,11 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import io.github.gjaku1031.pocketop.input.GuestKeys;
 import io.github.gjaku1031.pocketop.input.HangulInput;
+import io.github.gjaku1031.pocketop.input.KeyRoute;
 import io.github.gjaku1031.pocketop.input.TypingScript;
+import io.github.gjaku1031.pocketop.monitorapp.DesktopApp;
+import io.github.gjaku1031.pocketop.monitorapp.MonitorApps;
+import io.github.gjaku1031.pocketop.monitorapp.MonitorNotice;
 
 import java.util.List;
 
@@ -34,7 +38,6 @@ class DesktopKeyCountTest {
         @Override public void key(int scan, boolean down) { guest.key(scan, down); }
         @Override public void quit() { }
         @Override public void restart() { }
-        @Override public void front(String run) { }
         @Override public void desktopWanted(boolean on) { }
         @Override public io.github.gjaku1031.pocketop.gui.GuiClient client() { return null; }
         @Override public void readNotice(MonitorNotice.State st) { }

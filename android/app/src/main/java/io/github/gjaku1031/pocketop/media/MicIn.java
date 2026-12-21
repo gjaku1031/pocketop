@@ -27,12 +27,12 @@ import java.io.FileDescriptor;
 import java.util.List;
 
 /**
- * 폰 마이크 → 게스트 (#420): 소리 내보내기({@code gui.AudioOut})의 거울. AudioRecord(48kHz s16le 모노)로 받아 게스트
+ * 폰 마이크 → 게스트: 소리 내보내기({@code gui.AudioOut})의 거울. AudioRecord(48kHz s16le 모노)로 받아 게스트
  * pulseaudio 의 module-pipe-source 가 읽는 파이프(/run/pocketop/mic.fifo, 소스 'Pocketop 마이크')에 쓴다 (ADR-0007).
- * 메인 프로세스에서 돈다 (#420 T1: 포그라운드 서비스와 같은 프로세스).
+ * 메인 프로세스에서 돈다 (포그라운드 서비스와 같은 프로세스).
  * <ul>
  * <li>게스트가 그 소스를 쓰는 동안({@link #want})만 AudioRecord 를 연다: 안 쓰는 동안 폰 마이크 표시(초록 점)가 뜨지 않는다.</li>
- * <li>소스는 {@code MIC} 이고 기기의 메아리 지우기(AEC)·잡음 줄이기(NS)를 붙이지 않는다 (#423 실측, 사용자 12-07): 폰 마이크에서
+ * <li>소스는 {@code MIC} 이고 기기의 메아리 지우기(AEC)·잡음 줄이기(NS)를 붙이지 않는다 (실측, 사용자 12-07): 폰 마이크에서
  *     VOICE_COMMUNICATION 은 모니터(HDMI) 스피커 소리를 6~9 dB 더 담았다. 기기 AEC 가 HDMI 로 나간 소리를 기준으로 삼지 못하고 키움만
  *     더해진다. 메아리·잡음은 게스트 Chrome(WebRTC) 이 지운다.</li>
  * <li>장치 글({@link #device})은 실제 경로: 녹음을 시작한 직후의 {@code getRoutedDevice()} 는 한 단계 전 장치일 수 있어 (F-46),
@@ -41,7 +41,7 @@ import java.util.List;
  *     {@link Listener#onFallback} 로 알린다. 장치가 붙고 빠질 때와 고르기가 바뀔 때 쓰는 중에도 바로 다시 연다.</li>
  * <li>블루투스는 고른 경우에만 통신 장치(SCO)로 잡는다. 켜는 동안 안드로이드가 소리를 통화 음질로 바꾸고, 끄면 SCO 를 풀어 원래대로
  *     돌아온다. 소리 내보내기(AudioOut) 경로는 건드리지 않는다. MIC 소스도 통신 장치를 잡으면 입력이
- *     {@code AUDIO_DEVICE_IN_BLUETOOTH_SCO_HEADSET} 으로 간다 (#423 실측, AirPods Pro). BLE 헤드셋(TYPE_BLE_HEADSET)은 재지 않았다.</li>
+ *     {@code AUDIO_DEVICE_IN_BLUETOOTH_SCO_HEADSET} 으로 간다 (실측, AirPods Pro). BLE 헤드셋(TYPE_BLE_HEADSET)은 재지 않았다.</li>
  * <li>'무음' 을 고르면 AudioRecord 를 열지 않고(초록 점 없음, 권한도 묻지 않는다) 0 을 실제 시간 박자로 보낸다 ({@link State#MUTED}).</li>
  * <li>막혔을 때(통화 중·다른 앱이 마이크를 가져감) 회의를 끊지 않는다: 안드로이드가 주는 무음, 또는 AudioRecord 를 못 열면 이쪽이 만든
  *     무음을 이어 보낸다. 까닭은 {@link Listener#onBlocked} 로 (머리줄 '통화 중 — 마이크 꺼짐'). 풀리면 저절로 다시 붙는다.</li>
@@ -229,7 +229,7 @@ final class MicIn {
     private void fallback(boolean f) {
         if (fallback == f) return;
         fallback = f;
-        Log.i(TAG, f ? "고른 마이크(" + io.github.gjaku1031.pocketop.report.Masked.of(MicChoice.label(choice)) + ")가 없음: 폰 마이크로" : "고른 마이크를 씀");
+        Log.i(TAG, f ? "고른 마이크(" + io.github.gjaku1031.pocketop.log.Masked.of(MicChoice.label(choice)) + ")가 없음: 폰 마이크로" : "고른 마이크를 씀");
         listener.onFallback(f);
     }
 
@@ -267,7 +267,7 @@ final class MicIn {
                     MicChoice.Pick np = pick();
                     fallback(np.fallback);
                     if (!same(pick, np)) {
-                        Log.i(TAG, "마이크 바꿈: " + (np.mute ? "무음" : np.entry == null ? "기본" : io.github.gjaku1031.pocketop.report.Masked.of(np.entry.label)));
+                        Log.i(TAG, "마이크 바꿈: " + (np.mute ? "무음" : np.entry == null ? "기본" : io.github.gjaku1031.pocketop.log.Masked.of(np.entry.label)));
                         synchronized (sessionLock) { forget(); block(null); }
                         if (rec != null) { rec.close(); rec = null; }
                         if (sco) { Sco.release(am); sco = false; }
@@ -414,7 +414,7 @@ final class MicIn {
             AudioRecord r = null;
             Recorder rec = null;
             try {
-                // MIC: 기기 AEC·NS 를 붙이지 않는다 (#423, 맨 위 설명)
+                // MIC: 기기 AEC·NS 를 붙이지 않는다 (맨 위 설명)
                 r = new AudioRecord.Builder()
                         .setAudioSource(MediaRecorder.AudioSource.MIC)
                         .setAudioFormat(new AudioFormat.Builder().setSampleRate(RATE)
@@ -471,7 +471,7 @@ final class MicIn {
                     am.startBluetoothSco();
                     am.setBluetoothScoOn(true);
                 }
-                Log.i(TAG, "블루투스 마이크: " + io.github.gjaku1031.pocketop.report.Masked.of(in.getProductName()));
+                Log.i(TAG, "블루투스 마이크: " + io.github.gjaku1031.pocketop.log.Masked.of(in.getProductName()));
                 return true;
             } catch (Exception e) {
                 Log.w(TAG, "블루투스 마이크", e);

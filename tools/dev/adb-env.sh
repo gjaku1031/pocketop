@@ -40,14 +40,14 @@ pick_device() {
 
 a() { adb -s "$serial" "$@"; }
 # 앱의 로그 읽기. debug 종류는 run-as 로 바로, 밖에 내는 release 종류(안정판·개발판)는 앱이 복사해 준 것을 읽는다 (#28, ADR-0039).
-# 복사는 앱이 개발자 옵션이 켜져 있을 때만 한다 (디버그 명령 gui files). 그 명령은 앱을 앞으로 가져온다.
+# 복사는 앱이 개발자 옵션이 켜져 있을 때만 한다 (pocketop "debug files"). 그 명령은 앱을 앞으로 가져온다.
 COPY=/sdcard/Android/data/$PKG/files/debug
 as_app() { a shell run-as "$PKG" "$@"; }   # 앱의 uid 로 (debug 종류만)
 has_run_as() { a shell run-as "$PKG" true < /dev/null > /dev/null 2>&1; }
 app_files_ready() { # 읽을 길을 정한다. 실패하면 까닭을 찍고 1
   if has_run_as; then app_via=run-as; return 0; fi
   app_via=copy
-  POCKETOP_ADB_SERIAL=$serial "$dev_here/../debug/gui.sh" gui files < /dev/null >&2 || {
+  POCKETOP_ADB_SERIAL=$serial "$dev_here/../debug/gui.sh" "debug files" < /dev/null >&2 || {
     echo "${0##*/}: 앱의 파일을 읽지 못함. release 종류면 폰에서 설정 > 업데이트와 정보 > 개발자 옵션 을 켠다" >&2; return 1; }
 }
 # 앱의 files/ 에서 셸 한 줄, 파일 하나 (app_files_ready 뒤에)
@@ -72,5 +72,5 @@ need_free() {
   echo "${0##*/}: 폰을 '$owner $rest' 가 쓰는 중. 내 잠금이면 POCKETOP_LOCK_OWNER=<내 이름> 을 준다 (안 보냄)" >&2
   exit 5
 }
-# 디버그 명령 하나: intent <키> <값>
-intent() { a shell "am start -n $PKG/.PocketopActivity --es $1 $(quote "$2")" 2>&1 | grep -vE '^(Starting: |Warning: Activity not started)' >&2 || true; }
+# pocketop 명령 하나를 adb 디버그 입구로 (PRD 결정 110: 키는 pocketop 하나): intent "<명령>"
+intent() { a shell "am start -n $PKG/.PocketopDebug --es pocketop $(quote "$1")" 2>&1 | grep -vE '^(Starting: |Warning: Activity not started)' >&2 || true; }

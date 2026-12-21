@@ -5,12 +5,12 @@ import io.github.gjaku1031.pocketop.text.NotShown;
 import java.util.Locale;
 
 /**
- * 입력을 셸에서 읽는 길(ADR-0037)의 앱 쪽 수와 걸린 시간: 키가 빠지는지(#98)·마우스가 늦는지(#99)를 단계마다 견주려고 센다.
+ * 입력을 셸에서 읽는 길(ADR-0037)의 앱 쪽 수와 걸린 시간: 키가 빠지는지·마우스가 늦는지를 단계마다 견주려고 센다.
  * 사건 하나는 상주가 읽고({@link InputRelay}) → 연결이 받고({@link InputLink}) → 메인 스레드가 풀어({@link InputClient})
  * 키보드·마우스 풀이({@link ShellKeyboard}·{@link ShellMouse})가 낸다. 단계마다의 수가 같아야 하고, 다르면 그 사이에서 빠진 것이다.
  * <p>
  * <b>세는 것은 수와 시간뿐이다.</b> 어느 키인지는 적지 않는다. 그래도 키의 수는 친 글의 길이라 평소 로그에는 남기지 않고,
- * 디버그 명령({@code gui "shellinput stats"})의 답으로만 낸다 ({@code RouteTally} 와 같은 까닭). 메인 스레드 전용.
+ * 디버그 명령({@code debug shellinput stats})의 답으로만 낸다 ({@code RouteTally} 와 같은 까닭). 메인 스레드 전용.
  */
 @NotShown("디버그 인텐트의 답")
 public final class InputTally {
@@ -83,7 +83,11 @@ public final class InputTally {
         if (relay != null) relayBase = relay.clone();
     }
 
-    /** 답 한 줄 */
+    /**
+     * 디버그 {@code input} 의 답 한 줄을 만든다: 상주가 보낸 수와 앱이 받은 수를 갈래마다 견주고, 걸린 시간을 붙인다. 어느 키인지는 넣지 않는다.
+     *
+     * @return 답 한 줄 (상주의 답이 아직 없으면 그렇다고 적는다)
+     */
     public String text() {
         StringBuilder b = new StringBuilder();
         b.append("상주가 보냄 ");

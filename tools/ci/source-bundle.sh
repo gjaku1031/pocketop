@@ -39,9 +39,10 @@ get_file() {   # <sha256> <url> <놓을 폴더>
   [ "$(sha256sum "$f" | cut -d' ' -f1)" = "$1" ] || die "sha256 이 다름: $2"
 }
 
-get_git() {   # <이름[:폴더]> <저장소> <commit> [얹을 commit…]
+get_git() {   # <이름[:폴더[,폴더…]]> <저장소> <commit> [얹을 commit…]
   local dir=${1%%:*} sub='' url=$2 base=$3 c g=$work/git
-  case $1 in *:*) sub=${1#*:} ;; esac
+  local -a subs=()
+  case $1 in *:*) sub=${1#*:}; IFS=, read -ra subs <<< "$sub" ;; esac
   shift 3
   rm -rf "$g"; git init -q "$g"
   git -C "$g" fetch -q --depth 1 "$url" "$base"
@@ -51,7 +52,7 @@ get_git() {   # <이름[:폴더]> <저장소> <commit> [얹을 commit…]
     git -C "$g" -c user.name=bundle -c user.email=bundle@example.com cherry-pick --allow-empty "$c" > /dev/null || die "$dir 에 $c 를 얹지 못함"
   done
   mkdir "$third/$dir"
-  git -C "$g" archive HEAD ${sub:+"$sub"} | tar -xf - -C "$third/$dir"
+  git -C "$g" archive HEAD "${subs[@]}" | tar -xf - -C "$third/$dir"
 }
 
 bundle() {   # <commit> <출력>
@@ -71,7 +72,8 @@ bundle() {   # <commit> <출력>
       *) die "source-bundle.txt 의 모르는 줄: $kind $a" ;;
     esac
   done < "$list"
-  get_git DroidDeck:tools/nativeguest https://github.com/Droid-Deck/DroidDeck.git "$(cat "$top/tools/guest-bin/droiddeck-commit")"
+  # 훅의 net.c 가 부르는 guest_dns.h 도 (tools/hook-build/build-hook.sh)
+  get_git DroidDeck:tools/nativeguest,tools/linuxfs/preload/guest_dns.h https://github.com/Droid-Deck/DroidDeck.git "$(cat "$top/tools/guest-bin/droiddeck-commit")"
   cat > "$top/SOURCES.md" <<EOF
 # Pocketop 소스 묶음
 
@@ -82,7 +84,7 @@ This archive is the corresponding source for the APK in the same release.
 - 빌드하는 법: CONTRIBUTING.md
 - OpenSSL: $ssl/ 의 tar.gz 와 build.sh (있으면 다시 받지 않는다)
 - 게스트 훅: \`tools/hook-build/build-hook.sh third_party_sources/DroidDeck <출력.so>\`
-- 터미널(libghostty-vt): third_party_sources/ghostty, 만드는 법은 android/third_party/ghostty-vt/UPSTREAM.md (cherry-pick 은 이미 얹혀 있다)
+- 터미널(libghostty-vt): third_party_sources/ghostty, 만드는 법은 android/third_party/ghostty-vt/UPSTREAM.md
 - Opus, Wayland, libffi, Mesa(Turnip), Java 라이브러리: third_party_sources/
 - 화면 효과의 셰이더: android/app/src/main/cpp/shaders/ 의 .frag·.vert
 - 출처를 아직 다 확인하지 못한 것: docs/third-party.md 의 "확인 필요"

@@ -5,7 +5,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * 스트림이 갈 망 고르기 (#64·#84). 안드로이드 없이 판단만 한다: 망 정보는 {@link AndroidLans} 가 모아 주고,
+ * 스트림이 갈 망 고르기. 안드로이드 없이 판단만 한다: 망 정보는 {@link AndroidLans} 가 모아 주고,
  * 시험은 주소 표로 준다. 망은 무엇이든 된다(안드로이드에서는 {@code Network}).
  */
 final class StreamLans<N> {
@@ -42,7 +42,7 @@ final class StreamLans<N> {
         return StreamRoute.decide(port.resolve(address), wifiMissed ? List.of() : onLink());
     }
 
-    /** 이 앱의 활성 망이 아닌 와이파이·유선 망 (#64). 활성 망이 와이파이 자신이면 소켓을 묶어도 달라지는 것이 없어 뺀다 */
+    /** 이 앱의 활성 망이 아닌 와이파이·유선 망. 활성 망이 와이파이 자신이면 소켓을 묶어도 달라지는 것이 없어 뺀다 */
     List<N> aside() {
         List<N> out = new ArrayList<>(port.lans());
         if (!out.isEmpty()) out.remove(port.active());

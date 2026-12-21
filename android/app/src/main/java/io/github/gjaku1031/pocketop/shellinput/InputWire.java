@@ -36,7 +36,7 @@ import java.io.IOException;
  *     descriptor 는 안드로이드가 그 장치에 붙인 이름표다 ({@code InputDevice.getDescriptor} 와 같은 값): 앱이 같은 장치의
  *     키보드 배열을 찾는 데 쓴다</li>
  * <li>{@link #COUNTS} 누적 수 (33바이트): 32비트 여덟 개, 상주가 뜬 뒤로 센 것. 차례는 {@link #SENT_KEY_DOWN} 부터.
- *     키가 빠지는지·늦는지를 단계마다 견주려는 것이다 (#98·#99): 앱은 이 답을 받을 때까지 받은 사건을 같은 갈래로 세어 견준다
+ *     키가 빠지는지·늦는지를 단계마다 견주려는 것이다: 앱은 이 답을 받을 때까지 받은 사건을 같은 갈래로 세어 견준다
  *     (답은 그 전에 보낸 사건 뒤에 온다). 어느 키인지는 세지 않는다</li>
  * </ul>
  */
@@ -55,7 +55,8 @@ public final class InputWire {
     /** 상태: 장치를 열지 않음 · 독점하려 함(눌린 키가 없는 장치부터 독점) · 단축키로 키보드를 놓고 그 단축키만 지켜봄 */
     public static final int IDLE = 0, HOLDING = 1, WATCHING = 2;
     /** 종류. {@link #WATCH_KEYBOARD} 는 {@link #HOLD} 에만 있다: 키보드를 쥐지 않고 놓고 잡는 단축키만 지켜본다 */
-    public static final int KEYBOARD = 1, MOUSE = 2, WATCH_KEYBOARD = 4;
+    public static final int KEYBOARD = io.github.gjaku1031.pocketop.input.InputCapture.Shell.KEYBOARD, MOUSE = io.github.gjaku1031.pocketop.input.InputCapture.Shell.MOUSE,
+            WATCH_KEYBOARD = io.github.gjaku1031.pocketop.input.InputCapture.Shell.WATCH_KEYBOARD;   // 앱이 말하는 종류 그대로 (상수라 상주 프로세스에도 값으로 들어간다)
     /** 리눅스 evdev 의 사건 종류 (linux/input-event-codes.h) */
     public static final int EV_SYN = 0, EV_KEY = 1, EV_REL = 2;
     public static final int SYN_REPORT = 0, SYN_DROPPED = 3;
@@ -75,10 +76,30 @@ public final class InputWire {
         private byte[] b = new byte[EVENT_BYTES * 64];
         private int n;
 
+        /**
+         * 모은 바이트. 배열은 채울 때 바뀔 수 있어 보낼 때마다 다시 얻는다.
+         *
+         * @return 버퍼 (앞의 {@link #length} 바이트만 뜻이 있다)
+         */
         public byte[] bytes() { return b; }
+        /**
+         * 모은 길이.
+         *
+         * @return 지금까지 채운 바이트 수
+         */
         public int length() { return n; }
+        /** 보낸 뒤 비운다 (버퍼는 그대로 다시 쓴다). */
         public void clear() { n = 0; }
 
+        /**
+         * {@link #EVENT} 한 마디를 담는다.
+         *
+         * @param device 장치 번호 (0 ~ 255)
+         * @param type   evdev 사건 종류 ({@link #EV_KEY}·{@link #EV_REL}·{@link #EV_SYN})
+         * @param code   evdev 코드 (키 번호, REL_X 같은 축)
+         * @param value  evdev 값 (키는 1 누름·0 뗌·2 커널 반복, 축은 움직인 양)
+         * @param timeNs 상주가 읽은 때 (단조 시계 ns)
+         */
         public void event(int device, int type, int code, int value, long timeNs) {
             room(EVENT_BYTES);
             b[n++] = EVENT;
@@ -90,6 +111,14 @@ public final class InputWire {
             put32((int) timeNs);
         }
 
+        /**
+         * {@link #STATE} 한 마디를 담는다. 수는 255 에서 자른다.
+         *
+         * @param state   {@link #IDLE}·{@link #HOLDING}·{@link #WATCHING}
+         * @param open    열린 장치 수
+         * @param grabbed 독점한 장치 수
+         * @param chords  놓고 잡는 단축키를 본 횟수 (아래 8비트만 보낸다)
+         */
         public void state(int state, int open, int grabbed, int chords) {
             room(STATE_BYTES);
             b[n++] = STATE;
@@ -99,7 +128,14 @@ public final class InputWire {
             b[n++] = (byte) chords;
         }
 
-        /** descriptor 가 ASCII 가 아니거나 너무 길면 모르는 것으로 보낸다 */
+        /**
+         * {@link #DEVICE} 한 마디를 담는다. descriptor 가 ASCII 가 아니거나 {@value #MAX_DESCRIPTOR} 자를 넘으면 모르는 것(빈 글)으로 보낸다.
+         *
+         * @param index      장치 번호 (0 ~ 255)
+         * @param kind       {@link #KEYBOARD}·{@link #MOUSE} 비트
+         * @param present    붙음이면 참, 빠짐이면 거짓
+         * @param descriptor 안드로이드가 그 장치에 붙인 이름표 (모르면 빈 글, null 은 안 된다)
+         */
         public void device(int index, int kind, boolean present, String descriptor) {
             String d = descriptor.length() <= MAX_DESCRIPTOR && descriptor.chars().allMatch(c -> c > 0x20 && c < 0x7f) ? descriptor : "";
             room(DEVICE_HEAD_BYTES + d.length());
@@ -111,6 +147,11 @@ public final class InputWire {
             for (int i = 0; i < d.length(); i++) b[n++] = (byte) d.charAt(i);
         }
 
+        /**
+         * {@link #COUNTS} 한 마디를 담는다.
+         *
+         * @param counts 누적 수 ({@link #COUNT_FIELDS} 개 이상, 차례는 {@link #SENT_KEY_DOWN} 부터)
+         */
         public void counts(int[] counts) {
             room(COUNTS_BYTES);
             b[n++] = COUNTS;
@@ -124,12 +165,39 @@ public final class InputWire {
 
     /** 앱이 받는 것 */
     public interface Sink {
+        /**
+         * 사건 하나를 받았다 (메인 스레드).
+         *
+         * @param device 상주의 장치 번호
+         * @param type   evdev 사건 종류
+         * @param code   evdev 코드
+         * @param value  evdev 값
+         * @param timeNs 상주가 읽은 때 (단조 시계 ns, 앱과 같은 시계)
+         */
         void event(int device, int type, int code, int value, long timeNs);
-        /** chords = 단축키를 본 횟수 (0~255 를 돈다) */
+        /**
+         * 상주의 상태가 바뀌었다.
+         *
+         * @param state   {@link #IDLE}·{@link #HOLDING}·{@link #WATCHING}
+         * @param open    열린 장치 수
+         * @param grabbed 독점한 장치 수
+         * @param chords  단축키를 본 횟수 (0~255 를 돈다: 앞의 값과 다르면 사용자가 눌렀다)
+         */
         void state(int state, int open, int grabbed, int chords);
-        /** descriptor 는 모르면 빈 글 */
+        /**
+         * 장치가 붙거나 빠졌다.
+         *
+         * @param index      상주의 장치 번호 (같은 번호가 다시 오면 앞의 장치는 빠진 것이다)
+         * @param kind       {@link #KEYBOARD}·{@link #MOUSE} 비트
+         * @param present    붙음이면 참
+         * @param descriptor 안드로이드의 장치 이름표, 모르면 빈 글
+         */
         void device(int index, int kind, boolean present, String descriptor);
-        /** 상주의 누적 수 ({@link #COUNT_FIELDS} 개, 차례는 {@link #SENT_KEY_DOWN} 부터) */
+        /**
+         * {@link #TALLY} 의 답이 왔다.
+         *
+         * @param counts 상주의 누적 수 ({@link #COUNT_FIELDS} 개, 차례는 {@link #SENT_KEY_DOWN} 부터)
+         */
         void counts(int[] counts);
     }
 
@@ -138,7 +206,15 @@ public final class InputWire {
         private final byte[] part = new byte[Math.max(EVENT_BYTES, DEVICE_HEAD_BYTES + MAX_DESCRIPTOR)];
         private int have;
 
-        /** 모르는 머리나 너무 긴 글이 오면 IOException: 앱은 연결을 끊는다 (어긋난 뒤의 바이트를 사건으로 읽지 않게) */
+        /**
+         * 받은 바이트를 넣는다. 다 찬 메시지마다 sink 를 부르고, 걸친 나머지는 다음 부름까지 쥔다.
+         *
+         * @param b    받은 바이트
+         * @param off  b 에서 읽기 시작할 곳
+         * @param len  읽을 길이
+         * @param sink 푼 메시지를 받을 쪽
+         * @throws IOException 모르는 머리나 너무 긴 글이 왔다: 앱은 연결을 끊는다 (어긋난 뒤의 바이트를 사건으로 읽지 않게)
+         */
         public void feed(byte[] b, int off, int len, Sink sink) throws IOException {
             for (int i = off; i < off + len; i++) {
                 part[have++] = b[i];

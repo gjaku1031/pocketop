@@ -5,8 +5,8 @@ import io.github.gjaku1031.pocketop.text.NotShown;
 import io.github.gjaku1031.pocketop.text.Texts;
 
 /**
- * 다시 띄우기 판정 (#406, GLOSSARY "다시 띄우기"): 스트림 PC 의 PC 세션을 끝내고(quit) 새로 띄울지(launch) 정하는 순수 module.
- * PC 세션에 이어 붙으면(resume) Apollo 는 가상 디스플레이를 다시 만들지 않아 예전 주사율 그대로다 (#270, F-41). 그 기억과 문턱이
+ * 다시 띄우기 판정 (GLOSSARY "다시 띄우기"): 스트림 PC 의 PC 세션을 끝내고(quit) 새로 띄울지(launch) 정하는 순수 module.
+ * PC 세션에 이어 붙으면(resume) Apollo 는 가상 디스플레이를 다시 만들지 않아 예전 주사율 그대로다 (F-41). 그 기억과 문턱이
  * 모두 여기 있다: 한 번만 하기, 그 PC 가 못 낸 주사율({@link #rateCantKey}), Pocketop 이 띄울 때 요청한 주사율({@link #launchFpsKey}),
  * 붙은 채 바뀐 모니터 주사율, 문턱 표.
  * <p>
@@ -25,9 +25,9 @@ import io.github.gjaku1031.pocketop.text.Texts;
 final class RelaunchDecision {
     // ================= 문턱 표 =================
     /**
-     * 요청과 이만큼(%) 넘게 다르면 다른 주사율 갈래다 (#270: 60↔120, 120↔144). 그 안은 같은 갈래의 mHz 차이(F-33 의 맞춤,
+     * 요청과 이만큼(%) 넘게 다르면 다른 주사율 갈래다 (60↔120, 120↔144). 그 안은 같은 갈래의 mHz 차이(F-33 의 맞춤,
      * 119.995 ↔ 119.936)인데, 모니터에서 잰 값이 연결마다 수십 mHz 씩 달라(119.974·119.998) 이어 붙을 때마다 생긴다 (12-06 08:14 실기:
-     * 멈춘 화면에 이어 붙을 때마다 다시 띄웠다). 그런 차이로는 다시 띄우지 않고 #270 전처럼 알리기만 한다
+     * 멈춘 화면에 이어 붙을 때마다 다시 띄웠다). 그런 차이로는 다시 띄우지 않고 잰 주사율을 쓰기 전처럼 알리기만 한다
      */
     static final int RELAUNCH_PERCENT = 2;
     /**
@@ -52,14 +52,14 @@ final class RelaunchDecision {
 
     // ================= 저장 키 =================
     /**
-     * 새로 띄운 PC 세션도 요청과 다른 주사율로 보낸 요청 주사율을 두는 저장 키 (#270 리뷰): PC(UUID)마다 하나, 값은 요청한 Hz ("119.995").
+     * 새로 띄운 PC 세션도 요청과 다른 주사율로 보낸 요청 주사율을 두는 저장 키: PC(UUID)마다 하나, 값은 요청한 Hz ("119.995").
      * 그 PC 는 그 주사율을 못 내는 것이라, 요청이 다른 주사율 갈래({@value #RELAUNCH_PERCENT}% 넘게 차이)로 바뀔 때까지 이어 붙은
      * 세션이 달라도 다시 띄우지 않는다 (붙을 때마다 PC 세션을 끝내고 띄우는 되풀이 막기). 사용자가 PC 세션을 끝내면({@link #userQuit}) 잊는다
      */
     static String rateCantKey(String pcUuid) { return "rate-cant:" + pcUuid; }
 
     /**
-     * Pocketop 이 그 PC(UUID)의 PC 세션을 띄울 때(launch) 요청한 주사율을 두는 저장 키 (#389): 값은 Hz ("143.971"). 이어 붙을 때(resume)
+     * Pocketop 이 그 PC(UUID)의 PC 세션을 띄울 때(launch) 요청한 주사율을 두는 저장 키: 값은 Hz ("143.971"). 이어 붙을 때(resume)
      * 이번 요청과 견준다 ({@link Attempt#started}). Pocketop 이 그 PC 세션을 끝내면 지운다. 다른 기기나 PC 쪽에서 띄운 세션은 모른다
      */
     static String launchFpsKey(String pcUuid) { return "launch-fps:" + pcUuid; }
@@ -97,7 +97,7 @@ final class RelaunchDecision {
     // ================= 기억 =================
     private final MoonlightStream.Store store;
     /**
-     * 주사율이 다른 PC 세션이라 끝내고 다시 띄웠다 (#270): 사용자가 붙기를 새로 청할 때까지({@link #userAsked}) 다시 하지 않는다
+     * 주사율이 다른 PC 세션이라 끝내고 다시 띄웠다: 사용자가 붙기를 새로 청할 때까지({@link #userAsked}) 다시 하지 않는다
      * (되풀이 막기). 다시 띄운 세션도 다르면 그 PC 가 그 주사율을 못 내는 것이라 간직해 둔다 ({@link #rateCantKey})
      */
     private boolean relaunched;
@@ -142,7 +142,7 @@ final class RelaunchDecision {
         }
 
         /**
-         * 이 연결이 PC 세션을 새로 띄운다 (launch): 가상 디스플레이가 이 요청의 주사율이 된다 (#389, 이어 붙을 때 견준다).
+         * 이 연결이 PC 세션을 새로 띄운다 (launch): 가상 디스플레이가 이 요청의 주사율이 된다 (이어 붙을 때 견준다).
          * 버린 연결이 본 것이라도 받는다: PC 세션이 없던 것은 사실이고, 그 연결의 launch 가 이미 PC 에 닿았으면 다음 연결은 resume 이다
          */
         void launched() {
@@ -151,7 +151,7 @@ final class RelaunchDecision {
         }
 
         /**
-         * 붙었다. 이어 붙은(resume) PC 세션을 띄울 때의 요청이 이번 요청과 다른 주사율 갈래면 다시 띄운다 (#389, F-41).
+         * 붙었다. 이어 붙은(resume) PC 세션을 띄울 때의 요청이 이번 요청과 다른 주사율 갈래면 다시 띄운다 (F-41).
          * Apollo 는 가상 디스플레이(SudoVDA)를 쓰는 세션에 이어 붙을 때 디스플레이 모드를 다시 걸지 않는다 (v0.4.6 nvhttp resume:
          * {@code if (no_active_sessions && !proc::proc.virtual_display) configure_display}). 12-06 실기: 144 로 띄운 세션에 120 으로
          * 이어 붙으니 `Display refresh rate [143.97Hz]`·`Requested frame rate [120fps]` — DWM 은 144 로 그리고 캡처는 고르게 120fps 라
@@ -187,8 +187,8 @@ final class RelaunchDecision {
         }
 
         /**
-         * 스트림 PC 가 요청(watchedMilliHz)이 아니라 gotMilliHz 쯤으로 보낸다 — 통계 스레드의 {@link Watch} 가 본 박자 (#217·#270, 사용자 12-06).
-         * watchedMilliHz 는 그 눈이 견준 요청으로 보통 이 연결의 {@link #askedMilliHz} 와 같다 (이름을 따로 둔 것은 필드를 가리지 않게, #411 리뷰).
+         * 스트림 PC 가 요청(watchedMilliHz)이 아니라 gotMilliHz 쯤으로 보낸다 — 통계 스레드의 {@link Watch} 가 본 박자 (사용자 12-06).
+         * watchedMilliHz 는 그 눈이 견준 요청으로 보통 이 연결의 {@link #askedMilliHz} 와 같다 (이름을 따로 둔 것은 필드를 가리지 않게).
          * 다른 주사율 갈래({@value #RELAUNCH_PERCENT}% 넘게 차이)의 이어 붙은(resume) PC 세션이면 가상 디스플레이가 예전 주사율 그대로라
          * 다시 띄운다 — 사용자가 붙기를 새로 청한 뒤로 한 번만. 새로 띄운 세션이 다르면 PC 가 그 주사율을 못 내는 것이라 알리기만 하고,
          * 그 (PC, 요청 주사율)을 간직해 요청이 바뀔 때까지 다시 띄우지 않는다 ({@link #rateCantKey}). 같은 갈래의 작은 차이는 알리기만 한다
@@ -217,7 +217,7 @@ final class RelaunchDecision {
     }
 
     /**
-     * 붙어 있는 동안 모니터 주사율이 바뀌었다 (#389): 지금 모니터로 새로 붙으면 요청할 주사율 nowMilliHz 가 지금 연결의 요청과
+     * 붙어 있는 동안 모니터 주사율이 바뀌었다: 지금 모니터로 새로 붙으면 요청할 주사율 nowMilliHz 가 지금 연결의 요청과
      * {@value #RELAUNCH_PERCENT}% 넘게 다르면 다시 띄운다. 문라이트를 받는 채 설정을 120 → 144 로 바꾸고 모니터를 다시 꽂으면 모니터는
      * 144 로 붙는데 스트림은 120fps 그대로 이어진다 (12-06 실기: {@code 자체 페이서: 박자(143.97 Hz)가 스트림(119.96 fps)보다 느려
      * 191장을 시각표 없이 보냈다}). 거꾸로(144 → 120)도 같다.
@@ -246,7 +246,7 @@ final class RelaunchDecision {
         return Answer.relaunch(why + " (붙어 있던 스트림은 " + asked + "fps 로 요청한 것)", why);
     }
 
-    /** 사용자가 그 PC 의 PC 세션을 끝낸다 (moon "quit"·폰 화면): 그 PC 가 못 낸 주사율의 기억을 잊는다 (다른 PC 의 것은 그대로) */
+    /** 사용자가 그 PC 의 PC 세션을 끝낸다 (debug moon quit·폰 화면): 그 PC 가 못 낸 주사율의 기억을 잊는다 (다른 PC 의 것은 그대로) */
     void userQuit(String pcUuid) { store.setSetting(rateCantKey(pcUuid), null); }
 
     /** Pocketop 이 그 PC 의 PC 세션을 끝냈다 (끝냈다는 답을 받음): 띄울 때의 주사율 기억도 지운다 (다음에 그 PC 를 쓰는 쪽이 새로 띄운다) */
@@ -259,20 +259,20 @@ final class RelaunchDecision {
 
     // ================= 통계 스레드: 다른 박자 보기 =================
     /**
-     * 연결 하나에서 스트림 PC 가 요청과 다른 주사율로 보내는지 보는 눈 (#217·#270·#389). 통계 스레드만 쓴다 (엔진 Link 마다 하나).
+     * 연결 하나에서 스트림 PC 가 요청과 다른 주사율로 보내는지 보는 눈. 통계 스레드만 쓴다 (엔진 Link 마다 하나).
      * 엔진이 PC 간격을 넘기면 다른 박자를 봤는지 답하고, 본 것은 연결마다 한 번만 답한다 (그 뒤로는 메인 스레드의 {@link Attempt#rateSeen} 몫).
      * <p>
      * 붙은 뒤 30초의 빠른 확인({@link #early}): 1초마다 최근 PC 간격({@link FrameTrace#recentGaps})을 보고, 다른 화면 주사율로 보내는지
      * 가린다. 120fps 를 요청했는데 60Hz PC 세션에 이어 붙은 때(20초 검사는 간격이 요청의 1.5배면 이어진 구간이 없어 답하지 못한다),
-     * 144fps 를 요청했는데 120Hz 세션에 이어 붙은 때다 (#389, 12-06 실기).
+     * 144fps 를 요청했는데 120Hz 세션에 이어 붙은 때다 (12-06 실기).
      * <ul>
      * <li>최근 PC 간격이 화면 주사율의 한 박자에 모였고 요청과 {@value #FAR_PERCENT}% 넘게 다를 때만 다른 주사율로 본다
      * ({@link FrameTrace.Cadence#farFrom}). 멈춘 화면·드문 갱신은 흩어지거나 느린 재전송에 모여 판정하지 않는다.
      * <li>그 30초 동안 요청 박자로 이어진 구간({@link FrameTrace#beatRun}: 요청 박자 ±({@value #BEAT_PERCENT}% + ms 눈금)의 간격 셋)이
-     * 한 번이라도 보였으면 다른 주사율로 보지 않는다 (#270 리뷰): 120Hz 세션에서 60fps 영상·게임이 돌면 간격이 16.7ms 에 모여도
+     * 한 번이라도 보였으면 다른 주사율로 보지 않는다: 120Hz 세션에서 60fps 영상·게임이 돌면 간격이 16.7ms 에 모여도
      * 커서·창 같은 다른 갱신이 8ms 간격을 잇달아 낸다. 30초 내내 60fps 영상만 바뀌면 여전히 가릴 수 없다.
      * 예전 기준(요청의 1.25배 미만 간격 하나)은 144 요청(6.94ms)이면 8.68ms 까지라 120Hz 세션의 8ms 간격을 요청 박자로 보았고,
-     * 60Hz 세션이 PC 시각의 흔들림으로 내는 7·8ms 간격 하나에도 걸렸다 (#389).
+     * 60Hz 세션이 PC 시각의 흔들림으로 내는 7·8ms 간격 하나에도 걸렸다.
      * <li>두 번 잇달아 그렇게 보여야 답한다.
      * </ul>
      * 20초 검사({@link #steady}): 번호가 이어진 20초의 PC 간격이 한 값에 모였고 요청과 {@value #STEADY_PPM}ppm 넘게 다를 때.

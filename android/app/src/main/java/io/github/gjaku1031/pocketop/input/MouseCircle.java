@@ -3,7 +3,7 @@ package io.github.gjaku1031.pocketop.input;
 import io.github.gjaku1031.pocketop.text.NotShown;
 
 /**
- * 디버그 명령 {@code gui "mouse circle"} 의 원 궤적 (#187): 박자마다 원 위의 다음 자리까지의 상대 이동(모니터 px)을 낸다.
+ * 디버그 명령 {@code debug mouse circle} 의 원 궤적: 박자마다 원 위의 다음 자리까지의 상대 이동(모니터 px)을 낸다.
  * 사람이 원을 그리던 "마우스를 움직일 때" 측정 조건을 사람 없이 만든다. 지금 커서 자리에서 시작해 원을 돌고,
  * 끝나는 박자에 시작 자리로 돌아온다 (낸 이동의 합이 0). 시각은 박자의 시각(Choreographer frameTimeNanos)이라
  * 박자 하나가 늦으면 다음 이동이 그만큼 커진다 — 진짜 마우스처럼 시간에 따른 자리를 따른다.
@@ -28,7 +28,15 @@ public final class MouseCircle {
         this.turnsPerSecond = turnsPerSecond;
     }
 
-    /** 범위를 넘으면 IllegalArgumentException (글은 답에 그대로 쓴다) */
+    /**
+     * 원 궤적을 만든다.
+     *
+     * @param seconds        도는 시간 (초, 0 넘고 {@link #MAX_SECONDS} 이하)
+     * @param radius         반지름 (모니터 px, {@link #MAX_RADIUS} 이하)
+     * @param turnsPerSecond 초당 바퀴 ({@link #MAX_TURNS} 이하)
+     * @return 새 궤적 (아직 박자를 받지 않음)
+     * @throws IllegalArgumentException 범위를 넘었다 (글은 답에 그대로 쓴다)
+     */
     public static MouseCircle of(double seconds, double radius, double turnsPerSecond) {
         if (!(seconds > 0 && seconds <= MAX_SECONDS)) throw new IllegalArgumentException("초는 0 넘고 " + (int) MAX_SECONDS + " 이하");
         if (!(radius > 0 && radius <= MAX_RADIUS)) throw new IllegalArgumentException("반지름은 0 넘고 " + (int) MAX_RADIUS + "px 이하");
@@ -38,7 +46,10 @@ public final class MouseCircle {
 
     /**
      * 이 박자(frameTimeNanos)에 낼 이동 {dx, dy}. 첫 박자가 시각 0 이고 이동 0 이다.
-     * 시간이 다 된 박자는 시작 자리로 돌아오는 이동을 내고 {@link #done()} 이 된다. 그 뒤는 null
+     * 시간이 다 된 박자는 시작 자리로 돌아오는 이동을 내고 {@link #done()} 이 된다.
+     *
+     * @param frameNanos 박자의 시각 (Choreographer 의 frameTimeNanos)
+     * @return 이동 {dx, dy} (모니터 px), 끝난 뒤에는 null
      */
     public float[] step(long frameNanos) {
         if (done) return null;
@@ -58,12 +69,13 @@ public final class MouseCircle {
         return new float[]{dx, dy};
     }
 
+    /** @return 시간이 다 되어 끝났는가 */
     public boolean done() { return done; }
 
-    /** 낸 박자 수 (로그) */
+    /** @return 낸 박자 수 (로그) */
     public int steps() { return steps; }
 
-    /** 답·로그에 쓰는 한 줄 */
+    /** @return 답·로그에 쓰는 한 줄 (초·반지름·빠르기) */
     public String describe() {
         return fmt(seconds) + "초, 반지름 " + fmt(radius) + "px, 초당 " + fmt(turnsPerSecond) + "바퀴";
     }

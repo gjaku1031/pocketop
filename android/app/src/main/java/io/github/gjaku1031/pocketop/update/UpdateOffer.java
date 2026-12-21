@@ -8,7 +8,7 @@ import io.github.gjaku1031.pocketop.text.Texts;
 import java.util.function.Consumer;
 
 /**
- * 새 버전을 Pocketop 알림으로 묻는다 (#28, 결정 71): 설치 / 나중에. 설치를 누르면 받아서 시스템 설치 확인 창까지 간다.
+ * 새 버전을 Pocketop 알림으로 묻는다 (결정 71): 설치 / 나중에. 설치를 누르면 받아서 시스템 설치 확인 창까지 간다.
  * 데스크탑이나 확장의 프로그램이 모니터에 떠 있으면 "모니터에서 연 프로그램이 닫혀요" 를 보이고, 나중에는 '나중에(종료 때)' 가 된다: 받아 두고 종료 타일이 설치한다.
  * <p>
  * 저절로 찾은 판은 조용한 권유다 ({@link PocketopRequest#offer}): 알림 타일과 시스템 알림에서 기다린다. 사람이 확인을 눌렀거나 설치를 누른 뒤
@@ -17,14 +17,32 @@ import java.util.function.Consumer;
  * 확인을 눌렀을 때만 묻는다 ({@link Installed#devBuild}). 메인 스레드 전용, 안드로이드 API 를 쓰지 않는다.
  */
 public final class UpdateOffer {
-    /** 바깥 일. 운영은 PocketopMcp */
+    /** 바깥 일. 운영은 PocketopCommands */
     public interface Port {
-        /** 우분투 데스크탑이나 확장의 프로그램이 모니터에 떠 있다. 데스크탑 안의 창 하나하나는 앱이 모른다 (KWin 이 화면 한 장으로 준다) */
+        /**
+         * 우분투 데스크탑이나 확장의 프로그램이 모니터에 떠 있는지. 데스크탑 안의 창 하나하나는 앱이 모른다 (KWin 이 화면 한 장으로 준다).
+         *
+         * @return 떠 있으면 true (설치하면 닫힌다고 알린다)
+         */
         boolean monitorOpen();
-        /** 알림에 세운다. 답은 메인 스레드로 */
+        /**
+         * 알림에 세운다.
+         *
+         * @param r      물을 것
+         * @param answer 답을 받을 곳 (메인 스레드)
+         */
         void ask(PocketopRequest r, Consumer<Outcome> answer);
+        /**
+         * 세운 알림을 거둔다.
+         *
+         * @param key {@link PocketopRequest} 의 열쇠
+         */
         void withdraw(String key);
-        /** 누른 일을 못 했다: 폰 머리줄에 */
+        /**
+         * 누른 일을 못 했다고 폰 머리줄에 알린다.
+         *
+         * @param text 보일 글 (앱의 언어)
+         */
         void failed(String text);
     }
 
@@ -37,6 +55,12 @@ public final class UpdateOffer {
     /** 사람이 확인을 눌렀다: 다음 결과는 미룬 판이어도 묻는다 */
     private boolean wanted;
 
+    /**
+     * 묻는 쪽을 만든다. 만들 때 updater 의 바뀜을 듣기 시작한다 (프로세스만큼 산다).
+     *
+     * @param updater 새 버전을 알려 줄 쪽
+     * @param port    알림·머리줄
+     */
     public UpdateOffer(Updater updater, Port port) {
         this.updater = updater;
         this.port = port;
@@ -46,7 +70,11 @@ public final class UpdateOffer {
     /** 사람이나 명령이 확인을 시켰다. {@link Updater#check} 바로 앞에 부른다 */
     public void wanted() { wanted = true; }
 
-    /** 종료 타일이 깔아야 할 것이 받아져 있다 */
+    /**
+     * 종료 타일이 깔아야 할 것이 받아져 있는지.
+     *
+     * @return '나중에(종료 때)' 로 미룬 판이 받아져 설치를 기다리면 true
+     */
     public boolean readyAtQuit() { return atQuit != 0 && ready(atQuit); }
 
     private boolean ready(int version) {

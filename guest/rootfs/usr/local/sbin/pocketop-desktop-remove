@@ -2,11 +2,13 @@
 # Pocketop: 데스크탑 지우기 (#17). 데스크탑을 깔면서 들어온 패키지 가운데 남은 프로그램이 쓰지 않는 것을 지운다. 홈은 건드리지 않는다.
 # 지울 것은 apt 가 정하게 한다: 들어온 패키지(desktop_pack.py 가 적어 둔 목록)를 '저절로 깔린 것' 으로 표시하면, 사용자가 깐
 # 프로그램이 기대는 것은 남고 나머지만 autoremove 의 후보가 된다. 우리와 상관없이 전부터 후보이던 것은 빼 둔다.
-# 여러 번 돌려도 된다 (끊기면 앱이 다시 돌린다).
+# 앱의 Wine(데스크탑의 일부)이 깔려 있으면 먼저 지운다 (pocketop-wine-remove). 여러 번 돌려도 된다 (끊기면 앱이 다시 돌린다).
 set -euo pipefail
-# 글은 앱의 언어로 (#12): 앱이 POCKETOP_LANG 을 넘기고, 없으면 LANG. t·say 는 (한국어, 영어)
-case ${POCKETOP_LANG:-${LC_ALL:-${LC_MESSAGES:-${LANG:-}}}} in ko*) ko=1 ;; *) ko='' ;; esac
-t() { if [ -n "$ko" ]; then printf '%s\n' "$1"; else printf '%s\n' "$2"; fi; }
+# 글의 언어 (기획서 결정 128): 앱이 돌리면 앱이 넘기는 POCKETOP_LANG (출력이 폰 화면의 설치 단계·로그 칸에 보인다),
+# 사람이 터미널에서 돌리면 영어 (터미널 글은 영어만: 터미널 셸에는 POCKETOP_LANG 이 없고 LANG 은 보지 않는다). t·say 는 (한국어, 영어)
+case ${POCKETOP_LANG:-} in ko*) ko=1 ;; *) ko='' ;; esac
+# 앱이 한국어로 돌리면 한 줄에 두 언어 (한국어 U+001F 영어): 앱이 폰의 설치 화면에는 한국어, 터미널(pocketop ubuntu …)에는 영어를 고른다 (GuestInstall.SEP)
+t() { if [ -n "$ko" ]; then printf '%s\037%s\n' "$1" "$2"; else printf '%s\n' "$2"; fi; }
 export DEBIAN_FRONTEND=noninteractive
 # sudo 패키지는 root 비밀번호가 없으면 지워지기를 거부한다. 게스트의 sudo 는 Pocketop 의 /usr/local/bin/sudo 다
 export SUDO_FORCE_REMOVE=yes
@@ -14,17 +16,21 @@ DIR=${POCKETOP_STATE:-/var/lib/pocketop}
 LIST=$DIR/desktop-packages
 KEEP=$DIR/desktop-remove.keep
 # pocketop-desktop-install 이 팩 밖에서 깐 것
-OURS=(pulseaudio pulseaudio-utils dbus-x11 xdg-utils fonts-noto-color-emoji ghostty firefox firefox-l10n-ko
+OURS=(pulseaudio pulseaudio-utils dbus-x11 xdg-utils fonts-noto-color-emoji
       language-pack-ko language-pack-ko-base language-pack-gnome-ko language-pack-gnome-ko-base
       libegl-mesa0 libgbm1 libgl1-mesa-dri libglx-mesa0 mesa-libgallium)
 HOLD=(kwin-common kwin-data kwin-wayland libkwin6 libegl-mesa0 libgbm1 libgl1-mesa-dri libglx-mesa0 mesa-libgallium)
-# 이것이 남으면 데스크탑이 뜨거나(앞의 둘) 데스크탑 없이는 쓸 수 없다(Chrome). 기대는 것까지 함께 지운다
-CORE=(plasma-workspace kwin-wayland google-chrome-stable)
+# 이것이 남으면 데스크탑이 뜬다. 기대는 것까지 함께 지운다. 사람이 깐 프로그램(브라우저 등)은 이름을 모르고 건드리지 않는다 (결정 108·112):
+# 그것이 기대는 데스크탑 패키지는 apt 가 남기고, 기대지 않는 것만 지워진다
+CORE=(plasma-workspace kwin-wayland)
 say() { printf '== '; t "$@"; }
 installed() { dpkg-query -W -f='${db:Status-Status} ${Package}\n' "$@" 2>/dev/null | sed -n 's/^installed //p' | sort -u || true; }
 orphans() { apt-get -s autoremove | sed -n 's/^Remv \([^ :]*\).*/\1/p' | sort -u; }
 
 [ -s "$LIST" ] || { t "데스크톱 설치 때의 패키지 목록 없음 ($LIST)" "The package list from the desktop install is missing ($LIST)" >&2; exit 1; }
+
+# 앱의 Wine(데스크탑의 일부)은 데스크탑 위의 것이다: 깔려 있거나 깔다 끊겼으면 먼저 지운다 (pocketop-wine-install 이 처음에 적는 목록이 있다)
+[ ! -e "$DIR/wine-packages" ] || "${POCKETOP_WINE_REMOVE:-/usr/local/sbin/pocketop-wine-remove}"
 
 say "1/3 지울 것 고르기" "1/3 Choosing what to remove"
 rm -f "$DIR/desktop-installed"
@@ -37,7 +43,7 @@ before() { sed -n 's/^Package: //p' "$DIR/status.before-desktop" 2>/dev/null | s
 mapfile -t names < <(comm -23 <({ cat "$LIST"; printf '%s\n' "${OURS[@]}"; } | sort -u) <(before))
 mapfile -t ours < <(installed "${names[@]}")
 
-say "2/3 데스크탑과 Chrome 지우기" "2/3 Removing the desktop and Chrome"
+say "2/3 데스크탑 지우기" "2/3 Removing the desktop"
 mapfile -t core < <(installed "${CORE[@]}")
 [ ${#core[@]} -eq 0 ] || apt-get purge -y "${core[@]}"
 [ ${#ours[@]} -eq 0 ] || mapfile -t ours < <(installed "${ours[@]}")

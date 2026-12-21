@@ -1,0 +1,155 @@
+package io.github.gjaku1031.pocketop.screen.settings;
+
+import android.content.ActivityNotFoundException;
+import android.content.ClipData;
+import android.content.Intent;
+import android.graphics.Typeface;
+import android.net.Uri;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.BaseAdapter;
+import android.widget.LinearLayout;
+import android.widget.ListView;
+import android.widget.TextView;
+
+import io.github.gjaku1031.pocketop.headline.PhoneHeadline;
+import io.github.gjaku1031.pocketop.PocketopActivity;
+import io.github.gjaku1031.pocketop.R;
+import io.github.gjaku1031.pocketop.failure.FailureText;
+import io.github.gjaku1031.pocketop.report.AndroidReport;
+import io.github.gjaku1031.pocketop.report.Report;
+import io.github.gjaku1031.pocketop.text.Texts;
+import io.github.gjaku1031.pocketop.ui.TileGrid;
+
+import java.io.IOException;
+import java.util.List;
+
+/**
+ * 문제 보고 페이지: 저장과 공유, 보고의 모든 줄. 설정 안의 페이지다.
+ * 열 때 한 번 모으고, 보인 그 글을 저장하고 공유한다. 사람이 공유를 고르기 전에는 폰 밖으로 나가는 것이 없다.
+ * 앱이 저절로 보내는 크래시 보고는 0.6.0 에서 없앴다 (결정 115): 죽은 자리는 폰에만 남고 이 보고의 '앱이 꺼진 기록' 묶음에 든다.
+ */
+public final class ReportPage {
+    public final LinearLayout view;
+    private final PocketopActivity act;
+    private final TextView status;
+    private final Lines lines = new Lines();
+    /** 보이고 있는 보고. 모으는 중이면 null */
+    private Report report;
+    /** 열 때마다 는다: 늦게 끝난 앞의 모으기가 새것을 덮지 않게 */
+    private int opened;
+
+    /**
+     * 설정 안의 '문제 보고' 페이지를 만든다. 보고는 열 때 모은다.
+     *
+     * @param act 폰 화면의 Activity
+     */
+    public ReportPage(PocketopActivity act) {
+        this.act = act;
+        view = SettingsView.column(act);
+        view.setPadding(28, 8, 28, 20);
+        status = SettingsView.text(act, "", 13, TileGrid.SUB, false);
+        LinearLayout out = new LinearLayout(act);
+        out.addView(named(R.string.report_save, () -> store(false)), new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
+        out.addView(named(R.string.report_share, () -> store(true)), new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
+        ListView list = new ListView(act);
+        list.setFocusable(false);
+        list.setDivider(null);
+        list.setAdapter(lines);
+        view.addView(out, SettingsView.gap(act));
+        view.addView(status, SettingsView.gap(act));
+        view.addView(list, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1));
+    }
+
+    private TextView button(Runnable r) {
+        TextView t = SettingsView.text(act, "", 17, TileGrid.TEXT, true);
+        t.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        SettingsView.press(act, t, TileGrid.TILE, r);
+        return t;
+    }
+
+    private TextView named(int name, Runnable r) {
+        TextView t = button(r);
+        t.setTag(name);
+        return t;
+    }
+
+    /** 페이지를 열었다: 다시 모은다 */
+    public void shown() {
+        int mine = ++opened;
+        report = null;
+        lines.set(List.of());
+        draw();
+        List<String> monitor = AndroidReport.monitor(act);
+        new Thread(() -> {
+            Report made = AndroidReport.collect(act, monitor);
+            act.runOnUiThread(() -> {
+                if (mine != opened) return;
+                report = made;
+                lines.set(made.lines());
+                draw();
+            });
+        }, "pocketop-report").start();
+    }
+
+    /** 안내와 단추를 다시 적는다 */
+    void draw() {
+        status.setText(report == null ? Texts.get(R.string.report_collecting) : Texts.get(R.string.report_note));
+        LinearLayout out = (LinearLayout) view.getChildAt(0);
+        for (int n = 0; n < out.getChildCount(); n++) {
+            TextView t = (TextView) out.getChildAt(n);
+            t.setText(Texts.get((Integer) t.getTag()));
+            t.setAlpha(report == null ? 0.4f : 1);
+        }
+    }
+
+    /** 보인 글을 파일로. 공유면 그 파일을 다른 앱에 건넨다 */
+    private void store(boolean share) {
+        Report r = report;
+        if (r == null) return;
+        new Thread(() -> {
+            try {
+                Uri u = AndroidReport.save(act, r).uri();
+                act.runOnUiThread(() -> { if (share) share(u); else act.toast(PhoneHeadline.Toast.INFO, Texts.get(R.string.report_saved)); });
+            } catch (IOException | RuntimeException e) {
+                String why = FailureText.of(PocketopActivity.TAG, Texts.get(R.string.report_not_saved), e);
+                act.runOnUiThread(() -> act.toast(PhoneHeadline.Toast.WARN, why));
+            }
+        }, "pocketop-report-save").start();
+    }
+
+    private void share(Uri u) {
+        Intent i = new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_STREAM, u).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        i.setClipData(ClipData.newRawUri(null, u));   // 고르기 창이 읽기 허락을 이어 준다
+        try {
+            act.startActivity(Intent.createChooser(i, null));
+        } catch (ActivityNotFoundException e) {
+            android.util.Log.w(PocketopActivity.TAG, "보고를 공유할 앱이 없음", e);
+            act.toast(PhoneHeadline.Toast.WARN, Texts.get(R.string.report_not_shared));
+        }
+    }
+
+    /**
+     * 지금 보이는 것 (디버그 {@code gui page}).
+     *
+     * @return 상태 글과 줄 수
+     */
+    public String describe() { return status.getText() + " | " + lines.getCount(); }
+
+    /** 줄마다 뷰 하나: 수천 줄을 글 하나로 그리면 화면이 멈춘다 */
+    private final class Lines extends BaseAdapter {
+        private List<String> all = List.of();
+
+        void set(List<String> l) { all = l; notifyDataSetChanged(); }
+
+        @Override public int getCount() { return all.size(); }
+        @Override public Object getItem(int n) { return all.get(n); }
+        @Override public long getItemId(int n) { return n; }
+        @Override public View getView(int n, View old, ViewGroup parent) {
+            TextView t = old instanceof TextView ? (TextView) old : SettingsView.text(act, "", 12, TileGrid.TEXT, false);
+            t.setTypeface(Typeface.MONOSPACE);
+            t.setText(all.get(n));
+            return t;
+        }
+    }
+}

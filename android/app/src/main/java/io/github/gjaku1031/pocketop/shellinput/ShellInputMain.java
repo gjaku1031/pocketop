@@ -8,8 +8,9 @@ import android.system.OsConstants;
 import android.system.StructPollfd;
 import android.util.Log;
 
-import io.github.gjaku1031.pocketop.connectrace.DoorAuth;
-import io.github.gjaku1031.pocketop.connectrace.Residents;
+import io.github.gjaku1031.pocketop.door.DoorAuth;
+import io.github.gjaku1031.pocketop.door.DoorKeys;
+import io.github.gjaku1031.pocketop.door.Residents;
 import io.github.gjaku1031.pocketop.text.NotShown;
 
 import java.io.BufferedReader;
@@ -67,6 +68,11 @@ public final class ShellInputMain {
 
     private ShellInputMain() { }
 
+    /**
+     * {@code app_process} 가 부르는 진입점 (셸 uid). 명령은 run·stop·status 가운데 하나다.
+     *
+     * @param args 첫 칸이 명령, run 이면 그 뒤에 APK 경로·앱 패키지·앱 uid
+     */
     public static void main(String[] args) {
         String cmd = args.length > 0 ? args[0] : "";
         try {
@@ -75,7 +81,7 @@ public final class ShellInputMain {
                 case STOP: System.out.println(STATUS_HEAD + stop()); break;
                 case STATUS: System.out.println(STATUS_HEAD + status()); break;
                 default:
-                    System.out.println(STATUS_HEAD + "모르는 명령 (run <APK> <토큰> <앱 uid> | stop | status)");
+                    System.out.println(STATUS_HEAD + "모르는 명령 (run <APK> <앱 패키지> <앱 uid> | stop | status)");
                     System.exit(2);
             }
         } catch (Throwable t) {
@@ -89,11 +95,12 @@ public final class ShellInputMain {
 
     // ================= run =================
     private static void run(String[] args) throws IOException, ErrnoException {
-        if (args.length < 4 || !args[3].matches("\\d{1,9}")) {
-            Log.w(TAG, "run 은 인자 셋: <APK 경로> <토큰> <앱 uid>");
+        if (args.length < 4 || !args[3].matches("\\d{1,9}") || !DoorKeys.validPackage(args[2])) {
+            Log.w(TAG, "run 은 인자 셋: <APK 경로> <앱 패키지> <앱 uid>");
             System.exit(2);
         }
-        String token = args[2];
+        // 앱의 서명은 Provider 에게서 받은 공개 키로 확인한다. 제 증명은 문을 열 때 만드는 제 키로 한다 (ADR-0074)
+        DoorAuth.Verifier appKey = DoorKeys.forPackage(args[2]);
         int appUid = Integer.parseInt(args[3]);
         int me = android.os.Process.myPid();
 
@@ -118,6 +125,8 @@ public final class ShellInputMain {
         }
 
         ServerSocket door = new ServerSocket(0, 4, InetAddress.getLoopbackAddress());
+        // 제 키는 물러나지 않기로 정한 뒤, 포트보다 먼저 적는다: 떠 있는 쌍둥이의 공개 키를 덮지 않고, 앱이 새 포트를 읽을 때 새 공개 키가 있게
+        DoorAuth.Door verifier = new DoorAuth.Door(appKey, DoorKeys.selfKey(InputDoor.PORT_FILE));
         DoorAuth.writePort(InputDoor.PORT_FILE, door.getLocalPort());
         FileDescriptor[] wake = Os.pipe();
         Queue<Socket> admitted = new ConcurrentLinkedQueue<>();
@@ -125,7 +134,7 @@ public final class ShellInputMain {
         InputRelay relay = new InputRelay(devices, new KeyInjector(), Evdev.RECORD_BYTES);
         LoopGuard guard = new LoopGuard(relay::holdingDevices, System.nanoTime());
         // 우선순위를 올리기 전에 띄운다: 새 스레드는 만든 스레드의 nice 를 물려받는다 (문과 지킴은 급하지 않다)
-        startDoor(door, token, appUid, admitted, wake[1]);
+        startDoor(door, verifier, appUid, admitted, wake[1]);
         startGuard(guard);
         String priority;
         try {
@@ -163,7 +172,7 @@ public final class ShellInputMain {
      * 문 스레드: 연결은 한 번에 하나씩 확인하고, 확인된 것만 고리에 넘긴다. 고리는 확인 안 된 쪽의 말을 기다리느라 서지 않는다.
      * 상대의 uid 가 앱의 것이 아니면 말을 섞기 전에 끊는다
      */
-    private static void startDoor(ServerSocket door, String token, int appUid, Queue<Socket> admitted, FileDescriptor wake) {
+    private static void startDoor(ServerSocket door, DoorAuth.Door verifier, int appUid, Queue<Socket> admitted, FileDescriptor wake) {
         Thread t = new Thread(() -> {
             while (true) {
                 Socket s = null;
@@ -175,9 +184,9 @@ public final class ShellInputMain {
                         s.close();
                         continue;
                     }
-                    DoorAuth.Refusal no = InputDoor.admit(new DoorAuth.Deadline(s, DOOR_AUTH_MS).in(), s.getOutputStream(), token);
+                    DoorAuth.Refusal no = InputDoor.admit(new DoorAuth.Deadline(s, DOOR_AUTH_MS).in(), s.getOutputStream(), verifier, door.getLocalPort());
                     if (no != null) {
-                        Log.w(TAG, "입력 문: 거절 — " + (no == DoorAuth.Refusal.TOKEN ? "토큰이 맞지 않음" : "형식이 틀림"));
+                        Log.w(TAG, "입력 문: 거절 — " + (no == DoorAuth.Refusal.PROOF ? "앱의 서명이 아님" : "형식이 틀림"));
                         s.close();
                         continue;
                     }

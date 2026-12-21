@@ -129,10 +129,8 @@ class RetiredFilesTest {
         RetiredFiles.Retired list = RetiredFiles.read(p -> new FileInputStream(new File(repo, "guest/assets/" + p)));
         assertFalse(list.files().isEmpty());
         Set<String> placed = new TreeSet<>(GuestScripts.WRITTEN);
-        placed.add(GuestFiles.OWNED);
         for (List<GuestScripts.Script> table : List.of(GuestScripts.BASE, GuestScripts.DESKTOP))
             for (GuestScripts.Script g : table) placed.add(g.at());
-        for (String name : GuestScripts.FONT_FILES) placed.add(GuestScripts.FONTS + "/" + name);
         List<String> all = new ArrayList<>(list.files().keySet());
         all.addAll(list.dirs());
         for (String path : all) {

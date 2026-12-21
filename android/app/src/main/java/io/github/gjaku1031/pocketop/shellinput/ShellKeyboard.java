@@ -31,17 +31,35 @@ public final class ShellKeyboard {
      * 물을 때마다 시스템 서버를 다녀오므로 장치마다 자리별로 한 번만 묻고 기억한다. 배열이 바뀌면 {@link #layoutChanged}
      */
     public interface Layout {
+        /**
+         * 그 장치의 배열에서 그 자리가 내는 키코드를 묻는다 (메인 스레드, 시스템 서버를 다녀온다).
+         *
+         * @param deviceId        안드로이드의 장치 번호 (0 이상)
+         * @param locationKeyCode 미국 배열에서 그 자리의 키코드
+         * @return 그 장치의 배열이 내는 키코드
+         */
         int keyAt(int deviceId, int locationKeyCode);
     }
 
     /** 반복의 시계: 한 번만 울리고, 울리면 주인이 {@link #repeat} 를 부른다. 다시 걸면 앞의 것은 없던 일이다 */
     public interface Timer {
+        /**
+         * 한 번 울릴 시계를 건다. 앞에 건 것은 지운다.
+         *
+         * @param delayMs 지금부터 울릴 때까지 (밀리초)
+         */
         void set(long delayMs);
+        /** 건 시계를 지운다. 걸린 것이 없어도 된다. */
         void cancel();
     }
 
     /** 낸 키가 가는 곳 */
     public interface Out {
+        /**
+         * 키 하나를 낸다 (메인 스레드).
+         *
+         * @param s 안드로이드에 넣을 키 (누름·뗌·반복, 수식키 상태 포함)
+         */
         void key(KeyStroke s);
     }
 
@@ -71,7 +89,16 @@ public final class ShellKeyboard {
     private int repeatScan, repeatCode, repeatCount;
     private boolean repeatShift, repeatCtrl, repeatAlt, repeatMeta;
 
-    /** @param repeatTimeoutMs·repeatDelayMs 처음 반복까지와 반복 사이 ({@code ViewConfiguration.getKeyRepeatTimeout·getKeyRepeatDelay}) */
+    /**
+     * 키보드 풀이를 만든다. 장치는 {@link #attach} 로 알린다.
+     *
+     * @param out             낸 키가 가는 곳
+     * @param timer           반복의 시계
+     * @param layout          장치의 키보드 배열을 묻는 곳
+     * @param tally           누름·뗌·버린 키를 세는 곳
+     * @param repeatTimeoutMs 누른 뒤 처음 반복까지 (밀리초, {@code ViewConfiguration.getKeyRepeatTimeout})
+     * @param repeatDelayMs   반복 사이 (밀리초, {@code ViewConfiguration.getKeyRepeatDelay})
+     */
     public ShellKeyboard(Out out, Timer timer, Layout layout, InputTally tally, long repeatTimeoutMs, long repeatDelayMs) {
         this.out = out;
         this.timer = timer;
@@ -81,12 +108,24 @@ public final class ShellKeyboard {
         this.repeatDelayMs = repeatDelayMs;
     }
 
-    /** 상주가 그 장치를 독점했다. deviceId 는 안드로이드의 장치 번호, 찾지 못했으면 음수 */
+    /**
+     * 상주가 그 장치를 독점했다. 같은 번호가 이미 있으면 갈아 끼운다.
+     *
+     * @param index    상주의 장치 번호
+     * @param deviceId 안드로이드의 장치 번호, 찾지 못했으면 음수 (그러면 배열을 묻지 않고 미국 배열로 친다)
+     */
     public void attach(int index, int deviceId) {
         devices.put(index, new Device(deviceId >= 0 ? deviceId : UNKNOWN_DEVICE - index));
     }
 
-    /** 키 하나 (evdev 의 EV_KEY: value 1 누름, 0 뗌, 2 커널 반복). timeNs = 상주가 읽은 때 (단조 시계) */
+    /**
+     * 키 하나를 받는다 (evdev 의 EV_KEY). 커널 반복(2)과 모르는 장치의 것은 버린다: 반복은 여기서 만든다.
+     *
+     * @param index  상주의 장치 번호 ({@link #attach} 로 알린 것)
+     * @param scan   evdev 키 번호
+     * @param value  1 누름, 0 뗌, 2 커널 반복
+     * @param timeNs 상주가 읽은 때 (단조 시계 ns): 낸 키의 시각이 된다
+     */
     public void key(int index, int scan, int value, long timeNs) {
         Device d = devices.get(index);
         // 커널 반복은 안드로이드가 꺼 둔다. 그래도 오면 버린다: 반복은 여기서 만든다
@@ -128,7 +167,11 @@ public final class ShellKeyboard {
     /** 키보드 배열이 바뀌었을 수 있다 (안드로이드 설정에서 배열을 고름): 다음 누름부터 다시 묻는다 */
     public void layoutChanged() { for (Device d : devices.values()) d.layout.clear(); }
 
-    /** 반복의 시계가 울렸다. nowMs = 지금 (uptime ms): 반복 사건의 시각이 된다 */
+    /**
+     * 반복의 시계가 울렸다: 마지막에 누른 키를 한 번 더 낸다. 그 사이 키를 뗐으면 아무것도 하지 않는다.
+     *
+     * @param nowMs 지금 (uptime ms): 반복 사건의 시각이 된다
+     */
     public void repeat(long nowMs) {
         Device d = repeatDevice;
         if (d == null) return;
@@ -140,7 +183,12 @@ public final class ShellKeyboard {
         if (repeatDevice == d) timer.set(repeatDelayMs);
     }
 
-    /** 그 장치에 눌린 키를 모두 뗀다 (장치가 빠짐). 나중 누른 것부터: 수식키가 마지막에 떼어진다 */
+    /**
+     * 그 장치에 눌린 키를 모두 떼고 장치를 잊는다 (장치가 빠짐). 나중 누른 것부터: 수식키가 마지막에 떼어진다.
+     *
+     * @param index 상주의 장치 번호
+     * @param nowMs 뗌 사건의 시각 (uptime ms)
+     */
     public void release(int index, long nowMs) {
         Device d = devices.get(index);
         if (d == null) return;
@@ -148,7 +196,11 @@ public final class ShellKeyboard {
         devices.remove(index);
     }
 
-    /** 모든 키보드에 눌린 키를 뗀다 (상주가 키보드를 놓음, 연결이 끊김, 잡기를 끄기 직전). 장치는 그대로 안다 */
+    /**
+     * 모든 키보드에 눌린 키를 뗀다 (상주가 키보드를 놓음, 연결이 끊김, 잡기를 끄기 직전). 장치는 그대로 안다.
+     *
+     * @param nowMs 뗌 사건의 시각 (uptime ms)
+     */
     public void releaseAll(long nowMs) {
         for (Device d : new ArrayList<>(devices.values())) lift(d, nowMs);
     }
@@ -159,7 +211,11 @@ public final class ShellKeyboard {
         devices.clear();
     }
 
-    /** 눌린 키가 있나 */
+    /**
+     * 눌린 키가 있는지.
+     *
+     * @return 어느 장치든 눌러 둔 키가 있으면 참
+     */
     public boolean anyDown() {
         for (Device d : devices.values()) if (!d.down.isEmpty()) return true;
         return false;

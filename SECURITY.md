@@ -10,9 +10,9 @@ Only the latest release is supported.
 
 Pocketop holds more privileges than most apps. Problems in these places matter most:
 
-- Another app on the phone reaching the guest, the MCP socket, the clipboard door, or the adb shell that Pocketop opens
+- Another app on the phone reaching the guest, the command socket, the clipboard door, or the adb shell that Pocketop opens
 - Debug commands working in a build that is not debuggable
-- A risky MCP command running without approval on the phone
+- A risky command running without approval on the phone
 - Secrets in logs, backups or exported files
 
 By design, programs inside the Ubuntu guest run with the same permissions as the app. They can read the app's files and, when wireless debugging is paired, get an adb shell. Treat software you install in the guest as software you trust with the app. Reports about this alone are not vulnerabilities.

@@ -38,7 +38,7 @@
 
     <!-- networkSecurityConfig: 평문 HTTP 는 문라이트 페어링·웹 칸 때문에 허용, 업데이트(GitHub)는 HTTPS 만 (res/xml, #231).
          allowBackup=false: adb backup·클라우드 백업·기기 옮기기가 문라이트 클라이언트 키·우분투 ssh 키를 꺼내 가지 않게.
-         옮기는 길은 Pocketop 백업(guest/Backup, 비밀번호로 암호화) 하나다 (#231) -->
+         옮기는 길은 Pocketop 백업(backup/Backup, 비밀번호로 암호화) 하나다 (#231) -->
     <application
         android:name=".PocketopApp"
         android:label="Pocketop"
@@ -58,6 +58,13 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <!-- adb 디버그 인텐트의 입구 (docs/DEBUGGING.md, am start -n …/.PocketopDebug 와 문자열 extra). 같은 화면이지만 이 이름으로 온 인텐트만
+             디버그 명령으로 읽는다 (DebugCommands.door). DUMP 는 shell(adb)만 가진 권한이라 폰의 다른 앱은 이 입구로 보내지 못한다 -->
+        <activity-alias
+            android:name=".PocketopDebug"
+            android:targetActivity=".PocketopActivity"
+            android:exported="true"
+            android:permission="android.permission.DUMP" />
         <!-- 설치 가이드 (#24)와 권한 화면 (#230). 폰 화면에만 뜬다 -->
         <activity
             android:name=".GuideActivity"
@@ -95,10 +102,14 @@
         <!-- 업데이트 설치(PackageInstaller 세션) 결과 (#6) -->
         <receiver android:name=".update.InstallResultReceiver" android:exported="false" />
         <!-- 확장의 알림의 '이 확장의 알림 끄기' 단추 (#144) -->
-        <receiver android:name=".extension.ExtensionAlerts$Mute" android:exported="false" />
         <!-- 기준 화면(#242): 페어링 알림의 '코드 입력' 답장 -->
         <receiver android:name=".pacesetter.PairingReceiver" android:exported="false" />
+        <!-- 원격 통로 알림의 '닫기' (docs/REMOTE.md). Pocketop 의 알림만 보낸다 -->
+        <receiver android:name=".RemoteCloseReceiver" android:exported="false" />
         <!-- 우분투 GUI 앱용 Wayland 컴포지터 (끝낼 때 프로세스째 내린다) -->
         <service android:name=".gui.GuiService" android:process=":wayland" android:exported="false" />
+        <!-- 상주 셋이 문 서명의 공개 키를 받는 곳 (ADR-0074). 공개 키 말고는 답하지 않아 부르는 쪽을 가리지 않는다 -->
+        <provider android:name=".connectrace.DoorKeyProvider" android:authorities="${applicationId}.door"
+            android:exported="true" android:grantUriPermissions="false" tools:ignore="ExportedContentProvider" />
     </application>
 </manifest>

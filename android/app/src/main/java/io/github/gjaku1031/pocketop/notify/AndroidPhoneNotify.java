@@ -1,0 +1,84 @@
+package io.github.gjaku1031.pocketop.notify;
+
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.content.Context;
+import android.util.Log;
+
+import io.github.gjaku1031.pocketop.R;
+import io.github.gjaku1031.pocketop.text.Texts;
+
+import java.util.ArrayDeque;
+import java.util.Deque;
+
+/**
+ * {@code pocketop notify} 의 안드로이드 알림. 채널 {@value #CHANNEL} 하나라 사람이 폰의 설정 › 알림에서 이것만 끌 수 있고, 끄면
+ * {@link #enabled} 가 false 라 띄우지 않는다. 앱의 다른 알림(세션·Pocketop 알림)과 이름표({@value #TAG})로 가른다.
+ * 누르면 Pocketop 을 연다 (누르면 할 일을 고르는 길은 두지 않는다, 사용자 12-20).
+ */
+public final class AndroidPhoneNotify implements Notifier.Phone {
+    private static final String LOG = "PocketopNotify", CHANNEL = "pocketop-notify", TAG = "pocketop-notify";
+    /** 묶음 줄의 번호. 낱낱의 줄은 1 부터 */
+    private static final int FOLD_ID = 0;
+    /** 낱낱의 줄을 남기는 수. 안드로이드는 앱 하나의 알림이 50 을 넘으면 새 것을 버린다: 앱의 다른 알림 몫을 남긴다 */
+    static final int LINES = 20;
+
+    private final Context app;
+    private final Deque<Integer> shown = new ArrayDeque<>();
+    private int next = 1;
+
+    /**
+     * 안드로이드 알림으로 띄우는 쪽을 만든다. 채널은 처음 띄울 때 만든다.
+     *
+     * @param app 앱 Context
+     */
+    public AndroidPhoneNotify(Context app) { this.app = app.getApplicationContext(); }
+
+    private NotificationManager nm() { return app.getSystemService(NotificationManager.class); }
+
+    private void channel() {
+        // 폰 화면의 글: 명령줄(터미널은 영어)의 스레드에서 불려도 앱의 언어로 (Texts.onPhone)
+        nm().createNotificationChannel(new NotificationChannel(CHANNEL, Texts.onPhone(() -> Texts.get(R.string.notify_channel)), NotificationManager.IMPORTANCE_DEFAULT));
+    }
+
+    @Override public boolean enabled() {
+        channel();   // 처음 부를 때 채널이 있어야 폰의 설정에 보이고 꺼져 있는지도 읽힌다
+        NotificationManager nm = nm();
+        NotificationChannel c = nm.getNotificationChannel(CHANNEL);
+        return nm.areNotificationsEnabled() && c != null && c.getImportance() != NotificationManager.IMPORTANCE_NONE;
+    }
+
+    @Override public synchronized void show(String title, String text, String group) {
+        Notification.Builder b = builder().setContentTitle(title);
+        if (!text.isEmpty()) b.setContentText(text).setStyle(new Notification.BigTextStyle().bigText(text));
+        if (group != null) b.setGroup(group);
+        int id = next++;
+        post(id, b.build());
+        shown.addLast(id);
+        while (shown.size() > LINES) nm().cancel(TAG, shown.removeFirst());
+    }
+
+    @Override public synchronized void fold(int count, String title) {
+        post(FOLD_ID, builder().setContentTitle(Texts.onPhone(() -> Texts.get(R.string.notify_folded, count))).setContentText(title).setOnlyAlertOnce(true).build());
+    }
+
+    private Notification.Builder builder() {
+        return new Notification.Builder(app, CHANNEL)
+                .setSmallIcon(android.R.drawable.ic_dialog_info)
+                // 앱의 글인 척하지 못하게: 어느 길로 온 알림인지 늘 보인다
+                .setSubText(Texts.onPhone(() -> Texts.get(R.string.notify_from)))
+                .setAutoCancel(true)
+                .setContentIntent(PendingIntent.getActivity(app, 0, app.getPackageManager().getLaunchIntentForPackage(app.getPackageName()), PendingIntent.FLAG_IMMUTABLE));
+    }
+
+    private void post(int id, Notification n) {
+        try {
+            channel();
+            nm().notify(TAG, id, n);
+        } catch (RuntimeException e) {   // 시스템이 막는 까닭은 안드로이드의 판마다 다르다. 알림 하나 때문에 앱이 죽으면 안 된다
+            Log.w(LOG, "알림을 띄우지 못함", e);
+        }
+    }
+}

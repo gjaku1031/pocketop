@@ -1,0 +1,20 @@
+Pocketop: 상류의 기능 하나를 끈다 (DroidDeck#4030, loader_patch.c). 상류 훅은 exec 마다 ld.so·libc 가 바뀌었는지 보고 그 자리에서 다시 패치한다.
+목록: docs/UPSTREAM.md U-17 (왜 있고 상류의 무엇이 바뀌면 지우는지).
+우리는 같은 일을 게스트의 apt 훅(pocketop-glibc-patch)과 앱의 GlibcPatch 가 한다 (docs/adr/0004-glibc-patch-on-apt.md):
+dpkg-divert 로 진짜 경로를 지키고, 패치 뒤 남은 위험 자리를 보고 안 되면 libc6 를 고정한다. 상류 것에는 이 확인이 없다.
+둘 다 돌면 같은 파일을 두 곳이 바꾸고, 상류의 표시 파일(/etc/droiddeck/loader-patched)이 없는 우리 게스트에서는 프로그램마다 libc 를 훑는다.
+상류 방식으로 갈아탈지는 따로 정한다. 그때 이 패치와 ADR-0004 의 도구를 함께 지운다.
+
+diff --git a/tools/nativeguest/hook/loader_patch.c b/tools/nativeguest/hook/loader_patch.c
+index a7c75c4e1..a4663d9a4 100644
+--- a/tools/nativeguest/hook/loader_patch.c
++++ b/tools/nativeguest/hook/loader_patch.c
+@@ -1,5 +1,7 @@
+ #ifndef DDNATV_HOST_TEST
+-#if defined(__aarch64__)
++// Pocketop: 끈다. libc6 를 덮어쓴 뒤의 다시 패치는 게스트의 apt 훅(pocketop-glibc-patch, ADR-0004)과 앱의 GlibcPatch 가 한다.
++// 둘 다 돌면 같은 파일을 두 곳이 바꾸고, 표시 파일(/etc/droiddeck/loader-patched)이 없는 우리 게스트에서는 프로그램마다 libc 를 훑는다.
++#if defined(__aarch64__) && 0
+ 
+ #define LOADER_PATCH_SVC 0xd4000001u
+ #define LOADER_PATCH_NOP 0xd503201fu

@@ -21,13 +21,8 @@ while [ $# -gt 0 ]; do
   case $1 in
     --) shift; break ;;
     -h|--help) usage; exit 0 ;;
-    # Pocketop: 안내 글
-    -V|--version)
-      case ${POCKETOP_LANG:-${LC_ALL:-${LC_MESSAGES:-${LANG:-}}}} in
-        ko*) echo "Pocketop sudo: 게스트는 이미 root 라 명령을 그대로 실행합니다" ;;
-        *) echo "Pocketop sudo: the guest is already root, so commands run as they are" ;;
-      esac
-      exit 0 ;;
+    # Pocketop: 안내 글 (터미널 글은 영어만, 기획서 결정 128)
+    -V|--version) echo "Pocketop sudo: the guest is already root, so commands run as they are"; exit 0 ;;
     -l|--list) echo "User $(id -un 2>/dev/null) may run the following commands on $(uname -n):"; echo "    (ALL : ALL) ALL"; exit 0 ;;
     -v|--validate|-K|--remove-timestamp) exit 0 ;;
     -k|--reset-timestamp) shift; [ $# -eq 0 ] && exit 0 ;;

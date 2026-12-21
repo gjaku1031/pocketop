@@ -96,7 +96,7 @@ JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM *vm, void *reserved) {
                                                           "(ILjava/lang/String;)V");
             if ((*env)->ExceptionCheck(env)) { (*env)->ExceptionClear(env); g_on_game_program = NULL; }
             g_on_pointer_lock = (*env)->GetStaticMethodID(env, g_compositor_cls, "onPointerLock", "(ZII)V");
-            g_on_clipboard = (*env)->GetStaticMethodID(env, g_compositor_cls, "onClipboardText", "([BZ)V"); /* Pocketop: 비밀 표시 (Pocketop #160) */
+            g_on_clipboard = (*env)->GetStaticMethodID(env, g_compositor_cls, "onClipboardText", "([BZ)V"); /* Pocketop: 비밀 표시 */
             g_on_text_input = (*env)->GetStaticMethodID(env, g_compositor_cls, "onTextInput",
                                                         "(ZLjava/lang/String;IIII)V");
             g_on_overlay_planes = (*env)->GetStaticMethodID(env, g_compositor_cls, "onOverlayPlanes", "(I)V");
@@ -197,7 +197,7 @@ void droiddeck_on_pointer_lock(int locked, int x, int y) {
     if ((*env)->ExceptionCheck(env)) (*env)->ExceptionClear(env);
 }
 
-void droiddeck_on_clipboard_text(const char *utf8, int len, int secret) { /* Pocketop: 비밀 표시 (Pocketop #160) */
+void droiddeck_on_clipboard_text(const char *utf8, int len, int secret) { /* Pocketop: 비밀 표시 */
     JNIEnv *env;
     if (!g_compositor_cls || !g_on_clipboard || !(env = thread_env())) return;
     jbyteArray arr = (*env)->NewByteArray(env, len);
@@ -530,7 +530,7 @@ Java_com_droiddeck_launcher_wayland_WaylandCompositor_nativeSetOutputSize(JNIEnv
     vkp_cardboard_set_render_height(h);
 }
 
-/* Pocketop: (Pocketop #40) 모니터의 앞을 데스크탑과 확장의 모니터 앱 사이에서 바꾼다 */
+/* Pocketop: 모니터의 앞을 데스크탑과 확장의 모니터 앱 사이에서 바꾼다 */
 JNIEXPORT void JNICALL
 Java_com_droiddeck_launcher_wayland_WaylandCompositor_nativePocketopFront(JNIEnv *env, jclass clazz, jstring run) {
     const char *r = (*env)->GetStringUTFChars(env, run, NULL);

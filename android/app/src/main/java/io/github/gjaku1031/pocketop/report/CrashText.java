@@ -5,7 +5,7 @@ import java.util.IdentityHashMap;
 import java.util.Set;
 
 /**
- * Java 크래시의 스택을 글로 (#23). {@code printStackTrace} 를 쓰지 않는다: 예외의 글에 든 줄바꿈 뒤는 {@link Redactor} 가 예외의 글인 줄 모른다.
+ * Java 크래시의 스택을 글로. {@code printStackTrace} 를 쓰지 않는다: 예외의 글에 든 줄바꿈 뒤는 {@link Redactor} 가 예외의 글인 줄 모른다.
  * 죽어 가는 프로세스에서 돈다: 다른 것을 부르지 않는다. 안드로이드 API 를 쓰지 않는다 (단위 시험).
  */
 final class CrashText {

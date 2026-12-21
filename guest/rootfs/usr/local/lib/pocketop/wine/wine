@@ -1,0 +1,399 @@
+#!/usr/bin/python3
+"""Pocketop 의 wine 명령 (ADR-0071). 데스크탑을 깔 때 함께 도는 pocketop-wine-install 이 /usr/local/bin/wine 을 이 파일로 잇는다 (Wine 은 데스크탑의 일부, 결정 129).
+
+게스트의 PATH 에서 /usr/local/bin 이 /usr/bin 보다 앞이라 터미널의 wine, .exe 두 번 누르기(wine.desktop 의 "wine start /unix"),
+Wine 이 만든 메뉴 항목("env WINEPREFIX=… wine …")이 모두 여기를 지난다. 하는 일:
+  1. Pocketop 의 설정을 환경에 입힌다 (environment)
+  2. 윈도우 폴더(WINEPREFIX, 없으면 ~/.wine)가 처음이거나 Wine 의 판·앱의 언어가 바뀌었으면 맞춘다 (prepare)
+  3. x86 번역 캐시를 FEX 의 판에 맞춘다 (fex_cache)
+  4. 데스크탑에서 불렸으면 그 폴더의 도우미(tray.py: 트레이·그림 붙여넣기·창 앞으로 부르기)를 띄운다
+  5. 진짜 Wine(/usr/bin/wine)이 된다. 프로세스 번호는 그대로다
+데스크탑에서 프로그램을 띄우는 부름이면 1 보다 먼저 '여는 중' 을 맡긴다 (opening.py): 창이 늦게 뜨면 폰에 알린다. 2 의 처음 준비(폰에서 1분쯤)도 덮는다
+프로그램 이름은 모른다: 어떤 윈도우 프로그램에도 같다. 미리 데워 두지 않는다 (wineserver 는 처음 부를 때 뜬다).
+사람이 준 WINEPREFIX·WINEDEBUG·WINEDLLOVERRIDES·FEX_*·MIMALLOC_DISABLE_REDIRECT·WINEQT_D3D_NO_VBLANK_THREAD 는 그대로 둔다. 그리기는 GPU(zink)가 기본, POCKETOP_WINE_GPU=0 이면 CPU.
+"""
+import fcntl
+import os
+import re
+import shutil
+import signal
+import struct
+import subprocess
+import sys
+
+HERE = os.path.dirname(os.path.realpath(__file__))
+sys.path.insert(0, HERE)
+import programs  # noqa: E402
+
+REAL = os.environ.get("POCKETOP_WINE_REAL", "/usr/bin/wine")   # 시험은 흉내를 준다
+SERVER = os.path.join(os.path.dirname(REAL), "wineserver")
+BUILTIN = os.environ.get("POCKETOP_WINE_BUILTIN", "/usr/lib/wine")
+INF = os.environ.get("POCKETOP_WINE_INF", "/usr/share/wine/wine.inf")
+HANGUL = os.environ.get("POCKETOP_WINE_HANGUL", "/usr/local/share/pocketop/wine-hangul")   # pocketop-wine-install 이 만든다
+OPENING = os.environ.get("POCKETOP_WINE_OPENING", "/run/pocketop/wine-opening")   # 앱이 보는 폴더 (앱의 wine/AndroidWineOpenings)
+# 어느 FEX 가 깔렸나 (pocketop-wine-install 이 적는다): "fex-emu-wine <판>" 이면 공식 PPA 의 것, "hangover <판>" 이면 Hangover 에 든 것
+FEX_MARK = os.environ.get("POCKETOP_WINE_FEX_MARK", "/var/lib/pocketop/wine-fex")
+CPUINFO = os.environ.get("POCKETOP_WINE_CPUINFO", "/proc/cpuinfo")   # 시험은 흉내를 준다
+STAMP, FEX_STAMP, LOCK = ".pocketop-wine", ".pocketop-fex", ".pocketop-wine.lock"
+TRAY_LOCK, TRAY_PID = ".pocketop-tray", ".pocketop-tray.pid"   # 도우미가 쥐는 잠금과, 다 쓴 뒤 이름을 바꿔 두는 번호 (tray.py)
+FEX_DLLS = ("aarch64-windows/libarm64ecfex.dll", "aarch64-windows/libwow64fex.dll")
+FEX_CACHE_MAX = 1 << 30   # 바이트. 번역 캐시가 이보다 커지면 다음에 열 때 비운다 (프로그램을 많이 쓰면 끝없이 는다)
+# 앱의 언어: Wine 프로그램의 LC_ALL 과 설정에 쓴다 (터미널 글은 언어와 상관없이 영어)
+KO = next((v for v in map(os.environ.get, ("POCKETOP_LANG", "LC_ALL", "LC_MESSAGES", "LANG")) if v), "").startswith("ko")
+
+
+def t(ko, en):
+    """터미널 글은 영어만 (기획서 결정 128): (한국어, 영어) 가운데 영어. 첫 인자는 옛 꼴이라 남아 있다 (읽지 않는다)"""
+    return en
+
+
+def fail(text):
+    sys.exit("wine: " + text)
+
+
+def environment(prefix):
+    """진짜 Wine 에 줄 환경"""
+    env = dict(os.environ, WINEPREFIX=prefix)
+    env.setdefault("WINEDEBUG", "-all")
+    # 없는 .NET(Wine Mono)과 브라우저(Gecko)를 받겠냐고 묻지 않게. 바로가기 만들기(winemenubuilder)는 켜 둔다: 메뉴·아이콘·창 짝짓기
+    env.setdefault("WINEDLLOVERRIDES", "mscoree,mshtml=")
+    env["FEX_APP_CONFIG_LOCATION"] = os.path.join(prefix, "fex-emu", "")   # x86 번역기가 ~/.config 에 빈 폴더를 남기지 않게
+    # x86 번역을 디스크에 남겨 둘째부터 빨리 뜬다 (FEX 2609 부터). 익명 코드(스스로 풀어 쓰는 코드)는 남기지 않는다:
+    # 그런 프로그램이 공식 FEX 2612.1 의 캐시 저장과 엉켜 멈춘 일이 알려져 있다 (DroidDeck 의 FEX 패치 0039·0047).
+    # Hangover 에 든 FEX(2608, 공식 FEX 를 받지 못했을 때)는 캐시를 모르므로 걸지 않는다
+    if new_fex():
+        env.setdefault("FEX_DISKCACHE", "1")
+        env.setdefault("FEX_DISKCACHEANONCACHING", "0")
+    env.pop("DISPLAY", None)   # Wayland 로만. X11 창에는 우리 입력기의 한글이 들어가지 않는다 (ADR-0008)
+    # Wine 은 데스크탑을 모르면 메뉴 항목을 만들지 않는다 (winemenubuilder 의 XDG 검사). 폰 터미널에서 깔아도 생기게
+    env.setdefault("XDG_CURRENT_DESKTOP", "KDE")
+    # 한글: 창이 포커스를 받을 때 배열과 입력기가 다투는 것을 피하는 배열 목록 (hangul-keyboards.py). 앱의 언어와 상관없이 늘
+    if os.path.isdir(HANGUL):
+        env["XKB_CONFIG_ROOT"] = HANGUL
+    if KO:
+        env["LC_ALL"] = "ko_KR.UTF-8"
+    # x64 프로그램이 싣고 오는 mimalloc-redirect 를 끈다. Wine 의 ucrtbase 에 _msize_base·_expand_base·_recalloc_base 가 없어
+    # redirect 가 반만 걸리고, Wine(arm64ec 의 ARM64 쪽)이 잡은 메모리를 mimalloc 의 free 가 풀다 죽는다 (Wine 버그 56227 과 같은 갈래,
+    # 12-20 S24U 에서 켬 9번 중 6번 죽음 → 끔 8번 중 0번). redirect 는 빠르게 하는 장치일 뿐이라 끄면 ucrtbase 의 할당기로 돈다.
+    # 뺄 수 있을 때: 깔리는 Hangover 의 ucrtbase 가 그 셋을 내보내고(winedump 로 본다), 이 값 없이 mimalloc.dll 을 싣는 프로그램이 안 죽을 때
+    env.setdefault("MIMALLOC_DISABLE_REDIRECT", "1")
+    # Qt 6.9 이후의 Windows 프로그램은 D3D 창의 다시 그리기를 vblank 스레드(QDxgiVSyncService)에 맡긴다. 그 스레드는
+    # IDXGIOutput::WaitForVBlank 가 실패하면 그리기를 청하지 않는데, Wine 의 것은 E_NOTIMPL 이라 첫 화면 뒤로 화면이 그대로다
+    # (입력은 들어간다, F-177). QT_D3D_NO_VBLANK_THREAD=1 이면 Qt 가 6.8 까지의 타이머 길로 돈다. Wine 은 유닉스 환경의 QT_* 를
+    # Windows 쪽에 넘기지 않으므로 WINE 을 앞에 붙인다 (Wine 이 떼고 넘긴다). Qt 가 아닌 프로그램에는 아무 일도 없다.
+    # 뺄 수 있을 때: 상류 Wine MR 10246(WaitForVBlank 구현)이 깔리는 Hangover 에 들어와 WINEDEBUG=+dxgi 에 "WaitForVBlank … stub" 이 없을 때
+    # 목록: docs/UPSTREAM.md U-20
+    env.setdefault("WINEQT_D3D_NO_VBLANK_THREAD", "1")
+    graphics(env)
+    return env
+
+
+def sve_usable():
+    """커널이 이 CPU 의 SVE 명령을 열어 주나 (/proc/cpuinfo 의 Features 에 sve)"""
+    try:
+        with open(CPUINFO, encoding="utf-8", errors="replace") as f:
+            for line in f:
+                if line.startswith("Features") and "sve" in line.partition(":")[2].split():
+                    return True
+    except OSError:
+        pass
+    return False
+
+
+def cpu_driver():
+    """CPU 로 그릴 Mesa 드라이버. llvmpipe 는 커널의 Features 가 아니라 CPU 이름(cortex-a520·a720·x4 는 SVE2 를 뜻함)을 보고
+    SVE 명령을 만든다: 커널이 SVE 를 열어 주지 않는 폰(12-20 S24U, SM8650)에서는 GL 문맥을 만들자마자 SIGILL 로 죽는다
+    (Wine 없이 es2gears_wayland 도 끝 132). 그래서 커널이 sve 를 내보일 때만 llvmpipe, 아니면 느려도 죽지 않는 softpipe.
+    SVE 가 없는 옛 CPU 도 softpipe 가 된다: CPU 그리기는 사람이 고른 길이고 빠르기보다 죽지 않는 쪽을 택한다"""
+    return "llvmpipe" if sve_usable() else "softpipe"
+
+
+def graphics(env):
+    """그리기. 기본은 GPU: 데스크탑과 같은 zink(OpenGL) → Turnip(Vulkan). 12-20 S24U 에서 Qt6·D3D 를 쓰는 x64 프로그램의 창이 zink 로 떴다.
+    데스크탑 밖(폰 터미널)에서 불러도 같게 zink 를 기본으로 준다: 아무것도 주지 않으면 Mesa 가 소프트웨어(llvmpipe)로 물러나 위처럼 죽을 수 있다.
+    POCKETOP_WINE_GPU=0 이면 CPU (cpu_driver). 데스크탑의 안전 모드처럼 이미 llvmpipe 를 고른 환경에서도 SVE 를 못 쓰면 softpipe 로"""
+    if os.environ.get("POCKETOP_WINE_GPU") == "0":
+        for k in ("MESA_LOADER_DRIVER_OVERRIDE", "LIBGL_KOPPER_DRI2"):
+            env.pop(k, None)
+        env.update(LIBGL_ALWAYS_SOFTWARE="1", GALLIUM_DRIVER=cpu_driver(), VK_DRIVER_FILES="/dev/null", VK_ICD_FILENAMES="/dev/null")
+        return
+    if env.get("LIBGL_ALWAYS_SOFTWARE") != "1":
+        env.setdefault("MESA_LOADER_DRIVER_OVERRIDE", "zink")
+        env.setdefault("GALLIUM_DRIVER", "zink")
+        env.setdefault("LIBGL_KOPPER_DRI2", "true")
+    if env.get("GALLIUM_DRIVER") == "llvmpipe" and not sve_usable():
+        env["GALLIUM_DRIVER"] = "softpipe"
+
+
+def new_fex():
+    """공식 PPA 의 FEX(fex-emu-wine)가 깔렸나"""
+    try:
+        with open(FEX_MARK, encoding="utf-8") as f:
+            return f.read().split()[:1] == ["fex-emu-wine"]
+    except OSError:
+        return False
+
+
+def settings(korean):
+    """레지스트리에 넣을 것"""
+    out = ["Windows Registry Editor Version 5.00", "",
+           r"[HKEY_CURRENT_USER\Software\Wine\Drivers]", '"Graphics"="wayland"', "",
+           # 메뉴·아이콘은 만들되 .chm·.reg 같은 파일 연결('다음으로 열기')은 만들지 않는다
+           r"[HKEY_CURRENT_USER\Software\Wine\FileOpenAssociations]", '"Enable"="N"', "",
+           # Wayland 에서는 Wine 의 트레이가 작은 창으로 따로 떠 있다: 끄고, 아이콘은 tray.py 가 KDE 의 트레이에 둔다
+           r"[HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Policies\Explorer]", '"NoTrayItemsDisplay"=dword:00000001', "",
+           # 한국어 윈도우는 앱의 언어가 한국어일 때만
+           r"[HKEY_LOCAL_MACHINE\System\CurrentControlSet\Control\Nls\Language]",
+           '"InstallLanguage"="%s"' % ("0412" if korean else "0409"), '"Default"="%s"' % ("0412" if korean else "0409"), "",
+           # Wine 에 든 글꼴에는 한글이 없다. 글꼴 바꾸기는 늘 (영어 윈도우에서도 한글 이름·글이 네모로 나오지 않게)
+           r"[HKEY_LOCAL_MACHINE\Software\Microsoft\Windows NT\CurrentVersion\FontSubstitutes]"]
+    out += ['"%s"="NanumGothic"' % f for f in ("MS Shell Dlg", "MS Shell Dlg 2", "Gulim", "Tahoma", "Malgun Gothic", "맑은 고딕", "굴림")] + [""]
+    # 창 제목과 메뉴는 Wine 에 든 Tahoma 로 그리는데 한글이 없다 (있는 글꼴이라 위의 바꿈이 듣지 않는다): LOGFONTW 로 글꼴을 준다
+    font = struct.pack("<5i8B64s", -12, 0, 0, 0, 400, 0, 0, 0, 1, 0, 0, 0, 0, "NanumGothic".encode("utf-16-le"))
+    out += [r"[HKEY_CURRENT_USER\Control Panel\Desktop\WindowMetrics]"]
+    out += ['"%s"=hex:%s' % (f, font.hex(",")) for f in ("CaptionFont", "SmCaptionFont", "MenuFont", "StatusFont", "MessageFont")] + [""]
+    return "\r\n".join(out)
+
+
+def builtin(prefix):
+    """폴더에 복사된 Wine 의 파일마다 (자리, 패키지의 원본)"""
+    for name, arch in (("system32", "aarch64-windows"), ("syswow64", "i386-windows")):
+        d = os.path.join(prefix, "drive_c/windows", name)
+        if os.path.isdir(d):
+            for f in os.listdir(d):
+                yield os.path.join(d, f), os.path.join(BUILTIN, arch, f)
+
+
+def stop(prefix):
+    """그 폴더에서 도는 것을 모두 끝낸다"""
+    if not os.path.isdir(prefix) or not os.path.exists(SERVER):
+        return
+    env = dict(os.environ, WINEPREFIX=prefix)
+    subprocess.run([SERVER, "-k"], env=env, stderr=subprocess.DEVNULL)
+    try:
+        subprocess.run([SERVER, "-w"], env=env, stderr=subprocess.DEVNULL, timeout=20)
+    except subprocess.TimeoutExpired:
+        subprocess.run([SERVER, "-k9"], env=env, stderr=subprocess.DEVNULL)
+
+
+def run(env, fresh, *args, limit=900):
+    if subprocess.run([REAL, *args], env=env, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, timeout=limit).returncode:
+        fail(t("Wine 이 실패했어요: ", "Wine failed: ") + " ".join(args))
+    # 새 폴더면 뒷정리가 끝나기를 기다린다. 쓰던 폴더면 기다리지 않고 끝낸다: 윈도우가 켜질 때 뜨게 해 둔 프로그램이
+    # 같이 떠서 스스로 끝나지 않는다. 끝낼 때 wineserver 가 레지스트리를 적는다
+    if fresh:
+        subprocess.run([SERVER, "-w"], env=env, timeout=limit)
+    else:
+        stop(env["WINEPREFIX"])
+
+
+def wanted():
+    """맞춘 폴더의 표시: "<판> <wine.inf 의 시각> <크기> <한국어>". 맨 앞의 수는 setup() 의 판이다: 고치면 올린다.
+    Wine 의 판이 바뀌면 wine.inf 가 바뀐다. 5: Wine 의 파일을 패키지로 잇는 링크를 더는 만들지 않고 있던 것을 복사본으로 바꾼다"""
+    st = os.stat(INF)
+    return "5 %d %d %s\n" % (st.st_mtime, st.st_size, KO)
+
+
+def later(prefix, old, want):
+    """Wine 의 판은 그대로인데 (앱의 언어나 맞추는 법만 바뀜) 그 폴더에 사람이 띄운 프로그램이 돌면 이번에는 맞추지 않는다.
+    맞추려면 그 프로그램을 모두 끝내야 한다. 다음에 그 폴더에 아무것도 돌지 않을 때 맞춘다"""
+    old, want = old.split(), want.split()
+    return len(old) == 4 and old[1:3] == want[1:3] and bool(programs.programs(prefix))
+
+
+def prepare(prefix, env):
+    """윈도우 환경을 만들거나 맞춘다. 맞으면 바로 끝난다. 둘이 같이 불려도 하나만 맞춘다 (잠금)"""
+    if not os.path.exists(INF) or not os.path.exists(REAL):
+        fail(t("Wine 이 깔려 있지 않아요. 폰 알림이나 홈의 데스크톱 타일에서 'Windows 프로그램 준비' 를 다시 시도해 주세요",
+                "Wine isn’t installed. Retry ‘Windows program setup’ from the phone notification or the desktop tile on Home"))
+    want, stamp = wanted(), os.path.join(prefix, STAMP)
+
+    def read():
+        try:
+            with open(stamp, encoding="utf-8") as f:
+                return f.read()
+        except OSError:
+            return ""
+
+    def done():
+        old = read()
+        if old == want:
+            return True
+        if old and later(prefix, old, want):
+            print(t("wine: 이 폴더에 떠 있는 프로그램이 있어 윈도우 환경은 다음에 맞춥니다: ",
+                    "wine: programs are running in this folder, so the Windows environment will be updated next time: ") + prefix,
+                  file=sys.stderr, flush=True)
+            return True
+        return False
+    if done():
+        return
+    os.makedirs(prefix, exist_ok=True)
+    with open(os.path.join(prefix, LOCK), "a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        if done():   # 기다리는 동안 다른 것이 맞췄다
+            return
+        print(t("wine: 윈도우 환경을 맞추는 중 (처음에는 1분쯤): ", "wine: preparing the Windows environment (about a minute the first time): ") + prefix,
+              file=sys.stderr, flush=True)
+        # 하다가 끝내라는 신호를 받으면 띄운 것까지 끝낸다. 다 했다는 표시가 없으므로 다음에 이어서 맞춘다
+        signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))
+        try:
+            setup(prefix, env)
+        except SystemExit:
+            stop(prefix)
+            raise
+        signal.signal(signal.SIGTERM, signal.SIG_DFL)
+        with open(stamp, "w", encoding="utf-8") as f:
+            f.write(want)
+
+
+def setup(prefix, env):
+    fresh = not os.path.exists(os.path.join(prefix, "system.reg"))
+    if not fresh:
+        stop(prefix)
+    # 링크를 남긴 채 맞추면 Wine 이 링크 너머 패키지의 파일에 쓴다. 없으면 Wine 이 뜨지 못하므로 지금 판의 것으로 채워 둔다
+    for p, source in list(builtin(prefix)):
+        if os.path.islink(p):
+            if os.path.isfile(source):
+                shutil.copy2(source, p + ".new")
+                os.replace(p + ".new", p)
+            else:
+                os.unlink(p)
+    # 새 폴더를 맞추는 동안에는 바로가기 만들기를 끈다: Wine 은 세션마다 처음에 wineboot 로 "winemenubuilder -a -r" 을 돌리는데,
+    # 아래의 레지스트리(파일 연결 끄기)가 들어가기 전이면 '다음으로 열기' 항목을 만든다 (regedit 의 세션도 그렇다).
+    # 그 뒤로는 켜 둔다 (메뉴·아이콘·창 짝짓기). 레지스트리가 들어간 뒤의 세션은 파일 연결을 건너뛴다
+    boot = dict(env, WINEDLLOVERRIDES=env["WINEDLLOVERRIDES"] + ";winemenubuilder.exe=d") if fresh else env
+    run(boot, fresh, "wineboot", "-i" if fresh else "-u")
+    reg = os.path.join(prefix, "pocketop.reg")
+    with open(reg, "w", encoding="utf-16", newline="") as f:
+        f.write(settings(KO))
+    run(boot, fresh, "regedit", "/S", reg)
+    os.unlink(reg)
+    # Wine 이 폴더마다 복사한 제 파일(수백 MB)은 그대로 둔다. 패키지로 잇는 링크로 바꾸면 설치 프로그램이 system32 의 dll 을
+    # 덮을 때 링크 너머 패키지의 파일(/usr/lib/wine)을 덮는다: 게스트는 uid 0 이라 막는 것이 없다 (리뷰 12-20)
+    # 바탕화면은 폴더 안에 둔다: 설치 프로그램이 만든 바로가기가 사람의 바탕화면에 남지 않게 (메뉴 항목은 생긴다)
+    users = os.path.join(prefix, "drive_c/users")
+    for user in os.listdir(users):
+        desktop = os.path.join(users, user, "Desktop")
+        if os.path.islink(desktop):
+            os.unlink(desktop)
+            os.mkdir(desktop)
+
+
+def fex_cache(prefix):
+    """x86 번역 캐시(폴더 안의 AppData/Local/fex-emu/DiskCache)를 FEX 의 판에 맞춘다.
+    FEX 는 캐시를 CPU·설정으로만 가르고 FEX 의 빌드로는 가르지 않는다: 다른 빌드가 남긴 것을 읽으면 프로그램이 죽을 수 있다"""
+    sizes = []
+    for f in FEX_DLLS:
+        try:
+            st = os.stat(os.path.join(BUILTIN, f))
+            sizes.append("%s %d %d" % (f, st.st_size, st.st_mtime))
+        except OSError:
+            sizes.append(f + " -")
+    want, stamp = "\n".join(sizes) + "\n", os.path.join(prefix, FEX_STAMP)
+    caches = []
+    users = os.path.join(prefix, "drive_c/users")
+    if os.path.isdir(users):
+        caches = [c for c in (os.path.join(users, u, "AppData/Local/fex-emu/DiskCache") for u in os.listdir(users)) if os.path.isdir(c)]
+    try:
+        with open(stamp, encoding="utf-8") as f:
+            same = f.read() == want
+    except OSError:
+        same = False
+    size = sum(os.path.getsize(os.path.join(d, n)) for c in caches for d, _, names in os.walk(c) for n in names) if same else 0
+    if same and size <= FEX_CACHE_MAX:
+        return
+    for c in caches:
+        shutil.rmtree(c, ignore_errors=True)
+    with open(stamp + ".new", "w", encoding="utf-8") as f:
+        f.write(want)
+    os.replace(stamp + ".new", stamp)
+
+
+def launched(args):
+    """띄우는 프로그램의 (보일 이름, 바로 띄우나). 프로그램을 띄우는 부름이 아니면 None.
+    바로 띄우나: 이 프로세스가 그 프로그램이 된다. 아니면(start, .lnk·.msi 처럼 실행 파일이 아닌 것) Wine 의 start 가 띄우고 곧 끝난다"""
+    a = list(args)
+    if not a or a[0].startswith("-"):
+        return None
+    via = re.split(r"[\\/]", a[0])[-1].lower() in ("start", "start.exe")   # 메뉴 항목은 C:\windows\command\start.exe
+    if via:
+        a.pop(0)
+        while a and a[0].startswith("/"):
+            option = a.pop(0).lower()
+            if option == "/unix":   # 뒤는 리눅스의 경로
+                break
+            if option in ("/d", "/affinity", "/node", "/machine") and a:
+                a.pop(0)
+    if not a:
+        return None
+    name = re.split(r"[\\/]", a[0])[-1]
+    stem, ext = os.path.splitext(name)
+    return stem or name, not via and ext.lower() in ("", ".exe", ".com")
+
+
+def desktop(env):
+    """데스크탑(Plasma)에서 불렸나"""
+    return bool(env.get("WAYLAND_DISPLAY") and env.get("DBUS_SESSION_BUS_ADDRESS"))
+
+
+def spawn(env, *argv, log=os.devnull):
+    """이 프로세스의 자식이 아니게 띄운다 (exec 뒤의 Wine 이 거두지 않는다)"""
+    with open(log, "w") as out:
+        subprocess.Popen([sys.executable or "python3", *argv], env=env, start_new_session=True,
+                         stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT, close_fds=True)
+
+
+def opening(env, args):
+    """데스크탑에서 프로그램을 띄우는 부름이면 '여는 중' 을 맡긴다. 폴더를 맞추기 전에 부른다: 처음 준비가 가장 길다"""
+    what = launched(args)
+    # 터미널에서 띄운 것은 알리지 않는다: 사람이 터미널을 보고 있고, 창 없는 프로그램(cmd)이 많다
+    if what and desktop(env) and os.path.isdir(OPENING) and not (sys.stdin and sys.stdin.isatty()):
+        spawn(env, os.path.join(HERE, "opening.py"), str(os.getpid()), what[0], "1" if what[1] else "0")
+
+
+def tray_pid(prefix):
+    """도는 도우미의 프로세스 번호. 번호 파일이 없거나 그 번호가 그 폴더의 도우미가 아니면 None (끝난 도우미가 남긴 번호를 다른 프로세스가 받았을 수 있다)"""
+    try:
+        with open(os.path.join(prefix, TRAY_PID), encoding="ascii") as f:
+            pid = int(f.read().strip())
+        with open("/proc/%d/cmdline" % pid, "rb") as f:
+            argv = f.read().split(b"\0")
+    except (OSError, ValueError):
+        return None
+    tray = os.path.join(HERE, "tray.py").encode()
+    return pid if pid > 0 and tray in argv and prefix.encode() in argv else None
+
+
+def helpers(prefix, env):
+    """데스크탑에서 불렸을 때만: 폴더의 도우미"""
+    if not desktop(env):
+        return
+    try:
+        with open(os.path.join(prefix, TRAY_LOCK), "a+") as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            fcntl.flock(lock, fcntl.LOCK_UN)
+        spawn(env, os.path.join(HERE, "tray.py"), prefix, log=os.path.join(prefix, ".pocketop-tray.log"))
+    except BlockingIOError:   # 이미 돈다: 새로 띄운 프로그램이 창을 앞으로 부르게 해 달라고 알린다
+        pid = tray_pid(prefix)
+        if pid:   # 0 이면 kill 이 이 프로세스의 묶음 전부에 보낸다
+            try:
+                os.kill(pid, signal.SIGUSR1)
+            except OSError:
+                pass
+
+
+def main(argv):
+    name = os.path.basename(sys.argv[0])
+    prefix = os.path.abspath(os.environ.get("WINEPREFIX") or os.path.join(os.path.expanduser("~"), ".wine"))
+    if argv[:1] in (["--version"], ["--help"]) or not argv:
+        os.execv(REAL, [name] + argv)
+    env = environment(prefix)
+    opening(env, argv)
+    prepare(prefix, env)
+    fex_cache(prefix)
+    helpers(prefix, env)
+    os.execve(REAL, [REAL] + argv, env)
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])

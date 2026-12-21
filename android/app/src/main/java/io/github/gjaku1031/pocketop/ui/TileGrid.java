@@ -25,21 +25,27 @@ import java.util.Map;
 /** 스트림덱 같은 정사각형 아이콘 타일 격자. 타일 크기는 화면에 맞춰 가장 크게. */
 public class TileGrid extends View {
     /**
-     * 폰 화면의 지금 색 ({@link PocketopColors}). 테마가 바꾸므로 (#43) 다른 static final 에 베껴 두지 않는다. 바뀌면 폰 화면을 새로 세운다.
+     * 폰 화면의 지금 색 ({@link PocketopColors}). 테마가 바꾸므로 다른 static final 에 베껴 두지 않는다. 바뀌면 폰 화면을 새로 세운다.
      * 폰 화면 밖의 화면(허용 확인창, 모달, 모니터)은 {@link Palette} 를 쓴다. BAR 와 BORDER 는 0 이면 칠하지 않는다
      */
     public static int BG, BAR, BORDER, TILE, PRESSED, BUTTON, TEXT, SUB, NOTE, ON,
             /** 사용자가 할 일이 있음 (주황): 폰 머리줄의 알릴 것 */
             WARN, CAUTION, BAD, SPECIAL,
             /** 타일 아이콘 기본 색 */
-            ACCENT;
+            ACCENT,
+            /** 떠 있는 창(ⓘ 말풍선)의 면과 얇은 테두리: 카드보다 한 단계 밝고 글 대비 4.5 이상 ({@link PocketopColors#popup}) */
+            POPUP, POPUP_EDGE;
 
     /** 테두리의 가장 가는 굵기 (px) */
     private static final int LINE = 3;
 
     static { wear(PocketopColors.of(Map.of(), Palette.CRUST)); }
 
-    /** 이 색으로 그린다. 메인 스레드에서, 폰 화면을 세우기 전에 */
+    /**
+     * 이 색으로 그린다. 메인 스레드에서, 폰 화면을 세우기 전에
+     *
+     * @param c 화면 색 벌
+     */
     public static void wear(PocketopColors c) {
         BG = c.get(PocketopColors.Shade.BACKGROUND);
         BAR = c.get(PocketopColors.Shade.BAR);
@@ -56,9 +62,17 @@ public class TileGrid extends View {
         BAD = c.get(PocketopColors.Shade.BAD);
         SPECIAL = c.get(PocketopColors.Shade.SPECIAL);
         ACCENT = c.get(PocketopColors.Shade.ACCENT);
+        POPUP = PocketopColors.popup(TILE, TEXT);
+        POPUP_EDGE = PocketopColors.popupEdge(POPUP, TEXT);
     }
 
-    /** 폰 화면의 카드 바탕. 테마에 테두리 색이 있으면 타일처럼 두른다 */
+    /**
+     * 폰 화면의 카드 바탕. 테마에 테두리 색이 있으면 타일처럼 두른다
+     *
+     * @param color  바탕색 0xAARRGGBB
+     * @param radius 모서리 반지름 (px)
+     * @return 바탕
+     */
     public static GradientDrawable card(int color, float radius) {
         GradientDrawable d = new GradientDrawable();
         d.setColor(color);
@@ -67,56 +81,114 @@ public class TileGrid extends View {
         return d;
     }
 
+    /** 타일 하나: 격자가 그리고 누름을 알리는 단위. 홈과 페이지의 타일을 짓는 쪽이 만든다. */
     public static class Tile {
         public final String id, icon, label;
         public boolean on;           // 켜짐 표시 (초록 테두리·아이콘)
         public boolean dim;          // 눌러도 아무 일 없음 (우분투 없음, 고른 장치가 빠짐)
         public String sub;           // 라벨 아래 작은 글씨
-        /** 아이콘 색 (0 = 기본 {@link #ACCENT}·켜짐·흐림 색). 종료 타일의 빨간 전원 (#496) */
+        /** 아이콘 색 (0 = 기본 {@link #ACCENT}·켜짐·흐림 색). 종료 타일의 빨간 전원 */
         public int color;
-        /** 사용자가 답할 것이 있음: 테두리·아이콘·배지가 {@link #WARN} (#27) */
+        /** 사용자가 답할 것이 있음: 테두리·아이콘·배지가 {@link #WARN} */
         public boolean alert;
         /** 오른쪽 위 배지의 글 (null = 없음) */
         public String badge;
-        /** 확장이 붙인 타일: 앱의 타일과 눈으로 갈리게 점선 테두리를 두른다 (#40, 규격 3.5) */
-        public boolean guest;
         /** 글자 아이콘 대신 제 색대로 그릴 그림의 이름 ({@link Pictures}). 그림이 없으면 {@link #icon} 을 그린다 */
         public String picture;
         /** 사람이 고른 아이콘 이미지의 이름 ({@link Images}, 사용자 12-15). 있으면 {@link #picture}·{@link #icon} 대신 그린다. 라벨은 그대로다 */
         public String image;
         /** 타일을 지은 쪽이 누름을 가를 때 다시 볼 것 (null = id 로 가른다) */
         public Object source;
+        /**
+         * 타일을 만든다. 그림·부제 같은 나머지는 필드로 채운다.
+         *
+         * @param id    누름을 가르는 열쇠 (빈 글이면 빈칸)
+         * @param icon  아이콘 글리프
+         * @param label 이름
+         */
         public Tile(String id, String icon, String label) { this.id = id; this.icon = icon; this.label = label; }
 
-        /** 빈칸: 자리만 있고 그리지도 눌리지도 않는다. 끄는 동안 놓을 자리로 보인다 */
+        /**
+         * 빈칸: 자리만 있고 그리지도 눌리지도 않는다. 끄는 동안 놓을 자리로 보인다
+         *
+         * @return 빈칸 타일
+         */
         public static Tile blank() { return new Tile("", "", ""); }
 
+        /**
+         * 빈칸인지.
+         *
+         * @return id 가 빈 글이면 참
+         */
         public boolean isBlank() { return id.isEmpty(); }
     }
 
-    public interface Listener { void onTile(Tile t); }
+    /** 타일을 짧게 누름을 듣는 쪽 (메인 스레드). */
+    public interface Listener {
+        /**
+         * 타일을 짧게 눌렀다.
+         *
+         * @param t 누른 타일 (빈칸은 오지 않는다)
+         */
+        void onTile(Tile t);
+    }
 
     /** 꾹 눌러 끈 타일을 그 칸에 놓음 (빈칸도 센 번호). 새 자리를 저장하고 {@link #set} 으로 다시 그리는 것은 듣는 쪽이다 */
     public interface Mover {
+        /**
+         * 든 타일을 다른 칸에 놓았다.
+         *
+         * @param t  옮긴 타일
+         * @param to 놓은 칸 번호 (빈칸도 센다)
+         */
         void onMove(Tile t, int to);
-        /** 꾹 눌러 들었다. 아직 놓지 않았다 */
+        /**
+         * 꾹 눌러 들었다. 아직 놓지 않았다
+         *
+         * @param t 든 타일
+         */
         default void onLift(Tile t) { }
-        /** 꾹 눌러 들었다가 제자리에 놓았다 */
+        /**
+         * 꾹 눌러 들었다가 제자리에 놓았다
+         *
+         * @param t 든 타일
+         */
         default void onStay(Tile t) { }
     }
 
-    /** 빈칸을 짧게 누름 (즐겨찾기 타일 만들기, #157). cell 은 칸 번호 */
-    public interface Adder { void onAdd(int cell); }
+    /** 빈칸을 짧게 누름 (즐겨찾기 타일 만들기) */
+    public interface Adder {
+        /**
+         * 빈칸을 짧게 눌렀다.
+         *
+         * @param cell 칸 번호 (0부터, 빈칸도 센 번호)
+         */
+        void onAdd(int cell);
+    }
 
-    /** {@link Tile#picture} 의 그림. 그릴 때마다 부르므로 바로 답한다. 없거나 아직 읽지 못했으면 null */
-    public interface Pictures { android.graphics.Bitmap get(String name); }
+    /** {@link Tile#picture} 의 그림. 그릴 때마다 부르므로 바로 답한다 */
+    public interface Pictures {
+        /**
+         * 그림을 찾는다.
+         *
+         * @param name {@link Tile#picture} 의 이름
+         * @return 그림, 없거나 아직 읽지 못했으면 null
+         */
+        android.graphics.Bitmap get(String name);
+    }
 
     /**
      * {@link Tile#image} 의 그림. 그릴 때마다 부르므로 바로 답한다. 없거나 아직 읽지 못했으면 null.
      * 움직이는 그림은 {@link Animatable} 인 Drawable 이다: 언제 움직일지는 이 격자가 정한다 (보일 때만)
      */
     public interface Images {
-        /** @param px 그릴 칸의 한 변: 읽는 쪽은 이 크기로 줄여 읽어 메모리를 아낀다 */
+        /**
+         * 그 이름의 그림을 바로 돌려준다 (그릴 때마다 부른다).
+         *
+         * @param name 고른 이미지의 이름
+         * @param px   그릴 칸의 한 변: 읽는 쪽은 이 크기로 줄여 읽어 메모리를 아낀다
+         * @return 그림, 없거나 아직 읽지 못했으면 null
+         */
         Drawable get(String name, int px);
     }
 
@@ -126,7 +198,7 @@ public class TileGrid extends View {
     private Mover mover;
     /** null 이면 빈칸은 눌리지 않고 아무것도 그리지 않는다 */
     private Adder adder;
-    /** 폰 화면의 오른쪽 칸을 껐다 (#140) */
+    /** 폰 화면의 오른쪽 칸을 껐다 */
     private boolean wide;
     private Pictures pictures = name -> null;
     private Images images = (name, px) -> null;
@@ -140,9 +212,6 @@ public class TileGrid extends View {
             label = new Paint(Paint.ANTI_ALIAS_FLAG), stroke = new Paint(Paint.ANTI_ALIAS_FLAG);
     /** 제 색대로 그리는 그림 */
     private final Paint plain = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
-    /** 확장 표시의 점선: 타일 크기가 바뀔 때만 새로 */
-    private android.graphics.PathEffect dashes;
-    private float dashFor;
     private final RectF imgDst = new RectF();
     private final List<RectF> rects = new ArrayList<>();
     private float[][] cells = new float[0][];
@@ -153,6 +222,12 @@ public class TileGrid extends View {
     /** 든 타일을 그리는 자리 */
     private final RectF carried = new RectF();
 
+    /**
+     * 타일 격자를 만든다. 타일은 {@link #set} 으로 준다.
+     *
+     * @param c        그릴 화면의 Context
+     * @param iconFace 아이콘 글리프의 글꼴
+     */
     public TileGrid(Context c, Typeface iconFace) {
         super(c);
         icon.setTypeface(iconFace);
@@ -163,24 +238,65 @@ public class TileGrid extends View {
     }
 
 
+    /**
+     * 짧은 누름을 들을 쪽을 단다.
+     *
+     * @param l 들을 쪽, 없으면 null
+     */
     public void setListener(Listener l) { listener = l; }
+    /**
+     * 꾹 눌러 옮기기를 들을 쪽을 단다. 없으면 옮기지 못한다.
+     *
+     * @param m 들을 쪽, 없으면 null
+     */
     public void setMover(Mover m) { mover = m; }
+    /**
+     * 빈칸 누름을 들을 쪽을 단다.
+     *
+     * @param a 들을 쪽, 없으면 null
+     */
     public void setAdder(Adder a) { adder = a; }
-    /** 폰 화면의 오른쪽 칸을 껐으면 참: 타일의 크기는 그대로 두고 한 줄에 더 놓는다 */
+    /**
+     * 폰 화면의 오른쪽 칸을 껐으면 참: 타일의 크기는 그대로 두고 한 줄에 더 놓는다
+     *
+     * @param w 오른쪽 칸을 껐으면 참
+     */
     public void setWide(boolean w) {
         if (wide == w) return;
         wide = w;
         layoutTiles();
         invalidate();
     }
+    /**
+     * 타일 그림({@link Tile#picture})을 꺼낼 곳을 준다.
+     *
+     * @param p 꺼낼 곳, 없으면 null
+     */
     public void setPictures(Pictures p) { pictures = p; }
+    /**
+     * 고른 아이콘 이미지({@link Tile#image})를 꺼낼 곳을 주고 다시 그린다.
+     *
+     * @param i 꺼낼 곳, 없으면 null
+     */
     public void setImages(Images i) { images = i; invalidate(); }
-    /** 지금 타일 한 변 (px). 아직 자리를 잡지 않았으면 0 */
+    /**
+     * 지금 타일 한 변 (px). 아직 자리를 잡지 않았으면 0
+     *
+     * @return 한 변 (px), 아직 모르면 0
+     */
     public int tileSize() { return rects.isEmpty() ? 0 : Math.round(rects.get(0).width()); }
-    /** 새 타일. 크기를 알면 자리도 바로 다시 잡는다: 다시 그리기 직후의 누름이 옛 자리(또는 빈 자리)에 맞지 않게 */
+    /**
+     * 새 타일. 크기를 알면 자리도 바로 다시 잡는다: 다시 그리기 직후의 누름이 옛 자리(또는 빈 자리)에 맞지 않게
+     *
+     * @param t 그릴 타일들 (칸 차례, 빈칸 포함)
+     */
     public void set(List<Tile> t) { tiles.clear(); tiles.addAll(t); layoutTiles(); touch.tiles(ids()); requestLayout(); invalidate(); }
 
-    /** 지금 그린 타일을 글로 (디버그 {@code gui page} 의 답: 실기에서 페이지마다 떠 견준다, #482). 캔버스에 그려서 uiautomator 로는 안 보인다 */
+    /**
+     * 지금 그린 타일을 글로 (디버그 {@code gui page} 의 답: 실기에서 페이지마다 떠 견준다). 캔버스에 그려서 uiautomator 로는 안 보인다
+     *
+     * @return 타일마다 한 줄
+     */
     public String describe() { return describe(tiles); }
 
     private List<String> ids() {
@@ -211,7 +327,6 @@ public class TileGrid extends View {
             if (t.dim) state.add("흐림");
             if (t.alert) state.add("강조");
             if (t.badge != null) state.add("배지 " + t.badge);
-            if (t.guest) state.add("확장");
             if (t.image != null) state.add("이미지");
             String icon = t.icon == null || t.icon.isEmpty() ? "-" : String.format("U+%04X", t.icon.codePointAt(0));
             b.append(t.id).append('|').append(icon).append('|').append(t.label).append('|').append(t.sub == null ? "-" : t.sub).append('|').append(state.isEmpty() ? "-" : String.join("·", state));
@@ -235,7 +350,7 @@ public class TileGrid extends View {
 
     @Override protected void onSizeChanged(int w, int h, int ow, int oh) { layoutTiles(); }
 
-    /** 타일 안쪽 여백 (타일 한 변에 대한 비율): 라벨·작은 글씨가 이 안에만 그려진다 (#448) */
+    /** 타일 안쪽 여백 (타일 한 변에 대한 비율): 라벨·작은 글씨가 이 안에만 그려진다 */
     private static final float TEXT_INSET = 0.08f;
     /** 그림 아이콘의 정사각형 칸: 한 변과 가운데 높이 (타일 한 변에 대한 비율). 글자 아이콘(글자 크기 0.36)만 하게 */
     private static final float ICON_BOX = 0.36f, ICON_MIDDLE = 0.37f;
@@ -243,11 +358,11 @@ public class TileGrid extends View {
     private static final float IMAGE_CORNER = 0.22f;
     /** 든 타일은 이만큼 크게 그린다: 손가락 둘레로 보이게 */
     private static final float LIFT_SCALE = 1.12f;
-    /** 흐르는 글의 속도: 초당 글자 크기의 몇 배만큼 (읽을 수 있게 천천히, #448) */
+    /** 흐르는 글의 속도: 초당 글자 크기의 몇 배만큼 (읽을 수 있게 천천히) */
     private static final float FLOW_EM_PER_SEC = 2.5f;
 
     /**
-     * 라벨 한 줄을 그린다. 타일 안쪽 너비에 들어가면 가운데에, 조금 넘치면 글자를 줄여서, 그래도 넘치면 안쪽으로 잘라 옆으로 흐르게 (#448, #27).
+     * 라벨 한 줄을 그린다. 타일 안쪽 너비에 들어가면 가운데에, 조금 넘치면 글자를 줄여서, 그래도 넘치면 안쪽으로 잘라 옆으로 흐르게.
      * @return 다음에 다시 그릴 때까지 남은 ms: 흐르는 중이면 0, 멈춤 중이면 멈춤이 끝날 때까지, 흐르지 않으면 -1
      */
     private long drawLine(Canvas c, String text, RectF r, float y, long now) {
@@ -284,15 +399,6 @@ public class TileGrid extends View {
             stroke.setColor(t.alert ? WARN : t.on ? ON : BORDER);
             stroke.setStrokeWidth(Math.max(LINE, s * 0.025f));
             c.drawRoundRect(r.left + 2, r.top + 2, r.right - 2, r.bottom - 2, rad, rad, stroke);
-        }
-        if (t.guest && !t.on && !t.alert) {
-            float w = Math.max(2, s * 0.015f);
-            stroke.setColor(SUB);
-            stroke.setStrokeWidth(w);
-            if (dashes == null || dashFor != s) { dashFor = s; dashes = new android.graphics.DashPathEffect(new float[]{s * 0.05f, s * 0.035f}, 0); }
-            stroke.setPathEffect(dashes);
-            c.drawRoundRect(r.left + w, r.top + w, r.right - w, r.bottom - w, rad, rad, stroke);
-            stroke.setPathEffect(null);
         }
         int fg = t.dim ? SUB : t.alert ? WARN : t.on ? ON : t.color != 0 ? t.color : ACCENT;
         icon.setColor(fg);
@@ -447,7 +553,7 @@ public class TileGrid extends View {
         }
         settleMoving();
         // 흐르는 글이 있을 때만 다시 그린다: 흐르는 중이면 다음 프레임, 처음·끝 멈춤 중이면 멈춤이 끝날 때 한 번.
-        // 흐르는 글이 없으면 다시 그리기 0번 (#448)
+        // 흐르는 글이 없으면 다시 그리기 0번
         if (redraw == 0) postInvalidateOnAnimation();
         else if (redraw > 0) postInvalidateDelayed(redraw);
     }

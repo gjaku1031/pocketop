@@ -20,7 +20,7 @@ import android.widget.Toast;
 
 import io.github.gjaku1031.pocketop.R;
 import io.github.gjaku1031.pocketop.capability.Api;
-import io.github.gjaku1031.pocketop.connectrace.DoorAuth;
+import io.github.gjaku1031.pocketop.door.DoorAuth;
 import io.github.gjaku1031.pocketop.input.KeyLocations;
 import io.github.gjaku1031.pocketop.input.KeyStroke;
 import io.github.gjaku1031.pocketop.pacesetter.MonitorPacesetter;
@@ -46,7 +46,7 @@ import java.util.concurrent.Executors;
  * Activity 의 창이라, Activity 가 없으면 모니터에 받을 것도 없다: 그때는 놓아 폰으로 보낸다.
  * <p>
  * <b>기본은 끔이다.</b> 설정 '다른 앱을 열어도 모니터로'({@link PocketopSettings#SHELL_INPUT})로 켜고, 디버그 명령
- * {@code gui "shellinput on|off|status|stats|stats reset"} (docs/DEBUGGING.md)도 같은 값을 바꾼다. 꺼 두었거나 상주에 붙지 못하면 아무 일도 하지 않는다: 입력은 지금처럼 안드로이드가 주는 길로 온다.
+ * {@code debug shellinput on|off|status|stats|stats reset} (docs/DEBUGGING.md)도 같은 값을 바꾼다. 꺼 두었거나 상주에 붙지 못하면 아무 일도 하지 않는다: 입력은 지금처럼 안드로이드가 주는 길로 온다.
  * <p>
  * 켜 둔 동안 상주가 떠 있게 한다: Pocketop 시작, 무선 디버깅이 켜질 때, 쥘 것이 있는데 붙지 못할 때 (셸은 {@value #LAUNCH_GAP_MS}ms 에
  * 한 번까지). 붙어 있는 동안 메인 스레드의 시계가 1초마다 살아 있다고 말한다: 메인이 멈추면 그 말도 멈춰 상주가 장치를 놓는다.
@@ -60,9 +60,11 @@ import java.util.concurrent.Executors;
 public final class ShellInput {
     /** 상주의 태그와 같다: 앱 쪽과 셸 쪽의 줄을 한 번에 본다 */
     public static final String TAG = InputRelay.TAG;
-    /** 이 기기의 것: 입력 문의 토큰 */
+    /** 이 기기의 것: 상주를 띄운 적이 있는가 (내린 것을 확인하면 지운다), 앞 판의 입력 문 토큰 (앞 판 상주를 끝낼 때만, ADR-0074) */
     static final String PREFS = "pocketop-shell-input";
-    private static final String TOKEN = "token";
+    private static final String LAUNCHED = "launched", LEGACY_TOKEN = "token", DOOR_TOKEN = "doorToken";   // 문 토큰은 지난 것 (상주의 제 키로 바뀜): 지운다
+    /** 앱의 문 서명 키 (ADR-0074) */
+    private final io.github.gjaku1031.pocketop.door.DoorAuth.Signer signer = io.github.gjaku1031.pocketop.door.DoorKey.signer();
     /** Pocketop 이 뜬 뒤·무선 디버깅이 켜진 뒤(adbd 가 포트를 열기까지) 기다렸다 띄운다. 연결 순간 경주의 셸과 겹치지 않게 조금 뒤다 */
     private static final long START_MS = 5_000, WIRELESS_MS = 5_000, SHELL_MS = 20_000;
     private static final long ALIVE_MS = 1_000;
@@ -80,21 +82,53 @@ public final class ShellInput {
      * 모두 메인 스레드에서 부른다
      */
     public interface Receiver {
-        /** 키 하나 (폰의 키({@link PhoneKeys})는 오지 않는다). 받는 쪽이 다 보냈으면 true. false 면 넘길 길이 없어 버린다 */
+        /**
+         * 키 하나를 받는다 (폰의 키({@link PhoneKeys})는 오지 않는다).
+         *
+         * @param s 안드로이드가 주던 것과 같은 꼴의 키
+         * @return 받는 쪽이 다 보냈으면 참, 넘길 길이 없어 버렸으면 거짓
+         */
         boolean key(KeyStroke s);
-        /** 이동과 그때의 버튼 상태 ({@link ShellMouse.Out#move}). 받지 않았으면(마우스 잡기가 꺼져 있다) false */
+        /**
+         * 이동과 그때의 버튼 상태를 받는다 ({@link ShellMouse.Out#move} 와 같은 값).
+         *
+         * @param eventNs  마지막 보고를 상주가 읽은 때 (단조 시계 ns)
+         * @param oldestNs 모인 것 가운데 첫 보고를 읽은 때
+         * @param samples  모인 보고 수 (이동이 없으면 0)
+         * @param dx       가로로 움직인 양 (장치 단위)
+         * @param dy       세로로 움직인 양 (장치 단위)
+         * @param buttons  눌린 버튼 비트
+         * @return 받았으면 참, 마우스 잡기가 꺼져 있어 버렸으면 거짓
+         */
         boolean move(long eventNs, long oldestNs, int samples, float dx, float dy, int buttons);
+        /**
+         * 휠을 받는다.
+         *
+         * @param vertical   세로 칸 수 (위가 +)
+         * @param horizontal 가로 칸 수 (오른쪽이 +)
+         * @return 받았으면 참
+         */
         boolean wheel(float vertical, float horizontal);
         /**
          * 상주가 알린 것이 바뀌었다 ({@link InputClient#seesKeyboard}·{@link InputClient#holdsKeyboard}, 사용자가 누른 단축키).
          * 붙을 때({@link #attach}) 한 번, 그 뒤로는 바뀔 때마다
+         *
+         * @param seesKeyboard  상주가 놓고 잡는 단축키를 볼 수 있다
+         * @param holdsKeyboard 상주가 키보드를 독점해 그 키가 이 길로 온다
+         * @param chord         사용자가 단축키를 눌렀으면 그 결과, 아니면 NONE
          */
-        void relay(boolean seesKeyboard, boolean holdsKeyboard, InputClient.Chord chord);
+        void relay(boolean seesKeyboard, boolean holdsKeyboard, io.github.gjaku1031.pocketop.input.InputCapture.Chord chord);
     }
 
     @android.annotation.SuppressLint("StaticFieldLeak")   // 쥐고 있는 것은 앱 Context 다
     private static ShellInput instance;
 
+    /**
+     * 프로세스에 하나인 셸 입력 길을 얻는다. 처음 부르면 만든다 (메인 스레드, 앱 Context 만 쥔다).
+     *
+     * @param c 아무 Context
+     * @return 프로세스에 하나인 것
+     */
     public static synchronized ShellInput of(Context c) {
         if (instance == null) instance = new ShellInput(c);
         return instance;
@@ -158,28 +192,51 @@ public final class ShellInput {
         client = new InputClient(this::send, KeyLocations::deviceFor, keyboard, mouse, tally, System::nanoTime, this::relayChanged);
     }
 
-    /** 켜 두었나 (기본 끔) */
+    /**
+     * 설정 '셸 입력' 을 켜 두었는지 (기본 끔). 아무 스레드에서.
+     *
+     * @return 켜 두었으면 참
+     */
     public boolean on() { return PocketopSettings.shellInput(app); }
 
-    /**
-     * 입력 문의 토큰. 없으면 만든다. 상주는 시작 인자로 받는다: 토큰이 바뀌면 인자가 달라져 다음에 띄울 때 새 상주가 옛것을 갈아 치운다.
-     * 클립보드 문의 것과 따로다. 아무 스레드에서
-     */
-    private synchronized String token() {
-        String t = prefs.getString(TOKEN, null);
-        if (t == null) {
-            t = DoorAuth.newToken();
-            prefs.edit().putString(TOKEN, t).apply();
-        }
-        return t;
-    }
+    /** 상주를 띄운 적이 있다 (앞 판은 토큰이 그 표시였다). 아무 스레드에서 */
+    private boolean launched() { return prefs.contains(LAUNCHED) || prefs.contains(LEGACY_TOKEN); }
 
-    private synchronized void forgetToken() { prefs.edit().remove(TOKEN).apply(); }
+    /** 상주를 띄우려 한다: 내린 것을 확인할 때까지 남긴다 */
+    private void markLaunched() { prefs.edit().putBoolean(LAUNCHED, true).apply(); }
+
+    /** 내렸다: 다음 시작 때 또 내리지 않는다. 앞 판 토큰도 쓸 일이 없다 */
+    private void forgetLaunched() { prefs.edit().remove(LAUNCHED).remove(LEGACY_TOKEN).remove(DOOR_TOKEN).apply(); }
+
+    /**
+     * 앞 판(HMAC 토큰)의 입력 상주가 남았으면 옛 방식으로 끝내라고 한다 (뒷 스레드, ADR-0074 올라오는 폰). 무선 디버깅 없이도 된다.
+     * 옛 상주가 없다고 알면 옛 토큰을 지운다
+     */
+    private void retireLegacy() {
+        if (prefs.contains(DOOR_TOKEN)) prefs.edit().remove(DOOR_TOKEN).apply();
+        String old = prefs.getString(LEGACY_TOKEN, null);
+        if (old == null) return;
+        io.github.gjaku1031.pocketop.door.LegacyResident.Outcome o = io.github.gjaku1031.pocketop.door.LegacyResident.retire(
+                DoorAuth.readPort(InputDoor.PORT_FILE), old, InputDoor.LEGACY_HELLO, InputDoor.BIND, out -> out.write(InputWire.QUIT));
+        Log.i(TAG, "앞 판 입력 상주 끝내기 → " + o);
+        if (o.forget()) prefs.edit().remove(LEGACY_TOKEN).apply();
+    }
 
     private String apk() { return app.getApplicationInfo().sourceDir; }
 
-    /** 켜 두었는데 되지 않는 까닭 (되거나 아직 모르면 null). 아무 스레드에서. 바뀌면 {@link #watchNotice} 로 알린다 */
+    /**
+     * 켜 두었는데 되지 않는 까닭 (되거나 아직 모르면 null). 아무 스레드에서. 바뀌면 {@link #watchNotice} 로 알린다
+     *
+     * @return 까닭 한 줄 (사용자에게 보이는 글), 되거나 아직 모르면 null
+     */
     public String failure() { return failure; }
+
+    /**
+     * 켜 두었으면 입력 상주에 붙어 있는가 (아무 스레드). 무선 디버깅 스스로 끄기가 끄기 전에 본다.
+     *
+     * @return 붙어 있다 (꺼 두었으면 쓸 상주가 없어 참)
+     */
+    public boolean residentAnswers() { return !on() || client.connected(); }
 
     private void failed(String why) {
         if (java.util.Objects.equals(why, failure)) return;
@@ -200,9 +257,11 @@ public final class ShellInput {
         phone.addAction(Intent.ACTION_USER_PRESENT);
         app.registerReceiver(phoneScreen, phone);
         checkPhone();
+        // 앞 판의 상주가 남았으면 먼저 끝낸다 (띄우기는 START_MS 뒤라 그 앞이다): 새 앱은 옛 문과 말하지 못한다
+        worker.execute(this::retireLegacy);
         if (on()) main.postDelayed(() -> launch("Pocketop 시작", false), START_MS);
-        // 토큰은 켠 적이 있고 내린 것을 아직 확인하지 못했을 때만 있다 (stopRelay)
-        else if (prefs.contains(TOKEN) && PocketopSettings.wirelessUse(app)) main.postDelayed(() -> { if (!on()) stopRelay("꺼져 있음, 남은 상주 치우기", false); }, START_MS);
+        // 표시는 켠 적이 있고 내린 것을 아직 확인하지 못했을 때만 있다 (stopRelay)
+        else if (launched() && PocketopSettings.wirelessUse(app)) main.postDelayed(() -> { if (!on()) stopRelay("꺼져 있음, 남은 상주 치우기", false); }, START_MS);
     }
 
     private final BroadcastReceiver phoneScreen = new BroadcastReceiver() {
@@ -218,13 +277,14 @@ public final class ShellInput {
         if (!rule.phone(on, locked)) return;
         if (rule.wanted() != 0 && client.connected()) Log.i(TAG, "폰 화면 " + (!on ? "꺼짐: 놓음" : locked ? "잠김: 놓음" : "켜져 있고 풀림: 다시 쥠"));
         client.want(rule.kinds());
-        relayChanged(InputClient.Chord.NONE);
+        relayChanged(io.github.gjaku1031.pocketop.input.InputCapture.Chord.NONE);
     }
 
     /**
      * 폰에 글이나 비밀번호를 받는 창이 떴다·닫혔다 ({@link HoldRule#typing}, 메인 스레드). 그런 창을 띄우는 쪽은 어느 화면에서든 뜨기 전에 부른다.
      * 화면이 내려갈 때 스스로 닫지 않는 창이면 {@link #typing(View)} 를 쓴다.
      *
+     * @param up  창이 떴으면 참, 닫혔으면 거짓
      * @param who 부른 쪽. 닫을 때도 같은 것
      */
     public void typing(Object who, boolean up) {
@@ -232,10 +292,14 @@ public final class ShellInput {
         if (up) client.lift(InputWire.KEYBOARD | InputWire.MOUSE);
         if (!rule.typing(who, up)) return;
         client.want(rule.kinds());
-        relayChanged(InputClient.Chord.NONE);
+        relayChanged(io.github.gjaku1031.pocketop.input.InputCapture.Chord.NONE);
     }
 
-    /** 글 칸 하나가 키보드를 받는 동안 ({@link FieldHold}). 칸의 창을 띄우기 바로 전에 한 번 부른다 */
+    /**
+     * 글 칸 하나가 키보드를 받는 동안 ({@link FieldHold}). 칸의 창을 띄우기 바로 전에 한 번 부른다
+     *
+     * @param field 키보드를 받을 글 칸 (그 칸이 창을 닫거나 화면에서 떨어지면 닫힌 것으로 친다)
+     */
     public void typing(View field) { FieldHold.watch(field, up -> typing(field, up)); }
 
     private final ContentObserver wirelessWatch = new ContentObserver(main) {
@@ -245,7 +309,7 @@ public final class ShellInput {
         }
     };
 
-    /** 설정 '다른 앱을 열어도 모니터로' 가 바뀌었다 (설정 화면·MCP·디버그, 메인 스레드). 켜면 상주를 띄워 붙고, 끄면 내린다 */
+    /** 설정 '다른 앱을 열어도 모니터로' 가 바뀌었다 (설정 화면·명령·디버그, 메인 스레드). 켜면 상주를 띄워 붙고, 끄면 내린다 */
     public void switched() {
         tell();
         if (on()) {
@@ -255,8 +319,8 @@ public final class ShellInput {
             return;
         }
         failed(null);
-        // 토큰이 없으면 띄운 적이 없거나 이미 내렸다 (stopRelay)
-        if (prefs.contains(TOKEN)) stopRelay("끔", false);
+        // 표시가 없으면 띄운 적이 없거나 이미 내렸다 (stopRelay)
+        if (launched()) stopRelay("끔", false);
     }
 
     /**
@@ -281,13 +345,21 @@ public final class ShellInput {
     }
 
     // ================= 받는 쪽 =================
-    /** 받는 쪽을 붙인다 (있던 것은 바꾼다: 새 Activity 가 옛것보다 먼저 붙는다). 지금 상태를 한 번 알린다 */
+    /**
+     * 받는 쪽을 붙인다 (있던 것은 바꾼다: 새 Activity 가 옛것보다 먼저 붙는다). 지금 상태를 한 번 알린다
+     *
+     * @param r 받는 쪽 (모니터 화면의 Activity)
+     */
     public void attach(Receiver r) {
         receiver = r;
-        relayChanged(InputClient.Chord.NONE);
+        relayChanged(io.github.gjaku1031.pocketop.input.InputCapture.Chord.NONE);
     }
 
-    /** 받는 쪽을 뗀다. 지금 받는 쪽일 때만이다: 쥐던 것을 놓는다 */
+    /**
+     * 받는 쪽을 뗀다. 지금 받는 쪽일 때만이다: 쥐던 것을 놓는다
+     *
+     * @param r 떼는 받는 쪽 (지금 붙은 것이 아니면 아무것도 하지 않는다)
+     */
     public void detach(Receiver r) {
         if (receiver != r) return;
         want(r, 0);
@@ -297,6 +369,9 @@ public final class ShellInput {
     /**
      * 그 종류를 쥐어 달라 (0 = 모두 놓아라, {@link InputClient#want}). 지금 받는 쪽의 말만 듣는다: 사라지는 Activity 가 새 것의 말을
      * 덮지 못한다. 꺼 두었으면 적어만 둔다
+     *
+     * @param from  말하는 받는 쪽
+     * @param kinds {@link InputWire#KEYBOARD}·{@link InputWire#MOUSE}·{@link InputWire#WATCH_KEYBOARD} 비트, 0 = 모두 놓아라
      */
     public void want(Receiver from, int kinds) {
         if (from != receiver) return;
@@ -307,16 +382,21 @@ public final class ShellInput {
         if (kinds != 0 && link == null) connect();
     }
 
-    /** 이 길로 눌러 둔 그 종류의 키·버튼을 지금 뗀다 ({@link InputClient#lift}). 받는 쪽이 잡기를 끄기 전에 부른다 */
+    /**
+     * 이 길로 눌러 둔 그 종류의 키·버튼을 지금 뗀다 ({@link InputClient#lift}). 받는 쪽이 잡기를 끄기 전에 부른다
+     *
+     * @param from  말하는 받는 쪽 (지금 붙은 것이 아니면 무시한다)
+     * @param kinds 뗄 종류 ({@link InputWire#KEYBOARD}·{@link InputWire#MOUSE} 비트)
+     */
     public void lift(Receiver from, int kinds) { if (from == receiver) client.lift(kinds); }
 
     /** 키보드 배열이 바뀌었을 수 있다 (안드로이드 설정에서 배열을 고름): 다음 누름부터 다시 묻는다 */
     public void layoutChanged() { keyboard.layoutChanged(); }
 
-    private void relayChanged(InputClient.Chord chord) {
+    private void relayChanged(io.github.gjaku1031.pocketop.input.InputCapture.Chord chord) {
         Receiver r = receiver;
         if (r != null) {
-            chording = chord != InputClient.Chord.NONE;
+            chording = chord != io.github.gjaku1031.pocketop.input.InputCapture.Chord.NONE;
             try {
                 r.relay(client.seesKeyboard(), client.holdsKeyboard(), chord);
             } finally {
@@ -327,12 +407,25 @@ public final class ShellInput {
     }
 
     // ================= 어디로 가는지 알리기 =================
-    /** 알림 글({@link #notice})이나 되지 않는 까닭({@link #failure})이 바뀌면 r 을 부른다 (메인 스레드) */
+    /**
+     * 알림 글({@link #notice})이나 되지 않는 까닭({@link #failure})이 바뀌면 r 을 부른다 (메인 스레드)
+     *
+     * @param r 바뀔 때 부를 것 ({@link #unwatchNotice} 로 뗀다)
+     */
     public void watchNotice(Runnable r) { noticeWatchers.add(r); }
 
+    /**
+     * {@link #watchNotice} 로 붙인 것을 뗀다.
+     *
+     * @param r 붙일 때 준 것
+     */
     public void unwatchNotice(Runnable r) { noticeWatchers.remove(r); }
 
-    /** 키보드와 마우스가 어디로 가는지 한 줄. 말할 것이 없으면(길을 꺼 두었다, 모니터 화면이 없다) null */
+    /**
+     * 키보드와 마우스가 어디로 가는지 한 줄. 말할 것이 없으면(길을 꺼 두었다, 모니터 화면이 없다) null
+     *
+     * @return 사용자에게 보일 한 줄, 또는 null
+     */
     public String notice() {
         switch (where) {
             case MONITOR: return Texts.get(R.string.input_to_monitor);
@@ -366,7 +459,12 @@ public final class ShellInput {
         int uid = android.os.Process.myUid();
         worker.execute(() -> {
             if (!on() || quitting) return;   // 줄 서 있는 사이 껐다
-            PhoneCommand.Result done = PhoneCommand.run(app, InputShell.launch(apk, token(), uid), SHELL_MS);
+            markLaunched();
+            PhoneCommand.Result done = PhoneCommand.run(app, InputShell.launch(apk, app.getPackageName(), uid), SHELL_MS);
+            // 셸로 띄웠다: 인자가 달라 새것이 앞 판 상주를 내렸다. 앞 판 토큰은 쓸 일이 없다
+            if (done.ran()) prefs.edit().remove(LEGACY_TOKEN).apply();
+            // 스스로 끈 동안이면 켜서 다시 띄운다. 이미 떠 있는 상주에 붙으면 그쪽이 다시 보고 켜지 않는다
+            else io.github.gjaku1031.pocketop.pacesetter.WirelessAutoOff.of(app).needShell("입력 상주 · " + why);
             String line = why + " → " + statusLine(done);
             String unable = !done.ran() ? done.why() : InputShell.running(done.out()) ? null : Texts.get(R.string.shell_input_not_started);
             main.post(() -> {
@@ -393,8 +491,8 @@ public final class ShellInput {
             String stop = InputShell.stop(apk);
             PhoneCommand.Result done = cleanUp ? PhoneCommand.cleanUp(app, stop, SHELL_MS) : PhoneCommand.run(app, stop, SHELL_MS);
             Log.i(TAG, why + ": 입력 상주 내리기 → " + statusLine(done));
-            // 내렸다: 토큰을 잊어 다음 시작 때 또 내리지 않는다. 못 내렸으면(무선 디버깅 꺼짐) 남겨 다음 시작 때 다시 해 본다
-            if (!on() && done.ran() && InputShell.statusLine(done.out()) != null) forgetToken();
+            // 내렸다: 표시를 잊어 다음 시작 때 또 내리지 않는다. 못 내렸으면(무선 디버깅 꺼짐) 남겨 다음 시작 때 다시 해 본다
+            if (!on() && done.ran() && InputShell.statusLine(done.out()) != null) forgetLaunched();
         });
     }
 
@@ -409,7 +507,7 @@ public final class ShellInput {
         main.removeCallbacks(retry);
         // 무선 디버깅을 쓰지 않기로 했으면 상주가 없다: 붙어 보지 않는다. 다시 쓰면 띄운 뒤 붙는다 (useChanged)
         if (!on() || quitting || link != null || !PocketopSettings.wirelessUse(app)) return;
-        link = new InputLink(() -> DoorAuth.readPort(InputDoor.PORT_FILE), token(), main::post, events, ShellInput::raiseReader);
+        link = new InputLink(() -> DoorAuth.readPort(InputDoor.PORT_FILE), new DoorAuth.App(signer, io.github.gjaku1031.pocketop.door.DoorKeys.residentKey(io.github.gjaku1031.pocketop.door.DoorKeys.pubFile(InputDoor.PORT_FILE))), main::post, events, ShellInput::raiseReader);
         link.start();
     }
 
@@ -481,7 +579,7 @@ public final class ShellInput {
     private void repeatTick() { keyboard.repeat(SystemClock.uptimeMillis()); }
 
     /**
-     * 화면이 꺼져 잠기지 않게 (#89 리뷰 권고): 독점한 장치의 입력은 안드로이드가 보지 못해, 다른 앱이 앞인 채 모니터에서만 일하면
+     * 화면이 꺼져 잠기지 않게: 독점한 장치의 입력은 안드로이드가 보지 못해, 다른 앱이 앞인 채 모니터에서만 일하면
      * 폰은 아무도 쓰지 않는 줄 안다. 이 길로 입력이 오는 동안만 짧은 시한으로 켜 둔다. 놓일 때 안드로이드의 화면 시한이 새로 선다
      */
     private void keepScreen() {
@@ -530,7 +628,12 @@ public final class ShellInput {
     }
 
     // ================= 디버그 명령 =================
-    /** 디버그 {@code gui "shellinput on|off|status|stats|stats reset"} (메인 스레드). 답 한 줄 */
+    /**
+     * 디버그 {@code debug shellinput on|off|status|stats|stats reset} (메인 스레드). 답 한 줄
+     *
+     * @param rest {@code shellinput} 뒤의 글 (on·off·status·stats·stats reset)
+     * @return 답 한 줄 (모르는 말이면 쓰는 법)
+     */
     public String debug(String rest) {
         String[] a = rest.trim().split("\\s+");
         switch (a[0]) {

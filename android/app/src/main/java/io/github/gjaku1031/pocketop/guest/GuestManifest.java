@@ -1,7 +1,7 @@
 package io.github.gjaku1031.pocketop.guest;
 
 /**
- * 게스트를 만들 때 받는 것들의 고정값: 주소·크기·sha256 (#230, ADR-0024).
+ * 게스트를 만들 때 받는 것들의 고정값: 주소·크기·sha256 (ADR-0024).
  * 폰은 받은 파일의 sha256 이 여기 값과 같을 때만 쓴다. 값을 바꾸는 것 = 새 판을 내는 것이고, 새로 설치하는 사람에게만 닿는다
  * (이미 깐 사람은 apt 로 따라간다).
  * base 값을 바꿀 땐 tools/rootfs/verify-base.sh 로 Canonical 서명을 확인한다 (이 파일의 BASE_* 줄을 읽는다 — 줄 모양을 지킬 것).
@@ -13,6 +13,14 @@ public final class GuestManifest {
     public static final class Pin {
         public final String name, url, sha256;
         public final long size;
+        /**
+         * 고정값 하나.
+         *
+         * @param name   받은 파일 이름의 앞 ({@code Fetch.file})
+         * @param url    받을 주소
+         * @param sha256 내용의 sha256 (소문자 16진)
+         * @param size   바이트
+         */
         public Pin(String name, String url, String sha256, long size) { this.name = name; this.url = url; this.sha256 = sha256; this.size = size; }
     }
 
@@ -32,9 +40,9 @@ public final class GuestManifest {
      * 2단계: 게스트 Vulkan 드라이버 DD-Turnip (Droid-Deck/Drivers 릴리스, zip 안의 linux/libvulkan_freedreno.so 만 쓴다, ADR-0006).
      * 값을 바꾸면 tools/ci/turnip-pin-check.py 가 CI 에서 받아 크기·sha256·zip 안 경로를 본다 (아래 세 줄의 모양을 지킬 것)
      */
-    public static final Pin TURNIP = new Pin("DD-Turnip-v1.4.0",
-            "https://github.com/Droid-Deck/Drivers/releases/download/DD-Turnip-v1.4.0/DD-Turnip-v1.4.0.zip",
-            "e3f264ce50708c1d520f06d35ab8dc9f42659f50395f2013a896ab9cc7a034be", 5891665L);
+    public static final Pin TURNIP = new Pin("DD-Turnip-v1.8.0",
+            "https://github.com/Droid-Deck/Drivers/releases/download/DD-Turnip-v1.8.0/DD-Turnip-v1.8.0.zip",
+            "5ce0da5e1e542d17bb58b8f033abd6f012c64c08d931f345e3bcfe8c5ba832c3", 5943840L);
 
     /** 1단계가 받는 양 (base 35 MB + apt 로 채우는 것). 모바일 데이터면 시작 전에 보이고 묻는다 */
     public static final long STAGE1_DOWNLOAD = 100L << 20;
@@ -42,13 +50,20 @@ public final class GuestManifest {
     public static final long STAGE1_FREE = 700L << 20;
     /** 2단계가 받는 양 (팩 0.9 GB + apt 로 채우는 것). 한국어면 번역이 더 있다: {@link #desktopDownload} */
     static final long STAGE2_DOWNLOAD = 1100L << 20;
-    /** 한국어 번역 (#121): pocketop-desktop-install 이 깔린 패키지의 deb 를 다시 받아 번역만 꺼낸다. 영어면 받지 않는다 */
+    /** 한국어 번역: pocketop-desktop-install 이 깔린 패키지의 deb 를 다시 받아 번역만 꺼낸다. 영어면 받지 않는다 */
     static final long TRANSLATIONS_DOWNLOAD = 140L << 20;
-    /** 2단계에 필요한 빈 공간 (팩 0.9 GB 를 받아 둔 채로 푼다: 푼 것 약 3.3 GB + apt 로 채우는 것) */
-    public static final long STAGE2_FREE = 5500L << 20;
+    /** 데스크탑과 함께 까는 Wine 이 받는 양 (Hangover 308 MB + FEX 2 MB + 글꼴 등, pocketop-wine-install) */
+    static final long WINE_DOWNLOAD = 330L << 20;
+    /** 2단계에 필요한 빈 공간 (팩 0.9 GB 를 받아 둔 채로 푼다: 푼 것 약 3.3 GB + apt 로 채우는 것 + Wine 약 0.9 GB) */
+    public static final long STAGE2_FREE = 6400L << 20;
 
-    /** 2단계가 받는 양. language = 게스트 스크립트에 넘기는 언어 (GuestLanguage.code) */
+    /**
+     * 2단계가 받는 양 (Wine 포함). 데이터 요금 확인 모달과 설치 가이드의 글에 쓴다.
+     *
+     * @param language 게스트 스크립트에 넘기는 언어 (GuestLanguage.code). "ko" 면 번역 꾸러미가 더해진다
+     * @return 바이트 (어림값)
+     */
     public static long desktopDownload(String language) {
-        return STAGE2_DOWNLOAD + (language.equals("ko") ? TRANSLATIONS_DOWNLOAD : 0);
+        return STAGE2_DOWNLOAD + WINE_DOWNLOAD + (language.equals("ko") ? TRANSLATIONS_DOWNLOAD : 0);
     }
 }

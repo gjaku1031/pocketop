@@ -40,24 +40,45 @@ public final class DexWatch {
     /** 몇 번째로 보는지: 셸에 묻는 사이에 또 바뀌었으면 앞의 답은 버린다 */
     private int turn;
 
-    /** 이 폰에 삼성 DeX 가 있다 */
+    /**
+     * 이 폰에 삼성 DeX 가 있는지.
+     *
+     * @param c 아무 Context
+     * @return 있으면 true
+     */
     public static boolean present(Context c) { return SamsungDex.present(c); }
 
-    /** DeX 가 지금 켜져 있는 것을 확인했다 (모르면 false) */
+    /**
+     * DeX 가 지금 켜져 있는지.
+     *
+     * @param c 아무 Context
+     * @return 켜진 것을 확인했으면 true. 모르면 false
+     */
     public static boolean on(Context c) { return SamsungDex.on(c) == Found.YES; }
 
-    /** 새 DeX 다: 설정에 '자동 시작' 이 없고, 모니터에 무엇을 보일지(확장·미러링)를 고른다 */
+    /**
+     * 새 DeX 인지: 설정에 '자동 시작' 이 없고, 모니터에 무엇을 보일지(확장·미러링)를 고른다.
+     *
+     * @param c 아무 Context
+     * @return 새 DeX 면 true (안내 글이 달라진다)
+     */
     public static boolean renewed(Context c) { return SamsungDex.renewed(c); }
 
     /**
      * DeX 설정 화면을 여는 공개된 길이 없어 설정의 첫 화면을 연다. 어디로 들어가는지는 부르는 쪽의 글이 말한다.
      * 남아 있던 설정 창은 비운다: 안 비우면 첫 화면이 아니라 그 창의 마지막 화면이 나온다
+     *
+     * @return 새 task 로 여는 설정 Intent
      */
     public static Intent settings() {
         return new Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
     }
 
-    /** {@code PocketopService} 가 시작할 때 (여러 번 불러도 한 번). DeX 가 없는 폰에서는 아무것도 듣지 않는다 */
+    /**
+     * 지켜보기를 시작한다. {@code PocketopService} 가 시작할 때 (메인 스레드, 여러 번 불러도 한 번). DeX 가 없는 폰에서는 아무것도 듣지 않는다.
+     *
+     * @param c 아무 Context. 그 앱 Context 로 듣는다
+     */
     public static void start(Context c) {
         if (started || !SamsungDex.present(c)) return;
         started = true;
@@ -111,7 +132,9 @@ public final class DexWatch {
         Found dex = unplugged ? Found.NO : SamsungDex.on(app);
         if (!renewed || dex != Found.UNKNOWN || monitor) { settled(dex, monitor); return; }
         new Thread(() -> {
-            PhoneCommand.Result r = PhoneCommand.run(app, DexSigns.COMMAND, SHELL_MS);
+            // 일꾼 상주가 살아 있으면 그에게: 무선 디버깅에 붙지 않는다
+            PhoneCommand.Result r = io.github.gjaku1031.pocketop.shellworker.ShellWorker.of(app).orShell(
+                    io.github.gjaku1031.pocketop.shellworker.WorkerVerb.DEX, DexSigns.COMMAND, SHELL_MS);
             Found shell = r.ran() ? DexSigns.on(r.out()) : Found.UNKNOWN;
             if (shell == Found.UNKNOWN) { Log.i(Capabilities.TAG, "DeX 모름: 앱이 읽지 못하고 셸의 답도 없음 (" + (r.ran() ? r.out().trim() : r.why()) + ")"); return; }   // 앞의 알림은 그대로 둔다
             main.post(() -> { if (now == turn) settled(shell, false); });

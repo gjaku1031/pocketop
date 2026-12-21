@@ -2,10 +2,11 @@ package io.github.gjaku1031.pocketop.notice;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-import io.github.gjaku1031.pocketop.mcp.Call;
-import io.github.gjaku1031.pocketop.mcp.Command;
-import io.github.gjaku1031.pocketop.mcp.Commands;
-import io.github.gjaku1031.pocketop.mcp.Reply;
+import io.github.gjaku1031.pocketop.command.NoticePhone;
+import io.github.gjaku1031.pocketop.command.Call;
+import io.github.gjaku1031.pocketop.command.Command;
+import io.github.gjaku1031.pocketop.command.Commands;
+import io.github.gjaku1031.pocketop.command.Reply;
 
 import org.json.JSONObject;
 import org.junit.jupiter.api.Test;
@@ -64,7 +65,7 @@ class NoticesTest {
         assertTrue(got.stream().allMatch(a -> a.outcome() == Outcome.ALLOWED));
     }
 
-    // ================= MCP 의 위험한 명령이 사람의 답까지 =================
+    // ================= 위험한 명령이 사람의 답까지 =================
     private int ran;
     private final Commands commands = new Commands().add(Command.of("wipe", "다 지우기").dangerous().body(c -> { ran++; return Reply.ok("지웠어요"); }));
 
@@ -273,7 +274,7 @@ class NoticesTest {
         assertTrue(notices.past().isEmpty(), "기다리는 것은 아직 지난 알림이 아니다");
         notices = new Notices(() -> now, disk);   // 다시 뜬 프로세스
         assertTrue(notices.waiting().isEmpty());
-        assertEquals(List.of(new Notices.Past(1_000, "토큰 지우기", Outcome.LOST, null)), notices.past());
+        assertEquals(List.of(new Notices.Past(1_000, "토큰 지우기", Outcome.LOST)), notices.past());
         assertEquals(1, notices.unread());
         notices.markRead();
         assertEquals(0, new Notices(() -> now, disk).unread(), "읽음도 남는다");
@@ -321,14 +322,16 @@ class NoticesTest {
         assertEquals(2, new Notices(() -> now, disk).past().size());
     }
 
-    @Test void 여는_자리는_다시_떠도_남고_할_일이_끝나면_그것만_거둔다() {
-        notices.tell("앱의 알림", Notices.Opens.CRASH_REPORTS);
-        notices.tell("확장의 알림");
+    @Test void 답이_필요_없는_알림은_지난_알림에만_남는다() {
+        notices.tell("앱의 알림");
         assertTrue(notices.waiting().isEmpty(), "모달과 시스템 알림은 기다리는 요청만 보인다");
-        notices = new Notices(() -> now, disk);
-        assertEquals(java.util.Arrays.asList(null, Notices.Opens.CRASH_REPORTS), notices.past().stream().map(Notices.Past::opens).toList());
-        notices.untell(Notices.Opens.CRASH_REPORTS);
-        assertEquals(List.of("확장의 알림"), new Notices(() -> now, disk).past().stream().map(Notices.Past::title).toList());
+        assertEquals(List.of("앱의 알림"), new Notices(() -> now, disk).past().stream().map(Notices.Past::title).toList());
+    }
+
+    /** 옛 판은 누르면 여는 자리("opens", 크래시 자동 보고 동의)를 줄에 적었다: 그런 파일도 줄을 잃지 않고 읽는다 */
+    @Test void 옛_판의_여는_자리가_든_파일도_읽는다() {
+        disk.save("[{\"at\":1,\"title\":\"크래시 보고\",\"outcome\":\"TOLD\",\"unread\":true,\"opens\":\"CRASH_REPORTS\"}]");
+        assertEquals(List.of("크래시 보고"), new Notices(() -> now, disk).past().stream().map(Notices.Past::title).toList());
     }
 
     @Test void 깨진_파일이면_빈_목록으로_시작한다() {
@@ -338,7 +341,7 @@ class NoticesTest {
         assertTrue(new Notices(() -> now, disk).past().isEmpty());
     }
 
-    // ================= 비밀값을 치는 동안 (pocketop #155) =================
+    // ================= 비밀값을 치는 동안 =================
     @Test void 치는_동안은_시한을_넘겨_기다리되_상한이_있다() {
         long until = 100_000, idle = Notices.TYPING_MS, most = Notices.STRETCH_MS;
         assertEquals(idle - 1_000, Notices.stretch(until, until, until - 1_000), "마지막 글자부터 센다");

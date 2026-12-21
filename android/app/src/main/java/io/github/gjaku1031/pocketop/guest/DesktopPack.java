@@ -1,7 +1,7 @@
 package io.github.gjaku1031.pocketop.guest;
 
 /**
- * 데스크탑 팩(DroidDeck 의 KDE Plasma, {@link GuestManifest#DESKTOP})을 공식 base 로 만든 rootfs 에 풀 때의 규칙 (#230, ADR-0024).
+ * 데스크탑 팩(DroidDeck 의 KDE Plasma, {@link GuestManifest#DESKTOP})을 공식 base 로 만든 rootfs 에 풀 때의 규칙 (ADR-0024).
  * 팩은 DroidDeck 런타임 위에서 "더해지거나 바뀐 파일"만 담은 것이라 그대로 덮으면 우리 상태 파일이 런타임 것으로 바뀐다. 그래서
  *  - 이미 있는 파일은 덮지 않고 (TarExtract 의 keepExisting — dpkg 상태·계정 파일·1단계에서 깐 패키지가 지켜진다),
  *  - 합쳐야 하는 상태 파일과 패키지마다의 파일 목록은 {@link #ASIDE} 로 따로 꺼내 게스트의 pocketop-desktop-install 이 합치고,
@@ -53,16 +53,19 @@ public final class DesktopPack {
             "etc/xdg/plasmarc",       // Theme name=Vapor
             "etc/xdg/konsolerc",      // DefaultProfile=Vapor.profile
             "etc/xdg/kwinrulesrc",    // Steam 키보드 창 규칙
-            // DroidDeck 로고가 든 배경과 글자 그림 (#25, docs/third-party.md)
+            // DroidDeck 로고가 든 배경과 글자 그림 (docs/third-party.md)
             "usr/share/wallpapers/DroidDeck/",
             "usr/share/droiddeck/fastfetch/logo.txt",
-            // 작업 표시줄의 고정 아이콘을 Kate 하나로 바꾸는 Plasma 갱신 스크립트: 우분투 기본 그대로 둔다 (#25)
+            // 작업 표시줄의 고정 아이콘을 Kate 하나로 바꾸는 Plasma 갱신 스크립트: 우분투 기본 그대로 둔다
             "usr/share/plasma/shells/org.kde.plasma.desktop/contents/updates/droiddeck-text-editor.js",
     };
 
     /**
      * 팩을 풀기 전에 {@link #ASIDE} 를 비운다: 지난번 풀기가 끊겨 남은 다른 판의 상태 파일(이번 팩에 없는 것)을
      * desktop_pack.py 가 이번 팩 것으로 합치지 않게. 우분투 트리 안이라 셸로 지운다 (F-30)
+     *
+     * @param root rootfs 최상단
+     * @throws java.io.IOException 지우지 못했다
      */
     public static void clearAside(java.io.File root) throws java.io.IOException {
         Trees.removeTree(new java.io.File(root, ASIDE));

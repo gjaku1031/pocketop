@@ -13,7 +13,14 @@ public final class OneGzip extends GZIPInputStream {
     private final Supplier<IOException> many;
     private boolean reading;
 
-    /** @param many 조각이 둘 이상이면 던질 것 */
+    /**
+     * gzip 머리를 읽고 연다.
+     *
+     * @param in   gzip 흐름
+     * @param size 읽기 버퍼 크기 (바이트)
+     * @param many 조각이 둘 이상이면 던질 것
+     * @throws IOException gzip 머리가 틀렸거나 읽지 못했다
+     */
     public OneGzip(InputStream in, int size, Supplier<IOException> many) throws IOException {
         super(in, size);
         this.many = many;

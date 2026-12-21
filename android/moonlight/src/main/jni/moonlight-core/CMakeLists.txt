@@ -3,6 +3,7 @@
 # 예외 (#363): common-c 는 본가 master 를 바탕으로 해 Artemis 보다 새것이라, reedsolomon 대신 nanors 와 VideoFormats.c 를 넣는다.
 #   nanors 목록·include 는 본가 moonlight-stream/moonlight-android 의 Android.mk (0dc4c4fe "Update moonlight-common-c") 와 같다.
 #   VideoFormats.c 는 그 Android.mk(common-c 874ac95 기준)에 없다: common-c b4ee1ce(MPEG-2·H.263+ 협상)에서 생긴 파일이라 Pocketop 이 더했다.
+#   본가 Android.mk 에 있는 Pairing.c 는 넣지 않는다: libexpat 이 들고, Pocketop 의 페어링은 아직 Java(PairingManager)가 한다 (UPSTREAM.md).
 cmake_minimum_required(VERSION 3.22)
 project(moonlight-core C)
 

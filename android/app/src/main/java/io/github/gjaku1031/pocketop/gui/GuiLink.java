@@ -5,7 +5,7 @@ import io.github.gjaku1031.pocketop.text.NotShown;
 import java.util.ArrayDeque;
 
 /**
- * 컴포지터(:wayland, {@link GuiService}) 와의 연결이 기억하는 것 (#158, F-14).
+ * 컴포지터(:wayland, {@link GuiService}) 와의 연결이 기억하는 것 (F-14).
  * 원하는 상태(소리 출력·모니터 Surface·박자)는 마지막 값을 쥐고 있다가 연결될 때마다 다시 보낸다.
  * 일회성 명령(게스트 명령, 박자 원시 기록)은 연결 전에 오면 줄을 세웠다 연결되면 보낸다.
  * 키·마우스·한글 글자는 그때뿐인 입력이라 연결이 없으면 버린다 (늦게 들어가면 엉뚱한 곳을 누른다).
@@ -41,18 +41,18 @@ final class GuiLink<S> {
     /** 지금 연결에 지금 Surface 를 넘겼다 = 컴포지터가 떠 있다 (GuiService.attach 가 동기로 띄운다) */
     private boolean surfaceSent;
     private String audio = AudioOut.AUTO;
-    /** 데스크탑이 키를 풀 XKB 배열 (#30). 이 프로세스에서 정한 적 없으면 null */
+    /** 데스크탑이 키를 풀 XKB 배열. 이 프로세스에서 정한 적 없으면 null */
     private String keyboardLayout;
     /** 마지막으로 원한 박자 (PaceSetting 글자). 이 프로세스에서 정한 적 없으면 null: :wayland 가 저장한 값을 그대로 둔다 */
     private String pace;
-    /** 기준 화면이 모니터로 걸렸나 (#342). 이 프로세스에서 알린 적 없으면 null */
+    /** 기준 화면이 모니터로 걸렸나. 이 프로세스에서 알린 적 없으면 null */
     private Boolean pacesetterMonitor;
-    /** 데스크탑 클립보드에 있어야 할 글 (#87). 폰에서 넣었거나 데스크탑에서 복사한 마지막 것. 모르면 null */
+    /** 데스크탑 클립보드에 있어야 할 글. 폰에서 넣었거나 데스크탑에서 복사한 마지막 것. 모르면 null */
     private String clipboard;
 
-    /** 모니터의 앞 (#40): 확장의 모니터 앱의 실행 표시, 데스크탑이면 빈 글 */
+    /** 모니터의 앞: 확장의 모니터 앱의 실행 표시, 데스크탑이면 빈 글 */
     private String front = "";
-    /** 데스크탑이 떠 있기를 바라나 (#40). 아니면 Surface 를 넘겨도 컴포지터만 뜬다 */
+    /** 데스크탑이 떠 있기를 바라나. 아니면 Surface 를 넘겨도 컴포지터만 뜬다 */
     private boolean desktopWanted = true;
 
     /** 아직 못 보낸 일회성 명령, 온 순서대로 */
@@ -128,43 +128,43 @@ final class GuiLink<S> {
         if (wire != null) wire.ints(GuiService.T_CLEAR, 0, 0, false);
     }
 
-    /** 설치 일이 끝났다 (pocketop #48). 연결이 없으면 버린다: 새 연결은 Surface 를 받을 때 깔렸는지 스스로 본다 */
+    /** 설치 일이 끝났다. 연결이 없으면 버린다: 새 연결은 Surface 를 받을 때 깔렸는지 스스로 본다 */
     void desktopInstalled() { if (wire != null) wire.ints(GuiService.T_INSTALLED, 0, 0, true); }
 
-    /** 기준 화면이 모니터로 걸렸는지 (#342). 연결될 때마다 다시 보낸다: 컴포지터 프로세스가 새로 뜨면 0 에서 시작한다 */
+    /** 기준 화면이 모니터로 걸렸는지. 연결될 때마다 다시 보낸다: 컴포지터 프로세스가 새로 뜨면 0 에서 시작한다 */
     void pacesetter(boolean monitor) {
         pacesetterMonitor = monitor;
         if (wire != null) wire.ints(GuiService.T_PACESETTER, monitor ? 1 : 0, 0, true);
     }
 
     /**
-     * 데스크탑 클립보드에 넣는다 (#87). 원하는 상태라 연결될 때마다 다시 보낸다. 연결을 청하지는 않는다
+     * 데스크탑 클립보드에 넣는다. 원하는 상태라 연결될 때마다 다시 보낸다. 연결을 청하지는 않는다
      * (클립보드 때문에 컴포지터 프로세스를 띄우지 않는다: 데스크탑을 열 때 같이 간다).
-     * 지금 연결로 보냈으면 true. 연결이 없거나 보내다 실패하면(너무 큰 글이 Binder oneway 한도에 걸림 등) false (#371)
+     * 지금 연결로 보냈으면 true. 연결이 없거나 보내다 실패하면(너무 큰 글이 Binder oneway 한도에 걸림 등) false
      */
     boolean clipboard(String text) {
         clipboard = text;
         return wire != null && wire.text(GuiService.T_CLIPBOARD, text);
     }
 
-    /** 데스크탑에서 복사한 글: 데스크탑이 이미 가졌으니 보내지 않고, 다시 연결될 때 넣을 글만 바꾼다 (#87) */
+    /** 데스크탑에서 복사한 글: 데스크탑이 이미 가졌으니 보내지 않고, 다시 연결될 때 넣을 글만 바꾼다 */
     void guestCopied(String text) { clipboard = text; }
 
-    /** 데스크탑이 키를 풀 XKB 배열 (#30). 원하는 상태라 연결될 때마다 다시 보낸다. 연결을 청하지는 않는다 (데스크탑을 열 때 같이 간다) */
+    /** 데스크탑이 키를 풀 XKB 배열. 원하는 상태라 연결될 때마다 다시 보낸다. 연결을 청하지는 않는다 (데스크탑을 열 때 같이 간다) */
     void keyboardLayout(String xkb) {
         if (xkb.equals(keyboardLayout)) return;
         keyboardLayout = xkb;
         if (wire != null) wire.text(GuiService.T_KEYBOARD_LAYOUT, xkb);
     }
 
-    /** 모니터의 앞을 바꾼다 (#40). 원하는 상태라 연결될 때마다 다시 보낸다. 연결을 청하지는 않는다 (Surface 를 넘길 때 붙는다) */
+    /** 모니터의 앞을 바꾼다. 원하는 상태라 연결될 때마다 다시 보낸다. 연결을 청하지는 않는다 (Surface 를 넘길 때 붙는다) */
     void front(String run) {
         if (run.equals(front)) return;
         front = run;
         if (wire != null) wire.text(GuiService.T_FRONT, run);
     }
 
-    /** 데스크탑을 바라나 (#40). 동기: 뒤따르는 Surface 가 앞질러 데스크탑을 띄우지 않게 */
+    /** 데스크탑을 바라나. 동기: 뒤따르는 Surface 가 앞질러 데스크탑을 띄우지 않게 */
     void desktopWanted(boolean on) {
         if (on == desktopWanted) return;
         desktopWanted = on;
@@ -174,6 +174,17 @@ final class GuiLink<S> {
     void audio(String target) {
         audio = target;
         if (wire != null) wire.text(GuiService.T_AUDIO, target);
+    }
+
+    /**
+     * 게스트 출력의 지금 음량을 소리를 내는 쪽에 알린다 ({@link GuestGain}). 원하는 상태가 아니라 읽은 사실이라 연결이 없으면 버리고,
+     * 다시 연결될 때 보내지 않는다: 새로 뜬 컴포지터의 pulseaudio 는 100% 로 뜨는데 옛 값을 보내면 그만큼 크게 되돌린다.
+     * 다시 붙으면 메인이 새로 읽어 보낸다 ({@code media.GuestVolume}).
+     *
+     * @param raw pulseaudio 날값 (100% = {@code VolumeSync.NORM})
+     */
+    void guestVolume(int raw) {
+        if (wire != null) wire.ints(GuiService.T_GUEST_VOLUME, raw, 0, true);
     }
 
     /** 키·마우스: 연결이 없으면 버린다. 보냈으면 true */
@@ -211,7 +222,7 @@ final class GuiLink<S> {
     }
 
     /**
-     * 디버그 명령 gui "pace ..." (#13, ADR-0019). 값을 여기서 먼저 읽어 틀리면 보내지 않는다.
+     * 디버그 명령 debug pace ... (ADR-0019). 값을 여기서 먼저 읽어 틀리면 보내지 않는다.
      * 박자 설정은 원하는 상태로 쥐고(다시 연결돼도 같은 박자), raw 는 컴포지터가 뜬 뒤(Surface 를 넘긴 뒤) 한 번 보낸다. 답 한 줄을 준다.
      */
     String pace(String text) {
@@ -232,7 +243,7 @@ final class GuiLink<S> {
     }
 
     /**
-     * 컴포지터 프로세스를 새로 띄우려고 끝낸다 (#114). 길은 그대로 둔다: 프로세스가 내려가면 {@link #disconnected}, 안드로이드가 다시 띄우면
+     * 컴포지터 프로세스를 새로 띄우려고 끝낸다. 길은 그대로 둔다: 프로세스가 내려가면 {@link #disconnected}, 안드로이드가 다시 띄우면
      * {@link #connected} 가 원하는 상태를 다시 보낸다. 보냈으면 true (연결이 없거나 이미 죽었으면 false)
      */
     boolean restart() { return wire != null && wire.ints(GuiService.T_QUIT, 0, 0, true); }

@@ -1,0 +1,47 @@
+# 우분투에서 각자 하는 것
+
+Pocketop 은 데스크탑, Wine, 알림, 폰 화면만 맡는다 ([ADR-0069](adr/0069-app-features-and-ubuntu-features.md)). 브라우저 같은 프로그램과 꾸미기는 쓰는 사람이 우분투에서 한다. 이 글은 그때 Pocketop 의 우분투라서 알아야 하는 것만 적는다. 앱은 여기 나오는 프로그램의 이름을 모르고, 이 파일들을 놓지도 지우지도 않는다.
+
+## 우분투는 root 로 돈다
+
+게스트의 사용자는 root 하나다. 그래서 Chromium 계열 브라우저(Chrome, Chromium, Brave, Edge 등)와 Electron 앱(VS Code 등)은 샌드박스 없이만 뜬다: 실행 줄에 `--no-sandbox` 가 있어야 하고, 없으면 "Running as root without --no-sandbox is not supported" 로 끝난다.
+
+### Chrome 의 '지원되지 않는 명령줄 플래그 --no-sandbox' 경고 줄
+
+Chromium 계열은 `--no-sandbox` 로 뜨면 창 위에 지원되지 않는 명령줄 플래그(`--no-sandbox`)라 안정성과 보안에 문제가 생긴다는 경고 줄을 띄운다. Electron 앱에는 이 줄이 없다. 끄는 길은 둘이다.
+
+1. **실행 줄에 `--test-type` 을 더한다.** 그 실행 줄로 띄운 창에만 듣는다. 예: 홈의 실행 항목 `~/.local/share/applications/google-chrome.desktop` 의 `Exec=` 줄마다 `--no-sandbox --test-type`. 패키지의 항목(`/usr/share/applications/`)을 홈에 베껴 고치면 홈의 것이 이긴다.
+2. **브라우저의 관리 정책으로 끈다.** 어느 길로 띄워도 듣는다. 정책 `CommandLineFlagSecurityWarningsEnabled` 를 `false` 로 둔다. 정책이 하나라도 있으면 브라우저 메뉴에 "조직에서 관리" 표시가 나온다.
+
+   ```bash
+   # Chrome (정책 폴더는 브라우저마다 다르다: Chromium 은 /etc/chromium/policies/managed, Brave 는 /etc/brave/policies/managed)
+   mkdir -p /etc/opt/chrome/policies/managed
+   printf '{"CommandLineFlagSecurityWarningsEnabled": false}\n' > /etc/opt/chrome/policies/managed/flag-warning.json
+   # 되돌리기
+   rm /etc/opt/chrome/policies/managed/flag-warning.json
+   ```
+
+   브라우저를 모두 닫았다가 다시 열어야 듣는다 (`chrome://policy` 에 보이면 된 것이다). Chrome 에서 이 길로 경고 줄이 사라지는 것을 실기에서 확인했다 (12-20).
+
+0.6.0 전에는 공식 확장(`chrome`, 뒤의 `starter`)이 1번처럼 홈의 실행 항목에 `--no-sandbox --test-type` 을 적어 두었다. 확장을 없앤 뒤로는 사람이 고친다.
+
+## snap 은 돌지 않는다
+
+게스트에는 systemd 가 없고 우분투가 앱 안의 chroot 로 돈다. snap 은 snapd 데몬(systemd 로 뜬다)과 squashfs 묶음 붙이기가 있어야 해서 게스트에서 돌지 않는다. 그래서 데스크탑을 깔 때 snapd 를 빼고 다시 들어오지 않게 apt 에 막아 둔다 (결정 104, `removed_apps.py`).
+
+- 우분투의 `firefox`·`chromium-browser` 같은 꾸러미는 snap 으로 옮겨 가는 빈 꾸러미라 깔리지 않는다. 만든 곳의 apt 저장소나 `.deb` 로 깐다 (예: Google 의 Chrome `.deb`, Mozilla 의 apt 저장소).
+- Flatpak 이나 AppImage 는 따로 확인하지 않았다.
+
+## Wine 으로 Windows 프로그램 깔기
+
+Wine 은 데스크탑을 깔 때 함께 깔린다 (결정 129). 윈도우 폴더는 `~/.wine` 하나이고, 모든 프로그램이 거기에 깔린다 ([ADR-0071](adr/0071-wine-one-prefix-and-wrapper.md)). x86 프로그램은 번역(FEX·box64)을 거쳐 돌아서 PC 보다 느리다.
+
+1. 준비됐는지 본다: 우분투 터미널에서 `pocketop wine status` (답은 영어다). 준비 중이면 폰 알림 'Windows 프로그램 준비 중' 이 떠 있다.
+2. 설치 파일(`.exe`·`.msi`)을 데스크탑의 브라우저로 받는다.
+3. 파일 관리자(Dolphin)에서 두 번 누르거나 터미널에서 띄운다: `wine ~/Downloads/setup.exe`, `.msi` 는 `wine msiexec /i ~/Downloads/setup.msi`. 처음 한 번은 윈도우 폴더를 맞추느라 1분쯤 걸린다. 창이 늦게 뜨면 폰에 '여는 중' 알림이 뜬다.
+4. 설치 프로그램이 만든 바로가기는 KDE 메뉴에 들어온다. 다음부터는 메뉴에서 연다. 파일 연결(`.txt` 를 메모장으로 여는 것 등)은 만들지 않는다.
+5. 지우기: `wine uninstaller` 에서 고른다. 윈도우 폴더를 통째로 새로 하려면 `rm -rf ~/.wine` 뒤 다시 띄운다 (깐 프로그램이 모두 지워진다).
+
+- Wine 의 설정은 `winecfg`. 창이 그려지지 않거나 깨지면 `POCKETOP_WINE_GPU=0 wine …` 으로 CPU 그리기를 해 본다 (기본은 GPU).
+- Wine 은 `QT_*`·`VK_*` 처럼 일부 환경 변수를 Windows 프로그램에 넘기지 않는다. 넘기려면 이름 앞에 `WINE` 을 붙인다 (예: `WINEQT_QUICK_BACKEND=software wine …`, Wine 이 `WINE` 을 떼고 넘긴다). 늘 걸려면 `wine reg add 'HKCU\Environment' /v 이름 /t REG_SZ /d 값 /f`.
+- 안 되는 프로그램도 있다. 알려진 것은 [FINDINGS 의 Wine 절](FINDINGS.md#wine)에 있다. 0.6.0 전에 확장으로 깐 Windows 프로그램은 프로그램마다의 옛 폴더를 옮기지 않으므로 `~/.wine` 에 다시 깐다.

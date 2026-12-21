@@ -35,7 +35,17 @@ public final class TarReader {
             this.mtime = mtime;
         }
 
+        /**
+         * 폴더 항목인지 (옛 tar 는 보통 파일 종류에 '/' 로 끝나는 이름으로 적는다).
+         *
+         * @return 폴더면 true
+         */
         public boolean isDir() { return type == '5' || (type == '0' && name.endsWith("/")); }
+        /**
+         * 내용이 따라오는 보통 파일인지.
+         *
+         * @return 보통 파일이면 true
+         */
         public boolean isFile() { return (type == '0' || type == '7') && !isDir(); }
     }
 
@@ -47,12 +57,26 @@ public final class TarReader {
     private long left, pad;
     private long bytes;
 
+    /**
+     * 흐름을 쥔다. 닫는 것은 부른 쪽이다.
+     *
+     * @param in 압축을 푼 tar 흐름
+     */
     public TarReader(InputStream in) { this.in = in; }
 
-    /** 지금까지 읽은 tar 바이트 */
+    /**
+     * 지금까지 읽은 tar 바이트 (진행률용).
+     *
+     * @return 바이트
+     */
     public long bytes() { return bytes; }
 
-    /** 다음 항목. 다 읽었으면 null */
+    /**
+     * 다음 항목으로 간다. 지금 항목의 읽지 않은 내용은 건너뛴다. GNU 긴 이름과 pax 헤더를 풀어 담는다.
+     *
+     * @return 다음 항목. 끝 표시를 만났으면 null
+     * @throws IOException 헤더가 틀렸거나 끝 표시 없이 끊겼다
+     */
     public Entry next() throws IOException {
         skip(left + pad);
         left = 0;
@@ -95,7 +119,15 @@ public final class TarReader {
         throw new EOFException("tar 가 끝 표시 없이 끊김");
     }
 
-    /** 지금 항목의 내용. 다 읽었으면 -1 */
+    /**
+     * 지금 항목의 내용을 읽는다.
+     *
+     * @param b   담을 곳
+     * @param off b 안에서 담기 시작할 곳
+     * @param len 많아야 이만큼
+     * @return 읽은 바이트 수. 항목의 내용을 다 읽었으면 -1
+     * @throws IOException 내용 중간에 끊겼다
+     */
     public int read(byte[] b, int off, int len) throws IOException {
         if (left == 0) return -1;
         int n = in.read(b, off, (int) Math.min(len, left));

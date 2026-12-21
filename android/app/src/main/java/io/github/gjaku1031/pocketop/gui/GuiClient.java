@@ -12,21 +12,20 @@ import android.os.Parcel;
 import android.util.Log;
 import android.view.Surface;
 
-import io.github.gjaku1031.pocketop.media.Mic;
-import io.github.gjaku1031.pocketop.ui.GuestCursor;
+import io.github.gjaku1031.pocketop.media.GuestPulse;
 
 /**
  * 메인 프로세스 쪽: GuiService(:wayland) 에 모니터 Surface 와 입력을 넘긴다.
  * 연결 전·끊긴 동안 무엇을 쥐고 무엇을 버리는지는 {@link GuiLink} 가 정한다 (F-14): 부르는 쪽은 연결을 확인하지 않는다.
- * 이 클래스는 bindService 와 Binder transact(Parcel) 만 한다. 거꾸로 컴포지터가 보내는 것은 게스트 커서 그림(#314, {@link #cursor}),
- * 데스크탑에서 복사한 글(#87, {@link #onGuestClipboard}), 브라우저 앞으로 끝남(#355, {@link #browserStarting})이다.
- * 붙어 있는 동안 메인 프로세스의 마이크 감시({@link Mic}, #420)를 켜 둔다.
+ * 이 클래스는 bindService 와 Binder transact(Parcel) 만 한다. 거꾸로 컴포지터가 보내는 것은 게스트 커서 그림({@link #cursor}),
+ * 데스크탑에서 복사한 글({@link #onGuestClipboard}), 브라우저 앞으로 끝남({@link #browserStarting})이다.
+ * 붙어 있는 동안 메인 프로세스의 게스트 pulseaudio 감시({@link GuestPulse}: 마이크·음량 맞춤)를 켜 둔다.
  */
 public class GuiClient implements GuiCommands {
     static final String TAG = "PocketopGui";
     /** evdev 버튼 */
     public static final int BTN_LEFT = 0x110, BTN_RIGHT = 0x111, BTN_MIDDLE = 0x112;
-    /** 마우스 옆 버튼: 뒤로·앞으로 (Chrome·Dolphin 이 그대로 뒤로/앞으로로 쓴다, #220) */
+    /** 마우스 옆 버튼: 뒤로·앞으로 (Chrome·Dolphin 이 그대로 뒤로/앞으로로 쓴다) */
     public static final int BTN_SIDE = 0x113, BTN_EXTRA = 0x114;
 
     private final Context ctx;
@@ -35,16 +34,16 @@ public class GuiClient implements GuiCommands {
     /** 컴포지터 프로세스가 죽었다 다시 연결될 때 (모니터 화면이 SurfaceView 를 새로 만들어야 함) */
     public Runnable onServiceRestarted;
 
-    /** 게스트가 정한 커서 그림 (#314). 아직 모르면(데스크탑이 뜨는 중, 컴포지터와 끊김) null. 메인 스레드 */
+    /** 게스트가 정한 커서 그림. 아직 모르면(데스크탑이 뜨는 중, 컴포지터와 끊김) null. 메인 스레드 */
     private GuestCursor cursor;
     /** {@link #cursor()} 가 바뀌었을 때 (메인 스레드) */
     public Runnable onCursor;
-    /** 데스크탑에서 복사한 글과, 복사한 앱이 비밀로 표시했는지 (#87, #160, 메인 스레드). 없으면 버린다 */
+    /** 데스크탑에서 복사한 글과, 복사한 앱이 비밀로 표시했는지 (메인 스레드). 없으면 버린다 */
     public java.util.function.BiConsumer<String, Boolean> onGuestClipboard;
     private final Handler main = new Handler(Looper.getMainLooper());
 
     /**
-     * 컴포지터 프로세스가 게스트 커서 그림을 보내 오는 곳 (#314, {@code GuiService.sendGuestCursor}): 그림이 바뀔 때만 온다.
+     * 컴포지터 프로세스가 게스트 커서 그림을 보내 오는 곳 ({@code GuiService.sendGuestCursor}): 그림이 바뀔 때만 온다.
      * 연결마다 GuiService 에 넘긴다. 받는 것은 Binder 스레드라 메인 스레드로 옮긴다
      */
     private final Binder cursorWatcher = new Binder() {
@@ -91,8 +90,8 @@ public class GuiClient implements GuiCommands {
             setCursor(null);
             w.watchCursor(cursorWatcher);
             link.connected(w);
-            // 데스크탑의 pulseaudio 가 뜨는 프로세스가 붙었다: 게스트 앱이 Pocketop 마이크를 쓰는지 지켜본다 (#420)
-            Mic.of(ctx).start();
+            // 데스크탑의 pulseaudio 가 뜨는 프로세스가 붙었다: 게스트 앱이 Pocketop 마이크를 쓰는지, 데스크탑 음량이 바뀌는지 지켜본다
+            GuestPulse.of(ctx).start(link::guestVolume);
         }
         @Override public void onServiceDisconnected(ComponentName n) {
             link.disconnected();
@@ -100,15 +99,14 @@ public class GuiClient implements GuiCommands {
             micGone();
             setCursor(null);   // 죽은 컴포지터의 그림을 쥐고 있지 않는다: 다시 뜬 데스크탑이 정할 때까지 Pocketop 화살표
             browserUp = false;
-            tellServices(false);
             starting();   // 컴포지터가 다시 붙으면 Surface 를 다시 받아 데스크탑을 띄운다
         }
     };
 
-    /** 컴포지터 프로세스(게스트 pulseaudio)가 내려갔다: 마이크 감시를 멈추고 끈다 (#420) */
-    private void micGone() { Mic.of(ctx).stop(); }
+    /** 컴포지터 프로세스(게스트 pulseaudio)가 내려갔다: 감시를 멈추고 마이크를 끈다, 음량 맞춤도 멈춘다 */
+    private void micGone() { GuestPulse.of(ctx).stop(); }
 
-    /** 게스트가 정한 커서 그림 (#314). 모르면 null (Pocketop 화살표를 쓴다). 메인 스레드 */
+    /** @return 게스트가 정한 커서 그림. 모르면 null (Pocketop 화살표를 쓴다). 메인 스레드 */
     public GuestCursor cursor() { return cursor; }
 
     private void setCursor(GuestCursor g) {
@@ -117,7 +115,11 @@ public class GuiClient implements GuiCommands {
         if (onCursor != null) onCursor.run();
     }
 
-    /** Activity 필드에서 만들어도 되게: 앱 Context 는 쓸 때 꺼낸다 */
+    /**
+     * 붙지 않은 채로 만든다. Activity 필드에서 만들어도 되게: 앱 Context 는 쓸 때 꺼낸다.
+     *
+     * @param ctx 아무 Context (Activity 여도 된다)
+     */
     public GuiClient(Context ctx) {
         this.ctx = ctx;
         link.onRestarted = () -> { if (onServiceRestarted != null) onServiceRestarted.run(); };
@@ -132,6 +134,11 @@ public class GuiClient implements GuiCommands {
     }
 
     /**
+     * 모니터 Surface 를 컴포지터에 넘긴다 (컴포지터가 데스크탑을 띄운다). 연결될 때마다 다시 보낸다.
+     *
+     * @param s        모니터 화면의 Surface
+     * @param w        Surface 너비 (px)
+     * @param h        Surface 높이 (px)
      * @param wantedHz 이 모니터에 바라는 주사율 (SurfaceFlinger 에 요청, 모니터 시계의 출발점)
      * @param activeHz 모니터가 지금 도는 주사율 (게스트에 알림, F-26)
      */
@@ -140,31 +147,39 @@ public class GuiClient implements GuiCommands {
         link.setSurface(s, w, h, wantedHz, activeHz);
     }
 
-    // ================= 데스크탑 상태 (#412 ②, 모니터 안내) =================
+    // ================= 데스크탑 상태 (모니터 안내) =================
     /** 메인 스레드 */
     private final DesktopLife desktop = new DesktopLife();
     /** 데스크탑 상태가 바뀜 (메인 스레드): 모니터 안내를 다시 정한다 */
     public Runnable onDesktopState;
 
-    /** 데스크탑이 떠서 받고 있다 (컴포지터가 알림) */
+    /** @return 데스크탑이 떠서 받고 있나 (컴포지터가 알림) */
     public boolean desktopUp() { return desktop.up(); }
 
-    /** 잇달아 끝나 컴포지터가 다시 띄우기를 그만뒀다 */
+    /** @return 잇달아 끝나 컴포지터가 다시 띄우기를 그만뒀나 */
     public boolean desktopGaveUp() { return desktop.gaveUp(); }
 
-    /** 떠 있던 데스크탑이 스스로 끝났고 아직 다시 뜨지 않았다 (#114) */
+    /** @return 떠 있던 데스크탑이 스스로 끝났고 아직 다시 뜨지 않았나 */
     public boolean desktopLost() { return desktop.lost(); }
 
-    /** 띄우기 시작한 뒤 흐른 시간 (ms). 떴거나 시작 전이면 0 */
+    /** @return 띄우기 시작한 뒤 흐른 시간 (ms). 떴거나 시작 전이면 0 */
     public long desktopStartingMs() { return desktop.startingMs(now()); }
 
-    /** 앞으로 낸 확장의 모니터 앱이 창을 띄웠다 (그 실행 표시, #40). 메인 스레드 */
+    /** 앞으로 낸 프로그램이 창을 띄웠다 (그 실행 표시). 지금은 듣는 쪽이 없다. 메인 스레드 */
     public java.util.function.Consumer<String> onFrontShown;
 
-    /** 모니터의 앞 (#40): 확장의 모니터 앱의 실행 표시, 데스크탑이면 빈 글 */
+    /**
+     * 모니터의 앞을 정한다. 연결될 때마다 다시 보낸다.
+     *
+     * @param run 앞으로 낼 프로그램의 실행 표시, 데스크탑이면 빈 글
+     */
     public void front(String run) { link.front(run); }
 
-    /** 데스크탑을 바라나 (#40). false 면 떠 있는 데스크탑만 내린다: 컴포지터와 그 위의 확장의 모니터 앱은 남는다 */
+    /**
+     * 데스크탑을 바라는지 정한다.
+     *
+     * @param on false 면 떠 있는 데스크탑만 내린다: 컴포지터와 그 위의 확장의 모니터 앱은 남는다
+     */
     public void desktopWanted(boolean on) {
         link.desktopWanted(on);
         if (on) return;
@@ -177,7 +192,7 @@ public class GuiClient implements GuiCommands {
     private void desktopChanged() { if (onDesktopState != null) onDesktopState.run(); }
 
     /**
-     * 뜨지 않는 데스크탑을 사용자가 다시 띄운다 (#114): 컴포지터 프로세스째 새로. 데스크탑이 죽은 까닭이 컴포지터에 쌓인 것(열린 파일 등)이면
+     * 뜨지 않는 데스크탑을 사용자가 다시 띄운다: 컴포지터 프로세스째 새로. 데스크탑이 죽은 까닭이 컴포지터에 쌓인 것(열린 파일 등)이면
      * 같은 프로세스에서는 다시 띄워도 또 죽는다. 내려가면 안드로이드가 다시 띄우고 모니터 화면이 새 Surface 를 넘긴다
      */
     public void restartDesktop() {
@@ -192,7 +207,7 @@ public class GuiClient implements GuiCommands {
 
     private void unbind() { try { app().unbindService(conn); } catch (Exception ignored) { } }
 
-    /** 우분투·데스크탑 설치 일이 끝났다: 깔리기 전에 붙은 컴포지터가 이제 데스크탑을 띄운다 (pocketop #48) */
+    /** 우분투·데스크탑 설치 일이 끝났다: 깔리기 전에 붙은 컴포지터가 이제 데스크탑을 띄운다 */
     public void desktopInstalled() {
         desktop.installed(now());
         link.desktopInstalled();
@@ -206,23 +221,16 @@ public class GuiClient implements GuiCommands {
 
     private void desktopState(int st) {
         Log.i(TAG, "데스크탑 상태 " + (st == GuiService.DESKTOP_UP ? "뜸" : st == GuiService.DESKTOP_GAVE_UP ? "그만 띄움 (잇달아 끝남)" : "띄우는 중"));
-        tellServices(st == GuiService.DESKTOP_UP);
         if (st == GuiService.DESKTOP_STARTING) { starting(); return; }
         if (st == GuiService.DESKTOP_UP) desktop.cameUp(); else desktop.stopped();
         desktopChanged();
     }
 
     /**
-     * 확장의 데스크탑 서비스에 알린다 (#36). 컴포지터가 한 말과 끊김에서만 부른다: {@link #setSurface} 의 '띄우는 중' 은 짐작이라,
-     * 화면(Activity)만 새로 떴고 데스크탑은 그대로일 때 멀쩡한 서비스를 내리게 된다
+     * 모니터가 도는 주사율이 바뀌었으면 게스트에 알린 주사율을 따라가게 한다. Surface 를 넘긴 뒤에만 뜻이 있다 (F-26).
+     *
+     * @param activeHz 모니터가 지금 도는 주사율 (Hz)
      */
-    private void tellServices(boolean up) {
-        var pocketop = (io.github.gjaku1031.pocketop.PocketopApp) app();
-        pocketop.services().desktop(up);
-        if (up) new Thread(pocketop.extensions()::desktopUp, "pocketop-theme").start();
-    }
-
-    /** 모니터가 도는 주사율이 바뀌었으면 게스트에 알린 주사율을 따라가게 한다. Surface 를 넘긴 뒤에만 뜻이 있다 (F-26) */
     public void monitorRefresh(float activeHz) { link.monitorRefresh(activeHz); }
 
     /** Surface 가 없어지기 전에 (동기: 컴포지터가 손을 뗄 때까지 기다린다) */
@@ -231,29 +239,70 @@ public class GuiClient implements GuiCommands {
         link.clearSurface();
     }
 
-    /** 키·마우스는 연결이 없으면 버린다. 보냈으면 true (디버그 명령의 답) */
-    @Override public boolean move(int x, int y) { return link.input(GuiService.T_MOVE, x, y); }
-    @Override public boolean button(int btn, boolean down) { return link.input(GuiService.T_BUTTON, btn, down ? 1 : 0); }
-    /** value120 단위, 양수 = 아래/오른쪽 */
-    public boolean axis(int v120, int h120) { return link.input(GuiService.T_AXIS, v120, h120); }
-    @Override public boolean key(int evdev, boolean down) { return link.input(GuiService.T_KEY, evdev, down ? 1 : 0); }
+    /**
+     * 데스크탑 커서를 옮긴다. 키·마우스는 연결이 없으면 버린다.
+     * @param x 모니터 가로 픽셀
+     * @param y 모니터 세로 픽셀
+     * @return 보냈으면 true
+     */
+    public boolean move(int x, int y) { return link.input(GuiService.T_MOVE, x, y); }
 
-    /** 데스크탑 클립보드에 넣는다 (#87). 연결될 때마다 다시 넣는다. 이것 때문에 컴포지터 프로세스를 띄우지는 않는다. 지금 보냈으면 true (#371) */
+    /**
+     * 마우스 버튼을 누르거나 뗀다. 연결이 없으면 버린다.
+     * @param btn  버튼 ({@code BTN_LEFT}·{@code BTN_RIGHT} 같은 evdev 번호)
+     * @param down 누르면 true, 떼면 false
+     * @return 보냈으면 true
+     */
+    public boolean button(int btn, boolean down) { return link.input(GuiService.T_BUTTON, btn, down ? 1 : 0); }
+    /**
+     * 휠을 굴린다. 연결이 없으면 버린다.
+     *
+     * @param v120 세로 굴림 (value120 단위, 한 칸 = 120, 양수 = 아래)
+     * @param h120 가로 굴림 (value120 단위, 양수 = 오른쪽)
+     * @return 보냈으면 true
+     */
+    public boolean axis(int v120, int h120) { return link.input(GuiService.T_AXIS, v120, h120); }
+    /**
+     * 키를 누르거나 뗀다. 연결이 없으면 버린다.
+     * @param evdev 리눅스 evdev 키 번호
+     * @param down  누르면 true, 떼면 false
+     * @return 보냈으면 true
+     */
+    public boolean key(int evdev, boolean down) { return link.input(GuiService.T_KEY, evdev, down ? 1 : 0); }
+
+    /**
+     * 데스크탑 클립보드에 넣는다. 연결될 때마다 다시 넣는다. 이것 때문에 컴포지터 프로세스를 띄우지는 않는다.
+     *
+     * @param text 넣을 글
+     * @return 지금 연결로 보냈으면 true (연결이 없거나 너무 커서 못 보냈으면 false)
+     */
     public boolean clipboard(String text) { return link.clipboard(text); }
 
-    /** 소리 출력: AudioOut.AUTO 또는 장치 키. 연결될 때마다 다시 보낸다 */
+    /**
+     * 소리 출력을 정한다. 연결될 때마다 다시 보낸다.
+     *
+     * @param t {@link AudioOut#AUTO} 또는 장치 키 ({@link AudioOut#key})
+     */
     public void audioTarget(String t) { link.audio(t); }
 
-    /** 데스크탑이 키를 풀 XKB 배열 ({@code input.KeyboardLayout#xkb}, #30). 떠 있는 데스크탑도 바로 바뀐다 */
+    /**
+     * 데스크탑이 키를 풀 XKB 배열을 정한다. 떠 있는 데스크탑도 바로 바뀐다.
+     *
+     * @param xkb XKB 배열 ({@code input.KeyboardLayout#xkb}, 예 "de"·"ch:fr")
+     */
     public void keyboardLayout(String xkb) { link.keyboardLayout(xkb); }
 
-    /** 기준 화면이 모니터로 걸렸는지 (#342): wayland.log 의 모니터 기준 끊김을 믿을지. 연결될 때마다 다시 보낸다 */
+    /**
+     * 기준 화면이 모니터로 걸렸는지 알린다: wayland.log 의 모니터 기준 끊김을 믿을지. 연결될 때마다 다시 보낸다.
+     *
+     * @param on 모니터가 기준 화면이면 true
+     */
     public void pacesetterMonitor(boolean on) { link.pacesetter(on); }
 
     /** 디버그: 게스트 명령 (결과는 :wayland 프로세스의 files/gui/cmd.log). 연결 전이면 연결되면 보낸다. 바로 보냈으면 true */
     @Override public boolean cmd(String c) { return link.once(GuiService.T_CMD, c); }
 
-    /** 브라우저를 한 번이라도 앞으로 가져왔다 (이 컴포지터 연결에서). 아니면 다음 요청 동안 "띄우는 중" (#355) */
+    /** 브라우저를 한 번이라도 앞으로 가져왔다 (이 컴포지터 연결에서). 아니면 다음 요청 동안 "띄우는 중" */
     private boolean browserUp;
     /** 데스크탑·브라우저를 띄우는 중 (게스트가 처음 연 주소, 데스크탑이 없을 때): 모니터가 안내 한 줄을 보인다. 메인 스레드 */
     private boolean browserStarting;
@@ -261,15 +310,17 @@ public class GuiClient implements GuiCommands {
     public java.util.function.Consumer<Boolean> onBrowserShown;
 
     /**
-     * 게스트 브라우저를 데스크탑 맨 앞에 최대화 (#355, ADR-0031 결정 7). url 이 있으면 새 탭으로 먼저 연다 (null = 앞으로만).
+     * 게스트 브라우저를 데스크탑 맨 앞에 최대화 (ADR-0031 결정 7). url 이 있으면 새 탭으로 먼저 연다 (null = 앞으로만).
      * 연결 전이면 연결되면 보낸다 (컴포지터 프로세스를 띄운다). 데스크탑이 아직 없으면 GuiService 가 뜰 때까지 쥐었다가 연다
+     *
+     * @param url 새 탭으로 열 주소, null 이면 앞으로만
      */
     public void showBrowser(String url) {
         if (!browserUp) browserStarting = true;
         link.once(GuiService.T_OPEN, url == null ? "" : url);
     }
 
-    /** 데스크탑·브라우저를 띄우는 중인가 (#355): 모니터가 데스크탑 위에 안내를 덮는다 */
+    /** @return 데스크탑·브라우저를 띄우는 중인가 (모니터가 데스크탑 위에 안내를 덮는다) */
     public boolean browserStarting() { return browserStarting; }
 
     private void browserShown(boolean ok) {
@@ -279,11 +330,20 @@ public class GuiClient implements GuiCommands {
         if (was && onBrowserShown != null) onBrowserShown.accept(ok);
     }
 
-    /** 디버그: 컴포지터 박자 "off" | "on [오프셋us]" | "commit [오프셋us]" | "raw [초] [기다림초]" (#13, ADR-0019). 답 한 줄 */
+    /** 디버그: 컴포지터 박자 "off" | "on [오프셋us]" | "commit [오프셋us]" | "raw [초] [기다림초]" (ADR-0019). 답 한 줄 */
     @Override public String pace(String setting) { return link.pace(setting); }
 
-    /** 한글: 확정된 글자 / 조합 중인 글자 (빈 문자열 = 조합 끝) */
+    /**
+     * 한글: 확정된 글자를 데스크탑에 넣는다.
+     *
+     * @param text 확정된 글자 (null·빈 글은 보내지 않는다)
+     */
     public void commit(String text) { if (text != null && !text.isEmpty()) link.text(GuiService.T_COMMIT, text); }
+    /**
+     * 한글: 조합 중인 글자를 데스크탑에 보인다.
+     *
+     * @param text 조합 중인 글자 (빈 글·null = 조합 끝)
+     */
     public void preedit(String text) { link.text(GuiService.T_PREEDIT, text == null ? "" : text); }
 
     /** 앱 메뉴의 검색칸이 포커스를 받을 때까지 뒤의 글자를 쥐게 한다 (pocketop-ime 의 'F', F-171) */
@@ -292,7 +352,6 @@ public class GuiClient implements GuiCommands {
     /** 데스크탑과 컴포지터 프로세스를 끝낸다 */
     public void quit() {
         link.quit();
-        tellServices(false);
         micGone();
         setCursor(null);
         browserUp = false;
@@ -307,7 +366,7 @@ public class GuiClient implements GuiCommands {
         private final IBinder b;
         BinderWire(IBinder b) { this.b = b; }
 
-        /** 게스트 커서 그림을 받을 곳을 넘긴다 (#314). oneway: 연결 순서(소리·Surface)와 얽히지 않는다 */
+        /** 게스트 커서 그림을 받을 곳을 넘긴다. oneway: 연결 순서(소리·Surface)와 얽히지 않는다 */
         void watchCursor(IBinder to) {
             Parcel d = Parcel.obtain();
             try {

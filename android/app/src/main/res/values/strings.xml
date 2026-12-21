@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- 사용자에게 보이는 글, 영어 (기본): 기기 언어가 영어도 한국어도 아닐 때도 이 글이다. 짧고 자연스럽게 (#10). 두 언어의 이름·차례를 같게 둔다. Java 에서는 text/Texts 로 꺼낸다 -->
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
     <!-- 앱 글의 언어. 게스트 LANG 도 여기서 나온다 (text/GuestLanguage). 게스트가 만드는 로캘(pocketop-guest-setup 의 LOCALES)에 있어야 한다 -->
     <string name="language_tag">en-US</string>
 
@@ -10,7 +10,10 @@
     <string name="home_desktop_no_guest">No Ubuntu — tap to install</string>
     <string name="home_desktop_not_installed">No desktop — tap to install</string>
     <string name="home_desktop_failed">Stopped — tap to restart</string>
-    <string name="home_desktop_wireless">Needs wireless debugging</string>
+    <string name="home_desktop_limit_on">Program limit on — needs %1$s</string>
+    <string name="home_desktop_limit_unknown">Program limit not confirmed — needs %1$s</string>
+    <string name="home_desktop_way_wireless">wireless debugging</string>
+    <string name="home_desktop_way_both">developer options or wireless debugging</string>
     <string name="home_moonlight">Game streaming</string>
     <string name="home_wireless">Wireless debugging</string>
     <string name="home_wireless_on">On</string>
@@ -27,7 +30,7 @@
     <string name="moonlight_no_pc">No PC</string>
 
     <!-- 머리줄의 알릴 것 (PhoneHeadline) -->
-    <string name="headline_claude_waiting">Claude is waiting for input</string>
+    <string name="headline_command_waiting">A command is waiting for your answer</string>
     <string name="headline_keyboard_off">Keyboard capture off</string>
     <string name="headline_wifi_nap">Wi-Fi unstable — turn off mobile data</string>
     <string name="headline_wifi_nap_data_off">Wi-Fi unstable — change the router’s 5 GHz channel</string>
@@ -60,103 +63,29 @@
     <string name="usage_thermal_severe">severe throttling</string>
     <string name="usage_thermal_critical">critical heat</string>
     <string name="usage_shell">Shell access: %1$s</string>
-    <!-- 명령이 거듭 실패해 멈춘 위젯 (#42) -->
-    <string name="widget_stopped">stopped · tap to retry</string>
-    <!-- 위젯 배치 화면 (#120) -->
-    <string name="themes_title">Theme</string>
-    <string name="themes_sub">Colors, wallpaper and widgets for the phone screen and desktop</string>
-    <string name="themes_none">Default</string>
-    <string name="themes_none_sub">As set in Settings</string>
-    <string name="themes_off_sub">Remove the theme and restore the previous look</string>
-    <string name="themes_empty">No themes installed</string>
-    <string name="themes_gone">The extension with this theme isn’t installed</string>
-    <string name="themes_on">In use</string>
-    <string name="themes_putting_on">Applying…</string>
-    <string name="themes_taking_off">Removing…</string>
-    <string name="themes_phone">Changes the phone screen</string>
-    <string name="themes_both">Changes the phone screen and desktop</string>
-    <string name="themes_both_no_desktop">Changes the phone screen, and the desktop once installed</string>
-    <string name="themes_desktop">Changes the desktop</string>
-    <string name="themes_desktop_missing">Changes the desktop. Requires the desktop</string>
-    <string name="themes_ask_title">Some settings changed after the theme was applied</string>
-    <string name="themes_ask_restore">Go back to before the theme</string>
-    <string name="themes_ask_keep">Leave them as they are now</string>
-    <string name="settings_pocketop_color_theme">Theme color %1$s</string>
-    <string name="widgets_title">Widgets</string>
-    <string name="widgets_sub">Widgets and order on the phone screen and desktop panel</string>
-    <string name="widgets_side">Right column</string>
+    <!-- 설정의 모양 묶음: 테마 색, 오른쪽 칸 스위치 (SettingsPage, #140) -->
+    <string name="settings_pocketop_color_code">Color code %1$s</string>
     <string name="widgets_side_show">Show the right column</string>
     <string name="widgets_side_on">Turn off to give tiles the whole screen</string>
-    <string name="widgets_side_off">Turn on to restore widgets as they were. Widgets here pause while it’s off</string>
-    <string name="widgets_top">Right end of the top line</string>
-    <string name="widgets_top_note">Warnings and notices in the top line can’t be turned off</string>
-    <string name="widgets_top_empty">No widgets for this spot</string>
-    <string name="widgets_bar_start">Desktop panel, start</string>
-    <string name="widgets_bar_end">Desktop panel, end</string>
-    <string name="widgets_bar_note">Shown only when the Pocketop status widget is on the desktop panel</string>
-    <string name="widgets_bar_end_note">The machine chip shows when it has a value; camera and mic only while in use</string>
-    <string name="widgets_desk">Desktop background</string>
-    <string name="widgets_desk_note">Right-click the desktop &gt; Enter Edit Mode &gt; Add or Manage Widgets…, then drag “Pocketop status” onto the desktop. Pauses while covered by a window</string>
-    <!-- 바탕에 놓았는데 켠 위젯이 없을 때의 카드 (ui/DeskCard). 두 줄 -->
-    <string name="desk_empty">Choose in Pocketop\n→ Settings &gt; Widgets</string>
-    <!-- 확장의 위젯이 데스크탑 막대에서 여는 창에 줄이 하나도 없을 때 -->
-    <string name="bar_widget_empty">Nothing to show</string>
-    <string name="widget_clock">Clock</string>
-    <string name="widget_bar_camera">Camera</string>
-    <string name="widget_bar_mic">Microphone</string>
-    <string name="widget_battery">Battery</string>
-    <string name="widget_usage">Phone usage bars</string>
-    <string name="widget_usage_detail">Temperature and streaming</string>
-    <string name="widget_alerts">Alerts</string>
+    <string name="widgets_side_off">Turn on to bring back the right column and tile places</string>
+    <!-- 오른쪽 칸의 알림 목록 (#195) -->
     <string name="side_alerts_none">No alerts</string>
     <string name="side_alerts_now">just now</string>
     <string name="side_alerts_minutes">%1$d min ago</string>
     <string name="side_alerts_hours">%1$d h ago</string>
     <string name="side_alerts_days">%1$d d ago</string>
-    <!-- 이름은 제작자가 지은 것 -->
-    <string name="widgets_owner">Extension %1$s</string>
-    <string name="widgets_why_timeout">Stopped: the command took longer than 2 seconds</string>
-    <string name="widgets_why_missing">Stopped: command not found</string>
-    <string name="widgets_why_exit">Stopped: the command kept failing</string>
-    <string name="widgets_why_output">Stopped: couldn’t read the command’s output</string>
-    <string name="widgets_retry">Try again</string>
-    <string name="widgets_up">Move up</string>
-    <string name="widgets_down">Move down</string>
 
     <!-- 셸 권한이 없는 까닭 (PhoneShell): usage_shell 뒤에 붙는다 -->
     <string name="shell_connecting">connecting</string>
     <string name="shell_no_guest">Ubuntu not installed</string>
-    <string name="shell_not_used">“Use wireless debugging” is off in Settings</string>
-    <string name="shell_not_paired">none — tap “Pairing” in Settings &gt; Connections and permissions</string>
+    <string name="shell_not_used">“Wireless debugging” is off in Settings</string>
+    <string name="shell_not_paired">none — tap “Wireless debugging” in Settings &gt; Connections and permissions</string>
     <string name="shell_wireless_off">wireless debugging is off</string>
     <string name="shell_no_port">wireless debugging port not found — turn wireless debugging off and on</string>
     <string name="shell_port_dropped">wireless debugging disconnected — if it continues, turn it off and on</string>
-    <string name="shell_pairing_lost">unpaired — tap “Pairing” in Settings &gt; Connections and permissions</string>
+    <string name="shell_pairing_lost">unpaired — tap “Wireless debugging” in Settings &gt; Connections and permissions</string>
     <string name="shell_stopped">stopped</string>
     <string name="shell_ended">shell ended (reconnecting)</string>
-    <!-- 알림 명령 alerts_list·alerts_mute·alerts_unmute 의 설명과 답 (mcp/AlertCommands).
-         '. ' 로 시작하는 글은 앞 글 뒤에 이어 붙는다 -->
-    <string name="alerts_list_title">Show notification targets</string>
-    <string name="alerts_mute_title">Turn off notifications for a target</string>
-    <string name="alerts_unmute_title">Turn on notifications for a target</string>
-    <string name="alerts_list_targets_desc">For each extension, show its notification targets (what a notification is about, such as a pane on a server, a job, or a kind of news) and whether each is off. Lists targets that sent a notification since Pocketop started, and targets that are off.</string>
-    <string name="alerts_mute_targets_desc">Stop notifications about one target of an extension (sound, vibration and the corner notice on the monitor too), starting with the next one. Give the extension ID and the target exactly as alerts_list shows them. Undo with alerts_unmute.</string>
-    <string name="alerts_unmute_targets_desc">Receive notifications about a target again. Give the extension ID and the target exactly as alerts_list shows them.</string>
-    <string name="alerts_arg_extension">Extension ID (for example ssh)</string>
-    <string name="alerts_arg_target">Target, as shown by alerts_list</string>
-    <string name="alerts_no_targets">No targets reported, none turned off</string>
-    <string name="alerts_target_off">off</string>
-    <string name="alerts_extension_off">All notifications from this extension are off. Turn them on in Settings &gt; Connections and permissions on the phone</string>
-    <string name="alerts_own_filter">Notifications an extension filters itself aren’t shown here. If a target stays quiet, check with that extension’s own command</string>
-    <string name="alerts_turned_on">%1$s: alerts for “%2$s” on</string>
-    <string name="alerts_already_on">%1$s: alerts for “%2$s” weren’t off</string>
-    <string name="alerts_not_heard">. No notification about this target has arrived. The text must match, so compare it with alerts_list</string>
-    <string name="alerts_unknown_extension">Not an installed extension: %1$s. Nothing changed (see extension_list for IDs)</string>
-    <string name="alerts_bad_target">A target is one line of visible text, up to %1$d characters. Nothing changed</string>
-    <string name="alerts_need_target">extension and target are required. Nothing changed</string>
-    <string name="alerts_on">on</string>
-    <string name="alerts_turned_off">%1$s: alerts for “%2$s” off</string>
-    <string name="alerts_already_off">%1$s: alerts for “%2$s” were already off</string>
 
     <!-- 문라이트가 PC 와 이야기하지 못한 까닭 (StreamFailure) -->
     <string name="stream_address">Invalid PC address (for example %1$s, pc.local, pc.local:47989)</string>
@@ -197,7 +126,7 @@
     <string name="pair_busy">Another device is pairing</string>
     <string name="pair_refused">The PC refused</string>
 
-    <!-- 문라이트 페이지와 모니터에 보이는 스트림의 상태 글, MCP 문라이트 명령의 답 (MoonlightStream, RelaunchDecision) -->
+    <!-- 문라이트 페이지와 모니터에 보이는 스트림의 상태 글, 문라이트 명령의 답 (MoonlightStream, RelaunchDecision) -->
     <string name="moon_bad_pin">The PIN must be 4 digits</string>
     <string name="moon_enter_pin">Enter PIN %2$s in Apollo or Sunshine on the PC (PIN at https://%1$s:47990)</string>
     <string name="moon_paired">Paired with %1$s</string>
@@ -257,7 +186,7 @@
     <string name="notice_no_lock_title">Not allowed</string>
     <string name="notice_no_lock_text">A screen lock is required. Set up a PIN or fingerprint, then try again</string>
     <string name="notice_skip_on">Test build: fingerprint check off. Allow runs this right away</string>
-    <string name="notice_secret_text">The value stays inside Pocketop. Claude can’t see it</string>
+    <string name="notice_secret_text">The value stays inside Pocketop. The program that ran the command can’t see it</string>
     <string name="notice_secret_discarded">Your input was dropped. Type it again, then tap Enter</string>
     <string name="notice_secret_expired">Time ran out and the secret window closed. Your input was erased</string>
     <string name="notice_secret_gone">The request ended and the secret window closed. Your input was erased</string>
@@ -273,20 +202,17 @@
     <string name="notice_pair_lost_text">Wireless debugging no longer accepts Pocketop’s key. Tap Pair to open developer options, keep “Pair device with pairing code” open, and enter the 6-digit code in the notification</string>
     <string name="notice_pair_lost_yes">Pair</string>
     <string name="notice_wireless_title">Wireless debugging is off</string>
-    <string name="notice_wireless_text">It turns off when the phone restarts. Turn it on for high refresh rate on the monitor. To stop using it, turn off “Use wireless debugging” in Settings &gt; Connections and permissions</string>
+    <string name="notice_wireless_text">It turns off when the phone restarts. Turn it on for high refresh rate on the monitor. To stop using it, turn off “Wireless debugging” in Settings &gt; Connections and permissions</string>
     <string name="notice_wireless_yes">Developer options</string>
-    <string name="ask_text">Claude wants to run “%1$s”</string>
-    <string name="ask_text_server">The agent on server %2$s wants to run “%1$s”</string>
-    <string name="ask_secret_server">Requested by the agent on server %1$s</string>
-    <string name="mcp_instructions_server">This connection comes from server %1$s through the Server connections extension. Paths and programs the tools mention are in Pocketop’s Ubuntu on the phone, not on that server. Dangerous actions run only after the user allows them on the phone.</string>
+    <string name="ask_text">A program in Ubuntu wants to run “%1$s”</string>
+    <string name="ask_busy">Waiting on the phone to allow “%1$s”. Try again after it is answered</string>
+    <string name="ask_arg_long">Argument %1$s is longer than %2$d characters and cannot be shown in full on the phone. Use a shorter one</string>
+    <string name="ask_paused">Denied on the phone several times in a row. Not asking again for %1$d s</string>
+    <string name="ask_text_adb">adb wants to run “%1$s”</string>
     <string name="ask_waiting">Waiting for Allow in Pocketop on the phone: %1$s</string>
     <string name="ask_denied">%1$s: not done because it wasn’t allowed on the phone (denied, or no answer within %2$d minutes)</string>
     <string name="ask_wait_allow">%1$s (allow on the phone)</string>
     <string name="ask_wait_secret">%1$s (enter on the phone)</string>
-    <string name="ask_danger_mark">\u0020[Dangerous: runs only after the user taps Allow in Pocketop on the phone and confirms with fingerprint or screen lock. Tell the user to look at the phone.]</string>
-    <string name="token_set_desc">Set a new GitHub token (a fine-grained token that can read releases of the private repository). Never pass the token as an argument: an input window opens in Pocketop on the phone and the user pastes it there. Tell the user to look at the phone.</string>
-    <string name="token_waiting">Waiting for the token on the phone</string>
-    <string name="token_missing">No token received (not entered on the phone, or %1$d minutes passed)</string>
     <string name="backup_waiting">Waiting for the backup password on the phone</string>
     <string name="backup_export_desc">Export settings, app files (game streaming pairing keys and so on) and all of Ubuntu as one password-encrypted file in Download/Pocketop on the phone (/sdcard/Download/Pocketop/ in the guest). Takes a few minutes and closes the Ubuntu desktop. Never pass the password as an argument: the user enters it twice in a window in Pocketop on the phone.</string>
     <string name="backup_import_desc">Import settings, app files and Ubuntu from a Pocketop backup file (.pocketopbak): the current Ubuntu and settings are replaced and Pocketop restarts. Nothing is replaced until the whole file has been unpacked and checked, so a failure leaves everything as it was. The user enters the password in a window in Pocketop on the phone.</string>
@@ -306,7 +232,7 @@
     <string name="fail_memory">Not enough memory. Close other apps and try again</string>
     <string name="fail_other">Unknown reason. For details, use Export logs in Settings &gt; Updates and about</string>
 
-    <!-- 명령 코어의 답과 진행 (mcp/Commands, Call, GuestPath). 폰 알림에도 나온다 -->
+    <!-- 명령 코어의 답과 진행 (command/Commands, Call, GuestPath). 폰 알림에도 나온다 -->
     <string name="cmd_missing">Usage: %1$s — %2$s is missing</string>
     <string name="cmd_stopped">%1$s: cancelled</string>
     <string name="cmd_failed">%1$s failed</string>
@@ -314,59 +240,53 @@
     <string name="cmd_bool">%1$s must be true or false: %2$s</string>
     <string name="cmd_path_empty">The path is empty</string>
 
-    <!-- 사람의 답을 기다리는 일 (mcp/McpStatus): 폰 머리줄과 pocketop_status 에 -->
-    <string name="wait_in_claude">%1$s (confirm it in Claude Code)</string>
-    <string name="wait_one">Claude is waiting for input: %1$s</string>
-    <string name="wait_more">Claude is waiting for input: %1$s and %2$d more</string>
+    <!-- 사람의 답을 기다리는 일 (command/CommandStatus): 폰 머리줄과 pocketop status 에 -->
+    <string name="wait_one">A command is waiting for an answer: %1$s</string>
+    <string name="wait_more">A command is waiting for an answer: %1$s and %2$d more</string>
 
-    <!-- 예약한 일의 상태와 결과 (mcp/Jobs): 폰 머리줄과 pocketop_status 에 -->
+    <!-- 예약한 일의 상태와 결과 (command/Jobs): 폰 머리줄과 pocketop status 에 -->
     <string name="job_installed">Installed (version %1$d)</string>
-    <string name="job_not_installed">Not installed (still version %1$d). Check update_status</string>
+    <string name="job_not_installed">Not installed (still version %1$d). Check pocketop update status</string>
     <string name="job_interrupted">Pocketop restarted before it finished (last progress: %1$s)</string>
     <string name="job_busy">%1$s: an earlier scheduled job is still running (%2$s)</string>
     <string name="job_soon">starting soon</string>
-    <string name="job_accepted">%1$s is scheduled and starts soon — this session may be cut off. See “Last scheduled job” in pocketop_status for the result</string>
+    <string name="job_accepted">%1$s is scheduled and starts soon — this session may be cut off. See “Last scheduled job” in pocketop status for the result</string>
     <string name="job_done">done</string>
     <string name="job_failed">failed</string>
     <string name="job_scheduled">scheduled</string>
     <string name="job_doing">in progress</string>
 
-    <!-- MCP 도구 목록과 서버의 답 (mcp/McpServer) -->
-    <string name="mcp_expired">%1$s: the call that was waiting for confirmation is already over (it timed out or Pocketop restarted). Call it again from the start</string>
-    <string name="mcp_tag_scheduled">[Scheduled: answers right away and runs shortly after. This session may be cut off. The result is “Last scheduled job” in pocketop_status.]</string>
-    <string name="mcp_internal">%1$s failed: an error inside Pocketop (check the app log)</string>
 
-    <!-- 우분투 명령의 설명과 답 (mcp/GuestCommands) -->
+    <!-- 우분투 명령의 설명과 답 (command/GuestCommands) -->
     <string name="ubuntu_status_title">Ubuntu status</string>
     <string name="ubuntu_status_desc">Install state of the guest Ubuntu: base version, guest revision (applied/wanted by Pocketop — an update is needed if they differ), desktop, and any install job running now.</string>
     <string name="ubuntu_refresh_title">Update Ubuntu</string>
-    <string name="ubuntu_refresh_desc">Bring the guest Ubuntu to the revision Pocketop wants (reruns pocketop-guest-setup: required packages and locales). Takes a few minutes. Files and home are kept. Use it when the guest revision is lower than the wanted one (ubuntu_status).</string>
+    <string name="ubuntu_refresh_desc">Bring the guest Ubuntu to the revision Pocketop wants (reruns pocketop-guest-setup: required packages and locales). Takes a few minutes. Files and home are kept. Use it when the guest revision is lower than the wanted one (pocketop ubuntu status).</string>
     <string name="ubuntu_desktop_title">Install Ubuntu desktop</string>
-    <string name="ubuntu_desktop_desc">Download and install the Ubuntu desktop (KDE Plasma, stage 2). Downloads about 1.1 GB, uses about 3.6 GB more, and takes about 3 minutes on a fast network. An interrupted install resumes.</string>
+    <string name="ubuntu_desktop_desc">Download and install the Ubuntu desktop (KDE Plasma, stage 2) with Wine for Windows programs. Downloads about 1.4 GB, uses about 4.4 GB more, and takes about 4 minutes on a fast network. An interrupted install resumes.</string>
     <string name="ubuntu_replace_title">Reinstall Ubuntu</string>
-    <string name="ubuntu_replace_desc">Install the guest Ubuntu again from the official base (stage 1 again, downloads about 100 MB). With keep_home=true, /home/ubuntu (files, ssh keys, Claude settings) moves to the new Ubuntu, and installed packages and the desktop are lost. keep_home=false is a reset: everything is erased, home included. All guest programs stop, so this session ends too. Install the desktop again afterwards with ubuntu_desktop_install.</string>
+    <string name="ubuntu_replace_desc">Install the guest Ubuntu again from the official base (stage 1 again, downloads about 100 MB). With keep_home=true, /home/ubuntu (files, ssh keys, program settings) moves to the new Ubuntu, and installed packages and the desktop are lost. keep_home=false is a reset: everything is erased, home included. All guest programs stop, so this session ends too. Install the desktop again afterwards with pocketop ubuntu desktop install.</string>
     <string name="ubuntu_replace_arg">true = keep home (reinstall), false = erase everything (reset)</string>
     <string name="ubuntu_reinstall">Reinstall Ubuntu (keep home)</string>
     <string name="ubuntu_reset">Reset Ubuntu (erase home)</string>
     <string name="ubuntu_busy">Another install job is already running (%1$s)</string>
-    <string name="ubuntu_wait_stopped">%1$s: stopped waiting. The job keeps running (see ubuntu_status)</string>
     <string name="ubuntu_failed">%1$s failed: %2$s\nEnd of the log:\n%3$s</string>
     <string name="ubuntu_done">%1$s: done. %2$s</string>
 
-    <!-- 업데이트 명령의 설명과 답 (mcp/UpdateCommands) -->
+    <!-- 업데이트 명령의 설명과 답 (command/UpdateCommands) -->
     <string name="update_status_title">Update status</string>
-    <string name="update_status_desc">Installed Pocketop version, whether a new version is available, download and install state, and whether there is a token and how many days until it expires.</string>
+    <string name="update_status_desc">Installed Pocketop version, whether a new version is available, and download and install state.</string>
     <string name="update_check_title">Check for updates</string>
     <string name="update_check_desc">Check the latest Pocketop release now (normally checked automatically every hour).</string>
     <string name="update_download_title">Download update</string>
-    <string name="update_download_desc">Download the APK of the new Pocketop version (install it with update_install). Only when a new version is available (update_status).</string>
-    <string name="update_already">Already downloaded (version %1$d). Install it with update_install</string>
+    <string name="update_download_desc">Download the APK of the new Pocketop version (install it with pocketop update install). Only when a new version is available (pocketop update status).</string>
+    <string name="update_already">Already downloaded (version %1$d). Install it with pocketop update install</string>
     <string name="update_none">No new version to download. %1$s</string>
     <string name="update_downloading">Downloading %1$d%%</string>
-    <string name="update_downloaded">Downloaded (version %1$d). Install it with update_install — Pocketop restarts and the session is cut off</string>
+    <string name="update_downloaded">Downloaded (version %1$d). Install it with pocketop update install — Pocketop restarts and the session is cut off</string>
     <string name="update_not_downloaded">Couldn’t download. %1$s</string>
     <string name="update_install_title">Install update</string>
-    <string name="update_not_ready">No downloaded version (run update_download first). %1$s</string>
+    <string name="update_not_ready">No downloaded version (run pocketop update download first). %1$s</string>
     <string name="update_waiting">Waiting for the install to be confirmed on the phone (version %1$d)</string>
     <string name="update_not_installed">Not installed (cancelled or failed). %1$s</string>
     <string name="update_no_answer">The install was never confirmed. %1$s</string>
@@ -374,17 +294,8 @@
     <string name="update_offer_text">Downloads the new version and opens the Android install prompt. Installing restarts Pocketop and ends terminal sessions.</string>
     <string name="update_closes_programs">Programs open on the monitor will close.</string>
     <string name="update_later_quit">Later (when I close Pocketop)</string>
-    <string name="update_token_set_title">Set update token</string>
-    <string name="update_token_hint">GitHub token (github_pat_…)</string>
-    <string name="update_token_saved">Token saved. %1$s</string>
-    <string name="update_token_clear_title">Delete update token</string>
-    <string name="update_token_clear_desc">Delete the saved GitHub token. If the repository is private, update checks then fail because a token is needed.</string>
-    <string name="update_token_none">No saved token</string>
-    <string name="update_token_cleared">Token deleted</string>
-    <string name="token_unneeded_title">Update token no longer needed</string>
-    <string name="token_unneeded_text">The repository is public, so updates work without a token. Remove the token here and revoke it on GitHub</string>
 
-    <!-- 백업 명령의 설명과 답 (mcp/BackupCommands) -->
+    <!-- 백업 명령의 설명과 답 (command/BackupCommands) -->
     <string name="backup_export_title">Export Pocketop backup</string>
     <string name="backup_password_new">Choose a backup password</string>
     <string name="backup_password_new_hint">New password (at least %1$d characters; can’t be recovered)</string>
@@ -403,39 +314,24 @@
     <string name="backup_imported">Imported from %1$s. Pocketop was restarted</string>
     <string name="backup_imported_notice">Backup imported</string>
 
-    <!-- 파일로 주고받는 명령의 설명과 답 (mcp/FileCommands) -->
+    <!-- 파일로 주고받는 명령의 설명과 답 (command/FileCommands) -->
     <string name="file_settings_export_title">Export settings</string>
-    <string name="file_settings_export_desc">Write Pocketop settings and game streaming settings (quality and paired PCs) to one JSON file (tokens and ssh keys are not included). path is a guest path (phone storage is /sdcard/…).</string>
+    <string name="file_settings_export_desc">Write Pocketop settings and game streaming settings (quality and paired PCs) to one JSON file (ssh keys are not included). path is a guest path (phone storage is /sdcard/…).</string>
     <string name="file_settings_export_arg">Guest path of the file to write (for example ~/pocketop-settings.json)</string>
     <string name="file_settings_exported">Settings exported: %1$s (size in bytes: %2$d)</string>
     <string name="file_settings_import_title">Import settings</string>
-    <string name="file_settings_import_desc">Import settings from a file made by settings_export: replaces the current settings and restarts Pocketop (terminal and ssh connections are cut off). Values this Pocketop can’t read are skipped and reported.</string>
+    <string name="file_settings_import_desc">Import settings from a file made by pocketop settings export: replaces the current settings and restarts Pocketop (terminal and ssh connections are cut off). Values this Pocketop can’t read are skipped and reported.</string>
     <string name="file_settings_import_arg">Guest path of the file to read</string>
     <string name="file_restarted">%1$s Pocketop was restarted</string>
-    <string name="file_font_title">Import terminal font</string>
-    <string name="file_font_desc">Import a font file (ttf or otf) as the terminal font and switch to it right away (setting termFont = file). It has to be a monospace font for the text to line up.</string>
-    <string name="file_font_arg">Guest path of the font file</string>
-    <string name="file_font_done">Terminal font changed to %1$s (to undo: settings_reset termFont)</string>
-    <string name="file_theme_title">Import terminal color theme</string>
-    <string name="file_theme_desc">Import a ghostty or kitty color theme file (text with background and foreground) and switch to it right away. Choose a theme with settings_set termTheme &lt;name>.</string>
-    <string name="file_theme_arg">Guest path of the theme file</string>
-    <string name="file_theme_arg_name">Theme name (“Imported theme N” if empty)</string>
-    <string name="file_theme_done">Color theme imported and applied: %1$s</string>
 
-    <!-- 문라이트 명령의 설명과 답 (mcp/MoonlightCommands, PocketopMcp) -->
-    <string name="feature_streaming">Game streaming (Moonlight compatible)</string>
-    <string name="feature_streaming_summary">Stream your PC to the monitor</string>
-    <string name="feature_streaming_about">Streams a PC running Sunshine or Apollo to the monitor. Built on Moonlight and Artemis, built in</string>
-    <string name="feature_streaming_needs">Apollo on your PC</string>
-    <string name="feature_streaming_data">game streaming PCs, pairing keys, quality settings and logs</string>
-    <string name="moon_cmd_off">Game streaming is off. Install Game streaming from the Market to turn it on</string>
+    <!-- 문라이트 명령의 설명과 답 (command/MoonlightCommands, PocketopCommands) -->
     <string name="moon_cmd_status_title">Game streaming status</string>
     <string name="moon_cmd_status_desc">State of game streaming (connected or not), the paired streaming PCs and the selected one, and the current quality settings.</string>
-    <string name="moon_cmd_status">%1$s\n\nStreaming PCs:\n%2$s\n\nQuality settings (moonlight_set):\n%3$s</string>
+    <string name="moon_cmd_status">%1$s\n\nStreaming PCs:\n%2$s\n\nQuality settings (pocketop stream set):\n%3$s</string>
     <string name="moon_cmd_default">(default)</string>
     <string name="moon_cmd_set_title">Change game streaming quality</string>
-    <string name="moon_cmd_set_desc">Change one game streaming quality setting (res, fps, bitrate, codec and so on — see moonlight_status for keys and allowed values). Leave value empty for the default. Applies from the next connection.</string>
-    <string name="moon_cmd_set_key">Setting key (quality settings in moonlight_status)</string>
+    <string name="moon_cmd_set_desc">Change one game streaming quality setting (res, fps, bitrate, codec and so on — see pocketop stream status for keys and allowed values). Leave value empty for the default. Applies from the next connection.</string>
+    <string name="moon_cmd_set_key">Setting key (quality settings in pocketop stream status)</string>
     <string name="moon_cmd_set_value">New value (default if empty)</string>
     <string name="moon_cmd_unknown_key">Unknown quality setting: %1$s — available keys: %2$s</string>
     <string name="moon_cmd_bad_value">Value not allowed for %1$s: %2$s — %3$s</string>
@@ -449,19 +345,18 @@
     <string name="moon_cmd_unknown_action">Unknown action: %1$s — list | add | remove | set</string>
     <string name="moon_cmd_remove_title">Remove streaming PC</string>
     <string name="moon_cmd_remove_desc">Remove a paired streaming PC from Pocketop’s list (remove this device on the PC in Apollo’s or Sunshine’s web page). Disconnects it if it is connected.</string>
-    <string name="moon_cmd_remove_arg">PC name, address or UUID (listed in moonlight_status)</string>
+    <string name="moon_cmd_remove_arg">PC name, address or UUID (listed in pocketop stream status)</string>
     <string name="moon_cmd_unknown_pc">Unknown streaming PC: %1$s\n%2$s</string>
     <string name="moon_cmd_removed">Removed: %1$s</string>
     <string name="moon_cmd_quit_title">End PC session</string>
     <string name="moon_cmd_quit_desc">End the stream session (the app on the PC) running on the selected streaming PC. If the stream is connected, it is disconnected first.</string>
     <string name="moon_cmd_pair_title">Pair streaming PC</string>
-    <string name="moon_cmd_pair_desc">Pair with a streaming PC (Apollo or Sunshine). Pocketop makes a PIN and shows it in this tool’s progress and on the phone’s Game streaming page, then waits 5 minutes for the user to enter it in the PC’s web page (https://&lt;PC>:47990 → PIN). Tell the user the PIN.</string>
+    <string name="moon_cmd_pair_desc">Pair with a streaming PC (Apollo or Sunshine). Pocketop makes a PIN and shows it in this command’s progress and on the phone’s Game streaming page, then waits 5 minutes for the user to enter it in the PC’s web page (https://&lt;PC>:47990 → PIN). Tell the user the PIN.</string>
     <string name="moon_cmd_pair_arg">Streaming PC address[:port] (IP or name)</string>
     <string name="moon_cmd_pair_enter">Enter PIN %2$s in Apollo’s or Sunshine’s web page on the PC (https://%1$s:47990 → PIN). Waiting 5 minutes</string>
-    <string name="moon_cmd_pair_stopped">Pairing cancelled</string>
     <string name="moon_cmd_pair_failed">The PIN was %1$s. Result: %2$s</string>
     <string name="moon_cmd_pair_not_started">Couldn’t start pairing: %1$s</string>
-    <string name="moon_cmd_no_pcs">(no paired PC — moonlight_pair)</string>
+    <string name="moon_cmd_no_pcs">(no paired PC — pocketop stream pair)</string>
     <string name="moon_set_res">Resolution, width x height (for example 2560x1440). Default: the monitor’s resolution</string>
     <string name="moon_set_fps">Frames per second (for example 60 or 59.94). Default: the refresh rate measured on the monitor</string>
     <string name="moon_set_bitrate">Bitrate in kbps (0–500000, 0 = automatic from resolution and fps)</string>
@@ -472,7 +367,7 @@
     <string name="moon_set_margin">Display margin in ms (0–16)</string>
     <string name="moon_set_slack">Slack for late frames in ms (0–60, default 16)</string>
 
-    <!-- 로그 명령의 설명과 답 (mcp/LogCommands) -->
+    <!-- 로그 명령의 설명과 답 (command/LogCommands) -->
     <string name="log_app">the whole Pocketop app (logcat)</string>
     <string name="log_terminal">phone terminal and key routing</string>
     <string name="log_desktop">Ubuntu desktop, compositor and sound (logcat)</string>
@@ -480,7 +375,7 @@
     <string name="log_moonlight_file">Game streaming log files (connections, 10-second stats, bad spells; last two days, the phone keeps 14)</string>
     <string name="log_update">Pocketop updates</string>
     <string name="log_pacesetter">reference display</string>
-    <string name="log_mcp">MCP server and commands</string>
+    <string name="log_command">Commands</string>
     <string name="log_ubuntu_install">Ubuntu install and update log file</string>
     <string name="log_desktop_apps">desktop app output file (KWin, plasmashell, browser)</string>
     <string name="log_compositor">compositor stats file (stats and pace every 10 seconds)</string>
@@ -498,15 +393,14 @@
     <string name="log_export_desc">Save the same content as “Report a problem” (device, monitor, changed settings, the last 30 minutes of the app log, Ubuntu logs) as one file in the phone’s Download/Pocketop folder. Passwords, addresses and names are hidden. The guest sees it in /sdcard/Download/Pocketop/.</string>
     <string name="log_exported">Logs saved: %1$s (review before sharing)</string>
 
-    <!-- 기준 화면 명령의 설명과 답 (mcp/PacesetterCommands, PocketopMcp) -->
+    <!-- 기준 화면 명령의 설명과 답 (command/PacesetterCommands, PocketopCommands) -->
     <string name="pace_status_title">Reference display status</string>
-    <string name="pace_status_desc">Whether the reference display (the display Android times its frames to) is the monitor, and if not, why and what to do. Turn it on or off with settings_set pacesetter on|off.</string>
+    <string name="pace_status_desc">Whether the reference display (the display Android times its frames to) is the monitor, and if not, why and what to do. Turn it on or off with pocketop settings set pacesetter on|off.</string>
     <string name="pace_apply_title">Set reference display again</string>
     <string name="pace_apply_desc">Make the monitor the reference display again now (this happens automatically whenever a monitor is plugged in; use it when that failed). Returns the resulting status.</string>
     <string name="pace_pair_title">Pair wireless debugging</string>
     <string name="pace_pair_desc">Pair Pocketop with this phone’s wireless debugging (needed once to set the reference display). The phone shows a notification asking for the code and opens Developer options: the user keeps Wireless debugging > “Pair device with pairing code” open and enters the 6-digit code in the notification’s reply field. The code is not an argument here.</string>
     <string name="pace_pair_waiting">Waiting for the 6-digit pairing code in the phone notification</string>
-    <string name="pace_pair_stopped">Stopped waiting. Pairing still continues if the code is entered in the notification</string>
     <string name="pace_pair_not_started">Couldn’t start pairing: %1$s — %2$s</string>
     <string name="pace_remind_title">Wireless debugging reminder</string>
     <string name="pace_remind_desc">Show a phone notification asking to turn on wireless debugging (it turns off when the phone restarts). When the user taps it and turns it on in Developer options, the reference display is set again right away.</string>
@@ -515,19 +409,20 @@
     <string name="pace_setting_off">(setting pacesetter = off)</string>
     <string name="pace_not_monitor">A monitor is connected but isn’t the reference display</string>
 
-    <!-- 설정 명령의 설명과 답 (mcp/SettingsCommands) -->
+    <!-- 설정 명령의 설명과 답 (command/SettingsCommands) -->
     <string name="set_list_title">List settings</string>
     <string name="set_list_desc">Show every Pocketop setting with its current value, default and allowed values. Call this before changing a setting.</string>
     <string name="set_get_title">Show setting</string>
     <string name="set_get_desc">Current value, default and allowed values of one Pocketop setting.</string>
-    <string name="set_get_key">Setting key (from settings_list)</string>
+    <string name="set_get_key">Setting key (from pocketop settings list)</string>
     <string name="set_set_title">Change setting</string>
-    <string name="set_set_desc">Change one Pocketop setting. It takes effect on screen right away. See allowed values with settings_get. Undo with settings_reset.</string>
+    <string name="set_set_desc">Change one Pocketop setting. It takes effect on screen right away. See allowed values with pocketop settings get. Undo with pocketop settings reset. Turning on shellInput runs after you allow it on the phone.</string>
+    <string name="set_ask_turn_on">key = %1$s\nvalue = %2$s\n\nWhen on, Pocketop reads the keyboard and mouse connected to the phone even while another app is open (including text typed in other apps)</string>
     <string name="set_set_key">Setting key</string>
     <string name="set_set_value">New value (numbers as they are, choices by value name)</string>
     <string name="set_reset_title">Reset settings</string>
-    <string name="set_reset_desc">Put Pocketop settings back to their defaults: only the given key, or every setting if no key is given (game streaming PCs are kept).</string>
-    <string name="set_reset_key">Setting key (all settings if empty)</string>
+    <string name="set_reset_desc">Put one Pocketop setting back to its default (game streaming PCs are kept).</string>
+    <string name="set_reset_key">Setting key</string>
     <string name="set_reset_one">%1$s (%2$s): %3$s → default %4$s</string>
     <string name="set_reset_nothing">Every setting is already at its default</string>
     <string name="set_reset_done">Settings reset (%1$d): %2$s</string>
@@ -537,30 +432,20 @@
     <string name="set_phone_font_default">(monitor text size)</string>
     <string name="set_integer">(whole number)</string>
     <string name="set_custom">custom: whole number %1$s–%2$s</string>
+    <string name="set_hex_color">#RRGGBB (darkened if too bright)</string>
     <string name="set_line_is_default">(default)</string>
     <string name="set_line_default">(default %1$s)</string>
     <string name="set_out_of_range">%1$s (%2$s) must be %3$s: %4$s</string>
-    <string name="set_no_font">No font file has been imported yet. Add a ttf or otf file with “Import font file” in Settings > Phone terminal first (the tool is font_import)</string>
     <string name="set_not_a_choice">Allowed values for %1$s (%2$s): %3$s — got: %4$s</string>
     <string name="set_unknown_theme">Unknown color theme: %1$s — available themes: %2$s</string>
     <string name="set_number">%1$s (%2$s) must be a number: %3$s</string>
 
     <!-- 설정의 이름과 고를 값 (settings/PocketopSettings) -->
     <string name="setting_phone_text">Phone terminal text size</string>
-    <string name="setting_line_height">Line height</string>
-    <string name="setting_cell_width">Character width</string>
     <string name="setting_cursor_scale">Mouse cursor size</string>
     <string name="setting_mouse_speed">Mouse speed</string>
     <string name="setting_term_font">Terminal font</string>
     <string name="setting_font_mono">System monospace</string>
-    <string name="setting_font_file">Imported file</string>
-    <string name="setting_cursor_shape">Terminal cursor shape</string>
-    <string name="setting_cursor_block">Block</string>
-    <string name="setting_cursor_bar">Bar</string>
-    <string name="setting_cursor_underline">Underline</string>
-    <string name="setting_cursor_blink">Terminal cursor blinking</string>
-    <string name="setting_blink_off">Steady</string>
-    <string name="setting_blink_on">Blinking</string>
     <string name="setting_hangul_toggle">Korean/English switch key</string>
     <string name="setting_toggle_auto">Follow the phone’s keyboard language</string>
     <string name="setting_toggle_lang_key">Korean/English key only</string>
@@ -569,7 +454,7 @@
     <string name="setting_wireless_use">Wireless debugging</string>
     <string name="setting_auto_start">Start automatically</string>
     <string name="setting_keep_awake">Keep the session when the screen is off</string>
-    <string name="setting_pacesetter">Make the monitor the reference display (wireless debugging)</string>
+    <string name="setting_pacesetter">Make the monitor the reference display</string>
     <string name="setting_monitor_hz">Monitor refresh rate (other than 60 needs wireless debugging; from the next connection)</string>
     <string name="setting_hz_60">60Hz (race off)</string>
     <string name="setting_camera">Webcam camera (changes right away; other lenses and USB on the phone tile)</string>
@@ -588,7 +473,7 @@
     <string name="pacer_off">off</string>
     <string name="pacer_off_text">Off: the reference display stays on the phone. On: it switches to the monitor to reduce lag and stutter</string>
     <string name="pacer_not_used">wireless debugging not used</string>
-    <string name="pacer_not_used_text">“Use wireless debugging” is off in Settings &gt; Connections and permissions. Turn it on to use this</string>
+    <string name="pacer_not_used_text">“Wireless debugging” is off in Settings &gt; Connections and permissions. Turn it on to use this</string>
     <string name="pacer_no_guest">no Ubuntu</string>
     <string name="pacer_no_guest_text">Available after Ubuntu is installed (uses Ubuntu’s adb)</string>
     <string name="pacer_not_paired">pairing needed</string>
@@ -616,24 +501,18 @@
     <string name="pacer_unsupported">not available on this phone</string>
     <string name="pacer_unsupported_text">Not supported by this phone’s Android</string>
 
-    <!-- 업데이트의 상태와 실패 (update/UpdateState, UpdateFailure): update_status 와 pocketop_status 에 -->
+    <!-- 업데이트의 상태와 실패 (update/UpdateState, UpdateFailure): pocketop update status 와 pocketop status 에 -->
     <string name="upd_name">Update</string>
     <string name="upd_dev_build">Development build</string>
     <string name="upd_checking">Checking…</string>
     <string name="upd_downloading">Downloading %1$d%%</string>
     <string name="upd_installing">Installing…</string>
-    <string name="upd_token_expired">Token expired</string>
-    <string name="upd_token_days">Token: %1$d d left</string>
     <string name="upd_latest">Latest %1$s</string>
     <string name="upd_tap_download">Ready to download</string>
     <string name="upd_tap_install">Ready to install</string>
     <string name="upd_not_checked">Not checked yet</string>
     <string name="upd_new">New version %1$s</string>
     <string name="upd_network">No network</string>
-    <string name="upd_no_token">Token needed</string>
-    <string name="upd_token_rejected">Token invalid</string>
-    <string name="upd_token_forbidden">Token not allowed</string>
-    <string name="upd_token_no_access">Token has no access</string>
     <string name="upd_rate_limited">Try again later</string>
     <string name="upd_no_release">No release</string>
     <string name="upd_no_stable">No stable release yet</string>
@@ -644,7 +523,7 @@
     <string name="upd_cancelled">Install cancelled</string>
     <string name="upd_install_failed">Install failed</string>
 
-    <!-- pocketop_status 와 MCP 명령의 답 (PocketopMcp) -->
+    <!-- pocketop status 와 명령의 답 (PocketopCommands) -->
     <string name="pocketop_status_title">Pocketop status</string>
     <string name="pocketop_status_desc">Everything about Pocketop at a glance: version, monitor app, Ubuntu, updates, reference display, game streaming, anything waiting for the user, and the result of the last scheduled job. Good to call before doing anything else.</string>
     <string name="pocketop_none">none</string>
@@ -654,27 +533,18 @@
     <string name="pocketop_update">Update: %1$s</string>
     <string name="pocketop_moonlight">Game streaming: %1$s</string>
     <string name="pocketop_waiting">Waiting for the user: %1$s</string>
+    <string name="pocketop_wireless">Wireless debugging: %1$s</string>
+    <string name="pocketop_wireless_usb_off">kept on because USB debugging is off</string>
+    <string name="pocketop_wireless_kept_off">kept off by Pocketop</string>
     <string name="pocketop_last_job">Last scheduled job: %1$s</string>
     <string name="pocketop_file_missing">File not found: %1$s (use a guest path; phone storage is /sdcard/…)</string>
     <string name="pocketop_file_big">The file is too big: %1$s (%2$d KB, limit %3$d KB)</string>
-    <string name="pocketop_picked_big">The file is too large: %1$s (limit %2$d MB)</string>
     <string name="pocketop_folder_failed">Couldn’t create the folder: %1$s</string>
     <string name="pocketop_settings_imported">Settings replaced from the file (%1$s)</string>
-    <string name="pocketop_settings_skipped">Skipped because they can’t be read (%1$d): %2$s.</string>
-    <string name="pocketop_font_unreadable">That file can’t be read as a font (use ttf or otf)</string>
-    <string name="pocketop_font_not_saved">Couldn’t save the font file</string>
-    <string name="pocketop_theme_name">Imported theme</string>
-    <string name="pocketop_theme_taken">A built-in theme has that name: %1$s. Use another name</string>
-    <string name="pocketop_theme_unreadable">Couldn’t read the theme (needs background and foreground)</string>
+    <string name="pocketop_settings_skipped">Skipped because they can’t be read (%1$d): %2$s</string>
     <string name="pocketop_update_installed">Installed version: %1$d (%2$s)</string>
     <string name="pocketop_update_state">State: %1$s</string>
-    <string name="pocketop_update_token">Token: %1$s</string>
-    <string name="pocketop_token_yes">saved</string>
-    <string name="pocketop_token_unneeded">saved, no longer needed because the repository is public (update_token_clear)</string>
-    <string name="pocketop_token_days">saved, days until it expires: %1$d</string>
-    <string name="pocketop_token_no">none (update_token_set)</string>
     <string name="pocketop_check_slow">The check didn’t finish within 60 seconds. So far: %1$s</string>
-    <string name="pocketop_token_not_saved">Couldn’t save the token (Keystore error)</string>
 
     <!-- 폰 화면 페이지와 타일 (PhoneScreenTiles, PhoneScreen, PhoneScreenState) -->
     <string name="pocketop_home">Home</string>
@@ -700,15 +570,17 @@
     <string name="pocketop_audio_now">Now: %1$s</string>
     <string name="pocketop_audio_outputs">Output device</string>
     <string name="pocketop_volume">Volume</string>
+    <string name="pocketop_volume_muted">Muted</string>
     <string name="pocketop_rate_now">%1$s · now</string>
     <string name="pocketop_terminal_home">‹ Home</string>
-    <string name="pocketop_terminal_back">‹ Back</string>
     <string name="pocketop_input_hangul">KO</string>
     <string name="pocketop_input_latin">EN</string>
 
     <!-- 설정의 모니터 묶음 (SettingsPage)과 모니터 상태 글 (PocketopActivity) -->
     <string name="monitor_rate">Refresh rate</string>
     <string name="monitor_rate_waits">%1$s · %2$s after you replug the cable</string>
+    <string name="monitor_slow_plug">Now %1$s · replug the cable for %2$s</string>
+    <string name="monitor_rate_next">Applies from the next connection</string>
     <string name="monitor_rate_note">Applies from the next connection. Anything other than 60Hz needs wireless debugging</string>
     <string name="monitor_rate_missing">This monitor doesn’t offer %1$s, so it runs as connected</string>
     <string name="monitor_state">Status</string>
@@ -734,12 +606,10 @@
     <string name="cable_help_other">Try another cable or monitor</string>
     <string name="cable_help_other_text">An HDMI monitor needs a USB-C to HDMI adapter with video support</string>
     <string name="cable_help_phone">Some phones can’t output video (check your phone’s specs)</string>
-    <string name="pocketop_no_font_file">No font file. Add one with Import font file in Settings &gt; Phone terminal</string>
     <string name="pocketop_quitting">Closing Pocketop…</string>
     <string name="pocketop_quit_blocked">Busy: %1$s — tap again when it’s done</string>
     <string name="pocketop_quit_ubuntu">Ubuntu install</string>
     <string name="pocketop_quit_backup">Pocketop backup</string>
-    <string name="pocketop_quit_extension">Installing an extension</string>
 
     <!-- 무선 디버깅을 바꾸지 못한 까닭 (pacesetter/WirelessDebugging) -->
     <string name="wireless_no_permission">No permission</string>
@@ -759,7 +629,6 @@
     <string name="notice_restarting_phone">The desktop closed and is restarting. Open programs closed</string>
     <string name="notice_stopped_phone">The desktop stopped. Tap the Ubuntu desktop tile to start it</string>
     <string name="notice_browser">Opening the browser</string>
-    <string name="notice_program">Starting %1$s</string>
     <string name="notice_held_hint">The desktop comes back when it’s done</string>
     <string name="notice_quit">Desktop closed</string>
     <string name="notice_quit_hint">Start it again with the Ubuntu desktop tile on the phone</string>
@@ -796,10 +665,9 @@
     <string name="page_hint_pair">Prepare a PC with the steps below, then tap Add PC</string>
     <string name="page_hint_connect">Tap Connect to connect to the selected PC</string>
     <string name="page_hint_show">Tap Show on monitor to switch the monitor to game streaming</string>
-    <string name="page_card_connecting">Connecting…</string>
-    <string name="page_card_connect">Tap to connect</string>
-    <string name="page_card_selected">Selected PC</string>
-    <string name="page_card_select">Tap to select</string>
+    <string name="page_pc_connecting">Connecting…</string>
+    <string name="page_pc_selected">Selected</string>
+    <string name="page_pc_select">Select</string>
     <string name="page_ok">OK</string>
     <string name="page_cancel">Cancel</string>
     <string name="page_add_pc">Add PC</string>
@@ -832,12 +700,6 @@
     <string name="stream_menu_fps_hint">10–240 (for example 59.94)</string>
     <string name="stream_menu_bitrate_hint">0–500 Mbps (for example 60)</string>
     <string name="stream_menu_app_hint">Name of an app on the PC</string>
-
-    <!-- 데스크탑의 막대 (ui/DesktopBar) -->
-    <string name="bar_camera_live">Camera in use</string>
-    <string name="bar_camera_off">Camera off</string>
-    <string name="bar_mic_live">Microphone in use</string>
-    <string name="bar_mic_off">Microphone muted</string>
 
     <!-- 저장하는 로그 파일 (report/AndroidReport) -->
     <string name="export_no_file">Couldn’t create a file in the Download folder</string>
@@ -914,7 +776,7 @@
     <string name="setup_close">Close</string>
     <string name="setup_intro">All of these can be changed later in the phone’s settings. This screen opens while something is missing (camera and microphone are asked when an Ubuntu app uses them)</string>
     <string name="setup_notices">Notifications</string>
-    <string name="setup_notices_why">For the session notification, agents waiting for input, and Claude’s approval and password requests</string>
+    <string name="setup_notices_why">For the session notification and commands’ approval and password requests</string>
     <string name="setup_battery">Ignore battery optimization</string>
     <string name="setup_battery_why">Keeps terminal and ssh connections alive while the screen is off</string>
     <string name="setup_install">Install apps</string>
@@ -940,44 +802,24 @@
     <string name="guest_mic_name">Pocketop microphone</string>
     <!-- 설정 화면 (#15) -->
     <string name="home_settings">Settings</string>
-    <string name="home_extension_failed">Couldn’t start</string>
-    <string name="settings_extension_from">Extension · %1$s</string>
-    <string name="settings_extension_failed">Saved, but the extension %1$s couldn’t apply “%2$s”</string>
-    <string name="setting_picture_none">None</string>
-    <string name="setting_picture_pick">Choose from gallery</string>
-    <string name="setting_picture_photo">From your gallery</string>
-    <string name="setting_picture_failed">Couldn’t change the picture</string>
-    <string name="setting_picture_again">Couldn’t change the picture. Choose it again</string>
     <string name="setting_picture_bad">This picture can’t be read</string>
-    <string name="home_extension_unmoved">Not installed in Ubuntu</string>
-    <string name="home_extension_from">From the extension %1$s</string>
     <string name="settings_group_look">Appearance</string>
     <string name="settings_group_input">Keyboard and mouse</string>
     <string name="settings_group_ubuntu">Ubuntu</string>
     <string name="settings_group_connection">Connections and permissions</string>
     <string name="settings_group_about">Updates and about</string>
     <string name="settings_pocketop_color">App background color</string>
-    <string name="settings_wallpaper">Background photo</string>
-    <string name="settings_wallpaper_sub">Phone screen and monitor</string>
-    <string name="settings_wallpaper_sub_phone">Phone screen</string>
-    <string name="settings_wallpaper_monitor">Different on the monitor</string>
-    <string name="settings_wallpaper_monitor_sub">Same photo if left empty</string>
-    <string name="settings_wallpaper_failed">Photo saved, but the monitor background couldn’t be changed</string>
     <string name="settings_color_navy">Navy</string>
     <string name="settings_color_black">Black</string>
-    <string name="settings_color_graphite">Graphite</string>
-    <string name="settings_color_forest">Forest</string>
-    <string name="settings_color_plum">Plum</string>
-    <string name="settings_terminal_note">Only the phone terminal. Desktop terminals don’t change</string>
+    <string name="settings_color_custom">Custom color</string>
+    <string name="settings_color_custom_now">Custom color %1$s</string>
+    <string name="color_pick_title">Custom background color</string>
+    <string name="color_pick_sample">Text preview</string>
+    <string name="color_pick_darkened">Darkened to %1$s so text stays readable</string>
+    <string name="color_pick_apply">Apply</string>
     <string name="settings_text_size">Text size</string>
     <string name="settings_term_theme">Color theme</string>
     <string name="settings_term_font">Font</string>
-    <string name="settings_cursor_shape">Cursor shape</string>
-    <string name="settings_cursor_blink">Cursor blinking</string>
-    <string name="settings_theme_file">Import color theme file</string>
-    <string name="settings_theme_file_sub">A ghostty or kitty color theme. Applied right away</string>
-    <string name="settings_font_file">Import font file</string>
-    <string name="settings_font_file_sub">A ttf or otf file. Applied right away. Use a monospace font</string>
     <string name="settings_language">Language</string>
     <string name="settings_language_auto">Same as device</string>
     <string name="settings_language_sub">Programs in Ubuntu switch the next time they start</string>
@@ -988,27 +830,28 @@
     <string name="settings_channel_sub">Switching from Dev to Stable applies from the next stable release</string>
     <string name="settings_channel_stable">Stable</string>
     <string name="settings_channel_dev">Dev</string>
-    <string name="settings_token">Update token</string>
-    <string name="settings_token_sub">Needed only while the repository is private. Stored encrypted on this phone</string>
-    <string name="settings_token_none">Not set</string>
-    <string name="settings_token_set">Set</string>
-    <string name="settings_token_unneeded">No longer needed. You can remove it</string>
-    <string name="settings_token_days">Set · %1$d days left</string>
-    <string name="settings_token_again">Enter again</string>
-    <string name="settings_token_clear">Remove</string>
     <string name="settings_licenses">Licenses and notices</string>
     <string name="settings_developer">Developer options</string>
-    <string name="settings_developer_sub">Development and testing features. While on, connected computers, other apps and agents on servers connected through Server connections can control Pocketop. Asks for a warning and your confirmation to turn on</string>
+    <string name="settings_developer_sub">Development and testing features. While on, programs in Ubuntu, connected computers and other apps can use pocketop commands to change Pocketop’s settings, Ubuntu and updates. Asks for a warning and your confirmation to turn on</string>
     <string name="settings_skip">Skip the fingerprint check</string>
     <string name="settings_skip_sub">Test builds only. Turns off when the app restarts</string>
-    <string name="settings_wireless_use_on">Also turns on the phone’s wireless debugging. Keeps desktop apps running and enables high refresh rate. Turned back on after a restart</string>
-    <string name="settings_wireless_use_off">Also turns off the phone’s wireless debugging. Desktop apps may be closed and the monitor runs at its default rate. Phone terminal and game streaming still work</string>
+    <string name="settings_wireless_use_on">Also turns on the phone’s wireless debugging. Keeps desktop apps running and enables high refresh rate</string>
+    <string name="settings_wireless_use_on_auto_off">Once shell helpers start, wireless debugging is turned off for security and only turned on briefly to restart them. Turned back on after a restart</string>
+    <string name="settings_wireless_use_off">Also turns off the phone’s wireless debugging. Desktop apps may be closed unless the program limit is lifted (on Android 14 and later, “Disable child process restrictions” in developer options is the recommended way). The monitor runs at its default rate</string>
     <string name="settings_pair">Pairing</string>
     <string name="settings_pair_done">Paired</string>
-    <string name="settings_pair_lost">Unpaired — pair again</string>
-    <string name="settings_pair_none">Not paired</string>
+    <string name="settings_wireless_off_ask">Turn off wireless debugging?</string>
+    <string name="settings_wireless_off_warn">Desktop apps may close unless the program limit is lifted.</string>
+    <string name="settings_wireless_off_yes">Turn off</string>
+    <string name="settings_wireless_not_used">Not used</string>
+    <string name="settings_wireless_enter_code">Enter the 6-digit code in the notification</string>
+    <string name="settings_wireless_ready">Ready</string>
+    <string name="settings_wireless_kept_off">Ready · wireless debugging kept off</string>
+    <string name="settings_wireless_usb_info">With USB debugging off, wireless debugging stays on (with both off, Android stops the shell helpers). Turned back on once after a restart; if you turn it off, it stays off</string>
+    <string name="settings_info_show">Show description</string>
+    <string name="settings_info_hide">Hide description</string>
     <string name="settings_pair_sub">Opens Developer options. With Wi-Fi on, open Wireless debugging &gt; “Pair device with pairing code” and enter the 6-digit code in Pocketop’s notification</string>
-    <string name="settings_pacesetter_sub">Reduces stutter and lag on the monitor</string>
+    <string name="settings_pacesetter_sub">Reduces stutter and lag on the monitor. Needs wireless debugging</string>
     <string name="settings_pacesetter_again">Set reference display again</string>
     <string name="settings_auto_start_sub">Starts after a phone restart or update. When off, only after you open it</string>
     <string name="settings_keep_awake_sub">When off, terminal work may slow down or stop while the screen is off. Uses less battery</string>
@@ -1020,12 +863,12 @@
     <string name="settings_more">Increase</string>
     <string name="ask_text_hand">Allow “%1$s”?</string>
     <string name="developer_on_title">Turn on developer options</string>
-    <string name="developer_on_desc">Open the features for fixing and testing. While on, a computer connected with adb and other apps on the phone can send Pocketop commands. Same as Developer options on the settings screen.</string>
+    <string name="developer_on_desc">Open the features for fixing and testing. While on, programs in Ubuntu, a computer connected with adb and other apps on the phone can run developer-option commands. Same as Developer options on the settings screen.</string>
     <string name="developer_on_done">Developer options are on</string>
     <string name="developer_off_title">Turn off developer options</string>
-    <string name="developer_off_desc">Turn off developer options, along with anything turned on inside them.</string>
+    <string name="developer_off_desc">Turn off developer options, along with anything turned on inside them. Developer-option commands won’t run until you turn them on again.</string>
     <string name="developer_off_done">Developer options are off</string>
-    <string name="server_agents_warn">Every program under your account on servers connected through Server connections (all listed servers) can control Pocketop on this phone: notifications, settings, extension install requests, phone control. If a server is compromised, so is your phone. Dangerous actions still need Allow on the phone. Keep only trusted servers.</string>
+    <string name="developer_on_warn">Programs in Ubuntu, a computer connected with adb and other apps on the phone can control Pocketop on this phone with developer-option commands: changing settings, reading logs, Ubuntu and update jobs. Dangerous actions still need Allow on the phone. Turn this off when you’re not using it.</string>
 
     <!-- 우분투 설치 (guest/): 상태, 하는 단계, 설치 로그, 실패 -->
     <string name="install_status">Ubuntu=%1$s revision=%2$d/%3$d desktop=%4$s</string>
@@ -1067,6 +910,30 @@
     <string name="install_unpack_desktop_n">Unpacking the desktop (%1$d files)</string>
     <string name="install_put_gpu">Installing the GPU driver</string>
     <string name="install_old_gpu_left">Couldn’t delete the old GPU driver folder (unused, so it stays): /%1$s</string>
+    <string name="job_name_driver">GPU driver update</string>
+    <string name="job_name_wine_finish">Windows program setup</string>
+    <string name="notice_wine_preparing">Setting up Windows programs</string>
+    <string name="notice_wine_preparing_hint">The desktop starts when it’s done · To open it now, tap Later in the phone notification</string>
+    <string name="home_desktop_wine_failed">Windows program setup failed — retry from the notification</string>
+    <string name="wine_finish_later">Later</string>
+    <string name="wine_finish_retry">Try again</string>
+    <string name="wine_finish_nothing">Nothing to set up</string>
+    <string name="wine_finish_offline">No network</string>
+    <string name="wine_finish_desktop_open">Desktop is open — setup runs before the desktop starts next time</string>
+    <string name="wine_finish_failed">Windows program setup failed</string>
+    <string name="wine_finish_switch">The installed Wine is a different version — Try again downloads it anew (about 330 MB)</string>
+    <string name="wine_finish_metered">Mobile data — Windows programs need about 330 MB, so tap Try again to download</string>
+    <string name="wine_finish_opens_after">Setting up Windows programs — the desktop opens when it’s done</string>
+    <string name="cmd_wine_finish_title">Set up Windows programs again</string>
+    <string name="cmd_wine_finish_desc">Install what this version adds to a Wine installed by an earlier version (the wine command, the x86 translator, a Korean font). Use it after Later or a failure. The desktop stays closed while it runs; `wine later` opens it.</string>
+    <string name="cmd_wine_later_title">Open the desktop before Windows program setup ends</string>
+    <string name="cmd_wine_later_desc">Same as Later in the phone notification. The setup keeps running to the end (stopping apt halfway leaves locks behind), and it doesn’t start again until Pocketop restarts or you run `wine finish`.</string>
+    <string name="cmd_wine_later_done">Desktop opens · Windows program setup keeps running</string>
+    <string name="cmd_wine_later_none">Windows program setup isn’t holding the desktop</string>
+    <string name="driver_updated">GPU driver %1$s → %2$s</string>
+    <string name="driver_failed">Couldn’t update the GPU driver (%1$s). Using the current one until the next try</string>
+    <string name="driver_wait_desktop">New GPU driver pending (desktop running)</string>
+    <string name="driver_busy">New GPU driver pending (another Ubuntu task running)</string>
     <string name="install_finish_desktop">Finishing the desktop</string>
     <string name="install_gpu_empty">The GPU driver package (DD-Turnip) has no driver file. Update Pocketop</string>
     <string name="install_got">Downloaded: %1$s (%2$d B, sha256 checked)</string>
@@ -1079,20 +946,9 @@
     <string name="fetch_http">The server didn’t provide the file (HTTP %1$d). Try again later</string>
     <string name="fetch_too_big">The file is larger than expected (it may be a different file)</string>
     <string name="fetch_dropped">Connection lost during the download</string>
-    <string name="catalog_token">The GitHub token is missing or invalid, so the extension list can’t be read. Enter it under Update token in Settings &gt; Updates and about</string>
-    <string name="catalog_rate_limited">GitHub is limiting requests. Try again later</string>
-    <string name="catalog_server">GitHub returned an error. Try again later</string>
-    <string name="catalog_not_published">No extension list published yet</string>
-    <string name="catalog_signature">The new extension list isn’t signed by Pocketop, so it wasn’t used</string>
-    <string name="catalog_rolled_back">The extension list received is older than the last one, so it wasn’t used</string>
-    <string name="catalog_format">This version of Pocketop can’t read the extension list. Update Pocketop</string>
-    <string name="catalog_no_repository">Repository not found. Check the address (private repositories can’t be used)</string>
-    <string name="catalog_gone">This extension can no longer be downloaded</string>
-    <string name="catalog_mismatch">The downloaded extension differs from the list, so it was discarded</string>
 
-    <!-- 백업 (guest/Backup*): 진행 줄과 실패 -->
+    <!-- 백업 (backup/Backup*): 진행 줄과 실패 -->
     <string name="backup_busy">Another backup is still running. Call this again when it’s done</string>
-    <string name="backup_extension_busy">An extension is being installed. Call this again when it is done</string>
     <string name="backup_needs_screen">Open Pocketop on the phone once, then call this again (the Ubuntu desktop has to be closed first, and that needs Pocketop open on the phone)</string>
     <string name="backup_export_failed">Couldn’t export the backup</string>
     <string name="backup_import_failed">Couldn’t import the backup</string>
@@ -1123,6 +979,7 @@
     <string name="backup_no_stage">Couldn’t create the import folder</string>
     <string name="backup_checking_password">Checking the password…</string>
     <string name="backup_not_pocketopbak">Not a Pocketop backup file (choose a .pocketopbak file)</string>
+    <string name="backup_before_rename">This backup was made by Pocketop 0.5.3 or earlier and can’t be read.</string>
     <string name="backup_not_backup">Not a Pocketop backup file</string>
     <string name="backup_not_ours">Not a Pocketop backup, or the file is damaged</string>
     <string name="backup_links">Filled in %1$,d hard links as copies%2$s</string>
@@ -1136,7 +993,7 @@
     <string name="backup_imported_line">Imported: %1$s%2$,d files · %3$s — cleaning up the old ones</string>
     <string name="import_left">%1$d settings were not imported and %2$d files still mention the previous app’s folder. The list is in %3$s in Ubuntu</string>
     <string name="import_left_settings">Settings not imported: %1$s</string>
-    <string name="import_report_again">Imported from another app’s backup. Do these again in this app: wireless debugging pairing, Android permissions, update token.</string>
+    <string name="import_report_again">Imported from another app’s backup. Do these again in this app: wireless debugging pairing, Android permissions.</string>
     <string name="import_report_settings">Settings that were not imported:</string>
     <string name="import_report_files">Files that mention the previous app’s folder (left unchanged; fix them yourself if a program cannot find a folder):</string>
     <string name="backup_importing">Importing: %1$,d items · %2$s</string>
@@ -1167,7 +1024,7 @@
     <string name="pacer_why_on">Turned on</string>
     <string name="pacer_why_paired">Paired</string>
     <string name="pacer_why_shell">Phone shell</string>
-    <string name="pacer_why_mcp">Set again by Claude</string>
+    <string name="pacer_why_command">Set again by a command</string>
     <string name="pacer_releasing">Releasing</string>
     <string name="pacer_unplugged">Monitor unplugged (the phone is the reference display)</string>
     <string name="pacer_wait_other">Try again when the current job is done</string>
@@ -1187,6 +1044,7 @@
     <string name="pacer_sf">reference %1$s, forced %2$s</string>
     <string name="pacer_sf_unknown">unknown</string>
     <string name="pacer_sf_none">none</string>
+    <string name="pacer_forced_unread">Couldn’t read the forced display · %1$s</string>
     <string name="pacer_nothing_forced">Nothing to release · %1$s</string>
     <string name="pacer_key_ok">Wireless debugging accepts Pocketop’s key · port %1$s</string>
     <string name="pacer_pair_ok">Paired</string>
@@ -1201,6 +1059,8 @@
     <string name="pacer_no_sfdo">This phone has no sfdo</string>
     <string name="pacer_applied_line">%1$s · %2$s · port %3$s</string>
     <string name="pacer_ignored_line">Set to %1$s, but %2$s</string>
+    <string name="pacer_applied_worker">%1$s · %2$s · shell helper</string>
+    <string name="pacer_why_worker">Shell helper ready</string>
     <string name="pacer_released">Released · %1$s</string>
     <string name="pacer_key_unknown">Wireless debugging doesn’t know Pocketop’s key (not paired)</string>
     <string name="pacer_port_refused">Found port %1$s but couldn’t connect</string>
@@ -1255,7 +1115,7 @@
     <string name="notice_dex_text">Pocketop can’t show the desktop while DeX uses the monitor. Turn off DeX and its auto start in Settings › Connected devices › Samsung DeX.</string>
     <string name="notice_dex_text_renewed">Pocketop can’t show the desktop while DeX uses the monitor. Choose mirroring in Settings › Connected devices › Samsung DeX › Connected display.</string>
 
-    <!-- 설정의 우분투 묶음과 그 명령 (SettingsUbuntu, mcp/GuestCommands·BackupCommands, #17) -->
+    <!-- 설정의 우분투 묶음과 그 명령 (SettingsUbuntu, command/GuestCommands·BackupCommands, #17) -->
     <string name="backup_picked">the chosen file</string>
     <string name="backup_never">none yet</string>
     <string name="backup_today">today</string>
@@ -1279,13 +1139,16 @@
     <string name="ubuntu_no_desktop">The desktop isn’t installed</string>
     <string name="ubuntu_desktop_old">Installed by an older version without a package list, so it can’t be removed on its own. Reinstall Ubuntu keeping your home</string>
     <string name="ubuntu_desktop_remove_title">Remove Ubuntu desktop</string>
-    <string name="ubuntu_desktop_remove_desc">Remove the Ubuntu desktop (KDE Plasma) and Chrome. Home and packages the user installed are kept. The desktop closes. Install it again with ubuntu_desktop_install.</string>
-    <string name="ubuntu_desktop_remove_warn">Erased: the desktop (KDE Plasma), its programs and Chrome\nKept: your home (files, Chrome profile) and packages you installed</string>
+    <string name="ubuntu_desktop_remove_desc">Remove the Ubuntu desktop (KDE Plasma) and Wine. Home and packages the user installed are kept. The desktop closes. Install it again with pocketop ubuntu desktop install.</string>
+    <string name="ubuntu_desktop_remove_warn">Erased: the desktop (KDE Plasma), its programs and Wine\nKept: your home (files, program settings) and packages you installed</string>
+    <string name="wine_opening_channel">Opening Windows programs</string>
+    <string name="wine_opening_title">Opening %1$s</string>
+    <string name="wine_opening_text">Windows programs take a while to open the first time</string>
     <string name="ubuntu_replace_warn_none">Downloads about 100 MB and installs Ubuntu. Nothing is erased</string>
-    <string name="ubuntu_replace_warn_keep">Erased: installed packages, the desktop, Chrome and system settings\nKept: your home (files, ssh keys, Claude settings) and app settings\nLast backup: %1$s</string>
-    <string name="ubuntu_replace_warn_wipe">Erased: all of Ubuntu, including your home (files, ssh keys, Claude settings). Can’t be undone\nKept: app settings only\nLast backup: %1$s</string>
+    <string name="ubuntu_replace_warn_keep">Erased: installed packages, the desktop and system settings\nKept: your home (files, ssh keys, program settings) and app settings\nLast backup: %1$s</string>
+    <string name="ubuntu_replace_warn_wipe">Erased: all of Ubuntu, including your home (files, ssh keys, program settings). Can’t be undone\nKept: app settings only\nLast backup: %1$s</string>
     <string name="ubuntu_replace_stop_title">Stop reinstalling Ubuntu</string>
-    <string name="ubuntu_replace_stop_desc">Stop a running Ubuntu reinstall (ubuntu_replace). Works only while the new Ubuntu is being downloaded and unpacked; the current Ubuntu is kept. Once swapping has started it cannot be stopped.</string>
+    <string name="ubuntu_replace_stop_desc">Stop a running Ubuntu reinstall (pocketop ubuntu replace). Works only while the new Ubuntu is being downloaded and unpacked; the current Ubuntu is kept. Once swapping has started it cannot be stopped.</string>
     <string name="ubuntu_replace_stopping">Stopped. Nothing was erased</string>
     <string name="ubuntu_replace_no_stop">Can’t stop now. Ubuntu isn’t being reinstalled, or swapping has started</string>
     <string name="later_now">Do it now</string>
@@ -1295,14 +1158,14 @@
     <string name="settings_ubuntu_doing">Working</string>
     <string name="settings_ubuntu_doing_sub">Continues if you leave this screen</string>
     <string name="settings_ubuntu_stop">Stop</string>
-    <string name="settings_ubuntu_stop_sub">Nothing replaced yet. Your Ubuntu stays</string>
+    <string name="settings_ubuntu_stop_sub">Nothing replaced yet</string>
     <string name="settings_ubuntu_failed">Last job failed</string>
     <string name="settings_ubuntu_rev">Guest revision %1$d</string>
     <string name="settings_ubuntu_old">Update needed</string>
     <string name="settings_ubuntu_fresh">Up to date</string>
     <string name="settings_ubuntu_refresh_sub">Files and home are kept</string>
     <string name="settings_ubuntu_cut">Interrupted — tap to resume</string>
-    <string name="settings_ubuntu_desktop_sub">About 1.2 GB, about 3 minutes on a fast network</string>
+    <string name="settings_ubuntu_desktop_sub">About 1.5 GB, about 4 minutes on a fast network</string>
     <string name="settings_ubuntu_desktop_remove_sub">Home and packages you installed are kept</string>
     <string name="settings_ubuntu_backup">Back up</string>
     <string name="settings_ubuntu_backup_sub">Ubuntu and app settings in one encrypted file. The desktop closes meanwhile</string>
@@ -1318,6 +1181,10 @@
     <string name="settings_ubuntu_later">When quitting</string>
 
     <!-- 키보드 배열 (input/KeyboardLayout, #30) -->
+    <string name="setting_wireless_auto_off">Turn off wireless debugging while helpers run</string>
+    <string name="wireless_auto_off_done">Turned off wireless debugging · shell helpers keep running</string>
+    <string name="wireless_auto_off_back">Shell helpers stopped when wireless debugging was off · turned it back on and won’t turn it off until you switch this setting on again</string>
+    <string name="wireless_auto_off_relaunch">Turned on wireless debugging briefly to restart the shell helpers</string>
     <string name="setting_shell_input">Stay on the monitor when another app is open</string>
     <string name="settings_shell_input_sub">Keyboard and mouse keep working on the monitor while another app is open. Ctrl+Alt+Shift+K sends the keyboard to the phone</string>
     <string name="settings_shell_input_unable">Not available now: %1$s</string>
@@ -1366,10 +1233,6 @@
     <string name="guide_home">Go to home</string>
     <string name="guide_finish">Start using Pocketop</string>
     <string name="guide_permissions_intro">You can change these later in Settings › Connections and permissions</string>
-    <string name="guide_crash">Crash reports</string>
-    <string name="guide_crash_text">Send crash details automatically? Used only for fixes; no usage statistics.</string>
-    <string name="guide_crash_yes">Send</string>
-    <string name="guide_crash_no">Don\'t send</string>
     <string name="guide_ubuntu_intro">Downloads the official Ubuntu from Canonical and adapts it to this phone. The terminal and desktop run inside it.</string>
     <string name="guide_ubuntu_space">Needs %1$s · %2$s free · downloads about %3$s</string>
     <string name="guide_ubuntu_short">Not enough space. Free up %1$s more, then come back.</string>
@@ -1398,13 +1261,15 @@
     <string name="guide_dex_display">Connected display</string>
     <string name="guide_dex_mirror">Mirroring</string>
     <string name="guide_dex_done">Pocketop can’t check this. If it’s already off, continue. You’ll get a notice if DeX takes the monitor</string>
-    <string name="guide_wireless_intro">Android closes programs when an app runs too many. Wireless debugging lifts that limit so the desktop keeps running, and enables high refresh rates.</string>
+    <string name="guide_wireless_intro">Android closes programs when an app runs too many. Wireless debugging lifts that limit so the desktop keeps running. High refresh rates need wireless debugging.</string>
+    <string name="guide_wireless_intro_developer">Android closes programs when an app runs too many. Turning on “Disable child process restrictions” in developer options lifts that limit so the desktop keeps running (recommended). Pairing wireless debugging also lifts it, and it is needed for extras such as high refresh rates.</string>
     <string name="guide_wireless_notices">The pairing code goes in Pocketop’s notification. Turn notifications on first</string>
     <string name="guide_wireless_notices_open">Open notification settings</string>
     <string name="guide_wireless_skip_text">Without this you can’t install the desktop. The phone terminal and game streaming still work.</string>
+    <string name="guide_wireless_skip_text_developer">If the developer options switch lifted the limit, you can install the desktop without pairing. The phone terminal and game streaming still work.</string>
     <string name="guide_wireless_limit_ok">No limit on programs, so the desktop won’t be closed</string>
     <string name="guide_wireless_limit_wait">Lifting the program limit. If it fails, Pocketop tries again when a monitor is connected</string>
-    <string name="guide_wireless_return_ok">Wireless debugging turns off on restart. Pocketop turns it back on once Wi-Fi connects</string>
+    <string name="guide_wireless_return_ok">Wireless debugging turns off on restart. Pocketop turns it back on once Wi-Fi connects, then turns it off again for security once shell helpers start</string>
     <string name="guide_wireless_return_wait">Permission to turn wireless debugging back on isn’t granted yet. It comes soon if wireless debugging is on</string>
     <string name="guide_open_developer">Open Developer options</string>
     <string name="guide_developer_text">Turn on the hidden Developer options first: tap the build number 7 times, enter your screen lock, then come back.</string>
@@ -1418,32 +1283,25 @@
     <string name="guide_pair_notice">Notifications › Pocketop wireless debugging pairing</string>
     <string name="guide_pair_tap_code">Enter the 6-digit code</string>
     <string name="guide_pair_again">Show the notification again</string>
-    <string name="guide_desktop_intro">The desktop you use on a monitor (KDE Plasma). Firefox included</string>
+    <string name="guide_desktop_intro">The desktop you use on a monitor (KDE Plasma)</string>
     <string name="guide_cable">A monitor needs a USB-C cable with video support (“video output” or “DP Alt Mode”). Charging cables don’t work</string>
     <string name="guide_desktop_ready">The desktop is ready. Connect a monitor and tap the Ubuntu desktop tile</string>
-    <string name="guide_desktop_blocked">Without wireless debugging, Android closes the desktop’s programs.</string>
+    <string name="guide_desktop_blocked">Unless the limit is lifted, Android closes the desktop’s programs. Wireless debugging lifts it.</string>
+    <string name="guide_desktop_blocked_developer">Unless the limit is lifted, Android closes the desktop’s programs. Turn on “Disable child process restrictions” in developer options, or lift it with wireless debugging.</string>
+    <string name="guide_desktop_limit_on">Program limit on</string>
+    <string name="guide_desktop_limit_unknown">Couldn’t confirm the program limit is lifted. Some phones don’t let Pocketop read the developer options switch</string>
+    <string name="guide_desktop_open_developer">Open developer options</string>
     <string name="guide_desktop_to_wireless">Go to the wireless debugging step</string>
     <string name="guide_desktop_later">You can also install it later in Settings › Ubuntu</string>
     <string name="guide_extras">Good to have</string>
     <string name="guide_extras_intro">Optional. Change it any time in Settings › Connections and permissions</string>
-    <string name="guide_extensions">Recommended extensions</string>
-    <string name="guide_extensions_intro">Extensions add features to Pocketop. Each shows what it can do and asks before installing</string>
-    <string name="guide_extensions_none">No recommended extensions</string>
-    <string name="guide_extensions_more">Good to use together</string>
-    <string name="guide_extensions_install">Install selected (%1$d)</string>
-    <string name="guide_extensions_later">You can also install and remove these in the Market</string>
-    <string name="guide_starters">Desktop style</string>
-    <string name="guide_starters_text">Pick one, or keep it as it is</string>
-    <string name="guide_starters_none">Keep it as it is</string>
     <string name="settings_guide">View the setup guide again</string>
     <string name="session_job_done">Finished</string>
     <string name="session_job_failed">Couldn’t finish: %1$s</string>
 
     <!-- 문제 보고와 깊은 진단 (#29) -->
     <string name="settings_report">Report a problem</string>
-    <string name="settings_report_sub">A report to save or share, and automatic crash reports</string>
-    <string name="report_crash_on">Automatic crash reports are on</string>
-    <string name="report_crash_off">Automatic crash reports are off</string>
+    <string name="settings_report_sub">A report to save or share</string>
     <string name="report_save">Save to file</string>
     <string name="report_share">Share</string>
     <string name="report_collecting">Collecting the report…</string>
@@ -1459,354 +1317,16 @@
     <string name="report_crash">Times the app stopped</string>
     <string name="report_monitor">Monitor</string>
     <string name="report_settings">Changed settings</string>
-    <string name="report_extensions">Extensions</string>
     <string name="report_app_log">App log (last 30 minutes)</string>
     <string name="report_stream_log">Game streaming: when it got worse (last 2 days)</string>
     <string name="report_install_log">Ubuntu install log</string>
     <string name="report_desktop_log">Desktop log</string>
     <string name="report_compositor_log">Monitor display log</string>
-    <string name="report_extension_log">Extension script logs</string>
 
-    <!-- 크래시 자동 보고 (#23) -->
-    <string name="crash_notice">What is sent: when and where the app crashed (process and thread names, the message left), app version and update channel, Android and One UI versions, device model, chip, GPU, supported features, and the recent app log. IP addresses and host, machine, user, earphone and monitor names are hidden. Typed text, clipboard and files are never included.\nReports go through Cloudflare to the maintainer’s server.\nDeleted after 30 days.</string>
-    <string name="crash_ask">Report crashes automatically?</string>
 
-    <!-- 확장 설치 확인창 (#34, extension/Consent) -->
-    <string name="ext_install_title">Install %1$s?</string>
-    <string name="ext_install_body">%1$s · %2$s</string>
-    <string name="ext_update_title">Update %1$s?</string>
-    <string name="ext_update_body">%1$s · %2$s → %3$s</string>
-    <string name="ext_again_title">Reinstall %1$s?</string>
-    <string name="ext_unchecked">Not reviewed by Pocketop. Repository owner: %1$s</string>
-    <string name="ext_unchecked_file">Not reviewed: installed from a file</string>
-    <string name="ext_unchecked_made">Not reviewed: made by Claude in your Ubuntu</string>
-    <string name="ext_unchecked_unknown">Not reviewed: unknown source</string>
-    <string name="ext_file_broken">not an extension bundle (.tar.gz), or the file is damaged</string>
-    <string name="ext_file_big">the bundle is too big (up to %1$d MB and %2$d files)</string>
-    <string name="ext_file_official">%1$s is an official extension’s id. Use another id like owner.name</string>
-    <string name="ext_made_id">An extension made on this phone needs an id like my.name (now %1$s)</string>
-    <string name="ext_made_version">Same version as the installed one (%1$s). Raise version in extension.json</string>
-    <string name="ext_made_broken">some parts don’t follow the extension format. Fix these and try again</string>
-    <string name="ext_made_folder">Couldn’t read this Ubuntu folder. Check the path: %1$s</string>
-    <string name="ext_made_moving">Files changed while being read. Try again when they’re finished: %1$s</string>
-    <string name="ext_made_same">No new permissions or commands. Only file contents change</string>
-    <string name="ext_made_changed">Files that change</string>
-    <string name="ext_made_file_new">%1$s (new)</string>
-    <string name="ext_made_file_gone">%1$s (removed)</string>
-    <string name="ext_made_more">%1$d more</string>
-    <string name="ext_full_access">An extension gets everything Pocketop can do, including the phone shell if wireless debugging is paired. The list below is the author’s declaration, not enforced</string>
-    <string name="ext_apt">Packages installed with apt</string>
-    <string name="ext_script_packages">Packages installed by a script (outside the Ubuntu archive)</string>
-    <string name="ext_assets">Downloads (%1$s in total)</string>
-    <string name="ext_uses">Uses</string>
-    <string name="ext_network">Network</string>
-    <string name="ext_camera">Camera</string>
-    <string name="ext_microphone">Microphone</string>
-    <string name="ext_adb">Phone shell (wireless debugging)</string>
-    <string name="ext_mcp">Pocketop features (such as notifications and settings)</string>
-    <string name="ext_mcp_terminal">Programs opened in this terminal can use Pocketop features</string>
-    <string name="ext_mcp_official_only">Requested, but only official and file-installed extensions get it. Programs in this terminal can’t use Pocketop features</string>
-    <string name="ext_mcp_servers">With “Agents on servers can use Pocketop” on, programs under your account on connected servers control Pocketop on this phone: notifications, settings, extension install requests, phone control. If a server is compromised, so is your phone. Dangerous actions still need Allow on the phone</string>
-    <string name="ext_mcp_servers_official_only">Requested, but only official and file-installed extensions get it. Agents on servers can’t use Pocketop features</string>
-    <string name="ext_mcp_terminal_file">While developer options are on, programs in this terminal can use Pocketop features</string>
-    <string name="ext_adopt_title">Takes over and removes</string>
-    <string name="ext_adopted">Took over %1$s: settings and keys moved here, and it was removed</string>
-    <string name="market_replaced">Now part of %1$s. Updating moves your settings and keys there and removes this one</string>
-    <string name="market_replaced_done">%1$s does this now. You can remove this one</string>
-    <string name="ext_search_opens">Opens a search box on the monitor. Keys go to it while it’s open</string>
-    <string name="ext_search_official_only">Requested, but only official extensions get it. Monitor search and clipboard history stay off</string>
-    <string name="ext_home_files">Files in the home folder</string>
-    <string name="ext_system_files">System files</string>
-    <string name="ext_mode_own">creates it</string>
-    <string name="ext_mode_block">adds its own lines only</string>
-    <string name="ext_mode_restore">changes it, restored on removal</string>
-    <string name="ext_mode_keep">may create or change it, stays after removal</string>
-    <string name="ext_login">Runs by itself at login</string>
-    <string name="ext_cron">Runs by itself on a schedule (cron)</string>
-    <string name="ext_apt_sources">Adds an apt repository</string>
-    <string name="ext_apt_conf">Changes apt settings (can run commands whenever apt is used)</string>
-    <string name="ext_sudo">Changes sudo settings</string>
-    <string name="ext_scripts">Runs scripts</string>
-    <string name="ext_when_install">On install: %1$s</string>
-    <string name="ext_when_uninstall">On removal: %1$s</string>
-    <string name="ext_when_reload">After install, removal or undo: %1$s</string>
-    <string name="ext_theme_files">Files changed when the theme %1$s is applied</string>
-    <string name="ext_theme_home">Home folder: %1$s</string>
-    <string name="ext_theme_system">System: %1$s</string>
-    <string name="ext_theme_scripts">Scripts run when the theme %1$s is applied or removed</string>
-    <string name="ext_when_apply">On apply: %1$s</string>
-    <string name="ext_when_revert">After taking it off: %1$s</string>
-    <string name="ext_auto">Commands that run by themselves</string>
-    <string name="ext_service_base">While Ubuntu is on: %1$s</string>
-    <string name="ext_service_desktop">While the desktop is up: %1$s</string>
-    <string name="ext_startup_base">Each time Ubuntu starts: %1$s</string>
-    <string name="ext_startup_desktop">Each time the desktop starts: %1$s</string>
-    <string name="ext_widget_every">Widget %1$s, every %2$d s while visible: %3$s</string>
-    <string name="ext_on_tap">Commands that run when you tap or change a setting</string>
-    <string name="ext_tile">Tile %1$s</string>
-    <string name="ext_widget">Widget %1$s</string>
-    <string name="ext_tap">%1$s: %2$s</string>
-    <string name="ext_tap_desktop">%1$s (while the desktop is up): %2$s</string>
-    <string name="ext_setting_apply">When the setting %1$s changes: %2$s</string>
-    <string name="ext_setting_run">When the setting %1$s is tapped: %2$s</string>
-    <string name="ext_builtin">App features turned on</string>
-    <string name="ext_commands">Commands added to the terminal</string>
-    <!-- 확장을 깔 수 없는 까닭 (extension/Fit) -->
-    <string name="ext_fit_update_to">Requires Pocketop %1$s or later</string>
-    <string name="ext_fit_update">Requires a newer Pocketop</string>
-    <string name="ext_fit_old">Outdated extension format</string>
-    <string name="ext_fit_broken">Extension error</string>
-    <string name="ext_fit_device">Not supported on this device</string>
-    <string name="ext_fit_ubuntu">Requires Ubuntu</string>
-    <string name="ext_fit_desktop">Requires the desktop</string>
-    <string name="ext_fit_capability">Not supported on this device: %1$s</string>
-    <string name="ext_fit_wireless">Requires wireless debugging (turn it on and pair with Pocketop)</string>
-    <string name="ext_fit_carried">Built in, so it isn’t installed separately</string>
-    <string name="ext_fit_official">Asks for something only official extensions can have</string>
-    <string name="ext_dep_missing">Couldn’t find an extension %1$s needs: %2$s (%3$s)</string>
-    <string name="ext_dep_range">%1$s needs %2$s %3$s, but the available version is %4$s</string>
-    <string name="ext_dep_cycle">These extensions need each other in a circle: %1$s</string>
-    <string name="ext_dep_conflict">%1$s and %2$s can’t be used together</string>
-    <string name="ext_dep_origin">%1$s is already installed from another source. Remove it first</string>
-    <string name="ext_dep_misfit">%1$s, which goes with it: %2$s</string>
-
-    <!-- 확장을 까는 일의 끝과 알림 (extension/Extensions, EngineText) -->
-    <string name="ext_done">%1$s installed</string>
-    <string name="ext_updated">%1$s updated</string>
-    <string name="ext_again_done">%1$s reinstalled</string>
-    <string name="ext_removed">%1$s removed</string>
-    <string name="ext_with_installed">Also installed or updated: %1$s</string>
-    <string name="ext_with_removed">Also removed: %1$s</string>
-    <!-- 위젯 묶음 확장(widgetLayout)을 깔거나 지운 결과 (extension/WidgetPresets) -->
-    <string name="ext_layout_done">Widget layout changed. Removing this extension restores the previous one</string>
-    <string name="ext_layout_under_theme">The theme’s widget layout is showing. The new one appears when you remove the theme</string>
-    <string name="ext_layout_side_off">The right column is off, so its widgets are hidden. Turn it on in Settings &gt; Widgets</string>
-    <string name="ext_layout_undone">Widget layout restored. Your own changes were kept</string>
-    <string name="ext_failed">Couldn’t install the extension. %1$s</string>
-    <string name="ext_update_failed">Couldn’t update the extension. %1$s</string>
-    <string name="ext_again_failed">Couldn’t reinstall the extension. %1$s</string>
-    <string name="ext_remove_failed">Couldn’t remove the extension. %1$s</string>
-    <string name="ext_undone">Ubuntu restored to how it was before</string>
-    <string name="ext_update_undone">Previous version restored</string>
-    <string name="ext_undo_later">Something was left half done. It’s cleaned up next time Pocketop starts</string>
-    <string name="ext_and_more">%1$s and %2$d more</string>
-    <string name="ext_why_busy">Another extension task is running. Try again when it’s done</string>
-    <string name="ext_why_other_work">%1$s is running. Try again when it’s done</string>
-    <string name="ext_why_denied">Not allowed</string>
-    <string name="ext_why_expired">Cancelled: no answer</string>
-    <string name="ext_why_cancelled">Cancelled</string>
-    <string name="ext_why_lost">Android stopped the installer in Ubuntu. Try again</string>
-    <string name="ext_why_installed">Already installed (%1$s)</string>
-    <string name="ext_why_older">A newer version is already installed (%1$s)</string>
-    <string name="ext_why_other_bundle">Same version as the installed one (%1$s) but different contents. Remove it first</string>
-    <string name="ext_why_not_installed">Not installed</string>
-    <string name="ext_why_needed">Other extensions need it: %1$s</string>
-    <string name="ext_why_command">The terminal already has a command with that name: %1$s</string>
-    <string name="ext_why_exists">A file the extension wants to create already exists: %1$s</string>
-    <string name="ext_why_forbidden">Extensions can’t write here: %1$s</string>
-    <string name="ext_why_app_file">Extensions can’t change Pocketop’s files: %1$s</string>
-    <string name="ext_why_overlap">The installed extension %2$s uses the same file: %1$s</string>
-    <string name="ext_why_folder">There’s a folder where a file should be: %1$s</string>
-    <string name="ext_why_apt">Couldn’t install the packages. Check your connection and free space: %1$s</string>
-    <string name="ext_why_query">Couldn’t read Ubuntu’s package list. Try again later</string>
-    <string name="ext_why_packages">An extension script removed or changed existing packages: %1$s</string>
-    <string name="ext_why_script">The extension’s install script failed (code %1$s)</string>
-    <string name="ext_why_timeout">The extension’s install script didn’t finish in 60 minutes</string>
-    <string name="ext_why_changed">The extension’s files changed after you allowed it</string>
-    <string name="ext_why_unknown_state">A newer Pocketop left this half done. Update Pocketop</string>
-    <string name="ext_note_undeclared_file">Files written outside what was declared: %1$s</string>
-    <string name="ext_note_undeclared_package">Packages that were not declared: %1$s</string>
-    <string name="ext_note_touched">Files changed without being declared (can’t be restored): %1$s</string>
-    <string name="ext_note_unknown">An extension script may have left files outside what it declared</string>
-    <string name="ext_note_file_left">File left in place: %1$s</string>
-    <string name="ext_note_file_failed">File that could not be put back: %1$s</string>
-    <string name="ext_note_original">(as it was before: %1$s)</string>
-    <string name="ext_note_aside">The changed %1$s was moved to %2$s</string>
-    <string name="ext_note_aside_days">Moved files are deleted after %1$d days</string>
-    <string name="ext_note_backup">Copies from before the install: %1$s</string>
-    <string name="ext_note_package_left">Packages left in place: %1$s</string>
-    <string name="ext_note_package_back">Packages installed again: %1$s</string>
-    <string name="ext_note_package_lost">Packages that could not be put back: %1$s</string>
-    <string name="ext_note_packages_unknown">Packages left alone: no list from before the install</string>
-    <string name="theme_done">Theme applied</string>
-    <string name="theme_failed">Couldn’t apply the theme. %1$s</string>
-    <string name="theme_off_done">Theme removed</string>
-    <string name="theme_off_failed">Couldn’t remove the theme. %1$s</string>
-    <string name="theme_gone">The extension with that theme isn’t installed</string>
-    <string name="theme_desktop_left">The phone is restored, but not the desktop yet (%1$s). Pocketop tries again next time</string>
-    <string name="theme_not_again">Couldn’t reapply the theme %1$s, so it was removed. %2$s</string>
-    <string name="theme_note_wallpaper">The desktop didn’t answer, so the wallpaper hasn’t changed yet. Restart the desktop</string>
-    <string name="theme_note_revert">The theme’s reload script failed (code %1$s). Restart the desktop to see the restored look</string>
-    <string name="theme_part_colors">Colors on the phone</string>
-    <string name="theme_part_font">Font on the phone</string>
-    <string name="theme_part_widgets">Widget layout</string>
-    <string name="ext_note_reload">The extension’s reload script failed (code %1$s)</string>
-    <string name="ext_note_uninstall">The extension’s uninstall script failed (code %1$s)</string>
-    <string name="ext_note_step">Part of the removal couldn’t be finished</string>
-    <string name="ext_recovered_title">Cleaned up an interrupted extension task</string>
-    <string name="ext_back_title">Reinstall %1$d extensions?</string>
-    <string name="ext_back_body">Ubuntu was replaced. Your extensions are reinstalled at the same versions. If you deny, missing ones stay marked broken and can be reinstalled or removed later.</string>
-    <string name="ext_back_done">%1$d extensions reinstalled</string>
-    <string name="ext_back_failed">%1$d extensions couldn’t be reinstalled</string>
-    <string name="ext_back_no_bundle">The files of the previous version are gone. Download and install it again</string>
-    <string name="ext_back_withdrawn">Left out: %1$s was withdrawn (%2$s)</string>
-    <string name="ext_back_needs">A required extension is missing: %1$s</string>
-    <string name="ext_recovered_install">Install cut off and undone: %1$s %2$s</string>
-    <string name="ext_recovered_update">Update cut off; previous version restored: %1$s %2$s</string>
-    <string name="ext_recovered_installed">Finished an interrupted install: %1$s %2$s</string>
-    <string name="ext_recovered_updated">Finished an interrupted update: %1$s %2$s</string>
-    <string name="ext_recovered_removal">Finished an interrupted removal: %1$s %2$s</string>
-    <string name="ext_recovered_unknown">Left alone: a newer Pocketop was working on it: %1$s %2$s</string>
-    <!-- 확장의 부탁 (#70) -->
+    <!-- 요청의 결과 (notice/Outcome) -->
     <string name="notice_blocked">Denied, and requests blocked</string>
     <string name="notice_told">Notification</string>
-    <string name="ask_confirm">Question from %1$s</string>
-    <string name="ask_secret">%1$s asks for a secret</string>
-    <string name="ask_share">%1$s wants to share text</string>
-    <string name="ask_told">Notification from %1$s</string>
-    <string name="ask_yes">Yes</string>
-    <string name="ask_no">No</string>
-    <string name="ask_share_yes">Share…</string>
-    <string name="ask_secret_hint">Secret value</string>
-    <string name="ask_secret_goes">This goes to the extension %1$s. Don’t enter your Pocketop backup password or token here.</string>
-    <string name="ask_share_goes">The text below goes to the app you choose next</string>
-    <string name="ask_id">Extension ID: %1$s</string>
-    <string name="ask_via">Started by the extension %1$s</string>
-    <string name="ask_theirs">Written by the extension, not by Pocketop:</string>
-    <string name="ask_block">Block requests from this extension</string>
-    <string name="settings_extensions_blocked">Blocked extensions</string>
-    <string name="settings_extensions_blocked_sub">Tap to accept requests again</string>
-    <string name="settings_extensions_muted">Extensions with notifications off</string>
-    <string name="settings_targets_muted">Notifications turned off</string>
-    <string name="settings_extensions_muted_sub">Tap to turn notifications back on</string>
-    <string name="extension_alert_channel">Extension notifications</string>
-    <string name="extension_alert_mute">Turn off for this extension</string>
-    <string name="extension_alert_muted">Notifications from %1$s turned off. Turn them back on in Settings &gt; Connections and permissions</string>
-
-    <!-- 마켓 (#38) -->
-    <string name="home_market">Market</string>
-    <string name="home_market_updates">Updates: %1$d</string>
-    <string name="home_market_gone">Withdrawn: %1$d</string>
-    <string name="market_tab_official">Official</string>
-    <string name="market_tab_community">Community</string>
-    <string name="market_tab_installed">Installed</string>
-    <string name="market_refreshing">Checking the list…</string>
-    <string name="market_empty_official">No official extensions</string>
-    <string name="market_empty_community">No community extensions</string>
-    <string name="market_empty_installed">No extensions installed</string>
-    <string name="market_community_note">Not reviewed by Pocketop</string>
-    <string name="market_pick"></string>
-    <string name="market_update_all">Update all (%1$d)</string>
-    <string name="market_mark_installed">Installed</string>
-    <string name="market_mark_update">Update available</string>
-    <string name="market_mark_resting">Paused</string>
-    <string name="market_mark_broken">Broken</string>
-    <string name="market_mark_gone">Withdrawn</string>
-    <string name="market_mark_unchecked">Not reviewed</string>
-    <string name="market_mark_made">Made by me</string>
-    <string name="market_conflict">Can’t be used with %1$s</string>
-    <string name="market_update_waits">Update on hold: %1$s</string>
-    <string name="market_broken">Stopped after repeated crashes</string>
-    <string name="market_lost">Not reinstalled after Ubuntu changed</string>
-    <string name="market_awaits_desktop">Missing since Ubuntu changed. You’ll be asked again once the desktop is installed</string>
-    <string name="market_awaits_answer">Missing since Ubuntu changed. Comes back when you allow reinstalling</string>
-    <string name="market_unmoved">Works on the phone, not yet installed in Ubuntu</string>
-    <string name="market_gone">Withdrawn. Removal recommended (%1$s)</string>
-    <string name="market_author">Author: %1$s</string>
-    <string name="market_version">Version: %1$s</string>
-    <string name="market_version_installed">Version: %1$s (installed)</string>
-    <string name="market_version_update">Version: %1$s installed, %2$s available</string>
-    <string name="market_source_official">Official · reviewed commit %1$s</string>
-    <string name="market_source_app">Built-in</string>
-    <string name="market_source_made">Made on this phone</string>
-    <string name="market_feature_used">Can’t be removed while these use it: %1$s</string>
-    <string name="market_source">Repository: %1$s</string>
-    <string name="market_license">License: %1$s</string>
-    <string name="market_needs">Needs: %1$s</string>
-    <string name="market_needs_ubuntu">Requires Ubuntu</string>
-    <string name="market_needs_desktop">Requires the Ubuntu desktop</string>
-    <string name="market_depends">Requires: %1$s</string>
-    <string name="market_tiles">Tiles: %1$d</string>
-    <string name="market_widgets">Widgets: %1$d</string>
-    <string name="market_themes">Themes: %1$d</string>
-    <string name="market_optional">Install together</string>
-    <string name="market_parts">What’s included</string>
-    <string name="market_part_of">Included in %1$s</string>
-    <string name="market_component">Installed along with it: %1$s</string>
-    <string name="market_declared">Declared by the author (not enforced)</string>
-    <string name="market_install">Install</string>
-    <string name="market_swap">Remove it and install</string>
-    <string name="market_update">Update</string>
-    <string name="market_again">Reinstall</string>
-    <string name="market_remove">Remove</string>
-    <string name="market_cancel">Cancel</string>
-    <string name="market_busy">Another extension task is running</string>
-    <string name="market_job">%1$s · %2$s</string>
-    <string name="market_job_many">%1$s (%2$d/%3$d) · %4$s</string>
-    <string name="market_stage_getting">checking</string>
-    <string name="market_stage_asking">waiting for your answer</string>
-    <string name="market_stage_installing">installing</string>
-    <string name="market_stage_updating">updating</string>
-    <string name="market_stage_removing">removing</string>
-    <string name="market_file">Install from a file</string>
-    <string name="market_file_note">Pick a newer file of an installed extension to update it. Extensions from files aren’t reviewed</string>
-    <string name="market_file_name">Chosen file</string>
-    <string name="market_untagged">No tag: last commit of the default branch (%1$s)</string>
-    <string name="market_list_changed">The list changed, so %1$s wasn’t installed. Choose it again</string>
-    <string name="market_remove_title">Remove %1$s?</string>
-    <string name="market_swap_title">Remove %1$s and install %2$s?</string>
-    <string name="market_swap_note">After removal you’ll be asked about installing %1$s. Cancelling then doesn’t bring back what was removed.</string>
-    <string name="market_remove_dependents">Also removes: %1$s</string>
-    <string name="market_remove_orphans">Also removes what came with it: %1$s</string>
-    <string name="market_remove_data">Settings and data are in: %1$s</string>
-    <string name="market_remove_changed">Files changed since install; they’re restored: %1$s</string>
-    <string name="market_remove_purge">Delete settings and data too</string>
-    <string name="market_remove_keep">Leave the changed files as they are</string>
-
-    <!-- Claude 가 청한 확장 일 (extension/Consent, Extensions, #39) -->
-    <string name="ext_by_agent">Requested by Claude</string>
-    <string name="ext_closes">Programs opened from %1$s will close.</string>
-    <string name="ext_told_agent">Requested by Claude: %1$s</string>
-    <string name="ext_removal_title">Remove %1$s?</string>
-    <string name="ext_removal_always">Deletes the files and packages the extension installed and runs its uninstall script, if any.</string>
-    <string name="ext_removal_purge">Also delete settings and data (can’t be undone)</string>
-    <string name="ext_removal_this">Extension to remove</string>
-    <string name="ext_removal_dependents">Extensions removed too because they need it</string>
-    <string name="ext_removal_orphans">Extensions removed too because nothing uses them any more</string>
-    <string name="ext_removal_data">Settings and data to delete</string>
-    <string name="ext_removal_data_kept">Settings and data to keep</string>
-    <string name="ext_removal_changed">Files changed since install (restored)</string>
-    <string name="ext_removal_keep">Leave the changed files as they are now</string>
-    <string name="ext_removal_kept">Changed files were kept, as chosen on the phone</string>
-    <string name="ext_removal_restored">Changed files were restored, as chosen on the phone</string>
-
-    <!-- 확장 명령의 설명과 답 (mcp/ExtensionCommands, extension/AgentExtensions) -->
-    <string name="extension_list_title">List extensions</string>
-    <string name="extension_list_desc">Shows the installed extensions and the official and community extensions that can be installed. Community extensions are not reviewed by Pocketop, so only their id and repository are shown.</string>
-    <string name="extension_query">Word to search for. Everything if omitted</string>
-    <string name="extension_install_title">Install an extension</string>
-    <string name="extension_install_desc">Installs an extension from the list, or updates it to the listed version if it is already installed. [Dangerous: a new installation, an update that asks for more permissions, or a community extension runs only after the user taps \'Allow\' in Pocketop on the phone and confirms with a fingerprint or the screen lock. Tell the user to look at the phone.]</string>
-    <string name="extension_make_title">Install a made extension</string>
-    <string name="extension_make_desc">Installs an extension you made in an Ubuntu folder (extension.json and scripts), or updates it to the version you edited. The skill pocketop:make-extension explains how to make one. If it does not follow the format, nothing is asked of the user and every mistake is listed: fix them and call this again. [Dangerous: when it is valid, the user always has to tap \'Allow\' in Pocketop on the phone. A new install or more permissions also need a fingerprint or the screen lock. Tell the user to look at the phone.]</string>
-    <string name="extension_make_path">Folder of the extension you made (guest path, for example ~/pocketop-extensions/todo)</string>
-    <string name="extension_remove_title">Remove an extension</string>
-    <string name="extension_remove_desc">Removes an installed extension. Its settings and data are deleted only with purge. [Dangerous: if data is deleted, other extensions are removed too, files changed since the installation, or the extension is not official, it runs only after the user taps \'Allow\' in Pocketop on the phone and confirms with a fingerprint or the screen lock. Tell the user to look at the phone.] The user chooses on the phone whether changed files are put back.</string>
-    <string name="extension_id">Extension id, as shown by extension_list</string>
-    <string name="extension_recommended">Also install the extensions its author recommends (default true)</string>
-    <string name="extension_dependents">Also remove the extensions that need this one (default false: nothing is removed if there are any)</string>
-    <string name="extension_purge">Also delete its settings and data (default false). Only when the user clearly wants it</string>
-    <string name="extension_list_installed">Installed extensions:</string>
-    <string name="extension_list_official">Official list:</string>
-    <string name="extension_list_community">Community list (not reviewed):</string>
-    <string name="extension_list_more">%1$d more. Narrow it down with query</string>
-    <string name="extension_component">used by other extensions</string>
-    <string name="extension_installed">installed</string>
-    <string name="extension_official">official</string>
-    <string name="extension_update">update available (%1$s)</string>
-    <string name="extension_broken">broken</string>
-    <string name="extension_unknown">There is no such extension in the list. Check the id with extension_list</string>
-    <string name="extension_feature">built in</string>
-    <string name="extension_feature_phone">This feature comes with Pocketop and can\'t be changed here. Ask the user to install or remove it in the market on the phone</string>
 
     <!-- 즐겨찾기 타일 (FavouriteDesk, favourite/) -->
     <string name="favourite_add">Make a tile</string>
@@ -1849,68 +1369,280 @@
     <string name="favourite_command_missing">Command not found</string>
     <string name="favourite_command_denied">Can’t run this command</string>
     <string name="favourite_command_code">Failed (exit code %1$d)</string>
-    <string name="favourite_streaming_off">Game streaming is off</string>
     <string name="favourite_pc_gone">This PC isn’t paired</string>
-    <!-- 모니터의 검색창과 단축키 짝 (#160) -->
-    <string name="feature_search">Monitor search</string>
-    <string name="feature_search_summary">Find apps, windows and actions on the monitor</string>
-    <string name="feature_search_about">A key opens a search box over Ubuntu and game streaming for apps, windows, actions and sums. Built in</string>
-    <string name="feature_search_needs">a keyboard</string>
-    <string name="feature_search_data">search settings and clipboard history</string>
-    <string name="search_hint">Search apps, windows, actions or a sum</string>
-    <string name="search_hint_clips">Search clipboard history</string>
-    <string name="search_keys">↑↓ move · Enter open · Esc close</string>
-    <string name="search_none">Nothing found</string>
-    <string name="search_no_clips">Nothing copied</string>
-    <string name="search_clips">Clipboard history</string>
-    <string name="search_clips_count">%1$d copied</string>
-    <string name="search_clips_clear">Clear clipboard history</string>
-    <string name="search_clips_cleared">Clipboard history cleared</string>
-    <string name="search_clip_now">just now</string>
-    <string name="search_clip_minutes">%1$d min ago</string>
-    <string name="search_desktop">Open the Ubuntu desktop</string>
-    <string name="search_stream">Open streaming: %1$s</string>
-    <string name="search_settings">Open Pocketop settings</string>
-    <string name="search_market">Open the Market</string>
-    <string name="search_on_phone">on the phone</string>
-    <string name="search_calc_hint">Enter to copy</string>
-    <string name="search_copied">Copied</string>
-    <string name="search_use">Use monitor search</string>
-    <string name="search_use_sub">Opens over Ubuntu and game streaming</string>
-    <string name="search_key">Key to open it</string>
-    <string name="search_key_sub">Press again to close</string>
-    <string name="search_key_other">Type another key</string>
-    <string name="search_key_type">Ctrl, Alt, Shift or Meta with a key, joined with +. Example: Meta+Space</string>
-    <string name="search_key_hangul">That key already switches Korean and English</string>
-    <string name="search_find">What it finds</string>
-    <string name="search_find_apps">Apps</string>
-    <string name="search_find_apps_sub">Apps installed in Ubuntu</string>
-    <string name="search_find_windows">Open windows</string>
-    <string name="search_find_windows_sub">Ubuntu windows, most recent first. Choosing one brings it to the front</string>
-    <string name="search_window_gone">That window is already closed</string>
-    <string name="search_window_failed">Couldn’t bring the window to the front</string>
-    <string name="search_find_actions">Actions</string>
-    <string name="search_find_actions_sub">Open streaming, favourites, settings and more</string>
-    <string name="search_find_calc">Sums</string>
-    <string name="search_find_calc_sub">Type 12*3 and press Enter to copy the answer</string>
-    <string name="search_clips_use">Keep clipboard history</string>
-    <string name="search_clips_use_sub">The last 30 texts for up to an hour, in memory only. Passwords are left out</string>
-    <string name="setting_keys_none">None</string>
-    <string name="setting_keys_add">+ Add a key</string>
-    <string name="setting_keys_app">App to open</string>
-    <string name="setting_keys_key">Key</string>
-    <string name="setting_keys_remove">Remove</string>
-    <string name="setting_keys_type">Ctrl, Alt, Shift or Meta with a key, joined with +. Example: Alt+2</string>
-    <string name="setting_keys_taken">%1$s is already used by another app</string>
-    <string name="setting_keys_search">%1$s already opens monitor search</string>
-    <string name="setting_keys_browser">Web browser</string>
-    <string name="setting_keys_terminal">Terminal</string>
-    <string name="setting_keys_files">Files</string>
-    <string name="setting_keys_settings">Ubuntu settings</string>
-    <!-- 이름에 없지만 이렇게 쳐도 찾는 낱말들. 화면에는 나오지 않는다 -->
-    <string name="search_words_clips">clipboard history</string>
-    <string name="search_words_desktop">ubuntu desktop</string>
-    <string name="search_words_stream">streaming game moonlight</string>
-    <string name="search_words_settings">settings pocketop</string>
-    <string name="search_words_market">market extensions</string>
+    <!-- Command line pocketop (ADR-0070) -->
+    <string name="grade_always">Always</string>
+    <string name="grade_developer">Developer options</string>
+    <string name="grade_phone">Developer options + allow on phone</string>
+    <string name="grade_screen">No command (phone screen only)</string>
+    <string name="gate_developer_off">%1$s: developer options are off (phone: Settings &gt; Updates and about &gt; Developer options)</string>
+    <string name="cli_usage" tools:ignore="TypographyDashes">Usage: pocketop &lt;command&gt; [arguments…] [--json] (list: pocketop help, arguments: pocketop help &lt;command&gt;)</string>
+    <string name="cli_unknown">Unknown command: %1$s (list: pocketop help, arguments: pocketop help &lt;command&gt;)</string>
+    <string name="cli_too_many">Too many arguments: %2$s (usage: %1$s)</string>
+    <string name="cli_bad_request">Couldn’t read the request. The pocketop command in Ubuntu may not match the app version</string>
+    <string name="cli_bad_token">Connection refused. The token doesn’t match (restart Pocketop)</string>
+    <string name="exit_ok">Done</string>
+    <string name="exit_failed">Failed (the reply says why and what to do)</string>
+    <string name="exit_usage">Wrong usage (unknown command, missing or invalid argument)</string>
+    <string name="exit_developer_off">Developer options are off</string>
+    <string name="exit_denied">Denied on the phone or no answer</string>
+    <string name="exit_unreachable">Couldn’t reach the app (Pocketop isn’t running)</string>
+    <string name="exit_not_a_command">Not available as a command (phone screen only)</string>
+    <string name="exit_too_often">Too often (try again shortly)</string>
+    <string name="gate_screen_too_often">Commands that take over the screen came too often: not accepted for %1$d s (turn off Developer options on the phone if a program keeps doing this)</string>
+    <string name="exit_not_from_server">Not available from a server (a command outside the allow list, or a setting a server can’t change)</string>
+    <string name="set_not_from_server">The “%1$s” setting can’t be changed from a server: change it in the phone’s settings or the Ubuntu terminal</string>
+    <string name="gate_not_from_server">“%1$s” can’t be run from a server: only allow-listed commands work there (status, notifications and harmless changes). Run it in the Ubuntu terminal on the phone</string>
+    <string name="not_cmd_developer">Turning on developer options</string>
+    <string name="not_cmd_developer_where">Settings &gt; Updates and about &gt; Developer options</string>
+    <string name="not_cmd_wireless">Turning on wireless debugging</string>
+    <string name="not_cmd_wireless_where">Settings &gt; Connections and permissions &gt; Wireless debugging</string>
+    <string name="not_cmd_secret">Entering secrets (backup password)</string>
+    <string name="not_cmd_secret_where">The phone’s input box the command opens</string>
+    <string name="not_cmd_mic">Taking microphone audio</string>
+    <string name="not_cmd_mic_where">Ubuntu programs use the ‘Pocketop microphone’ input directly</string>
+    <string name="not_cmd_refused">%1$s isn’t available as a command (instead: %2$s)</string>
+    <string name="not_cmd_screen_only">%1$s can only be done on the phone screen</string>
+    <string name="help_title">Command list</string>
+    <string name="help_desc">Show the commands, their grades and whether developer options are on. With topic, describe the arguments of that command or group.</string>
+    <string name="help_arg_topic">Command or group (for example settings, settings set)</string>
+    <string name="help_developer_on">Developer options: on</string>
+    <string name="help_developer_off">Developer options: off (developer-option commands won’t run)</string>
+    <string name="help_exits">Exit codes</string>
+    <string name="help_long">Takes a while</string>
+    <string name="help_scheduled">Scheduled</string>
+    <string name="help_optional">(optional)</string>
+    <string name="help_notes_title">How to read this</string>
+    <string name="help_notes" tools:ignore="TypographyDashes">pocketop help &lt;command|group&gt;: shows the arguments and the values they accept.\n--json: prints one JSON line {\"ok\", \"exit\", \"command\", \"text\"} on standard output. Progress and waiting go to standard error.\nDeveloper-option commands run only while Developer options is turned on in the phone’s Settings &gt; Updates and about. If it’s off, the exit code is 3.\nAllow-on-phone commands run only after the user taps Allow on the phone and confirms with fingerprint or screen lock. With no answer in 5 minutes they’re denied (exit code 4). Tell the user to look at the phone before running one.\n[Takes a while] waits until the job ends and shows progress. Stopping the command line doesn’t stop the job in the app.\n[Scheduled] answers right away and runs shortly after. This session may be cut off. The result is “Last scheduled job” in pocketop status.\nSecrets (passwords) are never arguments. The user types them in the input window on the phone.</string>
+    <string name="notify_title">Send a phone notification</string>
+    <string name="notify_desc">Show one notification on the phone. Title up to %1$d characters, text up to %2$d (longer is cut). More than five a minute are folded into one line; more than thirty are refused. This notification channel can be turned off in the phone settings.</string>
+    <string name="notify_arg_title">Title</string>
+    <string name="notify_arg_text">Text</string>
+    <string name="notify_arg_group">Group name (up to %1$d characters; the phone bundles notifications with the same name)</string>
+    <string name="notify_title_empty">The title is empty</string>
+    <string name="notify_bad_group">The group name can be up to %1$d characters</string>
+    <string name="notify_channel">Command line notifications</string>
+    <string name="notify_from">Command line notification</string>
+    <string name="notify_folded">%1$d more command line notifications</string>
+    <string name="notify_shown">Notification shown</string>
+    <string name="notify_folded_reply">Folded into one line (%1$d in the last minute)</string>
+    <string name="notify_off">Phone notifications are off, so it was only added to the right column of the phone screen</string>
+    <string name="notify_too_often">Too many notifications. Try again in %1$d s</string>
+    <string name="set_reset_all_title">Reset all settings</string>
+    <string name="set_reset_all_desc">Put every Pocketop setting back to its default (game streaming PCs are kept). Runs only after it is allowed on the phone.</string>
+    <string name="set_reset_kept_locked">Left values that commands can’t change as they are: %1$s (change them on the phone screen)</string>
+    <string name="set_kept_off">Left these keys as they are because a command doesn’t turn on something that is off: %1$s (turn it on with its own command, allowed on the phone, or on the phone screen)</string>
+    <string name="backup_check_title">Test-restore backup</string>
+    <string name="backup_check_desc">Unpack the last exported Pocketop backup inside the app to check it (settings and Ubuntu stay as they are). The password is asked in the phone’s input box.</string>
+    <string name="backup_checked">Backup unpacked: %1$s</string>
+    <string name="remote_open_title">Open a remote tunnel to a server</string>
+    <string name="remote_open_desc">The phone’s Ubuntu opens an ssh tunnel to a server in ~/.ssh/config so that the server can run this phone’s pocketop commands. The server gets commands only, never a shell. From the server only allow-listed commands (status, notifications and harmless changes) work, with the same grades as from Ubuntu; commands that need approval on the phone do not. By default it stays open until closed (a notification stays on the phone while it is open, with a Close button); given a number of minutes it closes after that time (up to %1$d minutes). Restarting the phone or the app ending closes it, and it does not reopen by itself when the app restarts.</string>
+    <string name="remote_arg_host">Host name in ~/.ssh/config</string>
+    <string name="remote_arg_minutes">Minutes to keep it open (%1$d–%2$d). Without it, until closed</string>
+    <string name="remote_cannot_show">Notifications are off, so the phone can’t show that the tunnel is open: turn on Pocketop notifications (Remote tunnel) and open it again</string>
+    <string name="remote_gone">%1$s: the remote tunnel closed while waiting for approval, so it was not run</string>
+    <string name="remote_notify_from">Server %1$s: %2$s</string>
+    <string name="remote_open_warn">Programs running as this account on server %1$s can run this phone’s pocketop commands %2$s.\nActually connects to: %3$s\nAllow-listed commands (status, notifications and harmless changes such as settings or opening the desktop) run without asking. Commands that need approval on the phone, the phone’s files and logs, and updates are not available from the server</string>
+    <string name="remote_opening">Opening a tunnel to %1$s</string>
+    <string name="remote_opened">Tunnel to %1$s open (%2$d min). On the server: ~/.pocketop/pocketop help</string>
+    <string name="remote_opened_no_limit">Tunnel to %1$s open (until closed: Close in the phone notification or pocketop remote close). On the server: ~/.pocketop/pocketop help</string>
+    <string name="remote_open_until_closed">until it is closed (Close in the phone notification, swiping the notification away, pocketop remote close, or restarting the phone)</string>
+    <string name="remote_open_for_minutes">for %1$d minutes</string>
+    <string name="remote_closed">Tunnel to %1$s closed</string>
+    <string name="remote_none">No tunnel open</string>
+    <string name="remote_status_open">Tunnel to %1$s open (%2$d min left)</string>
+    <string name="remote_status_open_no_limit">Tunnel to %1$s open (no time limit, until closed)</string>
+    <string name="remote_busy">A tunnel is being opened. Try again after it finishes</string>
+    <string name="remote_already">A tunnel to %1$s is already open. Run pocketop remote close first</string>
+    <string name="remote_bad_host">‘%1$s’ cannot be used. Give a Host name from ~/.ssh/config (letters, digits, ._-)</string>
+    <string name="remote_bad_minutes">Minutes must be %1$d–%2$d</string>
+    <string name="remote_close_title">Close the remote tunnel</string>
+    <string name="remote_close_desc">Close the open remote tunnel. Removes the tunnel token and socket left on the server.</string>
+    <string name="remote_status_title">Remote tunnel status</string>
+    <string name="remote_status_desc">Show the open remote tunnel and the time left (when a limit was given).</string>
+    <string name="remote_notice_channel">Remote tunnel</string>
+    <string name="remote_notice_title">Tunnel to server %1$s is open</string>
+    <string name="remote_notice_text">Until %1$s. The server can run this phone’s commands</string>
+    <string name="remote_notice_text_no_limit">Open until closed. The server can run this phone’s commands. Swiping this away also closes it</string>
+    <string name="remote_notice_close">Close</string>
+    <string name="remote_no_ubuntu">Ubuntu is not ready yet</string>
+    <string name="remote_open_failed">Couldn’t open the tunnel</string>
+    <!-- 폰 화면의 기능에 닿는 명령 (ADR-0070 결정 2, command/*Commands) -->
+    <string name="cmd_no_screen">Open Pocketop on the phone once, then call this again</string>
+    <string name="cmd_no_tile">No such tile: %1$s (see pocketop tile list)</string>
+    <string name="cmd_no_device">No such device: %1$s (see the list in the status command)</string>
+    <string name="cmd_no_pc">No such PC: %1$s (see pocketop stream status)</string>
+    <string name="cmd_desktop_open_title">Open the desktop</string>
+    <string name="cmd_desktop_open_desc">Show the Ubuntu desktop on the monitor, like the Ubuntu desktop tile on the home screen. A desktop that was turned off starts again.</string>
+    <string name="cmd_desktop_opened">Desktop opened</string>
+    <string name="cmd_desktop_close_title">Turn off the desktop</string>
+    <string name="cmd_desktop_close_desc">Turn off the Ubuntu desktop, like the Turn off desktop tile. The programs on the desktop close. Open it again with pocketop desktop open.</string>
+    <string name="cmd_desktop_closed">Desktop turned off</string>
+    <string name="cmd_stream_open_title">Connect game streaming</string>
+    <string name="cmd_stream_open_desc">Switch the monitor to game streaming and connect to the PC, like Connect on the game streaming page. Without pc, the last chosen PC.</string>
+    <string name="cmd_stream_open_pc">PC name, uuid or address (pocketop stream status)</string>
+    <string name="cmd_stream_opened">Connecting to game streaming</string>
+    <string name="cmd_stream_close_title">Disconnect game streaming</string>
+    <string name="cmd_stream_close_desc">Disconnect the stream, like Disconnect on the game streaming page. The game on the PC keeps running.</string>
+    <string name="cmd_stream_closed">Disconnected</string>
+    <string name="cmd_stream_not_connected">Game streaming isn’t connected</string>
+    <string name="cmd_terminal_open_title">Open the phone terminal</string>
+    <string name="cmd_terminal_open_desc">Open the phone terminal on the phone screen, like the Phone terminal tile.</string>
+    <string name="cmd_terminal_opened">Phone terminal opened</string>
+    <string name="cmd_terminal_unable">Couldn’t open the phone terminal: Ubuntu isn’t running</string>
+    <string name="cmd_terminal_close_title">Close the phone terminal</string>
+    <string name="cmd_terminal_close_desc">Close the phone terminal, like pressing back in it. The shell keeps running.</string>
+    <string name="cmd_terminal_closed">Phone terminal closed</string>
+    <string name="cmd_terminal_not_open">The phone terminal isn’t open</string>
+    <string name="cmd_capture_status_title">Input capture status</string>
+    <string name="cmd_capture_status_desc">Whether the external mouse and keyboard are captured for the monitor.</string>
+    <string name="cmd_capture_mouse_title">Capture the mouse</string>
+    <string name="cmd_capture_keyboard_title">Capture the keyboard</string>
+    <string name="cmd_capture_desc">Turn capture on or off, like the Mouse and Keyboard tiles on the desktop page. Without state, it toggles.</string>
+    <string name="cmd_capture_state">on, off or toggle</string>
+    <string name="cmd_capture_now">Mouse: %1$s · Keyboard: %2$s</string>
+    <string name="cmd_quit_title">Quit Pocketop</string>
+    <string name="cmd_quit_desc">Quit Pocketop and Ubuntu, like the Quit tile. The caller ends too, so it answers first and quits shortly after. Refused while a long job runs.</string>
+    <string name="cmd_quit_scheduled">Quitting Pocketop shortly</string>
+    <string name="cmd_tile_list_title">Tile list</string>
+    <string name="cmd_tile_list_desc">Tiles on the home and desktop pages: id, name and subtitle. Lit tiles have *. Favourite tiles are fav:number.</string>
+    <string name="cmd_tile_press_title">Press a tile</string>
+    <string name="cmd_tile_press_desc">Press a tile on the home or desktop page, the same as tapping it on the phone. Favourite tiles run what they hold.</string>
+    <string name="cmd_tile_arg">Tile id (pocketop tile list)</string>
+    <string name="cmd_tile_pressed">Pressed: %1$s</string>
+    <string name="cmd_monitor_status_title">Monitor status</string>
+    <string name="cmd_monitor_status_desc">The connected monitor: name, resolution, refresh rate and connection state.</string>
+    <string name="cmd_camera_status_title">Camera status</string>
+    <string name="cmd_camera_status_desc">The phone camera given to Ubuntu as a webcam, the program using it, and the cameras to choose from. Frames can’t be taken out with a command.</string>
+    <string name="cmd_camera_on_title">Turn on the camera</string>
+    <string name="cmd_camera_on_desc">Give a phone camera to Ubuntu as its webcam, like choosing a camera on the camera page. Programs in Ubuntu can then see through it. Allowed on the phone each time.</string>
+    <string name="cmd_camera_arg">Camera key or number from pocketop camera status (default front)</string>
+    <string name="cmd_camera_off_title">Turn off the camera</string>
+    <string name="cmd_camera_off_desc">Stop giving the phone camera to Ubuntu, like Off on the camera page.</string>
+    <string name="cmd_mic_status_title">Microphone status</string>
+    <string name="cmd_mic_status_desc">The phone input given to Ubuntu as the Pocketop microphone, the program using it, and the devices to choose from. Sound can’t be taken out with a command.</string>
+    <string name="cmd_mic_on_title">Turn on the microphone</string>
+    <string name="cmd_mic_on_desc">Give a phone microphone to Ubuntu, like choosing a device on the microphone page. Programs in Ubuntu can then hear through it. Allowed on the phone each time.</string>
+    <string name="cmd_mic_arg">Device key or number from pocketop mic status (default builtin)</string>
+    <string name="cmd_mic_off_title">Turn off the microphone</string>
+    <string name="cmd_mic_off_desc">Mute the Pocketop microphone, like Mute on the microphone page.</string>
+    <string name="cmd_media_chosen">Chosen: %1$s [%2$s]</string>
+    <string name="cmd_media_idle">Not in use</string>
+    <string name="cmd_media_user">In use: %1$s</string>
+    <string name="cmd_media_changed">%1$s → %2$s</string>
+    <string name="cmd_media_use_command">%1$s can turn on a camera or microphone, so a command sets it only with %2$s (allowed on the phone). Turning off is fine</string>
+    <string name="cmd_audio_status_title">Sound status</string>
+    <string name="cmd_audio_status_desc">Media volume and the sound output devices of the sound page. The chosen one has *. The desktop volume is the same as the media volume.</string>
+    <string name="cmd_audio_volume_now">Volume: %1$d</string>
+    <string name="cmd_audio_use_title">Choose sound output</string>
+    <string name="cmd_audio_use_desc">Choose where the desktop sound plays, like a row on the sound page.</string>
+    <string name="cmd_audio_use_arg">Output key (pocketop audio status)</string>
+    <string name="cmd_audio_used">Sound output: %1$s</string>
+    <string name="cmd_audio_volume_title">Media volume</string>
+    <string name="cmd_audio_volume_desc">Set the phone media volume, like the volume bar on the sound page: 0 to 100, up, down, mute or unmute. The desktop volume follows it.</string>
+    <string name="cmd_audio_volume_arg">0 to 100, up, down, mute or unmute</string>
+    <string name="cmd_audio_volume_bad">Not a volume: %1$s (0 to 100, up, down, mute or unmute)</string>
+    <string name="cmd_audio_volume_done">Volume: %1$d → %2$d</string>
+    <string name="cmd_audio_volume_now_muted">Volume: %1$d (muted)</string>
+    <string name="cmd_audio_muted">Volume: %1$d, muted</string>
+    <string name="cmd_audio_unmuted">Volume: %1$d, unmuted</string>
+    <string name="cmd_favourite_add_title">Add a favourite tile</string>
+    <string name="cmd_favourite_add_desc">Add a favourite tile at the end of the home screen, like tapping an empty cell. kind: app (desktop entry id), keys (shortcut such as Ctrl+Alt+T), command (shell command run when pressed), pc (streaming PC). Allowed on the phone each time.</string>
+    <string name="cmd_favourite_kind">app, keys, command or pc</string>
+    <string name="cmd_favourite_value">What the tile does (see the description)</string>
+    <string name="cmd_favourite_name">Tile name (default from what it does)</string>
+    <string name="cmd_favourite_kind_bad">Not a favourite kind: %1$s (app, keys, command, pc)</string>
+    <string name="cmd_favourite_added">Favourite tile added</string>
+    <string name="cmd_favourite_remove_title">Delete a favourite tile</string>
+    <string name="cmd_favourite_remove_desc">Delete a favourite tile, like Delete after a long press.</string>
+    <string name="cmd_favourite_removed">Favourite tile deleted</string>
+    <string name="cmd_notices_list_title">Notifications</string>
+    <string name="cmd_notices_list_desc">Requests waiting on the phone and past Pocketop notifications, like the notifications page. Answering requests is done on the phone.</string>
+    <string name="cmd_notices_waiting">Waiting on the phone: %1$d</string>
+    <string name="cmd_notices_none">No notifications</string>
+    <string name="cmd_notices_clear_title">Clear notifications</string>
+    <string name="cmd_notices_clear_desc">Clear past notifications, like Clear all on the notifications page. Waiting requests stay.</string>
+    <string name="cmd_side_title">Right column</string>
+    <string name="cmd_side_desc">Show or hide the right column of the phone screen, like the switch in Settings &gt; Look.</string>
+    <string name="cmd_side_state">on or off</string>
+    <string name="cmd_side_opened">Right column shown</string>
+    <string name="cmd_side_closed">Right column hidden</string>
+    <string name="cmd_picture_path">Picture file path in Ubuntu (phone storage is /sdcard/…)</string>
+    <string name="cmd_tile_icon_title">Tile icon picture</string>
+    <string name="cmd_tile_icon_desc">Draw a home tile with a picture, like Icon picture after a long press.</string>
+    <string name="cmd_tile_icon_done">Setting the icon picture (if it can’t be read, the phone’s status line says so)</string>
+    <string name="cmd_tile_icon_reset_title">Default tile icon</string>
+    <string name="cmd_tile_icon_reset_desc">Go back to the default icon of a home tile.</string>
+    <string name="cmd_tile_icon_reset_done">Default icon</string>
+    <string name="cmd_open_title">Open address</string>
+    <string name="cmd_open_desc">Open an http or https address in a new tab of the desktop’s default browser, the same as pocketop-open.</string>
+    <string name="cmd_open_arg">Address (http or https)</string>
+    <string name="cmd_opened">Opened in the browser</string>
+    <string name="cmd_job_list_title">Running jobs</string>
+    <string name="cmd_job_list_desc">What is running now: Ubuntu jobs, scheduled jobs, requests waiting on the phone, pairing.</string>
+    <string name="cmd_job_none">No running jobs</string>
+    <string name="cmd_job_ubuntu">Ubuntu: %1$s %2$s</string>
+    <string name="cmd_job_scheduled">Scheduled: %1$s</string>
+    <string name="cmd_job_waiting">Waiting on the phone: %1$s</string>
+    <string name="cmd_job_stream_pairing">Game streaming pairing</string>
+    <string name="cmd_job_pacesetter">Reference display: %1$s</string>
+    <string name="cmd_job_stop_title">Stop running jobs</string>
+    <string name="cmd_job_stop_desc">Stop the jobs the phone screen can stop: Ubuntu reinstall (before the old Ubuntu is replaced) and game streaming pairing. Ubuntu refresh and desktop install don’t stop halfway (apt would stay locked).</string>
+    <string name="cmd_job_stopped">Stopped: %1$s</string>
+    <string name="cmd_job_nothing_to_stop">Nothing to stop: Ubuntu refresh and desktop install run to the end</string>
+    <string name="cmd_wine_status_title">Wine status</string>
+    <string name="cmd_wine_status_desc">Whether Windows programs are ready (Wine), whether the desktop is installed, and any Ubuntu job running now.</string>
+    <string name="cmd_wine_on">Windows programs ready (Wine)</string>
+    <string name="cmd_wine_off">Windows programs not set up</string>
+    <string name="cmd_wine_removed">Wine removed · Pocketop won’t reinstall what you removed in Ubuntu. To set it up again, run ‘wine finish’</string>
+    <string name="cmd_shot_title">Screenshot</string>
+    <string name="cmd_shot_desc">Save the monitor or phone screen as PNG in phone storage. With shell access (wireless debugging paired) the whole screen, which can include other apps; without it, only Pocketop’s own window. Allowed on the phone each time.</string>
+    <string name="cmd_shot_screen">monitor or phone (default monitor)</string>
+    <string name="cmd_shot_path">Where to save: a file name.png in /sdcard/Pictures/Pocketop/shots/ (default: an automatic name there)</string>
+    <string name="cmd_shot_screen_bad">Not a screen: %1$s (monitor, phone)</string>
+    <string name="cmd_shot_path_bad">Can’t save there: %1$s (only name.png directly in %2$s: letters, digits, . _ -)</string>
+    <string name="cmd_shot_no_monitor">No monitor to capture</string>
+    <string name="cmd_shot_failed">Couldn’t take the screenshot. %1$s</string>
+    <string name="cmd_shot_done_full">Saved the whole screen: %1$s</string>
+    <string name="cmd_shot_done_app">Saved Pocketop’s window only: %1$s (no shell: %2$s)</string>
+    <string name="cmd_shot_warn">screen = %1$s\npath = %2$s\n\nWhat is on that screen is captured as it is: with shell access the whole screen (other apps, the streamed PC screen), otherwise only the Pocketop window. The folder %3$s is kept out of the gallery</string>
+    <string name="cmd_camera_on_warn">camera = %1$s\n\nUntil you turn it off, any program in Ubuntu can record with this camera (turn off: pocketop camera off)</string>
+    <string name="cmd_mic_on_warn">device = %1$s\n\nUntil you turn it off, any program in Ubuntu can record with this microphone (turn off: pocketop mic off)</string>
+    <string name="cmd_input_key_title">Send a key</string>
+    <string name="cmd_input_key_desc">Press and release one key. By default it goes through Pocketop’s input path for external keyboards (Hangul composition, key routing, shortcuts) to the desktop or the phone terminal. With real, it takes the real keyboard path, sent into Android with the phone’s shell (wireless debugging, approval on the phone), and only while Pocketop is in front. Keys are never sent to the game streaming PC or to dialogs on the monitor.</string>
+    <string name="cmd_input_key_arg">Key name (a–z, 0–9, f1–f12, enter, space, tab, backspace, escape, up, left, ctrl, shift, alt, meta and so on)</string>
+    <string name="cmd_input_combo_title">Send a key combination</string>
+    <string name="cmd_input_combo_desc">Press several keys in order and release them in reverse (ctrl+space, ctrl+alt+t). Same paths as sending a key.</string>
+    <string name="cmd_input_combo_arg">Key names joined with + (up to %1$d)</string>
+    <string name="cmd_input_real_arg">Real keyboard path (into Android with the phone’s shell, approval on the phone)</string>
+    <string name="cmd_input_click_title">Click the mouse</string>
+    <string name="cmd_input_click_desc">Move the cursor to that point on the monitor through Pocketop’s mouse path, then press and release a button. Only while the desktop is open; nothing is clicked during game streaming or while a Pocketop dialog is on the monitor.</string>
+    <string name="cmd_input_click_x">Monitor x in pixels</string>
+    <string name="cmd_input_click_y">Monitor y in pixels</string>
+    <string name="cmd_input_click_button">Button (default left)</string>
+    <string name="cmd_input_bad_key">Can’t send key: %1$s (key names: pocketop help input key, up to %2$d at once, each key once)</string>
+    <string name="cmd_input_bad_point">The point must be 0–%1$d pixels</string>
+    <string name="cmd_input_sent">Sent: %1$s</string>
+    <string name="cmd_input_sent_real">Sent into Android: %1$s</string>
+    <string name="cmd_input_clicked">Clicked: %1$d,%2$d (%3$s)</string>
+    <string name="cmd_input_no_stream">Not sent to the game streaming PC: commands don’t type on another computer</string>
+    <string name="cmd_input_modal_open">Not sent: a Pocketop dialog is on the monitor, and a person answers it</string>
+    <string name="cmd_input_system_key">Not sent: that key goes to Android</string>
+    <string name="cmd_input_no_desktop">The desktop isn’t open: run pocketop desktop open first</string>
+    <string name="cmd_input_not_front">Not sent: Pocketop isn’t in front, and the app in front would get the keys</string>
+    <string name="cmd_input_real_combo_old">Combinations on the real path need Android 13 or later</string>
+    <string name="cmd_input_real_failed">Couldn’t send into Android: %1$s</string>
+    <string name="cmd_input_real_warn">A program in Ubuntu wants to send keys into Android with the phone’s shell: %1$s\nThe app in front gets them (nothing is sent if Pocketop isn’t in front)</string>
+    <string name="cmd_input_bad_button">The button must be left, right or middle: %1$s</string>
+    <string name="cmd_input_move_title">Move the mouse</string>
+    <string name="cmd_input_move_desc">Move the cursor to that point on the monitor through Pocketop’s mouse path without clicking. Not during game streaming or while a Pocketop dialog is on the monitor.</string>
+    <string name="cmd_input_moved">Moved: %1$d,%2$d</string>
+    <string name="cmd_debug_title">Run a diagnostic word</string>
+    <string name="cmd_debug_desc">Diagnostics for development (docs/DEBUGGING.md): measuring stutter, fake headlines and dialogs, copying logs and similar. Only from adb on a development computer; answers are log lines.</string>
+    <string name="cmd_debug_area">Diagnostic word</string>
+    <string name="cmd_debug_words">What follows the word</string>
+    <string name="gate_adb_only">“%1$s” only works from adb on a development computer (docs/DEBUGGING.md)</string>
+    <string name="cmd_debug_bad_area">Unknown diagnostic word: %1$s (%2$s)</string>
+    <string name="cmd_input_real_meta">The real path does not take meta: it can trigger Android system shortcuts</string>
+    <string name="cmd_input_real_waiting">A phone approval request is waiting: not typing on the real path until it is answered</string>
 </resources>

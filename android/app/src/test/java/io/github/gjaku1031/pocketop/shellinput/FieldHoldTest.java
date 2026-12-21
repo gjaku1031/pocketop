@@ -4,7 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import org.junit.jupiter.api.Test;
 
-/** 글 창을 여닫고 다른 앱에 다녀오는 동안 키보드가 실제로 가는 곳 (pocketop #155): 쥐는 규칙({@link HoldRule})까지 이어 본다 */
+/** 글 창을 여닫고 다른 앱에 다녀오는 동안 키보드가 실제로 가는 곳: 쥐는 규칙({@link HoldRule})까지 이어 본다 */
 class FieldHoldTest {
     private static final int ALL = InputWire.KEYBOARD | InputWire.MOUSE;
     private final HoldRule rule = new HoldRule();

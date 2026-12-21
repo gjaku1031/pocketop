@@ -44,7 +44,7 @@ class DesktopPackTest {
                 "usr/share/droiddeck/fastfetch/logo.txt",
                 "usr/share/plasma/shells/org.kde.plasma.desktop/contents/updates/droiddeck-text-editor.js"})
             assertNull(DesktopPack.RULE.map(path, false), path);
-        for (String path : new String[] {"usr/share/wallpapers/Next/metadata.json", "usr/bin/konsole", "usr/bin/firefox"})
+        for (String path : new String[] {"usr/share/wallpapers/Next/metadata.json", "usr/bin/konsole", "usr/bin/dolphin"})
             assertEquals(path, DesktopPack.RULE.map(path, false));
     }
 

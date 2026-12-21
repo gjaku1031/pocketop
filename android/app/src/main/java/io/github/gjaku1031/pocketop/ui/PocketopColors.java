@@ -9,7 +9,7 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * 폰 화면의 색 한 벌 (#43, 규격 3.7). 테마가 적은 색에, 적지 않은 것은 앱의 처음 색을 채운다.
+ * 폰 화면의 색 한 벌 (규격 3.7). 테마가 적은 색에, 적지 않은 것은 앱의 처음 색을 채운다.
  * <p>
  * 글은 어떤 테마에서도 읽힌다. 테마는 색을 몇 개만 적을 수 있어서, 밝은 바탕에 어두운 글만 적으면 처음 색인 어두운 타일 위의 글이 사라진다.
  * 그 화면에서는 테마를 풀 줄도 찾지 못한다. 그래서 글과 그 뒤의 색이 {@link #READABLE} 을 넘지 못하면 뒤의 색을 바탕에서 새로 만든다.
@@ -50,8 +50,6 @@ public final class PocketopColors {
     /** 표시 색(켜짐, 경고, 흐린 글)이 묻히지 않을 만큼 */
     static final double VISIBLE = 2.5;
 
-    /** 배경 그림은 글이 읽히더라도 이만큼은 가라앉힌다 (기획서 8.7) */
-    private static final float VEIL = 0.5f;
     private static final Shade[] MARKS = {Shade.SUBTEXT, Shade.NOTE, Shade.ACCENT, Shade.OK, Shade.WARN, Shade.CAUTION, Shade.BAD, Shade.SPECIAL};
 
     /** 알리는 색은 테마가 적은 것도 보이게 고친다: 마켓의 "확인하지 않은 확장" 같은 글을 테마가 숨길 수 있으면 안 된다 */
@@ -62,8 +60,11 @@ public final class PocketopColors {
     private PocketopColors() { }
 
     /**
+     * 테마가 적은 색으로 화면 색 벌을 만든다. 읽히지 않는 글자색은 읽히게 바꾸고 적지 않은 색은 채운다.
+     *
      * @param declared   테마가 적은 색: 규격의 이름 → 0xAARRGGBB. {@code background} 는 보지 않는다
      * @param background 지금의 바탕 (설정값)
+     * @return 색 벌
      */
     public static PocketopColors of(Map<String, Integer> declared, int background) {
         PocketopColors c = new PocketopColors();
@@ -79,7 +80,13 @@ public final class PocketopColors {
         return c;
     }
 
-    /** 테마가 적었지만 읽히지 않아 {@link #of} 가 바꿔 쓰는 색의 이름. 확장을 만드는 사람에게는 tools/ci/ext-manifest-check.py 가 같은 규칙으로 미리 알린다 (공통 예제 colors.json) */
+    /**
+     * 적었지만 읽히지 않아 {@link #of} 가 바꿔 쓰는 색의 이름 (예제 colors.json)
+     *
+     * @param declared   테마가 적은 색
+     * @param background 지금의 바탕
+     * @return 바뀐 색의 이름들
+     */
     public static List<String> fixed(Map<String, Integer> declared, int background) {
         PocketopColors c = of(declared, background);
         List<String> out = new ArrayList<>();
@@ -87,6 +94,12 @@ public final class PocketopColors {
         return out;
     }
 
+    /**
+     * 그 쓰임의 색.
+     *
+     * @param s 쓰임 (글·막대·카드 따위)
+     * @return 색 0xAARRGGBB
+     */
     public int get(Shade s) { return all.get(s); }
 
     /** 글이 안 읽히는 카드는 바탕에서 글 쪽으로 조금 옮긴 색으로 */
@@ -101,32 +114,47 @@ public final class PocketopColors {
             all.put(s, mix(from, get(Shade.TEXT), f));
     }
 
-    /** 강조색으로 칠한 자리(배지, 큰 단추) 위의 글: 어두운 글과 흰 글 가운데 더 잘 읽히는 것 */
+    /**
+     * 강조색으로 칠한 자리(배지, 큰 단추) 위의 글: 어두운 글과 흰 글 가운데 더 잘 읽히는 것
+     *
+     * @param fill 칠한 색
+     * @return 글자색 (어두운 색 또는 흰색)
+     */
     public static int ink(int fill) { return contrast(Palette.CRUST, fill) >= contrast(0xFFFFFFFF, fill) ? Palette.CRUST : 0xFFFFFFFF; }
 
+    /** 떠 있는 창(ⓘ 말풍선)의 글 대비: 작은 글(14sp)도 읽히게 WCAG 기본 기준 */
+    static final double POPUP_READABLE = 4.5;
+
     /**
-     * 배경 그림에 바탕색을 덮는 정도 (0~1). 그림 위의 글이 바탕색 위에서만큼은 읽히게 하되, 적어도 {@link #VEIL} 은 덮는다
+     * 떠 있는 창(ⓘ 말풍선)의 면: 그 아래 카드(설정 줄)보다 글 쪽으로 한 단계 (어두운 바탕이면 밝게) 옮긴 색.
+     * 글 대비 {@link #POPUP_READABLE} 을 지키는 가장 큰 걸음을 고르고, 글 쪽으로는 못 지키면 글의 반대쪽(더 어둡게·더 밝게)으로 옮긴다.
+     * 어느 바탕(검정·남색·직접 고른 색)에서도 카드와 다르다.
      *
-     * @param low  그림의 색마다 가장 작은 값을 모은 것. 그림의 모든 점은 low 와 high 사이에 있다
-     * @param high 색마다 가장 큰 값
+     * @param card 그 아래 카드 색
+     * @param text 글자색
+     * @return 면 색 0xAARRGGBB
      */
-    float veil(int low, int high) {
-        float f = VEIL;
-        while (f < 1 && !readableOn(mix(low, get(Shade.BACKGROUND), f), mix(high, get(Shade.BACKGROUND), f))) f += 0.05f;
-        return Math.min(f, 1);
+    public static int popup(int card, int text) {
+        for (int step = 7; step >= 3; step--) {
+            int p = mix(card, text, step * 0.02f);
+            if (contrast(text, p) >= POPUP_READABLE) return p;
+        }
+        int away = contrast(0xFFFFFFFF, text) >= contrast(0xFF000000, text) ? 0xFFFFFFFF : 0xFF000000;
+        for (int step = 2; step <= 20; step++) {
+            int p = mix(card, away, step * 0.05f);
+            if (contrast(text, p) >= POPUP_READABLE) return p;
+        }
+        return away;
     }
 
-    private boolean readableOn(int low, int high) {
-        if (!apart(get(Shade.TEXT), low, high, READABLE_ON_BACKGROUND)) return false;
-        for (Shade s : MARKS) if (!apart(get(s), low, high, Math.min(VISIBLE, contrast(get(s), get(Shade.BACKGROUND))))) return false;
-        return true;
-    }
-
-    /** low 와 high 사이의 어느 색과도 명암비가 least 를 넘는가 */
-    private static boolean apart(int c, int low, int high, double least) {
-        double l = luminance(c);
-        return !(l > luminance(low) && l < luminance(high)) && Math.min(contrast(c, low), contrast(c, high)) >= least;
-    }
+    /**
+     * 떠 있는 창의 얇은 테두리: 면에서 글 쪽으로 더 옮긴 색 (테마의 테두리 색은 처음 모습에서 칠하지 않음이라 쓰지 않는다)
+     *
+     * @param popup {@link #popup} 의 면 색
+     * @param text  글자색
+     * @return 테두리 색 0xAARRGGBB
+     */
+    public static int popupEdge(int popup, int text) { return mix(popup, text, 0.3f); }
 
     static int mix(int a, int b, float f) {
         int out = 0xFF;
@@ -134,24 +162,24 @@ public final class PocketopColors {
         return out;
     }
 
-    /** WCAG 2 의 명암비 1~21 */
-    static double contrast(int a, int b) {
-        double x = luminance(a), y = luminance(b);
-        return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
-    }
-
-    private static double luminance(int c) { return 0.2126 * linear(c >> 16) + 0.7152 * linear(c >> 8) + 0.0722 * linear(c); }
-
-    private static double linear(int channel) {
-        double v = (channel & 0xFF) / 255.0;
-        return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
-    }
+    /** WCAG 2 의 명암비 1~21 (배경색 설정과 같은 셈, {@code settings.BackgroundColor#contrast}) */
+    static double contrast(int a, int b) { return io.github.gjaku1031.pocketop.settings.BackgroundColor.contrast(a, b); }
 
     // ================= 저장하는 글 =================
-    /** {@code "#rrggbb"} → 색. 꼴이 다르면 null */
-    public static Integer parse(String hex) { return hex != null && hex.matches("#[0-9a-fA-F]{6}") ? 0xFF000000 | Integer.parseInt(hex.substring(1), 16) : null; }
+    /**
+     * {@code "#rrggbb"} → 색. 꼴이 다르면 null
+     *
+     * @param hex 글
+     * @return 불투명한 색, 또는 null
+     */
+    public static Integer parse(String hex) { return io.github.gjaku1031.pocketop.settings.BackgroundColor.parse(hex); }
 
-    /** {@code "card=#ffffff text=#1d1d1f"} → 이름과 색. 읽을 수 없는 토막은 뺀다 */
+    /**
+     * {@code "card=#ffffff text=#1d1d1f"} → 이름과 색. 읽을 수 없는 토막은 뺀다
+     *
+     * @param saved 저장된 글 (null 은 안 된다)
+     * @return 이름 → 색 (적힌 차례)
+     */
     public static Map<String, Integer> read(String saved) {
         Map<String, Integer> out = new LinkedHashMap<>();
         for (String part : saved.split(" ")) {
@@ -162,7 +190,12 @@ public final class PocketopColors {
         return out;
     }
 
-    /** {@link #read} 가 읽는 글 */
+    /**
+     * {@link #read} 가 읽는 글
+     *
+     * @param colors 이름 → 색
+     * @return 저장할 글
+     */
     public static String write(Map<String, Integer> colors) {
         StringBuilder b = new StringBuilder();
         colors.forEach((name, c) -> b.append(b.length() == 0 ? "" : " ").append(name).append('=').append(Palette.hex(c)));

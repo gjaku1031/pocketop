@@ -16,7 +16,7 @@ import java.util.function.LongSupplier;
 import java.util.function.Supplier;
 
 /**
- * 문라이트 기록 폴더 (#340·#65, {@code files/moonlight/log/}): {@code PocketopMoonlight} 로그 줄을 logcat 과 함께 날짜별 파일에도 적고,
+ * 문라이트 기록 폴더 ({@code files/moonlight/log/}): {@code PocketopMoonlight} 로그 줄을 logcat 과 함께 날짜별 파일에도 적고,
  * 나빠진 때의 프레임 기록을 파일로 남긴다. logcat 은 폰 전체 줄이 많아 문라이트의 10초 통계가 한 시간도 못 남는다 (12-05: 45분치뿐).
  * <pre>
  * 2026-12-12.log                     하루치. 줄 모양은 MM-dd HH:mm:ss.SSS 수준 줄 (폰 시각). {@value #KEEP_DAYS}일치만 둔다
@@ -75,7 +75,7 @@ final class StreamLog {
         return name;
     }
 
-    /** nowMs 의 날과 그 앞날의 파일, 오래된 것부터 (없을 수도 있다). 문제 보고가 읽는다 (#29) */
+    /** nowMs 의 날과 그 앞날의 파일, 오래된 것부터 (없을 수도 있다). 문제 보고가 읽는다 */
     static List<File> lastTwoDays(File dir, long nowMs) {
         SimpleDateFormat day = new SimpleDateFormat("yyyy-MM-dd", Locale.US);
         Calendar c = Calendar.getInstance();

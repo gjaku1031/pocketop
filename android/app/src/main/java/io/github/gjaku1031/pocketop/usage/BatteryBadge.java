@@ -1,7 +1,7 @@
 package io.github.gjaku1031.pocketop.usage;
 
 /**
- * 폰 화면 배터리 위젯의 그림 (#464, 사용자 12-08·12-09): 맥 배터리처럼 배터리 모양 안에 퍼센트 숫자, 그 옆에 충전 아이콘 하나.
+ * 폰 화면 배터리 위젯의 그림 (사용자 12-08·12-09): 맥 배터리처럼 배터리 모양 안에 퍼센트 숫자, 그 옆에 충전 아이콘 하나.
  * 그리기({@code ui.BatteryView})는 이 값을 그대로 그린다. 안드로이드 클래스를 쓰지 않는다 (JVM 시험).
  * <ul>
  * <li>안 꽂힘 → 아이콘 옆에 아무것도 없음. 꽂혀서 충전됨 → 회색 번개. 꽂혔는데 충전 안 됨 → 빨간 빗금 콘센트.</li>
@@ -16,7 +16,7 @@ package io.github.gjaku1031.pocketop.usage;
  * @param glyph   옆 아이콘
  */
 public record BatteryBadge(boolean visible, String number, float level, boolean low, Glyph glyph) {
-    /** 배터리 옆 아이콘: 내장 Nerd 글리프 (메인 기술 결정 #464) */
+    /** 배터리 옆 아이콘: 앱에 든 Nerd 글꼴의 글리프 (그림 파일 없이 글자로 그린다) */
     public enum Glyph {
         NONE(""),
         /** 충전 중: nf-md-lightning_bolt, 회색 */
@@ -29,7 +29,11 @@ public record BatteryBadge(boolean visible, String number, float level, boolean 
         public final String text;
         Glyph(String text) { this.text = text; }
 
-        /** 빨강으로 그릴 아이콘 (아니면 회색) */
+        /**
+         * 빨강으로 그릴 아이콘인지 ({@code ui.BatteryView} 가 색을 고른다).
+         *
+         * @return 꽂혔는데 충전 안 됨({@link #PLUG_OFF})이면 true, 아니면 회색으로 그린다
+         */
         public boolean alarm() { return this == PLUG_OFF; }
     }
 
@@ -38,7 +42,13 @@ public record BatteryBadge(boolean visible, String number, float level, boolean 
 
     public static final BatteryBadge HIDDEN = new BatteryBadge(false, "", 0, false, Glyph.NONE);
 
-    /** 배터리 % (모르면 음수)와 충전 상태로 */
+    /**
+     * 배터리 값으로 그림을 정한다.
+     *
+     * @param pct    배터리 % (모르면 음수, 100 을 넘으면 100 으로)
+     * @param charge 충전 상태
+     * @return 그릴 것. pct 가 음수면 {@link #HIDDEN}
+     */
     public static BatteryBadge of(int pct, Battery.Charge charge) {
         if (pct < 0) return HIDDEN;
         int p = Math.min(100, pct);

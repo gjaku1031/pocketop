@@ -68,8 +68,8 @@ case $c in
   pidof*) cat "$F/pid" ;;
   'am start'*) echo "$c" >> "$F/sent"
     sh -c "set -- $c; while [ \$# -gt 1 ]; do shift; done; printf '%s\n' \"\$1\"" > "$F/value"   # 폰의 sh 가 쪼갠 뒤의 값
-    case $c in *'gui files'*|*"gui 'files'"*) if [ -e "$F/developer" ]; then touch "$F/copied"; echo '12-01 10:00:01.000 I/Pocketop    (  100): gui files → 복사함 2개' >> "$F/log"
-      else echo '12-01 10:00:01.000 I/Pocketop    (  100): gui files → 실패: 디버그 인텐트는 설정의 개발자 옵션을 켜야 받음 (무시)' >> "$F/log"; fi ;; esac
+    case $c in *'pocketop debug files'*|*"pocketop 'debug files'"*) if [ -e "$F/developer" ]; then touch "$F/copied"; echo '12-01 10:00:01.000 I/Pocketop    (  100): pocketop debug → 복사함 2개' >> "$F/log"
+      else echo '12-01 10:00:01.000 I/Pocketop    (  100): pocketop debug → 실패: 디버그 인텐트는 설정의 개발자 옵션을 켜야 받음 (무시)' >> "$F/log"; fi ;; esac
     cat "$F/reply" >> "$F/log" 2>/dev/null; [ ! -e "$F/die" ] || echo 200 > "$F/pid"
     case $c in *' guicmd '*pocketop-key-count.*) : > "$F/app/files/.wayland-rt/pocketop-key-count.bin" ;; esac ;;   # 기록하는 쪽이 떴다
   'logcat -d'*) cat "$F/log" ;;
@@ -153,7 +153,7 @@ fresh; run "$dev/phone-lock.sh" take kim "설치 시험"; is "잡는다" 0 "잡�
 run "$dev/phone-lock.sh" take lee x; is "남이 쥐었으면 1" 1 "이미 잠김: kim 설치 시험"
 run "$dev/phone-lock.sh" take kim x; is "내 것을 다시 잡으면 0" 0 "이미 내 잠금"
 run "$dev/phone-lock.sh" release lee; is "남의 것은 못 푼다" 1 "내 잠금이 아님"
-for t in "$dbg/gui.sh gui monitor" "$dbg/moon-frames.sh 1" "$dbg/monitor-jank.sh 10 --mouse" "$dev/deploy.sh install --apk $T/bin/adb"; do
+for t in "$dbg/gui.sh status" "$dbg/moon-frames.sh 1" "$dbg/monitor-jank.sh 10 --mouse" "$dev/deploy.sh install --apk $T/bin/adb"; do
   # shellcheck disable=SC2086  # 낱말로 나눠 넘긴다
   for who in '' lee; do run env POCKETOP_LOCK_OWNER=$who $t; is "${t##*/repo/} (이름 '$who'): 남의 잠금이면 5" 5 "kim 설치 시험"; done
 done
@@ -164,15 +164,15 @@ echo HW1 > "$F/hw"; run "$dev/phone-lock.sh" release kim; is "푼다" 0 "풀음"
 
 echo "== 디버그 명령"
 ans() { echo "12-01 10:00:01.000 I/Pocketop    (  100): $1"; }
-fresh; ans "gui app → 모니터 앱 ubuntu" > "$F/reply"; run "$dbg/gui.sh" gui "app ubuntu"; is "답 줄을 낸다" 0 "모니터 앱 ubuntu"
-fresh; ans "pocketop toast → 됨" > "$F/reply"; run "$dbg/gui.sh" pocketop "toast it's  \$HOME; 둘"; is "까다로운 값" 0
-yes_ "값이 글자 그대로 간다" [ "$(cat "$F/value")" = "toast it's  \$HOME; 둘" ]
-fresh; ans "gui zz → 모르는 명령: zz" > "$F/reply"; run "$dbg/gui.sh" gui zz; is "못 한다는 답은 1" 1 "모르는 명령"
-fresh; ans "moon stats → 남의 답" > "$F/reply"; run "$dbg/gui.sh" gui monitor --wait 1; is "다른 키의 답은 내 답이 아니다" 4 "답이 없음"
-fresh; ans "gui pace → 보냄" > "$F/reply"; run "$dbg/gui.sh" gui "pace raw; mouse circle 9" --wait 1; is "; 로 이은 것은 답이 다 와야" 4 "답이 없음"
-fresh; { ans "gui guest → 시작"; ans "설치 끝"; } > "$F/reply"; run "$dbg/gui.sh" gui "guest x" --until "설치 (끝|실패)"; is "--until 의 줄까지" 0 "시작" "설치 끝"
-fresh; ans "gui guest → 시작" > "$F/reply"; touch "$F/die"; run "$dbg/gui.sh" gui "guest x" --until "설치 끝"; is "기다리는 동안 앱이 죽으면 3" 3 "앱이 죽음 (pid 100 → 200)"
-fresh; run "$dbg/gui.sh" gui "'app ubuntu'"; is "겹 따옴표는 거절" 1 "따옴표는 뺀다"; yes_ "보내지 않았다" silent
+fresh; ans "pocketop desktop → Opening the desktop" > "$F/reply"; run "$dbg/gui.sh" "desktop open"; is "답 줄을 낸다" 0 "Opening the desktop"
+yes_ "pocketop 키로 보낸다" grep -q -- "--es pocketop" "$F/sent"
+fresh; ans "pocketop notify → 됨" > "$F/reply"; run "$dbg/gui.sh" "notify it's  \$HOME; 둘"; is "까다로운 값" 0
+yes_ "값이 글자 그대로 간다" [ "$(cat "$F/value")" = "notify it's  \$HOME; 둘" ]
+fresh; ans "pocketop debug → 실패: 모르는 명령: zz" > "$F/reply"; run "$dbg/gui.sh" "debug zz"; is "못 한다는 답은 1" 1 "모르는 명령"
+fresh; ans "gui monitor → 옛 키의 답" > "$F/reply"; run "$dbg/gui.sh" "debug monitor" --wait 1; is "다른 키의 답은 내 답이 아니다" 4 "답이 없음"
+fresh; { ans "pocketop ubuntu → 시작"; ans "설치 끝"; } > "$F/reply"; run "$dbg/gui.sh" "ubuntu replace yes" --until "설치 (끝|실패)"; is "--until 의 줄까지" 0 "시작" "설치 끝"
+fresh; ans "pocketop ubuntu → 시작" > "$F/reply"; touch "$F/die"; run "$dbg/gui.sh" "ubuntu replace yes" --until "설치 끝"; is "기다리는 동안 앱이 죽으면 3" 3 "앱이 죽음 (pid 100 → 200)"
+fresh; run "$dbg/gui.sh" "'desktop open'"; is "겹 따옴표는 거절" 1 "따옴표는 뺀다"; yes_ "보내지 않았다" silent
 
 echo "== 설치"
 apk=$T/x.apk; echo apk > "$apk"
@@ -252,7 +252,7 @@ phone "$T/good.wav"; run "$snd" app 3 --wait 1; is "해시가 다른 것은 폰�
 yes_ "보낸 것도 남긴 것도 없다" bash -c '[ ! -e "$F/sent" ] && [ -z "$(ls "$1")" ]' _ "$cache"
 sed -i -E "s/ [0-9a-f]{64} / $(echo fake | sha256sum | cut -d' ' -f1) /" "$snd"
 phone "$T/good.wav"; run "$snd" app 3 --wait 1; is "우분투에서 틀고 통과" 0 "나가는 곳 hdmi(400)" "끊긴 곳 없음" "sound-test: 통과"
-yes_ "시험음을 우분투에서 틀었다" grep -qx 'timeout 14 paplay /run/pocketop/pocketop-sound.wav' "$F/value"
+yes_ "시험음을 우분투에서 틀었다" grep -qx 'debug guicmd timeout 14 paplay /run/pocketop/pocketop-sound.wav' "$F/value"
 yes_ "Pocketop 의 소리만 녹음한다" grep -q 'SoundCapture app 10123 3 1000' "$F/sent"
 yes_ "시험음과 녹음 프로그램을 치운다" bash -c '[ -z "$(ls "$F/app/files/.wayland-rt")" ] && tail -1 "$F/sent" | grep -q "pkill.*rm -rf /data/local/tmp/pocketop-sound"'
 phone "$T/gap.wav"; run "$snd" app 4 --no-play; is "끊김을 시각과 길이로 찾는다" 1 "2.50초: 무음 " "sound-test: 소리 문제"
@@ -303,7 +303,7 @@ kc=$dbg/key-count.sh; export KEY_COUNT_NO_WAIT=1 POCKETOP_KEY_COUNT_DIR=$T/kc
 kept() { find "$T/kc" -name "$1"; }   # 방금 잰 것이 남긴 파일: 앞의 것은 kphone 이 지웠다 (시각으로 고르면 CI 기계의 시계가 뒤로 맞춰질 때 못 찾는다)
 kphone; run "$kc" latin 30; is "넣은 대로 받으면 통과" 0 "missing 0 extra 0 moved 0 통과"
 yes_ "넣은 누름과 앱이 받은 누름을 같이 낸다" bash -c '[[ $1 =~ 넣은\ 누름\ ([0-9]+)\ →\ 앱이\ 데스크탑\ 갈래로\ 받은\ 누름\ ([0-9]+) ]] && [ "${BASH_REMATCH[1]}" = "${BASH_REMATCH[2]}" ]' _ "$out"
-yes_ "기록 창을 데스크탑 안에 띄운다" grep -q "guicmd 'WAYLAND_DISPLAY=wayland-1 ghostty .*pocketop-key-count.sh" "$F/sent"
+yes_ "기록 창을 데스크탑 안에 띄운다" grep -q "pocketop 'debug guicmd WAYLAND_DISPLAY=wayland-1 ghostty .*pocketop-key-count.sh" "$F/sent"
 yes_ "기록 창을 KILL 로 닫고 우분투에 남기지 않는다" bash -c 'grep -q "pkill -KILL -f \[p\]ocketop-key-count" "$F/sent" && [ -z "$(ls "$F/app/files/.wayland-rt")" ]'
 kphone; run "$kc" hangul 30; is "한글은 한글 상태로 바꾸고 잰다" 0 통과; yes_ "한/영을 한 번 바꿨다" [ "$(cat "$F/lang")" = hangul ]
 kphone hangul; touch "$F/lang-key"; run "$kc" mixed 60; is "Ctrl+Space 가 안 들으면 한/영 키로" 0 통과
@@ -313,9 +313,9 @@ kphone; touch "$F/blur"; run "$kc" latin 30; is "기록 창에 글이 안 가면
 kphone; touch "$F/wrong"; run "$kc" hangul 60; is "빠진 것과 더 들어간 것을 센다" 1 "빠짐 1: 글자 1" "더 들어감 2: 백스페이스 2" "다름"
 kphone; run "$kc" stuck; is "뗌이 가지 않던 두 순서" 0 "누름 17 번" 통과
 kphone; run "$kc" --qt mixed 60; is "Qt 입력란으로" 0 "(qt)" 통과
-yes_ "Qt 입력란을 데스크탑 안에 띄운다" grep -q "guicmd 'WAYLAND_DISPLAY=wayland-1 QT_QPA_PLATFORM=wayland python3 /run/pocketop/pocketop-key-count.py " "$F/sent"
+yes_ "Qt 입력란을 데스크탑 안에 띄운다" grep -q "pocketop 'debug guicmd WAYLAND_DISPLAY=wayland-1 QT_QPA_PLATFORM=wayland python3 /run/pocketop/pocketop-key-count.py " "$F/sent"
 kphone; run "$kc" --chrome mixed 400; is "Chrome 의 입력란으로" 0 "(chrome)" 통과
-yes_ "기록 페이지를 띄우고 Chrome 으로 연다" bash -c 'grep -q "guicmd .python3 /run/pocketop/pocketop-key-count.py /run/pocketop/pocketop-key-count.bin" "$F/sent" && grep -q "web .open http://127.0.0.1:18098/" "$F/sent"'
+yes_ "기록 페이지를 띄우고 Chrome 으로 연다" bash -c 'grep -q "debug guicmd python3 /run/pocketop/pocketop-key-count.py /run/pocketop/pocketop-key-count.bin" "$F/sent" && grep -q "pocketop .open http://127.0.0.1:18098/" "$F/sent"'
 yes_ "페이지가 막을 수 없는 Ctrl 조합은 넣지 않는다" python3 -c 'import sys; t = open(sys.argv[1], encoding="utf-8", newline="").read(); c = {x for x in t if ord(x) < 32 and x != "\r"}; sys.exit(not (c and c <= set("\x01\x18\x1a")))' "$(kept expect.txt)"
 kphone; echo "  mCurrentFocus=Window{2 u0 com.example.launcher/.Home}" > "$F/window"; run "$kc" latin 30; is "Pocketop 이 앞에 없으면 재지 않는다" 3 "앞에 없음" com.example.launcher; yes_ "보내지 않았다" silent
 kphone; touch "$F/release"; run "$kc" latin 30; is "release 종류" 3 "debug 종류인가" "잴 수 없음"

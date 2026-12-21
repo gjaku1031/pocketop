@@ -31,9 +31,11 @@ class TileIconsTest {
         assertEquals(t, t.without("settings"), "없는 타일은 그대로");
     }
 
-    @Test void 지운_확장의_타일만_뺀다() {
-        TileIcons t = TileIcons.of("weather/now=png,weather2/a=gif,fav:1=jpg");
-        assertEquals("weather2/a=gif,fav:1=jpg", t.withoutExtensions(List.of("weather")).save());
+    @Test void 없앤_타일의_그림은_치울_때_빠진다() {
+        TileIcons t = TileIcons.of("weather/now=png,market=gif,fav:1=jpg");
+        TileIcons.Tidy d = t.tidy(t.files(), io.github.gjaku1031.pocketop.settings.HomeSlots::gone);
+        assertEquals("fav:1=jpg", d.kept().save());
+        assertEquals(2, d.delete().size(), "확장 타일과 마켓 타일의 그림");
     }
 
     @Test void 파일_이름은_id_마다_다르고_폴더를_벗어나지_않는다() {

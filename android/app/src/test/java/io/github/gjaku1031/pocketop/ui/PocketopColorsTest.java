@@ -25,8 +25,23 @@ import java.util.Set;
 class PocketopColorsTest {
     private static final int WHITE = 0xFFFFFFFF, INK = 0xFF1D1D1F, LIGHT = 0xFFECECEC;
 
+    @Test void 말풍선_면은_어느_배경색에서도_줄과_다르고_글이_읽힌다() {
+        // 검정·남색, 직접 고른 색 (밝은 색은 읽히게 어둡게 맞춘 것), 밝은 카드를 적은 테마 (글이 검정)
+        Random r = new Random(7);
+        List<PocketopColors> all = new java.util.ArrayList<>();
+        for (String name : List.of("navy", "black", "#ffffff", "#ffeb3b", "#00e5ff", "#ff4081", "#808080")) all.add(PocketopColors.of(Map.of(), Palette.pocketop(name)));
+        for (int i = 0; i < 40; i++) all.add(PocketopColors.of(Map.of(), Palette.pocketop(String.format("#%06x", r.nextInt(0x1000000)))));
+        all.add(PocketopColors.of(Map.of("card", LIGHT, "text", INK), WHITE));
+        for (PocketopColors c : all) {
+            int card = c.get(Shade.CARD), text = c.get(Shade.TEXT), popup = PocketopColors.popup(card, text);
+            assertTrue(PocketopColors.contrast(text, popup) >= 4.5, Palette.hex(popup) + " 위의 글 " + Palette.hex(text));
+            assertTrue(PocketopColors.contrast(popup, card) >= 1.1, "줄 " + Palette.hex(card) + " 과 말풍선 " + Palette.hex(popup) + " 이 같아 보인다");
+            assertTrue(PocketopColors.contrast(PocketopColors.popupEdge(popup, text), popup) >= 1.3, "테두리가 보인다");
+        }
+    }
+
     @Test void 테마가_없으면_어느_배경색에서도_처음_색_그대로다() {
-        for (String name : List.of("navy", "black", "graphite", "forest", "plum")) {
+        for (String name : List.of("navy", "black", "#161618", "#0c1712", "#1a0f1b")) {
             PocketopColors c = PocketopColors.of(Map.of(), Palette.pocketop(name));
             for (Shade s : Shade.values()) if (s != Shade.BACKGROUND) assertEquals(s.plain, c.get(s), name + " " + s);
             assertEquals(Palette.pocketop(name), c.get(Shade.BACKGROUND));
@@ -86,9 +101,9 @@ class PocketopColorsTest {
         }
     }
 
-    /** 확장을 만드는 사람에게 미리 알리는 도구(tools/ci/ext-manifest-check.py)와 같은 답을 낸다 */
-    @Test void 검사_도구와_같은_색을_바꾸고_같은_색을_흐리다고_본다() throws Exception {
-        JSONArray rows = new JSONArray(Files.readString(Path.of("../../extensions/schema/examples/colors.json")));
+    /** 예제(시험 자료 pocketop-colors-examples.json, 옛 확장 규격의 colors.json 예제)의 줄마다 적힌 대로 바꾸고 흐리다고 본다 */
+    @Test void 예제와_같은_색을_바꾸고_같은_색을_흐리다고_본다() throws Exception {
+        JSONArray rows = new JSONArray(Files.readString(Path.of("src/test/resources/pocketop-colors-examples.json")));
         for (int i = 0; i < rows.length(); i++) {
             JSONObject row = rows.getJSONObject(i), colors = row.getJSONObject("colors");
             Map<String, Integer> declared = new HashMap<>();

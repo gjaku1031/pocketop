@@ -6,7 +6,7 @@ import io.github.gjaku1031.pocketop.text.NotShown;
 import java.util.List;
 
 /**
- * 예열용 가짜 연결 (#271): 진짜 {@link RaceLoop} 를 가짜 HAL·가짜 SF·가짜 시계로 꽂고 → 걸고 → 이기고 → 뽑기까지 몇 바퀴 돌린다.
+ * 예열용 가짜 연결: 진짜 {@link RaceLoop} 를 가짜 HAL·가짜 SF·가짜 시계로 꽂고 → 걸고 → 이기고 → 뽑기까지 몇 바퀴 돌린다.
  * 첫 진짜 연결의 그 몇 ms 에 경주 코드(RaceLoop·{@link ModePick}·{@link HalMode})의 클래스 읽기·검증이 끼지 않게 하려는 것이다.
  * 아무것도 건드리지 않는다: HAL 을 부르지 않고, 로그·상태 줄도 버린다.
  * <p>

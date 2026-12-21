@@ -19,9 +19,9 @@ import java.util.Set;
 import java.util.TreeMap;
 
 /**
- * 설정 내보내기·가져오기 파일 (#229 "설정 전반: 내보내기·가져오기"). 폰을 바꾸거나 다시 깔 때 설정 화면의 값을 옮긴다.
+ * 설정 내보내기·가져오기 파일. 폰을 바꾸거나 다시 깔 때 설정 화면의 값을 옮긴다.
  * 담는 것: Pocketop 설정({@code pocketop}: 화면·테마·…)과 문라이트({@code moonlight}: 화질·페어링한 PC 기록).
- * 담지 않는 것: 업데이트 토큰(비밀, 따로 암호화 저장 — ADR-0013), ssh 키·known_hosts(게스트 ~/.ssh, Pocketop 백업에 든다),
+ * 담지 않는 것: ssh 키·known_hosts(게스트 ~/.ssh, Pocketop 백업에 든다),
  * 문라이트 기기 키(파일)와 기기 ID(uniqueId) — 다른 폰에서는 페어링한 PC 기록이 와도 PC 에서 다시 페어링해야 한다.
  * 안드로이드 API 를 쓰지 않는다: 값은 SharedPreferences.getAll() 의 모양 그대로 받는다 (SettingsFileTest).
  */
@@ -32,21 +32,32 @@ public final class SettingsFile {
     public static final List<String> STORES = Collections.unmodifiableList(Arrays.asList("pocketop", "moonlight"));
 
     /**
-     * 기기에 묶인 값 (옮기지 않는다): 문라이트 기기 ID, 개발자 옵션(파일로 켜면 본인 확인을 건너뛴다), 크래시 보고의 동의(사람이 화면에서 한다),
-     * 입힌 테마와 그것만 바꾸는 값, 켜 둔 위젯 묶음, 폰 화면의 배경(확장과 게스트의 파일이 이 기기에 있다. 값만 옮기면 벗길 수 없는 모습이 된다, #43),
-     * 즐겨찾기(명령이 들었다)와 클립보드 기록 켜기(사람이 화면에서 한다), 홈 타일의 아이콘 이미지(그림 파일이 이 기기에 있다)
+     * 기기에 묶인 값 (옮기지 않는다): 문라이트 기기 ID, 개발자 옵션(파일로 켜면 본인 확인을 건너뛴다),
+     * 폰 화면의 색과 글꼴,
+     * 즐겨찾기(명령이 들었다), 홈 타일의 아이콘 이미지(그림 파일이 이 기기에 있다)
      */
-    static final Set<String> DEVICE_ONLY = Set.of("moonlight/uniqueId", "pocketop/" + PocketopSettings.DEVELOPER, "pocketop/" + PocketopSettings.CRASH_REPORTS, "pocketop/" + PocketopSettings.THEME,
-            "pocketop/" + PocketopSettings.PHONE_COLORS, "pocketop/" + PocketopSettings.PHONE_FONT, "pocketop/" + PocketopSettings.PHONE_WALLPAPER, "pocketop/" + PocketopSettings.PHONE_WALLPAPERS,
-            "pocketop/" + PocketopSettings.WIDGET_PRESETS, "pocketop/" + PocketopSettings.FAVOURITES, "pocketop/" + PocketopSettings.CLIP_HISTORY,
+    static final Set<String> DEVICE_ONLY = Set.of("moonlight/uniqueId", "pocketop/" + PocketopSettings.DEVELOPER,
+            "pocketop/" + PocketopSettings.PHONE_COLORS, "pocketop/" + PocketopSettings.PHONE_FONT,
+            "pocketop/" + PocketopSettings.FAVOURITES,
             "pocketop/" + PocketopSettings.TILE_ICONS);
 
-    /** 기기에 묶인 값인지: 내보내지 않고, 가져올 때 지우지도 않는다 */
+    /**
+     * 기기에 묶인 값인지: 내보내지 않고, 가져올 때 지우지도 않는다.
+     *
+     * @param store 저장소 이름 ("pocketop"·"moonlight")
+     * @param key   키
+     * @return {@link #DEVICE_ONLY} 에 있으면 true
+     */
     public static boolean deviceOnly(String store, String key) { return DEVICE_ONLY.contains(store + "/" + key); }
 
     private SettingsFile() { }
 
-    /** 저장소 이름 → (키 → 값: String·Integer·Long·Float·Boolean·Set&lt;String&gt;) 을 파일 글로 */
+    /**
+     * 저장소 값들을 파일 글로. {@link #STORES} 밖의 저장소와 기기에 묶인 값, 모르는 꼴의 값은 뺀다.
+     *
+     * @param stores 저장소 이름 → (키 → 값: String·Integer·Long·Float·Boolean·Set&lt;String&gt;)
+     * @return 들여쓴 JSON 글 (format·version·stores)
+     */
     public static String encode(Map<String, Map<String, ?>> stores) {
         try {
             JSONObject root = new JSONObject().put("format", FORMAT).put("version", VERSION);
@@ -79,7 +90,13 @@ public final class SettingsFile {
         return null;
     }
 
-    /** 파일 글을 읽는다. Pocketop 설정 파일이 아니거나 더 새 판이면 ShownFailure (사용자에게 보일 글, #288) */
+    /**
+     * 파일 글을 읽는다. 꼴만 풀고 값이 쓸 수 있는지는 보지 않는다 ({@link #check}).
+     *
+     * @param text 파일 글
+     * @return 저장소 이름 → (키 → 값). stores 가 없으면 빈 맵
+     * @throws ShownFailure Pocketop 설정 파일이 아니거나 더 새 판이다 (사용자에게 보일 글)
+     */
     public static Map<String, Map<String, Object>> decode(String text) throws ShownFailure {
         JSONObject root;
         try { root = new JSONObject(text); } catch (JSONException e) { throw new ShownFailure(Texts.get(R.string.settings_file_wrong), e); }
@@ -106,13 +123,26 @@ public final class SettingsFile {
 
     /** 가져올 값의 규칙: 저장소마다 키가 받을 꼴과 값 */
     public interface Rule {
-        /** 그 키가 받을 꼴. 모르는 키면 null (지금 저장된 값의 꼴을 따른다) */
+        /**
+         * 그 키가 받을 꼴.
+         *
+         * @param store 저장소 이름
+         * @param key   키
+         * @return 받을 꼴 (String.class 등). 모르는 키면 null (지금 저장된 값의 꼴을 따른다)
+         */
         Class<?> type(String store, String key);
-        /** 꼴이 맞은 값이 쓸 수 있는 값인지 (범위·고를 값 등) */
+        /**
+         * 꼴이 맞은 값이 쓸 수 있는 값인지 (범위·고를 값 등).
+         *
+         * @param store 저장소 이름
+         * @param key   키
+         * @param value 꼴이 맞은 값
+         * @return 쓸 수 있으면 true (기본: 늘 true)
+         */
         default boolean valid(String store, String key, Object value) { return true; }
     }
 
-    /** 가져올 것과 버린 것 */
+    /** 가져올 것과 버린 것 ({@link #check} 의 답) */
     public static final class Checked {
         public final Map<String, Map<String, Object>> accepted;
         /** "저장소/키" 들 */
@@ -122,9 +152,14 @@ public final class SettingsFile {
     }
 
     /**
-     * 파일의 값 중 이 Pocketop 이 읽을 수 있는 것만 고른다 (#229 리뷰). 꼴이 다른 값을 넣으면 앱이 읽을 때마다 ClassCastException 으로 죽는다.
+     * 파일의 값 중 이 Pocketop 이 읽을 수 있는 것만 고른다. 꼴이 다른 값을 넣으면 앱이 읽을 때마다 ClassCastException 으로 죽는다.
      * 꼴은 규칙이 정하고, 규칙이 모르는 키는 지금 저장된 값의 꼴을 따른다. 규칙도 모르고 지금 저장된 것도 없는 키는 버린다
      * (어느 꼴로 읽힐지 모른다).
+     *
+     * @param incoming 파일의 값 ({@link #decode})
+     * @param current  저장소마다 지금 저장된 값
+     * @param rule     키마다 받을 꼴과 값
+     * @return 넣을 값과 버린 "저장소/키" 들 (기기에 묶인 값은 어느 쪽에도 없다)
      */
     public static Checked check(Map<String, Map<String, Object>> incoming, Map<String, ? extends Map<String, ?>> current, Rule rule) {
         Map<String, Map<String, Object>> ok = new LinkedHashMap<>();

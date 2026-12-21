@@ -8,6 +8,30 @@
 - 이름은 [용어집](GLOSSARY.md) 의 낱말을 쓴다. 주석·로그·문서는 한국어, 식별자와 명령은 원문이다.
 - 주석에는 **왜**를 쓴다. 기기나 안드로이드의 제약 때문에 이상해 보이는 코드에는 까닭과 `F-번호`([FINDINGS](docs/FINDINGS.md)) 또는 `ADR-번호`([ADR](docs/adr/README.md))를 단다.
 
+## 구조와 주석 (0.6.0, [ADR-0072](docs/adr/0072-screen-command-feature-and-comments.md))
+
+0.6.0 의 구조 작업이 끝나는 대로 지키는 기준이다. 새로 쓰는 코드는 지금부터 따른다.
+
+- **모든 기능은 명령으로 닿는다** ([ADR-0070](docs/adr/0070-command-line-and-grades.md)). 기능을 더하거나 바꾸면 명령과 그 등급, `docs/FEATURES.md` 의 줄을 같이 고친다.
+- **한 방향**: 조립 → 화면 → 명령 → 기능 → 기반. 아래는 위를 모른다(`PocketopApp` 으로 캐스트하지 않는다). 패키지는 기능별로 나눈다. 패키지마다의 층은 [docs/layers.md](docs/layers.md) 의 표, 검사는 `tools/ci/layer-check.py`.
+- **설정 페이지가 값을 바꾸는 길은 명령을 지난다.** 다른 화면까지 모두 명령으로 지나게 하는 것은 하지 않는다 (ADR-0072 결정 2: 누르는 것에 묻는 창이 생겨 동작이 바뀐다). 그런 화면은 명령과 같은 기능 코드를 부른다. 읽기는 기능에서 바로 한다.
+- **Java 의 public·protected 메서드와 타입에는 Javadoc.** 첫 문장은 무엇, 다음은 왜. 인자가 있으면 `@param`, 돌려주면 `@return` 에 뜻·단위·허용 값을 적는다(`@param key 키` 같은 뻔한 말은 쓰지 않는다). 상류에서 가져온 파일은 뺀다. 네이티브 C 는 읽을 만하게 주석을 단다.
+  빠진 Javadoc·`@param`·`@return` 은 `tools/ci/javadoc-check.py` 가 막는다. `@Override` 와 `{@inheritDoc}` 는 상위의 글을 따르니 다시 쓰지 않는다.
+- **이전 저장소의 `#번호` 는 쓰지 않는다.** 있던 자리는 까닭 한 문장으로 바꾸고 번호를 지운다. `F-`·`ADR-`·`결정 N` 은 남긴다.
+  Java 주석은 같은 검사가 본다. 지나가는 것은 `TODO(#번호)` 와 상류 이름을 앞에 둔 번호(`DroidDeck #4013`).
+
+본보기:
+
+```java
+/**
+ * 마우스 속도를 바꾼다. 화면과 명령줄이 이 명령 하나를 부르므로 값의 범위는 여기서만 정한다.
+ *
+ * @param step 바꿀 칸 수. 음수면 느리게, 범위는 -3 ~ 3
+ * @return 바꾼 뒤의 속도 (1 ~ 10)
+ */
+public int changeMouseSpeed(int step) {
+```
+
 ## 경계
 
 **이름을 바꾸지 않는 것**
@@ -26,7 +50,7 @@
 **게스트**
 - 게스트에 까는 스크립트는 저장소의 파일이 원본이다. Java 문자열이나 heredoc 으로 넣지 않는다. shellcheck 가 보지 못한다.
 - `guest/rootfs/` 를 고치면 이미 쓰고 있는 우분투도 앱 업데이트 때 바뀐다. 그 영향을 먼저 본다.
-- 우분투 트리를 Java 로 나열하거나 지우지 않는다. `guest/Trees` 와 `guest/GuestTar` 를 쓴다. UTF-8 이 아닌 파일 이름에서 프로세스가 죽는다 ([F-30](docs/FINDINGS.md#f-30)).
+- 우분투 트리를 Java 로 나열하거나 지우지 않는다. `guest/Trees` 와 `backup/GuestTar` 를 쓴다. UTF-8 이 아닌 파일 이름에서 프로세스가 죽는다 ([F-30](docs/FINDINGS.md#f-30)).
 
 **스트리밍**
 - 언제 붙고 끊는지는 `MoonlightStream`, 기기와 상류 코드를 부르는 일은 `AndroidStreamEngine` 에 둔다. 앞의 것은 안드로이드 클래스를 쓰지 않아 단위 시험이 돈다.
@@ -34,6 +58,7 @@
 **사용자에게 보이는 글**
 - 예외 원문이나 도구의 stderr 를 화면에 내지 않는다. `FailureText.of` 로 무엇이 안 됐고 무엇을 하면 되는지 쓴다. 원문은 로그에 남긴다.
 
+- 터미널 글은 영어만 (PRD 결정 128): 명령의 답은 화면 밖 입구(`command/Exchange`)가 `Texts.inTerminal` 안에서 만들어 영어 벌이 나간다. 그 안에서 폰 화면에 띄울 글(허용 창·`Call.secret` 창·알림)은 `Texts.onPhone` 으로 감싸 폰의 언어로 만든다. 명령 몸통에서 새 폰 화면 글을 만들면 리뷰에서 이것을 본다. 게스트 스크립트는 터미널에만 찍으면 영어만. 앱이 돌리는 설치 스크립트는 `POCKETOP_LANG` 만 보고(`LANG` 은 보지 않는다), 한국어면 한 줄에 두 언어(`한국어 U+001F 영어`)를 낸다: `guest/GuestInstall` 이 단계·로그 줄을 쥐었다가 꺼내는 스레드에 맞는 쪽을 준다 (폰의 설치 화면은 한국어, `pocketop ubuntu …` 의 진행·실패 줄은 영어). 실패 까닭처럼 오래 쥐는 글은 글이 아니라 `ShownText`·Supplier 로 쥔다. 터미널 모드는 스레드마다라 메인 스레드·일꾼으로 넘기면 따라가지 않는다: 답 글을 메인 스레드에서 엮으면 `onMainText`(= `Texts.carry`)로, 화면을 바꾸는 일은 `onMain`(폰의 언어)으로 가르고, 화면 일의 안 된 까닭은 글 대신 글을 만드는 것(Supplier)으로 돌려 부른 스레드에서 꺼낸다. 예약한 일(`Jobs`)의 제목·진행·끝도 Supplier 로 넘겨 두 언어로 남긴다. 시험 `TerminalAnswersTest` 가 모든 명령을 화면 밖 입구로 불러 한글이 섞이면 실패한다.
 - 화면 글은 [docs/WRITING.md](docs/WRITING.md) 를 따른다: 라벨·상태는 명사형, 오류·확인만 합니다체 한 문장, 해요체·오지랖 없이. CI 의 `tools/ci/writing-check.py` 가 말투와 조사를 보고, 장황한지는 리뷰에서 본다.
 
 **폰 전체에 하나뿐인 이름**
@@ -70,4 +95,5 @@
 - 컴포지터 설정값(`nativeSetFpsLimit`, `nativeSetZeroCopy` 등): 앞뒤로 잰 값이 있어야 한다 ([재는 법](docs/DEBUGGING.md#끊김과-지연-재기))
 - 토큰, 키, 비밀번호가 코드·로그·assets 에 들어갔는지
 - 이전 이름(`deck`)을 새로 쓰지 않는다. CI 의 `tools/ci/deck-check.py` 가 막고, 남겨야 하면 까닭과 함께 `tools/ci/deck-allow.txt` 에 적는다 (#201).
-- `filesDir` 에 새로 둔 데이터를 옮겨야 하면 `guest/BackupEntries` 의 목록에 넣었는지 ([ADR-0023](docs/adr/0023-pocketop-backup-encrypted.md))
+  같은 검사가 이름 바꾸기의 흉터(`pocketop#N`, 한 이름이 두 번 겹친 낱말)와 15바이트를 넘는 스레드 이름도 막는다.
+- `filesDir` 에 새로 둔 데이터를 옮겨야 하면 `backup/BackupEntries` 의 목록에 넣었는지 ([ADR-0023](docs/adr/0023-pocketop-backup-encrypted.md))

@@ -20,7 +20,12 @@ public record KeyStroke(int code, int scan, int device, int action, int repeat, 
     /** {@code KeyCharacterMap.VIRTUAL_KEYBOARD} */
     public static final int VIRTUAL_KEYBOARD = -1;
 
-    /** 안드로이드 {@link KeyEvent} 에서 옮겨 담는다 */
+    /**
+     * 안드로이드 {@link KeyEvent} 에서 옮겨 담는다.
+     *
+     * @param e 안드로이드가 준 키
+     * @return 같은 값의 키
+     */
     public static KeyStroke of(KeyEvent e) {
         return new KeyStroke(e.getKeyCode(), e.getScanCode(), e.getDeviceId(), e.getAction(), e.getRepeatCount(),
                 e.isShiftPressed(), e.isCtrlPressed(), e.isAltPressed(), e.isMetaPressed(), KeyEvent.isModifierKey(e.getKeyCode()),
@@ -28,7 +33,10 @@ public record KeyStroke(int code, int scan, int device, int action, int repeat, 
                 e.getEventTime());
     }
 
+    /** @return 누름인가 ({@code ACTION_DOWN}) */
     public boolean down() { return action == KeyEvent.ACTION_DOWN; }
+    /** @return 뗌인가 ({@code ACTION_UP}. {@code ACTION_MULTIPLE} 은 둘 다 아니다) */
     public boolean up() { return action == KeyEvent.ACTION_UP; }
+    /** @return 가상 키보드(화면 내비게이션 바 등)가 낸 키인가 */
     public boolean virtualKeyboard() { return device == VIRTUAL_KEYBOARD; }
 }

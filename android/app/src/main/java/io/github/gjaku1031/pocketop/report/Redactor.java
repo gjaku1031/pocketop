@@ -1,5 +1,6 @@
 package io.github.gjaku1031.pocketop.report;
 
+import io.github.gjaku1031.pocketop.log.Masked;
 import io.github.gjaku1031.pocketop.text.NotShown;
 
 import java.util.ArrayList;
@@ -73,7 +74,7 @@ public final class Redactor {
     private static final Pattern ERRNO = Pattern.compile("\\bE[A-Z]{3,14}\\b");
 
     /**
-     * 네이티브 스택의 한 줄과 그 끝의 빌드 번호. 빌드 번호는 공개된 파일의 지문이라 개인 값이 아닌데, 앞이 여섯 숫자면 페어링 코드로, 길면 열쇠로 보였다 (#169).
+     * 네이티브 스택의 한 줄과 그 끝의 빌드 번호. 빌드 번호는 공개된 파일의 지문이라 개인 값이 아닌데, 앞이 여섯 숫자면 페어링 코드로, 길면 열쇠로 보였다.
      * 줄 전체가 이 꼴일 때만 알아보고, 앞 열여섯 자만 남긴다. 줄의 나머지는 다른 줄과 똑같이 가린다
      */
     private static final Pattern FRAME_BUILD = Pattern.compile("((?:^|^\\d\\d-\\d\\d .* F DEBUG\\s*: )\\s*#\\d{2,3} pc [0-9a-f]{8,16}  ?\\S.*) \\(BuildId: ([0-9a-f]{16})[0-9a-f]{0,24}\\)");
@@ -82,6 +83,11 @@ public final class Redactor {
     private final Collection<String> names;
     private final boolean complete;
 
+    /**
+     * 이름을 다 모은 것으로 치는 걸러 내기를 만든다.
+     *
+     * @param known 이 폰이 아는 개인 값
+     */
     public Redactor(Collection<String> known) { this(known, true); }
 
     /**
@@ -136,7 +142,12 @@ public final class Redactor {
         return new Redactor(all, complete);
     }
 
-    /** 한 줄 */
+    /**
+     * 한 줄
+     *
+     * @param line 가릴 줄 (NUL 은 지운다)
+     * @return 개인 값을 가린 줄
+     */
     public String clean(String line) {
         String s = Masked.hide(line.replace("\u0000", ""));
         if (known != null) s = known.matcher(s).replaceAll(HIDDEN);

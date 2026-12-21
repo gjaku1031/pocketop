@@ -4,19 +4,13 @@ import io.github.gjaku1031.pocketop.R;
 import io.github.gjaku1031.pocketop.text.NotShown;
 import io.github.gjaku1031.pocketop.text.Texts;
 
-import org.json.JSONArray;
-import org.json.JSONException;
-import org.json.JSONObject;
-
-import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
-import java.util.Locale;
 
 /**
- * 터미널 색 테마 (#229 "터미널 모양"): 글자·바탕·커서색과 16색 팔레트. 16~255 는 xterm 표준 계산이다.
- * 내장 몇 개({@link #BUILT_IN}) + 가져온 것(ghostty·kitty 테마 파일, {@link #parse}). 안드로이드 API 를 쓰지 않는다 (TermThemeTest).
+ * 터미널 색 테마 ("터미널 모양"): 글자·바탕·커서색과 16색 팔레트. 16~255 는 xterm 표준 계산이다.
+ * 들어 있는 몇 개({@link #BUILT_IN}) 가운데 고른다 (테마 파일 가져오기는 0.6.0 에서 없앴다, 결정 114). 안드로이드 API 를 쓰지 않는다 (TermThemeTest).
  */
 public final class TermTheme {
     public final String name;
@@ -27,6 +21,15 @@ public final class TermTheme {
     /** 16칸, null 이면 libghostty 내장 팔레트 */
     private final int[] palette;
 
+    /**
+     * 테마 하나. 색은 아래 24비트만 쓴다.
+     *
+     * @param name    설정에 저장되는 이름 (열쇠)
+     * @param fg      글자색 0xRRGGBB
+     * @param bg      바탕색 0xRRGGBB
+     * @param cursor  커서 색 0xRRGGBB, 음수면 글자색
+     * @param palette ANSI 16색 (앞의 16칸을 베낀다), null 이면 libghostty 내장 팔레트
+     */
     public TermTheme(String name, int fg, int bg, int cursor, int[] palette) {
         this.name = name;
         this.fg = fg & 0xffffff;
@@ -35,12 +38,25 @@ public final class TermTheme {
         this.palette = palette == null ? null : Arrays.copyOf(palette, 16);
     }
 
-    /** 보일 이름. 내장 기본만 앱의 언어로 바뀐다: name 은 설정에 저장되는 열쇠라 언어와 상관없이 같다 */
+    /**
+     * 보일 이름. 내장 기본만 앱의 언어로 바뀐다: name 은 설정에 저장되는 열쇠라 언어와 상관없이 같다
+     *
+     * @return 화면에 보일 이름
+     */
     public String label() { return name.equals(DEFAULT) ? Texts.get(R.string.theme_default) : name; }
 
+    /**
+     * ANSI 16색의 사본.
+     *
+     * @return 16칸 0xRRGGBB 배열, 내장 팔레트를 쓰면 null
+     */
     public int[] palette16() { return palette == null ? null : palette.clone(); }
 
-    /** 네이티브에 넘길 배열 {글자, 바탕, 커서, 팔레트 256칸} (팔레트가 없으면 앞의 셋만) */
+    /**
+     * 네이티브에 넘길 배열 {글자, 바탕, 커서, 팔레트 256칸} (팔레트가 없으면 앞의 셋만)
+     *
+     * @return {@link io.github.gjaku1031.pocketop.vt.GhosttyVt#setColors} 에 넘길 배열 (3칸 또는 259칸)
+     */
     public int[] toNative() {
         if (palette == null) return new int[]{fg, bg, cursor};
         int[] out = new int[3 + 256];
@@ -86,119 +102,23 @@ public final class TermTheme {
                     "928374", "FB4934", "B8BB26", "FABD2F", "83A598", "D3869B", "8EC07C", "EBDBB2"))));
 
     /**
-     * ghostty 테마(`palette = 0=#45475a`, `background = 1e1e2e`, `foreground`, `cursor-color`)나
-     * kitty 테마(`color0 #45475a`, `background`, `foreground`, `cursor`)를 읽는다. 바탕과 글자가 없으면 null.
-     * 비어 있는 팔레트 칸은 내장 테마의 같은 칸(Pocketop 기본이면 xterm 기본 16색)으로 채운다
+     * 이름으로 찾는다. 없으면(옛 판에서 가져온 테마의 이름 등) 기본
+     * @param name 설정에 저장된 이름
+     * @return 들어 있는 테마 하나
      */
-    public static TermTheme parse(String name, String text) {
-        Integer fg = null, bg = null;
-        int cursor = -1;
-        int[] pal = new int[16];
-        boolean[] have = new boolean[16];
-        boolean any = false;
-        for (String raw : text.split("\r?\n")) {
-            String l = raw.trim();
-            if (l.isEmpty() || l.startsWith("#") || l.startsWith(";")) continue;
-            String k, v;
-            int eq = l.indexOf('=');
-            if (eq > 0 && !l.substring(0, eq).trim().contains(" ")) { k = l.substring(0, eq).trim(); v = l.substring(eq + 1).trim(); }
-            else {
-                String[] p = l.split("\\s+", 2);
-                if (p.length < 2) continue;
-                k = p[0]; v = p[1].trim();
-            }
-            k = k.toLowerCase(Locale.ROOT);
-            if (k.equals("palette")) {
-                int e2 = v.indexOf('=');
-                if (e2 < 0) continue;
-                Integer idx = num(v.substring(0, e2)), c = color(v.substring(e2 + 1));
-                if (idx != null && c != null && idx >= 0 && idx < 16) { pal[idx] = c; have[idx] = true; any = true; }
-                continue;
-            }
-            if (k.startsWith("color") && k.length() <= 7) {
-                Integer idx = num(k.substring(5)), c = color(v);
-                if (idx != null && c != null && idx >= 0 && idx < 16) { pal[idx] = c; have[idx] = true; any = true; }
-                continue;
-            }
-            Integer c = color(v);
-            if (c == null) continue;
-            switch (k) {
-                case "background": bg = c; break;
-                case "foreground": fg = c; break;
-                case "cursor": case "cursor-color": cursor = c; break;
-                default: break;
-            }
-        }
-        if (fg == null || bg == null) return null;
-        if (any) for (int i = 0; i < 16; i++) if (!have[i]) pal[i] = XTERM16[i];
-        return new TermTheme(name, fg, bg, cursor, any ? pal : null);
-    }
-
-    /** xterm 기본 16색 (가져온 테마의 빈 칸 채우기) */
-    static final int[] XTERM16 = hex("000000", "CD0000", "00CD00", "CDCD00", "0000EE", "CD00CD", "00CDCD", "E5E5E5",
-            "7F7F7F", "FF0000", "00FF00", "FFFF00", "5C5CFF", "FF00FF", "00FFFF", "FFFFFF");
-
-    private static Integer num(String s) {
-        try { return Integer.parseInt(s.trim()); } catch (NumberFormatException e) { return null; }
-    }
-
-    /** "#1e1e2e", "1e1e2e", "#fff" */
-    static Integer color(String s) {
-        String v = s.trim();
-        int sp = v.indexOf(' ');
-        if (sp > 0) v = v.substring(0, sp);
-        if (v.startsWith("#")) v = v.substring(1);
-        if (v.matches("[0-9a-fA-F]{3}")) v = "" + v.charAt(0) + v.charAt(0) + v.charAt(1) + v.charAt(1) + v.charAt(2) + v.charAt(2);
-        if (!v.matches("[0-9a-fA-F]{6}")) return null;
-        return Integer.parseInt(v, 16);
-    }
-
-    // ----- 저장 (가져온 테마 목록) -----
-    public JSONObject toJson() {
-        try {
-            JSONObject o = new JSONObject().put("name", name).put("fg", fg).put("bg", bg).put("cursor", cursor);
-            if (palette != null) { JSONArray a = new JSONArray(); for (int c : palette) a.put(c); o.put("palette", a); }
-            return o;
-        } catch (JSONException e) { throw new IllegalStateException(e); }
-    }
-
-    public static String encode(List<TermTheme> ts) {
-        JSONArray a = new JSONArray();
-        for (TermTheme t : ts) a.put(t.toJson());
-        return a.toString();
-    }
-
-    public static List<TermTheme> decode(String s) {
-        List<TermTheme> out = new ArrayList<>();
-        if (s == null || s.isEmpty()) return out;
-        try {
-            JSONArray a = new JSONArray(s);
-            for (int i = 0; i < a.length(); i++) {
-                JSONObject o = a.getJSONObject(i);
-                JSONArray p = o.optJSONArray("palette");
-                int[] pal = null;
-                if (p != null && p.length() == 16) { pal = new int[16]; for (int k = 0; k < 16; k++) pal[k] = p.getInt(k); }
-                out.add(new TermTheme(o.getString("name"), o.getInt("fg"), o.getInt("bg"), o.optInt("cursor", -1), pal));
-            }
-        } catch (JSONException e) { return new ArrayList<>(); }
-        return out;
-    }
-
-    /** 내장·가져온 것과 겹치지 않는 "앞 N" 이름 (지운 뒤 다시 가져와도 겹치지 않게) */
-    public static String freeName(String prefix, List<TermTheme> imported) {
-        for (int n = 1; ; n++) {
-            String name = prefix + " " + n;
-            boolean used = false;
-            for (TermTheme t : imported) used |= t.name.equals(name);
-            for (TermTheme t : BUILT_IN) used |= t.name.equals(name);
-            if (!used) return name;
-        }
-    }
-
-    /** 이름으로 찾기 (가져온 것이 먼저, 없으면 내장, 그래도 없으면 기본) */
-    public static TermTheme find(List<TermTheme> imported, String name) {
-        for (TermTheme t : imported) if (t.name.equals(name)) return t;
+    public static TermTheme find(String name) {
         for (TermTheme t : BUILT_IN) if (t.name.equals(name)) return t;
         return BUILT_IN.get(0);
+    }
+
+    /**
+     * 이름이 들어 있는 테마의 것인지 본다 (가져온 설정의 테마가 이 판에 있는지).
+     *
+     * @param name 설정에 저장된 이름
+     * @return 들어 있는 테마의 이름이다
+     */
+    public static boolean builtIn(String name) {
+        for (TermTheme t : BUILT_IN) if (t.name.equals(name)) return true;
+        return false;
     }
 }

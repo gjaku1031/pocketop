@@ -16,13 +16,19 @@ import io.github.gjaku1031.pocketop.shellinput.ShellInput;
 import io.github.gjaku1031.pocketop.text.Texts;
 
 /** 생체 확인 (결정 68): 지문·얼굴, 없거나 안 되면 화면 잠금의 PIN·패턴·비밀번호. 시스템이 그리는 창이라 앱이나 게스트가 흉내 내지 못한다 */
-final class AndroidUnlock implements Notices.Gate {
+public final class AndroidUnlock implements Notices.Gate {
     private static final String TAG = "PocketopNotice";
     private final Activity act;
     private final UnlockSkip skip;
     private CancellationSignal showing;
 
-    AndroidUnlock(Activity act, UnlockSkip skip) { this.act = act; this.skip = skip; }
+    /**
+     * 화면 하나의 생체 확인을 만든다.
+     *
+     * @param act  시스템 확인 창을 띄울 Activity
+     * @param skip 개발판의 '생체 확인 건너뛰기'
+     */
+    public AndroidUnlock(Activity act, UnlockSkip skip) { this.act = act; this.skip = skip; }
 
     @Override public boolean skip() {
         if (skip.on()) Log.w(TAG, "생체 확인을 건너뜀 (개발판)");
@@ -61,7 +67,7 @@ final class AndroidUnlock implements Notices.Gate {
     }
 
     /** 떠 있는 확인 창을 닫는다 (요청이 끝났거나 화면이 닫힌다) */
-    void cancel() {
+    public void cancel() {
         CancellationSignal open = showing;
         if (open == null) return;
         open.cancel();
@@ -69,7 +75,7 @@ final class AndroidUnlock implements Notices.Gate {
     }
 
     /** 화면 잠금을 정하는 안드로이드 설정을 연다 */
-    void openLockSettings() {
+    public void openLockSettings() {
         try {
             act.startActivity(new Intent(DevicePolicyManager.ACTION_SET_NEW_PASSWORD));
         } catch (ActivityNotFoundException e) {

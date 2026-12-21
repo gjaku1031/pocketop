@@ -1,7 +1,7 @@
-// getcwd-test.sh 가 훅 아래에서 돌리는 프로그램 (pocketop#168). 현재 폴더를 묻는 길마다 바라는 답과 견준다.
+// getcwd-test.sh 가 훅 아래에서 돌리는 프로그램. 현재 폴더를 묻는 길마다 바라는 답과 견준다.
 //   getcwd-test <바라는 답> [메모리]
 //   getcwd-test PWD          프로그램이 받은 PWD 를 적는다 (main 의 envp 와 getenv 가 같아야 한다)
-// -DBUN 으로 빌드하면 Bun 실행 파일 흉내 (rawtrap-test.c 의 노트와 같다. PIE 가 아니어야 한다)
+// -DBUN 으로 빌드하면 Bun 실행 파일 흉내 (rawsys-test.c 의 노트와 같다)
 #define _GNU_SOURCE
 #include <errno.h>
 #include <limits.h>
