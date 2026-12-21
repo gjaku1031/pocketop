@@ -835,7 +835,8 @@
     <string name="settings_developer_sub">개발·시험용 기능. 켜 두면 우분투의 프로그램과 adb로 연결된 컴퓨터, 폰의 다른 앱이 pocketop 명령으로 Pocketop의 설정·우분투·업데이트를 다룰 수 있음. 켤 때 경고와 본인 확인</string>
     <string name="settings_skip">생체 확인 건너뛰기</string>
     <string name="settings_skip_sub">시험용 빌드 전용. 앱을 다시 시작하면 꺼짐</string>
-    <string name="settings_wireless_use_on">켜면 폰의 무선 디버깅도 켬. 데스크톱 앱 종료 방지, 고주사율·기준 화면에 필요. 셸 상주를 띄운 뒤에는 보안을 위해 무선 디버깅을 끄고, 상주를 다시 띄울 때만 잠깐 켬. 폰을 다시 시작하면 자동으로 다시 켬</string>
+    <string name="settings_wireless_use_on">켜면 폰의 무선 디버깅도 켬. 데스크톱 앱 종료 방지, 고주사율·기준 화면에 필요</string>
+    <string name="settings_wireless_use_on_auto_off">셸 상주를 띄운 뒤에는 보안을 위해 무선 디버깅을 끄고, 상주를 다시 띄울 때만 잠깐 켬. 폰을 다시 시작하면 자동으로 다시 켬</string>
     <string name="settings_wireless_use_off">끄면 폰의 무선 디버깅도 끔. 프로그램 수 한도를 풀지 않았으면 데스크톱 앱이 종료될 수 있음(안드로이드 14 이상은 개발자 옵션의 ‘자식 프로세스 제한 사용 중지’로 해제 권장). 모니터는 기본 주사율</string>
     <string name="settings_pair">페어링</string>
     <string name="settings_pair_done">페어링됨</string>
@@ -846,7 +847,7 @@
     <string name="settings_wireless_enter_code">알림에 6자리 코드 입력</string>
     <string name="settings_wireless_ready">준비됨</string>
     <string name="settings_wireless_kept_off">준비됨 · 무선 디버깅은 꺼 둠</string>
-    <string name="settings_wireless_usb_info">USB 디버깅이 꺼진 폰에서는 무선 디버깅을 켜 둠 (둘 다 끄면 안드로이드가 셸 상주를 내림)</string>
+    <string name="settings_wireless_usb_info">USB 디버깅이 꺼진 폰에서는 무선 디버깅을 켜 둠 (둘 다 끄면 안드로이드가 셸 상주를 내림). 폰을 다시 시작하면 한 번 다시 켜고, 직접 끈 것은 그대로 둠</string>
     <string name="settings_info_show">설명 보기</string>
     <string name="settings_info_hide">설명 닫기</string>
     <string name="settings_pair_sub">개발자 옵션이 열림. Wi-Fi를 켠 채 무선 디버깅 &gt; ‘페어링 코드로 기기 페어링’에서 6자리 코드를 Pocketop 알림에 입력. 개발자 옵션이 없으면 소프트웨어 정보 &gt; ‘빌드번호’ 7번 누르기</string>

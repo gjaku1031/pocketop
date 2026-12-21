@@ -254,8 +254,10 @@ public final class SettingsPage {
         Connection c = v.connection;
         Row use = toggle(PocketopSettings.WIRELESS_USE, v);
         WirelessRow.Look look = WirelessRow.of(use.on, c.pairing, c.pacesetter, c.wireless, c.keptOff);
-        String info = Texts.get(use.on ? R.string.settings_wireless_use_on : R.string.settings_wireless_use_off)
-                + (use.on && c.usbOff ? "\n\n" + Texts.get(R.string.settings_wireless_usb_info) : "") + "\n\n" + Texts.get(R.string.settings_pair_sub);
+        String how = !use.on ? Texts.get(R.string.settings_wireless_use_off)
+                : Texts.get(R.string.settings_wireless_use_on) + "\n\n"
+                        + Texts.get(c.usbOff ? R.string.settings_wireless_usb_info : R.string.settings_wireless_use_on_auto_off);
+        String info = how + "\n\n" + Texts.get(R.string.settings_pair_sub);
         Row again = look.pairAgain() ? new Row(PAIR, Kind.RUN, Texts.get(R.string.page_pc_pair_again), null, null, false) : null;
         return new Row(use.id, Kind.SWITCH, use.label, null, look.text(), use.on, info, again, tap(look));
     }
