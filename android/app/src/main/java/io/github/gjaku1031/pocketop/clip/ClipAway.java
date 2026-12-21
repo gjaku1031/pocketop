@@ -64,8 +64,8 @@ public final class ClipAway {
     /** 받은 글이 가는 곳 */
     interface Out {
         void text(String text);
-        /** 앱이 마지막으로 본 폰 클립보드에 글이 있었나 */
-        boolean hadText();
+        /** 상주에게도 글이 보여야 하나: 앱이 마지막으로 본 폰 클립보드에 글이 있었고, 폰이 잠겨 있지 않다 (잠긴 동안은 안드로이드가 누구에게도 비었다고 답한다) */
+        boolean expectsText();
         void log(String line);
     }
 
@@ -136,7 +136,7 @@ public final class ClipAway {
                     case BIG: out.log("너무 큰 글: 옮기지 않음"); break;
                     default:
                         // 읽을 수 없는 쪽에도 안드로이드는 비었다고 답한다: 앱이 글을 보았는데 비었다면 읽히지 않는 것으로 본다. 다음 글이 오면 OK 로 돌아온다
-                        if (seen || !out.hadText()) return;
+                        if (seen || !out.expectsText()) return;
                         state = State.REFUSED;
                         out.log("상주에게는 폰 클립보드가 비어 보임: 안드로이드가 셸에 읽히지 않는 것으로 봄");
                 }

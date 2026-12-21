@@ -27,7 +27,7 @@ class ClipAwayTest {
             if (resident != null) tell(resident);
         }
         void tell(ClipAway.Events to) {
-            if (blocked) to.skipped(ClipDoor.Skip.NONE);
+            if (blocked || locked) to.skipped(ClipDoor.Skip.NONE);
             else if (secret) to.skipped(ClipDoor.Skip.SECRET);
             else to.text(clip);
         }
@@ -49,6 +49,8 @@ class ClipAwayTest {
     });
     /** 상주가 살아 있나, 지금 붙은 연결, 끊은 뒤에도 쥐고 있는 마지막 연결 */
     private boolean alive = true;
+    /** 폰이 잠겼다: 안드로이드가 누구에게도 클립보드가 비었다고 답한다 */
+    private boolean locked;
     private ClipAway.Events resident, last;
     private int opened;
     private Runnable retry;
@@ -65,7 +67,7 @@ class ClipAwayTest {
         return () -> resident = null;
     }, new ClipAway.Out() {
         @Override public void text(String text) { relay.phoneChanged(text); }
-        @Override public boolean hadText() { return relay.phone() != null; }
+        @Override public boolean expectsText() { return relay.phone() != null && !locked; }
         @Override public void log(String line) { logs.add(line); }
     }, new ClipAway.Timer() {
         @Override public void set(long delayMs, Runnable r) { retry = r; retryMs = delayMs; }
@@ -129,6 +131,14 @@ class ClipAwayTest {
         assertEquals(List.of(), desktop);
         assertNull(retry);
         assertEquals(ClipAway.State.OK, away.state());
+    }
+
+    @Test void 폰을_잠가_비어_보이는_것은_막힌_것이_아니다() {
+        phone.copy("글");
+        locked = true;
+        phone.openOtherApp();
+        assertEquals(ClipAway.State.OK, away.state());
+        assertNull(away.state().why(120));
     }
 
     @Test void 글이_있는데_상주에게_비어_보이면_읽히지_않는_것으로_본다() {

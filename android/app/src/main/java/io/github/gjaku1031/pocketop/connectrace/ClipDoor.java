@@ -192,7 +192,7 @@ public final class ClipDoor {
         if (no != null) return new WatchEnd(false, no == DoorAuth.Refusal.NO_KEY ? "앱의 서명 키를 쓰지 못함" : "상주를 확인하지 못함 (앞 판의 상주일 수 있다)");
         DoorAuth.writeLine(out, WATCH);
         String first = DoorAuth.readLine(in);
-        if (!first.equals(ClipWatch.READY)) return new WatchEnd(true, "상주가 지켜보지 못함: " + first);
+        if (!first.equals(ClipWatch.READY)) return new WatchEnd(first.startsWith(ClipWatch.DENIED), "상주가 지켜보지 못함: " + first);
         heard.ready();
         while (true) {
             String r = DoorAuth.readLine(in);
@@ -203,7 +203,7 @@ public final class ClipDoor {
                 if (n < 0 || n > MAX_BYTES) return new WatchEnd(false, "답이 너무 큼");
                 heard.text(new String(readExactly(in, n), StandardCharsets.UTF_8));
             } else if (r.startsWith(ClipWatch.SKIP)) heard.skipped(r.endsWith(ClipWatch.SECRET) ? Skip.SECRET : r.endsWith(ClipWatch.BIG) ? Skip.BIG : Skip.NONE);
-            else return new WatchEnd(r.startsWith(ClipWatch.ERR), "상주가 읽지 못함: " + r);
+            else return new WatchEnd(r.startsWith(ClipWatch.DENIED), "상주가 읽지 못함: " + r);
         }
     }
 
