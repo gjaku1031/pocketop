@@ -190,6 +190,7 @@
 | `DoorKeys` |  |  | 상주 셋이 함께 쓰는 문 |  |
 | `DumpableCheck` |  |  | 상주 셋이 함께 쓰는 문 |  |
 | `LegacyResident` |  |  | 상주 셋이 함께 쓰는 문 |  |
+| `ResidentLog` |  |  |  |  |
 | `Residents` |  |  | 상주 셋이 함께 쓰는 문 |  |
 | `package-info` |  |  |  |  |
 
@@ -308,6 +309,8 @@
 
 | 파일 | 갈 곳 | 묶음 | 까닭 | 표시 |
 |---|---|---|---|---|
+| `DisplayPick` |  |  |  |  |
+| `Logcat` |  |  |  |  |
 | `LogPick` |  |  |  |  |
 | `LogRedact` |  |  |  |  |
 | `Masked` |  |  |  |  |
@@ -447,6 +450,7 @@
 | `SfDump` |  |  |  |  |
 | `ShellTries` |  |  |  |  |
 | `SlowPlug` |  |  |  |  |
+| `UnplugRecord` |  |  |  |  |
 | `WifiArrival` |  |  |  |  |
 | `WirelessAutoOff` |  |  |  |  |
 | `WirelessDebugging` |  |  |  |  |
@@ -472,6 +476,7 @@
 | `CrashBox` |  |  |  |  |
 | `CrashText` |  |  |  |  |
 | `DebugFiles` |  |  |  |  |
+| `DisplayRecord` |  |  |  |  |
 | `GuestLogs` |  |  |  |  |
 | `KnownNames` |  |  |  |  |
 | `Redactor` |  |  |  |  |
@@ -636,6 +641,7 @@
 
 | 파일 | 갈 곳 | 묶음 | 까닭 | 표시 |
 |---|---|---|---|---|
+| `DisplayLog` |  |  |  |  |
 | `ShellWorker` |  |  |  |  |
 | `ShellWorkerMain` |  |  |  | `class.getName()` 으로 상주를 띄우고 찾음 |
 | `WorkerDoor` |  |  |  |  |

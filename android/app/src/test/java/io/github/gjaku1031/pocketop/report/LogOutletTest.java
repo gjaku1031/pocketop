@@ -48,6 +48,8 @@ class LogOutletTest {
 
     @Test void logcat_을_읽는_곳은_보고와_log_read_뿐이다() throws IOException {
         assertEquals(Set.of("AndroidReport.java", "PocketopCommands.java"), having("\"logcat\""));
+        // 셸 권한이라 모든 앱의 줄이 보인다: 일꾼 상주 안에서 DisplayPick 으로 고르고 가린 것만 나온다
+        assertEquals(Set.of("DisplayLog.java"), having("\"/system/bin/logcat\""));
         assertEquals(Set.of(), having("\"logcat -"));
     }
 

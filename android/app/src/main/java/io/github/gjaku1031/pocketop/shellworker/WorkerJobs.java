@@ -31,7 +31,18 @@ final class WorkerJobs implements WorkerDoor.Jobs {
         WorkerDoor.Done exec(List<String> argv);
 
         /**
-         * 작은 파일 하나 (proc).
+         * 프로그램 하나를 돌려 고른 줄의 끝쪽만 받는다 (로그처럼 긴 출력).
+         *
+         * @param argv 절대 경로와 인자
+         * @param ms   시한
+         * @param line 줄을 고쳐 준다. null 이면 버린다
+         * @param max  담는 줄의 상한 (끝에서부터)
+         * @return 종료 값과 고른 줄들 (시한을 넘겼으면 124 와 그때까지의 줄, 돌리지 못했으면 127 과 빈 글)
+         */
+        WorkerDoor.Done lines(List<String> argv, long ms, java.util.function.UnaryOperator<String> line, int max);
+
+        /**
+         * 작은 파일 하나 (proc, 상주의 기록).
          *
          * @param path 경로
          * @return 내용, 못 읽으면 null
@@ -91,6 +102,7 @@ final class WorkerJobs implements WorkerDoor.Jobs {
             case CHILD_LIMIT: return childLimit();
             case DEX: return phone.exec(WorkerOutputs.dex());
             case DEBUG_FLAGS: return debugFlags();
+            case DISPLAY_LOG: return new WorkerDoor.Done(0, DisplayLog.collect(phone));
             default: return new WorkerDoor.Done(2, "unknown");
         }
     }

@@ -19,6 +19,8 @@ import io.github.gjaku1031.pocketop.log.Logcat;
 import io.github.gjaku1031.pocketop.moonlight.AndroidStreamEngine;
 import io.github.gjaku1031.pocketop.pacesetter.ActualRefreshFeed;
 import io.github.gjaku1031.pocketop.pacesetter.MonitorFeed;
+import io.github.gjaku1031.pocketop.pacesetter.MonitorPacesetter;
+import io.github.gjaku1031.pocketop.shellworker.ShellWorker;
 import io.github.gjaku1031.pocketop.text.Texts;
 
 import java.io.File;
@@ -63,6 +65,7 @@ public final class AndroidReport {
         List<String> kept = keptLog(files);
         s.add(new Report.Section(Texts.get(R.string.report_app_log), kept.isEmpty() ? logcat(LogPick::app, "-T", stamp(System.currentTimeMillis() - RECENT_MS)) : kept,
                 true, Report.unreadNote(logcatRuns(), kept)));
+        s.add(display(app));
         List<String> stream = new ArrayList<>();
         for (File f : AndroidStreamEngine.recentLogs(files)) stream.addAll(GuestLogs.tail(f, STREAM_TAIL_BYTES, LogPick::stream));
         s.add(new Report.Section(Texts.get(R.string.report_stream_log), stream));
@@ -72,6 +75,21 @@ public final class AndroidReport {
         // 판 번호는 여섯 자리라 그냥 적으면 페어링 코드로 보고 지운다
         String head = "Pocketop " + BuildConfig.VERSION_NAME + " (build-" + BuildConfig.VERSION_CODE + ", " + BuildConfig.BUILD_TYPE + ")\n" + Capabilities.of(app).report();
         return Report.of(head, s, redactor(app));
+    }
+
+    /** 화면 기록 묶음: 사람이 보고를 만들거나 {@code log read display} 를 부른 이때만 일꾼 상주에게 한 번 모으게 한다 */
+    private static Report.Section display(Context app) { return DisplayRecord.collect(MonitorPacesetter.unplugs(app), ShellWorker.of(app)::call, DisplayRecord.WAIT_MS); }
+
+    /**
+     * 보고의 화면 기록 묶음만, 보고와 똑같이 가려서 ({@code log read display}). 뒷 스레드에서.
+     *
+     * @param c 아무 Context
+     * @return 가린 줄들 (첫 줄은 제목)
+     */
+    public static List<String> displayLog(Context c) {
+        Context app = c.getApplicationContext();
+        List<String> all = Report.of("", List.of(display(app)), redactor(app)).lines();
+        return all.subList(2, all.size());   // 빈 머리와 묶음 앞의 빈 줄을 뺀다
     }
 
     /**

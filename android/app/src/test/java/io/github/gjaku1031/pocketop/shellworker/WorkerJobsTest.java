@@ -28,6 +28,7 @@ class WorkerJobsTest {
                 return new WorkerDoor.Done(0, childOuts.remove(0));
             return new WorkerDoor.Done(0, "out of " + argv.get(0));
         }
+        @Override public WorkerDoor.Done lines(List<String> argv, long ms, java.util.function.UnaryOperator<String> line, int max) { throw new AssertionError(argv); }
         @Override public String read(String path) {
             if (path.equals("/proc/meminfo")) return "MemTotal: 12000000 kB\nMemAvailable: " + (meminfoReads++ == 0 ? 2000000 : 4000000) + " kB\n";
             if (path.equals("/proc/uptime")) return "1234.56 9999.00\n";

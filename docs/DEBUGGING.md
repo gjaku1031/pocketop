@@ -63,7 +63,7 @@ logcat 태그는 대부분 `Pocketop` 으로 시작한다.
 | `PocketopMic`, `PocketopCamera`, `PocketopAudio`, `PocketopClip`, `PocketopWeb` | 마이크, 카메라, 소리, 클립보드, 주소 열기 |
 | `PocketopWine`, `PocketopRemote`, `PocketopChildLimit`, `PocketopCapability` | Windows 프로그램을 여는 중, 원격 통로, 자식 프로세스 한도, 기기 능력표 |
 
-폰만 있을 때는 우분투의 `pocketop log read <원천>` 이 같은 것을 준다 (개발자 옵션). 원천은 `app`·`terminal`·`desktop`·`moonlight`·`moonlight_file`·`update`·`pacesetter`·`command`·`ubuntu_install`·`desktop_apps`·`compositor` 이고, 태그나 위 파일을 고른다.
+폰만 있을 때는 우분투의 `pocketop log read <원천>` 이 같은 것을 준다 (개발자 옵션). 원천은 `app`·`terminal`·`desktop`·`moonlight`·`moonlight_file`·`update`·`pacesetter`·`command`·`ubuntu_install`·`desktop_apps`·`compositor`·`display` 이고, 태그나 위 파일을 고른다. `display` 만 파일이 아니다: 문제 보고의 "모니터 연결 기록" 묶음을 그때 모은다 (일꾼 상주가 셸 권한으로 읽은 시스템 화면 로그, 모드 표, 상주들의 이번·지난 실행, 뽑을 때의 강제 기준 화면). 묶음이 길면 `pocketop log read display 2000`.
 
 ## 명령줄로 보기
 

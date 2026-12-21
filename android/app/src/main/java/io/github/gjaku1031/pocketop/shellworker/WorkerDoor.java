@@ -35,6 +35,8 @@ public final class WorkerDoor {
     public static final String NO_KEY = "앱의 서명 키를 쓰지 못함";
     /** 횟수를 넘었을 때의 까닭 */
     public static final String LIMIT = "limit";
+    /** 모르는 부탁이라는 답 */
+    static final String BAD = "bad";
     /**
      * 붙었는데 확인 전에 시한을 넘겼을 때의 까닭: 상주가 앞 일(메모리 정리는 길면 11초)을 하느라 아직 받지 못했다. 죽은 것이 아니므로 닿은 것으로 보고
      * 셸로 다시 하지 않는다 (리뷰 R1). 잇달아 나면 {@code ShellWorker} 가 닿지 않은 것으로 내린다
@@ -97,6 +99,13 @@ public final class WorkerDoor {
          * @return 상주가 바빠 이번 부탁을 받지 못했다 ({@link #BUSY})
          */
         public boolean busy() { return reached && BUSY.equals(why); }
+
+        /**
+         * 상주가 이 부탁을 모르는지: 앱이 새로 깔린 뒤 아직 갈리지 않은 앞 판의 상주다.
+         *
+         * @return 상주가 모르는 부탁이라고 했다
+         */
+        public boolean unknown() { return reached && BAD.equals(why); }
     }
 
     // ================= 상주 쪽 =================
@@ -131,7 +140,7 @@ public final class WorkerDoor {
         if (no == DoorAuth.Refusal.PROOF) return "거절: 앱의 서명이 아님";
         if (no != null) return "거절: 형식이 틀림";
         WorkerRequest r = WorkerRequest.parse(DoorAuth.readLine(in));
-        if (r == null) { DoorAuth.writeLine(out, "err bad"); return "거절: 모르는 부탁"; }
+        if (r == null) { DoorAuth.writeLine(out, "err " + BAD); return "거절: 모르는 부탁"; }
         if (!limits.allow(r.verb(), nowMs)) { DoorAuth.writeLine(out, "err " + LIMIT); return "거절: " + r.verb().wire() + " 횟수를 넘음"; }
         authed.run();
         Done d = jobs.run(r);

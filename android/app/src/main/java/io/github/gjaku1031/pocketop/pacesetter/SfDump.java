@@ -1,6 +1,7 @@
 package io.github.gjaku1031.pocketop.pacesetter;
 
 import io.github.gjaku1031.pocketop.R;
+import io.github.gjaku1031.pocketop.text.NotShown;
 import io.github.gjaku1031.pocketop.text.ShownText;
 
 import java.util.ArrayList;
@@ -70,6 +71,50 @@ public final class SfDump {
             if (m.matches()) return new ActiveMode(Integer.parseInt(m.group(1)), m.group(2), Double.parseDouble(m.group(3)));
         }
         return null;
+    }
+
+    private static final Pattern MODE = Pattern.compile("^\\s+(activeMode=)?\\{id=(\\d+), hwcId=(\\d+), resolution=(\\d+x\\d+), vsyncRate=([0-9.]+) Hz\\b(?:.*?, group=(\\d+))?.*\\}\\s*$");
+
+    /**
+     * 외부 화면의 모드 표 (문제 보고): SF 가 아는 것을 덤프의 차례대로, 겹치는 것도 소수점도 그대로. 이름과 EDID 값은 꺼내지 않는다.
+     *
+     * @param dump {@code dumpsys SurfaceFlinger --displays} 의 출력
+     * @return 지금 모드 한 줄({@code 지금} 이 앞에 붙는다)과 모드마다 한 줄. 외부 화면이 없으면 null, 줄 꼴을 모르면 빈 목록
+     */
+    @NotShown("보고의 값 줄")
+    public static List<String> externalModes(String dump) {
+        Block b = externalBlock(dump);
+        if (b == null) return null;
+        List<String> out = new ArrayList<>();
+        for (String line : b.lines()) {
+            Matcher m = MODE.matcher(line);
+            if (m.matches()) out.add((m.group(1) == null ? "" : "지금 ") + "id=" + m.group(2) + " hwcId=" + m.group(3) + " " + m.group(4) + " " + m.group(5) + "Hz"
+                    + (m.group(6) == null ? "" : " group=" + m.group(6)));
+        }
+        return out;
+    }
+
+    private static final Pattern POWER = Pattern.compile("^\\s+powerMode=(\\w+)\\s*$");
+
+    /**
+     * 화면마다의 전원 상태 (문제 보고): 폰 화면이 꺼지면 모니터의 박자가 달라질 수 있다.
+     *
+     * @param dump {@code dumpsys SurfaceFlinger --displays} 의 출력
+     * @return {@code 화면 <id> powerMode=ON} 줄들. 줄 꼴을 모르면 빈 목록
+     */
+    @NotShown("보고의 값 줄")
+    public static List<String> powers(String dump) {
+        List<String> out = new ArrayList<>();
+        String id = null;
+        for (String line : dump.split("\n")) {
+            Matcher h = HEAD.matcher(line), h13 = HEAD_13.matcher(line), p = POWER.matcher(line);
+            if (h.matches()) id = h.group(1);
+            else if (h13.matches()) id = h13.group(1) + " " + h13.group(2);
+            else if (!line.isEmpty() && !Character.isWhitespace(line.charAt(0))) id = null;
+            else if (id != null && line.trim().startsWith("connectionType=")) id += " " + line.trim().substring("connectionType=".length());
+            else if (id != null && p.matches()) out.add("화면 " + id + " powerMode=" + p.group(1));
+        }
+        return out;
     }
 
     /** 화면 칸 하나: 머리 줄의 id 와 이름(안드로이드 13 만, 아니면 빈 글), 그 아래 들여 쓴 줄들 */

@@ -61,6 +61,22 @@ class SfDumpTest {
     }
 
     @Test
+    void 모드_표는_겹치는_것도_소수점도_그대로이고_모니터의_이름은_없다() {
+        String two = "        {id=2, hwcId=2, resolution=2560x1440, vsyncRate=120.00 Hz, dpi=108.92x108.86, group=2560, vrrConfig=N/A, hdrOutputType=INVALID}";
+        String dump = DISPLAYS.replace(two, two + "\n" + two.replace("id=2, hwcId=2", "id=3, hwcId=3") + "\n" + two.replace("id=2, hwcId=2", "id=4, hwcId=4").replace("120.00", "119.88").replace(", group=2560", ""));
+        assertEquals(java.util.List.of("지금 id=0 hwcId=0 2560x1440 60.00Hz group=2560", "id=0 hwcId=0 2560x1440 60.00Hz group=2560", "id=2 hwcId=2 2560x1440 120.00Hz group=2560",
+                "id=3 hwcId=3 2560x1440 120.00Hz group=2560", "id=4 hwcId=4 2560x1440 119.88Hz"), SfDump.externalModes(dump));
+        assertNull(SfDump.externalModes(DISPLAYS.substring(0, DISPLAYS.indexOf("Display " + MONITOR))), "모니터가 없다");
+        assertEquals(java.util.List.of(), SfDump.externalModes(DISPLAYS_13), "이 꼴에는 모드 줄이 없다");
+    }
+
+    @Test
+    void 화면마다의_전원_상태() {
+        assertEquals(java.util.List.of("화면 " + PHONE + " Internal powerMode=ON", "화면 " + MONITOR + " External powerMode=ON"), SfDump.powers(DISPLAYS));
+        assertEquals(java.util.List.of("화면 " + PHONE + " internal powerMode=ON", "화면 " + MONITOR + " external powerMode=ON"), SfDump.powers(DISPLAYS_13));
+    }
+
+    @Test
     void 외부_화면의_물리_id() {
         SfDump.Display d = SfDump.externalDisplay(DISPLAYS);
         assertEquals(Long.parseUnsignedLong(MONITOR), d.id());
