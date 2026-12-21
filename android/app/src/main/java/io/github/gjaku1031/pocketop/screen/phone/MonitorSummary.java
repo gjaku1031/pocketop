@@ -20,9 +20,10 @@ import java.util.TreeSet;
  * @param rates         걸 수 있는 주사율 (지금 해상도의 모드와 그 대체 주사율, 정수 Hz, 오름차순)
  * @param picked        고른 주사율 (설정 {@code monitorHz}, 다음에 꽂을 때 건다). 이 폰에서 고를 수 없으면 0 (능력표)
  * @param problem       모니터 상태 글 ('외부 모니터 없음'·'모니터 깨어나는 중' 등, 모니터 상태 창이 띄우는 것). 문제가 없으면 null
+ * @param heldHz        이 모니터가 버티지 못해 물러난 목표 주사율 ({@code connectrace.HeldBack#goalHz}). 아니면 0
  * @param plugged       USB-C 에 꽂힌 것은 보이는데 모니터가 한참 없다 ({@link CableHelp#late}). 모니터가 있으면 false
  */
-public record MonitorSummary(String name, int width, int height, double hz, List<Integer> rates, int picked, String problem, boolean plugged) {
+public record MonitorSummary(String name, int width, int height, double hz, List<Integer> rates, int picked, String problem, int heldHz, boolean plugged) {
     /** 주사율 목록 창의 한 줄: 지금 도는 것이면 current, 고른 것이면 picked */
     record Rate(int hz, boolean current, boolean picked) {
         String text() { return hz + "Hz"; }
@@ -53,8 +54,23 @@ public record MonitorSummary(String name, int width, int height, double hz, List
      * @param problem 모니터 상태 글, 문제가 없으면 null
      */
     public MonitorSummary(String name, int width, int height, double hz, List<Integer> rates, int picked, String problem) {
-        this(name, width, height, hz, rates, picked, problem, false);
+        this(name, width, height, hz, rates, picked, problem, 0, false);
     }
+
+    /**
+     * 물러난 주사율만 바꾼 요약.
+     *
+     * @param goalHz 버티지 못한 목표 (Hz), 없으면 0
+     * @return 새 요약
+     */
+    public MonitorSummary held(int goalHz) { return new MonitorSummary(name, width, height, hz, rates, picked, problem, goalHz, plugged); }
+
+    /**
+     * 이 모니터가 고른 주사율을 버티지 못해 낮은 것으로 쓰는지 (ADR-0075).
+     *
+     * @return 그러면 참
+     */
+    public boolean heldBack() { return heldHz > 0 && canPick(); }
 
     public MonitorSummary {
         rates = List.copyOf(rates);
@@ -78,21 +94,22 @@ public record MonitorSummary(String name, int width, int height, double hz, List
     public String resolution() { return width > 0 && height > 0 ? width + "×" + height : "—"; }
 
     /**
-     * 도는 주사율. 고른 값이 아직 안 걸렸으면 무엇을 하면 되는지도
+     * 도는 주사율. 고른 값이 아직 안 걸렸으면 무엇을 하면 되는지도, 버티지 못해 물러났으면 그것을
      *
      * @return 글 (재는 중이면 "—")
      */
     public String rateText() {
         if (hz <= 0) return "—";   // 재는 중: 다 재면 고른 값과 견준다
+        if (heldBack()) return Texts.get(R.string.monitor_rate_held, hzText(hz), heldHz + "Hz");
         return pickWaits() ? Texts.get(R.string.monitor_rate_waits, hzText(hz), picked + "Hz") : hzText(hz);
     }
 
     /**
-     * 고른 값이 다음에 꽂을 때를 기다린다. 이 모니터에 없는 값(기본 120 과 60Hz 모니터)은 꽂아도 걸리지 않으니 아니다
+     * 고른 값이 다음에 꽂을 때를 기다린다. 이 모니터에 없는 값(기본 120 과 60Hz 모니터)과 물러난 모니터는 꽂아도 걸리지 않으니 아니다
      *
      * @return 기다리면 참
      */
-    public boolean pickWaits() { return hz > 0 && picked != Math.round(hz) && rates.contains(picked); }
+    public boolean pickWaits() { return !heldBack() && hz > 0 && picked != Math.round(hz) && rates.contains(picked); }
 
     /**
      * 이 폰에서 주사율을 고를 수 있다

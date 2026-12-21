@@ -63,8 +63,14 @@ public class PocketopApp extends Application implements io.github.gjaku1031.pock
         if (s != null) s.headline().toast(warn ? io.github.gjaku1031.pocketop.headline.PhoneHeadline.Toast.WARN : io.github.gjaku1031.pocketop.headline.PhoneHeadline.Toast.INFO, text);
     }
 
-    /** 연결 순간 경주의 목표 주사율 ({@link io.github.gjaku1031.pocketop.pacesetter.SlowPlug.Host}) */
-    @Override public int slowPlugTargetHz() { return new io.github.gjaku1031.pocketop.settings.PocketopSettings(this).monitorHz(); }
+    /**
+     * 연결 순간 경주의 목표 주사율 ({@link io.github.gjaku1031.pocketop.pacesetter.SlowPlug.Host}). 물러난 모니터(ADR-0075)면 대신 쓰는 주사율이다:
+     * 케이블을 다시 꽂아도 목표로 붙지 않는다
+     */
+    @Override public int slowPlugTargetHz() {
+        io.github.gjaku1031.pocketop.connectrace.HeldBack h = io.github.gjaku1031.pocketop.connectrace.ConnectRace.of(this).readHeldBack();
+        return h.now() ? h.usedHz() : new io.github.gjaku1031.pocketop.settings.PocketopSettings(this).monitorHz();
+    }
 
     /** 지금 붙은 모니터가 걸 수 있는 주사율 ({@link io.github.gjaku1031.pocketop.pacesetter.SlowPlug.Host}) */
     @Override public java.util.List<Integer> slowPlugRates() {

@@ -157,6 +157,8 @@
 
 | 파일 | 갈 곳 | 묶음 | 까닭 | 표시 |
 |---|---|---|---|---|
+| `Backoff` |  |  |  |  |
+| `BackoffFiles` |  |  |  |  |
 | `ClipDoor` |  |  |  |  |
 | `ConnectRace` |  |  |  |  |
 | `ConnectRaceMain` |  |  |  | `class.getName()` 으로 상주를 띄우고 찾음 |
@@ -164,6 +166,7 @@
 | `Hal` |  |  |  |  |
 | `HalFailure` |  |  |  |  |
 | `HalMode` |  |  |  |  |
+| `HeldBack` |  |  |  |  |
 | `ModePick` |  |  |  |  |
 | `QtiDisplayConfig` |  |  |  |  |
 | `RaceLoop` |  |  |  |  |

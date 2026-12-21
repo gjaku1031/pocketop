@@ -583,6 +583,12 @@
     <string name="monitor_rate_next">Applies from the next connection</string>
     <string name="monitor_rate_note">Applies from the next connection. Anything other than 60Hz needs wireless debugging</string>
     <string name="monitor_rate_missing">This monitor doesn’t offer %1$s, so it runs as connected</string>
+    <string name="monitor_rate_held">%1$s · %2$s doesn’t hold</string>
+    <string name="monitor_rate_retry">Retry refresh rate</string>
+    <string name="monitor_rate_retry_sub">%1$s from the next connection</string>
+    <string name="monitor_rate_retry_info">At %1$s the connection kept dropping and coming back, so a lower rate is used. The cable or hub may be the cause. Retry uses %1$s from the next connection</string>
+    <string name="notice_rate_held_title">Monitor can’t hold %1$s, using %2$s</string>
+    <string name="notice_rate_held_text">The connection kept dropping and coming back. The cable or hub may be the cause. Retry uses %1$s from the next connection</string>
     <string name="monitor_state">Status</string>
     <string name="monitor_name">Name</string>
     <string name="monitor_not_connected">No monitor connected</string>
@@ -1512,6 +1518,11 @@
     <string name="cmd_tile_pressed">Pressed: %1$s</string>
     <string name="cmd_monitor_status_title">Monitor status</string>
     <string name="cmd_monitor_status_desc">The connected monitor: name, resolution, refresh rate and connection state.</string>
+    <string name="cmd_monitor_held">Refresh rate lowered: %1$s didn’t hold, using %2$s (retry: pocketop monitor retry)</string>
+    <string name="cmd_monitor_retry_title">Retry the refresh rate</string>
+    <string name="cmd_monitor_retry_desc">Sets the chosen refresh rate again from the next connection, after a monitor couldn’t hold it. Forgets every remembered monitor.</string>
+    <string name="cmd_monitor_retry_done">The chosen refresh rate applies from the next connection</string>
+    <string name="cmd_monitor_retry_none">No monitor is held at a lower refresh rate</string>
     <string name="cmd_camera_status_title">Camera status</string>
     <string name="cmd_camera_status_desc">The phone camera given to Ubuntu as a webcam, the program using it, and the cameras to choose from. Frames can’t be taken out with a command.</string>
     <string name="cmd_camera_on_title">Turn on the camera</string>

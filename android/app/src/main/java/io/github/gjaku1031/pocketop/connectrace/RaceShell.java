@@ -26,12 +26,13 @@ final class RaceShell {
      * <ul>
      * <li>{@code &} 와 {@code /dev/null}: adb 연결이 끝나도 남게. 출력을 쥐고 있으면 adb shell 이 끝나지 않는다.</li>
      * <li>{@code trap '' HUP}: adbd 는 연결이 끊기면 셸에 SIGHUP 을 보낸다. 무시는 자식이 물려받는다. 세션 분리는 상주가 스스로 한다.</li>
+     * <li>끝 인자 epoch: 물러난 모니터 기억의 세대 (ADR-0075). 올리면 인자가 달라 새 상주가 옛것을 갈아 치우고, 지난 세대의 기억을 버린다.</li>
      * <li>{@code sleep 2}: 상주가 뜨고(app_process ≈0.5초) 예열을 마친 뒤에 상태를 묻는다.</li>
      * </ul>
      */
-    static String launch(String apk, int hz, int pollUs, String pkg, int pocketopUid) {
+    static String launch(String apk, int hz, int pollUs, String pkg, int pocketopUid, int epoch) {
         // 비밀은 넘기지 않는다: 패키지 이름으로 앱의 공개 키를 받고, 상주는 제 키를 스스로 만든다 (ADR-0074). Pocketop uid 는 클립보드 문이 받을 상대
-        return "trap '' HUP; " + main(apk, ConnectRaceMain.RUN + " " + hz + " " + pollUs + " " + quote(apk) + " " + quote(pkg) + " " + pocketopUid)
+        return "trap '' HUP; " + main(apk, ConnectRaceMain.RUN + " " + hz + " " + pollUs + " " + quote(apk) + " " + quote(pkg) + " " + pocketopUid + " " + epoch)
                 + " </dev/null >/dev/null 2>&1 & sleep 2; " + status(apk);
     }
 

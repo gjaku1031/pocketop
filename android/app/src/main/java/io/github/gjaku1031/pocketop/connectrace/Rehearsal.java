@@ -50,11 +50,11 @@ final class Rehearsal {
         RaceLoop loop = new RaceLoop(hal,
                 () -> new SfDump.ActiveMode(hal.active, "2560x1440", hz),
                 () -> now[0] += MS / 10,
-                () -> new RaceLoop.Hint.Seen(hal.connected, hal.connected ? "꽂힘" : "없음", ""),
+                () -> new RaceLoop.Hint.Seen(hal.connected, hal.connected ? "꽂힘" : "없음", "", null),
                 new RaceLoop.Report() {
                     @Override public void log(boolean warn, String line) { }
                     @Override public void status(String line) { if (line.startsWith("이김")) wins[0]++; }
-                }, hz, MS);
+                }, Backoff.none(hz), hz, MS);
         now[0] += loop.tick();   // 화면 없음
         for (int i = 0; i < rounds; i++) {
             hal.connected = true;
@@ -62,6 +62,7 @@ final class Rehearsal {
             // 이른 신호가 움직인 것을 고리가 보게 한 박자 지난 뒤부터: 연결 → 걸기 → 판정
             now[0] += RaceLoop.SLOW_NS;
             for (int t = 0; t < 4; t++) now[0] += loop.tick();
+            now[0] += Backoff.HOLD_NS;   // 금방 뽑은 것이 아니게 (물러나지 않게)
             hal.connected = false;
             for (int t = 0; t < 3; t++) now[0] += loop.tick();
         }

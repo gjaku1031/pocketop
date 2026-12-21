@@ -50,6 +50,7 @@ class ScreenCommandsTest {
         @Override public List<String[]> tiles() { return List.of(new String[]{"ubuntu", "우분투 데스크톱", "KDE", "on"}, new String[]{"fav:1", "빌드", "", "off"}); }
         @Override public String press(String id) { return say("press " + id); }
         @Override public String monitor() { return "모니터"; }
+        @Override public String retryRate() { return say("monitor retry"); }
     };
 
     final MediaCommands.Port media = new MediaCommands.Port() {

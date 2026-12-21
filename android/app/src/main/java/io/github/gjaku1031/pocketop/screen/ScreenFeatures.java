@@ -269,7 +269,15 @@ public final class ScreenFeatures implements CommandScreen, MonitorCommands.Port
         });
     }
 
-    @Override public String monitor() { return onMainText(() -> String.join("\n", io.github.gjaku1031.pocketop.report.AndroidReport.monitor(app))); }
+    @Override public String monitor() {
+        io.github.gjaku1031.pocketop.connectrace.HeldBack h = io.github.gjaku1031.pocketop.connectrace.ConnectRace.of(app).readHeldBack();
+        String held = h.now() ? "\n" + Texts.get(R.string.cmd_monitor_held, h.goalHz() + "Hz", h.usedHz() + "Hz") : "";
+        return onMainText(() -> String.join("\n", io.github.gjaku1031.pocketop.report.AndroidReport.monitor(app))) + held;
+    }
+
+    @Override public String retryRate() {
+        return io.github.gjaku1031.pocketop.connectrace.ConnectRace.of(app).retryRate() ? null : Texts.get(R.string.cmd_monitor_retry_none);
+    }
 
     // ================= 카메라·마이크·소리 =================
     @Override public List<String[]> cameras() {
