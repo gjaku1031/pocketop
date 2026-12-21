@@ -33,4 +33,6 @@ if [ "${KWIN_COMPOSE:-}" = O2 ]; then
   [ ! -e "$retried" ] || echo "[pocketop] 앞 데스크탑의 KWin 이 GPU 를 얻지 못해 다시 띄운 것"
   (check_gpu &)   # 괄호: KWin 의 자식으로 남지 않게
 fi
+# 폰 출력(KWin 의 둘째 출력)은 꺼 둔 채 시작한다. 켜는 것은 앱이다 (pocketop-phone-output on)
+if [ "${POCKETOP_PHONE_OUTPUT:-0}" = 1 ]; then (/usr/local/bin/pocketop-phone-output boot &); fi
 exec /usr/bin/kwin_wayland "$@"

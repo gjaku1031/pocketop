@@ -44,7 +44,9 @@ public class MouseController {
          */
         default Modal modal() { return null; }
         /**
-         * 폰 출력(폰 화면을 데스크탑의 둘째 출력으로)의 마우스 쪽. 없으면 null: 마우스는 모니터 안에서만 움직인다
+         * 폰 출력(폰 화면을 데스크탑의 둘째 출력으로)의 마우스 쪽.
+         *
+         * @return 두 출력에 걸친 마우스 자리. 없으면 null: 마우스는 모니터 안에서만 움직인다
          */
         default io.github.gjaku1031.pocketop.phoneoutput.PhoneOutputPointer phoneOutput() { return null; }
     }

@@ -829,11 +829,12 @@ void sc_layer_hdr_symbols(char *out, size_t size) {
 static void log_layer_count(void) {
     if (g_two_logged) return;
     g_two_logged = 1;
+    /* Pocketop: 모니터의 화면에 붙는 레이어만 센다. SC_LAYER_PHONE 은 폰 화면에 붙는다 */
     droiddeck_log("layer", "%d display layers in use: \"%s\" (z=%d) and \"%s\" (z=%d) above it, both children of the "
                "screen surface; the app's own views (drawer, HUD, pointer) stay above both. %d is the cap - more "
                "would push SurfaceFlinger into GPU client composition",
-               SC_LAYER_COUNT, g_layers[SC_LAYER_GAME].name, (int)g_layers[SC_LAYER_GAME].z,
-               g_layers[SC_LAYER_OVERLAY].name, (int)g_layers[SC_LAYER_OVERLAY].z, SC_LAYER_COUNT);
+               SC_LAYER_MONITOR_COUNT, g_layers[SC_LAYER_GAME].name, (int)g_layers[SC_LAYER_GAME].z,
+               g_layers[SC_LAYER_OVERLAY].name, (int)g_layers[SC_LAYER_OVERLAY].z, SC_LAYER_MONITOR_COUNT);
 }
 
 static ASurfaceControl *swap_sc_begin(struct layer *l) {
@@ -880,13 +881,15 @@ static int present_slot(struct layer *l, int idx, const int r[8], const struct d
     s->busy = 1;
     s->used_ns = now_ns(); /* Pocketop: DroidDeck #3810 */
     pthread_mutex_unlock(&g_lock);
-    apply_present_time(tx, l == &g_layers[SC_LAYER_GAME]);
+    /* Pocketop: 폰 출력은 모니터의 타임라인·늦음 판정·장 수에 끼지 않는다 (폰 화면은 제 박자로 돈다) */
+    const int phone = l == &g_layers[SC_LAYER_PHONE];
+    if (!phone) apply_present_time(tx, l == &g_layers[SC_LAYER_GAME]);
     api.txApply(tx);
     api.txDelete(tx);
     l->cur_slot = idx;
     l->cur_token = NULL;
     if (!l->shown) { l->shown = 1; droiddeck_log("layer", "%s: layer shown", l->name); }
-    g_stat_layer_frames++;
+    if (!phone) g_stat_layer_frames++;
     return 0;
 }
 
@@ -1249,57 +1252,68 @@ static void hide_layer(struct layer *l) {
 
 /* ---- Pocketop: 폰 출력 ----
  * 폰 화면의 SurfaceView 가 주는 창에 SurfaceControl 을 하나 만들어, 게스트 KWin 의 둘째 출력(WL-1)의 그림을 올린다.
- * 창은 앱 스레드가 바꾸고(sc_layer_set_phone_window) 나머지는 컴포지터 스레드가 한다. 바뀐 창은 다음 프레임에 갈아탄다. */
-static _Atomic(ANativeWindow *) g_phone_win_want;
-static _Atomic int g_phone_win_serial;
-static int g_phone_win_seen;
+ * 창은 앱 스레드가 아무 때나 바꾸고 없앤다. 그 스레드는 "바라는 창"만 바꾸고(g_phone_win_lock), 그리는 창은 컴포지터 스레드가
+ * 제 참조를 따로 쥔 채 쓴다: 앱이 창을 놓아도 컴포지터가 만지는 창은 갈아탈 때까지 살아 있다. */
+static pthread_mutex_t g_phone_win_lock = PTHREAD_MUTEX_INITIALIZER;
+static ANativeWindow *g_phone_win_want; /* 앱이 바라는 창 (참조 하나). g_phone_win_lock */
+static int g_phone_win_serial;          /* 바꾼 횟수: 주소가 같아도 새 Surface 일 수 있다. g_phone_win_lock */
+static ANativeWindow *g_phone_win;      /* 지금 그리는 창 (참조 하나). 컴포지터 스레드만 */
+static int g_phone_win_seen;            /* g_phone_win 을 받은 때의 횟수. 컴포지터 스레드만 */
 
 /**
- * 폰 출력을 그릴 창을 정한다. 아무 스레드에서나 부른다.
+ * 폰 출력을 그릴 창을 정한다. 아무 스레드에서나 부른다. 컴포지터 스레드는 다음 sc_layer_phone_take_window 에서 갈아탄다.
  * @param win ANativeWindow_fromSurface 로 얻은 창(참조 하나를 넘겨받는다). NULL 이면 폰 화면이 없다
  */
 void sc_layer_set_phone_window(ANativeWindow *win) {
-    ANativeWindow *old = atomic_exchange(&g_phone_win_want, win);
-    atomic_fetch_add(&g_phone_win_serial, 1);
-    /* 옛 창의 참조는 여기서 놓는다. 그 창에 붙어 있던 SurfaceControl 은 다음 프레임에 ensure_sc_phone 이 물린다:
-     * SurfaceControl 은 창과 따로 살아 있어 창의 참조가 먼저 없어져도 된다 */
+    pthread_mutex_lock(&g_phone_win_lock);
+    ANativeWindow *old = g_phone_win_want;
+    g_phone_win_want = win;
+    g_phone_win_serial++;
+    pthread_mutex_unlock(&g_phone_win_lock);
     if (old) ANativeWindow_release(old);
 }
 
-/** @return 폰 화면의 창이 있고 SurfaceControl 을 쓸 수 있으면 1 */
-int sc_layer_phone_ready(void) {
-    return atomic_load(&g_phone_win_want) != NULL && load_api() == 0;
+/**
+ * 앱이 바꾼 창으로 갈아탄다: 옛 창의 SurfaceControl 을 물리고, 새 창의 참조를 잡고, 옛 참조를 놓는다. 컴포지터 스레드에서.
+ * @return 그릴 창이 있으면 1. 없거나 앱이 방금 없앤 창이면(크기를 묻지 못한다) 0
+ */
+int sc_layer_phone_take_window(void) {
+    pthread_mutex_lock(&g_phone_win_lock);
+    const int changed = g_phone_win_serial != g_phone_win_seen;
+    ANativeWindow *next = g_phone_win_want;
+    if (changed && next) ANativeWindow_acquire(next);
+    g_phone_win_seen = g_phone_win_serial;
+    pthread_mutex_unlock(&g_phone_win_lock);
+    if (changed) {
+        retire_sc(layer_of(SC_LAYER_PHONE));
+        if (g_phone_win) ANativeWindow_release(g_phone_win);
+        g_phone_win = next;
+    }
+    return g_phone_win && ANativeWindow_getWidth(g_phone_win) > 0;
 }
 
 static int ensure_sc_phone(struct layer *l) {
-    if (load_api() != 0) return -1;
-    ANativeWindow *win = atomic_load(&g_phone_win_want);
-    const int serial = atomic_load(&g_phone_win_serial);
-    /* 주소가 같아도 새 Surface 일 수 있어 바뀐 횟수로 본다 */
-    if (l->sc && serial != g_phone_win_seen) { retire_sc(l); l->shown = 0; l->cur_slot = -1; l->cur_token = NULL; l->geo_valid = 0; }
-    g_phone_win_seen = serial;
-    if (!win) return -1;
-    if (!l->sc) {
-        l->sc = api.createFromWindow(win, l->name);
-        if (!l->sc) { droiddeck_log("error", "layer: ASurfaceControl_createFromWindow(%s) failed", l->name); return -1; }
-        l->win = win;
-        l->ds_applied = -1; l->md_applied = 0; l->hr_applied = -1.0f;
-        ASurfaceTransaction *tx = api.txCreate();
-        if (tx) {
-            api.setZOrder(tx, l->sc, l->z);
-            api.setVisibility(tx, l->sc, ASC_VISIBILITY_HIDE);
-            api.txApply(tx); api.txDelete(tx);
-        }
-        droiddeck_log("layer", "SurfaceControl \"%s\" created as a child of the phone screen surface", l->name);
+    if (!g_phone_win || load_api() != 0) return -1;
+    if (l->sc) return 0;
+    l->sc = api.createFromWindow(g_phone_win, l->name);
+    if (!l->sc) { droiddeck_log("error", "layer: ASurfaceControl_createFromWindow(%s) failed", l->name); return -1; }
+    l->win = g_phone_win;
+    l->ds_applied = -1; l->md_applied = 0; l->hr_applied = -1.0f;
+    ASurfaceTransaction *tx = api.txCreate();
+    if (tx) {
+        api.setZOrder(tx, l->sc, l->z);
+        api.setVisibility(tx, l->sc, ASC_VISIBILITY_HIDE);
+        api.txApply(tx); api.txDelete(tx);
     }
+    droiddeck_log("layer", "SurfaceControl \"%s\" created as a child of the phone screen surface", l->name);
     return 0;
 }
 
-/* 버퍼 전체를 폰 화면의 창 전체에 편다 (출력의 크기는 앱이 창의 비율에 맞춰 정한다) */
-static int phone_geometry(const struct layer *l, int w, int h, int r[8]) {
-    const int ww = ANativeWindow_getWidth(l->win), wh = ANativeWindow_getHeight(l->win);
-    if (w <= 0 || h <= 0 || ww <= 0 || wh <= 0) return -1;
-    r[0] = 0; r[1] = 0; r[2] = w; r[3] = h;
+/* 버퍼에서 보일 자리(src)를 폰 화면의 창 전체에 편다 (출력의 크기는 앱이 창의 비율에 맞춰 정한다) */
+static int phone_geometry(const int src[4], int r[8]) {
+    const int ww = ANativeWindow_getWidth(g_phone_win), wh = ANativeWindow_getHeight(g_phone_win);
+    if (src[2] <= 0 || src[3] <= 0 || ww <= 0 || wh <= 0) return -1;
+    r[0] = src[0]; r[1] = src[1]; r[2] = src[0] + src[2]; r[3] = src[1] + src[3];
     r[4] = 0; r[5] = 0; r[6] = ww; r[7] = wh;
     return 0;
 }
@@ -1307,68 +1321,69 @@ static int phone_geometry(const struct layer *l, int w, int h, int r[8]) {
 /**
  * 게스트가 준 AHardwareBuffer 를 복사 없이 폰 화면에 올린다 (sc_layer_present_ahb 의 폰 출력판).
  * @param ahb 올릴 버퍼
- * @param w 버퍼의 너비
- * @param h 버퍼의 높이
+ * @param src 버퍼에서 보일 자리 (x, y, 너비, 높이)
  * @param acquire_fd 게스트가 다 그렸다는 fence (없으면 -1). 이 함수가 가져간다
  * @param token 버퍼를 돌려받을 때 ahb_swapchain_layer_released 로 넘어갈 표
- * @return 0 올림, -1 못 올림 (부르는 쪽이 복사 경로로 간다)
+ * @return SC_PHONE_SHOWN, SC_PHONE_FAILED (부르는 쪽이 복사 경로로 간다)
  */
-int sc_layer_present_phone_ahb(AHardwareBuffer *ahb, int w, int h, int acquire_fd, void *token) {
+int sc_layer_present_phone_ahb(AHardwareBuffer *ahb, const int src[4], int acquire_fd, void *token) {
     struct layer *l = layer_of(SC_LAYER_PHONE);
     int r[8];
-    if (!ahb || !token || ensure_sc_phone(l) != 0 || phone_geometry(l, w, h, r) != 0) {
-        if (acquire_fd >= 0) close(acquire_fd);
-        return -1;
-    }
-    if (token == l->cur_token && l->shown) {
-        if (acquire_fd >= 0) close(acquire_fd);
-        ASurfaceTransaction *same = api.txCreate();
-        if (same) { apply_geometry(same, l, r); api.txApply(same); api.txDelete(same); }
-        return 0;
-    }
+    if (!ahb || !token || ensure_sc_phone(l) != 0 || phone_geometry(src, r) != 0) goto failed;
+    const int same = token == l->cur_token && l->shown;
     ASurfaceTransaction *tx = api.txCreate();
-    if (!tx) { if (acquire_fd >= 0) close(acquire_fd); return -1; }
+    if (!tx) goto failed;
+    if (same) {
+        if (acquire_fd >= 0) close(acquire_fd);
+        apply_geometry(tx, l, r);
+        api.txApply(tx);
+        api.txDelete(tx);
+        return SC_PHONE_SHOWN;
+    }
+    /* 다 올렸다는 알림을 먼저 건다: 못 걸면 앞 버퍼를 돌려줄 길이 없으니 올리지 않는다 */
+    if (add_complete(tx, l, l->cur_slot, l->cur_token, 0) != 0) { api.txDelete(tx); goto failed; }
     api.setBuffer(tx, l->sc, ahb, acquire_fd);
     api.setBufferTransparency(tx, l->sc, ASC_TRANSPARENCY_OPAQUE);
     apply_geometry(tx, l, r);
     if (!l->shown) api.setVisibility(tx, l->sc, ASC_VISIBILITY_SHOW);
-    if (add_complete(tx, l, l->cur_slot, l->cur_token, 0) != 0) { api.txDelete(tx); return -1; }
     api.txApply(tx);
     api.txDelete(tx);
     l->cur_slot = -1;
     l->cur_token = token;
     if (!l->shown) { l->shown = 1; droiddeck_log("layer", "%s: layer shown (zero-copy)", l->name); }
-    return 0;
+    return SC_PHONE_SHOWN;
+failed:
+    if (acquire_fd >= 0) close(acquire_fd);
+    return SC_PHONE_FAILED;
 }
 
 /**
  * 컴포지터가 가져온 그림을 폰 출력 레이어의 버퍼에 복사해 올린다 (AHardwareBuffer 가 아닌 버퍼일 때).
- * @param src 폰 출력 창의 그림
- * @return 0 올렸거나 이번 프레임은 건너뜀, -1 못 올림
+ * @param img 폰 출력 창의 그림
+ * @param src 그림에서 보일 자리 (x, y, 너비, 높이)
+ * @return SC_PHONE_SHOWN, SC_PHONE_BUSY (빈 버퍼가 없음: 다음 박자에 다시), SC_PHONE_FAILED
  */
-int sc_layer_present_phone(struct vkp_image *src) {
+int sc_layer_present_phone(struct vkp_image *img, const int src[4]) {
     struct layer *l = layer_of(SC_LAYER_PHONE);
     int r[8], wait_fd;
-    if (!src || ensure_sc_phone(l) != 0) return -1;
-    const int sw = vkp_image_width(src), sh = vkp_image_height(src);
-    if (phone_geometry(l, sw, sh, r) != 0) return -1;
-    const int idx = take_free_slot(l, sw, sh, AHB_RGBA8, &wait_fd);
-    if (idx < 0) { log_drop(l); return g_alloc_failed ? -1 : 0; }
-    if (vkp_blit_image(src, l->slots[idx].img, wait_fd) != 0) return -1;
-    if (present_slot(l, idx, r, NULL, 0) != 0) return -1;
+    if (!img || ensure_sc_phone(l) != 0 || phone_geometry(src, r) != 0) return SC_PHONE_FAILED;
+    const int iw = vkp_image_width(img), ih = vkp_image_height(img);
+    const int idx = take_free_slot(l, iw, ih, AHB_RGBA8, &wait_fd);
+    if (idx < 0) return g_alloc_failed ? SC_PHONE_FAILED : SC_PHONE_BUSY;
+    if (vkp_blit_image(img, l->slots[idx].img, wait_fd) != 0) return SC_PHONE_FAILED;
+    if (present_slot(l, idx, r, NULL, 0) != 0) return SC_PHONE_FAILED;
     if (!l->first_logged) {
         l->first_logged = 1;
-        droiddeck_log("layer", "%s: presenting %dx%d frames by copy", l->name, sw, sh);
+        droiddeck_log("layer", "%s: presenting %dx%d frames by copy", l->name, iw, ih);
     }
-    return 0;
+    return SC_PHONE_SHOWN;
 }
 
-/** 폰 출력의 레이어를 숨긴다 (폰 출력을 껐거나 그 창이 닫혔다). 컴포지터 스레드에서 부른다 */
-void sc_layer_phone_hide(void) {
-    layers_init();
-    struct layer *l = &g_layers[SC_LAYER_PHONE];
-    if (l->shown) hide_layer(l);
-}
+/** @return 폰 출력의 그림이 폰 화면에 올라가 있으면 1. 모니터의 창이 바뀌면 레이어가 모두 물러나 0 이 된다. 컴포지터 스레드에서 */
+int sc_layer_phone_shown(void) { return layer_of(SC_LAYER_PHONE)->shown; }
+
+/** 폰 출력의 레이어를 숨긴다 (폰 출력의 창이 닫혔다). 컴포지터 스레드에서 부른다 */
+void sc_layer_phone_hide(void) { hide_layer(layer_of(SC_LAYER_PHONE)); }
 
 void sc_layer_hide(void) {
     layers_init();

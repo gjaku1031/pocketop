@@ -1,4 +1,4 @@
-package io.github.gjaku1031.pocketop;
+package io.github.gjaku1031.pocketop.input;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
@@ -7,7 +7,7 @@ import android.view.KeyEvent;
 import org.junit.jupiter.api.Test;
 
 /** 폰 출력 켜고 끄기 단축키 (Ctrl+Alt+Shift+D): 데스크탑에서만 Pocketop 이 받는다 */
-public class KeyRoutePhoneOutputTest {
+class KeyRoutePhoneOutputTest {
     private static KeyRoute.Input d(boolean gui, boolean moonlight, int action, int repeat) {
         KeyRoute.Input in = new KeyRoute.Input();
         in.key = KeyEvent.KEYCODE_D;

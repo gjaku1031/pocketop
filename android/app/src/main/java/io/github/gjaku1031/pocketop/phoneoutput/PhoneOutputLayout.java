@@ -13,6 +13,19 @@ public final class PhoneOutputLayout {
     /** 폰 출력이 켜져 있다 (KWin 이 그 출력을 쓴다) */
     public final boolean enabled;
 
+    /**
+     * 배치 하나 (KWin 전체 좌표).
+     *
+     * @param monitorX 모니터 출력의 왼쪽
+     * @param monitorY 위쪽
+     * @param monitorW 너비
+     * @param monitorH 높이
+     * @param phoneX   폰 출력의 왼쪽
+     * @param phoneY   위쪽
+     * @param phoneW   너비
+     * @param phoneH   높이
+     * @param enabled  폰 출력이 켜져 있다
+     */
     public PhoneOutputLayout(int monitorX, int monitorY, int monitorW, int monitorH,
                              int phoneX, int phoneY, int phoneW, int phoneH, boolean enabled) {
         this.monitorX = monitorX; this.monitorY = monitorY; this.monitorW = monitorW; this.monitorH = monitorH;

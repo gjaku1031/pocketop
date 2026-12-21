@@ -27,7 +27,6 @@
 #include "masked_title.h" /* Pocketop: 로그의 창 제목을 두른다 (#29) */
 #include "pace_record.h" /* Pocketop: 박자 원시 기록에 내용 길의 시각을 더한다 */
 #include "sc_layer.h"
-#include "phone_layout.h" /* Pocketop: 폰 출력 (폰 화면을 둘째 출력으로) */
 #include "ahb_swapchain.h"
 #include "display_buffers.h"
 #include "viewporter-server-protocol.h"
@@ -327,15 +326,27 @@ static struct wl_list g_toplevels;
 static struct surface *g_desktop;
 /* Pocketop: 폰 출력. 폰 화면을 게스트 KWin 의 둘째 출력으로 쓴다 (우분투 데스크탑에서만).
  * KWin 은 `--output-count 2` 로 떠서 출력마다 창(xdg_toplevel)을 하나씩 만든다: 첫 창은 지금처럼 모니터로 가고,
- * 둘째 창은 여기서 골라 폰 화면의 레이어(sc_layer 의 SC_LAYER_PHONE)에 올린다. 모니터 쪽 그리기 경로는 건드리지 않는다.
- * 크기와 배치는 앱이 정해 넘긴다 (pocketop_wayland_set_phone_output). 포인터는 phone_layout 이 두 출력에 걸쳐 옮긴다 */
+ * 둘째 창은 여기서 골라 폰 화면의 레이어(sc_layer 의 SC_LAYER_PHONE)에 올린다. 모니터의 장면에는 들어가지 않고, 그 창의 새 그림은
+ * 모니터 장면을 다시 그리게 하지도 않는다 (pocketop_phone_tick). 폰 출력을 켠 적이 없으면 g_phone_surface 는 늘 NULL 이다.
+ * 크기는 앱이 정해 넘긴다 (pocketop_wayland_set_phone_output). 마우스를 두 출력 사이로 넘기는 것도 앱이다 (PhoneOutputPointer):
+ * 여기는 폰 위의 자리를 받아 KWin 의 그 창에 넣기만 한다 */
 static struct surface *g_phone_surface;
-static _Atomic int g_phone_w, g_phone_h;            /* 폰 출력의 크기 (게스트 픽셀). 0 이면 꺼짐 */
-static _Atomic int g_phone_mx, g_phone_my, g_phone_px, g_phone_py; /* KWin 전체 좌표에서 모니터·폰 출력의 왼쪽 위 */
-static struct phone_layout g_phone_layout;          /* 컴포지터 스레드만 쓴다 */
-static _Atomic int g_phone_ptr_on, g_phone_ptr_x, g_phone_ptr_y; /* 앱이 커서를 그리려고 읽는다 */
+static _Atomic int g_phone_w, g_phone_h;            /* 폰 출력의 크기 (게스트 픽셀). 0 이면 켠 적이 없다 */
+static struct { int on; double x, y; } g_phone_ptr; /* 포인터가 폰 출력 위에 있는가, 그 안의 자리(창 좌표). 컴포지터 스레드만 쓴다 */
 static int g_phone_force_motion;
-static void pocketop_phone_pointer_home(void);
+static int g_phone_dirty;                           /* 폰 출력에 새 그림이 있다. 컴포지터 스레드만 쓴다 */
+static struct wl_event_source *g_phone_timer;
+/* 폰 화면에 그림이 올라갔는가. 앱이 읽어 화면에 까닭을 보인다 (gui.GuiService 의 PHONE_* 와 같은 값) */
+enum pocketop_phone_state { PHONE_WAITING = 0, PHONE_SHOWN = 1, PHONE_FAILED = 2 };
+static _Atomic int g_phone_state;
+static void pocketop_phone_schedule(void);
+
+/* 폰 출력의 창이나 그 하위 표면인가. KWin 은 창에 검은 점 하나만 붙이고 그림은 하위 표면에 올리므로 뿌리를 봐야 한다 */
+static int pocketop_on_phone(const struct surface *s) {
+    if (!g_phone_surface) return 0;
+    for (int depth = 0; s->parent && depth < 8; depth++) s = s->parent;
+    return s == g_phone_surface;
+}
 static uint32_t *g_zorder;
 static size_t g_zorder_count;
 static struct wl_event_source *g_render_idle, *g_frame_timer;
@@ -898,7 +909,7 @@ static void map_toplevel(struct surface *s) {
     if (s->phone_out) {
         s->mapped = 1;
         wl_list_init(&s->toplevel_link);
-        schedule_render();
+        pocketop_phone_schedule();
         return;
     }
     s->mapped = 1;
@@ -1128,7 +1139,7 @@ static void take_shm(struct surface *s, struct wl_shm_buffer *shm, struct wl_res
     int64_t damaged = buffer_max > local ? buffer_max : local;
     if (damaged > area) damaged = area;
     const int64_t now = now_ns();
-    if (damaged * 16 >= area && (!g_hud_surface || now - g_hud_last_ns > 1000000000LL) &&
+    if (damaged * 16 >= area && !pocketop_on_phone(s) && (!g_hud_surface || now - g_hud_last_ns > 1000000000LL) &&
         (s == g_hud_shm || !g_hud_shm || now - g_hud_shm_ns > 1000000000LL)) {
         const struct surface *top = s;
         int scene_w, scene_h, top_w, top_h, depth = 0;
@@ -1165,9 +1176,11 @@ static void take_pixel(struct surface *s, const uint8_t bgra[4], struct wl_resou
 static void take_dmabuf(struct surface *s, struct dmabuf_buffer *b, struct wl_resource *buffer) {
     const int repeat = s->dmabuf == buffer && s->dmabuf_buf == b;
     if (!repeat) {
-        if (!s->dmabuf && s->last_dmabuf == buffer) g_pace.reattaches++;
+        if (!pocketop_on_phone(s)) { /* Pocketop: 폰 출력은 모니터의 통계에 끼지 않는다 */
+            if (!s->dmabuf && s->last_dmabuf == buffer) g_pace.reattaches++;
+            pace_note_buffer(buffer);
+        }
         s->last_dmabuf = buffer;
-        pace_note_buffer(buffer);
         drop_dmabuf(s, 1);
         pending_releases_cancel(buffer);
         s->dmabuf = buffer;
@@ -1197,7 +1210,7 @@ static void take_dmabuf(struct surface *s, struct dmabuf_buffer *b, struct wl_re
     s->buf_h = b->height;
     s->buf_alpha = (b->format & 0xff) == 'A';
     s->has_content = b->img != NULL;
-    if (!repeat) g_stat_dmabuf++;
+    if (!repeat && !pocketop_on_phone(s)) g_stat_dmabuf++; /* Pocketop */
     const int announced_now = !s->announced_vulkan;
     if (!s->announced_vulkan) {
         char name[160];
@@ -1218,7 +1231,7 @@ static void take_dmabuf(struct surface *s, struct dmabuf_buffer *b, struct wl_re
             droiddeck_log("error", "could not import GPU frames from %s (%dx%d, modifier %#llx)",
                        name, b->width, b->height, (unsigned long long)b->modifier);
     }
-    if (s != g_hud_surface && !is_steam_client_surface(s) &&
+    if (s != g_hud_surface && !is_steam_client_surface(s) && !pocketop_on_phone(s) && /* Pocketop: 게임 표면은 모니터에서만 고른다 */
         (b->img || ahb_swapchain_has_ahb(b)) &&
         (!g_hud_surface || now_ns() - g_hud_alive_ns > 1000000000LL || (!repeat && below_surface(s, g_hud_surface)) ||
          (announced_now && !below_surface(g_hud_surface, s) &&
@@ -1602,7 +1615,8 @@ static void surface_state_apply(struct surface *s, struct surface_state *st) {
         struct wl_shm_buffer *shm = buffer && !db ? wl_shm_buffer_get(buffer) : NULL;
         uint8_t pixel[4];
 
-        g_pace.replaced += feedback_discard_all(&s->feedback);
+        const unsigned replaced = feedback_discard_all(&s->feedback);
+        if (!pocketop_on_phone(s)) g_pace.replaced += replaced; /* Pocketop */
         if (!buffer) g_pace.null_attaches++;
         else if (!db) s->last_dmabuf = NULL;
 
@@ -1660,7 +1674,8 @@ static void surface_state_apply(struct surface *s, struct surface_state *st) {
         else unmap_toplevel(s);
         if (s->xdg_popup && s->mapped && s->popup_grab) g_key_target = s;
     }
-    schedule_render();
+    if (pocketop_on_phone(s)) pocketop_phone_schedule(); /* Pocketop: 폰의 새 그림으로 모니터를 다시 그리지 않는다 */
+    else schedule_render();
 }
 
 #define COMMIT_WAIT_LIMIT_MS 1000
@@ -1906,7 +1921,9 @@ static void surface_resource_destroy(struct wl_resource *r) {
     if (g_phone_surface == s) { /* Pocketop */
         g_phone_surface = NULL;
         sc_layer_phone_hide();
-        pocketop_phone_pointer_home();
+        g_phone_ptr.on = 0;
+        g_phone_dirty = 0;
+        atomic_store(&g_phone_state, PHONE_WAITING);
         droiddeck_log("phone", "phone output: its window closed");
     }
     if (g_hud_surface == s) { g_hud_surface = NULL; droiddeck_on_game_surface(NULL, NULL); }
@@ -2769,12 +2786,14 @@ static void scene_size(int *w, int *h) {
 
 static void fire_all_frames(void) {
     struct surface *s;
-    wl_list_for_each(s, &g_surfaces, link) fire_frames(&s->frames);
+    wl_list_for_each(s, &g_surfaces, link)
+        if (!pocketop_on_phone(s)) fire_frames(&s->frames); /* Pocketop: 폰 출력의 것은 pocketop_phone_tick 이 */
 }
 
 static void pace_without_output(void) {
     struct surface *s;
     wl_list_for_each(s, &g_surfaces, link) {
+        if (pocketop_on_phone(s)) continue; /* Pocketop */
         fire_frames(&s->frames);
         feedback_discard_all(&s->feedback);
     }
@@ -2852,18 +2871,86 @@ static struct surface *ahb_layer_only_candidate(int scene_w, int scene_h) {
 }
 
 
-/* Pocketop: 폰 출력의 창을 폰 화면의 레이어에 올린다. KWin 의 버퍼가 AHardwareBuffer 면 복사 없이 그대로,
- * 아니면 가져온 그림을 레이어 버퍼에 복사한다. 폰 화면(Surface)이 아직 없으면 아무것도 안 한다 */
-static void pocketop_phone_present(void) {
-    struct surface *s = g_phone_surface;
-    int r = -1;
-    if (!s || !s->mapped || !s->has_content || !sc_layer_phone_ready()) return;
-    if (s->dmabuf_buf && ahb_swapchain_has_ahb(s->dmabuf_buf)) r = ahb_swapchain_present_phone(s->dmabuf_buf);
-    if (r != 0) {
-        struct vkp_image *img = s->dmabuf_buf ? s->dmabuf_buf->img : s->shm_img;
-        if (img) r = sc_layer_present_phone(img);
+/* Pocketop: 폰 출력의 창에서 그림이 든 표면을 찾는다: 창과 하위 표면 가운데 그릴 것이 있는 가장 큰 것. KWin(6.6)은 출력 하나에
+ * 검은 점 하나짜리 창을 깔고 진짜 그림은 하위 표면에 붙인다: 창의 버퍼만 올리면 검은 화면이다.
+ * GPU 버퍼는 가져오지 못한 것(img 없음)도 고른다: 올릴 수 있는지는 pocketop_phone_present 가 정하고 까닭을 남긴다 */
+static struct surface *pocketop_phone_picture(struct surface *s, int depth) {
+    struct surface *c, *best = NULL;
+    if (s->dmabuf_buf || (s->shm_img && s->has_content && !s->black_fill)) best = s;
+    if (depth >= 8) return best;
+    wl_list_for_each(c, &s->children, child_link) {
+        struct surface *p = pocketop_phone_picture(c, depth + 1);
+        if (p && (!best || (int64_t)p->buf_w * p->buf_h > (int64_t)best->buf_w * best->buf_h)) best = p;
     }
-    if (r == 0) s->drawn = 1;
+    return best;
+}
+
+/* Pocketop: 폰 출력의 그림을 폰 화면의 레이어에 올린다. KWin 의 버퍼가 AHardwareBuffer 면 복사 없이 그대로,
+ * 아니면 가져온 그림을 레이어 버퍼에 복사한다. 못 올리는 까닭은 바뀔 때 한 번 로그에 남긴다
+ * @return 이번 그림에 대한 상태. 빈 버퍼가 없어 미뤘으면 g_phone_dirty 를 남긴다 */
+static enum pocketop_phone_state pocketop_phone_present(void) {
+    static const char *said;
+    struct surface *s = g_phone_surface, *p;
+    const char *why = NULL;
+    if (!sc_layer_phone_take_window() || !s->mapped) return PHONE_WAITING;
+    if (!(p = pocketop_phone_picture(s, 0))) return PHONE_WAITING;
+    int src[4] = {0, 0, p->buf_w, p->buf_h};
+    if (p->src_set) for (int i = 0; i < 4; i++) src[i] = (int)(p->src[i] + 0.5f);
+    struct vkp_image *img = p->dmabuf_buf ? p->dmabuf_buf->img : p->shm_img;
+    const int ahb = p->dmabuf_buf && ahb_swapchain_has_ahb(p->dmabuf_buf);
+    int r = SC_PHONE_FAILED;
+    if (!sc_layer_available()) why = "this Android has no SurfaceControl layers";
+    else if (!ahb && !img) why = "the compositor could not import KWin's buffer, and it is not an AHardwareBuffer";
+    else {
+        if (ahb) r = ahb_swapchain_present_phone(p->dmabuf_buf, src, img != NULL);
+        if (r == SC_PHONE_FAILED && img) r = sc_layer_present_phone(img, src);
+        if (r == SC_PHONE_FAILED) why = img ? "neither the zero-copy layer nor the copy took the frame" : "the display layer refused the buffer, and it cannot be copied";
+    }
+    if (why && why != said)
+        droiddeck_log("error", "phone output: nothing to show on the phone screen: %s (%dx%d%s%s)", why, p->buf_w, p->buf_h,
+                      p->dmabuf_buf ? ", " : "", p->dmabuf_buf ? vkp_modifier_name(p->dmabuf_buf->modifier) : "");
+    else if (!why && said) droiddeck_log("phone", "phone output: frames reach the phone screen again");
+    said = why;
+    if (r == SC_PHONE_BUSY) { g_phone_dirty = 1; return sc_layer_phone_shown() ? PHONE_SHOWN : PHONE_WAITING; }
+    return r == SC_PHONE_SHOWN ? PHONE_SHOWN : PHONE_FAILED;
+}
+
+/* Pocketop: 폰 출력의 표면 나무에 그림이 나갔다고(아니면 버렸다고) 알린다. 답이 없으면 KWin 은 그 출력을 더 그리지 않는다 */
+static void pocketop_phone_answer(struct surface *s, int shown, int64_t t, int depth) {
+    struct surface *c;
+    if (shown) feedback_present_all(&s->feedback, t);
+    else feedback_discard_all(&s->feedback);
+    fire_frames(&s->frames);
+    if (depth >= 8) return;
+    wl_list_for_each(c, &s->children, child_link) pocketop_phone_answer(c, shown, t, depth + 1);
+}
+
+/* Pocketop: 박자마다 (모니터 장면 뒤에) 한 번. 폰 출력에 새 그림이 있거나 레이어가 물러났으면(모니터의 창이 바뀜) 다시 올린다.
+ * 폰 화면이 없어도(화면 꺼짐) 버렸다고 답한다. 모니터의 장면과 그 통계는 건드리지 않는다 */
+static void pocketop_phone_tick(void) {
+    if (!g_phone_surface) return;
+    if (!g_phone_dirty && !(atomic_load(&g_phone_state) == PHONE_SHOWN && !sc_layer_phone_shown())) return;
+    g_phone_dirty = 0;
+    const enum pocketop_phone_state st = pocketop_phone_present();
+    atomic_store(&g_phone_state, st);
+    const unsigned presented = g_pace.presented;
+    pocketop_phone_answer(g_phone_surface, st == PHONE_SHOWN, presented_ns(now_ns()), 0);
+    g_pace.presented = presented;
+    wl_display_flush_clients(g_display);
+}
+
+static int pocketop_on_phone_timer(void *data) {
+    pocketop_phone_tick();
+    if (g_phone_dirty && g_phone_timer) wl_event_source_timer_update(g_phone_timer, 16);
+    return 0;
+}
+
+/* Pocketop: 폰 출력에 새 그림이 있다. 다음 박자(on_input_readable)가 올린다. 박자가 끊겼으면(모니터가 없음) 타이머로 */
+static void pocketop_phone_schedule(void) {
+    g_phone_dirty = 1;
+    if (!g_display || (g_last_vsync_ns && now_ns() - g_last_vsync_ns < 100000000LL)) return;
+    if (!g_phone_timer) g_phone_timer = wl_event_loop_add_timer(wl_display_get_event_loop(g_display), pocketop_on_phone_timer, NULL);
+    if (g_phone_timer) wl_event_source_timer_update(g_phone_timer, 8);
 }
 
 struct hdr_scene {
@@ -3375,7 +3462,6 @@ static void render_scene(void) {
     }
     }
     free(hs.is_hdr);
-    pocketop_phone_present(); /* Pocketop: 폰 출력의 창을 폰 화면에 */
     if (hdr_copy && rendered && droiddeck_color_hdr_open()) hdr_count_copied(&dl, hdr_copy);
     if (rendered) {
         int64_t t = presented_ns(t_scene);
@@ -3385,6 +3471,7 @@ static void render_scene(void) {
             hud_frame_shown(t);
         }
         wl_list_for_each(s, &g_surfaces, link) {
+            if (pocketop_on_phone(s)) continue; /* Pocketop */
             if (s->drawn) feedback_present_all(&s->feedback, t);
             else g_pace.undrawn += feedback_discard_all(&s->feedback);
         }
@@ -4235,30 +4322,13 @@ static int pocketop_phone_active(void) {
     return g_phone_surface && g_phone_surface->mapped && atomic_load(&g_phone_w) > 0;
 }
 
-/* Pocketop: 앱이 읽는 폰 쪽 커서 자리를 맞춘다 */
-static void pocketop_phone_publish(void) {
-    double lx = 0, ly = 0;
-    const int on = pocketop_phone_active() && g_phone_layout.on_phone;
-    if (on) phone_layout_local(&g_phone_layout, &lx, &ly);
-    atomic_store(&g_phone_ptr_x, (int)lx);
-    atomic_store(&g_phone_ptr_y, (int)ly);
-    atomic_store(&g_phone_ptr_on, on);
-}
+static void pointer_event(double x, double y, uint32_t button, int pressed);
 
-/* Pocketop: 포인터를 모니터로 돌려놓는다 (폰 출력이 사라졌을 때) */
+/* Pocketop: 포인터를 모니터로 돌려놓는다 (폰 화면이 사라졌을 때). 넘어가기 전 모니터의 자리로 */
 static void pocketop_phone_pointer_home(void) {
-    g_phone_layout.on_phone = 0;
-    pocketop_phone_publish();
-}
-
-/* Pocketop: 지금 모니터 화면의 크기와 앱이 넘긴 배치를 phone_layout 에 넣는다 */
-static void pocketop_phone_sync(int scene_w, int scene_h) {
-    struct phone_rect m = {atomic_load(&g_phone_mx), atomic_load(&g_phone_my), scene_w, scene_h};
-    struct phone_rect p = {atomic_load(&g_phone_px), atomic_load(&g_phone_py), atomic_load(&g_phone_w), atomic_load(&g_phone_h)};
-    if (memcmp(&m, &g_phone_layout.monitor, sizeof(m)) || memcmp(&p, &g_phone_layout.phone, sizeof(p))) {
-        if (!g_phone_layout.on_phone) phone_layout_place(&g_phone_layout, 0, g_ptr_x, g_ptr_y);
-        phone_layout_set(&g_phone_layout, m, p);
-    }
+    if (!g_phone_ptr.on) return;
+    g_phone_ptr.on = 0;
+    if (g_ptr_known) pointer_event(g_ptr_x, g_ptr_y, 0, 0);
 }
 
 static void pointer_input(double x, double y, int relative, uint32_t button, int pressed) {
@@ -4279,22 +4349,11 @@ static void pointer_input(double x, double y, int relative, uint32_t button, int
     if (k && k->is_lock) {
         target = k->surface;
     } else {
-        if (relative && pocketop_phone_active() && !k) {
-            /* Pocketop: 폰 출력이 있으면 두 출력에 걸쳐 옮긴다. 가장자리가 맞닿은 곳에서 넘어가고 아니면 멈춘다.
-             * 폰 위에 있는 동안 모니터 쪽 자리(g_ptr_x/y)는 넘어간 가장자리에 둔다 */
-            int w, h;
-            scene_size(&w, &h);
-            pocketop_phone_sync(w, h);
-            if (!g_phone_layout.on_phone) phone_layout_place(&g_phone_layout, 0, g_ptr_x, g_ptr_y);
-            phone_layout_move(&g_phone_layout, dx, dy);
-            if (g_phone_layout.on_phone) {
-                phone_target = g_phone_surface;
-                phone_layout_local(&g_phone_layout, &phone_x, &phone_y);
-                x = g_ptr_x; y = g_ptr_y;
-            } else {
-                phone_layout_local(&g_phone_layout, &x, &y);
-            }
-            pocketop_phone_publish();
+        if (relative && g_phone_ptr.on && pocketop_phone_active() && !k) {
+            /* Pocketop: 포인터가 폰 출력 위에 있다. 자리는 앱이 정한다 (pocketop_phone_touch). 모니터 쪽 자리(g_ptr_x/y)는 그대로 둔다 */
+            phone_target = g_phone_surface;
+            phone_x = g_phone_ptr.x; phone_y = g_phone_ptr.y;
+            x = g_ptr_x; y = g_ptr_y;
         } else if (relative) {
             int w, h;
             scene_size(&w, &h);
@@ -4303,9 +4362,8 @@ static void pointer_input(double x, double y, int relative, uint32_t button, int
             if (y < 0) y = 0;
             if (x > w - 1) x = w - 1;
             if (y > h - 1) y = h - 1;
-        } else if (g_phone_layout.on_phone) {
-            /* Pocketop: 모니터 자리를 직접 찍는 입력(터치 등)이 오면 포인터는 모니터로 돌아온다 */
-            pocketop_phone_pointer_home();
+        } else if (g_phone_ptr.on) {
+            g_phone_ptr.on = 0; /* Pocketop: 모니터 자리를 직접 찍는 입력이 오면 포인터는 모니터로 돌아온다 */
         }
         if (k) confine_clamp(k, &x, &y);
         g_ptr_x = x; g_ptr_y = y;
@@ -4725,7 +4783,7 @@ static void axis_event(int vertical120, int horizontal120, int finger) {
     struct surface *target = g_active_constraint ? g_active_constraint->surface
                            : g_desktop ? g_desktop : (g_grab ? g_grab : toplevel_at(g_ptr_x, g_ptr_y));
     /* Pocketop: 포인터가 폰 출력 위에 있으면 스크롤도 그 창으로 (초점은 이미 그 창에 있다) */
-    const int on_phone = !g_active_constraint && pocketop_phone_active() && g_phone_layout.on_phone;
+    const int on_phone = !g_active_constraint && pocketop_phone_active() && g_phone_ptr.on;
     if (on_phone) target = g_phone_surface;
     if (!target || (!finger && !vertical120 && !horizontal120)) return;
     struct wl_client *client = wl_resource_get_client(target->resource);
@@ -4830,25 +4888,36 @@ static void output_notify_mode(void) {
     g_output_announced_refresh_mhz = mhz;
 }
 
-/* Pocketop: 폰 출력의 크기·배치가 바뀌었다. 창이 있으면 새 크기를 알리고, 꺼졌으면 레이어를 숨긴다 */
+/* Pocketop: 폰 출력의 크기가 바뀌었다. 창이 있으면 새 크기를 알린다 */
 static void pocketop_phone_resized(void) {
     struct surface *s = g_phone_surface;
-    if (atomic_load(&g_phone_w) <= 0) { sc_layer_phone_hide(); pocketop_phone_pointer_home(); }
-    if (s && s->xdg_toplevel && s->toplevel_committed && atomic_load(&g_phone_w) > 0) send_toplevel_configure(s);
-    droiddeck_log("phone", "phone output: %dx%d at %d,%d (monitor at %d,%d)", atomic_load(&g_phone_w), atomic_load(&g_phone_h),
-                  atomic_load(&g_phone_px), atomic_load(&g_phone_py), atomic_load(&g_phone_mx), atomic_load(&g_phone_my));
-    schedule_render();
+    if (s && s->xdg_toplevel && s->toplevel_committed) send_toplevel_configure(s);
+    droiddeck_log("phone", "phone output: %dx%d", atomic_load(&g_phone_w), atomic_load(&g_phone_h));
     wl_display_flush_clients(g_display);
 }
 
-/* Pocketop: 폰 화면을 손가락으로 눌렀다. 포인터를 그 자리로 옮겨 왼쪽 단추로 보낸다 (action 0 누름, 1 뗌, 2 움직임).
- * x, y 는 폰 출력 안의 자리(게스트 픽셀)다 */
+/* Pocketop: 폰 화면의 창이 바뀌었다. 곧장 갈아타고(없어진 창에 그리지 않게) 쥐고 있는 그림을 다시 올린다:
+ * KWin 은 화면에 바뀐 것이 없으면 새 그림을 보내지 않으므로, 기다리면 새 창은 검은 채다 */
+static void pocketop_phone_window_changed(void) {
+    if (!sc_layer_phone_take_window()) {
+        pocketop_phone_pointer_home();
+        atomic_store(&g_phone_state, PHONE_WAITING);
+    }
+    if (g_phone_surface) pocketop_phone_schedule();
+}
+
+/* Pocketop: 마우스가 폰 출력 위에서 움직였거나 폰 화면을 손가락으로 눌렀다: 포인터를 그 자리로 옮기고 왼쪽 단추로 보낸다
+ * (action 0 누름, 1 뗌, 2 움직임). x, y 는 폰 출력의 게스트 픽셀이고, KWin 에는 그 창의 논리 크기로 바꿔 준다 */
 static void pocketop_phone_touch(int action, int x, int y) {
+    const int pw = atomic_load(&g_phone_w), ph = atomic_load(&g_phone_h);
     int w, h;
     if (!pocketop_phone_active()) return;
-    scene_size(&w, &h);
-    pocketop_phone_sync(w, h);
-    phone_layout_place(&g_phone_layout, 1, x, y);
+    surface_size(g_phone_surface, &w, &h);
+    if (w <= 0 || h <= 0) return;
+    const double lx = (double)x * w / pw, ly = (double)y * h / ph;
+    g_phone_ptr.on = 1;
+    g_phone_ptr.x = lx < 0 ? 0 : lx > w - 1 ? w - 1 : lx;
+    g_phone_ptr.y = ly < 0 ? 0 : ly > h - 1 ? h - 1 : ly;
     g_phone_force_motion = 1;
     if (action == 1) { pointer_input(0, 0, 1, 0, 0); pointer_button(BTN_LEFT, 0); }
     else pointer_input(0, 0, 1, action == 0 ? BTN_LEFT : 0, action == 0);
@@ -4914,6 +4983,7 @@ static int on_input_readable(int fd, uint32_t mask, void *data) {
         case 23: pocketop_take_front(); break;
         case 24: pocketop_phone_resized(); break;
         case 25: pocketop_phone_touch(m.p1, m.p2, m.p3); break;
+        case 26: pocketop_phone_window_changed(); break;
         default: deliver_pointer(&m); break;
         }
     }
@@ -4927,6 +4997,7 @@ static int on_input_readable(int fd, uint32_t mask, void *data) {
         wl_display_flush_clients(g_display);
     }
     if (vsync) on_vsync(vsync_ns);
+    if (vsync) pocketop_phone_tick(); /* Pocketop: 모니터가 먼저, 폰 출력은 그 뒤에 */
     return 0;
 }
 
@@ -4947,14 +5018,21 @@ void droiddeck_wayland_send_pointer(int action, int x, int y) {
     (void)n;
 }
 
-/* Pocketop: 폰 출력을 켜거나(크기 > 0) 끄고(0), KWin 전체 좌표에서의 배치를 정한다. 아무 스레드에서나 부른다.
- * 켜는 것은 데스크탑(KWin)을 띄우기 전에 불러야 둘째 창을 알아본다 */
-void pocketop_wayland_set_phone_output(int w, int h, int monitor_x, int monitor_y, int phone_x, int phone_y) {
-    atomic_store(&g_phone_mx, monitor_x); atomic_store(&g_phone_my, monitor_y);
-    atomic_store(&g_phone_px, phone_x); atomic_store(&g_phone_py, phone_y);
-    atomic_store(&g_phone_h, h > 0 ? h : 0); atomic_store(&g_phone_w, w > 0 && h > 0 ? w : 0);
+/* Pocketop: 폰 출력의 크기(게스트 픽셀)를 정한다. 아무 스레드에서나 부른다. 데스크탑(KWin)을 띄우기 전에 불러야 둘째 창을 알아본다 */
+void pocketop_wayland_set_phone_output(int w, int h) {
+    if (w <= 0 || h <= 0) return;
+    atomic_store(&g_phone_h, h); atomic_store(&g_phone_w, w);
     if (g_input_pipe[1] < 0) return;
     struct input_msg m = { 24, 0, 0, 0, 0 };
+    ssize_t n = write(g_input_pipe[1], &m, sizeof(m));
+    (void)n;
+}
+
+/* Pocketop: 폰 출력을 그릴 창을 바꾸고 컴포지터 스레드를 깨운다. 아무 스레드에서나 부른다 (win 의 참조 하나를 넘겨받는다) */
+void pocketop_wayland_set_phone_window(struct ANativeWindow *win) {
+    sc_layer_set_phone_window(win);
+    if (g_input_pipe[1] < 0) return;
+    struct input_msg m = { 26, 0, 0, 0, 0 };
     ssize_t n = write(g_input_pipe[1], &m, sizeof(m));
     (void)n;
 }
@@ -4967,11 +5045,8 @@ void pocketop_wayland_send_phone_touch(int action, int x, int y) {
     (void)n;
 }
 
-/* Pocketop: 포인터가 폰 출력 위에 있으면 1 과 그 안의 자리. 앱이 폰 화면에 커서를 그리려고 읽는다 */
-int pocketop_wayland_phone_cursor(int *x, int *y) {
-    *x = atomic_load(&g_phone_ptr_x); *y = atomic_load(&g_phone_ptr_y);
-    return atomic_load(&g_phone_ptr_on);
-}
+/* Pocketop: 폰 화면에 그림이 올라갔는가 (enum pocketop_phone_state). 앱이 읽어 화면에 까닭을 보인다 */
+int pocketop_wayland_phone_state(void) { return atomic_load(&g_phone_state); }
 
 void droiddeck_wayland_send_touch(int action, int pointer_id, int x, int y) {
     if (g_input_pipe[1] < 0) return;

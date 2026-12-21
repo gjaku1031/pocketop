@@ -5,12 +5,14 @@ import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.Path;
+import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.Surface;
 import android.view.SurfaceHolder;
 import android.view.SurfaceView;
 import android.view.View;
 import android.widget.FrameLayout;
+import android.widget.TextView;
 
 /**
  * 폰 출력이 켜져 있는 동안 폰 화면을 덮는 것: 컴포지터가 그릴 Surface, 그 위의 마우스 커서, 터치.
@@ -43,11 +45,15 @@ public final class PhoneOutputView extends FrameLayout implements SurfaceHolder.
 
     private final SurfaceView surface;
     private final CursorView cursor;
+    /** 그림이 아직 없는 까닭. 그림이 보이면 숨긴다 */
+    private final TextView message;
     private final Listener listener;
     /** 폰 출력의 크기 (게스트 픽셀): 터치와 커서의 자리를 화면 자리와 바꾸는 데 쓴다 */
     private int guestW, guestH;
 
     /**
+     * 검은 화면으로 만든다. Surface 는 화면에 붙은 뒤 {@link Listener#surface} 로 온다.
+     *
      * @param ctx      이 화면을 붙일 Activity
      * @param listener Surface 와 터치를 받을 곳
      */
@@ -58,6 +64,14 @@ public final class PhoneOutputView extends FrameLayout implements SurfaceHolder.
         surface = new SurfaceView(ctx);
         surface.getHolder().addCallback(this);
         addView(surface, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
+        message = new TextView(ctx);
+        message.setTextColor(0xffd0d0d0);
+        message.setTextSize(17);
+        message.setGravity(Gravity.CENTER);
+        message.setBackgroundColor(0xff000000);
+        int pad = Math.round(24 * ctx.getResources().getDisplayMetrics().density);
+        message.setPadding(pad, pad, pad, pad);
+        addView(message, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
         cursor = new CursorView(ctx);
         addView(cursor, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
         setKeepScreenOn(true);
@@ -72,6 +86,17 @@ public final class PhoneOutputView extends FrameLayout implements SurfaceHolder.
     public void guestSize(int w, int h) {
         guestW = w;
         guestH = h;
+    }
+
+    /**
+     * 그림 대신 보일 글을 정한다.
+     *
+     * @param why 그림이 아직 없거나 올릴 수 없는 까닭. null 이면 그림을 보인다
+     * @param how 그 아래의 끄는 법
+     */
+    public void message(String why, String how) {
+        message.setText(why == null ? "" : why + "\n\n" + how);
+        message.setVisibility(why == null ? GONE : VISIBLE);
     }
 
     /**

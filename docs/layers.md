@@ -112,6 +112,7 @@ private final CommandScreen phoneScreen;   … phoneScreen.toast(kind, text);
 | `setup` | 기능 | 설치 가이드의 단계 판단 |
 | `shellinput` | 기능 | 셸 uid 입력 상주와 메인 쪽 받기 |
 | `shellworker` | 기능 | 셸 uid 일꾼 상주와 메인 쪽 맡기기 |
+| `phoneoutput` | 기능 | 폰 화면을 데스크탑의 둘째 출력으로: 켜고 끄기, 크기, 두 출력에 걸친 마우스 자리 |
 | `terminal` | 기능 | 폰 터미널의 엔진과 셸 |
 | `update` | 기능 | 앱 업데이트 |
 | `usage` | 기능 | 폰 사용량, 배터리 |

@@ -33,9 +33,9 @@ pocketop remote close
 
 | 묶음 | 명령 |
 |---|---|
-| 읽기 (폰의 기록·개인 정보를 돌려주지 않는 상태) | `help`, `status`, `settings list`·`settings get`, `update status`, `ubuntu status`, `stream status`, `pacesetter status`, `remote status`, `capture status`, `tile list`, `monitor status`, `camera status`·`mic status`·`audio status`, `job list`, `wine status` |
+| 읽기 (폰의 기록·개인 정보를 돌려주지 않는 상태) | `help`, `status`, `settings list`·`settings get`, `update status`, `ubuntu status`, `stream status`, `pacesetter status`, `remote status`, `capture status`, `second-screen status`, `tile list`, `monitor status`, `camera status`·`mic status`·`audio status`, `job list`, `wine status` |
 | 알림·통로 | `notify`(제목 앞에 "서버 dev:"), `remote close` |
-| 바꾸기 (일을 잃지 않고, 폰에 창을 띄우지 않고, 폰이 밖으로 붙지 않는 것) | `settings set`·`settings reset`(아래의 열쇠 빼고), `stream set`, `pacesetter apply`, `desktop open`, `stream open`·`stream close`, `terminal close`, `camera off`·`mic off`, `audio use`·`audio volume`, `side`, `job stop`, `ubuntu replace stop`, `developer off` |
+| 바꾸기 (일을 잃지 않고, 폰에 창을 띄우지 않고, 폰이 밖으로 붙지 않는 것) | `settings set`·`settings reset`(아래의 열쇠 빼고), `stream set`, `pacesetter apply`, `desktop open`, `stream open`·`stream close`, `terminal close`, `second-screen off`, `camera off`·`mic off`, `audio use`·`audio volume`, `side`, `job stop`, `ubuntu replace stop`, `developer off` |
 
 허용 표시는 선언에 둔다. 표시를 달 수 없는 선언이 있다: 폰 허용이 필요한 명령(`dangerous`·`asksItself`·등급 개발자 옵션 + 폰에서 허용)과 경로 인자(`Command.path`/`optPath`)가 있는 명령이다. 달면 선언할 때 오류가 나고, 시험 `FromServerTest` 가 허용 목록을 못 박고 표시 없는 모든 명령이 서버에서 끝 8 인지 돈다. 새 명령이 경로·주소를 글 인자로 받으면 같은 시험이 잡는다(인자 이름·설명).
 
@@ -51,7 +51,7 @@ pocketop remote close
 | `ubuntu refresh`·`ubuntu desktop install`·`wine finish` | 오래 도는 설치·갱신이고 데스크톱을 닫을 수 있다 (일을 잃는다) |
 | `stream pc remove`·`stream session quit` | 사람이 맺은 짝을 지우거나 PC 의 게임 세션을 끝낸다 |
 | `pacesetter wireless remind` | 폰에 무선 디버깅 알림을 띄운다 |
-| `desktop close`·`terminal open`·`capture mouse`·`capture keyboard`·`quit`·`tile press`·`open` | 사람의 화면·입력을 빼앗거나 저장 안 한 일을 잃게 한다. 명령 타일은 셸 명령을 돌리고, `open` 은 사람이 로그인한 브라우저에 서버가 고른 주소를 띄운다 |
+| `desktop close`·`terminal open`·`second-screen on`·`capture mouse`·`capture keyboard`·`quit`·`tile press`·`open` | 사람의 화면·입력을 빼앗거나 저장 안 한 일을 잃게 한다. 명령 타일은 셸 명령을 돌리고, `open` 은 사람이 로그인한 브라우저에 서버가 고른 주소를 띄운다 |
 | `favourite remove`·`tile icon-reset` | 되돌릴 수 없이 사람이 만든 것을 지운다 |
 
 ### 서버에서 바꾸지 못하는 설정 열쇠

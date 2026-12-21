@@ -19,6 +19,7 @@
 | 기능 | 하는 일 | 화면의 자리 | 명령 | 등급 |
 |---|---|---|---|---|
 | 폰 터미널 열고 닫기 | 폰 화면에 로컬 셸을 연다. 닫아도 셸은 돈다 | 홈 › 폰 터미널 타일, 터미널의 뒤로 | `terminal open` · `terminal close` | 개발자 옵션 |
+| 폰을 둘째 화면으로 | 폰 화면을 우분투 데스크톱의 둘째 화면으로 쓴다: 창을 끌어다 놓고 마우스가 넘어간다. 처음 켤 때는 데스크톱을 다시 연다. 데스크톱을 닫거나 모니터를 빼면 꺼진다 | 홈의 빈칸을 눌러 넣은 타일, Ctrl+Alt+Shift+D, 폰의 뒤로 | `second-screen on` · `second-screen off` · `second-screen status` | 개발자 옵션 · 늘 |
 | 우분투 데스크톱 열기 | 모니터에 우분투 데스크톱을 띄운다. 꺼 둔 데스크톱은 다시 띄운다 | 홈 › 우분투 데스크톱 타일 | `desktop open` | 개발자 옵션 |
 | 게임 스트리밍 타일 | 모니터를 게임 스트리밍으로 바꾸고 마지막 PC 에 연결한다 | 홈 › 게임 스트리밍 타일 | `stream open` | 개발자 옵션 |
 | Pocketop 종료 | Pocketop 과 우분투를 통째로 끈다 (긴 작업 중에는 막는다) | 홈 › 종료 타일 | `quit` | 개발자 옵션 |
@@ -182,6 +183,6 @@
 
 서버의 입구는 기본 거부다 ([REMOTE](REMOTE.md)): 허용 목록의 명령만 폰 우분투에서와 같은 등급으로 되고, 나머지는 끝 코드 8 로 거절한다. 폰에서 허용이 필요한 명령은 서버에서 늘 안 되고, `settings set`·`settings reset` 은 업데이트 채널·자동 시작·언어·기준 화면·주사율과 켜려면 허용이 필요한 열쇠를 거절한다.
 
-서버에서 되는 명령: `help` · `status` · `notify` · `settings list` · `settings get` · `settings set` · `settings reset` · `update status` · `ubuntu status` · `ubuntu replace stop` · `stream status` · `stream set` · `pacesetter status` · `pacesetter apply` · `developer off` · `remote close` · `remote status` · `desktop open` · `stream open` · `stream close` · `terminal close` · `capture status` · `tile list` · `monitor status` · `camera status` · `camera off` · `mic status` · `mic off` · `audio status` · `audio use` · `audio volume` · `side` · `job list` · `job stop` · `wine status`
+서버에서 되는 명령: `help` · `status` · `notify` · `settings list` · `settings get` · `settings set` · `settings reset` · `update status` · `ubuntu status` · `ubuntu replace stop` · `stream status` · `stream set` · `pacesetter status` · `pacesetter apply` · `developer off` · `remote close` · `remote status` · `desktop open` · `stream open` · `stream close` · `terminal close` · `second-screen off` · `second-screen status` · `capture status` · `tile list` · `monitor status` · `camera status` · `camera off` · `mic status` · `mic off` · `audio status` · `audio use` · `audio volume` · `side` · `job list` · `job stop` · `wine status`
 
-화면이나 입력을 빼앗는 명령(`desktop open`·`desktop close`·`stream open`·`terminal open`·`capture mouse`·`capture keyboard`·`quit`·`tile press`·`open`)은 화면 밖 입구마다 1분에 5번까지다. 넘으면 1분 동안 끝 코드 7. 우분투 프로그램의 `xdg-open`(브라우저로 주소 열기)도 우분투 입구의 같은 한도를 탄다.
+화면이나 입력을 빼앗는 명령(`desktop open`·`desktop close`·`stream open`·`terminal open`·`second-screen on`·`capture mouse`·`capture keyboard`·`quit`·`tile press`·`open`)은 화면 밖 입구마다 1분에 5번까지다. 넘으면 1분 동안 끝 코드 7. 우분투 프로그램의 `xdg-open`(브라우저로 주소 열기)도 우분투 입구의 같은 한도를 탄다.

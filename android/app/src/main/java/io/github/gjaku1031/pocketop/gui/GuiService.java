@@ -43,7 +43,12 @@ public class GuiService extends Service {
      * 데스크탑에서 복사한 글 (UTF-8 바이트), 브라우저 앞으로 끝남, 데스크탑 상태 ({@link #DESKTOP_UP} 등),
      * 앞으로 낸 확장의 모니터 앱이 창을 띄웠다 (그 실행 표시)
      */
-    static final int T_GUEST_CURSOR = 1, T_GUEST_CLIPBOARD = 2, T_BROWSER_SHOWN = 3, T_DESKTOP_STATE = 4, T_FRONT_SHOWN = 5;
+    static final int T_GUEST_CURSOR = 1, T_GUEST_CLIPBOARD = 2, T_BROWSER_SHOWN = 3, T_DESKTOP_STATE = 4, T_FRONT_SHOWN = 5, T_PHONE_STATE = 6;
+    /**
+     * 폰 출력의 상태 (T_PHONE_STATE). 지금 데스크탑에 둘째 출력이 없음 / 그림을 기다림 / 폰 화면에 보임 / 올릴 수 없음 (까닭은 wayland.log).
+     * 뒤의 셋은 컴포지터의 {@code enum pocketop_phone_state} 와 같은 수
+     */
+    public static final int PHONE_ABSENT = -1, PHONE_WAITING = 0, PHONE_SHOWN = 1, PHONE_FAILED = 2;
     /**
      * {@link #T_DESKTOP_STATE} 의 값: 데스크탑이 떴다(중첩 KWin 이 wayland-1 에서 받는다), 띄우는 중(처음이든 끝나서 다시든),
      * 잇달아 끝나 그만 띄움 ({@link DesktopRestarts}). 모니터 안내(MonitorNotice)가 읽는다
@@ -128,6 +133,7 @@ public class GuiService extends Service {
                         // 새로 붙은 메인은 앞과 데스크탑을 처음 값으로 안다. 다르면 이 뒤에 오는 원하는 상태가 바꾼다 (GuiLink)
                         setFront("");
                         setDesktopWanted(true);
+                        sendPhoneState(true);   // 데스크탑이 떴다는 말보다 먼저: 메인이 그 말을 듣고 둘째 출력이 있는지 본다
                         // 메인 프로세스가 새로 붙었다 (다시 떴을 수 있다): 이미 뜬 데스크탑이면 알린다. 안 뜬 것은 뜰 때 알린다
                         if (desktop.up()) sendDesktopState(DESKTOP_UP);
                         return true;
@@ -191,32 +197,33 @@ public class GuiService extends Service {
     // ================= 폰 출력 (폰 화면을 데스크탑의 둘째 출력으로) =================
     private static final String PHONE_PREFS = "gui-phone-output", PHONE_KEY = "size";
 
+    /** 지금 데스크탑을 출력 둘로 띄웠다 */
+    private volatile boolean phoneDesk;
+    /** 메인 프로세스에 마지막으로 알린 상태. 새로 붙은 메인은 {@link #PHONE_ABSENT} 로 안다 (this) */
+    private int phoneTold = PHONE_ABSENT;
+
     /**
-     * 메인 프로세스가 넘긴 폰 출력의 크기와 배치 ("너비 높이 모니터x 모니터y 폰x 폰y", 게스트 픽셀·KWin 전체 좌표)를
-     * 컴포지터에 넣고, 크기는 이 프로세스의 설정 파일에 남긴다: 다음에 데스크탑을 띄울 때 메인의 말보다 먼저 알아야
-     * KWin 을 출력 둘로 띄우고 둘째 창을 알아본다 ({@link #phoneOutputKnown})
+     * 메인 프로세스가 넘긴 폰 출력의 크기를 컴포지터에 넣고 이 프로세스의 설정 파일에 남긴다: 다음에 데스크탑을 띄울 때 메인의 말보다
+     * 먼저 알아야 KWin 을 출력 둘로 띄우고 둘째 창을 알아본다 ({@link #phoneOutputKnown}). 메인은 폰 출력을 켤 때만 넘긴다
      *
-     * @param spec 숫자 여섯. 모자라거나 숫자가 아니면 버린다
+     * @param spec "너비 높이" (게스트 픽셀). 꼴이 틀리면 버린다
      */
     private void setPhoneOutput(String spec) {
         int[] v = phoneSpec(spec);
-        if (v == null) return;
-        WaylandCompositor.nativeSetPhoneOutput(v[0], v[1], v[2], v[3], v[4], v[5]);
-        getSharedPreferences(PHONE_PREFS, MODE_PRIVATE).edit().putString(PHONE_KEY, v[0] + " " + v[1] + " 0 0 0 0").apply();
+        if (v == null) { Log.w(TAG, "폰 출력: 모르는 크기 '" + spec + "'"); return; }
+        WaylandCompositor.nativeSetPhoneOutput(v[0], v[1]);
+        android.content.SharedPreferences p = getSharedPreferences(PHONE_PREFS, MODE_PRIVATE);
+        String now = v[0] + " " + v[1];
+        // commit: 처음 켤 때는 바로 뒤에 이 프로세스를 내린다. apply 는 디스크에 쓰기 전에 돌아온다
+        if (!now.equals(p.getString(PHONE_KEY, null)) && !p.edit().putString(PHONE_KEY, now).commit())
+            Log.w(TAG, "폰 출력: 크기를 저장하지 못함");
     }
 
-    /** @return 글을 숫자 여섯으로. 아니면 null */
+    /** @return 글을 너비와 높이로. 꼴이 틀리면 null */
     private static int[] phoneSpec(String spec) {
-        if (spec == null) return null;
-        String[] f = spec.trim().split(" ");
-        if (f.length != 6) return null;
-        int[] v = new int[6];
-        try {
-            for (int i = 0; i < 6; i++) v[i] = Integer.parseInt(f[i]);
-        } catch (NumberFormatException e) {
-            return null;
-        }
-        return v[0] > 0 && v[1] > 0 ? v : null;
+        if (spec == null || !spec.matches("[1-9][0-9]{0,4} [1-9][0-9]{0,4}")) return null;
+        String[] f = spec.split(" ");
+        return new int[] {Integer.parseInt(f[0]), Integer.parseInt(f[1])};
     }
 
     /**
@@ -227,8 +234,30 @@ public class GuiService extends Service {
     private boolean phoneOutputKnown() {
         int[] v = phoneSpec(getSharedPreferences(PHONE_PREFS, MODE_PRIVATE).getString(PHONE_KEY, null));
         if (v == null) return false;
-        WaylandCompositor.nativeSetPhoneOutput(v[0], v[1], v[2], v[3], v[4], v[5]);
+        WaylandCompositor.nativeSetPhoneOutput(v[0], v[1]);
         return true;
+    }
+
+    /**
+     * 폰 출력의 상태가 바뀌었으면 메인 프로세스에 알린다. 박자 스레드가 박자마다, 데스크탑을 띄우는 스레드가 띄울 때,
+     * Binder 스레드가 메인이 붙을 때 부른다. 폰 출력을 켠 적이 없으면 정수 하나를 견주고 끝난다
+     *
+     * @param fresh 메인이 새로 붙었다: 앞에 알린 것은 없던 것으로 친다
+     */
+    private synchronized void sendPhoneState(boolean fresh) {
+        if (fresh) phoneTold = PHONE_ABSENT;
+        int state = phoneDesk ? WaylandCompositor.nativePhoneState() : PHONE_ABSENT;
+        if (state == phoneTold) return;
+        IBinder to = cursorWatcher;
+        if (to == null) return;
+        Parcel d = Parcel.obtain();
+        try {
+            d.writeInt(state);
+            if (to.transact(T_PHONE_STATE, d, null, IBinder.FLAG_ONEWAY)) phoneTold = state;
+        } catch (Exception e) {   // 메인 프로세스가 죽었다: 새로 붙을 때 다시 알린다
+            Log.w(TAG, "폰 출력 상태 알림 실패", e);
+            if (cursorWatcher == to) cursorWatcher = null;
+        } finally { d.recycle(); }
     }
 
     private void attach(Surface s, int w, int h, OutputRefresh hz) {
@@ -671,6 +700,7 @@ public class GuiService extends Service {
                         WaylandCompositor.nativeVsync(data.getFrameTimeNanos());
                         sendGuestCursor();
                         sendFrontShown();
+                        sendPhoneState(false);
                         ch.postVsyncCallback(this);
                     }
                 });
@@ -681,6 +711,7 @@ public class GuiService extends Service {
                     WaylandCompositor.nativeVsync(t);
                     sendGuestCursor();
                     sendFrontShown();
+                    sendPhoneState(false);
                     ch.postFrameCallback(this);
                 }
             });
@@ -803,7 +834,9 @@ public class GuiService extends Service {
             ProcessBuilder pb = LinuxRuntime.process("/usr/bin/bash", "-c", "exec /usr/local/bin/pocketop-desktop " + w + " " + h);
             guestEnv(pb);
             // 폰 출력을 켠 적이 있으면 KWin 을 출력 둘로 (pocketop-desktop.sh). 둘째 출력은 pocketop-phone-output 이 켜고 끈다
-            if (phoneOutputKnown()) pb.environment().put("POCKETOP_PHONE_OUTPUT", "1");
+            phoneDesk = phoneOutputKnown();
+            sendPhoneState(false);
+            if (phoneDesk) pb.environment().put("POCKETOP_PHONE_OUTPUT", "1");
             pb.redirectErrorStream(true);
             pb.redirectOutput(new File(new File(getFilesDir(), "gui"), "app.log"));
             Process p = pb.start();
