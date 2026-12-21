@@ -7,8 +7,8 @@ import java.util.concurrent.Semaphore;
 import java.util.function.BooleanSupplier;
 
 /**
- * 일꾼 상주의 문이 연결을 받는 차례. 하나씩 받는다(메모리 정리와 SF 덤프가 겹치지 않게). 모니터 문제의 기록({@link WorkerVerb#DISPLAY_LOG})만 차례를 비켜 준다:
- * 길면 6초라, 그 사이 모니터를 뽑으면 화면 풀기가 그만큼 늦는다. 안드로이드 클래스를 쓰지 않는다 (JVM 시험).
+ * 일꾼 상주의 문이 연결을 받는 차례. 하나씩 받는다(메모리 정리와 SF 덤프가 겹치지 않게). 모니터 문제의 기록과 폰 패널 끄고 켜기({@link WorkerVerb#yields})만 차례를 비켜 준다:
+ * 길면 6초와 11초라, 그 사이 모니터를 뽑으면 화면 풀기가 그만큼 늦는다. 안드로이드 클래스를 쓰지 않는다 (JVM 시험).
  */
 final class DoorTurns {
     /** 연결 하나를 끝까지 맡는 쪽 */
@@ -75,7 +75,7 @@ final class DoorTurns {
      */
     static WorkerDoor.Jobs passing(WorkerDoor.Jobs jobs, Runnable pass) {
         return r -> {
-            if (r.verb() == WorkerVerb.DISPLAY_LOG) pass.run();
+            if (r.verb().yields()) pass.run();
             return jobs.run(r);
         };
     }

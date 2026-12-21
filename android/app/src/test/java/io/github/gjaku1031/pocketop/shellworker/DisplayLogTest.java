@@ -33,7 +33,7 @@ class DisplayLogTest {
     };
 
     private Map<DisplayLog.Part, List<String>> collect() {
-        return DisplayLog.parse(new WorkerJobs(phone, "/a.apk", "io.example.app", 10123, 34, () -> { }).run(WorkerRequest.of(WorkerVerb.DISPLAY_LOG)).out());
+        return DisplayLog.parse(new WorkerJobs(phone, "/a.apk", "io.example.app", 10123, 34, () -> { }, null).run(WorkerRequest.of(WorkerVerb.DISPLAY_LOG)).out());
     }
 
     private static String line(int n, String tag, String text) { return String.format("12-22 10:20:30.%03d  1000  12  12 I %s: %s\n", n, tag, text); }

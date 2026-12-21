@@ -47,6 +47,9 @@ public enum WorkerVerb {
 
     WorkerVerb(int perWindow) { this.perWindow = perWindow; }
 
+    /** @return 하는 동안 다른 부탁을 받는다 ({@link DoorTurns}). 패널 쪽은 {@code panel.PanelDesk} 가 제 차례를 지킨다 */
+    boolean yields() { return this == DISPLAY_LOG || this == PANEL_OFF || this == PANEL_ON; }
+
     /** @return 답이 몇 초 걸리는 일이다 (앱이 더 오래 기다린다) */
     boolean slow() { return this == TRIM || this == PANEL_OFF || this == PANEL_ON; }
 
