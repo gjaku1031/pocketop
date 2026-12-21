@@ -35,7 +35,7 @@ PARTICLE = re.compile(r"(?:[A-Za-z0-9][A-Za-z0-9.+_\-]*|%\d\$[sd]|%[sd]|\$\{?\w+
 HAP = re.compile(r"[가-힣](니다|니까)[.!]?$")   # 확인창 제목의 '~하시겠습니까?' 는 된다
 LABEL_KEY = re.compile(r"(_title|_label|_button|_tab|_chip|_name)$|^home_")
 SENTENCE_OK_KEY = re.compile(r"(error|fail|confirm|ask|warn|wrong|denied|_q$|_question)", re.I)
-PROPER = {"Pocketop", "Ubuntu", "Claude", "Code", "Moonlight", "Apollo", "Wi-Fi", "VPN", "PC", "Chrome", "Ghostty", "KWin", "Android",
+PROPER = {"Pocketop", "AppImage", "AppImages", "Ubuntu", "Claude", "Code", "Moonlight", "Apollo", "Wi-Fi", "VPN", "PC", "Chrome", "Ghostty", "KWin", "Android",
           "Google", "Samsung", "DeX", "Mac", "Linux", "GPU", "USB", "SSH", "KakaoTalk", "LibreOffice", "Wine", "Termux", "Hz",
           "CPU", "HDMI", "ADB", "OK", "ID", "URL", "API", "KDE", "Plasma", "GitHub", "Windows", "Bluetooth", "Kakao", "Steam",
           "Sunshine", "Firefox", "Play", "Store", "One", "UI", "Codex", "Tailscale", "Hangover", "Breeze", "Office",

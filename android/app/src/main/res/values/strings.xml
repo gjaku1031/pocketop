@@ -1697,4 +1697,12 @@
     <string name="cmd_debug_bad_area">Unknown diagnostic word: %1$s (%2$s)</string>
     <string name="cmd_input_real_meta">The real path does not take meta: it can trigger Android system shortcuts</string>
     <string name="cmd_input_real_waiting">A phone approval request is waiting: not typing on the real path until it is answered</string>
+    <string name="cmd_appimage_open_title">Open an AppImage</string>
+    <string name="cmd_appimage_open_desc">Ask on the desktop whether to run the AppImage, the same as opening it in the file manager. It is unpacked once under ~/.local/share/pocketop/appimages and can be added to the menu. The desktop must be running, and only arm64 (type 2) AppImages work.</string>
+    <string name="cmd_appimage_open_path">AppImage file in Ubuntu (a relative path starts from the home folder)</string>
+    <string name="cmd_appimage_list_title">Unpacked AppImages</string>
+    <string name="cmd_appimage_list_desc">Each unpacked AppImage on a line: id, name, whether it is in the menu, size, original file.</string>
+    <string name="cmd_appimage_remove_title">Remove an unpacked AppImage</string>
+    <string name="cmd_appimage_remove_desc">Remove its menu entry and unpacked files. The AppImage file and the program’s own settings and data stay. Refused while the program is running.</string>
+    <string name="cmd_appimage_remove_id">id shown by `appimage list`</string>
 </resources>

@@ -1,0 +1,9 @@
+# AppImage 를 여는 자리 (ADR-0077). 원본: 저장소 guest/assets/linux/pocketop-appimage.desktop (앱이 데스크탑을 켤 때마다 덮어씀)
+[Desktop Entry]
+Type=Application
+Name=AppImage launcher
+Name[ko]=AppImage 실행
+Exec=/usr/local/bin/pocketop-appimage open %f
+Icon=application-x-executable
+MimeType=application/x-pocketop-appimage;
+NoDisplay=true

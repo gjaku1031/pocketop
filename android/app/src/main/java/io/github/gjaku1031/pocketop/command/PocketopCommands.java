@@ -180,7 +180,7 @@ public final class PocketopCommands {
                     @Override public void set(boolean on) { developer(on); }
                     @Override public boolean on() { return settings().developer(); }
                 },
-                notifier, remote, phoneScreen.ports()));
+                notifier, remote, phoneScreen.ports(), io.github.gjaku1031.pocketop.guest.GuestAppImages::run));
     }
 
     /** 옛 판의 MCP 서버가 쓰던 소켓과 토큰 (ADR-0070 으로 없앰): 게스트의 /run/pocketop 에 남은 것을 치운다 */

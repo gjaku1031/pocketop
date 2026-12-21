@@ -234,6 +234,8 @@ Wine   2단계 끝에 함께 ─▶ pocketop-wine-install / 이미 데스크탑�
 
 **웹**: 게스트가 연 주소는 `pocketop-open` → `@pocketop-open` 소켓 → `web/GuestOpen` → `web/BrowserOpen` 을 거쳐 데스크탑 기본 브라우저의 새 탭이 된다 (`pocketop-browser` → `xdg-open`). 앱은 데스크탑 세션 밖에 있어서, 지킴이가 세션 안에서 남긴 `/run/pocketop/pocketop-session-env` 를 읽고 연다.
 
+**AppImage** (`pocketop-appimage`, [ADR-0077](adr/0077-appimage-unpacked-once.md)): Dolphin·`xdg-open` 은 파일 형식 `application/x-pocketop-appimage`(`pocketop-appimage.xml`)로 알아보고 `pocketop-appimage.desktop` 을 부른다. 명령 `appimage …` 은 `command/AppImageCommands` → `guest/GuestAppImages` 로 같은 스크립트를 부른다. 묻고(kdialog) → 풀고(`unsquashfs`, `~/.local/share/pocketop/appimages`) → `AppRun` 을 띄운다. 시험은 `tools/rootfs/appimage-test.py`.
+
 **클립보드** (`clip/ClipboardHub`): 폰 클립보드를 가운데 두고 데스크탑과 스트림 PC 를 잇는다. 데스크탑 쪽은 게스트의 클립보드 다리(`pocketop-clip-bridge.py`)가 Pocketop 의 컴포지터와 KWin 사이를 잇고, 지킴이가 띄우고 되살린다 ([F-170](FINDINGS.md#f-170)). 안드로이드는 앞에 있는 앱에게만 클립보드를 읽히므로, 다른 앱이 앞인 채 모니터에서 일하는 동안은 셸의 경주 상주가 듣고 알린다 (`ClipAway`, [ADR-0079](adr/0079-clipboard-watch-while-behind.md)). PC 의 글은 바뀜을 알려 주지 않아, 스트리밍을 떠날 때와 앱이 포커스를 다시 얻을 때 가져온다. 데스크탑의 암호 관리자가 비밀로 표시한 글은 표시째 폰까지 나른다. 클립보드의 글을 로그·파일·보고에 적는 길을 만들지 않는다.
 
 **위젯** (`widget/`, [ADR-0045](adr/0045-widgets-engine-parts-and-layout.md), [ADR-0069](adr/0069-app-features-and-ubuntu-features.md)): 폰 화면 오른쪽 칸과 머리줄 끝의 값. 무엇을 어떤 차례로 보일지는 앱이 정해 둔 구성이다 (`BuiltinWidgets.SIDE`). 설정에서는 오른쪽 칸을 열고 닫기만 한다(`PocketopSettings.SIDE_COLUMN`). 닫으면 그 칸의 위젯은 엔진에 넘어가지 않고, 머리줄에 시계와 배터리가 나오며(`BuiltinWidgets.WITHOUT_SIDE`), 타일 격자가 화면 전체를 쓴다(`TileLayout`, 자리는 `HomeSlots.Area` 의 다른 열쇠).

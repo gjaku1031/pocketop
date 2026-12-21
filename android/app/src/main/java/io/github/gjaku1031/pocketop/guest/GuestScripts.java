@@ -8,7 +8,7 @@ import java.util.List;
  */
 public final class GuestScripts {
     /**
-     * 앱이 rootfs 에 까는 스크립트 하나.
+     * 앱이 rootfs 에 까는 스크립트(나 데스크탑이 읽는 설정) 하나.
      *
      * @param asset 원본: 저장소 guest/assets/linux 의 이름 (assets/linux 로 묶인다)
      * @param at    rootfs 안 자리
@@ -24,7 +24,9 @@ public final class GuestScripts {
             // 원격 통로 (docs/REMOTE.md): 사람이 pocketop remote open 으로 열 때 앱이 띄운다 (remote/AndroidRemote). 서버에는 위의 pocketop 을 놓는다
             new Script("pocketop-remote", "usr/local/bin/pocketop-remote"),
             // 즐겨찾기 타일의 앱 목록·앱 열기·명령 (favourite/AndroidFavouritePort)
-            new Script("pocketop-favourite.py", "usr/local/lib/pocketop/pocketop-favourite.py"));
+            new Script("pocketop-favourite.py", "usr/local/lib/pocketop/pocketop-favourite.py"),
+            // AppImage 열기·목록·지우기 (ADR-0077, GuestAppImages). 데스크탑에서는 아래의 .desktop 이 부른다
+            new Script("pocketop-appimage", "usr/local/bin/pocketop-appimage"));
 
     /** 컴포지터가 뜰 때마다 (gui/GuiService) */
     public static final List<Script> DESKTOP = List.of(
@@ -40,6 +42,9 @@ public final class GuestScripts {
             new Script("pocketop-kwin.sh", "usr/local/bin/pocketop-kwin"),
             // 폰 출력 (폰 화면을 데스크탑의 둘째 출력으로): KWin 의 둘째 출력을 켜고 끄고 배치를 앱에 알린다
             new Script("pocketop-phone-output.sh", "usr/local/bin/pocketop-phone-output"),
+            // 파일 관리자와 xdg-open 이 AppImage 를 pocketop-appimage 로 열게: 파일 형식과 여는 프로그램
+            new Script("pocketop-appimage.desktop", "usr/local/share/applications/pocketop-appimage.desktop"),
+            new Script("pocketop-appimage.xml", "usr/local/share/mime/packages/pocketop-appimage.xml"),
             // 클립보드 다리: Pocketop 합성기(wayland-0) ↔ 중첩 KWin(wayland-1). pocketop-desktop.sh 가 세션 autostart 로 띄운다
             new Script("pocketop-clip-bridge.py", "usr/local/bin/pocketop-clip-bridge"));
 

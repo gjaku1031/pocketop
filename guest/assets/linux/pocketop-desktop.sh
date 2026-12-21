@@ -61,6 +61,8 @@ drop_desktop_term() {
 drop_desktop_term
 # Chrome 의 실행 항목: 앱 0.5.4 까지 앱이 앱의 pocketop-chrome 을 가리키게 쓰던 것을 치운다. Pocketop 은 Chrome 을 깔지 않는다 (결정 105)
 grep -qs '^Exec=/usr/local/bin/pocketop-chrome' $A/google-chrome.desktop && rm -f $A/google-chrome.desktop
+# AppImage 의 파일 형식 (ADR-0077): 앱이 켤 때마다 놓는 pocketop-appimage.xml 을 형식 목록에 넣는다
+update-mime-database /usr/local/share/mime >/dev/null 2>&1
 # 데스크탑 안 프로그램이 BROWSER 로 여는 주소는 바로 기본 브라우저로 (데스크탑 밖 게스트의 BROWSER 는 pocketop-open: 앱이 받아 모니터를 데스크탑으로 바꾼다, #355)
 export BROWSER=/usr/local/bin/pocketop-browser
 kwriteconfig6 --file plasma-localerc --group Formats --key LANG "${LANG:-C.UTF-8}"

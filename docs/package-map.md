@@ -227,6 +227,7 @@
 | `GuestNameProtocol` |  |  |  | 상류에서 옴 |
 | `GuestNames` |  |  |  | 상류에서 옴 |
 | `GuestNameServer` |  |  |  | 상류에서 옴 |
+| `GuestAppImages` |  |  |  |  |
 | `GuestScripts` |  |  |  |  |
 | `GuestSize` |  |  |  |  |
 | `GuestSocket` |  |  |  |  |
