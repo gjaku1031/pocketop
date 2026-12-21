@@ -185,16 +185,16 @@ final class PacesetterFlow {
     }
 
     /**
-     * 강제 지정을 읽기만 한다 (뽑고 몇 초 뒤의 기록). 상주에 닿지 않으면 셸 길
+     * 강제 지정을 읽기만 한다 (뽑고 몇 초 뒤의 기록). 상주로만 한다: 기록 한 줄 때문에 무선 디버깅에 새로 붙지 않는다
      *
      * @param look 읽은 것을 {@link Look#before} 로 받는다
+     * @return 상주에 닿아 읽어 보았다
      */
-    void peek(Look look) {
-        ResidentJob job = (sf, t) -> {
+    boolean peek(Look look) {
+        return viaResident((sf, t) -> {
             read(sf, look);
             return done(t, PacesetterStatus.OFF, null);
-        };
-        if (viaResident(job) == null) connected((u, t, port) -> job.run(adb(u, t), t));
+        }) != null;
     }
 
     /** 푸는 앞뒤로 SF 에서 읽은 것을 받는 쪽 ({@link UnplugRecord}) */

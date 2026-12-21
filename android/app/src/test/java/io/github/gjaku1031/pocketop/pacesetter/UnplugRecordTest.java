@@ -67,6 +67,16 @@ class UnplugRecordTest {
         assertFalse(stored.contains("→"), stored);
     }
 
+    @Test void 몇_초_뒤의_읽기는_상주가_없으면_셸에_붙지_않고_건너뛴다() {
+        // 셸 길(첫 인자)이 null 이라 붙으려 하면 던진다
+        PacesetterFlow none = new PacesetterFlow(null, new PacesetterFlow.Resident() {
+            @Override public boolean alive() { return false; }
+            @Override public WorkerDoor.Reply call(WorkerRequest r) { return new WorkerDoor.Reply(false, 0, "", "없음"); }
+        });
+        UnplugRecord r = unplugged(PacesetterStatus.APPLIED);
+        assertFalse(none.peek(r.later()));
+    }
+
     @Test void 최근_세_번만_남긴다() {
         for (int n = 0; n < 5; n++) {
             UnplugRecord r = unplugged(PacesetterStatus.APPLIED);
