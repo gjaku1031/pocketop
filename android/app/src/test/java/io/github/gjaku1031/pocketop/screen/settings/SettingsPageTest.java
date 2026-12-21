@@ -327,6 +327,9 @@ class SettingsPageTest {
         Row usb = row(PocketopSettings.WIRELESS_USE, values(Map.of(PocketopSettings.WIRELESS_USE, "on"), false, false,
                 new SettingsPage.Connection(true, Pairing.PAIRED, PacesetterStatus.APPLIED)));
         assertFalse(usb.info().contains("USB 디버깅이 꺼진 폰에서는"), "USB 디버깅이 켜져 있으면 말하지 않는다");
+        assertFalse(ready.info().contains("잠깐 켬"), "USB 디버깅이 꺼져 있으면 스스로 끄지 않으니 '끄고 잠깐 켬' 을 말하지 않는다");
+        assertFalse(off.info().contains("잠깐 켬"), "사람이 끈 뒤에도 같다");
+        assertTrue(usb.info().contains("잠깐 켬"), "USB 디버깅이 켜져 있으면 스스로 끄기를 말한다");
         TestTexts.use("en");
         try {
             assertEquals("Ready", row(PocketopSettings.WIRELESS_USE, values(Map.of(PocketopSettings.WIRELESS_USE, "on"), false, false,

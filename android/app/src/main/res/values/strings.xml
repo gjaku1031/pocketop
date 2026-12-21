@@ -835,7 +835,8 @@
     <string name="settings_developer_sub">Development and testing features. While on, programs in Ubuntu, connected computers and other apps can use pocketop commands to change Pocketop’s settings, Ubuntu and updates. Asks for a warning and your confirmation to turn on</string>
     <string name="settings_skip">Skip the fingerprint check</string>
     <string name="settings_skip_sub">Test builds only. Turns off when the app restarts</string>
-    <string name="settings_wireless_use_on">Also turns on the phone’s wireless debugging. Keeps desktop apps running and enables high refresh rate. Once shell helpers start, wireless debugging is turned off for security and only turned on briefly to restart them. Turned back on after a restart</string>
+    <string name="settings_wireless_use_on">Also turns on the phone’s wireless debugging. Keeps desktop apps running and enables high refresh rate</string>
+    <string name="settings_wireless_use_on_auto_off">Once shell helpers start, wireless debugging is turned off for security and only turned on briefly to restart them. Turned back on after a restart</string>
     <string name="settings_wireless_use_off">Also turns off the phone’s wireless debugging. Desktop apps may be closed unless the program limit is lifted (on Android 14 and later, “Disable child process restrictions” in developer options is the recommended way). The monitor runs at its default rate</string>
     <string name="settings_pair">Pairing</string>
     <string name="settings_pair_done">Paired</string>
@@ -846,7 +847,7 @@
     <string name="settings_wireless_enter_code">Enter the 6-digit code in the notification</string>
     <string name="settings_wireless_ready">Ready</string>
     <string name="settings_wireless_kept_off">Ready · wireless debugging kept off</string>
-    <string name="settings_wireless_usb_info">With USB debugging off, wireless debugging stays on (with both off, Android stops the shell helpers)</string>
+    <string name="settings_wireless_usb_info">With USB debugging off, wireless debugging stays on (with both off, Android stops the shell helpers). Turned back on once after a restart; if you turn it off, it stays off</string>
     <string name="settings_info_show">Show description</string>
     <string name="settings_info_hide">Hide description</string>
     <string name="settings_pair_sub">Opens Developer options. With Wi-Fi on, open Wireless debugging &gt; “Pair device with pairing code” and enter the 6-digit code in Pocketop’s notification</string>
