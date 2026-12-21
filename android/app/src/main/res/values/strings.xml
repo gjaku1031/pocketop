@@ -217,7 +217,7 @@
     <string name="ask_wait_allow">%1$s (allow on the phone)</string>
     <string name="ask_wait_secret">%1$s (enter on the phone)</string>
     <string name="backup_waiting">Waiting for the backup password on the phone</string>
-    <string name="backup_export_desc">Export settings, app files (game streaming pairing keys and so on) and all of Ubuntu as one password-encrypted file in Download/Pocketop on the phone (/sdcard/Download/Pocketop/ in the guest). Takes a few minutes and closes the Ubuntu desktop. Never pass the password as an argument: the user enters it twice in a window in Pocketop on the phone.</string>
+    <string name="backup_export_desc">Export settings, app files (game streaming pairing keys and so on) and all of Ubuntu as one password-encrypted file in Download/Pocketop on the phone (/sdcard/Download/Pocketop/ in the guest when phone files are on). Takes a few minutes and closes the Ubuntu desktop. Never pass the password as an argument: the user enters it twice in a window in Pocketop on the phone.</string>
     <string name="backup_import_desc">Import settings, app files and Ubuntu from a Pocketop backup file (.pocketopbak): the current Ubuntu and settings are replaced and Pocketop restarts. Nothing is replaced until the whole file has been unpacked and checked, so a failure leaves everything as it was. The user enters the password in a window in Pocketop on the phone.</string>
     <string name="update_install_desc">Install the downloaded Pocketop version. The Android install prompt opens on the phone (if it does not, open Pocketop on the phone and tap Install) and the user must tap Update. Installing restarts Pocketop and ends terminal and desktop sessions: tell the user first.</string>
 
@@ -307,7 +307,7 @@
     <string name="backup_password_again">Backup password again</string>
     <string name="backup_password_again_hint">The same password again</string>
     <string name="backup_password_differs">Not exported because the two passwords didn’t match. Call this again</string>
-    <string name="backup_saved">Backup saved: %1$s (/sdcard/Download/Pocketop/ in the guest). It can’t be opened without the password</string>
+    <string name="backup_saved">Backup saved: %1$s (phone’s Download/Pocketop). It can’t be opened without the password</string>
     <string name="backup_import_title">Import Pocketop backup</string>
     <string name="backup_import_arg">Guest path of the backup file (leave empty for the newest backup in Download/Pocketop)</string>
     <string name="backup_password">Backup password</string>
@@ -319,7 +319,7 @@
 
     <!-- 파일로 주고받는 명령의 설명과 답 (command/FileCommands) -->
     <string name="file_settings_export_title">Export settings</string>
-    <string name="file_settings_export_desc">Write Pocketop settings and game streaming settings (quality and paired PCs) to one JSON file (ssh keys are not included). path is a guest path (phone storage is /sdcard/…).</string>
+    <string name="file_settings_export_desc">Write Pocketop settings and game streaming settings (quality and paired PCs) to one JSON file (ssh keys are not included). path is a guest path (phone storage is /sdcard/…, when “Use phone files in Ubuntu” is on).</string>
     <string name="file_settings_export_arg">Guest path of the file to write (for example ~/pocketop-settings.json)</string>
     <string name="file_settings_exported">Settings exported: %1$s (size in bytes: %2$d)</string>
     <string name="file_settings_import_title">Import settings</string>
@@ -393,7 +393,7 @@
     <string name="log_empty">Nothing logged (%1$s)</string>
     <string name="log_cut">(earlier lines left out: %1$d — raise lines or narrow it down with grep)</string>
     <string name="log_export_title">Export logs</string>
-    <string name="log_export_desc">Save the same content as “Report a problem” (device, monitor, changed settings, the last 30 minutes of the app log, Ubuntu logs) as one file in the phone’s Download/Pocketop folder. Passwords, addresses and names are hidden. The guest sees it in /sdcard/Download/Pocketop/.</string>
+    <string name="log_export_desc">Save the same content as “Report a problem” (device, monitor, changed settings, the last 30 minutes of the app log, Ubuntu logs) as one file in the phone’s Download/Pocketop folder. Passwords, addresses and names are hidden. The guest sees it in /sdcard/Download/Pocketop/ when phone files are on.</string>
     <string name="log_exported">Logs saved: %1$s (review before sharing)</string>
 
     <!-- 기준 화면 명령의 설명과 답 (command/PacesetterCommands, PocketopCommands) -->
@@ -1582,7 +1582,7 @@
     <string name="cmd_media_idle">Not in use</string>
     <string name="cmd_media_user">In use: %1$s</string>
     <string name="cmd_media_changed">%1$s → %2$s</string>
-    <string name="cmd_media_use_command">%1$s can turn on a camera or microphone, so a command sets it only with %2$s (allowed on the phone). Turning off is fine</string>
+    <string name="cmd_media_use_command">%1$s opens part of the phone to Ubuntu, so a command sets it only with %2$s (allowed on the phone). Turning off is fine</string>
     <string name="cmd_audio_status_title">Sound status</string>
     <string name="cmd_audio_status_desc">Media volume and the sound output devices of the sound page. The chosen one has *. The desktop volume is the same as the media volume.</string>
     <string name="cmd_audio_volume_now">Volume: %1$d</string>
@@ -1650,7 +1650,7 @@
     <string name="cmd_shot_title">Screenshot</string>
     <string name="cmd_shot_desc">Save the monitor or phone screen as PNG in phone storage. With shell access (wireless debugging paired) the whole screen, which can include other apps; without it, only Pocketop’s own window. Allowed on the phone each time.</string>
     <string name="cmd_shot_screen">monitor or phone (default monitor)</string>
-    <string name="cmd_shot_path">Where to save: a file name.png in /sdcard/Pictures/Pocketop/shots/ (default: an automatic name there)</string>
+    <string name="cmd_shot_path">Where to save: a file name.png in /sdcard/Pictures/Pocketop/shots/ (default: an automatic name there). Without shell access and with phone files off, it goes to /tmp/pocketop-shots/ in Ubuntu</string>
     <string name="cmd_shot_screen_bad">Not a screen: %1$s (monitor, phone)</string>
     <string name="cmd_shot_path_bad">Can’t save there: %1$s (only name.png directly in %2$s: letters, digits, . _ -)</string>
     <string name="cmd_shot_no_monitor">No monitor to capture</string>
@@ -1706,4 +1706,24 @@
     <string name="cmd_appimage_remove_desc">Remove its menu entry and unpacked files. The AppImage file and the program’s own settings and data stay. If the AppImage file is gone or changed, this deletes the only copy, so the phone asks first. Refused while the program is running.</string>
     <string name="cmd_appimage_remove_ask">AppImage id %1$s: the original file is gone or changed, so this deletes the only copy. This can’t be undone. The program’s settings and data stay.</string>
     <string name="cmd_appimage_remove_id">id shown by `appimage list`</string>
+    <!-- 우분투에서 폰 파일 쓰기 (phonefiles, ADR-0078) -->
+    <string name="setting_phone_files">Use phone files in Ubuntu</string>
+    <string name="settings_phone_files_sub">When on, every program in Ubuntu can read, change and delete the files on your phone (downloads, photos, documents). They are in “Phone files” in the file manager, or /sdcard in the terminal.\n\nApplies when you reopen the desktop or open a new terminal. Turning it off keeps the Android permission, so a few programs may still reach the files. To block access completely, turn off the file permission in Android settings › Apps › Pocketop › Permissions</string>
+    <string name="phone_files_place">Phone files</string>
+    <string name="phone_files_is_on">On: phone files are at /sdcard in Ubuntu</string>
+    <string name="phone_files_is_off">Off: Ubuntu can’t see phone files</string>
+    <string name="phone_files_is_off_granted">Off: Ubuntu doesn’t show phone files. The Android permission is still allowed (Android settings › Apps › Pocketop › Permissions)</string>
+    <string name="phone_files_turned_on">Phone files are on. Reopen the desktop, or open a new terminal, to see them at /sdcard</string>
+    <string name="phone_files_turned_off">Phone files are off. A desktop or terminal that is already open sees them until you reopen it</string>
+    <string name="phone_files_turned_off_granted">Phone files are off. A desktop or terminal that is already open sees them until you reopen it. To block access completely, turn off the permission in Android settings › Apps › Pocketop › Permissions</string>
+    <string name="phone_files_denied">Still off: Android didn’t get permission for files. If no window appeared, allow it in Android settings › Apps › Pocketop › Permissions, then turn it on again</string>
+    <string name="phone_files_no_answer">Still off: no answer in the Android permission window. Open Pocketop on the phone and turn it on again</string>
+    <string name="phone_files_needed">Phone storage can’t be used while “Use phone files in Ubuntu” is off. Turn it on in Settings (pocketop phone-files on), or use a path in Ubuntu</string>
+    <string name="cmd_phone_files_status_title">Phone files status</string>
+    <string name="cmd_phone_files_status_desc">Whether Ubuntu can use the files on the phone. Shown as off when the Android permission is gone.</string>
+    <string name="cmd_phone_files_on_title">Use phone files in Ubuntu</string>
+    <string name="cmd_phone_files_on_desc">Show the phone’s downloads, photos and documents at /sdcard in Ubuntu, like the switch in Settings. Every program in Ubuntu can then read, change and delete them. Allowed on the phone each time; Android also asks for its file permission.</string>
+    <string name="cmd_phone_files_on_warn">Until you turn it off, every program in Ubuntu can read, change and delete the files on your phone (turn off: pocketop phone-files off)</string>
+    <string name="cmd_phone_files_off_title">Stop using phone files in Ubuntu</string>
+    <string name="cmd_phone_files_off_desc">Stop showing phone files in Ubuntu. An open desktop or terminal changes when you reopen it. The Android permission stays.</string>
 </resources>

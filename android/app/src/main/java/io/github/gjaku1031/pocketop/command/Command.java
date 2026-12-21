@@ -80,6 +80,7 @@ public final class Command {
     private String description = "";
     private final List<Param> params = new ArrayList<>();
     private boolean dangerous, asksItself, inTurn, fromServer, paths, takesScreen, adbOnly;
+    private boolean freeByHand;
     private Grade grade;
     private String cli;
     private Run run = Run.NOW;
@@ -236,6 +237,14 @@ public final class Command {
     public Command dangerous() { dangerous = true; if (grade == null) grade = Grade.PHONE; serverStillOk(); return this; }
 
     /**
+     * {@link #dangerous} 이지만 폰 화면에서 사람이 스위치를 누른 것({@link Call#byHand})에는 묻지 않는다: 누른 것이 곧 허용이고, 몸통이 안드로이드의
+     * 권한 창을 따로 띄우는 켜기에만 쓴다. 게스트·adb 에서 부르면 그대로 묻는다.
+     *
+     * @return 이 선언 (이어 적기)
+     */
+    public Command freeByHand() { freeByHand = true; return this; }
+
+    /**
      * 등급을 정한다. 명령마다 꼭 정한다 ({@link Commands#add} 가 빠진 것을 막는다).
      * {@link Grade#PHONE} 은 {@link #dangerous} 와 같다: 둘 중 하나만 적어도 된다.
      * @param g 등급 (null 이 아니다)
@@ -347,9 +356,9 @@ public final class Command {
 
     /**
      * @param call 이 부름
-     * @return 코어가 폰 허용을 받아야 하는가 ({@link #dangerous} 이고 스스로 묻지 않거나, {@link #asksWhen} 이 참)
+     * @return 코어가 폰 허용을 받아야 하는가 ({@link #dangerous} 이고 스스로 묻지 않거나 (사람이 누른 {@link #freeByHand} 는 빼고), {@link #asksWhen} 이 참)
      */
-    boolean asksPhone(Call call) throws Exception { return dangerous && !asksItself || asks != null && asks.now(call); }
+    boolean asksPhone(Call call) throws Exception { return dangerous && !asksItself && !(freeByHand && call.byHand()) || asks != null && asks.now(call); }
 
     /** @return 쓰는 법 한 줄: {@code settings set <key> <value>} (꼭 줄 인자는 {@code <>}, 안 줘도 되는 것은 {@code []}) */
     public String usage() {

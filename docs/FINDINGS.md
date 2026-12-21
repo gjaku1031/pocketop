@@ -434,6 +434,14 @@
   - Go 서버의 긴 이름에는 여전히 파일이 보이지 않는다(`stat` 은 '없음'). 붙는 것은 된다. 산 Go 서버의 이름을 지우고 바로 같은 이름에 또 여는 것은 `EADDRINUSE` 다.
   - `sendmmsg` 에 준 유닉스 소켓 경로는 바꾸지 않는다. 쓰는 프로그램을 찾지 못했다.
 
+<a id="f-179"></a>
+### F-179. 저장소 권한을 선언하면 앱이 만든 파일도 경로로 열지 못하고, 받으면 묶지 않은 `/sdcard` 도 우분투에 보인다
+우분투에서 폰 파일 쓰기([ADR-0078](adr/0078-phone-files-in-ubuntu.md))를 만들며 안드로이드 17 의 AOSP 소스(`android17-release`)와 진짜 훅으로 확인했다. 폰에서 잰 것이 아니다.
+- targetSdk 28 인 앱은 READ·WRITE_EXTERNAL_STORAGE 를 받으면 공용 폴더 전체를 경로로 읽고 쓴다 (`SoftRestrictedPermissionPolicy` 의 `OP_LEGACY_STORAGE`, MediaProvider 의 `shouldBypassFuseRestrictions`). 제조사가 고친 폰은 다를 수 있다.
+- 권한을 **선언만 하고 받지 않으면** 앞보다 좁아진다. 선언하지 않은 앱은 제가 만든 파일을 경로로 열 수 있지만, 선언한 앱은 옛 규칙을 따라 EACCES 를 받는다. MediaStore 로는 제 파일이 그대로 열린다. 그래서 앱이 내보낸 파일은 MediaStore 로 연다 (`phonefiles/PhoneStorage`).
+- 훅은 `/sdcard` 와 `/storage` 를 안드로이드의 경로로 보고 rootfs 로 바꾸지 않는다 (상류 `hook/paths.c` 의 `is_android_host_path`). 묶기를 빼도 폰의 파일이 보이고, rootfs 에 `sdcard` 폴더가 있으면 `--one-file-system` 을 준 백업 tar 가 폰의 파일을 담는다.
+- 대처: 두 이름을 늘 rootfs 의 것으로 묶어 가린다 (`guest/PhoneBind`). 시험은 `tools/hook-build/test/phone-files-test.sh`.
+
 <a id="f-168"></a>
 ### F-168. 프롬프트와 파이썬의 현재 폴더가 폰의 긴 경로로 나온다
 - 증상: Konsole 의 프롬프트가 `~` 대신 `/data/user/0/…/files/linuxfs/home/ubuntu` 다. `env -u PWD bash -c pwd`, 파이썬의 `os.getcwd()` 도 같다 (v0.4.0 까지). 터미널이 `PWD` 를 넘기면 셸이 그 값을 믿어 드러나지 않는다.

@@ -51,6 +51,21 @@ final class TestCatalog {
                 @Override public void shown(String host, long until) { remoteDid.add("shown " + host); }
                 @Override public void hidden() { remoteDid.add("hidden"); }
             });
+    /** 안드로이드의 저장소 권한: 지금 있는가, 권한 창의 답 (null 이면 답이 오지 않는다), 창을 띄운 수 */
+    boolean storageGranted;
+    Boolean storageAnswer = true;
+    int storageAsked;
+    final io.github.gjaku1031.pocketop.phonefiles.PhoneFilesSwitch phoneFiles = new io.github.gjaku1031.pocketop.phonefiles.PhoneFilesSwitch(
+            new io.github.gjaku1031.pocketop.phonefiles.PhoneFilesSwitch.Port() {
+                @Override public boolean stored() { return "on".equals(stored.get("phoneFiles")); }
+                @Override public void store(boolean on) { stored.put("phoneFiles", on ? "on" : "off"); }
+                @Override public boolean granted() { return storageGranted; }
+                @Override public boolean ask() {
+                    storageAsked++;
+                    if (storageAnswer != null) storageGranted = storageAnswer;
+                    return storageAnswer != null;
+                }
+            });
     final Commands commands = new Commands(c -> CommandCatalog.fill(c, ports()), new Gate(from -> developer));
 
     @SuppressWarnings("unchecked")
@@ -80,7 +95,7 @@ final class TestCatalog {
                     @Override public void set(boolean on) { devSwitch.add(on ? "켬" : "끔"); }
                     @Override public boolean on() { return developer; }
                 },
-                new Notifier(notifyPhone, flood), remote,
+                new Notifier(notifyPhone, flood), remote, phoneFiles,
                 new ScreenPorts(empty(MonitorCommands.Port.class), empty(MediaCommands.Port.class), empty(HomeCommands.Port.class), empty(WorkCommands.Port.class), empty(InputCommands.Port.class), empty(DebugCommands.Port.class)), empty(AppImageCommands.Port.class));
     }
 

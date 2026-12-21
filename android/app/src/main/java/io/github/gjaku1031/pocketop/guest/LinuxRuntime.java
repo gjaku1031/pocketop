@@ -302,7 +302,7 @@ public final class LinuxRuntime {
         File wl = new File(app.getFilesDir(), ".wayland-rt");
         wl.mkdirs();
         b.add(wl.getPath() + ":/run/pocketop");
-        if (new File("/storage/emulated/0").isDirectory()) b.add("/storage/emulated/0:/sdcard");
+        PhoneBind.hide(root(), b);   // 앱이 돌리는 백업 tar·설치·지우기 스크립트에는 폰 폴더가 없어야 한다. 보이는 것은 bindPhoneFiles 만
         b.add(r + "/etc/droiddeck/hostname:/proc/sys/kernel/hostname");
         gpuBinds(b);
         // 앱은 PCI 목록을 못 읽는다: libpci 가 그때 exit(1) 해서 Chrome 의 GPU 프로세스가 죽었다
@@ -473,6 +473,15 @@ public final class LinuxRuntime {
     }
 
     /**
+     * 사용자가 쓰는 프로그램(데스크탑·즐겨찾기)에만 폰 폴더를 묶는다. 앱이 돌리는 명령에는 부르지 않는다 ({@link PhoneBind}).
+     *
+     * @param env {@link #process} 가 채운 환경 (제자리에서 고친다)
+     */
+    public static void bindPhoneFiles(Map<String, String> env) {
+        env.computeIfPresent(PhoneBind.VARIABLE, (k, v) -> PhoneBind.add(v, io.github.gjaku1031.pocketop.phonefiles.PhoneFiles.on(app)));
+    }
+
+    /**
      * 폰 터미널 셸의 환경: {@link #envMap} 에 기기 언어를 얹고, 스크립트 글의 언어({@link GuestLanguage#VARIABLE})는 뺀다.
      *
      * @param program 띄울 실행 파일의 절대 게스트 경로
@@ -485,6 +494,7 @@ public final class LinuxRuntime {
         System.arraycopy(extra, 0, all, 1, extra.length);
         List<String> out = new ArrayList<>();
         Map<String, String> e = envMap(program, all);
+        bindPhoneFiles(e);
         e.remove(GuestLanguage.VARIABLE);   // 터미널 글은 영어만 (결정 128): 터미널에서 돌린 Pocketop 스크립트는 영어로 찍는다
         for (Map.Entry<String, String> kv : e.entrySet()) out.add(kv.getKey() + "=" + kv.getValue());
         return out.toArray(new String[0]);

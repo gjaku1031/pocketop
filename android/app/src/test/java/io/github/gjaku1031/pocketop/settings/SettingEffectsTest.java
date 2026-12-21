@@ -100,7 +100,7 @@ class SettingEffectsTest {
         if (!SettingEffects.keys().contains(PocketopSettings.TERM_THEME)) missing.add(PocketopSettings.TERM_THEME);
         assertEquals(List.of(), missing);
         for (String k : SettingEffects.keys()) {
-            if (List.of(PocketopSettings.AUTO_START, PocketopSettings.HOME_TILES, PocketopSettings.DESKTOP_PAGE_TILES, PocketopSettings.HOME_TILES_WIDE, PocketopSettings.DESKTOP_PAGE_TILES_WIDE, PocketopSettings.FAVOURITES, PocketopSettings.TILE_ICONS, PocketopSettings.SIDE_COLUMN).contains(k)) continue;   // 바꿀 때 할 일이 없다: 폰을 켤 때, 듣는 쪽(폰 화면)이 다시 그릴 때 읽는다
+            if (List.of(PocketopSettings.AUTO_START, PocketopSettings.HOME_TILES, PocketopSettings.DESKTOP_PAGE_TILES, PocketopSettings.HOME_TILES_WIDE, PocketopSettings.DESKTOP_PAGE_TILES_WIDE, PocketopSettings.FAVOURITES, PocketopSettings.TILE_ICONS, PocketopSettings.SIDE_COLUMN, PocketopSettings.PHONE_FILES).contains(k)) continue;   // 바꿀 때 할 일이 없다: 폰을 켤 때, 듣는 쪽(폰 화면)이 다시 그릴 때, 우분투의 프로그램을 띄울 때 읽는다
             did.clear();
             SettingEffects e = new SettingEffects(apps);
             e.attach(screen);

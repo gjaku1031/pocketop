@@ -626,6 +626,10 @@ public class GuiService extends Service {
     /** 게스트 GUI 앱 환경 (Wayland, 소리, 한글) */
     private void guestEnv(ProcessBuilder pb) {
         java.util.Map<String, String> e = pb.environment();
+        LinuxRuntime.bindPhoneFiles(e);
+        // 파일 관리자 옆 목록의 폰 폴더: pocketop-desktop.sh 가 이 이름으로 넣고, 꺼져 있어 비었으면 뺀다 (pocketop-phone-place)
+        e.put("POCKETOP_PHONE_PLACE", io.github.gjaku1031.pocketop.phonefiles.PhoneFiles.on(this)
+                ? io.github.gjaku1031.pocketop.text.Texts.get(io.github.gjaku1031.pocketop.R.string.phone_files_place) : "");
         e.put("XDG_RUNTIME_DIR", "/run/pocketop");
         e.put("WAYLAND_DISPLAY", "wayland-0");
         e.put("XDG_SESSION_TYPE", "wayland");

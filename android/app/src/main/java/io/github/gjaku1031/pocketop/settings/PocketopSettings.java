@@ -85,6 +85,11 @@ public final class PocketopSettings {
      */
     public static final String SHELL_INPUT = "shellInput";
     /**
+     * 우분투에서 폰 파일 쓰기 ({@code phonefiles.PhoneFiles}). 기본 끔. 켜짐은 이 값이 on 이고 안드로이드의 저장소 권한도 있을 때다:
+     * 읽는 쪽은 이 값만 보지 말고 {@code PhoneFiles.on} 을 부른다. 명령으로 켜는 것은 {@code phone-files on} 뿐이다 ({@link AskToTurnOn})
+     */
+    public static final String PHONE_FILES = "phoneFiles";
+    /**
      * 셸 상주가 다 살아 있으면 무선 디버깅을 스스로 끈다 ({@code pacesetter.WirelessAutoOff}, PRD 결정 131). USB 디버깅이 켜진 폰에서만.
      * 기본 켬이고 화면에 줄이 없다: 끄는 것은 명령 {@code settings set wirelessAutoOff off} 뿐이다 (adb 로 디버깅하는 개발자, 등급은 개발자 옵션).
      * 값을 저장한 적 없는 폰은 기본값을 따르고, 저장한 폰은 그 값을 따른다
@@ -260,6 +265,7 @@ public final class PocketopSettings {
             new Choice(LANGUAGE, R.string.settings_language, new String[]{"auto", "en", "ko"},
                     new Object[]{R.string.settings_language_auto, Locale.ENGLISH.getDisplayLanguage(Locale.ENGLISH), Locale.KOREAN.getDisplayLanguage(Locale.KOREAN)}, "auto"),
             new Choice(SHELL_INPUT, R.string.setting_shell_input, new String[]{"on", "off"}, new Object[]{R.string.setting_on, R.string.setting_off}, "off"),
+            new Choice(PHONE_FILES, R.string.setting_phone_files, new String[]{"on", "off"}, new Object[]{R.string.setting_on, R.string.setting_off}, "off"),
             new Choice(WIRELESS_AUTO_OFF, R.string.setting_wireless_auto_off, new String[]{"on", "off"}, new Object[]{R.string.setting_on, R.string.setting_off}, "on"),
             new Choice(WIRELESS_USE, R.string.setting_wireless_use, new String[]{"on", "off"}, new Object[]{R.string.setting_on, R.string.setting_off}, "on"),
             new Choice(AUTO_START, R.string.setting_auto_start, new String[]{"on", "off"}, new Object[]{R.string.setting_on, R.string.setting_off}, "on"),

@@ -45,6 +45,8 @@ public final class GuestScripts {
             // 파일 관리자와 xdg-open 이 AppImage 를 pocketop-appimage 로 열게: 파일 형식과 여는 프로그램
             new Script("pocketop-appimage.desktop", "usr/local/share/applications/pocketop-appimage.desktop"),
             new Script("pocketop-appimage.xml", "usr/local/share/mime/packages/pocketop-appimage.xml"),
+            // 파일 관리자 옆 목록의 폰 폴더 ('우분투에서 폰 파일 쓰기', phonefiles/PhoneFiles)
+            new Script("pocketop-phone-place.py", "usr/local/lib/pocketop/pocketop-phone-place.py"),
             // 클립보드 다리: Pocketop 합성기(wayland-0) ↔ 중첩 KWin(wayland-1). pocketop-desktop.sh 가 세션 autostart 로 띄운다
             new Script("pocketop-clip-bridge.py", "usr/local/bin/pocketop-clip-bridge"));
 

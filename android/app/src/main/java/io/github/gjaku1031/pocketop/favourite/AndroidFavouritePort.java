@@ -189,6 +189,7 @@ public final class AndroidFavouritePort implements FavouriteRuns.Port {
         all.add(0, SCRIPT);
         ProcessBuilder pb = LinuxRuntime.process("/usr/bin/python3", all.toArray(new String[0]));
         pb.redirectInput(new File("/dev/null"));
+        LinuxRuntime.bindPhoneFiles(pb.environment());   // 사용자가 정한 앱·명령이다: 터미널에서 돌린 것과 같게
         pb.environment().put("LANG", GuestLanguage.lang());
         pb.environment().put("XDG_RUNTIME_DIR", "/run/pocketop");
         pb.environment().put("POCKETOP_DESKTOP_UP", GuiService.desktopListening() ? "1" : "0");

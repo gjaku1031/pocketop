@@ -143,6 +143,7 @@
 | `NotifyCommands` |  |  |  |  |
 | `PacesetterCommands` |  |  |  |  |
 | `Phone` |  |  |  |  |
+| `PhoneFilesCommands` |  |  |  |  |
 | `PocketopCommands` |  |  |  |  |
 | `RemoteCommands` |  |  |  |  |
 | `Reply` |  |  |  |  |
@@ -241,6 +242,7 @@
 | `MarkedProcesses` |  |  |  |  |
 | `OldMcpEntries` |  |  |  |  |
 | `OneGzip` |  |  |  |  |
+| `PhoneBind` |  |  |  |  |
 | `RetiredFiles` |  |  |  |  |
 | `TarExtract` |  |  |  |  |
 | `TarReader` |  |  |  |  |
@@ -451,6 +453,15 @@
 | `WirelessAutoOff` |  |  |  |  |
 | `WirelessDebugging` |  |  |  |  |
 | `WirelessReturn` |  |  |  |  |
+| `package-info` |  |  |  |  |
+
+### `phonefiles`
+
+| 파일 | 갈 곳 | 묶음 | 까닭 | 표시 |
+|---|---|---|---|---|
+| `PhoneFiles` |  |  |  |  |
+| `PhoneFilesSwitch` |  |  |  |  |
+| `PhoneStorage` |  |  |  |  |
 | `package-info` |  |  |  |  |
 
 ### `remote`

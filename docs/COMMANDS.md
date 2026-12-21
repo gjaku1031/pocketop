@@ -64,6 +64,9 @@
 | `remote open <host> [minutes]` | 개발자 옵션 + 폰에서 허용 |  |  | 서버와 원격 통로 열기 |
 | `remote close` | 늘 | 됨 |  | 원격 통로 닫기 |
 | `remote status` | 늘 | 됨 |  | 원격 통로 상태 |
+| `phone-files status` | 늘 |  |  | 폰 파일 상태 |
+| `phone-files on` | 개발자 옵션 + 폰에서 허용 |  |  | 우분투에서 폰 파일 쓰기 |
+| `phone-files off` | 개발자 옵션 |  |  | 우분투에서 폰 파일 쓰지 않기 |
 | `desktop open` | 개발자 옵션 | 됨 |  | 데스크톱 열기 |
 | `desktop close` | 개발자 옵션 |  |  | 데스크톱 끄기 |
 | `stream open [pc]` | 개발자 옵션 | 됨 |  | 게임 스트리밍 연결 |
@@ -127,7 +130,7 @@
 
 이 일을 켜는 설정 열쇠(`developer`, `wirelessDebugging`)는 명령으로 바뀌지 않는다: `settings set`·`settings reset` 은 값과 상관없이 끝 코드 6으로 거절하고, `settings reset-all`·설정 가져오기·백업 가져오기는 지금 값을 그대로 둔다. 폰 화면에서 사람이 한 가져오기·복원은 그대로 바꾼다.
 
-켜려면 폰 허용이 필요한 설정 열쇠(`cameraFacing`, `micDevice`, `shellInput`)는 명령으로 켜는 것만 개발자 옵션 + 폰 허용 등급이다. 명령으로 시작한 어떤 길도 꺼진 것을 켜지 않는다: 켜는 것은 그 열쇠의 켜기 명령뿐이다 (`cameraFacing` → `camera on`, `micDevice` → `mic on`, `shellInput` → `settings set shellInput on`). `settings set` 으로 다른 열쇠의 켜는 값을 쓰면 그 명령으로 안내하며 거절하고, `settings reset`·`settings reset-all`·설정 가져오기·백업 가져오기는 꺼진 열쇠를 지금 값 그대로 두고 답에 적는다. 끄기와 폰 화면에서 켜기는 그대로다.
+켜려면 폰 허용이 필요한 설정 열쇠(`cameraFacing`, `micDevice`, `phoneFiles`, `shellInput`)는 명령으로 켜는 것만 개발자 옵션 + 폰 허용 등급이다. 명령으로 시작한 어떤 길도 꺼진 것을 켜지 않는다: 켜는 것은 그 열쇠의 켜기 명령뿐이다 (`cameraFacing` → `camera on`, `micDevice` → `mic on`, `phoneFiles` → `phone-files on`, `shellInput` → `settings set shellInput on`). `settings set` 으로 다른 열쇠의 켜는 값을 쓰면 그 명령으로 안내하며 거절하고, `settings reset`·`settings reset-all`·설정 가져오기·백업 가져오기는 꺼진 열쇠를 지금 값 그대로 두고 답에 적는다. 끄기와 폰 화면에서 켜기는 그대로다.
 
 ## 끝 코드
 

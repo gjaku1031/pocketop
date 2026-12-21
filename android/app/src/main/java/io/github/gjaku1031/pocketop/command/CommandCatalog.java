@@ -3,6 +3,7 @@ package io.github.gjaku1031.pocketop.command;
 import io.github.gjaku1031.pocketop.R;
 import io.github.gjaku1031.pocketop.backup.BackupRunner;
 import io.github.gjaku1031.pocketop.notify.Notifier;
+import io.github.gjaku1031.pocketop.phonefiles.PhoneFilesSwitch;
 import io.github.gjaku1031.pocketop.text.Texts;
 
 import java.util.function.Supplier;
@@ -24,16 +25,18 @@ public final class CommandCatalog {
      * @param jobs       예약한 일
      * @param notifier   폰 알림
      * @param remote     원격 통로 (docs/REMOTE.md)
+     * @param phoneFiles 우분투에서 폰 파일 쓰기
      * @param screens    폰 화면의 기능 (모니터·홈·카메라와 마이크·진행 중인 일)
      * @param appImages  우분투의 AppImage 열기·목록·지우기
      */
     public record Ports(Supplier<String> status, SettingsCommands.Port settings, LogCommands.Port log, FileCommands.Port files,
                         UpdateCommands.Port update, GuestCommands.Port guest, UbuntuFacts facts, BackupRunner backups, Runnable restart,
                         Jobs jobs, MoonlightCommands.Port moonlight, PacesetterCommands.Port pacesetter, DeveloperCommands.Port developer,
-                        Notifier notifier, io.github.gjaku1031.pocketop.remote.RemoteTunnel remote, ScreenPorts screens,
-                        AppImageCommands.Port appImages) {
+                        Notifier notifier, io.github.gjaku1031.pocketop.remote.RemoteTunnel remote,
+                        PhoneFilesSwitch phoneFiles, ScreenPorts screens,
+                         AppImageCommands.Port appImages) {
         /** @return 모든 칸이 null 인 묶음 (문서 만들기) */
-        public static Ports none() { return new Ports(null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null); }
+        public static Ports none() { return new Ports(null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null); }
     }
 
     private CommandCatalog() { }
@@ -60,6 +63,7 @@ public final class CommandCatalog {
         PacesetterCommands.add(cs, p.pacesetter());
         DeveloperCommands.add(cs, p.developer());
         RemoteCommands.add(cs, p.remote());
+        PhoneFilesCommands.add(cs, p.phoneFiles());
         ScreenPorts.add(cs, p.screens(), p.settings());
         AppImageCommands.add(cs, p.appImages());
     }
