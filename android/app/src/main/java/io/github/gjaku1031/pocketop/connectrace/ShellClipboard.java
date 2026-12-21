@@ -123,6 +123,7 @@ final class ShellClipboard implements ClipDoor.Setter, ClipWatch.Source {
     }
 
     /** IClipboard 의 메서드 하나를 셸 이름으로. first 는 패키지 앞에 오는 인자 (없으면 null) */
+    @SuppressLint("PrivateApi")   // 셸 uid 의 app_process 에서만 돈다 (위)
     private Object call(String name, Object first) throws ReflectiveOperationException {
         Method m = pick(name, first == null ? null : Class.forName(LISTENER));
         return m.invoke(clipboard, args(m, first));
