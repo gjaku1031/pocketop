@@ -22,7 +22,7 @@ public final class GuestAppImages {
     /**
      * 스크립트를 한 번 돌리고 끝을 기다린다. 파일을 읽고 지우는 일이라 메인 스레드에서 부르지 않는다.
      *
-     * @param args 스크립트의 낱말: {@code ask <게스트의 절대 경로>}, {@code list}, {@code remove <id>}
+     * @param args 스크립트의 낱말: {@code ask <게스트의 절대 경로>}, {@code list}, {@code only-copy <id>}, {@code remove <id>}
      * @return 스크립트의 답. 터미널에 보일 영어 글이다 (여러 줄일 수 있다)
      * @throws IOException 우분투를 쓸 수 없거나 스크립트가 거절했다. 거절한 이유는 {@link ShownFailure} 의 글이다
      * @throws InterruptedException 기다리다 끊겼다

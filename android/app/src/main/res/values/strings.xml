@@ -1703,6 +1703,7 @@
     <string name="cmd_appimage_list_title">Unpacked AppImages</string>
     <string name="cmd_appimage_list_desc">Each unpacked AppImage on a line: id, name, whether it is in the menu, size, original file.</string>
     <string name="cmd_appimage_remove_title">Remove an unpacked AppImage</string>
-    <string name="cmd_appimage_remove_desc">Remove its menu entry and unpacked files. The AppImage file and the program’s own settings and data stay. Refused while the program is running.</string>
+    <string name="cmd_appimage_remove_desc">Remove its menu entry and unpacked files. The AppImage file and the program’s own settings and data stay. If the AppImage file is gone or changed, this deletes the only copy, so the phone asks first. Refused while the program is running.</string>
+    <string name="cmd_appimage_remove_ask">AppImage id %1$s: the original file is gone or changed, so this deletes the only copy. This can’t be undone. The program’s settings and data stay.</string>
     <string name="cmd_appimage_remove_id">id shown by `appimage list`</string>
 </resources>

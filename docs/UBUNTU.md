@@ -37,8 +37,8 @@ Chromium 계열은 `--no-sandbox` 로 뜨면 창 위에 지원되지 않는 명�
 내려받은 `.AppImage` 를 파일 관리자(Dolphin)에서 두 번 누르면 실행할지 묻고 연다. 실행 권한을 켜거나 FUSE 를 깔 필요가 없다 ([ADR-0077](adr/0077-appimage-unpacked-once.md)).
 
 - **arm64(aarch64)용** 을 받는다. x86_64 용과 오래된 1형은 이유를 말하고 열지 않는다.
-- '메뉴에 넣고 실행' 을 고르면 KDE 메뉴에 들어온다. 새 버전을 같은 자리에 덮어 받았으면 그 파일을 한 번 열면 메뉴의 것도 새 버전이 된다. 프로그램 안의 스스로 업데이트는 되지 않는다.
-- 메뉴에서 빼기: 메뉴 항목의 오른쪽 단추 › '메뉴에서 제거', 또는 `pocketop appimage list` 로 id 를 보고 `pocketop appimage remove <id>`. AppImage 파일과 프로그램의 설정은 남는다.
+- '메뉴에 넣고 실행' 을 고르면 KDE 메뉴에 들어온다. 새 버전을 같은 이름으로 덮어 받았으면 그 파일을 열어 다시 '메뉴에 넣고 실행' 을 고르면 메뉴의 것이 새 버전으로 바뀐다. '실행' 만 고르면 메뉴의 것은 그대로다. 프로그램 안의 스스로 업데이트는 되지 않는다.
+- 메뉴에서 빼기: 메뉴 항목의 오른쪽 단추 › '메뉴에서 제거', 또는 `pocketop appimage list` 로 id 를 보고 `pocketop appimage remove <id>`. AppImage 파일과 프로그램의 설정은 남는다. AppImage 파일을 이미 지웠으면 푼 것이 유일한 사본이다: 창이 그렇다고 말하고, 명령은 폰에서 허용을 받는다.
 - 터미널에서 `./프로그램.AppImage` 로 바로 돌리는 것은 되지 않는다. `xdg-open 프로그램.AppImage` 나 `pocketop appimage open ~/Downloads/프로그램.AppImage` 로 연다.
 - 뜨자마자 끝났다는 창이 나오면 창에 적힌 명령(`/usr/local/bin/pocketop-appimage run <id>`)을 터미널에서 돌려 이유를 본다. 게스트는 root 라 Chromium·Electron 계열은 `--no-sandbox` 가 있어야 한다: 메뉴 항목의 `Exec=` 줄에서 id 바로 뒤에 적으면 프로그램에 넘어간다.
 - 푼 것은 `~/.local/share/pocketop/appimages` 에 있다.
