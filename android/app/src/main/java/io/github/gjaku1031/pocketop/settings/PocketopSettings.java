@@ -96,6 +96,10 @@ public final class PocketopSettings {
      */
     public static final String WIRELESS_AUTO_OFF = "wirelessAutoOff";
     /**
+     * 폰 화면 저절로 끄기: 모니터가 붙어 있고 폰을 이만큼 만지지 않으면 폰 화면만 끈다. "off"(기본)·"1"·"5" 분 ({@code phonescreen.PhoneDark})
+     */
+    public static final String PHONE_SCREEN_OFF = "phoneScreenOff";
+    /**
      * 폰 화면의 색({@code ui.PocketopColors#write} 의 글)과 글꼴의 이름. ITEMS 에 없다.
      * 바탕색은 사람이 고르는 {@link #PHONE_COLOR} 하나이고, 거기에는 직접 고른 {@code #rrggbb} 도 든다 ({@link BackgroundColor})
      */
@@ -254,6 +258,8 @@ public final class PocketopSettings {
             new Choice(PACESETTER, R.string.setting_pacesetter, new String[]{"on", "off"}, new Object[]{R.string.setting_on, R.string.setting_off}, "on"),
             new Choice(MONITOR_HZ, R.string.setting_monitor_hz, new String[]{"60", "120", "144"},
                     new Object[]{R.string.setting_hz_60, "120Hz", "144Hz"}, "120", MONITOR_HZ_MIN, MONITOR_HZ_MAX),
+            new Choice(PHONE_SCREEN_OFF, R.string.setting_phone_screen_off, new String[]{"off", "1", "5"},
+                    new Object[]{R.string.setting_off, R.string.setting_minute_1, R.string.setting_minute_5}, "off"),
             new Choice(CAMERA_FACING, R.string.setting_camera, new String[]{"front", "back", "off"},
                     new Object[]{R.string.setting_camera_front, R.string.setting_camera_back, R.string.setting_camera_off}, "front"),
             new Choice(CAMERA_ORIENTATION, R.string.setting_camera_orientation, new String[]{"landscape", "portrait"},
@@ -627,6 +633,16 @@ public final class PocketopSettings {
      * @return 저장된 값이나 기본값
      */
     public String getString(String key) { return p.getString(key, ((Choice) item(key)).def); }
+
+    /**
+     * 폰 화면 저절로 끄기 ({@link #PHONE_SCREEN_OFF}).
+     *
+     * @return 폰을 만지지 않은 분. 0 이면 끄지 않는다
+     */
+    public int phoneScreenOffMinutes() {
+        String v = getString(PHONE_SCREEN_OFF);
+        return v.equals("off") ? 0 : Integer.parseInt(v);
+    }
 
     /**
      * 모니터 주사율 설정 ({@link #MONITOR_HZ}).

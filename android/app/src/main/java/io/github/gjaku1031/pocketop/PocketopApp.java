@@ -14,7 +14,8 @@ public class PocketopApp extends Application implements io.github.gjaku1031.pock
         io.github.gjaku1031.pocketop.media.MediaHost, io.github.gjaku1031.pocketop.guest.GuestInstall.Host,
         io.github.gjaku1031.pocketop.session.Session.Host, io.github.gjaku1031.pocketop.command.PocketopCommands.Host,
         io.github.gjaku1031.pocketop.pacesetter.WirelessAutoOff.Host, io.github.gjaku1031.pocketop.pacesetter.AndroidWirelessReturn.Host,
-        io.github.gjaku1031.pocketop.pacesetter.SlowPlug.Host {
+        io.github.gjaku1031.pocketop.pacesetter.SlowPlug.Host,
+        io.github.gjaku1031.pocketop.phonescreen.PhoneDarkFeed.Host {
     /** 설정 반영 표. 화면 없이 할 일은 여기 앱 Context 로, 화면 할 일은 PocketopActivity 가 붙인다. 처음 부를 때 만든다 */
     private io.github.gjaku1031.pocketop.settings.SettingEffects settingEffects;
 
@@ -98,6 +99,18 @@ public class PocketopApp extends Application implements io.github.gjaku1031.pock
         return true;
     }
 
+    /**
+     * 폰을 확장 모니터로 쓰는 중인지 ({@link io.github.gjaku1031.pocketop.phonescreen.PhoneDarkFeed.Host}): 그동안은 폰 화면을 끄지 않는다.
+     * 확장 모니터 기능이 들어오면 여기서 그 상태를 답하고, 바뀔 때 {@code PhoneDarkFeed.look} 을 부른다
+     */
+    @Override public boolean phoneIsMonitor() { return false; }
+
+    /** 폰 화면이 켜졌다는 답이 없다 ({@link io.github.gjaku1031.pocketop.phonescreen.PhoneDarkFeed.Host}): 폰이 어두워도 보이게 모니터 구석에도 뜨는 머리줄로 */
+    @Override public void phoneDarkStuck() {
+        io.github.gjaku1031.pocketop.session.Session s = io.github.gjaku1031.pocketop.session.Session.ifMade();
+        if (s != null) s.headline().toast(io.github.gjaku1031.pocketop.headline.PhoneHeadline.Toast.WARN, io.github.gjaku1031.pocketop.text.Texts.get(R.string.phone_dark_stuck));
+    }
+
     /** 게스트의 주소 열기가 명령과 같은 되풀이 한도를 탄다 ({@link io.github.gjaku1031.pocketop.session.Session.Host}) */
     @Override public String guestTakesScreen() {
         return io.github.gjaku1031.pocketop.command.PocketopCommands.get(this).gate().takeScreen(io.github.gjaku1031.pocketop.command.Entrance.GUEST);
@@ -130,6 +143,7 @@ public class PocketopApp extends Application implements io.github.gjaku1031.pock
             // 우분투에는 다음에 켤 때 넘어간다 (text/GuestLanguage)
             // 무선 디버깅 스스로 끄기 (door-narrow 3): 켜면 이 폰의 "끄니 죽음" 표시를 지운다 (리뷰 R4)
             @Override public void wirelessAutoOff() { io.github.gjaku1031.pocketop.pacesetter.WirelessAutoOff.of(PocketopApp.this).settingChanged(); }
+            @Override public void phoneScreenOff() { io.github.gjaku1031.pocketop.phonescreen.PhoneDarkFeed.of(PocketopApp.this).dark().autoChanged(); }
             @Override public void language() {
                 io.github.gjaku1031.pocketop.text.Texts.init(PocketopApp.this, io.github.gjaku1031.pocketop.settings.PocketopSettings.language(PocketopApp.this));
             }

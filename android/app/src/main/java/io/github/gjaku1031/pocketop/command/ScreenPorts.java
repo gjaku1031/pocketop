@@ -40,5 +40,5 @@ public record ScreenPorts(MonitorCommands.Port monitor, MediaCommands.Port media
 
     /** 폰 화면이나 모니터·입력을 빼앗는 명령: 화면 밖 입구마다 되풀이 한도 ({@link Command#takesScreen}, {@link ScreenTakeLimit}) */
     static final java.util.Set<String> TAKES_SCREEN = java.util.Set.of(
-            "desktop open", "desktop close", "stream open", "terminal open", "second-screen on", "capture mouse", "capture keyboard", "quit", "tile press", "open");
+            "desktop open", "desktop close", "stream open", "terminal open", "second-screen on", "capture mouse", "capture keyboard", "quit", "tile press", "open", "phone-screen off");
 }

@@ -85,8 +85,10 @@ public final class PhoneScreenGather {
     /** 모니터 (Display): 이름·해상도·걸 수 있는 주사율. 모니터가 없으면 원천이 null 을 낸다 */
     record Display(String name, int width, int height, List<Integer> rates) { }
 
-    /** 즐겨찾기 타일: 목록, 누른 뒤의 일, 페어링한 PC */
-    record Mine(Favourites list, FavouriteRuns.State runs, java.util.Set<String> pcs) {
+    /** 즐겨찾기 타일: 목록, 누른 뒤의 일, 페어링한 PC, 폰 화면의 상태 글 (켜져 있으면 null) */
+    record Mine(Favourites list, FavouriteRuns.State runs, java.util.Set<String> pcs, String phoneDark) {
+        Mine(Favourites list, FavouriteRuns.State runs, java.util.Set<String> pcs) { this(list, runs, pcs, null); }
+
         static final Mine NONE = new Mine(Favourites.of(""), FavouriteRuns.State.NONE, java.util.Set.of());
     }
 

@@ -92,7 +92,7 @@ public final class PanelGuardMain implements PanelGuard.Phone {
     @Override public boolean monitor() { return hands.monitor(); }
     @Override public void arm() { keys.arm(now()); }
     @Override public void wakeAndroid() { hands.wakeAndroid(); }
-    @Override public boolean record(PanelState s) { return PanelHands.record(s); }
+    @Override public boolean note(PanelState s) { return PanelHands.note(s); }
     @Override public long now() { return PanelHands.now(); }
     @Override public void sleep(long ms) { SystemClock.sleep(ms); }
 

@@ -37,7 +37,7 @@ public enum WorkerVerb {
     DEBUG_FLAGS(20),
     /** 모니터 문제의 기록을 한 번 모은다: 시스템 로그에서 고른 줄, 상주들의 기록, 화면 타이밍 ({@link DisplayLog}) */
     DISPLAY_LOG(6),
-    /** 폰 패널을 끈다: 지킴이 프로세스에 맡긴다 ({@code panel.PanelDesk}, ADR-0076) */
+    /** 폰 패널을 끈다: 지킴이 프로세스에 맡긴다 ({@code panel.PanelDesk}, ADR-0080) */
     PANEL_OFF(10),
     /** 폰 패널을 켠다 */
     PANEL_ON(30);

@@ -80,7 +80,7 @@ public final class ResidentPanel implements PanelDesk.Port {
         }
     }
 
-    @Override public void recordOn(String why) { PanelHands.record(new PanelState(PanelState.What.ON, why, PanelHands.now())); }
+    @Override public void recordOn(String why) { PanelHands.note(new PanelState(PanelState.What.ON, why, PanelHands.now())); }
 
     @Override public boolean guardRuns() { return PanelGuardMain.running(); }
 

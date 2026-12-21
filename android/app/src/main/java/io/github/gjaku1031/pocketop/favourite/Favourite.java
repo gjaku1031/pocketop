@@ -10,7 +10,7 @@ import io.github.gjaku1031.pocketop.text.Texts;
  * 값은 바꾸지 않고 새로 만든다. 안드로이드 클래스를 쓰지 않는다 (단위 시험).
  *
  * @param no      타일의 이름({@link #id})에 쓰는 번호. 한 사람의 목록 안에서 겹치지 않는다
- * @param value   앱은 실행 항목의 id, 단축키는 {@link Shortcut#text}, 명령은 적은 글 그대로, PC 는 페어링 기록의 uuid
+ * @param value   앱은 실행 항목의 id, 단축키는 {@link Shortcut#text}, 명령은 적은 글 그대로, PC 는 페어링 기록의 uuid, 폰 화면은 {@link #TOGGLE}
  * @param icon    고른 글리프 한 글자. 고르지 않았으면 빈 글
  * @param picture 앱이 제 아이콘으로 쓰는 그림의 게스트 경로. 없으면 빈 글
  */
@@ -18,7 +18,8 @@ public record Favourite(int no, Kind kind, String name, String value, String ico
     /** 저장하는 말은 바꾸지 않는다 */
     public enum Kind {
         APP("app", "\uf2d0", R.string.favourite_app), KEYS("keys", "\uf11c", R.string.favourite_keys),
-        COMMAND("command", "\uf120", R.string.favourite_command), PC("pc", "\uf108", R.string.favourite_pc);
+        COMMAND("command", "\uf120", R.string.favourite_command), PC("pc", "\uf108", R.string.favourite_pc),
+        PHONE_SCREEN("phone-screen", "\uf070", R.string.favourite_phone_screen);
 
         final String word;
         /** 고르지 않았을 때의 글리프 */
@@ -42,6 +43,8 @@ public record Favourite(int no, Kind kind, String name, String value, String ico
 
     /** 타일 id 의 머리. {@code settings.HomeSlots} 가 받는 글자만 쓴다 */
     private static final String HEAD = "fav:";
+    /** 폰 화면 타일이 하는 일: 켜져 있으면 끄고, 꺼져 있으면 켠다 */
+    public static final String TOGGLE = "toggle";
     public static final int MAX_NAME = 40, MAX_COMMAND = 2000;
     private static final int MAX_VALUE = 200, MAX_PATH = 1000;
 
@@ -148,6 +151,7 @@ public record Favourite(int no, Kind kind, String name, String value, String ico
         switch (kind) {
             case KEYS: { Shortcut s = Shortcut.parse(value); return s != null && s.text().equals(value); }
             case COMMAND: return value.equals(command(value));
+            case PHONE_SCREEN: return value.equals(TOGGLE);
             default: return !value.isEmpty() && value.length() <= MAX_VALUE && value.indexOf('/') < 0 && value.codePoints().allMatch(Favourite::shown) && !value.startsWith("-");
         }
     }

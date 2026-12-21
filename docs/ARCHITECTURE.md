@@ -12,6 +12,7 @@
 | 셸 uid 상주 | `connectrace/ConnectRaceMain`: 모니터를 꽂는 순간 고주사율을 건다 ([ADR-0030](adr/0030-connect-race-resident-shell-process.md)) |
 | 셸 uid 일꾼 상주 | `shellworker/ShellWorkerMain`: 메모리 정리·기준 화면·폰 사용량의 셸 일을 정해 둔 일로만 받는다 ([ADR-0073](adr/0073-shell-worker-resident.md)). 메인의 `shellworker.ShellWorker` 가 띄우고 맡긴다. 닿지 않으면 그 기능은 셸 길(무선 디버깅)로 간다 |
 | 셸 uid 입력 상주 | `shellinput/ShellInputMain`: 바깥 키보드·마우스를 직접 읽고 독점해 메인에 넘긴다 ([ADR-0037](adr/0037-input-read-in-shell.md)). 메인의 `shellinput.ShellInput` 이 띄우고 붙는다 (기본 끔) |
+| 셸 uid 패널 지킴이 | `panel/PanelGuardMain`: 폰 패널을 끄고, 꺼진 동안 앱·상주·모니터·버튼·터치를 지켜보다 켠다. 꺼진 동안만 산다 ([ADR-0080](adr/0080-phone-screen-off.md)). 일꾼 상주가 띄운다. 전원을 바꾸는 일은 또 다른 짧은 프로세스 `panel/PanelPowerMain` 이 한다 |
 | 상주 셋의 문 | `door/DoorAuth`: 상대 uid, 앱의 Keystore 서명(`DoorKey`), 상주의 제 키(`.pub`, 문 증명), 시한. 상주는 공개 키를 앱의 `DoorKeyProvider` 에게서 `content call` 로 받는다 ([ADR-0074](adr/0074-resident-doors-keystore-signature.md)) |
 | 게스트 | `files/linuxfs` 의 우분투 프로그램들. 앱과 같은 uid 로 돈다 |
 

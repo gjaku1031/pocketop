@@ -45,7 +45,7 @@ class PanelGuardTest {
         }
         @Override public void arm() { }
         @Override public void wakeAndroid() { wakes++; awake = true; lit = true; }
-        @Override public boolean record(PanelState s) { wrote.add(s.what() + " " + s.why()); return canRecord; }
+        @Override public boolean note(PanelState s) { wrote.add(s.what() + " " + s.why()); return canRecord; }
         @Override public void say(PanelState s) { said.add(s.what() + " " + s.why()); }
         @Override public long now() { return now; }
         @Override public void sleep(long ms) {

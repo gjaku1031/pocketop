@@ -1,5 +1,5 @@
 /**
- * 폰 패널만 끄고 되살리기 (docs/adr/0076). <b>모두 셸 uid 의 프로세스에서 돈다</b>: 앱이 쓰는 것은 상태 줄({@link io.github.gjaku1031.pocketop.panel.PanelState})뿐이다.
+ * 폰 패널만 끄고 되살리기 (docs/adr/0080). <b>모두 셸 uid 의 프로세스에서 돈다</b>: 앱이 쓰는 것은 상태 줄({@link io.github.gjaku1031.pocketop.panel.PanelState})뿐이다.
  * <ul>
  * <li>짧은 프로세스 {@link io.github.gjaku1031.pocketop.panel.PanelPowerMain}: 패널의 전원을 한 번 바꾸고 끝난다. 불러오다 죽을 수 있는 시스템
  *   라이브러리는 여기에만 있다.</li>

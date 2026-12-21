@@ -2,6 +2,7 @@ package io.github.gjaku1031.pocketop.command;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -54,6 +55,8 @@ class ScreenCommandsTest {
         @Override public String press(String id) { return say("press " + id); }
         @Override public String monitor() { return "모니터"; }
         @Override public String retryRate() { return say("monitor retry"); }
+        @Override public String phoneScreen(boolean on) { return say("phone-screen " + on); }
+        @Override public String phoneScreenState() { return "폰 화면"; }
     };
 
     final MediaCommands.Port media = new MediaCommands.Port() {
@@ -107,13 +110,29 @@ class ScreenCommandsTest {
 
     @Test void 등급은_읽기가_늘_켜기와_만들기와_찍기가_폰_허용_나머지는_개발자_옵션() {
         List<String> always = List.of("capture status", "second-screen status", "tile list", "monitor status", "camera status", "mic status", "audio status",
-                "notices list", "open", "job list", "wine status");
+                "notices list", "open", "job list", "wine status", "phone-screen on", "phone-screen status");
         List<String> phoneGrade = List.of("camera on", "mic on", "favourite add", "screen shot");
         for (Command c : cs.all()) {
             Grade want = always.contains(c.cli()) ? Grade.ALWAYS : phoneGrade.contains(c.cli()) ? Grade.PHONE : Grade.DEVELOPER;
             assertEquals(want, c.grade(), c.cli());
         }
         for (String n : always) assertNotNull(cs.parse(n).command, n);
+    }
+
+    @Test void 폰_화면은_개발자_옵션으로_끄고_켜기는_늘_된다() {
+        Reply r = run(Entrance.GUEST, "phone-screen", "off").reply();
+        assertEquals(Exit.OK, r.exit, r.text);
+        assertEquals("폰 화면", r.text);
+        developer = false;
+        assertNotEquals(Exit.OK, run(Entrance.GUEST, "phone-screen", "off").reply().exit);
+        assertEquals(Exit.OK, run(Entrance.GUEST, "phone-screen", "on").reply().exit);
+        assertEquals(Exit.OK, run(Entrance.GUEST, "phone-screen", "status").reply().exit);
+        assertEquals(List.of("phone-screen false", "phone-screen true"), did);
+        developer = true;
+        refuse = "연결된 모니터 없음";
+        r = run(Entrance.GUEST, "phone-screen", "off").reply();
+        assertNotEquals(Exit.OK, r.exit);
+        assertTrue(r.text.contains("연결된 모니터 없음"), r.text);
     }
 
     @Test void 입력_넣기는_개발자_옵션이고_기본은_앱_입구로_묻지_않는다() {

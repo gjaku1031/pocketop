@@ -49,3 +49,5 @@ android/app/src/main/java/io/github/gjaku1031/pocketop/connectrace/ConnectRaceMa
 android/app/src/main/java/io/github/gjaku1031/pocketop/shellworker/ShellWorkerMain.java: record.add("예외로 끝남: " + t.getClass().getName());
 # 위와 같다
 android/app/src/main/java/io/github/gjaku1031/pocketop/shellworker/ShellWorkerMain.java: record.add("문: 연결 하나 실패 (" + e.getClass().getSimpleName() + ")");
+# 패널 전원을 바꾸는 짧은 프로세스의 표준 출력. 부모(지킴이·상주, 셸 uid)가 읽어 로그에만 적는다
+android/app/src/main/java/io/github/gjaku1031/pocketop/panel/PanelPowerMain.java: System.out.println("실패: " + c.getClass().getSimpleName() + " " + c.getMessage());

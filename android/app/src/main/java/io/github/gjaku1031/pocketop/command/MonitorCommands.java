@@ -65,6 +65,14 @@ public final class MonitorCommands {
         String monitor();
         /** @return 모니터가 버티지 못해 낮춘 주사율을 다음 연결부터 다시 건다 (ADR-0075). 할 수 없는 이유, 됐으면 null */
         String retryRate();
+        /**
+         * 폰 화면만 끄거나 켠다. 모니터는 그대로다. 끌 때는 셸 상주의 답까지 기다린다.
+         * @param on 켠다
+         * @return 할 수 없는 이유. 됐으면 null
+         */
+        String phoneScreen(boolean on);
+        /** @return 폰 화면의 상태와 저절로 끄기 (여러 줄) */
+        String phoneScreenState();
     }
 
     private MonitorCommands() { }
@@ -147,6 +155,19 @@ public final class MonitorCommands {
         cs.add(Command.of("monitor_retry", Texts.get(R.string.cmd_monitor_retry_title)).grade(Grade.DEVELOPER)
                 .desc(Texts.get(R.string.cmd_monitor_retry_desc))
                 .body(call -> done(port.retryRate(), R.string.cmd_monitor_retry_done)));
+        for (boolean on : new boolean[]{false, true}) {
+            // 켜기는 늘 된다: 폰이 어두워 폰에서 할 수 없을 때 모니터의 터미널에서 켜는 길이다
+            cs.add(Command.of(on ? "phone_screen_on" : "phone_screen_off", Texts.get(on ? R.string.cmd_phone_screen_on_title : R.string.cmd_phone_screen_off_title))
+                    .cli(on ? "phone-screen on" : "phone-screen off").grade(on ? Grade.ALWAYS : Grade.DEVELOPER)
+                    .desc(Texts.get(on ? R.string.cmd_phone_screen_on_desc : R.string.cmd_phone_screen_off_desc))
+                    .body(call -> {
+                        String why = port.phoneScreen(on);
+                        return why != null ? Reply.fail(why) : Reply.ok(port.phoneScreenState());
+                    }));
+        }
+        cs.add(Command.of("phone_screen_status", Texts.get(R.string.cmd_phone_screen_status_title)).cli("phone-screen status").grade(Grade.ALWAYS)
+                .desc(Texts.get(R.string.cmd_phone_screen_status_desc))
+                .body(call -> Reply.ok(port.phoneScreenState())));
     }
 
     /** 포트의 답을 명령의 답으로: 이유가 있으면 실패, 없으면 됐다는 한 줄 */

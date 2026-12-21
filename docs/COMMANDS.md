@@ -84,6 +84,9 @@
 | `tile press <tile>` | 개발자 옵션 |  |  | 타일 누르기 |
 | `monitor status` | 늘 | 됨 |  | 모니터 상태 |
 | `monitor retry` | 개발자 옵션 |  |  | 주사율 다시 시도 |
+| `phone-screen off` | 개발자 옵션 |  |  | 폰 화면 끄기 |
+| `phone-screen on` | 늘 |  |  | 폰 화면 켜기 |
+| `phone-screen status` | 늘 |  |  | 폰 화면 상태 |
 | `camera status` | 늘 | 됨 |  | 카메라 상태 |
 | `camera on [camera]` | 개발자 옵션 + 폰에서 허용 |  |  | 카메라 켜기 |
 | `camera off` | 개발자 옵션 | 됨 |  | 카메라 끄기 |

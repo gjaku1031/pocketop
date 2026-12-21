@@ -65,6 +65,8 @@ public final class PhoneModal {
     private final Runnable skipObserver = () -> main.post(this::showSkip);
     private boolean started;
     private Dialog dialog;
+    /** 창이 뜨고 닫힐 때 부를 것 */
+    private Runnable watcher = () -> { };
     private EditText input;
     /** 비밀값 창에서 치던 글을 버렸다는 줄 */
     private TextView discardedView;
@@ -134,6 +136,20 @@ public final class PhoneModal {
         refresh();
         return !notices.waiting().isEmpty();
     }
+
+    /**
+     * 창이 뜨고 닫힐 때마다 부를 것을 단다 (폰 화면 끄기: 창이 뜨면 폰 화면을 켠다).
+     *
+     * @param r 부를 것 (메인 스레드)
+     */
+    public void watch(Runnable r) { watcher = r; }
+
+    /**
+     * 창이 떠 있는지. 생체 확인도 이 창 위에 뜬다.
+     *
+     * @return 떠 있으면 참
+     */
+    public boolean showing() { return dialog != null; }
 
     private void refresh() {
         if (!started || stay.ending()) return;   // 다 버리고 닫힌 뒤에 다시 온다
@@ -452,6 +468,7 @@ public final class PhoneModal {
         } else w.addFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE);
         dialog.show();
         w.setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT);
+        watcher.run();
     }
 
     private void close() {
@@ -467,6 +484,7 @@ public final class PhoneModal {
         if (dialog != null) dialog.dismiss();
         dialog = null;
         stay.closed();
+        watcher.run();
     }
 
     private int dp(float v) { return Math.round(v * act.getResources().getDisplayMetrics().density); }

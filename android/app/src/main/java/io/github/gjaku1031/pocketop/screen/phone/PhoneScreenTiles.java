@@ -213,6 +213,9 @@ public final class PhoneScreenTiles {
             t.sub = f.value();
         } else if (f.kind() == Favourite.Kind.PC) {
             t.sub = Texts.get(R.string.home_moonlight);
+        } else if (f.kind() == Favourite.Kind.PHONE_SCREEN && s.mine.phoneDark() != null) {
+            t.sub = s.mine.phoneDark();
+            t.on = true;
         }
         return t;
     }
