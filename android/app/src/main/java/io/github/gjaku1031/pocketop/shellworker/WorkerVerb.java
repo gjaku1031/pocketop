@@ -34,7 +34,9 @@ public enum WorkerVerb {
     /** 새 DeX 가 모니터에서 도는지 읽는다 ({@code settings get system dex_on_external_display}) */
     DEX(30),
     /** 디버깅 설정 셋(USB·무선·개발자 옵션)의 진짜 값을 읽는다: 안드로이드 17 은 앱에 늘 0 을 줄 수 있다 (ADR-0076). 읽기만 한다 */
-    DEBUG_FLAGS(20);
+    DEBUG_FLAGS(20),
+    /** 모니터 문제의 기록을 한 번 모은다: 시스템 로그에서 고른 줄, 상주들의 기록, 화면 타이밍 ({@link DisplayLog}) */
+    DISPLAY_LOG(6);
 
     /** 시간 창({@link WorkerLimits#WINDOW_MS}) 안에 받는 횟수 */
     final int perWindow;

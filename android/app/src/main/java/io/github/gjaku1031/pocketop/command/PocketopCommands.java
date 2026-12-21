@@ -476,6 +476,8 @@ public final class PocketopCommands {
             }
         }
 
+        @Override public List<String> display() { return AndroidReport.displayLog(app); }
+
         @Override public String export() throws IOException {
             List<String> monitor = onMain(() -> AndroidReport.monitor(app));
             return Texts.get(R.string.export_where, AndroidReport.save(app, AndroidReport.collect(app, monitor)).name());

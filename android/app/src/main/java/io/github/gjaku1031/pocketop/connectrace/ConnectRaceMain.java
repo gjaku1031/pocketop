@@ -2,6 +2,7 @@ package io.github.gjaku1031.pocketop.connectrace;
 
 import io.github.gjaku1031.pocketop.door.DoorAuth;
 import io.github.gjaku1031.pocketop.door.DoorKeys;
+import io.github.gjaku1031.pocketop.door.ResidentLog;
 import io.github.gjaku1031.pocketop.door.Residents;
 import android.system.ErrnoException;
 import android.system.Os;
@@ -57,6 +58,9 @@ public final class ConnectRaceMain {
     /** 클립보드 문의 연결 하나의 시한: 인증까지, 인증 뒤 글을 받기까지 (느린 쪽이 문을 붙잡지 못하게) */
     private static final int DOOR_AUTH_MS = 1_000, DOOR_TEXT_MS = 5_000;
 
+    /** 문제 보고에 실을 이번 실행의 기록 (run 만). 일꾼 상주가 읽어 앱에 넘긴다 */
+    private static ResidentLog record;
+
     private ConnectRaceMain() { }
 
     /**
@@ -78,6 +82,10 @@ public final class ConnectRaceMain {
         } catch (Throwable t) {
             // 상주가 소리 없이 사라지지 않게: 로그와 상태 파일에 남기고 끝낸다
             Log.e(TAG, cmd + " 가 예외로 끝남", t);
+            if (record != null) {
+                record.add("예외로 끝남: " + t.getClass().getName());
+                record.flush();
+            }
             if (cmd.equals(RUN)) writeStatus("상주가 예외로 끝남 (logcat " + TAG + ")");
             else System.out.println(STATUS_HEAD + "실패: " + cmd + " 가 예외로 끝남 (logcat " + TAG + ")");
             System.exit(1);
@@ -117,6 +125,8 @@ public final class ConnectRaceMain {
             session = "세션 분리 못 함";
             Log.w(TAG, "setsid 실패", e);
         }
+        // 기록 스레드도 우선순위를 올리기 전에 뜬다 (첫 일이 스레드를 만든다)
+        record = new ResidentLog(ResidentLog.RACE);
         // 우선순위를 올리기 전에 띄운다: 새 스레드는 만든 스레드의 nice 를 물려받는다 (문은 급하지 않다)
         // 다섯째 인자는 Pocketop 의 패키지 이름: 문 서명의 공개 키를 그 앱의 Provider 에게서 받는다 (ADR-0074)
         String door = args.length >= 6 && DoorKeys.validPackage(args[4])
@@ -131,7 +141,9 @@ public final class ConnectRaceMain {
             priority = "우선순위 그대로";
             Log.w(TAG, "우선순위를 올리지 못함", e);
         }
-        Log.i(TAG, "상주 시작: pid " + me + ", 목표 " + hz + "Hz, 폴링 " + pollNs / 1000 + "us, " + session + ", " + priority + ", " + door);
+        String begun = "상주 시작: pid " + me + ", 목표 " + hz + "Hz, 폴링 " + pollNs / 1000 + "us, " + session + ", " + priority + ", " + door;
+        Log.i(TAG, begun);
+        record.add(begun);
         writeStatus("상주 시작, 아직 연결 없음");
 
         warmUp(hz);
@@ -142,7 +154,10 @@ public final class ConnectRaceMain {
                     @Override public long nanos() { return System.nanoTime(); }
                     @Override public long awakeOrAsleep() { return android.os.SystemClock.elapsedRealtimeNanos(); }
                 }, new SamsungPlugHint(), new RaceLoop.Report() {
-                    @Override public void log(boolean warn, String line) { if (warn) Log.w(TAG, line); else Log.i(TAG, line); }
+                    @Override public void log(boolean warn, String line) {
+                        if (warn) Log.w(TAG, line); else Log.i(TAG, line);
+                        record.add(line);
+                    }
                     @Override public void status(String line) { writeStatus(line); }
                 }, backoff, hz, pollNs);
         while (true) {

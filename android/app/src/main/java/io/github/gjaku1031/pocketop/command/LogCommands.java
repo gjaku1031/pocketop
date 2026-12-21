@@ -39,6 +39,12 @@ public final class LogCommands {
          */
         List<String> file(String path) throws IOException;
         /**
+         * 문제 보고의 화면 기록 묶음을 지금 모은다 (일꾼 상주가 시스템 로그에서 고른 줄, 모드 표, 상주의 기록).
+         *
+         * @return 보고와 똑같이 가린 줄들. 모으지 못했으면 그 까닭 한 줄이 든다
+         */
+        List<String> display();
+        /**
          * 문제 보고와 같은 글(ADR-0047)을 다운로드/Pocketop 에 파일로 만든다.
          *
          * @return 저장한 자리 (사람이 읽는 경로)
@@ -49,13 +55,15 @@ public final class LogCommands {
 
     static final int DEFAULT_LINES = 200, MAX_LINES = 2000, MAX_LINE = 400;
 
-    /** @param label 설명 글의 번호. @param where logcat 태그 정규식(null 이면 전부) 또는 "file:<경로>" */
+    /** @param label 설명 글의 번호. @param where logcat 태그 정규식(null 이면 전부) 또는 "file:<경로>", {@link #DISPLAY} */
     record Source(int label, String where) {
         String text() { return Texts.get(label); }
     }
 
     /** 로그 종류: 이름 → 어디 것인지 */
     static final Map<String, Source> SOURCES = new LinkedHashMap<>();
+    /** 앱의 로그가 아니라 문제 보고의 화면 기록 묶음 */
+    private static final String DISPLAY = "display:";
     static {
         SOURCES.put("app", new Source(R.string.log_app, null));
         SOURCES.put("terminal", new Source(R.string.log_terminal, "Pocketop(Keys|Ghostty|Session)"));
@@ -68,6 +76,7 @@ public final class LogCommands {
         SOURCES.put("ubuntu_install", new Source(R.string.log_ubuntu_install, "file:guest-install.log"));
         SOURCES.put("desktop_apps", new Source(R.string.log_desktop_apps, "file:gui/app.log"));
         SOURCES.put("compositor", new Source(R.string.log_compositor, "file:gui/wayland.log"));
+        SOURCES.put("display", new Source(R.string.log_display, DISPLAY));
     }
 
     private LogCommands() { }
@@ -111,7 +120,7 @@ public final class LogCommands {
                         try { grep = Pattern.compile(call.str("grep")); }
                         catch (PatternSyntaxException e) { throw new Call.BadArgs(Texts.get(R.string.log_bad_grep, call.str("grep"))); }
                     }
-                    List<String> all = src.where != null && src.where.startsWith("file:") ? port.file(src.where.substring(5)) : port.logcat(src.where);
+                    List<String> all = DISPLAY.equals(src.where) ? port.display() : src.where != null && src.where.startsWith("file:") ? port.file(src.where.substring(5)) : port.logcat(src.where);
                     if (all == null) return Reply.ok(Texts.get(R.string.log_no_file, src.text()));
                     List<String> kept = new ArrayList<>();
                     for (String l : all) if (grep == null || grep.matcher(l).find()) kept.add(l.length() > MAX_LINE ? l.substring(0, MAX_LINE) + "…" : l);

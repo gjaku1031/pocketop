@@ -34,7 +34,7 @@ public final class LogPick {
     static final String PACKAGE = "io.github.gjaku1031.pocketop";
 
     /** logcat -v threadtime (uid 칸이 있을 수도 있다) */
-    private static final Pattern LINE = Pattern.compile("(\\d\\d-\\d\\d \\d\\d:\\d\\d:\\d\\d\\.\\d{3})\\d*\\s+(?:\\S+\\s+)?\\d+\\s+\\d+\\s+[VDIWEF]\\s+(.*?)\\s*: (.*)");
+    static final Pattern LINE = Pattern.compile("(\\d\\d-\\d\\d \\d\\d:\\d\\d:\\d\\d\\.\\d{3})\\d*\\s+(?:\\S+\\s+)?\\d+\\s+\\d+\\s+[VDIWEF]\\s+(.*?)\\s*: (.*)");
     /** 다른 앱의 이름. 안드로이드와 우리 것은 둔다 */
     private static final Pattern OTHER_APP = Pattern.compile("(?<![\\w./])(?!" + Pattern.quote(PACKAGE) + "\\b|android\\.|com\\.android\\.|vendor\\.|org\\.kde\\.)[a-zA-Z]\\w*(?:\\.[a-zA-Z_]\\w*){2,}(?:/[\\w.$]+)?");
     /** 창의 제목과 사람의 글이 실릴 수 있는 줄 */

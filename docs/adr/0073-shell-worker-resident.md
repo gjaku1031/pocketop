@@ -18,13 +18,14 @@
      넷 다 인자가 없다. 패키지 이름은 상주가 띄워질 때 받아 꼴을 본 것이고, 명령은 안드로이드 판에 따라 상주가 고른다 (`WorkerOutputs`). 출력은 셸 길과 같은 꼴이라 앱은 같은 코드로 읽는다.
      상주에 닿지 않으면 예전의 셸 길이다 (`ShellWorker.orShell`).
    - `debug-flags` 를 더했다 (12-22, [ADR-0076](0076-debug-settings-may-be-hidden.md)): USB·무선 디버깅과 개발자 옵션의 진짜 값을 읽기만 한다. 인자가 없고 셸 길은 없다.
+   - 모니터 문제의 기록을 모으는 `display-log` 를 더했다 (0.7.0, `DisplayLog`): 사람이 문제 보고를 만들거나 `log read display` 를 부를 때만. 시스템 로그의 고른 줄, 경주·일꾼 상주의 기록 파일(`ResidentLog`, 이번 실행과 지난 실행 한 벌, 셸만 읽음), 화면 타이밍의 수를 낸다. 셸 길은 없다: 닿지 않으면 기록 없이 보고한다.
    - 셸 명령을 받지 않는다. 인자는 `force` 의 화면 id(수 19자리까지) 하나뿐이다. 꼴이 하나라도 틀리면 거절한다 (`WorkerRequest.parse`).
    - 프로그램은 절대 경로와 정해 둔 인자 배열로 띄운다. 셸을 거치지 않는다 (`WorkerJobs`).
    - 출력의 꼴은 셸 길의 것과 같다. 앱은 같은 코드로 읽는다 (`MemoryTrim.parse`, `SfDump`, `ShellUsage`).
 3. **문은 다른 상주의 문과 같은 방식이다** (`door.DoorAuth`): 127.0.0.1 TCP, 상대 소켓 uid 확인, 토큰 HMAC, 시한.
    - 토큰은 따로 만든다. 증명에 문의 이름(`worker`)을 섞어 다른 문에서 엿본 증명을 쓰지 못한다.
    - 연결 하나에 부탁 하나다. 상주는 연결을 하나씩 받는다: 메모리 정리와 SF 덤프가 겹치지 않는다.
-4. **일마다 횟수 한도가 있다** (`WorkerLimits`, 1분 창): `trim` 1번, `force`·`reset` 10번, `displays`·`scheduler` 30번, `usage` 45번, `who` 60번, `quit` 10번, `grant-secure`·`child-limit` 5번, `capability` 10번, `dex` 30번, `debug-flags` 20번. 넘으면 `err limit` 으로 답하고 하지 않는다. 앱은 그때 셸 길로 다시 하지 않는다.
+4. **일마다 횟수 한도가 있다** (`WorkerLimits`, 1분 창): `trim` 1번, `force`·`reset` 10번, `displays`·`scheduler` 30번, `usage` 45번, `who` 60번, `quit` 10번, `grant-secure`·`child-limit` 5번, `capability` 10번, `dex` 30번, `debug-flags` 20번, `display-log` 6번. 넘으면 `err limit` 으로 답하고 하지 않는다. 앱은 그때 셸 길로 다시 하지 않는다.
 5. **물러서기: 상주에 닿지 못하면 예전의 셸 길 그대로다.**
    - 기능마다 먼저 상주에게 맡긴다. 닿지 못한 경우(포트 파일 없음, 아무도 듣지 않음, 토큰이 다름, 다른 것이 답함)에만 셸 길로 간다. 메모리 정리는 `MemoryKeeper`, 기준 화면은 `PacesetterFlow`, 사용량은 `UsageSampler` 다.
    - 기준 화면은 첫 부탁에서 닿지 않으면 셸 길로 처음부터 다시 한다. 걸기와 풀기는 되풀이해도 같다.
