@@ -15,3 +15,7 @@ docs/adr/0068-old-name-removed.md	deck-check\.py|deck-allow\.txt	검사기를 �
 android/app/src/main/java/io/github/gjaku1031/pocketop/guest/OldMcpEntries.java	"deck"|/usr/local/bin/deck-mcp	옛 MCP 항목의 이름과 다리 경로를 알아본다
 guest/assets/mcp-unlink.py	"deck"|/usr/local/bin/deck-mcp|--scope user deck	옛 MCP 항목의 이름과 다리 경로를 알아본다
 tools/rootfs/mcp-unlink-test.py	"deck"|/usr/local/bin/deck-mcp|--scope user deck|pocketop·deck|옛 deck 항목 \(deck-mcp	옛 MCP 항목 치우기를 시험한다
+
+# 이름을 바꾸기 전(0.5.3 이하)의 업데이트 토큰 Keystore 열쇠: 남은 폰에서 지우려면 그 이름을 알아야 한다
+android/app/src/main/java/io/github/gjaku1031/pocketop/update/RetiredUpdateToken.java	"deck-update-token"	옛 Keystore 열쇠를 알아보고 지운다
+android/app/src/test/java/io/github/gjaku1031/pocketop/update/RetiredUpdateTokenTest.java	"deck-update-token"	옛 Keystore 열쇠 지우기를 시험한다
