@@ -36,7 +36,7 @@ class DisplayLogTest {
         return DisplayLog.parse(new WorkerJobs(phone, "/a.apk", "io.example.app", 10123, 34, () -> { }).run(WorkerRequest.of(WorkerVerb.DISPLAY_LOG)).out());
     }
 
-    private static String line(int n, String tag, String text) { return String.format("12-22 10:20:30.%03d  12  12 I %s: %s\n", n, tag, text); }
+    private static String line(int n, String tag, String text) { return String.format("12-22 10:20:30.%03d  1000  12  12 I %s: %s\n", n, tag, text); }
 
     @Test void 고른_줄만_끝에서부터_사백_줄() {
         StringBuilder b = new StringBuilder("--------- beginning of main\n");

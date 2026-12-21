@@ -52,7 +52,7 @@ public final class DisplayLog {
      */
     static String collect(WorkerJobs.Phone phone) {
         StringBuilder b = new StringBuilder();
-        List<String> logcat = new ArrayList<>(List.of(LOGCAT, "-d", "-b", "main,system,crash", "-v", "threadtime"));
+        List<String> logcat = new ArrayList<>(List.of(LOGCAT, "-d", "-b", "main,system,crash", "-v", "threadtime", "-v", "uid"));
         logcat.addAll(DisplayPick.filter());
         WorkerDoor.Done system = phone.lines(logcat, EXEC_MS, DisplayPick::pick, DisplayPick.MAX_LINES);
         // 시한에 끊겼어도 그때까지 고른 줄은 쓴다

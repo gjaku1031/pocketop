@@ -10,7 +10,8 @@ import java.util.regex.Pattern;
 
 /**
  * 폰의 시스템 로그에서 모니터 연결의 줄만 고르고, 그 줄의 개인 값을 가린다 (ADR-0047). 셸 권한으로는 모든 앱의 로그가 보이므로 적힌 것만 담는다:
- * 태그가 {@link #WHOLE} 이거나, 태그가 {@link #BY_WORD} 이면서 {@link #WORDS} 의 낱말이 든 줄. 나머지는 일꾼 상주 안에서 버려 앱에도 오지 않는다.
+ * 시스템 uid 의 프로세스가 적은 줄 가운데, 태그가 {@link #TAGS} 이면서 {@link #WORDS} 의 낱말이 든 줄. 모르는 꼴은 일꾼 상주 안에서 버려 앱에도 오지 않는다.
+ * 태그는 아무 앱이나 쓸 수 있어 uid 를 같이 본다.
  * 여기의 가리기는 이 로그에만 나오는 꼴(모니터의 EDID 값, 다른 앱의 이름)이다. 주소·이메일·토큰·이름은 보고의 {@code report.Redactor} 가 이어서 지운다.
  * 안드로이드 API 를 쓰지 않는다 (단위 시험).
  */
@@ -19,18 +20,25 @@ public final class DisplayPick {
     /** 담는 줄의 상한 (끝에서부터) */
     public static final int MAX_LINES = 400;
 
-    /** 화면을 붙이고 떼는 일만 적는 태그: 퀄컴 디스플레이 HAL, 삼성의 DP 드라이버 */
-    static final Set<String> WHOLE = Set.of("SDM", "sdm", "secdp");
-    /** 다른 일도 적는 태그: 낱말이 든 줄만 */
-    static final Set<String> BY_WORD = Set.of("SurfaceFlinger", "HWComposer", "Scheduler", "RefreshRateSelector", "DisplayDevice", "DisplayManagerService", "DisplayModeDirector",
-            "LocalDisplayAdapter", "ExternalDisplayPolicy");
+    /** logcat {@code -v threadtime -v uid} 의 한 줄. SurfaceFlinger·디스플레이 HAL·system_server 는 모두 system(1000)이다 */
+    private static final Pattern LINE = Pattern.compile("\\d\\d-\\d\\d \\d\\d:\\d\\d:\\d\\d\\.\\d{3}\\d*\\s+(?:1000|system)\\s+\\d+\\s+\\d+\\s+[VDIWEF]\\s+(.*?)\\s*: (.*)");
+    /** 화면을 다루는 곳의 태그 (SDM = 퀄컴 디스플레이 HAL). 다른 일도 적으므로 낱말이 든 줄만 */
+    static final Set<String> TAGS = Set.of("SDM", "sdm", "SurfaceFlinger", "HWComposer", "Scheduler", "RefreshRateSelector", "DisplayDevice", "DisplayManagerService", "DisplayModeDirector",
+            "DisplayDeviceRepository", "LocalDisplayAdapter", "ExternalDisplayPolicy");
     /** 모든 프로세스가 쓰는 태그: 화면 서버가 죽은 줄만 */
     private static final String CRASH_TAG = "libc";
-    static final Pattern WORDS = Pattern.compile("HWCSession::|SubmitDisplayConfig|\\[ActiveConfig\\] Set mode|HWTVDRM::|num_configs|setDesiredMode: Attempted"
+    static final Pattern WORDS = Pattern.compile("HWCSession::|Create pluggable|SubmitDisplayConfig|\\[ActiveConfig\\] Set mode|HWTVDRM::|num_configs|setDesiredMode: Attempted"
             + "|(?i:initial mode|pacesetter|hotplug|display device (?:added|removed))");
-    private static final Pattern SERVER_DIED = Pattern.compile("Fatal signal \\d+ .*, pid \\d+ \\([^)]*(?:surfaceflinger|composer)[^)]*\\)");
-    /** 밝기 줄은 쉼 없이 나와 정작 볼 줄을 밀어낸다. 제목·클립보드는 사람의 글이고, EDID 줄은 모니터의 고유값이다 */
-    private static final Pattern NEVER = Pattern.compile("(?i)brightness|backlight|surface lcd|caption|title|clip(?:board|data)|edid");
+    /** 프로세스 이름을 정확히 견준다 (15자에서 잘린다): 다른 앱의 이름에도 composer 가 들 수 있다 */
+    private static final Pattern SERVER_DIED = Pattern.compile("Fatal signal \\d+ .*, pid \\d+ \\((?:surfaceflinger|composer-servic)\\)");
+    /** 밝기 줄은 쉼 없이 나와 정작 볼 줄을 밀어낸다. 제목·클립보드·층의 이름은 사람의 글이고, EDID 줄은 모니터의 고유값이다 */
+    private static final Pattern NEVER = Pattern.compile("(?i)brightness|backlight|surface lcd|caption|title|clip(?:board|data)|for layer|edid");
+
+    /** 화면 장치가 생기고 없어진 줄: 따옴표 안의 모니터 이름에 무엇이든 들 수 있어(따옴표도) 가리지 않고, 그 뒤에서 아는 칸만 꺼낸다. deviceProductInfo 부터는 이름이 다시 나와 읽지 않는다 */
+    private static final Pattern DEVICE = Pattern.compile("(?i)(display device (?:added|removed)): DisplayDeviceInfo\\{\".*\": uniqueId=\"[^\"]*\"(.*?)(?:, (?:address|deviceProductInfo)\\b.*|\\})");
+    private static final Pattern DEVICE_WORDS = Pattern.compile("(?i)display device (?:added|removed)");
+    private static final Pattern DEVICE_FIELD = Pattern.compile("(?<=, )(?:\\d+ x \\d+|(?:modeId|defaultModeId|userPreferredModeId|renderFrameRate) [\\d.-]+|type [A-Z_]+)(?=,|$)"
+            + "|\\{id=\\d+, width=\\d+, height=\\d+, fps=[\\d.]+");
 
     private static final String HIDDEN = Masked.HIDDEN, APP = "<app>";
     private static final Pattern PRIVATE_FILE = Pattern.compile("/(?:data|storage|sdcard|mnt)/[^\\s\"',;)\\]}]+");
@@ -55,8 +63,7 @@ public final class DisplayPick {
      * @return {@code <태그>:V …} 와 {@code *:S}
      */
     public static List<String> filter() {
-        Set<String> tags = new TreeSet<>(WHOLE);
-        tags.addAll(BY_WORD);
+        Set<String> tags = new TreeSet<>(TAGS);
         tags.add(CRASH_TAG);
         List<String> out = new java.util.ArrayList<>();
         for (String t : tags) out.add(t + ":V");
@@ -67,16 +74,29 @@ public final class DisplayPick {
     /**
      * 시스템 로그 한 줄을 고르고 가린다.
      *
-     * @param line logcat {@code -v threadtime} 한 줄
+     * @param line logcat {@code -v threadtime -v uid} 한 줄
      * @return 가린 줄. 담지 않을 줄이면 null
      */
     public static String pick(String line) {
-        Matcher m = LogPick.LINE.matcher(line);
+        Matcher m = LINE.matcher(line);
         if (!m.matches()) return null;
-        String tag = m.group(2), text = m.group(3);
-        if (NEVER.matcher(text).find()) return null;
-        boolean in = WHOLE.contains(tag) || BY_WORD.contains(tag) && WORDS.matcher(text).find() || tag.equals(CRASH_TAG) && SERVER_DIED.matcher(text).find();
-        return in ? line.substring(0, m.start(3)) + mask(text) : null;
+        String tag = m.group(1), text = m.group(2), head = line.substring(0, m.start(2));
+        if (tag.equals(CRASH_TAG)) return SERVER_DIED.matcher(text).find() ? head + mask(text) : null;
+        if (!TAGS.contains(tag) || !WORDS.matcher(text).find()) return null;
+        if (DEVICE_WORDS.matcher(text).find()) {
+            String fields = device(text);
+            return fields == null ? null : head + fields;
+        }
+        return NEVER.matcher(text).find() ? null : head + mask(text);
+    }
+
+    /** 화면 장치의 줄에서 해상도와 모드만. 아는 꼴이 아니면 null */
+    private static String device(String text) {
+        Matcher m = DEVICE.matcher(text);
+        if (!m.matches()) return null;
+        StringBuilder b = new StringBuilder(m.group(1)).append(':');
+        for (Matcher f = DEVICE_FIELD.matcher(m.group(2)); f.find(); ) b.append(' ').append(f.group()).append(f.group().startsWith("{") ? "}" : "");
+        return b.toString();
     }
 
     /**
