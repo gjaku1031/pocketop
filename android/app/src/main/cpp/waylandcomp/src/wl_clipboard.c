@@ -479,6 +479,10 @@ void clipboard_host_text(char *utf8, size_t len) {
         free(utf8);
         return;
     }
+    /* Pocketop: 폰의 다른 글이 들어왔으니 데스크탑이 준 글은 잊는다. 두면 폰에서 그 글을 다시 복사했을 때 메아리로 보고 버린다 */
+    free(g_last_guest_text);
+    g_last_guest_text = NULL;
+    g_last_guest_len = 0;
     if (g_src) { source_send_cancelled(g_src); g_src = NULL; }
     if (g_reader) reader_free(g_reader);
     free(g_host_text);
