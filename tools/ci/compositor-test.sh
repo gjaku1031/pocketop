@@ -55,4 +55,8 @@ extract "$src/sc_layer.c" 'void sc_layer_set_phone_window(ANativeWindow *win) {'
 extract "$src/sc_layer.c" 'int sc_layer_phone_take_window(void) {' "$out/phone_window_take.inc"
 run phone_window "$tests/phone_window_test.c" -pthread
 
+# 폰에서 다시 복사한 글이 데스크탑의 옛 복사와 같아도 데스크탑에 들어간다 (Pocketop 의 고침)
+extract "$src/wl_clipboard.c" 'void clipboard_host_text(' "$out/clipboard_host_text.inc"
+run clipboard_host_text "$tests/clipboard_host_text_test.c"
+
 echo "compositor-test: 모두 통과"
