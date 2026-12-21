@@ -7,6 +7,7 @@ usage: python3 tools/rootfs/appimage-test.py
 import glob
 import json
 import os
+import re
 import shutil
 import signal
 import struct
@@ -29,6 +30,7 @@ esac
 """
 GDBUS = r"""#!/bin/bash
 echo "gdbus $*" >> "$FAKE/log"
+case "$*" in *ProgressDialog.close*) [ -e "$FAKE/last" ] && { echo "Error: GDBus.Error:org.freedesktop.DBus.Error.ServiceUnknown: x" >&2; exit 1; } ;; esac
 case "$*" in *wasCancelled*) [ -e "$FAKE/closed" ] && { echo "Error: GDBus.Error:org.freedesktop.DBus.Error.ServiceUnknown: x" >&2; exit 1; }; [ -e "$FAKE/cancel" ] && echo "(true,)" || echo "(false,)" ;; esac
 """
 # 부른 횟수를 적고 진짜로 넘긴다. 푸는 중에 멈춰 세우거나 자리가 모자란 것을 흉내 낼 수 있다
@@ -39,6 +41,7 @@ if [ -e "$FAKE/hang" ]; then while [ $# -gt 0 ]; do [ "$1" = -d ] && mkdir -p "$
 "$REAL" "$@"; code=$?
 if [ -e "$FAKE/short" ]; then while [ $# -gt 0 ]; do [ "$1" = -d ] && : > "$2/data"; shift; done; exit 2; fi
 [ -e "$FAKE/noisy" ] && exit 2
+if [ -e "$FAKE/late" ]; then sleep 0.3; : > "$FAKE/$(cat "$FAKE/late")"; fi   # 다 푼 바로 뒤에 누른 취소
 exit $code
 """
 APPRUN = '#!/bin/bash\n{ printf "run"; printf "|%s" "$@"; echo; echo "APPDIR=$APPDIR APPIMAGE=$APPIMAGE FOO=$FOO"; } >> "$FAKE/ran"\n'
@@ -144,6 +147,10 @@ class AppImageTest(unittest.TestCase):
         with open(path, encoding="utf-8") as f:
             return path, f.read()
 
+    def other(self, **more):
+        """같은 이름으로 온 다른 프로그램"""
+        return self.image(desktop=DESKTOP.replace("Tiny", "Other").replace("타이니", "다른 것"), apprun=APPRUN.replace('"run"', '"other"'), **more)
+
     # ---- 열기 ----
     def test_묻고_풀고_만든_곳의_옵션으로_돌린다(self):
         path = self.image()
@@ -234,6 +241,27 @@ class AppImageTest(unittest.TestCase):
             self.assertIn("ProgressDialog.close", self.log())
             os.unlink(flag)
 
+    def test_다_푼_뒤에_누른_취소도_실행과_메뉴를_막는다(self):
+        for choice in (0, 1):
+            for how in ("cancel", "closed", "last"):   # 취소를 알림, 창이 이미 닫힘, 마지막으로 물은 뒤 우리가 닫기 전에 닫힘
+                self.answer(choice)
+                self.put("fake/late", how)
+                self.open(self.image())
+                self.assertEqual((self.trees(), self.records(), self.ran(), glob.glob(self.menu + "/*")), ([], [], "", []), (choice, how))
+                os.unlink(self.at("fake/" + how))
+        os.unlink(self.at("fake/late"))
+        self.open(self.image())
+        self.assertTrue(self.ran(), "취소하지 않으면 돈다")
+
+    def test_취소하면_메뉴에_있던_것은_그대로다(self):
+        self.answer(1)
+        self.open(self.image())
+        before = self.entry(), self.records(), self.trees()
+        self.ran()
+        self.put("fake/late", "cancel")
+        self.open(self.other())
+        self.assertEqual((self.entry(), self.records(), self.trees(), self.ran()), (*before, ""))
+
     def test_덜_쓰인_풀기는_버리고_넘어갈_만한_실패는_넘어간다(self):
         path = self.image()
         self.put("fake/short", "")
@@ -303,6 +331,11 @@ class AppImageTest(unittest.TestCase):
             self.assertEqual(len(self.run_it("list").stdout.splitlines()), 1, name)
             self.assertEqual(self.run_it("remove", key).returncode, 0)
         self.assertEqual(glob.glob(self.top + "/**/pwned", recursive=True), [])
+
+    def test_보이지_않는_글자는_창에서_보이게_바꾼다(self):
+        self.answer(2)
+        self.open(self.image("a\u200bb\u202ec\u3000d\u3164e\u00a0f   g 한글é.AppImage"))
+        self.assertIn(r"a&#92;u200Bb&#92;u202Ec&#92;u3000d&#92;u3164e&#92;u00A0f g 한글é.AppImage", self.log())
 
     def test_Exec_줄은_셸을_지나지_않고_메뉴_항목에_옮겨지지_않는다(self):
         self.answer(1)
@@ -376,17 +409,95 @@ class AppImageTest(unittest.TestCase):
         for p, want in ((own, "Exec=mine"), (same, "Name=Mine")):
             self.assertIn(want, self.text(p))
 
-    def test_사람이_고친_항목은_파일이_바뀌어도_그대로다(self):
+    def test_같은_경로의_다른_프로그램은_고르기_전에는_메뉴의_것을_바꾸지_않는다(self):
+        self.answer(1)
+        path = self.image()
+        self.open(path)
+        file, text = self.entry()
+        a, = self.records()
+        self.assertNotIn("바뀝니다", self.log())
+        os.unlink(path)
+        self.ran()
+        # '실행' 만: 따로 풀고, 메뉴의 것은 그대로
+        self.answer(0)
+        self.other()
+        for unpacked in (1, 0):   # 두 번째는 다시 풀지 않는다
+            self.open(path)
+            log = self.log()
+            self.assertIn("메뉴의 타이니 항목이 이 프로그램으로 바뀝니다", log)
+            self.assertEqual((log.count("--yesnocancel"), log.count("unpack")), (1, unpacked))
+            self.assertTrue(self.ran().startswith("other|"))
+            self.assertEqual(self.entry(), (file, text))
+        self.assertIn(a, self.records())
+        self.assertEqual((len(self.records()), len(self.trees())), (2, 2))
+        self.assertEqual(self.run_it("run", a["id"]).returncode, 0)
+        self.assertTrue(self.ran().startswith("run|"), "메뉴는 여전히 앞의 프로그램")
+        self.assertEqual(sorted(l.split("  ")[1] + l.split("  ")[2][:9] for l in self.run_it("list").stdout.splitlines()), ["Other(not in m", "Tiny(in menu,"])
+        # 취소
+        self.answer(2)
+        self.open(path)
+        self.assertEqual((self.ran(), self.entry()), ("", (file, text)))
+        # '메뉴에 넣고 실행': 그때 바꾼다. 이미 풀어 둔 것을 쓴다
+        self.log()
+        self.answer(1)
+        self.open(path)
+        self.assertNotIn("unpack", self.log())
+        self.assertTrue(self.ran().startswith("other|"))
+        self.assertEqual((len(self.records()), len(self.trees())), (1, 1))
+        self.assertIn("Name=Other\nName[ko]=다른 것\n", self.entry()[1])
+        self.run_it("run", self.records()[0]["id"])
+        self.assertTrue(self.ran().startswith("other|"))
+
+    def test_푼_것이_사라진_메뉴_항목도_말없이_대신하지_않는다(self):
+        self.answer(1)
+        self.open(self.image())
+        text = self.entry()
+        subprocess.run(["rm", "-rf", self.base + "/trees"], check=True)
+        self.log()
+        self.answer(0)
+        self.open(self.other())
+        self.assertIn("메뉴의 타이니 항목이", self.log())
+        self.assertEqual(self.entry(), text)
+        self.ran()
+        self.run_it("run", re.search(r" run (\w+)", text[1]).group(1))
+        self.assertEqual(self.ran(), "", "메뉴의 이름으로 다른 프로그램이 돌지 않는다")
+
+    def test_새_판으로_바꿔도_사람이_고친_항목은_그대로다(self):
         self.answer(1)
         self.open(self.image())
         file, text = self.entry()
         self.put(file, text.replace("Name=Tiny", "Name=My tiny"))
+        new = self.image(apprun=APPRUN.replace('"run"', '"new"'))
         self.answer(0)
-        self.open(self.image(apprun=APPRUN.replace('"run"', '"new"')))
+        self.open(new)
+        self.ran()
+        self.run_it("run", re.search(r" run (\w+)", text).group(1))
+        self.assertTrue(self.ran().startswith("run|"), "실행만 고르면 메뉴는 앞 판")
+        self.answer(1)
+        self.open(new)
         self.assertIn("Name=My tiny", self.entry()[1])
         self.ran()
         self.run_it("run", self.records()[0]["id"])
         self.assertTrue(self.ran().startswith("new|"))
+
+    def test_원본이_없으면_유일한_사본을_지운다고_말한다(self):
+        self.answer(1)
+        path = self.image()
+        self.open(path)
+        key = self.records()[0]["id"]
+        self.assertEqual(self.run_it("only-copy", key).stdout, "")
+        self.log()
+        self.run_it("remove-ask", key)
+        self.assertIn("AppImage 파일과 프로그램의 설정은 남습니다", self.log())
+        for gone in (lambda: self.other(), lambda: os.unlink(path)):   # 다른 파일이 그 자리에 왔거나, 없다
+            gone()
+            self.assertEqual(self.run_it("only-copy", key).stdout, "Tiny\n")
+            self.run_it("remove-ask", key)
+            log = self.log()
+            self.assertIn("유일한 사본", log)
+            self.assertNotIn("AppImage 파일과", log)
+        self.assertEqual(self.run_it("remove", key).stdout, "Removed Tiny. Its AppImage file was already gone, so this was the only copy\n")
+        self.assertEqual(self.run_it("only-copy", key).returncode, 1)
 
     def test_원래_파일이_없어져도_메뉴에서_돈다(self):
         self.answer(1)

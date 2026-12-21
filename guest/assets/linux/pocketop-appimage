@@ -9,9 +9,11 @@
   pocketop-appimage ask <파일>           데스크탑에 위의 open 창을 띄운다
   pocketop-appimage list
   pocketop-appimage remove <id>
+  pocketop-appimage only-copy <id>       원래 AppImage 가 없거나 바뀌어 지우면 되살릴 수 없으면 이름, 아니면 빈 글
 
 두는 자리 ~/.local/share/pocketop/appimages:
-  <id>.json          풀어 둔 것 하나의 기록. id 는 AppImage 경로에서 만든다. 여기 적힌 trees 의 폴더만 다 풀린 것이다
+  <id>.json          풀어 둔 것 하나의 기록. id 는 AppImage 경로에서 만든다. 메뉴에 든 것과 다른 파일이 같은 경로에 와서
+                     '실행' 만 고르면 곁의 id 를 하나 더 쓴다. 여기 적힌 trees 의 폴더만 다 풀린 것이다
   trees/<id>-<표>/   푼 것. 표는 파일의 크기·시각·앞뒤 내용이라 파일이 바뀌면 다른 폴더가 된다
   trees/.new-*       푸는 중이거나 끊긴 것. 다음에 풀 때 지운다
   icons/             메뉴 항목의 아이콘
@@ -36,6 +38,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import unicodedata
 
 SELF = "/usr/local/bin/pocketop-appimage"
 DATA = os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share")
@@ -50,6 +53,7 @@ AARCH64 = 183
 MACHINES = {3: "x86", 40: "arm (32-bit)", 62: "x86_64", 243: "riscv64"}
 SPARE = 200 << 20       # 풀고 나서도 남겨 둘 자리: 데스크탑이 설정과 캐시를 쓴다
 EDGE = 1 << 20          # 바뀐 파일인지 볼 때 읽는 앞뒤의 크기. squashfs 머리(만든 시각·크기)가 앞에 든다
+BLANK = {0x034f, 0x115f, 0x1160, 0x2800, 0x3164, 0xffa0}   # 글자로 치지만 빈칸으로 보이는 것 (한글 채움 글자, 빈 점자 등)
 MAX_DESKTOP, MAX_ICON = 256 << 10, 8 << 20
 QUICK = float(os.environ.get("POCKETOP_APPIMAGE_QUICK", "8"))   # 초. 이 안에 실패로 끝나면 뜨지 못한 것으로 보고 알린다
 
@@ -88,6 +92,7 @@ class Image:
         seen.update(b"%d %d" % (self.size, st.st_mtime_ns))
         self.stamp = seen.hexdigest()[:16]
         self.id = hashlib.sha256(os.fsencode(self.path)).hexdigest()[:12]
+        self.beside = hashlib.sha256(os.fsencode(self.path) + b"\0beside").hexdigest()[:12]   # 메뉴의 것을 두고 따로 돌릴 때의 id
         self.tree = "%s-%s" % (self.id, self.stamp)
 
     def payload(self, f):
@@ -129,9 +134,10 @@ class Image:
 
 
 def shown(text, most=120):
-    """창이나 터미널에 보일 한 줄: 줄바꿈·제어 글자와 방향을 뒤집는 글자를 없애고 가운데를 줄인다"""
+    """창이나 터미널에 보일 한 줄. 제어 글자는 빈칸으로, 폭이 없거나 방향을 바꾸거나 빈칸처럼 보이는 글자는 \\u200B 꼴로 보이게 하고 가운데를 줄인다"""
     text = os.fsencode(text).decode("utf-8", "replace")
-    text = re.sub("[\x00-\x1f\x7f-\x9f\u061c\u200e\u200f\u2028-\u202e\u2066-\u2069]+", " ", text).strip()
+    text = re.sub("[\x00-\x20\x7f-\x9f]+", " ", text).strip()
+    text = "".join("\\u%04X" % ord(c) if c != " " and (unicodedata.category(c) in ("Cf", "Zs", "Zl", "Zp") or ord(c) in BLANK) else c for c in text)
     return text if len(text) <= most else text[:most // 2] + "…" + text[-most // 2:]
 
 
@@ -236,6 +242,11 @@ def extracted(tree):
     return count, total
 
 
+def used(tree):
+    """푼 폴더가 디스크에서 차지하는 크기 (contents 의 셈과 같게)"""
+    return extracted(tree)[1] + 4096 * sum(1 + len(names) + sum(os.path.islink(os.path.join(root, d)) for d in dirs) for root, dirs, names in os.walk(tree))
+
+
 def no_space(need):
     return Refused(t("저장 공간이 부족합니다. 필요: %s", "Not enough storage: needs %s") % size(need))
 
@@ -287,51 +298,78 @@ def sweep():
             erase(os.path.join(TREES, name))
 
 
-def unpack(image, progress):
-    """→ 기록. 이미 풀어 둔 그대로면 바로. 다 풀린 뒤에만 제 이름을 얻고, 기록은 그다음에 쓴다"""
-    old = record(image.id)
-    if old and old["tree"] == image.tree:
-        return old
+def settle(image, choice, warned, progress):
+    """사람이 고른 대로 풀고 적는다 → 돌릴 기록. warned 는 바뀐다고 창에 보인 메뉴 항목의 이름.
+    메뉴에 다른 프로그램(이나 앞 판)이 있으면 '메뉴에 넣고 실행' 만 그것을 바꾸고, '실행' 은 곁의 기록(beside)에 따로 둔다.
+    취소를 마지막으로 본 뒤에야 기록과 메뉴를 고친다: 그 앞에서 멈추면 아무것도 바뀌지 않는다"""
     with locked():
-        old = record(image.id)   # 기다리는 동안 다른 창이 풀었을 수 있다
-        if old and old["tree"] == image.tree:
-            return old
-        sweep()
-        count, total, disk = contents(image)
-        if shutil.disk_usage(TREES).free < disk + SPARE:
-            raise no_space(disk + SPARE)
-        work = tempfile.mkdtemp(prefix=".new-", dir=TREES)
+        made = None
+        if not os.path.isdir(os.path.join(TREES, image.tree)) or not any(r["tree"] == image.tree for r in records()):
+            made = unpack(image, progress)
         try:
-            root = os.path.join(work, "root")
-            with subprocess.Popen([tool(), "-percentage", "-no-xattrs", "-o", str(image.offset), "-d", root, image.path],
-                                  stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL) as p:
-                try:
-                    follow(p, progress)
-                except BaseException:
-                    p.kill()
-                    raise
-            # 2 는 넘어갈 만한 실패(소유자 바꾸기 등)인데, 자리가 모자라 파일을 덜 쓴 것도 2 다. 파일의 수와 크기로 가른다
-            if p.returncode and (p.returncode != 2 or extracted(root) != (count, total)):
-                raise no_space(disk + SPARE) if shutil.disk_usage(TREES).free < SPARE else Refused(t("AppImage를 풀 수 없습니다.", "Couldn’t unpack the AppImage"))
-            if Image(image.path).stamp != image.stamp:
-                raise Refused(t("여는 동안 파일이 바뀌었습니다. 다시 열기 필요", "The file changed while it was being opened: open it again"))
-            os.chmod(root, 0o700)
-            run = inside(root, "AppRun")
-            if not run:
-                raise Refused(t("AppImage에 실행 파일(AppRun)이 없습니다.", "The AppImage has no AppRun"))
-            os.chmod(run, os.stat(run).st_mode | 0o700)
-            _, entry = entry_of(root)
-            tree = os.path.join(TREES, image.tree)
-            if os.path.lexists(tree):   # 기록을 쓰기 전에 끊긴 것
-                erase(tree)
-            os.rename(root, tree)
-        finally:
-            erase(work)
-        name = shown(plain(entry.get("Name", ""))) or shown(re.sub(r"\.appimage$", "", os.path.basename(image.path), flags=re.I)) or "AppImage"
-        new = {"id": image.id, "path": os.fsencode(image.path).decode("utf-8", "replace"), "tree": image.tree, "name": name, "bytes": disk}
-        write(os.path.join(BASE, image.id + ".json"), json.dumps(new, ensure_ascii=False))
+            taken = in_the_way(image)
+            if choice == "menu" and taken and taken != warned:
+                raise Refused(t("그사이 메뉴의 항목이 바뀌었습니다. 다시 열기 필요", "The menu entry changed meanwhile: open the file again"))
+            r = described(image, image.beside if choice == "run" and taken else image.id)
+            if progress:
+                progress.finish()
+        except BaseException:
+            if made:
+                erase(made)
+            raise
+        old = record(r["id"])
+        write(os.path.join(BASE, r["id"] + ".json"), json.dumps(r, ensure_ascii=False))
+        if r["id"] == image.id:
+            with contextlib.suppress(FileNotFoundError):   # 곁에 따로 돌리던 것은 이제 제자리에 있다
+                os.unlink(os.path.join(BASE, image.beside + ".json"))
+        if choice == "menu":
+            add_to_menu(r, bool(taken) and not (old and old["name"] == r["name"]))
         sweep()
-        return new
+    if choice == "menu":
+        refresh()
+    return r
+
+
+def described(image, key):
+    """다 풀린 폴더의 기록"""
+    tree = os.path.join(TREES, image.tree)
+    name = shown(plain(entry_of(tree)[1].get("Name", ""))) or shown(re.sub(r"\.appimage$", "", os.path.basename(image.path), flags=re.I)) or "AppImage"
+    return {"id": key, "path": os.fsencode(image.path).decode("utf-8", "replace"), "tree": image.tree, "name": name, "bytes": used(tree)}
+
+
+def unpack(image, progress):
+    """푼다 → 폴더. 다 풀린 뒤에만 제 이름을 얻는다. 기록은 부른 쪽이 쓴다. locked() 안에서"""
+    sweep()
+    count, total, disk = contents(image)
+    if shutil.disk_usage(TREES).free < disk + SPARE:
+        raise no_space(disk + SPARE)
+    work = tempfile.mkdtemp(prefix=".new-", dir=TREES)
+    try:
+        root = os.path.join(work, "root")
+        with subprocess.Popen([tool(), "-percentage", "-no-xattrs", "-o", str(image.offset), "-d", root, image.path],
+                              stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL) as p:
+            try:
+                follow(p, progress)
+            except BaseException:
+                p.kill()
+                raise
+        # 2 는 넘어갈 만한 실패(소유자 바꾸기 등)인데, 자리가 모자라 파일을 덜 쓴 것도 2 다. 파일의 수와 크기로 가른다
+        if p.returncode and (p.returncode != 2 or extracted(root) != (count, total)):
+            raise no_space(disk + SPARE) if shutil.disk_usage(TREES).free < SPARE else Refused(t("AppImage를 풀 수 없습니다.", "Couldn’t unpack the AppImage"))
+        if Image(image.path).stamp != image.stamp:
+            raise Refused(t("여는 동안 파일이 바뀌었습니다. 다시 열기 필요", "The file changed while it was being opened: open it again"))
+        os.chmod(root, 0o700)
+        run = inside(root, "AppRun")
+        if not run:
+            raise Refused(t("AppImage에 실행 파일(AppRun)이 없습니다.", "The AppImage has no AppRun"))
+        os.chmod(run, os.stat(run).st_mode | 0o700)
+        tree = os.path.join(TREES, image.tree)
+        if os.path.lexists(tree):   # 기록을 쓰기 전에 끊긴 것
+            erase(tree)
+        os.rename(root, tree)
+        return tree
+    finally:
+        erase(work)
 
 
 def follow(p, progress):
@@ -358,14 +396,14 @@ def write(path, text):
     os.replace(temp, path)
 
 
-def record(key):
-    """풀어 둔 것 하나. 기록이 없거나 깨졌거나 폴더가 없으면 None"""
+def record(key, lost=False):
+    """풀어 둔 것 하나. 기록이 없거나 깨졌거나 폴더가 없으면 None. lost 면 폴더가 없어도 준다"""
     if not re.fullmatch(r"[0-9a-f]{12}", key):
         return None
     try:
         with open(os.path.join(BASE, key + ".json"), encoding="utf-8") as f:
             r = json.load(f)
-        ok = re.fullmatch(key + "-[0-9a-f]{16}", r["tree"]) and os.path.isdir(os.path.join(TREES, r["tree"]))
+        ok = re.fullmatch("[0-9a-f]{12}-[0-9a-f]{16}", r["tree"]) and (lost or os.path.isdir(os.path.join(TREES, r["tree"])))
         return r if ok and isinstance(r["name"], str) and isinstance(r["path"], str) and isinstance(r["bytes"], int) else None
     except (OSError, ValueError, KeyError, TypeError):
         return None
@@ -397,6 +435,19 @@ def in_menu(key):
         return False
 
 
+def in_the_way(image):
+    """같은 경로에서 메뉴에 넣은 것이 이 파일이 아니면 메뉴에 보이는 그 이름, 아니면 None.
+    내려받은 것을 지운 자리에 다른 프로그램이 같은 이름으로 올 수 있고, 새 판인지 다른 프로그램인지는 파일만으로 모른다"""
+    if not in_menu(image.id):
+        return None
+    r = record(image.id, lost=True)
+    if r and r["tree"] == image.tree:
+        return None
+    with open(menu_file(image.id), encoding="utf-8", errors="replace") as f:
+        entry = read_entry(f.read())
+    return shown(plain(KO and entry.get("Name[ko]") or entry.get("Name", ""))) or "AppImage"
+
+
 def icon(tree, entry):
     """→ (그림의 진짜 경로, 확장자). desktop 파일의 Icon, 없으면 .DirIcon. 그림인지는 내용으로 본다"""
     want = re.sub(r"\.(png|svg)$", "", os.path.basename(entry.get("Icon", "")))
@@ -413,9 +464,9 @@ def icon(tree, entry):
     return None, None
 
 
-def add_to_menu(r):
-    """메뉴 항목을 만든다. 이미 있으면 그대로 둔다: 사람이 고쳤을 수 있다"""
-    if os.path.lexists(menu_file(r["id"])):
+def add_to_menu(r, replace):
+    """메뉴 항목을 만든다. 이미 있으면 그대로 둔다: 사람이 고쳤을 수 있다. replace 면 우리 항목을 새로 쓴다. locked() 안에서"""
+    if os.path.lexists(menu_file(r["id"])) and not (replace and in_menu(r["id"])):
         return
     tree = os.path.join(TREES, r["tree"])
     stem, entry = entry_of(tree)
@@ -446,13 +497,20 @@ def add_to_menu(r):
               "Icon=edit-delete", "Exec=%s remove-ask %s" % (SELF, r["id"]), ""]
     os.makedirs(MENU, exist_ok=True)
     write(menu_file(r["id"]), "\n".join(lines))
-    refresh()
 
 
 def refresh():
     """KDE 의 메뉴가 바로 알게. 없거나 실패해도 KDE 가 나중에 스스로 본다"""
     if shutil.which("kbuildsycoca6"):
         subprocess.run(["kbuildsycoca6"], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
+
+
+def only_copy(r):
+    """원래 파일이 없거나 다른 것으로 바뀌어, 푼 것을 지우면 되살릴 수 없나"""
+    try:
+        return Image(r["path"]).tree != r["tree"]
+    except Refused:
+        return True
 
 
 def remove(key):
@@ -513,12 +571,15 @@ def dialog(*args):
     return subprocess.run(["kdialog", "--title", "AppImage", *args], stdin=subprocess.DEVNULL, check=False).returncode
 
 
-def ask(image):
+def ask(image, taken):
     """→ "run" · "menu" · None(취소). 창을 닫거나 kdialog 가 죽으면 취소다"""
-    text = rich(t("다운로드한 프로그램을 실행하시겠습니까?\n%s (%s)\n\n이 프로그램은 우분투의 모든 파일을 읽고 바꿀 수 있습니다.",
-                  "Run this downloaded program?\n%s (%s)\n\nIt can read and change every file in Ubuntu.") % (shown(os.path.basename(image.path)), size(image.size)))
+    text = t("다운로드한 프로그램을 실행하시겠습니까?\n%s (%s)\n\n이 프로그램은 우분투의 모든 파일을 읽고 바꿀 수 있습니다.",
+             "Run this downloaded program?\n%s (%s)\n\nIt can read and change every file in Ubuntu.") % (shown(os.path.basename(image.path)), size(image.size))
+    if taken:
+        text += "\n\n" + t("'메뉴에 넣고 실행'을 누르면 메뉴의 %s 항목이 이 프로그램으로 바뀝니다.", "“Add to menu and run” replaces %s in the menu with this program.") % taken
+    text = rich(text)
     run, cancel = ["--yes-label", t("실행", "Run")], t("취소", "Cancel")
-    if in_menu(image.id) and record(image.id):
+    if in_menu(image.id) and record(image.id) and not taken:
         return "run" if dialog(*run, "--no-label", cancel, "--yesno", text) == 0 else None
     return {0: "run", 1: "menu"}.get(dialog(*run, "--no-label", t("메뉴에 넣고 실행", "Add to menu and run"), "--cancel-label", cancel, "--yesnocancel", text))
 
@@ -553,26 +614,35 @@ class Progress:
             self.percent = percent
             self.call("org.freedesktop.DBus.Properties.Set", "org.kde.kdialog.ProgressDialog", "value", "<int32 %d>" % percent)
 
+    def finish(self):
+        """창을 닫는다. 그 앞에 취소했으면 Cancelled. 물은 뒤 닫기 전에 누른 것도 창이 먼저 없어진 것으로 안다"""
+        self.last = 0.0
+        self(self.percent)
+        self.close()
+        if self.gone:
+            raise Cancelled
+
     def close(self):
         self.call("org.kde.kdialog.ProgressDialog.close")
 
 
 def open_window(path):
     image = Image(path)
-    choice = ask(image)
+    taken = in_the_way(image)
+    choice = ask(image, taken)
     if not choice:
         return
-    r = record(image.id)
-    if not r or r["tree"] != image.tree:
-        progress = Progress(image)
+    # 이미 풀어 둔 것을 돌리기만 하면 다른 창이 풀고 있어도 기다리지 않는다
+    r = next((r for r in map(record, (image.id, image.beside)) if r and r["tree"] == image.tree), None)
+    if not r or choice == "menu":
+        progress = None if r else Progress(image)
         try:
-            r = unpack(image, progress)
+            r = settle(image, choice, taken, progress)
         except Cancelled:
             return
         finally:
-            progress.close()
-    if choice == "menu":
-        add_to_menu(r)
+            if progress:
+                progress.close()
     if in_terminal(r) and shutil.which("konsole"):
         os.execvp("konsole", ["konsole", "-e", SELF, "run", r["id"]])
     launch(r, [], True)
@@ -580,9 +650,13 @@ def open_window(path):
 
 def remove_window(key):
     r = known(key)
-    if dialog("--yes-label", t("제거", "Remove"), "--no-label", t("취소", "Cancel"), "--yesno",
-              rich(t("%s 항목을 메뉴에서 제거하시겠습니까?\n풀어 둔 파일도 삭제됩니다. AppImage 파일과 프로그램의 설정은 남습니다.",
-                     "Remove %s from the menu?\nIts unpacked files are deleted too. The AppImage file and the program’s settings stay.") % r["name"])) == 0:
+    if only_copy(r):
+        text = t("%s 항목을 메뉴에서 제거하시겠습니까?\n원래 AppImage 파일이 없거나 바뀌어, 함께 삭제되는 풀어 둔 파일이 유일한 사본입니다. 되돌릴 수 없습니다. 프로그램의 설정은 남습니다.",
+                 "Remove %s from the menu?\nIts AppImage file is gone or changed, so the unpacked files deleted with it are the only copy. This can’t be undone. The program’s settings stay.")
+    else:
+        text = t("%s 항목을 메뉴에서 제거하시겠습니까?\n풀어 둔 파일도 삭제됩니다. AppImage 파일과 프로그램의 설정은 남습니다.",
+                 "Remove %s from the menu?\nIts unpacked files are deleted too. The AppImage file and the program’s settings stay.")
+    if dialog("--yes-label", t("제거", "Remove"), "--no-label", t("취소", "Cancel"), "--yesno", rich(text % r["name"])) == 0:
         remove(key)
 
 
@@ -626,7 +700,12 @@ def main(argv):
         elif what == "list" and not rest:
             show_list()
         elif what == "remove" and len(rest) == 1:
-            print("Removed " + remove(rest[0]))
+            only = only_copy(known(rest[0]))
+            print("Removed " + remove(rest[0]) + (". Its AppImage file was already gone, so this was the only copy" if only else ""))
+        elif what == "only-copy" and len(rest) == 1:
+            r = known(rest[0])
+            if only_copy(r):
+                print(r["name"])
         else:
             print("usage: pocketop-appimage open <file> | run <id> [file…] | list | remove <id>", file=sys.stderr)
             return 2

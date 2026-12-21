@@ -78,6 +78,18 @@ eq "진행 창이 하나" 1 "$(xdotool search --onlyvisible --class kdialog | wc
 press "$(window)" Escape; sleep 3
 eq "진행 창의 취소" "0 " "$(find "$HOME"/.local/share/pocketop/appimages/trees -name '.new-*' | wc -l) $(ran)"
 eq "진행 창이 닫힌다" 0 "$(xdotool search --onlyvisible --class kdialog 2>/dev/null | wc -l)"
+# 다 푼 바로 뒤의 취소: 가짜 unsquashfs 가 끝나기 직전에 Esc 를 누른다
+# shellcheck disable=SC2016  # 가짜 unsquashfs 가 펼친다
+printf '#!/bin/bash\n/usr/bin/unsquashfs "$@" || exit; case "$*" in *-lln*) exit ;; esac\nw=$(xdotool search --onlyvisible --class kdialog | tail -1); xdotool windowfocus --sync "$w" key Escape; sleep 0.2\n' > /usr/local/bin/unsquashfs
+opened /tmp/big.AppImage Return 7-늦은취소; sleep 2
+eq "다 푼 뒤의 취소도 돌지 않는다" "0 " "$(find "$HOME"/.local/share/pocketop/appimages/trees -maxdepth 1 -name "$(printf %s /tmp/big.AppImage | sha256sum | cut -c1-12)*" | wc -l) $(ran)"
+rm /usr/local/bin/unsquashfs
+# 메뉴에 든 것과 같은 자리에 다른 프로그램
+before=$(cat "$M"); make "$F" 2
+opened "$F" Return 9-다른프로그램; eq "'실행' 은 메뉴의 것을 두고 돈다" "ran --opt same" "$(ran) $([ "$(cat "$M")" = "$before" ] && echo same)"
+eq "따로 푼다" 2 "$(find "$HOME"/.local/share/pocketop/appimages/trees -mindepth 1 -maxdepth 1 | wc -l)"
+/usr/local/bin/pocketop-appimage remove-ask "$(basename "$M" .desktop | sed 's/.*-//')" & w=$(window); shot 9-유일한사본; press "$w" Escape; wait $! || true
+eq "취소하면 메뉴 항목이 남는다" yes "$([ -e "$M" ] && echo yes)"
 head -c 100 "$F" > /tmp/cut.AppImage
 opened /tmp/cut.AppImage Return 8-손상; eq "못 여는 것은 돌리지 않는다" "" "$(ran)"
 exit $fail
