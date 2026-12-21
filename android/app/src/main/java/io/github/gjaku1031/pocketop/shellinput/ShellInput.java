@@ -446,6 +446,13 @@ public final class ShellInput {
         }
     }
 
+    /**
+     * 이 길을 켜 두었고 모니터 화면이 떠 있는가: 폰에서 다른 앱을 써도 모니터에서 일을 이어 간다. 바뀌면 {@link #watchNotice} 로 알린다
+     *
+     * @return 그러면 참 (상주에 붙지 못했어도 참이다: 까닭은 {@link #failure})
+     */
+    public boolean alongside() { return where != HoldRule.Where.NONE; }
+
     /** 가는 곳이 바뀌었으면 알림 글을 고치고, 사용자가 바로 알아야 할 바뀜이면 짧은 토스트도 ({@link HoldRule#toast}) */
     private void tell() {
         HoldRule.Where now = rule.where(on() && !quitting, client.connected()), was = where;

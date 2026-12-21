@@ -99,9 +99,11 @@
 
 | 파일 | 갈 곳 | 묶음 | 까닭 | 표시 |
 |---|---|---|---|---|
+| `ClipAway` |  |  |  |  |
 | `ClipboardHub` |  |  |  |  |
 | `ClipRelay` |  |  |  |  |
 | `ShellClip` |  |  |  |  |
+| `ShellClipWatch` |  |  |  |  |
 | `package-info` |  |  |  |  |
 
 ### `command`
@@ -160,6 +162,7 @@
 | `Backoff` |  |  |  |  |
 | `BackoffFiles` |  |  |  |  |
 | `ClipDoor` |  |  |  |  |
+| `ClipWatch` |  |  |  |  |
 | `ConnectRace` |  |  |  |  |
 | `ConnectRaceMain` |  |  |  | `class.getName()` 으로 상주를 띄우고 찾음 |
 | `DoorKeyProvider` |  |  | 진입점 (매니페스트, 상주에 공개 키를 주는 provider) | 매니페스트 |

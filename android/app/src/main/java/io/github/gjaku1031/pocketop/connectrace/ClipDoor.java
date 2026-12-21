@@ -23,7 +23,10 @@ import java.nio.charset.StandardCharsets;
  * 상주가 살아 있고 지금 설정과 같은지 셸(무선 디버깅)에 붙지 않고 보는 길이다. 이 말을 모르는 앞 판의 상주는 {@code err} 로 답해
  * Pocketop 이 예전처럼 셸로 띄운다.
  * <p>
- * 받는 일은 이 둘이다: 글을 클립보드에 넣는 것과 제 시작 인자를 알려 주는 것 말고는 아무것도 하지 않는다. 안드로이드 클래스를 쓰지 않는다 (단위 시험이 스트림으로 돌린다).
+ * {@value #WATCH} 한 줄을 보내면 그 연결은 폰 클립보드 지켜보기가 된다 ({@link ClipWatch}, ADR-0079): 앱이 뒤에 있는 동안 폰에서 복사한 글을 받는다.
+ * <p>
+ * 받는 일은 이 셋이다: 글을 클립보드에 넣는 것, 제 시작 인자를 알려 주는 것, 부탁한 동안 새로 복사한 글(비밀로 표시된 것은 빼고)을 앱에 알리는 것
+ * 말고는 아무것도 하지 않는다. 안드로이드 클래스를 쓰지 않는다 (단위 시험이 스트림으로 돌린다).
  */
 @NotShown("셸 프로세스의 로그와 디버그 인텐트의 답")
 public final class ClipDoor {
@@ -35,6 +38,10 @@ public final class ClipDoor {
     /** 상주에게 시작 인자를 묻는 줄 */
     static final String WHO = "who";
     private static final String ME = "me ";
+    /** 이 연결을 폰 클립보드 지켜보기로 쓰겠다는 줄 */
+    static final String WATCH = "watch";
+    /** {@link #serve} 의 답: 연결을 닫지 말고 {@link ClipWatch#run} 에 넘긴다 */
+    static final String WATCHING = "지켜보기";
     /** {@code ClipDescription.EXTRA_IS_SENSITIVE} (안드로이드 13 부터 이름이 있고, 앞 판에서는 아무 뜻이 없다) */
     public static final String SENSITIVE = "android.content.extra.IS_SENSITIVE";
     /** 받는 글의 상한 (UTF-8 바이트). 클립보드 Binder 한도보다 넉넉하다: 넘으면 Pocketop 이 문을 쓰지 않는다 */
@@ -64,7 +71,7 @@ public final class ClipDoor {
      * @param about  {@value #WHO} 에 답할 제 시작 인자 ({@link #describe})
      * @param setter 받은 글을 클립보드에 넣는 쪽
      * @param authed 서로 확인한 뒤에 부른다 (글을 받는 동안 시한을 늘린다)
-     * @return 결과 한 줄 (로그용, 글 내용 없음)
+     * @return 결과 한 줄 (로그용, 글 내용 없음). {@link #WATCHING} 이면 연결은 아직 끝나지 않았다: 부른 쪽이 {@link ClipWatch#run} 에 넘긴다
      * @throws IOException 읽거나 쓰지 못했다 (끊김, 시한 넘김, 글이 말한 길이보다 짧음)
      */
     public static String serve(InputStream in, OutputStream out, DoorAuth.Door door, int port, String about, Setter setter, Runnable authed)
@@ -76,6 +83,7 @@ public final class ClipDoor {
         int n;
         String size = DoorAuth.readLine(in);
         if (size.equals(WHO)) { DoorAuth.writeLine(out, ME + about); return "물음에 답함"; }
+        if (size.equals(WATCH)) return WATCHING;
         boolean secret = size.endsWith(SECRET);
         try { n = Integer.parseInt(secret ? size.substring(0, size.length() - SECRET.length()) : size); }
         catch (NumberFormatException e) { DoorAuth.writeLine(out, "err 길이가 숫자가 아님"); return "거절: 길이가 숫자가 아님"; }
@@ -128,6 +136,75 @@ public final class ClipDoor {
         DoorAuth.writeLine(out, WHO);
         String r = DoorAuth.readLine(in);
         return r.startsWith(ME) ? r.substring(ME.length()) : null;
+    }
+
+    /** 앱 쪽: 지켜보는 동안 오는 것. {@link #watch} 를 부른 스레드에서 온다 */
+    public interface Heard {
+        /** 상주가 듣기 시작했다: 이제부터는 언제 올지 모르니 읽기 시한을 푼다 */
+        void ready() throws IOException;
+
+        /**
+         * 폰 클립보드의 글 (시작할 때의 글과, 바뀔 때마다 새 글).
+         *
+         * @param text 글 (UTF-8 로 {@value #MAX_BYTES} 바이트까지)
+         */
+        void text(String text);
+
+        /**
+         * 글을 보내지 않았다.
+         *
+         * @param why 까닭
+         */
+        void skipped(Skip why);
+    }
+
+    /** 상주가 글을 보내지 않은 까닭 */
+    public enum Skip {
+        /** 복사한 앱이 비밀로 표시했다 */
+        SECRET,
+        /** 글이 {@value #MAX_BYTES} 바이트를 넘는다 */
+        BIG,
+        /** 상주에게는 클립보드가 비어 보인다: 정말 비었거나, 안드로이드가 셸에 읽히지 않는다 */
+        NONE
+    }
+
+    /**
+     * 지켜보기가 끝난 까닭.
+     *
+     * @param refused 상주는 살아 있는데 안드로이드가 클립보드를 읽히지 않았다 (거짓이면 상주에 닿지 못했거나 끊겼다)
+     * @param why     로그 한 줄 (글 내용 없음)
+     */
+    public record WatchEnd(boolean refused, String why) { }
+
+    /**
+     * 앱 쪽: 이 연결로 폰 클립보드를 지켜본다. 상주나 앱이 끊을 때까지 막힌다 (뒷 스레드에서만).
+     *
+     * @param in    상주에 붙은 소켓에서 읽는 쪽
+     * @param out   상주에 붙은 소켓에 쓰는 쪽
+     * @param app   앱의 서명 키와 상주의 공개 키
+     * @param port  붙은 포트
+     * @param heard 온 것을 받을 쪽
+     * @return 끝난 까닭
+     * @throws IOException 읽거나 쓰지 못했다 (끊김)
+     */
+    public static WatchEnd watch(InputStream in, OutputStream out, DoorAuth.App app, int port, Heard heard) throws IOException {
+        DoorAuth.Refusal no = DoorAuth.join(in, out, app, HELLO, "", port);
+        if (no != null) return new WatchEnd(false, no == DoorAuth.Refusal.NO_KEY ? "앱의 서명 키를 쓰지 못함" : "상주를 확인하지 못함 (앞 판의 상주일 수 있다)");
+        DoorAuth.writeLine(out, WATCH);
+        String first = DoorAuth.readLine(in);
+        if (!first.equals(ClipWatch.READY)) return new WatchEnd(true, "상주가 지켜보지 못함: " + first);
+        heard.ready();
+        while (true) {
+            String r = DoorAuth.readLine(in);
+            if (r.startsWith(ClipWatch.TEXT)) {
+                int n;
+                try { n = Integer.parseInt(r.substring(ClipWatch.TEXT.length())); }
+                catch (NumberFormatException e) { return new WatchEnd(false, "모르는 답"); }
+                if (n < 0 || n > MAX_BYTES) return new WatchEnd(false, "답이 너무 큼");
+                heard.text(new String(readExactly(in, n), StandardCharsets.UTF_8));
+            } else if (r.startsWith(ClipWatch.SKIP)) heard.skipped(r.endsWith(ClipWatch.SECRET) ? Skip.SECRET : r.endsWith(ClipWatch.BIG) ? Skip.BIG : Skip.NONE);
+            else return new WatchEnd(r.startsWith(ClipWatch.ERR), "상주가 읽지 못함: " + r);
+        }
     }
 
     /** 문에 붙기·답 기다리기 상한: 상주가 살아 있으면 루프백이라 곧 답한다. 넘으면 셸 길로 간다 */

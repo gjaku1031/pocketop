@@ -271,4 +271,96 @@ class ClipDoorTest {
             old.get(5, TimeUnit.SECONDS);
         }
     }
+
+    // ================= 폰 클립보드 지켜보기 (ADR-0079) =================
+    /** 상주 쪽의 폰 클립보드 */
+    private static final class FakePhone implements ClipWatch.Source {
+        private ClipWatch.Got now = new ClipWatch.Got(ClipWatch.Kind.NONE, null);
+        private volatile Runnable changed;
+        String refuse;
+        final CompletableFuture<Void> stopped = new CompletableFuture<>();
+
+        void copy(ClipWatch.Kind kind, String text) {
+            now = new ClipWatch.Got(kind, text);
+            Runnable r = changed;
+            if (r != null) r.run();
+        }
+        @Override public String listen(Runnable r) { if (refuse == null) changed = r; return refuse; }
+        @Override public void unlisten() { changed = null; stopped.complete(null); }
+        @Override public ClipWatch.Got read() { return now; }
+    }
+
+    /** 앱과 상주를 맞붙이고, 앱이 들은 것을 차례대로 heard 에 담는다. script 는 앱이 듣기 시작한 뒤에 돈다. 끝난 까닭을 돌려준다 */
+    private ClipDoor.WatchEnd watch(FakePhone phone, java.util.concurrent.BlockingQueue<String> heard, WatchScript script) throws Exception {
+        TestDoorKeys k = TestDoorKeys.make();
+        try (ServerSocket ss = new ServerSocket(0, 1, InetAddress.getLoopbackAddress());
+             Socket c = new Socket(InetAddress.getLoopbackAddress(), ss.getLocalPort())) {
+            CompletableFuture<String> server = CompletableFuture.supplyAsync(() -> {
+                try (Socket s = ss.accept()) {
+                    s.setSoTimeout(3000);
+                    String did = ClipDoor.serve(s.getInputStream(), s.getOutputStream(), k.door(), ss.getLocalPort(), ABOUT, setter, () -> { });
+                    if (!did.equals(ClipDoor.WATCHING)) return did;
+                    s.setSoTimeout(0);
+                    return ClipWatch.run(s.getInputStream(), s.getOutputStream(), phone);
+                } catch (IOException e) { return "IOException " + e.getMessage(); }
+            });
+            c.setSoTimeout(5000);
+            CompletableFuture<ClipDoor.WatchEnd> app = CompletableFuture.supplyAsync(() -> {
+                try {
+                    return ClipDoor.watch(c.getInputStream(), c.getOutputStream(), k.app(), ss.getLocalPort(), new ClipDoor.Heard() {
+                        @Override public void ready() { heard.add("ready"); }
+                        @Override public void text(String text) { heard.add(text); }
+                        @Override public void skipped(ClipDoor.Skip why) { heard.add(why.name()); }
+                    });
+                } catch (IOException e) { return new ClipDoor.WatchEnd(false, "끊김"); }
+            });
+            if (script != null) {
+                assertEquals("ready", heard.poll(5, TimeUnit.SECONDS));
+                script.run();
+                c.close();
+                phone.stopped.get(5, TimeUnit.SECONDS);   // 앱이 끊으면 상주도 듣기를 그친다
+            }
+            ClipDoor.WatchEnd end = app.get(5, TimeUnit.SECONDS);
+            server.get(5, TimeUnit.SECONDS);
+            return end;
+        }
+    }
+
+    interface WatchScript { void run() throws Exception; }
+
+    @Test void 지켜보는_동안_새로_복사한_글이_온다() throws Exception {
+        FakePhone phone = new FakePhone();
+        phone.copy(ClipWatch.Kind.TEXT, "붙기 전에 복사");
+        java.util.concurrent.BlockingQueue<String> heard = new java.util.concurrent.LinkedBlockingQueue<>();
+        String big = "가".repeat(200_000);
+        watch(phone, heard, () -> {
+            assertEquals("붙기 전에 복사", heard.poll(5, TimeUnit.SECONDS));
+            phone.copy(ClipWatch.Kind.TEXT, "두 줄\n😀");
+            assertEquals("두 줄\n😀", heard.poll(5, TimeUnit.SECONDS));
+            phone.copy(ClipWatch.Kind.OTHER, null);   // 그림: 나를 것이 없다
+            phone.copy(ClipWatch.Kind.TEXT, big);
+            assertEquals(big, heard.poll(5, TimeUnit.SECONDS));
+        });
+        assertEquals(List.of(), put, "지켜보기는 폰 클립보드에 아무것도 넣지 않는다");
+    }
+
+    @Test void 비밀과_너무_큰_글은_까닭만_온다() throws Exception {
+        FakePhone phone = new FakePhone();
+        java.util.concurrent.BlockingQueue<String> heard = new java.util.concurrent.LinkedBlockingQueue<>();
+        watch(phone, heard, () -> {
+            assertEquals("NONE", heard.poll(5, TimeUnit.SECONDS));
+            phone.copy(ClipWatch.Kind.SECRET, null);
+            assertEquals("SECRET", heard.poll(5, TimeUnit.SECONDS));
+            phone.copy(ClipWatch.Kind.TEXT, "a".repeat(ClipDoor.MAX_BYTES + 1));
+            assertEquals("BIG", heard.poll(5, TimeUnit.SECONDS));
+        });
+    }
+
+    @Test void 안드로이드가_막으면_까닭과_함께_끝난다() throws Exception {
+        FakePhone phone = new FakePhone();
+        phone.refuse = "클립보드 듣기가 안 됨 (SecurityException)";
+        ClipDoor.WatchEnd end = watch(phone, new java.util.concurrent.LinkedBlockingQueue<>(), null);
+        assertTrue(end.refused());
+        assertTrue(end.why().contains("SecurityException"), end.why());
+    }
 }

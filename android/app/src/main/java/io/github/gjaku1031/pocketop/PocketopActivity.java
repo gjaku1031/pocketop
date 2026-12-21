@@ -101,7 +101,7 @@ public class PocketopActivity extends Activity implements Session.Ui, MouseContr
     /** 게스트 데스크탑에 넘길 키보드 배열 */
     public KeyboardLayoutWatch keyboardLayouts;
     /** 폰 클립보드 ↔ 데스크탑·문라이트 PC */
-    io.github.gjaku1031.pocketop.clip.ClipboardHub clips;
+    public io.github.gjaku1031.pocketop.clip.ClipboardHub clips;
     /** 데스크탑으로 내보내는 조합 (폰 터미널 것과 따로) */
     private final DesktopText desktopText = new DesktopText(hangul, new DesktopGuest());
     public final HangulInput.Composition guiText = desktopText.composition;
@@ -349,6 +349,7 @@ public class PocketopActivity extends Activity implements Session.Ui, MouseContr
             @Override public void lift(int kinds) { shellInput.lift(shellReceiver, kinds); }
         });
         shellInput.attach(shellReceiver);
+        shellInput.watchNotice(clipAway);
         showOnExternal();
         PocketopDebugWords.attach(this, debug);
         pocketop.attachDebug(debug);
@@ -433,6 +434,7 @@ public class PocketopActivity extends Activity implements Session.Ui, MouseContr
         phoneTerminal.destroy();   // 폰 뷰를 터미널에서 떼고 창 설정만 되돌린다
         // 스트림 듣기를 먼저 뗀다: 아래 모니터 화면 닫기가 Surface 를 돌려주며 스트림이 알리는데, 사라지는 화면을 고칠 일이 없다
         session.moonlight().clearListener(streamListener);
+        shellInput.unwatchNotice(clipAway);
         clips.stop();
         releasePresentation();
         shellInput.detach(shellReceiver);   // 새 Activity 가 먼저 붙었으면 그대로 둔다
@@ -995,11 +997,15 @@ public class PocketopActivity extends Activity implements Session.Ui, MouseContr
         return seconds + "초 재기 시작 (" + conditions + ") — 끝나면 'mouse lag 끝' 줄과 files/" + MouseLagProbe.FILE;
     }
 
+    /** 다른 앱이 앞인데 키보드·마우스는 모니터에 남아 있다: 그 앱에서 복사한 글을 돌아오기 전에 받는다. 포커스와 셸 입력 길이 바뀔 때마다 */
+    private final Runnable clipAway = () -> clips.away(!hasWindowFocus() && shellInput.alongside());
+
     @Override
     public void onWindowFocusChanged(boolean hasFocus) {
         super.onWindowFocusChanged(hasFocus);
         capture.focus(hasFocus);
         if (presentation != null) presentation.modal.focusChanged();
+        clipAway.run();
         if (hasFocus) { immersive(); clips.focused(); }   // 안드로이드 10+: 뒤에 있는 동안 바뀐 클립보드는 포커스를 얻어야 읽힌다
     }
 
