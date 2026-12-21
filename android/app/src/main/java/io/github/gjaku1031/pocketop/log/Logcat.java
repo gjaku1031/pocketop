@@ -1,5 +1,7 @@
 package io.github.gjaku1031.pocketop.log;
 
+import io.github.gjaku1031.pocketop.text.NotShown;
+
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStreamReader;
@@ -14,6 +16,7 @@ import java.util.function.Predicate;
  * 다른 파일을 끼워 둔 폰에서는 앱이 그 파일을 실행하지 못하는데, 가르지 않으면 "기록 없음" 이나 옛 기록이 지금 것처럼 보인다.
  * 안드로이드 API 를 쓰지 않는다 (단위 시험).
  */
+@NotShown("예외의 글: 로그로만")
 public final class Logcat {
     /** logcat 을 실행하지 못했다. 원래 까닭은 로그에만 쓴다 */
     public static final class NotRun extends IOException {
