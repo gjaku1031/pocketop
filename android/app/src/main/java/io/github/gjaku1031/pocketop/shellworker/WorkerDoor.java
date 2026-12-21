@@ -128,7 +128,7 @@ public final class WorkerDoor {
      * @param door   앱의 공개 키와 상주의 제 키
      * @param port   문이 듣는 포트
      * @param jobs   일을 하는 쪽
-     * @param limits 횟수 (문 스레드 하나가 쥔다)
+     * @param limits 횟수 (차례를 쥔 연결 하나만 만진다)
      * @param nowMs  지금 (단조 시계, ms)
      * @param authed 확인이 끝나 부탁을 받은 뒤에 부른다 (일을 하는 동안 시한을 늘린다)
      * @return 로그 한 줄 (출력은 넣지 않는다)

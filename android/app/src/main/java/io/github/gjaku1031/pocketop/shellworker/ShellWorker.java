@@ -186,6 +186,17 @@ public final class ShellWorker {
     }
 
     /**
+     * 상주에게 화면 기록을 모으게 한다 (뒷 스레드에서만). 길면 6초라 다른 부탁의 줄에 서지 않고 줄도 막지 않는다: 그 사이 모니터를 뽑아도 화면 풀기가 바로 나간다.
+     * 살아 있는지의 판단({@link #alive})은 바꾸지 않는다.
+     *
+     * @return 답. 맡기지 않을 때이거나 닿지 못했으면 {@link WorkerDoor.Reply#reached} 가 false
+     */
+    public WorkerDoor.Reply displayLog() {
+        String no = refusal(quitting, use(), false);
+        return no != null ? WorkerDoor.Reply.unreached(no) : WorkerDoor.call(DoorAuth.readPort(WorkerDoor.PORT_FILE), side(), WorkerRequest.of(WorkerVerb.DISPLAY_LOG));
+    }
+
+    /**
      * 정해 둔 일 하나를 상주에게 먼저 맡기고, 닿지 않으면 그 일의 셸 길로 간다 (꽂는 순간의 셸 일, 뒷 스레드에서만).
      * 상주가 닿았는데 하지 못했으면(횟수를 넘음·바쁨·거절) 셸로 다시 하지 않는다 (ADR-0073 결정 5).
      *
