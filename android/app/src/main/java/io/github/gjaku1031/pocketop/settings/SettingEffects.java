@@ -38,6 +38,8 @@ public final class SettingEffects {
         void wirelessAutoOff();
         /** 업데이트 채널이 바뀌었다 ({@link PocketopSettings#UPDATE_CHANNEL}): 알던 새 버전을 버리고 새 채널을 확인한다 */
         void updateChannel();
+        /** 우분투에서 폰 파일 쓰기가 바뀌었다 ({@link PocketopSettings#PHONE_FILES}): 껐으면 안드로이드의 저장소 권한을 내려놓는다 */
+        void phoneFiles();
     }
 
     /** 화면(PocketopActivity)이 떠 있으면 하는 일. 각자 저장된 값을 읽는다 */
@@ -95,7 +97,7 @@ public final class SettingEffects {
         row(PocketopSettings.DEVELOPER,           Apps::developer,       null);
         row(PocketopSettings.WIRELESS_USE,        Apps::wirelessUse,     null);
         row(PocketopSettings.SHELL_INPUT,         Apps::shellInput,      null);
-        row(PocketopSettings.PHONE_FILES,         null,                  null);   // 우분투의 프로그램을 띄울 때 읽는다
+        row(PocketopSettings.PHONE_FILES,         Apps::phoneFiles,      null);   // 켠 것은 우분투의 프로그램을 띄울 때 읽는다
         row(PocketopSettings.WIRELESS_AUTO_OFF,   Apps::wirelessAutoOff, null);
         row(PocketopSettings.UPDATE_CHANNEL,      Apps::updateChannel,   null);
         row(PocketopSettings.AUTO_START,          null,                  null);   // 폰을 켤 때·감시 작업이 돌 때 읽는다

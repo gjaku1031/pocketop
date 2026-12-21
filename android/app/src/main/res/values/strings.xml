@@ -1729,22 +1729,24 @@
     <string name="cmd_appimage_remove_id">id shown by `appimage list`</string>
     <!-- 우분투에서 폰 파일 쓰기 (phonefiles, ADR-0078) -->
     <string name="setting_phone_files">Use phone files in Ubuntu</string>
-    <string name="settings_phone_files_sub">When on, every program in Ubuntu can read, change and delete the files on your phone (downloads, photos, documents). They are in “Phone files” in the file manager, or /sdcard in the terminal.\n\nApplies when you reopen the desktop or open a new terminal. Turning it off keeps the Android permission, so a few programs may still reach the files. To block access completely, turn off the file permission in Android settings › Apps › Pocketop › Permissions</string>
+    <string name="settings_phone_files_sub">When on, every program in Ubuntu can read, change and delete the files on your phone (downloads, photos, documents). They are in “Phone files” in the file manager, or /sdcard in the terminal. Applies when you reopen the desktop or open a new terminal.\n\nTurning it off finishes when you quit Pocketop and open it again. Until then, programs in Ubuntu can still read and delete phone files through links to them. To block access right away, turn off the file permission in Android settings › Apps › Pocketop › Permissions: Pocketop closes.\n\nFiles saved to /sdcard while this is off stay in Ubuntu, not on the phone, and are deleted when you reinstall Ubuntu</string>
+    <string name="phone_files_is_ending">Turning off: quit Pocketop and open it again to finish. Until then, programs in Ubuntu can still read and delete phone files through links to them</string>
+    <string name="phone_files_is_allowed">Not fully off: the Android file permission is still allowed, so programs in Ubuntu can read and delete phone files through links to them. Turn it off in Android settings › Apps › Pocketop › Permissions</string>
+    <string name="phone_files_still_ending">Still turning off: quit Pocketop, open it again, then turn it on</string>
+    <string name="settings_phone_files_ending">Turning off: quit Pocketop to finish</string>
+    <string name="settings_phone_files_allowed">Turn off the permission in Android settings to finish</string>
     <string name="phone_files_place">Phone files</string>
     <string name="phone_files_is_on">On: phone files are at /sdcard in Ubuntu</string>
-    <string name="phone_files_is_off">Off: Ubuntu can’t see phone files</string>
-    <string name="phone_files_is_off_granted">Off: Ubuntu doesn’t show phone files. The Android permission is still allowed (Android settings › Apps › Pocketop › Permissions)</string>
+    <string name="phone_files_is_off">Off: Ubuntu can’t reach phone files</string>
     <string name="phone_files_turned_on">Phone files are on. Reopen the desktop, or open a new terminal, to see them at /sdcard</string>
-    <string name="phone_files_turned_off">Phone files are off. A desktop or terminal that is already open sees them until you reopen it</string>
-    <string name="phone_files_turned_off_granted">Phone files are off. A desktop or terminal that is already open sees them until you reopen it. To block access completely, turn off the permission in Android settings › Apps › Pocketop › Permissions</string>
     <string name="phone_files_denied">Still off: Android didn’t get permission for files. If no window appeared, allow it in Android settings › Apps › Pocketop › Permissions, then turn it on again</string>
     <string name="phone_files_no_answer">Still off: no answer in the Android permission window. Open Pocketop on the phone and turn it on again</string>
     <string name="phone_files_needed">Phone storage can’t be used while “Use phone files in Ubuntu” is off. Turn it on in Settings (pocketop phone-files on), or use a path in Ubuntu</string>
     <string name="cmd_phone_files_status_title">Phone files status</string>
-    <string name="cmd_phone_files_status_desc">Whether Ubuntu can use the files on the phone. Shown as off when the Android permission is gone.</string>
+    <string name="cmd_phone_files_status_desc">Whether Ubuntu can use the files on the phone: on, off, or still turning off. Off means the Android permission is gone too.</string>
     <string name="cmd_phone_files_on_title">Use phone files in Ubuntu</string>
     <string name="cmd_phone_files_on_desc">Show the phone’s downloads, photos and documents at /sdcard in Ubuntu, like the switch in Settings. Every program in Ubuntu can then read, change and delete them. Allowed on the phone each time; Android also asks for its file permission.</string>
     <string name="cmd_phone_files_on_warn">Until you turn it off, every program in Ubuntu can read, change and delete the files on your phone (turn off: pocketop phone-files off)</string>
     <string name="cmd_phone_files_off_title">Stop using phone files in Ubuntu</string>
-    <string name="cmd_phone_files_off_desc">Stop showing phone files in Ubuntu. An open desktop or terminal changes when you reopen it. The Android permission stays.</string>
+    <string name="cmd_phone_files_off_desc">Stop using phone files in Ubuntu and give up the Android file permission. Finishes when Pocketop quits: until then, programs in Ubuntu can still reach phone files through links to them.</string>
 </resources>

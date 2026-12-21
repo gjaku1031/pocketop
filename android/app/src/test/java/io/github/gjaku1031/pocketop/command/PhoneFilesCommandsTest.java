@@ -6,6 +6,9 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import io.github.gjaku1031.pocketop.R;
+import io.github.gjaku1031.pocketop.text.Texts;
+
 import org.junit.jupiter.api.Test;
 
 /** 우분투의 프로그램이 사용자 모르게 폰 파일 쓰기를 켤 수 없다 (ADR-0078) */
@@ -54,6 +57,19 @@ class PhoneFilesCommandsTest {
         assertEquals("on", t.stored.get("phoneFiles"));
         assertEquals(Exit.OK, run(Entrance.SCREEN, "phone-files", "off"));
         assertEquals("off", t.stored.get("phoneFiles"));
+    }
+
+    @Test void 끄기의_답과_상태는_권한이_거둬지기_전에는_꺼짐이_아니다() {
+        t.developer = true;
+        t.stored.put("phoneFiles", "on");
+        t.storageGranted = true;
+        String ending = Texts.get(R.string.phone_files_is_ending);
+        assertEquals(ending, t.run(Entrance.SCREEN, "phone-files", "off").reply().text);
+        assertEquals(ending, t.run(Entrance.SCREEN, "phone-files", "status").reply().text);
+        assertEquals(Exit.FAILED, run(Entrance.SCREEN, "phone-files", "on"));
+        assertEquals("off", t.stored.get("phoneFiles"));
+        t.storageGranted = false;
+        assertEquals(Texts.get(R.string.phone_files_is_off), t.run(Entrance.SCREEN, "phone-files", "status").reply().text);
     }
 
     @Test void 권한을_거두면_상태는_꺼짐이다() {

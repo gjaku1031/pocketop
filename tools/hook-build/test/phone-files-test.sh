@@ -1,57 +1,98 @@
 #!/bin/bash
-# 우분투에서 폰 파일 쓰기 (ADR-0078): 폰 폴더가 백업에 담기지 않고, 꺼져 있으면 보이지 않는지 진짜 훅으로 본다.
-# 훅은 묶기가 없는 /sdcard·/storage 를 안드로이드의 경로로 그대로 지나가게 두고, 묶기는 경로를 바꿔 흉내 내므로 tar 의 --one-file-system 이
-# 알아보지 못한다. 그래서 앱은 늘 rootfs 의 같은 이름으로 묶어 가린다 (guest/PhoneBind.hide). 임시 rootfs 에서:
-#   1. 가린 채 백업하면 rootfs 의 sdcard 폴더는 제 내용대로 담기고 폰의 파일은 없다. 폰을 가리키는 링크는 링크로만 담긴다
-#   2. 켜면 /sdcard 로 폰의 파일이 보이고, 가리면 /sdcard 로도 폰을 가리키는 링크로도 보이지 않는다
-#   3. 켠 묶기로 백업하면 폰의 파일이 담긴다: 앱의 백업에 켠 묶기를 주지 않는 까닭. 이것이 담기지 않게 되면 훅이 바뀐 것이니 PhoneBind 의 설명을 고친다
-#   4. 묶기도 가리기도 없으면 /sdcard 가 rootfs 가 아니라 이 기계의 것으로 간다: 가려야 하는 까닭
+# 우분투에서 폰 파일 쓰기 (ADR-0078): 폰 폴더가 백업에 담기지 않는지, 끈 뒤 무엇으로 막히는지 진짜 훅으로 본다.
+# 폰의 이름(/storage/emulated/0, /sdcard)이 그대로 있는 작은 뿌리 안에서 돈다 (unshare, 막힌 기계면 bwrap): 훅은 안드로이드 이름을 따로 다뤄
+# 다른 이름의 대역으로는 진짜와 다른 길을 탄다.
+#   1. 가린 채(guest/PhoneBind.hide) 백업하면 rootfs 의 sdcard 폴더는 제 내용대로 담기고 폰의 파일은 없다. 폰을 가리키는 링크는 링크로만 담긴다
+#   2. 켜면 /sdcard 로 폰의 파일이 보이고, 가리면 그 이름으로는 보이지 않는다
+#   3. 가려도 폰을 가리키는 링크로는 읽고 쓰고 지울 수 있다: 그래서 끄기는 안드로이드의 권한까지 내려놓고, 그 전에는 꺼졌다고 답하지 않는다
+#      (phonefiles/PhoneFilesSwitch). 이것이 막히게 되면 훅이 바뀐 것이니 그 설명을 고친다
+#   4. 권한이 거둬지면(대역: 같은 이름에 남의 것이라 열 수 없는 폴더 /root) 어느 링크로도 읽거나 쓰거나 지울 수 없다
+#   5. 켠 묶기로 백업하면 폰의 파일이 담긴다: 앱의 백업에 켠 묶기를 주지 않는 까닭
+#   6. 묶기도 가리기도 없으면 /sdcard 가 rootfs 가 아니라 폰의 것으로 간다: 가려야 하는 까닭
 # usage: tools/hook-build/test/phone-files-test.sh <libddnatv-hook.so>   (aarch64 리눅스)
 set -euo pipefail
 hook=$(realpath "${1:?libddnatv-hook.so}")
 [ "$(uname -m)" = aarch64 ] || { echo "aarch64 리눅스에서만 돈다 (지금: $(uname -m))" >&2; exit 1; }
 
 t=$(mktemp -d); trap 'rm -rf "$t"' EXIT
-files=$t/data/files; root=$files/linuxfs; lib=$root/usr/lib/aarch64-linux-gnu; phone=$t/phone
-mkdir -p "$lib" "$root/usr/bin" "$root/home/ubuntu" "$root/sdcard" "$phone/Download"
+files=$t/data/files; root=$files/linuxfs; lib=$root/usr/lib/aarch64-linux-gnu; phone=$t/phone; ns=$t/ns
+sd=/storage/emulated/0
+storage=$phone   # sd 자리에 무엇이 보이나
+mkdir -p "$lib" "$root/usr/bin" "$root/home/ubuntu" "$root/sdcard" "$phone/Download" "$phone/DCIM"
 ln -s usr/lib "$root/lib"; ln -s usr/bin "$root/bin"
 cp -L /lib/ld-linux-aarch64.so.1 /lib/aarch64-linux-gnu/libc.so.6 "$lib/"
 cp "$hook" "$root/usr/lib/libddnatv-hook.so"
-cp -L "$(command -v tar)" "$root/usr/bin/tar"
-ldd "$(command -v tar)" | awk '$3 ~ /^\// { print $3 }' | while read -r so; do [ -e "$lib/${so##*/}" ] || cp -L "$so" "$lib/"; done
+for p in tar cat cp rm; do
+  cp -L "/usr/bin/$p" "$root/usr/bin/$p"
+  ldd "/usr/bin/$p" | awk '$3 ~ /^\// { print $3 }' | while read -r so; do [ -e "$lib/${so##*/}" ] || cp -L "$so" "$lib/"; done
+done
 echo phone > "$phone/Download/phone.txt"
+echo photo > "$phone/DCIM/photo.jpg"
 echo mine > "$root/sdcard/mine.txt"            # 사용자가 rootfs 에 만든 진짜 폴더
-ln -s "$phone" "$root/home/ubuntu/Phone"       # 게스트에서 ln -s /sdcard ~/Phone 하면 훅이 진짜 경로로 적는다
+echo mine > "$root/home/ubuntu/mine.txt"
+ln -s $sd "$root/home/ubuntu/Phone"            # 게스트에서 ln -s /sdcard ~/Phone 하면 훅이 진짜 경로로 적는다
+ln -s /storage/self/primary/DCIM "$root/home/ubuntu/Photos"
+ln -s $sd/DCIM/photo.jpg "$root/home/ubuntu/one.jpg"
 
-# guest_tar <묶기> <tar 인자…>: 앱이 띄우는 방식(ld.so 로 직접, LD_PRELOAD 훅)
-guest_tar() {
-  local binds=$1; shift
-  (cd "$root/home/ubuntu" && env -i PATH=/usr/bin HOME=/home/ubuntu DDNATV_ROOT="$root" DDNATV_REAL_EXE="$root/usr/bin/tar" DDNATV_BINDS="$binds" \
+# 폰의 이름이 있는 뿌리: 이 기계의 /usr 와 임시 폴더, 폰의 대역. 권한(4)을 보려면 root 의 힘이 없어야 한다
+mkdir -p "$ns$t" "$ns/usr" "$ns/proc" "$ns/dev" "$ns$sd" "$ns/storage/self"
+ln -s usr/bin "$ns/bin"; ln -s usr/lib "$ns/lib"; ln -s $sd "$ns/sdcard"; ln -s $sd "$ns/storage/self/primary"
+if unshare -rm true 2>/dev/null; then
+  inside() {
+    # shellcheck disable=SC2016  # 안쪽 셸이 편다
+    unshare -rm bash -c 'ns=$1 t=$2 sd=$3 from=$4; shift 4
+      mount --bind "$t" "$ns$t"; mount --rbind "$from" "$ns$sd"; mount --rbind /usr "$ns/usr"; mount --rbind /proc "$ns/proc"; mount --rbind /dev "$ns/dev"
+      exec chroot "$ns" /usr/bin/setpriv --bounding-set=-all --inh-caps=-all "$@"' - "$ns" "$t" "$sd" "$storage" "$@"
+  }
+elif command -v bwrap > /dev/null; then
+  inside() {
+    bwrap --ro-bind /usr /usr --symlink usr/bin /bin --symlink usr/lib /lib --proc /proc --dev /dev --bind "$t" "$t" \
+      --bind "$storage" $sd --symlink $sd /sdcard --symlink $sd /storage/self/primary "$@"
+  }
+else echo "FAIL unshare 도 bwrap 도 되지 않아 폰의 이름을 만들 수 없음" >&2; exit 1; fi
+inside /usr/bin/test -f /sdcard/DCIM/photo.jpg || { echo "FAIL 폰의 이름이 있는 뿌리를 만들지 못함" >&2; exit 1; }
+
+# guest <묶기> <프로그램> <인자…>: 앱이 띄우는 방식(ld.so 로 직접, LD_PRELOAD 훅)
+guest() {
+  local binds=$1 p=$2; shift 2
+  inside /usr/bin/env -i -C "$root/home/ubuntu" PATH=/usr/bin HOME=/home/ubuntu DDNATV_ROOT="$root" DDNATV_REAL_EXE="$root/usr/bin/$p" DDNATV_BINDS="$binds" \
     LD_PRELOAD="$root/usr/lib/libddnatv-hook.so" GLIBC_TUNABLES=glibc.pthread.rseq=0 \
-    "$lib/ld-linux-aarch64.so.1" --library-path "$lib" --argv0 tar "$root/usr/bin/tar" "$@")
+    "$lib/ld-linux-aarch64.so.1" --library-path "$lib" --argv0 "$p" "$root/usr/bin/$p" "$@"
 }
 none=$files:$files
-hidden="$none|$root/sdcard:/sdcard|$root/storage:/storage|$root/no-phone:$phone"   # 끝의 것은 폰에서 /storage 를 가린 것의 대역
-shown="$none|$phone:/sdcard"
+hidden="$none|$root/sdcard:/sdcard|$root/storage:/storage"
+shown="$none|$sd:/sdcard"
 backup=(--create --file=- --one-file-system --directory="$files" linuxfs)   # backup/GuestTar.createArgs 와 같은 뼈대
-list() { guest_tar "$@" 2>/dev/null | tar -tf - 2>/dev/null || true; }
+list() { local b=$1; shift; guest "$b" tar "$@" 2>/dev/null | tar -tf - 2>/dev/null || true; }
 
 fail=0
-has() { if grep -q -- "$2" <<< "$3"; then echo "ok   $1"; else echo "FAIL $1: '$2' 가 없음"; fail=1; fi; }
-hasnt() { if grep -q -- "$2" <<< "$3"; then echo "FAIL $1: '$2' 가 있음"; fail=1; else echo "ok   $1"; fi; }
+ok() { echo "ok   $1"; }
+bad() { echo "FAIL $1"; fail=1; }
+has() { if grep -q -- "$2" <<< "$3"; then ok "$1"; else bad "$1: '$2' 가 없음"; fi; }
+hasnt() { if grep -q -- "$2" <<< "$3"; then bad "$1: '$2' 가 있음"; else ok "$1"; fi; }
+can() { local n=$1; shift; if guest "$@" > /dev/null 2>&1; then ok "$n"; else bad "$n: 되지 않음"; fi; }
+cannot() { local n=$1; shift; if guest "$@" > /dev/null 2>&1; then bad "$n: 됨"; else ok "$n"; fi; }
 
-if guest_tar "$hidden" "${backup[@]}" > "$t/backup.tar"; then echo "ok   가린 백업이 오류 없이 끝난다"; else echo "FAIL 가린 백업이 실패"; fail=1; fi
+if guest "$hidden" tar "${backup[@]}" > "$t/backup.tar"; then ok "가린 백업이 오류 없이 끝난다"; else bad "가린 백업이 실패"; fi
 out=$(tar -tf "$t/backup.tar")
-hasnt "가린 백업에 폰의 파일이 없다" phone.txt "$out"
+hasnt "가린 백업에 폰의 파일이 없다" 'phone.txt\|photo.jpg' "$out"
 has "가린 백업에 rootfs 의 sdcard 폴더는 제 내용대로 있다" linuxfs/sdcard/mine.txt "$out"
 has "폰을 가리키는 링크는 링크로만 담긴다" 'linuxfs/home/ubuntu/Phone$' "$out"
 has "켜면 /sdcard 에 폰의 파일이 보인다" Download/phone.txt "$(list "$shown" --create --file=- --directory=/sdcard .)"
 hasnt "가리면 /sdcard 에 폰의 파일이 없다" phone.txt "$(list "$hidden" --create --file=- --directory=/sdcard .)"
-hasnt "가리면 폰을 가리키는 링크로도 보이지 않는다" phone.txt "$(list "$hidden" --create --file=- --directory=/home/ubuntu/Phone .)"
+for at in $sd/DCIM/photo.jpg /storage/self/primary/DCIM/photo.jpg /sdcard/DCIM/photo.jpg; do cannot "가리면 $at 를 읽지 못한다" "$hidden" cat "$at"; done
 has "켠 묶기로 백업하면 폰의 파일이 담긴다 (그래서 앱의 백업에는 주지 않는다)" linuxfs/sdcard/Download/phone.txt "$(list "$shown" "${backup[@]}")"
-hasnt "가리지 않으면 rootfs 의 sdcard 가 아니라 기계의 것으로 간다 (그래서 늘 가린다)" linuxfs/sdcard/mine.txt "$(list "$none" "${backup[@]}")"
-rm -r "$root/sdcard"
-if guest_tar "$hidden" "${backup[@]}" > "$t/backup.tar"; then echo "ok   rootfs 에 sdcard 폴더가 없어도 백업이 된다"; else echo "FAIL rootfs 에 sdcard 폴더가 없을 때 백업이 실패"; fail=1; fi
-hasnt "그때도 폰의 파일이 없다" phone.txt "$(tar -tf "$t/backup.tar")"
-[ "$(cat "$phone/Download/phone.txt")" = phone ] || { echo "FAIL 폰의 파일이 바뀜"; fail=1; }
+hasnt "가리지 않으면 rootfs 의 sdcard 가 아니라 폰의 것으로 간다 (그래서 늘 가린다)" linuxfs/sdcard/mine.txt "$(list "$none" "${backup[@]}")"
+
+# 3. 가리기만 했고 권한은 남은 사이 (앱이 "아직 꺼지는 중" 이라고 답하는 사이)
+links=(Phone/DCIM/photo.jpg Photos/photo.jpg one.jpg)
+for l in "${links[@]}"; do can "가려도 권한이 남아 있으면 링크 ~/$l 로 읽힌다 (그래서 권한을 내려놓는다)" "$hidden" cat "/home/ubuntu/$l"; done
+
+# 4. 권한이 거둬진 뒤 ("꺼짐" 이라고 답하는 때). 우리 폴더를 chmod 000 으로 막으면 안 된다: 훅이 root 흉내로 권한을 되살린다. 남의 폴더는 그러지 못한다 (폰도 그렇다)
+storage=/root
+for l in "${links[@]}"; do cannot "권한이 거둬지면 링크 ~/$l 로 읽지 못한다" "$hidden" cat "/home/ubuntu/$l"; done
+cannot "권한이 거둬지면 링크로 쓰지 못한다" "$hidden" cp /home/ubuntu/mine.txt /home/ubuntu/Phone/Download/new
+cannot "권한이 거둬지면 링크 너머를 지우지 못한다" "$hidden" rm -r /home/ubuntu/Phone/DCIM
+cannot "묶기도 가리기도 없는 프로그램도 읽지 못한다" "$none" cat /sdcard/DCIM/photo.jpg
+[ "$(cd "$phone" && find . -type f -exec cat {} + | sort | tr '\n' ' ')" = "phone photo " ] || bad "폰의 파일이 바뀜"
 exit $fail

@@ -11,6 +11,7 @@ import io.github.gjaku1031.pocketop.screen.settings.SettingsPage.Values;
 import io.github.gjaku1031.pocketop.pacesetter.Known;
 import io.github.gjaku1031.pocketop.pacesetter.MonitorPacesetter.Pairing;
 import io.github.gjaku1031.pocketop.pacesetter.PacesetterStatus;
+import io.github.gjaku1031.pocketop.phonefiles.PhoneFilesSwitch;
 import io.github.gjaku1031.pocketop.settings.PocketopSettings;
 import io.github.gjaku1031.pocketop.terminal.TermTheme;
 import io.github.gjaku1031.pocketop.text.TestTexts;
@@ -407,6 +408,18 @@ class SettingsPageTest {
         }
     }
 
+    @Test void 폰_파일_쓰기는_권한이_남아_있으면_꺼짐으로만_보이지_않는다() {
+        for (PhoneFilesSwitch.State s : PhoneFilesSwitch.State.values()) {
+            Row r = row(PocketopSettings.PHONE_FILES, values(Map.of(PocketopSettings.PHONE_FILES, "on"), false, false, files(s)));
+            assertEquals(s == PhoneFilesSwitch.State.ON, r.on(), "저장한 값이 아니라 지금 상태: " + s);
+            assertEquals(s == PhoneFilesSwitch.State.ENDING || s == PhoneFilesSwitch.State.ALLOWED, r.sub() != null, "" + s);
+        }
+    }
+
+    private static SettingsPage.Connection files(PhoneFilesSwitch.State s) {
+        return new SettingsPage.Connection(Known.ON, Pairing.PAIRED, PacesetterStatus.APPLIED, null, null, false, Known.ON, s);
+    }
+
     /** docs/WRITING.md 7절: 줄에는 제목과 짧은 상태만. 긴 설명은 ⓘ (값은 그때그때 달라 보지 않는다) */
     private static final int LABEL_KO = 20, LABEL_EN = 44, SUB_KO = 30, SUB_EN = 66;
 
@@ -415,7 +428,7 @@ class SettingsPageTest {
         for (String lang : List.of("ko", "en")) {
             TestTexts.use(lang);
             boolean ko = lang.equals("ko");
-            for (SettingsPage.Connection c : List.of(PAIRED, SettingsPage.Connection.NONE, new SettingsPage.Connection(Known.ON, Pairing.NONE, PacesetterStatus.PAIRING),
+            for (SettingsPage.Connection c : List.of(PAIRED, SettingsPage.Connection.NONE, files(PhoneFilesSwitch.State.ENDING), files(PhoneFilesSwitch.State.ALLOWED), new SettingsPage.Connection(Known.ON, Pairing.NONE, PacesetterStatus.PAIRING),
                     new SettingsPage.Connection(Known.UNKNOWN, Pairing.PAIRED, PacesetterStatus.WIRELESS_UNKNOWN)))
                 for (SettingsUbuntu.Ubuntu u : List.of(UBUNTU, SettingsUbuntu.Ubuntu.NONE, busy)) {
                     Values v = new Values(Map.of(PocketopSettings.DEVELOPER, true), TermTheme.BUILT_IN, true, true, "0.1", "", c, u).monitor(dell(120, 144));

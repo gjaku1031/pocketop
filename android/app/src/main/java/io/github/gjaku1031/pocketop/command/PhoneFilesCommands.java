@@ -21,8 +21,7 @@ public final class PhoneFilesCommands {
     public static void add(Commands cs, PhoneFilesSwitch toggle) {
         cs.add(Command.of("phone_files_status", Texts.get(R.string.cmd_phone_files_status_title)).cli("phone-files status").grade(Grade.ALWAYS)
                 .desc(Texts.get(R.string.cmd_phone_files_status_desc))
-                .body(call -> Reply.ok(toggle.on() ? Texts.get(R.string.phone_files_is_on)
-                        : Texts.get(toggle.granted() ? R.string.phone_files_is_off_granted : R.string.phone_files_is_off))));
+                .body(call -> Reply.ok(said(toggle.state()))));
         cs.add(Command.of("phone_files_on", Texts.get(R.string.cmd_phone_files_on_title)).cli("phone-files on")
                 .desc(Texts.get(R.string.cmd_phone_files_on_desc))
                 .dangerous().freeByHand()
@@ -32,6 +31,7 @@ public final class PhoneFilesCommands {
                     switch (toggle.turnOn()) {
                         case ON: return Reply.ok(Texts.get(R.string.phone_files_turned_on));
                         case ALREADY: return Reply.ok(Texts.get(R.string.phone_files_is_on));
+                        case ENDING: return Reply.fail(Texts.get(R.string.phone_files_still_ending));
                         case DENIED: return Reply.fail(Texts.get(R.string.phone_files_denied));
                         default: return Reply.fail(Texts.get(R.string.phone_files_no_answer));
                     }
@@ -39,9 +39,16 @@ public final class PhoneFilesCommands {
         cs.add(Command.of("phone_files_off", Texts.get(R.string.cmd_phone_files_off_title)).cli("phone-files off").grade(Grade.DEVELOPER)
                 .desc(Texts.get(R.string.cmd_phone_files_off_desc))
                 .inTurn()
-                .body(call -> {
-                    toggle.turnOff();
-                    return Reply.ok(Texts.get(toggle.granted() ? R.string.phone_files_turned_off_granted : R.string.phone_files_turned_off));
-                }));
+                .body(call -> Reply.ok(said(toggle.turnOff()))));
+    }
+
+    /** 상태의 글. 권한이 남아 있으면 꺼졌다고 하지 않는다 */
+    private static String said(PhoneFilesSwitch.State s) {
+        switch (s) {
+            case ON: return Texts.get(R.string.phone_files_is_on);
+            case ENDING: return Texts.get(R.string.phone_files_is_ending);
+            case ALLOWED: return Texts.get(R.string.phone_files_is_allowed);
+            default: return Texts.get(R.string.phone_files_is_off);
+        }
     }
 }
