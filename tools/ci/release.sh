@@ -93,8 +93,15 @@ publish() {
     echo "versionCode: $CODE"
     echo "versionName: $NAME"
     echo
-    echo "## 커밋 ($since)"
-    git log --format='- %s (%h)' "${range[@]}"
+    # 안정판은 써 둔 출시 글(docs/releases/X.Y.Z.md)을 본문으로 쓴다: 커밋 목록은 수백 줄이라 읽히지 않는다.
+    # 글 안의 저장소 상대 링크(../파일)는 Release 화면에서 깨지므로 그 태그의 주소로 바꾼다. 글이 없으면 커밋 목록으로
+    if [ "$kind" = stable ] && [ -s "docs/releases/$NAME.md" ]; then
+      sed "s#](\.\./#](https://github.com/${GH_REPO:?}/blob/$tag/docs/#g" "docs/releases/$NAME.md"
+      [ -z "$prev" ] || { echo; echo "모든 커밋: https://github.com/$GH_REPO/compare/$prev...$tag"; }
+    else
+      echo "## 커밋 ($since)"
+      git log --format='- %s (%h)' "${range[@]}"
+    fi
     echo
     echo "## 소스"
     echo "이 APK 를 만든 소스(커밋 $GITHUB_SHA, 묶은 라이브러리 포함): $src"
@@ -139,6 +146,13 @@ selftest_publish() (
   if STABLES=0.1.0 BUILDS='' CODE=100 NAME=0.1.0-dev.100+abc1234 try; then echo "selftest: VERSION 을 올리지 않은 개발판을 올림" >&2; exit 1; fi
   STABLES=0.1.0 BUILDS='' CODE=100 NAME=0.2.0 STABLE_TAG=v0.2.0 try; want 'create v0.2.0 '; want '/pocketop-0.2.0.apk '; want '/pocketop-0.2.0-source.tar.gz --target'; want '--latest=true'
   if grep -q -- --prerelease "$t/create"; then echo "selftest: 안정판이 prerelease" >&2; exit 1; fi
+  # 안정판의 본문은 써 둔 출시 글이고(상대 링크는 태그 주소로), 커밋 목록은 싣지 않는다
+  mkdir -p docs/releases; printf '## 바뀐 점\n- 글 ([문서](../X.md))\n' > docs/releases/0.2.0.md
+  STABLES=0.1.0 BUILDS='' CODE=100 NAME=0.2.0 STABLE_TAG=v0.2.0 GH_REPO=o/r try
+  if ! grep -qF '](https://github.com/o/r/blob/v0.2.0/docs/X.md)' "$t/out" || ! grep -qF 'compare/v0.1.0...v0.2.0' "$t/out" || grep -qF '## 커밋' "$t/out"; then
+    echo "selftest: 안정판 본문이 출시 글이 아님: $(cat "$t/out")" >&2; exit 1
+  fi
+  rm -rf docs
   STABLES=0.2.0 BUILDS='' CODE=100 NAME=0.1.1 STABLE_TAG=v0.1.1 try; want '--latest=false'
   if STABLES='' BUILDS='' CODE=100 NAME=0.1.0 STABLE_TAG=v0.2.0 try; then echo "selftest: 태그와 이름이 다른데 올림" >&2; exit 1; fi
   STABLES='' BUILDS='' CODE=100 NAME=0.1.0-dev.100+abc1234 TEST_TAG=test-1 try; want 'create test-1 '; want '--prerelease --latest=false'
