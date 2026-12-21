@@ -87,4 +87,12 @@ class RetiredUpdateTokenTest {
 
         assertEquals(new RetiredUpdateToken.Swept(false, true), RetiredUpdateToken.sweep(p));
     }
+
+    @Test void 이름을_바꾸기_전의_Keystore_열쇠도_지운다() {
+        FakePlace p = savedBy05();
+        p.keys.add("deck-update-token");
+
+        assertEquals(new RetiredUpdateToken.Swept(true, true), RetiredUpdateToken.sweep(p));
+        assertTrue(p.keys.isEmpty());
+    }
 }

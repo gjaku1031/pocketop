@@ -27,12 +27,14 @@ public class PocketopApp extends Application implements io.github.gjaku1031.pock
         if (getPackageName().equals(getProcessName())) {
             // Windows 프로그램 준비 동안 데스크톱을 붙잡는 곳: 앱이 뜰 때의 마무리 확인보다 먼저
             io.github.gjaku1031.pocketop.guest.GuestInstall.desktopGate(WineDesktopGate.get(this));
-            // 없앤 확장·마켓이 files 에 남긴 장부와 캐시 (ADR-0069), 없앤 크래시 자동 보고의 파일, 없앤 업데이트 토큰. 화면을 막지 않게 뒷 스레드에서
+            // 없앤 확장·마켓이 files 에 남긴 장부와 캐시와 알림 채널 (ADR-0069), 없앤 크래시 자동 보고의 파일, 없앤 업데이트 토큰. 화면을 막지 않게 뒷 스레드에서
             new Thread(() -> {
                 java.util.List<String> gone = io.github.gjaku1031.pocketop.settings.RetiredAppFiles.sweep(getFilesDir());
                 if (!gone.isEmpty()) android.util.Log.i("Pocketop", "없앤 기능의 앱 파일 치움: " + gone);
                 io.github.gjaku1031.pocketop.report.AndroidCrash.sweep(this);
                 io.github.gjaku1031.pocketop.update.RetiredUpdateToken.sweep(this);   // 앞 판의 업데이트 토큰 (결정 132)
+                android.app.NotificationManager nm = getSystemService(android.app.NotificationManager.class);
+                for (String ch : io.github.gjaku1031.pocketop.settings.RetiredAppFiles.CHANNELS) nm.deleteNotificationChannel(ch);   // 없앤 확장의 알림 채널
                 io.github.gjaku1031.pocketop.door.DumpableCheck.log(this);   // 문 좁히기가 기대는 것 (ADR-0074)
             }, "pocketop-retired-app-files").start();
         }
