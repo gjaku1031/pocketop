@@ -1,16 +1,23 @@
 package io.github.gjaku1031.pocketop.phonescreen;
 
+import android.app.AlarmManager;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
+import android.media.AudioAttributes;
 import android.media.AudioManager;
+import android.media.AudioPlaybackConfiguration;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
+import android.telephony.TelephonyManager;
 import android.util.Log;
 
 import io.github.gjaku1031.pocketop.capability.Api;
+import io.github.gjaku1031.pocketop.pacesetter.DebugFlag;
+import io.github.gjaku1031.pocketop.pacesetter.DebugFlags;
+import io.github.gjaku1031.pocketop.pacesetter.Known;
 import io.github.gjaku1031.pocketop.pacesetter.Monitor;
 import io.github.gjaku1031.pocketop.pacesetter.MonitorFeed;
 import io.github.gjaku1031.pocketop.pacesetter.MonitorPacesetter;
@@ -90,6 +97,8 @@ public final class PhoneDarkFeed {
     private final Handler main = new Handler(Looper.getMainLooper());
     private final Monitor monitor;
     private final AudioManager audio;
+    private final TelephonyManager phone;
+    private final AlarmManager alarms;
     private final PocketopSettings settings;
     /** 부탁은 보낸 차례대로: 켜기가 끄기를 앞지르지 않게 */
     private final ExecutorService asks = Executors.newSingleThreadExecutor(r -> {
@@ -107,6 +116,8 @@ public final class PhoneDarkFeed {
         host = (Host) app;
         monitor = MonitorFeed.of(app).monitor();
         audio = app.getSystemService(AudioManager.class);
+        phone = app.getSystemService(TelephonyManager.class);
+        alarms = app.getSystemService(AlarmManager.class);
         settings = new PocketopSettings(app);
         dark = new PhoneDark(new Hands());
         monitor.listen(this::look);
@@ -176,9 +187,49 @@ public final class PhoneDarkFeed {
         if (r.ok() && r.exit() == 0) return PhoneDark.Panel.DONE;
         PanelState now = guard != null && guard.at() >= askedAt ? guard : null;
         if (now != null) return now.dark() ? PhoneDark.Panel.UNKNOWN : PhoneDark.Panel.LIT;
-        if (!r.reached()) return PhoneDark.Panel.UNREACHED;
+        // 받지 않은 부탁(옛 상주가 모르는 동사, 바쁨)은 닿지 않은 것과 같다: 패널에 대해 아무것도 말하지 않는다
+        if (!r.reached() || on && !r.ok()) return PhoneDark.Panel.UNREACHED;
         // 끄기 전에 거절했으면 상태를 적지 않는다
         return on ? PhoneDark.Panel.UNKNOWN : PhoneDark.Panel.LIT;
+    }
+
+    /**
+     * 패널을 끄면 안 되는 까닭. 무선 디버깅만으로 띄운 셸 프로세스는 Wi-Fi 가 끊기면 모두 죽고 다시 띄울 길도 없다: USB 디버깅이 켜져 있어야
+     * adbd 가 남는다 ({@code pacesetter.WirelessAutoOff} 와 같은 조건).
+     *
+     * @param usb   USB 디버깅을 아는 만큼
+     * @param calls 전화의 상태를 읽을 수 있다
+     * @return 까닭, 꺼도 되면 null
+     */
+    static PhoneDark.Panel bar(Known usb, boolean calls) {
+        if (usb != Known.ON) return usb == Known.OFF ? PhoneDark.Panel.USB_OFF : PhoneDark.Panel.USB_UNKNOWN;
+        return calls ? null : PhoneDark.Panel.CALLS_UNKNOWN;
+    }
+
+    /** 전화의 상태, 읽지 못하면 null. 벨소리와 상관없이 울림을 안다. targetSdk 30 이하인 앱에는 권한 없이 준다 */
+    @android.annotation.SuppressLint("MissingPermission")
+    private Integer call() {
+        try {
+            return phone == null ? TelephonyManager.CALL_STATE_IDLE : phone.getCallState();
+        } catch (RuntimeException e) {
+            Log.w(TAG, "전화 상태를 읽지 못함", e);
+            return null;
+        }
+    }
+
+    /** 다른 앱이 알람이나 벨의 소리를 내는 중 (타이머도 알람의 소리를 쓴다) */
+    private boolean sound() {
+        for (AudioPlaybackConfiguration c : audio.getActivePlaybackConfigurations()) {
+            int usage = c.getAudioAttributes().getUsage();
+            if (usage == AudioAttributes.USAGE_ALARM || usage == AudioAttributes.USAGE_NOTIFICATION_RINGTONE) return true;
+        }
+        return false;
+    }
+
+    /** 다음 알람까지 남은 ms */
+    private long alarmIn() {
+        AlarmManager.AlarmClockInfo next = alarms.getNextAlarmClock();
+        return next == null ? Long.MAX_VALUE : next.getTriggerTime() - System.currentTimeMillis();
     }
 
     private static PanelState readGuard() {
@@ -193,11 +244,12 @@ public final class PhoneDarkFeed {
     @NotShown("로그")
     private final class Hands implements PhoneDark.Port {
         @Override public PhoneDark.Facts facts() {
-            int mode = audio.getMode();
-            boolean call = mode != AudioManager.MODE_NORMAL && mode != AudioManager.MODE_INVALID && mode != AudioManager.MODE_CURRENT;
+            Integer state = call();
+            boolean call = Ringing.now(audio.getMode(), state == null ? TelephonyManager.CALL_STATE_IDLE : state, sound(), alarmIn());
             return new PhoneDark.Facts(monitor.connected() ? monitor.displayId() : -1,
                     MonitorPacesetter.of(app).status() != PacesetterStatus.WORKING,
-                    screen != null && screen.front(), screen != null && screen.asking(), call, screen != null && screen.secondScreen());
+                    screen != null && screen.front(), screen != null && screen.asking(), call, screen != null && screen.secondScreen(),
+                    bar(DebugFlags.of(app).known(DebugFlag.USB), state != null));
         }
         @Override public long now() { return SystemClock.elapsedRealtime(); }
         @Override public int autoMinutes() { return settings.phoneScreenOffMinutes(); }
@@ -206,6 +258,15 @@ public final class PhoneDarkFeed {
         @Override public PanelState guard() { return readGuard(); }
         @Override public void panel(int ask, boolean on) {
             asks.execute(() -> {
+                if (!on) {
+                    // 끄는 결정은 들어 둔 값이 아니라 지금 값으로 한다
+                    DebugFlags.of(app).refresh();
+                    PhoneDark.Panel bar = bar(DebugFlags.of(app).known(DebugFlag.USB), true);
+                    if (bar != null) {
+                        main.post(() -> dark.answer(ask, bar));
+                        return;
+                    }
+                }
                 long at = SystemClock.elapsedRealtime();
                 ShellWorker w = ShellWorker.of(app);
                 // 켜기는 '무선 디버깅 쓰기' 를 껐어도 맡긴다

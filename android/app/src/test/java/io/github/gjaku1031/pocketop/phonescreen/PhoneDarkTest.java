@@ -20,7 +20,7 @@ import org.junit.jupiter.api.Test;
 
 /** 폰 화면 끄기의 규칙: 켜는 계기마다 켜지고, 켜졌다는 확인이 올 때까지 다시 부탁한다 */
 class PhoneDarkTest {
-    private static final Facts FINE = new Facts(2, true, true, false, false, false);
+    private static final Facts FINE = new Facts(2, true, true, false, false, false, null);
 
     /** 답을 붙들고 있다가 {@link #settle} 에 주는 가짜 폰 */
     private static final class Fake implements PhoneDark.Port {
@@ -122,12 +122,12 @@ class PhoneDarkTest {
     @Test void 두_번_두드리면_켠다() { lightsBy(Why.TOUCH); }
     @Test void 볼륨_위아래로_켠다() { lightsBy(Why.VOLUME); }
     @Test void 전원_버튼에_켠다() { lightsBy(Why.POWER); }
-    @Test void 모니터가_뽑히면_켠다() { lights(new Facts(-1, true, true, false, false, false)); }
-    @Test void 모니터가_바뀌면_켠다() { lights(new Facts(3, true, true, false, false, false)); }
-    @Test void 다른_화면이_앞에_오면_켠다() { lights(new Facts(2, true, false, false, false, false)); }
-    @Test void 허용_창이_뜨면_켠다() { lights(new Facts(2, true, true, true, false, false)); }
-    @Test void 전화가_오면_켠다() { lights(new Facts(2, true, true, false, true, false)); }
-    @Test void 확장_모니터로_쓰기_시작하면_켠다() { lights(new Facts(2, true, true, false, false, true)); }
+    @Test void 모니터가_뽑히면_켠다() { lights(new Facts(-1, true, true, false, false, false, null)); }
+    @Test void 모니터가_바뀌면_켠다() { lights(new Facts(3, true, true, false, false, false, null)); }
+    @Test void 다른_화면이_앞에_오면_켠다() { lights(new Facts(2, true, false, false, false, false, null)); }
+    @Test void 허용_창이_뜨면_켠다() { lights(new Facts(2, true, true, true, false, false, null)); }
+    @Test void 전화가_오면_켠다() { lights(new Facts(2, true, true, false, true, false, null)); }
+    @Test void 확장_모니터로_쓰기_시작하면_켠다() { lights(new Facts(2, true, true, false, false, true, null)); }
 
     @Test void 지킴이가_켰으면_덮개도_걷는다() {
         turnOff();
@@ -164,16 +164,86 @@ class PhoneDarkTest {
         assertLit();
     }
 
-    @Test void 안드로이드가_껐다_켜면_부탁을_그친다() {
+    @Test void 화면이_꺼졌다_켜졌다는_방송만으로는_켜졌다고_믿지_않는다() {
+        // 전원 버튼을 빠르게 두 번: 방송은 둘 다 오지만 안드로이드는 패널에 손대지 않는다
         turnOff();
+        phone.beats = false;
         phone.onAnswer = Panel.UNREACHED;
+        phone.pass(120_000);
         dark.light(Why.POWER);
-        phone.settle();
-        phone.panelLit = true;
         dark.cycled();
+        phone.settle();
+        assertTrue(dark.turningOn(), "확인이 없다");
+        phone.onAnswer = Panel.DONE;
+        phone.pass(PhoneDark.AGAIN_MAX_MS + 2_000);
         assertLit();
-        assertEquals(-1, phone.lookAt);
     }
+
+    @Test void 켜기_명령은_켜졌다고_알아도_늘_보낸다() {
+        settled();
+        phone.panelLit = false;
+        dark.on();
+        assertFalse(dark.quiet());
+        phone.settle();
+        assertTrue(phone.panelLit);
+        assertEquals(1, phone.onAsks);
+        assertLit();
+        phone.pass(10 * 60_000);
+        assertEquals(1, phone.onAsks, "켜졌다는 답이 왔으면 되풀이하지 않는다");
+    }
+
+    @Test void 끈_적이_없으면_켜기_명령이_닿지_않아도_되풀이하지_않는다() {
+        settled();
+        phone.onAnswer = Panel.UNREACHED;
+        dark.on();
+        phone.pass(10 * 60_000);
+        assertEquals(1, phone.onAsks);
+        assertEquals(0, phone.stuck);
+    }
+
+    @Test void 앱이_새로_떴는데_꺼짐이_적혀_있으면_켠다() {
+        phone.panelLit = false;
+        phone.guard = new PanelState(PanelState.What.OFF, "-", phone.now - 1_000);
+        phone.beats = false;
+        PhoneDark again = phone.dark = new PhoneDark(phone);
+        again.look();
+        phone.pass(5_000);
+        assertTrue(phone.panelLit);
+        assertFalse(again.turningOn());
+    }
+
+    @Test void 켤_길이_확실하지_않으면_어둡게만_하고_까닭을_말한다() {
+        for (Panel bar : new Panel[]{Panel.USB_OFF, Panel.USB_UNKNOWN, Panel.CALLS_UNKNOWN}) {
+            Fake p = new Fake();
+            PhoneDark d = p.dark = new PhoneDark(p);
+            p.facts = new Facts(2, true, true, false, false, false, bar);
+            d.look();
+            p.pass(PhoneDark.SETTLE_MS);
+            assertNull(d.off());
+            p.pass(60_000);
+            assertEquals(0, p.offAsks, "패널은 건드리지 않는다");
+            assertEquals(Mode.DIM, d.mode());
+            assertEquals(bar, d.dimWhy());
+            assertTrue(p.covered && p.dimmed && p.panelLit);
+        }
+    }
+
+    @Test void 켜졌는지_모르는_채_다시_끄다_실패해도_켜기를_그만두지_않는다() {
+        turnOff();
+        phone.beats = false;
+        phone.onAnswer = phone.offAnswer = Panel.UNREACHED;
+        dark.light(Why.COMMAND);
+        phone.settle();
+        dark.off();
+        phone.pass(20_000);
+        assertEquals(Mode.DIM, dark.mode());
+        assertFalse(phone.panelLit);
+        phone.onAnswer = Panel.DONE;
+        phone.pass(PhoneDark.AGAIN_MAX_MS + 2_000);
+        assertTrue(phone.panelLit);
+    }
+
+    @Test void 꺼진_동안_켤_길이_불확실해지면_켠다() { lights(new Facts(2, true, true, false, false, false, Panel.USB_OFF)); }
 
     @Test void 상주가_없으면_어둡게만() {
         phone.offAnswer = Panel.UNREACHED;
@@ -213,7 +283,7 @@ class PhoneDarkTest {
         phone.pass(PhoneDark.SETTLE_MS - 1_000);
         assertEquals(No.SETTLING, dark.off());
         phone.pass(1_000);
-        phone.facts = new Facts(2, false, true, false, false, false);
+        phone.facts = new Facts(2, false, true, false, false, false, null);
         assertEquals(No.SETTLING, dark.off(), "기준 화면을 맞추는 중");
         phone.facts = FINE;
         assertNull(dark.off());
@@ -222,11 +292,11 @@ class PhoneDarkTest {
     @Test void 끄지_않는_까닭() {
         settled();
         Object[][] table = {
-                {new Facts(-1, true, true, false, false, false), No.NO_MONITOR},
-                {new Facts(2, true, false, false, false, false), No.NOT_IN_FRONT},
-                {new Facts(2, true, true, true, false, false), No.ASKING},
-                {new Facts(2, true, true, false, true, false), No.CALL},
-                {new Facts(2, true, true, false, false, true), No.PHONE_IS_MONITOR}};
+                {new Facts(-1, true, true, false, false, false, null), No.NO_MONITOR},
+                {new Facts(2, true, false, false, false, false, null), No.NOT_IN_FRONT},
+                {new Facts(2, true, true, true, false, false, null), No.ASKING},
+                {new Facts(2, true, true, false, true, false, null), No.CALL},
+                {new Facts(2, true, true, false, false, true, null), No.PHONE_IS_MONITOR}};
         for (Object[] row : table) {
             phone.facts = (Facts) row[0];
             assertEquals(row[1], dark.off());
@@ -293,8 +363,8 @@ class PhoneDarkTest {
         assertEquals(Mode.OFF, dark.mode());
     }
 
-    @Test void 다른_화면을_쓰다_돌아오면_그때부터_센다() { waitsAfter(f -> f.facts = new Facts(2, true, false, false, false, false)); }
-    @Test void 모니터가_없으면_저절로_끄지_않는다() { waitsAfter(f -> f.facts = new Facts(-1, true, true, false, false, false)); }
+    @Test void 다른_화면을_쓰다_돌아오면_그때부터_센다() { waitsAfter(f -> f.facts = new Facts(2, true, false, false, false, false, null)); }
+    @Test void 모니터가_없으면_저절로_끄지_않는다() { waitsAfter(f -> f.facts = new Facts(-1, true, true, false, false, false, null)); }
 
     @Test void 설정을_켜면_그때부터_센다() {
         settled();

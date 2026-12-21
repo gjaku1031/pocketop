@@ -22,7 +22,7 @@ class PanelGuardTest {
         int offs, ons, wakes, seesAfterSleeps = -1;
         long now = 100_000;
         PanelGuard.Why key;
-        Consumer<Fake> at = f -> { };
+        Consumer<Fake> at = f -> { }, slept = f -> { };
         final List<String> said = new ArrayList<>(), wrote = new ArrayList<>();
 
         @Override public String prepare() { return prepared ? null : "no-input"; }
@@ -50,6 +50,7 @@ class PanelGuardTest {
         @Override public long now() { return now; }
         @Override public void sleep(long ms) {
             now += ms;
+            slept.accept(this);
             if (modeUnknown && --seesAfterSleeps == 0) modeUnknown = false;
         }
     }
@@ -77,6 +78,7 @@ class PanelGuardTest {
     @Test void 두_번_두드리면_켠다() { byKey(PanelGuard.Why.DOUBLE_TAP); }
     @Test void 터치_칩의_깨우기_키에_켠다() { byKey(PanelGuard.Why.WAKE_KEY); }
     @Test void 볼륨_위아래를_같이_누르면_켠다() { byKey(PanelGuard.Why.VOLUME_BOTH); }
+    @Test void 되풀이해_떨면_켠다() { byKey(PanelGuard.Why.RINGING); }
     @Test void 입력을_잃으면_켠다() { byKey(PanelGuard.Why.INPUT_LOST); }
     @Test void 앱이_죽으면_켠다() { lights(PanelGuard.Why.APP_GONE, f -> f.app = false); }
     @Test void 모니터가_뽑히면_켠다() { lights(PanelGuard.Why.MONITOR_GONE, f -> f.monitor = false); }
@@ -96,6 +98,14 @@ class PanelGuardTest {
         phone.at = f -> f.awake = false;
         assertEquals("asleep", new PanelGuard(phone).run().why());
         assertEquals(0, phone.ons, "깨어날 때 안드로이드가 켠다");
+    }
+
+    @Test void 잠들다_바로_깨어나면_켠다() {
+        // 꺼짐 그림이 도는 0.4초 안에 깨면 안드로이드는 패널에 손대지 않는다
+        phone.at = f -> f.awake = false;
+        phone.slept = f -> f.awake = true;
+        assertEquals("asleep", new PanelGuard(phone).run().why());
+        assertTrue(phone.lit);
     }
 
     @Test void 켜질_때까지_되풀이한다() {

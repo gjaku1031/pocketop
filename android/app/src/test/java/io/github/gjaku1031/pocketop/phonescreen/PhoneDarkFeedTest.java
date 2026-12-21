@@ -2,6 +2,7 @@ package io.github.gjaku1031.pocketop.phonescreen;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import io.github.gjaku1031.pocketop.pacesetter.Known;
 import io.github.gjaku1031.pocketop.panel.PanelState;
 import io.github.gjaku1031.pocketop.phonescreen.PhoneDark.Panel;
 import io.github.gjaku1031.pocketop.shellworker.WorkerDoor.Reply;
@@ -43,5 +44,14 @@ class PhoneDarkFeedTest {
 
     @Test void 부탁하기_앞의_상태는_보지_않는다() {
         assertEquals(Panel.UNREACHED, PhoneDarkFeed.judge(true, GONE, guard(PanelState.What.ON, ASKED - 1), ASKED));
+    }
+
+    @Test void 거절한_상주는_켰다는_말도_못_켰다는_말도_아니다() { assertEquals(Panel.UNREACHED, PhoneDarkFeed.judge(true, REFUSED, null, ASKED)); }
+
+    @Test void USB_디버깅이_확실히_켜졌을_때만_패널을_끈다() {
+        assertEquals(null, PhoneDarkFeed.bar(Known.ON, true));
+        assertEquals(Panel.USB_OFF, PhoneDarkFeed.bar(Known.OFF, true));
+        assertEquals(Panel.USB_UNKNOWN, PhoneDarkFeed.bar(Known.UNKNOWN, true));
+        assertEquals(Panel.CALLS_UNKNOWN, PhoneDarkFeed.bar(Known.ON, false));
     }
 }
