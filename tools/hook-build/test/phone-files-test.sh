@@ -1,6 +1,6 @@
 #!/bin/bash
 # 우분투에서 폰 파일 쓰기 (ADR-0078): 폰 폴더가 백업에 담기지 않는지, 끈 뒤 무엇으로 막히는지 진짜 훅으로 본다.
-# 폰의 이름(/storage/emulated/0, /sdcard)이 그대로 있는 작은 뿌리 안에서 돈다 (unshare, 막힌 기계면 bwrap): 훅은 안드로이드 이름을 따로 다뤄
+# 폰의 이름(/storage/emulated/0, /sdcard)이 그대로 있는 작은 뿌리 안에서 돈다 (unshare, 막힌 기계면 bwrap 이나 docker): 훅은 안드로이드 이름을 따로 다뤄
 # 다른 이름의 대역으로는 진짜와 다른 길을 탄다.
 #   1. 가린 채(guest/PhoneBind.hide) 백업하면 rootfs 의 sdcard 폴더는 제 내용대로 담기고 폰의 파일은 없다. 폰을 가리키는 링크는 링크로만 담긴다
 #   2. 켜면 /sdcard 로 폰의 파일이 보이고, 가리면 그 이름으로는 보이지 않는다
@@ -49,7 +49,13 @@ elif command -v bwrap > /dev/null; then
     bwrap --ro-bind /usr /usr --symlink usr/bin /bin --symlink usr/lib /lib --proc /proc --dev /dev --bind "$t" "$t" \
       --bind "$storage" $sd --symlink $sd /sdcard --symlink $sd /storage/self/primary "$@"
   }
-else echo "FAIL unshare 도 bwrap 도 되지 않아 폰의 이름을 만들 수 없음" >&2; exit 1; fi
+elif docker info > /dev/null 2>&1; then   # GitHub 의 기계: 사용자 네임스페이스가 막혀 있고 bwrap 이 없다 (tools/rootfs/kwin-death-test.sh 와 같은 갈래)
+  inside() {
+    docker run --rm -i --network none --user "$(id -u):$(id -g)" --tmpfs /home:mode=755 -v /usr:/usr:ro -v "$t:$t" \
+      -v "$storage:$sd" -v "$storage:/sdcard" -v "$storage:/storage/self/primary" ubuntu:26.04 "$@"
+  }
+  docker pull -q ubuntu:26.04 > /dev/null
+else echo "FAIL unshare 도 bwrap 도 docker 도 되지 않아 폰의 이름을 만들 수 없음" >&2; exit 1; fi
 inside /usr/bin/test -f /sdcard/DCIM/photo.jpg || { echo "FAIL 폰의 이름이 있는 뿌리를 만들지 못함" >&2; exit 1; }
 
 # guest <묶기> <프로그램> <인자…>: 앱이 띄우는 방식(ld.so 로 직접, LD_PRELOAD 훅)
