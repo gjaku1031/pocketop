@@ -71,6 +71,7 @@ public final class PhoneDarkFeed {
         void phoneDarkStuck();
     }
 
+    @android.annotation.SuppressLint("StaticFieldLeak")   // 쥐고 있는 것은 앱 Context 다
     private static PhoneDarkFeed instance;
 
     /**
