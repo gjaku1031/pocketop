@@ -95,6 +95,7 @@ public final class SettingEffects {
         row(PocketopSettings.DEVELOPER,           Apps::developer,       null);
         row(PocketopSettings.WIRELESS_USE,        Apps::wirelessUse,     null);
         row(PocketopSettings.SHELL_INPUT,         Apps::shellInput,      null);
+        row(PocketopSettings.PHONE_FILES,         null,                  null);   // 우분투의 프로그램을 띄울 때 읽는다
         row(PocketopSettings.WIRELESS_AUTO_OFF,   Apps::wirelessAutoOff, null);
         row(PocketopSettings.UPDATE_CHANNEL,      Apps::updateChannel,   null);
         row(PocketopSettings.AUTO_START,          null,                  null);   // 폰을 켤 때·감시 작업이 돌 때 읽는다

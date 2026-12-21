@@ -25,6 +25,7 @@ import io.github.gjaku1031.pocketop.pacesetter.PacesetterStatus;
 import io.github.gjaku1031.pocketop.report.AndroidReport;
 import io.github.gjaku1031.pocketop.headline.PhoneHeadline;
 import io.github.gjaku1031.pocketop.session.Session;
+import io.github.gjaku1031.pocketop.phonefiles.PhoneStorage;
 import io.github.gjaku1031.pocketop.settings.PocketopSettings;
 import io.github.gjaku1031.pocketop.text.NotShown;
 import io.github.gjaku1031.pocketop.text.Texts;
@@ -178,7 +179,16 @@ public final class PocketopCommands {
                     @Override public void set(boolean on) { developer(on); }
                     @Override public boolean on() { return settings().developer(); }
                 },
-                notifier, remote, phoneScreen.ports(), io.github.gjaku1031.pocketop.guest.GuestAppImages::run));
+                notifier, remote, phoneFiles(), phoneScreen.ports(), io.github.gjaku1031.pocketop.guest.GuestAppImages::run));
+    }
+
+    /** 우분투에서 폰 파일 쓰기: 값은 설정 명령과 같은 길로 저장하고 알린다 (설정 화면이 다시 그린다) */
+    private io.github.gjaku1031.pocketop.phonefiles.PhoneFilesSwitch phoneFiles() {
+        SettingsPort settings = new SettingsPort();
+        return new io.github.gjaku1031.pocketop.phonefiles.PhoneFilesSwitch(new io.github.gjaku1031.pocketop.phonefiles.PhoneFiles(app, value -> {
+            settings.store(PocketopSettings.PHONE_FILES, value);
+            settings.applied(PocketopSettings.PHONE_FILES);
+        }));
     }
 
     /** 옛 판의 MCP 서버가 쓰던 소켓과 토큰 (ADR-0070 으로 없앰): 게스트의 /run/pocketop 에 남은 것을 치운다 */
@@ -405,14 +415,23 @@ public final class PocketopCommands {
     // ================= 파일로 주고받는 설정 =================
     private final class FilePort implements FileCommands.Port {
         @Override public byte[] read(String guestPath, int max) throws IOException {
-            File f = GuestPath.hostFile(guestPath);
-            if (!f.isFile()) throw new ShownFailure(Texts.get(R.string.pocketop_file_missing, guestPath));
-            if (f.length() > max) throw new ShownFailure(Texts.get(R.string.pocketop_file_big, guestPath, f.length() / 1024, max / 1024));
-            return java.nio.file.Files.readAllBytes(f.toPath());
+            android.net.Uri from = PhoneStorage.readable(app, GuestPath.hostFile(guestPath));
+            if (from == null) throw new ShownFailure(Texts.get(R.string.pocketop_file_missing, guestPath));
+            java.io.ByteArrayOutputStream all = new java.io.ByteArrayOutputStream();
+            try (java.io.InputStream in = app.getContentResolver().openInputStream(from)) {
+                if (in == null) throw new ShownFailure(Texts.get(R.string.pocketop_file_missing, guestPath));
+                byte[] b = new byte[8192];
+                for (int n; (n = in.read(b)) > 0; ) {
+                    all.write(b, 0, n);
+                    if (all.size() > max) throw new ShownFailure(Texts.get(R.string.pocketop_file_big, guestPath, all.size() / 1024, max / 1024));
+                }
+            }
+            return all.toByteArray();
         }
 
         @Override public void write(String guestPath, byte[] data) throws IOException {
             File f = GuestPath.hostFile(guestPath);
+            PhoneStorage.checkWrite(app, f);
             File dir = f.getParentFile();
             if (dir != null && !dir.isDirectory() && !dir.mkdirs()) throw new ShownFailure(Texts.get(R.string.pocketop_folder_failed, guestPath));
             java.nio.file.Files.write(f.toPath(), data);

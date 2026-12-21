@@ -237,6 +237,7 @@ public class PocketopActivity extends Activity implements Session.Ui, MouseContr
         super.onNewIntent(i);
         // 디버그 명령이 아닌 실행 (런처·am start·알림, 최근 앱 목록에서 다시 연 것 포함): Activity 가 살아 있어도 시작 페이지로
         if (askMediaPermission(i)) return;
+        if (askPhoneFiles(i)) return;
         if (openNotices(i)) return;
         if (debug.newIntent(i)) return;
         pocketop.showStartPage();   // 폰 화면은 onCreate 가 만든다: onNewIntent 는 그 뒤에만 온다
@@ -255,6 +256,17 @@ public class PocketopActivity extends Activity implements Session.Ui, MouseContr
         return true;
     }
 
+    /**
+     * '우분투에서 폰 파일 쓰기' 를 켜는 중이다 ({@link io.github.gjaku1031.pocketop.phonefiles.PhoneFiles#ask}): 안드로이드의 저장소 권한 창.
+     * 그 인텐트였으면 true
+     */
+    private boolean askPhoneFiles(android.content.Intent i) {
+        if (i == null || !io.github.gjaku1031.pocketop.phonefiles.PhoneFiles.ACTION.equals(i.getAction())) return false;
+        if (io.github.gjaku1031.pocketop.phonefiles.PhoneFiles.granted(this)) io.github.gjaku1031.pocketop.phonefiles.PhoneFiles.answered();
+        else requestPermissions(io.github.gjaku1031.pocketop.phonefiles.PhoneFiles.permissions(), io.github.gjaku1031.pocketop.phonefiles.PhoneFiles.REQUEST);
+        return true;
+    }
+
     /** 시스템 알림을 눌러 열었다: 기다리는 요청이 있으면 폰 모달, 없으면 지난 알림 */
     private boolean openNotices(android.content.Intent i) {
         if (i == null || !io.github.gjaku1031.pocketop.notice.SystemNotice.ACTION_OPEN.equals(i.getAction())) return false;
@@ -265,6 +277,11 @@ public class PocketopActivity extends Activity implements Session.Ui, MouseContr
     @Override
     public void onRequestPermissionsResult(int code, String[] permissions, int[] results) {
         super.onRequestPermissionsResult(code, permissions, results);
+        if (code == io.github.gjaku1031.pocketop.phonefiles.PhoneFiles.REQUEST) {
+            io.github.gjaku1031.pocketop.phonefiles.PhoneFiles.answered();
+            recapture();
+            return;
+        }
         if (code != io.github.gjaku1031.pocketop.media.MediaPermission.REQUEST) return;
         io.github.gjaku1031.pocketop.media.MediaPermission.answered(this);
         recapture();   // 권한 창이 포커스를 가져갔다: 마우스 잡기를 되돌려 키·마우스가 새지 않게
@@ -356,6 +373,7 @@ public class PocketopActivity extends Activity implements Session.Ui, MouseContr
         // 앱이 떠 있지 않을 때 보낸 디버그 인텐트는 onNewIntent 가 아니라 여기로 온다. 처음 만들어질 때만(b == null)
         debug.created(getIntent(), b == null);
         if (b == null) openNotices(getIntent());
+        if (b == null) askPhoneFiles(getIntent());
         if (b == null) askMediaPermission(getIntent());   // Pocketop 이 떠 있지 않을 때 누른 카메라·마이크 권한 알림
         // 처음이면 설치 가이드, 마쳤는데 권한이 빠졌으면 권한 화면을 위에 띄운다
         if (b == null && !openGuide() && io.github.gjaku1031.pocketop.setup.SetupActivity.shouldOpenOnStart(this))

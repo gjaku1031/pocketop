@@ -84,6 +84,8 @@ public final class WorkCommands {
      * 폴더에 {@link #NO_MEDIA} 를 두어 갤러리·사진 권한 앱·사진 백업에 잡히지 않게 한다 (찍힌 것에는 스트리밍 PC 화면·다른 앱이 담긴다, 보안 리뷰 R1).
      */
     public static final String SHOT_DIR = "/sdcard/Pictures/Pocketop/shots/";
+    /** 셸이 없고 '우분투에서 폰 파일 쓰기' 도 꺼져 있을 때 두는 곳: 우분투의 임시 폴더 (게스트 경로) */
+    public static final String SHOT_DIR_UBUNTU = "/tmp/pocketop-shots/";
     /** 미디어 색인에서 빼는 표시 파일 */
     public static final String NO_MEDIA = ".nomedia";
 

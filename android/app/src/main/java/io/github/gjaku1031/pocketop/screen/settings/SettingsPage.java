@@ -249,6 +249,7 @@ public final class SettingsPage {
         out.add(wireless(v));
         Row auto = toggle(PocketopSettings.AUTO_START, v);
         out.add(new Row(auto.id, auto.kind, auto.label, null, null, auto.on).explain(Texts.get(R.string.settings_auto_start_sub)));
+        out.add(toggle(PocketopSettings.PHONE_FILES, v).explain(Texts.get(R.string.settings_phone_files_sub)));
         Row awake = toggle(PocketopSettings.KEEP_AWAKE, v);
         out.add(new Row(awake.id, awake.kind, awake.label, null, null, awake.on).explain(Texts.get(R.string.settings_keep_awake_sub)));
         out.add(new Row(GUIDE, Kind.OPEN, Texts.get(R.string.settings_guide), null, null, false));
@@ -400,6 +401,7 @@ public final class SettingsPage {
             case RATE_RETRY: return Press.command(RETRY_COMMAND, Map.of());
             case PocketopSettings.WIRELESS_USE: case PocketopSettings.AUTO_START: case PocketopSettings.PACESETTER: case PocketopSettings.KEEP_AWAKE: case PocketopSettings.SHELL_INPUT:
                 return Press.command(SET, set(r.id, r.on ? "off" : "on"));
+            case PocketopSettings.PHONE_FILES: return Press.command(r.on ? "phone_files_off" : "phone_files_on", Map.of());   // 켜기는 안드로이드의 권한도 묻는다
             case PAIR: return Press.command(PAIR_COMMAND, Map.of());
             case GUIDE: return Press.of(Press.What.GUIDE);
             default: return Press.of(r.kind == Kind.PICK ? Press.What.OPTIONS : Press.What.NONE);

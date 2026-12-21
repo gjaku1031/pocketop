@@ -41,6 +41,8 @@ import io.github.gjaku1031.pocketop.notice.Notices;
 import io.github.gjaku1031.pocketop.pacesetter.MonitorPacesetter;
 import io.github.gjaku1031.pocketop.pacesetter.PacesetterStatus;
 import io.github.gjaku1031.pocketop.pacesetter.PhoneCommand;
+import io.github.gjaku1031.pocketop.phonefiles.PhoneFiles;
+import io.github.gjaku1031.pocketop.phonefiles.PhoneStorage;
 import io.github.gjaku1031.pocketop.screen.phone.PhoneScreen;
 import io.github.gjaku1031.pocketop.screen.phone.PhoneScreenState;
 import io.github.gjaku1031.pocketop.screen.settings.QuitLater;
@@ -394,17 +396,14 @@ public final class ScreenFeatures implements CommandScreen, MonitorCommands.Port
         });
     }
 
-    /** @return 게스트 경로의 그림 파일 주소. null 이면 null */
-    private static Uri picture(String guestPath) { return guestPath == null ? null : Uri.fromFile(GuestPath.hostFile(guestPath)); }
-
-    /** @return 그림 파일이 없으면 그 이유 (앱의 언어), 있거나 경로가 null 이면 null */
-    private static String missing(String guestPath) {
-        return guestPath == null || GuestPath.hostFile(guestPath).isFile() ? null : Texts.get(R.string.pocketop_file_missing, guestPath);
-    }
-
     @Override public String tileIcon(String tile, String guestPath) {
-        if (missing(guestPath) != null) return missing(guestPath);
-        Uri photo = picture(guestPath);
+        Uri photo;
+        try {
+            photo = guestPath == null ? null : PhoneStorage.readable(app, GuestPath.hostFile(guestPath));
+        } catch (ShownFailure e) {
+            return io.github.gjaku1031.pocketop.failure.FailureText.text(e);
+        }
+        if (guestPath != null && photo == null) return Texts.get(R.string.pocketop_file_missing, guestPath);
         return withScreen(a -> {
             PhoneScreen p = phone(a);
             if (p == null) return () -> Texts.get(R.string.cmd_no_screen);
@@ -488,6 +487,11 @@ public final class ScreenFeatures implements CommandScreen, MonitorCommands.Port
         }
         // 2) 셸이 없으면 Pocketop 이 그린 창만 (폰 화면이나 모니터 화면)
         Bitmap bmp = windowShot(monitor);
+        // 폰 파일 쓰기가 꺼져 있으면 앱은 폰 저장소에 경로로 쓰지 못한다 (F-179): 우분투의 임시 폴더에 둔다
+        if (!PhoneFiles.on(app)) {
+            path = WorkCommands.SHOT_DIR_UBUNTU + out.getName();
+            out = GuestPath.hostFile(path);
+        }
         File dir = out.getParentFile();
         if (dir != null && !dir.isDirectory() && !dir.mkdirs()) throw new ShownFailure(Texts.get(R.string.pocketop_folder_failed, path));
         File noMedia = new File(dir, WorkCommands.NO_MEDIA);   // 갤러리에 잡히지 않게 (셸 길은 touch 로 같은 일)

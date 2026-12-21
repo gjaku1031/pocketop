@@ -13,6 +13,8 @@ import java.util.Set;
  *     켜는 명령은 {@code settings set shellInput on} (폰 허용).</li>
  * <li>카메라({@link PocketopSettings#CAMERA_FACING}, 끈 값 off·기본 front)·마이크({@link PocketopSettings#MIC_DEVICE}, 끈 값 mute·기본 builtin):
  *     켜 두면 우분투의 어떤 프로그램이든 열어 찍고 녹음한다. 켜는 명령은 {@code camera on}·{@code mic on} (폰 허용, 서버에서 안 됨)이고, {@code settings set} 으로는 켜지 않는다.</li>
+ * <li>우분투에서 폰 파일 쓰기({@link PocketopSettings#PHONE_FILES}, 끈 값 off·기본 끔): 켜 두면 우분투의 모든 프로그램이 폰의 파일을 읽고 지운다.
+ *     켜는 명령은 {@code phone-files on} (폰 허용 + 안드로이드 권한, 서버에서 안 됨).</li>
  * </ul>
  * 규칙: <b>명령으로 시작한 어떤 길도 꺼진 것을 켜지 않는다.</b> 길마다:
  * <ul>
@@ -38,7 +40,8 @@ public final class AskToTurnOn {
     public static final Map<String, Rule> RULES = Map.of(
             PocketopSettings.SHELL_INPUT, new Rule("off", "off", null),
             PocketopSettings.CAMERA_FACING, new Rule("off", "front", "pocketop camera on"),
-            PocketopSettings.MIC_DEVICE, new Rule("mute", "builtin", "pocketop mic on"));
+            PocketopSettings.MIC_DEVICE, new Rule("mute", "builtin", "pocketop mic on"),
+            PocketopSettings.PHONE_FILES, new Rule("off", "off", "pocketop phone-files on"));
     /** 저장소 {@code pocketop} 의 열쇠들 */
     public static final Set<String> POCKETOP = RULES.keySet();
     /** 입력 상주의 켜짐 값 */

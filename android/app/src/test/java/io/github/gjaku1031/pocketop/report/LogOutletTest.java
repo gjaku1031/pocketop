@@ -40,7 +40,9 @@ class LogOutletTest {
 
     @Test void 다른_앱이_볼_파일을_내는_곳은_보고와_백업뿐이다() throws IOException {
         // PocketopActivity 는 백업 파일의 자리를 고르는 창, ReportPage 는 저장한 보고의 공유
-        assertEquals(Set.of("AndroidReport.java", "Backup.java"), having("MediaStore\\.(?:Downloads|Files)\\.|openOutputStream\\("));
+        assertEquals(Set.of("AndroidReport.java", "Backup.java"), having("openOutputStream\\(|RELATIVE_PATH,"));
+        // PhoneStorage 는 앱이 내보낸 것을 찾아 읽기만 한다 (백업을 경로로 가져오기)
+        assertEquals(Set.of("AndroidReport.java", "Backup.java", "PhoneStorage.java"), having("MediaStore\\.(?:Downloads|Files)\\."));
         assertEquals(Set.of("PocketopActivity.java", "ReportPage.java"), having("ACTION_SEND|ACTION_CREATE_DOCUMENT"));
         // DebugFiles 는 보고를 지나지 않는다: adb 로 붙은 진단 도구만 읽는 앱 전용 자리이고, 개발자 옵션을 켜야 쓰고 끄면 지운다 (ADR-0039)
         assertEquals(Set.of("DebugFiles.java"), having("getExternal(?:Files|Cache|Media|StoragePublic)\\w*\\("));

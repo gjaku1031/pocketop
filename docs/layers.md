@@ -106,6 +106,7 @@ private final CommandScreen phoneScreen;   … phoneScreen.toast(kind, text);
 | `notice` | 기능 | Pocketop 알림의 줄과 규칙 |
 | `notify` | 기능 | `pocketop notify` 의 폰 알림, 알림 목록 |
 | `pacesetter` | 기능 | 모니터 판단, 기준 화면, 무선 디버깅 연결, 도는 주사율 |
+| `phonefiles` | 기능 | 우분투에서 폰 파일 쓰기: 스위치, 안드로이드의 저장소 권한 |
 | `remote` | 기능 | 원격 통로 |
 | `report` | 기능 | 문제 보고 (모으기·가리기), 죽은 자리 |
 | `settings` | 기능 | 설정 항목 정의와 저장, 설정 파일, 타일 자리 |
