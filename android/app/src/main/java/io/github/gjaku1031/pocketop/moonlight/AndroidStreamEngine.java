@@ -284,6 +284,7 @@ public final class AndroidStreamEngine implements MoonlightStream.Engine {
 
     @Override public void setSurface(Object s, float hz) {
         surface = (Surface) s;
+        if (unthrottled) throttle();
         Link l = link;
         if (l == null || !l.started) return;
         long t0 = SystemClock.uptimeMillis();
@@ -293,6 +294,26 @@ public final class AndroidStreamEngine implements MoonlightStream.Engine {
         long ms = SystemClock.uptimeMillis() - t0;
         info(s == null ? "Surface 사라짐: 디코더만 내림 (" + ms + "ms)" : "Surface 생김: 디코더를 다시 붙임 (" + hz + "Hz, " + ms + "ms)");
         if (!ok) end(l, Texts.get(R.string.stream_decoder_failed));
+    }
+
+    /** 영상 Surface 의 늦추기를 껐다 ({@link #producerThrottling}). 기본은 안드로이드 그대로: 우리 디코더에서 빨라지는지 재지 못했다 */
+    private boolean unthrottled;
+
+    @NotShown("진단 낱말의 답")
+    @Override public String producerThrottling(Boolean on) {
+        if (!Api.android17()) return "이 폰에는 없음 (안드로이드 17 부터)";
+        if (on != null) {
+            unthrottled = !on;
+            throttle();
+            info("영상 Surface 의 늦추기: " + (on ? "켬 (기본)" : "끔 (재는 중)"));
+        }
+        return "영상 Surface 의 늦추기: " + (unthrottled ? "끔 (앱이 다시 뜰 때까지)" : "켬 (기본)") + (surface == null ? " | 지금 Surface 없음" : "");
+    }
+
+    /** 지금 Surface 를 {@link #unthrottled} 대로 맞춘다 (본가 moonlight-android 6d4c64a5 의 호출) */
+    private void throttle() {
+        Surface s = surface;
+        if (Api.android17() && s != null && s.isValid()) s.setProducerThrottlingEnabled(!unthrottled);
     }
 
     @Override public void pair(StreamPc.Endpoint e, String pin, MoonlightStream.PairResult result) {
