@@ -967,6 +967,7 @@
     <string name="notice_kwin_updating_hint">The desktop starts when it’s done</string>
     <string name="install_get_kwin">Downloading desktop components</string>
     <string name="kwin_failed">Couldn’t update the desktop components (%1$s). Using the current ones until the next try</string>
+    <string name="kwin_gave_up">Couldn’t update the desktop components after several tries. Using the current ones in this app version</string>
     <string name="kwin_wait_desktop">Desktop component update pending (desktop running)</string>
     <string name="kwin_busy">Desktop component update pending (another Ubuntu task running)</string>
     <string name="install_finish_desktop">Finishing the desktop</string>

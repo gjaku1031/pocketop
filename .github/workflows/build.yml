@@ -294,7 +294,7 @@ jobs:
       - name: 데스크탑 지우기 시험
         run: bash tools/rootfs/desktop-remove-test.sh
 
-      # 고친 KWin 넣기(ADR-0084): 뜨지 않거나 의존성이 안 맞으면 앞 판이 남는지, hold 를 다시 거는지. 빈 꾸러미와 진짜 apt 로 우분투 컨테이너에서, 10초
+      # 고친 KWin 넣기(ADR-0084): 뜨지 않거나 의존성이 안 맞으면 앞 판이 남는지, hold 를 다시 거는지, 끊긴 자리마다 이어서 끝나는지. 빈 꾸러미와 진짜 apt 로 우분투 컨테이너에서, 20초
       - name: KWin 바꾸기 시험
         run: bash tools/rootfs/kwin-install-test.sh
 

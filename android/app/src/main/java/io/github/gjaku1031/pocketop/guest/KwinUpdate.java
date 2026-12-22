@@ -36,8 +36,21 @@ final class KwinUpdate {
         /** 모르는 판이 섞였다 (사람이 올렸거나 팩이 바뀜): 손대지 않는다 */
         LEAVE,
         /** 바꾼다 */
-        REPLACE
+        REPLACE,
+        /** 다 깔렸는데 다시 묶기(apt-mark hold) 전에 끊겼다: 묶기만 한다 */
+        HOLD;
+
+        /** @return 스크립트를 돌릴 일이 있다 */
+        boolean todo() { return this == REPLACE || this == HOLD; }
     }
+
+    /**
+     * 까는 도중에 끊겼는지: 스크립트가 까는 동안에만 두는 표시가 남아 있다. 사람이 스스로 푼 묶음(apt-mark unhold)과는 이것으로 가른다
+     *
+     * @param root rootfs
+     * @return 끊겼으면 true
+     */
+    static boolean interrupted(File root) { return new File(root, "var/lib/pocketop/kwin-installing").exists(); }
 
     /**
      * 깔린 KWin 꾸러미들의 판을 읽는다. 수 MB 의 상태 파일을 흘려 읽으므로 뒷 스레드에서.
@@ -54,15 +67,17 @@ final class KwinUpdate {
     /**
      * @param have    {@link #installed}
      * @param desktop 데스크톱이 깔려 있다 ({@link GuestState#desktopUsable})
+     * @param cut     까는 도중에 끊겼다 ({@link #interrupted})
      * @return 할 일
      */
-    static Plan plan(Map<String, DpkgStatus.Entry> have, boolean desktop) {
+    static Plan plan(Map<String, DpkgStatus.Entry> have, boolean desktop, boolean cut) {
         if (!desktop) return Plan.NO_DESKTOP;
         for (GuestManifest.Pin p : GuestManifest.KWIN) {
             DpkgStatus.Entry e = have.get(name(p));
             if (e == null || !known(e.version())) return Plan.LEAVE;
         }
-        return needed(have).isEmpty() ? Plan.CURRENT : Plan.REPLACE;
+        if (!needed(have).isEmpty()) return Plan.REPLACE;
+        return cut ? Plan.HOLD : Plan.CURRENT;
     }
 
     /**
@@ -76,6 +91,22 @@ final class KwinUpdate {
             if (e == null || !e.ok() || !(EPOCH + p.name.substring(p.name.indexOf('_') + 1)).equals(e.version())) out.add(p);
         }
         return out;
+    }
+
+    /**
+     * 막 끈 데스크톱의 프로세스가 끝나기를 잠깐 기다린다. 끝없이 기다리지 않는다: 그동안 데스크톱이 뜨지 못한다
+     *
+     * @param running 아직 돌고 있다
+     * @param looks   돌고 있을 때 더 볼 횟수
+     * @param nap     보는 사이에 쉬기
+     * @return 끝났다
+     */
+    static boolean closed(java.util.function.BooleanSupplier running, int looks, Runnable nap) {
+        for (int i = 0; running.getAsBoolean(); i++) {
+            if (i >= looks) return false;
+            nap.run();
+        }
+        return true;
     }
 
     private static boolean known(String version) { return version.startsWith(EPOCH) && KNOWN.contains(version.substring(EPOCH.length())); }
