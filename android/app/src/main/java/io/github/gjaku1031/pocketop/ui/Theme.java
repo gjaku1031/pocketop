@@ -1,6 +1,5 @@
 package io.github.gjaku1031.pocketop.ui;
 
-import android.graphics.Color;
 import android.graphics.Typeface;
 
 /** 모니터 화면 틀 색·글꼴 (Catppuccin Mocha). 바탕 → 상단 바 → 카드 → 선택 순으로 밝아짐 */
@@ -17,9 +16,7 @@ public final class Theme {
             UI_BOLD = Fonts.ui(Fonts.UiWeight.BOLD, Typeface.create("sans-serif", Typeface.BOLD));
 
     // Nerd Font 아이콘
-    public static final String I_PHONE = "\uf10b", I_GLOBE = "\uf0ac", I_OPENAI = "\uec81";
-
-    public static final int CLAUDE = Palette.CLAUDE, CODEX = Color.rgb(230, 230, 230);
+    public static final String I_PHONE = "\uf10b", I_GLOBE = "\uf0ac";
 
     private Theme() { }
 }

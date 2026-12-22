@@ -197,7 +197,7 @@ public class PhoneScreen implements TileGrid.Listener {
         LinearLayout.LayoutParams clearAt = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
         clearAt.setMargins(24, 0, 0, 0);
         head.addView(noticeClear, clearAt);
-        widgets = new PhoneWidgets(act, session, iconFace);
+        widgets = new PhoneWidgets(act, session);
         head.addView(widgets.top);
         main.addView(head);
 

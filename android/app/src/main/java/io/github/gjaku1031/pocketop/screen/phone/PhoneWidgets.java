@@ -1,6 +1,5 @@
 package io.github.gjaku1031.pocketop.screen.phone;
 
-import android.graphics.Typeface;
 import android.os.Handler;
 import android.os.Looper;
 import android.text.SpannableStringBuilder;
@@ -50,7 +49,6 @@ final class PhoneWidgets {
     final WidgetSources sources;
 
     private final PocketopActivity act;
-    private final Typeface icons;
     private final LinearLayout column;
     private final WidgetEngine engine;
     /** 놓인 위젯의 id → 그리기 */
@@ -61,9 +59,8 @@ final class PhoneWidgets {
     private boolean running;
     private final Consumer<String> changed = key -> { if (key.equals(PocketopSettings.SIDE_COLUMN)) arrange(); };
 
-    PhoneWidgets(PocketopActivity act, Session session, Typeface icons) {
+    PhoneWidgets(PocketopActivity act, Session session) {
         this.act = act;
-        this.icons = icons;
         column = new LinearLayout(act);
         column.setOrientation(LinearLayout.VERTICAL);
         column.setPadding(0, 18, 28, 20);
@@ -195,7 +192,7 @@ final class PhoneWidgets {
         return list;
     }
 
-    /** 한 줄: 에이전트(claude·codex)의 알림이면 마크 · 제목 / 글 · 몇 분 전 (예전 Pocketop), 아니면 보낸 쪽: 제목 / 글 · 몇 분 전. 누르면 줄이 빠진다 */
+    /** 한 줄: 보낸 쪽: 제목 / 글 · 몇 분 전. 누르면 줄이 빠진다 */
     private View alertRow(SideAlerts all, SideAlerts.Row r, long now) {
         SideAlerts.Alert a = r.alert();
         LinearLayout row = new LinearLayout(act);
@@ -205,11 +202,9 @@ final class PhoneWidgets {
         bg.setColor(TileGrid.TILE);
         bg.setCornerRadius(18);
         row.setBackground(bg);
-        boolean agent = AGENTS.contains(a.from());
-        if (agent) row.addView(mark(a.from()), new LinearLayout.LayoutParams(56, LinearLayout.LayoutParams.WRAP_CONTENT));
         LinearLayout text = new LinearLayout(act);
         text.setOrientation(LinearLayout.VERTICAL);
-        String head = a.title().isEmpty() ? a.from() : agent ? a.title() : a.from() + ": " + a.title();
+        String head = a.title().isEmpty() ? a.from() : a.from() + ": " + a.title();
         text.addView(PhoneScreen.label(act, head, 15, TileGrid.TEXT, true));
         text.addView(PhoneScreen.label(act, a.text().replace('\n', ' ') + " · " + ago(SideAlerts.minutes(r.at(), now)), 12, TileGrid.SUB, false));
         row.addView(text, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
@@ -219,18 +214,6 @@ final class PhoneWidgets {
             act.recapture();
         });
         return row;
-    }
-
-    /** 마크를 붙이는 보낸 쪽 */
-    private static final java.util.Set<String> AGENTS = java.util.Set.of("claude", "codex");
-
-    /** 에이전트 마크: Claude ✻ (Claude 주황), Codex 로고 글리프 (예전 Pocketop 의 PhoneAgents) */
-    private TextView mark(String agent) {
-        TextView m;
-        if (agent.equals("claude")) m = PhoneScreen.label(act, "✻", 22, io.github.gjaku1031.pocketop.ui.Theme.CLAUDE, true);
-        else { m = PhoneScreen.label(act, io.github.gjaku1031.pocketop.ui.Theme.I_OPENAI, 20, io.github.gjaku1031.pocketop.ui.Theme.CODEX, false); m.setTypeface(icons); }
-        m.setGravity(Gravity.CENTER);
-        return m;
     }
 
     private static String ago(long min) {

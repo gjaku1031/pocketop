@@ -11,9 +11,6 @@ public final class Palette {
             BLUE = 0xFF89B4FA, GREEN = 0xFFA6E3A1,
             RED = 0xFFF38BA8, YELLOW = 0xFFF9E2AF, MAUVE = 0xFFCBA6F7;
 
-    /** Claude 브랜드 주황 '클레이' #D97757 */
-    public static final int CLAUDE = 0xFFD97757;
-
     private Palette() { }
 
     /**
