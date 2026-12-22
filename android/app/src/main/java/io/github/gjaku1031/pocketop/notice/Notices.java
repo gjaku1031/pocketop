@@ -261,18 +261,6 @@ public final class Notices {
         return true;
     }
 
-    /**
-     * 답이 필요 없는 알림을 지난 알림에 남긴다. 제목이 같은 앞의 것은 갈아 끼운다: 거듭 알리는 쪽이 다른 줄을 목록 밖으로 밀어내지 않게.
-     * 글은 저장하지 않는다 ({@link Past})
-     *
-     * @param title 보일 제목
-     */
-    public void tell(String title) {
-        synchronized (this) { past.tell(++ids, clock.getAsLong(), title); }
-        changed();
-    }
-
-
     private static void wipe(char[] c) { if (c != null) Arrays.fill(c, '\0'); }
 
     // ================= 보기 =================

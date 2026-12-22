@@ -263,12 +263,12 @@ class NoticesTest {
         assertEquals("t" + (PastNotices.MAX + 4), notices.past().get(0).title());
     }
 
-    @Test void 비워도_기다리는_요청은_남고_답도_그대로_받는다() {
+    @Test void 비워도_기다리는_요청은_남고_답도_그대로_받는다() throws InterruptedException {
         List<Outcome> got = new ArrayList<>();
         long approve = notices.post(PocketopRequest.approve("허용할 일", ""), a -> got.add(a.outcome()));
         notices.post(PocketopRequest.act("i", "설치", "", "설치"), a -> got.add(a.outcome()));
-        notices.tell("확장의 알림");
-        notices.deny(notices.post(PocketopRequest.approve("끝난 일", ""), a -> { }));
+        assertEquals(Outcome.EXPIRED, notices.ask(PocketopRequest.approve("시간이 넘은 일", ""), 0).outcome());
+        assertEquals(1, notices.unread());
         int[] changes = {0};
         notices.addObserver(() -> changes[0]++);
         notices.clearPast();
@@ -289,20 +289,14 @@ class NoticesTest {
     }
 
     @Test void 하나만_지우면_나머지와_안_읽은_수가_맞고_다시_떠도_그대로다() {
-        for (String t : List.of("a", "b", "c")) notices.tell(t);
-        notices = new Notices(() -> now, disk);   // 저장에서 읽은 줄에는 번호가 없다
+        for (String t : List.of("a", "b", "c")) notices.post(PocketopRequest.approve(t, ""), a -> { });
+        notices = new Notices(() -> now, disk);   // 앱이 꺼져 안 읽은 거절로 남았다. 저장에서 읽은 줄에는 번호가 없다
         Notices.Past b = notices.past().get(1);
         notices.removePast(b);
         notices.removePast(b);   // 빠르게 두 번 눌렀다
         assertEquals(List.of("c", "a"), notices.past().stream().map(Notices.Past::title).toList());
         assertEquals(2, notices.unread());
         assertEquals(2, new Notices(() -> now, disk).past().size());
-    }
-
-    @Test void 답이_필요_없는_알림은_지난_알림에만_남는다() {
-        notices.tell("앱의 알림");
-        assertTrue(notices.waiting().isEmpty(), "모달과 시스템 알림은 기다리는 요청만 보인다");
-        assertEquals(List.of("앱의 알림"), new Notices(() -> now, disk).past().stream().map(Notices.Past::title).toList());
     }
 
     /** 옛 판은 누르면 여는 자리("opens", 크래시 자동 보고 동의)를 줄에 적었다: 그런 파일도 줄을 잃지 않고 읽는다 */
@@ -457,13 +451,5 @@ class NoticesTest {
         assertFalse(rule.takes(5_100));
         rule.guided();
         assertEquals(ModalRule.Act.SWAP, update(7_000));
-    }
-
-    @Test void 거듭_알려도_다른_지난_알림을_밀어내지_않는다() {
-        notices.deny(notices.post(PocketopRequest.act(null, "남을 것", "", "하기"), a -> { }));
-        for (int i = 0; i < PastNotices.MAX * 2; i++) notices.tell("확장의 알림");
-        assertEquals(List.of("확장의 알림", "남을 것"), notices.past().stream().map(Notices.Past::title).toList());
-        assertEquals(1, notices.unread());
-        assertEquals(2, new Notices(() -> now, disk).past().size(), "다시 떠도 읽힌다");
     }
 }
