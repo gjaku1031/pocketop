@@ -22,6 +22,7 @@ FEATURES.md 의 표 줄(첫 칸이 '기능' 인 머리줄을 가진 표) 하나�
 6. '서버에서 되는 명령:' 줄의 명령들이 COMMANDS.md 의 '서버' 칸이 '됨' 인 명령과 같다 (원격 통로의 허용 목록, docs/REMOTE.md).
 7. 번호와 링크가 닿는다 (refs): `ADR-NNNN` 은 docs/adr/README.md 의 표에, `F-N` 은 docs/FINDINGS.md 의 자리(또는 '빠진 번호')에,
    "PRD 결정 N"·"기획서 결정 N" 은 docs/PRD.md 의 목록이나 docs/history/README.md 의 표에 있고, .md 의 상대 링크는 있는 파일과 제목을 가리킨다.
+   번호 목록이 번호를 건너뛰면 GitHub 는 이어지는 번호로 바꿔 보인다. 물러난 결정의 자리에는 `<!-- 번호 유지 -->` 줄을 두어 목록을 끊는다.
 
 usage: tools/ci/features-check.py [저장소 폴더 (기본 이 저장소)]   어긋나면 1
        tools/ci/features-check.py --selftest                      어긋난 예시에서 실패하는지 (임시 폴더)
@@ -206,6 +207,22 @@ def anchors(text):
     return out
 
 
+def skipped(text):
+    """GitHub 에서 다른 번호로 보이는 목록 줄: (줄 번호, 앞 번호, 번호)"""
+    out, last, fence, blank = [], None, False, False
+    for n, line in enumerate(text.splitlines(), 1):
+        fence ^= line.lstrip().startswith("```")
+        m = None if fence else re.match(r"(\d+)\. ", line)
+        if m:
+            if last is not None and int(m.group(1)) != last + 1:
+                out.append((n, last, int(m.group(1))))
+            last = int(m.group(1))
+        elif not fence and line and not line[0].isspace() and (blank or line[0] in "#|<-"):
+            last = None
+        blank = not line.strip()
+    return out
+
+
 def refs(root):
     """닿지 않는 번호와 링크들의 글 목록 (비면 됨)"""
     adr = set()
@@ -221,6 +238,8 @@ def refs(root):
     for name in tracked(root):
         if name == "tools/ci/features-check.py":
             continue
+        if name.endswith(".md"):
+            errors += [f"{name}:{n}: 번호 목록이 {a} 다음에 {b} 라 다르게 보임 (사이에 <!-- 번호 유지 --> 줄)" for n, a, b in skipped(read(root, name))]
         for n, line in enumerate(read(root, name).splitlines(), 1):
             where = f"{name}:{n}"
             errors += [f"{where}: ADR-{a} 가 docs/adr/README.md 의 표에 없음" for run in ADR.findall(line) for a in run.split("·") if a not in adr]
@@ -253,8 +272,8 @@ def refs_selftest():
         "docs/PRD.md": "## 16. 결정 목록\n\n1. 하나\n\n## 17. 끝\n",
         "docs/history/README.md": "| 결정 | 무엇 |\n|---|---|\n| 2 | 둘 |\n",
     }
-    fine = "ADR-0001·0010 docs/adr/0019 F-01 F-18 PRD 결정 1·2 [가](docs/FINDINGS.md#f-01) [나](docs/adr/0001-a.md)\n"
-    bad = ("ADR-0002", "ADR-0001·0003", "F-02", "기획서 결정 3", "PRD 결정 1·4", "[가](docs/none.md)", "[가](docs/PRD.md#없는-제목)")
+    fine = "ADR-0001·0010 docs/adr/0019 F-01 F-18 PRD 결정 1·2 [가](docs/FINDINGS.md#f-01) [나](docs/adr/0001-a.md)\n\n1. 가\n<!-- 번호 유지 -->\n3. 나\n"
+    bad = ("ADR-0002", "ADR-0001·0003", "F-02", "기획서 결정 3", "PRD 결정 1·4", "[가](docs/none.md)", "[가](docs/PRD.md#없는-제목)", "1. 가\n3. 나\n")
     with tempfile.TemporaryDirectory() as d:
         for name, text in good.items():
             os.makedirs(os.path.dirname(os.path.join(d, name)), exist_ok=True)
