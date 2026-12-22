@@ -14,10 +14,8 @@ PACK_ID=${1:-unknown}
 ASIDE=/var/lib/pocketop/pack
 DEBS=/var/cache/pocketop/debs
 say() { printf '== '; t "$@"; }
-# 다른 apt(사람이 터미널에서 돌리는 것 등)가 잠금을 쥐고 있으면 60초까지 기다린다. dpkg·apt-mark 에는 기다리는 옵션이 없어,
-# 그것들을 부르기 전에 apt-get check 로 잠금이 풀리기를 기다린다 (답은 보지 않는다)
-WAIT=(-o DPkg::Lock::Timeout=60)
-wait_apt() { apt-get "${WAIT[@]}" check >/dev/null 2>&1 || true; }
+# shellcheck source=/dev/null
+. "${0%/*}/../lib/pocketop/apt-wait.sh"   # WAIT, wait_apt
 
 # DroidDeck 이 다시 빌드한 Mesa (Droid-Deck/DroidDeck-Components 릴리스 ubuntu-r1-rc7 의 자산, 우분투 Mesa 26.0.8 + zink 수정).
 # 팩의 KWin·Chrome 이 zink 로 그릴 때 쓴다. Vulkan 드라이버는 따로 넣는 DD-Turnip 이라 mesa-vulkan-drivers 는 우분투 것 그대로.
@@ -109,9 +107,9 @@ for entry in "${MESA[@]}"; do
   debs+=("$DEBS/$name")
 done
 
+wait_apt
 say "4/6 빠진 패키지 채우기 (DroidDeck 런타임에만 있던 것을 우분투 저장소에서)" "4/6 Adding missing packages (from the Ubuntu archive)"
 # 지난번에 도중에 앱이 죽었으면 dpkg 가 반쯤 깐 패키지를 남긴다: 먼저 마무리한다 (의존성이 아직 없는 것은 아래 --fix-broken 이 고친다)
-wait_apt
 dpkg --configure -a || true
 # 아래 apt·dpkg 가 도중에 실패해도 hold 가 풀린 채 남지 않게 끝날 때 다시 건다 (dpkg -i 는 hold 를 지운다).
 # SIGKILL(앱·프로세스가 죽음)이면 trap 이 돌지 못하지만, 다음 실행이 이 단계를 다시 지나며 끝에 hold 를 건다

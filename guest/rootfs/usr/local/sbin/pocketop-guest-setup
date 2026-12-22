@@ -16,13 +16,11 @@ PACKAGES=(ca-certificates openssh-client locales tzdata curl zstd xz-utils pytho
           iproute2 iputils-ping file bash-completion adb)
 LOCALES=(en_US.UTF-8 ko_KR.UTF-8)
 say() { printf '== '; t "$@"; }
-# 다른 apt(사람이 터미널에서 돌리는 것 등)가 잠금을 쥐고 있으면 60초까지 기다린다. dpkg·apt-mark 에는 기다리는 옵션이 없어,
-# 그것들을 부르기 전에 apt-get check 로 잠금이 풀리기를 기다린다 (답은 보지 않는다)
-WAIT=(-o DPkg::Lock::Timeout=60)
-wait_apt() { apt-get "${WAIT[@]}" check >/dev/null 2>&1 || true; }
+# shellcheck source=/dev/null
+. "${0%/*}/../lib/pocketop/apt-wait.sh"   # WAIT, wait_apt
 
-say "1/6 libc6 파일 돌려 두기 (apt 가 libc6 를 올려도 패치가 남게, ADR-0004)" "1/6 Diverting libc6 files (so the patch survives apt upgrades of libc6)"
 wait_apt
+say "1/6 libc6 파일 돌려 두기 (apt 가 libc6 를 올려도 패치가 남게, ADR-0004)" "1/6 Diverting libc6 files (so the patch survives apt upgrades of libc6)"
 for f in ld-linux-aarch64.so.1 libc.so.6; do
   p=/usr/lib/aarch64-linux-gnu/$f
   [ -n "$(dpkg-divert --list "$p")" ] || dpkg-divert --no-rename --divert "$p.distrib" --add "$p"

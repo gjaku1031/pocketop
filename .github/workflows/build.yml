@@ -293,7 +293,7 @@ jobs:
       - name: KWin 바꾸기 시험
         run: bash tools/rootfs/kwin-install-test.sh
 
-      # 다른 apt 가 도는 중일 때 설치·지우기 스크립트 넷이 바로 실패하지 않고 기다리는지: 빈 꾸러미와 진짜 apt 로 우분투 컨테이너에서, 10초
+      # 다른 apt 가 도는 중일 때 설치·지우기 스크립트 다섯이 바로 실패하지 않고 기다리는지, 끊긴 설치를 마저 하는지: 빈 꾸러미와 진짜 apt 로 우분투 컨테이너에서, 10초
       - name: apt 잠금 기다리기 시험
         run: bash tools/rootfs/apt-lock-test.sh
 
