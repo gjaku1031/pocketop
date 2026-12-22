@@ -17,7 +17,7 @@ import java.util.Set;
  * 설정 화면에 보일 항목은 {@code SettingsPage} 가 고른다.
  * 새 설정 추가: 키 상수 + ITEMS 에 Slider/Choice 한 줄 + 설정 반영 표({@link SettingEffects})에 할 일 한 줄 (화면 없이 / 화면이 있으면).
  * 값을 바꾸는 길(명령·폰 타일·디버그)은 저장한 뒤 {@link SettingEffects#changed} 를 부른다.
- * 그 꼴에 맞지 않는 설정(예: MACHINES 의 머신 목록)은 전용 읽기·쓰기 메서드를 둔다.
+ * 그 꼴에 맞지 않는 설정(예: {@link #termTheme} 의 색 테마)은 전용 읽기·쓰기 메서드를 둔다.
  */
 public final class PocketopSettings {
     public static final String CURSOR_SCALE = "cursorScale", MOUSE_SPEED = "mouseSpeed",
