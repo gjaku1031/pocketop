@@ -443,7 +443,7 @@ public final class MoonlightStream {
         this.engine = engine;
         this.store = store;
         this.rate = rate;
-        this.input = new StreamInput(engine, store);
+        this.input = new StreamInput(engine);
         this.decision = new RelaunchDecision(store);
         rate.listen(this::checkMonitorRate);
     }

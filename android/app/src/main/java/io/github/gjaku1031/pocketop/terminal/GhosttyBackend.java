@@ -63,7 +63,6 @@ public class GhosttyBackend implements TerminalBackend {
     public int cols = 80, rows = 24, cellW = 10, cellH = 20;
 
     private int fd = -1, pid;
-    private boolean inGuest;
     private ParcelFileDescriptor pfd;
     private FileOutputStream out;
     private int generation;
@@ -92,7 +91,7 @@ public class GhosttyBackend implements TerminalBackend {
         if (vt == null) vt = TermLook.newVt(cols, rows);
         final int gen = ++generation;
         int[] pidOut = new int[1];
-        inGuest = io.github.gjaku1031.pocketop.guest.LinuxRuntime.available();
+        boolean inGuest = io.github.gjaku1031.pocketop.guest.LinuxRuntime.available();
         if (inGuest) {
             // 내장 우분투의 bash (로그인 셸)
             String[] argv = io.github.gjaku1031.pocketop.guest.LinuxRuntime.argv("/usr/bin/bash", "-bash");
@@ -121,7 +120,7 @@ public class GhosttyBackend implements TerminalBackend {
         Thread waiter = new Thread(() -> {
             int code = Pty.waitFor(myPid);
             Log.i(TAG, "shell exit " + code);
-            main.post(() -> { if (gen == generation) { inGuest = false; listener.onSessionEnded(code); } });
+            main.post(() -> { if (gen == generation) listener.onSessionEnded(code); });
         }, "pocketop-pty-wait");
         waiter.setDaemon(true);
         waiter.start();
@@ -134,11 +133,8 @@ public class GhosttyBackend implements TerminalBackend {
         if (view != null) { view.vt = vt; view.requestRender(true); }
     }
 
-    @Override public boolean inGuest() { return inGuest; }
-
     @Override public void finish() {
         generation++;
-        inGuest = false;
         if (pid > 0) { try { android.os.Process.sendSignal(pid, 1); } catch (Exception ignored) { } }
         try { if (pfd != null) pfd.close(); } catch (IOException ignored) { }
         pfd = null; out = null; pid = 0; fd = -1;
@@ -239,7 +235,6 @@ public class GhosttyBackend implements TerminalBackend {
         if (b != null) writeBytes(b);
         return true;
     }
-    @Override public void sendKey(int k) { if (vt != null) writeBytes(vt.encodeKey(k, 1, 0, 0, null)); }
 
     // ---- 기하 ----
     @Override public float cellWidth() { return view == null ? cellW : view.cellW; }

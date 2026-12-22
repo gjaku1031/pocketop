@@ -181,10 +181,6 @@ public final class InputCapture {
     /** @return 모니터 모달이 떠 있는가 */
     public boolean monitorModal() { return monitorModal; }
 
-    /** @return 디버그 답·로그용 한 줄 (키보드·마우스 잡기의 켬·끔) */
-    @NotShown("디버그 인텐트의 답")
-    public String describe() { return "키보드 잡기 " + (keyboard ? "on" : "off") + " · 마우스 잡기 " + (mouse ? "on" : "off"); }
-
     // ================= 잡아라 · 놓아라 =================
     /** 키보드·마우스를 잡은 상태로 (꺼져 있던 것만 켠다) */
     void grab(Cause why) {

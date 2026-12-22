@@ -59,7 +59,6 @@ class CommandsEnglishTest {
         PacesetterCommands.add(cs, null);
         DeveloperCommands.add(cs, new DeveloperCommands.Port() {
             @Override public void set(boolean on) { }
-            @Override public boolean on() { return true; }
         });
         assertTrue(cs.all().size() > 25);
         for (Command c : cs.all()) {

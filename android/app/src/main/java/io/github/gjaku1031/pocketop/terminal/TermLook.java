@@ -20,13 +20,6 @@ public final class TermLook {
      */
     public static void set(TermTheme t) { theme = t; }
 
-    /**
-     * 지금 색 테마.
-     *
-     * @return 들어 있는 테마 가운데 하나 (처음에는 기본)
-     */
-    public static TermTheme theme() { return theme; }
-
     static void apply(GhosttyVt vt) {
         vt.setColors(theme.toNative());
         vt.setCursorStyle(BLOCK, false);

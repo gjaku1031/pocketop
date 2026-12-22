@@ -44,12 +44,6 @@ public interface TerminalBackend {
     void restart();
     /** 셸에 SIGHUP 을 보내고 PTY 를 닫는다. 그 뒤에 오는 출력·종료 알림은 버린다. */
     void finish();
-    /**
-     * 셸이 우분투 안에서 돌고 있다 (우분투가 없으면 안드로이드 셸이 대신 뜬다)
-     *
-     * @return 우분투 안의 셸이면 참
-     */
-    default boolean inGuest() { return false; }
 
     // ---- 화면 ----
     /**
@@ -101,12 +95,6 @@ public interface TerminalBackend {
      * @return 터미널이 받았으면 참
      */
     boolean keyUp(int keyCode, KeyEvent e);
-    /**
-     * 방향키 등 특수키 (KeyEvent.KEYCODE_*)
-     *
-     * @param keyCode 보낼 키 (메타 없이 누른 것으로 친다)
-     */
-    void sendKey(int keyCode);
 
     // ---- 기하 ----
     /**

@@ -68,9 +68,6 @@ public final class PhoneOutputPointer {
     /** @return 폰 출력 안의 세로 자리 */
     public float phoneY() { return phoneY; }
 
-    /** 마우스를 모니터로 돌려놓는다 (모니터 자리를 직접 찍었을 때) */
-    public void home() { onPhone = false; }
-
     /**
      * 폰 화면을 손가락으로 눌렀다: 마우스는 그 자리로 간다.
      *

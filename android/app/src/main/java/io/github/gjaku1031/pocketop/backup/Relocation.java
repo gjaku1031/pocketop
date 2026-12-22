@@ -92,7 +92,6 @@ final class Relocation {
 
     /** 이전 앱의 경로가 든 파일 수 */
     int staleCount() { return staleCount; }
-    List<byte[]> stale() { return stale; }
 
     /**
      * 우리 상단바 위젯의 이름은 {@code <패키지>.bar} 다 (guest/rootfs 의 plasmoids): 그대로 두면 새 앱의 위젯·배치 스크립트가 이 위젯을 못 알아보고

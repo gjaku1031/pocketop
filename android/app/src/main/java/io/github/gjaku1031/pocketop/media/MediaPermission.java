@@ -69,12 +69,6 @@ public final class MediaPermission {
      * @param r 부를 것
      */
     public static void addObserver(Runnable r) { observers.add(r); }
-    /**
-     * {@link #addObserver} 로 단 것을 뗀다.
-     *
-     * @param r 단 것
-     */
-    public static void removeObserver(Runnable r) { observers.remove(r); }
 
     /**
      * 빠진 권한이 있으면 폰 화면에 권한 창을 띄운다. 이미 다 있으면 아무 일 없다

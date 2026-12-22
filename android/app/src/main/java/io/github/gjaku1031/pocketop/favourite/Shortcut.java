@@ -109,16 +109,6 @@ public record Shortcut(Set<Mod> mods, String key) {
     }
 
     /**
-     * 누르면 글자가 찍히지 않는 조합이다: Ctrl·Alt·Meta 가 들었거나 F1~F12
-     *
-     * @return 글자가 찍히지 않는 조합이면 참
-     */
-    public boolean command() {
-        if (key.isEmpty()) return false;
-        return mods.contains(Mod.CTRL) || mods.contains(Mod.ALT) || mods.contains(Mod.META) || key.length() > 1 && key.matches("F[0-9]+");
-    }
-
-    /**
      * 누르는 차례대로의 리눅스 키 번호. 떼는 것은 거꾸로다. Shift 를 눌러야 찍히는 글자(Ctrl+?)에는 Shift 를 더한다.
      * 숫자에는 더하지 않는다: 숫자에 Shift 가 드는 배열(프랑스)에서도 단축키는 그 자리를 그냥 친다
      * @param layout 받는 쪽이 자리를 푸는 배열

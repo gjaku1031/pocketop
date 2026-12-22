@@ -42,8 +42,7 @@ class BackupWriterTest {
         assertEquals(0, new ProcessBuilder("mkfifo", fifo.toString()).start().waitFor(), "mkfifo");
 
         ByteArrayOutputStream out = new ByteArrayOutputStream();
-        List<String> progress = new ArrayList<>();
-        Backup.Writer w = new Backup.Writer(out, progress::add, JVM);
+        Backup.Writer w = new Backup.Writer(out, JVM);
         // 파이프를 열면 쓰는 쪽이 없어 영원히 기다린다: 몇 초 안에 끝나야 한다
         assertTimeoutPreemptively(Duration.ofSeconds(10), () -> { w.add(base.toFile(), app.toFile()); w.finish(); });
 
@@ -69,7 +68,7 @@ class BackupWriterTest {
         };
         long[] now = {1_000_000};
         Backup.DiskOut disk = new Backup.DiskOut(stuck, () -> now[0]);
-        Backup.Writer w = new Backup.Writer(disk, t -> { }, JVM, disk);
+        Backup.Writer w = new Backup.Writer(disk, JVM, disk);
         Path base = dir.resolve("files");
         Files.createDirectories(base.resolve("moonlight/etc"));
         Files.write(base.resolve("moonlight/etc/client.key"), new byte[4096]);
@@ -102,7 +101,7 @@ class BackupWriterTest {
         Files.write(base.resolve("moonlight/client.key"), new byte[] {9});
 
         ByteArrayOutputStream file = new ByteArrayOutputStream();
-        Backup.Writer w = Backup.open(file, "testpass123".toCharArray(), t -> { }, JVM);
+        Backup.Writer w = Backup.open(file, "testpass123".toCharArray(), JVM);
         assertTimeoutPreemptively(Duration.ofSeconds(30), () -> {
             w.bytes(BackupEntries.MANIFEST, "{\"format\":2}".getBytes(StandardCharsets.UTF_8), 0);
             Backup.addAppFiles(w, base.toFile());
@@ -137,7 +136,7 @@ class BackupWriterTest {
         Files.write(base.resolve("mouse-lag.tsv"), new byte[] {3});
 
         ByteArrayOutputStream out = new ByteArrayOutputStream();
-        Backup.Writer w = new Backup.Writer(out, t -> { }, JVM);
+        Backup.Writer w = new Backup.Writer(out, JVM);
         Backup.addAppFiles(w, base.toFile());
 
         String tar = new String(out.toByteArray(), StandardCharsets.ISO_8859_1);
@@ -156,7 +155,7 @@ class BackupWriterTest {
         Files.write(deep.resolve("z"), new byte[] {1});
         Files.write(base.resolve("moonlight/a"), new byte[] {2});
         ByteArrayOutputStream out = new ByteArrayOutputStream();
-        Backup.Writer w = new Backup.Writer(out, t -> { }, JVM);
+        Backup.Writer w = new Backup.Writer(out, JVM);
         Throwable[] err = {null};
         Thread t = new Thread(null, () -> {
             try { w.add(base.toFile(), base.resolve("moonlight").toFile()); } catch (Throwable e) { err[0] = e; }
@@ -179,7 +178,7 @@ class BackupWriterTest {
             Backup.Stat s = JVM.of(p);
             return p.endsWith("/y") ? new Backup.Stat(s.mode, s.mtime, 1, 42) : p.endsWith("/x") ? new Backup.Stat(s.mode, s.mtime, 1, 42) : s;
         };
-        Backup.Writer w = new Backup.Writer(new ByteArrayOutputStream(), t -> { }, sameInode);
+        Backup.Writer w = new Backup.Writer(new ByteArrayOutputStream(), sameInode);
         w.add(base.toFile(), base.resolve("moonlight").toFile());
 
         assertEquals(2, w.count, "moonlight·x");

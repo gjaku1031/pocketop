@@ -6,7 +6,6 @@ import android.graphics.drawable.Drawable;
 import android.graphics.drawable.StateListDrawable;
 import android.view.Gravity;
 import android.view.View;
-import android.view.ViewTreeObserver;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
@@ -120,25 +119,6 @@ public final class SettingsView {
     }
 
     /**
-     * 그 묶음을 그 줄부터 보이게 편다. 화면에 놓인 뒤라야 줄의 자리를 안다
-     *
-     * @param g  펼 묶음
-     * @param id 먼저 보일 줄의 id
-     */
-    public void open(Group g, String id) {
-        open(g);
-        listScroll.getViewTreeObserver().addOnPreDrawListener(new ViewTreeObserver.OnPreDrawListener() {
-            @Override public boolean onPreDraw() {
-                if (!listScroll.isShown()) return true;
-                listScroll.getViewTreeObserver().removeOnPreDrawListener(this);
-                View at = rows.find(id);
-                if (at != null) listScroll.scrollTo(0, at.getTop());
-                return true;
-            }
-        });
-    }
-
-    /**
      * 이 값으로 그린다
      *
      * @param v 설정 화면의 값
@@ -202,12 +182,6 @@ public final class SettingsView {
             shown = rows;
         }
 
-        /** 그 줄의 뷰. 없으면 null */
-        View find(String id) {
-            for (int i = 0; i < shown.size(); i++) if (shown.get(i).id().equals(id)) return cells.get(i).root;
-            return null;
-        }
-
         private static boolean same(List<Row> a, List<Row> b) {
             if (a.size() != b.size()) return false;
             for (int i = 0; i < a.size(); i++) {
@@ -245,7 +219,6 @@ public final class SettingsView {
         final LinearLayout root;
         private final Context c;
         private final Listener listener;
-        private final InfoBubble bubble;
         private final TextView label, value, sub, side;
         /** ⓘ 단추, 줄 오른쪽의 단추 (없으면 null) */
         private TextView infoButton, extra;
@@ -257,7 +230,6 @@ public final class SettingsView {
             // 줄 안 단추(－ 값 ＋, 켬·끔, 다시 페어링 같은 단추, 변경·목록 보기)는 모두 chip() 한 꼴이다
             this.c = c;
             this.listener = listener;
-            this.bubble = bubble;
             root = new LinearLayout(c);
             label = text(c, "", 16, TileGrid.TEXT, true);
             value = text(c, "", 14, TileGrid.ACCENT, true);

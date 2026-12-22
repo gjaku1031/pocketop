@@ -40,7 +40,6 @@ public final class StreamInput {
     static final int VK_HANGUL = 0x15, VK_N = 0x4E, VK_LSHIFT = 0xA0, VK_LCONTROL = 0xA2, VK_LMENU = 0xA4;
 
     private final MoonlightStream.Engine engine;
-    private final MoonlightStream.Store store;
 
     /** 영상이 오는 중인 PC. 아니면 null (아무것도 보내지 않는다) */
     private StreamPc pc;
@@ -76,9 +75,8 @@ public final class StreamInput {
     /** 이 Pocketop 프로세스에서 PC 커서가 켜진 것을 영상으로 본 PC 의 UUID. 다시 붙을 때(모니터 앱을 바꿀 때마다)는 보지 않는다 */
     private final Set<String> seen = new HashSet<>();
 
-    StreamInput(MoonlightStream.Engine engine, MoonlightStream.Store store) {
+    StreamInput(MoonlightStream.Engine engine) {
         this.engine = engine;
-        this.store = store;
     }
 
     // ================= 스트림이 알린다 =================

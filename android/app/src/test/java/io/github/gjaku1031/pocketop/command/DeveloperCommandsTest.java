@@ -26,7 +26,6 @@ class DeveloperCommandsTest {
     DeveloperCommandsTest() {
         DeveloperCommands.add(cs, new DeveloperCommands.Port() {
             @Override public void set(boolean on) { developer = on; }
-            @Override public boolean on() { return developer; }
         });
     }
 

@@ -17,7 +17,7 @@ import java.util.function.Supplier;
  * 게스트 데스크탑에 넘길 키보드 배열 지켜보기 (결정 73·91, ADR-0040). 바깥 키보드에 안드로이드가 쓰는 배열을 읽고, 읽지
  * 못했으면 미국 배열이다 ({@link KeyboardLayout#effective}). 앱에 따로 고르는 설정은 없다 (0.5.5). 그 배열은 안드로이드 설정에서 바뀌므로 장치 소식이 올 때와
  * 화면이 다시 보일 때 다시 읽는다. 자리마다 푼 키를 기억하는 셸 입력에도 그때 알린다. 폰 터미널·Pocketop 단축키·한글 조합은 안드로이드가 푼 키를 그대로 쓰므로 여기와 무관하다.
- * {@link #detected} 만 아무 스레드에서, 나머지는 메인 스레드에서 부른다.
+ * {@link #effective} 만 아무 스레드에서, 나머지는 메인 스레드에서 부른다.
  */
 public final class KeyboardLayoutWatch {
     static final String TAG = "PocketopKeyboard";
@@ -113,9 +113,6 @@ public final class KeyboardLayoutWatch {
         detected = read;
         guest.accept(now.xkb());
     }
-
-    /** 안드로이드의 배열에서 알아낸 것. 모르면 null */
-    KeyboardLayout detected() { return detected; }
 
     /** @return 데스크탑에 알린 배열 (null 이 아니다) */
     public KeyboardLayout effective() { return KeyboardLayout.effective(detected); }
