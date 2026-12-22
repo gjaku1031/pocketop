@@ -970,7 +970,7 @@ public final class GuestInstall {
     public static void desktopGate(DesktopGate g) { gate = g; }
 
     /** 데스크탑을 붙잡고 푸는 짝. 끝·실패·나중에·시간 한도 가운데 먼저 온 것이 푼다 */
-    private final WineFinishHold wineHold = new WineFinishHold(() -> gate.close(Job.WINE_FINISH), () -> gate.open(Job.WINE_FINISH));
+    private final DesktopHold wineHold = new DesktopHold(() -> gate.close(Job.WINE_FINISH), () -> gate.open(Job.WINE_FINISH));
     /** 이 프로세스에서 기다리는 것 (못 함·다른 일 뒤·데스크탑 시작 전) */
     private final WineFinishState wineState = new WineFinishState();
     /** 마지막으로 본 "Hangover 가 깔려 있다" (뒷 스레드에서 dpkg 상태로). 아직 보지 않았으면 null */
@@ -1055,7 +1055,7 @@ public final class GuestInstall {
         // 감싸개는 게스트 경로를 가리키는 링크라 폰에서는 끊겨 보인다: 링크 자체를 본다
         boolean wrapper = java.nio.file.Files.exists(new File(root, "usr/local/bin/wine").toPath(), java.nio.file.LinkOption.NOFOLLOW_LINKS);
         android.content.SharedPreferences prefs = wineFinishPrefs();
-        int tries = prefs.getInt(wineFinishKey(), 0);
+        int tries = prefs.getInt(triesKey(), 0);
         boolean fexNow = new File(root, WINE_FEX).lastModified() >= installedAt();
         boolean busy = running(), net = online();
         // 표시 파일이 아니라 지금 깔린 Hangover 로 본다 (dpkg 상태): 0.5.5 의 확장이 깐 것도(앱의 표시가 없다).
@@ -1071,7 +1071,7 @@ public final class GuestInstall {
         boolean desktop = g.desktopUsable();
         WineFinish.Plan plan = WineFinish.plan(desktop, hangover, removed, cannot, wrapper, g.wineFex, fexNow, busy, net, metered, asked ? 0 : tries, false);
         // 데스크탑이 떠 있는지는 돌릴 때만 본다 (/proc 을 훑는다)
-        if (plan == WineFinish.Plan.RUN && checkDesktop && TurnipUpdate.desktopRunning(java.nio.file.Paths.get("/proc"), root))
+        if (plan == WineFinish.Plan.RUN && checkDesktop && DesktopRunning.look(java.nio.file.Paths.get("/proc"), root))
             plan = WineFinish.plan(desktop, hangover, removed, cannot, wrapper, g.wineFex, fexNow, busy, net, metered, asked ? 0 : tries, true);
         Log.i(TAG, "Windows 프로그램 준비: " + plan + (WineFinish.full(hangover, cannot) ? " (처음부터)" : "") + " (표시 " + g.wine + ", Hangover " + hangover
                 + (removed ? " 사람이 지움" : "") + ", 감싸개 " + wrapper + ", 번역기 " + g.wineFex + ", 해 본 수 " + tries + ", 다른 일 " + busy + ", 망 " + net
@@ -1089,11 +1089,11 @@ public final class GuestInstall {
                 return Texts.get(R.string.wine_finish_desktop_open);
             default: break;
         }
-        prefs.edit().putInt(wineFinishKey(), tries + 1).apply();
+        prefs.edit().putInt(triesKey(), tries + 1).apply();
         wineHold.begin(android.os.SystemClock.elapsedRealtime());
         if (!start(new JobRecord(Job.WINE_FINISH, false, 1))) {
             wineHold.end();
-            prefs.edit().putInt(wineFinishKey(), tries).apply();
+            prefs.edit().putInt(triesKey(), tries).apply();
             wineState.refused();
             return Texts.get(R.string.ubuntu_busy, status());
         }
@@ -1102,7 +1102,7 @@ public final class GuestInstall {
     }
 
     /** 갇히지 않게: 시간 한도가 지나면 데스크탑을 연다 (일은 이어진다). 붙잡은 동안 몇 초마다 본다 */
-    private void lookAtLimit(WineFinishHold hold, Job j) {
+    private void lookAtLimit(DesktopHold hold, Job j) {
         new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() -> {
             if (!hold.held()) return;
             if (hold.expire(android.os.SystemClock.elapsedRealtime()))
@@ -1117,7 +1117,8 @@ public final class GuestInstall {
 
     private android.content.SharedPreferences wineFinishPrefs() { return app.getSharedPreferences("wine-finish", Context.MODE_PRIVATE); }
 
-    private static String wineFinishKey() { return "tries-" + io.github.gjaku1031.pocketop.BuildConfig.VERSION_CODE; }
+    /** 앱의 판 하나에서 해 본 수의 열쇠: Windows 프로그램 준비와 KWin 바꾸기가 저마다의 파일에 적는다 */
+    private static String triesKey() { return "tries-" + io.github.gjaku1031.pocketop.BuildConfig.VERSION_CODE; }
 
     /** 이 판의 앱이 깔린 때 (밀리초). 모르면 0 */
     private long installedAt() {
@@ -1140,8 +1141,8 @@ public final class GuestInstall {
         int code = full ? guestCode(true, "/usr/local/sbin/pocketop-wine-install") : guestCode(true, "/usr/local/sbin/pocketop-wine-install", "--finish");
         if (code == 0 && full) prefs.edit().remove(WINE_CANNOT).apply();
         if (code == WineFinish.CANNOT && !full) prefs.edit().putBoolean(WINE_CANNOT, true).apply();
-        int tries = prefs.getInt(wineFinishKey(), 1);
-        prefs.edit().putInt(wineFinishKey(), WineFinish.after(tries, code)).apply();
+        int tries = prefs.getInt(triesKey(), 1);
+        prefs.edit().putInt(triesKey(), WineFinish.after(tries, code)).apply();
         Log.i(TAG, "Windows 프로그램 준비 (" + tries + "/" + WineFinish.MOST + "): 끝 코드 " + code + ", x86 번역기 "
                 + GuestState.read().wineFex);
         wineState.finished(code == 0);
@@ -1177,7 +1178,7 @@ public final class GuestInstall {
         File root = LinuxRuntime.root();
         String have = TurnipUpdate.installed(root), want = GuestManifest.TURNIP.name;
         boolean desktop = GuestState.read().desktopUsable();
-        boolean running = desktop && !want.equals(have) && TurnipUpdate.desktopRunning(java.nio.file.Paths.get("/proc"), root);
+        boolean running = desktop && !want.equals(have) && DesktopRunning.look(java.nio.file.Paths.get("/proc"), root);
         TurnipUpdate.Plan plan = TurnipUpdate.plan(have, want, desktop, running);
         if (plan == TurnipUpdate.Plan.DESKTOP_RUNNING) {
             driverNote = ShownText.of(R.string.driver_wait_desktop)::get;
@@ -1237,7 +1238,7 @@ public final class GuestInstall {
     private volatile Supplier<String> kwinNote;
     private final java.util.concurrent.atomic.AtomicBoolean kwinFetching = new java.util.concurrent.atomic.AtomicBoolean();
     /** 바꾸는 동안 데스크탑을 붙잡는 짝. 한도는 Windows 프로그램 준비와 같다 */
-    private final WineFinishHold kwinHold = new WineFinishHold(() -> gate.close(Job.KWIN), () -> gate.open(Job.KWIN));
+    private final DesktopHold kwinHold = new DesktopHold(() -> gate.close(Job.KWIN), () -> gate.open(Job.KWIN));
     /** 앱의 판 하나에서 해 보는 수의 상한: 깔리지 않는 꾸러미로 데스크탑을 켤 때마다 붙잡지 않게 */
     private static final int KWIN_MOST = 3;
     /** 막 끈 데스크탑의 프로세스가 끝나기를 볼 횟수와 간격(밀리초): 15초까지. 넘으면 데스크탑을 열고 다음에 켤 때 다시 한다 */
@@ -1266,7 +1267,7 @@ public final class GuestInstall {
             return;
         }
         // 까는 도중에 끊긴 것은 세지 않는다: 반쯤 바뀐 채로 그만두면 우분투의 apt 도 막힌다
-        if (!cut && kwinPrefs().getInt(kwinKey(), 0) >= KWIN_MOST) {
+        if (!cut && kwinPrefs().getInt(triesKey(), 0) >= KWIN_MOST) {
             kwinNote = ShownText.of(R.string.kwin_gave_up)::get;
             Log.w(TAG, "고친 KWin 을 이 판에서 " + KWIN_MOST + "번 깔지 못해 그만둠: " + have);
             return;
@@ -1279,7 +1280,7 @@ public final class GuestInstall {
                 File root = LinuxRuntime.root();
                 if (!KwinUpdate.plan(KwinUpdate.installed(root), true, KwinUpdate.interrupted(root)).todo()) {
                     kwinNote = null;   // 그새 이어서 한 일이 바꿨다
-                } else if (TurnipUpdate.desktopRunning(java.nio.file.Paths.get("/proc"), root)) {
+                } else if (DesktopRunning.look(java.nio.file.Paths.get("/proc"), root)) {
                     kwinToDesktop(R.string.kwin_wait_desktop);
                 } else {
                     kwinStart();
@@ -1336,7 +1337,7 @@ public final class GuestInstall {
             return;
         }
         // KWIN 은 데스크탑을 막 내리고 붙잡은 채다: 프로세스가 끝나기를 잠깐 기다린다. 다른 일의 끝에서는 데스크탑이 정말 돌고 있을 수 있다
-        if (!KwinUpdate.closed(() -> TurnipUpdate.desktopRunning(java.nio.file.Paths.get("/proc"), root), fetch ? 0 : KWIN_LOOKS,
+        if (!KwinUpdate.closed(() -> DesktopRunning.look(java.nio.file.Paths.get("/proc"), root), fetch ? 0 : KWIN_LOOKS,
                 () -> android.os.SystemClock.sleep(KWIN_LOOK_MS))) {
             // 다른 일의 끝이면 아직 받지 않았다: 그 일이 끝나면 kwinCheck 가 받아 두고 데스크탑을 기다린다
             if (fetch) kwinWaits(KwinWait.JOB, R.string.kwin_wait_desktop);
@@ -1352,13 +1353,13 @@ public final class GuestInstall {
         }
         step(ShownText.of(R.string.notice_kwin_updating));
         android.content.SharedPreferences prefs = kwinPrefs();
-        int tries = prefs.getInt(kwinKey(), 0);
-        prefs.edit().putInt(kwinKey(), tries + 1).apply();
+        int tries = prefs.getInt(triesKey(), 0);
+        prefs.edit().putInt(triesKey(), tries + 1).apply();
         if (!kwinScript(debs.toArray(new String[0]))) {
-            prefs.edit().putInt(kwinKey(), tries).apply();
+            prefs.edit().putInt(triesKey(), tries).apply();
             return;
         }
-        prefs.edit().remove(kwinKey()).apply();
+        prefs.edit().remove(triesKey()).apply();
         kwinDone();
     }
 
@@ -1407,8 +1408,6 @@ public final class GuestInstall {
     }
 
     private android.content.SharedPreferences kwinPrefs() { return app.getSharedPreferences("kwin-update", Context.MODE_PRIVATE); }
-
-    private static String kwinKey() { return "tries-" + io.github.gjaku1031.pocketop.BuildConfig.VERSION_CODE; }
 
     // ================= 도구 =================
     private interface UsersCall { void call(GuestUsers u); }

@@ -120,7 +120,7 @@ public final class ConnectRace {
      *
      * @return 클립보드 문에 붙을 때 쓰는 것: 앱의 서명 키와 상주가 적어 둔 공개 키 (아무 스레드)
      */
-    public DoorAuth.App clipSide() { return new DoorAuth.App(signer, DoorKeys.residentKey(DoorKeys.pubFile(ClipDoor.PORT_FILE))); }
+    public DoorAuth.App clipSide() { return DoorKeys.appSide(signer, ClipDoor.PORT_FILE); }
 
     /** 지난 토큰들을 지운다 (ADR-0074, 아무 스레드). 앞 판 상주는 다음에 셸로 띄울 때 인자가 달라 갈아 치운다 */
     private void dropLegacyToken() { if (prefs.contains(CLIP_TOKEN) || prefs.contains(DOOR_TOKEN)) prefs.edit().remove(CLIP_TOKEN).remove(DOOR_TOKEN).apply(); }

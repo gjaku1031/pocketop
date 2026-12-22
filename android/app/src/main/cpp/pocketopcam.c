@@ -13,6 +13,16 @@
 #define POCKETOPCAM_MAGIC 0x4d414344u /* "DCAM" */
 #define POCKETOPCAM_MAX 4096
 
+/* 돌린 그림의 ry 번째 줄이 원본에서 시작하는 자리(바이트). 넘침 확인과 읽기가 같은 셈을 써야 한다: 갈리면 범위 밖을 읽는다 */
+static long row_at(int ry, int stride, int pix, int cx, int cy, int cw, int ch, int rot) {
+    switch (rot) {
+    case 90: return (long)(cx + ry) * pix;
+    case 180: return (long)(cy + ch - 1 - ry) * stride;
+    case 270: return (long)(cx + cw - 1 - ry) * pix;
+    default: return (long)(cy + ry) * stride;
+    }
+}
+
 /* 한 평면: 원본(src, cap 바이트, stride·pix)의 자르기(cx,cy,cw,ch)를 rot 만큼 돌려 dst(dw×dh, 줄 간격 dstride)에. 원본 밖을 읽게 되면 0 */
 static int plane(const uint8_t *src, size_t cap, int stride, int pix, int cx, int cy, int cw, int ch, int rot,
                  uint8_t *dst, int dstride, int dw, int dh) {
@@ -33,14 +43,7 @@ static int plane(const uint8_t *src, size_t cap, int stride, int pix, int cx, in
         if (v > max_tab) max_tab = v;
     }
     for (int y = 0; y < dh; y++) {
-        int ry = (int)((long)y * rh / dh);
-        long row;
-        switch (rot) {
-        case 90: row = (long)(cx + ry) * pix; break;
-        case 180: row = (long)(cy + ch - 1 - ry) * stride; break;
-        case 270: row = (long)(cx + cw - 1 - ry) * pix; break;
-        default: row = (long)(cy + ry) * stride; break;
-        }
+        long row = row_at((int)((long)y * rh / dh), stride, pix, cx, cy, cw, ch, rot);
         if (row > max_row) max_row = row;
     }
     if ((size_t)(max_tab + max_row) >= cap) return 0;
@@ -50,14 +53,7 @@ static int plane(const uint8_t *src, size_t cap, int stride, int pix, int cx, in
         return 1;
     }
     for (int y = 0; y < dh; y++) {
-        int ry = (int)((long)y * rh / dh);
-        long row;
-        switch (rot) {
-        case 90: row = (long)(cx + ry) * pix; break;
-        case 180: row = (long)(cy + ch - 1 - ry) * stride; break;
-        case 270: row = (long)(cx + cw - 1 - ry) * pix; break;
-        default: row = (long)(cy + ry) * stride; break;
-        }
+        long row = row_at((int)((long)y * rh / dh), stride, pix, cx, cy, cw, ch, rot);
         const uint8_t *s = src + row;
         uint8_t *d = dst + (size_t)y * dstride;
         for (int x = 0; x < dw; x++) d[x] = s[tab[x]];

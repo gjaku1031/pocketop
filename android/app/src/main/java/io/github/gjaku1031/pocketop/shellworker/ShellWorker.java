@@ -81,10 +81,7 @@ public final class ShellWorker {
     }
 
     /** 앱의 서명 키와 상주가 적어 둔 공개 키 (ADR-0074) */
-    private DoorAuth.App side() {
-        return new DoorAuth.App(signer, io.github.gjaku1031.pocketop.door.DoorKeys.residentKey(
-                io.github.gjaku1031.pocketop.door.DoorKeys.pubFile(WorkerDoor.PORT_FILE)));
-    }
+    private DoorAuth.App side() { return io.github.gjaku1031.pocketop.door.DoorKeys.appSide(signer, WorkerDoor.PORT_FILE); }
 
     /**
      * 앞 판(HMAC 토큰)의 일꾼 상주가 남았으면 옛 방식으로 끝내라고 한다 (뒷 스레드, ADR-0074 올라오는 폰). 무선 디버깅 없이도 된다:
