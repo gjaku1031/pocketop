@@ -126,17 +126,6 @@ public final class Texts {
         return () -> with(mode, c::call);
     }
 
-    /**
-     * {@link #carry(java.util.concurrent.Callable)} 의 답 없는 꼴.
-     *
-     * @param r 넘길 일
-     * @return 돌 때 지금 스레드의 언어로 도는 일
-     */
-    public static Runnable carry(Runnable r) {
-        Boolean mode = TERMINAL.get();
-        return () -> with(mode, () -> { r.run(); return null; });
-    }
-
     private static <T, E extends Exception> T with(Boolean mode, Work<T, E> w) throws E {
         Boolean before = TERMINAL.get();
         TERMINAL.set(mode);

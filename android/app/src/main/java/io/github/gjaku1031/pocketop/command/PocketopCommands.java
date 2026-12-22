@@ -177,7 +177,6 @@ public final class PocketopCommands {
                 io.github.gjaku1031.pocketop.backup.AndroidBackupPort.runner(app), this::restartPocketop, jobs, new MoonlightPort(), new PacesetterPort(),
                 new DeveloperCommands.Port() {
                     @Override public void set(boolean on) { developer(on); }
-                    @Override public boolean on() { return settings().developer(); }
                 },
                 notifier, remote, phoneFiles(), phoneScreen.ports(), io.github.gjaku1031.pocketop.guest.GuestAppImages::run));
     }

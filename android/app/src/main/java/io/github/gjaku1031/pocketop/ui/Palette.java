@@ -7,7 +7,7 @@ package io.github.gjaku1031.pocketop.ui;
 public final class Palette {
     public static final int CRUST = 0xFF11111B, MANTLE = 0xFF181825, BASE = 0xFF1E1E2E,
             SURFACE0 = 0xFF313244, SURFACE1 = 0xFF45475A, OVERLAY0 = 0xFF6C7086,
-            SUBTEXT0 = 0xFFA6ADC8, TEXT = 0xFFCDD6F4, LAVENDER = 0xFFB4BEFE,
+            SUBTEXT0 = 0xFFA6ADC8, TEXT = 0xFFCDD6F4,
             BLUE = 0xFF89B4FA, GREEN = 0xFFA6E3A1,
             RED = 0xFFF38BA8, YELLOW = 0xFFF9E2AF, MAUVE = 0xFFCBA6F7;
 

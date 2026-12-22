@@ -84,14 +84,5 @@ public final class CommandStatus {
         changed();
     }
 
-    /** 시험용: 기다리는 일들 */
-    static List<String> waits() {
-        synchronized (waits) {
-            List<String> out = new ArrayList<>();
-            for (java.util.function.Supplier<String> w : waits.values()) out.add(w.get());
-            return out;
-        }
-    }
-
     private static void changed() { for (Runnable r : observers) r.run(); }
 }

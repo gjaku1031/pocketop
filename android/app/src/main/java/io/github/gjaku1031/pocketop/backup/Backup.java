@@ -202,7 +202,7 @@ public final class Backup {
     private static void write(Context c, OutputStream raw, char[] password, Progress p) throws IOException {
         p.on(Texts.get(R.string.backup_making_key));
         long t0 = System.currentTimeMillis();
-        Writer w = open(raw, password, p, OS);
+        Writer w = open(raw, password, OS);
         long now = System.currentTimeMillis() / 1000;
         p.on(Texts.get(R.string.backup_key_made, System.currentTimeMillis() - t0));
         // 진행 줄은 쓰는 길과 따로 도는 타이머가 낸다: 읽기·쓰기 한 번이 막혀도 어디서 얼마나 멈췄는지 보이게
@@ -377,13 +377,13 @@ public final class Backup {
     static final Lstat OS = path -> { StructStat s = Os.lstat(path); return new Stat(s.st_mode, s.st_mtime, s.st_dev, s.st_ino); };
 
     /** raw 위에 암호화·gzip 을 쌓은 tar Writer. close 하면 마지막 암호 조각까지 쓰고 raw 도 닫는다 */
-    static Writer open(OutputStream raw, char[] password, Progress p, Lstat lstat) throws IOException {
+    static Writer open(OutputStream raw, char[] password, Lstat lstat) throws IOException {
         DiskOut disk = new DiskOut(raw, System::currentTimeMillis);
         OutputStream enc = BackupCipher.encrypt(new BufferedOutputStream(disk, 1 << 20), password);
         GZIPOutputStream gz = new GZIPOutputStream(enc, 1 << 16) {
             { def.setLevel(Deflater.BEST_SPEED); }
         };
-        return new Writer(gz, p, lstat, disk);
+        return new Writer(gz, lstat, disk);
     }
 
     /**
@@ -419,7 +419,6 @@ public final class Backup {
         /** 파일 쓰기 한 번이 이보다 오래면 진행 줄에 "막힘" 을 붙인다 */
         static final long STUCK_MS = 10_000;
         final OutputStream out;
-        final Progress p;
         final Lstat lstat;
         /** 실제 파일 쪽 (없으면 null: 시험에서 out 에 바로 쓸 때) */
         final DiskOut disk;
@@ -430,11 +429,10 @@ public final class Backup {
         volatile long currentSinceMs;
         final byte[] buf = new byte[1 << 16];
 
-        Writer(OutputStream out, Progress p, Lstat lstat) { this(out, p, lstat, null); }
+        Writer(OutputStream out, Lstat lstat) { this(out, lstat, null); }
 
-        Writer(OutputStream out, Progress p, Lstat lstat, DiskOut disk) {
+        Writer(OutputStream out, Lstat lstat, DiskOut disk) {
             this.out = out;
-            this.p = p;
             this.lstat = lstat;
             this.disk = disk;
         }
@@ -855,7 +853,7 @@ public final class Backup {
                 continue;
             }
             if (guestName(name)) {
-                if (guestOut == null) { guestOut = sink.begin(); longs = new Writer(guestOut, p, null); }
+                if (guestOut == null) { guestOut = sink.begin(); longs = new Writer(guestOut, null); }
                 pendingLong.writeTo(guestOut);
                 pendingLong.reset();
                 if (type == '2') linkRaw = setLink(longs, h, move == null ? linkRaw : move.link(linkRaw));

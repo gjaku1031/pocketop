@@ -109,9 +109,6 @@ public final class MouseLag implements MouseController.Trace {
      */
     public synchronized void probeGap(long ns) { probeGapNs = Math.max(0, ns); }
 
-    /** @return 기록하는 중인가 (잠그지 않고 읽는다: 재지 않을 때 이동마다 바로 돌아가게) */
-    public boolean recording() { return recording; }
-
     @Override public void moved(long eventNs, long oldestNs, int batch, boolean real) {
         if (!recording) return;
         synchronized (this) {

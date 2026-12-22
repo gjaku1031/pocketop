@@ -37,7 +37,7 @@ class BackupUnzipTest {
         Files.write(files.resolve("moonlight/client.key"), KEY);
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         GZIPOutputStream gz = new GZIPOutputStream(out, 1 << 16) { { def.setLevel(Deflater.BEST_SPEED); } };
-        Backup.Writer w = new Backup.Writer(gz, t -> { }, BackupWriterTest.JVM);
+        Backup.Writer w = new Backup.Writer(gz, BackupWriterTest.JVM);
         w.bytes(BackupEntries.MANIFEST, "{\"format\":1}".getBytes(StandardCharsets.UTF_8), 0);
         Backup.addAppFiles(w, files.toFile());
         w.close();

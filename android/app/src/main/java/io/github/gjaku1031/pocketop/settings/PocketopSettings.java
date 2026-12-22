@@ -533,13 +533,6 @@ public final class PocketopSettings {
         return io.github.gjaku1031.pocketop.terminal.TermTheme.find(p.getString(TERM_THEME, ""));
     }
     /**
-     * 터미널 색 테마를 적는다.
-     *
-     * @param name 테마 이름 ({@code terminal.TermTheme#BUILT_IN} 가운데 하나)
-     */
-    public void setTermTheme(String name) { p.edit().putString(TERM_THEME, name).apply(); }
-
-    /**
      * 저장된 타일 자리.
      *
      * @param a 어느 페이지인지
@@ -599,14 +592,6 @@ public final class PocketopSettings {
      * @return 켜져 있으면 true (처음 값 끔)
      */
     public boolean developer() { return p.getBoolean(DEVELOPER, false); }
-
-    /**
-     * 저장된 적이 있는지 (기본값과 구별: 예전 판에서 올라온 값 옮기기).
-     *
-     * @param key 열쇠
-     * @return 저장소에 있으면 true
-     */
-    public boolean has(String key) { return p.contains(key); }
 
     /**
      * 선택 설정의 값. 저장된 것이 없으면 기본값.

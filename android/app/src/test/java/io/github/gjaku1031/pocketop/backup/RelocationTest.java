@@ -88,7 +88,7 @@ class RelocationTest {
                 + " && printf 'cwd=/data/data/%s/files/linuxfs/home/ubuntu' $1 > home/ubuntu/.config/some && printf plain > home/ubuntu/plain"
                 + " && printf 'plugin=%s.bar\\nextraItems=a,%s.bar,b\\nother=%s.bart\\n' $1 $1 $1 > home/ubuntu/" + Relocation.LAYOUT, OLD, deep);
         ByteArrayOutputStream tar = new ByteArrayOutputStream();
-        Backup.Writer w = new Backup.Writer(tar, t -> { }, BackupWriterTest.JVM);
+        Backup.Writer w = new Backup.Writer(tar, BackupWriterTest.JVM);
         w.bytes(BackupEntries.MANIFEST, ("{\"format\":2,\"package\":\"" + OLD + "\"}").getBytes(StandardCharsets.UTF_8), 0);
         GuestTar.create(w, dir.resolve("files").toFile(), GuestTarTest.LOCAL, dir.resolve("c.log").toFile());
         w.close();

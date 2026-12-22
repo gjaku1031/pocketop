@@ -21,7 +21,7 @@ final class QtiDisplayConfig implements Hal {
     static final String SERVICE = "vendor.qti.hardware.display.config.IDisplayConfig/default";
     static final String DESCRIPTOR = "vendor.qti.hardware.display.config.IDisplayConfig";
     /** {@code DisplayType.aidl} */
-    static final int PRIMARY = 0, EXTERNAL = 2;
+    static final int EXTERNAL = 2;
     private static final int IS_DISPLAY_CONNECTED = 1, GET_CONFIG_COUNT = 4, GET_ACTIVE_CONFIG = 5, SET_ACTIVE_CONFIG = 6,
             GET_DISPLAY_ATTRIBUTES = 7;
 
@@ -29,7 +29,7 @@ final class QtiDisplayConfig implements Hal {
     private IBinder binder;
     private String lastWarned;
 
-    /** @param display {@link #EXTERNAL} (걸 화면) 또는 {@link #PRIMARY} (읽기만: 예열) */
+    /** @param display {@link #EXTERNAL} (걸 화면) */
     QtiDisplayConfig(int display) { this.display = display; }
 
     /**

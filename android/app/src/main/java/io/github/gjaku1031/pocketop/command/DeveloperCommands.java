@@ -17,8 +17,6 @@ public final class DeveloperCommands {
          * @param on 켜면 true
          */
         void set(boolean on);
-        /** @return 지금 켜져 있는가 */
-        boolean on();
     }
 
     private DeveloperCommands() { }

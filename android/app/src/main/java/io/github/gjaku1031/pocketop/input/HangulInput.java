@@ -108,7 +108,7 @@ public final class HangulInput {
         /** @return 폰 화면 Alt 타일로 눌러 둔 Alt 를 붙인 새 값 */
         public Key altLatched() { return new Key(kind, letter, up, repeat, shift, ctrl, alt, meta, ctrlLatched, true); }
 
-        /** @return 한/영 바꾸기 키인가 ({@link HangulInput#toggleKey()} 에 따라: Ctrl+Space·Shift+Space, 그리고 키보드의 한/영 키) */
+        /** @return 한/영 바꾸기 키인가 ({@link HangulInput#setToggleKey} 에 따라: Ctrl+Space·Shift+Space, 그리고 키보드의 한/영 키) */
         public boolean isToggle() {
             switch (toggleKey) {
                 case CTRL_SPACE: return kind == Kind.LANG || kind == Kind.SPACE && ctrl;
@@ -227,8 +227,6 @@ public final class HangulInput {
      */
     public static void setToggleKey(ToggleKey k) { toggleKey = k; }
 
-    /** @return 지금 한/영을 바꾸는 키 */
-    public static ToggleKey toggleKey() { return toggleKey; }
 
     private final Listener listener;
     private final List<Composition> opened = new ArrayList<>();

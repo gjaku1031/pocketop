@@ -31,7 +31,7 @@ class PhoneFolderBackupTest {
         Files.createSymbolicLink(home.resolve("one"), phone.resolve("a.txt"));
 
         ByteArrayOutputStream file = new ByteArrayOutputStream();
-        Backup.Writer w = Backup.open(file, "testpass123".toCharArray(), t -> { }, BackupWriterTest.JVM);
+        Backup.Writer w = Backup.open(file, "testpass123".toCharArray(), BackupWriterTest.JVM);
         w.bytes(BackupEntries.MANIFEST, "{\"format\":2}".getBytes(StandardCharsets.UTF_8), 0);
         GuestTar.create(w, files.toFile(), GuestTarTest.LOCAL, dir.resolve("c.log").toFile());
         w.close();
