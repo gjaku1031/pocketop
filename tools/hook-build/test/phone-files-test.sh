@@ -4,11 +4,14 @@
 # 다른 이름의 대역으로는 진짜와 다른 길을 탄다.
 #   1. 가린 채(guest/PhoneBind.hide) 백업하면 rootfs 의 sdcard 폴더는 제 내용대로 담기고 폰의 파일은 없다. 폰을 가리키는 링크는 링크로만 담긴다
 #   2. 켜면 /sdcard 로 폰의 파일이 보이고, 가리면 그 이름으로는 보이지 않는다
+#      켜져 있으면 폰의 이름(/storage/emulated/0, /storage/self/primary)과 폰을 가리키는 링크로도 닿는다: 폰 저장소를 제 이름으로 묶은 줄이 훅에게 켜졌다는
+#      표시다 (DroidDeck#4626). 그 줄이 없으면 켜 두어도 /storage/self/primary 가 막힌다
 #   3. 가려도 폰을 가리키는 링크로는 읽고 쓰고 지울 수 있다: 그래서 끄기는 안드로이드의 권한까지 내려놓고, 그 전에는 꺼졌다고 답하지 않는다
-#      (phonefiles/PhoneFilesSwitch). 이것이 막히게 되면 훅이 바뀐 것이니 그 설명을 고친다
+#      (phonefiles/PhoneFilesSwitch). 훅은 전체 경로로 연 링크 하나(~/one.jpg)만 막고, 상대 경로와 길 가운데의 링크는 커널이 따라간다.
+#      이것까지 막히게 되면 훅이 바뀐 것이니 그 설명을 고친다
 #   4. 권한이 거둬지면(대역: 같은 이름에 남의 것이라 열 수 없는 폴더 /root) 어느 링크로도 읽거나 쓰거나 지울 수 없다
 #   5. 켠 묶기로 백업하면 폰의 파일이 담긴다: 앱의 백업에 켠 묶기를 주지 않는 까닭
-#   6. 묶기도 가리기도 없으면 /sdcard 가 rootfs 가 아니라 폰의 것으로 간다: 가려야 하는 까닭
+#   6. 가리는 묶기가 없으면 SD 카드(/storage/<이름>)가 보인다: 훅이 스스로 가리는 것은 폰 저장소뿐이라 우리가 가려야 하는 까닭
 # usage: tools/hook-build/test/phone-files-test.sh <libddnatv-hook.so>   (aarch64 리눅스)
 set -euo pipefail
 hook=$(realpath "${1:?libddnatv-hook.so}")
@@ -35,7 +38,8 @@ ln -s /storage/self/primary/DCIM "$root/home/ubuntu/Photos"
 ln -s $sd/DCIM/photo.jpg "$root/home/ubuntu/one.jpg"
 
 # 폰의 이름이 있는 뿌리: 이 기계의 /usr 와 임시 폴더, 폰의 대역. 권한(4)을 보려면 root 의 힘이 없어야 한다
-mkdir -p "$ns$t" "$ns/usr" "$ns/proc" "$ns/dev" "$ns$sd" "$ns/storage/self"
+mkdir -p "$ns$t" "$ns/usr" "$ns/proc" "$ns/dev" "$ns$sd" "$ns/storage/self" "$t/card"
+echo card > "$t/card/card.txt"; ln -s "$t/card" "$ns/storage/ABCD-1234"
 ln -s usr/bin "$ns/bin"; ln -s usr/lib "$ns/lib"; ln -s $sd "$ns/sdcard"; ln -s $sd "$ns/storage/self/primary"
 if unshare -rm true 2>/dev/null; then
   inside() {
@@ -47,12 +51,12 @@ if unshare -rm true 2>/dev/null; then
 elif command -v bwrap > /dev/null; then
   inside() {
     bwrap --ro-bind /usr /usr --symlink usr/bin /bin --symlink usr/lib /lib --proc /proc --dev /dev --bind "$t" "$t" \
-      --bind "$storage" $sd --symlink $sd /sdcard --symlink $sd /storage/self/primary "$@"
+      --bind "$storage" $sd --symlink $sd /sdcard --symlink $sd /storage/self/primary --symlink "$t/card" /storage/ABCD-1234 "$@"
   }
 elif docker info > /dev/null 2>&1; then   # GitHub 의 기계: 사용자 네임스페이스가 막혀 있고 bwrap 이 없다 (tools/rootfs/kwin-death-test.sh 와 같은 갈래)
   inside() {
     docker run --rm -i --network none --user "$(id -u):$(id -g)" --tmpfs /home:mode=755 -v /usr:/usr:ro -v "$t:$t" \
-      -v "$storage:$sd" -v "$storage:/sdcard" -v "$storage:/storage/self/primary" ubuntu:26.04 "$@"
+      -v "$storage:$sd" -v "$storage:/sdcard" -v "$storage:/storage/self/primary" -v "$t/card:/storage/ABCD-1234" ubuntu:26.04 "$@"
   }
   docker pull -q ubuntu:26.04 > /dev/null
 else echo "FAIL unshare 도 bwrap 도 docker 도 되지 않아 폰의 이름을 만들 수 없음" >&2; exit 1; fi
@@ -67,7 +71,7 @@ guest() {
 }
 none=$files:$files
 hidden="$none|$root/sdcard:/sdcard|$root/storage:/storage"
-shown="$none|$sd:/sdcard"
+shown="$none|$sd:$sd|$sd:/sdcard"
 backup=(--create --file=- --one-file-system --directory="$files" linuxfs)   # backup/GuestTar.createArgs 와 같은 뼈대
 list() { local b=$1; shift; guest "$b" tar "$@" 2>/dev/null | tar -tf - 2>/dev/null || true; }
 
@@ -86,17 +90,22 @@ has "가린 백업에 rootfs 의 sdcard 폴더는 제 내용대로 있다" linux
 has "폰을 가리키는 링크는 링크로만 담긴다" 'linuxfs/home/ubuntu/Phone$' "$out"
 has "켜면 /sdcard 에 폰의 파일이 보인다" Download/phone.txt "$(list "$shown" --create --file=- --directory=/sdcard .)"
 hasnt "가리면 /sdcard 에 폰의 파일이 없다" phone.txt "$(list "$hidden" --create --file=- --directory=/sdcard .)"
-for at in $sd/DCIM/photo.jpg /storage/self/primary/DCIM/photo.jpg /sdcard/DCIM/photo.jpg; do cannot "가리면 $at 를 읽지 못한다" "$hidden" cat "$at"; done
+names=("$sd/DCIM/photo.jpg" /storage/self/primary/DCIM/photo.jpg /sdcard/DCIM/photo.jpg)
+for at in "${names[@]}"; do cannot "가리면 $at 를 읽지 못한다" "$hidden" cat "$at"; done
+for at in "${names[@]}" Phone/DCIM/photo.jpg /home/ubuntu/Photos/photo.jpg /home/ubuntu/one.jpg one.jpg; do can "켜면 $at 가 읽힌다" "$shown" cat "$at"; done
+cannot "켜도 제 이름으로 묶은 줄이 없으면 /storage/self 는 막힌다 (그래서 그 줄을 준다)" "$none|$sd:/sdcard" cat /storage/self/primary/DCIM/photo.jpg
 has "켠 묶기로 백업하면 폰의 파일이 담긴다 (그래서 앱의 백업에는 주지 않는다)" linuxfs/sdcard/Download/phone.txt "$(list "$shown" "${backup[@]}")"
-hasnt "가리지 않으면 rootfs 의 sdcard 가 아니라 폰의 것으로 간다 (그래서 늘 가린다)" linuxfs/sdcard/mine.txt "$(list "$none" "${backup[@]}")"
+can "가리지 않으면 SD 카드가 보인다 (그래서 늘 가린다)" "$none" cat /storage/ABCD-1234/card.txt
+cannot "가리면 SD 카드가 보이지 않는다" "$hidden" cat /storage/ABCD-1234/card.txt
 
 # 3. 가리기만 했고 권한은 남은 사이 (앱이 "아직 꺼지는 중" 이라고 답하는 사이)
-links=(Phone/DCIM/photo.jpg Photos/photo.jpg one.jpg)
-for l in "${links[@]}"; do can "가려도 권한이 남아 있으면 링크 ~/$l 로 읽힌다 (그래서 권한을 내려놓는다)" "$hidden" cat "/home/ubuntu/$l"; done
+links=(/home/ubuntu/Phone/DCIM/photo.jpg /home/ubuntu/Photos/photo.jpg one.jpg)
+cannot "가리면 전체 경로로 연 파일 링크는 훅이 막는다" "$hidden" cat /home/ubuntu/one.jpg
+for l in "${links[@]}"; do can "가려도 권한이 남아 있으면 링크 $l 로 읽힌다 (그래서 권한을 내려놓는다)" "$hidden" cat "$l"; done
 
 # 4. 권한이 거둬진 뒤 ("꺼짐" 이라고 답하는 때). 우리 폴더를 chmod 000 으로 막으면 안 된다: 훅이 root 흉내로 권한을 되살린다. 남의 폴더는 그러지 못한다 (폰도 그렇다)
 storage=/root
-for l in "${links[@]}"; do cannot "권한이 거둬지면 링크 ~/$l 로 읽지 못한다" "$hidden" cat "/home/ubuntu/$l"; done
+for l in "${links[@]}"; do cannot "권한이 거둬지면 링크 $l 로 읽지 못한다" "$hidden" cat "$l"; done
 cannot "권한이 거둬지면 링크로 쓰지 못한다" "$hidden" cp /home/ubuntu/mine.txt /home/ubuntu/Phone/Download/new
 cannot "권한이 거둬지면 링크 너머를 지우지 못한다" "$hidden" rm -r /home/ubuntu/Phone/DCIM
 cannot "묶기도 가리기도 없는 프로그램도 읽지 못한다" "$none" cat /sdcard/DCIM/photo.jpg

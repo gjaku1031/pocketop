@@ -72,8 +72,8 @@ bundle() {   # <commit> <출력>
       *) die "source-bundle.txt 의 모르는 줄: $kind $a" ;;
     esac
   done < "$list"
-  # 훅의 net.c 가 부르는 guest_dns.h 도 (tools/hook-build/build-hook.sh)
-  get_git DroidDeck:tools/nativeguest,tools/linuxfs/preload/guest_dns.h https://github.com/Droid-Deck/DroidDeck.git "$(cat "$top/tools/guest-bin/droiddeck-commit")"
+  # 훅의 net.c·posix_shm.c 가 부르는 guest_dns.h·named_semaphores.h 도 (tools/hook-build/build-hook.sh)
+  get_git DroidDeck:tools/nativeguest,tools/linuxfs/preload/guest_dns.h,tools/linuxfs/preload/named_semaphores.h https://github.com/Droid-Deck/DroidDeck.git "$(cat "$top/tools/guest-bin/droiddeck-commit")"
   cat > "$top/SOURCES.md" <<EOF
 # Pocketop 소스 묶음
 

@@ -28,10 +28,10 @@ index ad99fc647..85d7c8efa 100644
  
      char buf[PATH_MAX];
      const char *target = rewrite_path(filename, buf, sizeof(buf));
-@@ -938,6 +939,7 @@ static int ddnatv_posix_spawn(pid_t *pid, const char *path,
+@@ -1129,6 +1130,7 @@ static int ddnatv_posix_spawn(pid_t *pid, const char *path,
      const char *caller_path = path;
      char abs_buf[PATH_MAX];
-     path = absolutize_exec_path(path, abs_buf, sizeof(abs_buf));
+     path = absolutize_spawn_path(path, file_actions, abs_buf, sizeof(abs_buf));
 +    if (dsysusers_path(path) != path) caller_path = path = DSYSUSERS; // Pocketop: systemd-sysusers 대신 게스트의 계정 만들기
  
      char buf[PATH_MAX];
