@@ -18,15 +18,7 @@ final class GuestTimeZone {
     /** id = 폰의 시간대 이름 (예: America/New_York). 바꾼 것이 있으면 true */
     static boolean sync(File root, String id) throws IOException {
         Path etc = new File(root, "etc").toPath();
-        boolean changed = false;
-        byte[] want = (id + "\n").getBytes(StandardCharsets.UTF_8);
-        Path name = etc.resolve("timezone");
-        if (!Files.isRegularFile(name) || !java.util.Arrays.equals(Files.readAllBytes(name), want)) {
-            Path tmp = etc.resolve(".timezone.pocketop-new");
-            Files.write(tmp, want);
-            Files.move(tmp, name, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
-            changed = true;
-        }
+        boolean changed = GuestFiles.put(etc.resolve("timezone").toFile(), (id + "\n").getBytes(StandardCharsets.UTF_8));
         // tzdata 가 아직 없거나(1단계 앞부분) 우분투가 모르는 이름이면 끊긴 링크를 만들지 않는다
         if (!new File(root, "usr/share/zoneinfo/" + id).isFile()) return changed;
         Path link = etc.resolve("localtime"), target = Paths.get("../usr/share/zoneinfo/" + id);
