@@ -962,6 +962,13 @@
     <string name="driver_failed">Couldn’t update the GPU driver (%1$s). Using the current one until the next try</string>
     <string name="driver_wait_desktop">New GPU driver pending (desktop running)</string>
     <string name="driver_busy">New GPU driver pending (another Ubuntu task running)</string>
+    <string name="job_name_kwin">Desktop component update</string>
+    <string name="notice_kwin_updating">Updating desktop components</string>
+    <string name="notice_kwin_updating_hint">The desktop starts when it’s done</string>
+    <string name="install_get_kwin">Downloading desktop components</string>
+    <string name="kwin_failed">Couldn’t update the desktop components (%1$s). Using the current ones until the next try</string>
+    <string name="kwin_wait_desktop">Desktop component update pending (desktop running)</string>
+    <string name="kwin_busy">Desktop component update pending (another Ubuntu task running)</string>
     <string name="install_finish_desktop">Finishing the desktop</string>
     <string name="install_gpu_empty">The GPU driver package (DD-Turnip) has no driver file. Update Pocketop</string>
     <string name="install_got">Downloaded: %1$s (%2$d B, sha256 checked)</string>

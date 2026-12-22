@@ -962,6 +962,13 @@
     <string name="driver_failed">GPU 드라이버를 바꾸지 못함 (%1$s). 다음 시도까지 지금 드라이버 사용</string>
     <string name="driver_wait_desktop">새 GPU 드라이버 대기 중 (데스크톱 실행 중)</string>
     <string name="driver_busy">새 GPU 드라이버 대기 중 (다른 우분투 작업 중)</string>
+    <string name="job_name_kwin">데스크톱 구성 요소 갱신</string>
+    <string name="notice_kwin_updating">데스크톱 구성 요소 갱신 중</string>
+    <string name="notice_kwin_updating_hint">끝나면 데스크톱 시작</string>
+    <string name="install_get_kwin">데스크톱 구성 요소 받는 중</string>
+    <string name="kwin_failed">데스크톱 구성 요소를 바꾸지 못함 (%1$s). 다음 시도까지 지금 것 사용</string>
+    <string name="kwin_wait_desktop">데스크톱 구성 요소 갱신 대기 중 (데스크톱 실행 중)</string>
+    <string name="kwin_busy">데스크톱 구성 요소 갱신 대기 중 (다른 우분투 작업 중)</string>
     <string name="install_finish_desktop">데스크톱 마무리 중</string>
     <string name="install_gpu_empty">받은 GPU 드라이버(DD-Turnip) 묶음에 드라이버 파일이 없습니다. Pocketop 업데이트 필요</string>
     <string name="install_got">받음: %1$s (%2$d B, sha256 확인)</string>

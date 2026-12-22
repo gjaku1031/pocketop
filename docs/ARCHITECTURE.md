@@ -206,6 +206,7 @@ Wine   2단계 끝에 함께 ─▶ pocketop-wine-install / 이미 데스크탑�
 - 처음 까는 사람에게는 **설치 가이드**(`GuideActivity`, 차례는 `setup/Guide`)가 기기 확인, 권한, 우분투 1단계, DeX 끄기, 자식 프로세스 한도(안드로이드 14 이상은 개발자 옵션의 스위치가 먼저), 무선 디버깅, 데스크탑을 묶어 보인다. 스스로 하는 일은 없고 있는 것을 부른다. 누구에게 뜨는지와 알림을 묻는 때는 [ADR-0043](adr/0043-setup-guide-chains-existing-parts.md), 무선 디버깅과 데스크탑의 순서는 [ADR-0044](adr/0044-setup-guide-wireless-before-desktop.md).
 - 까는 동안의 진행은 상시 알림에 보인다 (`session/SessionNotice`).
 - DD-Turnip 은 2단계에서만 함께 깔린다. 깔린 판(`usr/share/licenses/dd-turnip/linux/meta.json` 의 driverVersion)이 `GuestManifest.TURNIP` 과 다르면, 앱이 뜰 때(`GuestInstall.driverCheck`)와 '우분투 갱신' 끝에 드라이버 zip 만 받아 갈아 끼운다 (`TurnipUpdate`, 메인 결정 12-20). 데스크탑이 도는 동안에는 하지 않고, 안 되면 옛 드라이버로 뜨고 다음에 다시 한다.
+- KWin 도 비슷하다 (`KwinUpdate`, [ADR-0084](adr/0084-fixed-kwin-package.md)): 깔린 KWin 이 화면 버퍼를 잃어버리는 팩의 판이면 고친 꾸러미를 받아 바꾼다. 데스크탑이 돌고 있으면 받아만 두고, 데스크탑을 다시 띄우기 직전이나 다음에 앱이 뜰 때 한다. 그동안 데스크탑은 내린 채다. 모르는 판(사람이 apt 로 올린 것, 더 새 팩)이 하나라도 있으면 손대지 않는다.
 - 다시 설치는 옛 rootfs 를 옆으로 치우고 한다. 중간에 끊기면 다음에 `GuestInstall.recoverSwap` 이 되돌리거나 마무리한다.
 
 **이름 찾기** (`guest/GuestNames`, [F-08](FINDINGS.md#f-08)): 게스트의 `getaddrinfo` 는 훅이 rootfs 의 `run/nscd/socket` 으로 앱에 묻고, 앱이 안드로이드의 해석기로 답한다 (비공개 DNS·VPN 을 따름). `/etc/hosts` 의 제 이름 줄은 앱이 채운다 (`guest/GuestHosts`, [F-178](FINDINGS.md#f-178)).

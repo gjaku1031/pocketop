@@ -294,6 +294,10 @@ jobs:
       - name: 데스크탑 지우기 시험
         run: bash tools/rootfs/desktop-remove-test.sh
 
+      # 고친 KWin 넣기(ADR-0084): 뜨지 않거나 의존성이 안 맞으면 앞 판이 남는지, hold 를 다시 거는지. 빈 꾸러미와 진짜 apt 로 우분투 컨테이너에서, 10초
+      - name: KWin 바꾸기 시험
+        run: bash tools/rootfs/kwin-install-test.sh
+
       # 게스트 데스크탑의 키보드 배열(#30): 고른 배열을 KWin 설정에 쓰는 도우미를 가짜 kwriteconfig6 로. 같은 값이면 건드리지 않는지, 1초
       - name: 게스트 키보드 배열 시험
         run: bash tools/rootfs/keyboard-layout-test.sh

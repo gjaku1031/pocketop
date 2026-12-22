@@ -31,6 +31,8 @@ public final class GuestManifest {
     static final long BASE_SIZE = 35092106L;
     public static final Pin BASE = new Pin(BASE_ID, BASE_URL, BASE_SHA256, BASE_SIZE);
 
+    private static final String DROIDDECK_RC7 = "https://github.com/Droid-Deck/DroidDeck-Components/releases/download/ubuntu-r1-rc7/";
+
     /** 2단계: DroidDeck 의 KDE Plasma 데스크탑 팩 (Droid-Deck/DroidDeck-Components 릴리스, GPL-3.0 + 우분투 패키지) */
     public static final Pin DESKTOP = new Pin("ubuntu-r1-rc7-desktop",
             "https://github.com/Droid-Deck/DroidDeck-Components/releases/download/ubuntu-r1-rc7/ubuntu-r1-rc7-desktop.tar.zst",
@@ -43,6 +45,22 @@ public final class GuestManifest {
     public static final Pin TURNIP = new Pin("DD-Turnip-v1.8.0",
             "https://github.com/Droid-Deck/Drivers/releases/download/DD-Turnip-v1.8.0/DD-Turnip-v1.8.0.zip",
             "5ce0da5e1e542d17bb58b8f033abd6f012c64c08d931f345e3bcfe8c5ba832c3", 5943840L);
+
+    /**
+     * 고친 KWin (ADR-0084, UPSTREAM.md U-21): 직접 넘긴 화면 버퍼를 잃어버리지 않게 상류의 고침을 얹은 libkwin6.
+     * 이름은 "꾸러미_판" 이다: {@link KwinUpdate} 가 이것으로 바랄 판을 안다. libkwin6 만 우리가 지은 것이고(tools/kwin-build/build.sh),
+     * 나머지는 팩과 같은 DroidDeck 릴리스의 것이라 팩이 새 폰에는 이미 그 판이다. 옛 팩(rc5 까지)으로 깐 폰만 셋도 받는다.
+     */
+    static final Pin[] KWIN = {
+            new Pin("libkwin6_" + KwinUpdate.FIXED,
+                    "https://github.com/gjaku1031/pocketop/releases/download/kwin-6.6.7-1/libkwin6_6.6.7-0ubuntu0.1%2Bdroiddeck1%2Bpocketop1_arm64.deb",
+                    "12186928dc04cf6b1c230dcd4595ba1aa152986e411602cfc8d1b528a1f6093b", 2419812L),
+            new Pin("kwin-common_" + KwinUpdate.PACK, DROIDDECK_RC7 + "kwin-common_6.6.7-0ubuntu0.1+droiddeck1_arm64.deb",
+                    "e6256e044901978f485bb19b7b3389a0429dbd0b07e09636eef8e78123cb8fa5", 2164222L),
+            new Pin("kwin-data_" + KwinUpdate.PACK, DROIDDECK_RC7 + "kwin-data_6.6.7-0ubuntu0.1+droiddeck1_all.deb",
+                    "5c0664601c93ff75b4fa4696e4bca50681fdd577f2865a18c5f0ff5f7f2fdb55", 5658142L),
+            new Pin("kwin-wayland_" + KwinUpdate.PACK, DROIDDECK_RC7 + "kwin-wayland_6.6.7-0ubuntu0.1+droiddeck1_arm64.deb",
+                    "06f13f8cf1466d00411138d2995ae1974e2817d26d1cea3a3d3c5693c07df4e3", 448770L)};
 
     /** 1단계가 받는 양 (base 35 MB + apt 로 채우는 것). 모바일 데이터면 시작 전에 보이고 묻는다 */
     public static final long STAGE1_DOWNLOAD = 100L << 20;
