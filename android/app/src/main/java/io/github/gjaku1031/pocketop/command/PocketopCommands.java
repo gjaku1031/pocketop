@@ -225,12 +225,7 @@ public final class PocketopCommands {
         if (io.github.gjaku1031.pocketop.backup.LastBackup.interrupted(app)) io.github.gjaku1031.pocketop.backup.AndroidBackupPort.runner(app).interrupted();
         String cut = GuestInstall.get(app).resume();
         if (cut != null) announceLater(cut);
-        // 앱을 올린 뒤 깔린 데스크톱의 GPU 드라이버가 옛 판이면 그것만 받아 갈아 끼운다 (메인 결정 12-20)
-        GuestInstall.get(app).driverCheck();
-        // 깔린 KWin 이 화면 버퍼를 잃어버리는 판이면 고친 것으로 바꾼다 (ADR-0084)
-        GuestInstall.get(app).kwinCheck();
-        // 앞 판에서 켠 Wine 에 새 판의 몫(감싸개·FEX·글꼴)을 마저 깐다 (메인 결정 12-20, ADR-0071)
-        GuestInstall.get(app).wineFinishCheck();
+        GuestInstall.get(app).checksAfterStart();   // 앱을 올렸으면 깔린 우분투를 이 판에 맞춘다
         // 옛 판이 우분투의 Claude Code 설정에 넣은 MCP 서버 항목을 치운다 (ADR-0070: MCP 를 없앰). 앱이 쓴 꼴 그대로인 것만
         io.github.gjaku1031.pocketop.guest.OldMcpEntries.sweep(app);
     }
