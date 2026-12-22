@@ -215,7 +215,7 @@ public class PocketopActivity extends Activity implements Session.Ui, MouseContr
     private SharedPreferences prefs;
     /** 폰 화면의 바탕. 포커스와 잡은 포인터를 쥐므로 Activity 가 사는 동안 하나다. 폰 화면은 그 안에 있다 */
     private android.widget.FrameLayout root;
-    private io.github.gjaku1031.pocketop.ui.PocketopLook look;
+    private io.github.gjaku1031.pocketop.ui.PocketopColors colors;
     public PocketopSettings settings;
     private Typeface termTypeface;
     private boolean customFont;
@@ -475,8 +475,8 @@ public class PocketopActivity extends Activity implements Session.Ui, MouseContr
 
     // ================= 폰 UI =================
     void buildPhoneUi() {
-        look = io.github.gjaku1031.pocketop.ui.PocketopLook.of(settings.look());
-        look.wear();
+        colors = chosenColors();
+        io.github.gjaku1031.pocketop.ui.TileGrid.wear(colors);
         pocketop = new PhoneScreen(this, session, iconTypeface());
         root = new android.widget.FrameLayout(this);
         root.addView(pocketop.root);
@@ -492,19 +492,24 @@ public class PocketopActivity extends Activity implements Session.Ui, MouseContr
     /** 폰 화면에 폰 화면을 보인다 (처음, 폰 터미널을 닫을 때) */
     public void showPocketop() { setContentView(root); }
 
-    /** @return 지금 폰 화면의 모습 (설정에서 읽은 색·배경) */
-    public io.github.gjaku1031.pocketop.ui.PocketopLook look() { return look; }
+    /** @return 지금 폰 화면의 색 (설정의 배경색에 맞춘 것) */
+    public io.github.gjaku1031.pocketop.ui.PocketopColors colors() { return colors; }
+
+    /** 설정에 저장된 배경색에 맞춘 색 */
+    private io.github.gjaku1031.pocketop.ui.PocketopColors chosenColors() {
+        return io.github.gjaku1031.pocketop.ui.PocketopColors.of(io.github.gjaku1031.pocketop.ui.Palette.pocketop(settings.getString(PocketopSettings.PHONE_COLOR)));
+    }
 
     /**
-     * 설정의 모습이 지금 폰 화면과 다르면 바꾼다. 색과 글꼴은 뷰를 만들 때 정해지므로 폰 화면을 새로 세운다.
+     * 설정의 배경색이 지금 폰 화면과 다르면 바꾼다. 색은 뷰를 만들 때 정해지므로 폰 화면을 새로 세운다.
      * 포커스와 잡은 포인터는 바깥의 root 가 쥐고 있어 키보드·마우스 잡기가 풀리지 않는다
      */
     private void dress() {
-        io.github.gjaku1031.pocketop.ui.PocketopLook now = io.github.gjaku1031.pocketop.ui.PocketopLook.of(settings.look()), was = look;
+        io.github.gjaku1031.pocketop.ui.PocketopColors now = chosenColors(), was = colors;
         if (now.equals(was)) return;
-        look = now;
-        now.wear();
-        if (now.sameViews(was)) { pocketop.paint(); return; }
+        colors = now;
+        io.github.gjaku1031.pocketop.ui.TileGrid.wear(now);
+        if (now.sameButBackground(was)) { pocketop.paint(); return; }
         PhoneScreen old = pocketop;
         old.detachDebug(debug);
         pocketop = new PhoneScreen(this, session, iconTypeface());

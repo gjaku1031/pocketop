@@ -281,6 +281,7 @@ PhoneScreenTiles.imaged (Tile.image) ─▶ TileGrid.Images = TileIconImages (�
 | 앱의 `files/extensions`·`catalog`·`ext-install`·`wallpaper` | `settings/RetiredAppFiles`, 앱이 뜰 때. `files/background`(옛 배경 사진의 원본 사본)는 남긴다 |
 | `/run/pocketop/mcp.sock`·`mcp.token`, `~/.claude.json` 의 옛 항목 | 앱. 뒤의 것은 앱이 쓴 꼴 그대로인 것만 (`guest/OldMcpEntries`, 원본 `guest/assets/mcp-unlink.py`) |
 | `files/crash/out`·`state.json`·`asked` | `AndroidCrash.sweep` |
+| 확장 테마가 적어 둔 폰 화면의 색과 글꼴 설정 (`phoneColors`·`phoneFont`) | `PocketopSettings.dropRetired`, 앱이 열 때. 앱 배경색 설정은 남긴다 |
 | Plasma 갱신 폴더의 `pocketop-*.js`, 바탕 터미널이 남긴 KDE 설정의 줄 (앱 0.5.0 까지) | `pocketop-desktop` 이 켤 때 (`drop_desktop_term`) |
 
 확장이 깐 파일·패키지·자료(`/opt/pocketop/ext`, `/opt/pocketop/bin` 의 감싸개, 엔진 기록)는 건드리지 않는다. 옛 위젯 배치 설정은 읽지 않는다.

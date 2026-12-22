@@ -144,6 +144,18 @@ class FirstValuesTest {
         assertFalse(stored.containsKey("phoneWallpaper"));
     }
 
+    @Test void 확장_테마를_골랐던_폰과_옛_백업은_기본_모습이_되고_배경색은_남는다() {
+        Map<String, Object> themed = Map.of(PocketopSettings.LANGUAGE, "ko", PocketopSettings.HOME_TILES, "", PocketopSettings.PHONE_COLOR, "#203040",
+                "phoneColors", "card=#ffffff text=#1d1d1f", "phoneFont", "mono");
+        Map<String, Object> plain = Map.of(PocketopSettings.LANGUAGE, "ko", PocketopSettings.HOME_TILES, "", PocketopSettings.PHONE_COLOR, "#203040");
+        stored.putAll(themed);   // 올린 폰. 전체 백업을 복원한 폰도 저장소가 이렇게 놓인 채 열린다
+        decide(true);
+        assertEquals(plain, stored);
+        assertEquals(plain, PocketopSettings.portable(themed), "옛 설정 파일에서 가져와도");
+        decide(true);
+        assertEquals(plain, stored, "테마를 고른 적 없는 폰은 그대로");
+    }
+
     @Test void 없앤_미리_둔_배경색은_같은_색의_직접_고른_색으로_잇는다() {
         stored.put(PocketopSettings.LANGUAGE, "ko");
         for (String[] old : new String[][]{{"graphite", "#161618"}, {"forest", "#0c1712"}, {"plum", "#1a0f1b"}}) {

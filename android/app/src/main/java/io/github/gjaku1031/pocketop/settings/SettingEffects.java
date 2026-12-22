@@ -58,7 +58,7 @@ public final class SettingEffects {
         void look();
         /** 한/영 바꾸기 키가 바뀌었다 ({@link PocketopSettings#HANGUL_TOGGLE}): 저장된 값을 읽어 반영한다 */
         void hangulToggle();
-        /** 폰 화면의 색·글꼴·배경 그림 */
+        /** 폰 화면의 배경색이 바뀌었다 ({@link PocketopSettings#PHONE_COLOR}): 저장된 값을 읽어 반영한다 */
         void pocketopLook();
         /** 앱 언어가 바뀌었다 ({@link PocketopSettings#LANGUAGE}): 화면의 글을 다시 쓴다 */
         void language();
@@ -93,8 +93,6 @@ public final class SettingEffects {
         row(PocketopSettings.CAMERA_FACING,       Apps::camera,          null);
         row(PocketopSettings.CAMERA_ORIENTATION,  Apps::camera,          null);
         row(PocketopSettings.PHONE_COLOR,          null,                  Screen::pocketopLook);
-        row(PocketopSettings.PHONE_COLORS,         null,                  Screen::pocketopLook);
-        row(PocketopSettings.PHONE_FONT,           null,                  Screen::pocketopLook);
         row(PocketopSettings.LANGUAGE,            Apps::language,        Screen::language);
         row(PocketopSettings.DEVELOPER,           Apps::developer,       null);
         row(PocketopSettings.WIRELESS_USE,        Apps::wirelessUse,     null);

@@ -89,34 +89,21 @@ public final class Fonts {
         return primary == null ? null : withFallback(primary, file);
     }
 
-    /** 폰 화면의 글꼴 이름 (규격 3.7) */
-    private static volatile String pocketop = "default";
-
     /**
-     * 다음에 세우는 폰 화면부터 이 글꼴. 모르는 이름이면 처음 글꼴
-     *
-     * @param name 설정의 글꼴 이름 ("mono" 또는 그 밖)
-     */
-    public static void setPocketop(String name) { pocketop = name; }
-
-    /**
-     * 폰 화면의 글꼴: "mono" 는 내장 고정폭, 그 밖은 폰의 글꼴
+     * 폰 화면의 글꼴: 폰의 글꼴 그대로
      *
      * @param bold 굵게
      * @return 글꼴
      */
-    public static Typeface pocketop(boolean bold) {
-        if (pocketop.equals("mono")) return terminal(bold ? TermStyle.BOLD : TermStyle.REGULAR);
-        return bold ? Typeface.DEFAULT_BOLD : Typeface.DEFAULT;
-    }
+    public static Typeface pocketop(boolean bold) { return bold ? Typeface.DEFAULT_BOLD : Typeface.DEFAULT; }
 
     /**
-     * 폰 화면의 글 하나에 글꼴을. 처음 글꼴의 보통 글은 건드리지 않는다: 안드로이드 화면 테마가 준 글꼴 그대로
+     * 폰 화면의 글 하나에 글꼴을. 보통 글은 건드리지 않는다: 안드로이드 화면 테마가 준 글꼴 그대로
      *
      * @param t    글꼴을 입힐 글
      * @param bold 굵게
      */
-    public static void pocketop(android.widget.TextView t, boolean bold) { if (bold || pocketop.equals("mono")) t.setTypeface(pocketop(bold)); }
+    public static void pocketop(android.widget.TextView t, boolean bold) { if (bold) t.setTypeface(pocketop(true)); }
 
     /** Pretendard 한 굵기. 못 읽으면 fallback (시스템 글꼴) */
     static Typeface ui(UiWeight weight, Typeface fallback) {
