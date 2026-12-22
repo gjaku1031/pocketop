@@ -678,7 +678,7 @@
 <a id="f-100"></a>
 ### F-100. 확장이 연 터미널에서 띄운 Claude Code 가 Pocketop MCP 에 붙지 못한다
 - 증상: `pocketop-mcp` 가 "확장이 띄운 프로그램에서는 Pocketop MCP 를 쓸 수 없어요" 로 끝난다. 확장이 처음 띄운 tmux·herdr 서버 안의 셸도 같다: 서버가 확장의 환경을 물려받는다.
-- 원인: 앱이 조상의 환경에서 확장의 id 를 보고 거절한다 ([ADR-0048](history/adr/0048-extension-asks-caller-from-process.md)). 일부러 그렇게 했다. `permissions.mcp` 를 허락받은 공식 확장 "터미널" 의 창만 된다 (#148).
+- 원인: 앱이 조상의 환경에서 확장의 id 를 보고 거절한다 (ADR-0048). 일부러 그렇게 했다. `permissions.mcp` 를 허락받은 공식 확장 "터미널" 의 창만 된다 (#148).
 - 대처: 폰 터미널이나 데스크탑 터미널을 새로 열어 띄운다. 공식 확장 "터미널" 인데도 안 되면 그 확장을 파일로 깔았거나(공식이 아니다), 안이나 바깥에 다른 확장이 있다. 누가 걸렸는지: `tr '\0' '\n' < /proc/<pid>/environ | grep POCKETOP_EXT_` 를 부모로 올라가며 본다.
 
 <a id="f-140"></a>

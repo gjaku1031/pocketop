@@ -22,7 +22,7 @@
 
 ## 패키지
 
-층은 조립 → 화면 → 명령 → 기능 → 기반의 한 방향이다 ([ADR-0072](adr/0072-screen-command-feature-and-comments.md)). 패키지마다의 층과 맡은 일은 [층과 패키지](layers.md), 파일마다의 자리는 [패키지 지도](package-map.md)에 있고, `tools/ci/layer-check.py` 가 거스르는 부름을 센다.
+층은 조립 → 화면 → 명령 → 기능 → 기반의 한 방향이다 ([ADR-0072](adr/0072-screen-command-feature-and-comments.md)). 패키지마다의 층과 맡은 일은 [층과 패키지](layers.md)에 있고, `tools/ci/layer-check.py` 가 거스르는 부름을 센다.
 
 | 층 | 패키지 |
 |---|---|
@@ -89,7 +89,7 @@ PocketopActivity.dispatchKeyEvent ─▶ InputCapture ─▶ KeyRoute ─▶ 폰
 
 상류 코드는 Gradle 모듈 `:moonlight`(`com.limelight`)에 있고, 고친 곳은 [UPSTREAM.md](../android/moonlight/UPSTREAM.md) 에 적는다.
 
-- 늘 있는 앱 기능이다. 확장이 켜거나 가리키지 않는다 (0.5.6, [ADR-0054](history/adr/0054-app-features-switch-in-app-settings.md) 는 대체됨).
+- 늘 있는 앱 기능이다. 확장이 켜거나 가리키지 않는다.
 - Apollo 에만 되는 것(클립보드, 소수 주사율 [F-145](FINDINGS.md#f-145))은 `StreamPc.apollo` 로 가른다.
 - `MoonlightStream` 이 순서를, `AndroidStreamEngine` 이 상류 코드와 기기를 맡는다. 둘 다 세션에 있다.
 - 모니터 화면은 Surface 를 빌려줄 뿐이다. Surface 가 사라지면 연결은 두고 디코더만 내린다. 새 Surface 가 오면 디코더를 다시 만들고 IDR 을 청한다.
@@ -188,7 +188,7 @@ PocketopActivity.dispatchKeyEvent ─▶ InputCapture ─▶ KeyRoute ─▶ 폰
 ```
 
 - `report/AndroidCrash.watch` 가 프로세스마다 맨 먼저 건다. 폰 밖으로는 문제 보고를 지나서만 나간다 (가리기는 `Report`).
-- 앱이 저절로 서버로 보내던 크래시 자동 보고는 0.6.0 에서 없앴다 (기획서 결정 115, [ADR-0056](history/adr/0056-crash-reports-consent-and-stack-only.md) 대체). 옛 판의 `files/crash/out`·`state.json`·`asked` 는 `AndroidCrash.sweep` 이 지운다.
+- 앱이 저절로 서버로 보내던 크래시 자동 보고는 0.6.0 에서 없앴다 (기획서 결정 115, ADR-0056 대체). 옛 판의 `files/crash/out`·`state.json`·`asked` 는 `AndroidCrash.sweep` 이 지운다.
 
 ## 게스트 우분투
 
@@ -286,7 +286,7 @@ PhoneScreenTiles.imaged (Tile.image) ─▶ TileGrid.Images = TileIconImages (�
 
 **없앤 것: 마켓과 확장, MCP** ([ADR-0069](adr/0069-app-features-and-ubuntu-features.md)·[ADR-0070](adr/0070-command-line-and-grades.md), 0.6.0): 마켓, 확장 엔진(`ext_engine.py`, `pocketop-ext`), 공식 확장, 확장 목록과 그 서명, 확장의 타일·위젯·설정·알림·저절로 도는 프로그램을 없앴다. 꾸미기와 특정 앱은 우분투에서 사람이 한다.
 - 옛 폰: 앱이 놓았던 엔진 파일은 `retired-files.list` 가 해시로 치운다 (사람이 고친 것은 남김). 확장이 깐 파일·패키지·자료(`/opt/pocketop/ext`, `/opt/pocketop/bin` 의 감싸개, 엔진 기록)는 건드리지 않고, `RetiredFiles` 는 엔진 기록에 든 경로를 계속 남긴다. 앱의 `files/extensions`·`catalog`·`ext-install` 은 `settings/RetiredAppFiles` 가 앱이 뜰 때 치운다. `files/wallpaper`(없앤 배경 사진의 사본)도 같이 치운다. `files/background`(옛 배경 사진의 원본 사본)는 남긴다.
-- 옛 규격과 결정은 [확장 규격](history/extension-spec.md)과 ADR-0036~0067 에 기록으로 남는다.
+- 옛 규격과 결정은 [물러난 결정](history/README.md)에서 찾는다.
 
 ## 앱에서 뺀 것
 
