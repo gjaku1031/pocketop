@@ -11,7 +11,7 @@ import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 
-/** 영상 해독 데몬 지키기 (ADR-0085): 드라이버가 기다리는 6초 안에 되살리고, 거듭 죽으면 쉬고, 데스크톱이 끝나면 남기지 않는다 */
+/** 영상 해독 데몬 지키기 (ADR-0085): 드라이버가 기다리는 동안 되살리고, 거듭 죽으면 쉬고, 데스크톱이 끝나면 남기지 않는다 */
 class VideoDecoderTest {
     private final BlockingQueue<Process> started = new LinkedBlockingQueue<>();
     private final VideoDecoder d = new VideoDecoder(new VideoDecoder.Port() {
@@ -46,7 +46,7 @@ class VideoDecoderTest {
     @Test void 거듭_죽으면_쉬고_드문드문_죽으면_쉬지_않는다() {
         for (int i = 1; i < VideoDecoder.MANY; i++) assertEquals(VideoDecoder.AGAIN_MS, d.rest(i * 1000));
         assertEquals(VideoDecoder.REST_MS, d.rest(6000));
-        assertTrue(VideoDecoder.REST_MS < 6000, "드라이버는 새 데몬을 6초까지만 기다린다");
+        assertTrue(VideoDecoder.REST_MS < 30_000 / 2, "드라이버는 새 데몬을 30초까지만 기다린다");
         assertEquals(VideoDecoder.AGAIN_MS, d.rest(70_000), "쉰 뒤에는 처음부터 센다");
         for (int i = 1; i < 20; i++) assertEquals(VideoDecoder.AGAIN_MS, d.rest(70_000 + i * VideoDecoder.WINDOW_MS));
     }
