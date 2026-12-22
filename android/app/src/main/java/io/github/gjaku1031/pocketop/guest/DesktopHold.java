@@ -6,6 +6,9 @@ package io.github.gjaku1031.pocketop.guest;
  * 한도는 잠든 동안에도 가는 시계(부르는 쪽이 {@code SystemClock.elapsedRealtime} 을 넘긴다)로 잰다. 안드로이드 없이 돈다 (DesktopHoldTest)
  */
 final class DesktopHold {
+    /** 시간 한도를 볼 간격 (밀리초). 잠든 동안 멈추는 시계로 재므로, 견주는 것은 잠든 동안에도 가는 {@link InstallPort#now} 다: 깨어난 뒤 첫 확인에 푼다 */
+    private static final long LOOK_MS = 10_000;
+
     private final Runnable close, open;
     private boolean held;
     /** 한도가 지나는 때 (begin 에 받은 시계로) */
@@ -47,6 +50,19 @@ final class DesktopHold {
         if (!held || now < deadline) return false;
         end();
         return true;
+    }
+
+    /**
+     * 갇히지 않게: 붙잡은 동안 몇 초마다 보다가 한도가 지나면 데스크탑을 연다 (일은 이어진다). {@link #begin} 다음에 부른다
+     * @param port 시계와 미루기
+     * @param why 붙잡은 일 (로그에)
+     */
+    void watch(InstallPort port, GuestInstall.Job why) {
+        port.later(() -> {
+            if (!held()) return;
+            if (expire(port.now())) android.util.Log.w("PocketopGuestInstall", why + " 이 " + WineFinish.LIMIT_MS / 60_000 + "분을 넘음: 데스크탑을 엶 (일은 이어진다)");
+            else watch(port, why);
+        }, LOOK_MS);
     }
 
     /** @return 지금 붙잡고 있다 */
