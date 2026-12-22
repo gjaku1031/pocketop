@@ -822,6 +822,23 @@ public final class MoonlightStream {
     }
 
     /**
+     * 다음에 붙을 PC 만 고른다 (명령 {@code stream pc select}). {@link #select} 와 달리 여기서 붙지 않는다: 다른 PC 와 맺는 중이거나
+     * 붙어 있던 연결은 끊고(PC 세션은 남는다) 그대로 둔다. 이미 고른 PC 면 아무것도 바꾸지 않는다 (붙어 있던 것도 그대로)
+     *
+     * @param target 고를 PC (목록에 있는 것)
+     * @return 붙어 있던 연결을 끊었으면 참
+     */
+    public boolean choose(StreamPc target) {
+        StreamPc cur = store.lastPc();
+        if (cur != null && cur.uuid.equals(target.uuid)) return false;
+        boolean dropped = state == State.CONNECTING || state == State.STREAMING;
+        if (dropped) disconnect();   // 고르기 전에: 떠날 때의 클립보드는 붙어 있던 PC 의 것이다
+        store.selectPc(target);
+        changed();
+        return dropped;
+    }
+
+    /**
      * 목록에서 지운다 (페어링 기록만: PC 쪽 기기 목록은 PC 웹 화면에서 지운다). 붙어 있던 PC 면 끊는다
      *
      * @param target 지울 PC

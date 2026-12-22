@@ -50,6 +50,7 @@ pocketop remote close
 | `update check`·`update download`·`update install` | 업데이트·채널은 폰 앞의 사람이: 확인하면 업데이트 창이 뜰 수 있고, 받는 것은 설치로 이어진다 |
 | `ubuntu refresh`·`ubuntu desktop install`·`wine finish` | 오래 도는 설치·갱신이고 데스크톱을 닫을 수 있다 (일을 잃는다) |
 | `stream pc remove`·`stream session quit` | 사람이 맺은 짝을 지우거나 PC 의 게임 세션을 끝낸다 |
+| `stream pc select` | 사람이 고른 PC 를 바꾸고, 하던 스트림을 끊는다 |
 | `pacesetter wireless remind` | 폰에 무선 디버깅 알림을 띄운다 |
 | `desktop close`·`terminal open`·`second-screen on`·`capture mouse`·`capture keyboard`·`quit`·`tile press`·`open` | 사람의 화면·입력을 빼앗거나 저장 안 한 일을 잃게 한다. 명령 타일은 셸 명령을 돌리고, `open` 은 사람이 로그인한 브라우저에 서버가 고른 주소를 띄운다 |
 | `favourite remove`·`tile icon-reset` | 되돌릴 수 없이 사람이 만든 것을 지운다 |
