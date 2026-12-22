@@ -1,11 +1,11 @@
 package io.github.gjaku1031.pocketop.guest;
 
 /**
- * Windows 프로그램 준비({@link GuestInstall.Job#WINE_FINISH}) 동안 데스크탑을 붙잡고 푸는 짝 (메인 결정 12-20, 사용자 S24U 시험).
+ * 게스트를 손보는 동안(Windows 프로그램 준비 {@link GuestInstall.Job#WINE_FINISH}, KWin 바꾸기 {@link GuestInstall.Job#KWIN}) 데스크탑을 붙잡고 푸는 짝.
  * 끝남·실패·'나중에'·시간 한도({@link WineFinish#LIMIT_MS}) 가운데 먼저 온 것이 한 번만 푼다: 사람이 갇히지 않게.
- * 한도는 잠든 동안에도 가는 시계(부르는 쪽이 {@code SystemClock.elapsedRealtime} 을 넘긴다)로 잰다. 안드로이드 없이 돈다 (WineFinishHoldTest)
+ * 한도는 잠든 동안에도 가는 시계(부르는 쪽이 {@code SystemClock.elapsedRealtime} 을 넘긴다)로 잰다. 안드로이드 없이 돈다 (DesktopHoldTest)
  */
-final class WineFinishHold {
+final class DesktopHold {
     private final Runnable close, open;
     private boolean held;
     /** 한도가 지나는 때 (begin 에 받은 시계로) */
@@ -15,7 +15,7 @@ final class WineFinishHold {
      * @param close 데스크탑을 내린 채 둔다
      * @param open 붙잡은 것을 푼다
      */
-    WineFinishHold(Runnable close, Runnable open) {
+    DesktopHold(Runnable close, Runnable open) {
         this.close = close;
         this.open = open;
     }

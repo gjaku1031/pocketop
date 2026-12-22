@@ -30,13 +30,21 @@ final class GuestStop {
     private final Signals signals;
     private final Sleep sleep;
 
-    /** @param root rootfs. 앱 데이터는 /data/data 와 /data/user/0 두 이름으로 보여, 패키지 이름부터의 뒷부분으로 견준다 */
     GuestStop(Path proc, File root, Signals signals, Sleep sleep) {
         this.proc = proc;
-        Path r = root.toPath();
-        this.inside = "/" + r.subpath(Math.max(0, r.getNameCount() - 3), r.getNameCount()) + "/";
+        this.inside = inside(root);
         this.signals = signals;
         this.sleep = sleep;
+    }
+
+    /**
+     * 실행 파일의 경로에 이것이 들어 있으면 게스트 프로그램이다. 앱 데이터는 /data/data 와 /data/user/0 두 이름으로 보여, 패키지 이름부터의 뒷부분으로 견준다
+     * @param root rootfs
+     * @return {@code /<패키지>/files/linuxfs/} 꼴
+     */
+    static String inside(File root) {
+        Path r = root.toPath();
+        return "/" + r.subpath(Math.max(0, r.getNameCount() - 3), r.getNameCount()) + "/";
     }
 
     /**

@@ -9,6 +9,7 @@ import android.os.Parcel;
 import android.os.PersistableBundle;
 import android.os.RemoteException;
 
+import io.github.gjaku1031.pocketop.door.SystemBinder;
 import io.github.gjaku1031.pocketop.text.NotShown;
 
 import java.lang.reflect.InvocationTargetException;
@@ -159,8 +160,7 @@ final class ShellClipboard implements ClipDoor.Setter, ClipWatch.Source {
 
     @SuppressLint({"PrivateApi", "DiscouragedPrivateApi"})   // 셸 uid 의 app_process 에서만 돈다 (위)
     private void connect() throws ReflectiveOperationException {
-        Class<?> sm = Class.forName("android.os.ServiceManager");
-        IBinder b = (IBinder) sm.getMethod("getService", String.class).invoke(null, "clipboard");
+        IBinder b = SystemBinder.get("clipboard");
         if (b == null) throw new ClassNotFoundException("clipboard 서비스 없음");
         clipboard = Class.forName("android.content.IClipboard$Stub").getMethod("asInterface", IBinder.class).invoke(null, b);
     }

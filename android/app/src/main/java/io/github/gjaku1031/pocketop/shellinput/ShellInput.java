@@ -523,7 +523,7 @@ public final class ShellInput {
         main.removeCallbacks(retry);
         // 무선 디버깅을 쓰지 않기로 했으면 상주가 없다: 붙어 보지 않는다. 다시 쓰면 띄운 뒤 붙는다 (useChanged)
         if (!on() || quitting || link != null || !PocketopSettings.wirelessUse(app)) return;
-        link = new InputLink(() -> DoorAuth.readPort(InputDoor.PORT_FILE), new DoorAuth.App(signer, io.github.gjaku1031.pocketop.door.DoorKeys.residentKey(io.github.gjaku1031.pocketop.door.DoorKeys.pubFile(InputDoor.PORT_FILE))), main::post, events, ShellInput::raiseReader);
+        link = new InputLink(() -> DoorAuth.readPort(InputDoor.PORT_FILE), io.github.gjaku1031.pocketop.door.DoorKeys.appSide(signer, InputDoor.PORT_FILE), main::post, events, ShellInput::raiseReader);
         link.start();
     }
 

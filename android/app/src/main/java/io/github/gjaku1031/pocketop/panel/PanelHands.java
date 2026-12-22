@@ -9,6 +9,7 @@ import android.util.Log;
 
 import io.github.gjaku1031.pocketop.capability.Api;
 import io.github.gjaku1031.pocketop.door.Program;
+import io.github.gjaku1031.pocketop.door.SystemBinder;
 import io.github.gjaku1031.pocketop.text.NotShown;
 
 import java.io.ByteArrayOutputStream;
@@ -82,7 +83,7 @@ final class PanelHands {
     @SuppressLint({"PrivateApi", "DiscouragedPrivateApi"})
     boolean awake() {
         try {
-            IBinder b = (IBinder) Class.forName("android.os.ServiceManager").getMethod("getService", String.class).invoke(null, "power");
+            IBinder b = SystemBinder.get("power");
             Object power = Class.forName("android.os.IPowerManager$Stub").getMethod("asInterface", IBinder.class).invoke(null, b);
             return (Boolean) Class.forName("android.os.IPowerManager").getMethod("isInteractive").invoke(power);
         } catch (ReflectiveOperationException e) {
@@ -100,7 +101,7 @@ final class PanelHands {
         try {
             boolean many = Api.android12();
             if (vibrator == null) {
-                IBinder b = (IBinder) Class.forName("android.os.ServiceManager").getMethod("getService", String.class).invoke(null, many ? "vibrator_manager" : "vibrator");
+                IBinder b = SystemBinder.get(many ? "vibrator_manager" : "vibrator");
                 vibrator = Class.forName(many ? "android.os.IVibratorManagerService$Stub" : "android.os.IVibratorService$Stub").getMethod("asInterface", IBinder.class).invoke(null, b);
             }
             Class<?> c = Class.forName(many ? "android.os.IVibratorManagerService" : "android.os.IVibratorService");

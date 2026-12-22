@@ -213,6 +213,15 @@ public final class DoorKeys {
     }
 
     /**
+     * 앱 쪽: 문 하나에 붙을 때 쓰는 키 짝.
+     *
+     * @param signer   앱의 서명 키
+     * @param portFile 그 상주의 포트 파일. 상주가 옆에 적어 둔 공개 키로 문의 증명을 확인한다 ({@link #residentKey})
+     * @return 아무 스레드에서나 쓴다
+     */
+    public static DoorAuth.App appSide(DoorAuth.Signer signer, String portFile) { return new DoorAuth.App(signer, residentKey(pubFile(portFile))); }
+
+    /**
      * 상주 쪽의 확인하는 쪽: 그 패키지의 Provider 에게서 공개 키를 받는다 ({@link #fetching}·{@link #fetchFromProvider}).
      *
      * @param pkg 앱의 패키지 이름 (시작 인자)

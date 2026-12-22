@@ -8,10 +8,10 @@ import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
-/** Windows 프로그램 준비 동안 데스크톱을 붙잡고 푸는 짝: 끝·실패·나중에·시간 한도 가운데 먼저 온 것이 한 번만 푼다 */
-class WineFinishHoldTest {
+/** 게스트를 손보는 동안 데스크톱을 붙잡고 푸는 짝: 끝·실패·나중에·시간 한도 가운데 먼저 온 것이 한 번만 푼다 */
+class DesktopHoldTest {
     private final List<String> did = new ArrayList<>();
-    private final WineFinishHold hold = new WineFinishHold(() -> did.add("막음"), () -> did.add("풂"));
+    private final DesktopHold hold = new DesktopHold(() -> did.add("막음"), () -> did.add("풂"));
 
     @Test void 도는_동안_막고_끝나면_푼다() {
         hold.begin(0);
