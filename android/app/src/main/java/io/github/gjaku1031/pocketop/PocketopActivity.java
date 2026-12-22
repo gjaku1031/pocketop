@@ -88,8 +88,8 @@ public class PocketopActivity extends Activity implements Session.Ui, MouseContr
     /** 우분투 GUI 앱(데스크탑) 컴포지터 연결 */
     public final io.github.gjaku1031.pocketop.gui.GuiClient gui = new io.github.gjaku1031.pocketop.gui.GuiClient(this);
     /** 폰 출력: 폰 화면을 데스크탑의 둘째 출력으로 (타일, Ctrl+Alt+Shift+D, 명령) */
-    public final io.github.gjaku1031.pocketop.phoneoutput.PhoneOutput phoneOutput =
-            new io.github.gjaku1031.pocketop.phoneoutput.PhoneOutput(new io.github.gjaku1031.pocketop.phoneoutput.PhoneOutput.Host() {
+    public final io.github.gjaku1031.pocketop.screen.phone.PhoneOutput phoneOutput =
+            new io.github.gjaku1031.pocketop.screen.phone.PhoneOutput(new io.github.gjaku1031.pocketop.screen.phone.PhoneOutput.Host() {
                 @Override public android.app.Activity activity() { return PocketopActivity.this; }
                 @Override public io.github.gjaku1031.pocketop.gui.GuiClient gui() { return gui; }
                 @Override public boolean desktopFront() { return presentation != null && session.monitorApp() == MonitorApp.DESKTOP; }

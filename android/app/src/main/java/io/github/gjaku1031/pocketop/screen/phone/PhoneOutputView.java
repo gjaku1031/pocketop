@@ -1,4 +1,4 @@
-package io.github.gjaku1031.pocketop.phoneoutput;
+package io.github.gjaku1031.pocketop.screen.phone;
 
 import android.annotation.SuppressLint;
 import android.content.Context;
