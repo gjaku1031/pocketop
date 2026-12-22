@@ -19,6 +19,7 @@ import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -129,34 +130,113 @@ class VideoDecodeTest {
         assertThrows(IOException.class, () -> VideoDecode.install(zip, b.root));
         assertFalse(VideoDecode.installed(b.root));
         assertFalse(VideoDecode.folder(b.root).exists());
+        assertEquals(0, dir().list().length, "풀다 만 것도 남기지 않는다");
     }
 
     @Test void 데스크톱을_띄우기_전에_옛_판만_치우고_풀고_있는_새_판은_둔다() throws IOException {
         on();
-        for (String d : List.of("video-decode-0", ".video-decode-9.new")) Files.createDirectories(new File(dir(), d).toPath());
+        String fresh = "." + GuestManifest.VIDEO_DECODE.name + ".new";
+        for (String d : List.of("video-decode-0", ".video-decode-0.new", fresh)) Files.createDirectories(new File(dir(), d).toPath());
         VideoDecode.tidy(b.root, true);
-        assertEquals(List.of(".video-decode-9.new", GuestManifest.VIDEO_DECODE.name), java.util.Arrays.stream(dir().list()).sorted().toList());
+        assertEquals(List.of(fresh, GuestManifest.VIDEO_DECODE.name), java.util.Arrays.stream(dir().list()).sorted().toList());
         VideoDecode.tidy(b.root, false);
         assertFalse(dir().exists());
     }
 
-    @Test void 데몬이_뜨자마자_죽기를_거듭하면_켠_동안_상태에_까닭이_보인다() throws IOException {
+    @Test void 도는_데스크톱의_데몬에_이어질_때만_된다고_한다() throws IOException {
         on();
-        b.videoDecode = true;
         Files.createDirectories(new File(files, "gui").toPath());
-        VideoDecode.failing(files, 126);
+        assertNull(b.gi.videoDecodeNote(), "데스크톱이 꺼져 있다");
+        VideoDecode.desktopState(files, VideoDecode.IN_USE);
+        b.listening = new File(files, ".wayland-rt/video-decode");   // 데몬은 살아 있는데 드라이버가 여는 곳이 아니다
+        assertEquals(Texts.get(R.string.video_decode_no_answer), b.gi.videoDecodeNote());
+        b.listening = VideoDecode.socket();
+        assertNull(b.gi.videoDecodeNote());
+        b.listening = null;
+        VideoDecode.desktopState(files, "126");
         assertEquals(Texts.get(R.string.video_decode_failing, "126"), b.gi.videoDecodeNote());
         b.videoDecode = false;
         assertNull(b.gi.videoDecodeNote());
         b.videoDecode = true;
-        VideoDecode.failing(files, null);
+        VideoDecode.desktopState(files, null);
         assertNull(b.gi.videoDecodeNote());
     }
 
-    @Test void 데스크톱의_환경은_놓은_폴더와_데몬의_소켓을_가리킨다() {
+    @Test void 켜_둔_채_데스크톱을_깔면_그_일이_끝난_뒤에_놓는다() throws IOException {
+        Path desktop = b.root.toPath().resolve("usr/bin/startplasma-wayland");
+        Files.delete(desktop);
+        b.videoDecode = true;
+        check();
+        assertEquals(List.of(), b.events, "데스크톱이 없으면 아직 할 일이 없다");
+        assertTrue(b.gi.start(Job.DESKTOP_REMOVE, false));   // 우분투 일 아무것이나: 도는 사이에 데스크톱이 생긴다
+        Runnable other = b.worker.poll();
+        b.put("usr/bin/startplasma-wayland", "x");
+        downloaded();
+        assertEquals(Texts.get(R.string.video_decode_missing), b.gi.videoDecodeNote());
+        other.run();
+        later();
+        assertTrue(VideoDecode.installed(b.root));
+        assertNull(b.gi.videoDecodeNote());
+    }
+
+    /** 뒤로 시킨 일을 다 돌린다 */
+    private void later() {
+        while (!b.threads.isEmpty() || !b.worker.isEmpty()) {
+            while (!b.threads.isEmpty()) b.threads.poll().run();
+            b.drain();
+        }
+    }
+
+    @Test void 받는_중에_껐다_켜도_받던_것을_지우지_않고_놓는다() throws IOException {
+        b.videoDecode = true;
+        File zip = downloaded();
+        b.gi.checksAfterStart();   // 받기가 줄에 섰다
+        b.videoDecode = false;
+        b.gi.videoDecodeChanged();
+        while (!b.threads.isEmpty()) b.threads.poll().run();
+        assertTrue(zip.isFile(), "도는 받기의 폴더를 건드리지 않는다");
+        b.videoDecode = true;
+        b.gi.videoDecodeChanged();
+        later();
+        assertTrue(VideoDecode.installed(b.root));
+        assertNull(b.gi.videoDecodeNote());
+    }
+
+    @Test void 놓다_실패해도_바로_되풀이하지_않고_다른_일이_끝나면_다시_한다() throws IOException {
+        b.videoDecode = true;
+        File zip = downloaded();
+        zip(zip, "termux-va");   // 드라이버가 없다
+        InstallBench.fill(zip, GuestManifest.VIDEO_DECODE.size);
+        b.gi.checksAfterStart();
+        later();
+        assertFalse(VideoDecode.installed(b.root));
+        assertTrue(b.gi.videoDecodeNote() != null);
+        downloaded();
+        assertTrue(b.gi.start(Job.DESKTOP_REMOVE, false));
+        later();
+        assertTrue(VideoDecode.installed(b.root));
+    }
+
+    @Test void 드라이버는_데몬이_듣는_그_소켓을_연다() {
         Map<String, String> env = new HashMap<>();
         VideoDecode.environment(env);
-        assertEquals(VideoDecode.folder(new File("/")).getPath(), env.get("LIBVA_DRIVERS_PATH"));
-        assertEquals("/run/pocketop/video-decode", env.get("TERMUX_VA_SOCKET"));
+        List<String> command = VideoDecode.command(b.root);
+        String listens = command.get(command.indexOf("--sock") + 1), opens = env.get("TERMUX_VA_SOCKET");
+        assertTrue(opens.startsWith("/run/pocketop/"));
+        assertEquals(LinuxRuntime.guestRun(opens.substring("/run/pocketop/".length())).getPath(), listens);
+        assertTrue(listens.endsWith(".sock"), "아니면 데몬은 폴더로 읽고 그 안에 연다");
+        assertTrue(VideoDecode.isDaemon(command));
+    }
+
+    /** 진짜 데몬과 드라이버로 보는 시험(link-test.sh)이 읽는 파일이 앱이 만드는 것과 같은지: 다르면 그 시험은 앱을 보지 않는 것이다 */
+    @Test void 이어_보는_시험의_인자와_환경이_앱의_것과_같다() throws IOException {
+        List<String> want = new java.util.ArrayList<>();
+        for (String a : VideoDecode.command(b.root))
+            want.add("exec " + a.replace(b.root.getPath(), "@ROOT@").replace(LinuxRuntime.guestRun("x").getParent(), "@RUN@"));
+        Map<String, String> env = new java.util.TreeMap<>();
+        VideoDecode.environment(env);
+        env.forEach((k, v) -> want.add("env " + k + "=" + v));
+        Path f = Path.of("../../tools/video-decode-test/app-launch.txt");
+        assertEquals(want, Files.readAllLines(f).stream().filter(l -> !l.startsWith("#")).toList());
     }
 }

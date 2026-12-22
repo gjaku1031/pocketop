@@ -978,6 +978,9 @@
     <string name="video_decode_installing">영상 해독 부품 설치 중</string>
     <string name="video_decode_failed">영상 해독 부품을 설치하지 못함 (%1$s). 다음 시도까지 CPU로 해독</string>
     <string name="video_decode_failing">해독 데몬이 뜨자마자 끝남 (끝 코드 %1$s). 영상은 CPU로 해독하고, 간격을 늘리며 다시 시도하는 중</string>
+    <string name="video_decode_missing">영상 해독 부품이 아직 없음: 이 설정을 껐다 켜면 다시 받음</string>
+    <string name="video_decode_no_answer">해독 데몬에 이어지지 않아 영상을 CPU로 해독하는 중. 데스크톱을 닫았다 다시 열면 다시 시도</string>
+    <string name="video_decode_working">영상 하드웨어 해독 켜짐: 해독 데몬에 이어짐</string>
     <string name="video_decode_off">영상 하드웨어 해독 꺼짐</string>
     <string name="video_decode_ready">영상 하드웨어 해독 준비됨: 데스크톱을 다시 열 때부터 적용</string>
     <string name="video_decode_no_desktop">영상 하드웨어 해독 켜짐: 데스크톱 설치 대기 중</string>

@@ -1,0 +1,11 @@
+# 앱이 데몬과 데스크톱을 띄울 때의 인자와 환경 그대로다. 손으로 맞추지 않는다: 단위 시험 VideoDecodeTest 가 VideoDecode 의 것과 같은지 보고,
+# link-test.sh 가 이대로 진짜 데몬과 드라이버를 띄워 영상이 풀리는지 본다. @ROOT@ 는 폰에서 본 rootfs, @RUN@ 은 폰에서 본 게스트의 /run/pocketop
+exec @ROOT@/usr/local/lib/pocketop-video/video-decode-1/termux-va
+exec -t
+exec --sock
+exec @RUN@/video-decode.sock
+env LIBVA_DRIVERS_PATH=/usr/local/lib/pocketop-video/video-decode-1
+env LIBVA_DRIVER_NAME=termuxva
+env TERMUX_VA_BRIDGE=1
+env TERMUX_VA_GPU_BACKEND=kgsl
+env TERMUX_VA_SOCKET=/run/pocketop/video-decode.sock

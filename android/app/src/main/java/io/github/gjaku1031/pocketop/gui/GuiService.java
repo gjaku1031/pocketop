@@ -795,8 +795,7 @@ public class GuiService extends Service {
             phoneDesk = phoneOutputKnown();
             sendPhoneState(false);
             if (phoneDesk) pb.environment().put("POCKETOP_PHONE_OUTPUT", "1");
-            videoReady = videoDecode();
-            if (videoReady) VideoDecode.environment(pb.environment());
+            video.beforeDesktop(pb.environment());
             pb.redirectErrorStream(true);
             pb.redirectOutput(new File(new File(getFilesDir(), "gui"), "app.log"));
             Process p = pb.start();
@@ -810,46 +809,26 @@ public class GuiService extends Service {
 
         @Override public void running(boolean on) {
             multicast(on);
-            video(on && videoReady);
+            video.running(on);
         }
 
         @Override public long now() { return android.os.SystemClock.elapsedRealtime(); }
     }
 
-    /** 이번에 띄운 데스크탑이 영상 해독 부품을 쓴다, 그 데몬을 지키는 것 (안 돌면 null). 둘 다 데스크탑 스레드만 쓴다 */
-    private boolean videoReady;
-    private VideoDecoder video;
+    /** 영상 해독 데몬 (ADR-0085). 데스크탑 스레드만 쓴다 */
+    private final DesktopVideo video = new DesktopVideo(new DesktopVideo.Port() {
+        @Override public File files() { return getFilesDir(); }
 
-    /** 이번 데스크탑이 영상 해독 부품을 쓸지 정하고, 쓰지 않는 부품을 치운다 (ADR-0085). 데스크탑을 띄우기 직전 */
-    private boolean videoDecode() {
-        File root = LinuxRuntime.root();
-        boolean on = VideoDecode.on(this);
-        try {
-            VideoDecode.tidy(root, on);
-        } catch (java.io.IOException e) {
-            Log.w(TAG, "쓰지 않는 영상 해독 부품을 지우지 못함", e);
+        @Override public boolean on() { return VideoDecode.on(GuiService.this); }
+
+        @Override public Process start(java.util.List<String> command, File log) throws java.io.IOException {
+            return new ProcessBuilder(command).redirectErrorStream(true).redirectOutput(log).start();
         }
-        return on && VideoDecode.installed(root);
-    }
 
-    /** 영상 해독 데몬을 띄워 지킨다·끝낸다 */
-    private void video(boolean on) {
-        if (video != null) video.stop();
-        video = null;
-        VideoDecode.failing(getFilesDir(), null);
-        if (!on) return;
-        File daemon = VideoDecode.daemon(LinuxRuntime.root());
-        video = new VideoDecoder(new VideoDecoder.Port() {
-            @Override public Process start() throws java.io.IOException {
-                return new ProcessBuilder(daemon.getPath(), "-t", "--sock", new File(runtimeDir(), VideoDecode.SOCKET).getPath())
-                        .redirectErrorStream(true).redirectOutput(new File(new File(getFilesDir(), "gui"), "video-decode.log")).start();
-            }
-
-            @Override public void failing(Integer code) { VideoDecode.failing(getFilesDir(), code); }
-        });
-        new Thread(video, "pocketop-video").start();
-        Log.i(TAG, "영상 해독 데몬 시작");
-    }
+        @Override public void kill() {
+            for (int pid : DesktopLeftovers.videoDaemons(java.nio.file.Paths.get("/proc"))) android.os.Process.sendSignal(pid, android.os.Process.SIGNAL_KILL);
+        }
+    });
 
     /** 데스크탑이 도는 동안 쥐는 Wi-Fi 멀티캐스트 잠금. 데스크탑 스레드만 쓴다 */
     private android.net.wifi.WifiManager.MulticastLock multicastLock;

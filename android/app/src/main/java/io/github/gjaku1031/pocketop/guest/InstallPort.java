@@ -40,6 +40,12 @@ interface InstallPort {
     /** @return 영상 하드웨어 해독이 켜져 있고 이 폰에서 된다 ({@link VideoDecode#on}) */
     boolean videoDecode();
 
+    /**
+     * @param socket 폰 쪽 경로의 유닉스 소켓
+     * @return 듣는 프로그램이 있어 지금 이어진다
+     */
+    boolean connects(File socket);
+
     /** @return 데스크톱이 지금 돌고 있다. /proc 을 훑으므로 뒷 스레드에서 */
     boolean desktopRunning();
 

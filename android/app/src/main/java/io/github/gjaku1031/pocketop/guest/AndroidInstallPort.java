@@ -3,6 +3,8 @@ package io.github.gjaku1031.pocketop.guest;
 import android.content.Context;
 import android.content.pm.PackageManager;
 import android.net.ConnectivityManager;
+import android.net.LocalSocket;
+import android.net.LocalSocketAddress;
 import android.net.NetworkCapabilities;
 import android.os.Handler;
 import android.os.Looper;
@@ -53,6 +55,15 @@ final class AndroidInstallPort implements InstallPort {
     @Override public ProcessBuilder unzstd(File packed) { return LinuxRuntime.process("/usr/bin/zstd", "-dc", packed.getPath()); }
 
     @Override public boolean videoDecode() { return VideoDecode.on(app); }
+
+    @Override public boolean connects(File socket) {
+        try (LocalSocket s = new LocalSocket()) {
+            s.connect(new LocalSocketAddress(socket.getPath(), LocalSocketAddress.Namespace.FILESYSTEM));
+            return true;
+        } catch (IOException e) {
+            return false;
+        }
+    }
 
     @Override public boolean desktopRunning() { return DesktopRunning.look(Paths.get("/proc"), LinuxRuntime.root()); }
 

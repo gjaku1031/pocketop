@@ -14,6 +14,7 @@ import java.io.IOException;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.util.List;
 import java.util.Map;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
@@ -21,14 +22,17 @@ import java.util.zip.ZipInputStream;
 /**
  * 우분투의 영상을 폰의 하드웨어 해독기로 푸는 부품 (ADR-0085): 우분투 프로그램이 여는 VA-API 드라이버와, 앱이 띄우는 데몬.
  * 부품은 판마다의 폴더에 놓고 놓은 뒤에는 고치지 않는다: 도는 데스크톱이 쥔 파일을 건드리지 않고 새 판을 깔 수 있다.
- * 옛 판은 데스크톱을 띄우기 직전에 지운다 ({@link #tidy}). 언제 받는지는 {@link VideoDecodeAfterInstall}, 데몬은 {@code gui.VideoDecoder}
+ * 옛 판은 데스크톱을 띄우기 직전에 지운다 ({@link #tidy}). 언제 받는지는 {@link VideoDecodeAfterInstall}, 데몬은 {@code gui.DesktopVideo}
  */
 public final class VideoDecode {
     /** 부품을 두는 게스트 폴더 (rootfs 기준). 이 밖에는 아무것도 놓지 않는다 */
     static final String DIR = "usr/local/lib/pocketop-video";
     private static final String DRIVER = "termuxva_drv_video.so", DAEMON = "termux-va";
-    /** 데몬이 여는 소켓. 폴더({@code GuiService.runtimeDir})는 앱만 들어가고 게스트에는 /run/pocketop 으로 보인다 */
-    public static final String SOCKET = "video-decode";
+    /**
+     * 데몬이 여는 소켓. 폴더는 앱만 들어가고 게스트에는 /run/pocketop 으로 보인다 ({@link LinuxRuntime#guestRun}).
+     * 이름에 {@code .sock} 이 있어야 한다: 없으면 데몬은 폴더를 달라는 뜻으로 읽고 그 안에 제 이름으로 연다
+     */
+    private static final String SOCKET = "video-decode.sock";
 
     private VideoDecode() { }
 
@@ -44,6 +48,9 @@ public final class VideoDecode {
         return Gpu.videoDecode() && "on".equals(p.getString(PocketopSettings.VIDEO_DECODE, "off"));
     }
 
+    /** 이 판을 푸는 동안의 자리 */
+    private static File fresh(File root) { return new File(root, DIR + "/." + GuestManifest.VIDEO_DECODE.name + ".new"); }
+
     static File folder(File root) { return new File(root, DIR + "/" + GuestManifest.VIDEO_DECODE.name); }
 
     /**
@@ -52,7 +59,26 @@ public final class VideoDecode {
      * @param root rootfs
      * @return 이 판의 데몬의 폰 쪽 경로 (없을 수 있다: {@link #installed})
      */
-    public static File daemon(File root) { return new File(folder(root), DAEMON); }
+    static File daemon(File root) { return new File(folder(root), DAEMON); }
+
+    /** @return 데몬이 듣고 드라이버가 붙는 소켓의 폰 쪽 자리 */
+    public static File socket() { return LinuxRuntime.guestRun(SOCKET); }
+
+    /**
+     * 데몬을 띄우는 명령. 드라이버에 주는 주소({@link #environment})와 여기서 함께 정한다: 어긋나면 영상은 조용히 늘 CPU 로 풀린다.
+     *
+     * @param root rootfs
+     * @return 안드로이드에서 바로 띄울 인자들
+     */
+    public static List<String> command(File root) { return List.of(daemon(root).getPath(), "-t", "--sock", socket().getPath()); }
+
+    /**
+     * @param argv 프로세스의 인자들
+     * @return 우리가 띄운 데몬이다 (어느 판이든)
+     */
+    public static boolean isDaemon(List<String> argv) {
+        return !argv.isEmpty() && argv.get(0).contains("/" + DIR + "/") && argv.get(0).endsWith("/" + DAEMON);
+    }
 
     /**
      * 이 앱이 바라는 판의 부품이 깔려 있는지. 폴더는 다 놓은 뒤에 이름을 얻으므로 있으면 온전하다.
@@ -73,8 +99,18 @@ public final class VideoDecode {
      * @throws IOException 풀지 못했거나, 드라이버나 데몬이 없는 zip 이다
      */
     static void install(File zip, File root) throws IOException {
-        File to = folder(root), fresh = new File(to.getParentFile(), "." + to.getName() + ".new");
+        File to = folder(root), fresh = fresh(root);
         Trees.removeTree(fresh);
+        try {
+            unpack(zip, fresh);
+            Trees.removeTree(to);
+            if (!fresh.renameTo(to)) throw new IOException("넣지 못함: " + to);
+        } finally {
+            Trees.removeTree(fresh);   // 이름을 얻었으면 이미 없다
+        }
+    }
+
+    private static void unpack(File zip, File fresh) throws IOException {
         GuestInstall.mkdirs(fresh);
         try (ZipInputStream z = new ZipInputStream(new FileInputStream(zip))) {
             for (ZipEntry e; (e = z.getNextEntry()) != null; ) {
@@ -91,26 +127,27 @@ public final class VideoDecode {
             File f = new File(fresh, need);
             if (!f.isFile() || !f.setExecutable(true, false)) throw new IOException("영상 해독 부품에 없음: " + need);
         }
-        Trees.removeTree(to);
-        if (!fresh.renameTo(to)) throw new IOException("넣지 못함: " + to);
     }
 
-    private static File failingFile(File files) { return new File(files, "gui/video-decode.failing"); }
+    /** {@link #desktopState} 의 값: 도는 데스크톱이 부품을 쓴다 */
+    public static final String IN_USE = "on";
+
+    private static File stateFile(File files) { return new File(files, "gui/video-decode.state"); }
 
     /**
-     * 데몬이 뜨자마자 죽기를 거듭한다고 적는다·지운다. 데몬은 {@code :wayland} 가 지키고 상태는 메인 프로세스가 보이므로 파일로 전한다.
+     * 도는 데스크톱과 데몬의 형편을 적는다·지운다. 데몬은 {@code :wayland} 가 지키고 상태는 메인 프로세스가 보이므로 파일로 전한다.
      *
      * @param files 앱의 files 폴더
-     * @param code  마지막 끝 코드, 이제 그렇지 않으면 null
+     * @param state {@link #IN_USE}, 데몬이 뜨자마자 죽기를 거듭하면 마지막 끝 코드, 데스크톱이 없거나 부품 없이 떴으면 null
      */
-    public static void failing(File files, Integer code) {
-        File f = failingFile(files);
-        if (code == null) {
+    public static void desktopState(File files, String state) {
+        File f = stateFile(files);
+        if (state == null) {
             f.delete();
             return;
         }
         try (OutputStream out = new FileOutputStream(f)) {
-            out.write(code.toString().getBytes(StandardCharsets.UTF_8));
+            out.write(state.getBytes(StandardCharsets.UTF_8));
         } catch (IOException e) {
             Log.w("PocketopGuestInstall", "영상 해독 데몬의 상태를 적지 못함", e);
         }
@@ -118,14 +155,13 @@ public final class VideoDecode {
 
     /**
      * @param files 앱의 files 폴더
-     * @return 데몬이 뜨자마자 죽기를 거듭하고 있으면 마지막 끝 코드, 아니면 null
+     * @return {@link #desktopState(File, String)} 로 적힌 것, 없으면 null
      */
-    static String failing(File files) {
+    static String desktopState(File files) {
         try {
-            String code = new String(Files.readAllBytes(failingFile(files).toPath()), StandardCharsets.UTF_8);
-            return code.isEmpty() ? "?" : code;
+            return new String(Files.readAllBytes(stateFile(files).toPath()), StandardCharsets.UTF_8);
         } catch (IOException e) {
-            return null;   // 없다: 잘 돌거나 데스크톱이 꺼져 있다
+            return null;
         }
     }
 
@@ -145,8 +181,8 @@ public final class VideoDecode {
             return;
         }
         File[] all = new File(root, DIR).listFiles();
-        // 점으로 시작하는 것은 메인 프로세스가 지금 풀고 있는 새 판일 수 있다
-        if (all != null) for (File f : all) if (!f.getName().startsWith(".") && !f.equals(folder(root))) Trees.removeTree(f);
+        // 이 판을 푸는 자리는 메인 프로세스가 지금 풀고 있을 수 있다. 끊겨 남은 것이면 다음에 풀 때 지운다
+        if (all != null) for (File f : all) if (!f.equals(fresh(root)) && !f.equals(folder(root))) Trees.removeTree(f);
     }
 
     /**

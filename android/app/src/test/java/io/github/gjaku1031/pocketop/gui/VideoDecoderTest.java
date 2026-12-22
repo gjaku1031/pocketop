@@ -13,11 +13,14 @@ import java.util.Optional;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 
 /** 영상 해독 데몬 지키기 (ADR-0085): 살아 있던 것은 곧바로 되살리고, 뜨자마자 죽기를 거듭하면 벌리고 알리며, 데스크톱이 끝나면 남기지 않는다 */
 class VideoDecoderTest {
     private final BlockingQueue<Process> started = new LinkedBlockingQueue<>();
+    private final List<Process> all = new java.util.concurrent.CopyOnWriteArrayList<>();
     private final BlockingQueue<Optional<Integer>> told = new LinkedBlockingQueue<>();
+    private final AtomicInteger kills = new AtomicInteger();
     /** 데몬 노릇을 하는 명령. null 이면 띄우지 못한다 */
     private volatile List<String> daemon = List.of("sleep", "60");
 
@@ -25,12 +28,31 @@ class VideoDecoderTest {
         return new VideoDecoder(new VideoDecoder.Port() {
             @Override public Process start() throws IOException {
                 if (daemon == null) throw new IOException("막힘");
-                Process p = new ProcessBuilder(daemon).start();
+                Process p = new TermBlocked(new ProcessBuilder(daemon).start());
+                all.add(p);
                 started.add(p);
                 return p;
             }
+            @Override public void kill() {
+                kills.incrementAndGet();
+                for (Process p : all) ((TermBlocked) p).real.destroyForcibly();
+            }
             @Override public void failing(Integer code) { told.add(Optional.ofNullable(code)); }
         }, steadyMs);
+    }
+
+    /** 앱이 띄운 프로세스는 SIGTERM 이 막혀 있고 안드로이드의 destroy·destroyForcibly 는 둘 다 SIGTERM 이다 (F-61): 불러도 죽지 않는다 */
+    private static final class TermBlocked extends Process {
+        final Process real;
+        TermBlocked(Process real) { this.real = real; }
+        @Override public void destroy() { }
+        @Override public Process destroyForcibly() { return this; }
+        @Override public java.io.OutputStream getOutputStream() { return real.getOutputStream(); }
+        @Override public java.io.InputStream getInputStream() { return real.getInputStream(); }
+        @Override public java.io.InputStream getErrorStream() { return real.getErrorStream(); }
+        @Override public int waitFor() throws InterruptedException { return real.waitFor(); }
+        @Override public int exitValue() { return real.exitValue(); }
+        @Override public boolean isAlive() { return real.isAlive(); }
     }
 
     private static void end(VideoDecoder d, Thread t) throws InterruptedException {
@@ -47,12 +69,13 @@ class VideoDecoderTest {
         for (int i = 0; i < VideoDecoder.MANY + 2; i++) {
             p = started.poll(5, TimeUnit.SECONDS);
             Thread.sleep(100);   // 제대로 뜬 것으로 보일 만큼
-            if (i < VideoDecoder.MANY + 1) p.destroyForcibly();
+            if (i < VideoDecoder.MANY + 1) ((TermBlocked) p).real.destroyForcibly();
         }
         assertTrue(p.isAlive(), "거듭 죽어도 살아 있던 것은 늘 곧바로 되살린다");
         end(d, t);
         assertTrue(p.waitFor(5, TimeUnit.SECONDS));
         assertEquals(0, started.size());
+        assertEquals(1, kills.get());
         assertNull(told.poll());
     }
 

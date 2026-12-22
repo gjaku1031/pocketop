@@ -978,6 +978,9 @@
     <string name="video_decode_installing">Installing video decoder parts</string>
     <string name="video_decode_failed">Couldn’t install the video decoder parts (%1$s). Videos decode on the CPU until the next try</string>
     <string name="video_decode_failing">The decoder daemon exits right after it starts (exit code %1$s). Videos decode on the CPU, and Pocketop keeps trying at longer intervals</string>
+    <string name="video_decode_missing">The video decoder parts aren’t installed yet. Turn this setting off and on to download them</string>
+    <string name="video_decode_no_answer">Can’t connect to the decoder daemon, so videos decode on the CPU. Close and reopen the desktop to try again</string>
+    <string name="video_decode_working">Hardware video decoding is on: connected to the decoder daemon</string>
     <string name="video_decode_off">Hardware video decoding is off</string>
     <string name="video_decode_ready">Hardware video decoding is ready: applies from the next time the desktop opens</string>
     <string name="video_decode_no_desktop">Hardware video decoding is on: waiting for the desktop to be installed</string>

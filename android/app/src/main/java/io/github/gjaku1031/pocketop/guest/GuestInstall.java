@@ -431,10 +431,13 @@ public final class GuestInstall {
 
     /** @return 켰지만 지금 하드웨어로 풀지 못하는 이유나 부품을 놓는 진행 (사용자 글). 없으면 null */
     public String videoDecodeNote() {
+        if (!port.videoDecode()) return null;
         String note = video.note();
-        if (note != null || !port.videoDecode()) return note;
-        String code = VideoDecode.failing(app.getFilesDir());
-        return code == null ? null : Texts.get(R.string.video_decode_failing, code);
+        if (note != null || !GuestState.read().desktopUsable()) return note;
+        if (!VideoDecode.installed(LinuxRuntime.root())) return Texts.get(R.string.video_decode_missing);
+        String state = VideoDecode.desktopState(app.getFilesDir());
+        if (state == null || port.connects(VideoDecode.socket())) return null;
+        return state.equals(VideoDecode.IN_USE) ? Texts.get(R.string.video_decode_no_answer) : Texts.get(R.string.video_decode_failing, state);
     }
 
     /**
@@ -448,7 +451,9 @@ public final class GuestInstall {
         if (!VideoDecode.on(app)) return Texts.get(R.string.video_decode_off);
         String note = videoDecodeNote();
         if (note != null) return note;
-        return Texts.get(VideoDecode.installed(LinuxRuntime.root()) ? R.string.video_decode_ready : R.string.video_decode_no_desktop);
+        if (!GuestState.read().desktopUsable()) return Texts.get(R.string.video_decode_no_desktop);
+        // 데스크톱이 부품을 쓰고 있다고 적혀 있으면 위에서 이미 이어 보았다
+        return Texts.get(VideoDecode.desktopState(app.getFilesDir()) == null ? R.string.video_decode_ready : R.string.video_decode_working);
     }
 
     private String giveUp(JobRecord left, int why) {

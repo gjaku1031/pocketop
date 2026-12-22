@@ -15,6 +15,8 @@ final class VideoDecoder implements Runnable {
     interface Port {
         /** @return 데몬을 새로 띄운 것 */
         Process start() throws IOException;
+        /** 띄운 데몬을 바로 죽인다. {@link Process#destroyForcibly} 로는 안 된다: 안드로이드에서는 SIGTERM 이고, 앱이 띄운 것은 그것이 막혀 있다 (F-61) */
+        void kill();
         /**
          * 데몬이 뜨자마자 죽기를 거듭한다, 또는 이제 그렇지 않다. 바뀔 때만 부른다.
          *
@@ -96,7 +98,7 @@ final class VideoDecoder implements Runnable {
     /** 데스크톱이 끝났다: 데몬을 끝내고 다시 띄우지 않는다. 쥔 것은 해독기뿐이라 바로 죽인다 */
     synchronized void stop() {
         stopped = true;
-        if (running != null) running.destroyForcibly();
+        if (running != null) port.kill();
         notifyAll();
     }
 }

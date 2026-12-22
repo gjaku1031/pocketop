@@ -55,6 +55,8 @@ final class InstallBench implements InstallPort, GuestInstall.DesktopGate {
     boolean online = true, metered;
     /** 영상 하드웨어 해독이 켜져 있다 */
     boolean videoDecode;
+    /** 이어지는 소켓. 없으면 null */
+    File listening;
     /** 데스크톱이 돌고 있다고 답할 남은 횟수 */
     int desktopLooks;
     long clock, slept, laterMs;
@@ -218,6 +220,7 @@ final class InstallBench implements InstallPort, GuestInstall.DesktopGate {
     @Override public ProcessBuilder unzstd(File packed) { return new ProcessBuilder("/bin/sh", "-c", "head -c 1024 /dev/zero"); }
 
     @Override public boolean videoDecode() { return videoDecode; }
+    @Override public boolean connects(File socket) { return socket.equals(listening); }
     @Override public boolean desktopRunning() { return desktopLooks > 0 && desktopLooks-- > 0; }
     @Override public long now() { return clock; }
     @Override public void sleep(long ms) { slept += ms; }
