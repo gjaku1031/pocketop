@@ -12,7 +12,6 @@ usage: tools/ci/sdk-int-check.py [저장소 폴더 (기본 이 저장소)]   위
        tools/ci/sdk-int-check.py --selftest                      위반 예시에서 실패하는지 (임시 폴더)
 """
 import contextlib
-import importlib.util
 import io
 import os
 import re
@@ -21,9 +20,7 @@ import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.dont_write_bytecode = True
-spec = importlib.util.spec_from_file_location("process_check", os.path.join(HERE, "process-check.py"))
-pc = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(pc)
+from java_source import strip  # noqa: E402
 
 SRC = "android/app/src"
 TABLE = "/io/github/gjaku1031/pocketop/capability/"
@@ -40,7 +37,7 @@ def check(root):
             n += 1
             raw = open(path, encoding="utf-8").read()
             lines = raw.split("\n")
-            for i, line in enumerate(pc.strip(raw).split("\n")):
+            for i, line in enumerate(strip(raw).split("\n")):
                 if SDK.search(line):
                     bad.append("  %s:%d: %s" % (os.path.relpath(path, root), i + 1, lines[i].strip()))
     if bad:
