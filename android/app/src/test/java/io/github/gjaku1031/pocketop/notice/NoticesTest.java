@@ -53,18 +53,6 @@ class NoticesTest {
 
     private Outcome last() { return notices.past().get(0).outcome(); }
 
-    /** 누른 때에 고른 것이 잠금 확인 뒤까지 간다. 묻지 않은 것은 골랐다고 하지 않는다 */
-    @Test void 허용과_함께_고른_것이_묻는_쪽에_간다() {
-        List<Notices.Answer> got = new ArrayList<>();
-        FakeGate gate = new FakeGate();
-        for (String option : new String[]{"그대로 두기", null}) for (boolean chosen : new boolean[]{true, false}) {
-            notices.allow(notices.post(PocketopRequest.approve("제목", "글", null, option), got::add), gate, chosen);
-            gate.ok.run();
-        }
-        assertEquals(List.of(true, false, false, false), got.stream().map(Notices.Answer::option).toList());
-        assertTrue(got.stream().allMatch(a -> a.outcome() == Outcome.ALLOWED));
-    }
-
     // ================= 위험한 명령이 사람의 답까지 =================
     private int ran;
     private final Commands commands = new Commands().add(Command.of("wipe", "다 지우기").dangerous().body(c -> { ran++; return Reply.ok("지웠어요"); }));
@@ -216,26 +204,15 @@ class NoticesTest {
         long approve = notices.post(PocketopRequest.approve("위험", ""), got::add);
         long secret = notices.post(PocketopRequest.secret("비밀번호", "", "칸"), got::add);
         long show = notices.post(PocketopRequest.show("pin", "번호", "", "1234"), got::add);
-        long allow = notices.post(PocketopRequest.allow("고친 확장", "바뀌는 파일", new PocketopRequest.Checklist("", null, "", List.of())), got::add);
         assertFalse(notices.act(approve));
-        assertFalse(notices.act(allow), "본인 확인이 없어도 폰에서만 (ADR-0064)");
         assertFalse(notices.act(secret));
         assertFalse(notices.act(show));
         assertTrue(got.isEmpty());
-        assertEquals(4, notices.waiting().size());
+        assertEquals(3, notices.waiting().size());
         long act = notices.post(PocketopRequest.act("install", "새 판", "", "설치"), got::add);
         assertTrue(notices.act(act));
         assertEquals(Outcome.ALLOWED, got.get(0).outcome());
         assertFalse(notices.act(act), "끝난 요청");
-    }
-
-    /** 화면 잠금이 있어도 본인 확인 창을 띄우지 않고 끝난다 (ADR-0064) */
-    @Test void 허용만_받는_요청은_폰에서_한_번에_끝난다() {
-        List<Notices.Answer> got = new ArrayList<>();
-        long id = notices.post(PocketopRequest.allow("고친 확장", "바뀌는 파일", new PocketopRequest.Checklist("", null, "", List.of())), got::add);
-        assertEquals(Notices.Allow.DONE, notices.allow(id, TestNotices.locked(new UnlockSkip(false))));
-        assertEquals(Outcome.ALLOWED, got.get(0).outcome());
-        assertTrue(notices.waiting().isEmpty());
     }
 
     // ================= 비밀값 =================
@@ -247,7 +224,7 @@ class NoticesTest {
         assertEquals("hunter2-secret", new String(got.get()));
         assertEquals(Outcome.ENTERED, last());
         assertFalse(disk.text.contains("hunter2"), disk.text);
-        assertFalse(new Notices.Answer(Outcome.ENTERED, "hunter2".toCharArray(), false).toString().contains("hunter2"));
+        assertFalse(new Notices.Answer(Outcome.ENTERED, "hunter2".toCharArray()).toString().contains("hunter2"));
     }
 
     @Test void 끝난_요청에_넣은_비밀값은_지운다() {
@@ -332,6 +309,21 @@ class NoticesTest {
     @Test void 옛_판의_여는_자리가_든_파일도_읽는다() {
         disk.save("[{\"at\":1,\"title\":\"크래시 보고\",\"outcome\":\"TOLD\",\"unread\":true,\"opens\":\"CRASH_REPORTS\"}]");
         assertEquals(List.of("크래시 보고"), new Notices(() -> now, disk).past().stream().map(Notices.Past::title).toList());
+    }
+
+    /** 0.5.x 의 확장이 남긴 결과는 이제 만들지 않지만, 그 줄 때문에 목록이 비면 안 된다 */
+    @Test void 없앤_기능이_남긴_결과가_든_목록도_그대로_읽는다() {
+        disk.save("[{\"at\":4,\"title\":\"새 일\",\"outcome\":\"DENIED\",\"unread\":false},"
+                + "{\"at\":3,\"title\":\"막은 확장\",\"outcome\":\"BLOCKED\",\"unread\":false},"
+                + "{\"at\":2,\"title\":\"확장의 알림\",\"outcome\":\"TOLD\",\"unread\":true},"
+                + "{\"at\":1,\"title\":\"옛 일\",\"outcome\":\"ALLOWED\",\"unread\":false}]");
+        List<Notices.Past> old = List.of(new Notices.Past(4, "새 일", Outcome.DENIED), new Notices.Past(3, "막은 확장", Outcome.BLOCKED),
+                new Notices.Past(2, "확장의 알림", Outcome.TOLD), new Notices.Past(1, "옛 일", Outcome.ALLOWED));
+        notices = new Notices(() -> now, disk);
+        assertEquals(old, notices.past());
+        assertEquals(1, notices.unread());
+        notices.markRead();   // 다시 저장한다
+        assertEquals(old, new Notices(() -> now, disk).past());
     }
 
     @Test void 깨진_파일이면_빈_목록으로_시작한다() {
@@ -456,48 +448,6 @@ class NoticesTest {
         assertTrue(rule.takes(5_000), "요청을 잇달아 보내 거절을 막지 못한다");
     }
 
-    private static PocketopRequest listed(String title) {
-        return PocketopRequest.approve(title, "", new PocketopRequest.Checklist("무엇", null, "늘", List.of(new PocketopRequest.Group("명령", List.of("a", "b"), true))));
-    }
-
-    @Test void 긴_목록은_끝을_본_뒤에만_허용을_받는다() {
-        notices.post(listed("확장"), x -> { });
-        update(0);
-        assertTrue(rule.unread());
-        assertFalse(rule.saw(300, 301, 300, 1_000), "한 줄이라도 가려졌으면 아직이다");
-        assertFalse(rule.saw(0, 0, 0, 1_000), "아직 그리지 않았다");
-        assertFalse(rule.saw(400, 400, 0, 1_000), "목록의 자리가 없으면 본 것이 아니다");
-        assertTrue(rule.unread());
-        assertTrue(rule.saw(400, 400, 300, 5_000));
-        assertFalse(rule.unread());
-        assertFalse(rule.takes(5_000 + ModalRule.GUARD_MS - 1), "'더 보기' 를 이어 누르던 손가락이 '허용' 에 닿지 않는다");
-        assertTrue(rule.takes(5_000 + ModalRule.GUARD_MS));
-        assertFalse(rule.saw(400, 400, 300, 9_000), "다시 넘겨도 누름을 또 막지 않는다");
-        assertTrue(rule.takes(9_000));
-    }
-
-    @Test void 목록을_본_것은_그_창에만_친다() {
-        long a = notices.post(listed("a"), x -> { });
-        notices.post(listed("b"), x -> { });
-        update(0);
-        assertTrue(rule.saw(10, 10, 10, 1_000));
-        notices.deny(a);
-        assertEquals(ModalRule.Act.SWAP, update(5_000));
-        assertTrue(rule.unread(), "다음 확장의 목록은 다시 보아야 한다");
-        assertTrue(rule.saw(10, 10, 10, 6_000));
-        rule.later(notices.waiting());
-        rule.again(notices.waiting());
-        assertEquals(ModalRule.Act.SWAP, update(8_000));
-        assertTrue(rule.unread(), "닫았다 다시 연 것도");
-    }
-
-    @Test void 목록이_없는_요청은_바로_허용할_수_있다() {
-        notices.post(PocketopRequest.approve("a", ""), x -> { });
-        update(0);
-        assertFalse(rule.unread());
-        assertFalse(rule.saw(1, 1, 1, 1_000));
-    }
-
     @Test void 화면_잠금_안내는_닫을_때까지_다음_요청에_밀리지_않는다() {
         notices.post(PocketopRequest.approve("a", ""), x -> { });
         update(0);
@@ -507,16 +457,6 @@ class NoticesTest {
         assertFalse(rule.takes(5_100));
         rule.guided();
         assertEquals(ModalRule.Act.SWAP, update(7_000));
-    }
-
-    @Test void 막는_버튼이_없는_요청은_막지_못한다() {
-        List<Outcome> got = new ArrayList<>();
-        long plain = notices.post(PocketopRequest.act(null, "앞", "", "하기"), a -> got.add(a.outcome()));
-        notices.block(plain);
-        assertEquals(List.of(), got);
-        long theirs = notices.post(PocketopRequest.act(null, "확장", "", "예").from("아니오", "받지 않기"), a -> got.add(a.outcome()));
-        notices.block(theirs);
-        assertEquals(List.of(Outcome.BLOCKED), got);
     }
 
     @Test void 거듭_알려도_다른_지난_알림을_밀어내지_않는다() {

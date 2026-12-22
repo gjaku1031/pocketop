@@ -176,8 +176,6 @@
     <string name="notice_withdrawn">Request cancelled</string>
     <string name="notice_lost">Denied: the app closed</string>
     <string name="notice_button_allow">Allow</string>
-    <string name="notice_button_more">More</string>
-    <string name="notice_list_empty">No permissions declared</string>
     <string name="notice_button_deny">Deny</string>
     <string name="notice_button_enter">Enter</string>
     <string name="notice_button_stop">Cancel</string>

@@ -5,42 +5,35 @@ import android.view.View;
 import android.view.ViewGroup;
 
 /**
- * 비밀값 창의 카드: 위에서부터 글, 입력칸과 버튼의 줄, 덧줄. 화면 키보드가 떠 자리가 모자라면 줄은 그대로 두고 글이 줄어든다.
+ * 비밀값 창의 카드: 위에서부터 글, 입력칸과 버튼의 줄. 화면 키보드가 떠 자리가 모자라면 줄은 그대로 두고 글이 줄어든다.
  * <p>
  * 순서대로 자리를 나누면(세로 LinearLayout) 글이 먼저 다 쓰고 줄의 높이가 0 이 된다. 가려지는 데서 끝나지 않는다: 안드로이드는 크기가 0 인 뷰에서
  * 포커스를 뺏으므로(targetSdk 28), 물리 키보드로 친 비밀값이 칸에 들어가지 않는다.
  */
 final class SecretCard extends ViewGroup {
-    /** 글이 이 높이(dp)보다 작아질 것 같으면 덧줄을 먼저 감춘다: 제목과 본문 한 줄 남짓. 누가 무엇을 묻는지는 보여야 한다 */
-    private static final int LEAST_TEXT = 56;
-
-    private View text, row, foot;
+    private View text, row;
 
     SecretCard(Context c) { super(c); }
 
-    /** 세 자리를 채운다 (한 번). foot 은 없으면 null */
-    void fill(View text, View row, View foot) {
+    /** 두 자리를 채운다 (한 번) */
+    void fill(View text, View row) {
         this.text = text;
         this.row = row;
-        this.foot = foot;
         addView(text);
         addView(row);
-        if (foot != null) addView(foot);
     }
 
-    /** 세 자리의 높이. foot 이 0 이면 감춘다 */
-    record Heights(int text, int row, int foot) { }
+    /** 두 자리의 높이 */
+    record Heights(int text, int row) { }
 
     /**
      * 자리를 나눈다. 안드로이드 클래스를 쓰지 않는다 (단위 시험)
      *
-     * @param room 쓸 수 있는 높이. text·row·foot 은 다 보이는 데 드는 높이, least 는 덧줄을 두고도 남아야 하는 글의 높이
+     * @param room 쓸 수 있는 높이. text·row 는 다 보이는 데 드는 높이
      */
-    static Heights fit(int room, int text, int row, int foot, int least) {
+    static Heights fit(int room, int text, int row) {
         int r = Math.min(row, Math.max(0, room));
-        int left = Math.max(0, room - r);
-        int f = left - foot >= Math.min(text, least) ? foot : 0;
-        return new Heights(Math.min(text, left - f), r, f);
+        return new Heights(Math.min(text, Math.max(0, room - r)), r);
     }
 
     @Override protected void onMeasure(int widthSpec, int heightSpec) {
@@ -49,12 +42,10 @@ final class SecretCard extends ViewGroup {
         int free = MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED);
         for (int i = 0; i < getChildCount(); i++) getChildAt(i).measure(inner, free);
         int room = MeasureSpec.getMode(heightSpec) == MeasureSpec.UNSPECIFIED ? Integer.MAX_VALUE : MeasureSpec.getSize(heightSpec) - pad;
-        Heights h = fit(room, text.getMeasuredHeight(), row.getMeasuredHeight(), foot == null ? 0 : foot.getMeasuredHeight(),
-                Math.round(LEAST_TEXT * getResources().getDisplayMetrics().density));
+        Heights h = fit(room, text.getMeasuredHeight(), row.getMeasuredHeight());
         exactly(text, inner, h.text);
         exactly(row, inner, h.row);
-        if (foot != null) exactly(foot, inner, h.foot);
-        setMeasuredDimension(width, h.text + h.row + h.foot + pad);
+        setMeasuredDimension(width, h.text + h.row + pad);
     }
 
     private static void exactly(View v, int width, int height) {

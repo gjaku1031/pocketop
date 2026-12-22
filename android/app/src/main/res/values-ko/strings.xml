@@ -176,8 +176,6 @@
     <string name="notice_withdrawn">요청이 취소됨</string>
     <string name="notice_lost">앱이 꺼져 거절됨</string>
     <string name="notice_button_allow">허용</string>
-    <string name="notice_button_more">더 보기</string>
-    <string name="notice_list_empty">제작자가 밝힌 권한 없음</string>
     <string name="notice_button_deny">거절</string>
     <string name="notice_button_enter">입력</string>
     <string name="notice_button_stop">취소</string>
