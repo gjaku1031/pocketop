@@ -79,7 +79,7 @@ public final class Commands {
         if (c.body() == null) throw new IllegalArgumentException(c.name + ": 몸통 없음");
         Grade g = c.grade();
         if (g == null) throw new IllegalArgumentException(c.name + ": 등급 없음 (Command.grade)");
-        if (c.isAskingItself() || (g != Grade.SCREEN && (g == Grade.PHONE) != c.isDangerous())) throw new IllegalArgumentException(c.name + ": 등급 " + g + " 과 위험 표시가 어긋남");
+        if (g != Grade.SCREEN && (g == Grade.PHONE) != c.isDangerous()) throw new IllegalArgumentException(c.name + ": 등급 " + g + " 과 위험 표시가 어긋남");
         if (!CLI.matcher(c.cli()).matches()) throw new IllegalArgumentException(c.name + ": 명령줄 이름의 꼴이 틀림: " + c.cli());
         if (g != Grade.SCREEN && NotCommands.match(java.util.Arrays.asList(c.cli().split(" "))) != null)
             throw new IllegalArgumentException(c.name + ": 명령으로 두지 않는 일은 Grade.SCREEN 으로만 선언한다");
@@ -301,7 +301,7 @@ public final class Commands {
         try {
             for (int i = used; i < words.size(); i++) {
                 String w = words.get(i);
-                if (flag(ps, w)) {   // 이 명령의 인자 이름이 아닌 --낱말은 값으로 본다 (예: 확장 id)
+                if (flag(ps, w)) {   // 이 명령의 인자 이름이 아닌 --낱말은 값으로 본다 (예: 알림의 글)
                     String flag = w.substring(2);
                     int eq = flag.indexOf('=');
                     Command.Param named = param(ps, (eq > 0 ? flag.substring(0, eq) : flag).replace('-', '_'));
