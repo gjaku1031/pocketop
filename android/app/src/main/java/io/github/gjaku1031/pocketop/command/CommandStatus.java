@@ -3,7 +3,6 @@ package io.github.gjaku1031.pocketop.command;
 import io.github.gjaku1031.pocketop.R;
 import io.github.gjaku1031.pocketop.text.Texts;
 
-import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
