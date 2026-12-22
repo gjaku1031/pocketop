@@ -6,6 +6,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import android.content.SharedPreferences;
 
+import io.github.gjaku1031.pocketop.backup.ImportRule;
+
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -128,8 +130,8 @@ class FirstValuesTest {
     @Test void 옮길_값에는_없앤_폰_터미널_설정이_없다() {
         Map<String, Object> all = new HashMap<>(Map.of(PocketopSettings.LANGUAGE, "ko", PocketopSettings.TERM_FONT, "file", PocketopSettings.TERM_THEME, "가져온 테마 1", "cellWidth", 1.1f));
         assertEquals(Map.of(PocketopSettings.LANGUAGE, "ko"), PocketopSettings.portable(all));
-        assertFalse(PocketopSettings.IMPORT_RULE.valid("pocketop", PocketopSettings.TERM_THEME, "가져온 테마 1"));
-        assertTrue(PocketopSettings.IMPORT_RULE.valid("pocketop", PocketopSettings.TERM_THEME, "Dracula"));
+        assertFalse(ImportRule.RULE.valid("pocketop", PocketopSettings.TERM_THEME, "가져온 테마 1"));
+        assertTrue(ImportRule.RULE.valid("pocketop", PocketopSettings.TERM_THEME, "Dracula"));
     }
 
     @Test void 옮길_값에는_없앤_열쇠와_배경_사진이_없다() {
@@ -176,13 +178,13 @@ class FirstValuesTest {
 
     @Test void 설정_가져오기는_켬과_끔만_받는다() {
         for (String key : List.of(PocketopSettings.SIDE_COLUMN)) {
-            assertEquals(String.class, PocketopSettings.IMPORT_RULE.type("pocketop", key));
-            assertTrue(PocketopSettings.IMPORT_RULE.valid("pocketop", key, "off"));
-            assertFalse(PocketopSettings.IMPORT_RULE.valid("pocketop", key, "maybe"));
+            assertEquals(String.class, ImportRule.RULE.type("pocketop", key));
+            assertTrue(ImportRule.RULE.valid("pocketop", key, "off"));
+            assertFalse(ImportRule.RULE.valid("pocketop", key, "maybe"));
         }
     }
 
     @Test void 없앤_열쇠는_가져오지_않는다() {
-        for (String key : PocketopSettings.RETIRED) assertEquals(null, PocketopSettings.IMPORT_RULE.type("pocketop", key), key);
+        for (String key : PocketopSettings.RETIRED) assertEquals(null, ImportRule.RULE.type("pocketop", key), key);
     }
 }

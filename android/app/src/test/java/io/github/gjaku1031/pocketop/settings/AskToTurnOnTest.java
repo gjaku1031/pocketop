@@ -83,7 +83,7 @@ class AskToTurnOnTest {
 
     @Test void 설정_가져오기는_명령으로_시작했을_때_켜는_값을_넣지_않는다() throws IOException {
         // SettingsTransfer.apply 는 Context 를 써서 단위 시험으로 돌리지 못한다: 판정이 이 클래스를 지나는지 본다
-        String src = Files.readString(Path.of("src/main/java/io/github/gjaku1031/pocketop/settings/SettingsTransfer.java"));
+        String src = Files.readString(Path.of("src/main/java/io/github/gjaku1031/pocketop/backup/SettingsTransfer.java"));
         assertTrue(src.contains("if (keepLocked && AskToTurnOn.held(st.getKey(), kv.getKey(), kv.getValue(), now)) { kept.add(kv.getKey()); continue; }"), "SettingsTransfer.apply: 넣는 값");
         assertTrue(src.contains("if (keepLocked && AskToTurnOn.held(st.getKey(), k, null, now)) { kept.add(k); continue; }"), "SettingsTransfer.apply: 파일에 빠져 지우는 열쇠 (기본값이 켜짐인 카메라·마이크)");
         String backup = Files.readString(Path.of("src/main/java/io/github/gjaku1031/pocketop/backup/BackupPrefs.java"));

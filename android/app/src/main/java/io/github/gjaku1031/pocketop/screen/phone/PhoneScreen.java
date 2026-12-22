@@ -20,6 +20,7 @@ import io.github.gjaku1031.pocketop.command.PocketopCommands;
 import io.github.gjaku1031.pocketop.R;
 import io.github.gjaku1031.pocketop.screen.phone.PhoneScreenTiles.Page;
 import io.github.gjaku1031.pocketop.favourite.Favourite;
+import io.github.gjaku1031.pocketop.favourite.Favourites;
 import io.github.gjaku1031.pocketop.input.InputCapture;
 import io.github.gjaku1031.pocketop.moonlight.StreamMenu;
 import io.github.gjaku1031.pocketop.screen.moonlight.MoonlightPage;
@@ -222,7 +223,7 @@ public class PhoneScreen implements TileGrid.Listener {
         home.setImages(tileImages);
         // 지운 즐겨찾기와 없앤 타일(마켓·확장, ADR-0069)의 그림, 옛 백업을 복원해 짝이 없어진 그림 (복원하면 앱이 다시 뜬다)
         android.content.Context app = act.getApplicationContext();
-        TileIconFiles.tidy(app, id -> HomeSlots.gone(id) || Favourite.mine(id) && !new PocketopSettings(app).favourites().has(id));
+        TileIconFiles.tidy(app, id -> HomeSlots.gone(id) || Favourite.mine(id) && !Favourites.of(new PocketopSettings(app).favourites()).has(id));
         desktop = grid(iconFace);
         desktop.setMover((t, to) -> move(HomeSlots.Area.DESKTOP, desktop, t, to));
         mic = grid(iconFace);

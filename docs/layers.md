@@ -111,7 +111,7 @@ private final CommandScreen phoneScreen;   … phoneScreen.toast(kind, text);
 | `phonescreen` | 기능 | 모니터로 일하는 동안 폰 화면을 끄거나 어둡게: 메인 쪽 규칙 |
 | `remote` | 기능 | 원격 통로 |
 | `report` | 기능 | 문제 보고 (모으기·가리기), 죽은 자리 |
-| `settings` | 기능 | 설정 항목 정의와 저장, 설정 파일, 타일 자리 |
+| `settings` | 기능 | 설정 항목 정의와 저장, 설정 파일, 타일 자리, 터미널 색 테마. 다른 기능을 부르지 않는다 |
 | `setup` | 기능 | 설치 가이드의 단계 판단 |
 | `shellinput` | 기능 | 셸 uid 입력 상주와 메인 쪽 받기 |
 | `shellworker` | 기능 | 셸 uid 일꾼 상주와 메인 쪽 맡기기 |
@@ -125,7 +125,7 @@ private final CommandScreen phoneScreen;   … phoneScreen.toast(kind, text);
 | `wine` | 기능 | Wine 이 창을 여는 동안의 폰 알림 |
 | `session` | 기능 | 세션, 종료, 꺼둠 |
 | `monitorapp` | 기능 | 모니터 앱: 데스크탑과 문라이트 가운데 앞에 둘 것 |
-| `backup` | 기능 | Pocketop 백업과 가져오기 |
+| `backup` | 기능 | Pocketop 백업과 가져오기, 설정 내보내기·가져오기와 그 규칙 |
 | `capability` | 기반 | 기기 능력표, DeX 감시, API 판 |
 | `failure` | 기반 | 예외 → 화면의 실패 글 |
 | `text` | 기반 | 화면 글 꺼내기, 게스트 언어 |

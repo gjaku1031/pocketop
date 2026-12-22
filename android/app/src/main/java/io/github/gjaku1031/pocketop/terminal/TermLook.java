@@ -1,5 +1,6 @@
 package io.github.gjaku1031.pocketop.terminal;
 
+import io.github.gjaku1031.pocketop.settings.TermTheme;
 import io.github.gjaku1031.pocketop.vt.GhosttyVt;
 
 /**

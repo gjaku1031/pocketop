@@ -1,5 +1,6 @@
 package io.github.gjaku1031.pocketop.settings;
 
+import io.github.gjaku1031.pocketop.backup.ImportRule;
 import io.github.gjaku1031.pocketop.failure.ShownFailure;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -68,7 +69,7 @@ class SettingsFileTest {
                 "지금있음", 5);                            // 규칙은 모르지만 지금 정수로 저장돼 있음
         Map<String, Map<String, ?>> current = new LinkedHashMap<>();
         current.put("pocketop", Map.of("지금있음", 1));
-        SettingsFile.Checked c = SettingsFile.check(file, current, PocketopSettings.IMPORT_RULE);
+        SettingsFile.Checked c = SettingsFile.check(file, current, ImportRule.RULE);
         assertEquals(Set.of(PocketopSettings.PHONE_TEXT_SIZE, PocketopSettings.TERM_FONT, PocketopSettings.TERM_THEME, "audioTarget", "지금있음"),
                 c.accepted.get("pocketop").keySet());
         assertEquals(5, c.rejected.size(), c.rejected.toString());
@@ -88,7 +89,7 @@ class SettingsFileTest {
         pocketop.put(PocketopSettings.CAMERA_FACING, "back");
         pocketop.put(PocketopSettings.CAMERA_ORIENTATION, "sideways");
         file.put("pocketop", pocketop);
-        SettingsFile.Checked c = SettingsFile.check(file, new LinkedHashMap<>(), PocketopSettings.IMPORT_RULE);
+        SettingsFile.Checked c = SettingsFile.check(file, new LinkedHashMap<>(), ImportRule.RULE);
         assertEquals(Map.of(PocketopSettings.CAMERA_FACING, "back"), c.accepted.get("pocketop"));
         assertEquals(1, c.rejected.size(), c.rejected.toString());
         assertEquals("portrait", o.pick("세로 720×1280"));
@@ -103,11 +104,11 @@ class SettingsFileTest {
         pocketop.put(PocketopSettings.CAMERA_FACING, "back:ultrawide");
         pocketop.put(PocketopSettings.MIC_DEVICE, "7:Galaxy Buds2 Pro");
         file.put("pocketop", pocketop);
-        SettingsFile.Checked c = SettingsFile.check(file, new LinkedHashMap<>(), PocketopSettings.IMPORT_RULE);
+        SettingsFile.Checked c = SettingsFile.check(file, new LinkedHashMap<>(), ImportRule.RULE);
         assertEquals(pocketop, c.accepted.get("pocketop"));
         pocketop.put(PocketopSettings.CAMERA_FACING, "selfie");
         pocketop.put(PocketopSettings.MIC_DEVICE, "buds");
-        c = SettingsFile.check(file, new LinkedHashMap<>(), PocketopSettings.IMPORT_RULE);
+        c = SettingsFile.check(file, new LinkedHashMap<>(), ImportRule.RULE);
         assertEquals(2, c.rejected.size(), c.rejected.toString());
         PocketopSettings.Choice m = (PocketopSettings.Choice) PocketopSettings.item(PocketopSettings.MIC_DEVICE);
         assertEquals("builtin", m.def);
@@ -124,7 +125,7 @@ class SettingsFileTest {
         moon.put("pc", "깨짐");
         Map<String, Map<String, Object>> file = new LinkedHashMap<>();
         file.put("moonlight", moon);
-        SettingsFile.Checked c = SettingsFile.check(file, new LinkedHashMap<>(), PocketopSettings.IMPORT_RULE);
+        SettingsFile.Checked c = SettingsFile.check(file, new LinkedHashMap<>(), ImportRule.RULE);
         assertEquals(Set.of("set.res"), c.accepted.get("moonlight").keySet());
 
         Map<String, Map<String, ?>> stores = new LinkedHashMap<>();
@@ -139,7 +140,7 @@ class SettingsFileTest {
         file.put("pocketop", new LinkedHashMap<>(Map.of(PocketopSettings.DEVELOPER, true, "crashReports", true, PocketopSettings.LANGUAGE, "en")));
         Map<String, Map<String, ?>> now = new LinkedHashMap<>();
         now.put("pocketop", Map.of(PocketopSettings.DEVELOPER, false));
-        assertEquals(Map.of(PocketopSettings.LANGUAGE, "en"), SettingsFile.check(file, now, PocketopSettings.IMPORT_RULE).accepted.get("pocketop"));
+        assertEquals(Map.of(PocketopSettings.LANGUAGE, "en"), SettingsFile.check(file, now, ImportRule.RULE).accepted.get("pocketop"));
         assertFalse(SettingsFile.encode(now).contains(PocketopSettings.DEVELOPER));
     }
 
@@ -148,8 +149,8 @@ class SettingsFileTest {
         for (HomeSlots.Area a : HomeSlots.Area.values()) {
             String moved = HomeSlots.of(a, "").move(a.when(true) == HomeSlots.Area.HOME ? "ubuntu" : "mouse", 3).save();
             assertEquals(Map.of(a.key, moved),
-                    SettingsFile.check(pocketop(a.key, moved), new LinkedHashMap<>(), PocketopSettings.IMPORT_RULE).accepted.get("pocketop"));
-            assertFalse(SettingsFile.check(pocketop(a.key, "a,a"), new LinkedHashMap<>(), PocketopSettings.IMPORT_RULE)
+                    SettingsFile.check(pocketop(a.key, moved), new LinkedHashMap<>(), ImportRule.RULE).accepted.get("pocketop"));
+            assertFalse(SettingsFile.check(pocketop(a.key, "a,a"), new LinkedHashMap<>(), ImportRule.RULE)
                     .accepted.getOrDefault("pocketop", Map.of()).containsKey(a.key));
         }
     }
@@ -157,9 +158,9 @@ class SettingsFileTest {
     @Test
     void 폰_화면의_모습은_배경색만_옮긴다() {
         Map<String, Object> m = Map.of(PocketopSettings.PHONE_COLOR, "#ececec", "phoneColors", "card=#ffffff", "phoneFont", "mono");
-        SettingsFile.Checked c = SettingsFile.check(Map.of("pocketop", m), new LinkedHashMap<>(), PocketopSettings.IMPORT_RULE);
+        SettingsFile.Checked c = SettingsFile.check(Map.of("pocketop", m), new LinkedHashMap<>(), ImportRule.RULE);
         assertEquals(Map.of(PocketopSettings.PHONE_COLOR, "#ececec"), c.accepted.get("pocketop"));
-        c = SettingsFile.check(Map.of("pocketop", Map.of(PocketopSettings.PHONE_COLOR, "#ecec")), new LinkedHashMap<>(), PocketopSettings.IMPORT_RULE);
+        c = SettingsFile.check(Map.of("pocketop", Map.of(PocketopSettings.PHONE_COLOR, "#ecec")), new LinkedHashMap<>(), ImportRule.RULE);
         assertEquals(1, c.rejected.size());
     }
 
@@ -167,7 +168,7 @@ class SettingsFileTest {
     void 즐겨찾기_타일은_설정_파일로_오가지_않는다() {
         // 명령을 담는다: 게스트의 프로그램도 부르는 pocketop settings import 로 만들 수 있으면 안 된다 (#157, ADR-0058)
         String tiles = "[{\"no\":1,\"kind\":\"command\",\"name\":\"a\",\"value\":\"ls\"}]";
-        SettingsFile.Checked c = SettingsFile.check(pocketop(PocketopSettings.FAVOURITES, tiles), new LinkedHashMap<>(), PocketopSettings.IMPORT_RULE);
+        SettingsFile.Checked c = SettingsFile.check(pocketop(PocketopSettings.FAVOURITES, tiles), new LinkedHashMap<>(), ImportRule.RULE);
         assertTrue(c.accepted.getOrDefault("pocketop", Map.of()).isEmpty());
         Map<String, Map<String, ?>> now = new LinkedHashMap<>();
         now.put("pocketop", Map.of(PocketopSettings.FAVOURITES, tiles));

@@ -1,9 +1,13 @@
-package io.github.gjaku1031.pocketop.settings;
+package io.github.gjaku1031.pocketop.backup;
 
 import android.content.Context;
 import android.content.SharedPreferences;
 
 import io.github.gjaku1031.pocketop.failure.ShownFailure;
+import io.github.gjaku1031.pocketop.settings.AskToTurnOn;
+import io.github.gjaku1031.pocketop.settings.CommandLocked;
+import io.github.gjaku1031.pocketop.settings.PocketopSettings;
+import io.github.gjaku1031.pocketop.settings.SettingsFile;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -51,7 +55,7 @@ public final class SettingsTransfer {
         file.computeIfPresent("pocketop", (st, all) -> new java.util.LinkedHashMap<>(PocketopSettings.portable(all)));
         Map<String, Map<String, ?>> current = new LinkedHashMap<>();
         for (String st : file.keySet()) current.put(st, c.getSharedPreferences(st, Context.MODE_PRIVATE).getAll());
-        return new Plan(SettingsFile.check(file, current, PocketopSettings.IMPORT_RULE), file);
+        return new Plan(SettingsFile.check(file, current, ImportRule.RULE), file);
     }
 
     /**

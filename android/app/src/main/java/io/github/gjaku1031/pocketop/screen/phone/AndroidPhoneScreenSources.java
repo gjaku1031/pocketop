@@ -9,6 +9,7 @@ import io.github.gjaku1031.pocketop.headline.PhoneHeadline;
 import io.github.gjaku1031.pocketop.BuildConfig;
 import io.github.gjaku1031.pocketop.PocketopActivity;
 import io.github.gjaku1031.pocketop.screen.phone.PhoneScreenGather.Source;
+import io.github.gjaku1031.pocketop.favourite.Favourites;
 import io.github.gjaku1031.pocketop.gui.AudioOut;
 import io.github.gjaku1031.pocketop.media.MediaInUse;
 import io.github.gjaku1031.pocketop.notice.AndroidNotices;
@@ -23,7 +24,7 @@ import io.github.gjaku1031.pocketop.session.Session;
 import io.github.gjaku1031.pocketop.settings.PocketopSettings;
 import io.github.gjaku1031.pocketop.settings.HomeSlots;
 import io.github.gjaku1031.pocketop.settings.SettingEffects;
-import io.github.gjaku1031.pocketop.terminal.TermTheme;
+import io.github.gjaku1031.pocketop.settings.TermTheme;
 
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -167,7 +168,7 @@ final class AndroidPhoneScreenSources {
                     return () -> AndroidNotices.of(act).notices.removeObserver(c);
                 }),
                 // 즐겨찾기 타일. 목록의 바뀜은 위 설정 원천이, PC 의 바뀜은 위 문라이트 원천이, 폰 화면의 상태는 폰 화면 끄기가 알린다
-                source(() -> new PhoneScreenGather.Mine(act.settings.favourites(), favourites.state(), FavouriteDesk.pcs(session), PhoneDarkWords.tile(act)), c -> {
+                source(() -> new PhoneScreenGather.Mine(Favourites.of(act.settings.favourites()), favourites.state(), FavouriteDesk.pcs(session), PhoneDarkWords.tile(act)), c -> {
                     favourites.addObserver(c);
                     io.github.gjaku1031.pocketop.phonescreen.PhoneDarkFeed.of(act).addObserver(c);
                     return () -> {

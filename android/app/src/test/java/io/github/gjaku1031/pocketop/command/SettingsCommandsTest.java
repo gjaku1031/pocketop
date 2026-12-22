@@ -5,8 +5,9 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import io.github.gjaku1031.pocketop.backup.ImportRule;
 import io.github.gjaku1031.pocketop.settings.PocketopSettings;
-import io.github.gjaku1031.pocketop.terminal.TermTheme;
+import io.github.gjaku1031.pocketop.settings.TermTheme;
 
 import org.junit.jupiter.api.Test;
 
@@ -103,9 +104,9 @@ class SettingsCommandsTest {
         assertEquals(120, PocketopSettings.monitorHzOf("1000"), "범위 밖(손으로 고친 저장소)은 기본값");
         assertEquals(120, PocketopSettings.monitorHzOf("on"));
         // 설정 파일 가져오기도 같은 규칙 (커스텀 정수는 받고 범위 밖·소수는 거절)
-        assertTrue(PocketopSettings.IMPORT_RULE.valid("pocketop", PocketopSettings.MONITOR_HZ, "75"));
-        assertFalse(PocketopSettings.IMPORT_RULE.valid("pocketop", PocketopSettings.MONITOR_HZ, "1000"));
-        assertFalse(PocketopSettings.IMPORT_RULE.valid("pocketop", PocketopSettings.MONITOR_HZ, "119.88"));
+        assertTrue(ImportRule.RULE.valid("pocketop", PocketopSettings.MONITOR_HZ, "75"));
+        assertFalse(ImportRule.RULE.valid("pocketop", PocketopSettings.MONITOR_HZ, "1000"));
+        assertFalse(ImportRule.RULE.valid("pocketop", PocketopSettings.MONITOR_HZ, "119.88"));
     }
 
     @Test void 폰_터미널의_없앤_설정은_받지_않는다() {

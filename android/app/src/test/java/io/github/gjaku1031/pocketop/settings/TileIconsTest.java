@@ -6,6 +6,8 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import io.github.gjaku1031.pocketop.backup.ImportRule;
+
 import org.junit.jupiter.api.Test;
 
 import java.nio.charset.StandardCharsets;
@@ -66,9 +68,9 @@ class TileIconsTest {
     }
 
     @Test void 설정_가져오기_규칙과_설정_파일() {
-        assertEquals(String.class, PocketopSettings.IMPORT_RULE.type("pocketop", PocketopSettings.TILE_ICONS));
-        assertTrue(PocketopSettings.IMPORT_RULE.valid("pocketop", PocketopSettings.TILE_ICONS, "fav:1=gif"));
-        assertFalse(PocketopSettings.IMPORT_RULE.valid("pocketop", PocketopSettings.TILE_ICONS, "fav:1=exe"));
+        assertEquals(String.class, ImportRule.RULE.type("pocketop", PocketopSettings.TILE_ICONS));
+        assertTrue(ImportRule.RULE.valid("pocketop", PocketopSettings.TILE_ICONS, "fav:1=gif"));
+        assertFalse(ImportRule.RULE.valid("pocketop", PocketopSettings.TILE_ICONS, "fav:1=exe"));
         assertTrue(SettingsFile.deviceOnly("pocketop", PocketopSettings.TILE_ICONS), "그림 파일은 이 폰에만 있어 설정 파일로는 옮기지 않는다");
     }
 
