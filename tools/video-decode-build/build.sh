@@ -5,7 +5,8 @@
 # 우리 것은 patches/ 뿐이다. 소스는 커밋으로, 우분투 꾸러미는 snapshot.ubuntu.com 의 날짜로, 이미지와 NDK 는 해시로 고정한다.
 # 드라이버와 데몬은 한 벌이다 (소켓 규약): 하나만 바꾸지 않는다.
 # GPL-3.0 이라 대응 소스 묶음(video-decode-source.tar.xz)도 낸다. zip 과 같은 Release 에 올린다.
-# usage: tools/video-decode-build/build.sh <출력 폴더>     (arm64 리눅스와 docker, 한 시간 안팎. JOBS=동시에 돌 컴파일, 기본 2)
+# usage: tools/video-decode-build/build.sh <출력 폴더> [푼 소스 묶음]     (arm64 리눅스와 docker, 한 시간 안팎. JOBS=동시에 돌 컴파일, 기본 2)
+#   둘째를 주면 git 에서 받지 않고 그 묶음(video-decode-source.tar.xz 를 푼 폴더)으로 짓는다. 나오는 zip 과 묶음은 어느 쪽이나 바이트까지 같다
 set -euo pipefail
 VERSION=1
 MESA=b84f02a4514983ea9b2d96971cde72720c377320
@@ -20,7 +21,8 @@ here=$(cd "$(dirname "$0")" && pwd)
 if [ "${1:-}" != --inside ]; then
   [ "$(uname -m)" = aarch64 ] || { echo "arm64 리눅스에서만 짓는다" >&2; exit 1; }
   out=$(realpath -m "${1:?출력 폴더}"); mkdir -p "$out"
-  exec docker run --rm --cpus "${JOBS:-2}" -e "JOBS=${JOBS:-2}" -e "OWNER=$(id -u):$(id -g)" -v "$here:/build:ro" -v "$out:/out" \
+  bundle=(); [ -z "${2:-}" ] || bundle=(-v "$(realpath "$2"):/bundle:ro")
+  exec docker run --rm --cpus "${JOBS:-2}" -e "JOBS=${JOBS:-2}" -e "OWNER=$(id -u):$(id -g)" -v "$here:/build:ro" -v "$out:/out" "${bundle[@]}" \
     "$IMAGE" nice -n 10 bash /build/build.sh --inside
 fi
 
@@ -44,18 +46,23 @@ apt-get install -y -qq --no-install-recommends --allow-downgrades build-essentia
 
 # 경로가 지은 것에 남지 않게 늘 같은 자리에서 짓는다
 mkdir -p /src; cd /src
-fetch() { git init -q "$1"; git -C "$1" fetch -q --depth 1 "$2" "$3"; git -C "$1" checkout -q --detach FETCH_HEAD; [ "$(git -C "$1" rev-parse HEAD)" = "$3" ]; }
-fetch mesa https://github.com/n2ray/mesa-for-android-container.git "$MESA"
-fetch xdesk https://github.com/n2ray/xdesk.git "$XDESK"
-fetch termux-va https://github.com/n2ray/termux-va.git "$TERMUX_VA"
+if [ -d /bundle ]; then
+  cp -r --preserve=mode /bundle/mesa /bundle/termux-va .
+else
+  fetch() { git init -q "$1"; git -C "$1" fetch -q --depth 1 "$2" "$3"; git -C "$1" checkout -q --detach FETCH_HEAD; [ "$(git -C "$1" rev-parse HEAD)" = "$3" ]; }
+  fetch mesa https://github.com/n2ray/mesa-for-android-container.git "$MESA"
+  fetch xdesk https://github.com/n2ray/xdesk.git "$XDESK"
+  fetch termux-va https://github.com/n2ray/termux-va.git "$TERMUX_VA"
 
-# xdesk 의 고침과 그 차례는 xdesk 의 build-mesa.sh 에 적힌 그대로다 (patches="…")
-hw=/src/xdesk/linux/hwvideo
-order=$(awk '/^patches="/{on=1; sub(/^patches="/,"")} on{l=$0; end=sub(/"$/,"",l); print l; if(end) exit}' $hw/build-mesa.sh)
-[ "$(wc -w <<< "$order")" = 33 ] || { echo "xdesk 의 고침이 33개가 아니다" >&2; exit 1; }
-for p in $order; do git -C mesa apply "$hw/mesa-patches/$p.patch"; done
-git -C mesa apply /build/patches/mesa-target.patch /build/patches/mesa.patch
-git -C termux-va apply /build/patches/termux-va.patch
+  # xdesk 의 고침과 그 차례는 xdesk 의 build-mesa.sh 에 적힌 그대로다 (patches="…")
+  hw=/src/xdesk/linux/hwvideo
+  order=$(awk '/^patches="/{on=1; sub(/^patches="/,"")} on{l=$0; end=sub(/"$/,"",l); print l; if(end) exit}' $hw/build-mesa.sh)
+  [ "$(wc -w <<< "$order")" = 33 ] || { echo "xdesk 의 고침이 33개가 아니다" >&2; exit 1; }
+  for p in $order; do git -C mesa apply "$hw/mesa-patches/$p.patch"; done
+  git -C mesa apply /build/patches/mesa-target.patch /build/patches/mesa.patch
+  git -C termux-va apply /build/patches/termux-va.patch
+fi
+export MESA_GIT_SHA1_OVERRIDE=$MESA   # Mesa 가 제 판으로 바이너리에 적는다. 묶음에는 .git 이 없다
 
 curl -fsSLO --retry 3 "https://dl.google.com/android/repository/$NDK-linux.zip"
 echo "$NDK_SHA  $NDK-linux.zip" | sha256sum -c -
