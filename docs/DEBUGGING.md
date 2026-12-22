@@ -57,7 +57,7 @@ logcat 태그는 대부분 `Pocketop` 으로 시작한다.
 | `PocketopPacesetter`, `PocketopConnectRace` | 기준 화면, 연결 순간 경주 (경주는 셸 uid 라 `--pid` 로 거르면 안 보인다) |
 | `PocketopMoonlight`, `com.limelight.LimeLog`, `moonlight-common-c` | 스트리밍: 우리 쪽, 상류 Java, 상류 네이티브 |
 | `PocketopKeys`, `PocketopKeyGrab` | 키가 간 곳, 키 잡기 |
-| `PocketopShellInput` | 입력을 셸에서 읽는 길: 앱 쪽과 입력 상주가 같은 태그를 쓴다 (상주는 셸 uid 라 `--pid` 로 거르면 안 보인다). 친 키는 남기지 않는다 |
+| `PocketopShellInput` | 입력을 셸에서 읽는 길: 앱 쪽과 입력 상주가 같은 태그를 쓴다 (상주는 셸 uid 라 `--pid` 로 거르면 안 보인다). 상주의 시작과 끝난 까닭은 `/data/local/tmp/pocketop-input.log` 에도 남는다 (지난 실행은 `.log.prev`, 셸만 읽는다). 친 키는 남기지 않는다 |
 | `PocketopCommand`, `PocketopGuestInstall`, `PocketopBackup`, `PocketopUpdate` | 명령, 우분투 설치, 백업, 업데이트 |
 | `PocketopMic`, `PocketopCamera`, `PocketopAudio`, `PocketopClip`, `PocketopWeb` | 마이크, 카메라, 소리, 클립보드, 주소 열기 |
 | `PocketopWine`, `PocketopRemote`, `PocketopChildLimit`, `PocketopCapability` | Windows 프로그램을 여는 중, 원격 통로, 자식 프로세스 한도, 기기 능력표 |
