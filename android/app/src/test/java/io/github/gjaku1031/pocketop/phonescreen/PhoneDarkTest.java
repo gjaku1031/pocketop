@@ -179,6 +179,81 @@ class PhoneDarkTest {
         assertLit();
     }
 
+    /** 끈 뒤 셸이 모두 죽었다: 박동이 멎고 켜기 부탁은 닿지 않는다 */
+    private void shellsGone() {
+        turnOff();
+        phone.beats = false;
+        phone.onAnswer = Panel.UNREACHED;
+        phone.pass(120_000);
+        assertTrue(dark.turningOn());
+    }
+
+    @Test void 셸이_모두_죽어도_안드로이드가_정말_껐다_켰으면_켜진_것이다() {
+        phone.minutes = 1;
+        shellsGone();
+        assertTrue(dark.unconfirmed(), "켜졌는지 모른다고 말한다");
+        dark.light(Why.POWER);
+        dark.display(false);
+        phone.pass(3_000);
+        dark.display(true);
+        dark.cycled();
+        assertFalse(dark.turningOn() || dark.unconfirmed());
+        int before = phone.onAsks;
+        phone.panelLit = true;
+        phone.pass(50_000);
+        assertEquals(before, phone.onAsks, "부탁을 그친다");
+        dark.on();
+        phone.settle();
+        assertFalse(dark.turningOn(), "파일에 남은 옛 꺼짐은 세지 않는다");
+        phone.pass(5 * 60_000);
+        assertEquals(1 + 1, phone.offAsks, "저절로 끄기가 다시 된다");
+    }
+
+    @Test void 켜짐_방송이_먼저_와_부탁이_나가_있어도_답이_온_뒤_믿는다() {
+        shellsGone();
+        dark.display(false);
+        dark.cycled();
+        assertFalse(dark.quiet());
+        dark.display(true);
+        assertTrue(dark.turningOn(), "답을 기다린다");
+        phone.settle();
+        assertFalse(dark.turningOn());
+    }
+
+    @Test void 상주나_지킴이가_아직_꺼짐이라고_하면_안드로이드의_소식을_믿지_않는다() {
+        // 지킴이의 박동이 살아 있다: 켜졌으면 지킴이가 적는다
+        turnOff();
+        phone.onAnswer = Panel.UNKNOWN;
+        dark.light(Why.POWER);
+        phone.settle();
+        dark.display(false);
+        dark.display(true);
+        phone.pass(30_000);
+        assertTrue(dark.turningOn());
+    }
+
+    @Test void 끄기_부탁이_아직_나가_있으면_안드로이드의_소식을_믿지_않는다() {
+        settled();
+        dark.off();
+        dark.light(Why.POWER);
+        phone.onAnswer = Panel.UNREACHED;
+        dark.display(false);
+        dark.display(true);
+        phone.beats = false;
+        phone.settle();
+        phone.pass(PanelState.STALE_MS + 10_000);
+        assertFalse(phone.panelLit, "늦게 꺼졌다");
+        assertTrue(dark.turningOn());
+    }
+
+    @Test void 셸이_모두_죽으면_한_시간에_60번쯤_부탁하고_한_번만_알린다() {
+        shellsGone();
+        int before = phone.onAsks;
+        phone.pass(60 * 60_000);
+        assertTrue(phone.onAsks - before <= 62, "부탁 " + (phone.onAsks - before));
+        assertEquals(1, phone.stuck);
+    }
+
     @Test void 켜기_명령은_켜졌다고_알아도_늘_보낸다() {
         settled();
         phone.panelLit = false;
@@ -243,7 +318,39 @@ class PhoneDarkTest {
         assertTrue(phone.panelLit);
     }
 
-    @Test void 꺼진_동안_켤_길이_불확실해지면_켠다() { lights(new Facts(2, true, true, false, false, false, Panel.USB_OFF)); }
+    @Test void 꺼진_동안_USB_디버깅이_꺼지면_바로_켠다() { lights(new Facts(2, true, true, false, false, false, Panel.USB_OFF)); }
+
+    @Test void 꺼진_동안_잠깐_모르게_된_것으로는_켜지_않고_이어지면_켠다() {
+        for (Panel bar : new Panel[]{Panel.USB_UNKNOWN, Panel.CALLS_UNKNOWN}) {
+            Fake p = new Fake();
+            PhoneDark d = p.dark = new PhoneDark(p);
+            Facts unknown = new Facts(2, true, true, false, false, false, bar);
+            d.look();
+            p.pass(PhoneDark.SETTLE_MS);
+            assertNull(d.off());
+            p.settle();
+            for (int i = 0; i < 3; i++) {
+                p.facts = unknown;
+                p.pass(PhoneDark.UNSURE_MS - PhoneDark.DARK_LOOK_MS);
+                p.facts = FINE;
+                p.pass(PhoneDark.DARK_LOOK_MS);
+            }
+            assertEquals(Mode.OFF, d.mode(), "따로따로 잠깐씩은 더하지 않는다");
+            p.facts = unknown;
+            p.pass(PhoneDark.UNSURE_MS + 2 * PhoneDark.DARK_LOOK_MS);
+            assertEquals(Mode.LIT, d.mode());
+            assertTrue(p.panelLit);
+        }
+    }
+
+    @Test void 모르는_동안에도_지킴이의_박동이_멎으면_켠다() {
+        turnOff();
+        phone.facts = new Facts(2, true, true, false, false, false, Panel.USB_UNKNOWN);
+        phone.guard = new PanelState(PanelState.What.OFF, "-", phone.now - PanelState.STALE_MS - 1);
+        phone.beats = false;
+        dark.look();
+        assertEquals(Mode.LIT, dark.mode());
+    }
 
     @Test void 상주가_없으면_어둡게만() {
         phone.offAnswer = Panel.UNREACHED;

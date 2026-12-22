@@ -1779,6 +1779,7 @@
     <string name="phone_dark_dim_usb_off">Dimmed (USB debugging is off)</string>
     <string name="phone_dark_dim_usb_unknown">Dimmed (can’t tell if USB debugging is on)</string>
     <string name="phone_dark_dim_calls">Dimmed (can’t read the call state)</string>
+    <string name="phone_dark_unconfirmed">Turning on (can’t confirm it’s on)</string>
     <string name="settings_phone_screen_usb_off">USB debugging is off: dims only</string>
     <string name="settings_phone_screen_usb_unknown">Can’t tell if USB debugging is on: dims only</string>
 </resources>

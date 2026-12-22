@@ -23,6 +23,11 @@ class BuzzTest {
         }
     }
 
+    @Test void 드문드문_떠는_것은_모른다() {
+        // ADR-0080 의 남는 틈: 5초에 1.5초가 안 된다
+        for (long[] p : new long[][]{{500, 2_000}, {250, 1_000}}) assertEquals(-1, heard(p[0], p[1], 100), p[0] + "/" + p[1]);
+    }
+
     @Test void 알림_하나의_짧은_진동은_울림이_아니다() {
         assertEquals(-1, heard(300, 200, 2));
         assertEquals(-1, heard(800, 0, 1));

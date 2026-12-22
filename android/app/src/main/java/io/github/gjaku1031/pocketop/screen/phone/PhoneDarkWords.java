@@ -30,7 +30,7 @@ public final class PhoneDarkWords {
                     case CALLS_UNKNOWN: return Texts.get(R.string.phone_dark_dim_calls);
                     default: return Texts.get(R.string.phone_dark_dim_failed);
                 }
-            default: return Texts.get(d.turningOn() ? R.string.phone_dark_turning_on : R.string.phone_dark_on);
+            default: return Texts.get(d.unconfirmed() ? R.string.phone_dark_unconfirmed : d.turningOn() ? R.string.phone_dark_turning_on : R.string.phone_dark_on);
         }
     }
 
