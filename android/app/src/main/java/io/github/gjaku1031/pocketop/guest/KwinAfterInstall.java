@@ -25,8 +25,6 @@ import java.util.function.Supplier;
  */
 final class KwinAfterInstall implements AfterInstall {
     private static final String TAG = "PocketopGuestInstall";   // 설치의 로그와 한 이름
-    /** 앱의 판 하나에서 해 보는 수의 상한: 깔리지 않는 꾸러미로 데스크탑을 켤 때마다 붙잡지 않게 */
-    private static final int MOST = 3;
     /** 막 끈 데스크탑의 프로세스가 끝나기를 볼 횟수와 간격(밀리초): 15초까지. 넘으면 데스크탑을 열고 다음에 켤 때 다시 한다 */
     private static final int LOOKS = 30, LOOK_MS = 500;
     /** pocketop-kwin-install 의 끝 코드: 다른 apt 가 잠금을 쥐고 있어 아무것도 하지 못했다 */
@@ -44,6 +42,8 @@ final class KwinAfterInstall implements AfterInstall {
     private final AtomicBoolean fetching = new AtomicBoolean();
     /** 바꾸는 동안 데스크탑을 붙잡는 짝. 한도는 Windows 프로그램 준비와 같다 */
     private final DesktopHold hold = GuestInstall.holdFor(GuestInstall.Job.KWIN);
+    /** 해 본 수: 깔리지 않는 꾸러미로 데스크탑을 켤 때마다 붙잡지 않게 */
+    private final Tries tries = new Tries(this::prefs);
 
     KwinAfterInstall(GuestInstall install, Context app, InstallPort port) {
         this.install = install;
@@ -72,9 +72,9 @@ final class KwinAfterInstall implements AfterInstall {
             return;
         }
         // 까는 도중에 끊긴 것은 세지 않는다: 반쯤 바뀐 채로 그만두면 우분투의 apt 도 막힌다
-        if (!cut && prefs().getInt(GuestInstall.triesKey(), 0) >= MOST) {
+        if (!cut && tries.spent()) {
             note = ShownText.of(R.string.kwin_gave_up)::get;
-            Log.w(TAG, "고친 KWin 을 이 판에서 " + MOST + "번 깔지 못해 그만둠: " + have);
+            Log.w(TAG, "고친 KWin 을 이 판에서 " + Tries.MOST + "번 깔지 못해 그만둠: " + have);
             return;
         }
         if (!fetching.compareAndSet(false, true)) return;
@@ -185,14 +185,13 @@ final class KwinAfterInstall implements AfterInstall {
             debs.add(deb.getPath());
         }
         install.step(ShownText.of(R.string.notice_kwin_updating));
-        SharedPreferences prefs = prefs();
-        int tries = prefs.getInt(GuestInstall.triesKey(), 0);
-        prefs.edit().putInt(GuestInstall.triesKey(), tries + 1).apply();
+        int before = tries.count();
+        tries.set(before + 1);
         if (!script(debs.toArray(new String[0]))) {
-            prefs.edit().putInt(GuestInstall.triesKey(), tries).apply();
+            tries.set(before);
             return;
         }
-        prefs.edit().remove(GuestInstall.triesKey()).apply();
+        tries.clear();
         done();
     }
 
