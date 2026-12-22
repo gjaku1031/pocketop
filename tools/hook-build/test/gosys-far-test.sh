@@ -9,16 +9,10 @@
 # 큰 것은 성긴 파일로 둔다 (가상 머신의 /tmp 는 메모리다).
 # usage: tools/hook-build/test/gosys-far-test.sh <libddnatv-hook.so>   (aarch64 리눅스, gcc)
 set -euo pipefail
-hook=$(realpath "${1:?libddnatv-hook.so}")
-here=$(cd "$(dirname "$0")" && pwd)
-[ "$(uname -m)" = aarch64 ] || { echo "aarch64 리눅스에서만 돈다 (지금: $(uname -m))" >&2; exit 1; }
-
-t=$(mktemp -d); trap 'rm -rf "$t"' EXIT
-root=$t/root; lib=$root/usr/lib/aarch64-linux-gnu
-mkdir -p "$lib" "$root/usr/bin" "$root/etc" "$root/tmp" "$root/home/ubuntu"
-ln -s usr/lib "$root/lib"; ln -s usr/bin "$root/bin"
-cp -L /lib/ld-linux-aarch64.so.1 /lib/aarch64-linux-gnu/libc.so.6 "$lib/"
-cp "$hook" "$root/usr/lib/libddnatv-hook.so"
+# shellcheck source=tools/hook-build/test/rootfs.sh
+. "$(dirname "$0")/rootfs.sh"
+make_root
+mkdir -p "$root/etc" "$root/home/ubuntu"
 mark='PRETTY_NAME="Pocketop gosys 시험 루트"'
 printf '%s\n' "$mark" > "$root/etc/os-release"
 
@@ -29,16 +23,13 @@ link near.ld "$t/near"
 link far.ld "$t/far.full"
 cp --sparse=always "$t/far.full" "$t/far"; rm -f "$t/far.full"
 
-# 훅이 실린 부모(launcher)가 rootfs 안의 프로그램을 띄운다: 앱이 게스트를 띄우는 방식 (rawsys-test.sh 와 같다)
+# 훅이 실린 부모(launcher)가 rootfs 안의 프로그램을 띄운다: 앱이 게스트를 띄우는 방식 (rootfs.sh)
 guest() {
-  local extra=() re='^[A-Za-z_][A-Za-z0-9_]*='
-  while [[ ${1:-} =~ $re ]]; do extra+=("$1"); shift; done
-  (cd "$root/home/ubuntu" && timeout 60 env -i PATH=/usr/bin:/bin HOME=/home/ubuntu DDNATV_ROOT="$root" DDNATV_REAL_EXE="$root/usr/bin/launcher" \
-    LD_PRELOAD="$root/usr/lib/libddnatv-hook.so" GLIBC_TUNABLES=glibc.pthread.rseq=0 "${extra[@]}" \
-    "$lib/ld-linux-aarch64.so.1" --library-path "$lib" --argv0 launcher "$root/usr/bin/launcher" exec "$@" 2>&1)
+  local vars=(HOME=/home/ubuntu) outer=(timeout 60) re='^[A-Za-z_][A-Za-z0-9_]*='
+  while [[ ${1:-} =~ $re ]]; do vars+=("$1"); shift; done
+  (cd "$root/home/ubuntu" && in_guest /usr/bin/launcher exec "$@" 2>&1)
 }
 
-fail=0
 ok() { echo "ok   $1"; }
 bad() { echo "FAIL $1"; fail=1; }
 check() { local name=$1; shift; if "$@" >/dev/null 2>&1; then ok "$name"; else bad "$name"; fi; }
@@ -92,5 +83,4 @@ echo "     (큰 대역: 코드 150 MB, 빈틈 $flen 바이트)"
 case_ "큰 Go (128 MB 밖)" "$t/far" far far
 case_ "큰 Go, 빈틈 앞 5000 바이트" "$t/far" far-meta far "$fstart" 5000
 
-[ "$fail" = 0 ] || { echo "gosys-far-test: 실패" >&2; exit 1; }
-echo "gosys-far-test: 모두 통과"
+finish

@@ -4,33 +4,22 @@
 # JVM 시험 GuestNameServerTest·GuestNameLookupsTest 가 본다.
 # 보는 것: 소켓이 없을 때 hosts(상류가 읽는다)·localhost(names.c)만 답하기, 답·없음·잠깐 실패·판이 다른 답, 끊는 상대, 느린 상대(훅의 기한 5초),
 # 큰 물음(키 1024 바이트, 주소 32개), gethostbyname, 소켓이 사라졌다 다시 열리기, 이름을 찾는 중의 fork.
-# 임시 rootfs 는 ifaddrs-test.sh 와 같다.
+# 임시 rootfs 는 rootfs.sh 가 만든다.
 # usage: tools/hook-build/test/names-test.sh <libddnatv-hook.so>   (aarch64 리눅스, gcc)
 set -euo pipefail
-hook=$(realpath "${1:?libddnatv-hook.so}")
-here=$(cd "$(dirname "$0")" && pwd)
-[ "$(uname -m)" = aarch64 ] || { echo "aarch64 리눅스에서만 돈다 (지금: $(uname -m))" >&2; exit 1; }
-
-t=$(mktemp -d); server=
-cleanup() { [ -z "$server" ] || kill "$server" 2>/dev/null || true; rm -rf "$t"; }
-trap cleanup EXIT
-root=$t/root; lib=$root/usr/lib/aarch64-linux-gnu
-mkdir -p "$lib" "$root/usr/bin" "$root/tmp" "$root/etc" "$root/run/nscd"
-ln -s usr/lib "$root/lib"; ln -s usr/bin "$root/bin"
-cp -L /lib/ld-linux-aarch64.so.1 /lib/aarch64-linux-gnu/libc.so.6 "$lib/"
-cp "$hook" "$root/usr/lib/libddnatv-hook.so"
+# shellcheck source=tools/hook-build/test/rootfs.sh
+. "$(dirname "$0")/rootfs.sh"
+server=
+cleanup() { [ -z "$server" ] || kill "$server" 2>/dev/null; }
+make_root
+mkdir -p "$root/etc" "$root/run/nscd"
 printf '%s\n' '127.0.0.1 localhost' '::1 localhost ip6-localhost' '192.0.2.7 printer.example.com printer # 시험' > "$root/etc/hosts"
 gcc -O2 -o "$root/usr/bin/names-test" "$here/names-test.c"
 gcc -O2 -Wall -rdynamic -o "$root/usr/bin/names-fork-test" "$here/names-fork-test.c" -lpthread
 sock=$root/run/nscd/socket; log=$t/asked
 
-fail=0
 prog=names-test
-guest() { # 훅 아래에서 $prog <인자…>
-  env -i PATH=/usr/bin:/bin HOME=/root TMPDIR=/tmp DDNATV_ROOT="$root" DDNATV_REAL_EXE="$root/usr/bin/$prog" \
-    LD_PRELOAD="$root/usr/lib/libddnatv-hook.so" GLIBC_TUNABLES=glibc.pthread.rseq=0 \
-    "$lib/ld-linux-aarch64.so.1" --library-path "$lib" --argv0 $prog "$root/usr/bin/$prog" "$@" 2>&1
-}
+guest() { in_guest /usr/bin/$prog "$@" 2>&1; } # 훅 아래에서 $prog <인자…>
 start() { # 앱의 소켓 흉내를 띄운다 (훅 없이)
   rm -f "$sock"; : >> "$log"
   "$root/usr/bin/names-test" serve "$sock" "$log" > "$t/ready" & server=$!
@@ -115,5 +104,4 @@ expect "같은 자리에 다시 열리면 다음 물음부터 답 (훅은 기억
 expect "다시 열린 뒤 없음도 그대로" "err EAI_NONAME" gai miss.example.com
 stop
 
-if [ "$fail" != 0 ]; then echo "names-test: 실패" >&2; exit 1; fi
-echo "names-test: 모두 통과"
+finish

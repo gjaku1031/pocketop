@@ -4,30 +4,19 @@
 # 막지 않았을 때 glibc 가 준 목록을 답으로 놓고 견준다. 이 기계에 있는 장치가 무엇이든 된다.
 # CI 의 가상 머신에는 lo 뿐이다 (cross-setup.sh 의 init 이 켠다). 별칭(lo:1)·주소 없는 장치·브로드캐스트 장치는 12-15 에
 # 망 이름공간에서 dummy 장치와 별칭을 만들어 이 시험으로 확인했다 (sudo unshare -nm; 저장소에는 root 가 드는 시험을 두지 않는다).
-# 임시 rootfs 는 getcwd-test.sh 와 같다.
+# 임시 rootfs 는 rootfs.sh 가 만든다.
 # usage: tools/hook-build/test/ifaddrs-test.sh <libddnatv-hook.so>   (aarch64 리눅스, gcc)
 set -euo pipefail
-hook=$(realpath "${1:?libddnatv-hook.so}")
-here=$(cd "$(dirname "$0")" && pwd)
-[ "$(uname -m)" = aarch64 ] || { echo "aarch64 리눅스에서만 돈다 (지금: $(uname -m))" >&2; exit 1; }
-
-t=$(mktemp -d); trap 'rm -rf "$t"' EXIT
-root=$t/root; lib=$root/usr/lib/aarch64-linux-gnu
-mkdir -p "$lib" "$root/usr/bin" "$root/tmp"
-ln -s usr/lib "$root/lib"; ln -s usr/bin "$root/bin"
-cp -L /lib/ld-linux-aarch64.so.1 /lib/aarch64-linux-gnu/libc.so.6 "$lib/"
-cp "$hook" "$root/usr/lib/libddnatv-hook.so"
+# shellcheck source=tools/hook-build/test/rootfs.sh
+. "$(dirname "$0")/rootfs.sh"
+make_root
 gcc -O2 -o "$root/usr/bin/ifaddrs-test" "$here/ifaddrs-test.c"
 gcc -O2 -static -DFILTER -o "$t/ifaddrs-filter" "$here/ifaddrs-test.c"
 
-fail=0
-preload=$root/usr/lib/libddnatv-hook.so
 # guest <막기> <할 일>: 훅 아래에서 (preload 를 비우면 훅 없이)
 guest() {
-  local filter=(); [ "$1" = none ] || filter=("$t/ifaddrs-filter" "$1")
-  env -i PATH=/usr/bin:/bin HOME=/root TMPDIR=/tmp DDNATV_ROOT="$root" DDNATV_REAL_EXE="$root/usr/bin/ifaddrs-test" \
-    LD_PRELOAD="$preload" GLIBC_TUNABLES=glibc.pthread.rseq=0 \
-    "${filter[@]}" "$lib/ld-linux-aarch64.so.1" --library-path "$lib" --argv0 ifaddrs-test "$root/usr/bin/ifaddrs-test" "$2" 2>&1 | sort
+  local wrap=(); [ "$1" = none ] || wrap=("$t/ifaddrs-filter" "$1")
+  in_guest /usr/bin/ifaddrs-test "$2" 2>&1 | sort
 }
 verdict() { # verdict <이름> <됐나(0)> <까닭>
   if [ "$2" = 0 ]; then echo "ok   $1"; else echo "FAIL $1"; printf '%s\n' "$3" | head -30 | sed 's/^/     | /'; fail=1; fi
@@ -107,5 +96,4 @@ rm "$root/etc/machine-id"
 
 rc=0; got=$(guest android memory) || rc=$?; verdict "되풀이해도 메모리가 늘지 않는다 (freeifaddrs·if_freenameindex 가 다 푼다)" "$rc" "$got"
 
-if [ "$fail" != 0 ]; then echo "ifaddrs-test: 실패" >&2; exit 1; fi
-echo "ifaddrs-test: 모두 통과"
+finish

@@ -14,17 +14,13 @@
 #   6. 가리는 묶기가 없으면 SD 카드(/storage/<이름>)가 보인다: 훅이 스스로 가리는 것은 폰 저장소뿐이라 우리가 가려야 하는 까닭
 # usage: tools/hook-build/test/phone-files-test.sh <libddnatv-hook.so>   (aarch64 리눅스)
 set -euo pipefail
-hook=$(realpath "${1:?libddnatv-hook.so}")
-[ "$(uname -m)" = aarch64 ] || { echo "aarch64 리눅스에서만 돈다 (지금: $(uname -m))" >&2; exit 1; }
-
-t=$(mktemp -d); trap 'rm -rf "$t"' EXIT
-files=$t/data/files; root=$files/linuxfs; lib=$root/usr/lib/aarch64-linux-gnu; phone=$t/phone; ns=$t/ns
+# shellcheck source=tools/hook-build/test/rootfs.sh
+. "$(dirname "$0")/rootfs.sh"
+files=$t/data/files; root=$files/linuxfs; phone=$t/phone; ns=$t/ns
 sd=/storage/emulated/0
 storage=$phone   # sd 자리에 무엇이 보이나
-mkdir -p "$lib" "$root/usr/bin" "$root/home/ubuntu" "$root/sdcard" "$phone/Download" "$phone/DCIM"
-ln -s usr/lib "$root/lib"; ln -s usr/bin "$root/bin"
-cp -L /lib/ld-linux-aarch64.so.1 /lib/aarch64-linux-gnu/libc.so.6 "$lib/"
-cp "$hook" "$root/usr/lib/libddnatv-hook.so"
+make_root
+mkdir -p "$root/home/ubuntu" "$root/sdcard" "$phone/Download" "$phone/DCIM"
 for p in tar cat cp rm; do
   cp -L "/usr/bin/$p" "$root/usr/bin/$p"
   ldd "/usr/bin/$p" | awk '$3 ~ /^\// { print $3 }' | while read -r so; do [ -e "$lib/${so##*/}" ] || cp -L "$so" "$lib/"; done
@@ -64,10 +60,8 @@ inside /usr/bin/test -f /sdcard/DCIM/photo.jpg || { echo "FAIL 폰의 이름이 
 
 # guest <묶기> <프로그램> <인자…>: 앱이 띄우는 방식(ld.so 로 직접, LD_PRELOAD 훅)
 guest() {
-  local binds=$1 p=$2; shift 2
-  inside /usr/bin/env -i -C "$root/home/ubuntu" PATH=/usr/bin HOME=/home/ubuntu DDNATV_ROOT="$root" DDNATV_REAL_EXE="$root/usr/bin/$p" DDNATV_BINDS="$binds" \
-    LD_PRELOAD="$root/usr/lib/libddnatv-hook.so" GLIBC_TUNABLES=glibc.pthread.rseq=0 \
-    "$lib/ld-linux-aarch64.so.1" --library-path "$lib" --argv0 "$p" "$root/usr/bin/$p" "$@"
+  local vars=(HOME=/home/ubuntu DDNATV_BINDS="$1") outer=(inside /usr/bin/env -C "$root/home/ubuntu")
+  in_guest "/usr/bin/$2" "${@:3}"
 }
 none=$files:$files
 hidden="$none|$root/sdcard:/sdcard|$root/storage:/storage"
@@ -75,7 +69,6 @@ shown="$none|$sd:$sd|$sd:/sdcard"
 backup=(--create --file=- --one-file-system --directory="$files" linuxfs)   # backup/GuestTar.createArgs 와 같은 뼈대
 list() { local b=$1; shift; guest "$b" tar "$@" 2>/dev/null | tar -tf - 2>/dev/null || true; }
 
-fail=0
 ok() { echo "ok   $1"; }
 bad() { echo "FAIL $1"; fail=1; }
 has() { if grep -q -- "$2" <<< "$3"; then ok "$1"; else bad "$1: '$2' 가 없음"; fi; }
@@ -110,4 +103,4 @@ cannot "권한이 거둬지면 링크로 쓰지 못한다" "$hidden" cp /home/ub
 cannot "권한이 거둬지면 링크 너머를 지우지 못한다" "$hidden" rm -r /home/ubuntu/Phone/DCIM
 cannot "묶기도 가리기도 없는 프로그램도 읽지 못한다" "$none" cat /sdcard/DCIM/photo.jpg
 [ "$(cd "$phone" && find . -type f -exec cat {} + | sort | tr '\n' ' ')" = "phone photo " ] || bad "폰의 파일이 바뀜"
-exit $fail
+finish
