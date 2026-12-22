@@ -686,6 +686,7 @@
 | `WorkerDoor` |  |  |  |  |
 | `WorkerJobs` |  |  |  |  |
 | `WorkerLimits` |  |  |  |  |
+| `WorkerLine` |  |  |  |  |
 | `WorkerOutputs` |  |  |  |  |
 | `WorkerRequest` |  |  |  |  |
 | `WorkerShell` |  |  |  |  |

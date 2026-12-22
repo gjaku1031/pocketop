@@ -24,7 +24,7 @@
    - 출력의 꼴은 셸 길의 것과 같다. 앱은 같은 코드로 읽는다 (`MemoryTrim.parse`, `SfDump`, `ShellUsage`).
 3. **문은 다른 상주의 문과 같은 방식이다** (`door.DoorAuth`): 127.0.0.1 TCP, 상대 소켓 uid 확인, 토큰 HMAC, 시한.
    - 토큰은 따로 만든다. 증명에 문의 이름(`worker`)을 섞어 다른 문에서 엿본 증명을 쓰지 못한다.
-   - 연결 하나에 부탁 하나다. 상주는 연결을 하나씩 받는다: 메모리 정리와 SF 덤프가 겹치지 않는다. `display-log` 와 `panel-off`·`panel-on`([ADR-0080](0080-phone-screen-off.md))만 부탁을 받은 뒤 차례를 넘기고 한다 (`DoorTurns`): 길면 6초와 11초라 그 사이의 화면 풀기를 막지 않게.
+   - 연결 하나에 부탁 하나다. 상주는 연결을 하나씩 받는다: 메모리 정리와 SF 덤프가 겹치지 않는다. `display-log` 와 `panel-off`·`panel-on`([ADR-0080](0080-phone-screen-off.md))만 부탁을 받은 뒤 차례를 넘기고 한다 (`DoorTurns`): 길면 6초와 11초라 그 사이의 화면 풀기를 막지 않게. 앱 쪽의 줄(`WorkerLine`)도 이 일들은 줄 밖에서 부탁한다.
 4. **일마다 횟수 한도가 있다** (`WorkerLimits`, 1분 창): `trim` 1번, `force`·`reset` 10번, `displays`·`scheduler` 30번, `usage` 45번, `who` 60번, `quit` 10번, `grant-secure`·`child-limit` 5번, `capability` 10번, `dex` 30번, `debug-flags` 20번, `display-log` 6번. 넘으면 `err limit` 으로 답하고 하지 않는다. 앱은 그때 셸 길로 다시 하지 않는다.
 5. **물러서기: 상주에 닿지 못하면 예전의 셸 길 그대로다.**
    - 기능마다 먼저 상주에게 맡긴다. 닿지 못한 경우(포트 파일 없음, 아무도 듣지 않음, 토큰이 다름, 다른 것이 답함)에만 셸 길로 간다. 메모리 정리는 `MemoryKeeper`, 기준 화면은 `PacesetterFlow`, 사용량은 `UsageSampler` 다.

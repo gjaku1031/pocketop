@@ -1779,6 +1779,7 @@
     <string name="phone_dark_dim_usb_off">어둡게 (USB 디버깅 꺼짐)</string>
     <string name="phone_dark_dim_usb_unknown">어둡게 (USB 디버깅 확인 안 됨)</string>
     <string name="phone_dark_dim_calls">어둡게 (전화 상태를 읽지 못함)</string>
+    <string name="phone_dark_unconfirmed">켜는 중 (켜졌는지 확인 안 됨)</string>
     <string name="settings_phone_screen_usb_off">USB 디버깅 꺼짐 — 어둡게만</string>
     <string name="settings_phone_screen_usb_unknown">USB 디버깅 확인 안 됨 — 어둡게만</string>
 </resources>

@@ -40,8 +40,6 @@ public final class ShellWorker {
     /** 띄운 뒤 문이 열리기를 기다리는 횟수와 간격 */
     private static final int WAIT_TRIES = 6;
     private static final long WAIT_MS = 500;
-    /** 잇달아 이만큼 바쁘다고 하면({@link WorkerDoor#BUSY}) 닿지 않은 것으로 본다: 포트를 잡고 답하지 않는 것에 셸 길을 막히지 않게 */
-    static final int BUSY_LIMIT = 3;
     /** 끝낼 때 바쁘다고 하면 이만큼 쉬고 한 번 더 */
     private static final long QUIT_RETRY_MS = 3_000;
 
@@ -74,10 +72,7 @@ public final class ShellWorker {
     private volatile boolean quitting;
     /** Pocketop 종료가 시작됐다: 마지막 풀기에는 맡기지만 다시 띄우지는 않는다 (리뷰 셋째 확인 3) */
     private volatile boolean ending;
-    /** 잇달아 바쁘다고 한 횟수 */
-    private int busies;
-    /** 상주가 떠 있지만 답하지 않는다 (바쁨이 잇달았다) */
-    private volatile boolean stuck;
+    private final WorkerLine line = new WorkerLine(r -> WorkerDoor.call(DoorAuth.readPort(WorkerDoor.PORT_FILE), side(), r));
     private boolean following;
 
     private ShellWorker(Context c) {
@@ -149,17 +144,6 @@ public final class ShellWorker {
     public void endingStarts() { ending = true; }
 
     /**
-     * 바쁨이 잇달면 닿지 않은 것으로 바꾼다.
-     *
-     * @param reply  문의 답
-     * @param busies 이 답 앞에 잇달아 바쁘다고 한 횟수
-     * @return 셈에 쓸 답 ({@link #BUSY_LIMIT} 번째 바쁨이면 닿지 않음)
-     */
-    static WorkerDoor.Reply judge(WorkerDoor.Reply reply, int busies) {
-        return reply.busy() && busies + 1 >= BUSY_LIMIT ? WorkerDoor.Reply.unreached("일꾼 상주가 잇달아 답하지 않음") : reply;
-    }
-
-    /**
      * 상주에게 일 하나를 맡긴다. 막히며 돈다: 뒷 스레드에서만.
      *
      * @param r 부탁
@@ -179,10 +163,8 @@ public final class ShellWorker {
      */
     public String debugFlags() {
         if (refusal(quitting, use(), false) != null) return null;
-        synchronized (this) {
-            WorkerDoor.Reply r = WorkerDoor.call(DoorAuth.readPort(WorkerDoor.PORT_FILE), side(), WorkerRequest.of(WorkerVerb.DEBUG_FLAGS));
-            return r.ok() ? r.out() : null;
-        }
+        WorkerDoor.Reply r = line.peek(WorkerRequest.of(WorkerVerb.DEBUG_FLAGS));
+        return r.ok() ? r.out() : null;
     }
 
     /**
@@ -193,7 +175,7 @@ public final class ShellWorker {
      */
     public WorkerDoor.Reply displayLog() {
         String no = refusal(quitting, use(), false);
-        return no != null ? WorkerDoor.Reply.unreached(no) : WorkerDoor.call(DoorAuth.readPort(WorkerDoor.PORT_FILE), side(), WorkerRequest.of(WorkerVerb.DISPLAY_LOG));
+        return no != null ? WorkerDoor.Reply.unreached(no) : line.call(WorkerRequest.of(WorkerVerb.DISPLAY_LOG));
     }
 
     /**
@@ -251,16 +233,9 @@ public final class ShellWorker {
     public WorkerDoor.Reply callToRelease(WorkerRequest r) {
         String no = refusal(quitting, true, true);
         if (no != null) return WorkerDoor.Reply.unreached(no);
-        WorkerDoor.Reply reply;
-        // 앱 안의 부탁도 줄 세운다: 상주는 연결을 하나씩 받으므로, 겹쳐 보내면 뒤의 것이 바쁨이 될 뿐이다. 바쁨은 남(게스트)이 쓰는 동안에만 난다
-        synchronized (this) {
-            WorkerDoor.Reply raw = WorkerDoor.call(DoorAuth.readPort(WorkerDoor.PORT_FILE), side(), r);
-            reply = judge(raw, busies);
-            busies = reply.busy() ? busies + 1 : 0;
-            // 바쁨이 잇달아 닿지 않음으로 내렸다: 상주는 떠 있지만 멈췄다. 다시 띄울 때 먼저 내린다 (같은 인자의 새것은 쌍둥이로 보고 물러나므로)
-            if (raw.reached()) stuck = !reply.reached();
-        }
-        seen(reply.reached());
+        WorkerDoor.Reply reply = line.call(r);
+        // 줄 밖의 바쁨은 살아 있는지에 대해 말하지 않는다: 멈춘 상주로 내린 판단을 뒤집지 않게
+        if (!r.verb().yields() || !reply.busy()) seen(reply.reached());
         return reply;
     }
 
@@ -314,7 +289,7 @@ public final class ShellWorker {
                 Log.i(TAG, why + ": 일꾼 상주가 떠 있음 (셸에 붙지 않음)");
                 return;
             }
-            boolean replace = stuck;
+            boolean replace = line.stuck();
             PhoneCommand.Result r = PhoneCommand.run(app, WorkerShell.launch(replace, apk(), app.getPackageName(), android.os.Process.myUid()), SHELL_MS);
             String died = r.ran() ? io.github.gjaku1031.pocketop.pacesetter.EarlyExit.of(r.out()) : null;
             if (died != null) Log.w(TAG, why + ": 일꾼 상주를 " + died);

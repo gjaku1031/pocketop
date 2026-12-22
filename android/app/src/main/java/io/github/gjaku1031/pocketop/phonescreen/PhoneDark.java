@@ -22,6 +22,8 @@ public final class PhoneDark {
     static final long BRIGHT_MS = 3_000;
     /** 켜기를 다시 부탁하는 사이 (처음, 끝) */
     static final long AGAIN_MS = 2_000, AGAIN_MAX_MS = 60_000;
+    /** 켤 길이 있는지 모르는 것이 이만큼 이어지면 켠다: 앱이 무선 디버깅을 끄는 순간처럼 잠깐 모르게 된 것은 상주가 곧 다시 답한다 */
+    static final long UNSURE_MS = 10_000;
     /** 이만큼 잇달아 켜지 못하면 사용자에게 할 일을 알린다 */
     static final int STUCK = 3;
     private static final long MINUTE_MS = 60_000;
@@ -185,6 +187,17 @@ public final class PhoneDark {
     private boolean asked, waiting;
     private int fails;
     private long againAt;
+    /** 켤 길이 있는지 모르게 된 때, 알면 -1 */
+    private long unsureSince = -1;
+    /** 답을 아직 받지 못한 끄기 부탁이 있다. 그 뒤의 켜기에 밀렸어도 늦게 꺼질 수 있다 */
+    private int offAsk;
+    private boolean offOut;
+    /** 안드로이드가 폰 화면의 전원을 내린 것을 보았다 */
+    private boolean androidOff;
+    /** 끄기가 모두 끝난 뒤에 안드로이드가 전원을 내렸다 올렸다 */
+    private boolean androidLit;
+    /** 그것을 믿은 때. 이보다 앞에 적힌 꺼짐은 옛것이다 */
+    private long provenAt = -1;
 
     /**
      * 만든다. 켜진 상태에서 시작하되, 앞의 앱 프로세스가 꺼 둔 패널이 남아 있으면 켜졌다는 확인이 올 때까지 켜 달라고 한다.
@@ -205,6 +218,9 @@ public final class PhoneDark {
 
     /** @return 켰지만 패널이 켜졌다는 확인을 기다린다 */
     public boolean turningOn() { return mode == Mode.LIT && maybeOff; }
+
+    /** @return 켜 달라고 했지만 켜졌다는 확인을 받지 못했다: 켜졌는지 모른다 */
+    public boolean unconfirmed() { return turningOn() && fails > 0; }
 
     /** @return 부탁의 답을 기다리지 않는다 */
     public boolean quiet() { return !waiting; }
@@ -263,11 +279,27 @@ public final class PhoneDark {
 
     /**
      * 안드로이드가 폰 화면을 껐다가 다시 켰다고 한다. 패널이 켜졌다는 뜻은 아니다: 꺼지는 그림이 도는 사이(0.4초) 깨어나면 안드로이드는 패널에
-     * 손대지 않는다. 그래서 켜졌다는 확인이 없으면 바로 다시 부탁한다.
+     * 손대지 않는다. 그래서 켜졌다는 확인({@link #display} 도 확인이다)이 없으면 바로 다시 부탁한다.
      */
     public void cycled() {
+        look();
         if (mode != Mode.LIT || !maybeOff || waiting) return;
         send(true);
+        look();
+    }
+
+    /**
+     * 안드로이드가 아는 폰 화면의 전원 ({@code Display.getState}). 방송과 달리 꺼지는 그림이 끝나 전원을 정말 내릴 때 바뀌고, 다시 올릴 때 SF 에도
+     * 켜라고 한다. 그래서 내렸다 올린 것은 패널이 켜졌다는 확인이다: 셸이 모두 죽어 물을 데가 없을 때 쓴다.
+     *
+     * @param on 켜짐
+     */
+    public void display(boolean on) {
+        if (on == !androidOff) return;
+        androidOff = !on;
+        if (!on) return;
+        androidLit = asked && !offOut;
+        busyAt = port.now();   // 사람이 막 켰다: 저절로 끄기는 지금부터 센다
         look();
     }
 
@@ -278,6 +310,7 @@ public final class PhoneDark {
      * @param r 답
      */
     public void answer(int n, Panel r) {
+        if (n == offAsk) offOut = false;
         if (n != ask || !waiting) return;
         waiting = false;
         if (asked) {
@@ -285,6 +318,8 @@ public final class PhoneDark {
             maybeOff |= r == Panel.UNKNOWN || darkOnFile();
             if (r == Panel.DONE || r == Panel.LIT) lit();
             else if (maybeOff) failed(r);
+            // 상주가 보고도 켜졌다고 하지 못했다: 안드로이드의 소식보다 이것이 맞다
+            if (r == Panel.UNKNOWN) androidLit = false;
         } else {
             port.log("패널 끄기 → " + r);
             if (mode == Mode.DIM) {
@@ -304,7 +339,7 @@ public final class PhoneDark {
         long now = port.now();
         if (mode != Mode.LIT) {
             Why why = why(f);
-            if (why == null && mode == Mode.OFF) why = f.bar() != null ? Why.UNSURE : guard(now);
+            if (why == null && mode == Mode.OFF) why = unsure(f.bar(), now) ? Why.UNSURE : guard(now);
             if (why != null) {
                 light(why);
                 return;
@@ -312,6 +347,12 @@ public final class PhoneDark {
             again(now);
             port.lookIn(DARK_LOOK_MS);
             return;
+        }
+        if (maybeOff && androidLit && !waiting && !guarded(now)) {
+            port.log("안드로이드가 폰 화면을 껐다 켬: 켜짐으로 봄");
+            provenAt = now;
+            lit();
+            port.changed();
         }
         if (maybeOff) {
             if (now - litAt >= BRIGHT_MS) bright();
@@ -344,6 +385,7 @@ public final class PhoneDark {
         port.cover(true);
         port.dim(true);
         fails = 0;
+        unsureSince = -1;
         if (f.bar() == null) {
             wasMaybeOff = maybeOff;
             maybeOff = true;
@@ -382,7 +424,20 @@ public final class PhoneDark {
     /** 상태 파일에 꺼짐이 남아 있다. 폰을 다시 켜기 전에 적은 것(앞날의 시각)은 세지 않는다 */
     private boolean darkOnFile() {
         PanelState s = port.guard();
-        return s != null && s.dark() && s.at() <= port.now();
+        return s != null && s.dark() && s.at() <= port.now() && s.at() > provenAt;
+    }
+
+    /** 지킴이가 살아 꺼짐을 적고 있다: 켜지면 지킴이가 보고 적는다 */
+    private boolean guarded(long now) {
+        PanelState s = port.guard();
+        return s != null && s.dark() && s.fresh(now);
+    }
+
+    /** 켤 길이 없거나, 있는지 모르는 것이 이어졌다 */
+    private boolean unsure(Panel bar, long now) {
+        if (bar == null) unsureSince = -1;
+        else if (unsureSince < 0) unsureSince = now;
+        return bar == Panel.USB_OFF || bar != null && now - unsureSince >= UNSURE_MS;
     }
 
     private static Why why(Facts f) {
@@ -410,6 +465,11 @@ public final class PhoneDark {
         ask++;
         asked = on;
         waiting = true;
+        if (!on) {
+            offAsk = ask;
+            offOut = true;
+            androidLit = false;
+        }
         port.panel(ask, on);
     }
 

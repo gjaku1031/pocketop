@@ -5,6 +5,7 @@ import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
+import android.hardware.display.DisplayManager;
 import android.media.AudioAttributes;
 import android.media.AudioManager;
 import android.media.AudioPlaybackConfiguration;
@@ -13,6 +14,7 @@ import android.os.Looper;
 import android.os.SystemClock;
 import android.telephony.TelephonyManager;
 import android.util.Log;
+import android.view.Display;
 
 import io.github.gjaku1031.pocketop.capability.Api;
 import io.github.gjaku1031.pocketop.pacesetter.DebugFlag;
@@ -99,6 +101,7 @@ public final class PhoneDarkFeed {
     private final AudioManager audio;
     private final TelephonyManager phone;
     private final AlarmManager alarms;
+    private final DisplayManager displays;
     private final PocketopSettings settings;
     /** 부탁은 보낸 차례대로: 켜기가 끄기를 앞지르지 않게 */
     private final ExecutorService asks = Executors.newSingleThreadExecutor(r -> {
@@ -118,6 +121,7 @@ public final class PhoneDarkFeed {
         audio = app.getSystemService(AudioManager.class);
         phone = app.getSystemService(TelephonyManager.class);
         alarms = app.getSystemService(AlarmManager.class);
+        displays = app.getSystemService(DisplayManager.class);
         settings = new PocketopSettings(app);
         dark = new PhoneDark(new Hands());
         monitor.listen(this::look);
@@ -129,6 +133,11 @@ public final class PhoneDarkFeed {
                 else dark.cycled();
             }
         }, f);
+        displays.registerDisplayListener(new DisplayManager.DisplayListener() {
+            @Override public void onDisplayAdded(int id) { }
+            @Override public void onDisplayRemoved(int id) { }
+            @Override public void onDisplayChanged(int id) { if (id == Display.DEFAULT_DISPLAY) display(); }
+        }, main);
         if (Api.android12()) audio.addOnModeChangedListener(main::post, m -> look());   // 안드로이드 11 은 look 때마다 읽는 것으로 안다
     }
 
@@ -159,6 +168,14 @@ public final class PhoneDarkFeed {
 
     /** 무엇인가 바뀌었다: 켤지 끌지 다시 본다 */
     public void look() { dark.look(); }
+
+    /** 폰 화면의 전원을 안드로이드가 어떻게 아는지 알린다. AOD 도 전원을 새로 정한 것이라 꺼짐과 같다 */
+    private void display() {
+        Display d = displays.getDisplay(Display.DEFAULT_DISPLAY);
+        int state = d == null ? Display.STATE_UNKNOWN : d.getState();
+        if (state == Display.STATE_ON) dark.display(true);
+        else if (state == Display.STATE_OFF || state == Display.STATE_DOZE || state == Display.STATE_DOZE_SUSPEND) dark.display(false);
+    }
 
     /**
      * 상태가 바뀔 때 부를 것을 단다 (메인 스레드에서 부른다).
