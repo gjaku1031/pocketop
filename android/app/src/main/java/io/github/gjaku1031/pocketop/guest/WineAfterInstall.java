@@ -61,7 +61,7 @@ final class WineAfterInstall implements AfterInstall {
 
     @Override public void release() { hold.end(); }
 
-    @Override public void jobEnded(GuestInstall.Job ended) {
+    @Override public void jobEnded(GuestInstall.Job ended, String failure) {
         if (state.jobEnded(ended == job())) port.thread(this::check, "pocketop-wine-finish");
     }
 

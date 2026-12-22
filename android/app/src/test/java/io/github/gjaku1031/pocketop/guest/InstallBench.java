@@ -57,6 +57,8 @@ final class InstallBench implements InstallPort, GuestInstall.DesktopGate {
     boolean videoDecode;
     /** 이어지는 소켓. 없으면 null */
     File listening;
+    /** 소켓에 잇기가 돌아오지 않는다: 듣는 쪽이 멈췄다 */
+    boolean linkHangs;
     /** 데스크톱이 돌고 있다고 답할 남은 횟수 */
     int desktopLooks;
     long clock, slept, laterMs;
@@ -225,7 +227,15 @@ final class InstallBench implements InstallPort, GuestInstall.DesktopGate {
     @Override public long now() { return clock; }
     @Override public void sleep(long ms) { slept += ms; }
     @Override public void later(Runnable r, long ms) { laterMs = ms; later.add(r); }
-    @Override public void thread(Runnable r, String name) { mark("thread " + name); threads.add(r); }
+    @Override public void thread(Runnable r, String name) {
+        // 잇기는 부른 쪽이 기다린다: 쌓아 두면 기한까지 멈춘다
+        if (name.equals("pocketop-video-link")) {
+            if (!linkHangs) r.run();
+            return;
+        }
+        mark("thread " + name);
+        threads.add(r);
+    }
 
     // ---- DesktopGate ----
     @Override public void close(Job why) { mark("close " + why); }

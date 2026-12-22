@@ -26,8 +26,8 @@ final class VideoDecodeAfterInstall implements AfterInstall {
     private final AtomicBoolean fetching = new AtomicBoolean();
     /** 받는 동안 다시 보라고 했다: 받는 폴더를 건드리지 않게 받기가 끝난 뒤에 본다 */
     private final AtomicBoolean again = new AtomicBoolean();
-    /** 지난번에 실패했다: 제 일이 끝났다고 바로 되풀이하지 않는다 */
-    private volatile boolean failed;
+    /** 부품 일을 시작하려 했는데 줄이 차 있었다: 그 일이 끝나면 다시 본다. this 잠금 안에서 */
+    private boolean refused;
 
     VideoDecodeAfterInstall(GuestInstall install, InstallPort port) {
         this.install = install;
@@ -65,7 +65,6 @@ final class VideoDecodeAfterInstall implements AfterInstall {
         }
         install.spawn(() -> {
             try {
-                failed = false;
                 if (wanted) {
                     note = ShownText.of(R.string.video_decode_getting)::get;
                     Fetch.prune(downloads(), GuestManifest.VIDEO_DECODE);
@@ -73,13 +72,21 @@ final class VideoDecodeAfterInstall implements AfterInstall {
                 } else if (port.desktopRunning()) {
                     return;   // 다시 띄울 때 지운다 (VideoDecode.tidy)
                 }
-                if (!install.start(new JobRecord(job(), false, 1)) && wanted) note = ShownText.of(R.string.video_decode_busy)::get;
+                if (!start() && wanted) note = ShownText.of(R.string.video_decode_busy)::get;
             } catch (IOException | RuntimeException e) {
-                failed(e);
+                Log.w(TAG, "영상 해독 부품을 받지 못함: CPU 로 풀고 다음에 다시", e);
+                failed(FailureText.text(e));
             } finally {
                 checked(wanted);
             }
         });
+    }
+
+    /** 끝난 일이 {@link #refused} 를 읽는 것과 엇갈리지 않게 한 잠금 안에서. @return 시작했다 */
+    private synchronized boolean start() {
+        boolean started = install.start(new JobRecord(job(), false, 1));
+        if (!started) refused = true;
+        return started;
     }
 
     /** 한 번의 확인이 끝났다. 그 사이에 다시 보라고 했거나 스위치가 바뀌었으면 그 확인은 막혔으니 이어서 본다 */
@@ -99,29 +106,32 @@ final class VideoDecodeAfterInstall implements AfterInstall {
         }
         File zip = zip();
         if (!zip.isFile()) return;   // 끊긴 일을 이어서 하는데 받은 것이 없다: 이어지는 check 가 받는다
-        try {
-            install.step(ShownText.of(R.string.video_decode_installing));
-            VideoDecode.install(zip, root);
-        } catch (IOException | RuntimeException e) {
-            failed(e);
-            throw e;
-        }
+        install.step(ShownText.of(R.string.video_decode_installing));
+        VideoDecode.install(zip, root);
         note = null;
         dropDownloads();
         Log.i(TAG, "영상 해독 부품을 놓음: " + GuestManifest.VIDEO_DECODE.name);
     }
 
-    @Override public void jobEnded(GuestInstall.Job ended) {
-        // 데스크톱이 이제 깔렸거나, 받아 놓고 줄을 기다렸거나, 제 일이 도는 동안 스위치가 바뀌었다
-        if (LinuxRuntime.available() && todo() && !(ended == job() && failed)) port.thread(this::check, "pocketop-video-check");
+    /**
+     * 데스크톱이 이제 깔렸거나, 받아 놓고 줄을 기다렸거나, 제 일이 도는 동안 스위치가 바뀌었으면 다시 본다.
+     * 제 일이 실패했으면 까닭이 무엇이든 (기록을 쓰지 못한 것처럼 {@link #run} 에 오지 못한 것도) 바로 되풀이하지 않는다: 까닭이 그대로라 끝없이 돈다.
+     * 다른 우분투 일이 끝났을 때, 스위치를 다시 만졌을 때, 앱이 다시 뜰 때 다시 한다
+     */
+    @Override public void jobEnded(GuestInstall.Job ended, String failure) {
+        boolean asked;
+        synchronized (this) {
+            asked = refused;
+            refused = false;
+        }
+        if (ended == job() && failure != null) {
+            if (port.videoDecode()) failed(failure);
+            if (!asked) return;
+        }
+        if (LinuxRuntime.available() && todo()) port.thread(this::check, "pocketop-video-check");
     }
 
-    private void failed(Exception e) {
-        failed = true;
-        String why = FailureText.text(e);
-        note = ShownText.of(R.string.video_decode_failed, why)::get;
-        Log.w(TAG, "영상 해독 부품을 놓지 못함: CPU 로 풀고 다음에 다시", e);
-    }
+    private void failed(String why) { note = ShownText.of(R.string.video_decode_failed, why)::get; }
 
     private void dropDownloads() {
         try {

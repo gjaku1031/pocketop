@@ -2,6 +2,7 @@ package io.github.gjaku1031.pocketop.screen.settings;
 
 import io.github.gjaku1031.pocketop.screen.phone.MonitorSummary;
 import io.github.gjaku1031.pocketop.R;
+import io.github.gjaku1031.pocketop.guest.VideoDecode;
 import io.github.gjaku1031.pocketop.pacesetter.Known;
 import io.github.gjaku1031.pocketop.pacesetter.MonitorPacesetter.Pairing;
 import io.github.gjaku1031.pocketop.pacesetter.PacesetterStatus;
@@ -263,8 +264,10 @@ public final class SettingsPage {
         Row r = toggle(PocketopSettings.VIDEO_DECODE, v);
         String info = Texts.get(R.string.settings_video_decode_sub);
         if (!v.ubuntu.videoDecode()) return new Row(VIDEO_UNABLE, Kind.INFO, r.label, Texts.get(R.string.settings_video_decode_unable), null, false).explain(info);
-        String note = r.on ? v.ubuntu.videoNote() : null;
-        return new Row(r.id, r.kind, r.label, null, note == null ? null : Texts.get(R.string.settings_video_decode_waiting), r.on).explain(note == null ? info : note + "\n\n" + info);
+        VideoDecode.Note note = r.on ? v.ubuntu.videoNote() : null;
+        if (note == null) return new Row(r.id, r.kind, r.label, null, null, r.on).explain(info);
+        String sub = Texts.get(note.checking() ? R.string.settings_video_decode_checking : R.string.settings_video_decode_waiting);
+        return new Row(r.id, r.kind, r.label, null, sub, r.on).explain(note.text() + "\n\n" + info);
     }
 
     private static void connection(List<Row> out, Values v) {

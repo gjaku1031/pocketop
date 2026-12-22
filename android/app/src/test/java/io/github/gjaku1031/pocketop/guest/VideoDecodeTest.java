@@ -55,6 +55,12 @@ class VideoDecodeTest {
         return zip;
     }
 
+    /** 뒤에서 확인할 것까지 마친 글 */
+    private String note() {
+        VideoDecode.Note n = b.gi.videoDecodeNote(true);
+        return n == null ? null : n.text();
+    }
+
     private void check() {
         b.gi.checksAfterStart();
         b.drain();
@@ -82,7 +88,7 @@ class VideoDecodeTest {
         assertEquals(List.of("take VIDEO_DECODE", "free"), b.events);
         assertTrue(VideoDecode.installed(b.root) && VideoDecode.daemon(b.root).canExecute());
         assertFalse(zip.getParentFile().exists());
-        assertNull(b.gi.videoDecodeNote());
+        assertNull(note());
         b.take();
         check();
         assertEquals(List.of(), b.events, "이미 있으면 다시 하지 않는다");
@@ -106,12 +112,11 @@ class VideoDecodeTest {
         assertTrue(b.gi.start(Job.DESKTOP_REMOVE, false));
         Runnable other = b.worker.poll();
         check();
-        assertEquals(Texts.get(R.string.video_decode_busy), b.gi.videoDecodeNote());
+        assertEquals(Texts.get(R.string.video_decode_busy), note());
         other.run();
-        while (!b.threads.isEmpty()) b.threads.poll().run();
-        b.drain();
+        started();
         assertTrue(VideoDecode.installed(b.root));
-        assertNull(b.gi.videoDecodeNote());
+        assertNull(note());
     }
 
     @Test void 줄을_기다리는_사이에_끄면_놓지_않는다() throws IOException {
@@ -146,20 +151,20 @@ class VideoDecodeTest {
     @Test void 도는_데스크톱의_데몬에_이어질_때만_된다고_한다() throws IOException {
         on();
         Files.createDirectories(new File(files, "gui").toPath());
-        assertNull(b.gi.videoDecodeNote(), "데스크톱이 꺼져 있다");
+        assertNull(note(), "데스크톱이 꺼져 있다");
         VideoDecode.desktopState(files, VideoDecode.IN_USE);
         b.listening = new File(files, ".wayland-rt/video-decode");   // 데몬은 살아 있는데 드라이버가 여는 곳이 아니다
-        assertEquals(Texts.get(R.string.video_decode_no_answer), b.gi.videoDecodeNote());
+        assertEquals(Texts.get(R.string.video_decode_no_answer), note());
         b.listening = VideoDecode.socket();
-        assertNull(b.gi.videoDecodeNote());
+        assertNull(note());
         b.listening = null;
         VideoDecode.desktopState(files, "126");
-        assertEquals(Texts.get(R.string.video_decode_failing, "126"), b.gi.videoDecodeNote());
+        assertEquals(Texts.get(R.string.video_decode_failing, "126"), note());
         b.videoDecode = false;
-        assertNull(b.gi.videoDecodeNote());
+        assertNull(note());
         b.videoDecode = true;
         VideoDecode.desktopState(files, null);
-        assertNull(b.gi.videoDecodeNote());
+        assertNull(note());
     }
 
     @Test void 켜_둔_채_데스크톱을_깔면_그_일이_끝난_뒤에_놓는다() throws IOException {
@@ -172,19 +177,11 @@ class VideoDecodeTest {
         Runnable other = b.worker.poll();
         b.put("usr/bin/startplasma-wayland", "x");
         downloaded();
-        assertEquals(Texts.get(R.string.video_decode_missing), b.gi.videoDecodeNote());
+        assertEquals(Texts.get(R.string.video_decode_missing), note());
         other.run();
-        later();
+        started();
         assertTrue(VideoDecode.installed(b.root));
-        assertNull(b.gi.videoDecodeNote());
-    }
-
-    /** 뒤로 시킨 일을 다 돌린다 */
-    private void later() {
-        while (!b.threads.isEmpty() || !b.worker.isEmpty()) {
-            while (!b.threads.isEmpty()) b.threads.poll().run();
-            b.drain();
-        }
+        assertNull(note());
     }
 
     @Test void 받는_중에_껐다_켜도_받던_것을_지우지_않고_놓는다() throws IOException {
@@ -197,9 +194,9 @@ class VideoDecodeTest {
         assertTrue(zip.isFile(), "도는 받기의 폴더를 건드리지 않는다");
         b.videoDecode = true;
         b.gi.videoDecodeChanged();
-        later();
+        started();
         assertTrue(VideoDecode.installed(b.root));
-        assertNull(b.gi.videoDecodeNote());
+        assertNull(note());
     }
 
     @Test void 놓다_실패해도_바로_되풀이하지_않고_다른_일이_끝나면_다시_한다() throws IOException {
@@ -208,13 +205,132 @@ class VideoDecodeTest {
         zip(zip, "termux-va");   // 드라이버가 없다
         InstallBench.fill(zip, GuestManifest.VIDEO_DECODE.size);
         b.gi.checksAfterStart();
-        later();
+        started();
         assertFalse(VideoDecode.installed(b.root));
-        assertTrue(b.gi.videoDecodeNote() != null);
+        assertTrue(note() != null);
         downloaded();
         assertTrue(b.gi.start(Job.DESKTOP_REMOVE, false));
-        later();
+        started();
         assertTrue(VideoDecode.installed(b.root));
+    }
+
+    /** 뒤로 시킨 일을 걸음마다 세며 돌린다. 끝나지 않으면 진다. @return 부품 일을 시작한 수 */
+    private long started() {
+        for (int steps = 0; !b.threads.isEmpty() || !b.worker.isEmpty(); steps++) {
+            assertTrue(steps < 50, "쉬지 않고 되풀이한다: " + b.events);
+            (b.threads.isEmpty() ? b.worker : b.threads).poll().run();
+        }
+        return b.take().stream().filter("take VIDEO_DECODE"::equals).count();
+    }
+
+    /** 일의 기록을 쓰지 못한다 (저장 공간이 0 일 때처럼): 부품 일의 몸통에 오지도 못하고 실패한다 */
+    private Path unwritable() throws IOException {
+        Path record = files.toPath().resolve("guest-install.job.new");
+        Files.createDirectories(record.resolve("x"));
+        return record;
+    }
+
+    private static void writable(Path record) throws IOException {
+        Files.delete(record.resolve("x"));
+        Files.delete(record);
+    }
+
+    @Test void 기록을_쓰지_못해_실패해도_되풀이하지_않고_앱이_다시_뜨면_한다() throws IOException {
+        b.videoDecode = true;
+        downloaded();
+        Path record = unwritable();
+        b.gi.checksAfterStart();
+        assertEquals(1, started());
+        assertTrue(note().startsWith("영상 해독 부품을 설치하지 못함"), note());
+        writable(record);
+        b.restart();
+        b.gi.checksAfterStart();
+        assertEquals(1, started());
+        assertTrue(VideoDecode.installed(b.root));
+    }
+
+    @Test void 실패한_뒤_다른_일이_끝나면_한_번만_다시_한다() throws IOException {
+        b.videoDecode = true;
+        downloaded();
+        Path record = unwritable();
+        b.oldKwin();   // KWin 도 할 일이 남아 서로 부르기 쉬운 때
+        b.gi.checksAfterStart();
+        started();
+        assertTrue(b.gi.start(Job.DESKTOP_REMOVE, false));
+        assertEquals(1, started());
+        writable(record);
+        assertTrue(b.gi.start(Job.DESKTOP_REMOVE, false));
+        assertEquals(1, started());
+        assertTrue(VideoDecode.installed(b.root));
+    }
+
+    @Test void 끈_뒤_지우지_못해도_되풀이하지_않고_스위치를_다시_만지면_한다() throws IOException {
+        on();
+        b.videoDecode = false;
+        File kept = dir().getParentFile();   // 지우는 쪽은 제 안의 권한은 고치고 지운다: 그 위를 막는다
+        assertTrue(kept.setWritable(false));
+        try {
+            org.junit.jupiter.api.Assumptions.assumeFalse(kept.canWrite(), "root 로 돌면 막을 수 없다");
+            b.gi.videoDecodeChanged();
+            assertEquals(1, started());
+            assertTrue(dir().exists());
+            assertTrue(b.work.failed() != null, "설정에 실패가 보인다");
+        } finally {
+            kept.setWritable(true);
+        }
+        b.gi.videoDecodeChanged();
+        assertEquals(1, started());
+        assertFalse(dir().exists());
+    }
+
+    @Test void 실패하는_일이_도는_동안_스위치를_만졌으면_그_뜻대로_한_번_더_본다() throws IOException {
+        b.videoDecode = true;
+        downloaded();
+        Path record = unwritable();
+        b.gi.checksAfterStart();
+        b.worker.poll().run();   // 받았고 일이 줄에 섰다
+        b.gi.videoDecodeChanged();
+        while (!b.threads.isEmpty()) b.threads.poll().run();
+        Runnable failing = b.worker.poll();
+        b.worker.poll().run();   // 다시 만진 것의 확인: 줄이 차 있다
+        failing.run();
+        writable(record);
+        started();
+        assertTrue(VideoDecode.installed(b.root));
+    }
+
+    @Test void 화면은_기다리지_않고_답이_오기_전에는_확인하는_중이라고_한다() throws IOException {
+        on();
+        Files.createDirectories(new File(files, "gui").toPath());
+        VideoDecode.desktopState(files, VideoDecode.IN_USE);
+        File state = new File(files, "gui/video-decode.state");
+        assertTrue(state.setLastModified(1_000_000));
+        int[] told = {0};
+        b.gi.addListener(() -> told[0]++);
+        b.listening = VideoDecode.socket();
+        assertTrue(b.gi.videoDecodeNote().checking());
+        assertEquals(Texts.get(R.string.video_decode_checking), b.gi.videoDecodeNote().text());
+        assertEquals(1, b.threads.size(), "한 번에 하나만 묻는다");
+        b.threads.poll().run();
+        assertEquals(1, told[0], "답이 왔다고 알린다");
+        assertNull(b.gi.videoDecodeNote());
+        assertTrue(b.threads.isEmpty(), "방금 안 답은 다시 묻지 않는다");
+        b.listening = null;
+        b.clock += VideoDecodeLink.FRESH_MS;
+        b.gi.videoDecodeNote();
+        b.threads.poll().run();
+        assertEquals(2, told[0]);
+        assertEquals(new VideoDecode.Note(Texts.get(R.string.video_decode_no_answer), false), b.gi.videoDecodeNote());
+        assertTrue(state.setLastModified(2_000_000));
+        assertTrue(b.gi.videoDecodeNote().checking(), "새로 뜬 데스크톱에 앞의 답을 쓰지 않는다");
+    }
+
+    @Test void 데몬이_멈춰_이어지기가_돌아오지_않아도_기한_뒤에_답한다() throws IOException {
+        on();
+        Files.createDirectories(new File(files, "gui").toPath());
+        VideoDecode.desktopState(files, VideoDecode.IN_USE);
+        b.linkHangs = true;
+        assertEquals(Texts.get(R.string.video_decode_no_answer), org.junit.jupiter.api.Assertions.assertTimeoutPreemptively(java.time.Duration.ofSeconds(20), this::note));
     }
 
     @Test void 드라이버는_데몬이_듣는_그_소켓을_연다() {

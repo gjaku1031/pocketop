@@ -35,7 +35,7 @@ class SettingsPageTest {
     private static final SettingsUbuntu.Ubuntu VIDEO = video(true, null);
 
     private static SettingsUbuntu.Ubuntu video(boolean can, String note) {
-        return new SettingsUbuntu.Ubuntu(true, "26.04.1", 1, false, true, true, true, null, false, null, null, "", null, can, note);
+        return new SettingsUbuntu.Ubuntu(true, "26.04.1", 1, false, true, true, true, null, false, null, null, "", null, can, note == null ? null : new io.github.gjaku1031.pocketop.guest.VideoDecode.Note(note, note.equals("확인")));
     }
 
     @Test void 영상_해독은_확인한_폰에서만_스위치이고_못_쓰는_동안_그렇다고_보인다() {
@@ -46,6 +46,8 @@ class SettingsPageTest {
         Row on = row("videoDecode", values(Map.of("videoDecode", "on"), false, false, c, video(true, "받는 중")));
         assertEquals("지금은 영상을 CPU로 해독", on.sub());
         assertTrue(on.info().startsWith("받는 중\n\n"), on.info());
+        Row checking = row("videoDecode", values(Map.of("videoDecode", "on"), false, false, c, video(true, "확인")));
+        assertEquals("확인 중…", checking.sub(), "아직 모르는데 된다고도 안 된다고도 하지 않는다");
         Values other = values(Map.of("videoDecode", "on"), false, false, c, video(false, null));
         assertEquals(null, row("videoDecode", other));
         assertEquals(SettingsPage.Kind.INFO, row("video_decode_unable", other).kind());

@@ -23,9 +23,10 @@ interface AfterInstall {
     /**
      * 우분투 일 하나가 끝나 줄이 비었다: 그것 때문에 미룬 것이 있으면 새 스레드에서 다시 본다.
      *
-     * @param ended 끝난 일
+     * @param ended   끝난 일
+     * @param failure 그 일이 실패했거나 멈춘 까닭 (사용자 글), 끝까지 됐으면 null
      */
-    default void jobEnded(GuestInstall.Job ended) { }
+    default void jobEnded(GuestInstall.Job ended, String failure) { }
 
     /**
      * 꺼 둔 데스크톱을 다시 띄우기 직전: 그때로 미뤄 둔 것이 있으면 시작해 데스크톱을 붙잡는다. 메인 스레드라 디스크를 오래 읽지 않는다.

@@ -980,6 +980,7 @@
     <string name="video_decode_failing">해독 데몬이 뜨자마자 끝남 (끝 코드 %1$s). 영상은 CPU로 해독하고, 간격을 늘리며 다시 시도하는 중</string>
     <string name="video_decode_missing">영상 해독 부품이 아직 없음: 이 설정을 껐다 켜면 다시 받음</string>
     <string name="video_decode_no_answer">해독 데몬에 이어지지 않아 영상을 CPU로 해독하는 중. 데스크톱을 닫았다 다시 열면 다시 시도</string>
+    <string name="video_decode_checking">해독 데몬에 이어지는지 확인하는 중</string>
     <string name="video_decode_working">영상 하드웨어 해독 켜짐: 해독 데몬에 이어짐</string>
     <string name="video_decode_off">영상 하드웨어 해독 꺼짐</string>
     <string name="video_decode_ready">영상 하드웨어 해독 준비됨: 데스크톱을 다시 열 때부터 적용</string>
@@ -1726,6 +1727,7 @@
     <string name="setting_phone_files">우분투에서 폰 파일 쓰기</string>
     <string name="setting_video_decode">우분투 영상 하드웨어 해독</string>
     <string name="settings_video_decode_unable">이 폰에서 확인되지 않음</string>
+    <string name="settings_video_decode_checking">확인 중…</string>
     <string name="settings_video_decode_waiting">지금은 영상을 CPU로 해독</string>
     <string name="settings_video_decode_sub">켜면 지원하는 우분투 프로그램이 영상을 CPU 대신 폰의 하드웨어 해독기로 재생. 약 4MB를 받고, 데스크톱을 다시 열 때부터 적용. 끄면 받은 부품 삭제\n\nChrome 계열 브라우저는 실행 옵션 둘이 더 필요: GitHub의 docs/UBUNTU.md ‘영상 해독’. 옵션이 없으면 지금처럼 CPU로 재생\n\n재생 중 하드웨어 해독기가 멈추면 영상이 몇 초 멈췄다 이어지거나 일부 장면이 되풀이될 수 있고, 30초 넘게 돌아오지 않으면 재생이 끊김 (새로고침하면 CPU로 재생)</string>
     <string name="settings_phone_files_sub">켜면 우분투의 모든 프로그램이 폰의 파일(다운로드·사진·문서)을 읽고 바꾸고 지울 수 있음. 파일 관리자의 ‘폰 파일’, 터미널의 /sdcard. 데스크톱은 다시 열 때, 터미널은 새로 열 때 반영\n\n끄기는 Pocketop을 종료했다가 다시 열면 끝남. 그전에는 우분투의 프로그램이 폰 파일을 가리키는 링크로 계속 읽고 지울 수 있음. 바로 막으려면 안드로이드 설정 › 앱 › Pocketop › 권한에서 파일 권한 끄기 (Pocketop이 닫힘)\n\n꺼진 동안 /sdcard에 저장한 파일은 폰이 아니라 우분투 안에 남고, 우분투를 다시 설치하면 지워짐</string>

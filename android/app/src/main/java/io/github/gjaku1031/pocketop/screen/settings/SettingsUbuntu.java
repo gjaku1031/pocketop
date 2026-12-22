@@ -6,6 +6,7 @@ import io.github.gjaku1031.pocketop.screen.settings.SettingsPage.Option;
 import io.github.gjaku1031.pocketop.screen.settings.SettingsPage.Press;
 import io.github.gjaku1031.pocketop.screen.settings.SettingsPage.Row;
 import io.github.gjaku1031.pocketop.guest.GuestSize;
+import io.github.gjaku1031.pocketop.guest.VideoDecode;
 import io.github.gjaku1031.pocketop.text.Texts;
 
 import java.util.ArrayList;
@@ -32,7 +33,7 @@ public final class SettingsUbuntu {
      */
     public record Ubuntu(boolean installed, String version, int rev, boolean old, boolean desktop, boolean desktopDone, boolean desktopRemovable,
                   String doing, boolean stoppable, String failed, GuestSize size, String lastBackup, String later,
-                  boolean videoDecode, String videoNote) {
+                  boolean videoDecode, VideoDecode.Note videoNote) {
         Ubuntu(boolean installed, String version, int rev, boolean old, boolean desktop, boolean desktopDone, boolean desktopRemovable,
                String doing, boolean stoppable, String failed, GuestSize size, String lastBackup, String later) {
             this(installed, version, rev, old, desktop, desktopDone, desktopRemovable, doing, stoppable, failed, size, lastBackup, later, false, null);

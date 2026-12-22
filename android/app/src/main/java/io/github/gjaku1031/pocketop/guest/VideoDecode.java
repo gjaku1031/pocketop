@@ -165,6 +165,17 @@ public final class VideoDecode {
         }
     }
 
+    /** @return 도는 데스크톱의 형편을 마지막으로 적은 때 (밀리초): 데스크톱이 새로 뜨면 달라진다. 없으면 0 */
+    static long desktopStateAt(File files) { return stateFile(files).lastModified(); }
+
+    /**
+     * 켰지만 지금 하드웨어로 풀지 못하는 이유나 진행.
+     *
+     * @param text     사용자 글
+     * @param checking 데몬에 이어지는지 확인하는 중이라 되는지 안 되는지 아직 모른다
+     */
+    public record Note(String text, boolean checking) { }
+
     /** 놓은 것을 모두 지운다: 끄면 남는 것이 없다 */
     static void remove(File root) throws IOException { Trees.removeTree(new File(root, DIR)); }
 

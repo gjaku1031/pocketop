@@ -142,7 +142,7 @@ final class KwinAfterInstall implements AfterInstall {
     @Override public void release() { hold.end(); }
 
     /** 자신이 끝난 것이면 다시 하지 않는다 */
-    @Override public void jobEnded(GuestInstall.Job ended) {
+    @Override public void jobEnded(GuestInstall.Job ended, String failure) {
         if (ended != job() && wait.compareAndSet(Wait.JOB, Wait.NONE)) port.thread(this::check, "pocketop-kwin-check");
     }
 

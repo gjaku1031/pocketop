@@ -41,6 +41,8 @@ interface InstallPort {
     boolean videoDecode();
 
     /**
+     * 기한이 없다: 듣는 쪽이 멈춰 대기 줄이 차면 돌아오지 않는다 ({@link VideoDecodeLink} 로 부른다).
+     *
      * @param socket 폰 쪽 경로의 유닉스 소켓
      * @return 듣는 프로그램이 있어 지금 이어진다
      */

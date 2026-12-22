@@ -44,8 +44,8 @@ import java.util.zip.GZIPInputStream;
  * <li>{@link Job#DRIVER}: 깔린 DD-Turnip 이 앱에 박힌 판과 다르면 드라이버만 갈아 끼운다 ({@link DriverAfterInstall}).
  *     '우분투 갱신'({@link Job#REFRESH})도 끝에 같은 일을 한다.</li>
  * <li>{@link Job#KWIN}: 깔린 KWin 이 화면 버퍼를 잃어버리는 판이면 고친 꾸러미로 바꾼다 ({@link KwinAfterInstall}, ADR-0084).
- * <li>{@link Job#VIDEO_DECODE}: 영상 해독 부품을 스위치에 맞춰 놓거나 지운다 ({@link VideoDecodeAfterInstall}, ADR-0085).
  *     2단계와 '우분투 갱신' 도 끝에 같은 일을 한다.</li>
+ * <li>{@link Job#VIDEO_DECODE}: 영상 해독 부품을 스위치에 맞춰 놓거나 지운다 ({@link VideoDecodeAfterInstall}, ADR-0085).</li>
  * </ul>
  * 그 밖에 {@link Job#DESKTOP_REMOVE} 는 게스트 스크립트 하나다. Wine 을 켜고 끄는 일은 없다 (메인 결정 12-20: 데스크탑을 지우면 함께 지운다).
  * Chrome 은 깔지 않는다 (결정 105).
@@ -162,6 +162,7 @@ public final class GuestInstall {
     private final KwinAfterInstall kwin;
     private final WineAfterInstall wine;
     private final VideoDecodeAfterInstall video;
+    private final VideoDecodeLink videoLink;
     /** 깔린 우분투를 이 판에 맞추는 것들. 앱이 뜰 때와 데스크탑을 띄우기 직전에 이 차례로 본다 */
     private final List<AfterInstall> fits;
     private volatile boolean stop;
@@ -198,6 +199,7 @@ public final class GuestInstall {
         kwin = new KwinAfterInstall(this, app, port);
         wine = new WineAfterInstall(this, app, port);
         video = new VideoDecodeAfterInstall(this, port);
+        videoLink = new VideoDecodeLink(port, this::changed);
         fits = List.of(driver, kwin, wine, video);
     }
 
@@ -429,19 +431,33 @@ public final class GuestInstall {
     /** 설정의 영상 하드웨어 해독이 바뀌었다: 부품을 받아 놓거나 지운다. 메인 스레드에서 불러도 된다 */
     public void videoDecodeChanged() { port.thread(video::check, "pocketop-video-check"); }
 
-    /** @return 켰지만 지금 하드웨어로 풀지 못하는 이유나 부품을 놓는 진행 (사용자 글). 없으면 null */
-    public String videoDecodeNote() {
+    /**
+     * 설정 화면에 붙일 영상 하드웨어 해독의 형편. 기다리지 않으므로 메인 스레드에서 불러도 된다: 데몬에 이어지는지는 뒤에서 확인하고,
+     * 답이 오면 {@link Listener} 로 알린다.
+     *
+     * @return 켰지만 지금 하드웨어로 풀지 못하는 이유나 진행. 없으면 null
+     */
+    public VideoDecode.Note videoDecodeNote() { return videoDecodeNote(false); }
+
+    /** @param wait 데몬에 이어지는지 지금 확인하고 답한다 (뒷 스레드에서). 거짓이면 아는 답만 쓰고, 모르면 확인하는 중이라고 한다 */
+    VideoDecode.Note videoDecodeNote(boolean wait) {
         if (!port.videoDecode()) return null;
         String note = video.note();
-        if (note != null || !GuestState.read().desktopUsable()) return note;
-        if (!VideoDecode.installed(LinuxRuntime.root())) return Texts.get(R.string.video_decode_missing);
-        String state = VideoDecode.desktopState(app.getFilesDir());
-        if (state == null || port.connects(VideoDecode.socket())) return null;
-        return state.equals(VideoDecode.IN_USE) ? Texts.get(R.string.video_decode_no_answer) : Texts.get(R.string.video_decode_failing, state);
+        if (note != null) return new VideoDecode.Note(note, false);
+        if (!GuestState.read().desktopUsable()) return null;
+        if (!VideoDecode.installed(LinuxRuntime.root())) return new VideoDecode.Note(Texts.get(R.string.video_decode_missing), false);
+        File files = app.getFilesDir();
+        String state = VideoDecode.desktopState(files);
+        if (state == null) return null;
+        Boolean linked = wait ? (Boolean) videoLink.ask() : videoLink.last(VideoDecode.desktopStateAt(files));
+        if (Boolean.TRUE.equals(linked)) return null;
+        if (!state.equals(VideoDecode.IN_USE)) return new VideoDecode.Note(Texts.get(R.string.video_decode_failing, state), false);
+        return linked == null ? new VideoDecode.Note(Texts.get(R.string.video_decode_checking), true)
+                : new VideoDecode.Note(Texts.get(R.string.video_decode_no_answer), false);
     }
 
     /**
-     * 영상 하드웨어 해독의 지금 (명령 {@code video-decode status}).
+     * 영상 하드웨어 해독의 지금 (명령 {@code video-decode status}). 데몬에 이어지는지 확인하느라 1초까지 기다릴 수 있다: 뒷 스레드에서.
      *
      * @return 한 줄, 부른 스레드의 언어로
      */
@@ -449,8 +465,8 @@ public final class GuestInstall {
         String why = io.github.gjaku1031.pocketop.capability.Capabilities.of(app).unsupported(io.github.gjaku1031.pocketop.capability.Capability.VIDEO_DECODE);
         if (why != null) return Texts.get(R.string.capability_setting_unsupported, why);
         if (!VideoDecode.on(app)) return Texts.get(R.string.video_decode_off);
-        String note = videoDecodeNote();
-        if (note != null) return note;
+        VideoDecode.Note note = videoDecodeNote(true);
+        if (note != null) return note.text();
         if (!GuestState.read().desktopUsable()) return Texts.get(R.string.video_decode_no_desktop);
         // 데스크톱이 부품을 쓰고 있다고 적혀 있으면 위에서 이미 이어 보았다
         return Texts.get(VideoDecode.desktopState(app.getFilesDir()) == null ? R.string.video_decode_ready : R.string.video_decode_working);
@@ -642,14 +658,16 @@ public final class GuestInstall {
             guestProcess = null;
             step = NO_STEP;
             total = 0;
+            // 자리를 비우면 다른 일이 시작하며 error 를 지운다: 그 전에 읽어 둔다
+            String failure = finishedOk ? null : error != null ? error() : FailureText.text(null);
             active = false;
             if (error != null) work.fail(j.title(), error());
             work.free();
             changed();
             // 이 일 때문에 미룬 것. 자리를 비운 뒤라야 줄을 잡을 수 있다. 드라이버는 미루지 않고 다음에 앱이 뜰 때 다시 본다
-            wine.jobEnded(j);
-            kwin.jobEnded(j);
-            video.jobEnded(j);
+            wine.jobEnded(j, failure);
+            kwin.jobEnded(j, failure);
+            video.jobEnded(j, failure);
         }
     }
 
