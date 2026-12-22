@@ -723,6 +723,65 @@ class Switch(unittest.TestCase):
             self.assertEqual("11.16~resolute+pocketop1\n", f.read())
         self.assertTrue(os.path.exists(self.d + "/state/wine-packages"), "끌 때 지울 것을 적는다")
 
+    def archive(self, *names):
+        """우분투 저장소의 흉내: 그 이름의 빈 패키지만 있다. FAKE_NET/offline 이 있으면 apt-get update 가 실패한다 (망이 끊김)"""
+        repo, net = self.d + "/archive", self.env["FAKE_NET"]
+        os.makedirs(repo + "/lists/partial")
+        with open(repo + "/Packages", "w") as index:
+            for n in names:
+                path = shutil.move(deb(self, self.d, n, install=False), repo)
+                with open(path, "rb") as f:
+                    data = f.read()
+                control = subprocess.run(["dpkg-deb", "-f", path], stdout=subprocess.PIPE, text=True, check=True).stdout
+                index.write("%sFilename: ./%s.deb\nSize: %d\nSHA256: %s\n\n" % (control, n, len(data), hashlib.sha256(data).hexdigest()))
+        with open(repo + "/sources.list", "w") as f:
+            f.write("deb [trusted=yes] file:%s ./\n" % repo)
+        with open(repo + "/apt.conf", "w") as f:
+            f.write('Dir::Etc::sourcelist "%s/sources.list";\nDir::Etc::sourceparts "-";\nDir::State::lists "%s/lists";\n' % (repo, repo))
+        fake = self.d + "/fakebin/apt-get"
+        with open(fake, "w") as f:
+            f.write('#!/bin/sh\n[ "$1" != update ] || [ ! -e "$FAKE_NET/offline" ] || exit 100\nexec /usr/bin/apt-get "$@"\n')
+        os.chmod(fake, 0o755)
+        self.env.update(APT_CONFIG=repo + "/apt.conf", POCKETOP_WINE_APT=" ".join(["pkt-wine-dep", *names]))
+        return net + "/offline"
+
+    def test_finish_with_a_missing_package_fails_and_goes_on_later(self):
+        """망이 끊겨 필요한 패키지를 깔지 못했으면 준비됐다고 하지 않는다: 빠진 이름을 말하고 1 로 끝나며, 감싸개·번역기 표시가 없어 앱이 다시 한다.
+        망이 돌아온 뒤 다시 돌리면 이어서 끝나고, 다 깔려 있으면 망이 없어도 된다"""
+        net, fex = self.old_phone()
+        shutil.copy(fex, net + "/" + LAUNCHPAD.replace("/", "_"))
+        offline = self.archive("pkt-wine-late")
+        with open(offline, "w"):
+            pass
+        r = self.run_("pocketop-wine-install", "--finish")
+        self.assertEqual(1, r.returncode, r.stdout)   # 3 이면 앱이 이 판에서 다시 하지 않는다
+        self.assertIn("설치하지 못한 패키지: pkt-wine-late.", r.stdout)
+        self.assertNotIn("Windows 프로그램 준비됨", r.stdout)
+        self.assertFalse(os.path.lexists(self.env["POCKETOP_WINE_LINK"]))
+        self.assertEqual(["wine-installed", "wine-packages"], sorted(os.listdir(self.d + "/state")), "전부터 있던 켜짐 표시만 남는다")
+        os.unlink(offline)
+        r = self.run_("pocketop-wine-install", "--finish")
+        self.assertEqual(0, r.returncode, r.stdout)
+        self.assertEqual(("installed", "installed"), (status("pkt-wine-late"), status("fex-emu-wine")))
+        self.assertEqual([LAUNCHPAD], self.asked(), "앞서 깐 FEX 는 다시 받지 않는다")
+        self.assertTrue(os.path.islink(self.env["POCKETOP_WINE_LINK"]))
+        with open(offline, "w"):
+            pass
+        r = self.run_("pocketop-wine-install", "--finish")
+        self.assertEqual(0, r.returncode, r.stdout)
+
+    def test_install_with_missing_packages_leaves_no_mark(self):
+        """처음부터 깔 때도 같다: 우분투 패키지나 번역기가 빠졌으면 켜짐 표시를 남기지 않는다"""
+        self.old_phone()
+        with open(self.archive("pkt-wine-late"), "w"):
+            pass
+        subprocess.run(["dpkg", "--purge", "hangover-libwow64fex"], check=True, stdout=subprocess.DEVNULL)
+        r = self.run_("pocketop-wine-install")
+        self.assertEqual(1, r.returncode, r.stdout)
+        self.assertIn("설치하지 못한 패키지: hangover-libwow64fex pkt-wine-late.", r.stdout)
+        self.assertEqual(["wine-packages"], os.listdir(self.d + "/state"))
+        self.assertFalse(os.path.lexists(self.env["POCKETOP_WINE_LINK"]))
+
     def test_finish_keeps_hangover_fex_when_fex_is_gone(self):
         """FEX 를 어디서도 받지 못하면(주소가 사라짐) 실패하지 않고 Hangover 의 FEX 로 둔다. 해시가 다른 것은 깔지 않는다"""
         net, fex = self.old_phone()

@@ -42,6 +42,7 @@
 - '여는 중': 감싸개가 띄운 `opening.py` 가 1.5초 안에 창이 안 뜨면 `/run/pocketop/wine-opening/<번호>`(내용은 보일 이름)를 두고, KWin 에 `.exe` 창이 생기거나 프로그램이 끝나면(또는 180초) 지운다. 앱의 `wine/AndroidWineOpenings` 가 그 폴더를 지켜보며 낮은 중요도의 알림을 둔다. 터미널에서 띄운 것은 알리지 않는다.
 - FEX: Hangover 의 FEX 꾸러미 둘 대신 공식 PPA 의 `fex-emu-wine` 2612.1 을 sha256 으로 고정해 받는다. 받는 곳은 Launchpad `+files` → PPA pool 차례다 (PPA 는 옛 판을 30일 뒤 지운다). 이 저장소의 Release 에는 올리지 않는다 (PRD 결정 127). 어디서도 받지 못하거나 해시가 다르면 Hangover 의 FEX 로 둔다: Wine 켜기는 그 때문에 실패하지 않고, 맞바꿈은 새 FEX 를 확인한 뒤 한 번의 apt 로 한다. 어느 것인지는 `/var/lib/pocketop/wine-fex` 와 `pocketop-wine-install --status` 에 보인다. 앱은 Hangover 의 FEX 로 둔 폰에서 다음 앱 판에 한 번 더 받아 본다 (`Job.WINE_FINISH`).
   공식 FEX 일 때만 `FEX_DISKCACHE=1`, `FEX_DISKCACHEANONCACHING=0`. 캐시는 폴더 안 `AppData/Local/fex-emu/DiskCache`, FEX dll 의 크기·시각이 바뀌거나 1 GiB 를 넘으면 비운다. 32비트는 Hangover 의 기본(wowbox64)을 그대로 둔다.
+- 준비됐는지는 명령의 답이 아니라 깔린 것으로 가른다: `pocketop-wine-install` 은 필요한 우분투 패키지·Hangover·FEX 가운데 빠진 것이 있으면 감싸개와 표시를 건드리지 않고 그 이름을 말하며 1 로 끝난다. 앱은 다음에 이어서 한다 (`guest/WineFinish`). 다 깔려 있으면 망이 없어도 끝난다.
 - 데스크탑이 도는 동안 앱이 Wi-Fi 멀티캐스트 잠금을 쥔다 (`gui/DesktopOwner.Port.running`). 같은 망의 기기 찾기(mDNS·SSDP)가 막히지 않게.
 - 시험: `tools/rootfs/wine-script-test.sh`(감싸개·스위치, 1분), `wine-app-test.sh`(진짜 Hangover·FEX·KWin), `wine-tray-test.sh`, `wine-raise-test.sh`, `wine-paste-test.sh`.
 
