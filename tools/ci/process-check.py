@@ -21,40 +21,16 @@ import re
 import sys
 import tempfile
 
+sys.dont_write_bytecode = True
+from java_source import SRC, java_files, strip  # noqa: E402
+
 MANIFEST = "android/app/src/main/AndroidManifest.xml"
-SRC = "android/app/src/main/java"
 PKG = "io.github.gjaku1031.pocketop"
 
 COMPONENT = re.compile(r"<(?:service|activity|receiver|provider)\b[^>]*>", re.S)
 NAME = re.compile(r'android:name="([^"]+)"')
 PROCESS = re.compile(r'android:process="([^"]+)"')
 ACCESSOR = re.compile(r"\bclass\s+(\w+)|\bstatic\s+(?:synchronized\s+)?[\w.<>]+\s+(get|of)\s*\(\s*(?:android\.content\.)?Context\b")
-
-
-def strip(src):
-    """주석과 문자열·글자 리터럴을 공백으로 (줄 수는 지킨다)"""
-    out, i, n = [], 0, len(src)
-    while i < n:
-        if src.startswith("//", i):
-            j = src.find("\n", i); j = n if j < 0 else j
-        elif src.startswith("/*", i):
-            j = src.find("*/", i + 2); j = n if j < 0 else j + 2
-        elif src[i] in "\"'":
-            q, j = src[i], i + 1
-            while j < n and src[j] != q and src[j] != "\n":
-                j += 2 if src[j] == "\\" else 1
-            j += 1
-        else:
-            out.append(src[i]); i += 1; continue
-        out.append(re.sub(r"[^\n]", " ", src[i:j])); i = j
-    return "".join(out)
-
-
-def java_files(root):
-    for dp, _, fn in os.walk(os.path.join(root, SRC)):
-        for f in fn:
-            if f.endswith(".java"):
-                yield os.path.join(dp, f)
 
 
 def accessors(root):
@@ -128,6 +104,7 @@ def selftest():
         open(os.path.join(d, "Main.java"), "w").write("class Main { void a() { Pace.of(this); } }\n")
         far = os.path.join(d, "gui/Far.java")
         ok = ("class Far {\n    // Pace.of(this) 는 주석이라 보지 않는다\n    String s = \"Pace.of(x)\";\n"
+              "    String block = \"\"\"\n        Pace.of(this) 는 글 블록 안이다\n        \"\"\";\n"
               "    void a() { Space.of(1); pace.of(this); }\n}\n")
         open(far, "w").write(ok)
         if quiet(check, t) != 0:
