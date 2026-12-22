@@ -281,7 +281,8 @@ def setup(prefix, env):
 
 def fex_cache(prefix):
     """x86 번역 캐시(폴더 안의 AppData/Local/fex-emu/DiskCache)를 FEX 의 판에 맞춘다.
-    FEX 는 캐시를 CPU·설정으로만 가르고 FEX 의 빌드로는 가르지 않는다: 다른 빌드가 남긴 것을 읽으면 프로그램이 죽을 수 있다"""
+    FEX 는 캐시를 CPU·설정으로만 가르고 FEX 의 빌드로는 가르지 않는다: 다른 빌드가 남긴 것을 읽으면 프로그램이 죽을 수 있다.
+    둘이 같이 불려도 하나만 맞춘다 (잠금): 늦은 것이 먼저 뜬 프로그램의 캐시를 지우지 않게"""
     sizes = []
     for f in FEX_DLLS:
         try:
@@ -294,19 +295,31 @@ def fex_cache(prefix):
     users = os.path.join(prefix, "drive_c/users")
     if os.path.isdir(users):
         caches = [c for c in (os.path.join(users, u, "AppData/Local/fex-emu/DiskCache") for u in os.listdir(users)) if os.path.isdir(c)]
-    try:
-        with open(stamp, encoding="utf-8") as f:
-            same = f.read() == want
-    except OSError:
-        same = False
-    size = sum(os.path.getsize(os.path.join(d, n)) for c in caches for d, _, names in os.walk(c) for n in names) if same else 0
-    if same and size <= FEX_CACHE_MAX:
+
+    def size(path):
+        try:
+            return os.path.getsize(path)
+        except OSError:   # 도는 프로그램이나 다른 감싸개가 그새 지웠다
+            return 0
+
+    def done():
+        try:
+            with open(stamp, encoding="utf-8") as f:
+                same = f.read() == want
+        except OSError:
+            same = False
+        return same and sum(size(os.path.join(d, n)) for c in caches for d, _, names in os.walk(c) for n in names) <= FEX_CACHE_MAX
+    if done():
         return
-    for c in caches:
-        shutil.rmtree(c, ignore_errors=True)
-    with open(stamp + ".new", "w", encoding="utf-8") as f:
-        f.write(want)
-    os.replace(stamp + ".new", stamp)
+    with open(os.path.join(prefix, LOCK), "a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        if done():   # 기다리는 동안 다른 것이 맞췄다
+            return
+        for c in caches:
+            shutil.rmtree(c, ignore_errors=True)
+        with open(stamp + ".new", "w", encoding="utf-8") as f:
+            f.write(want)
+        os.replace(stamp + ".new", stamp)
 
 
 def launched(args):
