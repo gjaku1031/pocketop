@@ -34,7 +34,7 @@ public final class Fonts {
 
     /** 화면 틀 글꼴 굵기 (Pretendard-{file}.otf) */
     public enum UiWeight {
-        REGULAR("Regular"), MEDIUM("Medium"), BOLD("Bold");
+        REGULAR("Regular"), BOLD("Bold");
         final String file;
         UiWeight(String file) { this.file = file; }
     }
