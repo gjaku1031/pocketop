@@ -977,6 +977,7 @@
     <string name="video_decode_busy">Video decoder parts pending (another Ubuntu task running)</string>
     <string name="video_decode_installing">Installing video decoder parts</string>
     <string name="video_decode_failed">Couldn’t install the video decoder parts (%1$s). Videos decode on the CPU until the next try</string>
+    <string name="video_decode_failing">The decoder daemon exits right after it starts (exit code %1$s). Videos decode on the CPU, and Pocketop keeps trying at longer intervals</string>
     <string name="video_decode_off">Hardware video decoding is off</string>
     <string name="video_decode_ready">Hardware video decoding is ready: applies from the next time the desktop opens</string>
     <string name="video_decode_no_desktop">Hardware video decoding is on: waiting for the desktop to be installed</string>
@@ -1722,7 +1723,7 @@
     <string name="setting_phone_files">Use phone files in Ubuntu</string>
     <string name="setting_video_decode">Hardware video decoding in Ubuntu</string>
     <string name="settings_video_decode_unable">Not tested on this phone</string>
-    <string name="settings_video_decode_waiting">Not ready yet: videos decode on the CPU</string>
+    <string name="settings_video_decode_waiting">For now, videos decode on the CPU</string>
     <string name="settings_video_decode_sub">When on, Ubuntu programs that support it decode video on the phone\'s hardware decoder instead of the CPU. Downloads about 4 MB and applies the next time the desktop opens. Turning it off removes the parts.\n\nChrome-based browsers also need two launch options. See “Video decoding” in docs/UBUNTU.md on GitHub. Without them, browsers keep using the CPU.\n\nIf the hardware decoder stops during a video, the picture can freeze for a few seconds or some frames can repeat. If the decoder is gone for more than 30 seconds, playback stops. Reload the page to play it on the CPU</string>
     <string name="settings_phone_files_sub">When on, every program in Ubuntu can read, change and delete the files on your phone (downloads, photos, documents). They are in “Phone files” in the file manager, or /sdcard in the terminal. Applies when you reopen the desktop or open a new terminal.\n\nTurning it off finishes when you quit Pocketop and open it again. Until then, programs in Ubuntu can still read and delete phone files through links to them. To block access right away, turn off the file permission in Android settings › Apps › Pocketop › Permissions: Pocketop closes.\n\nFiles saved to /sdcard while this is off stay in Ubuntu, not on the phone, and are deleted when you reinstall Ubuntu</string>
     <string name="phone_files_is_ending">Turning off: quit Pocketop and open it again to finish. Until then, programs in Ubuntu can still read and delete phone files through links to them</string>

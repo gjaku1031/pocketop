@@ -140,6 +140,19 @@ class VideoDecodeTest {
         assertFalse(dir().exists());
     }
 
+    @Test void 데몬이_뜨자마자_죽기를_거듭하면_켠_동안_상태에_까닭이_보인다() throws IOException {
+        on();
+        b.videoDecode = true;
+        Files.createDirectories(new File(files, "gui").toPath());
+        VideoDecode.failing(files, 126);
+        assertEquals(Texts.get(R.string.video_decode_failing, "126"), b.gi.videoDecodeNote());
+        b.videoDecode = false;
+        assertNull(b.gi.videoDecodeNote());
+        b.videoDecode = true;
+        VideoDecode.failing(files, null);
+        assertNull(b.gi.videoDecodeNote());
+    }
+
     @Test void 데스크톱의_환경은_놓은_폴더와_데몬의_소켓을_가리킨다() {
         Map<String, String> env = new HashMap<>();
         VideoDecode.environment(env);

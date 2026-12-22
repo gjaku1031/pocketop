@@ -44,7 +44,7 @@ class SettingsPageTest {
         assertFalse(off.on(), "기본은 끔");
         assertEquals(SettingsPage.set("videoDecode", "on"), SettingsPage.press(off).args());
         Row on = row("videoDecode", values(Map.of("videoDecode", "on"), false, false, c, video(true, "받는 중")));
-        assertEquals("준비 전: 영상은 CPU로 해독", on.sub());
+        assertEquals("지금은 영상을 CPU로 해독", on.sub());
         assertTrue(on.info().startsWith("받는 중\n\n"), on.info());
         Values other = values(Map.of("videoDecode", "on"), false, false, c, video(false, null));
         assertEquals(null, row("videoDecode", other));

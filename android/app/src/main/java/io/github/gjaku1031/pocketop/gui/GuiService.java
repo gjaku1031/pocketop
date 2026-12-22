@@ -836,6 +836,7 @@ public class GuiService extends Service {
     private void video(boolean on) {
         if (video != null) video.stop();
         video = null;
+        VideoDecode.failing(getFilesDir(), null);
         if (!on) return;
         File daemon = VideoDecode.daemon(LinuxRuntime.root());
         video = new VideoDecoder(new VideoDecoder.Port() {
@@ -844,7 +845,7 @@ public class GuiService extends Service {
                         .redirectErrorStream(true).redirectOutput(new File(new File(getFilesDir(), "gui"), "video-decode.log")).start();
             }
 
-            @Override public long now() { return android.os.SystemClock.elapsedRealtime(); }
+            @Override public void failing(Integer code) { VideoDecode.failing(getFilesDir(), code); }
         });
         new Thread(video, "pocketop-video").start();
         Log.i(TAG, "영상 해독 데몬 시작");

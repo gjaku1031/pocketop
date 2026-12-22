@@ -2,6 +2,7 @@ package io.github.gjaku1031.pocketop.guest;
 
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.util.Log;
 
 import io.github.gjaku1031.pocketop.capability.Gpu;
 import io.github.gjaku1031.pocketop.settings.PocketopSettings;
@@ -11,6 +12,8 @@ import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.util.Map;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
@@ -90,6 +93,40 @@ public final class VideoDecode {
         }
         Trees.removeTree(to);
         if (!fresh.renameTo(to)) throw new IOException("넣지 못함: " + to);
+    }
+
+    private static File failingFile(File files) { return new File(files, "gui/video-decode.failing"); }
+
+    /**
+     * 데몬이 뜨자마자 죽기를 거듭한다고 적는다·지운다. 데몬은 {@code :wayland} 가 지키고 상태는 메인 프로세스가 보이므로 파일로 전한다.
+     *
+     * @param files 앱의 files 폴더
+     * @param code  마지막 끝 코드, 이제 그렇지 않으면 null
+     */
+    public static void failing(File files, Integer code) {
+        File f = failingFile(files);
+        if (code == null) {
+            f.delete();
+            return;
+        }
+        try (OutputStream out = new FileOutputStream(f)) {
+            out.write(code.toString().getBytes(StandardCharsets.UTF_8));
+        } catch (IOException e) {
+            Log.w("PocketopGuestInstall", "영상 해독 데몬의 상태를 적지 못함", e);
+        }
+    }
+
+    /**
+     * @param files 앱의 files 폴더
+     * @return 데몬이 뜨자마자 죽기를 거듭하고 있으면 마지막 끝 코드, 아니면 null
+     */
+    static String failing(File files) {
+        try {
+            String code = new String(Files.readAllBytes(failingFile(files).toPath()), StandardCharsets.UTF_8);
+            return code.isEmpty() ? "?" : code;
+        } catch (IOException e) {
+            return null;   // 없다: 잘 돌거나 데스크톱이 꺼져 있다
+        }
     }
 
     /** 놓은 것을 모두 지운다: 끄면 남는 것이 없다 */

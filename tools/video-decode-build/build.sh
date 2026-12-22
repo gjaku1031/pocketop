@@ -24,7 +24,7 @@ if [ "${1:-}" != --inside ]; then
     "$IMAGE" nice -n 10 bash /build/build.sh --inside
 fi
 
-export DEBIAN_FRONTEND=noninteractive LANG=C.UTF-8 TZ=UTC
+export DEBIAN_FRONTEND=noninteractive LANG=C.UTF-8 TZ=UTC PYTHONDONTWRITEBYTECODE=1
 SOURCE_DATE_EPOCH=$(date -ud "${SNAPSHOT:0:4}-${SNAPSHOT:4:2}-${SNAPSHOT:6:2}" +%s); export SOURCE_DATE_EPOCH
 # snapshot 은 https 만 되고, 이미지에는 인증서가 없다. 처음 한 번은 지금 저장소에서 받는다
 apt-get update -qq; apt-get install -y -qq --no-install-recommends ca-certificates > /dev/null

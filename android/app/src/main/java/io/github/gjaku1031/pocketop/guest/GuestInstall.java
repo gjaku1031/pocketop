@@ -429,8 +429,13 @@ public final class GuestInstall {
     /** 설정의 영상 하드웨어 해독이 바뀌었다: 부품을 받아 놓거나 지운다. 메인 스레드에서 불러도 된다 */
     public void videoDecodeChanged() { port.thread(video::check, "pocketop-video-check"); }
 
-    /** @return 켰지만 아직 부품을 놓지 못한 이유나 진행 (사용자 글). 없으면 null */
-    public String videoDecodeNote() { return video.note(); }
+    /** @return 켰지만 지금 하드웨어로 풀지 못하는 이유나 부품을 놓는 진행 (사용자 글). 없으면 null */
+    public String videoDecodeNote() {
+        String note = video.note();
+        if (note != null || !port.videoDecode()) return note;
+        String code = VideoDecode.failing(app.getFilesDir());
+        return code == null ? null : Texts.get(R.string.video_decode_failing, code);
+    }
 
     /**
      * 영상 하드웨어 해독의 지금 (명령 {@code video-decode status}).
@@ -441,7 +446,7 @@ public final class GuestInstall {
         String why = io.github.gjaku1031.pocketop.capability.Capabilities.of(app).unsupported(io.github.gjaku1031.pocketop.capability.Capability.VIDEO_DECODE);
         if (why != null) return Texts.get(R.string.capability_setting_unsupported, why);
         if (!VideoDecode.on(app)) return Texts.get(R.string.video_decode_off);
-        String note = video.note();
+        String note = videoDecodeNote();
         if (note != null) return note;
         return Texts.get(VideoDecode.installed(LinuxRuntime.root()) ? R.string.video_decode_ready : R.string.video_decode_no_desktop);
     }
