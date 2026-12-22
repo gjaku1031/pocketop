@@ -36,9 +36,8 @@ public final class Notices {
      * 요청의 끝.
      *
      * @param secret {@link Outcome#ENTERED} 일 때만 있고, 받은 쪽이 다 쓰고 지운다
-     * @param option 허용하면서 {@link PocketopRequest#option} 을 골랐다
      */
-    public record Answer(Outcome outcome, char[] secret, boolean option) {
+    public record Answer(Outcome outcome, char[] secret) {
         // 레코드의 기본 toString 은 값을 그대로 적지는 않지만, 로그에 실수로 남을 길을 두지 않는다
         @Override public String toString() { return "Answer[" + outcome + "]"; }
     }
@@ -125,7 +124,7 @@ public final class Notices {
     }
 
     /** 명령이 답을 기다리는 종류 */
-    private static boolean blocks(PocketopRequest r) { return r.kind() == PocketopRequest.Kind.APPROVE || r.kind() == PocketopRequest.Kind.ALLOW || r.kind() == PocketopRequest.Kind.SECRET; }
+    private static boolean blocks(PocketopRequest r) { return r.kind() == PocketopRequest.Kind.APPROVE || r.kind() == PocketopRequest.Kind.SECRET; }
 
     /**
      * 묻고 답을 기다린다. 시간이 넘으면 {@link Outcome#EXPIRED}. 비밀값을 치는 동안에는 시한이 지나도 조금 더 기다린다 ({@link #stretch}).
@@ -185,39 +184,29 @@ public final class Notices {
 
     // ================= 답하기 (모달) =================
     /**
-     * 허용·하기를 눌렀다 (덧붙인 고르기 없이). {@link #allow(long, Gate, boolean)} 와 같다.
-     *
-     * @param id   요청 id
-     * @param gate 폰 주인 확인
-     * @return 한 일
-     */
-    public Allow allow(long id, Gate gate) { return allow(id, gate, false); }
-
-    /**
      * 허용·하기를 눌렀다. 위험한 일이면 문을 지나야 끝난다
      *
-     * @param id     요청 id
-     * @param gate   폰 주인 확인 (화면 잠금이 없으면 허용하지 못한다)
-     * @param option 누른 때에 {@link PocketopRequest#option} 이 골라져 있었나
+     * @param id   요청 id
+     * @param gate 폰 주인 확인 (화면 잠금이 없으면 허용하지 못한다)
      * @return 끝냈으면 DONE, 확인 창을 띄웠으면 UNLOCKING, 화면 잠금이 없으면 NO_LOCK, 그새 끝났으면 GONE
      * @throws IllegalArgumentException 허용·하기가 없는 종류의 요청이다
      */
-    public Allow allow(long id, Gate gate, boolean option) {
+    public Allow allow(long id, Gate gate) {
         PocketopRequest r = request(id);
         if (r == null) return Allow.GONE;
         switch (r.kind()) {
-            case ACT: case ALLOW: return done(id, false);
+            case ACT: return done(id);
             case APPROVE: break;
             default: throw new IllegalArgumentException(r.kind().name());
         }
         // 건너뛰기보다 먼저: 화면 잠금 없는 폰은 어느 길로도 허용하지 못한다
         if (!gate.secure()) return finish(id, Outcome.NO_LOCK, null) ? Allow.NO_LOCK : Allow.GONE;
-        if (gate.skip()) return done(id, option);
-        gate.unlock(r, () -> finish(id, Outcome.ALLOWED, null, option));
+        if (gate.skip()) return done(id);
+        gate.unlock(r, () -> finish(id, Outcome.ALLOWED, null));
         return Allow.UNLOCKING;
     }
 
-    private Allow done(long id, boolean option) { return finish(id, Outcome.ALLOWED, null, option) ? Allow.DONE : Allow.GONE; }
+    private Allow done(long id) { return finish(id, Outcome.ALLOWED, null) ? Allow.DONE : Allow.GONE; }
 
     /**
      * 모니터 모달의 '하기' (ADR-0038): {@link PocketopRequest.Kind#ACT} 만 끝낸다. 허용과 비밀값은
@@ -240,16 +229,6 @@ public final class Notices {
     public void deny(long id) { finish(id, Outcome.DENIED, null); }
 
     /**
-     * 거절하고 앞으로도 받지 않는다. 기억하는 것은 묻는 쪽의 일이다. 그 버튼이 없는 요청이면 아무 일 없다
-     *
-     * @param id 요청 id
-     */
-    public void block(long id) {
-        PocketopRequest r = request(id);
-        if (r != null && r.block() != null) finish(id, Outcome.BLOCKED, null);
-    }
-
-    /**
      * 비밀값을 넣었다. 배열은 여기서부터 묻는 쪽의 것이다. 이미 끝난 요청이면 지우고 false
      *
      * @param id     요청 id
@@ -269,9 +248,7 @@ public final class Notices {
     }
 
     /** 요청을 끝낸다. 먼저 끝낸 쪽만 true */
-    private boolean finish(long id, Outcome out, char[] secret) { return finish(id, out, secret, false); }
-
-    private boolean finish(long id, Outcome out, char[] secret, boolean option) {
+    private boolean finish(long id, Outcome out, char[] secret) {
         Entry e = null;
         synchronized (this) {
             for (int i = 0; i < waiting.size(); i++) if (waiting.get(i).id == id) { e = waiting.remove(i); break; }
@@ -279,7 +256,7 @@ public final class Notices {
             if (e != null && (blocks(e.request) || out != Outcome.WITHDRAWN)) past.set(id, clock.getAsLong(), e.request.title(), out);
         }
         if (e == null) { wipe(secret); return false; }
-        e.onAnswer.accept(new Answer(out, secret, option && e.request.option() != null));
+        e.onAnswer.accept(new Answer(out, secret));
         changed();
         return true;
     }
