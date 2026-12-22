@@ -13,38 +13,29 @@
 #   - 두 번째 STREAMON 은 EBUSY, 권한이 없으면 EACCES, 앱이 끊으면 DQBUF 가 EIO, 앱이 없으면 open 이 ENODEV
 # usage: tools/hook-build/test/camera-test.sh <libddnatv-hook.so>   (aarch64 리눅스, gcc)
 set -euo pipefail
-hook=$(realpath "${1:?libddnatv-hook.so}")
-here=$(cd "$(dirname "$0")" && pwd)
-[ "$(uname -m)" = aarch64 ] || { echo "aarch64 리눅스에서만 돈다 (지금: $(uname -m))" >&2; exit 1; }
-
-t=$(mktemp -d); app_pid=
-cleanup() { [ -z "$app_pid" ] || kill "$app_pid" 2>/dev/null || true; chmod -R u+rwx "$t" 2>/dev/null || true; rm -rf "$t"; }
-trap cleanup EXIT
-root=$t/root; lib=$root/usr/lib/aarch64-linux-gnu
-mkdir -p "$lib" "$root/usr/bin" "$root/tmp" "$root/run/pocketop"
-ln -s usr/lib "$root/lib"; ln -s usr/bin "$root/bin"
-cp -L /lib/ld-linux-aarch64.so.1 /lib/aarch64-linux-gnu/libc.so.6 "$lib/"
-cp "$hook" "$root/usr/lib/libddnatv-hook.so"
+# shellcheck source=tools/hook-build/test/rootfs.sh
+. "$(dirname "$0")/rootfs.sh"
+app_pid=
+cleanup() { [ -z "$app_pid" ] || kill "$app_pid" 2>/dev/null; }
+make_root
+mkdir -p "$root/run/pocketop"
 gcc -O2 -o "$root/usr/bin/camera-client" "$here/camera-client.c"
 gcc -O2 -o "$t/camera-fake-app" "$here/camera-fake-app.c" -lpthread
 # 게스트 경로 /run/pocketop/camera.sock = rootfs 안 자리 (폰에서는 훅의 묶음이 앱 files/.wayland-rt 로 바꾼다)
 sock=/run/pocketop/camera.sock
 
-fail=0
 # 가리기 시험의 가짜 V4L2 자리 (게스트 경로 /testdev·/testsys = rootfs 안): 가릴 것(video1·v4l·sys 의 video1)과 그대로 둘 것(keep)
 mkdir -p "$root/testdev/v4l/by-id" "$root/testsys/video1" "$root/dev/v4l" "$root/lockeddev"
 : > "$root/testdev/video1"; : > "$root/testdev/keep"; echo cam > "$root/testsys/video1/name"; : > "$root/testdev/v4l/by-id/usb-cam"
 # 대체 길: 읽을 수 없는 장치 폴더 → rootfs /dev (거기 video1 은 가리고 fbmark 는 보인다)
 : > "$root/dev/video1"; : > "$root/dev/fbmark"; chmod 000 "$root/lockeddev"
 
-# client <이름> <모드> <가로> <세로> [프레임 수]. CAMENV 에 훅 환경 변수를 더 줄 수 있다 (예: "DDNATV_CAMERA_DEV=/testdev")
-CAMENV=
+# client <이름> <모드> <가로> <세로> [프레임 수]. camenv 에 훅 환경 변수를 더 줄 수 있다
+camenv=()
 client() {
   local name=$1 out rc=0; shift
-  # shellcheck disable=SC2086 # CAMENV 는 빈칸으로 나뉜 VAR=값 들
-  out=$(env -i PATH=/usr/bin:/bin HOME=/root TMPDIR=/tmp DDNATV_ROOT="$root" DDNATV_REAL_EXE="$root/usr/bin/camera-client" $CAMENV \
-    LD_PRELOAD="$root/usr/lib/libddnatv-hook.so" GLIBC_TUNABLES=glibc.pthread.rseq=0 DDNATV_CAMERA_SOCKET="$sock" \
-    "$lib/ld-linux-aarch64.so.1" --library-path "$lib" --argv0 camera-client "$root/usr/bin/camera-client" "$@" 2>&1) || rc=$?
+  local vars=("${camenv[@]}" DDNATV_CAMERA_SOCKET="$sock")
+  out=$(in_guest /usr/bin/camera-client "$@" 2>&1) || rc=$?
   if [ "$rc" = 0 ] && [[ $out == *"ok "* ]]; then echo "ok   $name: $(grep '^ok ' <<<"$out")"
   else echo "FAIL $name: 종료 $rc"; printf '%s\n' "$out" | sed 's/^/     | /'; fail=1; fi
 }
@@ -61,15 +52,15 @@ app_mode() { stop_app; : > "$t/app.log"; "$t/camera-fake-app" "$root$sock" "$1" 
   for _ in $(seq 50); do grep -qs ready "$t/app.log" && return; sleep 0.1; done; echo "FAIL 앱 흉내가 뜨지 않음"; exit 1; }
 
 client "진짜 V4L2 자리 가리기 (이 기계의 /dev)" hidden 1280 720
-CAMENV="DDNATV_CAMERA_DEV=/testdev DDNATV_CAMERA_SYS=/testsys"
+camenv=(DDNATV_CAMERA_DEV=/testdev DDNATV_CAMERA_SYS=/testsys)
 client "진짜 V4L2 자리 가리기 (가짜 video1·v4l·sys)" hidden 1280 720
 if [ "$(id -u)" != 0 ]; then
-  CAMENV="DDNATV_CAMERA_DEV=/lockeddev DDNATV_CAMERA_SYS=/testsys"
+  camenv=(DDNATV_CAMERA_DEV=/lockeddev DDNATV_CAMERA_SYS=/testsys)
   client "장치 폴더를 읽지 못하면 rootfs /dev 로" fallback 1280 720
 else
   echo "skip 대체 길: root 로 돌아 읽기 권한을 막을 수 없음"
 fi
-CAMENV=
+camenv=()
 
 app_mode 1280 720 normal
 client "가로 1280x720" stream 1280 720 30
@@ -91,5 +82,4 @@ client "앱이 끊음 (Pocketop 이 다시 뜸)" eio 1280 720 30
 stop_app
 client "앱 없음" noapp 1280 720
 
-if [ "$fail" != 0 ]; then echo "camera-test: 실패" >&2; exit 1; fi
-echo "camera-test: 모두 통과"
+finish

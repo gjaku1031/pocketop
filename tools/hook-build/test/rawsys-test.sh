@@ -18,17 +18,11 @@
 #   - 안드로이드 앱 필터 흉내(android-filter) 아래에서도 같다
 # usage: tools/hook-build/test/rawsys-test.sh <libddnatv-hook.so>   (aarch64 리눅스, gcc 와 정적 libc)
 set -euo pipefail
-hook=$(realpath "${1:?libddnatv-hook.so}")
-here=$(cd "$(dirname "$0")" && pwd)
-[ "$(uname -m)" = aarch64 ] || { echo "aarch64 리눅스에서만 돈다 (지금: $(uname -m))" >&2; exit 1; }
+# shellcheck source=tools/hook-build/test/rootfs.sh
+. "$(dirname "$0")/rootfs.sh"
 [ ! -e /rawsys-only ] || { echo "이 기계에 /rawsys-only 가 있어 시험할 수 없다" >&2; exit 1; }
-
-t=$(mktemp -d); trap 'rm -rf "$t"' EXIT
-root=$t/root; lib=$root/usr/lib/aarch64-linux-gnu
-mkdir -p "$lib" "$root/usr/bin" "$root/rawsys-only" "$root/tmp" "$root/home/ubuntu/sub" "$root/var/log" "$root/etc/pocketop"
-ln -s usr/lib "$root/lib"; ln -s usr/bin "$root/bin"
-cp -L /lib/ld-linux-aarch64.so.1 /lib/aarch64-linux-gnu/libc.so.6 "$lib/"
-cp "$hook" "$root/usr/lib/libddnatv-hook.so"
+make_root
+mkdir -p "$root/rawsys-only" "$root/home/ubuntu/sub" "$root/var/log" "$root/etc/pocketop"
 printf 'in-root\n' > "$root/rawsys-only/marker"
 ln -s marker "$root/rawsys-only/link"
 umask 022
@@ -52,17 +46,12 @@ gcc -O2 -static -no-pie -Wl,-Ttext-segment="$(printf '0x%x' $((code & ~0xffff)))
 gcc -O2 -static -o "$t/android-filter" "$here/android-filter.c"
 
 # 게스트 프로그램 띄우기: guest [K=V…] <게스트 경로> [인자…]. wrap 이 있으면 그 프로그램 아래에서 (안드로이드 필터 흉내)
-wrap=()
 guest() {
-  local extra=() re='^[A-Za-z_][A-Za-z0-9_]*='
-  while [[ ${1:-} =~ $re ]]; do extra+=("$1"); shift; done
-  local prog=$1; shift
-  (cd "$root/home/ubuntu/sub" && env -i PATH=/usr/bin:/bin HOME=/root TMPDIR=/tmp DDNATV_ROOT="$root" DDNATV_REAL_EXE="$root$prog" \
-    LD_PRELOAD="$root/usr/lib/libddnatv-hook.so" GLIBC_TUNABLES=glibc.pthread.rseq=0 "${extra[@]}" \
-    "${wrap[@]}" "$lib/ld-linux-aarch64.so.1" --library-path "$lib" --argv0 "${prog##*/}" "$root$prog" "$@")
+  local vars=() re='^[A-Za-z_][A-Za-z0-9_]*='
+  while [[ ${1:-} =~ $re ]]; do vars+=("$1"); shift; done
+  (cd "$root/home/ubuntu/sub" && in_guest "$@")
 }
 
-fail=0
 # expect <이름> <바라는 종료 코드> <출력에 있어야 할 글> -- <guest 인자…>
 expect() {
   local name=$1 want_rc=$2 want_text=$3; shift 4
@@ -156,5 +145,4 @@ wrap=()
 echo "   고침: $(guest /usr/bin/bunlike bench 2>&1)"
 echo "   고치지 않음(DDNATV_RAW_PATHS=0, 경로는 틀림): $(guest DDNATV_RAW_PATHS=0 /usr/bin/bunlike bench 2>&1)"
 
-if [ "$fail" != 0 ]; then echo "rawsys-test: 실패" >&2; exit 1; fi
-echo "rawsys-test: 모두 통과"
+finish
