@@ -155,6 +155,8 @@ public final class GuestInstall {
     private final GuestWork work;
     /** 우분투의 프로그램을 모두 끝냈다 ({@link #stopGuest}) */
     private final Runnable ubuntuOff;
+    /** 안드로이드에 묻고 시키는 길 */
+    private final InstallPort port;
     private volatile boolean stop;
     /** 일이 돌고 있다. 끝을 알리기 직전에 내린다 (스레드가 아직 살아 있는 동안 화면이 '도는 중'으로 읽지 않게) */
     private volatile boolean active;
@@ -174,11 +176,17 @@ public final class GuestInstall {
     /** @param keepAlive 긴 일을 시작할 때 한 번 (앱에서는 {@link Host#keepAlive}) · @param worker 일 하나를 돌리는 Executor (앱에서는 새 스레드)
      * · @param ubuntuOff 우분투의 프로그램을 모두 끝낸 뒤 ({@link #stopGuest}): 다시 띄우면 우분투가 새로 켜진 것이다 */
     GuestInstall(Context app, Runnable keepAlive, Executor worker, GuestWork work, Runnable ubuntuOff) {
+        this(app, keepAlive, worker, work, ubuntuOff, new AndroidInstallPort(app));
+    }
+
+    /** @param port 안드로이드에 묻고 시키는 길 (시험은 가짜). 나머지는 위와 같다 */
+    GuestInstall(Context app, Runnable keepAlive, Executor worker, GuestWork work, Runnable ubuntuOff, InstallPort port) {
         this.app = app;
         this.keepAlive = keepAlive;
         this.worker = worker;
         this.work = work;
         this.ubuntuOff = ubuntuOff;
+        this.port = port;
     }
 
     /** 지난번 가져오기가 우분투를 바꾸다 끊겼으면 예전 우분투를 제자리로 ({@link ImportSwap}). 남은 것은 따로 도는 스레드에서 지운다 */
@@ -602,9 +610,9 @@ public final class GuestInstall {
             work.free();
             changed();
             // 이 일 때문에 미룬 Windows 프로그램 준비 (드라이버 갈아 끼우기와 같은 실행에 왔다)
-            if (wineState.jobEnded(j == Job.WINE_FINISH)) new Thread(this::wineFinishCheck, "pocketop-wine-finish").start();
+            if (wineState.jobEnded(j == Job.WINE_FINISH)) port.thread(this::wineFinishCheck, "pocketop-wine-finish");
             // 이 일 때문에 미룬 KWin 바꾸기. 자신이 끝난 것이면 다시 하지 않는다
-            if (j != Job.KWIN && kwinWait.compareAndSet(KwinWait.JOB, KwinWait.NONE)) new Thread(this::kwinCheck, "pocketop-kwin-check").start();
+            if (j != Job.KWIN && kwinWait.compareAndSet(KwinWait.JOB, KwinWait.NONE)) port.thread(this::kwinCheck, "pocketop-kwin-check");
         }
     }
 
@@ -808,7 +816,7 @@ public final class GuestInstall {
         step(ShownText.of(R.string.install_unpack_desktop));
         DesktopPack.clearAside(root);
         // zstd 는 Java 에 없다: 1단계가 깐 게스트 zstd 가 풀어 주는 tar 를 앱이 읽는다 (게스트는 files/ 를 같은 경로로 본다)
-        ProcessBuilder pb = LinuxRuntime.process("/usr/bin/zstd", "-dc", pack.getPath());
+        ProcessBuilder pb = port.unzstd(pack);
         pb.redirectError(ProcessBuilder.Redirect.to(new File("/dev/null")));
         Process p = pb.start();
         guestProcess = p;
@@ -829,7 +837,7 @@ public final class GuestInstall {
         checkStop();
 
         step(ShownText.of(R.string.install_put_gpu));
-        try (InputStream icd = app.getAssets().open(TurnipUpdate.ICD_ASSET)) {
+        try (InputStream icd = port.asset(TurnipUpdate.ICD_ASSET)) {
             for (String left : TurnipUpdate.install(turnip, root, icd)) line("   " + Texts.get(R.string.install_old_gpu_left, left));
         }
 
@@ -997,8 +1005,8 @@ public final class GuestInstall {
         boolean wrapper = java.nio.file.Files.exists(new File(root, "usr/local/bin/wine").toPath(), java.nio.file.LinkOption.NOFOLLOW_LINKS);
         android.content.SharedPreferences prefs = wineFinishPrefs();
         int tries = prefs.getInt(triesKey(), 0);
-        boolean fexNow = new File(root, WINE_FEX).lastModified() >= installedAt();
-        boolean busy = running(), net = online();
+        boolean fexNow = new File(root, WINE_FEX).lastModified() >= port.installedAt();
+        boolean busy = running(), net = port.online();
         // 표시 파일이 아니라 지금 깔린 Hangover 로 본다 (dpkg 상태): 0.5.5 의 확장이 깐 것도(앱의 표시가 없다).
         // 앱이 깐 표시가 있는데 Hangover 가 없으면 사람이 지운 것이다 (apt remove): 저절로 다시 깔지도, 권하지도 않는다 (리뷰 12-20)
         // 데스크탑을 다시 띄우기 직전(checkDesktop 이 false, 메인 스레드)에는 수 MB 의 dpkg 상태를 읽지 않고, 미룰 때 뒷 스레드에서 본 것을 쓴다
@@ -1008,11 +1016,11 @@ public final class GuestInstall {
         boolean removed = !asked && WineFinish.removed(g.wine, hangover);
         boolean cannot = prefs.getBoolean(WINE_CANNOT, false);
         // 모바일 데이터라도 사람이 '다시 시도' 를 눌렀으면 받는다
-        boolean metered = !asked && metered();
+        boolean metered = !asked && port.metered();
         boolean desktop = g.desktopUsable();
         WineFinish.Plan plan = WineFinish.plan(desktop, hangover, removed, cannot, wrapper, g.wineFex, fexNow, busy, net, metered, asked ? 0 : tries, false);
         // 데스크탑이 떠 있는지는 돌릴 때만 본다 (/proc 을 훑는다)
-        if (plan == WineFinish.Plan.RUN && checkDesktop && DesktopRunning.look(java.nio.file.Paths.get("/proc"), root))
+        if (plan == WineFinish.Plan.RUN && checkDesktop && port.desktopRunning())
             plan = WineFinish.plan(desktop, hangover, removed, cannot, wrapper, g.wineFex, fexNow, busy, net, metered, asked ? 0 : tries, true);
         Log.i(TAG, "Windows 프로그램 준비: " + plan + (WineFinish.full(hangover, cannot) ? " (처음부터)" : "") + " (표시 " + g.wine + ", Hangover " + hangover
                 + (removed ? " 사람이 지움" : "") + ", 감싸개 " + wrapper + ", 번역기 " + g.wineFex + ", 해 본 수 " + tries + ", 다른 일 " + busy + ", 망 " + net
@@ -1031,7 +1039,7 @@ public final class GuestInstall {
             default: break;
         }
         prefs.edit().putInt(triesKey(), tries + 1).apply();
-        wineHold.begin(android.os.SystemClock.elapsedRealtime());
+        wineHold.begin(port.now());
         if (!start(new JobRecord(Job.WINE_FINISH, false, 1))) {
             wineHold.end();
             prefs.edit().putInt(triesKey(), tries).apply();
@@ -1044,9 +1052,9 @@ public final class GuestInstall {
 
     /** 갇히지 않게: 시간 한도가 지나면 데스크탑을 연다 (일은 이어진다). 붙잡은 동안 몇 초마다 본다 */
     private void lookAtLimit(DesktopHold hold, Job j) {
-        new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() -> {
+        port.later(() -> {
             if (!hold.held()) return;
-            if (hold.expire(android.os.SystemClock.elapsedRealtime()))
+            if (hold.expire(port.now()))
                 Log.w(TAG, j + " 이 " + WineFinish.LIMIT_MS / 60_000 + "분을 넘음: 데스크탑을 엶 (일은 이어진다)");
             else lookAtLimit(hold, j);
         }, WINE_LIMIT_LOOK_MS);
@@ -1060,15 +1068,6 @@ public final class GuestInstall {
 
     /** 앱의 판 하나에서 해 본 수의 열쇠: Windows 프로그램 준비와 KWin 바꾸기가 저마다의 파일에 적는다 */
     private static String triesKey() { return "tries-" + io.github.gjaku1031.pocketop.BuildConfig.VERSION_CODE; }
-
-    /** 이 판의 앱이 깔린 때 (밀리초). 모르면 0 */
-    private long installedAt() {
-        try {
-            return app.getPackageManager().getPackageInfo(app.getPackageName(), 0).lastUpdateTime;
-        } catch (android.content.pm.PackageManager.NameNotFoundException e) {
-            return 0;
-        }
-    }
 
     /**
      * {@link Job#WINE_FINISH}. 멈추지 않는다 ('나중에' 는 데스크탑만 연다, {@link #wineFinishLater}).
@@ -1094,32 +1093,12 @@ public final class GuestInstall {
         throw new ShownFailure(Texts.get(R.string.install_script_failed, "pocketop-wine-install", code));
     }
 
-    /** 받는 양을 세는 망이다 (모바일 데이터 등) */
-    private boolean metered() {
-        try {
-            return app.getSystemService(android.net.ConnectivityManager.class).isActiveNetworkMetered();
-        } catch (RuntimeException e) {
-            return true;
-        }
-    }
-
-    /** 인터넷에 닿는 망이 있다 */
-    private boolean online() {
-        try {
-            android.net.ConnectivityManager cm = app.getSystemService(android.net.ConnectivityManager.class);
-            android.net.NetworkCapabilities caps = cm.getNetworkCapabilities(cm.getActiveNetwork());
-            return caps != null && caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET);
-        } catch (RuntimeException e) {
-            return false;
-        }
-    }
-
     /** 지금 할 일. 데스크톱이 도는지는 판이 다를 때만 본다 (/proc 을 훑는다) */
     private TurnipUpdate.Plan driverPlan() {
         File root = LinuxRuntime.root();
         String have = TurnipUpdate.installed(root), want = GuestManifest.TURNIP.name;
         boolean desktop = GuestState.read().desktopUsable();
-        boolean running = desktop && !want.equals(have) && DesktopRunning.look(java.nio.file.Paths.get("/proc"), root);
+        boolean running = desktop && !want.equals(have) && port.desktopRunning();
         TurnipUpdate.Plan plan = TurnipUpdate.plan(have, want, desktop, running);
         if (plan == TurnipUpdate.Plan.DESKTOP_RUNNING) {
             driverNote = ShownText.of(R.string.driver_wait_desktop)::get;
@@ -1144,7 +1123,7 @@ public final class GuestInstall {
         if (fetch) fetch(GuestManifest.TURNIP, zip, ShownText.of(R.string.install_get_gpu));
         else if (!zip.isFile()) return;   // 끊긴 일을 이어서 하는데 받은 것이 없다: 다음에 driverCheck 가 받는다
         step(ShownText.of(R.string.install_put_gpu));
-        try (InputStream icd = app.getAssets().open(TurnipUpdate.ICD_ASSET)) {
+        try (InputStream icd = port.asset(TurnipUpdate.ICD_ASSET)) {
             for (String left : TurnipUpdate.install(zip, root, icd)) line("   " + Texts.get(R.string.install_old_gpu_left, left));
         }
         zip.delete();
@@ -1221,7 +1200,7 @@ public final class GuestInstall {
                 File root = LinuxRuntime.root();
                 if (!KwinUpdate.plan(KwinUpdate.installed(root), true, KwinUpdate.interrupted(root)).todo()) {
                     kwinNote = null;   // 그새 이어서 한 일이 바꿨다
-                } else if (DesktopRunning.look(java.nio.file.Paths.get("/proc"), root)) {
+                } else if (port.desktopRunning()) {
                     kwinToDesktop(R.string.kwin_wait_desktop);
                 } else {
                     kwinStart();
@@ -1247,7 +1226,7 @@ public final class GuestInstall {
 
     private void holdForKwin() {
         if (kwinHold.held()) return;
-        kwinHold.begin(android.os.SystemClock.elapsedRealtime());
+        kwinHold.begin(port.now());
         lookAtLimit(kwinHold, Job.KWIN);
     }
 
@@ -1278,8 +1257,8 @@ public final class GuestInstall {
             return;
         }
         // KWIN 은 데스크탑을 막 내리고 붙잡은 채다: 프로세스가 끝나기를 잠깐 기다린다. 다른 일의 끝에서는 데스크탑이 정말 돌고 있을 수 있다
-        if (!KwinUpdate.closed(() -> DesktopRunning.look(java.nio.file.Paths.get("/proc"), root), fetch ? 0 : KWIN_LOOKS,
-                () -> android.os.SystemClock.sleep(KWIN_LOOK_MS))) {
+        if (!KwinUpdate.closed(port::desktopRunning, fetch ? 0 : KWIN_LOOKS,
+                () -> port.sleep(KWIN_LOOK_MS))) {
             // 다른 일의 끝이면 아직 받지 않았다: 그 일이 끝나면 kwinCheck 가 받아 두고 데스크탑을 기다린다
             if (fetch) kwinWaits(KwinWait.JOB, R.string.kwin_wait_desktop);
             else kwinToDesktop(R.string.kwin_wait_desktop);
@@ -1411,7 +1390,7 @@ public final class GuestInstall {
         String[] argv = new String[args.length + 1];
         argv[0] = script;
         System.arraycopy(args, 0, argv, 1, args.length);
-        ProcessBuilder pb = LinuxRuntime.process("/usr/bin/bash", argv);
+        ProcessBuilder pb = port.script(argv);
         pb.redirectErrorStream(true);
         pb.redirectInput(ProcessBuilder.Redirect.from(new File("/dev/null")));
         if (commit) noReturn();
@@ -1450,7 +1429,7 @@ public final class GuestInstall {
 
     private void checkStop() throws IOException { if (stop) throw new Fetch.Cancelled(); }
 
-    private GuestFiles.Source assets() { return path -> app.getAssets().open(path); }
+    private GuestFiles.Source assets() { return port::asset; }
 
     static void mkdirs(File d) throws IOException {
         if (!d.isDirectory() && !d.mkdirs()) throw new IOException("폴더를 만들지 못함: " + d);
