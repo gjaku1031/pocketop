@@ -8,9 +8,9 @@ package io.github.gjaku1031.pocketop.phoneoutput;
  * 켜져 있는 동안 데스크탑이 내려가거나 모니터가 빠지면 끈다: 폰은 원래 화면으로 돌아온다.
  * 안드로이드 클래스를 쓰지 않는다 (단위 시험). 메인 스레드 전용.
  */
-final class PhoneOutputLife {
+public final class PhoneOutputLife {
     /** 켜기 전에 모자란 것 */
-    enum Need {
+    public enum Need {
         /** 바로 켤 수 있다 */
         NONE,
         /** 데스크탑이 모니터에 떠 있지 않다 */
@@ -20,7 +20,7 @@ final class PhoneOutputLife {
     }
 
     /** 지금 상태를 읽는 곳과 할 일을 시키는 곳 */
-    interface Port {
+    public interface Port {
         /** @return 모니터의 앞이 우분투 데스크탑이면 true */
         boolean desktopFront();
 
@@ -55,17 +55,21 @@ final class PhoneOutputLife {
     private final Port port;
     private State state = State.OFF;
 
-    /** @param port 상태를 읽고 일을 시킬 곳 */
-    PhoneOutputLife(Port port) { this.port = port; }
+    /**
+     * 꺼진 채로 만든다.
+     *
+     * @param port 상태를 읽고 일을 시킬 곳
+     */
+    public PhoneOutputLife(Port port) { this.port = port; }
 
     /** @return 폰 화면을 폰 출력이 덮고 있으면 true (데스크탑을 다시 띄우는 동안도) */
-    boolean shown() { return state != State.OFF; }
+    public boolean shown() { return state != State.OFF; }
 
     /** @return 처음 켜느라 데스크탑을 다시 띄우는 중이면 true */
-    boolean restarting() { return state == State.RESTARTING; }
+    public boolean restarting() { return state == State.RESTARTING; }
 
     /** @return 켜기 전에 모자란 것 */
-    Need need() {
+    public Need need() {
         if (!port.desktopFront() || !port.desktopUp()) return Need.DESKTOP;
         return port.secondOutput() ? Need.NONE : Need.RESTART;
     }
@@ -76,7 +80,7 @@ final class PhoneOutputLife {
      * @param mayRestart 데스크탑을 다시 띄워도 된다 (열린 프로그램이 닫힌다고 알렸다)
      * @return 모자라서 켜지 않았으면 그것, 켰으면 {@link Need#NONE}
      */
-    Need on(boolean mayRestart) {
+    public Need on(boolean mayRestart) {
         if (shown()) return Need.NONE;
         Need need = need();
         if (need == Need.DESKTOP || need == Need.RESTART && !mayRestart) return need;
@@ -88,7 +92,7 @@ final class PhoneOutputLife {
     }
 
     /** 끈다. 데스크탑이 떠 있으면 게스트의 폰 출력도 끈다: 그 위의 창은 KWin 이 모니터로 옮긴다 */
-    void off() {
+    public void off() {
         if (!shown()) return;
         state = State.OFF;
         if (port.desktopUp()) port.guest(false);
@@ -96,7 +100,7 @@ final class PhoneOutputLife {
     }
 
     /** 데스크탑이 떴다 (메인 프로세스가 새로 떠서 이미 뜬 데스크탑을 안 것도) */
-    void desktopUp() {
+    public void desktopUp() {
         if (state == State.RESTARTING) {
             if (!port.secondOutput()) { off(); return; }   // 다시 떴는데도 출력이 하나다: 켤 수 없다
             state = State.ON;
@@ -106,7 +110,7 @@ final class PhoneOutputLife {
     }
 
     /** 데스크탑의 상태나 모니터의 앞이 바뀌었다 */
-    void changed() {
+    public void changed() {
         if (!shown()) return;
         boolean gone = state == State.RESTARTING ? port.desktopGaveUp() : !port.desktopUp();
         if (gone || !port.desktopFront()) off();

@@ -9,7 +9,7 @@ public final class PhoneOutputSize {
     private PhoneOutputSize() { }
 
     /** 쓰는 값: 폰의 긴 변이 모니터 높이의 몇 % 인지 */
-    static final int PERCENT = 75;
+    public static final int PERCENT = 75;
     /** 이보다 작게는 만들지 않는다 (KDE 창이 들어가지 않는다) */
     static final int MIN_SIDE = 320;
 

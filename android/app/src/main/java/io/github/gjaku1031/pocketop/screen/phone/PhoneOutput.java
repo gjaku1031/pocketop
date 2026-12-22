@@ -1,4 +1,4 @@
-package io.github.gjaku1031.pocketop.phoneoutput;
+package io.github.gjaku1031.pocketop.screen.phone;
 
 import android.app.Activity;
 import android.content.pm.ActivityInfo;
@@ -10,9 +10,13 @@ import android.view.Surface;
 import android.view.ViewGroup;
 
 import io.github.gjaku1031.pocketop.R;
+import io.github.gjaku1031.pocketop.guest.LinuxRuntime;
 import io.github.gjaku1031.pocketop.gui.GuiClient;
 import io.github.gjaku1031.pocketop.gui.GuiService;
-import io.github.gjaku1031.pocketop.guest.LinuxRuntime;
+import io.github.gjaku1031.pocketop.phoneoutput.PhoneOutputLayout;
+import io.github.gjaku1031.pocketop.phoneoutput.PhoneOutputLife;
+import io.github.gjaku1031.pocketop.phoneoutput.PhoneOutputPointer;
+import io.github.gjaku1031.pocketop.phoneoutput.PhoneOutputSize;
 import io.github.gjaku1031.pocketop.text.Texts;
 
 import java.io.File;

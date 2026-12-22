@@ -159,7 +159,7 @@ public class GuiClient implements GuiCommands {
     /** 데스크탑 상태가 바뀜 (메인 스레드): 모니터 안내를 다시 정한다 */
     public Runnable onDesktopState;
 
-    // ================= 폰 출력 (폰 화면을 데스크탑의 둘째 출력으로, phoneoutput 패키지) =================
+    // ================= 폰 출력 (폰 화면을 데스크탑의 둘째 출력으로, screen.phone.PhoneOutput) =================
     /** 폰 출력이 알아야 하는 컴포지터 쪽의 일 (모두 메인 스레드) */
     public interface PhoneOutputEvents {
         /**
@@ -180,7 +180,7 @@ public class GuiClient implements GuiCommands {
         void phoneState();
     }
 
-    /** 폰 출력 (phoneoutput 패키지). 없으면 null */
+    /** 폰 출력 (screen.phone.PhoneOutput). 없으면 null */
     public PhoneOutputEvents phoneOutput;
     private BinderWire wire;
     /** 폰 출력의 크기 "너비 높이". 이 프로세스에서 켠 적 없으면 null: 아무것도 보내지 않는다 */
