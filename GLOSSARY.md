@@ -54,7 +54,7 @@
 - **이름 찾기 소켓** (`guest/GuestNames`): 게스트의 이름 찾기를 훅이 rootfs 의 `run/nscd/socket` 으로 앱에 묻는 길. 앱은 안드로이드의 해석기로 답한다.
 - **Wine 감싸개** (`/usr/local/lib/pocketop/wine/wine`): `/usr/local/bin/wine` 이 가리키는 Pocketop 의 wine 명령. 설정을 입히고 윈도우 폴더를 맞춘 뒤 진짜 Wine 이 된다. 프로그램 이름을 모른다.
 - **윈도우 폴더** (`WINEPREFIX`, `~/.wine`): Windows 프로그램이 모두 깔리는 폴더 하나. _피할 말: 프로그램마다 폴더_
-- **Windows 프로그램 준비** (`guest/WineFinish`, `GuestInstall.Job.WINE_FINISH`): 데스크탑은 있는데 Wine 이 덜 깔린 폰에서 앱이 뜰 때 마저 까는 일. 그동안 데스크탑을 내린 채 둔다. 화면 이름 그대로 쓴다. _피할 말: Wine 켜기 (스위치는 없다)_
+- **Windows 프로그램 준비** (`guest/WineAfterInstall`, `GuestInstall.Job.WINE_FINISH`): 데스크탑은 있는데 Wine 이 덜 깔린 폰에서 앱이 뜰 때 마저 까는 일. 그동안 데스크탑을 내린 채 둔다. 화면 이름 그대로 쓴다. _피할 말: Wine 켜기 (스위치는 없다)_
 - **Pocketop 백업** (`.pocketopbak`): 설정, 앱 파일, 우분투를 담아 암호화한 파일.
 
 ## 화면 경로와 GPU

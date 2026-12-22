@@ -7,7 +7,8 @@
  * 이름 규칙 {@link io.github.gjaku1031.pocketop.backup.BackupEntries}, 설정 {@link io.github.gjaku1031.pocketop.backup.BackupPrefs}, 암호화 {@link io.github.gjaku1031.pocketop.backup.BackupCipher}.</li>
  * <li>설치 (docs/adr/0024): {@link io.github.gjaku1031.pocketop.guest.GuestInstall} 이 1단계(공식 base)·2단계(데스크탑 팩)를 돌린다.
  *     받는 것의 고정값 {@link io.github.gjaku1031.pocketop.guest.GuestManifest}, 받기 {@link io.github.gjaku1031.pocketop.guest.Fetch}, 풀기 {@link io.github.gjaku1031.pocketop.guest.TarExtract}
- *     (+ 팩 규칙 {@link io.github.gjaku1031.pocketop.guest.DesktopPack}), 어디까지 됐는지 {@link io.github.gjaku1031.pocketop.guest.GuestState}.</li>
+ *     (+ 팩 규칙 {@link io.github.gjaku1031.pocketop.guest.DesktopPack}), 어디까지 됐는지 {@link io.github.gjaku1031.pocketop.guest.GuestState}.
+ *     이미 깔린 우분투의 드라이버·KWin·Wine 을 이 판에 맞추는 일은 {@link io.github.gjaku1031.pocketop.guest.AfterInstall} 하나씩.</li>
  * <li>{@link io.github.gjaku1031.pocketop.guest.GuestFiles}: APK 에 든 게스트 파일(훅·스크립트)을 rootfs 에 맞춘다.</li>
  * </ul>
  */
