@@ -14,6 +14,7 @@ import android.util.Log;
 
 import io.github.gjaku1031.pocketop.door.DoorAuth;
 import io.github.gjaku1031.pocketop.door.DoorKeys;
+import io.github.gjaku1031.pocketop.door.ResidentLog;
 import io.github.gjaku1031.pocketop.door.ResidentMain;
 import io.github.gjaku1031.pocketop.door.Residents;
 import io.github.gjaku1031.pocketop.text.NotShown;
@@ -70,6 +71,9 @@ public final class ShellInputMain {
     /** linux/socket.h 의 값 (안드로이드가 도는 모든 CPU 에서 같다). OsConstants 에는 없다 */
     private static final int MSG_DONTWAIT = 0x40, MSG_NOSIGNAL = 0x4000;
 
+    /** 이번 실행의 시작과 끝난 까닭 (run 만). 친 키나 장치는 적지 않는다 */
+    private static ResidentLog record;
+
     private ShellInputMain() { }
 
     /**
@@ -90,7 +94,7 @@ public final class ShellInputMain {
             }
         } catch (Throwable t) {
             // 프로세스가 끝나면 커널이 독점을 푼다
-            RESIDENT.died(cmd, t, null);
+            RESIDENT.died(cmd, t, record);
             if (!cmd.equals(RUN)) System.out.println(STATUS_HEAD + "실패: " + cmd + " 가 예외로 끝남 (logcat " + TAG + ")");
             System.exit(1);
         }
@@ -109,6 +113,8 @@ public final class ShellInputMain {
 
         if (!RESIDENT.takeOver(args)) return;
         String session = RESIDENT.detach();
+        // 기록 스레드도 우선순위를 올리기 전에 뜬다 (첫 일이 스레드를 만든다)
+        record = new ResidentLog(ResidentLog.INPUT);
 
         ServerSocket door = new ServerSocket(0, 4, InetAddress.getLoopbackAddress());
         // 제 키는 물러나지 않기로 정한 뒤, 포트보다 먼저 적는다: 떠 있는 쌍둥이의 공개 키를 덮지 않고, 앱이 새 포트를 읽을 때 새 공개 키가 있게
@@ -131,10 +137,17 @@ public final class ShellInputMain {
             priority = "우선순위 그대로";
             Log.w(TAG, "우선순위를 올리지 못함", e);
         }
-        Log.i(TAG, "입력 상주 시작: pid " + android.os.Process.myPid() + ", 문 127.0.0.1:" + door.getLocalPort() + ", 앱 uid " + appUid + ", " + session + ", " + priority);
+        say("입력 상주 시작: pid " + android.os.Process.myPid() + ", 문 127.0.0.1:" + door.getLocalPort() + ", 앱 uid " + appUid + ", " + session + ", " + priority);
 
         loop(wake[0], admitted, devices, relay, guard);
-        Log.i(TAG, "입력 상주 끝 (앱이 끝내라고 함)");
+        say("입력 상주 끝 (앱이 끝내라고 함)");
+        record.flush();
+    }
+
+    /** 로그와 기록 파일 둘 다 */
+    private static void say(String line) {
+        Log.i(TAG, line);
+        record.add(line);
     }
 
     /**

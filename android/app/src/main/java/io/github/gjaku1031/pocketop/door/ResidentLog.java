@@ -23,13 +23,14 @@ import java.util.concurrent.TimeUnit;
 /**
  * 셸 uid 상주가 제 로그 줄을 남기는 파일. 상주의 logcat 줄은 앱에 보이지 않고 폰의 로그 버퍼는 몇 분이면 밀려난다: 모니터가 안 붙은 뒤에
  * 문제 보고를 만들어도 그때의 줄이 있어야 한다. 새로 뜨면 지난 실행의 것을 한 벌({@link #previous}) 남긴다: 상주가 죽은 까닭은 거기에 있다.
- * 셸만 읽는 0600 이고, 앱에는 일꾼 상주의 {@code display-log} 일로만 간다 (ADR-0073).
+ * 셸만 읽는 0600 이고, 앱에는 일꾼 상주의 {@code display-log} 일로만 간다 (ADR-0073). 입력 상주의 것은 화면 기록이 아니라 앱에 가지 않는다: 셸에서 읽는다.
  * 쓰기는 제 스레드에서 한다: 경주 상주의 고리가 파일을 기다리지 않게.
  */
 @NotShown("상주의 기록 파일")
 public final class ResidentLog {
-    /** 연결 순간 경주 상주의 기록, 일꾼 상주의 기록 (셸 폴더, 폰 전체에 하나뿐인 이름) */
-    public static final String RACE = "/data/local/tmp/pocketop-connect-race.log", WORKER = "/data/local/tmp/pocketop-worker.log";
+    /** 연결 순간 경주·일꾼·입력 상주의 기록 (셸 폴더, 폰 전체에 하나뿐인 이름) */
+    public static final String RACE = "/data/local/tmp/pocketop-connect-race.log", WORKER = "/data/local/tmp/pocketop-worker.log",
+            INPUT = "/data/local/tmp/pocketop-input.log";
     private static final String TAG = "PocketopResidentLog";
     /** 이보다 커지면 뒤쪽 절반만 남긴다 */
     static final int MAX_BYTES = 64 << 10;
