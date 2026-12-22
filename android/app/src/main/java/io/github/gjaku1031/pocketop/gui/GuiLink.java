@@ -50,8 +50,6 @@ final class GuiLink<S> {
     /** 데스크탑 클립보드에 있어야 할 글. 폰에서 넣었거나 데스크탑에서 복사한 마지막 것. 모르면 null */
     private String clipboard;
 
-    /** 모니터의 앞: 확장의 모니터 앱의 실행 표시, 데스크탑이면 빈 글 */
-    private String front = "";
     /** 데스크탑이 떠 있기를 바라나. 아니면 Surface 를 넘겨도 컴포지터만 뜬다 */
     private boolean desktopWanted = true;
 
@@ -90,7 +88,6 @@ final class GuiLink<S> {
         to.text(GuiService.T_AUDIO, audio);
         // Surface 보다 먼저: 데스크탑이 뜰 때 이 배열을 들고 뜬다
         if (keyboardLayout != null) to.text(GuiService.T_KEYBOARD_LAYOUT, keyboardLayout);
-        if (!front.isEmpty()) to.text(GuiService.T_FRONT, front);
         if (!desktopWanted) to.ints(GuiService.T_DESKTOP, 0, 0, false);
         // Surface 가 먼저: 동기라 이것이 돌아오면 컴포지터가 떠 있다 (박자 원시 기록은 떠 있어야 받는다)
         if (surface != null) surfaceSent = to.surface(surface, w, h, wantedHz, activeHz);
@@ -155,13 +152,6 @@ final class GuiLink<S> {
         if (xkb.equals(keyboardLayout)) return;
         keyboardLayout = xkb;
         if (wire != null) wire.text(GuiService.T_KEYBOARD_LAYOUT, xkb);
-    }
-
-    /** 모니터의 앞을 바꾼다. 원하는 상태라 연결될 때마다 다시 보낸다. 연결을 청하지는 않는다 (Surface 를 넘길 때 붙는다) */
-    void front(String run) {
-        if (run.equals(front)) return;
-        front = run;
-        if (wire != null) wire.text(GuiService.T_FRONT, run);
     }
 
     /** 데스크탑을 바라나. 동기: 뒤따르는 Surface 가 앞질러 데스크탑을 띄우지 않게 */

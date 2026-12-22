@@ -69,11 +69,6 @@ public class GuiClient implements GuiCommands {
                 main.post(() -> desktopState(st));
                 return true;
             }
-            if (code == GuiService.T_FRONT_SHOWN) {
-                String run = data.readString();
-                main.post(() -> { if (onFrontShown != null) onFrontShown.accept(run); });
-                return true;
-            }
             if (code == GuiService.T_PHONE_STATE) {
                 int st = data.readInt();
                 main.post(() -> phoneState(st));
@@ -249,20 +244,10 @@ public class GuiClient implements GuiCommands {
     /** @return 띄우기 시작한 뒤 흐른 시간 (ms). 떴거나 시작 전이면 0 */
     public long desktopStartingMs() { return desktop.startingMs(now()); }
 
-    /** 앞으로 낸 프로그램이 창을 띄웠다 (그 실행 표시). 지금은 듣는 쪽이 없다. 메인 스레드 */
-    public java.util.function.Consumer<String> onFrontShown;
-
-    /**
-     * 모니터의 앞을 정한다. 연결될 때마다 다시 보낸다.
-     *
-     * @param run 앞으로 낼 프로그램의 실행 표시, 데스크탑이면 빈 글
-     */
-    public void front(String run) { link.front(run); }
-
     /**
      * 데스크탑을 바라는지 정한다.
      *
-     * @param on false 면 떠 있는 데스크탑만 내린다: 컴포지터와 그 위의 확장의 모니터 앱은 남는다
+     * @param on false 면 떠 있는 데스크탑만 내린다: 컴포지터는 남는다
      */
     public void desktopWanted(boolean on) {
         link.desktopWanted(on);
