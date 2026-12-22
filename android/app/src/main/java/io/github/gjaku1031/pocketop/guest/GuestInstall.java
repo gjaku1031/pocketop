@@ -39,8 +39,8 @@ import java.util.zip.GZIPInputStream;
  * <li>{@link Job#REFRESH}: pocketop-guest-setup 만 다시 (1단계가 끊겼거나 게스트 판이 올랐을 때).</li>
  * <li>2단계 {@link Job#DESKTOP}: 데스크탑 팩·DD-Turnip 받기 → 게스트 zstd 의 출력을 {@link TarExtract} 로 풀기 → pocketop-desktop-install
  *     → Wine (pocketop-wine-install). Wine 은 데스크탑의 일부다: 안 돼도 데스크탑 설치는 끝나고 'Windows 프로그램 준비 못 함 · 다시 시도' 만 남는다.</li>
- * <li>{@link Job#WINE_FINISH} ('Windows 프로그램 준비'): 데스크탑이 있는데 Wine 이 없거나 모자라면 깐다 ({@link #wineFinishCheck}, {@link WineFinish}).
- *     Wine 이 없던 폰·0.5.5 의 확장이 깐 폰·앞 판에서 스위치로 켠 폰이 올라왔을 때.
+ * <li>{@link Job#WINE_FINISH} ('Windows 프로그램 준비'): 데스크탑이 있는데 Wine 이 없거나 모자라면 깐다 ({@link WineAfterInstall}).
+ *     Wine 이 없던 폰·0.5.5 의 확장이 깐 폰·앞 판에서 스위치로 켠 폰이 올라왔을 때.</li>
  * <li>{@link Job#DRIVER}: 깔린 DD-Turnip 이 앱에 박힌 판과 다르면 드라이버만 갈아 끼운다 ({@link DriverAfterInstall}).
  *     '우분투 갱신'({@link Job#REFRESH})도 끝에 같은 일을 한다.</li>
  * <li>{@link Job#KWIN}: 깔린 KWin 이 화면 버퍼를 잃어버리는 판이면 고친 꾸러미로 바꾼다 ({@link KwinAfterInstall}, ADR-0084).
@@ -157,9 +157,11 @@ public final class GuestInstall {
     private final Runnable ubuntuOff;
     /** 안드로이드에 묻고 시키는 길 */
     private final InstallPort port;
-    /** 깔린 우분투를 이 판에 맞추는 일 */
     private final DriverAfterInstall driver;
     private final KwinAfterInstall kwin;
+    private final WineAfterInstall wine;
+    /** 깔린 우분투를 이 판에 맞추는 셋. 앱이 뜰 때와 데스크탑을 띄우기 직전에 이 차례로 본다 */
+    private final List<AfterInstall> fits;
     private volatile boolean stop;
     /** 일이 돌고 있다. 끝을 알리기 직전에 내린다 (스레드가 아직 살아 있는 동안 화면이 '도는 중'으로 읽지 않게) */
     private volatile boolean active;
@@ -192,6 +194,8 @@ public final class GuestInstall {
         this.port = port;
         driver = new DriverAfterInstall(this, port);
         kwin = new KwinAfterInstall(this, app, port);
+        wine = new WineAfterInstall(this, app, port);
+        fits = List.of(driver, kwin, wine);
     }
 
     /** 지난번 가져오기가 우분투를 바꾸다 끊겼으면 예전 우분투를 제자리로 ({@link ImportSwap}). 남은 것은 따로 도는 스레드에서 지운다 */
@@ -416,9 +420,7 @@ public final class GuestInstall {
      * Wine 에 새 판의 몫(감싸개·FEX·글꼴)을 마저 깐다 (ADR-0071). 한 번에 하나만 돌므로 겹치면 뒤의 것이 저마다 미룬다
      */
     public void checksAfterStart() {
-        driver.check();
-        kwin.check();
-        wineFinishCheck();
+        for (AfterInstall a : fits) a.check();
     }
 
     private String giveUp(JobRecord left, int why) {
@@ -508,7 +510,7 @@ public final class GuestInstall {
     }
 
     /** 한 줄 상태: 디스크의 설치 표시 + 지금 도는 일 */
-    private String status() {
+    String status() {
         GuestState g = GuestState.read();
         StringBuilder sb = new StringBuilder();
         String missing = Texts.get(R.string.install_missing), cut = Texts.get(active ? R.string.job_doing : R.string.install_interrupted), oldWay = Texts.get(R.string.install_old_way);
@@ -521,7 +523,7 @@ public final class GuestInstall {
             sb.append(Texts.get(R.string.install_status_last, job))
                     .append(error != null ? Texts.get(R.string.install_status_failed, error()) : finishedOk ? Texts.get(R.string.install_status_ok) : "");
         }
-        for (AfterInstall a : new AfterInstall[]{driver, kwin}) {
+        for (AfterInstall a : fits) {
             String note = a.note();
             if (note != null) sb.append('\n').append(note);
         }
@@ -579,15 +581,13 @@ public final class GuestInstall {
                 case DESKTOP:
                     desktop();
                     kwin.along();
-                    wineWithDesktop();
+                    wine.withDesktop();
                     break;
-                case DRIVER: driver.run(); break;
-                case KWIN: kwin.run(); break;
+                case DRIVER: case KWIN: case WINE_FINISH: fit(j).run(); break;
                 case DESKTOP_REMOVE:
                     step(ShownText.of(R.string.install_removing_desktop));
                     guest("/usr/local/sbin/pocketop-desktop-remove");
                     break;
-                case WINE_FINISH: wineFinish(); break;
             }
             finishedOk = true;
             line("== " + both(ShownText.of(R.string.install_end)::get));
@@ -601,8 +601,8 @@ public final class GuestInstall {
             Log.e(TAG, j + " 실패", e);
             line("!! " + both(error));   // 이 로그 칸·guest-install.log 도 화면에 보인다: 사용자 글로, 원문은 위 Log.e 에
         } finally {
-            if (j == Job.WINE_FINISH) wineHold.end();
-            if (j == Job.KWIN) kwin.release();
+            AfterInstall own = fit(j);
+            if (own != null) own.release();
             if (j == Job.BASE && !finishedOk) dropFresh();
             JobRecord.clear(app.getFilesDir());
             logFile = null;
@@ -613,10 +613,16 @@ public final class GuestInstall {
             if (error != null) work.fail(j.title(), error());
             work.free();
             changed();
-            // 이 일 때문에 미룬 Windows 프로그램 준비 (드라이버 갈아 끼우기와 같은 실행에 왔다)
-            if (wineState.jobEnded(j == Job.WINE_FINISH)) port.thread(this::wineFinishCheck, "pocketop-wine-finish");
+            // 이 일 때문에 미룬 것. 자리를 비운 뒤라야 줄을 잡을 수 있다. 드라이버는 미루지 않고 다음에 앱이 뜰 때 다시 본다
+            wine.jobEnded(j);
             kwin.jobEnded(j);
         }
+    }
+
+    /** @return 그 일을 맡은 맞추기. 설치 1·2단계처럼 맞추기가 아니면 null */
+    private AfterInstall fit(Job j) {
+        for (AfterInstall a : fits) if (a.job() == j) return a;
+        return null;
     }
 
     /** 넣지 못한 새 rootfs 를 치운다 (수백 MB): 멈춘 사람이 다시 하지 않으면 남기 때문이다 */
@@ -786,25 +792,6 @@ public final class GuestInstall {
         LinuxRuntime.reset();
     }
 
-    /**
-     * 데스크탑 설치의 끝: Wine (데스크탑의 일부, 메인 결정 12-20). 같은 진행 표시 안에서 단계가 이어진다.
-     * 안 돼도 데스크탑 설치는 끝난다: 데스크탑을 못 쓰게 되면 안 된다. 'Windows 프로그램 준비 못 함 · 다시 시도' 만 남는다 ({@link #wineFinishNeeded})
-     */
-    private void wineWithDesktop() {
-        int code = -1;
-        try {
-            step(ShownText.of(R.string.notice_wine_preparing));
-            code = guestCode(true, "/usr/local/sbin/pocketop-wine-install");
-        } catch (IOException e) {
-            Log.w(TAG, "데스크탑과 함께 까는 Wine 이 안 됨", e);
-        }
-        wineState.finished(code == 0);
-        if (code != 0) {
-            Log.w(TAG, "데스크탑과 함께 까는 Wine 이 안 됨: 끝 코드 " + code + " (데스크탑 설치는 끝남)");
-            line("!! " + Texts.get(R.string.wine_finish_failed));
-        }
-    }
-
     // ================= 2단계 =================
     private void desktop() throws IOException {
         if (!GuestState.read().stage1Done()) throw new ShownFailure(Texts.get(R.string.install_need_stage1));
@@ -847,6 +834,7 @@ public final class GuestInstall {
         turnip.delete();
     }
 
+    // ================= 깔린 뒤 맞추기 (AfterInstall) =================
     /**
      * Windows 프로그램 준비({@link Job#WINE_FINISH})와 KWin 바꾸기({@link Job#KWIN}) 동안 데스크탑을 붙잡는 쪽 (조립이 단다: 모니터 앱 module 의 hold·release).
      * 까닭: 마무리가 apt 로 패키지를 깔고 감싸개를 잇는 동안 사람의 apt·Wine 프로그램과 겹치지 않게, KWin 은 반쯤 바뀐 채로 뜨지 않게
@@ -887,32 +875,11 @@ public final class GuestInstall {
     /** 데스크톱이 떠 있어 미뤘다: 다시 띄우기 직전에 {@link #beforeDesktop} 을 불러 달라고 한다 */
     static void deferToDesktop() { gate.deferToDesktop(); }
 
-    private final DesktopHold wineHold = holdFor(Job.WINE_FINISH);
-    /** 이 프로세스에서 기다리는 것 (못 함·다른 일 뒤·데스크탑 시작 전) */
-    private final WineFinishState wineState = new WineFinishState();
-    /** 마지막으로 본 "Hangover 가 깔려 있다" (뒷 스레드에서 dpkg 상태로). 아직 보지 않았으면 null */
-    private volatile Boolean wineHangover;
-
-    /**
-     * 이미 Wine 을 켠 폰에서 새 판의 설치를 마저 한다 (메인 결정 12-20, {@link WineFinish}). 앱이 뜰 때 부른다.
-     * 감싸개 {@code /usr/local/bin/wine} 이 없거나, 어느 FEX 인지 적힌 것이 없거나, 앞 판에서 공식 FEX 를 받지 못해 Hangover 의 FEX 로 둔 채면
-     * {@code pocketop-wine-install --finish} 를 {@link Job#WINE_FINISH} 로 돌린다: 다른 우분투 일과 같은 줄·같은 잠금이고, 진행은 상시 알림·데스크탑 타일에 보인다.
-     * 도는 동안 데스크탑은 'Windows 프로그램 준비 중' 으로 내린 채다 ({@link DesktopGate}). 데스크탑이 이미 떠 있으면 닫지 않고 다음 데스크탑 시작 전으로 미룬다.
-     * 받는 것은 FEX(2 MB)와 없는 패키지(나눔 글꼴)뿐이고 깔린 패키지는 올리지 않는다. Hangover 를 다시 받아야 하면 스크립트가 하지 않고 3 으로 끝난다.
-     * 망이 없거나 다른 일이 돌면 세지 않고 다음 실행에. 실패하면 앱의 판마다 {@link WineFinish#MOST} 번까지. 결과는 로그 한 줄
-     */
-    private void wineFinishCheck() {
-        String why = wineFinishStart(false, true);
-        if (why != null && !why.isEmpty()) Log.i(TAG, "Windows 프로그램 준비: " + why);
-    }
-
     /**
      * 사람이 '다시 시도' 를 눌렀다 (상시 알림·명령 {@code wine finish}): 이 판의 횟수와 '나중에' 를 따지지 않는다
      * @return 시작하지 못한 까닭 (사람에게 보일 글), 시작했으면 null
      */
-    public String wineFinishRetry() {
-        return wineFinishStart(true, true);
-    }
+    public String wineFinishRetry() { return wine.retry(); }
 
     /**
      * 꺼 둔 데스크탑을 다시 띄우기 직전 (모니터 앱 module 의 open, 메인 스레드): 미뤄 둔 KWin 바꾸기나 마무리가 있으면 지금 시작해 데스크탑을 붙잡는다.
@@ -921,9 +888,8 @@ public final class GuestInstall {
      * @return 시작했다 (데스크탑은 끝난 뒤 열린다)
      */
     public boolean beforeDesktop() {
-        if (kwin.beforeDesktop()) return true;
-        if (!wineState.desktopStarting()) return false;
-        return wineFinishStart(false, false) == null;   // 메인 스레드: dpkg 상태를 다시 읽지 않고 미룰 때 본 것을 쓴다
+        for (AfterInstall a : fits) if (a.beforeDesktop()) return true;
+        return false;
     }
 
     /**
@@ -931,123 +897,27 @@ public final class GuestInstall {
      * (apt·dpkg 를 중간에 끊으면 잠금과 반쯤 깐 패키지가 사람의 apt 에 남는다: 우분투 갱신·데스크톱 설치를 화면에서 멈추지 않는 것과 같은 까닭).
      * @return 붙잡고 있던 데스크탑을 열었다
      */
-    public boolean wineFinishLater() {
-        if (!wineFinishing() || !wineHold.held()) return false;
-        wineHold.end();
-        return true;
-    }
+    public boolean wineFinishLater() { return wine.later(); }
 
     /** @return Windows 프로그램 준비가 돌며 데스크탑을 붙잡고 있다 ('나중에' 를 누를 수 있다) */
-    public boolean wineFinishHolding() { return wineFinishing() && wineHold.held(); }
+    public boolean wineFinishHolding() { return wine.holding(); }
 
     /**
      * Windows 프로그램 준비가 지금 도는지.
      *
      * @return {@link Job#WINE_FINISH} 가 돌고 있으면 true
      */
-    public boolean wineFinishing() { return active && job == Job.WINE_FINISH; }
+    public boolean wineFinishing() { return wine.finishing(); }
 
     /**
      * Wine 이 깔렸는데 Windows 프로그램 준비가 안 됐고 지금 돌지도 않는지: 그러면 '다시 시도' 를 권한다 (안 됨·망 없음·이 판에서 그만둠).
      *
      * @return 권할 때면 true
      */
-    public boolean wineFinishNeeded() { return wineState.needed() && !wineFinishing(); }
-
-    /**
-     * @param asked 사람이 시켰다 (횟수·'나중에' 를 따지지 않는다)
-     * @param checkDesktop 데스크탑이 떠 있는지 본다 (떠 있으면 닫지 않고 미룬다)
-     * @return 시작하지 못한 까닭 (사람에게 보일 글, 로그에만 남긴 것이면 빈 글), 시작했으면 null
-     */
-    private String wineFinishStart(boolean asked, boolean checkDesktop) {
-        if (!LinuxRuntime.available()) return Texts.get(R.string.notice_no_ubuntu);
-        if (!asked && !wineState.auto()) {
-            Log.i(TAG, "Windows 프로그램 준비: 이 실행에서는 못 한 뒤라 저절로 다시 하지 않음 ('다시 시도' 를 기다림)");
-            return "";
-        }
-        File root = LinuxRuntime.root();
-        GuestState g = GuestState.read();
-        // 감싸개는 게스트 경로를 가리키는 링크라 폰에서는 끊겨 보인다: 링크 자체를 본다
-        boolean wrapper = java.nio.file.Files.exists(new File(root, "usr/local/bin/wine").toPath(), java.nio.file.LinkOption.NOFOLLOW_LINKS);
-        android.content.SharedPreferences prefs = wineFinishPrefs();
-        int tries = prefs.getInt(triesKey(), 0);
-        boolean fexNow = new File(root, WINE_FEX).lastModified() >= port.installedAt();
-        boolean busy = running(), net = port.online();
-        // 표시 파일이 아니라 지금 깔린 Hangover 로 본다 (dpkg 상태): 0.5.5 의 확장이 깐 것도(앱의 표시가 없다).
-        // 앱이 깐 표시가 있는데 Hangover 가 없으면 사람이 지운 것이다 (apt remove): 저절로 다시 깔지도, 권하지도 않는다 (리뷰 12-20)
-        // 데스크탑을 다시 띄우기 직전(checkDesktop 이 false, 메인 스레드)에는 수 MB 의 dpkg 상태를 읽지 않고, 미룰 때 뒷 스레드에서 본 것을 쓴다
-        Boolean seen = wineHangover;
-        boolean hangover = !checkDesktop && seen != null ? seen : GuestState.hangoverInstalled(root);
-        wineHangover = hangover;
-        boolean removed = !asked && WineFinish.removed(g.wine, hangover);
-        boolean cannot = prefs.getBoolean(WINE_CANNOT, false);
-        // 모바일 데이터라도 사람이 '다시 시도' 를 눌렀으면 받는다
-        boolean metered = !asked && port.metered();
-        boolean desktop = g.desktopUsable();
-        WineFinish.Plan plan = WineFinish.plan(desktop, hangover, removed, cannot, wrapper, g.wineFex, fexNow, busy, net, metered, asked ? 0 : tries, false);
-        // 데스크탑이 떠 있는지는 돌릴 때만 본다 (/proc 을 훑는다)
-        if (plan == WineFinish.Plan.RUN && checkDesktop && port.desktopRunning())
-            plan = WineFinish.plan(desktop, hangover, removed, cannot, wrapper, g.wineFex, fexNow, busy, net, metered, asked ? 0 : tries, true);
-        Log.i(TAG, "Windows 프로그램 준비: " + plan + (WineFinish.full(hangover, cannot) ? " (처음부터)" : "") + " (표시 " + g.wine + ", Hangover " + hangover
-                + (removed ? " 사람이 지움" : "") + ", 감싸개 " + wrapper + ", 번역기 " + g.wineFex + ", 해 본 수 " + tries + ", 다른 일 " + busy + ", 망 " + net
-                + (metered ? " 데이터" : "") + (asked ? ", 사람이 시킴" : "") + ")");
-        wineState.planned(plan, busy);
-        changed();
-        switch (plan) {
-            case NONE: return Texts.get(R.string.wine_finish_nothing);
-            case GAVE_UP: return "";
-            case METERED: return Texts.get(R.string.wine_finish_metered);
-            case LATER:
-                return busy ? Texts.get(R.string.ubuntu_busy, status()) : Texts.get(R.string.wine_finish_offline);
-            case DESKTOP_RUNNING:
-                deferToDesktop();
-                return Texts.get(R.string.wine_finish_desktop_open);
-            default: break;
-        }
-        prefs.edit().putInt(triesKey(), tries + 1).apply();
-        wineHold.begin(port.now());
-        if (!start(new JobRecord(Job.WINE_FINISH, false, 1))) {
-            wineHold.end();
-            prefs.edit().putInt(triesKey(), tries).apply();
-            wineState.refused();
-            return Texts.get(R.string.ubuntu_busy, status());
-        }
-        wineHold.watch(port, Job.WINE_FINISH);
-        return null;
-    }
-
-    private static final String WINE_FEX = "var/lib/pocketop/wine-fex";
-    /** 앞서 마저 깔기가 "할 수 없음"(깔린 Hangover 의 판이 다름)으로 끝났다: 다음에는 처음부터 깐다 */
-    private static final String WINE_CANNOT = "cannot";
-
-    private android.content.SharedPreferences wineFinishPrefs() { return app.getSharedPreferences("wine-finish", Context.MODE_PRIVATE); }
+    public boolean wineFinishNeeded() { return wine.needed(); }
 
     /** 앱의 판 하나에서 해 본 수의 열쇠: Windows 프로그램 준비와 KWin 바꾸기가 저마다의 파일에 적는다 */
     static String triesKey() { return "tries-" + io.github.gjaku1031.pocketop.BuildConfig.VERSION_CODE; }
-
-    /**
-     * {@link Job#WINE_FINISH}. 멈추지 않는다 ('나중에' 는 데스크탑만 연다, {@link #wineFinishLater}).
-     * 안 되면 상시 알림·데스크탑 타일에 보이고 '다시 시도' 를 기다린다. 할 수 없는 상태였으면 이 판에서는 그만둔다
-     */
-    private void wineFinish() throws IOException {
-        step(ShownText.of(R.string.notice_wine_preparing));
-        android.content.SharedPreferences prefs = wineFinishPrefs();
-        // Hangover 가 없으면(Wine 이 없던 폰) 처음부터: 약 310 MB 를 받는다. 있으면 없는 것만 (--finish, Hangover 는 받지 않음)
-        boolean full = WineFinish.full(GuestState.hangoverInstalled(LinuxRuntime.root()), prefs.getBoolean(WINE_CANNOT, false));
-        int code = full ? guestCode(true, "/usr/local/sbin/pocketop-wine-install") : guestCode(true, "/usr/local/sbin/pocketop-wine-install", "--finish");
-        if (code == 0 && full) prefs.edit().remove(WINE_CANNOT).apply();
-        if (code == WineFinish.CANNOT && !full) prefs.edit().putBoolean(WINE_CANNOT, true).apply();
-        int tries = prefs.getInt(triesKey(), 1);
-        prefs.edit().putInt(triesKey(), WineFinish.after(tries, code)).apply();
-        Log.i(TAG, "Windows 프로그램 준비 (" + tries + "/" + WineFinish.MOST + "): 끝 코드 " + code + ", x86 번역기 "
-                + GuestState.read().wineFex);
-        wineState.finished(code == 0);
-        if (code == 0) return;
-        // 안 됐다: 상시 알림·홈 타일에 보이고, 이 실행에서는 사람이 '다시 시도' 를 누를 때까지 다시 돌지 않는다
-        // 3: 깔린 Hangover 의 판이 다름 (0.5.5 의 확장이 깐 것 등). '다시 시도' 는 처음부터 깔아 맞는 판을 받는다
-        if (code == WineFinish.CANNOT && !full) throw new ShownFailure(Texts.get(R.string.wine_finish_switch));
-        throw new ShownFailure(Texts.get(R.string.install_script_failed, "pocketop-wine-install", code));
-    }
 
     // ================= 도구 =================
     private interface UsersCall { void call(GuestUsers u); }
@@ -1199,7 +1069,7 @@ public final class GuestInstall {
         changed();
     }
 
-    private void changed() { for (Listener l : listeners) l.onChanged(); }
+    void changed() { for (Listener l : listeners) l.onChanged(); }
 
     /** 압축 파일에서 읽은 바이트 수 (푸는 진행률). 푸는 동안에도 멈출 수 있게 읽을 때마다 본다 */
     private final class CountingStream extends FilterInputStream {
