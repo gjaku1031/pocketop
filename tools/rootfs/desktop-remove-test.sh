@@ -18,6 +18,7 @@ shift 2; for p in "$@"; do grep -qx "$p" "$T/installed" && echo "installed $p"; 
 S
 cat > "$t/bin/apt-get" <<'S'
 #!/bin/bash
+[ "$1" != -o ] || shift 2   # 잠금을 기다리는 옵션
 case "$*" in
   "-s autoremove") while read -r p; do grep -qx "$p" "$T/installed" && echo "Remv $p [1]"; done < "$T/orphans"; exit 0 ;;
   "purge -y "*) shift 2; echo "purge $*" >> "$T/did"; [ ! -e "$T/break" ] || { rm "$T/break"; exit 100; }
@@ -62,4 +63,18 @@ run; same "마지막 단계가 끊기면 실패" 100 $?
 same "끊기면 목록을 남긴다" 1 "$(grep -c '^bash$' "$t/state/desktop-packages")"
 run; same "다시 돌면 끝난다" 0 $?
 same "다시 돌아도 남는 것이 같다" "$left" "$(tr '\n' ' ' < "$t/installed" | sed 's/ $//')"
+
+# 까는 쪽과 지우는 쪽의 꾸러미 목록이 맞는지: 까는 쪽에 더하고 지우는 쪽을 잊으면 데스크탑을 지운 뒤에도 남는다
+S=$root/guest/rootfs/usr/local/sbin
+# 스크립트의 배열 하나를 한 줄에 하나씩: array <스크립트> <이름>
+array() { bash -c "$(awk -v n="$2=(" 'index($0, n) == 1 { on = 1 } on { print } on && /\)$/ { exit }' "$S/$1"); printf '%s\n' \"\${$2[@]}\"" | sort; }
+: > "$t/log"
+same "묶는 꾸러미 HOLD 가 깔기와 지우기에서 같다" "$(array pocketop-desktop-install HOLD)" "$(array pocketop-desktop-remove HOLD)"
+same "KWin 바꾸기의 KWIN 은 모두 HOLD 에 있다" "" "$(comm -23 <(array pocketop-kwin-install KWIN) <(array pocketop-desktop-install HOLD))"
+# 팩 밖에서 까는 것: EXTRA, Mesa deb 의 이름, 번역 꾸러미
+translated=$(grep -o 'install -y --no-install-recommends language-pack.*||' "$S/pocketop-desktop-install" | grep -o 'language-pack[a-z-]*')
+ours=$({ array pocketop-desktop-install EXTRA; array pocketop-desktop-install MESA | sed 's/_.*//'; echo "$translated"; } | sort)
+same "번역 꾸러미를 읽었다" 2 "$(wc -l <<< "$translated")"
+# 번역 꾸러미가 끌고 오는 -base 는 까는 쪽에 이름이 없다
+same "팩 밖에서 깐 것이 지우는 쪽의 OURS 와 같다" "$ours" "$(array pocketop-desktop-remove OURS | grep -v -- '-base$')"
 exit $fail

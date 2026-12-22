@@ -293,6 +293,10 @@ jobs:
       - name: KWin 바꾸기 시험
         run: bash tools/rootfs/kwin-install-test.sh
 
+      # 다른 apt 가 도는 중일 때 설치·지우기 스크립트 넷이 바로 실패하지 않고 기다리는지: 빈 꾸러미와 진짜 apt 로 우분투 컨테이너에서, 10초
+      - name: apt 잠금 기다리기 시험
+        run: bash tools/rootfs/apt-lock-test.sh
+
       # 게스트 데스크탑의 키보드 배열(#30): 고른 배열을 KWin 설정에 쓰는 도우미를 가짜 kwriteconfig6 로. 같은 값이면 건드리지 않는지, 1초
       - name: 게스트 키보드 배열 시험
         run: bash tools/rootfs/keyboard-layout-test.sh
