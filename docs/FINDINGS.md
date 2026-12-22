@@ -340,6 +340,17 @@
 - 남은 것: 주소가 없는 장치, `AF_PACKET` 항목(통계), 장치가 바뀌었다는 알림(Wine 의 `poll_events`)은 여전히 없다. 프로그램이 직접 여는 netlink(Chrome·Firefox 의 망 상태 감시)는 훅이 거치지 않는다.
 - 시험: `tools/hook-build/test/ifaddrs-test.sh` (seccomp 로 netlink 의 bind 와 `SIOCGIFHWADDR`·`/sys/class/net/*/carrier` 를 막고, 막지 않은 glibc·커널의 답과 견준다. 지어낸 MAC 은 로컬 관리 비트·다시 물어도 같음·진짜 주소가 아님을 본다).
 
+<a id="f-186"></a>
+### F-186. Chrome 에서 Passkey 로그인 창이 뜨지 않는다: 앱에게 막힌 uevent netlink
+- 증상: 사이트에서 Passkey 로그인을 누르면 창도 오류도 없이 기다린다. `chrome://device-log` 의 FIDO 가 "Transport availability not yet ready" 에서 멈추고, USB 보안 키 찾기의 "Discovery started for transport 0" 이 없다. Chrome 의 stderr 에는 `Failed to initialize a udev monitor.` 가 있다.
+- 원인: 안드로이드의 SELinux 가 앱에게 장치 소식 소켓(`socket(AF_NETLINK, …, NETLINK_KOBJECT_UEVENT)`)을 EACCES 로 막는다 (12-22 S24U). libudev 의 `udev_monitor_new_from_netlink` 가 NULL 이 된다. 그 뒤는 Chrome 158 의 소스로 확인:
+  - `hid_service_linux.cc`: 감시(`UdevWatcher::StartWatching`)가 없으면 그 자리에서 돌아가고 `FirstEnumerationComplete` 를 부르지 않는다. 그러면 `HidService::GetDevices` 의 답은 `enumeration_ready_` 를 기다리며 쌓이기만 한다.
+  - `fido_hid_discovery.cc` 는 그 답이 와야 찾기를 시작했다고 알리고, `fido_request_handler_base.cc` 는 모든 찾기가 시작돼야 창을 띄운다. USB 쪽(`usb_service_linux.cc`)은 감시가 없어도 끝났다고 알리므로 WebUSB 는 멈추지 않았다.
+- 대처: 소켓이 EACCES·EPERM 일 때만 훅이 묶지 않은 `NETLINK_ROUTE` 소켓을 대신 주고, 그 소켓의 `bind` 는 됐다고 답한다 (`tools/hook-build/pocketop/uevent.c`). 묶지 않은 netlink 에는 소식이 오지 않는다. 우분투에는 udevd 가 없어 진짜 소켓이라도 libudev 는 아무 소식도 듣지 않는다.
+- 같이 달라진 것 (S24U, 창 없는 Chrome): 답이 오지 않던 WebHID 의 `getDevices` 가 0개로 바로 답한다. WebUSB 와 게임패드는 전처럼 0개다. 앱은 `/sys/class`·`/sys/bus` 를 읽지 못해 libudev 의 열거가 하위 시스템마다 0개이고, 없는 장치가 보이지는 않는다. libudev 로 감시를 여는 다른 프로그램(SDL, KDE)도 감시를 얻는다.
+- 남은 것: 폰에 꽂은 USB 보안 키는 여전히 보이지 않는다 (장치 파일이 막혀 있다). Wine 은 전처럼 막힌 채로 둔다. libc 를 거치지 않고 직접 부르는 프로그램도 그대로다.
+- 시험: `tools/hook-build/test/uevent-test.sh` (seccomp 로 이 소켓과 netlink 의 bind 를 막고, 진짜 libudev 로도 연다).
+
 <a id="f-178"></a>
 ### F-178. 제 호스트 이름을 풀지 못한다: 빈 `/etc/hosts`
 - 증상: Wine 이 `Failed to resolve your host name IP` 를 남기고, sudo 가 `unable to resolve host pocketop` 이라 한다 (12-20 S24U).
