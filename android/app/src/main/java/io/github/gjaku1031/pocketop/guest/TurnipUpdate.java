@@ -27,7 +27,7 @@ import java.util.zip.ZipInputStream;
  * 드라이버는 2단계에서만 깔려, 앱을 올려도 옛 판이 남는다. 판이 다르면 드라이버 zip(약 6 MB)만 받아 갈아 끼운다: 팩은 다시 받지 않는다.
  * 깔린 판은 설치가 라이선스 폴더에 함께 넣는 linux/meta.json 의 driverVersion 이다. 표시가 없으면 옛 판으로 본다.
  * 데스크톱이 도는 동안에는 갈아 끼우지 않는다 (다음에 앱이 뜰 때나 '우분투 갱신' 때 다시 본다).
- * 언제 받고 언제 넣는지는 {@link GuestInstall} 이 한다. 여기는 폰 없이 시험한다 (TurnipUpdateTest, TurnipInstallTest)
+ * 언제 받고 언제 넣는지는 {@link DriverAfterInstall} 이 한다. 여기는 폰 없이 시험한다 (TurnipUpdateTest, TurnipInstallTest)
  */
 final class TurnipUpdate {
     private static final String TAG = "PocketopGuestInstall";   // 설치의 로그와 한 이름
