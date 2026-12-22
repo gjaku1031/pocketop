@@ -4,6 +4,6 @@ android/app/src/main/java/io/github/gjaku1031/pocketop/childlimit/ChildProcessLi
 android/app/src/main/java/io/github/gjaku1031/pocketop/guest/GuestNames.java
 android/app/src/main/java/io/github/gjaku1031/pocketop/guest/GuestNameServer.java
 android/app/src/main/java/io/github/gjaku1031/pocketop/guest/GuestNameProtocol.java
-android/app/src/main/java/io/github/gjaku1031/pocketop/shellinput/EvdevKeys.java
+android/app/src/main/java/io/github/gjaku1031/pocketop/evdev/EvdevKeys.java
 android/app/src/main/java/io/github/gjaku1031/pocketop/moonlight/DecoderStall.java
 android/app/src/main/java/io/github/gjaku1031/pocketop/input/KeyboardGlyphs.java

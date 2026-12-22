@@ -51,7 +51,7 @@ final class AndroidPhoneScreenSources {
     /** 이 Activity 의 원천. h = 메인 스레드 Handler (오디오 장치·설정 관찰자가 거기로 받는다) */
     static PhoneScreenGather.Sources of(PocketopActivity act, Session session, Handler h) {
         MonitorPacesetter pacer = MonitorPacesetter.of(act);
-        io.github.gjaku1031.pocketop.favourite.FavouriteRuns favourites = io.github.gjaku1031.pocketop.favourite.AndroidFavouritePort.runs();
+        io.github.gjaku1031.pocketop.favourite.FavouriteRuns favourites = io.github.gjaku1031.pocketop.favourite.AndroidFavouritePort.runs(act);
         AudioManager am = (AudioManager) act.getSystemService(android.content.Context.AUDIO_SERVICE);
         return new PhoneScreenGather.Sources(
                 // 명령이 사람 답을 기다리는지: 폰 모달의 허용·입력

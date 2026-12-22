@@ -25,7 +25,7 @@
 층은 조립 → 화면 → 명령 → 기능 → 기반의 한 방향이다 ([ADR-0072](adr/0072-screen-command-feature-and-comments.md)). 패키지마다의 층과 맡은 일은 [층과 패키지](layers.md)에 있고, `tools/ci/layer-check.py` 가 거스르는 부름을 센다.
 
 - 이름이 박힌 것은 층과 달라도 자리를 옮기지 않는다: 매니페스트의 진입점(`gui/GuiService`, `setup/SetupActivity`, 리시버, `.PocketopDebug` 별칭), JNI 가 이름으로 찾는 클래스(`vt/GhosttyVt`·`vt/Pty`, `camera/FrameSender`, `com.droiddeck`), `getName()` 으로 띄우는 셸 상주(`connectrace/ConnectRaceMain`, `shellinput/ShellInputMain`, `shellworker/ShellWorkerMain`).
-- 방향 어긋남과 서로 물린 기능 패키지는 0 이고, CI 가 `layer-check.py --strict` 로 막는다. 남겨 둔 부름 다섯 줄은 [층과 패키지](layers.md#허용)의 허용 표에 까닭과 함께 있다. 고치는 꼴(인터페이스를 아래에 두고 위가 구현하기 등)은 같은 문서의 '경계를 지키는 법'.
+- 방향 어긋남, 서로 물린 기능 패키지, 셋 이상이 도는 고리는 0 이고, CI 가 `layer-check.py --strict` 로 막는다. 남겨 둔 부름 다섯 줄은 [층과 패키지](layers.md#허용)의 허용 표에 까닭과 함께 있다. 고치는 꼴(인터페이스를 아래에 두고 위가 구현하기 등)은 같은 문서의 '경계를 지키는 법'.
 
 ## 화면
 

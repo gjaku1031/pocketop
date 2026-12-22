@@ -610,7 +610,7 @@ public final class ScreenFeatures implements CommandScreen, MonitorCommands.Port
 
     /** 키코드의 스캔코드 (리눅스 evdev 번호): 데스크톱은 스캔코드로 받는다. 안드로이드 기본 키 표({@code Generic.kl})에서 처음 나오는 번호, 없으면 0 */
     private static int scanOf(int code) {
-        for (int scan = 1; scan < 584; scan++) if (io.github.gjaku1031.pocketop.shellinput.EvdevKeys.keyCode(scan) == code) return scan;
+        for (int scan = 1; scan < 584; scan++) if (io.github.gjaku1031.pocketop.evdev.EvdevKeys.keyCode(scan) == code) return scan;
         return 0;
     }
 }

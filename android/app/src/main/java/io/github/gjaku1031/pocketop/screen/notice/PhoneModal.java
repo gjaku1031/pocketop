@@ -31,7 +31,6 @@ import android.widget.Toast;
 
 import io.github.gjaku1031.pocketop.R;
 import io.github.gjaku1031.pocketop.notice.AndroidNotices;
-import io.github.gjaku1031.pocketop.notice.AndroidUnlock;
 import io.github.gjaku1031.pocketop.notice.ModalRule;
 import io.github.gjaku1031.pocketop.notice.Notices;
 import io.github.gjaku1031.pocketop.notice.Outcome;

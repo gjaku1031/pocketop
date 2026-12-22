@@ -67,7 +67,7 @@ final class FavouriteDesk {
         return out;
     }
 
-    private FavouriteRuns runs() { return AndroidFavouritePort.runs(); }
+    private FavouriteRuns runs() { return AndroidFavouritePort.runs(act); }
 
     /** 지금 저장된 목록 (부를 때마다 읽는다) */
     private Favourites saved() { return Favourites.of(act.settings.favourites()); }
@@ -94,7 +94,7 @@ final class FavouriteDesk {
     private void addApp(int cell) {
         pocketop.ask(Favourite.Kind.APP.label(), Texts.get(R.string.favourite_apps_loading), Map.of());
         int mine = pocketop.picks();
-        AndroidFavouritePort.get().apps((apps, why) -> {
+        AndroidFavouritePort.get(act).apps((apps, why) -> {
             if (act.isDestroyed() || pocketop.picks() != mine) return;
             if (apps == null || apps.isEmpty()) {
                 pocketop.ask(Favourite.Kind.APP.label(), why != null ? why : Texts.get(R.string.favourite_apps_none), Map.of());
@@ -284,7 +284,7 @@ final class FavouriteDesk {
         if (f == null) return;
         PhoneScreenState s = pocketop.gather.state();
         String resting = PhoneScreenTiles.resting(f, s);
-        if (resting != null) { AndroidFavouritePort.get().tell(Texts.get(R.string.favourite_failed, f.name(), resting)); return; }
+        if (resting != null) { AndroidFavouritePort.get(act).tell(Texts.get(R.string.favourite_failed, f.name(), resting)); return; }
         switch (f.kind()) {
             case APP: open(f); break;
             case KEYS: strike(f, s); break;

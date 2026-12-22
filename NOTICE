@@ -75,7 +75,7 @@ xkeyboard-config 2.46
 Android Open Source Project (https://source.android.com) - Apache-2.0
   Copyright (C) 2010 The Android Open Source Project
   (licenses/Apache-2.0.txt)
-  The key number table in shellinput/EvdevKeys.java is taken from
+  The key number table in evdev/EvdevKeys.java is taken from
   frameworks/base data/keyboards/Generic.kl (android-13.0.0_r1).
 
 scrcpy (https://github.com/Genymobile/scrcpy) - Apache-2.0, modified

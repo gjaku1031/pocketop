@@ -1,4 +1,4 @@
-package io.github.gjaku1031.pocketop.notice;
+package io.github.gjaku1031.pocketop.screen.notice;
 
 import android.app.Activity;
 import android.app.KeyguardManager;
@@ -12,6 +12,9 @@ import android.provider.Settings;
 import android.util.Log;
 
 import io.github.gjaku1031.pocketop.R;
+import io.github.gjaku1031.pocketop.notice.Notices;
+import io.github.gjaku1031.pocketop.notice.PocketopRequest;
+import io.github.gjaku1031.pocketop.notice.UnlockSkip;
 import io.github.gjaku1031.pocketop.shellinput.ShellInput;
 import io.github.gjaku1031.pocketop.text.Texts;
 
