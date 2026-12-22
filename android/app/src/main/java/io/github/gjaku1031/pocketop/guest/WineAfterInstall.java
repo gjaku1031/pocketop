@@ -35,6 +35,7 @@ final class WineAfterInstall implements AfterInstall {
     private final Context app;
     private final InstallPort port;
     private final DesktopHold hold = GuestInstall.holdFor(GuestInstall.Job.WINE_FINISH);
+    private final Tries tries = new Tries(this::prefs);
     /** 이 프로세스에서 기다리는 것 (못 함·다른 일 뒤·데스크탑 시작 전) */
     private final WineFinishState state = new WineFinishState();
     /** 마지막으로 본 "Hangover 가 깔려 있다" (뒷 스레드에서 dpkg 상태로). 아직 보지 않았으면 null */
@@ -98,8 +99,7 @@ final class WineAfterInstall implements AfterInstall {
         GuestState g = GuestState.read();
         // 감싸개는 게스트 경로를 가리키는 링크라 폰에서는 끊겨 보인다: 링크 자체를 본다
         boolean wrapper = Files.exists(new File(root, "usr/local/bin/wine").toPath(), LinkOption.NOFOLLOW_LINKS);
-        SharedPreferences prefs = prefs();
-        int tries = prefs.getInt(GuestInstall.triesKey(), 0);
+        int before = tries.count();
         boolean fexNow = new File(root, FEX).lastModified() >= port.installedAt();
         boolean busy = install.running(), net = port.online();
         // 표시 파일이 아니라 지금 깔린 Hangover 로 본다 (dpkg 상태): 0.5.5 의 확장이 깐 것도(앱의 표시가 없다).
@@ -109,16 +109,16 @@ final class WineAfterInstall implements AfterInstall {
         boolean hangover = !checkDesktop && seen != null ? seen : GuestState.hangoverInstalled(root);
         hangoverSeen = hangover;
         boolean removed = !asked && WineFinish.removed(g.wine, hangover);
-        boolean cannot = prefs.getBoolean(CANNOT, false);
+        boolean cannot = prefs().getBoolean(CANNOT, false);
         // 모바일 데이터라도 사람이 '다시 시도' 를 눌렀으면 받는다
         boolean metered = !asked && port.metered();
         boolean desktop = g.desktopUsable();
-        WineFinish.Plan plan = WineFinish.plan(desktop, hangover, removed, cannot, wrapper, g.wineFex, fexNow, busy, net, metered, asked ? 0 : tries, false);
+        WineFinish.Plan plan = WineFinish.plan(desktop, hangover, removed, cannot, wrapper, g.wineFex, fexNow, busy, net, metered, asked ? 0 : before, false);
         // 데스크탑이 떠 있는지는 돌릴 때만 본다 (/proc 을 훑는다)
         if (plan == WineFinish.Plan.RUN && checkDesktop && port.desktopRunning())
-            plan = WineFinish.plan(desktop, hangover, removed, cannot, wrapper, g.wineFex, fexNow, busy, net, metered, asked ? 0 : tries, true);
+            plan = WineFinish.plan(desktop, hangover, removed, cannot, wrapper, g.wineFex, fexNow, busy, net, metered, asked ? 0 : before, true);
         Log.i(TAG, "Windows 프로그램 준비: " + plan + (WineFinish.full(hangover, cannot) ? " (처음부터)" : "") + " (표시 " + g.wine + ", Hangover " + hangover
-                + (removed ? " 사람이 지움" : "") + ", 감싸개 " + wrapper + ", 번역기 " + g.wineFex + ", 해 본 수 " + tries + ", 다른 일 " + busy + ", 망 " + net
+                + (removed ? " 사람이 지움" : "") + ", 감싸개 " + wrapper + ", 번역기 " + g.wineFex + ", 해 본 수 " + before + ", 다른 일 " + busy + ", 망 " + net
                 + (metered ? " 데이터" : "") + (asked ? ", 사람이 시킴" : "") + ")");
         state.planned(plan, busy);
         install.changed();
@@ -133,11 +133,11 @@ final class WineAfterInstall implements AfterInstall {
                 return Texts.get(R.string.wine_finish_desktop_open);
             default: break;
         }
-        prefs.edit().putInt(GuestInstall.triesKey(), tries + 1).apply();
+        tries.set(before + 1);
         hold.begin(port.now());
         if (!install.start(new JobRecord(job(), false, 1))) {
             hold.end();
-            prefs.edit().putInt(GuestInstall.triesKey(), tries).apply();
+            tries.set(before);
             state.refused();
             return Texts.get(R.string.ubuntu_busy, install.status());
         }
@@ -157,9 +157,9 @@ final class WineAfterInstall implements AfterInstall {
         int code = full ? install.guestCode(true, SCRIPT) : install.guestCode(true, SCRIPT, "--finish");
         if (code == 0 && full) prefs.edit().remove(CANNOT).apply();
         if (code == WineFinish.CANNOT && !full) prefs.edit().putBoolean(CANNOT, true).apply();
-        int tries = prefs.getInt(GuestInstall.triesKey(), 1);
-        prefs.edit().putInt(GuestInstall.triesKey(), WineFinish.after(tries, code)).apply();
-        Log.i(TAG, "Windows 프로그램 준비 (" + tries + "/" + WineFinish.MOST + "): 끝 코드 " + code + ", x86 번역기 "
+        int done = tries.count(1);   // 앱을 올리느라 끊겼다 이어서 하는 것이면 이 판에서 센 것이 없다: 이번이 첫 번이다
+        tries.set(WineFinish.after(done, code));
+        Log.i(TAG, "Windows 프로그램 준비 (" + done + "/" + WineFinish.MOST + "): 끝 코드 " + code + ", x86 번역기 "
                 + GuestState.read().wineFex);
         state.finished(code == 0);
         if (code == 0) return;

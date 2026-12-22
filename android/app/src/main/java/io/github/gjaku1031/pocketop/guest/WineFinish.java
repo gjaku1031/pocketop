@@ -14,7 +14,7 @@ package io.github.gjaku1031.pocketop.guest;
  */
 public final class WineFinish {
     /** 앱의 판 하나에서 해 보는 수의 상한 */
-    static final int MOST = 3;
+    static final int MOST = Tries.MOST;
     /**
      * 데스크탑을 붙잡아 두는 한도 (밀리초). 지나면 데스크탑을 열고 일은 이어진다.
      * 서버(망 약 3.7 MB/s)에서 잰 --finish 는 15~22초 (글꼴 12.6 MB·FEX 1.8 MB, apt 목록이 없으면 받는 것까지). 폰의 느린 망·dpkg 를 넉넉히 셈해 5분

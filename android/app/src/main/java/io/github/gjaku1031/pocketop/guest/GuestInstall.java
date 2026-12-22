@@ -916,9 +916,6 @@ public final class GuestInstall {
      */
     public boolean wineFinishNeeded() { return wine.needed(); }
 
-    /** 앱의 판 하나에서 해 본 수의 열쇠: Windows 프로그램 준비와 KWin 바꾸기가 저마다의 파일에 적는다 */
-    static String triesKey() { return "tries-" + io.github.gjaku1031.pocketop.BuildConfig.VERSION_CODE; }
-
     // ================= 도구 =================
     private interface UsersCall { void call(GuestUsers u); }
 
