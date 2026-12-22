@@ -394,6 +394,11 @@ jobs:
         if: steps.cache.outputs.cache-hit != 'true'
         run: tools/guest-bin/test.sh
 
+      # 앱이 만드는 인자·환경 그대로 영상 해독 데몬이 드라이버가 여는 주소에서 듣고 앱의 신호로 끝나는지 (ADR-0085). MediaCodec 만 흉내 낸 데몬을 지어
+      # 우분투 컨테이너에서, 1~2분. 드라이버로 영상을 푸는 데까지는 arm64 에서만 본다 (Release 의 드라이버가 arm64 뿐이다)
+      - name: 영상 해독 이어지기 시험
+        run: tools/video-decode-test/link-test.sh
+
       # libc6 를 진짜 apt 로 올렸을 때 다시 패치가 ld.so 와 libc 를 한 짝으로 지키는지 (ADR-0004). seccomp 가 걸려야 하므로
       # x64 에서는 arm64 가상 머신 안에서 돈다 (tools/guest-bin/vm.sh, 7~13분: 빌드 PC 가 바쁠수록 길다). 우분투 base·deb 는 밖에서 받아 넣는다 (가상 머신에는 망이 없다).
       # 시험·패처·apt 훅·가상 머신·훅 바이트가 같으면 지난 통과를 믿고 건너뛴다 (표시 파일은 통과한 job 끝에만 캐시된다).
