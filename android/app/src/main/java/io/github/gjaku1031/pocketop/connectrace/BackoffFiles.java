@@ -1,13 +1,10 @@
 package io.github.gjaku1031.pocketop.connectrace;
 
+import io.github.gjaku1031.pocketop.door.ShellFile;
 import io.github.gjaku1031.pocketop.text.NotShown;
 
 import java.io.File;
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.StandardCopyOption;
-import java.nio.file.attribute.PosixFilePermissions;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
@@ -42,8 +39,8 @@ final class BackoffFiles implements Backoff.Store {
 
     @Override public List<Backoff.Entry> load() {
         List<Backoff.Entry> out = new ArrayList<>();
-        String s = read(memory);
-        if (s == null) return out;
+        String s = ShellFile.read(memory);
+        if (s == null) return out;   // 아직 물러난 적이 없다
         for (String line : s.split("\n")) {
             Backoff.Entry e = parse(line);
             if (e != null) out.add(e);
@@ -57,8 +54,8 @@ final class BackoffFiles implements Backoff.Store {
         int epoch = now != null ? now.epoch() : all.isEmpty() ? 0 : all.get(0).epoch();   // 한 세대의 것만 남아 있다
         HeldBack h = new HeldBack(epoch, all.size(), now == null ? 0 : now.goalHz(), now == null ? 0 : (int) Math.round(now.used().hz()), now == null ? 0 : now.at());
         try {
-            write(memory, b.toString(), "rw-------");
-            write(shown, h.text() + "\n", "rw-r--r--");
+            ShellFile.write(memory, b.toString(), ShellFile.SHELL_ONLY);
+            ShellFile.write(shown, h.text() + "\n", ShellFile.ALL_READ);
         } catch (IOException e) {
             failed.accept(e);
         }
@@ -70,7 +67,7 @@ final class BackoffFiles implements Backoff.Store {
      * @param shown 상주가 적은 파일
      * @return 상태. 없거나 못 읽으면 {@link HeldBack#NONE}
      */
-    static HeldBack shown(File shown) { return HeldBack.parse(read(shown)); }
+    static HeldBack shown(File shown) { return HeldBack.parse(ShellFile.read(shown)); }
 
     private static String line(Backoff.Entry e) {
         return String.join(" ", HEAD, String.valueOf(e.epoch()), String.valueOf(e.goalHz()), e.who(), e.step().name(), text(e.preferred()), text(e.used()), String.valueOf(e.at()));
@@ -92,26 +89,5 @@ final class BackoffFiles implements Backoff.Store {
     private static HalMode mode(String s) {
         String[] f = s.split("x");
         return new HalMode(Integer.parseInt(f[0]), Integer.parseInt(f[1]), Integer.parseInt(f[2]), f[3].equals("yuv"));
-    }
-
-    private static String read(File f) {
-        try {
-            return new String(Files.readAllBytes(f.toPath()), StandardCharsets.UTF_8).trim();
-        } catch (IOException | RuntimeException e) {
-            return null;   // 아직 물러난 적이 없다
-        }
-    }
-
-    /** 옆 파일에 쓰고 이름을 바꾼다: 읽는 쪽이 반쪽을 읽지 않게. 권한은 내용을 쓰기 전에 건다 */
-    private static void write(File f, String text, String mode) throws IOException {
-        File tmp = new File(f.getPath() + ".tmp");
-        Files.write(tmp.toPath(), new byte[0]);
-        try {
-            Files.setPosixFilePermissions(tmp.toPath(), PosixFilePermissions.fromString(mode));
-        } catch (UnsupportedOperationException e) {
-            // POSIX 권한이 없는 파일 시스템 (시험하는 PC): 그대로 둔다
-        }
-        Files.write(tmp.toPath(), text.getBytes(StandardCharsets.UTF_8));
-        Files.move(tmp.toPath(), f.toPath(), StandardCopyOption.REPLACE_EXISTING);
     }
 }

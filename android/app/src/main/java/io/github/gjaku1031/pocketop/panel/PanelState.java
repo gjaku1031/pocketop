@@ -1,6 +1,9 @@
 package io.github.gjaku1031.pocketop.panel;
 
+import io.github.gjaku1031.pocketop.door.ShellFile;
 import io.github.gjaku1031.pocketop.text.NotShown;
+
+import java.io.File;
 
 /**
  * 폰 패널의 상태 한 줄. 지킴이({@link PanelGuard})가 {@value #FILE} 에 적고 표준 출력으로도 낸다. 앱은 파일을 읽고 상주는 출력을 읽는다.
@@ -36,6 +39,13 @@ public record PanelState(What what, String why, long at) {
      * @return {@code off - 12345} 꼴의 한 줄
      */
     public String line() { return what.name().toLowerCase(java.util.Locale.ROOT) + " " + why + " " + at; }
+
+    /**
+     * 상태 파일을 읽는다 (앱과 상주).
+     *
+     * @return 파일의 글, 없거나 읽지 못하면 null. {@link #parse} 가 푼다
+     */
+    public static String read() { return ShellFile.read(new File(FILE)); }
 
     /**
      * 읽은 글을 푼다.

@@ -193,11 +193,7 @@ public final class DoorKeys {
         } catch (GeneralSecurityException | RuntimeException e) {
             throw new IOException("상주 키를 만들지 못함", e);
         }
-        String file = pubFile(portFile);
-        java.nio.file.Path tmp = new java.io.File(file + ".tmp").toPath();
-        java.nio.file.Files.write(tmp, (encode(k.getPublic()) + "\n").getBytes(StandardCharsets.UTF_8));
-        java.nio.file.Files.setPosixFilePermissions(tmp, java.nio.file.attribute.PosixFilePermissions.fromString("rw-r--r--"));
-        java.nio.file.Files.move(tmp, new java.io.File(file).toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+        ShellFile.write(new java.io.File(pubFile(portFile)), encode(k.getPublic()) + "\n", ShellFile.ALL_READ);
         return signer(k.getPrivate());
     }
 
@@ -210,13 +206,8 @@ public final class DoorKeys {
      */
     public static DoorAuth.Verifier residentKey(String pubFile) {
         return (message, signature) -> {
-            String text;
-            try {
-                text = new String(java.nio.file.Files.readAllBytes(new java.io.File(pubFile).toPath()), StandardCharsets.UTF_8).trim();
-            } catch (IOException | RuntimeException e) {
-                return false;
-            }
-            PublicKey key = decode(text);
+            String text = ShellFile.read(new java.io.File(pubFile));
+            PublicKey key = text == null ? null : decode(text);
             return key != null && verifier(key).verify(message, signature);
         };
     }
