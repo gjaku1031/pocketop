@@ -1495,6 +1495,8 @@
     <string name="remote_notice_text">%1$s까지. 서버에서 이 폰의 명령을 부를 수 있음</string>
     <string name="remote_notice_text_no_limit">닫을 때까지 열려 있음. 서버에서 이 폰의 명령을 부를 수 있음. 알림을 밀어 지워도 닫힘</string>
     <string name="remote_notice_close">닫기</string>
+    <string name="remote_lost_title">서버 %1$s와의 통로가 끊김</string>
+    <string name="remote_lost_text">저절로 다시 열리지 않음. 다시 열기: pocketop remote open %1$s</string>
     <string name="remote_no_ubuntu">우분투가 아직 준비되지 않음</string>
     <string name="remote_open_failed">통로를 열지 못함</string>
     <!-- 폰 화면의 기능에 닿는 명령 (ADR-0070 결정 2, command/*Commands) -->

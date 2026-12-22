@@ -36,6 +36,11 @@ public final class RemoteTunnel {
     public interface Running {
         /** @return 아직 떠 있으면 true */
         boolean alive();
+        /**
+         * @return 서버와의 연결이 끊겨 스스로 끝났으면 true. 닫으라고 해서, 시간 한도로, 우분투가 꺼져서 끝난 것은 false.
+         *         {@link #alive} 가 false 가 된 뒤에 묻는다
+         */
+        boolean lost();
         /** 닫고 끝날 때까지 잠깐 기다린다 (서버의 토큰 파일·소켓을 지우게) */
         void stop();
     }
@@ -83,6 +88,13 @@ public final class RemoteTunnel {
 
         /** 표시를 걷는다 */
         void hidden();
+
+        /**
+         * 통로가 끊겨서 닫혔음을 폰에 알린다. 사람이 지울 때까지, 또는 다시 열 때({@link #shown})까지 남는다.
+         *
+         * @param host 서버 이름
+         */
+        void lost(String host);
     }
 
     private final Port port;
@@ -194,15 +206,20 @@ public final class RemoteTunnel {
 
     /**
      * 시간 한도가 지났거나 통로 프로그램이 끝났으면 닫는다. 앱이 몇 초마다 부른다.
+     * 서버와의 연결이 끊긴 것이면 폰에 한 번 알린다 ({@link Display#lost}). 저절로 다시 열지는 않는다.
      * @return 이번에 닫았으면 true
      */
     public boolean check() {
         Running r;
+        boolean late;
         synchronized (this) {
             r = running;
-            if (r == null || (port.now() < until && r.alive())) return false;
+            if (r == null) return false;
+            late = port.now() >= until;
+            if (!late && r.alive()) return false;
         }
-        shut();
+        String was = shut();   // 그사이 사람이 닫았으면 null: 알리지 않는다
+        if (was != null && !late && r.lost()) display.lost(was);
         return true;
     }
 
