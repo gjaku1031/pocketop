@@ -75,12 +75,12 @@ class TurnipInstallTest {
     private static InputStream icd(String content) { return new ByteArrayInputStream(content.getBytes(StandardCharsets.UTF_8)); }
 
     @Test void 처음_넣으면_드라이버_라이선스_ICD_가_생긴다() throws IOException {
-        GuestInstall.installTurnip(zip("v1.8.0", true), root(), icd("새 ICD"));
-        assertEquals("glibc v1.8.0", read(GuestInstall.TURNIP_LIB));
-        assertTrue(new File(root(), GuestInstall.TURNIP_LIB).canExecute());
+        TurnipUpdate.install(zip("v1.8.0", true), root(), icd("새 ICD"));
+        assertEquals("glibc v1.8.0", read(TurnipUpdate.LIB));
+        assertTrue(new File(root(), TurnipUpdate.LIB).canExecute());
         assertEquals("{\"driverVersion\": \"DD-Turnip-v1.8.0\"}", read("usr/share/licenses/dd-turnip/linux/meta.json"));
         assertEquals("mit v1.8.0", read("usr/share/licenses/dd-turnip/LICENSES/mesa/MIT"));
-        assertEquals("새 ICD", read(GuestInstall.TURNIP_ICD));
+        assertEquals("새 ICD", read(TurnipUpdate.ICD));
         assertFalse(has("usr/share/licenses/dd-turnip/android/libvulkan_freedreno.so"));   // 안드로이드용·manifest 는 넣지 않는다
         assertFalse(has("usr/share/licenses/dd-turnip/manifest.json"));
     }
@@ -88,27 +88,27 @@ class TurnipInstallTest {
     @Test void 옛_판이_깔린_게스트에서는_새_판으로_덮고_옛_폴더를_지운다() throws IOException {
         // 1.0 을 깐 게스트: 드라이버는 판이 든 폴더, ICD 는 그 폴더를 가리킨다
         put("usr/local/lib/dd-turnip-1.0/libvulkan_freedreno.so", "glibc v1.0.0");
-        put(GuestInstall.TURNIP_ICD, "옛 ICD → dd-turnip-1.0");
+        put(TurnipUpdate.ICD, "옛 ICD → dd-turnip-1.0");
         put("usr/share/licenses/dd-turnip/linux/meta.json", "{\"driverVersion\": \"DD-Turnip-v1.0.0\"}");
-        GuestInstall.installTurnip(zip("v1.8.0", true), root(), icd("새 ICD"));
-        assertEquals("glibc v1.8.0", read(GuestInstall.TURNIP_LIB));
-        assertEquals("새 ICD", read(GuestInstall.TURNIP_ICD));
+        TurnipUpdate.install(zip("v1.8.0", true), root(), icd("새 ICD"));
+        assertEquals("glibc v1.8.0", read(TurnipUpdate.LIB));
+        assertEquals("새 ICD", read(TurnipUpdate.ICD));
         assertEquals("{\"driverVersion\": \"DD-Turnip-v1.8.0\"}", read("usr/share/licenses/dd-turnip/linux/meta.json"));
         assertFalse(has("usr/local/lib/dd-turnip-1.0"));
     }
 
     @Test void 같은_자리에_다른_판이_있으면_판을_비교하지_않고_덮는다() throws IOException {
-        GuestInstall.installTurnip(zip("v1.8.0", true), root(), icd("ICD"));
-        GuestInstall.installTurnip(zip("v1.0.0", true), root(), icd("ICD"));   // 되돌리기(고정값을 옛 판으로)도 같은 길
-        assertEquals("glibc v1.0.0", read(GuestInstall.TURNIP_LIB));
+        TurnipUpdate.install(zip("v1.8.0", true), root(), icd("ICD"));
+        TurnipUpdate.install(zip("v1.0.0", true), root(), icd("ICD"));   // 되돌리기(고정값을 옛 판으로)도 같은 길
+        assertEquals("glibc v1.0.0", read(TurnipUpdate.LIB));
     }
 
     @Test void 드라이버가_없는_zip_이면_ICD_를_바꾸지_않고_옛_판도_지우지_않는다() throws IOException {
         put("usr/local/lib/dd-turnip-1.0/libvulkan_freedreno.so", "glibc v1.0.0");
-        put(GuestInstall.TURNIP_ICD, "옛 ICD");
+        put(TurnipUpdate.ICD, "옛 ICD");
         put(TurnipUpdate.META, "{\"driverVersion\": \"DD-Turnip-v1.0.0\"}");
-        assertThrows(ShownFailure.class, () -> GuestInstall.installTurnip(zip("v9", false), root(), icd("새 ICD")));
-        assertEquals("옛 ICD", read(GuestInstall.TURNIP_ICD));
+        assertThrows(ShownFailure.class, () -> TurnipUpdate.install(zip("v9", false), root(), icd("새 ICD")));
+        assertEquals("옛 ICD", read(TurnipUpdate.ICD));
         assertEquals("DD-Turnip-v1.0.0", TurnipUpdate.installed(root()), "판 표시는 드라이버를 넣은 뒤에만 바뀐다: 다음에 다시 한다");
         assertFalse(has("usr/share/licenses/dd-turnip/linux/.meta.json.pocketop-new"));
         assertTrue(has("usr/local/lib/dd-turnip-1.0/libvulkan_freedreno.so"));
@@ -118,15 +118,15 @@ class TurnipInstallTest {
         // 옛 폴더 자리가 지울 수 없는 것: 부모 폴더에 쓰기 권한이 없으면 rm 이 실패한다
         put("usr/local/lib/dd-turnip-1.0/libvulkan_freedreno.so", "glibc v1.0.0");
         File lib = new File(root(), "usr/local/lib");
-        File newLib = new File(root(), GuestInstall.TURNIP_LIB);
+        File newLib = new File(root(), TurnipUpdate.LIB);
         Files.createDirectories(newLib.getParentFile().toPath());   // 새 자리는 미리 만들어 둔다 (lib 폴더를 잠그기 전에)
         assertTrue(lib.setWritable(false, false));
         try {
             Assumptions.assumeFalse(new File(lib, "probe").mkdir(), "root 로 돌아 권한이 막히지 않음");
-            List<String> left = GuestInstall.installTurnip(zip("v1.8.0", true), root(), icd("새 ICD"));
+            List<String> left = TurnipUpdate.install(zip("v1.8.0", true), root(), icd("새 ICD"));
             assertEquals(Arrays.asList("usr/local/lib/dd-turnip-1.0"), left);
-            assertEquals("glibc v1.8.0", read(GuestInstall.TURNIP_LIB));
-            assertEquals("새 ICD", read(GuestInstall.TURNIP_ICD));
+            assertEquals("glibc v1.8.0", read(TurnipUpdate.LIB));
+            assertEquals("새 ICD", read(TurnipUpdate.ICD));
         } finally {
             lib.setWritable(true, false);
         }
@@ -136,9 +136,9 @@ class TurnipInstallTest {
         String json = new String(Files.readAllBytes(ICD_ASSET.toPath()), StandardCharsets.UTF_8);
         Matcher m = Pattern.compile("\"library_path\"\\s*:\\s*\"([^\"]+)\"").matcher(json);
         assertTrue(m.find(), "library_path 가 없음: " + json);
-        assertEquals("/" + GuestInstall.TURNIP_LIB, m.group(1));
-        assertEquals("turnip/" + ICD_ASSET.getName(), GuestInstall.TURNIP_ICD_ASSET);
-        assertTrue(GuestInstall.TURNIP_ICD.endsWith("/" + ICD_ASSET.getName()));
-        for (String old : GuestInstall.TURNIP_OLD_DIRS) assertFalse(GuestInstall.TURNIP_LIB.startsWith(old + "/"), old);
+        assertEquals("/" + TurnipUpdate.LIB, m.group(1));
+        assertEquals("turnip/" + ICD_ASSET.getName(), TurnipUpdate.ICD_ASSET);
+        assertTrue(TurnipUpdate.ICD.endsWith("/" + ICD_ASSET.getName()));
+        for (String old : TurnipUpdate.OLD_DIRS) assertFalse(TurnipUpdate.LIB.startsWith(old + "/"), old);
     }
 }

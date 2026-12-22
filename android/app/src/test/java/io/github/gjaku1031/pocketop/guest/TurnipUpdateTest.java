@@ -63,7 +63,7 @@ class TurnipUpdateTest {
     }
 
     @Test void 설치가_남기는_표시를_읽는다() throws IOException {
-        // installTurnip 이 zip 의 linux/meta.json 을 넣는 자리와 TurnipUpdate 가 읽는 자리가 같다
+        // install 이 zip 의 linux/meta.json 을 넣는 자리와 TurnipUpdate 가 읽는 자리가 같다
         File zip = dir.resolve("t.zip").toFile();
         try (java.util.zip.ZipOutputStream out = new java.util.zip.ZipOutputStream(new java.io.FileOutputStream(zip))) {
             out.putNextEntry(new java.util.zip.ZipEntry("linux/meta.json"));
@@ -71,7 +71,7 @@ class TurnipUpdateTest {
             out.putNextEntry(new java.util.zip.ZipEntry("linux/libvulkan_freedreno.so"));
             out.write("glibc".getBytes(StandardCharsets.UTF_8));
         }
-        GuestInstall.installTurnip(zip, root(), new java.io.ByteArrayInputStream("icd".getBytes(StandardCharsets.UTF_8)));
+        TurnipUpdate.install(zip, root(), new java.io.ByteArrayInputStream("icd".getBytes(StandardCharsets.UTF_8)));
         assertEquals(NOW, TurnipUpdate.installed(root()));
         assertEquals(Plan.CURRENT, TurnipUpdate.plan(TurnipUpdate.installed(root()), NOW, true, false));
     }

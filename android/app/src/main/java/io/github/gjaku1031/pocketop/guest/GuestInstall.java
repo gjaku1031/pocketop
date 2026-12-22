@@ -19,7 +19,6 @@ import java.io.FilterInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
-import java.io.OutputStream;
 import java.io.PrintWriter;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -31,8 +30,6 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.Executor;
 import java.util.function.Supplier;
 import java.util.zip.GZIPInputStream;
-import java.util.zip.ZipEntry;
-import java.util.zip.ZipInputStream;
 
 /**
  * 게스트 설치를 앱 안에서 한다 (ADR-0024). adb 가 필요 없다.
@@ -832,81 +829,14 @@ public final class GuestInstall {
         checkStop();
 
         step(ShownText.of(R.string.install_put_gpu));
-        try (InputStream icd = app.getAssets().open(TURNIP_ICD_ASSET)) {
-            for (String left : installTurnip(turnip, root, icd)) line("   " + Texts.get(R.string.install_old_gpu_left, left));
+        try (InputStream icd = app.getAssets().open(TurnipUpdate.ICD_ASSET)) {
+            for (String left : TurnipUpdate.install(turnip, root, icd)) line("   " + Texts.get(R.string.install_old_gpu_left, left));
         }
 
         step(ShownText.of(R.string.install_finish_desktop));
         guest("/usr/local/sbin/pocketop-desktop-install", GuestManifest.DESKTOP.name);
         pack.delete();
         turnip.delete();
-    }
-
-    /** DD-Turnip 의 Vulkan ICD 파일: 원본은 저장소 guest/assets/turnip/ (assets 에 묶임), 게스트 안 자리는 아래 */
-    static final String TURNIP_ICD_ASSET = "turnip/ddturnip1_icd.json", TURNIP_ICD = "usr/local/share/vulkan/icd.d/ddturnip1_icd.json";
-    /**
-     * 게스트 안 DD-Turnip 드라이버 자리. 폴더 이름에 판을 넣지 않는다: 판은 {@link GuestManifest#TURNIP} 한 곳에만 두고,
-     * 판을 올려도 ICD(guest/assets/turnip/, library_path 가 이 자리)와 폴더를 다시 바꾸지 않게.
-     * 깔린 판은 함께 넣는 usr/share/licenses/dd-turnip/linux/meta.json 의 driverVersion 으로 본다
-     */
-    static final String TURNIP_LIB = "usr/local/lib/dd-turnip/libvulkan_freedreno.so";
-    /** 예전 판이 쓰던 드라이버 폴더: 새 드라이버와 ICD 를 넣은 뒤 지운다 (1.0 은 판이 든 이름이었다) */
-    static final String[] TURNIP_OLD_DIRS = {"usr/local/lib/dd-turnip-1.0"};
-
-    /**
-     * DD-Turnip zip 에서 리눅스(glibc)용 드라이버와 라이선스만 꺼내고, 그 드라이버를 가리키는 ICD 파일을 넣는다 (ADR-0006).
-     * ICD 는 드라이버와 함께만 넣는다: 1단계 rootfs 에 ICD 만 있으면 pocketop-desktop.sh 가 없는 드라이버를 고른다.
-     * 이미 깐 게스트(2단계 다시)에서도 늘 덮어쓴다 — 판을 비교하지 않는다: 받은 zip 은 고정 sha256 을 거친 이번 판뿐이다.
-     * 순서는 드라이버 → ICD → 판 표시(linux/meta.json) → 옛 폴더 지우기: 중간에 끊겨도 ICD 는 늘 있는 드라이버를 가리키고,
-     * 표시가 옛 판이면 {@link TurnipUpdate} 가 다음에 다시 넣는다.
-     * @return 지우지 못한 옛 폴더 (root 기준). 아무도 가리키지 않으니 2단계를 실패로 만들지 않는다
-     */
-    static List<String> installTurnip(File zip, File root, InputStream icdAsset) throws IOException {
-        File lib = new File(root, TURNIP_LIB);
-        File licenses = new File(root, "usr/share/licenses/dd-turnip");
-        File meta = new File(root, TurnipUpdate.META), metaNew = null;
-        boolean found = false;
-        try (ZipInputStream z = new ZipInputStream(new FileInputStream(zip))) {
-            for (ZipEntry e; (e = z.getNextEntry()) != null; ) {
-                if (e.isDirectory()) continue;
-                String name = TarExtract.clean(e.getName());
-                File to;
-                if (name.equals("linux/libvulkan_freedreno.so")) { to = lib; found = true; }
-                else if (name.equals("NOTICE") || name.equals("linux/meta.json") || name.startsWith("LICENSES/")) to = new File(licenses, name);
-                else continue;
-                mkdirs(to.getParentFile());
-                File tmp = new File(to.getParentFile(), "." + to.getName() + ".pocketop-new");
-                try (OutputStream out = new FileOutputStream(tmp)) {
-                    byte[] buf = new byte[1 << 16];
-                    for (int n; (n = z.read(buf)) > 0; ) out.write(buf, 0, n);
-                }
-                if (to == lib) tmp.setExecutable(true, false);
-                if (to.equals(meta)) { metaNew = tmp; continue; }   // 판 표시는 맨 끝에 (아래)
-                if (!tmp.renameTo(to)) throw new IOException("넣지 못함: " + to);
-            }
-        }
-        if (!found) {
-            if (metaNew != null) metaNew.delete();
-            throw new ShownFailure(Texts.get(R.string.install_gpu_empty));
-        }
-        File icd = new File(root, TURNIP_ICD);
-        mkdirs(icd.getParentFile());
-        File tmp = new File(icd.getParentFile(), "." + icd.getName() + ".pocketop-new");
-        Files.copy(icdAsset, tmp.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
-        if (!tmp.renameTo(icd)) throw new IOException("넣지 못함: " + icd);
-        // 깔린 판의 표시({@link TurnipUpdate#installed})는 드라이버와 ICD 를 다 넣은 뒤에 바꾼다: 도중에 끊기면 옛 판으로 읽혀 다음에 다시 한다
-        if (metaNew != null && !metaNew.renameTo(meta)) throw new IOException("넣지 못함: " + meta);
-        // 이제 아무도 가리키지 않는 옛 판: 남겨 두면 어느 판이 도는지 헷갈린다 (돌던 프로그램은 지운 파일을 그대로 쥐고 돈다)
-        List<String> left = new ArrayList<>();
-        for (String old : TURNIP_OLD_DIRS) {
-            try {
-                deleteTree(new File(root, old));
-            } catch (IOException e) {
-                Log.w(TAG, "옛 DD-Turnip 폴더를 지우지 못함: " + old, e);
-                left.add(old);
-            }
-        }
-        return left;
     }
 
     // ================= 드라이버만 갈아 끼우기 =================
@@ -1201,7 +1131,7 @@ public final class GuestInstall {
     }
 
     /**
-     * 판이 다르고 데스크톱이 돌지 않으면 드라이버만 갈아 끼운다 ({@link #installTurnip}: 새 파일을 다 놓은 뒤 바꾸고, 판 표시는 맨 끝).
+     * 판이 다르고 데스크톱이 돌지 않으면 드라이버만 갈아 끼운다 ({@link TurnipUpdate#install}: 새 파일을 다 놓은 뒤 바꾸고, 판 표시는 맨 끝).
      * @param fetch 거짓이면 받아 둔 zip 만 쓴다 ({@link Job#DRIVER}: {@link #driverCheck} 가 받았다). 없으면 아무것도 하지 않는다
      */
     private void driver(boolean fetch) throws IOException {
@@ -1214,8 +1144,8 @@ public final class GuestInstall {
         if (fetch) fetch(GuestManifest.TURNIP, zip, ShownText.of(R.string.install_get_gpu));
         else if (!zip.isFile()) return;   // 끊긴 일을 이어서 하는데 받은 것이 없다: 다음에 driverCheck 가 받는다
         step(ShownText.of(R.string.install_put_gpu));
-        try (InputStream icd = app.getAssets().open(TURNIP_ICD_ASSET)) {
-            for (String left : installTurnip(zip, root, icd)) line("   " + Texts.get(R.string.install_old_gpu_left, left));
+        try (InputStream icd = app.getAssets().open(TurnipUpdate.ICD_ASSET)) {
+            for (String left : TurnipUpdate.install(zip, root, icd)) line("   " + Texts.get(R.string.install_old_gpu_left, left));
         }
         zip.delete();
         driverNote = null;
@@ -1522,7 +1452,7 @@ public final class GuestInstall {
 
     private GuestFiles.Source assets() { return path -> app.getAssets().open(path); }
 
-    private static void mkdirs(File d) throws IOException {
+    static void mkdirs(File d) throws IOException {
         if (!d.isDirectory() && !d.mkdirs()) throw new IOException("폴더를 만들지 못함: " + d);
     }
 
