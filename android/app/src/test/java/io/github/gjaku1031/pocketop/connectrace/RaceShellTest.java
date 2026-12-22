@@ -16,13 +16,15 @@ class RaceShellTest {
                 RaceShell.launch(APK, 120, 1000, "io.example.app", 10051, 3));
     }
 
+    @Test void 작은따옴표가_든_경로와_인자도_한_낱말로() {
+        String head = "CLASSPATH='/a'\\''b' app_process /system/bin io.github.gjaku1031.pocketop.connectrace.ConnectRaceMain ";
+        assertEquals("trap '' HUP; " + head + "run 60 0 '/a'\\''b' 'io.ex'\\''; reboot' 1 0 </dev/null >/dev/null 2>&1 & p=$!; sleep 2; kill -0 $p 2>/dev/null || { wait $p; echo \"pocketop-exit $?\"; }; " + head + "status",
+                RaceShell.launch("/a'b", 60, 0, "io.ex'; reboot", 1, 0));
+    }
+
     @Test void 내리기와_상태() {
         assertEquals(HEAD + "stop", RaceShell.stop(APK));
         assertEquals(HEAD + "status", RaceShell.status(APK));
-    }
-
-    @Test void 경로의_작은따옴표는_셸에_맞게() {
-        assertEquals("'a'\\''b'", RaceShell.quote("a'b"));
     }
 
     @Test void 상태_줄은_머리_뒤만_꺼낸다() {
@@ -30,11 +32,6 @@ class RaceShellTest {
                 RaceShell.statusLine("WARNING: linker: something\n경주 상태: 상주 pid 4321 (목표 120Hz, 폴링 1000us) · 외부 화면 없음 · 마지막: 기록 없음\n"));
         assertNull(RaceShell.statusLine("Error: Could not find or load main class\n"));
         assertNull(RaceShell.statusLine(""));
-    }
-
-    @Test void 끝_줄들() {
-        assertEquals("b · c", RaceShell.tail("a\n\nb\n  c  \n", 2));
-        assertEquals("", RaceShell.tail("\n", 3));
     }
 
     @Test void 디버그_명령() {

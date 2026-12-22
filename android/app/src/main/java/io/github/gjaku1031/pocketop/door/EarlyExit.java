@@ -1,4 +1,4 @@
-package io.github.gjaku1031.pocketop.pacesetter;
+package io.github.gjaku1031.pocketop.door;
 
 import io.github.gjaku1031.pocketop.text.NotShown;
 

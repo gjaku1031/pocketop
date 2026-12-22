@@ -291,7 +291,7 @@ public final class ShellWorker {
             }
             boolean replace = line.stuck();
             PhoneCommand.Result r = PhoneCommand.run(app, WorkerShell.launch(replace, apk(), app.getPackageName(), android.os.Process.myUid()), SHELL_MS);
-            String died = r.ran() ? io.github.gjaku1031.pocketop.pacesetter.EarlyExit.of(r.out()) : null;
+            String died = r.ran() ? io.github.gjaku1031.pocketop.door.EarlyExit.of(r.out()) : null;
             if (died != null) Log.w(TAG, why + ": 일꾼 상주를 " + died);
             if (replace) Log.i(TAG, why + ": 멈춘 일꾼 상주를 내리고 새로 띄움");
             if (!r.ran()) {
