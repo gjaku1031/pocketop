@@ -51,7 +51,7 @@ public final class DisplayPick {
     private static final Pattern BYTES = Pattern.compile("(?i)(?<![\\w.])(?:0x)?[0-9a-f]{2}(?:[ ,:]+(?:0x)?[0-9a-f]{2}){7,}(?!\\w)");
     private static final Pattern LONG_HEX = Pattern.compile("(?i)\\b0x[0-9a-f]{9,}\\b");
     private static final Pattern LONG_WORD = Pattern.compile("[A-Za-z0-9_+=-]{40,}");
-    /** 다른 앱의 이름. {@link LogPick#others} 보다 넓다: 두 마디 이름(com.example)과 com.android 아래의 앱도 지운다 */
+    /** 다른 앱의 이름. 두 마디 이름(com.example)과 com.android 아래의 앱도 지운다 */
     private static final Pattern OTHER_APP = Pattern.compile("(?<![\\w.])(?!" + Pattern.quote(LogPick.PACKAGE) + "(?![\\w.])|android\\.hardware\\.|vendor\\.)"
             + "(?:[a-zA-Z]\\w*(?:\\.[a-zA-Z_]\\w*){2,}|(?:com|org|net|io|me|app|dev|tv|co|kr|jp|cn|de|fr|uk|eu|us|ru|in|ai|air)\\.[a-zA-Z_]\\w*)(?:/[\\w.$]+)?");
 
