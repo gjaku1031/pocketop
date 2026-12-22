@@ -117,13 +117,18 @@ rec = {"argv": sys.argv[1:], "pid": os.getpid()}
 def save():
     with open(os.path.join(d, "call-%d.json" % n), "w") as f:
         json.dump(rec, f)
+def hang(name):   # 답하지 않는 서버처럼
+    if os.path.exists(os.path.join(d, name)):
+        time.sleep(60)
 if "-G" in sys.argv:
     save()
+    hang("hang-G")
     sys.stdout.write(open(os.path.join(d, "G")).read())
     sys.exit(0)
 if sys.argv[-2:] == ["python3", "-"]:
     rec["stdin"] = sys.stdin.read()[:200]
     save()
+    hang("hang-prep")
     print("@pocketop-remote ok " + open(os.path.join(d, "home")).read())
     sys.exit(0)
 rec["stdin"] = sys.stdin.readline()
@@ -169,9 +174,11 @@ class FakeSshTest(unittest.TestCase):
                  POCKETOP_CLIENT=str(CLIENT), POCKETOP_SOCKET="/run/pocketop/pocketop.sock", LANG="ko_KR.UTF-8")
         return e
 
-    def run_remote(self, *argv, token=TOKEN, wait=True):
+    def run_remote(self, *argv, token=TOKEN, wait=True, like_app=False):
+        # like_app: 앱이 띄운 것처럼 SIGTERM 이 막힌 채 (F-61)
+        block = (lambda: signal.pthread_sigmask(signal.SIG_BLOCK, [signal.SIGTERM])) if like_app else None
         p = subprocess.Popen([sys.executable, str(REMOTE)] + list(argv), stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                             env=self.env(), universal_newlines=True)
+                             env=self.env(), universal_newlines=True, preexec_fn=block)
         self.addCleanup(RemoteTest.finish, p)
         p.stdin.write(token + "\n")
         p.stdin.flush()
@@ -239,6 +246,42 @@ class FakeSshTest(unittest.TestCase):
             os.kill(self.calls()[-1]["pid"], sig)   # 앱 종료·우분투 다시 설치가 우분투의 프로그램을 모두 끝낼 때
             self.assertEqual("@closed killed", p.stdout.readline().strip(), sig)
             p.wait(10)
+
+    def test_SIGTERM_이_막힌_채_떠도_닫으라고_하면_곧_닫힌다(self):
+        p, _ = self.run_remote("dev", "0", "me@192.0.2.10:22", wait=False, like_app=True)
+        self.assertEqual("@ready", p.stdout.readline().strip())
+        status = pathlib.Path("/proc", str(self.calls()[-1]["pid"]), "status").read_text()
+        blocked = int(status.split("SigBlk:")[1].split()[0], 16)
+        with self.subTest("통로 ssh 도 막힘을 물려받지 않는다"):
+            self.assertEqual(0, blocked >> (signal.SIGTERM - 1) & 1)
+        p.send_signal(signal.SIGTERM)
+        self.assertEqual(0, p.wait(4), "앱은 10초 뒤 강제로 죽인다")
+        self.assertEqual("@closed stopped", p.stdout.readline().strip())
+        self.assertEqual([], wait_gone(str(self.tmp), 2), "ssh 가 남지 않는다")
+
+    def test_SIGTERM_이_막힌_채_떠도_답을_기다리던_것이_곧_끝난다(self):
+        for hang, argv, calls in (("hang-G", ("--resolve", "dev"), 1), ("hang-prep", ("dev", "0", "me@192.0.2.10:22"), 2)):
+            with self.subTest(hang):
+                for f in self.tmp.glob("call-*.json"):
+                    f.unlink()
+                (self.tmp / hang).touch()
+                p, _ = self.run_remote(*argv, wait=False, like_app=True)
+                deadline = time.time() + 10
+                while len(list(self.tmp.glob("call-*.json"))) < calls and time.time() < deadline:
+                    time.sleep(0.05)
+                time.sleep(0.3)
+                p.send_signal(signal.SIGTERM)
+                try:
+                    self.assertEqual(143, p.wait(4))
+                    self.assertEqual([], wait_gone(str(self.tmp), 2), "ssh 가 남지 않는다")
+                finally:
+                    (self.tmp / hang).unlink()
+                    for pid in [json.loads(f.read_text())["pid"] for f in self.tmp.glob("call-*.json")]:
+                        try:
+                            os.kill(pid, signal.SIGKILL)
+                        except ProcessLookupError:
+                            pass
+                    RemoteTest.finish(p)
 
     def test_통로_밖의_것이_설정된_Host_는_ssh_를_잇지_않는다(self):
         for extra, word in (("remoteforward 127.0.0.1:9 127.0.0.1:22\n", "remoteforward"), ("localforward 127.0.0.1:9 127.0.0.1:22\n", "localforward"),
