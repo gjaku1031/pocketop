@@ -37,14 +37,14 @@ class NoticeBoardTest {
         assertEquals("새 알림 없음", tile(NoticeBoard.NONE).sub);
     }
 
-    @Test void 비우면_타일의_배지는_기다리는_수다() {
+    @Test void 비우면_타일의_배지는_기다리는_수다() throws InterruptedException {
         Notices n = io.github.gjaku1031.pocketop.notice.TestNotices.make();
         n.post(io.github.gjaku1031.pocketop.notice.PocketopRequest.approve("허용할 일", ""), a -> { });
-        n.tell("확장의 알림");
+        n.ask(io.github.gjaku1031.pocketop.notice.PocketopRequest.approve("답이 없던 일", ""), 0);   // 시간이 넘은 것은 안 읽은 알림이다
         assertEquals("2", tile(NoticeBoard.of(n)).badge);
         n.removePast(NoticeBoard.of(n).rows().get(0).past());
         assertEquals("1", tile(NoticeBoard.of(n)).badge);
-        n.tell("확장의 알림");
+        n.ask(io.github.gjaku1031.pocketop.notice.PocketopRequest.approve("답이 없던 일", ""), 0);   // 시간이 넘은 것은 안 읽은 알림이다
         n.clearPast();
         TileGrid.Tile t = tile(NoticeBoard.of(n));
         assertEquals("1", t.badge);
