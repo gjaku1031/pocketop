@@ -149,6 +149,8 @@ static int same(const char *top, int argc, char **argv) { // 더 줄 수 있는 
             fd[t] = t ? hook_openat2(cwd ? AT_FDCWD : fds[t][d], path, &h, sizeof(h)) : kernel_openat2(cwd ? AT_FDCWD : fds[t][d], path, &h);
             // 커널은 안에서 처음부터 다시 찾을 때(RCU 걷기를 그만둘 때) 앞에서 센 링크를 또 센다. 그때만 나오는 ELOOP 은 다시 묻는다
             for (int again = 0; t == 0 && fd[0] < 0 && errno == ELOOP && again < 5; again++) fd[0] = kernel_openat2(cwd ? AT_FDCWD : fds[0][d], path, &h);
+            // ".." 을 지나는 사이 이 기계의 누가 파일 이름을 바꾸거나 마운트하면 커널은 EAGAIN 으로 다시 물으라고 한다 (openat2(2))
+            for (int again = 0; t == 0 && fd[0] < 0 && errno == EAGAIN && again < 10000; again++) fd[0] = kernel_openat2(cwd ? AT_FDCWD : fds[0][d], path, &h);
             err[t] = fd[t] < 0 ? errno : 0;
             if (fd[t] >= 0) { char full[512]; where(fd[t], full, sizeof(full)); snprintf(got[t], sizeof(got[t]), "%s", strncmp(full, at[t], strlen(at[t])) ? full : full + strlen(at[t])); fstat(fd[t], &st[t]); }
         }
