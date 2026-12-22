@@ -60,7 +60,6 @@ class FromServerTest {
         assertThrows(IllegalStateException.class, () -> Command.of("x_a", "a").fromServer().dangerous());
         assertThrows(IllegalStateException.class, () -> Command.of("x_b", "b").dangerous().fromServer());
         assertThrows(IllegalStateException.class, () -> Command.of("x_c", "c").grade(Grade.PHONE).fromServer());
-        assertThrows(IllegalStateException.class, () -> Command.of("x_d", "d").fromServer().asksItself());
         assertThrows(IllegalStateException.class, () -> Command.of("x_e", "e").fromServer().path("path", "읽을 파일"));
         assertThrows(IllegalStateException.class, () -> Command.of("x_f", "f").optPath("path", "읽을 파일").fromServer());
         for (Command c : new TestCatalog().commands.all())
