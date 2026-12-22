@@ -13,7 +13,7 @@ import io.github.gjaku1031.pocketop.pacesetter.MonitorPacesetter.Pairing;
 import io.github.gjaku1031.pocketop.pacesetter.PacesetterStatus;
 import io.github.gjaku1031.pocketop.phonefiles.PhoneFilesSwitch;
 import io.github.gjaku1031.pocketop.settings.PocketopSettings;
-import io.github.gjaku1031.pocketop.terminal.TermTheme;
+import io.github.gjaku1031.pocketop.settings.TermTheme;
 import io.github.gjaku1031.pocketop.text.TestTexts;
 
 import org.junit.jupiter.api.Test;

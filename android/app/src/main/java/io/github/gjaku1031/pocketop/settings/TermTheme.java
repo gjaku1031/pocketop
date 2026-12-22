@@ -1,4 +1,4 @@
-package io.github.gjaku1031.pocketop.terminal;
+package io.github.gjaku1031.pocketop.settings;
 
 import io.github.gjaku1031.pocketop.R;
 import io.github.gjaku1031.pocketop.text.NotShown;
@@ -9,7 +9,7 @@ import java.util.Collections;
 import java.util.List;
 
 /**
- * 터미널 색 테마 ("터미널 모양"): 글자·바탕·커서색과 16색 팔레트. 16~255 는 xterm 표준 계산이다.
+ * 터미널 색 테마 ("터미널 모양", {@link PocketopSettings#TERM_THEME} 의 고를 값): 글자·바탕·커서색과 16색 팔레트. 16~255 는 xterm 표준 계산이다.
  * 들어 있는 몇 개({@link #BUILT_IN}) 가운데 고른다 (테마 파일 가져오기는 0.6.0 에서 없앴다, 결정 114). 안드로이드 API 를 쓰지 않는다 (TermThemeTest).
  */
 public final class TermTheme {

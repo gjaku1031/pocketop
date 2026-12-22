@@ -40,7 +40,7 @@ final class ImportPrefs {
         // 문라이트 기기 번호는 페어링 키(files/moonlight/client.*)와 한 벌이고, gui-pace 는 화면 박자를 고른 값이다
         if (store.equals("moonlight") && key.equals("uniqueId") || store.equals("gui-pace") && key.equals("pace")) return v instanceof String;
         if (!store.equals("pocketop") && !store.equals("moonlight")) return false;
-        Class<?> type = PocketopSettings.IMPORT_RULE.type(store, key);
-        return type != null && type.isInstance(v) && PocketopSettings.IMPORT_RULE.valid(store, key, v);
+        Class<?> type = ImportRule.RULE.type(store, key);
+        return type != null && type.isInstance(v) && ImportRule.RULE.valid(store, key, v);
     }
 }

@@ -438,11 +438,11 @@ public final class PocketopCommands {
             java.nio.file.Files.write(f.toPath(), data);
         }
 
-        @Override public String exportSettings() { return io.github.gjaku1031.pocketop.settings.SettingsTransfer.export(app); }
+        @Override public String exportSettings() { return io.github.gjaku1031.pocketop.backup.SettingsTransfer.export(app); }
 
         @Override public String importSettings(String text, boolean keepLocked) throws IOException {
-            io.github.gjaku1031.pocketop.settings.SettingsTransfer.Plan p = io.github.gjaku1031.pocketop.settings.SettingsTransfer.plan(app, text);
-            List<String> kept = io.github.gjaku1031.pocketop.settings.SettingsTransfer.apply(app, p, keepLocked);
+            io.github.gjaku1031.pocketop.backup.SettingsTransfer.Plan p = io.github.gjaku1031.pocketop.backup.SettingsTransfer.plan(app, text);
+            List<String> kept = io.github.gjaku1031.pocketop.backup.SettingsTransfer.apply(app, p, keepLocked);
             List<String> bad = p.checked.rejected;
             Log.i(TAG, "설정 가져옴: " + p.checked.accepted.keySet() + ", 버림 " + bad + ", 꺼진 채 둠 " + kept);
             return Texts.get(R.string.pocketop_settings_imported, String.join("·", p.checked.accepted.keySet()))

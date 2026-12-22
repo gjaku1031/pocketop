@@ -4,7 +4,7 @@ import io.github.gjaku1031.pocketop.R;
 import io.github.gjaku1031.pocketop.settings.AskToTurnOn;
 import io.github.gjaku1031.pocketop.settings.CommandLocked;
 import io.github.gjaku1031.pocketop.settings.PocketopSettings;
-import io.github.gjaku1031.pocketop.terminal.TermTheme;
+import io.github.gjaku1031.pocketop.settings.TermTheme;
 import io.github.gjaku1031.pocketop.text.Texts;
 
 import java.util.ArrayList;

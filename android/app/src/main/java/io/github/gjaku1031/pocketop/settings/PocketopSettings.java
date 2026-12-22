@@ -61,7 +61,7 @@ public final class PocketopSettings {
     public static final int MONITOR_HZ_OFF = 60;
     /** 폰 터미널의 글자 크기 (ITEMS 의 슬라이더, Ctrl + / − / 0 으로도) */
     public static final String PHONE_TEXT_SIZE = "phoneTextSize";
-    /** 터미널 색 테마 이름: 들어 있는 테마({@code terminal.TermTheme#BUILT_IN}) 가운데 하나 (ITEMS 밖) */
+    /** 터미널 색 테마 이름: 들어 있는 테마({@link TermTheme#BUILT_IN}) 가운데 하나 (ITEMS 밖) */
     public static final String TERM_THEME = "termTheme";
     /** 앱 글과 게스트 {@code LANG} 의 언어 "auto"(기기 따라)·"en"·"ko", 폰 화면 배경색 ({@code ui.Palette#pocketop}) */
     public static final String LANGUAGE = "language", PHONE_COLOR = "phoneColor";
@@ -114,8 +114,6 @@ public final class PocketopSettings {
     /** {@link #PHONE_COLOR} 에 들 수 있는 {@code #rrggbb} 꼴 (색으로 푸는 것은 {@link BackgroundColor#parse}) */
     public static final String HEX_COLOR = "#[0-9a-fA-F]{6}";
 
-    /** @param s 넣으려는 값 · @return {@link #HEX_COLOR} 꼴인지 (null 이면 아니다) */
-    private static boolean hexColor(String s) { return s != null && s.matches(HEX_COLOR); }
     /** 홈 타일의 자리 ({@link HomeSlots}). ITEMS 에 없다: 폰에서 끌어서 바꾼다. 없으면 처음 배치 */
     public static final String HOME_TILES = "homeTiles";
     /** 데스크탑 페이지 타일의 자리. 홈과 같은 규칙이다 ({@link HomeSlots.Area}) */
@@ -145,7 +143,7 @@ public final class PocketopSettings {
      */
     static boolean retiredValue(String key, Object v) {
         if (key.equals(TERM_FONT)) return "file".equals(v);
-        if (key.equals(TERM_THEME)) return !(v instanceof String) || !io.github.gjaku1031.pocketop.terminal.TermTheme.builtIn((String) v);
+        if (key.equals(TERM_THEME)) return !(v instanceof String) || !TermTheme.builtIn((String) v);
         return false;
     }
     /**
@@ -342,56 +340,6 @@ public final class PocketopSettings {
      */
     public static boolean micKey(String v) { return v != null && (v.equals("builtin") || v.equals("mute") || v.matches("\\d{1,3}:[^\\n]{0,128}")); }
 
-    /**
-     * 설정 가져오기의 규칙 ({@link SettingsFile#check}): pocketop 은 ITEMS(범위·고를 값)와 ITEMS 밖 키의 꼴,
-     * moonlight 는 모두 글이고 PC 기록·화질 값이 읽히는 것만. 화면 상태(옛 판의 pcCursorHidden 등)는 옮기지 않는다
-     */
-    public static final SettingsFile.Rule IMPORT_RULE = new SettingsFile.Rule() {
-        @Override public Class<?> type(String store, String key) {
-            if (store.equals("moonlight")) return key.equals("pc") || key.equals("pcs") || key.startsWith("set.") ? String.class : null;
-            for (Item i : ITEMS) {
-                if (!i.key.equals(key)) continue;
-                if (i instanceof Slider) return ((Slider) i).integer ? Integer.class : Float.class;
-                return String.class;
-            }
-            switch (key) {
-                case TERM_THEME: case HOME_TILES: case DESKTOP_PAGE_TILES: case HOME_TILES_WIDE: case DESKTOP_PAGE_TILES_WIDE:
-                case SIDE_COLUMN: case FAVOURITES: case TILE_ICONS:
-                case io.github.gjaku1031.pocketop.gui.AudioOut.PREF_TARGET:
-                    return String.class;
-                default: return null;
-            }
-        }
-
-        @Override public boolean valid(String store, String key, Object v) {
-            if (store.equals("moonlight")) {
-                String s = (String) v;
-                if (key.equals("pc")) return io.github.gjaku1031.pocketop.moonlight.StreamPc.fromJson(s) != null;
-                if (key.equals("pcs")) return !io.github.gjaku1031.pocketop.moonlight.StreamPc.decodeList(s).isEmpty() || s.equals("[]");
-                return io.github.gjaku1031.pocketop.moonlight.StreamSettings.valid(key.substring(4), s);
-            }
-            for (HomeSlots.Area a : HomeSlots.Area.values()) if (key.equals(a.key)) return HomeSlots.valid((String) v);
-            if (key.equals(FAVOURITES)) return io.github.gjaku1031.pocketop.favourite.Favourites.valid((String) v);
-            if (key.equals(TILE_ICONS)) return TileIcons.valid((String) v);
-            if (key.equals(SIDE_COLUMN)) return v.equals("on") || v.equals("off");
-            if (key.equals(TERM_THEME)) return !retiredValue(key, v);
-            if (key.equals(PHONE_COLOR) && hexColor((String) v)) return true;
-            for (Item i : ITEMS) {
-                if (!i.key.equals(key)) continue;
-                if (i instanceof Slider) {
-                    Slider sl = (Slider) i;
-                    float f = v instanceof Integer ? (Integer) v : (Float) v;
-                    return f >= sl.min && f <= sl.max;
-                }
-                Choice c = (Choice) i;
-                if (key.equals(CAMERA_FACING)) return cameraKey((String) v);
-                if (key.equals(MIC_DEVICE)) return micKey((String) v);
-                return Arrays.asList(c.values).contains(v) || (c.custom() && v.equals(c.pick((String) v)));
-            }
-            return true;
-        }
-    };
-
     /** 게스트의 /run/pocketop 이 되는 폴더 (filesDir 안). 어느 판이든 상주 서비스가 처음 뜰 때 만든다 ({@code command.CommandSocket}) */
     static final String RUN_DIR = ".wayland-rt";
 
@@ -529,8 +477,8 @@ public final class PocketopSettings {
      *
      * @return 그 테마. 없거나 사라졌으면 기본 테마
      */
-    public io.github.gjaku1031.pocketop.terminal.TermTheme termTheme() {
-        return io.github.gjaku1031.pocketop.terminal.TermTheme.find(p.getString(TERM_THEME, ""));
+    public TermTheme termTheme() {
+        return TermTheme.find(p.getString(TERM_THEME, ""));
     }
     /**
      * 저장된 타일 자리.
@@ -548,17 +496,17 @@ public final class PocketopSettings {
     public void setTiles(HomeSlots.Area a, String v) { p.edit().putString(a.key, v).apply(); }
 
     /**
-     * 즐겨찾기 타일의 목록 ({@link #FAVOURITES}).
+     * 저장된 즐겨찾기 타일의 목록 ({@link #FAVOURITES}). 타일 자리처럼 글로만 주고받는다: 읽는 것은 {@code favourite.Favourites#of}.
      *
-     * @return 읽은 목록 (없으면 빈 것)
+     * @return 저장된 글. 없으면 빈 글 = 빈 목록
      */
-    public io.github.gjaku1031.pocketop.favourite.Favourites favourites() { return io.github.gjaku1031.pocketop.favourite.Favourites.of(p.getString(FAVOURITES, "")); }
+    public String favourites() { return p.getString(FAVOURITES, ""); }
     /**
      * 즐겨찾기 타일의 목록을 적는다.
      *
-     * @param f 새 목록
+     * @param v {@code favourite.Favourites#save} 의 글
      */
-    public void setFavourites(io.github.gjaku1031.pocketop.favourite.Favourites f) { p.edit().putString(FAVOURITES, f.save()).apply(); }
+    public void setFavourites(String v) { p.edit().putString(FAVOURITES, v).apply(); }
 
     /**
      * 홈 타일의 아이콘 이미지 ({@link #TILE_ICONS}).
