@@ -9,7 +9,7 @@
 #     Hangover 의 FEX 는 새 FEX 의 해시를 확인한 뒤에 한 번의 apt 로 맞바꾼다. 어느 FEX 인지는 $DIR/wine-fex 에 적는다 (감싸개·앱이 본다)
 # 다 깔리면 /usr/local/bin/wine 을 감싸개(wine)로 잇는다: 게스트의 wine 이 모두 Pocketop 의 설정을 입는다.
 # 묻는 것 없이 끝까지 간다. 여러 번 돌려도 된다 (끊기면 앱이 다시 돌린다). 끄는 것은 pocketop-wine-remove.
-#   pocketop-wine-install --finish   앱이 뜰 때 (GuestInstall.wineFinishCheck, 메인 결정 12-20): 이미 켠 Wine 에 새 판의 몫(FEX·글꼴·감싸개)만 마저 깐다.
+#   pocketop-wine-install --finish   앱이 뜰 때 (WineAfterInstall, 메인 결정 12-20): 이미 켠 Wine 에 새 판의 몫(FEX·글꼴·감싸개)만 마저 깐다.
 #     Hangover 를 다시 받아야 하거나 Wine 이 꺼져 있으면 아무것도 하지 않고 3 으로 끝난다. 켜짐 표시는 하는 동안에도 지우지 않는다.
 #     깔린 패키지는 올리지 않는다 (--no-upgrade). 공식 FEX 를 받지 못하면 Hangover 의 FEX 로 두고 0 (앱은 다음 판에서 다시 본다)
 #   pocketop-wine-install --status   켜졌는지와 어느 x86 번역기(FEX)로 도는지

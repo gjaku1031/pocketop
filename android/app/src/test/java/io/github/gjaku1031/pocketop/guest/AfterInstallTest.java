@@ -175,6 +175,20 @@ class AfterInstallTest {
         assertEquals(List.of(), b.events);
     }
 
+    @Test void 띄우기_직전의_Wine_은_데스크톱도_꾸러미도_다시_보지_않는다() throws IOException {
+        b.halfWine();
+        b.desktopLooks = 1;
+        check();
+        assertEquals(List.of("defer"), b.take());
+
+        // 메인 스레드다: 막 끈 데스크톱이 아직 덜 끝났어도 또 미루지 않고, dpkg 상태는 미룰 때 본 것을 쓴다
+        b.desktopLooks = FOREVER;
+        assertTrue(new File(b.root, "var/lib/dpkg/status").delete());
+        assertTrue(b.gi.beforeDesktop());
+        assertEquals(List.of("close WINE_FINISH", "take WINE_FINISH"), b.events);
+        assertEquals(FOREVER, b.desktopLooks);
+    }
+
     @Test void 띄우기_직전에_다른_일이_돌면_KWin_은_그_일_뒤로_미룬다() throws IOException {
         b.oldKwin();
         b.desktopLooks = FOREVER;
