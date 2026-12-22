@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """키보드와 마우스로 한 것처럼 KWin 에 넣는다 (org_kde_kwin_fake_input). KWin 은 KWIN_WAYLAND_NO_PERMISSION_CHECKS=1 로 떠 있어야 한다.
 usage: press.py <키…>   evdev 번호를 차례로 누르고 거꾸로 뗀다. Alt+T 는 56 20, ⌘N 은 125 49
-       press.py drag <x1> <y1> <x2> <y2>   왼쪽 단추로 끈다. 먼저 근처에서 머문다: 편집 모드의 손잡이는 가리켜야 나온다"""
+       press.py drag <x1> <y1> <x2> <y2>   왼쪽 단추로 끈다. 먼저 근처에서 머문다: 편집 모드의 손잡이는 가리켜야 나온다
+       press.py hold <x> <y>   마우스를 그 자리에 두고 죽일 때까지 붙어 있는다. 이 프로그램이 끝나면 마우스도 빠져 커서가 숨는다"""
 import os
 import socket
 import struct
@@ -74,6 +75,12 @@ if sys.argv[1] == "drag":
     send(fake, 2, struct.pack("=II", 0x110, 0))
     done()
     sys.exit()
+if sys.argv[1] == "hold":
+    x, y = map(float, sys.argv[2:])
+    send(fake, 9, struct.pack("=ii", int(x * 256), int(y * 256)))
+    done()
+    while True:
+        time.sleep(60)
 keys = [int(k) for k in sys.argv[1:]]
 for key, state in [(k, 1) for k in keys] + [(k, 0) for k in reversed(keys)]:
     send(fake, 10, struct.pack("=II", key, state))
