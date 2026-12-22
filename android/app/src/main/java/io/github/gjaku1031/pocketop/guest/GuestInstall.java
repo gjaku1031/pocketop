@@ -556,7 +556,12 @@ public final class GuestInstall {
                 case DRIVER: driver(false); break;
                 case KWIN:
                     holdForKwin();   // 앱이 죽었다 이어서 하는 것이면 아직 붙잡지 않았다
-                    kwin(false);
+                    try {
+                        kwin(false);
+                    } catch (IOException | RuntimeException e) {
+                        kwinFailed(e);
+                        throw e;
+                    }
                     break;
                 case DESKTOP_REMOVE:
                     step(ShownText.of(R.string.install_removing_desktop));
@@ -1235,6 +1240,10 @@ public final class GuestInstall {
     private final WineFinishHold kwinHold = new WineFinishHold(() -> gate.close(Job.KWIN), () -> gate.open(Job.KWIN));
     /** 앱의 판 하나에서 해 보는 수의 상한: 깔리지 않는 꾸러미로 데스크탑을 켤 때마다 붙잡지 않게 */
     private static final int KWIN_MOST = 3;
+    /** 막 끈 데스크탑의 프로세스가 끝나기를 볼 횟수와 간격(밀리초): 15초까지. 넘으면 데스크탑을 열고 다음에 켤 때 다시 한다 */
+    private static final int KWIN_LOOKS = 30, KWIN_LOOK_MS = 500;
+    /** pocketop-kwin-install 의 끝 코드: 다른 apt 가 잠금을 쥐고 있어 아무것도 하지 못했다 */
+    private static final int KWIN_LOCKED = 75;
 
     /** 받은 deb 를 두는 곳. 드라이버처럼 2단계가 받는 자리와 따로 둔다 */
     private File kwinDebs() { return new File(downloads(), "kwin"); }
@@ -1248,14 +1257,17 @@ public final class GuestInstall {
     public void kwinCheck() {
         if (!LinuxRuntime.available()) return;
         java.util.Map<String, DpkgStatus.Entry> have = KwinUpdate.installed(LinuxRuntime.root());
-        KwinUpdate.Plan plan = KwinUpdate.plan(have, GuestState.read().desktopUsable());
-        if (plan != KwinUpdate.Plan.REPLACE) {
+        boolean cut = KwinUpdate.interrupted(LinuxRuntime.root());
+        KwinUpdate.Plan plan = KwinUpdate.plan(have, GuestState.read().desktopUsable(), cut);
+        if (!plan.todo()) {
             if (plan == KwinUpdate.Plan.LEAVE) Log.i(TAG, "KWin 은 그대로 둠: 우리가 아는 판이 아님 " + have);
             kwinNote = null;
             dropKwinDebs();
             return;
         }
-        if (kwinPrefs().getInt(kwinKey(), 0) >= KWIN_MOST) {
+        // 까는 도중에 끊긴 것은 세지 않는다: 반쯤 바뀐 채로 그만두면 우분투의 apt 도 막힌다
+        if (!cut && kwinPrefs().getInt(kwinKey(), 0) >= KWIN_MOST) {
+            kwinNote = ShownText.of(R.string.kwin_gave_up)::get;
             Log.w(TAG, "고친 KWin 을 이 판에서 " + KWIN_MOST + "번 깔지 못해 그만둠: " + have);
             return;
         }
@@ -1264,11 +1276,11 @@ public final class GuestInstall {
             try {
                 Fetch.prune(kwinDebs(), GuestManifest.KWIN);
                 for (GuestManifest.Pin p : KwinUpdate.needed(have)) Fetch.download(p, Fetch.file(kwinDebs(), p, ".deb"), null, null, 3000);
-                if (KwinUpdate.plan(KwinUpdate.installed(LinuxRuntime.root()), true) != KwinUpdate.Plan.REPLACE) {
+                File root = LinuxRuntime.root();
+                if (!KwinUpdate.plan(KwinUpdate.installed(root), true, KwinUpdate.interrupted(root)).todo()) {
                     kwinNote = null;   // 그새 이어서 한 일이 바꿨다
-                } else if (TurnipUpdate.desktopRunning(java.nio.file.Paths.get("/proc"), LinuxRuntime.root())) {
-                    kwinWaits(KwinWait.DESKTOP, R.string.kwin_wait_desktop);
-                    gate.deferToDesktop();
+                } else if (TurnipUpdate.desktopRunning(java.nio.file.Paths.get("/proc"), root)) {
+                    kwinToDesktop(R.string.kwin_wait_desktop);
                 } else {
                     kwinStart();
                 }
@@ -1303,6 +1315,12 @@ public final class GuestInstall {
         Log.i(TAG, "고친 KWin 을 받아 둠, 까는 것은 나중에: " + what);
     }
 
+    /** 꺼 둔 데스크탑을 다시 띄울 때 한다 ({@link #beforeDesktop}). @param why 상태에 보일 까닭 */
+    private void kwinToDesktop(int why) {
+        kwinWaits(KwinWait.DESKTOP, why);
+        gate.deferToDesktop();
+    }
+
     /**
      * 깔린 것을 다시 보고, 바꿔야 하고 데스크탑이 돌지 않으면 깐다. 스크립트가 깔기 전에 새 KWin 이 뜨는지 보고, 안 되면 아무것도 바꾸지 않는다.
      *
@@ -1311,9 +1329,18 @@ public final class GuestInstall {
     private void kwin(boolean fetch) throws IOException {
         File root = LinuxRuntime.root();
         java.util.Map<String, DpkgStatus.Entry> have = KwinUpdate.installed(root);
-        if (KwinUpdate.plan(have, GuestState.read().desktopUsable()) != KwinUpdate.Plan.REPLACE) return;
-        if (TurnipUpdate.desktopRunning(java.nio.file.Paths.get("/proc"), root)) {
-            kwinNote = ShownText.of(R.string.kwin_wait_desktop)::get;
+        KwinUpdate.Plan plan = KwinUpdate.plan(have, GuestState.read().desktopUsable(), KwinUpdate.interrupted(root));
+        if (!plan.todo()) return;
+        if (plan == KwinUpdate.Plan.HOLD) {
+            if (kwinScript("--holds")) kwinDone();
+            return;
+        }
+        // KWIN 은 데스크탑을 막 내리고 붙잡은 채다: 프로세스가 끝나기를 잠깐 기다린다. 다른 일의 끝에서는 데스크탑이 정말 돌고 있을 수 있다
+        if (!KwinUpdate.closed(() -> TurnipUpdate.desktopRunning(java.nio.file.Paths.get("/proc"), root), fetch ? 0 : KWIN_LOOKS,
+                () -> android.os.SystemClock.sleep(KWIN_LOOK_MS))) {
+            // 다른 일의 끝이면 아직 받지 않았다: 그 일이 끝나면 kwinCheck 가 받아 두고 데스크탑을 기다린다
+            if (fetch) kwinWaits(KwinWait.JOB, R.string.kwin_wait_desktop);
+            else kwinToDesktop(R.string.kwin_wait_desktop);
             return;
         }
         List<String> debs = new ArrayList<>();
@@ -1325,12 +1352,34 @@ public final class GuestInstall {
         }
         step(ShownText.of(R.string.notice_kwin_updating));
         android.content.SharedPreferences prefs = kwinPrefs();
-        prefs.edit().putInt(kwinKey(), prefs.getInt(kwinKey(), 0) + 1).apply();
-        guest("/usr/local/sbin/pocketop-kwin-install", debs.toArray(new String[0]));
+        int tries = prefs.getInt(kwinKey(), 0);
+        prefs.edit().putInt(kwinKey(), tries + 1).apply();
+        if (!kwinScript(debs.toArray(new String[0]))) {
+            prefs.edit().putInt(kwinKey(), tries).apply();
+            return;
+        }
         prefs.edit().remove(kwinKey()).apply();
+        kwinDone();
+    }
+
+    /**
+     * @param args pocketop-kwin-install 의 인자
+     * @return 됐다. 다른 apt 가 잠금을 쥐고 있으면 데스크탑을 다시 띄울 때로 미루고 false
+     * @throws IOException 다른 까닭으로 안 됐다
+     */
+    private boolean kwinScript(String... args) throws IOException {
+        String script = "/usr/local/sbin/pocketop-kwin-install";
+        int code = guestCode(true, script, args);
+        if (code == 0) return true;
+        if (code != KWIN_LOCKED) throw new ScriptFailed(ShownText.of(R.string.install_script_failed, script.substring(script.lastIndexOf('/') + 1), code));
+        kwinToDesktop(R.string.kwin_busy);
+        return false;
+    }
+
+    private void kwinDone() {
         kwinNote = null;
         dropKwinDebs();
-        Log.i(TAG, "고친 KWin 을 깔았음: " + KwinUpdate.installed(root));
+        Log.i(TAG, "고친 KWin 을 깔았음: " + KwinUpdate.installed(LinuxRuntime.root()));
     }
 
     /** 2단계와 '우분투 갱신' 끝에: 안 돼도 그 일은 된 것이다 (지금 KWin 으로 뜬다). 다음에 앱이 뜰 때 다시 한다 */

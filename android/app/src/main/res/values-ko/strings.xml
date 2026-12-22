@@ -967,6 +967,7 @@
     <string name="notice_kwin_updating_hint">끝나면 데스크톱 시작</string>
     <string name="install_get_kwin">데스크톱 구성 요소 받는 중</string>
     <string name="kwin_failed">데스크톱 구성 요소를 바꾸지 못함 (%1$s). 다음 시도까지 지금 것 사용</string>
+    <string name="kwin_gave_up">데스크톱 구성 요소를 여러 번 바꾸지 못해 이 앱 버전에서는 지금 것 사용</string>
     <string name="kwin_wait_desktop">데스크톱 구성 요소 갱신 대기 중 (데스크톱 실행 중)</string>
     <string name="kwin_busy">데스크톱 구성 요소 갱신 대기 중 (다른 우분투 작업 중)</string>
     <string name="install_finish_desktop">데스크톱 마무리 중</string>
