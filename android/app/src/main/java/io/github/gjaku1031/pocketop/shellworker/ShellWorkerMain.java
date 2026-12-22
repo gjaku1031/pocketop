@@ -1,14 +1,16 @@
 package io.github.gjaku1031.pocketop.shellworker;
 
+import static io.github.gjaku1031.pocketop.door.ResidentShell.RUN;
+import static io.github.gjaku1031.pocketop.door.ResidentShell.STATUS;
+import static io.github.gjaku1031.pocketop.door.ResidentShell.STOP;
+
 import android.os.SystemClock;
-import android.system.ErrnoException;
-import android.system.Os;
-import android.system.OsConstants;
 import android.util.Log;
 
 import io.github.gjaku1031.pocketop.door.DoorAuth;
 import io.github.gjaku1031.pocketop.door.DoorKeys;
 import io.github.gjaku1031.pocketop.door.ResidentLog;
+import io.github.gjaku1031.pocketop.door.ResidentMain;
 import io.github.gjaku1031.pocketop.door.Residents;
 import io.github.gjaku1031.pocketop.text.NotShown;
 
@@ -31,7 +33,7 @@ import java.util.concurrent.TimeUnit;
  * {@code CLASSPATH=<APK> app_process /system/bin io.github.gjaku1031.pocketop.shellworker.ShellWorkerMain <명령>} 을 돌린다 ({@link WorkerShell}).
  * 셸 uid 라야 {@code am kill-all}·{@code sfdo}·{@code dumpsys SurfaceFlinger}·{@code /proc/stat} 을 쓸 수 있다.
  * <ul>
- * <li>{@code run <APK 경로> <토큰> <앱 uid>}: 상주. 문({@link WorkerDoor})을 열고 정해 둔 일({@link WorkerVerb})만 받는다. 스스로 재거나 돌지 않는다:
+ * <li>{@code run <APK 경로> <앱 패키지> <앱 uid>}: 상주. 문({@link WorkerDoor})을 열고 정해 둔 일({@link WorkerVerb})만 받는다. 스스로 재거나 돌지 않는다:
  *   부탁이 없으면 문 앞에서 잠자고 있다(배터리). APK 경로는 {@link WorkerVerb#WHO} 의 답이자 명령 줄의 인자다: 앱이 새로 깔리면 인자가 달라져
  *   새 상주가 옛것을 갈아 치운다 ({@link Residents}).</li>
  * <li>{@code stop}: 상주를 모두 내린다.</li>
@@ -42,10 +44,9 @@ import java.util.concurrent.TimeUnit;
 @NotShown("셸 프로세스의 로그와 상태 줄")
 public final class ShellWorkerMain {
     public static final String TAG = "PocketopWorker";
-    public static final String RUN = "run", STOP = "stop", STATUS = "status";
     /** status·stop 이 내는 한 줄의 머리 */
     public static final String STATUS_HEAD = "일꾼 상주 상태: ";
-    private static final String MAIN = ShellWorkerMain.class.getName();
+    private static final ResidentMain RESIDENT = new ResidentMain(TAG, "일꾼 상주", ShellWorkerMain.class);
     /** 문에 붙은 쪽이 서로 확인을 마칠 때까지, 확인 뒤 일을 마칠 때까지의 시한 */
     private static final int DOOR_AUTH_MS = 1_000, DOOR_JOB_MS = 15_000;
     /** 프로그램 하나의 시한 (dumpsys 는 스스로 5초에 끊는다) */
@@ -59,7 +60,7 @@ public final class ShellWorkerMain {
     /**
      * {@code app_process} 가 부르는 진입점 (셸 uid). 명령은 위의 run·stop·status 가운데 하나다.
      *
-     * @param args 첫 칸이 명령, run 이면 그 뒤에 APK 경로·토큰·앱 uid
+     * @param args 첫 칸이 명령, run 이면 그 뒤에 APK 경로·앱 패키지·앱 uid
      */
     public static void main(String[] args) {
         String cmd = args.length > 0 ? args[0] : "";
@@ -73,11 +74,7 @@ public final class ShellWorkerMain {
                     System.exit(2);
             }
         } catch (Throwable t) {
-            Log.e(TAG, cmd + " 가 예외로 끝남", t);
-            if (record != null) {
-                record.add("예외로 끝남: " + t.getClass().getName());
-                record.flush();
-            }
+            RESIDENT.died(cmd, t, record);
             if (!cmd.equals(RUN)) System.out.println(STATUS_HEAD + "실패: " + cmd + " 가 예외로 끝남 (logcat " + TAG + ")");
             System.exit(1);
         }
@@ -94,27 +91,10 @@ public final class ShellWorkerMain {
         // 앱의 서명은 Provider 에게서 받은 공개 키로 확인한다. 제 증명은 문을 열 때 만드는 제 키로 한다 (ADR-0074)
         DoorAuth.Verifier appKey = DoorKeys.forPackage(args[2]);
         int appUid = Integer.parseInt(args[3]);
-        int me = android.os.Process.myPid();
 
-        // 하나만 돈다. 내 인자는 /proc 에서 다시 읽는다: 남의 것과 같은 잣대로 견준다
-        Residents.Proc self = Residents.read(me, MAIN);
-        if (self == null) self = new Residents.Proc(me, Long.MAX_VALUE, List.of(args));
-        Residents.Plan plan = Residents.plan(self, Residents.running(me, MAIN, RUN));
-        for (int pid : plan.kill()) Log.i(TAG, "인자가 다른 옛 일꾼 상주 pid " + pid + " 를 내림: " + kill(pid));
-        if (plan.quit()) {
-            Log.i(TAG, "일꾼 상주 pid " + plan.twin() + " 가 이미 떠 있어 물러남");
-            return;
-        }
+        if (!RESIDENT.takeOver(args)) return;
         record = new ResidentLog(ResidentLog.WORKER);
-        String session;
-        try {
-            // adb 연결이 끊겨도 남게 제 세션으로 (셸이 & 로 띄운 자식이라 그룹 머리가 아니다)
-            Os.setsid();
-            session = "세션 분리";
-        } catch (ErrnoException e) {
-            session = "세션 분리 못 함";
-            Log.w(TAG, "setsid 실패", e);
-        }
+        String session = RESIDENT.detach();
         // 급하지 않은 일이다: 폰이 바쁠 때 앞의 앱을 밀지 않게
         android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND);
 
@@ -126,7 +106,7 @@ public final class ShellWorkerMain {
         WorkerJobs jobs = new WorkerJobs(PHONE, apk, args[2], appUid, io.github.gjaku1031.pocketop.capability.Api.level(), () -> quit[0] = true,
                 io.github.gjaku1031.pocketop.panel.ResidentPanel.open(apk, args[2], appUid));
         WorkerLimits limits = new WorkerLimits();
-        say("일꾼 상주 시작: pid " + me + ", 문 127.0.0.1:" + door.getLocalPort() + ", 앱 uid " + appUid + ", " + session);
+        say("일꾼 상주 시작: pid " + android.os.Process.myPid() + ", 문 127.0.0.1:" + door.getLocalPort() + ", 앱 uid " + appUid + ", " + session);
         // 연결은 한 번에 하나씩: 일이 겹치지 않고(메모리 정리와 SF 덤프), 프로세스가 커지지 않는다. 화면 기록 모으기만 비켜 준다 (DoorTurns)
         DoorTurns.run(door, () -> quit[0], (s, pass) -> {
             android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND);
@@ -243,28 +223,16 @@ public final class ShellWorkerMain {
 
     // ================= stop · status =================
     private static String stop() {
-        List<Residents.Proc> all = Residents.running(android.os.Process.myPid(), MAIN, RUN);
-        if (all.isEmpty()) return "상주 없음 (내릴 것 없음)";
-        List<String> done = new ArrayList<>();
-        for (Residents.Proc p : all) done.add("pid " + p.pid() + " " + kill(p.pid()));
+        List<String> done = RESIDENT.stopAll();
+        if (done.isEmpty()) return "상주 없음 (내릴 것 없음)";
         return "일꾼 상주를 내림 (" + String.join(", ", done) + ")";
     }
 
     private static String status() {
-        List<Residents.Proc> all = Residents.running(android.os.Process.myPid(), MAIN, RUN);
+        List<Residents.Proc> all = RESIDENT.others();
         if (all.isEmpty()) return "상주 없음";
         List<String> parts = new ArrayList<>();
         for (Residents.Proc p : all) parts.add("pid " + p.pid());
         return "일꾼 상주 " + String.join(", ", parts) + " · 문 포트 " + DoorAuth.readPort(WorkerDoor.PORT_FILE);
-    }
-
-    private static String kill(int pid) {
-        try {
-            Os.kill(pid, OsConstants.SIGKILL);
-            return "내림";
-        } catch (ErrnoException e) {
-            Log.w(TAG, "pid " + pid + " 를 내리지 못함", e);
-            return "내리지 못함";
-        }
     }
 }

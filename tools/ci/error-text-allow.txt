@@ -44,9 +44,7 @@ android/app/src/main/java/io/github/gjaku1031/pocketop/connectrace/ClipWatch.jav
 # 위와 같다 (상주의 로그, 앱은 로그로만)
 android/app/src/main/java/io/github/gjaku1031/pocketop/connectrace/ShellClipboard.java: return "클립보드 " + what + "가 안 됨 (" + c.getClass().getSimpleName() + ")";
 # 셸 상주의 기록 파일 (door.ResidentLog): 문제 보고의 로그로만 간다. 예외의 종류만 적고 글은 적지 않는다
-android/app/src/main/java/io/github/gjaku1031/pocketop/connectrace/ConnectRaceMain.java: record.add("예외로 끝남: " + t.getClass().getName());
-# 위와 같다
-android/app/src/main/java/io/github/gjaku1031/pocketop/shellworker/ShellWorkerMain.java: record.add("예외로 끝남: " + t.getClass().getName());
+android/app/src/main/java/io/github/gjaku1031/pocketop/door/ResidentMain.java: record.add("예외로 끝남: " + t.getClass().getName());
 # 위와 같다
 android/app/src/main/java/io/github/gjaku1031/pocketop/shellworker/ShellWorkerMain.java: record.add("문: 연결 하나 실패 (" + e.getClass().getSimpleName() + ")");
 # 패널 전원을 바꾸는 짧은 프로세스의 표준 출력. 부모(지킴이·상주, 셸 uid)가 읽어 로그에만 적는다
