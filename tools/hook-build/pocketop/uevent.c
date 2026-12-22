@@ -6,7 +6,7 @@
 //   그러면 libudev 의 udev_monitor_new_from_netlink 가 NULL 이고, Chrome 은 HID 장치의 첫 열거가 끝났다고 끝내 알리지 않아
 //   보안 키 찾기를 기다리는 Passkey 창이 영영 뜨지 않는다.
 // 어떻게: 막혔을 때만(EACCES·EPERM) 묶지 않은 NETLINK_ROUTE 소켓을 대신 준다. 앱에도 열려 있는 netlink 다 (F-174).
-//   묶지 않으면 아무 소식도 오지 않는다. 우분투에는 udevd 가 없으니 진짜 소켓이 열려도 libudev 에는 소식이 없는 것과 같다.
+//   묶지 않으면 아무 소식도 오지 않는다. 우분투에는 udevd 가 없으니 진짜 소켓이 열려도 libudev 의 "udev" 감시에는 소식이 없는 것과 같다.
 //   묶는 것(bind)만 됐다고 답한다. 정말 묶으면 망의 소식이 온다. getsockname·setsockopt·recvmsg·poll 은 커널이 netlink 소켓으로 바르게 답한다.
 // 대신한 소켓인지는 소켓에 적어 둔 표시(SO_RCVLOWAT 의 값. netlink 는 이 값을 읽기에도 poll 에도 쓰지 않는다)로 안다. fd 의 표가 없으므로
 //   잠글 것도 닫을 때 치울 것도 없고, dup·fork·닫힌 번호를 다시 쓰는 것이 저절로 맞는다.
