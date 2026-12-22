@@ -9,6 +9,7 @@ import android.util.Log;
 
 import io.github.gjaku1031.pocketop.door.DoorAuth;
 import io.github.gjaku1031.pocketop.door.DoorKeys;
+import io.github.gjaku1031.pocketop.door.Program;
 import io.github.gjaku1031.pocketop.door.ResidentLog;
 import io.github.gjaku1031.pocketop.door.ResidentMain;
 import io.github.gjaku1031.pocketop.door.Residents;
@@ -18,7 +19,6 @@ import java.io.BufferedReader;
 import java.io.ByteArrayOutputStream;
 import java.io.FileInputStream;
 import java.io.IOException;
-import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.net.InetAddress;
 import java.net.ServerSocket;
@@ -26,7 +26,6 @@ import java.net.Socket;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.concurrent.TimeUnit;
 
 /**
  * 일꾼 상주의 진입점 (ADR-0073). <b>앱 프로세스가 아니다</b>: 앱이 제 셸 권한(게스트 adb, ADR-0025)으로
@@ -142,66 +141,38 @@ public final class ShellWorkerMain {
 
     /** 상주가 폰에 닿는 길: 프로그램은 셸 없이 인자 배열로 띄운다 */
     private static final WorkerJobs.Phone PHONE = new WorkerJobs.Phone() {
+        /** 실행하지 못한 프로그램의 종료 값 (셸과 같다) */
+        private static final int NOT_RUN = 127;
+
         @Override public WorkerDoor.Done exec(List<String> argv) {
             ByteArrayOutputStream out = new ByteArrayOutputStream();
-            int exit = run(argv, EXEC_MS, in -> {
-                byte[] buf = new byte[8192];
-                int n;
-                while ((n = in.read(buf)) > 0) {
-                    if (out.size() < WorkerDoor.MAX_OUT) out.write(buf, 0, Math.min(n, WorkerDoor.MAX_OUT - out.size()));
-                }
-            });
-            // 프로그램이 없다 (sfdo 가 없는 안드로이드): 셸 길의 'not found' 와 같게 읽힌다
-            if (exit == NOT_RUN) return new WorkerDoor.Done(127, argv.get(0).substring(argv.get(0).lastIndexOf('/') + 1) + ": inaccessible or not found\n");
-            return new WorkerDoor.Done(exit, new String(out.toByteArray(), StandardCharsets.UTF_8));
+            try {
+                int exit = Program.run(new ProcessBuilder(argv), EXEC_MS, in -> {
+                    byte[] buf = new byte[8192];
+                    int n;
+                    while ((n = in.read(buf)) > 0) {
+                        if (out.size() < WorkerDoor.MAX_OUT) out.write(buf, 0, Math.min(n, WorkerDoor.MAX_OUT - out.size()));
+                    }
+                });
+                return new WorkerDoor.Done(exit, new String(out.toByteArray(), StandardCharsets.UTF_8));
+            } catch (IOException e) {
+                // 프로그램이 없다 (sfdo 가 없는 안드로이드): 셸 길의 'not found' 와 같게 읽힌다
+                return new WorkerDoor.Done(NOT_RUN, argv.get(0).substring(argv.get(0).lastIndexOf('/') + 1) + ": inaccessible or not found\n");
+            }
         }
 
         @Override public WorkerDoor.Done lines(List<String> argv, long ms, java.util.function.UnaryOperator<String> line, int max) {
             DisplayLog.Tail tail = new DisplayLog.Tail(line, max);
-            int exit = run(argv, ms, in -> {
-                BufferedReader r = new BufferedReader(new InputStreamReader(in, StandardCharsets.UTF_8));
-                for (String l; (l = r.readLine()) != null; ) tail.add(l);
-            });
-            return new WorkerDoor.Done(exit == NOT_RUN ? 127 : exit, tail.text());
-        }
-
-        /** 실행하지 못했다 (프로그램의 종료 값과 겹치지 않는 수) */
-        private static final int NOT_RUN = -1;
-
-        /** 프로그램의 출력을 끝까지 읽는 쪽 */
-        interface Reading { void from(InputStream in) throws IOException; }
-
-        /** 띄우고, 출력을 읽히고, 종료 값을 준다. 시한을 넘겼으면 124, 실행하지 못했으면 {@link #NOT_RUN} */
-        private int run(List<String> argv, long ms, Reading reading) {
-            Process p;
+            int exit;
             try {
-                p = new ProcessBuilder(argv).redirectErrorStream(true).start();
+                exit = Program.run(new ProcessBuilder(argv), ms, in -> {
+                    BufferedReader r = new BufferedReader(new InputStreamReader(in, StandardCharsets.UTF_8));
+                    for (String l; (l = r.readLine()) != null; ) tail.add(l);
+                });
             } catch (IOException e) {
-                return NOT_RUN;
+                exit = NOT_RUN;
             }
-            // 출력 없이 서는 프로그램도 시한에 끊는다: 지킴 스레드가 죽이면 읽기가 끝난다
-            Process running = p;
-            boolean[] late = {false};
-            Thread watch = new Thread(() -> {
-                try { if (!running.waitFor(ms, TimeUnit.MILLISECONDS)) { late[0] = true; running.destroyForcibly(); } }
-                catch (InterruptedException ignored) { /* 끝났다 */ }
-            }, "pocketop-worker-watch");
-            watch.setDaemon(true);
-            watch.start();
-            try (InputStream in = p.getInputStream()) {
-                reading.from(in);
-            } catch (IOException e) {
-                // 죽인 프로세스의 파이프가 닫혔다
-            }
-            try {
-                return p.waitFor(ms, TimeUnit.MILLISECONDS) && !late[0] ? p.exitValue() : 124;
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-                return 124;
-            } finally {
-                watch.interrupt();
-                p.destroy();
-            }
+            return new WorkerDoor.Done(exit, tail.text());
         }
 
         @Override public String read(String path) {

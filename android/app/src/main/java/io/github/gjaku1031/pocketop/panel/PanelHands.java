@@ -8,17 +8,16 @@ import android.system.Os;
 import android.util.Log;
 
 import io.github.gjaku1031.pocketop.capability.Api;
+import io.github.gjaku1031.pocketop.door.Program;
 import io.github.gjaku1031.pocketop.text.NotShown;
 
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
-import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.List;
-import java.util.concurrent.TimeUnit;
 
 /**
  * 셸 프로세스(상주·지킴이)가 패널과 안드로이드에 닿는 손. 스스로 위험한 라이브러리를 불러오지 않는다: 전원은 짧은 프로세스({@link PanelPowerMain})로 바꾼다.
@@ -201,28 +200,15 @@ final class PanelHands {
 
     /** 프로그램 하나를 시한 안에 돌린다. 시한을 넘기면 죽이고 그때까지의 글을 준다 */
     private static String run(ProcessBuilder b, long ms) {
-        Process p;
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
         try {
-            p = b.redirectErrorStream(true).start();
+            Program.run(b, ms, in -> {
+                byte[] buf = new byte[8192];
+                for (int n; (n = in.read(buf)) > 0; ) if (out.size() < MAX_OUT) out.write(buf, 0, n);
+            });
         } catch (IOException e) {
             Log.w(TAG, "띄우지 못함: " + b.command().get(0), e);
-            return "";
         }
-        Thread watch = new Thread(() -> {
-            try { if (!p.waitFor(ms, TimeUnit.MILLISECONDS)) p.destroyForcibly(); }
-            catch (InterruptedException ignored) { /* 끝났다 */ }
-        }, "pocketop-panel-watch");
-        watch.setDaemon(true);
-        watch.start();
-        ByteArrayOutputStream out = new ByteArrayOutputStream();
-        try (InputStream in = p.getInputStream()) {
-            byte[] buf = new byte[8192];
-            for (int n; (n = in.read(buf)) > 0; ) if (out.size() < MAX_OUT) out.write(buf, 0, n);
-        } catch (IOException e) {
-            // 죽인 프로세스의 파이프가 닫혔다
-        }
-        watch.interrupt();
-        p.destroy();
         return new String(out.toByteArray(), StandardCharsets.UTF_8);
     }
 
