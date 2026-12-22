@@ -143,7 +143,7 @@
 
 없앤 기능의 낱말이다. 새 글에 쓰지 않는다. 옛 글과 옛 폰을 치우는 코드에만 나온다.
 
-- **마켓**, **확장**, **확장 엔진** (`ext_engine.py`, `pocketop-ext`), **공식 확장**(스타터 등), **확장 목록**: 0.6.0 에서 없앴다 ([ADR-0069](docs/adr/0069-app-features-and-ubuntu-features.md)). 옛 규격은 [확장 규격](docs/history/extension-spec.md).
+- **마켓**, **확장**, **확장 엔진** (`ext_engine.py`, `pocketop-ext`), **공식 확장**(스타터 등), **확장 목록**: 0.6.0 에서 없앴다 ([ADR-0069](docs/adr/0069-app-features-and-ubuntu-features.md)). 옛 규격과 결정은 [물러난 결정](docs/history/README.md).
 - **테마**: 확장이 폰 화면과 데스크탑의 색을 바꾸던 것. 마켓과 함께 없앴다.
 - **위젯 배치**: 위젯을 하나씩 켜고 끄고 데스크탑 막대·바탕에 놓던 화면. 지금은 오른쪽 칸 보이기 하나다.
 - **MCP 서버**, **폰 MCP 통로**: 서버의 에이전트가 앱을 부르던 길. 명령줄과 원격 통로로 바뀌었다 ([ADR-0070](docs/adr/0070-command-line-and-grades.md)).
