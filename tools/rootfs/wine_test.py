@@ -15,6 +15,7 @@ import subprocess
 import sys
 import tarfile
 import tempfile
+import threading
 import unittest
 
 sys.dont_write_bytecode = True
@@ -286,12 +287,41 @@ class Wrapper(unittest.TestCase):
     def test_two_at_once_prepare_once(self):
         """둘이 같이 처음 불려도 하나만 맞추고, 다른 것은 기다렸다가 띄운다"""
         env = dict(self.env, FAKE_SLOW="1")
-        ps = [subprocess.Popen([WINE + "/wine", name], env=env, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        ps = [subprocess.Popen([WINE + "/wine", name], env=env, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
               for name in ("one", "two")]
-        self.assertEqual([0, 0], [p.wait(60) for p in ps])
+        said = [p.communicate(timeout=60)[1] for p in ps]
+        self.assertEqual([0, 0], [p.returncode for p in ps], "\n".join(said))
         args = [c["args"][0] for c in self.calls()]
         self.assertEqual(1, args.count("wineboot"))
         self.assertEqual(["one", "two"], sorted(a for a in args if a in ("one", "two")))
+
+    def test_fex_cache_at_once(self):
+        """여럿이 같이 번역 캐시를 FEX 의 판에 맞춰도 하나만 비운다: 아무도 죽지 않고, 먼저 뜬 프로그램이 남긴 캐시를 늦은 것이 지우지 않는다"""
+        n = 8
+        for turn in range(40):
+            prefix = "%s/p%d" % (self.d, turn)
+            cache = prefix + "/drive_c/users/root/AppData/Local/fex-emu/DiskCache"
+            os.makedirs(cache)
+            with open(cache + "/old", "w") as f:
+                f.write("다른 판의 FEX 가 남긴 것")
+            gate, lost = threading.Barrier(n), []
+
+            def go(i):
+                gate.wait()
+                try:
+                    wrapper.fex_cache(prefix)
+                    os.makedirs(cache, exist_ok=True)   # 감싸개가 프로그램이 되어 캐시를 남긴다
+                    with open("%s/%d" % (cache, i), "w"):
+                        pass
+                except OSError as e:
+                    lost.append(e)
+            ts = [threading.Thread(target=go, args=(i,)) for i in range(n)]
+            for t in ts:
+                t.start()
+            for t in ts:
+                t.join()
+            self.assertEqual([], lost)
+            self.assertEqual([str(i) for i in range(n)], sorted(os.listdir(cache)))
 
     def test_environment(self):
         """Pocketop 의 설정을 입히되 사람이 준 값은 그대로. X11 로는 그리지 않는다"""
