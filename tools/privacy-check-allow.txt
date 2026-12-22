@@ -44,6 +44,11 @@ email [\w.+%-]+@(?:[\w-]+\.)*example\.(?:com|net|org)\b
 # 'file 종류 sha256 경로': 그 경로의 그 내용에서만 그 종류를 지나간다. 파일이 바뀌면 다시 걸린다.
 # 글꼴의 글자 외곽선 바이트 속에서 세 글자가 우연히 값과 같다. 앞뒤가 글자가 아닌 바이트인 것을 눈으로 보았다 (12-12)
 file 개인값 d39e50e4bb52b4993b6a4eeb821a171254745bd824446af01e1f616b89fface0 android/app/src/main/assets/fonts/Pretendard-Medium.otf
+# Release kwin-6.6.7-1 에 붙이는 KWin 6.6.7 의 원본 소스 묶음. 압축된 바이트에서 세 글자가 우연히 값과 같다. 우분투가 공개한 것과 해시가 같은 것을 확인했다 (12-22)
+file 개인값 7a395f043d299cd0c6fe985f9dbdcd02eadb2f3d4281aed3acf1c1c5297c355f (표준 입력)
+# 같은 Release 의 libkwin6 deb. 압축된 바이트의 우연이고, 풀어 보면 값은 없고 이메일은 KDE·데비안 저작자의 저작권 표시뿐이다 (12-22)
+file 개인값 12186928dc04cf6b1c230dcd4595ba1aa152986e411602cfc8d1b528a1f6093b (표준 입력)
+file email 12186928dc04cf6b1c230dcd4595ba1aa152986e411602cfc8d1b528a1f6093b (표준 입력)
 # 리뷰 담당자는 계정 이름으로만 적을 수 있다 (저장소 주소에 이미 드러나는 이름)
 file 개인값 74de1f99e0261f0817b5dab6dcb8f5fe343519ed9f2dfc79ba9232c691bf855e .github/CODEOWNERS
 # xkeyboard-config 의 COPYING 그대로 (#30): 저작권 줄에 저작자의 이메일이 여섯 개 있고, 저작권 표시는 남겨야 한다
