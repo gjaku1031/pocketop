@@ -1,13 +1,10 @@
 package io.github.gjaku1031.pocketop.connectrace;
 
+import io.github.gjaku1031.pocketop.door.ShellFile;
 import io.github.gjaku1031.pocketop.text.NotShown;
 
 import java.io.File;
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.StandardCopyOption;
-import java.nio.file.attribute.PosixFilePermissions;
 import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.Locale;
@@ -23,7 +20,7 @@ final class RaceRecord {
     private RaceRecord() { }
 
     /**
-     * 한 줄을 시각과 함께 갈아 쓴다. 옆 파일에 쓰고 이름을 바꿔 읽는 쪽이 반쪽을 읽지 않게, 앱이 읽게 rw-r--r-- 로.
+     * 한 줄을 시각과 함께 갈아 쓴다. 앱도 읽는다.
      *
      * @param file 쓸 파일
      * @param line 결과 한 줄
@@ -32,14 +29,7 @@ final class RaceRecord {
      */
     static void write(File file, String line, Date now) throws IOException {
         String text = new SimpleDateFormat("MM-dd HH:mm:ss", Locale.ROOT).format(now) + " " + line + "\n";
-        File tmp = new File(file.getPath() + ".tmp");
-        Files.write(tmp.toPath(), text.getBytes(StandardCharsets.UTF_8));
-        try {
-            Files.setPosixFilePermissions(tmp.toPath(), PosixFilePermissions.fromString("rw-r--r--"));
-        } catch (UnsupportedOperationException e) {
-            // POSIX 권한이 없는 파일 시스템: 그대로 둔다 (앱이 못 읽을 뿐 status 는 된다)
-        }
-        Files.move(tmp.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING);
+        ShellFile.write(file, text, ShellFile.ALL_READ);
     }
 
     /**
@@ -49,11 +39,7 @@ final class RaceRecord {
      * @return 줄 (앞뒤 빈칸 뺌), 없거나 읽지 못하면(앞 판 상주가 앱이 못 읽게 썼다) null
      */
     static String read(File file) {
-        try {
-            String s = new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8).trim();
-            return s.isEmpty() ? null : s;
-        } catch (IOException | RuntimeException e) {
-            return null;
-        }
+        String s = ShellFile.read(file);
+        return s == null || s.isEmpty() ? null : s;
     }
 }

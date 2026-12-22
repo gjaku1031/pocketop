@@ -6,11 +6,9 @@ import android.util.Log;
 import io.github.gjaku1031.pocketop.text.NotShown;
 
 import java.io.BufferedReader;
-import java.io.File;
 import java.io.IOException;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 
 /** 일꾼 상주 안에서 {@link PanelDesk} 가 폰에 닿는 길: 지킴이 프로세스 띄우기, 대신 켜기, 상태 파일 */
 @NotShown("셸 프로세스의 로그")
@@ -75,13 +73,7 @@ public final class ResidentPanel implements PanelDesk.Port {
         return hands.mode() == PanelDump.Mode.ON;
     }
 
-    @Override public String recorded() {
-        try {
-            return new String(Files.readAllBytes(new File(PanelState.FILE).toPath()), StandardCharsets.UTF_8);
-        } catch (IOException e) {
-            return null;
-        }
-    }
+    @Override public String recorded() { return PanelState.read(); }
 
     @Override public void recordOn(String why) { PanelHands.note(new PanelState(PanelState.What.ON, why, PanelHands.now())); }
 

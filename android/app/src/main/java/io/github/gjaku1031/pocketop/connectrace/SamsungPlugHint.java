@@ -1,11 +1,9 @@
 package io.github.gjaku1031.pocketop.connectrace;
 
+import io.github.gjaku1031.pocketop.door.ShellFile;
 import io.github.gjaku1031.pocketop.text.NotShown;
 
 import java.io.File;
-import java.io.IOException;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 
 /**
  * 모니터를 꽂을 때 화면보다 먼저 움직이는 신호. <b>삼성 폰 전용</b>이다: 삼성 커널의 usb_notify·dp_sec 드라이버가 내는
@@ -36,7 +34,7 @@ final class SamsungPlugHint implements RaceLoop.Hint {
     }
 
     @Override public Seen look() {
-        String o = otg == null ? null : read(otg), m = monitor == null ? null : read(monitor);
+        String o = otg == null ? null : ShellFile.read(otg), m = monitor == null ? null : ShellFile.read(monitor);
         if (o == null) otg = null;
         if (m == null) monitor = null;
         return of(o, m);
@@ -50,13 +48,5 @@ final class SamsungPlugHint implements RaceLoop.Hint {
         String text = "otg_speed " + (otg == null ? "못 읽음" : otg.isEmpty() ? "빈 값" : otg)
                 + " · monitor_info " + (monitor == null ? "못 읽음" : has ? "있음" : "빈 값");
         return new Seen(has, otg + "\n" + monitor, text, has ? monitor : null);
-    }
-
-    private static String read(File f) {
-        try {
-            return new String(Files.readAllBytes(f.toPath()), StandardCharsets.UTF_8).trim();
-        } catch (IOException | RuntimeException e) {
-            return null;
-        }
     }
 }

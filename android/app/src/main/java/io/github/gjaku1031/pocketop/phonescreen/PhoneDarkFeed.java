@@ -32,10 +32,6 @@ import io.github.gjaku1031.pocketop.shellworker.WorkerRequest;
 import io.github.gjaku1031.pocketop.shellworker.WorkerVerb;
 import io.github.gjaku1031.pocketop.text.NotShown;
 
-import java.io.File;
-import java.io.IOException;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
@@ -249,14 +245,6 @@ public final class PhoneDarkFeed {
         return next == null ? Long.MAX_VALUE : next.getTriggerTime() - System.currentTimeMillis();
     }
 
-    private static PanelState readGuard() {
-        try {
-            return PanelState.parse(new String(Files.readAllBytes(new File(PanelState.FILE).toPath()), StandardCharsets.UTF_8));
-        } catch (IOException e) {
-            return null;
-        }
-    }
-
     /** 규칙이 시키는 일 */
     @NotShown("로그")
     private final class Hands implements PhoneDark.Port {
@@ -272,7 +260,7 @@ public final class PhoneDarkFeed {
         @Override public int autoMinutes() { return settings.phoneScreenOffMinutes(); }
         @Override public void cover(boolean on) { if (screen != null) screen.cover(on); }
         @Override public void dim(boolean on) { if (screen != null) screen.dim(on); }
-        @Override public PanelState guard() { return readGuard(); }
+        @Override public PanelState guard() { return PanelState.parse(PanelState.read()); }
         @Override public void panel(int ask, boolean on) {
             asks.execute(() -> {
                 if (!on) {
@@ -288,7 +276,7 @@ public final class PhoneDarkFeed {
                 ShellWorker w = ShellWorker.of(app);
                 // 켜기는 '무선 디버깅 쓰기' 를 껐어도 맡긴다
                 WorkerDoor.Reply r = on ? w.callToRelease(WorkerRequest.of(WorkerVerb.PANEL_ON)) : w.call(WorkerRequest.of(WorkerVerb.PANEL_OFF));
-                PhoneDark.Panel p = judge(on, r, readGuard(), at);
+                PhoneDark.Panel p = judge(on, r, PanelState.parse(PanelState.read()), at);
                 Log.i(TAG, "상주에게 패널 " + (on ? "켜기" : "끄기") + " → " + p + " (" + (r.ok() ? r.out() : r.why()) + ")");
                 if (on && p == PhoneDark.Panel.UNREACHED) w.ensure("폰 화면 켜기");   // 새 상주가 뜨면 꺼진 채 남은 패널을 켠다
                 main.post(() -> dark.answer(ask, p));
