@@ -60,6 +60,10 @@ email \b(?:eay|tjh)@cryptsoft\.com\b
 email \b(?:openssl-core|appro)@openssl\.org\b
 email \bekr@rtfm\.com\b
 email \bcdimage@ubuntu\.com\b
+# Release kwin-* 에 올리는 우분투 소스 꾸러미(.dsc)에 적힌 데비안·쿠분투 관리자의 공개 연락처. GPL 대응 소스라 그대로 올린다 (ADR-0084)
+email \b(?:coucouf|deltaone)@debian\.org\b
+email \bdebian-qt-kde@lists\.debian\.org\b
+email \bkubuntu-devel@lists\.ubuntu\.com\b
 # libopus.a 를 만든 CI 의 홈
 home /home/appveyor(?![\w.-])
 # 바이너리 속 이메일 꼴 글자: 글꼴 바이트
