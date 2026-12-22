@@ -14,7 +14,7 @@
 #   posix_shm.c 가 부르는 named_semaphores.h 도 같은 폴더에 있다 (DroidDeck#3540 이 훅 안의 코드를 그리로 옮겼다).
 #   앱 쪽 소켓은 android/app/.../pocketop/guest/GuestNames.java.
 #   pocketop/names.c + patches/pocketop-names.patch 는 앱의 소켓이 없을 때 localhost 를 망 없이 답하고 (hosts 는 상류가 읽는다), 답을 기다리는 기한을 5초로 늘린다.
-#   시험은 test/names-test.sh.
+#   pocketop-net-fork.patch 는 다른 스레드가 이름을 찾는 중에 fork 한 자식의 getaddrinfo 가 멈추지 않게 한다. 둘의 시험은 test/names-test.sh.
 #   pocketop/*.c 는 상류에 없는 Pocketop 의 새 파일: 사본의 hook/pocketop/ 에 넣고, pocketop-*.patch 가 부르는 줄만 단다 (#420 T3).
 #   pocketop/camera.c + patches/pocketop-420-camera.patch 는 게스트 Chrome 의 웹캠이 되는 가짜 V4L2 장치 /dev/video0 (#420). 시험은 test/camera-test.sh.
 #   pocketop/pidfd.c 는 옛 커널의 ghostty(#59), pocketop/qt-vfork.c 는 Qt 의 자식 끝. 시험은 test/pidfd-test.sh, test/qt-vfork-test.sh.
