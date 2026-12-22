@@ -174,12 +174,12 @@ public final class StreamInput {
         int bits = 0;
         boolean sent = true;
         for (int scan : scans) {
-            int keyCode = io.github.gjaku1031.pocketop.shellinput.EvdevKeys.keyCode(scan);
+            int keyCode = io.github.gjaku1031.pocketop.evdev.EvdevKeys.keyCode(scan);
             bits |= modifierBit(keyCode);
             sent &= engine.sendKey(keyCode, scan, NO_DEVICE, true, bits);
         }
         for (int i = scans.size() - 1; i >= 0; i--) {
-            int keyCode = io.github.gjaku1031.pocketop.shellinput.EvdevKeys.keyCode(scans.get(i));
+            int keyCode = io.github.gjaku1031.pocketop.evdev.EvdevKeys.keyCode(scans.get(i));
             bits &= ~modifierBit(keyCode);
             engine.sendKey(keyCode, scans.get(i), NO_DEVICE, false, bits);
         }

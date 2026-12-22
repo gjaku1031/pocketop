@@ -28,7 +28,7 @@
     <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.VIBRATE" />
-    <!-- 위험한 일의 허용을 생체 확인으로 받는다 (#16, notice/AndroidUnlock) -->
+    <!-- 위험한 일의 허용을 생체 확인으로 받는다 (#16, screen/notice/AndroidUnlock) -->
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- 업데이트 타일이 받은 새 Pocketop APK 를 PackageInstaller 로 설치 (#6) -->

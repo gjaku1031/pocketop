@@ -14,7 +14,7 @@ public class PocketopApp extends Application implements io.github.gjaku1031.pock
         io.github.gjaku1031.pocketop.media.MediaHost, io.github.gjaku1031.pocketop.guest.GuestInstall.Host,
         io.github.gjaku1031.pocketop.session.Session.Host, io.github.gjaku1031.pocketop.command.PocketopCommands.Host,
         io.github.gjaku1031.pocketop.pacesetter.WirelessAutoOff.Host, io.github.gjaku1031.pocketop.pacesetter.AndroidWirelessReturn.Host,
-        io.github.gjaku1031.pocketop.pacesetter.SlowPlug.Host,
+        io.github.gjaku1031.pocketop.pacesetter.SlowPlug.Host, io.github.gjaku1031.pocketop.favourite.AndroidFavouritePort.Host,
         io.github.gjaku1031.pocketop.phonescreen.PhoneDarkFeed.Host {
     /** 설정 반영 표. 화면 없이 할 일은 여기 앱 Context 로, 화면 할 일은 PocketopActivity 가 붙인다. 처음 부를 때 만든다 */
     private io.github.gjaku1031.pocketop.settings.SettingEffects settingEffects;
@@ -69,8 +69,16 @@ public class PocketopApp extends Application implements io.github.gjaku1031.pock
 
     /** 무선 디버깅 스스로 끄기의 알림을 머리줄에 ({@link io.github.gjaku1031.pocketop.pacesetter.WirelessAutoOff.Host}) */
     @Override public void wirelessAutoOffSaid(boolean warn, String text) {
+        headline(warn ? io.github.gjaku1031.pocketop.headline.PhoneHeadline.Toast.WARN : io.github.gjaku1031.pocketop.headline.PhoneHeadline.Toast.INFO, text);
+    }
+
+    /** 즐겨찾기 타일의 일이 안 됐다 ({@link io.github.gjaku1031.pocketop.favourite.AndroidFavouritePort.Host}) */
+    @Override public void favouriteWarned(String text) { headline(io.github.gjaku1031.pocketop.headline.PhoneHeadline.Toast.WARN, text); }
+
+    /** 폰 머리줄의 잠깐 알림. 화면이 뜬 적이 없으면(세션이 없으면) 보일 곳이 없어 버린다 */
+    private static void headline(io.github.gjaku1031.pocketop.headline.PhoneHeadline.Toast kind, String text) {
         io.github.gjaku1031.pocketop.session.Session s = io.github.gjaku1031.pocketop.session.Session.ifMade();
-        if (s != null) s.headline().toast(warn ? io.github.gjaku1031.pocketop.headline.PhoneHeadline.Toast.WARN : io.github.gjaku1031.pocketop.headline.PhoneHeadline.Toast.INFO, text);
+        if (s != null) s.headline().toast(kind, text);
     }
 
     /**
@@ -101,8 +109,7 @@ public class PocketopApp extends Application implements io.github.gjaku1031.pock
 
     /** 폰 화면이 켜졌다는 답이 없다 ({@link io.github.gjaku1031.pocketop.phonescreen.PhoneDarkFeed.Host}): 폰이 어두워도 보이게 모니터 구석에도 뜨는 머리줄로 */
     @Override public void phoneDarkStuck() {
-        io.github.gjaku1031.pocketop.session.Session s = io.github.gjaku1031.pocketop.session.Session.ifMade();
-        if (s != null) s.headline().toast(io.github.gjaku1031.pocketop.headline.PhoneHeadline.Toast.WARN, io.github.gjaku1031.pocketop.text.Texts.get(R.string.phone_dark_stuck));
+        headline(io.github.gjaku1031.pocketop.headline.PhoneHeadline.Toast.WARN, io.github.gjaku1031.pocketop.text.Texts.get(R.string.phone_dark_stuck));
     }
 
     /** 게스트의 주소 열기가 명령과 같은 되풀이 한도를 탄다 ({@link io.github.gjaku1031.pocketop.session.Session.Host}) */

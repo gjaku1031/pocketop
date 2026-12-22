@@ -1,4 +1,4 @@
-package io.github.gjaku1031.pocketop.shellinput;
+package io.github.gjaku1031.pocketop.evdev;
 
 import android.view.KeyEvent;
 
@@ -9,7 +9,7 @@ import android.view.KeyEvent;
  * 표는 AOSP {@code frameworks/base/data/keyboards/Generic.kl} (android-13.0.0_r1, Apache-2.0, docs/third-party.md)의
  * {@code key <번호> <이름>} 줄 그대로다: 안드로이드가 제 키 표가 없는 키보드에 쓰는 기본 표다. 옮기지 않은 줄:
  * {@code FUNCTION} 깃발이 붙은 465~484, {@code key usage} 줄, 게임패드 버튼 256~318 (여는 장치는 키보드와 마우스뿐이고
- * 마우스 버튼은 {@link ShellMouse} 가 한다). 뒤 판에서 더해진 키(F13~F24 등)는 없다: 그런 키는 {@link KeyEvent#KEYCODE_UNKNOWN} 으로
+ * 마우스 버튼은 {@code shellinput.ShellMouse} 가 한다). 뒤 판에서 더해진 키(F13~F24 등)는 없다: 그런 키는 {@link KeyEvent#KEYCODE_UNKNOWN} 으로
  * 나가고, 스캔코드는 그대로 가므로 데스크탑에는 닿는다.
  * <p>
  * 값은 미국 배열의 자리다. 키보드 배열(글자 자리)은 앱이 {@code input.KeyLocations} 로 맞추고, 키보드마다 따로 있는 키 표
