@@ -43,7 +43,7 @@ import java.util.zip.GZIPInputStream;
  *     Wine 이 없던 폰·0.5.5 의 확장이 깐 폰·앞 판에서 스위치로 켠 폰이 올라왔을 때.
  * <li>{@link Job#DRIVER}: 깔린 DD-Turnip 이 앱에 박힌 판과 다르면 드라이버만 갈아 끼운다 ({@link DriverAfterInstall}).
  *     '우분투 갱신'({@link Job#REFRESH})도 끝에 같은 일을 한다.</li>
- * <li>{@link Job#KWIN}: 깔린 KWin 이 화면 버퍼를 잃어버리는 판이면 고친 꾸러미로 바꾼다 ({@link #kwinCheck}, {@link KwinUpdate}, ADR-0084).
+ * <li>{@link Job#KWIN}: 깔린 KWin 이 화면 버퍼를 잃어버리는 판이면 고친 꾸러미로 바꾼다 ({@link KwinAfterInstall}, ADR-0084).
  *     2단계와 '우분투 갱신' 도 끝에 같은 일을 한다.</li>
  * </ul>
  * 그 밖에 {@link Job#DESKTOP_REMOVE} 는 게스트 스크립트 하나다. Wine 을 켜고 끄는 일은 없다 (메인 결정 12-20: 데스크탑을 지우면 함께 지운다).
@@ -159,6 +159,7 @@ public final class GuestInstall {
     private final InstallPort port;
     /** 깔린 우분투를 이 판에 맞추는 일 */
     private final DriverAfterInstall driver;
+    private final KwinAfterInstall kwin;
     private volatile boolean stop;
     /** 일이 돌고 있다. 끝을 알리기 직전에 내린다 (스레드가 아직 살아 있는 동안 화면이 '도는 중'으로 읽지 않게) */
     private volatile boolean active;
@@ -190,6 +191,7 @@ public final class GuestInstall {
         this.ubuntuOff = ubuntuOff;
         this.port = port;
         driver = new DriverAfterInstall(this, port);
+        kwin = new KwinAfterInstall(this, app, port);
     }
 
     /** 지난번 가져오기가 우분투를 바꾸다 끊겼으면 예전 우분투를 제자리로 ({@link ImportSwap}). 남은 것은 따로 도는 스레드에서 지운다 */
@@ -415,7 +417,7 @@ public final class GuestInstall {
      */
     public void checksAfterStart() {
         driver.check();
-        kwinCheck();
+        kwin.check();
         wineFinishCheck();
     }
 
@@ -519,10 +521,10 @@ public final class GuestInstall {
             sb.append(Texts.get(R.string.install_status_last, job))
                     .append(error != null ? Texts.get(R.string.install_status_failed, error()) : finishedOk ? Texts.get(R.string.install_status_ok) : "");
         }
-        String note = driver.note();
-        Supplier<String> kwin = kwinNote;
-        if (note != null) sb.append('\n').append(note);
-        if (kwin != null) sb.append('\n').append(kwin.get());
+        for (AfterInstall a : new AfterInstall[]{driver, kwin}) {
+            String note = a.note();
+            if (note != null) sb.append('\n').append(note);
+        }
         return sb.toString();
     }
 
@@ -572,23 +574,15 @@ public final class GuestInstall {
                 case REFRESH:
                     guestSetup();
                     driver.afterRefresh();
-                    kwinAlong();
+                    kwin.along();
                     break;
                 case DESKTOP:
                     desktop();
-                    kwinAlong();
+                    kwin.along();
                     wineWithDesktop();
                     break;
                 case DRIVER: driver.run(); break;
-                case KWIN:
-                    holdForKwin();   // 앱이 죽었다 이어서 하는 것이면 아직 붙잡지 않았다
-                    try {
-                        kwin(false);
-                    } catch (IOException | RuntimeException e) {
-                        kwinFailed(e);
-                        throw e;
-                    }
-                    break;
+                case KWIN: kwin.run(); break;
                 case DESKTOP_REMOVE:
                     step(ShownText.of(R.string.install_removing_desktop));
                     guest("/usr/local/sbin/pocketop-desktop-remove");
@@ -608,7 +602,7 @@ public final class GuestInstall {
             line("!! " + both(error));   // 이 로그 칸·guest-install.log 도 화면에 보인다: 사용자 글로, 원문은 위 Log.e 에
         } finally {
             if (j == Job.WINE_FINISH) wineHold.end();
-            if (j == Job.KWIN) kwinHold.end();
+            if (j == Job.KWIN) kwin.release();
             if (j == Job.BASE && !finishedOk) dropFresh();
             JobRecord.clear(app.getFilesDir());
             logFile = null;
@@ -621,8 +615,7 @@ public final class GuestInstall {
             changed();
             // 이 일 때문에 미룬 Windows 프로그램 준비 (드라이버 갈아 끼우기와 같은 실행에 왔다)
             if (wineState.jobEnded(j == Job.WINE_FINISH)) port.thread(this::wineFinishCheck, "pocketop-wine-finish");
-            // 이 일 때문에 미룬 KWin 바꾸기. 자신이 끝난 것이면 다시 하지 않는다
-            if (j != Job.KWIN && kwinWait.compareAndSet(KwinWait.JOB, KwinWait.NONE)) port.thread(this::kwinCheck, "pocketop-kwin-check");
+            kwin.jobEnded(j);
         }
     }
 
@@ -888,14 +881,17 @@ public final class GuestInstall {
      */
     public static void desktopGate(DesktopGate g) { gate = g; }
 
-    /** 데스크탑을 붙잡고 푸는 짝. 끝·실패·나중에·시간 한도 가운데 먼저 온 것이 푼다 */
-    private final DesktopHold wineHold = new DesktopHold(() -> gate.close(Job.WINE_FINISH), () -> gate.open(Job.WINE_FINISH));
+    /** @return 그 일 동안 데스크탑을 붙잡고 푸는 짝. 끝·실패·나중에·시간 한도 가운데 먼저 온 것이 푼다 */
+    static DesktopHold holdFor(Job why) { return new DesktopHold(() -> gate.close(why), () -> gate.open(why)); }
+
+    /** 데스크톱이 떠 있어 미뤘다: 다시 띄우기 직전에 {@link #beforeDesktop} 을 불러 달라고 한다 */
+    static void deferToDesktop() { gate.deferToDesktop(); }
+
+    private final DesktopHold wineHold = holdFor(Job.WINE_FINISH);
     /** 이 프로세스에서 기다리는 것 (못 함·다른 일 뒤·데스크탑 시작 전) */
     private final WineFinishState wineState = new WineFinishState();
     /** 마지막으로 본 "Hangover 가 깔려 있다" (뒷 스레드에서 dpkg 상태로). 아직 보지 않았으면 null */
     private volatile Boolean wineHangover;
-    /** 시간 한도를 볼 간격 (밀리초). 잠든 동안 멈추는 Handler 시계가 아니라 elapsedRealtime 과 견주므로 깨어난 뒤 첫 확인에 푼다 */
-    private static final long WINE_LIMIT_LOOK_MS = 10_000;
 
     /**
      * 이미 Wine 을 켠 폰에서 새 판의 설치를 마저 한다 (메인 결정 12-20, {@link WineFinish}). 앱이 뜰 때 부른다.
@@ -925,7 +921,7 @@ public final class GuestInstall {
      * @return 시작했다 (데스크탑은 끝난 뒤 열린다)
      */
     public boolean beforeDesktop() {
-        if (kwinWait.compareAndSet(KwinWait.DESKTOP, KwinWait.NONE) && kwinStart()) return true;
+        if (kwin.beforeDesktop()) return true;
         if (!wineState.desktopStarting()) return false;
         return wineFinishStart(false, false) == null;   // 메인 스레드: dpkg 상태를 다시 읽지 않고 미룰 때 본 것을 쓴다
     }
@@ -1004,7 +1000,7 @@ public final class GuestInstall {
             case LATER:
                 return busy ? Texts.get(R.string.ubuntu_busy, status()) : Texts.get(R.string.wine_finish_offline);
             case DESKTOP_RUNNING:
-                gate.deferToDesktop();
+                deferToDesktop();
                 return Texts.get(R.string.wine_finish_desktop_open);
             default: break;
         }
@@ -1016,18 +1012,8 @@ public final class GuestInstall {
             wineState.refused();
             return Texts.get(R.string.ubuntu_busy, status());
         }
-        lookAtLimit(wineHold, Job.WINE_FINISH);
+        wineHold.watch(port, Job.WINE_FINISH);
         return null;
-    }
-
-    /** 갇히지 않게: 시간 한도가 지나면 데스크탑을 연다 (일은 이어진다). 붙잡은 동안 몇 초마다 본다 */
-    private void lookAtLimit(DesktopHold hold, Job j) {
-        port.later(() -> {
-            if (!hold.held()) return;
-            if (hold.expire(port.now()))
-                Log.w(TAG, j + " 이 " + WineFinish.LIMIT_MS / 60_000 + "분을 넘음: 데스크탑을 엶 (일은 이어진다)");
-            else lookAtLimit(hold, j);
-        }, WINE_LIMIT_LOOK_MS);
     }
 
     private static final String WINE_FEX = "var/lib/pocketop/wine-fex";
@@ -1037,7 +1023,7 @@ public final class GuestInstall {
     private android.content.SharedPreferences wineFinishPrefs() { return app.getSharedPreferences("wine-finish", Context.MODE_PRIVATE); }
 
     /** 앱의 판 하나에서 해 본 수의 열쇠: Windows 프로그램 준비와 KWin 바꾸기가 저마다의 파일에 적는다 */
-    private static String triesKey() { return "tries-" + io.github.gjaku1031.pocketop.BuildConfig.VERSION_CODE; }
+    static String triesKey() { return "tries-" + io.github.gjaku1031.pocketop.BuildConfig.VERSION_CODE; }
 
     /**
      * {@link Job#WINE_FINISH}. 멈추지 않는다 ('나중에' 는 데스크탑만 연다, {@link #wineFinishLater}).
@@ -1062,186 +1048,6 @@ public final class GuestInstall {
         if (code == WineFinish.CANNOT && !full) throw new ShownFailure(Texts.get(R.string.wine_finish_switch));
         throw new ShownFailure(Texts.get(R.string.install_script_failed, "pocketop-wine-install", code));
     }
-
-    // ================= KWin 바꾸기 (ADR-0084) =================
-    /** 고친 KWin 을 깔 때를 기다리는 까닭 */
-    private enum KwinWait { NONE, /** 다른 우분투 일이 끝나기를 */ JOB, /** 꺼 둔 데스크탑을 다시 띄우기를 */ DESKTOP }
-
-    private final java.util.concurrent.atomic.AtomicReference<KwinWait> kwinWait = new java.util.concurrent.atomic.AtomicReference<>(KwinWait.NONE);
-    /** 고친 KWin 을 아직 넣지 못한 이유 (상태 글에 붙는다). 넣었거나 넣을 것이 없으면 null */
-    private volatile Supplier<String> kwinNote;
-    private final java.util.concurrent.atomic.AtomicBoolean kwinFetching = new java.util.concurrent.atomic.AtomicBoolean();
-    /** 바꾸는 동안 데스크탑을 붙잡는 짝. 한도는 Windows 프로그램 준비와 같다 */
-    private final DesktopHold kwinHold = new DesktopHold(() -> gate.close(Job.KWIN), () -> gate.open(Job.KWIN));
-    /** 앱의 판 하나에서 해 보는 수의 상한: 깔리지 않는 꾸러미로 데스크탑을 켤 때마다 붙잡지 않게 */
-    private static final int KWIN_MOST = 3;
-    /** 막 끈 데스크탑의 프로세스가 끝나기를 볼 횟수와 간격(밀리초): 15초까지. 넘으면 데스크탑을 열고 다음에 켤 때 다시 한다 */
-    private static final int KWIN_LOOKS = 30, KWIN_LOOK_MS = 500;
-    /** pocketop-kwin-install 의 끝 코드: 다른 apt 가 잠금을 쥐고 있어 아무것도 하지 못했다 */
-    private static final int KWIN_LOCKED = 75;
-
-    /** 받은 deb 를 두는 곳. 드라이버처럼 2단계가 받는 자리와 따로 둔다 */
-    private File kwinDebs() { return new File(downloads(), "kwin"); }
-
-    /**
-     * 깔린 KWin 이 화면 버퍼를 잃어버리는 판이면 고친 꾸러미로 바꾼다 ({@link KwinUpdate}, F-181). 앱이 뜰 때 한 번, 뒷 스레드에서.
-     * 받기(2.4 MB, 옛 팩으로 깐 폰은 11 MB)는 우분투 일의 자리 밖에서 하고, 깔기만 {@link Job#KWIN} 으로 데스크탑을 붙잡고 한다.
-     * 데스크탑이 떠 있으면 닫지 않는다: 꺼 둔 데스크탑을 다시 띄울 때({@link #beforeDesktop})나 다음에 앱이 뜰 때 한다.
-     * 안 되면 지금 KWin 을 그대로 쓰고 이유를 로그와 상태에 남긴다
-     */
-    private void kwinCheck() {
-        if (!LinuxRuntime.available()) return;
-        java.util.Map<String, DpkgStatus.Entry> have = KwinUpdate.installed(LinuxRuntime.root());
-        boolean cut = KwinUpdate.interrupted(LinuxRuntime.root());
-        KwinUpdate.Plan plan = KwinUpdate.plan(have, GuestState.read().desktopUsable(), cut);
-        if (!plan.todo()) {
-            if (plan == KwinUpdate.Plan.LEAVE) Log.i(TAG, "KWin 은 그대로 둠: 우리가 아는 판이 아님 " + have);
-            kwinNote = null;
-            dropKwinDebs();
-            return;
-        }
-        // 까는 도중에 끊긴 것은 세지 않는다: 반쯤 바뀐 채로 그만두면 우분투의 apt 도 막힌다
-        if (!cut && kwinPrefs().getInt(triesKey(), 0) >= KWIN_MOST) {
-            kwinNote = ShownText.of(R.string.kwin_gave_up)::get;
-            Log.w(TAG, "고친 KWin 을 이 판에서 " + KWIN_MOST + "번 깔지 못해 그만둠: " + have);
-            return;
-        }
-        if (!kwinFetching.compareAndSet(false, true)) return;
-        worker.execute(() -> {
-            try {
-                Fetch.prune(kwinDebs(), GuestManifest.KWIN);
-                for (GuestManifest.Pin p : KwinUpdate.needed(have)) Fetch.download(p, Fetch.file(kwinDebs(), p, ".deb"), null, null, 3000);
-                File root = LinuxRuntime.root();
-                if (!KwinUpdate.plan(KwinUpdate.installed(root), true, KwinUpdate.interrupted(root)).todo()) {
-                    kwinNote = null;   // 그새 이어서 한 일이 바꿨다
-                } else if (port.desktopRunning()) {
-                    kwinToDesktop(R.string.kwin_wait_desktop);
-                } else {
-                    kwinStart();
-                }
-            } catch (IOException | RuntimeException e) {
-                kwinFailed(e);
-            } finally {
-                kwinFetching.set(false);
-            }
-        });
-    }
-
-    /** 데스크탑을 붙잡고 깔기를 시작한다. 다른 일이 줄을 잡고 있으면 그 일이 끝난 뒤로 미룬다. @return 시작했다 */
-    private boolean kwinStart() {
-        if (!running()) {
-            holdForKwin();
-            if (start(new JobRecord(Job.KWIN, false, 1))) return true;
-            kwinHold.end();
-        }
-        kwinWaits(KwinWait.JOB, R.string.kwin_busy);
-        return false;
-    }
-
-    private void holdForKwin() {
-        if (kwinHold.held()) return;
-        kwinHold.begin(port.now());
-        lookAtLimit(kwinHold, Job.KWIN);
-    }
-
-    private void kwinWaits(KwinWait what, int why) {
-        kwinWait.set(what);
-        kwinNote = ShownText.of(why)::get;
-        Log.i(TAG, "고친 KWin 을 받아 둠, 까는 것은 나중에: " + what);
-    }
-
-    /** 꺼 둔 데스크탑을 다시 띄울 때 한다 ({@link #beforeDesktop}). @param why 상태에 보일 까닭 */
-    private void kwinToDesktop(int why) {
-        kwinWaits(KwinWait.DESKTOP, why);
-        gate.deferToDesktop();
-    }
-
-    /**
-     * 깔린 것을 다시 보고, 바꿔야 하고 데스크탑이 돌지 않으면 깐다. 스크립트가 깔기 전에 새 KWin 이 뜨는지 보고, 안 되면 아무것도 바꾸지 않는다.
-     *
-     * @param fetch 거짓이면 받아 둔 deb 만 쓴다 ({@link Job#KWIN}: {@link #kwinCheck} 가 받았다). 없으면 아무것도 하지 않는다
-     */
-    private void kwin(boolean fetch) throws IOException {
-        File root = LinuxRuntime.root();
-        java.util.Map<String, DpkgStatus.Entry> have = KwinUpdate.installed(root);
-        KwinUpdate.Plan plan = KwinUpdate.plan(have, GuestState.read().desktopUsable(), KwinUpdate.interrupted(root));
-        if (!plan.todo()) return;
-        if (plan == KwinUpdate.Plan.HOLD) {
-            if (kwinScript("--holds")) kwinDone();
-            return;
-        }
-        // KWIN 은 데스크탑을 막 내리고 붙잡은 채다: 프로세스가 끝나기를 잠깐 기다린다. 다른 일의 끝에서는 데스크탑이 정말 돌고 있을 수 있다
-        if (!KwinUpdate.closed(port::desktopRunning, fetch ? 0 : KWIN_LOOKS,
-                () -> port.sleep(KWIN_LOOK_MS))) {
-            // 다른 일의 끝이면 아직 받지 않았다: 그 일이 끝나면 kwinCheck 가 받아 두고 데스크탑을 기다린다
-            if (fetch) kwinWaits(KwinWait.JOB, R.string.kwin_wait_desktop);
-            else kwinToDesktop(R.string.kwin_wait_desktop);
-            return;
-        }
-        List<String> debs = new ArrayList<>();
-        for (GuestManifest.Pin p : KwinUpdate.needed(have)) {
-            File deb = Fetch.file(kwinDebs(), p, ".deb");
-            if (fetch) fetch(p, deb, ShownText.of(R.string.install_get_kwin));
-            else if (!deb.isFile()) return;   // 끊긴 일을 이어서 하는데 받은 것이 없다: 이어지는 kwinCheck 가 받는다
-            debs.add(deb.getPath());
-        }
-        step(ShownText.of(R.string.notice_kwin_updating));
-        android.content.SharedPreferences prefs = kwinPrefs();
-        int tries = prefs.getInt(triesKey(), 0);
-        prefs.edit().putInt(triesKey(), tries + 1).apply();
-        if (!kwinScript(debs.toArray(new String[0]))) {
-            prefs.edit().putInt(triesKey(), tries).apply();
-            return;
-        }
-        prefs.edit().remove(triesKey()).apply();
-        kwinDone();
-    }
-
-    /**
-     * @param args pocketop-kwin-install 의 인자
-     * @return 됐다. 다른 apt 가 잠금을 쥐고 있으면 데스크탑을 다시 띄울 때로 미루고 false
-     * @throws IOException 다른 까닭으로 안 됐다
-     */
-    private boolean kwinScript(String... args) throws IOException {
-        String script = "/usr/local/sbin/pocketop-kwin-install";
-        int code = guestCode(true, script, args);
-        if (code == 0) return true;
-        if (code != KWIN_LOCKED) throw new ScriptFailed(ShownText.of(R.string.install_script_failed, script.substring(script.lastIndexOf('/') + 1), code));
-        kwinToDesktop(R.string.kwin_busy);
-        return false;
-    }
-
-    private void kwinDone() {
-        kwinNote = null;
-        dropKwinDebs();
-        Log.i(TAG, "고친 KWin 을 깔았음: " + KwinUpdate.installed(LinuxRuntime.root()));
-    }
-
-    /** 2단계와 '우분투 갱신' 끝에: 안 돼도 그 일은 된 것이다 (지금 KWin 으로 뜬다). 다음에 앱이 뜰 때 다시 한다 */
-    private void kwinAlong() {
-        try {
-            kwin(true);
-        } catch (IOException | RuntimeException e) {
-            kwinFailed(e);
-            line("   " + kwinNote.get());
-        }
-    }
-
-    private void kwinFailed(Exception e) {
-        String why = FailureText.text(e);
-        kwinNote = ShownText.of(R.string.kwin_failed, why)::get;
-        Log.w(TAG, "고친 KWin 을 넣지 못함: 지금 것으로 쓰고 다음에 다시", e);
-    }
-
-    private void dropKwinDebs() {
-        try {
-            deleteTree(kwinDebs());
-        } catch (IOException e) {
-            Log.w(TAG, "받아 둔 KWin deb 를 지우지 못함", e);
-        }
-    }
-
-    private android.content.SharedPreferences kwinPrefs() { return app.getSharedPreferences("kwin-update", Context.MODE_PRIVATE); }
 
     // ================= 도구 =================
     private interface UsersCall { void call(GuestUsers u); }
@@ -1288,13 +1094,14 @@ public final class GuestInstall {
     /** @param commit 거짓이면 그만두기를 막지 않는다: 끊겨도 되는 짧은 일 */
     private void guest(boolean commit, String script, String... args) throws IOException {
         int code = guestCode(commit, script, args);
-        if (code != 0) throw new ScriptFailed(ShownText.of(R.string.install_script_failed, script.substring(script.lastIndexOf('/') + 1), code));
+        if (code != 0) throw new ScriptFailed(script, code);
     }
 
     /** 게스트 스크립트가 0 이 아닌 값으로 끝났다. 글을 번호로 쥐어 꺼내는 쪽의 언어로 보인다 ({@link #error}) */
-    private static final class ScriptFailed extends ShownFailure {
+    static final class ScriptFailed extends ShownFailure {
         final transient ShownText text;
-        ScriptFailed(ShownText text) { super(text.get()); this.text = text; }
+        ScriptFailed(String script, int code) { this(ShownText.of(R.string.install_script_failed, script.substring(script.lastIndexOf('/') + 1), code)); }
+        private ScriptFailed(ShownText text) { super(text.get()); this.text = text; }
     }
 
     /**
@@ -1304,7 +1111,7 @@ public final class GuestInstall {
      * @param args 스크립트에 줄 인자
      * @return 스크립트의 끝 코드
      */
-    private int guestCode(boolean commit, String script, String... args) throws IOException {
+    int guestCode(boolean commit, String script, String... args) throws IOException {
         String[] argv = new String[args.length + 1];
         argv[0] = script;
         System.arraycopy(args, 0, argv, 1, args.length);
