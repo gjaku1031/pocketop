@@ -2,7 +2,7 @@
 """DD-Turnip 고정값 검사 (#455): GuestManifest.TURNIP 이 가리키는 zip 을 받아 폰이 쓸 수 있는지 본다.
 
 폰은 2단계에서 이 zip 을 받아 sha256·크기가 고정값과 같을 때만 쓰고, 그 안의 linux/libvulkan_freedreno.so 만 꺼낸다
-(GuestInstall.installTurnip, ADR-0006). 판을 올리며 값을 잘못 옮기거나 상류가 zip 구조를 바꾸면 폰에서 2단계를 돌릴 때에야
+(TurnipUpdate.install, ADR-0006). 판을 올리며 값을 잘못 옮기거나 상류가 zip 구조를 바꾸면 폰에서 2단계를 돌릴 때에야
 드러난다 — 여기서 CI 가 먼저 받는다.
 보는 것: 크기·sha256 이 고정값과 같다 · linux/libvulkan_freedreno.so 가 있다 · linux/meta.json 의 driverVersion 이
 고정값 이름과 같다 · manifest.json 의 drivers.linux.sha256 이 꺼낸 드라이버와 같다.
@@ -79,7 +79,7 @@ def check(root, zip_path=None):
             with z:
                 names = set(z.namelist())
                 if LIB not in names:
-                    errors.append(f"zip 안에 {LIB} 가 없음 (installTurnip 이 찾는 경로)")
+                    errors.append(f"zip 안에 {LIB} 가 없음 (TurnipUpdate.install 이 찾는 경로)")
                 else:
                     lib_sha = hashlib.sha256(z.read(LIB)).hexdigest()
                     try:

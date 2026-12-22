@@ -12,7 +12,7 @@ import io.github.gjaku1031.pocketop.session.Session;
  * 모니터를 꽂을 때의 자동 열기는 끝날 때까지 기다린다. 제 까닭 하나만 걸고 푼다: 그 사이 다른 주인(우분투 갱신 등)이 건 까닭은 그 주인이 푼다.
  * 세션이 아직 없으면(화면 없이 뜬 앱) 세션이 생길 때 건다. 모두 메인 스레드에서 한다
  */
-final class WineDesktopGate implements GuestInstall.DesktopGate {
+final class DesktopGateOnScreen implements GuestInstall.DesktopGate {
     private final Handler main = new Handler(Looper.getMainLooper());
     private final android.content.Context app;
     /** 붙잡아 달라고 한 일들 (풀 때까지). 저마다 제 까닭을 걸고 풀어, 한 일이 끝나도 다른 일의 것은 남는다 */
@@ -25,18 +25,18 @@ final class WineDesktopGate implements GuestInstall.DesktopGate {
     private boolean deferred;
 
     @android.annotation.SuppressLint("StaticFieldLeak")   // 쥐고 있는 것은 앱 Context 다
-    private static WineDesktopGate instance;
+    private static DesktopGateOnScreen instance;
 
     /**
      * @param c 아무 Context (앱 Context 를 쥔다)
      * @return 이 프로세스의 하나 (PocketopApp 이 처음 만들어 {@link GuestInstall#desktopGate} 에 단다)
      */
-    static synchronized WineDesktopGate get(android.content.Context c) {
-        if (instance == null) instance = new WineDesktopGate(c.getApplicationContext());
+    static synchronized DesktopGateOnScreen get(android.content.Context c) {
+        if (instance == null) instance = new DesktopGateOnScreen(c.getApplicationContext());
         return instance;
     }
 
-    private WineDesktopGate(android.content.Context app) { this.app = app; }
+    private DesktopGateOnScreen(android.content.Context app) { this.app = app; }
 
     @Override public void close(GuestInstall.Job why) {
         onMain(() -> {
