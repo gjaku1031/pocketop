@@ -24,6 +24,10 @@ HOLD=(kwin-common kwin-data kwin-wayland libkwin6 libegl-mesa0 libgbm1 libgl1-me
 # 그것이 기대는 데스크탑 패키지는 apt 가 남기고, 기대지 않는 것만 지워진다
 CORE=(plasma-workspace kwin-wayland)
 say() { printf '== '; t "$@"; }
+# 다른 apt(사람이 터미널에서 돌리는 것 등)가 잠금을 쥐고 있으면 60초까지 기다린다. dpkg·apt-mark 에는 기다리는 옵션이 없어,
+# 그것들을 부르기 전에 apt-get check 로 잠금이 풀리기를 기다린다 (답은 보지 않는다)
+WAIT=(-o DPkg::Lock::Timeout=60)
+wait_apt() { apt-get "${WAIT[@]}" check >/dev/null 2>&1 || true; }
 installed() { dpkg-query -W -f='${db:Status-Status} ${Package}\n' "$@" 2>/dev/null | sed -n 's/^installed //p' | sort -u || true; }
 orphans() { apt-get -s autoremove | sed -n 's/^Remv \([^ :]*\).*/\1/p' | sort -u; }
 
@@ -34,6 +38,7 @@ orphans() { apt-get -s autoremove | sed -n 's/^Remv \([^ :]*\).*/\1/p' | sort -u
 
 say "1/3 지울 것 고르기" "1/3 Choosing what to remove"
 rm -f "$DIR/desktop-installed"
+wait_apt
 dpkg --configure -a || true
 apt-mark unhold "${HOLD[@]}" >/dev/null 2>&1 || true
 # 표시를 바꾸기 전의 후보. 끊겼다 다시 돌 때는 이미 바꾼 뒤라 처음에 적은 것을 쓴다
@@ -45,13 +50,13 @@ mapfile -t ours < <(installed "${names[@]}")
 
 say "2/3 데스크탑 지우기" "2/3 Removing the desktop"
 mapfile -t core < <(installed "${CORE[@]}")
-[ ${#core[@]} -eq 0 ] || apt-get purge -y "${core[@]}"
+[ ${#core[@]} -eq 0 ] || apt-get "${WAIT[@]}" purge -y "${core[@]}"
 [ ${#ours[@]} -eq 0 ] || mapfile -t ours < <(installed "${ours[@]}")
 [ ${#ours[@]} -eq 0 ] || apt-mark auto "${ours[@]}" >/dev/null
 
 say "3/3 남은 프로그램이 쓰지 않는 패키지 지우기" "3/3 Removing packages nothing else uses"
 mapfile -t gone < <(comm -23 <(orphans) "$KEEP")
-[ ${#gone[@]} -eq 0 ] || apt-get purge -y "${gone[@]}"
+[ ${#gone[@]} -eq 0 ] || apt-get "${WAIT[@]}" purge -y "${gone[@]}"
 apt-get clean
 [ ! -e "${POCKETOP_DESKTOP_BIN:-/usr/bin/startplasma-wayland}" ] || { t "데스크톱이 아직 남아 있음" "The desktop is still there" >&2; exit 1; }
 rm -f "$LIST" "$KEEP" "$DIR/status.before-desktop" "$DIR/desktop-pack-names" "$DIR/mesa-debs" "${POCKETOP_LANG_RULE:-/etc/dpkg/dpkg.cfg.d/pocketop-lang}"

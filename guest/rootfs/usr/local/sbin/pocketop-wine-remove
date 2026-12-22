@@ -11,6 +11,10 @@ case ${POCKETOP_LANG:-} in ko*) ko=1 ;; *) ko='' ;; esac
 # 앱이 한국어로 돌리면 한 줄에 두 언어 (한국어 U+001F 영어): 앱이 폰의 설치 화면에는 한국어, 터미널(pocketop ubuntu …)에는 영어를 고른다 (GuestInstall.SEP)
 t() { if [ -n "$ko" ]; then printf '%s\037%s\n' "$1" "$2"; else printf '%s\n' "$2"; fi; }
 say() { printf '== '; t "$@"; }
+# 다른 apt(사람이 터미널에서 돌리는 것 등)가 잠금을 쥐고 있으면 60초까지 기다린다. dpkg·apt-mark 에는 기다리는 옵션이 없어,
+# 그것들을 부르기 전에 apt-get check 로 잠금이 풀리기를 기다린다 (답은 보지 않는다)
+WAIT=(-o DPkg::Lock::Timeout=60)
+wait_apt() { apt-get "${WAIT[@]}" check >/dev/null 2>&1 || true; }
 export DEBIAN_FRONTEND=noninteractive
 DIR=${POCKETOP_STATE:-/var/lib/pocketop}
 HERE=${POCKETOP_WINE_HOME:-/usr/local/lib/pocketop/wine}
@@ -30,11 +34,12 @@ for _ in $(seq 20); do pgrep -x wineserver > /dev/null || break; sleep 0.5; done
 pkill -9 -x wineserver || true
 
 say "2/3 Hangover와 FEX 지우기" "2/3 Removing Hangover and FEX"
+wait_apt
 dpkg --configure -a || true
 # 표시를 바꾸기 전의 후보. 끊겼다 다시 돌 때는 이미 바꾼 뒤라 처음에 적은 것을 쓴다
 [ -e "$KEEP" ] || { orphans > "$KEEP.new"; mv "$KEEP.new" "$KEEP"; }
 mapfile -t hangover < <(dpkg-query -W -f='${db:Status-Status} ${Package}\n' 'hangover-*' fex-emu-wine 2>/dev/null | sed -n 's/^installed //p' | sort -u || true)
-[ ${#hangover[@]} -eq 0 ] || apt-get purge -y "${hangover[@]}"
+[ ${#hangover[@]} -eq 0 ] || apt-get "${WAIT[@]}" purge -y "${hangover[@]}"
 rm -rf "$HANGUL"
 
 say "3/3 남은 프로그램이 쓰지 않는 패키지 지우기" "3/3 Removing packages nothing else uses"
@@ -44,7 +49,7 @@ ours=()
 [ ${#listed[@]} -eq 0 ] || mapfile -t ours < <(installed "${listed[@]}")
 [ ${#ours[@]} -eq 0 ] || apt-mark auto "${ours[@]}" > /dev/null
 mapfile -t gone < <(comm -23 <(orphans) "$KEEP")
-[ ${#gone[@]} -eq 0 ] || apt-get purge -y "${gone[@]}"
+[ ${#gone[@]} -eq 0 ] || apt-get "${WAIT[@]}" purge -y "${gone[@]}"
 apt-get clean
 rm -f "$DIR/wine-packages" "$DIR/wine-fex" "$KEEP"
 say "끝: Wine을 껐어요" "Done: Wine is off"
