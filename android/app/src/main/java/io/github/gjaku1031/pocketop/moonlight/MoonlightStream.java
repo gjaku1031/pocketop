@@ -86,6 +86,14 @@ public final class MoonlightStream {
          */
         void setSurface(Object surface, float refreshHz);
         /**
+         * 재 보는 스위치 (진단 낱말 {@code moon throttle}): 영상 Surface 의 '프레임 넣는 쪽 늦추기' 를 안드로이드 기본대로 둘지 끌지.
+         * 저장하지 않는다. 앱이 다시 뜨면 기본(켬)이다
+         *
+         * @param on true 면 기본대로 켬, false 면 끔, null 이면 바꾸지 않고 묻기만
+         * @return 답 한 줄
+         */
+        String producerThrottling(Boolean on);
+        /**
          * PC 세션(실행 중인 앱·가상 디스플레이)을 끝낸다. 결과를 한 번 준다 (PC 가 10초 안에 답하지 않으면 시간 초과라는 글)
          *
          * @param pc     세션을 끝낼 PC
@@ -1043,6 +1051,10 @@ public final class MoonlightStream {
                 return "모니터 " + id + ": 간직한 주사율 " + (fps == null ? "없음" : fps + " Hz") + " | " + rate.describe()
                         + " | 다음 연결: " + nextSettings();
             }
+            case "throttle": {
+                if (a.length > 1 && !a[1].equals("on") && !a[1].equals("off")) return "쓰는 법: throttle [on|off]";
+                return engine.producerThrottling(a.length > 1 ? (Boolean) a[1].equals("on") : null);
+            }
             case "input": return input.status();
             case "pccursor": return flipPcCursor();
             // pccheck 의 영상 확인 결과는 1초쯤 뒤 로그 'PC 커서 확인: …' 줄 (StreamInput)
@@ -1065,7 +1077,7 @@ public final class MoonlightStream {
                 else if (a.length > 1) return "쓰는 법: vpnloss [seen]";
                 return "VPN 탓 손실 머리줄 글: " + (vpnLosing() ? "떠 있음 (" + VpnLoss.SHOW_MS / 60_000 + "분 안에 봄)" : "없음");
             }
-            default: return "모르는 명령: " + a[0] + " (pair·connect·address·disconnect·quit·status·stats·frames·set·monitor·input·pccursor·pccheck·wifinap·vpnloss)";
+            default: return "모르는 명령: " + a[0] + " (pair·connect·address·disconnect·quit·status·stats·frames·set·monitor·throttle·input·pccursor·pccheck·wifinap·vpnloss)";
         }
     }
 

@@ -59,7 +59,7 @@ public final class Api {
     public static boolean android16() { return Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA; }
 
     /**
-     * API 37 이상인지. 그 판부터 있는 것: 로컬 네트워크 권한.
+     * API 37 이상인지. 그 판부터 있는 것: 로컬 네트워크 권한, Surface 의 프레임 넣는 쪽 늦추기 끄기.
      *
      * @return 이 폰의 판이 API 37 이상이면 true
      */

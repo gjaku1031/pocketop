@@ -1088,6 +1088,14 @@ class MoonlightStreamTest {
         assertTrue(stream.pcs().isEmpty());
     }
 
+    @Test
+    void 재_보는_스위치_throttle_은_켬_끔_묻기만_받는다() {
+        assertEquals("throttle null", stream.debug("throttle"));
+        assertEquals("throttle false", stream.debug("throttle off"));
+        assertEquals("throttle true", stream.debug("throttle on"));
+        assertTrue(stream.debug("throttle 1").startsWith("쓰는 법"));
+    }
+
     // ================= 와이파이 쉼 (#305) =================
     @Test
     void 와이파이_쉼을_보면_머리줄_글을_켜고_마지막으로_본_뒤_1분에_끈다() {

@@ -127,6 +127,7 @@ adb logcat -d -s Pocketop | grep -F ' → ' | tail -1
 | `debug crash` | 폰에 남은 꺼진 기록의 수 (`files/crash/raw`, 가장 새것 다섯). `crash java` 와 `crash native` 는 **앱을 죽인다**. 남은 기록은 문제 보고의 '앱이 꺼진 기록' 묶음에서 본다. |
 | `pocketop "settings reset-all"` | 게스트가 망가져 명령줄이 안 될 때 설정 되돌리기 (폰에서 허용). 하나만은 `settings reset <키>` |
 | `debug moon stats`, `debug moon monitor` | 스트리밍 통계, 잰 모니터 주사율 |
+| `debug moon throttle off` | 안드로이드 17 부터: 영상 Surface 의 프레임 넣는 쪽 늦추기를 끈다 (본가 문라이트는 늘 끈다). 빨라지는지 재 보려는 스위치라 저장하지 않는다. 스트림 중에 바로 듣고, `throttle on` 이 기본. 켬과 끔을 같은 장면으로 [F-22](FINDINGS.md#f-22) 처럼 잰다 |
 | `capture status` | 키보드·마우스 잡기 상태 |
 | `debug shellinput status` | 입력을 셸에서 읽는 길([ADR-0037](adr/0037-input-read-in-shell.md), 기본 끔): 켰는지, 입력 상주에 붙었는지, 상주의 상태(쉼·쥠·지켜봄), 바란 종류, 키보드와 마우스가 지금 가는 곳. `shellinput on` 은 상주를 띄우고 붙고(무선 디버깅이 되어야 한다), `off` 는 내린다. 설정 › 키보드와 마우스의 '다른 앱을 열어도 모니터로' 와 같은 값이다 |
 | `debug shellinput stats` | 그 길의 사건 수와 걸린 시간을 단계마다: 상주가 보냄, 연결이 받음, 키보드·마우스가 냄. 붙어 있으면 답은 조금 뒤 `PocketopShellInput` 의 `shellinput stats →` 줄에 나온다. `stats reset` 은 지금부터 다시 센다. 키의 수가 드러나니 비밀번호를 친 뒤의 답은 남에게 보이지 않는다 |
