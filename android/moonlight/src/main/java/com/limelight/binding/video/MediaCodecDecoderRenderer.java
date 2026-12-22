@@ -174,6 +174,8 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
     private boolean pocketopStallGap;
 
     private static final int CR_MAX_TRIES = 10;
+    // Pocketop: 본가 PR #1650. 복구한 뒤 이만큼 잘 나오면 복구 횟수를 처음부터 센다
+    private static final int CR_STABLE_FRAMES_TO_RESET = 60;
     private static final int CR_RECOVERY_TYPE_NONE = 0;
     private static final int CR_RECOVERY_TYPE_FLUSH = 1;
     private static final int CR_RECOVERY_TYPE_RESTART = 2;
@@ -189,6 +191,8 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
     private static final int CR_FLAG_ALL = CR_FLAG_INPUT_THREAD | CR_FLAG_RENDER_THREAD | CR_FLAG_CHOREOGRAPHER;
     private int codecRecoveryThreadQuiescedFlags = 0;
     private int codecRecoveryAttempts = 0;
+    /** Pocketop: 마지막 복구 뒤 디코더가 내놓은 장 수 (본가 PR #1650) */
+    private int pocketopFramesSinceRecovery = 0;
 
     private MediaFormat inputFormat;
     private MediaFormat outputFormat;
@@ -567,8 +571,24 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
         pocketopStallWatch = watch;
     }
 
-    /** Pocketop: 렌더 스레드가 디코더에서 프레임 하나를 꺼냈다 (멈춤 감시) */
-    private void pocketopStallOutput(long ptsUs) {
+    /**
+     * Pocketop: 렌더 스레드가 디코더에서 프레임 하나를 꺼냈다 (화면으로 보내든 버리든, 렌더 루프의 세 길 모두): 복구 횟수와 멈춤 감시.
+     * 상류는 복구 횟수를 연결 내내 쌓아, 드문드문 난 오류를 그때마다 잘 넘겨도 열 번째 뒤에는 영상을 포기했다 (본가 PR #1650).
+     * 바로 다시 죽는 디코더는 60장을 못 내놓으므로 전처럼 열 번 만에 그만둔다. 본가 PR 은 numFramesOut 을 세는 한 자리에만 두었지만
+     * 최저 지연은 다른 길로 꺼내므로 여기서 센다
+     */
+    private void pocketopFrameOut(long ptsUs) {
+        if (codecRecoveryAttempts > 0 && ++pocketopFramesSinceRecovery >= CR_STABLE_FRAMES_TO_RESET) {
+            synchronized (codecRecoveryMonitor) {
+                if (codecRecoveryType.get() == CR_RECOVERY_TYPE_NONE) {
+                    LimeLog.info("Pocketop: 복구 뒤 " + pocketopFramesSinceRecovery + "장이 잘 나와 복구 횟수(" + codecRecoveryAttempts + ")를 처음부터 센다");
+                    codecRecoveryAttempts = 0;
+                    pocketopFramesSinceRecovery = 0;
+                    initialException = null;
+                    initialExceptionTimestamp = 0;
+                }
+            }
+        }
         PocketopStallWatch watch = pocketopStallWatch;
         if (watch != null) {
             watch.output(ptsUs, System.nanoTime());
@@ -1249,6 +1269,7 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
                 // We don't count flushes as codec recovery attempts
                 if (codecRecoveryType.get() != CR_RECOVERY_TYPE_NONE) {
                     codecRecoveryAttempts++;
+                    pocketopFramesSinceRecovery = 0;
                     LimeLog.info("Codec recovery attempt: "+codecRecoveryAttempts);
                 }
 
@@ -1444,15 +1465,17 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
             // first exception. If we are still receiving exceptions 3 seconds later, we will
             // throw the original exception again.
             //
-            if (initialException != null) {
+            // Pocketop: 렌더 스레드가 그사이 지울 수 있어(pocketopFrameOut) 한 번만 읽는다
+            final RendererException pocketopFirst = initialException;
+            if (pocketopFirst != null) {
                 // This isn't the first time we've had an exception processing video
                 if (SystemClock.uptimeMillis() - initialExceptionTimestamp >= EXCEPTION_REPORT_DELAY_MS) {
                     // It's been over 3 seconds and we're still getting exceptions. Throw the original now.
                     if (!reportedCrash) {
                         reportedCrash = true;
-                        crashListener.notifyCrash(initialException);
+                        crashListener.notifyCrash(pocketopFirst);
                     }
-                    throw initialException;
+                    throw pocketopFirst;
                 }
             }
             else {
@@ -1674,7 +1697,7 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
                             // Drain non-blocking; keep only the newest buffer
                             while (__idx >= 0) {
                                 // Pocketop: 멈춤 감시는 버리는 것까지 꺼낸 프레임을 모두 센다 (이 길은 numFramesOut 을 세지 않는다)
-                                pocketopStallOutput(__tmpInfo.presentationTimeUs);
+                                pocketopFrameOut(__tmpInfo.presentationTimeUs);
                                 pocketopSawEmpty = false;
                                 if (__last >= 0) {
                                     try { videoDecoder.releaseOutputBuffer(__last, false); } catch (Throwable ignored) {}
@@ -1740,7 +1763,7 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
 
                             numFramesOut++;
                             // Pocketop: 멈춤 감시
-                            pocketopStallOutput(presentationTimeUs);
+                            pocketopFrameOut(presentationTimeUs);
                             pocketopSawEmpty = false;
 
                             // aggiorna inter-arrival
@@ -1767,7 +1790,7 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
                                     numFramesOut++;
                                     lastIndex = outIndex;
                                     presentationTimeUs = info.presentationTimeUs;
-                                    pocketopStallOutput(presentationTimeUs);   // Pocketop: 멈춤 감시
+                                    pocketopFrameOut(presentationTimeUs);   // Pocketop: 멈춤 감시
                                 }
 
                                 if (prefs.framePacing == PreferenceConfiguration.FRAME_PACING_MAX_SMOOTHNESS ||

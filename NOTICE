@@ -45,6 +45,9 @@ moonlight-common-c (https://github.com/moonlight-stream/moonlight-common-c)
   License files are in the folders under android/moonlight/.
   The decoder stall check (DecoderStall.java) follows Nightjar
   (https://github.com/RamazanKara/nightjar, GPL-3.0), commit 6c48bc70.
+  Key code and decoder recovery fixes follow moonlight-android
+  (https://github.com/moonlight-stream/moonlight-android, GPL-3.0), commits
+  8974dcda and b9c5eddd and pull requests #1618, #1650 and #1651.
 
 libadrenotools and linkernsbypass - BSD-2-Clause
   Copyright (c) 2021, Billy Laws

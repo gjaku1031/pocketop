@@ -597,8 +597,8 @@ public final class AndroidStreamEngine implements MoonlightStream.Engine {
             if (down) Log.i(TAG, "입력: PC 키로 바꿀 수 없는 키 (keyCode " + keyCode + ", scanCode " + scanCode + ")");
             return false;
         }
-        c.sendKeyboardInput(StreamKeys.wire(vk), down ? KeyboardPacket.KEY_DOWN : KeyboardPacket.KEY_UP, (byte) modifiers,
-                k.normalized(keyCode, deviceId) ? 0 : MoonBridge.SS_KBE_FLAG_NON_NORMALIZED);
+        c.sendKeyboardInput(StreamKeys.wire(vk), down ? KeyboardPacket.KEY_DOWN : KeyboardPacket.KEY_UP,
+                (byte) k.modifiers(keyCode, deviceId, modifiers), k.normalized(keyCode, deviceId) ? 0 : MoonBridge.SS_KBE_FLAG_NON_NORMALIZED);
         return true;
     }
 
