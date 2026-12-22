@@ -17,13 +17,15 @@ class InputShellTest {
                 InputShell.launch(APK, "io.example.app", 10051));
     }
 
+    @Test void 작은따옴표가_든_경로와_인자도_한_낱말로() {
+        String head = "CLASSPATH='/a'\\''b' app_process /system/bin io.github.gjaku1031.pocketop.shellinput.ShellInputMain ";
+        assertEquals("trap '' HUP; " + head + "run '/a'\\''b' 'io.ex'\\''; reboot' 1 </dev/null >/dev/null 2>&1 & p=$!; sleep 2; kill -0 $p 2>/dev/null || { wait $p; echo \"pocketop-exit $?\"; }; " + head + "status",
+                InputShell.launch("/a'b", "io.ex'; reboot", 1));
+    }
+
     @Test void 내리기와_상태() {
         assertEquals(HEAD + "stop", InputShell.stop(APK));
         assertEquals(HEAD + "status", InputShell.status(APK));
-    }
-
-    @Test void 경로의_작은따옴표는_셸에_맞게() {
-        assertEquals("'a'\\''b'", InputShell.quote("a'b"));
     }
 
     @Test void 상주가_떠_있다는_답만_떠_있는_것이다() {

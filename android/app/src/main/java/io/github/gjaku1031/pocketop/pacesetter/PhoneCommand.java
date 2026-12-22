@@ -29,6 +29,14 @@ public final class PhoneCommand {
          * @return why 가 null 이면 true
          */
         public boolean ran() { return why == null; }
+
+        /**
+         * 출력의 끝쪽만 (상태 줄이 없을 때 까닭을 보이려고).
+         *
+         * @param n 줄 수
+         * @return 빈 줄이 아닌 마지막 n 줄을 한 줄로 이은 것
+         */
+        public String tail(int n) { return AdbCommands.tail(out, n); }
     }
 
     private PhoneCommand() { }

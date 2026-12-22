@@ -233,7 +233,7 @@ public final class ConnectRace {
             if (!r.ran()) { Log.i(TAG, why + ": 무선 디버깅 끄기 권한을 주지 못함 — 셸에 붙지 못함 (" + r.why() + "), 다음 때 다시"); return; }
             secureGrant.ran();
             boolean now = app.checkSelfPermission(io.github.gjaku1031.pocketop.pacesetter.SecureSettingsGrant.PERMISSION) == android.content.pm.PackageManager.PERMISSION_GRANTED;
-            Log.i(TAG, why + ": 무선 디버깅 끄기 권한(WRITE_SECURE_SETTINGS) pm grant → " + (now ? "받음" : "받지 못함: " + RaceShell.tail(r.out(), 2)));
+            Log.i(TAG, why + ": 무선 디버깅 끄기 권한(WRITE_SECURE_SETTINGS) pm grant → " + (now ? "받음" : "받지 못함: " + r.tail(2)));
             if (now) io.github.gjaku1031.pocketop.pacesetter.AndroidKeyExpiry.of(app).look("설정 권한을 받음");
         });
     }
@@ -266,7 +266,7 @@ public final class ConnectRace {
             }
             PhoneCommand.Result r = PhoneCommand.run(app, RaceShell.launch(apk(), hz, pollUs, app.getPackageName(), android.os.Process.myUid(), epoch), SHELL_MS);
             Log.i(TAG, why + ": 상주 확인 (문: " + (about == null ? "답 없음" : "설정이 다름") + ") → " + statusLine(r));
-            String died = r.ran() ? io.github.gjaku1031.pocketop.pacesetter.EarlyExit.of(r.out()) : null;
+            String died = r.ran() ? io.github.gjaku1031.pocketop.door.EarlyExit.of(r.out()) : null;
             if (died != null) Log.w(TAG, why + ": 경주 상주를 " + died);
             // 스스로 끈 동안이면 켜서 다시 띄운다 (무선 디버깅이 켜져 있으면 할 일이 없다)
             if (!r.ran()) io.github.gjaku1031.pocketop.pacesetter.WirelessAutoOff.of(app).needShell("경주 상주 · " + why);
@@ -444,7 +444,7 @@ public final class ConnectRace {
         if (!r.ran()) return "실패: 셸을 돌리지 못함 (" + r.why() + ")";
         String line = RaceShell.statusLine(r.out());
         if (line != null) return line;
-        String tail = RaceShell.tail(r.out(), 3);
+        String tail = r.tail(3);
         return "실패: 상태 줄이 없음 (app_process 가 뜨지 못했을 수 있다" + (tail.isEmpty() ? "" : ": " + tail) + ")";
     }
 }

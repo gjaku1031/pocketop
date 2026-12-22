@@ -1,38 +1,27 @@
 package io.github.gjaku1031.pocketop.shellinput;
 
+import static io.github.gjaku1031.pocketop.door.ResidentShell.quote;
+
+import io.github.gjaku1031.pocketop.door.ResidentShell;
 import io.github.gjaku1031.pocketop.text.NotShown;
 
-/**
- * 앱이 제 셸 권한(adb shell, ADR-0025)으로 폰에서 돌릴 입력 상주의 명령 줄 (ADR-0037). 안드로이드 API 를 쓰지 않는다.
- * 연결 순간 경주의 것({@code connectrace.RaceShell})과 같은 꼴이다: {@code CLASSPATH=<APK> app_process /system/bin <ShellInputMain> …}.
- */
+/** 입력 상주를 띄우고 내리는 셸 한 줄 ({@link ResidentShell}, ADR-0037). 안드로이드 API 를 쓰지 않는다 */
 @NotShown("셸 명령과 디버그 인텐트의 답")
 final class InputShell {
+    private static final ResidentShell SHELL = new ResidentShell(ShellInputMain.class, ShellInputMain.STATUS_HEAD);
+
     private InputShell() { }
 
-    private static String main(String apk, String rest) {
-        return "CLASSPATH=" + quote(apk) + " app_process /system/bin " + ShellInputMain.class.getName() + " " + rest;
-    }
-
     /**
-     * 상주를 띄우고(이미 같은 것이 떠 있으면 새것이 물러난다) 상태 한 줄을 낸다.
-     * <ul>
-     * <li>{@code &} 와 {@code /dev/null}: adb 연결이 끝나도 남게. 출력을 쥐고 있으면 adb shell 이 끝나지 않는다.</li>
-     * <li>{@code trap '' HUP}: adbd 는 연결이 끊기면 셸에 SIGHUP 을 보낸다. 무시는 자식이 물려받는다. 세션 분리는 상주가 스스로 한다.</li>
-     * <li>{@code sleep 2}: 상주가 뜨고(app_process ≈0.5초) 문을 연 뒤에 상태를 묻는다.</li>
-     * </ul>
+     * 상주를 띄우고 상태 한 줄을 낸다. 2초는 상주가 뜨고 문을 열 때까지다.
      * 비밀은 넘기지 않는다: 상주는 패키지 이름으로 앱의 공개 키를 받고, 제 키는 스스로 만든다 (ADR-0074)
      */
     static String launch(String apk, String pkg, int appUid) {
-        return "trap '' HUP; " + main(apk, ShellInputMain.RUN + " " + quote(apk) + " " + quote(pkg) + " " + appUid)
-                + " </dev/null >/dev/null 2>&1" + io.github.gjaku1031.pocketop.pacesetter.EarlyExit.watch(2) + "; " + status(apk);
+        return SHELL.launch(apk, quote(apk) + " " + quote(pkg) + " " + appUid, 2) + "; " + status(apk);
     }
 
-    static String stop(String apk) { return main(apk, ShellInputMain.STOP); }
-    static String status(String apk) { return main(apk, ShellInputMain.STATUS); }
-
-    /** 셸의 작은따옴표 글 (APK 경로에는 ~·= 가 든다) */
-    static String quote(String s) { return "'" + s.replace("'", "'\\''") + "'"; }
+    static String stop(String apk) { return SHELL.stop(apk); }
+    static String status(String apk) { return SHELL.status(apk); }
 
     /** 셸 출력의 상태 줄이 상주가 떠 있다고 하나 */
     static boolean running(String out) {
@@ -40,13 +29,6 @@ final class InputShell {
         return line != null && line.startsWith(ShellInputMain.RUNNING);
     }
 
-    /** 셸 출력에서 상태 줄({@link ShellInputMain#STATUS_HEAD} 뒤)을 꺼낸다. 없으면 null (app_process 가 못 떴다) */
-    static String statusLine(String out) {
-        String found = null;
-        for (String line : out.split("\n")) {
-            int i = line.indexOf(ShellInputMain.STATUS_HEAD);
-            if (i >= 0) found = line.substring(i + ShellInputMain.STATUS_HEAD.length()).trim();
-        }
-        return found;
-    }
+    /** 셸 출력의 상태 줄, 없으면 null */
+    static String statusLine(String out) { return SHELL.statusLine(out); }
 }

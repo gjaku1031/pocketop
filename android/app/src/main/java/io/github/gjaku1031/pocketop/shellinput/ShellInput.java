@@ -479,7 +479,7 @@ public final class ShellInput {
             if (done.ran()) prefs.edit().remove(LEGACY_TOKEN).apply();
             // 스스로 끈 동안이면 켜서 다시 띄운다. 이미 떠 있는 상주에 붙으면 그쪽이 다시 보고 켜지 않는다
             else io.github.gjaku1031.pocketop.pacesetter.WirelessAutoOff.of(app).needShell("입력 상주 · " + why);
-            String died = done.ran() ? io.github.gjaku1031.pocketop.pacesetter.EarlyExit.of(done.out()) : null;
+            String died = done.ran() ? io.github.gjaku1031.pocketop.door.EarlyExit.of(done.out()) : null;
             if (died != null) Log.w(TAG, why + ": 입력 상주를 " + died);
             String line = why + " → " + statusLine(done);
             String unable = !done.ran() ? done.why() : InputShell.running(done.out()) ? null : Texts.get(R.string.shell_input_not_started);
