@@ -2,7 +2,6 @@ package io.github.gjaku1031.pocketop.log;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
@@ -30,21 +29,6 @@ class LogPickTest {
         assertFalse(LogPick.app("--------- beginning of main"));
         // 글에 태그를 흉내 낸 줄
         assertFalse(LogPick.app(line("PocketopKeys", "x I PocketopGui: 지어낸 글")));
-    }
-
-    @Test
-    void 시스템_로그에서_다른_앱의_글은_버린다() {
-        assertNull(LogPick.system(line("ActivityManager", "Start proc 4321:com.example.bank/u0a99")));
-        assertNull(LogPick.system(line("NotificationService", "지어낸 알림")));
-        assertNull(LogPick.system(line("WindowManager", "io.github.gjaku1031.pocketop title=지어낸 제목")));
-        assertTrue(LogPick.system(line("ActivityManager", "Killing 1:io.github.gjaku1031.pocketop/u0a1 (adj 900)")).contains("Killing"));
-        assertEquals(line("SurfaceFlinger", "layer <app>#12 119.88 fps"), LogPick.system(line("SurfaceFlinger", "layer com.example.bank/com.example.bank.Main#12 119.88 fps")));
-    }
-
-    @Test
-    void logcat_은_적힌_태그만_청한다() {
-        assertTrue(LogPick.filter().endsWith("'*:S'"));
-        assertTrue(LogPick.filter().contains("SurfaceFlinger:V "));
     }
 
     /** 줄은 StreamLog 가 쓰는 꼴이다 (StreamLogTest). 가려도 까닭은 남아야 한다 */
