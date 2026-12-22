@@ -10,7 +10,7 @@ package io.github.gjaku1031.pocketop.guest;
  * 그럴 때 앱이 뜨면 {@code pocketop-wine-install --finish} 를 {@link GuestInstall.Job#WINE_FINISH} 로 돌린다 (화면 이름 'Windows 프로그램 준비').
  * 도는 동안 데스크탑을 내린 채 두고({@link DesktopHold}), 데스크탑이 이미 떠 있으면 닫지 않고 미룬다.
  * 옛 자료를 옮기는 것이 아니라 새 판의 설치를 마저 하는 것이다. Hangover 를 다시 받아야 하면 스크립트가 하지 않는다 (3 으로 끝남).
- * 실패하면 다음 실행에 다시 하되 앱의 판마다 {@link #MOST} 번까지. 실제로 돌리는 일은 {@link GuestInstall#wineFinishCheck}.
+ * 실패하면 다음 실행에 다시 하되 앱의 판마다 {@link #MOST} 번까지. 실제로 돌리는 일은 {@link WineAfterInstall}.
  */
 public final class WineFinish {
     /** 앱의 판 하나에서 해 보는 수의 상한 */
