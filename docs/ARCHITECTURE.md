@@ -24,14 +24,6 @@
 
 층은 조립 → 화면 → 명령 → 기능 → 기반의 한 방향이다 ([ADR-0072](adr/0072-screen-command-feature-and-comments.md)). 패키지마다의 층과 맡은 일은 [층과 패키지](layers.md)에 있고, `tools/ci/layer-check.py` 가 거스르는 부름을 센다.
 
-| 층 | 패키지 |
-|---|---|
-| 조립 | 맨 위: 매니페스트의 진입점(`PocketopActivity`·`PocketopService`·`PocketopApp`·리시버들·`GuideActivity`·`RestartActivity`), 조립(`PocketopDebugWords`, `Watchdog`) |
-| 화면 | `screen.phone`(폰 화면과 그 페이지), `screen.settings`, `screen.monitor`(모니터 창·커서), `screen.moonlight`, `screen.terminal`, `screen.notice`(모달의 뷰), `screen.guide`(설치 가이드의 뷰), 그리기 부품 `ui` |
-| 명령 | `command`: 명령 코어와 입구, 명령이 기능에 닿는 포트(`PocketopCommands`, 폰 화면은 `CommandScreen` 으로: 구현은 화면 층의 `screen.ScreenFeatures`), adb 디버그 입구(`DebugCommands`) |
-| 기능 | `session`(세션·종료·꺼둠), `monitorapp`(데스크탑과 문라이트), `phoneoutput`(폰 화면을 둘째 출력으로), `input`, `backup`, `guest`, `gui`, `moonlight`, `pacesetter`, `notice`, `notify`, `remote`(원격 통로), `wine`, `door`(상주 셋의 문), `settings`, `setup`, `widget`, `report`, `terminal`, `update`, `usage`, 그 밖의 작은 것 |
-| 기반 | `log`(로그 가리기), `text`, `failure`, `capability` |
-
 - 이름이 박힌 것은 층과 달라도 자리를 옮기지 않는다: 매니페스트의 진입점(`gui/GuiService`, `setup/SetupActivity`, 리시버, `.PocketopDebug` 별칭), JNI 가 이름으로 찾는 클래스(`vt/GhosttyVt`·`vt/Pty`, `camera/FrameSender`, `com.droiddeck`), `getName()` 으로 띄우는 셸 상주(`connectrace/ConnectRaceMain`, `shellinput/ShellInputMain`, `shellworker/ShellWorkerMain`).
 - 방향 어긋남과 서로 물린 기능 패키지는 0 이고, CI 가 `layer-check.py --strict` 로 막는다. 남겨 둔 부름 다섯 줄은 [층과 패키지](layers.md#허용)의 허용 표에 까닭과 함께 있다. 고치는 꼴(인터페이스를 아래에 두고 위가 구현하기 등)은 같은 문서의 '경계를 지키는 법'.
 
@@ -89,7 +81,7 @@ PocketopActivity.dispatchKeyEvent ─▶ InputCapture ─▶ KeyRoute ─▶ 폰
 
 상류 코드는 Gradle 모듈 `:moonlight`(`com.limelight`)에 있고, 고친 곳은 [UPSTREAM.md](../android/moonlight/UPSTREAM.md) 에 적는다.
 
-- 늘 있는 앱 기능이다. 확장이 켜거나 가리키지 않는다.
+- 늘 있는 앱 기능이다.
 - Apollo 에만 되는 것(클립보드, 소수 주사율 [F-145](FINDINGS.md#f-145))은 `StreamPc.apollo` 로 가른다.
 - `MoonlightStream` 이 순서를, `AndroidStreamEngine` 이 상류 코드와 기기를 맡는다. 둘 다 세션에 있다.
 - 모니터 화면은 Surface 를 빌려줄 뿐이다. Surface 가 사라지면 연결은 두고 디코더만 내린다. 새 Surface 가 오면 디코더를 다시 만들고 IDR 을 청한다.
@@ -141,7 +133,6 @@ PocketopActivity.dispatchKeyEvent ─▶ InputCapture ─▶ KeyRoute ─▶ 폰
 - 명령 소켓은 명령줄이 보낸 토큰(`pocketop.token`, 앱이 뜰 때마다 새로)을 받는다 (`command/CommandToken`).
 - 무엇을 어떻게 부르는지는 `pocketop help` 가 다 말한다 (인자, `--json`, 등급과 끝 코드). 터미널에 찍히는 글은 앱의 언어와 상관없이 영어다 (결정 128, `Texts.inTerminal`). 앱은 게스트의 에이전트 설정(Claude Code 의 `~/.claude.json` 등)에 아무것도 써넣지 않는다.
 - **원격 통로** (`remote/`, [REMOTE](REMOTE.md)): `pocketop remote open <Host>` 를 폰에서 허용하면 게스트의 `pocketop-remote` 가 서버로 `ssh -R` 을 건다. 서버에서 온 부름은 입구 `REMOTE` 로 같은 코어에 가고, 서버 허용 목록 밖의 명령은 끝 코드 8 이다. 열린 동안 지우지 못하는 알림(`RemoteCloseReceiver` 의 '닫기')이 떠 있다.
-- 옛 MCP 서버(0.5.x)가 남긴 것은 앱이 치운다: `/run/pocketop/mcp.sock`·`mcp.token`, 게스트의 다리(`guest/assets/retired-files.list`), 우분투 `~/.claude.json` 의 옛 항목 중 앱이 쓴 꼴 그대로인 것만 (`guest/OldMcpEntries`, 원본 `guest/assets/mcp-unlink.py`).
 - 까닭은 [ADR-0070](adr/0070-command-line-and-grades.md).
 
 ## Pocketop 알림 (`notice/`)
@@ -188,7 +179,6 @@ PocketopActivity.dispatchKeyEvent ─▶ InputCapture ─▶ KeyRoute ─▶ 폰
 ```
 
 - `report/AndroidCrash.watch` 가 프로세스마다 맨 먼저 건다. 폰 밖으로는 문제 보고를 지나서만 나간다 (가리기는 `Report`).
-- 앱이 저절로 서버로 보내던 크래시 자동 보고는 0.6.0 에서 없앴다 (기획서 결정 115, ADR-0056 대체). 옛 판의 `files/crash/out`·`state.json`·`asked` 는 `AndroidCrash.sweep` 이 지운다.
 
 ## 게스트 우분투
 
@@ -232,8 +222,6 @@ Wine   2단계 끝에 함께 ─▶ pocketop-wine-install / 이미 데스크탑�
 
 **데스크탑** (`pocketop-desktop.sh`): KDE 환경을 맞추고 `startplasma-wayland` 를 띄운다. plasmashell 이나 클립보드 다리가 죽으면 `pocketop-plasmashell-keeper.sh` 가 다시 띄운다. KWin 이 죽으면 `pocketop-kwin.sh` 가 데스크탑째 끝낸다: 다시 띄울지는 앱의 `gui/DesktopOwner` 하나가 정한다 ([F-61](FINDINGS.md#f-61)). KWin 이 GPU 를 못 얻었을 때도 한 번 그렇게 한다 ([F-154](FINDINGS.md#f-154)). 시험은 `tools/rootfs/kwin-death-test.sh`. 새로 깐 데스크탑은 KDE 기본에 Breeze Dark, Konsole 이다. 브라우저는 깔지 않는다 (결정 112). 게스트에서 돌지 않는 것(Discover·snapd·파티션 관리자·bluedevil·태블릿 설정)은 넣지 않는다 (결정 104, 아래 '지운 앱').
 
-**예전 손질**: 맥 배치, 상단바, 패널 테마, ghostty 를 예전 데스크탑을 쓰던 홈에만 얹던 묶음이다. 0.5.5 에서 앱에서 뺐다 (#187, #191): 그런 홈도 이제 KDE 기본으로 뜬다. 깔린 파일은 `retired-files.list` 가 치우고, `pocketop-desktop` 은 손질이 Plasma 갱신 폴더에 넣던 `pocketop-*.js` 만 치운다. 앱 0.5.0 까지 바탕에 깔던 터미널이 남긴 KDE 설정 속의 줄은 `pocketop-desktop` 이 켤 때 치운다 (`drop_desktop_term`, #188). 깐 쪽의 표시 `var/lib/pocketop/desktop-installed` 의 `look=` 은 이제 늘 `ubuntu` 다.
-
 **웹**: 게스트가 연 주소는 `pocketop-open` → `@pocketop-open` 소켓 → `web/GuestOpen` → `web/BrowserOpen` 을 거쳐 데스크탑 기본 브라우저의 새 탭이 된다 (`pocketop-browser` → `xdg-open`). 앱은 데스크탑 세션 밖에 있어서, 지킴이가 세션 안에서 남긴 `/run/pocketop/pocketop-session-env` 를 읽고 연다.
 
 **AppImage** (`pocketop-appimage`, [ADR-0077](adr/0077-appimage-unpacked-once.md)): Dolphin·`xdg-open` 은 파일 형식 `application/x-pocketop-appimage`(`pocketop-appimage.xml`)로 알아보고 `pocketop-appimage.desktop` 을 부른다. 명령 `appimage …` 은 `command/AppImageCommands` → `guest/GuestAppImages` 로 같은 스크립트를 부른다. 묻고(kdialog) → 풀고(`unsquashfs`, `~/.local/share/pocketop/appimages`) → `AppRun` 을 띄운다. 시험은 `tools/rootfs/appimage-test.py`.
@@ -250,7 +238,6 @@ BuiltinWidgets.shown(오른쪽 칸) ─▶ PhoneWidgets ─▶ WidgetRows ─▶
 
 - 언제 읽고 멈추는지는 `WidgetEngine` 하나가 정한다. 안드로이드 클래스를 쓰지 않아 단위 시험이 시계를 손으로 돌린다.
 - 폰 사용량은 폰 전체 CPU·GPU·표면 온도를 앱이 읽을 수 없어 셸 권한으로 읽는다 (`usage/UsageSampler`). 그 값을 쓰는 위젯이 보일 때만 돈다. 일꾼 상주가 살아 있으면 표본마다 그에게 묻고, 아니면 폰에서 셸 고리를 돌린다.
-- 0.6.0 에서 확장의 위젯, 데스크탑 막대·바탕의 위젯, 위젯 배치 화면을 없앴다 (ADR-0069). 옛 폰에 남은 배치 설정은 읽지 않는다.
 
 **즐겨찾기 타일** (`favourite/`, [ADR-0058](adr/0058-favourite-tiles-written-on-the-phone.md)): 쓰는 사람이 홈의 빈칸에 만든 타일.
 
@@ -280,17 +267,20 @@ PhoneScreenTiles.imaged (Tile.image) ─▶ TileGrid.Images = TileIconImages (�
 
 **알림 목록** (`notify/SideAlerts`, #195): 우분투의 프로그램이 보낸 알림은 메모리의 목록 하나로 가고, 폰 화면 오른쪽 칸의 앱 위젯 `pocketop/alerts` 가 그린다(`screen/phone/PhoneWidgets.alerts`). 남이 쓴 글이라 파일과 로그에 남기지 않는다 (ADR-0063 결정 3). 폰의 알림창에 띄우는 일은 알림의 입구가 한다 (결정 111).
 
-**폰 화면의 색과 배경** (`ui/PocketopColors`, `settings/BackgroundColor`): 테마는 마켓과 함께 0.6.0 에 뺐다 (엔진의 `theme-*`, 설정 › 모양 › 테마). 배경 사진도 0.6.0 에 뺐다 (결정 130).
+**폰 화면의 색과 배경** (`ui/PocketopColors`, `settings/BackgroundColor`): 배경 사진과 테마는 없다 (결정 130).
 - 화면의 색은 `ui/PocketopColors` 에서 꺼낸다. 읽히지 않는 색을 고치는 것도 여기다. 새 화면에 `Palette` 의 색을 바로 쓰면 설정의 배경색을 따르지 않는다.
 - 배경색(`PocketopSettings.PHONE_COLOR`)은 `black`·`navy`·`#rrggbb` 다. 직접 고르는 창은 `screen/settings/ColorPicker` 이고, 창·`settings set`·가져오기가 모두 `settings/BackgroundColor` 를 지나 글이 읽히지 않는 밝은 색은 색조를 지킨 채 어둡게 맞춰 저장된다. 모니터 바탕은 KDE 의 바탕화면 설정에서 한다 (결정 114).
 
-**없앤 것: 마켓과 확장, MCP** ([ADR-0069](adr/0069-app-features-and-ubuntu-features.md)·[ADR-0070](adr/0070-command-line-and-grades.md), 0.6.0): 마켓, 확장 엔진(`ext_engine.py`, `pocketop-ext`), 공식 확장, 확장 목록과 그 서명, 확장의 타일·위젯·설정·알림·저절로 도는 프로그램을 없앴다. 꾸미기와 특정 앱은 우분투에서 사람이 한다.
-- 옛 폰: 앱이 놓았던 엔진 파일은 `retired-files.list` 가 해시로 치운다 (사람이 고친 것은 남김). 확장이 깐 파일·패키지·자료(`/opt/pocketop/ext`, `/opt/pocketop/bin` 의 감싸개, 엔진 기록)는 건드리지 않고, `RetiredFiles` 는 엔진 기록에 든 경로를 계속 남긴다. 앱의 `files/extensions`·`catalog`·`ext-install` 은 `settings/RetiredAppFiles` 가 앱이 뜰 때 치운다. `files/wallpaper`(없앤 배경 사진의 사본)도 같이 치운다. `files/background`(옛 배경 사진의 원본 사본)는 남긴다.
-- 옛 규격과 결정은 [물러난 결정](history/README.md)에서 찾는다.
+## 옛 폰에서 치우는 것
 
-## 앱에서 뺀 것
+앱에서 뺀 기능(손질과 herdr 0.5.5, 마켓·확장·MCP·크래시 자동 보고·배경 사진 0.6.0)이 폰에 남긴 것을 치우는 자리다. 까닭은 [ADR-0069](adr/0069-app-features-and-ubuntu-features.md)·[ADR-0070](adr/0070-command-line-and-grades.md), 옛 규격과 결정은 [물러난 결정](history/README.md).
 
-아래는 예전에 앱에 들어 있다가 뺀 것이다. 새 코드가 여기에 기대지 않게 한다.
+| 남은 것 | 치우는 곳 |
+|---|---|
+| 앱이 게스트에 놓았던 파일 (확장 엔진, 손질, herdr, MCP 다리) | `guest/assets/retired-files.list` + `guest/RetiredFiles`: 내용이 그대로인 것만. 확장 엔진의 기록에 든 경로는 남긴다 |
+| 앱의 `files/extensions`·`catalog`·`ext-install`·`wallpaper` | `settings/RetiredAppFiles`, 앱이 뜰 때. `files/background`(옛 배경 사진의 원본 사본)는 남긴다 |
+| `/run/pocketop/mcp.sock`·`mcp.token`, `~/.claude.json` 의 옛 항목 | 앱. 뒤의 것은 앱이 쓴 꼴 그대로인 것만 (`guest/OldMcpEntries`, 원본 `guest/assets/mcp-unlink.py`) |
+| `files/crash/out`·`state.json`·`asked` | `AndroidCrash.sweep` |
+| Plasma 갱신 폴더의 `pocketop-*.js`, 바탕 터미널이 남긴 KDE 설정의 줄 (앱 0.5.0 까지) | `pocketop-desktop` 이 켤 때 (`drop_desktop_term`) |
 
-- 데스크탑 손질: 0.5.5 에 앱에서 모두 뺐다 (#187). 맥 배치·패널 테마·막대 위젯은 공식 확장 `starter` 로 갔다가 0.6.0 에 확장과 함께 저장소를 떠났다 (ADR-0069). 깔린 게스트 파일은 `retired-files.list` 가 치운다
-- 터미널 머신과 herdr: 0.5.5 에 앱에서 모두 뺐다 (#187). 앱의 머신 붙기(`connect/`, `herdr/`, `pocketop-herdr*`, `pocketop-machine-probe`, herdr 안내글)와 막대의 연결·머신 칩이 없다. 깔린 게스트 파일은 `retired-files.list` 가 치운다. 서버 연결과 그 칩은 공식 확장 `ssh` 였다가 #216 에서 저장소를 떠났다
+확장이 깐 파일·패키지·자료(`/opt/pocketop/ext`, `/opt/pocketop/bin` 의 감싸개, 엔진 기록)는 건드리지 않는다. 옛 위젯 배치 설정은 읽지 않는다.

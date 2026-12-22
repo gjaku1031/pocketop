@@ -42,7 +42,6 @@ tools/debug/gui.sh "debug monitor"
 | `gui/wayland.log` | 컴포지터. 10초마다 `stats`(프레임 수), `perf`(버퍼 반납 지연), `pace`(모니터 박자와 끊김) |
 | `gui/app.log` | 데스크탑과 게스트 앱의 출력 (KWin, plasmashell, pocketop-ime) |
 | `gui/browser.log` | 주소를 열 때의 출력 |
-| `gui/chrome.log` | 0.5.4 전의 `gui/browser.log` 이름. 이미 깐 폰에 남아 있지만 더는 쓰이지 않는다 (#191) |
 | `gui/cmd.log` | `debug guicmd` 의 결과 |
 | `guest-install.log` | 우분투 설치 |
 | `moonlight/log/<날짜>.log` | 스트리밍: 연결, 10초 통계, 나빠진 까닭. 14일치. PC 이름과 주소는 가려져 있다 (`StreamNames`) |
@@ -78,7 +77,7 @@ logcat 태그는 대부분 `Pocketop` 으로 시작한다.
 | `notices list`, `remote status`, `update status` | 기다리는 요청과 지난 알림, 원격 통로, 업데이트 |
 | `log read <원천> [줄 수] [거를 글]` | 위 로그 (개발자 옵션) |
 
-- 끝 코드: 0 됨, 1 실패, 2 사용법, 3 개발자 옵션 꺼짐, 4 폰에서 거절, 5 앱에 닿지 못함, 6 명령 없음, 7 너무 잦음, 8 서버에서는 안 되는 명령. 5 면 앱의 소켓(`/run/pocketop/pocketop.sock`)에 닿지 못한 것이다.
+- 끝 코드의 뜻은 [COMMANDS](COMMANDS.md#끝-코드). 5 면 앱의 소켓(`/run/pocketop/pocketop.sock`)에 닿지 못한 것이다.
 - 개발자 옵션이 필요한 명령은 설정 › 업데이트와 정보 › 개발자 옵션을 켜야 돈다. 위험한 명령은 그때마다 폰에 허용 창이 뜬다.
 
 ## 앱 디버그 인텐트
@@ -97,7 +96,7 @@ adb logcat -d -s Pocketop | grep -F ' → ' | tail -1
 - 명령마다 답이 한 줄 남는다: `pocketop <첫 낱말> → <답>`. 못 한 일은 `실패:` 로 시작하고 줄 끝에 `(끝 N)` 이 붙는다.
 - 컴포지터로 가는 명령의 답은 "보냈다" 까지다. 실제로 한 일은 `PocketopGui` 에 남는다.
 - 인텐트는 앱을 앞으로 가져온다. 설정의 페어링 창을 열어 둔 동안 보내면 그 창이 닫힌다.
-- 한 인텐트에 명령은 하나다. 0.6.0 전의 `debug a; b` 처럼 `;` 로 잇지 않는다.
+- 한 인텐트에 명령은 하나다. `;` 로 잇지 않는다.
 
 **진단 낱말** `pocketop "debug <낱말> [글]"`: 명령으로 둘 일이 아닌 개발용 진단이다. 등급은 개발자 옵션이고 **adb 에서만** 된다 (우분투의 명령줄과 서버에서는 거절하고 도움말에도 보이지 않는다). 답은 한국어 로그 줄이다.
 
@@ -114,15 +113,7 @@ adb logcat -d -s Pocketop | grep -F ' → ' | tail -1
 | `usage`, `headline`, `toast`, `page`, `monitor`, `notice`, `widget` | 폰 화면의 상태와 가짜 머리줄·창 (아래 표) | `PhoneScreen.attachDebug` |
 | `mic`, `camera`, `clip`, `keyboard`, `files`, `shellinput` | 마이크·카메라 고르기, 클립보드, 키보드 배열, 로그 복사, 셸에서 읽는 입력 | `PocketopDebugWords` |
 
-0.6.0 에서 없앤 키 (보내면 돌리지 않고 옮긴 곳을 답한다):
-
-| 옛 키 | 대신 |
-|---|---|
-| `debug app ubuntu\|moonlight`, `debug quit` | `desktop open`·`stream open`, `desktop close` |
-| `debug capture keyboard\|mouse` | `capture keyboard`·`capture mouse` |
-| `debug click`·`rclick`·`key`·`combo`·`move`, `mouse "move X Y"` | `input click`·`input key`·`input combo`·`input move` |
-| `web "open <주소>"` | `open <주소>` |
-| 나머지 `gui "<낱말>"`, `guicmd`·`moon`·`font`·`race` | `debug <낱말>` |
+0.6.0 에서 없앤 옛 키(`debug app …`, `gui "<낱말>"` 등)를 보내면 돌리지 않고 옮긴 곳을 답한다.
 
 자주 쓰는 것:
 
@@ -131,9 +122,9 @@ adb logcat -d -s Pocketop | grep -F ' → ' | tail -1
 | `debug monitor` | 모니터에 무엇이 떠 있는지 한 줄 |
 | `debug monitor help` | 폰에 케이블 안내 창을 띄운다 (모니터가 없을 때만) |
 | `debug page home` | 그 페이지로 가서 그린 타일을 칸 차례로. 홈의 빈칸은 `(빈칸)`, 알림 타일의 강조색과 배지는 `강조·배지 3`, 사람이 아이콘 이미지를 고른 타일은 `이미지` |
-| `debug guest base` | 우분투 바탕(rootfs)의 상태. `guest free 100` 은 남은 자리가 100 MB 인 척한다 (`guest free off` 나 앱이 다시 뜰 때까지). 다시 설치·지우기는 `pocketop "ubuntu replace …"` 로 옮겼다 (폰 허용을 거친다) |
+| `debug guest base` | 우분투 바탕(rootfs)의 상태. `guest free 100` 은 남은 자리가 100 MB 인 척한다 (`guest free off` 나 앱이 다시 뜰 때까지). 다시 설치·지우기는 `ubuntu replace` (폰 허용) |
 | `debug guide` | 설치 가이드가 어디까지 갔는지 (`step=UBUNTU pending=true …`). `guide open` 은 지금 띄우고, `guide reset` 은 다음에 앱을 열 때 처음부터 뜨게 한다 (우분투가 있으면 그래도 뜨지 않는다). 다른 디버그 명령을 보내면 떠 있던 가이드가 닫히니 그 뒤에 `guide open` 으로 다시 띄운다 |
-| `debug crash` | 폰에 남은 꺼진 기록의 수 (`files/crash/raw`, 가장 새것 다섯). `crash java` 와 `crash native` 는 **앱을 죽인다**. 남은 기록은 문제 보고의 '앱이 꺼진 기록' 묶음에서 본다. 0.6.0 에서 크래시 자동 보고를 없애 `look`·`server` 는 없다 |
+| `debug crash` | 폰에 남은 꺼진 기록의 수 (`files/crash/raw`, 가장 새것 다섯). `crash java` 와 `crash native` 는 **앱을 죽인다**. 남은 기록은 문제 보고의 '앱이 꺼진 기록' 묶음에서 본다. |
 | `pocketop "settings reset-all"` | 게스트가 망가져 명령줄이 안 될 때 설정 되돌리기 (폰에서 허용). 하나만은 `settings reset <키>` |
 | `debug moon stats`, `debug moon monitor` | 스트리밍 통계, 잰 모니터 주사율 |
 | `capture status` | 키보드·마우스 잡기 상태 |
@@ -295,14 +286,14 @@ SurfaceFlinger 의 `--timestats` 와 `debug moon frames` 의 기록(최근 68초
 
 새로 깐 데스크탑은 KDE 기본이어야 한다: 아래 패널 하나, Breeze Dark, 터미널은 Konsole, Welcome Center 없음. 브라우저는 깔지 않는다: 브라우저와 꾸미기는 사람이 우분투에서 고른다 (ADR-0069).
 
-- 예전 손질(맥 배치·상단바)을 쓰던 홈도 0.5.5 부터는 KDE 기본으로 뜬다 (#187). 손질 파일이 남아 있으면 내용이 바뀐 것이다: `retired-files.list` 는 낸 적이 있는 판만 지운다.
+- 예전 손질을 쓰던 홈도 KDE 기본으로 뜬다. 손질 파일이 남아 있으면 내용이 바뀐 것이다: `retired-files.list` 는 낸 적이 있는 판만 지운다.
 - 주소 열기: 폰 터미널에서 `pocketop-open https://example.com`. 안 열리면 `gui/browser.log` 와 게스트의 `/run/pocketop/pocketop-session-env` 가 있는지 본다. KDE 가 '앱 고르기' 창을 띄우면 그 파일에 `XDG_CONFIG_DIRS` 가 빠진 것이다.
 - Chromium 계열 브라우저가 뜨지 않으면 실행 항목(예: `~/.local/share/applications/google-chrome.desktop`)의 `Exec=` 줄마다 `--no-sandbox` 가 있는지 본다 (게스트는 root 로 돈다). 앱은 브라우저를 다루지 않는다 (결정 112). `--no-sandbox` 경고 줄이 뜨면 `--test-type` 이 빠진 것이다 ([UBUNTU](UBUNTU.md)).
 - 폰 없이: `tools/rootfs/desktop-default-test.sh`.
 
 ## 데스크탑이 갑자기 꺼질 때: 자식 프로세스 한도
 
-안드로이드 12 부터 시스템은 앱의 자식 프로세스를 기기 전체에서 32개까지만 두고, 넘으면 오래된 것부터 죽인다. 앱은 `PocketopChildLimit` 로그대로 모니터가 꽂힐 때 이 감시를 끈다.
+안드로이드 12 부터 시스템은 앱의 자식 프로세스를 기기 전체에서 32개까지만 두고, 넘으면 오래된 것부터 죽인다. 앱은 `PocketopChildLimit` 태그로 적으며, 모니터가 꽂힐 때 이 감시를 끈다.
 
 | 볼 것 | 명령 | 뜻 |
 |---|---|---|
@@ -347,7 +338,7 @@ Wine 은 데스크탑의 일부다 ([ADR-0071](adr/0071-wine-one-prefix-and-wrap
 
 - 모두 끄기: 우분투 터미널에서 `sudo mkdir -p /etc/pocketop && sudo touch /etc/pocketop/rawsys-off`. 새로 뜨는 프로그램부터 듣는다 (떠 있는 것은 다시 띄운다). 되돌리기는 `sudo rm /etc/pocketop/rawsys-off`.
 - 한 번만 끄기: `DDNATV_RAW_PATHS=0 <프로그램>`.
-- 끄면 사라지는 것: 직접 부른 경로 호출이 rootfs 로 바뀌지 않는다. Claude Code 가 `~/.claude.json`·MCP 설정·작업 폴더의 파일을 못 찾고, Bun 스크립트와 `cargo add` 도 게스트 경로를 못 연다. dlopen 한 Go 라이브러리(Electron·Node 의 네이티브 모듈)도 게스트 경로를 못 연다. libc 를 거치는 프로그램(bash, git, 데스크탑)과 Go 실행 파일(gosys 가 따로 맡는다)은 그대로다. 예전의 Bun 전용 덫은 이제 없어 대신 받는 것도 없다.
+- 끄면 사라지는 것: 직접 부른 경로 호출이 rootfs 로 바뀌지 않는다. Claude Code 가 `~/.claude.json`·MCP 설정·작업 폴더의 파일을 못 찾고, Bun 스크립트와 `cargo add` 도 게스트 경로를 못 연다. dlopen 한 Go 라이브러리(Electron·Node 의 네이티브 모듈)도 게스트 경로를 못 연다. libc 를 거치는 프로그램(bash, git, 데스크탑)과 Go 실행 파일(gosys 가 따로 맡는다)은 그대로다.
 - 끄기 전에 볼 것: 게스트의 `/var/log/pocketop-rawsys.log` (Bun 실행 파일의 새 판을 훅이 다 받지 못할 때 남는 줄), `DDNATV_RAW_LOG=/tmp/raw.log <프로그램>` 의 `patch … ok=0` (메모리를 고치지 못함). 이 줄들을 문제 보고에 붙인다.
 
 ## 그 밖의 확인
