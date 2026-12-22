@@ -400,6 +400,17 @@ public final class GuestInstall {
         return null;
     }
 
+    /**
+     * 앱을 올린 뒤 깔린 우분투를 이 판에 맞춘다. 앱이 뜰 때 한 번, 뒷 스레드에서, 끊긴 일을 이은({@link #resume}) 다음에.
+     * GPU 드라이버가 옛 판이면 그것만 갈아 끼우고, KWin 이 화면 버퍼를 잃어버리는 판이면 고친 것으로 바꾸고 (ADR-0084),
+     * Wine 에 새 판의 몫(감싸개·FEX·글꼴)을 마저 깐다 (ADR-0071). 한 번에 하나만 돌므로 겹치면 뒤의 것이 저마다 미룬다
+     */
+    public void checksAfterStart() {
+        driverCheck();
+        kwinCheck();
+        wineFinishCheck();
+    }
+
     private String giveUp(JobRecord left, int why) {
         JobRecord.clear(app.getFilesDir());
         job = left.job();
@@ -912,7 +923,7 @@ public final class GuestInstall {
      * 다 받아 sha256·크기를 확인한 뒤 갈아 끼우기만 {@link Job#DRIVER} 로 한다. 안 되면 옛 드라이버를 그대로 쓰고 이유를 로그와 상태에 남긴다.
      * 다음에 앱이 뜰 때나 '우분투 갱신' 때 다시 한다
      */
-    public void driverCheck() {
+    private void driverCheck() {
         if (!LinuxRuntime.available()) return;
         TurnipUpdate.Plan plan = driverPlan();
         if (plan == TurnipUpdate.Plan.CURRENT || plan == TurnipUpdate.Plan.NO_DESKTOP) driverZip().delete();   // 2단계가 새 판을 넣었으면 받아 둔 것은 필요 없다
@@ -986,7 +997,7 @@ public final class GuestInstall {
      * 받는 것은 FEX(2 MB)와 없는 패키지(나눔 글꼴)뿐이고 깔린 패키지는 올리지 않는다. Hangover 를 다시 받아야 하면 스크립트가 하지 않고 3 으로 끝난다.
      * 망이 없거나 다른 일이 돌면 세지 않고 다음 실행에. 실패하면 앱의 판마다 {@link WineFinish#MOST} 번까지. 결과는 로그 한 줄
      */
-    public void wineFinishCheck() {
+    private void wineFinishCheck() {
         String why = wineFinishStart(false, true);
         if (why != null && !why.isEmpty()) Log.i(TAG, "Windows 프로그램 준비: " + why);
     }
@@ -1255,7 +1266,7 @@ public final class GuestInstall {
      * 데스크탑이 떠 있으면 닫지 않는다: 꺼 둔 데스크탑을 다시 띄울 때({@link #beforeDesktop})나 다음에 앱이 뜰 때 한다.
      * 안 되면 지금 KWin 을 그대로 쓰고 이유를 로그와 상태에 남긴다
      */
-    public void kwinCheck() {
+    private void kwinCheck() {
         if (!LinuxRuntime.available()) return;
         java.util.Map<String, DpkgStatus.Entry> have = KwinUpdate.installed(LinuxRuntime.root());
         boolean cut = KwinUpdate.interrupted(LinuxRuntime.root());
