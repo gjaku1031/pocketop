@@ -23,8 +23,6 @@ Chromium 계열은 `--no-sandbox` 로 뜨면 창 위에 지원되지 않는 명�
 
    브라우저를 모두 닫았다가 다시 열어야 듣는다 (`chrome://policy` 에 보이면 된 것이다). Chrome 에서 이 길로 경고 줄이 사라지는 것을 실기에서 확인했다 (12-20).
 
-0.6.0 전에는 공식 확장(`chrome`, 뒤의 `starter`)이 1번처럼 홈의 실행 항목에 `--no-sandbox --test-type` 을 적어 두었다. 확장을 없앤 뒤로는 사람이 고친다.
-
 ## snap 은 돌지 않는다
 
 게스트에는 systemd 가 없고 우분투가 앱 안의 chroot 로 돈다. snap 은 snapd 데몬(systemd 로 뜬다)과 squashfs 묶음 붙이기가 있어야 해서 게스트에서 돌지 않는다. 그래서 데스크탑을 깔 때 snapd 를 빼고 다시 들어오지 않게 apt 에 막아 둔다 (결정 104, `removed_apps.py`).

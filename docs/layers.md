@@ -82,7 +82,7 @@ private final CommandScreen phoneScreen;   … phoneScreen.toast(kind, text);
 ## 패키지
 
 패키지의 층은 그 아래 패키지에도 간다 (`screen` 이면 `screen.phone` 도). 맨 위 패키지(`(맨 위)`)만 물려주지 않는다.
-패키지 안의 파일이 맡은 일은 그 폴더의 `package-info.java` 와 클래스의 Javadoc 에 있다.
+패키지 안의 파일이 맡은 일은 클래스의 Javadoc 과, 있으면 그 폴더의 `package-info.java` 에 있다.
 
 | 패키지 | 층 | 맡은 일 |
 |---|---|---|
