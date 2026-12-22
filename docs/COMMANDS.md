@@ -45,6 +45,7 @@
 | `ubuntu desktop remove` | 개발자 옵션 + 폰에서 허용 |  | 예약 | 우분투 데스크톱 삭제 |
 | `wine finish` | 개발자 옵션 |  | 오래 | Windows 프로그램 다시 준비 |
 | `wine later` | 개발자 옵션 |  |  | Windows 프로그램 준비 전에 데스크톱 열기 |
+| `video-decode status` | 늘 |  |  | 영상 하드웨어 해독 상태 |
 | `ubuntu replace <keep_home>` | 개발자 옵션 + 폰에서 허용 |  | 예약 | 우분투 다시 설치 |
 | `ubuntu replace stop` | 개발자 옵션 | 됨 |  | 우분투 다시 설치 멈추기 |
 | `backup export` | 개발자 옵션 + 폰에서 허용 |  | 오래 | Pocketop 백업 내보내기 |

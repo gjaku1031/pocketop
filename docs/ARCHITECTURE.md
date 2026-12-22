@@ -198,6 +198,7 @@ Wine   2단계 끝에 함께 ─▶ pocketop-wine-install / 이미 데스크탑�
 - 까는 동안의 진행은 상시 알림에 보인다 (`session/SessionNotice`).
 - DD-Turnip 은 2단계에서만 함께 깔린다. 깔린 판(`usr/share/licenses/dd-turnip/linux/meta.json` 의 driverVersion)이 `GuestManifest.TURNIP` 과 다르면, 앱이 뜰 때(`guest/DriverAfterInstall`)와 '우분투 갱신' 끝에 드라이버 zip 만 받아 갈아 끼운다 (`TurnipUpdate`, 메인 결정 12-20). 데스크탑이 도는 동안에는 하지 않고, 안 되면 옛 드라이버로 뜨고 다음에 다시 한다.
 - KWin 도 비슷하다 (`guest/KwinAfterInstall`, [ADR-0084](adr/0084-fixed-kwin-package.md)): 깔린 KWin 이 화면 버퍼를 잃어버리는 팩의 판이면 고친 꾸러미를 받아 바꾼다. 데스크탑이 돌고 있으면 받아만 두고, 데스크탑을 다시 띄우기 직전이나 다음에 앱이 뜰 때 한다. 그동안 데스크탑은 내린 채다. 모르는 판(사람이 apt 로 올린 것, 더 새 팩)이 하나라도 있으면 손대지 않는다.
+- 영상 하드웨어 해독([ADR-0085](adr/0085-guest-video-decode.md), 기본 끔)은 스위치를 따라 `guest/VideoDecodeAfterInstall` 이 부품을 받아 판마다의 폴더에 놓거나 지운다. 데스크탑을 띄울 때 `:wayland` 가 드라이버의 환경 변수를 넣고 데몬을 띄워 지킨다 (`gui/VideoDecoder`).
 - 다시 설치는 옛 rootfs 를 옆으로 치우고 한다. 중간에 끊기면 다음에 `GuestInstall.recoverSwap` 이 되돌리거나 마무리한다.
 
 **이름 찾기** (`guest/GuestNames`, [F-08](FINDINGS.md#f-08)): 게스트의 `getaddrinfo` 는 훅이 rootfs 의 `run/nscd/socket` 으로 앱에 묻고, 앱이 안드로이드의 해석기로 답한다 (비공개 DNS·VPN 을 따름). `/etc/hosts` 의 제 이름 줄은 앱이 채운다 (`guest/GuestHosts`, [F-178](FINDINGS.md#f-178)).

@@ -90,6 +90,10 @@ public final class PocketopSettings {
      */
     public static final String PHONE_FILES = "phoneFiles";
     /**
+     * 우분투 영상의 하드웨어 해독 "on"/"off" (ADR-0085, 기본 끔). 확인한 기기에서만 켜진다: 읽는 쪽은 {@code guest.VideoDecode.on} 을 부른다
+     */
+    public static final String VIDEO_DECODE = "videoDecode";
+    /**
      * 셸 상주가 다 살아 있으면 무선 디버깅을 스스로 끈다 ({@code pacesetter.WirelessAutoOff}, PRD 결정 131). USB 디버깅이 켜진 폰에서만.
      * 기본 켬이고 화면에 줄이 없다: 끄는 것은 명령 {@code settings set wirelessAutoOff off} 뿐이다 (adb 로 디버깅하는 개발자, 등급은 개발자 옵션).
      * 값을 저장한 적 없는 폰은 기본값을 따르고, 저장한 폰은 그 값을 따른다
@@ -108,6 +112,7 @@ public final class PocketopSettings {
     public static io.github.gjaku1031.pocketop.capability.Capability needs(String key) {
         if (PACESETTER.equals(key)) return io.github.gjaku1031.pocketop.capability.Capability.MONITOR_PACING;
         if (MONITOR_HZ.equals(key)) return io.github.gjaku1031.pocketop.capability.Capability.PLUG_HZ;
+        if (VIDEO_DECODE.equals(key)) return io.github.gjaku1031.pocketop.capability.Capability.VIDEO_DECODE;
         return null;
     }
 
@@ -266,6 +271,7 @@ public final class PocketopSettings {
                     new Object[]{R.string.settings_language_auto, Locale.ENGLISH.getDisplayLanguage(Locale.ENGLISH), Locale.KOREAN.getDisplayLanguage(Locale.KOREAN)}, "auto"),
             new Choice(SHELL_INPUT, R.string.setting_shell_input, new String[]{"on", "off"}, new Object[]{R.string.setting_on, R.string.setting_off}, "off"),
             new Choice(PHONE_FILES, R.string.setting_phone_files, new String[]{"on", "off"}, new Object[]{R.string.setting_on, R.string.setting_off}, "off"),
+            new Choice(VIDEO_DECODE, R.string.setting_video_decode, new String[]{"on", "off"}, new Object[]{R.string.setting_on, R.string.setting_off}, "off"),
             new Choice(WIRELESS_AUTO_OFF, R.string.setting_wireless_auto_off, new String[]{"on", "off"}, new Object[]{R.string.setting_on, R.string.setting_off}, "on"),
             new Choice(WIRELESS_USE, R.string.setting_wireless_use, new String[]{"on", "off"}, new Object[]{R.string.setting_on, R.string.setting_off}, "on"),
             new Choice(AUTO_START, R.string.setting_auto_start, new String[]{"on", "off"}, new Object[]{R.string.setting_on, R.string.setting_off}, "on"),

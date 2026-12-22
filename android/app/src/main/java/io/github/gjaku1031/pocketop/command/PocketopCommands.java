@@ -570,6 +570,7 @@ public final class PocketopCommands {
         @Override public boolean startDesktop() { return start(GuestInstall.Job.DESKTOP); }
         @Override public boolean startDesktopRemove() { return start(GuestInstall.Job.DESKTOP_REMOVE); }
         @Override public String startWineFinish() { return gi().wineFinishRetry(); }
+        @Override public String videoDecode() { return gi().videoDecode(); }
         @Override public boolean wineLater() { return gi().wineFinishLater(); }
         @Override public void closeDesktop() { onMainRun(() -> { Session s = Session.ifMade(); if (s != null) s.apps().hold(R.string.notice_changing_ubuntu, null); }); }
         @Override public void reopenDesktop() { onMainRun(() -> { Session s = Session.ifMade(); if (s != null) s.apps().release(R.string.notice_changing_ubuntu); }); }

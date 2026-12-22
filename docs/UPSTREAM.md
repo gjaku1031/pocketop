@@ -50,6 +50,7 @@
 |---|---|---|---|---|---|---|---|
 | U-20 | `guest/rootfs/usr/local/lib/pocketop/wine/wine` (안) | 모든 Wine 프로그램에 `WINEQT_D3D_NO_VBLANK_THREAD=1` | [F-177](FINDINGS.md#f-177): Qt 6.9 뒤로 만든 Windows 프로그램이 첫 화면 뒤 다시 그리지 않음 | Wine 에 고침이 올라가 있다 (MR 10246, `WaitForVBlank`) | 깔리는 Wine 에 그 고침이 들어와 `WINEDEBUG=+dxgi` 에 `WaitForVBlank … stub` 이 없으면 | 폰에서 그 프로그램의 화면이 다시 그려지는지 | `꾸러미:hangover-wine` |
 | U-21 | `tools/kwin-build/build.sh`, `android/app/src/main/java/io/github/gjaku1031/pocketop/guest/KwinUpdate.java`, `guest/rootfs/usr/local/sbin/pocketop-kwin-install` | 팩의 `libkwin6` 를 상류 고침(5b20548dcb8e) 하나를 얹어 우리가 지은 것으로 바꾼다 | [F-181](FINDINGS.md#f-181): 전체 화면 프로그램이 버퍼를 돌려받지 못해 멈춤 | KDE 에 고침이 올라가 있다 (KWin 6.7.0). 우분투 26.04 의 6.6.7 과 DroidDeck 의 팩에는 없음 | 팩의 KWin 이 6.7 이상이 되거나 팩이 그 고침을 담으면. 그런 판이 깔린 폰에서는 앱이 저절로 손대지 않으므로 급하지 않다 | `tools/kwin-build/leak-test.sh` (새 팩의 `libkwin6` 로) | `꾸러미:libkwin6` |
+| U-23 | `tools/video-decode-build/build.sh`, `tools/video-decode-build/patches/mesa.patch`, `tools/video-decode-build/patches/termux-va.patch` | 영상 해독 드라이버와 데몬에 되돌아가기, 기한, 입력 검사, 소켓 권한을 얹어 우리가 짓는다 | [ADR-0085](adr/0085-guest-video-decode.md), [F-184](FINDINGS.md#f-184), [F-185](FINDINGS.md#f-185): 데몬이 죽거나 장면이 버려지면 영상이 멎거나 오류로 끝남 | termux-va·xdesk 모두 없음 (12-22) | 상류가 세션이 끊긴 뒤 이어 가기와 기다림의 한도를 들이면 우리 고침에서 그만큼 뺀다. 고정한 커밋을 올릴 때 본다 | 폰에서 네 코덱 재생 중 데몬 죽이기·하드웨어 막기 | `말:termux-va` `말:vaapi` |
 
 ## 넣지 않기로 한 것 (2026-12-21)
 

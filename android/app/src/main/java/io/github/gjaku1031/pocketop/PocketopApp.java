@@ -157,6 +157,7 @@ public class PocketopApp extends Application implements io.github.gjaku1031.pock
             @Override public void updateChannel() { io.github.gjaku1031.pocketop.update.Updater.get(PocketopApp.this).channelChanged(); }
             // 폰 파일 쓰기: 설정 명령·되돌리기로 값만 꺼도 권한을 내려놓는다
             @Override public void phoneFiles() { io.github.gjaku1031.pocketop.phonefiles.PhoneFiles.tidy(PocketopApp.this); }
+            @Override public void videoDecode() { io.github.gjaku1031.pocketop.guest.GuestInstall.get(PocketopApp.this).videoDecodeChanged(); }
             @Override public void shellInput() { io.github.gjaku1031.pocketop.shellinput.ShellInput.of(PocketopApp.this).switched(); }
             // 무선 디버깅: 폰의 무선 디버깅도 같이 켜고 끈 뒤, 붙은 것을 치우거나 다시 붙는다. 되풀이로 붙는 다른 일(메모리 정리 등)은
             // 붙을 때마다 값을 읽는다. 켜지 못하면(권한 없음 등) 켜 달라고 알린다

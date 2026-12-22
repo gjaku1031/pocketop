@@ -53,6 +53,8 @@ final class InstallBench implements InstallPort, GuestInstall.DesktopGate {
     /** 저장소 이름 → 값들. 프로세스가 죽어도 남는다 ({@link #restart}) */
     final Map<String, Map<String, Object>> stores = new HashMap<>();
     boolean online = true, metered;
+    /** 영상 하드웨어 해독이 켜져 있다 */
+    boolean videoDecode;
     /** 데스크톱이 돌고 있다고 답할 남은 횟수 */
     int desktopLooks;
     long clock, slept, laterMs;
@@ -215,6 +217,7 @@ final class InstallBench implements InstallPort, GuestInstall.DesktopGate {
     /** 빈 tar */
     @Override public ProcessBuilder unzstd(File packed) { return new ProcessBuilder("/bin/sh", "-c", "head -c 1024 /dev/zero"); }
 
+    @Override public boolean videoDecode() { return videoDecode; }
     @Override public boolean desktopRunning() { return desktopLooks > 0 && desktopLooks-- > 0; }
     @Override public long now() { return clock; }
     @Override public void sleep(long ms) { slept += ms; }

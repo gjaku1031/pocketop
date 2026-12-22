@@ -52,6 +52,8 @@ final class AndroidInstallPort implements InstallPort {
 
     @Override public ProcessBuilder unzstd(File packed) { return LinuxRuntime.process("/usr/bin/zstd", "-dc", packed.getPath()); }
 
+    @Override public boolean videoDecode() { return VideoDecode.on(app); }
+
     @Override public boolean desktopRunning() { return DesktopRunning.look(Paths.get("/proc"), LinuxRuntime.root()); }
 
     @Override public long now() { return SystemClock.elapsedRealtime(); }

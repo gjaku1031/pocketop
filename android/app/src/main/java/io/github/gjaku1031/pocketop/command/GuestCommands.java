@@ -49,6 +49,8 @@ public final class GuestCommands {
         void closeDesktop();
         /** 내린 데스크탑을 다시 띄운다 */
         void reopenDesktop();
+        /** @return 영상 하드웨어 해독의 지금 한 줄: 꺼짐·받는 중·준비됨·이 폰에서 안 되는 이유 */
+        String videoDecode();
         /** @return 우분투를 만지는 일이 돌고 있으면 그 이름 (백업 포함), 아니면 null */
         String busy();
         /** @return 우분투가 깔려 있어 게스트 프로그램을 띄울 수 있는가 */
@@ -147,6 +149,9 @@ public final class GuestCommands {
         cs.add(Command.of("ubuntu_wine_later", Texts.get(R.string.cmd_wine_later_title)).grade(Grade.DEVELOPER).cli("wine later")
                 .desc(Texts.get(R.string.cmd_wine_later_desc))
                 .body(call -> port.wineLater() ? Reply.ok(Texts.get(R.string.cmd_wine_later_done)) : Reply.fail(Texts.get(R.string.cmd_wine_later_none))));
+        cs.add(Command.of("video_decode_status", Texts.get(R.string.cmd_video_decode_title)).grade(Grade.ALWAYS).cli("video-decode status")
+                .desc(Texts.get(R.string.cmd_video_decode_desc))
+                .body(call -> Reply.ok(port.videoDecode())));
         cs.add(Command.of("ubuntu_replace", Texts.get(R.string.ubuntu_replace_title))
                 .desc(Texts.get(R.string.ubuntu_replace_desc))
                 .bool("keep_home", Texts.get(R.string.ubuntu_replace_arg))

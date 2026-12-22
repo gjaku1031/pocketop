@@ -36,6 +36,7 @@ class GuestCommandsTest {
             @Override public boolean startDesktopRemove() { return start("remove"); }
             @Override public String startWineFinish() { start("wine finish"); return wineFinishWhy; }
             @Override public boolean wineLater() { did.add("wine later"); return wineHolding; }
+            @Override public String videoDecode() { return "해독 상태"; }
             @Override public void closeDesktop() { did.add("close"); }
             @Override public void reopenDesktop() { did.add("reopen"); }
             @Override public String busy() { return busy; }

@@ -1,0 +1,1277 @@
+우리 고침 (UPSTREAM.md U-23, ADR-0085): 세션이 끊기면 열쇠 장면부터 이어 가기, 기다림의 한도, H.264 의 앞 장으로 채우기, AV1 번호 검사.
+
+diff --git a/src/gallium/frontends/va/context.c b/src/gallium/frontends/va/context.c
+index 3f1d855..e869dc5 100644
+--- a/src/gallium/frontends/va/context.c
++++ b/src/gallium/frontends/va/context.c
+@@ -42,6 +42,7 @@
+ #endif
+ 
+ #include "tva_bridge.h"
++#include "tva_client.h"
+ 
+ #include <va/va_drmcommon.h>
+ 
+@@ -139,6 +140,11 @@ VA_DRIVER_INIT_FUNC(VADriverContextP ctx)
+       fprintf(stderr, "tva-va: driver init display_type=%lu\n",
+               (unsigned long)ctx->display_type);
+ 
++   /* Pocketop: without a daemon this driver decodes nothing.  Saying so here
++    * makes every program take its own CPU decoder from the start. */
++   if (!tva_daemon_reachable())
++      return VA_STATUS_ERROR_HW_BUSY;
++
+    drv = CALLOC(1, sizeof(vlVaDriver));
+    if (!drv)
+       return VA_STATUS_ERROR_ALLOCATION_FAILED;
+diff --git a/src/gallium/frontends/va/picture_av1.c b/src/gallium/frontends/va/picture_av1.c
+index 0da826b..2897c9b 100644
+--- a/src/gallium/frontends/va/picture_av1.c
++++ b/src/gallium/frontends/va/picture_av1.c
+@@ -127,6 +127,16 @@ static void tile_info(vlVaContext *context, VADecPictureParameterBufferAV1 *av1)
+ VAStatus vlVaHandlePictureParameterBufferAV1(vlVaDriver *drv, vlVaContext *context, vlVaBuffer *buf)
+ {
+    VADecPictureParameterBufferAV1 *av1 = buf->data;
++
++   /* Pocketop: refuse values the specification does not allow before they
++    * index or shift anything here or in the bridge. */
++   if (!av1->tile_cols || av1->tile_cols > 64 || !av1->tile_rows ||
++       av1->tile_rows > 64 || av1->cdef_bits > 3 ||
++       av1->order_hint_bits_minus_1 > 7 || av1->primary_ref_frame > 7)
++      return VA_STATUS_ERROR_INVALID_PARAMETER;
++   for (unsigned r = 0; r < 7; r++)
++      if (av1->ref_frame_idx[r] > 7)
++         return VA_STATUS_ERROR_INVALID_PARAMETER;
+    int i, j;
+    bool use_lr;
+    vlVaSurface *surf;
+diff --git a/src/gallium/frontends/va/postproc.c b/src/gallium/frontends/va/postproc.c
+index f99052b..0c24584 100644
+--- a/src/gallium/frontends/va/postproc.c
++++ b/src/gallium/frontends/va/postproc.c
+@@ -571,10 +571,10 @@ vlVaHandleVAProcPipelineParameterBufferType(vlVaDriver *drv, vlVaContext *contex
+       producer = src_surface->sync_surface;
+       if (!producer)
+          producer = surface_find_prime_producer_for_surface(drv, src_surface);
+-      /* A delayed 4K frame can take over 600 ms to reach the reader.
+-       * Chromium treats timeout here as a terminal decode error. */
+-      if (!vlVaSurfaceNoWait())
+-         sync_timeout = 1000000000;
++      /* Chromium treats a timeout here as a terminal decode error, and a
++       * session that carries on after a loss needs seconds.  Pocketop: the
++       * bridge bounds every wait itself (tva_pend_lost_locked()), so there is
++       * no second, shorter limit here. */
+    }
+    VAStatus sync_status = vlVaSyncSurfaceObjectLocked(
+       drv, producer ? producer : src_surface, sync_timeout);
+diff --git a/src/gallium/frontends/va/tva_bridge.c b/src/gallium/frontends/va/tva_bridge.c
+index 03c6f0d..285e0c9 100644
+--- a/src/gallium/frontends/va/tva_bridge.c
++++ b/src/gallium/frontends/va/tva_bridge.c
+@@ -206,7 +206,7 @@ tva_encode_profile_supported(enum pipe_video_profile profile)
+     case PIPE_VIDEO_PROFILE_MPEG4_AVC_HIGH:
+     case PIPE_VIDEO_PROFILE_HEVC_MAIN:
+     case PIPE_VIDEO_PROFILE_VP9_PROFILE0:
+-        return true;
++        return false;   /* Pocketop: decoding only; our daemon opens no encoder */
+     default:
+         return false;
+     }
+@@ -340,9 +340,9 @@ tva_screen_get_video_param(struct pipe_screen *screen,
+         case PIPE_VIDEO_CAP_MIN_HEIGHT:
+             return 96;
+         case PIPE_VIDEO_CAP_MAX_WIDTH:
+-            return 8192;
++            return 4096;   /* Pocketop: the sizes we have measured */
+         case PIPE_VIDEO_CAP_MAX_HEIGHT:
+-            return 4320;
++            return 2304;
+         case PIPE_VIDEO_CAP_SUPPORTS_PROGRESSIVE:
+             return 1;
+         case PIPE_VIDEO_CAP_SKIP_CLEAR_SURFACE:
+@@ -499,6 +499,20 @@ struct tva_av1_frame {
+     unsigned picture_count;
+ };
+ 
++/* A decoded picture kept to stand in for a neighbour (tva_stand_in_locked()). */
++#define TVA_KEEP_FRAMES 4
++struct tva_kept_frame {
++    struct tva_pending pic;       /* geometry and staging only */
++    int64_t order;                /* display order */
++};
++
++struct tva_replay_unit {
++    uint8_t *data;                /* alt follows it in the same allocation */
++    size_t len;
++    size_t alt_len;               /* what the CPU decoder gets instead, or 0 */
++    uint32_t unit_seq;            /* 0 = parameter sets */
++};
++
+ struct tva_codec {
+     struct pipe_video_codec base;
+ 
+@@ -535,6 +549,8 @@ struct tva_codec {
+     /* synthesized CSD cache: re-sent to the daemon only when it changes */
+     uint8_t *csd;
+     size_t csd_len;
++    uint8_t *csd_alt;             /* Pocketop: the same for the CPU decoder */
++    size_t csd_alt_len;
+     bool h264_pps_defaults_valid;
+     bool h264_l0_observed;
+     unsigned h264_pps_l0_default;
+@@ -600,6 +616,37 @@ struct tva_codec {
+     bool quitting;
+     thrd_t reader;
+     bool reader_started;
++
++    /* Pocketop: carrying on after the daemon or its decoder is lost
++     * ("session recovery" below). */
++    struct tva_session_config cfg;
++    mtx_t sess_mutex;             /* c->sess replacement vs. cancel */
++    struct tva_replay_unit *replay;
++    unsigned replay_count;
++    unsigned replay_cap;
++    size_t replay_bytes;
++    bool replay_valid;            /* the log starts at a key picture */
++    bool av1_unit_key;            /* the next AV1 unit is a shown key picture */
++    bool recovering;              /* io_mutex; read atomically elsewhere */
++    bool drained;                 /* io_mutex: the references went with a drain */
++    uint32_t unit_base;           /* reader only: this session's unit 1 is base+1 */
++    uint64_t recover_deadline_ns; /* reader only: a new frame is due by then */
++    uint64_t replay_frame_ns;     /* atomic: last picture the client already had */
++    uint64_t recover_frames;      /* frames_done at the last recovery */
++    unsigned recover_stage;       /* recoveries in a row without a new frame */
++    unsigned recover_window_count;
++    uint64_t recover_window_ns;
++    struct tva_kept_frame keep[TVA_KEEP_FRAMES];   /* pend_mutex */
++    unsigned keep_next;
++    int64_t unit_order[64];       /* pend_mutex: display order by unit % 64 */
++    int64_t order_epoch;          /* key pictures so far, in the high half */
++    bool hardware_again;          /* io_mutex: tva_leave_hardware() reopened it */
++    bool prefer_software;         /* atomic: the hardware decoder lost a picture */
++    uint64_t last_frame_ns;       /* pend_mutex: when a picture last arrived */
++    uint32_t last_frame_unit;     /* pend_mutex: the newest unit that arrived */
++    uint64_t lost_wait_ns;        /* pend_mutex: time spent on lost pictures */
++    thrd_t replayer;
++    bool replayer_started;
+     bool av1_drain_sent;
+     bool reorder_drain_sent;
+ };
+@@ -637,21 +684,59 @@ tva_codec(struct pipe_video_codec *codec)
+  * the reader thread remains free to receive frames while a writer is active.
+  * This is the leaf lock in the codec lock hierarchy; callers must not hold
+  * io_mutex while acquiring pend_mutex or av1_mutex. */
++static void tva_replay_note(struct tva_codec *c, const uint8_t *data, size_t len,
++                            const uint8_t *alt, size_t alt_len);
++static bool tva_replay_usable(struct tva_codec *c);
++static bool tva_is_param_set(int codec_id, const uint8_t *b, size_t len);
++
++/* alt: parameter sets for Android's CPU decoder.  It answers in display order
++ * and holds pictures back for that; told that nothing is reordered, it gives
++ * each picture out at once.  We match pictures by number, so the order does
++ * not matter, but a client that waits for a held-back picture does. */
+ static int
+-tva_send_unit(struct tva_codec *c, const void *data, size_t len)
++tva_send_unit_alt(struct tva_codec *c, const void *data, size_t len,
++                  const void *alt, size_t alt_len)
+ {
+    int ret;
+ 
+    if (!c || !c->sess)
+       return TVA_ERR_STATE;
+    mtx_lock(&c->io_mutex);
+-   ret = tva_session_send_unit(c->sess, data, len);
++   tva_replay_note(c, data, len, alt, alt_len);
++   if (c->drained && !c->recovering && tva_replay_usable(c) &&
++       !tva_is_param_set(c->cfg.codec, data, len)) {
++      /* A drain flushed the decoder and this picture is not a key picture
++       * (tva_replay_note() clears the mark there): give a new session the
++       * references first. */
++      __atomic_store_n(&c->recovering, true, __ATOMIC_RELEASE);
++      tva_session_cancel(c->sess);
++   }
++   if (c->recovering) {
++      ret = TVA_OK;     /* the replay thread sends it from the log */
++   } else {
++      const bool use_alt = alt_len && c->cfg.want_software;
++      ret = tva_session_send_unit(c->sess, use_alt ? alt : data,
++                                  use_alt ? alt_len : len);
++      if (ret != TVA_OK && tva_replay_usable(c)) {
++         /* The daemon is gone.  The unit is in the log; the reader notices
++          * the cancelled session and opens the next one. */
++         __atomic_store_n(&c->recovering, true, __ATOMIC_RELEASE);
++         tva_session_cancel(c->sess);
++         ret = TVA_OK;
++      }
++   }
+    mtx_unlock(&c->io_mutex);
+    if (ret == TVA_OK)
+       c->last_unit_ns = os_time_get_nano();
+    return ret;
+ }
+ 
++static int
++tva_send_unit(struct tva_codec *c, const void *data, size_t len)
++{
++   return tva_send_unit_alt(c, data, len, NULL, 0);
++}
++
+ static int
+ tva_send_drain(struct tva_codec *c)
+ {
+@@ -664,7 +749,9 @@ tva_send_drain(struct tva_codec *c)
+     * first; this helper must never be called while pend_mutex or av1_mutex is
+     * held. */
+    mtx_lock(&c->io_mutex);
+-   ret = tva_session_drain(c->sess);
++   ret = c->recovering ? TVA_OK : tva_session_drain(c->sess);
++   if (ret == TVA_OK && !c->recovering)
++      c->drained = true;
+    mtx_unlock(&c->io_mutex);
+    return ret;
+ }
+@@ -872,6 +959,63 @@ tva_pend_retire_oldest_locked(struct tva_codec *c)
+     return 1;
+ }
+ 
++/* No wait for one picture outlives TVA_WAIT_MAX_NS (recoveries not counted),
++ * and one codec spends at most TVA_LOST_WAIT_MAX_NS on pictures that never
++ * come; after that it is broken and every call returns at once. */
++#define TVA_WAIT_MAX_NS 10000000000ull
++#define TVA_LOST_WAIT_MAX_NS 10000000000ull
++/* How long a decoder may say nothing before we act (upstream: 5 s). */
++#define TVA_SILENT_MS 2500
++
++static unsigned tva_reorder_drain_idle_ms(void);
++static bool tva_leave_hardware(struct tva_codec *c);
++
++/* Pocketop: will this picture never come?  Other pictures arriving is no proof
++ * that this one will: a decoder skips a damaged picture and goes on, and a
++ * client that waits sends nothing more.  So the silence is counted from the
++ * last picture that arrived, VP9 (which answers in order) is known to have
++ * skipped this one as soon as a later one is here, and no wait is longer than
++ * TVA_WAIT_MAX_NS.  Caller must hold pend_mutex. */
++static bool
++tva_pend_lost_locked(struct tva_codec *c, const struct tva_pending *p,
++                     uint64_t since, uint64_t quiet_ns, uint64_t now)
++{
++    if (p->ready || __atomic_load_n(&c->recovering, __ATOMIC_ACQUIRE))
++        return false;
++    return (u_reduce_video_profile(c->base.profile) == PIPE_VIDEO_FORMAT_VP9 &&
++            p->unit_seq < c->last_frame_unit) ||
++           now - since >= TVA_WAIT_MAX_NS ||
++           (now >= c->last_frame_ns &&
++            now - MAX2(since, c->last_frame_ns) >= quiet_ns);
++}
++
++/* Give a lost picture its one other chance (tva_leave_hardware()) or fail it.
++ * Returns true when it may still come.  Caller must hold pend_mutex, which is
++ * released meanwhile, and must keep the entry alive (p->waiters) or be the
++ * only thread that retires entries. */
++static bool
++tva_pend_give_up_locked(struct tva_codec *c, struct tva_pending *p,
++                        uint64_t since)
++{
++    const uint64_t now = os_time_get_nano();
++
++    mtx_unlock(&c->pend_mutex);
++    const bool left = tva_leave_hardware(c);
++    mtx_lock(&c->pend_mutex);
++    if (left || p->ready || __atomic_load_n(&c->recovering, __ATOMIC_ACQUIRE))
++        return true;
++    if (now > since)
++        c->lost_wait_ns += now - since;
++    fprintf(stderr, "tva: no picture for unit %u after %.1f s\n", p->unit_seq,
++            now > since ? (double)(now - since) / 1000000000.0 : 0.0);
++    p->ready = true;
++    p->failed = true;
++    if (c->lost_wait_ns >= TVA_LOST_WAIT_MAX_NS)
++        tva_mark_broken_locked(c);
++    u_cnd_monotonic_broadcast(&c->pend_cond);
++    return false;
++}
++
+ /* Caller must hold pend_mutex. */
+ static struct tva_pending *
+ tva_pend_reserve_locked(struct tva_codec *c, uint32_t unit_seq,
+@@ -901,14 +1045,29 @@ tva_pend_reserve_locked(struct tva_codec *c, uint32_t unit_seq,
+ 
+         /* The cache is full.  Wait for the oldest frame to become available,
+          * then retire it on this application thread before reserving space. */
+-        uint64_t deadline = os_time_get_nano() +
+-                            (uint64_t)SHM_SLOT_WAIT_MS * 1000000ull;
++        uint64_t since = os_time_get_nano();
++        uint64_t deadline = since + (uint64_t)SHM_SLOT_WAIT_MS * 1000000ull;
+         while (!oldest->ready || oldest->waiters) {
+             if (c->broken) {
+                 tva_fail_pending_locked(c);
+                 break;
+             }
+             uint64_t now = os_time_get_nano();
++            if (__atomic_load_n(&c->recovering, __ATOMIC_ACQUIRE)) {
++                since = now;       /* the reader bounds a recovery itself */
++                deadline = now + (uint64_t)SHM_SLOT_WAIT_MS * 1000000ull;
++            }
++            since = MAX2(since, __atomic_load_n(&c->replay_frame_ns,
++                                                __ATOMIC_ACQUIRE));
++            if (tva_pend_lost_locked(c, oldest, since,
++                                     (uint64_t)tva_reorder_drain_idle_ms() *
++                                     1000000ull, now)) {
++                (void)tva_pend_give_up_locked(c, oldest, since);
++                oldest = tva_pend_oldest(c);
++                if (!oldest)
++                    break;
++                continue;
++            }
+             if (now >= deadline) {
+                 tva_mark_broken_locked(c);
+                 return NULL;
+@@ -1097,12 +1256,12 @@ tva_av1_drain_idle_ms(void)
+ {
+     const char *e = getenv("DMD_AV1_DRAIN_IDLE_MS");
+     if (!e || !*e)
+-        return 5000;
++        return TVA_SILENT_MS;
+ 
+     char *end = NULL;
+     unsigned long value = strtoul(e, &end, 10);
+     if (end == e || *end || value < 100 || value > 60000)
+-        return 5000;
++        return TVA_SILENT_MS;
+     return (unsigned)value;
+ }
+ 
+@@ -1117,12 +1276,12 @@ tva_reorder_drain_idle_ms(void)
+ {
+     const char *e = getenv("DMD_REORDER_DRAIN_IDLE_MS");
+     if (!e || !*e)
+-        return 5000;
++        return TVA_SILENT_MS;
+ 
+     char *end = NULL;
+     unsigned long value = strtoul(e, &end, 10);
+     if (end == e || *end || value < 100 || value > 60000)
+-        return 5000;
++        return TVA_SILENT_MS;
+     return (unsigned)value;
+ }
+ 
+@@ -2669,6 +2828,375 @@ tva_copy_frame(struct tva_codec *c, struct tva_pending *p)
+     return true;
+ }
+ 
++/* ---------------------------- session recovery (Pocketop) */
++/*
++ * A browser that has already shown a picture treats a decode error as the end
++ * of the video; it goes back to its own CPU decoder only before the first
++ * picture.  So a daemon that dies, or a hardware decoder Android takes away,
++ * must not become a decode error.  The bridge keeps the coded units since the
++ * last key picture.  When the session is lost the reader opens another one and
++ * the units are sent again: the pictures the client already has find no
++ * pending entry and are dropped, the missing ones fill theirs.  If the new
++ * session brings no new picture either, the next one asks the daemon for
++ * Android's own CPU decoder; if that brings none, the session is broken as
++ * before.  Before the first picture nothing is recovered: there the browser's
++ * own fallback is the right answer.
++ *
++ * Locks: the log, `recovering` and every write to the session are under
++ * io_mutex.  c->sess is replaced by the reader alone, under io_mutex and
++ * sess_mutex; tva_codec_destroy() cancels it under sess_mutex.
++ */
++#define TVA_REPLAY_MAX_BYTES (64u * 1024u * 1024u)
++#define TVA_REPLAY_MAX_UNITS 4096u
++#define TVA_RECOVER_CONNECT_NS 6000000000ull
++#define TVA_RECOVER_FRAME_NS 8000000000ull
++#define TVA_RECOVER_WINDOW_NS 60000000000ull
++#define TVA_RECOVER_WINDOW_MAX 8u
++#define TVA_SW_TAIL_NS 400000000ull
++
++static bool
++tva_unit_is_key(const struct tva_codec *c, const uint8_t *d, size_t len)
++{
++    switch (c->cfg.codec) {
++    case CODEC_H264:
++    case CODEC_HEVC:
++        for (size_t sc = tva_next_start_code(d, len, 0); sc + 3 < len;
++             sc = tva_next_start_code(d, len, sc + 3)) {
++            const uint8_t h = d[sc + 3];
++            if (c->cfg.codec == CODEC_H264 ? (h & 0x1f) == 5 :
++                ((h >> 1) & 0x3f) >= 16 && ((h >> 1) & 0x3f) <= 20)
++                return true;
++        }
++        return false;
++    case CODEC_VP9:
++        /* frame_marker 2, then show_existing_frame 0 and frame_type 0 */
++        return len && (d[0] & 0xcc) == 0x80;
++    case CODEC_AV1:
++        /* temporal delimiter, then the sequence header a new decoder needs */
++        return c->av1_unit_key && len > 2 && ((d[0] >> 3) & 15) == 2 &&
++               d[1] == 0 && ((d[2] >> 3) & 15) == 1;
++    default:
++        return false;
++    }
++}
++
++/* Caller must hold io_mutex (or be the last user of the codec). */
++static void
++tva_replay_clear(struct tva_codec *c)
++{
++    for (unsigned i = 0; i < c->replay_count; i++)
++        free(c->replay[i].data);
++    c->replay_count = 0;
++    c->replay_bytes = 0;
++    c->replay_valid = false;
++}
++
++/* Caller must hold io_mutex. */
++static bool
++tva_replay_append(struct tva_codec *c, const uint8_t *data, size_t len,
++                  const uint8_t *alt, size_t alt_len, uint32_t unit_seq)
++{
++    if (c->replay_count >= TVA_REPLAY_MAX_UNITS ||
++        len > TVA_REPLAY_MAX_BYTES - c->replay_bytes ||
++        alt_len > TVA_REPLAY_MAX_BYTES - c->replay_bytes - len)
++        return false;
++    if (c->replay_count == c->replay_cap) {
++        const unsigned cap = c->replay_cap ? c->replay_cap * 2 : 64;
++        struct tva_replay_unit *n = realloc(c->replay, cap * sizeof(*n));
++        if (!n)
++            return false;
++        c->replay = n;
++        c->replay_cap = cap;
++    }
++    uint8_t *copy = malloc(len + alt_len);
++    if (!copy)
++        return false;
++    memcpy(copy, data, len);
++    if (alt_len)
++        memcpy(copy + len, alt, alt_len);
++    c->replay[c->replay_count++] = (struct tva_replay_unit){
++        .data = copy, .len = len, .alt_len = alt_len, .unit_seq = unit_seq };
++    c->replay_bytes += len + alt_len;
++    return true;
++}
++
++/* Record a unit that is about to be sent.  Caller must hold io_mutex. */
++static void
++tva_replay_note(struct tva_codec *c, const uint8_t *data, size_t len,
++                const uint8_t *alt, size_t alt_len)
++{
++    if (c->encoder || !data || !len)
++        return;
++    const bool param = tva_is_param_set(c->cfg.codec, data, len);
++    /* The log is being sent while a recovery runs: only add to it. */
++    if (!param && !c->recovering && tva_unit_is_key(c, data, len)) {
++        c->drained = false;
++        tva_replay_clear(c);
++        c->replay_valid = !c->csd_len ||
++                          tva_replay_append(c, c->csd, c->csd_len, c->csd_alt,
++                                            c->csd_alt_len, 0);
++    }
++    if (!c->replay_valid)
++        return;
++    if (!tva_replay_append(c, data, len, alt, alt_len,
++                           param ? 0 : (uint32_t)c->next_unit + 1))
++        tva_replay_clear(c);
++}
++
++/* Caller must hold io_mutex. */
++static bool
++tva_replay_usable(struct tva_codec *c)
++{
++    return c->replay_valid && c->replay_count && !c->encoder &&
++           __atomic_load_n(&c->frames_done, __ATOMIC_ACQUIRE) &&
++           !__atomic_load_n(&c->quitting, __ATOMIC_ACQUIRE);
++}
++
++static int
++tva_replay_thread(void *param)
++{
++    struct tva_codec *c = param;
++
++    for (unsigned i = 0;; i++) {
++        mtx_lock(&c->io_mutex);
++        if (i >= c->replay_count) {
++            __atomic_store_n(&c->recovering, false, __ATOMIC_RELEASE);
++            mtx_unlock(&c->io_mutex);
++            return 0;
++        }
++        const struct tva_replay_unit *u = &c->replay[i];
++        const bool use_alt = u->alt_len && c->cfg.want_software;
++        const int r = tva_session_send_unit(c->sess,
++                                            u->data + (use_alt ? u->len : 0),
++                                            use_alt ? u->alt_len : u->len);
++        if (r != TVA_OK)
++            tva_session_cancel(c->sess);   /* the reader decides what is next */
++        mtx_unlock(&c->io_mutex);
++        if (r != TVA_OK)
++            return 0;
++    }
++}
++
++static void
++tva_replay_join(struct tva_codec *c)
++{
++    if (c->replayer_started)
++        thrd_join(c->replayer, NULL);
++    c->replayer_started = false;
++}
++
++/* Reader thread only.  Returns true when a new session is in place. */
++static bool
++tva_recover(struct tva_codec *c)
++{
++    const uint64_t begin = os_time_get_nano();
++    const uint64_t frames = __atomic_load_n(&c->frames_done, __ATOMIC_ACQUIRE);
++
++    /* From here every sender only logs. */
++    mtx_lock(&c->io_mutex);
++    const bool usable = tva_replay_usable(c);
++    __atomic_store_n(&c->recovering, usable, __ATOMIC_RELEASE);
++    if (usable)
++        tva_session_cancel(c->sess);
++    mtx_unlock(&c->io_mutex);
++    tva_replay_join(c);
++    if (!usable)
++        goto fail;
++    /* A replay thread that finished just now cleared the flag. */
++    mtx_lock(&c->io_mutex);
++    __atomic_store_n(&c->recovering, true, __ATOMIC_RELEASE);
++    mtx_unlock(&c->io_mutex);
++
++    if (c->recover_frames == frames)
++        c->recover_stage++;
++    else
++        c->recover_stage = 0;
++    if (__atomic_load_n(&c->prefer_software, __ATOMIC_ACQUIRE) &&
++        !c->cfg.want_software)
++        c->recover_stage = 1;
++    c->recover_frames = frames;
++    if (begin - c->recover_window_ns > TVA_RECOVER_WINDOW_NS) {
++        c->recover_window_ns = begin;
++        c->recover_window_count = 0;
++    }
++    if (c->recover_stage > 1 ||
++        ++c->recover_window_count > TVA_RECOVER_WINDOW_MAX)
++        goto fail;
++    if (c->recover_stage == 1)
++        __atomic_store_n(&c->cfg.want_software, 1, __ATOMIC_RELEASE);
++
++    struct tva_session *fresh = NULL;
++    while (!fresh) {
++        struct tva_error err;
++        memset(&err, 0, sizeof(err));
++        if (__atomic_load_n(&c->quitting, __ATOMIC_ACQUIRE))
++            goto fail;
++        fresh = tva_session_create(&c->cfg, &err);
++        if (fresh)
++            break;
++        if (os_time_get_nano() - begin > TVA_RECOVER_CONNECT_NS)
++            goto fail;
++        os_time_sleep(250000);
++    }
++
++    mtx_lock(&c->io_mutex);
++    mtx_lock(&c->sess_mutex);
++    struct tva_session *old = NULL;
++    if (!__atomic_load_n(&c->quitting, __ATOMIC_ACQUIRE)) {
++        old = c->sess;
++        c->sess = fresh;
++    }
++    mtx_unlock(&c->sess_mutex);
++    c->drained = false;
++    c->unit_base = 0;
++    for (unsigned i = 0; i < c->replay_count; i++) {
++        if (c->replay[i].unit_seq) {
++            c->unit_base = c->replay[i].unit_seq - 1;
++            break;
++        }
++    }
++    const unsigned units = c->replay_count;
++    mtx_unlock(&c->io_mutex);
++    tva_session_destroy(old ? old : fresh);
++    if (!old)
++        goto fail;
++
++    mtx_lock(&c->pend_mutex);
++    c->last_frame_unit = 0;
++    c->reorder_drain_sent = false;
++    c->av1_drain_sent = false;
++    mtx_unlock(&c->pend_mutex);
++    c->replayer_started = thrd_create(&c->replayer, tva_replay_thread, c) ==
++                          thrd_success;
++    if (!c->replayer_started)
++        goto fail;
++    c->recover_deadline_ns = os_time_get_nano() + TVA_RECOVER_FRAME_NS;
++    fprintf(stderr, "tva: decoder session lost; carrying on with a new one "
++            "(%s, %u units again, %.0f ms)\n",
++            c->cfg.want_software ? "CPU decoder" : "hardware decoder", units,
++            (double)(os_time_get_nano() - begin) / 1000000.0);
++    return true;
++
++fail:
++    mtx_lock(&c->io_mutex);
++    __atomic_store_n(&c->recovering, false, __ATOMIC_RELEASE);
++    tva_replay_clear(c);
++    mtx_unlock(&c->io_mutex);
++    return false;
++}
++
++/* A picture did not come out of the hardware decoder: it fell silent, or it
++ * went on without this one.  Hand the units since the last key picture to
++ * a new session and then to Android's CPU decoder, once per codec.  Returns false when that cannot be
++ * done; the picture is lost then.  Caller must not hold pend_mutex. */
++static bool
++tva_leave_hardware(struct tva_codec *c)
++{
++    bool left = false;
++
++    mtx_lock(&c->io_mutex);
++    if (!c->recovering && !c->cfg.want_software &&
++        !__atomic_load_n(&c->prefer_software, __ATOMIC_ACQUIRE) &&
++        tva_replay_usable(c)) {
++        /* The CPU decoder for H.264 is a last resort (tva_stand_in_locked()):
++         * open the hardware decoder once more first. */
++        if (c->cfg.codec == CODEC_H264 && !c->hardware_again)
++            c->hardware_again = true;
++        else
++            __atomic_store_n(&c->prefer_software, true, __ATOMIC_RELEASE);
++        __atomic_store_n(&c->recovering, true, __ATOMIC_RELEASE);
++        tva_session_cancel(c->sess);
++        left = true;
++    }
++    mtx_unlock(&c->io_mutex);
++    return left;
++}
++
++/* Android's CPU decoder for H.264 hands a picture out only when two more have
++ * come in, whatever the parameter sets say.  A client that waits for the
++ * picture it has just sent - Chrome, with its few surfaces - sends none, and
++ * both would stand still.  So this one case gives up exactness: the latest
++ * decoded picture that is shown before the wanted one stands in for it.  Motion
++ * is coarser; the video and its sound go on. */
++#define TVA_STAND_IN_NS 12000000ull
++
++static bool
++tva_may_stand_in(struct tva_codec *c)
++{
++    return c->cfg.codec == CODEC_H264 && !c->encoder &&
++           __atomic_load_n(&c->cfg.want_software, __ATOMIC_ACQUIRE);
++}
++
++/* Caller must hold pend_mutex. */
++static void
++tva_keep_frame_locked(struct tva_codec *c, const struct tva_frame *f)
++{
++    if (!tva_may_stand_in(c) || !f->unit_seq || !f->data || !f->size)
++        return;
++    struct tva_kept_frame *k = &c->keep[c->keep_next];
++    if (k->pic.staging_size != f->size) {
++        free(k->pic.staging);
++        k->pic.staging = malloc(f->size);
++        k->pic.staging_size = k->pic.staging ? f->size : 0;
++        if (!k->pic.staging)
++            return;
++    }
++    memcpy(k->pic.staging, f->data, f->size);
++    k->pic.frame_width = f->width;
++    k->pic.frame_height = f->height;
++    k->pic.stride = f->stride;
++    k->pic.slice_height = f->slice_height;
++    k->pic.crop_left = f->crop_left;
++    k->pic.crop_top = f->crop_top;
++    k->pic.crop_right = f->crop_right;
++    k->pic.crop_bottom = f->crop_bottom;
++    k->pic.unit_seq = f->unit_seq;
++    k->order = c->unit_order[f->unit_seq % ARRAY_SIZE(c->unit_order)];
++    c->keep_next = (c->keep_next + 1) % TVA_KEEP_FRAMES;
++}
++
++/* Fill p from a kept picture.  Caller must hold pend_mutex. */
++static bool
++tva_stand_in_locked(struct tva_codec *c, struct tva_pending *p)
++{
++    if (!tva_may_stand_in(c) || !p->unit_seq)
++        return false;
++    const int64_t order = c->unit_order[p->unit_seq % ARRAY_SIZE(c->unit_order)];
++    const struct tva_kept_frame *best = NULL;
++    uint32_t newest = 0;
++    for (unsigned i = 0; i < TVA_KEEP_FRAMES; i++) {
++        const struct tva_kept_frame *k = &c->keep[i];
++        if (!k->pic.staging)
++            continue;
++        newest = MAX2(newest, k->pic.unit_seq);
++        if (!best || (k->order <= order ? best->order > order ||
++                                          k->order > best->order
++                                        : best->order > order &&
++                                          k->order < best->order))
++            best = k;
++    }
++    /* A decoder that is merely slow is waited for as usual. */
++    if (!best || p->unit_seq > newest + TVA_KEEP_FRAMES)
++        return false;
++    uint8_t *copy = malloc(best->pic.staging_size);
++    if (!copy)
++        return false;
++    memcpy(copy, best->pic.staging, best->pic.staging_size);
++    p->staging = copy;
++    p->staging_size = best->pic.staging_size;
++    p->frame_width = best->pic.frame_width;
++    p->frame_height = best->pic.frame_height;
++    p->stride = best->pic.stride;
++    p->slice_height = best->pic.slice_height;
++    p->crop_left = best->pic.crop_left;
++    p->crop_top = best->pic.crop_top;
++    p->crop_right = best->pic.crop_right;
++    p->crop_bottom = best->pic.crop_bottom;
++    p->ready = true;
++    TVA_TRACE("unit=%u shows unit=%u", p->unit_seq, best->pic.unit_seq);
++    return true;
++}
++
+ /* ---------------------------- reader thread */
+ /*
+  * The reader thread moves frames from the session into pending staging
+@@ -2696,21 +3224,30 @@ tva_reader_thread(void *param)
+ 
+         struct tva_frame f;
+         int r = tva_session_next_frame(c->sess, &f, 200);
+-        if (r == TVA_ERR_TIMEOUT)
+-            continue;
+-        if (r == TVA_EOS) {
++        if (r == TVA_ERR_TIMEOUT) {
++            /* After a recovery a silent session counts as another loss. */
++            if (!c->recover_deadline_ns ||
++                os_time_get_nano() < c->recover_deadline_ns)
++                continue;
+             mtx_lock(&c->pend_mutex);
+-            tva_mark_broken_locked(c);
++            const bool waiting = c->pend_count > 0;
+             mtx_unlock(&c->pend_mutex);
+-            break;
++            if (!waiting) {
++                c->recover_deadline_ns = 0;
++                continue;
++            }
+         }
+-        if (r < 0) {
++        if (r != TVA_OK && !c->encoder && tva_recover(c))
++            continue;
++        if (r != TVA_OK) {
+             mtx_lock(&c->pend_mutex);
+             tva_mark_broken_locked(c);
+             mtx_unlock(&c->pend_mutex);
+             break;
+         }
+ 
++        if (f.unit_seq)
++            f.unit_seq += c->unit_base;
+         TVA_TRACE("reader frame unit=%u size=%zu slot=%d", f.unit_seq,
+                   f.size, f.shm_slot);
+         if (getenv("DMD_VA_PROBE") && f.data && f.size >= 1920u * 1088u) {
+@@ -2724,11 +3261,23 @@ tva_reader_thread(void *param)
+          * indices fall back to the oldest waiting entry for old peers. */
+         mtx_lock(&c->pend_mutex);
+         struct tva_pending *p = tva_pend_find_locked(c, f.unit_seq);
++        tva_keep_frame_locked(c, &f);
+         if (!p || p->ready) {
++            if (!c->recover_deadline_ns && tva_may_stand_in(c))
++                c->frames_done++;     /* late, but the decoder works */
++            if (c->recover_deadline_ns) {
++                /* The new session is still working through the log. */
++                const uint64_t now = os_time_get_nano();
++                __atomic_store_n(&c->replay_frame_ns, now, __ATOMIC_RELEASE);
++                c->recover_deadline_ns = now + TVA_RECOVER_FRAME_NS;
++            }
+             mtx_unlock(&c->pend_mutex);
+             tva_session_release_frame(c->sess, &f);
+             continue;
+         }
++        c->recover_deadline_ns = 0;
++        c->last_frame_ns = os_time_get_nano();
++        c->last_frame_unit = MAX2(c->last_frame_unit, p->unit_seq);
+         p->frame_width = f.width;
+         p->frame_height = f.height;
+         p->stride = f.stride;
+@@ -2862,6 +3411,7 @@ tva_build_h264_sps(enum pipe_video_profile profile,
+                    const struct pipe_h264_sps *sps, unsigned max_refs,
+                    unsigned level_idc,
+                    unsigned visible_width, unsigned visible_height,
++                   bool reorder,
+                    uint8_t **out)
+ {
+     struct tva_bw w = {0};
+@@ -2989,13 +3539,38 @@ tva_build_h264_sps(enum pipe_video_profile profile,
+     tva_bw_ue(&w, 0);                    /* max_bits_per_mb_denom */
+     tva_bw_ue(&w, 11);                   /* log2_max_mv_length_horizontal */
+     tva_bw_ue(&w, 11);                   /* log2_max_mv_length_vertical */
+-    tva_bw_ue(&w, max_refs > 2 ? 2 : 0); /* max_num_reorder_frames */
++    tva_bw_ue(&w, reorder && max_refs > 2 ? 2 : 0); /* max_num_reorder_frames */
+     tva_bw_ue(&w, max_refs ? max_refs : 1); /* max_dec_frame_buffering */
+     tva_bw_rbsp_trailing(&w);
+     *out = w.buf;
+     return w.len;
+ }
+ 
++/* c->csd_alt = head + start code + sps + tail.  Without memory there is none,
++ * and the CPU decoder gets the ordinary parameter sets. */
++static void
++tva_set_csd_alt(struct tva_codec *c, const uint8_t *head, size_t head_len,
++                const uint8_t *sps, size_t sps_len,
++                const uint8_t *tail, size_t tail_len)
++{
++    static const uint8_t sc[4] = { 0, 0, 0, 1 };
++    const size_t len = head_len + 4 + sps_len + tail_len;
++    uint8_t *buf = sps_len ? malloc(len) : NULL;
++
++    if (buf) {
++        if (head_len)
++            memcpy(buf, head, head_len);
++        memcpy(buf + head_len, sc, 4);
++        memcpy(buf + head_len + 4, sps, sps_len);
++        memcpy(buf + head_len + 4 + sps_len, tail, tail_len);
++    }
++    mtx_lock(&c->io_mutex);
++    free(c->csd_alt);
++    c->csd_alt = buf;
++    c->csd_alt_len = buf ? len : 0;
++    mtx_unlock(&c->io_mutex);
++}
++
+ /* PPS NALU: nal_ref_idc=3, type=8 */
+ static size_t
+ tva_build_h264_pps(enum pipe_video_profile profile,
+@@ -3368,7 +3943,7 @@ static size_t
+ tva_build_h265_sps(const struct pipe_h265_sps *sps,
+                    enum pipe_video_profile profile,
+                    unsigned max_sub_layers,
+-                   const struct tva_h265_rps *rps,
++                   const struct tva_h265_rps *rps, bool reorder,
+                    uint8_t **out)
+ {
+     struct tva_bw w = {0};
+@@ -3391,7 +3966,7 @@ tva_build_h265_sps(const struct pipe_h265_sps *sps,
+     tva_bw_ue(&w, sps->log2_max_pic_order_cnt_lsb_minus4);
+     tva_bw_put(&w, 1, 0);                /* sub_layer_ordering_info_present */
+     tva_bw_ue(&w, sps->sps_max_dec_pic_buffering_minus1);
+-    tva_bw_ue(&w, tva_h265_reorder_pics(sps));
++    tva_bw_ue(&w, reorder ? tva_h265_reorder_pics(sps) : 0);
+     tva_bw_ue(&w, 0);                    /* sps_max_latency_increase_plus1 */
+     tva_bw_ue(&w, sps->log2_min_luma_coding_block_size_minus3);
+     tva_bw_ue(&w, sps->log2_diff_max_min_luma_coding_block_size);
+@@ -3919,6 +4494,13 @@ tva_av1_to_va_picture(const struct pipe_av1_picture_desc *src,
+      * 10-bit stream written into an 8-bit surface. */
+     if (p->bit_depth_idx != 0)
+         return false;
++    /* Pocketop: these index tables of eight slots further on. */
++    if (p->primary_ref_frame > 7 || p->cdef_bits > 3 ||
++        p->order_hint_bits_minus_1 > 7)
++        return false;
++    for (unsigned i = 0; i < 7; i++)
++        if (p->ref_frame_idx[i] > 7)
++            return false;
+ 
+     for (unsigned i = 0; i < 7; i++) {
+         dst->wm[i].wmtype = p->wm[i].wmtype;
+@@ -4420,6 +5002,8 @@ tva_av1_send_picture(struct tva_codec *c, struct tva_av1_picture *pic,
+               (unsigned)c->next_unit + 1,
+               pic->picture.pic_info_fields.bits.show_frame, as_hidden,
+               pic->refresh_frame_flags);
++    c->av1_unit_key = pic->picture.pic_info_fields.bits.frame_type == 0 &&
++                      pic->picture.pic_info_fields.bits.show_frame;
+     if (tva_send_unit(c, unit, unit_len) != TVA_OK) {
+         debug_printf("tva: AV1 picture send failed: %s\n",
+                      tva_session_last_error(c->sess));
+@@ -4697,8 +5281,16 @@ tva_codec_end_frame(struct pipe_video_codec *codec,
+                                                          c->base.max_references,
+                                                          c->base.level,
+                                                          c->base.width,
+-                                                         c->base.height,
++                                                         c->base.height, true,
+                                                          &sps_rbsp);
++                uint8_t *sps_alt = NULL;
++                size_t sps_alt_len = tva_build_h264_sps(c->base.profile,
++                                                        h264->pps->sps,
++                                                        c->base.max_references,
++                                                        c->base.level,
++                                                        c->base.width,
++                                                        c->base.height, false,
++                                                        &sps_alt);
+                 size_t pps_rbsp_len = tva_build_h264_pps(c->base.profile,
+                                                          h264->pps,
+                                                          c->h264_pps_l0_default,
+@@ -4708,6 +5300,7 @@ tva_codec_end_frame(struct pipe_video_codec *codec,
+                     debug_printf("tva: CSD synthesis failed\n");
+                     free(sps_rbsp);
+                     free(pps_rbsp);
++                    free(sps_alt);
+                     tva_mark_broken(c);
+                     return -1;
+                 }
+@@ -4717,6 +5310,7 @@ tva_codec_end_frame(struct pipe_video_codec *codec,
+                 uint8_t *pps_buf = malloc(pps_len);
+                 if (!sps_buf || !pps_buf) {
+                     free(sps_buf); free(pps_buf); free(sps_rbsp); free(pps_rbsp);
++                    free(sps_alt);
+                     tva_mark_broken(c);
+                     return -1;
+                 }
+@@ -4727,6 +5321,10 @@ tva_codec_end_frame(struct pipe_video_codec *codec,
+                 free(sps_rbsp);
+                 free(pps_rbsp);
+ 
++                tva_set_csd_alt(c, NULL, 0, sps_alt, sps_alt_len,
++                                pps_buf, pps_len);
++                free(sps_alt);
++
+                 size_t nlen = sps_len + pps_len;
+                 uint8_t *csd = malloc(nlen);
+                 if (!csd) {
+@@ -4744,7 +5342,9 @@ tva_codec_end_frame(struct pipe_video_codec *codec,
+                     c->csd = csd;
+                     c->csd_len = nlen;
+                     csd = NULL;
+-                    int rc1 = tva_send_unit(c, sps_buf, sps_len);
++                    int rc1 = tva_send_unit_alt(c, sps_buf, sps_len, c->csd_alt,
++                                                c->csd_alt_len ?
++                                                c->csd_alt_len - pps_len : 0);
+                     int rc2 = rc1 == TVA_OK
+                               ? tva_send_unit(c, pps_buf, pps_len)
+                               : rc1;
+@@ -4815,13 +5415,19 @@ tva_codec_end_frame(struct pipe_video_codec *codec,
+                 size_t sps_nalu_len =
+                     tva_build_h265_sps(sps, c->base.profile,
+                                        c->hevc_max_sub_layers,
+-                                       c->hevc_rps, &sps_nalu);
++                                       c->hevc_rps, true, &sps_nalu);
++                uint8_t *sps_alt = NULL;
++                size_t sps_alt_len =
++                    tva_build_h265_sps(sps, c->base.profile,
++                                       c->hevc_max_sub_layers,
++                                       c->hevc_rps, false, &sps_alt);
+                 size_t pps_nalu_len = tva_build_h265_pps(h265->pps, &pps_nalu);
+                 if (!vps_nalu_len || !sps_nalu_len || !pps_nalu_len) {
+                     debug_printf("tva: HEVC CSD synthesis failed\n");
+                     free(vps_nalu);
+                     free(sps_nalu);
+                     free(pps_nalu);
++                    free(sps_alt);
+                     tva_mark_broken(c);
+                     return -1;
+                 }
+@@ -4835,6 +5441,7 @@ tva_codec_end_frame(struct pipe_video_codec *codec,
+                     free(vps_nalu);
+                     free(sps_nalu);
+                     free(pps_nalu);
++                    free(sps_alt);
+                     tva_mark_broken(c);
+                     return -1;
+                 }
+@@ -4845,6 +5452,9 @@ tva_codec_end_frame(struct pipe_video_codec *codec,
+                 memcpy(csd + vps_len + sps_len, sc, 4);
+                 memcpy(csd + vps_len + sps_len + 4,
+                        pps_nalu, pps_nalu_len);
++                tva_set_csd_alt(c, csd, vps_len, sps_alt, sps_alt_len,
++                                csd + vps_len + sps_len, pps_len);
++                free(sps_alt);
+ 
+                 if (!c->csd || c->csd_len != nlen ||
+                     memcmp(c->csd, csd, nlen)) {
+@@ -4856,8 +5466,12 @@ tva_codec_end_frame(struct pipe_video_codec *codec,
+                     int rc = tva_send_unit(c,
+                                                     c->csd, vps_len);
+                     if (rc == TVA_OK)
+-                        rc = tva_send_unit(c,
+-                                                    c->csd + vps_len, sps_len);
++                        rc = tva_send_unit_alt(c, c->csd + vps_len, sps_len,
++                                               c->csd_alt ? c->csd_alt + vps_len
++                                                          : NULL,
++                                               c->csd_alt_len ?
++                                               c->csd_alt_len - vps_len -
++                                               pps_len : 0);
+                     if (rc == TVA_OK)
+                         rc = tva_send_unit(c,
+                                                     c->csd + vps_len + sps_len,
+@@ -4947,7 +5561,17 @@ hevc_csd_done:
+                 tva_mark_broken(c);
+                 return -1;
+             }
++            const struct pipe_h264_picture_desc *h264_pic =
++                (const struct pipe_h264_picture_desc *)picture;
+             mtx_lock(&c->pend_mutex);
++            if (format == PIPE_VIDEO_FORMAT_MPEG4_AVC && h264_pic) {
++                if (tva_unit_is_key(c, c->acc, c->acc_len))
++                    c->order_epoch += INT64_C(1) << 32;
++                c->unit_order[picture_unit % ARRAY_SIZE(c->unit_order)] =
++                    c->order_epoch +
++                    MIN2(h264_pic->field_order_cnt[0],
++                         h264_pic->field_order_cnt[1]);
++            }
+             pending = tva_pend_reserve_locked(c, picture_unit, target, fence);
+             mtx_unlock(&c->pend_mutex);
+             if (!pending) {
+@@ -5335,7 +5959,7 @@ tva_codec_fence_wait(struct pipe_video_codec *codec,
+     mtx_lock(&c->pend_mutex);
+     const uint64_t frames_at_start = c->frames_done;
+     const uint64_t idle_ns = (uint64_t)tva_reorder_drain_idle_ms() * 1000000ull;
+-    const uint64_t queued_start_ns = os_time_get_nano();
++    uint64_t queued_start_ns = os_time_get_nano();
+     while (fence->queued && !c->broken) {
+         if (!infinite && timeout == 0) {
+             mtx_unlock(&c->pend_mutex);
+@@ -5346,13 +5970,16 @@ tva_codec_fence_wait(struct pipe_video_codec *codec,
+             mtx_unlock(&c->pend_mutex);
+             return 0;
+         }
++        if (__atomic_load_n(&c->recovering, __ATOMIC_ACQUIRE))
++            queued_start_ns = now;     /* idle time does not count here */
+         /* A unit this codec queues instead of submitting it (HEVC's RPS
+          * bootstrap) is submitted by a later picture.  If the session has
+          * produced no frame at all since this wait began, that picture is not
+          * coming either, and the client cannot see the difference between a
+          * unit that waits and a decoder that hangs. */
+-        if (c->frames_done == frames_at_start &&
+-            now - queued_start_ns >= idle_ns) {
++        if ((c->frames_done == frames_at_start &&
++             now - queued_start_ns >= idle_ns) ||
++            now - queued_start_ns >= TVA_WAIT_MAX_NS) {
+             TVA_TRACE("queued fence idle=%.3f ms; not submitted, giving up",
+                       (double)(now - queued_start_ns) / 1000000.0);
+             fence->failed = true;
+@@ -5379,7 +6006,7 @@ tva_codec_fence_wait(struct pipe_video_codec *codec,
+         return 1;
+     }
+     p->waiters++;
+-    const uint64_t wait_start_ns = os_time_get_nano();
++    uint64_t wait_start_ns = os_time_get_nano();
+     const uint64_t drain_after_ns = (uint64_t)tva_av1_drain_idle_ms() * 1000000ull;
+     bool drain_attempted = false;
+     while (!p->ready) {
+@@ -5393,6 +6020,12 @@ tva_codec_fence_wait(struct pipe_video_codec *codec,
+             break;
+         }
+ 
++        if (__atomic_load_n(&c->recovering, __ATOMIC_ACQUIRE))
++            wait_start_ns = now;       /* the reader bounds a recovery itself */
++        wait_start_ns = MAX2(wait_start_ns,
++                             __atomic_load_n(&c->replay_frame_ns,
++                                             __ATOMIC_ACQUIRE));
++
+         /* A decoder that has answered no unit with a frame, while the client
+          * has sent nothing new for TVA_AV1_FIRST_FRAME_WAIT_MS, is not
+          * decoding this stream: it dropped the access units.  Fail the session
+@@ -5439,6 +6072,13 @@ tva_codec_fence_wait(struct pipe_video_codec *codec,
+             continue;
+         }
+ 
++        /* Only when nothing is being sent again: then this wait really is for
++         * a picture the decoder holds back. */
++        if (now - wait_start_ns >= TVA_STAND_IN_NS &&
++            !__atomic_load_n(&c->recovering, __ATOMIC_ACQUIRE) &&
++            tva_stand_in_locked(c, p))
++            break;
++
+         /* H.264 and HEVC decoders can retain a terminal reordered picture
+          * even after the last access unit has been submitted.  There is no
+          * VA-API flush operation for the frontend to call, so release the
+@@ -5451,8 +6091,15 @@ tva_codec_fence_wait(struct pipe_video_codec *codec,
+             u_reduce_video_profile(c->base.profile);
+         const bool reordered = format == PIPE_VIDEO_FORMAT_MPEG4_AVC ||
+                                format == PIPE_VIDEO_FORMAT_HEVC;
+-        if (reordered && p->unit_seq + 1 >= c->next_unit &&
+-            now - wait_start_ns >= idle_ns && !c->reorder_drain_sent) {
++        /* Pocketop: Android's CPU decoder answers in display order and holds
++         * the last pictures back until more come; the client is waiting here,
++         * so none will.  A drain is safe for any unit: what follows it goes to
++         * a new session (tva_send_unit(), `drained`). */
++        const bool held_back = __atomic_load_n(&c->cfg.want_software,
++                                               __ATOMIC_ACQUIRE);
++        if (reordered && (held_back || p->unit_seq + 1 >= c->next_unit) &&
++            now - wait_start_ns >= (held_back ? TVA_SW_TAIL_NS : idle_ns) &&
++            !c->reorder_drain_sent) {
+             c->reorder_drain_sent = true;
+             TVA_TRACE("terminal reordered fence unit=%u idle=%.3f ms; "
+                       "sending drain", p->unit_seq,
+@@ -5480,19 +6127,19 @@ tva_codec_fence_wait(struct pipe_video_codec *codec,
+          * arrive; if the session has still produced no frame at all since this
+          * wait began, this picture is not going to arrive - fail it and let the
+          * client fall back to software. */
+-        if (c->frames_done == frames_at_start &&
+-            now - wait_start_ns >= (drain_attempted ? 2 : 1) * idle_ns) {
+-            TVA_TRACE("fence unit=%u idle=%.3f ms, no frame since the wait "
+-                      "began; giving up", p->unit_seq,
+-                      (double)(now - wait_start_ns) / 1000000.0);
+-            p->ready = true;
+-            p->failed = true;
+-            u_cnd_monotonic_broadcast(&c->pend_cond);
++        if (tva_pend_lost_locked(c, p, wait_start_ns,
++                                 (drain_attempted ? 2 : 1) * idle_ns, now)) {
++            if (tva_pend_give_up_locked(c, p, wait_start_ns)) {
++                wait_start_ns = os_time_get_nano();
++                drain_attempted = false;
++                continue;
++            }
+             ret = 0;
+             break;
+         }
+-        uint64_t wake_ns = infinite ? now + 200000000ull :
+-                           MIN2(deadline_ns, now + 200000000ull);
++        const uint64_t nap_ns = tva_may_stand_in(c) ? 4000000ull : 200000000ull;
++        uint64_t wake_ns = infinite ? now + nap_ns :
++                           MIN2(deadline_ns, now + nap_ns);
+         struct timespec ts;
+         timespec_from_nsec(&ts, wake_ns);
+         u_cnd_monotonic_timedwait(&c->pend_cond, &c->pend_mutex, &ts);
+@@ -5595,14 +6242,17 @@ tva_codec_destroy(struct pipe_video_codec *codec)
+     struct tva_codec *c = tva_codec(codec);
+ 
+     mtx_lock(&c->pend_mutex);
+-    c->quitting = true;
++    __atomic_store_n(&c->quitting, true, __ATOMIC_RELEASE);
+     c->broken = true;
+     tva_fail_pending_locked(c);
+     u_cnd_monotonic_broadcast(&c->pend_cond);
+     mtx_unlock(&c->pend_mutex);
++    mtx_lock(&c->sess_mutex);
+     tva_session_cancel(c->sess);
++    mtx_unlock(&c->sess_mutex);
+     if (c->reader_started)
+         thrd_join(c->reader, NULL);
++    tva_replay_join(c);
+     mtx_lock(&c->pend_mutex);
+     while (c->pend_count)
+         tva_pend_pop_locked(c);
+@@ -5623,8 +6273,14 @@ tva_codec_destroy(struct pipe_video_codec *codec)
+     u_cnd_monotonic_destroy(&c->pend_cond);
+     TVA_TRACE("codec destroy: %llu units, %llu frames", (unsigned long long)c->next_unit, (unsigned long long)c->frames_done);
+     tva_session_destroy(c->sess);
++    tva_replay_clear(c);
++    free(c->replay);
++    for (unsigned i = 0; i < TVA_KEEP_FRAMES; i++)
++        free(c->keep[i].pic.staging);
++    mtx_destroy(&c->sess_mutex);
+     free(c->encode_packet);
+     free(c->csd);
++    free(c->csd_alt);
+     free(c->acc);
+     FREE(c);
+ }
+@@ -5657,7 +6313,7 @@ tva_bridge_finish_decode(struct pipe_video_codec *codec)
+      * after context destruction, so a reversible drain is safe here. Reader
+      * staging and all Gallium copies remain on their original threads. */
+     if (drain) {
+-        int drain_ret = tva_session_drain(c->sess);
++        int drain_ret = tva_send_drain(c);
+         if (drain_ret != TVA_OK) {
+         tva_mark_broken(c);
+         return;
+@@ -5833,12 +6489,15 @@ tva_pipe_create_video_codec(struct pipe_context *context,
+      * short decoder bursts while fence recycling still protects old surfaces. */
+     c->strict_pending = codec_id == CODEC_AV1 && tva_av1_strict_pending();
+ 
++    c->cfg = cfg;
++    mtx_init(&c->sess_mutex, mtx_plain);
+     mtx_init(&c->io_mutex, mtx_plain);
+     mtx_init(&c->av1_mutex, mtx_plain);
+     mtx_init(&c->pend_mutex, mtx_plain);
+     if (u_cnd_monotonic_init(&c->pend_cond) != thrd_success) {
+         tva_session_destroy(c->sess);
+         free(c->csd);
++        free(c->csd_alt);
+         free(c->acc);
+         mtx_destroy(&c->io_mutex);
+         mtx_destroy(&c->av1_mutex);
+diff --git a/src/gallium/frontends/va/tva_client.c b/src/gallium/frontends/va/tva_client.c
+index f272fea..774c8b6 100644
+--- a/src/gallium/frontends/va/tva_client.c
++++ b/src/gallium/frontends/va/tva_client.c
+@@ -387,6 +387,18 @@ static int shm_attach(struct tva_session *s, const char *name)
+         return -1;
+     }
+ 
++    /* Pocketop: the pool must really be as long as the daemon says and must
++     * stay so, or reading a frame raises SIGBUS in the browser's GPU process. */
++    struct stat pool;
++    int seals = fcntl(mfd, F_GET_SEALS);
++    if (fstat(mfd, &pool) != 0 || pool.st_size < 0 ||
++        (uint64_t)pool.st_size < (uint64_t)total ||
++        seals < 0 || !(seals & F_SEAL_SHRINK)) {
++        tva_c_log(s, "shared memory is shorter than announced or not sealed");
++        close(mfd);
++        return -1;
++    }
++
+     void *base = mmap(NULL, total, PROT_READ | PROT_WRITE, MAP_SHARED, mfd, 0);
+     close(mfd);                     /* fd no longer needed after mmap */
+     if (base == MAP_FAILED) {
+@@ -512,8 +524,9 @@ static int do_handshake(struct tva_session *s,
+     hello[2] = htonl((uint32_t)cfg->codec);
+     hello[3] = htonl((uint32_t)cfg->width);
+     hello[4] = htonl((uint32_t)cfg->height);
+-    hello[5] = htonl(cfg->want_shm ? (uint32_t)XFER_SHM
+-                                   : (uint32_t)XFER_INLINE);
++    hello[5] = htonl((cfg->want_shm ? (uint32_t)XFER_SHM
++                                    : (uint32_t)XFER_INLINE) |
++                     (cfg->want_software ? TVA_XFER_SOFTWARE : 0u));
+     hello[6] = htonl(cfg->bitrate);
+     hello[7] = htonl(cfg->fps_num);
+     hello[8] = htonl(cfg->fps_den);
+@@ -690,6 +703,26 @@ const char *tva_default_endpoint(char *buf, size_t bufsz)
+     return buf;
+ }
+ 
++int tva_daemon_reachable(void)
++{
++    char buf[300];
++    const char *path = tva_default_endpoint(buf, sizeof(buf));
++    struct sockaddr_un ua;
++    memset(&ua, 0, sizeof(ua));
++    ua.sun_family = AF_UNIX;
++    if (!path || strlen(path) >= sizeof(ua.sun_path))
++        return 0;
++    memcpy(ua.sun_path, path, strlen(path));
++    int fd = socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC | SOCK_NONBLOCK, 0);
++    if (fd < 0)
++        return 0;
++    /* EAGAIN: listening, with a full queue. */
++    const int ok = connect(fd, (struct sockaddr *)&ua, sizeof(ua)) == 0 ||
++                   errno == EAGAIN;
++    close(fd);
++    return ok;
++}
++
+ int tva_format_display_width(const struct tva_format *fmt)
+ {
+     if (!fmt || !fmt->valid)
+diff --git a/src/gallium/frontends/va/tva_client.h b/src/gallium/frontends/va/tva_client.h
+index 9904d30..4f8e713 100644
+--- a/src/gallium/frontends/va/tva_client.h
++++ b/src/gallium/frontends/va/tva_client.h
+@@ -95,6 +95,9 @@ enum {
+ #define TVA_SHM_ATTACH_MS  1500
+ 
+ /* ------------------------------------------------------------ configuration */
++/* Pocketop: bit in the handshake's transport word, understood by our daemon. */
++#define TVA_XFER_SOFTWARE 0x100u
++
+ struct tva_session_config {
+     /* Path of the Unix socket to connect to.  NULL = use the default
+      * resolution (tva_default_endpoint()). */
+@@ -106,6 +109,7 @@ struct tva_session_config {
+     uint32_t fps_num;            /* encoder input frame rate; 0 = 30/1 */
+     uint32_t fps_den;
+     int      want_shm;          /* non-0 = request SHM (daemon may downgrade) */
++    int      want_software;     /* Pocketop: non-0 = ask for Android's own CPU decoder */
+     int      connect_timeout_ms;/* <=0 = TVA_DEF_CONNECT_MS */
+     int      io_timeout_ms;     /* <=0 = TVA_DEF_IO_MS */
+ };
+@@ -126,6 +130,9 @@ void tva_session_config_defaults(struct tva_session_config *cfg);
+  */
+ const char *tva_default_endpoint(char *buf, size_t bufsz);
+ 
++/* Pocketop: is a daemon listening?  Connects and closes; no handshake. */
++int tva_daemon_reachable(void);
++
+ /* ------------------------------------------------------------ error detail */
+ struct tva_error {
+     int  code;              /* TVA_ERR_* */

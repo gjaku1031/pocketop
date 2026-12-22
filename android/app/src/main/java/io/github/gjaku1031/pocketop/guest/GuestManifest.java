@@ -62,6 +62,14 @@ public final class GuestManifest {
             new Pin("kwin-wayland_" + KwinUpdate.PACK, DROIDDECK_RC7 + "kwin-wayland_6.6.7-0ubuntu0.1+droiddeck1_arm64.deb",
                     "06f13f8cf1466d00411138d2995ae1974e2817d26d1cea3a3d3c5693c07df4e3", 448770L)};
 
+    /**
+     * 우분투 영상을 폰의 하드웨어 해독기로 푸는 부품 (ADR-0085): VA-API 드라이버와 데몬 한 벌. 우리가 짓는다 (tools/video-decode-build/build.sh).
+     * 이름이 게스트의 폴더 이름이다 ({@link VideoDecode}): 속이 바뀌면 이름의 수를 올린다
+     */
+    static final Pin VIDEO_DECODE = new Pin("video-decode-1",
+            "https://github.com/gjaku1031/pocketop/releases/download/video-decode-1/video-decode-1.zip",
+            "d9979b6c7238eb41f5a7669bc0e34fb7622597db3435498b3e39f408eeb35ff0", 4_226_613);
+
     /** 1단계가 받는 양 (base 35 MB + apt 로 채우는 것). 모바일 데이터면 시작 전에 보이고 묻는다 */
     public static final long STAGE1_DOWNLOAD = 100L << 20;
     /** 1단계에 필요한 빈 공간 (받는 것 약 90 MB + 설치 뒤 약 350 MB, 여유 포함) */

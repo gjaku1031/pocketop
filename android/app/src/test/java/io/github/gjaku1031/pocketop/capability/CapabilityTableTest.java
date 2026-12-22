@@ -14,7 +14,7 @@ import org.junit.jupiter.api.Test;
 /** 기기 능력표 (#20) */
 class CapabilityTableTest {
     /** 노트20 울트라 (안드로이드 13) 에서 앱이 읽는 것: PRD 13장의 실측 */
-    private static final Readings NOTE20 = new Readings(Found.NO, Found.UNKNOWN, Found.YES, true, true, true, true, true);
+    private static final Readings NOTE20 = new Readings(Found.NO, Found.UNKNOWN, Found.YES, true, true, true, true, false, true);
 
     private static State state(Readings r, Capability c) { return CapabilityTable.of(r).get(c).state(); }
 
@@ -35,7 +35,7 @@ class CapabilityTableTest {
     }
 
     @Test void 퀄컴이_아니면_셸에_묻지_않아도_고주사율은_안_된다() {
-        Readings other = new Readings(Found.NO, Found.UNKNOWN, Found.NO, false, false, true, true, true);
+        Readings other = new Readings(Found.NO, Found.UNKNOWN, Found.NO, false, false, true, true, false, true);
         assertEquals(State.NO, state(other, Capability.PLUG_HZ));
         assertEquals(State.NO, state(other, Capability.GPU));
         assertEquals(State.YES, state(other, Capability.NO_DEX));
@@ -62,6 +62,13 @@ class CapabilityTableTest {
         assertEquals(Capability.MONITOR_PACING, PocketopSettings.needs(PocketopSettings.PACESETTER));
         assertEquals(Capability.PLUG_HZ, PocketopSettings.needs(PocketopSettings.MONITOR_HZ));
         assertNull(PocketopSettings.needs(PocketopSettings.MOUSE_SPEED));
+    }
+
+    @Test void 영상_해독은_확인한_모델에서만_된다() {
+        assertEquals(State.NO, state(NOTE20, Capability.VIDEO_DECODE));
+        assertEquals(Capability.VIDEO_DECODE, PocketopSettings.needs(PocketopSettings.VIDEO_DECODE));
+        assertTrue(CapabilityTable.videoDecode("SM-S928N"));
+        assertFalse(CapabilityTable.videoDecode("SM-N986N"), "앱을 확인한 폰이라도 해독기는 따로 확인한다");
     }
 
     @Test void 확인된_기기는_모델_번호가_같을_때만() {

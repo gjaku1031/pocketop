@@ -33,6 +33,15 @@ pocketop_drm_version *drmGetVersion(int fd) {
   return fn ? fn(fd) : NULL;
 }
 
+/* 영상 해독 드라이버(VA-API, ADR-0085)가 여는 렌더 노드도 가짜라 libdrm 이 종류를 모른다: 렌더 노드라고 답한다 */
+int drmGetNodeTypeFromFd(int fd) {
+  if (is_kgsl(fd)) return 2; /* DRM_NODE_RENDER */
+  int (*fn)(int) = (int (*)(int))dlsym(RTLD_NEXT, "drmGetNodeTypeFromFd");
+  if (fn) return fn(fd);
+  errno = ENOSYS;
+  return -1;
+}
+
 /* Chrome 은 libdrm 을 자기 안에 정적으로 넣어서 drmGetVersion 을 가로챌 수 없다: 그 아래의
  * ioctl(DRM_IOCTL_VERSION) 을 KGSL fd 에 한해 직접 답한다 (커널 규약: 버퍼에 len 만큼 복사, len 은 실제 길이). */
 #include <stdarg.h>

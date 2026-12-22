@@ -972,6 +972,16 @@
     <string name="kwin_gave_up">Couldn’t update the desktop components after several tries. Using the current ones in this app version</string>
     <string name="kwin_wait_desktop">Desktop component update pending (desktop running)</string>
     <string name="kwin_busy">Desktop component update pending (another Ubuntu task running)</string>
+    <string name="job_name_video_decode">Video decoder parts</string>
+    <string name="video_decode_getting">Downloading video decoder parts</string>
+    <string name="video_decode_busy">Video decoder parts pending (another Ubuntu task running)</string>
+    <string name="video_decode_installing">Installing video decoder parts</string>
+    <string name="video_decode_failed">Couldn’t install the video decoder parts (%1$s). Videos decode on the CPU until the next try</string>
+    <string name="video_decode_off">Hardware video decoding is off</string>
+    <string name="video_decode_ready">Hardware video decoding is ready: applies from the next time the desktop opens</string>
+    <string name="video_decode_no_desktop">Hardware video decoding is on: waiting for the desktop to be installed</string>
+    <string name="cmd_video_decode_title">Hardware video decoding status</string>
+    <string name="cmd_video_decode_desc">Shows whether Ubuntu programs can decode video on the phone\'s hardware decoder: off, downloading, ready, or why not. Turn it on or off with settings set videoDecode on|off</string>
     <string name="install_finish_desktop">Finishing the desktop</string>
     <string name="install_gpu_empty">The GPU driver package (DD-Turnip) has no driver file. Update Pocketop</string>
     <string name="install_got">Downloaded: %1$s (%2$d B, sha256 checked)</string>
@@ -1129,6 +1139,7 @@
     <string name="capability_key_grab">Meta and Alt+Tab key capture</string>
     <string name="capability_no_dex">Monitor free of DeX</string>
     <string name="capability_gpu">GPU acceleration (Turnip)</string>
+    <string name="capability_video_decode">Hardware video decoding in Ubuntu</string>
     <string name="capability_wireless">Wireless debugging</string>
     <string name="capability_local_network">Local network</string>
     <string name="capability_keyboard_layout">Keyboard layout detection</string>
@@ -1148,6 +1159,8 @@
     <string name="capability_why_local_network">It can find and reach devices on the same network</string>
     <string name="capability_why_no_local_network">“Nearby devices” must be allowed in the phone’s app permissions</string>
     <string name="capability_why_no_wifi">no Wi-Fi</string>
+    <string name="capability_why_video_decode">tested on this model</string>
+    <string name="capability_why_no_video_decode">not tested on this model</string>
     <string name="capability_why_layouts">Android 13 or later</string>
     <string name="capability_why_no_layouts">needs Android 13</string>
     <string name="notice_dex_title">DeX took the monitor</string>
@@ -1707,6 +1720,10 @@
     <string name="cmd_appimage_remove_id">id shown by `appimage list`</string>
     <!-- 우분투에서 폰 파일 쓰기 (phonefiles, ADR-0078) -->
     <string name="setting_phone_files">Use phone files in Ubuntu</string>
+    <string name="setting_video_decode">Hardware video decoding in Ubuntu</string>
+    <string name="settings_video_decode_unable">Not tested on this phone</string>
+    <string name="settings_video_decode_waiting">Not ready yet: videos decode on the CPU</string>
+    <string name="settings_video_decode_sub">When on, Ubuntu programs that support it decode video on the phone\'s hardware decoder instead of the CPU. Downloads about 4 MB and applies the next time the desktop opens. Turning it off removes the parts.\n\nChrome-based browsers also need two launch options. See “Video decoding” in docs/UBUNTU.md on GitHub. Without them, browsers keep using the CPU.\n\nIf the hardware decoder stops during an H.264 video, some frames can repeat until the video ends</string>
     <string name="settings_phone_files_sub">When on, every program in Ubuntu can read, change and delete the files on your phone (downloads, photos, documents). They are in “Phone files” in the file manager, or /sdcard in the terminal. Applies when you reopen the desktop or open a new terminal.\n\nTurning it off finishes when you quit Pocketop and open it again. Until then, programs in Ubuntu can still read and delete phone files through links to them. To block access right away, turn off the file permission in Android settings › Apps › Pocketop › Permissions: Pocketop closes.\n\nFiles saved to /sdcard while this is off stay in Ubuntu, not on the phone, and are deleted when you reinstall Ubuntu</string>
     <string name="phone_files_is_ending">Turning off: quit Pocketop and open it again to finish. Until then, programs in Ubuntu can still read and delete phone files through links to them</string>
     <string name="phone_files_is_allowed">Not fully off: the Android file permission is still allowed, so programs in Ubuntu can read and delete phone files through links to them. Turn it off in Android settings › Apps › Pocketop › Permissions</string>

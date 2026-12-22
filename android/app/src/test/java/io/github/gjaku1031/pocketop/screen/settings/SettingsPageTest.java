@@ -25,7 +25,32 @@ import java.util.Map;
 class SettingsPageTest {
     private static Values values(Map<String, ?> stored, boolean dev, boolean skip) { return values(stored, dev, skip, SettingsPage.Connection.NONE); }
 
-    private static Values values(Map<String, ?> stored, boolean dev, boolean skip, SettingsPage.Connection c) { return new Values(stored, TermTheme.BUILT_IN, dev, skip, "0.1", "", c, SettingsUbuntu.Ubuntu.NONE); }
+    private static Values values(Map<String, ?> stored, boolean dev, boolean skip, SettingsPage.Connection c) { return values(stored, dev, skip, c, SettingsUbuntu.Ubuntu.NONE); }
+
+    private static Values values(Map<String, ?> stored, boolean dev, boolean skip, SettingsPage.Connection c, SettingsUbuntu.Ubuntu u) {
+        return new Values(stored, TermTheme.BUILT_IN, dev, skip, "0.1", "", c, u);
+    }
+
+    /** 데스크톱이 깔렸고 영상 하드웨어 해독을 확인한 폰 */
+    private static final SettingsUbuntu.Ubuntu VIDEO = video(true, null);
+
+    private static SettingsUbuntu.Ubuntu video(boolean can, String note) {
+        return new SettingsUbuntu.Ubuntu(true, "26.04.1", 1, false, true, true, true, null, false, null, null, "", null, can, note);
+    }
+
+    @Test void 영상_해독은_확인한_폰에서만_스위치이고_못_쓰는_동안_그렇다고_보인다() {
+        SettingsPage.Connection c = SettingsPage.Connection.NONE;
+        Row off = row("videoDecode", values(Map.of(), false, false, c, VIDEO));
+        assertFalse(off.on(), "기본은 끔");
+        assertEquals(SettingsPage.set("videoDecode", "on"), SettingsPage.press(off).args());
+        Row on = row("videoDecode", values(Map.of("videoDecode", "on"), false, false, c, video(true, "받는 중")));
+        assertEquals("준비 전: 영상은 CPU로 해독", on.sub());
+        assertTrue(on.info().startsWith("받는 중\n\n"), on.info());
+        Values other = values(Map.of("videoDecode", "on"), false, false, c, video(false, null));
+        assertEquals(null, row("videoDecode", other));
+        assertEquals(SettingsPage.Kind.INFO, row("video_decode_unable", other).kind());
+        assertEquals(null, row("video_decode_unable", values(Map.of(), false, false)), "데스크톱이 없으면 줄이 없다");
+    }
 
     private static Row row(String id, Values v) {
         for (Group g : Group.values()) for (Row r : SettingsPage.rows(g, v)) if (r.id().equals(id)) return r;
@@ -116,7 +141,7 @@ class SettingsPageTest {
     /** 설정 항목마다 사람이 바꿀 화면이 있어야 한다 (#31). 여기 적은 것은 다른 화면에 있다 */
     @Test void 설정_화면에_없는_항목은_까닭이_있다() {
         java.util.Set<String> elsewhere = java.util.Set.of(PocketopSettings.CAMERA_FACING, PocketopSettings.CAMERA_ORIENTATION, PocketopSettings.MIC_DEVICE);   // 데스크탑 페이지의 타일
-        Values v = values(Map.of(), false, false, new SettingsPage.Connection(Known.ON, Pairing.PAIRED, PacesetterStatus.APPLIED)).monitor(dell(120, 120));
+        Values v = values(Map.of(), false, false, new SettingsPage.Connection(Known.ON, Pairing.PAIRED, PacesetterStatus.APPLIED), VIDEO).monitor(dell(120, 120));
         for (PocketopSettings.Item i : PocketopSettings.ITEMS) {
             if (i.key.equals(PocketopSettings.WIRELESS_AUTO_OFF)) continue;   // 늘 하는 동작이라 화면이 없다, 명령으로만 (아래 시험)
             assertEquals(!elsewhere.contains(i.key), row(i.key, v) != null, i.key);
@@ -438,7 +463,7 @@ class SettingsPageTest {
             boolean ko = lang.equals("ko");
             for (SettingsPage.Connection c : List.of(PAIRED, SettingsPage.Connection.NONE, files(PhoneFilesSwitch.State.ENDING), files(PhoneFilesSwitch.State.ALLOWED), new SettingsPage.Connection(Known.ON, Pairing.NONE, PacesetterStatus.PAIRING),
                     new SettingsPage.Connection(Known.UNKNOWN, Pairing.PAIRED, PacesetterStatus.WIRELESS_UNKNOWN)))
-                for (SettingsUbuntu.Ubuntu u : List.of(UBUNTU, SettingsUbuntu.Ubuntu.NONE, busy)) {
+                for (SettingsUbuntu.Ubuntu u : List.of(UBUNTU, SettingsUbuntu.Ubuntu.NONE, busy, VIDEO)) {
                     Values v = new Values(Map.of(PocketopSettings.DEVELOPER, true), TermTheme.BUILT_IN, true, true, "0.1", "", c, u).monitor(dell(120, 144));
                     for (Group g : Group.values()) for (Row r : SettingsPage.rows(g, v)) {
                         int label = ko ? LABEL_KO : LABEL_EN;

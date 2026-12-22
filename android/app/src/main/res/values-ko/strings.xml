@@ -972,6 +972,16 @@
     <string name="kwin_gave_up">데스크톱 구성 요소를 여러 번 바꾸지 못해 이 앱 버전에서는 지금 것 사용</string>
     <string name="kwin_wait_desktop">데스크톱 구성 요소 갱신 대기 중 (데스크톱 실행 중)</string>
     <string name="kwin_busy">데스크톱 구성 요소 갱신 대기 중 (다른 우분투 작업 중)</string>
+    <string name="job_name_video_decode">영상 해독 부품</string>
+    <string name="video_decode_getting">영상 해독 부품 받는 중</string>
+    <string name="video_decode_busy">영상 해독 부품 설치 대기 중 (다른 우분투 작업 중)</string>
+    <string name="video_decode_installing">영상 해독 부품 설치 중</string>
+    <string name="video_decode_failed">영상 해독 부품을 설치하지 못함 (%1$s). 다음 시도까지 CPU로 해독</string>
+    <string name="video_decode_off">영상 하드웨어 해독 꺼짐</string>
+    <string name="video_decode_ready">영상 하드웨어 해독 준비됨: 데스크톱을 다시 열 때부터 적용</string>
+    <string name="video_decode_no_desktop">영상 하드웨어 해독 켜짐: 데스크톱 설치 대기 중</string>
+    <string name="cmd_video_decode_title">영상 하드웨어 해독 상태</string>
+    <string name="cmd_video_decode_desc">우분투 프로그램이 폰의 하드웨어 해독기로 영상을 풀 수 있는지 보인다: 꺼짐, 받는 중, 준비됨, 안 되는 이유. 켜고 끄기는 settings set videoDecode on|off</string>
     <string name="install_finish_desktop">데스크톱 마무리 중</string>
     <string name="install_gpu_empty">받은 GPU 드라이버(DD-Turnip) 묶음에 드라이버 파일이 없습니다. Pocketop 업데이트 필요</string>
     <string name="install_got">받음: %1$s (%2$d B, sha256 확인)</string>
@@ -1129,6 +1139,7 @@
     <string name="capability_key_grab">키 잡기 (⌘·Alt+Tab)</string>
     <string name="capability_no_dex">DeX 간섭 없음</string>
     <string name="capability_gpu">GPU 가속 (Turnip)</string>
+    <string name="capability_video_decode">우분투 영상 하드웨어 해독</string>
     <string name="capability_wireless">무선 디버깅</string>
     <string name="capability_local_network">로컬 네트워크</string>
     <string name="capability_keyboard_layout">키보드 배열 알아내기</string>
@@ -1148,6 +1159,8 @@
     <string name="capability_why_local_network">같은 네트워크의 기기를 찾고 연결 가능</string>
     <string name="capability_why_no_local_network">앱 권한에서 ‘근처 기기’ 허용 필요</string>
     <string name="capability_why_no_wifi">Wi-Fi 없음</string>
+    <string name="capability_why_video_decode">이 모델에서 확인함</string>
+    <string name="capability_why_no_video_decode">이 모델에서 확인하지 않음</string>
     <string name="capability_why_layouts">Android 13 이상</string>
     <string name="capability_why_no_layouts">Android 13부터 지원</string>
     <string name="notice_dex_title">DeX가 모니터를 사용 중</string>
@@ -1707,6 +1720,10 @@
     <string name="cmd_appimage_remove_id">`appimage list`가 보이는 id</string>
     <!-- 우분투에서 폰 파일 쓰기 (phonefiles, ADR-0078) -->
     <string name="setting_phone_files">우분투에서 폰 파일 쓰기</string>
+    <string name="setting_video_decode">우분투 영상 하드웨어 해독</string>
+    <string name="settings_video_decode_unable">이 폰에서 확인되지 않음</string>
+    <string name="settings_video_decode_waiting">준비 전: 영상은 CPU로 해독</string>
+    <string name="settings_video_decode_sub">켜면 지원하는 우분투 프로그램이 영상을 CPU 대신 폰의 하드웨어 해독기로 재생. 약 4MB를 받고, 데스크톱을 다시 열 때부터 적용. 끄면 받은 부품 삭제\n\nChrome 계열 브라우저는 실행 옵션 둘이 더 필요: GitHub의 docs/UBUNTU.md ‘영상 해독’. 옵션이 없으면 지금처럼 CPU로 재생\n\nH.264 영상 도중 하드웨어 해독기가 멈추면 그 영상이 끝날 때까지 일부 장면이 되풀이될 수 있음</string>
     <string name="settings_phone_files_sub">켜면 우분투의 모든 프로그램이 폰의 파일(다운로드·사진·문서)을 읽고 바꾸고 지울 수 있음. 파일 관리자의 ‘폰 파일’, 터미널의 /sdcard. 데스크톱은 다시 열 때, 터미널은 새로 열 때 반영\n\n끄기는 Pocketop을 종료했다가 다시 열면 끝남. 그전에는 우분투의 프로그램이 폰 파일을 가리키는 링크로 계속 읽고 지울 수 있음. 바로 막으려면 안드로이드 설정 › 앱 › Pocketop › 권한에서 파일 권한 끄기 (Pocketop이 닫힘)\n\n꺼진 동안 /sdcard에 저장한 파일은 폰이 아니라 우분투 안에 남고, 우분투를 다시 설치하면 지워짐</string>
     <string name="phone_files_is_ending">끄는 중: Pocketop을 종료했다가 다시 열면 끝남. 그전에는 우분투의 프로그램이 폰 파일을 가리키는 링크로 계속 읽고 지울 수 있음</string>
     <string name="phone_files_is_allowed">아직 꺼지지 않음: 안드로이드의 파일 권한이 남아 우분투의 프로그램이 폰 파일을 가리키는 링크로 읽고 지울 수 있음. 안드로이드 설정 › 앱 › Pocketop › 권한에서 끄기</string>

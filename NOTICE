@@ -119,6 +119,13 @@ Downloaded by the phone during setup, not part of this repository or the app
   patches and one KDE commit. Its complete corresponding source is published
   with the binary in the kwin-6.6.7-1 release of this repository, and
   tools/kwin-build has the build script.
+  The optional video decode parts (video-decode-1) are built by the Pocketop
+  project, with its changes, from Mesa (MIT and others) as published in
+  n2ray/mesa-for-android-container, the Mesa patches of n2ray/xdesk (GPL-3.0)
+  and termux-va (GPL-3.0-or-later, Copyright (C) 2026 lfdevs). The complete
+  corresponding source is published with the binary in the video-decode-1
+  release of this repository, and tools/video-decode-build has the build
+  script and the changes.
   Installing the Ubuntu desktop also downloads Hangover (Wine,
   LGPL-2.1-or-later; Box64, MIT) from its GitHub releases and FEX (MIT)
   from the FEX-Emu project's official Launchpad PPA.

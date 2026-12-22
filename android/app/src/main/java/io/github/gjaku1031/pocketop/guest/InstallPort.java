@@ -37,6 +37,9 @@ interface InstallPort {
      */
     ProcessBuilder unzstd(File packed);
 
+    /** @return 영상 하드웨어 해독이 켜져 있고 이 폰에서 된다 ({@link VideoDecode#on}) */
+    boolean videoDecode();
+
     /** @return 데스크톱이 지금 돌고 있다. /proc 을 훑으므로 뒷 스레드에서 */
     boolean desktopRunning();
 

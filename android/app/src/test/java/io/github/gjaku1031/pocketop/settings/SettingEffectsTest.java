@@ -24,6 +24,7 @@ class SettingEffectsTest {
         @Override public void wirelessUse() { did.add("wirelessUse"); }
         @Override public void shellInput() { did.add("shellInput"); }
         @Override public void phoneFiles() { did.add("phoneFiles"); }
+        @Override public void videoDecode() { did.add("videoDecode"); }
         @Override public void phoneScreenOff() { did.add("phoneScreenOff"); }
         @Override public void wirelessAutoOff() { did.add("wirelessAutoOff"); }
     };

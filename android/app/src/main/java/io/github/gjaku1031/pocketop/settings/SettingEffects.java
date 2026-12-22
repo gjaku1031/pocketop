@@ -40,6 +40,8 @@ public final class SettingEffects {
         void updateChannel();
         /** 우분투에서 폰 파일 쓰기가 바뀌었다 ({@link PocketopSettings#PHONE_FILES}): 껐으면 안드로이드의 저장소 권한을 내려놓는다 */
         void phoneFiles();
+        /** 영상 하드웨어 해독이 바뀌었다 ({@link PocketopSettings#VIDEO_DECODE}): 부품을 받아 놓거나 지운다 */
+        void videoDecode();
         /** 폰 화면 저절로 끄기가 바뀌었다 ({@link PocketopSettings#PHONE_SCREEN_OFF}): 지금부터 센다 */
         void phoneScreenOff();
     }
@@ -98,6 +100,7 @@ public final class SettingEffects {
         row(PocketopSettings.WIRELESS_USE,        Apps::wirelessUse,     null);
         row(PocketopSettings.SHELL_INPUT,         Apps::shellInput,      null);
         row(PocketopSettings.PHONE_FILES,         Apps::phoneFiles,      null);   // 켠 것은 우분투의 프로그램을 띄울 때 읽는다
+        row(PocketopSettings.VIDEO_DECODE,        Apps::videoDecode,     null);   // 데스크톱은 다음에 뜰 때 읽는다
         row(PocketopSettings.WIRELESS_AUTO_OFF,   Apps::wirelessAutoOff, null);
         row(PocketopSettings.UPDATE_CHANNEL,      Apps::updateChannel,   null);
         row(PocketopSettings.PHONE_SCREEN_OFF,    Apps::phoneScreenOff,  null);

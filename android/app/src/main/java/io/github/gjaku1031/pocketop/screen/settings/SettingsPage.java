@@ -146,7 +146,7 @@ public final class SettingsPage {
     /** 열쇠가 아닌 줄의 이름 */
     private static final String VERSION = "version", LICENSES = "licenses", REPORT = "report", UPDATE = "update", SKIP = "skip",
             PAIR = "pair", WIRELESS_ON = "wireless_on", WIRELESS_ON_PAIR = "wireless_on_pair", WIRELESS_SETTINGS = "wireless_settings", WIRELESS_IDLE = "wireless_idle", GUIDE = "guide", PACER_AGAIN = "pacesetter_again",
-            PACER_STATE = "pacesetter_state", MONITOR_STATE = "monitor_state", CABLE_HELP = "cable_help", MONITOR_NAME = "monitor_name", RATE_RETRY = "monitor_rate_retry", MONITOR_RESOLUTION = "monitor_resolution";
+            PACER_STATE = "pacesetter_state", VIDEO_UNABLE = "video_decode_unable", MONITOR_STATE = "monitor_state", CABLE_HELP = "cable_help", MONITOR_NAME = "monitor_name", RATE_RETRY = "monitor_rate_retry", MONITOR_RESOLUTION = "monitor_resolution";
 
     static List<Group> groups(Values v) {
         List<Group> out = new ArrayList<>();
@@ -181,7 +181,10 @@ public final class SettingsPage {
                 for (String key : List.of(PocketopSettings.MOUSE_SPEED, PocketopSettings.CURSOR_SCALE)) out.add(steps(key, slider(key).label(), v));
                 out.add(shellInput(v));
                 break;
-            case UBUNTU: out.addAll(SettingsUbuntu.rows(v.ubuntu)); break;
+            case UBUNTU:
+                out.addAll(SettingsUbuntu.rows(v.ubuntu));
+                if (v.ubuntu.desktopDone()) out.add(videoDecode(v));
+                break;
             case MONITOR: monitor(out, v); break;
             case CONNECTION: connection(out, v); break;
             case ABOUT:
@@ -253,6 +256,15 @@ public final class SettingsPage {
         if (c.pairing != Pairing.PAIRED) return Texts.get(R.string.pacer_todo_pair);
         if (c.wireless == Known.OFF && !c.keptOff) return Texts.get(R.string.pacer_todo_wireless);
         return on ? c.inputFailure : null;
+    }
+
+    /** 영상 하드웨어 해독: 확인한 폰에서만 스위치다 (ADR-0085). 데스크톱을 다시 열어야 바뀌는 것과 브라우저의 옵션은 ⓘ 에 */
+    private static Row videoDecode(Values v) {
+        Row r = toggle(PocketopSettings.VIDEO_DECODE, v);
+        String info = Texts.get(R.string.settings_video_decode_sub);
+        if (!v.ubuntu.videoDecode()) return new Row(VIDEO_UNABLE, Kind.INFO, r.label, Texts.get(R.string.settings_video_decode_unable), null, false).explain(info);
+        String note = r.on ? v.ubuntu.videoNote() : null;
+        return new Row(r.id, r.kind, r.label, null, note == null ? null : Texts.get(R.string.settings_video_decode_waiting), r.on).explain(note == null ? info : note + "\n\n" + info);
     }
 
     private static void connection(List<Row> out, Values v) {
@@ -414,7 +426,7 @@ public final class SettingsPage {
             case SKIP: return Press.of(Press.What.SKIP);
             case PACER_AGAIN: return Press.command(PACER_COMMAND, Map.of());
             case RATE_RETRY: return Press.command(RETRY_COMMAND, Map.of());
-            case PocketopSettings.WIRELESS_USE: case PocketopSettings.AUTO_START: case PocketopSettings.PACESETTER: case PocketopSettings.KEEP_AWAKE: case PocketopSettings.SHELL_INPUT:
+            case PocketopSettings.WIRELESS_USE: case PocketopSettings.AUTO_START: case PocketopSettings.PACESETTER: case PocketopSettings.KEEP_AWAKE: case PocketopSettings.SHELL_INPUT: case PocketopSettings.VIDEO_DECODE:
                 return Press.command(SET, set(r.id, r.on ? "off" : "on"));
             case PocketopSettings.PHONE_FILES: return Press.command(r.on ? "phone_files_off" : "phone_files_on", Map.of());   // 켜기는 안드로이드의 권한도 묻는다
             case PAIR: return Press.command(PAIR_COMMAND, Map.of());

@@ -41,6 +41,23 @@ Chromium 계열은 `--no-sandbox` 로 뜨면 창 위에 지원되지 않는 명�
 - 뜨자마자 끝났다는 창이 나오면 창에 적힌 명령(`/usr/local/bin/pocketop-appimage run <id>`)을 터미널에서 돌려 이유를 본다. 게스트는 root 라 Chromium·Electron 계열은 `--no-sandbox` 가 있어야 한다: 메뉴 항목의 `Exec=` 줄에서 id 바로 뒤에 적으면 프로그램에 넘어간다.
 - 푼 것은 `~/.local/share/pocketop/appimages` 에 있다.
 
+## 영상 해독
+
+우분투의 프로그램은 영상을 CPU 로 푼다. 설정 › 우분투 › '우분투 영상 하드웨어 해독' 을 켜면 폰의 해독 칩으로 풀 수 있다 ([ADR-0085](adr/0085-guest-video-decode.md)). 기본은 꺼져 있고, 확인한 폰(지금은 갤럭시 S24 Ultra SM-S928N)에서만 켜진다. 데스크톱을 다시 열 때부터 듣는다. 명령으로는 `pocketop settings set videoDecode on`, 지금 상태는 `pocketop video-decode status`.
+
+Chrome 계열 브라우저는 실행 줄에 옵션 둘이 더 있어야 한다. 앱은 브라우저의 설정을 고치지 않으므로 직접 적는다.
+
+```
+--hardware-video-device-path=/dev/dri/renderD128 --disable-features=AcceleratedVideoDecodeLinuxZeroCopyGL
+```
+
+- 적는 자리는 위의 `--test-type` 과 같다: 홈에 베낀 실행 항목의 `Exec=` 줄마다. 이미 `--disable-features=` 가 있으면 쉼표로 이어 하나로 적는다 (둘이면 뒤의 것만 듣는다).
+- 둘째 옵션은 빼지 않는다. 빼면 색이 조금 틀리게 나온다 ([F-183](FINDINGS.md#f-183)).
+- 확인: 영상을 틀고 개발자 도구의 Media 칸에 `VaapiVideoDecoder` 가 보이면 하드웨어, `FFmpegVideoDecoder`·`VpxVideoDecoder`·`Dav1dVideoDecoder` 면 CPU 다.
+- H.264·HEVC·VP9·AV1 의 4K(4096x2304)까지. S24U 의 Chrome 158 에서 1080p60 의 CPU 시간이 H.264 15%, VP9 23%, AV1 28% 줄었다. 배터리와 발열은 재지 않았다.
+- 하드웨어가 안 되면 CPU 로 이어진다. 재생 중에 그렇게 되면 1~5초 멈췄다 이어지고, H.264 는 그 영상이 끝날 때까지 일부 장면이 되풀이될 수 있다. 영상이 오류로 끝나면 새로고침한다.
+- 다른 프로그램(mpv 등)도 VA-API 를 켜면 이 드라이버를 쓴다. Chrome 과 ffmpeg 밖에는 확인하지 않았다.
+
 ## Wine 으로 Windows 프로그램 깔기
 
 Wine 은 데스크탑을 깔 때 함께 깔린다 (결정 129). 윈도우 폴더는 `~/.wine` 하나이고, 모든 프로그램이 거기에 깔린다 ([ADR-0071](adr/0071-wine-one-prefix-and-wrapper.md)). x86 프로그램은 번역(FEX·box64)을 거쳐 돌아서 PC 보다 느리다.
