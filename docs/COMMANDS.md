@@ -53,6 +53,7 @@
 | `stream status` | 늘 | 됨 |  | 게임 스트리밍 상태 |
 | `stream set <key> [value]` | 개발자 옵션 | 됨 |  | 게임 스트리밍 화질 바꾸기 |
 | `stream address <action> [address]` | 개발자 옵션 |  |  | 스트림 PC 주소 |
+| `stream pc select <pc>` | 개발자 옵션 |  |  | 스트림 PC 고르기 |
 | `stream pc remove <pc>` | 개발자 옵션 |  |  | 스트림 PC 지우기 |
 | `stream session quit` | 개발자 옵션 |  |  | PC 세션 끝내기 |
 | `stream pair <address>` | 개발자 옵션 |  | 오래 | 스트림 PC 페어링 |

@@ -686,14 +686,22 @@ public final class PocketopCommands {
         @Override public String forget(String pc) {
             StreamPc gone = onMain(() -> {
                 MoonlightStream s = moon();
-                for (StreamPc p : s.pcs()) {
-                    if (!p.name.equalsIgnoreCase(pc) && !p.uuid.equalsIgnoreCase(pc) && !p.matches(pc)) continue;
-                    s.forget(p);
-                    return p;
-                }
-                return null;
+                StreamPc p = StreamPc.named(s.pcs(), pc);
+                if (p != null) s.forget(p);
+                return p;
             });
             return gone == null ? null : Texts.get(R.string.moon_cmd_removed, gone);   // 답 글은 부른 쪽의 언어로
+        }
+
+        @Override public String choose(String pc) {
+            boolean[] dropped = {false};
+            StreamPc chosen = onMain(() -> {
+                MoonlightStream s = moon();
+                StreamPc p = StreamPc.named(s.pcs(), pc);
+                if (p != null) dropped[0] = s.choose(p);
+                return p;
+            });
+            return chosen == null ? null : Texts.get(dropped[0] ? R.string.moon_cmd_selected_dropped : R.string.moon_cmd_selected, chosen.name);
         }
 
         @Override public String startPairing(String address) throws IOException {

@@ -349,6 +349,10 @@
     <string name="moon_cmd_remove_arg">PC name, address or UUID (listed in pocketop stream status)</string>
     <string name="moon_cmd_unknown_pc">Unknown streaming PC: %1$s\n%2$s</string>
     <string name="moon_cmd_removed">Removed: %1$s</string>
+    <string name="moon_cmd_select_title">Select streaming PC</string>
+    <string name="moon_cmd_select_desc">Select the paired streaming PC to use from the next connection. Doesn’t connect: use pocketop stream open for that. If another PC is streaming now, that connection is closed (the PC session keeps running).</string>
+    <string name="moon_cmd_selected">Selected: %1$s (used from the next connection)</string>
+    <string name="moon_cmd_selected_dropped">Selected: %1$s (used from the next connection). The current connection was closed</string>
     <string name="moon_cmd_quit_title">End PC session</string>
     <string name="moon_cmd_quit_desc">End the stream session (the app on the PC) running on the selected streaming PC. If the stream is connected, it is disconnected first.</string>
     <string name="moon_cmd_pair_title">Pair streaming PC</string>

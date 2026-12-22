@@ -52,6 +52,15 @@ class StreamPcTest {
     }
 
     @Test
+    void 명령의_PC_인자는_이름_UUID_주소로_찾는다() {
+        java.util.List<StreamPc> pcs = java.util.List.of(FakeStreamEngine.pc("HomePC", "192.0.2.10"), FakeStreamEngine.pc("작업PC", "192.0.2.11"));
+        assertEquals("HomePC", StreamPc.named(pcs, "homepc").name);
+        assertEquals("작업PC", StreamPc.named(pcs, "uuid-작업PC").name);
+        assertEquals("작업PC", StreamPc.named(pcs, "192.0.2.11").name);
+        assertNull(StreamPc.named(pcs, "없는PC"));
+    }
+
+    @Test
     void 주소_꼴이_틀리면_페어링_전에_막는다() {
         // #282: 사용자 화면에 'java.lang.IllegalArgumentException: unexpected host: zㅋ? ?' 가 나갔던 값
         assertNull(StreamPc.Endpoint.parse("zㅋ? ?"));

@@ -1079,6 +1079,31 @@ class MoonlightStreamTest {
     }
 
     @Test
+    void PC_고르기_명령은_붙지_않고_다음에_붙을_PC_만_바꾼다() {
+        StreamPc b = FakeStreamEngine.pc("작업PC", "192.0.2.11");
+        streaming();
+        engine.log.clear();
+        assertFalse(stream.choose(stream.selected()), "이미 고른 PC 면 그대로");
+        assertTrue(engine.connectionLog().isEmpty(), "붙어 있던 것도 그대로: " + engine.connectionLog());
+        assertTrue(stream.choose(b));
+        assertEquals(List.of("disconnect"), engine.connectionLog(), "지금 연결만 끊고 새 PC 에 붙지 않는다");
+        assertEquals("작업PC", stream.selected().name);
+        assertEquals(MoonlightStream.State.IDLE, stream.state());
+        stream.enter();
+        assertTrue(engine.connectionLog().contains("connect 작업PC"), "다음 연결은 고른 PC 로");
+    }
+
+    @Test
+    void 붙어_있지_않을_때_고르면_아무것도_끊지_않는다() {
+        engine.pc = FakeStreamEngine.pc("집PC", "192.0.2.10");
+        stream.surfaceReady(monitor, null, 2560, 1440);
+        engine.log.clear();
+        assertFalse(stream.choose(FakeStreamEngine.pc("작업PC", "192.0.2.11")));
+        assertTrue(engine.connectionLog().isEmpty(), engine.connectionLog().toString());
+        assertEquals("작업PC", stream.selected().name);
+    }
+
+    @Test
     void PC_를_지우면_고른_것도_사라진다() {
         StreamPc p = new StreamPc("192.0.2.1", 47989, 47984, "PC", "u1", new byte[]{1});
         engine.savePc(p);

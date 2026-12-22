@@ -349,6 +349,10 @@
     <string name="moon_cmd_remove_arg">PC 이름·주소·UUID (pocketop stream status의 목록)</string>
     <string name="moon_cmd_unknown_pc">모르는 스트림 PC: %1$s\n%2$s</string>
     <string name="moon_cmd_removed">삭제됨: %1$s</string>
+    <string name="moon_cmd_select_title">스트림 PC 고르기</string>
+    <string name="moon_cmd_select_desc">다음에 연결할 스트림 PC를 페어링한 PC 가운데서 고른다. 연결하지는 않는다: 연결은 pocketop stream open. 다른 PC와 스트림 중이면 지금 연결이 끊긴다 (PC 세션은 유지된다).</string>
+    <string name="moon_cmd_selected">선택됨: %1$s (다음 연결부터)</string>
+    <string name="moon_cmd_selected_dropped">선택됨: %1$s (다음 연결부터). 지금 연결은 끊음</string>
     <string name="moon_cmd_quit_title">PC 세션 끝내기</string>
     <string name="moon_cmd_quit_desc">고른 스트림 PC에서 돌고 있는 스트림 세션(PC의 앱)을 끝낸다. 스트림에 연결되어 있으면 먼저 끊긴다.</string>
     <string name="moon_cmd_pair_title">스트림 PC 페어링</string>

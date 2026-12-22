@@ -7,7 +7,7 @@ import java.util.Map;
 import java.util.function.Consumer;
 
 /**
- * 문라이트 명령: 화질·주소·PC 추가/지우기/세션 끝내기·페어링.
+ * 문라이트 명령: 화질·주소·PC 추가/고르기/지우기/세션 끝내기·페어링.
  * 폰 화면 문라이트 페이지의 PC 추가·관리·화질도 이 명령을 부른다 ({@code moonlight.StreamMenu}). 스트림의 규칙은 {@code moonlight.MoonlightStream} 그대로다.
  */
 public final class MoonlightCommands {
@@ -41,6 +41,13 @@ public final class MoonlightCommands {
          * @return 답 한 줄, 그런 PC 가 없으면 null
          */
         String forget(String pc);
+        /**
+         * 다음에 붙을 PC 를 고른다. 붙지는 않는다. 다른 PC 와 붙어 있던 연결은 끊는다.
+         *
+         * @param pc 이름·주소·UUID 가운데 하나
+         * @return 답 한 줄, 그런 PC 가 없으면 null
+         */
+        String choose(String pc);
         /**
          * 그 주소의 PC 와 페어링을 시작한다. 끝은 {@link #pairing}·{@link #paired} 로 본다.
          *
@@ -105,6 +112,14 @@ public final class MoonlightCommands {
                         case "set": return Reply.ok(port.command("address " + addr));
                         default: throw new Call.BadArgs(Texts.get(R.string.moon_cmd_unknown_action, a));
                     }
+                }));
+        cs.accept(Command.of("moonlight_pc_select", Texts.get(R.string.moon_cmd_select_title)).grade(Grade.DEVELOPER).cli("stream pc select")
+                .desc(Texts.get(R.string.moon_cmd_select_desc))
+                .str("pc", Texts.get(R.string.moon_cmd_remove_arg))
+                .body(call -> {
+                    String r = port.choose(call.str("pc"));
+                    if (r == null) throw new Call.BadArgs(Texts.get(R.string.moon_cmd_unknown_pc, call.str("pc"), port.pcs()));
+                    return Reply.ok(r);
                 }));
         cs.accept(Command.of("moonlight_pc_remove", Texts.get(R.string.moon_cmd_remove_title)).grade(Grade.DEVELOPER).cli("stream pc remove")
                 .desc(Texts.get(R.string.moon_cmd_remove_desc))
