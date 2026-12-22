@@ -139,4 +139,17 @@ class GuestFilesTest {
         assertEquals(null, failed.get());
         assertEquals(List.of("uevent"), Arrays.asList(root().list()));
     }
+
+    @Test void 바꿨는지_알리고_실행_권한은_달라고_할_때만_준다() throws IOException {
+        byte[] a = "a".getBytes(StandardCharsets.UTF_8), b = "b".getBytes(StandardCharsets.UTF_8);
+        File data = new File(root(), "data"), script = new File(root(), "script");
+        assertTrue(GuestFiles.put(data, a));
+        assertFalse(GuestFiles.put(data, a), "같은 내용");
+        assertFalse(data.canExecute());
+        assertTrue(GuestFiles.put(script, a, true));
+        assertTrue(GuestFiles.put(script, b, true));
+        assertTrue(script.canExecute());
+        assertEquals("b", read("script"));
+        assertThrows(IOException.class, () -> GuestFiles.put(new File(root(), "없는/폴더"), a));
+    }
 }

@@ -101,9 +101,9 @@ public final class LinuxRuntime {
         // 호스트 이름: uname 은 훅이 DDNATV_HOSTNAME 으로, 정적 Go 프로그램(oh-my-posh 등)이 읽는
         // /proc/sys/kernel/hostname 은 이 파일을 마운트해서
         try {
-            File h = new File(r, "etc/droiddeck/hostname");
             byte[] want = (HOSTNAME + "\n").getBytes(StandardCharsets.UTF_8);
-            if (!h.isFile() || !java.util.Arrays.equals(Files.readAllBytes(h.toPath()), want)) Files.write(h.toPath(), want);
+            GuestFiles.put(new File(r, "etc/droiddeck/hostname"), want);
+            // 이 둘은 우분투의 파일이다: 있던 권한(0644)과 링크가 남게 제자리에 쓴다 (GuestFiles.put 은 바꾼다)
             File eh = new File(r, "etc/hostname");
             if (!eh.isFile() || !java.util.Arrays.equals(Files.readAllBytes(eh.toPath()), want)) Files.write(eh.toPath(), want);
             // 우분투 base 의 /etc/hosts 는 비어 있다: 제 이름을 푸는 프로그램(Wine·sudo)이 실패하지 않게 채운다 (사람의 줄은 그대로)
@@ -236,30 +236,16 @@ public final class LinuxRuntime {
 
     /**
      * 앱이 켤 때마다 최신으로 쓰는 게스트 프로그램 하나 ({@link GuestScripts#BASE}).
-     * 두 프로세스(메인·:wayland)가 함께 쓸 수 있어 다른 이름으로 쓴 뒤 바꿔 넣는다 (도는 스크립트가 반쯤 쓰인 파일을 읽지 않게)
      */
     private static void installScript(File r, GuestScripts.Script g) {
         String name = g.asset();
         File f = new File(r, g.at());
         try (java.io.InputStream in = app.getAssets().open("linux/" + name)) {
-            byte[] want = readAll(in);
-            if (f.isFile() && java.util.Arrays.equals(Files.readAllBytes(f.toPath()), want)) return;
             f.getParentFile().mkdirs();
-            File tmp = new File(f.getParentFile(), "." + name + "." + android.os.Process.myPid());
-            Files.write(tmp.toPath(), want);
-            tmp.setExecutable(true, false);
-            if (!tmp.renameTo(f)) throw new IOException("rename " + f);
+            GuestFiles.put(f, GuestFiles.readAll(in), true);
         } catch (IOException e) {
             Log.w(TAG, name + " 설치 실패", e);
         }
-    }
-
-    private static byte[] readAll(java.io.InputStream in) throws IOException {
-        java.io.ByteArrayOutputStream b = new java.io.ByteArrayOutputStream();
-        byte[] buf = new byte[8192];
-        int n;
-        while ((n = in.read(buf)) > 0) b.write(buf, 0, n);
-        return b.toByteArray();
     }
 
     private static String shmDir() { return new File(app.getFilesDir(), "live/shm").getPath(); }
@@ -277,9 +263,7 @@ public final class LinuxRuntime {
             out.append(line).append('\n');
         }
         if (out.toString().equals(old)) return;
-        File tmp = new File(file.getParentFile(), "." + file.getName() + ".pocketop");
-        Files.write(tmp.toPath(), out.toString().getBytes(StandardCharsets.UTF_8));
-        if (!tmp.renameTo(file)) throw new IOException("rename " + file);
+        GuestFiles.put(file, out.toString().getBytes(StandardCharsets.UTF_8));
     }
 
     /** proot 가 해 주던 마운트: "호스트경로:게스트경로" 를 | 로 이은 것 */
@@ -350,7 +334,7 @@ public final class LinuxRuntime {
             File empty = new File(r, "etc/droiddeck/im-config_wayland.sh");
             @NotShown("게스트 파일에 적는 표식")
             byte[] want = "# Pocketop: im-config profile 훅 대신 (LinuxRuntime.quietImConfigProfile, F-21)\n".getBytes(StandardCharsets.UTF_8);
-            if (!empty.isFile() || !java.util.Arrays.equals(Files.readAllBytes(empty.toPath()), want)) Files.write(empty.toPath(), want);
+            GuestFiles.put(empty, want);
             b.add(empty.getPath() + ":/etc/profile.d/im-config_wayland.sh");
         } catch (IOException e) {
             Log.w(TAG, "im-config profile", e);
