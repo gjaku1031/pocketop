@@ -23,12 +23,4 @@ public final class Palette {
      * @return 색 0xAARRGGBB
      */
     public static int pocketop(String name) { return io.github.gjaku1031.pocketop.settings.BackgroundColor.color(name, CRUST); }
-
-    /**
-     * "#rrggbb" (게스트 위젯이 읽는 꼴)
-     *
-     * @param argb 색 (알파는 버린다)
-     * @return "#rrggbb"
-     */
-    public static String hex(int argb) { return String.format("#%06x", argb & 0xFFFFFF); }
 }

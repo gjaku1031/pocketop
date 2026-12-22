@@ -155,13 +155,12 @@ class SettingsFileTest {
     }
 
     @Test
-    void 이_폰의_화면만_바꾸는_값은_옮기지_않는다() {
-        Map<String, Object> m = Map.of(PocketopSettings.PHONE_COLOR, "#ececec", PocketopSettings.PHONE_COLORS, "card=#ffffff", PocketopSettings.PHONE_FONT, "mono");
+    void 폰_화면의_모습은_배경색만_옮긴다() {
+        Map<String, Object> m = Map.of(PocketopSettings.PHONE_COLOR, "#ececec", "phoneColors", "card=#ffffff", "phoneFont", "mono");
         SettingsFile.Checked c = SettingsFile.check(Map.of("pocketop", m), new LinkedHashMap<>(), PocketopSettings.IMPORT_RULE);
         assertEquals(Map.of(PocketopSettings.PHONE_COLOR, "#ececec"), c.accepted.get("pocketop"));
         c = SettingsFile.check(Map.of("pocketop", Map.of(PocketopSettings.PHONE_COLOR, "#ecec")), new LinkedHashMap<>(), PocketopSettings.IMPORT_RULE);
         assertEquals(1, c.rejected.size());
-        for (String key : new String[] {PocketopSettings.PHONE_COLORS, PocketopSettings.PHONE_FONT}) assertTrue(SettingsFile.deviceOnly("pocketop", key));
     }
 
     @Test

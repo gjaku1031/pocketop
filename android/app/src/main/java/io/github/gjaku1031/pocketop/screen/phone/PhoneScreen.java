@@ -148,7 +148,6 @@ public class PhoneScreen implements TileGrid.Listener {
         LinearLayout head = new LinearLayout(act);
         head.setGravity(Gravity.CENTER_VERTICAL);
         head.setPadding(28, 18, 28, 6);
-        head.setBackgroundColor(TileGrid.BAR);
         head.setBaselineAligned(false);
         back = label("‹", 26, TileGrid.TEXT, true);
         back.setPadding(4, 0, 24, 0);
@@ -661,7 +660,7 @@ public class PhoneScreen implements TileGrid.Listener {
 
     /** 바탕을 고른 배경색으로 칠한다. 타일 페이지는 바탕을 칠하지 않아 이것이 비친다 */
     public void paint() {
-        root.getChildAt(0).setBackground(new ColorDrawable(act.look().colors().get(PocketopColors.Shade.BACKGROUND)));
+        root.getChildAt(0).setBackground(new ColorDrawable(act.colors().get(PocketopColors.Shade.BACKGROUND)));
     }
 
     /** 언어가 바뀌었다: 한 번 적고 두는 글을 고친다. 나머지는 바로 뒤의 다시 그리기가 고친다 */

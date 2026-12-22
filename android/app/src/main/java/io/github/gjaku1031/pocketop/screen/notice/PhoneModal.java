@@ -498,7 +498,7 @@ public final class PhoneModal {
 
     private void dress(View card) {
         card.setPadding(dp(22), dp(18), dp(22), dp(16));
-        card.setBackground(round(Theme.BASE));   // 폰 화면의 색(TileGrid)이 아니다: 테마가 허용 확인창을 바꾸면 안 된다
+        card.setBackground(round(Theme.BASE));   // 폰 화면의 색(TileGrid)이 아니다: 배경색 설정이 허용 확인창을 바꾸면 안 된다
     }
 
     private ScrollView scroll(View v) {

@@ -100,11 +100,6 @@ public final class PocketopSettings {
      */
     public static final String PHONE_SCREEN_OFF = "phoneScreenOff";
     /**
-     * 폰 화면의 색({@code ui.PocketopColors#write} 의 글)과 글꼴의 이름. ITEMS 에 없다.
-     * 바탕색은 사람이 고르는 {@link #PHONE_COLOR} 하나이고, 거기에는 직접 고른 {@code #rrggbb} 도 든다 ({@link BackgroundColor})
-     */
-    public static final String PHONE_COLORS = "phoneColors", PHONE_FONT = "phoneFont";
-    /**
      * 이것이 안 되면 뜻이 없는 설정 (설정 → 기기 능력). 기반의 능력표({@code capability})는 설정을 모르므로 이쪽이 잇는다.
      *
      * @param key 설정 키
@@ -134,11 +129,12 @@ public final class PocketopSettings {
     /**
      * 없앤 기능의 설정 열쇠 (ADR-0069): 확장을 막거나 알림을 끈 목록, 확장들의 배경 차례, 위젯 배치와 위젯 묶음의 기록,
      * 크래시 자동 보고의 동의 {@code crashReports}, 폰 터미널의 가져온 색 테마 {@code termThemes}·줄 간격·글자 폭·커서 모양과 깜박임 (0.6.0 에서 없앰, 결정 114),
-     * 폰 화면의 배경 사진 {@code phoneWallpaper} (0.6.0 에서 없앰, 사용자 12-20: 그림의 사본은 {@link RetiredAppFiles} 가 지운다). 앱이 열 때마다 지우고
+     * 폰 화면의 배경 사진 {@code phoneWallpaper} (0.6.0 에서 없앰, 사용자 12-20: 그림의 사본은 {@link RetiredAppFiles} 가 지운다),
+     * 확장 테마가 적던 폰 화면의 색 {@code phoneColors}·글꼴 {@code phoneFont} (되돌릴 화면이 없어 0.7.0 에서 기본 모습으로. 배경색 {@link #PHONE_COLOR} 는 남는다). 앱이 열 때마다 지우고
      * ({@link #dropRetired}), 내보내지도 가져오지도 않는다 ({@link #portable}). 옛 백업을 복원해도 다음에 열 때 지운다
      */
     static final Set<String> RETIRED = Set.of("extensionsBlocked", "extensionsMuted", "extensionTargetsMuted", "phoneWallpapers", "widgets", "widgetPresets",
-            "crashReports", "termThemes", "lineHeight", "cellWidth", "cursorShape", "cursorBlink", "phoneWallpaper");
+            "crashReports", "termThemes", "lineHeight", "cellWidth", "cursorShape", "cursorBlink", "phoneWallpaper", "phoneColors", "phoneFont");
 
     /**
      * 없앤 기능의 값: 가져온 글꼴을 고른 {@link #TERM_FONT} "file", 가져온 테마를 고른 {@link #TERM_THEME}. 열쇠는 남고 값만 기본으로 돌아간다
@@ -596,20 +592,6 @@ public final class PocketopSettings {
      * @param on 보이면 true
      */
     public void setSideColumn(boolean on) { p.edit().putString(SIDE_COLUMN, on ? "on" : "off").apply(); }
-
-    /**
-     * 폰 화면 모습의 저장된 글. 색·글꼴로 푸는 것은 화면 쪽({@code ui.PocketopLook#of})이 한다. 배경색 값의 뜻은 {@link BackgroundColor} 에 있다.
-     *
-     * @param colors     테마가 적은 색 ({@link #PHONE_COLORS} 의 글, 없으면 빈 글)
-     * @param background 바탕색 ({@link #PHONE_COLOR}: 이름이나 {@code #rrggbb})
-     * @param font       폰 화면 글꼴 이름 ({@link #PHONE_FONT})
-     */
-    public record Look(String colors, String background, String font) { }
-
-    /** @return 폰 화면 모습의 저장된 글 */
-    public Look look() {
-        return new Look(p.getString(PHONE_COLORS, ""), getString(PHONE_COLOR), p.getString(PHONE_FONT, "default"));
-    }
 
     /**
      * 개발자 옵션이 켜져 있는지 ({@link #DEVELOPER}).
