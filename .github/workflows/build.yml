@@ -269,16 +269,11 @@ jobs:
       - name: guest sysusers 시험
         run: python3 tools/rootfs/sysusers_test.py
 
-      # 아래 시간대 시험의 위젯 시계는 node 로 돌린다: runner 마다 node 가 있다고 기대하지 않아 setup-node 로 갖춘다
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-
       # 기본 데스크탑(#25): 새로 깔아도 예전 손질 홈이어도 KDE 기본 (#187), 브라우저는 깔지 않음, 주소 열기. 가짜 KDE 명령으로, 몇 초
       - name: 기본 데스크탑 시험
         run: bash tools/rootfs/desktop-default-test.sh
 
-      # 폰의 시간대를 따르는 시계(#61): 위젯 시계(여름 시간 포함)를 node 로, 켜 둔 셸은 bash 5.3 이 있는 기계에서만. 1초
+      # 폰의 시간대를 따르는 시계(#61): 켜 둔 셸은 bash 5.3 이 있는 기계에서만. 1초
       - name: 시간대 시험
         run: bash tools/rootfs/timezone-test.sh
 
