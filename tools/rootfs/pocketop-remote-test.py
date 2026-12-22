@@ -129,6 +129,8 @@ if sys.argv[-2:] == ["python3", "-"]:
 rec["stdin"] = sys.stdin.readline()
 save()
 print("@pocketop-remote ready", flush=True)
+if os.path.exists(os.path.join(d, "drop")):   # 망이 끊긴 진짜 ssh 처럼
+    sys.exit(255)
 while sys.stdin.buffer.read(4096):
     pass
 rec["closed"] = True
@@ -222,6 +224,21 @@ class FakeSshTest(unittest.TestCase):
         p.send_signal(signal.SIGTERM)
         self.assertEqual("@closed stopped", p.stdout.readline().strip())
         p.wait(10)
+
+    def test_연결이_끊긴_것과_죽임당한_것을_가른다(self):
+        # 앱은 lost 일 때만 "통로가 끊김" 을 폰에 알린다 (remote.AndroidRemote)
+        (self.tmp / "drop").touch()
+        p, _ = self.run_remote("dev", "0", "me@192.0.2.10:22", wait=False)
+        self.assertEqual("@ready", p.stdout.readline().strip())
+        self.assertEqual("@closed lost", p.stdout.readline().strip(), "ssh 가 255 로 끝남: 망이 끊김")
+        p.wait(10)
+        (self.tmp / "drop").unlink()
+        for sig in (signal.SIGTERM, signal.SIGKILL):
+            p, _ = self.run_remote("dev", "0", "me@192.0.2.10:22", wait=False)
+            self.assertEqual("@ready", p.stdout.readline().strip())
+            os.kill(self.calls()[-1]["pid"], sig)   # 앱 종료·우분투 다시 설치가 우분투의 프로그램을 모두 끝낼 때
+            self.assertEqual("@closed killed", p.stdout.readline().strip(), sig)
+            p.wait(10)
 
     def test_통로_밖의_것이_설정된_Host_는_ssh_를_잇지_않는다(self):
         for extra, word in (("remoteforward 127.0.0.1:9 127.0.0.1:22\n", "remoteforward"), ("localforward 127.0.0.1:9 127.0.0.1:22\n", "localforward"),

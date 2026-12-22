@@ -36,6 +36,7 @@ final class TestCatalog {
                     remoteTo = destination;
                     return new io.github.gjaku1031.pocketop.remote.RemoteTunnel.Running() {
                         @Override public boolean alive() { return true; }
+                        @Override public boolean lost() { return false; }
                         @Override public void stop() { remoteDid.add("stop " + host); }
                     };
                 }
@@ -50,6 +51,7 @@ final class TestCatalog {
                 @Override public boolean canShow() { return remoteCanShow; }
                 @Override public void shown(String host, long until) { remoteDid.add("shown " + host); }
                 @Override public void hidden() { remoteDid.add("hidden"); }
+                @Override public void lost(String host) { remoteDid.add("lost " + host); }
             });
     /** 안드로이드의 저장소 권한: 지금 있는가, 권한 창의 답 (null 이면 답이 오지 않는다), 창을 띄운 수 */
     boolean storageGranted;

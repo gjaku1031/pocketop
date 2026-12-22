@@ -1495,6 +1495,8 @@
     <string name="remote_notice_text">Until %1$s. The server can run this phone’s commands</string>
     <string name="remote_notice_text_no_limit">Open until closed. The server can run this phone’s commands. Swiping this away also closes it</string>
     <string name="remote_notice_close">Close</string>
+    <string name="remote_lost_title">Tunnel to server %1$s was lost</string>
+    <string name="remote_lost_text">It won’t reopen by itself. To reopen: pocketop remote open %1$s</string>
     <string name="remote_no_ubuntu">Ubuntu is not ready yet</string>
     <string name="remote_open_failed">Couldn’t open the tunnel</string>
     <!-- 폰 화면의 기능에 닿는 명령 (ADR-0070 결정 2, command/*Commands) -->

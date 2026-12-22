@@ -27,6 +27,7 @@ import java.util.concurrent.TimeUnit;
  * 알림은 지우지 못하고(ongoing) '닫기' 단추가 있다. 단추는 앱 안의 receiver({@code RemoteCloseReceiver}, exported=false)로
  * 명령 {@code remote close} 를 화면 입구로 부른다. 안드로이드 14 부터는 ongoing 알림도 사람이 밀어 지울 수 있다: 지우면 통로도 닫는다
  * (시간 한도 없이 열린 통로가 보이지 않은 채 남지 않게, deleteIntent 가 같은 '닫기').
+ * 끊겨서 닫혔을 때만 밀어 지울 수 있는 알림 하나를 따로 남긴다 ({@link #lost}).
  */
 public final class AndroidRemote implements RemoteTunnel.Port, RemoteTunnel.Display {
     /** 앱 로그의 태그 */
@@ -36,8 +37,14 @@ public final class AndroidRemote implements RemoteTunnel.Port, RemoteTunnel.Disp
     private static final String PROGRAM = "/usr/local/bin/pocketop-remote";
     private static final String CHANNEL = "pocketop-remote";
     private static final int NOTICE_ID = 0x7e30;
+    /** "통로가 끊김" 알림: 열려 있음 알림과 따로 둔다 (그것은 밀어 지우면 통로를 닫는다) */
+    private static final int LOST_ID = 0x7e31;
+    /** 통로 프로그램이 서버와의 연결이 끊겨 끝날 때 내는 줄 */
+    static final String LOST_LINE = "@closed lost";
     /** 서버 맞추기(40초)와 통로 열기(40초)를 기다리는 한도 */
     private static final long READY_S = 90;
+    /** 끝난 통로 프로그램의 마지막 줄을 읽기를 기다리는 한도 (ms) */
+    private static final long LAST_LINE_MS = 1_000;
 
     private final Context app;
     private final NotificationManager nm;
@@ -94,11 +101,13 @@ public final class AndroidRemote implements RemoteTunnel.Port, RemoteTunnel.Disp
             in.write((token + "\n").getBytes(StandardCharsets.US_ASCII));   // 토큰은 명령줄 인자에 두지 않는다
         }
         BlockingQueue<String> first = new ArrayBlockingQueue<>(1);
+        java.util.concurrent.atomic.AtomicBoolean lost = new java.util.concurrent.atomic.AtomicBoolean();
         Thread t = new Thread(() -> {
             boolean told = false;
             try (BufferedReader out = new BufferedReader(new InputStreamReader(p.getInputStream(), StandardCharsets.UTF_8))) {
                 for (String line; (line = out.readLine()) != null; ) {
                     if (!told && (line.equals("@ready") || line.startsWith("@fail"))) { told = first.offer(line); continue; }
+                    if (line.equals(LOST_LINE)) lost.set(true);
                     Log.i(TAG, clean(line));
                 }
             } catch (IOException e) {
@@ -124,6 +133,14 @@ public final class AndroidRemote implements RemoteTunnel.Port, RemoteTunnel.Disp
         Log.i(TAG, "통로 엶: " + host + " (" + seconds + "초)");
         return new RemoteTunnel.Running() {
             @Override public boolean alive() { return p.isAlive(); }
+            @Override public boolean lost() {
+                try {
+                    t.join(LAST_LINE_MS);   // 프로세스가 끝난 것을 마지막 줄을 읽기 전에 볼 수 있다
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
+                return lost.get();
+            }
             @Override public void stop() { AndroidRemote.stop(p); Log.i(TAG, "통로 닫음: " + host); }
         };
     }
@@ -156,6 +173,7 @@ public final class AndroidRemote implements RemoteTunnel.Port, RemoteTunnel.Disp
     }
 
     @Override public void shown(String host, long until) {
+        nm.cancel(LOST_ID);   // 다시 열었다: 앞의 "끊김" 은 지난 일이다
         try {
             channel();
             PendingIntent close = PendingIntent.getBroadcast(app, 0, new Intent(ACTION_CLOSE).setClassName(app, "io.github.gjaku1031.pocketop.RemoteCloseReceiver"),
@@ -182,4 +200,22 @@ public final class AndroidRemote implements RemoteTunnel.Port, RemoteTunnel.Disp
     }
 
     @Override public void hidden() { nm.cancel(NOTICE_ID); }
+
+    /** 끊긴 통로의 알림 하나. 밀어 지울 수 있고, 지워도 아무 일도 하지 않는다. 주소는 싣지 않는다 (서버 이름은 ~/.ssh/config 의 Host) */
+    @Override public void lost(String host) {
+        Log.i(TAG, "통로가 끊김: " + host);
+        try {
+            channel();
+            String text = Texts.get(R.string.remote_lost_text, host);
+            nm.notify(LOST_ID, new Notification.Builder(app, CHANNEL)
+                    .setSmallIcon(android.R.drawable.stat_notify_error)
+                    .setContentTitle(Texts.get(R.string.remote_lost_title, host))
+                    .setContentText(text)
+                    .setStyle(new Notification.BigTextStyle().bigText(text))
+                    .setCategory(Notification.CATEGORY_STATUS)
+                    .build());
+        } catch (RuntimeException e) {
+            Log.w(TAG, "통로가 끊긴 알림을 띄우지 못함", e);
+        }
+    }
 }
