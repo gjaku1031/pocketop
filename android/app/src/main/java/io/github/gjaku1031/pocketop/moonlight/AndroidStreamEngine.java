@@ -224,22 +224,6 @@ public final class AndroidStreamEngine implements MoonlightStream.Engine {
     }
 
     // ================= MoonlightStream.Engine =================
-    @Override public void erase() {
-        worker.execute(() -> {
-            synchronized (this) {
-                crypto = null;   // 읽어 둔 키
-                for (String key : new String[]{"client.crt", "client.key"}) {
-                    File f = new File(app.getFilesDir(), "moonlight/" + key);
-                    if (f.exists() && !f.delete()) Log.w(TAG, "페어링 키를 지우지 못함: " + key);
-                }
-            }
-        });
-        fileLog.execute(() -> {
-            try { io.github.gjaku1031.pocketop.guest.Trees.removeTree(new File(app.getFilesDir(), STREAM_LOG)); } catch (java.io.IOException e) { Log.w(TAG, "기록 파일을 지우지 못함", e); }
-            for (String f : new String[]{FRAMES_FILE, KEYTIME_FILE}) new File(app.getFilesDir(), f).delete();
-        });
-    }
-
     @Override public void connect(StreamPc pc, StreamSettings settings, MoonlightStream.Events events) {
         disconnect();
         names.learn(pc);
@@ -1393,7 +1377,6 @@ public final class AndroidStreamEngine implements MoonlightStream.Engine {
             }
             e.apply();
         }
-        @Override public void clear() { prefs.edit().clear().apply(); }
         @Override public String setting(String key) { return prefs.getString("set." + key, null); }
         @Override public void setSetting(String key, String value) {
             if (value == null) prefs.edit().remove("set." + key).apply();

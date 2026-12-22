@@ -92,8 +92,6 @@ public final class MoonlightStream {
          * @param result 결과를 한 번 받을 곳
          */
         void quit(StreamPc pc, QuitResult result);
-        /** 이 폰의 페어링 키와 스트림의 기록 파일을 지운다. 다음 페어링 때 새 키를 만든다 */
-        void erase();
         /**
          * 지금 통계 한 덩이 (디버그 인텐트 stats)
          *
@@ -381,8 +379,6 @@ public final class MoonlightStream {
          * @param value 값, 또는 null
          */
         void setSetting(String key, String value);
-        /** PC 와 설정을 모두 지운다 */
-        void clear();
     }
 
     private final Engine engine;
@@ -427,8 +423,6 @@ public final class MoonlightStream {
     private StreamPc pc;
     /** 페어링·연결을 새로 시작하거나 버릴 때마다 올린다. 옛 콜백은 번호가 달라 버려진다 */
     private int generation;
-    /** {@link #erase} 한 수 */
-    private int erased;
     /** 상태나 글이 바뀌면 부를 Activity (모니터 화면). 칸 하나: 마지막에 붙은 Activity 가 덮는다 */
     private Runnable listener;
     /** 상태나 글이 바뀌면 부를 쪽 그 밖 (폰 화면 상태 모으기): 여럿 */
@@ -758,10 +752,8 @@ public final class MoonlightStream {
         // 페어링 전에는 서버를 모른다: Apollo·Sunshine 둘 다 웹 화면의 PIN 칸에 넣는다
         message = () -> Texts.get(R.string.moon_enter_pin, e.address, pin);
         loggedMessage = () -> Texts.get(R.string.moon_enter_pin, e.address, "****");
-        int kept = erased;
         engine.pair(e, pin, new PairResult() {
             @Override public void paired(StreamPc paired) {
-                if (kept != erased) return;   // 그사이 이 폰의 페어링 키를 지웠다: 적어 두어도 붙지 못한다
                 // 늦게 온 결과라도 PC 에서는 페어링이 끝났다: 인증서는 버리지 않는다.
                 // 같은 PC 를 다시 페어링한 것이면 더해 둔 다른 주소들은 남긴다
                 StreamPc was = StreamPc.find(store.pcs(), paired.uuid);
@@ -829,18 +821,6 @@ public final class MoonlightStream {
     public void forget(StreamPc target) {
         if (pc != null && pc.uuid.equals(target.uuid)) dropConnection(NO_MESSAGE);
         store.removePc(target.uuid);
-        changed();
-    }
-
-    /** 이 폰에 둔 것을 모두 지운다: PC 목록, 페어링 키, 화질, 기록 ('같이 지우기'). 하던 것은 먼저 멈춘다. PC 쪽 기기 목록은 남는다 */
-    public void erase() {
-        if (state == State.PAIRING) disconnect();
-        dropConnection(NO_MESSAGE);
-        wanted = false;
-        erased++;
-        store.clear();
-        engine.erase();
-        say("");
         changed();
     }
 
