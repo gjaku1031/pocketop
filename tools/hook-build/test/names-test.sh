@@ -2,7 +2,7 @@
 # 훅 → 앱의 이름 찾기 소켓 → 답의 길 시험 (새 훅의 DNS, DroidDeck#4013 + pocketop/names.c + patches/pocketop-names.patch).
 # 앱의 소켓(GuestNames)은 names-test.c 의 흉내가 맡는다: 같은 glibc nscd 프로토콜 v2 를 훅 없이 받는다. 앱 쪽의 기한·묶기·다시 열기는
 # JVM 시험 GuestNameServerTest·GuestNameLookupsTest 가 본다.
-# 보는 것: 소켓이 없을 때 hosts·localhost 만 답하기, 답·없음·잠깐 실패·판이 다른 답, 끊는 상대, 느린 상대(훅의 기한 5초),
+# 보는 것: 소켓이 없을 때 hosts(상류가 읽는다)·localhost(names.c)만 답하기, 답·없음·잠깐 실패·판이 다른 답, 끊는 상대, 느린 상대(훅의 기한 5초),
 # 큰 물음(키 1024 바이트, 주소 32개), gethostbyname, 소켓이 사라졌다 다시 열리기.
 # 임시 rootfs 는 ifaddrs-test.sh 와 같다.
 # usage: tools/hook-build/test/names-test.sh <libddnatv-hook.so>   (aarch64 리눅스, gcc)
@@ -72,6 +72,11 @@ want=$(for i in $(seq 31); do echo "198.51.100.$i"; done; echo 2001:db8::20)
 expect "주소 32개 (훅의 한도)" "ok $(LC_ALL=C sort <<< "$want" | tr '\n' ' ' | sed 's/ $//')" gai many.example.com
 grep -qx 'type=14 len=16 nul=1' "$log" && rc=0 || rc=1
 verdict "물음의 꼴: GETAI(14), 이름 + NUL" "$rc" "$(cat "$log")"
+
+before=$(wc -l < "$log")
+expect "hosts 에 적은 이름은 소켓이 있어도 hosts 로 (DroidDeck#4466)" "ok 192.0.2.7" gai printer
+[ "$(wc -l < "$log")" = "$before" ] && rc=0 || rc=1
+verdict "그 이름은 소켓에 묻지 않는다" "$rc" "$(tail -3 "$log")"
 
 long=$(printf 'a%.0s' $(seq 1023))
 before=$(wc -l < "$log")

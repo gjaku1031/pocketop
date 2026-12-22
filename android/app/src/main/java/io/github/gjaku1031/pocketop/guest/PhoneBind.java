@@ -10,9 +10,9 @@ import java.util.List;
 /**
  * 폰의 사용자 폴더를 게스트에 가리고 보이는 묶기 ('우분투에서 폰 파일 쓰기', {@code phonefiles.PhoneFiles}).
  * <p>
- * <b>묶지 않는 것만으로는 가려지지 않는다.</b> 훅은 {@code /sdcard} 와 {@code /storage} 를 안드로이드의 경로로 보고 그대로 지나가게 둔다
- * (상류 {@code hook/paths.c} 의 is_android_host_path): 저장소 권한만 있으면 폰의 파일이 보인다. 그래서 늘 rootfs 의 같은 이름으로 묶어 가리고({@link #hide}),
- * 켜져 있을 때 사용자가 쓰는 프로그램(데스크탑, 폰 터미널, 즐겨찾기)에만 폰의 것으로 바꾼다({@link #add}).
+ * <b>늘 rootfs 의 같은 이름으로 묶어 가리고</b>({@link #hide}), 켜져 있을 때 사용자가 쓰는 프로그램(데스크탑, 폰 터미널, 즐겨찾기)에만 폰의 것으로 바꾼다({@link #add}).
+ * 훅은 폰 저장소를 제 이름으로 묶은 줄이 없으면 {@code /sdcard}·{@code /storage/emulated}·{@code /storage/self} 를 스스로 가리지만 (DroidDeck#4626),
+ * SD 카드({@code /storage/<이름>})와 {@code /storage} 의 목록은 안드로이드로 지나가게 둔다 (상류 {@code hook/paths.c} 의 is_android_host_path). 그것까지 우리가 가린다.
  * <b>가리는 것은 그 이름뿐이다:</b> 폰을 가리키는 링크로는 가려도 닿는다. 끈 뒤에 막는 것은 안드로이드의 권한이다 ({@code phonefiles.PhoneFilesSwitch}).
  * <p>
  * 앱이 스스로 돌리는 것(백업 tar, 설치·지우기 스크립트, 소리, 원격)에는 켜져 있어도 늘 가린다: 묶기는 경로를 바꿔 흉내 낸 것이라 tar 의
@@ -27,7 +27,7 @@ public final class PhoneBind {
     @android.annotation.SuppressLint("SdCardPath")   // 게스트 안의 이름이다
     private static final String GUEST = "/sdcard";
 
-    /** 훅이 안드로이드로 지나가게 두는 폰 저장소의 두 이름 */
+    /** 가리는 두 이름: 폰 저장소와, SD 카드까지 든 {@code /storage} 전체 */
     @android.annotation.SuppressLint("SdCardPath")
     private static final List<String> HIDDEN = List.of("/sdcard", "/storage");
 
@@ -50,6 +50,7 @@ public final class PhoneBind {
 
     /**
      * 켜져 있으면 가린 것을 걷고 폰 폴더를 {@link #GUEST} 로 묶는다.
+     * 폰 폴더를 제 이름으로도 묶는다: 훅은 그 줄을 폰 저장소가 켜졌다는 표시로 읽는다. 없으면 {@code /storage/self/primary} 같은 폰의 이름이 켜져 있어도 막힌다.
      *
      * @param binds "호스트경로:게스트경로" 를 | 로 이은 것 ({@link LinuxRuntime#binds})
      * @param on    폰 파일 쓰기가 켜져 있다
@@ -59,8 +60,8 @@ public final class PhoneBind {
         if (!on) return binds;
         List<String> out = new ArrayList<>();
         for (String b : binds.split("\\|"))
-            if (HIDDEN.stream().noneMatch(at -> b.endsWith(":" + at))) out.add(b);
-        out.add(PhoneStorage.SHARED + ":" + GUEST);
+            if (HIDDEN.stream().noneMatch(at -> b.endsWith(":" + at)) && !b.startsWith(PhoneStorage.SHARED + ":")) out.add(b);
+        for (String at : List.of(PhoneStorage.SHARED, GUEST)) out.add(PhoneStorage.SHARED + ":" + at);
         return String.join("|", out);
     }
 }

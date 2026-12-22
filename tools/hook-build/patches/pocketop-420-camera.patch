@@ -46,7 +46,7 @@ index a65a81001..79264748b 100644
 @@ -373,6 +375,8 @@ int openat(int dirfd, const char *pathname, int flags, ...) {
      if (!orig_openat) orig_openat = (int (*)(int, const char *, int, ...))dlsym(RTLD_NEXT, "openat");
      init_ddnatv_hook();
-     DDNATV_AT_REMAP(dirfd, pathname);
+     DDNATV_AT_LOOKUP(dirfd, pathname, (flags & (O_ACCMODE | O_TRUNC)) == O_RDONLY && !open_needs_mode(flags));
 +    int camera_fd = ddnatv_camera_open(pathname, flags); // Pocketop: 가짜 V4L2 카메라 (이전 저장소 #420)
 +    if (camera_fd != -2) return camera_fd;
      char exe_buf[PATH_MAX];
@@ -93,7 +93,7 @@ index a65a81001..79264748b 100644
      if (!orig_fstatat) orig_fstatat = (int (*)(int, const char *, struct stat *, int))dlsym(RTLD_NEXT, "fstatat");
 +    DDNATV_CAMERA_STATAT(dirfd, pathname, statbuf, flags); // Pocketop: 가짜 V4L2 카메라는 문자 장치, 가린 자리는 없음 (이전 저장소 #420)
      const char *given = pathname;
-     DDNATV_AT_REMAP(dirfd, pathname);
+     DDNATV_AT_LOOKUP(dirfd, pathname, 1);
      char buf[PATH_MAX];
 @@ -846,6 +857,7 @@ int fstatat(int dirfd, const char *pathname, struct stat *statbuf, int flags) {
  int fstat(int fd, struct stat *statbuf) {

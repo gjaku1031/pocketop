@@ -27,7 +27,7 @@ import ledger  # noqa: E402
 UPSTREAMS = {
     "dd": {"name": "DroidDeck", "dir": "DroidDeck", "url": "https://github.com/Droid-Deck/DroidDeck.git",
            "pin": "tools/guest-bin/droiddeck-commit", "prefix": "tools/nativeguest/",
-           "scope": ["tools/nativeguest", "tools/linuxfs/preload/guest_dns.h"], "notes": None},
+           "scope": ["tools/nativeguest", "tools/linuxfs/preload/guest_dns.h", "tools/linuxfs/preload/named_semaphores.h"], "notes": None},
     "cortex": {"name": "Cortex", "dir": "cortex", "url": "https://github.com/ssfuisu/cortex.git",
                "pin": "tools/upstream/cortex-seen", "prefix": "app/src/main/cpp/",
                "scope": ["app/src/main/cpp"], "notes": "CHANGELOG.md"},

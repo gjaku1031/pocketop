@@ -27,14 +27,15 @@ class PhoneBindTest {
         return String.join("|", b);
     }
 
-    @Test void 꺼져_있으면_훅이_지나가게_두는_두_이름이_우분투의_것을_본다() {
+    @Test void 꺼져_있으면_폰_저장소의_두_이름이_우분투의_것을_본다() {
         String want = "/dev:/dev|" + root + "/sdcard:/sdcard|" + root + "/storage:/storage|/proc:/proc";
         assertEquals(want, hidden());
         assertEquals(want, PhoneBind.add(hidden(), false));
     }
 
+    /** 제 이름으로 묶은 줄은 훅에게 폰 저장소가 켜졌다는 표시다 (DroidDeck#4626) */
     @Test void 켜면_폰의_것으로_바뀌고_한_번만_든다() {
-        String want = "/dev:/dev|/proc:/proc|/storage/emulated/0:/sdcard";
+        String want = "/dev:/dev|/proc:/proc|/storage/emulated/0:/storage/emulated/0|/storage/emulated/0:/sdcard";
         assertEquals(want, PhoneBind.add(hidden(), true));
         assertEquals(want, PhoneBind.add(want, true));
     }
