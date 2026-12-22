@@ -360,7 +360,8 @@ public class PocketopActivity extends Activity implements Session.Ui, MouseContr
         PocketopService.opened(this);
         WatchdogJob.schedule(this);   // 감시 작업: 이미 있으면 그대로
         getSystemService(android.hardware.input.InputManager.class).registerInputDeviceListener(inputDevices, main);
-        keyboardLayouts = new KeyboardLayoutWatch(this, gui::keyboardLayout);
+        keyboardLayouts = new KeyboardLayoutWatch(this, gui::keyboardLayout,
+                io.github.gjaku1031.pocketop.shellinput.ShellInput.of(this)::layoutChanged);
         keyboardLayouts.start();
         monitor.monitor().listen(monitorObserver);
         show.seen(monitor.monitor());
