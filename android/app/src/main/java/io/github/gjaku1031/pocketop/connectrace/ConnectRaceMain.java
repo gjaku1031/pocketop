@@ -1,12 +1,14 @@
 package io.github.gjaku1031.pocketop.connectrace;
 
+import static io.github.gjaku1031.pocketop.door.ResidentShell.RUN;
+import static io.github.gjaku1031.pocketop.door.ResidentShell.STATUS;
+import static io.github.gjaku1031.pocketop.door.ResidentShell.STOP;
+
 import io.github.gjaku1031.pocketop.door.DoorAuth;
 import io.github.gjaku1031.pocketop.door.DoorKeys;
 import io.github.gjaku1031.pocketop.door.ResidentLog;
+import io.github.gjaku1031.pocketop.door.ResidentMain;
 import io.github.gjaku1031.pocketop.door.Residents;
-import android.system.ErrnoException;
-import android.system.Os;
-import android.system.OsConstants;
 import android.util.Log;
 
 import io.github.gjaku1031.pocketop.pacesetter.SfDump;
@@ -44,9 +46,7 @@ import java.util.concurrent.locks.LockSupport;
 @NotShown("셸 프로세스의 로그와 디버그 인텐트의 답")
 public final class ConnectRaceMain {
     public static final String TAG = "PocketopConnectRace";
-    static final String RUN = "run", STOP = "stop", STATUS = "status";
-    /** 셸의 명령 줄에서 이 상주를 알아보는 main 클래스 이름 ({@link Residents}) */
-    private static final String MAIN = ConnectRaceMain.class.getName();
+    private static final ResidentMain RESIDENT = new ResidentMain(TAG, "상주", ConnectRaceMain.class);
     /** status·stop 이 내는 한 줄의 머리 (Pocketop 이 app_process 의 다른 출력과 가려 읽는다) */
     static final String STATUS_HEAD = "경주 상태: ";
     /** 상주가 마지막 결과를 적어 두는 파일: status 는 다른 프로세스라 여기서 읽는다. 셸만 쓰는 폴더 */
@@ -80,12 +80,7 @@ public final class ConnectRaceMain {
                     System.exit(2);
             }
         } catch (Throwable t) {
-            // 상주가 소리 없이 사라지지 않게: 로그와 상태 파일에 남기고 끝낸다
-            Log.e(TAG, cmd + " 가 예외로 끝남", t);
-            if (record != null) {
-                record.add("예외로 끝남: " + t.getClass().getName());
-                record.flush();
-            }
+            RESIDENT.died(cmd, t, record);
             if (cmd.equals(RUN)) writeStatus("상주가 예외로 끝남 (logcat " + TAG + ")");
             else System.out.println(STATUS_HEAD + "실패: " + cmd + " 가 예외로 끝남 (logcat " + TAG + ")");
             System.exit(1);
@@ -104,27 +99,8 @@ public final class ConnectRaceMain {
         int epoch = args.length >= 7 ? Integer.parseInt(args[6]) : 0;
         int me = android.os.Process.myPid();
 
-        // 하나만 돈다. 내 인자는 /proc 에서 다시 읽는다: 남의 것과 같은 잣대로 견준다
-        Residents.Proc self = Residents.read(me, MAIN);
-        if (self == null) self = new Residents.Proc(me, Long.MAX_VALUE, List.of(args));
-        Residents.Plan plan = Residents.plan(self, Residents.running(me, MAIN, RUN));
-        for (int pid : plan.kill()) {
-            Log.i(TAG, "인자가 다른 옛 상주 pid " + pid + " 를 내림: " + kill(pid));
-        }
-        if (plan.quit()) {
-            Log.i(TAG, "상주 pid " + plan.twin() + " 가 이미 떠 있어 물러남");
-            return;
-        }
-
-        String session;
-        try {
-            // adb 연결이 끊겨도 남게 제 세션으로 (셸이 & 로 띄운 자식이라 그룹 머리가 아니다)
-            Os.setsid();
-            session = "세션 분리";
-        } catch (ErrnoException e) {
-            session = "세션 분리 못 함";
-            Log.w(TAG, "setsid 실패", e);
-        }
+        if (!RESIDENT.takeOver(args)) return;
+        String session = RESIDENT.detach();
         // 기록 스레드도 우선순위를 올리기 전에 뜬다 (첫 일이 스레드를 만든다)
         record = new ResidentLog(ResidentLog.RACE);
         // 우선순위를 올리기 전에 띄운다: 새 스레드는 만든 스레드의 nice 를 물려받는다 (문은 급하지 않다)
@@ -271,28 +247,16 @@ public final class ConnectRaceMain {
 
     // ================= stop · status =================
     private static String stop() {
-        List<Residents.Proc> all = Residents.running(android.os.Process.myPid(), MAIN, RUN);
-        if (all.isEmpty()) return "상주 없음 (내릴 것 없음)";
-        List<String> done = new ArrayList<>();
-        for (Residents.Proc p : all) done.add("pid " + p.pid() + " " + kill(p.pid()));
+        List<String> done = RESIDENT.stopAll();
+        if (done.isEmpty()) return "상주 없음 (내릴 것 없음)";
         Log.i(TAG, "상주를 내림: " + String.join(", ", done));
         writeStatus("상주를 내림");
-        return "상주 " + all.size() + "개를 내림 (" + String.join(", ", done) + ") — 지금 걸린 모드는 그대로, 다시 꽂으면 모니터의 선호 모드";
-    }
-
-    private static String kill(int pid) {
-        try {
-            Os.kill(pid, OsConstants.SIGKILL);
-            return "내림";
-        } catch (ErrnoException e) {
-            Log.w(TAG, "pid " + pid + " 를 내리지 못함", e);
-            return "내리지 못함";
-        }
+        return "상주 " + done.size() + "개를 내림 (" + String.join(", ", done) + ") — 지금 걸린 모드는 그대로, 다시 꽂으면 모니터의 선호 모드";
     }
 
     private static String status() {
         List<String> parts = new ArrayList<>();
-        List<Residents.Proc> all = Residents.running(android.os.Process.myPid(), MAIN, RUN);
+        List<Residents.Proc> all = RESIDENT.others();
         if (all.isEmpty()) parts.add("상주 없음");
         for (Residents.Proc p : all) {
             List<String> a = p.args();

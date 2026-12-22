@@ -1,5 +1,9 @@
 package io.github.gjaku1031.pocketop.shellinput;
 
+import static io.github.gjaku1031.pocketop.door.ResidentShell.RUN;
+import static io.github.gjaku1031.pocketop.door.ResidentShell.STATUS;
+import static io.github.gjaku1031.pocketop.door.ResidentShell.STOP;
+
 import android.os.ParcelFileDescriptor;
 import android.os.SystemClock;
 import android.system.ErrnoException;
@@ -10,6 +14,7 @@ import android.util.Log;
 
 import io.github.gjaku1031.pocketop.door.DoorAuth;
 import io.github.gjaku1031.pocketop.door.DoorKeys;
+import io.github.gjaku1031.pocketop.door.ResidentMain;
 import io.github.gjaku1031.pocketop.door.Residents;
 import io.github.gjaku1031.pocketop.text.NotShown;
 
@@ -36,24 +41,23 @@ import java.util.concurrent.ConcurrentLinkedQueue;
  * {@code CLASSPATH=<APK> app_process /system/bin io.github.gjaku1031.pocketop.shellinput.ShellInputMain <명령>} 을 돌린다.
  * 셸 uid 라야 입력 장치를 직접 읽고 독점할 수 있다. 그렇게 읽은 키보드·마우스는 다른 앱이 앞에 있어도 앱에 온다.
  * <ul>
- * <li>{@code run <APK 경로> <토큰> <앱 uid>}: 상주. 입력 문({@link InputDoor})을 열고 앱을 기다린다. 앱이 붙어 부탁하기 전에는
+ * <li>{@code run <APK 경로> <앱 패키지> <앱 uid>}: 상주. 입력 문({@link InputDoor})을 열고 앱을 기다린다. 앱이 붙어 부탁하기 전에는
  *   장치를 열지 않는다 ({@link InputRelay}). APK 경로는 쓰지 않고 명령 줄에만 남긴다: 앱이 새로 깔리면 인자가 달라져 새 상주가 옛것을
- *   갈아 치운다 ({@link Residents}). 토큰은 명령 줄에 남는다: 남의 프로세스의 명령 줄은 셸만 읽는다.</li>
+ *   갈아 치운다 ({@link Residents}).</li>
  * <li>{@code stop}: 상주를 모두 내린다. 독점은 프로세스가 죽을 때 커널이 푼다.</li>
  * <li>{@code status}: 한 줄 ({@value #STATUS_HEAD} 로 시작): 상주가 떠 있는지와 문의 포트.</li>
  * </ul>
  * 연결 순간 경주의 상주({@code connectrace.ConnectRaceMain})와는 다른 프로세스다: 한쪽이 죽어도 다른 쪽은 돈다.
- * 로그 태그 {@value #TAG} (셸 uid 의 로그라 앱 로그에는 없다). <b>친 키와 토큰은 로그에 남기지 않는다.</b>
+ * 로그 태그 {@value #TAG} (셸 uid 의 로그라 앱 로그에는 없다). <b>친 키는 로그에 남기지 않는다.</b>
  */
 @NotShown("셸 프로세스의 로그와 상태 줄")
 public final class ShellInputMain {
     public static final String TAG = InputRelay.TAG;
-    public static final String RUN = "run", STOP = "stop", STATUS = "status";
     /** status·stop 이 내는 한 줄의 머리 (앱이 app_process 의 다른 출력과 가려 읽는다) */
     public static final String STATUS_HEAD = "입력 상주 상태: ";
     /** 떠 있으면 그 뒤가 이렇게 시작한다 ({@link InputShell#running}) */
     static final String RUNNING = "입력 상주 pid ";
-    private static final String MAIN = ShellInputMain.class.getName();
+    private static final ResidentMain RESIDENT = new ResidentMain(TAG, "입력 상주", ShellInputMain.class);
     /** 문에 붙은 쪽이 서로 확인을 마칠 때까지의 시한 (느린 쪽이 문을 붙잡지 못하게) */
     private static final int DOOR_AUTH_MS = 1_000;
     /** 장치를 쥔 동안 고리가 깨는 간격: 멈춘 앱을 {@link InputRelay#SILENCE_NS} 안에 가려낸다. 쥔 것이 없으면 깨지 않는다 */
@@ -85,8 +89,8 @@ public final class ShellInputMain {
                     System.exit(2);
             }
         } catch (Throwable t) {
-            // 소리 없이 사라지지 않게 남기고 끝낸다. 프로세스가 끝나면 커널이 독점을 푼다
-            Log.e(TAG, cmd + " 가 예외로 끝남", t);
+            // 프로세스가 끝나면 커널이 독점을 푼다
+            RESIDENT.died(cmd, t, null);
             if (!cmd.equals(RUN)) System.out.println(STATUS_HEAD + "실패: " + cmd + " 가 예외로 끝남 (logcat " + TAG + ")");
             System.exit(1);
         }
@@ -102,27 +106,9 @@ public final class ShellInputMain {
         // 앱의 서명은 Provider 에게서 받은 공개 키로 확인한다. 제 증명은 문을 열 때 만드는 제 키로 한다 (ADR-0074)
         DoorAuth.Verifier appKey = DoorKeys.forPackage(args[2]);
         int appUid = Integer.parseInt(args[3]);
-        int me = android.os.Process.myPid();
 
-        // 하나만 돈다. 내 인자는 /proc 에서 다시 읽는다: 남의 것과 같은 잣대로 견준다
-        Residents.Proc self = Residents.read(me, MAIN);
-        if (self == null) self = new Residents.Proc(me, Long.MAX_VALUE, List.of(args));
-        Residents.Plan plan = Residents.plan(self, Residents.running(me, MAIN, RUN));
-        for (int pid : plan.kill()) Log.i(TAG, "인자가 다른 옛 입력 상주 pid " + pid + " 를 내림: " + kill(pid));
-        if (plan.quit()) {
-            Log.i(TAG, "입력 상주 pid " + plan.twin() + " 가 이미 떠 있어 물러남");
-            return;
-        }
-
-        String session;
-        try {
-            // adb 연결이 끊겨도 남게 제 세션으로 (셸이 & 로 띄운 자식이라 그룹 머리가 아니다)
-            Os.setsid();
-            session = "세션 분리";
-        } catch (ErrnoException e) {
-            session = "세션 분리 못 함";
-            Log.w(TAG, "setsid 실패", e);
-        }
+        if (!RESIDENT.takeOver(args)) return;
+        String session = RESIDENT.detach();
 
         ServerSocket door = new ServerSocket(0, 4, InetAddress.getLoopbackAddress());
         // 제 키는 물러나지 않기로 정한 뒤, 포트보다 먼저 적는다: 떠 있는 쌍둥이의 공개 키를 덮지 않고, 앱이 새 포트를 읽을 때 새 공개 키가 있게
@@ -145,7 +131,7 @@ public final class ShellInputMain {
             priority = "우선순위 그대로";
             Log.w(TAG, "우선순위를 올리지 못함", e);
         }
-        Log.i(TAG, "입력 상주 시작: pid " + me + ", 문 127.0.0.1:" + door.getLocalPort() + ", 앱 uid " + appUid + ", " + session + ", " + priority);
+        Log.i(TAG, "입력 상주 시작: pid " + android.os.Process.myPid() + ", 문 127.0.0.1:" + door.getLocalPort() + ", 앱 uid " + appUid + ", " + session + ", " + priority);
 
         loop(wake[0], admitted, devices, relay, guard);
         Log.i(TAG, "입력 상주 끝 (앱이 끝내라고 함)");
@@ -379,33 +365,20 @@ public final class ShellInputMain {
 
     // ================= stop · status =================
     private static String stop() {
-        List<Residents.Proc> all = Residents.running(android.os.Process.myPid(), MAIN, RUN);
-        if (all.isEmpty()) return "입력 상주 없음 (내릴 것 없음)";
-        List<String> done = new ArrayList<>();
-        for (Residents.Proc p : all) done.add("pid " + p.pid() + " " + kill(p.pid()));
+        List<String> done = RESIDENT.stopAll();
+        if (done.isEmpty()) return "입력 상주 없음 (내릴 것 없음)";
         Log.i(TAG, "입력 상주를 내림: " + String.join(", ", done));
-        return "입력 상주 " + all.size() + "개를 내림 (" + String.join(", ", done) + ")";
+        return "입력 상주 " + done.size() + "개를 내림 (" + String.join(", ", done) + ")";
     }
 
     private static String status() {
-        List<Residents.Proc> all = Residents.running(android.os.Process.myPid(), MAIN, RUN);
+        List<Residents.Proc> all = RESIDENT.others();
         if (all.isEmpty()) return "입력 상주 없음";
         List<String> parts = new ArrayList<>();
-        // 인자(토큰이 있다)는 찍지 않는다
         for (Residents.Proc p : all) parts.add(RUNNING + p.pid());
         int port = DoorAuth.readPort(InputDoor.PORT_FILE);
         parts.add(port < 0 ? "문의 포트 모름" : "문 127.0.0.1:" + port);
         return String.join(" · ", parts);
-    }
-
-    private static String kill(int pid) {
-        try {
-            Os.kill(pid, OsConstants.SIGKILL);
-            return "내림";
-        } catch (ErrnoException e) {
-            Log.w(TAG, "pid " + pid + " 를 내리지 못함", e);
-            return "내리지 못함";
-        }
     }
 
     private static void closeQuietly(Socket s) {
