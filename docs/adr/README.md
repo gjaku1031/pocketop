@@ -32,7 +32,7 @@
 | [0031](0031-monitor-is-desktop-and-moonlight.md) | 모니터 앱과 그 사이의 전환 | 채택 |
 | [0033](0033-guest-binaries-same-ubuntu.md) | 게스트 바이너리를 빌드하는 우분투 판 | 채택 |
 | [0034](0034-pocketop-notices-phone-modal.md) | Pocketop 알림: 사람의 답은 폰 모달에서만 | 채택 |
-| [0035](0035-settings-screen-same-commands.md) | 설정 화면은 MCP 와 같은 명령을 부른다 | 일부 대체 (ADR-0070: MCP 대신 명령줄) |
+| [0035](0035-settings-screen-same-commands.md) | 설정 화면은 명령줄과 같은 명령을 부른다 | 일부 대체 (ADR-0070: MCP 대신 명령줄) |
 | [0036](https://github.com/gjaku1031/pocketop/blob/v0.6.0/docs/history/adr/0036-extension-engine-records-and-apt.md) | 확장 엔진의 기록과 apt 패키지 가르기 | 대체됨 (ADR-0069) |
 | [0037](0037-input-read-in-shell.md) | 입력을 셸에서 읽기 | 채택 |
 | [0038](0038-monitor-modal-same-queue.md) | 모니터 모달: 같은 요청의 줄, 모니터에서는 하기와 거절만 | 채택 |

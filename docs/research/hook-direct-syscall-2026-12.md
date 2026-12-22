@@ -40,16 +40,8 @@ Cortex 와 다른 곳과 까닭은 `rawsys.c` 머리에 있다. 큰 것만:
 - **Bun 의 getcwd 는 커널에 그대로 넘긴다.** Claude Code 는 작업 폴더 이름으로 지난 대화를 찾는다 (`--resume`, `getcwd.c`).
 - **openat2 는 전처럼 `-ENOSYS`.** Bun 이 openat 으로 다시 부른다.
 
-**덫과 견줘**
-| | 덫 (~12-20) | svc 바꾸기 (12-20~) |
-|---|---|---|
-| 받는 프로그램 | Bun 노트가 있는 PIE 아닌 실행 파일 | AArch64 동적 프로그램 모두와 dlopen 한 라이브러리 (Go 는 gosys 가 따로) |
-| 받는 시스템 콜 | openat, newfstatat, faccessat, faccessat2, openat2(ENOSYS) | 그 다섯과 fstat, statx, readlinkat, mkdirat, unlinkat, renameat(2), linkat, symlinkat, fchmodat(2), fchownat, utimensat, *xattr, getcwd, chdir, truncate 등 34개 (`rawsys_handles`) |
-| Claude Code 2.1.353 의 자리 | 211 (openat 103, newfstatat 100, faccessat 6, openat2 2. fstat 은 안 받음) | 325 (그 211 과 fstat 114) |
-| 자손에게 | 필터와 `no_new_privs` 를 물려줌, 정적 프로그램이 범위와 겹치면 못 띄움 | 아무것도 물려주지 않음 |
-| 한 번의 값 (이 서버, fstat) | 330ns | 400ns (래퍼 값이 커서 덫과 비슷하다. newfstatat 은 4.0µs → 2.0µs) |
-| 띄울 때 | 필터 하나 | 자리 찾기와 쪽 바꾸기. Claude Code 는 처음 한 번 훑고(이 서버 약 0.7초) 다음부터 적어 둔 자리로 약 10ms 더 |
-| 쓰는 메모리 | 없음 | 고친 쪽만큼 (Claude Code 는 134쪽, 약 0.5MB) |
+받는 시스템 콜은 경로를 받는 34개다 (`rawsys_handles`). 자손에게 아무것도 물려주지 않는다.
+값: 띄울 때 자리를 찾느라 Claude Code 는 처음 한 번 약 0.7초, 다음부터 약 10ms 더 걸린다 (이 서버에서). 고친 쪽만큼 메모리를 쓴다 (0.5MB 쯤). 한 번 부르는 값은 앞의 덫과 비슷하다.
 
 ## 버린 방법
 
