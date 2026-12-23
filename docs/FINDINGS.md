@@ -632,9 +632,22 @@
 
 <a id="f-183"></a>
 ### F-183. Chrome 에서 하드웨어로 푼 영상의 색이 조금 틀리다
-- 증상: 1080p 영상의 초록과 빨강이 CPU 로 풀 때와 조금 다르다. Chrome 이 해독한 버퍼를 복사 없이 화면에 쓰는 길에서만 그렇다.
-- 원인: Chrome 158 의 `ui/ozone/common/native_pixmap_egl_binding.cc` 가 제한 범위의 BT.709 영상에 일부러 `EGL_ITU_REC601_EXT` 를 준다. 드라이버의 흠이 아니다.
-- 대처: `--disable-features=AcceleratedVideoDecodeLinuxZeroCopyGL` 로 그 길을 끈다. 색 바꾸기를 우리 VA-API 드라이버가 맡아 맞는다: 정지 화면을 CPU 재생과 견주면 H.264·VP9·AV1 모두 41~42dB 이다 (S24U, 12-22).
+- 증상: 1080p 영상의 초록과 빨강이 CPU 로 풀 때와 조금 다르다(빨강 246 → 225). Chrome 이 해독한 버퍼를 복사 없이 화면에 쓰는 길에서만 그렇다. **실행 옵션이 없는 Chrome 158 의 기본이 이 길이다**: 정지 화면이 CPU 재생과 27dB (S24U, 12-23).
+- 원인: Chrome 158 의 `ui/ozone/common/native_pixmap_egl_binding.cc` 가 제한 범위의 BT.709 영상에 일부러 `EGL_ITU_REC601_EXT` 를 준다. 드라이버의 흠이 아니다. 159 와 12-23 의 main 도 같다.
+- 대처: `video-decode-2` 의 드라이버가 그 Chrome 에만 709 장면을 601 로 고쳐 써서 준다 ([ADR-0085](adr/0085-guest-video-decode.md) 결정 3). 서버의 Chrome 158(소프트웨어 GL, MediaCodec 은 libavcodec 으로 흉내)에서 정지 화면을 CPU 재생과 견준 값이다. **폰에서는 아직 재지 않았다.**
+
+  | 영상 | 고치기 전 | 고친 뒤 | 옵션 둘 (전후 같음) |
+  |---|---|---|---|
+  | 1080p 709 또는 표시 없음, H.264·VP9·AV1 | 28dB | 52dB | 43dB |
+  | 480p VP9, 709 | 28dB | 52dB | 40dB |
+  | 1080p 601, VP9·AV1 | 54dB | 54dB | 27dB |
+  | 480p H.264, 601 | 53dB | 54dB | 27dB |
+  | 480p H.264, 709 | 28dB | 28dB | 40dB |
+  | 1080p H.264, 601 | 54dB | **26dB** | 27dB |
+  | 1080p H.264, 전범위 709 | 58dB | **25dB** | 39dB |
+
+- 굵은 두 줄은 나빠진 것이다. H.264 와 HEVC 의 색 표시(VUI)는 VA-API 로 넘어오지 않아 드라이버가 줄 수로 추정한다.
+- 옵션 `--disable-features=AcceleratedVideoDecodeLinuxZeroCopyGL` 은 그 길을 끈다. 색 바꾸기를 우리 드라이버가 늘 709 로 맡는다: 폰에서 H.264·VP9·AV1 모두 41~42dB (S24U, 12-22).
 - EGL 을 가로채 709 로 바꾸지 않는다: Chrome 이 601 과 709 를 같은 값으로 주어 어느 쪽인지 알 수 없다.
 
 <a id="f-184"></a>
