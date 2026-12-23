@@ -68,7 +68,7 @@ public final class GuestManifest {
      */
     static final Pin VIDEO_DECODE = new Pin("video-decode-2",
             "https://github.com/gjaku1031/pocketop/releases/download/video-decode-2/video-decode-2.zip",
-            "65b19396edbd5bd1437b5844be2d529d0367fc3f6dbcd7896083d3fb5a1d7504", 4_230_480);
+            "4f20510998647c580d33f587ee17f940a10b32add9f0c32ecc6a8348acce6201", 4_233_723);
 
     /** 1단계가 받는 양 (base 35 MB + apt 로 채우는 것). 모바일 데이터면 시작 전에 보이고 묻는다 */
     public static final long STAGE1_DOWNLOAD = 100L << 20;

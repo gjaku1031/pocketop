@@ -2,7 +2,8 @@
 # 앱이 만드는 인자·환경·경로 그대로(app-launch.txt) 데몬과 드라이버를 띄워 정말 이어지는지 본다 (ADR-0085). 버리는 우분투 26.04 컨테이너에서.
 #   어디서나: 고정한 소스의 데몬(MediaCodec 만 흉내, fake-mediandk.c)이 드라이버가 여는 그 주소에서 듣는지, 앱처럼 SIGTERM 이 막힌 채 떠도
 #            앱이 보내는 SIGKILL 로 끝나는지, 남은 소켓 파일 위에 다시 뜨는지
-#   arm64 만: Release 의 드라이버(바이너리가 arm64 뿐이다)로 ffmpeg 가 H.264 를 풀어 데몬이 낸 그림을 받는지, 데몬이 없으면 드라이버가 물러나는지.
+#   arm64 만: Release 의 드라이버(바이너리가 arm64 뿐이다)로 ffmpeg 가 H.264 를 풀어 데몬이 낸 그림을 받는지, Chrome 의 GPU 프로세스로 보일 때만
+#            색을 고쳐 쓰는지 (F-183), 데몬이 없으면 드라이버가 물러나는지.
 #            GPU 가 없으므로 TERMUX_VA_GPU_BACKEND 만 sw 로 바꾼다
 # usage: tools/video-decode-test/link-test.sh   (docker 와 망. 1분쯤). 하나라도 틀리면 1
 #   APP_LAUNCH=<파일>  다른 app-launch.txt 로 (어긋난 것이 지는지 볼 때)

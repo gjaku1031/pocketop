@@ -55,6 +55,7 @@ Chrome 계열 브라우저는 따로 할 일이 없다. 실행 옵션 없이 해
   ```
 
   적는 자리는 위의 `--test-type` 과 같다: 홈에 베낀 실행 항목의 `Exec=` 줄마다. 이미 `--disable-features=` 가 있으면 쉼표로 이어 하나로 적는다 (둘이면 뒤의 것만 듣는다). 앞으로의 Chrome 에서는 둘째 옵션이 없어진다.
+- 브라우저를 Vulkan 으로 그리게 하는 옵션(`--use-angle=vulkan` 등)을 직접 넣었으면 BT.709 영상(보통의 HD 영상)의 색이 틀리게 나올 수 있다. 그 옵션을 빼거나 아래처럼 해독 칩을 끈다.
 - 해독 칩을 쓰지 않으려면 스위치를 끄거나, 브라우저의 실행 줄에 `--disable-accelerated-video-decode` 를 넣는다.
 - 확인: 영상을 틀고 개발자 도구의 Media 칸에 `VaapiVideoDecoder` 가 보이면 하드웨어, `FFmpegVideoDecoder`·`VpxVideoDecoder`·`Dav1dVideoDecoder` 면 CPU 다.
 - H.264·HEVC·VP9·AV1 의 4K(4096x2304)까지. S24U 의 Chrome 158 에서 1080p60 을 재생할 때 쓴 CPU(코어 수, 안드로이드의 해독 서비스까지)는 끔 → 켬으로 H.264 0.95 → 0.91, VP9 1.17 → 0.94, AV1 1.14 → 0.94 다. 색을 맞추기 전의 부품으로 잰 값이다. 배터리와 발열은 재지 않았다.

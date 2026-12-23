@@ -94,7 +94,7 @@ index 6a3ee38..e59d708 100644
  
     return VA_STATUS_SUCCESS;
 diff --git a/src/gallium/frontends/va/tva_bridge.c b/src/gallium/frontends/va/tva_bridge.c
-index 03c6f0d..a2fcd5c 100644
+index 03c6f0d..ba3218d 100644
 --- a/src/gallium/frontends/va/tva_bridge.c
 +++ b/src/gallium/frontends/va/tva_bridge.c
 @@ -101,6 +101,9 @@
@@ -508,7 +508,7 @@ index 03c6f0d..a2fcd5c 100644
      return (unsigned)value;
  }
  
-@@ -2669,6 +2902,769 @@ tva_copy_frame(struct tva_codec *c, struct tva_pending *p)
+@@ -2669,6 +2902,779 @@ tva_copy_frame(struct tva_codec *c, struct tva_pending *p)
      return true;
  }
  
@@ -525,6 +525,8 @@ index 03c6f0d..a2fcd5c 100644
 + * path switched off (or not usable) Chromium has this driver convert to RGB, and exports the first RGB
 + * surface before it decodes anything (VideoDecoderPipeline::PickDecoderOutputFormat()).  Every other
 + * program reads the colours itself.
++ * A Chromium told to draw with Vulkan samples NV12 by the video's own colours and exports no RGB either:
++ * nothing seen from here tells it apart for sure, so its BT.709 videos come out wrong.
 + */
 +static bool tva_client_is_chromium_gpu;     /* set once, when the driver is loaded */
 +static bool tva_client_takes_rgb;          /* atomic: never cleared */
@@ -544,12 +546,18 @@ index 03c6f0d..a2fcd5c 100644
 +        len += (size_t)got;
 +    close(fd);
 +    /* Chromium's zygote children write their arguments over the zygote's, separated by spaces and cut
-+     * off at its length; --type comes first. */
++     * off at its length; --type comes first.  They do so only if argv and the environment lie in memory
++     * as the kernel put them (setproctitle_init()), and stay "--type=zygote" for good otherwise: so it is
++     * in our Ubuntu.  Of the zygote's children only the GPU process loads a VA-API driver. */
 +    for (size_t i = 0; i < len; i++)
 +        if (!args[i])
 +            args[i] = ' ';
 +    args[len] = 0;
-+    tva_client_is_chromium_gpu = strstr(args, "--type=gpu-process") != NULL;
++    tva_client_is_chromium_gpu = strstr(args, "--type=gpu-process") ||
++                                 strstr(args, "--type=zygote");
++    if (tva_dbg())
++        fprintf(stderr, "tva: client is %sa Chromium GPU process: %.160s\n",
++                tva_client_is_chromium_gpu ? "" : "not ", args);
 +#endif
 +}
 +
@@ -646,18 +654,20 @@ index 03c6f0d..a2fcd5c 100644
 +{
 +    size_t x = 0;
 +#if defined(__aarch64__)
-+    int16x8_t before = vrshrq_n_s16(vmlaq_n_s16(vdupq_n_s16(near[-1]),
-+                                                vdupq_n_s16(here[-1]), 3), 2);
-+    int16x8_t now = vrshrq_n_s16(vmlaq_n_s16(vld1q_s16(near), vld1q_s16(here), 3), 2);
-+    for (; x + 16 <= n; x += 8) {
-+        const int16x8_t after = vrshrq_n_s16(vmlaq_n_s16(vld1q_s16(near + x + 8),
-+                                                         vld1q_s16(here + x + 8), 3), 2);
-+        const int16x8_t left = vextq_s16(before, now, 7), right = vextq_s16(now, after, 1);
-+        const int8x16_t a = vreinterpretq_s8_s16(vrshrq_n_s16(vmlaq_n_s16(left, now, 3), 9));
-+        const int8x16_t b = vreinterpretq_s8_s16(vrshrq_n_s16(vmlaq_n_s16(right, now, 3), 9));
-+        vst1q_u8(y + 2 * x, vsqaddq_u8(vld1q_u8(y + 2 * x), vtrn1q_s8(a, b)));
-+        before = now;
-+        now = after;
++    if (n >= 16) {   /* the first load alone takes 8 */
++        int16x8_t before = vrshrq_n_s16(vmlaq_n_s16(vdupq_n_s16(near[-1]),
++                                                    vdupq_n_s16(here[-1]), 3), 2);
++        int16x8_t now = vrshrq_n_s16(vmlaq_n_s16(vld1q_s16(near), vld1q_s16(here), 3), 2);
++        for (; x + 16 <= n; x += 8) {
++            const int16x8_t after = vrshrq_n_s16(vmlaq_n_s16(vld1q_s16(near + x + 8),
++                                                             vld1q_s16(here + x + 8), 3), 2);
++            const int16x8_t left = vextq_s16(before, now, 7), right = vextq_s16(now, after, 1);
++            const int8x16_t a = vreinterpretq_s8_s16(vrshrq_n_s16(vmlaq_n_s16(left, now, 3), 9));
++            const int8x16_t b = vreinterpretq_s8_s16(vrshrq_n_s16(vmlaq_n_s16(right, now, 3), 9));
++            vst1q_u8(y + 2 * x, vsqaddq_u8(vld1q_u8(y + 2 * x), vtrn1q_s8(a, b)));
++            before = now;
++            now = after;
++        }
 +    }
 +#endif
 +    for (; x < n; x++) {
@@ -1278,7 +1288,7 @@ index 03c6f0d..a2fcd5c 100644
  /* ---------------------------- reader thread */
  /*
   * The reader thread moves frames from the session into pending staging
-@@ -2696,21 +3692,27 @@ tva_reader_thread(void *param)
+@@ -2696,21 +3702,27 @@ tva_reader_thread(void *param)
  
          struct tva_frame f;
          int r = tva_session_next_frame(c->sess, &f, 200);
@@ -1314,7 +1324,7 @@ index 03c6f0d..a2fcd5c 100644
          TVA_TRACE("reader frame unit=%u size=%zu slot=%d", f.unit_seq,
                    f.size, f.shm_slot);
          if (getenv("DMD_VA_PROBE") && f.data && f.size >= 1920u * 1088u) {
-@@ -2724,11 +3726,27 @@ tva_reader_thread(void *param)
+@@ -2724,11 +3736,27 @@ tva_reader_thread(void *param)
           * indices fall back to the oldest waiting entry for old peers. */
          mtx_lock(&c->pend_mutex);
          struct tva_pending *p = tva_pend_find_locked(c, f.unit_seq);
@@ -1342,7 +1352,7 @@ index 03c6f0d..a2fcd5c 100644
          p->frame_width = f.width;
          p->frame_height = f.height;
          p->stride = f.stride;
-@@ -2737,6 +3755,9 @@ tva_reader_thread(void *param)
+@@ -2737,6 +3765,9 @@ tva_reader_thread(void *param)
          p->crop_top = f.crop_top;
          p->crop_right = f.crop_right;
          p->crop_bottom = f.crop_bottom;
@@ -1352,7 +1362,7 @@ index 03c6f0d..a2fcd5c 100644
  
  #ifndef _WIN32
          /* A direct dma-buf copy closes the surface-reuse window for AV1
-@@ -2862,6 +3883,7 @@ tva_build_h264_sps(enum pipe_video_profile profile,
+@@ -2862,6 +3893,7 @@ tva_build_h264_sps(enum pipe_video_profile profile,
                     const struct pipe_h264_sps *sps, unsigned max_refs,
                     unsigned level_idc,
                     unsigned visible_width, unsigned visible_height,
@@ -1360,7 +1370,7 @@ index 03c6f0d..a2fcd5c 100644
                     uint8_t **out)
  {
      struct tva_bw w = {0};
-@@ -2989,13 +4011,38 @@ tva_build_h264_sps(enum pipe_video_profile profile,
+@@ -2989,13 +4021,38 @@ tva_build_h264_sps(enum pipe_video_profile profile,
      tva_bw_ue(&w, 0);                    /* max_bits_per_mb_denom */
      tva_bw_ue(&w, 11);                   /* log2_max_mv_length_horizontal */
      tva_bw_ue(&w, 11);                   /* log2_max_mv_length_vertical */
@@ -1400,7 +1410,7 @@ index 03c6f0d..a2fcd5c 100644
  /* PPS NALU: nal_ref_idc=3, type=8 */
  static size_t
  tva_build_h264_pps(enum pipe_video_profile profile,
-@@ -3368,7 +4415,7 @@ static size_t
+@@ -3368,7 +4425,7 @@ static size_t
  tva_build_h265_sps(const struct pipe_h265_sps *sps,
                     enum pipe_video_profile profile,
                     unsigned max_sub_layers,
@@ -1409,7 +1419,7 @@ index 03c6f0d..a2fcd5c 100644
                     uint8_t **out)
  {
      struct tva_bw w = {0};
-@@ -3391,7 +4438,7 @@ tva_build_h265_sps(const struct pipe_h265_sps *sps,
+@@ -3391,7 +4448,7 @@ tva_build_h265_sps(const struct pipe_h265_sps *sps,
      tva_bw_ue(&w, sps->log2_max_pic_order_cnt_lsb_minus4);
      tva_bw_put(&w, 1, 0);                /* sub_layer_ordering_info_present */
      tva_bw_ue(&w, sps->sps_max_dec_pic_buffering_minus1);
@@ -1418,7 +1428,7 @@ index 03c6f0d..a2fcd5c 100644
      tva_bw_ue(&w, 0);                    /* sps_max_latency_increase_plus1 */
      tva_bw_ue(&w, sps->log2_min_luma_coding_block_size_minus3);
      tva_bw_ue(&w, sps->log2_diff_max_min_luma_coding_block_size);
-@@ -3515,6 +4562,10 @@ tva_h265_can_build(const struct pipe_h265_sps *sps,
+@@ -3515,6 +4572,10 @@ tva_h265_can_build(const struct pipe_h265_sps *sps,
  {
      if (!sps || !pic)
          return false;
@@ -1429,7 +1439,7 @@ index 03c6f0d..a2fcd5c 100644
      /* Long-term SPS entries have the same limitation. */
      if (sps->long_term_ref_pics_present_flag &&
          sps->num_long_term_ref_pics_sps > 0)
-@@ -3919,6 +4970,13 @@ tva_av1_to_va_picture(const struct pipe_av1_picture_desc *src,
+@@ -3919,6 +4980,13 @@ tva_av1_to_va_picture(const struct pipe_av1_picture_desc *src,
       * 10-bit stream written into an 8-bit surface. */
      if (p->bit_depth_idx != 0)
          return false;
@@ -1443,7 +1453,7 @@ index 03c6f0d..a2fcd5c 100644
  
      for (unsigned i = 0; i < 7; i++) {
          dst->wm[i].wmtype = p->wm[i].wmtype;
-@@ -4420,6 +5478,8 @@ tva_av1_send_picture(struct tva_codec *c, struct tva_av1_picture *pic,
+@@ -4420,6 +5488,8 @@ tva_av1_send_picture(struct tva_codec *c, struct tva_av1_picture *pic,
                (unsigned)c->next_unit + 1,
                pic->picture.pic_info_fields.bits.show_frame, as_hidden,
                pic->refresh_frame_flags);
@@ -1452,7 +1462,7 @@ index 03c6f0d..a2fcd5c 100644
      if (tva_send_unit(c, unit, unit_len) != TVA_OK) {
          debug_printf("tva: AV1 picture send failed: %s\n",
                       tva_session_last_error(c->sess));
-@@ -4616,6 +5676,32 @@ tva_h264_observe_defaults(struct tva_codec *c,
+@@ -4616,6 +5686,32 @@ tva_h264_observe_defaults(struct tva_codec *c,
          c->h264_pps_l1_default = pic->num_ref_idx_l1_active_minus1;
  }
  
@@ -1485,7 +1495,7 @@ index 03c6f0d..a2fcd5c 100644
  /*
   * Send the accumulated picture to the daemon and register the fence.
   * Returns 0 on success, non-zero to make EndPicture report
-@@ -4644,6 +5730,8 @@ tva_codec_end_frame(struct pipe_video_codec *codec,
+@@ -4644,6 +5740,8 @@ tva_codec_end_frame(struct pipe_video_codec *codec,
      bool hevc_hold = false;
      TVA_TRACE("end_frame enter acc=%zu profile=%d format=%d", c->acc_len,
                (int)c->base.profile, (int)format);
@@ -1494,7 +1504,7 @@ index 03c6f0d..a2fcd5c 100644
      uint32_t last_vcl = 0;
  
      if (format == PIPE_VIDEO_FORMAT_MPEG4_AVC ||
-@@ -4697,8 +5785,16 @@ tva_codec_end_frame(struct pipe_video_codec *codec,
+@@ -4697,8 +5795,16 @@ tva_codec_end_frame(struct pipe_video_codec *codec,
                                                           c->base.max_references,
                                                           c->base.level,
                                                           c->base.width,
@@ -1512,7 +1522,7 @@ index 03c6f0d..a2fcd5c 100644
                  size_t pps_rbsp_len = tva_build_h264_pps(c->base.profile,
                                                           h264->pps,
                                                           c->h264_pps_l0_default,
-@@ -4708,6 +5804,7 @@ tva_codec_end_frame(struct pipe_video_codec *codec,
+@@ -4708,6 +5814,7 @@ tva_codec_end_frame(struct pipe_video_codec *codec,
                      debug_printf("tva: CSD synthesis failed\n");
                      free(sps_rbsp);
                      free(pps_rbsp);
@@ -1520,7 +1530,7 @@ index 03c6f0d..a2fcd5c 100644
                      tva_mark_broken(c);
                      return -1;
                  }
-@@ -4717,6 +5814,7 @@ tva_codec_end_frame(struct pipe_video_codec *codec,
+@@ -4717,6 +5824,7 @@ tva_codec_end_frame(struct pipe_video_codec *codec,
                  uint8_t *pps_buf = malloc(pps_len);
                  if (!sps_buf || !pps_buf) {
                      free(sps_buf); free(pps_buf); free(sps_rbsp); free(pps_rbsp);
@@ -1528,7 +1538,7 @@ index 03c6f0d..a2fcd5c 100644
                      tva_mark_broken(c);
                      return -1;
                  }
-@@ -4727,6 +5825,10 @@ tva_codec_end_frame(struct pipe_video_codec *codec,
+@@ -4727,6 +5835,10 @@ tva_codec_end_frame(struct pipe_video_codec *codec,
                  free(sps_rbsp);
                  free(pps_rbsp);
  
@@ -1539,7 +1549,7 @@ index 03c6f0d..a2fcd5c 100644
                  size_t nlen = sps_len + pps_len;
                  uint8_t *csd = malloc(nlen);
                  if (!csd) {
-@@ -4744,7 +5846,9 @@ tva_codec_end_frame(struct pipe_video_codec *codec,
+@@ -4744,7 +5856,9 @@ tva_codec_end_frame(struct pipe_video_codec *codec,
                      c->csd = csd;
                      c->csd_len = nlen;
                      csd = NULL;
@@ -1550,7 +1560,7 @@ index 03c6f0d..a2fcd5c 100644
                      int rc2 = rc1 == TVA_OK
                                ? tva_send_unit(c, pps_buf, pps_len)
                                : rc1;
-@@ -4815,13 +5919,19 @@ tva_codec_end_frame(struct pipe_video_codec *codec,
+@@ -4815,13 +5929,19 @@ tva_codec_end_frame(struct pipe_video_codec *codec,
                  size_t sps_nalu_len =
                      tva_build_h265_sps(sps, c->base.profile,
                                         c->hevc_max_sub_layers,
@@ -1571,7 +1581,7 @@ index 03c6f0d..a2fcd5c 100644
                      tva_mark_broken(c);
                      return -1;
                  }
-@@ -4835,6 +5945,7 @@ tva_codec_end_frame(struct pipe_video_codec *codec,
+@@ -4835,6 +5955,7 @@ tva_codec_end_frame(struct pipe_video_codec *codec,
                      free(vps_nalu);
                      free(sps_nalu);
                      free(pps_nalu);
@@ -1579,7 +1589,7 @@ index 03c6f0d..a2fcd5c 100644
                      tva_mark_broken(c);
                      return -1;
                  }
-@@ -4845,6 +5956,9 @@ tva_codec_end_frame(struct pipe_video_codec *codec,
+@@ -4845,6 +5966,9 @@ tva_codec_end_frame(struct pipe_video_codec *codec,
                  memcpy(csd + vps_len + sps_len, sc, 4);
                  memcpy(csd + vps_len + sps_len + 4,
                         pps_nalu, pps_nalu_len);
@@ -1589,7 +1599,7 @@ index 03c6f0d..a2fcd5c 100644
  
                  if (!c->csd || c->csd_len != nlen ||
                      memcmp(c->csd, csd, nlen)) {
-@@ -4856,8 +5970,12 @@ tva_codec_end_frame(struct pipe_video_codec *codec,
+@@ -4856,8 +5980,12 @@ tva_codec_end_frame(struct pipe_video_codec *codec,
                      int rc = tva_send_unit(c,
                                                      c->csd, vps_len);
                      if (rc == TVA_OK)
@@ -1604,7 +1614,7 @@ index 03c6f0d..a2fcd5c 100644
                      if (rc == TVA_OK)
                          rc = tva_send_unit(c,
                                                      c->csd + vps_len + sps_len,
-@@ -4947,7 +6065,20 @@ hevc_csd_done:
+@@ -4947,7 +6075,20 @@ hevc_csd_done:
                  tva_mark_broken(c);
                  return -1;
              }
@@ -1625,7 +1635,7 @@ index 03c6f0d..a2fcd5c 100644
              pending = tva_pend_reserve_locked(c, picture_unit, target, fence);
              mtx_unlock(&c->pend_mutex);
              if (!pending) {
-@@ -5335,7 +6466,7 @@ tva_codec_fence_wait(struct pipe_video_codec *codec,
+@@ -5335,7 +6476,7 @@ tva_codec_fence_wait(struct pipe_video_codec *codec,
      mtx_lock(&c->pend_mutex);
      const uint64_t frames_at_start = c->frames_done;
      const uint64_t idle_ns = (uint64_t)tva_reorder_drain_idle_ms() * 1000000ull;
@@ -1634,7 +1644,7 @@ index 03c6f0d..a2fcd5c 100644
      while (fence->queued && !c->broken) {
          if (!infinite && timeout == 0) {
              mtx_unlock(&c->pend_mutex);
-@@ -5346,13 +6477,16 @@ tva_codec_fence_wait(struct pipe_video_codec *codec,
+@@ -5346,13 +6487,16 @@ tva_codec_fence_wait(struct pipe_video_codec *codec,
              mtx_unlock(&c->pend_mutex);
              return 0;
          }
@@ -1653,7 +1663,7 @@ index 03c6f0d..a2fcd5c 100644
              TVA_TRACE("queued fence idle=%.3f ms; not submitted, giving up",
                        (double)(now - queued_start_ns) / 1000000.0);
              fence->failed = true;
-@@ -5379,7 +6513,8 @@ tva_codec_fence_wait(struct pipe_video_codec *codec,
+@@ -5379,7 +6523,8 @@ tva_codec_fence_wait(struct pipe_video_codec *codec,
          return 1;
      }
      p->waiters++;
@@ -1663,7 +1673,7 @@ index 03c6f0d..a2fcd5c 100644
      const uint64_t drain_after_ns = (uint64_t)tva_av1_drain_idle_ms() * 1000000ull;
      bool drain_attempted = false;
      while (!p->ready) {
-@@ -5393,6 +6528,25 @@ tva_codec_fence_wait(struct pipe_video_codec *codec,
+@@ -5393,6 +6538,25 @@ tva_codec_fence_wait(struct pipe_video_codec *codec,
              break;
          }
  
@@ -1689,7 +1699,7 @@ index 03c6f0d..a2fcd5c 100644
          /* A decoder that has answered no unit with a frame, while the client
           * has sent nothing new for TVA_AV1_FIRST_FRAME_WAIT_MS, is not
           * decoding this stream: it dropped the access units.  Fail the session
-@@ -5439,6 +6593,13 @@ tva_codec_fence_wait(struct pipe_video_codec *codec,
+@@ -5439,6 +6603,13 @@ tva_codec_fence_wait(struct pipe_video_codec *codec,
              continue;
          }
  
@@ -1703,7 +1713,7 @@ index 03c6f0d..a2fcd5c 100644
          /* H.264 and HEVC decoders can retain a terminal reordered picture
           * even after the last access unit has been submitted.  There is no
           * VA-API flush operation for the frontend to call, so release the
-@@ -5451,8 +6612,16 @@ tva_codec_fence_wait(struct pipe_video_codec *codec,
+@@ -5451,8 +6622,16 @@ tva_codec_fence_wait(struct pipe_video_codec *codec,
              u_reduce_video_profile(c->base.profile);
          const bool reordered = format == PIPE_VIDEO_FORMAT_MPEG4_AVC ||
                                 format == PIPE_VIDEO_FORMAT_HEVC;
@@ -1722,7 +1732,7 @@ index 03c6f0d..a2fcd5c 100644
              c->reorder_drain_sent = true;
              TVA_TRACE("terminal reordered fence unit=%u idle=%.3f ms; "
                        "sending drain", p->unit_seq,
-@@ -5480,19 +6649,20 @@ tva_codec_fence_wait(struct pipe_video_codec *codec,
+@@ -5480,19 +6659,20 @@ tva_codec_fence_wait(struct pipe_video_codec *codec,
           * arrive; if the session has still produced no frame at all since this
           * wait began, this picture is not going to arrive - fail it and let the
           * client fall back to software. */
@@ -1753,7 +1763,7 @@ index 03c6f0d..a2fcd5c 100644
          struct timespec ts;
          timespec_from_nsec(&ts, wake_ns);
          u_cnd_monotonic_timedwait(&c->pend_cond, &c->pend_mutex, &ts);
-@@ -5508,6 +6678,7 @@ tva_codec_fence_wait(struct pipe_video_codec *codec,
+@@ -5508,6 +6688,7 @@ tva_codec_fence_wait(struct pipe_video_codec *codec,
              p->failed = true;
      }
      tva_notify_frame_resources(c, p);
@@ -1761,7 +1771,7 @@ index 03c6f0d..a2fcd5c 100644
      if (p->failed)
          ret = 0;
      p->waiters--;
-@@ -5595,14 +6766,17 @@ tva_codec_destroy(struct pipe_video_codec *codec)
+@@ -5595,14 +6776,17 @@ tva_codec_destroy(struct pipe_video_codec *codec)
      struct tva_codec *c = tva_codec(codec);
  
      mtx_lock(&c->pend_mutex);
@@ -1780,7 +1790,7 @@ index 03c6f0d..a2fcd5c 100644
      mtx_lock(&c->pend_mutex);
      while (c->pend_count)
          tva_pend_pop_locked(c);
-@@ -5623,8 +6797,20 @@ tva_codec_destroy(struct pipe_video_codec *codec)
+@@ -5623,8 +6807,20 @@ tva_codec_destroy(struct pipe_video_codec *codec)
      u_cnd_monotonic_destroy(&c->pend_cond);
      TVA_TRACE("codec destroy: %llu units, %llu frames", (unsigned long long)c->next_unit, (unsigned long long)c->frames_done);
      tva_session_destroy(c->sess);
@@ -1801,7 +1811,7 @@ index 03c6f0d..a2fcd5c 100644
      free(c->acc);
      FREE(c);
  }
-@@ -5657,7 +6843,7 @@ tva_bridge_finish_decode(struct pipe_video_codec *codec)
+@@ -5657,7 +6853,7 @@ tva_bridge_finish_decode(struct pipe_video_codec *codec)
       * after context destruction, so a reversible drain is safe here. Reader
       * staging and all Gallium copies remain on their original threads. */
      if (drain) {
@@ -1810,7 +1820,7 @@ index 03c6f0d..a2fcd5c 100644
          if (drain_ret != TVA_OK) {
          tva_mark_broken(c);
          return;
-@@ -5816,7 +7002,13 @@ tva_pipe_create_video_codec(struct pipe_context *context,
+@@ -5816,7 +7012,13 @@ tva_pipe_create_video_codec(struct pipe_context *context,
      tva_dbg_seq++;
      if (!encoder) {
          TVA_TRACE("session create codec=%d %dx%d", codec_id, templat->width, templat->height);
@@ -1825,7 +1835,7 @@ index 03c6f0d..a2fcd5c 100644
          if (!c->sess) {
              debug_printf("tva: session create failed: %s\n",
                           err.msg[0] ? err.msg : "unknown error (set DMD_VA_LOG=1)");
-@@ -5833,12 +7025,15 @@ tva_pipe_create_video_codec(struct pipe_context *context,
+@@ -5833,12 +7035,15 @@ tva_pipe_create_video_codec(struct pipe_context *context,
       * short decoder bursts while fence recycling still protects old surfaces. */
      c->strict_pending = codec_id == CODEC_AV1 && tva_av1_strict_pending();
  

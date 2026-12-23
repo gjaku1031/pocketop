@@ -646,6 +646,7 @@
   | 1080p H.264, 601 | 54dB | **26dB** | 27dB |
   | 1080p H.264, 전범위 709 | 58dB | **25dB** | 39dB |
 
+- 폰에서는 Chrome 의 자식 프로세스가 모두 `--type=zygote` 로 보인다 (S24U, 12-23). 그래서 `--type=gpu-process` 만 찾던 첫 드라이버는 서버에서는 맞고 폰에서는 아무것도 고치지 못했다(26dB). Chrome 은 argv 와 환경 변수가 메모리에 커널이 놓은 대로 이어져 있을 때만 자식의 인자를 고쳐 쓴다 (`base/process/set_process_title_linux.cc` 의 `setproctitle_init`). 서버에서 `main` 전에 환경 변수를 하나 더하면 폰과 똑같이 된다. 폰도 이 까닭인지, 무엇이 둘을 떼어 놓는지는 확인하지 않았다. **GPU 프로세스를 찾을 때는 인자 말고 `/proc/<pid>/maps` 에 드라이버가 있는지로 찾는다.**
 - HEVC 는 Chrome 에 CPU 해독기가 없어 같은 그림의 H.264 를 CPU 로 푼 것과 견줬다.
 - 굵은 두 줄은 나빠진 것이다. H.264 와 HEVC 의 색 표시(VUI)는 VA-API 로 넘어오지 않아 드라이버가 줄 수로 추정한다.
 - 옵션 `--disable-features=AcceleratedVideoDecodeLinuxZeroCopyGL` 은 그 길을 끈다. 색 바꾸기를 우리 드라이버가 늘 709 로 맡는다: 폰에서 H.264·VP9·AV1 모두 41~42dB (S24U, 12-22).
