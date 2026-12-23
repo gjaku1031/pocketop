@@ -467,7 +467,7 @@ PC 화면을 모니터로 스트리밍. Sunshine · Apollo 와 호환. 설명에
 | 개발판 | main 머지마다 CI 가 build-N Release (release 빌드) |
 | 안정판 | 개발판으로 써 본 main 커밋에 vX.Y.Z 태그 → CI 가 안정판 Release |
 | 급한 수정 | 보통은 main 에서 고치고 새 태그. main 에 안정판에 못 넣을 것이 쌓여 있을 때만 태그에서 `release/X.Y` 를 만들어 cherry-pick → vX.Y.(Z+1) |
-| 0.6.0 동안 | 모으는 브랜치 `060` 에서 따서 `060` 으로 PR, 한 번에 main 으로 (결정 124) |
+| 0.6.0·0.7.0 동안 | 모으는 브랜치(`060`, `070`)에서 따서 그리로 PR, 한 번에 main 으로 (0.6.0 은 결정 124) |
 | 두지 않는 것 | dev · hotfix 브랜치 (git-flow 의 양쪽 머지·기준 브랜치 혼동을 피함) |
 
 ---
