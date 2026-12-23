@@ -16,10 +16,10 @@ public final class ServerLocked {
      * 위 둘 밖에서 서버가 바꾸지 못하는 열쇠:
      * 업데이트 채널(개발판을 '업데이트' 로 보이게 한다), 자동 시작(폰을 켤 때의 동작으로 세션 밖까지 남는다),
      * 언어(화면이 다시 그려지고 허용 창을 낯선 말로 읽게 한다), 기준 화면(무선 디버깅을 쓰는 기능을 켜고 끈다), 모니터 주사율(모드가 바뀌며 화면이 깜빡인다),
-     * 무선 디버깅 스스로 끄기(폰의 무선 디버깅을 끄고 켠다).
+     * 무선 디버깅 스스로 끄기(폰의 무선 디버깅을 끄고 켠다), 폰 화면 저절로 끄기(잠기지 않은 폰의 화면을 끄는 일이 세션 밖까지 남는다).
      */
     public static final Set<String> OWN = Set.of(PocketopSettings.UPDATE_CHANNEL, PocketopSettings.AUTO_START, PocketopSettings.LANGUAGE,
-            PocketopSettings.PACESETTER, PocketopSettings.MONITOR_HZ, PocketopSettings.WIRELESS_AUTO_OFF);
+            PocketopSettings.PACESETTER, PocketopSettings.MONITOR_HZ, PocketopSettings.WIRELESS_AUTO_OFF, PocketopSettings.PHONE_SCREEN_OFF);
 
     private ServerLocked() { }
 

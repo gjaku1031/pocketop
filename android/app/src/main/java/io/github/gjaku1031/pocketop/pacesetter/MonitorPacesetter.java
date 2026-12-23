@@ -9,7 +9,6 @@ import android.content.ActivityNotFoundException;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
-import android.database.ContentObserver;
 import android.graphics.drawable.Icon;
 import android.os.Handler;
 import android.os.Looper;
@@ -114,6 +113,12 @@ public final class MonitorPacesetter {
      * 그 일이 끝나면 푼다 ({@link #afterWork}). SF 는 그 화면이 빠져도 강제 지정을 지우지 않는다 (12-05 실기)
      */
     private String releaseWhy;
+    /** 지금 뽑힌 것의 기록. 풀기가 돌면 그 일이 가져간다 (메인 스레드) */
+    private UnplugRecord unplug;
+    /** 마지막으로 뽑힌 것의 기록: 몇 초 뒤 읽기가 그 사이의 다른 꽂음·뽑음을 가른다 (메인 스레드) */
+    private UnplugRecord lastUnplug;
+    /** 뽑고 풀기가 끝난 뒤 한 번 더 읽기까지 */
+    private static final long LATER_MS = 3_000;
 
     /**
      * 만든다. 아직 걸지 않는다. {@link MonitorParts} 가 메인 스레드에서 하나 만든다.
@@ -248,12 +253,14 @@ public final class MonitorPacesetter {
      */
     public Pairing pairing() { return record.paired() ? Pairing.PAIRED : record.lost() ? Pairing.LOST : Pairing.NONE; }
 
-    /** 무선 디버깅이 켜져 있나. 못 읽으면(앞으로 막히면) 켜졌다고 보고 붙어 본다 */
-    private boolean wireless() { return WirelessDebugging.on(app); }
+    private Known wireless() { return WirelessDebugging.known(app); }
 
-    private PacesetterFlow.Conditions conditions() {
+    /** 무선 디버깅이 켜졌는지 모르면 쉬는 동안이 아닐 때 붙어 본다 (ADR-0076) */
+    private PacesetterFlow.Conditions conditions() { return conditions(DebugFlags.of(app).mayReach()); }
+
+    private PacesetterFlow.Conditions conditions(boolean wireless) {
         boolean guest = GuestAdb.guest();
-        return new PacesetterFlow.Conditions(guest, guest && adb.installed(), record.paired(), monitor(), wireless(), shellWorker.alive());
+        return new PacesetterFlow.Conditions(guest, guest && adb.installed(), record.paired(), monitor(), wireless, shellWorker.alive());
     }
 
     // ================= 듣기 =================
@@ -287,8 +294,11 @@ public final class MonitorPacesetter {
             Display d = monitor.display();
             Log.i(TAG, "모니터 연결: " + (d == null ? "?" : io.github.gjaku1031.pocketop.log.Masked.of(d.getName())));
             retries = 0;
+            DebugFlags.of(app).nudge();
+            unseen("다시 꽂힘");
             schedule(ShownText.of(R.string.pacer_why_monitor), SETTLE_MS);
         } else {
+            unplug = lastUnplug = new UnplugRecord(unplugStore, System.currentTimeMillis(), status, busy);
             unschedule();
             retries = 0;
             record.monitorRemoved();
@@ -301,16 +311,16 @@ public final class MonitorPacesetter {
         }
     }
 
-    private final ContentObserver wirelessWatch = new ContentObserver(main) {
-        @Override public void onChange(boolean self) {
-            boolean w = wireless();
-            Log.i(TAG, "무선 디버깅 " + (w ? "켜짐" : "꺼짐"));
-            // 꺼질 때는 할 일이 없다: 강제 지정은 SF 에 남는다
-            if (!w) return;
-            notices.withdraw(ASK_WIRELESS);
-            schedule(ShownText.of(R.string.pacer_why_wireless), WIRELESS_MS);
-        }
-    };
+    private final Runnable wirelessWatch = this::wirelessChanged;
+
+    private void wirelessChanged() {
+        Known w = wireless();
+        Log.i(TAG, "무선 디버깅 " + (w == Known.ON ? "켜짐" : w == Known.OFF ? "꺼짐" : "바뀜 (켜졌는지 모름)"));
+        // 꺼질 때는 할 일이 없다: 강제 지정은 SF 에 남는다
+        if (w == Known.OFF) return;
+        if (w == Known.ON) notices.withdraw(ASK_WIRELESS);
+        schedule(ShownText.of(w == Known.ON ? R.string.pacer_why_wireless : R.string.pacer_why_wireless_changed), WIRELESS_MS);
+    }
 
     private final Runnable scheduled = () -> {
         scheduledPending = false;
@@ -338,7 +348,7 @@ public final class MonitorPacesetter {
     public void apply(ShownText why) {
         if (quitting) { Log.i(TAG, why + ": 걸지 않음 (Pocketop 종료 중)"); return; }
         if (!retry(why)) retries = 0;
-        PacesetterStatus block = PacesetterFlow.applyBlocker(off(), conditions());
+        PacesetterStatus block = PacesetterStatus.honest(PacesetterFlow.applyBlocker(off(), conditions()), wireless());
         if (block != null) {
             Log.i(TAG, why + ": 걸지 않음 (" + block + ")");
             // 무선 디버깅이 꺼졌으면 폰 알림 없이 머리줄만 (사용자 12-09: 은행 앱 때문에 타일로 꺼 둘 수 있다. PhoneHeadline.pacerLine)
@@ -434,6 +444,7 @@ public final class MonitorPacesetter {
     private void release(@NotShown("로그") String why, boolean asked) {
         if (!use()) {
             // 걸어 둔 것은 쓰기를 끌 때 풀었다 (useChanged). 그때 풀렸는지 몰라 상주를 남겼으면 지금 다시 하고 내린다
+            unseen("무선 디버깅 쓰지 않음");
             if (PacesetterFlow.retireLeftover(false, prefs.getBoolean(WORKER_LEFT, false), shellWorker.alive()))
                 worker.execute(() -> releaseAndRetire(why + " (무선 디버깅 쓰지 않음)"));
             return;
@@ -447,6 +458,7 @@ public final class MonitorPacesetter {
                 });
                 return;
             }
+            unseen("일꾼 상주도 무선 디버깅도 없음");
             Log.i(TAG, why + ": 남은 강제 지정을 보지 못함 (일꾼 상주도, adb·페어링·무선 디버깅도 없다) — 다음에 꽂을 때 다시 건다");
             return;
         }
@@ -458,10 +470,53 @@ public final class MonitorPacesetter {
         releaseWhy = null;
         busy = true;
         Log.i(TAG, why + ": 남은 강제 지정을 보고 푼다");
+        UnplugRecord record = unplug;
+        unplug = null;
         worker.execute(() -> {
-            PacesetterFlow.Outcome o = flow.release();
-            main.post(() -> connected(why, "강제 지정 풀기", o, null));
+            PacesetterFlow.Outcome o = record == null ? flow.release() : flow.release(record);
+            main.post(() -> {
+                if (record != null) released(record);
+                connected(why, "강제 지정 풀기", o, null);
+            });
         });
+    }
+
+    // ================= 뽑을 때의 기록 =================
+    /** 풀기가 끝났다: 적고, 몇 초 뒤 한 번만 더 읽어 적는다. 그 사이 다시 꽂거나 끝내면 읽지 않는다 */
+    private void released(UnplugRecord record) {
+        record.save();
+        main.postDelayed(() -> {
+            if (quitting || monitor() || record != lastUnplug || !use()) return;
+            worker.execute(() -> {
+                if (!flow.peek(record.later())) record.unseen("몇 초 뒤의 값은 일꾼 상주가 없어 읽지 않음");
+                record.save();
+            });
+        }, LATER_MS);
+    }
+
+    /** 뽑힌 뒤 강제 지정을 읽지 못하고 지나갔다 */
+    private void unseen(@NotShown("기록") String why) {
+        if (unplug == null) return;
+        unplug.unseen(why);
+        unplug.save();
+        unplug = null;
+    }
+
+    /** 이 기기의 기록이라 {@link #PREFS} 에 둔다 */
+    private static final String UNPLUGS = "unplugs";
+    private final UnplugRecord.Store unplugStore = new UnplugRecord.Store() {
+        @Override public String get() { return prefs.getString(UNPLUGS, ""); }
+        @Override public void put(String text) { prefs.edit().putString(UNPLUGS, text).apply(); }
+    };
+
+    /**
+     * 최근에 모니터를 뽑았을 때 SurfaceFlinger 에 강제 지정이 남았는지의 기록 (문제 보고, 아무 스레드).
+     *
+     * @param c 아무 Context
+     * @return 줄들, 오래된 것부터. 뽑은 적이 없으면 빈 목록
+     */
+    public static List<String> unplugs(Context c) {
+        return UnplugRecord.lines(c.getApplicationContext().getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(UNPLUGS, ""));
     }
 
     /**
@@ -478,10 +533,11 @@ public final class MonitorPacesetter {
         unschedule();
         again = null;
         releaseWhy = null;
-        if (started) app.getContentResolver().unregisterContentObserver(wirelessWatch);
+        if (started) WirelessDebugging.unwatch(app, wirelessWatch);
         // 셸 길은 쓰기가 켜져 있고 조건이 맞을 때만. 일꾼 상주는 뒷 스레드에서 다시 묻는다(리뷰 R1). 상주는 풀기가 끝난 뒤에 같은 뒷 스레드에서
         // 끝낸다 (리뷰 R2): 앞 일이 길어 이 Future 를 기다리는 쪽이 먼저 시한을 넘겨도, 상주가 풀기를 앞질러 끝나지 않는다
-        boolean shell = use() && PacesetterFlow.canRelease(conditions());
+        // 켜졌는지 모르면 붙어 보지 않는다: 포트를 찾는 몇 초가 종료를 붙든다. 이 프로세스가 셸로 건 적이 있으면 켜진 것을 안다
+        boolean shell = use() && PacesetterFlow.canRelease(conditions(wireless() == Known.ON));
         return worker.submit(() -> {
             PacesetterFlow.Retire r = flow.releaseThenQuit(true, shell, shellWorker::stopForQuit);
             left(r.left());
@@ -533,7 +589,7 @@ public final class MonitorPacesetter {
         busy = false;
         for (String line : o.trace()) Log.i(TAG, "  " + line);
         Log.i(TAG, why + " → " + o.status() + ": " + o.text());
-        PacesetterStatus s = o.status();
+        PacesetterStatus s = PacesetterStatus.honest(o.status(), wireless());
         // 상주가 건 것은 키를 본 것이 아니다 (ADR-0073)
         if ((s == PacesetterStatus.APPLIED || s == PacesetterStatus.IGNORED) && !o.trace().isEmpty() && !o.trace().get(0).equals(PacesetterFlow.BY_RESIDENT))
             record.keyAccepted();
@@ -621,6 +677,7 @@ public final class MonitorPacesetter {
         // 페어링하려고 무선 디버깅을 켠다: 그동안과 조금 뒤까지 스스로 끄지 않는다
         WirelessAutoOff.of(app).pairingStarts();
         record.pairingStarted();
+        DebugFlags.of(app).expectChange();
         unschedule();   // 예약된 다시 걸기가 페어링 사이에 끼지 않게
         if (adb.installed()) { askCode(); return; }
         busy = true;
@@ -681,6 +738,8 @@ public final class MonitorPacesetter {
             return;
         }
         notifyPairing(Texts.get(R.string.pacer_note_paired), false);
+        // 방금 페어링했으니 켜져 있다: 앞의 헛된 붙어 보기 때문에 쉬지 않는다
+        DebugFlags.of(app).expectChange();
         set(PacesetterStatus.PAIRED, null);
         for (Runnable r : new ArrayList<>(onPaired)) r.run();
         // 연결 포트는 페어링 포트와 다르다: 걸기가 마지막 포트 → mDNS 순으로 찾는다
@@ -731,7 +790,8 @@ public final class MonitorPacesetter {
     }
 
     private void noticeWirelessOff() {
-        notices.post(PocketopRequest.act(ASK_WIRELESS, Texts.get(R.string.notice_wireless_title), Texts.get(R.string.notice_wireless_text),
+        boolean unknown = wireless() == Known.UNKNOWN;
+        notices.post(PocketopRequest.act(ASK_WIRELESS, Texts.get(unknown ? R.string.notice_wireless_unknown_title : R.string.notice_wireless_title), Texts.get(R.string.notice_wireless_text),
                 Texts.get(R.string.notice_wireless_yes)), a -> { if (a.outcome() == Outcome.ALLOWED) main.post(this::openWirelessDebugging); });
     }
 

@@ -19,7 +19,6 @@ import java.io.FilterInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
-import java.io.OutputStream;
 import java.io.PrintWriter;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -31,8 +30,6 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.Executor;
 import java.util.function.Supplier;
 import java.util.zip.GZIPInputStream;
-import java.util.zip.ZipEntry;
-import java.util.zip.ZipInputStream;
 
 /**
  * 게스트 설치를 앱 안에서 한다 (ADR-0024). adb 가 필요 없다.
@@ -42,10 +39,13 @@ import java.util.zip.ZipInputStream;
  * <li>{@link Job#REFRESH}: pocketop-guest-setup 만 다시 (1단계가 끊겼거나 게스트 판이 올랐을 때).</li>
  * <li>2단계 {@link Job#DESKTOP}: 데스크탑 팩·DD-Turnip 받기 → 게스트 zstd 의 출력을 {@link TarExtract} 로 풀기 → pocketop-desktop-install
  *     → Wine (pocketop-wine-install). Wine 은 데스크탑의 일부다: 안 돼도 데스크탑 설치는 끝나고 'Windows 프로그램 준비 못 함 · 다시 시도' 만 남는다.</li>
- * <li>{@link Job#WINE_FINISH} ('Windows 프로그램 준비'): 데스크탑이 있는데 Wine 이 없거나 모자라면 깐다 ({@link #wineFinishCheck}, {@link WineFinish}).
- *     Wine 이 없던 폰·0.5.5 의 확장이 깐 폰·앞 판에서 스위치로 켠 폰이 올라왔을 때.
- * <li>{@link Job#DRIVER}: 깔린 DD-Turnip 이 앱에 박힌 판과 다르면 드라이버만 갈아 끼운다 ({@link #driverCheck}, {@link TurnipUpdate}).
+ * <li>{@link Job#WINE_FINISH} ('Windows 프로그램 준비'): 데스크탑이 있는데 Wine 이 없거나 모자라면 깐다 ({@link WineAfterInstall}).
+ *     Wine 이 없던 폰·0.5.5 의 확장이 깐 폰·앞 판에서 스위치로 켠 폰이 올라왔을 때.</li>
+ * <li>{@link Job#DRIVER}: 깔린 DD-Turnip 이 앱에 박힌 판과 다르면 드라이버만 갈아 끼운다 ({@link DriverAfterInstall}).
  *     '우분투 갱신'({@link Job#REFRESH})도 끝에 같은 일을 한다.</li>
+ * <li>{@link Job#KWIN}: 깔린 KWin 이 화면 버퍼를 잃어버리는 판이면 고친 꾸러미로 바꾼다 ({@link KwinAfterInstall}, ADR-0084).
+ *     2단계와 '우분투 갱신' 도 끝에 같은 일을 한다.</li>
+ * <li>{@link Job#VIDEO_DECODE}: 영상 해독 부품을 스위치에 맞춰 놓거나 지운다 ({@link VideoDecodeAfterInstall}, ADR-0085).</li>
  * </ul>
  * 그 밖에 {@link Job#DESKTOP_REMOVE} 는 게스트 스크립트 하나다. Wine 을 켜고 끄는 일은 없다 (메인 결정 12-20: 데스크탑을 지우면 함께 지운다).
  * Chrome 은 깔지 않는다 (결정 105).
@@ -62,7 +62,8 @@ public final class GuestInstall {
     public enum Job {
         BASE(R.string.job_name_base), REFRESH(R.string.ubuntu_refresh_title), DESKTOP(R.string.ubuntu_desktop_title),
         DESKTOP_REMOVE(R.string.ubuntu_desktop_remove_title),
-        DRIVER(R.string.job_name_driver), WINE_FINISH(R.string.job_name_wine_finish);
+        DRIVER(R.string.job_name_driver), WINE_FINISH(R.string.job_name_wine_finish),
+        KWIN(R.string.job_name_kwin), VIDEO_DECODE(R.string.job_name_video_decode);
 
         private final int title;
         Job(int title) { this.title = title; }
@@ -155,6 +156,15 @@ public final class GuestInstall {
     private final GuestWork work;
     /** 우분투의 프로그램을 모두 끝냈다 ({@link #stopGuest}) */
     private final Runnable ubuntuOff;
+    /** 안드로이드에 묻고 시키는 길 */
+    private final InstallPort port;
+    private final DriverAfterInstall driver;
+    private final KwinAfterInstall kwin;
+    private final WineAfterInstall wine;
+    private final VideoDecodeAfterInstall video;
+    private final VideoDecodeLink videoLink;
+    /** 깔린 우분투를 이 판에 맞추는 것들. 앱이 뜰 때와 데스크탑을 띄우기 직전에 이 차례로 본다 */
+    private final List<AfterInstall> fits;
     private volatile boolean stop;
     /** 일이 돌고 있다. 끝을 알리기 직전에 내린다 (스레드가 아직 살아 있는 동안 화면이 '도는 중'으로 읽지 않게) */
     private volatile boolean active;
@@ -174,11 +184,23 @@ public final class GuestInstall {
     /** @param keepAlive 긴 일을 시작할 때 한 번 (앱에서는 {@link Host#keepAlive}) · @param worker 일 하나를 돌리는 Executor (앱에서는 새 스레드)
      * · @param ubuntuOff 우분투의 프로그램을 모두 끝낸 뒤 ({@link #stopGuest}): 다시 띄우면 우분투가 새로 켜진 것이다 */
     GuestInstall(Context app, Runnable keepAlive, Executor worker, GuestWork work, Runnable ubuntuOff) {
+        this(app, keepAlive, worker, work, ubuntuOff, new AndroidInstallPort(app));
+    }
+
+    /** @param port 안드로이드에 묻고 시키는 길 (시험은 가짜). 나머지는 위와 같다 */
+    GuestInstall(Context app, Runnable keepAlive, Executor worker, GuestWork work, Runnable ubuntuOff, InstallPort port) {
         this.app = app;
         this.keepAlive = keepAlive;
         this.worker = worker;
         this.work = work;
         this.ubuntuOff = ubuntuOff;
+        this.port = port;
+        driver = new DriverAfterInstall(this, port);
+        kwin = new KwinAfterInstall(this, app, port);
+        wine = new WineAfterInstall(this, app, port);
+        video = new VideoDecodeAfterInstall(this, port);
+        videoLink = new VideoDecodeLink(port, this::changed);
+        fits = List.of(driver, kwin, wine, video);
     }
 
     /** 지난번 가져오기가 우분투를 바꾸다 끊겼으면 예전 우분투를 제자리로 ({@link ImportSwap}). 남은 것은 따로 도는 스레드에서 지운다 */
@@ -340,7 +362,7 @@ public final class GuestInstall {
     public void removeListener(Listener l) { listeners.remove(l); }
 
     /** 받은 파일을 두는 곳. 캐시 폴더가 아니다: 0.9 GB 를 받는 중에 시스템이 지우면 안 된다 */
-    private File downloads() { return new File(app.getFilesDir(), "guest-dl"); }
+    File downloads() { return new File(app.getFilesDir(), "guest-dl"); }
 
     /**
      * 앱 폴더가 있는 저장소의 남은 자리 (디버그 {@code guest free} 로 흉내 냈으면 그 값).
@@ -397,6 +419,59 @@ public final class GuestInstall {
         return null;
     }
 
+    /**
+     * 앱을 올린 뒤 깔린 우분투를 이 판에 맞춘다. 앱이 뜰 때 한 번, 뒷 스레드에서, 끊긴 일을 이은({@link #resume}) 다음에.
+     * GPU 드라이버가 옛 판이면 그것만 갈아 끼우고, KWin 이 화면 버퍼를 잃어버리는 판이면 고친 것으로 바꾸고 (ADR-0084),
+     * Wine 에 새 판의 몫(감싸개·FEX·글꼴)을 마저 깐다 (ADR-0071). 한 번에 하나만 돌므로 겹치면 뒤의 것이 저마다 미룬다
+     */
+    public void checksAfterStart() {
+        for (AfterInstall a : fits) a.check();
+    }
+
+    /** 설정의 영상 하드웨어 해독이 바뀌었다: 부품을 받아 놓거나 지운다. 메인 스레드에서 불러도 된다 */
+    public void videoDecodeChanged() { port.thread(video::check, "pocketop-video-check"); }
+
+    /**
+     * 설정 화면에 붙일 영상 하드웨어 해독의 형편. 기다리지 않으므로 메인 스레드에서 불러도 된다: 데몬에 이어지는지는 뒤에서 확인하고,
+     * 답이 오면 {@link Listener} 로 알린다.
+     *
+     * @return 켰지만 지금 하드웨어로 풀지 못하는 이유나 진행. 없으면 null
+     */
+    public VideoDecode.Note videoDecodeNote() { return videoDecodeNote(false); }
+
+    /** @param wait 데몬에 이어지는지 지금 확인하고 답한다 (뒷 스레드에서). 거짓이면 아는 답만 쓰고, 모르면 확인하는 중이라고 한다 */
+    VideoDecode.Note videoDecodeNote(boolean wait) {
+        if (!port.videoDecode()) return null;
+        String note = video.note();
+        if (note != null) return new VideoDecode.Note(note, false);
+        if (!GuestState.read().desktopUsable()) return null;
+        if (!VideoDecode.installed(LinuxRuntime.root())) return new VideoDecode.Note(Texts.get(R.string.video_decode_missing), false);
+        File files = app.getFilesDir();
+        String state = VideoDecode.desktopState(files);
+        if (state == null) return null;
+        Boolean linked = wait ? (Boolean) videoLink.ask() : videoLink.last(VideoDecode.desktopStateAt(files));
+        if (Boolean.TRUE.equals(linked)) return null;
+        if (!state.equals(VideoDecode.IN_USE)) return new VideoDecode.Note(Texts.get(R.string.video_decode_failing, state), false);
+        return linked == null ? new VideoDecode.Note(Texts.get(R.string.video_decode_checking), true)
+                : new VideoDecode.Note(Texts.get(R.string.video_decode_no_answer), false);
+    }
+
+    /**
+     * 영상 하드웨어 해독의 지금 (명령 {@code video-decode status}). 데몬에 이어지는지 확인하느라 1초까지 기다릴 수 있다: 뒷 스레드에서.
+     *
+     * @return 한 줄, 부른 스레드의 언어로
+     */
+    public String videoDecode() {
+        String why = io.github.gjaku1031.pocketop.capability.Capabilities.of(app).unsupported(io.github.gjaku1031.pocketop.capability.Capability.VIDEO_DECODE);
+        if (why != null) return Texts.get(R.string.capability_setting_unsupported, why);
+        if (!VideoDecode.on(app)) return Texts.get(R.string.video_decode_off);
+        VideoDecode.Note note = videoDecodeNote(true);
+        if (note != null) return note.text();
+        if (!GuestState.read().desktopUsable()) return Texts.get(R.string.video_decode_no_desktop);
+        // 데스크톱이 부품을 쓰고 있다고 적혀 있으면 위에서 이미 이어 보았다
+        return Texts.get(VideoDecode.desktopState(app.getFilesDir()) == null ? R.string.video_decode_ready : R.string.video_decode_working);
+    }
+
     private String giveUp(JobRecord left, int why) {
         JobRecord.clear(app.getFilesDir());
         job = left.job();
@@ -417,7 +492,13 @@ public final class GuestInstall {
      */
     public boolean replaces() { return hasRootfs(app.getFilesDir()); }
 
-    private synchronized boolean start(JobRecord rec) {
+    /**
+     * 일을 줄에 세우고 일꾼에서 돌린다. 한 번에 하나만.
+     *
+     * @param rec 할 일
+     * @return 시작했다. 다른 일이 돌고 있으면 false
+     */
+    synchronized boolean start(JobRecord rec) {
         Job j = rec.job();
         if (active) return false;
         keepAlive.run();   // active 를 올리기 전에: 여기서 예외가 나도 '도는 중'으로 박히지 않게
@@ -478,7 +559,7 @@ public final class GuestInstall {
     }
 
     /** 한 줄 상태: 디스크의 설치 표시 + 지금 도는 일 */
-    private String status() {
+    String status() {
         GuestState g = GuestState.read();
         StringBuilder sb = new StringBuilder();
         String missing = Texts.get(R.string.install_missing), cut = Texts.get(active ? R.string.job_doing : R.string.install_interrupted), oldWay = Texts.get(R.string.install_old_way);
@@ -491,8 +572,10 @@ public final class GuestInstall {
             sb.append(Texts.get(R.string.install_status_last, job))
                     .append(error != null ? Texts.get(R.string.install_status_failed, error()) : finishedOk ? Texts.get(R.string.install_status_ok) : "");
         }
-        Supplier<String> note = driverNote;
-        if (note != null) sb.append('\n').append(note.get());
+        for (AfterInstall a : fits) {
+            String note = a.note();
+            if (note != null) sb.append('\n').append(note);
+        }
         return sb.toString();
     }
 
@@ -541,18 +624,19 @@ public final class GuestInstall {
                 case BASE: base(rec); break;
                 case REFRESH:
                     guestSetup();
-                    driverAfterRefresh();
+                    driver.afterRefresh();
+                    kwin.along();
                     break;
                 case DESKTOP:
                     desktop();
-                    wineWithDesktop();
+                    kwin.along();
+                    wine.withDesktop();
                     break;
-                case DRIVER: driver(false); break;
+                case DRIVER: case KWIN: case WINE_FINISH: case VIDEO_DECODE: fit(j).run(); break;
                 case DESKTOP_REMOVE:
                     step(ShownText.of(R.string.install_removing_desktop));
                     guest("/usr/local/sbin/pocketop-desktop-remove");
                     break;
-                case WINE_FINISH: wineFinish(); break;
             }
             finishedOk = true;
             line("== " + both(ShownText.of(R.string.install_end)::get));
@@ -566,20 +650,31 @@ public final class GuestInstall {
             Log.e(TAG, j + " 실패", e);
             line("!! " + both(error));   // 이 로그 칸·guest-install.log 도 화면에 보인다: 사용자 글로, 원문은 위 Log.e 에
         } finally {
-            if (j == Job.WINE_FINISH) wineHold.end();
+            AfterInstall own = fit(j);
+            if (own != null) own.release();
             if (j == Job.BASE && !finishedOk) dropFresh();
             JobRecord.clear(app.getFilesDir());
             logFile = null;
             guestProcess = null;
             step = NO_STEP;
             total = 0;
+            // 자리를 비우면 다른 일이 시작하며 error 를 지운다: 그 전에 읽어 둔다
+            String failure = finishedOk ? null : error != null ? error() : FailureText.text(null);
             active = false;
             if (error != null) work.fail(j.title(), error());
             work.free();
             changed();
-            // 이 일 때문에 미룬 Windows 프로그램 준비 (드라이버 갈아 끼우기와 같은 실행에 왔다)
-            if (wineState.jobEnded(j == Job.WINE_FINISH)) new Thread(this::wineFinishCheck, "pocketop-wine-finish").start();
+            // 이 일 때문에 미룬 것. 자리를 비운 뒤라야 줄을 잡을 수 있다. 드라이버는 미루지 않고 다음에 앱이 뜰 때 다시 본다
+            wine.jobEnded(j, failure);
+            kwin.jobEnded(j, failure);
+            video.jobEnded(j, failure);
         }
+    }
+
+    /** @return 그 일을 맡은 맞추기. 설치 1·2단계처럼 맞추기가 아니면 null */
+    private AfterInstall fit(Job j) {
+        for (AfterInstall a : fits) if (a.job() == j) return a;
+        return null;
     }
 
     /** 넣지 못한 새 rootfs 를 치운다 (수백 MB): 멈춘 사람이 다시 하지 않으면 남기 때문이다 */
@@ -749,25 +844,6 @@ public final class GuestInstall {
         LinuxRuntime.reset();
     }
 
-    /**
-     * 데스크탑 설치의 끝: Wine (데스크탑의 일부, 메인 결정 12-20). 같은 진행 표시 안에서 단계가 이어진다.
-     * 안 돼도 데스크탑 설치는 끝난다: 데스크탑을 못 쓰게 되면 안 된다. 'Windows 프로그램 준비 못 함 · 다시 시도' 만 남는다 ({@link #wineFinishNeeded})
-     */
-    private void wineWithDesktop() {
-        int code = -1;
-        try {
-            step(ShownText.of(R.string.notice_wine_preparing));
-            code = guestCode(true, "/usr/local/sbin/pocketop-wine-install");
-        } catch (IOException e) {
-            Log.w(TAG, "데스크탑과 함께 까는 Wine 이 안 됨", e);
-        }
-        wineState.finished(code == 0);
-        if (code != 0) {
-            Log.w(TAG, "데스크탑과 함께 까는 Wine 이 안 됨: 끝 코드 " + code + " (데스크탑 설치는 끝남)");
-            line("!! " + Texts.get(R.string.wine_finish_failed));
-        }
-    }
-
     // ================= 2단계 =================
     private void desktop() throws IOException {
         if (!GuestState.read().stage1Done()) throw new ShownFailure(Texts.get(R.string.install_need_stage1));
@@ -782,7 +858,7 @@ public final class GuestInstall {
         step(ShownText.of(R.string.install_unpack_desktop));
         DesktopPack.clearAside(root);
         // zstd 는 Java 에 없다: 1단계가 깐 게스트 zstd 가 풀어 주는 tar 를 앱이 읽는다 (게스트는 files/ 를 같은 경로로 본다)
-        ProcessBuilder pb = LinuxRuntime.process("/usr/bin/zstd", "-dc", pack.getPath());
+        ProcessBuilder pb = port.unzstd(pack);
         pb.redirectError(ProcessBuilder.Redirect.to(new File("/dev/null")));
         Process p = pb.start();
         guestProcess = p;
@@ -802,10 +878,7 @@ public final class GuestInstall {
         if (code != 0) throw new IOException("zstd 가 실패함 (" + code + ")");
         checkStop();
 
-        step(ShownText.of(R.string.install_put_gpu));
-        try (InputStream icd = app.getAssets().open(TURNIP_ICD_ASSET)) {
-            for (String left : installTurnip(turnip, root, icd)) line("   " + Texts.get(R.string.install_old_gpu_left, left));
-        }
+        driver.put(turnip);
 
         step(ShownText.of(R.string.install_finish_desktop));
         guest("/usr/local/sbin/pocketop-desktop-install", GuestManifest.DESKTOP.name);
@@ -813,126 +886,31 @@ public final class GuestInstall {
         turnip.delete();
     }
 
-    /** DD-Turnip 의 Vulkan ICD 파일: 원본은 저장소 guest/assets/turnip/ (assets 에 묶임), 게스트 안 자리는 아래 */
-    static final String TURNIP_ICD_ASSET = "turnip/ddturnip1_icd.json", TURNIP_ICD = "usr/local/share/vulkan/icd.d/ddturnip1_icd.json";
+    // ================= 깔린 뒤 맞추기 (AfterInstall) =================
     /**
-     * 게스트 안 DD-Turnip 드라이버 자리. 폴더 이름에 판을 넣지 않는다: 판은 {@link GuestManifest#TURNIP} 한 곳에만 두고,
-     * 판을 올려도 ICD(guest/assets/turnip/, library_path 가 이 자리)와 폴더를 다시 바꾸지 않게.
-     * 깔린 판은 함께 넣는 usr/share/licenses/dd-turnip/linux/meta.json 의 driverVersion 으로 본다
-     */
-    static final String TURNIP_LIB = "usr/local/lib/dd-turnip/libvulkan_freedreno.so";
-    /** 예전 판이 쓰던 드라이버 폴더: 새 드라이버와 ICD 를 넣은 뒤 지운다 (1.0 은 판이 든 이름이었다) */
-    static final String[] TURNIP_OLD_DIRS = {"usr/local/lib/dd-turnip-1.0"};
-
-    /**
-     * DD-Turnip zip 에서 리눅스(glibc)용 드라이버와 라이선스만 꺼내고, 그 드라이버를 가리키는 ICD 파일을 넣는다 (ADR-0006).
-     * ICD 는 드라이버와 함께만 넣는다: 1단계 rootfs 에 ICD 만 있으면 pocketop-desktop.sh 가 없는 드라이버를 고른다.
-     * 이미 깐 게스트(2단계 다시)에서도 늘 덮어쓴다 — 판을 비교하지 않는다: 받은 zip 은 고정 sha256 을 거친 이번 판뿐이다.
-     * 순서는 드라이버 → ICD → 판 표시(linux/meta.json) → 옛 폴더 지우기: 중간에 끊겨도 ICD 는 늘 있는 드라이버를 가리키고,
-     * 표시가 옛 판이면 {@link TurnipUpdate} 가 다음에 다시 넣는다.
-     * @return 지우지 못한 옛 폴더 (root 기준). 아무도 가리키지 않으니 2단계를 실패로 만들지 않는다
-     */
-    static List<String> installTurnip(File zip, File root, InputStream icdAsset) throws IOException {
-        File lib = new File(root, TURNIP_LIB);
-        File licenses = new File(root, "usr/share/licenses/dd-turnip");
-        File meta = new File(root, TurnipUpdate.META), metaNew = null;
-        boolean found = false;
-        try (ZipInputStream z = new ZipInputStream(new FileInputStream(zip))) {
-            for (ZipEntry e; (e = z.getNextEntry()) != null; ) {
-                if (e.isDirectory()) continue;
-                String name = TarExtract.clean(e.getName());
-                File to;
-                if (name.equals("linux/libvulkan_freedreno.so")) { to = lib; found = true; }
-                else if (name.equals("NOTICE") || name.equals("linux/meta.json") || name.startsWith("LICENSES/")) to = new File(licenses, name);
-                else continue;
-                mkdirs(to.getParentFile());
-                File tmp = new File(to.getParentFile(), "." + to.getName() + ".pocketop-new");
-                try (OutputStream out = new FileOutputStream(tmp)) {
-                    byte[] buf = new byte[1 << 16];
-                    for (int n; (n = z.read(buf)) > 0; ) out.write(buf, 0, n);
-                }
-                if (to == lib) tmp.setExecutable(true, false);
-                if (to.equals(meta)) { metaNew = tmp; continue; }   // 판 표시는 맨 끝에 (아래)
-                if (!tmp.renameTo(to)) throw new IOException("넣지 못함: " + to);
-            }
-        }
-        if (!found) {
-            if (metaNew != null) metaNew.delete();
-            throw new ShownFailure(Texts.get(R.string.install_gpu_empty));
-        }
-        File icd = new File(root, TURNIP_ICD);
-        mkdirs(icd.getParentFile());
-        File tmp = new File(icd.getParentFile(), "." + icd.getName() + ".pocketop-new");
-        Files.copy(icdAsset, tmp.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
-        if (!tmp.renameTo(icd)) throw new IOException("넣지 못함: " + icd);
-        // 깔린 판의 표시({@link TurnipUpdate#installed})는 드라이버와 ICD 를 다 넣은 뒤에 바꾼다: 도중에 끊기면 옛 판으로 읽혀 다음에 다시 한다
-        if (metaNew != null && !metaNew.renameTo(meta)) throw new IOException("넣지 못함: " + meta);
-        // 이제 아무도 가리키지 않는 옛 판: 남겨 두면 어느 판이 도는지 헷갈린다 (돌던 프로그램은 지운 파일을 그대로 쥐고 돈다)
-        List<String> left = new ArrayList<>();
-        for (String old : TURNIP_OLD_DIRS) {
-            try {
-                deleteTree(new File(root, old));
-            } catch (IOException e) {
-                Log.w(TAG, "옛 DD-Turnip 폴더를 지우지 못함: " + old, e);
-                left.add(old);
-            }
-        }
-        return left;
-    }
-
-    // ================= 드라이버만 갈아 끼우기 =================
-    /** 드라이버만 받는 곳: 2단계가 받는 자리(guest-dl 바로 밑)와 따로 둔다. 2단계와 같은 .part 를 둘이 함께 쓰지 않게 */
-    private File driverZip() { return Fetch.file(new File(downloads(), "driver"), GuestManifest.TURNIP, ".zip"); }
-
-    /** 새 드라이버를 아직 넣지 못한 이유 (상태 글에 붙는다). 넣었거나 넣을 것이 없으면 null */
-    private volatile Supplier<String> driverNote;
-    private final java.util.concurrent.atomic.AtomicBoolean driverFetching = new java.util.concurrent.atomic.AtomicBoolean();
-
-    /**
-     * 깔린 DD-Turnip 이 앱에 박힌 판({@link GuestManifest#TURNIP})과 다르면 드라이버 zip 만 받아 갈아 끼운다 (메인 결정 12-20, {@link TurnipUpdate}).
-     * 앱이 뜰 때 한 번 부른다 (앱을 올린 뒤도 여기로 온다). 받기는 우분투 일의 자리 밖에서 한다: 망이 느리거나 없어도 데스크톱을 막지 않게.
-     * 다 받아 sha256·크기를 확인한 뒤 갈아 끼우기만 {@link Job#DRIVER} 로 한다. 안 되면 옛 드라이버를 그대로 쓰고 이유를 로그와 상태에 남긴다.
-     * 다음에 앱이 뜰 때나 '우분투 갱신' 때 다시 한다
-     */
-    public void driverCheck() {
-        if (!LinuxRuntime.available()) return;
-        TurnipUpdate.Plan plan = driverPlan();
-        if (plan == TurnipUpdate.Plan.CURRENT || plan == TurnipUpdate.Plan.NO_DESKTOP) driverZip().delete();   // 2단계가 새 판을 넣었으면 받아 둔 것은 필요 없다
-        if (plan != TurnipUpdate.Plan.REPLACE) return;
-        if (!driverFetching.compareAndSet(false, true)) return;
-        worker.execute(() -> {
-            try {
-                File zip = driverZip();
-                Fetch.prune(zip.getParentFile(), GuestManifest.TURNIP);
-                Fetch.download(GuestManifest.TURNIP, zip, null, null, 3000);
-                if (!start(new JobRecord(Job.DRIVER, false, 1))) {
-                    driverNote = ShownText.of(R.string.driver_busy)::get;
-                    Log.i(TAG, "새 DD-Turnip 을 받았지만 다른 일이 돌아 다음에 넣음");
-                }
-            } catch (IOException | RuntimeException e) {
-                driverFailed(e);
-            } finally {
-                driverFetching.set(false);
-            }
-        });
-    }
-
-    /**
-     * Windows 프로그램 준비({@link Job#WINE_FINISH}) 동안 데스크탑을 붙잡는 쪽 (조립이 단다: 모니터 앱 module 의 hold·release).
-     * 까닭: 마무리가 apt 로 패키지를 깔고 감싸개를 잇는 동안 사람의 apt·Wine 프로그램과 겹치지 않게
+     * Windows 프로그램 준비({@link Job#WINE_FINISH})와 KWin 바꾸기({@link Job#KWIN}) 동안 데스크탑을 붙잡는 쪽 (조립이 단다: 모니터 앱 module 의 hold·release).
+     * 까닭: 마무리가 apt 로 패키지를 깔고 감싸개를 잇는 동안 사람의 apt·Wine 프로그램과 겹치지 않게, KWin 은 반쯤 바뀐 채로 뜨지 않게
      */
     public interface DesktopGate {
-        /** 데스크탑을 내린 채 둔다 ('Windows 프로그램 준비 중'). 아무 스레드 */
-        void close();
-        /** 붙잡은 것을 푼다 (그 전의 까닭이 있었으면 그것으로 되돌린다). 아무 스레드, 여러 번 불려도 된다 */
-        void open();
+        /**
+         * 데스크탑을 내린 채 둔다. 아무 스레드
+         *
+         * @param why 붙잡는 일 ({@link Job#WINE_FINISH} 나 {@link Job#KWIN}). 모니터의 안내가 이것을 따른다
+         */
+        void close(Job why);
+        /**
+         * 그 일이 붙잡은 것만 푼다. 아무 스레드, 여러 번 불려도 된다
+         *
+         * @param why {@link #close} 에 준 일
+         */
+        void open(Job why);
         /** 데스크톱이 떠 있어 미뤘다: 꺼 둔 데스크톱을 다시 띄우기 직전에 {@link #beforeDesktop} 을 불러 달라. 아무 스레드 */
         void deferToDesktop();
     }
 
     private static volatile DesktopGate gate = new DesktopGate() {
-        @Override public void close() { }
-        @Override public void open() { }
+        @Override public void close(Job why) { }
+        @Override public void open(Job why) { }
         @Override public void deferToDesktop() { }
     };
 
@@ -943,44 +921,27 @@ public final class GuestInstall {
      */
     public static void desktopGate(DesktopGate g) { gate = g; }
 
-    /** 데스크탑을 붙잡고 푸는 짝. 끝·실패·나중에·시간 한도 가운데 먼저 온 것이 푼다 */
-    private final WineFinishHold wineHold = new WineFinishHold(() -> gate.close(), () -> gate.open());
-    /** 이 프로세스에서 기다리는 것 (못 함·다른 일 뒤·데스크탑 시작 전) */
-    private final WineFinishState wineState = new WineFinishState();
-    /** 마지막으로 본 "Hangover 가 깔려 있다" (뒷 스레드에서 dpkg 상태로). 아직 보지 않았으면 null */
-    private volatile Boolean wineHangover;
-    /** 시간 한도를 볼 간격 (밀리초). 잠든 동안 멈추는 Handler 시계가 아니라 elapsedRealtime 과 견주므로 깨어난 뒤 첫 확인에 푼다 */
-    private static final long WINE_LIMIT_LOOK_MS = 10_000;
+    /** @return 그 일 동안 데스크탑을 붙잡고 푸는 짝. 끝·실패·나중에·시간 한도 가운데 먼저 온 것이 푼다 */
+    static DesktopHold holdFor(Job why) { return new DesktopHold(() -> gate.close(why), () -> gate.open(why)); }
 
-    /**
-     * 이미 Wine 을 켠 폰에서 새 판의 설치를 마저 한다 (메인 결정 12-20, {@link WineFinish}). 앱이 뜰 때 부른다.
-     * 감싸개 {@code /usr/local/bin/wine} 이 없거나, 어느 FEX 인지 적힌 것이 없거나, 앞 판에서 공식 FEX 를 받지 못해 Hangover 의 FEX 로 둔 채면
-     * {@code pocketop-wine-install --finish} 를 {@link Job#WINE_FINISH} 로 돌린다: 다른 우분투 일과 같은 줄·같은 잠금이고, 진행은 상시 알림·데스크탑 타일에 보인다.
-     * 도는 동안 데스크탑은 'Windows 프로그램 준비 중' 으로 내린 채다 ({@link DesktopGate}). 데스크탑이 이미 떠 있으면 닫지 않고 다음 데스크탑 시작 전으로 미룬다.
-     * 받는 것은 FEX(2 MB)와 없는 패키지(나눔 글꼴)뿐이고 깔린 패키지는 올리지 않는다. Hangover 를 다시 받아야 하면 스크립트가 하지 않고 3 으로 끝난다.
-     * 망이 없거나 다른 일이 돌면 세지 않고 다음 실행에. 실패하면 앱의 판마다 {@link WineFinish#MOST} 번까지. 결과는 로그 한 줄
-     */
-    public void wineFinishCheck() {
-        String why = wineFinishStart(false, true);
-        if (why != null && !why.isEmpty()) Log.i(TAG, "Windows 프로그램 준비: " + why);
-    }
+    /** 데스크톱이 떠 있어 미뤘다: 다시 띄우기 직전에 {@link #beforeDesktop} 을 불러 달라고 한다 */
+    static void deferToDesktop() { gate.deferToDesktop(); }
 
     /**
      * 사람이 '다시 시도' 를 눌렀다 (상시 알림·명령 {@code wine finish}): 이 판의 횟수와 '나중에' 를 따지지 않는다
      * @return 시작하지 못한 까닭 (사람에게 보일 글), 시작했으면 null
      */
-    public String wineFinishRetry() {
-        return wineFinishStart(true, true);
-    }
+    public String wineFinishRetry() { return wine.retry(); }
 
     /**
-     * 꺼 둔 데스크탑을 다시 띄우기 직전 (모니터 앱 module 의 open, 메인 스레드): 미뤄 둔 마무리가 있으면 지금 시작해 데스크탑을 붙잡는다.
+     * 꺼 둔 데스크탑을 다시 띄우기 직전 (모니터 앱 module 의 open, 메인 스레드): 미뤄 둔 KWin 바꾸기나 마무리가 있으면 지금 시작해 데스크탑을 붙잡는다.
+     * 둘 다 있으면 KWin 이 먼저다 (받아 두어 짧다). 남은 하나는 다음에 띄울 때 한다.
      * 데스크탑은 방금 꺼졌으므로 떠 있는지는 다시 보지 않는다 (메인 스레드에서 /proc 을 훑지 않는다)
      * @return 시작했다 (데스크탑은 끝난 뒤 열린다)
      */
     public boolean beforeDesktop() {
-        if (!wineState.desktopStarting()) return false;
-        return wineFinishStart(false, false) == null;   // 메인 스레드: dpkg 상태를 다시 읽지 않고 미룰 때 본 것을 쓴다
+        for (AfterInstall a : fits) if (a.beforeDesktop()) return true;
+        return false;
     }
 
     /**
@@ -988,217 +949,24 @@ public final class GuestInstall {
      * (apt·dpkg 를 중간에 끊으면 잠금과 반쯤 깐 패키지가 사람의 apt 에 남는다: 우분투 갱신·데스크톱 설치를 화면에서 멈추지 않는 것과 같은 까닭).
      * @return 붙잡고 있던 데스크탑을 열었다
      */
-    public boolean wineFinishLater() {
-        if (!wineFinishing() || !wineHold.held()) return false;
-        wineHold.end();
-        return true;
-    }
+    public boolean wineFinishLater() { return wine.later(); }
 
     /** @return Windows 프로그램 준비가 돌며 데스크탑을 붙잡고 있다 ('나중에' 를 누를 수 있다) */
-    public boolean wineFinishHolding() { return wineFinishing() && wineHold.held(); }
+    public boolean wineFinishHolding() { return wine.holding(); }
 
     /**
      * Windows 프로그램 준비가 지금 도는지.
      *
      * @return {@link Job#WINE_FINISH} 가 돌고 있으면 true
      */
-    public boolean wineFinishing() { return active && job == Job.WINE_FINISH; }
+    public boolean wineFinishing() { return wine.finishing(); }
 
     /**
      * Wine 이 깔렸는데 Windows 프로그램 준비가 안 됐고 지금 돌지도 않는지: 그러면 '다시 시도' 를 권한다 (안 됨·망 없음·이 판에서 그만둠).
      *
      * @return 권할 때면 true
      */
-    public boolean wineFinishNeeded() { return wineState.needed() && !wineFinishing(); }
-
-    /**
-     * @param asked 사람이 시켰다 (횟수·'나중에' 를 따지지 않는다)
-     * @param checkDesktop 데스크탑이 떠 있는지 본다 (떠 있으면 닫지 않고 미룬다)
-     * @return 시작하지 못한 까닭 (사람에게 보일 글, 로그에만 남긴 것이면 빈 글), 시작했으면 null
-     */
-    private String wineFinishStart(boolean asked, boolean checkDesktop) {
-        if (!LinuxRuntime.available()) return Texts.get(R.string.notice_no_ubuntu);
-        if (!asked && !wineState.auto()) {
-            Log.i(TAG, "Windows 프로그램 준비: 이 실행에서는 못 한 뒤라 저절로 다시 하지 않음 ('다시 시도' 를 기다림)");
-            return "";
-        }
-        File root = LinuxRuntime.root();
-        GuestState g = GuestState.read();
-        // 감싸개는 게스트 경로를 가리키는 링크라 폰에서는 끊겨 보인다: 링크 자체를 본다
-        boolean wrapper = java.nio.file.Files.exists(new File(root, "usr/local/bin/wine").toPath(), java.nio.file.LinkOption.NOFOLLOW_LINKS);
-        android.content.SharedPreferences prefs = wineFinishPrefs();
-        int tries = prefs.getInt(wineFinishKey(), 0);
-        boolean fexNow = new File(root, WINE_FEX).lastModified() >= installedAt();
-        boolean busy = running(), net = online();
-        // 표시 파일이 아니라 지금 깔린 Hangover 로 본다 (dpkg 상태): 0.5.5 의 확장이 깐 것도(앱의 표시가 없다).
-        // 앱이 깐 표시가 있는데 Hangover 가 없으면 사람이 지운 것이다 (apt remove): 저절로 다시 깔지도, 권하지도 않는다 (리뷰 12-20)
-        // 데스크탑을 다시 띄우기 직전(checkDesktop 이 false, 메인 스레드)에는 수 MB 의 dpkg 상태를 읽지 않고, 미룰 때 뒷 스레드에서 본 것을 쓴다
-        Boolean seen = wineHangover;
-        boolean hangover = !checkDesktop && seen != null ? seen : GuestState.hangoverInstalled(root);
-        wineHangover = hangover;
-        boolean removed = !asked && WineFinish.removed(g.wine, hangover);
-        boolean cannot = prefs.getBoolean(WINE_CANNOT, false);
-        // 모바일 데이터라도 사람이 '다시 시도' 를 눌렀으면 받는다
-        boolean metered = !asked && metered();
-        boolean desktop = g.desktopUsable();
-        WineFinish.Plan plan = WineFinish.plan(desktop, hangover, removed, cannot, wrapper, g.wineFex, fexNow, busy, net, metered, asked ? 0 : tries, false);
-        // 데스크탑이 떠 있는지는 돌릴 때만 본다 (/proc 을 훑는다)
-        if (plan == WineFinish.Plan.RUN && checkDesktop && TurnipUpdate.desktopRunning(java.nio.file.Paths.get("/proc"), root))
-            plan = WineFinish.plan(desktop, hangover, removed, cannot, wrapper, g.wineFex, fexNow, busy, net, metered, asked ? 0 : tries, true);
-        Log.i(TAG, "Windows 프로그램 준비: " + plan + (WineFinish.full(hangover, cannot) ? " (처음부터)" : "") + " (표시 " + g.wine + ", Hangover " + hangover
-                + (removed ? " 사람이 지움" : "") + ", 감싸개 " + wrapper + ", 번역기 " + g.wineFex + ", 해 본 수 " + tries + ", 다른 일 " + busy + ", 망 " + net
-                + (metered ? " 데이터" : "") + (asked ? ", 사람이 시킴" : "") + ")");
-        wineState.planned(plan, busy);
-        changed();
-        switch (plan) {
-            case NONE: return Texts.get(R.string.wine_finish_nothing);
-            case GAVE_UP: return "";
-            case METERED: return Texts.get(R.string.wine_finish_metered);
-            case LATER:
-                return busy ? Texts.get(R.string.ubuntu_busy, status()) : Texts.get(R.string.wine_finish_offline);
-            case DESKTOP_RUNNING:
-                gate.deferToDesktop();
-                return Texts.get(R.string.wine_finish_desktop_open);
-            default: break;
-        }
-        prefs.edit().putInt(wineFinishKey(), tries + 1).apply();
-        wineHold.begin(android.os.SystemClock.elapsedRealtime());
-        if (!start(new JobRecord(Job.WINE_FINISH, false, 1))) {
-            wineHold.end();
-            prefs.edit().putInt(wineFinishKey(), tries).apply();
-            wineState.refused();
-            return Texts.get(R.string.ubuntu_busy, status());
-        }
-        lookAtLimit();
-        return null;
-    }
-
-    /** 갇히지 않게: 시간 한도가 지나면 데스크탑을 연다 (일은 이어진다). 붙잡은 동안 몇 초마다 본다 */
-    private void lookAtLimit() {
-        new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() -> {
-            if (!wineHold.held()) return;
-            if (wineHold.expire(android.os.SystemClock.elapsedRealtime()))
-                Log.w(TAG, "Windows 프로그램 준비가 " + WineFinish.LIMIT_MS / 60_000 + "분을 넘음: 데스크탑을 엶 (일은 이어진다)");
-            else lookAtLimit();
-        }, WINE_LIMIT_LOOK_MS);
-    }
-
-    private static final String WINE_FEX = "var/lib/pocketop/wine-fex";
-    /** 앞서 마저 깔기가 "할 수 없음"(깔린 Hangover 의 판이 다름)으로 끝났다: 다음에는 처음부터 깐다 */
-    private static final String WINE_CANNOT = "cannot";
-
-    private android.content.SharedPreferences wineFinishPrefs() { return app.getSharedPreferences("wine-finish", Context.MODE_PRIVATE); }
-
-    private static String wineFinishKey() { return "tries-" + io.github.gjaku1031.pocketop.BuildConfig.VERSION_CODE; }
-
-    /** 이 판의 앱이 깔린 때 (밀리초). 모르면 0 */
-    private long installedAt() {
-        try {
-            return app.getPackageManager().getPackageInfo(app.getPackageName(), 0).lastUpdateTime;
-        } catch (android.content.pm.PackageManager.NameNotFoundException e) {
-            return 0;
-        }
-    }
-
-    /**
-     * {@link Job#WINE_FINISH}. 멈추지 않는다 ('나중에' 는 데스크탑만 연다, {@link #wineFinishLater}).
-     * 안 되면 상시 알림·데스크탑 타일에 보이고 '다시 시도' 를 기다린다. 할 수 없는 상태였으면 이 판에서는 그만둔다
-     */
-    private void wineFinish() throws IOException {
-        step(ShownText.of(R.string.notice_wine_preparing));
-        android.content.SharedPreferences prefs = wineFinishPrefs();
-        // Hangover 가 없으면(Wine 이 없던 폰) 처음부터: 약 310 MB 를 받는다. 있으면 없는 것만 (--finish, Hangover 는 받지 않음)
-        boolean full = WineFinish.full(GuestState.hangoverInstalled(LinuxRuntime.root()), prefs.getBoolean(WINE_CANNOT, false));
-        int code = full ? guestCode(true, "/usr/local/sbin/pocketop-wine-install") : guestCode(true, "/usr/local/sbin/pocketop-wine-install", "--finish");
-        if (code == 0 && full) prefs.edit().remove(WINE_CANNOT).apply();
-        if (code == WineFinish.CANNOT && !full) prefs.edit().putBoolean(WINE_CANNOT, true).apply();
-        int tries = prefs.getInt(wineFinishKey(), 1);
-        prefs.edit().putInt(wineFinishKey(), WineFinish.after(tries, code)).apply();
-        Log.i(TAG, "Windows 프로그램 준비 (" + tries + "/" + WineFinish.MOST + "): 끝 코드 " + code + ", x86 번역기 "
-                + GuestState.read().wineFex);
-        wineState.finished(code == 0);
-        if (code == 0) return;
-        // 안 됐다: 상시 알림·홈 타일에 보이고, 이 실행에서는 사람이 '다시 시도' 를 누를 때까지 다시 돌지 않는다
-        // 3: 깔린 Hangover 의 판이 다름 (0.5.5 의 확장이 깐 것 등). '다시 시도' 는 처음부터 깔아 맞는 판을 받는다
-        if (code == WineFinish.CANNOT && !full) throw new ShownFailure(Texts.get(R.string.wine_finish_switch));
-        throw new ShownFailure(Texts.get(R.string.install_script_failed, "pocketop-wine-install", code));
-    }
-
-    /** 받는 양을 세는 망이다 (모바일 데이터 등) */
-    private boolean metered() {
-        try {
-            return app.getSystemService(android.net.ConnectivityManager.class).isActiveNetworkMetered();
-        } catch (RuntimeException e) {
-            return true;
-        }
-    }
-
-    /** 인터넷에 닿는 망이 있다 */
-    private boolean online() {
-        try {
-            android.net.ConnectivityManager cm = app.getSystemService(android.net.ConnectivityManager.class);
-            android.net.NetworkCapabilities caps = cm.getNetworkCapabilities(cm.getActiveNetwork());
-            return caps != null && caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET);
-        } catch (RuntimeException e) {
-            return false;
-        }
-    }
-
-    /** 지금 할 일. 데스크톱이 도는지는 판이 다를 때만 본다 (/proc 을 훑는다) */
-    private TurnipUpdate.Plan driverPlan() {
-        File root = LinuxRuntime.root();
-        String have = TurnipUpdate.installed(root), want = GuestManifest.TURNIP.name;
-        boolean desktop = GuestState.read().desktopUsable();
-        boolean running = desktop && !want.equals(have) && TurnipUpdate.desktopRunning(java.nio.file.Paths.get("/proc"), root);
-        TurnipUpdate.Plan plan = TurnipUpdate.plan(have, want, desktop, running);
-        if (plan == TurnipUpdate.Plan.DESKTOP_RUNNING) {
-            driverNote = ShownText.of(R.string.driver_wait_desktop)::get;
-            Log.i(TAG, "DD-Turnip " + have + " → " + want + ": 데스크톱이 돌고 있어 다음에");
-        } else if (plan != TurnipUpdate.Plan.REPLACE) {
-            driverNote = null;
-        }
-        return plan;
-    }
-
-    /**
-     * 판이 다르고 데스크톱이 돌지 않으면 드라이버만 갈아 끼운다 ({@link #installTurnip}: 새 파일을 다 놓은 뒤 바꾸고, 판 표시는 맨 끝).
-     * @param fetch 거짓이면 받아 둔 zip 만 쓴다 ({@link Job#DRIVER}: {@link #driverCheck} 가 받았다). 없으면 아무것도 하지 않는다
-     */
-    private void driver(boolean fetch) throws IOException {
-        File root = LinuxRuntime.root();
-        String from = TurnipUpdate.installed(root);
-        TurnipUpdate.Plan plan = driverPlan();
-        if (plan == TurnipUpdate.Plan.DESKTOP_RUNNING) line("   " + driverNote.get());
-        if (plan != TurnipUpdate.Plan.REPLACE) return;
-        File zip = driverZip();
-        if (fetch) fetch(GuestManifest.TURNIP, zip, ShownText.of(R.string.install_get_gpu));
-        else if (!zip.isFile()) return;   // 끊긴 일을 이어서 하는데 받은 것이 없다: 다음에 driverCheck 가 받는다
-        step(ShownText.of(R.string.install_put_gpu));
-        try (InputStream icd = app.getAssets().open(TURNIP_ICD_ASSET)) {
-            for (String left : installTurnip(zip, root, icd)) line("   " + Texts.get(R.string.install_old_gpu_left, left));
-        }
-        zip.delete();
-        driverNote = null;
-        String was = from == null ? "?" : from;
-        Log.i(TAG, "DD-Turnip 갈아 끼움: " + was + " → " + GuestManifest.TURNIP.name);
-        line("   " + Texts.get(R.string.driver_updated, was, GuestManifest.TURNIP.name));
-    }
-
-    /** '우분투 갱신' 끝에: 드라이버가 안 돼도 갱신은 된 것이다 (옛 드라이버로 뜬다) */
-    private void driverAfterRefresh() {
-        try {
-            driver(true);
-        } catch (IOException | RuntimeException e) {
-            driverFailed(e);
-            line("   " + driverNote.get());
-        }
-    }
-
-    private void driverFailed(Exception e) {
-        String why = FailureText.text(e);
-        driverNote = ShownText.of(R.string.driver_failed, why)::get;
-        Log.w(TAG, "새 DD-Turnip 을 넣지 못함: 옛 드라이버로 쓰고 다음에 다시", e);
-    }
+    public boolean wineFinishNeeded() { return wine.needed(); }
 
     // ================= 도구 =================
     private interface UsersCall { void call(GuestUsers u); }
@@ -1226,7 +994,11 @@ public final class GuestInstall {
         }
     }
 
-    private void fetch(GuestManifest.Pin pin, File dest, ShownText what) throws IOException {
+    /** @param r 줄 밖에서 할 일 (받기). 설치 일과 같은 Executor 에서 돈다 */
+    void spawn(Runnable r) { worker.execute(r); }
+
+    /** 도는 일 안에서 받는다: 진행률이 보이고 멈출 수 있다. @param what 단계의 이름 */
+    void fetch(GuestManifest.Pin pin, File dest, ShownText what) throws IOException {
         step(what);
         total = pin.size;
         Fetch.download(pin, dest, this::progress, () -> stop, 3000);
@@ -1241,13 +1013,14 @@ public final class GuestInstall {
     /** @param commit 거짓이면 그만두기를 막지 않는다: 끊겨도 되는 짧은 일 */
     private void guest(boolean commit, String script, String... args) throws IOException {
         int code = guestCode(commit, script, args);
-        if (code != 0) throw new ScriptFailed(ShownText.of(R.string.install_script_failed, script.substring(script.lastIndexOf('/') + 1), code));
+        if (code != 0) throw new ScriptFailed(script, code);
     }
 
     /** 게스트 스크립트가 0 이 아닌 값으로 끝났다. 글을 번호로 쥐어 꺼내는 쪽의 언어로 보인다 ({@link #error}) */
-    private static final class ScriptFailed extends ShownFailure {
+    static final class ScriptFailed extends ShownFailure {
         final transient ShownText text;
-        ScriptFailed(ShownText text) { super(text.get()); this.text = text; }
+        ScriptFailed(String script, int code) { this(ShownText.of(R.string.install_script_failed, script.substring(script.lastIndexOf('/') + 1), code)); }
+        private ScriptFailed(ShownText text) { super(text.get()); this.text = text; }
     }
 
     /**
@@ -1257,11 +1030,11 @@ public final class GuestInstall {
      * @param args 스크립트에 줄 인자
      * @return 스크립트의 끝 코드
      */
-    private int guestCode(boolean commit, String script, String... args) throws IOException {
+    int guestCode(boolean commit, String script, String... args) throws IOException {
         String[] argv = new String[args.length + 1];
         argv[0] = script;
         System.arraycopy(args, 0, argv, 1, args.length);
-        ProcessBuilder pb = LinuxRuntime.process("/usr/bin/bash", argv);
+        ProcessBuilder pb = port.script(argv);
         pb.redirectErrorStream(true);
         pb.redirectInput(ProcessBuilder.Redirect.from(new File("/dev/null")));
         if (commit) noReturn();
@@ -1300,9 +1073,9 @@ public final class GuestInstall {
 
     private void checkStop() throws IOException { if (stop) throw new Fetch.Cancelled(); }
 
-    private GuestFiles.Source assets() { return path -> app.getAssets().open(path); }
+    private GuestFiles.Source assets() { return port::asset; }
 
-    private static void mkdirs(File d) throws IOException {
+    static void mkdirs(File d) throws IOException {
         if (!d.isDirectory() && !d.mkdirs()) throw new IOException("폴더를 만들지 못함: " + d);
     }
 
@@ -1312,7 +1085,8 @@ public final class GuestInstall {
      */
     static void deleteTree(File f) throws IOException { Trees.removeTree(f); }
 
-    private void step(ShownText s) { step(s::get); }
+    /** @param s 지금부터 하는 단계의 이름. 화면과 설치 로그에 보인다 */
+    void step(ShownText s) { step(s::get); }
 
     /** @param s 설치 스크립트가 낸 단계 줄 ({@code == } 뒤). 두 언어 줄이면 꺼내는 스레드가 고른다 */
     private void stepLine(String s) {
@@ -1336,7 +1110,7 @@ public final class GuestInstall {
     }
 
     /** @param l 로그 칸의 한 줄. 두 언어 줄({@link #SEP})이면 그대로 쥐고, 파일에는 폰의 언어 쪽만 쓴다 */
-    private synchronized void line(String l) {
+    synchronized void line(String l) {
         log.addLast(l);
         while (log.size() > LOG_LINES) log.removeFirst();
         PrintWriter w = logFile;
@@ -1344,7 +1118,7 @@ public final class GuestInstall {
         changed();
     }
 
-    private void changed() { for (Listener l : listeners) l.onChanged(); }
+    void changed() { for (Listener l : listeners) l.onChanged(); }
 
     /** 압축 파일에서 읽은 바이트 수 (푸는 진행률). 푸는 동안에도 멈출 수 있게 읽을 때마다 본다 */
     private final class CountingStream extends FilterInputStream {

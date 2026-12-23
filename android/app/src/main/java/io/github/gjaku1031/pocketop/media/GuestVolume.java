@@ -162,9 +162,6 @@ public final class GuestVolume {
         gainSent = VolumeSync.NORM;
     }
 
-    /** @return 맞추는 중인가 (게스트 pulseaudio 가 붙어 있다). 메인 스레드 */
-    boolean running() { return sync != null; }
-
     /**
      * 게스트 출력에 일이 생겼다: 데스크탑 음량을 읽어 맞춘다. {@link PulseWatch} 의 스레드에서 부른다 (게스트 pactl 을 기다린다).
      *

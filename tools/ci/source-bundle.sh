@@ -35,8 +35,22 @@ check_list() {
 
 get_file() {   # <sha256> <url> <놓을 폴더>
   local f=$3/${2##*/}
-  curl -fsSL --retry 3 --connect-timeout 20 -o "$f" "$2" || die "받지 못함: $2"
+  # 멈춘 서버가 publish 의 시간을 다 쓰지 않게 끊는다 (12-23 gitlab.freedesktop.org 가 503 과 멈춤으로 20분을 넘겼다)
+  if ! curl -fsSL --retry 2 --connect-timeout 20 --speed-limit 1024 --speed-time 30 --max-time 180 -o "$f" "$2"; then
+    echo "받지 못함, 앞 Release 의 소스 묶음에서 찾는다: $2" >&2
+    from_last_release "${2##*/}" "$f" || die "받지 못함: $2"
+  fi
   [ "$(sha256sum "$f" | cut -d' ' -f1)" = "$1" ] || die "sha256 이 다름: $2"
+}
+
+from_last_release() {   # <파일 이름> <놓을 파일>: 가장 새 안정판의 소스 묶음에 든 같은 이름의 파일. 맞는지는 부른 쪽이 sha256 으로 본다
+  local old=$work/last-source.tar.gz inside
+  if [ ! -s "$old" ]; then
+    (cd "$root" && timeout 300 gh release download -p 'pocketop-*-source.tar.gz' -O "$old" --clobber) || return 1
+  fi
+  inside=$(tar -tzf "$old" | awk -v n="/$1" 'length($0) >= length(n) && substr($0, length($0) - length(n) + 1) == n && !hit { hit = $0 } END { print hit }')
+  [ -n "$inside" ] || return 1
+  tar -xzOf "$old" "$inside" > "$2"
 }
 
 get_git() {   # <이름[:폴더[,폴더…]]> <저장소> <commit> [얹을 commit…]
@@ -72,8 +86,8 @@ bundle() {   # <commit> <출력>
       *) die "source-bundle.txt 의 모르는 줄: $kind $a" ;;
     esac
   done < "$list"
-  # 훅의 net.c 가 부르는 guest_dns.h 도 (tools/hook-build/build-hook.sh)
-  get_git DroidDeck:tools/nativeguest,tools/linuxfs/preload/guest_dns.h https://github.com/Droid-Deck/DroidDeck.git "$(cat "$top/tools/guest-bin/droiddeck-commit")"
+  # 훅의 net.c·posix_shm.c 가 부르는 guest_dns.h·named_semaphores.h 도 (tools/hook-build/build-hook.sh)
+  get_git DroidDeck:tools/nativeguest,tools/linuxfs/preload/guest_dns.h,tools/linuxfs/preload/named_semaphores.h https://github.com/Droid-Deck/DroidDeck.git "$(cat "$top/tools/guest-bin/droiddeck-commit")"
   cat > "$top/SOURCES.md" <<EOF
 # Pocketop 소스 묶음
 

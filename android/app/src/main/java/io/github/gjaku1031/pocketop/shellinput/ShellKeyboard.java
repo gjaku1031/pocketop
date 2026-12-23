@@ -2,6 +2,7 @@ package io.github.gjaku1031.pocketop.shellinput;
 
 import android.view.KeyEvent;
 
+import io.github.gjaku1031.pocketop.evdev.EvdevKeys;
 import io.github.gjaku1031.pocketop.input.KeyStroke;
 
 import java.util.ArrayList;

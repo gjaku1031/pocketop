@@ -26,7 +26,8 @@ import java.nio.charset.StandardCharsets;
 public final class WorkerDoor {
     /** 상주가 문의 포트를 적는 파일 (셸만 쓰는 폴더, 앱이 읽을 수 있게 0644) */
     public static final String PORT_FILE = "/data/local/tmp/pocketop-worker.port";
-    /** 문 인사의 끝 숫자는 동사·답·확인의 꼴을 바꿀 때 올린다 (2: Keystore 서명, 3: 꽂는 순간의 일 넷·상주의 제 키). 숫자가 다른 상주는 인사에서 걸러져(닿지 않음) 모든 일이 셸 길로 간다 */
+    /** 문 인사의 끝 숫자는 동사·답·확인의 꼴을 바꿀 때 올린다 (2: Keystore 서명, 3: 꽂는 순간의 일 넷·상주의 제 키). 숫자가 다른 상주는 인사에서 걸러져(닿지 않음) 모든 일이 셸 길로 간다.
+     * 일을 더하기만 할 때는 올리지 않는다: 모르는 상주는 {@code err bad} 로 답하고 나머지 일은 그대로 한다 ({@link WorkerVerb#DEBUG_FLAGS}) */
     static final String HELLO = "POCKETOPWORK3", BIND = "worker";
     /** 앞 판(HMAC 토큰)의 문: 올라온 폰에서 남은 상주를 끝낼 때만 ({@code LegacyResident}) */
     static final String LEGACY_HELLO = "POCKETOPWORK1";
@@ -34,6 +35,8 @@ public final class WorkerDoor {
     public static final String NO_KEY = "앱의 서명 키를 쓰지 못함";
     /** 횟수를 넘었을 때의 까닭 */
     public static final String LIMIT = "limit";
+    /** 모르는 부탁이라는 답 */
+    static final String BAD = "bad";
     /**
      * 붙었는데 확인 전에 시한을 넘겼을 때의 까닭: 상주가 앞 일(메모리 정리는 길면 11초)을 하느라 아직 받지 못했다. 죽은 것이 아니므로 닿은 것으로 보고
      * 셸로 다시 하지 않는다 (리뷰 R1). 잇달아 나면 {@code ShellWorker} 가 닿지 않은 것으로 내린다
@@ -41,7 +44,7 @@ public final class WorkerDoor {
     public static final String BUSY = "busy";
     /** 출력의 상한 (바이트): SurfaceFlinger 덤프도 수백 KB 안쪽이다 */
     static final int MAX_OUT = 4 << 20;
-    /** 앱 쪽 붙기 시한, 답 기다리기 시한 (메모리 정리는 정리 뒤 쉬는 3초와 {@code am} 이 들어 길다) */
+    /** 앱 쪽 붙기 시한, 답 기다리기 시한 (메모리 정리는 정리 뒤 쉬는 3초와 {@code am} 이, 폰 패널은 지킴이가 켜질 때까지 다시 하는 시간이 들어 길다) */
     static final int CONNECT_MS = 500, READ_MS = 8_000, TRIM_READ_MS = 20_000;
 
     private WorkerDoor() { }
@@ -96,6 +99,13 @@ public final class WorkerDoor {
          * @return 상주가 바빠 이번 부탁을 받지 못했다 ({@link #BUSY})
          */
         public boolean busy() { return reached && BUSY.equals(why); }
+
+        /**
+         * 상주가 이 부탁을 모르는지: 앱이 새로 깔린 뒤 아직 갈리지 않은 앞 판의 상주다.
+         *
+         * @return 상주가 모르는 부탁이라고 했다
+         */
+        public boolean unknown() { return reached && BAD.equals(why); }
     }
 
     // ================= 상주 쪽 =================
@@ -118,7 +128,7 @@ public final class WorkerDoor {
      * @param door   앱의 공개 키와 상주의 제 키
      * @param port   문이 듣는 포트
      * @param jobs   일을 하는 쪽
-     * @param limits 횟수 (문 스레드 하나가 쥔다)
+     * @param limits 횟수 (차례를 쥔 연결 하나만 만진다)
      * @param nowMs  지금 (단조 시계, ms)
      * @param authed 확인이 끝나 부탁을 받은 뒤에 부른다 (일을 하는 동안 시한을 늘린다)
      * @return 로그 한 줄 (출력은 넣지 않는다)
@@ -130,7 +140,7 @@ public final class WorkerDoor {
         if (no == DoorAuth.Refusal.PROOF) return "거절: 앱의 서명이 아님";
         if (no != null) return "거절: 형식이 틀림";
         WorkerRequest r = WorkerRequest.parse(DoorAuth.readLine(in));
-        if (r == null) { DoorAuth.writeLine(out, "err bad"); return "거절: 모르는 부탁"; }
+        if (r == null) { DoorAuth.writeLine(out, "err " + BAD); return "거절: 모르는 부탁"; }
         if (!limits.allow(r.verb(), nowMs)) { DoorAuth.writeLine(out, "err " + LIMIT); return "거절: " + r.verb().wire() + " 횟수를 넘음"; }
         authed.run();
         Done d = jobs.run(r);
@@ -199,7 +209,7 @@ public final class WorkerDoor {
      * @param port   포트 (모르면 -1)
      * @param app    앱의 서명 키와 상주의 공개 키
      * @param r      부탁
-     * @param readMs 답 기다리기 시한 (메모리 정리는 {@link #TRIM_READ_MS} 와 큰 쪽)
+     * @param readMs 답 기다리기 시한 ({@link WorkerVerb#slow} 인 일은 {@link #TRIM_READ_MS} 와 큰 쪽)
      * @return 답. 붙었는데 확인 전에 시한을 넘기면 {@link Reply#busy}
      */
     static Reply call(int port, DoorAuth.App app, WorkerRequest r, int readMs) {
@@ -208,7 +218,7 @@ public final class WorkerDoor {
         try (Socket s = new Socket()) {
             s.connect(new InetSocketAddress(InetAddress.getLoopbackAddress(), port), CONNECT_MS);
             joined = true;
-            s.setSoTimeout(r.verb() == WorkerVerb.TRIM ? Math.max(readMs, TRIM_READ_MS) : readMs);
+            s.setSoTimeout(r.verb().slow() ? Math.max(readMs, TRIM_READ_MS) : readMs);
             return call(s.getInputStream(), s.getOutputStream(), app, port, r);
         } catch (java.net.SocketTimeoutException e) {
             // 붙었고(누군가 듣는다) 확인 전에 시한: 상주가 앞 연결의 일을 하는 중이다. 확인 뒤의 시한은 위 call 이 따로 다룬다.

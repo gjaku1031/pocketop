@@ -110,7 +110,7 @@ public final class MonitorApps {
      * (예: 백업이 시간을 넘겨 내림을 풀지 못한 채 끝남. 전에도 한 칸을 바꿔 써 그랬다, 리뷰 12-20). 지워진 까닭의 주인이 나중에 풀면 아무것도 하지 않는다
      */
     private final java.util.LinkedHashMap<Integer, Integer> holds = new java.util.LinkedHashMap<>();
-    /** 데스크톱을 띄우기 직전에 묻는 곳: 참이면 그쪽이 데스크톱을 붙잡았다 (Windows 프로그램 준비를 미뤄 둔 것, {@code WineDesktopGate}). 없으면 null */
+    /** 데스크톱을 띄우기 직전에 묻는 곳: 참이면 그쪽이 데스크톱을 붙잡았다 (Windows 프로그램 준비를 미뤄 둔 것, {@code DesktopGateOnScreen}). 없으면 null */
     private java.util.function.BooleanSupplier beforeDesktop;
 
     /**

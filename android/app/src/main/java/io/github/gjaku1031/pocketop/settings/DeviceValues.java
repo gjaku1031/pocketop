@@ -30,13 +30,15 @@ public final class DeviceValues {
      * <li>{@code pocketop-shell-input}: 입력 상주를 띄운 표시 (앞 판의 토큰은 앞 판 상주를 끝낼 때까지만)</li>
      * <li>{@code pocketop-shell-worker}: 앞 판 일꾼 상주의 토큰 (앞 판 상주를 끝낼 때까지만, ADR-0074)</li>
      * <li>{@code gui-pace}: 컴포지터 박자 시험 값 (디버그)</li>
+     * <li>{@code gui-phone-output}: 폰 출력의 크기 (이 폰의 화면과 모니터에서 나온다). 있으면 데스크탑을 출력 둘로 띄운다</li>
      * <li>{@code pocketop-opened}: 화면 켜 두기의 이번 부팅·설치 표시</li>
      * <li>{@code wine-finish}: 이 판의 Wine 설치 마저 하기를 몇 번 했는지</li>
+     * <li>{@code kwin-update}: 이 판에서 고친 KWin 을 몇 번 깔아 보았는지 (ADR-0084)</li>
      * </ul>
      */
     public static final Set<String> STORES = Set.of("pocketop-update", "pocketop-backup", "pocketop-later", "pocketop-guide",
             "pocketop-pacesetter", "setup", "pocketop-off", "pocketop-connect-race", "pocketop-capability", "pocketop-shell-input", "pocketop-shell-worker",
-            "gui-pace", "pocketop-opened", "wine-finish");
+            "gui-pace", "gui-phone-output", "pocketop-opened", "wine-finish", "kwin-update");
 
     /** 옮기는 저장소의 이 폰 열쇠: 개발자 옵션 (사람이 이 폰의 화면에서 켠다). 옛 크래시 보고의 동의는 물러난 열쇠다 ({@code PocketopSettings.RETIRED}) */
     public static final Map<String, Set<String>> KEYS = Map.of("pocketop", Set.of(PocketopSettings.DEVELOPER));

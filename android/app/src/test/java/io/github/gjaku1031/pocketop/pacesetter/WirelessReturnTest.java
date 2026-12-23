@@ -9,13 +9,15 @@ import org.junit.jupiter.api.Test;
 /** 폰을 다시 켠 뒤 무선 디버깅을 다시 켜는 규칙 (#18) */
 class WirelessReturnTest {
     private static final class Fake implements WirelessReturn.Phone {
-        boolean use = true, paired = true, on, done, canWrite = true, wifi = true, trusted = true, keptOff;
+        boolean use = true, paired = true, on, done, canWrite = true, wifi = true, trusted = true, keptOff, hidden, resident;
         int turnedOn, asked;
         Runnable waiting, later;
 
         @Override public boolean use() { return use; }
         @Override public boolean paired() { return paired; }
-        @Override public boolean on() { return on; }
+        /** 가려진 폰은 상주가 없으면 모른다 */
+        @Override public Known wireless() { return hidden && !resident ? Known.UNKNOWN : Known.of(on); }
+        @Override public boolean resident() { return resident; }
         @Override public boolean turnOn() { if (canWrite) { turnedOn++; on = trusted; } return canWrite; }
         @Override public boolean done() { return done; }
         @Override public void markDone() { done = true; }
@@ -114,5 +116,29 @@ class WirelessReturnTest {
         new WirelessReturn(phone).useChanged();
         assertEquals(1, phone.turnedOn);
         assertEquals(0, phone.asked);
+    }
+
+    @Test void 켜졌는지_모르면_켜_두고_상주가_뜨는지_본_뒤에만_알린다() {
+        phone.hidden = true;
+        phone.reboot();   // settle 한 번: 5초 뒤
+        assertEquals(1, phone.turnedOn);
+        assertEquals(0, phone.asked, "아직 조르지 않는다");
+        phone.resident = true;
+        phone.settle();
+        assertEquals(0, phone.asked, "상주가 떴다: 켜져 있었다");
+
+        phone.resident = false;
+        phone.reboot();
+        phone.settle();
+        assertEquals(1, phone.asked, "끝내 뜨지 않으면 한 번 알린다");
+    }
+
+    @Test void 켜졌는지_모르고_권한도_없으면_바로_꺼졌다고_하지_않는다() {
+        phone.hidden = true;
+        phone.canWrite = false;
+        phone.reboot();
+        assertEquals(0, phone.asked);
+        phone.settle();
+        assertEquals(1, phone.asked);
     }
 }

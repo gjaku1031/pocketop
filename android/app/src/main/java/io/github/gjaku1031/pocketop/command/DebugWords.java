@@ -108,7 +108,7 @@ public final class DebugWords {
      * 끄면 VM 의 adb 도 끊긴다: 초를 주면 backOnAfter 가 그만큼 뒤에 다시 켠다.
      * 값이 1~60 정수가 아니면 누르지 않고 쓰는 법을 답한다: 끄기만 하고 되돌리지 못하는 일을 막는다.
      *
-     * @param on          무선 디버깅이 지금 켜져 있는가
+     * @param on          무선 디버깅이 지금 확실히 켜져 있는가 (모르면 false: 뒤집다가 켜지 않게)
      * @param toggle      타일을 누른다. 뒤집은 뒤 상태({@link #WIRELESS_ON}·{@link #WIRELESS_OFF}) 또는 못 바꾼 까닭
      * @param backOnAfter 그만큼(초) 뒤에 다시 켜는 것
      * @return 디버그 낱말
@@ -118,7 +118,7 @@ public final class DebugWords {
             int back = rest.isEmpty() ? 0 : backSeconds(first(rest, ""));
             if (back < 0) return "쓰는 법: wireless [다시 켤 초 1~60]";
             // 무선 디버깅 켜기는 명령으로 두지 않는다 (ADR-0070): 켜져 있을 때 끄고 되돌리는 시험만 받는다
-            if (!on.getAsBoolean()) return "실패: 무선 디버깅이 꺼져 있음 (켜기는 폰 화면에서만)";
+            if (!on.getAsBoolean()) return "실패: 무선 디버깅이 꺼져 있거나 켜졌는지 모름 (켜기는 폰 화면에서만)";
             String r = toggle.get();
             if (back == 0 || !r.equals(WIRELESS_OFF)) return r;
             backOnAfter.accept(back);

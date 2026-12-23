@@ -61,7 +61,7 @@ public class GuestTarTest {
                 + " && printf k > files/moonlight/client.key");
 
         ByteArrayOutputStream file = new ByteArrayOutputStream();
-        Backup.Writer w = Backup.open(file, "testpass123".toCharArray(), t -> { }, BackupWriterTest.JVM);
+        Backup.Writer w = Backup.open(file, "testpass123".toCharArray(), BackupWriterTest.JVM);
         assertTimeoutPreemptively(Duration.ofSeconds(60), () -> {
             w.bytes(BackupEntries.MANIFEST, "{\"format\":2}".getBytes(StandardCharsets.UTF_8), 0);
             Backup.addAppFiles(w, files);
@@ -124,7 +124,7 @@ public class GuestTarTest {
     void 내보낼_때_하드_링크는_보통_파일로_담는다() throws Exception {
         File files = hardLinkedGuest(dir);
         ByteArrayOutputStream file = new ByteArrayOutputStream();
-        Backup.Writer w = Backup.open(file, "pw123456".toCharArray(), t -> { }, BackupWriterTest.JVM);
+        Backup.Writer w = Backup.open(file, "pw123456".toCharArray(), BackupWriterTest.JVM);
         GuestTar.create(w, files, LOCAL, dir.resolve("c.log").toFile());
         w.close();
 
@@ -138,7 +138,7 @@ public class GuestTarTest {
         // a84dc54 까지의 백업: 게스트 tar 가 하드 링크를 '1' 항목으로 담았다. 폰의 시스템 tar 는 앱 데이터 폴더에 링크를 못 만든다
         File files = hardLinkedGuest(dir);
         ByteArrayOutputStream file = new ByteArrayOutputStream();
-        Backup.Writer w = Backup.open(file, "pw123456".toCharArray(), t -> { }, BackupWriterTest.JVM);
+        Backup.Writer w = Backup.open(file, "pw123456".toCharArray(), BackupWriterTest.JVM);
         Process tar = new ProcessBuilder("tar", "--format=gnu", "-cf", "-", "-C", files.getPath(), "linuxfs").start();
         w.raw("linuxfs (tar)", tar.getInputStream());
         assertEquals(0, tar.waitFor());

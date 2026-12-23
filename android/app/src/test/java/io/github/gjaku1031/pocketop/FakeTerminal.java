@@ -26,7 +26,6 @@ public class FakeTerminal implements TerminalBackend {
     @Override public void write(String text) { }
     @Override public boolean keyDown(int keyCode, KeyEvent e) { return false; }
     @Override public boolean keyUp(int keyCode, KeyEvent e) { return false; }
-    @Override public void sendKey(int keyCode) { }
     @Override public float cellWidth() { return 10; }
     @Override public int lineHeight() { return 20; }
     @Override public int columns() { return 80; }

@@ -23,36 +23,24 @@ public final class LogPick {
             "PocketopPresentation", "PocketopQuit", "PocketopRefresh", "PocketopReport", "PocketopService", "PocketopShellInput", "PocketopUpdate", "DroidDeckWayland", "Fonts");
     static final Set<String> CRASH = Set.of("AndroidRuntime", "DEBUG");
 
-    /** 깊은 진단이 읽는 시스템의 태그 가운데 화면의 일만 적는 것 */
-    static final Set<String> SYSTEM = Set.of("SurfaceFlinger", "HWComposer", "DisplayDevice", "Scheduler", "VSyncReactor", "RefreshRateSelector", "SDM", "DisplayManagerService",
-            "DisplayModeDirector", "LocalDisplayAdapter", "ExternalDisplayPolicy");
-    /** 다른 앱의 일도 적는 태그: 우리 이름이 든 줄만 */
-    static final Set<String> SYSTEM_OURS = Set.of("ActivityManager", "ActivityTaskManager", "WindowManager", "InputDispatcher", "lowmemorykiller", "libprocessgroup", "Zygote");
-    /** 셸 권한으로 도는 우리 상주. 앱의 logcat 에는 보이지 않는다 */
-    static final Set<String> RESIDENT = Set.of("PocketopConnectRace", "PocketopShellInput");
-
     static final String PACKAGE = "io.github.gjaku1031.pocketop";
 
     /** logcat -v threadtime (uid 칸이 있을 수도 있다) */
     private static final Pattern LINE = Pattern.compile("(\\d\\d-\\d\\d \\d\\d:\\d\\d:\\d\\d\\.\\d{3})\\d*\\s+(?:\\S+\\s+)?\\d+\\s+\\d+\\s+[VDIWEF]\\s+(.*?)\\s*: (.*)");
-    /** 다른 앱의 이름. 안드로이드와 우리 것은 둔다 */
-    private static final Pattern OTHER_APP = Pattern.compile("(?<![\\w./])(?!" + Pattern.quote(PACKAGE) + "\\b|android\\.|com\\.android\\.|vendor\\.|org\\.kde\\.)[a-zA-Z]\\w*(?:\\.[a-zA-Z_]\\w*){2,}(?:/[\\w.$]+)?");
     /** 창의 제목과 사람의 글이 실릴 수 있는 줄 */
     private static final Pattern PERSONAL = Pattern.compile("(?i)caption|title|clipboard|klipper|notif|wl_?title|app_?id|clipdata");
 
     private LogPick() { }
 
-    /** 줄의 시각 (MM-dd HH:mm:ss.SSS), logcat 줄이 아니면 null */
-    static String time(String line) {
+    /**
+     * 줄의 시각.
+     *
+     * @param line logcat {@code -v threadtime} 한 줄
+     * @return {@code MM-dd HH:mm:ss.SSS}, logcat 줄이 아니면 null
+     */
+    public static String time(String line) {
         Matcher m = LINE.matcher(line);
         return m.matches() ? m.group(1) : null;
-    }
-
-    /** 때가 그 사이인지. 해가 바뀌는 사이(from 이 to 보다 뒤)면 어느 한쪽이면 된다 */
-    static boolean between(String time, String from, String to) {
-        if (time == null) return false;
-        boolean after = time.compareTo(from) >= 0, before = time.compareTo(to) <= 0;
-        return from.compareTo(to) <= 0 ? after && before : after || before;
     }
 
     /**
@@ -99,27 +87,6 @@ public final class LogPick {
     private static boolean tagged(String line, Set<String> tags) {
         Matcher m = LINE.matcher(line);
         return m.matches() && tags.contains(m.group(2));
-    }
-
-    /** 시스템 logcat 의 줄. 담지 않으면 null. 다른 앱의 이름은 지운다 */
-    static String system(String line) {
-        Matcher m = LINE.matcher(line);
-        if (!m.matches()) return null;
-        String tag = m.group(2), text = m.group(3);
-        if (RESIDENT.contains(tag)) return line;
-        if (PERSONAL.matcher(text).find()) return null;
-        if (!SYSTEM.contains(tag) && !(SYSTEM_OURS.contains(tag) && text.contains(PACKAGE))) return null;
-        return others(line);
-    }
-
-    static String others(String line) { return OTHER_APP.matcher(line).replaceAll("<app>"); }
-
-    /** 깊은 진단의 logcat 인자: 적힌 태그만 청한다. 다른 앱의 글은 우리 프로세스에 오지도 않는다 */
-    static String filter() {
-        StringBuilder sb = new StringBuilder();
-        for (Set<String> tags : java.util.List.of(SYSTEM, SYSTEM_OURS, RESIDENT))
-            for (String t : new java.util.TreeSet<>(tags)) sb.append(t).append(":V ");
-        return sb.append("'*:S'").toString();
     }
 
     /**

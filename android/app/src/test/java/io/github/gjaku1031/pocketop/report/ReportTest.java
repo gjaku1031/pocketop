@@ -42,6 +42,19 @@ class ReportTest {
                 Report.of("p", s, new Redactor(List.of(), false)).lines());
     }
 
+    @Test void logcat_을_실행하지_못했으면_남은_기록의_마지막_시각을_적는다() {
+        List<String> kept = List.of("12-22 06:04:31.000  1  2 I PocketopGui: 앞", "12-22 06:04:32.123  1  2 I PocketopGui: 끝", "이어진 줄");
+        assertEquals(Texts.get(R.string.report_app_log_unread, "12-22 06:04:32.123"), Report.unreadNote(false, kept));
+        assertEquals(Texts.get(R.string.report_app_log_unread_empty), Report.unreadNote(false, List.of()));
+        assertEquals(null, Report.unreadNote(true, kept));
+    }
+
+    @Test void 묶음의_말은_줄이_넘쳐_앞이_잘려도_남는다() {
+        String note = Report.unreadNote(false, List.of("12-22 06:04:32.123  1  2 I PocketopGui: 끝"));
+        List<String> r = Report.of("p", List.of(new Report.Section("s", Collections.nCopies(2000, "y".repeat(500)), true, note)), redactor).lines();
+        assertEquals(note, r.get(3), "가려도 시각이 남는다");
+    }
+
     @Test void 긴_줄은_가린_뒤에_자른다() {
         String token = "github_pat_" + "a1B2".repeat(10);
         Report r = Report.of("p", List.of(new Report.Section("s", List.of("x ".repeat(Report.LINE_CHARS / 2 - 3) + token))), redactor);

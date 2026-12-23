@@ -8,13 +8,13 @@ package io.github.gjaku1031.pocketop.guest;
  * 사람이 '다시 시도'(명령 {@code wine finish})를 하면 깐다 (리뷰 12-20).
  * 또 공식 FEX 를 받지 못하면 Hangover 에 든 FEX 로 둔다 ({@code var/lib/pocketop/wine-fex} 가 "hangover …"): 다음 앱 판에서 다시 받아 본다.
  * 그럴 때 앱이 뜨면 {@code pocketop-wine-install --finish} 를 {@link GuestInstall.Job#WINE_FINISH} 로 돌린다 (화면 이름 'Windows 프로그램 준비').
- * 도는 동안 데스크탑을 내린 채 두고({@link WineFinishHold}), 데스크탑이 이미 떠 있으면 닫지 않고 미룬다.
+ * 도는 동안 데스크탑을 내린 채 두고({@link DesktopHold}), 데스크탑이 이미 떠 있으면 닫지 않고 미룬다.
  * 옛 자료를 옮기는 것이 아니라 새 판의 설치를 마저 하는 것이다. Hangover 를 다시 받아야 하면 스크립트가 하지 않는다 (3 으로 끝남).
- * 실패하면 다음 실행에 다시 하되 앱의 판마다 {@link #MOST} 번까지. 실제로 돌리는 일은 {@link GuestInstall#wineFinishCheck}.
+ * 실패하면 다음 실행에 다시 하되 앱의 판마다 {@link #MOST} 번까지. 실제로 돌리는 일은 {@link WineAfterInstall}.
  */
 public final class WineFinish {
     /** 앱의 판 하나에서 해 보는 수의 상한 */
-    static final int MOST = 3;
+    static final int MOST = Tries.MOST;
     /**
      * 데스크탑을 붙잡아 두는 한도 (밀리초). 지나면 데스크탑을 열고 일은 이어진다.
      * 서버(망 약 3.7 MB/s)에서 잰 --finish 는 15~22초 (글꼴 12.6 MB·FEX 1.8 MB, apt 목록이 없으면 받는 것까지). 폰의 느린 망·dpkg 를 넉넉히 셈해 5분

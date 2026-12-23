@@ -243,6 +243,18 @@ public final class StreamPc {
     }
 
     /**
+     * 목록에서 사람이 준 글로 PC 를 찾는다 (명령의 PC 인자).
+     *
+     * @param pcs  찾을 목록
+     * @param spec 이름·UUID(대소문자는 가리지 않는다)·"주소"·"주소:포트" 가운데 하나
+     * @return 맞는 첫 PC, 없으면 null
+     */
+    public static StreamPc named(java.util.List<StreamPc> pcs, String spec) {
+        for (StreamPc p : pcs) if (p.name.equalsIgnoreCase(spec) || p.uuid.equalsIgnoreCase(spec) || p.matches(spec)) return p;
+        return null;
+    }
+
+    /**
      * 같은 UUID 면 그 자리를 바꾸고, 없으면 끝에 붙인 새 목록
      *
      * @param pcs 앞 목록 (고치지 않는다)

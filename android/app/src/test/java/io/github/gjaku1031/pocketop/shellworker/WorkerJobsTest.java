@@ -28,6 +28,7 @@ class WorkerJobsTest {
                 return new WorkerDoor.Done(0, childOuts.remove(0));
             return new WorkerDoor.Done(0, "out of " + argv.get(0));
         }
+        @Override public WorkerDoor.Done lines(List<String> argv, long ms, java.util.function.UnaryOperator<String> line, int max) { throw new AssertionError(argv); }
         @Override public String read(String path) {
             if (path.equals("/proc/meminfo")) return "MemTotal: 12000000 kB\nMemAvailable: " + (meminfoReads++ == 0 ? 2000000 : 4000000) + " kB\n";
             if (path.equals("/proc/uptime")) return "1234.56 9999.00\n";
@@ -41,7 +42,7 @@ class WorkerJobsTest {
     private String serviceCheck = "Service vendor.qti.hardware.display.config.IDisplayConfig/default: found";
     private final List<String> childOuts = new ArrayList<>();
 
-    private final WorkerJobs jobs = new WorkerJobs(phone, "/data/app/x/base.apk", "io.example.app", 10123, 34, () -> quit = true);
+    private final WorkerJobs jobs = new WorkerJobs(phone, "/data/app/x/base.apk", "io.example.app", 10123, 34, () -> quit = true, null);
 
     @Test void 기준_화면의_일은_정해_둔_인자로만() {
         jobs.run(WorkerRequest.of(WorkerVerb.DISPLAYS));
@@ -135,5 +136,13 @@ class WorkerJobsTest {
         WorkerLimits l = new WorkerLimits();
         for (int i = 0; i < 5; i++) assertTrue(l.allow(WorkerVerb.CHILD_LIMIT, 0));
         assertTrue(!l.allow(WorkerVerb.CHILD_LIMIT, 1));
+    }
+
+    @Test void 디버깅_설정은_셋을_읽기만_한다() {
+        childOuts.addAll(List.of("0\n", "1\n", "null\n"));
+        WorkerDoor.Done d = jobs.run(WorkerRequest.of(WorkerVerb.DEBUG_FLAGS));
+        assertEquals(List.of(List.of("/system/bin/settings", "get", "global", "adb_enabled"), List.of("/system/bin/settings", "get", "global", "adb_wifi_enabled"),
+                List.of("/system/bin/settings", "get", "global", "development_settings_enabled")), ran);
+        assertEquals("pocketop-debug adb_enabled=0\npocketop-debug adb_wifi_enabled=1\npocketop-debug development_settings_enabled=null\n", d.out());
     }
 }

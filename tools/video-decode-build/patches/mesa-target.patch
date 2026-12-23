@@ -1,0 +1,15 @@
+VA-API 드라이버에 KGSL 길(freedreno)과 소프트웨어 길을 묶는다 (ADR-0085).
+
+diff --git a/src/gallium/targets/va/meson.build b/src/gallium/targets/va/meson.build
+index ec40234..a442f00 100644
+--- a/src/gallium/targets/va/meson.build
++++ b/src/gallium/targets/va/meson.build
+@@ -73,7 +73,7 @@ else
+     link_whole : [libva_st],
+     link_with : link_with_libva_gallium,
+     dependencies : [
+-      dep_libdrm, driver_r600, driver_radeonsi, driver_nouveau, driver_d3d12, driver_virgl, driver_zink,
++      dep_libdrm, driver_r600, driver_radeonsi, driver_nouveau, driver_d3d12, driver_virgl, driver_zink, driver_freedreno, driver_swrast,
+       idep_mesautil,
+     ],
+     link_depends : va_link_depends,

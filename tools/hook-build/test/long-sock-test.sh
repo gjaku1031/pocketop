@@ -1,33 +1,20 @@
 #!/bin/bash
 # 훅이 긴 유닉스 소켓 이름을 짧은 이름과 똑같이 다루는지 시험 (pocketop/long-sock.c, patches/pocketop-165-long-sock.patch).
-# 임시 rootfs(이 기계의 ld.so·libc 사본 + 훅 + 시험 프로그램)를 앱이 게스트를 띄우는 방식대로 돌린다 (readlink-test.sh 와 같다).
+# 임시 rootfs(이 기계의 ld.so·libc 사본 + 훅 + 시험 프로그램)를 앱이 게스트를 띄우는 방식대로 돌린다 (rootfs.sh).
 # rootfs 의 경로는 폰의 것과 같은 길이(55자)로 만든다: 이름이 길어지는 자리가 폰과 같다.
 # usage: tools/hook-build/test/long-sock-test.sh <libddnatv-hook.so>   (aarch64 리눅스, gcc)
 set -euo pipefail
-hook=$(realpath "${1:?libddnatv-hook.so}")
-here=$(cd "$(dirname "$0")" && pwd)
-[ "$(uname -m)" = aarch64 ] || { echo "aarch64 리눅스에서만 돈다 (지금: $(uname -m))" >&2; exit 1; }
-
+# shellcheck source=tools/hook-build/test/rootfs.sh
+. "$(dirname "$0")/rootfs.sh"
 held=(); mnt=; pid=   # pid 는 held 가 채운다 (printf -v)
-t=$(mktemp -d)
-cleanup() { local p; for p in "${held[@]}"; do kill -KILL "$p" 2>/dev/null || true; done; rm -rf "$t" ${mnt:+"$mnt"}; }
-trap cleanup EXIT
-pad=$t/; while [ ${#pad} -lt 50 ]; do pad+=p; done
-root=$pad/root; lib=$root/usr/lib/aarch64-linux-gnu
-[ ${#root} = 55 ] || { echo "rootfs 경로가 55자가 아니다: ${#root}자 $root" >&2; exit 1; }
-mkdir -p "$lib" "$root/usr/bin" "$root/tmp"
-ln -s usr/lib "$root/lib"; ln -s usr/bin "$root/bin"
-cp -L /lib/ld-linux-aarch64.so.1 /lib/aarch64-linux-gnu/libc.so.6 "$lib/"
-cp "$hook" "$root/usr/lib/libddnatv-hook.so"
+cleanup() { local p; for p in "${held[@]}"; do kill -KILL "$p" 2>/dev/null || true; done; [ -z "$mnt" ] || rm -rf "$mnt"; }
+long_root; make_root
 gcc -O2 -Wall -Wno-stringop-truncation -Wno-format-truncation -o "$root/usr/bin/long-sock-test" "$here/long-sock-test.c"
 gcc -O2 -static -o "$t/android-filter" "$here/android-filter.c"
 
-fail=0
-before=() # 앞에 붙일 명령
 guest() { # guest <인자…>   게스트에서 시험 프로그램을 돌린다
-  env -i PATH=/usr/bin:/bin HOME=/root TMPDIR=/tmp DDNATV_ROOT="$root" DDNATV_REAL_EXE="$root/usr/bin/long-sock-test" \
-    ${mnt:+DDNATV_BINDS="$mnt:/other"} LD_PRELOAD="$root/usr/lib/libddnatv-hook.so" GLIBC_TUNABLES=glibc.pthread.rseq=0 \
-    "${before[@]}" "$lib/ld-linux-aarch64.so.1" --library-path "$lib" --argv0 long-sock-test "$root/usr/bin/long-sock-test" "$@" 2>&1
+  local vars=(${mnt:+DDNATV_BINDS="$mnt:/other"})
+  in_guest /usr/bin/long-sock-test "$@" 2>&1
 }
 check() { # check <이름> <바라는 글> <인자…>
   local out; out=$(guest "${@:3}") || out+=" (종료 $?)"
@@ -63,7 +50,7 @@ same "긴 이름도 짧은 이름과 같은 결과"
 mkdir "$t/d"; "$root/usr/bin/long-sock-test" same "$t/d" s > "$t/bare" 2>&1 || true
 if cmp -s "$t/bare" "$t/long"; then echo "ok   훅 없이 돌린 것과도 같은 결과"
 else echo "FAIL 훅 없이 돌린 것과도 같은 결과 (< 훅 없음, > 훅)"; diff "$t/bare" "$t/long" | sed 's/^/     | /' || true; fail=1; fi
-before=("$t/android-filter"); same "안드로이드 앱의 seccomp 필터 아래에서도"; before=()
+wrap=("$t/android-filter"); same "안드로이드 앱의 seccomp 필터 아래에서도"; wrap=()
 left=$(find "$root/tmp" -mindepth 1 ! -name .ctx_sock_lock)
 if [ -z "$left" ]; then echo "ok   끝나면 /tmp 에 남는 것이 없다"; else echo "FAIL /tmp 에 남은 것: $left"; fail=1; fi
 
@@ -106,5 +93,4 @@ if mnt=$(mktemp -d -p /dev/shm 2>/dev/null) && [ "$(stat -c %d "$mnt")" != "$(st
   check "다른 파일 시스템: 강제로 죽은 뒤 열린다" opened office "$far"
   check "다른 파일 시스템: 원래 이름으로 지운다" ok unlink "$far"
 else echo "건너뜀: 다른 파일 시스템 (/dev/shm 이 없거나 /tmp 와 같다)"; fi
-if [ "$fail" != 0 ]; then echo "long-sock-test: 실패" >&2; exit 1; fi
-echo "long-sock-test: 모두 통과"
+finish

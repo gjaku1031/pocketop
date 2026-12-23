@@ -2,30 +2,21 @@
 # 안드로이드가 openat2 를 막아도 게스트의 tar 가 폴더 든 압축을 풀고, 폴더 밖에는 여전히 쓰지 못하는지 시험 (pocketop/openat2.c, patches/pocketop-openat2.patch, guest-tar).
 # 앞은 openat2-test.c: 훅의 흉내를 진짜 커널의 openat2 와 2만 번 견주고, 바꿔치기·시그널·묶은 폴더를 본다.
 # 뒤는 이 기계의 tar 를 안드로이드 필터(android-filter.c) 아래에서 돌린다. 하드 링크도 폰처럼 막는다 (NO_LINK).
-# 임시 rootfs 는 readlink-test.sh 와 같다.
+# 임시 rootfs 는 rootfs.sh 가 만든다.
 # usage: tools/hook-build/test/openat2-test.sh <libddnatv-hook.so>   (aarch64 리눅스, gcc)
 set -euo pipefail
-hook=$(realpath "${1:?libddnatv-hook.so}")
-here=$(cd "$(dirname "$0")" && pwd)
-[ "$(uname -m)" = aarch64 ] || { echo "aarch64 리눅스에서만 돈다 (지금: $(uname -m))" >&2; exit 1; }
-
-t=$(mktemp -d); trap 'chmod -R u+rwx "$t"; rm -rf "$t"' EXIT
-root=$t/root; lib=$root/usr/lib/aarch64-linux-gnu; bound=$t/bound
-mkdir -p "$lib" "$root/usr/bin" "$root/tmp" "$root/etc" "$root/w/mnt" "$bound/in"
-ln -s usr/lib "$root/lib"; ln -s usr/bin "$root/bin"
-cp -L /lib/ld-linux-aarch64.so.1 /lib/aarch64-linux-gnu/libc.so.6 "$lib/"
-cp "$hook" "$root/usr/lib/libddnatv-hook.so"
+# shellcheck source=tools/hook-build/test/rootfs.sh
+. "$(dirname "$0")/rootfs.sh"
+make_root
+bound=$t/bound; mkdir -p "$root/etc" "$root/w/mnt" "$bound/in"
+vars=(DDNATV_BINDS="$bound:/w/mnt")
 gcc -O2 -o "$root/usr/bin/openat2-test" "$here/openat2-test.c" -pthread
 gcc -O2 -static -DNO_LINK -o "$t/android-filter" "$here/android-filter.c"
 printf bound > "$bound/in/f"; ln -s /etc "$bound/abs"; ln -s ../../../etc "$bound/rel"; echo x > "$root/etc/passwd"
 
-fail=0
-filter=()
 # guest <프로그램> <인자…>: 게스트의 /w 에서
 guest() {
-  (cd "$root/w" && env -i PATH=/usr/bin:/bin HOME=/root TMPDIR=/tmp DDNATV_ROOT="$root" DDNATV_REAL_EXE="$root/usr/bin/$1" DDNATV_BINDS="$bound:/w/mnt" \
-    LD_PRELOAD="$root/usr/lib/libddnatv-hook.so" GLIBC_TUNABLES=glibc.pthread.rseq=0 \
-    "${filter[@]}" "$lib/ld-linux-aarch64.so.1" --library-path "$lib" --argv0 "$1" "$root/usr/bin/$1" "${@:2}" 2>&1)
+  (cd "$root/w" && in_guest "/usr/bin/$1" "${@:2}" 2>&1)
 }
 verdict() { # verdict <이름> <됐나(0)> <까닭>
   if [ "$2" = 0 ]; then echo "ok   $1"; else echo "FAIL $1"; printf '%s\n' "$3" | head -20 | sed 's/^/     | /'; fail=1; fi
@@ -45,7 +36,7 @@ for p in "$root/usr/bin/"{tar,gzip,xz,zstd}; do
   [ ! -e "$p" ] || ldd "$p" | awk '$3 ~ /^\// { print $3 }' | while read -r so; do cp -L --update=none "$so" "$lib/"; done
 done
 nm -D /usr/bin/tar 2>/dev/null | grep -q ' openat2' || echo "알림: 이 기계의 tar 는 openat2 를 쓰지 않는 옛 판이다. 아래 시험은 이 흠을 지나지 않는다"
-filter=("$t/android-filter")
+wrap=("$t/android-filter")
 w=$root/w
 
 src=$w/src/top; mkdir -p "$src/a/b/c/d/e" "$src/empty" "$src/한글 폴더"
@@ -103,5 +94,4 @@ escape "앞서 푼 절대 경로 링크를 거쳐 쓰기" link-abs.tar through.t
 escape "한 압축 안의 링크와 파일" both.tar
 mkdir -p "$w/safe"; got=$(guest tar -xf link-in.tar -C safe; guest tar -xf through.tar -C safe) && [ -f "$w/safe/real/pwned" ] && [ -f "$w/safe/real/sub/pwned" ] && rc=0 || rc=1
 verdict "안을 가리키는 링크를 거치는 것은 된다" "$rc" "$got"
-if [ "$fail" != 0 ]; then echo "openat2-test: 실패" >&2; exit 1; fi
-echo "openat2-test: 모두 통과"
+finish

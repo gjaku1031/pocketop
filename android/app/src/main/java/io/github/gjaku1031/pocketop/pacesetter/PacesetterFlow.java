@@ -21,6 +21,7 @@ import java.util.List;
  * 일꾼 상주가 살아 있으면 같은 순서를 상주의 정해 둔 일로 한다 (ADR-0073, {@link Resident}): 무선 디버깅에 붙지 않는다. 닿지 않으면 셸 길.
  * 꽂을 때마다 다시 건다. 강제 지정은 SF 가 그 화면을 빼도(모니터를 뽑아도) 지워지지 않아(12-05 실기: 상류 코드의
  * Scheduler::unregisterDisplay 를 읽고 지운다고 보았다) 뽑을 때 {@code sfdo reset-forced-pacesetter} 로 푼다 ({@link #canRelease}).
+ * 같은 폰의 다른 조사는 SF 가 뽑힌 화면의 지정을 지운다고 했다. 어느 쪽인지는 뽑을 때마다 {@link UnplugRecord} 가 푸는 앞뒤의 값을 남긴다.
  */
 final class PacesetterFlow {
     static final String DISPLAYS = "dumpsys SurfaceFlinger --displays", SCHEDULER = "dumpsys SurfaceFlinger --scheduler",
@@ -44,6 +45,7 @@ final class PacesetterFlow {
 
     /**
      * 걸 수 있는지 보는 것들 (운영은 MonitorPacesetter 가 기기에서 읽는다).
+     * wireless = 무선 디버깅에 붙어 볼 만하다 ({@link DebugFlags#mayReach}).
      * worker = 일꾼 상주가 살아 있다고 본다 (ADR-0073): 그러면 adb·페어링·무선 디버깅 없이 상주에게 맡긴다
      */
     record Conditions(boolean guest, boolean adb, boolean paired, boolean monitor, boolean wireless, boolean worker) {
@@ -169,9 +171,60 @@ final class PacesetterFlow {
      * {@code sfdo reset-forced-pacesetter}. Pocketop 이 건 것을 기억하지 않고 SF 를 보고 정하므로 Pocketop 프로세스가 다시 떠도 푼다.
      * 없었으면 OFF 와 '강제 없음'. 부르는 쪽이 모니터가 없을 때만 부른다
      */
-    Outcome release() {
-        Outcome o = viaResident(this::releaseOn);
-        return o != null ? o : connected((u, t, port) -> releaseOn(adb(u, t), t));
+    Outcome release() { return release(NO_LOOK); }
+
+    /**
+     * {@link #release()} 와 같은 일을 하며 푸는 앞뒤로 읽은 것을 알린다. 읽기를 더하지 않는다: 남았는지 보려고 늘 읽던 것이다
+     *
+     * @param look 푸는 순서 안에서 부르므로 쥐어 두기만 하는 것 (파일을 쓰지 않는다)
+     * @return 풀기의 결과
+     */
+    Outcome release(Look look) {
+        Outcome o = viaResident((sf, t) -> releaseOn(sf, t, look));
+        return o != null ? o : connected((u, t, port) -> releaseOn(adb(u, t), t, look));
+    }
+
+    /**
+     * 강제 지정을 읽기만 한다 (뽑고 몇 초 뒤의 기록). 상주로만 한다: 기록 한 줄 때문에 무선 디버깅에 새로 붙지 않는다
+     *
+     * @param look 읽은 것을 {@link Look#before} 로 받는다
+     * @return 상주에 닿아 읽어 보았다
+     */
+    boolean peek(Look look) {
+        return viaResident((sf, t) -> {
+            read(sf, look);
+            return done(t, PacesetterStatus.OFF, null);
+        }) != null;
+    }
+
+    /** 푸는 앞뒤로 SF 에서 읽은 것을 받는 쪽 ({@link UnplugRecord}) */
+    interface Look {
+        /**
+         * 풀기 전에 읽었다.
+         *
+         * @param s  읽은 것, 읽지 못했으면 null
+         * @param ms 읽는 데 걸린 시간
+         */
+        void before(SfDump.Scheduler s, long ms);
+
+        /**
+         * 푼 뒤에 읽었다 (풀 것이 없었으면 부르지 않는다).
+         *
+         * @param s 읽은 것, 읽지 못했으면 null
+         */
+        void after(SfDump.Scheduler s);
+    }
+
+    private static final Look NO_LOOK = new Look() {
+        @Override public void before(SfDump.Scheduler s, long ms) { }
+        @Override public void after(SfDump.Scheduler s) { }
+    };
+
+    private static PhoneLink.Run read(Sf sf, Look look) {
+        long t0 = System.nanoTime();
+        PhoneLink.Run r = sf.scheduler();
+        look.before(r.failed() ? null : SfDump.scheduler(r.out()), (System.nanoTime() - t0) / 1_000_000);
+        return r;
     }
 
     /**
@@ -232,14 +285,16 @@ final class PacesetterFlow {
      */
     static boolean settled(Outcome o) { return o != null && o.status() == PacesetterStatus.OFF; }
 
-    private Outcome releaseOn(Sf sf, List<String> t) {
-        PhoneLink.Run read = sf.scheduler();
+    private Outcome releaseOn(Sf sf, List<String> t) { return releaseOn(sf, t, NO_LOOK); }
+
+    private Outcome releaseOn(Sf sf, List<String> t, Look look) {
+        PhoneLink.Run read = read(sf, look);
         // 읽지 못한 것(상주의 거절·끊김, 셸의 실패)을 "강제 없음" 으로 읽지 않는다 (리뷰 다시 확인 A1)
         if (read.failed()) return done(t, PacesetterStatus.FAILED, ShownText.of(R.string.pacer_forced_unread, why(read)));
         SfDump.Scheduler s = SfDump.scheduler(read.out());
         note(t, "→ " + s.describe());
         if (s.forced() == null) return done(t, PacesetterStatus.OFF, ShownText.of(R.string.pacer_nothing_forced, s.describe()));
-        return resetOn(sf, t);
+        return resetOn(sf, t, look);
     }
 
     /**
@@ -391,11 +446,15 @@ final class PacesetterFlow {
         return s;
     }
 
-    private Outcome resetOn(Sf sf, List<String> t) {
+    private Outcome resetOn(Sf sf, List<String> t) { return resetOn(sf, t, NO_LOOK); }
+
+    private Outcome resetOn(Sf sf, List<String> t, Look look) {
         PhoneLink.Run r = sf.reset();
         if (AdbCommands.noSfdo(r.exit(), r.out())) return done(t, PacesetterStatus.UNSUPPORTED, ShownText.of(R.string.pacer_no_sfdo));
         if (r.failed() || !AdbCommands.sfdoOk(r.out())) return done(t, PacesetterStatus.FAILED, ShownText.of(R.string.pacer_sfdo, why(r)));
-        SfDump.Scheduler s = SfDump.scheduler(sf.scheduler().out());
+        PhoneLink.Run now = sf.scheduler();
+        SfDump.Scheduler s = SfDump.scheduler(now.out());
+        look.after(now.failed() ? null : s);
         return done(t, PacesetterStatus.OFF, ShownText.of(R.string.pacer_released, s.describe()));
     }
 
@@ -410,7 +469,7 @@ final class PacesetterFlow {
      * attempt = 이번 모니터 연결에서 이미 다시 건 횟수. 접속 실패(NO_PORT)·FAILED 만, 모니터가 꽂혀 있을 때만.
      */
     static long retryDelay(PacesetterStatus s, boolean monitor, int attempt) {
-        if (!monitor || (s != PacesetterStatus.NO_PORT && s != PacesetterStatus.FAILED)) return -1;
+        if (!monitor || (s != PacesetterStatus.NO_PORT && s != PacesetterStatus.WIRELESS_UNKNOWN && s != PacesetterStatus.FAILED)) return -1;
         return attempt < RETRY_MS.length ? RETRY_MS[attempt] : -1;
     }
 

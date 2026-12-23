@@ -1,0 +1,230 @@
+우리 고침 (UPSTREAM.md U-23, ADR-0085): 소켓 0600 과 uid 확인, 하드웨어 해독기만 받기와 청하면 CPU 해독기, 크기 검사와 공유 메모리 고정, 인코더 끔.
+
+diff --git a/daemon/termux-va.c b/daemon/termux-va.c
+index d54343a..2839682 100644
+--- a/daemon/termux-va.c
++++ b/daemon/termux-va.c
+@@ -67,6 +67,9 @@
+  * so the hardware decoder idled.  That structure saturated 85.6% of one
+  * core (73% sys) and became the bottleneck of the whole pipeline.
+  */
++#ifndef _GNU_SOURCE
++#define _GNU_SOURCE   /* struct ucred, F_ADD_SEALS */
++#endif
+ #include <stdio.h>
+ #include <stdlib.h>
+ #include <string.h>
+@@ -123,6 +126,11 @@
+ #define INPUT_POLL_US      100000
+ #define DEFAULT_STALL_MS   15000
+ #define SEND_CHUNK         262144
++/* Pocketop: bit in the handshake's transport word (src/gallium/frontends/va/
++ * tva_client.h, TVA_XFER_SOFTWARE): open Android's own CPU decoder.  Our VA
++ * driver asks for it only while carrying on after the hardware one is lost. */
++#define XFER_SOFTWARE      0x100u
++#define HANDSHAKE_WAIT_S   5
+ #define MAX_ENCODE_PACKET  (64u * 1024u * 1024u)
+ 
+ /* MediaCodec buffer flags (not every NDK version exports these constants) */
+@@ -511,6 +519,7 @@ typedef struct {
+ 
+     /* shared-memory transport */
+     XferMode         xfer;
++    int              software;         /* Pocketop: CPU decoder requested */
+     int              shm_fd;           /* memfd, -1 = not established */
+     int              shm_listen;       /* abstract socket listen fd, -1 = none */
+     char             shm_name[64];     /* abstract socket name, chosen by the daemon */
+@@ -661,6 +670,20 @@ static ssize_t decoder_input_buffer(Session *s)
+ }
+ 
+ /* Pool setup/teardown are defined later; the handshake path needs them. */
++/* Pocketop: the daemon serves its own app only.  Both sockets are created
++ * under umask 077, and the peer must run as the same user. */
++static int peer_is_us(int fd)
++{
++    struct ucred cr;
++    socklen_t len = sizeof(cr);
++    if (getsockopt(fd, SOL_SOCKET, SO_PEERCRED, &cr, &len) < 0 ||
++        len != sizeof(cr) || cr.uid != getuid()) {
++        dlog(0, "refused a connection from another user");
++        return 0;
++    }
++    return 1;
++}
++
+ static int  shm_prepare(Session *s, int w, int h);
+ static int  shm_handoff(Session *s);
+ static void shm_teardown(Session *s);
+@@ -704,6 +727,14 @@ static int do_handshake(Session *s)
+     uint32_t w     = ntohl(rest[2]);
+     uint32_t h     = ntohl(rest[3]);
+     uint32_t xfer  = ntohl(rest[4]);   /* requested transport, may be downgraded */
++    s->software = (xfer & XFER_SOFTWARE) != 0;
++    xfer &= ~XFER_SOFTWARE;
++    if (codec_is_encoder((int)cid)) {
++        /* Pocketop: decoding only; an encoder is attack surface we do not use. */
++        uint32_t reply[3] = { htonl(2), htonl(XFER_INLINE), htonl(0) };
++        send_all(s->fd, reply, sizeof(reply));
++        return -1;
++    }
+     uint32_t bitrate = 0;
+     uint32_t fps_num = 30, fps_den = 1;
+ 
+@@ -1108,7 +1139,7 @@ static int shm_prepare(Session *s, int w, int h)
+     s->shm_slot  = shm_slot_bytes(w, h);
+     s->shm_total = SHM_CTRL_BYTES + s->shm_slot * SHM_SLOTS;
+ 
+-    s->shm_fd = (int)syscall(SYS_memfd_create, "dmd-frames", MFD_CLOEXEC);
++    s->shm_fd = (int)syscall(SYS_memfd_create, "dmd-frames", MFD_CLOEXEC | MFD_ALLOW_SEALING);
+     if (s->shm_fd < 0) {
+         dlog(1, "[%d] memfd_create failed: %s", s->id, strerror(errno));
+         return -1;
+@@ -1117,6 +1148,13 @@ static int shm_prepare(Session *s, int w, int h)
+         dlog(1, "[%d] ftruncate failed: %s", s->id, strerror(errno));
+         goto fail;
+     }
++    /* Pocketop: nobody may change the size afterwards; a shorter pool would
++     * raise SIGBUS in whoever still maps it. */
++    if (fcntl(s->shm_fd, F_ADD_SEALS,
++              F_SEAL_SHRINK | F_SEAL_GROW | F_SEAL_SEAL) < 0) {
++        dlog(1, "[%d] sealing the pool failed: %s", s->id, strerror(errno));
++        goto fail;
++    }
+     s->shm_base = mmap(NULL, s->shm_total, PROT_READ | PROT_WRITE,
+                        MAP_SHARED, s->shm_fd, 0);
+     if (s->shm_base == MAP_FAILED) {
+@@ -1185,6 +1223,10 @@ static int shm_handoff(Session *s)
+         dlog(1, "[%d] accept failed: %s", s->id, strerror(errno));
+         return -1;
+     }
++    if (!peer_is_us(cs)) {
++        close(cs);
++        return -1;
++    }
+ 
+     /* SCM_RIGHTS carries the fd; the slot parameters accompany it so the
+      * client can mmap correctly */
+@@ -2178,9 +2220,17 @@ static void *session_thread(void *arg)
+     Session *s = arg;
+     AMediaFormat *fmt = NULL;
+ 
++    /* Pocketop: a peer that says nothing may not hold one of the few session
++     * slots.  After the handshake reads wait without a bound again (a paused
++     * video sends nothing). */
++    struct timeval hello_wait = { .tv_sec = HANDSHAKE_WAIT_S };
++    (void)setsockopt(s->fd, SOL_SOCKET, SO_RCVTIMEO, &hello_wait, sizeof(hello_wait));
+     /* The handshake must complete before the decoder is configured: it
+      * decides the MIME and the initial resolution */
+     if (do_handshake(s) < 0) goto out_fd;
++    hello_wait.tv_sec = 0;
++    if (setsockopt(s->fd, SOL_SOCKET, SO_RCVTIMEO, &hello_wait, sizeof(hello_wait)) < 0)
++        goto out_fd;
+ 
+     if (s->encoder) {
+         AMediaFormat *enc_fmt = AMediaFormat_new();
+@@ -2333,7 +2383,31 @@ static void *session_thread(void *arg)
+     if (!getenv("DMD_NO_PICTURE_ORDER"))
+         AMediaFormat_setInt32(fmt, "vendor.qti-ext-dec-picture-order.enable", 1);
+ 
+-    s->codec = AMediaCodec_createDecoderByType(s->mime);
++    if (s->software) {
++        static const char *const names[][3] = {
++            [CODEC_H264] = { "c2.android.avc.decoder", "OMX.google.h264.decoder" },
++            [CODEC_HEVC] = { "c2.android.hevc.decoder", "OMX.google.hevc.decoder" },
++            [CODEC_VP9]  = { "c2.android.vp9.decoder", "OMX.google.vp9.decoder" },
++            [CODEC_VP8]  = { "c2.android.vp8.decoder", "OMX.google.vp8.decoder" },
++            [CODEC_AV1]  = { "c2.android.av1-dav1d.decoder", "c2.android.av1.decoder" },
++        };
++        for (int i = 0; i < 2 && !s->codec; i++)
++            s->codec = AMediaCodec_createCodecByName(names[s->codec_id][i]);
++        dlog(1, "[%d] CPU decoder requested: %s", s->id, s->codec ? "opened" : "none");
++    } else {
++        s->codec = AMediaCodec_createDecoderByType(s->mime);
++        /* Pocketop: on a phone without hardware for this format Android opens
++         * its CPU decoder here.  The program's own one is cheaper than that
++         * plus the copies, so refuse. */
++        char *name = NULL;
++        if (s->codec && AMediaCodec_getName(s->codec, &name) == AMEDIA_OK && name) {
++            const int cpu = !strncmp(name, "c2.android.", 11) ||
++                            !strncmp(name, "OMX.google.", 11);
++            dlog(1, "[%d] decoder %s%s", s->id, name, cpu ? " refused: not hardware" : "");
++            AMediaCodec_releaseName(s->codec, name);
++            if (cpu) goto out_started;
++        }
++    }
+     if (!s->codec) { dlog(0, "[%d] no available decoder: %s", s->id, s->mime); goto out_fmt; }
+ 
+     media_status_t st = AMediaCodec_configure(s->codec, fmt, NULL, NULL, 0);
+@@ -2476,25 +2550,6 @@ static int ensure_parent_dirs(const char *path)
+     return 0;
+ }
+ 
+-/* The daemon socket is intentionally reachable from a shared-tmp container.
+- * The file mode alone is insufficient: a Chroot user also needs execute/search
+- * permission on the containing directory.  Keep the sticky bit so another
+- * user cannot replace or remove the daemon's socket or lock file. */
+-static int make_socket_parent_shared(const char *sock_path)
+-{
+-    char parent[512];
+-    size_t len = strlen(sock_path);
+-    if (len == 0 || len >= sizeof(parent))
+-        return -1;
+-    memcpy(parent, sock_path, len + 1);
+-
+-    char *slash = strrchr(parent, '/');
+-    if (!slash || slash == parent)
+-        return 0;
+-    *slash = '\0';
+-    return chmod(parent, 01777);
+-}
+-
+ /* ------------------------------------------------------------------ main */
+ static void usage(const char *prog)
+ {
+@@ -2556,6 +2611,8 @@ int main(int argc, char **argv)
+     signal(SIGTERM, on_signal);
+     signal(SIGPIPE, SIG_IGN);
+ 
++    umask(077);   /* Pocketop: socket, lock file and directories are ours alone */
++
+     android_binder_threadpool_init();
+ 
+     if (pipe(wakefd) < 0) {
+@@ -2752,20 +2809,11 @@ int main(int argc, char **argv)
+                     "Termux app data directories are writable by the app itself");
+         close(srv); return 1;
+     }
+-    /* 0666 is deliberately permissive: PRoot containers share the Termux uid
+-     * and need nothing special, but chroot/LXC consumers may run as root and
+-     * must be able to connect.  A real deployment can tighten this to a
+-     * specific gid (mirroring how anland-termux lets its container scripts
+-     * chmod the directory/socket). */
+-    if (chmod(sock_path, 0666) < 0)
+-        dlog(1, "chmod %s warning: %s", sock_path, strerror(errno));
+-    if (make_socket_parent_shared(sock_path) < 0) {
+-        int chmod_errno = errno;
+-        dlog(0, "chmod shared socket directory for %s failed: %s",
+-             sock_path, strerror(chmod_errno));
+-        close(srv);
+-        unlink(sock_path);
+-        return 1;
++    /* Pocketop: upstream opens the socket to every user (0666, parent 01777)
++     * for chroot containers.  Our guest runs as the app's own user. */
++    if (chmod(sock_path, 0600) < 0) {
++        dlog(0, "chmod %s failed: %s", sock_path, strerror(errno));
++        close(srv); unlink(sock_path); return 1;
+     }
+ 
+     if (listen(srv, MAX_CLIENTS) < 0) {
+@@ -2841,6 +2889,11 @@ int main(int argc, char **argv)
+             }
+         }
+ 
++        if (!peer_is_us(cli)) {
++            close(cli);
++            continue;
++        }
++
+         pthread_mutex_lock(&count_lock);
+         int accepted = (client_count < MAX_CLIENTS);
+         if (accepted) client_count++;

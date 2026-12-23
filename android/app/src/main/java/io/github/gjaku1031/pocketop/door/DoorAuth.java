@@ -9,9 +9,6 @@ import java.net.Socket;
 import java.net.SocketTimeoutException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
-import java.nio.file.attribute.PosixFilePermissions;
 import java.security.GeneralSecurityException;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
@@ -271,17 +268,14 @@ public final class DoorAuth {
 
     // ================= 포트 파일 =================
     /**
-     * 문의 포트를 옆 파일에 쓰고 이름을 바꾼다 (읽는 쪽이 반쪽을 보지 않게). 앱이 읽게 0644.
+     * 문의 포트를 적는다. 앱이 읽게 0644 ({@link ShellFile}).
      *
      * @param file 포트 파일의 경로 (옆에 {@code .tmp} 를 잠깐 만든다)
      * @param port 문이 듣는 포트
      * @throws IOException 쓰기·권한 바꾸기·이름 바꾸기 가운데 하나가 안 됐다
      */
     public static void writePort(String file, int port) throws IOException {
-        Path tmp = new File(file + ".tmp").toPath();
-        Files.write(tmp, (port + "\n").getBytes(StandardCharsets.UTF_8));
-        Files.setPosixFilePermissions(tmp, PosixFilePermissions.fromString("rw-r--r--"));
-        Files.move(tmp, new File(file).toPath(), StandardCopyOption.REPLACE_EXISTING);
+        ShellFile.write(new File(file), port + "\n", ShellFile.ALL_READ);
     }
 
     /**
@@ -292,9 +286,9 @@ public final class DoorAuth {
      */
     public static int readPort(String file) {
         try {
-            int port = Integer.parseInt(new String(Files.readAllBytes(new File(file).toPath()), StandardCharsets.UTF_8).trim());
+            int port = Integer.parseInt(ShellFile.read(new File(file)));
             return port > 0 && port < 65536 ? port : -1;
-        } catch (IOException | RuntimeException e) {
+        } catch (NumberFormatException e) {   // 파일이 없어 null 인 것도
             return -1;
         }
     }

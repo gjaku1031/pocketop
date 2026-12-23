@@ -1,11 +1,7 @@
 package io.github.gjaku1031.pocketop.input;
 
-import androidx.annotation.StringRes;
-
-import io.github.gjaku1031.pocketop.R;
-
 /**
- * 고를 수 있는 키보드 배열 (결정 73·91). 게스트 KWin 이 키를 푸는 XKB 배열의 이름이다: 앱은 데스크탑에 키의 자리(스캔코드)만 보낸다.
+ * 알아보는 키보드 배열 (결정 73·91). 게스트 KWin 이 키를 푸는 XKB 배열의 이름이다: 앱은 데스크탑에 키의 자리(스캔코드)만 보낸다.
  * <p>
  * 라틴 글자 배열만 둔다. 다른 글자(키릴·그리스 …)의 배열은 영문 배열과 바꿔 가며 써야 해서 배열 하나만 넘겨서는 영문을 칠 수 없다.
  * 차례에 뜻이 있다: 글자가 똑같이 맞으면 앞의 것을 고른다 ({@link KeyboardLayoutMatch}).
@@ -13,60 +9,48 @@ import io.github.gjaku1031.pocketop.R;
  */
 public enum KeyboardLayout {
     /** 한국어 키보드도 이것이다: 글자 자리가 같고 한글은 Pocketop 이 조합한다 */
-    US("us", "us", "", R.string.keyboard_layout_us),
-    US_INTL("us-intl", "us", "intl", R.string.keyboard_layout_us_intl),
-    GB("gb", "gb", "", R.string.keyboard_layout_gb),
-    DE("de", "de", "", R.string.keyboard_layout_de),
-    FR("fr", "fr", "", R.string.keyboard_layout_fr),
-    ES("es", "es", "", R.string.keyboard_layout_es),
-    IT("it", "it", "", R.string.keyboard_layout_it),
-    PT("pt", "pt", "", R.string.keyboard_layout_pt),
-    BR("br", "br", "", R.string.keyboard_layout_br),
-    LATAM("latam", "latam", "", R.string.keyboard_layout_latam),
-    CH("ch", "ch", "", R.string.keyboard_layout_ch),
-    CH_FR("ch-fr", "ch", "fr", R.string.keyboard_layout_ch_fr),
-    BE("be", "be", "", R.string.keyboard_layout_be),
-    NL("nl", "nl", "", R.string.keyboard_layout_nl),
-    DK("dk", "dk", "", R.string.keyboard_layout_dk),
-    NO("no", "no", "", R.string.keyboard_layout_no),
-    SE("se", "se", "", R.string.keyboard_layout_se),
-    FI("fi", "fi", "", R.string.keyboard_layout_fi),
-    IS("is", "is", "", R.string.keyboard_layout_is),
-    PL("pl", "pl", "", R.string.keyboard_layout_pl),
-    CZ("cz", "cz", "", R.string.keyboard_layout_cz),
-    SK("sk", "sk", "", R.string.keyboard_layout_sk),
-    HU("hu", "hu", "", R.string.keyboard_layout_hu),
-    RO("ro", "ro", "", R.string.keyboard_layout_ro),
-    HR("hr", "hr", "", R.string.keyboard_layout_hr),
-    SI("si", "si", "", R.string.keyboard_layout_si),
-    EE("ee", "ee", "", R.string.keyboard_layout_ee),
-    LV("lv", "lv", "", R.string.keyboard_layout_lv),
-    LT("lt", "lt", "", R.string.keyboard_layout_lt),
-    TR("tr", "tr", "", R.string.keyboard_layout_tr),
-    CA("ca", "ca", "", R.string.keyboard_layout_ca),
-    JP("jp", "jp", "", R.string.keyboard_layout_jp),
-    DVORAK("dvorak", "us", "dvorak", R.string.keyboard_layout_dvorak),
-    COLEMAK("colemak", "us", "colemak", R.string.keyboard_layout_colemak);
+    US("us", "us", ""),
+    US_INTL("us-intl", "us", "intl"),
+    GB("gb", "gb", ""),
+    DE("de", "de", ""),
+    FR("fr", "fr", ""),
+    ES("es", "es", ""),
+    IT("it", "it", ""),
+    PT("pt", "pt", ""),
+    BR("br", "br", ""),
+    LATAM("latam", "latam", ""),
+    CH("ch", "ch", ""),
+    CH_FR("ch-fr", "ch", "fr"),
+    BE("be", "be", ""),
+    NL("nl", "nl", ""),
+    DK("dk", "dk", ""),
+    NO("no", "no", ""),
+    SE("se", "se", ""),
+    FI("fi", "fi", ""),
+    IS("is", "is", ""),
+    PL("pl", "pl", ""),
+    CZ("cz", "cz", ""),
+    SK("sk", "sk", ""),
+    HU("hu", "hu", ""),
+    RO("ro", "ro", ""),
+    HR("hr", "hr", ""),
+    SI("si", "si", ""),
+    EE("ee", "ee", ""),
+    LV("lv", "lv", ""),
+    LT("lt", "lt", ""),
+    TR("tr", "tr", ""),
+    CA("ca", "ca", ""),
+    JP("jp", "jp", ""),
+    DVORAK("dvorak", "us", "dvorak"),
+    COLEMAK("colemak", "us", "colemak");
 
-    /** 설정에 저장하는 값. 바꾸지 않는다 */
+    /** 글자 표({@link KeyboardGlyphs})에서 찾는 이름 */
     public final String id;
     /** XKB 배열과 변형 (변형이 없으면 "") */
     public final String xkbLayout, xkbVariant;
-    @StringRes public final int label;
 
-    KeyboardLayout(String id, String xkbLayout, String xkbVariant, int label) {
-        this.id = id; this.xkbLayout = xkbLayout; this.xkbVariant = xkbVariant; this.label = label;
-    }
-
-    /**
-     * 설정 값의 배열을 찾는다.
-     *
-     * @param id 설정 값 ({@code id})
-     * @return 배열, 모르는 값이면 null
-     */
-    public static KeyboardLayout of(String id) {
-        for (KeyboardLayout l : values()) if (l.id.equals(id)) return l;
-        return null;
+    KeyboardLayout(String id, String xkbLayout, String xkbVariant) {
+        this.id = id; this.xkbLayout = xkbLayout; this.xkbVariant = xkbVariant;
     }
 
     /**
@@ -101,22 +85,6 @@ public enum KeyboardLayout {
         for (int i = 0; i < 2; i++) {
             int slot = c == KeyboardGlyphs.NONE || c == KeyboardGlyphs.DEAD ? -1 : g[i].indexOf(c);
             if (slot >= 0) return scanAt(slot);
-        }
-        return 0;
-    }
-
-    /**
-     * 이 배열에서 그 자리에 찍히는 글자.
-     *
-     * @param scan  리눅스 키 번호 ({@link #scanAt} 의 값)
-     * @param shift Shift 를 눌렀으면 true
-     * @return 글자, 없거나 죽은 키면 0
-     */
-    public char glyph(int scan, boolean shift) {
-        for (int slot = 0; slot < KeyboardGlyphs.SLOTS; slot++) {
-            if (scanAt(slot) != scan) continue;
-            char c = glyphs()[shift ? 1 : 0].charAt(slot);
-            return c == KeyboardGlyphs.NONE || c == KeyboardGlyphs.DEAD ? 0 : c;
         }
         return 0;
     }

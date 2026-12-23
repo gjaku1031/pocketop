@@ -162,7 +162,7 @@ public final class Backup {
      * @throws IOException 쓰지 못했다
      */
     public static String export(Context c, char[] password, Progress p) throws IOException {
-        deleteStalePending(c.getContentResolver());
+        deleteStalePending(c);
         String name = newName();
         ContentResolver cr = c.getContentResolver();
         ContentValues v = new ContentValues();
@@ -202,7 +202,7 @@ public final class Backup {
     private static void write(Context c, OutputStream raw, char[] password, Progress p) throws IOException {
         p.on(Texts.get(R.string.backup_making_key));
         long t0 = System.currentTimeMillis();
-        Writer w = open(raw, password, p, OS);
+        Writer w = open(raw, password, OS);
         long now = System.currentTimeMillis() / 1000;
         p.on(Texts.get(R.string.backup_key_made, System.currentTimeMillis() - t0));
         // 진행 줄은 쓰는 길과 따로 도는 타이머가 낸다: 읽기·쓰기 한 번이 막혀도 어디서 얼마나 멈췄는지 보이게
@@ -246,7 +246,8 @@ public final class Backup {
      */
     private static final java.util.regex.Pattern BACKUP_NAME = java.util.regex.Pattern.compile("(pocketop-backup-\\d{8}-\\d{4}( \\(\\d+\\))?\\.pocketopbak)");
     /** 그 이름을 MediaStore 에서 찾는 조건 */
-    private static final String BACKUP_LIKE = "(" + MediaStore.MediaColumns.DISPLAY_NAME + " LIKE 'pocketop-backup-%')";
+    /** 이 앱이 만든 백업 (인자: 앱의 패키지 이름). 저장소 권한을 받으면 남의 파일도 보이므로 만든 앱을 꼭 묻는다 (ADR-0078) */
+    static final String OUR_BACKUP = "(" + MediaStore.MediaColumns.DISPLAY_NAME + " LIKE 'pocketop-backup-%' AND " + MediaStore.MediaColumns.OWNER_PACKAGE_NAME + "=?)";
 
     /** 가장 늦게 더한 Pocketop 백업 (같으면 id 가 큰 것). 없으면 null */
     static Found newestBackup(List<Found> all) {
@@ -280,7 +281,7 @@ public final class Backup {
         List<Found> all = new ArrayList<>();
         String[] cols = {MediaStore.MediaColumns._ID, MediaStore.MediaColumns.DISPLAY_NAME, MediaStore.MediaColumns.DATE_ADDED};
         try (android.database.Cursor cur = c.getContentResolver().query(MediaStore.Downloads.EXTERNAL_CONTENT_URI, cols,
-                BACKUP_LIKE, null, null)) {
+                OUR_BACKUP, new String[]{c.getPackageName()}, null)) {
             while (cur != null && cur.moveToNext()) all.add(new Found(cur.getLong(0), cur.getString(1), cur.getLong(2)));
         } catch (Exception e) {
             Log.w(TAG, "내보낸 파일 찾기 실패: " + e);
@@ -291,11 +292,13 @@ public final class Backup {
         return f;
     }
 
-    /** 지난 내보내기가 프로세스째 끝나 남긴 .pending 백업 파일을 지운다 (이 앱이 만든 것만 보인다) */
-    private static void deleteStalePending(ContentResolver cr) {
+    /** 지난 내보내기가 프로세스째 끝나 남긴 .pending 백업 파일을 지운다 (이 앱이 만든 것만: {@link #OUR_BACKUP}) */
+    private static void deleteStalePending(Context c) {
+        ContentResolver cr = c.getContentResolver();
         android.os.Bundle q = new android.os.Bundle();
         q.putString(android.content.ContentResolver.QUERY_ARG_SQL_SELECTION,
-                MediaStore.MediaColumns.IS_PENDING + "=1 AND " + BACKUP_LIKE);
+                MediaStore.MediaColumns.IS_PENDING + "=1 AND " + OUR_BACKUP);
+        q.putStringArray(android.content.ContentResolver.QUERY_ARG_SQL_SELECTION_ARGS, new String[]{c.getPackageName()});
         q.putInt(MediaStore.QUERY_ARG_MATCH_PENDING, MediaStore.MATCH_INCLUDE);
         try (android.database.Cursor cur = cr.query(MediaStore.Downloads.EXTERNAL_CONTENT_URI, new String[] {MediaStore.MediaColumns._ID}, q, null)) {
             if (cur == null) return;
@@ -374,13 +377,13 @@ public final class Backup {
     static final Lstat OS = path -> { StructStat s = Os.lstat(path); return new Stat(s.st_mode, s.st_mtime, s.st_dev, s.st_ino); };
 
     /** raw 위에 암호화·gzip 을 쌓은 tar Writer. close 하면 마지막 암호 조각까지 쓰고 raw 도 닫는다 */
-    static Writer open(OutputStream raw, char[] password, Progress p, Lstat lstat) throws IOException {
+    static Writer open(OutputStream raw, char[] password, Lstat lstat) throws IOException {
         DiskOut disk = new DiskOut(raw, System::currentTimeMillis);
         OutputStream enc = BackupCipher.encrypt(new BufferedOutputStream(disk, 1 << 20), password);
         GZIPOutputStream gz = new GZIPOutputStream(enc, 1 << 16) {
             { def.setLevel(Deflater.BEST_SPEED); }
         };
-        return new Writer(gz, p, lstat, disk);
+        return new Writer(gz, lstat, disk);
     }
 
     /**
@@ -416,7 +419,6 @@ public final class Backup {
         /** 파일 쓰기 한 번이 이보다 오래면 진행 줄에 "막힘" 을 붙인다 */
         static final long STUCK_MS = 10_000;
         final OutputStream out;
-        final Progress p;
         final Lstat lstat;
         /** 실제 파일 쪽 (없으면 null: 시험에서 out 에 바로 쓸 때) */
         final DiskOut disk;
@@ -427,11 +429,10 @@ public final class Backup {
         volatile long currentSinceMs;
         final byte[] buf = new byte[1 << 16];
 
-        Writer(OutputStream out, Progress p, Lstat lstat) { this(out, p, lstat, null); }
+        Writer(OutputStream out, Lstat lstat) { this(out, lstat, null); }
 
-        Writer(OutputStream out, Progress p, Lstat lstat, DiskOut disk) {
+        Writer(OutputStream out, Lstat lstat, DiskOut disk) {
             this.out = out;
-            this.p = p;
             this.lstat = lstat;
             this.disk = disk;
         }
@@ -852,7 +853,7 @@ public final class Backup {
                 continue;
             }
             if (guestName(name)) {
-                if (guestOut == null) { guestOut = sink.begin(); longs = new Writer(guestOut, p, null); }
+                if (guestOut == null) { guestOut = sink.begin(); longs = new Writer(guestOut, null); }
                 pendingLong.writeTo(guestOut);
                 pendingLong.reset();
                 if (type == '2') linkRaw = setLink(longs, h, move == null ? linkRaw : move.link(linkRaw));

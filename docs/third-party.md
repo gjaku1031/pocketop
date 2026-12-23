@@ -31,13 +31,13 @@ Pocketop 에 들어 있거나 설치할 때 폰이 받는 남의 것의 목록�
 
 ### 글꼴
 
-`android/app/src/main/assets/fonts/`. 열 개 모두 공식 릴리스의 파일과 sha256 이 같다 (고치지 않았다). 라이선스 원문은 같은 폴더에 있다.
+`android/app/src/main/assets/fonts/`. 아홉 개 모두 공식 릴리스의 파일과 sha256 이 같다 (고치지 않았다). 라이선스 원문은 같은 폴더에 있다.
 
 | 파일 | 출처 | 라이선스 | 판정 |
 |---|---|---|---|
 | `OpenMonoNerd-*.ttf` (4) | [anomalyco/openmono](https://github.com/anomalyco/openmono) `v1.001`, `OpenMonoNerd-1.001.zip` | OFL-1.1 (`OFL-OpenMono.txt`). 덧붙은 아이콘 16묶음은 묶음마다 다르다: MIT·OFL-1.1·Apache-2.0·CC-BY-4.0·Unlicense·Bitstream Vera (`LICENSE-OpenMonoNerd-icons.txt` 에 표와 원문) | 그대로 |
 | `D2Coding-Regular.ttf` | [naver/d2codingfont](https://github.com/naver/d2codingfont) `VER1.4.0` | OFL-1.1 (`OFL-D2Coding.txt`) | 그대로 |
-| `Pretendard-*.otf` (3) | [orioncactus/pretendard](https://github.com/orioncactus/pretendard) `v1.3.9` | OFL-1.1 (`OFL-Pretendard.txt`) | 그대로 |
+| `Pretendard-*.otf` (2) | [orioncactus/pretendard](https://github.com/orioncactus/pretendard) `v1.3.9` | OFL-1.1 (`OFL-Pretendard.txt`) | 그대로 |
 | `NotoSansSymbols-Regular.ttf` | [notofonts/symbols](https://github.com/notofonts/symbols) `NotoSansSymbols-v2.003` | OFL-1.1 (`OFL-NotoSansSymbols.txt`) | 그대로 |
 | `NotoSansSymbols2-Regular.ttf` | 같은 저장소 `NotoSansSymbols2-v2.008` | 위와 같음 | 그대로 |
 
@@ -50,7 +50,7 @@ D2Coding 과 Pretendard 는 글꼴 이름을 예약해 두었다(Reserved Font N
 | `android/app/src/main/res/drawable/ic_launcher_*.xml` | 이 앱을 위해 만든 벡터 그림 | GPL-3.0 (우리 것) | 그대로. 공개 직전에 아이콘을 다시 정한다 |
 | `docs/images/` | 시험 폰에서 직접 찍은 화면. `play-protect-*` 에는 안드로이드의 경고 창이 보인다 | 우리 화면은 GPL-3.0 | 줄이고 잘랐다. APK 에 들지 않는다 |
 | 타일·머리줄 아이콘 | 위 OpenMono Nerd 의 글리프 | 위와 같음 | 그대로 |
-| `.../ui/Palette.java`, `.../terminal/TermTheme.java` 의 색 값 | Catppuccin, Dracula, Solarized, Gruvbox | 넷 다 상류 저장소가 MIT (Gruvbox 는 README 에 MIT/X11) | 그대로 |
+| `.../ui/Palette.java`, `.../settings/TermTheme.java` 의 색 값 | Catppuccin, Dracula, Solarized, Gruvbox | 넷 다 상류 저장소가 MIT (Gruvbox 는 README 에 MIT/X11) | 그대로 |
 
 앱 안에 소리 파일과 배경 사진은 없다.
 
@@ -62,16 +62,19 @@ D2Coding 과 Pretendard 는 글꼴 이름을 예약해 두었다(Reserved Font N
 | `android/app/src/main/java/com/droiddeck/` | DroidDeck, 고침 | GPL-3.0 | 그대로 |
 | `.../pocketop/childlimit/ChildProcessLimit.java` | DroidDeck `31c9fed1c` 의 `core/PhantomProcessLimit.kt` 에서 명령과 판정을 Java 로 옮김 | GPL-3.0 | 그대로 |
 | `.../pocketop/guest/GuestNames.java`, `GuestNameServer.java`, `GuestNameProtocol.java` | DroidDeck `4e33cc20e` 의 `runtime/GuestNameService.kt` (이름 찾기 소켓과 nscd 답)를 Java 로 옮기고 고침 (물음마다 기한, 스스로 다시 열기). `GuestNameLookups.java` 는 Pocketop 의 것 | GPL-3.0 | 그대로 |
+| `.../pocketop/panel/WakeKeys.java`, `PanelPowerMain.java` | [OpalDesk](https://github.com/lengsukq/OpalDesk) `c1c397f1` 의 `DoubleTapWakeDetector`·`VolumeKeyWakeDetector` (두드림의 잣대), `IsolatedDisplayControl` (따로 띄우는 꼴)을 옮기고 고침 | MIT (`licenses/opaldesk.txt`) | 그대로 |
+| `.../pocketop/panel/PanelPowerMain.java` | [scrcpy](https://github.com/Genymobile/scrcpy) `3d624f8b` 의 `DisplayControl`·`SurfaceControl` (화면 토큰을 얻고 전원을 바꾸는 길)을 옮기고 고침 | Apache-2.0 (`licenses/Apache-2.0.txt`) | 그대로 |
 | `android/app/src/main/cpp/shaders/` | DroidDeck 을 거쳐 온 셰이더 15개 (상류 `d40c962b3` 과 같음). 원본과 처음 지은이는 아래 [셰이더](#셰이더) | GPL-3.0. 안에 MIT (AMD, NVIDIA, Winlator, SweetFX)와 BSD-3-Clause (Qualcomm) | 그대로 |
 | `android/app/src/main/cpp/shaders/THIRD_PARTY_NOTICES.txt` | DroidDeck `e3ba2bc68` 의 것 그대로. 이 판부터 AMD CAS 고지가 있다. 글에 나오는 `cas_ffx.frag`·`nis3.frag`·`nis_luma.frag` 는 우리에게 없다 | — | 그대로 |
 | `android/app/src/main/cpp/adrenotools/` | libadrenotools 와 linkernsbypass, DroidDeck 을 거쳐 옴. 54개 가운데 53개는 DroidDeck `ef7b956a6` (#3808, 컴포지터의 KGSL 우선순위 훅 `src/hook/kgsl_priority_hook.c` 를 더함)과 바이트가 같다. `lib/linkernsbypass/android_linker_ns.cpp` 는 그보다 앞의 판이다 (상류 `bef26eb39` 의 안드로이드 9 고침을 받지 않았다) | BSD-2-Clause. DroidDeck 이 더한 KGSL 우선순위 훅과 그 고침은 머리에 라이선스가 없어 DroidDeck 저장소의 GPL-3.0 으로 본다. `src/hook/kgsl.h` 는 GPL-2.0 WITH Linux-syscall-note, `tools/qtimapper-shim/ext/` 는 BSD-3-Clause·Apache-2.0 (앱에 빌드하지 않음) | 그대로 |
 | `android/app/src/main/jniLibs/arm64-v8a/libwayland-server.so`, `.../waylandcomp/prebuilt/` | Wayland **1.26.0**. The412Banner/Bannerlator `eb452874` 가 Termux 의 clang 21 로 API 30 용으로 지은 파일과 바이트가 같다. DroidDeck 을 거쳐 옴 | MIT (`licenses/wayland.txt`) | 그대로 |
 | `android/app/src/main/jniLibs/arm64-v8a/libffi.so` | libffi, 3.4.7 로 보인다. Bannerlator `88e2626e` 가 넣은 파일과 바이트가 같다. DroidDeck 을 거쳐 옴 | MIT (`licenses/libffi.txt`) | **확인 필요** (판) |
 | `android/app/src/main/assets/graphics_driver/turnip25.1.0/` | Mesa Turnip, K11MCH1/AdrenoToolsDrivers 의 릴리스 `v25.0.0_r8` (zip 안의 파일과 sha256 이 같다). 릴리스 글에 바탕이 Mesa `365cd04375baeb8c607c1a49e85e9a364e193a08` 이고 더한 패치가 없다고 적혀 있다. 빌드 옵션은 적혀 있지 않다. 폴더 이름의 25.1.0 은 상류의 틀린 이름이다. DroidDeck 을 거쳐 옴 | MIT (`licenses/mesa-MIT.txt`) | 그대로 |
-| `.../pocketop/shellinput/EvdevKeys.java` | AOSP `frameworks/base` 의 `data/keyboards/Generic.kl` (`android-13.0.0_r1`)에서 키 번호와 키 이름의 짝 183개를 표로 옮김. 입력 상주가 읽은 키를 안드로이드와 같은 키코드로 푼다 ([ADR-0037](adr/0037-input-read-in-shell.md)) | Apache-2.0 (`licenses/Apache-2.0.txt`) | 그대로 |
+| `.../pocketop/evdev/EvdevKeys.java` | AOSP `frameworks/base` 의 `data/keyboards/Generic.kl` (`android-13.0.0_r1`)에서 키 번호와 키 이름의 짝 183개를 표로 옮김. 입력 상주가 읽은 키를 안드로이드와 같은 키코드로 푼다 ([ADR-0037](adr/0037-input-read-in-shell.md)) | Apache-2.0 (`licenses/Apache-2.0.txt`) | 그대로 |
 | `android/app/src/main/cpp/pocketopvt.cpp` | 화면 스냅샷 형식과 키 매핑을 [expo-libghostty](https://github.com/arcboxlabs/expo-libghostty) 를 참고해 다시 씀 | MIT (`licenses/expo-libghostty.txt`) | 그대로 |
 | `android/third_party/ghostty-vt/` | [Ghostty](https://github.com/ghostty-org/ghostty) `vt-1.1.0` 그대로 ([UPSTREAM.md](../android/third_party/ghostty-vt/UPSTREAM.md)) | MIT (`LICENSE`). 안에 uucode `1fb73433` (MIT, 유니코드 자료는 Unicode-3.0, `licenses/uucode.txt`), Wuffs `7411f488` (Apache-2.0 또는 MIT, `licenses/wuffs.txt`), translate-c `02ff0c52` (MIT, `licenses/translate-c.txt`). 빌드할 때만 쓰는 aro `d0c8c4d9` 는 들어가지 않는다 | 그대로 |
 | `android/moonlight/` | Artemis `c5cf27f4`, moonlight-common-c `97dd7dd7` ([UPSTREAM.md](../android/moonlight/UPSTREAM.md)). 가져온 커밋과 파일마다 견줘 고친 것이 그 문서의 표와 같다 | GPL-3.0 | 그대로 |
+| `android/moonlight/` 의 `KeyboardTranslator.java`·`MediaCodecDecoderRenderer.java`, `.../pocketop/moonlight/StreamKeys.java` 의 일부 | [moonlight-android](https://github.com/moonlight-stream/moonlight-android) `8974dcda`·`b9c5eddd` 와 열린 PR #1618·#1650·#1651 의 고침을 옮김 ([UPSTREAM.md](../android/moonlight/UPSTREAM.md)) | GPL-3.0 | 그대로 |
 | `.../pocketop/moonlight/DecoderStall.java` | [Nightjar](https://github.com/RamazanKara/nightjar) `6c48bc70` 의 디코더 멈춤 판정(조건·문턱·되살아난 뒤 정리)을 따라 다시 씀 ([UPSTREAM.md](../android/moonlight/UPSTREAM.md)) | GPL-3.0 | 그대로 |
 | `.../moonlight-common-c/enet/`, `nanors/` | cgutman/enet `dc2b340a`, sleepybishop/nanors `5438d0e7` (바이트 같음) | MIT, MIT | 그대로 |
 | `.../moonlight-core/libopus/` | Opus 1.5.2, Artemis 를 거쳐 옴 | BSD-3-Clause (`COPYING`) | 그대로 |
@@ -106,7 +109,7 @@ Bannerlator 는 [The412Banner/Bannerlator](https://github.com/The412Banner/Banne
 
 | 경로 | 출처 | 라이선스 | 판정 |
 |---|---|---|---|
-| 훅 `libddnatv-hook.so` (`tools/hook-build/`) | 빌드할 때 DroidDeck `ff0338b5` (12-19 의 main) 의 `tools/nativeguest` 와 `tools/linuxfs/preload/guest_dns.h` 를 받아 `patches/` 와 `pocketop/*.c` 를 얹는다. `guest_dns.h` 는 `patches/pocketop-names.patch` 가 고친다 (기다리는 기한). `pocketop/rawsys.c` 는 [Cortex](https://github.com/ssfuisu/cortex) 1.30.8 (`6e9d740a`) 의 `app/src/main/cpp/hook/bun_syscalls.c` 를 옮겨 고친 것이다 (다른 곳은 그 파일 머리에). `patches/pocketop-gosys-upstream.patch` 는 Cortex 1.30.9 (`e946e873`)·1.30.11 (`c3d3f4a1`) 의 정적 Go 고침(`hook/go_programs.c`·`hook/static_programs.c`)을 DroidDeck 의 같은 파일에 옮긴 것이고, 그 두 파일 머리에 "Pocketop 이 고친 파일" 을 단다. 시험 대역 `test/go-far/far.S`·`far.ld` 는 Cortex `tests/go/far` 의 것이다 (`far.S` 는 머리 주석만 고침). DroidDeck 의 훅이 Cortex 의 훅에서 갈라져 나왔다 | `tools/nativeguest` 와 Cortex 는 Apache-2.0. `guest_dns.h` 는 저장소 전체의 GPL-3.0 이라 지은 라이브러리는 통째로 GPL-3.0 으로 본다 | 그대로 |
+| 훅 `libddnatv-hook.so` (`tools/hook-build/`) | 빌드할 때 DroidDeck `0b8afcd5` (12-22 의 main) 의 `tools/nativeguest` 와 `tools/linuxfs/preload/` 의 `guest_dns.h`·`named_semaphores.h` 를 받아 `patches/` 와 `pocketop/*.c` 를 얹는다. `guest_dns.h` 는 `patches/pocketop-names.patch` 가 고친다 (기다리는 기한). `pocketop/rawsys.c` 는 [Cortex](https://github.com/ssfuisu/cortex) 1.30.8 (`6e9d740a`) 의 `app/src/main/cpp/hook/bun_syscalls.c` 를 옮겨 고친 것이다 (다른 곳은 그 파일 머리에). `patches/pocketop-gosys-upstream.patch` 는 Cortex 1.30.9 (`e946e873`)·1.30.11 (`c3d3f4a1`) 의 정적 Go 고침(`hook/go_programs.c`·`hook/static_programs.c`)을 DroidDeck 의 같은 파일에 옮긴 것이고, 그 두 파일 머리에 "Pocketop 이 고친 파일" 을 단다. 시험 대역 `test/go-far/far.S`·`far.ld` 는 Cortex `tests/go/far` 의 것이다 (`far.S` 는 머리 주석만 고침). `pocketop/uevent.c` 는 DroidDeck `tools/linuxfs/preload/udevmon.c` (WinNative 에서 옮긴 것, GPL-3.0)의 방식을 따랐고 코드는 옮기지 않았다. DroidDeck 의 훅이 Cortex 의 훅에서 갈라져 나왔다 | `tools/nativeguest` 와 Cortex 는 Apache-2.0. `guest_dns.h`·`named_semaphores.h` 는 저장소 전체의 GPL-3.0 이라 지은 라이브러리는 통째로 GPL-3.0 으로 본다 | 그대로 |
 | `guest/libpocketopgpu/drm.c` | DroidDeck `tools/linuxfs/preload/drm.c` (바이트 같음). `pocketopgpu.c` 는 우리 것 | GPL-3.0 | 그대로 |
 | `guest/rootfs/etc/droiddeck/` | DroidDeck `tools/ubuntu/proc/` (8개 모두 같음) | GPL-3.0 | 그대로 |
 | `guest/rootfs/usr/local/bin/sudo`, `pkexec` | DroidDeck `tools/ubuntu/overlay-runtime/`, 고침 | GPL-3.0 | 그대로 |
@@ -123,6 +126,8 @@ Bannerlator 는 [The412Banner/Bannerlator](https://github.com/The412Banner/Banne
 | Ubuntu base 26.04.1 과 apt 로 받는 패키지 | Canonical | 패키지마다 (`/usr/share/doc/*/copyright`) | 그대로 |
 | 데스크탑 팩 `ubuntu-r1-rc7` | Droid-Deck/DroidDeck-Components | 묶음은 GPL-3.0, 안의 패키지는 저마다 (아래) | 아래 표 |
 | 고친 KWin 과 Mesa (`+droiddeck1`) | 같은 릴리스. 소스는 우분투 소스 패키지와 DroidDeck `tools/ubuntu/patches/` | GPL-2.0-or-later, MIT 등 | 그대로 |
+| 우리가 고쳐 지은 `libkwin6` 6.6.7 (`+droiddeck1+pocketop1`) | 이 저장소의 Release `kwin-6.6.7-1`. 우분투 소스 패키지 + 위의 DroidDeck 패치 + KDE 의 커밋 5b20548dcb8e. 짓는 법은 `tools/kwin-build/build.sh`, 대응 소스(`.dsc`·`.orig.tar.xz`·`.debian.tar.xz`)는 같은 Release ([ADR-0084](adr/0084-fixed-kwin-package.md)) | GPL-2.0-or-later 등 (`/usr/share/doc/libkwin6/copyright`) | 고침 |
+| 영상 해독 부품 `video-decode-2` (VA-API 드라이버와 데몬) | 이 저장소의 Release `video-decode-2`. 우리가 고쳐 지은 것이다: Mesa [mesa-for-android-container](https://github.com/n2ray/mesa-for-android-container) `b84f02a4` + [xdesk](https://github.com/n2ray/xdesk) `722218a1` 의 `linux/hwvideo/mesa-patches` 33개, [termux-va](https://github.com/n2ray/termux-va) `faf10039`(원본은 [lfdevs](https://github.com/lfdevs/termux-va)). 짓는 법과 우리 고침은 `tools/video-decode-build/`, 대응 소스(`video-decode-source.tar.xz`)는 같은 Release ([ADR-0085](adr/0085-guest-video-decode.md)). 켠 사람만 받는다 | GPL-3.0-or-later (다리·데몬), GPL-3.0 (xdesk 의 고침), Mesa 는 MIT 등. zip 안 `LICENSES/`, `NOTICE` | 고침 |
 | DD-Turnip v1.8.0 | Droid-Deck/Drivers | GPL-3.0 과 Mesa 의 MIT 등 (zip 안 `LICENSES/`, `NOTICE`) | 그대로 |
 | herdr | herdrdev/herdr 의 릴리스. 예전 판이 준비한 우분투는 앱이 최신 것을 받는다. 이것을 고정해 받던 확장 ssh 는 #216 에서 저장소를 떠났다 | Apache-2.0 | 그대로 |
 | Hangover 11.16 과 FEX 2612.1 (데스크탑과 함께 까는 Wine) | Hangover 는 [AndreRH/hangover](https://github.com/AndreRH/hangover) 의 Release, FEX 는 Hangover 에 든 것 대신 [FEX 공식 PPA](https://launchpad.net/~fex-emu/+archive/ubuntu/fex) 의 `fex-emu-wine` deb 하나. 둘 다 sha256 고정 (`guest/rootfs/usr/local/sbin/pocketop-wine-install`). Hangover 는 폰에서 디버그 정보와 개발 파일만 빼고 다시 묶어 깐다. FEX 는 그대로. PPA 는 새 판이 오면 옛 deb 를 치우고 30일 뒤 지운다. 이 저장소의 Release 에는 올리지 않으므로, 그 뒤 PPA 에서 받지 못하면 Hangover 에 든 FEX 를 쓴다 | Wine·Hangover LGPL-2.1-or-later, FEX·Box64 MIT | 그대로 (우리가 싣지도 다시 나누지도 않음) |

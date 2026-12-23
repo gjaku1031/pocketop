@@ -85,8 +85,10 @@ public final class PhoneScreenGather {
     /** 모니터 (Display): 이름·해상도·걸 수 있는 주사율. 모니터가 없으면 원천이 null 을 낸다 */
     record Display(String name, int width, int height, List<Integer> rates) { }
 
-    /** 즐겨찾기 타일: 목록, 누른 뒤의 일, 페어링한 PC */
-    record Mine(Favourites list, FavouriteRuns.State runs, java.util.Set<String> pcs) {
+    /** 즐겨찾기 타일: 목록, 누른 뒤의 일, 페어링한 PC, 폰 화면의 상태 글 (켜져 있으면 null) */
+    record Mine(Favourites list, FavouriteRuns.State runs, java.util.Set<String> pcs, String phoneDark) {
+        Mine(Favourites list, FavouriteRuns.State runs, java.util.Set<String> pcs) { this(list, runs, pcs, null); }
+
         static final Mine NONE = new Mine(Favourites.of(""), FavouriteRuns.State.NONE, java.util.Set.of());
     }
 
@@ -96,10 +98,10 @@ public final class PhoneScreenGather {
                    /* 머리줄 module 의 잠깐 알림·진행 글: 값은 그리는 쪽이 머리줄 module 에서 읽는다, 바뀜만 */ Source<?> toasts,
                    Source<MonitorApp> app, /* 데스크탑이 뜨지 않는다 */ Source<Boolean> desktopFailed, Source<Settings> settings, Source<Audio> audio,
                    Source<List<MicChoice.Entry>> mics, Source<List<CameraList.Entry>> cams,
-                   Source<Display> display, /* 도는 주사율 */ Source<Double> refreshHz, /* 꽂힌 것은 보이는데 모니터가 없다 */ Source<Boolean> cable, Source<DesktopLimit> desktopLimit, /* Pocketop 알림 */ Source<NoticeBoard> notices, Source<Mine> mine,
+                   Source<Display> display, /* 도는 주사율 */ Source<Double> refreshHz, /* 꽂힌 것은 보이는데 모니터가 없다 */ Source<Boolean> cable, /* 물러난 목표 주사율, 없으면 0 */ Source<Integer> heldHz, Source<DesktopLimit> desktopLimit, /* Pocketop 알림 */ Source<NoticeBoard> notices, Source<Mine> mine,
                    /* 설정 페이지가 보일 때만 읽는다 */ Source<SettingsPage.Values> settingsPage) {
         List<Source<?>> all() {
-            return List.of(commandWaiting, guest, pacer, capture, moonlight, media, toasts, app, desktopFailed, settings, audio, mics, cams, display, refreshHz, cable, desktopLimit, notices, mine, settingsPage);
+            return List.of(commandWaiting, guest, pacer, capture, moonlight, media, toasts, app, desktopFailed, settings, audio, mics, cams, display, refreshHz, cable, heldHz, desktopLimit, notices, mine, settingsPage);
         }
     }
 
@@ -239,7 +241,7 @@ public final class PhoneScreenGather {
 
     private MonitorSummary monitor(Settings settings) {
         Display d = src.display.read();
-        if (d == null) return new MonitorSummary(null, 0, 0, 0, List.of(), settings.monitorHz(), monitorProblem, src.cable.read());
-        return new MonitorSummary(d.name(), d.width(), d.height(), src.refreshHz.read(), d.rates(), settings.monitorHz(), monitorProblem);
+        if (d == null) return new MonitorSummary(null, 0, 0, 0, List.of(), settings.monitorHz(), monitorProblem, src.heldHz.read(), src.cable.read());
+        return new MonitorSummary(d.name(), d.width(), d.height(), src.refreshHz.read(), d.rates(), settings.monitorHz(), monitorProblem).held(src.heldHz.read());
     }
 }

@@ -20,15 +20,14 @@ import io.github.gjaku1031.pocketop.text.NotShown;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Map;
 
 /** 스트림덱 같은 정사각형 아이콘 타일 격자. 타일 크기는 화면에 맞춰 가장 크게. */
 public class TileGrid extends View {
     /**
-     * 폰 화면의 지금 색 ({@link PocketopColors}). 테마가 바꾸므로 다른 static final 에 베껴 두지 않는다. 바뀌면 폰 화면을 새로 세운다.
-     * 폰 화면 밖의 화면(허용 확인창, 모달, 모니터)은 {@link Palette} 를 쓴다. BAR 와 BORDER 는 0 이면 칠하지 않는다
+     * 폰 화면의 지금 색 ({@link PocketopColors}). 배경색 설정이 바꾸므로 다른 static final 에 베껴 두지 않는다. 바뀌면 폰 화면을 새로 세운다.
+     * 폰 화면 밖의 화면(허용 확인창, 모달, 모니터)은 {@link Palette} 를 쓴다.
      */
-    public static int BG, BAR, BORDER, TILE, PRESSED, BUTTON, TEXT, SUB, NOTE, ON,
+    public static int BG, TILE, PRESSED, BUTTON, TEXT, SUB, NOTE, ON,
             /** 사용자가 할 일이 있음 (주황): 폰 머리줄의 알릴 것 */
             WARN, CAUTION, BAD, SPECIAL,
             /** 타일 아이콘 기본 색 */
@@ -39,7 +38,7 @@ public class TileGrid extends View {
     /** 테두리의 가장 가는 굵기 (px) */
     private static final int LINE = 3;
 
-    static { wear(PocketopColors.of(Map.of(), Palette.CRUST)); }
+    static { wear(PocketopColors.of(Palette.CRUST)); }
 
     /**
      * 이 색으로 그린다. 메인 스레드에서, 폰 화면을 세우기 전에
@@ -48,8 +47,6 @@ public class TileGrid extends View {
      */
     public static void wear(PocketopColors c) {
         BG = c.get(PocketopColors.Shade.BACKGROUND);
-        BAR = c.get(PocketopColors.Shade.BAR);
-        BORDER = c.get(PocketopColors.Shade.BORDER);
         TILE = c.get(PocketopColors.Shade.CARD);
         PRESSED = c.get(PocketopColors.Shade.SELECTED);
         BUTTON = c.get(PocketopColors.Shade.BUTTON);
@@ -67,7 +64,7 @@ public class TileGrid extends View {
     }
 
     /**
-     * 폰 화면의 카드 바탕. 테마에 테두리 색이 있으면 타일처럼 두른다
+     * 폰 화면의 카드 바탕
      *
      * @param color  바탕색 0xAARRGGBB
      * @param radius 모서리 반지름 (px)
@@ -77,7 +74,6 @@ public class TileGrid extends View {
         GradientDrawable d = new GradientDrawable();
         d.setColor(color);
         d.setCornerRadius(radius);
-        if (BORDER != 0) d.setStroke(LINE, BORDER);
         return d;
     }
 
@@ -395,8 +391,8 @@ public class TileGrid extends View {
         float s = r.width(), rad = s * 0.16f;
         fill.setColor(back);
         c.drawRoundRect(r, rad, rad, fill);
-        if (t.on || t.alert || BORDER != 0) {
-            stroke.setColor(t.alert ? WARN : t.on ? ON : BORDER);
+        if (t.on || t.alert) {
+            stroke.setColor(t.alert ? WARN : ON);
             stroke.setStrokeWidth(Math.max(LINE, s * 0.025f));
             c.drawRoundRect(r.left + 2, r.top + 2, r.right - 2, r.bottom - 2, rad, rad, stroke);
         }

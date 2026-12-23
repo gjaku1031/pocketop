@@ -39,7 +39,7 @@ class FavouritesTest {
         String good = "{\"no\":1,\"kind\":\"command\",\"name\":\"a\",\"value\":\"ls\"}";
         assertTrue(Favourites.valid("[" + good + "]"));
         for (String bad : List.of("x", "{}", "[1]", "[" + good + "," + good + "]",
-                "[" + good.replace("command", "script") + "]", "[" + good.replace(":1", ":0") + "]", "[" + good.replace("\"a\"", "\"\"") + "]",
+                "[" + good.replace(":1", ":0") + "]", "[" + good.replace("\"a\"", "\"\"") + "]",
                 "[" + good.replace("\"a\"", "\"a\\u202eb\"") + "]", "[" + good.replace("\"ls\"", "\" \"") + "]",
                 "[" + good.replace("command", "keys") + "]",
                 "[" + good.replace("command", "app").replace("\"ls\"", "\"../x\"") + "]", "[" + good.replace("command", "app").replace("\"ls\"", "\"-x\"") + "]",
@@ -52,6 +52,21 @@ class FavouritesTest {
         assertTrue(many.full());
         assertTrue(Favourites.valid(many.save()));
         assertFalse(Favourites.valid(many.with(new Favourite(999, Favourite.Kind.COMMAND, "a", "ls", "", "")).save()));
+    }
+
+    @Test void 모르는_종류의_타일은_보이지_않을_뿐_버리지_않는다() {
+        String later = "{\"no\":9,\"kind\":\"later-kind\",\"name\":\"뒤 판의 것\",\"value\":\"x\",\"more\":true}";
+        String saved = "[" + later + "," + all().save().substring(1);
+        assertTrue(Favourites.valid(saved));
+        Favourites f = Favourites.of(saved);
+        assertEquals(List.of(APP, KEYS, COMMAND), f.all());
+        assertEquals(10, f.next(), "그 번호를 다시 쓰지 않는다");
+        assertTrue(f.has("fav:9"), "단 그림도 지우지 않는다");
+        assertTrue(f.has("fav:1"));
+        assertFalse(f.has("fav:5"));
+        String again = f.without("fav:1").replaced(KEYS.renamed("새 이름")).with(new Favourite(10, Favourite.Kind.COMMAND, "a", "ls", "", "")).save();
+        assertTrue(again.contains("later-kind") && again.contains("more"), again);
+        assertFalse(Favourites.valid("[" + later + "," + later + "]"), "번호가 겹친다");
     }
 
     @Test void 이름과_명령을_다듬는다() {

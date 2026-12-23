@@ -33,7 +33,7 @@ class FromServerTest {
         // 바꾸면 docs/REMOTE.md 의 허용 목록과 함께 (서버에서 무엇이 되는지를 사람이 정한다)
         assertEquals(new TreeSet<>(Set.of("audio status", "audio use", "audio volume", "camera off", "camera status", "capture status",
                 "desktop open", "developer off", "help", "job list", "job stop", "mic off", "mic status", "monitor status", "notify",
-                "pacesetter apply", "pacesetter status", "remote close", "remote status", "settings get", "settings list", "settings reset",
+                "pacesetter apply", "pacesetter status", "remote close", "remote status", "second-screen off", "second-screen status", "settings get", "settings list", "settings reset",
                 "settings set", "side", "status", "stream close", "stream open", "stream set", "stream status", "terminal close", "tile list",
                 "ubuntu replace stop", "ubuntu status", "update status", "wine status")), got);
     }
@@ -60,7 +60,6 @@ class FromServerTest {
         assertThrows(IllegalStateException.class, () -> Command.of("x_a", "a").fromServer().dangerous());
         assertThrows(IllegalStateException.class, () -> Command.of("x_b", "b").dangerous().fromServer());
         assertThrows(IllegalStateException.class, () -> Command.of("x_c", "c").grade(Grade.PHONE).fromServer());
-        assertThrows(IllegalStateException.class, () -> Command.of("x_d", "d").fromServer().asksItself());
         assertThrows(IllegalStateException.class, () -> Command.of("x_e", "e").fromServer().path("path", "읽을 파일"));
         assertThrows(IllegalStateException.class, () -> Command.of("x_f", "f").optPath("path", "읽을 파일").fromServer());
         for (Command c : new TestCatalog().commands.all())

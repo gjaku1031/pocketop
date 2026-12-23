@@ -488,6 +488,7 @@ public final class PhoneHeadline {
     static String pacerTodo(PacesetterStatus p) {
         switch (p) {
             case WIRELESS_OFF: return Texts.get(R.string.pacer_todo_wireless);   // 쓰이지 않음, switch 를 다 채우려고 둠 (머리줄은 pacerLine 이 따로)
+            case WIRELESS_UNKNOWN: return Texts.get(R.string.pacer_todo_wireless_check);
             case NO_PORT: return Texts.get(R.string.pacer_todo_port);
             case PAIRING: return Texts.get(R.string.pacer_todo_code);
             case NOT_PAIRED: return Texts.get(R.string.pacer_todo_pair);   // 풀렸으면 pacerLine 이 따로

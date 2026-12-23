@@ -31,7 +31,7 @@ final class PocketopDebugWords {
 
         // 종료 타일의 시험용 길: Pocketop 을 통째로 끈다. 무선 디버깅은 그대로 (VM 의 adb 가 끊기지 않게). 진행은 로그 PocketopQuit
         d.attach("pocketopquit", DebugWords.pocketopQuit(() -> a.quitPocketop(false)));
-        d.attach("wireless", DebugWords.wireless(() -> io.github.gjaku1031.pocketop.pacesetter.WirelessDebugging.on(a), a::toggleWireless, backSeconds -> {
+        d.attach("wireless", DebugWords.wireless(() -> io.github.gjaku1031.pocketop.pacesetter.WirelessDebugging.known(a) == io.github.gjaku1031.pocketop.pacesetter.Known.ON, a::toggleWireless, backSeconds -> {
             // 디버그만: 끄면 VM 의 adb 도 끊기니 그만큼 지나 다시 켠다
             Context app = a.getApplicationContext();
             main.postDelayed(() -> {

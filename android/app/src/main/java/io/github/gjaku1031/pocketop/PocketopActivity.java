@@ -59,6 +59,8 @@ public class PocketopActivity extends Activity implements Session.Ui, MouseContr
 
     /** 이 프로세스의 세션. onCreate 에서 받는다 */
     public Session session;
+    /** 폰 화면 끄기의 덮개와 밝기 (ADR-0080) */
+    private io.github.gjaku1031.pocketop.screen.phone.DarkCover darkCover;
     /** 한/영 상태. 바뀌면 onHangulChanged 가 폰 터미널 키를 다시 그린다 (폰 화면에는 한/영 표시 없음) */
     public final HangulInput hangul = new HangulInput(this::onHangulChanged);
     final MouseController mouse = new MouseController(this);
@@ -85,10 +87,24 @@ public class PocketopActivity extends Activity implements Session.Ui, MouseContr
     public final PhoneTerminal phoneTerminal = new PhoneTerminal(this);
     /** 우분투 GUI 앱(데스크탑) 컴포지터 연결 */
     public final io.github.gjaku1031.pocketop.gui.GuiClient gui = new io.github.gjaku1031.pocketop.gui.GuiClient(this);
+    /** 폰 출력: 폰 화면을 데스크탑의 둘째 출력으로 (타일, Ctrl+Alt+Shift+D, 명령) */
+    public final io.github.gjaku1031.pocketop.screen.phone.PhoneOutput phoneOutput =
+            new io.github.gjaku1031.pocketop.screen.phone.PhoneOutput(new io.github.gjaku1031.pocketop.screen.phone.PhoneOutput.Host() {
+                @Override public android.app.Activity activity() { return PocketopActivity.this; }
+                @Override public io.github.gjaku1031.pocketop.gui.GuiClient gui() { return gui; }
+                @Override public boolean desktopFront() { return presentation != null && session.monitorApp() == MonitorApp.DESKTOP; }
+                @Override public void cursorChanged() { mouse.updateCursor(); cursor.update(); }
+                @Override public void covered(boolean on) {
+                    if (on) phoneTerminal.close();
+                    pocketop.root.setVisibility(on ? android.view.View.GONE : android.view.View.VISIBLE);
+                    recapture();
+                    darkCover.changed();   // 둘째 화면인 동안은 폰 화면을 끄지 않는다
+                }
+            });
     /** 게스트 데스크탑에 넘길 키보드 배열 */
     public KeyboardLayoutWatch keyboardLayouts;
     /** 폰 클립보드 ↔ 데스크탑·문라이트 PC */
-    io.github.gjaku1031.pocketop.clip.ClipboardHub clips;
+    public io.github.gjaku1031.pocketop.clip.ClipboardHub clips;
     /** 데스크탑으로 내보내는 조합 (폰 터미널 것과 따로) */
     private final DesktopText desktopText = new DesktopText(hangul, new DesktopGuest());
     public final HangulInput.Composition guiText = desktopText.composition;
@@ -120,7 +136,10 @@ public class PocketopActivity extends Activity implements Session.Ui, MouseContr
     private final MonitorApps.Screen appScreen = new MonitorApps.Screen() {
         @Override public void beforeSwitch() { mouse.stopCircle("모니터 앱 바꿈"); }
         @Override public void applyFront() { if (presentation != null) presentation.applyApp(); }
-        @Override public void afterSwitch() { cursor.update(); }
+        @Override public void afterSwitch() {
+            phoneOutput.appChanged();   // 데스크탑을 떠나면 폰 출력을 끈다 (게임 스트리밍에서는 쓰지 않는다)
+            cursor.update();
+        }
     };
     /**
      * 입력 잡기 module: 키보드·마우스 잡기, 키 갈래, 키 잡기(⌘ 조합을 Pocketop 창으로), Pocketop 커서 보임 규칙.
@@ -146,6 +165,7 @@ public class PocketopActivity extends Activity implements Session.Ui, MouseContr
         @Override public void releaseInput() { session.apps().releaseInput(); }
         @Override public void fillRoute(KeyRoute.Input in) { session.apps().fillRoute(in); }
         @Override public void switchNext() { session.apps().switchNext(); }
+        @Override public void togglePhoneOutput() { pocketop.togglePhoneOutput(); }
         @Override public boolean pcCursor() {
             io.github.gjaku1031.pocketop.moonlight.StreamInput s = session.apps().stream();   // 문라이트일 때만 있다
             return s != null && !s.pocketopCursor();
@@ -195,7 +215,7 @@ public class PocketopActivity extends Activity implements Session.Ui, MouseContr
     private SharedPreferences prefs;
     /** 폰 화면의 바탕. 포커스와 잡은 포인터를 쥐므로 Activity 가 사는 동안 하나다. 폰 화면은 그 안에 있다 */
     private android.widget.FrameLayout root;
-    private io.github.gjaku1031.pocketop.ui.PocketopLook look;
+    private io.github.gjaku1031.pocketop.ui.PocketopColors colors;
     public PocketopSettings settings;
     private Typeface termTypeface;
     private boolean customFont;
@@ -220,6 +240,7 @@ public class PocketopActivity extends Activity implements Session.Ui, MouseContr
         super.onNewIntent(i);
         // 디버그 명령이 아닌 실행 (런처·am start·알림, 최근 앱 목록에서 다시 연 것 포함): Activity 가 살아 있어도 시작 페이지로
         if (askMediaPermission(i)) return;
+        if (askPhoneFiles(i)) return;
         if (openNotices(i)) return;
         if (debug.newIntent(i)) return;
         pocketop.showStartPage();   // 폰 화면은 onCreate 가 만든다: onNewIntent 는 그 뒤에만 온다
@@ -238,6 +259,17 @@ public class PocketopActivity extends Activity implements Session.Ui, MouseContr
         return true;
     }
 
+    /**
+     * '우분투에서 폰 파일 쓰기' 를 켜는 중이다 ({@link io.github.gjaku1031.pocketop.phonefiles.PhoneFiles#ask}): 안드로이드의 저장소 권한 창.
+     * 그 인텐트였으면 true
+     */
+    private boolean askPhoneFiles(android.content.Intent i) {
+        if (i == null || !io.github.gjaku1031.pocketop.phonefiles.PhoneFiles.ACTION.equals(i.getAction())) return false;
+        if (io.github.gjaku1031.pocketop.phonefiles.PhoneFiles.granted(this)) io.github.gjaku1031.pocketop.phonefiles.PhoneFiles.answered();
+        else requestPermissions(io.github.gjaku1031.pocketop.phonefiles.PhoneFiles.permissions(), io.github.gjaku1031.pocketop.phonefiles.PhoneFiles.REQUEST);
+        return true;
+    }
+
     /** 시스템 알림을 눌러 열었다: 기다리는 요청이 있으면 폰 모달, 없으면 지난 알림 */
     private boolean openNotices(android.content.Intent i) {
         if (i == null || !io.github.gjaku1031.pocketop.notice.SystemNotice.ACTION_OPEN.equals(i.getAction())) return false;
@@ -248,6 +280,11 @@ public class PocketopActivity extends Activity implements Session.Ui, MouseContr
     @Override
     public void onRequestPermissionsResult(int code, String[] permissions, int[] results) {
         super.onRequestPermissionsResult(code, permissions, results);
+        if (code == io.github.gjaku1031.pocketop.phonefiles.PhoneFiles.REQUEST) {
+            io.github.gjaku1031.pocketop.phonefiles.PhoneFiles.answered();
+            recapture();
+            return;
+        }
         if (code != io.github.gjaku1031.pocketop.media.MediaPermission.REQUEST) return;
         io.github.gjaku1031.pocketop.media.MediaPermission.answered(this);
         recapture();   // 권한 창이 포커스를 가져갔다: 마우스 잡기를 되돌려 키·마우스가 새지 않게
@@ -276,6 +313,7 @@ public class PocketopActivity extends Activity implements Session.Ui, MouseContr
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
+        phoneOutput.attach();   // 폰 출력: 컴포지터 연결의 알림을 받는다
         if (b != null) {
             tileIconFor = b.getString(TILE_ICON_FOR);
         }
@@ -303,6 +341,8 @@ public class PocketopActivity extends Activity implements Session.Ui, MouseContr
         capture.addObserver(cursor::update);   // 잡기가 바뀜: Pocketop 커서 보임 (폰 타일은 폰 화면 상태 모으기가 따로 듣는다)
         notices = io.github.gjaku1031.pocketop.notice.AndroidNotices.of(this);
         modal = new io.github.gjaku1031.pocketop.screen.notice.PhoneModal(this, notices);
+        darkCover = new io.github.gjaku1031.pocketop.screen.phone.DarkCover(this, modal::showing, phoneOutput::shown);
+        modal.watch(darkCover::changed);
         buildPhoneUi();
 
         // 살아 있는 세션이 있으면 다시 붙고, 없으면 만든다. 순서는 Session.attach 가 정한다
@@ -320,7 +360,8 @@ public class PocketopActivity extends Activity implements Session.Ui, MouseContr
         PocketopService.opened(this);
         WatchdogJob.schedule(this);   // 감시 작업: 이미 있으면 그대로
         getSystemService(android.hardware.input.InputManager.class).registerInputDeviceListener(inputDevices, main);
-        keyboardLayouts = new KeyboardLayoutWatch(this, gui::keyboardLayout);
+        keyboardLayouts = new KeyboardLayoutWatch(this, gui::keyboardLayout,
+                io.github.gjaku1031.pocketop.shellinput.ShellInput.of(this)::layoutChanged);
         keyboardLayouts.start();
         monitor.monitor().listen(monitorObserver);
         show.seen(monitor.monitor());
@@ -331,12 +372,15 @@ public class PocketopActivity extends Activity implements Session.Ui, MouseContr
             @Override public void lift(int kinds) { shellInput.lift(shellReceiver, kinds); }
         });
         shellInput.attach(shellReceiver);
+        shellInput.watchNotice(clipAway);
         showOnExternal();
+        darkCover.attach();
         PocketopDebugWords.attach(this, debug);
         pocketop.attachDebug(debug);
         // 앱이 떠 있지 않을 때 보낸 디버그 인텐트는 onNewIntent 가 아니라 여기로 온다. 처음 만들어질 때만(b == null)
         debug.created(getIntent(), b == null);
         if (b == null) openNotices(getIntent());
+        if (b == null) askPhoneFiles(getIntent());
         if (b == null) askMediaPermission(getIntent());   // Pocketop 이 떠 있지 않을 때 누른 카메라·마이크 권한 알림
         // 처음이면 설치 가이드, 마쳤는데 권한이 빠졌으면 권한 화면을 위에 띄운다
         if (b == null && !openGuide() && io.github.gjaku1031.pocketop.setup.SetupActivity.shouldOpenOnStart(this))
@@ -368,6 +412,7 @@ public class PocketopActivity extends Activity implements Session.Ui, MouseContr
         tellPacesetter();
         io.github.gjaku1031.pocketop.pacesetter.Monitor m = monitor.monitor();
         if (presentation != null && presentation.getDisplay().getDisplayId() != m.displayId()) {
+            phoneOutput.off();   // 모니터 없는 데스크탑의 둘째 화면만 남지 않게: 폰은 원래 화면으로
             releasePresentation();
             tellMonitorProblem(Texts.get(R.string.monitor_unplugged));
         }
@@ -403,6 +448,8 @@ public class PocketopActivity extends Activity implements Session.Ui, MouseContr
 
     @Override
     protected void onDestroy() {
+        phoneOutput.close();
+        darkCover.detach();
         mouse.stopCircle("Activity 끝");   // 디버그 원 그리기의 박자가 사라진 화면에 남지 않게
         pocketop.detachDebug(debug);   // 이미 미뤄 둔 명령이 사라진 폰 화면을 부르지 않게 ('폰 화면 없음')
         show.cancel();
@@ -413,6 +460,7 @@ public class PocketopActivity extends Activity implements Session.Ui, MouseContr
         phoneTerminal.destroy();   // 폰 뷰를 터미널에서 떼고 창 설정만 되돌린다
         // 스트림 듣기를 먼저 뗀다: 아래 모니터 화면 닫기가 Surface 를 돌려주며 스트림이 알리는데, 사라지는 화면을 고칠 일이 없다
         session.moonlight().clearListener(streamListener);
+        shellInput.unwatchNotice(clipAway);
         clips.stop();
         releasePresentation();
         shellInput.detach(shellReceiver);   // 새 Activity 가 먼저 붙었으면 그대로 둔다
@@ -427,8 +475,8 @@ public class PocketopActivity extends Activity implements Session.Ui, MouseContr
 
     // ================= 폰 UI =================
     void buildPhoneUi() {
-        look = io.github.gjaku1031.pocketop.ui.PocketopLook.of(settings.look());
-        look.wear();
+        colors = chosenColors();
+        io.github.gjaku1031.pocketop.ui.TileGrid.wear(colors);
         pocketop = new PhoneScreen(this, session, iconTypeface());
         root = new android.widget.FrameLayout(this);
         root.addView(pocketop.root);
@@ -444,19 +492,24 @@ public class PocketopActivity extends Activity implements Session.Ui, MouseContr
     /** 폰 화면에 폰 화면을 보인다 (처음, 폰 터미널을 닫을 때) */
     public void showPocketop() { setContentView(root); }
 
-    /** @return 지금 폰 화면의 모습 (설정에서 읽은 색·배경) */
-    public io.github.gjaku1031.pocketop.ui.PocketopLook look() { return look; }
+    /** @return 지금 폰 화면의 색 (설정의 배경색에 맞춘 것) */
+    public io.github.gjaku1031.pocketop.ui.PocketopColors colors() { return colors; }
+
+    /** 설정에 저장된 배경색에 맞춘 색 */
+    private io.github.gjaku1031.pocketop.ui.PocketopColors chosenColors() {
+        return io.github.gjaku1031.pocketop.ui.PocketopColors.of(io.github.gjaku1031.pocketop.ui.Palette.pocketop(settings.getString(PocketopSettings.PHONE_COLOR)));
+    }
 
     /**
-     * 설정의 모습이 지금 폰 화면과 다르면 바꾼다. 색과 글꼴은 뷰를 만들 때 정해지므로 폰 화면을 새로 세운다.
+     * 설정의 배경색이 지금 폰 화면과 다르면 바꾼다. 색은 뷰를 만들 때 정해지므로 폰 화면을 새로 세운다.
      * 포커스와 잡은 포인터는 바깥의 root 가 쥐고 있어 키보드·마우스 잡기가 풀리지 않는다
      */
     private void dress() {
-        io.github.gjaku1031.pocketop.ui.PocketopLook now = io.github.gjaku1031.pocketop.ui.PocketopLook.of(settings.look()), was = look;
+        io.github.gjaku1031.pocketop.ui.PocketopColors now = chosenColors(), was = colors;
         if (now.equals(was)) return;
-        look = now;
-        now.wear();
-        if (now.sameViews(was)) { pocketop.paint(); return; }
+        colors = now;
+        io.github.gjaku1031.pocketop.ui.TileGrid.wear(now);
+        if (now.sameButBackground(was)) { pocketop.paint(); return; }
         PhoneScreen old = pocketop;
         old.detachDebug(debug);
         pocketop = new PhoneScreen(this, session, iconTypeface());
@@ -690,7 +743,7 @@ public class PocketopActivity extends Activity implements Session.Ui, MouseContr
      * @return 바뀐 뒤 상태 {@link DebugWords#WIRELESS_ON}·{@link DebugWords#WIRELESS_OFF}, 못 바꿨으면 까닭 ({@code WirelessDebugging.set}). 디버그 답
      */
     String toggleWireless() {
-        boolean was = io.github.gjaku1031.pocketop.pacesetter.WirelessDebugging.on(this);
+        boolean was = io.github.gjaku1031.pocketop.pacesetter.WirelessDebugging.known(this) == io.github.gjaku1031.pocketop.pacesetter.Known.ON;
         io.github.gjaku1031.pocketop.pacesetter.WirelessDebugging.Failure why = io.github.gjaku1031.pocketop.pacesetter.WirelessDebugging.set(this, !was);
         if (why != null) {
             toast(PhoneHeadline.Toast.WARN, why.text());
@@ -869,6 +922,7 @@ public class PocketopActivity extends Activity implements Session.Ui, MouseContr
     @Override
     protected void onPause() {
         capture.paused();
+        darkCover.front(false);
         super.onPause();
     }
 
@@ -886,6 +940,7 @@ public class PocketopActivity extends Activity implements Session.Ui, MouseContr
         if (pocketop != null) pocketop.gather.resumed();
         // 키 잡기·풀린 포인터 캡처를 다시 (창 포커스가 그대로면 onWindowFocusChanged 가 오지 않는다, F-19)
         capture.resumed();
+        darkCover.front(hasWindowFocus());
         main.postDelayed(this::tellUnconfirmed, 1_000);
     }
 
@@ -975,20 +1030,37 @@ public class PocketopActivity extends Activity implements Session.Ui, MouseContr
         return seconds + "초 재기 시작 (" + conditions + ") — 끝나면 'mouse lag 끝' 줄과 files/" + MouseLagProbe.FILE;
     }
 
+    /** 다른 앱이 앞인데 키보드·마우스는 모니터에 남아 있다: 그 앱에서 복사한 글을 돌아오기 전에 받는다. 포커스와 셸 입력 길이 바뀔 때마다 */
+    private final Runnable clipAway = () -> clips.away(!hasWindowFocus() && shellInput.alongside());
+
     @Override
     public void onWindowFocusChanged(boolean hasFocus) {
         super.onWindowFocusChanged(hasFocus);
         capture.focus(hasFocus);
+        darkCover.front(hasFocus);
         if (presentation != null) presentation.modal.focusChanged();
+        clipAway.run();
         if (hasFocus) { immersive(); clips.focused(); }   // 안드로이드 10+: 뒤에 있는 동안 바뀐 클립보드는 포커스를 얻어야 읽힌다
+    }
+
+    /** 사람이 폰을 쓰는 중이다 (폰 키보드의 글은 이 창에 터치도 키도 오지 않는다): 폰 화면 저절로 끄기를 다시 센다 */
+    public void phoneUsed() { darkCover.touched(); }
+
+    /** 폰 화면에 닿은 손가락: 저절로 끄기를 다시 센다 */
+    @Override
+    public boolean dispatchTouchEvent(android.view.MotionEvent e) {
+        darkCover.touched();
+        return super.dispatchTouchEvent(e);
     }
 
     // ================= 키 입력 =================
     /** 안드로이드가 준 키: 값으로 옮겨 {@link #keyIn} 에 넣고, KeyEvent 가 있어야 보낼 수 있는 두 갈래만 여기서 보낸다 */
     @Override
     public boolean dispatchKeyEvent(KeyEvent e) {
+        darkCover.key(e);
         KeyRoute.Kind left = keyIn(KeyStroke.of(e), false);
         if (left == null) return true;
+        if (left == KeyRoute.Kind.PHONE_TERMINAL) darkCover.touched();
         return left == KeyRoute.Kind.SYSTEM ? super.dispatchKeyEvent(e) : phoneTerminal.key(e);
     }
 
@@ -1025,7 +1097,7 @@ public class PocketopActivity extends Activity implements Session.Ui, MouseContr
             case SYSTEM:
             case PHONE_TERMINAL:
                 return r.kind;
-            case PHONE_BACK: if (pocketop != null) pocketop.onBackKey(); return null;
+            case PHONE_BACK: if (!phoneOutput.back() && pocketop != null) pocketop.onBackKey(); return null;
             // 명령이 넣은 키가 막힌 갈래로 가려 했다 (KeyRoute 가 정한다, KeyRouteTest)
             case REFUSED:
                 if (down) injectDropped = r.refused == KeyRoute.Kind.MONITOR_MODAL ? R.string.cmd_input_modal_open
@@ -1137,7 +1209,8 @@ public class PocketopActivity extends Activity implements Session.Ui, MouseContr
     }
 
     /** 커서의 자리·보임이 바뀌었을 수 있다 (마우스 이동·휠·버튼, 원 그리기): Pocketop 커서 module 이 그릴 곳에 맞춘다 */
-    @Override public void cursorMoved() { cursor.update(); }
+    @Override public void cursorMoved() { cursor.update(); phoneOutput.cursorMoved(); }
+    @Override public io.github.gjaku1031.pocketop.phoneoutput.PhoneOutputPointer phoneOutput() { return phoneOutput.pointer(); }
 
     // ================= 외부 모니터 =================
     void showOnExternal() {

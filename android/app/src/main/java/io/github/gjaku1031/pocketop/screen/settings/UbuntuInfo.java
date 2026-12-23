@@ -4,6 +4,7 @@ import android.content.Context;
 
 import io.github.gjaku1031.pocketop.R;
 import io.github.gjaku1031.pocketop.backup.BackupRunner;
+import io.github.gjaku1031.pocketop.capability.Gpu;
 import io.github.gjaku1031.pocketop.guest.GuestInstall;
 import io.github.gjaku1031.pocketop.guest.GuestSize;
 import io.github.gjaku1031.pocketop.guest.GuestState;
@@ -93,7 +94,8 @@ public final class UbuntuInfo {
         return new SettingsUbuntu.Ubuntu(g.installed, m != null && m.find() ? m.group() : "", g.rev, g.stage1Interrupted() || g.refreshNeeded(), g.desktopUnpacked,
                 g.desktopUsable(), g.desktopRemovable, doing, gi.replaceStoppable(), failed, s,
                 // 처음 재는 동안 백업이 없다고 하지 않게
-                s == null ? Texts.get(R.string.settings_ubuntu_measuring) : LastBackup.text(at, System.currentTimeMillis(), ZoneId.systemDefault()), QuitLater.of(app).command());
+                s == null ? Texts.get(R.string.settings_ubuntu_measuring) : LastBackup.text(at, System.currentTimeMillis(), ZoneId.systemDefault()), QuitLater.of(app).command(),
+                Gpu.videoDecode(), gi.videoDecodeNote());
     }
 
     /** this 잠금 안에서 */

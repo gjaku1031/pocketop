@@ -261,20 +261,19 @@ jobs:
       - name: 지운 앱 시험
         run: python3 tools/rootfs/removed_apps_test.py
 
+      # 파일 관리자 옆 목록의 폰 폴더(ADR-0078): 사용자의 목록에서 우리 줄만 넣고 빼는지, 임시 폴더로 1초
+      - name: 옆 목록의 폰 폴더 시험
+        run: python3 tools/rootfs/phone-place-test.py
+
       # 패키지가 청하는 시스템 계정을 만드는 게스트 프로그램(#167): 임시 폴더의 passwd·group 으로, 1초
       - name: guest sysusers 시험
         run: python3 tools/rootfs/sysusers_test.py
-
-      # 아래 시간대 시험의 위젯 시계는 node 로 돌린다: runner 마다 node 가 있다고 기대하지 않아 setup-node 로 갖춘다
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
 
       # 기본 데스크탑(#25): 새로 깔아도 예전 손질 홈이어도 KDE 기본 (#187), 브라우저는 깔지 않음, 주소 열기. 가짜 KDE 명령으로, 몇 초
       - name: 기본 데스크탑 시험
         run: bash tools/rootfs/desktop-default-test.sh
 
-      # 폰의 시간대를 따르는 시계(#61): 위젯 시계(여름 시간 포함)를 node 로, 켜 둔 셸은 bash 5.3 이 있는 기계에서만. 1초
+      # 폰의 시간대를 따르는 시계(#61): 켜 둔 셸은 bash 5.3 이 있는 기계에서만. 1초
       - name: 시간대 시험
         run: bash tools/rootfs/timezone-test.sh
 
@@ -289,6 +288,14 @@ jobs:
       # 데스크탑 지우기(#17)가 사용자가 깐 것과 전부터 있던 것을 남기는지: 가짜 apt 로, 1초
       - name: 데스크탑 지우기 시험
         run: bash tools/rootfs/desktop-remove-test.sh
+
+      # 고친 KWin 넣기(ADR-0084): 뜨지 않거나 의존성이 안 맞으면 앞 판이 남는지, hold 를 다시 거는지, 끊긴 자리마다 이어서 끝나는지. 빈 꾸러미와 진짜 apt 로 우분투 컨테이너에서, 20초
+      - name: KWin 바꾸기 시험
+        run: bash tools/rootfs/kwin-install-test.sh
+
+      # 다른 apt 가 도는 중일 때 설치·지우기 스크립트 다섯이 바로 실패하지 않고 기다리는지, 끊긴 설치를 마저 하는지: 빈 꾸러미와 진짜 apt 로 우분투 컨테이너에서, 10초
+      - name: apt 잠금 기다리기 시험
+        run: bash tools/rootfs/apt-lock-test.sh
 
       # 게스트 데스크탑의 키보드 배열(#30): 고른 배열을 KWin 설정에 쓰는 도우미를 가짜 kwriteconfig6 로. 같은 값이면 건드리지 않는지, 1초
       - name: 게스트 키보드 배열 시험
@@ -315,6 +322,10 @@ jobs:
       # 즐겨찾기 타일이 우분투에서 하는 일(#157): 앱 목록·열기·명령을 임시 홈과 가짜 gdbus·gio 로. 몇 초
       - name: 즐겨찾기 타일 시험
         run: python3 tools/rootfs/favourite-test.py
+
+      # AppImage 열기(ADR-0077): 여기서 만든 가짜 AppImage 로 묻기·풀기·다시 열기·끊김·이상한 이름·메뉴. squashfs-tools 가 있어야 한다, 10초
+      - name: AppImage 열기 시험
+        run: python3 tools/rootfs/appimage-test.py
 
       # 앱의 Wine(설정 › 우분투의 스위치, #141): 버리는 우분투 26.04 컨테이너(사용자 네임스페이스 + chroot)에서 진짜 dpkg·apt 로
       # pocketop-wine-install·remove 와 deb 줄이기를 돌린다. 처음 한 번은 우분투 base 를 받아 runner 사용자의 ~/.cache/pocketop-wine-test 에 둔다 (1분),
@@ -378,10 +389,15 @@ jobs:
       # 방금 빌드한 훅으로 작은 rootfs 를 만들어 돌려 본다: Bun(Claude Code)이 직접 부르는 경로 시스템 콜의 덫 (#308),
       # readlink 답 끝의 NUL (DroidDeck#3386, #386), Chrome 이 웹캠을 쓰는 ioctl 순서의 가짜 V4L2 카메라 (#420),
       # 옛 커널에서 ghostty 가 셸의 끝을 아는 pidfd (#59), ghostty 1.3 의 쓰기 칸 늘리기 (ghostty-pool 시험), 긴 유닉스 소켓 이름 (long-sock 시험),
-      # 안드로이드가 막은 netlink 대신 주는 망 장치 목록 (F-174)
+      # 안드로이드가 막은 netlink 대신 주는 망 장치 목록 (F-174), 막힌 uevent 소켓 대신 주는 조용한 감시 (F-186)
       - name: 훅의 동작 시험 (tools/guest-bin/test.sh)
         if: steps.cache.outputs.cache-hit != 'true'
         run: tools/guest-bin/test.sh
+
+      # 앱이 만드는 인자·환경 그대로 영상 해독 데몬이 드라이버가 여는 주소에서 듣고 앱의 신호로 끝나는지 (ADR-0085). MediaCodec 만 흉내 낸 데몬을 지어
+      # 우분투 컨테이너에서, 1~2분. 드라이버로 영상을 푸는 데까지는 arm64 에서만 본다 (Release 의 드라이버가 arm64 뿐이다)
+      - name: 영상 해독 이어지기 시험
+        run: tools/video-decode-test/link-test.sh
 
       # libc6 를 진짜 apt 로 올렸을 때 다시 패치가 ld.so 와 libc 를 한 짝으로 지키는지 (ADR-0004). seccomp 가 걸려야 하므로
       # x64 에서는 arm64 가상 머신 안에서 돈다 (tools/guest-bin/vm.sh, 7~13분: 빌드 PC 가 바쁠수록 길다). 우분투 base·deb 는 밖에서 받아 넣는다 (가상 머신에는 망이 없다).

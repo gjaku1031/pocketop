@@ -233,6 +233,15 @@ public final class WaylandCompositor {
                                                      String nativeLibDir, boolean allowDriverFallback);
 
     public static native void nativeSetSurface(Surface surface);
+    // ---- Pocketop: 폰 출력 (폰 화면을 게스트 데스크탑의 둘째 출력으로). 쓰는 곳: gui.GuiService, 켜고 끄는 곳: io.github.gjaku1031.pocketop.phoneoutput ----
+    /** 폰 출력을 그릴 Surface. null 이면 폰 화면이 없다 (그 동안 폰 출력의 그림은 버린다) */
+    public static native void nativeSetPhoneSurface(Surface surface);
+    /** 폰 출력의 크기 (게스트 픽셀). 데스크탑을 띄우기 전에 정해야 컴포지터가 KWin 의 둘째 창을 알아본다 */
+    public static native void nativeSetPhoneOutput(int w, int h);
+    /** 폰 화면의 터치: action 0 누름, 1 뗌, 2 움직임. 자리는 폰 출력의 게스트 픽셀 */
+    public static native void nativeSendPhoneTouch(int action, int x, int y);
+    /** 폰 화면에 그림이 올라갔는가: 0 기다림, 1 보임, 2 올릴 수 없음 (까닭은 wayland.log) */
+    public static native int nativePhoneState();
     public static native boolean nativeWaitSurface(int timeoutMs);
 
     public static native void nativeSendPointer(int action, int x, int y);

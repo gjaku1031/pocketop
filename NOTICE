@@ -18,7 +18,8 @@ DroidDeck (https://github.com/Droid-Deck/DroidDeck) - GPL-3.0, modified
   The Wayland compositor, its Java bridge, the GPU helper for the guest, the
   child-process limit commands, the guest name service and some guest files. The guest hook built from
   DroidDeck's tools/nativeguest is under the Apache License 2.0 (licenses/Apache-2.0.txt); it also compiles
-  a modified copy of DroidDeck's tools/linuxfs/preload/guest_dns.h (GPL-3.0), so the built library as a whole is GPL-3.0.
+  a modified copy of DroidDeck's tools/linuxfs/preload/guest_dns.h (GPL-3.0) and its named_semaphores.h (GPL-3.0),
+  so the built library as a whole is GPL-3.0.
   The hook's handling of system calls that programs make directly (tools/hook-build/pocketop/rawsys.c)
   is adapted from Cortex (https://github.com/ssfuisu/cortex) 1.30.8, app/src/main/cpp/hook/bun_syscalls.c,
   Apache License 2.0 (licenses/Apache-2.0.txt), modified. DroidDeck's hook itself derives from Cortex's.
@@ -44,6 +45,9 @@ moonlight-common-c (https://github.com/moonlight-stream/moonlight-common-c)
   License files are in the folders under android/moonlight/.
   The decoder stall check (DecoderStall.java) follows Nightjar
   (https://github.com/RamazanKara/nightjar, GPL-3.0), commit 6c48bc70.
+  Key code and decoder recovery fixes follow moonlight-android
+  (https://github.com/moonlight-stream/moonlight-android, GPL-3.0), commits
+  8974dcda and b9c5eddd and pull requests #1618, #1650 and #1651.
 
 libadrenotools and linkernsbypass - BSD-2-Clause
   Copyright (c) 2021, Billy Laws
@@ -74,8 +78,21 @@ xkeyboard-config 2.46
 Android Open Source Project (https://source.android.com) - Apache-2.0
   Copyright (C) 2010 The Android Open Source Project
   (licenses/Apache-2.0.txt)
-  The key number table in shellinput/EvdevKeys.java is taken from
+  The key number table in evdev/EvdevKeys.java is taken from
   frameworks/base data/keyboards/Generic.kl (android-13.0.0_r1).
+
+scrcpy (https://github.com/Genymobile/scrcpy) - Apache-2.0, modified
+  Copyright (C) 2018 Genymobile
+  Copyright (C) 2018-2026 Romain Vimont
+  (licenses/Apache-2.0.txt)
+  Getting the display token in panel/PanelPowerMain.java, commit 3d624f8b.
+
+OpalDesk (https://github.com/lengsukq/OpalDesk) - MIT, modified
+  Copyright (c) 2026 ExtBridge Contributors
+  Copyright (c) 2026 OpalDesk Contributors (lengsukq)
+  (licenses/opaldesk.txt)
+  The double tap rule in panel/WakeKeys.java and the separate process in
+  panel/PanelPowerMain.java, commit c1c397f1.
 
 Fonts, all under the SIL Open Font License 1.1 (texts in
 android/app/src/main/assets/fonts/)
@@ -97,6 +114,18 @@ Downloaded by the phone during setup, not part of this repository or the app
   Ubuntu base (Canonical), Ubuntu packages, the DroidDeck desktop pack (KDE
   Plasma, Kubuntu) with its Mesa and KWin builds, and DD-Turnip. Each package
   keeps its own license under /usr/share/doc/*/copyright in the guest.
+  libkwin6 6.6.7-0ubuntu0.1+droiddeck1+pocketop1 (KWin, GPL-2.0-or-later) is
+  built by the Pocketop project from the Ubuntu source package, the DroidDeck
+  patches and one KDE commit. Its complete corresponding source is published
+  with the binary in the kwin-6.6.7-1 release of this repository, and
+  tools/kwin-build has the build script.
+  The optional video decode parts (video-decode-2) are built by the Pocketop
+  project, with its changes, from Mesa (MIT and others) as published in
+  n2ray/mesa-for-android-container, the Mesa patches of n2ray/xdesk (GPL-3.0)
+  and termux-va (GPL-3.0-or-later, Copyright (C) 2026 lfdevs). The complete
+  corresponding source is published with the binary in the video-decode-2
+  release of this repository, and tools/video-decode-build has the build
+  script and the changes.
   Installing the Ubuntu desktop also downloads Hangover (Wine,
   LGPL-2.1-or-later; Box64, MIT) from its GitHub releases and FEX (MIT)
   from the FEX-Emu project's official Launchpad PPA.

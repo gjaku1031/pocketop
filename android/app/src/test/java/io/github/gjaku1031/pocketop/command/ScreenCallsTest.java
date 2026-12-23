@@ -5,7 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.gjaku1031.pocketop.settings.PocketopSettings;
-import io.github.gjaku1031.pocketop.terminal.TermTheme;
+import io.github.gjaku1031.pocketop.settings.TermTheme;
 
 import org.json.JSONObject;
 import org.junit.jupiter.api.AfterEach;
@@ -44,7 +44,6 @@ class ScreenCallsTest {
         });
         DeveloperCommands.add(cs, new DeveloperCommands.Port() {
             @Override public void set(boolean on) { store.put(PocketopSettings.DEVELOPER, on); }
-            @Override public boolean on() { return Boolean.TRUE.equals(store.get(PocketopSettings.DEVELOPER)); }
         });
     }
 

@@ -2,13 +2,14 @@ package io.github.gjaku1031.pocketop.command;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.gjaku1031.pocketop.settings.PocketopSettings;
-import io.github.gjaku1031.pocketop.terminal.TermTheme;
+import io.github.gjaku1031.pocketop.settings.TermTheme;
 
 import org.junit.jupiter.api.Test;
 
@@ -44,12 +45,18 @@ class ScreenCommandsTest {
         @Override public String closeStream() { return say("stream close"); }
         @Override public String openTerminal() { return say("terminal open"); }
         @Override public String closeTerminal() { return say("terminal close"); }
+        @Override public String secondScreenOn(boolean restart) { return say("second on" + (restart ? " restart" : "")); }
+        @Override public String secondScreenOff() { return say("second off"); }
+        @Override public String secondScreen() { return "켜짐"; }
         @Override public String capture(boolean keyboard, Boolean on) { return say("capture " + (keyboard ? "keyboard" : "mouse") + " " + on); }
         @Override public String captureState() { return "잡기"; }
         @Override public String quit() { return say("quit"); }
         @Override public List<String[]> tiles() { return List.of(new String[]{"ubuntu", "우분투 데스크톱", "KDE", "on"}, new String[]{"fav:1", "빌드", "", "off"}); }
         @Override public String press(String id) { return say("press " + id); }
         @Override public String monitor() { return "모니터"; }
+        @Override public String retryRate() { return say("monitor retry"); }
+        @Override public String phoneScreen(boolean on) { return say("phone-screen " + on); }
+        @Override public String phoneScreenState() { return "폰 화면"; }
     };
 
     final MediaCommands.Port media = new MediaCommands.Port() {
@@ -102,14 +109,30 @@ class ScreenCommandsTest {
     Exchange.Result run(Entrance from, String... argv) { if (tick) clock += ScreenTakeLimit.WINDOW_MS; return new Exchange(cs, phone, from).run(List.of(argv), t -> { }); }
 
     @Test void 등급은_읽기가_늘_켜기와_만들기와_찍기가_폰_허용_나머지는_개발자_옵션() {
-        List<String> always = List.of("capture status", "tile list", "monitor status", "camera status", "mic status", "audio status",
-                "notices list", "open", "job list", "wine status");
+        List<String> always = List.of("capture status", "second-screen status", "tile list", "monitor status", "camera status", "mic status", "audio status",
+                "notices list", "open", "job list", "wine status", "phone-screen on", "phone-screen status");
         List<String> phoneGrade = List.of("camera on", "mic on", "favourite add", "screen shot");
         for (Command c : cs.all()) {
             Grade want = always.contains(c.cli()) ? Grade.ALWAYS : phoneGrade.contains(c.cli()) ? Grade.PHONE : Grade.DEVELOPER;
             assertEquals(want, c.grade(), c.cli());
         }
         for (String n : always) assertNotNull(cs.parse(n).command, n);
+    }
+
+    @Test void 폰_화면은_개발자_옵션으로_끄고_켜기는_늘_된다() {
+        Reply r = run(Entrance.GUEST, "phone-screen", "off").reply();
+        assertEquals(Exit.OK, r.exit, r.text);
+        assertEquals("폰 화면", r.text);
+        developer = false;
+        assertNotEquals(Exit.OK, run(Entrance.GUEST, "phone-screen", "off").reply().exit);
+        assertEquals(Exit.OK, run(Entrance.GUEST, "phone-screen", "on").reply().exit);
+        assertEquals(Exit.OK, run(Entrance.GUEST, "phone-screen", "status").reply().exit);
+        assertEquals(List.of("phone-screen false", "phone-screen true"), did);
+        developer = true;
+        refuse = "연결된 모니터 없음";
+        r = run(Entrance.GUEST, "phone-screen", "off").reply();
+        assertNotEquals(Exit.OK, r.exit);
+        assertTrue(r.text.contains("연결된 모니터 없음"), r.text);
     }
 
     @Test void 입력_넣기는_개발자_옵션이고_기본은_앱_입구로_묻지_않는다() {
@@ -403,5 +426,15 @@ class ScreenCommandsTest {
         Commands doc = new Commands();
         ScreenPorts.add(doc, null, null);
         assertTrue(doc.all().size() >= 30, String.valueOf(doc.all().size()));
+    }
+
+    @Test void 둘째_화면을_켜고_끄고_본다() {
+        assertEquals(Exit.OK, run(Entrance.GUEST, "second-screen", "on").reply().exit);
+        assertEquals(Exit.OK, run(Entrance.GUEST, "second-screen", "on", "--restart").reply().exit);
+        assertEquals(Exit.OK, run(Entrance.GUEST, "second-screen", "off").reply().exit);
+        assertEquals(List.of("second on", "second on restart", "second off"), did);
+        assertEquals("켜짐", run(Entrance.GUEST, "second-screen", "status").reply().text);
+        refuse = "데스크톱 없음";
+        assertEquals("데스크톱 없음", run(Entrance.GUEST, "second-screen", "on").reply().text);
     }
 }

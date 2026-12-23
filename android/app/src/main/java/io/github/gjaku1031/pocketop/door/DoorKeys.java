@@ -193,11 +193,7 @@ public final class DoorKeys {
         } catch (GeneralSecurityException | RuntimeException e) {
             throw new IOException("상주 키를 만들지 못함", e);
         }
-        String file = pubFile(portFile);
-        java.nio.file.Path tmp = new java.io.File(file + ".tmp").toPath();
-        java.nio.file.Files.write(tmp, (encode(k.getPublic()) + "\n").getBytes(StandardCharsets.UTF_8));
-        java.nio.file.Files.setPosixFilePermissions(tmp, java.nio.file.attribute.PosixFilePermissions.fromString("rw-r--r--"));
-        java.nio.file.Files.move(tmp, new java.io.File(file).toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+        ShellFile.write(new java.io.File(pubFile(portFile)), encode(k.getPublic()) + "\n", ShellFile.ALL_READ);
         return signer(k.getPrivate());
     }
 
@@ -210,16 +206,20 @@ public final class DoorKeys {
      */
     public static DoorAuth.Verifier residentKey(String pubFile) {
         return (message, signature) -> {
-            String text;
-            try {
-                text = new String(java.nio.file.Files.readAllBytes(new java.io.File(pubFile).toPath()), StandardCharsets.UTF_8).trim();
-            } catch (IOException | RuntimeException e) {
-                return false;
-            }
-            PublicKey key = decode(text);
+            String text = ShellFile.read(new java.io.File(pubFile));
+            PublicKey key = text == null ? null : decode(text);
             return key != null && verifier(key).verify(message, signature);
         };
     }
+
+    /**
+     * 앱 쪽: 문 하나에 붙을 때 쓰는 키 짝.
+     *
+     * @param signer   앱의 서명 키
+     * @param portFile 그 상주의 포트 파일. 상주가 옆에 적어 둔 공개 키로 문의 증명을 확인한다 ({@link #residentKey})
+     * @return 아무 스레드에서나 쓴다
+     */
+    public static DoorAuth.App appSide(DoorAuth.Signer signer, String portFile) { return new DoorAuth.App(signer, residentKey(pubFile(portFile))); }
 
     /**
      * 상주 쪽의 확인하는 쪽: 그 패키지의 Provider 에게서 공개 키를 받는다 ({@link #fetching}·{@link #fetchFromProvider}).

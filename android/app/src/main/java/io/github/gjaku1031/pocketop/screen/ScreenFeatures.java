@@ -11,6 +11,7 @@ import android.view.Window;
 
 import io.github.gjaku1031.pocketop.PocketopActivity;
 import io.github.gjaku1031.pocketop.R;
+import io.github.gjaku1031.pocketop.clip.ClipAway;
 import io.github.gjaku1031.pocketop.command.CommandScreen;
 import io.github.gjaku1031.pocketop.command.CommandStatus;
 import io.github.gjaku1031.pocketop.command.DebugCommands;
@@ -38,11 +39,16 @@ import io.github.gjaku1031.pocketop.moonlight.StreamPc;
 import io.github.gjaku1031.pocketop.notice.AndroidNotices;
 import io.github.gjaku1031.pocketop.notice.Notices;
 import io.github.gjaku1031.pocketop.pacesetter.MonitorPacesetter;
+import io.github.gjaku1031.pocketop.phonescreen.PhoneDark;
+import io.github.gjaku1031.pocketop.phonescreen.PhoneDarkFeed;
 import io.github.gjaku1031.pocketop.pacesetter.PacesetterStatus;
 import io.github.gjaku1031.pocketop.pacesetter.PhoneCommand;
+import io.github.gjaku1031.pocketop.phonefiles.PhoneFiles;
+import io.github.gjaku1031.pocketop.phonefiles.PhoneStorage;
 import io.github.gjaku1031.pocketop.screen.phone.PhoneScreen;
 import io.github.gjaku1031.pocketop.screen.phone.PhoneScreenState;
 import io.github.gjaku1031.pocketop.screen.settings.QuitLater;
+import io.github.gjaku1031.pocketop.settings.PocketopSettings;
 import io.github.gjaku1031.pocketop.text.Texts;
 import io.github.gjaku1031.pocketop.ui.TileGrid;
 import io.github.gjaku1031.pocketop.web.WebUrls;
@@ -216,6 +222,23 @@ public final class ScreenFeatures implements CommandScreen, MonitorCommands.Port
         });
     }
 
+    @Override public String secondScreenOn(boolean restart) {
+        return withScreen(a -> {
+            if (a.phoneOutput.on(restart)) return null;
+            return a.phoneOutput.usable() ? () -> Texts.get(R.string.cmd_second_needs_restart) : () -> Texts.get(R.string.second_screen_no_desktop);
+        });
+    }
+
+    @Override public String secondScreenOff() { return withScreen(a -> { a.phoneOutput.off(); return null; }); }
+
+    @Override public String secondScreen() {
+        return onMainText(() -> {
+            PocketopActivity a = activity;
+            if (a == null) return Texts.get(R.string.cmd_no_screen);
+            return a.phoneOutput.status();
+        });
+    }
+
     @Override public String capture(boolean keyboard, Boolean on) {
         return withScreen(a -> {
             boolean now = keyboard ? a.capture.keyboard() : a.capture.mouse();
@@ -230,8 +253,18 @@ public final class ScreenFeatures implements CommandScreen, MonitorCommands.Port
         return onMainText(() -> {
             PocketopActivity a = activity;
             if (a == null) return Texts.get(R.string.cmd_no_screen);
-            return Texts.get(R.string.cmd_capture_now, onOff(a.capture.mouse()), onOff(a.capture.keyboard()));
+            return Texts.get(R.string.cmd_capture_now, onOff(a.capture.mouse()), onOff(a.capture.keyboard())) + "\n" + clipState(a);
         });
+    }
+
+    /** 폰의 다른 앱에서 복사한 글이 언제 우분투로 가나 한 줄 */
+    private static String clipState(PocketopActivity a) {
+        if (!PocketopSettings.shellInput(a))
+            return Texts.get(R.string.cmd_capture_clip_wait, Texts.get(R.string.cmd_capture_clip_off, Texts.get(R.string.setting_shell_input)));
+        ClipAway.State s = a.clips.awayState();
+        String why = s.why(new PocketopSettings(a).monitorHz());
+        if (why != null) return Texts.get(R.string.cmd_capture_clip_wait, why);
+        return Texts.get(s == ClipAway.State.OK ? R.string.cmd_capture_clip_now : R.string.cmd_capture_clip_untried);
     }
 
     private static String onOff(boolean on) { return Texts.get(on ? R.string.setting_on : R.string.setting_off); }
@@ -269,7 +302,37 @@ public final class ScreenFeatures implements CommandScreen, MonitorCommands.Port
         });
     }
 
-    @Override public String monitor() { return onMainText(() -> String.join("\n", io.github.gjaku1031.pocketop.report.AndroidReport.monitor(app))); }
+    @Override public String monitor() {
+        io.github.gjaku1031.pocketop.connectrace.HeldBack h = io.github.gjaku1031.pocketop.connectrace.ConnectRace.of(app).readHeldBack();
+        String held = h.now() ? "\n" + Texts.get(R.string.cmd_monitor_held, h.goalHz() + "Hz", h.usedHz() + "Hz") : "";
+        return onMainText(() -> String.join("\n", io.github.gjaku1031.pocketop.report.AndroidReport.monitor(app))) + held;
+    }
+
+    @Override public String retryRate() {
+        return io.github.gjaku1031.pocketop.connectrace.ConnectRace.of(app).retryRate() ? null : Texts.get(R.string.cmd_monitor_retry_none);
+    }
+
+    /** 상주가 패널을 끄고 켰다고 답하기를 기다리는 시한과 보는 사이 */
+    private static final long PHONE_DARK_WAIT_MS = 15_000, PHONE_DARK_LOOK_MS = 200;
+
+    @Override public String phoneScreen(boolean on) {
+        String no = onMainText(() -> {
+            PhoneDark dark = PhoneDarkFeed.of(app).dark();
+            if (!on) return io.github.gjaku1031.pocketop.screen.phone.PhoneDarkWords.no(dark.off());
+            dark.on();
+            return null;
+        });
+        if (no != null) return no;
+        for (long end = android.os.SystemClock.elapsedRealtime() + PHONE_DARK_WAIT_MS; android.os.SystemClock.elapsedRealtime() < end; ) {
+            if (onMain(() -> PhoneDarkFeed.of(app).dark().quiet())) break;
+            android.os.SystemClock.sleep(PHONE_DARK_LOOK_MS);
+        }
+        return null;
+    }
+
+    @Override public String phoneScreenState() {
+        return onMainText(() -> io.github.gjaku1031.pocketop.screen.phone.PhoneDarkWords.status(app));
+    }
 
     // ================= 카메라·마이크·소리 =================
     @Override public List<String[]> cameras() {
@@ -328,7 +391,7 @@ public final class ScreenFeatures implements CommandScreen, MonitorCommands.Port
 
     // ================= 홈·모양 =================
     @Override public String addFavourite(String kind, String name, String value) {
-        io.github.gjaku1031.pocketop.favourite.Favourite.Kind k = io.github.gjaku1031.pocketop.favourite.Favourite.Kind.valueOf(kind.toUpperCase(Locale.ROOT));
+        io.github.gjaku1031.pocketop.favourite.Favourite.Kind k = io.github.gjaku1031.pocketop.favourite.Favourite.Kind.valueOf(kind.toUpperCase(Locale.ROOT).replace('-', '_'));
         return withScreen(a -> phone(a) == null ? () -> Texts.get(R.string.cmd_no_screen) : fixed(phone(a).addFavourite(k, name, value)));
     }
 
@@ -357,17 +420,14 @@ public final class ScreenFeatures implements CommandScreen, MonitorCommands.Port
         });
     }
 
-    /** @return 게스트 경로의 그림 파일 주소. null 이면 null */
-    private static Uri picture(String guestPath) { return guestPath == null ? null : Uri.fromFile(GuestPath.hostFile(guestPath)); }
-
-    /** @return 그림 파일이 없으면 그 이유 (앱의 언어), 있거나 경로가 null 이면 null */
-    private static String missing(String guestPath) {
-        return guestPath == null || GuestPath.hostFile(guestPath).isFile() ? null : Texts.get(R.string.pocketop_file_missing, guestPath);
-    }
-
     @Override public String tileIcon(String tile, String guestPath) {
-        if (missing(guestPath) != null) return missing(guestPath);
-        Uri photo = picture(guestPath);
+        Uri photo;
+        try {
+            photo = guestPath == null ? null : PhoneStorage.readable(app, GuestPath.hostFile(guestPath));
+        } catch (ShownFailure e) {
+            return io.github.gjaku1031.pocketop.failure.FailureText.text(e);
+        }
+        if (guestPath != null && photo == null) return Texts.get(R.string.pocketop_file_missing, guestPath);
         return withScreen(a -> {
             PhoneScreen p = phone(a);
             if (p == null) return () -> Texts.get(R.string.cmd_no_screen);
@@ -451,6 +511,14 @@ public final class ScreenFeatures implements CommandScreen, MonitorCommands.Port
         }
         // 2) 셸이 없으면 Pocketop 이 그린 창만 (폰 화면이나 모니터 화면)
         Bitmap bmp = windowShot(monitor);
+        // 폰 파일 쓰기가 꺼져 있으면 앱은 폰 저장소에 경로로 쓰지 못한다 (F-180): 우분투의 임시 폴더에 둔다
+        if (!PhoneFiles.on(app)) {
+            path = WorkCommands.SHOT_DIR_UBUNTU + out.getName();
+            out = GuestPath.hostFile(path);
+            // 우분투의 프로그램이 그 폴더를 링크로 바꿔 두었으면 앱이 링크 너머(폰, 앱 폴더)에 쓰게 된다
+            if (java.nio.file.Files.isSymbolicLink(out.getParentFile().toPath())) throw new ShownFailure(Texts.get(R.string.pocketop_folder_failed, path));
+            PhoneStorage.checkWrite(app, out);
+        }
         File dir = out.getParentFile();
         if (dir != null && !dir.isDirectory() && !dir.mkdirs()) throw new ShownFailure(Texts.get(R.string.pocketop_folder_failed, path));
         File noMedia = new File(dir, WorkCommands.NO_MEDIA);   // 갤러리에 잡히지 않게 (셸 길은 touch 로 같은 일)
@@ -542,7 +610,7 @@ public final class ScreenFeatures implements CommandScreen, MonitorCommands.Port
 
     /** 키코드의 스캔코드 (리눅스 evdev 번호): 데스크톱은 스캔코드로 받는다. 안드로이드 기본 키 표({@code Generic.kl})에서 처음 나오는 번호, 없으면 0 */
     private static int scanOf(int code) {
-        for (int scan = 1; scan < 584; scan++) if (io.github.gjaku1031.pocketop.shellinput.EvdevKeys.keyCode(scan) == code) return scan;
+        for (int scan = 1; scan < 584; scan++) if (io.github.gjaku1031.pocketop.evdev.EvdevKeys.keyCode(scan) == code) return scan;
         return 0;
     }
 }

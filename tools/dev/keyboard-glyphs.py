@@ -1,7 +1,7 @@
 #!/usr/bin/python3
 """키보드 배열마다 자리별 글자 표를 만든다 (#30): android/…/input/KeyboardGlyphs.java 를 다시 쓴다.
 
-배열 목록은 input/KeyboardLayout.java 의 enum 에서 읽는다 (설정 값, XKB 배열, 변형). 글자는 이 기계의 xkeyboard-config 를
+배열 목록은 input/KeyboardLayout.java 의 enum 에서 읽는다 (이름, XKB 배열, 변형). 글자는 이 기계의 xkeyboard-config 를
 libxkbcommon 으로 풀어 얻는다: 자리 46개(숫자 줄·글자 세 줄) × 기본·Shift·AltGr. 표는 안드로이드에서 읽은 글자와 견줘
 '안드로이드에서 고른 배열과 가장 가까운 XKB 배열' 을 고르는 데 쓴다 (input/KeyboardLayoutMatch).
 
@@ -64,7 +64,7 @@ def glyph(x, keymap, key, level):
 
 def layouts():
     src = open(os.path.join(PKG, "KeyboardLayout.java"), encoding="utf-8").read()
-    found = re.findall(r'^\s+[A-Z_]+\("([a-z-]+)", "([a-z]+)", "([a-z]*)", R\.string\.\w+\)[,;]', src, re.M)
+    found = re.findall(r'^\s+[A-Z_]+\("([a-z-]+)", "([a-z]+)", "([a-z]*)"\)[,;]', src, re.M)
     if len(found) < 2:
         sys.exit("KeyboardLayout.java 에서 배열 목록을 읽지 못함")
     return found

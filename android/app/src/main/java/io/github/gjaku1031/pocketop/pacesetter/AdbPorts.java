@@ -18,6 +18,8 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.LongFunction;
+import java.util.function.Supplier;
 
 /**
  * 이 폰의 무선 디버깅 포트 찾기. 포트는 재부팅·무선 디버깅을 껐다 켜기마다 바뀌고, 켜진 채로도 바뀐 적이 있다.
@@ -29,8 +31,9 @@ import java.util.concurrent.atomic.AtomicReference;
  */
 final class AdbPorts implements PhoneLink.Ports {
     static final String CONNECT = "_adb-tls-connect._tcp", PAIRING = "_adb-tls-pairing._tcp";
-    /** 이 폰의 것이 들릴 때까지 DISCOVER_MS 를 듣는다 */
-    private static final long DISCOVER_MS = 4_000, RESOLVE_MS = 2_000;
+    /** 이 폰의 것이 들릴 때까지 DISCOVER_MS 를 듣는다. FIRST_MS 안에 안 들리면 먼저 훑어 보고 나머지를 듣는다: 알림은 들리면 거의 바로 들린다 */
+    static final long DISCOVER_MS = 4_000, FIRST_MS = 1_000;
+    private static final long RESOLVE_MS = 2_000;
     private static final String PORT = "port";
 
     private final NsdManager nsd;
@@ -51,11 +54,17 @@ final class AdbPorts implements PhoneLink.Ports {
         synchronized (SEARCH) {
             int known = last();
             if (known > 0 && answers(known)) return List.of(known);   // 그 사이 다시 열렸다
-            List<Integer> found = find(CONNECT);
-            if (found.isEmpty()) found = scan();
+            List<Integer> found = search(ms -> find(CONNECT, ms), this::scan);
             if (!found.isEmpty()) remember(found.get(0));
             return found;
         }
+    }
+
+    /** 잠깐 듣기 → 훑기 → 나머지 듣기. 먼저 나온 것을 쓴다 */
+    static List<Integer> search(LongFunction<List<Integer>> listen, Supplier<List<Integer>> scan) {
+        List<Integer> found = listen.apply(FIRST_MS);
+        if (found.isEmpty()) found = scan.get();
+        return found.isEmpty() ? listen.apply(DISCOVER_MS - FIRST_MS) : found;
     }
 
     /** 찾은 결과는 바뀔 때만 남긴다 */
@@ -66,9 +75,16 @@ final class AdbPorts implements PhoneLink.Ports {
 
     private static final LocalAdbd.Rest REST = new LocalAdbd.Rest();
 
+    /** 사정이 바뀌었다 (무선 디버깅이 켜졌을 수 있다): 쉬던 훑기를 다음에 바로 한다 */
+    static void scanAgain() { again = true; }
+
+    /** SEARCH 로 지키지 않는다: 찾는 몇 초 동안 쥐고 있는 것이라 메인 스레드가 기다리면 안 된다 */
+    private static volatile boolean again;
+
     /** 127.0.0.1 훑기. 얼마 전에 훑어 없었으면 쉰다 */
     private List<Integer> scan() {
-        if (!REST.over(SystemClock.elapsedRealtime())) return List.of();
+        if (!again && !REST.over(SystemClock.elapsedRealtime())) return List.of();
+        again = false;
         long start = SystemClock.elapsedRealtime();
         LocalAdbd.Range range = LocalAdbd.range();
         List<Integer> found = LocalAdbd.scan(range);
@@ -79,14 +95,16 @@ final class AdbPorts implements PhoneLink.Ports {
     }
 
     /** 이 폰이 알리는 type 서비스의 포트 (하나, 없으면 빈 목록). 연결 서비스는 adbd 가 정말 답하는 것만: 알림이 옛 포트일 수 있다 */
+    List<Integer> find(String type) { return find(type, DISCOVER_MS); }
+
     @NotShown("찾은 것의 로그 줄")
-    List<Integer> find(String type) {
+    private List<Integer> find(String type, long limitMs) {
         if (nsd == null) return List.of();
         synchronized (SEARCH) {
             List<String> seen = new ArrayList<>();
             ServiceSearch.Result r;
             try (Browser browser = new Browser(type)) {
-                r = ServiceSearch.search(browser, DISCOVER_MS, SystemClock::elapsedRealtime, s -> {
+                r = ServiceSearch.search(browser, limitMs, SystemClock::elapsedRealtime, s -> {
                     boolean own = isOwn(s.host()), live = own && (!type.equals(CONNECT) || answers(s.port()));
                     seen.add(io.github.gjaku1031.pocketop.log.Masked.of(s.name()) + " → " + s.host() + ":" + s.port() + (live ? " (이 폰)" : own ? " (이 폰, 답이 없음)" : s.host() == null ? " (주소를 못 풂)" : " (다른 기기, 건너뜀)"));
                     return live;

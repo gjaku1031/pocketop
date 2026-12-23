@@ -1,13 +1,13 @@
 #!/bin/bash
-# build.sh 가 만든 훅(guest/build/rootfs)의 동작 시험: tools/hook-build/test 의 rawsys(F-37)·readlink(#386)·camera(#420)·pidfd(#59)·ghostty-pool·qt-vfork·qt-focus·gettext·long-sock·gosys-sock·gosys-far(큰 Go·메타데이터 낀 Go)·getcwd·sysusers·openat2(guest-tar)·ifaddrs(F-174)·names(이름 찾기 소켓)와
-# 터미널이 죽은 자리를 남기는 것(guest/libpocketopgpu/crash.c)의 crash.
+# build.sh 가 만든 훅(guest/build/rootfs)의 동작 시험: tools/hook-build/test 의 rawsys(F-37)·readlink(#386)·camera(#420)·pidfd(#59)·ghostty-pool·qt-vfork·qt-focus·gettext·long-sock·gosys-sock·gosys-far(큰 Go·메타데이터 낀 Go)·getcwd·sysusers·openat2(guest-tar)·ifaddrs(F-174)·uevent(F-186)·names(이름 찾기 소켓)·phone-files(폰 폴더 가리기)와
+# 터미널이 죽은 자리를 남기는 것(guest/libpocketopgpu/crash.c)의 crash, 영상 해독의 렌더 노드 답(ADR-0085)의 drm-node.
 # aarch64 리눅스면 그대로(20초쯤), x86_64 면 cross-setup.sh 의 arm64 가상 머신(vm.sh: qemu-system, 진짜 arm64 커널)에서 돌린다 (흉내 낸 CPU 라 5~10분, 빌드 PC 가 바쁘면 더).
 # usage: tools/guest-bin/test.sh   시험 하나라도 실패하면 1
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd); repo=$(cd "$here/../.." && pwd)
 hook=guest/build/rootfs/usr/lib/libddnatv-hook.so
 [ -f "$repo/$hook" ] || { echo "test.sh: $hook 이 없음 — tools/guest-bin/build.sh 먼저" >&2; exit 1; }
-run="rc=0; for t in rawsys readlink camera pidfd ghostty-pool qt-vfork qt-focus gettext long-sock gosys-sock gosys-far getcwd sysusers openat2 ifaddrs names crash; do echo \"== \$t\"; bash tools/hook-build/test/\$t-test.sh $hook || rc=1; done; exit \$rc"
+run="rc=0; for t in rawsys readlink camera pidfd ghostty-pool qt-vfork qt-focus gettext long-sock gosys-sock gosys-far getcwd sysusers openat2 ifaddrs uevent names phone-files crash drm-node; do echo \"== \$t\"; bash tools/hook-build/test/\$t-test.sh $hook || rc=1; done; exit \$rc"
 if [ "$(uname -m)" = aarch64 ]; then cd "$repo"; exec bash -c "$run"; fi
 
 env=$("$here/cross-setup.sh")

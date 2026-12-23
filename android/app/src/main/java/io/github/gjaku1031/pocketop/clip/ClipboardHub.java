@@ -1,5 +1,6 @@
 package io.github.gjaku1031.pocketop.clip;
 
+import android.app.KeyguardManager;
 import android.content.ClipData;
 import android.content.ClipDescription;
 import android.content.ClipboardManager;
@@ -33,7 +34,8 @@ import java.util.concurrent.Executors;
  * 넣으면 삼성 SystemUI 가 넣을 때마다 '복사했어요' 팝업을 띄운다. 상주가 없거나 실패하면 앱 이름으로 넣고(팝업이 뜬다) 로그 한 줄.
  * 넣기는 뒷 스레드라 늦게 끝난다: 그사이 오는 바뀜 알림의 옛 글은 {@link ClipRelay} 가 거른다.
  * 안드로이드 10 부터 클립보드는 포커스를 가진 앱만 읽는다: Pocketop 이 뒤에 있는 동안 다른 앱에서 복사한 것은 바뀜 알림이 오지 않는다.
- * 그래서 Pocketop 이 포커스를 다시 얻을 때({@link #focused}) 한 번 읽어 퍼뜨린다.
+ * 그래서 Pocketop 이 포커스를 다시 얻을 때({@link #focused}) 한 번 읽어 퍼뜨린다. '다른 앱을 열어도 모니터로' 를 켜 두면 포커스가 돌아오지
+ * 않은 채 데스크탑에 붙일 수 있으므로, 그동안은 셸의 상주가 대신 듣고 알린다 ({@link #away}, {@link ClipAway}, ADR-0079).
  * 글 내용은 로그에 쓰지 않는다 (길이만). Activity 하나에 하나, 메인 스레드.
  */
 public final class ClipboardHub {
@@ -51,6 +53,10 @@ public final class ClipboardHub {
     /** 넣은 글의 바뀜 알림을 기다리는 시간 ({@link #put}) */
     private static final long SETTLE_MS = 500;
     private final ClipboardManager.OnPrimaryClipChangedListener changed = this::sync;
+    /** 뒤에 있는 동안 상주에게서 듣기 */
+    private final ClipAway away;
+    /** {@link #stop} 뒤에 늦게 온 포커스 알림이 듣기를 다시 켜지 않게 */
+    private boolean stopped;
     private final Runnable streamStarted;
     /** 스트림 PC 에서 가져온 글. 건너뛴 까닭은 로그 한 줄 */
     private final MoonlightStream.PcClipboard fromPc;
@@ -77,6 +83,15 @@ public final class ClipboardHub {
             @Override public void toPhone(String text, boolean secret) { put(text, secret, "넣기"); }
             @Override public void log(String line) { Log.i(TAG, line); }
         });
+        this.away = new ClipAway(events -> new ShellClipWatch(race::clipSide, main::post, events).start(), new ClipAway.Out() {
+            @Override public void text(String text) { relay.phoneChanged(text); }
+            @Override public boolean expectsText() { return relay.phone() != null && !ctx.getSystemService(KeyguardManager.class).isDeviceLocked(); }
+            @Override public void log(String line) { Log.i(TAG, line); }
+        }, new ClipAway.Timer() {
+            private Runnable set;
+            @Override public void set(long delayMs, Runnable r) { cancel(); set = r; main.postDelayed(r, delayMs); }
+            @Override public void cancel() { if (set != null) main.removeCallbacks(set); set = null; }
+        });
         // 스트림이 붙으면 PC 가 무엇을 갖는지 모른다: 지금 폰 글을 읽어 한 번 보낸다 (못 읽으면 마지막으로 본 글)
         this.streamStarted = () -> relay.sideUp(ClipRelay.Side.PC, read());
         this.fromPc = new MoonlightStream.PcClipboard() {
@@ -96,6 +111,8 @@ public final class ClipboardHub {
 
     /** 듣기 끝 (Activity onDestroy) */
     public void stop() {
+        stopped = true;
+        away.want(false);
         cm.removePrimaryClipChangedListener(changed);
         gui.onGuestClipboard = null;
         stream.clearOnStarted(streamStarted);
@@ -109,6 +126,21 @@ public final class ClipboardHub {
         if (sync()) { Log.i(TAG, "포커스: 폰 클립보드가 새 글이라 PC 에서 가져오지 않음"); return; }
         stream.pullClipboard();
     }
+
+    /**
+     * Pocketop 이 뒤에 있는데 키보드·마우스는 모니터에 남아 있는가: 그동안 다른 앱에서 복사한 글을 상주에게서 듣는다.
+     * 앞으로 오면 듣기를 그친다 (그때부터는 안드로이드가 직접 읽힌다). 같은 말은 거른다
+     *
+     * @param now 지금 그런가
+     */
+    public void away(boolean now) { away.want(now && !stopped); }
+
+    /**
+     * 뒤에 있는 동안 듣기가 마지막에 어땠나 (설정 줄과 {@code pocketop capture status} 가 까닭을 보인다)
+     *
+     * @return 마지막 결과. 이 화면에서 아직 해 본 적이 없으면 {@link ClipAway.State#UNTRIED}
+     */
+    public ClipAway.State awayState() { return away.state(); }
 
     /**
      * 폰에서 복사한 글(폰 터미널의 OSC 52, 안내의 주소)을 폰 클립보드에 (PocketopActivity.copy). 바뀜 알림으로 데스크탑·PC 에도 간다

@@ -34,7 +34,6 @@ public class AudioOut {
     /** 표본율과 한 프레임의 바이트 (float 2채널) */
     static final int RATE = 48000, FRAME = 8;
 
-    private final Context ctx;
     private final File fifo;
     private final AudioManager am;
     private volatile String target = AUTO;
@@ -50,7 +49,6 @@ public class AudioOut {
      * @param target 출력 선택 ({@link #AUTO} 또는 {@link #key} 의 값), null 이면 자동
      */
     public AudioOut(Context ctx, File fifo, String target) {
-        this.ctx = ctx;
         this.fifo = fifo;
         this.target = target == null ? AUTO : target;
         am = (AudioManager) ctx.getSystemService(Context.AUDIO_SERVICE);

@@ -17,15 +17,33 @@ import org.junit.jupiter.api.Test;
 class WirelessAutoOffTest {
     /** blocker(설정, 표시, USB, 무선, 페어링 중, 손으로 켬, 답하지 않는 상주, 권한) */
     @Test void 조건표_모두_맞을_때만_끈다() {
-        assertNull(WirelessAutoOff.blocker(true, false, true, true, false, false, null, true));
-        assertEquals("설정 꺼짐", WirelessAutoOff.blocker(false, false, true, true, false, false, null, true), "명령으로 끈 개발자");
-        assertTrue(WirelessAutoOff.blocker(true, true, true, true, false, false, null, true).contains("표시"), "끄니 상주가 죽은 폰은 다시 끄지 않는다");
-        assertTrue(WirelessAutoOff.blocker(true, false, false, true, false, false, null, true).contains("USB"), "USB 디버깅이 꺼져 있으면 adbd 가 내려갈 수 있다");
-        assertTrue(WirelessAutoOff.blocker(true, false, true, false, false, false, null, true).contains("이미 꺼짐"));
-        assertTrue(WirelessAutoOff.blocker(true, false, true, true, true, false, null, true).contains("페어링"), "페어링하는 동안은 무선 디버깅이 필요하다");
-        assertTrue(WirelessAutoOff.blocker(true, false, true, true, false, true, null, true).contains("사람이"), "다시 페어링·가이드로 방금 켠 것은 둔다");
-        assertTrue(WirelessAutoOff.blocker(true, false, true, true, false, false, "경주 상주", true).contains("경주 상주"), "상주가 하나라도 답하지 않으면(띄우는 중 포함) 끄지 않는다");
-        assertTrue(WirelessAutoOff.blocker(true, false, true, true, false, false, null, false).contains("권한"));
+        assertNull(WirelessAutoOff.blocker(true, false, Known.ON, Known.ON, false, false, null, true));
+        assertEquals("설정 꺼짐", WirelessAutoOff.blocker(false, false, Known.ON, Known.ON, false, false, null, true), "명령으로 끈 개발자");
+        assertTrue(WirelessAutoOff.blocker(true, true, Known.ON, Known.ON, false, false, null, true).contains("표시"), "끄니 상주가 죽은 폰은 다시 끄지 않는다");
+        assertTrue(WirelessAutoOff.blocker(true, false, Known.OFF, Known.ON, false, false, null, true).contains("USB"), "USB 디버깅이 꺼져 있으면 adbd 가 내려갈 수 있다");
+        assertTrue(WirelessAutoOff.blocker(true, false, Known.ON, Known.OFF, false, false, null, true).contains("이미 꺼짐"));
+        assertTrue(WirelessAutoOff.blocker(true, false, Known.ON, Known.ON, true, false, null, true).contains("페어링"), "페어링하는 동안은 무선 디버깅이 필요하다");
+        assertTrue(WirelessAutoOff.blocker(true, false, Known.ON, Known.ON, false, true, null, true).contains("사람이"), "다시 페어링·가이드로 방금 켠 것은 둔다");
+        assertTrue(WirelessAutoOff.blocker(true, false, Known.ON, Known.ON, false, false, "경주 상주", true).contains("경주 상주"), "상주가 하나라도 답하지 않으면(띄우는 중 포함) 끄지 않는다");
+        assertTrue(WirelessAutoOff.blocker(true, false, Known.ON, Known.ON, false, false, null, false).contains("권한"));
+    }
+
+    @Test void 모르면_끄지_않고_꺼짐이라고_적지도_않는다() {
+        String usb = WirelessAutoOff.blocker(true, false, Known.UNKNOWN, Known.ON, false, false, null, true);
+        assertTrue(usb.contains("USB") && usb.contains("모름"), usb);
+        String wireless = WirelessAutoOff.blocker(true, false, Known.ON, Known.UNKNOWN, false, false, null, true);
+        assertTrue(wireless.contains("무선 디버깅이 켜졌는지 모름"), wireless);
+        for (Known u : Known.values()) for (Known w : Known.values())
+            assertEquals(u == Known.ON && w == Known.ON, WirelessAutoOff.blocker(true, false, u, w, false, false, null, true) == null, u + " " + w + ": 둘 다 확실히 켜졌을 때만 끈다");
+    }
+
+    @Test void 바뀐_소식을_사람이_켠_것으로_볼지() {
+        assertTrue(WirelessAutoOff.turnedOnByHand(Known.OFF, Known.ON, false));
+        assertTrue(WirelessAutoOff.turnedOnByHand(Known.OFF, Known.UNKNOWN, false), "모르면 방금 켠 것을 끄지 않는 쪽으로");
+        assertTrue(WirelessAutoOff.turnedOnByHand(Known.UNKNOWN, Known.ON, false));
+        assertFalse(WirelessAutoOff.turnedOnByHand(Known.OFF, Known.ON, true), "앱이 켰다");
+        assertFalse(WirelessAutoOff.turnedOnByHand(Known.ON, Known.ON, false));
+        for (Known was : Known.values()) assertFalse(WirelessAutoOff.turnedOnByHand(was, Known.OFF, false), "꺼짐은 켠 것이 아니다");
     }
 
     @Test void 설정은_기본_켬이고_화면이_없다() {
@@ -93,11 +111,13 @@ class WirelessAutoOffTest {
     @Test void 상태_출력의_무선_디버깅_줄은_실제_켜짐과_USB_디버깅_때문에_쉬는지를_말한다() {
         TestTexts.use("en");
         try {
-            assertEquals("Wireless debugging: On · kept on because USB debugging is off", WirelessAutoOff.statusLine(true, false, true));
-            assertEquals("Wireless debugging: Off", WirelessAutoOff.statusLine(false, false, true), "USB 디버깅이 꺼진 채 사람이 껐다");
-            assertEquals("Wireless debugging: Off · kept off by Pocketop", WirelessAutoOff.statusLine(false, true, false));
-            assertEquals("Wireless debugging: Off", WirelessAutoOff.statusLine(false, false, false), "사람이 껐고 스스로 끄기가 맡지 않았다");
-            assertEquals("Wireless debugging: On", WirelessAutoOff.statusLine(true, false, false));
+            assertEquals("Wireless debugging: On · kept on because USB debugging is off", WirelessAutoOff.statusLine(Known.ON, false, Known.OFF));
+            assertEquals("Wireless debugging: Off", WirelessAutoOff.statusLine(Known.OFF, false, Known.OFF), "USB 디버깅이 꺼진 채 사람이 껐다");
+            assertEquals("Wireless debugging: Off · kept off by Pocketop", WirelessAutoOff.statusLine(Known.OFF, true, Known.ON));
+            assertEquals("Wireless debugging: Off", WirelessAutoOff.statusLine(Known.OFF, false, Known.ON), "사람이 껐고 스스로 끄기가 맡지 않았다");
+            assertEquals("Wireless debugging: On", WirelessAutoOff.statusLine(Known.ON, false, Known.ON));
+            assertEquals("Wireless debugging: Not known", WirelessAutoOff.statusLine(Known.UNKNOWN, false, Known.UNKNOWN), "모르는 것을 꺼짐이라 하지 않는다");
+            assertEquals("Wireless debugging: On · kept on because it’s not known whether USB debugging is on", WirelessAutoOff.statusLine(Known.ON, false, Known.UNKNOWN));
         } finally {
             TestTexts.use("ko");
         }

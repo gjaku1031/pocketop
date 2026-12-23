@@ -1,19 +1,13 @@
 #!/bin/bash
 # 훅 아래에서 gettext 가 게스트의 번역을 찾는지 시험 (pocketop/gettext.c, patches/pocketop-121-gettext.patch).
-# 임시 rootfs(이 기계의 ld.so·libc 사본 + 훅 + 시험 프로그램 + 지어낸 번역)를 앱이 게스트를 띄우는 방식대로 돌린다 (readlink-test.sh 와 같다).
+# 임시 rootfs(이 기계의 ld.so·libc 사본 + 훅 + 시험 프로그램 + 지어낸 번역)를 앱이 게스트를 띄우는 방식대로 돌린다 (rootfs.sh).
 # 번역은 rootfs 에만 있다: 이 기계의 /usr/share/locale 을 보면 원문이 나온다. 로캘 ko_KR 은 C.utf8 의 이름만 바꾼 것이다
 # usage: tools/hook-build/test/gettext-test.sh <libddnatv-hook.so>   (aarch64 우분투, gcc)
 set -euo pipefail
-hook=$(realpath "${1:?libddnatv-hook.so}")
-here=$(cd "$(dirname "$0")" && pwd)
-[ "$(uname -m)" = aarch64 ] || { echo "aarch64 리눅스에서만 돈다 (지금: $(uname -m))" >&2; exit 1; }
-
-t=$(mktemp -d); trap 'rm -rf "$t"' EXIT
-root=$t/root; lib=$root/usr/lib/aarch64-linux-gnu
-mkdir -p "$lib" "$root/usr/bin" "$root/usr/lib/locale" "$root/tmp"
-ln -s usr/lib "$root/lib"; ln -s usr/bin "$root/bin"
-cp -L /lib/ld-linux-aarch64.so.1 /lib/aarch64-linux-gnu/libc.so.6 "$lib/"
-cp "$hook" "$root/usr/lib/libddnatv-hook.so"
+# shellcheck source=tools/hook-build/test/rootfs.sh
+. "$(dirname "$0")/rootfs.sh"
+make_root
+mkdir -p "$root/usr/lib/locale"
 cp -r /usr/lib/locale/C.utf8 "$root/usr/lib/locale/ko_KR.utf8"
 gcc -O2 -o "$root/usr/bin/gettext-test" "$here/gettext-test.c"
 mo() { # mo <게스트 폴더> <domain> <원문> <번역>
@@ -21,14 +15,11 @@ mo() { # mo <게스트 폴더> <domain> <원문> <번역>
   "$root/usr/bin/gettext-test" mo "$root$1/ko/LC_MESSAGES/$2.mo" "$3" "$4"
 }
 
-fail=0
 langs=(LANGUAGE=ko:en)   # 데스크탑은 LANGUAGE 도 받는다. 폰 터미널은 LANG 만 받는다: 아래에서 비운다
 # guest <LANG> <프로그램> [인자…]   게스트에서 돌린다
 guest() {
-  (cd "$root/usr/share" && env -i PATH=/usr/bin:/bin HOME=/root TMPDIR=/tmp LANG="$1" "${langs[@]}" \
-    DDNATV_ROOT="$root" DDNATV_REAL_EXE="$root/usr/bin/$2" \
-    LD_PRELOAD="$root/usr/lib/libddnatv-hook.so" GLIBC_TUNABLES=glibc.pthread.rseq=0 \
-    "$lib/ld-linux-aarch64.so.1" --library-path "$lib" --argv0 "$2" "$root/usr/bin/$2" "${@:3}" 2>&1)
+  local vars=(LANG="$1" "${langs[@]}")
+  (cd "$root/usr/share" && in_guest "/usr/bin/$2" "${@:3}" 2>&1)
 }
 # check <이름> <LANG> <어떻게> <폴더> <바라는 글>
 check() {
@@ -72,5 +63,4 @@ check "LANGUAGE 없이: textdomain 만" $K unbound - "언어팩"
 check "LANGUAGE 없이: strerror" $K strerror - "그런 파일이 없음"
 mo $main pocketoptest hello "안녕"
 check "LANGUAGE 없이: 준 폴더" $K bind $main "안녕"
-if [ "$fail" != 0 ]; then echo "gettext-test: 실패" >&2; exit 1; fi
-echo "gettext-test: 모두 통과"
+finish

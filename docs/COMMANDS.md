@@ -45,6 +45,7 @@
 | `ubuntu desktop remove` | 개발자 옵션 + 폰에서 허용 |  | 예약 | 우분투 데스크톱 삭제 |
 | `wine finish` | 개발자 옵션 |  | 오래 | Windows 프로그램 다시 준비 |
 | `wine later` | 개발자 옵션 |  |  | Windows 프로그램 준비 전에 데스크톱 열기 |
+| `video-decode status` | 늘 |  |  | 영상 하드웨어 해독 상태 |
 | `ubuntu replace <keep_home>` | 개발자 옵션 + 폰에서 허용 |  | 예약 | 우분투 다시 설치 |
 | `ubuntu replace stop` | 개발자 옵션 | 됨 |  | 우분투 다시 설치 멈추기 |
 | `backup export` | 개발자 옵션 + 폰에서 허용 |  | 오래 | Pocketop 백업 내보내기 |
@@ -53,6 +54,7 @@
 | `stream status` | 늘 | 됨 |  | 게임 스트리밍 상태 |
 | `stream set <key> [value]` | 개발자 옵션 | 됨 |  | 게임 스트리밍 화질 바꾸기 |
 | `stream address <action> [address]` | 개발자 옵션 |  |  | 스트림 PC 주소 |
+| `stream pc select <pc>` | 개발자 옵션 |  |  | 스트림 PC 고르기 |
 | `stream pc remove <pc>` | 개발자 옵션 |  |  | 스트림 PC 지우기 |
 | `stream session quit` | 개발자 옵션 |  |  | PC 세션 끝내기 |
 | `stream pair <address>` | 개발자 옵션 |  | 오래 | 스트림 PC 페어링 |
@@ -64,12 +66,18 @@
 | `remote open <host> [minutes]` | 개발자 옵션 + 폰에서 허용 |  |  | 서버와 원격 통로 열기 |
 | `remote close` | 늘 | 됨 |  | 원격 통로 닫기 |
 | `remote status` | 늘 | 됨 |  | 원격 통로 상태 |
+| `phone-files status` | 늘 |  |  | 폰 파일 상태 |
+| `phone-files on` | 개발자 옵션 + 폰에서 허용 |  |  | 우분투에서 폰 파일 쓰기 |
+| `phone-files off` | 개발자 옵션 |  |  | 우분투에서 폰 파일 쓰지 않기 |
 | `desktop open` | 개발자 옵션 | 됨 |  | 데스크톱 열기 |
 | `desktop close` | 개발자 옵션 |  |  | 데스크톱 끄기 |
 | `stream open [pc]` | 개발자 옵션 | 됨 |  | 게임 스트리밍 연결 |
 | `stream close` | 개발자 옵션 | 됨 |  | 게임 스트리밍 연결 끊기 |
 | `terminal open` | 개발자 옵션 |  |  | 폰 터미널 열기 |
 | `terminal close` | 개발자 옵션 | 됨 |  | 폰 터미널 닫기 |
+| `second-screen on [--restart]` | 개발자 옵션 |  |  | 폰을 둘째 화면으로 |
+| `second-screen off` | 개발자 옵션 | 됨 |  | 둘째 화면 끄기 |
+| `second-screen status` | 늘 | 됨 |  | 둘째 화면 상태 |
 | `capture status` | 늘 | 됨 |  | 입력 잡기 상태 |
 | `capture mouse [state]` | 개발자 옵션 |  |  | 마우스 잡기 |
 | `capture keyboard [state]` | 개발자 옵션 |  |  | 키보드 잡기 |
@@ -77,6 +85,10 @@
 | `tile list` | 늘 | 됨 |  | 타일 목록 |
 | `tile press <tile>` | 개발자 옵션 |  |  | 타일 누르기 |
 | `monitor status` | 늘 | 됨 |  | 모니터 상태 |
+| `monitor retry` | 개발자 옵션 |  |  | 주사율 다시 시도 |
+| `phone-screen off` | 개발자 옵션 |  |  | 폰 화면 끄기 |
+| `phone-screen on` | 늘 |  |  | 폰 화면 켜기 |
+| `phone-screen status` | 늘 |  |  | 폰 화면 상태 |
 | `camera status` | 늘 | 됨 |  | 카메라 상태 |
 | `camera on [camera]` | 개발자 옵션 + 폰에서 허용 |  |  | 카메라 켜기 |
 | `camera off` | 개발자 옵션 | 됨 |  | 카메라 끄기 |
@@ -103,6 +115,9 @@
 | `input click <x> <y> [button]` | 개발자 옵션 |  |  | 마우스 누르기 |
 | `input move <x> <y>` | 개발자 옵션 |  |  | 마우스 옮기기 |
 | `debug <area> [words]` | 개발자 옵션 |  |  | 진단 낱말 돌리기 (adb 에서만) |
+| `appimage open <path>` | 개발자 옵션 |  |  | AppImage 열기 |
+| `appimage list` | 늘 |  |  | 풀어 둔 AppImage |
+| `appimage remove <id>` | 개발자 옵션 |  |  | 풀어 둔 AppImage 제거 |
 
 - 서버: 원격 통로로 온 부름이다. 기본은 거절이고, '됨' 인 명령만 위의 등급 그대로 돈다. 되는 것은 폰의 기록·개인 정보를 돌려주지 않는 읽기, 알림, 통로 닫기, 그리고 일을 잃게 하지 않고 폰에 창을 띄우지 않으며 폰이 밖으로 붙지 않는 바꾸기다. 폰 허용이 필요한 명령(개발자 옵션 + 폰에서 허용)은 서버에서 늘 안 된다. `settings set`·`settings reset` 은 열쇠에 따라 서버에서 거절한다 ([REMOTE](REMOTE.md)).
 - 화면이나 입력을 빼앗는 명령(데스크톱·스트리밍·터미널 열기, 잡기, 종료, 타일 누르기, 주소 열기)은 화면 밖 입구마다 60초에 5번까지다. 넘으면 끝 코드 7.
@@ -120,7 +135,7 @@
 
 이 일을 켜는 설정 열쇠(`developer`, `wirelessDebugging`)는 명령으로 바뀌지 않는다: `settings set`·`settings reset` 은 값과 상관없이 끝 코드 6으로 거절하고, `settings reset-all`·설정 가져오기·백업 가져오기는 지금 값을 그대로 둔다. 폰 화면에서 사람이 한 가져오기·복원은 그대로 바꾼다.
 
-켜려면 폰 허용이 필요한 설정 열쇠(`cameraFacing`, `micDevice`, `shellInput`)는 명령으로 켜는 것만 개발자 옵션 + 폰 허용 등급이다. 명령으로 시작한 어떤 길도 꺼진 것을 켜지 않는다: 켜는 것은 그 열쇠의 켜기 명령뿐이다 (`cameraFacing` → `camera on`, `micDevice` → `mic on`, `shellInput` → `settings set shellInput on`). `settings set` 으로 다른 열쇠의 켜는 값을 쓰면 그 명령으로 안내하며 거절하고, `settings reset`·`settings reset-all`·설정 가져오기·백업 가져오기는 꺼진 열쇠를 지금 값 그대로 두고 답에 적는다. 끄기와 폰 화면에서 켜기는 그대로다.
+켜려면 폰 허용이 필요한 설정 열쇠(`cameraFacing`, `micDevice`, `phoneFiles`, `shellInput`)는 명령으로 켜는 것만 개발자 옵션 + 폰 허용 등급이다. 명령으로 시작한 어떤 길도 꺼진 것을 켜지 않는다: 켜는 것은 그 열쇠의 켜기 명령뿐이다 (`cameraFacing` → `camera on`, `micDevice` → `mic on`, `phoneFiles` → `phone-files on`, `shellInput` → `settings set shellInput on`). `settings set` 으로 다른 열쇠의 켜는 값을 쓰면 그 명령으로 안내하며 거절하고, `settings reset`·`settings reset-all`·설정 가져오기·백업 가져오기는 꺼진 열쇠를 지금 값 그대로 두고 답에 적는다. 끄기와 폰 화면에서 켜기는 그대로다.
 
 ## 끝 코드
 

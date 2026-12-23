@@ -75,7 +75,7 @@ final class DesktopOwner implements Runnable {
     }
 
     /**
-     * 데스크탑만 내린다: 컴포지터와 그 위에 뜬 확장의 모니터 앱은 남는다. 다음 {@link #surface} 알림까지 다시 띄우지 않는다.
+     * 데스크탑만 내린다: 컴포지터는 남는다. 다음 {@link #surface} 알림까지 다시 띄우지 않는다.
      * 떠 있는 데스크탑을 준다 (없으면 null): 부른 쪽이 끝내고, 남은 프로세스는 주인 스레드가 치운다 (새로 띄우는 것과 겹치지 않게)
      */
     synchronized Process stop() {

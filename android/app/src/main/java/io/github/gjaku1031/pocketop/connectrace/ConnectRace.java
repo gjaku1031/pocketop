@@ -5,18 +5,24 @@ import io.github.gjaku1031.pocketop.door.DoorKey;
 import io.github.gjaku1031.pocketop.door.DoorKeys;
 import android.content.Context;
 import android.content.SharedPreferences;
-import android.database.ContentObserver;
 import android.hardware.display.DisplayManager;
 import android.os.Handler;
 import android.os.Looper;
 import android.util.Log;
 import android.view.Display;
 
+import io.github.gjaku1031.pocketop.R;
+import io.github.gjaku1031.pocketop.notice.AndroidNotices;
+import io.github.gjaku1031.pocketop.notice.Outcome;
+import io.github.gjaku1031.pocketop.notice.PocketopRequest;
 import io.github.gjaku1031.pocketop.pacesetter.PhoneCommand;
 import io.github.gjaku1031.pocketop.settings.PocketopSettings;
 import io.github.gjaku1031.pocketop.text.NotShown;
+import io.github.gjaku1031.pocketop.text.Texts;
 
+import java.util.List;
 import java.util.Locale;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.function.Consumer;
@@ -38,6 +44,9 @@ import java.util.function.Consumer;
  * 새로 뜬 쪽이 물러나므로 되풀이해도 하나다 ({@link Residents}).
  * 꺼 둔(60) 채 Pocketop 이 시작하면 남아 있는 상주를 한 번 내린다: 상주는 Pocketop 보다 오래 살아서, 끄는 명령이 셸에 닿지 못했거나
  * (무선 디버깅이 꺼져 있었다) 설정이 지워진 뒤에도 돌고 있을 수 있다.
+ * <p>
+ * 모니터가 목표를 버티지 못해 상주가 물러났으면({@link Backoff}, ADR-0075) 상주가 적은 한 줄({@link HeldBack})을 읽어 알림을 한 번 띄우고, 설정 줄과
+ * 명령이 보인다. 지우는 길은 기억의 세대를 올리는 것이다 ({@link #retryRate}): 세대는 상주의 시작 인자라 새 상주가 옛것을 갈아 치우며 지난 기억을 버린다.
  * 프로세스에 하나 ({@link #of}), 셸 일은 뒷 스레드 하나에서 줄 서서.
  */
 @NotShown("셸 프로세스의 로그와 디버그 인텐트의 답")
@@ -54,6 +63,11 @@ public final class ConnectRace {
     /** 클립보드 문의 토큰 ({@link ClipDoor}). 이 기기의 것: 한 번 만들어 간직한다 */
     /** 지난 것 둘 (지운다): 앞 판의 클립보드 문 토큰, door-narrow 의 문 토큰 (상주의 제 키로 바뀜, ADR-0074) */
     private static final String CLIP_TOKEN = "clipToken", DOOR_TOKEN = "doorToken";   // 둘 다 지난 것: 지운다
+
+    /** 물러난 모니터 기억의 세대, 알림을 띄운 물러남의 시각 ({@link HeldBack#at}) */
+    private static final String BACKOFF_EPOCH = "backoffEpoch", BACKOFF_NOTICED = "backoffNoticed";
+    /** 물러남 알림의 묶는 열쇠 */
+    private static final String HELD_NOTICE = "rate-held";
 
     @android.annotation.SuppressLint("StaticFieldLeak")   // 쥐고 있는 것은 앱 Context 다
     private static ConnectRace instance;
@@ -77,6 +91,9 @@ public final class ConnectRace {
     private final Handler main = new Handler(Looper.getMainLooper());
     private final ExecutorService worker = Executors.newSingleThreadExecutor(r -> new Thread(r, "pocketop-connect-race"));
     private boolean started;
+    /** 마지막으로 읽은 물러난 상태와 그 바뀜을 듣는 쪽 */
+    private volatile HeldBack held = HeldBack.NONE;
+    private final List<Runnable> heldObservers = new CopyOnWriteArrayList<>();
     /** Pocketop 종료 ({@link #stopForQuit}): 이 뒤로는 상주를 띄우지 않는다. 아무 스레드에서 */
     private volatile boolean quitting;
     /** 종료 타일의 무선 디버깅 끄기에 쓸 권한을 셸로 주는 때: 이 셸 길과 같은 때에 본다 */
@@ -103,7 +120,7 @@ public final class ConnectRace {
      *
      * @return 클립보드 문에 붙을 때 쓰는 것: 앱의 서명 키와 상주가 적어 둔 공개 키 (아무 스레드)
      */
-    public DoorAuth.App clipSide() { return new DoorAuth.App(signer, DoorKeys.residentKey(DoorKeys.pubFile(ClipDoor.PORT_FILE))); }
+    public DoorAuth.App clipSide() { return DoorKeys.appSide(signer, ClipDoor.PORT_FILE); }
 
     /** 지난 토큰들을 지운다 (ADR-0074, 아무 스레드). 앞 판 상주는 다음에 셸로 띄울 때 인자가 달라 갈아 치운다 */
     private void dropLegacyToken() { if (prefs.contains(CLIP_TOKEN) || prefs.contains(DOOR_TOKEN)) prefs.edit().remove(CLIP_TOKEN).remove(DOOR_TOKEN).apply(); }
@@ -126,6 +143,7 @@ public final class ConnectRace {
         io.github.gjaku1031.pocketop.pacesetter.WirelessDebugging.watch(app, wirelessWatch);
         // 페어링 전의 시작과 무선 디버깅 켜짐은 셸에 닿지 못한다: 듣지 않으면 모니터를 다시 꽂을 때까지 상주가 없다
         io.github.gjaku1031.pocketop.pacesetter.MonitorPacesetter.of(app).onPaired(() -> shellReady("페어링함"));
+        worker.execute(this::lookHeld);
         main.postDelayed(() -> {
             shellReady("Pocketop 시작");
             if (!on()) worker.execute(() -> Log.i(TAG, "Pocketop 시작, 경주는 꺼져 있음: 남은 상주 내리기 → " + shell(RaceShell.stop(apk()))));
@@ -149,18 +167,24 @@ public final class ConnectRace {
                 }
                 ensure("모니터 연결");
                 // 상주의 logcat 은 셸 uid 라 앱 로그에 없다: 이긴지 진지(느린 폴링이었는지)를 상주가 적은 기록에서 옮긴다
-                worker.execute(() -> Log.i(TAG, "모니터 연결: " + recordLine(RaceRecord.read(ConnectRaceMain.STATUS_FILE))));
+                worker.execute(() -> {
+                    Log.i(TAG, "모니터 연결: " + recordLine(RaceRecord.read(ConnectRaceMain.STATUS_FILE)));
+                    lookHeld();
+                });
             }, MONITOR_MS);
         }
         @Override public void onDisplayRemoved(int id) { }
         @Override public void onDisplayChanged(int id) { }
     };
 
-    private final ContentObserver wirelessWatch = new ContentObserver(main) {
-        @Override public void onChange(boolean self) {
-            if (wireless()) main.postDelayed(() -> shellReady("무선 디버깅 켜짐"), WIRELESS_MS);
-        }
-    };
+    private final Runnable wirelessWatch = () -> { if (wireless()) main.postDelayed(() -> shellReady("무선 디버깅 켜짐"), WIRELESS_MS); };
+
+    /**
+     * 셸에 다시 붙을 수 있게 됐다 (Wi-Fi 가 늦게 붙음, 메인 스레드): 경주와 일꾼 상주 가운데 없는 것을 띄운다.
+     *
+     * @param why 로그에 적는 계기
+     */
+    public void shellBack(String why) { if (started && !quitting) shellReady(why); }
 
     /** 셸에 붙을 수 있게 됐을 때 할 일 모두 (메인 스레드) */
     private void shellReady(String why) {
@@ -190,7 +214,8 @@ public final class ConnectRace {
         return b.append(")").toString();
     }
 
-    private boolean wireless() { return io.github.gjaku1031.pocketop.pacesetter.WirelessDebugging.on(app); }
+    /** 무선 디버깅에 붙어 볼 만한지. 켜졌는지 모르면 붙어 보는 쪽이다 (ADR-0076) */
+    private boolean wireless() { return io.github.gjaku1031.pocketop.pacesetter.DebugFlags.of(app).mayReach(); }
 
     /**
      * 종료 타일이 무선 디버깅을 끌 수 있게 WRITE_SECURE_SETTINGS 를 셸로 준다 ({@link io.github.gjaku1031.pocketop.pacesetter.SecureSettingsGrant}):
@@ -208,7 +233,7 @@ public final class ConnectRace {
             if (!r.ran()) { Log.i(TAG, why + ": 무선 디버깅 끄기 권한을 주지 못함 — 셸에 붙지 못함 (" + r.why() + "), 다음 때 다시"); return; }
             secureGrant.ran();
             boolean now = app.checkSelfPermission(io.github.gjaku1031.pocketop.pacesetter.SecureSettingsGrant.PERMISSION) == android.content.pm.PackageManager.PERMISSION_GRANTED;
-            Log.i(TAG, why + ": 무선 디버깅 끄기 권한(WRITE_SECURE_SETTINGS) pm grant → " + (now ? "받음" : "받지 못함: " + RaceShell.tail(r.out(), 2)));
+            Log.i(TAG, why + ": 무선 디버깅 끄기 권한(WRITE_SECURE_SETTINGS) pm grant → " + (now ? "받음" : "받지 못함: " + r.tail(2)));
             if (now) io.github.gjaku1031.pocketop.pacesetter.AndroidKeyExpiry.of(app).look("설정 권한을 받음");
         });
     }
@@ -231,16 +256,18 @@ public final class ConnectRace {
      */
     private void ensure(String why) {
         if (!on() || quitting) return;
-        int hz = trial.hz(), pollUs = trial.pollUs();
+        int hz = trial.hz(), pollUs = trial.pollUs(), epoch = epoch();
         worker.execute(() -> {
             if (quitting) return;   // 줄 서 있는 사이 Pocketop 종료가 시작됐다: 내린 상주를 다시 띄우지 않게
             String about = ClipDoor.ask(DoorAuth.readPort(ClipDoor.PORT_FILE), clipSide());
-            if (ClipDoor.same(about, hz, pollUs, apk())) {
+            if (ClipDoor.same(about, hz, pollUs, epoch, apk())) {
                 Log.i(TAG, why + ": 상주 확인 → 상주의 문이 답함 (목표 " + hz + "Hz, 셸에 붙지 않음)");
                 return;
             }
-            PhoneCommand.Result r = PhoneCommand.run(app, RaceShell.launch(apk(), hz, pollUs, app.getPackageName(), android.os.Process.myUid()), SHELL_MS);
+            PhoneCommand.Result r = PhoneCommand.run(app, RaceShell.launch(apk(), hz, pollUs, app.getPackageName(), android.os.Process.myUid(), epoch), SHELL_MS);
             Log.i(TAG, why + ": 상주 확인 (문: " + (about == null ? "답 없음" : "설정이 다름") + ") → " + statusLine(r));
+            String died = r.ran() ? io.github.gjaku1031.pocketop.door.EarlyExit.of(r.out()) : null;
+            if (died != null) Log.w(TAG, why + ": 경주 상주를 " + died);
             // 스스로 끈 동안이면 켜서 다시 띄운다 (무선 디버깅이 켜져 있으면 할 일이 없다)
             if (!r.ran()) io.github.gjaku1031.pocketop.pacesetter.WirelessAutoOff.of(app).needShell("경주 상주 · " + why);
         });
@@ -253,7 +280,7 @@ public final class ConnectRace {
      */
     public boolean residentAnswers() {
         if (!on()) return true;
-        return ClipDoor.same(ClipDoor.ask(DoorAuth.readPort(ClipDoor.PORT_FILE), clipSide()), trial.hz(), trial.pollUs(), apk());
+        return ClipDoor.same(ClipDoor.ask(DoorAuth.readPort(ClipDoor.PORT_FILE), clipSide()), trial.hz(), trial.pollUs(), epoch(), apk());
     }
 
     /**
@@ -268,7 +295,7 @@ public final class ConnectRace {
         quitting = true;
         if (started) {
             dm.unregisterDisplayListener(displays);
-            app.getContentResolver().unregisterContentObserver(wirelessWatch);
+            io.github.gjaku1031.pocketop.pacesetter.WirelessDebugging.unwatch(app, wirelessWatch);
         }
         return worker.submit(() -> shell(RaceShell.stop(apk()), timeoutMs));
     }
@@ -277,10 +304,11 @@ public final class ConnectRace {
      * Pocketop 설정 {@link PocketopSettings#MONITOR_HZ} 가 바뀌었다 ({@code pocketop settings set}, 메인 스레드): 60 이 아니면 그 목표로 상주를 띄우고
      * (목표가 바뀌었으면 새 상주가 옛것을 내린다) 60 이면 내린다.
      * 디버그 인텐트로 바꾼 목표·폴링은 지워 기본값으로 돌린다 ({@link RaceTrial}). 지금 붙은 모니터는 그대로다 — 모드는 꽂는 순간에만
-     * 걸린다 (F-01). 결과는 로그로만
+     * 걸린다 (F-01). 물러난 모니터의 기억도 지운다 (ADR-0075). 결과는 로그로만
      */
     public void settingChanged() {
         boolean cleared = trial.settingChanged();
+        forgetHeld("설정이 바뀜");
         Log.i(TAG, "설정이 바뀜: " + setting() + (cleared ? " — 디버그로 바꾼 목표·폴링을 기본값으로 되돌림" : ""));
         if (on()) ensure("설정 " + settings.monitorHz() + "Hz");
         else worker.execute(() -> Log.i(TAG, "설정 60Hz (경주 끔): 상주 내리기 → " + shell(RaceShell.stop(apk()))));
@@ -293,6 +321,81 @@ public final class ConnectRace {
     public void useChanged() {
         if (PocketopSettings.wirelessUse(app)) shellReady("무선 디버깅 쓰기");
         else worker.execute(() -> Log.i(TAG, "무선 디버깅 쓰지 않음: 상주 내리기 → " + statusLine(PhoneCommand.cleanUp(app, RaceShell.stop(apk()), SHELL_MS))));
+    }
+
+    // ================= 물러난 모니터 (ADR-0075) =================
+    private int epoch() { return prefs.getInt(BACKOFF_EPOCH, 0); }
+
+    /**
+     * 지금(모니터가 없으면 마지막으로) 붙은 모니터가 목표 주사율에서 물러나 있는가. 파일을 바로 읽는다 (한 줄).
+     *
+     * @return 물러난 상태. 아니거나 경주를 껐으면 {@link HeldBack#NONE}
+     */
+    public HeldBack readHeldBack() {
+        if (!on() || !PocketopSettings.wirelessUse(app)) return HeldBack.NONE;   // 상주가 없으니 남은 글은 지난 것이다
+        return BackoffFiles.shown(ConnectRaceMain.HELD_BACK_FILE).inEpoch(epoch());
+    }
+
+    /**
+     * 마지막으로 읽어 둔 물러난 상태 (설정 화면이 그릴 때마다 읽는다). 모니터가 붙은 뒤 상주를 볼 때 새로 읽는다.
+     *
+     * @return 물러난 상태, 아니면 {@link HeldBack#NONE}
+     */
+    public HeldBack heldBack() { return held; }
+
+    /**
+     * {@link #heldBack} 의 바뀜을 듣는다.
+     *
+     * @param r 바뀌면 부를 것 (아무 스레드에서나 불린다)
+     */
+    public void addHeldObserver(Runnable r) { heldObservers.add(r); }
+
+    /**
+     * 듣던 것을 뗀다.
+     *
+     * @param r {@link #addHeldObserver} 로 단 것
+     */
+    public void removeHeldObserver(Runnable r) { heldObservers.remove(r); }
+
+    /** 새로 읽고, 새로 물러났으면 알림을 한 번 띄운다 (뒷 스레드) */
+    private void lookHeld() {
+        HeldBack h = readHeldBack();
+        show(h);
+        if (!h.now() || prefs.getLong(BACKOFF_NOTICED, 0) == h.at()) return;
+        prefs.edit().putLong(BACKOFF_NOTICED, h.at()).apply();
+        Log.i(TAG, "물러남 알림: " + h.goalHz() + "Hz 를 버티지 못해 " + h.usedHz() + "Hz");
+        String goal = h.goalHz() + "Hz", used = h.usedHz() + "Hz";
+        AndroidNotices.of(app).notices.post(PocketopRequest.offer(HELD_NOTICE, Texts.get(R.string.notice_rate_held_title, goal, used),
+                Texts.get(R.string.notice_rate_held_text, goal), Texts.get(R.string.monitor_rate_retry), null),
+                a -> { if (a.outcome() == Outcome.ALLOWED) retryRate(); });
+    }
+
+    private void show(HeldBack h) {
+        if (h.equals(held)) return;
+        held = h;
+        for (Runnable r : heldObservers) r.run();
+    }
+
+    /**
+     * 물러난 모니터의 기억을 모두 지우고 다음 연결부터 목표 주사율을 다시 건다 (알림·설정의 '다시 시도', {@code pocketop monitor retry}). 아무 스레드.
+     *
+     * @return 지웠으면 true, 물러난 모니터가 없으면 false
+     */
+    public boolean retryRate() {
+        if (!forgetHeld("다시 시도")) return false;
+        ensure("주사율 다시 시도");
+        return true;
+    }
+
+    /** 기억이 있으면 세대를 올린다. 없으면 그대로 둔다: 인자가 달라지면 멀쩡한 상주를 다시 띄우게 된다 */
+    private synchronized boolean forgetHeld(String why) {
+        int epoch = epoch();
+        if (BackoffFiles.shown(ConnectRaceMain.HELD_BACK_FILE).inEpoch(epoch).count() == 0) return false;
+        prefs.edit().putInt(BACKOFF_EPOCH, epoch + 1).apply();
+        Log.i(TAG, why + ": 물러난 모니터의 기억을 지움");
+        AndroidNotices.of(app).notices.withdraw(HELD_NOTICE);
+        show(HeldBack.NONE);
+        return true;
     }
 
     // ================= 디버그 명령 =================
@@ -312,7 +415,7 @@ public final class ConnectRace {
                 trial.choose(r.hz(), r.pollUs());
                 int hz = trial.hz();
                 Log.i(TAG, setting());
-                worker.execute(() -> answer.accept(answer(shell(RaceShell.launch(apk(), hz, r.pollUs(), app.getPackageName(), android.os.Process.myUid())))));
+                worker.execute(() -> answer.accept(answer(shell(RaceShell.launch(apk(), hz, r.pollUs(), app.getPackageName(), android.os.Process.myUid(), epoch())))));
                 break;
             }
             case OFF:
@@ -341,7 +444,7 @@ public final class ConnectRace {
         if (!r.ran()) return "실패: 셸을 돌리지 못함 (" + r.why() + ")";
         String line = RaceShell.statusLine(r.out());
         if (line != null) return line;
-        String tail = RaceShell.tail(r.out(), 3);
+        String tail = r.tail(3);
         return "실패: 상태 줄이 없음 (app_process 가 뜨지 못했을 수 있다" + (tail.isEmpty() ? "" : ": " + tail) + ")";
     }
 }

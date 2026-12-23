@@ -20,14 +20,19 @@ FEATURES.md 의 표 줄(첫 칸이 '기능' 인 머리줄을 가진 표) 하나�
 한계: 문서끼리만 견준다. 화면에 있는데 FEATURES.md 에 없는 기능은 잡지 못한다 (기능을 더할 때 사람이 줄을 더한다).
 
 6. '서버에서 되는 명령:' 줄의 명령들이 COMMANDS.md 의 '서버' 칸이 '됨' 인 명령과 같다 (원격 통로의 허용 목록, docs/REMOTE.md).
+7. 번호와 링크가 닿는다 (refs): `ADR-NNNN` 은 docs/adr/README.md 의 표에, `F-N` 은 docs/FINDINGS.md 의 자리(또는 '빠진 번호')에,
+   "PRD 결정 N"·"기획서 결정 N" 은 docs/PRD.md 의 목록이나 docs/history/README.md 의 표에 있고, .md 의 상대 링크는 있는 파일과 제목을 가리킨다.
+   번호 목록이 번호를 건너뛰면 GitHub 는 이어지는 번호로 바꿔 보인다. 물러난 결정의 자리에는 `<!-- 번호 유지 -->` 줄을 두어 목록을 끊는다.
 
 usage: tools/ci/features-check.py [저장소 폴더 (기본 이 저장소)]   어긋나면 1
        tools/ci/features-check.py --selftest                      어긋난 예시에서 실패하는지 (임시 폴더)
 """
 import os
 import re
+import subprocess
 import sys
 import tempfile
+import unicodedata
 
 REASONS = ("화면에서만 뜻이 있음", "개발자 옵션 켜기", "무선 디버깅 켜기", "비밀값", "마이크 소리 꺼내기")
 NONE_GRADE = "명령 없음"
@@ -165,6 +170,122 @@ def check(root):
     return errors
 
 
+TEXT = (".md", ".java", ".py", ".sh", ".c", ".h", ".cpp", ".xml", ".yml", ".txt", ".gradle", ".kts", ".list", ".patch", ".qml", ".js")
+ADR = re.compile(r"(?:ADR-|docs/adr/)(\d{4}(?:·\d{4})*)(?!\d)")
+FINDING = re.compile(r"(?<![\w-])F-(\d{2,3})(?![\w-])")
+DECISION = re.compile(r"(?:PRD|기획서)(?:\]\([^)]*\))? 결정 ((?:\d+)(?:[·~]\d+)*)")
+LINK = re.compile(r"\]\(([^)\s]+)\)")
+
+
+def read(root, name):
+    try:
+        return open(os.path.join(root, name), encoding="utf-8").read()
+    except (OSError, UnicodeDecodeError):
+        return ""
+
+
+def tracked(root):
+    """git 이 아는 글 파일 (상류에서 그대로 온 third_party 는 뺀다). git 이 없으면 폴더를 훑는다"""
+    r = subprocess.run(["git", "-C", root, "ls-files", "-z"], capture_output=True, text=True)
+    names = r.stdout.split("\0") if r.returncode == 0 else [os.path.relpath(os.path.join(d, f), root) for d, _, fs in os.walk(root) for f in fs]
+    return [n for n in names if n and (n.endswith(TEXT) or "." not in os.path.basename(n)) and "third_party/" not in n and os.path.isfile(os.path.join(root, n))]
+
+
+def anchors(text):
+    """GitHub 이 제목에 다는 자리와 <a id>"""
+    out, seen, fence = set(re.findall(r'<a (?:id|name)="([^"]+)"', text)), {}, False
+    for line in text.splitlines():
+        fence ^= line.lstrip().startswith("```")
+        m = None if fence else re.match(r"#{1,6}\s+(.*?)\s*#*$", line)
+        if not m:
+            continue
+        head = re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", m.group(1)).lower()
+        slug = "".join("-" if c == " " else c for c in head if c in " -_" or unicodedata.category(c)[0] in "LNM")
+        n = seen.get(slug, 0)
+        seen[slug] = n + 1
+        out.add(f"{slug}-{n}" if n else slug)
+    return out
+
+
+def skipped(text):
+    """GitHub 에서 다른 번호로 보이는 목록 줄: (줄 번호, 앞 번호, 번호)"""
+    out, last, fence, blank = [], None, False, False
+    for n, line in enumerate(text.splitlines(), 1):
+        fence ^= line.lstrip().startswith("```")
+        m = None if fence else re.match(r"(\d+)\. ", line)
+        if m:
+            if last is not None and int(m.group(1)) != last + 1:
+                out.append((n, last, int(m.group(1))))
+            last = int(m.group(1))
+        elif not fence and line and not line[0].isspace() and (blank or line[0] in "#|<-"):
+            last = None
+        blank = not line.strip()
+    return out
+
+
+def refs(root):
+    """닿지 않는 번호와 링크들의 글 목록 (비면 됨)"""
+    adr = set()
+    for first in re.findall(r"^\| ([^|]+)\|", read(root, "docs/adr/README.md"), re.M):
+        adr |= set(re.findall(r"(?<!\d)(\d{4})(?!\d)", first.split("](")[0]))
+    found = read(root, "docs/FINDINGS.md")
+    finding = {int(n) for n in re.findall(r'<a id="f-(\d+)"', found)}
+    for gone in re.findall(r"빠진 번호\(([\d·]+)\)", found):
+        finding |= {int(n) for n in gone.split("·")}
+    prd = read(root, "docs/PRD.md").partition("## 16.")[2].partition("\n## 17.")[0]
+    decision = {int(n) for n in re.findall(r"^(\d+)\. ", prd, re.M)} | {int(n) for n in re.findall(r"^\| (\d+) \|", read(root, "docs/history/README.md"), re.M)}
+    errors, heads = [], {}
+    for name in tracked(root):
+        if name == "tools/ci/features-check.py":
+            continue
+        if name.endswith(".md"):
+            errors += [f"{name}:{n}: 번호 목록이 {a} 다음에 {b} 라 다르게 보임 (사이에 <!-- 번호 유지 --> 줄)" for n, a, b in skipped(read(root, name))]
+        for n, line in enumerate(read(root, name).splitlines(), 1):
+            where = f"{name}:{n}"
+            errors += [f"{where}: ADR-{a} 가 docs/adr/README.md 의 표에 없음" for run in ADR.findall(line) for a in run.split("·") if a not in adr]
+            errors += [f"{where}: F-{f} 가 docs/FINDINGS.md 에 없음" for f in FINDING.findall(line) if int(f) not in finding]
+            for run in DECISION.findall(line):
+                errors += [f"{where}: 결정 {d} 이 docs/PRD.md 에도 docs/history/README.md 에도 없음" for d in re.findall(r"\d+", run) if int(d) not in decision]
+            if not name.endswith(".md"):
+                continue
+            for link in LINK.findall(re.sub(r"`[^`]*`", "", line)):
+                if re.match(r"[a-z]+:", link):
+                    continue
+                path, _, anchor = link.partition("#")
+                target = os.path.normpath(os.path.join(os.path.dirname(name), path)) if path else name
+                if not os.path.exists(os.path.join(root, target)):
+                    errors.append(f"{where}: 링크가 가리키는 파일이 없음: {link}")
+                elif anchor and target.endswith(".md"):
+                    if target not in heads:
+                        heads[target] = anchors(read(root, target))
+                    if anchor not in heads[target]:
+                        errors.append(f"{where}: 링크가 가리키는 제목이 없음: {link}")
+    return errors
+
+
+def refs_selftest():
+    """닿는 예시는 지나가고 닿지 않는 것은 하나씩 걸리는지"""
+    good = {
+        "docs/adr/README.md": "| 번호 | 무엇 |\n|---|---|\n| [0001](0001-a.md) | 가 |\n| 0010, 0019 | 나 |\n",
+        "docs/adr/0001-a.md": "# 가\n[결정](../PRD.md#16-결정-목록)\n",
+        "docs/FINDINGS.md": '빠진 번호(15·18)는 없다\n<a id="f-01"></a>\n## F-01 증상\n',
+        "docs/PRD.md": "## 16. 결정 목록\n\n1. 하나\n\n## 17. 끝\n",
+        "docs/history/README.md": "| 결정 | 무엇 |\n|---|---|\n| 2 | 둘 |\n",
+    }
+    fine = "ADR-0001·0010 docs/adr/0019 F-01 F-18 PRD 결정 1·2 [가](docs/FINDINGS.md#f-01) [나](docs/adr/0001-a.md)\n\n1. 가\n<!-- 번호 유지 -->\n3. 나\n"
+    bad = ("ADR-0002", "ADR-0001·0003", "F-02", "기획서 결정 3", "PRD 결정 1·4", "[가](docs/none.md)", "[가](docs/PRD.md#없는-제목)", "1. 가\n3. 나\n")
+    with tempfile.TemporaryDirectory() as d:
+        for name, text in good.items():
+            os.makedirs(os.path.dirname(os.path.join(d, name)), exist_ok=True)
+            open(os.path.join(d, name), "w", encoding="utf-8").write(text)
+        for text in (fine,) + bad:
+            open(os.path.join(d, "a.md"), "w", encoding="utf-8").write(text)
+            if bool(refs(d)) != (text in bad):
+                print(f"selftest 실패: 번호·링크 예시 {text!r}:", *refs(d))
+                return 1
+    return 0
+
+
 def selftest():
     good_cmd = "# 명령 목록\n\n## 명령\n\n| 명령 | 등급 | 서버 | 오래·예약 | 하는 일 |\n|---|---|---|---|---|\n" \
                "| `help [topic]` | 늘 | 됨 |  | 명령 목록 |\n| `settings set <key> <value>` | 개발자 옵션 |  |  | 설정 바꾸기 |\n" \
@@ -206,6 +327,8 @@ def selftest():
             if not check(d):
                 print(f"selftest 실패: '{what}' 를 잡지 못함")
                 return 1
+    if refs_selftest():
+        return 1
     print("features-check: selftest ok")
     return 0
 
@@ -214,11 +337,11 @@ def main(argv):
     if argv[1:2] == ["--selftest"]:
         return selftest()
     root = argv[1] if len(argv) > 1 else os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-    errors = check(root)
+    errors = check(root) + refs(root)
     for e in errors:
         print(e)
     if errors:
-        print(f"features-check: 어긋남 {len(errors)}개 (docs/FEATURES.md 와 docs/COMMANDS.md)")
+        print(f"features-check: 어긋남 {len(errors)}개 (docs/FEATURES.md 와 docs/COMMANDS.md, 번호와 링크)")
         return 1
     print(f"features-check: 기능 {len(features(open(os.path.join(root, 'docs/FEATURES.md'), encoding='utf-8').read()))}개, 명령 {len(commands(open(os.path.join(root, 'docs/COMMANDS.md'), encoding='utf-8').read()))}개 맞음")
     return 0

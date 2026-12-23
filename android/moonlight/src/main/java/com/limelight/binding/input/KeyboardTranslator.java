@@ -1,3 +1,5 @@
+// Pocketop 이 고친 파일 (modified for Pocketop, 2026-12). 고친 곳은 "Pocketop:" 주석, 목록은 android/moonlight/UPSTREAM.md
+// 원본: Artemis (https://github.com/ClassicOldSong/moonlight-android), GPL-3.0
 package com.limelight.binding.input;
 
 import android.annotation.TargetApi;
@@ -40,6 +42,8 @@ public class KeyboardTranslator implements InputManager.InputDeviceListener {
     public static final int VK_ESCAPE = 27;
     public static final int VK_F1 = 112;
     public static final int VK_F12 = 123;
+    // Pocketop: 본가 8974dcda (안드로이드 16 의 F13~F24)
+    public static final int VK_F13 = 0x7C;
 
     public static final int VK_END = 35;
     public static final int VK_HOME = 36;
@@ -52,7 +56,8 @@ public class KeyboardTranslator implements InputManager.InputDeviceListener {
     public static final int VK_SEMICOLON = 59;
     public static final int VK_SLASH = 47;
     public static final int VK_SPACE = 32;
-    public static final int VK_PRINTSCREEN = 154;
+    // Pocketop: 본가 PR #1618. 상류의 VK_PRINTSCREEN 154 는 Java AWT 의 값이라 Windows 에는 없는 키였다
+    public static final int VK_SNAPSHOT = 0x2C;
     public static final int VK_TAB = 9;
     public static final int VK_LEFT = 37;
     public static final int VK_RIGHT = 39;
@@ -117,17 +122,8 @@ public class KeyboardTranslator implements InputManager.InputDeviceListener {
             int maxKeyCode = KeyEvent.getMaxKeyCode();
 
             this.device = device;
-            this.deviceKeyCodeToQwertyKeyCode = new int[maxKeyCode + 1];
-
-            // Any unmatched keycodes are treated as unknown
-            Arrays.fill(deviceKeyCodeToQwertyKeyCode, KeyEvent.KEYCODE_UNKNOWN);
-
-            for (int i = 0; i <= maxKeyCode; i++) {
-                int deviceKeyCode = device.getKeyCodeForKeyLocation(i);
-                if (deviceKeyCode != KeyEvent.KEYCODE_UNKNOWN) {
-                    deviceKeyCodeToQwertyKeyCode[deviceKeyCode] = i;
-                }
-            }
+            // Pocketop: 표 만들기와 찾기를 아래 두 함수로 뗐다 (키보드 없이 시험하게)
+            this.deviceKeyCodeToQwertyKeyCode = pocketopQwertyTable(maxKeyCode, device::getKeyCodeForKeyLocation);
         }
 
         @TargetApi(33)
@@ -136,12 +132,45 @@ public class KeyboardTranslator implements InputManager.InputDeviceListener {
         }
 
         public int getQwertyKeyCodeForDeviceKeyCode(int deviceKeyCode) {
-            if (deviceKeyCode > KeyEvent.getMaxKeyCode()) {
-                return KeyEvent.KEYCODE_UNKNOWN;
-            }
-
-            return deviceKeyCodeToQwertyKeyCode[deviceKeyCode];
+            return pocketopQwertyKeyCode(deviceKeyCodeToQwertyKeyCode, deviceKeyCode);
         }
+    }
+
+    /**
+     * Pocketop: 키보드가 알린 키 번호 → 그 자리의 QWERTY 키 번호 표. 제조사 키보드는 덧붙인 키를 getMaxKeyCode() 보다 큰 번호로
+     * 알리기도 한다 (본가 PR #1651: 745, 501). 상류는 그 번호로 배열 밖에 써서 죽었다. 그런 키는 표에 넣지 않는다.
+     *
+     * @param maxKeyCode 이 폰이 아는 가장 큰 키 번호
+     * @param keyCodeAt  QWERTY 자리의 키 번호 → 이 키보드가 그 자리에서 내는 키 번호
+     * @return 키 번호로 찾는 표. 모르는 칸은 KEYCODE_UNKNOWN
+     */
+    public static int[] pocketopQwertyTable(int maxKeyCode, java.util.function.IntUnaryOperator keyCodeAt) {
+        int[] table = new int[maxKeyCode + 1];
+
+        // Any unmatched keycodes are treated as unknown
+        Arrays.fill(table, KeyEvent.KEYCODE_UNKNOWN);
+
+        for (int i = 0; i <= maxKeyCode; i++) {
+            int deviceKeyCode = keyCodeAt.applyAsInt(i);
+            if (deviceKeyCode > KeyEvent.KEYCODE_UNKNOWN && deviceKeyCode <= maxKeyCode) {
+                table[deviceKeyCode] = i;
+            }
+        }
+        return table;
+    }
+
+    /**
+     * Pocketop: 표에서 QWERTY 키 번호를 찾는다. 표 밖의 번호(음수 포함)는 모르는 키다 (본가 PR #1651).
+     *
+     * @param table         {@link #pocketopQwertyTable} 의 표
+     * @param deviceKeyCode 키보드가 알린 키 번호
+     * @return QWERTY 키 번호, 모르면 KEYCODE_UNKNOWN
+     */
+    public static int pocketopQwertyKeyCode(int[] table, int deviceKeyCode) {
+        if (deviceKeyCode < 0 || deviceKeyCode >= table.length) {
+            return KeyEvent.KEYCODE_UNKNOWN;
+        }
+        return table[deviceKeyCode];
     }
 
     private final SparseArray<KeyboardMapping> keyboardMappings = new SparseArray<>();
@@ -215,6 +244,11 @@ public class KeyboardTranslator implements InputManager.InputDeviceListener {
         else if (keycode >= KeyEvent.KEYCODE_F1 &&
                  keycode <= KeyEvent.KEYCODE_F12) {
             translated = (keycode - KeyEvent.KEYCODE_F1) + VK_F1;
+        }
+        // Pocketop: 본가 8974dcda. 없으면 배열 표가 있는 키보드에서는 스캔코드로도 찾지 않아 버려진다
+        else if (keycode >= KeyEvent.KEYCODE_F13 &&
+                 keycode <= KeyEvent.KEYCODE_F24) {
+            translated = (keycode - KeyEvent.KEYCODE_F13) + VK_F13;
         }
         else {
             switch (keycode) {
@@ -347,9 +381,11 @@ public class KeyboardTranslator implements InputManager.InputDeviceListener {
                 translated = VK_SPACE;
                 break;
                 
+            // Pocketop: 본가 PR #1618 (SYSRQ)·8974dcda (SCREENSHOT)
             case KeyEvent.KEYCODE_SYSRQ:
-                // Android defines this as SysRq/PrntScrn
-                translated = VK_PRINTSCREEN;
+            case KeyEvent.KEYCODE_SCREENSHOT:
+                // Android defines SYSRQ as SysRq/PrntScrn
+                translated = VK_SNAPSHOT;
                 break;
                 
             case KeyEvent.KEYCODE_TAB:
@@ -402,6 +438,11 @@ public class KeyboardTranslator implements InputManager.InputDeviceListener {
 
             case KeyEvent.KEYCODE_NUMPAD_DOT:
                 translated = 0x6E;
+                break;
+
+            // Pocketop: 본가 8974dcda
+            case KeyEvent.KEYCODE_PRINT:
+                translated = 0x2A;
                 break;
 
             default:

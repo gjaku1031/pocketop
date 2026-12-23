@@ -6,7 +6,6 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.SharedPreferences;
-import android.database.ContentObserver;
 import android.media.AudioManager;
 import android.os.Handler;
 import android.os.Looper;
@@ -23,6 +22,7 @@ import io.github.gjaku1031.pocketop.capability.Api;
 import io.github.gjaku1031.pocketop.door.DoorAuth;
 import io.github.gjaku1031.pocketop.input.KeyLocations;
 import io.github.gjaku1031.pocketop.input.KeyStroke;
+import io.github.gjaku1031.pocketop.pacesetter.Known;
 import io.github.gjaku1031.pocketop.pacesetter.MonitorPacesetter;
 import io.github.gjaku1031.pocketop.pacesetter.PhoneCommand;
 import io.github.gjaku1031.pocketop.pacesetter.WirelessDebugging;
@@ -302,12 +302,19 @@ public final class ShellInput {
      */
     public void typing(View field) { FieldHold.watch(field, up -> typing(field, up)); }
 
-    private final ContentObserver wirelessWatch = new ContentObserver(main) {
-        @Override public void onChange(boolean self) {
-            failed(null);   // 앞의 까닭은 바뀌기 전의 것이다
-            if (on() && WirelessDebugging.on(app)) main.postDelayed(() -> launch("무선 디버깅 켜짐", true), WIRELESS_MS);
-        }
-    };
+    private final Runnable wirelessWatch = this::wirelessChanged;
+
+    private void wirelessChanged() {
+        failed(null);   // 앞의 까닭은 바뀌기 전의 것이다
+        if (on() && WirelessDebugging.known(app) != Known.OFF) main.postDelayed(() -> launch("무선 디버깅 켜짐", true), WIRELESS_MS);
+    }
+
+    /**
+     * 셸에 다시 붙을 수 있게 됐다 (Wi-Fi 가 늦게 붙음, 메인 스레드): 켜 두었는데 상주에 붙어 있지 않으면 띄운다.
+     *
+     * @param why 로그에 적는 계기
+     */
+    public void shellBack(String why) { if (!residentAnswers()) launch(why, true); }
 
     /** 설정 '다른 앱을 열어도 모니터로' 가 바뀌었다 (설정 화면·명령·디버그, 메인 스레드). 켜면 상주를 띄워 붙고, 끄면 내린다 */
     public void switched() {
@@ -439,6 +446,13 @@ public final class ShellInput {
         }
     }
 
+    /**
+     * 이 길을 켜 두었고 모니터 화면이 떠 있는가: 폰에서 다른 앱을 써도 모니터에서 일을 이어 간다. 바뀌면 {@link #watchNotice} 로 알린다
+     *
+     * @return 그러면 참 (상주에 붙지 못했어도 참이다: 까닭은 {@link #failure})
+     */
+    public boolean alongside() { return where != HoldRule.Where.NONE; }
+
     /** 가는 곳이 바뀌었으면 알림 글을 고치고, 사용자가 바로 알아야 할 바뀜이면 짧은 토스트도 ({@link HoldRule#toast}) */
     private void tell() {
         HoldRule.Where now = rule.where(on() && !quitting, client.connected()), was = where;
@@ -465,6 +479,8 @@ public final class ShellInput {
             if (done.ran()) prefs.edit().remove(LEGACY_TOKEN).apply();
             // 스스로 끈 동안이면 켜서 다시 띄운다. 이미 떠 있는 상주에 붙으면 그쪽이 다시 보고 켜지 않는다
             else io.github.gjaku1031.pocketop.pacesetter.WirelessAutoOff.of(app).needShell("입력 상주 · " + why);
+            String died = done.ran() ? io.github.gjaku1031.pocketop.door.EarlyExit.of(done.out()) : null;
+            if (died != null) Log.w(TAG, why + ": 입력 상주를 " + died);
             String line = why + " → " + statusLine(done);
             String unable = !done.ran() ? done.why() : InputShell.running(done.out()) ? null : Texts.get(R.string.shell_input_not_started);
             main.post(() -> {
@@ -507,7 +523,7 @@ public final class ShellInput {
         main.removeCallbacks(retry);
         // 무선 디버깅을 쓰지 않기로 했으면 상주가 없다: 붙어 보지 않는다. 다시 쓰면 띄운 뒤 붙는다 (useChanged)
         if (!on() || quitting || link != null || !PocketopSettings.wirelessUse(app)) return;
-        link = new InputLink(() -> DoorAuth.readPort(InputDoor.PORT_FILE), new DoorAuth.App(signer, io.github.gjaku1031.pocketop.door.DoorKeys.residentKey(io.github.gjaku1031.pocketop.door.DoorKeys.pubFile(InputDoor.PORT_FILE))), main::post, events, ShellInput::raiseReader);
+        link = new InputLink(() -> DoorAuth.readPort(InputDoor.PORT_FILE), io.github.gjaku1031.pocketop.door.DoorKeys.appSide(signer, InputDoor.PORT_FILE), main::post, events, ShellInput::raiseReader);
         link.start();
     }
 

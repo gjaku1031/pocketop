@@ -60,13 +60,6 @@ public final class BatteryView extends View {
         invalidate();
     }
 
-    /**
-     * 지금 그리는 값.
-     *
-     * @return 마지막으로 {@link #set} 한 값 (처음에는 숨김)
-     */
-    public BatteryBadge badge() { return badge; }
-
     private float glyphW() { return badge.glyph() == BatteryBadge.Glyph.NONE ? 0 : glyph.measureText(badge.glyph().text) + glyphGap; }
 
     @Override protected void onMeasure(int w, int h) {

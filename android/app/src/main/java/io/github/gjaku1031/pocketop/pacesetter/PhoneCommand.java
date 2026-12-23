@@ -29,6 +29,14 @@ public final class PhoneCommand {
          * @return why 가 null 이면 true
          */
         public boolean ran() { return why == null; }
+
+        /**
+         * 출력의 끝쪽만 (상태 줄이 없을 때 까닭을 보이려고).
+         *
+         * @param n 줄 수
+         * @return 빈 줄이 아닌 마지막 n 줄을 한 줄로 이은 것
+         */
+        public String tail(int n) { return AdbCommands.tail(out, n); }
     }
 
     private PhoneCommand() { }
@@ -77,8 +85,7 @@ public final class PhoneCommand {
             if (!reached.ready()) {
                 // 모니터가 없으면 기준 화면 일꾼은 스스로 붙지 않는다: 여기서 본 거절을 알려야 다시 페어링하라는 알림이 뜬다
                 if (reached.rejected()) MonitorPacesetter.of(app).recheckPairing();
-                return new Result("", Texts.get(reached.rejected() ? R.string.shell_unpaired
-                        : reached.sawPort() ? R.string.shell_port_dropped : R.string.shell_no_port));
+                return new Result("", reached.rejected() ? Texts.get(R.string.shell_unpaired) : PhoneShell.unreached(app, reached));
             }
             String stop = lastCheck == null ? null : lastCheck.get();
             if (stop != null) return new Result("", stop);

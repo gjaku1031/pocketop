@@ -22,9 +22,14 @@ class PhoneWideNamesTest {
 
     @Test void 셸_폴더의_파일() {
         assertTrue(ConnectRaceMain.STATUS_FILE.getPath().startsWith(SHELL));
+        assertTrue(ConnectRaceMain.BACKOFF_MEMORY.getPath().startsWith(SHELL));
+        assertTrue(ConnectRaceMain.HELD_BACK_FILE.getPath().startsWith(SHELL));
         assertTrue(ClipDoor.PORT_FILE.startsWith(SHELL));
         assertTrue(InputDoor.PORT_FILE.startsWith(SHELL));
         assertTrue(io.github.gjaku1031.pocketop.shellworker.WorkerDoor.PORT_FILE.startsWith(SHELL));
+        assertTrue(io.github.gjaku1031.pocketop.door.ResidentLog.RACE.startsWith(SHELL));
+        assertTrue(io.github.gjaku1031.pocketop.door.ResidentLog.WORKER.startsWith(SHELL));
+        assertTrue(io.github.gjaku1031.pocketop.door.ResidentLog.INPUT.startsWith(SHELL));
     }
 
     @Test void 게스트가_붙는_소켓은_이름이_앱과_같다() throws IOException {

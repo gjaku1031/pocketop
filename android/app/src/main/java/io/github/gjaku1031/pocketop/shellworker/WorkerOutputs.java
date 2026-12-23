@@ -23,6 +23,11 @@ public final class WorkerOutputs {
     public static final String CHILD_SETTING = "settings_enable_monitor_phantom_procs", CHILD_MAX = "2147483647";
     public static final int ANDROID_12 = 31;
     private static final String CAP_HEAD = "pocketop-capability ";
+    /** 디버깅 설정 셋의 {@code Settings.Global} 열쇠 ({@code pacesetter.DebugFlag} 가 쓴다, ADR-0076) */
+    public static final String USB_SETTING = "adb_enabled", WIRELESS_SETTING = "adb_wifi_enabled", DEVELOPER_SETTING = "development_settings_enabled";
+    /** {@link #debugFlagsBlock} 의 줄 머리 */
+    public static final String DEBUG_HEAD = "pocketop-debug ";
+    static final List<String> DEBUG_SETTINGS = List.of(USB_SETTING, WIRELESS_SETTING, DEVELOPER_SETTING);
 
     private WorkerOutputs() { }
 
@@ -64,6 +69,24 @@ public final class WorkerOutputs {
                 put,
                 List.of(DEVICE_CONFIG, "get", "activity_manager", "max_phantom_processes"));
         return List.of(put, List.of(SETTINGS, "get", "global", CHILD_SETTING));
+    }
+
+    /**
+     * @param setting {@link #DEBUG_SETTINGS} 의 하나 (문으로 받은 글이 아니다)
+     * @return 그 전역 설정을 읽는 인자
+     */
+    static List<String> debugFlag(String setting) { return List.of(SETTINGS, "get", "global", setting); }
+
+    /**
+     * 디버깅 설정 셋을 읽은 글 ({@code pacesetter.FlagReading#parse} 가 읽는다).
+     *
+     * @param values {@link #DEBUG_SETTINGS} 차례대로 {@code settings get} 의 출력
+     * @return {@code pocketop-debug <열쇠>=<값>} 줄 셋
+     */
+    public static String debugFlagsBlock(List<String> values) {
+        StringBuilder b = new StringBuilder();
+        for (int i = 0; i < DEBUG_SETTINGS.size(); i++) b.append(DEBUG_HEAD).append(DEBUG_SETTINGS.get(i)).append('=').append(values.get(i).trim()).append('\n');
+        return b.toString();
     }
 
     /** @return DeX 설정을 읽는 인자 */

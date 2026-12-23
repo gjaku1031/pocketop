@@ -93,7 +93,9 @@ def scan(path, text):
         if HANGUL.search(keyed(value, value)):
             out.append((before.count("\n") + 1, value[1:-1]))
     rest.append(text[last:])
-    out += [(n, line.strip()) for n, line in enumerate("".join(rest).split("\n"), 1) if HANGUL.search(line)]
+    # 데스크탑 항목 파일(.desktop)의 Name[ko]=… 과 XML 의 <comment xml:lang="ko">…</comment> (따옴표 글은 위에서 빠졌다)도 짝이 있으면 두 언어다
+    pair = lambda m: "" if "<%s>" % m.group(1) in text else m.group()   # noqa: E731
+    out += [(n, line.strip()) for n, line in enumerate("".join(rest).split("\n"), 1) if HANGUL.search(re.sub(r"<(\w+) xml:lang=>[^<]*</\1>", pair, keyed(line, text)))]
     return sorted(out)
 
 
@@ -172,6 +174,10 @@ CASES = [
     ("heredoc", "a.sh", "cat <<T\n가\nT\n", ["가"]),
     ("데스크탑 항목", "a.sh", "printf 'Name=a\\nName[ko]=가\\nExec=x\\n'\n", []),
     ("짝이 없는 데스크탑 항목", "a.sh", "printf 'Name[ko]=가\\n'\n", ["Name[ko]=가\\n"]),
+    ("데스크탑 항목 파일", "a.desktop", "[Desktop Entry]\nName=a\nName[ko]=가\n", []),
+    ("짝이 없는 데스크탑 항목 파일", "a.desktop", "[Desktop Entry]\nName[ko]=가\n", ["Name[ko]=가"]),
+    ("XML 의 언어 짝", "a.xml", '<c>a</c>\n<c xml:lang="ko">가</c>\n', []),
+    ("짝이 없는 XML", "a.xml", '<c xml:lang="ko">가</c>\n', ["<c xml:lang=>가</c>"]),
     ("펄", "a", '#!/usr/bin/perl\nprint t("가", "a"); # 나\nprint "다";\n', ["다"]),
     ("파이썬", "a.py", '"""가"""\ndef f():\n    """나"""\n    print(t("다 %s", "c %s") % 1)  # 라\n    print("마")\n', ["마"]),
     ("파이썬 f-글", "a.py", 'print(f"가{1}")\n', ["가"]),

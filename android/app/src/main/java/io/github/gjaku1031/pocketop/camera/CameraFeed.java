@@ -1,9 +1,7 @@
 package io.github.gjaku1031.pocketop.camera;
 
 import android.content.Context;
-import android.net.LocalServerSocket;
 import android.net.LocalSocket;
-import android.net.LocalSocketAddress;
 import android.os.ParcelFileDescriptor;
 import android.system.ErrnoException;
 import android.system.Os;
@@ -11,12 +9,13 @@ import android.system.OsConstants;
 import android.system.StructTimeval;
 import android.util.Log;
 
+import io.github.gjaku1031.pocketop.guest.GuestSocket;
+import io.github.gjaku1031.pocketop.guest.LinuxRuntime;
 import io.github.gjaku1031.pocketop.media.MediaInUse;
 import io.github.gjaku1031.pocketop.media.BlockReasons;
 import io.github.gjaku1031.pocketop.media.MediaPermission;
 import io.github.gjaku1031.pocketop.text.NotShown;
 
-import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -33,7 +32,7 @@ import java.util.List;
  * <li>{@code off} → 카메라를 끄고 끝 머리(크기 0). 연결이 끊겨도 끈다.</li>
  * </ul>
  * 메인 프로세스({@code PocketopService})에서 돈다: '사용 중'({@link MediaInUse})이 메인 프로세스 값이다.
- * 폴더가 앱 전용(0700)이라 Pocketop 의 uid 만 붙지만 붙은 쪽 uid 를 한 번 더 본다 ({@code command.CommandSocket} 과 같다).
+ * 소켓을 열고 붙은 쪽의 uid 를 보는 것은 {@link GuestSocket} 이다 ({@code command.CommandSocket} 과 같다).
  */
 public final class CameraFeed {
     static final String TAG = "PocketopCamera";
@@ -55,9 +54,7 @@ public final class CameraFeed {
     }
 
     private final Context app;
-    private Thread thread;
-    /** 묶은 소켓. 닫히면 듣는 소켓의 파일 설명자도 닫히므로 쥐고 있는다 */
-    private LocalSocket bound;
+    private GuestSocket socket;
     /** 지금 찍는 연결 (한 번에 하나) */
     private Conn owner;
     private String lastDenied;
@@ -99,45 +96,15 @@ public final class CameraFeed {
         if (s != null) s.reselect();
     }
 
-    /** 카메라 소켓을 열고 받는 스레드를 띄운다 (메인 프로세스, {@code PocketopService}). 두 번째부터는 아무것도 하지 않는다. */
+    /**
+     * 카메라 소켓을 열고 받는다 (메인 프로세스, {@code PocketopService}). 두 번째부터는 아무것도 하지 않는다.
+     * 열지 못하면({@link #TAG} 의 "소켓을 열지 못함") 게스트의 웹캠 장치 {@code /dev/video0} 이 열리지 않는다.
+     */
     public synchronized void start() {
-        if (thread != null) return;
-        thread = new Thread(this::serve, "pocketop-camera-accept");
-        thread.setDaemon(true);
-        thread.start();
-    }
-
-    private void serve() {
+        if (socket != null) return;
         // 게스트 /run/pocketop 이 묶이는 앱 폴더 (마이크 mic.fifo 와 같은 자리)
-        File path = io.github.gjaku1031.pocketop.guest.LinuxRuntime.guestRun(SOCKET);
-        LocalServerSocket listen;
-        try {
-            File dir = path.getParentFile();
-            if (dir != null) dir.mkdirs();
-            // 지난 프로세스가 남긴 소켓 파일: 듣는 쪽이 없으니 지우고 새로 묶는다 (프로세스에 서버는 하나)
-            if (path.exists() && !path.delete()) throw new IOException("옛 소켓 파일을 지우지 못함");
-            LocalSocket s = bound = new LocalSocket(LocalSocket.SOCKET_STREAM);
-            s.bind(new LocalSocketAddress(path.getPath(), LocalSocketAddress.Namespace.FILESYSTEM));
-            listen = new LocalServerSocket(s.getFileDescriptor());
-        } catch (IOException e) {
-            Log.e(TAG, path + " 소켓을 열지 못함: 게스트 웹캠 장치가 열리지 않는다", e);
-            return;
-        }
-        Log.i(TAG, path + " 열림 (게스트 /run/pocketop/camera.sock, 웹캠 /dev/video0)");
-        while (true) {
-            LocalSocket s;
-            try {
-                s = listen.accept();
-            } catch (IOException e) {
-                // 받기가 계속 실패하면(소켓이 망가짐 등) 바로 다시 돌지 않게 잠깐 쉰다: 로그와 CPU 가 넘치지 않게 (GuestSocket 과 같다)
-                Log.w(TAG, "받기 실패: 1초 쉼", e);
-                try { Thread.sleep(1000); } catch (InterruptedException ie) { return; }
-                continue;
-            }
-            Thread t = new Thread(new Conn(s)::run, "pocketop-camera-conn");
-            t.setDaemon(true);
-            t.start();
-        }
+        socket = new GuestSocket(TAG, LinuxRuntime.guestRun(SOCKET), s -> new Conn(s).run());
+        socket.start();
     }
 
     /** 찍을 차례를 잡는다. 다른 연결이 찍는 중이면 false */
@@ -225,12 +192,8 @@ public final class CameraFeed {
         Conn(LocalSocket socket) { this.socket = socket; }
 
         void run() {
+            // 여기서 닫는다: 카메라를 끄기(off) 전에 (GuestSocket 이 또 닫아도 된다)
             try (LocalSocket s = socket) {
-                int uid = s.getPeerCredentials().getUid();
-                if (uid != android.os.Process.myUid()) {
-                    Log.w(TAG, "다른 uid(" + uid + ")의 연결을 끊음");
-                    return;
-                }
                 InputStream in = s.getInputStream();
                 OutputStream out = s.getOutputStream();
                 String line;

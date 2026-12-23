@@ -1,5 +1,6 @@
 package io.github.gjaku1031.pocketop.favourite;
 
+import android.content.Context;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
@@ -39,33 +40,42 @@ public final class AndroidFavouritePort implements FavouriteRuns.Port {
     /** 프로세스에 하나 ({@link #runs}) */
     private static FavouriteRuns runs;
 
+    /** 앱이 해 주는 일: 즐겨찾기는 폰 머리줄과 세션을 모른다 ({@code PocketopApp} 이 구현한다) */
+    public interface Host {
+        /**
+         * 폰 머리줄에 잠깐 경고한다. 메인 스레드에서 불린다. 세션이 없으면 보일 곳이 없으므로 버린다.
+         *
+         * @param text 앱의 언어로 된 글 (타일의 이름과 안 된 까닭)
+         */
+        void favouriteWarned(String text);
+    }
+
     /**
      * 즐겨찾기 타일이 우분투에서 하는 일. 처음 부를 때 만든다. 메인 스레드에서.
      *
+     * @param c 아무 Context (앱이 {@link Host} 를 구현한다)
      * @return 프로세스에 하나인 것. 실패 글은 폰 머리줄의 경고로 낸다
      */
-    public static AndroidFavouritePort get() {
-        if (shared == null) shared = new AndroidFavouritePort(AndroidFavouritePort::warn);
+    public static AndroidFavouritePort get(Context c) {
+        if (shared == null) {
+            Host host = (Host) c.getApplicationContext();
+            Handler main = new Handler(Looper.getMainLooper());
+            shared = new AndroidFavouritePort(text -> main.post(() -> host.favouriteWarned(text)));   // 아무 스레드에서 알린다
+        }
         return shared;
     }
 
     /**
      * 즐겨찾기 타일을 누른 뒤. 처음 부를 때 만든다. 메인 스레드에서.
      *
+     * @param c 아무 Context
      * @return 프로세스에 하나인 것
      */
-    public static FavouriteRuns runs() {
-        if (runs == null) runs = new FavouriteRuns(get());
+    public static FavouriteRuns runs(Context c) {
+        if (runs == null) runs = new FavouriteRuns(get(c));
         return runs;
     }
 
-    /** 폰 머리줄의 잠깐 경고. 아무 스레드에서. 화면이 뜬 적이 없으면(세션이 없으면) 보일 곳이 없다 */
-    private static void warn(String text) {
-        new Handler(Looper.getMainLooper()).post(() -> {
-            io.github.gjaku1031.pocketop.session.Session s = io.github.gjaku1031.pocketop.session.Session.ifMade();
-            if (s != null) s.headline().toast(io.github.gjaku1031.pocketop.headline.PhoneHeadline.Toast.WARN, text);
-        });
-    }
     private static final String TAG = "PocketopFavourite", SCRIPT = "/usr/local/lib/pocketop/pocketop-favourite.py";
     /** 돌린 명령과 그것이 낳은 프로세스의 표시 ({@link MarkedProcesses}) */
     private static final String MARK = "POCKETOP_FAVOURITE";
@@ -189,6 +199,7 @@ public final class AndroidFavouritePort implements FavouriteRuns.Port {
         all.add(0, SCRIPT);
         ProcessBuilder pb = LinuxRuntime.process("/usr/bin/python3", all.toArray(new String[0]));
         pb.redirectInput(new File("/dev/null"));
+        LinuxRuntime.bindPhoneFiles(pb.environment());   // 사용자가 정한 앱·명령이다: 터미널에서 돌린 것과 같게
         pb.environment().put("LANG", GuestLanguage.lang());
         pb.environment().put("XDG_RUNTIME_DIR", "/run/pocketop");
         pb.environment().put("POCKETOP_DESKTOP_UP", GuiService.desktopListening() ? "1" : "0");

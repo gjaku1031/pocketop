@@ -67,17 +67,26 @@ final class FavouriteDesk {
         return out;
     }
 
-    private FavouriteRuns runs() { return AndroidFavouritePort.runs(); }
+    private FavouriteRuns runs() { return AndroidFavouritePort.runs(act); }
+
+    /** 지금 저장된 목록 (부를 때마다 읽는다) */
+    private Favourites saved() { return Favourites.of(act.settings.favourites()); }
 
     // ================= 만들기 =================
     /** 홈의 빈칸을 눌렀다: 무엇을 만들지 고른다 */
     void add(int cell) {
-        if (act.settings.favourites().full()) { warn(Texts.get(R.string.favourite_full)); return; }
+        boolean phone = !PhoneScreenTiles.placedPhoneOutput(act.settings.tiles(HomeSlots.Area.HOME.when(act.settings.sideColumn())))
+                && pocketop.gather.state().desktopUsable();
+        if (saved().full() && !phone) { warn(Texts.get(R.string.favourite_full)); return; }
         Map<String, Runnable> what = new LinkedHashMap<>();
+        if (phone) what.put(Texts.get(R.string.home_phone_output), () -> placed(
+                PhoneScreenTiles.added(act.settings::tiles, act.settings.sideColumn(), pocketop.homeTiles(), PhoneScreenTiles.PHONE_OUTPUT, cell)));
+        if (saved().full()) { pocketop.ask(Texts.get(R.string.favourite_add), null, what); return; }
         what.put(Favourite.Kind.APP.label(), () -> addApp(cell));
         what.put(Favourite.Kind.KEYS.label(), () -> keys("", keys -> name(auto(Favourite.Kind.KEYS, keys), n -> create(cell, Favourite.Kind.KEYS, n, keys, ""))));
         what.put(Favourite.Kind.COMMAND.label(), () -> command("", c -> name(auto(Favourite.Kind.COMMAND, c), n -> create(cell, Favourite.Kind.COMMAND, n, c, ""))));
         if (!session.moonlight().pcs().isEmpty()) what.put(Favourite.Kind.PC.label(), () -> addPc(cell));
+        what.put(Favourite.Kind.PHONE_SCREEN.label(), () -> create(cell, Favourite.Kind.PHONE_SCREEN, Texts.get(R.string.phone_dark_tile), Favourite.TOGGLE, ""));
         pocketop.ask(Texts.get(R.string.favourite_add), null, what);
     }
 
@@ -85,7 +94,7 @@ final class FavouriteDesk {
     private void addApp(int cell) {
         pocketop.ask(Favourite.Kind.APP.label(), Texts.get(R.string.favourite_apps_loading), Map.of());
         int mine = pocketop.picks();
-        AndroidFavouritePort.get().apps((apps, why) -> {
+        AndroidFavouritePort.get(act).apps((apps, why) -> {
             if (act.isDestroyed() || pocketop.picks() != mine) return;
             if (apps == null || apps.isEmpty()) {
                 pocketop.ask(Favourite.Kind.APP.label(), why != null ? why : Texts.get(R.string.favourite_apps_none), Map.of());
@@ -111,7 +120,7 @@ final class FavouriteDesk {
     }
 
     private void create(int cell, Favourite.Kind kind, String name, String value, String picture) {
-        Favourites all = act.settings.favourites();
+        Favourites all = saved();
         Favourite f = new Favourite(all.next(), kind, name, value, "", picture);
         if (!f.valid() || all.full()) { warn(Texts.get(R.string.favourite_unusable)); return; }
         place(PhoneScreenTiles.added(act.settings::tiles, act.settings.sideColumn(), pocketop.homeTiles(), f.id(), cell));
@@ -124,11 +133,11 @@ final class FavouriteDesk {
      * 앱 타일은 앱 목록의 그림 없이 글자 아이콘으로 만든다.
      * @param kind  종류
      * @param name  이름. 빈 글이면 할 일에서 짓는다 (앱은 id, PC 는 PC 의 이름)
-     * @param value 앱은 데스크톱 항목 id, 단축키는 {@code Ctrl+Alt+T} 꼴, 명령은 셸 명령, PC 는 PC 의 이름이나 uuid
+     * @param value 앱은 데스크톱 항목 id, 단축키는 {@code Ctrl+Alt+T} 꼴, 명령은 셸 명령, PC 는 PC 의 이름이나 uuid, 폰 화면은 {@code toggle}
      * @return 만들 수 없는 이유 (앱의 언어). 만들었으면 null
      */
     String addFromCommand(Favourite.Kind kind, String name, String value) {
-        Favourites all = act.settings.favourites();
+        Favourites all = saved();
         if (all.full()) return Texts.get(R.string.favourite_full);
         String v = value.strip(), shown = null;
         switch (kind) {
@@ -140,6 +149,7 @@ final class FavouriteDesk {
                     if (p.uuid.equalsIgnoreCase(v) || p.name.equalsIgnoreCase(v)) { found = p.uuid; shown = p.name; }
                 v = found;
                 break;
+            case PHONE_SCREEN: shown = Texts.get(R.string.phone_dark_tile); break;
             default: shown = v; break;
         }
         if (v == null) return Texts.get(R.string.favourite_unusable);
@@ -158,7 +168,7 @@ final class FavouriteDesk {
      * @return 없는 타일이면 false
      */
     boolean removeById(String id) {
-        Favourite f = act.settings.favourites().find(id);
+        Favourite f = saved().find(id);
         if (f == null) return false;
         remove(f);
         return true;
@@ -179,15 +189,15 @@ final class FavouriteDesk {
     }
 
     private void change(Favourite to) {
-        Favourite was = act.settings.favourites().find(to.id());
+        Favourite was = saved().find(to.id());
         if (was == null || !to.valid()) return;
-        save(act.settings.favourites().replaced(to));
+        save(saved().replaced(to));
         if (!was.value().equals(to.value()) && !runs().running(to.id())) runs().forget(to.id());   // 앞의 할 일이 안 된 까닭이다
     }
 
     private void remove(Favourite f) {
         place(PhoneScreenTiles.removed(act.settings::tiles, f.id()));
-        save(act.settings.favourites().without(f.id()));
+        save(saved().without(f.id()));
         runs().forget(f.id());
         pocketop.dropTileIcon(f.id());
     }
@@ -218,10 +228,22 @@ final class FavouriteDesk {
         pocketop.dropTileIcon(f.id());
     }
 
+    /** 둘째 화면 타일을 홈에서 뺀다. 고른 아이콘 그림도 뗀다 */
+    void removePhoneOutput() {
+        placed(PhoneScreenTiles.removed(act.settings::tiles, PhoneScreenTiles.PHONE_OUTPUT));
+        pocketop.dropTileIcon(PhoneScreenTiles.PHONE_OUTPUT);
+    }
+
+    /** 자리를 적고 다시 그린다 (즐겨찾기 목록은 그대로) */
+    private void placed(Map<HomeSlots.Area, String> slots) {
+        place(slots);
+        SettingEffects.of(act).changed(PocketopSettings.HOME_TILES);
+    }
+
     private void place(Map<HomeSlots.Area, String> slots) { slots.forEach(act.settings::setTiles); }
 
     private void save(Favourites all) {
-        act.settings.setFavourites(all);
+        act.settings.setFavourites(all.save());
         SettingEffects.of(act).changed(PocketopSettings.FAVOURITES);   // 바뀜으로 다시 그린다 (자리도 같이 읽힌다)
     }
 
@@ -258,11 +280,11 @@ final class FavouriteDesk {
     // ================= 누르기 =================
     /** 만든 타일을 눌렀다. 그새 지워졌으면 아무 일 없다 */
     void press(String id) {
-        Favourite f = act.settings.favourites().find(id);
+        Favourite f = saved().find(id);
         if (f == null) return;
         PhoneScreenState s = pocketop.gather.state();
         String resting = PhoneScreenTiles.resting(f, s);
-        if (resting != null) { AndroidFavouritePort.get().tell(Texts.get(R.string.favourite_failed, f.name(), resting)); return; }
+        if (resting != null) { AndroidFavouritePort.get(act).tell(Texts.get(R.string.favourite_failed, f.name(), resting)); return; }
         switch (f.kind()) {
             case APP: open(f); break;
             case KEYS: strike(f, s); break;
@@ -271,6 +293,11 @@ final class FavouriteDesk {
                 else runs().command(f);
                 break;
             case PC: stream(f); break;
+            case PHONE_SCREEN: {
+                String no = PhoneDarkWords.flip(act);
+                if (no != null) warn(no);
+                break;
+            }
         }
     }
 

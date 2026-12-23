@@ -2,33 +2,24 @@
 # 훅 → 앱의 이름 찾기 소켓 → 답의 길 시험 (새 훅의 DNS, DroidDeck#4013 + pocketop/names.c + patches/pocketop-names.patch).
 # 앱의 소켓(GuestNames)은 names-test.c 의 흉내가 맡는다: 같은 glibc nscd 프로토콜 v2 를 훅 없이 받는다. 앱 쪽의 기한·묶기·다시 열기는
 # JVM 시험 GuestNameServerTest·GuestNameLookupsTest 가 본다.
-# 보는 것: 소켓이 없을 때 hosts·localhost 만 답하기, 답·없음·잠깐 실패·판이 다른 답, 끊는 상대, 느린 상대(훅의 기한 5초),
-# 큰 물음(키 1024 바이트, 주소 32개), gethostbyname, 소켓이 사라졌다 다시 열리기.
-# 임시 rootfs 는 ifaddrs-test.sh 와 같다.
+# 보는 것: 소켓이 없을 때 hosts(상류가 읽는다)·localhost(names.c)만 답하기, 답·없음·잠깐 실패·판이 다른 답, 끊는 상대, 느린 상대(훅의 기한 5초),
+# 큰 물음(키 1024 바이트, 주소 32개), gethostbyname, 소켓이 사라졌다 다시 열리기, 이름을 찾는 중의 fork.
+# 임시 rootfs 는 rootfs.sh 가 만든다.
 # usage: tools/hook-build/test/names-test.sh <libddnatv-hook.so>   (aarch64 리눅스, gcc)
 set -euo pipefail
-hook=$(realpath "${1:?libddnatv-hook.so}")
-here=$(cd "$(dirname "$0")" && pwd)
-[ "$(uname -m)" = aarch64 ] || { echo "aarch64 리눅스에서만 돈다 (지금: $(uname -m))" >&2; exit 1; }
-
-t=$(mktemp -d); server=
-cleanup() { [ -z "$server" ] || kill "$server" 2>/dev/null || true; rm -rf "$t"; }
-trap cleanup EXIT
-root=$t/root; lib=$root/usr/lib/aarch64-linux-gnu
-mkdir -p "$lib" "$root/usr/bin" "$root/tmp" "$root/etc" "$root/run/nscd"
-ln -s usr/lib "$root/lib"; ln -s usr/bin "$root/bin"
-cp -L /lib/ld-linux-aarch64.so.1 /lib/aarch64-linux-gnu/libc.so.6 "$lib/"
-cp "$hook" "$root/usr/lib/libddnatv-hook.so"
+# shellcheck source=tools/hook-build/test/rootfs.sh
+. "$(dirname "$0")/rootfs.sh"
+server=
+cleanup() { [ -z "$server" ] || kill "$server" 2>/dev/null; }
+make_root
+mkdir -p "$root/etc" "$root/run/nscd"
 printf '%s\n' '127.0.0.1 localhost' '::1 localhost ip6-localhost' '192.0.2.7 printer.example.com printer # 시험' > "$root/etc/hosts"
 gcc -O2 -o "$root/usr/bin/names-test" "$here/names-test.c"
+gcc -O2 -Wall -rdynamic -o "$root/usr/bin/names-fork-test" "$here/names-fork-test.c" -lpthread
 sock=$root/run/nscd/socket; log=$t/asked
 
-fail=0
-guest() { # 훅 아래에서 names-test <인자…>
-  env -i PATH=/usr/bin:/bin HOME=/root TMPDIR=/tmp DDNATV_ROOT="$root" DDNATV_REAL_EXE="$root/usr/bin/names-test" \
-    LD_PRELOAD="$root/usr/lib/libddnatv-hook.so" GLIBC_TUNABLES=glibc.pthread.rseq=0 \
-    "$lib/ld-linux-aarch64.so.1" --library-path "$lib" --argv0 names-test "$root/usr/bin/names-test" "$@" 2>&1
-}
+prog=names-test
+guest() { in_guest /usr/bin/$prog "$@" 2>&1; } # 훅 아래에서 $prog <인자…>
 start() { # 앱의 소켓 흉내를 띄운다 (훅 없이)
   rm -f "$sock"; : >> "$log"
   "$root/usr/bin/names-test" serve "$sock" "$log" > "$t/ready" & server=$!
@@ -60,6 +51,12 @@ mv "$root/etc/hosts" "$t/hosts"
 expect "hosts 가 없어도 localhost" "ok 127.0.0.1 ::1" gai localhost
 mv "$t/hosts" "$root/etc/hosts"
 
+echo "-- 다른 스레드가 이름을 찾는 중에 fork (names-fork-test.c, UPSTREAM.md U-22)"
+prog=names-fork-test
+got=$(guest localhost) && rc=0 || rc=1; verdict "자식도 이름을 찾는다" "$rc" "$got"
+got=$(guest localhost files) && rc=0 || rc=1; verdict "프로그램이 hosts 의 차례를 덮어썼을 때도 (getent -s files)" "$rc" "$got"
+prog=names-test
+
 echo "-- 소켓이 답할 때"
 start
 expect "답: IPv4 와 IPv6" "ok 192.0.2.10 2001:db8::10" gai hit.example.com
@@ -72,6 +69,11 @@ want=$(for i in $(seq 31); do echo "198.51.100.$i"; done; echo 2001:db8::20)
 expect "주소 32개 (훅의 한도)" "ok $(LC_ALL=C sort <<< "$want" | tr '\n' ' ' | sed 's/ $//')" gai many.example.com
 grep -qx 'type=14 len=16 nul=1' "$log" && rc=0 || rc=1
 verdict "물음의 꼴: GETAI(14), 이름 + NUL" "$rc" "$(cat "$log")"
+
+before=$(wc -l < "$log")
+expect "hosts 에 적은 이름은 소켓이 있어도 hosts 로 (DroidDeck#4466)" "ok 192.0.2.7" gai printer
+[ "$(wc -l < "$log")" = "$before" ] && rc=0 || rc=1
+verdict "그 이름은 소켓에 묻지 않는다" "$rc" "$(tail -3 "$log")"
 
 long=$(printf 'a%.0s' $(seq 1023))
 before=$(wc -l < "$log")
@@ -102,5 +104,4 @@ expect "같은 자리에 다시 열리면 다음 물음부터 답 (훅은 기억
 expect "다시 열린 뒤 없음도 그대로" "err EAI_NONAME" gai miss.example.com
 stop
 
-if [ "$fail" != 0 ]; then echo "names-test: 실패" >&2; exit 1; fi
-echo "names-test: 모두 통과"
+finish

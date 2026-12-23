@@ -73,6 +73,8 @@ public final class FakeStreamEngine implements MoonlightStream.Engine, Moonlight
         pcClipboard = to;
     }
 
+    @Override public String producerThrottling(Boolean on) { return "throttle " + on; }
+
     @Override public String frames() { return "가짜 프레임 흐름"; }
 
     /** log 에서 PC 로 보낸 입력을 뺀 것: 붙고 끊는 순서만 보는 테스트가 쓴다 */
@@ -223,8 +225,6 @@ public final class FakeStreamEngine implements MoonlightStream.Engine, Moonlight
         return null;
     }
 
-    @Override public void erase() { log.add("erase"); }
-    @Override public void clear() { pc = null; values.clear(); }
     @Override public StreamPc lastPc() { return pc; }
     @Override public void savePc(StreamPc p) { pc = p; }
     @Override public void removePc(String uuid) { if (pc != null && pc.uuid.equals(uuid)) pc = null; }

@@ -37,3 +37,15 @@ android/app/src/main/java/io/github/gjaku1031/pocketop/guest/GuestNameProtocol.j
 android/app/src/main/java/io/github/gjaku1031/pocketop/shellworker/WorkerDoor.java: return new Reply(true, 0, "", "답이 끊김 (" + e.getClass().getSimpleName() + ")");
 # 같은 까닭: 닿지 못한 까닭은 셸 길로 갈 때 로그로만
 android/app/src/main/java/io/github/gjaku1031/pocketop/shellworker/WorkerDoor.java: return Reply.unreached("닿지 못함 (" + e.getClass().getSimpleName() + ")");
+# 폰 클립보드 지켜보기(ADR-0079)가 끝난 까닭. 로그(PocketopClip·PocketopConnectRace) 한 줄로만 가고, 화면에는 ClipAway.State 의 글이 나온다
+android/app/src/main/java/io/github/gjaku1031/pocketop/clip/ShellClipWatch.java: return new ClipDoor.WatchEnd(false, "상주에 닿지 못함 (" + e.getClass().getSimpleName() + ")");
+# 위와 같다 (셸 uid 상주의 로그 한 줄)
+android/app/src/main/java/io/github/gjaku1031/pocketop/connectrace/ClipWatch.java: return "끊김 (" + e.getClass().getSimpleName() + ")";
+# 위와 같다 (상주의 로그, 앱은 로그로만)
+android/app/src/main/java/io/github/gjaku1031/pocketop/connectrace/ShellClipboard.java: return "클립보드 " + what + "가 안 됨 (" + c.getClass().getSimpleName() + ")";
+# 셸 상주의 기록 파일 (door.ResidentLog): 문제 보고의 로그로만 간다. 예외의 종류만 적고 글은 적지 않는다
+android/app/src/main/java/io/github/gjaku1031/pocketop/door/ResidentMain.java: record.add("예외로 끝남: " + t.getClass().getName());
+# 위와 같다
+android/app/src/main/java/io/github/gjaku1031/pocketop/shellworker/ShellWorkerMain.java: record.add("문: 연결 하나 실패 (" + e.getClass().getSimpleName() + ")");
+# 패널 전원을 바꾸는 짧은 프로세스의 표준 출력. 부모(지킴이·상주, 셸 uid)가 읽어 로그에만 적는다
+android/app/src/main/java/io/github/gjaku1031/pocketop/panel/PanelPowerMain.java: System.out.println("실패: " + c.getClass().getSimpleName() + " " + c.getMessage());

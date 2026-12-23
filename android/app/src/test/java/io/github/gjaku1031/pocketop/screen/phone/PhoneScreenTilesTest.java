@@ -408,4 +408,20 @@ class PhoneScreenTilesTest {
         assertEquals("phoneterm,ubuntu,notices,settings,pocketopquit,,,,fav:2", stored.get(HomeSlots.Area.HOME));
         assertEquals("phoneterm,ubuntu,notices,settings,pocketopquit,,,,,,fav:2", stored.get(HomeSlots.Area.HOME_WIDE));
     }
+
+    @Test void 둘째_화면_타일은_사람이_넣었을_때만_선다() {
+        java.util.function.Predicate<List<TileGrid.Tile>> has = ts -> ts.stream().anyMatch(t -> t.id.equals(PhoneScreenTiles.PHONE_OUTPUT));
+        List<TileGrid.Tile> shown = tiles(new PhoneScreenState.Builder()).home();
+        assertFalse(has.test(shown), "처음 배치에 없다");
+        assertFalse(has.test(tiles(new PhoneScreenState.Builder().homeTiles("phoneterm,ubuntu,notices,settings,pocketopquit")).home()), "쓰던 홈에 끼어들지 않는다");
+
+        String saved = PhoneScreenTiles.added(a -> "", true, shown, PhoneScreenTiles.PHONE_OUTPUT, 6).get(HomeSlots.Area.HOME);
+        assertTrue(PhoneScreenTiles.placedPhoneOutput(saved));
+        TileGrid.Tile t = tiles(new PhoneScreenState.Builder().homeTiles(saved)).home().get(6);
+        assertEquals(PhoneScreenTiles.PHONE_OUTPUT, t.id);
+        assertEquals(PhoneScreenTiles.Action.Kind.PHONE_OUTPUT, new PhoneScreenTiles().press(t).kind());
+
+        String gone = PhoneScreenTiles.removed(a -> a == HomeSlots.Area.HOME ? saved : "", PhoneScreenTiles.PHONE_OUTPUT).get(HomeSlots.Area.HOME);
+        assertFalse(PhoneScreenTiles.placedPhoneOutput(gone));
+    }
 }

@@ -15,6 +15,7 @@ import subprocess
 import sys
 import tarfile
 import tempfile
+import threading
 import unittest
 
 sys.dont_write_bytecode = True
@@ -286,12 +287,41 @@ class Wrapper(unittest.TestCase):
     def test_two_at_once_prepare_once(self):
         """둘이 같이 처음 불려도 하나만 맞추고, 다른 것은 기다렸다가 띄운다"""
         env = dict(self.env, FAKE_SLOW="1")
-        ps = [subprocess.Popen([WINE + "/wine", name], env=env, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        ps = [subprocess.Popen([WINE + "/wine", name], env=env, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
               for name in ("one", "two")]
-        self.assertEqual([0, 0], [p.wait(60) for p in ps])
+        said = [p.communicate(timeout=60)[1] for p in ps]
+        self.assertEqual([0, 0], [p.returncode for p in ps], "\n".join(said))
         args = [c["args"][0] for c in self.calls()]
         self.assertEqual(1, args.count("wineboot"))
         self.assertEqual(["one", "two"], sorted(a for a in args if a in ("one", "two")))
+
+    def test_fex_cache_at_once(self):
+        """여럿이 같이 번역 캐시를 FEX 의 판에 맞춰도 하나만 비운다: 아무도 죽지 않고, 먼저 뜬 프로그램이 남긴 캐시를 늦은 것이 지우지 않는다"""
+        n = 8
+        for turn in range(40):
+            prefix = "%s/p%d" % (self.d, turn)
+            cache = prefix + "/drive_c/users/root/AppData/Local/fex-emu/DiskCache"
+            os.makedirs(cache)
+            with open(cache + "/old", "w") as f:
+                f.write("다른 판의 FEX 가 남긴 것")
+            gate, lost = threading.Barrier(n), []
+
+            def go(i):
+                gate.wait()
+                try:
+                    wrapper.fex_cache(prefix)
+                    os.makedirs(cache, exist_ok=True)   # 감싸개가 프로그램이 되어 캐시를 남긴다
+                    with open("%s/%d" % (cache, i), "w"):
+                        pass
+                except OSError as e:
+                    lost.append(e)
+            ts = [threading.Thread(target=go, args=(i,)) for i in range(n)]
+            for t in ts:
+                t.start()
+            for t in ts:
+                t.join()
+            self.assertEqual([], lost)
+            self.assertEqual([str(i) for i in range(n)], sorted(os.listdir(cache)))
 
     def test_environment(self):
         """Pocketop 의 설정을 입히되 사람이 준 값은 그대로. X11 로는 그리지 않는다"""
@@ -692,6 +722,65 @@ class Switch(unittest.TestCase):
         with open(self.d + "/state/wine-installed") as f:
             self.assertEqual("11.16~resolute+pocketop1\n", f.read())
         self.assertTrue(os.path.exists(self.d + "/state/wine-packages"), "끌 때 지울 것을 적는다")
+
+    def archive(self, *names):
+        """우분투 저장소의 흉내: 그 이름의 빈 패키지만 있다. FAKE_NET/offline 이 있으면 apt-get update 가 실패한다 (망이 끊김)"""
+        repo, net = self.d + "/archive", self.env["FAKE_NET"]
+        os.makedirs(repo + "/lists/partial")
+        with open(repo + "/Packages", "w") as index:
+            for n in names:
+                path = shutil.move(deb(self, self.d, n, install=False), repo)
+                with open(path, "rb") as f:
+                    data = f.read()
+                control = subprocess.run(["dpkg-deb", "-f", path], stdout=subprocess.PIPE, text=True, check=True).stdout
+                index.write("%sFilename: ./%s.deb\nSize: %d\nSHA256: %s\n\n" % (control, n, len(data), hashlib.sha256(data).hexdigest()))
+        with open(repo + "/sources.list", "w") as f:
+            f.write("deb [trusted=yes] file:%s ./\n" % repo)
+        with open(repo + "/apt.conf", "w") as f:
+            f.write('Dir::Etc::sourcelist "%s/sources.list";\nDir::Etc::sourceparts "-";\nDir::State::lists "%s/lists";\n' % (repo, repo))
+        fake = self.d + "/fakebin/apt-get"
+        with open(fake, "w") as f:
+            f.write('#!/bin/sh\n[ "$1" != update ] || [ ! -e "$FAKE_NET/offline" ] || exit 100\nexec /usr/bin/apt-get "$@"\n')
+        os.chmod(fake, 0o755)
+        self.env.update(APT_CONFIG=repo + "/apt.conf", POCKETOP_WINE_APT=" ".join(["pkt-wine-dep", *names]))
+        return net + "/offline"
+
+    def test_finish_with_a_missing_package_fails_and_goes_on_later(self):
+        """망이 끊겨 필요한 패키지를 깔지 못했으면 준비됐다고 하지 않는다: 빠진 이름을 말하고 1 로 끝나며, 감싸개·번역기 표시가 없어 앱이 다시 한다.
+        망이 돌아온 뒤 다시 돌리면 이어서 끝나고, 다 깔려 있으면 망이 없어도 된다"""
+        net, fex = self.old_phone()
+        shutil.copy(fex, net + "/" + LAUNCHPAD.replace("/", "_"))
+        offline = self.archive("pkt-wine-late")
+        with open(offline, "w"):
+            pass
+        r = self.run_("pocketop-wine-install", "--finish")
+        self.assertEqual(1, r.returncode, r.stdout)   # 3 이면 앱이 이 판에서 다시 하지 않는다
+        self.assertIn("설치하지 못한 패키지: pkt-wine-late.", r.stdout)
+        self.assertNotIn("Windows 프로그램 준비됨", r.stdout)
+        self.assertFalse(os.path.lexists(self.env["POCKETOP_WINE_LINK"]))
+        self.assertEqual(["wine-installed", "wine-packages"], sorted(os.listdir(self.d + "/state")), "전부터 있던 켜짐 표시만 남는다")
+        os.unlink(offline)
+        r = self.run_("pocketop-wine-install", "--finish")
+        self.assertEqual(0, r.returncode, r.stdout)
+        self.assertEqual(("installed", "installed"), (status("pkt-wine-late"), status("fex-emu-wine")))
+        self.assertEqual([LAUNCHPAD], self.asked(), "앞서 깐 FEX 는 다시 받지 않는다")
+        self.assertTrue(os.path.islink(self.env["POCKETOP_WINE_LINK"]))
+        with open(offline, "w"):
+            pass
+        r = self.run_("pocketop-wine-install", "--finish")
+        self.assertEqual(0, r.returncode, r.stdout)
+
+    def test_install_with_missing_packages_leaves_no_mark(self):
+        """처음부터 깔 때도 같다: 우분투 패키지나 번역기가 빠졌으면 켜짐 표시를 남기지 않는다"""
+        self.old_phone()
+        with open(self.archive("pkt-wine-late"), "w"):
+            pass
+        subprocess.run(["dpkg", "--purge", "hangover-libwow64fex"], check=True, stdout=subprocess.DEVNULL)
+        r = self.run_("pocketop-wine-install")
+        self.assertEqual(1, r.returncode, r.stdout)
+        self.assertIn("설치하지 못한 패키지: hangover-libwow64fex pkt-wine-late.", r.stdout)
+        self.assertEqual(["wine-packages"], os.listdir(self.d + "/state"))
+        self.assertFalse(os.path.lexists(self.env["POCKETOP_WINE_LINK"]))
 
     def test_finish_keeps_hangover_fex_when_fex_is_gone(self):
         """FEX 를 어디서도 받지 못하면(주소가 사라짐) 실패하지 않고 Hangover 의 FEX 로 둔다. 해시가 다른 것은 깔지 않는다"""

@@ -125,14 +125,20 @@ final class LocalAdbd {
      */
     static final class Rest {
         static final long FIRST_MS = 4_000, MAX_MS = 5 * 60_000;
+        private final long maxMs;
         private long until = Long.MIN_VALUE, next = FIRST_MS;
+
+        Rest() { this(MAX_MS); }
+
+        /** maxMs = 쉬는 시간의 끝 값 (셸에 붙어 보기는 더 길게 쉰다, {@link ShellTries}) */
+        Rest(long maxMs) { this.maxMs = maxMs; }
 
         boolean over(long nowMs) { return nowMs >= until; }
 
         void scanned(boolean found, long nowMs) {
             if (found) { until = Long.MIN_VALUE; next = FIRST_MS; return; }
             until = nowMs + next;
-            next = Math.min(MAX_MS, next * 2);
+            next = Math.min(maxMs, next * 2);
         }
     }
 }

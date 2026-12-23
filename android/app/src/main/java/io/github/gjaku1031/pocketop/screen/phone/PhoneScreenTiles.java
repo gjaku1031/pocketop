@@ -34,6 +34,10 @@ public final class PhoneScreenTiles {
             I_MIC_OFF = MediaInUse.glyph(MediaInUse.Kind.MIC, true);
     public static final String I_UBUNTU = "\uf31b", I_MOON = "\uf11b",
             I_HOME = "\uf015", I_MOUSE = "\uf245", I_KEYBOARD = "\uf11c";
+    /** 폰 출력(둘째 화면) 타일의 id */
+    static final String PHONE_OUTPUT = "phoneoutput";
+    /** 폰 출력 타일 (겹친 화면 둘) */
+    static final String I_PHONE_OUTPUT = "\uf24d";
     /** 알림 타일: nf-fa-bell */
     static final String I_BELL = "\uf0f3";
     /** 설정 타일: nf-fa-gear */
@@ -114,6 +118,14 @@ public final class PhoneScreenTiles {
         return out;
     }
 
+    /**
+     * 둘째 화면 타일을 홈에 넣었는지.
+     *
+     * @param saved 저장된 홈의 자리 ({@link HomeSlots#save})
+     * @return 자리가 있으면 true
+     */
+    static boolean placedPhoneOutput(String saved) { return java.util.Arrays.asList(saved.split(",")).contains(PHONE_OUTPUT); }
+
     /** 사람이 아이콘 이미지를 고른 홈 타일에 그 그림의 이름을 단다 (사용자 12-15). 빈칸은 그대로 */
     static List<TileGrid.Tile> imaged(List<TileGrid.Tile> tiles, io.github.gjaku1031.pocketop.settings.TileIcons icons) {
         if (icons.isEmpty()) return tiles;
@@ -161,6 +173,13 @@ public final class PhoneScreenTiles {
         else if (s.desktopFailed) { t.sub = Texts.get(R.string.home_desktop_failed); t.alert = true; }   // 모니터의 '멈췄어요' 안내와 같은 할 일
         else if (s.desktopLimit.gate() != ChildProcessLimit.Gate.OPEN) t.sub = limitSub(s.desktopLimit);   // 알리기만 한다: 이미 깐 데스크탑은 그대로 열린다 (결정 69)
         hs.add(t);
+        // 둘째 화면 타일은 사람이 홈의 빈칸을 눌러 넣은 것만 선다 (FavouriteDesk.add): 쓰던 사람의 홈에 저절로 끼어들지 않는다
+        if (placedPhoneOutput(s.homeTiles)) {
+            t = new TileGrid.Tile(PHONE_OUTPUT, I_PHONE_OUTPUT, Texts.get(R.string.home_phone_output));
+            t.dim = !s.desktopUsable();
+            t.sub = Texts.get(t.dim ? R.string.favourite_desktop_missing : R.string.home_phone_output_sub);
+            hs.add(t);
+        }
         if (s.moonLabel != null) { t = new TileGrid.Tile(PocketopSettings.STREAMING_TILE, I_MOON, Texts.get(R.string.home_moonlight)); t.sub = s.moonLabel; t.on = s.app == MonitorApp.MOONLIGHT; hs.add(t); }   // 누르면 모니터에 띄우고 폰은 문라이트 페이지
         // 종료 타일 (사용자 12-09). 데스크탑 페이지의 '데스크탑 끄기'(같은 아이콘)와
         // 빨간색으로 가른다. 누르면 확인 없이 Pocketop 을 통째로 끈다 (PocketopQuit). 우분투가 없어도 끌 수 있다
@@ -194,6 +213,9 @@ public final class PhoneScreenTiles {
             t.sub = f.value();
         } else if (f.kind() == Favourite.Kind.PC) {
             t.sub = Texts.get(R.string.home_moonlight);
+        } else if (f.kind() == Favourite.Kind.PHONE_SCREEN && s.mine.phoneDark() != null) {
+            t.sub = s.mine.phoneDark();
+            t.on = true;
         }
         return t;
     }
@@ -329,7 +351,7 @@ public final class PhoneScreenTiles {
      * 고르기({@link Kind#PICK})는 설정 {@code key} 에 {@code value} 를 저장하고 설정 반영 표를 부른다. 즐겨찾기는 {@code key} 가 타일의 id 다
      */
     record Action(Kind kind, Page page, MonitorApp app, String key, String value) {
-        enum Kind { NONE, PAGE, OPEN_APP, PHONE_TERMINAL, MOUSE, KEYBOARD, PICK, NOTICES, UBUNTU_SETTINGS, QUIT_DESKTOP, QUIT_POCKETOP, /** 쓰는 사람이 만든 타일 ({@link FavouriteDesk}) */ FAVOURITE }
+        enum Kind { NONE, PAGE, OPEN_APP, PHONE_TERMINAL, MOUSE, KEYBOARD, /** 폰 출력 켜고 끄기 */ PHONE_OUTPUT, PICK, NOTICES, UBUNTU_SETTINGS, QUIT_DESKTOP, QUIT_POCKETOP, /** 쓰는 사람이 만든 타일 ({@link FavouriteDesk}) */ FAVOURITE }
 
         /** 아무 일 없음 (모르는 타일) */
         static final Action NONE = of(Kind.NONE);
@@ -356,6 +378,7 @@ public final class PhoneScreenTiles {
             case "camera": return Action.page(Page.CAMERA);
             case "settings": return Action.page(Page.SETTINGS);
             case "home": return Action.page(Page.HOME);   // 폰 페이지만: 모니터 앱은 그대로 (대기 화면 없음)
+            case PHONE_OUTPUT: return Action.of(Action.Kind.PHONE_OUTPUT);
             case "mouse": return Action.of(Action.Kind.MOUSE);
             case "keyboard": return Action.of(Action.Kind.KEYBOARD);
             case "camera:landscape": return Action.pick(PocketopSettings.CAMERA_ORIENTATION, "landscape");

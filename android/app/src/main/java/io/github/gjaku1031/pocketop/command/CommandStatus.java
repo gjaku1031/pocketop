@@ -3,7 +3,6 @@ package io.github.gjaku1031.pocketop.command;
 import io.github.gjaku1031.pocketop.R;
 import io.github.gjaku1031.pocketop.text.Texts;
 
-import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -82,15 +81,6 @@ public final class CommandStatus {
     static void setLastJob(java.util.function.Supplier<String> line) {
         lastJob = line;
         changed();
-    }
-
-    /** 시험용: 기다리는 일들 */
-    static List<String> waits() {
-        synchronized (waits) {
-            List<String> out = new ArrayList<>();
-            for (java.util.function.Supplier<String> w : waits.values()) out.add(w.get());
-            return out;
-        }
     }
 
     private static void changed() { for (Runnable r : observers) r.run(); }

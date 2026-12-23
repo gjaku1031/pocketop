@@ -17,7 +17,7 @@ import java.util.Set;
  * 설정 화면에 보일 항목은 {@code SettingsPage} 가 고른다.
  * 새 설정 추가: 키 상수 + ITEMS 에 Slider/Choice 한 줄 + 설정 반영 표({@link SettingEffects})에 할 일 한 줄 (화면 없이 / 화면이 있으면).
  * 값을 바꾸는 길(명령·폰 타일·디버그)은 저장한 뒤 {@link SettingEffects#changed} 를 부른다.
- * 그 꼴에 맞지 않는 설정(예: MACHINES 의 머신 목록)은 전용 읽기·쓰기 메서드를 둔다.
+ * 그 꼴에 맞지 않는 설정(예: {@link #termTheme} 의 색 테마)은 전용 읽기·쓰기 메서드를 둔다.
  */
 public final class PocketopSettings {
     public static final String CURSOR_SCALE = "cursorScale", MOUSE_SPEED = "mouseSpeed",
@@ -61,7 +61,7 @@ public final class PocketopSettings {
     public static final int MONITOR_HZ_OFF = 60;
     /** 폰 터미널의 글자 크기 (ITEMS 의 슬라이더, Ctrl + / − / 0 으로도) */
     public static final String PHONE_TEXT_SIZE = "phoneTextSize";
-    /** 터미널 색 테마 이름: 들어 있는 테마({@code terminal.TermTheme#BUILT_IN}) 가운데 하나 (ITEMS 밖) */
+    /** 터미널 색 테마 이름: 들어 있는 테마({@link TermTheme#BUILT_IN}) 가운데 하나 (ITEMS 밖) */
     public static final String TERM_THEME = "termTheme";
     /** 앱 글과 게스트 {@code LANG} 의 언어 "auto"(기기 따라)·"en"·"ko", 폰 화면 배경색 ({@code ui.Palette#pocketop}) */
     public static final String LANGUAGE = "language", PHONE_COLOR = "phoneColor";
@@ -85,16 +85,24 @@ public final class PocketopSettings {
      */
     public static final String SHELL_INPUT = "shellInput";
     /**
+     * 우분투에서 폰 파일 쓰기 ({@code phonefiles.PhoneFiles}). 기본 끔. 켜짐은 이 값이 on 이고 안드로이드의 저장소 권한도 있을 때다:
+     * 읽는 쪽은 이 값만 보지 말고 {@code PhoneFiles.on} 을 부른다. 명령으로 켜는 것은 {@code phone-files on} 뿐이다 ({@link AskToTurnOn})
+     */
+    public static final String PHONE_FILES = "phoneFiles";
+    /**
+     * 우분투 영상의 하드웨어 해독 "on"/"off" (ADR-0085, 기본 끔). 확인한 기기에서만 켜진다: 읽는 쪽은 {@code guest.VideoDecode.on} 을 부른다
+     */
+    public static final String VIDEO_DECODE = "videoDecode";
+    /**
      * 셸 상주가 다 살아 있으면 무선 디버깅을 스스로 끈다 ({@code pacesetter.WirelessAutoOff}, PRD 결정 131). USB 디버깅이 켜진 폰에서만.
      * 기본 켬이고 화면에 줄이 없다: 끄는 것은 명령 {@code settings set wirelessAutoOff off} 뿐이다 (adb 로 디버깅하는 개발자, 등급은 개발자 옵션).
      * 값을 저장한 적 없는 폰은 기본값을 따르고, 저장한 폰은 그 값을 따른다
      */
     public static final String WIRELESS_AUTO_OFF = "wirelessAutoOff";
     /**
-     * 폰 화면의 색({@code ui.PocketopColors#write} 의 글)과 글꼴의 이름. ITEMS 에 없다.
-     * 바탕색은 사람이 고르는 {@link #PHONE_COLOR} 하나이고, 거기에는 직접 고른 {@code #rrggbb} 도 든다 ({@link BackgroundColor})
+     * 폰 화면 저절로 끄기: 모니터가 붙어 있고 폰을 이만큼 만지지 않으면 폰 화면만 끈다. "off"(기본)·"1"·"5" 분 ({@code phonescreen.PhoneDark})
      */
-    public static final String PHONE_COLORS = "phoneColors", PHONE_FONT = "phoneFont";
+    public static final String PHONE_SCREEN_OFF = "phoneScreenOff";
     /**
      * 이것이 안 되면 뜻이 없는 설정 (설정 → 기기 능력). 기반의 능력표({@code capability})는 설정을 모르므로 이쪽이 잇는다.
      *
@@ -104,14 +112,13 @@ public final class PocketopSettings {
     public static io.github.gjaku1031.pocketop.capability.Capability needs(String key) {
         if (PACESETTER.equals(key)) return io.github.gjaku1031.pocketop.capability.Capability.MONITOR_PACING;
         if (MONITOR_HZ.equals(key)) return io.github.gjaku1031.pocketop.capability.Capability.PLUG_HZ;
+        if (VIDEO_DECODE.equals(key)) return io.github.gjaku1031.pocketop.capability.Capability.VIDEO_DECODE;
         return null;
     }
 
     /** {@link #PHONE_COLOR} 에 들 수 있는 {@code #rrggbb} 꼴 (색으로 푸는 것은 {@link BackgroundColor#parse}) */
     public static final String HEX_COLOR = "#[0-9a-fA-F]{6}";
 
-    /** @param s 넣으려는 값 · @return {@link #HEX_COLOR} 꼴인지 (null 이면 아니다) */
-    private static boolean hexColor(String s) { return s != null && s.matches(HEX_COLOR); }
     /** 홈 타일의 자리 ({@link HomeSlots}). ITEMS 에 없다: 폰에서 끌어서 바꾼다. 없으면 처음 배치 */
     public static final String HOME_TILES = "homeTiles";
     /** 데스크탑 페이지 타일의 자리. 홈과 같은 규칙이다 ({@link HomeSlots.Area}) */
@@ -125,11 +132,12 @@ public final class PocketopSettings {
     /**
      * 없앤 기능의 설정 열쇠 (ADR-0069): 확장을 막거나 알림을 끈 목록, 확장들의 배경 차례, 위젯 배치와 위젯 묶음의 기록,
      * 크래시 자동 보고의 동의 {@code crashReports}, 폰 터미널의 가져온 색 테마 {@code termThemes}·줄 간격·글자 폭·커서 모양과 깜박임 (0.6.0 에서 없앰, 결정 114),
-     * 폰 화면의 배경 사진 {@code phoneWallpaper} (0.6.0 에서 없앰, 사용자 12-20: 그림의 사본은 {@link RetiredAppFiles} 가 지운다). 앱이 열 때마다 지우고
+     * 폰 화면의 배경 사진 {@code phoneWallpaper} (0.6.0 에서 없앰, 사용자 12-20: 그림의 사본은 {@link RetiredAppFiles} 가 지운다),
+     * 확장 테마가 적던 폰 화면의 색 {@code phoneColors}·글꼴 {@code phoneFont} (되돌릴 화면이 없어 0.7.0 에서 기본 모습으로. 배경색 {@link #PHONE_COLOR} 는 남는다). 앱이 열 때마다 지우고
      * ({@link #dropRetired}), 내보내지도 가져오지도 않는다 ({@link #portable}). 옛 백업을 복원해도 다음에 열 때 지운다
      */
     static final Set<String> RETIRED = Set.of("extensionsBlocked", "extensionsMuted", "extensionTargetsMuted", "phoneWallpapers", "widgets", "widgetPresets",
-            "crashReports", "termThemes", "lineHeight", "cellWidth", "cursorShape", "cursorBlink", "phoneWallpaper");
+            "crashReports", "termThemes", "lineHeight", "cellWidth", "cursorShape", "cursorBlink", "phoneWallpaper", "phoneColors", "phoneFont");
 
     /**
      * 없앤 기능의 값: 가져온 글꼴을 고른 {@link #TERM_FONT} "file", 가져온 테마를 고른 {@link #TERM_THEME}. 열쇠는 남고 값만 기본으로 돌아간다
@@ -140,7 +148,7 @@ public final class PocketopSettings {
      */
     static boolean retiredValue(String key, Object v) {
         if (key.equals(TERM_FONT)) return "file".equals(v);
-        if (key.equals(TERM_THEME)) return !(v instanceof String) || !io.github.gjaku1031.pocketop.terminal.TermTheme.builtIn((String) v);
+        if (key.equals(TERM_THEME)) return !(v instanceof String) || !TermTheme.builtIn((String) v);
         return false;
     }
     /**
@@ -249,6 +257,8 @@ public final class PocketopSettings {
             new Choice(PACESETTER, R.string.setting_pacesetter, new String[]{"on", "off"}, new Object[]{R.string.setting_on, R.string.setting_off}, "on"),
             new Choice(MONITOR_HZ, R.string.setting_monitor_hz, new String[]{"60", "120", "144"},
                     new Object[]{R.string.setting_hz_60, "120Hz", "144Hz"}, "120", MONITOR_HZ_MIN, MONITOR_HZ_MAX),
+            new Choice(PHONE_SCREEN_OFF, R.string.setting_phone_screen_off, new String[]{"off", "1", "5"},
+                    new Object[]{R.string.setting_off, R.string.setting_minute_1, R.string.setting_minute_5}, "off"),
             new Choice(CAMERA_FACING, R.string.setting_camera, new String[]{"front", "back", "off"},
                     new Object[]{R.string.setting_camera_front, R.string.setting_camera_back, R.string.setting_camera_off}, "front"),
             new Choice(CAMERA_ORIENTATION, R.string.setting_camera_orientation, new String[]{"landscape", "portrait"},
@@ -260,6 +270,8 @@ public final class PocketopSettings {
             new Choice(LANGUAGE, R.string.settings_language, new String[]{"auto", "en", "ko"},
                     new Object[]{R.string.settings_language_auto, Locale.ENGLISH.getDisplayLanguage(Locale.ENGLISH), Locale.KOREAN.getDisplayLanguage(Locale.KOREAN)}, "auto"),
             new Choice(SHELL_INPUT, R.string.setting_shell_input, new String[]{"on", "off"}, new Object[]{R.string.setting_on, R.string.setting_off}, "off"),
+            new Choice(PHONE_FILES, R.string.setting_phone_files, new String[]{"on", "off"}, new Object[]{R.string.setting_on, R.string.setting_off}, "off"),
+            new Choice(VIDEO_DECODE, R.string.setting_video_decode, new String[]{"on", "off"}, new Object[]{R.string.setting_on, R.string.setting_off}, "off"),
             new Choice(WIRELESS_AUTO_OFF, R.string.setting_wireless_auto_off, new String[]{"on", "off"}, new Object[]{R.string.setting_on, R.string.setting_off}, "on"),
             new Choice(WIRELESS_USE, R.string.setting_wireless_use, new String[]{"on", "off"}, new Object[]{R.string.setting_on, R.string.setting_off}, "on"),
             new Choice(AUTO_START, R.string.setting_auto_start, new String[]{"on", "off"}, new Object[]{R.string.setting_on, R.string.setting_off}, "on"),
@@ -333,56 +345,6 @@ public final class PocketopSettings {
      * @return 맞는 꼴이면 true (null 이면 false)
      */
     public static boolean micKey(String v) { return v != null && (v.equals("builtin") || v.equals("mute") || v.matches("\\d{1,3}:[^\\n]{0,128}")); }
-
-    /**
-     * 설정 가져오기의 규칙 ({@link SettingsFile#check}): pocketop 은 ITEMS(범위·고를 값)와 ITEMS 밖 키의 꼴,
-     * moonlight 는 모두 글이고 PC 기록·화질 값이 읽히는 것만. 화면 상태(옛 판의 pcCursorHidden 등)는 옮기지 않는다
-     */
-    public static final SettingsFile.Rule IMPORT_RULE = new SettingsFile.Rule() {
-        @Override public Class<?> type(String store, String key) {
-            if (store.equals("moonlight")) return key.equals("pc") || key.equals("pcs") || key.startsWith("set.") ? String.class : null;
-            for (Item i : ITEMS) {
-                if (!i.key.equals(key)) continue;
-                if (i instanceof Slider) return ((Slider) i).integer ? Integer.class : Float.class;
-                return String.class;
-            }
-            switch (key) {
-                case TERM_THEME: case HOME_TILES: case DESKTOP_PAGE_TILES: case HOME_TILES_WIDE: case DESKTOP_PAGE_TILES_WIDE:
-                case SIDE_COLUMN: case FAVOURITES: case TILE_ICONS:
-                case io.github.gjaku1031.pocketop.gui.AudioOut.PREF_TARGET:
-                    return String.class;
-                default: return null;
-            }
-        }
-
-        @Override public boolean valid(String store, String key, Object v) {
-            if (store.equals("moonlight")) {
-                String s = (String) v;
-                if (key.equals("pc")) return io.github.gjaku1031.pocketop.moonlight.StreamPc.fromJson(s) != null;
-                if (key.equals("pcs")) return !io.github.gjaku1031.pocketop.moonlight.StreamPc.decodeList(s).isEmpty() || s.equals("[]");
-                return io.github.gjaku1031.pocketop.moonlight.StreamSettings.valid(key.substring(4), s);
-            }
-            for (HomeSlots.Area a : HomeSlots.Area.values()) if (key.equals(a.key)) return HomeSlots.valid((String) v);
-            if (key.equals(FAVOURITES)) return io.github.gjaku1031.pocketop.favourite.Favourites.valid((String) v);
-            if (key.equals(TILE_ICONS)) return TileIcons.valid((String) v);
-            if (key.equals(SIDE_COLUMN)) return v.equals("on") || v.equals("off");
-            if (key.equals(TERM_THEME)) return !retiredValue(key, v);
-            if (key.equals(PHONE_COLOR) && hexColor((String) v)) return true;
-            for (Item i : ITEMS) {
-                if (!i.key.equals(key)) continue;
-                if (i instanceof Slider) {
-                    Slider sl = (Slider) i;
-                    float f = v instanceof Integer ? (Integer) v : (Float) v;
-                    return f >= sl.min && f <= sl.max;
-                }
-                Choice c = (Choice) i;
-                if (key.equals(CAMERA_FACING)) return cameraKey((String) v);
-                if (key.equals(MIC_DEVICE)) return micKey((String) v);
-                return Arrays.asList(c.values).contains(v) || (c.custom() && v.equals(c.pick((String) v)));
-            }
-            return true;
-        }
-    };
 
     /** 게스트의 /run/pocketop 이 되는 폴더 (filesDir 안). 어느 판이든 상주 서비스가 처음 뜰 때 만든다 ({@code command.CommandSocket}) */
     static final String RUN_DIR = ".wayland-rt";
@@ -521,16 +483,9 @@ public final class PocketopSettings {
      *
      * @return 그 테마. 없거나 사라졌으면 기본 테마
      */
-    public io.github.gjaku1031.pocketop.terminal.TermTheme termTheme() {
-        return io.github.gjaku1031.pocketop.terminal.TermTheme.find(p.getString(TERM_THEME, ""));
+    public TermTheme termTheme() {
+        return TermTheme.find(p.getString(TERM_THEME, ""));
     }
-    /**
-     * 터미널 색 테마를 적는다.
-     *
-     * @param name 테마 이름 ({@code terminal.TermTheme#BUILT_IN} 가운데 하나)
-     */
-    public void setTermTheme(String name) { p.edit().putString(TERM_THEME, name).apply(); }
-
     /**
      * 저장된 타일 자리.
      *
@@ -547,17 +502,17 @@ public final class PocketopSettings {
     public void setTiles(HomeSlots.Area a, String v) { p.edit().putString(a.key, v).apply(); }
 
     /**
-     * 즐겨찾기 타일의 목록 ({@link #FAVOURITES}).
+     * 저장된 즐겨찾기 타일의 목록 ({@link #FAVOURITES}). 타일 자리처럼 글로만 주고받는다: 읽는 것은 {@code favourite.Favourites#of}.
      *
-     * @return 읽은 목록 (없으면 빈 것)
+     * @return 저장된 글. 없으면 빈 글 = 빈 목록
      */
-    public io.github.gjaku1031.pocketop.favourite.Favourites favourites() { return io.github.gjaku1031.pocketop.favourite.Favourites.of(p.getString(FAVOURITES, "")); }
+    public String favourites() { return p.getString(FAVOURITES, ""); }
     /**
      * 즐겨찾기 타일의 목록을 적는다.
      *
-     * @param f 새 목록
+     * @param v {@code favourite.Favourites#save} 의 글
      */
-    public void setFavourites(io.github.gjaku1031.pocketop.favourite.Favourites f) { p.edit().putString(FAVOURITES, f.save()).apply(); }
+    public void setFavourites(String v) { p.edit().putString(FAVOURITES, v).apply(); }
 
     /**
      * 홈 타일의 아이콘 이미지 ({@link #TILE_ICONS}).
@@ -586,33 +541,11 @@ public final class PocketopSettings {
     public void setSideColumn(boolean on) { p.edit().putString(SIDE_COLUMN, on ? "on" : "off").apply(); }
 
     /**
-     * 폰 화면 모습의 저장된 글. 색·글꼴로 푸는 것은 화면 쪽({@code ui.PocketopLook#of})이 한다. 배경색 값의 뜻은 {@link BackgroundColor} 에 있다.
-     *
-     * @param colors     테마가 적은 색 ({@link #PHONE_COLORS} 의 글, 없으면 빈 글)
-     * @param background 바탕색 ({@link #PHONE_COLOR}: 이름이나 {@code #rrggbb})
-     * @param font       폰 화면 글꼴 이름 ({@link #PHONE_FONT})
-     */
-    public record Look(String colors, String background, String font) { }
-
-    /** @return 폰 화면 모습의 저장된 글 */
-    public Look look() {
-        return new Look(p.getString(PHONE_COLORS, ""), getString(PHONE_COLOR), p.getString(PHONE_FONT, "default"));
-    }
-
-    /**
      * 개발자 옵션이 켜져 있는지 ({@link #DEVELOPER}).
      *
      * @return 켜져 있으면 true (처음 값 끔)
      */
     public boolean developer() { return p.getBoolean(DEVELOPER, false); }
-
-    /**
-     * 저장된 적이 있는지 (기본값과 구별: 예전 판에서 올라온 값 옮기기).
-     *
-     * @param key 열쇠
-     * @return 저장소에 있으면 true
-     */
-    public boolean has(String key) { return p.contains(key); }
 
     /**
      * 선택 설정의 값. 저장된 것이 없으면 기본값.
@@ -621,6 +554,16 @@ public final class PocketopSettings {
      * @return 저장된 값이나 기본값
      */
     public String getString(String key) { return p.getString(key, ((Choice) item(key)).def); }
+
+    /**
+     * 폰 화면 저절로 끄기 ({@link #PHONE_SCREEN_OFF}).
+     *
+     * @return 폰을 만지지 않은 분. 0 이면 끄지 않는다
+     */
+    public int phoneScreenOffMinutes() {
+        String v = getString(PHONE_SCREEN_OFF);
+        return v.equals("off") ? 0 : Integer.parseInt(v);
+    }
 
     /**
      * 모니터 주사율 설정 ({@link #MONITOR_HZ}).

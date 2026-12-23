@@ -1,46 +1,34 @@
 package io.github.gjaku1031.pocketop.ui;
 
-import java.util.ArrayList;
 import java.util.EnumMap;
-import java.util.EnumSet;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
 
 /**
- * 폰 화면의 색 한 벌 (규격 3.7). 테마가 적은 색에, 적지 않은 것은 앱의 처음 색을 채운다.
+ * 폰 화면의 색 한 벌: 고른 배경색에 앱의 처음 색을 얹고, 그 배경에서 읽히지 않는 것만 고친다.
  * <p>
- * 글은 어떤 테마에서도 읽힌다. 테마는 색을 몇 개만 적을 수 있어서, 밝은 바탕에 어두운 글만 적으면 처음 색인 어두운 타일 위의 글이 사라진다.
- * 그 화면에서는 테마를 풀 줄도 찾지 못한다. 그래서 글과 그 뒤의 색이 {@link #READABLE} 을 넘지 못하면 뒤의 색을 바탕에서 새로 만든다.
- * 바탕은 사람이 설정에서도 고르는 값이라 그대로 두고, 바탕과 글이 안 맞으면 글을 바꾼다.
+ * 배경색은 사람이 설정에서 고르는 값({@code settings.BackgroundColor})이라 그대로 둔다. 배경과 글이 안 맞으면 글을 바꾸고,
+ * 글과 그 뒤의 색이 {@link #READABLE} 을 넘지 못하면 뒤의 색을 배경에서 새로 만든다.
  * <p>
- * 허용 확인창과 알림 모달은 이 색을 쓰지 않는다 ({@link Palette} 그대로): 테마가 확인창의 글을 숨길 수 있으면 안 된다.
+ * 허용 확인창과 알림 모달은 이 색을 쓰지 않는다 ({@link Palette} 그대로): 배경색 설정이 확인창의 글을 흐리게 하면 안 된다.
  * 안드로이드 클래스를 쓰지 않는다 (단위 시험).
  */
 public final class PocketopColors {
-    /** 색이 쓰이는 자리. 앱의 처음 색이 서로 다른 자리 둘이 테마에서는 한 이름일 수 있다 */
+    /** 색이 쓰이는 자리와 앱의 처음 색 */
     public enum Shade {
-        BACKGROUND("background", Palette.CRUST),
-        /** 0 = 칠하지 않음. 처음 모습의 머리줄은 바탕이 비치고 타일에는 테두리가 없다 */
-        BAR("bar", 0), BORDER("border", 0),
-        CARD("card", Palette.BASE), SELECTED("selected", Palette.SURFACE1),
+        BACKGROUND(Palette.CRUST), CARD(Palette.BASE), SELECTED(Palette.SURFACE1),
         /** 카드 위의 단추 */
-        BUTTON("selected", Palette.SURFACE0),
-        TEXT("text", Palette.TEXT), SUBTEXT("subtext", 0xFF7F849C),
+        BUTTON(Palette.SURFACE0),
+        TEXT(Palette.TEXT), SUBTEXT(0xFF7F849C),
         /** 긴 설명 글 */
-        NOTE("subtext", Palette.SUBTEXT0),
-        ACCENT("accent", Palette.BLUE), OK("ok", Palette.GREEN),
+        NOTE(Palette.SUBTEXT0),
+        ACCENT(Palette.BLUE), OK(Palette.GREEN),
         /** 사용자가 할 일이 있음 */
-        WARN("warn", 0xFFFAB387),
+        WARN(0xFFFAB387),
         /** 기다리는 중, 값이 높음 */
-        CAUTION("warn", Palette.YELLOW),
-        BAD("bad", Palette.RED), SPECIAL("special", Palette.MAUVE);
+        CAUTION(Palette.YELLOW),
+        BAD(Palette.RED), SPECIAL(Palette.MAUVE);
 
-        /** 규격의 이름 */
-        final String word;
         final int plain;
-        Shade(String word, int plain) { this.word = word; this.plain = plain; }
+        Shade(int plain) { this.plain = plain; }
     }
 
     /** 글과 그 뒤의 색의 명암비. 폰 화면의 글은 굵거나 커서 WCAG 의 큰 글 기준(3:1)이면 읽힌다 */
@@ -52,52 +40,33 @@ public final class PocketopColors {
 
     private static final Shade[] MARKS = {Shade.SUBTEXT, Shade.NOTE, Shade.ACCENT, Shade.OK, Shade.WARN, Shade.CAUTION, Shade.BAD, Shade.SPECIAL};
 
-    /** 알리는 색은 테마가 적은 것도 보이게 고친다: 마켓의 "확인하지 않은 확장" 같은 글을 테마가 숨길 수 있으면 안 된다 */
-    private static final Set<Shade> ALARMS = EnumSet.of(Shade.WARN, Shade.CAUTION, Shade.BAD);
-
     private final EnumMap<Shade, Integer> all = new EnumMap<>(Shade.class);
 
     private PocketopColors() { }
 
     /**
-     * 테마가 적은 색으로 화면 색 벌을 만든다. 읽히지 않는 글자색은 읽히게 바꾸고 적지 않은 색은 채운다.
+     * 배경색에 맞춘 색 벌을 만든다: 앱의 처음 색에서 그 배경에 읽히지 않는 것만 바꾼다.
      *
-     * @param declared   테마가 적은 색: 규격의 이름 → 0xAARRGGBB. {@code background} 는 보지 않는다
-     * @param background 지금의 바탕 (설정값)
+     * @param background 지금의 배경 0xAARRGGBB (설정값)
      * @return 색 벌
      */
-    public static PocketopColors of(Map<String, Integer> declared, int background) {
+    public static PocketopColors of(int background) {
         PocketopColors c = new PocketopColors();
-        for (Shade s : Shade.values()) c.all.put(s, declared.getOrDefault(s.word, s.plain));
+        for (Shade s : Shade.values()) c.all.put(s, s.plain);
         c.all.put(Shade.BACKGROUND, background);
         if (contrast(c.get(Shade.TEXT), background) < READABLE_ON_BACKGROUND)
             c.all.put(Shade.TEXT, contrast(0xFFFFFFFF, background) >= contrast(0xFF000000, background) ? 0xFFFFFFFF : 0xFF000000);
         c.surface(Shade.CARD, 0.06f);
         c.surface(Shade.BUTTON, 0.12f);
         c.surface(Shade.SELECTED, 0.16f);
-        if (c.get(Shade.BAR) != 0 && contrast(c.get(Shade.TEXT), c.get(Shade.BAR)) < READABLE) c.all.put(Shade.BAR, 0);
-        for (Shade s : MARKS) if (!declared.containsKey(s.word) || ALARMS.contains(s)) c.mark(s);
+        for (Shade s : MARKS) c.mark(s);
         return c;
-    }
-
-    /**
-     * 적었지만 읽히지 않아 {@link #of} 가 바꿔 쓰는 색의 이름 (예제 colors.json)
-     *
-     * @param declared   테마가 적은 색
-     * @param background 지금의 바탕
-     * @return 바뀐 색의 이름들
-     */
-    public static List<String> fixed(Map<String, Integer> declared, int background) {
-        PocketopColors c = of(declared, background);
-        List<String> out = new ArrayList<>();
-        for (Shade s : List.of(Shade.TEXT, Shade.BAR, Shade.CARD, Shade.SELECTED, Shade.WARN, Shade.BAD)) if (declared.containsKey(s.word) && c.get(s) != declared.get(s.word)) out.add(s.word);
-        return out;
     }
 
     /**
      * 그 쓰임의 색.
      *
-     * @param s 쓰임 (글·막대·카드 따위)
+     * @param s 쓰임 (글·카드 따위)
      * @return 색 0xAARRGGBB
      */
     public int get(Shade s) { return all.get(s); }
@@ -148,7 +117,7 @@ public final class PocketopColors {
     }
 
     /**
-     * 떠 있는 창의 얇은 테두리: 면에서 글 쪽으로 더 옮긴 색 (테마의 테두리 색은 처음 모습에서 칠하지 않음이라 쓰지 않는다)
+     * 떠 있는 창의 얇은 테두리: 면에서 글 쪽으로 더 옮긴 색
      *
      * @param popup {@link #popup} 의 면 색
      * @param text  글자색
@@ -165,44 +134,13 @@ public final class PocketopColors {
     /** WCAG 2 의 명암비 1~21 (배경색 설정과 같은 셈, {@code settings.BackgroundColor#contrast}) */
     static double contrast(int a, int b) { return io.github.gjaku1031.pocketop.settings.BackgroundColor.contrast(a, b); }
 
-    // ================= 저장하는 글 =================
     /**
-     * {@code "#rrggbb"} → 색. 꼴이 다르면 null
+     * 배경만 다르다: 뷰는 그대로 두고 배경만 다시 칠하면 된다.
      *
-     * @param hex 글
-     * @return 불투명한 색, 또는 null
+     * @param o 견줄 앞의 색 벌
+     * @return 배경 말고 색이 모두 같으면 참
      */
-    public static Integer parse(String hex) { return io.github.gjaku1031.pocketop.settings.BackgroundColor.parse(hex); }
-
-    /**
-     * {@code "card=#ffffff text=#1d1d1f"} → 이름과 색. 읽을 수 없는 토막은 뺀다
-     *
-     * @param saved 저장된 글 (null 은 안 된다)
-     * @return 이름 → 색 (적힌 차례)
-     */
-    public static Map<String, Integer> read(String saved) {
-        Map<String, Integer> out = new LinkedHashMap<>();
-        for (String part : saved.split(" ")) {
-            int at = part.indexOf('=');
-            Integer c = at < 0 ? null : parse(part.substring(at + 1));
-            if (c != null) out.put(part.substring(0, at), c);
-        }
-        return out;
-    }
-
-    /**
-     * {@link #read} 가 읽는 글
-     *
-     * @param colors 이름 → 색
-     * @return 저장할 글
-     */
-    public static String write(Map<String, Integer> colors) {
-        StringBuilder b = new StringBuilder();
-        colors.forEach((name, c) -> b.append(b.length() == 0 ? "" : " ").append(name).append('=').append(Palette.hex(c)));
-        return b.toString();
-    }
-
-    boolean sameButBackground(PocketopColors o) {
+    public boolean sameButBackground(PocketopColors o) {
         for (Shade s : Shade.values()) if (s != Shade.BACKGROUND && get(s) != o.get(s)) return false;
         return true;
     }

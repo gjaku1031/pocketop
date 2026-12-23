@@ -1,0 +1,34 @@
+Pocketop: 상류의 게스트 훅에 없는 고침 (F-186). 안드로이드가 앱의 uevent netlink 소켓을 막아 udev 감시가 열리지 않고, 그래서 Chrome 의 Passkey 창이 뜨지 않던 것.
+목록: docs/UPSTREAM.md U-24 (왜 있고 상류의 무엇이 바뀌면 지우는지).
+코드와 까닭은 tools/hook-build/pocketop/uevent.c 에 있고 build-hook.sh 가 hook/pocketop/uevent.c 로 넣는다. 이 패치는 부르는 줄만 단다:
+socket 은 커널이 답한 뒤에, bind 는 커널에 묻기 전에. 시험은 test/uevent-test.sh.
+
+--- a/tools/nativeguest/ddnatv-hook.c
++++ b/tools/nativeguest/ddnatv-hook.c
+@@ -100,6 +100,7 @@
+ #include "hook/pocketop/sysusers.c" // Pocketop: 패키지가 청하는 시스템 계정을 만든다
+ #include "hook/exec.c"
+ #include "hook/net.c"
++#include "hook/pocketop/uevent.c" // Pocketop: 안드로이드가 막은 uevent 소켓 대신 조용한 감시를 준다 (F-186)
+ #include "hook/sockets.c"
+ #include "hook/pocketop/qt-vfork.c" // Pocketop: 옛 커널에서 Qt 가 vfork 를 쓰지 않게
+ #include "hook/pocketop/qt-focus.c" // Pocketop: Qt 가 줄에 있는 포커스 사건과 견주게
+--- a/tools/nativeguest/hook/sockets.c
++++ b/tools/nativeguest/hook/sockets.c
+@@ -119,7 +119,7 @@
+             return orig_bind ? orig_bind(sockfd, (struct sockaddr *)&mod_sun, sizeof(mod_sun)) : -1;
+         }
+     }
+-    int ret = orig_bind ? orig_bind(sockfd, addr, addrlen) : -1;
++    int ret = orig_bind ? pue_bind(sockfd, addr, addrlen, orig_bind) : -1; // Pocketop: 대신 준 uevent 소켓은 묶지 않고 됐다고 답한다 (F-186)
+     if (ret == 0 && addr) {
+         int saved_errno = errno;
+         int chosen = 0;
+@@ -404,6 +404,7 @@
+         return -1;
+     }
+     int fd = orig_socket ? orig_socket(domain, type, protocol) : -1;
++    if (orig_socket && domain == AF_NETLINK && protocol == NETLINK_KOBJECT_UEVENT) fd = pue_socket(fd, type, orig_socket); // Pocketop: 막혔으면 조용한 것으로 (F-186)
+     // A new socket has not chosen a port, whatever the descriptor's last one had (close_range() and
+     // raw close system calls do not pass the hook's close())
+     if (fd >= 0) set_chosen_port_fd(fd, 0);

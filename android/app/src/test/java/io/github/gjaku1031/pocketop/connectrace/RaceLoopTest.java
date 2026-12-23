@@ -68,7 +68,7 @@ class RaceLoopTest {
         return new RaceLoop(hal, () -> { sfAsked++; return sfSees; }, () -> now, this::hint, new RaceLoop.Report() {
             @Override public void log(boolean warn, String line) { (warn ? warns : logs).add(line); }
             @Override public void status(String line) { status.add(line); }
-        }, hz, POLL);
+        }, Backoff.none(hz), hz, POLL);
     }
 
     final RaceLoop loop = loop(120);
@@ -353,7 +353,7 @@ class RaceLoopTest {
         RaceLoop l = new RaceLoop(odd, () -> sfSees, () -> now, this::hint, new RaceLoop.Report() {
             @Override public void log(boolean warn, String line) { (warn ? warns : logs).add(line); }
             @Override public void status(String line) { status.add(line); }
-        }, 120, POLL);
+        }, Backoff.none(120), 120, POLL);
         assertEquals(POLL, l.tick());
         hal.plug();
         assertEquals(RaceLoop.JUDGE_FIRST_NS, l.tick());
@@ -377,7 +377,7 @@ class RaceLoopTest {
         RaceLoop l = new RaceLoop(failsAfterSet, () -> sfSees, () -> now, this::hint, new RaceLoop.Report() {
             @Override public void log(boolean warn, String line) { (warn ? warns : logs).add(line); }
             @Override public void status(String line) { status.add(line); }
-        }, 120, POLL);
+        }, Backoff.none(120), 120, POLL);
         assertEquals(POLL, l.tick());
         hal.plug();
         assertEquals(RaceLoop.JUDGE_FIRST_NS, l.tick());
@@ -437,7 +437,7 @@ class RaceLoopTest {
         RaceLoop busy = new RaceLoop(hal, () -> sfSees, () -> now, this::hint, new RaceLoop.Report() {
             @Override public void log(boolean warn, String line) { }
             @Override public void status(String line) { }
-        }, 120, 0);
+        }, Backoff.none(120), 120, 0);
         assertEquals(0, busy.tick());
         assertEquals(0, busy.tick());
     }

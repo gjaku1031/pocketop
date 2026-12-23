@@ -12,6 +12,7 @@
 | 셸 uid 상주 | `connectrace/ConnectRaceMain`: 모니터를 꽂는 순간 고주사율을 건다 ([ADR-0030](adr/0030-connect-race-resident-shell-process.md)) |
 | 셸 uid 일꾼 상주 | `shellworker/ShellWorkerMain`: 메모리 정리·기준 화면·폰 사용량의 셸 일을 정해 둔 일로만 받는다 ([ADR-0073](adr/0073-shell-worker-resident.md)). 메인의 `shellworker.ShellWorker` 가 띄우고 맡긴다. 닿지 않으면 그 기능은 셸 길(무선 디버깅)로 간다 |
 | 셸 uid 입력 상주 | `shellinput/ShellInputMain`: 바깥 키보드·마우스를 직접 읽고 독점해 메인에 넘긴다 ([ADR-0037](adr/0037-input-read-in-shell.md)). 메인의 `shellinput.ShellInput` 이 띄우고 붙는다 (기본 끔) |
+| 셸 uid 패널 지킴이 | `panel/PanelGuardMain`: 폰 패널을 끄고, 꺼진 동안 앱·상주·모니터·버튼·터치를 지켜보다 켠다. 꺼진 동안만 산다 ([ADR-0080](adr/0080-phone-screen-off.md)). 일꾼 상주가 띄운다. 전원을 바꾸는 일은 또 다른 짧은 프로세스 `panel/PanelPowerMain` 이 한다 |
 | 상주 셋의 문 | `door/DoorAuth`: 상대 uid, 앱의 Keystore 서명(`DoorKey`), 상주의 제 키(`.pub`, 문 증명), 시한. 상주는 공개 키를 앱의 `DoorKeyProvider` 에게서 `content call` 로 받는다 ([ADR-0074](adr/0074-resident-doors-keystore-signature.md)) |
 | 게스트 | `files/linuxfs` 의 우분투 프로그램들. 앱과 같은 uid 로 돈다 |
 
@@ -21,18 +22,10 @@
 
 ## 패키지
 
-층은 조립 → 화면 → 명령 → 기능 → 기반의 한 방향이다 ([ADR-0072](adr/0072-screen-command-feature-and-comments.md)). 패키지마다의 층과 맡은 일은 [층과 패키지](layers.md), 파일마다의 자리는 [패키지 지도](package-map.md)에 있고, `tools/ci/layer-check.py` 가 거스르는 부름을 센다.
-
-| 층 | 패키지 |
-|---|---|
-| 조립 | 맨 위: 매니페스트의 진입점(`PocketopActivity`·`PocketopService`·`PocketopApp`·리시버들·`GuideActivity`·`RestartActivity`), 조립(`PocketopDebugWords`, `Watchdog`) |
-| 화면 | `screen.phone`(폰 화면과 그 페이지), `screen.settings`, `screen.monitor`(모니터 창·커서), `screen.moonlight`, `screen.terminal`, `screen.notice`(모달의 뷰), `screen.guide`(설치 가이드의 뷰), 그리기 부품 `ui` |
-| 명령 | `command`: 명령 코어와 입구, 명령이 기능에 닿는 포트(`PocketopCommands`, 폰 화면은 `CommandScreen` 으로: 구현은 화면 층의 `screen.ScreenFeatures`), adb 디버그 입구(`DebugCommands`) |
-| 기능 | `session`(세션·종료·꺼둠), `monitorapp`(데스크탑과 문라이트), `input`, `backup`, `guest`, `gui`, `moonlight`, `pacesetter`, `notice`, `notify`, `remote`(원격 통로), `wine`, `door`(상주 셋의 문), `settings`, `setup`, `widget`, `report`, `terminal`, `update`, `usage`, 그 밖의 작은 것 |
-| 기반 | `log`(로그 가리기), `text`, `failure`, `capability` |
+층은 조립 → 화면 → 명령 → 기능 → 기반의 한 방향이다 ([ADR-0072](adr/0072-screen-command-feature-and-comments.md)). 패키지마다의 층과 맡은 일은 [층과 패키지](layers.md)에 있고, `tools/ci/layer-check.py` 가 거스르는 부름을 센다.
 
 - 이름이 박힌 것은 층과 달라도 자리를 옮기지 않는다: 매니페스트의 진입점(`gui/GuiService`, `setup/SetupActivity`, 리시버, `.PocketopDebug` 별칭), JNI 가 이름으로 찾는 클래스(`vt/GhosttyVt`·`vt/Pty`, `camera/FrameSender`, `com.droiddeck`), `getName()` 으로 띄우는 셸 상주(`connectrace/ConnectRaceMain`, `shellinput/ShellInputMain`, `shellworker/ShellWorkerMain`).
-- 방향 어긋남과 서로 물린 기능 패키지는 0 이고, CI 가 `layer-check.py --strict` 로 막는다. 남겨 둔 부름 다섯 줄은 [층과 패키지](layers.md#허용)의 허용 표에 까닭과 함께 있다. 고치는 꼴(인터페이스를 아래에 두고 위가 구현하기 등)은 같은 문서의 '경계를 지키는 법'.
+- 방향 어긋남, 서로 물린 기능 패키지, 셋 이상이 도는 고리는 0 이고, CI 가 `layer-check.py --strict` 로 막는다. 남겨 둔 부름 다섯 줄은 [층과 패키지](layers.md#허용)의 허용 표에 까닭과 함께 있다. 고치는 꼴(인터페이스를 아래에 두고 위가 구현하기 등)은 같은 문서의 '경계를 지키는 법'.
 
 ## 화면
 
@@ -62,7 +55,8 @@ DisplayManager ─┐
 - **도는 주사율** (`ActualRefresh`): 모니터가 실제로 도는 Hz 는 이 값 하나다. `Display` 가 말하는 값은 틀릴 수 있다 ([F-39](FINDINGS.md#f-39)). 기준 화면이 모니터일 때 잰 박자가 모드나 SF 가 확인한 주사율과 1% 안이면 그 박자를 쓴다. 스트리밍 요청, 게스트 KWin, 지연 기록이 모두 이것을 본다.
 - **메모리 정리** (`memory/MemoryKeeper`): 모니터가 꽂히고 10초 뒤, 그 뒤 30분마다 셸 권한으로 `am kill-all` 을 한 번 부른다. 일꾼 상주가 살아 있으면 그에게 맡기고, 아니면 무선 디버깅의 셸로 한다. 쉬는 앱만 내린다. 데스크탑이 쉬는 앱으로 보이지 않게, 화면 없이 되살아난 세션 서비스는 `:wayland` 를 묶어 둔다 (`gui/CompositorHold`, [F-150](FINDINGS.md#f-150)).
 - **무선 디버깅 연결** (`pacesetter/PhoneLink`): 셸을 쓰는 일은 모두 연결 하나를 나눠 쓴다. 모니터가 꽂힌 동안은 끊지 않고, 그 밖에는 쓰고 나서 30초 뒤에 닫는다. 일마다 따로 붙으면 안드로이드가 그때마다 알림을 띄운다 ([F-153](FINDINGS.md#f-153)). 메인 프로세스에서만 쓴다.
-- **무선 디버깅 쓰기** (설정 `wirelessDebugging`): 끄면 위의 일이 모두 붙지 않는다. 막는 자리는 `PhoneShell.blocked` 와 `PacesetterFlow.turnedOff` 둘이다. 새로 셸을 쓰는 일은 `PhoneCommand` 나 `PhoneShell` 로 붙어야 이 스위치를 따른다. 폰을 켠 뒤 다시 켜는 규칙은 `WirelessReturn`.
+- **무선 디버깅 쓰기** (설정 `wirelessDebugging`): 끄면 위의 일이 모두 붙지 않는다. 막는 자리는 `PhoneShell.blocked` 와 `PacesetterFlow.turnedOff` 둘이다. 새로 셸을 쓰는 일은 `PhoneCommand` 나 `PhoneShell` 로 붙어야 이 스위치를 따른다. 폰을 켠 뒤 다시 켜는 규칙은 `WirelessReturn`, Wi-Fi 가 붙을 때 없는 상주를 띄우는 규칙은 `WifiArrival`.
+- **디버깅 설정 읽기** (`pacesetter/DebugFlags`): 무선·USB 디버깅과 개발자 옵션이 켜졌는지는 여기에만 묻는다. 답은 켜짐·꺼짐·모름 셋이다: 안드로이드 17 은 앱에 늘 0 을 줄 수 있다. `Settings.Global` 을 따로 읽지 않는다 ([ADR-0076](adr/0076-debug-settings-may-be-hidden.md)).
 - **자식 프로세스 한도** (`childlimit/ChildProcessLimitKeeper`): 안드로이드 12 부터 시스템은 앱의 자식 프로세스를 32개까지만 두고 넘으면 오래된 것부터 죽인다. KDE 는 쉴 때도 그쯤이라, 모니터가 꽂힐 때와 페어링 직후에 감시를 끈다. 받아 둔 `WRITE_SECURE_SETTINGS` 가 있으면 앱이 `Settings.Global` 에 직접 쓰고 읽어 확인하며, 없거나 안 되면(안드로이드 12 는 늘) 셸로 쓴다 (`ChildProcessLimit.lift`). 설정은 폰에 남는다. 안드로이드 14 부터는 개발자 옵션 "자식 프로세스 제한 사용 중지" 로도 풀린다(시스템 속성). 데스크탑 설치 문턱은 "페어링했나 또는 풀렸다고 읽히나" 다 (`ChildProcessLimit.gate`): 값이 없으면(속성을 못 읽는 폰 포함) 막는다.
 
 ## 입력
@@ -87,7 +81,7 @@ PocketopActivity.dispatchKeyEvent ─▶ InputCapture ─▶ KeyRoute ─▶ 폰
 
 상류 코드는 Gradle 모듈 `:moonlight`(`com.limelight`)에 있고, 고친 곳은 [UPSTREAM.md](../android/moonlight/UPSTREAM.md) 에 적는다.
 
-- 늘 있는 앱 기능이다. 확장이 켜거나 가리키지 않는다 (0.5.6, [ADR-0054](history/adr/0054-app-features-switch-in-app-settings.md) 는 대체됨).
+- 늘 있는 앱 기능이다.
 - Apollo 에만 되는 것(클립보드, 소수 주사율 [F-145](FINDINGS.md#f-145))은 `StreamPc.apollo` 로 가른다.
 - `MoonlightStream` 이 순서를, `AndroidStreamEngine` 이 상류 코드와 기기를 맡는다. 둘 다 세션에 있다.
 - 모니터 화면은 Surface 를 빌려줄 뿐이다. Surface 가 사라지면 연결은 두고 디코더만 내린다. 새 Surface 가 오면 디코더를 다시 만들고 IDR 을 청한다.
@@ -139,7 +133,6 @@ PocketopActivity.dispatchKeyEvent ─▶ InputCapture ─▶ KeyRoute ─▶ 폰
 - 명령 소켓은 명령줄이 보낸 토큰(`pocketop.token`, 앱이 뜰 때마다 새로)을 받는다 (`command/CommandToken`).
 - 무엇을 어떻게 부르는지는 `pocketop help` 가 다 말한다 (인자, `--json`, 등급과 끝 코드). 터미널에 찍히는 글은 앱의 언어와 상관없이 영어다 (결정 128, `Texts.inTerminal`). 앱은 게스트의 에이전트 설정(Claude Code 의 `~/.claude.json` 등)에 아무것도 써넣지 않는다.
 - **원격 통로** (`remote/`, [REMOTE](REMOTE.md)): `pocketop remote open <Host>` 를 폰에서 허용하면 게스트의 `pocketop-remote` 가 서버로 `ssh -R` 을 건다. 서버에서 온 부름은 입구 `REMOTE` 로 같은 코어에 가고, 서버 허용 목록 밖의 명령은 끝 코드 8 이다. 열린 동안 지우지 못하는 알림(`RemoteCloseReceiver` 의 '닫기')이 떠 있다.
-- 옛 MCP 서버(0.5.x)가 남긴 것은 앱이 치운다: `/run/pocketop/mcp.sock`·`mcp.token`, 게스트의 다리(`guest/assets/retired-files.list`), 우분투 `~/.claude.json` 의 옛 항목 중 앱이 쓴 꼴 그대로인 것만 (`guest/OldMcpEntries`, 원본 `guest/assets/mcp-unlink.py`).
 - 까닭은 [ADR-0070](adr/0070-command-line-and-grades.md).
 
 ## Pocketop 알림 (`notice/`)
@@ -186,7 +179,6 @@ PocketopActivity.dispatchKeyEvent ─▶ InputCapture ─▶ KeyRoute ─▶ 폰
 ```
 
 - `report/AndroidCrash.watch` 가 프로세스마다 맨 먼저 건다. 폰 밖으로는 문제 보고를 지나서만 나간다 (가리기는 `Report`).
-- 앱이 저절로 서버로 보내던 크래시 자동 보고는 0.6.0 에서 없앴다 (기획서 결정 115, [ADR-0056](history/adr/0056-crash-reports-consent-and-stack-only.md) 대체). 옛 판의 `files/crash/out`·`state.json`·`asked` 는 `AndroidCrash.sweep` 이 지운다.
 
 ## 게스트 우분투
 
@@ -199,11 +191,14 @@ Wine   2단계 끝에 함께 ─▶ pocketop-wine-install / 이미 데스크탑�
        데스크탑 지우기가 먼저 pocketop-wine-remove 를 부른다
 ```
 
+- `GuestInstall` 은 일을 한 번에 하나씩 돌리는 엔진과 1·2단계다. 이미 깔린 우분투를 이 판에 맞추는 일은 `AfterInstall` 하나씩이다: `DriverAfterInstall`, `KwinAfterInstall`, `WineAfterInstall`. 앱이 뜰 때 이 차례로 보고(`GuestInstall.checksAfterStart`), 다른 일이 돌거나 데스크탑이 떠 있으면 저마다 미룬다. 무엇을 할지는 순수 클래스(`TurnipUpdate`·`KwinUpdate`·`WineFinish`)가 정한다. 안 되는 일은 앱의 판마다 세 번까지 해 본다 (KWin·Wine, `Tries`). 데스크탑을 붙잡는 일은 끝·실패·5분 한도 가운데 먼저 온 것이 푼다 (`DesktopHold`). 셋이 안드로이드에 묻는 것은 `InstallPort` 를 지나므로 이 차례를 폰 없이 시험한다 (`AfterInstallTest`).
 - 어디까지 됐는지는 rootfs 의 표시 파일 `var/lib/pocketop/*` 로 안다 (`GuestState`). 앱이 죽어도 이어서 한다.
-- Wine 은 데스크탑의 일부다 (PRD 결정 116·129, [ADR-0071](adr/0071-wine-one-prefix-and-wrapper.md)). 켜고 끄는 스위치는 없다. 데스크탑을 깔 때 Hangover 와 FEX 를 받아 깔고 `/usr/local/bin/wine` 을 감싸개 `/usr/local/lib/pocketop/wine/wine` 에 잇는다. 데스크탑만 있고 Wine 이 덜 깔린 폰(0.5.x 의 확장이 깐 폰 등)은 앱이 뜰 때 `guest/WineFinish` 가 정해 'Windows 프로그램 준비' 로 마저 깐다. 그동안 데스크탑은 내린 채다(`WineDesktopGate`). 사람이 `apt remove hangover-wine` 으로 지운 것은 다시 깔지 않는다. 그리기는 GPU(zink)가 기본이고 `POCKETOP_WINE_GPU=0` 이면 CPU 다 ([F-175](FINDINGS.md#f-175)). mimalloc-redirect 는 끈다 ([F-176](FINDINGS.md#f-176)). 윈도우 폴더는 `~/.wine` 하나, 폴더마다 도우미(`tray.py`) 하나. 창이 늦게 뜨는 동안 게스트가 `/run/pocketop/wine-opening/` 에 파일을 두면 앱이 폰 알림으로 보인다 (`wine/AndroidWineOpenings`). 깔렸다는 표시는 `var/lib/pocketop/wine-installed` 지만, 판정은 실제 상태(dpkg 의 Hangover, 감싸개, FEX 의 판)로 한다.
+- Wine 은 데스크탑의 일부다 (PRD 결정 116·129, [ADR-0071](adr/0071-wine-one-prefix-and-wrapper.md)). 켜고 끄는 스위치는 없다. 데스크탑을 깔 때 Hangover 와 FEX 를 받아 깔고 `/usr/local/bin/wine` 을 감싸개 `/usr/local/lib/pocketop/wine/wine` 에 잇는다. 데스크탑만 있고 Wine 이 덜 깔린 폰(0.5.x 의 확장이 깐 폰 등)은 앱이 뜰 때 `guest/WineAfterInstall` 이 'Windows 프로그램 준비' 로 마저 깐다 (할지는 `WineFinish`). 그동안 데스크탑은 내린 채다(`DesktopGateOnScreen`). 사람이 `apt remove hangover-wine` 으로 지운 것은 다시 깔지 않는다. 그리기는 GPU(zink)가 기본이고 `POCKETOP_WINE_GPU=0` 이면 CPU 다 ([F-175](FINDINGS.md#f-175)). mimalloc-redirect 는 끈다 ([F-176](FINDINGS.md#f-176)). 윈도우 폴더는 `~/.wine` 하나, 폴더마다 도우미(`tray.py`) 하나. 창이 늦게 뜨는 동안 게스트가 `/run/pocketop/wine-opening/` 에 파일을 두면 앱이 폰 알림으로 보인다 (`wine/AndroidWineOpenings`). 깔렸다는 표시는 `var/lib/pocketop/wine-installed` 지만, 판정은 실제 상태(dpkg 의 Hangover, 감싸개, FEX 의 판)로 한다.
 - 처음 까는 사람에게는 **설치 가이드**(`GuideActivity`, 차례는 `setup/Guide`)가 기기 확인, 권한, 우분투 1단계, DeX 끄기, 자식 프로세스 한도(안드로이드 14 이상은 개발자 옵션의 스위치가 먼저), 무선 디버깅, 데스크탑을 묶어 보인다. 스스로 하는 일은 없고 있는 것을 부른다. 누구에게 뜨는지와 알림을 묻는 때는 [ADR-0043](adr/0043-setup-guide-chains-existing-parts.md), 무선 디버깅과 데스크탑의 순서는 [ADR-0044](adr/0044-setup-guide-wireless-before-desktop.md).
 - 까는 동안의 진행은 상시 알림에 보인다 (`session/SessionNotice`).
-- DD-Turnip 은 2단계에서만 함께 깔린다. 깔린 판(`usr/share/licenses/dd-turnip/linux/meta.json` 의 driverVersion)이 `GuestManifest.TURNIP` 과 다르면, 앱이 뜰 때(`GuestInstall.driverCheck`)와 '우분투 갱신' 끝에 드라이버 zip 만 받아 갈아 끼운다 (`TurnipUpdate`, 메인 결정 12-20). 데스크탑이 도는 동안에는 하지 않고, 안 되면 옛 드라이버로 뜨고 다음에 다시 한다.
+- DD-Turnip 은 2단계에서만 함께 깔린다. 깔린 판(`usr/share/licenses/dd-turnip/linux/meta.json` 의 driverVersion)이 `GuestManifest.TURNIP` 과 다르면, 앱이 뜰 때(`guest/DriverAfterInstall`)와 '우분투 갱신' 끝에 드라이버 zip 만 받아 갈아 끼운다 (`TurnipUpdate`, 메인 결정 12-20). 데스크탑이 도는 동안에는 하지 않고, 안 되면 옛 드라이버로 뜨고 다음에 다시 한다.
+- KWin 도 비슷하다 (`guest/KwinAfterInstall`, [ADR-0084](adr/0084-fixed-kwin-package.md)): 깔린 KWin 이 화면 버퍼를 잃어버리는 팩의 판이면 고친 꾸러미를 받아 바꾼다. 데스크탑이 돌고 있으면 받아만 두고, 데스크탑을 다시 띄우기 직전이나 다음에 앱이 뜰 때 한다. 그동안 데스크탑은 내린 채다. 모르는 판(사람이 apt 로 올린 것, 더 새 팩)이 하나라도 있으면 손대지 않는다.
+- 영상 하드웨어 해독([ADR-0085](adr/0085-guest-video-decode.md), 기본 끔)은 스위치를 따라 `guest/VideoDecodeAfterInstall` 이 부품을 받아 판마다의 폴더에 놓거나 지운다. 데스크탑을 띄울 때 `:wayland` 가 드라이버의 환경 변수를 넣고 데몬을 띄워 지킨다 (`gui/DesktopVideo`).
 - 다시 설치는 옛 rootfs 를 옆으로 치우고 한다. 중간에 끊기면 다음에 `GuestInstall.recoverSwap` 이 되돌리거나 마무리한다.
 
 **이름 찾기** (`guest/GuestNames`, [F-08](FINDINGS.md#f-08)): 게스트의 `getaddrinfo` 는 훅이 rootfs 의 `run/nscd/socket` 으로 앱에 묻고, 앱이 안드로이드의 해석기로 답한다 (비공개 DNS·VPN 을 따름). `/etc/hosts` 의 제 이름 줄은 앱이 채운다 (`guest/GuestHosts`, [F-178](FINDINGS.md#f-178)).
@@ -229,11 +224,11 @@ Wine   2단계 끝에 함께 ─▶ pocketop-wine-install / 이미 데스크탑�
 
 **데스크탑** (`pocketop-desktop.sh`): KDE 환경을 맞추고 `startplasma-wayland` 를 띄운다. plasmashell 이나 클립보드 다리가 죽으면 `pocketop-plasmashell-keeper.sh` 가 다시 띄운다. KWin 이 죽으면 `pocketop-kwin.sh` 가 데스크탑째 끝낸다: 다시 띄울지는 앱의 `gui/DesktopOwner` 하나가 정한다 ([F-61](FINDINGS.md#f-61)). KWin 이 GPU 를 못 얻었을 때도 한 번 그렇게 한다 ([F-154](FINDINGS.md#f-154)). 시험은 `tools/rootfs/kwin-death-test.sh`. 새로 깐 데스크탑은 KDE 기본에 Breeze Dark, Konsole 이다. 브라우저는 깔지 않는다 (결정 112). 게스트에서 돌지 않는 것(Discover·snapd·파티션 관리자·bluedevil·태블릿 설정)은 넣지 않는다 (결정 104, 아래 '지운 앱').
 
-**예전 손질**: 맥 배치, 상단바, 패널 테마, ghostty 를 예전 데스크탑을 쓰던 홈에만 얹던 묶음이다. 0.5.5 에서 앱에서 뺐다 (#187, #191): 그런 홈도 이제 KDE 기본으로 뜬다. 깔린 파일은 `retired-files.list` 가 치우고, `pocketop-desktop` 은 손질이 Plasma 갱신 폴더에 넣던 `pocketop-*.js` 만 치운다. 앱 0.5.0 까지 바탕에 깔던 터미널이 남긴 KDE 설정 속의 줄은 `pocketop-desktop` 이 켤 때 치운다 (`drop_desktop_term`, #188). 깐 쪽의 표시 `var/lib/pocketop/desktop-installed` 의 `look=` 은 이제 늘 `ubuntu` 다.
-
 **웹**: 게스트가 연 주소는 `pocketop-open` → `@pocketop-open` 소켓 → `web/GuestOpen` → `web/BrowserOpen` 을 거쳐 데스크탑 기본 브라우저의 새 탭이 된다 (`pocketop-browser` → `xdg-open`). 앱은 데스크탑 세션 밖에 있어서, 지킴이가 세션 안에서 남긴 `/run/pocketop/pocketop-session-env` 를 읽고 연다.
 
-**클립보드** (`clip/ClipboardHub`): 폰 클립보드를 가운데 두고 데스크탑과 스트림 PC 를 잇는다. 데스크탑 쪽은 게스트의 클립보드 다리(`pocketop-clip-bridge.py`)가 Pocketop 의 컴포지터와 KWin 사이를 잇고, 지킴이가 띄우고 되살린다 ([F-170](FINDINGS.md#f-170)). PC 의 글은 바뀜을 알려 주지 않아, 스트리밍을 떠날 때와 앱이 포커스를 다시 얻을 때 가져온다. 데스크탑의 암호 관리자가 비밀로 표시한 글은 표시째 폰까지 나른다. 클립보드의 글을 로그·파일·보고에 적는 길을 만들지 않는다.
+**AppImage** (`pocketop-appimage`, [ADR-0077](adr/0077-appimage-unpacked-once.md)): Dolphin·`xdg-open` 은 파일 형식 `application/x-pocketop-appimage`(`pocketop-appimage.xml`)로 알아보고 `pocketop-appimage.desktop` 을 부른다. 명령 `appimage …` 은 `command/AppImageCommands` → `guest/GuestAppImages` 로 같은 스크립트를 부른다. 묻고(kdialog) → 풀고(`unsquashfs`, `~/.local/share/pocketop/appimages`) → `AppRun` 을 띄운다. 시험은 `tools/rootfs/appimage-test.py`.
+
+**클립보드** (`clip/ClipboardHub`): 폰 클립보드를 가운데 두고 데스크탑과 스트림 PC 를 잇는다. 데스크탑 쪽은 게스트의 클립보드 다리(`pocketop-clip-bridge.py`)가 Pocketop 의 컴포지터와 KWin 사이를 잇고, 지킴이가 띄우고 되살린다 ([F-170](FINDINGS.md#f-170)). 안드로이드는 앞에 있는 앱에게만 클립보드를 읽히므로, 다른 앱이 앞인 채 모니터에서 일하는 동안은 셸의 경주 상주가 듣고 알린다 (`ClipAway`, [ADR-0079](adr/0079-clipboard-watch-while-behind.md)). PC 의 글은 바뀜을 알려 주지 않아, 스트리밍을 떠날 때와 앱이 포커스를 다시 얻을 때 가져온다. 데스크탑의 암호 관리자가 비밀로 표시한 글은 표시째 폰까지 나른다. 클립보드의 글을 로그·파일·보고에 적는 길을 만들지 않는다.
 
 **위젯** (`widget/`, [ADR-0045](adr/0045-widgets-engine-parts-and-layout.md), [ADR-0069](adr/0069-app-features-and-ubuntu-features.md)): 폰 화면 오른쪽 칸과 머리줄 끝의 값. 무엇을 어떤 차례로 보일지는 앱이 정해 둔 구성이다 (`BuiltinWidgets.SIDE`). 설정에서는 오른쪽 칸을 열고 닫기만 한다(`PocketopSettings.SIDE_COLUMN`). 닫으면 그 칸의 위젯은 엔진에 넘어가지 않고, 머리줄에 시계와 배터리가 나오며(`BuiltinWidgets.WITHOUT_SIDE`), 타일 격자가 화면 전체를 쓴다(`TileLayout`, 자리는 `HomeSlots.Area` 의 다른 열쇠).
 
@@ -245,7 +240,6 @@ BuiltinWidgets.shown(오른쪽 칸) ─▶ PhoneWidgets ─▶ WidgetRows ─▶
 
 - 언제 읽고 멈추는지는 `WidgetEngine` 하나가 정한다. 안드로이드 클래스를 쓰지 않아 단위 시험이 시계를 손으로 돌린다.
 - 폰 사용량은 폰 전체 CPU·GPU·표면 온도를 앱이 읽을 수 없어 셸 권한으로 읽는다 (`usage/UsageSampler`). 그 값을 쓰는 위젯이 보일 때만 돈다. 일꾼 상주가 살아 있으면 표본마다 그에게 묻고, 아니면 폰에서 셸 고리를 돌린다.
-- 0.6.0 에서 확장의 위젯, 데스크탑 막대·바탕의 위젯, 위젯 배치 화면을 없앴다 (ADR-0069). 옛 폰에 남은 배치 설정은 읽지 않는다.
 
 **즐겨찾기 타일** (`favourite/`, [ADR-0058](adr/0058-favourite-tiles-written-on-the-phone.md)): 쓰는 사람이 홈의 빈칸에 만든 타일.
 
@@ -275,17 +269,21 @@ PhoneScreenTiles.imaged (Tile.image) ─▶ TileGrid.Images = TileIconImages (�
 
 **알림 목록** (`notify/SideAlerts`, #195): 우분투의 프로그램이 보낸 알림은 메모리의 목록 하나로 가고, 폰 화면 오른쪽 칸의 앱 위젯 `pocketop/alerts` 가 그린다(`screen/phone/PhoneWidgets.alerts`). 남이 쓴 글이라 파일과 로그에 남기지 않는다 (ADR-0063 결정 3). 폰의 알림창에 띄우는 일은 알림의 입구가 한다 (결정 111).
 
-**폰 화면의 색과 배경** (`ui/PocketopColors`, `settings/BackgroundColor`): 테마는 마켓과 함께 0.6.0 에 뺐다 (엔진의 `theme-*`, 설정 › 모양 › 테마). 배경 사진도 0.6.0 에 뺐다 (결정 130).
+**폰 화면의 색과 배경** (`ui/PocketopColors`, `settings/BackgroundColor`): 배경 사진과 테마는 없다 (결정 130).
 - 화면의 색은 `ui/PocketopColors` 에서 꺼낸다. 읽히지 않는 색을 고치는 것도 여기다. 새 화면에 `Palette` 의 색을 바로 쓰면 설정의 배경색을 따르지 않는다.
 - 배경색(`PocketopSettings.PHONE_COLOR`)은 `black`·`navy`·`#rrggbb` 다. 직접 고르는 창은 `screen/settings/ColorPicker` 이고, 창·`settings set`·가져오기가 모두 `settings/BackgroundColor` 를 지나 글이 읽히지 않는 밝은 색은 색조를 지킨 채 어둡게 맞춰 저장된다. 모니터 바탕은 KDE 의 바탕화면 설정에서 한다 (결정 114).
 
-**없앤 것: 마켓과 확장, MCP** ([ADR-0069](adr/0069-app-features-and-ubuntu-features.md)·[ADR-0070](adr/0070-command-line-and-grades.md), 0.6.0): 마켓, 확장 엔진(`ext_engine.py`, `pocketop-ext`), 공식 확장, 확장 목록과 그 서명, 확장의 타일·위젯·설정·알림·저절로 도는 프로그램을 없앴다. 꾸미기와 특정 앱은 우분투에서 사람이 한다.
-- 옛 폰: 앱이 놓았던 엔진 파일은 `retired-files.list` 가 해시로 치운다 (사람이 고친 것은 남김). 확장이 깐 파일·패키지·자료(`/opt/pocketop/ext`, `/opt/pocketop/bin` 의 감싸개, 엔진 기록)는 건드리지 않고, `RetiredFiles` 는 엔진 기록에 든 경로를 계속 남긴다. 앱의 `files/extensions`·`catalog`·`ext-install` 은 `settings/RetiredAppFiles` 가 앱이 뜰 때 치운다. `files/wallpaper`(없앤 배경 사진의 사본)도 같이 치운다. `files/background`(옛 배경 사진의 원본 사본)는 남긴다.
-- 옛 규격과 결정은 [확장 규격](history/extension-spec.md)과 ADR-0036~0067 에 기록으로 남는다.
+## 옛 폰에서 치우는 것
 
-## 앱에서 뺀 것
+앱에서 뺀 기능(손질과 herdr 0.5.5, 마켓·확장·MCP·크래시 자동 보고·배경 사진 0.6.0)이 폰에 남긴 것을 치우는 자리다. 까닭은 [ADR-0069](adr/0069-app-features-and-ubuntu-features.md)·[ADR-0070](adr/0070-command-line-and-grades.md), 옛 규격과 결정은 [물러난 결정](history/README.md).
 
-아래는 예전에 앱에 들어 있다가 뺀 것이다. 새 코드가 여기에 기대지 않게 한다.
+| 남은 것 | 치우는 곳 |
+|---|---|
+| 앱이 게스트에 놓았던 파일 (확장 엔진, 손질, herdr, MCP 다리) | `guest/assets/retired-files.list` + `guest/RetiredFiles`: 내용이 그대로인 것만. 확장 엔진의 기록에 든 경로는 남긴다 |
+| 앱의 `files/extensions`·`catalog`·`ext-install`·`wallpaper` | `settings/RetiredAppFiles`, 앱이 뜰 때. `files/background`(옛 배경 사진의 원본 사본)는 남긴다 |
+| `/run/pocketop/mcp.sock`·`mcp.token`, `~/.claude.json` 의 옛 항목 | 앱. 뒤의 것은 앱이 쓴 꼴 그대로인 것만 (`guest/OldMcpEntries`, 원본 `guest/assets/mcp-unlink.py`) |
+| `files/crash/out`·`state.json`·`asked` | `AndroidCrash.sweep` |
+| 확장 테마가 적어 둔 폰 화면의 색과 글꼴 설정 (`phoneColors`·`phoneFont`) | `PocketopSettings.dropRetired`, 앱이 열 때. 앱 배경색 설정은 남긴다 |
+| Plasma 갱신 폴더의 `pocketop-*.js`, 바탕 터미널이 남긴 KDE 설정의 줄 (앱 0.5.0 까지) | `pocketop-desktop` 이 켤 때 (`drop_desktop_term`) |
 
-- 데스크탑 손질: 0.5.5 에 앱에서 모두 뺐다 (#187). 맥 배치·패널 테마·막대 위젯은 공식 확장 `starter` 로 갔다가 0.6.0 에 확장과 함께 저장소를 떠났다 (ADR-0069). 깔린 게스트 파일은 `retired-files.list` 가 치운다
-- 터미널 머신과 herdr: 0.5.5 에 앱에서 모두 뺐다 (#187). 앱의 머신 붙기(`connect/`, `herdr/`, `pocketop-herdr*`, `pocketop-machine-probe`, herdr 안내글)와 막대의 연결·머신 칩이 없다. 깔린 게스트 파일은 `retired-files.list` 가 치운다. 서버 연결과 그 칩은 공식 확장 `ssh` 였다가 #216 에서 저장소를 떠났다
+확장이 깐 파일·패키지·자료(`/opt/pocketop/ext`, `/opt/pocketop/bin` 의 감싸개, 엔진 기록)는 건드리지 않는다. 옛 위젯 배치 설정은 읽지 않는다.

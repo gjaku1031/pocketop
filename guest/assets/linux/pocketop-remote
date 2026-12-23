@@ -16,7 +16,7 @@ usage: pocketop-remote --resolve <Host>          닿을 곳 한 줄 (@dest user@
    서버 쪽은 토큰을 ~/.pocketop/remote (0600) 에 두었다가 통로가 닫히면 소켓과 함께 지운다.
 4. 앱이 내리면(SIGTERM) 닫는다. 초를 주었으면 그 시간이 지나도 닫는다 (0 은 한도 없음: 앱의 알림이 늘 보이고 거기서 닫는다). 끊겨도 다시 붙지 않는다: 다시 여는 것은 사람이 한다.
 
-앱에 주는 줄 (표준 출력): `@ready`, `@fail <까닭 한 줄>`, `@closed <까닭>`. 그 밖의 줄은 앱 로그로 간다.
+앱에 주는 줄 (표준 출력): `@ready`, `@fail <까닭 한 줄>`, `@closed <까닭>` (stopped·time·lost·killed). 그 밖의 줄은 앱 로그로 간다.
 """
 import base64
 import os
@@ -223,6 +223,9 @@ def ssh_failed(err):
 
 
 def main(argv):
+    # 안드로이드의 자바가 띄운 프로세스는 TERM 이 막혀 있고 자식(ssh)이 물려받는다 (F-61): 풀지 않으면 닫을 때 앱이 10초를 기다렸다 강제로 죽인다
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))   # 통로를 열기 전: 답을 기다리던 ssh 를 subprocess.run 이 죽이고 끝난다
+    signal.pthread_sigmask(signal.SIG_SETMASK, [])
     resolving = len(argv) == 2 and argv[0] == "--resolve"
     if resolving:
         argv = argv[1:]
@@ -276,13 +279,13 @@ def main(argv):
     # 2) 통로: 서버 쪽 프로그램은 argv 로, 토큰은 표준 입력으로 (서버의 다른 계정이 프로세스 목록에서 보지 못하게)
     serve = "import base64;exec(base64.b64decode('%s'))" % base64.b64encode(SERVE.encode()).decode()
     cmd = [SSH] + OPTIONS + ["-o", "ExitOnForwardFailure=yes", "-R", remote + ":" + APP_SOCKET, "--", host, "python3", "-c", '"%s"' % serve, name]
-    p = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=env)
     stop = {"why": None}
 
     def on_term(*_):
         stop["why"] = "stopped"
     signal.signal(signal.SIGTERM, on_term)
-    signal.signal(signal.SIGINT, on_term)
+    signal.signal(signal.SIGINT, on_term)   # ssh 를 띄우기 전에: 그 사이에 온 것도 ssh 를 닫고 끝난다
+    p = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=env)
 
     def close(why):
         try:
@@ -337,7 +340,8 @@ def main(argv):
             close("time")
             return 0
         if p.poll() is not None:
-            out("@closed lost")
+            # 신호로 죽은 ssh 는 연결이 끊긴 것이 아니다: 앱 종료나 우분투 다시 설치가 우분투의 프로그램을 모두 끝내는 중이다. 앱은 lost 일 때만 폰에 알린다
+            out("@closed " + ("lost" if p.returncode >= 0 else "killed"))
             return 0
         time.sleep(0.5)
 

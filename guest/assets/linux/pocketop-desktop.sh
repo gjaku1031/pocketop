@@ -33,7 +33,10 @@ mkdir -p /tmp/.X11-unix /tmp/.ICE-unix && chmod 1777 /tmp/.X11-unix /tmp/.ICE-un
 mkdir -p /var/lib/dbus && ln -sf /etc/machine-id /var/lib/dbus/machine-id
 # startplasma-wayland 이 부르는 kwin_wayland_wrapper 를 가로채 중첩 옵션을 붙인다
 B=/usr/local/lib/pocketop/bin; mkdir -p $B
-printf '#!/bin/sh\nexec /usr/bin/kwin_wayland_wrapper --wayland-display wayland-0 --socket wayland-1 --width %s --height %s --no-lockscreen "$@"\n' "$W" "$H" > $B/kwin_wayland_wrapper
+# 폰 출력 (폰 화면을 둘째 출력으로): 앱이 POCKETOP_PHONE_OUTPUT=1 을 넘기면 KWin 을 출력 둘(WL-0 모니터, WL-1 폰)로 띄운다.
+# 둘째 출력의 크기는 컴포지터가 창을 configure 해서 정한다. 켜고 끄기와 배치는 pocketop-phone-output
+OUTPUTS=1; [ "${POCKETOP_PHONE_OUTPUT:-0}" = 1 ] && OUTPUTS=2
+printf '#!/bin/sh\nexec /usr/bin/kwin_wayland_wrapper --wayland-display wayland-0 --socket wayland-1 --width %s --height %s --output-count %s --no-lockscreen "$@"\n' "$W" "$H" "$OUTPUTS" > $B/kwin_wayland_wrapper
 # KWin 이 죽으면 데스크탑째 끝낸다 (pocketop-kwin, #114). $$ 는 아래 exec 로 dbus-run-session 이 되는, 앱이 지켜보는 pid 다
 rm -f "$XDG_RUNTIME_DIR/pocketop-kwin-started"
 printf '#!/bin/sh\n%s\nGALLIUM_THREAD=0 exec /usr/local/bin/pocketop-kwin %s "$@"\n' "$KWIN_GPU" $$ > $B/kwin_wayland
@@ -58,11 +61,17 @@ drop_desktop_term() {
 drop_desktop_term
 # Chrome 의 실행 항목: 앱 0.5.4 까지 앱이 앱의 pocketop-chrome 을 가리키게 쓰던 것을 치운다. Pocketop 은 Chrome 을 깔지 않는다 (결정 105)
 grep -qs '^Exec=/usr/local/bin/pocketop-chrome' $A/google-chrome.desktop && rm -f $A/google-chrome.desktop
+# AppImage 의 파일 형식 (ADR-0077): 앱이 켤 때마다 놓는 pocketop-appimage.xml 을 형식 목록에 넣는다
+update-mime-database /usr/local/share/mime >/dev/null 2>&1
 # 데스크탑 안 프로그램이 BROWSER 로 여는 주소는 바로 기본 브라우저로 (데스크탑 밖 게스트의 BROWSER 는 pocketop-open: 앱이 받아 모니터를 데스크탑으로 바꾼다, #355)
 export BROWSER=/usr/local/bin/pocketop-browser
 kwriteconfig6 --file plasma-localerc --group Formats --key LANG "${LANG:-C.UTF-8}"
 # LANG·LANGUAGE 는 앱이 기기 언어로 넘긴다 (GuiService.guestEnv)
 kwriteconfig6 --file plasma-localerc --group Translations --key LANGUAGE "${LANGUAGE:-en_US}"
+# 파일 관리자 옆 목록의 폰 폴더: 앱이 이름을 넘기면 넣고, 비었으면(폰 파일 쓰기가 꺼짐) 우리가 넣은 줄만 뺀다
+if [ -n "${POCKETOP_PHONE_PLACE:-}" ] || [ -e ~/.config/pocketop/phone-place ]; then
+  /usr/bin/python3 /usr/local/lib/pocketop/pocketop-phone-place.py
+fi
 # 키보드 배열 (#30): 앱이 고른 XKB 배열을 KWin 설정에 옮긴다 (중첩 KWin 은 컴포지터의 키맵을 쓰지 않는다).
 # 고른 것이 그대로면 건드리지 않는다: /usr/local/bin/pocketop-keyboard-layout (assets/linux/pocketop-keyboard-layout.sh)
 [ -n "${POCKETOP_KEYBOARD_LAYOUT:-}" ] && /usr/local/bin/pocketop-keyboard-layout "$POCKETOP_KEYBOARD_LAYOUT"

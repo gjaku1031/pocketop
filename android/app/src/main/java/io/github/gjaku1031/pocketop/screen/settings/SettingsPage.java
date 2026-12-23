@@ -2,11 +2,14 @@ package io.github.gjaku1031.pocketop.screen.settings;
 
 import io.github.gjaku1031.pocketop.screen.phone.MonitorSummary;
 import io.github.gjaku1031.pocketop.R;
+import io.github.gjaku1031.pocketop.guest.VideoDecode;
+import io.github.gjaku1031.pocketop.pacesetter.Known;
 import io.github.gjaku1031.pocketop.pacesetter.MonitorPacesetter.Pairing;
 import io.github.gjaku1031.pocketop.pacesetter.PacesetterStatus;
+import io.github.gjaku1031.pocketop.phonefiles.PhoneFilesSwitch;
 import io.github.gjaku1031.pocketop.settings.BackgroundColor;
 import io.github.gjaku1031.pocketop.settings.PocketopSettings;
-import io.github.gjaku1031.pocketop.terminal.TermTheme;
+import io.github.gjaku1031.pocketop.settings.TermTheme;
 import io.github.gjaku1031.pocketop.text.Texts;
 
 import java.util.ArrayList;
@@ -79,15 +82,23 @@ public final class SettingsPage {
 
     /**
      * 연결과 권한 묶음이 읽는 것.
-     * @param wireless  폰의 무선 디버깅이 켜져 있다 (Pocketop 이 쓰기로 했는지와 따로)
+     * @param wireless  폰의 무선 디버깅을 아는 만큼 (Pocketop 이 쓰기로 했는지와 따로)
      * @param inputFailure 켜 둔 '다른 앱을 열어도 모니터로' 가 되지 않는 까닭 ({@code shellinput.ShellInput#failure}). 없으면 null
+     * @param clipFailure 그 스위치를 켜 둔 동안 다른 앱에서 복사한 글을 바로 받지 못하는 까닭 ({@code clip.ClipAway}). 없으면 null
      * @param keptOff   무선 디버깅이 꺼진 것을 스스로 끄기가 맡고 있다 ({@code pacesetter.WirelessAutoOff#keepsOff}): 꺼져 있어도 켜기를 조르지 않는다
-     * @param usbOff    스스로 끄기가 USB 디버깅이 꺼져 있어 쉰다 ({@code pacesetter.WirelessAutoOff#usbBlocks}): ⓘ 가 그 이유를 말한다 (줄은 그냥 준비됨: USB 디버깅을 권하지 않는다)
+     * @param usb       스스로 끄기를 쉬게 하는 USB 디버깅: 꺼짐이나 모름, 그 때문이 아니면 켜짐 ({@code pacesetter.WirelessAutoOff#usbBlocks}): ⓘ 가 그 이유를 말한다 (줄은 그냥 준비됨: USB 디버깅을 권하지 않는다)
+     * @param usbNow    USB 디버깅을 아는 만큼 (위 {@code usb} 와 달리 스스로 끄기와 상관없이): 확실히 켜져 있지 않으면 폰 화면을 끄지 않고 어둡게만 한다
+     * @param phoneFiles 우분투에서 폰 파일 쓰기의 지금 상태
      */
-    public record Connection(boolean wireless, Pairing pairing, PacesetterStatus pacesetter, String inputFailure, boolean keptOff, boolean usbOff) {
-        Connection(boolean wireless, Pairing pairing, PacesetterStatus pacesetter) { this(wireless, pairing, pacesetter, null, false, false); }
+    public record Connection(Known wireless, Pairing pairing, PacesetterStatus pacesetter, String inputFailure, String clipFailure, boolean keptOff, Known usb,
+                             Known usbNow, PhoneFilesSwitch.State phoneFiles) {
+        Connection(Known wireless, Pairing pairing, PacesetterStatus pacesetter, String inputFailure, String clipFailure, boolean keptOff, Known usb, Known usbNow) {
+            this(wireless, pairing, pacesetter, inputFailure, clipFailure, keptOff, usb, usbNow, PhoneFilesSwitch.State.OFF);
+        }
 
-        public static final Connection NONE = new Connection(false, Pairing.NONE, PacesetterStatus.OFF);
+        Connection(Known wireless, Pairing pairing, PacesetterStatus pacesetter) { this(wireless, pairing, pacesetter, null, null, false, Known.ON, Known.ON); }
+
+        public static final Connection NONE = new Connection(Known.OFF, Pairing.NONE, PacesetterStatus.OFF);
     }
 
     enum Kind { /** 홈과 같은 타일: 누르면 바로 뒤집는다 (결정 66) */ TILE, /** 누르면 고를 것이 뜬다 */ PICK, /** － 와 ＋ */ STEP, /** 켬·끔 */ SWITCH, /** 바로 한다 */ RUN, /** 다른 페이지로 */ OPEN, /** 보기만 */ INFO, /** 보기만, 값이 문제를 알린다 */ PROBLEM,
@@ -136,7 +147,7 @@ public final class SettingsPage {
     /** 열쇠가 아닌 줄의 이름 */
     private static final String VERSION = "version", LICENSES = "licenses", REPORT = "report", UPDATE = "update", SKIP = "skip",
             PAIR = "pair", WIRELESS_ON = "wireless_on", WIRELESS_ON_PAIR = "wireless_on_pair", WIRELESS_SETTINGS = "wireless_settings", WIRELESS_IDLE = "wireless_idle", GUIDE = "guide", PACER_AGAIN = "pacesetter_again",
-            PACER_STATE = "pacesetter_state", MONITOR_STATE = "monitor_state", CABLE_HELP = "cable_help", MONITOR_NAME = "monitor_name", MONITOR_RESOLUTION = "monitor_resolution";
+            PACER_STATE = "pacesetter_state", VIDEO_UNABLE = "video_decode_unable", MONITOR_STATE = "monitor_state", CABLE_HELP = "cable_help", MONITOR_NAME = "monitor_name", RATE_RETRY = "monitor_rate_retry", MONITOR_RESOLUTION = "monitor_resolution";
 
     static List<Group> groups(Values v) {
         List<Group> out = new ArrayList<>();
@@ -171,7 +182,10 @@ public final class SettingsPage {
                 for (String key : List.of(PocketopSettings.MOUSE_SPEED, PocketopSettings.CURSOR_SCALE)) out.add(steps(key, slider(key).label(), v));
                 out.add(shellInput(v));
                 break;
-            case UBUNTU: out.addAll(SettingsUbuntu.rows(v.ubuntu)); break;
+            case UBUNTU:
+                out.addAll(SettingsUbuntu.rows(v.ubuntu));
+                if (v.ubuntu.desktopDone()) out.add(videoDecode(v));
+                break;
             case MONITOR: monitor(out, v); break;
             case CONNECTION: connection(out, v); break;
             case ABOUT:
@@ -209,6 +223,13 @@ public final class SettingsPage {
             out.add(new Row(PocketopSettings.MONITOR_HZ, m.canPick() ? Kind.CHANGE : Kind.VIEW, MonitorSummary.rateLabel(), m.rateText(),
                     m.pickWaits() ? Texts.get(R.string.monitor_rate_next) : null, false).explain(Texts.get(R.string.monitor_rate_note)));
         }
+        // 물러난 모니터: 켜졌다 꺼졌다 해서 뽑아 둔 채로도 다시 시도할 수 있게, 모니터가 없어도 보인다
+        if (m.heldBack())
+            out.add(new Row(RATE_RETRY, Kind.RUN, Texts.get(R.string.monitor_rate_retry), null, Texts.get(R.string.monitor_rate_retry_sub, m.heldHz() + "Hz"), false)
+                    .explain(Texts.get(R.string.monitor_rate_retry_info, m.heldHz() + "Hz")));
+        Known usb = v.connection.usbNow;
+        out.add(pick(PocketopSettings.PHONE_SCREEN_OFF, usb == Known.ON ? null
+                : Texts.get(usb == Known.OFF ? R.string.settings_phone_screen_usb_off : R.string.settings_phone_screen_usb_unknown), v).explain(Texts.get(R.string.settings_phone_screen_off_sub)));
         // 기준 화면: 무선 디버깅을 쓰지 않으면 켜고 끌 것이 없고, 페어링 전에는 다시 걸어도 걸리지 않는다. 그때도 지금 상태와 할 일은 보인다
         boolean use = toggle(PocketopSettings.WIRELESS_USE, v).on;
         Row pacer = toggle(PocketopSettings.PACESETTER, v);
@@ -223,7 +244,9 @@ public final class SettingsPage {
     private static Row shellInput(Values v) {
         Row r = toggle(PocketopSettings.SHELL_INPUT, v);
         String why = shellInputUnable(v, r.on);
-        return new Row(r.id, r.kind, r.label, null, why == null ? null : Texts.get(R.string.settings_shell_input_unable, why), r.on).explain(Texts.get(R.string.settings_shell_input_sub));
+        String clip = why == null && r.on ? v.connection.clipFailure : null;   // 입력부터 안 되면 그 까닭이 먼저다
+        String sub = why != null ? Texts.get(R.string.settings_shell_input_unable, why) : clip != null ? Texts.get(R.string.settings_clip_away_unable, clip) : null;
+        return new Row(r.id, r.kind, r.label, null, sub, r.on).explain(Texts.get(R.string.settings_shell_input_sub));
     }
 
     /** 입력 상주를 띄울 수 없는 까닭 (null = 쓸 수 있다). 차례는 {@code pacesetter.PhoneShell} 이 붙기 전에 보는 것과 같다: 먼저 풀 것이 먼저다 */
@@ -232,8 +255,19 @@ public final class SettingsPage {
         if (!toggle(PocketopSettings.WIRELESS_USE, v).on) return Texts.get(R.string.shell_not_used);
         if (!v.ubuntu.installed()) return Texts.get(R.string.pacer_todo_guest);
         if (c.pairing != Pairing.PAIRED) return Texts.get(R.string.pacer_todo_pair);
-        if (!c.wireless && !c.keptOff) return Texts.get(R.string.pacer_todo_wireless);
+        if (c.wireless == Known.OFF && !c.keptOff) return Texts.get(R.string.pacer_todo_wireless);
         return on ? c.inputFailure : null;
+    }
+
+    /** 영상 하드웨어 해독: 확인한 폰에서만 스위치다 (ADR-0085). 데스크톱을 다시 열어야 바뀌는 것과 브라우저의 옵션은 ⓘ 에 */
+    private static Row videoDecode(Values v) {
+        Row r = toggle(PocketopSettings.VIDEO_DECODE, v);
+        String info = Texts.get(R.string.settings_video_decode_sub);
+        if (!v.ubuntu.videoDecode()) return new Row(VIDEO_UNABLE, Kind.INFO, r.label, Texts.get(R.string.settings_video_decode_unable), null, false).explain(info);
+        VideoDecode.Note note = r.on ? v.ubuntu.videoNote() : null;
+        if (note == null) return new Row(r.id, r.kind, r.label, null, null, r.on).explain(info);
+        String sub = Texts.get(note.checking() ? R.string.settings_video_decode_checking : R.string.settings_video_decode_waiting);
+        return new Row(r.id, r.kind, r.label, null, sub, r.on).explain(note.text() + "\n\n" + info);
     }
 
     private static void connection(List<Row> out, Values v) {
@@ -241,6 +275,11 @@ public final class SettingsPage {
         out.add(wireless(v));
         Row auto = toggle(PocketopSettings.AUTO_START, v);
         out.add(new Row(auto.id, auto.kind, auto.label, null, null, auto.on).explain(Texts.get(R.string.settings_auto_start_sub)));
+        Row files = toggle(PocketopSettings.PHONE_FILES, v);
+        // 껐어도 권한이 남아 있으면 링크로 닿는다: 꺼짐으로만 보이지 않게
+        String left = c.phoneFiles == PhoneFilesSwitch.State.ENDING ? Texts.get(R.string.settings_phone_files_ending)
+                : c.phoneFiles == PhoneFilesSwitch.State.ALLOWED ? Texts.get(R.string.settings_phone_files_allowed) : null;
+        out.add(new Row(files.id, files.kind, files.label, null, left, c.phoneFiles == PhoneFilesSwitch.State.ON).explain(Texts.get(R.string.settings_phone_files_sub)));
         Row awake = toggle(PocketopSettings.KEEP_AWAKE, v);
         out.add(new Row(awake.id, awake.kind, awake.label, null, null, awake.on).explain(Texts.get(R.string.settings_keep_awake_sub)));
         out.add(new Row(GUIDE, Kind.OPEN, Texts.get(R.string.settings_guide), null, null, false));
@@ -256,7 +295,8 @@ public final class SettingsPage {
         WirelessRow.Look look = WirelessRow.of(use.on, c.pairing, c.pacesetter, c.wireless, c.keptOff);
         String how = !use.on ? Texts.get(R.string.settings_wireless_use_off)
                 : Texts.get(R.string.settings_wireless_use_on) + "\n\n"
-                        + Texts.get(c.usbOff ? R.string.settings_wireless_usb_info : R.string.settings_wireless_use_on_auto_off);
+                        + Texts.get(c.usb == Known.OFF ? R.string.settings_wireless_usb_info
+                                : c.usb == Known.UNKNOWN ? R.string.settings_wireless_usb_unknown_info : R.string.settings_wireless_use_on_auto_off);
         String info = how + "\n\n" + Texts.get(R.string.settings_pair_sub);
         Row again = look.pairAgain() ? new Row(PAIR, Kind.RUN, Texts.get(R.string.page_pc_pair_again), null, null, false) : null;
         return new Row(use.id, Kind.SWITCH, use.label, null, look.text(), use.on, info, again, tap(look));
@@ -388,8 +428,10 @@ public final class SettingsPage {
             case PocketopSettings.SIDE_COLUMN: return Press.of(Press.What.SIDE);
             case SKIP: return Press.of(Press.What.SKIP);
             case PACER_AGAIN: return Press.command(PACER_COMMAND, Map.of());
-            case PocketopSettings.WIRELESS_USE: case PocketopSettings.AUTO_START: case PocketopSettings.PACESETTER: case PocketopSettings.KEEP_AWAKE: case PocketopSettings.SHELL_INPUT:
+            case RATE_RETRY: return Press.command(RETRY_COMMAND, Map.of());
+            case PocketopSettings.WIRELESS_USE: case PocketopSettings.AUTO_START: case PocketopSettings.PACESETTER: case PocketopSettings.KEEP_AWAKE: case PocketopSettings.SHELL_INPUT: case PocketopSettings.VIDEO_DECODE:
                 return Press.command(SET, set(r.id, r.on ? "off" : "on"));
+            case PocketopSettings.PHONE_FILES: return Press.command(r.on ? "phone_files_off" : "phone_files_on", Map.of());   // 켜기는 안드로이드의 권한도 묻는다
             case PAIR: return Press.command(PAIR_COMMAND, Map.of());
             case GUIDE: return Press.of(Press.What.GUIDE);
             default: return Press.of(r.kind == Kind.PICK ? Press.What.OPTIONS : Press.What.NONE);
@@ -418,7 +460,7 @@ public final class SettingsPage {
     public static Map<String, String> set(String key, String value) { return Map.of("key", key, "value", value); }
 
     public static final String SET = "settings_set";
-    private static final String PAIR_COMMAND = "pacesetter_pair", PACER_COMMAND = "pacesetter_apply", UPDATE_COMMAND = "update_check";
+    private static final String PAIR_COMMAND = "pacesetter_pair", PACER_COMMAND = "pacesetter_apply", RETRY_COMMAND = "monitor_retry", UPDATE_COMMAND = "update_check";
     private static final java.util.Set<String> QUIET = java.util.Set.of(SET, PAIR_COMMAND, PACER_COMMAND, UPDATE_COMMAND);
 
     /**

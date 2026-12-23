@@ -79,7 +79,8 @@ public final class Command {
     public final String title;
     private String description = "";
     private final List<Param> params = new ArrayList<>();
-    private boolean dangerous, asksItself, inTurn, fromServer, paths, takesScreen, adbOnly;
+    private boolean dangerous, inTurn, fromServer, paths, takesScreen, adbOnly;
+    private boolean freeByHand;
     private Grade grade;
     private String cli;
     private Run run = Run.NOW;
@@ -236,6 +237,14 @@ public final class Command {
     public Command dangerous() { dangerous = true; if (grade == null) grade = Grade.PHONE; serverStillOk(); return this; }
 
     /**
+     * {@link #dangerous} 이지만 폰 화면에서 사람이 스위치를 누른 것({@link Call#byHand})에는 묻지 않는다: 누른 것이 곧 허용이고, 몸통이 안드로이드의
+     * 권한 창을 따로 띄우는 켜기에만 쓴다. 게스트·adb 에서 부르면 그대로 묻는다.
+     *
+     * @return 이 선언 (이어 적기)
+     */
+    public Command freeByHand() { freeByHand = true; return this; }
+
+    /**
      * 등급을 정한다. 명령마다 꼭 정한다 ({@link Commands#add} 가 빠진 것을 막는다).
      * {@link Grade#PHONE} 은 {@link #dangerous} 와 같다: 둘 중 하나만 적어도 된다.
      * @param g 등급 (null 이 아니다)
@@ -255,13 +264,6 @@ public final class Command {
      */
     public Command cli(String words) { cli = words; return this; }
 
-    /**
-     * 위험한 명령인데 물을지와 무엇을 물을지가 하다 보아야 나온다 (확장, ADR-0055): 허용은 몸통이 부르는 쪽이 제 확인창으로 받는다.
-     * 코어는 묻지 않는다. 언제 묻는지는 명령의 설명에 적는다
-     *
-     * @return 이 선언 (이어 적기)
-     */
-    public Command asksItself() { dangerous = true; asksItself = true; serverStillOk(); return this; }
     /**
      * 늘 위험하지는 않은데 어떤 인자면 폰 허용을 받는 명령 (켜려면 폰 허용이 필요한 설정 열쇠, {@code settings.AskToTurnOn}).
      * 등급은 그대로이고, 참이면 {@link #dangerous} 와 같은 자리·같은 글({@link Commands} 의 approvalText)로 묻는다. 인자 확인과 {@link #check} 뒤, 줄 서기 전에 부른다.
@@ -313,10 +315,8 @@ public final class Command {
     public String description() { return description; }
     /** @return 선언한 차례의 인자들 (바꿀 수 없는 목록) */
     public List<Param> params() { return Collections.unmodifiableList(params); }
-    /** @return 폰 허용을 받는 명령인가 ({@link #dangerous}·{@link #asksItself}) */
+    /** @return 폰 허용을 받는 명령인가 ({@link #dangerous}) */
     public boolean isDangerous() { return dangerous; }
-    /** @return 허용을 몸통이 스스로 받는가 ({@link #asksItself}) */
-    public boolean isAskingItself() { return asksItself; }
     /** @return 하나씩 도는 명령인가 ({@link #inTurn}) */
     public boolean isInTurn() { return inTurn; }
     /**
@@ -347,9 +347,9 @@ public final class Command {
 
     /**
      * @param call 이 부름
-     * @return 코어가 폰 허용을 받아야 하는가 ({@link #dangerous} 이고 스스로 묻지 않거나, {@link #asksWhen} 이 참)
+     * @return 코어가 폰 허용을 받아야 하는가 ({@link #dangerous} 이거나 (사람이 누른 {@link #freeByHand} 는 빼고), {@link #asksWhen} 이 참)
      */
-    boolean asksPhone(Call call) throws Exception { return dangerous && !asksItself || asks != null && asks.now(call); }
+    boolean asksPhone(Call call) throws Exception { return dangerous && !(freeByHand && call.byHand()) || asks != null && asks.now(call); }
 
     /** @return 쓰는 법 한 줄: {@code settings set <key> <value>} (꼭 줄 인자는 {@code <>}, 안 줘도 되는 것은 {@code []}) */
     public String usage() {

@@ -100,12 +100,6 @@ public final class Monitor {
      */
     public boolean awake() { return seen != null && seen.awake(); }
     /**
-     * 마지막으로 본 모니터.
-     *
-     * @return 본 것. 없으면 null
-     */
-    public Seen seen() { return seen; }
-    /**
      * 기준 화면이 모니터인지.
      *
      * @return 꽂혀 있고 걸려 있으면 true

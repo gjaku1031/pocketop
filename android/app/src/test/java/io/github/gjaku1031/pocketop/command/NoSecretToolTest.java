@@ -36,7 +36,7 @@ class NoSecretToolTest {
                 () -> "ok", port(SettingsCommands.Port.class), port(LogCommands.Port.class), port(FileCommands.Port.class),
                 port(UpdateCommands.Port.class), port(GuestCommands.Port.class), port(UbuntuFacts.class), null, () -> { }, jobs,
                 port(MoonlightCommands.Port.class), port(PacesetterCommands.Port.class), port(DeveloperCommands.Port.class),
-                notifier, null, new ScreenPorts(port(MonitorCommands.Port.class), port(MediaCommands.Port.class), port(HomeCommands.Port.class), port(WorkCommands.Port.class), port(InputCommands.Port.class), port(DebugCommands.Port.class))));
+                notifier, null, null, new ScreenPorts(port(MonitorCommands.Port.class), port(MediaCommands.Port.class), port(HomeCommands.Port.class), port(WorkCommands.Port.class), port(InputCommands.Port.class), port(DebugCommands.Port.class)), port(AppImageCommands.Port.class)));
         return cs;
     }
 
@@ -46,11 +46,6 @@ class NoSecretToolTest {
                 assertFalse(secret(p.name), c.name + " 의 인자 " + p.name);
         for (java.lang.reflect.Field f : PocketopSettings.class.getFields())
             if (f.getType() == String.class && java.lang.reflect.Modifier.isStatic(f.getModifiers())) assertFalse(secret(String.valueOf(f.get(null))), f.getName());
-    }
-
-    /** 코어의 허용을 지나지 않는 위험한 명령은 없다 (ADR-0055). 제 확인창이 있던 확장 명령은 마켓과 함께 없앴다 (ADR-0069) */
-    @Test void 코어가_묻지_않는_위험한_명령은_없다() {
-        assertEquals(List.of(), all().all().stream().filter(Command::isAskingItself).map(c -> c.name).toList());
     }
 
     private static boolean secret(String name) {

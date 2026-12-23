@@ -11,9 +11,10 @@
 #   readlink 답 끝의 NUL(DroidDeck#3386, #386)을 계속 본다.
 #   pocketop-glibc-repatch-off.patch 는 상류의 libc 다시 패치(DroidDeck#4030)를 끈다: 우리는 ADR-0004 의 apt 훅이 한다.
 #   훅의 net.c 가 tools/linuxfs/preload/guest_dns.h 를 부른다 (DroidDeck#4013, 이름 찾기를 앱의 소켓에 묻는다). 그래서 그 파일도 옮긴다.
+#   posix_shm.c 가 부르는 named_semaphores.h 도 같은 폴더에 있다 (DroidDeck#3540 이 훅 안의 코드를 그리로 옮겼다).
 #   앱 쪽 소켓은 android/app/.../pocketop/guest/GuestNames.java.
-#   pocketop/names.c + patches/pocketop-names.patch 는 앱의 소켓이 없을 때 hosts·localhost 를 망 없이 답하고, 답을 기다리는 기한을 5초로 늘린다.
-#   시험은 test/names-test.sh.
+#   pocketop/names.c + patches/pocketop-names.patch 는 앱의 소켓이 없을 때 localhost 를 망 없이 답하고 (hosts 는 상류가 읽는다), 답을 기다리는 기한을 5초로 늘린다.
+#   pocketop-net-fork.patch 는 다른 스레드가 이름을 찾는 중에 fork 한 자식의 getaddrinfo 가 멈추지 않게 한다. 둘의 시험은 test/names-test.sh.
 #   pocketop/*.c 는 상류에 없는 Pocketop 의 새 파일: 사본의 hook/pocketop/ 에 넣고, pocketop-*.patch 가 부르는 줄만 단다 (#420 T3).
 #   pocketop/camera.c + patches/pocketop-420-camera.patch 는 게스트 Chrome 의 웹캠이 되는 가짜 V4L2 장치 /dev/video0 (#420). 시험은 test/camera-test.sh.
 #   pocketop/pidfd.c 는 옛 커널의 ghostty(#59), pocketop/qt-vfork.c 는 Qt 의 자식 끝. 시험은 test/pidfd-test.sh, test/qt-vfork-test.sh.
@@ -29,6 +30,7 @@
 #   pocketop/sysusers.c 는 systemd-sysusers 대신 게스트의 계정 만들기를 띄운다. 시험은 test/sysusers-test.sh.
 #   pocketop/openat2.c 는 안드로이드가 막는 openat2 의 RESOLVE_BENEATH 를 걸어서 지킨다: 우분투의 tar(guest-tar, F-11). 시험은 test/openat2-test.sh.
 #   pocketop/ifaddrs.c + patches/pocketop-ifaddrs.patch 는 안드로이드가 막은 netlink 대신 망 장치 목록과 /proc/net/route 를 준다(F-174). 시험은 test/ifaddrs-test.sh.
+#   pocketop/uevent.c + patches/pocketop-uevent.patch 는 안드로이드가 막은 uevent netlink 대신 조용한 감시를 준다: Chrome 의 Passkey 창(F-186). 시험은 test/uevent-test.sh.
 set -euo pipefail
 dd=${1:?DroidDeck repo}; out=${2:?output .so}
 here=$(cd "$(dirname "$0")" && pwd)
@@ -46,7 +48,7 @@ W
 chmod +x "$bin"/*
 cp -a "$dd/tools/nativeguest" "$src/tools/"
 mkdir -p "$src/tools/linuxfs/preload"
-cp "$dd/tools/linuxfs/preload/guest_dns.h" "$src/tools/linuxfs/preload/"
+cp "$dd/tools/linuxfs/preload/guest_dns.h" "$dd/tools/linuxfs/preload/named_semaphores.h" "$src/tools/linuxfs/preload/"
 mkdir -p "$src/tools/nativeguest/hook/pocketop"
 cp "$here"/pocketop/*.c "$src/tools/nativeguest/hook/pocketop/"
 for p in "$here"/patches/*.patch; do

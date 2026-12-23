@@ -14,6 +14,8 @@ import java.util.Set;
 public final class CapabilityTable {
     /** 실기로 확인한 기기 (PRD 13장의 지원 표 '확인됨'). 같은 이름이라도 지역판마다 SoC 가 달라 모델 번호 그대로 견준다 */
     private static final Set<String> CONFIRMED = Set.of("SM-N986N", "SM-S928N");
+    /** 영상 하드웨어 해독의 색·멈춤·되돌아가기를 실기로 확인한 기기 (ADR-0085) */
+    private static final Set<String> VIDEO_DECODED = Set.of("SM-S928N");
 
     private final Map<Capability, Verdict> rows = new EnumMap<>(Capability.class);
 
@@ -28,6 +30,7 @@ public final class CapabilityTable {
         t.put(Capability.KEY_GRAB, r.metaKey() ? Found.YES : Found.NO, R.string.capability_why_meta_key, R.string.capability_why_no_meta_key);
         t.rows.put(Capability.NO_DEX, r.dex() ? new Verdict(State.MAYBE, R.string.capability_why_dex) : new Verdict(State.YES, R.string.capability_why_no_dex));
         t.put(Capability.GPU, r.kgsl(), R.string.capability_why_adreno, R.string.capability_why_no_adreno);
+        t.put(Capability.VIDEO_DECODE, r.videoDecode() ? Found.YES : Found.NO, R.string.capability_why_video_decode, R.string.capability_why_no_video_decode);
         t.put(Capability.WIRELESS_DEBUGGING, r.wifi() ? Found.YES : Found.NO, R.string.capability_why_wireless, R.string.capability_why_no_wifi);
         t.put(Capability.KEYBOARD_LAYOUT, r.layouts() ? Found.YES : Found.NO, R.string.capability_why_layouts, R.string.capability_why_no_layouts);
         // 사람이 폰 설정에서 다시 켤 수 있으니 '안 됨' 이 아니다
@@ -66,6 +69,8 @@ public final class CapabilityTable {
         rows.forEach((c, v) -> sb.append(Texts.get(c.label)).append(": ").append(Texts.get(v.state().label)).append(" — ").append(v.why()).append('\n'));
         return sb.toString();
     }
+
+    static boolean videoDecode(String model) { return model != null && VIDEO_DECODED.contains(model); }
 
     static boolean confirmed(String model) { return CONFIRMED.contains(model); }
 

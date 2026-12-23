@@ -22,9 +22,9 @@ import java.util.List;
 /**
  * 게스트 프로그램의 이름 찾기(getaddrinfo·gethostbyname)를 안드로이드에 맡기는 소켓: rootfs 의 {@code run/nscd/socket}.
  * <p>
- * 게스트 훅(DroidDeck 고정 commit, #4013 부터)은 이름을 DNS 서버에 직접 묻지 않고 이 소켓에 glibc nscd 프로토콜로 묻는다.
- * 소켓이 없으면 훅은 rootfs 의 /etc/hosts 와 {@code localhost} 만 답하고 나머지는 "잠깐 실패"(EAI_AGAIN)다
- * (tools/hook-build/pocketop/names.c). 안드로이드가 망·VPN·비공개 DNS 를 고르므로 Tailscale 이름도 풀린다.
+ * 게스트 훅은 rootfs 의 /etc/hosts 를 먼저 보고 (DroidDeck #4466, /etc/nsswitch.conf 의 차례대로), 없는 이름은 DNS 서버에 직접 묻지 않고
+ * 이 소켓에 glibc nscd 프로토콜로 묻는다 (DroidDeck #4013). 소켓이 없으면 {@code localhost} 만 스스로 답하고
+ * (tools/hook-build/pocketop/names.c) 나머지는 "잠깐 실패"(EAI_AGAIN)다. 안드로이드가 망·VPN·비공개 DNS 를 고르므로 Tailscale 이름도 풀린다.
  * resolv.conf 는 그대로 둔다: 그것을 직접 읽는 프로그램(dig, 자체 해석기를 쓰는 프로그램)은 전처럼 그 서버에 묻는다.
  * <p>
  * 잠금·스스로 다시 열기는 {@link GuestNameServer}, 안드로이드에 묻기를 밀리지 않게 나누는 것은 {@link GuestNameLookups},

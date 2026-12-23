@@ -33,6 +33,28 @@ pocketop_drm_version *drmGetVersion(int fd) {
   return fn ? fn(fd) : NULL;
 }
 
+/* 가짜 렌더 노드라 libdrm 은 종류를 모른다고 답하고, 그러면 libva 가 영상 해독 드라이버(ADR-0085)를 열지 않는다.
+ * 영상 해독을 켠 데스크탑(TERMUX_VA_BRIDGE)에서 libva 가 물을 때만 렌더 노드라고 답한다. 나머지는 늘 진짜 libdrm 의 답이다:
+ * Xwayland 와 Mesa 의 EGL 도 이것을 물어 화면 그리는 길을 가르므로, 그쪽의 답은 켜도 바꾸지 않는다. */
+static int asked_by_libva(void *caller) {
+  Dl_info lib;
+  if (!getenv("TERMUX_VA_BRIDGE") || !dladdr(caller, &lib) || !lib.dli_fname) return 0;
+  const char *name = strrchr(lib.dli_fname, '/');
+  return strncmp(name ? name + 1 : lib.dli_fname, "libva", 5) == 0;
+}
+
+int drmGetNodeTypeFromFd(int fd) {
+  if (asked_by_libva(__builtin_return_address(0)) && is_kgsl(fd)) return 2; /* DRM_NODE_RENDER */
+  int (*fn)(int) = (int (*)(int))dlsym(RTLD_NEXT, "drmGetNodeTypeFromFd");
+  if (!fn) { /* 부른 쪽이 dlopen 으로만 올라와 libdrm 이 전역에 없다 */
+    void *drm = dlopen("libdrm.so.2", RTLD_LAZY | RTLD_NOLOAD);
+    if (drm) fn = (int (*)(int))dlsym(drm, "drmGetNodeTypeFromFd");
+  }
+  if (fn) return fn(fd);
+  errno = ENOSYS;
+  return -1;
+}
+
 /* Chrome 은 libdrm 을 자기 안에 정적으로 넣어서 drmGetVersion 을 가로챌 수 없다: 그 아래의
  * ioctl(DRM_IOCTL_VERSION) 을 KGSL fd 에 한해 직접 답한다 (커널 규약: 버퍼에 len 만큼 복사, len 은 실제 길이). */
 #include <stdarg.h>

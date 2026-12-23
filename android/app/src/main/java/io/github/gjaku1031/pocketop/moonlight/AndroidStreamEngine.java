@@ -224,22 +224,6 @@ public final class AndroidStreamEngine implements MoonlightStream.Engine {
     }
 
     // ================= MoonlightStream.Engine =================
-    @Override public void erase() {
-        worker.execute(() -> {
-            synchronized (this) {
-                crypto = null;   // 읽어 둔 키
-                for (String key : new String[]{"client.crt", "client.key"}) {
-                    File f = new File(app.getFilesDir(), "moonlight/" + key);
-                    if (f.exists() && !f.delete()) Log.w(TAG, "페어링 키를 지우지 못함: " + key);
-                }
-            }
-        });
-        fileLog.execute(() -> {
-            try { io.github.gjaku1031.pocketop.guest.Trees.removeTree(new File(app.getFilesDir(), STREAM_LOG)); } catch (java.io.IOException e) { Log.w(TAG, "기록 파일을 지우지 못함", e); }
-            for (String f : new String[]{FRAMES_FILE, KEYTIME_FILE}) new File(app.getFilesDir(), f).delete();
-        });
-    }
-
     @Override public void connect(StreamPc pc, StreamSettings settings, MoonlightStream.Events events) {
         disconnect();
         names.learn(pc);
@@ -300,6 +284,7 @@ public final class AndroidStreamEngine implements MoonlightStream.Engine {
 
     @Override public void setSurface(Object s, float hz) {
         surface = (Surface) s;
+        if (unthrottled) throttle();
         Link l = link;
         if (l == null || !l.started) return;
         long t0 = SystemClock.uptimeMillis();
@@ -309,6 +294,26 @@ public final class AndroidStreamEngine implements MoonlightStream.Engine {
         long ms = SystemClock.uptimeMillis() - t0;
         info(s == null ? "Surface 사라짐: 디코더만 내림 (" + ms + "ms)" : "Surface 생김: 디코더를 다시 붙임 (" + hz + "Hz, " + ms + "ms)");
         if (!ok) end(l, Texts.get(R.string.stream_decoder_failed));
+    }
+
+    /** 영상 Surface 의 늦추기를 껐다 ({@link #producerThrottling}). 기본은 안드로이드 그대로: 우리 디코더에서 빨라지는지 재지 못했다 */
+    private boolean unthrottled;
+
+    @NotShown("진단 낱말의 답")
+    @Override public String producerThrottling(Boolean on) {
+        if (!Api.android17()) return "이 폰에는 없음 (안드로이드 17 부터)";
+        if (on != null) {
+            unthrottled = !on;
+            throttle();
+            info("영상 Surface 의 늦추기: " + (on ? "켬 (기본)" : "끔 (재는 중)"));
+        }
+        return "영상 Surface 의 늦추기: " + (unthrottled ? "끔 (앱이 다시 뜰 때까지)" : "켬 (기본)") + (surface == null ? " | 지금 Surface 없음" : "");
+    }
+
+    /** 지금 Surface 를 {@link #unthrottled} 대로 맞춘다 (본가 moonlight-android 6d4c64a5 의 호출) */
+    private void throttle() {
+        Surface s = surface;
+        if (Api.android17() && s != null && s.isValid()) s.setProducerThrottlingEnabled(!unthrottled);
     }
 
     @Override public void pair(StreamPc.Endpoint e, String pin, MoonlightStream.PairResult result) {
@@ -613,8 +618,8 @@ public final class AndroidStreamEngine implements MoonlightStream.Engine {
             if (down) Log.i(TAG, "입력: PC 키로 바꿀 수 없는 키 (keyCode " + keyCode + ", scanCode " + scanCode + ")");
             return false;
         }
-        c.sendKeyboardInput(StreamKeys.wire(vk), down ? KeyboardPacket.KEY_DOWN : KeyboardPacket.KEY_UP, (byte) modifiers,
-                k.normalized(keyCode, deviceId) ? 0 : MoonBridge.SS_KBE_FLAG_NON_NORMALIZED);
+        c.sendKeyboardInput(StreamKeys.wire(vk), down ? KeyboardPacket.KEY_DOWN : KeyboardPacket.KEY_UP,
+                (byte) k.modifiers(keyCode, deviceId, modifiers), k.normalized(keyCode, deviceId) ? 0 : MoonBridge.SS_KBE_FLAG_NON_NORMALIZED);
         return true;
     }
 
@@ -1393,7 +1398,6 @@ public final class AndroidStreamEngine implements MoonlightStream.Engine {
             }
             e.apply();
         }
-        @Override public void clear() { prefs.edit().clear().apply(); }
         @Override public String setting(String key) { return prefs.getString("set." + key, null); }
         @Override public void setSetting(String key, String value) {
             if (value == null) prefs.edit().remove("set." + key).apply();

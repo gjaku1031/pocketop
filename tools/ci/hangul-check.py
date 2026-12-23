@@ -77,7 +77,8 @@ def declaration(text, i):
         elif depth == 0:
             if c == ";":
                 return j, False
-            if c == "," and not value:   # 값을 넣은 뒤의 쉼표는 같은 선언의 다음 변수다
+            # 값을 넣은 뒤의 쉼표는 같은 선언의 다음 변수, 클래스 선언의 쉼표는 다음 인터페이스다
+            if c == "," and not value and not re.search(r"\b(?:class|interface|record|enum)\s", text[i:j]):
                 return j, True
             value = value or c == "="
     return len(text), False
@@ -217,6 +218,7 @@ CASES = [
     ("보이는 예외", 'class A { void a() { throw new ShownFailure("화면"); } void b() { throw new Call.BadArgs("인자"); } }', ["화면", "인자"]),
     ("NotShown 메서드", 'class A { @NotShown("디버그") String a(int x) { if (x > 0) { return "가"; } return "나"; } String b() { return "화면"; } }', ["화면"]),
     ("NotShown 클래스", '@NotShown("디버그") final class A { String a() { return "가"; } } class B { String s = "화면"; }', ["화면"]),
+    ("NotShown 클래스, 인터페이스 여럿", '@NotShown("디버그") final class A implements B, C.D { String a() { return "가"; } } class E { String s = "화면"; }', ["화면"]),
     ("NotShown 필드·지역 변수", 'class A { @NotShown("표") static final String[] T = {"가", "나"}; void a() { @NotShown("로그") String s = b ? "다" : "라"; say("화면"); } }', ["화면"]),
     ("NotShown 필드 여럿", 'class A { @NotShown("표") static final String A = "가", B = "나"; String s = "화면"; }', ["화면"]),
     ("NotShown 람다", 'class A { @NotShown("로그") Runnable r = () -> { f("가"); g("나"); }; String s = "화면"; }', ["화면"]),

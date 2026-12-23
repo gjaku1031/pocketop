@@ -24,8 +24,16 @@ pocketop remote close
 - 폰 알림이 꺼져 있으면(알림 권한, Pocketop 의 "원격 통로" 채널) 열지 않는다: 열려 있는 동안 늘 보여야 한다.
 - 기본은 **시간 한도 없이 닫을 때까지** 열려 있다. `--minutes N` 을 줄 때만 N 분 뒤 스스로 닫힌다. 한도 없이 열린 통로를 잊지 않게, 열려 있는 동안 폰 알림에 "서버 dev와 통로가 열려 있음 · 닫을 때까지" 가 늘 떠 있다(지우지 못하는 알림, **닫기** 단추). 안드로이드 14 부터는 그런 알림도 밀어 지울 수 있는데, 밀어 지우면 통로도 닫힌다: 보이지 않는 통로는 남지 않는다.
 - 닫기(알림의 단추, `pocketop remote close`)·알림 밀어 지우기·시간 한도(준 때)·연결 끊김·개발자 옵션 끄기·폰 다시 켜기 가운데 먼저 오는 것에 닫힌다. 앱이 꺼지면 통로 토큰이 메모리에서 사라져 남은 통로로도 들어오지 못한다.
+- 서버와의 연결이 끊겨서 닫히면 폰에 "서버 dev와의 통로가 끊김" 알림 하나를 남긴다(망이 끊긴 뒤 1분쯤: ssh 가 알아채는 데 45초쯤 걸린다). 밀어 지우면 되고, 다시 열면 사라진다. 사람이 닫거나, 시간 한도가 되거나, 앱을 종료한 것에는 뜨지 않는다.
 - 끊겨도 다시 붙지 않고, 앱을 다시 띄워도 저절로 열지 않는다. 다시 여는 것은 사람이 한다. 한 번에 통로 하나만 연다. 한 서버 계정에는 폰 하나만 통로를 연다(`~/.pocketop/remote` 하나를 쓴다).
 - 서버가 보낸 알림(`notify`)은 제목 앞에 "서버 dev:" 가 붙는다.
+
+## 서버 셸을 이어 가기
+
+통로와 따로, 폰의 우분투에서 서버로 `ssh` 해 일하다 망이 끊겨도 하던 셸로 돌아가는 길이다. 앱이 하는 일은 없고 서버와 우분투의 프로그램을 쓴다. 둘 다 우분투 26.04 컨테이너에서 해 본 것이다 (폰에서는 아직 해 보지 않았다).
+
+- **tmux** (서버에 설치): `ssh -t dev "tmux new -A -s main"`. 끊긴 뒤 같은 줄을 다시 치면 그 셸로 돌아간다 (ssh 를 죽였다 다시 붙어 확인).
+- **mosh** (서버와 폰의 우분투에 `sudo apt install mosh`): `mosh dev`. 망이 돌아오면 다시 치지 않아도 이어진다 (망을 20초 끊었다 이어 확인). 서버의 UDP 60000~61000 이 열려 있어야 한다.
 
 ## 서버에서 되는 것
 
@@ -33,11 +41,11 @@ pocketop remote close
 
 | 묶음 | 명령 |
 |---|---|
-| 읽기 (폰의 기록·개인 정보를 돌려주지 않는 상태) | `help`, `status`, `settings list`·`settings get`, `update status`, `ubuntu status`, `stream status`, `pacesetter status`, `remote status`, `capture status`, `tile list`, `monitor status`, `camera status`·`mic status`·`audio status`, `job list`, `wine status` |
+| 읽기 (폰의 기록·개인 정보를 돌려주지 않는 상태) | `help`, `status`, `settings list`·`settings get`, `update status`, `ubuntu status`, `stream status`, `pacesetter status`, `remote status`, `capture status`, `second-screen status`, `tile list`, `monitor status`, `camera status`·`mic status`·`audio status`, `job list`, `wine status` |
 | 알림·통로 | `notify`(제목 앞에 "서버 dev:"), `remote close` |
-| 바꾸기 (일을 잃지 않고, 폰에 창을 띄우지 않고, 폰이 밖으로 붙지 않는 것) | `settings set`·`settings reset`(아래의 열쇠 빼고), `stream set`, `pacesetter apply`, `desktop open`, `stream open`·`stream close`, `terminal close`, `camera off`·`mic off`, `audio use`·`audio volume`, `side`, `job stop`, `ubuntu replace stop`, `developer off` |
+| 바꾸기 (일을 잃지 않고, 폰에 창을 띄우지 않고, 폰이 밖으로 붙지 않는 것) | `settings set`·`settings reset`(아래의 열쇠 빼고), `stream set`, `pacesetter apply`, `desktop open`, `stream open`·`stream close`, `terminal close`, `second-screen off`, `camera off`·`mic off`, `audio use`·`audio volume`, `side`, `job stop`, `ubuntu replace stop`, `developer off` |
 
-허용 표시는 선언에 둔다. 표시를 달 수 없는 선언이 있다: 폰 허용이 필요한 명령(`dangerous`·`asksItself`·등급 개발자 옵션 + 폰에서 허용)과 경로 인자(`Command.path`/`optPath`)가 있는 명령이다. 달면 선언할 때 오류가 나고, 시험 `FromServerTest` 가 허용 목록을 못 박고 표시 없는 모든 명령이 서버에서 끝 8 인지 돈다. 새 명령이 경로·주소를 글 인자로 받으면 같은 시험이 잡는다(인자 이름·설명).
+허용 표시는 선언에 둔다. 표시를 달 수 없는 선언이 있다: 폰 허용이 필요한 명령(`dangerous`·등급 개발자 옵션 + 폰에서 허용)과 경로 인자(`Command.path`/`optPath`)가 있는 명령이다. 달면 선언할 때 오류가 나고, 시험 `FromServerTest` 가 허용 목록을 못 박고 표시 없는 모든 명령이 서버에서 끝 8 인지 돈다. 새 명령이 경로·주소를 글 인자로 받으면 같은 시험이 잡는다(인자 이름·설명).
 
 ### 서버에서 안 되는 것과 까닭
 
@@ -50,8 +58,9 @@ pocketop remote close
 | `update check`·`update download`·`update install` | 업데이트·채널은 폰 앞의 사람이: 확인하면 업데이트 창이 뜰 수 있고, 받는 것은 설치로 이어진다 |
 | `ubuntu refresh`·`ubuntu desktop install`·`wine finish` | 오래 도는 설치·갱신이고 데스크톱을 닫을 수 있다 (일을 잃는다) |
 | `stream pc remove`·`stream session quit` | 사람이 맺은 짝을 지우거나 PC 의 게임 세션을 끝낸다 |
+| `stream pc select` | 사람이 고른 PC 를 바꾸고, 하던 스트림을 끊는다 |
 | `pacesetter wireless remind` | 폰에 무선 디버깅 알림을 띄운다 |
-| `desktop close`·`terminal open`·`capture mouse`·`capture keyboard`·`quit`·`tile press`·`open` | 사람의 화면·입력을 빼앗거나 저장 안 한 일을 잃게 한다. 명령 타일은 셸 명령을 돌리고, `open` 은 사람이 로그인한 브라우저에 서버가 고른 주소를 띄운다 |
+| `desktop close`·`terminal open`·`second-screen on`·`capture mouse`·`capture keyboard`·`quit`·`tile press`·`open` | 사람의 화면·입력을 빼앗거나 저장 안 한 일을 잃게 한다. 명령 타일은 셸 명령을 돌리고, `open` 은 사람이 로그인한 브라우저에 서버가 고른 주소를 띄운다 |
 | `favourite remove`·`tile icon-reset` | 되돌릴 수 없이 사람이 만든 것을 지운다 |
 
 ### 서버에서 바꾸지 못하는 설정 열쇠

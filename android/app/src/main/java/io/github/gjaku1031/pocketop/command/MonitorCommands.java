@@ -6,7 +6,7 @@ import io.github.gjaku1031.pocketop.text.Texts;
 import java.util.List;
 
 /**
- * 모니터와 폰 홈의 동작 명령 (ADR-0070 결정 2 "모든 기능은 명령으로"): 데스크톱·게임 스트리밍·폰 터미널 열고 닫기, 마우스·키보드 잡기,
+ * 모니터와 폰 홈의 동작 명령 (ADR-0070 결정 2 "모든 기능은 명령으로"): 데스크톱·게임 스트리밍·폰 터미널 열고 닫기, 폰을 둘째 화면으로, 마우스·키보드 잡기,
  * Pocketop 종료, 홈 타일 보기·누르기, 모니터 상태. 폰 화면의 타일이 부르는 것과 같은 기능을 부른다 (구현은 앱의 {@link Port}).
  * 등급은 읽기가 늘, 나머지는 개발자 옵션이다. 안드로이드 API 를 쓰지 않는다 (MonitorCommandsTest).
  */
@@ -33,6 +33,16 @@ public final class MonitorCommands {
         /** @return 폰 터미널을 닫는다 (터미널의 뒤로). 셸은 그대로 돈다. 할 수 없는 이유, 됐으면 null */
         String closeTerminal();
         /**
+         * 폰 화면을 데스크톱의 둘째 화면으로 쓰기 시작한다 (홈의 '폰을 둘째 화면으로' 타일).
+         * @param restart 처음 켤 때 데스크톱을 다시 열어도 된다 (열린 프로그램이 닫힌다)
+         * @return 할 수 없는 이유. 됐으면 null
+         */
+        String secondScreenOn(boolean restart);
+        /** @return 폰 화면을 돌려받는다. 할 수 없는 이유, 됐으면 null */
+        String secondScreenOff();
+        /** @return 둘째 화면의 상태 한 줄 */
+        String secondScreen();
+        /**
          * 마우스나 키보드 잡기를 바꾼다 (데스크톱 페이지의 마우스·키보드 타일).
          * @param keyboard true 면 키보드, 아니면 마우스
          * @param on       켤지 끌지. null 이면 뒤집는다
@@ -51,8 +61,18 @@ public final class MonitorCommands {
          * @return 할 수 없는 이유. 됐으면 null
          */
         String press(String id);
-        /** @return 모니터 상태 (이름·해상도·주사율·연결 상태, 여러 줄) */
+        /** @return 모니터 상태 (이름·해상도·주사율·연결 상태, 물러난 주사율, 여러 줄) */
         String monitor();
+        /** @return 모니터가 버티지 못해 낮춘 주사율을 다음 연결부터 다시 건다 (ADR-0075). 할 수 없는 이유, 됐으면 null */
+        String retryRate();
+        /**
+         * 폰 화면만 끄거나 켠다. 모니터는 그대로다. 끌 때는 셸 상주의 답까지 기다린다.
+         * @param on 켠다
+         * @return 할 수 없는 이유. 됐으면 null
+         */
+        String phoneScreen(boolean on);
+        /** @return 폰 화면의 상태와 저절로 끄기 (여러 줄) */
+        String phoneScreenState();
     }
 
     private MonitorCommands() { }
@@ -83,6 +103,16 @@ public final class MonitorCommands {
         cs.add(Command.of("terminal_close", Texts.get(R.string.cmd_terminal_close_title)).fromServer().grade(Grade.DEVELOPER)
                 .desc(Texts.get(R.string.cmd_terminal_close_desc))
                 .body(call -> done(port.closeTerminal(), R.string.cmd_terminal_closed)));
+        cs.add(Command.of("second_screen_on", Texts.get(R.string.cmd_second_on_title)).grade(Grade.DEVELOPER).cli("second-screen on")
+                .desc(Texts.get(R.string.cmd_second_on_desc))
+                .optFlag("restart", Texts.get(R.string.cmd_second_restart_arg))
+                .body(call -> done(port.secondScreenOn(call.bool("restart", false)), R.string.cmd_second_on)));
+        cs.add(Command.of("second_screen_off", Texts.get(R.string.cmd_second_off_title)).fromServer().grade(Grade.DEVELOPER).cli("second-screen off")
+                .desc(Texts.get(R.string.cmd_second_off_desc))
+                .body(call -> done(port.secondScreenOff(), R.string.cmd_second_off)));
+        cs.add(Command.of("second_screen_status", Texts.get(R.string.cmd_second_status_title)).fromServer().grade(Grade.ALWAYS).cli("second-screen status")
+                .desc(Texts.get(R.string.cmd_second_status_desc))
+                .body(call -> Reply.ok(port.secondScreen())));
         cs.add(Command.of("capture_status", Texts.get(R.string.cmd_capture_status_title)).fromServer().grade(Grade.ALWAYS)
                 .desc(Texts.get(R.string.cmd_capture_status_desc))
                 .body(call -> Reply.ok(port.captureState())));
@@ -122,6 +152,22 @@ public final class MonitorCommands {
         cs.add(Command.of("monitor_status", Texts.get(R.string.cmd_monitor_status_title)).fromServer().grade(Grade.ALWAYS)
                 .desc(Texts.get(R.string.cmd_monitor_status_desc))
                 .body(call -> Reply.ok(port.monitor())));
+        cs.add(Command.of("monitor_retry", Texts.get(R.string.cmd_monitor_retry_title)).grade(Grade.DEVELOPER)
+                .desc(Texts.get(R.string.cmd_monitor_retry_desc))
+                .body(call -> done(port.retryRate(), R.string.cmd_monitor_retry_done)));
+        for (boolean on : new boolean[]{false, true}) {
+            // 켜기는 늘 된다: 폰이 어두워 폰에서 할 수 없을 때 모니터의 터미널에서 켜는 길이다
+            cs.add(Command.of(on ? "phone_screen_on" : "phone_screen_off", Texts.get(on ? R.string.cmd_phone_screen_on_title : R.string.cmd_phone_screen_off_title))
+                    .cli(on ? "phone-screen on" : "phone-screen off").grade(on ? Grade.ALWAYS : Grade.DEVELOPER)
+                    .desc(Texts.get(on ? R.string.cmd_phone_screen_on_desc : R.string.cmd_phone_screen_off_desc))
+                    .body(call -> {
+                        String why = port.phoneScreen(on);
+                        return why != null ? Reply.fail(why) : Reply.ok(port.phoneScreenState());
+                    }));
+        }
+        cs.add(Command.of("phone_screen_status", Texts.get(R.string.cmd_phone_screen_status_title)).cli("phone-screen status").grade(Grade.ALWAYS)
+                .desc(Texts.get(R.string.cmd_phone_screen_status_desc))
+                .body(call -> Reply.ok(port.phoneScreenState())));
     }
 
     /** 포트의 답을 명령의 답으로: 이유가 있으면 실패, 없으면 됐다는 한 줄 */

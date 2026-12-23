@@ -25,16 +25,15 @@ import io.github.gjaku1031.pocketop.pacesetter.PacesetterStatus;
 import io.github.gjaku1031.pocketop.report.AndroidReport;
 import io.github.gjaku1031.pocketop.headline.PhoneHeadline;
 import io.github.gjaku1031.pocketop.session.Session;
+import io.github.gjaku1031.pocketop.phonefiles.PhoneStorage;
 import io.github.gjaku1031.pocketop.settings.PocketopSettings;
 import io.github.gjaku1031.pocketop.text.NotShown;
 import io.github.gjaku1031.pocketop.text.Texts;
 import io.github.gjaku1031.pocketop.update.UpdateState;
 import io.github.gjaku1031.pocketop.update.Updater;
 
-import java.io.BufferedReader;
 import java.io.File;
 import java.io.IOException;
-import java.io.InputStreamReader;
 import java.io.RandomAccessFile;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
@@ -178,9 +177,17 @@ public final class PocketopCommands {
                 io.github.gjaku1031.pocketop.backup.AndroidBackupPort.runner(app), this::restartPocketop, jobs, new MoonlightPort(), new PacesetterPort(),
                 new DeveloperCommands.Port() {
                     @Override public void set(boolean on) { developer(on); }
-                    @Override public boolean on() { return settings().developer(); }
                 },
-                notifier, remote, phoneScreen.ports()));
+                notifier, remote, phoneFiles(), phoneScreen.ports(), io.github.gjaku1031.pocketop.guest.GuestAppImages::run));
+    }
+
+    /** 우분투에서 폰 파일 쓰기: 값은 설정 명령과 같은 길로 저장하고 알린다 (설정 화면이 다시 그린다) */
+    private io.github.gjaku1031.pocketop.phonefiles.PhoneFilesSwitch phoneFiles() {
+        SettingsPort settings = new SettingsPort();
+        return new io.github.gjaku1031.pocketop.phonefiles.PhoneFilesSwitch(new io.github.gjaku1031.pocketop.phonefiles.PhoneFiles(app, value -> {
+            settings.store(PocketopSettings.PHONE_FILES, value);
+            settings.applied(PocketopSettings.PHONE_FILES);
+        }));
     }
 
     /** 옛 판의 MCP 서버가 쓰던 소켓과 토큰 (ADR-0070 으로 없앰): 게스트의 /run/pocketop 에 남은 것을 치운다 */
@@ -218,10 +225,7 @@ public final class PocketopCommands {
         if (io.github.gjaku1031.pocketop.backup.LastBackup.interrupted(app)) io.github.gjaku1031.pocketop.backup.AndroidBackupPort.runner(app).interrupted();
         String cut = GuestInstall.get(app).resume();
         if (cut != null) announceLater(cut);
-        // 앱을 올린 뒤 깔린 데스크톱의 GPU 드라이버가 옛 판이면 그것만 받아 갈아 끼운다 (메인 결정 12-20)
-        GuestInstall.get(app).driverCheck();
-        // 앞 판에서 켠 Wine 에 새 판의 몫(감싸개·FEX·글꼴)을 마저 깐다 (메인 결정 12-20, ADR-0071)
-        GuestInstall.get(app).wineFinishCheck();
+        GuestInstall.get(app).checksAfterStart();   // 앱을 올렸으면 깔린 우분투를 이 판에 맞춘다
         // 옛 판이 우분투의 Claude Code 설정에 넣은 MCP 서버 항목을 치운다 (ADR-0070: MCP 를 없앰). 앱이 쓴 꼴 그대로인 것만
         io.github.gjaku1031.pocketop.guest.OldMcpEntries.sweep(app);
     }
@@ -348,6 +352,8 @@ public final class PocketopCommands {
     /** pocketop_status 의 글 */
     private String status() {
         String ubuntu = GuestInstall.get(app).debug("status");
+        io.github.gjaku1031.pocketop.pacesetter.DebugFlags flags = io.github.gjaku1031.pocketop.pacesetter.DebugFlags.of(app);
+        flags.refresh();   // 상주에게 묻는 것은 막히므로 메인 스레드에 가기 전에
         return onMainText(() -> {
             StringBuilder sb = new StringBuilder();
             sb.append("Pocketop ").append(BuildConfig.VERSION_NAME).append(" (").append(BuildConfig.VERSION_CODE).append(", ").append(BuildConfig.BUILD_TYPE).append(")\n");
@@ -359,7 +365,9 @@ public final class PocketopCommands {
             sb.append(Texts.get(R.string.pace_line, p.status().sub())).append(p.detail().isEmpty() ? "" : " — " + p.detail()).append('\n');
             io.github.gjaku1031.pocketop.pacesetter.WirelessAutoOff off = io.github.gjaku1031.pocketop.pacesetter.WirelessAutoOff.of(app);
             sb.append(io.github.gjaku1031.pocketop.pacesetter.WirelessAutoOff.statusLine(
-                    io.github.gjaku1031.pocketop.pacesetter.WirelessDebugging.on(app), off.keepsOff(), off.usbBlocks())).append('\n');
+                    io.github.gjaku1031.pocketop.pacesetter.WirelessDebugging.known(app), off.keepsOff(), off.usbBlocks())).append('\n');
+            String sight = flags.sightLine();
+            if (sight != null) sb.append(sight).append('\n');
             sb.append(Texts.get(R.string.pocketop_moonlight, s.moonlight().status())).append('\n');
             String w = CommandStatus.waiting(), j = CommandStatus.lastJob();
             sb.append(Texts.get(R.string.pocketop_waiting, w == null ? Texts.get(R.string.pocketop_none) : w)).append('\n');
@@ -403,24 +411,33 @@ public final class PocketopCommands {
     // ================= 파일로 주고받는 설정 =================
     private final class FilePort implements FileCommands.Port {
         @Override public byte[] read(String guestPath, int max) throws IOException {
-            File f = GuestPath.hostFile(guestPath);
-            if (!f.isFile()) throw new ShownFailure(Texts.get(R.string.pocketop_file_missing, guestPath));
-            if (f.length() > max) throw new ShownFailure(Texts.get(R.string.pocketop_file_big, guestPath, f.length() / 1024, max / 1024));
-            return java.nio.file.Files.readAllBytes(f.toPath());
+            android.net.Uri from = PhoneStorage.readable(app, GuestPath.hostFile(guestPath));
+            if (from == null) throw new ShownFailure(Texts.get(R.string.pocketop_file_missing, guestPath));
+            java.io.ByteArrayOutputStream all = new java.io.ByteArrayOutputStream();
+            try (java.io.InputStream in = app.getContentResolver().openInputStream(from)) {
+                if (in == null) throw new ShownFailure(Texts.get(R.string.pocketop_file_missing, guestPath));
+                byte[] b = new byte[8192];
+                for (int n; (n = in.read(b)) > 0; ) {
+                    all.write(b, 0, n);
+                    if (all.size() > max) throw new ShownFailure(Texts.get(R.string.pocketop_file_big, guestPath, all.size() / 1024, max / 1024));
+                }
+            }
+            return all.toByteArray();
         }
 
         @Override public void write(String guestPath, byte[] data) throws IOException {
             File f = GuestPath.hostFile(guestPath);
+            PhoneStorage.checkWrite(app, f);
             File dir = f.getParentFile();
             if (dir != null && !dir.isDirectory() && !dir.mkdirs()) throw new ShownFailure(Texts.get(R.string.pocketop_folder_failed, guestPath));
             java.nio.file.Files.write(f.toPath(), data);
         }
 
-        @Override public String exportSettings() { return io.github.gjaku1031.pocketop.settings.SettingsTransfer.export(app); }
+        @Override public String exportSettings() { return io.github.gjaku1031.pocketop.backup.SettingsTransfer.export(app); }
 
         @Override public String importSettings(String text, boolean keepLocked) throws IOException {
-            io.github.gjaku1031.pocketop.settings.SettingsTransfer.Plan p = io.github.gjaku1031.pocketop.settings.SettingsTransfer.plan(app, text);
-            List<String> kept = io.github.gjaku1031.pocketop.settings.SettingsTransfer.apply(app, p, keepLocked);
+            io.github.gjaku1031.pocketop.backup.SettingsTransfer.Plan p = io.github.gjaku1031.pocketop.backup.SettingsTransfer.plan(app, text);
+            List<String> kept = io.github.gjaku1031.pocketop.backup.SettingsTransfer.apply(app, p, keepLocked);
             List<String> bad = p.checked.rejected;
             Log.i(TAG, "설정 가져옴: " + p.checked.accepted.keySet() + ", 버림 " + bad + ", 꺼진 채 둠 " + kept);
             return Texts.get(R.string.pocketop_settings_imported, String.join("·", p.checked.accepted.keySet()))
@@ -438,15 +455,10 @@ public final class PocketopCommands {
 
         @Override public List<String> logcat(String tag) throws IOException {
             // logcat 은 앱에 제 uid 의 줄만 보인다 (메인·:wayland 두 프로세스)
-            Process p = new ProcessBuilder("logcat", "-d", "-v", "time", "-t", "4000").redirectErrorStream(true).start();
             Pattern pat = tag == null ? null : Pattern.compile("[VDIWEF]/(" + tag + ")\\b");
             List<String> out = new ArrayList<>();
-            try (BufferedReader r = new BufferedReader(new InputStreamReader(p.getInputStream(), StandardCharsets.UTF_8))) {
-                for (String line; (line = r.readLine()) != null; ) {
-                    if (pat != null ? !pat.matcher(line).find() : line.contains("ViewPostIme")) continue;
-                    out.add(LogRedact.redact(line));
-                }
-            }
+            for (String line : LogCommands.runLogcat(List.of("logcat", "-d", "-v", "time", "-t", "4000"),
+                    l -> pat != null ? pat.matcher(l).find() : !l.contains("ViewPostIme"))) out.add(LogRedact.redact(line));
             return out;
         }
 
@@ -478,6 +490,8 @@ public final class PocketopCommands {
                 return out;
             }
         }
+
+        @Override public List<String> display() { return AndroidReport.displayLog(app); }
 
         @Override public String export() throws IOException {
             List<String> monitor = onMain(() -> AndroidReport.monitor(app));
@@ -556,6 +570,7 @@ public final class PocketopCommands {
         @Override public boolean startDesktop() { return start(GuestInstall.Job.DESKTOP); }
         @Override public boolean startDesktopRemove() { return start(GuestInstall.Job.DESKTOP_REMOVE); }
         @Override public String startWineFinish() { return gi().wineFinishRetry(); }
+        @Override public String videoDecode() { return gi().videoDecode(); }
         @Override public boolean wineLater() { return gi().wineFinishLater(); }
         @Override public void closeDesktop() { onMainRun(() -> { Session s = Session.ifMade(); if (s != null) s.apps().hold(R.string.notice_changing_ubuntu, null); }); }
         @Override public void reopenDesktop() { onMainRun(() -> { Session s = Session.ifMade(); if (s != null) s.apps().release(R.string.notice_changing_ubuntu); }); }
@@ -672,14 +687,22 @@ public final class PocketopCommands {
         @Override public String forget(String pc) {
             StreamPc gone = onMain(() -> {
                 MoonlightStream s = moon();
-                for (StreamPc p : s.pcs()) {
-                    if (!p.name.equalsIgnoreCase(pc) && !p.uuid.equalsIgnoreCase(pc) && !p.matches(pc)) continue;
-                    s.forget(p);
-                    return p;
-                }
-                return null;
+                StreamPc p = StreamPc.named(s.pcs(), pc);
+                if (p != null) s.forget(p);
+                return p;
             });
             return gone == null ? null : Texts.get(R.string.moon_cmd_removed, gone);   // 답 글은 부른 쪽의 언어로
+        }
+
+        @Override public String choose(String pc) {
+            boolean[] dropped = {false};
+            StreamPc chosen = onMain(() -> {
+                MoonlightStream s = moon();
+                StreamPc p = StreamPc.named(s.pcs(), pc);
+                if (p != null) dropped[0] = s.choose(p);
+                return p;
+            });
+            return chosen == null ? null : Texts.get(dropped[0] ? R.string.moon_cmd_selected_dropped : R.string.moon_cmd_selected, chosen.name);
         }
 
         @Override public String startPairing(String address) throws IOException {

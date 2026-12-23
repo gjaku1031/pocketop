@@ -10,9 +10,9 @@ public enum Outcome {
     ALLOWED(R.string.notice_allowed, false),
     ENTERED(R.string.notice_entered, false),
     DENIED(R.string.notice_denied, false),
-    /** 거절하고, 묻는 쪽의 요청을 앞으로도 받지 않기로 했다 ({@link Notices#block}) */
+    /** 거절하고, 묻는 쪽의 요청을 앞으로도 받지 않기로 했다. 이제 만들지 않는다: 0.5.x 의 확장이 남긴 지난 알림을 읽을 때만 쓴다 */
     BLOCKED(R.string.notice_blocked, false),
-    /** 답이 필요 없는 알림이었다 ({@link Notices#tell}) */
+    /** 답이 필요 없는 알림이었다. {@link #BLOCKED} 처럼 옛 지난 알림을 읽을 때만 쓴다 */
     TOLD(R.string.notice_told, true),
     /** 화면 잠금이 없어 거절했다 (결정 86) */
     NO_LOCK(R.string.notice_no_lock, false),

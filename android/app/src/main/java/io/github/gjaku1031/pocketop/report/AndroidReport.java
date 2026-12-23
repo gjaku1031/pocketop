@@ -15,15 +15,17 @@ import io.github.gjaku1031.pocketop.R;
 import io.github.gjaku1031.pocketop.capability.Capabilities;
 import io.github.gjaku1031.pocketop.failure.ShownFailure;
 import io.github.gjaku1031.pocketop.log.LogPick;
+import io.github.gjaku1031.pocketop.log.Logcat;
 import io.github.gjaku1031.pocketop.moonlight.AndroidStreamEngine;
 import io.github.gjaku1031.pocketop.pacesetter.ActualRefreshFeed;
 import io.github.gjaku1031.pocketop.pacesetter.MonitorFeed;
+import io.github.gjaku1031.pocketop.pacesetter.MonitorPacesetter;
+import io.github.gjaku1031.pocketop.shellworker.ShellWorker;
+import io.github.gjaku1031.pocketop.shellworker.WorkerVerb;
 import io.github.gjaku1031.pocketop.text.Texts;
 
-import java.io.BufferedReader;
 import java.io.File;
 import java.io.IOException;
-import java.io.InputStreamReader;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.text.SimpleDateFormat;
@@ -62,7 +64,9 @@ public final class AndroidReport {
         s.add(Report.Section.facts(Texts.get(R.string.report_monitor), monitor));
         s.add(Report.Section.facts(Texts.get(R.string.report_settings), Report.settings(app.getSharedPreferences("pocketop", Context.MODE_PRIVATE).getAll())));
         List<String> kept = keptLog(files);
-        s.add(new Report.Section(Texts.get(R.string.report_app_log), kept.isEmpty() ? logcat(LogPick::app, "-T", stamp(System.currentTimeMillis() - RECENT_MS)) : kept));
+        s.add(new Report.Section(Texts.get(R.string.report_app_log), kept.isEmpty() ? logcat(LogPick::app, "-T", stamp(System.currentTimeMillis() - RECENT_MS)) : kept,
+                true, Report.unreadNote(logcatRuns(), kept)));
+        s.add(display(app));
         List<String> stream = new ArrayList<>();
         for (File f : AndroidStreamEngine.recentLogs(files)) stream.addAll(GuestLogs.tail(f, STREAM_TAIL_BYTES, LogPick::stream));
         s.add(new Report.Section(Texts.get(R.string.report_stream_log), stream));
@@ -72,6 +76,21 @@ public final class AndroidReport {
         // 판 번호는 여섯 자리라 그냥 적으면 페어링 코드로 보고 지운다
         String head = "Pocketop " + BuildConfig.VERSION_NAME + " (build-" + BuildConfig.VERSION_CODE + ", " + BuildConfig.BUILD_TYPE + ")\n" + Capabilities.of(app).report();
         return Report.of(head, s, redactor(app));
+    }
+
+    /** 화면 기록 묶음: 사람이 보고를 만들거나 {@code log read display} 를 부른 이때만 일꾼 상주에게 한 번 모으게 한다 */
+    private static Report.Section display(Context app) { return DisplayRecord.collect(MonitorPacesetter.unplugs(app), r -> r.verb() == WorkerVerb.DISPLAY_LOG ? ShellWorker.of(app).displayLog() : ShellWorker.of(app).call(r), DisplayRecord.WAIT_MS); }
+
+    /**
+     * 보고의 화면 기록 묶음만, 보고와 똑같이 가려서 ({@code log read display}). 뒷 스레드에서.
+     *
+     * @param c 아무 Context
+     * @return 가린 줄들 (첫 줄은 제목)
+     */
+    public static List<String> displayLog(Context c) {
+        Context app = c.getApplicationContext();
+        List<String> all = Report.of("", List.of(display(app)), redactor(app)).lines();
+        return all.subList(2, all.size());   // 빈 머리와 묶음 앞의 빈 줄을 뺀다
     }
 
     /**
@@ -128,17 +147,27 @@ public final class AndroidReport {
 
     /** 이 앱의 logcat (다른 uid 의 줄은 앱에 오지 않는다) */
     static List<String> logcat(Predicate<String> pick, String... more) {
-        List<String> cmd = new ArrayList<>(List.of("logcat", "-d", "-v", "threadtime")), out = new ArrayList<>();
+        List<String> cmd = new ArrayList<>(List.of("logcat", "-d", "-v", "threadtime"));
         cmd.addAll(List.of(more));
         try {
-            Process p = new ProcessBuilder(cmd).redirectErrorStream(true).start();
-            try (BufferedReader r = new BufferedReader(new InputStreamReader(p.getInputStream(), StandardCharsets.UTF_8))) {
-                for (String l; (l = r.readLine()) != null; ) if (pick.test(l)) out.add(l);
-            }
+            return Logcat.read(cmd, pick);
         } catch (IOException e) {
             Log.w(TAG, "logcat 을 읽지 못함", e);
+            return new ArrayList<>();
         }
-        return out;
+    }
+
+    /**
+     * 앱이 logcat 을 실행할 수 있나. {@link #keepLog} 는 셸이 뜬 것만 알고 그 안의 exec 가 실패한 것은 모른다: 그때 app.log 는 멈춘 채 남는다
+     */
+    private static boolean logcatRuns() {
+        try {
+            Logcat.read(List.of("logcat", "-d", "-t", "1"), l -> true);
+            return true;
+        } catch (IOException e) {
+            Log.w(TAG, "logcat 을 실행하지 못함: 앱 로그가 멈춰 있을 수 있다", e);
+            return false;
+        }
     }
 
     /**

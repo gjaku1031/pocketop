@@ -42,8 +42,24 @@ email [\w.+%-]+@(?:[\w-]+\.)*example\.(?:com|net|org)\b
 * (?<![\w.-])report.maekr.cloud(?![\w-]|\.\w)
 
 # 'file 종류 sha256 경로': 그 경로의 그 내용에서만 그 종류를 지나간다. 파일이 바뀌면 다시 걸린다.
-# 글꼴의 글자 외곽선 바이트 속에서 세 글자가 우연히 값과 같다. 앞뒤가 글자가 아닌 바이트인 것을 눈으로 보았다 (12-12)
+# 글꼴의 글자 외곽선 바이트 속에서 세 글자가 우연히 값과 같다. 앞뒤가 글자가 아닌 바이트인 것을 눈으로 보았다 (12-12). 파일은 지웠지만 옛 커밋에 남아 이력 검사(--history)가 본다
 file 개인값 d39e50e4bb52b4993b6a4eeb821a171254745bd824446af01e1f616b89fface0 android/app/src/main/assets/fonts/Pretendard-Medium.otf
+# Release kwin-6.6.7-1 에 붙이는 KWin 6.6.7 의 원본 소스 묶음. 압축된 바이트에서 세 글자가 우연히 값과 같다. 우분투가 공개한 것과 해시가 같은 것을 확인했다 (12-22)
+file 개인값 7a395f043d299cd0c6fe985f9dbdcd02eadb2f3d4281aed3acf1c1c5297c355f (표준 입력)
+# 같은 Release 의 libkwin6 deb. 압축된 바이트의 우연이고, 풀어 보면 값은 없고 이메일은 KDE·데비안 저작자의 저작권 표시뿐이다 (12-22)
+file 개인값 12186928dc04cf6b1c230dcd4595ba1aa152986e411602cfc8d1b528a1f6093b (표준 입력)
+file email 12186928dc04cf6b1c230dcd4595ba1aa152986e411602cfc8d1b528a1f6093b (표준 입력)
+# Release video-decode-1 의 zip 과 대응 소스 묶음. 압축된 바이트의 우연이다. 풀어서 보았다: zip 에는 값도 이메일도 없고,
+# 소스에서 걸리는 것은 공개된 상류(Mesa, termux-va) 파일에 원래 있던 저작권 표시와 우연뿐이며 우리가 바꾼 줄에는 없다 (12-22)
+file 개인값 9fcb60541c5b3e0c6c3c6a1c24562aba7a165ed7fd11f5d52ecfe9296335f271 (표준 입력)
+file 개인값 8512b80a898bf41bcdf4388405e2e811ddabd9c97d3b01c39a1c62e434737f9e (표준 입력)
+file email 8512b80a898bf41bcdf4388405e2e811ddabd9c97d3b01c39a1c62e434737f9e (표준 입력)
+# Release video-decode-2 의 zip 과 대응 소스 묶음. 위와 같은 까닭이다. 풀어서 보았다: zip 에는 값도 이메일도 없고, 소스는 video-decode-1 의 묶음과
+# 다른 파일이 우리가 바꾼 일곱뿐이며 거기에는 값도 이메일도 없다 (12-23)
+file 개인값 4f20510998647c580d33f587ee17f940a10b32add9f0c32ecc6a8348acce6201 (표준 입력)
+file email 4f20510998647c580d33f587ee17f940a10b32add9f0c32ecc6a8348acce6201 (표준 입력)
+file 개인값 3fa85377dc569f5ce336b5f5bf5d85600fdc79e34888a02198abda929cfaca4e (표준 입력)
+file email 3fa85377dc569f5ce336b5f5bf5d85600fdc79e34888a02198abda929cfaca4e (표준 입력)
 # 리뷰 담당자는 계정 이름으로만 적을 수 있다 (저장소 주소에 이미 드러나는 이름)
 file 개인값 74de1f99e0261f0817b5dab6dcb8f5fe343519ed9f2dfc79ba9232c691bf855e .github/CODEOWNERS
 # xkeyboard-config 의 COPYING 그대로 (#30): 저작권 줄에 저작자의 이메일이 여섯 개 있고, 저작권 표시는 남겨야 한다
@@ -60,6 +76,10 @@ email \b(?:eay|tjh)@cryptsoft\.com\b
 email \b(?:openssl-core|appro)@openssl\.org\b
 email \bekr@rtfm\.com\b
 email \bcdimage@ubuntu\.com\b
+# Release kwin-* 에 올리는 우분투 소스 꾸러미(.dsc)에 적힌 데비안·쿠분투 관리자의 공개 연락처. GPL 대응 소스라 그대로 올린다 (ADR-0084)
+email \b(?:coucouf|deltaone)@debian\.org\b
+email \bdebian-qt-kde@lists\.debian\.org\b
+email \bkubuntu-devel@lists\.ubuntu\.com\b
 # libopus.a 를 만든 CI 의 홈
 home /home/appveyor(?![\w.-])
 # 바이너리 속 이메일 꼴 글자: 글꼴 바이트

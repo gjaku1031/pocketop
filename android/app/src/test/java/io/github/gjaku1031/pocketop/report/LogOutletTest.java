@@ -40,7 +40,9 @@ class LogOutletTest {
 
     @Test void 다른_앱이_볼_파일을_내는_곳은_보고와_백업뿐이다() throws IOException {
         // PocketopActivity 는 백업 파일의 자리를 고르는 창, ReportPage 는 저장한 보고의 공유
-        assertEquals(Set.of("AndroidReport.java", "Backup.java"), having("MediaStore\\.(?:Downloads|Files)\\.|openOutputStream\\("));
+        assertEquals(Set.of("AndroidReport.java", "Backup.java"), having("openOutputStream\\(|RELATIVE_PATH,"));
+        // PhoneStorage 는 앱이 내보낸 것을 찾아 읽기만 한다 (백업을 경로로 가져오기)
+        assertEquals(Set.of("AndroidReport.java", "Backup.java", "PhoneStorage.java"), having("MediaStore\\.(?:Downloads|Files)\\."));
         assertEquals(Set.of("PocketopActivity.java", "ReportPage.java"), having("ACTION_SEND|ACTION_CREATE_DOCUMENT"));
         // DebugFiles 는 보고를 지나지 않는다: adb 로 붙은 진단 도구만 읽는 앱 전용 자리이고, 개발자 옵션을 켜야 쓰고 끄면 지운다 (ADR-0039)
         assertEquals(Set.of("DebugFiles.java"), having("getExternal(?:Files|Cache|Media|StoragePublic)\\w*\\("));
@@ -48,6 +50,8 @@ class LogOutletTest {
 
     @Test void logcat_을_읽는_곳은_보고와_log_read_뿐이다() throws IOException {
         assertEquals(Set.of("AndroidReport.java", "PocketopCommands.java"), having("\"logcat\""));
+        // 셸 권한이라 모든 앱의 줄이 보인다: 일꾼 상주 안에서 DisplayPick 으로 고르고 가린 것만 나온다
+        assertEquals(Set.of("DisplayLog.java"), having("\"/system/bin/logcat\""));
         assertEquals(Set.of(), having("\"logcat -"));
     }
 
@@ -122,7 +126,7 @@ class LogOutletTest {
         assertEquals(Set.of("AndroidNames.java"), having("\\bBluetoothDevice\\b|\\.getBondedDevices\\("));
         assertEquals(Set.of("PacesetterFlow.java"), having("SfDump\\.externalDisplay\\("));
         assertEquals(Set.of("AndroidNames.java", "AndroidPhoneScreenSources.java", "AndroidStreamEngine.java", "ConnectRace.java", "PocketopActivity.java", "MonitorFeed.java", "MonitorPacesetter.java",
-                "MonitorPresentation.java"), having("(?s)\\b(?:Display|InputDevice)\\b.*\\.getName\\(\\)"));
+                "MonitorPresentation.java", "PanelHands.java"), having("(?s)\\b(?:Display|InputDevice)\\b.*\\.getName\\(\\)"));
     }
 
     /** 폰 밖으로 갈 보고는 문제 보고 하나이고 그 거름을 쓴다 */

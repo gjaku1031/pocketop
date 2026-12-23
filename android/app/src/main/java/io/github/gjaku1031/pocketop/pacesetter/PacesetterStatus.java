@@ -16,6 +16,8 @@ public enum PacesetterStatus {
     PAIRING(R.string.pacer_pairing, R.string.pacer_pairing_text),
     PAIRED(R.string.pacer_paired, R.string.pacer_paired_text),
     WIRELESS_OFF(R.string.pacer_wireless_off, R.string.pacer_wireless_off_text),
+    /** 붙지 못했는데 무선 디버깅이 켜졌는지는 모른다: 안드로이드 17 이 앱에 가릴 수 있다 (ADR-0076) */
+    WIRELESS_UNKNOWN(R.string.pacer_no_port, R.string.pacer_wireless_unknown_text),
     NO_PORT(R.string.pacer_no_port, R.string.pacer_no_port_text),
     NO_MONITOR(R.string.pacer_no_monitor, R.string.pacer_no_monitor_text),
     WORKING(R.string.pacer_working, R.string.pacer_working_text),
@@ -56,7 +58,7 @@ public enum PacesetterStatus {
      *
      * @return 셸 길을 기다리는 상태다
      */
-    public boolean waitsForShell() { return this == NO_GUEST || this == NOT_PAIRED || this == WIRELESS_OFF || this == NO_PORT; }
+    public boolean waitsForShell() { return this == NO_GUEST || this == NOT_PAIRED || this == WIRELESS_OFF || this == WIRELESS_UNKNOWN || this == NO_PORT; }
 
     /**
      * 위와 같되 이 폰에서 안 되는 일은 알리지 않는다. 무선 디버깅이 꺼진 것은 꽂는 순간 고주사율에도 걸리므로 둘 다 안 될 때만 조용하다
@@ -67,7 +69,18 @@ public enum PacesetterStatus {
      * @return 알릴 때면 true
      */
     public boolean missesMonitor(boolean monitor, boolean noPacing, boolean noPlugHz) {
-        return missesMonitor(monitor) && !(noPacing && (this != WIRELESS_OFF || noPlugHz));
+        return missesMonitor(monitor) && !(noPacing && (this != WIRELESS_OFF && this != WIRELESS_UNKNOWN || noPlugHz));
+    }
+
+    /**
+     * 무선 디버깅이 켜졌는지 모르면 "꺼짐" 이나 "켜져 있지만 연결 안 됨" 으로 말하지 않는다.
+     *
+     * @param s        걸기의 상태
+     * @param wireless 지금 아는 무선 디버깅
+     * @return 모르면 {@link #WIRELESS_UNKNOWN}, 아니면 그대로
+     */
+    static PacesetterStatus honest(PacesetterStatus s, Known wireless) {
+        return wireless == Known.UNKNOWN && (s == WIRELESS_OFF || s == NO_PORT) ? WIRELESS_UNKNOWN : s;
     }
 
     PacesetterStatus(int sub, int message) {

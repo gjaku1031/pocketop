@@ -9,7 +9,7 @@
 #     Hangover 의 FEX 는 새 FEX 의 해시를 확인한 뒤에 한 번의 apt 로 맞바꾼다. 어느 FEX 인지는 $DIR/wine-fex 에 적는다 (감싸개·앱이 본다)
 # 다 깔리면 /usr/local/bin/wine 을 감싸개(wine)로 잇는다: 게스트의 wine 이 모두 Pocketop 의 설정을 입는다.
 # 묻는 것 없이 끝까지 간다. 여러 번 돌려도 된다 (끊기면 앱이 다시 돌린다). 끄는 것은 pocketop-wine-remove.
-#   pocketop-wine-install --finish   앱이 뜰 때 (GuestInstall.wineFinishCheck, 메인 결정 12-20): 이미 켠 Wine 에 새 판의 몫(FEX·글꼴·감싸개)만 마저 깐다.
+#   pocketop-wine-install --finish   앱이 뜰 때 (WineAfterInstall, 메인 결정 12-20): 이미 켠 Wine 에 새 판의 몫(FEX·글꼴·감싸개)만 마저 깐다.
 #     Hangover 를 다시 받아야 하거나 Wine 이 꺼져 있으면 아무것도 하지 않고 3 으로 끝난다. 켜짐 표시는 하는 동안에도 지우지 않는다.
 #     깔린 패키지는 올리지 않는다 (--no-upgrade). 공식 FEX 를 받지 못하면 Hangover 의 FEX 로 두고 0 (앱은 다음 판에서 다시 본다)
 #   pocketop-wine-install --status   켜졌는지와 어느 x86 번역기(FEX)로 도는지
@@ -23,6 +23,8 @@ case ${POCKETOP_LANG:-} in ko*) ko=1 ;; *) ko='' ;; esac
 # 앱이 한국어로 돌리면 한 줄에 두 언어 (한국어 U+001F 영어): 앱이 폰의 설치 화면에는 한국어, 터미널(pocketop ubuntu …)에는 영어를 고른다 (GuestInstall.SEP)
 t() { if [ -n "$ko" ]; then printf '%s\037%s\n' "$1" "$2"; else printf '%s\n' "$2"; fi; }
 say() { printf '== '; t "$@"; }
+# shellcheck source=/dev/null
+. "${0%/*}/../lib/pocketop/apt-wait.sh"   # WAIT, wait_apt
 export DEBIAN_FRONTEND=noninteractive
 DIR=${POCKETOP_STATE:-/var/lib/pocketop}
 HERE=${POCKETOP_WINE_HOME:-/usr/local/lib/pocketop/wine}
@@ -89,6 +91,7 @@ if [ -n "$finish" ]; then
     { t "깔린 Hangover의 판이 달라 마저 깔지 않았습니다. 다시 시도하면 새로 받습니다" "The installed Hangover is a different version, so nothing was finished. Try again to download it anew"; exit 3; }
 fi
 
+wait_apt
 say "1/4 필요한 패키지 설치" "1/4 Installing the packages Wine needs"
 [ -n "$finish" ] || rm -f "$DIR/wine-installed"
 mkdir -p "$DIR"
@@ -100,9 +103,9 @@ fi
 # 처음 돌 때 없던 것만 적는다. 끊겼다 다시 돌 때는 처음 적은 것을 쓴다
 [ -e "$DIR/wine-packages" ] || { comm -23 <(printf '%s\n' "${APT[@]}" | sort -u) <(installed "${APT[@]}") > "$DIR/wine-packages.new"; mv "$DIR/wine-packages.new" "$DIR/wine-packages"; }
 dpkg --configure -a || true
-get=(-y --no-install-recommends -o DPkg::Lock::Timeout=60)
+get=(-y --no-install-recommends)
 [ -z "$finish" ] || get+=(--no-upgrade)   # 앱이 뒤에서 돌릴 때: 없는 것만 깐다. 사람 모르게 깔린 것을 올리지 않는다
-apt-get install "${get[@]}" "${APT[@]}" || { update && apt-get install "${get[@]}" "${APT[@]}"; }
+apt-get "${WAIT[@]}" install "${get[@]}" "${APT[@]}" || { update && apt-get "${WAIT[@]}" install "${get[@]}" "${APT[@]}"; }
 
 mkdir -p "$HANGUL"
 python3 "$HERE/hangul-keyboards.py" "$HANGUL"
@@ -157,13 +160,22 @@ if [ -n "$hangover$fex" ]; then
   for f in "$work"/*.deb; do [ ! -e "$f" ] || debs+=("$f"); done
   if [ ${#debs[@]} -gt 0 ]; then
     # 지울 것이 Hangover 의 FEX 꾸러미뿐인지 먼저 본다: 우분투의 wine 과는 같이 깔 수 없다. 사람이 깐 것을 지우지 않고 멈춘다
-    plan=$(apt-get install -s -y --no-install-recommends -o DPkg::Lock::Timeout=60 "${debs[@]}" "${remove[@]}" 2>&1) || plan="Remv ?"
+    plan=$(apt-get "${WAIT[@]}" install -s -y --no-install-recommends "${debs[@]}" "${remove[@]}" 2>&1) || plan="Remv ?"
     other=$(sed -n 's/^Remv \([^ :]*\).*/\1/p' <<< "$plan" | grep -vxF -e "${HANGOVER_FEX[0]}" -e "${HANGOVER_FEX[1]}" || true)
-    if [ -n "$other" ] || ! apt-get install -y --no-install-recommends -o DPkg::Lock::Timeout=60 "${debs[@]}" "${remove[@]}"; then
+    if [ -n "$other" ] || ! apt-get "${WAIT[@]}" install -y --no-install-recommends "${debs[@]}" "${remove[@]}"; then
       t "Hangover를 설치할 수 없습니다. 우분투의 wine이 설치되어 있으면 먼저 제거하십시오" "Couldn’t install Hangover. If Ubuntu’s wine is installed, remove it first"; exit 1
     fi
   fi
 fi
+
+# 다 됐는지는 위 명령들의 답이 아니라 깔린 것으로 가른다: 망이 없어 apt-get update 가 실패해도 다 깔려 있으면 되고, 빠진 것이 있으면 안 된다.
+# 감싸개와 표시를 건드리기 전에 본다: 그것이 없어야(또는 옛것이어야) 앱이 다음에 다시 한다 (WineFinish.plan).
+# --finish 는 전부터 있던 켜짐 표시를 지우지 않는다: 지우면 사람이 나중에 apt remove 로 지운 Wine 을 앱이 되살린다
+need=("${APT[@]}" hangover-wine)
+[ -n "$(installed fex-emu-wine)" ] || need+=("${HANGOVER_FEX[@]}")
+mapfile -t missing < <(comm -23 <(printf '%s\n' "${need[@]}" | sort -u) <(installed "${need[@]}"))
+[ ${#missing[@]} -eq 0 ] ||
+  { t "설치하지 못한 패키지: ${missing[*]}. 네트워크를 확인하고 다시 시도하십시오" "Couldn’t install these packages: ${missing[*]}. Check the network and try again"; exit 1; }
 
 say "4/4 마무리" "4/4 Finishing"
 mkdir -p "$(dirname "$LINK")"

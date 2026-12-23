@@ -37,29 +37,6 @@ class MoonlightStreamTest {
         engine.log.clear();
     }
 
-    // ================= 같이 지우기 (#41) =================
-    @Test
-    void 지우면_끊고_PC_와_화질과_키를_지운다() {
-        streaming();
-        stream.setSetting(StreamSettings.KEY_FPS, "60");
-        engine.log.clear();
-        stream.erase();
-        assertEquals(List.of("disconnect", "erase"), engine.connectionLog());
-        assertEquals(MoonlightStream.State.IDLE, stream.state());
-        assertEquals(List.of(), stream.pcs());
-        assertNull(stream.setting(StreamSettings.KEY_FPS));
-    }
-
-    @Test
-    void 지운_뒤에_늦게_온_페어링은_적지_않는다() {
-        stream.pair("192.0.2.10", "1234");
-        MoonlightStream.PairResult late = engine.pairResult;
-        stream.erase();
-        assertTrue(engine.log.contains("cancel pair"));
-        late.paired(FakeStreamEngine.pc("집PC", "192.0.2.10"));
-        assertEquals(List.of(), stream.pcs(), "그 페어링의 키는 지워졌다");
-    }
-
     // ================= 클립보드 (#87) =================
     @Test
     void 클립보드는_영상이_오는_동안에만_PC_로_가고_붙을_때마다_알린다() {
@@ -1102,6 +1079,31 @@ class MoonlightStreamTest {
     }
 
     @Test
+    void PC_고르기_명령은_붙지_않고_다음에_붙을_PC_만_바꾼다() {
+        StreamPc b = FakeStreamEngine.pc("작업PC", "192.0.2.11");
+        streaming();
+        engine.log.clear();
+        assertFalse(stream.choose(stream.selected()), "이미 고른 PC 면 그대로");
+        assertTrue(engine.connectionLog().isEmpty(), "붙어 있던 것도 그대로: " + engine.connectionLog());
+        assertTrue(stream.choose(b));
+        assertEquals(List.of("disconnect"), engine.connectionLog(), "지금 연결만 끊고 새 PC 에 붙지 않는다");
+        assertEquals("작업PC", stream.selected().name);
+        assertEquals(MoonlightStream.State.IDLE, stream.state());
+        stream.enter();
+        assertTrue(engine.connectionLog().contains("connect 작업PC"), "다음 연결은 고른 PC 로");
+    }
+
+    @Test
+    void 붙어_있지_않을_때_고르면_아무것도_끊지_않는다() {
+        engine.pc = FakeStreamEngine.pc("집PC", "192.0.2.10");
+        stream.surfaceReady(monitor, null, 2560, 1440);
+        engine.log.clear();
+        assertFalse(stream.choose(FakeStreamEngine.pc("작업PC", "192.0.2.11")));
+        assertTrue(engine.connectionLog().isEmpty(), engine.connectionLog().toString());
+        assertEquals("작업PC", stream.selected().name);
+    }
+
+    @Test
     void PC_를_지우면_고른_것도_사라진다() {
         StreamPc p = new StreamPc("192.0.2.1", 47989, 47984, "PC", "u1", new byte[]{1});
         engine.savePc(p);
@@ -1109,6 +1111,14 @@ class MoonlightStreamTest {
         stream.forget(p);
         assertEquals(null, stream.selected());
         assertTrue(stream.pcs().isEmpty());
+    }
+
+    @Test
+    void 재_보는_스위치_throttle_은_켬_끔_묻기만_받는다() {
+        assertEquals("throttle null", stream.debug("throttle"));
+        assertEquals("throttle false", stream.debug("throttle off"));
+        assertEquals("throttle true", stream.debug("throttle on"));
+        assertTrue(stream.debug("throttle 1").startsWith("쓰는 법"));
     }
 
     // ================= 와이파이 쉼 (#305) =================

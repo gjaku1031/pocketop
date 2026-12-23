@@ -18,6 +18,7 @@ import io.github.gjaku1031.pocketop.R;
 import io.github.gjaku1031.pocketop.guest.GuestFiles;
 import io.github.gjaku1031.pocketop.guest.GuestScripts;
 import io.github.gjaku1031.pocketop.guest.LinuxRuntime;
+import io.github.gjaku1031.pocketop.guest.VideoDecode;
 import io.github.gjaku1031.pocketop.text.NotShown;
 import io.github.gjaku1031.pocketop.text.Texts;
 
@@ -35,13 +36,20 @@ import java.nio.charset.StandardCharsets;
  */
 public class GuiService extends Service {
     static final String TAG = "PocketopGui";
-    public static final int T_SURFACE = 1, T_CLEAR = 2, T_MOVE = 3, T_BUTTON = 4, T_AXIS = 5, T_KEY = 6, T_QUIT = 7, T_COMMIT = 8, T_PREEDIT = 9, T_AUDIO = 10, T_CMD = 11, T_PACE = 13, T_REFRESH = 14, T_OPEN = 15, T_CURSOR_WATCH = 16, T_PACESETTER = 17, T_CLIPBOARD = 18, T_INSTALLED = 20, T_KEYBOARD_LAYOUT = 21, T_FRONT = 22, T_DESKTOP = 23, T_AWAIT_FIELD = 24, T_GUEST_VOLUME = 25;   // 12 는 없앤 T_APP(브라우저/데스크탑 고르기)
+    public static final int T_SURFACE = 1, T_CLEAR = 2, T_MOVE = 3, T_BUTTON = 4, T_AXIS = 5, T_KEY = 6, T_QUIT = 7, T_COMMIT = 8, T_PREEDIT = 9, T_AUDIO = 10, T_CMD = 11, T_PACE = 13, T_REFRESH = 14, T_OPEN = 15, T_CURSOR_WATCH = 16, T_PACESETTER = 17, T_CLIPBOARD = 18, T_INSTALLED = 20, T_KEYBOARD_LAYOUT = 21, T_DESKTOP = 23, T_AWAIT_FIELD = 24, T_GUEST_VOLUME = 25,
+            /** 폰 출력 (폰 화면을 데스크탑의 둘째 출력으로): 크기·배치 글, Surface, 터치와 폰 위의 마우스 이동(0 누름·1 뗌·2 움직임) */
+            T_PHONE_OUTPUT = 26, T_PHONE_SURFACE = 27, T_PHONE_DOWN = 28, T_PHONE_UP = 29, T_PHONE_MOVE = 30;   // 12 는 없앤 T_APP(브라우저/데스크탑 고르기), 22 는 없앤 T_FRONT(확장의 모니터 앱)
     /**
      * 메인 프로세스의 받는 쪽 Binder({@link GuiClient}) 에 보내는 것: 게스트 커서 그림,
      * 데스크탑에서 복사한 글 (UTF-8 바이트), 브라우저 앞으로 끝남, 데스크탑 상태 ({@link #DESKTOP_UP} 등),
-     * 앞으로 낸 확장의 모니터 앱이 창을 띄웠다 (그 실행 표시)
+     * 폰 출력의 상태 ({@link #PHONE_ABSENT} 등)
      */
-    static final int T_GUEST_CURSOR = 1, T_GUEST_CLIPBOARD = 2, T_BROWSER_SHOWN = 3, T_DESKTOP_STATE = 4, T_FRONT_SHOWN = 5;
+    static final int T_GUEST_CURSOR = 1, T_GUEST_CLIPBOARD = 2, T_BROWSER_SHOWN = 3, T_DESKTOP_STATE = 4, T_PHONE_STATE = 6;   // 5 는 없앤 T_FRONT_SHOWN
+    /**
+     * 폰 출력의 상태 (T_PHONE_STATE). 지금 데스크탑에 둘째 출력이 없음 / 그림을 기다림 / 폰 화면에 보임 / 올릴 수 없음 (까닭은 wayland.log).
+     * 뒤의 셋은 컴포지터의 {@code enum pocketop_phone_state} 와 같은 수
+     */
+    public static final int PHONE_ABSENT = -1, PHONE_WAITING = 0, PHONE_SHOWN = 1, PHONE_FAILED = 2;
     /**
      * {@link #T_DESKTOP_STATE} 의 값: 데스크탑이 떴다(중첩 KWin 이 wayland-1 에서 받는다), 띄우는 중(처음이든 끝나서 다시든),
      * 잇달아 끝나 그만 띄움 ({@link DesktopRestarts}). 모니터 안내(MonitorNotice)가 읽는다
@@ -70,10 +78,6 @@ public class GuiService extends Service {
     private volatile String keyboardLayout;
     /** 떠 있는 데스크탑에 배열을 넣는 일은 한 번에 하나: 잇달아 바꿀 때 앞의 것이 나중에 덮지 않게 */
     private final Object layoutLock = new Object();
-    /** 모니터의 앞: 확장의 모니터 앱의 실행 표시, 데스크탑이면 빈 글. 컴포지터가 그 표시를 가진 창만 보인다 */
-    private volatile String front = "";
-    /** 창이 떴다고 알린 앞. 박자 스레드만 쓴다 */
-    private String frontTold = "";
     /** 데스크탑을 바라나, Surface 를 쥐고 있나. lock */
     private boolean desktopWanted = true, attached;
     /** 컴포지터 박자를 어디서 받을지 (ADR-0019). 디버그 명령으로 바꾸고 이 프로세스의 설정 파일에 남는다 */
@@ -103,6 +107,15 @@ public class GuiService extends Service {
                         return true;
                     }
                     case T_REFRESH: guestRefresh(data.readFloat()); return true;
+                    case T_PHONE_OUTPUT: setPhoneOutput(data.readString()); return true;
+                    case T_PHONE_SURFACE: {
+                        Surface ps = data.readInt() != 0 ? Surface.CREATOR.createFromParcel(data) : null;
+                        WaylandCompositor.nativeSetPhoneSurface(ps != null && ps.isValid() ? ps : null);
+                        return true;
+                    }
+                    case T_PHONE_DOWN: if (started) WaylandCompositor.nativeSendPhoneTouch(0, data.readInt(), data.readInt()); return true;
+                    case T_PHONE_UP: if (started) WaylandCompositor.nativeSendPhoneTouch(1, data.readInt(), data.readInt()); return true;
+                    case T_PHONE_MOVE: if (started) WaylandCompositor.nativeSendPhoneTouch(2, data.readInt(), data.readInt()); return true;
                     case T_CLEAR: detach(); return true;
                     case T_MOVE: if (started) WaylandCompositor.nativeSendSceneInput(SCENE_MOVE, data.readInt(), data.readInt()); return true;
                     case T_BUTTON: if (started) WaylandCompositor.nativeSendSceneInput(SCENE_BUTTON, data.readInt(), data.readInt()); return true;
@@ -114,9 +127,9 @@ public class GuiService extends Service {
                     case T_CURSOR_WATCH: {
                         cursorWatcher = data.readStrongBinder();
                         cursorResend = true;
-                        // 새로 붙은 메인은 앞과 데스크탑을 처음 값으로 안다. 다르면 이 뒤에 오는 원하는 상태가 바꾼다 (GuiLink)
-                        setFront("");
+                        // 새로 붙은 메인은 데스크탑을 바란다고 안다. 다르면 이 뒤에 오는 원하는 상태가 바꾼다 (GuiLink)
                         setDesktopWanted(true);
+                        sendPhoneState(true);   // 데스크탑이 떴다는 말보다 먼저: 메인이 그 말을 듣고 둘째 출력이 있는지 본다
                         // 메인 프로세스가 새로 붙었다 (다시 떴을 수 있다): 이미 뜬 데스크탑이면 알린다. 안 뜬 것은 뜰 때 알린다
                         if (desktop.up()) sendDesktopState(DESKTOP_UP);
                         return true;
@@ -129,23 +142,10 @@ public class GuiService extends Service {
                     case T_KEYBOARD_LAYOUT: setKeyboardLayout(data.readString()); return true;
                     case T_AUDIO: { String t = data.readString(); audioTarget = t; AudioOut a = audio; if (a != null) a.setTarget(t); return true; }
                     case T_GUEST_VOLUME: { int v = data.readInt(); guestVolume = v; AudioOut a = audio; if (a != null) a.guestVolume(v); return true; }
-                    case T_FRONT: setFront(data.readString()); return true;
                     case T_DESKTOP: setDesktopWanted(data.readInt() != 0); return true;
-                    case T_COMMIT: {
-                        if (!front.isEmpty()) { WaylandCompositor.textInputCommit(data.readString()); return true; }
-                        // 한글은 데스크탑 안 pocketop-ime 로 (ADR-0008). 컴포지터 text-input 으로 넣던 것은 없앤 브라우저 타일 길
-                        imeSend('C', data.readString());
-                        return true;
-                    }
-                    case T_PREEDIT: {
-                        String t = data.readString();
-                        if (!front.isEmpty()) {   // 확장의 모니터 앱은 KWin 밖이라 pocketop-ime 가 닿지 않는다: 컴포지터의 text-input 으로
-                            WaylandCompositor.textInputPreedit(t == null ? "" : t, t == null ? 0 : t.getBytes(java.nio.charset.StandardCharsets.UTF_8).length);
-                            return true;
-                        }
-                        imeSend('P', t == null ? "" : t);
-                        return true;
-                    }
+                    // 한글은 데스크탑 안 pocketop-ime 로 (ADR-0008)
+                    case T_COMMIT: imeSend('C', data.readString()); return true;
+                    case T_PREEDIT: { String t = data.readString(); imeSend('P', t == null ? "" : t); return true; }
                     case T_AWAIT_FIELD: imeSend('F', ""); return true;
                 }
             } catch (Throwable t) {
@@ -177,6 +177,72 @@ public class GuiService extends Service {
 
     File runtimeDir() { return new File(getFilesDir(), ".wayland-rt"); }
 
+    // ================= 폰 출력 (폰 화면을 데스크탑의 둘째 출력으로) =================
+    private static final String PHONE_PREFS = "gui-phone-output", PHONE_KEY = "size";
+
+    /** 지금 데스크탑을 출력 둘로 띄웠다 */
+    private volatile boolean phoneDesk;
+    /** 메인 프로세스에 마지막으로 알린 상태. 새로 붙은 메인은 {@link #PHONE_ABSENT} 로 안다 (this) */
+    private int phoneTold = PHONE_ABSENT;
+
+    /**
+     * 메인 프로세스가 넘긴 폰 출력의 크기를 컴포지터에 넣고 이 프로세스의 설정 파일에 남긴다: 다음에 데스크탑을 띄울 때 메인의 말보다
+     * 먼저 알아야 KWin 을 출력 둘로 띄우고 둘째 창을 알아본다 ({@link #phoneOutputKnown}). 메인은 폰 출력을 켤 때만 넘긴다
+     *
+     * @param spec "너비 높이" (게스트 픽셀). 꼴이 틀리면 버린다
+     */
+    private void setPhoneOutput(String spec) {
+        int[] v = phoneSpec(spec);
+        if (v == null) { Log.w(TAG, "폰 출력: 모르는 크기 '" + spec + "'"); return; }
+        WaylandCompositor.nativeSetPhoneOutput(v[0], v[1]);
+        android.content.SharedPreferences p = getSharedPreferences(PHONE_PREFS, MODE_PRIVATE);
+        String now = v[0] + " " + v[1];
+        // commit: 처음 켤 때는 바로 뒤에 이 프로세스를 내린다. apply 는 디스크에 쓰기 전에 돌아온다
+        if (!now.equals(p.getString(PHONE_KEY, null)) && !p.edit().putString(PHONE_KEY, now).commit())
+            Log.w(TAG, "폰 출력: 크기를 저장하지 못함");
+    }
+
+    /** @return 글을 너비와 높이로. 꼴이 틀리면 null */
+    private static int[] phoneSpec(String spec) {
+        if (spec == null || !spec.matches("[1-9][0-9]{0,4} [1-9][0-9]{0,4}")) return null;
+        String[] f = spec.split(" ");
+        return new int[] {Integer.parseInt(f[0]), Integer.parseInt(f[1])};
+    }
+
+    /**
+     * 남겨 둔 폰 출력의 크기를 컴포지터에 넣는다 (컴포지터를 띄우기 전과 데스크탑을 띄우기 전에).
+     *
+     * @return 폰 출력을 한 번이라도 켠 적이 있어 크기를 알면 true: 데스크탑을 출력 둘로 띄운다
+     */
+    private boolean phoneOutputKnown() {
+        int[] v = phoneSpec(getSharedPreferences(PHONE_PREFS, MODE_PRIVATE).getString(PHONE_KEY, null));
+        if (v == null) return false;
+        WaylandCompositor.nativeSetPhoneOutput(v[0], v[1]);
+        return true;
+    }
+
+    /**
+     * 폰 출력의 상태가 바뀌었으면 메인 프로세스에 알린다. 박자 스레드가 박자마다, 데스크탑을 띄우는 스레드가 띄울 때,
+     * Binder 스레드가 메인이 붙을 때 부른다. 폰 출력을 켠 적이 없으면 정수 하나를 견주고 끝난다
+     *
+     * @param fresh 메인이 새로 붙었다: 앞에 알린 것은 없던 것으로 친다
+     */
+    private synchronized void sendPhoneState(boolean fresh) {
+        if (fresh) phoneTold = PHONE_ABSENT;
+        int state = phoneDesk ? WaylandCompositor.nativePhoneState() : PHONE_ABSENT;
+        if (state == phoneTold) return;
+        IBinder to = cursorWatcher;
+        if (to == null) return;
+        Parcel d = Parcel.obtain();
+        try {
+            d.writeInt(state);
+            if (to.transact(T_PHONE_STATE, d, null, IBinder.FLAG_ONEWAY)) phoneTold = state;
+        } catch (Exception e) {   // 메인 프로세스가 죽었다: 새로 붙을 때 다시 알린다
+            Log.w(TAG, "폰 출력 상태 알림 실패", e);
+            if (cursorWatcher == to) cursorWatcher = null;
+        } finally { d.recycle(); }
+    }
+
     private void attach(Surface s, int w, int h, OutputRefresh hz) {
         synchronized (lock) {
             if (s == null || !s.isValid()) return;
@@ -189,6 +255,7 @@ public class GuiService extends Service {
                 try { Os.setenv("DD_WAYLAND_LOG", new File(logs, "wayland.log").getPath(), true); } catch (Exception ignored) { }
                 WaylandCompositor.nativeSetScaleMode(1, 0);
                 WaylandCompositor.nativeSetOutputSize(w, h);
+                phoneOutputKnown();   // 폰 출력을 켠 적이 있으면 그 크기를 먼저: 컴포지터가 KWin 의 둘째 창을 알아본다
                 // 게스트에는 모니터가 지금 도는 주사율을 알린다. DroidDeck(CompositorHost.pace)은 한 값을 이 알림과 아래의
                 // 요청(nativeSetLayerFrameRate) 둘 다에 쓰지만 우리는 가른다: 삼성이 외부 모니터를 60Hz 에 묶어(F-01) 요청한 120 은
                 // 이뤄지지 않고, 그 값을 알리면 중첩 KWin 이 60Hz 모니터에 120fps 로 그려 절반이 버려진다 (F-26)
@@ -228,7 +295,6 @@ public class GuiService extends Service {
                 if (hz.wantedHz != outHz) { outHz = hz.wantedHz; applyPace(); }
             }
             attached = true;
-            if (!front.isEmpty()) soundForProgram();
             if (desktopWanted) desktop.surface(true);   // 새 Surface 는 새 기회: 그만뒀던 데스크탑도 다시 띄운다 (모니터를 다시 꽂음, 데스크탑 타일)
             if (desktopThread == null) {
                 desktopThread = new Thread(desktop, "pocketop-gui-desktop");
@@ -236,15 +302,6 @@ public class GuiService extends Service {
             }
         }
     }
-
-    /** 모니터의 앞을 바꾼다. 데스크탑 없이 뜨는 프로그램도 소리를 내야 하므로 소리 서버도 띄운다 */
-    private void setFront(String run) {
-        front = run == null ? "" : run;
-        WaylandCompositor.nativePocketopFront(front);
-        synchronized (lock) { if (attached && !front.isEmpty()) soundForProgram(); }
-    }
-
-    private void soundForProgram() { new Thread(this::startPulse, "pocketop-gui-sound").start(); }
 
     /** 데스크탑을 바라나. 바라지 않으면 떠 있는 데스크탑을 내린다. 컴포지터는 남는다 */
     private void setDesktopWanted(boolean on) {
@@ -267,23 +324,6 @@ public class GuiService extends Service {
     private static void end(Process p) throws InterruptedException {
         p.destroy();
         if (!p.waitFor(3, java.util.concurrent.TimeUnit.SECONDS)) p.destroyForcibly();
-    }
-
-    /** 앞으로 낸 프로그램의 창이 떴으면 메인 프로세스에 한 번 알린다: 모니터의 '띄우는 중' 안내를 걷는다. 박자 스레드 */
-    private void sendFrontShown() {
-        if (front.isEmpty()) { frontTold = ""; return; }
-        String shown = WaylandCompositor.nativePocketopFrontShown();
-        if (shown.equals(frontTold)) return;
-        IBinder to = cursorWatcher;
-        if (to == null) return;
-        Parcel d = Parcel.obtain();
-        try {
-            d.writeString(shown);
-            if (shown.isEmpty() || to.transact(T_FRONT_SHOWN, d, null, IBinder.FLAG_ONEWAY)) frontTold = shown;
-        } catch (Exception e) {   // 메인 프로세스가 죽었다: 새로 붙은 쪽은 앞을 처음부터 다시 정한다
-            Log.w(TAG, "앞의 창 알림 실패", e);
-            if (cursorWatcher == to) cursorWatcher = null;
-        } finally { d.recycle(); }
     }
 
     /** 폰 클립보드 글을 데스크탑 클립보드로. 같은 글 거르기는 메인의 ClipRelay 와 컴포지터(wl_clipboard.c)가 한다 */
@@ -387,7 +427,7 @@ public class GuiService extends Service {
 
     /** 게스트의 데스크탑 프로그램들 ({@link GuestScripts#DESKTOP}): 켤 때마다 최신으로 쓴다 */
     private void writeDesktopScripts() {
-        for (String dir : new String[] {"usr/local/bin", "usr/local/share/applications"}) new File(LinuxRuntime.root(), dir).mkdirs();
+        for (String dir : new String[] {"usr/local/bin", "usr/local/share/applications", "usr/local/share/mime/packages"}) new File(LinuxRuntime.root(), dir).mkdirs();
         for (GuestScripts.Script g : GuestScripts.DESKTOP) {
             File f = new File(LinuxRuntime.root(), g.at());
             copyAsset("linux/" + g.asset(), f);
@@ -542,6 +582,10 @@ public class GuiService extends Service {
     /** 게스트 GUI 앱 환경 (Wayland, 소리, 한글) */
     private void guestEnv(ProcessBuilder pb) {
         java.util.Map<String, String> e = pb.environment();
+        LinuxRuntime.bindPhoneFiles(e);
+        // 파일 관리자 옆 목록의 폰 폴더: pocketop-desktop.sh 가 이 이름으로 넣고, 꺼져 있어 비었으면 뺀다 (pocketop-phone-place)
+        e.put("POCKETOP_PHONE_PLACE", io.github.gjaku1031.pocketop.phonefiles.PhoneFiles.on(this)
+                ? io.github.gjaku1031.pocketop.text.Texts.get(io.github.gjaku1031.pocketop.R.string.phone_files_place) : "");
         e.put("XDG_RUNTIME_DIR", "/run/pocketop");
         e.put("WAYLAND_DISPLAY", "wayland-0");
         e.put("XDG_SESSION_TYPE", "wayland");
@@ -615,7 +659,7 @@ public class GuiService extends Service {
                         WaylandCompositor.nativeFrameTimeline(line.getExpectedPresentationTimeNanos(), line.getDeadlineNanos(), 0L);
                         WaylandCompositor.nativeVsync(data.getFrameTimeNanos());
                         sendGuestCursor();
-                        sendFrontShown();
+                        sendPhoneState(false);
                         ch.postVsyncCallback(this);
                     }
                 });
@@ -625,7 +669,7 @@ public class GuiService extends Service {
                 @Override public void doFrame(long t) {
                     WaylandCompositor.nativeVsync(t);
                     sendGuestCursor();
-                    sendFrontShown();
+                    sendPhoneState(false);
                     ch.postFrameCallback(this);
                 }
             });
@@ -747,6 +791,11 @@ public class GuiService extends Service {
             synchronized (lock) { w = outW; h = outH; }
             ProcessBuilder pb = LinuxRuntime.process("/usr/bin/bash", "-c", "exec /usr/local/bin/pocketop-desktop " + w + " " + h);
             guestEnv(pb);
+            // 폰 출력을 켠 적이 있으면 KWin 을 출력 둘로 (pocketop-desktop.sh). 둘째 출력은 pocketop-phone-output 이 켜고 끈다
+            phoneDesk = phoneOutputKnown();
+            sendPhoneState(false);
+            if (phoneDesk) pb.environment().put("POCKETOP_PHONE_OUTPUT", "1");
+            video.beforeDesktop(pb.environment());
             pb.redirectErrorStream(true);
             pb.redirectOutput(new File(new File(getFilesDir(), "gui"), "app.log"));
             Process p = pb.start();
@@ -758,10 +807,28 @@ public class GuiService extends Service {
 
         @Override public void state(int state) { sendDesktopState(state); }
 
-        @Override public void running(boolean on) { multicast(on); }
+        @Override public void running(boolean on) {
+            multicast(on);
+            video.running(on);
+        }
 
         @Override public long now() { return android.os.SystemClock.elapsedRealtime(); }
     }
+
+    /** 영상 해독 데몬 (ADR-0085). 데스크탑 스레드만 쓴다 */
+    private final DesktopVideo video = new DesktopVideo(new DesktopVideo.Port() {
+        @Override public File files() { return getFilesDir(); }
+
+        @Override public boolean on() { return VideoDecode.on(GuiService.this); }
+
+        @Override public Process start(java.util.List<String> command, File log) throws java.io.IOException {
+            return new ProcessBuilder(command).redirectErrorStream(true).redirectOutput(log).start();
+        }
+
+        @Override public void kill() {
+            for (int pid : DesktopLeftovers.videoDaemons(java.nio.file.Paths.get("/proc"))) android.os.Process.sendSignal(pid, android.os.Process.SIGNAL_KILL);
+        }
+    });
 
     /** 데스크탑이 도는 동안 쥐는 Wi-Fi 멀티캐스트 잠금. 데스크탑 스레드만 쓴다 */
     private android.net.wifi.WifiManager.MulticastLock multicastLock;

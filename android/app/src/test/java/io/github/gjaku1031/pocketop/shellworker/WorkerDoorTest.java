@@ -206,11 +206,11 @@ class WorkerDoorTest {
 
     @Test void 바쁨이_잇달면_닿지_않은_것으로_내린다() {
         WorkerDoor.Reply busy = new WorkerDoor.Reply(true, 0, "", WorkerDoor.BUSY);
-        assertTrue(ShellWorker.judge(busy, 0).reached());
-        assertTrue(ShellWorker.judge(busy, ShellWorker.BUSY_LIMIT - 2).reached());
-        assertFalse(ShellWorker.judge(busy, ShellWorker.BUSY_LIMIT - 1).reached(), "포트를 잡고 답하지 않는 것에 셸 길이 막히지 않게");
+        assertTrue(WorkerLine.judge(busy, 0).reached());
+        assertTrue(WorkerLine.judge(busy, WorkerLine.BUSY_LIMIT - 2).reached());
+        assertFalse(WorkerLine.judge(busy, WorkerLine.BUSY_LIMIT - 1).reached(), "포트를 잡고 답하지 않는 것에 셸 길이 막히지 않게");
         WorkerDoor.Reply ok = new WorkerDoor.Reply(true, 0, "x", null);
-        assertEquals(ok, ShellWorker.judge(ok, 99));
+        assertEquals(ok, WorkerLine.judge(ok, 99));
     }
 
     @Test void 문은_앱_uid_만_받는다() {

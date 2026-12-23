@@ -99,6 +99,7 @@ public final class PhoneTerminal {
     public void open() {
         TerminalBackend shell = act.session == null ? null : act.session.local();
         if (shell == null || shown != null) return;
+        act.phoneOutput.off();   // 폰 화면은 하나다: 둘째 화면으로 쓰고 있었으면 돌려받는다
         shown = shell;
         show(shell);
     }
@@ -474,6 +475,7 @@ public final class PhoneTerminal {
         TermInput(View v) { super(v, false); }
 
         @Override public boolean commitText(CharSequence text, int newCursorPosition) {
+            act.phoneUsed();
             imeComposing = "";
             typed(text.toString());
             if (preedit != null) preedit.invalidate();
@@ -482,6 +484,7 @@ public final class PhoneTerminal {
 
         /** 키보드가 한국어 자판이면 스스로 조합한다: 조합 중 글자는 커서 자리에 보이기만 한다 */
         @Override public boolean setComposingText(CharSequence text, int newCursorPosition) {
+            act.phoneUsed();
             imeComposing = text.toString();
             if (preedit != null) preedit.invalidate();
             return true;
@@ -497,6 +500,7 @@ public final class PhoneTerminal {
 
         /** 입력란이 비어 있다고 알렸는데도 지우기로 오면 DEL 키로 */
         @Override public boolean deleteSurroundingText(int before, int after) {
+            act.phoneUsed();
             for (int i = 0; i < before; i++) tap(KeyEvent.KEYCODE_DEL);
             return true;
         }

@@ -15,7 +15,7 @@ import java.util.List;
 /** 원격 통로: 사람이 열 때만, 통로 토큰은 그 통로에만, 닫거나 시간이 지나면 버린다 */
 class RemoteTunnelTest {
     long now = 1_000;
-    boolean alive = true;
+    boolean alive = true, lost;
     String token;
     IOException fail;
     Runnable whileStarting;
@@ -34,6 +34,7 @@ class RemoteTunnelTest {
             token = t;
             return new RemoteTunnel.Running() {
                 @Override public boolean alive() { return alive; }
+                @Override public boolean lost() { return lost; }
                 @Override public void stop() { did.add("stop " + host); }
             };
         }
@@ -44,6 +45,7 @@ class RemoteTunnelTest {
         @Override public boolean canShow() { return canShow; }
         @Override public void shown(String host, long until) { did.add("shown " + host); shownUntil = until; }
         @Override public void hidden() { did.add("hidden"); }
+        @Override public void lost(String host) { did.add("lost " + host); }
     });
 
     @Test void 열면_통로_토큰으로만_그_서버의_부름이_되고_닫으면_버린다() throws IOException {
@@ -106,6 +108,35 @@ class RemoteTunnelTest {
         assertTrue(tunnel.check());
         assertFalse(tunnel.check());
         assertEquals(1, did.stream().filter(d -> d.startsWith("start")).count(), "다시 붙지 않는다");
+    }
+
+    @Test void 끊겨서_닫히면_한_번_알리고_다시_열지_않는다() throws IOException {
+        tunnel.open("dev", RemoteTunnel.NO_LIMIT, D);
+        alive = false;
+        lost = true;
+        assertTrue(tunnel.check());
+        assertFalse(tunnel.check());
+        assertEquals(List.of("start dev 0", "shown dev", "stop dev", "hidden", "lost dev"), did, "열려 있음 알림을 걷은 뒤 끊김 알림 하나");
+        alive = true;
+        tunnel.open("dev", RemoteTunnel.NO_LIMIT, D);
+        assertEquals("shown dev", did.get(did.size() - 1), "다시 열면 열려 있음이 끊김을 갈음한다 (AndroidRemote.shown 이 지운다)");
+    }
+
+    @Test void 사람이_닫거나_시간이_다_됐거나_우분투가_꺼진_것은_끊김으로_알리지_않는다() throws IOException {
+        tunnel.open("dev", 10, D);
+        lost = true;   // 닫느라 연결이 끊긴 것까지
+        tunnel.close();
+        assertFalse(tunnel.check());
+        tunnel.open("dev", 1, D);
+        now += 60_000;
+        alive = false;
+        assertTrue(tunnel.check(), "시간 한도");
+        alive = true;
+        tunnel.open("dev", 10, D);
+        alive = false;
+        lost = false;   // 통로 프로그램이 끊겼다고 하지 않고 끝났다 (앱 종료·우분투 다시 설치가 죽임)
+        assertTrue(tunnel.check());
+        assertTrue(did.stream().noneMatch(d -> d.startsWith("lost")), did.toString());
     }
 
     @Test void 한_번에_하나만() throws IOException {

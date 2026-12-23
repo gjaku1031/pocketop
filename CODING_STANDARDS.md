@@ -10,8 +10,6 @@
 
 ## 구조와 주석 (0.6.0, [ADR-0072](docs/adr/0072-screen-command-feature-and-comments.md))
 
-0.6.0 의 구조 작업이 끝나는 대로 지키는 기준이다. 새로 쓰는 코드는 지금부터 따른다.
-
 - **모든 기능은 명령으로 닿는다** ([ADR-0070](docs/adr/0070-command-line-and-grades.md)). 기능을 더하거나 바꾸면 명령과 그 등급, `docs/FEATURES.md` 의 줄을 같이 고친다.
 - **한 방향**: 조립 → 화면 → 명령 → 기능 → 기반. 아래는 위를 모른다(`PocketopApp` 으로 캐스트하지 않는다). 패키지는 기능별로 나눈다. 패키지마다의 층은 [docs/layers.md](docs/layers.md) 의 표, 검사는 `tools/ci/layer-check.py`.
 - **설정 페이지가 값을 바꾸는 길은 명령을 지난다.** 다른 화면까지 모두 명령으로 지나게 하는 것은 하지 않는다 (ADR-0072 결정 2: 누르는 것에 묻는 창이 생겨 동작이 바뀐다). 그런 화면은 명령과 같은 기능 코드를 부른다. 읽기는 기능에서 바로 한다.
@@ -35,7 +33,7 @@ public int changeMouseSpeed(int step) {
 ## 경계
 
 **이름을 바꾸지 않는 것**
-- 진입점 `PocketopActivity`, `PocketopApp`, `PocketopService`, `AutoStartReceiver`, `WatchdogJob`, `gui.GuiService`. 매니페스트와 예약된 작업, 바로가기가 이름으로 찾는다 (0.5.4 에서 이전 이름을 걷으며 한 번 바꿨다, #201).
+- 진입점 `PocketopActivity`, `PocketopApp`, `PocketopService`, `AutoStartReceiver`, `WatchdogJob`, `gui.GuiService`. 매니페스트와 예약된 작업, 바로가기가 이름으로 찾는다.
 - `vt` 패키지와 `com.limelight`, `com.droiddeck`. JNI 함수 이름에 묶여 있다.
 
 **상류 코드**

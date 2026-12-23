@@ -12,6 +12,7 @@
 - 원인: 연결되는 순간 퀄컴 HWC 가 EDID 의 선호 모드(1440p60)를 고른다. 그 뒤의 모드 바꾸기는 퀄컴이 고친 SurfaceFlinger 가 외부 화면이면 모두 거절한다. 대역폭 문제가 아니고, DeX 도 모드를 바꾸지 못한다.
 - 대처: 연결을 알아챈 뒤 몇 ms 안에 셸 uid 로 디스플레이 HAL 에 고주사율을 건다. SF 가 그 모드를 읽어 간다 ([ADR-0030](adr/0030-connect-race-resident-shell-process.md), [조사](research/external-display-120hz-2026-12.md)). 이겼는지는 SF 의 `activeMode` 로 본다 (F-39).
 - 같이 알게 된 것: 모니터를 빼도 SF 는 강제로 건 기준 화면을 지우지 않는다. 앱이 `sfdo reset-forced-pacesetter` 로 푼다.
+  - 다시 볼 것: 12-05 실기에서는 남았는데, 안드로이드 공개 소스의 `Scheduler::unregisterDisplay` 는 뽑힌 화면의 강제 지정을 푼다. 삼성 판의 차이인지, 잰 때의 차이인지 모른다. 앱이 뽑을 때마다 풀기 전·푼 뒤·3초 뒤의 값을 남긴다 (`UnplugRecord`): 모니터를 한 번 뽑고 `pocketop log read display` 의 끝을 본다.
 
 <a id="f-39"></a>
 ### F-39. 모니터는 120Hz 로 도는데 앱의 `Display` 는 60Hz 라고 한다
@@ -186,7 +187,7 @@
 ### F-60. 화면 전체가 계속 다시 그려지면 몇 분 만에 데스크탑이 죽는다 (커서 버퍼가 샘)
 - 증상: 모니터가 안내 없이 검어진다. 컴포지터 로그는 `no gralloc buffer matches … 40x40` 이 쌓이다 `OUT_OF_DEVICE_MEMORY`, `file descriptor expected`, `disconnected: kwin_wayland` 로 끝난다.
 - 원인: 중첩 KWin(6.6)의 `WaylandCursor::update` 는 커서 버퍼가 앞과 같으면 commit 하지 않는데, 그 전에 `importBuffer` 가 이미 버퍼를 잠갔다. 컴포지터가 커서 버퍼를 읽자마자 돌려주면 KWin 은 같은 버퍼를 또 집고, commit 이 없으니 돌려받을 일도 없다. 커서를 다시 그리는 장 둘에 버퍼 하나가 영영 잠긴다.
-- 얼마나: 120fps 로 화면 전체를 다시 그릴 때 컴포지터의 fd 가 초당 약 116개 는다. 한도(32768)까지 계산으로 4분 반이고, 실제로는 7분이 못 되어 죽었다. 개요를 한 번 여닫을 때 약 56개. 글 스크롤, 120fps 로 그리는 작은 창, 포인터 움직임은 0.
+- 얼마나: 120fps 로 화면 전체를 다시 그릴 때 컴포지터의 fd 가 초당 약 116개 는다. 7분이 못 되어 죽었다. 글 스크롤, 작은 창, 포인터 움직임에서는 새지 않는다.
 - 대처: 커서 dmabuf 를 다음 버퍼가 붙을 때까지 쥔다 (`compositor.c` 의 `cursor_hold_buffer`). KWin 은 버퍼 둘을 번갈아 쓴다. 한도를 올리는 것은 죽는 때만 미룬다.
 - 확인하는 법: KWin 의 `showfps` 효과를 켜고 컴포지터(`:wayland`)와 `kwin_wayland` 의 `/proc/<pid>/fd` 수를 센다.
 
@@ -196,7 +197,7 @@
 - 원인 (폰에서 본 것): 죽은 KWin 이 끝나지 않는다. KCrash 가 충돌 보고 도구 `drkonqi` 를 띄우고 그것이 끝나기를 기다리는데, 창을 그릴 데스크탑이 없다. `ps` 에 `kwin_wayland` 아래 `drkonqi` 가 보인다.
 - 원인 (끝나더라도): `startplasma-wayland` 가 띄운 `kwin_wayland_wrapper` 는 KWin 이 죽으면 열 번까지 혼자 다시 띄우고, 세션의 맨 위 프로세스는 그대로 산다. 앱은 맨 위만 지켜본다. 뜨는 도중에 거듭 죽으면 래퍼가 끝난 뒤에도 세션이 멈춘 채 남는다. `wayland-1` 소켓은 래퍼가 열어 쥐고 있어 KWin 이 없어도 연결된다 (Plasma 6.6.7, 컨테이너에서 잼).
 - 대처: `pocketop-kwin` 이 KWin 에만 `KDE_DEBUG=1` 을 주어 KCrash 를 끈다. 래퍼가 KWin 을 두 번째로 부르면 `pocketop-kwin` 이 맨 위 프로세스를 끝낸다. 떴는지는 연결이 아니라 `wl_display.sync` 의 답으로 본다 (`GuiService.answers`).
-- 5초 늦게 안다: 앱이 띄운 프로세스는 SIGTERM 이 막힌 채 뜨고(`/proc/<pid>/status` 의 `SigBlk`) 자식도 물려받는다. `pocketop-kwin` 이 보낸 SIGTERM 이 듣지 않아, 세션이 `plasma_session` 을 5초 기다리다 제 힘으로 끝났다. 로그의 `데스크탑 종료` 가 143 이 아니라 0 이면 이것이다. `pocketop-desktop` 이 데스크탑을 띄우기 바로 전에 막힘을 푼다. 컨테이너에서 5.3초가 0.4초 안이 됐고, 5.6초 걸리던 로그아웃도 같이 빨라졌다.
+- 5초 늦게 안다: 앱이 띄운 프로세스는 SIGTERM 이 막힌 채 뜨고(`/proc/<pid>/status` 의 `SigBlk`) 자식도 물려받는다. `pocketop-kwin` 이 보낸 SIGTERM 이 듣지 않아, 세션이 `plasma_session` 을 5초 기다리다 제 힘으로 끝났다. 로그의 `데스크탑 종료` 가 143 이 아니라 0 이면 이것이다. `pocketop-desktop` 이 데스크탑을 띄우기 바로 전에 막힘을 푼다. 안드로이드의 `Process.destroyForcibly()` 도 SIGTERM 이라 같은 까닭으로 듣지 않는다: 막힘을 풀지 않는 프로그램은 `android.os.Process.sendSignal` 로 SIGKILL 을 보낸다 (영상 해독 데몬, [ADR-0085](adr/0085-guest-video-decode.md)). 컨테이너에서 5.3초가 0.4초 안이 됐고, 5.6초 걸리던 로그아웃도 같이 빨라졌다.
 - 열려 있던 프로그램: Qt 프로그램은 KWin 에 다시 이으려다 스스로 죽는다 (보통 1초, CPU 를 줄인 컨테이너에서 3초). 그때 멈춰 있던 것은 남는다 (F-110).
 
 <a id="f-62"></a>
@@ -218,8 +219,8 @@
 ### F-154. 켠 데스크탑이 검은 화면이고 저절로 풀리지 않는다 (KWin 이 GPU 를 못 얻음)
 - 증상: 모니터에 위 막대·바탕화면·터미널이 없다. 나중에 연 프로그램만 보이기도 하고, 내려도 그림이 남는다. 앱은 데스크탑이 떴다고 여긴다. 데스크탑을 껐다 켜면 낫는다. `files/gui/app.log` 에 `eglInitialize failed` / `EGL_NOT_INITIALIZED` / `Could not fulfill the requested compositing mode`, 컴포지터 로그에 KWin 의 창이 `memory buffer` 다 (정상이면 `dmabuf import`).
 - 원인: 앱은 게스트 프로그램을 띄울 때마다 가짜 GPU 장치의 파일(`/sys/dev/char/<번호>/device/uevent`)을 비우고 다시 썼다 (`LinuxRuntime.gpuBinds`). 그 짧은 틈에 KWin 이 그 파일을 읽으면 libdrm 이 장치를 모른다고 하고 EGL 이 열리지 않는다 (`DRI2: failed to get compatible render device`). 앱을 켠 직후가 위험하다: KWin 이 GPU 를 여는 때에 앱이 무선 디버깅 같은 게스트 명령을 잇달아 띄운다.
-- KWin 은 이때 끝내려고 하지만(`Exiting.`) 이벤트 루프가 돌기 전이라 끝나지 않고 소프트웨어 그리기로 물러난다. GPU 로 그리는 프로그램의 창은 그리지 못한다. KWin 이 GPU 로 그리면서 장치의 이름만 모르는 때(`No render node have been found`)도 화면은 검다: 파일을 쉬지 않고 다시 쓰며 네 번 켜니 세 번은 앞의 것, 한 번은 이것이었다.
-- 얼마나 (안드로이드 13, Adreno 650): 덮어 깐 뒤 열기에서 한 번 났고, 같은 방법으로 14번 더 해서는 나지 않았다. GPU 열기를 6,000번 되풀이하는 동안 앱이 게스트 명령을 400번 띄우면 2번 실패했다. 명령이 없으면 1,500번에 0번, 파일을 쉬지 않고 다시 쓰면 1,500번에 360번이다.
+- KWin 은 이때 끝내려고 하지만(`Exiting.`) 이벤트 루프가 돌기 전이라 끝나지 않고 소프트웨어 그리기로 물러난다. GPU 로 그리는 프로그램의 창은 그리지 못한다. KWin 이 GPU 로 그리면서 장치의 이름만 모르는 때(`No render node have been found`)도 화면은 검다.
+- 드물다: 덮어 깐 뒤 열기 15번에 한 번 났다. GPU 열기만 되풀이해서는, 파일을 다시 쓰지 않으면 1,500번에 0번이다.
 - 대처: 내용이 같으면 쓰지 않고, 다르면 다른 이름으로 쓴 뒤 바꿔 넣는다 (`GuestFiles.put`).
 - 대처 (다른 까닭으로 못 얻을 때): `pocketop-kwin` 이 KWin 에 무엇으로 그리는지 물어 소프트웨어면 데스크탑을 한 번 끝낸다. 다시 띄우는 것은 `DesktopOwner` 다. 이어서 또 못 얻으면 그대로 둔다. 장치의 이름만 모르는 때는 알아채지 못한다. 시험은 `tools/rootfs/kwin-death-test.sh`.
 - 조심: KWin 이 그리기를 정하기 전에 D-Bus 로 `compositingType` 을 물으면 KWin 이 죽는다 (6.6, 코드로 읽음). `active` 를 먼저 묻는다.
@@ -267,23 +268,22 @@
 <a id="f-48"></a>
 ### F-48. 데스크탑 알림이 안 뜨고 `notify-send` 가 25초 막힌다
 - 원인: Plasma 는 시스템 트레이 안의 알림 위젯이 뜰 때 알림 서버를 연다. 패널에 트레이가 없으면 서버도 없다.
-- 대처: 트레이가 없으면 `pocketop-tray.js` 가 한 번 단다. 트레이를 지우면 다시 난다.
+- 대처: KDE 의 기본 막대에는 트레이가 있다. 지웠으면 막대에 시스템 트레이 위젯을 다시 단다.
 
 <a id="f-58"></a>
 ### F-58. Firefox 창은 뜨는데 탭이 모두 바로 죽는다
-- 증상: 어떤 주소도 열리지 않는다. 프로필의 `minidumps/` 에 탭 프로세스의 SIGSEGV 덤프가 쌓이고, 까닭은 `Shared memory PlatformHandle is not safe to map` 이다 (Firefox 162.0, Mozilla 의 arm64 패키지).
-- 원인: Firefox 는 memfd 봉인을 쓸 수 있으면 `/proc/self/fd/N` 을 다시 열어 읽기 전용 fd 를 만든다. 안드로이드의 SELinux 는 그 다시 열기를 거부한다 (게스트에서 해 보면 EACCES, 봉인 자체는 된다). Gecko 소스는 main 을 읽은 것이고 162.0 의 것과 맞대 보지 않았다.
-- 대처: `MOZ_SHM_NO_SEALS=1` 로 예전 길(`shm_open`)을 쓰게 한다. `/usr/local/bin/firefox` 감싸개가 Firefox 에만 준다. `/usr/bin/firefox` 를 바로 부르면 그대로 죽는다.
-- 잃는 것: 봉인. Gecko 는 읽기 전용 fd 가 본래의 막는 길이고 봉인은 겹쳐 두는 방어라고 적는다. 탭의 샌드박스는 켜진 채다. 샌드박스를 끄는 변수로 풀지 않는다.
-- 지금(12-20): 감싸개는 Firefox 를 공식 목록에서 내리며 이미 뺐다. 게스트 훅이 DroidDeck main(ff0338b5)으로 오르며 상류가 이 다시 열기를 풀었다: 거절된 읽기 전용 다시 열기에 같은 내용의 봉인한 memfd 를 준다 (DroidDeck#3734·#3905·#3942·#3767·#4279). 그래서 이 항목은 더는 해당하지 않는다. Chromium 158 계열 앱도 같은 고침을 받는다.
+- 증상: 어떤 주소도 열리지 않는다. 탭 프로세스가 SIGSEGV 로 죽고 까닭은 `Shared memory PlatformHandle is not safe to map` 이다.
+- 원인: Firefox 는 memfd 를 `/proc/self/fd/N` 으로 다시 열어 읽기 전용 fd 를 만드는데, 안드로이드의 SELinux 가 그 다시 열기를 거부한다 (EACCES).
+- 지금: 12-20 에 게스트 훅이 DroidDeck main(ff0338b5)으로 오르며 상류가 풀었다. 거절된 읽기 전용 다시 열기에 같은 내용의 봉인한 memfd 를 준다 (DroidDeck#3734·#3905·#3942·#3767·#4279). Chromium 158 계열도 같은 고침을 받는다. 그 전에는 `MOZ_SHM_NO_SEALS=1` 을 주는 감싸개로 피했다 (감싸개는 뺐다).
+- 다시 나면 샌드박스를 끄는 변수로 풀지 않는다.
 
 <a id="f-155"></a>
 ### F-155. 새로 뜬 터미널(ghostty)이 머신의 herdr 에 처음 붙을 때 드물게 세그폴트로 죽는다
-- 증상: 붙은 지 몇 초 안에 종료 코드 139. 죽은 자리는 `io` 스레드, 주소 `0x108`, 우분투의 ghostty 1.3.0~us1-0ubuntu1.2 에서 `ghostty+0x14b63d4` ← `+0x148d7e4` (노트20, 2026-12-14). 죽지 않아도 herdr 가 물은 색의 답 일부가 사라질 수 있다. 백업 뒤에 처음 보였지만 백업과 상관없다.
-- 원인: ghostty 1.3.x 의 버그. 셸에 보낼 글을 담는 32칸이 다 차 두 배로 늘릴 때, 줄의 맨 앞이 0번 칸이 아니면 아직 줄에 있는 칸을 다시 내준다 (`src/datastruct/segmented_pool.zig`). herdr 는 붙을 때 256색을 한꺼번에 물어 답이 260개쯤 밀린다. 한 번 크게 늘어난 뒤에는 넘치지 않아 새로 뜬 ghostty 에서만 난다. 죽는 것은 epoll 을 쓸 때뿐인데, 안드로이드는 io_uring 을 막아 늘 epoll 이다. 게스트 훅은 까닭이 아니다: 컨테이너에서 훅 없이 60번 중 13번, 훅을 끼우고 60번 중 11번 죽었다.
-- 상류: [libxev#234](https://github.com/mitchellh/libxev/issues/234) 가 같은 죽음이다 (열려 있고, 칸 모음까지는 짚지 않았다). ghostty 1.4.0 은 이 모음을 없앴다 ([ghostty#13659](https://github.com/ghostty-org/ghostty/pull/13659)). 우분투 26.04 에는 1.4.0 이 없다 (2026-12-14).
-- 대처: 훅이 ghostty 의 기계어에서 늘리는 셈을 두 배에서 네 배로 바꾼다 (`tools/hook-build/pocketop/ghostty-pool.c`). 고칠 네 자리는 모두 바꾸거나 하나도 바꾸지 않는다. 자리를 찾지 못하거나 바꾸지 못하면 그대로 두고 로그에 한 줄을 남긴다. 실행 파일에 적힌 꾸러미의 판이 1.4 이상이고 꼴이 없을 때만 조용하다 (우분투 꾸러미가 아니어서 판이 안 적힌 것은 1.4 여도 남긴다). 우분투의 ghostty 가 1.4 로 오르면 지운다.
-- 다른 자리에서 죽으면: 우분투의 프로그램은 안드로이드의 tombstone 을 남기지 않으므로 `guest/libpocketopgpu/crash.c` 가 죽은 자리를 로그에 적는다. 문제 보고에 들어가고, 손으로는 `files/gui/app.log` 나 터미널 확장의 `~/.local/state/pocketop/ext/<확장>/log/` 에서 `pocketop-crash:` 를 찾는다.
+- 증상: 붙은 지 몇 초 안에 종료 코드 139. 죽은 자리는 `io` 스레드, 주소 `0x108` (우분투의 ghostty 1.3.0~us1-0ubuntu1.2). 죽지 않아도 herdr 가 물은 색의 답 일부가 사라질 수 있다.
+- 원인: ghostty 1.3.x 의 버그. 셸에 보낼 글을 담는 32칸이 다 차 두 배로 늘릴 때, 줄의 맨 앞이 0번 칸이 아니면 아직 줄에 있는 칸을 다시 내준다 (`src/datastruct/segmented_pool.zig`). herdr 는 붙을 때 256색을 한꺼번에 물어 답이 260개쯤 밀린다. 한 번 크게 늘어난 뒤에는 넘치지 않아 새로 뜬 ghostty 에서만 난다. 죽는 것은 epoll 을 쓸 때뿐인데, 안드로이드는 io_uring 을 막아 늘 epoll 이다. 게스트 훅은 까닭이 아니다: 컨테이너에서 훅이 있든 없든 60번에 열 몇 번 죽었다.
+- 상류: [libxev#234](https://github.com/mitchellh/libxev/issues/234) 가 같은 죽음이다. ghostty 1.4.0 은 이 모음을 없앴다 ([ghostty#13659](https://github.com/ghostty-org/ghostty/pull/13659)). 우분투의 ghostty 가 1.4 로 오르면 고침을 지운다 (2026-12-14 에는 없었다).
+- 대처: 훅이 ghostty 의 기계어에서 늘리는 셈을 두 배에서 네 배로 바꾼다 (`tools/hook-build/pocketop/ghostty-pool.c`). 자리를 찾지 못하거나 바꾸지 못하면 그대로 두고 로그에 한 줄을 남긴다.
+- 다른 자리에서 죽으면: 우분투의 프로그램은 안드로이드의 tombstone 을 남기지 않으므로 `guest/libpocketopgpu/crash.c` 가 죽은 자리를 적는다. 문제 보고에 들어가고, 손으로는 `files/gui/app.log` 에서 `pocketop-crash:` 를 찾는다.
   `#0` 의 파일이 `libgallium`·`libvulkan_*` 면 GPU 드라이버, `ghostty` 면 ghostty 다. 우분투는 ghostty 의 디버그 기호를 내지 않는다: 같은 판의 소스 꾸러미를 `-Dstrip=false` 로 빌드해 기계어를 맞대면 함수 이름이 나온다.
 
 <a id="f-156"></a>
@@ -323,7 +323,6 @@
 - 증상: `tar: a/f: Cannot open: Function not implemented`(함수를 구현하지 않았습니다), 종료 2. 크기와 상관없다. 폴더 없는 파일, 만들기(`tar c`), 파이썬 `tarfile`, `apt install` 은 된다. `dpkg-deb -x`, `apt-get source` 도 tar 를 띄우므로 같이 깨진다.
 - 원인: 우분투의 tar 는 CVE-2025-45582 를 고친 1.35+dfsg-4ubuntu0.2(2026-06)부터 풀 폴더를 `openat2(RESOLVE_BENEATH)` 로 연다. 압축 안의 링크를 거쳐 폴더 밖에 쓰지 못하게 하려는 것이다. 안드로이드는 앱의 `openat2` 를 막는다.
   상류 훅은 "부르는 쪽(gnulib)이 스스로 걷는다" 고 보고 ENOSYS 를 돌려줬다. 우분투 26.04 는 glibc 2.43 에 `openat2` 가 있어 tar 에 그 코드가 묶이지 않았다.
-- 언제부터: 게스트의 tar 가 ubuntu0.2 이상이면 앱의 모든 판(0.1.0~0.5.0)에서. 앱이 까는 우분투 base 26.04.1 에 이미 0.4 가 들어 있어 새로 깐 것도 같다. 전에는 "큰 압축" 이라고만 적혀 있었다.
 - 대처: 훅이 길을 한 칸씩 `O_NOFOLLOW` 로 걸어 같은 약속을 지킨다 (`tools/hook-build/pocketop/openat2.c`). 밖으로 나가면 커널처럼 `EXDEV` 다. 플래그를 버리고 `openat` 으로 열거나 tar 를 낮은 판으로 묶어 두면 CVE 가 되살아나므로 하지 않는다.
 - 남은 것: `RESOLVE_IN_ROOT`·`NO_XDEV`·`CACHED` 와 `syscall(SYS_openat2)` 로 직접 부른 것은 전처럼 ENOSYS 다. 우분투 데스크탑까지 깐 패키지 약 880개에서 glibc 의 `openat2` 를 부르는 것은 tar 하나였다.
 - 시험: `tools/hook-build/test/openat2-test.sh` (진짜 커널의 답과 견주고, 진짜 tar 로 밖에 쓰기를 막는지 본다).
@@ -340,6 +339,18 @@
   Wine 의 nsiproxy 가 연결 상태(MediaConnectState)를 읽는 `/sys/class/net/<장치>/carrier` 도 막혀 늘 '모름' 이었다: 막혔을 때만 장치가 RUNNING 이면 1 을 준다. `address` 도 위의 주소로 준다.
 - 남은 것: 주소가 없는 장치, `AF_PACKET` 항목(통계), 장치가 바뀌었다는 알림(Wine 의 `poll_events`)은 여전히 없다. 프로그램이 직접 여는 netlink(Chrome·Firefox 의 망 상태 감시)는 훅이 거치지 않는다.
 - 시험: `tools/hook-build/test/ifaddrs-test.sh` (seccomp 로 netlink 의 bind 와 `SIOCGIFHWADDR`·`/sys/class/net/*/carrier` 를 막고, 막지 않은 glibc·커널의 답과 견준다. 지어낸 MAC 은 로컬 관리 비트·다시 물어도 같음·진짜 주소가 아님을 본다).
+
+<a id="f-186"></a>
+### F-186. Chrome 에서 Passkey 로그인 창이 뜨지 않는다: 앱에게 막힌 uevent netlink
+- 증상: 사이트에서 Passkey 로그인을 누르면 창도 오류도 없이 기다린다. `chrome://device-log` 의 FIDO 가 "Transport availability not yet ready" 에서 멈추고, USB 보안 키 찾기의 "Discovery started for transport 0" 이 없다. Chrome 의 stderr 에는 `Failed to initialize a udev monitor.` 가 있다.
+- 원인: 안드로이드의 SELinux 가 앱에게 장치 소식 소켓(`socket(AF_NETLINK, …, NETLINK_KOBJECT_UEVENT)`)을 EACCES 로 막는다 (12-22 S24U). libudev 의 `udev_monitor_new_from_netlink` 가 NULL 이 된다. 그 뒤는 Chrome 158 의 소스로 확인:
+  - `hid_service_linux.cc`: 감시(`UdevWatcher::StartWatching`)가 없으면 그 자리에서 돌아가고 `FirstEnumerationComplete` 를 부르지 않는다. 그러면 `HidService::GetDevices` 의 답은 `enumeration_ready_` 를 기다리며 쌓이기만 한다.
+  - `fido_hid_discovery.cc` 는 그 답이 와야 찾기를 시작했다고 알리고, `fido_request_handler_base.cc` 는 모든 찾기가 시작돼야 창을 띄운다. USB 쪽(`usb_service_linux.cc`)은 감시가 없어도 끝났다고 알리므로 WebUSB 는 멈추지 않았다.
+- 대처: 소켓이 EACCES·EPERM 일 때만 훅이 묶지 않은 `NETLINK_ROUTE` 소켓을 대신 주고, 그 소켓의 `bind` 는 됐다고 답한다 (`tools/hook-build/pocketop/uevent.c`). 묶지 않은 netlink 에는 소식이 오지 않는다. 우분투에는 udevd 가 없어 진짜 소켓이라도 "udev" 감시는 아무 소식도 듣지 않는다 ("kernel" 감시라면 커널의 소식이 왔을 것이다).
+- 같이 달라진 것 (S24U, 창 없는 Chrome): 답이 오지 않던 WebHID 의 `getDevices` 가 0개로 바로 답한다. WebUSB 와 게임패드는 전처럼 0개다. 앱은 `/sys/class`·`/sys/bus` 를 읽지 못해 libudev 의 열거가 하위 시스템마다 0개이고, 없는 장치가 보이지는 않는다. libudev 로 감시를 여는 다른 프로그램(SDL, KDE)도 감시를 얻는다.
+- 남은 것: 폰에 꽂은 USB 보안 키는 여전히 보이지 않는다 (장치 파일이 막혀 있다). Wine 은 전처럼 막힌 채로 둔다. libc 를 거치지 않고 직접 부르는 프로그램도 그대로다.
+  SDL 은 감시를 얻으면 udev 의 길로 가고 `/dev/input` 을 직접 보지 않는다. 지금은 게임패드를 게스트에 넘기지 않아 잃는 것이 없다. 넘기게 되면 상류처럼 이 소켓에 소식을 넣거나 `SDL_JOYSTICK_DISABLE_UDEV=1` 이 필요하다.
+- 시험: `tools/hook-build/test/uevent-test.sh` (seccomp 로 이 소켓과 netlink 의 bind 를 막고, 진짜 libudev 로도 연다).
 
 <a id="f-178"></a>
 ### F-178. 제 호스트 이름을 풀지 못한다: 빈 `/etc/hosts`
@@ -360,15 +371,13 @@
 <a id="f-115"></a>
 ### F-115. 한국어 폰인데 새로 깐 데스크탑의 글이 영어로 나온다
 - 원인이 둘이다. 하나만 풀면 그대로 영어다.
-- 원인 1 (번역 파일이 없다): 공식 Ubuntu base 의 `/etc/dpkg/dpkg.cfg.d/excludes` 가 `/usr/share/locale/*/LC_MESSAGES/*.mo` 를 뺀다. 데스크탑 팩에도 KDE 의 `.mo` 가 없다. `LANG`·`LANGUAGE` 와 로캘은 맞다.
-  KDE 의 번역은 language-pack 이 아니라 각 패키지의 deb 안에 있다. language-pack 만 깔아서는 KDE 글이 바뀌지 않는다.
-- 원인 2 (있어도 못 찾는다): glibc 는 `.mo` 를 안쪽의 open 으로 열어 훅을 지나지 않는다. `/usr/share/locale` 을 안드로이드의 루트에서 찾으므로 gettext 를 쓰는 모든 프로그램이 영어다. 노트20 에서 `bindtextdomain` 에 진짜 경로를 주면 한국어가 나오는 것으로 확인했다.
+- 원인 1 (번역 파일이 없다): 공식 Ubuntu base 의 `/etc/dpkg/dpkg.cfg.d/excludes` 가 `/usr/share/locale/*/LC_MESSAGES/*.mo` 를 뺀다. 데스크탑 팩에도 KDE 의 `.mo` 가 없다.
+  KDE 의 번역은 각 패키지의 deb 안에 있어, language-pack 만 깔아서는 바뀌지 않는다.
+- 대처 1: `pocketop-desktop-install` 이 한국어로 새로 깔 때 `path-include` 를 더하고(`dpkg.cfg.d/pocketop-lang`, 뒤의 `apt upgrade` 에도 남는다), 깔린 패키지의 deb 를 다시 받아 한국어 `.mo` 만 꺼낸다 (138 MB 를 더 받는다). 빠진 파일은 dpkg 의 파일 목록(`info/*.list`)으로 안다: 뺀 파일도 거기 적힌다. 이미 깔린 데스크탑은 바꾸지 않는다.
+- 원인 2 (있어도 못 찾는다): glibc 는 `.mo` 를 안쪽의 open 으로 열어 훅을 지나지 않는다. `/usr/share/locale` 을 안드로이드의 루트에서 찾으므로 gettext 를 쓰는 모든 프로그램이 영어다.
   훅이 없는 컨테이너에서는 드러나지 않는다: 폰과 다른 점이 훅인 시험은 훅을 얹고 돌린다.
-- 대처 1: `pocketop-desktop-install` 이 한국어로 새로 깔 때 `path-include` 를 더하고(`dpkg.cfg.d/pocketop-lang`, 뒤의 `apt upgrade` 에도 남는다), 깔린 패키지의 deb 를 다시 받아 한국어 `.mo` 만 꺼낸다. 빠진 파일은 dpkg 의 파일 목록(`info/*.list`)으로 안다: 뺀 파일도 거기 적힌다.
-- 수치 (컨테이너, rc7 팩): 138 MB 를 더 받는다. 영어면 0.
-  이미 깔린 데스크탑은 바꾸지 않는다.
-- 대처 2: 훅이 `bindtextdomain`·`textdomain` 을 받아 게스트 폴더의 진짜 자리를 glibc 에 준다 (`tools/hook-build/pocketop/gettext.c`). 우분투의 glibc 가 따로 보는 `/usr/share/locale-langpack`(GTK, coreutils 의 번역)도 맞춘다. 훅은 앱과 함께 바뀌므로 번역 파일이 이미 있는 우분투에는 앱 업데이트만으로 먹는다.
-  폴더를 정하지 않고 번역만 찾는 프로그램에는 이것이 닿지 않는다. 셸 스크립트가 쓰는 `gettext` 명령이 그렇다. 이 명령은 `TEXTDOMAINDIR` 이 있으면 폴더를 정하므로 훅이 시작할 때 이 변수에 `/usr/share/locale` 을 넣어 준다. 이 변수를 보지 않으면서 `dgettext` 만 부르는 프로그램은 영어로 남는다 (아직 만나지 못했다).
+- 대처 2: 훅이 `bindtextdomain`·`textdomain` 을 받아 게스트 폴더의 진짜 자리를 glibc 에 준다 (`tools/hook-build/pocketop/gettext.c`). 우분투의 glibc 가 따로 보는 `/usr/share/locale-langpack`(GTK, coreutils 의 번역)도 맞춘다.
+  폴더를 정하지 않고 번역만 찾는 셸 스크립트의 `gettext` 명령에는 훅이 `TEXTDOMAINDIR` 을 넣어 준다. 이 변수를 보지 않으면서 `dgettext` 만 부르는 프로그램은 영어로 남는다 (아직 만나지 못했다).
 
 <a id="f-30"></a>
 ### F-30. 우분투 파일을 Java 로 훑으면 앱이 통째로 죽는다
@@ -415,9 +424,8 @@
 <a id="f-144"></a>
 ### F-144. 서버의 herdr 에 붙는 데 3~4초 걸린다, 뗄 때 ConnectionReset 한 줄이 남는다
 - 증상: 서버에 붙고 첫 화면까지 3.4~4.3초 (노트20, 왕복 42ms). herdr 에서 떼면 `Error: Os { code: 104, kind: ConnectionReset … }` 가 한 줄 나온다.
-- 원인 (시간): herdr 0.9.5 는 화면을 띄우기까지 ssh 를 다섯 번 차례로 부른다. 보통 리눅스에서는 herdr 가 스스로 `ControlMaster=auto` 를 주어 연결 하나를 나눠 쓰는데(`/tmp/hssh-<uid>`), 폰에서는 다섯 번 다 새로 맺는다.
-- 컨테이너에서 왕복 42ms 로 잰 것: 나눠 쓰면 1.43초, 다섯 번 새로 맺으면 3.07초. 확장 ssh 1.0.2 와 1.1.0 은 같다.
-- 확장이 나눠 쓰게 할 수는 없다: ssh 는 나눠 쓰는 소켓을 `link()` 로 제자리에 놓고, 안 되면 연결째 끝난다 (`link mux listener … No such device or address`). 폰에서 소켓의 `link` 가 안 되는 까닭은 [F-165](#f-165).
+- 원인 (시간): herdr 0.9.5 는 화면을 띄우기까지 ssh 를 다섯 번 차례로 부른다. 보통 리눅스에서는 `ControlMaster=auto` 로 연결 하나를 나눠 쓰는데 폰에서는 다섯 번 다 새로 맺는다 (컨테이너에서 1.43초 → 3.07초).
+- 나눠 쓰게 할 수는 없다: ssh 는 나눠 쓰는 소켓을 `link()` 로 제자리에 놓고, 안 되면 연결째 끝난다 (`link mux listener … No such device or address`). 폰에서 소켓의 `link` 가 안 되는 까닭은 [F-165](#f-165).
 - 원인 (한 줄): herdr 가 내는 글이다. 떼는 것은 잘 됐고 해가 없다.
 
 <a id="f-165"></a>
@@ -426,13 +434,25 @@
 - 원인: 유닉스 소켓의 이름은 108바이트까지다. rootfs 의 경로가 55자라 게스트에서 53자가 넘는 이름은 들어가지 않고, 훅이 `/tmp/.ctx_sock_<해시>` 로 바꿔 묶는다. 원래 이름에는 파일이 없어서 `stat` 은 '없음' 이고, 프로그램은 남은 소켓이 있는 줄 모른 채 묶다가 `EADDRINUSE` 를 받는다. `chmod`·`rename` 도 같은 까닭으로 안 됐다. 소켓의 `link` 는 지금도 안 된다: 폰은 앱의 `link()` 자체를 막고, 훅의 흉내는 소켓을 열다 `ENXIO` 로 끝난다.
 - 대처: 훅이 묶은 소켓 파일을 제 이름의 자리로 옮긴다 (`tools/hook-build/pocketop/long-sock.c`). 커널은 소켓을 이름이 아니라 파일로 찾으므로 옮겨도 붙는다. 해시한 이름은 그 파일을 가리키는 링크로 남는다.
 - 소켓을 쥔 프로세스가 있는지는 **데이터그램** 소켓으로 붙어 보면 안다: 없으면 `ECONNREFUSED`, 있으면 `EPROTOTYPE`. 스트림으로 붙어 보면 묶고 아직 `listen` 하지 않은 서버도 `ECONNREFUSED` 라 죽은 것과 구별되지 않는다.
-- 정적 Go 프로그램은 훅 대신 `gosys.c` 를 지나 해시한 이름에 바로 묶는다. 그래서 강제로 죽은 Go 서버는 스스로 다시 열지 못했다(#166). 이제 묶을 때 같은 법으로 죽은 것인지 보고 치운다 (`tools/hook-build/patches/pocketop-166-gosys.patch`, 훅과 같은 잠금). 얌전히 끝나면 남는 것이 없다: Go 는 `getsockname` 이 준 이름을 지운다.
-- `sendto`·`sendmsg` 에 소켓의 경로를 주면 짧은 이름도 `ENOENT` 였다(#166). 훅과 `gosys.c` 가 이제 `connect` 처럼 바꾼다.
+- 정적 Go 프로그램은 훅 대신 `gosys.c` 를 지나 해시한 이름에 바로 묶는다. 강제로 죽은 Go 서버도 스스로 다시 열 수 있게, 묶을 때 같은 법으로 죽은 것인지 보고 치운다 (`tools/hook-build/patches/pocketop-166-gosys.patch`, 훅과 같은 잠금). 얌전히 끝나면 남는 것이 없다: Go 는 `getsockname` 이 준 이름을 지운다.
+- `sendto`·`sendmsg` 에 준 소켓의 경로도 훅과 `gosys.c` 가 `connect` 처럼 바꾼다.
 - `gosys.c` 는 프로그램 파일의 빈칸에 들어간다. 상류의 것(9216바이트)보다 커지면 빈칸이 모자라 고치지 못하는 Go 프로그램이 생기므로 빌드가 크기를 막는다.
 - 하지 않는 것:
   - Go 가 아닌 정적 프로그램(musl 로 만든 Rust 등)과 1.19 전의 Go: 훅도 `gosys.c` 도 실리지 않아 손댈 자리가 없다. 게스트 경로 자체를 모르므로 소켓만의 문제가 아니다.
   - Go 서버의 긴 이름에는 여전히 파일이 보이지 않는다(`stat` 은 '없음'). 붙는 것은 된다. 산 Go 서버의 이름을 지우고 바로 같은 이름에 또 여는 것은 `EADDRINUSE` 다.
   - `sendmmsg` 에 준 유닉스 소켓 경로는 바꾸지 않는다. 쓰는 프로그램을 찾지 못했다.
+
+<a id="f-180"></a>
+### F-180. 저장소 권한을 선언하면 앱이 만든 파일도 경로로 열지 못하고, 받으면 묶지 않은 `/sdcard` 도 우분투에 보인다
+우분투에서 폰 파일 쓰기([ADR-0078](adr/0078-phone-files-in-ubuntu.md))를 만들며 안드로이드 17 의 AOSP 소스(`android17-release`)와 진짜 훅으로 확인했다. 폰에서 잰 것이 아니다.
+- targetSdk 28 인 앱은 READ·WRITE_EXTERNAL_STORAGE 를 받으면 공용 폴더 전체를 경로로 읽고 쓴다 (`SoftRestrictedPermissionPolicy` 의 `OP_LEGACY_STORAGE`, MediaProvider 의 `shouldBypassFuseRestrictions`). 제조사가 고친 폰은 다를 수 있다.
+- 권한을 **선언만 하고 받지 않으면** 앞보다 좁아진다. 선언하지 않은 앱은 제가 만든 파일을 경로로 열 수 있지만, 선언한 앱은 옛 규칙을 따라 EACCES 를 받는다. MediaStore 로는 제 파일이 그대로 열린다. 그래서 앱이 내보낸 파일은 MediaStore 로 연다 (`phonefiles/PhoneStorage`).
+- 훅은 `/sdcard` 와 `/storage` 를 안드로이드의 경로로 보고 rootfs 로 바꾸지 않았다 (상류 `hook/paths.c` 의 `is_android_host_path`). 묶기를 빼도 폰의 파일이 보이고, rootfs 에 `sdcard` 폴더가 있으면 `--one-file-system` 을 준 백업 tar 가 폰의 파일을 담았다.
+  - 12-22 의 훅부터(DroidDeck#4626) 폰 저장소는 훅이 스스로 가린다. **켜는 신호는 묶기 목록이다**: `/storage/emulated/<숫자>` 를 제 이름으로 묶은 줄이 있으면 열고, 묶기가 하나라도 있는데 그 줄이 없으면 `/sdcard`·`/storage/emulated`·`/storage/self` 를 rootfs 의 것으로 본다. 앱이 그 줄 없이 `/storage/emulated/0:/sdcard` 만 주면 켜 두어도 `/storage/self/primary` 가 막혀서, 켤 때 그 줄도 준다 (`guest/PhoneBind`). 훅의 가리기에는 전부터 빈 데가 둘 있다: `/proc/self/root/sdcard` 로는 읽히고, 정적 Go 프로그램은 묶기 목록을 받지 않아 `/sdcard`·`/storage` 가 폰으로 간다 (뒤의 것은 코드로만 확인). 막는 것은 권한 내려놓기다.
+  - SD 카드(`/storage/<이름>`)와 `/storage` 의 목록은 여전히 지나가므로 두 이름을 묶어 가리는 것은 그대로 둔다.
+- 두 이름을 rootfs 의 것으로 묶으면 그 이름으로는 막히지만 **폰을 가리키는 링크로는 그대로 읽고 쓰고 지운다**: 길 가운데의 링크와 상대 경로로 연 링크는 커널이 따라간다. 12-22 의 훅은 전체 경로로 연 파일 링크 하나만 막는다 (그 전에는 이것도 닿았다). 폰의 대역을 다른 이름으로 두고 시험하면 이것이 드러나지 않는다.
+- 앱이 권한을 스스로 내려놓는 길은 안드로이드 13 부터의 `Context.revokeSelfPermissionsOnKill` 이다. 권한을 '이번만 허용' 으로 바꾸고, uid 의 프로세스가 모두 사라진 순간 거둔다 (`OneTimePermissionUserManager`, 스스로 거둔 것은 기다림 0. `android13-release` 와 `android17-release` 에서 확인). 포그라운드 서비스가 돌거나 같은 uid 의 프로세스가 하나라도 있으면 남는다. targetSdk 28 의 파일 접근은 READ·WRITE_EXTERNAL_STORAGE 만 보므로 (MediaProvider 의 `PermissionUtils`) 이 둘이 거둬지면 링크로도 막힌다. 안드로이드 13~16 에서는 끄는 중에 카메라·마이크·알림을 허용하면 이 예약이 취소되어 한 번 더 종료해야 한다.
+- 대처: 두 이름을 늘 가리고 (`guest/PhoneBind`), 끄면 권한을 내려놓으며 거둬질 때까지 "끄는 중" 으로 보인다 (`phonefiles/PhoneFilesSwitch`). 시험은 `tools/hook-build/test/phone-files-test.sh`: 진짜 이름에서 링크 너머까지 본다.
 
 <a id="f-168"></a>
 ### F-168. 프롬프트와 파이썬의 현재 폴더가 폰의 긴 경로로 나온다
@@ -440,7 +460,7 @@
 - 원인: 훅이 `realpath` 와 `/proc/self/cwd` 의 답에서는 rootfs 의 앞부분을 떼지만 `getcwd` 에서는 바인드한 폴더(`/sdcard` 등)만 바꿨다.
 - 상류(12-20 확인): DroidDeck#3481 은 `getcwd(NULL, …)` 의 바인드한 폴더만 고쳤고 rootfs 앞부분은 여전히 떼지 않는다. #3734 는 오히려 `/proc/self/cwd` 를 `getcwd` 처럼 긴 경로로 답하게 바꿨다. 우리는 둘을 함께 게스트 경로로 둔다 (Bun 실행 파일만 긴 경로, `pocketop-168-getcwd.patch`).
 - 대처: `getcwd`·`getwd`·`get_current_dir_name` 이 게스트 경로로 답한다 (`tools/hook-build/pocketop/getcwd.c`). 바인드한 폴더와 폰의 폴더(`/proc`)는 전과 같다.
-- **Bun 실행 파일(Claude Code)의 `getcwd` 에는 긴 경로를 그대로 준다.** Claude Code 는 현재 폴더의 이름으로 지난 대화를 찾는다(`~/.claude/projects/<경로>`). 바꿔 보니 2.1.346 이 새 폴더를 만들어 지난 대화가 안 보인다. Claude 가 띄운 셸과 프로그램은 게스트 경로를 본다.
+- **Bun 실행 파일(Claude Code)의 `getcwd` 에는 긴 경로를 그대로 준다.** Claude Code 는 현재 폴더의 이름으로 지난 대화를 찾는다(`~/.claude/projects/<경로>`). 바꾸면 새 폴더를 만들어 지난 대화가 안 보인다 (2.1.346). Claude 가 띄운 셸과 프로그램은 게스트 경로를 본다.
 - **그 대신 Bun 실행 파일이 뜰 때 훅이 `PWD` 를 지금 폴더의 게스트 경로로 맞춘다.** 이미 지금 폴더를 가리키면(링크로 들어간 이름 포함) 그대로 둔다. 맞추지 않으면 폴더만 바꿔 띄운 Claude(파이썬의 `subprocess.run(["claude", …], cwd=…)`)가 제 작업 폴더를 긴 경로로만 알아, 셸의 `pwd` 가 준 경로의 파일을 "작업 폴더 밖" 이라며 읽기와 쓰기를 거절한다.
   - Claude 의 권한을 시험할 때는 `--allowedTools` 에 `Read`·`Write` 를 넣지 않는다. 넣으면 작업 폴더를 따지지 않아 이 문제가 보이지 않는다.
   - Bun 실행 파일인지는 PIE 가 아닌 실행 파일의 "Bun" 노트로 안다. Claude Code 가 PIE 로 바뀌면 예외가 걸리지 않아 새 대화 폴더가 생긴다 (지난 대화는 남아 있다).
@@ -492,23 +512,9 @@
   - 누른 사이에 한/영이 바뀌거나 입력란이 생긴다
 
   뗌을 받지 못한 키는 게스트에 눌린 채 남는다. Wayland 에서 키 반복은 받는 앱이 하므로, 터미널과 Chrome 이 그 키를 혼자 되풀이한다 (더 들어감). 그 키를 다시 누르면 컴포지터가 이미 눌린 키라며 누름을 버린다 (빠짐).
-- 수치 (Galaxy Note20 Ultra, Android 13. 가상 USB 키보드로 넣고 데스크탑의 터미널이 받은 것을 기대 글과 견줌, `tools/debug/key-count.sh`):
-
-  | 판 | 넣은 것 | 넣은 누름 → 앱이 받은 누름 | 기대 글자 | 받은 글자 | 빠짐 | 더 들어감 |
-  |---|---|---|---|---|---|---|
-  | 고치기 전 | 위의 첫 두 순서를 한 번씩 (`stuck`) | 17 → 17 | 11 | 135 | 0 | 124 (백스페이스 70) |
-  | 고치기 전 | 한글 500번 | 564 → 564 | 209 | 273 | 1 | 65 (백스페이스 35) |
-  | 고친 뒤 | 같은 두 순서 | 17 → 17 | 11 | 11 | 0 | 0 |
-  | 고친 뒤 | 같은 한글 500번 | 564 → 564 | 209 | 209 | 0 | 0 |
-  | 고친 뒤 | 영문 1만 번 | 11096 → 11096 | 10001 | 10001 | 0 | 0 |
-  | F-55 까지 고친 뒤 | 영문 1만 번 | 11096 → 11096 | 10001 | 10001 | 0 | 0 |
-  | F-55 까지 고친 뒤 | 한글 1만 번 | 11393 → 11393 | 4046 | 4046 | 0 | 0 |
-  | F-55 까지 고친 뒤 | 섞어 1만 번 | 11473 → 11473 | 5724 | 5724 | 0 | 0 |
-
-  안드로이드가 준 누름은 앱까지 모두 온다. 틀어지는 곳은 앱의 조합기와 그 뒤다. 순서만 흉내 낸 JVM 시험(`DesktopKeyCountTest`, 1만 번)에서는 고치기 전에 뗌이 안 간 횟수가 영문 13, 한글 172, 섞어 97 이었다.
+- 수치 (노트20, 터미널): 고치기 전에는 한글 500번(기대 글자 209)에 65자가 더 들어가고 하나가 빠졌다. 고친 뒤 영문·한글·섞어 1만 번씩에서 모두 0 이다. 안드로이드가 준 누름은 앱까지 모두 온다: 틀어지는 곳은 앱의 조합기와 그 뒤다.
 - 대처: 누름을 게스트로 보낸 키는 뗄 때까지 게스트 것이다. 그 반복과 뗌은 조합기가 먹지 못한다 (조합기에는 뗌만 알린다). 뗌을 받지 못한 키가 다시 눌리면 게스트에서 먼저 뗀다 (로그 `데스크탑: 뗌을 받지 못한 키를 다시 눌러 게스트에서 먼저 뗌`). 잡기를 놓거나 포커스를 잃으면 데스크탑에 눌린 키를 모두 뗀다.
-- 다시 잴 때: `tools/debug/key-count.sh` ([DEBUGGING](DEBUGGING.md)). 로그의 `키 갈래` 줄은 앱이 받은 누름의 수다. 고치기 전의 이 문제는 로그에 흔적을 남기지 않는다.
-- 재지 못한 것: Chrome (시험한 폰의 우분투에 없다). 위 수치는 모두 터미널에서 잰 것이다.
+- 다시 잴 때: `tools/debug/key-count.sh` ([DEBUGGING](DEBUGGING.md)). 로그의 `키 갈래` 줄은 앱이 받은 누름의 수다. Chrome 에서는 재지 못했다.
 - 남은 것: 조합 중에 백스페이스를 길게 누르면 조합 글자만 지우고 멈춘다 (조합기가 반복을 먹는다).
 
 <a id="f-55"></a>
@@ -516,16 +522,7 @@
 - 증상: "대" 다음에 스페이스를 쳤는데 스페이스가 "대" 앞에 들어간다. 숫자도 같다. 드물게 한글 바로 뒤의 Ctrl 조합이 먹지 않는다.
 - 원인: 조합하던 글자와 그 뒤의 키는 KWin 에 다른 길로 닿는다. 글자는 `pocketop-ime` 가 입력기 자리에서 넣고, 키는 컴포지터가 키보드로 넣는다. 앱은 글자를 보내고 `pocketop-ime` 의 답을 기다린 뒤에 키를 보내는데, `pocketop-ime` 는 글자를 KWin 의 소켓에 쓰자마자 답했다. KWin 이 두 소켓 가운데 키를 먼저 읽으면 키가 앞선다. (추정) 터미널은 조합 중에 온 Ctrl 조합을 버린다.
   답을 150ms 안에 받지 못하고 지나치면 그 답이 다음 글자의 답으로 읽혀, 그 뒤로는 기다리지 않고 지나갔다.
-- 수치 (Galaxy Note20 Ultra, Android 13, 데스크탑의 터미널, `tools/debug/key-count.sh`. 앞뒤 모두 F-54 를 고친 판이고 넣은 순서도 같다):
-
-  | 판 | 넣은 것 | 기대 글자 | 빠짐 | 더 들어감 | 자리 바뀜 |
-  |---|---|---|---|---|---|
-  | 고치기 전 | 한글 1만 번 | 4046 | 1 | 0 | 12 (스페이스 11, 숫자 1) |
-  | 고치기 전 | 섞어 1만 번 | 5724 | 4 | 0 | 4 (스페이스 2, 숫자 2) |
-  | 고친 뒤 | 한글 1만 번 | 4046 | 0 | 0 | 0 |
-  | 고친 뒤 | 섞어 1만 번 | 5724 | 0 | 0 | 0 |
-
-  자리 바뀜은 모두 키가 방금 조합하던 글자 앞에 들어간 것이고, 빠짐은 모두 한글 바로 뒤의 Ctrl 조합이다.
+- 수치 (노트20, 터미널): 고치기 전에는 한글 1만 번에 자리 바뀜 12·빠짐 1, 섞어 1만 번에 4·4 였다. 고친 뒤 모두 0 이다. 빠짐은 모두 한글 바로 뒤의 Ctrl 조합이었다.
 - 대처: `pocketop-ime` 가 `commit_string` 뒤에 `wl_display.sync` 를 보내고, 그 콜백이 온 뒤에(KWin 이 그 글자를 처리했다) 답한다. `GuiService` 는 밀린 답부터 세어 읽는다. 시험은 `tools/ci/pocketop-ime-test.py` (가짜 KWin).
 
 <a id="f-29"></a>
@@ -614,6 +611,62 @@
 - KDE 설정으로는 풀지 않았다: `KeepClipboardContents=false` 면 되살리지 않지만 남은 기록까지 지운다. `PreventEmptyClipboard=false` 는 듣지 않는다.
 - 시험: `tools/dev/clip-bridge-test.py`, 진짜 Klipper 로는 `--kwin`.
 
+<a id="f-181"></a>
+### F-181. 전체 화면 프로그램이 얼마 뒤 멈춘다: KWin 이 직접 넘긴 화면 버퍼를 돌려주지 않는다
+- 증상: 전체 화면 프로그램의 그림이 멈춘다. 프로그램은 다음 장면을 그릴 빈 버퍼를 기다리고, 데스크탑의 다른 것은 돈다. 직접 넘기기를 끄면 멈추지 않는다.
+- 원인: 중첩 KWin 6.6 은 전체 화면 프로그램의 버퍼를 합성하지 않고 그대로 컴포지터에 넘긴다. 그때 버퍼를 먼저 잠그고 화면 층에 붙이는데, 그 층이 commit 되지 않은 채 다음 버퍼가 붙으면 앞 버퍼는 컴포지터가 본 적이 없어 release 가 오지 않는다. KWin 은 그 버퍼를 영영 쥔다. 한 번에 하나씩 새어, 프로그램의 버퍼(보통 셋)가 다 없어지면 멈춘다.
+  - 새는 때 (가상 머신, `WAYLAND_DEBUG`): 커서가 나타나는 장면은 합성으로 그려지며 프로그램 버퍼의 바뀐 곳이 그때 쓰인다. 프로그램이 새 장면을 내기 전에 KWin 이 한 장면을 더 그리면 같은 버퍼를 직접 넘기려고 붙이지만, 바뀐 곳이 없어 그 층은 commit 하지 않는다 (`attach(69)` → 바깥 표면만 `commit` → `attach(73)` → `commit`).
+  - 그래서 화면보다 느리게 그리면서 커서를 숨겼다 보이는 프로그램에서 난다. 빠르게 그리는 프로그램은 커서를 바꿔도 새지 않을 때가 많다.
+  - 상류의 글이 적은 길은 다르다: 직접 넘기려다 합성으로 되돌리는 장면에서도 같은 일이 난다 (오른쪽 Ctrl 로 포인터를 가둔 중첩 KWin). 이 길은 소스로만 보았다.
+  - 폰에서 멈춘 프로그램이 이 순서로 샜는지는 재지 않았다.
+- 고침: 상류 커밋 [5b20548dcb8e](https://invent.kde.org/plasma/kwin/-/commit/5b20548dcb8e26ecfd091104a0f531830e6399af) 는 버퍼를 commit 하는 때에만 잠근다. KWin 6.7.0 부터 들어 있고 우분투 26.04 의 6.6.7 에는 없다. 그것 하나를 얹은 `libkwin6` 를 우리가 지어 넣는다 ([ADR-0084](adr/0084-fixed-kwin-package.md)).
+- 시험: `tools/kwin-build/leak-test.sh` (폰 없이. 고치기 전에는 멈추고 고친 뒤에는 끝까지 도는지).
+
+<a id="f-179"></a>
+### F-179. 폰의 다른 앱에서 복사한 글이 우분투에 붙지 않는다
+- 증상: '다른 앱을 열어도 모니터로' 를 켜고 폰에서 다른 앱의 글을 복사한 뒤 모니터에서 바로 붙이면 옛 글이 나온다. Pocketop 을 한 번 앞에 냈다 붙이면 된다. 컴포지터 기록에 `Android clipboard → guest` 줄이 없다.
+- 원인: 안드로이드는 앞에 있는 앱에게만 클립보드를 읽히고 바뀜을 알린다. 키보드와 마우스는 셸이 읽어 모니터로 가므로, Pocketop 이 앞에 오지 않은 채 붙일 수 있다.
+- 대처: 그동안은 셸 uid 의 상주가 듣고 앱에 알린다 ([ADR-0079](adr/0079-clipboard-watch-while-behind.md)). 안 되는 까닭은 `pocketop capture status` 와 설정의 그 줄에 나온다.
+- 같이 고친 것: 데스크탑에서 A 를 복사한 뒤 폰에서 B, 다시 A 를 복사하면 데스크탑에 B 가 남았다. 컴포지터(`wl_clipboard.c`)가 데스크탑이 준 글 A 를 계속 기억해 메아리로 보고 버렸다. 폰의 새 글이 들어오면 잊는다.
+- 시험: `ClipAwayTest`, `ClipDoorTest`, `tools/ci/compositor-test.sh`.
+
+<a id="f-183"></a>
+### F-183. Chrome 에서 하드웨어로 푼 영상의 색이 조금 틀리다
+- 증상: 1080p 영상의 초록과 빨강이 CPU 로 풀 때와 조금 다르다(빨강 246 → 225). Chrome 이 해독한 버퍼를 복사 없이 화면에 쓰는 길에서만 그렇다. **실행 옵션이 없는 Chrome 158 의 기본이 이 길이다**: 정지 화면이 CPU 재생과 27dB (S24U, 12-23).
+- 원인: Chrome 158 의 `ui/ozone/common/native_pixmap_egl_binding.cc` 가 제한 범위의 BT.709 영상에 일부러 `EGL_ITU_REC601_EXT` 를 준다. 드라이버의 흠이 아니다. 159 와 12-23 의 main 도 같다.
+- 대처: `video-decode-2` 의 드라이버가 그 Chrome 에만 709 장면을 601 로 고쳐 써서 준다 ([ADR-0085](adr/0085-guest-video-decode.md) 결정 3). 서버의 Chrome 158(소프트웨어 GL, MediaCodec 은 libavcodec 으로 흉내)에서 정지 화면을 CPU 재생과 견준 값이다. 폰의 값은 표 아래에 있다.
+
+  | 영상 | 고치기 전 | 고친 뒤 | 옵션 둘 (전후 같음) |
+  |---|---|---|---|
+  | 1080p 709, H.264·HEVC·VP9·AV1 (HEVC 밖에는 표시 없는 것도) | 28dB | 52dB | 43dB |
+  | 480p VP9, 709 | 28dB | 52dB | 40dB |
+  | 1080p 601, VP9·AV1 | 54dB | 54dB | 27dB |
+  | 480p H.264, 601 | 53dB | 54dB | 27dB |
+  | 480p H.264·HEVC, 709 | 28dB | 28dB | 40dB |
+  | 1080p H.264, 601 | 54dB | **26dB** | 27dB |
+  | 1080p H.264, 전범위 709 | 58dB | **25dB** | 39dB |
+
+- **폰에서도 맞다** (S24U, Chrome 158, 12-23): 1080p 709 의 정지 화면이 CPU 재생과 25.8dB → 45.2dB, 옵션 둘은 46.5dB. H.264·VP9·AV1 이 모두 같은 값이다. HEVC 와 601·전범위·480p 는 폰에서 재지 않았다.
+- 폰에서는 Chrome 의 자식 프로세스가 모두 `--type=zygote` 로 보인다 (S24U, 12-23). 그래서 `--type=gpu-process` 만 찾던 첫 드라이버는 서버에서는 맞고 폰에서는 아무것도 고치지 못했다(26dB). Chrome 은 argv 와 환경 변수가 메모리에 커널이 놓은 대로 이어져 있을 때만 자식의 인자를 고쳐 쓴다 (`base/process/set_process_title_linux.cc` 의 `setproctitle_init`). 서버에서 `main` 전에 환경 변수를 하나 더하면 폰과 똑같이 된다. 폰도 이 까닭인지, 무엇이 둘을 떼어 놓는지는 확인하지 않았다. **GPU 프로세스를 찾을 때는 인자 말고 `/proc/<pid>/maps` 에 드라이버가 있는지로 찾는다.**
+- HEVC 는 Chrome 에 CPU 해독기가 없어 같은 그림의 H.264 를 CPU 로 푼 것과 견줬다.
+- 굵은 두 줄은 나빠진 것이다. H.264 와 HEVC 의 색 표시(VUI)는 VA-API 로 넘어오지 않아 드라이버가 줄 수로 추정한다.
+- 옵션 `--disable-features=AcceleratedVideoDecodeLinuxZeroCopyGL` 은 그 길을 끈다. 색 바꾸기를 우리 드라이버가 늘 709 로 맡는다: 폰에서 H.264·VP9·AV1 모두 41~42dB (S24U, 12-22).
+- EGL 을 가로채 709 로 바꾸지 않는다: Chrome 이 601 과 709 를 같은 값으로 주어 어느 쪽인지 알 수 없다.
+
+<a id="f-184"></a>
+### F-184. 하드웨어를 못 쓰게 된 H.264 영상이 안드로이드 CPU 해독기에서 거의 멎는다
+- 증상: 재생 중에 하드웨어 해독기를 못 쓰게 되면 H.264 만 1초에 몇 장으로 떨어지고 끝내 오류가 난다. VP9·AV1·HEVC 는 이어진다.
+- 원인: `c2.android.avc.decoder`(libavc)는 뒤에 두 장이 더 들어와야 한 장을 내놓는다. SPS 의 `max_num_reorder_frames` 를 0 으로 적어도 같다. Chrome 은 장면을 여섯 장만 쥐고 방금 보낸 장을 곧바로 기다리기도 해서, 둘이 서로를 기다린다.
+- 해 보고 듣지 않은 것: AUD·SEI·filler·스트림 끝 표시로 밀어내기. 아무것도 바꾸지 않는 작은 장을 뒤에 붙이면 하나는 늦음이 한 장 줄고, 둘이면 해독기가 멎는다. 같은 입력을 서버의 libavc 에 넣으면 멎지 않아 까닭은 모른다.
+- 대처: 하드웨어를 한 번 더 열어 보고, 그래도 안 되면 이 해독기로 가되 12ms 를 기다려도 안 나오는 장은 보이는 차례가 바로 앞인 장으로 대신한다. ffmpeg 로는 300장 가운데 2~6장만 달랐다. Chrome 에서는 멎지 않고 이어졌고, 그동안 움직임은 조금 거칠다.
+
+<a id="f-185"></a>
+### F-185. 하드웨어로 풀던 영상이 끝없이 멎는다: 해독기가 장면 하나를 버렸다
+- 원인: MediaCodec 이 한 장을 내놓지 않고 다음 장으로 넘어가면, 상류의 드라이버는 다른 장이 계속 오는 한 그 장을 영영 기다린다. 조용함을 재는 시계가 다른 장이 올 때마다 처음으로 돌아가서다.
+- 대처: 어떤 장이든 10초를 넘겨 기다리지 않고, 해독기가 2.5초 조용하면 멎은 것으로 본다. 그때는 마지막 열쇠 장면부터 새 세션에 다시 보낸다. VP9 와 AV1 은 차례대로만 나오므로 뒤 장이 먼저 오면 바로 안다.
+- CPU 해독기도 그 장을 버리면 앞의 잘 나온 그림으로 대신하고 이어 간다. 처음에는 H.264 만 이렇게 했고([F-184](#f-184)), 나머지 셋은 거기서 오류로 끝났다. 두 해독기가 97장마다 한 장씩 버리게 한 시험에서 300장 가운데 2~6장이 대신한 그림이고, 이어서 많아야 두 장이다 (S24U, ffmpeg, 12-22).
+- 깨진 VP9 가 29초 걸려 끝나는 것은 멎은 것이 아니다: 폰의 해독기가 깨진 뒤로 장마다 0.1초씩 쓴다.
+
 ## Wine
 
 <a id="f-176"></a>
@@ -633,92 +686,67 @@
 - `WINE` 을 앞에 붙이는 까닭: Wine 은 유닉스 환경의 `QT_`·`VK_` 로 시작하는 변수 등을 Windows 쪽에 넘기지 않고(`dlls/ntdll/unix/env.c` 의 `is_ignored_env_var`), 이름 앞의 `WINE` 은 떼고 넘긴다. 그래서 앞선 조사에서 "해 보고 듣지 않은 것" 으로 적었던 `QT_D3D_NO_VBLANK_THREAD=1`·`QT_D3D_MAX_FRAME_LATENCY=0`·`QT_QUICK_BACKEND=software` 는 프로그램에 닿지 않은 시험이었다 (`WINEQT_QUICK_BACKEND=software` 로 주면 다시 그려진다). `HKCU\Environment` 레지스트리로 준 값은 걸러지지 않는다.
 - 상류: Wine MR 10246 "dxgi: Implement IDXGIOutput::WaitForVBlank()" (아직 합쳐지지 않음, 설명이 바로 Qt 6.9 의 갱신). 뺄 때: 그 MR 이 깔리는 Hangover 에 들어와 `WINEDEBUG=+dxgi` 에 `WaitForVBlank … stub` 이 없을 때.
 
-## 확장
+## 없앤 확장·테마에서 배운 것
 
-> 0.6.0 에서 마켓·확장 엔진·공식 확장을 없앴다 ([ADR-0069](adr/0069-app-features-and-ubuntu-features.md)). 아래는 지난 일의 기록이고, 적힌 경로는 이제 저장소에 없다.
+확장 엔진과 테마는 0.6.0 에서 없앴다 ([ADR-0069](adr/0069-app-features-and-ubuntu-features.md)). KDE·apt·GitHub 에 그대로 남는 사실만 적는다. 그때의 대처와 시험은 [v0.6.0 의 이 문서](https://github.com/gjaku1031/pocketop/blob/v0.6.0/docs/FINDINGS.md#확장)에 있다.
 
 <a id="f-173"></a>
 ### F-173. 다시 띄운 KWin 스크립트가 떠 있다고 나오는데 아무 일도 하지 않는다
-- 증상: 터미널 확장을 데스크탑을 켠 채 올리면 독으로 창을 내리고 올리지 못한다. `isScriptLoaded` 는 true 이고 단축키 이름(`PocketopDesktopTerm`)도 등록되어 있고 `invokeShortcut` 도 성공하는데 창이 움직이지 않는다. 껐다 켜면 된다 (노트20, 컨테이너의 Plasma 6.6 에서 재현).
-- 원인: `Scripting.loadScript` 는 번호를 지금 떠 있는 스크립트의 수로 정한다. 가운데 것을 내리고 새로 띄우면 이미 쓰는 번호를 받아 D-Bus 의 자리(`/Scripting/Script<번호>`)에 오르지 못하고, 그 번호로 부른 `run` 은 남의 스크립트로 간다. 게스트에는 `pocketop-menu` 가 늘 떠 있어 우리 것이 마지막이 아니다. 시험 컨테이너에는 그것이 없어 보이지 않았다.
-- 내리기만 해도 탈이 난다: 수가 하나 줄어, 다음에 잠깐 띄우는 스크립트(런처의 앱 앞뒤, 검색창의 창 찾기)가 겹친 번호를 받아 돌지 않는다. 다음 로그인까지 그렇다.
-- 대처 (`extensions/desktop-terminal/reload.sh`): 띄운 뒤 번호로 부르지 않고 `Scripting.start` 를 부른다. 아직 돌지 않는 것을 모두 돌린다. 내리기만 할 때는 할 일 없는 스크립트를 하나 띄워 수를 맞춘다. 빈 파일은 KWin 이 읽고 치우므로 주석 한 줄을 넣고, 파일은 `/run/pocketop` 에 남겨 둔다.
-- 같은 때 나온 다른 흠: 한 번도 쓰지 않은 데스크탑의 첫 시작에서는 plasmashell 이 클립보드 목록의 ⌘V 를 데스크탑이 뜬 뒤에 등록하기도 한다 (노트20 에서 다섯 번 가운데 세 번). 그 전에 끄려 하면 끌 것이 없다. 터미널 확장은 뒤에서 5분까지 기다렸다 끈다 (`desktop-terminal paste-wait`).
+- 원인: `Scripting.loadScript` 는 번호를 지금 떠 있는 스크립트의 수로 정한다. 가운데 것을 내리고 새로 띄우면 이미 쓰는 번호를 받아 D-Bus 의 자리(`/Scripting/Script<번호>`)에 오르지 못하고, 그 번호로 부른 `run` 은 남의 스크립트로 간다. `isScriptLoaded` 는 그래도 true 다. 게스트에는 `pocketop-menu` 가 늘 떠 있다.
+- 내리기만 해도 다음에 띄우는 스크립트가 겹친 번호를 받는다. 다음 로그인까지 그렇다.
+- 대처: 번호로 `run` 하지 않고 `Scripting.start` 를 부른다 (아직 돌지 않는 것을 모두 돌린다). 내리기만 할 때는 할 일 없는 스크립트를 하나 띄워 수를 맞춘다. 빈 파일은 KWin 이 치우므로 주석 한 줄을 넣는다.
 
 <a id="f-100"></a>
 ### F-100. 확장이 연 터미널에서 띄운 Claude Code 가 Pocketop MCP 에 붙지 못한다
-- 증상: `pocketop-mcp` 가 "확장이 띄운 프로그램에서는 Pocketop MCP 를 쓸 수 없어요" 로 끝난다. 확장이 처음 띄운 tmux·herdr 서버 안의 셸도 같다: 서버가 확장의 환경을 물려받는다.
-- 원인: 앱이 조상의 환경에서 확장의 id 를 보고 거절한다 ([ADR-0048](history/adr/0048-extension-asks-caller-from-process.md)). 일부러 그렇게 했다. `permissions.mcp` 를 허락받은 공식 확장 "터미널" 의 창만 된다 (#148).
-- 대처: 폰 터미널이나 데스크탑 터미널을 새로 열어 띄운다. 공식 확장 "터미널" 인데도 안 되면 그 확장을 파일로 깔았거나(공식이 아니다), 안이나 바깥에 다른 확장이 있다. 누가 걸렸는지: `tr '\0' '\n' < /proc/<pid>/environ | grep POCKETOP_EXT_` 를 부모로 올라가며 본다.
+- 확장과 MCP 를 모두 없애 더는 해당하지 않는다. 앱이 조상의 환경을 보고 일부러 거절하던 것이다.
 
 <a id="f-140"></a>
 ### F-140. GitHub 에서 남의 저장소를 볼 때 태그의 번호가 커밋이 아니고, 한 시간에 60번뿐이다
-- 증상: `git ls-remote` 나 `git/refs/tags` 가 준 번호로 저장소를 고정하면 커밋이 아닌 것을 가리킬 수 있다. 몇 번 시험하다 "요청이 너무 많다" 는 답을 받는다.
-- 원인: 설명이 달린(annotated) 태그는 제 번호가 따로 있다. 토큰이 없는 요청은 주소마다 한 시간에 60번이다 (`x-ratelimit-limit: 60`. 2026-12-13, 공개 저장소로 확인).
-- 대처: `GET /repos/<소유자>/<이름>/tags` 의 `commit.sha` 는 커밋으로 풀린 것이다. 판이 높은 것부터 100개씩 오지만 판이 아닌 태그가 섞이므로 장을 넘겨 가며 본다. 기본 브랜치의 끝은 이름을 몰라도 `/commits/HEAD` 가 준다.
-  이름이 바뀐 저장소는 301 로 `/repositories/<번호>/…` 에 넘겨 주니 따라간다. 주소로 확장 하나를 더하고 까는 데 서너 번 묻는다 (`GitHubCatalog`).
+- 원인: 설명이 달린(annotated) 태그는 제 번호가 따로 있어, `git ls-remote` 나 `git/refs/tags` 의 번호로 고정하면 커밋이 아닌 것을 가리킬 수 있다. 토큰이 없는 요청은 주소(IP)마다 한 시간에 60번이다.
+- 대처: `GET /repos/<소유자>/<이름>/tags` 의 `commit.sha` 는 커밋으로 풀린 것이다. 기본 브랜치의 끝은 `/commits/HEAD` 가 준다. 이름이 바뀐 저장소는 301 을 따라간다.
 
 <a id="f-152"></a>
 ### F-152. KDE 의 설정 파일을 되돌려도 떠 있는 데스크탑은 그대로다
-Plasma 6.6 을 컨테이너(X11)에서 띄워 쟀다 (2026-12-13, `tools/rootfs/theme-plasma-test.sh`).
-- 색: `plasma-apply-colorscheme` 은 `kdeglobals` 말고도 `gtkrc`·`gtkrc-2.0`·`Trolltech.conf` 를 쓴다. 되돌린 뒤 `KGlobalSettings.notifyChange int32:0 int32:0` 신호를 보내면 앱과 막대가 바로 다시 읽는다 (창 제목줄은 아니다: F-163). 이 도구들은 화면에 붙지 못하면 죽으므로(코드 134) `QT_QPA_PLATFORM=offscreen` 으로 부른다.
-- 배경화면: 막대의 배치와 한 파일(`~/.config/plasma-org.kde.plasma.desktop-appletsrc`)에 있다. 파일을 되돌려도, 위의 신호를 보내도 바뀌지 않고 plasmashell 을 다시 띄워야 바뀐다. 통째로 되돌리면 그 사이 막대에 더한 위젯도 사라진다.
-- 떠 있을 때 배경화면을 바꾸는 길은 D-Bus 의 `org.kde.PlasmaShell.evaluateScript` 다. 이때 두 가지를 조심한다.
-  - 그림의 값을 빈 글로만 쓰면 보던 그림이 남는다. 종류(`wallpaperPlugin`)를 다른 것으로 바꿨다가 돌려놓으면 기본 그림이 보인다.
-  - 이미 단색인 바탕에 색을 `r,g,b` 로 다시 쓰면 **까맣게** 그린다. 설정값은 맞게 적혀 있어 값만 보는 시험은 잡지 못한다. 한 스크립트 안에서 종류를 바꿨다 돌려놓아도 까맣다. `#rrggbb` 로 쓰거나, 종류를 바꾸는 스크립트를 따로 먼저 부른다.
+Plasma 6.6 에서 쟀다.
+- 색: `plasma-apply-colorscheme` 은 `kdeglobals` 말고도 `gtkrc`·`gtkrc-2.0`·`Trolltech.conf` 를 쓴다. 파일을 되돌린 뒤 `KGlobalSettings.notifyChange int32:0 int32:0` 신호를 보내면 앱과 막대가 다시 읽는다 (창 제목줄은 아니다: [F-163](#f-163)). 이 도구들은 화면에 붙지 못하면 죽으므로(코드 134) `QT_QPA_PLATFORM=offscreen` 으로 부른다.
+- 배경화면: 막대의 배치와 한 파일(`~/.config/plasma-org.kde.plasma.desktop-appletsrc`)에 있다. 파일을 되돌리면 plasmashell 을 다시 띄워야 바뀌고, 그 사이 막대에 더한 위젯도 사라진다.
+- 떠 있을 때 배경화면을 바꾸는 길은 D-Bus 의 `org.kde.PlasmaShell.evaluateScript` 다. 조심할 것 둘:
+  - 그림의 값을 빈 글로만 쓰면 보던 그림이 남는다. 종류(`wallpaperPlugin`)를 바꿨다가 돌려놓는다.
+  - 이미 단색인 바탕에 색을 `r,g,b` 로 다시 쓰면 **까맣게** 그린다. 설정값은 맞게 적혀 값만 보는 시험은 잡지 못한다. `#rrggbb` 로 쓴다.
 - `plasma-apply-wallpaperimage` 는 데스크탑이 꺼져 있으면 실패한다. 한 번도 뜨지 않은 데스크탑에는 배치 파일이 없다.
 
 <a id="f-163"></a>
-### F-163. 테마를 해제해도 창 제목줄만 테마의 색으로 남는다
-- 증상: KDE 가 밝은 색일 때 어두운 테마를 입혔다 해제하면 앱과 막대는 밝아지는데 제목줄은 어둡다 (Galaxy Note20 Ultra, 컨테이너의 KWin 6.6.7).
-- 원인: 제목줄의 색은 KWin 이 `kdeglobals` 에서 읽어 쥐고 있고, KConfig 의 알림(`/kdeglobals` 의 `org.kde.kconfig.notify.ConfigChanged`)이 올 때만 다시 읽는다. 입힐 때는 `plasma-apply-colorscheme` 이 그 알림도 보내지만, 파일을 사본으로 되돌릴 때는 아무도 보내지 않는다. `KGlobalSettings.notifyChange` 는 KWin 이 듣지 않고, `KWin.reconfigure` 만으로는 이 값을 다시 읽지 않는다.
-- 하나 더: 되돌린 `kdeglobals` 에 색이 전혀 없으면(색을 고른 적 없는 KDE) KWin 은 알림을 듣고 다시 읽지만 다시 그리지 않는다 (`DecorationPalette::update` 가 `changed` 를 내지 않고 끝난다).
-- 대처: 테마의 `revert.sh` 가 그 알림을 보내고 이어서 `KWin.reconfigure` 를 부른다. 둘 다 있어야 하고 차례도 이대로다. `dbus-send` 는 적지 않으면 신호를 보내므로 `--type=method_call` 을 준다. 시험은 `tools/rootfs/theme-plasma-test.sh` 의 "제목줄" 줄.
+### F-163. KDE 의 색을 파일로 되돌려도 창 제목줄만 앞의 색으로 남는다
+- 원인: 제목줄의 색은 KWin 이 쥐고 있고, KConfig 의 알림(`/kdeglobals` 의 `org.kde.kconfig.notify.ConfigChanged`)이 올 때만 다시 읽는다. `KGlobalSettings.notifyChange` 는 KWin 이 듣지 않는다. 되돌린 `kdeglobals` 에 색이 전혀 없으면 다시 읽고도 다시 그리지 않는다.
+- 대처: 그 알림을 보내고 **이어서** `KWin.reconfigure` 를 부른다. 둘 다, 이 차례로 있어야 한다. `dbus-send` 는 적지 않으면 신호를 보내므로 `KWin.reconfigure` 에는 `--type=method_call` 을 준다.
 
 <a id="f-167"></a>
 ### F-167. 데스크탑 없는 우분투에서 dbus 를 쓰는 패키지가 설치되지 않고, 그 뒤의 apt 도 모두 실패한다
-- 증상: 우분투를 홈만 남기고 다시 설치한 뒤 "확장을 다시 설치할까요?" 를 허용하면 실패한다 (v0.4.0, 노트20). 터미널만 쓰는 우분투에 `ghostty` 를 까는 확장을 처음 깔아도 같다. 데스크탑이 있으면 나지 않는다.
-- 원인은 둘이다.
-  - 상류의 훅이 `systemd-sysusers` 의 실행을 이름으로 가로채 아무것도 하지 않고 0 으로 끝낸다 (`hook/exec.c`). dbus 는 설치하며 이것으로 만든 `messagebus` 를 바로 다음에 쓴다. 데스크탑 팩은 계정을 들고 와서 드러나지 않았다.
-  - 엔진의 되돌리기가 딸려 온 패키지를 하나도 치우지 못한다. dbus 가 끌고 온 `systemd-sysv` 에 Protected 표시가 있어, apt 가 `--allow-remove-essential` 없이는 purge 전체를 거절한다. 반쯤 깔린 dbus 가 남아 다음 확장의 apt 까지 실패한다. 성공한 설치를 제거할 때도 패키지가 남았다.
-- 대처: 훅이 게스트의 `/usr/local/lib/pocketop/sysusers` 를 대신 띄운다 (`tools/hook-build/pocketop/sysusers.c`). 진짜 `systemd-sysusers` 는 이 서버의 게스트에서는 되지만, SELinux 처럼 폰에서만 막히는 것을 지나므로 쓰지 않는다. 엔진은 그 옵션을 주고, 반쯤 깔린 것이 있으면 계정을 만들고 마저 설정한 뒤에 깐다: 옛 앱이 망가뜨려 둔 우분투도 풀린다.
+- 원인: 상류의 훅이 `systemd-sysusers` 의 실행을 이름으로 가로채 아무것도 하지 않고 0 으로 끝낸다 (`hook/exec.c`). dbus 는 설치하며 이것으로 만든 `messagebus` 를 바로 다음에 쓴다. 데스크탑 팩은 계정을 들고 와서 드러나지 않았다.
+- 대처: 훅이 게스트의 `/usr/local/lib/pocketop/sysusers` 를 대신 띄운다 (`tools/hook-build/pocketop/sysusers.c`). 진짜 `systemd-sysusers` 는 SELinux 처럼 폰에서만 막히는 것을 지나므로 쓰지 않는다.
 - `systemd-tmpfiles`·`start-stop-daemon`·`mandb` 같은 것은 지금도 아무것도 하지 않고 0 으로 끝난다. 패키지 설치가 "없는 파일" 로 실패하면 여기부터 본다.
-- 데스크탑보다 먼저 생긴 계정은 데스크탑 팩의 계정과 같은 번호를 받을 수 있다 (노트20 에서 `messagebus` 와 팩의 `crontab` 이 그룹 997). 팩을 합칠 때(`desktop_pack.py`) 새로 더하는 쪽이 빈 번호를 받는다. 이미 겹쳐 깔린 우분투는 고치지 않는다.
-- 다시 깐 우분투에서 확장을 지워도 그 패키지가 하나도 지워지지 않는다 (노트20: LibreOffice 를 지웠는데 `libreoffice-*` 16개, 430 MB 가 남고 결과에 "남긴 패키지" 가 190개쯤 나왔다). 다시 깔기 자체가 아니라 **확장이 데스크탑보다 먼저 깔린 것**이 까닭이다.
-  - 데스크탑 설치는 kwin 과 Mesa 를 hold 로 묶는다. apt 3 은 hold 된 패키지가 기대는 것을 지울 이름에 하나만 넣어도 `apt-get -s purge` 를 100 으로 끝낸다 ("Reached two conflicting assignments"). 엔진은 그때 이름을 모두 남겼다.
-  - 먼저 깔린 `desktop-terminal` 이 패키지 약 170개를 들이고, 그중 165개(`dbus`, `libgl1`, `wl-clipboard`)는 데스크탑 팩에도 있는 이름이다. 그 확장을 지우거나 올리면 이것들이 주인 없는 것으로 장부(`packages.json`)에 남아, 그 뒤의 모든 제거에 지울 후보로 섞였다.
-  - 대처 (엔진): 데스크탑의 것(아래)과 남이 기대는 것을 먼저 빼고 apt 에 묻는다. 기대는지는 dpkg 의 `Depends`·`Pre-Depends`·`Provides` 로 가린다. 알리는 것은 지우는 확장의 것뿐이다. 이미 그렇게 된 장부는 고칠 것이 없다: 다음 제거부터 제대로 지워진다.
-  - hold 만 피하면 더 나쁘다: 팩은 이미 있던 패키지를 제 것으로 적지 않아, 기대는 패키지가 없는 `wl-clipboard` 는 `ssh` 확장을 지울 때 함께 지워진다. 데스크탑보다 먼저 있었고 팩에도 있는 이름은 지우지 않는다. 팩의 이름은 합칠 때 푼 팩에서 적는다 (`/var/lib/pocketop/desktop-pack-names`). 그것을 적지 않던 앱이 깐 데스크탑을 위해 rc7 의 목록을 `/usr/local/share/pocketop/desktop-pack.list` 로 싣는다: 팩을 바꿔도 고치지 않는다.
-  - 남은 틈: 까는 중에 끊기고 앱이 되돌리기 전에 사람이 같은 이름을 `apt install` 하면, 되돌리기가 그것을 지운다. 앱이 뜨자마자 되돌리므로 틈이 짧고 전부터 같아 그대로 두었다.
-- 설치 실패 쪽은 폰 없이 재현된다: 공식 base 를 풀고 훅과 게스트 파일을 얹어, 앱이 띄우는 방식(ld.so, `LD_PRELOAD`, `DDNATV_ROOT`, root 가 아닌 uid)으로 컨테이너에서 돌린다.
+- 데스크탑보다 먼저 생긴 계정은 팩의 계정과 같은 번호를 받을 수 있다. 팩을 합칠 때(`desktop_pack.py`) 새로 더하는 쪽이 빈 번호를 받는다. 이미 겹쳐 깔린 우분투는 고치지 않는다.
+- 패키지를 저절로 지우는 것을 만들 때의 함정:
+  - `systemd-sysv` 에는 Protected 표시가 있어 apt 가 `--allow-remove-essential` 없이는 purge 전체를 거절한다.
+  - 데스크탑 설치는 kwin 과 Mesa 를 hold 로 묶는다. apt 3 은 hold 된 패키지가 기대는 것을 하나만 지울 이름에 넣어도 전체를 100 으로 끝낸다 ("Reached two conflicting assignments").
+  - 팩은 이미 있던 패키지를 제 것으로 적지 않는다. 그래서 팩에 든 이름을 합칠 때 따로 적는다 (`/var/lib/pocketop/desktop-pack-names`). 그것을 적지 않던 앱이 깐 데스크탑을 위해 rc7 의 목록을 `/usr/local/share/pocketop/desktop-pack.list` 로 싣는다: 팩을 바꿔도 고치지 않는다.
+- 폰 없이 재현된다: 공식 base 를 풀고 훅과 게스트 파일을 얹어, 앱이 띄우는 방식(ld.so, `LD_PRELOAD`, `DDNATV_ROOT`, root 가 아닌 uid)으로 컨테이너에서 돌린다.
 
 <a id="f-160"></a>
-### F-160. 테마를 입은 채 데스크탑을 껐다 켜면 KDE 가 테마의 파일을 고친다
-온 세션(`startplasma-wayland`, Plasma 6.6)을 컨테이너에서 껐다 켜며 쟀다 (2026-12-14, `tools/rootfs/theme-plasma-test.sh --session`). plasmashell 만 띄우는 시험에는 보이지 않는다.
-- 증상: 사람이 고친 것이 없는데도 해제할 때 "입힌 뒤에 바뀌었다" 고 묻는다. 제 색 구성을 담은 테마는 해제한 뒤에도 `~/.config/kdedefaults/kdeglobals` 에 그 이름이 남는다.
-- 옛 앱의 파일: KDE 는 켜질 때마다 `gtkrc`·`gtkrc-2.0` 을 새로 쓰고 첫 줄에 때를 적는다. 색은 들어 있지 않다. 그 줄은 데스크탑의 언어로 번역된다 (`# created by KDE Plasma, …`, `# KDE Plasma, …이(가) 생성함`). `Trolltech.conf` 에도 켜질 때마다 지금 색을 쓰고, `font` 와 `GUIEffects` 두 줄을 보탠다. 색이 같으면 달라지는 것이 없다.
-- 색 구성의 지문: `kdeglobals` 의 `ColorSchemeHash` 가 색 구성 파일의 sha1 과 다르면 KDE 가 켜지며 색을 다시 입히고, 이름(`ColorScheme`)을 `kdeglobals` 에서 빼 `kdedefaults/kdeglobals` 로 옮긴다. `plasma-apply-colorscheme` 은 이 지문을 고치지 않아 앞 색 구성의 것이 남는다.
-  이름이 그리로 옮겨진 밝은 KDE 에 `theme-dark` 1.0.1 을 입히면 색이 어두워지지 않았다. 세션 밖에서 부른 `plasma-apply-colorscheme` 은 그 층을 읽지 않아, 우리 기본값(`/etc/xdg`)의 BreezeDark 를 보고 이미 그 색이라며 끝난다. `XDG_CONFIG_DIRS` 앞에 `~/.config/kdedefaults` 를 두고 부른다.
-- 창틀: KWin 은 `~/.config/kwinrc` 에 화면마다의 타일 나누기(`[Tiling]`)를 스스로 적는다. 통째로 사본을 떠 되돌리면 그 사이의 것을 잃는다.
-  KDE 의 기본값 층 `~/.config/kdedefaults/kwinrc` 에 적으면 바로 먹고 (`KWin.reconfigure`), 사람이 시스템 설정에서 고른 것이 이긴다. 이 층은 한 번도 뜨지 않은 데스크탑이 처음 뜰 때 KDE 가 새로 쓴다. `kdedefaults/package` 에 지금의 모양 묶음 이름이 있으면 쓰지 않는다.
-- 창틀이 사라진다: 테마를 입은 채 껐다 켜고 해제하면 모든 창의 제목줄과 단추가 없다. 다시 켜도, 다른 테마를 입혀도 그대로다 (노트20 에서 두 번 다, 컨테이너에서도).
-  - 원인: KWin 은 켜질 때 창틀이 `library=org.kde.kwin.aurorae` 에 `theme=__aurorae__svg__…` 이면 새 부품으로 옮긴다 (KWin 6.6 `decorationbridge.cpp` 의 `migrateAuroraeTheme`). 읽는 것은 기본값 층까지인데 쓰는 곳은 사람의 `~/.config/kwinrc` 라, 거기에 `library=org.kde.kwin.aurorae.v2` 한 줄이 남는다.
-    해제하면 층의 `theme` 만 사라져 이름 없는 그림 창틀이 된다.
-  - 대처 (지금은 내린 `theme-pebble` 의 [`frame.sh`](https://github.com/gjaku1031/pocketop/blob/87d70fc6cf369bd5ca7c7afd7bc84937c690c26b/extensions/theme-pebble/theme/frame.sh). 같은 법이 규격 3.7 (0.5.6 에 뺐다) 에 있다): 처음부터 `.v2` 로 적는다. 입힐 때와 해제할 때 사람의 `kwinrc` 에서 이름 없는 그림 창틀(`org.kde.kwin.aurorae…` 인데 `theme` 이 없거나 이 테마의 것)과 `library[$d]` 를 지운다. 시스템 설정은 그림 창틀을 늘 이름과 함께 적으므로 사람이 고른 것이 아니다. 이미 줄이 남은 우분투도 다시 입히거나 해제하면 낫는다.
-  - `kwriteconfig6 --delete` 로 지우지 않는다. 기본값 층에 값이 있으면 `library[$d]`("기본값도 쓰지 않는다")를 남겨 다음에 입힐 때 테마의 창틀을 막는다.
-  - KDE 는 고른 값이 기본값 층과 같으면 적지 않는다. 층이 `.v2` 인 동안 다른 그림 창틀을 고르면 `theme` 만 적히므로, 해제할 때 `library` 를 채워 고른 창틀을 남긴다.
-  - `--session` 시험이 놓친 까닭: 사람의 `kwinrc` 를 견주지 않았고, KWin 이 그리는 창틀도 묻지 않았다 (화면은 찍기만 했다). 게다가 처음에 입혔다 해제하며 남긴 줄이 그 뒤의 모든 "입히기 전" 에 들어, 견줘도 같아 보인다. 이제 둘 다 보고, 처음의 해제 뒤를 KDE 의 창틀과 바로 견준다. 색만 바꾸는 `theme-dark` 와 `paper` 는 창틀을 적지 않아 이 길이 없다.
-- GTK 앱(Firefox 등): kded 가 `gtk-3.0`·`gtk-4.0` 의 `settings.ini` 로 옮기는데, KConfig 의 알림에 **항목 이름까지** 있어야 듣는다 (`General`/`ColorScheme`, `Icons`/`Theme`, `kwinrc` 의 `org.kde.kdecoration2`/`ButtonsOnLeft`).
-- 같은 까닭의 다른 증상: 켜진 데스크탑에서 해제하면 GTK 의 `gtk-application-prefer-dark-theme` 가 테마의 것으로 남고, 껐다 켜야 돌아온다 (노트20 에서 네 번 다, 컨테이너에서도). `revert` 의 알림에 `General`/`ColorScheme` 이 없어서다.
-- 대처 (엔진): `ext_engine.py` 의 `KDE_LINES`. KDE 가 스스로 고치는 줄만 다르면 바뀐 것으로 치지 않아 묻지도 알리지도 않고 되돌린다. 사람이 색 구성을 바꾸면 색의 값이 달라지므로 그대로 묻는다.
-  `gtkrc`·`gtkrc-2.0` 은 글이 아니라 자리로 알아본다: 맨 앞의 주석 두 줄까지. Plasma 6.6.7 의 번역 53개가 모두 `#` 로 시작하는 두 줄이다. 영어 글만 알아볼 때는 한국어 데스크탑에서 껐다 켠 뒤마다 물었고 (노트20), 시험 세션은 영어로만 돌아 놓쳤다.
-- 대처 (테마): `apply.sh` 는 지문을 함께 적고, `revert.sh` 는 `General`/`ColorScheme` 도 알린다 (`theme-dark` 와 예제 `paper` 1.0.2, [`theme-pebble`](https://github.com/gjaku1031/pocketop/tree/87d70fc6cf369bd5ca7c7afd7bc84937c690c26b/extensions/theme-pebble) 1.0.0). `theme-dark` 는 그 뒤 `starter-mac` 1.2.0 의 테마 `dark` 가 되었다 (`extensions/starter-mac/dark/`). `theme-pebble` 은 `gtkrc`·`gtkrc-2.0` 을 쓰기 전의 것으로 도로 놓아 `files` 에 적지도 않는다.
-- 벗은 테마의 색이 `Trolltech.conf` 에 남아, 다음 테마를 벗길 때 묻는다: 조약돌을 입고 껐다 켜고 해제한 뒤 다시 켜지 않고 `theme-dark` 를 입고 껐다 켜면 "`Trolltech.conf` 가 바뀌었다" 고 한다 (노트20 과 컨테이너에서).
-  - 원인: 그 파일을 `files` 에 적지 않은 테마를 입고 켜면 KDE 가 테마의 색을 쓰는데, 엔진은 모르는 파일이라 되돌리지 않고 KDE 도 다음에 켜질 때까지 고치지 않는다. 그때 KDE 의 색이 이미 BreezeDark 면 `theme-dark` 의 `plasma-apply-colorscheme BreezeDark` 는 "이미 그 색" 이라며 아무것도 쓰지 않아, 남은 색이 테마가 쓴 것으로 기록된다. 다음에 켜질 때 KDE 가 바로잡으면 사람이 바꾼 것처럼 보인다.
-  - 대처: 색을 바꾸는 테마는 `Trolltech.conf` 를 `files` 에 적는다 (`theme-pebble` 도). 도구가 쓰는 색과 KDE 가 켜질 때 쓰는 색이 같아 껐다 켜도 묻지 않고, 해제하면 입히기 전의 색이 바로 돌아온다.
+### F-160. 데스크탑을 껐다 켜면 KDE 가 색과 창틀의 설정 파일을 스스로 고친다
+Plasma 6.6 의 온 세션(`startplasma-wayland`)에서 쟀다. plasmashell 만 띄우는 시험에는 보이지 않는다.
+- 켜질 때마다 `gtkrc`·`gtkrc-2.0` 을 새로 쓰고 첫 줄에 때를 적는다 (그 줄은 데스크탑의 언어로 번역된다). `Trolltech.conf` 에도 지금 색을 쓴다.
+- `kdeglobals` 의 `ColorSchemeHash` 가 색 구성 파일의 sha1 과 다르면 색을 다시 입히고, 이름(`ColorScheme`)을 `~/.config/kdedefaults/kdeglobals` 로 옮긴다. `plasma-apply-colorscheme` 은 이 지문을 고치지 않는다.
+  세션 밖에서 부른 `plasma-apply-colorscheme` 은 그 층을 읽지 않아, 우리 기본값(`/etc/xdg`)의 BreezeDark 를 보고 이미 그 색이라며 끝날 수 있다. `XDG_CONFIG_DIRS` 앞에 `~/.config/kdedefaults` 를 두고 부른다.
+- KWin 은 `~/.config/kwinrc` 에 화면마다의 타일 나누기(`[Tiling]`)를 스스로 적는다. 통째로 되돌리면 그 사이의 것을 잃는다.
+  기본값 층 `~/.config/kdedefaults/kwinrc` 에 적으면 바로 먹고 (`KWin.reconfigure`), 사람이 고른 것이 이긴다. 이 층은 한 번도 뜨지 않은 데스크탑이 처음 뜰 때 KDE 가 새로 쓴다. `kdedefaults/package` 에 지금의 모양 묶음 이름이 있으면 쓰지 않는다.
+- **모든 창의 제목줄과 단추가 사라진다**: 창틀이 `library=org.kde.kwin.aurorae` 에 `theme=__aurorae__svg__…` 이면 KWin 이 켜질 때 새 부품으로 옮기며(`migrateAuroraeTheme`) 사람의 `~/.config/kwinrc` 에 `library=org.kde.kwin.aurorae.v2` 를 남긴다. 기본값 층의 `theme` 이 사라지면 이름 없는 그림 창틀이 된다.
+  - 대처: 처음부터 `.v2` 로 적는다. 이미 났으면 사람의 `kwinrc` 에서 이름 없는 그림 창틀의 `library` 와 `library[$d]` 를 지운다.
+  - `kwriteconfig6 --delete` 로 지우지 않는다. 기본값 층에 값이 있으면 `library[$d]`("기본값도 쓰지 않는다")를 남긴다.
+  - KDE 는 고른 값이 기본값 층과 같으면 적지 않는다.
+- GTK 앱: kded 가 `gtk-3.0`·`gtk-4.0` 의 `settings.ini` 로 옮기는데, KConfig 의 알림에 **항목 이름까지** 있어야 듣는다 (`General`/`ColorScheme`, `Icons`/`Theme`, `kwinrc` 의 `org.kde.kdecoration2`/`ButtonsOnLeft`).
 
 <a id="f-157"></a>
-### F-157. 확장을 지우면 데스크탑 위 막대의 칩이 깨진 그림으로 남는다
-- 증상: 앱의 옛 손질을 쓰는 데스크탑에서 맥 스타일 스타터를 지우면 위 막대의 칩 자리에 깨진 그림(초록 언덕)이 남는다. 데스크탑을 껐다 켜면 돌아온다.
-- 원인: 같은 ID 의 위젯이 홈(확장 `topbar-chips`)과 `/usr/share`(앱) 두 곳에 있고 홈의 것이 먼저다. 스타터를 지우면 plasmashell 을 다시 띄우고, 바로 이어 `topbar-chips` 의 파일을 지운다. 뜨는 도중의 plasmashell 은 이미 홈의 것을 골라 두어서, 읽을 때 파일이 없으면 다른 자리를 찾지 않고 깨진 그림을 그린다. 컨테이너에서는 띄운 지 0.6~1.7초 사이에 지우면 그랬고, 2.1초 뒤면 이미 읽어서 괜찮았다.
-- 대처: `topbar-chips` 의 `reload.sh` 가 지운 뒤에도 plasmashell 을 다시 띄운다 (막대에 그 위젯이 있을 때만). 시험은 `tools/rootfs/starter-test.sh`.
+### F-157. 막대의 위젯이 깨진 그림으로 남는다
+- 원인: 같은 ID 의 위젯이 홈과 `/usr/share` 두 곳에 있으면 홈의 것이 먼저다. plasmashell 이 뜨는 도중(2초쯤)에 홈의 것을 지우면, 이미 골라 둔 자리에 파일이 없어도 다른 자리를 찾지 않는다. 데스크탑을 껐다 켜면 돌아온다.
+- 대처: 지운 **뒤에** plasmashell 을 다시 띄운다.

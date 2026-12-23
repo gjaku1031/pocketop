@@ -31,7 +31,7 @@ class TileIconBackupTest {
     /** files 의 앱 파일과 이 설정으로 백업을 만든다 */
     private static byte[] export(File files, Map<String, Object> pocketop) throws IOException {
         ByteArrayOutputStream out = new ByteArrayOutputStream();
-        Backup.Writer w = Backup.open(out, PASSWORD, t -> { }, BackupWriterTest.JVM);
+        Backup.Writer w = Backup.open(out, PASSWORD, BackupWriterTest.JVM);
         Backup.addAppFiles(w, files);
         w.bytes(BackupEntries.PREFS, BackupPrefs.toJson(Map.of("pocketop", pocketop)).getBytes(StandardCharsets.UTF_8), 0);
         w.close();

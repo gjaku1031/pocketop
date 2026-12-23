@@ -11,10 +11,11 @@
 - 같은 패키지 안의 짧은 이름 (맨 위 패키지처럼 한 패키지에 층이 섞인 동안 필요하다)
 주석·문자열 안은 보지 않는다. 상류 코드(com.limelight, com.droiddeck)는 보지도, 대상으로 세지도 않는다.
 
-어긋남은 둘이다.
+어긋남은 셋이다.
 - 방향: 부르는 클래스의 층이 받는 클래스의 층을 부를 수 없다 (기능 → 조립, 명령 → 화면 …).
 - 서로 물림: 기능 층의 두 패키지가 서로를 부른다. 기능끼리는 부를 수 있으나 한쪽으로만.
-허용 표의 줄(부르는 곳 → 받는 것)에 맞는 부름은 둘 어디에도 세지 않는다. 이름이 대문자로 끝나면 클래스, 아니면 패키지(그 아래 패키지 포함)다.
+- 고리: 기능 층의 셋 이상이 돌아가며 부른다 (a → b → c → a). 하나를 읽으려면 모두 읽어야 하는 것은 서로 물림과 같다.
+허용 표의 줄(부르는 곳 → 받는 것)에 맞는 부름은 어디에도 세지 않는다. 이름이 대문자로 끝나면 클래스, 아니면 패키지(그 아래 패키지 포함)다.
 아무 부름에도 맞지 않는 허용 줄은 낡은 줄로 알린다: 고쳤으면 줄을 지운다.
 
 지금은 세어 보고만 한다 (끝 코드 0). --strict 를 주면 어긋남이 하나라도 있거나 층을 모르는 패키지가 있으면 1.
@@ -32,7 +33,9 @@ import re
 import sys
 import tempfile
 
-SRC = "android/app/src/main/java"
+sys.dont_write_bytecode = True
+from java_source import SRC, java_files, strip  # noqa: E402
+
 RULES = "docs/layers.md"
 PKG = "io.github.gjaku1031.pocketop"
 ROOT = "(맨 위)"   # 표에서 맨 위 패키지(io.github.gjaku1031.pocketop 자신)를 적는 이름
@@ -44,27 +47,6 @@ IMPORT = re.compile(r"^\s*import\s+(?:static\s+)?" + re.escape(PKG) + r"[\w.]*\s
 PACKAGE = re.compile(r"^\s*package\s+([\w.]+)\s*;", re.M)
 WORD = re.compile(r"(?<![\w.$])[A-Z]\w*\b")   # 앞에 점이 있으면 다른 클래스의 중첩 타입이다
 CELL = re.compile(r"`([^`]+)`")
-
-
-def strip(src):
-    """주석과 문자열·글자 리터럴을 공백으로 (줄 수는 지킨다). 글 블록(\"\"\")도 문자열로 본다"""
-    out, i, n = [], 0, len(src)
-    while i < n:
-        if src.startswith("//", i):
-            j = src.find("\n", i); j = n if j < 0 else j
-        elif src.startswith("/*", i):
-            j = src.find("*/", i + 2); j = n if j < 0 else j + 2
-        elif src.startswith('"""', i):
-            j = src.find('"""', i + 3); j = n if j < 0 else j + 3
-        elif src[i] in "\"'":
-            q, j = src[i], i + 1
-            while j < n and src[j] != q and src[j] != "\n":
-                j += 2 if src[j] == "\\" else 1
-            j += 1
-        else:
-            out.append(src[i]); i += 1; continue
-        out.append(re.sub(r"[^\n]", " ", src[i:j])); i = j
-    return "".join(out)
 
 
 # ---------------------------------------------------------------- 규칙 (docs/layers.md)
@@ -154,15 +136,6 @@ def matches(name, pkg, cls):
 
 # ---------------------------------------------------------------- 코드 읽기
 
-def java_files(root):
-    base = os.path.join(root, SRC)
-    for dp, dn, fn in os.walk(base):
-        dn.sort()
-        for f in sorted(fn):
-            if f.endswith(".java"):
-                yield os.path.join(dp, f)
-
-
 def relpkg(full):
     """io.github.gjaku1031.pocketop.a.b → 'a.b', 맨 위는 '', 우리 것이 아니면 None"""
     if full == PKG:
@@ -213,6 +186,25 @@ def refs(files):
 
 # ---------------------------------------------------------------- 검사
 
+def rings(edges):
+    """돌아가며 부르는 패키지의 묶음 [[이름, …], …]: 서로 닿을 수 있는 것끼리 셋 이상 (둘은 서로 물림이 알린다)"""
+    calls = collections.defaultdict(set)
+    for a, b in edges:
+        calls[a].add(b)
+
+    def reach(start):
+        seen, todo = set(), [start]
+        while todo:
+            for b in calls[todo.pop()] - seen:
+                seen.add(b)
+                todo.append(b)
+        return seen
+
+    far = {a: reach(a) for a in list(calls)}
+    groups = {frozenset(b for b in far[a] if a in far.get(b, ())) for a in far}
+    return sorted(sorted(g) for g in groups if len(g) > 2)
+
+
 def short(root, path):
     return os.path.relpath(path, os.path.join(root, SRC, *PKG.split(".")))
 
@@ -226,6 +218,7 @@ def check(root, strict=False, quiet=False):
     deps = refs(files)
     bad, tally = [], collections.Counter()
     edges = collections.Counter()   # (기능 패키지, 기능 패키지) → 부르는 수
+    first = {}   # (기능 패키지, 기능 패키지) → 처음 나온 자리
     used = set()   # 맞는 부름이 있던 허용 줄
     for path, pkg, cls, _ in files:
         src = rules.of_class(pkg, cls)
@@ -245,10 +238,12 @@ def check(root, strict=False, quiet=False):
             # 서로 물림은 패키지끼리 본다: 클래스 표로 층을 바꾼 클래스는 옮길 것이라 셈에서 뺀다
             if src == dst == FEATURE and tp != pkg and rules.of_package(pkg) == FEATURE == rules.of_package(tp):
                 edges[(pkg or ROOT, tp or ROOT)] += 1
+                first.setdefault((pkg or ROOT, tp or ROOT), "%s:%d" % (short(root, path), line))
     mutual = sorted((a, b) for (a, b) in edges if a < b and (b, a) in edges)
+    circles = rings(edges)
 
-    print("층 검사 (%s): 방향 어긋남 %d 곳 (파일 %d 개), 서로 물린 기능 패키지 %d 쌍" % (
-        RULES, len(bad), len({b.split(":")[0] for b in bad}), len(mutual)))
+    print("층 검사 (%s): 방향 어긋남 %d 곳 (파일 %d 개), 서로 물린 기능 패키지 %d 쌍, 셋 이상의 고리 %d 개" % (
+        RULES, len(bad), len({b.split(":")[0] for b in bad}), len(mutual), len(circles)))
     rank = {l: i for i, l in enumerate(rules.order)}
     for (s, d), n in sorted(tally.items(), key=lambda x: (rank[x[0][0]], rank[x[0][1]])):
         print("  %s → %s: %d" % (s, d, n))
@@ -259,6 +254,11 @@ def check(root, strict=False, quiet=False):
         print("서로 물린 기능 패키지 (한쪽으로만 부르게 한다):")
         for a, b in mutual:
             print("  %s ↔ %s  (%s → %s %d, %s → %s %d)" % (a, b, a, b, edges[(a, b)], b, a, edges[(b, a)]))
+    for ring in circles:
+        print("돌아가며 부르는 기능 패키지 %d 개 (이 가운데 하나를 끊는다): %s" % (len(ring), ", ".join(ring)))
+        for (a, b), n in sorted(edges.items()):
+            if a in ring and b in ring:
+                print("  %s → %s %d  (%s)" % (a, b, n, first[(a, b)]))
     if unknown:
         print("층을 모르는 패키지 (%s 의 패키지 표에 적는다): %s" % (RULES, ", ".join(unknown)))
     if stale:
@@ -267,7 +267,7 @@ def check(root, strict=False, quiet=False):
     if unused:
         print("맞는 부름이 없는 허용 줄 (고쳤으면 %s 의 허용 표에서 지운다): %s" % (
             RULES, "; ".join("%s → %s" % (", ".join(a), ", ".join(b)) for a, b in unused)))
-    failing = bool(bad or mutual or unknown or stale or unused)
+    failing = bool(bad or mutual or circles or unknown or stale or unused)
     if strict:
         return 1 if failing else 0
     if failing:
@@ -294,7 +294,7 @@ SELF_RULES = """# 층
 |---|---|---|
 | `(맨 위)` | 조립 | 진입점 |
 | `screen` | 화면 | 아래 패키지 모두 |
-| `a`, `b` | 기능 | |
+| `a`, `b`, `d` | 기능 | |
 
 ## 클래스
 | 클래스 | 층 | 까닭 |
@@ -321,7 +321,7 @@ def quietly(f, *a):
 def selftest():
     with tempfile.TemporaryDirectory() as t:
         d = os.path.join(t, SRC, *PKG.split("."))
-        for sub in ("a", "b", "screen/phone", "c"):
+        for sub in ("a", "b", "screen/phone", "c", "d"):
             os.makedirs(os.path.join(d, sub), exist_ok=True)
         os.makedirs(os.path.join(t, "docs"))
         open(os.path.join(t, RULES), "w").write(SELF_RULES)
@@ -355,6 +355,18 @@ def selftest():
         code, out = quietly(run, t, True)
         if code != 1 or "a ↔ b" not in out:
             sys.exit("selftest: 서로 물린 기능 패키지를 못 찾음\n" + out)
+        if "셋 이상의 고리 0 개" not in out:
+            sys.exit("selftest: 둘끼리의 물림을 고리로도 셌음\n" + out)
+        put("b/B.java", "import %s.d.D;\npublic class B { }" % PKG)   # a → b → d
+        put("d/D.java", "public class D { }")
+        code, out = quietly(run, t, True)
+        if code != 0:
+            sys.exit("selftest: 한 방향인 셋이 실패함\n" + out)
+        put("d/D.java", "import %s.a.A;\npublic class D { }" % PKG)   # … → a: 둘끼리는 물리지 않는다
+        code, out = quietly(run, t, True)
+        if code != 1 or "물린 기능 패키지 0 쌍, 셋 이상의 고리 1 개" not in out or ": a, b, d" not in out or "d → a 1  (d/D.java:2)" not in out:
+            sys.exit("selftest: 셋이 도는 고리를 못 찾음\n" + out)
+        os.remove(os.path.join(d, "d/D.java"))
         put("b/B.java", "public class B { }")
         put("c/C.java", "public class C { }")
         code, out = quietly(run, t, True)

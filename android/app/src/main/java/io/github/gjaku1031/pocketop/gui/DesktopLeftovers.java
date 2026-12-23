@@ -1,5 +1,7 @@
 package io.github.gjaku1031.pocketop.gui;
 
+import io.github.gjaku1031.pocketop.guest.VideoDecode;
+
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.DirectoryStream;
@@ -21,6 +23,9 @@ import java.util.Set;
  * <p>
  * 화면이 있는 프로그램은 대부분 KWin 이 내려가면 스스로 끝난다. 그때 다른 것을 기다리느라 멈춰 있던 Qt 프로그램만 그것을 모르고 남았다가
  * 나중에 새 데스크탑에 다시 이어진다 (F-110). Qt 가 아닌 것은 다시 잇지 않으므로 깨어나면 끝난다.
+ * <p>
+ * 영상 해독 데몬({@link VideoDecode#isDaemon})도 고른다: {@code :wayland} 가 데몬을 끝내지 못하고 죽었을 때 남은 것이다.
+ * <p>
  * 데스크탑을 띄우기 바로 전과 끝낼 때만 부른다: 그때는 새 KWin 이 없어, 이어져 있던 곳은 앞 데스크탑이다.
  * <p>
  * 이름이 같은 {@code dbus-run-session}·{@code dbus-daemon}({@link #BUS})은 세션 버스 주소로 가른다: 데스크탑 자신의 것은 버스가 생기기 전에 떠서
@@ -57,10 +62,28 @@ final class DesktopLeftovers {
         try (DirectoryStream<Path> all = Files.newDirectoryStream(proc, "[0-9]*")) {
             for (Path p : all) {
                 try {
-                    List<String> env = words(p.resolve("environ"));
-                    if (own(program(words(p.resolve("cmdline"))), env) || onScreen(p, env))
+                    List<String> env = words(p.resolve("environ")), argv = words(p.resolve("cmdline"));
+                    if (own(program(argv), env) || VideoDecode.isDaemon(argv) || onScreen(p, env))
                         found.add(Integer.parseInt(p.getFileName().toString()));
                 } catch (IOException | java.nio.file.DirectoryIteratorException | NumberFormatException ignored) { }
+            }
+        } catch (IOException | java.nio.file.DirectoryIteratorException ignored) { }
+        return found;
+    }
+
+    /**
+     * 우리가 띄운 영상 해독 데몬. 데스크톱의 환경은 없으므로 자리로 알아본다.
+     *
+     * @param proc 보통 /proc
+     * @return 그 pid 들
+     */
+    static List<Integer> videoDaemons(Path proc) {
+        List<Integer> found = new ArrayList<>();
+        try (DirectoryStream<Path> all = Files.newDirectoryStream(proc, "[0-9]*")) {
+            for (Path p : all) {
+                try {
+                    if (VideoDecode.isDaemon(words(p.resolve("cmdline")))) found.add(Integer.parseInt(p.getFileName().toString()));
+                } catch (IOException | NumberFormatException ignored) { }
             }
         } catch (IOException | java.nio.file.DirectoryIteratorException ignored) { }
         return found;

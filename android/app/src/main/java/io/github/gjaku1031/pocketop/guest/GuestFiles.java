@@ -119,16 +119,24 @@ public final class GuestFiles {
 
     /**
      * 파일을 이 내용으로 둔다. 같으면 건드리지 않고, 다르면 다른 이름으로 쓴 뒤 바꿔 넣는다: 같은 때 읽는 쪽이 비었거나 덜 쓰인 파일을 보지 않는다.
-     * 두 프로세스(메인·:wayland)가 같이 불러도 된다
+     * 두 프로세스(메인·:wayland)가 같이 불러도 된다.
+     * 링크는 너머를 고치지 않고 파일로 바꾸고, 권한은 새 파일의 것이 된다: 사람이 고치거나 우분투가 놓은 파일에는 이것을 먼저 따진다
+     *
+     * @return 바꿨다
      */
-    static void put(File f, byte[] want) throws IOException {
-        if (f.isFile() && Arrays.equals(Files.readAllBytes(f.toPath()), want)) return;
+    static boolean put(File f, byte[] want) throws IOException { return put(f, want, false); }
+
+    /** {@link #put(File, byte[])} 와 같되, 바꿔 넣는 파일에 실행 권한도 준다 */
+    static boolean put(File f, byte[] want, boolean exec) throws IOException {
+        if (f.isFile() && Arrays.equals(Files.readAllBytes(f.toPath()), want)) return false;
         File tmp = new File(f.getParentFile(), "." + f.getName() + ".pocketop-new." + Long.toHexString(System.nanoTime()));
         Files.write(tmp.toPath(), want);
+        if (exec) tmp.setExecutable(true, false);
         if (!tmp.renameTo(f)) {
             tmp.delete();
             throw new IOException("바꿔 넣지 못함: " + f.getName());
         }
+        return true;
     }
 
     /**

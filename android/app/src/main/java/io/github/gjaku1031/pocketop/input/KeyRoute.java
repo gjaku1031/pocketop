@@ -26,6 +26,8 @@ public final class KeyRoute {
         /** Ctrl+Alt+Shift+K / M: 키보드·마우스 잡기 토글 (놓은 상태에서도) */
         TOGGLE_KEYBOARD,
         TOGGLE_MOUSE,
+        /** 데스크탑의 Ctrl+Alt+Shift+D: 폰 출력(폰 화면을 둘째 출력으로) 켜고 끄기 */
+        TOGGLE_PHONE_OUTPUT,
         /** 데스크탑(게스트 Chrome 포함): 한글 조합 뒤 스캔코드 그대로 컴포지터로 */
         GUI,
         /** 문라이트: 스트림 PC 로 (누름·뗌 모두) */
@@ -147,6 +149,9 @@ public final class KeyRoute {
             if (!in.firstDown()) return to(Kind.CONSUME);
             return to(k == KeyEvent.KEYCODE_K ? Kind.TOGGLE_KEYBOARD : Kind.TOGGLE_MOUSE);
         }
+        // 폰 출력 켜고 끄기: 데스크탑에서만 (문라이트에서는 다른 조합처럼 PC 로 간다). 잡기 토글처럼 키보드를 놓은 상태에서도 받는다
+        if (in.guiApp && in.ctrl && in.alt && in.shift && k == KeyEvent.KEYCODE_D)
+            return to(in.firstDown() ? Kind.TOGGLE_PHONE_OUTPUT : Kind.CONSUME);
         if (!in.keyboardCapture) return to(Kind.SYSTEM);
         // 모니터 모달 (결정 41): 떠 있는 동안 모니터 앱으로 갈 키는 모두 모달이 받는다. 게스트와 스트림 PC 에는 하나도 가지 않는다.
         // 위의 Pocketop 단축키(잡기 바꿈, 모니터 앱 전환)는 그대로다: 모달이 떠 있어도 키보드를 폰으로 돌릴 수 있어야 한다.

@@ -10,9 +10,9 @@
 
 - 위가 아래를 부른다. 아래는 위를 모른다: 기능이 `PocketopApp` 으로 캐스트하거나 `PocketopService` 를 부르면 어긋남이다.
 - 설정 페이지가 값을 **바꾸는** 길은 명령을 지난다. 다른 화면은 명령과 같은 기능 코드를 바로 부르고(쓰기를 모두 명령으로 지나게 하는 것은 하지 않았다, ADR-0072 결정 2), **읽기**는 기능에서 바로 한다. 그래서 화면 → 기능도 허용한다.
-- 기능끼리는 부를 수 있으나 서로 물리지 않는다 (두 패키지가 서로를 부르면 어긋남).
+- 기능끼리는 부를 수 있으나 물리지 않는다: 두 패키지가 서로를 부르거나, 셋 이상이 돌아가며 부르면(a → b → c → a) 어긋남이다.
 - 정말 남겨야 하는 어긋남은 [허용](#허용) 표에 까닭과 함께 적는다. 고치면 그 줄을 지운다 (검사가 맞는 부름이 없는 줄을 알린다).
-- 검사는 CI 에서 막는다 (`--strict`): 방향 어긋남, 서로 물린 기능 패키지, 맞는 부름이 없는 허용 줄이 하나라도 있으면 실패한다.
+- 검사는 CI 에서 막는다 (`--strict`): 방향 어긋남, 서로 물린 기능 패키지, 셋 이상의 고리, 맞는 부름이 없는 허용 줄이 하나라도 있으면 실패한다.
 
 ## 경계를 지키는 법
 
@@ -66,6 +66,7 @@ private final CommandScreen phoneScreen;   … phoneScreen.toast(kind, text);
 // 전: guest → backup (백업이 도는지), backup → guest (런타임·tar)
 // 후: guest 는 GuestWork.PROCESS 로 "도는 일" 만 본다. backup 이 그 일을 거기 건다
 ```
+셋 이상이 도는 고리도 같다. 가장 밑이어야 할 쪽의 부름을 끊는다: `settings` 는 다른 기능을 부르지 않고, 저장한 글을 푸는 일은 그 기능이 한다 (`favourite.Favourites#of`).
 
 **8. 설정 페이지가 값을 바꿈** → 명령을 지난다 (`command/ScreenCalls`, 설정 화면의 길). 다른 화면(소리 출력, 타일, 즐겨찾기 등)은 명령과 같은 기능 코드를 바로 부른다: 누르는 일에 명령의 허용 창이 생기면 동작이 바뀌어서다 (ADR-0072 결정 2 는 하지 않음). 검사는 둘을 가르지 못하므로 리뷰에서 본다.
 
@@ -82,7 +83,7 @@ private final CommandScreen phoneScreen;   … phoneScreen.toast(kind, text);
 ## 패키지
 
 패키지의 층은 그 아래 패키지에도 간다 (`screen` 이면 `screen.phone` 도). 맨 위 패키지(`(맨 위)`)만 물려주지 않는다.
-파일마다의 자리는 [패키지 지도](package-map.md)에 있다.
+패키지 안의 파일이 맡은 일은 클래스의 Javadoc 과, 있으면 그 폴더의 `package-info.java` 에 있다.
 
 | 패키지 | 층 | 맡은 일 |
 |---|---|---|
@@ -106,12 +107,16 @@ private final CommandScreen phoneScreen;   … phoneScreen.toast(kind, text);
 | `notice` | 기능 | Pocketop 알림의 줄과 규칙 |
 | `notify` | 기능 | `pocketop notify` 의 폰 알림, 알림 목록 |
 | `pacesetter` | 기능 | 모니터 판단, 기준 화면, 무선 디버깅 연결, 도는 주사율 |
+| `phonefiles` | 기능 | 우분투에서 폰 파일 쓰기: 스위치, 안드로이드의 저장소 권한 |
+| `panel` | 기능 | 셸 uid 쪽에서 폰 패널만 끄고 되살리기: 지킴이 프로세스, 전원을 바꾸는 짧은 프로세스, 상주 안의 자리 |
+| `phonescreen` | 기능 | 모니터로 일하는 동안 폰 화면을 끄거나 어둡게: 메인 쪽 규칙 |
 | `remote` | 기능 | 원격 통로 |
 | `report` | 기능 | 문제 보고 (모으기·가리기), 죽은 자리 |
-| `settings` | 기능 | 설정 항목 정의와 저장, 설정 파일, 타일 자리 |
+| `settings` | 기능 | 설정 항목 정의와 저장, 설정 파일, 타일 자리, 터미널 색 테마. 다른 기능을 부르지 않는다 |
 | `setup` | 기능 | 설치 가이드의 단계 판단 |
 | `shellinput` | 기능 | 셸 uid 입력 상주와 메인 쪽 받기 |
 | `shellworker` | 기능 | 셸 uid 일꾼 상주와 메인 쪽 맡기기 |
+| `phoneoutput` | 기능 | 폰 화면을 데스크탑의 둘째 출력으로 쓰는 규칙: 언제 켜고 끄나, 크기, 두 출력에 걸친 마우스 자리. 폰 화면을 덮는 일은 `screen.phone.PhoneOutput` |
 | `terminal` | 기능 | 폰 터미널의 엔진과 셸 |
 | `update` | 기능 | 앱 업데이트 |
 | `usage` | 기능 | 폰 사용량, 배터리 |
@@ -121,11 +126,12 @@ private final CommandScreen phoneScreen;   … phoneScreen.toast(kind, text);
 | `wine` | 기능 | Wine 이 창을 여는 동안의 폰 알림 |
 | `session` | 기능 | 세션, 종료, 꺼둠 |
 | `monitorapp` | 기능 | 모니터 앱: 데스크탑과 문라이트 가운데 앞에 둘 것 |
-| `backup` | 기능 | Pocketop 백업과 가져오기 |
+| `backup` | 기능 | Pocketop 백업과 가져오기, 설정 내보내기·가져오기와 그 규칙 |
 | `capability` | 기반 | 기기 능력표, DeX 감시, API 판 |
 | `failure` | 기반 | 예외 → 화면의 실패 글 |
 | `text` | 기반 | 화면 글 꺼내기, 게스트 언어 |
 | `log` | 기반 | 로그와 보고에서 이름·비밀 가리기 |
+| `evdev` | 기반 | 리눅스 키 번호 → 안드로이드 키코드 표 |
 
 ## 클래스
 

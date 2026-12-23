@@ -22,7 +22,6 @@ import android.view.Window;
 import android.view.WindowManager;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputMethodManager;
-import android.widget.CheckBox;
 import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
@@ -32,7 +31,6 @@ import android.widget.Toast;
 
 import io.github.gjaku1031.pocketop.R;
 import io.github.gjaku1031.pocketop.notice.AndroidNotices;
-import io.github.gjaku1031.pocketop.notice.AndroidUnlock;
 import io.github.gjaku1031.pocketop.notice.ModalRule;
 import io.github.gjaku1031.pocketop.notice.Notices;
 import io.github.gjaku1031.pocketop.notice.Outcome;
@@ -65,6 +63,8 @@ public final class PhoneModal {
     private final Runnable skipObserver = () -> main.post(this::showSkip);
     private boolean started;
     private Dialog dialog;
+    /** 창이 뜨고 닫힐 때 부를 것 */
+    private Runnable watcher = () -> { };
     private EditText input;
     /** 비밀값 창에서 치던 글을 버렸다는 줄 */
     private TextView discardedView;
@@ -135,6 +135,20 @@ public final class PhoneModal {
         return !notices.waiting().isEmpty();
     }
 
+    /**
+     * 창이 뜨고 닫힐 때마다 부를 것을 단다 (폰 화면 끄기: 창이 뜨면 폰 화면을 켠다).
+     *
+     * @param r 부를 것 (메인 스레드)
+     */
+    public void watch(Runnable r) { watcher = r; }
+
+    /**
+     * 창이 떠 있는지. 생체 확인도 이 창 위에 뜬다.
+     *
+     * @return 떠 있으면 참
+     */
+    public boolean showing() { return dialog != null; }
+
     private void refresh() {
         if (!started || stay.ending()) return;   // 다 버리고 닫힌 뒤에 다시 온다
         if (input != null && !answered && notices.waiting().stream().noneMatch(w -> w.id() == secretId)) { vanished(); return; }
@@ -160,14 +174,10 @@ public final class PhoneModal {
         if (r.kind() == PocketopRequest.Kind.SECRET) { showSecret(r, rule.shown().waiting().id()); return; }
         long id = rule.shown().waiting().id();
         LinearLayout card = card();
-        boolean listed = r.list() != null;
-        card.addView(head(r, listed ? 18 : 20));
-        if (listed) list(card, r.list());
-        else {
-            TextView body = text(r.body(), 15, Theme.SUBTEXT0, false);
-            if (r.kind() == PocketopRequest.Kind.APPROVE && android.text.util.Linkify.addLinks(body, android.text.util.Linkify.WEB_URLS)) body.setLinkTextColor(Theme.BLUE);   // 약관
-            card.addView(scroll(body));
-        }
+        card.addView(head(r));
+        TextView body = text(r.body(), 15, Theme.SUBTEXT0, false);
+        if (r.kind() == PocketopRequest.Kind.APPROVE && android.text.util.Linkify.addLinks(body, android.text.util.Linkify.WEB_URLS)) body.setLinkTextColor(Theme.BLUE);   // 약관
+        card.addView(scroll(body));
         if (r.kind() == PocketopRequest.Kind.SHOW) {
             TextView code = text(r.big(), 56, Theme.TEXT, true);
             code.setGravity(Gravity.CENTER);
@@ -177,13 +187,11 @@ public final class PhoneModal {
             card.addView(skipView = text(Texts.get(R.string.notice_skip_on), 15, Theme.YELLOW, true));
             showSkip();
         }
-        if (r.option() != null) card.addView(option = option(r.option()));
         LinearLayout buttons = buttons(card);
         switch (r.kind()) {
-            case APPROVE: case ALLOW:
+            case APPROVE:
                 button(buttons, Texts.get(R.string.notice_button_deny), false, () -> notices.deny(id));
-                allowButton = button(buttons, Texts.get(R.string.notice_button_allow), true, () -> { if (rule.unread()) page(); else allow(id); });
-                showUnread();
+                button(buttons, Texts.get(R.string.notice_button_allow), true, () -> allow(id));
                 break;
             case SECRET: break;   // showSecret
             case SHOW:
@@ -194,8 +202,7 @@ public final class PhoneModal {
                 button(buttons, r.yes(), true, () -> allow(id));
                 break;
         }
-        if (r.block() != null) card.addView(block(r.block(), id));
-        open(card, false, listed, this::later);
+        open(card, false, this::later);
         Log.i(TAG, "폰 모달 " + r.kind() + ": " + r.title());
     }
 
@@ -207,7 +214,7 @@ public final class PhoneModal {
         answered = false;
         words.addView(discardedView = text(Texts.get(R.string.notice_secret_discarded), 13, Theme.YELLOW, true));   // 자리가 좁아도 보이게 맨 위에
         discardedView.setVisibility(View.GONE);
-        words.addView(head(r, 20));
+        words.addView(head(r));
         words.addView(text(r.body(), 15, Theme.SUBTEXT0, false));
         ScrollView scroll = new ScrollView(act);
         scroll.setScrollbarFadingEnabled(false);   // 아래에 더 있다는 것이 보이게
@@ -219,10 +226,10 @@ public final class PhoneModal {
         button(row, Texts.get(R.string.notice_button_stop), false, () -> { answered = true; notices.deny(id); });
         button(row, Texts.get(R.string.notice_button_enter), true, () -> enter(id));
         SecretCard card = new SecretCard(act);
-        card.fill(scroll, row, r.block() == null ? null : block(r.block(), id));
+        card.fill(scroll, row);
         dress(card);
         stay.opening();   // 창이 뜨기 전에: 그 사이에 친 글이 모니터로 가지 않게
-        open(card, true, false, this::later);
+        open(card, true, this::later);
         Log.i(TAG, "폰 모달 " + r.kind() + ": " + r.title());
     }
 
@@ -246,24 +253,15 @@ public final class PhoneModal {
     }
 
     /** 제목과 몇 번째인지 */
-    private LinearLayout head(PocketopRequest r, float sp) {
+    private LinearLayout head(PocketopRequest r) {
         LinearLayout head = new LinearLayout(act);
-        head.addView(text(r.title(), sp, Theme.TEXT, true), new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        head.addView(text(r.title(), 20, Theme.TEXT, true), new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
         head.addView(countView = text(count(), 13, Theme.SUBTEXT0, false));
         return head;
     }
 
-    private TextView block(String label, long id) {
-        TextView block = text(label, 13, Theme.SUBTEXT0, false);
-        block.setGravity(Gravity.CENTER);
-        block.setPadding(dp(8), dp(12), dp(8), dp(4));
-        block.setFilterTouchesWhenObscured(true);
-        block.setOnClickListener(v -> { answered = true; notices.block(id); });
-        return block;
-    }
-
     private void allow(long id) {
-        if (notices.allow(id, unlock, option != null && option.isChecked()) != Notices.Allow.NO_LOCK) return;
+        if (notices.allow(id, unlock) != Notices.Allow.NO_LOCK) return;
         // 이미 거절했다 (결정 86). 다시 시키면 되게 화면 잠금부터 정하게 한다
         rule.guide(SystemClock.uptimeMillis());
         close();
@@ -274,72 +272,7 @@ public final class PhoneModal {
         Runnable done = () -> { rule.guided(); close(); refresh(); };
         button(buttons, Texts.get(R.string.notice_button_close), false, done);
         button(buttons, Texts.get(R.string.notice_button_settings), true, () -> { done.run(); unlock.openLockSettings(); });
-        open(card, false, false, done);
-    }
-
-    /** 허용과 함께 고를 것 ({@link PocketopRequest#option}) */
-    private CheckBox option;
-
-    private CheckBox option(String label) {
-        CheckBox b = new CheckBox(act);
-        b.setText(label);
-        b.setTextSize(15);
-        b.setTextColor(Theme.TEXT);
-        b.setTypeface(Theme.UI);
-        b.setButtonTintList(android.content.res.ColorStateList.valueOf(Theme.BLUE));
-        b.setMinHeight(dp(44));
-        b.setFilterTouchesWhenObscured(true);
-        return b;
-    }
-
-    // ================= 끝까지 보아야 하는 목록 =================
-    private ScrollView listView;
-    private TextView allowButton;
-
-    /** 경고와 늘 보일 글은 목록 밖에, 남는 높이는 모두 목록에. 화면이 낮으면 목록만 줄어든다 (weight) */
-    private void list(LinearLayout card, PocketopRequest.Checklist l) {
-        card.addView(text(l.about(), 13, Theme.SUBTEXT0, false));
-        if (l.warning() != null) card.addView(text(l.warning(), 15, Theme.RED, true));
-        card.addView(text(l.always(), 13, Theme.TEXT, false));
-        LinearLayout all = new LinearLayout(act);
-        all.setOrientation(LinearLayout.VERTICAL);
-        for (PocketopRequest.Group g : l.groups()) {
-            TextView title = text(g.title(), 14, g.loud() ? Theme.YELLOW : Theme.TEXT, true);
-            title.setPadding(0, dp(10), 0, 0);
-            all.addView(title);
-            StringBuilder b = new StringBuilder();
-            for (String line : g.lines()) b.append(b.length() == 0 ? "• " : "\n• ").append(line);
-            TextView lines = text(b.toString(), 13, Theme.SUBTEXT0, false);
-            lines.setTextDirection(View.TEXT_DIRECTION_LTR);
-            lines.setPadding(dp(8), dp(2), 0, 0);
-            all.addView(lines);
-        }
-        if (l.groups().isEmpty()) all.addView(text(Texts.get(R.string.notice_list_empty), 14, Theme.SUBTEXT0, false));
-        listView = new ScrollView(act);
-        listView.setScrollbarFadingEnabled(false);   // 아래에 더 있다는 것이 보이게
-        listView.addView(all);
-        Runnable look = this::look;
-        listView.setOnScrollChangeListener((v, x, y, ox, oy) -> look.run());
-        // 크기가 정해진 뒤와 화면이 돌아 바뀐 뒤
-        listView.addOnLayoutChangeListener((v, a, b, c, d, e, f, g, h) -> look.run());
-        card.addView(listView, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
-    }
-
-    private void look() {
-        if (listView == null) return;
-        int room = listView.getHeight();
-        if (rule.saw(listView.getScrollY() + room, listView.getChildAt(0).getHeight(), room, SystemClock.uptimeMillis())) main.post(this::showUnread);
-    }
-
-    /** 한 화면씩. 앞에서 보던 줄이 하나 남게 조금 덜 넘긴다 */
-    private void page() { if (listView != null) listView.smoothScrollBy(0, Math.max(dp(24), listView.getHeight() - dp(28))); }
-
-    private void showUnread() {
-        if (allowButton == null) return;
-        boolean more = rule.unread();
-        allowButton.setText(Texts.get(more ? R.string.notice_button_more : R.string.notice_button_allow));
-        allowButton.setTextColor(more ? Theme.TEXT : Theme.CRUST);
-        allowButton.setBackground(round(more ? Theme.SURFACE1 : Theme.BLUE));
+        open(card, false, done);
     }
 
     // ================= 비밀값 칸 =================
@@ -405,7 +338,7 @@ public final class PhoneModal {
     }
 
     // ================= 창 =================
-    private void open(ViewGroup card, boolean secret, boolean wide, Runnable onOutside) {
+    private void open(ViewGroup card, boolean secret, Runnable onOutside) {
         dialog = new Dialog(act);
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
         // 창은 화면 전체고 카드는 그 가운데다. 포커스를 받지 않는 창은 제 바깥 누름을 뒤의 창에 넘겨, 카드만 한 창이면 뒤의 타일이 같이 눌린다
@@ -428,8 +361,7 @@ public final class PhoneModal {
 
             /** 창이 떠 있는 채 폰을 돌리면 폭이 바뀐다: 가로의 폭 그대로면 세로에서 버튼이 화면 밖이다 */
             @Override protected void onMeasure(int w, int h) {
-                // 목록은 넓게: 가로로 쥔 폰은 높이가 360dp 남짓이라, 줄이 덜 접혀야 목록 자리가 남는다
-                card.getLayoutParams().width = Math.max(0, Math.min(dp(wide ? 760 : 520), View.MeasureSpec.getSize(w) - dp(32)));
+                card.getLayoutParams().width = Math.max(0, Math.min(dp(520), View.MeasureSpec.getSize(w) - dp(32)));
                 super.onMeasure(w, h);
             }
         };
@@ -452,6 +384,7 @@ public final class PhoneModal {
         } else w.addFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE);
         dialog.show();
         w.setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT);
+        watcher.run();
     }
 
     private void close() {
@@ -461,12 +394,10 @@ public final class PhoneModal {
         input = null;
         discardedView = null;
         skipView = null;
-        listView = null;
-        allowButton = null;
-        option = null;
         if (dialog != null) dialog.dismiss();
         dialog = null;
         stay.closed();
+        watcher.run();
     }
 
     private int dp(float v) { return Math.round(v * act.getResources().getDisplayMetrics().density); }
@@ -480,7 +411,7 @@ public final class PhoneModal {
 
     private void dress(View card) {
         card.setPadding(dp(22), dp(18), dp(22), dp(16));
-        card.setBackground(round(Theme.BASE));   // 폰 화면의 색(TileGrid)이 아니다: 테마가 허용 확인창을 바꾸면 안 된다
+        card.setBackground(round(Theme.BASE));   // 폰 화면의 색(TileGrid)이 아니다: 배경색 설정이 허용 확인창을 바꾸면 안 된다
     }
 
     private ScrollView scroll(View v) {
@@ -514,7 +445,7 @@ public final class PhoneModal {
         return row;
     }
 
-    private TextView button(LinearLayout row, String label, boolean main, Runnable r) {
+    private void button(LinearLayout row, String label, boolean main, Runnable r) {
         TextView b = text(label, 17, main ? Theme.CRUST : Theme.TEXT, true);
         b.setGravity(Gravity.CENTER);
         b.setPadding(dp(12), dp(13), dp(12), dp(13));
@@ -524,7 +455,6 @@ public final class PhoneModal {
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
         lp.setMargins(dp(4), 0, dp(4), 0);
         row.addView(b, lp);
-        return b;
     }
 
     private static GradientDrawable round(int color) {

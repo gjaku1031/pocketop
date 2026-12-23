@@ -7,12 +7,9 @@ package io.github.gjaku1031.pocketop.ui;
 public final class Palette {
     public static final int CRUST = 0xFF11111B, MANTLE = 0xFF181825, BASE = 0xFF1E1E2E,
             SURFACE0 = 0xFF313244, SURFACE1 = 0xFF45475A, OVERLAY0 = 0xFF6C7086,
-            SUBTEXT0 = 0xFFA6ADC8, TEXT = 0xFFCDD6F4, LAVENDER = 0xFFB4BEFE,
+            SUBTEXT0 = 0xFFA6ADC8, TEXT = 0xFFCDD6F4,
             BLUE = 0xFF89B4FA, GREEN = 0xFFA6E3A1,
             RED = 0xFFF38BA8, YELLOW = 0xFFF9E2AF, MAUVE = 0xFFCBA6F7;
-
-    /** Claude 브랜드 주황 '클레이' #D97757 */
-    public static final int CLAUDE = 0xFFD97757;
 
     private Palette() { }
 
@@ -23,12 +20,4 @@ public final class Palette {
      * @return 색 0xAARRGGBB
      */
     public static int pocketop(String name) { return io.github.gjaku1031.pocketop.settings.BackgroundColor.color(name, CRUST); }
-
-    /**
-     * "#rrggbb" (게스트 위젯이 읽는 꼴)
-     *
-     * @param argb 색 (알파는 버린다)
-     * @return "#rrggbb"
-     */
-    public static String hex(int argb) { return String.format("#%06x", argb & 0xFFFFFF); }
 }

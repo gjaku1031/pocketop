@@ -20,6 +20,7 @@ import io.github.gjaku1031.pocketop.command.PocketopCommands;
 import io.github.gjaku1031.pocketop.R;
 import io.github.gjaku1031.pocketop.screen.phone.PhoneScreenTiles.Page;
 import io.github.gjaku1031.pocketop.favourite.Favourite;
+import io.github.gjaku1031.pocketop.favourite.Favourites;
 import io.github.gjaku1031.pocketop.input.InputCapture;
 import io.github.gjaku1031.pocketop.moonlight.StreamMenu;
 import io.github.gjaku1031.pocketop.screen.moonlight.MoonlightPage;
@@ -148,7 +149,6 @@ public class PhoneScreen implements TileGrid.Listener {
         LinearLayout head = new LinearLayout(act);
         head.setGravity(Gravity.CENTER_VERTICAL);
         head.setPadding(28, 18, 28, 6);
-        head.setBackgroundColor(TileGrid.BAR);
         head.setBaselineAligned(false);
         back = label("‹", 26, TileGrid.TEXT, true);
         back.setPadding(4, 0, 24, 0);
@@ -198,7 +198,7 @@ public class PhoneScreen implements TileGrid.Listener {
         LinearLayout.LayoutParams clearAt = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
         clearAt.setMargins(24, 0, 0, 0);
         head.addView(noticeClear, clearAt);
-        widgets = new PhoneWidgets(act, session, iconFace);
+        widgets = new PhoneWidgets(act, session);
         head.addView(widgets.top);
         main.addView(head);
 
@@ -223,7 +223,7 @@ public class PhoneScreen implements TileGrid.Listener {
         home.setImages(tileImages);
         // 지운 즐겨찾기와 없앤 타일(마켓·확장, ADR-0069)의 그림, 옛 백업을 복원해 짝이 없어진 그림 (복원하면 앱이 다시 뜬다)
         android.content.Context app = act.getApplicationContext();
-        TileIconFiles.tidy(app, id -> HomeSlots.gone(id) || Favourite.mine(id) && new PocketopSettings(app).favourites().find(id) == null);
+        TileIconFiles.tidy(app, id -> HomeSlots.gone(id) || Favourite.mine(id) && !Favourites.of(new PocketopSettings(app).favourites()).has(id));
         desktop = grid(iconFace);
         desktop.setMover((t, to) -> move(HomeSlots.Area.DESKTOP, desktop, t, to));
         mic = grid(iconFace);
@@ -625,6 +625,7 @@ public class PhoneScreen implements TileGrid.Listener {
                 if (QuitLater.of(act).run(act)) break;   // '나중에' 로 미룬 우분투 일부터
                 act.quitPocketop(true);
                 return;   // 확인 없이 바로. 화면이 곧 닫힌다: 다시 그리지 않는다
+            case PHONE_OUTPUT: togglePhoneOutput(); break;
             case MOUSE: act.capture.toggleMouse(InputCapture.Cause.TILE); break;
             case KEYBOARD: act.capture.toggleKeyboard(InputCapture.Cause.TILE); break;
             case PICK:
@@ -660,7 +661,7 @@ public class PhoneScreen implements TileGrid.Listener {
 
     /** 바탕을 고른 배경색으로 칠한다. 타일 페이지는 바탕을 칠하지 않아 이것이 비친다 */
     public void paint() {
-        root.getChildAt(0).setBackground(new ColorDrawable(act.look().colors().get(PocketopColors.Shade.BACKGROUND)));
+        root.getChildAt(0).setBackground(new ColorDrawable(act.colors().get(PocketopColors.Shade.BACKGROUND)));
     }
 
     /** 언어가 바뀌었다: 한 번 적고 두는 글을 고친다. 나머지는 바로 뒤의 다시 그리기가 고친다 */
@@ -866,7 +867,24 @@ public class PhoneScreen implements TileGrid.Listener {
     private void tileMenu(TileGrid.Tile t) {
         java.util.Map<String, Runnable> what = new java.util.LinkedHashMap<>();
         iconChoices(t.id, what);
+        if (t.id.equals(PhoneScreenTiles.PHONE_OUTPUT)) what.put(Texts.get(R.string.favourite_remove), favourites::removePhoneOutput);   // 사람이 넣은 타일이라 뺄 수도 있다
         ask(t.label, null, what);
+    }
+
+    // ================= 둘째 화면 =================
+    /**
+     * 폰 화면을 데스크톱의 둘째 화면으로 쓰거나 그만 쓴다 (홈 타일, Ctrl+Alt+Shift+D). 처음 켤 때는 데스크톱을 다시 열어야 해서
+     * 열린 프로그램이 닫힌다고 먼저 묻는다
+     */
+    public void togglePhoneOutput() {
+        if (act.phoneOutput.shown()) { act.phoneOutput.off(); return; }
+        if (!act.phoneOutput.usable()) { act.toast(PhoneHeadline.Toast.WARN, Texts.get(R.string.second_screen_no_desktop)); return; }
+        if (!act.phoneOutput.needsRestart()) { act.phoneOutput.on(false); return; }
+        act.phoneTerminal.close();   // 묻는 창은 폰 화면에 뜬다
+        java.util.Map<String, Runnable> what = new java.util.LinkedHashMap<>();
+        what.put(Texts.get(R.string.second_screen_reopen), () -> act.phoneOutput.on(true));
+        what.put(Texts.get(R.string.page_cancel), () -> { });
+        ask(Texts.get(R.string.home_phone_output), Texts.get(R.string.second_screen_reopen_why), what);
     }
 
     /** 고르기 창에 아이콘 이미지의 줄을 더한다: 사진 고르기와, 이미 골랐으면 기본 아이콘으로 */

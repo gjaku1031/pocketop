@@ -1,0 +1,96 @@
+#!/bin/bash
+# Pocketop: 깔린 KWin 을 화면 버퍼를 잃어버리지 않는 것으로 바꾼다 (ADR-0084, F-181, UPSTREAM.md U-21).
+# 앱(GuestInstall 의 KWIN)이 deb 를 받아 sha256 을 확인하고, 데스크톱이 돌지 않을 때 그 경로를 인자로 돌린다. 어느 판을 바꿀지도 앱이 정한다 (KwinUpdate).
+#   pocketop-kwin-install <deb>...   깐다. 여러 번 돌려도 된다: 도중에 끊겼으면 다음에 앱이 남은 deb 로 다시 돌린다
+#   pocketop-kwin-install --holds    깔기는 끝났는데 묶기(hold) 전에 끊긴 것만 마저 한다
+# 끝 코드 75: 다른 apt·dpkg 가 잠금을 쥐고 있어 아무것도 하지 못했다 (앱이 횟수로 세지 않는다)
+set -euo pipefail
+# 글의 언어: pocketop-desktop-install 과 같다 (한국어 U+001F 영어)
+case ${POCKETOP_LANG:-} in ko*) ko=1 ;; *) ko='' ;; esac
+t() { if [ -n "$ko" ]; then printf '%s\037%s\n' "$1" "$2"; else printf '%s\n' "$2"; fi; }
+export DEBIAN_FRONTEND=noninteractive
+KWIN=(kwin-common kwin-data kwin-wayland libkwin6)
+MARK=/var/lib/pocketop/desktop-installed
+# 까는 동안에만 있는 표시. 시작할 때 묶여 있던 꾸러미가 적혀 있다: dpkg 가 깔면서 묶음을 풀기 때문에, 끊긴 뒤에도 무엇을 다시 묶을지 여기서 안다.
+# 사람이 스스로 푼 것(apt-mark unhold)은 적히지 않아 풀린 채로 둔다. 앱도 이 파일을 본다 (KwinUpdate.interrupted)
+BUSY=/var/lib/pocketop/kwin-installing
+
+# 적힌 것을 다시 묶고 표시를 지운다. 묶지 못하면 표시가 남아 다음에 다시 한다
+holds() {
+  local -a was; read -ra was < "$BUSY" || true
+  [ ${#was[@]} = 0 ] || apt-mark hold "${was[@]}" > /dev/null || return 1
+  rm -f "$BUSY"
+}
+if [ "${1:-}" = --holds ]; then [ ! -e "$BUSY" ] || holds || exit 75; exit 0; fi
+
+[ $# -gt 0 ] || { echo 'usage: pocketop-kwin-install <deb>...' >&2; exit 2; }
+for deb; do
+  # 이름에 / 가 없으면 apt 가 저장소의 꾸러미 이름으로 읽는다
+  case $deb in /*.deb) ;; *) echo "not an absolute .deb path: $deb" >&2; exit 2 ;; esac
+done
+
+# 깔기 전에 풀어서 돌려 본다: 빠진 라이브러리·심볼이 있으면(사람이 Qt·KDE 를 올렸다) 여기서 끝나고 지금 KWin 이 남는다.
+# 인자에 없는 꾸러미는 지금 깔린 것을 쓴다
+rm -rf /var/tmp/pocketop-kwin.*   # 앞서 끊긴 것이 남긴 것
+try=$(mktemp -d /var/tmp/pocketop-kwin.XXXXXX)
+trap 'rm -rf "$try"' EXIT
+for deb; do dpkg-deb -x "$deb" "$try"; done
+bin=$try/usr/bin/kwin_wayland
+# 깔린 것도 복사본으로 띄운다: 파일 권능이 붙은 프로그램은 LD_LIBRARY_PATH 를 보지 않는다
+[ -x "$bin" ] || { mkdir -p "${bin%/*}"; cp /usr/bin/kwin_wayland "$bin"; }
+if ! out=$(LD_BIND_NOW=1 LD_LIBRARY_PATH=$(printf '%s:' "$try"/usr/lib/*-linux-gnu) QT_QPA_PLATFORM=offscreen timeout 60 "$bin" --version 2>&1); then
+  printf '%s\n' "$out" | tail -5
+  t "이 우분투에서 새 KWin이 뜨지 않아 지금 것을 그대로 둠" "The new KWin does not start on this Ubuntu; keeping the current one"
+  exit 1
+fi
+rm -rf "$try"
+
+# 끊긴 dpkg 를 마저 한다. 잠금은 dpkg 가 기다려 주지 않으므로 여기서 잠깐 기다린다. 1 이면 짝이 덜 풀려 설정하지 못한 것이고 아래에서 다룬다
+for i in {1..10}; do
+  rc=0; LC_ALL=C dpkg --configure -a > "$try.log" 2>&1 || rc=$?
+  grep -q ' lock was locked by ' "$try.log" || break
+  [ "$i" = 10 ] || sleep 2
+done
+cat "$try.log"
+if [ "$rc" != 0 ] && grep -q ' lock was locked by ' "$try.log"; then
+  rm -f "$try.log"
+  t "다른 apt가 실행 중이라 KWin을 바꾸지 못함" "Another apt is running; KWin was not updated"
+  exit 75
+fi
+rm -f "$try.log"
+
+if [ ! -e "$BUSY" ]; then
+  mkdir -p "${BUSY%/*}"
+  dpkg-query -W -f='${db:Status-Want} ${Package}\n' "${KWIN[@]}" 2> /dev/null | awk '$1 == "hold" { printf "%s ", $2 } END { print "" }' > "$BUSY.new"
+  mv "$BUSY.new" "$BUSY"
+fi
+trap 'holds || true' EXIT
+
+# 앞서 끊겨 KWin 꾸러미들의 판이 갈려 있으면 apt 는 무엇도 깔지 않으려 한다. 그때만 dpkg 로 바로 깐다.
+# dpkg 는 풀고 나서야 의존성을 보므로 먼저 묻는다: 다 깔린 뒤의 상태를 사본으로 만들어(이 꾸러미들의 칸을 새 deb 의 것으로) apt 가 성하다고 하는지.
+# 그래도 안 된다면 손대지 않는다. 묻기만 하므로 잠금은 쓰지 않는다 (apt 는 상태 사본의 옆에도 잠금 파일을 만든다)
+if ! apt-get check -o Debug::NoLocking=1 > /dev/null 2>&1; then
+  names=" "; for deb; do names+="$(dpkg-deb -f "$deb" Package) "; done
+  { awk -v names="$names" 'BEGIN { RS = ""; ORS = "\n\n" } { split($0, l, "\n"); if (!index(names, " " substr(l[1], 10) " ")) print }' /var/lib/dpkg/status
+    for deb; do dpkg-deb -f "$deb"; printf 'Status: install ok installed\n\n'; done; } > "$try.status"
+  rc=0; apt-get check -o Debug::NoLocking=1 -o Dir::State::status="$try.status" || rc=$?
+  rm -f "$try.status"
+  [ "$rc" = 0 ] || { t "의존성이 맞지 않아 KWin을 바꾸지 않음" "Unmet dependencies; KWin was not changed"; exit 1; }
+  dpkg -i "$@"
+  # apt 의 훅(60pocketop-glibc)이 돌지 않았다
+  [ ! -x /usr/local/sbin/pocketop-runpath-sync ] || /usr/local/sbin/pocketop-runpath-sync || true
+else
+  # 의존성이 맞지 않거나 다른 꾸러미를 지워야 하면 아무것도 바꾸지 않고 실패한다
+  apt-get install -y --no-remove --no-install-recommends --allow-change-held-packages -o DPkg::Lock::Timeout=60 "$@"
+fi
+# apt 는 이름이 이상한 deb 를 말없이 건너뛰고 0 으로 끝나기도 한다: 정말 깔렸는지 본다
+for deb; do
+  p=$(dpkg-deb -f "$deb" Package) v=$(dpkg-deb -f "$deb" Version)
+  [ "$(dpkg-query -W -f='${db:Status-Status} ${Version}' "$p")" = "installed $v" ] || { t "깔리지 않음: $p $v" "Not installed: $p $v"; exit 1; }
+done
+
+if [ -s "$MARK" ]; then
+  { grep -v '^kwin=' "$MARK" || true; printf 'kwin=%s\n' "$(dpkg-query -W -f='${Version}' kwin-wayland)"; } > "$MARK.new"
+  mv "$MARK.new" "$MARK"
+fi
+t "KWin 갱신 완료: $(dpkg-query -W -f='${Version}' libkwin6)" "KWin updated: $(dpkg-query -W -f='${Version}' libkwin6)"

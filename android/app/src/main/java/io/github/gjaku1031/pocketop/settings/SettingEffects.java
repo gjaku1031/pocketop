@@ -38,6 +38,12 @@ public final class SettingEffects {
         void wirelessAutoOff();
         /** 업데이트 채널이 바뀌었다 ({@link PocketopSettings#UPDATE_CHANNEL}): 알던 새 버전을 버리고 새 채널을 확인한다 */
         void updateChannel();
+        /** 우분투에서 폰 파일 쓰기가 바뀌었다 ({@link PocketopSettings#PHONE_FILES}): 껐으면 안드로이드의 저장소 권한을 내려놓는다 */
+        void phoneFiles();
+        /** 영상 하드웨어 해독이 바뀌었다 ({@link PocketopSettings#VIDEO_DECODE}): 부품을 받아 놓거나 지운다 */
+        void videoDecode();
+        /** 폰 화면 저절로 끄기가 바뀌었다 ({@link PocketopSettings#PHONE_SCREEN_OFF}): 지금부터 센다 */
+        void phoneScreenOff();
     }
 
     /** 화면(PocketopActivity)이 떠 있으면 하는 일. 각자 저장된 값을 읽는다 */
@@ -54,7 +60,7 @@ public final class SettingEffects {
         void look();
         /** 한/영 바꾸기 키가 바뀌었다 ({@link PocketopSettings#HANGUL_TOGGLE}): 저장된 값을 읽어 반영한다 */
         void hangulToggle();
-        /** 폰 화면의 색·글꼴·배경 그림 */
+        /** 폰 화면의 배경색이 바뀌었다 ({@link PocketopSettings#PHONE_COLOR}): 저장된 값을 읽어 반영한다 */
         void pocketopLook();
         /** 앱 언어가 바뀌었다 ({@link PocketopSettings#LANGUAGE}): 화면의 글을 다시 쓴다 */
         void language();
@@ -89,14 +95,15 @@ public final class SettingEffects {
         row(PocketopSettings.CAMERA_FACING,       Apps::camera,          null);
         row(PocketopSettings.CAMERA_ORIENTATION,  Apps::camera,          null);
         row(PocketopSettings.PHONE_COLOR,          null,                  Screen::pocketopLook);
-        row(PocketopSettings.PHONE_COLORS,         null,                  Screen::pocketopLook);
-        row(PocketopSettings.PHONE_FONT,           null,                  Screen::pocketopLook);
         row(PocketopSettings.LANGUAGE,            Apps::language,        Screen::language);
         row(PocketopSettings.DEVELOPER,           Apps::developer,       null);
         row(PocketopSettings.WIRELESS_USE,        Apps::wirelessUse,     null);
         row(PocketopSettings.SHELL_INPUT,         Apps::shellInput,      null);
+        row(PocketopSettings.PHONE_FILES,         Apps::phoneFiles,      null);   // 켠 것은 우분투의 프로그램을 띄울 때 읽는다
+        row(PocketopSettings.VIDEO_DECODE,        Apps::videoDecode,     null);   // 데스크톱은 다음에 뜰 때 읽는다
         row(PocketopSettings.WIRELESS_AUTO_OFF,   Apps::wirelessAutoOff, null);
         row(PocketopSettings.UPDATE_CHANNEL,      Apps::updateChannel,   null);
+        row(PocketopSettings.PHONE_SCREEN_OFF,    Apps::phoneScreenOff,  null);
         row(PocketopSettings.AUTO_START,          null,                  null);   // 폰을 켤 때·감시 작업이 돌 때 읽는다
         row(PocketopSettings.HOME_TILES,          null,                  null);
         row(PocketopSettings.DESKTOP_PAGE_TILES,  null,                  null);

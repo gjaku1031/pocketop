@@ -66,6 +66,39 @@ class StreamKeysTest {
     }
 
     @Test
+    void PrtSc_는_Windows_의_PrtSc_로() {
+        assertEquals(0x2C, vk(KeyEvent.KEYCODE_SYSRQ), "VK_SNAPSHOT (전에는 Windows 에 없는 154 였다)");
+        assertEquals(0x2C, vk(KeyEvent.KEYCODE_SCREENSHOT));
+        assertEquals(0x2A, vk(KeyEvent.KEYCODE_PRINT), "VK_PRINT");
+    }
+
+    @Test
+    void F13_부터_F24_까지() {
+        assertEquals(0x7C, vk(KeyEvent.KEYCODE_F13));
+        assertEquals(0x87, vk(KeyEvent.KEYCODE_F24));
+    }
+
+    @Test
+    void 더하기_키는_Shift_를_더해_보낸다() {
+        assertEquals(0xBB, vk(KeyEvent.KEYCODE_PLUS), "VK_OEM_PLUS (=/+ 키)");
+        assertEquals(StreamInput.MOD_SHIFT, keys.modifiers(KeyEvent.KEYCODE_PLUS, -1, 0));
+        assertEquals(StreamInput.MOD_SHIFT | StreamInput.MOD_CTRL, keys.modifiers(KeyEvent.KEYCODE_PLUS, -1, StreamInput.MOD_CTRL));
+        assertEquals(0, keys.modifiers(KeyEvent.KEYCODE_EQUALS, -1, 0), "= 키는 그대로");
+        assertEquals(0, keys.modifiers(KeyEvent.KEYCODE_NUMPAD_ADD, -1, 0), "숫자판의 + 는 제 키가 있다");
+    }
+
+    @Test
+    void 제조사_키보드가_아주_큰_키_번호를_알려도_표를_만든다() {
+        // 본가 #1635·#1612: 덧붙인 키를 745 로 알리는 키보드가 붙어 있으면 스트림을 시작하다 죽었다
+        int max = 340;
+        int[] table = KeyboardTranslator.pocketopQwertyTable(max, at ->
+                at == KeyEvent.KEYCODE_Q ? KeyEvent.KEYCODE_A : at == 300 ? 745 : at == 301 ? max + 1 : at == 302 ? -5 : at == max ? max : KeyEvent.KEYCODE_UNKNOWN);
+        assertEquals(KeyEvent.KEYCODE_Q, KeyboardTranslator.pocketopQwertyKeyCode(table, KeyEvent.KEYCODE_A), "아는 키는 그대로 찾는다");
+        assertEquals(max, KeyboardTranslator.pocketopQwertyKeyCode(table, max));
+        for (int odd : new int[]{745, max + 1, -5}) assertEquals(KeyEvent.KEYCODE_UNKNOWN, KeyboardTranslator.pocketopQwertyKeyCode(table, odd), "키 " + odd);
+    }
+
+    @Test
     void PC_로_보내는_값은_가상_키에_상류의_윗바이트_0x80_을_붙인_것이다() {
         // 상류 KeyboardTranslator.translate 가 돌려주는 형식 (KEY_PREFIX). PC(Apollo)는 아랫바이트만 본다
         assertEquals((short) 0x8041, StreamKeys.wire(0x41));

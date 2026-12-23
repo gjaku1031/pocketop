@@ -13,7 +13,6 @@ usage: tools/ci/guest-program-check.py [저장소 폴더 (기본 이 저장소)]
        tools/ci/guest-program-check.py --selftest                      위반 예시에서 실패하는지 (임시 폴더)
 """
 import contextlib
-import importlib.util
 import io
 import os
 import re
@@ -22,9 +21,7 @@ import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.dont_write_bytecode = True
-spec = importlib.util.spec_from_file_location("process_check", os.path.join(HERE, "process-check.py"))
-pc = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(pc)
+from java_source import SRC, java_files, strip  # noqa: E402
 
 ELF = {"/usr/bin/bash", "/usr/bin/env", "/usr/bin/python3", "/usr/bin/ssh", "/usr/bin/tar", "/usr/bin/zstd"}
 # 메서드 참조(LinuxRuntime::process)와 정적 import 도 잡는다: 무엇을 띄우는지 안 보인다
@@ -34,9 +31,9 @@ FIRST = re.compile(r'\s*"([^"\\]*)"\s*[,)]')
 
 def check(root):
     bad, calls = [], 0
-    for path in sorted(pc.java_files(root)):
+    for path in sorted(java_files(root)):
         raw = open(path, encoding="utf-8").read()
-        for m in CALL.finditer(pc.strip(raw)):   # strip 은 자리를 지킨다: 찾은 자리로 원문의 인자를 읽는다
+        for m in CALL.finditer(strip(raw)):   # strip 은 자리를 지킨다: 찾은 자리로 원문의 인자를 읽는다
             calls += 1
             first = m.group(1) and FIRST.match(raw, m.end())
             if not first or first.group(1) not in ELF:
@@ -55,7 +52,7 @@ def check(root):
 
 def selftest():
     with tempfile.TemporaryDirectory() as t:
-        d = os.path.join(t, pc.SRC, "io/github/gjaku1031/pocketop")
+        d = os.path.join(t, SRC, "io/github/gjaku1031/pocketop")
         os.makedirs(d)
 
         def run(body):

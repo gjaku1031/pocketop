@@ -23,14 +23,44 @@ Chromium 계열은 `--no-sandbox` 로 뜨면 창 위에 지원되지 않는 명�
 
    브라우저를 모두 닫았다가 다시 열어야 듣는다 (`chrome://policy` 에 보이면 된 것이다). Chrome 에서 이 길로 경고 줄이 사라지는 것을 실기에서 확인했다 (12-20).
 
-0.6.0 전에는 공식 확장(`chrome`, 뒤의 `starter`)이 1번처럼 홈의 실행 항목에 `--no-sandbox --test-type` 을 적어 두었다. 확장을 없앤 뒤로는 사람이 고친다.
-
 ## snap 은 돌지 않는다
 
 게스트에는 systemd 가 없고 우분투가 앱 안의 chroot 로 돈다. snap 은 snapd 데몬(systemd 로 뜬다)과 squashfs 묶음 붙이기가 있어야 해서 게스트에서 돌지 않는다. 그래서 데스크탑을 깔 때 snapd 를 빼고 다시 들어오지 않게 apt 에 막아 둔다 (결정 104, `removed_apps.py`).
 
 - 우분투의 `firefox`·`chromium-browser` 같은 꾸러미는 snap 으로 옮겨 가는 빈 꾸러미라 깔리지 않는다. 만든 곳의 apt 저장소나 `.deb` 로 깐다 (예: Google 의 Chrome `.deb`, Mozilla 의 apt 저장소).
-- Flatpak 이나 AppImage 는 따로 확인하지 않았다.
+- Flatpak 은 따로 확인하지 않았다.
+
+## AppImage 열기
+
+내려받은 `.AppImage` 를 파일 관리자(Dolphin)에서 두 번 누르면 실행할지 묻고 연다. 실행 권한을 켜거나 FUSE 를 깔 필요가 없다 ([ADR-0077](adr/0077-appimage-unpacked-once.md)).
+
+- **arm64(aarch64)용** 을 받는다. x86_64 용과 오래된 1형은 이유를 말하고 열지 않는다.
+- '메뉴에 넣고 실행' 을 고르면 KDE 메뉴에 들어온다. 새 버전을 같은 이름으로 덮어 받았으면 그 파일을 열어 다시 '메뉴에 넣고 실행' 을 고르면 메뉴의 것이 새 버전으로 바뀐다. '실행' 만 고르면 메뉴의 것은 그대로다. 프로그램 안의 스스로 업데이트는 되지 않는다.
+- 메뉴에서 빼기: 메뉴 항목의 오른쪽 단추 › '메뉴에서 제거', 또는 `pocketop appimage list` 로 id 를 보고 `pocketop appimage remove <id>`. AppImage 파일과 프로그램의 설정은 남는다. AppImage 파일을 이미 지웠으면 푼 것이 유일한 사본이다: 창이 그렇다고 말하고, 명령은 폰에서 허용을 받는다.
+- 터미널에서 `./프로그램.AppImage` 로 바로 돌리는 것은 되지 않는다. `xdg-open 프로그램.AppImage` 나 `pocketop appimage open ~/Downloads/프로그램.AppImage` 로 연다.
+- 뜨자마자 끝났다는 창이 나오면 창에 적힌 명령(`/usr/local/bin/pocketop-appimage run <id>`)을 터미널에서 돌려 이유를 본다. 게스트는 root 라 Chromium·Electron 계열은 `--no-sandbox` 가 있어야 한다: 메뉴 항목의 `Exec=` 줄에서 id 바로 뒤에 적으면 프로그램에 넘어간다.
+- 푼 것은 `~/.local/share/pocketop/appimages` 에 있다.
+
+## 영상 해독
+
+우분투의 프로그램은 영상을 CPU 로 푼다. 설정 › 우분투 › '우분투 영상 하드웨어 해독' 을 켜면 폰의 해독 칩으로 풀 수 있다 ([ADR-0085](adr/0085-guest-video-decode.md)). 기본은 꺼져 있고, 확인한 폰(지금은 갤럭시 S24 Ultra SM-S928N)에서만 켜진다. 데스크톱을 다시 열 때부터 듣는다. 명령으로는 `pocketop settings set videoDecode on`, 지금 상태는 `pocketop video-decode status`.
+
+Chrome 계열 브라우저는 따로 할 일이 없다. 실행 옵션 없이 해독 칩을 쓰고, 색은 드라이버가 맞춘다 ([F-183](FINDINGS.md#f-183)).
+
+- 색이 틀릴 수 있는 것: H.264 와 HEVC 는 드라이버가 영상의 색 표시를 볼 수 없어 세로 720줄 이상이면 BT.709 제한 범위로 본다. 그래서 720줄 이상인데 BT.601 이거나 전범위(full range)인 영상, 720줄이 안 되는데 BT.709 인 영상은 색이 조금 틀리다. VP9 와 AV1 은 영상에 적힌 대로 맞춘다.
+- 그런 영상 가운데 전범위인 것과 720줄이 안 되는 BT.709 는 아래 옵션 둘을 넣으면 맞는 쪽에 가까워진다. 대신 BT.601 영상은 모두 틀리게 나온다. 전에 넣어 둔 옵션은 그대로 두어도 된다.
+
+  ```
+  --hardware-video-device-path=/dev/dri/renderD128 --disable-features=AcceleratedVideoDecodeLinuxZeroCopyGL
+  ```
+
+  적는 자리는 위의 `--test-type` 과 같다: 홈에 베낀 실행 항목의 `Exec=` 줄마다. 이미 `--disable-features=` 가 있으면 쉼표로 이어 하나로 적는다 (둘이면 뒤의 것만 듣는다). 앞으로의 Chrome 에서는 둘째 옵션이 없어진다.
+- 브라우저를 Vulkan 으로 그리게 하는 옵션(`--use-angle=vulkan` 등)을 직접 넣었으면 BT.709 영상(보통의 HD 영상)의 색이 틀리게 나올 수 있다. 그 옵션을 빼거나 아래처럼 해독 칩을 끈다.
+- 해독 칩을 쓰지 않으려면 스위치를 끄거나, 브라우저의 실행 줄에 `--disable-accelerated-video-decode` 를 넣는다.
+- 확인: 영상을 틀고 개발자 도구의 Media 칸에 `VaapiVideoDecoder` 가 보이면 하드웨어, `FFmpegVideoDecoder`·`VpxVideoDecoder`·`Dav1dVideoDecoder` 면 CPU 다.
+- H.264·HEVC·VP9·AV1 의 4K(4096x2304)까지. S24U 의 Chrome 158 에서 1080p60 을 재생할 때 쓴 CPU(코어 수, 안드로이드의 해독 서비스까지)는 끔 → 켬으로 H.264 0.95 → 0.91, VP9 1.17 → 0.94, AV1 1.14 → 0.94 다. 색을 맞추기 전의 부품으로 잰 값이다. 지금 부품으로는 Chrome 과 해독 데몬만 세어 한 번 쟀다: H.264 1.00 → 0.54, VP9 0.84 → 0.55, AV1 0.74 → 0.59. 켬에는 안드로이드 해독 서비스의 몫(전에 잰 것은 0.11~0.13)이 더 들고, 영상과 재는 방법이 달라 앞의 값과 바로 견줄 수 없다. 배터리와 발열은 재지 않았다.
+- 하드웨어가 안 되면 CPU 로 이어진다. 재생 중에 그렇게 되면 1~5초 멈췄다 이어지고, H.264 는 그 영상이 끝날 때까지 일부 장면이 되풀이될 수 있다. 해독 데몬이 죽어 있는 동안은 그림이 멈춘 채 재생 시간만 가고, 30초 안에 돌아오지 않으면 영상이 오류로 끝난다: 새로고침하면 CPU 로 나온다.
+- 다른 프로그램(mpv 등)도 VA-API 를 켜면 이 드라이버를 쓴다. Chrome 과 ffmpeg 밖에는 확인하지 않았다.
 
 ## Wine 으로 Windows 프로그램 깔기
 
@@ -42,6 +72,6 @@ Wine 은 데스크탑을 깔 때 함께 깔린다 (결정 129). 윈도우 폴더
 4. 설치 프로그램이 만든 바로가기는 KDE 메뉴에 들어온다. 다음부터는 메뉴에서 연다. 파일 연결(`.txt` 를 메모장으로 여는 것 등)은 만들지 않는다.
 5. 지우기: `wine uninstaller` 에서 고른다. 윈도우 폴더를 통째로 새로 하려면 `rm -rf ~/.wine` 뒤 다시 띄운다 (깐 프로그램이 모두 지워진다).
 
-- Wine 의 설정은 `winecfg`. 창이 그려지지 않거나 깨지면 `POCKETOP_WINE_GPU=0 wine …` 으로 CPU 그리기를 해 본다 (기본은 GPU).
+- Wine 의 설정은 `winecfg`. 창이 그려지지 않거나 깨지면 `POCKETOP_WINE_GPU=0 wine …` 으로 CPU 그리기를 해 본다 (기본은 GPU). D3D11 로 그리는 Qt 6 프로그램은 CPU 로는 아예 뜨지 않을 수 있다 (`Failed to initialize graphics backend for D3D11`): 그때는 기본대로 둔다.
 - Wine 은 `QT_*`·`VK_*` 처럼 일부 환경 변수를 Windows 프로그램에 넘기지 않는다. 넘기려면 이름 앞에 `WINE` 을 붙인다 (예: `WINEQT_QUICK_BACKEND=software wine …`, Wine 이 `WINE` 을 떼고 넘긴다). 늘 걸려면 `wine reg add 'HKCU\Environment' /v 이름 /t REG_SZ /d 값 /f`.
 - 안 되는 프로그램도 있다. 알려진 것은 [FINDINGS 의 Wine 절](FINDINGS.md#wine)에 있다. 0.6.0 전에 확장으로 깐 Windows 프로그램은 프로그램마다의 옛 폴더를 옮기지 않으므로 `~/.wine` 에 다시 깐다.

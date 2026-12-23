@@ -1,19 +1,12 @@
 #!/bin/bash
 # ghostty 의 쓰기 칸이 두 배가 아니라 네 배로 늘게 훅이 고치는지 시험 (pocketop/ghostty-pool.c, patches/pocketop-60-ghostty-pool.patch).
-# pidfd-test.sh 처럼 임시 rootfs 에서 앱이 게스트를 띄우는 방식대로 돌린다. 진짜 ghostty 를 주면 네 자리가 메모리에서 바뀌었는지도 본다.
+# 임시 rootfs 에서 앱이 게스트를 띄우는 방식대로 돌린다. 진짜 ghostty 를 주면 네 자리가 메모리에서 바뀌었는지도 본다.
 # usage: tools/hook-build/test/ghostty-pool-test.sh <libddnatv-hook.so> [ghostty]   (aarch64 리눅스, gcc. 둘째 것은 gdb 와 ghostty 의 라이브러리도)
 set -euo pipefail
-hook=$(realpath "${1:?libddnatv-hook.so}")
+# shellcheck source=tools/hook-build/test/rootfs.sh
+. "$(dirname "$0")/rootfs.sh"
 real=${2:-}
-here=$(cd "$(dirname "$0")" && pwd)
-[ "$(uname -m)" = aarch64 ] || { echo "aarch64 리눅스에서만 돈다 (지금: $(uname -m))" >&2; exit 1; }
-
-t=$(mktemp -d); trap 'rm -rf "$t"' EXIT
-root=$t/root; lib=$root/usr/lib/aarch64-linux-gnu
-mkdir -p "$lib" "$root/usr/bin" "$root/tmp"
-ln -s usr/lib "$root/lib"; ln -s usr/bin "$root/bin"
-cp -L /lib/ld-linux-aarch64.so.1 /lib/aarch64-linux-gnu/libc.so.6 "$lib/"
-cp "$hook" "$root/usr/lib/libddnatv-hook.so"
+make_root
 # build <폴더> <꾸러미에 적힌 판, 비면 안 적음> [gcc 인자…] : 그 폴더의 ghostty
 build() {
   local dir=$1 ver=$2; shift 2
@@ -56,13 +49,11 @@ int main(int c, char **v) {
 C
 gcc -O2 -static -o "$t/deny" "$t/deny.c"
 
-fail=0
 # check <이름> <게스트 경로> <표준 출력> <오류 출력에 있어야 할 글, 비면 조용해야 한다> [앞에 붙일 명령…]
 check() {
   local name=$1 prog=$2 want=$3 warn=$4 out err rc=0 ok=1; shift 4
-  out=$(env -i PATH=/usr/bin:/bin HOME=/root TMPDIR=/tmp DDNATV_ROOT="$root" DDNATV_REAL_EXE="$root$prog" \
-    LD_PRELOAD="$root/usr/lib/libddnatv-hook.so" GLIBC_TUNABLES=glibc.pthread.rseq=0 \
-    "$@" "$lib/ld-linux-aarch64.so.1" --library-path "$lib" --argv0 "${prog##*/}" "$root$prog" 2>"$t/err") || rc=$?
+  local wrap=("$@")
+  out=$(in_guest "$prog" 2>"$t/err") || rc=$?
   err=$(cat "$t/err")
   [ "$rc" = 0 ] && [ "$out" = "$want" ] || ok=0
   if [ -z "$warn" ]; then [ -z "$err" ] || ok=0; else [[ $err == *"$warn"* && $err != *$'\n'* ]] || ok=0; fi
@@ -103,5 +94,4 @@ P
   if [ "$n" = 4 ] && [ "$got" = 4 ]; then echo "ok   진짜 ghostty 의 네 자리 ($(tr '\n' ' ' < "$t/sites"))"
   else echo "FAIL 진짜 ghostty: 파일의 자리 $n, 바뀐 자리 $got"; tail -5 "$t/gdb.out" | sed 's/^/     | /'; fail=1; fi
 fi
-if [ "$fail" != 0 ]; then echo "ghostty-pool-test: 실패" >&2; exit 1; fi
-echo "ghostty-pool-test: 모두 통과"
+finish

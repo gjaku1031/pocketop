@@ -1,0 +1,145 @@
+From 5b20548dcb8e26ecfd091104a0f531830e6399af Mon Sep 17 00:00:00 2001
+From: Xaver Hugl
+Date: Mon, 16 Mar 2026 19:19:08 +0100
+Subject: [PATCH] backends/wayland: prevent direct scanout from leaking buffers
+
+WaylandBackend::importBuffer locks the buffer, expecting that it will be set and
+committed on a surface. The compositor may however instead do
+1. importScanoutBuffer -> sets buffer A on the surface
+2. begin/endFrame -> sets buffer B on the surface
+3. present -> commits the surface
+
+In this case, buffer A will be leaked, as the host compositor will never send a
+release event for it. To fix it, only import the buffer to the host compositor
+in step 3, instead of doing it immediately in step 1.
+---
+ src/backends/wayland/wayland_egl_backend.cpp   |  8 ++------
+ src/backends/wayland/wayland_layer.cpp         | 18 +++++++++++++-----
+ src/backends/wayland/wayland_layer.h           |  5 ++++-
+ .../wayland/wayland_qpainter_backend.cpp       |  2 +-
+ 4 files changed, 20 insertions(+), 13 deletions(-)
+
+diff --git a/src/backends/wayland/wayland_egl_backend.cpp b/src/backends/wayland/wayland_egl_backend.cpp
+index 3990234580e..f843db1242c 100644
+--- a/src/backends/wayland/wayland_egl_backend.cpp
++++ b/src/backends/wayland/wayland_egl_backend.cpp
+@@ -106,7 +106,7 @@ bool WaylandEglLayer::doEndFrame(const Region &renderedDeviceRegion, const Regio
+     glFlush();
+     EGLNativeFence releaseFence{m_backend->eglDisplayObject()};
+ 
+-    setBuffer(m_backend->backend()->importBuffer(m_buffer->buffer()), damagedDeviceRegion);
++    setBuffer(m_buffer->buffer(), damagedDeviceRegion);
+     m_swapchain->release(m_buffer, releaseFence.takeFileDescriptor());
+ 
+     m_damageJournal.add(damagedDeviceRegion);
+@@ -118,11 +118,7 @@ bool WaylandEglLayer::importScanoutBuffer(GraphicsBuffer *buffer, const std::sha
+     if (!test()) {
+         return false;
+     }
+-    auto presentationBuffer = m_backend->backend()->importBuffer(buffer);
+-    if (!presentationBuffer) {
+-        return false;
+-    }
+-    setBuffer(presentationBuffer, Region::infinite());
++    setBuffer(buffer, Region::infinite());
+     return true;
+ }
+ 
+diff --git a/src/backends/wayland/wayland_layer.cpp b/src/backends/wayland/wayland_layer.cpp
+index fc53d5e3ddd..ca8f4d8a43a 100644
+--- a/src/backends/wayland/wayland_layer.cpp
++++ b/src/backends/wayland/wayland_layer.cpp
+@@ -77,19 +77,21 @@ bool WaylandLayer::test() const
+     return true;
+ }
+ 
+-void WaylandLayer::setBuffer(wl_buffer *buffer, const Region &deviceDamagedRegion)
++void WaylandLayer::setBuffer(GraphicsBuffer *buffer, const Region &deviceDamagedRegion)
+ {
+-    m_surface->attachBuffer(buffer);
+-    m_surface->damageBuffer(QRegion(deviceDamagedRegion));
++    m_pendingBuffer = buffer;
++    m_pendingDamage = deviceDamagedRegion;
+ }
+ 
+ void WaylandLayer::commit(PresentationMode presentationMode)
+ {
+     if (!isEnabled()) {
+-        setBuffer(nullptr, Region{});
++        m_pendingBuffer.reset();
++        m_surface->attachBuffer((wl_buffer *)nullptr);
+         m_surface->commit(KWayland::Client::Surface::CommitFlag::None);
+         return;
+     }
++    WaylandOutput *output = static_cast<WaylandOutput *>(m_output.get());
+     // this is a bit annoying, we need a new Wayland protocol
+     // to do this properly with fractional scaling. Until we
+     // have that, it may cause blurriness in some cases!
+@@ -100,7 +102,7 @@ void WaylandLayer::commit(PresentationMode presentationMode)
+     }
+     m_subSurface->setPosition(logicalTarget.topLeft());
+     if (m_colorSurface && m_color != m_previousColor) {
+-        const auto imageDescription = static_cast<WaylandOutput *>(m_output.get())->backend()->display()->colorManager()->createImageDescription(*m_color);
++        const auto imageDescription = output->backend()->display()->colorManager()->createImageDescription(*m_color);
+         wp_color_management_surface_v1_set_image_description(m_colorSurface, imageDescription, WP_COLOR_MANAGER_V1_RENDER_INTENT_PERCEPTUAL);
+         wp_image_description_v1_destroy(imageDescription);
+         m_previousColor = m_color;
+@@ -112,6 +114,12 @@ void WaylandLayer::commit(PresentationMode presentationMode)
+             wp_tearing_control_v1_set_presentation_hint(m_tearingControl, WP_TEARING_CONTROL_V1_PRESENTATION_HINT_VSYNC);
+         }
+     }
++    if (m_pendingBuffer) {
++        m_surface->attachBuffer(output->backend()->importBuffer(m_pendingBuffer.buffer()));
++        m_surface->damageBuffer(QRegion(m_pendingDamage));
++        // WaylandBackend::importBuffer takes care of the buffers life time from here on
++        m_pendingBuffer.reset();
++    }
+     m_surface->commit(KWayland::Client::Surface::CommitFlag::None);
+ }
+ 
+diff --git a/src/backends/wayland/wayland_layer.h b/src/backends/wayland/wayland_layer.h
+index d823af3ed18..132a0bc954d 100644
+--- a/src/backends/wayland/wayland_layer.h
++++ b/src/backends/wayland/wayland_layer.h
+@@ -7,6 +7,7 @@
+     SPDX-License-Identifier: GPL-2.0-or-later
+ */
+ #pragma once
++#include "core/graphicsbuffer.h"
+ #include "core/outputlayer.h"
+ 
+ namespace KWayland
+@@ -48,7 +49,7 @@ public:
+     ~WaylandLayer() override;
+ 
+     bool test() const;
+-    void setBuffer(wl_buffer *buffer, const Region &deviceDamagedRegion);
++    void setBuffer(GraphicsBuffer *buffer, const Region &deviceDamagedRegion);
+     void commit(PresentationMode presentationMode);
+ 
+     KWayland::Client::Surface *surface() const;
+@@ -63,6 +64,8 @@ protected:
+     wp_fractional_scale_v1 *m_fractionalScale = nullptr;
+     std::unique_ptr<WaylandClient::Viewport> m_viewport;
+     std::shared_ptr<ColorDescription> m_previousColor;
++    GraphicsBufferRef m_pendingBuffer;
++    Region m_pendingDamage;
+ };
+ 
+ }
+diff --git a/src/backends/wayland/wayland_qpainter_backend.cpp b/src/backends/wayland/wayland_qpainter_backend.cpp
+index d8ee17d7ac9..33ed7f2a503 100644
+--- a/src/backends/wayland/wayland_qpainter_backend.cpp
++++ b/src/backends/wayland/wayland_qpainter_backend.cpp
+@@ -65,7 +65,7 @@ bool WaylandQPainterPrimaryLayer::doEndFrame(const Region &renderedDeviceRegion,
+     m_renderTime->end();
+     frame->addRenderTimeQuery(std::move(m_renderTime));
+     m_damageJournal.add(damagedDeviceRegion);
+-    setBuffer(m_waylandOutput->backend()->importBuffer(m_back->buffer()), damagedDeviceRegion);
++    setBuffer(m_back->buffer(), damagedDeviceRegion);
+     m_swapchain->release(m_back);
+     return true;
+ }
+-- 
+GitLab
+

@@ -112,8 +112,9 @@ public final class AndroidBackupPort implements BackupRunner.Port {
             return source(u, Texts.get(R.string.backup_newest));
         }
         File f = io.github.gjaku1031.pocketop.command.GuestPath.hostFile(guestPath);
-        if (!f.isFile()) throw new ShownFailure(Texts.get(R.string.backup_no_file, guestPath));
-        return source(Uri.fromFile(f), guestPath);
+        Uri u = io.github.gjaku1031.pocketop.phonefiles.PhoneStorage.readable(app, f);
+        if (u == null) throw new ShownFailure(Texts.get(R.string.backup_no_file, guestPath));
+        return source(u, guestPath);
     }
 
     /** 메모리에 없으면(프로세스가 다시 떴거나 다른 길로 내보냄) 다운로드/Pocketop 의 가장 최근 Pocketop 백업 */
