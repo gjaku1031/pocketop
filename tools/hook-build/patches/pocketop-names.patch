@@ -6,9 +6,10 @@ Pocketop: 상류에 없는 Pocketop 의 고침 (dns-fix). 새 훅의 이름 찾�
 시험은 test/names-test.sh.
 
 diff --git a/tools/linuxfs/preload/guest_dns.h b/tools/linuxfs/preload/guest_dns.h
+index d04689bac..c45ff5768 100644
 --- a/tools/linuxfs/preload/guest_dns.h
 +++ b/tools/linuxfs/preload/guest_dns.h
-@@ -49,7 +49,9 @@
+@@ -49,7 +49,9 @@ static int dd_guest_dns_lookup(const char *root, const char *name, struct guest_
      if (len < 0 || len >= (int)sizeof(addr.sun_path)) return DNS_RETRY;
      int fd = socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0);
      if (fd < 0) return DNS_RETRY;
@@ -20,9 +21,10 @@ diff --git a/tools/linuxfs/preload/guest_dns.h b/tools/linuxfs/preload/guest_dns
      setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &timeout, sizeof(timeout));
      int result = DNS_RETRY;
 diff --git a/tools/nativeguest/hook/net.c b/tools/nativeguest/hook/net.c
+index 888dd91e4..1a84d5c85 100644
 --- a/tools/nativeguest/hook/net.c
 +++ b/tools/nativeguest/hook/net.c
-@@ -573,6 +573,7 @@
+@@ -631,6 +631,7 @@ static void restore_dns_source(int fd, struct sockaddr *addr, socklen_t cap, soc
  // for both address families, with the actual socket path inside the selected rootfs.
  #include <nss.h>
  #include "../../linuxfs/preload/guest_dns.h"
@@ -30,7 +32,7 @@ diff --git a/tools/nativeguest/hook/net.c b/tools/nativeguest/hook/net.c
  
  static pthread_mutex_t g_hosts_nss_mutex = PTHREAD_MUTEX_INITIALIZER;
  static int g_hosts_nss_overridden = 0;
-@@ -669,7 +670,9 @@
+@@ -727,7 +728,9 @@ static int lookup_guest_hosts(const char *name, int family_filter,
  static int dns_lookup(const char *name, struct guest_dns_address *out, int *count) {
      // The actual socket path is already translated, so bypass the native connect hook.
      int (*real_connect)(int, const struct sockaddr *, socklen_t) = dlsym(RTLD_NEXT, "connect");

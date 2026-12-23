@@ -52,14 +52,25 @@ static void dcwd_fix_pwd(void) {
     setenv("PWD", path, 1);
 }
 
+// 상류 fileops.c 의 것 (#4756): 안드로이드는 앱 프로세스마다 마운트 이름 공간이 따로라, 다른 게스트 프로세스가 연 폴더를 넘겨받아
+// 들어가면 커널이 "(unreachable)…" 로 답한다. 그때 바인드까지 바꾼 이름과 그 길이를, 아니면 0 을 준다
+static size_t cwd_of_other_namespace(char *out, size_t outsz);
+
 // getcwd() 의 본체. 크기는 게스트 경로로 따진다: 커널에 줄 버퍼를 따로 두어, 게스트 경로만 들어가는 크기여도 된다
 static char *dcwd_get(char *buf, size_t size, char *(*orig_getcwd)(char *, size_t)) {
     char path[PATH_MAX];
     if (!orig_getcwd) return NULL;
-    // 폴더가 지워졌거나 PATH_MAX 보다 깊으면 glibc 가 답하게 둔다
-    if ((buf && size == 0) || !orig_getcwd(path, sizeof(path))) return orig_getcwd(buf, size);
+    if (buf && size == 0) return orig_getcwd(buf, size);
     init_ddnatv_hook();
-    dcwd_to_guest(path);
+    int saved = errno;
+    if (cwd_of_other_namespace(path, sizeof(path))) {
+        if (!g_main_is_bun) dcwd_strip_root(path);
+    } else {
+        // 폴더가 지워졌거나 PATH_MAX 보다 깊으면 glibc 가 답하게 둔다
+        if (!orig_getcwd(path, sizeof(path))) return orig_getcwd(buf, size);
+        dcwd_to_guest(path);
+    }
+    errno = saved;
     size_t need = strlen(path) + 1;
     if (size && size < need) {
         errno = ERANGE;

@@ -1,4 +1,6 @@
-// Pocketop 이 고친 파일 (Apache-2.0, 원본은 Cortex 1.30.9 의 tests/go/far/far.S): 첫 줄의 프로그램 이름을 뺐다.
+// Pocketop 이 고친 파일 (Apache-2.0, 원본은 Cortex 1.30.9 의 tests/go/far/far.S): 첫 줄의 프로그램 이름을 뺐고, 진짜 프로그램처럼
+// 빌드 정보를 .go.buildinfo 섹션에 두고 Go 것이 아닌 노트 하나(.note.standin)를 넣었다. 상류의 훅은 그 섹션으로 Go 를 알아보고
+// (DroidDeck#4706), 빈칸이 모자라면 노트의 프로그램 머리를 빌려 쓴다.
 // near.ld 로 링크하면 150 MB 가 빠진 작은 것이 된다 (gosys-far-test.sh).
 //
 // A stand-in for a Go program too big for a branch to reach the code the hook adds to it (Cortex#112:
@@ -90,12 +92,25 @@ Syscall6:
     ret
 
     .section .text.pad, "ax"
-    .skip 0x9600000
+#ifndef PAD
+#define PAD 0x9600000
+#endif
+#if PAD // near.ld 는 0 으로 링크한다
+    .skip PAD
+#endif
 
-    .data
+    .section .note.standin, "a", %note
+    .balign 4
+    .long 8, 8, 1
+    .asciz "standin"
+    .quad 0x1122334455667788
+
+    .section .go.buildinfo, "aw"
     .balign 16
     .ascii "\xff Go buildinf:"
     .byte 8, 2
+
+    .data
     .balign 16
 path:
     .asciz "/etc/os-release"

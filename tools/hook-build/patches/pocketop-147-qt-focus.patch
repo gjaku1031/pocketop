@@ -4,13 +4,13 @@ Pocketop: 상류에 없는 Pocketop 의 고침. Qt 프로그램이 제 창의 �
 시험은 test/qt-focus-test.sh.
 
 diff --git a/tools/nativeguest/ddnatv-hook.c b/tools/nativeguest/ddnatv-hook.c
-index 8b7637f1a..6655a0cd0 100644
+index ee4ec0639..600e94ea3 100644
 --- a/tools/nativeguest/ddnatv-hook.c
 +++ b/tools/nativeguest/ddnatv-hook.c
 @@ -93,5 +93,6 @@
+ #include "hook/exec.c"
  #include "hook/net.c"
  #include "hook/sockets.c"
- #include "hook/pocketop/qt-vfork.c" // Pocketop: 옛 커널에서 Qt 가 vfork 를 쓰지 않게
 +#include "hook/pocketop/qt-focus.c" // Pocketop: Qt 가 줄에 있는 포커스 사건과 견주게
  #include "hook/sysv_shm.c"
  #include "hook/posix_shm.c"

@@ -19,7 +19,7 @@
 
 // 상류의 gosys_abi.h 가운데 쓰는 것
 struct hdr { char magic[8]; uint32_t version, flags; int64_t scratch_rel; uint32_t root_len, ldso_len, hook_len, libs_len, runner_len, reserved; char root[448]; };
-enum { THUNKS = 0xb30, SCRATCH = 1024 + 64 * 32768, TRAILER = 64, UPSTREAM_SIZE = 9216 };
+enum { THUNKS = 0xb30, SCRATCH = 1024 + 64 * 32768, TRAILER = 64, MOST = 10240 };
 
 typedef long (*entry_fn)(long, long, long, long, long, long, long, long);
 static entry_fn entry;
@@ -56,7 +56,7 @@ static void load(const char *so) {
     while (off < size && *(uint32_t *)(at + off) == 0) off += 4;
     entry = (entry_fn)(at + off);
     printf("     (넣는 코드 %zu바이트, 판 %u)\n", size, h->version);
-    if (size > UPSTREAM_SIZE) { puts("FAIL 상류의 것보다 크다"); bad = 1; }
+    if (size > MOST) { puts("FAIL 너무 크다 (커질수록 빈칸이 모자란 Go 프로그램이 는다)"); bad = 1; }
 }
 
 static const char *say(long r) { return r >= 0 ? "ok" : strerrorname_np((int)-r); }

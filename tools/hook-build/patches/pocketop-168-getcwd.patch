@@ -3,13 +3,14 @@ Pocketop: 상류에 없는 Pocketop 의 고침. getcwd 가 폰의 긴 경로 대
 코드와 까닭은 tools/hook-build/pocketop/getcwd.c 에 있고 build-hook.sh 가 hook/pocketop/getcwd.c 로 넣는다. 이 패치는 부르는 줄만 단다.
 Bun 실행 파일인지는 rawsys.c(pocketop-rawsys.patch)가 알려 준다. 시험은 test/getcwd-test.sh.
 상류 DroidDeck#3481 (5f129fb4d) 이 getcwd(NULL, …) 의 바인드 경로를 고쳤지만 rootfs 앞부분은 여전히 떼지 않는다. dcwd_get 이 그 일까지 하므로 상류의 세 줄을 대신한다.
+상류 #4756 (다른 이름 공간에서 연 폴더)은 상류의 함수를 dcwd_get 이 먼저 부르고, 그 답도 게스트 경로로 바꾼다.
 상류 #3734 는 /proc/self/cwd 를 getcwd 와 같은 꼴(긴 경로)로 답하게 바꿨다. 우리 getcwd 는 게스트 경로이므로 그것도 게스트 경로로 둔다 (Bun 만 긴 경로).
 
 diff --git a/tools/nativeguest/ddnatv-hook.c b/tools/nativeguest/ddnatv-hook.c
-index ea9bb99b0..f0ab0da40 100644
+index 2a8a3ef11..7d160c36b 100644
 --- a/tools/nativeguest/ddnatv-hook.c
 +++ b/tools/nativeguest/ddnatv-hook.c
-@@ -80,6 +80,7 @@ _Static_assert(GOSYS_BLOB_SIZE <= 9216, "Pocketop: larger than upstream's, some
+@@ -81,6 +81,7 @@ _Static_assert(GOSYS_BLOB_SIZE <= 10240, "Pocketop: the larger it is, the more G
  #include "hook/files.c"
  #include "hook/watches.c"
  #include "hook/pocketop/long-sock.c" // Pocketop: 긴 유닉스 소켓 이름도 제자리에 파일로 있게 한다
@@ -18,13 +19,25 @@ index ea9bb99b0..f0ab0da40 100644
  #include "hook/identity.c"
  #include "hook/kept.c"
 diff --git a/tools/nativeguest/hook/fileops.c b/tools/nativeguest/hook/fileops.c
-index d2248110a..486b5e08a 100644
+index fb0baaea7..600190971 100644
 --- a/tools/nativeguest/hook/fileops.c
 +++ b/tools/nativeguest/hook/fileops.c
-@@ -755,10 +755,7 @@ int fchdir(int fd) {
+@@ -785,22 +785,7 @@ static size_t cwd_of_other_namespace(char *out, size_t outsz) {
  char *getcwd(char *buf, size_t size) {
      static char *(*orig_getcwd)(char *, size_t) = NULL;
      if (!orig_getcwd) orig_getcwd = (char *(*)(char *, size_t))dlsym(RTLD_NEXT, "getcwd");
+-    char other[PATH_MAX];
+-    int saved = errno;
+-    size_t len = buf && !size ? 0 : cwd_of_other_namespace(other, sizeof(other));
+-    errno = saved;
+-    if (len) {
+-        if (size && len >= size) {
+-            errno = ERANGE;
+-            return NULL;
+-        }
+-        if (!buf && !(buf = malloc(size ? size : len + 1))) return NULL;
+-        return memcpy(buf, other, len + 1);
+-    }
 -    char *res = orig_getcwd ? orig_getcwd(buf, size) : NULL;
 -    if (res && !buf) return guest_path_of_allocated_mount_source(res);
 -    if (res) guest_path_of_mount_source(res, strlen(res), size, NULL);
@@ -34,10 +47,10 @@ index d2248110a..486b5e08a 100644
  
  extern void __chk_fail(void) __attribute__((__noreturn__));
 diff --git a/tools/nativeguest/hook/paths.c b/tools/nativeguest/hook/paths.c
-index 6e4c50452..fb49e66fa 100644
+index 39b30fe31..b887b55a9 100644
 --- a/tools/nativeguest/hook/paths.c
 +++ b/tools/nativeguest/hook/paths.c
-@@ -981,8 +981,11 @@ static int is_rootfs_real_path(const char *path) {
+@@ -1050,8 +1050,11 @@ static int is_rootfs_real_path(const char *path) {
      return path && g_ddnatv_root_len > 0 && is_path_prefix(path, g_ddnatv_root, g_ddnatv_root_len);
  }
  

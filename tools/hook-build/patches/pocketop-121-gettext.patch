@@ -4,10 +4,10 @@ Pocketop: 상류에 없는 Pocketop 의 고침. 게스트 프로그램의 gettex
 시험은 test/gettext-test.sh.
 
 diff --git a/tools/nativeguest/ddnatv-hook.c b/tools/nativeguest/ddnatv-hook.c
-index 8ccd870a0..86aac401d 100644
+index b208bbe7f..ee4ec0639 100644
 --- a/tools/nativeguest/ddnatv-hook.c
 +++ b/tools/nativeguest/ddnatv-hook.c
-@@ -86,6 +86,7 @@
+@@ -87,6 +87,7 @@
  #include "hook/loader_patch.c"
  #include "hook/exec_probe.c"
  #include "hook/static_programs.c"

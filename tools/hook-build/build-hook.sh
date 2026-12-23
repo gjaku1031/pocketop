@@ -8,7 +8,7 @@
 #   patches/pocketop-*.patch 는 상류에 없는 Pocketop 의 고침이다. 하나하나가 왜 있고 상류의 무엇이 바뀌면 지우는지는 docs/UPSTREAM.md.
 #   pocketop/rawsys.c + patches/pocketop-rawsys.patch 는 프로그램이 직접 부르는 경로 시스템 콜(Bun·rustix·Zig)을 받는다: Cortex 의 방식(F-37). 시험은 test/rawsys-test.sh.
 #   지금은 당겨 온 상류 고침이 없다 (12-20 에 고정 commit 을 상류 main 으로 올려 셋 다 들어갔다). test/readlink-test.sh 는 그 가운데
-#   readlink 답 끝의 NUL(DroidDeck#3386, #386)을 계속 본다.
+#   readlink 답 끝의 NUL(DroidDeck#3386, #386)을 계속 본다. test/qt-vfork-test.sh 도 그렇다: Qt 가 자식의 끝을 아는 것(F-111)은 DroidDeck#4760 이 한다.
 #   pocketop-glibc-repatch-off.patch 는 상류의 libc 다시 패치(DroidDeck#4030)를 끈다: 우리는 ADR-0004 의 apt 훅이 한다.
 #   훅의 net.c 가 tools/linuxfs/preload/guest_dns.h 를 부른다 (DroidDeck#4013, 이름 찾기를 앱의 소켓에 묻는다). 그래서 그 파일도 옮긴다.
 #   posix_shm.c 가 부르는 named_semaphores.h 도 같은 폴더에 있다 (DroidDeck#3540 이 훅 안의 코드를 그리로 옮겼다).
@@ -17,15 +17,15 @@
 #   pocketop-net-fork.patch 는 다른 스레드가 이름을 찾는 중에 fork 한 자식의 getaddrinfo 가 멈추지 않게 한다. 둘의 시험은 test/names-test.sh.
 #   pocketop/*.c 는 상류에 없는 Pocketop 의 새 파일: 사본의 hook/pocketop/ 에 넣고, pocketop-*.patch 가 부르는 줄만 단다 (#420 T3).
 #   pocketop/camera.c + patches/pocketop-420-camera.patch 는 게스트 Chrome 의 웹캠이 되는 가짜 V4L2 장치 /dev/video0 (#420). 시험은 test/camera-test.sh.
-#   pocketop/pidfd.c 는 옛 커널의 ghostty(#59), pocketop/qt-vfork.c 는 Qt 의 자식 끝. 시험은 test/pidfd-test.sh, test/qt-vfork-test.sh.
+#   pocketop/pidfd.c 는 옛 커널의 ghostty(#59). 시험은 test/pidfd-test.sh.
 #   pocketop/qt-focus.c 는 숨었다 바로 다시 뜬 창의 포커스를 Qt 가 놓쳐 한글만 안 쳐지는 것. 시험은 test/qt-focus-test.sh.
 #   pocketop/ghostty-pool.c 는 ghostty 1.3 이 머신에 처음 붙을 때 죽는 것. 시험은 test/ghostty-pool-test.sh.
 #   pocketop/gettext.c 는 gettext 가 번역을 게스트에서 찾게 한다. 시험은 test/gettext-test.sh.
 #   pocketop/long-sock.c 는 긴 유닉스 소켓 이름도 제 이름의 자리에 파일로 있게 한다. 시험은 test/long-sock-test.sh.
 #   pocketop-166-sendto.patch 는 sendto·sendmsg 의 유닉스 소켓 경로, pocketop-166-gosys.patch 는 정적 Go 프로그램에 넣는 코드의 유닉스 소켓.
 #   시험은 test/long-sock-test.sh, test/gosys-sock-test.sh.
-#   pocketop-gosys-upstream.patch 는 Cortex 1.30.9·1.30.11 의 정적 Go 고침(먼 자리의 adrp/add/br x16, 빌드 정보로 Go 알아보기,
-#   다른 데이터가 앞에 낀 빈틈). 시험은 test/gosys-far-test.sh (대역 test/go-far/ 는 Cortex 의 tests/go/far).
+#   pocketop-gosys-upstream.patch 는 정적 Go 프로그램의 빈칸이 모자랄 때 코드를 데이터 세그먼트 뒤에도 붙인다 (Cortex 1.30.12 의 자리).
+#   시험은 test/gosys-far-test.sh (대역 test/go-far/ 는 Cortex 의 tests/go/far).
 #   pocketop/getcwd.c 는 현재 폴더를 게스트 경로로 답한다. 시험은 test/getcwd-test.sh.
 #   pocketop/sysusers.c 는 systemd-sysusers 대신 게스트의 계정 만들기를 띄운다. 시험은 test/sysusers-test.sh.
 #   pocketop/openat2.c 는 안드로이드가 막는 openat2 의 RESOLVE_BENEATH 를 걸어서 지킨다: 우분투의 tar(guest-tar, F-11). 시험은 test/openat2-test.sh.

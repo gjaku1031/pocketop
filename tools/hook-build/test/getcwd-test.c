@@ -1,5 +1,7 @@
 // getcwd-test.sh 가 훅 아래에서 돌리는 프로그램. 현재 폴더를 묻는 길마다 바라는 답과 견준다.
 //   getcwd-test <바라는 답> [메모리]
+//   getcwd-test 커널         커널의 답의 첫머리 (훅 없이 돌린다)
+//   CWD_FD=<fd> 를 주면 먼저 그 fd 의 폴더로 들어간다 (다른 이름 공간에서 연 폴더)
 //   getcwd-test PWD          프로그램이 받은 PWD 를 적는다 (main 의 envp 와 getenv 가 같아야 한다)
 // -DBUN 으로 빌드하면 Bun 실행 파일 흉내 (rawsys-test.c 의 노트와 같다)
 #define _GNU_SOURCE
@@ -8,6 +10,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/syscall.h>
 #include <unistd.h>
 
 #ifdef BUN
@@ -33,6 +36,13 @@ int main(int argc, char **argv, char **envp) {
     const char *want = argv[1];
     size_t need = strlen(want) + 1;
     char buf[PATH_MAX], *p;
+    if (getenv("CWD_FD") && fchdir(atoi(getenv("CWD_FD"))) != 0) { perror("fchdir"); return 2; }
+    if (!strcmp(argv[1], "커널")) {
+        char raw[PATH_MAX] = "";
+        syscall(SYS_getcwd, raw, sizeof(raw));
+        printf("%.13s\n", raw);
+        return 0;
+    }
     if (argc > 2) { // 되풀이해도 메모리가 늘지 않는다
         for (int i = 0; i < 200000; i++) { free(getcwd(NULL, 0)); free(get_current_dir_name()); }
         FILE *f = fopen("/proc/self/statm", "r"); long pages = 0;

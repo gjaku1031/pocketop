@@ -1,363 +1,58 @@
-Pocketop: 상류 Cortex 1.30.9·1.30.11 의 정적 Go(gosys) 고침을 DroidDeck 의 훅에 옮긴 것. DroidDeck 최신(12-20)에도 아직 없다.
+Pocketop: 정적 Go 프로그램의 빈칸이 모자랄 때 코드를 둘 자리를 하나 더한 것. 자리는 Cortex 1.30.12 의 것이고 DroidDeck 에는 아직 없다.
 목록: docs/UPSTREAM.md U-19 (왜 있고 상류의 무엇이 바뀌면 지우는지).
-- go_programs.c: 넣는 코드가 Syscall6 의 자리에서 128MB 넘게 떨어지면(코드가 큰 Go 프로그램) 가지(b) 대신
-  "adrp x16 / add x16 / br x16" 로 잇는다 (Cortex 1.30.9, Cortex#112). 트레일러의 reserved 0번 비트가 그 표시.
-  DroidDeck 이 더한 RawSyscallNoError 자리들은 먼 연결일 때 그대로 둔다 (Cortex 는 Syscall6 만 고친다).
-- go_programs.c: 세그먼트 사이 빈틈의 앞에 다른 데이터(섹션 헤더·.comment·.shstrtab)가 있어도 그 뒤의 0 에 넣는다 (Cortex 1.30.11, Cortex#118).
-- static_programs.c: Go 의 build ID 노트가 없어도 데이터 세그먼트 첫머리의 빌드 정보("\xff Go buildinf:")로 Go 프로그램을 알아본다 (Cortex 1.30.9).
-넣는 코드는 그대로이나, 이미 본 프로그램(표시 확장 속성)도 다시 보도록 pocketop-166-gosys.patch 가 GOSYS_VERSION 을 6 으로 올린다.
-시험은 test/gosys-far-test.sh (큰 Go·메타데이터 낀 Go 의 대역은 test/go-far/, Cortex tests/go/far 에서 옮김).
+상류(DroidDeck#4706)는 빈칸이 모자라면 코드를 파일 끝에 붙이고 세그먼트 하나로 올리는데, 그 주소를 세그먼트 사이에서만 찾는다.
+Go 의 링커가 만든 프로그램에는 세그먼트 사이에 64 KB 가 비는 일이 없어 그런 프로그램은 그대로 남는다. 데이터 세그먼트 뒤도 본다.
+끝에 붙인 코드의 이름표(트레일러)는 CXGOEND2 로 한다: 옛 훅(0.7.0 까지)이 같은 칸을 다른 뜻으로 읽어 프로그램을 망가뜨리지 않게.
+시험은 test/gosys-far-test.sh.
 
 diff --git a/tools/nativeguest/hook/go_programs.c b/tools/nativeguest/hook/go_programs.c
-index 5bb6f62..f0631bb 100644
+index d60ff9f98..6c4ebfe01 100644
 --- a/tools/nativeguest/hook/go_programs.c
 +++ b/tools/nativeguest/hook/go_programs.c
-@@ -1,3 +1,7 @@
+@@ -1,3 +1,6 @@
 +// Pocketop 이 고친 파일 (Apache-2.0, 원본은 DroidDeck tools/nativeguest). 고친 곳은 "Pocketop:" 주석:
-+// Cortex 1.30.9·1.30.11 의 고침을 옮겼다 — 128MB 넘게 떨어진 자리의 먼 연결(adrp/add/br x16, Cortex#112),
-+// 다른 데이터가 앞에 낀 빈틈에도 넣기(Cortex#118). 패치는 tools/hook-build/patches/pocketop-gosys-upstream.patch.
++// 데이터 세그먼트 뒤의 자리는 Cortex 1.30.12 의 hook/go_programs.c 를 따랐다.
 +//
  // Part of libddnatv-hook.so, included by ddnatv-hook.c (one translation unit, so the
  // parts share their static functions and are built with the same command as before).
  //
-@@ -26,6 +30,7 @@
- #ifdef DDNATV_HAVE_GOSYS
- 
- #define GO_MAX_PH 32
-+#define GO_MAX_PADDING 0x40000 // how much of the file between two segments is looked at for room for the code (Pocketop: Cortex 1.30.11)
- #define GO_PF_X 1u
- #define GO_PF_W 2u
+@@ -32,6 +35,7 @@
+ #define GO_PT_LOAD 1u
+ #define GO_PT_NOTE 4u
+ #define GO_SEGMENT_ALIGN 0x10000u
++#define GO_APPENDED_MAGIC "CXGOEND2" // Pocketop: go_build_image
  #define GO_ET_EXEC 2
-@@ -74,6 +79,10 @@ static const uint32_t k_go_raw_no_error[7] = {
-     0xf9400be0u, 0xf9400fe1u, 0xf94013e2u, 0xaa1f03e3u, 0xaa1f03e4u, 0xaa1f03e5u, 0xf94007e8u,
- };
- #define GO_SVC 0xd4000001u
-+// Pocketop: Cortex 1.30.9 의 먼 연결 (go_connect)
-+#define GO_BR_X16 0xd61f0200u
-+#define GO_LDR_X4 0xf9401be4u // ldr x4, [sp, #48]
-+#define GO_LDR_X5 0xf9401fe5u // ldr x5, [sp, #56]
- #define GO_CMN_X0_4095 0xb13ffc1fu
- #define GO_STR_X0_SP40 0xf90017e0u
- #define GO_THUNK_STRIDE 32u
-@@ -98,8 +107,17 @@ static int go_find_calls(int fd, const struct go_ph *ph, int n, const uint32_t *
-             for (ssize_t o = 0; o + 36 <= got; o += 4) {
-                 if (rd32(buf + o) != code[0]) continue;
-                 int same = 1;
--                for (int k = 1; k < 7 && same; k++) same = rd32(buf + o + 4 * k) == code[k];
-+                // Pocketop: Syscall6 의 마지막 두 load 는 먼 연결이 바꿔 놓았을 수 있다 (Cortex 1.30.9, go_connect)
-+                int tail = code == k_go_syscall6 ? 5 : 7;
-+                for (int k = 1; k < tail && same; k++) same = rd32(buf + o + 4 * k) == code[k];
-                 if (!same || rd32(buf + o + 32) != after) continue;
-+                if (tail == 5) {
-+                    // The last two loads, or what a program too big for a branch has instead (go_connect)
-+                    int plain = rd32(buf + o + 20) == code[5] && rd32(buf + o + 24) == code[6];
-+                    int far = (rd32(buf + o + 20) & 0x9f00001fu) == 0x90000010u && (rd32(buf + o + 24) & 0xffc003ffu) == 0x91000210u &&
-+                              rd32(buf + o + 28) == GO_BR_X16;
-+                    if (!plain && !far) continue;
-+                }
-                 if (found < max) at[found] = (int64_t)(ph[i].offset + pos + (uint64_t)o + 28);
-                 found++;
-             }
-@@ -182,6 +200,31 @@ static int go_open_for_write(int fd, const struct stat *st, const char *path, in
-     return wfd; // ETXTBSY: the program is running right now, patched at its next start
- }
+ #define GO_ET_DYN 3
  
-+// Pocketop: Cortex 1.30.9 의 먼 연결. 상류(Cortex)는 Syscall6 한 자리만 고치므로, 먼 연결일 때는 그 자리만
-+// 잇고 RawSyscallNoError 의 자리(DroidDeck 이 더한 것)는 그대로 둔다: 그 자리들도 같은 거리라 가지가 닿지 않는다.
-+// What connects the call site to the code. Near: the "svc #0" becomes a branch to the thunk, which
-+// calls the code and branches back (each within the 128 MB a branch reaches). Far: a program of
-+// 300 MB has its code further from the call than that. Then the three instructions up to and
-+// including the "svc" (ldr x4, ldr x5, svc) become "adrp x16 / add x16 / br x16" to the thunk (the
-+// page of it, which has a reach of 4 GB), which makes those two loads itself and goes back to the
-+// instruction after the call in the same way. x16 is the register Go and the linker keep for such
-+// jumps, and a call of the C library's does not need it.
-+struct go_far {
-+    int on;
-+    uint32_t site[3];      // the words at the call site - 8, - 4 and itself
-+    uint32_t to_entry;     // the thunk's "bl" of the code
-+    uint32_t back[3];      // the thunk's way back
-+};
-+
-+static uint32_t go_adrp(uint32_t rd, uint64_t pc, uint64_t target, int *ok) {
-+    int64_t pages = (int64_t)(target >> 12) - (int64_t)(pc >> 12);
-+    if (pages >= (1LL << 20) || pages < -(1LL << 20)) {
-+        *ok = 0;
-+        return 0;
-+    }
-+    return 0x90000000u | ((uint32_t)(pages & 3) << 29) | ((uint32_t)((pages >> 2) & 0x7ffff) << 5) | rd;
-+}
-+
- // The bytes of the added code for a given place: the code with its header (the strings, and where
- // the scratch memory is), the instructions that connect the call site to it, and the trailer that
- // says what was changed to put it there.
-@@ -196,12 +239,29 @@ static void go_write_thunk(unsigned char *th, uint32_t to_entry, uint32_t back)
- }
- 
- static void go_build_image(unsigned char *img, const struct gosys_hdr *strings, uint64_t cave_v, uint64_t scratch_v,
--                           const uint32_t *to_entry, const uint32_t *back, int sites, const struct gosys_trailer *info) {
-+                           const uint32_t *to_entry, const uint32_t *back, int sites, const struct go_far *far,
-+                           const struct gosys_trailer *info) {
-     memcpy(img, gosys_blob, GOSYS_BLOB_SIZE);
-     struct gosys_hdr h = *strings;
-     h.scratch_rel = (int64_t)scratch_v - (int64_t)cave_v;
-     memcpy(img, &h, sizeof(h));
--    for (int k = 0; k < sites; k++) go_write_thunk(img + GOSYS_THUNKS_OFF + GO_THUNK_STRIDE * (uint64_t)k, to_entry[k], back[k]);
-+    if (far->on) {
-+        unsigned char *th = img + GOSYS_THUNKS_OFF;
-+        wr32(th + 0, 0xd50324dfu);  // bti  jc            (reached by a "br")
-+        wr32(th + 4, GO_LDR_X4);    // the two loads the call site no longer makes
-+        wr32(th + 8, GO_LDR_X5);
-+        wr32(th + 12, 0xd10043ffu); // sub  sp, sp, #16
-+        wr32(th + 16, 0xf90003feu); // str  x30, [sp]
-+        wr32(th + 20, 0xaa0803e7u); // mov  x7, x8
-+        wr32(th + 24, far->to_entry); // bl   entry
-+        wr32(th + 28, 0xf94003feu); // ldr  x30, [sp]
-+        wr32(th + 32, 0x910043ffu); // add  sp, sp, #16
-+        wr32(th + 36, far->back[0]); // adrp x16, <the page of the instruction after the call>
-+        wr32(th + 40, far->back[1]); // add  x16, x16, #<its place in the page>
-+        wr32(th + 44, far->back[2]); // br   x16
-+    } else {
-+        for (int k = 0; k < sites; k++) go_write_thunk(img + GOSYS_THUNKS_OFF + GO_THUNK_STRIDE * (uint64_t)k, to_entry[k], back[k]);
-+    }
-     struct gosys_trailer t;
-     memcpy(&t, img + GOSYS_BLOB_SIZE - sizeof(t), sizeof(t));
-     t.version = GOSYS_VERSION;
-@@ -212,6 +272,7 @@ static void go_build_image(unsigned char *img, const struct gosys_hdr *strings,
-     t.text_index = info->text_index;
+@@ -229,6 +233,9 @@ static void go_build_image(unsigned char *img, const struct gosys_hdr *strings,
      t.rw_index = info->rw_index;
      t.site_file_off = info->site_file_off;
-+    t.reserved = info->reserved; // Pocketop: 1 이면 먼 연결 (Cortex 1.30.9, go_connect)
+     t.appended = info->appended;
++    // Pocketop: 끝에 붙인 것은 이름표를 달리한다. 앱을 올린 직후에는 옛 훅(0.7.0 까지)으로 뜬 프로그램이 남아 있을 수 있는데,
++    // 그 훅은 appended 를 다른 뜻으로 읽어 프로그램 머리를 되살릴 수 없게 고친다. 모르는 이름표면 손대지 않는다
++    if (t.appended) memcpy(t.magic, GO_APPENDED_MAGIC, sizeof(t.magic));
      memcpy(img + GOSYS_BLOB_SIZE - sizeof(t), &t, sizeof(t));
  }
  
-@@ -235,6 +296,14 @@ static int go_undo(int wfd, struct go_ph *ph, int cave_seg, const struct gosys_t
-     wr32(word, GO_SVC);
-     for (int k = sites - 1; k >= 0; k--)
-         if (go_pwrite_all(wfd, word, 4, (uint64_t)site_off[k]) != 0) return -1;
-+    if (tr->reserved & 1u) {
-+        // Pocketop (Cortex 1.30.9): a far connection took the two loads before the call as well
-+        unsigned char three[12];
-+        wr32(three, GO_LDR_X4);
-+        wr32(three + 4, GO_LDR_X5);
-+        wr32(three + 8, GO_SVC);
-+        if (go_pwrite_all(wfd, three, 12, (uint64_t)site_off[0] - 8) != 0) return -1;
+@@ -369,6 +376,12 @@ static int go_append_segment(int fd, int wfd, const struct go_ph *ph, int n, con
+         linked = go_links(cave_v, site_v, sites, to_thunk, to_entry, back);
+         before = order[k + 1];
+     }
++    if (linked == 0) {
++        // Pocketop: 세그먼트 사이에 없으면 데이터 세그먼트(넣는 코드가 쓸 메모리까지) 뒤에 둔다 (Cortex 1.30.12 의 go_own_segment 와 같은 자리)
++        cave_v = go_align_up(go_align_up(ph[rw].vaddr + ph[rw].memsz, 64) + GOSYS_SCRATCH_SIZE, GO_SEGMENT_ALIGN);
++        linked = go_links(cave_v, site_v, sites, to_thunk, to_entry, back);
++        before = rw + 1;
 +    }
-     unsigned char sz[16];
-     go_wr64(sz, tr->text_orig_filesz);
-     go_wr64(sz + 8, tr->text_orig_filesz);
-@@ -271,15 +340,41 @@ static int go_branches(uint64_t cave_v, uint64_t site_v, int k, uint32_t *to_thu
-     return *to_thunk && *to_entry && *back;
- }
- 
--static int go_links(uint64_t cave_v, const uint64_t *site_v, int sites, uint32_t *to_thunk, uint32_t *to_entry, uint32_t *back) {
--    if (!go_branches(cave_v, site_v[0], 0, &to_thunk[0], &to_entry[0], &back[0])) return 0;
-+// Pocketop (Cortex 1.30.9): the far connection of Syscall6's call; 0 when there is none (a file of 4 GB)
-+static int go_far_connect(uint64_t cave_v, uint64_t site_v, struct go_far *c) {
-+    memset(c, 0, sizeof(*c));
-+    uint64_t thunk_v = cave_v + GOSYS_THUNKS_OFF;
-+    int ok = 1;
-+    c->site[0] = go_adrp(16, site_v - 8, thunk_v, &ok);
-+    c->site[1] = 0x91000210u | ((uint32_t)(thunk_v & 0xfff) << 10); // add x16, x16, #lo12
-+    c->site[2] = GO_BR_X16;
-+    c->to_entry = go_branch(0x94000000u, (int64_t)(cave_v + GOSYS_ENTRY_OFF) - (int64_t)(thunk_v + 24));
-+    c->back[0] = go_adrp(16, thunk_v + 36, site_v + 4, &ok);
-+    c->back[1] = 0x91000210u | ((uint32_t)((site_v + 4) & 0xfff) << 10);
-+    c->back[2] = GO_BR_X16;
-+    c->on = ok && c->to_entry;
-+    return c->on;
-+}
-+
-+static int go_links(uint64_t cave_v, const uint64_t *site_v, int sites, uint32_t *to_thunk, uint32_t *to_entry, uint32_t *back,
-+                    struct go_far *far) {
-+    memset(far, 0, sizeof(*far));
-+    if (!go_branches(cave_v, site_v[0], 0, &to_thunk[0], &to_entry[0], &back[0])) return go_far_connect(cave_v, site_v[0], far);
-     for (int k = 1; k < sites; k++)
-         if (!go_branches(cave_v, site_v[k], k, &to_thunk[k], &to_entry[k], &back[k])) return 1;
-     return sites;
- }
- 
--static int go_write_sites(int wfd, const int64_t *site_off, const uint32_t *to_thunk, int sites) {
-+static int go_write_sites(int wfd, const int64_t *site_off, const uint32_t *to_thunk, int sites, const struct go_far *far) {
-     unsigned char word[4];
-+    if (far->on) {
-+        // Pocketop (Cortex 1.30.9): the three instructions of a far connection
-+        unsigned char w[12];
-+        wr32(w, far->site[0]);
-+        wr32(w + 4, far->site[1]);
-+        wr32(w + 8, far->site[2]);
-+        return go_pwrite_all(wfd, w, 12, (uint64_t)site_off[0] - 8);
-+    }
-     for (int k = sites - 1; k >= 0; k--) {
-         wr32(word, to_thunk[k]);
-         if (go_pwrite_all(wfd, word, 4, (uint64_t)site_off[k]) != 0) return -1;
-@@ -376,18 +471,26 @@ static int prepare_go_program(int fd, const char *path, const struct stat *st) {
-         uint64_t cave_v = ph[cave_seg].vaddr + (cave_off - ph[cave_seg].offset);
-         int same = 0, site_ok = 0, linked = 0;
-         uint32_t to_thunk[GO_QUIET_MAX + 1], to_entry[GO_QUIET_MAX + 1], back[GO_QUIET_MAX + 1];
-+        struct go_far far;
-+        memset(&far, 0, sizeof(far));
-         // Is it what would be put there now? (the code of an older The native userland differs)
-         if (tr.total_size == GOSYS_BLOB_SIZE && tr.rw_index < (uint32_t)n && ph[tr.rw_index].type == 1 &&
--            (linked = go_links(cave_v, site_v, sites, to_thunk, to_entry, back)) > 0) {
-+            (linked = go_links(cave_v, site_v, sites, to_thunk, to_entry, back, &far)) > 0 && far.on == (int)(tr.reserved & 1u)) {
-             uint64_t scratch_v = go_align_up(ph[tr.rw_index].vaddr + tr.rw_orig_memsz, 64);
--            go_build_image(img, &strings, cave_v, scratch_v, to_entry, back, linked, &tr);
-+            go_build_image(img, &strings, cave_v, scratch_v, to_entry, back, linked, &far, &tr);
-             same = pread(fd, have, GOSYS_BLOB_SIZE, (off_t)cave_off) == (ssize_t)GOSYS_BLOB_SIZE &&
-                    memcmp(have, img, GOSYS_BLOB_SIZE) == 0 &&
-                    ph[tr.rw_index].memsz == scratch_v - ph[tr.rw_index].vaddr + GOSYS_SCRATCH_SIZE;
-         }
--        unsigned char cur[4];
-+        unsigned char cur[12];
-         site_ok = same;
--        for (int k = 0; k < linked && site_ok; k++) site_ok = pread(fd, cur, 4, (off_t)site_off[k]) == 4 && rd32(cur) == to_thunk[k];
-+        if (same && far.on) {
-+            // Pocketop (Cortex 1.30.9): the three words of a far connection
-+            site_ok = pread(fd, cur, 12, (off_t)site_off[0] - 8) == 12;
-+            for (int k = 0; k < 3 && site_ok; k++) site_ok = rd32(cur + 4 * k) == far.site[k];
-+        } else {
-+            for (int k = 0; k < linked && site_ok; k++) site_ok = pread(fd, cur, 4, (off_t)site_off[k]) == 4 && rd32(cur) == to_thunk[k];
-+        }
-         if (same && site_ok) goto done;
- 
-         wfd = go_open_for_write(fd, st, path, &made_writable);
-@@ -397,7 +500,7 @@ static int prepare_go_program(int fd, const char *path, const struct stat *st) {
-         }
-         if (same) {
-             // The code is there, only the branch is not (a patch that was cut short)
--            rc = go_write_sites(wfd, site_off, to_thunk, linked);
-+            rc = go_write_sites(wfd, site_off, to_thunk, linked, &far);
-             changed = rc == 0;
-             goto done;
-         }
-@@ -414,7 +517,12 @@ static int prepare_go_program(int fd, const char *path, const struct stat *st) {
-         return prepare_go_program(fd, path, st);
+     struct stat now;
+     if (linked == 0) return 0;
+     if (fstat(fd, &now) != 0) return -1;
+@@ -477,7 +490,7 @@ static int prepare_go_program(int fd, const char *path, const struct stat *st) {
+         if (s->filesz < sizeof(tr) + sizeof(struct gosys_hdr)) continue;
+         struct gosys_trailer t;
+         if (pread(fd, &t, sizeof(t), (off_t)(s->offset + s->filesz - sizeof(t))) != (ssize_t)sizeof(t)) continue;
+-        if (memcmp(t.magic, "CXGOEND1", 8) != 0 || t.total_size > s->filesz || t.total_size < sizeof(t) + sizeof(struct gosys_hdr)) continue;
++        if (memcmp(t.magic, t.appended ? GO_APPENDED_MAGIC : "CXGOEND1", 8) != 0 || t.total_size > s->filesz || t.total_size < sizeof(t) + sizeof(struct gosys_hdr)) continue;
+         tr = t;
+         cave_seg = order[i];
      }
- 
--    // A place for the code: the end of a segment that is followed by padding up to the next one
-+    // A place for the code: the end of a segment that is followed by padding up to the next one. The
-+    // padding need not begin where the segment ends: a program linked with its section headers, its
-+    // .comment and .shstrtab between two segments (4,5 KB of them before 14 KB of zeros) has the code
-+    // after them, in the first zeros that hold it. The segment is made to reach the end of the code,
-+    // so those bytes become part of it, unchanged, and taking the code out gives the segment its old
-+    // size again. (Pocketop: Cortex 1.30.11, Cortex#118. 다음 세그먼트와의 거리 조건은 DroidDeck 의 것 그대로)
-     uint64_t total = GOSYS_BLOB_SIZE;
-     int text = -1;
-     uint64_t cave_v = 0, cave_off = 0;
-@@ -423,26 +531,49 @@ static int prepare_go_program(int fd, const char *path, const struct stat *st) {
-             const struct go_ph *s = &ph[order[k]], *nx = &ph[order[k + 1]];
-             if (pass == 0 ? !(s->flags & GO_PF_X) : (s->flags & GO_PF_W)) continue;
-             if (s->memsz != s->filesz || s->filesz == 0) continue;
--            uint64_t v = go_align_up(s->vaddr + s->filesz, 64);
--            uint64_t off = s->offset + (v - s->vaddr);
--            if (v + total > (nx->vaddr & ~0x3fffull)) continue;
--            if (off + total > nx->offset || off + total > (uint64_t)st->st_size) continue;
--            // Only padding may be written over
--            uint64_t pad_from = s->offset + s->filesz, pad_len = off + total - pad_from;
--            unsigned char *pad = (unsigned char *)malloc(pad_len);
-+            // The room is what is left of the file up to the next segment (a part of it, for a
-+            // file with a long stretch of other things between the two)
-+            uint64_t pad_from = s->offset + s->filesz;
-+            uint64_t room_end = nx->offset < (uint64_t)st->st_size ? nx->offset : (uint64_t)st->st_size;
-+            if (room_end < pad_from + total) continue;
-+            if (room_end - pad_from > GO_MAX_PADDING) room_end = pad_from + GO_MAX_PADDING;
-+            uint64_t room = room_end - pad_from;
-+            unsigned char *pad = (unsigned char *)malloc(room);
-             if (!pad) continue;
--            int zero = pread(fd, pad, pad_len, (off_t)pad_from) == (ssize_t)pad_len;
--            for (uint64_t i = 0; zero && i < pad_len; i++) zero = pad[i] == 0;
-+            if (pread(fd, pad, room, (off_t)pad_from) != (ssize_t)room) {
-+                free(pad);
-+                continue;
-+            }
-+            uint64_t v = go_align_up(s->vaddr + s->filesz, 64);
-+            for (;;) {
-+                uint64_t off = s->offset + (v - s->vaddr);
-+                if (off + total > room_end) break;
-+                if (v + total > (nx->vaddr & ~0x3fffull)) break; // a place further on is no nearer to the next segment
-+                // Only zeros may be written over; if there is another byte, the next place is the
-+                // first one after the last of them
-+                uint64_t from = off - pad_from, used = 0;
-+                for (uint64_t i = total; i > 0; i--) {
-+                    if (pad[from + i - 1] != 0) {
-+                        used = i;
-+                        break;
-+                    }
-+                }
-+                if (used == 0) {
-+                    text = order[k];
-+                    cave_v = v;
-+                    cave_off = off;
-+                    break;
-+                }
-+                v += go_align_up(used, 64);
-+            }
-             free(pad);
--            if (!zero) continue;
--            text = order[k];
--            cave_v = v;
--            cave_off = off;
-         }
-     }
-     int rw = order[nl - 1];
-     uint32_t to_thunk[GO_QUIET_MAX + 1], to_entry[GO_QUIET_MAX + 1], back[GO_QUIET_MAX + 1];
--    int linked = text < 0 ? 0 : go_links(cave_v, site_v, sites, to_thunk, to_entry, back);
-+    struct go_far far;
-+    memset(&far, 0, sizeof(far));
-+    int linked = text < 0 ? 0 : go_links(cave_v, site_v, sites, to_thunk, to_entry, back, &far);
-     if (text < 0 || !(ph[rw].flags & GO_PF_W) || rw == text || linked == 0) goto done;
- 
-     uint64_t scratch_v = go_align_up(ph[rw].vaddr + ph[rw].memsz, 64);
-@@ -454,7 +585,8 @@ static int prepare_go_program(int fd, const char *path, const struct stat *st) {
-     info.text_index = (uint32_t)text;
-     info.rw_index = (uint32_t)rw;
-     info.site_file_off = (uint64_t)site_off[0];
--    go_build_image(img, &strings, cave_v, scratch_v, to_entry, back, linked, &info);
-+    info.reserved = far.on ? 1u : 0u; // Pocketop (Cortex 1.30.9)
-+    go_build_image(img, &strings, cave_v, scratch_v, to_entry, back, linked, &far, &info);
- 
-     wfd = go_open_for_write(fd, st, path, &made_writable);
-     if (wfd < 0) {
-@@ -474,7 +606,7 @@ static int prepare_go_program(int fd, const char *path, const struct stat *st) {
-         wr32(word, ph[text].flags | GO_PF_X);
-         rc = go_pwrite_all(wfd, word, 4, ph[text].pos + 4);
-     }
--    if (rc == 0) rc = go_write_sites(wfd, site_off, to_thunk, linked);
-+    if (rc == 0) rc = go_write_sites(wfd, site_off, to_thunk, linked, &far);
-     changed = rc == 0;
- 
- done:
-diff --git a/tools/nativeguest/hook/static_programs.c b/tools/nativeguest/hook/static_programs.c
-index 0e10cd6..f4c39fc 100644
---- a/tools/nativeguest/hook/static_programs.c
-+++ b/tools/nativeguest/hook/static_programs.c
-@@ -1,3 +1,6 @@
-+// Pocketop 이 고친 파일 (Apache-2.0, 원본은 DroidDeck tools/nativeguest). 고친 곳은 "Pocketop:" 주석:
-+// Go 프로그램을 빌드 정보로도 알아본다 (Cortex 1.30.9, Cortex#112). 패치는 tools/hook-build/patches/pocketop-gosys-upstream.patch.
-+//
- // Part of libddnatv-hook.so, included by ddnatv-hook.c (one translation unit, so the
- // parts share their static functions and are built with the same command as before).
- //
-@@ -222,7 +225,21 @@ static int elf_is_go(int fd, const struct ddnatv_phdr *ph, int n) {
-             at = next;
-         }
-     }
--    return 0;
-+    // Pocketop (Cortex 1.30.9): a program linked without the build ID has no such note, but every Go
-+    // program has the build information that "go version" reads: it starts with a magic, at the
-+    // beginning of the data segment (after the dynamic section, in one that has it)
-+    enum { HEAD = 64 * 1024 };
-+    unsigned char *head = (unsigned char *)malloc(HEAD);
-+    if (!head) return 0;
-+    int found = 0;
-+    for (int i = 0; i < n && !found; i++) {
-+        if (ph[i].type != 1 /* PT_LOAD */ || !(ph[i].flags & 2u /* PF_W */) || ph[i].filesz < 32) continue;
-+        size_t len = ph[i].filesz < HEAD ? (size_t)ph[i].filesz : (size_t)HEAD;
-+        ssize_t got = pread(fd, head, len, (off_t)ph[i].offset);
-+        for (ssize_t at = 0; got >= 16 && at + 16 <= got && !found; at += 16) found = memcmp(head + at, "\xff Go buildinf:", 14) == 0;
-+    }
-+    free(head);
-+    return found;
- }
- 
- #define DDNATV_STATIC_XATTR "user.ddnatv.seccomp"
