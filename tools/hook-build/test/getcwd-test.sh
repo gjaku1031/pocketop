@@ -65,7 +65,8 @@ if [ ${#other[@]} != 0 ]; then
   saved=$preload; preload=; check "다른 이름 공간에서 연 폴더: 커널의 답 (대조, 훅 없이)" "(unreachable)" / getcwd-test 커널 9< "$root/home/ubuntu/sub"; preload=$saved
   check "다른 이름 공간에서 연 폴더도 게스트 경로" ok / getcwd-test /home/ubuntu/sub 9< "$root/home/ubuntu/sub"
   check "그것이 바인드한 폴더일 때" ok / getcwd-test /mnt/out/sub 9< "$out/sub"
-  check "그때도 Bun 실행 파일에는 긴 경로" ok / bunlike "$root/home/ubuntu/sub" 9< "$root/home/ubuntu/sub"
+  long=$root/home/ubuntu/sub
+  check "그때도 Bun 실행 파일에는 긴 경로" ok / bunlike "$long" 9< "$root/home/ubuntu/sub"
   env=(); outer=()
 else echo "건너뜀: 다른 이름 공간 (unshare 도 bwrap 도 되지 않음)"; fi
 finish
