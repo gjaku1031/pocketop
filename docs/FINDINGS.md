@@ -634,7 +634,7 @@
 ### F-183. Chrome 에서 하드웨어로 푼 영상의 색이 조금 틀리다
 - 증상: 1080p 영상의 초록과 빨강이 CPU 로 풀 때와 조금 다르다(빨강 246 → 225). Chrome 이 해독한 버퍼를 복사 없이 화면에 쓰는 길에서만 그렇다. **실행 옵션이 없는 Chrome 158 의 기본이 이 길이다**: 정지 화면이 CPU 재생과 27dB (S24U, 12-23).
 - 원인: Chrome 158 의 `ui/ozone/common/native_pixmap_egl_binding.cc` 가 제한 범위의 BT.709 영상에 일부러 `EGL_ITU_REC601_EXT` 를 준다. 드라이버의 흠이 아니다. 159 와 12-23 의 main 도 같다.
-- 대처: `video-decode-2` 의 드라이버가 그 Chrome 에만 709 장면을 601 로 고쳐 써서 준다 ([ADR-0085](adr/0085-guest-video-decode.md) 결정 3). 서버의 Chrome 158(소프트웨어 GL, MediaCodec 은 libavcodec 으로 흉내)에서 정지 화면을 CPU 재생과 견준 값이다. **폰에서는 아직 재지 않았다.**
+- 대처: `video-decode-2` 의 드라이버가 그 Chrome 에만 709 장면을 601 로 고쳐 써서 준다 ([ADR-0085](adr/0085-guest-video-decode.md) 결정 3). 서버의 Chrome 158(소프트웨어 GL, MediaCodec 은 libavcodec 으로 흉내)에서 정지 화면을 CPU 재생과 견준 값이다. 폰의 값은 표 아래에 있다.
 
   | 영상 | 고치기 전 | 고친 뒤 | 옵션 둘 (전후 같음) |
   |---|---|---|---|
@@ -646,6 +646,7 @@
   | 1080p H.264, 601 | 54dB | **26dB** | 27dB |
   | 1080p H.264, 전범위 709 | 58dB | **25dB** | 39dB |
 
+- **폰에서도 맞다** (S24U, Chrome 158, 12-23): 1080p 709 의 정지 화면이 CPU 재생과 25.8dB → 45.2dB, 옵션 둘은 46.5dB. H.264·VP9·AV1 이 모두 같은 값이다. HEVC 와 601·전범위·480p 는 폰에서 재지 않았다.
 - 폰에서는 Chrome 의 자식 프로세스가 모두 `--type=zygote` 로 보인다 (S24U, 12-23). 그래서 `--type=gpu-process` 만 찾던 첫 드라이버는 서버에서는 맞고 폰에서는 아무것도 고치지 못했다(26dB). Chrome 은 argv 와 환경 변수가 메모리에 커널이 놓은 대로 이어져 있을 때만 자식의 인자를 고쳐 쓴다 (`base/process/set_process_title_linux.cc` 의 `setproctitle_init`). 서버에서 `main` 전에 환경 변수를 하나 더하면 폰과 똑같이 된다. 폰도 이 까닭인지, 무엇이 둘을 떼어 놓는지는 확인하지 않았다. **GPU 프로세스를 찾을 때는 인자 말고 `/proc/<pid>/maps` 에 드라이버가 있는지로 찾는다.**
 - HEVC 는 Chrome 에 CPU 해독기가 없어 같은 그림의 H.264 를 CPU 로 푼 것과 견줬다.
 - 굵은 두 줄은 나빠진 것이다. H.264 와 HEVC 의 색 표시(VUI)는 VA-API 로 넘어오지 않아 드라이버가 줄 수로 추정한다.
