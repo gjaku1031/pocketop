@@ -8,7 +8,7 @@
 # usage: tools/video-decode-build/build.sh <출력 폴더> [푼 소스 묶음]     (arm64 리눅스와 docker, 한 시간 안팎. JOBS=동시에 돌 컴파일, 기본 2)
 #   둘째를 주면 git 에서 받지 않고 그 묶음(video-decode-source.tar.xz 를 푼 폴더)으로 짓는다. 나오는 zip 과 묶음은 어느 쪽이나 바이트까지 같다
 set -euo pipefail
-VERSION=2
+VERSION=3
 MESA=b84f02a4514983ea9b2d96971cde72720c377320
 XDESK=722218a12ef05ae7c14bc0f0888075a45f02e972
 TERMUX_VA=faf10039dfc41756d16139926d323374811a322a

@@ -43,5 +43,6 @@
 - 새 기기를 넣는 법: 그 폰에서 네 코덱의 색, 데몬 죽이기, 하드웨어 막힘, 탐색, 10분 재생을 본 뒤 `CapabilityTable.VIDEO_DECODED` 에 모델을 더한다.
 - 부품을 고치면 `build.sh` 의 `VERSION` 과 `GuestManifest.VIDEO_DECODE` 의 이름을 같이 올린다: 이름이 폴더라, 같은 이름의 새 속은 이미 깐 폰에 닿지 않는다.
 - HEVC 의 `num_short_term_ref_pic_sets` 가 규격의 64 를 넘으면 드라이버가 거절한다 (`tva_h265_can_build`, `video-decode-2` 부터). 상류의 코드는 64칸 배열 밖을 읽고 썼다. Chrome 과 ffmpeg 가 그런 영상을 먼저 거절해 알려진 길로는 닿지 않았다.
+- HEVC 의 참조 목록은 드라이버가 짐작하지 않고 VA-API 가 넘긴 참조 장면으로 슬라이스에 적는다 (`video-decode-3` 부터, [F-189](../FINDINGS.md#f-189)). 상류는 표를 알아낼 때까지 첫 장들을 쥐어, 한 장씩 기다리는 프로그램에서 멎었다. **드라이버는 받은 장을 쥐지 않는다**: 새 고침도 다음 장이 와야 풀리는 꼴로 만들지 않는다.
 - 앞으로의 Chrome (12-23 에 읽은 main): `AcceleratedVideoDecodeLinuxZeroCopyGL` 이 없어져 복사 없는 길을 끌 수 없게 된다. 또 옛 Mesa 를 막는 검사가 `-devel` 이 붙은 판도 막는데 우리 드라이버의 판은 `27.0.0-devel` 이다. 그 Chrome 이 나오면 하드웨어를 쓰지 않고 CPU 로 갈 수 있다. 확인하지 않았다.
 - GPL-3.0 이라 대응 소스 묶음(`video-decode-source.tar.xz`)을 zip 과 같은 Release 에 올린다. Release 는 시험판으로 표시한다 (앱의 업데이트 확인이 읽지 않게).
