@@ -31,6 +31,7 @@
 #   pocketop/openat2.c 는 안드로이드가 막는 openat2 의 RESOLVE_BENEATH 를 걸어서 지킨다: 우분투의 tar(guest-tar, F-11). 시험은 test/openat2-test.sh.
 #   pocketop/ifaddrs.c + patches/pocketop-ifaddrs.patch 는 안드로이드가 막은 netlink 대신 망 장치 목록과 /proc/net/route 를 준다(F-174). 시험은 test/ifaddrs-test.sh.
 #   pocketop/uevent.c + patches/pocketop-uevent.patch 는 안드로이드가 막은 uevent netlink 대신 조용한 감시를 준다: Chrome 의 Passkey 창(F-186). 시험은 test/uevent-test.sh.
+#   pocketop/webrtc.c + patches/pocketop-webrtc.patch 는 안드로이드가 막은 netlink 의 묶기와 장치 목록을 대신한다: Chrome 의 WebRTC(F-187). 시험은 test/webrtc-test.sh, 진짜 Chrome 으로는 test/webrtc-chrome.sh.
 set -euo pipefail
 dd=${1:?DroidDeck repo}; out=${2:?output .so}
 here=$(cd "$(dirname "$0")" && pwd)

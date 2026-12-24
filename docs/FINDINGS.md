@@ -337,7 +337,7 @@
 - MAC 과 연결 상태(0.6.0, ADR-0071): 0 주소면 `GetAdaptersInfo` 의 MAC 이 0 이라 MAC 으로 기기를 알아보는 윈도우 프로그램이 걸릴 수 있다. 진짜 MAC 은 앱이 못 읽고, 읽어도 남에게 기기를 알리는 값이라 쓰지 않는다.
   대신 게스트의 `/etc/machine-id`(데스크탑이 처음 뜰 때 무작위로 만든다)와 장치 이름의 해시로 지어낸 주소를 준다. 첫 바이트가 '로컬 관리·유니캐스트'(x2·x6·xA·xE)라 어느 제조사의 주소와도 겹치지 않고, 우분투를 다시 깔기 전까지 같다. machine-id 가 없으면 전처럼 0.
   Wine 의 nsiproxy 가 연결 상태(MediaConnectState)를 읽는 `/sys/class/net/<장치>/carrier` 도 막혀 늘 '모름' 이었다: 막혔을 때만 장치가 RUNNING 이면 1 을 준다. `address` 도 위의 주소로 준다.
-- 남은 것: 주소가 없는 장치, `AF_PACKET` 항목(통계), 장치가 바뀌었다는 알림(Wine 의 `poll_events`)은 여전히 없다. 프로그램이 직접 여는 netlink(Chrome·Firefox 의 망 상태 감시)는 훅이 거치지 않는다.
+- 남은 것: 주소가 없는 장치, `AF_PACKET` 항목(통계), 장치가 바뀌었다는 알림(Wine 의 `poll_events`)은 여전히 없다. 프로그램이 직접 여는 netlink 는 Chrome 처럼 묻는 것만 된다 ([F-187](#f-187)). Firefox 의 망 상태 감시는 전처럼 막힌 채다.
 - 시험: `tools/hook-build/test/ifaddrs-test.sh` (seccomp 로 netlink 의 bind 와 `SIOCGIFHWADDR`·`/sys/class/net/*/carrier` 를 막고, 막지 않은 glibc·커널의 답과 견준다. 지어낸 MAC 은 로컬 관리 비트·다시 물어도 같음·진짜 주소가 아님을 본다).
 
 <a id="f-186"></a>
@@ -351,6 +351,20 @@
 - 남은 것: 폰에 꽂은 USB 보안 키는 여전히 보이지 않는다 (장치 파일이 막혀 있다). Wine 은 전처럼 막힌 채로 둔다. libc 를 거치지 않고 직접 부르는 프로그램도 그대로다.
   SDL 은 감시를 얻으면 udev 의 길로 가고 `/dev/input` 을 직접 보지 않는다. 지금은 게임패드를 게스트에 넘기지 않아 잃는 것이 없다. 넘기게 되면 상류처럼 이 소켓에 소식을 넣거나 `SDL_JOYSTICK_DISABLE_UDEV=1` 이 필요하다.
 - 시험: `tools/hook-build/test/uevent-test.sh` (seccomp 로 이 소켓과 netlink 의 bind 를 막고, 진짜 libudev 로도 연다).
+
+<a id="f-187"></a>
+### F-187. 게스트의 Chrome 에서 WebRTC 가 연결되지 않는다: 비어 있는 망 장치 목록
+- 증상: 화면이나 음성을 주고받는 웹(WebRTC)이 폰의 안드로이드 Chrome 에서는 되고 우분투의 Chrome 에서만 연결되지 않는다 (12-25 S24U). `RTCPeerConnection` 이 `gathering` 에 머물고 후보(ICE candidate)가 하나도 나오지 않는다. Chrome 의 stderr 에는 `Could not bind NETLINK socket: Permission denied (13)`.
+- 원인: Chrome 은 `getifaddrs`(F-174 가 고친 것)를 쓰지 않는다. 리눅스 판의 `address_tracker_linux.cc` 는 `NETLINK_ROUTE` 소켓을 묶고(bind) `RTM_GETADDR`, `RTM_GETLINK` 를 차례로 보낸다. 안드로이드 13 부터 앱은 묶기와 `RTM_GETLINK` 가 막혀 첫 걸음에서 그만두고, 목록이 빈 채로 끝난다.
+  - 묶기만 풀어서는 안 된다: 켜진 장치로 알려 주지 않은 장치의 주소는 목록에서 뺀다 (`GetNetworkListImpl`).
+  - 앱에게 막힌 것은 `bind`·`nlmsg_readpriv`·`nlmsg_getneigh` 뿐이고 `setopt`·`connect`·`nlmsg_read` 는 열려 있다 (AOSP `system/sepolicy` 의 `net.te`).
+- 대처 (`tools/hook-build/pocketop/webrtc.c`): 커널이 EACCES·EPERM 으로 거절했을 때만 훅이 대신한다.
+  - 묶기: 주소의 소식을 `setsockopt(NETLINK_ADD_MEMBERSHIP)` 로 청하고 됐다고 답한다. 폰의 망이 바뀌면 Chrome 이 새 주소를 안다. 장치의 소식은 진짜 MAC 이 실려 오므로 청하지 않고 (ADR-0071), 대신 새 주소의 소식에 그 장치를 붙여 준다.
+  - `RTM_GETLINK`: 주소가 있는 장치의 이름·플래그·지어낸 MAC(F-174)으로 답한다. 커널이 모르는 청에 보낸 글을 그대로 돌려주는 것을 써서 답을 그 소켓의 받는 줄에 넣는다: `poll`·`epoll` 이 그대로 되고 fd 의 표가 없다.
+- 같이 달라지는 것: Chrome 이 망이 끊기고 바뀐 것을 안다. 전에는 늘 온라인으로 여겼고, 이제는 `navigator.onLine` 과 `online`·`offline` 이 보통 리눅스처럼 움직이며, 받던 중에 망이 바뀌면 `ERR_NETWORK_CHANGED` 가 날 수 있다. Chromium 을 품은 프로그램(Electron)도 같다.
+- 남은 것: 이웃·경로의 소식까지 청하는 묶기(Firefox, GLib)와 아무 소식도 청하지 않는 묶기(`ip`)는 전처럼 막힌 채로 둔다. 앞의 것은 반만 되는 감시로 망이 끊겼다고 여길 수 있다. 장치가 꺼졌다는 소식은 없다 (안드로이드는 망을 놓을 때 주소를 지우고, 그 소식은 온다). Wine 과 libc 를 거치지 않는 프로그램도 그대로다.
+  폰에서 확인은 아직이다. `NETLINK_ADD_MEMBERSHIP` 이 되는지는 정책으로만 봤다: 안 되는 기기라면 Chrome 을 켤 때의 장치만 안다.
+- 시험: `tools/hook-build/test/webrtc-test.sh` (seccomp 로 묶기를, 감독 프로세스가 글을 읽어 `RTM_GETLINK` 를 막고, 막지 않은 커널의 답과 견준다). 진짜 Chrome 은 `tools/hook-build/test/webrtc-chrome.sh` (손으로): 이 고침이 없는 훅에서는 후보 0개, 있으면 연결된다.
 
 <a id="f-178"></a>
 ### F-178. 제 호스트 이름을 풀지 못한다: 빈 `/etc/hosts`
