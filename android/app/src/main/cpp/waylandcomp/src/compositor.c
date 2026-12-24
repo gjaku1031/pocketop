@@ -156,6 +156,11 @@ static const char *client_name(struct wl_client *client) {
     return ci ? ci->name : "a program";
 }
 
+/* Pocketop: 우분투 데스크탑의 KWin 인가 (이 컴포지터 안에 중첩되어 돈다) */
+static int pocketop_is_kwin(struct wl_client *client) {
+    return strstr(client_name(client), "kwin") != NULL;
+}
+
 static void on_client_destroyed(struct wl_listener *l, void *data) {
     struct client_info *ci = wl_container_of(l, ci, destroy), **pp;
     droiddeck_log("program", "disconnected: %s (pid %d)", ci->name, (int)ci->pid);
@@ -2203,7 +2208,7 @@ static void xdg_toplevel_noop(struct wl_client *c, struct wl_resource *r) {}
  * KWin 은 출력을 WL-0, WL-1 차례로 만들고 하나가 준비될 때까지 기다리므로, 둘째로 온 창이 WL-1 이다 */
 static void pocketop_phone_claim(struct surface *s, struct wl_client *c) {
     struct surface *o;
-    if (atomic_load(&g_phone_w) <= 0 || g_phone_surface || !strstr(client_name(c), "kwin")) return;
+    if (atomic_load(&g_phone_w) <= 0 || g_phone_surface || !pocketop_is_kwin(c)) return;
     wl_list_for_each(o, &g_surfaces, link) {
         if (o == s || !o->xdg_toplevel || o->phone_out || wl_resource_get_client(o->resource) != c) continue;
         s->phone_out = 1;
@@ -4234,6 +4239,14 @@ static void constraint_create(struct wl_client *c, struct wl_resource *r, uint32
     if (!s) { k->defunct = 1; return; }
     constraint_describe(k, name, sizeof(name));
     droiddeck_log("pointer", "%s requested by %s for %s", is_lock ? "lock" : "confine", client_name(c), name);
+    /* Pocketop: (F-188) 데스크탑 KWin 의 포인터 잠금은 걸지 않는다. KWin 은 오른쪽 Ctrl 이 눌릴 때마다 출력마다 잠금을 청하고,
+     * 걸리면 상대 이동으로 자리를 따로 세어 앱이 그리는 커서와 어긋난다. 프로토콜은 잠금이 언제 걸리는지 약속하지 않으므로
+     * 답하지 않으면 KWin 은 하던 대로 절대 자리를 받고, 다음 오른쪽 Ctrl 에 청을 거둔다 */
+    if (is_lock && pocketop_is_kwin(c)) {
+        k->defunct = 1;
+        droiddeck_log("pointer", "lock not granted: the desktop keeps following the pointer position");
+        return;
+    }
     constraint_activate(k);
 }
 
