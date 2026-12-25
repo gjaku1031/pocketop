@@ -1,0 +1,54 @@
+Pocketop: 상류의 게스트 훅에 없는 고침 (F-187). 안드로이드가 앱의 netlink 묶기와 RTM_GETLINK 를 막아 Chrome 의 망 장치 목록이 비고, 그래서 WebRTC 가 연결되지 않던 것.
+목록: docs/UPSTREAM.md U-25 (왜 있고 상류의 무엇이 바뀌면 지우는지).
+코드와 까닭은 tools/hook-build/pocketop/webrtc.c 에 있고 build-hook.sh 가 hook/pocketop/webrtc.c 로 넣는다. 이 패치는 부르는 줄만 단다:
+bind 와 sendto 는 커널이 거절한 뒤에, recvfrom 과 recvmsg 는 받은 뒤에 (recv 는 webrtc.c 에 있다). pocketop-uevent.patch 위에 얹힌다.
+시험은 test/webrtc-test.sh.
+
+diff --git a/tools/nativeguest/ddnatv-hook.c b/tools/nativeguest/ddnatv-hook.c
+--- a/tools/nativeguest/ddnatv-hook.c
++++ b/tools/nativeguest/ddnatv-hook.c
+@@ -102,6 +102,7 @@
+ #include "hook/exec.c"
+ #include "hook/net.c"
+ #include "hook/pocketop/uevent.c" // Pocketop: 안드로이드가 막은 uevent 소켓 대신 조용한 감시를 준다 (F-186)
++#include "hook/pocketop/webrtc.c" // Pocketop: 안드로이드가 막은 망 장치 목록을 netlink 로 묻는 프로그램에도 준다 (F-187)
+ #include "hook/sockets.c"
+ #include "hook/pocketop/qt-focus.c" // Pocketop: Qt 가 줄에 있는 포커스 사건과 견주게
+ #include "hook/sysv_shm.c"
+diff --git a/tools/nativeguest/hook/sockets.c b/tools/nativeguest/hook/sockets.c
+--- a/tools/nativeguest/hook/sockets.c
++++ b/tools/nativeguest/hook/sockets.c
+@@ -148,6 +148,7 @@
+         }
+     }
+     int ret = orig_bind ? pue_bind(sockfd, addr, addrlen, orig_bind) : -1; // Pocketop: 대신 준 uevent 소켓은 묶지 않고 됐다고 답한다 (F-186)
++    ret = pwr_bind(sockfd, addr, addrlen, ret); // Pocketop: 막힌 주소 소식의 묶기를 앱에 열린 길로 한다 (F-187)
+     if (ret == 0 && addr) {
+         int saved_errno = errno;
+         int chosen = 0;
+@@ -235,7 +236,8 @@
+         dsock_done(to_fd);
+         return sent;
+     }
+-    return orig_sendto ? orig_sendto(sockfd, buf, len, flags, dest_addr, addrlen) : -1;
++    ssize_t sent = orig_sendto ? orig_sendto(sockfd, buf, len, flags, dest_addr, addrlen) : -1;
++    return sent < 0 && orig_sendto ? pwr_sendto(sockfd, buf, len, flags, dest_addr, addrlen, orig_sendto) : sent; // Pocketop: 막힌 RTM_GETLINK 에 대신 답한다 (F-187)
+ }
+ 
+ #if defined(__NR_getuid32)
+@@ -399,6 +401,7 @@
+ 
+     socklen_t cap = addrlen ? *addrlen : 0;
+     ssize_t ret = orig_recvfrom ? orig_recvfrom(sockfd, buf, len, flags, src_addr, addrlen) : -1;
++    ret = pwr_received(sockfd, buf, len, ret, flags); // Pocketop: 대신한 답의 껍데기를 벗긴다 (F-187)
+     if (ret > 0 && src_addr && addrlen) {
+         int saved_errno = errno;
+         restore_dns_source(sockfd, src_addr, cap, addrlen);
+@@ -422,6 +425,7 @@
+ 
+     socklen_t cap = msg ? msg->msg_namelen : 0;
+     ssize_t ret = orig_recvmsg ? orig_recvmsg(sockfd, msg, flags) : -1;
++    if (msg && msg->msg_iovlen == 1) ret = pwr_received(sockfd, msg->msg_iov[0].iov_base, msg->msg_iov[0].iov_len, ret, flags); // Pocketop: 위와 같다 (F-187)
+     if (ret >= 0) received_credentials_as_root(msg);
+     if (ret > 0 && msg && msg->msg_name) {
+         int saved_errno = errno;

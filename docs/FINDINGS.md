@@ -236,8 +236,8 @@
 - 증상: Dolphin 을 열거나, 파일 열기 창에 폴더가 보이거나, 바탕화면에 폴더가 생기면 그 프로그램의 주 스레드가 약 2분 멈춘다. 바탕화면이면 패널과 메뉴까지 멈춘다. `ps` 에 그 프로그램의 자식 `testparm` 과 `net` 이 좀비(`Z`)로 남는다. 노트20(커널 4.19)에서 쟀다.
 - 원인: Qt 의 결함이다 (6.10.2, 2026-12 의 dev 도 그대로). 커널이 `waitid(P_PIDFD)` 를 모르면(5.4 전) Qt 는 `SIGCHLD` 처리기로 자식의 끝을 안다. `QProcess::startDetached` 는 그 처리기를 `vfork` 한 자식 안에서 단다. 그러면 달았다는 표시는 부모와 나눠 쓰는 메모리에 남고 처리기는 자식에만 달린다. 그 뒤로 부모의 `QProcess` 는 자식의 끝을 모른다.
 - KDE 프로그램이 잘 걸리는 까닭: 파일을 읽는 KIO 워커를 `startDetached` 로 띄운다. 그다음 폴더가 공유된 것인지 보려고 `testparm` 과 `net` 을 부르며 30초씩 기다린다. `QProcess` 를 먼저 쓴 프로그램(Kate)은 걸리지 않는다.
-- 대처: 훅이 `__interceptor_vfork` 라는 이름을 내놓는다 (`tools/hook-build/pocketop/qt-vfork.c`). Qt 는 이 이름이 보이면 `vfork` 대신 `fork` 를 쓴다.
-- 12-20 부터 모든 커널: 상류 훅(DroidDeck#3594)이 `syscall()` 로 부른 `waitid(P_PIDFD)` 를 커널과 상관없이 `EINVAL` 로 답한다. Qt 는 그렇게 묻으므로 새 커널(S24U)에서도 `SIGCHLD` 길로 가고 같은 결함에 걸린다. 그래서 이름을 늘 낸다. 전에는 커널이 `P_PIDFD` 를 알면 숨겨 Qt 가 pidfd 를 썼다.
+- 대처: `vfork` 한 자식이 `pthread_once` 안에서 단 `SIGCHLD` 처리기를 상류 훅이 부모에게도 단다 (DroidDeck#4760, `hook/borrowed.c`). 0.7.0 까지는 우리 훅이 `__interceptor_vfork` 라는 이름을 내놓아 Qt 가 `fork` 를 쓰게 했다. 진짜 Qt 6.10.2 로 쟀다 (12-24): 둘 다 없으면 `waitForFinished` 가 기한 3초를 다 쓰고, 상류 것만으로 3 ms 안에 끝난다.
+- 12-20 부터 모든 커널: 상류 훅(DroidDeck#3594)이 `syscall()` 로 부른 `waitid(P_PIDFD)` 를 커널과 상관없이 `EINVAL` 로 답한다. Qt 는 그렇게 묻으므로 새 커널(S24U)에서도 `SIGCHLD` 길로 가고 같은 결함에 걸린다.
 - 확인하는 법: `/proc/<pid>/status` 의 `SigCgt` 에 `0x10000`(SIGCHLD)이 있는지. 0 이면 아직 자식을 띄우지 않았거나 이것에 걸린 것이다.
 
 <a id="f-04"></a>
@@ -337,7 +337,7 @@
 - MAC 과 연결 상태(0.6.0, ADR-0071): 0 주소면 `GetAdaptersInfo` 의 MAC 이 0 이라 MAC 으로 기기를 알아보는 윈도우 프로그램이 걸릴 수 있다. 진짜 MAC 은 앱이 못 읽고, 읽어도 남에게 기기를 알리는 값이라 쓰지 않는다.
   대신 게스트의 `/etc/machine-id`(데스크탑이 처음 뜰 때 무작위로 만든다)와 장치 이름의 해시로 지어낸 주소를 준다. 첫 바이트가 '로컬 관리·유니캐스트'(x2·x6·xA·xE)라 어느 제조사의 주소와도 겹치지 않고, 우분투를 다시 깔기 전까지 같다. machine-id 가 없으면 전처럼 0.
   Wine 의 nsiproxy 가 연결 상태(MediaConnectState)를 읽는 `/sys/class/net/<장치>/carrier` 도 막혀 늘 '모름' 이었다: 막혔을 때만 장치가 RUNNING 이면 1 을 준다. `address` 도 위의 주소로 준다.
-- 남은 것: 주소가 없는 장치, `AF_PACKET` 항목(통계), 장치가 바뀌었다는 알림(Wine 의 `poll_events`)은 여전히 없다. 프로그램이 직접 여는 netlink(Chrome·Firefox 의 망 상태 감시)는 훅이 거치지 않는다.
+- 남은 것: 주소가 없는 장치, `AF_PACKET` 항목(통계), 장치가 바뀌었다는 알림(Wine 의 `poll_events`)은 여전히 없다. 프로그램이 직접 여는 netlink 는 Chrome 처럼 묻는 것만 된다 ([F-187](#f-187)). Firefox 의 망 상태 감시는 전처럼 막힌 채다.
 - 시험: `tools/hook-build/test/ifaddrs-test.sh` (seccomp 로 netlink 의 bind 와 `SIOCGIFHWADDR`·`/sys/class/net/*/carrier` 를 막고, 막지 않은 glibc·커널의 답과 견준다. 지어낸 MAC 은 로컬 관리 비트·다시 물어도 같음·진짜 주소가 아님을 본다).
 
 <a id="f-186"></a>
@@ -351,6 +351,20 @@
 - 남은 것: 폰에 꽂은 USB 보안 키는 여전히 보이지 않는다 (장치 파일이 막혀 있다). Wine 은 전처럼 막힌 채로 둔다. libc 를 거치지 않고 직접 부르는 프로그램도 그대로다.
   SDL 은 감시를 얻으면 udev 의 길로 가고 `/dev/input` 을 직접 보지 않는다. 지금은 게임패드를 게스트에 넘기지 않아 잃는 것이 없다. 넘기게 되면 상류처럼 이 소켓에 소식을 넣거나 `SDL_JOYSTICK_DISABLE_UDEV=1` 이 필요하다.
 - 시험: `tools/hook-build/test/uevent-test.sh` (seccomp 로 이 소켓과 netlink 의 bind 를 막고, 진짜 libudev 로도 연다).
+
+<a id="f-187"></a>
+### F-187. 게스트의 Chrome 에서 WebRTC 가 연결되지 않는다: 비어 있는 망 장치 목록
+- 증상: 화면이나 음성을 주고받는 웹(WebRTC)이 폰의 안드로이드 Chrome 에서는 되고 우분투의 Chrome 에서만 연결되지 않는다 (12-25 S24U). `RTCPeerConnection` 이 `gathering` 에 머물고 후보(ICE candidate)가 하나도 나오지 않는다. Chrome 의 stderr 에는 `Could not bind NETLINK socket: Permission denied (13)`.
+- 원인: Chrome 은 `getifaddrs`(F-174 가 고친 것)를 쓰지 않는다. 리눅스 판의 `address_tracker_linux.cc` 는 `NETLINK_ROUTE` 소켓을 묶고(bind) `RTM_GETADDR`, `RTM_GETLINK` 를 차례로 보낸다. 안드로이드 13 부터 앱은 묶기와 `RTM_GETLINK` 가 막혀 첫 걸음에서 그만두고, 목록이 빈 채로 끝난다.
+  - 묶기만 풀어서는 안 된다: 켜진 장치로 알려 주지 않은 장치의 주소는 목록에서 뺀다 (`GetNetworkListImpl`).
+  - 앱에게 막힌 것은 `bind`·`nlmsg_readpriv`·`nlmsg_getneigh` 뿐이고 `setopt`·`connect`·`nlmsg_read` 는 열려 있다 (AOSP `system/sepolicy` 의 `net.te`).
+- 대처 (`tools/hook-build/pocketop/webrtc.c`): 커널이 EACCES·EPERM 으로 거절했을 때만 훅이 대신한다.
+  - 묶기: 주소의 소식을 `setsockopt(NETLINK_ADD_MEMBERSHIP)` 로 청하고 됐다고 답한다. 폰의 망이 바뀌면 Chrome 이 새 주소를 안다. 장치의 소식은 진짜 MAC 이 실려 오므로 청하지 않고 (ADR-0071), 대신 새 주소의 소식에 그 장치를 붙여 준다.
+  - `RTM_GETLINK`: 주소가 있는 장치의 이름·플래그·지어낸 MAC(F-174)으로 답한다. 커널이 모르는 청에 보낸 글을 그대로 돌려주는 것을 써서 답을 그 소켓의 받는 줄에 넣는다: `poll`·`epoll` 이 그대로 되고 fd 의 표가 없다.
+- 같이 달라지는 것: Chrome 이 망이 끊기고 바뀐 것을 안다. 전에는 늘 온라인으로 여겼고, 이제는 `navigator.onLine` 과 `online`·`offline` 이 보통 리눅스처럼 움직이며, 받던 중에 망이 바뀌면 `ERR_NETWORK_CHANGED` 가 날 수 있다. Chromium 을 품은 프로그램(Electron)도 같다.
+- 남은 것: 이웃·경로의 소식까지 청하는 묶기(Firefox, GLib)와 아무 소식도 청하지 않는 묶기(`ip`)는 전처럼 막힌 채로 둔다. 앞의 것은 반만 되는 감시로 망이 끊겼다고 여길 수 있다. 장치가 꺼졌다는 소식은 없다 (안드로이드는 망을 놓을 때 주소를 지우고, 그 소식은 온다). Wine 과 libc 를 거치지 않는 프로그램도 그대로다.
+  폰에서는 연결되는 것까지 봤다 (12-25 S24U, 0.7.1 의 시험판). `NETLINK_ADD_MEMBERSHIP` 이 되는지는 정책으로만 봤다: 안 되는 기기라면 Chrome 을 켤 때의 장치만 안다.
+- 시험: `tools/hook-build/test/webrtc-test.sh` (seccomp 로 묶기를, 감독 프로세스가 글을 읽어 `RTM_GETLINK` 를 막고, 막지 않은 커널의 답과 견준다). 진짜 Chrome 은 `tools/hook-build/test/webrtc-chrome.sh` (손으로): 이 고침이 없는 훅에서는 후보 0개, 있으면 연결된다.
 
 <a id="f-178"></a>
 ### F-178. 제 호스트 이름을 풀지 못한다: 빈 `/etc/hosts`
@@ -532,6 +546,16 @@
 - 대처: `requestUnbufferedDispatch` 로 오는 대로 받고, 커서는 레이어로 옮긴다.
 - **해 보고 버린 것**: 표시될 때의 자리를 내다보고 앞당겨 그리기. 지연은 줄지만 멈출 때 넘쳤다 돌아오고, 그 사이의 클릭이 보이는 곳이 아닌 데로 간다. 보이는 커서는 늘 실제 자리에 그린다.
 
+<a id="f-188"></a>
+### F-188. 데스크탑에서 보이는 커서와 눌리는 자리가 어긋난다: 오른쪽 Ctrl 이 켜는 KWin 의 포인터 잠금
+- 증상: 커서가 가리키는 데가 아닌 데가 눌린다. 오른쪽 Ctrl 을 한 번 더 누르면 돌아온다 (12-25 S24U). 로그에는 `lock requested by kwin_wayland` 와 `pointer frozen at` 이 있다.
+- 원인: 중첩 KWin(6.6.4)은 창에 든 채로 쓰라고 오른쪽 Ctrl 이 눌릴 때마다 포인터 잠금을 켜고 끈다 (`wayland_backend.cpp` 의 `togglePointerLock`). 끄는 설정은 없다. 잠기면 컴포지터는 자리를 보내지 않고, KWin 은 상대 이동을 더해 자리를 따로 센다. 앱은 제 자리에 커서를 계속 그린다. 상대 이동은 절대 자리와 달리 한 번 놓치면 다시 맞지 않는다.
+  - 놓치는 곳 하나는 로그로 보인다: 잠긴 뒤 KWin 이 상대 이동을 받겠다고 할 때까지(최대 10ms) 움직인 것은 어디로도 가지 않는다. 화면 끝에서 멈추는 자리의 차이 같은 다른 까닭이 더 있는지는 재지 않았다.
+  - KWin 은 꺼진 것까지 출력마다 잠금을 청한다. 뒤에 온 둘째 출력(WL-1)의 잠금이 첫째 것을 밀어내고 포인터의 초점까지 가져간다.
+- 대처: 컴포지터가 KWin 의 잠금을 받기만 하고 걸지 않는다 (`compositor.c` 의 `constraint_create`). 프로토콜은 언제 걸리는지 약속하지 않아, KWin 은 하던 대로 절대 자리를 받고 다음 오른쪽 Ctrl 에 청을 거둔다. 키는 오른쪽 Ctrl 그대로 간다. KWin 을 거치지 않고 컴포지터에 바로 붙은 프로그램의 잠금과 가두기는 그대로다.
+- 잃은 것: 데스크탑 안의 게임은 마우스로 시점을 돌리지 못한다. KWin 은 절대 자리만 받으면 상대 이동을 0 으로 전하기 때문이고, 전에도 그랬다. 전에는 오른쪽 Ctrl 로 잠근 동안에만, 앱의 커서가 화면 끝에 닿을 때까지 돌았을 것이다 (소스로만 보았다). 제대로 되게 하려면 KWin 이 절대 자리의 차이를 상대 이동으로 전해야 한다.
+- 시험: `tools/ci/compositor-test.sh` 의 `pointer_lock`.
+
 <a id="f-35"></a>
 ### F-35. 문라이트에서 커서가 둘로 보인다
 - 원인: Apollo 의 PC 커서는 뒤집기만 있고 지금 켜졌는지 알려 주지 않는다. 앱의 기억이 한 번 어긋나면 그 뒤가 모두 반대다.
@@ -617,7 +641,7 @@
 - 원인: 중첩 KWin 6.6 은 전체 화면 프로그램의 버퍼를 합성하지 않고 그대로 컴포지터에 넘긴다. 그때 버퍼를 먼저 잠그고 화면 층에 붙이는데, 그 층이 commit 되지 않은 채 다음 버퍼가 붙으면 앞 버퍼는 컴포지터가 본 적이 없어 release 가 오지 않는다. KWin 은 그 버퍼를 영영 쥔다. 한 번에 하나씩 새어, 프로그램의 버퍼(보통 셋)가 다 없어지면 멈춘다.
   - 새는 때 (가상 머신, `WAYLAND_DEBUG`): 커서가 나타나는 장면은 합성으로 그려지며 프로그램 버퍼의 바뀐 곳이 그때 쓰인다. 프로그램이 새 장면을 내기 전에 KWin 이 한 장면을 더 그리면 같은 버퍼를 직접 넘기려고 붙이지만, 바뀐 곳이 없어 그 층은 commit 하지 않는다 (`attach(69)` → 바깥 표면만 `commit` → `attach(73)` → `commit`).
   - 그래서 화면보다 느리게 그리면서 커서를 숨겼다 보이는 프로그램에서 난다. 빠르게 그리는 프로그램은 커서를 바꿔도 새지 않을 때가 많다.
-  - 상류의 글이 적은 길은 다르다: 직접 넘기려다 합성으로 되돌리는 장면에서도 같은 일이 난다 (오른쪽 Ctrl 로 포인터를 가둔 중첩 KWin). 이 길은 소스로만 보았다.
+  - 상류의 글이 적은 길은 다르다: 직접 넘기려다 합성으로 되돌리는 장면에서도 같은 일이 난다 (오른쪽 Ctrl 로 포인터를 가둔 중첩 KWin). 이 길은 소스로만 보았고, F-188 뒤로는 그 잠금이 걸리지 않는다.
   - 폰에서 멈춘 프로그램이 이 순서로 샜는지는 재지 않았다.
 - 고침: 상류 커밋 [5b20548dcb8e](https://invent.kde.org/plasma/kwin/-/commit/5b20548dcb8e26ecfd091104a0f531830e6399af) 는 버퍼를 commit 하는 때에만 잠근다. KWin 6.7.0 부터 들어 있고 우분투 26.04 의 6.6.7 에는 없다. 그것 하나를 얹은 `libkwin6` 를 우리가 지어 넣는다 ([ADR-0084](adr/0084-fixed-kwin-package.md)).
 - 시험: `tools/kwin-build/leak-test.sh` (폰 없이. 고치기 전에는 멈추고 고친 뒤에는 끝까지 도는지).
@@ -666,6 +690,18 @@
 - 대처: 어떤 장이든 10초를 넘겨 기다리지 않고, 해독기가 2.5초 조용하면 멎은 것으로 본다. 그때는 마지막 열쇠 장면부터 새 세션에 다시 보낸다. VP9 와 AV1 은 차례대로만 나오므로 뒤 장이 먼저 오면 바로 안다.
 - CPU 해독기도 그 장을 버리면 앞의 잘 나온 그림으로 대신하고 이어 간다. 처음에는 H.264 만 이렇게 했고([F-184](#f-184)), 나머지 셋은 거기서 오류로 끝났다. 두 해독기가 97장마다 한 장씩 버리게 한 시험에서 300장 가운데 2~6장이 대신한 그림이고, 이어서 많아야 두 장이다 (S24U, ffmpeg, 12-22).
 - 깨진 VP9 가 29초 걸려 끝나는 것은 멎은 것이 아니다: 폰의 해독기가 깨진 뒤로 장마다 0.1초씩 쓴다.
+
+<a id="f-189"></a>
+### F-189. WebRTC 로 오는 HEVC 가 한 장도 풀리지 않는다: 드라이버가 첫 장을 쥐고 다음 장을 기다렸다
+- 증상: 우분투 영상 하드웨어 해독을 켠 Chrome 158 에서 실시간 HEVC 가 연결만 되고 그림이 없다(`framesDecoded` 0). 폰의 기록에는 해독기가 뜬 뒤 약 2.6초 동안 아무 일이 없다가 첫 장이 나오자마자 닫히는 일이 되풀이된다 (12-25 S24U).
+- 원인: HEVC 의 슬라이스는 참조할 장의 목록을 SPS 에 둔 표의 번호로 적을 수 있는데(하드웨어 인코더가 흔히 그런다), VA-API 는 그 표를 넘기지 않는다. 상류의 드라이버는 표의 번호가 모두 한 번씩 쓰일 때까지, 많게는 32장을 해독기에 보내지 않고 쥐고서 표를 짐작했다. 넣은 장이 나오기를 기다리는 프로그램은 다음 장을 넣지 않으므로 둘이 서로를 기다리고, 드라이버가 2.5초 뒤 실패로 끝낸다. 칩은 그동안 받은 것이 없다.
+  - 나는 때: 참조 목록이 SPS 에 있는 HEVC 이고, 프로그램이 장마다 기다릴 때. Chrome 은 복사 없는 길을 끄는 옵션(`--disable-features=AcceleratedVideoDecodeLinuxZeroCopyGL`, [UBUNTU.md](UBUNTU.md))이 있으면 기다린다. 옵션이 없는 Chrome 158 은 기다리지 않아 풀리기는 하지만, 32장을 쥔 뒤에야 첫 그림이 나왔다. 실시간만의 일이 아니다: 같은 옵션의 Chrome 과 ffmpeg 는 이런 HEVC 의 파일도 못 풀었다.
+  - H.264·VP9·AV1 과 참조 목록을 장마다 적는 HEVC(x265 의 기본)는 쥐지 않아 원래 풀린다.
+- 대처 (`video-decode-3`): 짐작하지 않는다. VA-API 가 장마다 넘기는 참조 장면으로 목록을 만들어 슬라이스 머리에 바로 적고, 다시 만드는 SPS 에는 표를 두지 않는다 (`tva_h265_inline_rps`). 쥐는 장이 없어 첫 장부터 바로 나간다. 머리를 읽지 못하면 그 영상은 오류로 끝낸다.
+- 서버에서 본 것: 진짜 Chrome 158 에 WebRTC 로 보내면 `video-decode-2` 의 소스는 폰과 같은 2.6초 간격의 실패로 0장이고, 고친 것은 계속 푼다 (640x360 초당 20장에서 157장). 한 장씩 넣는 시험, 여러 슬라이스, B 프레임, 데몬을 죽였다 살리기는 그림이 CPU 재생과 바이트까지 같다. MediaCodec 은 libavcodec 으로, GPU 는 소프트웨어로 흉내 낸 것이다.
+- 보지 못한 것: 고친 드라이버를 폰의 칩으로 돌린 것, 증상이 난 그 영상의 SPS, 그때 그 Chrome 의 실행 옵션(기록의 시간 꼴로 미루었다), 장기 참조(long-term)를 쓰는 HEVC.
+- 이런 HEVC 가 또 안 되면: Chrome 을 `TERMUX_VA_DISABLE_HEVC=1` 로 띄우면 드라이버가 HEVC 를 된다고 하지 않아, WebRTC 의 받을 수 있는 코덱에서도 H265 가 빠지고 상대가 다른 코덱을 고른다 (서버의 Chrome 158 에서 확인). Chrome 에는 HEVC 의 CPU 해독기가 없어 HEVC 파일은 재생하지 못하게 된다.
+- 시험: `tools/video-decode-test/link-test.sh` 의 "한 장씩" (arm64).
 
 ## Wine
 

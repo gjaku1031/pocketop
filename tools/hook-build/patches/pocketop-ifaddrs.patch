@@ -5,11 +5,11 @@ camera.c 의 ioctl 이 그 안의 pif_hwaddr 를 부르므로 camera.c 앞에 �
 앱이 못 읽는 경로 표(/proc/net/route)와 /sys/class/net/<장치>/carrier·address 를 받는다. 시험은 test/ifaddrs-test.sh.
 
 diff --git a/tools/nativeguest/ddnatv-hook.c b/tools/nativeguest/ddnatv-hook.c
-index d025d5124..59fc70493 100644
+index b900399bc..ff5a0aa80 100644
 --- a/tools/nativeguest/ddnatv-hook.c
 +++ b/tools/nativeguest/ddnatv-hook.c
-@@ -77,6 +77,7 @@ _Static_assert(GOSYS_BLOB_SIZE <= 9216, "Pocketop: larger than upstream's, some
- #include "hook/clockshift.c"
+@@ -78,6 +78,7 @@ _Static_assert(GOSYS_BLOB_SIZE <= 10240, "Pocketop: the larger it is, the more G
+ #include "hook/borrowed.c"
  #include "hook/signals.c"
  #include "hook/setup.c"
 +#include "hook/pocketop/ifaddrs.c" // Pocketop: 안드로이드가 막은 netlink 대신 망 장치 목록을 준다 (F-174)
@@ -17,7 +17,7 @@ index d025d5124..59fc70493 100644
  #include "hook/files.c"
  #include "hook/watches.c"
 diff --git a/tools/nativeguest/hook/files.c b/tools/nativeguest/hook/files.c
-index 79264748b..fbdd040db 100644
+index dd1169a6b..daca70794 100644
 --- a/tools/nativeguest/hook/files.c
 +++ b/tools/nativeguest/hook/files.c
 @@ -165,6 +165,8 @@ static void proc_status_as_root(char *text, size_t *len) {
@@ -28,4 +28,4 @@ index 79264748b..fbdd040db 100644
 +    if (net_fd != -2) return net_fd;
      // O_DIRECTORY on a file is the kernel's to refuse (ENOTDIR), not a reason to hand out a memory file
      if ((flags & O_ACCMODE) != O_RDONLY || (flags & (O_DIRECTORY | O_PATH)) || app_user_mode() || !is_proc_status_path(path) || !reader_compares_process_ids()) return -2;
-     int fd = (int)syscall(SYS_openat, AT_FDCWD, path, O_RDONLY | O_CLOEXEC);
+     int fd = (int)syscall(SYS_openat, AT_FDCWD, path, O_RDONLY | O_CLOEXEC | (flags & O_NONBLOCK));

@@ -3,20 +3,24 @@ Pocketop: 상류의 게스트 훅에 없는 고침 (F-186). 안드로이드가 �
 코드와 까닭은 tools/hook-build/pocketop/uevent.c 에 있고 build-hook.sh 가 hook/pocketop/uevent.c 로 넣는다. 이 패치는 부르는 줄만 단다:
 socket 은 커널이 답한 뒤에, bind 는 커널에 묻기 전에. 시험은 test/uevent-test.sh.
 
+diff --git a/tools/nativeguest/ddnatv-hook.c b/tools/nativeguest/ddnatv-hook.c
+index 690711d11..459685883 100644
 --- a/tools/nativeguest/ddnatv-hook.c
 +++ b/tools/nativeguest/ddnatv-hook.c
-@@ -100,6 +100,7 @@
+@@ -101,6 +101,7 @@ _Static_assert(GOSYS_BLOB_SIZE <= 10240, "Pocketop: the larger it is, the more G
  #include "hook/pocketop/sysusers.c" // Pocketop: 패키지가 청하는 시스템 계정을 만든다
  #include "hook/exec.c"
  #include "hook/net.c"
 +#include "hook/pocketop/uevent.c" // Pocketop: 안드로이드가 막은 uevent 소켓 대신 조용한 감시를 준다 (F-186)
  #include "hook/sockets.c"
- #include "hook/pocketop/qt-vfork.c" // Pocketop: 옛 커널에서 Qt 가 vfork 를 쓰지 않게
  #include "hook/pocketop/qt-focus.c" // Pocketop: Qt 가 줄에 있는 포커스 사건과 견주게
+ #include "hook/sysv_shm.c"
+diff --git a/tools/nativeguest/hook/sockets.c b/tools/nativeguest/hook/sockets.c
+index 6bf704310..53637967b 100644
 --- a/tools/nativeguest/hook/sockets.c
 +++ b/tools/nativeguest/hook/sockets.c
-@@ -119,7 +119,7 @@
-             return orig_bind ? orig_bind(sockfd, (struct sockaddr *)&mod_sun, sizeof(mod_sun)) : -1;
+@@ -147,7 +147,7 @@ int bind(int sockfd, const struct sockaddr *addr, socklen_t addrlen) {
+             return ret;
          }
      }
 -    int ret = orig_bind ? orig_bind(sockfd, addr, addrlen) : -1;
@@ -24,7 +28,7 @@ socket 은 커널이 답한 뒤에, bind 는 커널에 묻기 전에. 시험은 
      if (ret == 0 && addr) {
          int saved_errno = errno;
          int chosen = 0;
-@@ -404,6 +404,7 @@
+@@ -470,6 +470,7 @@ int socket(int domain, int type, int protocol) {
          return -1;
      }
      int fd = orig_socket ? orig_socket(domain, type, protocol) : -1;

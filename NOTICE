@@ -24,7 +24,7 @@ DroidDeck (https://github.com/Droid-Deck/DroidDeck) - GPL-3.0, modified
   is adapted from Cortex (https://github.com/ssfuisu/cortex) 1.30.8, app/src/main/cpp/hook/bun_syscalls.c,
   Apache License 2.0 (licenses/Apache-2.0.txt), modified. DroidDeck's hook itself derives from Cortex's.
   The hook's placement of the code for static Go programs (tools/hook-build/patches/pocketop-gosys-upstream.patch)
-  ports Cortex 1.30.9 and 1.30.11 (app/src/main/cpp/hook/go_programs.c, hook/static_programs.c), and its test
+  follows Cortex 1.30.12 (app/src/main/cpp/hook/go_programs.c), and its test
   stand-in tools/hook-build/test/go-far/far.S and far.ld come from Cortex's tests/go/far, Apache License 2.0, modified.
   Screen effect shaders adapted by DroidDeck from AMD FidelityFX, NVIDIA Image
   Scaling and Qualcomm Snapdragon GSR: see
@@ -119,11 +119,11 @@ Downloaded by the phone during setup, not part of this repository or the app
   patches and one KDE commit. Its complete corresponding source is published
   with the binary in the kwin-6.6.7-1 release of this repository, and
   tools/kwin-build has the build script.
-  The optional video decode parts (video-decode-2) are built by the Pocketop
+  The optional video decode parts (video-decode-3) are built by the Pocketop
   project, with its changes, from Mesa (MIT and others) as published in
   n2ray/mesa-for-android-container, the Mesa patches of n2ray/xdesk (GPL-3.0)
   and termux-va (GPL-3.0-or-later, Copyright (C) 2026 lfdevs). The complete
-  corresponding source is published with the binary in the video-decode-2
+  corresponding source is published with the binary in the video-decode-3
   release of this repository, and tools/video-decode-build has the build
   script and the changes.
   Installing the Ubuntu desktop also downloads Hangover (Wine,

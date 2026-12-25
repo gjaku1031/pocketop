@@ -389,7 +389,7 @@ jobs:
       # 방금 빌드한 훅으로 작은 rootfs 를 만들어 돌려 본다: Bun(Claude Code)이 직접 부르는 경로 시스템 콜의 덫 (#308),
       # readlink 답 끝의 NUL (DroidDeck#3386, #386), Chrome 이 웹캠을 쓰는 ioctl 순서의 가짜 V4L2 카메라 (#420),
       # 옛 커널에서 ghostty 가 셸의 끝을 아는 pidfd (#59), ghostty 1.3 의 쓰기 칸 늘리기 (ghostty-pool 시험), 긴 유닉스 소켓 이름 (long-sock 시험),
-      # 안드로이드가 막은 netlink 대신 주는 망 장치 목록 (F-174), 막힌 uevent 소켓 대신 주는 조용한 감시 (F-186)
+      # 안드로이드가 막은 netlink 대신 주는 망 장치 목록 (F-174), 막힌 uevent 소켓 대신 주는 조용한 감시 (F-186), 막힌 망 장치 목록을 netlink 로 묻는 프로그램에도 주기 (F-187)
       - name: 훅의 동작 시험 (tools/guest-bin/test.sh)
         if: steps.cache.outputs.cache-hit != 'true'
         run: tools/guest-bin/test.sh

@@ -54,4 +54,19 @@ env=(PWD="/home/ubuntu/link")
 # shellcheck disable=SC2016  # 게스트의 bash 가 편다
 check "맞는 PWD 는 그대로 쓴다 (링크로 들어간 폴더)" "/home/ubuntu/link /home/ubuntu" "$root/home/ubuntu" bash -c 'echo "$(pwd) $(pwd -P)"'; env=()
 check "상대 경로로 띄우기" /home/ubuntu/sub "$root/home/ubuntu" bash -c 'cd sub; ../s.sh'
+
+# 안드로이드는 앱 프로세스마다 마운트 이름 공간이 따로다. 다른 프로세스가 연 폴더를 넘겨받아 들어가면 커널은 "(unreachable)…" 로 답한다
+# (DroidDeck#4756 의 길을 dcwd_get 이 부른다)
+if unshare -rm true 2>/dev/null; then other=(unshare -rm)
+elif bwrap --dev-bind / / true 2>/dev/null; then other=(bwrap --dev-bind / /)
+else other=(); fi
+if [ ${#other[@]} != 0 ]; then
+  env=(CWD_FD=9); outer=("${other[@]}")
+  saved=$preload; preload=; check "다른 이름 공간에서 연 폴더: 커널의 답 (대조, 훅 없이)" "(unreachable)" / getcwd-test 커널 9< "$root/home/ubuntu/sub"; preload=$saved
+  check "다른 이름 공간에서 연 폴더도 게스트 경로" ok / getcwd-test /home/ubuntu/sub 9< "$root/home/ubuntu/sub"
+  check "그것이 바인드한 폴더일 때" ok / getcwd-test /mnt/out/sub 9< "$out/sub"
+  long=$root/home/ubuntu/sub
+  check "그때도 Bun 실행 파일에는 긴 경로" ok / bunlike "$long" 9< "$root/home/ubuntu/sub"
+  env=(); outer=()
+else echo "건너뜀: 다른 이름 공간 (unshare 도 bwrap 도 되지 않음)"; fi
 finish

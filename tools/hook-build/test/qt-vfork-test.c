@@ -1,5 +1,5 @@
 // qt-vfork-test.sh 의 게스트 프로그램: Qt 의 startDetached 다음 start 를 그대로 흉내 낸다.
-//   vfork(또는 fork) 한 자식 안에서 SIGCHLD 처리기를 pthread_once 로 달고, 그 뒤 부모가 자식을 띄워 끝을 아는지 본다.
+//   vfork(ASan 이 실린 것으로 보이면 fork) 한 자식 안에서 SIGCHLD 처리기를 pthread_once 로 달고, 그 뒤 부모가 자식을 띄워 끝을 아는지 본다.
 // usage: qt-vfork-test   "<vfork|fork> <알았다|모른다>" 를 낸다
 #include <errno.h>
 #include <limits.h>
@@ -41,12 +41,5 @@ int main(void) {
     for (int i = 0; i < 200 && !told && !pidfd; i++) nanosleep(&(struct timespec){0, 10000000}, NULL);
     printf("%s %s\n", use_vfork ? "vfork" : "fork", told || pidfd ? "알았다" : "모른다");
     waitpid(pid, NULL, 0);
-    // 내놓은 것을 정말 부르는 프로그램이 있어도 자식이 뜬다
-    if (__interceptor_vfork) {
-        int st = 0;
-        pid_t p = __interceptor_vfork();
-        if (p == 0) _exit(7);
-        if (p < 0 || waitpid(p, &st, 0) != p || WEXITSTATUS(st) != 7) { puts("부르면 안 됨"); return 1; }
-    }
     return 0;
 }

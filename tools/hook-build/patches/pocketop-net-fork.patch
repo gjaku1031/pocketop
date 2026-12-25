@@ -6,9 +6,10 @@ get_hosts_nss() 는 이름을 물을 때마다 g_hosts_nss_mutex 를 쥔다. 그
 시험은 test/names-test.sh (test/names-fork-test.c).
 
 diff --git a/tools/nativeguest/hook/net.c b/tools/nativeguest/hook/net.c
+index 1a84d5c85..aa64ece2f 100644
 --- a/tools/nativeguest/hook/net.c
 +++ b/tools/nativeguest/hook/net.c
-@@ -575,9 +575,8 @@
+@@ -633,9 +633,8 @@ static void restore_dns_source(int fd, struct sockaddr *addr, socklen_t cap, soc
  #include "../../linuxfs/preload/guest_dns.h"
  #include "pocketop/names.c" // Pocketop: 소켓이 없을 때 localhost 는 망 없이, 파일은 tools/hook-build/pocketop/names.c
  
@@ -20,7 +21,7 @@ diff --git a/tools/nativeguest/hook/net.c b/tools/nativeguest/hook/net.c
  
  int __nss_configure_lookup(const char *dbname, const char *service_line) {
      static int (*orig)(const char *, const char *) = NULL;
-@@ -590,23 +589,18 @@
+@@ -648,22 +647,17 @@ int __nss_configure_lookup(const char *dbname, const char *service_line) {
      }
      int ret = orig ? orig(dbname, service_line) : -1;
      if (ret == 0 && is_hosts) {
@@ -44,10 +45,8 @@ diff --git a/tools/nativeguest/hook/net.c b/tools/nativeguest/hook/net.c
 -        return nss;
 -    }
 -    pthread_mutex_unlock(&g_hosts_nss_mutex);
--
 +    const ddnatv_hosts_nss_t *override = __atomic_load_n(&g_hosts_nss_override, __ATOMIC_ACQUIRE); // Pocketop: 잠그지 않는다
 +    if (override) return *override;
-+
+ 
      ddnatv_hosts_nss_t nss;
      nss.order[0] = DDNATV_HOSTS_SRC_FILES;
-     nss.order[1] = DDNATV_HOSTS_SRC_DNS;

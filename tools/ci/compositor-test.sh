@@ -2,7 +2,7 @@
 # usage: tools/ci/compositor-test.sh — 컴포지터(waylandcomp)에서 상류 DroidDeck 이 고친 함수와 Pocketop 의 폰 출력을 떼어 호스트 컴파일러로 시험한다.
 # 컴포지터 파일은 안드로이드 헤더가 있어야 통째로 지어지므로, 함수 하나를 잘라 가짜 Vulkan·Wayland 형과 함께 짓는다.
 # Vulkan 형은 시험 폴더의 stub/vulkan/vulkan_core.h 에서 온다: 빌드 기계에는 Vulkan 헤더가 없다. 기계의 vulkan/·android/·EGL/·wayland 헤더에 기대지 않는다.
-# phone_* 를 뺀 나머지는 상류의 tools/tests/ 시험을 옮긴 것이다 (android/app/src/test/native/waylandcomp/). native-test.sh 가 부른다.
+# phone_*·clipboard_*·pointer_lock 을 뺀 나머지는 상류의 tools/tests/ 시험을 옮긴 것이다 (android/app/src/test/native/waylandcomp/). native-test.sh 가 부른다.
 set -euo pipefail
 root=$(cd "$(dirname "$0")/../.." && pwd)
 src=$root/android/app/src/main/cpp/waylandcomp/src
@@ -58,5 +58,31 @@ run phone_window "$tests/phone_window_test.c" -pthread
 # 폰에서 다시 복사한 글이 데스크탑의 옛 복사와 같아도 데스크탑에 들어간다 (Pocketop 의 고침)
 extract "$src/wl_clipboard.c" 'void clipboard_host_text(' "$out/clipboard_host_text.inc"
 run clipboard_host_text "$tests/clipboard_host_text_test.c"
+
+# 오른쪽 Ctrl 에 데스크탑 KWin 이 청하는 포인터 잠금은 걸리지 않고, 다른 프로그램의 잠금은 걸린다 (Pocketop 의 고침, F-188)
+grep '^struct region {' "$src/compositor.c" > "$out/pointer_lock.inc"
+while IFS= read -r head; do
+  extract "$src/compositor.c" "$head" "$out/pointer_lock.part"
+  cat "$out/pointer_lock.part" >> "$out/pointer_lock.inc"
+done <<'HEADS'
+static int pocketop_is_kwin(struct wl_client *client) {
+struct constraint {
+static void pointer_focus(struct wl_resource *target, wl_fixed_t fx, wl_fixed_t fy) {
+static void sync_lock_notify(void) {
+static void constraint_describe(const struct constraint *k, char *out, size_t size) {
+static void constraint_origin(const struct constraint *k, int *x, int *y) {
+static void confine_clamp(const struct constraint *k, double *x, double *y) {
+static void constraint_send_state(struct constraint *k, int on) {
+static void constraint_end(struct constraint *k, int tell_client, const char *why) {
+static void constraint_activate(struct constraint *k) {
+static void constraints_focus_entered(struct wl_resource *target, struct wl_client *client) {
+static void constraint_resource_destroy(struct wl_resource *r) {
+static void constraint_create(struct wl_client *c, struct wl_resource *r, uint32_t id,
+static void pointer_input(double x, double y, int relative, uint32_t button, int pressed) {
+static void pointer_event(double x, double y, uint32_t button, int pressed) {
+static int update_modifiers(uint32_t evdev, int pressed) {
+static void key_event(uint32_t evdev, int pressed) {
+HEADS
+run pointer_lock "$tests/pointer_lock_test.c"
 
 echo "compositor-test: 모두 통과"

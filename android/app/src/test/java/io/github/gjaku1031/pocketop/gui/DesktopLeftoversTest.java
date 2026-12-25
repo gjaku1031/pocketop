@@ -41,11 +41,11 @@ class DesktopLeftoversTest {
 
     @Test void 영상_해독_데몬은_자리로_알아본다() throws Exception {
         String root = "/data/x/linuxfs/usr/local/lib/pocketop-video/";
-        process(10, false, root + "video-decode-2/termux-va", "-t", "--sock", "/data/x/.wayland-rt/video-decode.sock");
+        process(10, false, root + "video-decode-3/termux-va", "-t", "--sock", "/data/x/.wayland-rt/video-decode.sock");
         process(11, false, root + "video-decode-1/termux-va", "-t");   // 앱을 올리기 전의 것
         // 사용자가 따로 깐 같은 이름의 것, 우리 폴더를 말로만 든 것
         process(20, true, "/home/ubuntu/bin/termux-va", "-t");
-        process(21, true, "ls", root + "video-decode-2/termux-va");
+        process(21, true, "ls", root + "video-decode-3/termux-va");
         assertEquals(new TreeSet<>(java.util.List.of(10, 11)), new TreeSet<>(DesktopLeftovers.videoDaemons(proc)));
         assertEquals(new TreeSet<>(java.util.List.of(10, 11)), new TreeSet<>(DesktopLeftovers.find(proc)));
     }

@@ -66,9 +66,9 @@ public final class GuestManifest {
      * 우분투 영상을 폰의 하드웨어 해독기로 푸는 부품 (ADR-0085): VA-API 드라이버와 데몬 한 벌. 우리가 짓는다 (tools/video-decode-build/build.sh).
      * 이름이 게스트의 폴더 이름이다 ({@link VideoDecode}): 속이 바뀌면 이름의 수를 올린다
      */
-    static final Pin VIDEO_DECODE = new Pin("video-decode-2",
-            "https://github.com/gjaku1031/pocketop/releases/download/video-decode-2/video-decode-2.zip",
-            "4f20510998647c580d33f587ee17f940a10b32add9f0c32ecc6a8348acce6201", 4_233_723);
+    static final Pin VIDEO_DECODE = new Pin("video-decode-3",
+            "https://github.com/gjaku1031/pocketop/releases/download/video-decode-3/video-decode-3.zip",
+            "ce7a0db4a7f92b5690b5b3ea8b2c54105a847fee0651cd12e953f0494d1fae57", 4_229_207);
 
     /** 1단계가 받는 양 (base 35 MB + apt 로 채우는 것). 모바일 데이터면 시작 전에 보이고 묻는다 */
     public static final long STAGE1_DOWNLOAD = 100L << 20;

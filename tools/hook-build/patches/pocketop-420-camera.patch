@@ -6,11 +6,11 @@ fopen(가린 자리, Chromium 이 /sys 이름을 fopen 으로 읽는다), opendi
 상류(DroidDeck)가 같은 일을 하게 되면 이 패치와 pocketop/camera.c 를 지우고 상류 것을 쓴다.
 
 diff --git a/tools/nativeguest/ddnatv-hook.c b/tools/nativeguest/ddnatv-hook.c
-index 6ce4be02a..765504319 100644
+index 7d160c36b..d2e1df54e 100644
 --- a/tools/nativeguest/ddnatv-hook.c
 +++ b/tools/nativeguest/ddnatv-hook.c
-@@ -77,6 +77,7 @@ _Static_assert(GOSYS_BLOB_SIZE <= 9216, "Pocketop: larger than upstream's, some
- #include "hook/clockshift.c"
+@@ -78,6 +78,7 @@ _Static_assert(GOSYS_BLOB_SIZE <= 10240, "Pocketop: the larger it is, the more G
+ #include "hook/borrowed.c"
  #include "hook/signals.c"
  #include "hook/setup.c"
 +#include "hook/pocketop/camera.c" // Pocketop: 가짜 V4L2 카메라 /dev/video0, 파일은 tools/hook-build/pocketop/camera.c (#420)
@@ -18,10 +18,10 @@ index 6ce4be02a..765504319 100644
  #include "hook/watches.c"
  #include "hook/pocketop/long-sock.c" // Pocketop: 긴 유닉스 소켓 이름도 제자리에 파일로 있게 한다
 diff --git a/tools/nativeguest/hook/fileops.c b/tools/nativeguest/hook/fileops.c
-index 486b5e08a..3b6516efa 100644
+index 600190971..0a70cb93f 100644
 --- a/tools/nativeguest/hook/fileops.c
 +++ b/tools/nativeguest/hook/fileops.c
-@@ -773,6 +773,8 @@ char *realpath(const char *path, char *resolved_path) {
+@@ -803,6 +803,8 @@ char *realpath(const char *path, char *resolved_path) {
          return NULL;
      }
      init_ddnatv_hook();
@@ -31,10 +31,10 @@ index 486b5e08a..3b6516efa 100644
          char tmp[PATH_MAX];
          ssize_t n = handle_proc_self_exe(tmp, sizeof(tmp) - 1);
 diff --git a/tools/nativeguest/hook/files.c b/tools/nativeguest/hook/files.c
-index a65a81001..79264748b 100644
+index ab7b4d714..dd1169a6b 100644
 --- a/tools/nativeguest/hook/files.c
 +++ b/tools/nativeguest/hook/files.c
-@@ -334,6 +334,8 @@ int open(const char *pathname, int flags, ...) {
+@@ -324,6 +324,8 @@ int open(const char *pathname, int flags, ...) {
      static int (*orig_open)(const char *, int, ...) = NULL;
      if (!orig_open) orig_open = (int (*)(const char *, int, ...))dlsym(RTLD_NEXT, "open");
      init_ddnatv_hook();
@@ -43,7 +43,7 @@ index a65a81001..79264748b 100644
      char exe_buf[PATH_MAX];
      if (is_proc_self_exe(pathname)) {
          if (g_real_exe[0] != '\0') {
-@@ -373,6 +375,8 @@ int openat(int dirfd, const char *pathname, int flags, ...) {
+@@ -363,6 +365,8 @@ int openat(int dirfd, const char *pathname, int flags, ...) {
      if (!orig_openat) orig_openat = (int (*)(int, const char *, int, ...))dlsym(RTLD_NEXT, "openat");
      init_ddnatv_hook();
      DDNATV_AT_LOOKUP(dirfd, pathname, (flags & (O_ACCMODE | O_TRUNC)) == O_RDONLY && !open_needs_mode(flags));
@@ -52,7 +52,7 @@ index a65a81001..79264748b 100644
      char exe_buf[PATH_MAX];
      if (is_proc_self_exe(pathname)) {
          if (g_real_exe[0] != '\0') {
-@@ -552,6 +556,7 @@ int fchmodat2(int dirfd, const char *pathname, mode_t mode, int flags) {
+@@ -542,6 +546,7 @@ int fchmodat2(int dirfd, const char *pathname, mode_t mode, int flags) {
  FILE *fopen(const char *pathname, const char *mode) {
      static FILE *(*orig_fopen)(const char *, const char *) = NULL;
      if (!orig_fopen) orig_fopen = (FILE *(*)(const char *, const char *))dlsym(RTLD_NEXT, "fopen");
@@ -60,7 +60,7 @@ index a65a81001..79264748b 100644
      if (mode && mode[0] == 'r' && !strchr(mode, '+')) {
          int pid_fd = open_proc_pid_file(pathname, O_RDONLY | (strchr(mode, 'e') ? O_CLOEXEC : 0), 0);
          if (pid_fd >= 0) return fdopen(pid_fd, mode);
-@@ -757,13 +762,17 @@ DIR *opendir(const char *name) {
+@@ -747,13 +752,17 @@ DIR *opendir(const char *name) {
      if (!orig_opendir) orig_opendir = (DIR *(*)(const char *))dlsym(RTLD_NEXT, "opendir");
      char buf[PATH_MAX];
      const char *target = rewrite_path_follow(name, buf, sizeof(buf));
@@ -79,7 +79,7 @@ index a65a81001..79264748b 100644
      char buf[PATH_MAX];
      const char *target = rewrite_path_follow(pathname, buf, sizeof(buf));
      int ret = orig_stat ? orig_stat(target, statbuf) : -1;
-@@ -780,6 +789,7 @@ int stat(const char *pathname, struct stat *statbuf) {
+@@ -770,6 +779,7 @@ int stat(const char *pathname, struct stat *statbuf) {
  int lstat(const char *pathname, struct stat *statbuf) {
      static int (*orig_lstat)(const char *, struct stat *) = NULL;
      if (!orig_lstat) orig_lstat = (int (*)(const char *, struct stat *))dlsym(RTLD_NEXT, "lstat");
@@ -87,7 +87,7 @@ index a65a81001..79264748b 100644
      char buf[PATH_MAX];
      const char *target = rewrite_path(pathname, buf, sizeof(buf));
      int ret = orig_lstat ? orig_lstat(target, statbuf) : -1;
-@@ -812,6 +822,7 @@ int lstat(const char *pathname, struct stat *statbuf) {
+@@ -802,6 +812,7 @@ int lstat(const char *pathname, struct stat *statbuf) {
  int fstatat(int dirfd, const char *pathname, struct stat *statbuf, int flags) {
      static int (*orig_fstatat)(int, const char *, struct stat *, int) = NULL;
      if (!orig_fstatat) orig_fstatat = (int (*)(int, const char *, struct stat *, int))dlsym(RTLD_NEXT, "fstatat");
@@ -95,7 +95,7 @@ index a65a81001..79264748b 100644
      const char *given = pathname;
      DDNATV_AT_LOOKUP(dirfd, pathname, 1);
      char buf[PATH_MAX];
-@@ -846,6 +857,7 @@ int fstatat(int dirfd, const char *pathname, struct stat *statbuf, int flags) {
+@@ -836,6 +847,7 @@ int fstatat(int dirfd, const char *pathname, struct stat *statbuf, int flags) {
  int fstat(int fd, struct stat *statbuf) {
      static int (*orig_fstat)(int, struct stat *) = NULL;
      if (!orig_fstat) orig_fstat = (int (*)(int, struct stat *))dlsym(RTLD_NEXT, "fstat");
@@ -103,7 +103,7 @@ index a65a81001..79264748b 100644
      int ret = orig_fstat ? orig_fstat(fd, statbuf) : -1;
      if (ret == 0) apply_stat_emulation(statbuf);
      return ret;
-@@ -857,6 +869,7 @@ int fstat(int fd, struct stat *statbuf) {
+@@ -847,6 +859,7 @@ int fstat(int fd, struct stat *statbuf) {
  int __xstat(int ver, const char *pathname, struct stat *statbuf) {
      static int (*orig___xstat)(int, const char *, struct stat *) = NULL;
      if (!orig___xstat) orig___xstat = (int (*)(int, const char *, struct stat *))dlsym(RTLD_NEXT, "__xstat");
@@ -111,7 +111,7 @@ index a65a81001..79264748b 100644
      if (!orig___xstat) return stat(pathname, statbuf);
      char buf[PATH_MAX];
      int ret = orig___xstat(ver, rewrite_path_follow(pathname, buf, sizeof(buf)), statbuf);
-@@ -867,6 +880,7 @@ int __xstat(int ver, const char *pathname, struct stat *statbuf) {
+@@ -857,6 +870,7 @@ int __xstat(int ver, const char *pathname, struct stat *statbuf) {
  int __xstat64(int ver, const char *pathname, struct stat64 *statbuf) {
      static int (*orig___xstat64)(int, const char *, struct stat64 *) = NULL;
      if (!orig___xstat64) orig___xstat64 = (int (*)(int, const char *, struct stat64 *))dlsym(RTLD_NEXT, "__xstat64");
@@ -119,7 +119,7 @@ index a65a81001..79264748b 100644
      if (!orig___xstat64) return stat(pathname, (struct stat *)statbuf);
      char buf[PATH_MAX];
      int ret = orig___xstat64(ver, rewrite_path_follow(pathname, buf, sizeof(buf)), statbuf);
-@@ -877,6 +891,7 @@ int __xstat64(int ver, const char *pathname, struct stat64 *statbuf) {
+@@ -867,6 +881,7 @@ int __xstat64(int ver, const char *pathname, struct stat64 *statbuf) {
  int __lxstat(int ver, const char *pathname, struct stat *statbuf) {
      static int (*orig___lxstat)(int, const char *, struct stat *) = NULL;
      if (!orig___lxstat) orig___lxstat = (int (*)(int, const char *, struct stat *))dlsym(RTLD_NEXT, "__lxstat");
@@ -127,7 +127,7 @@ index a65a81001..79264748b 100644
      if (!orig___lxstat) return lstat(pathname, statbuf);
      char buf[PATH_MAX];
      int ret = orig___lxstat(ver, rewrite_path(pathname, buf, sizeof(buf)), statbuf);
-@@ -887,6 +902,7 @@ int __lxstat(int ver, const char *pathname, struct stat *statbuf) {
+@@ -877,6 +892,7 @@ int __lxstat(int ver, const char *pathname, struct stat *statbuf) {
  int __lxstat64(int ver, const char *pathname, struct stat64 *statbuf) {
      static int (*orig___lxstat64)(int, const char *, struct stat64 *) = NULL;
      if (!orig___lxstat64) orig___lxstat64 = (int (*)(int, const char *, struct stat64 *))dlsym(RTLD_NEXT, "__lxstat64");
@@ -135,7 +135,7 @@ index a65a81001..79264748b 100644
      if (!orig___lxstat64) return lstat(pathname, (struct stat *)statbuf);
      char buf[PATH_MAX];
      int ret = orig___lxstat64(ver, rewrite_path(pathname, buf, sizeof(buf)), statbuf);
-@@ -897,6 +913,7 @@ int __lxstat64(int ver, const char *pathname, struct stat64 *statbuf) {
+@@ -887,6 +903,7 @@ int __lxstat64(int ver, const char *pathname, struct stat64 *statbuf) {
  int __fxstat(int ver, int fd, struct stat *statbuf) {
      static int (*orig___fxstat)(int, int, struct stat *) = NULL;
      if (!orig___fxstat) orig___fxstat = (int (*)(int, int, struct stat *))dlsym(RTLD_NEXT, "__fxstat");
@@ -143,7 +143,7 @@ index a65a81001..79264748b 100644
      if (!orig___fxstat) return fstat(fd, statbuf);
      int ret = orig___fxstat(ver, fd, statbuf);
      if (ret == 0) apply_stat_emulation(statbuf);
-@@ -906,6 +923,7 @@ int __fxstat(int ver, int fd, struct stat *statbuf) {
+@@ -896,6 +913,7 @@ int __fxstat(int ver, int fd, struct stat *statbuf) {
  int __fxstat64(int ver, int fd, struct stat64 *statbuf) {
      static int (*orig___fxstat64)(int, int, struct stat64 *) = NULL;
      if (!orig___fxstat64) orig___fxstat64 = (int (*)(int, int, struct stat64 *))dlsym(RTLD_NEXT, "__fxstat64");
@@ -151,7 +151,7 @@ index a65a81001..79264748b 100644
      if (!orig___fxstat64) return fstat(fd, (struct stat *)statbuf);
      int ret = orig___fxstat64(ver, fd, statbuf);
      if (ret == 0) apply_stat_emulation((struct stat *)statbuf);
-@@ -915,6 +933,7 @@ int __fxstat64(int ver, int fd, struct stat64 *statbuf) {
+@@ -905,6 +923,7 @@ int __fxstat64(int ver, int fd, struct stat64 *statbuf) {
  int __fxstatat(int ver, int dirfd, const char *pathname, struct stat *statbuf, int flags) {
      static int (*orig___fxstatat)(int, int, const char *, struct stat *, int) = NULL;
      if (!orig___fxstatat) orig___fxstatat = (int (*)(int, int, const char *, struct stat *, int))dlsym(RTLD_NEXT, "__fxstatat");
@@ -159,7 +159,7 @@ index a65a81001..79264748b 100644
      if (!orig___fxstatat) return fstatat(dirfd, pathname, statbuf, flags);
      DDNATV_AT_REMAP(dirfd, pathname);
      char buf[PATH_MAX];
-@@ -927,6 +946,7 @@ int __fxstatat(int ver, int dirfd, const char *pathname, struct stat *statbuf, i
+@@ -917,6 +936,7 @@ int __fxstatat(int ver, int dirfd, const char *pathname, struct stat *statbuf, i
  int __fxstatat64(int ver, int dirfd, const char *pathname, struct stat64 *statbuf, int flags) {
      static int (*orig___fxstatat64)(int, int, const char *, struct stat64 *, int) = NULL;
      if (!orig___fxstatat64) orig___fxstatat64 = (int (*)(int, int, const char *, struct stat64 *, int))dlsym(RTLD_NEXT, "__fxstatat64");
@@ -167,7 +167,7 @@ index a65a81001..79264748b 100644
      if (!orig___fxstatat64) return fstatat(dirfd, pathname, (struct stat *)statbuf, flags);
      DDNATV_AT_REMAP(dirfd, pathname);
      char buf[PATH_MAX];
-@@ -944,6 +964,8 @@ int statx(int dirfd, const char *pathname, int flags, unsigned int mask, struct
+@@ -934,6 +954,8 @@ int statx(int dirfd, const char *pathname, int flags, unsigned int mask, struct
      __asm__ volatile("" : "+r"(pathname), "+r"(statxbuf));
      static int (*orig_statx)(int, const char *, int, unsigned int, struct statx *) = NULL;
      if (!orig_statx) orig_statx = (int (*)(int, const char *, int, unsigned int, struct statx *))dlsym(RTLD_NEXT, "statx");
@@ -177,11 +177,11 @@ index a65a81001..79264748b 100644
      char buf[PATH_MAX];
      const char *target = (pathname && pathname[0] == '/') ? ((flags & AT_SYMLINK_NOFOLLOW) ? rewrite_path : rewrite_path_follow)(pathname, buf, sizeof(buf)) : pathname;
 diff --git a/tools/nativeguest/hook/net.c b/tools/nativeguest/hook/net.c
-index 0405053e9..fdada5f52 100644
+index 7e8c85de6..888dd91e4 100644
 --- a/tools/nativeguest/hook/net.c
 +++ b/tools/nativeguest/hook/net.c
-@@ -159,6 +159,7 @@ int close(int fd) {
-     clear_dns_redirect(fd);
+@@ -451,6 +451,7 @@ int close(int fd) {
+     }
      set_chosen_port_fd(fd, 0);
      forget_proc_root_fd(fd);
 +    ddnatv_camera_closed(fd); // Pocketop: 가짜 V4L2 카메라를 닫으면 앱 연결도 닫는다 (이전 저장소 #420)

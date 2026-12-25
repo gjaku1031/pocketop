@@ -47,7 +47,7 @@ static int dsock_is_hashed(const char *path, size_t len) {
 // 진짜 경로 full 이 sun_path 에 들어가지 않으면 해시한 이름을 주고 1
 static int dsock_hashed(const char *full, char *out) {
     if (!full || full[0] != '/' || strlen(full) < DSOCK_SUN_MAX) return 0;
-    rewrite_unix_socket_path(full, out, DSOCK_SUN_MAX);
+    rewrite_unix_socket_path(full, out, DSOCK_SUN_MAX, NULL);
     return dsock_is_hashed(out, strlen(out));
 }
 
@@ -215,9 +215,11 @@ static int dsock_dest(const void *addr, socklen_t addrlen, struct sockaddr_un *t
     guest[max] = '\0';
     const char *path = guest[0] == '/' ? follow_guest_link(guest, followed, sizeof(followed)) : guest;
     char name[DSOCK_SUN_MAX] = "";
-    rewrite_unix_socket_path(path, name, sizeof(name));
-    *fd = dsock_open(path, name, to);
+    int dir = -1; // rootfs 의 경로가 해시한 이름도 넘칠 만큼 길면 상류가 name 을 이 fd 를 거치는 이름으로 준다 (폰에서는 55자라 없다)
+    rewrite_unix_socket_path(path, name, sizeof(name), &dir);
+    *fd = dir < 0 ? dsock_open(path, name, to) : -1;
     if (*fd < 0) {
+        *fd = dir;
         memset(to, 0, sizeof(*to));
         to->sun_family = AF_UNIX;
         memcpy(to->sun_path, name, sizeof(name));
