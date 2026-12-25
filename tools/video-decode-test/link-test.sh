@@ -31,8 +31,9 @@ if [ -n "$arm" ]; then
   sum=$(grep -A2 -F "$url" /repo/android/app/src/main/java/io/github/gjaku1031/pocketop/guest/GuestManifest.java | grep -oE '[0-9a-f]{64}')
   curl -fsSL --retry 3 -o v.zip "$url"; echo "$sum  v.zip" | sha256sum -c --quiet; unzip -q v.zip termuxva_drv_video.so -d "$root$parts"
   gcc -shared -fPIC -O2 -o /gpu.so /repo/guest/libpocketopgpu/pocketopgpu.c -ldl
-  gcc -O1 -std=gnu11 -w -DREAL -I $here/fake-ndk -I common -o /termux-va-real daemon/termux-va.c $here/fake-mediandk.c $(pkg-config --cflags --libs libavcodec libavutil) -lpthread -ldl
-  gcc -O2 -Wall -o /one-by-one $here/one-by-one.c $(pkg-config --cflags --libs libavformat libavcodec libavutil)
+  read -ra lav <<< "$(pkg-config --cflags --libs libavformat libavcodec libavutil)"
+  gcc -O1 -std=gnu11 -w -DREAL -I $here/fake-ndk -I common -o /termux-va-real daemon/termux-va.c $here/fake-mediandk.c "${lav[@]}" -lpthread -ldl
+  gcc -O2 -Wall -o /one-by-one $here/one-by-one.c "${lav[@]}"
   mkdir -p /dev/dri; mknod /dev/dri/renderD128 c 1 3   # 가짜 렌더 노드
 fi
 exec python3 $here/link-test.py "$root" $run ${arm:+arm}
