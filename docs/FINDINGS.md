@@ -363,7 +363,7 @@
   - `RTM_GETLINK`: 주소가 있는 장치의 이름·플래그·지어낸 MAC(F-174)으로 답한다. 커널이 모르는 청에 보낸 글을 그대로 돌려주는 것을 써서 답을 그 소켓의 받는 줄에 넣는다: `poll`·`epoll` 이 그대로 되고 fd 의 표가 없다.
 - 같이 달라지는 것: Chrome 이 망이 끊기고 바뀐 것을 안다. 전에는 늘 온라인으로 여겼고, 이제는 `navigator.onLine` 과 `online`·`offline` 이 보통 리눅스처럼 움직이며, 받던 중에 망이 바뀌면 `ERR_NETWORK_CHANGED` 가 날 수 있다. Chromium 을 품은 프로그램(Electron)도 같다.
 - 남은 것: 이웃·경로의 소식까지 청하는 묶기(Firefox, GLib)와 아무 소식도 청하지 않는 묶기(`ip`)는 전처럼 막힌 채로 둔다. 앞의 것은 반만 되는 감시로 망이 끊겼다고 여길 수 있다. 장치가 꺼졌다는 소식은 없다 (안드로이드는 망을 놓을 때 주소를 지우고, 그 소식은 온다). Wine 과 libc 를 거치지 않는 프로그램도 그대로다.
-  폰에서 확인은 아직이다. `NETLINK_ADD_MEMBERSHIP` 이 되는지는 정책으로만 봤다: 안 되는 기기라면 Chrome 을 켤 때의 장치만 안다.
+  폰에서는 연결되는 것까지 봤다 (12-25 S24U, 0.7.1 의 시험판). `NETLINK_ADD_MEMBERSHIP` 이 되는지는 정책으로만 봤다: 안 되는 기기라면 Chrome 을 켤 때의 장치만 안다.
 - 시험: `tools/hook-build/test/webrtc-test.sh` (seccomp 로 묶기를, 감독 프로세스가 글을 읽어 `RTM_GETLINK` 를 막고, 막지 않은 커널의 답과 견준다). 진짜 Chrome 은 `tools/hook-build/test/webrtc-chrome.sh` (손으로): 이 고침이 없는 훅에서는 후보 0개, 있으면 연결된다.
 
 <a id="f-178"></a>
