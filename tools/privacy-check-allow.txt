@@ -63,6 +63,11 @@ file 개인값 4f20510998647c580d33f587ee17f940a10b32add9f0c32ecc6a8348acce6201 
 file email 4f20510998647c580d33f587ee17f940a10b32add9f0c32ecc6a8348acce6201 (표준 입력)
 file 개인값 3fa85377dc569f5ce336b5f5bf5d85600fdc79e34888a02198abda929cfaca4e (표준 입력)
 file email 3fa85377dc569f5ce336b5f5bf5d85600fdc79e34888a02198abda929cfaca4e (표준 입력)
+# Release video-decode-3 의 zip 과 대응 소스 묶음. 위와 같은 까닭이다. 풀어서 보았다: zip 에는 값도 이메일도 없고, 소스는 video-decode-2 의 묶음과
+# 다른 파일이 우리가 바꾼 다섯뿐이며 거기에는 값도 이메일도 없다 (12-25)
+file 개인값 ce7a0db4a7f92b5690b5b3ea8b2c54105a847fee0651cd12e953f0494d1fae57 (표준 입력)
+file 개인값 9e898057d595fc76207f608acb08df931a85f07b1dc0daefdd5bea3575260459 (표준 입력)
+file email 9e898057d595fc76207f608acb08df931a85f07b1dc0daefdd5bea3575260459 (표준 입력)
 # 리뷰 담당자는 계정 이름으로만 적을 수 있다 (저장소 주소에 이미 드러나는 이름)
 file 개인값 74de1f99e0261f0817b5dab6dcb8f5fe343519ed9f2dfc79ba9232c691bf855e .github/CODEOWNERS
 # xkeyboard-config 의 COPYING 그대로 (#30): 저작권 줄에 저작자의 이메일이 여섯 개 있고, 저작권 표시는 남겨야 한다
