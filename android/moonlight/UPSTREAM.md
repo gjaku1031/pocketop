@@ -32,7 +32,7 @@ Nightjar 와 다르게 한 것: 그 커밋이 바탕으로 둔 1초 감시(2초�
 
 본가 common-c 의 시각 API 가 바뀌어(`receiveTimeMs`·`enqueueTimeMs`·`presentationTimeMs` → `…Us`, 시계도 `CLOCK_MONOTONIC` → 라이브러리가 처음 잰 때부터의 `CLOCK_MONOTONIC_RAW`) JNI 다리와 Java 쪽을 함께 맞췄다 (아래 표의 `callbacks.c`·`MoonBridge.java`·`VideoDecoderRenderer.java`·`MediaCodecDecoderRenderer.java`). 본가 moonlight-android 의 같은 일(`0dc4c4fe` "Update moonlight-common-c")을 따랐고, 시계를 옮기는 곳만 다르다.
 
-상류 감시는 이 저장소에 없다. 이전 비공개 저장소의 `tools/upstream` 이 하고, 그 저장소의 `upstream/sources.toml` 의 `Artemis`·`moonlight-common-c`(Artemis 갈래, 두 커밋의 출처)·`moonlight-common-c-upstream`(본가, 바탕)·`enet` 네 항목으로 위 표의 저장소를 본다. nanors 는 따로 항목을 두지 않고 본가 항목의 `nanors` 매핑(서브모듈 commit 이 바뀌면 걸림)으로 본다. 그 항목의 `imported`·`local_mods`·경로 매핑은 이 문서의 표와 같아야 한다 — 한쪽을 고치면 다른 쪽도 고친다.
+상류를 살피는 도구는 없다. 판을 올릴 때 위 표의 저장소를 손으로 견준다 (아래 "상류를 따라잡을 때"). `tools/upstream/watch.py` 는 게스트 훅의 상류만 본다.
 
 ## 파일 대응
 
@@ -130,4 +130,4 @@ Nightjar 와 다르게 한 것: 그 커밋이 바탕으로 둔 1초 감시(2초�
    common-c 는 본가를 받고(`git clone --recurse-submodules https://github.com/moonlight-stream/moonlight-common-c`), Artemis 갈래를 remote 로 더해 그 master 를 합친 결과를 쓴다 (갈래에만 있는 변경이 살아 있게, #363).
 2. 위 표의 커밋과 새 커밋 사이를 본다: `git diff <표의 커밋>..HEAD -- <상류 경로>` (enet·nanors 는 common-c 의 서브모듈 안에서).
 3. **그대로**인 파일은 덮어쓴다. **고침**인 파일은 상류 diff 를 손으로 옮긴다 — 고친 곳은 `Pocketop:` 주석으로 찾는다 (`grep -rn "Pocketop:" android/moonlight/src`).
-4. 이 문서의 커밋·날짜·상태와 `upstream/sources.toml` 의 `imported`·`local_mods` 를 함께 고친다.
+4. 이 문서의 커밋·날짜·상태를 고친다.
