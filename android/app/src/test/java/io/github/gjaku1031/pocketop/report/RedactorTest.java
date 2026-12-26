@@ -3,6 +3,7 @@ package io.github.gjaku1031.pocketop.report;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
@@ -10,7 +11,10 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
+import java.time.Duration;
 import java.util.List;
+import java.util.Random;
+import java.util.regex.Pattern;
 
 import io.github.gjaku1031.pocketop.log.Masked;
 
@@ -136,5 +140,35 @@ class RedactorTest {
         assertEquals("고름: <가림> 켬", r.clean("고름: " + Masked.of("지어낸 이어폰") + " 켬"));
         assertEquals("고름: <가림>", r.clean("고름: " + Masked.of("지어낸 이어폰").substring(0, 5)));
         assertEquals("<가림>", r.clean(Masked.of("앞⟧ 새는 글\n둘째 줄")));
+    }
+
+    /** 낱말의 처음에서만 찾는 지금 꼴의 기준: 어디서나 찾던 앞의 꼴 */
+    private static final Pattern ANYWHERE = Pattern.compile(Redactor.SECRET_VALUE.pattern().replace("(?<![\\w.-])", ""));
+    private static final String[] PIECES = {"password", "passphrase", "Token", "secret", "api_key", "access-key", "authorization", "cookie", "serialno", "android_id",
+            "SSID", "psk", "pin", "spin", "otp", "pairing code", "auth_code", "한pin", "x.psk", " ", " ", "\t", "\n", "=", ":", ": ", " is ", "'", "\"", ".", "-", "_", "/", ",", "{", "}",
+            "가나다", "비밀번호", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "192.0.2.17:47989", "2001:db8::17", "https://example.com/a?token=b&x=1", "nobody@example.com",
+            "/home/ubuntu/문서/secret 글.txt", "~/a.pin", "048213", "abc", "$1", "\\"};
+
+    @Test
+    void 비밀_이름을_낱말의_처음에서만_찾아도_가리는_것은_같다() {
+        assertNotEquals(ANYWHERE.pattern(), Redactor.SECRET_VALUE.pattern());
+        Random random = new Random(72);
+        int masked = 0;
+        for (int i = 0; i < 100_000; i++) {
+            StringBuilder b = new StringBuilder();
+            for (int n = 1 + random.nextInt(12); n > 0; n--) b.append(random.nextInt(8) == 0 ? String.valueOf((char) (32 + random.nextInt(95))) : PIECES[random.nextInt(PIECES.length)]);
+            String line = b.toString(), was = ANYWHERE.matcher(line).replaceAll("$1<>");
+            assertEquals(was, Redactor.SECRET_VALUE.matcher(line).replaceAll("$1<>"), line);
+            if (!was.equals(line)) masked++;
+        }
+        assertTrue(masked > 10_000, "가려진 줄이 넉넉해야 견준 것이다: " + masked);
+    }
+
+    /** 앞의 꼴은 글자마다 낱말 끝까지 다시 훑어 이 길이면 몇 초가 걸렸다 */
+    @Test
+    void 긴_한_낱말도_금방_끝난다() {
+        String word = "a".repeat(40_000);
+        assertTimeoutPreemptively(Duration.ofSeconds(1), () -> assertFalse(Redactor.SECRET_VALUE.matcher(word).find()));
+        assertEquals("a".repeat(4_000) + "token=<가림>", r.clean("a".repeat(4_000) + "token=지어낸값"));
     }
 }

@@ -20,8 +20,11 @@ import java.util.regex.Pattern;
 public final class Redactor {
     private static final String HIDDEN = Masked.HIDDEN, ADDRESS = "<주소>", FILE = "<파일>";
 
-    /** 이 낱말이 든 이름 뒤의 값은 줄 끝까지 지운다: 비밀번호에는 빈칸이 들 수 있다 */
-    private static final Pattern SECRET_VALUE = Pattern.compile("(?i)([\\w.-]*(?:passw(?:or)?d|passphrase|token|secret|api[_-]?key|access[_-]?key|private[_-]?key|"
+    /**
+     * 이 낱말이 든 이름 뒤의 값은 줄 끝까지 지운다: 비밀번호에는 빈칸이 들 수 있다.
+     * 맨 앞의 보기는 낱말의 처음에서만 찾게 한다: 이름의 앞머리가 같은 글자 무리라 맞는 자리는 그대로고, 긴 낱말의 글자마다 다시 훑지 않는다
+     */
+    static final Pattern SECRET_VALUE = Pattern.compile("(?i)(?<![\\w.-])([\\w.-]*(?:passw(?:or)?d|passphrase|token|secret|api[_-]?key|access[_-]?key|private[_-]?key|"
             + "authorization|cookie|credential|serial(?:[_-]?(?:no|number))?|android[_-]?id|unique[_-]?id|ssid|\\bpsk|\\bpin|\\botp|(?:pair(?:ing)?|auth|verification)[ _-]?code)"
             + "[\\w-]*[\"']?\\s*(?:[=:]|\\bis\\b))\\s*\\S.*");
     /** 명령줄의 깃발과 HTTP 의 자격 */
