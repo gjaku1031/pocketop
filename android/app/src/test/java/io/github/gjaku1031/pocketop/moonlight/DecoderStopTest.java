@@ -3,11 +3,13 @@ package io.github.gjaku1031.pocketop.moonlight;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import android.media.MediaCodec;
 import android.media.MediaFormat;
 import android.os.Build;
 import android.os.HandlerThread;
+import android.view.Surface;
 
 import com.limelight.LimeLog;
 import com.limelight.binding.video.CrashListener;
@@ -225,6 +227,53 @@ class DecoderStopTest {
         Thread main = unplug();
         main.start();
         assertStopped(main);
+    }
+
+    /** 연결이 맺어지다 실패해 네이티브가 stop() 을 불렀고, Surface 잠금 앞까지 왔다. 잠금은 부른 쪽이 쥐고 있다 */
+    private Thread stopUpToLock() throws Exception {
+        Thread connection = new Thread(renderer::stop, "connection");
+        connection.setDaemon(true);
+        connection.start();
+        Field stopping = field("stopping");
+        for (int still = 0; still < 3; Thread.sleep(10)) {
+            still = connection.getState() == Thread.State.BLOCKED && stopping.getBoolean(renderer) ? still + 1 : 0;
+        }
+        return connection;
+    }
+
+    @Test void 연결이_멈추는_사이에_새_Surface_로_뜬_스레드도_끝난다() throws Exception {
+        Field stopping = field("stopping");
+        Thread connection, render;
+        synchronized (get("pocketopSurfaceLock")) {
+            connection = stopUpToLock();
+            // 메인 스레드가 먼저 잠그고 디코더를 새로 만든 참이다 (진짜 코덱이 있어야 해서 그 끝의 상태만 만든다)
+            stopping.setBoolean(renderer, false);
+            render = start(RENDER, () -> {
+                try { while (!stopping.getBoolean(renderer)) recover(RENDER); } catch (IllegalAccessException e) { throw new AssertionError(e); }
+            });
+            render.start();
+        }
+        connection.join(HUNG_MS);
+        assertFalse(connection.isAlive(), "잠금을 쥔 채 끝나라는 말을 듣지 못한 스레드를 기다린다");
+        assertFalse(render.isAlive());
+        Thread main = unplug();
+        main.start();
+        assertStopped(main);
+    }
+
+    @Test void 연결이_멈추기_시작하면_새_Surface_에_디코더를_만들지_않는다() throws Exception {
+        Thread connection;
+        synchronized (get("pocketopSurfaceLock")) {
+            connection = stopUpToLock();
+            assertTrue(renderer.pocketopSetRenderTarget(blank(Surface.class), 60), "만들려다 실패한 것이 아니라 만들지 않는다");
+            assertTrue(field("stopping").getBoolean(renderer));
+        }
+        connection.join(HUNG_MS);
+        assertFalse(connection.isAlive());
+        assertTrue(renderer.pocketopSetRenderTarget(blank(Surface.class), 60), "stop() 이 끝난 뒤, cleanup() 앞");
+        assertTrue(field("stopping").getBoolean(renderer));
+        assertNull(get("rendererThread"));
+        assertNull(get("videoDecoder"));
     }
 
     @Test void 복구를_기다리던_스레드는_멈추면_나온다() throws Exception {

@@ -145,6 +145,8 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
     private final Object pocketopSurfaceLock = new Object();
     /** setup() 이 불려 형식·크기를 안다 (cleanup() 뒤에는 다시 false) */
     private volatile boolean pocketopSetupDone;
+    /** 연결이 stop() 을 불렀다. 렌더러는 연결 하나에만 쓰므로 다시 내리지 않는다: 그 뒤에 온 Surface 로 디코더를 만들지 않는다 */
+    private volatile boolean pocketopStopped;
     /** 새로 만든 디코더가 아직 IDR 을 받지 못했다 */
     private boolean pocketopAwaitingIdr;
     /** 그리는 화면(모니터)의 주사율. 0 이면 상류대로 기본 화면에서 읽는다 */
@@ -429,6 +431,12 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
             }
 
             stopping = false;
+            // stop() 은 pocketopStopped 를 먼저, stopping 을 다음에 올린다. 내린 뒤에 보므로, 여기서 아직이면 stop() 이 이 뒤에 stopping 을 다시 올린다
+            if (pocketopStopped) {
+                stopping = true;
+                LimeLog.info("Pocketop: 연결이 멈추는 중이라 새 Surface 에 디코더를 만들지 않음");
+                return true;
+            }
             codecRecoveryType.set(CR_RECOVERY_TYPE_NONE);
             codecRecoveryAttempts = 0;
             int err;
@@ -454,7 +462,7 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
 
     /** Pocketop: 렌더 스레드를 멈추고 디코더를 놓는다. pocketopSurfaceLock 을 잡고 부른다 */
     private void pocketopReleaseDecoder() {
-        stop();
+        pocketopStopThreads();
         rendererThread = null;
         choreographerHandlerThread = null;
         choreographerHandler = null;
@@ -2129,11 +2137,21 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
 
     @Override
     public void stop() {
+        pocketopStopped = true;   // Pocketop: prepareForStop 앞이어야 한다 (pocketopSetRenderTarget)
+
         // May be called already, but we'll call it now to be safe
         prepareForStop();
 
-        // Pocketop: Surface 교체와 겹치지 않게 잠근다 (pocketopReleaseDecoder 도 이 메서드를 쓴다)
+        // Pocketop: Surface 교체와 겹치지 않게 잠근다
         synchronized (pocketopSurfaceLock) {
+            pocketopStopThreads();
+        }
+    }
+
+    /** Pocketop: 상류 stop() 의 스레드 기다리기. pocketopSurfaceLock 을 잡고 부른다 */
+    private void pocketopStopThreads() {
+        // 잠그기 전의 prepareForStop 뒤에 Surface 교체가 새 스레드를 띄웠을 수 있다. 그 스레드에도 끝나라고 해야 기다림이 끝난다
+        prepareForStop();
 
         // Wait for the Choreographer looper to shut down (if we have one)
         if (choreographerHandlerThread != null) {
@@ -2161,8 +2179,6 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
             // handle that here, we will re-interrupt the thread to set the interrupt
             // status back to true.
             Thread.currentThread().interrupt();
-        }
-
         }
     }
 
