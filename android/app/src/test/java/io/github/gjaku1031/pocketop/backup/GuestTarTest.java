@@ -229,4 +229,19 @@ public class GuestTarTest {
         assertEquals("백업 파일 손상 (크기)", org.junit.jupiter.api.Assertions.assertThrows(io.github.gjaku1031.pocketop.failure.ShownFailure.class, () -> Backup.unpack(
                 new ByteArrayInputStream(tar), stage, GuestTar.extractor(stage, dir.resolve("x.log").toFile(), LOCAL), t -> { })).getMessage());
     }
+
+    @Test
+    void 캐시는_홈_바로_아래의_것만_빼고_안쪽의_것은_담는다() throws Exception {
+        File files = dir.resolve("files").toFile();
+        sh(dir.toFile(), "mkdir files && cd files"
+                + " && for d in home/ubuntu/.cache root/.cache home/ubuntu/프로젝트/.cache home/ubuntu/a/b/.cache var/cache/apt/archives/partial tmp/x/y; do"
+                + " mkdir -p linuxfs/$d && printf x > linuxfs/$d/f; done");
+        ByteArrayOutputStream file = new ByteArrayOutputStream();
+        Backup.Writer w = Backup.open(file, "pw123456".toCharArray(), BackupWriterTest.JVM);
+        GuestTar.create(w, files, LOCAL, dir.resolve("c.log").toFile());
+        w.close();
+
+        List<String> kept = entries(file.toByteArray(), "pw123456").stream().filter(e -> e.endsWith("/f 0")).sorted().toList();
+        assertEquals(List.of("linuxfs/home/ubuntu/a/b/.cache/f 0", "linuxfs/home/ubuntu/프로젝트/.cache/f 0"), kept);
+    }
 }

@@ -54,11 +54,11 @@ public final class GuestTar {
             "linuxfs/tmp", "linuxfs/var/tmp", "linuxfs/var/cache/apt/archives", "linuxfs/var/cache/pocketop",
             "linuxfs/proc", "linuxfs/sys", "linuxfs/dev", "linuxfs/run",
     };
-    static final String[] SKIP_NAMES = {".cache"};   // 홈 아래 캐시 (브라우저 캐시 등, 통째로)
+    static final String[] SKIP_NAMES = {".cache"};   // 홈 바로 아래 캐시 (브라우저 캐시 등, 통째로)
 
     /**
      * filesDir 아래 linuxfs 를 묶는 GNU tar 인자. 이름은 "linuxfs/…" (백업 안 이름 규칙 그대로).
-     * 캐시·임시·가상 파일시스템 자리는 안을 빼고 폴더만 (SKIP_INSIDE), 홈의 캐시(SKIP_NAMES)는 통째로 뺀다.
+     * 캐시·임시·가상 파일시스템 자리는 안을 빼고 폴더만 (SKIP_INSIDE), 홈 바로 아래의 캐시(SKIP_NAMES)는 통째로 뺀다.
      * 소켓은 GNU tar 가 알아서 건너뛰고, 묶는 사이 바뀐 파일은 경고만 (종료 1). 하드 링크는 파일 그대로 (--hard-dereference).
      */
     static List<String> createArgs(String filesDir) {
@@ -68,6 +68,8 @@ public final class GuestTar {
                 "--hard-dereference",
                 "--warning=no-file-changed", "--warning=no-file-removed", "--warning=no-file-ignored", "--anchored"));
         for (String s : SKIP_INSIDE) a.add("--exclude=" + s + "/*");
+        // 이 뒤의 빼기에서는 * 가 / 를 넘지 않는다: 홈 바로 아래의 캐시만 빼고, 프로젝트 안쪽의 같은 이름은 담는다
+        a.add("--no-wildcards-match-slash");
         for (String n : SKIP_NAMES) {
             a.add("--exclude=" + BackupEntries.GUEST_DIR + "/home/*/" + n);
             a.add("--exclude=" + BackupEntries.GUEST_DIR + "/root/" + n);
