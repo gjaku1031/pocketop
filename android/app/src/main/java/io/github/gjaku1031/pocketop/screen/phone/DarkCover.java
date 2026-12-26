@@ -18,6 +18,7 @@ import io.github.gjaku1031.pocketop.text.Texts;
 import io.github.gjaku1031.pocketop.ui.Theme;
 
 import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
 
 /**
  * 폰 화면 끄기의 화면 쪽: 창 전체를 덮는 검은 덮개와 창의 밝기 ({@link PhoneDarkFeed.Screen}). 덮개는 포커스를 받지 않아 키보드·마우스 잡기가 그대로고,
@@ -35,6 +36,7 @@ public final class DarkCover implements PhoneDarkFeed.Screen {
 
     private final Activity act;
     private final BooleanSupplier asking, secondScreen;
+    private final Consumer<Boolean> covered;
     private final PhoneDarkFeed feed;
     private final Runnable move = this::moveHint;
     private boolean front, volumeUp, volumeDown;
@@ -49,11 +51,13 @@ public final class DarkCover implements PhoneDarkFeed.Screen {
      * @param act          덮을 창의 Activity
      * @param asking       허용·본인 확인 창이 떠 있는지
      * @param secondScreen 폰 화면이 데스크탑의 둘째 화면인지
+     * @param covered      덮개를 얹거나(참) 걷은(거짓) 바로 뒤에 부른다: 덮인 화면이 갱신을 쉬게
      */
-    public DarkCover(Activity act, BooleanSupplier asking, BooleanSupplier secondScreen) {
+    public DarkCover(Activity act, BooleanSupplier asking, BooleanSupplier secondScreen, Consumer<Boolean> covered) {
         this.act = act;
         this.asking = asking;
         this.secondScreen = secondScreen;
+        this.covered = covered;
         feed = PhoneDarkFeed.of(act);
     }
 
@@ -108,6 +112,7 @@ public final class DarkCover implements PhoneDarkFeed.Screen {
             cover.removeCallbacks(move);
             ((ViewGroup) cover.getParent()).removeView(cover);
             cover = null;
+            covered.accept(false);
             return;
         }
         tapAt = 0;
@@ -128,6 +133,7 @@ public final class DarkCover implements PhoneDarkFeed.Screen {
         // 창의 맨 위에: 폰 터미널을 여닫으며 내용(setContentView)을 갈아도 남는다
         ((ViewGroup) act.getWindow().getDecorView()).addView(cover, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         cover.post(move);
+        covered.accept(true);
     }
 
     private void tapped(MotionEvent e) {

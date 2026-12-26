@@ -341,7 +341,8 @@ public class PocketopActivity extends Activity implements Session.Ui, MouseContr
         capture.addObserver(cursor::update);   // 잡기가 바뀜: Pocketop 커서 보임 (폰 타일은 폰 화면 상태 모으기가 따로 듣는다)
         notices = io.github.gjaku1031.pocketop.notice.AndroidNotices.of(this);
         modal = new io.github.gjaku1031.pocketop.screen.notice.PhoneModal(this, notices);
-        darkCover = new io.github.gjaku1031.pocketop.screen.phone.DarkCover(this, modal::showing, phoneOutput::shown);
+        darkCover = new io.github.gjaku1031.pocketop.screen.phone.DarkCover(this, modal::showing, phoneOutput::shown,
+                on -> { if (pocketop != null) pocketop.dark(on); });
         modal.watch(darkCover::changed);
         buildPhoneUi();
 

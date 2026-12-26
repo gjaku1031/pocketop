@@ -598,6 +598,7 @@ public class PhoneScreen implements TileGrid.Listener {
      * 모니터 상태 글이 바뀌었으면 모니터 상태 창도. 부르는 곳은 둘: 모으기의 '바뀌었다' 알림, 이 폰 화면이 페이지를 바꿀 때
      */
     private void redraw() {
+        if (awake.dark()) return;   // 덮개 밑이다: 켜질 때 한 번 그린다 (dark)
         PhoneScreenState s = gather.state();
         if (tiles.page() == Page.MOONLIGHT) moonPage.refresh();
         for (TileGrid g : new TileGrid[]{home, desktop, mic, camera}) g.setWide(!s.side);
@@ -1046,7 +1047,11 @@ public class PhoneScreen implements TileGrid.Listener {
     }
 
     // ================= 보임 =================
-    private boolean started;
+    /** 위젯을 언제 돌리는지: 보이고 어둡지 않은 동안만 */
+    private final PhoneAwake awake = new PhoneAwake(new PhoneAwake.Port() {
+        @Override public void wake() { widgets.start(); }
+        @Override public void rest() { widgets.stop(); }
+    });
 
     /**
      * 모습이 바뀌어 새로 세운 폰 화면이 앞의 폰 화면에서 보이던 것을 잇는다. 앞의 것은 멈추고 다시 쓰지 않는다
@@ -1054,8 +1059,9 @@ public class PhoneScreen implements TileGrid.Listener {
      * @param old 앞의 폰 화면
      */
     public void succeed(PhoneScreen old) {
-        boolean shown = old.started;
+        boolean shown = old.awake.started();
         if (shown) old.stop();
+        dark(old.awake.dark());
         licensePage.succeed(old.licensePage);
         settingsView.open(old.settingsView.group());
         gather.monitorProblem(old.gather.monitorProblem());
@@ -1069,16 +1075,29 @@ public class PhoneScreen implements TileGrid.Listener {
 
     /** Activity 가 보이기 시작할 때: 위젯을 돌리기 시작, 폰 화면 상태 구독 (멈춘 동안 바뀐 것을 바로 그린다) */
     public void start() {
-        started = true;
-        widgets.start();
+        awake.started(true);
         gather.start(this::redraw);
         if (tiles.page() == Page.MOONLIGHT) moonPage.shown();
     }
 
     /** Activity 가 안 보일 때: 듣기와 위젯을 멈춘다 (뒤에서 다시 그리지 않게, 옛 Activity 가 붙잡히지 않게, 셸 권한을 닫게) */
     public void stop() {
-        started = false;
-        widgets.stop();
+        awake.started(false);
         gather.stop();
+    }
+
+    /**
+     * 폰 화면 끄기의 덮개가 얹혔거나 걷혔다 ({@link DarkCover}). 덮개는 창 위에 얹힐 뿐이라 밑의 화면은 스스로 쉬지 않는다:
+     * 위젯(사용량 재기)과 다시 그리기를 쉬고, 흐르는 글이 프레임을 청하지 않게 뷰를 숨긴다. 켜지면 지금 값으로 한 번 그린다.
+     * 폰 화면 상태의 구독은 그대로 둔다: 바뀜을 들을 뿐이고, 명령은 그와 상관없이 그때그때 읽는다
+     *
+     * @param on 덮개가 얹혔다
+     */
+    public void dark(boolean on) {
+        if (on == awake.dark()) return;
+        root.setVisibility(on ? View.INVISIBLE : View.VISIBLE);
+        status.setSelected(!on);   // 머리줄 글의 흐르기
+        awake.dark(on);
+        if (awake.awake()) redraw();
     }
 }
