@@ -99,7 +99,7 @@ final class GlibcPatch {
                 int n = patch(data);
                 if (n == 0) continue;
                 File tmp = new File(f.getParentFile(), f.getName() + ".pocketop-new");
-                Files.write(tmp.toPath(), data);
+                GuestFiles.writeSynced(tmp, data);   // 빈 libc 가 남으면 모든 게스트 프로그램이 죽는다
                 tmp.setExecutable(true, false);
                 tmp.setReadable(true, false);
                 if (!tmp.renameTo(f)) throw new java.io.IOException("rename " + f);

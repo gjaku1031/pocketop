@@ -105,9 +105,12 @@ public final class GuestFiles {
             if (!dir.isDirectory() && !dir.mkdirs()) throw new IOException("폴더를 만들지 못함: " + dir);
             // 두 프로세스(메인·:wayland)가 같이 맞출 수 있어 겹치지 않는 임시 이름으로 쓰고 바꿔 넣는다
             File tmp = new File(dir, "." + f.getName() + ".pocketop-new." + Long.toHexString(System.nanoTime()));
-            Files.write(tmp.toPath(), want);
+            boolean hook = e.path.equals(LinuxRuntime.HOOK);
+            // 훅이 비면 모든 게스트 프로그램이 경로를 못 찾는데, files-stamp 가 맞아 다시 맞추지도 않는다. 스크립트는 그 하나만 안 되므로 내리지 않는다
+            if (hook) writeSynced(tmp, want);
+            else Files.write(tmp.toPath(), want);
             tmp.setExecutable(exec, false);
-            if (e.path.equals(LinuxRuntime.HOOK) && hookTest != null && f.isFile() && !hookTest.works(tmp)) {
+            if (hook && hookTest != null && f.isFile() && !hookTest.works(tmp)) {
                 tmp.delete();
                 continue;
             }
