@@ -2,7 +2,7 @@
 # usage: tools/ci/compositor-test.sh — 컴포지터(waylandcomp)에서 상류 DroidDeck 이 고친 함수와 Pocketop 의 폰 출력을 떼어 호스트 컴파일러로 시험한다.
 # 컴포지터 파일은 안드로이드 헤더가 있어야 통째로 지어지므로, 함수 하나를 잘라 가짜 Vulkan·Wayland 형과 함께 짓는다.
 # Vulkan 형은 시험 폴더의 stub/vulkan/vulkan_core.h 에서 온다: 빌드 기계에는 Vulkan 헤더가 없다. 기계의 vulkan/·android/·EGL/·wayland 헤더에 기대지 않는다.
-# phone_*·clipboard_*·pointer_lock 을 뺀 나머지는 상류의 tools/tests/ 시험을 옮긴 것이다 (android/app/src/test/native/waylandcomp/). native-test.sh 가 부른다.
+# phone_*·clipboard_host_text·pointer_lock 을 뺀 나머지는 상류의 tools/tests/ 시험을 옮긴 것이다 (android/app/src/test/native/waylandcomp/). native-test.sh 가 부른다.
 set -euo pipefail
 root=$(cd "$(dirname "$0")/../.." && pwd)
 src=$root/android/app/src/main/cpp/waylandcomp/src
@@ -58,6 +58,9 @@ run phone_window "$tests/phone_window_test.c" -pthread
 # 폰에서 다시 복사한 글이 데스크탑의 옛 복사와 같아도 데스크탑에 들어간다 (Pocketop 의 고침)
 extract "$src/wl_clipboard.c" 'void clipboard_host_text(' "$out/clipboard_host_text.inc"
 run clipboard_host_text "$tests/clipboard_host_text_test.c"
+
+# 새 복사에 밀린 읽기는 파이프를 닫지 않고 끝까지 읽어 버린다 (DroidDeck #4811). 이 파일은 Wayland 헤더만 있으면 통째로 지어진다
+run clipboard_drain "$tests/clipboard_drain_test.c" -I"$src"
 
 # 오른쪽 Ctrl 에 데스크탑 KWin 이 청하는 포인터 잠금은 걸리지 않고, 다른 프로그램의 잠금은 걸린다 (Pocketop 의 고침, F-188)
 grep '^struct region {' "$src/compositor.c" > "$out/pointer_lock.inc"
