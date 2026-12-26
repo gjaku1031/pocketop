@@ -330,6 +330,7 @@ class InputClientTest {
         o.device(1, MICE, true, "");
         o.state(InputWire.HOLDING, 1, 1, 0);
         got(o);
+        assertTrue(client.holdsMouse());
         assertFalse(client.seesKeyboard(), "열린 것이 마우스뿐이다: 키보드를 열지 못했으면 단축키를 볼 것이 없다");
         assertFalse(client.holdsKeyboard());
         o = wire();
@@ -345,6 +346,11 @@ class InputClientTest {
         client.want(MICE);
         assertFalse(client.seesKeyboard(), "키보드를 쥐라고 하지 않았으면 상주는 단축키를 보지 않는다");
         assertFalse(client.holdsKeyboard(), "놓으라고 한 키보드");
+        assertTrue(client.holdsMouse(), "마우스는 그대로 쥔다");
+        client.want(InputWire.WATCH_KEYBOARD | MICE);
+        assertTrue(client.holdsMouse(), "키보드를 놓고 지켜보는 동안에도");
+        client.want(InputWire.WATCH_KEYBOARD);
+        assertFalse(client.holdsMouse(), "놓으라고 한 마우스");
     }
 
     @Test void 같은_번호의_장치가_다시_오면_앞의_것에_눌린_키를_뗀다() {

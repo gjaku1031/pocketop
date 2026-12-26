@@ -134,7 +134,10 @@ public class PocketopActivity extends Activity implements Session.Ui, MouseContr
     }, guiText);
     /** 모니터 앱 module 이 이 Activity 에 시키는 일 */
     private final MonitorApps.Screen appScreen = new MonitorApps.Screen() {
-        @Override public void beforeSwitch() { mouse.stopCircle("모니터 앱 바꿈"); }
+        @Override public void beforeSwitch() {
+            mouse.stopCircle("모니터 앱 바꿈");
+            mouse.retarget();   // 누르고 있던 버튼은 떠나는 앱에서 뗀다: 손을 뗄 때의 뗌은 새 앱의 차례라 닿지 않는다
+        }
         @Override public void applyFront() { if (presentation != null) presentation.applyApp(); }
         @Override public void afterSwitch() {
             phoneOutput.appChanged();   // 데스크탑을 떠나면 폰 출력을 끈다 (게임 스트리밍에서는 쓰지 않는다)
@@ -192,8 +195,8 @@ public class PocketopActivity extends Activity implements Session.Ui, MouseContr
             mouse.shellWheel(vertical, horizontal);
             return true;
         }
-        @Override public void relay(boolean seesKeyboard, boolean holdsKeyboard, io.github.gjaku1031.pocketop.input.InputCapture.Chord chord) {
-            capture.shellState(seesKeyboard, holdsKeyboard, chord);
+        @Override public void relay(boolean seesKeyboard, boolean holdsKeyboard, boolean holdsMouse, io.github.gjaku1031.pocketop.input.InputCapture.Chord chord) {
+            capture.shellState(seesKeyboard, holdsKeyboard, holdsMouse, chord);
         }
     };
     private io.github.gjaku1031.pocketop.shellinput.ShellInput shellInput;

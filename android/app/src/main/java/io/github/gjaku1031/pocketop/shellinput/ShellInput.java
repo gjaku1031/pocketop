@@ -110,14 +110,15 @@ public final class ShellInput {
          */
         boolean wheel(float vertical, float horizontal);
         /**
-         * 상주가 알린 것이 바뀌었다 ({@link InputClient#seesKeyboard}·{@link InputClient#holdsKeyboard}, 사용자가 누른 단축키).
+         * 상주가 알린 것이 바뀌었다 ({@link InputClient#seesKeyboard}·{@link InputClient#holdsKeyboard}·{@link InputClient#holdsMouse}, 사용자가 누른 단축키).
          * 붙을 때({@link #attach}) 한 번, 그 뒤로는 바뀔 때마다
          *
          * @param seesKeyboard  상주가 놓고 잡는 단축키를 볼 수 있다
          * @param holdsKeyboard 상주가 키보드를 독점해 그 키가 이 길로 온다
+         * @param holdsMouse    상주가 마우스를 독점해 그 이동과 버튼이 이 길로 온다
          * @param chord         사용자가 단축키를 눌렀으면 그 결과, 아니면 NONE
          */
-        void relay(boolean seesKeyboard, boolean holdsKeyboard, io.github.gjaku1031.pocketop.input.InputCapture.Chord chord);
+        void relay(boolean seesKeyboard, boolean holdsKeyboard, boolean holdsMouse, io.github.gjaku1031.pocketop.input.InputCapture.Chord chord);
     }
 
     @android.annotation.SuppressLint("StaticFieldLeak")   // 쥐고 있는 것은 앱 Context 다
@@ -405,7 +406,7 @@ public final class ShellInput {
         if (r != null) {
             chording = chord != io.github.gjaku1031.pocketop.input.InputCapture.Chord.NONE;
             try {
-                r.relay(client.seesKeyboard(), client.holdsKeyboard(), chord);
+                r.relay(client.seesKeyboard(), client.holdsKeyboard(), client.holdsMouse(), chord);
             } finally {
                 chording = false;
             }

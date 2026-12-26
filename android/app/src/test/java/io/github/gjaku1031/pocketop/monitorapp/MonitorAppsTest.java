@@ -37,7 +37,7 @@ class MonitorAppsTest {
     };
 
     /** 컴포지터·게스트 (처음엔 우분투·데스크탑이 깔렸고 데스크탑이 떠 있다) */
-    private final class FakeCompositor implements DesktopApp.Compositor {
+    private class FakeCompositor implements DesktopApp.Compositor {
         boolean installed = true, interrupted, desktopInstalled = true, up = true, gaveUp;
         long startingMs;
         @Override public void key(int scan, boolean down) { log.add("gui key " + scan + (down ? " ↓" : " ↑")); }
@@ -100,6 +100,49 @@ class MonitorAppsTest {
         assertSame(stream.input(), apps.stream());
         assertNull(apps.gui());
         assertEquals(List.of("before", "apply MOONLIGHT", "tiles", "after"), log);
+    }
+
+    /** Activity 가 잇는 그대로: 바뀌기 직전에 누른 버튼을 뗀다. 그때 마우스가 가는 곳은 아직 떠나는 앱이어야 한다 */
+    @Test
+    void 버튼을_누른_채_앱을_바꾸면_떠나는_앱에서_떼고_새_앱에는_새로_누른_것부터_간다() {
+        List<String> buttons = new ArrayList<>();
+        io.github.gjaku1031.pocketop.gui.GuiClient desktop = new io.github.gjaku1031.pocketop.gui.GuiClient(null) {
+            @Override public boolean button(int btn, boolean down) { return buttons.add(down ? "↓" : "↑"); }
+        };
+        io.github.gjaku1031.pocketop.input.MouseController mouse = new io.github.gjaku1031.pocketop.input.MouseController(
+                new io.github.gjaku1031.pocketop.input.MouseController.Host() {
+                    @Override public int viewWidth() { return 1920; }
+                    @Override public int viewHeight() { return 1080; }
+                    @Override public void cursorMoved() { }
+                    @Override public io.github.gjaku1031.pocketop.gui.GuiClient gui() { return apps.gui(); }
+                    @Override public io.github.gjaku1031.pocketop.moonlight.StreamInput stream() { return apps.stream(); }
+                });
+        apps.attach(new MonitorApps.Screen() {
+            @Override public void beforeSwitch() { mouse.retarget(); }
+            @Override public void applyFront() { }
+            @Override public void afterSwitch() { }
+        }, new DesktopApp(new FakeCompositor() {
+            @Override public io.github.gjaku1031.pocketop.gui.GuiClient client() { return desktop; }
+        }, text));
+        stream();
+        int left = android.view.MotionEvent.BUTTON_PRIMARY;
+
+        mouse.shellMoved(0, 0, 0, 0, 0, left);
+        apps.switchNext();
+        assertEquals(MonitorApp.MOONLIGHT, apps.app());
+        assertEquals(List.of("↓", "↑"), buttons, "데스크탑에 눌린 채 남지 않는다");
+
+        engine.events.started();
+        engine.log.clear();
+        mouse.shellMoved(0, 0, 0, 0, 0, left);
+        mouse.shellMoved(0, 0, 0, 0, 0, 0);
+        assertFalse(engine.log.stream().anyMatch(l -> l.startsWith("button") || l.startsWith("mouse")), engine.log.toString());
+        mouse.shellMoved(0, 0, 0, 0, 0, left);
+        assertEquals(1, engine.log.size(), engine.log.toString());
+        apps.switchNext();
+        assertEquals(MonitorApp.DESKTOP, apps.app());
+        mouse.shellMoved(0, 0, 0, 0, 0, 0);
+        assertEquals(List.of("↓", "↑"), buttons, "문라이트에서 누른 버튼의 뗌은 데스크탑에 가지 않는다");
     }
 
     @Test

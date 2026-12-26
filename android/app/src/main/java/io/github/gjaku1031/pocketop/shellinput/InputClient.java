@@ -151,6 +151,17 @@ public final class InputClient implements InputWire.Sink {
     }
 
     /**
+     * 상주가 마우스를 쥐었는지: 그 버튼의 뗌도 이 길로 온다. 키보드를 놓고 지켜보는 동안에도 마우스는 쥔다.
+     *
+     * @return 상주가 독점해 이 길로 오는 마우스가 하나라도 있으면 참
+     */
+    public boolean holdsMouse() {
+        if (state == InputWire.IDLE) return false;
+        for (Device d : devices.values()) if ((d.kind & InputWire.MOUSE) != 0 && !d.let) return true;
+        return false;
+    }
+
+    /**
      * 이 길로 눌러 둔 것이 남았는지. 잡기를 끌 때 떼야 할 것이 있는지 보는 데 쓴다.
      *
      * @return 눌러 둔 키나 버튼이 있으면 참

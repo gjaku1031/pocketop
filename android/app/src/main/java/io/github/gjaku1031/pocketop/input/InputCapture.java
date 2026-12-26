@@ -12,7 +12,7 @@ import io.github.gjaku1031.pocketop.text.NotShown;
  * 키 하나({@link #route}). 안드로이드 쪽(포인터 캡처·unbuffered 받기·키 잡기)은 port({@link Host}, {@link KeyGrab}) 뒤다 (JVM 시험).
  * <p>
  * 진짜 뗌이 오지 않는 때(잡기를 놓음, 쉬어 감, 포커스를 잃음, 폰 터미널이 열리고 닫힘, 모니터 모달이 뜸)에는 모니터 앱에 눌러 둔 것을 뗀다
- * ({@link Apps#releaseInput}: 데스크탑에 눌린 키와 문라이트 PC 의 키). 키가 눌린 채 남는 버그(F-19 등)가 이 사건들 사이에서 났다.
+ * ({@link Apps#releaseInput}: 데스크탑에 눌린 키와 문라이트 PC 의 키, {@link Host#liftMouse}: 마우스 버튼). 키가 눌린 채 남는 버그(F-19 등)가 이 사건들 사이에서 났다.
  * <p>
  * <b>입력을 셸에서 읽는 길</b> (ADR-0037, port {@link Shell}): 무엇을 쥘지를 여기서 정해 말한다. 모니터 화면이 떠 있고 폰 터미널이 닫혀 있을
  * 때, 잡고 있는 종류만이다. 잡기와 상주의 상태는 한 곳에서만 바뀐다: Ctrl+Alt+Shift+K 는 상주가 키보드를 보고 있으면 상주가 받아 알리고
@@ -52,7 +52,7 @@ public final class InputCapture {
         void flushText();
         /** Pocketop 커서 보임을 규칙({@link #pocketopCursor})대로 다시 정한다 (마우스 잡기를 바꿈) */
         void updateCursor();
-        /** 마우스가 갈 곳이 곧 바뀐다 (모니터 모달): 누르고 있던 버튼을 지금 갈 곳에서 뗀다 ({@code MouseController.retarget}) */
+        /** 마우스가 갈 곳이 곧 바뀌거나 뗌이 오지 않게 된다 (모니터 모달, 마우스를 놓음, 포커스를 잃음, 폰 터미널): 누르고 있던 버튼을 지금 갈 곳에서 뗀다 ({@code MouseController.retarget}) */
         void liftMouse();
     }
 
@@ -112,8 +112,8 @@ public final class InputCapture {
     private Shell shell = NO_SHELL;
     /** 모니터 화면이 떠 있다: 셸 길은 그때만 쥔다 (폰만 쓸 때 키보드는 앞에 있는 앱의 것이다) */
     private boolean monitorUp;
-    /** 상주가 키보드를 보고 있다 (Ctrl+Alt+Shift+K 를 상주가 받는다) · 키보드를 독점했다 (그 키가 셸 길로 온다) */
-    private boolean relaySees, relayHolds;
+    /** 상주가 키보드를 보고 있다 (Ctrl+Alt+Shift+K 를 상주가 받는다) · 키보드를 독점했다 (그 키가 셸 길로 온다) · 마우스를 독점했다 (그 버튼도) */
+    private boolean relaySees, relayHolds, relayHoldsMouse;
     /** 상주가 알린 단축키에 잡기를 맞추는 중: 그 사이의 잡기 바뀜은 상주에 다시 말하지 않고 끝난 뒤 한 번 말한다 */
     private boolean syncing;
     /** 키 잡기 (adapter 고르기 뒤라 던지지 않는다) */
@@ -196,7 +196,10 @@ public final class InputCapture {
     public void toggleMouse(Cause why) {
         logRoutes(routeTally.flush(clock.getAsLong()));   // 바꾸기 전 키가 어디로 갔는지가 바꾼 줄 바로 앞에
         // 끄기 전에: 셸 길로 누르고 있던 버튼의 뗌이 아직 켜진 잡기를 지나 모니터 앱에 닿는다 (끈 뒤에는 받지 않는다)
-        if (mouse) shell.lift(Shell.MOUSE);
+        if (mouse) {
+            shell.lift(Shell.MOUSE);
+            host.liftMouse();   // 안드로이드가 주던 버튼: 포인터 캡처를 풀면 그 뗌은 폰의 것이다
+        }
         mouse = !mouse;
         Log.i(TAG, "마우스 잡기 " + (mouse ? "켬" : "끔") + " (" + why.label + ")");
         if (mouse) capturePointer();
@@ -243,10 +246,16 @@ public final class InputCapture {
      * <p>
      * 상주가 키보드를 독점하고 있으면 떼지 않는다 (ADR-0037): 다른 앱을 열어도 모니터에 치던 키가 이어지고, 뗌은 그 길로 온다.
      * 상주가 독점을 미룬 키보드(쥐라고 할 때 눌린 키가 있었다)의 키는 안드로이드가 준 것이라 이 틈에 눌린 채 남을 수 있다:
-     * 드물고, 그 키를 다시 누르면 풀린다
+     * 드물고, 그 키를 다시 누르면 풀린다. 마우스 버튼도 상주가 마우스를 쥐었으면 그대로 둔다: 창을 끌던 손이 이어진다
      */
     public void paused() {
         keys.set(false);
+        liftAndroid();
+    }
+
+    /** 안드로이드가 주던 키와 버튼의 뗌이 오지 않게 됐다: 눌러 둔 것을 뗀다. 상주가 쥔 종류는 그 길로 뗌이 오니 둔다 */
+    private void liftAndroid() {
+        if (!relayHoldsMouse) host.liftMouse();
         if (!relayHolds) apps.releaseInput();
     }
 
@@ -270,7 +279,7 @@ public final class InputCapture {
             if (mouse) capturePointer();
             if (keyboard) keys.set(true);
         } else {
-            if (!relayHolds) apps.releaseInput();   // 상주가 키보드를 쥐고 있으면 그대로 ({@link #paused} 와 같은 까닭)
+            liftAndroid();
             host.stopCircle("포커스 잃음");
         }
     }
@@ -304,7 +313,10 @@ public final class InputCapture {
      */
     public void phoneTerminal(boolean open) {
         // 열기 전에: 셸 길로 눌러 둔 것의 뗌이 폰 터미널이 아니라 모니터 앱에 닿게
-        if (open) shell.lift(Shell.KEYBOARD | Shell.MOUSE);
+        if (open) {
+            shell.lift(Shell.KEYBOARD | Shell.MOUSE);
+            host.liftMouse();
+        }
         phoneTerminal = open;
         if (mouse) {
             if (open) host.releasePointer();
@@ -340,17 +352,19 @@ public final class InputCapture {
     public void shell(Shell s) { shell = s; }
 
     /**
-     * 상주가 알린 것이 바뀌었다 ({@code shellinput.InputClient} 의 seesKeyboard·holdsKeyboard, 단축키는 {@link Chord}). 사용자가 Ctrl+Alt+Shift+K 로 놓거나
+     * 상주가 알린 것이 바뀌었다 ({@code shellinput.InputClient} 의 seesKeyboard·holdsKeyboard·holdsMouse, 단축키는 {@link Chord}). 사용자가 Ctrl+Alt+Shift+K 로 놓거나
      * 쥔 것(chord)은 지금 길의 K 와 같은 결과로 잡기에 옮긴다: 데스크탑은 키보드만, 문라이트는 키보드와 마우스를 함께. 뒤집는 것이
      * 아니라 그 값으로 놓는 것이라 두 번 와도 같다. 그 밖의 바뀜(연결이 끊김, 화면이 잠겨 놓음)에는 잡기가 그대로다
      *
      * @param seesKeyboard  상주가 키보드를 보고 있다 (단축키를 상주가 받는다)
      * @param holdsKeyboard 상주가 키보드를 독점했다 (그 키가 셸 길로 온다)
+     * @param holdsMouse    상주가 마우스를 독점했다 (그 이동과 버튼이 셸 길로 온다)
      * @param chord         사용자가 단축키로 한 것, 아니면 {@link Chord#NONE}
      */
-    public void shellState(boolean seesKeyboard, boolean holdsKeyboard, Chord chord) {
+    public void shellState(boolean seesKeyboard, boolean holdsKeyboard, boolean holdsMouse, Chord chord) {
         relaySees = seesKeyboard;
         relayHolds = holdsKeyboard;
+        relayHoldsMouse = holdsMouse;
         if (chord == Chord.NONE) return;
         boolean regrabbed = chord == Chord.GRABBED;
         KeyRoute.Input app = new KeyRoute.Input();

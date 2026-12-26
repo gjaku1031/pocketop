@@ -84,7 +84,7 @@ public final class MonitorApps {
 
     /** 화면 쪽 (Activity): 모니터 화면·폰 타일. 모두 메인 스레드에서 불린다 */
     public interface Screen {
-        /** 모니터 앱이 바뀌기 직전 (디버그 원 그리기 멈춤) */
+        /** 모니터 앱이 바뀌기 직전. 아직 떠나는 앱이 마우스를 받는다: 누르고 있던 버튼을 여기서 뗀다 (디버그 원 그리기도 멈춘다) */
         void beforeSwitch();
         /** 모니터 화면의 본문을 지금 상태에 맞춘다 ({@code MonitorPresentation.applyApp}). 모니터 화면이 없으면 아무것도 */
         void applyFront();

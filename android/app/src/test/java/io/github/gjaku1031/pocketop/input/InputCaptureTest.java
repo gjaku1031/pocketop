@@ -25,7 +25,7 @@ class InputCaptureTest {
         @Override public void stopCircle(String why) { log.add("circle stop"); }
         @Override public void flushText() { log.add("flush"); }
         @Override public void updateCursor() { mouse.updateCursor(); }
-        @Override public void liftMouse() { log.add("lift mouse"); }
+        @Override public void liftMouse() { log.add("lift mouse"); mouse.retarget(); }
     };
     private final InputCapture.Apps apps = new InputCapture.Apps() {
         @Override public void releaseInput() { log.add("release"); }
@@ -49,7 +49,13 @@ class InputCaptureTest {
         @Override public int viewHeight() { return 1080; }
         @Override public void cursorMoved() { }
         @Override public boolean pocketopCursor() { return capture.pocketopCursor(); }
+        @Override public io.github.gjaku1031.pocketop.gui.GuiClient gui() { return guest == null ? null : desktop; }
     });
+    /** 데스크탑이 받은 버튼. null 이면 데스크탑이 없다 */
+    private List<String> guest;
+    private final io.github.gjaku1031.pocketop.gui.GuiClient desktop = new io.github.gjaku1031.pocketop.gui.GuiClient(null) {
+        @Override public boolean button(int btn, boolean down) { return guest.add(down ? "↓" : "↑"); }
+    };
 
     /** 키 누름 하나 (반복 0) */
     private static KeyRoute.Input down(int code) {
@@ -65,7 +71,7 @@ class InputCaptureTest {
         capture.focus(true);
         log.clear();
         capture.paused();   // am start·알림으로 같은 Activity 가 잠깐 쉼
-        assertEquals(List.of("keys off", "release"), log, "쉬는 동안 다른 앱에 ⌘ 조합을 뺏지 않고, 모니터 앱에 눌러 둔 키를 뗀다");
+        assertEquals(List.of("keys off", "lift mouse", "release"), log, "쉬는 동안 다른 앱에 ⌘ 조합을 뺏지 않고, 모니터 앱에 눌러 둔 키를 뗀다");
         log.clear();
         capture.resumed();  // 창 포커스는 그대로라 onWindowFocusChanged 는 오지 않는다 (F-19)
         assertEquals(List.of("keys on", "refocus pointer"), log, "돌아오면 키 잡기와 풀린 포인터 캡처를 다시");
@@ -85,7 +91,7 @@ class InputCaptureTest {
 
     @Test void 폰_터미널을_닫으면_마우스만_되돌린다() {
         capture.phoneTerminal(true);
-        assertEquals(List.of("pointer off", "release"), log, "열면 포인터를 풀고 모니터 앱에 눌러 둔 것을 뗀다");
+        assertEquals(List.of("lift mouse", "pointer off", "release"), log, "열면 포인터를 풀고 모니터 앱에 눌러 둔 것을 뗀다");
         log.clear();
         capture.paused();
         capture.resumed();
@@ -156,14 +162,14 @@ class InputCaptureTest {
     @Test void 잡기를_끄면_스트림_입력을_놓는다() {
         moonlight = true;
         capture.toggleMouse(InputCapture.Cause.SHORTCUT);
-        assertEquals(List.of("circle stop", "pointer off", "release", "changed"), log);
+        assertEquals(List.of("lift mouse", "circle stop", "pointer off", "release", "changed"), log);
         log.clear();
         capture.toggleKeyboard(InputCapture.Cause.SHORTCUT);
         assertEquals(List.of("flush", "release", "keys off", "changed"), log);
         log.clear();
         capture.toggleKeyboard(InputCapture.Cause.SHORTCUT);
         capture.toggleMouse(InputCapture.Cause.SHORTCUT);
-        assertFalse(log.contains("release"), "다시 잡을 때는 뗄 것이 없다");
+        assertFalse(log.contains("release") || log.contains("lift mouse"), "다시 잡을 때는 뗄 것이 없다");
     }
 
     @Test void 데스크탑의_잡기_토글_단축키() {
@@ -178,7 +184,7 @@ class InputCaptureTest {
 
     @Test void 포커스를_잃으면_앱_입력을_놓고_원_그리기를_멈춘다() {
         capture.focus(false);
-        assertEquals(List.of("release", "circle stop"), log);
+        assertEquals(List.of("lift mouse", "release", "circle stop"), log);
         log.clear();
         capture.focus(true);
         assertEquals(List.of("pointer", "keys on"), log);
@@ -329,10 +335,10 @@ class InputCaptureTest {
     private static final int WATCH = io.github.gjaku1031.pocketop.shellinput.InputWire.WATCH_KEYBOARD;
 
     /** 상주가 알리는 것들: 키보드를 쥠(앱의 말로) · 사용자가 단축키로 놓음 · 사용자가 단축키로 다시 쥠 · 쉬거나 끊김 */
-    private void relayHolds() { capture.shellState(true, true, io.github.gjaku1031.pocketop.input.InputCapture.Chord.NONE); }
-    private void userReleased() { capture.shellState(true, false, io.github.gjaku1031.pocketop.input.InputCapture.Chord.RELEASED); }
-    private void userGrabbed() { capture.shellState(true, true, io.github.gjaku1031.pocketop.input.InputCapture.Chord.GRABBED); }
-    private void relayBlind() { capture.shellState(false, false, io.github.gjaku1031.pocketop.input.InputCapture.Chord.NONE); }
+    private void relayHolds() { capture.shellState(true, true, true, io.github.gjaku1031.pocketop.input.InputCapture.Chord.NONE); }
+    private void userReleased() { capture.shellState(true, false, true, io.github.gjaku1031.pocketop.input.InputCapture.Chord.RELEASED); }
+    private void userGrabbed() { capture.shellState(true, true, true, io.github.gjaku1031.pocketop.input.InputCapture.Chord.GRABBED); }
+    private void relayBlind() { capture.shellState(false, false, false, io.github.gjaku1031.pocketop.input.InputCapture.Chord.NONE); }
 
     /** 셸 길을 잇고 모니터 화면을 띄운다: 상주에 한 말이 다른 일과 같은 줄에 차례대로 남는다 */
     private void shellOn() {
@@ -379,7 +385,7 @@ class InputCaptureTest {
         shellOn();
         log.clear();
         capture.phoneTerminal(true);
-        assertEquals(List.of("lift " + (KEYBOARD | MOUSE), "pointer off", "release", "want 0"), log);
+        assertEquals(List.of("lift " + (KEYBOARD | MOUSE), "lift mouse", "pointer off", "release", "want 0"), log);
         log.clear();
         capture.phoneTerminal(false);
         assertEquals(List.of("pointer", "release", "want " + (KEYBOARD | MOUSE)), log);
@@ -478,7 +484,35 @@ class InputCaptureTest {
         assertTrue(capture.keyboard() && capture.mouse(), "끊겨도 잡기는 그대로다");
         log.clear();
         capture.paused();
-        assertEquals(List.of("keys off", "release"), log);
+        assertEquals(List.of("keys off", "lift mouse", "release"), log);
+    }
+
+    @Test void 상주가_쥔_종류만_두고_안드로이드가_주던_것은_뗀다() {
+        shellOn();
+        capture.shellState(true, true, false, InputCapture.Chord.NONE);   // 키보드만 쥐었다 (마우스는 안드로이드가 준다)
+        log.clear();
+        capture.focus(false);
+        assertEquals(List.of("lift mouse", "circle stop"), log, "마우스 버튼의 뗌은 오지 않는다");
+        capture.shellState(true, false, true, InputCapture.Chord.NONE);   // 마우스만 쥐었다
+        log.clear();
+        capture.focus(false);
+        assertEquals(List.of("release", "circle stop"), log, "끌던 창은 그대로 이어진다");
+    }
+
+    /** 진짜 마우스 module 을 물려, 누른 버튼이 데스크탑에서 떼어지는지 끝까지 본다 */
+    @Test void 버튼을_누른_채_마우스를_놓거나_포커스를_잃거나_폰_터미널을_열면_데스크탑에서_뗀다() {
+        List<Runnable> ways = List.of(() -> capture.toggleMouse(InputCapture.Cause.TILE), () -> capture.focus(false), capture::paused,
+                () -> capture.phoneTerminal(true));
+        for (Runnable way : ways) {
+            guest = new ArrayList<>();
+            mouse.captured(false, 0, 0, android.view.MotionEvent.BUTTON_PRIMARY, 0, 0);
+            way.run();
+            assertEquals(List.of("↓", "↑"), guest);
+            guest = null;
+            if (!capture.mouse()) capture.toggleMouse(InputCapture.Cause.TILE);
+            capture.phoneTerminal(false);
+            mouse.captured(false, 0, 0, 0, 0, 0);   // 손을 뗐다
+        }
     }
 
     @Test void 단축키_없이_바뀐_상태에는_잡기가_그대로다() {
@@ -487,7 +521,7 @@ class InputCaptureTest {
         relayHolds();
         capture.toggleKeyboard(InputCapture.Cause.TILE);
         log.clear();
-        capture.shellState(true, false, io.github.gjaku1031.pocketop.input.InputCapture.Chord.NONE);   // 그 말로 상주가 지켜보게 됐다
+        capture.shellState(true, false, true, io.github.gjaku1031.pocketop.input.InputCapture.Chord.NONE);   // 그 말로 상주가 지켜보게 됐다
         assertTrue(capture.mouse(), "타일로 키보드만 놓은 것을 문라이트의 K(둘 다 놓기)로 읽지 않는다");
         assertEquals(List.of(), log);
     }
