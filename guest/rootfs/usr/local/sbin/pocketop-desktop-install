@@ -80,6 +80,8 @@ with tarfile.open(fileobj=sys.stdin.buffer, mode="r|") as t:
 update() { apt-get update || apt-get update -o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources -o Dir::Etc::sourceparts=- -o APT::Get::List-Cleanup=0; }
 
 if [ -s "$ASIDE/status" ]; then
+  # 사람이 터미널에서 돌리던 apt 가 끝난 뒤에 장부를 고친다. 끝까지 안 끝나면 합치기가 잠금을 못 잡아 아무것도 바꾸지 않고 여기서 멈춘다
+  wait_apt
   say "1/6 패키지 목록 합치기" "1/6 Merging package lists"
   python3 /usr/local/lib/pocketop/desktop_pack.py merge
   # 합쳤으면 꺼내 둔 것을 지운다: 다시 돌 때 또 합치지 않고, 그 사이 apt 가 바꾼 상태를 되돌리지 않는다

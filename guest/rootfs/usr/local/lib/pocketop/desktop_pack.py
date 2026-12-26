@@ -11,6 +11,9 @@
   triggers-File  (경로, 패키지 이름)이 없는 줄만 더한다 (더한 패키지의 파일 트리거가 살아 있게. 아키텍처 표기만 다른 줄은 같은 것).
   passwd, group  없는 이름만 더한다 (패키지가 만든 시스템 계정). 번호가 겹치면 더하는 쪽이 빈 번호를 받는다.
 
+합치는 동안 dpkg 의 잠금 둘을 쥔다: 도는 apt·dpkg 는 제가 읽어 둔 장부로 덮어써 방금 더한 것이 사라진다. 다른 것이 쥐고 있으면 아무것도 바꾸지 않고
+실패한다 (기다리는 것은 부르는 쪽의 wait_apt).
+
   lists          팩의 dpkg 파일 목록. 이미 있는 것은 두고 옮긴다 (앱이 다른 파일을 풀 때와 같다).
 
 들이지 않는 것 (결정 104, /usr/local/lib/pocketop/removed_apps.py): Pocketop 의 우분투에서 돌지 않아 기본에서 뺀 것(LEFT_OUT)과
@@ -22,6 +25,8 @@
 
 사용법: desktop_pack.py merge [rootfs 폴더, 기본 /]
 """
+import errno
+import fcntl
 import importlib.util
 import os
 import sys
@@ -204,6 +209,32 @@ def write_atomic(path, text):
     os.replace(tmp, path)
 
 
+# dpkg 의 잠금 (apt·dpkg 가 쥐는 차례대로)
+LOCKS = ("var/lib/dpkg/lock-frontend", "var/lib/dpkg/lock")
+
+
+def lock_dpkg(root):
+    """dpkg 와 같은 fcntl 잠금을 쥐고 그 파일 번호들을 준다. 다른 것이 쥐고 있으면 기다리지 않고 None.
+    이 잠금은 이 프로세스가 그 파일을 하나라도 닫으면 풀린다: 쥔 동안 다시 열지 않는다"""
+    held = []
+    for rel in LOCKS:
+        fd = os.open(os.path.join(root, rel), os.O_RDWR | os.O_CREAT | os.O_CLOEXEC, 0o640)
+        held.append(fd)
+        try:
+            fcntl.lockf(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError as e:
+            unlock(held)
+            if e.errno in (errno.EAGAIN, errno.EACCES):
+                return None
+            raise
+    return held
+
+
+def unlock(held):
+    for fd in held:
+        os.close(fd)
+
+
 def merge(root):
     aside = os.path.join(root, "var/lib/pocketop/pack")
     dpkg = os.path.join(root, "var/lib/dpkg")
@@ -216,7 +247,18 @@ def merge(root):
         if not os.path.isfile(need):
             print(t("desktop_pack: 없음: %s (팩을 먼저 풀어야 해요)", "desktop_pack: missing: %s (unpack the pack first)", need), file=sys.stderr)
             return 1
+    held = lock_dpkg(root)
+    if held is None:
+        print(t("desktop_pack: 다른 apt나 dpkg가 실행 중. 끝난 뒤 다시 설치 필요",
+                "desktop_pack: another apt or dpkg is running; install again after it finishes"), file=sys.stderr)
+        return 1
+    try:
+        return merge_locked(root, aside, dpkg, orig_status)
+    finally:
+        unlock(held)
 
+
+def merge_locked(root, aside, dpkg, orig_status):
     ra = load_removed_apps()
     cur = parse_status(os.path.join(dpkg, "status"))
     pack, orig = parse_status(os.path.join(aside, "status")), parse_status(orig_status)

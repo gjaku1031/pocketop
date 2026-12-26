@@ -3,7 +3,9 @@
 임시 폴더에 작은 rootfs 를 지어 merge 를 돌린다. 네트워크·게스트 없이 1초 안. 사용법: python3 tools/rootfs/desktop_pack_test.py"""
 import hashlib
 import importlib.util
+import io
 import os
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -168,6 +170,62 @@ class MergeTest(Rootfs):
             sys.stderr.close()
             sys.stderr = err
         self.assertNotIn("kwin", self.get("var/lib/dpkg/status"))
+
+    def quiet_merge(self):
+        """오류 글을 함께 받는다: (끝 코드, 오류 글)"""
+        err = sys.stderr
+        sys.stderr = io.StringIO()
+        try:
+            return self.merge(), sys.stderr.getvalue()
+        finally:
+            sys.stderr = err
+
+    def test_남이_dpkg_의_잠금을_쥐고_있으면_아무것도_바꾸지_않는다(self):
+        for lock in ("lock-frontend", "lock"):
+            before = self.tree()
+            # 같은 프로세스의 fcntl 잠금은 서로 막지 않는다: 딴 프로세스가 쥔다
+            holder = subprocess.Popen([sys.executable, "-c", "import fcntl, sys\nf = open(sys.argv[1], 'a')\nfcntl.lockf(f, fcntl.LOCK_EX)\nprint('held', flush=True)\nsys.stdin.read()",
+                                       os.path.join(self.root, "var/lib/dpkg", lock)], stdin=subprocess.PIPE, stdout=subprocess.PIPE)
+            try:
+                holder.stdout.readline()
+                code, said = self.quiet_merge()
+            finally:
+                holder.communicate()
+            self.assertEqual(1, code)
+            self.assertIn("another apt or dpkg is running", said)
+            self.assertEqual(before, self.tree(), lock)
+        self.assertEqual((0, ""), self.quiet_merge())
+        self.assertIn("kwin-wayland", self.get("var/lib/dpkg/status"))
+
+    def test_합치는_동안_잠금_둘을_쥐고_끝나면_놓는다(self):
+        probe = "import fcntl, sys\nfor p in sys.argv[1:]:\n  try: fcntl.lockf(open(p, 'a'), fcntl.LOCK_EX | fcntl.LOCK_NB); print('free')\n  except OSError: print('held')"
+        locks = [os.path.join(self.root, "var/lib/dpkg", n) for n in ("lock-frontend", "lock")]
+
+        def ask():
+            return subprocess.run([sys.executable, "-c", probe, *locks], capture_output=True, text=True, check=True).stdout.split()
+        during, write = [], dp.write_atomic
+        dp.write_atomic = lambda path, text: (during.append(ask()), write(path, text))
+        try:
+            self.assertEqual(0, self.merge())
+        finally:
+            dp.write_atomic = write
+        self.assertTrue(during)
+        self.assertTrue(all(d == ["held", "held"] for d in during), during)
+        self.assertEqual(["free", "free"], ask())
+
+    def test_설치_스크립트는_합치기_전에_다른_apt_를_기다린다(self):
+        with open(os.path.join(HERE, "../../guest/rootfs/usr/local/sbin/pocketop-desktop-install"), encoding="utf-8") as f:
+            lines = [l.strip() for l in f]
+        self.assertLess(lines.index("wait_apt"), next(i for i, l in enumerate(lines) if l.endswith("desktop_pack.py merge")))
+
+    def tree(self):
+        """rootfs 의 파일과 내용 (잠금 파일은 빼고)"""
+        out = {}
+        for d, _, names in os.walk(self.root):
+            for n in names:
+                if not n.startswith("lock"):
+                    out[os.path.relpath(os.path.join(d, n), self.root)] = self.get(os.path.join(d, n))
+        return out
 
     def test_names_for_removal(self):
         """지울 때 쓰는 목록 (#17): 전부터 있던 것과 런타임 것은 없고, 다시 깔아도 같다"""
