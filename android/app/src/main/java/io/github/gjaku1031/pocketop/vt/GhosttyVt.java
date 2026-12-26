@@ -47,8 +47,9 @@ public final class GhosttyVt implements AutoCloseable {
      * @param rows  줄 수
      * @param cellW 칸 너비 (픽셀, 마우스 보고와 그림 프로토콜에 쓴다)
      * @param cellH 칸 높이 (픽셀)
+     * @return 프로그램에 돌려보낼 크기 알림 (모드 2048 을 켠 프로그램은 SIGWINCH 대신 이것을 본다), 없으면 null
      */
-    public void resize(int cols, int rows, int cellW, int cellH) { nResize(h, cols, rows, cellW, cellH); }
+    public byte[] resize(int cols, int rows, int cellW, int cellH) { return nResize(h, cols, rows, cellW, cellH); }
     /**
      * 지난 부름 뒤로 쌓인 사건을 꺼내고 비운다.
      *
@@ -218,7 +219,7 @@ public final class GhosttyVt implements AutoCloseable {
     private static native byte[] nWrite(long h, byte[] data, int off, int len);
     private static native int nTakeEvents(long h);
     private static native byte[] nTitle(long h);
-    private static native void nResize(long h, int cols, int rows, int cw, int ch);
+    private static native byte[] nResize(long h, int cols, int rows, int cw, int ch);
     private static native void nScroll(long h, int kind, int delta);
     private static native int nModes(long h);
     private static native int nSnapshot(long h, ByteBuffer buf, boolean forceFull);

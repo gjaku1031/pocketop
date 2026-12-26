@@ -34,8 +34,12 @@ if [ "$(uname -m)" = aarch64 ]; then
   "${CXX:-c++}" -std=c++17 -O1 -g -Wall -Wextra -Werror "-fsanitize=address,undefined" -fno-sanitize-recover=undefined \
     -isystem "$vt/include" -o "$out/vt_wheel_test" "$root/android/app/src/main/cpp/test/vt_wheel_test.cpp" "$vt/arm64-v8a/libghostty-vt.a"
   "$out/vt_wheel_test"
+  # 터미널 크기를 프로그램에 알리는 바이트 (android/app/src/main/cpp/vt_size.h)
+  "${CXX:-c++}" -std=c++17 -O1 -g -Wall -Wextra -Werror "-fsanitize=address,undefined" -fno-sanitize-recover=undefined \
+    -isystem "$vt/include" -o "$out/vt_size_test" "$root/android/app/src/main/cpp/test/vt_size_test.cpp" "$vt/arm64-v8a/libghostty-vt.a"
+  "$out/vt_size_test"
 else
-  echo "vt_wheel_test: $(uname -m) 이라 건너뜀 (엔진 .a 가 aarch64 용)"
+  echo "vt_wheel_test·vt_size_test: $(uname -m) 이라 건너뜀 (엔진 .a 가 aarch64 용)"
 fi
 
 # 컴포지터에 옮긴 상류 고침 (상류 DroidDeck 의 함수 시험)

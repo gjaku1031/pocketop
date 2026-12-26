@@ -34,6 +34,8 @@ public final class VtSelfTest {
             byte[] bp = "\033[?2004h".getBytes(StandardCharsets.UTF_8);
             vt.write(bp, 0, bp.length);
             Log.i(T, "paste=" + esc(vt.encodePaste("a\nb")) + " modes=" + vt.modes());
+            byte[] inBand = "\033[?2048h".getBytes(StandardCharsets.UTF_8);   // 앱이 크기 알림을 켬
+            Log.i(T, "size on=" + esc(vt.write(inBand, 0, inBand.length)) + " resize=" + esc(vt.resize(30, 10, 10, 20)));
         } catch (Throwable t) {
             Log.e(T, "self test 실패", t);
         }

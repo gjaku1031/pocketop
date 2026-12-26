@@ -10,6 +10,7 @@
 #include <vector>
 #include <ghostty/vt.h>
 #include "pocketop_jni.h"
+#include "vt_size.h"
 #include "vt_wheel.h"
 
 #define LOGE(...) __android_log_print(ANDROID_LOG_ERROR, "PocketopVt", __VA_ARGS__)
@@ -39,6 +40,7 @@ struct Session {
   GhosttyMouseEvent mouseEv = nullptr;
   std::vector<uint8_t> reply;
   std::vector<uint8_t> clip;
+  pocketop::CellSize cell;
   jint events = 0;
 };
 
@@ -48,6 +50,8 @@ void onWritePty(GhosttyTerminal, void* ud, const uint8_t* d, size_t n) {
   auto* s = static_cast<Session*>(ud);
   s->reply.insert(s->reply.end(), d, d + n);
 }
+/** 크기 물음(CSI 14·16·18 t)과 모드 2048 을 켤 때의 첫 알림 */
+bool onSize(GhosttyTerminal t, void* ud, GhosttySizeReportSize* out) { return pocketop::reportSize(t, static_cast<Session*>(ud)->cell, out); }
 void onBell(GhosttyTerminal, void* ud) { static_cast<Session*>(ud)->events |= EV_BELL; }
 void onTitle(GhosttyTerminal, void* ud) { static_cast<Session*>(ud)->events |= EV_TITLE; }
 
@@ -203,6 +207,7 @@ JNIEXPORT jlong JNICALL FN(nCreate)(JNIEnv*, jclass, jint cols, jint rows, jint 
   }
   ghostty_terminal_set(s->term, GHOSTTY_TERMINAL_OPT_USERDATA, s);
   ghostty_terminal_set(s->term, GHOSTTY_TERMINAL_OPT_WRITE_PTY, reinterpret_cast<const void*>(&onWritePty));
+  ghostty_terminal_set(s->term, GHOSTTY_TERMINAL_OPT_SIZE, reinterpret_cast<const void*>(&onSize));
   ghostty_terminal_set(s->term, GHOSTTY_TERMINAL_OPT_BELL, reinterpret_cast<const void*>(&onBell));
   ghostty_terminal_set(s->term, GHOSTTY_TERMINAL_OPT_TITLE_CHANGED, reinterpret_cast<const void*>(&onTitle));
   ghostty_terminal_set(s->term, GHOSTTY_TERMINAL_OPT_CLIPBOARD_WRITE, reinterpret_cast<const void*>(&onClipboardWrite));
@@ -298,9 +303,12 @@ JNIEXPORT jbyteArray JNICALL FN(nTitle)(JNIEnv* env, jclass, jlong h) {
   return toJava(env, str.ptr, str.len);
 }
 
-JNIEXPORT void JNICALL FN(nResize)(JNIEnv*, jclass, jlong h, jint cols, jint rows, jint cw, jint ch) {
+/** 크기를 바꾸고, 프로그램에 돌려보낼 크기 알림(모드 2048)을 반환 */
+JNIEXPORT jbyteArray JNICALL FN(nResize)(JNIEnv* env, jclass, jlong h, jint cols, jint rows, jint cw, jint ch) {
   Session* s = S(h);
-  if (s) ghostty_terminal_resize(s->term, uint16_t(cols), uint16_t(rows), uint32_t(cw), uint32_t(ch));
+  if (!s) return nullptr;
+  pocketop::resize(s->term, s->cell, s->reply, uint16_t(cols), uint16_t(rows), uint32_t(cw), uint32_t(ch));
+  return toJava(env, s->reply.data(), s->reply.size());
 }
 
 /** 0=위로 끝, 1=아래로 끝, 2=delta 줄 */

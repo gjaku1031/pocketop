@@ -88,7 +88,10 @@ public class GhosttyBackend implements TerminalBackend {
     // ---- 세션 ----
     @Override public void setListener(Listener l) { listener = l; }
     @Override public void start() {
-        if (vt == null) vt = TermLook.newVt(cols, rows);
+        if (vt == null) {
+            vt = TermLook.newVt(cols, rows);
+            vt.resize(cols, rows, cellW, cellH);   // 칸의 픽셀 크기도: 크기 물음의 답에 들어간다
+        }
         final int gen = ++generation;
         int[] pidOut = new int[1];
         boolean inGuest = io.github.gjaku1031.pocketop.guest.LinuxRuntime.available();
@@ -192,8 +195,9 @@ public class GhosttyBackend implements TerminalBackend {
     public void onGrid(int c, int r, int cw, int ch) {
         if (c == cols && r == rows && cw == cellW && ch == cellH) return;
         cols = c; rows = r; cellW = cw; cellH = ch;
-        if (vt != null) vt.resize(c, r, cw, ch);
+        byte[] reply = vt == null ? null : vt.resize(c, r, cw, ch);
         transportResize(c, r, cw, ch);
+        if (reply != null) sendReply(reply);   // PTY 의 크기를 바꾼 뒤에: 알림을 받은 프로그램이 PTY 에 물어도 새 크기다
     }
 
     /**
