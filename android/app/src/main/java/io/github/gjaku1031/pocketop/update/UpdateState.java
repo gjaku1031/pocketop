@@ -87,6 +87,13 @@ public final class UpdateState {
      */
     public static UpdateState failed(UpdateFailure f, Release r) { return new UpdateState(Phase.FAILED, r, 0, f, null); }
 
+    /**
+     * 마지막 일이 안 됐으면 그 까닭: 멈춘 까닭이거나, 새 버전을 지닌 채 실패한 확인의 까닭.
+     *
+     * @return 까닭, 없으면 null
+     */
+    public UpdateFailure why() { return failure != null ? failure : checkFailure; }
+
     /** 새 버전이나 설치 대기처럼 확인 결과와 상관없이 지켜야 하는 단계 */
     private boolean keepsThroughCheck() { return phase == Phase.AVAILABLE || phase == Phase.READY; }
 

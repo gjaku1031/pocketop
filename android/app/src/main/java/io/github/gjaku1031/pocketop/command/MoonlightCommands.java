@@ -1,6 +1,7 @@
 package io.github.gjaku1031.pocketop.command;
 
 import io.github.gjaku1031.pocketop.R;
+import io.github.gjaku1031.pocketop.moonlight.StreamAnswer;
 import io.github.gjaku1031.pocketop.text.Texts;
 
 import java.util.Map;
@@ -26,12 +27,15 @@ public final class MoonlightCommands {
          */
         boolean set(String key, String value);
         /**
-         * 디버그 명령 moon 과 같은 한 줄 명령을 돈다 (address·quit·disconnect 등).
+         * 고른 PC 의 주소를 보거나 바꾼다.
          *
-         * @param line 명령 한 줄
-         * @return 답 한 줄
+         * @param action  list·add·remove·set
+         * @param address PC 의 주소 (list 면 빈 글)
+         * @return 됐는지와 글. 글은 부른 쪽의 언어로 꺼낸다
          */
-        String command(String line);
+        StreamAnswer address(String action, String address);
+        /** @return 연결을 끊고 PC 세션을 끝내기 시작했는지와 글 */
+        StreamAnswer endSession();
         /** @return 페어링한 PC 들 한 줄씩 (고른 PC 는 * 표) */
         String pcs();
         /**
@@ -65,6 +69,15 @@ public final class MoonlightCommands {
     }
 
     private MoonlightCommands() { }
+
+    private static Reply reply(StreamAnswer a) {
+        String text = a.text().get();
+        return switch (a.kind()) {
+            case DONE -> Reply.ok(text);
+            case BAD_ADDRESS -> Reply.fail(text, Exit.USAGE);
+            case NOT_NOW -> Reply.fail(text);
+        };
+    }
 
     /**
      * 문라이트 명령을 넣는다.
@@ -105,13 +118,8 @@ public final class MoonlightCommands {
                     String a = call.str("action"), addr = call.str("address");
                     if (!a.equals("list") && addr.isEmpty()) throw new Call.BadArgs(Texts.get(R.string.moon_cmd_address_needed));
                     if (addr.contains(" ")) throw new Call.BadArgs(Texts.get(R.string.moon_cmd_address_space));
-                    switch (a) {
-                        case "list": return Reply.ok(port.command("address"));
-                        case "add": return Reply.ok(port.command("address add " + addr));
-                        case "remove": return Reply.ok(port.command("address rm " + addr));
-                        case "set": return Reply.ok(port.command("address " + addr));
-                        default: throw new Call.BadArgs(Texts.get(R.string.moon_cmd_unknown_action, a));
-                    }
+                    if (!java.util.Set.of("list", "add", "remove", "set").contains(a)) throw new Call.BadArgs(Texts.get(R.string.moon_cmd_unknown_action, a));
+                    return reply(port.address(a, addr));
                 }));
         cs.accept(Command.of("moonlight_pc_select", Texts.get(R.string.moon_cmd_select_title)).grade(Grade.DEVELOPER).cli("stream pc select")
                 .desc(Texts.get(R.string.moon_cmd_select_desc))
@@ -131,7 +139,7 @@ public final class MoonlightCommands {
                 }));
         cs.accept(Command.of("moonlight_session_quit", Texts.get(R.string.moon_cmd_quit_title)).grade(Grade.DEVELOPER).cli("stream session quit")
                 .desc(Texts.get(R.string.moon_cmd_quit_desc))
-                .body(call -> Reply.ok(port.command("quit"))));
+                .body(call -> reply(port.endSession())));
         cs.accept(Command.of("moonlight_pair", Texts.get(R.string.moon_cmd_pair_title)).grade(Grade.DEVELOPER).cli("stream pair")
                 .desc(Texts.get(R.string.moon_cmd_pair_desc))
                 .str("address", Texts.get(R.string.moon_cmd_pair_arg))

@@ -342,7 +342,7 @@ public final class AndroidStreamEngine implements MoonlightStream.Engine {
                 PairingManager pm = http.getPairingManager();
                 PairingManager.PairState st = pm.pair(info, pin, null);
                 if (st != PairingManager.PairState.PAIRED) {
-                    main.post(() -> finishPair(job, null, pairText(st)));
+                    main.post(() -> finishPair(job, null, () -> pairText(st)));
                     return;
                 }
                 // Apollo 만 serverinfo 에 기기 권한(Permission)을 준다 (상류 NvHTTP.getComputerDetails 가 읽음, 없으면 0)
@@ -351,7 +351,7 @@ public final class AndroidStreamEngine implements MoonlightStream.Engine {
                 main.post(() -> finishPair(job, pc, null));
             } catch (Exception ex) {
                 if (!job.cancelled) warn("페어링 실패", ex);
-                main.post(() -> finishPair(job, null, StreamFailure.text(ex)));   // 예외 글은 위 로그에만
+                main.post(() -> finishPair(job, null, () -> StreamFailure.text(ex)));   // 예외 글은 위 로그에만
             }
         }, "pocketop-moonlight-pair");
         t.setDaemon(true);
@@ -369,7 +369,7 @@ public final class AndroidStreamEngine implements MoonlightStream.Engine {
     }
 
     /** 페어링이 끝났다 (pc 가 있으면 성공, 없으면 why 로 실패). 이미 끝났거나 그만둔 페어링의 늦은 소식은 버린다 */
-    private void finishPair(PairJob job, StreamPc pc, String why) {
+    private void finishPair(PairJob job, StreamPc pc, java.util.function.Supplier<String> why) {
         if (job.done) return;
         job.done = true;
         main.removeCallbacks(job.timeout);
@@ -380,7 +380,7 @@ public final class AndroidStreamEngine implements MoonlightStream.Engine {
             job.result.paired(pc);
             return;
         }
-        warn("페어링 실패: " + why);
+        warn("페어링 실패: " + why.get());
         job.cancel();   // 시간 초과면 아직 PC 를 기다리는 요청이 있다 (이미 끝난 요청이면 아무 일도 없다)
         job.result.failed(why);
     }
@@ -395,7 +395,7 @@ public final class AndroidStreamEngine implements MoonlightStream.Engine {
         /** 결과를 이미 냈거나 그만뒀다 (메인 스레드) */
         boolean done;
         final Runnable timeout = () -> finishPair(this, null,
-                Texts.get(R.string.stream_pair_timeout, PAIR_TIMEOUT_MS / 60_000));
+                () -> Texts.get(R.string.stream_pair_timeout, PAIR_TIMEOUT_MS / 60_000));
 
         PairJob(MoonlightStream.PairResult result) { this.result = result; }
 

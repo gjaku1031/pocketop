@@ -102,6 +102,8 @@ public final class MonitorPacesetter {
     private boolean quitting;
     /** 뒷 스레드에서 adb 일이 도는 중. 그동안 온 걸기 요청은 끝난 뒤 한 번 더 (again) */
     private boolean busy;
+    /** 마지막으로 시작한 페어링이 됐다 (메인 스레드) */
+    private boolean pairedOk;
     private ShownText again;
     private ShownText scheduledWhy;
     /** {@link #scheduled} 가 걸려 있다 (메인 스레드) */
@@ -252,6 +254,13 @@ public final class MonitorPacesetter {
      * @return 기기에 적어 둔 기록으로 본 페어링
      */
     public Pairing pairing() { return record.paired() ? Pairing.PAIRED : record.lost() ? Pairing.LOST : Pairing.NONE; }
+
+    /**
+     * 마지막으로 시작한 페어링이 됐는지 (메인 스레드). 됐으면 바로 이어 걸어 상태는 걸기의 것으로 바뀐다: 상태로는 가를 수 없다.
+     *
+     * @return 됐으면 true. 새로 시작하면 false 로 돌아간다
+     */
+    public boolean pairedOk() { return pairedOk; }
 
     private Known wireless() { return WirelessDebugging.known(app); }
 
@@ -670,6 +679,7 @@ public final class MonitorPacesetter {
      * ({@link PairingReceiver}, ADR-0034 의 예외).
      */
     public void startPairing() {
+        pairedOk = false;
         if (!use()) { set(PacesetterStatus.NOT_USED, null); return; }
         if (!GuestAdb.guest()) { set(PacesetterStatus.NO_GUEST, null); return; }
         if (busy) { set(status, ShownText.of(R.string.pacer_wait_other)); return; }
@@ -731,6 +741,7 @@ public final class MonitorPacesetter {
         Log.i(TAG, "페어링 → " + o.status() + ": " + o.text());
         boolean ok = o.status() == PacesetterStatus.PAIRED;
         record.pairingEnded(ok);
+        pairedOk = ok;
         afterWork();   // 페어링하는 사이 모니터를 뺐으면. 아래 걸기는 풀기가 끝난 뒤로 줄을 선다(again)
         if (!ok) {
             notifyPairing(o.detail(), true);

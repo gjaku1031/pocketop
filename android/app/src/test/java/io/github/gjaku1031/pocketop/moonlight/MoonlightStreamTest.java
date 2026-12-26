@@ -10,6 +10,8 @@ import io.github.gjaku1031.pocketop.moonlight.MoonlightStream.State;
 
 import io.github.gjaku1031.pocketop.text.TestTexts;
 
+import io.github.gjaku1031.pocketop.text.Texts;
+
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -486,7 +488,7 @@ class MoonlightStreamTest {
         stream.enter();
         stream.pair("192.0.2.10", "4821");
 
-        engine.pairResult.failed("PIN이 다릅니다");
+        engine.pairResult.failed(() -> "PIN이 다릅니다");
 
         assertEquals("IDLE — 페어링 실패: PIN이 다릅니다", stream.status(), "가린 글이 남아 새 글을 덮지 않는다");
     }
@@ -496,7 +498,7 @@ class MoonlightStreamTest {
         stream.enter();
 
         stream.pair("192.0.2.10", "4821");
-        engine.pairResult.failed("PIN이 다릅니다");
+        engine.pairResult.failed(() -> "PIN이 다릅니다");
 
         assertEquals(State.IDLE, stream.state());
         assertEquals("페어링 실패: PIN이 다릅니다", stream.message());
@@ -538,7 +540,7 @@ class MoonlightStreamTest {
         engine.log.clear();
 
         stream.pair("192.0.2.11", "7777");
-        old.failed("늦은 실패");
+        old.failed(() -> "늦은 실패");
 
         assertEquals(List.of("cancel pair", "pair 192.0.2.11:47989 7777"), engine.log);
         assertEquals(State.PAIRING, stream.state(), "앞 페어링의 늦은 결과는 버린다");
@@ -549,7 +551,7 @@ class MoonlightStreamTest {
         stream.enter();
         stream.pair("192.0.2.10", "4821");
 
-        engine.pairResult.failed("시간 초과 (5분 안에 PC에서 PIN 입력 안 됨)");
+        engine.pairResult.failed(() -> "시간 초과 (5분 안에 PC에서 PIN 입력 안 됨)");
 
         assertEquals(State.IDLE, stream.state());
         assertTrue(stream.message().contains("시간 초과"), stream.message());
@@ -1325,7 +1327,7 @@ class MoonlightStreamTest {
         engine.pairResult.paired(FakeStreamEngine.pc("집PC", "192.0.2.10"));
         assertTrue(stream.pairedOk());
         stream.pair("192.0.2.10", "4822");
-        engine.pairResult.failed("PIN이 다릅니다");
+        engine.pairResult.failed(() -> "PIN이 다릅니다");
         assertFalse(stream.pairedOk(), "앞의 성공이 남지 않는다");
     }
 
@@ -1338,5 +1340,39 @@ class MoonlightStreamTest {
         stream.pair("192.0.2.10", "12a4");
         for (StreamFailure.Reason r : StreamFailure.Reason.values()) assertFalse(r.text().matches("(?s).*[가-힣].*"), r.text());
         assertFalse(StreamFailure.http(503).matches("(?s).*[가-힣].*"));
+    }
+
+    @Test
+    void 주소와_세션_끝내기의_답은_됐는지를_가른다() {
+        StreamAnswer.Kind done = StreamAnswer.Kind.DONE, bad = StreamAnswer.Kind.BAD_ADDRESS, notNow = StreamAnswer.Kind.NOT_NOW;
+        engine.pc = null;
+        assertEquals(notNow, stream.address("list", "").kind());
+        assertEquals(notNow, stream.address("add", NEAR).kind());
+        assertEquals(notNow, stream.endSession().kind());
+        assertEquals("No streaming PC", Texts.inTerminal(stream.endSession().text()::get), "글은 꺼내는 쪽의 언어다");
+
+        streaming();
+        assertEquals(done, stream.address("list", "").kind());
+        assertEquals(notNow, stream.address("set", NEAR).kind(), "붙어 있는 동안은 바꾸지 않는다");
+        assertEquals(bad, stream.address("add", "192.0.2.4:x").kind());
+        assertEquals(bad, stream.address("remove", "192.0.2.4").kind());
+        assertEquals(done, stream.address("add", NEAR).kind());
+        assertEquals(notNow, stream.address("add", NEAR).kind(), "이미 있다");
+        assertEquals(done, stream.address("remove", NEAR).kind());
+        assertEquals(done, stream.endSession().kind());
+        assertEquals(done, stream.address("set", NEAR).kind());
+        assertEquals(NEAR, engine.pc.address);
+    }
+
+    @Test
+    void 페어링하지_못한_까닭은_읽는_쪽의_언어다() {
+        assertEquals("The PIN must be 4 digits", Texts.inTerminal(stream.cannotPair("192.0.2.10", "12")::get));
+        assertEquals(null, stream.cannotPair("192.0.2.10", "1234"));
+        assertFalse(Texts.inTerminal(stream.cannotPair("가나다", "1234")::get).isEmpty());
+        stream.pair("192.0.2.10", "1234");
+        engine.pairResult.failed(() -> Texts.get(io.github.gjaku1031.pocketop.R.string.pair_wrong_pin));
+        String phone = stream.status(), terminal = Texts.inTerminal(stream::status);
+        assertTrue(phone.contains(Texts.get(io.github.gjaku1031.pocketop.R.string.pair_wrong_pin)), phone);
+        assertFalse(terminal.matches("(?s).*[가-힣].*"), terminal);
     }
 }

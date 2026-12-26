@@ -57,6 +57,8 @@ public final class Updater {
     private volatile UpdateState state = UpdateState.IDLE;
     /** 확인·받기·설치 중 하나가 돌고 있음 (메인 스레드에서만) */
     private boolean busy;
+    /** 그것이 확인이다 (메인 스레드에서만). 새 버전을 지닌 채 확인하면 단계가 바뀌지 않아 상태로는 모른다 */
+    private boolean checking;
     /** 결과를 기다리는 설치 세션 (-1 = 없음). 뒷 스레드가 commit 전에 쓰고 메인이 읽는다 */
     private volatile int installSession = -1;
     /** 그 세션의 시스템 설치 확인 창 (타일을 다시 누르면 새 세션 대신 이것을 다시 띄운다) */
@@ -184,17 +186,24 @@ public final class Updater {
     }
 
     // ================= 확인 =================
+    /**
+     * 확인이 도는 중인지 (메인 스레드). 끝나면 단 것({@link #addObserver})이 불리고, 그때 상태에 이번 결과가 있다.
+     *
+     * @return 최신 릴리스를 묻고 있으면 true
+     */
+    public boolean checking() { return checking; }
+
     /** 최신 릴리스를 본다. 받는 중·설치 중이면 건너뛴다. 실패해도 알던 새 버전·받아 둔 APK 는 지킨다 */
     public void check() {
         if (busy) return;
-        busy = true;
+        busy = checking = true;
         set(state.checking());
         Installed installed = installed();
         runner.background("pocketop-update-check", () -> {
             try {
                 Release r = source.latest();
                 runner.post(() -> {
-                    busy = false;
+                    busy = checking = false;
                     if (dropStale()) return;
                     boolean downloaded = state.phase == UpdateState.Phase.READY && source.hasApk(state.release);
                     UpdateState s = state.checkSucceeded(installed.versionCode, r, downloaded);
@@ -208,7 +217,7 @@ public final class Updater {
             } catch (Exception e) {
                 UpdateFailure f = asFailure(e, UpdateFailure.Reason.SERVER);
                 Log.w(TAG, "확인 실패 " + f.reason + ": " + f.getMessage(), f.getCause());
-                runner.post(() -> { busy = false; if (!dropStale()) set(state.checkFailed(f)); });
+                runner.post(() -> { busy = checking = false; if (!dropStale()) set(state.checkFailed(f)); });
             }
         });
     }

@@ -1,5 +1,6 @@
 package io.github.gjaku1031.pocketop.command;
 
+import io.github.gjaku1031.pocketop.moonlight.StreamAnswer;
 import io.github.gjaku1031.pocketop.notify.Notifier;
 import io.github.gjaku1031.pocketop.notify.NotifyFlood;
 import io.github.gjaku1031.pocketop.settings.TermTheme;
@@ -78,7 +79,8 @@ final class TestCatalog {
     static <T> T empty(Class<T> type) {
         return (T) Proxy.newProxyInstance(type.getClassLoader(), new Class<?>[]{type}, (p, m, a) -> {
             Class<?> r = m.getReturnType();
-            return r == String.class ? "ok" : r == boolean.class ? (Object) false : r == int.class ? (Object) 0 : r == List.class ? List.of() : null;
+            return r == String.class ? "ok" : r == boolean.class ? (Object) false : r == int.class ? (Object) 0 : r == List.class ? List.of()
+                    : r == StreamAnswer.class ? new StreamAnswer(StreamAnswer.Kind.DONE, () -> "ok") : null;
         });
     }
 

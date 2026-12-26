@@ -301,9 +301,9 @@ public final class MoonlightStream {
         /**
          * 페어링하지 못했다 (PIN 이 틀림·시간 초과·망).
          *
-         * @param why 보일 한 줄
+         * @param why 보일 한 줄. 폰 화면과 터미널이 각자의 언어로 꺼낸다
          */
-        void failed(String why);
+        void failed(Supplier<String> why);
     }
 
     /** 연결 하나의 소식 */
@@ -786,6 +786,18 @@ public final class MoonlightStream {
 
     // ================= 명령 =================
     /**
+     * {@link #pair} 를 시작할 수 없는 까닭. 화면의 글을 바꾸는 pair 와 따로 두어, 명령은 부른 쪽의 언어로 꺼낸다
+     *
+     * @param spec 주소 글
+     * @param pin  숫자 4자리
+     * @return 읽을 때의 언어로 꺼낼 까닭, 시작할 수 있으면 null
+     */
+    public Supplier<String> cannotPair(String spec, String pin) {
+        if (StreamPc.Endpoint.parse(spec) == null) return () -> StreamFailure.Reason.ADDRESS.text() + ": " + spec;
+        return pin == null || !pin.matches("\\d{4}") ? () -> Texts.get(R.string.moon_bad_pin) : null;
+    }
+
+    /**
      * 스트림 PC 와 페어링한다. spec 은 "주소" 나 "주소:포트", pin 은 PC 의 Apollo 웹 화면에 넣을 숫자 4자리. 답(로그에 남는다)에는 PIN 이 가려져 있다
      *
      * @param spec 주소 글
@@ -793,9 +805,9 @@ public final class MoonlightStream {
      * @return 답 한 줄
      */
     public String pair(String spec, String pin) {
+        Supplier<String> no = cannotPair(spec, pin);
+        if (no != null) return no.get();
         StreamPc.Endpoint e = StreamPc.Endpoint.parse(spec);
-        if (e == null) return StreamFailure.Reason.ADDRESS.text() + ": " + spec;
-        if (pin == null || !pin.matches("\\d{4}")) return Texts.get(R.string.moon_bad_pin);
         dropConnection(NO_MESSAGE);
         if (state == State.PAIRING) engine.cancelPair();   // 앞의 페어링은 새 것으로 바꾼다
         int mine = ++generation;
@@ -825,10 +837,10 @@ public final class MoonlightStream {
                 tryConnect();
                 changed();
             }
-            @Override public void failed(String why) {
+            @Override public void failed(Supplier<String> why) {
                 if (mine != generation) return;
                 state = State.IDLE;
-                say(R.string.moon_pair_failed, why);
+                say(() -> Texts.get(R.string.moon_pair_failed, why.get()));
                 changed();
             }
         });
@@ -949,38 +961,47 @@ public final class MoonlightStream {
      * 고른 스트림 PC 의 주소들. 같은 PC 에 닿는 길이 둘일 때 (같은 집의 사설 주소와 tailnet 주소) 둘 다 적어 두면, 붙을 때
      * 가까운 주소부터 두드려 보고 답하는 첫 주소로 간다 ({@link StreamPc#routes}). 페어링은 그대로다 — HTTPS 는 페어링 때 받은
      * PC 인증서만 믿으므로, 다른 기계의 주소를 넣으면 그 주소로는 붙지 못할 뿐이다.
-     * <pre>
-     * address               지금 주소들 (붙을 때 두드리는 차례로)
-     * address add 주소      다른 주소를 더한다
-     * address rm 주소       더한 주소를 뺀다
-     * address 주소          처음 주소를 바꾼다 (끊은 뒤에)
-     * </pre>
+     *
+     * @param action {@code list} 지금 주소들(붙을 때 두드리는 차례로) · {@code add} 다른 주소를 더함 · {@code remove} 더한 주소를 뺌 ·
+     *               {@code set} 처음 주소를 바꿈 (끊은 뒤에)
+     * @param spec   "주소" 나 "주소:포트" ({@code list} 면 보지 않는다)
+     * @return 됐는지와 보일 글
      */
-    private String address(String[] a) {
+    public StreamAnswer address(String action, String spec) {
         StreamPc target = store.lastPc();
-        if (target == null) return Texts.get(R.string.moon_no_pc_pair);
-        @NotShown("디버그 인텐트의 답: 명령은 인자를 먼저 확인한다") String usage = "쓰는 법: address | address add <주소[:포트]> | address rm <주소[:포트]> | address <주소[:포트]> (처음 주소 바꾸기, 끊은 뒤에)";
+        if (target == null) return StreamAnswer.notNow(() -> Texts.get(R.string.moon_no_pc_pair));
+        StreamPc.Endpoint e = action.equals("add") || action.equals("set") ? StreamPc.Endpoint.parse(spec) : null;
         StreamPc next;
-        if (a.length == 1) {
-            return Texts.get(R.string.moon_addresses_of, target.name, routesText(target));
-        } else if (a.length == 3 && a[1].equals("add")) {
-            if (StreamPc.Endpoint.parse(a[2]) == null) return Texts.get(R.string.moon_address_unreadable, a[2]);
-            next = target.withAlt(a[2]);
-            if (next == null) return Texts.get(R.string.moon_address_exists, routesText(target));
-        } else if (a.length == 3 && a[1].equals("rm")) {
-            next = target.withoutAlt(a[2]);
-            if (next == null) return Texts.get(R.string.moon_address_not_added, a[2], routesText(target));
-        } else if (a.length == 2 && !a[1].equals("add") && !a[1].equals("rm")) {
-            if (state != State.IDLE) return Texts.get(R.string.moon_address_busy, status());
-            StreamPc.Endpoint e = StreamPc.Endpoint.parse(a[1]);
-            if (e == null) return Texts.get(R.string.moon_address_unreadable, a[1]);
-            next = target.at(e.address, e.port);
-        } else {
-            return usage;
+        switch (action) {
+            case "list": return StreamAnswer.done(() -> Texts.get(R.string.moon_addresses_of, target.name, routesText(target)));
+            case "add":
+                if (e == null) return StreamAnswer.badAddress(() -> Texts.get(R.string.moon_address_unreadable, spec));
+                next = target.withAlt(spec);
+                if (next == null) return StreamAnswer.notNow(() -> Texts.get(R.string.moon_address_exists, routesText(target)));
+                break;
+            case "remove":
+                next = target.withoutAlt(spec);
+                if (next == null) return StreamAnswer.badAddress(() -> Texts.get(R.string.moon_address_not_added, spec, routesText(target)));
+                break;
+            case "set":
+                if (state != State.IDLE) return StreamAnswer.notNow(() -> Texts.get(R.string.moon_address_busy, status()));
+                if (e == null) return StreamAnswer.badAddress(() -> Texts.get(R.string.moon_address_unreadable, spec));
+                next = target.at(e.address, e.port);
+                break;
+            default: throw new IllegalArgumentException(action);
         }
         store.savePc(next);
         changed();
-        return Texts.get(R.string.moon_addresses, routesText(next));
+        return StreamAnswer.done(() -> Texts.get(R.string.moon_addresses, routesText(next)));
+    }
+
+    /** 디버그 낱말 {@code address} 의 꼴을 {@link #address(String, String)} 로 읽는다. 맞지 않으면 null */
+    private String address(String[] a) {
+        boolean word = a.length > 1 && (a[1].equals("add") || a[1].equals("rm"));
+        if (a.length == 1) return address("list", "").text().get();
+        if (a.length == 3 && word) return address(a[1].equals("add") ? "add" : "remove", a[2]).text().get();
+        if (a.length == 2 && !word) return address("set", a[1]).text().get();
+        return null;
     }
 
     private static String routesText(StreamPc pc) {
@@ -1018,9 +1039,20 @@ public final class MoonlightStream {
     /**
      * 연결을 끊고 PC 세션(실행 중인 앱·가상 디스플레이)도 끝낸다. 그 PC 가 못 낸 주사율을 간직한 것도 잊는다 ({@link RelaunchDecision#userQuit})
      *
-     * @return 답 한 줄
+     * @return 상태 한 줄, 끝낼 PC 가 없으면 그 글
      */
     public String quit() { return quit(true); }
+
+    /**
+     * {@link #quit()} 을 명령에서: 끝낼 PC 가 없는 것을 됐다고 답하지 않게 가른다. PC 의 답은 기다리지 않는다 (나중에 상태 글로 온다)
+     *
+     * @return 됐는지와 보일 글
+     */
+    public StreamAnswer endSession() {
+        if (pc == null && store.lastPc() == null) return StreamAnswer.notNow(() -> Texts.get(R.string.moon_no_pc));
+        quit();
+        return StreamAnswer.done(this::status);
+    }
 
     /**
      * {@link #quit()} 과 같되, pullClipboard 가 false 면 끊기 전에 PC 클립보드를 가져오지 않는다 (곧 다시 붙는 끝내기 — 주사율을
@@ -1085,7 +1117,10 @@ public final class MoonlightStream {
         switch (a[0]) {
             case "pair": return a.length == 3 ? pair(a[1], a[2]) : "쓰는 법: pair <주소> <PIN 4자리>";
             case "connect": return connect(a.length > 1 ? a[1] : null);
-            case "address": return address(a);
+            case "address": {
+                String said = address(a);
+                return said != null ? said : "쓰는 법: address | address add <주소[:포트]> | address rm <주소[:포트]> | address <주소[:포트]> (처음 주소 바꾸기, 끊은 뒤에)";
+            }
             case "disconnect": return disconnect();
             case "quit": return quit();
             case "status": return status();

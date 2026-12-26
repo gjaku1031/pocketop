@@ -103,6 +103,34 @@ class UpdaterTest {
         assertEquals(UpdateFailure.Reason.NETWORK, updater.state().checkFailure.reason);
     }
 
+    /** 새 버전을 지닌 채의 확인은 단계가 바뀌지 않는다: 명령은 {@code checking} 이 내려간 뒤의 까닭을 읽는다 */
+    @Test
+    void 확인이_도는_동안과_이번_결과를_가른다() {
+        updater.check();
+        assertEquals(true, updater.checking());
+        runner.settle();
+        assertEquals(false, updater.checking());
+        assertEquals(null, updater.state().why());
+
+        source.fail = new UpdateFailure(UpdateFailure.Reason.NETWORK, "UnknownHostException");
+        List<UpdateFailure> ended = new ArrayList<>();
+        updater.addObserver(() -> { if (!updater.checking()) ended.add(updater.state().why()); });
+        updater.check();
+        assertEquals(UpdateState.Phase.AVAILABLE, updater.state().phase);
+        assertEquals(true, updater.checking());
+        assertEquals(List.of(), ended, "아직 끝나지 않았다");
+        runner.settle();
+        assertEquals(1, ended.size());
+        assertEquals(UpdateFailure.Reason.NETWORK, ended.get(0).reason);
+
+        source.fail = null;
+        updater.check();
+        runner.settle();
+        assertEquals(null, ended.get(1), "앞의 실패가 남지 않는다");
+        updater.download(() -> { });
+        assertEquals(false, updater.checking(), "받는 중은 확인이 아니다");
+    }
+
     // ---- 개발 빌드 (#109) ----
 
     @Test

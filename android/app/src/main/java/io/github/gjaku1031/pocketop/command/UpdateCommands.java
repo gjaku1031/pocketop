@@ -15,7 +15,7 @@ public final class UpdateCommands {
         /**
          * 최신 릴리스를 확인한다. 끝날 때까지 막는다.
          *
-         * @return 끝난 뒤의 상태 ({@link #status} 와 같은 꼴)
+         * @return 확인하지 못했거나 시한 안에 끝나지 않았으면 그 까닭과 상태, 됐으면 null (받는 중·설치 중이라 건너뛴 것도 null)
          * @throws InterruptedException 기다리는 동안 스레드가 끊겼다
          */
         String check() throws InterruptedException;
@@ -54,7 +54,10 @@ public final class UpdateCommands {
                 .body(call -> Reply.ok(port.status())));
         cs.add(Command.of("update_check", Texts.get(R.string.update_check_title)).grade(Grade.ALWAYS)
                 .desc(Texts.get(R.string.update_check_desc))
-                .body(call -> Reply.ok(port.check())));
+                .body(call -> {
+                    String why = port.check();
+                    return why == null ? Reply.ok(port.status()) : Reply.fail(why);
+                }));
         cs.add(Command.of("update_download", Texts.get(R.string.update_download_title)).grade(Grade.DEVELOPER)
                 .desc(Texts.get(R.string.update_download_desc))
                 .task()
@@ -89,11 +92,10 @@ public final class UpdateCommands {
                             for (int i = 0; i < 1300; i++) {   // Updater 가 10분 뒤 세션을 버린다
                                 Thread.sleep(500);
                                 String ph = port.phase();
-                                if (i > 4 && !ph.equals("installing")) { job.done(() -> Texts.get(R.string.update_not_installed, port.status())); return null; }
+                                if (i > 4 && !ph.equals("installing")) throw new Jobs.Failed(() -> Texts.get(R.string.update_not_installed, port.status()));
                             }
                         } finally { port.installOver(); }
-                        job.done(() -> Texts.get(R.string.update_no_answer, port.status()));
-                        return null;
+                        throw new Jobs.Failed(() -> Texts.get(R.string.update_no_answer, port.status()));
                     });
                 }));
     }

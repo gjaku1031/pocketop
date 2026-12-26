@@ -17,6 +17,10 @@ public final class PacesetterCommands {
         void apply();
         /** @return 걸기·페어링이 도는 중인가 (거는 중·adb 설치 중·코드 기다림) */
         boolean busy();
+        /** @return 기준 화면이 지금 모니터로 걸려 있는가 */
+        boolean applied();
+        /** @return 마지막으로 시작한 페어링이 됐는가 (뒤이은 걸기가 안 됐어도 페어링은 됐다) */
+        boolean paired();
         /**
          * 페어링을 시작한다: 코드 입력 알림을 띄우고 개발자 옵션을 연다.
          *
@@ -48,7 +52,7 @@ public final class PacesetterCommands {
                 .body(call -> {
                     port.apply();
                     for (int i = 0; i < 80 && port.busy(); i++) Thread.sleep(500);
-                    return Reply.ok(port.status());
+                    return port.applied() ? Reply.ok(port.status()) : Reply.fail(port.status());
                 }));
         cs.add(Command.of("pacesetter_pair", Texts.get(R.string.pace_pair_title)).grade(Grade.DEVELOPER)
                 .desc(Texts.get(R.string.pace_pair_desc))
@@ -61,7 +65,7 @@ public final class PacesetterCommands {
                     for (int i = 0; i < 720 && port.busy(); i++) {
                         Thread.sleep(500);
                     }
-                    return Reply.ok(port.status());
+                    return port.paired() ? Reply.ok(port.status()) : Reply.fail(port.status());
                 }));
         cs.add(Command.of("pacesetter_wireless_remind", Texts.get(R.string.pace_remind_title)).grade(Grade.DEVELOPER)
                 .desc(Texts.get(R.string.pace_remind_desc))

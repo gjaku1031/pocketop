@@ -14,6 +14,7 @@ import io.github.gjaku1031.pocketop.guest.LinuxRuntime;
 import io.github.gjaku1031.pocketop.log.LogRedact;
 import io.github.gjaku1031.pocketop.remote.AndroidRemote;
 import io.github.gjaku1031.pocketop.moonlight.MoonlightStream;
+import io.github.gjaku1031.pocketop.moonlight.StreamAnswer;
 import io.github.gjaku1031.pocketop.moonlight.StreamPc;
 import io.github.gjaku1031.pocketop.moonlight.StreamSettings;
 import io.github.gjaku1031.pocketop.notice.AndroidNotices;
@@ -516,16 +517,19 @@ public final class PocketopCommands {
             Runnable[] obs = new Runnable[1];
             onMainRun(() -> {
                 Updater u = up();
-                obs[0] = () -> { if (u.state().phase != UpdateState.Phase.CHECKING) done.countDown(); };
+                obs[0] = () -> { if (!u.checking()) done.countDown(); };
                 u.addObserver(obs[0]);
                 if (offer != null) offer.wanted();
                 u.check();
                 // 받는 중·설치 중이면 확인을 건너뛴다: 기다릴 것이 없다
-                if (u.state().phase != UpdateState.Phase.CHECKING) done.countDown();
+                if (!u.checking()) done.countDown();
             });
             boolean finished = done.await(60, TimeUnit.SECONDS);
             onMainRun(() -> up().removeObserver(obs[0]));
-            return finished ? status() : Texts.get(R.string.pocketop_check_slow, status());
+            if (!finished) return Texts.get(R.string.pocketop_check_slow, status());
+            io.github.gjaku1031.pocketop.update.UpdateFailure why = onMain(() -> up().state().why());
+            // 폰 화면은 첫 줄만 알린다: 까닭이 먼저
+            return why == null ? null : Texts.get(R.string.cmd_failed, Texts.get(R.string.update_check_title)) + ": " + why.reason.tile() + "\n" + status();
         }
 
         @Override public String phase() { return onMain(() -> up().state().phase.name().toLowerCase(Locale.ROOT)); }
@@ -623,6 +627,10 @@ public final class PocketopCommands {
             });
         }
 
+        @Override public boolean applied() { return onMain(() -> pace().status() == PacesetterStatus.APPLIED); }
+
+        @Override public boolean paired() { return onMain(() -> pace().pairedOk()); }
+
         @Override public String startPairing() {
             onMainRun(() -> pace().startPairing());   // 화면을 바꾸는 일은 폰의 언어로, 답 글은 부른 쪽의 언어로
             return onMainText(() -> {
@@ -670,7 +678,12 @@ public final class PocketopCommands {
 
         @Override public boolean set(String key, String value) { return onMain(() -> moon().setSetting(key, value)); }
 
-        @Override public String command(String line) { return onMain(() -> moon().debug(line)); }
+        @Override public StreamAnswer address(String action, String address) { return said(onMain(() -> moon().address(action, address))); }
+
+        @Override public StreamAnswer endSession() { return said(onMain(() -> moon().endSession())); }
+
+        /** 일은 폰의 언어로 돌고(화면 글도 바꾼다) 답 글은 부른 쪽의 언어로 꺼낸다 */
+        private StreamAnswer said(StreamAnswer a) { return new StreamAnswer(a.kind(), () -> onMainText(a.text()::get)); }
 
         @Override public String pcs() {
             return onMainText(() -> {
@@ -707,12 +720,14 @@ public final class PocketopCommands {
 
         @Override public String startPairing(String address) throws IOException {
             String pin = String.format(Locale.ROOT, "%04d", new java.security.SecureRandom().nextInt(10000));
-            String answer = onMain(() -> {
+            java.util.function.Supplier<String> no = onMain(() -> {
                 MoonlightStream s = moon();
-                String r = s.pair(address, pin);
-                return s.state() == MoonlightStream.State.PAIRING ? null : r;
+                java.util.function.Supplier<String> why = s.cannotPair(address, pin);
+                if (why != null) return why;
+                s.pair(address, pin);
+                return s.state() == MoonlightStream.State.PAIRING ? null : s::status;
             });
-            if (answer != null) throw new ShownFailure(Texts.get(R.string.moon_cmd_pair_not_started, answer));
+            if (no != null) throw new ShownFailure(Texts.get(R.string.moon_cmd_pair_not_started, onMainText(no::get)));
             // 폰 화면의 알림: 터미널에서 불렀어도 폰의 언어로 (결정 128)
             notices.post(Texts.onPhone(() -> PocketopRequest.show(SHOW_PIN, Texts.get(R.string.notice_pin_title), Texts.get(R.string.notice_pin_text, address), pin)),
                     a -> { if (a.outcome() == Outcome.DENIED) main.post(() -> moon().debug("disconnect")); });
