@@ -272,6 +272,117 @@ class ClipDoorTest {
         }
     }
 
+    // ================= 끝내기: 무선 디버깅이 꺼져 있어도 (ADR-0030 결정 2) =================
+    /** 127.0.0.1 에서 상주 한 연결에 Pocketop 이 끝내라고 한다. [Pocketop 쪽 까닭, 상주 쪽 결과] */
+    private String[] quitAgainst(TestDoorKeys serverKey, TestDoorKeys client) throws Exception {
+        try (ServerSocket ss = new ServerSocket(0, 1, InetAddress.getLoopbackAddress())) {
+            CompletableFuture<String> server = CompletableFuture.supplyAsync(() -> {
+                try (Socket c = ss.accept()) {
+                    c.setSoTimeout(3000);
+                    return ClipDoor.serve(c.getInputStream(), c.getOutputStream(), serverKey.door(), ss.getLocalPort(), ABOUT, setter, () -> { });
+                } catch (IOException e) { return "IOException " + e.getMessage(); }
+            });
+            String why = ClipDoor.quit(ss.getLocalPort(), client.app());
+            return new String[]{why, server.get(5, TimeUnit.SECONDS)};
+        }
+    }
+
+    @Test void 끝내라고_하면_상주가_답한_뒤_끝난다() throws Exception {
+        TestDoorKeys k = TestDoorKeys.make();
+        String[] r = quitAgainst(k, k);
+        assertNull(r[0], "답을 받은 뒤라 셸로 가지 않는다");
+        assertEquals(ClipDoor.QUITTING, r[1]);
+        assertEquals(List.of(), put);
+    }
+
+    @Test void 앱의_서명이_아니면_끝내지_않는다() throws Exception {
+        String[] r = quitAgainst(TestDoorKeys.make(), TestDoorKeys.make());
+        assertEquals("거절: 앱의 서명이 아님", r[1]);
+        assertTrue(r[0] != null, "Pocketop 은 셸 길로 간다");
+        // 서명 없이 말부터 보내는 쪽
+        assertEquals("거절: 형식이 틀림", serveAgainst(TestDoorKeys.make(), (in, out, port) -> {
+            in.readLine();
+            line(out, ClipDoor.QUIT);
+            in.readLine();
+        }));
+    }
+
+    /**
+     * 0.7.1 의 상주가 확인 뒤에 하던 말을 그대로 옮긴 것 (끝내라는 말을 모른다). 글을 넣으면 put 에 담긴다.
+     *
+     * @return 상주 쪽 결과
+     */
+    private String serve071(Socket s, TestDoorKeys k, int port) throws IOException {
+        InputStream in = s.getInputStream();
+        OutputStream out = s.getOutputStream();
+        if (DoorAuth.serve(in, out, k.door(), "POCKETOPCLIP3", "", port) != null) return "거절";
+        String size = DoorAuth.readLine(in);
+        if (size.equals("who")) { DoorAuth.writeLine(out, "me " + ABOUT); return "물음에 답함"; }
+        boolean secret = size.endsWith(" secret");
+        int n;
+        try { n = Integer.parseInt(secret ? size.substring(0, size.length() - 7) : size); }
+        catch (NumberFormatException e) { DoorAuth.writeLine(out, "err 길이가 숫자가 아님"); return "거절: 길이가 숫자가 아님"; }
+        put.add(new String(in.readNBytes(n), "UTF-8"));
+        DoorAuth.writeLine(out, "ok");
+        return "넣음";
+    }
+
+    @Test void 앱을_올린_뒤_옛_상주는_끝내라는_말에_그대로_남고_셸_길로_간다() throws Exception {
+        TestDoorKeys k = TestDoorKeys.make();
+        try (ServerSocket ss = new ServerSocket(0, 1, InetAddress.getLoopbackAddress())) {
+            CompletableFuture<List<String>> old = CompletableFuture.supplyAsync(() -> {
+                List<String> did = new ArrayList<>();
+                for (int i = 0; i < 3; i++) {
+                    try (Socket s = ss.accept()) {
+                        s.setSoTimeout(3000);
+                        did.add(serve071(s, k, ss.getLocalPort()));
+                    } catch (IOException e) { did.add("IOException " + e.getMessage()); }
+                }
+                return did;
+            });
+            String no = ClipDoor.quit(ss.getLocalPort(), k.app());
+            assertTrue(no != null && no.contains("앞 판"), no);
+            List<String> shell = new ArrayList<>();
+            assertEquals("상주 1개를 내림 (문: " + no + ")", ConnectRace.takeDown(() -> no, () -> { shell.add("stop"); return "상주 1개를 내림"; }), "예전처럼 셸로 내린다");
+            assertEquals(List.of("stop"), shell);
+            // 셸에 닿지 못해 남았어도 하던 일은 그대로다: 물음에 답하고 글을 넣는다
+            assertEquals(ABOUT, ClipDoor.ask(ss.getLocalPort(), k.app()));
+            try (Socket c = new Socket(InetAddress.getLoopbackAddress(), ss.getLocalPort())) {
+                c.setSoTimeout(3000);
+                assertNull(ClipDoor.send(c.getInputStream(), c.getOutputStream(), k.app(), ss.getLocalPort(), "글", false));
+            }
+            assertEquals(List.of("거절: 길이가 숫자가 아님", "물음에 답함", "넣음"), old.get(5, TimeUnit.SECONDS));
+            assertEquals(List.of("글"), put, "끝내라는 말을 글로 넣지 않는다");
+        }
+    }
+
+    @Test void 앱을_내린_뒤_새_상주는_옛_앱의_말에_그대로_답한다() throws Exception {
+        // 0.7.1 앱의 말: 첫 줄 머리, who, 바이트 수. 하나라도 달라지면 옛 앱이 새 상주를 문이 아닌 것으로 본다
+        TestDoorKeys k = TestDoorKeys.make();
+        String app = "00112233445566778899aabbccddeeff";
+        List<String> heard = new ArrayList<>();
+        ClientScript join = (in, out, port) -> {
+            String[] hello = in.readLine().split(" ");
+            heard.add(hello[0]);
+            line(out, app + " " + k.signer().sign(DoorAuth.proofText("", hello[1], app, port)));
+            in.readLine();
+        };
+        assertEquals("물음에 답함", serveAgainst(k, (in, out, port) -> { join.talk(in, out, port); line(out, "who"); heard.add(in.readLine()); }));
+        assertEquals("넣음 3바이트", serveAgainst(k, (in, out, port) -> { join.talk(in, out, port); line(out, "3"); out.write("글".getBytes("UTF-8")); out.flush(); heard.add(in.readLine()); }));
+        assertEquals(List.of("POCKETOPCLIP3", "me " + ABOUT, "POCKETOPCLIP3", "ok"), heard);
+    }
+
+    @Test void 내리기는_문이_먼저고_안_되면_셸이다() throws Exception {
+        java.util.function.Supplier<String> never = () -> { throw new AssertionError("문이 끝냈으면 셸에 붙지 않는다"); };
+        assertFalse(ConnectRace.takeDown(() -> null, never).startsWith("실패:"));
+        assertTrue(ClipDoor.quit(-1, TestDoorKeys.make().app()) != null, "포트 파일이 없다");
+        int closed;
+        try (ServerSocket ss = new ServerSocket(0, 1, InetAddress.getLoopbackAddress())) { closed = ss.getLocalPort(); }
+        String gone = ClipDoor.quit(closed, TestDoorKeys.make().app());
+        assertEquals("듣는 상주 없음", gone);
+        assertTrue(ConnectRace.takeDown(() -> gone, () -> "실패: 셸을 돌리지 못함").startsWith("실패:"), "기다리는 도구가 실패로 읽는다");
+    }
+
     // ================= 폰 클립보드 지켜보기 (ADR-0079) =================
     /** 상주 쪽의 폰 클립보드 */
     private static final class FakePhone implements ClipWatch.Source {

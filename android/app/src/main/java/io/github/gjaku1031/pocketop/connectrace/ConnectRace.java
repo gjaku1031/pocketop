@@ -42,8 +42,9 @@ import java.util.function.Consumer;
  * 켜 둔 동안 상주가 떠 있게 한다 ({@link #ensure}): Pocketop 시작, 무선 디버깅이 켜질 때(재부팅 뒤·adbd 가 다시 떠 상주가 죽은 뒤), 페어링이 막 됐을 때,
  * 모니터가 붙은 뒤(죽어 있었으면 다음 연결을 위해). 상주의 문이 답하고 설정이 같으면 셸에 붙지 않는다. 셸로 띄울 때 이미 떠 있으면
  * 새로 뜬 쪽이 물러나므로 되풀이해도 하나다 ({@link Residents}).
- * 꺼 둔(60) 채 Pocketop 이 시작하면 남아 있는 상주를 한 번 내린다: 상주는 Pocketop 보다 오래 살아서, 끄는 명령이 셸에 닿지 못했거나
- * (무선 디버깅이 꺼져 있었다) 설정이 지워진 뒤에도 돌고 있을 수 있다.
+ * 내리는 것은 상주의 문으로 한다 ({@link #takeDown}): 앱이 무선 디버깅을 스스로 꺼 둔 동안에도 된다. 문으로 안 되면 셸로 내린다.
+ * 꺼 둔(60) 채 셸에 붙을 수 있게 될 때마다({@link #shellReady}) 남아 있는 상주를 내린다: 상주는 Pocketop 보다 오래 살아서, 문의 끝내라는 말을
+ * 모르는 앞 판의 것이나 설정이 지워진 뒤의 것이 돌고 있을 수 있다.
  * <p>
  * 모니터가 목표를 버티지 못해 상주가 물러났으면({@link Backoff}, ADR-0075) 상주가 적은 한 줄({@link HeldBack})을 읽어 알림을 한 번 띄우고, 설정 줄과
  * 명령이 보인다. 지우는 길은 기억의 세대를 올리는 것이다 ({@link #retryRate}): 세대는 상주의 시작 인자라 새 상주가 옛것을 갈아 치우며 지난 기억을 버린다.
@@ -137,17 +138,14 @@ public final class ConnectRace {
     public void start() {
         if (started) return;
         started = true;
-        // 앞 판의 클립보드 문 토큰: 클립보드 문에는 끝내라는 말이 없어 옛 상주는 다음에 셸로 띄울 때 갈아 끼운다 (LegacyResident). 토큰은 쓸 일이 없다
+        // 앞 판의 클립보드 문 토큰: 토큰을 쓰던 판의 문에는 끝내라는 말이 없어 옛 상주는 다음에 셸로 띄울 때 갈아 끼운다 (LegacyResident). 토큰은 쓸 일이 없다
         worker.execute(this::dropLegacyToken);
         dm.registerDisplayListener(displays, main);
         io.github.gjaku1031.pocketop.pacesetter.WirelessDebugging.watch(app, wirelessWatch);
         // 페어링 전의 시작과 무선 디버깅 켜짐은 셸에 닿지 못한다: 듣지 않으면 모니터를 다시 꽂을 때까지 상주가 없다
         io.github.gjaku1031.pocketop.pacesetter.MonitorPacesetter.of(app).onPaired(() -> shellReady("페어링함"));
         worker.execute(this::lookHeld);
-        main.postDelayed(() -> {
-            shellReady("Pocketop 시작");
-            if (!on()) worker.execute(() -> Log.i(TAG, "Pocketop 시작, 경주는 꺼져 있음: 남은 상주 내리기 → " + shell(RaceShell.stop(apk()))));
-        }, START_MS);
+        main.postDelayed(() -> shellReady("Pocketop 시작"), START_MS);
     }
 
     private final DisplayManager.DisplayListener displays = new DisplayManager.DisplayListener() {
@@ -191,6 +189,8 @@ public final class ConnectRace {
         grantSecureSettings(why);
         askCapabilities();
         ensure(why);
+        // 무선 디버깅이 꺼진 채 앱이 올라왔으면 앞 판 상주는 문으로도 셸로도 내리지 못했다: 켜질 때 여기서 내린다
+        if (!on() && !quitting) worker.execute(() -> Log.i(TAG, why + ", 경주는 꺼져 있음: 남은 상주 내리기 → " + takeDown(SHELL_MS, false)));
         // 일꾼 상주 (ADR-0073): 경주를 꺼도(60Hz) 뜬다. 떠 있으면 셸에 붙지 않는다
         io.github.gjaku1031.pocketop.shellworker.ShellWorker.of(app).ensure(why);
     }
@@ -285,10 +285,10 @@ public final class ConnectRace {
 
     /**
      * Pocketop 종료 (종료 타일, 메인 스레드): 상주를 내리고 더는 띄우지 않는다 (모니터 연결·무선 디버깅 켜짐을 듣지 않는다).
-     * 상주는 셸 uid 라 Pocketop 프로세스를 내려도 남는다: 게스트 adb 가 살아 있을 때 먼저 내린다. 내리기는 뒷 스레드의 줄 선 일 뒤에서
-     * 셸 시간 제한 timeoutMs 로 돈다.
+     * 상주는 셸 uid 라 Pocketop 프로세스를 내려도 남는다. 문으로 안 될 때 셸로 가도록 게스트 adb 가 살아 있을 때 먼저 내린다.
+     * 내리기는 뒷 스레드의 줄 선 일 뒤에서 돈다 ({@link #takeDown}).
      *
-     * @param timeoutMs 상주를 내리는 셸 명령의 시간 제한 (밀리초)
+     * @param timeoutMs 상주를 내리는 시간 제한 (밀리초). 문에 쓴 시간을 뺀 나머지가 셸 명령의 것
      * @return 상태 줄이 나올 Future (못 돌렸으면 "실패: …")
      */
     public java.util.concurrent.Future<String> stopForQuit(long timeoutMs) {
@@ -297,7 +297,7 @@ public final class ConnectRace {
             dm.unregisterDisplayListener(displays);
             io.github.gjaku1031.pocketop.pacesetter.WirelessDebugging.unwatch(app, wirelessWatch);
         }
-        return worker.submit(() -> shell(RaceShell.stop(apk()), timeoutMs));
+        return worker.submit(() -> takeDown(timeoutMs, false));
     }
 
     /**
@@ -311,7 +311,7 @@ public final class ConnectRace {
         forgetHeld("설정이 바뀜");
         Log.i(TAG, "설정이 바뀜: " + setting() + (cleared ? " — 디버그로 바꾼 목표·폴링을 기본값으로 되돌림" : ""));
         if (on()) ensure("설정 " + settings.monitorHz() + "Hz");
-        else worker.execute(() -> Log.i(TAG, "설정 60Hz (경주 끔): 상주 내리기 → " + shell(RaceShell.stop(apk()))));
+        else worker.execute(() -> Log.i(TAG, "설정 60Hz (경주 끔): 상주 내리기 → " + takeDown(SHELL_MS, false)));
     }
 
     /**
@@ -320,7 +320,35 @@ public final class ConnectRace {
      */
     public void useChanged() {
         if (PocketopSettings.wirelessUse(app)) shellReady("무선 디버깅 쓰기");
-        else worker.execute(() -> Log.i(TAG, "무선 디버깅 쓰지 않음: 상주 내리기 → " + statusLine(PhoneCommand.cleanUp(app, RaceShell.stop(apk()), SHELL_MS))));
+        else worker.execute(() -> Log.i(TAG, "무선 디버깅 쓰지 않음: 상주 내리기 → " + takeDown(SHELL_MS, true)));
+    }
+
+    /**
+     * 상주를 내린다 (뒷 스레드, 막힌다). 무선 디버깅은 평소에 꺼져 있어(스스로 끄기) 셸 길만으로는 닿지 못한다: 문이 먼저다.
+     *
+     * @param timeoutMs 시간 제한 (밀리초)
+     * @param useOff    '무선 디버깅 쓰기' 를 끄며 치운다: 셸 길이 꺼진 뒤에도 한 번 붙는다 ({@link PhoneCommand#cleanUp})
+     * @return 로그 한 줄. 내리지 못했으면 "실패:" 로 시작한다
+     */
+    private String takeDown(long timeoutMs, boolean useOff) {
+        long until = android.os.SystemClock.elapsedRealtime() + timeoutMs;
+        return takeDown(() -> ClipDoor.quit(DoorAuth.readPort(ClipDoor.PORT_FILE), clipSide()), () -> {
+            long left = Math.max(1, until - android.os.SystemClock.elapsedRealtime());
+            String stop = RaceShell.stop(apk());
+            return statusLine(useOff ? PhoneCommand.cleanUp(app, stop, left) : PhoneCommand.run(app, stop, left));
+        });
+    }
+
+    /**
+     * 내리는 차례: 문이 끝냈다고 하면 셸에 붙지 않고, 아니면 셸로 내린다. 듣는 것이 없을 때도 셸로 본다: 문을 열지 못한 상주나 막 뜨는 상주가 있을 수 있다.
+     *
+     * @param door  문으로 끝내기 ({@link ClipDoor#quit}): 됐으면 null, 아니면 까닭
+     * @param shell 셸로 내리기: 상태 줄, 안 됐으면 "실패:" 로 시작하는 까닭
+     * @return 로그 한 줄
+     */
+    static String takeDown(java.util.function.Supplier<String> door, java.util.function.Supplier<String> shell) {
+        String no = door.get();
+        return no == null ? "상주가 문에서 끝난다고 답함" : shell.get() + " (문: " + no + ")";
     }
 
     // ================= 물러난 모니터 (ADR-0075) =================
@@ -421,7 +449,7 @@ public final class ConnectRace {
             case OFF:
                 settings.setString(PocketopSettings.MONITOR_HZ, String.valueOf(PocketopSettings.MONITOR_HZ_OFF));
                 Log.i(TAG, setting());
-                worker.execute(() -> answer.accept(answer(shell(RaceShell.stop(apk())))));
+                worker.execute(() -> answer.accept(answer(takeDown(SHELL_MS, false))));
                 break;
             default:
                 worker.execute(() -> answer.accept(answer(shell(RaceShell.status(apk())))));
@@ -434,11 +462,7 @@ public final class ConnectRace {
     }
 
     /** 셸 명령을 돌려 상태 줄을 꺼낸다 (뒷 스레드). 못 돌렸으면 "실패: " 로 시작하는 까닭 */
-    private String shell(String command) { return shell(command, SHELL_MS); }
-
-    private String shell(String command, long timeoutMs) {
-        return statusLine(PhoneCommand.run(app, command, timeoutMs));
-    }
+    private String shell(String command) { return statusLine(PhoneCommand.run(app, command, SHELL_MS)); }
 
     private static String statusLine(PhoneCommand.Result r) {
         if (!r.ran()) return "실패: 셸을 돌리지 못함 (" + r.why() + ")";

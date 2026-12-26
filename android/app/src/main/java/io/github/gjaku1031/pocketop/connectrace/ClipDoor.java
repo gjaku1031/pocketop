@@ -25,8 +25,11 @@ import java.nio.charset.StandardCharsets;
  * <p>
  * {@value #WATCH} 한 줄을 보내면 그 연결은 폰 클립보드 지켜보기가 된다 ({@link ClipWatch}, ADR-0079): 앱이 뒤에 있는 동안 폰에서 복사한 글을 받는다.
  * <p>
- * 받는 일은 이 셋이다: 글을 클립보드에 넣는 것, 제 시작 인자를 알려 주는 것, 부탁한 동안 새로 복사한 글(비밀로 표시된 것은 빼고)을 앱에 알리는 것
- * 말고는 아무것도 하지 않는다. 안드로이드 클래스를 쓰지 않는다 (단위 시험이 스트림으로 돌린다).
+ * {@value #QUIT} 한 줄을 보내면 상주는 {@value #BYE} 로 답한 뒤 끝난다 ({@link #quit}, ADR-0030 결정 2). 앱이 무선 디버깅을 스스로 꺼 둔 동안에는
+ * 셸로 죽일 수 없어서다. 이 말을 모르는 0.7.1 까지의 상주는 {@code err} 로 답하고 그대로 돈다: Pocketop 은 셸 길로 간다.
+ * <p>
+ * 받는 일은 이 넷이다: 글을 클립보드에 넣는 것, 제 시작 인자를 알려 주는 것, 부탁한 동안 새로 복사한 글(비밀로 표시된 것은 빼고)을 앱에 알리는 것,
+ * 스스로 끝나는 것 말고는 아무것도 하지 않는다. 안드로이드 클래스를 쓰지 않는다 (단위 시험이 스트림으로 돌린다).
  */
 @NotShown("셸 프로세스의 로그와 디버그 인텐트의 답")
 public final class ClipDoor {
@@ -42,6 +45,10 @@ public final class ClipDoor {
     static final String WATCH = "watch";
     /** {@link #serve} 의 답: 연결을 닫지 말고 {@link ClipWatch#run} 에 넘긴다 */
     static final String WATCHING = "지켜보기";
+    /** 상주에게 끝나라고 하는 줄과 그 답 */
+    static final String QUIT = "quit", BYE = "bye";
+    /** {@link #serve} 의 답: 답은 이미 보냈다. 연결을 닫고 상주를 끝낸다 */
+    static final String QUITTING = "끝내라는 말을 받음";
     /** {@code ClipDescription.EXTRA_IS_SENSITIVE} (안드로이드 13 부터 이름이 있고, 앞 판에서는 아무 뜻이 없다) */
     public static final String SENSITIVE = "android.content.extra.IS_SENSITIVE";
     /** 받는 글의 상한 (UTF-8 바이트). 클립보드 Binder 한도보다 넉넉하다: 넘으면 Pocketop 이 문을 쓰지 않는다 */
@@ -71,7 +78,8 @@ public final class ClipDoor {
      * @param about  {@value #WHO} 에 답할 제 시작 인자 ({@link #describe})
      * @param setter 받은 글을 클립보드에 넣는 쪽
      * @param authed 서로 확인한 뒤에 부른다 (글을 받는 동안 시한을 늘린다)
-     * @return 결과 한 줄 (로그용, 글 내용 없음). {@link #WATCHING} 이면 연결은 아직 끝나지 않았다: 부른 쪽이 {@link ClipWatch#run} 에 넘긴다
+     * @return 결과 한 줄 (로그용, 글 내용 없음). {@link #WATCHING} 이면 연결은 아직 끝나지 않았다: 부른 쪽이 {@link ClipWatch#run} 에 넘긴다.
+     *         {@link #QUITTING} 이면 부른 쪽이 상주를 끝낸다
      * @throws IOException 읽거나 쓰지 못했다 (끊김, 시한 넘김, 글이 말한 길이보다 짧음)
      */
     public static String serve(InputStream in, OutputStream out, DoorAuth.Door door, int port, String about, Setter setter, Runnable authed)
@@ -84,6 +92,7 @@ public final class ClipDoor {
         String size = DoorAuth.readLine(in);
         if (size.equals(WHO)) { DoorAuth.writeLine(out, ME + about); return "물음에 답함"; }
         if (size.equals(WATCH)) return WATCHING;
+        if (size.equals(QUIT)) { DoorAuth.writeLine(out, BYE); return QUITTING; }
         boolean secret = size.endsWith(SECRET);
         try { n = Integer.parseInt(secret ? size.substring(0, size.length() - SECRET.length()) : size); }
         catch (NumberFormatException e) { DoorAuth.writeLine(out, "err 길이가 숫자가 아님"); return "거절: 길이가 숫자가 아님"; }
@@ -136,6 +145,29 @@ public final class ClipDoor {
         DoorAuth.writeLine(out, WHO);
         String r = DoorAuth.readLine(in);
         return r.startsWith(ME) ? r.substring(ME.length()) : null;
+    }
+
+    /**
+     * Pocketop 쪽: 127.0.0.1 의 그 포트에 붙어 상주에게 끝나라고 한다. 무선 디버깅이 꺼져 있어도 된다. 막히며 돈다 (뒷 스레드에서만).
+     *
+     * @param port 상주가 {@link #PORT_FILE} 에 적은 포트 (못 읽었으면 -1)
+     * @param app  앱의 서명 키와 상주의 공개 키
+     * @return 상주가 끝난다고 답했으면 null, 아니면 까닭 한 줄 (로그용): 부른 쪽은 셸로 내린다
+     */
+    public static String quit(int port, DoorAuth.App app) {
+        if (port <= 0) return "포트 파일 없음";
+        try (java.net.Socket s = new java.net.Socket()) {
+            s.connect(new java.net.InetSocketAddress(java.net.InetAddress.getLoopbackAddress(), port), ASK_CONNECT_MS);
+            s.setSoTimeout(ASK_READ_MS);
+            DoorAuth.Refusal no = DoorAuth.join(s.getInputStream(), s.getOutputStream(), app, HELLO, "", port);
+            if (no != null) return "상주를 확인하지 못함 (" + no + ")";
+            DoorAuth.writeLine(s.getOutputStream(), QUIT);
+            return DoorAuth.readLine(s.getInputStream()).equals(BYE) ? null : "끝내라는 말을 모르는 앞 판의 상주";
+        } catch (java.net.ConnectException e) {
+            return "듣는 상주 없음";
+        } catch (IOException | RuntimeException e) {
+            return "답을 받지 못함";
+        }
     }
 
     /** 앱 쪽: 지켜보는 동안 오는 것. {@link #watch} 를 부른 스레드에서 온다 */

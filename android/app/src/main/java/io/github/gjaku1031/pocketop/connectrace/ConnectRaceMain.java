@@ -35,8 +35,8 @@ import java.util.concurrent.locks.LockSupport;
  * 셸 uid 라야 디스플레이 HAL 을 부를 수 있다 ({@link QtiDisplayConfig}).
  * <ul>
  * <li>{@code run <목표Hz> <폴링us> <APK 경로> [Pocketop 패키지 Pocketop uid 세대]}: 상주. 모니터를 꽂기 전부터 떠서 {@link RaceLoop} 를 돈다. 받는 것은
- *   클립보드 문({@link ClipDoor}) 하나뿐이다: 토큰을 주면 문을 열어 Pocketop 이 넘긴 글을 셸 이름으로 폰 클립보드에 넣고, Pocketop 이
- *   부탁한 동안 폰에서 새로 복사한 글을 알린다 (ADR-0030 결정 2·2-1, ADR-0079). 경주의 설정은 시작 인자뿐이고, 끄는 길은 죽이는 것이다. APK 경로는 쓰지 않고 명령 줄에만 남긴다:
+ *   클립보드 문({@link ClipDoor}) 하나뿐이다: 패키지와 uid 를 주면 문을 열어 Pocketop 이 넘긴 글을 셸 이름으로 폰 클립보드에 넣고, Pocketop 이
+ *   부탁한 동안 폰에서 새로 복사한 글을 알리고, Pocketop 이 끝내라고 하면 끝난다 (ADR-0030 결정 2, ADR-0079). 경주의 설정은 시작 인자뿐이다. APK 경로는 쓰지 않고 명령 줄에만 남긴다:
  *   Pocketop 이 새로 깔리면 인자가 달라져 새 상주가 옛것을 갈아 치운다 ({@link Residents}).</li>
  * <li>{@code stop}: 상주를 모두 내린다. 지금 걸린 모드는 건드리지 않는다 (다시 꽂으면 모니터의 선호 모드로 돌아간다).</li>
  * <li>{@code status}: 한 줄 ({@value #STATUS_HEAD} 로 시작): 상주가 떠 있는지, 외부 화면의 지금 모드, 마지막 결과.</li>
@@ -204,6 +204,10 @@ public final class ConnectRaceMain {
                     // 글 내용은 쓰지 않는다: 바이트 수만 (복사한 글이 로그에 남으면 안 된다)
                     String did = ClipDoor.serve(d.in(), s.getOutputStream(), door, port, about, clip, () -> d.extend(DOOR_TEXT_MS));
                     Log.i(TAG, "클립보드 문: " + did);
+                    if (did.equals(ClipDoor.QUITTING)) {
+                        close(s);
+                        end();
+                    }
                     if (did.equals(ClipDoor.WATCHING)) {
                         close(watching);
                         watchClipboard(s);
@@ -221,6 +225,16 @@ public final class ConnectRaceMain {
         t.setDaemon(true);
         t.start();
         return "클립보드 문 " + where;
+    }
+
+    /** 앱이 문으로 끝내라고 했다: 프로세스째 끝난다. 셸로 죽일 때처럼 지금 걸린 모드는 건드리지 않는다 */
+    private static void end() {
+        String line = "상주를 내림 (앱이 문으로 끝내라고 함)";
+        Log.i(TAG, line);
+        writeStatus(line);
+        record.add(line);
+        record.flush();
+        System.exit(0);
     }
 
     /** 확인을 마친 연결로 폰 클립보드를 지켜본다 ({@link ClipWatch}). 제 스레드에서 돌아 문은 바로 다음 연결을 받는다: 넣기와 물음이 밀리지 않게 */
