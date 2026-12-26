@@ -65,10 +65,10 @@ public final class BackupRunner {
          * @param progress   진행 한 줄을 받을 곳 (뒷 스레드)
          * @param swap       false 면 시험 풀기: filesDir/import 에 풀기만 하고 바꾸지 않는다
          * @param keepLocked 명령으로 시작한 복원이라 명령으로 바뀌지 않는 설정 열쇠(settings.CommandLocked)는 지금 값을 둔다
-         * @return 사용자가 볼 남은 일 (옮기지 못한 것). 없으면 null
+         * @return 사용자가 볼 남은 일(옮기지 못한 것)을 읽는 쪽의 언어로 꺼내는 것. 없으면 null
          * @throws IOException 풀거나 바꾸지 못했다 (기존 것은 그대로)
          */
-        String restore(char[] password, Consumer<String> progress, boolean swap, boolean keepLocked) throws IOException;
+        java.util.function.Supplier<String> restore(char[] password, Consumer<String> progress, boolean swap, boolean keepLocked) throws IOException;
     }
 
     /** Pocketop 쪽 일 (운영은 {@code AndroidBackupPort}, 시험은 가짜). 아무 스레드에서나 부른다 */
@@ -313,11 +313,11 @@ public final class BackupRunner {
          *
          * @param password 비밀번호 (예전 tar.gz 면 null). 다 쓰면 지운다
          * @param progress 진행 한 줄을 받을 곳
-         * @return 사용자가 볼 남은 일 (옮기지 못한 것). 없으면 null
+         * @return 사용자가 볼 남은 일(옮기지 못한 것)을 읽는 쪽의 언어로 꺼내는 것. 없으면 null
          * @throws IOException          풀거나 바꾸지 못했다
          * @throws InterruptedException 데스크탑을 내리기 전에 취소됐다
          */
-        public String restore(char[] password, Consumer<String> progress) throws IOException, InterruptedException { return restore(password, progress, false); }
+        public java.util.function.Supplier<String> restore(char[] password, Consumer<String> progress) throws IOException, InterruptedException { return restore(password, progress, false); }
 
         /**
          * {@link #restore(char[], Consumer)} 과 같고, keepLocked 면 명령으로 바뀌지 않는 설정 열쇠(settings.CommandLocked)를 지금 값 그대로 둔다.
@@ -325,11 +325,11 @@ public final class BackupRunner {
          * @param password   비밀번호 (예전 tar.gz 면 null). 다 쓰면 지운다
          * @param progress   진행 한 줄을 받을 곳
          * @param keepLocked 명령줄·adb 에서 시작한 복원이면 true, 폰 화면에서 사람이 한 것이면 false
-         * @return 사용자가 볼 남은 일. 없으면 null
+         * @return 사용자가 볼 남은 일을 읽는 쪽의 언어로 꺼내는 것. 없으면 null
          * @throws IOException          풀거나 바꾸지 못했다
          * @throws InterruptedException 데스크탑을 내리기 전에 취소됐다
          */
-        public String restore(char[] password, Consumer<String> progress, boolean keepLocked) throws IOException, InterruptedException {
+        public java.util.function.Supplier<String> restore(char[] password, Consumer<String> progress, boolean keepLocked) throws IOException, InterruptedException {
             Source s = found();
             return run(password, progress, () -> s.restore(password, this::line, kind == Kind.IMPORT, keepLocked));
         }

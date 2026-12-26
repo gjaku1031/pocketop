@@ -16,6 +16,7 @@ import io.github.gjaku1031.pocketop.settings.PocketopSettings;
 import io.github.gjaku1031.pocketop.settings.HomeSlots;
 import io.github.gjaku1031.pocketop.ui.TileGrid;
 
+import io.github.gjaku1031.pocketop.text.Texts;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
@@ -45,6 +46,21 @@ class PhoneScreenTilesTest {
         assertEquals("PC", tile(home, "moonlight").sub);
         for (TileGrid.Tile t : home) assertFalse(t.dim, t.id);
         assertTrue(tile(tiles(new PhoneScreenState.Builder().app(MonitorApp.MOONLIGHT, "PC")).home(), "moonlight").on);
+    }
+
+    /** 명령 {@code tile list}·{@code audio status}: 폰에 그린 글은 폰의 언어다 */
+    @Test void 터미널에는_그린_타일과_소리_장치를_영어로_다시_짓는다() {
+        PhoneScreenState s = new PhoneScreenState.Builder().app(MonitorApp.DESKTOP, "PC").build();
+        PhoneScreenTiles.Tiles drawn = PhoneScreenTiles.tiles(s);
+        List<TileGrid.Tile> all = new ArrayList<>(drawn.home());
+        all.addAll(drawn.desktop());
+        TileGrid.Tile gone = new TileGrid.Tile("fav:9", "", "내가 지은 이름");
+        all.add(gone);
+        List<TileGrid.Tile> said = Texts.inTerminal(() -> PhoneScreenTiles.reworded(all, PhoneScreenTiles.tiles(s)));
+        assertEquals(ids(all), ids(said));
+        assertTrue(said.contains(gone));
+        for (TileGrid.Tile t : said) if (t != gone) assertFalse((t.label + t.sub).matches("(?s).*[가-힣].*"), t.label + " " + t.sub);
+        for (PhoneScreenState.AudioRow r : Texts.inTerminal(s::audioRows)) assertFalse(r.label.matches("(?s).*[가-힣].*"), r.label);
     }
 
     @Test void 아이콘_이미지를_고른_홈_타일에_그림_이름이_달린다() {

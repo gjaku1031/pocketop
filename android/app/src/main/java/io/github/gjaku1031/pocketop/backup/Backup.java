@@ -624,10 +624,10 @@ public final class Backup {
      * @param p          진행 글을 받을 곳
      * @param swap       false: 시험용 — filesDir/import 에 풀기만 하고 바꾸지 않는다
      * @param keepLocked 명령으로 바뀌지 않는 설정 열쇠(settings.CommandLocked)는 지금 값을 둔다 (명령으로 시작한 복원)
-     * @return 사용자가 볼 남은 일 (옮기지 못한 것이 있을 때). 없으면 null
+     * @return 사용자가 볼 남은 일을 읽는 쪽의 언어로 꺼내는 것 (옮기지 못한 것이 있을 때). 없으면 null
      * @throws IOException 풀거나 확인하거나 바꾸지 못했다 (비밀번호가 없으면 {@link NeedsPassword})
      */
-    public static String restore(Context c, Uri src, char[] password, Progress p, boolean swap, boolean keepLocked) throws IOException {
+    public static java.util.function.Supplier<String> restore(Context c, Uri src, char[] password, Progress p, boolean swap, boolean keepLocked) throws IOException {
         File files = c.getFilesDir();
         // 앞 가져오기가 끊긴 것을 먼저 정리한다: 여기서 처음 부르면 아래에서 풀어 놓는 것까지 치우게 된다
         GuestInstall install = GuestInstall.get(c);
@@ -686,7 +686,7 @@ public final class Backup {
             return null;
         }
         ImportPrefs table = move.moved() && prefs != null ? new ImportPrefs(prefs) : null;
-        String note = move.moved() ? adopt(c, new File(stage, BackupEntries.GUEST_DIR), guest, move, table) : null;
+        java.util.function.Supplier<String> note = move.moved() ? adopt(c, new File(stage, BackupEntries.GUEST_DIR), guest, move, table) : null;
         boolean done = false;
         try {
             if (guest) ImportSwap.swap(files, stage, install::stopGuest);
@@ -746,9 +746,9 @@ public final class Backup {
     /**
      * 다른 앱의 우분투를 이 앱의 것으로 만든다 (바꿔 넣기 전, 풀어 놓은 자리에서): 우리 게스트 파일을 이 앱의 것으로 맞추고
      * (위젯 이름이 바뀌므로 데스크탑이 뜨기 전에 새 위젯이 있어야 한다), 배치 파일의 위젯 이름을 바꾸고, 옮기지 못한 것을 적어 둔다.
-     * @return 사용자에게 알릴 한 줄. 옮기지 못한 것이 없으면 null
+     * @return 사용자에게 알릴 한 줄을 꺼내는 것. 옮기지 못한 것이 없으면 null
      */
-    private static String adopt(Context c, File root, boolean guest, Relocation move, ImportPrefs table) throws IOException {
+    private static java.util.function.Supplier<String> adopt(Context c, File root, boolean guest, Relocation move, ImportPrefs table) throws IOException {
         List<String> left = table == null ? java.util.Collections.emptyList() : table.left;
         Log.i(TAG, "다른 앱의 백업: 이전 경로가 든 파일 " + move.staleCount() + "개, 옮기지 못한 설정 " + left);
         if (guest) {
@@ -773,7 +773,8 @@ public final class Backup {
             Files.write(f.toPath(), move.report(head.toString(), Texts.get(R.string.import_report_files)));
         }
         if (left.isEmpty() && move.staleCount() == 0) return null;
-        return guest ? Texts.get(R.string.import_left, left.size(), move.staleCount(), REPORT) : Texts.get(R.string.import_left_settings, String.join(", ", left));
+        int files = move.staleCount();
+        return guest ? () -> Texts.get(R.string.import_left, left.size(), files, REPORT) : () -> Texts.get(R.string.import_left_settings, String.join(", ", left));
     }
 
     /** 풀어 본 결과 */

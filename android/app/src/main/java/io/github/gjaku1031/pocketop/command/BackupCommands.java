@@ -84,13 +84,13 @@ public final class BackupCommands {
                         char[] password = pw;
                         boolean keepLocked = !call.byHand();   // 명령으로 시작한 복원은 무선 디버깅 쓰기·개발자 옵션을 바꾸지 않는다 (settings.CommandLocked)
                         Reply r = jobs.schedule(() -> Texts.get(R.string.backup_import_job), job -> {
-                            String left;
+                            java.util.function.Supplier<String> left;
                             try (BackupRunner.Run held = run) {
                                 left = held.restore(password, job::note, keepLocked);   // password 는 restore 가 지운다
                             }
                             // 다시 뜬 Pocketop 이 머리줄에 한 번 알린다 (Jobs.load)
-                            String more = left == null ? "" : ". " + left;
-                            job.done(() -> Texts.get(R.string.backup_imported, name) + more, Texts.get(R.string.backup_imported_notice) + more);
+                            java.util.function.Supplier<String> more = () -> left == null ? "" : ". " + left.get();
+                            job.done(() -> Texts.get(R.string.backup_imported, name) + more.get(), Texts.onPhone(() -> Texts.get(R.string.backup_imported_notice) + more.get()));
                             // 다시 띄우기 전에 풀면 곧 죽을 이 프로세스가 데스크탑을 하나 띄우고, 새로 뜬 Pocketop 이 또 띄운다 (F-62)
                             try { restartPocketop.run(); }
                             finally { run.showDesktop(); }

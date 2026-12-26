@@ -130,7 +130,7 @@ public final class AndroidBackupPort implements BackupRunner.Port {
         return new BackupRunner.Source() {
             @Override public String name() { return name; }
             @Override public boolean encrypted() throws IOException { return Backup.encrypted(app, u); }
-            @Override public String restore(char[] password, Consumer<String> progress, boolean swap, boolean keepLocked) throws IOException {
+            @Override public java.util.function.Supplier<String> restore(char[] password, Consumer<String> progress, boolean swap, boolean keepLocked) throws IOException {
                 return Backup.restore(app, u, password, progress::accept, swap, keepLocked);
             }
         };

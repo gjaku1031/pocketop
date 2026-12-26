@@ -190,7 +190,7 @@ class JobsAndFilesTest {
         }
         @Override public void write(String p, byte[] data) { files.put(p, data); }
         @Override public String exportSettings() { return "{\"format\":\"pocketop-settings\"}"; }
-        @Override public String importSettings(String text, boolean keepLocked) { did.add("import " + text + (keepLocked ? " (잠긴 열쇠 둠)" : "")); return "바꿨어요."; }
+        @Override public java.util.function.Supplier<String> importSettings(String text, boolean keepLocked) { did.add("import " + text + (keepLocked ? " (잠긴 열쇠 둠)" : "")); return () -> Texts.get(R.string.set_kept_off, "autoStart"); }
         @Override public void restartPocketop() { did.add("restart"); }
     };
 
@@ -205,6 +205,24 @@ class JobsAndFilesTest {
         later.get(0).run();
         assertEquals(List.of("import {\"format\":\"pocketop-settings\"} (잠긴 열쇠 둠)", "restart"), did, "화면 밖에서 가져오면 명령으로 바뀌지 않는 열쇠는 지금 값을 둔다");
         assertTrue(CommandStatus.lastJob().contains("Pocketop 다시 시작됨"));
+        noKoreanInTerminal("autoStart");
+    }
+
+    /** 한 언어로 굳힌 결과가 영어 자리에도 들어가면 다음 {@code pocketop status} 에 한국어가 섞인다 */
+    private static void noKoreanInTerminal(String has) {
+        String terminal = Texts.inTerminal(CommandStatus::lastJob);
+        assertTrue(terminal.contains(has), terminal);
+        assertFalse(terminal.matches("(?s).*[가-힣].*"), terminal);
+    }
+
+    @Test void 되돌린_뒤_남은_일은_폰과_터미널에_저마다의_언어로_남는다() {
+        phone.allow = true;
+        phone.secret = "pw-12345".toCharArray();
+        backupPort.left = () -> Texts.get(R.string.import_left_settings, "autoStart");
+        assertFalse(run(backup(), "backup import /sdcard/b.pocketopbak").error);
+        later.get(0).run();
+        assertTrue(CommandStatus.lastJob().contains(Texts.get(R.string.import_left_settings, "autoStart")), CommandStatus.lastJob());
+        noKoreanInTerminal("autoStart");
     }
 
     @Test void 없는_파일은_예약하지_않고_바로_알린다() {

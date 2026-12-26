@@ -44,10 +44,10 @@ public final class FileCommands {
          * 설정 파일 글을 살펴 저장소를 바꾼다.
          * @param text 파일 글
          * @param keepLocked 명령으로 바뀌지 않는 열쇠(settings.CommandLocked: 개발자 옵션·무선 디버깅 쓰기)는 파일과 상관없이 지금 값을 둔다 (화면 밖에서 부름)
-         * @return 한 일 한 줄 (버린 키 포함)
+         * @return 한 일 한 줄 (버린 키 포함)을 읽는 쪽의 언어로 꺼내는 것
          * @throws IOException Pocketop 설정 파일이 아니다
          */
-        String importSettings(String text, boolean keepLocked) throws IOException;
+        java.util.function.Supplier<String> importSettings(String text, boolean keepLocked) throws IOException;
         /** Pocketop 을 내렸다 다시 띄운다 (돌아오지 않는다) */
         void restartPocketop();
     }
@@ -79,8 +79,8 @@ public final class FileCommands {
                     String text = new String(port.read(call.str("path"), MAX_TEXT), StandardCharsets.UTF_8);
                     boolean keepLocked = !call.byHand();
                     return jobs.schedule(() -> Texts.get(R.string.file_settings_import_title), job -> {
-                        String did = port.importSettings(text, keepLocked);
-                        job.done(() -> Texts.get(R.string.file_restarted, did));
+                        java.util.function.Supplier<String> did = port.importSettings(text, keepLocked);
+                        job.done(() -> Texts.get(R.string.file_restarted, did.get()));
                         port.restartPocketop();
                         return null;
                     });

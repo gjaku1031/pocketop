@@ -285,7 +285,7 @@ public final class ScreenFeatures implements CommandScreen, MonitorCommands.Port
     }
 
     @Override public List<String[]> tiles() {
-        return onMain(() -> {
+        return onMainText(() -> {
             List<String[]> out = new ArrayList<>();
             PocketopActivity a = activity;
             if (a == null || phone(a) == null) return out;
@@ -358,7 +358,8 @@ public final class ScreenFeatures implements CommandScreen, MonitorCommands.Port
     }
 
     @Override public List<String[]> outputs() {
-        return onMain(() -> {
+        // 묶음은 읽을 때마다 이름을 새로 짓는다: 부른 쪽의 언어로 읽는다
+        return onMainText(() -> {
             List<String[]> out = new ArrayList<>();
             PocketopActivity a = activity;
             if (a == null || phone(a) == null) return out;

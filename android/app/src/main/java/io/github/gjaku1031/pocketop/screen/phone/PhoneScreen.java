@@ -817,9 +817,11 @@ public class PhoneScreen implements TileGrid.Listener {
     /**
      * 명령이 다루는 타일들.
      *
-     * @return 명령 {@code tile list} 가 보이는 타일: 홈과 데스크톱 페이지에 그린 것
+     * @return 명령 {@code tile list} 가 보이는 타일: 홈과 데스크톱 페이지에 그린 것. 글은 그린 것이 아니라 부른 스레드의 언어로 다시 짓는다
      */
-    public List<TileGrid.Tile> commandTiles() {
+    public List<TileGrid.Tile> commandTiles() { return PhoneScreenTiles.reworded(drawn(), PhoneScreenTiles.tiles(gather.state())); }
+
+    private List<TileGrid.Tile> drawn() {
         List<TileGrid.Tile> out = new java.util.ArrayList<>(home.tiles);
         out.addAll(desktop.tiles);
         return out;
@@ -831,7 +833,7 @@ public class PhoneScreen implements TileGrid.Listener {
      * @return 그런 타일이 없으면 false
      */
     public boolean pressTile(String id) {
-        for (TileGrid.Tile t : commandTiles()) {
+        for (TileGrid.Tile t : drawn()) {
             if (!t.id.equals(id)) continue;
             onTile(t);
             return true;

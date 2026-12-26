@@ -58,16 +58,19 @@ public final class FakeBackupPort implements BackupRunner.Port {
     @Override public void warn(String text) { did.add("경고 " + text); }
     @Override public void log(String line) { did.add("로그 " + line); }
 
+    /** 가져온 뒤 사람이 볼 남은 일 (null 이면 없음) */
+    public volatile java.util.function.Supplier<String> left;
+
     /** 암호화된 백업 파일 하나. 이름이 "/깨진" 이면 틀린 비밀번호로 실패한다 */
     public BackupRunner.Source source(String name) {
         return new BackupRunner.Source() {
             @Override public String name() { return name; }
             @Override public boolean encrypted() { return true; }
-            @Override public String restore(char[] password, Consumer<String> progress, boolean swap, boolean keepLocked) throws IOException {
+            @Override public java.util.function.Supplier<String> restore(char[] password, Consumer<String> progress, boolean swap, boolean keepLocked) throws IOException {
                 did.add("restore " + name + " " + new String(password) + (swap ? "" : " (시험)") + (keepLocked ? " (잠긴 열쇠 둠)" : ""));
                 if (name.equals("/깨진")) throw new ShownFailure("비밀번호가 틀렸어요");
                 progress.accept("푸는 중");
-                return null;
+                return left;
             }
         };
     }

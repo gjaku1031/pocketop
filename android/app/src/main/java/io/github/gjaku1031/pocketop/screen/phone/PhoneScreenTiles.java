@@ -126,6 +126,22 @@ public final class PhoneScreenTiles {
      */
     static boolean placedPhoneOutput(String saved) { return java.util.Arrays.asList(saved.split(",")).contains(PHONE_OUTPUT); }
 
+    /**
+     * 그린 타일과 같은 타일을 지금 스레드의 언어로 지은 것. 폰 화면에 그려 둔 글은 폰의 언어라 터미널에 그대로 낼 수 없다
+     *
+     * @param drawn 그린 타일들
+     * @param now   지금 지은 타일
+     * @return drawn 의 차례로. 그새 없어진 타일은 그린 것 그대로
+     */
+    static List<TileGrid.Tile> reworded(List<TileGrid.Tile> drawn, Tiles now) {
+        java.util.Map<String, TileGrid.Tile> byId = new java.util.HashMap<>();
+        for (TileGrid.Tile t : now.home()) byId.put(t.id, t);
+        for (TileGrid.Tile t : now.desktop()) byId.put(t.id, t);
+        List<TileGrid.Tile> out = new ArrayList<>();
+        for (TileGrid.Tile t : drawn) out.add(byId.getOrDefault(t.id, t));
+        return out;
+    }
+
     /** 사람이 아이콘 이미지를 고른 홈 타일에 그 그림의 이름을 단다 (사용자 12-15). 빈칸은 그대로 */
     static List<TileGrid.Tile> imaged(List<TileGrid.Tile> tiles, io.github.gjaku1031.pocketop.settings.TileIcons icons) {
         if (icons.isEmpty()) return tiles;
