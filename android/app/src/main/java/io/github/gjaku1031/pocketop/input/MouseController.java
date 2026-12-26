@@ -301,8 +301,15 @@ public class MouseController {
         y = Math.max(0, Math.min(h - 1, y));
     }
 
-    /** Pocketop 커서를 이동량 × 감도만큼 옮긴다 (모니터 밖으로 나가지 않게) */
+    /**
+     * 모니터 화면의 크기를 안다. 모니터가 빠졌으면 1, 새 모니터 화면이 배치되기 전에는 0 이다. 그 크기 안으로 들이면 커서가 왼쪽 위 끝으로
+     * 튀고 데스크탑에도 그 자리가 간다: 크기를 모르는 동안은 커서를 있던 자리에 둔다
+     */
+    private boolean sized() { return host.viewWidth() > 1 && host.viewHeight() > 1; }
+
+    /** Pocketop 커서를 이동량 × 감도만큼 옮긴다 (모니터 밖으로 나가지 않게). 크기를 모르면 그대로 둔다 */
     private void moveBy(float dx, float dy) {
+        if (!sized()) return;
         x = Math.max(0, Math.min(host.viewWidth() - 1, x + dx * sensitivity));
         y = Math.max(0, Math.min(host.viewHeight() - 1, y + dy * sensitivity));
     }
@@ -324,7 +331,7 @@ public class MouseController {
                     p == null ? null : p.move(x, y, dx * sensitivity, dy * sensitivity);
             if (s == null) {
                 moveBy(dx, dy);
-                g.move((int) x, (int) y);
+                if (sized()) g.move((int) x, (int) y);
             } else if (s.phone) {
                 g.phoneTouch(2, (int) s.x, (int) s.y);
             } else {
@@ -398,7 +405,7 @@ public class MouseController {
     private boolean placed;
 
     private void place(MouseCircle c) {
-        if (streamRelative() || host.viewWidth() <= 1 || host.viewHeight() <= 1) return;
+        if (streamRelative() || !sized()) return;
         float k = gain();
         float sx = Math.min(host.viewWidth() - 1, host.viewWidth() / 2f + (float) c.radius), sy = host.viewHeight() / 2f;
         if (sx != x || sy != y) relative((sx - x) / k, (sy - y) / k, lastButtons, false);
