@@ -50,25 +50,16 @@
 <a id="f-80"></a>
 ### F-80. 120fps 로 이어지는 화면은 한두 박자 늦은 채 굳는다 (밀림과 줄)
 - 증상: 끊기지는 않는데 줄곧 늦다. 까닭은 둘이고 따로 생긴다. 겹치면 120Hz 에서 16ms 넘게 늦다.
-
-| 무엇 | 어떻게 생기나 | 보이는 곳 (S24U 120Hz) |
-|---|---|---|
-| **밀림** | SF 가 표시를 한 번 놓친 뒤 모든 장이 두 박자 걸려 표시된다 (프레임 타임라인의 `SF_STUFFING`) | 집음→표시 7.0~7.8 → 15~16ms |
-| **줄** | 장 하나가 집는 때를 놓쳐 다음 장과 함께 선다. 레이어가 backpressure 라 한 박자에 하나씩만 집힌다 | 보냄→집음이 한 박자를 넘음 |
-
-- 밀림은 화면 하나의 일이라 커서 레이어와 문라이트 영상도 같이 늦는다.
-- **평소 쓰는 화면에서는 보지 못했다**: 글이 흐르는 터미널(초당 47장), 60fps 영상, 빈 바탕화면에서 마우스를 줄곧 움직여도 밀린 시간이 0% 였다 (26~30초씩 한두 번). 박자마다 새 장이 나오는 화면에서만 0~100% 로 들쭉날쭉하다. 창 끌기와 부드러운 스크롤은 재지 못했다.
-- 고치지 않고 둔다. 아래는 S24U 에서 해 보고 안 되는 것으로 확인한 길이다.
-
-| 해 본 것 | 결과 |
-|---|---|
-| 밀리면 한 박자를 비우기 | **빈 박자 하나로 풀린다는 것은 틀렸다.** 빈 박자가 생긴 12번 가운데 바로 풀린 것은 1번. SF 가 그 박자에 화면 프레임을 만들지 않았는데도 다음 프레임이 두 박자였다 |
-| 더 길게 끊기 | 풀리지만 이어지지 않는다. 0.2초는 한 번은 46초 넘게, 한 번은 1.1초 갔고, 2초는 3.9초 갔다 |
-| 한 장을 버려 줄 비우기 | 줄은 비지만 1~6초 안에 다시 선다. 120fps 창에서 멈춤과 안 나간 장이 분당 3~6 → 25 |
-| 커서 면이 다시 그리기를 켜지 않게, 컴포지터의 1초 규칙(`HOLD_RETRY_NS`)을 50ms 로 | 네 바퀴를 견줘 차이 없음. 지연은 규칙이 아니라 밀림을 따라간다 |
-| 박자 오프셋 −4000~+2000us (`debug pace commit …`) | 게스트가 장을 보내는 때가 옮겨지지 않는다 |
-
-- 함정: 켠 때와 끈 때를 한 번씩 재면 속는다. 밀림은 아무것도 안 바꿔도 몇십 초씩 있다 없다 한다. 보낸 뒤 처음 집힌 것과 짝지으면 줄이 안 보여 지연을 한 박자 짧게 센다.
+  - **밀림**: SF 가 표시를 한 번 놓친 뒤 모든 장이 두 박자 걸려 표시된다 (`SF_STUFFING`, 집음→표시 7.0~7.8 → 15~16ms). 화면 하나의 일이라 커서와 문라이트 영상도 같이 늦는다.
+  - **줄**: 장 하나가 집는 때를 놓쳐 다음 장과 함께 선다. 레이어가 backpressure 라 한 박자에 하나씩만 집힌다 (보냄→집음이 한 박자를 넘음).
+- **평소 쓰는 화면에서는 보지 못했다**: 글이 흐르는 터미널, 60fps 영상, 마우스만 움직이는 바탕화면에서 0%. 박자마다 새 장이 나오는 화면에서만 0~100% 로 들쭉날쭉하다. 창 끌기와 부드러운 스크롤은 재지 못했다. 그래서 고치지 않고 둔다.
+- S24U 에서 해 보고 안 된 것:
+  - 밀리면 한 박자 비우기: 12번 가운데 바로 풀린 것은 1번.
+  - 더 길게 끊기: 풀리지만 이어지지 않는다 (0.2초는 46초 또는 1.1초, 2초는 3.9초 갔다).
+  - 한 장을 버려 줄 비우기: 1~6초 안에 다시 선다. 멈춤과 안 나간 장이 분당 3~6 → 25.
+  - 컴포지터의 1초 규칙(`HOLD_RETRY_NS`)을 50ms 로: 차이 없음.
+  - 박자 오프셋 −4000~+2000us (`debug pace commit …`): 게스트가 장을 보내는 때가 옮겨지지 않는다.
+- 함정: 켠 때와 끈 때를 한 번씩 재면 속는다. 밀림은 아무것도 안 바꿔도 몇십 초씩 있다 없다 한다. 보낸 뒤 처음 집힌 것과 짝지으면 지연을 한 박자 짧게 센다.
 - 재는 법: [DEBUGGING.md](DEBUGGING.md) 의 "한 장 밀림".
 
 <a id="f-22"></a>
@@ -327,42 +318,31 @@
 
 <a id="f-174"></a>
 ### F-174. 게스트의 망 장치 목록이 비어 Windows 프로그램이 망이 없다며 기다린다: netlink EACCES
-- 증상: 망 어댑터를 묻는 Windows 프로그램(Wine)이 켜진 뒤 로그인까지 약 70초, 그 가운데 55초를 기다린다 (알아낸 것은 카카오톡). `WINEDEBUG` 기록에서 프로그램이 10초마다 `GetAdaptersInfo` 를 부르고, 그때마다 `err:nsi:update_if_table if_nameindex failed, errno 13.` 이 난다(12-15 실측 8번). 여섯 번쯤 뒤에 넘어간다. 앞서 `err:nsi:poll_events bind failed, errno 13.` 도 한 번.
-- 원인 (SELinux 정책과 위 기록으로 확인, 폰에서 시스템 콜을 찍어 보지는 않음): 앱은 `targetSdk 28` 이라 SELinux 의 `untrusted_app_27` 이다. 안드로이드 13 부터 그 도메인에서 `NETLINK_ROUTE` 소켓의 `bind` 와 `RTM_GETLINK`(`nlmsg_readpriv`)가 빠졌다 (12 까지는 있었다, b/141455849). glibc 의 `if_nameindex`·`getifaddrs` 는 bind 한 뒤 `RTM_GETLINK` 를 보내므로 bind 에서 EACCES 로 끝난다. Wine 의 nsiproxy 는 `if_nameindex` 로 장치 표를 만들어 `GetAdaptersInfo` 가 빈 목록이다.
-  같은 까닭으로 `SIOCGIFHWADDR` ioctl(앱에 열린 ioctl 목록 `unpriv_sock_ioctls` 에 없다), `/proc/net/*`(F-08), `/sys/class/net/*/` 의 파일도 앱은 못 읽는다.
-- 대처: 진짜 함수가 EACCES·EPERM 일 때만 훅이 bionic 처럼 bind 없이 `RTM_GETADDR` 를 보내 주소를 받고(이것은 앱도 된다), 이름과 플래그는 `SIOCGIFNAME`·`SIOCGIFFLAGS` 로 채운다. netlink 가 아예 안 되면 `SIOCGIFCONF` 로 IPv4 만. `SIOCGIFHWADDR` 가 막히면 장치의 종류를 답한다: 루프백(0 주소), 또는 이더넷(브로드캐스트 장치). 그래야 Wine 이 lo 를 어댑터 목록에서 뺀다 (`tools/hook-build/pocketop/ifaddrs.c`).
-- 기본 게이트웨이(0.5.5): 앱이 `/proc/net/route` 를 못 읽으면(EACCES) 훅이 netlink 경로 표로 같은 꼴의 파일을 만들어 준다. main 표에 더해, Android 가 망마다 따로 둔 표의 게이트웨이 있는 기본 경로도 넣는다. Windows 프로그램이 10초마다 `GetAdaptersInfo` 를 부르며 게이트웨이를 찾던 것(로그인이 느림) 때문이며, 폰에서 확인은 아직이다.
-- MAC 과 연결 상태(0.6.0, ADR-0071): 0 주소면 `GetAdaptersInfo` 의 MAC 이 0 이라 MAC 으로 기기를 알아보는 윈도우 프로그램이 걸릴 수 있다. 진짜 MAC 은 앱이 못 읽고, 읽어도 남에게 기기를 알리는 값이라 쓰지 않는다.
-  대신 게스트의 `/etc/machine-id`(데스크탑이 처음 뜰 때 무작위로 만든다)와 장치 이름의 해시로 지어낸 주소를 준다. 첫 바이트가 '로컬 관리·유니캐스트'(x2·x6·xA·xE)라 어느 제조사의 주소와도 겹치지 않고, 우분투를 다시 깔기 전까지 같다. machine-id 가 없으면 전처럼 0.
-  Wine 의 nsiproxy 가 연결 상태(MediaConnectState)를 읽는 `/sys/class/net/<장치>/carrier` 도 막혀 늘 '모름' 이었다: 막혔을 때만 장치가 RUNNING 이면 1 을 준다. `address` 도 위의 주소로 준다.
-- 남은 것: 주소가 없는 장치, `AF_PACKET` 항목(통계), 장치가 바뀌었다는 알림(Wine 의 `poll_events`)은 여전히 없다. 프로그램이 직접 여는 netlink 는 Chrome 처럼 묻는 것만 된다 ([F-187](#f-187)). Firefox 의 망 상태 감시는 전처럼 막힌 채다.
-- 시험: `tools/hook-build/test/ifaddrs-test.sh` (seccomp 로 netlink 의 bind 와 `SIOCGIFHWADDR`·`/sys/class/net/*/carrier` 를 막고, 막지 않은 glibc·커널의 답과 견준다. 지어낸 MAC 은 로컬 관리 비트·다시 물어도 같음·진짜 주소가 아님을 본다).
+- 증상: 망 어댑터를 묻는 Windows 프로그램(Wine)이 켜진 뒤 로그인까지 약 70초, 그 가운데 55초를 기다린다. `WINEDEBUG` 기록에 10초마다 `err:nsi:update_if_table if_nameindex failed, errno 13.` 이 난다 (12-15 실측 8번).
+- 원인 (SELinux 정책과 위 기록으로 확인, 폰에서 시스템 콜을 찍어 보지는 않음): `targetSdk 28` 인 앱은 `untrusted_app_27` 이고, 안드로이드 13 부터 `NETLINK_ROUTE` 소켓의 `bind` 와 `RTM_GETLINK` 가 막혔다 (b/141455849). glibc 의 `if_nameindex`·`getifaddrs` 가 EACCES 로 끝나 Wine 의 장치 목록이 빈다. `SIOCGIFHWADDR`, `/proc/net/*`(F-08), `/sys/class/net/*/` 도 앱은 못 읽는다.
+- 대처 (`tools/hook-build/pocketop/ifaddrs.c`, 까닭과 길은 그 머리에): 막혔을 때만 훅이 bionic 처럼 bind 없이 `RTM_GETADDR` 로 채운다. lo 는 루프백, 나머지는 이더넷이라고 답해 Wine 이 lo 를 어댑터 목록에서 뺀다.
+  - 기본 게이트웨이(0.5.5): `/proc/net/route` 를 netlink 경로 표로 만들어 준다. Android 가 망마다 따로 둔 표의 기본 경로도 넣는다. 폰에서 확인은 아직이다.
+  - MAC(0.6.0, ADR-0071): 진짜 MAC 은 기기를 알리는 값이라 쓰지 않고, `/etc/machine-id` 와 장치 이름의 해시로 지어낸 '로컬 관리' 주소를 준다. 우분투를 다시 깔기 전까지 같다. machine-id 가 없으면 0 이다. `carrier` 는 장치가 RUNNING 이면 1.
+- 남은 것: 주소가 없는 장치, `AF_PACKET` 항목(통계), 장치가 바뀌었다는 알림(Wine 의 `poll_events`)은 없다. 프로그램이 직접 여는 netlink 는 Chrome 처럼 묻는 것만 된다 ([F-187](#f-187)).
+- 시험: `tools/hook-build/test/ifaddrs-test.sh`.
 
 <a id="f-186"></a>
 ### F-186. Chrome 에서 Passkey 로그인 창이 뜨지 않는다: 앱에게 막힌 uevent netlink
-- 증상: 사이트에서 Passkey 로그인을 누르면 창도 오류도 없이 기다린다. `chrome://device-log` 의 FIDO 가 "Transport availability not yet ready" 에서 멈추고, USB 보안 키 찾기의 "Discovery started for transport 0" 이 없다. Chrome 의 stderr 에는 `Failed to initialize a udev monitor.` 가 있다.
-- 원인: 안드로이드의 SELinux 가 앱에게 장치 소식 소켓(`socket(AF_NETLINK, …, NETLINK_KOBJECT_UEVENT)`)을 EACCES 로 막는다 (12-22 S24U). libudev 의 `udev_monitor_new_from_netlink` 가 NULL 이 된다. 그 뒤는 Chrome 158 의 소스로 확인:
-  - `hid_service_linux.cc`: 감시(`UdevWatcher::StartWatching`)가 없으면 그 자리에서 돌아가고 `FirstEnumerationComplete` 를 부르지 않는다. 그러면 `HidService::GetDevices` 의 답은 `enumeration_ready_` 를 기다리며 쌓이기만 한다.
-  - `fido_hid_discovery.cc` 는 그 답이 와야 찾기를 시작했다고 알리고, `fido_request_handler_base.cc` 는 모든 찾기가 시작돼야 창을 띄운다. USB 쪽(`usb_service_linux.cc`)은 감시가 없어도 끝났다고 알리므로 WebUSB 는 멈추지 않았다.
-- 대처: 소켓이 EACCES·EPERM 일 때만 훅이 묶지 않은 `NETLINK_ROUTE` 소켓을 대신 주고, 그 소켓의 `bind` 는 됐다고 답한다 (`tools/hook-build/pocketop/uevent.c`). 묶지 않은 netlink 에는 소식이 오지 않는다. 우분투에는 udevd 가 없어 진짜 소켓이라도 "udev" 감시는 아무 소식도 듣지 않는다 ("kernel" 감시라면 커널의 소식이 왔을 것이다).
-- 같이 달라진 것 (S24U, 창 없는 Chrome): 답이 오지 않던 WebHID 의 `getDevices` 가 0개로 바로 답한다. WebUSB 와 게임패드는 전처럼 0개다. 앱은 `/sys/class`·`/sys/bus` 를 읽지 못해 libudev 의 열거가 하위 시스템마다 0개이고, 없는 장치가 보이지는 않는다. libudev 로 감시를 여는 다른 프로그램(SDL, KDE)도 감시를 얻는다.
-- 남은 것: 폰에 꽂은 USB 보안 키는 여전히 보이지 않는다 (장치 파일이 막혀 있다). Wine 은 전처럼 막힌 채로 둔다. libc 를 거치지 않고 직접 부르는 프로그램도 그대로다.
-  SDL 은 감시를 얻으면 udev 의 길로 가고 `/dev/input` 을 직접 보지 않는다. 지금은 게임패드를 게스트에 넘기지 않아 잃는 것이 없다. 넘기게 되면 상류처럼 이 소켓에 소식을 넣거나 `SDL_JOYSTICK_DISABLE_UDEV=1` 이 필요하다.
-- 시험: `tools/hook-build/test/uevent-test.sh` (seccomp 로 이 소켓과 netlink 의 bind 를 막고, 진짜 libudev 로도 연다).
+- 증상: 사이트에서 Passkey 로그인을 누르면 창도 오류도 없이 기다린다. `chrome://device-log` 의 FIDO 가 "Transport availability not yet ready" 에서 멈추고, Chrome 의 stderr 에 `Failed to initialize a udev monitor.` 가 있다.
+- 원인: 안드로이드의 SELinux 가 장치 소식 소켓(`NETLINK_KOBJECT_UEVENT`)을 EACCES 로 막아 (12-22 S24U) libudev 의 감시가 NULL 이 된다. Chrome 158 의 HID 쪽(`hid_service_linux.cc`)은 감시가 없으면 첫 열거가 끝났다고 알리지 않고, Passkey 창은 모든 찾기가 시작돼야 뜬다.
+- 대처 (`tools/hook-build/pocketop/uevent.c`): 막혔을 때만 훅이 묶지 않은 `NETLINK_ROUTE` 소켓을 대신 주고 `bind` 는 됐다고 답한다. 소식은 오지 않는다. 우분투에는 udevd 가 없어 진짜 소켓의 "udev" 감시도 조용하다.
+- 같이 달라진 것 (S24U, 창 없는 Chrome): WebHID 의 `getDevices` 가 0개로 바로 답한다. libudev 로 감시를 여는 다른 프로그램(SDL, KDE)도 감시를 얻는다.
+- 남은 것: 폰에 꽂은 USB 보안 키는 보이지 않는다 (장치 파일이 막혀 있다). Wine 과, libc 를 거치지 않는 프로그램은 전처럼 막힌 채다. SDL 은 감시를 얻으면 `/dev/input` 을 직접 보지 않는다: 게임패드를 게스트에 넘기게 되면 이 소켓에 소식을 넣거나 `SDL_JOYSTICK_DISABLE_UDEV=1` 이 필요하다.
+- 시험: `tools/hook-build/test/uevent-test.sh`.
 
 <a id="f-187"></a>
 ### F-187. 게스트의 Chrome 에서 WebRTC 가 연결되지 않는다: 비어 있는 망 장치 목록
-- 증상: 화면이나 음성을 주고받는 웹(WebRTC)이 폰의 안드로이드 Chrome 에서는 되고 우분투의 Chrome 에서만 연결되지 않는다 (12-25 S24U). `RTCPeerConnection` 이 `gathering` 에 머물고 후보(ICE candidate)가 하나도 나오지 않는다. Chrome 의 stderr 에는 `Could not bind NETLINK socket: Permission denied (13)`.
-- 원인: Chrome 은 `getifaddrs`(F-174 가 고친 것)를 쓰지 않는다. 리눅스 판의 `address_tracker_linux.cc` 는 `NETLINK_ROUTE` 소켓을 묶고(bind) `RTM_GETADDR`, `RTM_GETLINK` 를 차례로 보낸다. 안드로이드 13 부터 앱은 묶기와 `RTM_GETLINK` 가 막혀 첫 걸음에서 그만두고, 목록이 빈 채로 끝난다.
-  - 묶기만 풀어서는 안 된다: 켜진 장치로 알려 주지 않은 장치의 주소는 목록에서 뺀다 (`GetNetworkListImpl`).
-  - 앱에게 막힌 것은 `bind`·`nlmsg_readpriv`·`nlmsg_getneigh` 뿐이고 `setopt`·`connect`·`nlmsg_read` 는 열려 있다 (AOSP `system/sepolicy` 의 `net.te`).
-- 대처 (`tools/hook-build/pocketop/webrtc.c`): 커널이 EACCES·EPERM 으로 거절했을 때만 훅이 대신한다.
-  - 묶기: 주소의 소식을 `setsockopt(NETLINK_ADD_MEMBERSHIP)` 로 청하고 됐다고 답한다. 폰의 망이 바뀌면 Chrome 이 새 주소를 안다. 장치의 소식은 진짜 MAC 이 실려 오므로 청하지 않고 (ADR-0071), 대신 새 주소의 소식에 그 장치를 붙여 준다.
-  - `RTM_GETLINK`: 주소가 있는 장치의 이름·플래그·지어낸 MAC(F-174)으로 답한다. 커널이 모르는 청에 보낸 글을 그대로 돌려주는 것을 써서 답을 그 소켓의 받는 줄에 넣는다: `poll`·`epoll` 이 그대로 되고 fd 의 표가 없다.
-- 같이 달라지는 것: Chrome 이 망이 끊기고 바뀐 것을 안다. 전에는 늘 온라인으로 여겼고, 이제는 `navigator.onLine` 과 `online`·`offline` 이 보통 리눅스처럼 움직이며, 받던 중에 망이 바뀌면 `ERR_NETWORK_CHANGED` 가 날 수 있다. Chromium 을 품은 프로그램(Electron)도 같다.
-- 남은 것: 이웃·경로의 소식까지 청하는 묶기(Firefox, GLib)와 아무 소식도 청하지 않는 묶기(`ip`)는 전처럼 막힌 채로 둔다. 앞의 것은 반만 되는 감시로 망이 끊겼다고 여길 수 있다. 장치가 꺼졌다는 소식은 없다 (안드로이드는 망을 놓을 때 주소를 지우고, 그 소식은 온다). Wine 과 libc 를 거치지 않는 프로그램도 그대로다.
-  폰에서는 연결되는 것까지 봤다 (12-25 S24U, 0.7.1 의 시험판). `NETLINK_ADD_MEMBERSHIP` 이 되는지는 정책으로만 봤다: 안 되는 기기라면 Chrome 을 켤 때의 장치만 안다.
-- 시험: `tools/hook-build/test/webrtc-test.sh` (seccomp 로 묶기를, 감독 프로세스가 글을 읽어 `RTM_GETLINK` 를 막고, 막지 않은 커널의 답과 견준다). 진짜 Chrome 은 `tools/hook-build/test/webrtc-chrome.sh` (손으로): 이 고침이 없는 훅에서는 후보 0개, 있으면 연결된다.
+- 증상: WebRTC 가 폰의 안드로이드 Chrome 에서는 되고 우분투의 Chrome 에서만 연결되지 않는다 (12-25 S24U). `RTCPeerConnection` 이 `gathering` 에 머물고 후보가 하나도 나오지 않는다. Chrome 의 stderr 에 `Could not bind NETLINK socket: Permission denied (13)`.
+- 원인: Chrome 은 `getifaddrs`(F-174 가 고친 것)를 쓰지 않고 `NETLINK_ROUTE` 소켓을 묶어 `RTM_GETADDR`·`RTM_GETLINK` 를 보낸다 (`address_tracker_linux.cc`). 앱은 묶기와 `RTM_GETLINK` 가 막혀 목록이 빈다. 켜진 장치로 알려 주지 않은 장치의 주소는 빼므로 묶기만 풀어서는 안 된다. `setopt`·`connect`·`nlmsg_read` 는 앱에 열려 있다 (AOSP `net.te`).
+- 대처 (`tools/hook-build/pocketop/webrtc.c`, 길은 그 머리에): 커널이 거절했을 때만, 주소의 소식은 `NETLINK_ADD_MEMBERSHIP` 으로 청하고 장치 목록은 지어낸 MAC(F-174)으로 훅이 만들어 그 소켓의 받는 줄에 넣는다. 장치의 소식은 진짜 MAC 이 실려 와 청하지 않는다 (ADR-0071).
+- 같이 달라지는 것: Chrome 과 Electron 이 망이 끊기고 바뀐 것을 안다. `navigator.onLine` 이 움직이고, 받던 중에 망이 바뀌면 `ERR_NETWORK_CHANGED` 가 날 수 있다.
+- 남은 것: 이웃·경로의 소식까지 청하는 묶기(Firefox, GLib)와 `ip` 는 전처럼 막힌 채로 둔다: 반만 되는 감시로 망이 끊겼다고 여길 수 있다. Wine 과 libc 를 거치지 않는 프로그램도 그대로다. 폰에서 연결되는 것까지 봤다 (12-25 S24U). `NETLINK_ADD_MEMBERSHIP` 이 되는지는 정책으로만 봤다: 안 되는 기기라면 Chrome 을 켤 때의 장치만 안다.
+- 시험: `tools/hook-build/test/webrtc-test.sh`, 진짜 Chrome 은 `webrtc-chrome.sh` (손으로. 고침이 없으면 후보 0개).
 
 <a id="f-178"></a>
 ### F-178. 제 호스트 이름을 풀지 못한다: 빈 `/etc/hosts`
@@ -436,44 +416,36 @@
 <a id="f-165"></a>
 ### F-165. 강제로 죽은 뒤 LibreOffice 가 아무 말 없이 열리지 않는다
 - 증상: LibreOffice 를 켜 둔 채 데스크탑을 끄거나 프로그램이 강제로 죽으면 다시 열리지 않는다. 데스크탑을 다시 켜도 같다 (v0.4.0 까지, 노트20).
-- 원인: 유닉스 소켓의 이름은 108바이트까지다. rootfs 의 경로가 55자라 게스트에서 53자가 넘는 이름은 들어가지 않고, 훅이 `/tmp/.ctx_sock_<해시>` 로 바꿔 묶는다. 원래 이름에는 파일이 없어서 `stat` 은 '없음' 이고, 프로그램은 남은 소켓이 있는 줄 모른 채 묶다가 `EADDRINUSE` 를 받는다. `chmod`·`rename` 도 같은 까닭으로 안 됐다. 소켓의 `link` 는 지금도 안 된다: 폰은 앱의 `link()` 자체를 막고, 훅의 흉내는 소켓을 열다 `ENXIO` 로 끝난다.
-- 대처: 훅이 묶은 소켓 파일을 제 이름의 자리로 옮긴다 (`tools/hook-build/pocketop/long-sock.c`). 커널은 소켓을 이름이 아니라 파일로 찾으므로 옮겨도 붙는다. 해시한 이름은 그 파일을 가리키는 링크로 남는다.
-- 소켓을 쥔 프로세스가 있는지는 **데이터그램** 소켓으로 붙어 보면 안다: 없으면 `ECONNREFUSED`, 있으면 `EPROTOTYPE`. 스트림으로 붙어 보면 묶고 아직 `listen` 하지 않은 서버도 `ECONNREFUSED` 라 죽은 것과 구별되지 않는다.
-- 정적 Go 프로그램은 훅 대신 `gosys.c` 를 지나 해시한 이름에 바로 묶는다. 강제로 죽은 Go 서버도 스스로 다시 열 수 있게, 묶을 때 같은 법으로 죽은 것인지 보고 치운다 (`tools/hook-build/patches/pocketop-166-gosys.patch`, 훅과 같은 잠금). 얌전히 끝나면 남는 것이 없다: Go 는 `getsockname` 이 준 이름을 지운다.
-- `sendto`·`sendmsg` 에 준 소켓의 경로도 훅과 `gosys.c` 가 `connect` 처럼 바꾼다.
-- `gosys.c` 는 프로그램 파일의 빈칸에 들어간다. 상류의 것(9216바이트)보다 커지면 빈칸이 모자라 고치지 못하는 Go 프로그램이 생기므로 빌드가 크기를 막는다.
-- 하지 않는 것:
-  - Go 가 아닌 정적 프로그램(musl 로 만든 Rust 등)과 1.19 전의 Go: 훅도 `gosys.c` 도 실리지 않아 손댈 자리가 없다. 게스트 경로 자체를 모르므로 소켓만의 문제가 아니다.
-  - Go 서버의 긴 이름에는 여전히 파일이 보이지 않는다(`stat` 은 '없음'). 붙는 것은 된다. 산 Go 서버의 이름을 지우고 바로 같은 이름에 또 여는 것은 `EADDRINUSE` 다.
-  - `sendmmsg` 에 준 유닉스 소켓 경로는 바꾸지 않는다. 쓰는 프로그램을 찾지 못했다.
+- 원인: 유닉스 소켓의 이름은 108바이트까지인데 rootfs 의 경로가 55자다. 게스트에서 53자가 넘는 이름은 훅이 `/tmp/.ctx_sock_<해시>` 로 바꿔 묶어, 원래 이름에는 파일이 없다. 프로그램은 남은 소켓이 있는 줄 모른 채 묶다가 `EADDRINUSE` 를 받는다.
+- 대처: 훅이 묶은 소켓 파일을 제 이름의 자리로 옮긴다 (`tools/hook-build/pocketop/long-sock.c`, 규칙은 그 머리에). 커널은 소켓을 이름이 아니라 파일로 찾는다. `sendto`·`sendmsg` 의 경로도 `connect` 처럼 바꾼다. 소켓의 `link` 는 지금도 안 된다: 폰이 앱의 `link()` 를 막는다.
+- 소켓을 쥔 프로세스가 있는지는 **데이터그램** 소켓으로 붙어 보면 안다: 없으면 `ECONNREFUSED`, 있으면 `EPROTOTYPE`. 스트림으로는 아직 `listen` 하지 않은 서버와 구별되지 않는다.
+- 정적 Go 프로그램은 `gosys.c` 가 해시한 이름에 바로 묶고, 죽은 소켓은 같은 법으로 보고 치운다 (`patches/pocketop-166-gosys.patch`). 이 코드는 프로그램 파일의 빈칸에 들어가므로 커지면 고치지 못하는 Go 프로그램이 생긴다: 빌드가 크기를 막는다.
+- 하지 않는 것: Go 가 아닌 정적 프로그램과 1.19 전의 Go(손댈 자리가 없다), Go 서버의 긴 이름에 파일 보이기(붙는 것은 된다. 산 서버의 이름을 지우고 바로 또 여는 것은 `EADDRINUSE`), `sendmmsg` 의 경로(쓰는 프로그램을 찾지 못했다).
 
 <a id="f-180"></a>
 ### F-180. 저장소 권한을 선언하면 앱이 만든 파일도 경로로 열지 못하고, 받으면 묶지 않은 `/sdcard` 도 우분투에 보인다
-우분투에서 폰 파일 쓰기([ADR-0078](adr/0078-phone-files-in-ubuntu.md))를 만들며 안드로이드 17 의 AOSP 소스(`android17-release`)와 진짜 훅으로 확인했다. 폰에서 잰 것이 아니다.
-- targetSdk 28 인 앱은 READ·WRITE_EXTERNAL_STORAGE 를 받으면 공용 폴더 전체를 경로로 읽고 쓴다 (`SoftRestrictedPermissionPolicy` 의 `OP_LEGACY_STORAGE`, MediaProvider 의 `shouldBypassFuseRestrictions`). 제조사가 고친 폰은 다를 수 있다.
-- 권한을 **선언만 하고 받지 않으면** 앞보다 좁아진다. 선언하지 않은 앱은 제가 만든 파일을 경로로 열 수 있지만, 선언한 앱은 옛 규칙을 따라 EACCES 를 받는다. MediaStore 로는 제 파일이 그대로 열린다. 그래서 앱이 내보낸 파일은 MediaStore 로 연다 (`phonefiles/PhoneStorage`).
-- 훅은 `/sdcard` 와 `/storage` 를 안드로이드의 경로로 보고 rootfs 로 바꾸지 않았다 (상류 `hook/paths.c` 의 `is_android_host_path`). 묶기를 빼도 폰의 파일이 보이고, rootfs 에 `sdcard` 폴더가 있으면 `--one-file-system` 을 준 백업 tar 가 폰의 파일을 담았다.
-  - 12-22 의 훅부터(DroidDeck#4626) 폰 저장소는 훅이 스스로 가린다. **켜는 신호는 묶기 목록이다**: `/storage/emulated/<숫자>` 를 제 이름으로 묶은 줄이 있으면 열고, 묶기가 하나라도 있는데 그 줄이 없으면 `/sdcard`·`/storage/emulated`·`/storage/self` 를 rootfs 의 것으로 본다. 앱이 그 줄 없이 `/storage/emulated/0:/sdcard` 만 주면 켜 두어도 `/storage/self/primary` 가 막혀서, 켤 때 그 줄도 준다 (`guest/PhoneBind`). 훅의 가리기에는 전부터 빈 데가 둘 있다: `/proc/self/root/sdcard` 로는 읽히고, 정적 Go 프로그램은 묶기 목록을 받지 않아 `/sdcard`·`/storage` 가 폰으로 간다 (뒤의 것은 코드로만 확인). 막는 것은 권한 내려놓기다.
-  - SD 카드(`/storage/<이름>`)와 `/storage` 의 목록은 여전히 지나가므로 두 이름을 묶어 가리는 것은 그대로 둔다.
-- 두 이름을 rootfs 의 것으로 묶으면 그 이름으로는 막히지만 **폰을 가리키는 링크로는 그대로 읽고 쓰고 지운다**: 길 가운데의 링크와 상대 경로로 연 링크는 커널이 따라간다. 12-22 의 훅은 전체 경로로 연 파일 링크 하나만 막는다 (그 전에는 이것도 닿았다). 폰의 대역을 다른 이름으로 두고 시험하면 이것이 드러나지 않는다.
-- 앱이 권한을 스스로 내려놓는 길은 안드로이드 13 부터의 `Context.revokeSelfPermissionsOnKill` 이다. 권한을 '이번만 허용' 으로 바꾸고, uid 의 프로세스가 모두 사라진 순간 거둔다 (`OneTimePermissionUserManager`, 스스로 거둔 것은 기다림 0. `android13-release` 와 `android17-release` 에서 확인). 포그라운드 서비스가 돌거나 같은 uid 의 프로세스가 하나라도 있으면 남는다. targetSdk 28 의 파일 접근은 READ·WRITE_EXTERNAL_STORAGE 만 보므로 (MediaProvider 의 `PermissionUtils`) 이 둘이 거둬지면 링크로도 막힌다. 안드로이드 13~16 에서는 끄는 중에 카메라·마이크·알림을 허용하면 이 예약이 취소되어 한 번 더 종료해야 한다.
-- 대처: 두 이름을 늘 가리고 (`guest/PhoneBind`), 끄면 권한을 내려놓으며 거둬질 때까지 "끄는 중" 으로 보인다 (`phonefiles/PhoneFilesSwitch`). 시험은 `tools/hook-build/test/phone-files-test.sh`: 진짜 이름에서 링크 너머까지 본다.
+안드로이드 17 의 AOSP 소스(`android17-release`)와 진짜 훅으로 확인했다. 폰에서 잰 것이 아니다. 설계는 [ADR-0078](adr/0078-phone-files-in-ubuntu.md).
+- targetSdk 28 인 앱은 READ·WRITE_EXTERNAL_STORAGE 를 받으면 공용 폴더 전체를 경로로 읽고 쓴다 (`OP_LEGACY_STORAGE`). 제조사가 고친 폰은 다를 수 있다.
+- 권한을 **선언만 하고 받지 않으면** 선언하지 않은 앱보다 좁아진다: 제가 만든 파일도 경로로는 EACCES 다. MediaStore 로는 열린다. 그래서 앱이 내보낸 파일은 MediaStore 로 연다 (`phonefiles/PhoneStorage`).
+- 훅은 `/sdcard` 와 `/storage` 를 안드로이드의 경로로 보고 지나가게 했다. 묶기를 빼도 폰의 파일이 보이고, `--one-file-system` 을 준 백업 tar 가 폰의 파일을 담았다.
+  - 12-22 의 훅부터(DroidDeck#4626) 훅이 스스로 가린다. **켜는 신호는 묶기 목록이다**: `/storage/emulated/<숫자>` 를 제 이름으로 묶은 줄이 있으면 연다. 그래서 켤 때 `/storage/emulated/0:/sdcard` 말고 그 줄도 준다 (`guest/PhoneBind`).
+  - 훅이 못 가리는 것: `/proc/self/root/sdcard`, 묶기 목록을 받지 않는 정적 Go 프로그램(코드로만 확인), SD 카드(`/storage/<이름>`)와 `/storage` 의 목록. 뒤의 것 때문에 두 이름을 묶어 가리는 것도 그대로 둔다.
+- 이름을 묶어 가려도 **폰을 가리키는 링크로는 그대로 읽고 쓰고 지운다**: 길 가운데의 링크와 상대 경로로 연 링크는 커널이 따라간다. 폰의 대역을 다른 이름으로 두고 시험하면 드러나지 않는다. 그래서 막는 것은 권한 내려놓기다.
+- 스스로 내려놓는 길은 안드로이드 13 부터의 `Context.revokeSelfPermissionsOnKill` 이다. uid 의 프로세스가 모두 사라진 순간 거둔다: 포그라운드 서비스나 같은 uid 의 프로세스가 하나라도 있으면 남는다. 두 권한이 거둬지면 링크로도 막힌다. 안드로이드 13~16 에서는 끄는 중에 카메라·마이크·알림을 허용하면 예약이 취소되어 한 번 더 종료해야 한다.
+- 대처: 두 이름을 늘 가리고 (`guest/PhoneBind`), 끄면 권한을 내려놓으며 거둬질 때까지 "끄는 중" 으로 보인다 (`phonefiles/PhoneFilesSwitch`). 시험은 `tools/hook-build/test/phone-files-test.sh`.
 
 <a id="f-168"></a>
 ### F-168. 프롬프트와 파이썬의 현재 폴더가 폰의 긴 경로로 나온다
-- 증상: Konsole 의 프롬프트가 `~` 대신 `/data/user/0/…/files/linuxfs/home/ubuntu` 다. `env -u PWD bash -c pwd`, 파이썬의 `os.getcwd()` 도 같다 (v0.4.0 까지). 터미널이 `PWD` 를 넘기면 셸이 그 값을 믿어 드러나지 않는다.
-- 원인: 훅이 `realpath` 와 `/proc/self/cwd` 의 답에서는 rootfs 의 앞부분을 떼지만 `getcwd` 에서는 바인드한 폴더(`/sdcard` 등)만 바꿨다.
-- 상류(12-20 확인): DroidDeck#3481 은 `getcwd(NULL, …)` 의 바인드한 폴더만 고쳤고 rootfs 앞부분은 여전히 떼지 않는다. #3734 는 오히려 `/proc/self/cwd` 를 `getcwd` 처럼 긴 경로로 답하게 바꿨다. 우리는 둘을 함께 게스트 경로로 둔다 (Bun 실행 파일만 긴 경로, `pocketop-168-getcwd.patch`).
-- 대처: `getcwd`·`getwd`·`get_current_dir_name` 이 게스트 경로로 답한다 (`tools/hook-build/pocketop/getcwd.c`). 바인드한 폴더와 폰의 폴더(`/proc`)는 전과 같다.
-- **Bun 실행 파일(Claude Code)의 `getcwd` 에는 긴 경로를 그대로 준다.** Claude Code 는 현재 폴더의 이름으로 지난 대화를 찾는다(`~/.claude/projects/<경로>`). 바꾸면 새 폴더를 만들어 지난 대화가 안 보인다 (2.1.346). Claude 가 띄운 셸과 프로그램은 게스트 경로를 본다.
-- **그 대신 Bun 실행 파일이 뜰 때 훅이 `PWD` 를 지금 폴더의 게스트 경로로 맞춘다.** 이미 지금 폴더를 가리키면(링크로 들어간 이름 포함) 그대로 둔다. 맞추지 않으면 폴더만 바꿔 띄운 Claude(파이썬의 `subprocess.run(["claude", …], cwd=…)`)가 제 작업 폴더를 긴 경로로만 알아, 셸의 `pwd` 가 준 경로의 파일을 "작업 폴더 밖" 이라며 읽기와 쓰기를 거절한다.
-  - Claude 의 권한을 시험할 때는 `--allowedTools` 에 `Read`·`Write` 를 넣지 않는다. 넣으면 작업 폴더를 따지지 않아 이 문제가 보이지 않는다.
-  - Bun 실행 파일인지는 PIE 가 아닌 실행 파일의 "Bun" 노트로 안다. Claude Code 가 PIE 로 바뀌면 예외가 걸리지 않아 새 대화 폴더가 생긴다 (지난 대화는 남아 있다).
-- 긴 경로로 전에 만들어 둔 것은 계속 열린다 (git, venv, CMake 의 빌드 폴더로 확인). 다른 것 셋:
-  - 전에 만든 git worktree 는 안에서 일하는 것은 그대로인데, 지우거나 옮기면(`git worktree remove`·`move`) "is not a working tree" 나 "does not point back" 으로 끝난다. **본 저장소에서 경로를 주고** `git worktree repair ../wt` 를 한 번 한다(여럿이면 이어 적는다). 경로 없이 `git worktree repair` 만 하거나 worktree 안에서 하면 풀리지 않는다. `git worktree list` 가 보여 주는 긴 경로를 줘도 안 된다: `/home/…` 로 적는다. 새로 만드는 worktree 는 문제가 없다.
-  - poetry 는 현재 폴더의 경로로 가상 환경의 이름을 지어, 전의 환경을 찾지 못한다(지워지지는 않는다). `poetry install` 을 다시 한다.
-  - git 설정의 `includeIf "gitdir:…"` 는 이제 `~/` 로 적은 것이 듣는다. 거꾸로 긴 경로로 적어 둔 것은 듣지 않는다.
-- 훅을 지나지 않는 시스템 콜로 물으면 여전히 긴 경로다. 정적 Go 프로그램은 `gosys.c` 가 게스트 경로로 바꾼다.
+- 증상: Konsole 의 프롬프트가 `~` 대신 `/data/user/0/…/files/linuxfs/home/ubuntu` 다. 파이썬의 `os.getcwd()` 도 같다 (v0.4.0 까지). 터미널이 `PWD` 를 넘기면 드러나지 않는다.
+- 원인: 상류의 훅은 `realpath` 와 `/proc/self/cwd` 의 답에서는 rootfs 의 앞부분을 떼지만 `getcwd` 에서는 바인드한 폴더만 바꿨다 (12-20 에도 같다: DroidDeck#3481·#3734).
+- 대처: `getcwd`·`getwd`·`get_current_dir_name` 이 게스트 경로로 답한다 (`tools/hook-build/pocketop/getcwd.c`). 정적 Go 프로그램은 `gosys.c` 가 바꾼다. 훅을 지나지 않는 시스템 콜로 물으면 긴 경로다.
+- **Bun 실행 파일(Claude Code)에는 긴 경로를 그대로 준다**: 현재 폴더의 이름으로 지난 대화를 찾아(`~/.claude/projects/<경로>`) 바꾸면 안 보인다. 그 대신 뜰 때 `PWD` 를 게스트 경로로 맞춘다: 그러지 않으면 폴더만 바꿔 띄운 Claude 가 제 폴더의 파일을 "작업 폴더 밖" 이라며 거절한다.
+  - 이것을 시험할 때 `--allowedTools` 에 `Read`·`Write` 를 넣으면 작업 폴더를 따지지 않아 문제가 보이지 않는다.
+  - Bun 인지는 PIE 가 아닌 실행 파일의 "Bun" 노트로 안다. Claude Code 가 PIE 로 바뀌면 새 대화 폴더가 생긴다 (지난 대화는 남는다).
+- 긴 경로로 전에 만들어 둔 git·venv·CMake 폴더는 계속 열린다. 다른 것 셋:
+  - git worktree 를 지우거나 옮기면 "is not a working tree" 나 "does not point back" 으로 끝난다. **본 저장소에서 `/home/…` 경로를 주고** `git worktree repair ../wt` 를 한 번 한다. 경로 없이 하거나 worktree 안에서 하면 풀리지 않는다.
+  - poetry 는 전의 가상 환경을 찾지 못한다. `poetry install` 을 다시 한다.
+  - git 설정의 `includeIf "gitdir:…"` 는 `~/` 로 적은 것만 듣는다.
 
 ## 입력
 
@@ -509,18 +481,12 @@
 
 <a id="f-54"></a>
 ### F-54. 데스크탑에서 치지 않은 백스페이스·글자가 들어가고, 친 키가 가끔 빠진다
-- 증상: 한글을 치다 보면 앞 글자가 지워지거나 같은 글자가 줄줄이 들어간다. 단축키 뒤에 그 글자가 혼자 되풀이된다. 드물게 스페이스나 백스페이스 한 번이 먹지 않는다. 터미널에서도 Chrome 에서도 난다.
-- 원인: `DesktopApp.key` 가 키마다 한글 조합기에 먼저 묻고, 조합기가 먹었다고 하면 뗌도 게스트에 보내지 않았다. 조합기는 키를 그 순간의 상태로만 본다. 누름을 게스트로 흘린 키를 쥔 사이에 상태가 바뀌면 그 키의 뗌은 먹는다:
-  - 백스페이스를 떼기 전에 다음 자모를 누른다 (조합이 시작돼, 백스페이스의 뗌이 조합 중 백스페이스의 것으로 먹힌다)
-  - Ctrl·Alt·⌘ 조합에서 수식키를 먼저 뗀다 (글자의 뗌이 한글 자모의 것으로 먹힌다)
-  - 스페이스를 떼기 전에 Ctrl 을 누른다 (뗌이 한/영 바꾸기의 것으로 먹힌다. 영문에서도 난다)
-  - 누른 사이에 한/영이 바뀌거나 입력란이 생긴다
-
-  뗌을 받지 못한 키는 게스트에 눌린 채 남는다. Wayland 에서 키 반복은 받는 앱이 하므로, 터미널과 Chrome 이 그 키를 혼자 되풀이한다 (더 들어감). 그 키를 다시 누르면 컴포지터가 이미 눌린 키라며 누름을 버린다 (빠짐).
-- 수치 (노트20, 터미널): 고치기 전에는 한글 500번(기대 글자 209)에 65자가 더 들어가고 하나가 빠졌다. 고친 뒤 영문·한글·섞어 1만 번씩에서 모두 0 이다. 안드로이드가 준 누름은 앱까지 모두 온다: 틀어지는 곳은 앱의 조합기와 그 뒤다.
-- 대처: 누름을 게스트로 보낸 키는 뗄 때까지 게스트 것이다. 그 반복과 뗌은 조합기가 먹지 못한다 (조합기에는 뗌만 알린다). 뗌을 받지 못한 키가 다시 눌리면 게스트에서 먼저 뗀다 (로그 `데스크탑: 뗌을 받지 못한 키를 다시 눌러 게스트에서 먼저 뗌`). 잡기를 놓거나 포커스를 잃으면 데스크탑에 눌린 키를 모두 뗀다.
-- 다시 잴 때: `tools/debug/key-count.sh` ([DEBUGGING](DEBUGGING.md)). 로그의 `키 갈래` 줄은 앱이 받은 누름의 수다. Chrome 에서는 재지 못했다.
-- 남은 것: 조합 중에 백스페이스를 길게 누르면 조합 글자만 지우고 멈춘다 (조합기가 반복을 먹는다).
+- 증상: 한글을 치다 보면 앞 글자가 지워지거나 같은 글자가 줄줄이 들어간다. 단축키 뒤에 그 글자가 혼자 되풀이된다. 드물게 스페이스나 백스페이스 한 번이 먹지 않는다.
+- 원인: `DesktopApp.key` 가 키마다 한글 조합기에 먼저 묻고, 조합기가 먹었다고 하면 뗌도 게스트에 보내지 않았다. 누름을 게스트로 보낸 키를 쥔 사이에 상태가 바뀌면 그 뗌이 먹힌다: 백스페이스를 떼기 전에 다음 자모를 누름, 조합 키에서 수식키를 먼저 뗌, 스페이스를 떼기 전에 Ctrl 을 누름, 누른 사이에 한/영이 바뀜.
+  뗌을 받지 못한 키는 눌린 채 남아, 받는 앱이 혼자 되풀이한다 (Wayland 의 키 반복은 앱이 한다). 다시 누르면 컴포지터가 이미 눌린 키라며 버린다 (빠짐).
+- 대처: 누름을 게스트로 보낸 키는 뗄 때까지 게스트 것이다. 뗌을 받지 못한 키가 다시 눌리면 게스트에서 먼저 뗀다 (로그 `데스크탑: 뗌을 받지 못한 키를 다시 눌러 게스트에서 먼저 뗌`). 잡기를 놓거나 포커스를 잃으면 눌린 키를 모두 뗀다.
+- 수치 (노트20, 터미널): 고치기 전 한글 500번에 65자가 더 들어가고 하나가 빠졌다. 고친 뒤 영문·한글·섞어 1만 번씩에서 모두 0. 다시 잴 때는 `tools/debug/key-count.sh` ([DEBUGGING](DEBUGGING.md)). Chrome 에서는 재지 못했다.
+- 남은 것: 조합 중에 백스페이스를 길게 누르면 조합 글자만 지우고 멈춘다.
 
 <a id="f-55"></a>
 ### F-55. 한글을 치다 누른 스페이스·숫자가 방금 친 글자 앞에 들어간다
@@ -648,25 +614,22 @@
 
 <a id="f-183"></a>
 ### F-183. Chrome 에서 하드웨어로 푼 영상의 색이 조금 틀리다
-- 증상: 1080p 영상의 초록과 빨강이 CPU 로 풀 때와 조금 다르다(빨강 246 → 225). Chrome 이 해독한 버퍼를 복사 없이 화면에 쓰는 길에서만 그렇다. **실행 옵션이 없는 Chrome 158 의 기본이 이 길이다**: 정지 화면이 CPU 재생과 27dB (S24U, 12-23).
-- 원인: Chrome 158 의 `ui/ozone/common/native_pixmap_egl_binding.cc` 가 제한 범위의 BT.709 영상에 일부러 `EGL_ITU_REC601_EXT` 를 준다. 드라이버의 흠이 아니다. 159 와 12-23 의 main 도 같다.
-- 대처: `video-decode-2` 의 드라이버가 그 Chrome 에만 709 장면을 601 로 고쳐 써서 준다 ([ADR-0085](adr/0085-guest-video-decode.md) 결정 3). 서버의 Chrome 158(소프트웨어 GL, MediaCodec 은 libavcodec 으로 흉내)에서 정지 화면을 CPU 재생과 견준 값이다. 폰의 값은 표 아래에 있다.
+- 증상: 1080p 영상의 초록과 빨강이 CPU 로 풀 때와 조금 다르다(빨강 246 → 225). Chrome 이 해독한 버퍼를 복사 없이 화면에 쓰는 길에서만 그렇고, **실행 옵션이 없는 Chrome 158 의 기본이 이 길이다**.
+- 원인: Chrome 158 의 `native_pixmap_egl_binding.cc` 가 제한 범위의 BT.709 영상에 일부러 `EGL_ITU_REC601_EXT` 를 준다. 드라이버의 흠이 아니다. 159 와 12-23 의 main 도 같다.
+- 대처: `video-decode-2` 의 드라이버가 그 Chrome 에만 709 장면을 601 로 고쳐 써서 준다 ([ADR-0085](adr/0085-guest-video-decode.md) 결정 3). 정지 화면을 CPU 재생과 견준 값(서버의 Chrome 158, 소프트웨어 GL):
 
   | 영상 | 고치기 전 | 고친 뒤 | 옵션 둘 (전후 같음) |
   |---|---|---|---|
-  | 1080p 709, H.264·HEVC·VP9·AV1 (HEVC 밖에는 표시 없는 것도) | 28dB | 52dB | 43dB |
-  | 480p VP9, 709 | 28dB | 52dB | 40dB |
-  | 1080p 601, VP9·AV1 | 54dB | 54dB | 27dB |
-  | 480p H.264, 601 | 53dB | 54dB | 27dB |
+  | 1080p 709, H.264·HEVC·VP9·AV1 / 480p VP9 709 | 28dB | 52dB | 43 / 40dB |
+  | 601: 1080p VP9·AV1, 480p H.264 | 53~54dB | 54dB | 27dB |
   | 480p H.264·HEVC, 709 | 28dB | 28dB | 40dB |
   | 1080p H.264, 601 | 54dB | **26dB** | 27dB |
   | 1080p H.264, 전범위 709 | 58dB | **25dB** | 39dB |
 
-- **폰에서도 맞다** (S24U, Chrome 158, 12-23): 1080p 709 의 정지 화면이 CPU 재생과 25.8dB → 45.2dB, 옵션 둘은 46.5dB. H.264·VP9·AV1 이 모두 같은 값이다. HEVC 와 601·전범위·480p 는 폰에서 재지 않았다.
-- 폰에서는 Chrome 의 자식 프로세스가 모두 `--type=zygote` 로 보인다 (S24U, 12-23). 그래서 `--type=gpu-process` 만 찾던 첫 드라이버는 서버에서는 맞고 폰에서는 아무것도 고치지 못했다(26dB). Chrome 은 argv 와 환경 변수가 메모리에 커널이 놓은 대로 이어져 있을 때만 자식의 인자를 고쳐 쓴다 (`base/process/set_process_title_linux.cc` 의 `setproctitle_init`). 서버에서 `main` 전에 환경 변수를 하나 더하면 폰과 똑같이 된다. 폰도 이 까닭인지, 무엇이 둘을 떼어 놓는지는 확인하지 않았다. **GPU 프로세스를 찾을 때는 인자 말고 `/proc/<pid>/maps` 에 드라이버가 있는지로 찾는다.**
-- HEVC 는 Chrome 에 CPU 해독기가 없어 같은 그림의 H.264 를 CPU 로 푼 것과 견줬다.
-- 굵은 두 줄은 나빠진 것이다. H.264 와 HEVC 의 색 표시(VUI)는 VA-API 로 넘어오지 않아 드라이버가 줄 수로 추정한다.
-- 옵션 `--disable-features=AcceleratedVideoDecodeLinuxZeroCopyGL` 은 그 길을 끈다. 색 바꾸기를 우리 드라이버가 늘 709 로 맡는다: 폰에서 H.264·VP9·AV1 모두 41~42dB (S24U, 12-22).
+  굵은 두 줄은 나빠진 것이다: H.264 와 HEVC 의 색 표시(VUI)는 VA-API 로 넘어오지 않아 줄 수로 추정한다. HEVC 는 Chrome 에 CPU 해독기가 없어 같은 그림의 H.264 와 견줬다.
+- **폰에서도 맞다** (S24U, Chrome 158, 12-23): 1080p 709 가 25.8dB → 45.2dB, 옵션 둘은 46.5dB. H.264·VP9·AV1 이 같은 값이다. HEVC 와 601·전범위·480p 는 폰에서 재지 않았다.
+- 폰에서는 Chrome 의 자식 프로세스가 모두 `--type=zygote` 로 보인다 (까닭은 확인하지 않았다. argv 와 환경 변수가 메모리에 이어져 있지 않으면 서버에서도 그렇게 된다). **GPU 프로세스를 찾을 때는 인자 말고 `/proc/<pid>/maps` 에 드라이버가 있는지로 찾는다.**
+- 옵션 `--disable-features=AcceleratedVideoDecodeLinuxZeroCopyGL` 은 그 길을 끈다: 폰에서 H.264·VP9·AV1 모두 41~42dB (12-22).
 - EGL 을 가로채 709 로 바꾸지 않는다: Chrome 이 601 과 709 를 같은 값으로 주어 어느 쪽인지 알 수 없다.
 
 <a id="f-184"></a>
@@ -685,14 +648,13 @@
 
 <a id="f-189"></a>
 ### F-189. WebRTC 로 오는 HEVC 가 한 장도 풀리지 않는다: 드라이버가 첫 장을 쥐고 다음 장을 기다렸다
-- 증상: 우분투 영상 하드웨어 해독을 켠 Chrome 158 에서 실시간 HEVC 가 연결만 되고 그림이 없다(`framesDecoded` 0). 폰의 기록에는 해독기가 뜬 뒤 약 2.6초 동안 아무 일이 없다가 첫 장이 나오자마자 닫히는 일이 되풀이된다 (12-25 S24U).
-- 원인: HEVC 의 슬라이스는 참조할 장의 목록을 SPS 에 둔 표의 번호로 적을 수 있는데(하드웨어 인코더가 흔히 그런다), VA-API 는 그 표를 넘기지 않는다. 상류의 드라이버는 표의 번호가 모두 한 번씩 쓰일 때까지, 많게는 32장을 해독기에 보내지 않고 쥐고서 표를 짐작했다. 넣은 장이 나오기를 기다리는 프로그램은 다음 장을 넣지 않으므로 둘이 서로를 기다리고, 드라이버가 2.5초 뒤 실패로 끝낸다. 칩은 그동안 받은 것이 없다.
-  - 나는 때: 참조 목록이 SPS 에 있는 HEVC 이고, 프로그램이 장마다 기다릴 때. Chrome 은 복사 없는 길을 끄는 옵션(`--disable-features=AcceleratedVideoDecodeLinuxZeroCopyGL`, [UBUNTU.md](UBUNTU.md))이 있으면 기다린다. 옵션이 없는 Chrome 158 은 기다리지 않아 풀리기는 하지만, 32장을 쥔 뒤에야 첫 그림이 나왔다. 실시간만의 일이 아니다: 같은 옵션의 Chrome 과 ffmpeg 는 이런 HEVC 의 파일도 못 풀었다.
-  - H.264·VP9·AV1 과 참조 목록을 장마다 적는 HEVC(x265 의 기본)는 쥐지 않아 원래 풀린다.
-- 대처 (`video-decode-3`): 짐작하지 않는다. VA-API 가 장마다 넘기는 참조 장면으로 목록을 만들어 슬라이스 머리에 바로 적고, 다시 만드는 SPS 에는 표를 두지 않는다 (`tva_h265_inline_rps`). 쥐는 장이 없어 첫 장부터 바로 나간다. 머리를 읽지 못하면 그 영상은 오류로 끝낸다.
-- 서버에서 본 것: 진짜 Chrome 158 에 WebRTC 로 보내면 `video-decode-2` 의 소스는 폰과 같은 2.6초 간격의 실패로 0장이고, 고친 것은 계속 푼다 (640x360 초당 20장에서 157장). 한 장씩 넣는 시험, 여러 슬라이스, B 프레임, 데몬을 죽였다 살리기는 그림이 CPU 재생과 바이트까지 같다. MediaCodec 은 libavcodec 으로, GPU 는 소프트웨어로 흉내 낸 것이다.
-- 보지 못한 것: 고친 드라이버를 폰의 칩으로 돌린 것, 증상이 난 그 영상의 SPS, 그때 그 Chrome 의 실행 옵션(기록의 시간 꼴로 미루었다), 장기 참조(long-term)를 쓰는 HEVC.
-- 이런 HEVC 가 또 안 되면: Chrome 을 `TERMUX_VA_DISABLE_HEVC=1` 로 띄우면 드라이버가 HEVC 를 된다고 하지 않아, WebRTC 의 받을 수 있는 코덱에서도 H265 가 빠지고 상대가 다른 코덱을 고른다 (서버의 Chrome 158 에서 확인). Chrome 에는 HEVC 의 CPU 해독기가 없어 HEVC 파일은 재생하지 못하게 된다.
+- 증상: 우분투 영상 하드웨어 해독을 켠 Chrome 158 에서 실시간 HEVC 가 연결만 되고 그림이 없다(`framesDecoded` 0). 해독기가 뜬 뒤 약 2.6초 만에 닫히는 일이 되풀이된다 (12-25 S24U).
+- 원인: HEVC 의 슬라이스는 참조 목록을 SPS 에 둔 표의 번호로 적을 수 있는데(하드웨어 인코더가 흔히 그런다), VA-API 는 그 표를 넘기지 않는다. 상류의 드라이버는 표를 짐작하려고 많게는 32장을 쥐었다. 넣은 장이 나오기를 기다리는 프로그램과 서로를 기다리다 2.5초 뒤 실패로 끝났다.
+  - 나는 때: 참조 목록이 SPS 에 있는 HEVC 이고 프로그램이 장마다 기다릴 때. 복사 없는 길을 끄는 옵션의 Chrome 과 ffmpeg 는 이런 HEVC 의 파일도 못 풀었다. 옵션이 없는 Chrome 은 32장 뒤에야 첫 그림이 나왔다. H.264·VP9·AV1 과 x265 의 기본은 원래 풀린다.
+- 대처 (`video-decode-3`): VA-API 가 넘기는 참조 장면으로 목록을 만들어 슬라이스 머리에 바로 적는다 (`tva_h265_inline_rps`). 쥐는 장이 없다. 머리를 읽지 못하면 그 영상은 오류로 끝낸다.
+- 서버에서 본 것: Chrome 158 의 WebRTC 가 0장 → 계속 풀림. 한 장씩 넣기, 여러 슬라이스, B 프레임, 데몬을 죽였다 살리기는 그림이 CPU 재생과 바이트까지 같다 (MediaCodec 은 libavcodec 으로 흉내).
+- 보지 못한 것: 고친 드라이버를 폰의 칩으로 돌린 것, 증상이 난 영상의 SPS 와 그때의 실행 옵션, 장기 참조를 쓰는 HEVC.
+- 이런 HEVC 가 또 안 되면: Chrome 을 `TERMUX_VA_DISABLE_HEVC=1` 로 띄운다. WebRTC 의 코덱에서 H265 가 빠지고 상대가 다른 코덱을 고른다 (서버에서 확인). HEVC 파일은 재생하지 못하게 된다.
 - 시험: `tools/video-decode-test/link-test.sh` 의 "한 장씩" (arm64).
 
 ## Wine
