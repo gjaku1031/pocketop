@@ -270,18 +270,6 @@ def merge_locked(root, aside, dpkg, orig_status):
     write_pack_names(root, pack)   # desktop-packages 보다 먼저: 여기서 끊기고 다시 돌아도 처음 합치는 것임을 안다
     write_atomic(os.path.join(root, "var/lib/pocketop/desktop-packages"),
                  "".join(n + "\n" for n in desktop_names(pack, orig, parse_status(backup))))
-    write_atomic(os.path.join(dpkg, "status"), "".join(block + "\n\n" for _, block in merged.values()))
-    print(t("   패키지 %d개 더함 (전체 %d), 런타임 패키지 %d개는 apt 가 필요한 것만 깜",
-            "   %d packages added (%d in all); of %d runtime packages, apt installs only what is needed", (len(added), len(merged), len(runtime))))
-    # 들이지 않은 것의 파일은 앱이 이미 풀었다: 걷는다. dpkg 가 아직 아는 것(깔린 채 파일을 지운 앱, 설정만 남은 앱)은 비었던 자리에 다시 풀린 것을 걷는다
-    left = sorted(set(left))
-    hand = sorted(ra.recorded(root) & {k[0] for k in cur} & {k[0] for k in pack})
-    lists = LISTS if os.path.isdir(os.path.join(root, LISTS)) else ra.INFO   # 팩의 파일 목록을 따로 꺼내지 않던 앱이 푼 것이면 rootfs 의 것
-    put_lists(root, set(left) | set(hand))
-    gone = ra.drop(root, left, lists) + ra.drop(root, hand, lists, keep_etc=True)
-    ra.drop_info(root, set(left))
-    if left or hand:
-        print(t("   들이지 않음: %s (파일 %d개 걷음)", "   Left out: %s (%d files taken back)", (" ".join(left + hand), gone)))
 
     div_path = os.path.join(dpkg, "diversions")
     with open(div_path, encoding="utf-8", errors="replace") as f:
@@ -304,6 +292,20 @@ def merge_locked(root, aside, dpkg, orig_status):
         if lines != cur_lines:
             write_atomic(target, "".join(l + "\n" for l in lines))
         print(t("   %s %d줄 더함", "   %s: %d lines added", (name, len(extra))))
+
+    # 상태는 장부 가운데 맨 나중에: 이것이 적히면 다시 돌 때 더할 패키지가 없어, 그 전에 끊긴 diversion 이 영영 빠진다
+    write_atomic(os.path.join(dpkg, "status"), "".join(block + "\n\n" for _, block in merged.values()))
+    print(t("   패키지 %d개 더함 (전체 %d), 런타임 패키지 %d개는 apt 가 필요한 것만 깜",
+            "   %d packages added (%d in all); of %d runtime packages, apt installs only what is needed", (len(added), len(merged), len(runtime))))
+    # 들이지 않은 것의 파일은 앱이 이미 풀었다: 걷는다. dpkg 가 아직 아는 것(깔린 채 파일을 지운 앱, 설정만 남은 앱)은 비었던 자리에 다시 풀린 것을 걷는다
+    left = sorted(set(left))
+    hand = sorted(ra.recorded(root) & {k[0] for k in cur} & {k[0] for k in pack})
+    lists = LISTS if os.path.isdir(os.path.join(root, LISTS)) else ra.INFO   # 팩의 파일 목록을 따로 꺼내지 않던 앱이 푼 것이면 rootfs 의 것
+    put_lists(root, set(left) | set(hand))
+    gone = ra.drop(root, left, lists) + ra.drop(root, hand, lists, keep_etc=True)
+    ra.drop_info(root, set(left))
+    if left or hand:
+        print(t("   들이지 않음: %s (파일 %d개 걷음)", "   Left out: %s (%d files taken back)", (" ".join(left + hand), gone)))
     return 0
 
 

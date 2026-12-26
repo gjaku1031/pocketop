@@ -213,6 +213,40 @@ class MergeTest(Rootfs):
         self.assertTrue(all(d == ["held", "held"] for d in during), during)
         self.assertEqual(["free", "free"], ask())
 
+    def test_어느_파일을_쓰다_끊겨도_다시_돌리면_끊기지_않은_것과_같다(self):
+        """쓰기마다 그 앞에서 한 번, 그 뒤에서 한 번 끊고 다시 돌린다"""
+        class Cut(Exception):
+            pass
+        write, start = dp.write_atomic, self.tree()
+        writes = []
+        dp.write_atomic = lambda path, text: (writes.append(os.path.relpath(path, self.root)), write(path, text))
+        try:
+            self.merge()
+            whole = self.tree()
+            self.assertIn("var/lib/dpkg/diversions", writes)
+            for at in range(len(writes)):
+                for wrote in (False, True):
+                    for rel in self.tree():
+                        os.remove(os.path.join(self.root, rel))
+                    for rel, text in start.items():
+                        self.put(rel, text)
+                    left = [at]
+
+                    def cut(path, text):
+                        if left[0] == 0:
+                            if wrote:
+                                write(path, text)
+                            raise Cut
+                        left[0] -= 1
+                        write(path, text)
+                    dp.write_atomic = cut
+                    self.assertRaises(Cut, self.merge)
+                    dp.write_atomic = write
+                    self.assertEqual(0, self.merge())
+                    self.assertEqual(whole, self.tree(), "%s %s 끊음" % (writes[at], "뒤에" if wrote else "앞에서"))
+        finally:
+            dp.write_atomic = write
+
     def test_설치_스크립트는_합치기_전에_다른_apt_를_기다린다(self):
         with open(os.path.join(HERE, "../../guest/rootfs/usr/local/sbin/pocketop-desktop-install"), encoding="utf-8") as f:
             lines = [l.strip() for l in f]
