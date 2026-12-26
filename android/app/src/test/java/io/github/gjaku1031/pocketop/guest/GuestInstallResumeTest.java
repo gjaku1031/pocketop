@@ -12,6 +12,7 @@ import android.content.ContextWrapper;
 
 import io.github.gjaku1031.pocketop.guest.GuestInstall.Job;
 import io.github.gjaku1031.pocketop.setup.UbuntuStep;
+import io.github.gjaku1031.pocketop.text.Texts;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -27,8 +28,14 @@ class GuestInstallResumeTest {
     @TempDir File files;
     private final List<Runnable> started = new ArrayList<>();
     private final GuestWork work = new GuestWork();
+    /** 다음 한 번은 자바 Error 를 던진다 */
+    private boolean broken;
     private final Context app = new ContextWrapper(null) {
-        @Override public File getFilesDir() { return files; }
+        @Override public File getFilesDir() {
+            if (!broken) return files;
+            broken = false;
+            throw new StackOverflowError();
+        }
     };
     private final GuestInstall gi = new GuestInstall(app, () -> { }, started::add, work, () -> { });
 
@@ -154,5 +161,37 @@ class GuestInstallResumeTest {
         started.remove(0).run();
         assertTrue(gi.error().contains("700 MB"), gi.error());
         assertTrue(new File(files, "linuxfs/home/ubuntu/work.txt").exists());
+    }
+
+    /** 끝나자마자 다른 일이 시작하면 {@code error()} 는 그 일의 것이 된다 (끊긴 일 잇기, 드라이버·KWin·Wine 맞추기) */
+    @Test void 시킨_일의_실패는_뒤이은_일이_시작해도_남는다() {
+        gi.debug("free 100");   // 자리가 모자라 안 된다
+        GuestRun mine = gi.begin(Job.BASE, false);
+        assertTrue(mine.running());
+        assertNull(mine.failure());
+        assertNull(gi.begin(Job.DESKTOP, false), "한 번에 하나");
+        started.get(0).run();
+        assertFalse(mine.running());
+        String why = mine.failure().get();
+        assertEquals(gi.error(), why);
+
+        GuestRun next = gi.begin(Job.DESKTOP, false);
+        assertNull(gi.error(), "일꾼은 다음 일의 것을 답한다");
+        assertFalse(mine.running(), "도는 것은 내 일이 아니다");
+        assertEquals(why, mine.failure().get());
+        assertFalse(mine.logTail(15).isEmpty());
+        assertTrue(next.running());
+        assertEquals(next, gi.lastRun(Job.DESKTOP));
+        assertEquals(mine, gi.lastRun(Job.BASE));
+        assertFalse(Texts.inTerminal(() -> mine.logTail(1)).matches("(?s).*[가-힣].*"), Texts.inTerminal(() -> mine.logTail(1)));
+    }
+
+    /** 자바 Error 는 까닭 글을 남기지 않는다: 그래도 됐다고 답하지 않는다 */
+    @Test void 까닭을_모르는_실패도_안_된_것이다() {
+        GuestRun mine = gi.begin(Job.REFRESH, false);
+        broken = true;
+        assertThrows(StackOverflowError.class, () -> started.get(0).run());
+        assertFalse(mine.running());
+        assertFalse(mine.failure().get().isEmpty());
     }
 }

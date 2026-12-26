@@ -80,7 +80,7 @@ public final class FailureText {
      * @return 화면에 보일 까닭 (null 아님)
      */
     public static String text(Throwable e) {
-        String s = walk(e, t -> t instanceof ShownFailure && t.getMessage() != null && !t.getMessage().isEmpty() ? t.getMessage() : null,
+        String s = walk(e, t -> t instanceof ShownFailure f && f.getMessage() != null && !f.getMessage().isEmpty() ? f.text() : null,
                 Reason::text);
         return s != null ? s : Reason.OTHER.text();
     }

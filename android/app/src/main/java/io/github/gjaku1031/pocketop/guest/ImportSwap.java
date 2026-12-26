@@ -51,8 +51,8 @@ public final class ImportSwap {
         boolean had = exists(now);
         if (had) stop.guest(now);
         Files.write(mark(files), (had ? HAD : NONE).getBytes(StandardCharsets.US_ASCII));
-        if (had && !now.renameTo(old)) { undo(files); throw new ShownFailure(Texts.get(R.string.backup_no_move_ubuntu)); }
-        if (!in.renameTo(now)) { undo(files); throw new ShownFailure(Texts.get(R.string.backup_no_swap_ubuntu)); }
+        if (had && !now.renameTo(old)) { undo(files); throw new ShownFailure(() -> Texts.get(R.string.backup_no_move_ubuntu)); }
+        if (!in.renameTo(now)) { undo(files); throw new ShownFailure(() -> Texts.get(R.string.backup_no_swap_ubuntu)); }
     }
 
     /**

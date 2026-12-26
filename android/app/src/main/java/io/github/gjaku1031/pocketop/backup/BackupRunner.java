@@ -186,12 +186,12 @@ public final class BackupRunner {
      * @throws ShownFailure 잡지 못했다 (그 까닭이 사용자 글)
      */
     public Run tryStart(Kind kind) throws ShownFailure {
-        if (kind.hold != null && !port.screen()) throw new ShownFailure(Texts.get(R.string.backup_needs_screen));
+        if (kind.hold != null && !port.screen()) throw new ShownFailure(() -> Texts.get(R.string.backup_needs_screen));
         Run r = new Run(kind);
-        if (!current.compareAndSet(null, r)) throw new ShownFailure(Texts.get(R.string.backup_busy));
+        if (!current.compareAndSet(null, r)) throw new ShownFailure(() -> Texts.get(R.string.backup_busy));
         if (!work.take(kind.title)) {
             current.set(null);
-            throw new ShownFailure(Texts.get(R.string.ubuntu_work_busy, work.now()));
+            throw new ShownFailure(() -> Texts.get(R.string.ubuntu_work_busy, work.now()));
         }
         failed = null;
         return r;
@@ -350,7 +350,7 @@ public final class BackupRunner {
             caller = progress;
             try {
                 if (kind.hold == null) return work.run();
-                if (!port.holdDesktop(kind.hold)) throw new ShownFailure(Texts.get(R.string.backup_needs_screen));
+                if (!port.holdDesktop(kind.hold)) throw new ShownFailure(() -> Texts.get(R.string.backup_needs_screen));
                 boolean restarting = false;
                 try {
                     line(Texts.get(R.string.backup_preparing));

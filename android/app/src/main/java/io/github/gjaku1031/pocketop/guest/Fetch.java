@@ -118,7 +118,7 @@ public final class Fetch {
                 throw e;
             } catch (IOException e) {
                 if (part.length() > before) failures = 0;
-                if (++failures > RETRIES) throw new ShownFailure(Texts.get(R.string.fetch_failed, pin.name, FailureText.text(e)), e);
+                if (++failures > RETRIES) throw new ShownFailure(() -> Texts.get(R.string.fetch_failed, pin.name, FailureText.text(e)), e);
                 sleep(retryWaitMs * failures);
             }
         }
@@ -146,9 +146,9 @@ public final class Fetch {
             int code = c.getResponseCode();
             if (code == 416) {   // 범위가 맞지 않음: .part 가 서버 파일과 다르다
                 delete(part);
-                throw new ShownFailure(Texts.get(R.string.fetch_range));
+                throw new ShownFailure(() -> Texts.get(R.string.fetch_range));
             }
-            if (code != 200 && code != 206) throw new ShownFailure(Texts.get(R.string.fetch_http, code));
+            if (code != 200 && code != 206) throw new ShownFailure(() -> Texts.get(R.string.fetch_http, code));
             boolean append = code == 206;
             if (!append) have = 0;
             byte[] buf = new byte[1 << 16];
@@ -156,7 +156,7 @@ public final class Fetch {
             try (InputStream in = c.getInputStream(); FileOutputStream out = new FileOutputStream(part, append)) {
                 int n;
                 while ((n = in.read(buf)) > 0) {
-                    if (have + n > pin.size) throw new ShownFailure(Texts.get(R.string.fetch_too_big));
+                    if (have + n > pin.size) throw new ShownFailure(() -> Texts.get(R.string.fetch_too_big));
                     out.write(buf, 0, n);
                     have += n;
                     long now = System.nanoTime();
@@ -164,7 +164,7 @@ public final class Fetch {
                     if (stop != null && stop.stopped()) throw new Cancelled();
                 }
             }
-            if (have < pin.size) throw new ShownFailure(Texts.get(R.string.fetch_dropped));
+            if (have < pin.size) throw new ShownFailure(() -> Texts.get(R.string.fetch_dropped));
         } finally {
             c.disconnect();
         }

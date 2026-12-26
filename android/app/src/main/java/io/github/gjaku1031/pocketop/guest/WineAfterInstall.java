@@ -165,8 +165,8 @@ final class WineAfterInstall implements AfterInstall {
         if (code == 0) return;
         // 안 됐다: 상시 알림·홈 타일에 보이고, 이 실행에서는 사람이 '다시 시도' 를 누를 때까지 다시 돌지 않는다
         // 3: 깔린 Hangover 의 판이 다름 (0.5.5 의 확장이 깐 것 등). '다시 시도' 는 처음부터 깔아 맞는 판을 받는다
-        if (code == WineFinish.CANNOT && !full) throw new ShownFailure(Texts.get(R.string.wine_finish_switch));
-        throw new ShownFailure(Texts.get(R.string.install_script_failed, "pocketop-wine-install", code));
+        if (code == WineFinish.CANNOT && !full) throw new ShownFailure(() -> Texts.get(R.string.wine_finish_switch));
+        throw new ShownFailure(() -> Texts.get(R.string.install_script_failed, "pocketop-wine-install", code));
     }
 
     /**

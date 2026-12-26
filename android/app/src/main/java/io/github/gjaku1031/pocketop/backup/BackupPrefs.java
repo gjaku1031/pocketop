@@ -136,7 +136,7 @@ public final class BackupPrefs {
             Map<String, Map<String, Object>> out = new LinkedHashMap<>();
             for (Iterator<String> it = root.keys(); it.hasNext(); ) {
                 String name = it.next();
-                if (!NAME.matcher(name).matches()) throw new ShownFailure(Texts.get(R.string.backup_prefs_name, name));
+                if (!NAME.matcher(name).matches()) throw new ShownFailure(() -> Texts.get(R.string.backup_prefs_name, name));
                 JSONObject o = root.getJSONObject(name);
                 Map<String, Object> values = new LinkedHashMap<>();
                 for (Iterator<String> ks = o.keys(); ks.hasNext(); ) {
@@ -147,7 +147,7 @@ public final class BackupPrefs {
             }
             return out;
         } catch (JSONException e) {
-            throw new ShownFailure(Texts.get(R.string.backup_prefs_unread), e);
+            throw new ShownFailure(() -> Texts.get(R.string.backup_prefs_unread), e);
         }
     }
 
@@ -163,6 +163,6 @@ public final class BackupPrefs {
             for (int i = 0; i < a.length(); i++) s.add(a.getString(i));
             return s;
         }
-        throw new ShownFailure(Texts.get(R.string.backup_prefs_unknown, key));
+        throw new ShownFailure(() -> Texts.get(R.string.backup_prefs_unknown, key));
     }
 }

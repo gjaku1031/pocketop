@@ -5,6 +5,11 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
+import io.github.gjaku1031.pocketop.R;
+import io.github.gjaku1031.pocketop.guest.GuestRun;
+import io.github.gjaku1031.pocketop.guest.GuestRunsForTest;
+import io.github.gjaku1031.pocketop.text.Texts;
+
 import org.json.JSONObject;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -13,6 +18,7 @@ import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Supplier;
 
 /** 우분투 명령 (#17): 할 수 없으면 묻기 전에 알리고, 지우기 전에 무엇이 지워지는지 보인다 */
 class GuestCommandsTest {
@@ -24,17 +30,24 @@ class GuestCommandsTest {
     private final Fakes.FakePhone phone = new Fakes.FakePhone();
     private final Commands cs = new Commands();
     private boolean installed = true, replaces = true, stoppable, desktop = true, removable = true;
-    private String busy, error, wineFinishWhy;
+    private String busy;
+    /** 시킨 일의 끝: 시작하지 못한 까닭, 안 된 까닭 (null 이면 됨) */
+    private Supplier<String> refused, failure;
     private boolean wineHolding;
     {
         GuestCommands.add(cs, new GuestCommands.Port() {
-            private boolean start(String what) { did.add(what); return true; }
+            /** 제 끝을 쥔 일 */
+            private GuestRun start(String what) {
+                did.add(what);
+                if (refused != null) return GuestRun.refused(refused);
+                return GuestRunsForTest.ended(failure, List.of("앞 줄", "끝 줄"));
+            }
             @Override public String status() { return "상태"; }
-            @Override public boolean startRefresh() { return start("refresh"); }
-            @Override public boolean startDesktop() { return start("desktop"); }
-            @Override public String startReplace(boolean keepHome) { start("replace " + keepHome); return null; }
-            @Override public boolean startDesktopRemove() { return start("remove"); }
-            @Override public String startWineFinish() { start("wine finish"); return wineFinishWhy; }
+            @Override public GuestRun startRefresh() { return start("refresh"); }
+            @Override public GuestRun startDesktop() { return start("desktop"); }
+            @Override public GuestRun startReplace(boolean keepHome) { return start("replace " + keepHome); }
+            @Override public GuestRun startDesktopRemove() { return start("remove"); }
+            @Override public GuestRun startWineFinish() { return start("wine finish"); }
             @Override public boolean wineLater() { did.add("wine later"); return wineHolding; }
             @Override public String videoDecode() { return "해독 상태"; }
             @Override public void closeDesktop() { did.add("close"); }
@@ -46,10 +59,7 @@ class GuestCommandsTest {
             @Override public boolean hasDesktop() { return desktop; }
             @Override public boolean desktopRemovable() { return removable; }
             @Override public String size() { return "용량"; }
-            @Override public boolean running() { return false; }
             @Override public String step() { return ""; }
-            @Override public String error() { return error; }
-            @Override public String logTail(int max) { return "꼬리"; }
         }, new Jobs(dir, later::add, told::add), Fakes.FACTS);
     }
 
@@ -83,7 +93,7 @@ class GuestCommandsTest {
 
     @Test void 데스크탑_지우기는_내리고_지운_뒤_실패해도_다시_놓는다() {
         phone.allow = true;
-        error = "망이 끊김";
+        failure = () -> "망이 끊김";
         assertFalse(run("ubuntu_desktop_remove", Map.of()).error);
         assertEquals(List.of(), did, "답이 나간 뒤에 한다");
         later.get(0).run();
@@ -93,16 +103,36 @@ class GuestCommandsTest {
 
     /** 상시 알림의 '다시 시도' 와 같은 일: 시작하지 못하면 까닭을 그대로 */
     @Test void Windows_프로그램_다시_준비는_못_한_까닭을_알린다() {
-        wineFinishWhy = "네트워크 없음";
+        refused = () -> "네트워크 없음";
         Reply r = run("ubuntu_wine_finish", Map.of());
         assertTrue(r.error);
         assertTrue(r.text.contains("네트워크 없음"), r.text);
-        wineFinishWhy = null;
+        refused = null;
         assertFalse(run("ubuntu_wine_finish", Map.of()).error);
         assertEquals(List.of("wine finish", "wine finish"), did);
         installed = false;
         assertTrue(run("ubuntu_wine_finish", Map.of()).error, "우분투가 없으면 부르지 않는다");
         assertEquals(2, did.size());
+    }
+
+    @Test void 시킨_일이_안_됐으면_까닭과_그_일의_로그로_끝난다() {
+        failure = () -> Texts.get(R.string.fail_no_host);
+        for (String c : List.of("ubuntu_refresh", "ubuntu_desktop_install", "ubuntu_wine_finish")) {
+            Reply r = Texts.inTerminal(() -> run(c, Map.of()));
+            assertEquals(Exit.FAILED, r.exit, c);
+            assertTrue(r.text.contains(Texts.inTerminal(() -> Texts.get(R.string.fail_no_host))) && r.text.endsWith("앞 줄\n끝 줄"), r.text);
+        }
+    }
+
+    /** 까닭을 폰의 언어로 굳히면 터미널의 pocketop status 에 한국어가 섞인다 */
+    @Test void 예약한_일의_시작하지_못한_까닭도_읽는_쪽의_언어다() {
+        phone.allow = true;
+        refused = () -> Texts.get(R.string.backup_needs_screen);
+        assertFalse(run("ubuntu_replace", Map.of("keep_home", true)).error);
+        later.get(0).run();
+        String terminal = Texts.inTerminal(CommandStatus::lastJob);
+        assertFalse(terminal.matches("(?s).*[가-힣].*"), terminal);
+        assertTrue(CommandStatus.lastJob().contains(Texts.get(R.string.backup_needs_screen)), CommandStatus.lastJob());
     }
 
     /** 상시 알림의 '나중에' 와 같은 일 */

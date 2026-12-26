@@ -178,6 +178,8 @@ public final class GuestInstall {
     /** 마지막 일이 실패한 까닭. 꺼낼 때 그 스레드의 언어로 만든다 (터미널은 영어, Texts.inTerminal) */
     private volatile Supplier<String> error;
     private volatile boolean finishedOk;
+    /** 일마다 마지막으로 시작한 것 */
+    private final java.util.Map<Job, GuestRun> runs = new java.util.EnumMap<>(Job.class);
     private PrintWriter logFile;
     private volatile GuestUsers users;
 
@@ -399,6 +401,23 @@ public final class GuestInstall {
     public boolean start(Job j, boolean keepHome) { return start(new JobRecord(j, keepHome, 1)); }
 
     /**
+     * {@link #start(Job, boolean)} 과 같되, 시킨 그 일의 끝을 볼 것을 준다.
+     *
+     * @param j        할 일
+     * @param keepHome {@link #start(Job, boolean)} 의 것
+     * @return 시작한 일. 이미 다른 일이 돌고 있으면 null
+     */
+    public synchronized GuestRun begin(Job j, boolean keepHome) { return start(j, keepHome) ? runs.get(j) : null; }
+
+    /**
+     * 그 일 가운데 마지막으로 시작한 것 (다른 길로 시작한 일의 끝을 볼 때).
+     *
+     * @param j 일
+     * @return 도는 중이거나 끝난 일, 이 프로세스에서 시작한 적이 없으면 null
+     */
+    public synchronized GuestRun lastRun(Job j) { return runs.get(j); }
+
+    /**
      * 일하다 프로세스가 죽어 남은 일이 있으면 이어서 한다. 앱이 뜰 때 한 번.
      * 쓰던 우분투가 있는 다시 설치는 바꿔 넣기가 시작된 뒤에만 이어서 한다 (남은 것은 옛것 치우기와 패키지뿐이다). 그 전이면 쓰던 우분투가
      * 그대로이니, 다시 하려면 사람이 다시 골라야 한다
@@ -511,7 +530,9 @@ public final class GuestInstall {
         step = NO_STEP;
         done = total = 0;
         log.clear();
-        worker.execute(() -> run(rec));
+        GuestRun mine = new GuestRun();
+        runs.put(j, mine);
+        worker.execute(() -> run(rec, mine));
         return true;
     }
 
@@ -605,7 +626,7 @@ public final class GuestInstall {
         committed = true;
     }
 
-    private void run(JobRecord rec) {
+    private void run(JobRecord rec, GuestRun mine) {
         Job j = rec.job();
         try (PrintWriter w = new PrintWriter(new FileOutputStream(logFile(), false), true)) {
             logFile = w;
@@ -618,7 +639,7 @@ public final class GuestInstall {
             if (r == Recovered.RESTORED) {
                 LinuxRuntime.rootReplaced();
                 // 화면은 rootfs 가 없는 것을 보고 이 일을 골랐다: 되돌린 rootfs 위에 그대로 하면 그것을 지울 수 있다 ('우분투 설치'는 홈을 남기지 않는다)
-                throw new ShownFailure(Texts.get(R.string.install_restored));
+                throw new ShownFailure(() -> Texts.get(R.string.install_restored));
             }
             switch (j) {
                 case BASE: base(rec); break;
@@ -646,7 +667,7 @@ public final class GuestInstall {
             line("== " + both(error));
         } catch (Exception e) {
             // 화면 글은 사용자 말로, 예외 원문은 로그와 아래 설치 로그 줄에만
-            error = stop ? ShownText.of(R.string.install_stopped)::get : e instanceof ScriptFailed f ? f.text::get : () -> FailureText.text(e);
+            error = stop ? ShownText.of(R.string.install_stopped)::get : () -> FailureText.text(e);
             Log.e(TAG, j + " 실패", e);
             line("!! " + both(error));   // 이 로그 칸·guest-install.log 도 화면에 보인다: 사용자 글로, 원문은 위 Log.e 에
         } finally {
@@ -659,10 +680,14 @@ public final class GuestInstall {
             step = NO_STEP;
             total = 0;
             // 자리를 비우면 다른 일이 시작하며 error 를 지운다: 그 전에 읽어 둔다
-            String failure = finishedOk ? null : error != null ? error() : FailureText.text(null);
+            Supplier<String> why = finishedOk ? null : error != null ? error : () -> FailureText.text(null);
+            String failure = why == null ? null : why.get();
+            List<String> said;
+            synchronized (this) { said = new ArrayList<>(log); }
             active = false;
             if (error != null) work.fail(j.title(), error());
             work.free();
+            mine.end(why, said);   // 자리를 비운 뒤에: 기다리던 명령이 데스크탑을 바로 다시 열 수 있게
             changed();
             // 이 일 때문에 미룬 것. 자리를 비운 뒤라야 줄을 잡을 수 있다. 드라이버는 미루지 않고 다음에 앱이 뜰 때 다시 본다
             wine.jobEnded(j, failure);
@@ -715,11 +740,11 @@ public final class GuestInstall {
         }
         int patched = GlibcPatch.ensure(fresh);
         // 한 군데도 못 고쳤으면 패치 규칙이 이 glibc 와 맞지 않는 것: 그대로 띄우면 seccomp 에 죽는다
-        if (patched == 0) throw new ShownFailure(Texts.get(R.string.install_patch_failed));
+        if (patched == 0) throw new ShownFailure(() -> Texts.get(R.string.install_patch_failed));
         line("   " + Texts.get(R.string.install_patched, patched));
         List<String> put = GuestFiles.sync(assets(), fresh, null);
         line("   " + Texts.get(R.string.install_files_put, put.size()));
-        if (!new File(fresh, LinuxRuntime.HOOK).isFile()) throw new ShownFailure(Texts.get(R.string.install_no_hook));
+        if (!new File(fresh, LinuxRuntime.HOOK).isFile()) throw new ShownFailure(() -> Texts.get(R.string.install_no_hook));
         mkdirs(new File(fresh, "etc/droiddeck/empty"));
         mkdirs(new File(fresh, "var/lib/pocketop"));
         mkdirs(new File(fresh, "home/" + LinuxRuntime.USER));
@@ -741,12 +766,12 @@ public final class GuestInstall {
                 Files.write(mark.toPath(), (keepHome ? KEEP_HOME : WIPE).getBytes(StandardCharsets.UTF_8));
                 if (!root.renameTo(old)) {
                     Files.delete(mark.toPath());
-                    throw new ShownFailure(Texts.get(R.string.install_move_old_failed));
+                    throw new ShownFailure(() -> Texts.get(R.string.install_move_old_failed));
                 }
             }
             if (!fresh.renameTo(root)) {
                 if (hadOld) recoverSwap(files, false);   // 옛 rootfs 를 바로 되돌린다
-                throw new ShownFailure(Texts.get(R.string.install_put_failed));
+                throw new ShownFailure(() -> Texts.get(R.string.install_put_failed));
             }
             if (hadOld) {
                 if (keepHome && moveHome(old, root)) line("   " + Texts.get(R.string.install_home_moved));
@@ -780,7 +805,7 @@ public final class GuestInstall {
             java.util.Set<Integer> left = new GuestStop(java.nio.file.Paths.get("/proc"), root, android.os.Process::sendSignal, Thread::sleep).await();
             if (left.isEmpty()) return;
             Log.w(TAG, "끝나지 않은 게스트 프로그램: " + left);
-            throw new ShownFailure(Texts.get(R.string.install_guest_alive, left.size()));
+            throw new ShownFailure(() -> Texts.get(R.string.install_guest_alive, left.size()));
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new IOException("게스트가 끝나기를 기다리다 끊김", e);
@@ -815,7 +840,7 @@ public final class GuestInstall {
         boolean keepHome = KEEP_HOME.equals(new String(Files.readAllBytes(mark.toPath()), StandardCharsets.UTF_8).trim());
         boolean hasOld = Files.exists(old.toPath(), LinkOption.NOFOLLOW_LINKS);
         if (!Files.exists(root.toPath(), LinkOption.NOFOLLOW_LINKS)) {
-            if (hasOld && !old.renameTo(root)) throw new ShownFailure(Texts.get(R.string.install_put_back_failed));
+            if (hasOld && !old.renameTo(root)) throw new ShownFailure(() -> Texts.get(R.string.install_put_back_failed));
             Files.delete(mark.toPath());
             return hasOld ? Recovered.RESTORED : Recovered.FINISHED;
         }
@@ -832,13 +857,13 @@ public final class GuestInstall {
         if (!oldHome.isDirectory()) return false;
         deleteTree(home);
         mkdirs(home.getParentFile());
-        if (!oldHome.renameTo(home)) throw new ShownFailure(Texts.get(R.string.install_move_home_failed));
+        if (!oldHome.renameTo(home)) throw new ShownFailure(() -> Texts.get(R.string.install_move_home_failed));
         return true;
     }
 
     /** 게스트 안에서 pocketop-guest-setup (패키지·로캘). 여러 번 돌려도 된다 */
     private void guestSetup() throws IOException {
-        if (!LinuxRuntime.available()) throw new ShownFailure(Texts.get(R.string.install_need_ubuntu));
+        if (!LinuxRuntime.available()) throw new ShownFailure(() -> Texts.get(R.string.install_need_ubuntu));
         step(ShownText.of(R.string.install_packages));
         guest("/usr/local/sbin/pocketop-guest-setup");
         LinuxRuntime.reset();
@@ -846,7 +871,7 @@ public final class GuestInstall {
 
     // ================= 2단계 =================
     private void desktop() throws IOException {
-        if (!GuestState.read().stage1Done()) throw new ShownFailure(Texts.get(R.string.install_need_stage1));
+        if (!GuestState.read().stage1Done()) throw new ShownFailure(() -> Texts.get(R.string.install_need_stage1));
         File root = LinuxRuntime.root();
         File pack = Fetch.file(downloads(), GuestManifest.DESKTOP, ".tar.zst"), turnip = Fetch.file(downloads(), GuestManifest.TURNIP, ".zip");
         needFree(desktopFree());
@@ -1018,9 +1043,7 @@ public final class GuestInstall {
 
     /** 게스트 스크립트가 0 이 아닌 값으로 끝났다. 글을 번호로 쥐어 꺼내는 쪽의 언어로 보인다 ({@link #error}) */
     static final class ScriptFailed extends ShownFailure {
-        final transient ShownText text;
-        ScriptFailed(String script, int code) { this(ShownText.of(R.string.install_script_failed, script.substring(script.lastIndexOf('/') + 1), code)); }
-        private ScriptFailed(ShownText text) { super(text.get()); this.text = text; }
+        ScriptFailed(String script, int code) { super(() -> Texts.get(R.string.install_script_failed, script.substring(script.lastIndexOf('/') + 1), code)); }
     }
 
     /**
@@ -1068,7 +1091,7 @@ public final class GuestInstall {
 
     private void needFree(long need) throws IOException {
         long free = freeBytes();
-        if (free < need) throw new ShownFailure(Texts.get(R.string.install_no_space, need >> 20, free >> 20));
+        if (free < need) throw new ShownFailure(() -> Texts.get(R.string.install_no_space, need >> 20, free >> 20));
     }
 
     private void checkStop() throws IOException { if (stop) throw new Fetch.Cancelled(); }

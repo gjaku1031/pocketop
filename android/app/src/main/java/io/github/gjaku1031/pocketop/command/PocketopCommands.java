@@ -10,6 +10,7 @@ import io.github.gjaku1031.pocketop.BuildConfig;
 import io.github.gjaku1031.pocketop.R;
 import io.github.gjaku1031.pocketop.failure.ShownFailure;
 import io.github.gjaku1031.pocketop.guest.GuestInstall;
+import io.github.gjaku1031.pocketop.guest.GuestRun;
 import io.github.gjaku1031.pocketop.guest.LinuxRuntime;
 import io.github.gjaku1031.pocketop.log.LogRedact;
 import io.github.gjaku1031.pocketop.remote.AndroidRemote;
@@ -565,15 +566,22 @@ public final class PocketopCommands {
 
         @Override public String status() { return gi().debug("status"); }
 
-        private boolean start(GuestInstall.Job j) {
-            if (!LinuxRuntime.available()) return false;
-            return gi().start(j, false);
+        private GuestRun start(GuestInstall.Job j, boolean keepHome) {
+            GuestRun run = gi().begin(j, keepHome);
+            return run != null ? run : GuestRun.refused(() -> Texts.get(R.string.ubuntu_busy, status()));
         }
 
-        @Override public boolean startRefresh() { return start(GuestInstall.Job.REFRESH); }
-        @Override public boolean startDesktop() { return start(GuestInstall.Job.DESKTOP); }
-        @Override public boolean startDesktopRemove() { return start(GuestInstall.Job.DESKTOP_REMOVE); }
-        @Override public String startWineFinish() { return gi().wineFinishRetry(); }
+        private GuestRun start(GuestInstall.Job j) {
+            return LinuxRuntime.available() ? start(j, false) : GuestRun.refused(() -> Texts.get(R.string.install_need_ubuntu));
+        }
+
+        @Override public GuestRun startRefresh() { return start(GuestInstall.Job.REFRESH); }
+        @Override public GuestRun startDesktop() { return start(GuestInstall.Job.DESKTOP); }
+        @Override public GuestRun startDesktopRemove() { return start(GuestInstall.Job.DESKTOP_REMOVE); }
+        @Override public GuestRun startWineFinish() {
+            String why = gi().wineFinishRetry();
+            return why == null ? gi().lastRun(GuestInstall.Job.WINE_FINISH) : GuestRun.refused(() -> why);
+        }
         @Override public String videoDecode() { return gi().videoDecode(); }
         @Override public boolean wineLater() { return gi().wineFinishLater(); }
         @Override public void closeDesktop() { onMainRun(() -> { Session s = Session.ifMade(); if (s != null) s.apps().hold(R.string.notice_changing_ubuntu, null); }); }
@@ -587,20 +595,12 @@ public final class PocketopCommands {
         @Override public boolean hasDesktop() { return io.github.gjaku1031.pocketop.guest.GuestState.read().desktopUsable(); }
         @Override public boolean desktopRemovable() { return io.github.gjaku1031.pocketop.guest.GuestState.read().desktopRemovable; }
         @Override public String size() { return io.github.gjaku1031.pocketop.guest.GuestSize.measure(LinuxRuntime.root(), gi().freeBytes()).text(); }
-        @Override public boolean running() { return gi().running(); }
         @Override public String step() { return gi().progress(); }
 
-        @Override public String error() { return gi().error(); }
-
-        @Override public String startReplace(boolean keepHome) {
+        @Override public GuestRun startReplace(boolean keepHome) {
             // 쓰던 rootfs 를 갈아 끼우기 전에 게스트 프로그램(데스크탑·로컬 셸)을 멈추는 것은 화면이 단 GuestUsers 다
-            if (onMain(() -> !phoneScreen.open())) return Texts.get(R.string.backup_needs_screen);   // 우분투 교체도 데스크탑을 끄는 길이 화면에 있다 (백업과 같은 글)
-            return gi().start(GuestInstall.Job.BASE, keepHome) ? null : Texts.get(R.string.ubuntu_busy, status());
-        }
-
-        @Override public String logTail(int lines) {
-            List<String> all = gi().logLines();
-            return String.join("\n", all.subList(Math.max(0, all.size() - lines), all.size()));
+            if (onMain(() -> !phoneScreen.open())) return GuestRun.refused(() -> Texts.get(R.string.backup_needs_screen));   // 우분투 교체도 데스크탑을 끄는 길이 화면에 있다 (백업과 같은 글)
+            return start(GuestInstall.Job.BASE, keepHome);
         }
     }
 

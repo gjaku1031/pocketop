@@ -102,7 +102,7 @@ public final class Backup {
         boolean ok = false;
         LastBackup.forget(c);   // 예전 백업을 골라 덮어쓰는 것일 수 있다: 열면 비워진다
         try (OutputStream raw = c.getContentResolver().openOutputStream(to, "wt")) {
-            if (raw == null) throw new ShownFailure(Texts.get(R.string.backup_no_open));
+            if (raw == null) throw new ShownFailure(() -> Texts.get(R.string.backup_no_open));
             write(c, raw, password, p);
             ok = true;
         } finally {
@@ -171,10 +171,10 @@ public final class Backup {
         v.put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/Pocketop");
         v.put(MediaStore.Downloads.IS_PENDING, 1);
         Uri u = cr.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, v);
-        if (u == null) throw new ShownFailure(Texts.get(R.string.backup_no_create));
+        if (u == null) throw new ShownFailure(() -> Texts.get(R.string.backup_no_create));
         boolean ok = false;
         try (OutputStream raw = cr.openOutputStream(u)) {
-            if (raw == null) throw new ShownFailure(Texts.get(R.string.backup_no_open));
+            if (raw == null) throw new ShownFailure(() -> Texts.get(R.string.backup_no_open));
             write(c, raw, password, p);
             ok = true;
             lastExport = u;
@@ -604,7 +604,7 @@ public final class Backup {
      */
     public static boolean encrypted(Context c, Uri src) throws IOException {
         try (InputStream raw = c.getContentResolver().openInputStream(src)) {
-            if (raw == null) throw new ShownFailure(Texts.get(R.string.backup_no_open));
+            if (raw == null) throw new ShownFailure(() -> Texts.get(R.string.backup_no_open));
             byte[] head = new byte[BackupCipher.MAGIC.length];
             int got = 0;
             for (int n; got < head.length && (n = raw.read(head, got, head.length - got)) > 0; ) got += n;
@@ -635,7 +635,7 @@ public final class Backup {
         File stage = new File(files, "import");
         // 앞 시험이 풀어 둔 우분투가 남아 있을 수 있다: 셸로 지운다 (Java 로 돌면 UTF-8 아닌 이름에서 abort, F-30)
         Trees.removeTree(stage);
-        if (!stage.mkdirs()) throw new ShownFailure(Texts.get(R.string.backup_no_stage));
+        if (!stage.mkdirs()) throw new ShownFailure(() -> Texts.get(R.string.backup_no_stage));
         Unpacked u = new Unpacked();
         java.util.concurrent.ScheduledExecutorService beat = java.util.concurrent.Executors.newSingleThreadScheduledExecutor(
                 r -> { Thread t = new Thread(r, "pocketop-import-beat"); t.setDaemon(true); return t; });
@@ -647,13 +647,13 @@ public final class Backup {
             } catch (Throwable t) { Log.w(TAG, "진행 줄 실패", t); }
         }, Writer.REPORT_MS, Writer.REPORT_MS, java.util.concurrent.TimeUnit.MILLISECONDS);
         try (InputStream raw = c.getContentResolver().openInputStream(src)) {
-            if (raw == null) throw new ShownFailure(Texts.get(R.string.backup_no_open));
+            if (raw == null) throw new ShownFailure(() -> Texts.get(R.string.backup_no_open));
             BufferedInputStream peek = new BufferedInputStream(raw, 1 << 20);
             peek.mark(16);
             byte[] head = new byte[BackupCipher.MAGIC.length];
             int got = readUpTo(peek, head);
             peek.reset();
-            if (BackupCipher.isBeforeRename(java.util.Arrays.copyOf(head, got))) throw new ShownFailure(Texts.get(R.string.backup_before_rename));
+            if (BackupCipher.isBeforeRename(java.util.Arrays.copyOf(head, got))) throw new ShownFailure(() -> Texts.get(R.string.backup_before_rename));
             InputStream plain;
             if (BackupCipher.isEncrypted(java.util.Arrays.copyOf(head, got))) {
                 if (password == null) throw new NeedsPassword();
@@ -673,9 +673,9 @@ public final class Backup {
         boolean guest = u.guest, appFiles = u.appFiles;
         String prefsJson = u.prefsJson;
         long count = u.count, bytes = u.bytes;
-        if (guest && !new File(stage, "linuxfs/usr/bin/bash").isFile()) throw new ShownFailure(Texts.get(R.string.backup_ubuntu_incomplete));
+        if (guest && !new File(stage, "linuxfs/usr/bin/bash").isFile()) throw new ShownFailure(() -> Texts.get(R.string.backup_ubuntu_incomplete));
         if (guest) lockDir(new File(stage, BackupEntries.GUEST_DIR));
-        if (!guest && !appFiles && prefsJson == null) throw new ShownFailure(Texts.get(R.string.backup_not_backup));
+        if (!guest && !appFiles && prefsJson == null) throw new ShownFailure(() -> Texts.get(R.string.backup_not_backup));
         Map<String, Map<String, Object>> prefs = prefsJson == null ? null : BackupPrefs.fromJson(prefsJson);
         String what = (guest ? Texts.get(R.string.backup_part_ubuntu) : "") + (prefs != null ? Texts.get(R.string.backup_part_prefs, prefs.size()) : "")
                 + (appFiles ? Texts.get(R.string.backup_part_files) : "");
@@ -722,10 +722,10 @@ public final class Backup {
     static void unzip(InputStream plain, Unzipped to) throws IOException {
         InputStream in;
         try {
-            in = new OneGzip(plain, 1 << 16, () -> new ShownFailure(Texts.get(R.string.backup_not_ours)));
+            in = new OneGzip(plain, 1 << 16, () -> new ShownFailure(() -> Texts.get(R.string.backup_not_ours)));
         } catch (java.util.zip.ZipException | java.io.EOFException e) {
             // 암호화도 gzip 도 아닌 파일 (12-01 실기: 글 파일을 고르면 'Not in GZIP format' 이 화면에 나갔다)
-            throw new ShownFailure(Texts.get(R.string.backup_not_pocketopbak), e);
+            throw new ShownFailure(() -> Texts.get(R.string.backup_not_pocketopbak), e);
         }
         to.read(in);
         // tar 끝 뒤의 gzip 꼬리(CRC)와 마지막 암호 조각까지 읽어야 파일 전체가 확인된다 (잘린 파일을 여기서 거른다)
@@ -767,7 +767,7 @@ public final class Backup {
             StringBuilder head = new StringBuilder(Texts.get(R.string.import_report_again)).append('\n');
             if (!left.isEmpty()) head.append('\n').append(Texts.get(R.string.import_report_settings)).append('\n').append(String.join("\n", left)).append('\n');
             File f = new File(root, REPORT.substring(1));
-            if (!new SafeDirs(root).safe(f.getParentFile())) throw new ShownFailure(Texts.get(R.string.backup_ubuntu_incomplete));
+            if (!new SafeDirs(root).safe(f.getParentFile())) throw new ShownFailure(() -> Texts.get(R.string.backup_ubuntu_incomplete));
             Files.createDirectories(f.getParentFile().toPath());
             Files.deleteIfExists(f.toPath());
             Files.write(f.toPath(), move.report(head.toString(), Texts.get(R.string.import_report_files)));
@@ -828,11 +828,11 @@ public final class Backup {
             String link = longLink != null ? longLink : cstr(h, 157, 100);
             // 이 형식을 만드는 쪽(Java Writer, 게스트 GNU tar --format=gnu)이 내지 않는 종류(pax x·g, GNU 희소 S·이어진 볼륨 M 등)는 거절:
             // 넘기면 그 머리가 뒤 항목의 이름·크기를 바꿔, 이름 규칙을 거친 것과 다른 자리에 풀릴 수 있다
-            if (!KNOWN_TYPES.contains(type)) throw new ShownFailure(Texts.get(R.string.backup_unknown_entry, type, name));
+            if (!KNOWN_TYPES.contains(type)) throw new ShownFailure(() -> Texts.get(R.string.backup_unknown_entry, type, name));
             if (type == 'L' || type == 'K') {
-                if (size > 1 << 16) throw new ShownFailure(Texts.get(R.string.backup_damaged_name));
+                if (size > 1 << 16) throw new ShownFailure(() -> Texts.get(R.string.backup_damaged_name));
                 byte[] data = new byte[(int) (size + pad(size))];
-                if (!readFully(in, data)) throw new ShownFailure(Texts.get(R.string.backup_cut));
+                if (!readFully(in, data)) throw new ShownFailure(() -> Texts.get(R.string.backup_cut));
                 if (type == 'L') { pendingLong.write(h); pendingLong.write(data); }
                 byte[] raw = cbytes(data, 0, (int) size);
                 String s = new String(raw, StandardCharsets.UTF_8);
@@ -864,7 +864,7 @@ public final class Backup {
                 long left = size + pad(size);
                 while (left > 0) {
                     int n = in.read(buf, 0, (int) Math.min(buf.length, left));
-                    if (n < 0) throw new ShownFailure(Texts.get(R.string.backup_cut));
+                    if (n < 0) throw new ShownFailure(() -> Texts.get(R.string.backup_cut));
                     guestOut.write(buf, 0, n);
                     if (look) move.fileData(buf, n);
                     left -= n;
@@ -899,7 +899,7 @@ public final class Backup {
                         long left = size;
                         while (left > 0) {
                             int n = in.read(buf, 0, (int) Math.min(buf.length, left));
-                            if (n < 0) throw new ShownFailure(Texts.get(R.string.backup_cut));
+                            if (n < 0) throw new ShownFailure(() -> Texts.get(R.string.backup_cut));
                             out.write(buf, 0, n);
                             left -= n;
                         }
@@ -1001,10 +1001,10 @@ public final class Backup {
         try {
             org.json.JSONObject m = new org.json.JSONObject(text);
             int format = m.getInt("format");
-            if (format > FORMAT) throw new ShownFailure(Texts.get(R.string.backup_too_new, format));
+            if (format > FORMAT) throw new ShownFailure(() -> Texts.get(R.string.backup_too_new, format));
             if (move != null) move.from(m.has("package") ? m.getString("package") : null);
         } catch (org.json.JSONException e) {
-            throw new ShownFailure(Texts.get(R.string.backup_bad_manifest), e);
+            throw new ShownFailure(() -> Texts.get(R.string.backup_bad_manifest), e);
         }
     }
 
@@ -1017,11 +1017,11 @@ public final class Backup {
             if (Files.isSymbolicLink(src.toPath())) continue;
             if (src.isDirectory()) {
                 if (Files.isSymbolicLink(dst.toPath()) || dst.isFile()) deleteTree(dst);
-                if (!dst.isDirectory() && !dst.mkdirs()) throw new ShownFailure(Texts.get(R.string.backup_no_folder, k));
+                if (!dst.isDirectory() && !dst.mkdirs()) throw new ShownFailure(() -> Texts.get(R.string.backup_no_folder, k));
                 moveInto(src, dst);
             } else {
                 deleteTree(dst);
-                if (!src.renameTo(dst)) throw new ShownFailure(Texts.get(R.string.backup_no_move_file, k));
+                if (!src.renameTo(dst)) throw new ShownFailure(() -> Texts.get(R.string.backup_no_move_file, k));
             }
         }
     }
@@ -1051,7 +1051,7 @@ public final class Backup {
                     ed.putStringSet(k, set);
                 }
             }
-            if (!ed.commit()) throw new ShownFailure(Texts.get(R.string.backup_no_write_prefs, f.getKey()));
+            if (!ed.commit()) throw new ShownFailure(() -> Texts.get(R.string.backup_no_write_prefs, f.getKey()));
         }
         return keptOff;
     }
@@ -1081,9 +1081,9 @@ public final class Backup {
 
     /** size 바이트를 메모리로 (상한을 넘으면 손상으로 본다) */
     private static byte[] small(InputStream in, long size, int max) throws IOException {
-        if (size < 0 || size > max) throw new ShownFailure(Texts.get(R.string.backup_damaged_size));
+        if (size < 0 || size > max) throw new ShownFailure(() -> Texts.get(R.string.backup_damaged_size));
         byte[] data = new byte[(int) size];
-        if (!readFully(in, data)) throw new ShownFailure(Texts.get(R.string.backup_cut));
+        if (!readFully(in, data)) throw new ShownFailure(() -> Texts.get(R.string.backup_cut));
         return data;
     }
 
@@ -1103,7 +1103,7 @@ public final class Backup {
         int off = 0;
         while (off < b.length) {
             int n = in.read(b, off, b.length - off);
-            if (n < 0) { if (off == 0) return false; throw new ShownFailure(Texts.get(R.string.backup_cut)); }
+            if (n < 0) { if (off == 0) return false; throw new ShownFailure(() -> Texts.get(R.string.backup_cut)); }
             off += n;
         }
         return true;
@@ -1111,7 +1111,7 @@ public final class Backup {
 
     static void skip(InputStream in, long n) throws IOException {
         byte[] b = new byte[8192];
-        while (n > 0) { int r = in.read(b, 0, (int) Math.min(b.length, n)); if (r < 0) throw new ShownFailure(Texts.get(R.string.backup_cut)); n -= r; }
+        while (n > 0) { int r = in.read(b, 0, (int) Math.min(b.length, n)); if (r < 0) throw new ShownFailure(() -> Texts.get(R.string.backup_cut)); n -= r; }
     }
 
     static long parseOctal(byte[] h, int off, int len) {

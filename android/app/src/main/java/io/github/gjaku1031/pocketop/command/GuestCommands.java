@@ -1,6 +1,7 @@
 package io.github.gjaku1031.pocketop.command;
 
 import io.github.gjaku1031.pocketop.R;
+import io.github.gjaku1031.pocketop.guest.GuestRun;
 import io.github.gjaku1031.pocketop.text.Texts;
 
 import java.io.IOException;
@@ -18,27 +19,27 @@ public final class GuestCommands {
         /**
          * 갱신(pocketop-guest-setup 다시)을 시작한다. 일은 뒤에서 돈다.
          *
-         * @return 시작했으면 true, 이미 다른 일이 돌면 false
+         * @return 시작한 일, 또는 시작하지 못한 까닭이 든 것
          */
-        boolean startRefresh();
+        GuestRun startRefresh();
         /**
          * 데스크탑 설치(2단계)를 시작한다.
          *
-         * @return 시작했으면 true, 이미 다른 일이 돌면 false
+         * @return 시작한 일, 또는 시작하지 못한 까닭이 든 것
          */
-        boolean startDesktop();
+        GuestRun startDesktop();
         /**
          * 데스크탑 지우기를 시작한다.
          *
-         * @return 시작했으면 true, 이미 다른 일이 돌면 false
+         * @return 시작한 일, 또는 시작하지 못한 까닭이 든 것
          */
-        boolean startDesktopRemove();
+        GuestRun startDesktopRemove();
         /**
          * Windows 프로그램 준비(앞 판에서 켠 Wine 마저 깔기)를 다시 시작한다.
          *
-         * @return 시작하지 못하면 그 까닭 (사용자 글), 됐으면 null
+         * @return 시작한 일, 또는 시작하지 못한 까닭이 든 것
          */
-        String startWineFinish();
+        GuestRun startWineFinish();
         /**
          * Windows 프로그램 준비가 붙잡은 데스크톱을 바로 연다 ('나중에').
          *
@@ -63,26 +64,15 @@ public final class GuestCommands {
         boolean desktopRemovable();
         /** @return 용량 한 줄 (재는 데 몇 초 걸린다: 뒷 스레드에서 부른다) */
         String size();
-        /** @return 설치 일꾼의 일이 돌고 있는가 */
-        boolean running();
         /** @return 지금 단계와 진행 (사람이 읽는 글) */
         String step();
-        /** @return 마지막 일이 실패했으면 그 까닭, 아니면 null */
-        String error();
-        /**
-         * 설치 로그의 끝을 읽는다.
-         *
-         * @param lines 몇 줄 (1 이상)
-         * @return 끝 줄들을 줄바꿈으로 이은 글 (로그가 없으면 "")
-         */
-        String logTail(int lines);
         /**
          * 우분투를 새 base 로 갈아 끼우기 시작한다 (1단계 다시). 게스트 프로그램(이 명령을 부른 쪽 포함)은 모두 멈춘다.
          *
          * @param keepHome true 면 /home/ubuntu 를 새 우분투로 옮기고, false 면 전부 지운다
-         * @return 시작하지 못하면 그 까닭, 됐으면 null
+         * @return 시작한 일, 또는 시작하지 못한 까닭이 든 것
          */
-        String startReplace(boolean keepHome);
+        GuestRun startReplace(boolean keepHome);
         /**
          * 다시 설치를 멈춘다.
          *
@@ -134,18 +124,14 @@ public final class GuestCommands {
                 .warn(call -> Texts.get(R.string.ubuntu_desktop_remove_warn) + closes(facts))
                 .body(call -> jobs.schedule(() -> Texts.get(R.string.ubuntu_desktop_remove_title), job -> {
                     port.closeDesktop();
-                    try { return finish(port, job, port.startDesktopRemove() ? null : () -> Texts.get(R.string.ubuntu_busy, port.status())); }
+                    try { return finish(port, job, port.startDesktopRemove()); }
                     finally { port.reopenDesktop(); }
                 })));
         cs.add(Command.of("ubuntu_wine_finish", Texts.get(R.string.cmd_wine_finish_title)).grade(Grade.DEVELOPER).cli("wine finish")
                 .desc(Texts.get(R.string.cmd_wine_finish_desc))
                 .task()
                 .check(call -> cannot(port, true))
-                .body(call -> {
-                    String why = port.startWineFinish();
-                    if (why != null) return Reply.fail(Texts.get(R.string.cmd_wine_finish_title) + ": " + why);
-                    return wait(port, call, true, Texts.get(R.string.cmd_wine_finish_title));
-                }));
+                .body(call -> wait(port, call, port.startWineFinish(), Texts.get(R.string.cmd_wine_finish_title))));
         cs.add(Command.of("ubuntu_wine_later", Texts.get(R.string.cmd_wine_later_title)).grade(Grade.DEVELOPER).cli("wine later")
                 .desc(Texts.get(R.string.cmd_wine_later_desc))
                 .body(call -> port.wineLater() ? Reply.ok(Texts.get(R.string.cmd_wine_later_done)) : Reply.fail(Texts.get(R.string.cmd_wine_later_none))));
@@ -162,10 +148,8 @@ public final class GuestCommands {
                         : Texts.get(call.bool("keep_home", true) ? R.string.ubuntu_replace_warn_keep : R.string.ubuntu_replace_warn_wipe, facts.lastBackup()) + closes(facts))
                 .body(call -> {
                     boolean keep = call.bool("keep_home", true);
-                    return jobs.schedule(() -> keep ? Texts.get(R.string.ubuntu_reinstall) : Texts.get(R.string.ubuntu_reset), job -> {
-                        String why = port.startReplace(keep);
-                        return finish(port, job, why == null ? null : () -> why);
-                    });
+                    return jobs.schedule(() -> keep ? Texts.get(R.string.ubuntu_reinstall) : Texts.get(R.string.ubuntu_reset),
+                            job -> finish(port, job, port.startReplace(keep)));
                 }));
         cs.add(Command.of("ubuntu_replace_stop", Texts.get(R.string.ubuntu_replace_stop_title)).fromServer().grade(Grade.DEVELOPER)
                 .desc(Texts.get(R.string.ubuntu_replace_stop_desc))
@@ -182,35 +166,33 @@ public final class GuestCommands {
     private static String closes(UbuntuFacts facts) { return facts.monitorOpen() ? "\n" + Texts.get(R.string.ubuntu_closes) : ""; }
 
     /**
-     * 예약한 일에서: 시작하지 못했으면(refused) 그 까닭으로 실패하고, 시작했으면 끝날 때까지 진행을 적는다.
+     * 예약한 일에서: 시작하지 못했으면 그 까닭으로 실패하고, 시작했으면 그 일이 끝날 때까지 진행을 적는다.
      * 진행·끝·실패 글은 읽는 쪽의 언어로 다시 꺼낼 수 있게 넘긴다 (폰 머리줄은 폰의 언어, pocketop status 는 영어: 결정 128).
      */
-    private static String finish(Port port, Jobs.Job job, java.util.function.Supplier<String> refused) throws Jobs.Failed, InterruptedException {
-        if (refused != null) throw new Jobs.Failed(refused);
+    private static String finish(Port port, Jobs.Job job, GuestRun run) throws Jobs.Failed, InterruptedException {
         String last = "";
-        while (port.running()) {
+        while (run.running()) {
             String s = port.step();
             if (!s.equals(last)) { job.note(port::step); last = s; }
             Thread.sleep(1000);
         }
-        if (port.error() != null) throw new Jobs.Failed(port::error);
+        if (run.failure() != null) throw new Jobs.Failed(run.failure());
         job.done(port::status);
         return null;
     }
 
 
     /** 시작한 일이 끝날 때까지 진행을 알리며 기다린다 */
-    private static Reply wait(Port port, Call call, boolean started, String what) throws InterruptedException, IOException {
-        if (!started) return Reply.fail(what + ": " + Texts.get(R.string.ubuntu_busy, port.status()));
+    private static Reply wait(Port port, Call call, GuestRun run, String what) throws InterruptedException, IOException {
+        if (run.refused() != null) return Reply.fail(what + ": " + run.refused().get());
         String last = "";
-        while (port.running()) {
+        while (run.running()) {
             String s = port.step();
             if (!s.equals(last)) { call.progress(what + ": " + s); last = s; }
             // 부른 쪽이 끊겨도 멈추지 않는다: 게스트 스크립트(apt·dpkg)는 중간에 끊으면 잠금이 남는다
             Thread.sleep(500);
         }
-        String err = port.error();
-        if (err != null) return Reply.fail(Texts.get(R.string.ubuntu_failed, what, err, port.logTail(15)));
+        if (run.failure() != null) return Reply.fail(Texts.get(R.string.ubuntu_failed, what, run.failure().get(), run.logTail(15)));
         return Reply.ok(Texts.get(R.string.ubuntu_done, what, call.byHand() ? "" : port.status()).trim());
     }
 }

@@ -108,12 +108,12 @@ public final class AndroidBackupPort implements BackupRunner.Port {
     @Override public BackupRunner.Source find(String guestPath) throws IOException {
         if (guestPath.isEmpty()) {
             Uri u = Backup.latestExport(app);
-            if (u == null) throw new ShownFailure(Texts.get(R.string.backup_none_found));
+            if (u == null) throw new ShownFailure(() -> Texts.get(R.string.backup_none_found));
             return source(u, Texts.get(R.string.backup_newest));
         }
         File f = io.github.gjaku1031.pocketop.command.GuestPath.hostFile(guestPath);
         Uri u = io.github.gjaku1031.pocketop.phonefiles.PhoneStorage.readable(app, f);
-        if (u == null) throw new ShownFailure(Texts.get(R.string.backup_no_file, guestPath));
+        if (u == null) throw new ShownFailure(() -> Texts.get(R.string.backup_no_file, guestPath));
         return source(u, guestPath);
     }
 

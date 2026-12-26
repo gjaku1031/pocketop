@@ -124,7 +124,7 @@ final class TurnipUpdate {
         }
         if (!found) {
             if (metaNew != null) metaNew.delete();
-            throw new ShownFailure(Texts.get(R.string.install_gpu_empty));
+            throw new ShownFailure(() -> Texts.get(R.string.install_gpu_empty));
         }
         File icd = new File(root, ICD);
         GuestInstall.mkdirs(icd.getParentFile());
