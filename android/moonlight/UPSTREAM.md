@@ -29,8 +29,11 @@ moonlight-android 의 다른 갈래에서 판정만 들여 다시 쓴 것 (파�
 | 갈래 | 커밋 | 들인 것 | 여기 |
 |---|---|---|---|
 | [RamazanKara/nightjar](https://github.com/RamazanKara/nightjar) (GPL-3.0) | [`6c48bc70`](https://github.com/RamazanKara/nightjar/commit/6c48bc70d6ec171ce7efb4f24e4c725a67bc5044) (Nightjar #291, 2026-12-17) | 디코더가 입력만 받고 출력을 멈추면 키프레임을 일찍 요청하고, 되살아나면 나오지 않은 앞 프레임을 디코더 안의 수에서 뺀다. 문턱(마지막 출력 뒤 12장 넘게·0.25초 넘게, 입력 사이 0.1초 넘으면 다시 잼), 렌더 스레드가 빈 디코더를 보았어야 한다는 조건, 같은 출력 수에서 한 번만, 되살아난 출력이 넣은 프레임인지 확인하는 것은 그대로다 | 판정은 `android/app/.../moonlight/DecoderStall.java`, 디코더 쪽은 아래 "디코더에서 고친 것" 의 `PocketopStallWatch` |
+| 같음 | [`2e5434b1a`](https://github.com/RamazanKara/nightjar/commit/2e5434b1a) (2026-11-01) | 밀린 소리가 여유를 넘은 채 남아 있으면 한 묶음을 빼고, 뺀 묶음에서 다음 묶음으로 겹쳐 잇는다 (`AudioBufferPolicy.DriftTrim`, `crossfade`) | `android/app/.../moonlight/AudioBacklog.java`. 상류 `AndroidAudioRenderer` 는 고치지 않고, 넘기기 앞에서 `StreamAudio` 가 부른다 |
 
 Nightjar 와 다르게 한 것: 그 커밋이 바탕으로 둔 1초 감시(2초에 요청, 4초에 flush, 그 뒤 reset)는 우리 디코더에 없어 들이지 않았다 (요청한 키프레임까지 삼키면 전처럼 굳은 채다). 되살아난 뒤 정리는 Nightjar 에서는 스케줄러가 쓰는 디코더 깊이(`decoderDepthBase`)와 지연 기록을 고치지만, 우리에게는 그 둘이 없어 감시의 "디코더 안 장 수" 와 로그에 한다. 같은 커밋의 가상 디스플레이 커서 고침은 들이지 않았다.
+
+소리(`2e5434b1a`)에서 다르게 한 것: Nightjar 는 2초 내내 남으면 빼지만 우리는 1분을 본다. 2초로는 가끔 늦는 망에서 출력이 비는 일이 크게 는다 (`AudioBacklogTest`). 여유는 AAudio 의 버퍼가 아니라 밀린 소리 가운데 남겨 둘 양이고, 출력이 비면 늘린다. 문턱을 넘겨 버린 자리도 겹쳐 잇는다. AAudio 출력과 그 다시 열기는 들이지 않았다.
 
 상류를 살피는 도구는 없다. 판을 올릴 때 위 표의 저장소를 손으로 견준다 (아래 "상류를 따라잡을 때"). `tools/upstream/watch.py` 는 게스트 훅의 상류만 본다.
 

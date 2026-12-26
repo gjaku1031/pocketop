@@ -27,14 +27,14 @@ import java.util.Locale;
  * 선택은 메인 프로세스의 {@code PocketopActivity} 가 prefs 에 둔다. 스트림은 Activity 보다 오래 살아서 Activity 를 거치지 않고
  * prefs 를 직접 듣는다 (같은 프로세스라 바뀐 값을 곧바로 받는다).
  * <p>
- * 스레드: setup·start·stop·cleanup·playDecodedAudio 는 상류 네이티브 스레드, 장치 바꾸기·통계는 메인 스레드.
+ * 밀린 소리는 상류에 넘기기 앞에서 {@link AudioBacklog} 가 줄인다.
+ * <p>
+ * 스레드: setup·start·stop·cleanup·playDecodedAudio 는 상류 네이티브 스레드, 장치 바꾸기는 메인 스레드, 통계는 메인·통계 스레드.
  * 트랙을 만지는 일은 {@link #lock} 으로 cleanup(트랙을 놓음)과 겹치지 않게 한다.
  */
 @NotShown("로그에만 나가는 글")
 final class StreamAudio implements AudioRenderer {
     private static final String TAG = AndroidStreamEngine.TAG;
-    /** 상류 playDecodedAudio 가 밀린 소리를 버리는 문턱 (ms). 버린 수를 세려고 같은 값으로 본다 */
-    private static final int PENDING_LIMIT_MS = 40;
 
     private final AndroidAudioRenderer upstream;
     private final AudioManager am;
@@ -45,8 +45,12 @@ final class StreamAudio implements AudioRenderer {
     private AudioTrack track;
     /** 지금 보내는 장치의 종류. 10초 기록에는 이것만 적는다: 이어폰의 이름에는 사람 이름이 든다 */
     private volatile String kind = "아직 없음";
-    /** 받은 묶음, 밀려서 버린 묶음 (네이티브 소리 스레드만 쓴다) */
-    private volatile long played, dropped;
+    /** 밀린 소리를 줄이는 판단. setup 이 만들고 그 뒤로는 네이티브 소리 스레드만 쓴다 (summary 는 여유만 읽는다) */
+    private volatile AudioBacklog backlog;
+    /** 받은 묶음, 밀려서 버린 묶음, 밀린 소리를 줄이려고 뺀 묶음 (네이티브 소리 스레드만 쓴다) */
+    private volatile long played, dropped, trimmed;
+    /** 1초마다 읽어 둔 underrun 수 ({@link #watchOutput}). 아직 읽지 않았으면 음수 */
+    private volatile int seenUnderruns = -1;
     /** cleanup 직전의 underrun 수 (트랙이 없어진 뒤의 통계) */
     private volatile int lastUnderruns;
 
@@ -72,6 +76,7 @@ final class StreamAudio implements AudioRenderer {
             Log.e(TAG, "소리: AudioTrack 을 만들지 못함 (" + r + ")");
             return r;
         }
+        backlog = new AudioBacklog(sampleRate, samplesPerFrame, config.channelCount);
         synchronized (lock) { track = upstream.pocketopTrack(); }
         Log.i(TAG, String.format(Locale.US, "소리: %d채널 %dHz, 묶음 %d샘플 — 폰에서 냄", config.channelCount, sampleRate, samplesPerFrame));
         route("시작");
@@ -94,8 +99,24 @@ final class StreamAudio implements AudioRenderer {
 
     @Override public void playDecodedAudio(short[] audioData) {
         played++;
-        if (MoonBridge.getPendingAudioDuration() >= PENDING_LIMIT_MS) dropped++;
+        AudioBacklog.Fate fate = backlog.take(audioData, MoonBridge.getPendingAudioDuration(), seenUnderruns);
+        if (fate == AudioBacklog.Fate.TRIM) {
+            trimmed++;
+            return;
+        }
+        // 상류가 밀린 양을 다시 보고 버린다 (꺼내는 것은 이 스레드뿐이라 그새 줄지 않는다). 버렸다는 로그도 상류의 것이다
+        if (fate == AudioBacklog.Fate.LATE) dropped++;
         upstream.playDecodedAudio(audioData);
+    }
+
+    /**
+     * 출력이 빈 수를 읽어 둔다 (통계 스레드, 1초마다). 트랙에 묻는 일은 트랙의 잠금을 잡으므로 소리 스레드에서 하지 않는다.
+     * 화면이 오지 않아 부르지 않는 동안에는 여유가 그대로다.
+     */
+    void watchOutput() {
+        synchronized (lock) {
+            if (track != null) seenUnderruns = underruns(track);
+        }
     }
 
     @Override public void cleanup() {
@@ -124,12 +145,14 @@ final class StreamAudio implements AudioRenderer {
                 + " (선택 " + io.github.gjaku1031.pocketop.log.Masked.of(target) + ", " + why + (ok ? "" : ", 바꾸지 못함") + ")");
     }
 
-    /** 로그·stats 용 한 줄: 어디로 내고, 끊길 만한 일(버림·underrun)이 몇 번 있었는지 */
+    /** 로그·stats 용 한 줄: 어디로 내고, 끊길 만한 일(버림·underrun)과 밀린 소리를 다듬은 일이 몇 번 있었는지. 뜻은 docs/DEBUGGING.md */
     String summary() {
         int u;
         synchronized (lock) { u = track == null ? lastUnderruns : underruns(track); }
+        AudioBacklog b = backlog;
         long[] net = MoonBridge.pocketopAudioCounters();
-        return String.format(Locale.US, "소리 %s, 묶음 %d 버림 %d underrun %d 되살림 %d 잃은블록 %d", kind, played, dropped, u, net[0], net[1]);
+        return String.format(Locale.US, "소리 %s, 묶음 %d 버림 %d underrun %d 다듬음 %d 여유 %dms 되살림 %d 잃은블록 %d",
+                kind, played, dropped, u, trimmed, b == null ? 0 : b.marginMs(), net[0], net[1]);
     }
 
     private static int underruns(AudioTrack t) {

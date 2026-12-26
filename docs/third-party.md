@@ -76,6 +76,7 @@ D2Coding 과 Pretendard 는 글꼴 이름을 예약해 두었다(Reserved Font N
 | `android/moonlight/` | Artemis `c5cf27f4`, moonlight-common-c `97dd7dd7` ([UPSTREAM.md](../android/moonlight/UPSTREAM.md)). 가져온 커밋과 파일마다 견줘 고친 것이 그 문서의 표와 같다 | GPL-3.0 | 그대로 |
 | `android/moonlight/` 의 `KeyboardTranslator.java`·`MediaCodecDecoderRenderer.java`, `.../pocketop/moonlight/StreamKeys.java` 의 일부 | [moonlight-android](https://github.com/moonlight-stream/moonlight-android) `8974dcda`·`b9c5eddd` 와 열린 PR #1618·#1650·#1651 의 고침을 옮김 ([UPSTREAM.md](../android/moonlight/UPSTREAM.md)) | GPL-3.0 | 그대로 |
 | `.../pocketop/moonlight/DecoderStall.java` | [Nightjar](https://github.com/RamazanKara/nightjar) `6c48bc70` 의 디코더 멈춤 판정(조건·문턱·되살아난 뒤 정리)을 따라 다시 씀 ([UPSTREAM.md](../android/moonlight/UPSTREAM.md)) | GPL-3.0 | 그대로 |
+| `.../pocketop/moonlight/AudioBacklog.java` | [Nightjar](https://github.com/RamazanKara/nightjar) `2e5434b1a` 의 밀린 소리 다듬기와 겹쳐 잇기를 따라 다시 씀 ([UPSTREAM.md](../android/moonlight/UPSTREAM.md)) | GPL-3.0 | 그대로 |
 | `.../moonlight-common-c/src/RtpAudioQueue.c` 의 일부 | 갈래 [alantian/moonlight-common-c](https://github.com/alantian/moonlight-common-c) `5fd607d`·`a484026` 의 고침을 옮김 ([UPSTREAM.md](../android/moonlight/UPSTREAM.md)) | GPL-3.0 | 그대로 |
 | `.../moonlight-common-c/enet/`, `nanors/` | cgutman/enet `dc2b340a`, sleepybishop/nanors `5438d0e7` (바이트 같음) | MIT, MIT | 그대로 |
 | `.../moonlight-core/libopus/` | Opus 1.5.2, Artemis 를 거쳐 옴 | BSD-3-Clause (`COPYING`) | 그대로 |

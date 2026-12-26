@@ -1165,6 +1165,7 @@ public final class AndroidStreamEngine implements MoonlightStream.Engine {
 
         private void everySecond(StreamPerf perf) {
             lastPerf = perf;
+            audio.watchOutput();
             int n = ++perfCount;
             if (n <= EARLY_RATE_SECONDS) checkStreamRateEarly(n == EARLY_RATE_SECONDS);
             if (n % STATS_EVERY == 0) logStats(perf.text());
