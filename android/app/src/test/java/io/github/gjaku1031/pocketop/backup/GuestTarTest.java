@@ -106,7 +106,7 @@ public class GuestTarTest {
                 String name = Backup.cstr(h, 0, 100);
                 if (name.isEmpty()) break;
                 out.add(name + " " + (char) h[156]);
-                long size = Backup.parseOctal(h, 124, 12);
+                long size = Backup.parseNumber(h, 124, 12);
                 Backup.skip(in, size + Backup.pad(size));
             }
         }
@@ -177,5 +177,56 @@ public class GuestTarTest {
         java.io.IOException e = org.junit.jupiter.api.Assertions.assertThrows(java.io.IOException.class, () -> Backup.unpack(
                 new ByteArrayInputStream(archive), stage, GuestTar.extractor(stage, dir.resolve("x.log").toFile(), LOCAL), t -> { }));
         assertTrue(e.getMessage().contains("알 수 없는 항목 종류"), e.getMessage());
+    }
+
+    /** 머리의 크기 칸을 이진수로 바꿔 적는다: GNU tar 가 8GiB 이상인 파일에 쓰는 꼴 */
+    private static void binarySize(byte[] tar, int head, long size) {
+        for (int i = 0; i < 12; i++) tar[head + 124 + i] = i == 0 ? (byte) 0x80 : i < 4 ? 0 : (byte) (size >>> 8 * (11 - i));
+        java.util.Arrays.fill(tar, head + 148, head + 156, (byte) ' ');
+        int sum = 0;
+        for (int i = 0; i < 512; i++) sum += tar[head + i] & 0xff;
+        byte[] sumText = String.format("%06o\0 ", sum).getBytes(StandardCharsets.US_ASCII);
+        System.arraycopy(sumText, 0, tar, head + 148, 8);
+    }
+
+    @Test
+    void 머리의_크기는_8GiB_를_넘어도_읽는다() throws Exception {
+        for (long size : new long[] {8589934591L, 8589934592L, 5_000_000_000_000L}) {
+            byte[] h = sh(dir.toFile(), "truncate -s " + size + " big && { tar --format=gnu -cf - big 2>/dev/null | head -c 512; true; }");
+            assertEquals(512, h.length);
+            assertEquals(size, Backup.parseNumber(h, 124, 12));
+        }
+        byte[] bad = new byte[12];
+        java.util.Arrays.fill(bad, (byte) 0xff);
+        assertEquals(-1, Backup.parseNumber(bad, 0, 12), "음수");
+        bad[0] = (byte) 0x80;
+        assertEquals(-1, Backup.parseNumber(bad, 0, 12), "long 에 안 들어가는 수");
+    }
+
+    @Test
+    void 크기를_이진수로_적은_파일이_든_백업도_뒤의_파일까지_풀린다() throws Exception {
+        sh(dir.toFile(), "mkdir -p src/linuxfs && head -c 3000 /dev/zero > src/linuxfs/a.img && printf end >> src/linuxfs/a.img && printf after > src/linuxfs/b.txt");
+        byte[] tar = sh(dir.toFile(), "tar --format=gnu -cf - -C src linuxfs/a.img linuxfs/b.txt");
+        binarySize(tar, 0, 3003);
+        File stage = dir.resolve("import").toFile();
+        assertTrue(stage.mkdirs());
+
+        Backup.Unpacked u = Backup.unpack(new ByteArrayInputStream(tar), stage, GuestTar.extractor(stage, dir.resolve("x.log").toFile(), LOCAL), t -> { });
+
+        assertEquals(2, u.count);
+        assertEquals(3003 + 5, u.bytes);
+        assertEquals(3003, new File(stage, "linuxfs/a.img").length());
+        assertEquals("after", Files.readString(stage.toPath().resolve("linuxfs/b.txt")));
+    }
+
+    @Test
+    void 크기가_맞지_않는_머리는_손상으로_본다() throws Exception {
+        sh(dir.toFile(), "mkdir -p src/linuxfs && printf x > src/linuxfs/f");
+        byte[] tar = sh(dir.toFile(), "tar --format=gnu -cf - -C src linuxfs/f");
+        java.util.Arrays.fill(tar, 124, 136, (byte) 0xff);
+        File stage = dir.resolve("import").toFile();
+        assertTrue(stage.mkdirs());
+        assertEquals("백업 파일 손상 (크기)", org.junit.jupiter.api.Assertions.assertThrows(io.github.gjaku1031.pocketop.failure.ShownFailure.class, () -> Backup.unpack(
+                new ByteArrayInputStream(tar), stage, GuestTar.extractor(stage, dir.resolve("x.log").toFile(), LOCAL), t -> { })).getMessage());
     }
 }

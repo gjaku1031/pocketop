@@ -823,8 +823,9 @@ public final class Backup {
             for (byte b : h) if (b != 0) { empty = false; break; }
             if (empty) break;
             char type = (char) h[156];
-            long size = parseOctal(h, 124, 12);
-            int mode = (int) parseOctal(h, 100, 8);
+            long size = parseNumber(h, 124, 12);
+            if (size < 0 || size > Long.MAX_VALUE - 512) throw new ShownFailure(Texts.get(R.string.backup_damaged_size));
+            int mode = (int) parseNumber(h, 100, 8);
             String name = longName != null ? longName : cstr(h, 0, 100);
             String link = longLink != null ? longLink : cstr(h, 157, 100);
             // 이 형식을 만드는 쪽(Java Writer, 게스트 GNU tar --format=gnu)이 내지 않는 종류(pax x·g, GNU 희소 S·이어진 볼륨 M 등)는 거절:
@@ -1115,8 +1116,22 @@ public final class Backup {
         while (n > 0) { int r = in.read(b, 0, (int) Math.min(b.length, n)); if (r < 0) throw new ShownFailure(() -> Texts.get(R.string.backup_cut)); n -= r; }
     }
 
-    static long parseOctal(byte[] h, int off, int len) {
+    /**
+     * tar 머리의 수. 8진수 글자, 또는 첫 비트가 서 있으면 이진수다: GNU tar 는 8진수 11자리에 안 들어가는 크기(8GiB 이상)를 이진수로 적는다.
+     * 규칙은 {@code guest/TarReader} 의 것과 같다.
+     *
+     * @return 그 수. 이진수가 음수이거나 long 에 안 들어가면 -1
+     */
+    static long parseNumber(byte[] h, int off, int len) {
         long v = 0;
+        if ((h[off] & 0x80) != 0) {
+            if ((h[off] & 0x7f) != 0) return -1;
+            for (int i = off + 1; i < off + len; i++) {
+                if (v >>> 55 != 0) return -1;
+                v = v << 8 | h[i] & 0xff;
+            }
+            return v;
+        }
         boolean seen = false;
         for (int i = off; i < off + len; i++) {
             byte b = h[i];

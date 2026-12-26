@@ -118,7 +118,7 @@ class BackupWriterTest {
                 String name = Backup.cstr(h, 0, 100);
                 if (name.isEmpty()) break;
                 names.add(name);
-                long size = Backup.parseOctal(h, 124, 12);
+                long size = Backup.parseNumber(h, 124, 12);
                 Backup.skip(in, size + Backup.pad(size));
             }
         }
