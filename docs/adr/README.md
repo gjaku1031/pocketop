@@ -29,7 +29,7 @@
 | [0027](https://github.com/gjaku1031/pocketop/blob/v0.6.0/docs/history/adr/0027-pocketop-mcp-server-in-app.md) | 앱 안의 MCP 서버 | 대체됨 (ADR-0070) |
 | [0029](https://github.com/gjaku1031/pocketop/blob/v0.6.0/docs/history/adr/0029-monitor-is-herdr-tui.md) | 모니터 터미널 | 대체됨 |
 | [0030](0030-connect-race-resident-shell-process.md) | 꽂는 순간 120Hz | 채택 |
-| [0031](0031-monitor-is-desktop-and-moonlight.md) | 모니터 앱과 그 사이의 전환 | 채택 |
+| [0031](0031-monitor-is-desktop-and-moonlight.md) | 모니터 앱과 그 사이의 전환 | 일부 대체 (결정 112: 앱이 브라우저를 깔지 않음) |
 | [0033](0033-guest-binaries-same-ubuntu.md) | 게스트 바이너리를 빌드하는 우분투 판 | 채택 |
 | [0034](0034-pocketop-notices-phone-modal.md) | Pocketop 알림: 사람의 답은 폰 모달에서만 | 채택 |
 | [0035](0035-settings-screen-same-commands.md) | 설정 화면은 명령줄과 같은 명령을 부른다 | 일부 대체 (ADR-0070: MCP 대신 명령줄) |

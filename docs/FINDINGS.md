@@ -66,7 +66,7 @@
 | 더 길게 끊기 | 풀리지만 이어지지 않는다. 0.2초는 한 번은 46초 넘게, 한 번은 1.1초 갔고, 2초는 3.9초 갔다 |
 | 한 장을 버려 줄 비우기 | 줄은 비지만 1~6초 안에 다시 선다. 120fps 창에서 멈춤과 안 나간 장이 분당 3~6 → 25 |
 | 커서 면이 다시 그리기를 켜지 않게, 컴포지터의 1초 규칙(`HOLD_RETRY_NS`)을 50ms 로 | 네 바퀴를 견줘 차이 없음. 지연은 규칙이 아니라 밀림을 따라간다 |
-| 박자 오프셋 −4000~+2000us (`gui "pace commit …"`) | 게스트가 장을 보내는 때가 옮겨지지 않는다 |
+| 박자 오프셋 −4000~+2000us (`debug pace commit …`) | 게스트가 장을 보내는 때가 옮겨지지 않는다 |
 
 - 함정: 켠 때와 끈 때를 한 번씩 재면 속는다. 밀림은 아무것도 안 바꿔도 몇십 초씩 있다 없다 한다. 보낸 뒤 처음 집힌 것과 짝지으면 줄이 안 보여 지연을 한 박자 짧게 센다.
 - 재는 법: [DEBUGGING.md](DEBUGGING.md) 의 "한 장 밀림".
@@ -262,8 +262,9 @@
 - 대처: `GuiClient` 가 다시 연결되면 SurfaceView 를 새로 만든다.
 
 <a id="f-17"></a>
-### F-17. 우분투 Chrome 은 영상 하드웨어 디코딩을 못 쓴다
-- 원인: Linux Chrome 이 쓸 VA-API 경로가 없다. DroidDeck 의 가짜 V4L2 디코더는 Steam Remote Play 전용이다. 영상은 CPU 가 풀고 GPU 가 그린다.
+### F-17. 우분투 Chrome 이 영상을 CPU 로 푼다
+- 원인: 리눅스 Chrome 은 VA-API 로만 하드웨어에 닿는데 게스트에는 그 드라이버가 없었다. DroidDeck 의 가짜 V4L2 디코더는 Steam Remote Play 전용이다.
+- 대처: 0.7.0 부터 '우분투 영상 하드웨어 해독' 을 켜면 우리 드라이버로 푼다 ([ADR-0085](adr/0085-guest-video-decode.md)). 기본은 꺼져 있고 확인한 폰에서만 켜진다. 끈 폰에서는 전처럼 CPU 가 풀고 GPU 가 그린다.
 
 <a id="f-48"></a>
 ### F-48. 데스크탑 알림이 안 뜨고 `notify-send` 가 25초 막힌다
@@ -581,7 +582,7 @@
 - 원인: Qt 의 결함이다 (2026-12 의 dev 도 견주기는 그대로). 입력기와 KWin 은 글을 제대로 보낸다. LibreOffice 는 파일을 열 때 아이콘을 맞추려고 보이는 창을 숨겼다 바로 띄운다. 포커스가 '없음' 이나 **먼저 열어 둔 창**으로 갔다가 같은 창으로 잇달아 돌아온다. Qt 는 바뀐 것을 줄에 넣어 나중에 푸는데, 넣을지는 줄이 풀리기 전의 지금 포커스와 견줘 정한다 (`QWaylandDisplay::handleWaylandSync`). 앞의 것이 줄에 있는 채로 같은 창이 돌아오면 바뀐 것이 없다고 보고 버린다. 그다음 앞의 것만 풀려 포커스 창이 비거나 다른 창이 된다.
 - 6.10.1 까지는 Wayland 의 사건을 받을 때마다 줄도 비워 가려져 있었다. 6.10.2 가 그 한 줄을 뺐다 (qtbase `44b6b62d83`). 창을 숨겼다 바로 띄우는 다른 Qt 프로그램도 걸릴 수 있다.
 - 대처: 훅이 Qt 의 함수 둘을 받아, 그 견주기에만 어느 창과도 같지 않은 값을 답한다 (`tools/hook-build/pocketop/qt-focus.c`). 그러면 늘 줄에 넣고, 정말 바뀐 것이 없으면 Qt 가 줄을 풀 때 거른다. '없음' 이 줄에 있을 때만 막으면 문서가 하나 열린 채 둘째 파일을 열 때 그대로 빠진다. LibreOffice 의 설정(`--nologo`, `ForceFocusAndToFront`)으로는 막지 못한다.
-- 확인하는 법: `QT_LOGGING_RULES=qt.qpa.input.methods=true WAYLAND_DEBUG=1` 로 띄운다. 마지막 `wl_keyboard.enter` 뒤에 `text_input` 의 `enable` 이 안 나가면 이것이다. 코어 하나로 묶은 컨테이너에서는 거의 늘 난다 (`CPUSET=0 tools/rootfs/libreoffice-ext-test.sh`).
+- 확인하는 법: `QT_LOGGING_RULES=qt.qpa.input.methods=true WAYLAND_DEBUG=1` 로 띄운다. 마지막 `wl_keyboard.enter` 뒤에 `text_input` 의 `enable` 이 안 나가면 이것이다. 코어 하나로 묶은 컨테이너에서는 거의 늘 난다. 훅의 시험은 `tools/hook-build/test/qt-focus-test.sh`.
 
 <a id="f-171"></a>
 ### F-171. 앱 메뉴를 열고 바로 한글을 치면 첫 글자만 영문으로 들어간다 ("rㅏ나다")
@@ -592,7 +593,7 @@
 - 검색칸이 없는 위 막대의 창에서는 첫 글자부터 0.5초 안에 친 글자가 버려지고, 그다음부터는 키 그대로 간다.
 - **바탕화면에서 바로 치면 뜨는 KRunner 는 그대로 첫 글자가 영문이다.** 첫 글자가 들어가기 전에는 KRunner 가 뜰지 알 길이 없다. KRunner 를 먼저 띄우고 치면 된다.
 - 쓰지 않은 길: 영문으로 들어간 글자를 나중에 지우고 한글로 바꾸기. 입력란의 글이 친 글자와 같다는 것만으로는 그 키가 넣은 글인지 알 수 없다. Kate 에서 글이 `s` 뿐인 줄에 커서를 두고 파일 메뉴의 `s` 를 누르면 그 줄이 `ㄴ` 으로 저장됐다.
-- 시험: `tools/rootfs/desktop-ext-test.sh menu-hangul` (진짜 메뉴와 Kate), `DesktopTextTest`, `tools/ci/pocketop-ime-test.py`.
+- 시험: `tools/rootfs/menu-hangul-test.sh` (진짜 메뉴와 Kate), `DesktopTextTest`, `tools/ci/pocketop-ime-test.py`.
 
 <a id="f-162"></a>
 ### F-162. 폰 터미널에서 마우스를 움직이면 셸에 화살표 키가 들어간다

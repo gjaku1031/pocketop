@@ -47,7 +47,7 @@ D2Coding 과 Pretendard 는 글꼴 이름을 예약해 두었다(Reserved Font N
 
 | 경로 | 출처 | 라이선스 | 판정 |
 |---|---|---|---|
-| `android/app/src/main/res/drawable/ic_launcher_*.xml` | 이 앱을 위해 만든 벡터 그림 | GPL-3.0 (우리 것) | 그대로. 공개 직전에 아이콘을 다시 정한다 |
+| `android/app/src/main/res/drawable/ic_launcher_*.xml` | 이 앱을 위해 만든 벡터 그림 | GPL-3.0 (우리 것) | 그대로 |
 | `docs/images/` | 시험 폰에서 직접 찍은 화면. `play-protect-*` 에는 안드로이드의 경고 창이 보인다 | 우리 화면은 GPL-3.0 | 줄이고 잘랐다. APK 에 들지 않는다 |
 | 타일·머리줄 아이콘 | 위 OpenMono Nerd 의 글리프 | 위와 같음 | 그대로 |
 | `.../ui/Palette.java`, `.../settings/TermTheme.java` 의 색 값 | Catppuccin, Dracula, Solarized, Gruvbox | 넷 다 상류 저장소가 MIT (Gruvbox 는 README 에 MIT/X11) | 그대로 |
@@ -129,7 +129,6 @@ Bannerlator 는 [The412Banner/Bannerlator](https://github.com/The412Banner/Banne
 | 우리가 고쳐 지은 `libkwin6` 6.6.7 (`+droiddeck1+pocketop1`) | 이 저장소의 Release `kwin-6.6.7-1`. 우분투 소스 패키지 + 위의 DroidDeck 패치 + KDE 의 커밋 5b20548dcb8e. 짓는 법은 `tools/kwin-build/build.sh`, 대응 소스(`.dsc`·`.orig.tar.xz`·`.debian.tar.xz`)는 같은 Release ([ADR-0084](adr/0084-fixed-kwin-package.md)) | GPL-2.0-or-later 등 (`/usr/share/doc/libkwin6/copyright`) | 고침 |
 | 영상 해독 부품 `video-decode-3` (VA-API 드라이버와 데몬) | 이 저장소의 Release `video-decode-3`. 우리가 고쳐 지은 것이다: Mesa [mesa-for-android-container](https://github.com/n2ray/mesa-for-android-container) `b84f02a4` + [xdesk](https://github.com/n2ray/xdesk) `722218a1` 의 `linux/hwvideo/mesa-patches` 33개, [termux-va](https://github.com/n2ray/termux-va) `faf10039`(원본은 [lfdevs](https://github.com/lfdevs/termux-va)). 짓는 법과 우리 고침은 `tools/video-decode-build/`, 대응 소스(`video-decode-source.tar.xz`)는 같은 Release ([ADR-0085](adr/0085-guest-video-decode.md)). 켠 사람만 받는다 | GPL-3.0-or-later (다리·데몬), GPL-3.0 (xdesk 의 고침), Mesa 는 MIT 등. zip 안 `LICENSES/`, `NOTICE` | 고침 |
 | DD-Turnip v1.8.0 | Droid-Deck/Drivers | GPL-3.0 과 Mesa 의 MIT 등 (zip 안 `LICENSES/`, `NOTICE`) | 그대로 |
-| herdr | herdrdev/herdr 의 릴리스. 예전 판이 준비한 우분투는 앱이 최신 것을 받는다. 이것을 고정해 받던 확장 ssh 는 #216 에서 저장소를 떠났다 | Apache-2.0 | 그대로 |
 | Hangover 11.16 과 FEX 2612.1 (데스크탑과 함께 까는 Wine) | Hangover 는 [AndreRH/hangover](https://github.com/AndreRH/hangover) 의 Release, FEX 는 Hangover 에 든 것 대신 [FEX 공식 PPA](https://launchpad.net/~fex-emu/+archive/ubuntu/fex) 의 `fex-emu-wine` deb 하나. 둘 다 sha256 고정 (`guest/rootfs/usr/local/sbin/pocketop-wine-install`). Hangover 는 폰에서 디버그 정보와 개발 파일만 빼고 다시 묶어 깐다. FEX 는 그대로. PPA 는 새 판이 오면 옛 deb 를 치우고 30일 뒤 지운다. 이 저장소의 Release 에는 올리지 않으므로, 그 뒤 PPA 에서 받지 못하면 Hangover 에 든 FEX 를 쓴다 | Wine·Hangover LGPL-2.1-or-later, FEX·Box64 MIT | 그대로 (우리가 싣지도 다시 나누지도 않음) |
 
 ### 데스크탑 팩의 자산
@@ -159,7 +158,7 @@ Bannerlator 는 [The412Banner/Bannerlator](https://github.com/The412Banner/Banne
 | | | `oxygen-sounds` | LGPL-3.0-or-later | 그대로 |
 | | | `sound-theme-freedesktop` | CC-BY-3.0·CC-BY-SA-3.0·GPL-2 | 그대로 |
 | | | `sound-icons`, `alsa-utils`, `timgm6mb-soundfont` | GPL-2 계열 | 그대로 |
-| 프로그램 | `firefox` | Mozilla 가 만든 패키지 | MPL-2.0 | 들이지 않는다 (결정 106: 팩에서 풀린 파일을 걷는다) |
+| 프로그램 | `firefox` | Mozilla 가 만든 패키지 | MPL-2.0 | 들이지 않는다 (결정 112: 팩에서 풀린 파일을 걷는다) |
 
 풀지 않는 파일의 목록은 `DesktopPack.java` 의 `EXCLUDED` 다. 팩의 판을 올리면 이 표를 다시 확인한다.
 

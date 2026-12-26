@@ -25,7 +25,7 @@ Chromium 계열은 `--no-sandbox` 로 뜨면 창 위에 지원되지 않는 명�
 
 ## snap 은 돌지 않는다
 
-게스트에는 systemd 가 없고 우분투가 앱 안의 chroot 로 돈다. snap 은 snapd 데몬(systemd 로 뜬다)과 squashfs 묶음 붙이기가 있어야 해서 게스트에서 돌지 않는다. 그래서 데스크탑을 깔 때 snapd 를 빼고 다시 들어오지 않게 apt 에 막아 둔다 (결정 104, `removed_apps.py`).
+게스트에는 systemd 가 없다. 우분투는 chroot 도 proot 도 없이 앱 안의 보통 프로세스로 돌고, 경로는 훅이 바꿔 준다 ([ADR-0003](adr/0003-proot-free-guest.md)). snap 은 snapd 데몬(systemd 로 뜬다)과 squashfs 묶음 붙이기가 있어야 해서 게스트에서 돌지 않는다. 그래서 데스크탑을 깔 때 snapd 를 빼고 다시 들어오지 않게 apt 에 막아 둔다 (결정 104, `removed_apps.py`).
 
 - 우분투의 `firefox`·`chromium-browser` 같은 꾸러미는 snap 으로 옮겨 가는 빈 꾸러미라 깔리지 않는다. 만든 곳의 apt 저장소나 `.deb` 로 깐다 (예: Google 의 Chrome `.deb`, Mozilla 의 apt 저장소).
 - Flatpak 은 따로 확인하지 않았다.
