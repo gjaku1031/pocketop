@@ -93,6 +93,11 @@ class WirelessAutoOffTest {
         assertFalse(no.contains("끔."), no);
     }
 
+    @Test void 앞_판이_약한_근거로_남긴_표시는_읽지_않는다() {
+        // 0.7.1 까지 이 이름으로 남겼다: 올라온 폰에서 스스로 끄기가 다시 돌게
+        assertFalse(WirelessAutoOff.KILLS.equals("wirelessAutoOffKills"));
+    }
+
     @Test void 쓰지_않기로_했거나_끝나는_중이면_켜지_않는다() {
         assertTrue(WirelessAutoOff.mayTurnOn(true, false));
         assertFalse(WirelessAutoOff.mayTurnOn(false, false), "사람이 방금 끈 것을 되돌리지 않는다");

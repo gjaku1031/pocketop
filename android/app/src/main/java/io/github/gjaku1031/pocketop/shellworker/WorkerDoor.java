@@ -33,6 +33,8 @@ public final class WorkerDoor {
     static final String LEGACY_HELLO = "POCKETOPWORK1";
     /** 앱의 서명 키를 쓰지 못해 닿지 못했을 때의 까닭: 상주가 죽었는지 모른다 */
     public static final String NO_KEY = "앱의 서명 키를 쓰지 못함";
+    /** 그 포트에서 듣는 것이 없을 때의 까닭: 상주 프로세스가 없다는 확실한 근거다. 닿지 못한 다른 까닭(끊김·시한)은 살아 있어도 난다 */
+    public static final String GONE = "닿지 못함 (듣는 것이 없음)";
     /** 앱이 상주에게 묻지도 않았을 때의 까닭의 앞말 ({@code ShellWorker.refusal}): 상주가 죽었다는 뜻이 아니다 */
     static final String WITHHELD = "맡기지 않음";
     /** 횟수를 넘었을 때의 까닭 */
@@ -233,8 +235,9 @@ public final class WorkerDoor {
             // 붙었고(누군가 듣는다) 확인 전에 시한: 상주가 앞 연결의 일을 하는 중이다. 확인 뒤의 시한은 위 call 이 따로 다룬다.
             // 붙기 자체의 시한은 닿지 않은 것이다
             return joined ? new Reply(true, 0, "", BUSY) : Reply.unreached("붙기 시한");
+        } catch (java.net.ConnectException e) {
+            return Reply.unreached(GONE);   // 상주가 죽어 포트가 닫혔다
         } catch (IOException | RuntimeException e) {
-            // 상주가 죽어 포트가 닫혔다(ConnectException) 등
             return Reply.unreached("닿지 못함 (" + e.getClass().getSimpleName() + ")");
         }
     }

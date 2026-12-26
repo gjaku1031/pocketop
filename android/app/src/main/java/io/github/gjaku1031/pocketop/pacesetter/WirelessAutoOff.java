@@ -30,9 +30,9 @@ import java.util.concurrent.Executors;
  * <li>조건 ({@link #blocker}): 설정이 켜져 있고, 이 폰에서 끄면 상주가 죽는다는 표시가 없고, USB 디버깅이 <b>확실히</b> 켜져 있고(꺼져 있으면 adbd 가
  *     내려가 상주가 죽을 수 있다. 안드로이드 17 은 값을 가릴 수 있어, 모르면 끄지 않는다: ADR-0076), 무선 디버깅이 켜져 있고, 페어링 중이 아니고, 사람이 방금 켜지 않았고,
  *     쓰는 상주가 다 답하고({@link Host#residentMissing}: 띄우는 중이면 아직 답하지 않는다), 설정 권한이 있다.</li>
- * <li>끈 뒤 두 번 일꾼 상주에게 묻는다 ({@link WirelessOffCheck}). 답이 없으면 이 폰에 표시({@value #KILLS})를 남기고
+ * <li>끈 뒤 두 번 일꾼 상주에게 묻는다 ({@link WirelessOffCheck}). 듣는 것이 없으면 조금 뒤 한 번 더 물어, 그래도 없으면 이 폰에 표시({@value #KILLS})를 남기고
  *     무선 디버깅을 다시 켜고 상주를 다시 띄운다. 그 뒤로는 스스로 끄지 않는다. 머리줄에 알린다. 바쁨·횟수 넘김은 산 것으로 보고,
- *     앱의 서명 키를 못 써 물어보지 못하면 다음 확인을 기다린다 (끝까지 모르면 표시 없이 되돌린다). 설정을 다시 켜면 표시를 지운다.</li>
+ *     물어보지 못했거나 답이 끊기면 다음 확인을 기다린다 (끝까지 모르면 표시 없이 되돌린다). 설정을 다시 켜면 표시를 지운다.</li>
  * <li>사람이 '무선 디버깅' 스위치를 끄거나 Pocketop 이 끝나면 확인도, 다시 띄우려던 것도 거둔다 ({@link #useChanged}, {@link #stopForQuit}): 그 뒤로는 앱이 켜지 않는다.</li>
  * <li>꺼진 동안 상주를 셸로 띄워야 하면({@link #needShell}: 상주가 죽음, 새 APK, 목표 주사율이 바뀜) {@value #VERIFY_MS}ms 뒤 상주를 다시 보고,
  *     하나라도 답하지 않으면 스스로 켠다. USB 디버깅이 꺼져 있거나 모르면 켜지 않는다: 켠 뒤 다시 끌 수 없어, 사람이 끈 것을 되돌리기만 한다. 켜지면 상주를 띄우는 길(무선 디버깅 켜짐을 듣는 쪽)이 돌고, {@value #RELAUNCH_MS}ms 뒤 다시 끌지 본다.
@@ -47,7 +47,12 @@ import java.util.concurrent.Executors;
 public final class WirelessAutoOff {
     static final String TAG = MonitorPacesetter.TAG;
     /** 이 폰에서 무선 디버깅을 끄니 상주가 죽었다 (이 기기의 것: {@link MonitorPacesetter#PREFS}) */
-    static final String KILLS = "wirelessAutoOffKills";
+    static final String KILLS = "wirelessOffKills";
+    /**
+     * 0.7.1 까지의 같은 표시. 답이 한 번 끊기거나 사람이 스위치를 끈 것만으로도 남았고 화면에는 푸는 길이 없었다: 읽지 않고 지운다.
+     * 정말 죽는 폰이면 한 번 더 끄고 되돌린 뒤 새 표시가 남는다
+     */
+    private static final String WEAK_KILLS = "wirelessAutoOffKills";
     /** 상주를 띄운 뒤(또는 떠 있는 것을 본 뒤) 끄기까지, 설정을 켠 뒤 끄기까지 */
     static final long SETTLE_MS = 20_000, SWITCHED_MS = 3_000;
     /** 셸로 띄우지 못했다는 말을 듣고 상주를 다시 보기까지 (그사이 붙는 중인 것이 붙는다), 스스로 켠 뒤 다시 끌지 보기까지 */
@@ -125,6 +130,7 @@ public final class WirelessAutoOff {
         }
         @Override public void later(long ms, Runnable r) { main.postDelayed(r, ms); }
         @Override public boolean mayTurnOn() { return WirelessAutoOff.mayTurnOn(PocketopSettings.wirelessUse(app), ending); }
+        @Override public Known usb() { return WirelessAutoOff.this.usb(); }
         @Override public void restore(boolean kills) { undo(kills); }
         @Override public void log(String line) { Log.i(TAG, "무선 디버깅 스스로 끄기: " + line); }
     });
@@ -217,6 +223,11 @@ public final class WirelessAutoOff {
     public void start() {
         if (started) return;
         started = true;
+        if (prefs().contains(WEAK_KILLS)) {
+            prefs().edit().remove(WEAK_KILLS).apply();
+            Log.i(TAG, "무선 디버깅 스스로 끄기: 앞 판이 남긴 \"끄니 죽음\" 표시를 지움 (근거가 약하다)");
+        }
+        DebugFlags.of(app).watch(DebugFlag.USB, check::usbChanged);
         was = wireless();
         WirelessDebugging.watch(app, () -> {
             Known now = wireless();

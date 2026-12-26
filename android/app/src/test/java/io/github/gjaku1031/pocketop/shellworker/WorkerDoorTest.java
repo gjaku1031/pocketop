@@ -168,6 +168,17 @@ class WorkerDoorTest {
         int closed;
         try (ServerSocket ss = new ServerSocket(0, 1, InetAddress.getLoopbackAddress())) { closed = ss.getLocalPort(); }
         assertFalse(WorkerDoor.call(closed, TestDoorKeys.make().app(), WorkerRequest.of(WorkerVerb.WHO)).reached(), "죽어 아무도 듣지 않음");
+        assertEquals(WorkerDoor.GONE, WorkerDoor.call(closed, TestDoorKeys.make().app(), WorkerRequest.of(WorkerVerb.WHO)).why(), "죽었다는 확실한 근거");
+        // 살아 있는 상주가 확인 중에 끊었다: 닿지 못했지만 죽음의 근거는 아니다
+        try (ServerSocket ss = new ServerSocket(0, 1, InetAddress.getLoopbackAddress())) {
+            java.util.concurrent.CompletableFuture<Void> cut = java.util.concurrent.CompletableFuture.runAsync(() -> {
+                try { ss.accept().close(); } catch (java.io.IOException e) { throw new java.io.UncheckedIOException(e); }
+            });
+            WorkerDoor.Reply r = WorkerDoor.call(ss.getLocalPort(), TestDoorKeys.make().app(), WorkerRequest.of(WorkerVerb.WHO));
+            cut.get(5, java.util.concurrent.TimeUnit.SECONDS);
+            assertFalse(r.reached());
+            assertFalse(WorkerDoor.GONE.equals(r.why()), r.why());
+        }
     }
 
     @Test void 지금_APK_의_상주인지() {
