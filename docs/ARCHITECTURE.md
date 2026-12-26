@@ -42,6 +42,10 @@
 
 **모니터 앱**(`monitorapp/MonitorApps`)은 데스크탑과 문라이트 중 무엇이 앞인지 정한다. 앱마다 다른 일은 `monitorapp/DesktopApp`·`monitorapp/MoonlightApp` 이 한다. Ctrl+Alt+Shift+Q 는 켜져 있는 다음 앱으로 간다. 켜져 있는지는 앱마다 답한다 (`Adapter.switchable`, [ADR-0031](adr/0031-monitor-is-desktop-and-moonlight.md)). 데스크탑을 보일 수 없으면 `monitorapp/MonitorNotice` 가 까닭을 정해 안내 화면을 띄운다. 백업이나 우분투 다시 깔기는 `monitorapp/MonitorApps.hold(까닭)` 으로 데스크탑을 내린다.
 
+**둘째 화면** (`phoneoutput`, 그리기는 `screen.phone.PhoneOutput`, [ADR-0081](adr/0081-phone-as-second-output.md)): 폰 화면을 데스크탑의 둘째 모니터로 쓴다. 한 번이라도 켠 폰에서만 KWin 이 출력 둘로 뜨고, 컴포지터가 둘째 출력의 창을 폰 화면의 레이어에 올린다. 창 배치는 KDE 가, 마우스를 넘기는 일은 앱이 정한다 (`PhoneOutputPointer`). 데스크탑이 내려가거나 모니터가 빠지거나 스트리밍으로 바꾸면 끈다 (`PhoneOutputLife`).
+
+**폰 화면 끄기** (`phonescreen` → 일꾼 상주 → `panel`, [ADR-0080](adr/0080-phone-screen-off.md)): 모니터는 그대로 두고 폰 패널만 끈다. 메인은 창을 어둡게 덮고 언제 켤지 본다 (`PhoneDark`). 패널은 셸 uid 의 지킴이가 끄고, 앱이 죽거나 모니터가 빠지면 스스로 켠다. 상주가 없거나 USB 디버깅이 켜진 것이 확실하지 않으면 어둡게만 한다.
+
 ## 모니터와 주사율
 
 ```
@@ -191,7 +195,7 @@ Wine   2단계 끝에 함께 ─▶ pocketop-wine-install / 이미 데스크탑�
        데스크탑 지우기가 먼저 pocketop-wine-remove 를 부른다
 ```
 
-- `GuestInstall` 은 일을 한 번에 하나씩 돌리는 엔진과 1·2단계다. 이미 깔린 우분투를 이 판에 맞추는 일은 `AfterInstall` 하나씩이다: `DriverAfterInstall`, `KwinAfterInstall`, `WineAfterInstall`. 앱이 뜰 때 이 차례로 보고(`GuestInstall.checksAfterStart`), 다른 일이 돌거나 데스크탑이 떠 있으면 저마다 미룬다. 무엇을 할지는 순수 클래스(`TurnipUpdate`·`KwinUpdate`·`WineFinish`)가 정한다. 안 되는 일은 앱의 판마다 세 번까지 해 본다 (KWin·Wine, `Tries`). 데스크탑을 붙잡는 일은 끝·실패·5분 한도 가운데 먼저 온 것이 푼다 (`DesktopHold`). 셋이 안드로이드에 묻는 것은 `InstallPort` 를 지나므로 이 차례를 폰 없이 시험한다 (`AfterInstallTest`).
+- `GuestInstall` 은 일을 한 번에 하나씩 돌리는 엔진과 1·2단계다. 이미 깔린 우분투를 이 판에 맞추는 일은 `AfterInstall` 하나씩이다: `DriverAfterInstall`, `KwinAfterInstall`, `WineAfterInstall`, `VideoDecodeAfterInstall`. 앱이 뜰 때 이 차례로 보고(`GuestInstall.checksAfterStart`), 다른 일이 돌거나 데스크탑이 떠 있으면 저마다 미룬다. 무엇을 할지는 순수 클래스(`TurnipUpdate`·`KwinUpdate`·`WineFinish`)가 정한다. 안 되는 일은 앱의 판마다 세 번까지 해 본다 (KWin·Wine, `Tries`). 데스크탑을 붙잡는 일은 끝·실패·5분 한도 가운데 먼저 온 것이 푼다 (`DesktopHold`). 넷이 안드로이드에 묻는 것은 `InstallPort` 를 지나므로 이 차례를 폰 없이 시험한다 (`AfterInstallTest`).
 - 어디까지 됐는지는 rootfs 의 표시 파일 `var/lib/pocketop/*` 로 안다 (`GuestState`). 앱이 죽어도 이어서 한다.
 - Wine 은 데스크탑의 일부다 (PRD 결정 116·129, [ADR-0071](adr/0071-wine-one-prefix-and-wrapper.md)). 켜고 끄는 스위치는 없다. 데스크탑을 깔 때 Hangover 와 FEX 를 받아 깔고 `/usr/local/bin/wine` 을 감싸개 `/usr/local/lib/pocketop/wine/wine` 에 잇는다. 데스크탑만 있고 Wine 이 덜 깔린 폰(0.5.x 의 확장이 깐 폰 등)은 앱이 뜰 때 `guest/WineAfterInstall` 이 'Windows 프로그램 준비' 로 마저 깐다 (할지는 `WineFinish`). 그동안 데스크탑은 내린 채다(`DesktopGateOnScreen`). 사람이 `apt remove hangover-wine` 으로 지운 것은 다시 깔지 않는다. 그리기는 GPU(zink)가 기본이고 `POCKETOP_WINE_GPU=0` 이면 CPU 다 ([F-175](FINDINGS.md#f-175)). mimalloc-redirect 는 끈다 ([F-176](FINDINGS.md#f-176)). 윈도우 폴더는 `~/.wine` 하나, 폴더마다 도우미(`tray.py`) 하나. 창이 늦게 뜨는 동안 게스트가 `/run/pocketop/wine-opening/` 에 파일을 두면 앱이 폰 알림으로 보인다 (`wine/AndroidWineOpenings`). 깔렸다는 표시는 `var/lib/pocketop/wine-installed` 지만, 판정은 실제 상태(dpkg 의 Hangover, 감싸개, FEX 의 판)로 한다.
 - 처음 까는 사람에게는 **설치 가이드**(`GuideActivity`, 차례는 `setup/Guide`)가 기기 확인, 권한, 우분투 1단계, DeX 끄기, 자식 프로세스 한도(안드로이드 14 이상은 개발자 옵션의 스위치가 먼저), 무선 디버깅, 데스크탑을 묶어 보인다. 스스로 하는 일은 없고 있는 것을 부른다. 누구에게 뜨는지와 알림을 묻는 때는 [ADR-0043](adr/0043-setup-guide-chains-existing-parts.md), 무선 디버깅과 데스크탑의 순서는 [ADR-0044](adr/0044-setup-guide-wireless-before-desktop.md).
@@ -228,6 +232,8 @@ Wine   2단계 끝에 함께 ─▶ pocketop-wine-install / 이미 데스크탑�
 
 **AppImage** (`pocketop-appimage`, [ADR-0077](adr/0077-appimage-unpacked-once.md)): Dolphin·`xdg-open` 은 파일 형식 `application/x-pocketop-appimage`(`pocketop-appimage.xml`)로 알아보고 `pocketop-appimage.desktop` 을 부른다. 명령 `appimage …` 은 `command/AppImageCommands` → `guest/GuestAppImages` 로 같은 스크립트를 부른다. 묻고(kdialog) → 풀고(`unsquashfs`, `~/.local/share/pocketop/appimages`) → `AppRun` 을 띄운다. 시험은 `tools/rootfs/appimage-test.py`.
 
+**폰 파일** (`phonefiles`, `guest/PhoneBind`, [ADR-0078](adr/0078-phone-files-in-ubuntu.md), 기본 끔): 우분투의 `/sdcard` 를 폰의 저장소로 연다. 게스트에는 늘 가려 두고, 켰을 때 데스크탑·폰 터미널·즐겨찾기에만 보인다. 백업과 설치 스크립트에는 켜져 있어도 가린다. 끄면 앱이 안드로이드의 권한을 내려놓는다. 게스트를 띄우는 자리를 더하면 `PhoneBindTest` 가 묻는다.
+
 **클립보드** (`clip/ClipboardHub`): 폰 클립보드를 가운데 두고 데스크탑과 스트림 PC 를 잇는다. 데스크탑 쪽은 게스트의 클립보드 다리(`pocketop-clip-bridge.py`)가 Pocketop 의 컴포지터와 KWin 사이를 잇고, 지킴이가 띄우고 되살린다 ([F-170](FINDINGS.md#f-170)). 안드로이드는 앞에 있는 앱에게만 클립보드를 읽히므로, 다른 앱이 앞인 채 모니터에서 일하는 동안은 셸의 경주 상주가 듣고 알린다 (`ClipAway`, [ADR-0079](adr/0079-clipboard-watch-while-behind.md)). PC 의 글은 바뀜을 알려 주지 않아, 스트리밍을 떠날 때와 앱이 포커스를 다시 얻을 때 가져온다. 데스크탑의 암호 관리자가 비밀로 표시한 글은 표시째 폰까지 나른다. 클립보드의 글을 로그·파일·보고에 적는 길을 만들지 않는다.
 
 **위젯** (`widget/`, [ADR-0045](adr/0045-widgets-engine-parts-and-layout.md), [ADR-0069](adr/0069-app-features-and-ubuntu-features.md)): 폰 화면 오른쪽 칸과 머리줄 끝의 값. 무엇을 어떤 차례로 보일지는 앱이 정해 둔 구성이다 (`BuiltinWidgets.SIDE`). 설정에서는 오른쪽 칸을 열고 닫기만 한다(`PocketopSettings.SIDE_COLUMN`). 닫으면 그 칸의 위젯은 엔진에 넘어가지 않고, 머리줄에 시계와 배터리가 나오며(`BuiltinWidgets.WITHOUT_SIDE`), 타일 격자가 화면 전체를 쓴다(`TileLayout`, 자리는 `HomeSlots.Area` 의 다른 열쇠).
@@ -245,7 +251,7 @@ BuiltinWidgets.shown(오른쪽 칸) ─▶ PhoneWidgets ─▶ WidgetRows ─▶
 
 ```
 빈칸 누름·제자리에 놓음 (TileGrid.Adder · Mover.onStay) ─▶ FavouriteDesk ─▶ PocketopSettings.FAVOURITES (Favourites) + HomeSlots
-타일 누름 ─▶ FavouriteDesk ─┬ 단축키 ─▶ MonitorApps.strike ─▶ 앞의 모니터 앱 (DesktopApp · ProgramApp · MoonlightApp)
+타일 누름 ─▶ FavouriteDesk ─┬ 단축키 ─▶ MonitorApps.strike ─▶ 앞의 모니터 앱 (DesktopApp · MoonlightApp)
                             ├ PC ─▶ MoonlightStream.select
                             └ 앱 · 명령 ─▶ FavouriteRuns (도는 중, 안 된 까닭) ─▶ AndroidFavouritePort ─▶ 게스트 pocketop-favourite.py
 ```

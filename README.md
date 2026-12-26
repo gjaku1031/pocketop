@@ -4,10 +4,7 @@
 
 Plug a monitor into your Android phone and work on it like a computer: an Ubuntu desktop (KDE Plasma) on the monitor, and the phone becomes the control panel.
 
-<!-- Photo 1: a monitor with the desktop and the phone screen, in one shot -->
-<!-- Video: plug in, the desktop appears, send the keyboard to the monitor -->
-
-<!-- Photo: the phone's home screen in 0.6.0 (to be retaken: the old one showed the market tile) -->
+<!-- To add: a photo of the monitor with the desktop and the phone in one shot, a photo of the home screen, a video (plug in, the desktop appears, send the keyboard to the monitor) -->
 
 **Early days.** It is made by one person and tested on two phones. Expect rough edges, and keep backups of anything you care about.
 
@@ -73,11 +70,16 @@ Pocketop does four things: the desktop (with Wine), notifications, the phone scr
 - **Windows programs.** Wine is part of the desktop and is set up with it. Every Windows program goes into one folder, `~/.wine`, and its shortcuts appear in the KDE menu. x86 programs are translated, so they are slower than on a PC, and some don't work yet ([how to install one](docs/UBUNTU.md#wine-으로-windows-프로그램-깔기), Korean).
 - **The phone is the control panel.** Tiles, a phone terminal, camera, microphone and sound controls, and the place where you allow or refuse risky actions. One key sends the keyboard and mouse to the monitor or to the phone.
 - **High refresh rate.** Some phones lock external monitors to 60 Hz. Pocketop can get 120 Hz or more on the ones where a way is known.
+- **The phone as a second screen.** Drag windows from the desktop onto the phone, and move the mouse across.
+- **Phone screen off.** Turn off only the phone's screen while you work on the monitor. Phones where the app isn't sure it can turn the screen back on are dimmed instead.
+- **Phone files in Ubuntu** (off by default). Open the phone's downloads, photos and documents as `/sdcard`. While it is on, every program in Ubuntu can read and delete them.
+- **AppImage files** open with a double click (arm64 only), and can be added to the KDE menu ([how](docs/UBUNTU.md#appimage-열기), Korean).
+- **Hardware video decoding in Ubuntu** (off by default, Galaxy S24 Ultra only for now). Programs such as Chrome play video with the phone's decoder ([details](docs/UBUNTU.md#영상-해독), Korean).
 - **Game streaming** from a Windows PC running Apollo (Moonlight compatible).
 - **One command line, `pocketop`**, so you, a script or any assistant in the Ubuntu guest can do what the phone screen does: change settings, read logs, open the desktop. `pocketop help` lists everything ([commands](docs/COMMANDS.md), Korean). Each command has a grade: some always work, some need Developer options in Pocketop, and risky ones need your approval on the phone (fingerprint or screen lock). A few things, such as turning on wireless debugging, can only be done on the phone screen.
 - **From another computer.** `pocketop remote open <Host>` opens a tunnel over ssh so a server can call the same commands, with the same grades and a shorter allow list. A notification stays on the phone while it is open ([remote tunnel](docs/REMOTE.md), Korean).
 
-<!-- Photos 2 to 4: the desktop with a few windows, an approval dialog, the phone terminal -->
+<!-- To add: the desktop with a few windows, an approval dialog, the phone terminal -->
 
 What comes next is in the [product requirements](docs/PRD.md) (Korean).
 

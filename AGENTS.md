@@ -2,7 +2,7 @@
 
 폰 한 대로 외부 모니터를 작업용 컴퓨터처럼 쓰는 안드로이드 앱. 글·주석·커밋은 한국어, 식별자·명령·경로는 원문.
 
-- 무엇을 왜 만드는지: [docs/PRD.md](docs/PRD.md) ("결정 N" 은 그 안의 결정 목록). 0.6.0 의 방향은 결정 108~129. 기획서에 없는 번호는 [docs/history/README.md](docs/history/README.md) 에 있다.
+- 무엇을 왜 만드는지: [docs/PRD.md](docs/PRD.md) ("결정 N" 은 그 안의 결정 목록). 0.6.0 의 방향은 결정 108~133, 0.7.0 은 134~140. 기획서에 없는 번호는 [docs/history/README.md](docs/history/README.md) 에 있다.
 - 모든 기능은 명령 `pocketop <묶음> <동작>` 으로 닿는다 ([ADR-0070](docs/adr/0070-command-line-and-grades.md)). 기능을 더하거나 바꾸면 명령과 `docs/FEATURES.md` 의 줄을 같이 고친다. `docs/COMMANDS.md` 는 선언에서 만드는 파일이다: 명령을 고친 뒤 `tools/dev/commands-doc.sh`.
 - 개인 정보는 저장소·이슈·PR 어디에도 적지 않는다. 검사 도구와 쓰는 법: `tools/privacy-check` 의 머리 설명, 지나가도 되는 것은 `tools/privacy-check-allow.txt`.
   시험과 예시에는 문서용 주소(`192.0.2.x`, `example.com`)와 지어낸 이름을 쓴다.
