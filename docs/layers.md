@@ -21,54 +21,14 @@
 방향을 하나로 두면 어느 파일이든 "이것은 아래만 안다" 고 믿고 읽을 수 있다. 위의 일이 꼭 필요하면 **아래가 무엇이 필요한지 인터페이스로 말하고, 위가 그것을 구현해 꽂는다** (의존 뒤집기).
 아래 꼴마다 고치는 법을 하나로 정했다. 새 코드도 이 꼴을 따른다.
 
-**1. 로그 태그·작은 상수를 위에서 빌림** → 제 자리에 둔다. 태그는 글 그대로 (로그는 같다).
-```java
-// 전: input/InputCapture.java
-private static final String TAG = PocketopActivity.TAG;
-// 후
-private static final String TAG = "Pocketop";   // 폰 화면과 같은 태그 (로그 고르기가 이 이름을 본다)
-```
-
-**2. 프로세스에 하나인 것을 `PocketopApp` 캐스트로 꺼냄** → 만드는 데 기능의 것만 쓰면 기능이 스스로 쥔다. 위의 것(서비스·여러 기능을 잇는 일)이 필요하면 기능 쪽에 `Host` 인터페이스를 두고 `PocketopApp` 이 구현한다.
-```java
-// 전: pacesetter/MonitorFeed.java
-public static MonitorFeed of(Context c) { return ((PocketopApp) c.getApplicationContext()).monitor(); }
-// 후: 기능이 쥔다 (PocketopApp 에서는 지운다)
-public static MonitorFeed of(Context c) { return MonitorParts.monitor(c); }
-```
-
-**3. 기능이 조립의 일(서비스 띄우기)을 부름** → 기능 쪽 인터페이스, 앱이 구현.
-```java
-// 전: camera/CameraFeed.java
-io.github.gjaku1031.pocketop.PocketopService.mediaOpening(app);
-// 후: media/MediaHost.java 가 "카메라·마이크를 열기 전에 포그라운드를 다시 걸어 달라" 고 말하고, PocketopApp 이 구현한다
-MediaHost.opening(app);
-```
-
-**4. 포트의 구현이 엉뚱한 층에 있음** → 구현을 그것이 만지는 것의 층으로 옮긴다. 명령이 화면에 닿아야 하면, 명령 쪽에 포트를 두고 **화면이 구현해 꽂는다** (`attach`).
-```java
-// 전: command/PocketopCommands.java 가 화면을 쥔다
-private PocketopActivity activity;   … activity.toast(kind, text);
-// 후: 명령 쪽 포트 command/CommandScreen. 화면 층의 screen/ScreenFeatures 가 구현해 앱이 넘기고, PocketopActivity 는 거기에 attach(this)
-private final CommandScreen phoneScreen;   … phoneScreen.toast(kind, text);
-```
-
-**5. 화면 패키지에 있는 순수 모델을 아래가 씀** → 모델을 그것을 쓰는 가장 아래 패키지로 옮긴다. 뷰를 아래에서 만들어야 하면 위가 만드는 길(공장)을 넘긴다.
-```java
-// 전: session/Session.java → screen.phone.PhoneHeadline (뷰가 없는 머리줄 목록)
-// 후: headline/PhoneHeadline (기능). 폰 화면은 그것을 읽어 그린다
-```
-
-**6. 기반이 기능을 앎** → 기반에서 그 부분을 지우거나(쓰는 곳이 없으면) 기능 패키지로 옮긴다.
-
-**7. 기능끼리 서로 물림** → 한쪽만 남긴다. 둘이 같이 쓰는 작은 조각은 아래 쪽 패키지로 내리고, 거꾸로 알려야 하는 것은 콜백으로 받는다.
-```java
-// 전: guest → backup (백업이 도는지), backup → guest (런타임·tar)
-// 후: guest 는 GuestWork.PROCESS 로 "도는 일" 만 본다. backup 이 그 일을 거기 건다
-```
-셋 이상이 도는 고리도 같다. 가장 밑이어야 할 쪽의 부름을 끊는다: `settings` 는 다른 기능을 부르지 않고, 저장한 글을 푸는 일은 그 기능이 한다 (`favourite.Favourites#of`).
-
-**8. 설정 페이지가 값을 바꿈** → 명령을 지난다 (`command/ScreenCalls`, 설정 화면의 길). 다른 화면(소리 출력, 타일, 즐겨찾기 등)은 명령과 같은 기능 코드를 바로 부른다: 누르는 일에 명령의 허용 창이 생기면 동작이 바뀌어서다 (ADR-0072 결정 2 는 하지 않음). 검사는 둘을 가르지 못하므로 리뷰에서 본다.
+1. **로그 태그·작은 상수를 위에서 빌림** → 제 자리에 둔다. 태그는 글 그대로 (로그는 같다).
+2. **프로세스에 하나인 것을 `PocketopApp` 캐스트로 꺼냄** → 만드는 데 기능의 것만 쓰면 기능이 스스로 쥔다 (`pacesetter/MonitorFeed.of` → `MonitorParts.monitor(c)`). 위의 것(서비스·여러 기능을 잇는 일)이 필요하면 기능 쪽에 `Host` 인터페이스를 두고 `PocketopApp` 이 구현한다.
+3. **기능이 조립의 일(서비스 띄우기)을 부름** → 기능 쪽 인터페이스, 앱이 구현. 카메라는 `PocketopService` 가 아니라 `MediaHost.opening(app)` 을 부른다: "카메라·마이크를 열기 전에 포그라운드를 다시 걸어 달라".
+4. **포트의 구현이 엉뚱한 층에 있음** → 구현을 그것이 만지는 것의 층으로 옮긴다. 명령이 화면에 닿아야 하면 명령 쪽에 포트(`command/CommandScreen`)를 두고 **화면이 구현해 꽂는다**: `screen/ScreenFeatures` 가 구현하고 `PocketopActivity` 는 거기에 `attach(this)`.
+5. **화면 패키지에 있는 순수 모델을 아래가 씀** → 모델을 그것을 쓰는 가장 아래 패키지로 옮긴다 (`headline/PhoneHeadline`). 뷰를 아래에서 만들어야 하면 위가 만드는 길(공장)을 넘긴다.
+6. **기반이 기능을 앎** → 기반에서 그 부분을 지우거나(쓰는 곳이 없으면) 기능 패키지로 옮긴다.
+7. **기능끼리 서로 물림** → 한쪽만 남긴다. 같이 쓰는 작은 조각은 아래 쪽 패키지로 내리고, 거꾸로 알려야 하는 것은 콜백으로 받는다: `guest` 는 `GuestWork.PROCESS` 로 "도는 일" 만 보고, `backup` 이 제 일을 거기 건다. 셋 이상이 도는 고리도 같다. 가장 밑이어야 할 쪽의 부름을 끊는다: `settings` 는 다른 기능을 부르지 않고, 저장한 글을 푸는 일은 그 기능이 한다 (`favourite.Favourites#of`).
+8. **설정 페이지가 값을 바꿈** → 명령을 지난다 (`command/ScreenCalls`). 다른 화면(소리 출력, 타일, 즐겨찾기 등)은 명령과 같은 기능 코드를 바로 부른다: 누르는 일에 명령의 허용 창이 생기면 동작이 바뀌어서다 (ADR-0072 결정 2 는 하지 않음). 검사는 둘을 가르지 못하므로 리뷰에서 본다.
 
 ## 층
 

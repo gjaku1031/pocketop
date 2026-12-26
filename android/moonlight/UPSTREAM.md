@@ -1,6 +1,6 @@
 # 상류에서 가져온 것 (문라이트)
 
-Pocketop 의 문라이트 수신부는 Artemis 코드를 복사해 쓴다 ([ADR-0016](../../docs/adr/0016-moonlight-embedded-artemis-apollo.md), 이슈 #15·#84).
+Pocketop 의 문라이트 수신부는 Artemis 코드를 복사해 쓴다 ([ADR-0016](../../docs/adr/0016-moonlight-embedded-artemis-apollo.md)).
 이 폴더(`android/moonlight/`)는 Gradle 모듈 `:moonlight` 이고, `build.gradle`·`src/main/AndroidManifest.xml`·`src/main/jni/moonlight-core/CMakeLists.txt` 는 Pocketop 이 쓴 것이다.
 Pocketop 쪽 코드(`io.github.gjaku1031.pocketop.moonlight`)는 `android/app/` 에 있다.
 
@@ -14,13 +14,15 @@ Pocketop 쪽 코드(`io.github.gjaku1031.pocketop.moonlight`)는 `android/app/` 
 | [cgutman/enet](https://github.com/cgutman/enet) (moonlight-common-c 의 서브모듈) | `moonlight` | `dc2b340ad5014bdda041b331a118410569475e04` | 2026-11-29 |
 | [sleepybishop/nanors](https://github.com/sleepybishop/nanors) (moonlight-common-c 의 서브모듈, Reed-Solomon FEC) | — | `5438d0e7a3740edd3986b3d844a0988113bfa228` | 2026-11-25 |
 
-가져온 날: moonlight-android 2026-11-27, enet·nanors 2026-12-05 (#363), moonlight-common-c 2026-12-20 (본가 master 로 올림, enet·nanors 서브모듈 commit 은 그대로). 서브모듈은 쓰지 않고 파일을 복사했다 (CI 의 checkout·캐시가 단순해진다).
+가져온 날: moonlight-android 2026-11-27, enet·nanors 2026-12-05, moonlight-common-c 2026-12-20. 서브모듈은 쓰지 않고 파일을 복사했다 (CI 의 checkout·캐시가 단순해진다).
 
-moonlight-common-c 는 Artemis 가 가리키는 갈래가 2025-09 에 멈춰 본가보다 108 커밋 뒤였다 (#363). 그래서 **본가 master 를 바탕으로** 갈래에만 있는 6 커밋(실제 변경은 둘: `84af637` 서버 명령 `LiSendExecServerCmd`·제어 채널 `CTRL_CHANNEL_SERVERCTL`·Apollo 제어 메시지 번호, `c999436` `LiSendEmptyPayload`. 나머지 넷은 본가를 합친 merge)을 손으로 합쳤다 (`git merge` 와 같은 결과, 충돌 둘을 풂: 본가가 없앤 `CTRL_CHANNEL_UTF8` 은 빼고 `CTRL_CHANNEL_SERVERCTL` 은 남김, 본가가 더한 `IDX_DS_ADAPTIVE_TRIGGERS` 자리 표시 앞에 갈래의 세 자리 표시를 둠).
-2026-12-20 에 본가 master `97dd7dd7` 로 올렸다 (`f007641b` 뒤 35 commit). 먼저 옮겨 두었던 두 커밋(`6071963b`·`268247a0`)이 이 안에 들어 있어 따로 얹은 것은 없어졌다. 함께 온 것: 수신 견고성 묶음(RTSP 파서·메시지 검사, 255 넘는 FEC 샤드 거절, 패킷 크기 검사, 0 바이트 소리 패킷 거절, 큰 제어 패킷의 넘침), FEC 로 되살린 영상 패킷의 크기(`632b66ff`), SDP 숫자의 범위 검사(`10f876bf`), 종료 스레드와 다시 연결의 경쟁, 부분 전송 처리, RTP 통계의 받은 바이트 수, 페어링·키 생성 API, 7.1.431 보다 옛 서버(GFE 의 옛 세대) 지원 빼기.
-Artemis 갈래의 두 변경은 다시 합쳤다. 본가가 세대별 패킷 번호 표(`packetTypes[IDX_…]`)를 지워(`cd0f2f6`) 갈래의 번호는 `PTYPE_EXEC_SERVER_CMD`(0x3000)·`PTYPE_SET_CLIPBOARD`(0x3001)·`PTYPE_FILE_TRANSFER_NONCE_REQUEST`(0x3002) 상수로 옮기고, 갈래가 부르던 `sendMessageAndForget` 은 본가에 남은 `sendMessageEnet` 으로 바꿨다 (TCP 제어 스트림을 쓰던 옛 서버가 빠져 둘이 같은 일이다). 본가가 없앤 `CTRL_CHANNEL_UTF8` 은 그대로 빼 두었다.
-본가 `ec96ea0` 이 로그 콜백을 연결 콜백(`CONNECTION_LISTENER_CALLBACKS.logMessage`)에서 `LiSetLoggingCallback` 으로 옮겨, `callbacks.c` 를 본가 moonlight-android `d335c81e` 와 같게 고쳤다 (`MoonBridge.init` 에서 건다).
-본가가 더한 `Pairing.c`(페어링을 common-c 에서 하는 API, libexpat 이 든다)는 가져오지 않았다. Pocketop 의 페어링은 아직 Java `PairingManager` 가 한다 — 본가 moonlight-android 처럼 옮길 때 함께 가져온다.
+**moonlight-common-c 는 본가 master 를 바탕으로 Artemis 갈래의 변경 둘을 손으로 합친 것이다.** 갈래가 2025-09 에 멈춰 본가보다 100 커밋 넘게 뒤였다.
+- 합친 것: `84af637` (서버 명령 `LiSendExecServerCmd`, 제어 채널 `CTRL_CHANNEL_SERVERCTL`, Apollo 제어 메시지 번호)와 `c999436` (`LiSendEmptyPayload`). 갈래에만 있는 나머지 넷은 본가를 합친 merge 다.
+- 부딪친 곳: 본가가 없앤 `CTRL_CHANNEL_UTF8` 은 빼고 `CTRL_CHANNEL_SERVERCTL` 은 남겼다. 본가가 세대별 패킷 번호 표(`packetTypes[IDX_…]`)를 지워(`cd0f2f6`) 갈래의 번호는 `PTYPE_EXEC_SERVER_CMD`(0x3000)·`PTYPE_SET_CLIPBOARD`(0x3001)·`PTYPE_FILE_TRANSFER_NONCE_REQUEST`(0x3002) 상수로 옮겼다. 갈래가 부르던 `sendMessageAndForget` 은 `sendMessageEnet` 으로 바꿨다 (TCP 제어 스트림을 쓰던 옛 서버가 빠져 둘이 같은 일이다).
+- 본가 `97dd7dd7` 부터 7.1.431 보다 옛 서버(GFE 의 옛 세대)는 받지 않는다.
+- 로그 콜백은 `LiSetLoggingCallback` 이다 (본가 `ec96ea0`). `callbacks.c` 를 본가 moonlight-android `d335c81e` 와 같게 고쳤고 `MoonBridge.init` 에서 건다.
+- 시각은 µs 이고(`receiveTimeUs`·`enqueueTimeUs`·`presentationTimeUs`) 시계는 라이브러리가 처음 잰 때부터의 `CLOCK_MONOTONIC_RAW` 다. JNI 다리와 Java 쪽을 본가 moonlight-android `0dc4c4fe` 를 따라 맞췄고, 시계를 옮기는 곳만 다르다 (아래 표의 `callbacks.c`).
+- `Pairing.c`(페어링을 common-c 에서 하는 API, libexpat 이 든다)는 가져오지 않았다. 페어링은 Java `PairingManager` 가 한다. 본가 moonlight-android 처럼 옮길 때 함께 가져온다.
 
 moonlight-android 의 다른 갈래에서 판정만 들여 다시 쓴 것 (파일을 옮기지 않았다. 그 갈래는 디코더를 여러 파일로 나눠 놓아 그대로 옮길 수 없다):
 
@@ -30,14 +32,12 @@ moonlight-android 의 다른 갈래에서 판정만 들여 다시 쓴 것 (파�
 
 Nightjar 와 다르게 한 것: 그 커밋이 바탕으로 둔 1초 감시(2초에 요청, 4초에 flush, 그 뒤 reset)는 우리 디코더에 없어 들이지 않았다 (요청한 키프레임까지 삼키면 전처럼 굳은 채다). 되살아난 뒤 정리는 Nightjar 에서는 스케줄러가 쓰는 디코더 깊이(`decoderDepthBase`)와 지연 기록을 고치지만, 우리에게는 그 둘이 없어 감시의 "디코더 안 장 수" 와 로그에 한다. 같은 커밋의 가상 디스플레이 커서 고침은 들이지 않았다.
 
-본가 common-c 의 시각 API 가 바뀌어(`receiveTimeMs`·`enqueueTimeMs`·`presentationTimeMs` → `…Us`, 시계도 `CLOCK_MONOTONIC` → 라이브러리가 처음 잰 때부터의 `CLOCK_MONOTONIC_RAW`) JNI 다리와 Java 쪽을 함께 맞췄다 (아래 표의 `callbacks.c`·`MoonBridge.java`·`VideoDecoderRenderer.java`·`MediaCodecDecoderRenderer.java`). 본가 moonlight-android 의 같은 일(`0dc4c4fe` "Update moonlight-common-c")을 따랐고, 시계를 옮기는 곳만 다르다.
-
 상류를 살피는 도구는 없다. 판을 올릴 때 위 표의 저장소를 손으로 견준다 (아래 "상류를 따라잡을 때"). `tools/upstream/watch.py` 는 게스트 훅의 상류만 본다.
 
 ## 파일 대응
 
 상류 경로는 moonlight-android 저장소 기준, 여기 경로는 `android/moonlight/` 기준. **고침**인 파일과 Artemis 갈래의 변경을 합친 common-c 파일 넷은 첫 두 줄에 "Pocketop 이 고친 파일" 이라는 머리 주석이 있다 (GPL-3.0 5조). "상태"의 **그대로**는 상류와 바이트가 같다는 뜻이다 (줄 끝 CRLF 도 상류 그대로 — 고칠 때 줄 끝을 바꾸지 않는다).
-고치기 전 원본은 가져온 커밋(`git log --diff-filter=A -- android/moonlight/LICENSE.txt`)에 있어, `git diff <그 커밋> -- android/moonlight/src` 로 Pocketop 이 고친 것만 볼 수 있다. common-c 를 본가로 바꾼 뒤(#363)에는 그 커밋과의 차에 상류 변경도 섞인다: Pocketop 이 고친 곳은 `Pocketop:` 주석으로 찾는다.
+고치기 전 원본은 가져온 커밋(`git log --diff-filter=A -- android/moonlight/LICENSE.txt`)에 있어, `git diff <그 커밋> -- android/moonlight/src` 로 Pocketop 이 고친 것만 볼 수 있다. common-c 는 그 뒤 본가로 바꿔 상류 변경도 섞인다: Pocketop 이 고친 곳은 `Pocketop:` 주석으로 찾는다.
 
 ### Java (`app/src/main/java/com/limelight/` → `src/main/java/com/limelight/`)
 
@@ -66,9 +66,9 @@ Nightjar 와 다르게 한 것: 그 커밋이 바탕으로 둔 1초 감시(2초�
 
 가져오지 않은 것 가운데 위 파일이 쓰던 것: `BuildConfig`, `R`(문자열 리소스), `utils/Stereo3DRenderer`, `utils/DeviceUtils`. 쓰던 자리는 `Pocketop:` 주석으로 표시했다.
 상류에 알려 둘 만한 것(고치지 않고 피해 간다): `NvConnection.startApp` 은 이름만 든 `NvApp` 을 목록에서 찾아 놓고도 `launchNotRunningApp` 에서 처음의 빈 `NvApp`(ID 0, UUID 빈 값)으로 launch 한다. 상류 화면은 늘 ID 를 가진 `NvApp` 을 넘겨 드러나지 않는다. Pocketop 도 앱 목록에서 고른 `NvApp` 을 넘긴다 (`AndroidStreamEngine.pickApp`).
-입력(#85)에서 가져오지 않고 Pocketop 이 쓴 것: 상류 `Game.java` 의 키·마우스 처리(잡기, 수식키, 단축키)와 `binding/input/capture/*`·`touch/*`·`evdev/*` — Pocketop 은 폰 Activity 의 포인터 캡처와 `KeyRoute` 를 쓴다 (`io.github.gjaku1031.pocketop.moonlight.StreamInput`).
-소리(#86)에서 가져오지 않은 것: 상류 화면의 소리 설정(서라운드 5.1·7.1, 오디오 효과 `enableAudioFx`). Pocketop 은 스테레오만 요청하고 효과는 끈다 (`AndroidStreamEngine`·`StreamAudio`).
-아직 가져오지 않은 것(뒤 이슈): `binding/input/ControllerHandler`(#86 게임패드), mDNS·`ComputerManagerService`(#88).
+입력에서 가져오지 않고 Pocketop 이 쓴 것: 상류 `Game.java` 의 키·마우스 처리(잡기, 수식키, 단축키)와 `binding/input/capture/*`·`touch/*`·`evdev/*` — Pocketop 은 폰 Activity 의 포인터 캡처와 `KeyRoute` 를 쓴다 (`io.github.gjaku1031.pocketop.moonlight.StreamInput`).
+소리에서 가져오지 않은 것: 상류 화면의 소리 설정(서라운드 5.1·7.1, 오디오 효과 `enableAudioFx`). Pocketop 은 스테레오만 요청하고 효과는 끈다 (`AndroidStreamEngine`·`StreamAudio`).
+아직 가져오지 않은 것: `binding/input/ControllerHandler`(게임패드), mDNS·`ComputerManagerService`.
 
 #### 디코더에서 고친 것 (`MediaCodecDecoderRenderer.java`)
 
@@ -99,7 +99,7 @@ Nightjar 와 다르게 한 것: 그 커밋이 바탕으로 둔 1초 감시(2초�
 |---|---|---|
 | (없음) | `pocketop_network.c` | Pocketop 이 씀 (#64): 스트림 소켓을 한 망에 묶는다. common-c·enet 의 `socket()` 을 링커의 `--wrap=socket` 으로 여기로 돌린다. 상류 파일은 고치지 않는다. 시험은 `src/test/native/pocketop_network_test.c` |
 | `simplejni.c`, `minisdl.c`, `minisdl.h`, `controller_type.h`, `controller_list.h`, `usb_ids.h`, `Build.txt` | 같음 | 그대로 |
-| `callbacks.c` | 같음 | **고침**: 스트림 PC 가 프레임에 찍은 시각(`decodeUnit->presentationTimeUs` 를 ms 로)을 `PocketopPcFrameTimeMs` 에 두고 `MediaCodecDecoderRenderer.pocketopPcFrameTimeMs()` 로 읽게 한다 (#135 프레임 흐름 기록. 상류는 이 값을 Java 로 넘기지 않는다). common-c 의 `receiveTimeUs`·`enqueueTimeUs` 를 `CLOCK_MONOTONIC`(System.nanoTime 의 시계) µs 로 옮겨 넘긴다 (`PocketopMonotonicUs`, #363: 자체 페이서·프레임 흐름 기록이 System.nanoTime 과 견준다. 본가 moonlight-android 는 Java 에서 uptime 과의 차를 한 번만 잡는다). 로그 콜백을 `LiSetLoggingCallback` 으로 (본가 common-c `ec96ea0` 을 따라, 본가 moonlight-android `d335c81e` 와 같은 줄) |
+| `callbacks.c` | 같음 | **고침**: 스트림 PC 가 프레임에 찍은 시각(`decodeUnit->presentationTimeUs` 를 ms 로)을 `PocketopPcFrameTimeMs` 에 두고 `MediaCodecDecoderRenderer.pocketopPcFrameTimeMs()` 로 읽게 한다 (프레임 흐름 기록. 상류는 이 값을 Java 로 넘기지 않는다). common-c 의 `receiveTimeUs`·`enqueueTimeUs` 를 `CLOCK_MONOTONIC`(System.nanoTime 의 시계) µs 로 옮겨 넘긴다 (`PocketopMonotonicUs`: 자체 페이서·프레임 흐름 기록이 System.nanoTime 과 견준다. 본가 moonlight-android 는 Java 에서 uptime 과의 차를 한 번만 잡는다). 로그 콜백을 `LiSetLoggingCallback` 으로 (본가 common-c `ec96ea0` 을 따라, 본가 moonlight-android `d335c81e` 와 같은 줄) |
 | (없음) | `pocketop_stats.c` | Pocketop 이 씀 (#65): 키프레임 요청 수와 되살린 패킷 수를 Java 로 넘긴다 |
 | `moonlight-common-c/src/*.c`, `*.h` (`RecorderCallbacks.c` 제외: `LC_DEBUG_RECORD_MODE` 전용, 상류 빌드 목록에도 없음. `Pairing.c` 제외: 위 "어디서 왔나") | 같음 | 본가 그대로. `ControlStream.c`·`Input.h`·`Limelight-internal.h`·`Limelight.h` 는 본가 + Artemis 갈래 변경. `ControlStream.c` 에는 Pocketop 이 키프레임 요청을 세는 `PocketopIdrFrameRequests` 세 줄을 더했다 (#65) (위 "어디서 왔나") |
 | `moonlight-common-c/nanors/rs.c`, `rs.h`, `LICENSE`, `nanors/deps/obl/oblas_common.*`, `oblas_lite.*`, `gf2_8_tables.h`, `gf2_8_affine_mat.h` | 같음 (본가 common-c 의 `nanors` 서브모듈 기준) | 그대로 (빌드하는 것만: 시험·벤치·16비트 변형은 뺐다). 본가가 지운 `reedsolomon/` 자리 |
@@ -107,7 +107,7 @@ Nightjar 와 다르게 한 것: 그 커밋이 바탕으로 둔 1초 감시(2초�
 | `moonlight-common-c/LICENSE.txt` | 같음 | 그대로 (본가) |
 | `openssl/include/openssl/*.h`, `openssl/<ABI>/libssl.a`, `libcrypto.a` | `openssl/build.sh` | 가져오지 않음 (#9). 상류는 지원이 끝난 1.1.1q 를 미리 빌드해 두었다. Pocketop 은 3.5.10(LTS, 2030-04-08 까지)의 공식 소스를 받아 libcrypto 만 짓는다. common-c 는 AES-GCM·AES-CBC·난수만 쓰고 libssl 은 쓰지 않는다 |
 | `libopus/include/*.h`, `libopus/arm64-v8a/libopus.a` | 같음 | 그대로 (미리 빌드된 opus 1.5.2, arm64-v8a 만) |
-| `Android.mk`, `Application.mk`, `openssl/Android.mk`, `libopus/Android.mk` | `CMakeLists.txt` | Pocketop 이 CMake 로 다시 씀 (소스 목록·플래그는 상류 `Android.mk` 와 같게, OpenSSL 만 다르다. common-c 의 nanors 는 본가 moonlight-android 의 `Android.mk`(`0dc4c4fe`) 대로, `VideoFormats.c` 는 그 Android.mk(common-c `874ac95` 기준)에 없어 common-c `b4ee1ce` 에서 생긴 것을 Pocketop 이 더함, #363) |
+| `Android.mk`, `Application.mk`, `openssl/Android.mk`, `libopus/Android.mk` | `CMakeLists.txt` | Pocketop 이 CMake 로 다시 씀 (소스 목록·플래그는 상류 `Android.mk` 와 같게, OpenSSL 만 다르다. common-c 의 nanors 는 본가 moonlight-android 의 `Android.mk`(`0dc4c4fe`) 대로, `VideoFormats.c` 는 그 Android.mk(common-c `874ac95` 기준)에 없어 common-c `b4ee1ce` 에서 생긴 것을 Pocketop 이 더함) |
 
 상류의 미리 빌드된 정적 라이브러리(여기서는 opus 만 쓴다)는 [cgutman/moonlight-mobile-deps](https://github.com/cgutman/moonlight-mobile-deps) 에서 만든 것이다 (`Build.txt`).
 
@@ -127,7 +127,7 @@ Nightjar 와 다르게 한 것: 그 커밋이 바탕으로 둔 1초 감시(2초�
 ## 상류를 따라잡을 때
 
 1. 상류를 스크래치 폴더에 받는다: `git clone --recurse-submodules -b moonlight-noir https://github.com/ClassicOldSong/moonlight-android`.
-   common-c 는 본가를 받고(`git clone --recurse-submodules https://github.com/moonlight-stream/moonlight-common-c`), Artemis 갈래를 remote 로 더해 그 master 를 합친 결과를 쓴다 (갈래에만 있는 변경이 살아 있게, #363).
+   common-c 는 본가를 받고(`git clone --recurse-submodules https://github.com/moonlight-stream/moonlight-common-c`), Artemis 갈래를 remote 로 더해 그 master 를 합친 결과를 쓴다 (갈래에만 있는 변경이 살아 있게).
 2. 위 표의 커밋과 새 커밋 사이를 본다: `git diff <표의 커밋>..HEAD -- <상류 경로>` (enet·nanors 는 common-c 의 서브모듈 안에서).
 3. **그대로**인 파일은 덮어쓴다. **고침**인 파일은 상류 diff 를 손으로 옮긴다 — 고친 곳은 `Pocketop:` 주석으로 찾는다 (`grep -rn "Pocketop:" android/moonlight/src`).
 4. 이 문서의 커밋·날짜·상태를 고친다.

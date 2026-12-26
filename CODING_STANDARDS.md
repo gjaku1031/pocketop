@@ -53,18 +53,25 @@ public int changeMouseSpeed(int step) {
 **스트리밍**
 - 언제 붙고 끊는지는 `MoonlightStream`, 기기와 상류 코드를 부르는 일은 `AndroidStreamEngine` 에 둔다. 앞의 것은 안드로이드 클래스를 쓰지 않아 단위 시험이 돈다.
 
-**사용자에게 보이는 글**
-- 예외 원문이나 도구의 stderr 를 화면에 내지 않는다. `FailureText.of` 로 무엇이 안 됐고 무엇을 하면 되는지 쓴다. 원문은 로그에 남긴다.
-
-- 터미널 글은 영어만 (PRD 결정 128): 명령의 답은 화면 밖 입구(`command/Exchange`)가 `Texts.inTerminal` 안에서 만들어 영어 벌이 나간다. 그 안에서 폰 화면에 띄울 글(허용 창·`Call.secret` 창·알림)은 `Texts.onPhone` 으로 감싸 폰의 언어로 만든다. 명령 몸통에서 새 폰 화면 글을 만들면 리뷰에서 이것을 본다. 게스트 스크립트는 터미널에만 찍으면 영어만. 앱이 돌리는 설치 스크립트는 `POCKETOP_LANG` 만 보고(`LANG` 은 보지 않는다), 한국어면 한 줄에 두 언어(`한국어 U+001F 영어`)를 낸다: `guest/GuestInstall` 이 단계·로그 줄을 쥐었다가 꺼내는 스레드에 맞는 쪽을 준다 (폰의 설치 화면은 한국어, `pocketop ubuntu …` 의 진행·실패 줄은 영어). 실패 까닭처럼 오래 쥐는 글은 글이 아니라 `ShownText`·Supplier 로 쥔다. 터미널 모드는 스레드마다라 메인 스레드·일꾼으로 넘기면 따라가지 않는다: 답 글을 메인 스레드에서 엮으면 `onMainText`(= `Texts.carry`)로, 화면을 바꾸는 일은 `onMain`(폰의 언어)으로 가르고, 화면 일의 안 된 까닭은 글 대신 글을 만드는 것(Supplier)으로 돌려 부른 스레드에서 꺼낸다. 예약한 일(`Jobs`)의 제목·진행·끝도 Supplier 로 넘겨 두 언어로 남긴다. 시험 `TerminalAnswersTest` 가 모든 명령을 화면 밖 입구로 불러 한글이 섞이면 실패한다.
-- 화면 글은 [docs/WRITING.md](docs/WRITING.md) 를 따른다: 라벨·상태는 명사형, 오류·확인만 합니다체 한 문장, 해요체·오지랖 없이. CI 의 `tools/ci/writing-check.py` 가 말투와 조사를 보고, 장황한지는 리뷰에서 본다.
-
 **폰 전체에 하나뿐인 이름**
 - 셸 폴더(`/data/local/tmp`)의 파일과 abstract 소켓은 앱마다 나뉘지 않는다. 이름을 `pocketop-` 으로 시작한다. 이전 앱이 제 이름으로 시작하는 이름을 쓰고, 한 폰에 둘이 같이 깔릴 수 있다. 시험은 `PhoneWideNamesTest`.
 
 **바깥에서 온 것**
 - 상한 때문에 입력을 잘랐으면 처리한 데까지만 기준점을 옮기고, 남은 수를 로그에 적는다.
 - `/tmp` 처럼 여럿이 쓰는 곳의 폴더는 링크가 아니고 내 것인지 확인한 뒤 0700 으로 쓴다.
+
+## 사용자에게 보이는 글
+
+- Java 에 박지 않는다. `res/values/strings.xml`(영어)과 `res/values-ko/strings.xml`(한국어)에 같은 이름으로 넣고 `Texts.get(R.string.이름)` 으로 꺼낸다. 로그는 한국어 그대로. 검사: `tools/ci/hangul-check.py`.
+- 말투와 용어는 [docs/WRITING.md](docs/WRITING.md). `tools/ci/writing-check.py` 가 말투와 조사를 보고, 장황한지는 리뷰에서 본다.
+- 예외 원문이나 도구의 stderr 를 화면에 내지 않는다. `FailureText.of` 로 무엇이 안 됐고 무엇을 하면 되는지 쓴다. 원문은 로그에 남긴다.
+
+**터미널 글은 영어만** (PRD 결정 128). `pocketop` 명령의 답·도움말·오류와 게스트 스크립트가 터미널에 찍는 글은 언어 설정과 상관없이 영어다. 폰 화면의 글(허용 창·비밀값 창·알림·홈, 설치 단계)은 폰의 언어다. 가름은 "터미널에 찍히는가".
+- 명령의 답은 화면 밖 입구(`command/Exchange`)가 `Texts.inTerminal` 안에서 만든다. 그 안에서 폰 화면에 띄울 글(허용 창·`Call.secret` 창·알림)은 `Texts.onPhone` 으로 감싼다. 명령 몸통에서 새 폰 화면 글을 만들면 리뷰에서 이것을 본다.
+- 터미널 모드는 스레드마다라 메인 스레드·일꾼으로 넘기면 따라가지 않는다. 답 글을 메인 스레드에서 엮으면 `onMainText`(= `Texts.carry`), 화면을 바꾸는 일은 `onMain`(폰의 언어)이다. 화면 일의 안 된 까닭은 글 대신 글을 만드는 것(Supplier)으로 돌려 부른 스레드에서 꺼낸다.
+- 오래 쥐는 글(실패 까닭, 예약한 일 `Jobs` 의 제목·진행·끝)은 글이 아니라 `ShownText`·Supplier 로 쥐어 두 언어로 남긴다.
+- 게스트 스크립트(`guest/`)의 글은 `t "한국어" "English"` 로 둘 다 준다. 터미널에만 찍는 스크립트는 늘 영어를 낸다. 앱이 돌리는 설치 스크립트는 `POCKETOP_LANG` 만 보고(`LANG` 은 보지 않는다), 한국어면 한 줄에 두 언어(`한국어 U+001F 영어`)를 낸다: `guest/GuestInstall` 이 그 줄을 쥐었다가 폰의 설치 화면에는 한국어, `pocketop ubuntu …` 의 진행·실패 줄에는 영어를 준다. 검사: `tools/ci/guest-hangul-check.py`.
+- 시험 `TerminalAnswersTest` 가 모든 명령을 화면 밖 입구로 불러 한글이 섞이면 실패한다.
 
 ## 임시방편
 
