@@ -55,8 +55,8 @@ final class PhoneWidgets {
     private final Map<String, Consumer<WidgetEngine.Shown>> views = new HashMap<>();
     private List<Widget> placed = List.of();
     private Runnable beforeOff = () -> { };
-    /** 폰 화면이 보인다 ({@link #start}~{@link #stop}): 알림 목록의 '몇 분 전' 을 그동안만 고친다 */
-    private boolean running;
+    /** 알림 목록의 '몇 분 전' 고치기: 폰 화면이 보이는 동안만 ({@link #start}~{@link #stop}) */
+    private final MinuteRedraw minute;
     private final Consumer<String> changed = key -> { if (key.equals(PocketopSettings.SIDE_COLUMN)) arrange(); };
 
     PhoneWidgets(PocketopActivity act, Session session) {
@@ -71,6 +71,11 @@ final class PhoneWidgets {
         top = new LinearLayout(act);
         top.setGravity(Gravity.CENTER_VERTICAL);
         sources = WidgetSources.of(act, session);
+        Handler h = new Handler(Looper.getMainLooper());
+        minute = new MinuteRedraw(new MinuteRedraw.Later() {
+            @Override public void post(Runnable r, long ms) { h.postDelayed(r, ms); }
+            @Override public void drop(Runnable r) { h.removeCallbacks(r); }
+        });
         engine = new WidgetEngine(sources.all(), s -> {
             Consumer<WidgetEngine.Shown> v = views.get(s.widget().id());
             if (v != null) v.accept(s);
@@ -80,14 +85,14 @@ final class PhoneWidgets {
 
     /** 폰 화면이 보인다. 안 보이는 동안 열고 닫은 칸도 여기서 따라간다 */
     void start() {
-        running = true;
+        minute.start();
         SettingEffects.of(act).addObserver(changed);
         arrange();
         engine.start();
     }
 
     void stop() {
-        running = false;
+        minute.stop();
         SettingEffects.of(act).removeObserver(changed);
         engine.stop();
     }
@@ -117,6 +122,7 @@ final class PhoneWidgets {
         List<Widget> now = BuiltinWidgets.shown(shown);
         if (now.equals(placed)) return;
         placed = now;
+        minute.clear();   // 앞의 알림 목록은 버린다
         List<Widget> right = shown ? now : List.of(), head = shown ? List.of() : now;
         views.clear();
         column.removeAllViews();
@@ -166,10 +172,9 @@ final class PhoneWidgets {
     private View alerts(Widget w) {
         LinearLayout list = new LinearLayout(act);
         list.setOrientation(LinearLayout.VERTICAL);
-        Handler h = new Handler(Looper.getMainLooper());
         Runnable[] draw = {null};
         draw[0] = () -> {
-            h.removeCallbacks(draw[0]);
+            minute.clear();
             list.removeAllViews();
             SideAlerts all = SideAlerts.get();
             List<SideAlerts.Row> rows = all.rows();
@@ -185,7 +190,7 @@ final class PhoneWidgets {
                 lp.setMargins(0, 4, 0, 4);
                 list.addView(alertRow(all, r, now), lp);
             }
-            if (running) h.postDelayed(draw[0], 60_000 - now % 60_000 + 50);
+            minute.next(now, draw[0]);
         };
         views.put(w.id(), s -> draw[0].run());
         draw[0].run();
