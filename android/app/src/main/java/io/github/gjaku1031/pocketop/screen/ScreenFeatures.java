@@ -337,7 +337,7 @@ public final class ScreenFeatures implements CommandScreen, MonitorCommands.Port
     // ================= 카메라·마이크·소리 =================
     @Override public List<String[]> cameras() {
         List<String[]> out = new ArrayList<>();
-        for (io.github.gjaku1031.pocketop.camera.CameraList.Entry e : io.github.gjaku1031.pocketop.camera.CameraChoice.entries(app)) out.add(new String[]{e.key, e.label});
+        for (io.github.gjaku1031.pocketop.camera.CameraList.Entry e : io.github.gjaku1031.pocketop.camera.CameraChoice.entries(app)) out.add(new String[]{e.key, e.label, e.cam == null ? "" : e.cam.id});
         return out;
     }
 
@@ -348,7 +348,7 @@ public final class ScreenFeatures implements CommandScreen, MonitorCommands.Port
 
     @Override public List<String[]> mics() {
         List<String[]> out = new ArrayList<>();
-        for (io.github.gjaku1031.pocketop.media.MicChoice.Entry e : io.github.gjaku1031.pocketop.media.Mic.entries(app)) out.add(new String[]{e.key, e.label});
+        for (io.github.gjaku1031.pocketop.media.MicChoice.Entry e : io.github.gjaku1031.pocketop.media.Mic.entries(app)) out.add(new String[]{e.key, e.label, e.dev == null ? "" : String.valueOf(e.dev.id)});
         return out;
     }
 

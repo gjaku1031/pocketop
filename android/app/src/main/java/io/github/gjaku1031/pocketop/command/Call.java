@@ -65,6 +65,8 @@ public final class Call {
     public final Command command;
     public final JSONObject args;
     private final Io io;
+    /** 확인({@link Command#check})이 고른 것. 허용 창의 글과 몸통이 같은 것을 본다 */
+    private Object kept;
 
     /**
      * 부름 하나를 만든다. {@link Commands#run} 이 인자를 확인하기 전에 만든다.
@@ -76,7 +78,21 @@ public final class Call {
     public Call(Command command, JSONObject args, Io io) { this.command = command; this.args = args; this.io = io; }
 
     /** 같은 입구·같은 폰으로 인자만 바꾼 부름 (허용 창에 다듬은 인자를 보일 때, {@link Commands}) */
-    Call withArgs(JSONObject other) { return new Call(command, other, io); }
+    Call withArgs(JSONObject other) {
+        Call c = new Call(command, other, io);
+        c.kept = kept;
+        return c;
+    }
+
+    /**
+     * 확인에서 고른 것을 적어 둔다: 사람이 허용 창에서 본 바로 그것을 몸통이 쓰게 (허용을 기다리는 동안 목록이 바뀐다)
+     *
+     * @param o 고른 것
+     */
+    void keep(Object o) { kept = o; }
+
+    /** @return {@link #keep} 이 적은 것, 없으면 null */
+    Object kept() { return kept; }
 
     /**
      * 글 인자를 앞뒤 빈칸을 떼고 꺼낸다.

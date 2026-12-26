@@ -5,6 +5,7 @@ import io.github.gjaku1031.pocketop.settings.PocketopSettings;
 import io.github.gjaku1031.pocketop.text.Texts;
 
 import java.util.List;
+import java.util.function.Supplier;
 
 /**
  * 카메라·마이크·소리 명령 (ADR-0070 결정 2·5). 카메라와 마이크의 "켜기" 는 게스트에 폰의 카메라·마이크를 붙이는 스위치다:
@@ -20,11 +21,11 @@ import java.util.List;
 public final class MediaCommands {
     /** 장치 목록과 소리. 운영은 {@code ScreenFeatures} */
     public interface Port {
-        /** @return 게스트 웹캠으로 낼 수 있는 카메라: 줄마다 {열쇠, 이름}. 맨 끝은 끄기({@code off}) */
+        /** @return 게스트 웹캠으로 낼 수 있는 카메라: 줄마다 {열쇠, 이름, 카메라 id}. 맨 끝은 끄기({@code off}, id 는 빈 글) */
         List<String[]> cameras();
         /** @return 카메라를 지금 쓰는 프로그램 한 줄, 쓰지 않으면 null */
         String cameraUser();
-        /** @return 게스트 'Pocketop 마이크' 로 낼 수 있는 입력 장치: 줄마다 {열쇠, 이름}. 맨 끝은 무음({@code mute}) */
+        /** @return 게스트 'Pocketop 마이크' 로 낼 수 있는 입력 장치: 줄마다 {열쇠, 이름, 장치 id}. 맨 끝은 무음({@code mute}, id 는 빈 글) */
         List<String[]> mics();
         /** @return 마이크를 지금 쓰는 프로그램 한 줄, 쓰지 않으면 null */
         String micUser();
@@ -74,10 +75,10 @@ public final class MediaCommands {
                 .desc(Texts.get(R.string.cmd_camera_on_desc))
                 .optStr("camera", Texts.get(R.string.cmd_camera_arg))
                 .dangerous()
-                .warn(call -> Texts.get(R.string.cmd_camera_on_warn, call.str("camera").isEmpty() ? "front" : call.str("camera")))
+                .warn(call -> warning(R.string.cmd_camera_on_warn, call))
                 .inTurn()
-                .check(call -> pick(port.cameras(), call.str("camera"), "front", CAMERA_OFF) == null ? Texts.get(R.string.cmd_no_device, call.str("camera")) : null)
-                .body(call -> choose(settings, PocketopSettings.CAMERA_FACING, pick(port.cameras(), call.str("camera"), "front", CAMERA_OFF), port.cameras())));
+                .check(call -> find(call, "camera", port::cameras, "front", CAMERA_OFF))
+                .body(call -> turnOn(call, settings, PocketopSettings.CAMERA_FACING, port::cameras)));
         cs.add(Command.of("camera_off", Texts.get(R.string.cmd_camera_off_title)).fromServer().grade(Grade.DEVELOPER)
                 .desc(Texts.get(R.string.cmd_camera_off_desc))
                 .inTurn()
@@ -89,10 +90,10 @@ public final class MediaCommands {
                 .desc(Texts.get(R.string.cmd_mic_on_desc))
                 .optStr("device", Texts.get(R.string.cmd_mic_arg))
                 .dangerous()
-                .warn(call -> Texts.get(R.string.cmd_mic_on_warn, call.str("device").isEmpty() ? "builtin" : call.str("device")))
+                .warn(call -> warning(R.string.cmd_mic_on_warn, call))
                 .inTurn()
-                .check(call -> pick(port.mics(), call.str("device"), "builtin", MIC_OFF) == null ? Texts.get(R.string.cmd_no_device, call.str("device")) : null)
-                .body(call -> choose(settings, PocketopSettings.MIC_DEVICE, pick(port.mics(), call.str("device"), "builtin", MIC_OFF), port.mics())));
+                .check(call -> find(call, "device", port::mics, "builtin", MIC_OFF))
+                .body(call -> turnOn(call, settings, PocketopSettings.MIC_DEVICE, port::mics)));
         cs.add(Command.of("mic_off", Texts.get(R.string.cmd_mic_off_title)).fromServer().grade(Grade.DEVELOPER)
                 .desc(Texts.get(R.string.cmd_mic_off_desc))
                 .inTurn()
@@ -154,6 +155,36 @@ public final class MediaCommands {
         if (t.endsWith("%")) t = t.substring(0, t.length() - 1);
         if (t.matches("\\d{1,3}") && Integer.parseInt(t) <= 100) return Integer.parseInt(t);
         throw new Call.BadArgs(Texts.get(R.string.cmd_audio_volume_bad, text));
+    }
+
+    /**
+     * 켤 장치를 지금 목록에서 찾아 부름에 적어 둔다. 이름은 허용 창에 보이고 뒤에 다시 견주므로 폰의 언어로 읽는다.
+     *
+     * @return 없는 장치면 그 까닭, 찾았으면 null
+     */
+    private static String find(Call call, String param, Supplier<List<String[]>> list, String def, String off) {
+        List<String[]> now = Texts.onPhone(list::get);
+        String key = pick(now, call.str(param), def, off);
+        for (String[] e : now) {
+            if (!e[0].equals(key)) continue;
+            call.keep(e);
+            return null;
+        }
+        return Texts.get(R.string.cmd_no_device, call.str(param).isEmpty() ? def : call.str(param));
+    }
+
+    /** 허용 창의 글: 켤 장치의 이름과 열쇠. 블루투스 장치의 이름은 남이 짓는 글이라 인자처럼 다듬는다 */
+    private static String warning(int text, Call call) {
+        String[] e = (String[]) call.kept();
+        return Texts.get(text, Commands.shown(e[1]), Commands.shown(e[0]));
+    }
+
+    /** 허용한 바로 그 장치가 지금도 있으면 켠다. 기다리는 동안 빠졌거나 같은 열쇠의 다른 장치가 되었으면 아무것도 바꾸지 않는다 */
+    private static Reply turnOn(Call call, SettingsCommands.Port settings, String key, Supplier<List<String[]>> list) {
+        String[] allowed = (String[]) call.kept();
+        for (String[] e : Texts.onPhone(list::get))
+            if (java.util.Arrays.equals(e, allowed)) return choose(settings, key, allowed[0], list.get());
+        return Reply.fail(Texts.get(R.string.cmd_device_changed, allowed[0]));
     }
 
     /**

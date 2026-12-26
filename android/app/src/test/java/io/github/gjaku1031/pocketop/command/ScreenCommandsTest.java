@@ -59,10 +59,13 @@ class ScreenCommandsTest {
         @Override public String phoneScreenState() { return "폰 화면"; }
     };
 
+    List<String[]> cameras = List.of(new String[]{"front", "전면", "1"}, new String[]{"back", "후면", "0"}, new String[]{"off", "끄기", ""});
+    List<String[]> mics = List.of(new String[]{"builtin", "폰", "4"}, new String[]{"7:Buds", "Buds", "19"}, new String[]{"mute", "무음", ""});
+
     final MediaCommands.Port media = new MediaCommands.Port() {
-        @Override public List<String[]> cameras() { return List.of(new String[]{"front", "전면"}, new String[]{"back", "후면"}, new String[]{"off", "끄기"}); }
+        @Override public List<String[]> cameras() { return cameras; }
         @Override public String cameraUser() { return null; }
-        @Override public List<String[]> mics() { return List.of(new String[]{"builtin", "폰"}, new String[]{"7:Buds", "Buds"}, new String[]{"mute", "무음"}); }
+        @Override public List<String[]> mics() { return mics; }
         @Override public String micUser() { return "parecord"; }
         @Override public List<String[]> outputs() { return List.of(new String[]{"auto", "자동", "on"}, new String[]{"usb", "USB", "off"}); }
         @Override public String useOutput(String key) { did.add("output " + key); return null; }
@@ -267,10 +270,53 @@ class ScreenCommandsTest {
         phone.allow = false;
         assertEquals(Exit.DENIED, run(Entrance.GUEST, "camera", "on", "back").reply().exit);
         assertTrue(did.isEmpty(), did.toString());
-        assertTrue(phone.asked.get(0).contains("camera = \"back\""), phone.asked.toString());
+        assertTrue(phone.asked.get(0).contains("camera = \"후면\" [\"back\"]"), phone.asked.toString());
         phone.allow = true;
         assertEquals(Exit.OK, run(Entrance.GUEST, "camera", "on", "2").reply().exit);
         assertEquals(List.of("store cameraFacing=back", "applied cameraFacing"), did);
+    }
+
+    /** 허용을 기다리는 동안 목록이 바뀌는 까닭마다: 번호가 다른 장치를 가리킴·빠짐·같은 열쇠의 다른 장치 */
+    @Test void 허용한_바로_그_장치가_아니면_켜지_않는다() {
+        phone.allow = true;
+        for (String arg : new String[]{"2", "usb"}) {
+            for (List<String[]> later : List.of(
+                    List.of(new String[]{"front", "전면", "1"}, new String[]{"back", "후면", "0"}, new String[]{"off", "끄기", ""}),
+                    List.of(new String[]{"front", "전면", "1"}, new String[]{"usb", "USB 카메라", "101"}, new String[]{"off", "끄기", ""}))) {
+                cameras = List.of(new String[]{"front", "전면", "1"}, new String[]{"usb", "USB 카메라", "100"}, new String[]{"off", "끄기", ""});
+                phone.whileApproving = () -> cameras = later;
+                Reply r = run(Entrance.GUEST, "camera", "on", arg).reply();
+                assertEquals(Exit.FAILED, r.exit, r.text);
+                assertTrue(r.text.contains("usb"), r.text);
+            }
+        }
+        phone.whileApproving = () -> mics = List.of(new String[]{"builtin", "폰", "4"}, new String[]{"mute", "무음", ""});
+        assertEquals(Exit.FAILED, run(Entrance.GUEST, "mic", "on", "7:Buds").reply().exit);
+        assertTrue(did.isEmpty(), did.toString());
+    }
+
+    @Test void 허용한_장치가_목록에서_자리만_옮겼으면_그_장치를_켠다() {
+        phone.allow = true;
+        phone.whileApproving = () -> mics = List.of(new String[]{"builtin", "폰", "4"}, new String[]{"3:새것", "새것", "20"}, new String[]{"7:Buds", "Buds", "19"}, new String[]{"mute", "무음", ""});
+        assertEquals(Exit.OK, run(Entrance.GUEST, "mic", "on", "2").reply().exit);
+        assertTrue(phone.asked.get(0).contains("\"Buds\" [\"7:Buds\"]"), phone.asked.toString());
+        assertEquals(List.of("store micDevice=7:Buds", "applied micDevice"), did);
+    }
+
+    @Test void 기본_장치도_목록에_없으면_묻지_않는다() {
+        phone.allow = true;
+        cameras = List.<String[]>of(new String[]{"off", "끄기", ""});
+        Reply r = run(Entrance.GUEST, "camera", "on").reply();
+        assertEquals(Exit.FAILED, r.exit);
+        assertTrue(r.text.contains("front"), r.text);
+        assertTrue(phone.asked.isEmpty(), phone.asked.toString());
+    }
+
+    @Test void 장치_이름의_줄바꿈은_허용_창에서_보이는_꼴이_된다() {
+        phone.allow = true;
+        mics = List.of(new String[]{"7:a\n\nb", "a\n\nb", "19"}, new String[]{"mute", "무음", ""});
+        assertEquals(Exit.OK, run(Entrance.GUEST, "mic", "on", "1").reply().exit);
+        assertTrue(phone.asked.get(0).contains("\"a\\n\\nb\""), phone.asked.toString());
     }
 
     @Test void 켜기는_끄는_값과_없는_장치를_묻기_전에_거절한다() {

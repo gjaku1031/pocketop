@@ -1522,6 +1522,7 @@
     <!-- 폰 화면의 기능에 닿는 명령 (ADR-0070 결정 2, command/*Commands) -->
     <string name="cmd_no_screen">Open Pocketop on the phone once, then call this again</string>
     <string name="cmd_no_tile">No such tile: %1$s (see pocketop tile list)</string>
+    <string name="cmd_device_changed">Not turned on: %1$s was removed or replaced while waiting for your answer on the phone. Check the list in the status command and try again.</string>
     <string name="cmd_no_device">No such device: %1$s (see the list in the status command)</string>
     <string name="cmd_no_pc">No such PC: %1$s (see pocketop stream status)</string>
     <string name="cmd_desktop_open_title">Open the desktop</string>
@@ -1677,8 +1678,8 @@
     <string name="cmd_shot_done_full">Saved the whole screen: %1$s</string>
     <string name="cmd_shot_done_app">Saved Pocketop’s window only: %1$s (no shell: %2$s)</string>
     <string name="cmd_shot_warn">screen = %1$s\npath = %2$s\n\nWhat is on that screen is captured as it is: with shell access the whole screen (other apps, the streamed PC screen), otherwise only the Pocketop window. The folder %3$s is kept out of the gallery</string>
-    <string name="cmd_camera_on_warn">camera = %1$s\n\nUntil you turn it off, any program in Ubuntu can record with this camera (turn off: pocketop camera off)</string>
-    <string name="cmd_mic_on_warn">device = %1$s\n\nUntil you turn it off, any program in Ubuntu can record with this microphone (turn off: pocketop mic off)</string>
+    <string name="cmd_camera_on_warn">camera = %1$s [%2$s]\n\nUntil you turn it off, any program in Ubuntu can record with this camera (turn off: pocketop camera off)</string>
+    <string name="cmd_mic_on_warn">device = %1$s [%2$s]\n\nUntil you turn it off, any program in Ubuntu can record with this microphone (turn off: pocketop mic off)</string>
     <string name="cmd_input_key_title">Send a key</string>
     <string name="cmd_input_key_desc">Press and release one key. By default it goes through Pocketop’s input path for external keyboards (Hangul composition, key routing, shortcuts) to the desktop or the phone terminal. With real, it takes the real keyboard path, sent into Android with the phone’s shell (wireless debugging, approval on the phone), and only while Pocketop is in front. Keys are never sent to the game streaming PC or to dialogs on the monitor.</string>
     <string name="cmd_input_key_arg">Key name (a–z, 0–9, f1–f12, enter, space, tab, backspace, escape, up, left, ctrl, shift, alt, meta and so on)</string>

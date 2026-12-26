@@ -1522,6 +1522,7 @@
     <!-- 폰 화면의 기능에 닿는 명령 (ADR-0070 결정 2, command/*Commands) -->
     <string name="cmd_no_screen">폰에서 Pocketop 화면을 한 번 연 뒤 다시 호출할 것</string>
     <string name="cmd_no_tile">그런 타일 없음: %1$s (pocketop tile list로 확인)</string>
+    <string name="cmd_device_changed">켜지 않음: 폰에서 허용을 기다리는 동안 %1$s 장치가 빠졌거나 바뀌었습니다. 상태 명령의 목록을 확인하고 다시 하십시오.</string>
     <string name="cmd_no_device">그런 장치 없음: %1$s (상태 명령의 목록으로 확인)</string>
     <string name="cmd_no_pc">그런 PC 없음: %1$s (pocketop stream status로 확인)</string>
     <string name="cmd_desktop_open_title">데스크톱 열기</string>
@@ -1677,8 +1678,8 @@
     <string name="cmd_shot_done_full">화면 전체 저장: %1$s</string>
     <string name="cmd_shot_done_app">Pocketop 창만 저장: %1$s (셸 없음: %2$s)</string>
     <string name="cmd_shot_warn">screen = %1$s\npath = %2$s\n\n그 화면에 보이는 것이 그대로 찍힘: 셸 권한이 있으면 화면 전체(다른 앱·스트리밍 PC 화면), 없으면 Pocketop 창만. 갤러리에 잡히지 않는 폴더에 저장: %3$s</string>
-    <string name="cmd_camera_on_warn">camera = %1$s\n\n끌 때까지 우분투의 어떤 프로그램이든 이 카메라로 찍을 수 있음 (끄기: pocketop camera off)</string>
-    <string name="cmd_mic_on_warn">device = %1$s\n\n끌 때까지 우분투의 어떤 프로그램이든 이 마이크로 녹음할 수 있음 (끄기: pocketop mic off)</string>
+    <string name="cmd_camera_on_warn">camera = %1$s [%2$s]\n\n끌 때까지 우분투의 어떤 프로그램이든 이 카메라로 찍을 수 있음 (끄기: pocketop camera off)</string>
+    <string name="cmd_mic_on_warn">device = %1$s [%2$s]\n\n끌 때까지 우분투의 어떤 프로그램이든 이 마이크로 녹음할 수 있음 (끄기: pocketop mic off)</string>
     <string name="cmd_input_key_title">키 넣기</string>
     <string name="cmd_input_key_desc">키 하나를 누르고 뗀다. 기본은 바깥 키보드의 키가 지나는 Pocketop의 입력 입구(한글 조합·키 갈래·단축키)를 타고 데스크톱이나 폰 터미널로 간다. real을 주면 폰의 셸로 안드로이드에 넣는 진짜 키보드의 길이고(무선 디버깅, 폰에서 허용), Pocketop이 앞에 있을 때만 넣는다. 게임 스트리밍 PC와 모니터의 창으로는 넣지 않는다.</string>
     <string name="cmd_input_key_arg">키 이름 (a~z, 0~9, f1~f12, enter, space, tab, backspace, escape, up, left, ctrl, shift, alt, meta 등)</string>

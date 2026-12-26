@@ -19,7 +19,15 @@ final class Fakes {
         volatile char[] secret;
         final List<String> asked = new ArrayList<>();
 
-        @Override public synchronized boolean approve(String title, String message) { asked.add("approve " + title + " | " + message); return allow; }
+        /** 허용을 묻는 동안 할 일 (한 번): 사람이 답하기 전에 바깥이 바뀌는 때 */
+        volatile Runnable whileApproving;
+
+        @Override public synchronized boolean approve(String title, String message) {
+            asked.add("approve " + title + " | " + message);
+            Runnable r = whileApproving;
+            if (r != null) { whileApproving = null; r.run(); }
+            return allow;
+        }
         /** 비밀값을 묻는 동안 할 일 (사람이 답하기 전에 다른 부름이 오는 때) */
         volatile Runnable whileAsking;
 
