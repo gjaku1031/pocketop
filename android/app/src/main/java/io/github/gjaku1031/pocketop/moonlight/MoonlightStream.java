@@ -13,6 +13,7 @@ import java.util.function.Supplier;
  * 문라이트 스트림: 스트림 PC 와의 페어링·연결·끊기와, 모니터 Surface 를 빌려 쓰는 순서를 정한다.
  * 세션({@code Session})이 하나 가지고 Activity·Presentation 보다 오래 산다. 화면 쪽은 Surface 가 생기고 사라진 것만 알린다:
  * Surface 가 사라져도(Activity 가 다시 만들어짐, 모니터가 잠깐 빠짐) 연결은 그대로 두고, 새 Surface 가 오면 디코더만 다시 붙인다.
+ * 5분({@link #MONITOR_WAIT_MS}) 안에 오지 않으면 사용자가 끊은 것처럼 끊는다: 소리·데이터·PC 의 화면 보내기가 끝없이 이어지지 않게.
  * <p>
  * 규칙: 모니터 앱이 문라이트가 되면({@link #enter}) 마지막 스트림 PC 에 붙고, 다른 모니터 앱으로 가면({@link #leave})
  * 연결만 끊는다. PC 세션(Apollo 의 실행 중인 앱·가상 디스플레이)은 남아서 돌아오면 resume 으로 다시 붙는다.
@@ -238,6 +239,12 @@ public final class MoonlightStream {
          */
         long elapsedMs();
         /**
+         * ms 동안 폰이 깊이 잠들지 않게 한다: {@link #later} 는 폰이 잠든 동안 멈춘다. 앞에 건 것은 이것으로 바뀐다
+         *
+         * @param ms 깨워 둘 시간 (ms). 0 이면 그만둔다 (그 앞에 시킨 연결 멈추기가 끝난 뒤에 놓는다)
+         */
+        void stayAwake(long ms);
+        /**
          * 모바일 데이터가 켜져 있는지: 와이파이 쉼 글이 "모바일 데이터 끄기" 를 권하므로 켜져 있을 때만 알린다.
          * 운영은 TelephonyManager.isDataEnabled, 못 읽으면 설정 mobile_data. 그것도 모르면 null (알리지 않는다)
          *
@@ -413,6 +420,12 @@ public final class MoonlightStream {
     /** 연결되어 있기를 바란다: Surface 가 오면 붙는다. 사용자가 끊었거나 연결이 실패하면 false */
     private boolean wanted;
     private Object surface;
+    /** 스트리밍 중에 모니터가 빠졌을 때 연결을 두는 시간 (사용자가 정한 5분). 화면 글 moon_monitor_gone 의 수와 같다 */
+    static final long MONITOR_WAIT_MS = 5 * 60_000;
+    /** 연결을 둔 채 모니터를 기다리기 시작한 시각 ({@link Engine#elapsedMs}). 기다리지 않으면 0 */
+    private long monitorGoneAt;
+    /** 모니터를 기다릴 때마다 오르는 번호: 앞의 기다림이 건 시계는 번호가 달라 버려진다 */
+    private int monitorWait;
     private int width, height;
     /** 지금 Surface 가 올라간 모니터와 해상도를 가르는 글 ({@link #surfaceReady}). 모르면 null */
     private String monitorWho;
@@ -687,6 +700,9 @@ public final class MoonlightStream {
         this.height = height;
         boolean swapped = s != surface;
         if (swapped) {
+            // 시계가 늦게 돌아 아직 끊지 않았어도 5분이 넘었으면 이어 가지 않는다
+            if (monitorGoneAt != 0 && engine.elapsedMs() - monitorGoneAt >= MONITOR_WAIT_MS) monitorNeverCame();
+            stopMonitorWait();
             surface = s;
             engine.setSurface(s, (float) monitorHz());
         }
@@ -728,7 +744,8 @@ public final class MoonlightStream {
     }
 
     /**
-     * 그 Surface 가 사라졌다. 연결은 끊지 않는다
+     * 그 Surface 가 사라졌다. 연결은 {@link #MONITOR_WAIT_MS} 동안 둔다. 연결은 Surface 가 있어야 시작하므로, 모니터 없이 이어지는
+     * 연결은 모두 여기를 지난다 (맺는 중에 빠진 것도)
      *
      * @param s 사라진 Surface (지금 것이 아니면 아무 일 없다)
      */
@@ -736,7 +753,35 @@ public final class MoonlightStream {
         if (s != surface) return;
         surface = null;
         engine.setSurface(null, 0);
+        if (state == State.CONNECTING || state == State.STREAMING) waitForMonitor();
         changed();
+    }
+
+    /** 모니터가 다시 오기를 기다린다. 그동안 폰을 깨워 둔다: 잠들면 시계가 멈춰 5분이 지켜지지 않는다 */
+    private void waitForMonitor() {
+        int mine = ++monitorWait;
+        monitorGoneAt = engine.elapsedMs();
+        engine.stayAwake(MONITOR_WAIT_MS);
+        engine.later(MONITOR_WAIT_MS, () -> {
+            if (mine != monitorWait) return;
+            monitorNeverCame();
+            changed();
+        });
+    }
+
+    /** 모니터가 왔거나 연결이 끝났다 */
+    private void stopMonitorWait() {
+        if (monitorGoneAt == 0) return;
+        monitorGoneAt = 0;
+        monitorWait++;
+        engine.stayAwake(0);
+    }
+
+    /** 5분 동안 모니터가 오지 않았다: {@link #disconnect} 와 같은 길로 끊고 (PC 세션은 남는다) 까닭을 보인다 */
+    private void monitorNeverCame() {
+        engine.log("모니터 없이 " + MONITOR_WAIT_MS / 60_000 + "분이 지나 스트리밍을 끊는다");
+        wanted = false;
+        dropAfterClipboard(() -> Texts.get(R.string.moon_monitor_gone));
     }
 
     // ================= 명령 =================
@@ -1297,6 +1342,7 @@ public final class MoonlightStream {
     private void ended(String why) {
         generation++;
         input.ended();
+        stopMonitorWait();
         wanted = false;
         state = State.IDLE;
         say(why);
@@ -1322,6 +1368,7 @@ public final class MoonlightStream {
             generation++;
             input.stopping();
             engine.disconnect();
+            stopMonitorWait();
             state = State.IDLE;
         }
         if (state == State.IDLE) say(newMessage);

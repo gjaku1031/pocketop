@@ -9,6 +9,7 @@
 - 수신부를 앱 안에 넣는다. 화면은 Presentation 의 SurfaceView, 입력은 폰 Activity 의 포인터 캡처, 조작은 폰 화면이다.
 - 바탕은 Artemis(`ClassicOldSong/moonlight-android`)다. moonlight-common-c, MediaCodec 디코더, NvHTTP, 키 변환 표, 오디오, 게임패드만 `android/moonlight` 에 복사하고 상류 커밋을 적는다. 키·마우스를 잡고 보내는 순서는 우리가 쓴다 (`StreamInput`).
 - 스트림 PC 는 Windows + Apollo 로 맞춰 시험한다 (글 클립보드, 모니터 해상도에 맞는 가상 화면).
+- **모니터를 뽑으면 5분 동안 연결을 둔다** (2026-12-26). 그 안에 다시 꽂으면 디코더만 다시 붙어 이어지고, 넘으면 '끊기' 와 같은 길로 끊는다. PC 세션은 남는다. 소리만 듣던 것도 같이 끝난다. 설정은 두지 않는다. 기다리는 동안 wake lock 을 잡아, 폰이 잠들어 시계가 멈추지 않게 한다.
 - MediaCodec 이 SurfaceView 의 Surface 로 바로 디코딩한다. 복사가 없어 [0009](0009-frames-to-monitor.md) 의 zero-copy 길은 쓰지 않는다.
 
 ## 자체 페이서의 규칙 (`FramePacer`)

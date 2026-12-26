@@ -201,6 +201,10 @@ public final class FakeStreamEngine implements MoonlightStream.Engine, Moonlight
 
     @Override public void later(long ms, Runnable r) { pending.put(new long[]{now + ms * 1_000_000L, seq++}, r); }
 
+    /** 폰을 깨워 두라고 한 시간 (ms). 0 이면 잠들어도 된다 */
+    public long awakeMs;
+    @Override public void stayAwake(long ms) { awakeMs = ms; }
+
     @Override public long nowNs() { return now; }
 
     /** 모바일 데이터 켬/끔 (#305). null = 모름 */

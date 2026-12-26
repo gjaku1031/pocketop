@@ -195,6 +195,10 @@ public final class AndroidStreamEngine implements MoonlightStream.Engine {
     /** 키 변환 표. 처음 키를 보낼 때 만든다 (메인 스레드) */
     private StreamKeys keys;
     private WifiManager.WifiLock lowLatencyLock;
+    /** {@link #stayAwake} 가 잡은 것. 없으면 null (메인 스레드) */
+    private PowerManager.WakeLock awake;
+    /** {@link #stayAwake} 의 시간이 다 된 뒤 연결을 멈추는 일까지 깨어 있을 여유 (PC 클립보드 가져오기 2초 + 네이티브 멈추기) */
+    private static final long AWAKE_SLACK_MS = 10_000;
 
     /**
      * 안드로이드 쪽 스트림 엔진을 만든다. 프로세스에 하나다.
@@ -702,6 +706,18 @@ public final class AndroidStreamEngine implements MoonlightStream.Engine {
     }
 
     @Override public void later(long ms, Runnable r) { main.postDelayed(r, ms); }
+
+    // 놓는 것은 늘 여기를 지나고(스트림의 stopMonitorWait), 못 지나도 시간이 다 되면 저절로 풀린다
+    @Override public void stayAwake(long ms) {
+        PowerManager.WakeLock old = awake;
+        awake = null;
+        if (ms > 0) {
+            awake = app.getSystemService(PowerManager.class).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "pocketop:stream-no-monitor");
+            awake.setReferenceCounted(false);
+            awake.acquire(ms + AWAKE_SLACK_MS);
+        }
+        if (old != null) onWorker("깨움 잠금 놓기", old::release);   // 앞에 선 연결 멈추기가 끝난 뒤에
+    }
 
     @Override public long nowNs() { return System.nanoTime(); }
 

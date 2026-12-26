@@ -144,6 +144,7 @@
     <string name="moon_connecting_to">Connecting to %1$s</string>
     <string name="moon_connecting_stage">Connecting to %1$s: %2$s</string>
     <string name="moon_disconnected">Disconnected (the PC session keeps running)</string>
+    <string name="moon_monitor_gone">Disconnected: no monitor for 5 minutes (the PC session keeps running)</string>
     <string name="moon_ending_session">Ending the PC session on %1$s</string>
     <string name="moon_addresses_of">Addresses of %1$s (tried in this order): %2$s</string>
     <string name="moon_addresses">Addresses (from the next connection, tried in this order): %1$s</string>

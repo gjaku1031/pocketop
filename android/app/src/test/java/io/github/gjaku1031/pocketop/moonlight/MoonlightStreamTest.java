@@ -293,6 +293,103 @@ class MoonlightStreamTest {
         assertSame(next, engine.surface);
     }
 
+    // ================= 모니터를 뽑은 채 5분 =================
+    private static final long MINUTE = 60_000;
+
+    @Test
+    void 모니터를_뽑고_5분_안에_다시_꽂으면_그대로_이어진다() {
+        streaming();
+        stream.surfaceGone(monitor);
+        assertEquals(5 * MINUTE, engine.awakeMs, "폰이 잠들면 시계가 멈춘다: 그동안 깨워 둔다");
+        engine.run(5 * MINUTE - 1000);
+        stream.surfaceReady("모니터B", null, 2560, 1440);
+        assertEquals(0, engine.awakeMs);
+
+        engine.run(10 * MINUTE);   // 앞의 시계가 뒤늦게 끊지 않는다
+        assertEquals(State.STREAMING, stream.state());
+        assertEquals(List.of("surface none", "surface 모니터B"), engine.connectionLog());
+    }
+
+    @Test
+    void 모니터를_뽑은_채_5분이_지나면_사용자가_끊은_것처럼_끊고_까닭을_보인다() {
+        stream.setPcClipboard(pcClipSink);
+        streaming();
+        stream.surfaceGone(monitor);
+        stream.setListener(() -> changes++);
+        engine.run(5 * MINUTE);
+
+        assertEquals(State.IDLE, stream.state());
+        assertEquals(List.of("surface none", "pull clipboard", "disconnect"), engine.connectionLog(), "PC 세션은 끝내지 않는다 (quit 없음)");
+        assertEquals("5분 동안 모니터가 없어 연결 끊음 (PC 세션은 유지됨)", stream.message());
+        assertTrue(stream.status().contains("5분 동안 모니터가 없어"), stream.status());
+        assertEquals(1, changes, "폰 화면에 알린다");
+        assertEquals(0, engine.awakeMs);
+
+        stream.surfaceReady("모니터B", null, 2560, 1440);
+        assertEquals(State.IDLE, stream.state(), "사용자가 끊은 것과 같이 저절로 다시 붙지 않는다");
+        assertTrue(stream.message().contains("5분"), "다시 꽂은 모니터에도 까닭이 보인다");
+        stream.connect(null);
+        assertEquals(State.CONNECTING, stream.state());
+    }
+
+    @Test
+    void 뽑을_때마다_5분을_새로_잰다() {
+        streaming();
+        stream.surfaceGone(monitor);
+        engine.run(4 * MINUTE);
+        stream.surfaceReady("모니터B", null, 2560, 1440);
+        stream.surfaceGone("모니터B");
+        engine.run(4 * MINUTE);
+        assertEquals(State.STREAMING, stream.state());
+        engine.run(MINUTE);
+        assertEquals(State.IDLE, stream.state());
+    }
+
+    @Test
+    void 연결을_맺는_중에_뽑아도_같은_5분이다() {
+        engine.pc = FakeStreamEngine.pc("집PC", "192.0.2.10");
+        stream.surfaceReady(monitor, null, 2560, 1440);
+        stream.enter();
+        stream.surfaceGone(monitor);
+        engine.events.started();   // 모니터가 없는 채로 영상이 오기 시작한다
+        engine.run(5 * MINUTE);
+        assertEquals(State.IDLE, stream.state());
+        assertTrue(stream.message().contains("5분"), stream.message());
+    }
+
+    @Test
+    void 폰이_잠들어_시계가_늦었어도_5분이_넘으면_이어_가지_않는다() {
+        streaming();
+        stream.surfaceGone(monitor);
+        engine.now += 6 * MINUTE * 1_000_000L;   // 잠든 동안 시간만 흘렀다: 미뤄 둔 일은 아직 돌지 않았다
+        stream.surfaceReady("모니터B", null, 2560, 1440);
+        assertEquals(State.IDLE, stream.state());
+        assertTrue(stream.message().contains("5분"), stream.message());
+        assertSame("모니터B", engine.surface, "다음 연결이 그릴 곳은 받는다");
+    }
+
+    @Test
+    void 기다리는_사이에_끝난_연결의_시계는_다음_연결을_끊지_않는다() {
+        streaming();
+        stream.surfaceGone(monitor);
+        engine.events.ended("연결 끊김");
+        assertEquals(0, engine.awakeMs, "끝난 연결 때문에 깨워 두지 않는다");
+        stream.surfaceReady("모니터B", null, 2560, 1440);
+        stream.connect(null);
+        engine.events.started();
+        engine.run(6 * MINUTE);
+        assertEquals(State.STREAMING, stream.state());
+    }
+
+    @Test
+    void 연결이_없으면_모니터가_빠져도_기다리지_않는다() {
+        stream.surfaceReady(monitor, null, 2560, 1440);
+        stream.surfaceGone(monitor);
+        assertEquals(0, engine.awakeMs);
+        engine.run(6 * MINUTE);
+        assertEquals("", stream.message());
+    }
+
     // ================= 끝남 =================
     @Test
     void 연결이_스스로_끝나면_이유를_보이고_Surface_가_다시_와도_저절로_붙지_않는다() {

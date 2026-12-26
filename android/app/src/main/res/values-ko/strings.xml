@@ -144,6 +144,7 @@
     <string name="moon_connecting_to">%1$s에 연결 중</string>
     <string name="moon_connecting_stage">%1$s에 연결 중: %2$s</string>
     <string name="moon_disconnected">연결 끊음 (PC 세션은 유지됨)</string>
+    <string name="moon_monitor_gone">5분 동안 모니터가 없어 연결 끊음 (PC 세션은 유지됨)</string>
     <string name="moon_ending_session">%1$s의 PC 세션 종료 중</string>
     <string name="moon_addresses_of">%1$s의 주소 (연결할 때 이 순서로 시도): %2$s</string>
     <string name="moon_addresses">주소 (다음 연결부터, 이 차례로 두드린다): %1$s</string>
