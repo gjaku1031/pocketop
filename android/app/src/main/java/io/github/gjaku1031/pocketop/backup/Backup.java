@@ -617,6 +617,7 @@ public final class Backup {
      * 우분투는 linuxfs 바꿔치기, 앱 파일은 하나씩 덮기, 설정은 Editor 로 다시 넣기. 끝나면 앱을 다시 띄워야 한다.
      * 다른 패키지의 앱이 만든 백업이면 경로와 설정을 이 앱의 것으로 바꿔 넣는다 ({@link Relocation}, {@link ImportPrefs}).
      * 바꾸기 전에 터미널·데스크탑을 멈추고 게스트 프로그램이 끝난 것을 확인한다. 됐으면 멈춘 채로 둔다: 다시 뜬 앱이 복원한 우분투에서 띄운다.
+     * 안 됐으면 풀던 것(수 GB)을 치우고 던진다: 꽉 찬 저장소에서 데스크탑을 다시 띄우지 않게.
      *
      * @param c          아무 Context
      * @param src        백업 파일의 URI
@@ -635,6 +636,14 @@ public final class Backup {
         File stage = new File(files, "import");
         // 앞 시험이 풀어 둔 우분투가 남아 있을 수 있다: 셸로 지운다 (Java 로 돌면 UTF-8 아닌 이름에서 abort, F-30)
         Trees.removeTree(stage);
+        needRoom(c, src);
+        return orClear(files, () -> unpackAndSwap(c, src, password, p, swap, keepLocked, install, move, stage));
+    }
+
+    /** {@link #restore} 의 본체: stage 에 풀고 바꾼다. 안 됐을 때 stage 를 치우는 것은 부른 쪽({@link #orClear})이다 */
+    private static java.util.function.Supplier<String> unpackAndSwap(Context c, Uri src, char[] password, Progress p, boolean swap, boolean keepLocked,
+            GuestInstall install, Relocation move, File stage) throws IOException {
+        File files = c.getFilesDir();
         if (!stage.mkdirs()) throw new ShownFailure(() -> Texts.get(R.string.backup_no_stage));
         Unpacked u = new Unpacked();
         java.util.concurrent.ScheduledExecutorService beat = java.util.concurrent.Executors.newSingleThreadScheduledExecutor(
@@ -662,7 +671,7 @@ public final class Backup {
             } else {
                 plain = peek;   // 예전 우분투 백업 (암호화 없는 tar.gz)
             }
-            unzip(plain, in -> unpack(in, stage, GuestTar.extractor(stage, new File(c.getCacheDir(), "backup-tar-x.log")), p, u, move));
+            unzip(plain, in -> unpack(in, stage, GuestTar.extractor(stage, new File(c.getCacheDir(), "backup-tar-x.log"), install::freeBytes), p, u, move));
         } finally {
             beat.shutdownNow();
             if (password != null) java.util.Arrays.fill(password, '\0');
@@ -714,6 +723,60 @@ public final class Backup {
         p.on(Texts.get(R.string.backup_imported_line, what, count, mb(bytes)));
         deleteTree(new File(files, ImportSwap.OLD));
         return note;
+    }
+
+    /** 가져오기의 일 하나 */
+    interface Import { java.util.function.Supplier<String> run() throws IOException; }
+
+    /**
+     * 가져오기를 돌리고, 던지면 풀던 것과 되돌리며 치워 둔 우분투를 지운다. 예전 우분투({@link ImportSwap#OLD})는 건드리지 않는다:
+     * 되돌리지 못한 때면 그것이 하나뿐인 사용자의 우분투다.
+     */
+    static java.util.function.Supplier<String> orClear(File files, Import work) throws IOException {
+        boolean done = false;
+        try {
+            java.util.function.Supplier<String> note = work.run();
+            done = true;
+            return note;
+        } finally {
+            if (!done) {
+                deleteTree(new File(files, ImportSwap.STAGE));
+                for (File f : ImportSwap.trash(files)) deleteTree(f);
+            }
+        }
+    }
+
+    /**
+     * 틀림없이 모자랄 때만 막는다. 푼 크기는 백업에 적혀 있지 않다. 다만 압축된 파일보다 작게 풀리지는 않으므로
+     * (지금 우분투와 나란히 풀린다) 빈자리가 파일보다도 적으면 될 수 없다. 앞 가져오기가 남긴 것을 아직 치우는 중이면 빈자리를 알 수 없어 막지 않는다:
+     * 풀다 모자라면 {@link #orClear} 가 치운다.
+     *
+     * @param c   아무 Context
+     * @param src 백업 파일의 URI
+     * @throws ShownFailure 자리가 모자란다 (그 까닭이 사용자 글)
+     */
+    static void needRoom(Context c, Uri src) throws ShownFailure {
+        if (ImportSwap.leftovers(c.getFilesDir())) return;
+        long size = -1;
+        try (android.os.ParcelFileDescriptor f = c.getContentResolver().openFileDescriptor(src, "r")) {
+            if (f != null) size = f.getStatSize();
+        } catch (IOException | RuntimeException e) {
+            Log.w(TAG, "백업 파일의 크기를 모름: 자리를 미리 보지 않는다", e);
+        }
+        needRoom(size, GuestInstall.get(c).freeBytes());
+    }
+
+    /**
+     * {@link #needRoom(Context, Uri)} 의 셈.
+     *
+     * @param size 백업 파일의 바이트 (모르면 0 이하: 막지 않는다)
+     * @param free 앱 저장소의 남은 바이트
+     * @throws ShownFailure 자리가 모자란다
+     */
+    static void needRoom(long size, long free) throws ShownFailure {
+        // 이미 압축된 내용이면 백업이 머리와 암호 꼬리만큼 푼 것보다 조금 클 수 있다: 그만큼은 봐준다
+        long need = size - size / 50 - (64L << 20);
+        if (free < need) throw new ShownFailure(() -> Texts.get(R.string.backup_no_room, need >> 20, free >> 20));
     }
 
     interface Unzipped { void read(InputStream tar) throws IOException; }
@@ -794,6 +857,8 @@ public final class Backup {
     interface GuestSink {
         OutputStream begin() throws IOException;
         void end() throws IOException;
+        /** 끝까지 넘기지 못했다: 받는 tar 를 끝내고 돌아온다. 열지 않았으면 아무것도 하지 않는다 */
+        void stop();
     }
 
     /**
@@ -807,6 +872,18 @@ public final class Backup {
 
     /** @param move 우분투의 링크를 이 앱의 자리로 바꾸는 규칙. null 이면 담긴 그대로 (시험) */
     static Unpacked unpack(InputStream in, File stage, GuestSink sink, Progress p, Unpacked u, Relocation move) throws IOException {
+        boolean done = false;
+        try {
+            unpackAll(in, stage, sink, p, u, move);
+            done = true;
+            return u;
+        } finally {
+            // tar 가 입력을 기다리며 남으면, 부른 쪽이 stage 를 치우는 동안에도 거기에 쓸 수 있다
+            if (!done && sink != null) sink.stop();
+        }
+    }
+
+    private static void unpackAll(InputStream in, File stage, GuestSink sink, Progress p, Unpacked u, Relocation move) throws IOException {
         long lastReport = System.currentTimeMillis();
         byte[] h = new byte[512], buf = new byte[1 << 16];
         SafeDirs dirs = new SafeDirs(stage);
@@ -824,7 +901,7 @@ public final class Backup {
             if (empty) break;
             char type = (char) h[156];
             long size = parseNumber(h, 124, 12);
-            if (size < 0 || size > Long.MAX_VALUE - 512) throw new ShownFailure(Texts.get(R.string.backup_damaged_size));
+            if (size < 0 || size > Long.MAX_VALUE - 512) throw new ShownFailure(() -> Texts.get(R.string.backup_damaged_size));
             int mode = (int) parseNumber(h, 100, 8);
             String name = longName != null ? longName : cstr(h, 0, 100);
             String link = longLink != null ? longLink : cstr(h, 157, 100);
@@ -929,7 +1006,6 @@ public final class Backup {
         u.now("(하드 링크 " + hardLinks.size() + "개 채우는 중)");
         for (byte[][] l : hardLinks) copyHardLink(stage, dirs, l[0], l[1], u);
         if (!hardLinks.isEmpty()) Log.i(TAG, "하드 링크 " + u.linksCopied + "개를 복사로 채움, 못 채움 " + u.linksSkipped);
-        return u;
     }
 
     /**

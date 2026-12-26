@@ -10,6 +10,7 @@ import io.github.gjaku1031.pocketop.text.NotShown;
 import io.github.gjaku1031.pocketop.text.Texts;
 
 import java.io.File;
+import java.io.FilterOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -18,6 +19,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.function.LongSupplier;
 
 /**
  * Pocketop 백업의 우분투 칸(linuxfs/…)을 tar 로 묶고 푼다.
@@ -87,13 +89,16 @@ public final class GuestTar {
         int code = waitFor(pr);
         Log.i(TAG, "우분투 tar 끝: 종료 " + code + " · " + w.bytes + "B");
         // GNU tar: 1 = 묶는 사이 바뀐 파일이 있음 (경고), 2 = 실패
-        if (code > 1) throw failed(Texts.get(R.string.backup_tar_pack_failed), code, log);
+        if (code > 1) throw failed(R.string.backup_tar_pack_failed, code, log, false);
     }
 
-    /** stage 에 푸는 tar 를 받는 쪽 (시스템 tar) */
-    static Backup.GuestSink extractor(File stage, File log) { return extractor(stage, log, SYSTEM); }
+    /** stage 에 푸는 tar 를 받는 쪽 (시스템 tar). free 는 stage 가 있는 저장소의 남은 바이트 */
+    static Backup.GuestSink extractor(File stage, File log, LongSupplier free) { return extractor(stage, log, SYSTEM, free); }
 
-    static Backup.GuestSink extractor(File stage, File log, Command cmd) {
+    /** 남은 자리를 재지 않는 것 (시험) */
+    static Backup.GuestSink extractor(File stage, File log, Command cmd) { return extractor(stage, log, cmd, () -> Long.MAX_VALUE); }
+
+    static Backup.GuestSink extractor(File stage, File log, Command cmd, LongSupplier free) {
         return new Backup.GuestSink() {
             Process pr;
 
@@ -103,17 +108,48 @@ public final class GuestTar {
                 pb.redirectErrorStream(true);
                 pb.redirectOutput(log);
                 pr = pb.start();
-                return pr.getOutputStream();
+                return new FilterOutputStream(pr.getOutputStream()) {
+                    @Override public void write(byte[] b, int off, int len) throws IOException {
+                        try { out.write(b, off, len); } catch (IOException e) { throw why(e); }
+                    }
+                };
             }
 
             @Override public void end() throws IOException {
-                pr.getOutputStream().close();
+                try { pr.getOutputStream().close(); } catch (IOException e) { throw why(e); }
+                done(null);
+            }
+
+            @Override public void stop() {
+                if (pr == null) return;
+                pr.destroyForcibly();
+                try {
+                    pr.waitFor();
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
+            }
+
+            /** tar 에 넘기지 못했다: 먼저 죽은 것이라 까닭은 끊긴 파이프가 아니라 tar 가 안다 */
+            private IOException why(IOException pipe) throws IOException {
+                done(pipe);
+                return pipe;
+            }
+
+            private void done(IOException pipe) throws IOException {
                 int code = waitFor(pr);
                 Log.i(TAG, "우분투 tar 풀기 끝: 종료 " + code);
-                if (code != 0) throw failed(Texts.get(R.string.backup_tar_unpack_failed), code, log);
+                if (code == 0) return;
+                // 꽉 찬 저장소에서는 같은 저장소에 있는 tar 의 로그도 비어 있다: 남은 자리로도 가른다
+                ShownFailure f = failed(R.string.backup_tar_unpack_failed, code, log, free.getAsLong() < FULL);
+                if (pipe != null) f.addSuppressed(pipe);
+                throw f;
             }
         };
     }
+
+    /** tar 가 죽었을 때 남은 자리가 이보다 적으면 자리가 모자라 죽은 것으로 본다 (바이트) */
+    private static final long FULL = 16L << 20;
 
     private static int waitFor(Process p) throws IOException {
         try {
@@ -125,13 +161,15 @@ public final class GuestTar {
         }
     }
 
-    /** tar 가 실패했을 때의 사용자 글. tar 의 글(영어 stderr)은 로그에만 */
-    static ShownFailure failed(String what, int code, File log) {
+    /**
+     * tar 가 실패했을 때의 사용자 글. tar 의 글(영어 stderr)은 로그에만
+     * @param full 저장소가 꽉 찼다
+     */
+    static ShownFailure failed(int what, int code, File log, boolean full) {
         String t = tail(log);
-        Log.w(TAG, what + " — tar 종료 " + code + ": " + t);
-        String why = t.contains("No space left") ? FailureText.Reason.SPACE.text()
-                : Texts.get(R.string.backup_tar_code, code);
-        return new ShownFailure(what + ": " + why);
+        Log.w(TAG, Texts.get(what) + " — tar 종료 " + code + ": " + t);
+        boolean space = full || t.contains("No space left");
+        return new ShownFailure(() -> Texts.get(what) + ": " + (space ? FailureText.Reason.SPACE.text() : Texts.get(R.string.backup_tar_code, code)));
     }
 
     /** 로그 끝 몇 줄 (실패 때 로그에 남긴다) */

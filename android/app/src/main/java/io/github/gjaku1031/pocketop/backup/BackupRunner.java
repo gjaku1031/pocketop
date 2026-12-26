@@ -59,6 +59,12 @@ public final class BackupRunner {
          */
         boolean encrypted() throws IOException;
         /**
+         * 풀 자리가 틀림없이 모자라면 던진다. 모르면 지나간다.
+         *
+         * @throws IOException 모자란다 ({@link ShownFailure})
+         */
+        void needRoom() throws IOException;
+        /**
          * 이 파일에서 가져온다.
          *
          * @param password   비밀번호 (예전 tar.gz 면 null). 다 쓰면 지운다
@@ -306,6 +312,13 @@ public final class BackupRunner {
          * @throws IOException 파일을 열지 못했다
          */
         public boolean encrypted() throws IOException { return found().encrypted(); }
+
+        /**
+         * 찾은 파일을 풀 자리가 틀림없이 모자라면 던진다 (find 를 먼저 부른다). 비밀번호를 묻고 데스크탑을 내리기 전에 부른다.
+         *
+         * @throws IOException 모자란다 ({@link ShownFailure})
+         */
+        public void needRoom() throws IOException { found().needRoom(); }
 
         /**
          * 찾은 파일에서 가져온다: 가져오기는 데스크탑을 내린 채 바꾸고, 시험 풀기는 files/import 에 풀기만.

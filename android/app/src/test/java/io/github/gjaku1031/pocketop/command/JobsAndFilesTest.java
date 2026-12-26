@@ -337,4 +337,15 @@ class JobsAndFilesTest {
         assertTrue(run(backup(), "backup export").text.contains("Pocketop 화면"));
         assertTrue(phone.asked.stream().noneMatch(a -> a.startsWith("secret")));
     }
+
+    @Test void 풀_자리가_모자란_가져오기는_비밀번호를_묻고_데스크탑을_내리기_전에_알린다() throws IOException {
+        phone.allow = true;
+        phone.secret = "pw-12345".toCharArray();
+        backupPort.noRoom = true;
+        Reply r = run(backup(), "backup import /sdcard/b.pocketopbak");
+        assertTrue(r.error && r.text.contains("폰 저장 공간 부족"), r.text);
+        assertTrue(phone.asked.stream().noneMatch(a -> a.startsWith("secret")));
+        assertTrue(later.isEmpty() && backupPort.did.isEmpty(), backupPort.did.toString());
+        free();
+    }
 }

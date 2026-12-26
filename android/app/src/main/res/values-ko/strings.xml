@@ -1032,6 +1032,7 @@
     <string name="backup_beat_skipped">" · 건너뜀 %1$,d"</string>
     <string name="backup_finishing">(마무리)</string>
     <string name="backup_no_stage">import 폴더를 만들 수 없습니다</string>
+    <string name="backup_no_room">폰 저장 공간 부족: %1$d MB 이상 필요, %2$d MB 남음</string>
     <string name="backup_checking_password">비밀번호를 확인하는 중…</string>
     <string name="backup_not_pocketopbak">Pocketop 백업 파일이 아닙니다 (.pocketopbak 파일 필요)</string>
     <string name="backup_before_rename">Pocketop 0.5.3 이하에서 만든 백업이라 읽을 수 없습니다</string>

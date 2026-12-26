@@ -77,6 +77,7 @@ public final class BackupCommands {
                     char[] pw = null;
                     try {
                         String name = call.picked() != null ? run.findPicked(call.picked()) : run.find(call.str("path"));
+                        run.needRoom();
                         if (run.encrypted()) {
                             pw = call.secret(R.string.backup_password, R.string.backup_password_of, name);
                             if (pw == null) return Reply.fail(Texts.get(R.string.backup_import_no_password));
@@ -117,6 +118,7 @@ public final class BackupCommands {
                     catch (ShownFailure e) { return Reply.fail(FailureText.text(e)); }
                     try (BackupRunner.Run held = run) {
                         String name = held.findLastExport();
+                        held.needRoom();
                         char[] pw = null;
                         if (held.encrypted()) {
                             pw = call.secret(R.string.backup_password, R.string.backup_password_of, name);

@@ -96,14 +96,35 @@ public final class ImportSwap {
      * @return 지울 것들 ({@link Trees#removeTree})
      */
     public static List<File> sweep(File files) {
-        List<File> out = new ArrayList<>();
-        String[] before = files.list((d, n) -> n.startsWith(TRASH));   // 앱의 폴더 바로 아래라 이름은 모두 우리 것이다
-        if (before != null) for (String n : before) out.add(new File(files, n));
+        List<File> out = trash(files);
         for (String n : new String[]{OLD, OLD_EXTENSIONS, STAGE}) {
             File f = new File(files, n), to = trash(files, n);
             if (exists(f) && f.renameTo(to)) out.add(to);
         }
         return out;
+    }
+
+    /**
+     * 버릴 이름으로 이미 바꿔 둔 것들. {@link #sweep} 과 달리 다른 것의 이름은 바꾸지 않는다.
+     *
+     * @param files 앱의 files 폴더
+     * @return 지울 것들. 없으면 빈 목록
+     */
+    public static List<File> trash(File files) {
+        List<File> out = new ArrayList<>();
+        String[] before = files.list((d, n) -> n.startsWith(TRASH));   // 앱의 폴더 바로 아래라 이름은 모두 우리 것이다
+        if (before != null) for (String n : before) out.add(new File(files, n));
+        return out;
+    }
+
+    /**
+     * 앞 가져오기가 남긴 것(수 GB)이 아직 있는지: 있으면 지금 빈자리는 곧 늘어날 값이다.
+     *
+     * @param files 앱의 files 폴더
+     * @return 풀던 것, 예전 우분투, 버릴 것 가운데 하나라도 있으면 true
+     */
+    public static boolean leftovers(File files) {
+        return exists(new File(files, STAGE)) || exists(new File(files, OLD)) || !trash(files).isEmpty();
     }
 
     private static File trash(File files, String what) { return new File(files, TRASH + what + "-" + Long.toHexString(System.nanoTime())); }

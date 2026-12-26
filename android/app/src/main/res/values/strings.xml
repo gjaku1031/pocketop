@@ -1032,6 +1032,7 @@
     <string name="backup_beat_skipped">" · skipped %1$,d"</string>
     <string name="backup_finishing">(finishing)</string>
     <string name="backup_no_stage">Couldn’t create the import folder</string>
+    <string name="backup_no_room">Low on storage: at least %1$d MB needed, %2$d MB free</string>
     <string name="backup_checking_password">Checking the password…</string>
     <string name="backup_not_pocketopbak">Not a Pocketop backup file (choose a .pocketopbak file)</string>
     <string name="backup_before_rename">This backup was made by Pocketop 0.5.3 or earlier and can’t be read.</string>

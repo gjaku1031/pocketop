@@ -20,6 +20,8 @@ public final class FakeBackupPort implements BackupRunner.Port {
     public volatile BackupRunner.Source last;
     /** 데스크탑 풀기가 던진다 (메인 스레드 30초 시간 넘김 같은 것) */
     public volatile boolean releaseFails;
+    /** 풀 자리가 모자란다 */
+    public volatile boolean noRoom;
     /** 시험 풀기 파일 찾기가 던진다 (MediaStore 의 SecurityException 같은 것) */
     public volatile RuntimeException lastExportFails;
 
@@ -66,6 +68,7 @@ public final class FakeBackupPort implements BackupRunner.Port {
         return new BackupRunner.Source() {
             @Override public String name() { return name; }
             @Override public boolean encrypted() { return true; }
+            @Override public void needRoom() throws IOException { if (noRoom) throw new ShownFailure("폰 저장 공간 부족"); }
             @Override public java.util.function.Supplier<String> restore(char[] password, Consumer<String> progress, boolean swap, boolean keepLocked) throws IOException {
                 did.add("restore " + name + " " + new String(password) + (swap ? "" : " (시험)") + (keepLocked ? " (잠긴 열쇠 둠)" : ""));
                 if (name.equals("/깨진")) throw new ShownFailure("비밀번호가 틀렸어요");
