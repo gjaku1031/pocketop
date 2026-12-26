@@ -1,5 +1,5 @@
 #!/usr/bin/python3
-"""워크플로의 공개 저장소 규칙 검사 (.github/workflows/*.yml). 공개 전 점검(go-public)에서 나온 둘과 캐시 하나를 지킨다.
+"""워크플로의 공개 저장소 규칙 검사 (.github/workflows/*.yml). 공개 전 점검(go-public)에서 나온 둘과 캐시 하나, 태그의 시험 하나를 지킨다.
 
 1. runner: self-hosted 를 고르는 runs-on 은 모두
        ${{ github.event.repository.private && fromJSON('[..."self-hosted"...]') || '<GitHub-hosted 이름>' }}
@@ -13,6 +13,9 @@
 3. gradle 캐시: gradle/actions/setup-gradle 단계는 `cache-read-only: ${{ github.event_name == 'pull_request' }}` 를 둔다.
    main push·손 실행(060·rc 브랜치)은 캐시를 쓰고 PR 은 읽기만 한다. 기본값(기본 브랜치에서만 씀)이면 손 실행이 매번
    의존성을 전부 새로 받아 Maven Central 이 429 를 돌려준다 (rc5). 빼거나 다른 식이면 실패.
+4. 태그의 시험: 태그 실행은 main 에서 초록이었던 시험을 다시 돌지 않는다 (preflight 의 tests=false). preflight 가 있는 워크플로에서
+   시험 스크립트(*test*.sh·py)를 돌리는 단계는 그 단계나 job 의 if: 에 `needs.preflight.outputs.tests != 'false'` 를 두거나,
+   결과를 캐시해 두고 맞을 때만 건너뛴다 (cache-hit != 'true'). `== 'true'` 는 실패: 답이 비면 시험을 도는 쪽이어야 한다.
 
 YAML 을 읽지 않고 줄과 들여쓰기로 본다 (CI 기계에 PyYAML 이 없어도 돈다). 워크플로는 이 저장소의 꼴(단계는 `      - `)을 따른다.
 usage: tools/ci/workflow-check.py [--selftest] [워크플로 파일…]   어긋나면 1
@@ -28,6 +31,8 @@ SECRET = re.compile(r"secrets\.POCKETOP_RELEASE_\w+")
 GUARDED_EXPR = re.compile(r"\$\{\{ github\.event_name != 'pull_request' && secrets\.POCKETOP_RELEASE_\w+ \|\| '' \}\}")
 SETUP_GRADLE = re.compile(r"uses:\s*gradle/actions/setup-gradle@")
 GRADLE_RO = "cache-read-only: ${{ github.event_name == 'pull_request' }}"
+TEST_RUN = re.compile(r"[\w-]*test[\w-]*\.(sh|py)\b")
+TEST_IF = re.compile(r"needs\.preflight\.outputs\.tests != 'false'|\.outputs\.cache-hit != 'true'")
 GUARDED_IF = re.compile(r"github\.event_name == '(push|workflow_dispatch)'|github\.event_name != 'pull_request'")
 
 
@@ -96,15 +101,21 @@ def check_text(name, text):
             bad.append(f"{name}:{i}: self-hosted 를 고르는 runs-on 이 'github.event.repository.private && … || <hosted>' 꼴이 아니다")
         if "self-hosted" in value and value.count("self-hosted") != len(GOOD_RUNS_ON.findall(value)):
             bad.append(f"{name}:{i}: self-hosted 가 private 갈래 밖에도 있다")
-    for job, _, job_lines in jobs(lines):
+    all_jobs = jobs(lines)
+    has_preflight = any(job == "preflight" for job, _, _ in all_jobs)
+    for job, job_start, job_lines in all_jobs:
         jif = job_if(job_lines)
         for start, step in blocks(job_lines, 6):
             body = "\n".join(step)
             if SETUP_GRADLE.search(body) and not any(l.strip() == GRADLE_RO for l in step):
                 bad.append(f"{name}: job {job}: setup-gradle 단계에 '{GRADLE_RO}' 가 없다")
+            step_if = "\n".join(l for l in step if re.match(r"\s*(- )?if:", l))
+            runs = any(re.match(r"\s*(- )?run:", l) for l in step)   # 캐시 키의 hashFiles 에도 시험 이름이 나온다
+            code = "\n".join(l for l in step if not l.lstrip().startswith(("#", "- name:"))) if runs else ""
+            if has_preflight and TEST_RUN.search(code) and not TEST_IF.search(step_if) and not TEST_IF.search(jif):
+                bad.append(f"{name}:{job_start + start - 1}: job {job}: 시험 단계에 \"if: needs.preflight.outputs.tests != 'false'\" 가 없어 태그에서 또 돈다")
             if not SECRET.search(body):
                 continue
-            step_if = "\n".join(l for l in step if re.match(r"\s*(- )?if:", l))
             if GUARDED_IF.search(step_if) or GUARDED_IF.search(jif):
                 continue
             for line in step:
@@ -115,6 +126,16 @@ def check_text(name, text):
 
 def selftest():
     good = """jobs:
+  preflight:
+    runs-on: ubuntu-latest
+    steps:
+      - run: tools/ci/ci-plan.sh --selftest
+  t:
+    needs: preflight
+    if: needs.preflight.outputs.tests != 'false'
+    runs-on: ubuntu-latest
+    steps:
+      - run: bash tools/rootfs/job-test.sh
   a:
     runs-on: ${{ github.event.repository.private && fromJSON('["self-hosted","linux","x64"]') || 'ubuntu-latest' }}
     steps:
@@ -134,6 +155,17 @@ def selftest():
   b:
     runs-on: ${{ github.ref_type == 'tag' && 'ubuntu-latest' || (github.event.repository.private && fromJSON('["self-hosted","linux","x64"]') || 'ubuntu-24.04-arm') }}
     steps:
+      # 아래 단계의 주석에 other-test.sh 가 있어도 된다
+      - name: 시험
+        if: needs.preflight.outputs.tests != 'false'
+        run: tools/link-test.sh
+      - uses: actions/cache@v4
+        with:
+          key: ${{ hashFiles('tools/test.sh') }}
+      - name: 캐시한 시험
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          tools/test.sh
       - name: push 에서만
         if: github.event_name == 'push' && !github.event.repository.fork
         env:
@@ -148,6 +180,9 @@ def selftest():
         "gradle 캐시 기본값": good.replace("        with:\n          cache-read-only: ${{ github.event_name == 'pull_request' }}\n", ""),
         "gradle 캐시 늘 씀": good.replace("cache-read-only: ${{ github.event_name == 'pull_request' }}", "cache-read-only: false"),
         "가드 없는 식": good.replace("${{ github.event_name != 'pull_request' && secrets.POCKETOP_RELEASE_KEY_PASSWORD || '' }}", "${{ secrets.POCKETOP_RELEASE_KEY_PASSWORD }}"),
+        "태그에서 또 도는 시험": good.replace("        if: needs.preflight.outputs.tests != 'false'\n", ""),
+        "답이 비면 건너뛰는 시험": good.replace("        if: needs.preflight.outputs.tests != 'false'\n", "        if: needs.preflight.outputs.tests == 'true'\n"),
+        "가드 없는 시험 job": good.replace("    if: needs.preflight.outputs.tests != 'false'\n    runs-on", "    runs-on"),
     }
     for what, text in cases.items():
         assert check_text(what, text), what

@@ -395,8 +395,10 @@ jobs:
         run: tools/guest-bin/test.sh
 
       # 앱이 만드는 인자·환경 그대로 영상 해독 데몬이 드라이버가 여는 주소에서 듣고 앱의 신호로 끝나는지 (ADR-0085). MediaCodec 만 흉내 낸 데몬을 지어
-      # 우분투 컨테이너에서, 1~2분. 드라이버로 영상을 푸는 데까지는 arm64 에서만 본다 (Release 의 드라이버가 arm64 뿐이다)
+      # 우분투 컨테이너에서, 1~2분. 드라이버로 영상을 푸는 데까지는 arm64 에서만 본다 (Release 의 드라이버가 arm64 뿐이다).
+      # 태그에서 main 이 이미 초록이면 건너뛴다
       - name: 영상 해독 이어지기 시험
+        if: needs.preflight.outputs.tests != 'false'
         run: tools/video-decode-test/link-test.sh
 
       # libc6 를 진짜 apt 로 올렸을 때 다시 패치가 ld.so 와 libc 를 한 짝으로 지키는지 (ADR-0004). seccomp 가 걸려야 하므로
