@@ -27,6 +27,9 @@ class ExitOfUnfinishedTest {
         @Override public boolean remindWireless() { return true; }
     };
 
+    /** 도는 긴 일의 이름, 없으면 null */
+    private String work;
+
     private final UpdateCommands.Port update = new UpdateCommands.Port() {
         @Override public String status() { return "업데이트 상태"; }
         @Override public String check() { return checkFailed; }
@@ -34,6 +37,7 @@ class ExitOfUnfinishedTest {
         @Override public int percent() { return 0; }
         @Override public int newVersion() { return 42; }
         @Override public void download() { }
+        @Override public String longWork() { return work; }
         @Override public void install() { phase = "ready"; }
         @Override public void askInstall(int version) { did.add("ask"); }
         @Override public void installOver() { did.add("over"); }
@@ -69,6 +73,14 @@ class ExitOfUnfinishedTest {
         Reply no = run("update", "check");
         assertEquals(Exit.FAILED, no.exit);
         assertEquals("네트워크 없음", no.text);
+    }
+
+    @Test void 긴_일이_끝나기를_기다려야_하면_안_됨이다() {
+        work = "우분투 갱신";
+        Reply no = run("update", "install");
+        assertEquals(Exit.FAILED, no.exit);
+        assertTrue(no.text.contains("우분투 갱신"), no.text);
+        assertEquals(List.of(), did, "설치를 시작하지 않는다");
     }
 
     @Test void 설치를_그만뒀으면_마지막_일이_실패로_남는다() {

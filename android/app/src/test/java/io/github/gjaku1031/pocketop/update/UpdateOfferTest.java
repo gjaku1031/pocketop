@@ -29,13 +29,17 @@ class UpdateOfferTest {
     private static final class FakePort implements UpdateOffer.Port {
         boolean open;
         final List<PocketopRequest> asked = new ArrayList<>();
-        final List<String> failed = new ArrayList<>();
+        final List<String> failed = new ArrayList<>(), waits = new ArrayList<>();
+        /** 도는 긴 일 (없으면 null) */
+        String work;
         Consumer<Outcome> answer;
 
         @Override public boolean monitorOpen() { return open; }
         @Override public void ask(PocketopRequest r, Consumer<Outcome> a) { asked.add(r); answer = a; }
         @Override public void withdraw(String key) { answer = null; }
         @Override public void failed(String text) { failed.add(text); }
+        @Override public String longWork() { return work; }
+        @Override public void waits(String text) { waits.add(text); }
     }
 
     @BeforeEach
@@ -182,6 +186,57 @@ class UpdateOfferTest {
 
         assertNull(port.answer);
         assertEquals(1, installer.sessions.size());
+    }
+
+    @Test
+    void 긴_일이_도는_동안_설치를_누르면_받아만_두고_끝난_뒤에_다시_묻는다() {
+        check();
+        port.work = "Pocketop 백업 내보내기";
+        answer(Outcome.ALLOWED);
+
+        assertEquals(UpdateState.Phase.READY, updater.state().phase, "받아 둔다");
+        assertEquals(0, installer.sessions.size());
+        assertEquals(List.of("Pocketop 백업 내보내기 후 업데이트 설치 가능"), port.waits);
+        check();   // 주기 확인
+        offer.workChanged();   // 다른 까닭으로 알려도 아직 돈다
+        assertEquals(1, port.waits.size(), "한 번만 알린다");
+        assertEquals(1, port.asked.size());
+        assertEquals(0, installer.sessions.size());
+
+        port.work = null;
+        port.open = true;   // 백업이 끝나며 데스크탑이 다시 떴다
+        offer.workChanged();
+        runner.settle();
+        assertEquals(0, installer.sessions.size(), "저절로 깔지 않는다");
+        assertEquals(2, port.asked.size());
+        assertFalse(port.asked.get(1).quiet());
+        assertTrue(port.asked.get(1).body().contains("모니터에서 연 프로그램이 닫힙니다"));
+
+        answer(Outcome.ALLOWED);
+        assertEquals(1, installer.sessions.size());
+    }
+
+    @Test
+    void 기다리던_일이_확인이_도는_사이에_끝나도_다시_묻는다() {
+        check();
+        port.work = "우분투 설치";
+        answer(Outcome.ALLOWED);
+        updater.check();
+        port.work = null;
+        offer.workChanged();
+        runner.settle();
+
+        assertEquals(2, port.asked.size());
+        assertEquals(0, installer.sessions.size());
+    }
+
+    @Test
+    void 기다리는_설치가_없으면_긴_일이_끝나도_묻지_않는다() {
+        check();
+        answer(Outcome.DENIED);
+        offer.workChanged();
+        runner.settle();
+        assertEquals(1, port.asked.size());
     }
 
     private static String listed(String tag, int code) {

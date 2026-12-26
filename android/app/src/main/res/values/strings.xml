@@ -218,7 +218,7 @@
     <string name="backup_waiting">Waiting for the backup password on the phone</string>
     <string name="backup_export_desc">Export settings, app files (game streaming pairing keys and so on) and all of Ubuntu as one password-encrypted file in Download/Pocketop on the phone (/sdcard/Download/Pocketop/ in the guest when phone files are on). Takes a few minutes and closes the Ubuntu desktop. Never pass the password as an argument: the user enters it twice in a window in Pocketop on the phone.</string>
     <string name="backup_import_desc">Import settings, app files and Ubuntu from a Pocketop backup file (.pocketopbak): the current Ubuntu and settings are replaced and Pocketop restarts. Nothing is replaced until the whole file has been unpacked and checked, so a failure leaves everything as it was. The user enters the password in a window in Pocketop on the phone.</string>
-    <string name="update_install_desc">Install the downloaded Pocketop version. The Android install prompt opens on the phone (if it does not, open Pocketop on the phone and tap Install) and the user must tap Update. Installing restarts Pocketop and ends terminal and desktop sessions: tell the user first.</string>
+    <string name="update_install_desc">Install the downloaded Pocketop version. The Android install prompt opens on the phone (if it does not, open Pocketop on the phone and tap Install) and the user must tap Update. Installing restarts Pocketop and ends terminal and desktop sessions: tell the user first. Not possible while an Ubuntu install or a backup is running.</string>
 
     <!-- 예외 종류로 고른 실패의 까닭 (failure/FailureText). "무엇이 안 됐는지: " 뒤에 붙는다 -->
     <string name="fail_space">The phone is out of storage</string>
@@ -289,6 +289,7 @@
     <string name="update_not_downloaded">Couldn’t download. %1$s</string>
     <string name="update_install_title">Install update</string>
     <string name="update_not_ready">No downloaded version (run pocketop update download first). %1$s</string>
+    <string name="update_after_work">Can’t install the update until this finishes: %1$s</string>
     <string name="update_waiting">Waiting for the install to be confirmed on the phone (version %1$d)</string>
     <string name="update_not_installed">Not installed (cancelled or failed). %1$s</string>
     <string name="update_no_answer">The install was never confirmed. %1$s</string>

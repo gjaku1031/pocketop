@@ -27,6 +27,8 @@ public final class UpdateCommands {
         int newVersion();
         /** 새 버전 받기를 시작한다 */
         void download();
+        /** @return 끊으면 안 되는 긴 일(우분투 설치·백업)이 돌면 그 이름 (부른 스레드의 언어), 없으면 null. 설치하면 앱이 내려가 그 일이 끊긴다 */
+        String longWork();
         /** 받아 둔 APK 의 설치를 시작한다: 시스템 설치 확인 창이 필요하다 */
         void install();
         /**
@@ -82,8 +84,13 @@ public final class UpdateCommands {
                 .scheduled()
                 .body(call -> {
                     if (!port.phase().equals("ready")) return Reply.fail(Texts.get(R.string.update_not_ready, port.status()));
+                    String work = port.longWork();
+                    if (work != null) return Reply.fail(Texts.get(R.string.update_after_work, work));
                     int version = port.newVersion();
                     return jobs.schedule(() -> Texts.get(R.string.update_install_title), job -> {
+                        // 예약한 뒤 도는 사이에 긴 일이 시작됐을 수 있다
+                        String now = Texts.onPhone(port::longWork), english = Texts.inTerminal(port::longWork);
+                        if (now != null) throw new Jobs.Failed(() -> Texts.get(R.string.update_after_work, Jobs.both(now, english).get()));
                         // 설치되면 프로세스가 내려가 결과를 적을 수 없다: 다시 뜬 Pocketop 이 제 판을 보고 적는다
                         job.expectVersion(version, () -> Texts.get(R.string.update_waiting, version));
                         port.install();

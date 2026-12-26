@@ -166,7 +166,10 @@ public final class PocketopCommands {
             @Override public void ask(PocketopRequest r, Consumer<Outcome> answer) { PocketopCommands.this.ask(r, answer); }
             @Override public void withdraw(String key) { notices.withdraw(key); }
             @Override public void failed(String text) { phoneScreen.toast(PhoneHeadline.Toast.WARN, text); }
+            @Override public String longWork() { return io.github.gjaku1031.pocketop.guest.GuestWork.PROCESS.now(); }
+            @Override public void waits(String text) { phoneScreen.toast(PhoneHeadline.Toast.INFO, text); }
         });
+        io.github.gjaku1031.pocketop.guest.GuestWork.PROCESS.addObserver(() -> main.post(offer::workChanged));
     }
 
     /** 알림에 세우고 답은 메인 스레드로 */
@@ -538,6 +541,7 @@ public final class PocketopCommands {
         @Override public int newVersion() { return onMain(() -> up().state().release == null ? 0 : up().state().release.versionCode); }
         @Override public void download() { onMainRun(() -> up().download(() -> { })); }
         @Override public void install() { onMainRun(() -> up().install()); }
+        @Override public String longWork() { return io.github.gjaku1031.pocketop.guest.GuestWork.PROCESS.now(); }
 
         private static final String ASK_INSTALL = "update-install";
 
@@ -546,7 +550,15 @@ public final class PocketopCommands {
             // 폰 화면의 알림: 부른 쪽과 상관없이 폰의 언어로 (결정 128)
             PocketopRequest ask = Texts.onPhone(() -> PocketopRequest.act(ASK_INSTALL, Texts.get(R.string.notice_install_title, version),
                     Texts.get(R.string.notice_install_text) + (closes ? "\n\n" + Texts.get(R.string.update_closes_programs) : ""), Texts.get(R.string.notice_install_yes)));
-            notices.post(ask, a -> { if (a.outcome() == Outcome.ALLOWED) main.post(() -> up().reopenInstall(app)); });
+            notices.post(ask, a -> {
+                if (a.outcome() != Outcome.ALLOWED) return;
+                main.post(() -> {
+                    // 확인 창을 닫아 둔 사이에 긴 일이 시작됐을 수 있다
+                    String work = longWork();
+                    if (work == null) up().reopenInstall(app);
+                    else phoneScreen.toast(PhoneHeadline.Toast.WARN, Texts.get(R.string.update_after_work, work));
+                });
+            });
         }
 
         @Override public void installOver() { notices.withdraw(ASK_INSTALL); }

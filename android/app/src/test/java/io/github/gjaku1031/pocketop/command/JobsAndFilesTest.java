@@ -348,4 +348,40 @@ class JobsAndFilesTest {
         assertTrue(later.isEmpty() && backupPort.did.isEmpty(), backupPort.did.toString());
         free();
     }
+
+    // ---- 업데이트 설치 ----
+    /** 받아 둔 판이 있는 업데이트 일꾼. 긴 일의 이름은 work (글 번호, 0 이면 없음) */
+    private final class ReadyUpdate implements UpdateCommands.Port {
+        int work;
+        @Override public String status() { return "상태"; }
+        @Override public String check() { return "상태"; }
+        @Override public String phase() { return "ready"; }
+        @Override public int percent() { return 0; }
+        @Override public int newVersion() { return 42; }
+        @Override public void download() { }
+        @Override public String longWork() { return work == 0 ? null : Texts.get(work); }
+        @Override public void install() { did.add("install"); }
+        @Override public void askInstall(int version) { }
+        @Override public void installOver() { }
+    }
+
+    @Test void 긴_일이_도는_동안에는_업데이트를_설치하지_않고_무엇이_도는지_답한다() {
+        ReadyUpdate update = new ReadyUpdate();
+        Commands cs = new Commands();
+        UpdateCommands.add(cs, update, jobs());
+        update.work = R.string.backup_export_title;
+        Reply r = run(cs, "update install");
+        assertTrue(r.error, r.text);
+        assertEquals("Pocketop 백업 내보내기 후 업데이트 설치 가능", r.text);
+        assertTrue(later.isEmpty());
+
+        // 예약한 뒤에 시작된 일도 끊지 않는다
+        update.work = 0;
+        assertFalse(run(cs, "update install").error);
+        update.work = R.string.job_name_base;
+        later.get(0).run();
+        assertTrue(did.isEmpty(), did.toString());
+        assertTrue(told.get(0).contains("우분투 설치 후 업데이트 설치 가능"), told.toString());
+        assertFalse(hangul(Texts.inTerminal(CommandStatus::lastJob)), Texts.inTerminal(CommandStatus::lastJob));
+    }
 }
