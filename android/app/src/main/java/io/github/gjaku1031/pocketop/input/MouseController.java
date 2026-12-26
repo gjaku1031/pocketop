@@ -81,9 +81,15 @@ public class MouseController {
 
     /** Pocketop 커서 보임을 규칙({@link Host#pocketopCursor})대로 다시 정한다. 커서가 움직였을 때·잡기나 문라이트 커서가 바뀌었을 때 */
     public void updateCursor() {
-        // 마우스가 폰 출력으로 넘어가 있으면 모니터의 커서는 숨긴다 (폰 화면이 제 커서를 그린다)
+        // 마우스가 폰 출력으로 넘어가 있으면 모니터의 커서는 숨긴다 (폰 화면이 제 커서를 그린다). 모니터 모달이 떠 있으면 보인다:
+        // 마우스는 모달의 버튼을 가리킨다
+        visible = host.pocketopCursor() && (host.modal() != null || !onPhone());
+    }
+
+    /** 마우스가 폰 출력 위에 있다 */
+    private boolean onPhone() {
         io.github.gjaku1031.pocketop.phoneoutput.PhoneOutputPointer p = host.phoneOutput();
-        visible = host.pocketopCursor() && !(p != null && p.onPhone());
+        return p != null && p.onPhone();
     }
 
     /**
@@ -269,10 +275,15 @@ public class MouseController {
 
     /**
      * 모니터 모달이 떠 있다: Pocketop 커서만 움직이고, 왼쪽 버튼의 누름과 뗌을 그 자리와 함께 모달에 알린다. 다른 버튼은 삼킨다.
-     * 모달이 그 답으로 닫히며 {@link #retarget} 을 부를 수 있어 버튼 상태를 먼저 적는다
+     * 모달이 그 답으로 닫히며 {@link #retarget} 을 부를 수 있어 버튼 상태를 먼저 적는다. 폰 출력 위에 있던 마우스는 움직이면 모니터로
+     * 온 것이다: 모달이 닫힌 뒤에도 커서는 옮겨 둔 자리에 있다. 움직이지 않았으면(키보드로 답함) 폰 위의 자리로 돌아간다
      */
     private void modalMove(Modal m, float dx, float dy, int buttons) {
-        if (dx != 0 || dy != 0) moveBy(dx, dy);
+        if (dx != 0 || dy != 0) {
+            io.github.gjaku1031.pocketop.phoneoutput.PhoneOutputPointer p = host.phoneOutput();
+            if (p != null) p.toMonitor();
+            moveBy(dx, dy);
+        }
         int changed = buttons ^ lastButtons;
         lastButtons = buttons;
         if ((changed & MotionEvent.BUTTON_PRIMARY) != 0) m.button(x, y, (buttons & MotionEvent.BUTTON_PRIMARY) != 0);

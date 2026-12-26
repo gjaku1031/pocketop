@@ -81,6 +81,9 @@ public final class PhoneOutputPointer {
         phoneY = clamp(y, phonePxH());
     }
 
+    /** 마우스를 모니터로 돌린다: 모니터의 자리를 바로 찍는 때 (모니터 모달 위에서 움직임, 명령). 모니터 위의 자리는 마우스 쪽이 쥔다 */
+    public void toMonitor() { onPhone = false; }
+
     /**
      * 마우스를 옮긴다. 폰 위에서도 같은 손놀림이 데스크탑에서 같은 거리가 되게 한다.
      *

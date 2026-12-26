@@ -1,10 +1,14 @@
 package io.github.gjaku1031.pocketop.input;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import android.view.MotionEvent;
 
 import io.github.gjaku1031.pocketop.gui.GuiClient;
+import io.github.gjaku1031.pocketop.phoneoutput.PhoneOutputLayout;
+import io.github.gjaku1031.pocketop.phoneoutput.PhoneOutputPointer;
 
 import org.junit.jupiter.api.Test;
 
@@ -17,6 +21,10 @@ class MouseSpotTest {
     final List<String> guest = new ArrayList<>();
     int width = 1920, height = 1080;
     boolean modalUp;
+    /** 모달이 받은 것 */
+    final List<String> modal = new ArrayList<>();
+    /** 두 출력에 걸친 마우스 자리: {@link #overPhone} 전에는 꺼져 있다 */
+    final PhoneOutputPointer phone = new PhoneOutputPointer();
     /** 컴포지터가 아는 포인터 자리: 버튼과 휠은 여기에 들어간다. 새로 떠서 모르면 null */
     String at;
 
@@ -37,7 +45,8 @@ class MouseSpotTest {
         @Override public int viewHeight() { return height; }
         @Override public void cursorMoved() { }
         @Override public GuiClient gui() { return gui; }
-        @Override public MouseController.Modal modal() { return modalUp ? (x, y, down) -> { } : null; }
+        @Override public MouseController.Modal modal() { return modalUp ? (x, y, down) -> modal.add((down ? "↓ " : "↑ ") + (int) x + "," + (int) y) : null; }
+        @Override public PhoneOutputPointer phoneOutput() { return phone; }
     });
 
     { mouse.sensitivity = 1; }
@@ -101,6 +110,43 @@ class MouseSpotTest {
         at = null;
         press();
         assertEquals(List.of("move 201,200", "110↓ 201,200"), guest);
+    }
+
+    // ================= 둘째 화면(폰) =================
+    /** 폰 출력을 모니터 바로 아래에 켜고, 마우스를 모니터 (1000, 1070) 에서 폰의 (600, 10) 으로 넘긴다 */
+    private void overPhone() {
+        phone.layout(new PhoneOutputLayout(0, 0, 1920, 1080, 400, 1080, 1080, 498, true));
+        drag(800, 870);
+        drag(0, 20);
+        assertTrue(phone.onPhone());
+        assertEquals("폰 600,10", at);
+        assertFalse(mouse.visible(), "폰 화면이 제 커서를 그린다");
+        guest.clear();
+    }
+
+    @Test void 폰_위에_있던_마우스도_모달이_뜨면_모니터에_보이고_그_자리로_누른다() {
+        overPhone();
+        modal(true);
+        assertTrue(mouse.visible(), "모달의 버튼을 가리킬 커서");
+        drag(-100, -500);
+        press();
+        assertEquals(List.of("↓ 900,570"), modal);
+        assertEquals(List.of(), guest);
+        release();
+        modal(false);
+        assertTrue(mouse.visible(), "커서는 모니터에 옮겨 둔 자리에 남는다");
+        press();
+        assertEquals(List.of("move 900,570", "110↓ 900,570"), guest, "폰 위의 옛 자리가 아니다");
+    }
+
+    @Test void 모달이_떠_있는_동안_움직이지_않았으면_마우스는_폰_위에_그대로다() {
+        overPhone();
+        modal(true);
+        modal(false);
+        assertFalse(mouse.visible());
+        press();
+        wheel();
+        assertEquals(List.of("110↓ 폰 600,10", "wheel 폰 600,10"), guest);
     }
 
     // ================= 모니터를 뽑고 꽂기 =================
