@@ -932,6 +932,7 @@
     <string name="install_move_old_failed">Couldn’t move the current Ubuntu (unchanged)</string>
     <string name="install_put_failed">Couldn’t put the new Ubuntu in place (old one restored)</string>
     <string name="install_home_moved">Moved the home folder</string>
+    <string name="install_home_kept">Kept a home folder left by an earlier install in ~/%1$s</string>
     <string name="install_put_back_failed">Couldn’t restore the old Ubuntu (still in files/linuxfs.install-old)</string>
     <string name="install_move_home_failed">Couldn’t move the home folder (old Ubuntu still in files/linuxfs.install-old)</string>
     <string name="install_need_ubuntu">Ubuntu isn’t installed. Install stage 1 first</string>

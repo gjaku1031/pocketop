@@ -230,6 +230,8 @@ public final class PocketopCommands {
         if (io.github.gjaku1031.pocketop.backup.LastBackup.interrupted(app)) io.github.gjaku1031.pocketop.backup.AndroidBackupPort.runner(app).interrupted();
         String cut = GuestInstall.get(app).resume();
         if (cut != null) announceLater(cut);
+        String home = GuestInstall.get(app).keptHome();
+        if (home != null) announceLater(cut == null ? home : cut + "\n" + home);
         GuestInstall.get(app).checksAfterStart();   // 앱을 올렸으면 깔린 우분투를 이 판에 맞춘다
         // 옛 판이 우분투의 Claude Code 설정에 넣은 MCP 서버 항목을 치운다 (ADR-0070: MCP 를 없앰). 앱이 쓴 꼴 그대로인 것만
         io.github.gjaku1031.pocketop.guest.OldMcpEntries.sweep(app);

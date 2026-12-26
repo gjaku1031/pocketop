@@ -228,12 +228,23 @@ public final class GuestInstall {
         t.start();
     }
 
+    /** 앱이 뜨며 {@link #recoverInterruptedSwap} 이 홈 하나를 {@link #KEPT} 에 두었다 */
+    private boolean homeKept;
+
+    /**
+     * 앱이 뜨며 제자리를 잃은 홈을 지금 홈 안에 비켜 두었으면, 그것을 알릴 글.
+     *
+     * @return 사용자 글, 그런 일이 없으면 null
+     */
+    public String keptHome() { return homeKept ? Texts.get(R.string.install_home_kept, KEPT) : null; }
+
     private void recoverInterruptedSwap() {
         // 지난번 '다시 설치'가 rootfs 를 바꿔 넣다 끊겼으면, 화면이 상태를 읽기 전에 옛 rootfs·홈을 제자리로 (이름 바꾸기만, 지우기는 다음 일에서)
         try {
             Recovered r = recoverSwap(app.getFilesDir(), false);
             if (r != Recovered.NONE) Log.w(TAG, "끊긴 바꿔 넣기 복구: " + r);
             if (r == Recovered.RESTORED) LinuxRuntime.rootReplaced();
+            homeKept = r == Recovered.HOME_KEPT;
         } catch (IOException e) {
             Log.e(TAG, "끊긴 바꿔 넣기 복구 실패 (옛 rootfs 는 files/linuxfs.install-old 에 남아 있음)", e);
         }
@@ -634,6 +645,7 @@ public final class GuestInstall {
             line("== " + Texts.get(R.string.install_begin, j, io.github.gjaku1031.pocketop.BuildConfig.VERSION_NAME));
             Recovered r = recoverSwap(app.getFilesDir(), true);
             if (r != Recovered.NONE) line("   " + Texts.get(R.string.install_recovered, r));
+            if (r == Recovered.HOME_KEPT) line("   " + Texts.get(R.string.install_home_kept, KEPT));
             List<String> stale = Fetch.prune(downloads(), GuestManifest.BASE, GuestManifest.DESKTOP, GuestManifest.TURNIP);
             if (!stale.isEmpty()) line("   " + Texts.get(R.string.install_pruned, stale));
             if (r == Recovered.RESTORED) {
@@ -722,8 +734,8 @@ public final class GuestInstall {
 
         step(ShownText.of(R.string.install_unpack_base));
         deleteTree(fresh);
-        // run() 의 recoverSwap 이 끊긴 바꿔 넣기를 마무리했으니 남은 linuxfs.install-old 는 표시 없는 찌꺼기다. 표시가 남았으면 지우지 않는다
-        if (!new File(files, SWAP_MARK).exists()) deleteTree(old);
+        // run() 의 recoverSwap 이 끊긴 바꿔 넣기를 마무리했으니 남은 linuxfs.install-old 는 찌꺼기다. 표시가 남았거나 홈이 들어 있으면 지우지 않는다
+        if (!new File(files, SWAP_MARK).exists() && !exists(home(old))) deleteTree(old);
         try (CountingStream raw = new CountingStream(new FileInputStream(tar));
              InputStream gz = new GZIPInputStream(raw, 1 << 16)) {
             total = tar.length();
@@ -776,7 +788,7 @@ public final class GuestInstall {
                 throw new ShownFailure(() -> Texts.get(R.string.install_put_failed));
             }
             if (hadOld) {
-                if (keepHome && moveHome(old, root)) line("   " + Texts.get(R.string.install_home_moved));
+                if (keepHome && moveHome(old, root, true) != Recovered.NONE) line("   " + Texts.get(R.string.install_home_moved));
                 deleteTree(old);
             }
             LinuxRuntime.rootReplaced();
@@ -826,15 +838,22 @@ public final class GuestInstall {
     static final String KEEP_HOME = "keep-home", WIPE = "wipe";
 
     /** {@link #recoverSwap} 가 한 일 */
-    enum Recovered { NONE, RESTORED, HOME_MOVED, FINISHED }
+    enum Recovered { NONE, RESTORED, HOME_MOVED, HOME_KEPT, FINISHED }
 
     /**
-     * 바꿔 넣기(1단계의 '제자리에 넣는 중')가 끊긴 자리를 정리한다. 표시({@link #SWAP_MARK})가 없으면 아무것도 하지 않는다.
-     * 다만 우분투가 없고 옛 rootfs 만 남았으면 표시를 잃은 것으로 보고 되돌린다.
+     * 홈이 둘일 때 하나를 두는 폴더 (지금 홈 바로 아래). 홈 안이라 사람 눈에 띄고, 백업과 다음 '홈 유지' 도 따라간다.
+     * 앱은 지우지 않는다: 자리를 되찾는 것은 사람이 정한다
+     */
+    static final String KEPT = "recovered-home";
+
+    /**
+     * 바꿔 넣기(1단계의 '제자리에 넣는 중')가 끊긴 자리를 정리한다. 표시({@link #SWAP_MARK})도 옛 rootfs 도 없으면 아무것도 하지 않는다.
+     * 우분투가 없고 옛 rootfs 만 남았으면 표시를 잃은 것으로 보고 되돌린다.
      * 홈을 버리는 것은 표시에 {@link #WIPE} 가 또렷할 때뿐이다: 비었거나 모르는 글이면 '홈 유지' 로 본다.
      * <ul>
      * <li>새 rootfs 가 아직 제자리에 없다 → 옛 rootfs(linuxfs.install-old)를 linuxfs 로 되돌린다 ({@link Recovered#RESTORED}).</li>
-     * <li>새 rootfs 가 들어갔고 '초기화'가 아니었다 → 옛 홈을 새 rootfs 로 옮긴다. {@code finish} 면 옛 rootfs 를 지우고 표시도 지운다.</li>
+     * <li>새 rootfs 가 들어갔고 '초기화'가 아니었다 (표시가 없는 것도) → 옛 홈을 새 rootfs 로 옮긴다. {@code finish} 면 옛 rootfs 를 지우고 표시도 지운다.
+     * 새 홈에도 파일이 있으면 둘 다 남긴다 ({@link Recovered#HOME_KEPT}).</li>
      * </ul>
      * 이름 바꾸기는 같은 폴더(files/) 안이라 바로 끝난다. 지우기(수 GB)는 {@code finish} 일 때만 — 설치 스레드에서.
      */
@@ -843,34 +862,68 @@ public final class GuestInstall {
         boolean hasOld = Files.exists(old.toPath(), LinkOption.NOFOLLOW_LINKS), hasRoot = Files.exists(root.toPath(), LinkOption.NOFOLLOW_LINKS);
         if (!mark.isFile()) {
             // 가져오기도 바꾸는 동안 잠깐 우분투를 비운다: 그때는 ImportSwap 이 제 것을 되돌린다
-            if (hasRoot || !hasOld || ImportSwap.pending(files)) return Recovered.NONE;
+            if (!hasOld || ImportSwap.pending(files)) return Recovered.NONE;
+            if (hasRoot) {
+                Recovered r = moveHome(old, root, false);
+                if (!finish) return r;
+                deleteTree(old);
+                return r == Recovered.NONE ? Recovered.FINISHED : r;
+            }
             if (!old.renameTo(root)) throw new ShownFailure(() -> Texts.get(R.string.install_put_back_failed));
             return Recovered.RESTORED;
         }
-        boolean keepHome = !WIPE.equals(new String(Files.readAllBytes(mark.toPath()), StandardCharsets.UTF_8).trim());
+        String what = new String(Files.readAllBytes(mark.toPath()), StandardCharsets.UTF_8).trim();
         if (!hasRoot) {
             if (hasOld && !old.renameTo(root)) throw new ShownFailure(() -> Texts.get(R.string.install_put_back_failed));
             Files.delete(mark.toPath());
             return hasOld ? Recovered.RESTORED : Recovered.FINISHED;
         }
-        boolean moved = hasOld && keepHome && moveHome(old, root);
-        if (!finish) return moved ? Recovered.HOME_MOVED : Recovered.NONE;
+        Recovered moved = hasOld && !what.equals(WIPE) ? moveHome(old, root, what.equals(KEEP_HOME)) : Recovered.NONE;
+        if (!finish) return moved;
         if (hasOld) deleteTree(old);
         Files.delete(mark.toPath());
-        return moved ? Recovered.HOME_MOVED : Recovered.FINISHED;
+        return moved == Recovered.NONE ? Recovered.FINISHED : moved;
     }
 
-    /** 옛 rootfs 의 /home/ubuntu 를 새 rootfs 로 (새 rootfs 의 홈은 방금 만든 빈 폴더다). 옛 홈이 없으면(이미 옮김) false */
-    private static boolean moveHome(File oldRoot, File newRoot) throws IOException {
-        File oldHome = new File(oldRoot, "home/" + LinuxRuntime.USER), home = new File(newRoot, "home/" + LinuxRuntime.USER);
-        if (!oldHome.isDirectory()) return false;
-        deleteTree(home);
-        mkdirs(home.getParentFile());
-        if (!oldHome.renameTo(home)) throw new ShownFailure(() -> Texts.get(R.string.install_move_home_failed));
+    /**
+     * 옛 rootfs 의 /home/ubuntu 를 새 rootfs 로 (새 rootfs 의 홈은 보통 방금 만든 빈 폴더다). 새 홈에도 파일이 있으면 한쪽을 {@link #KEPT} 로 비켜 둔다.
+     * @param sure '홈 유지' 로 바꾸던 중이 또렷하다: 옛 홈이 제자리로 간다. 아니면 지금 쓰는 새 홈을 그대로 두고 옛 홈을 비켜 둔다
+     * @return 한 일. 옛 홈이 없으면(이미 옮김) {@link Recovered#NONE}
+     */
+    private static Recovered moveHome(File oldRoot, File newRoot, boolean sure) throws IOException {
+        File oldHome = home(oldRoot), home = home(newRoot);
+        if (!oldHome.isDirectory()) return Recovered.NONE;
+        // File.delete 는 빈 폴더만 지운다
+        boolean both = exists(home) && !home.delete();
+        if (both && !sure) {
+            if (oldHome.delete()) return Recovered.NONE;
+            rename(oldHome, keptIn(home));
+        } else {
+            // 비켜 둘 것을 옛 홈 안에 먼저 넣는다: 여기서 끊기면 다음에 옛 홈만 옮기면 된다
+            if (both) rename(home, keptIn(oldHome));
+            mkdirs(home.getParentFile());
+            rename(oldHome, home);
+        }
         // 부른 쪽이 곧 옛 rootfs 를 지운다: 옮긴 것이 먼저 디스크에 닿아야 전원이 나가도 홈이 어느 한쪽에는 있다
+        if (both) GuestFiles.syncDir(home);
         GuestFiles.syncDir(home.getParentFile());
         GuestFiles.syncDir(oldHome.getParentFile());
-        return true;
+        return both ? Recovered.HOME_KEPT : Recovered.HOME_MOVED;
+    }
+
+    private static File home(File root) { return new File(root, "home/" + LinuxRuntime.USER); }
+
+    private static boolean exists(File f) { return Files.exists(f.toPath(), LinkOption.NOFOLLOW_LINKS); }
+
+    private static void rename(File from, File to) throws IOException {
+        if (!from.renameTo(to)) throw new ShownFailure(() -> Texts.get(R.string.install_move_home_failed));
+    }
+
+    /** 그 홈 안에서 아직 없는 {@link #KEPT} 이름 (있으면 -2, -3 …) */
+    private static File keptIn(File home) {
+        File to = new File(home, KEPT);
+        for (int i = 2; exists(to); i++) to = new File(home, KEPT + "-" + i);
+        return to;
     }
 
     /** 게스트 안에서 pocketop-guest-setup (패키지·로캘). 여러 번 돌려도 된다 */

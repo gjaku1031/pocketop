@@ -932,6 +932,7 @@
     <string name="install_move_old_failed">쓰던 우분투를 옮길 수 없습니다 (그대로 유지)</string>
     <string name="install_put_failed">새 우분투를 넣을 수 없습니다 (이전 우분투로 되돌림)</string>
     <string name="install_home_moved">홈 폴더를 옮김</string>
+    <string name="install_home_kept">이전 설치에서 남은 홈 폴더를 ~/%1$s에 보관함</string>
     <string name="install_put_back_failed">이전 우분투를 되돌릴 수 없습니다 (files/linuxfs.install-old에 남아 있음)</string>
     <string name="install_move_home_failed">홈 폴더를 옮길 수 없습니다 (이전 우분투는 files/linuxfs.install-old에 남아 있음)</string>
     <string name="install_need_ubuntu">우분투 미설치. 1단계 설치 필요</string>

@@ -29,11 +29,73 @@ class GuestInstallSwapTest {
 
     private void mark(String what) throws IOException { put(GuestInstall.SWAP_MARK, what); }
 
-    @Test void 표시가_없으면_아무것도_건드리지_않는다() throws IOException {
-        put("linuxfs/usr/bin/bash", "");
-        put("linuxfs.install-old/home/ubuntu/.ssh/id_ed25519", "키");
+    private String text(String rel) throws IOException { return Files.readString(files.resolve(rel)); }
+
+    @Test void 표시도_옛_rootfs_도_없으면_아무것도_건드리지_않는다() throws IOException {
+        put("linuxfs/home/ubuntu/work.txt", "작업");
         assertEquals(GuestInstall.Recovered.NONE, GuestInstall.recoverSwap(files.toFile(), true));
-        assertTrue(has("linuxfs.install-old/home/ubuntu/.ssh/id_ed25519"));
+        assertEquals("작업", text("linuxfs/home/ubuntu/work.txt"));
+    }
+
+    @Test void 표시_없는_옛_rootfs_의_홈은_쓰는_홈_안에_두고_나머지만_지운다() throws IOException {
+        put("linuxfs/home/ubuntu/work.txt", "쓰는 것");
+        put("linuxfs/home/ubuntu/recovered-home/x", "전에 둔 것");
+        put("linuxfs.install-old/home/ubuntu/work.txt", "옛것");
+        put("linuxfs.install-old/usr/bin/bash", "");
+
+        assertEquals(GuestInstall.Recovered.HOME_KEPT, GuestInstall.recoverSwap(files.toFile(), false));
+        assertEquals("쓰는 것", text("linuxfs/home/ubuntu/work.txt"));
+        assertEquals("전에 둔 것", text("linuxfs/home/ubuntu/recovered-home/x"));
+        assertEquals("옛것", text("linuxfs/home/ubuntu/recovered-home-2/work.txt"));
+        assertTrue(has("linuxfs.install-old/usr/bin/bash"), "지우기는 설치 스레드에서");
+
+        assertEquals(GuestInstall.Recovered.FINISHED, GuestInstall.recoverSwap(files.toFile(), true));
+        assertFalse(has("linuxfs.install-old"), "다음 설치를 막지도 자리를 차지하지도 않는다");
+        assertEquals("옛것", text("linuxfs/home/ubuntu/recovered-home-2/work.txt"));
+    }
+
+    @Test void 표시_없는_옛_rootfs_의_홈은_지금_홈이_비었으면_제자리로_간다() throws IOException {
+        Files.createDirectories(files.resolve("linuxfs/home/ubuntu"));
+        put("linuxfs.install-old/home/ubuntu/work.txt", "작업");
+        assertEquals(GuestInstall.Recovered.HOME_MOVED, GuestInstall.recoverSwap(files.toFile(), true));
+        assertEquals("작업", text("linuxfs/home/ubuntu/work.txt"));
+        assertFalse(has("linuxfs.install-old"));
+    }
+
+    @Test void 옛_홈이_비었으면_쓰는_홈에_아무것도_두지_않는다() throws IOException {
+        put("linuxfs/home/ubuntu/work.txt", "작업");
+        Files.createDirectories(files.resolve("linuxfs.install-old/home/ubuntu"));
+        assertEquals(GuestInstall.Recovered.FINISHED, GuestInstall.recoverSwap(files.toFile(), true));
+        assertFalse(has("linuxfs/home/ubuntu/recovered-home"));
+    }
+
+    @Test void 홈_유지_중에_새_홈을_이미_썼으면_옛_홈이_제자리로_가고_새것도_남는다() throws IOException {
+        mark(GuestInstall.KEEP_HOME);
+        put("linuxfs/home/ubuntu/new.txt", "새것");
+        put("linuxfs.install-old/home/ubuntu/work.txt", "작업");
+        assertEquals(GuestInstall.Recovered.HOME_KEPT, GuestInstall.recoverSwap(files.toFile(), true));
+        assertEquals("작업", text("linuxfs/home/ubuntu/work.txt"));
+        assertEquals("새것", text("linuxfs/home/ubuntu/recovered-home/new.txt"));
+        assertFalse(has("linuxfs.install-old") || has(GuestInstall.SWAP_MARK));
+    }
+
+    @Test void 새_홈을_비켜_두고_끊겨도_둘_다_남는다() throws IOException {
+        mark(GuestInstall.KEEP_HOME);
+        Files.createDirectories(files.resolve("linuxfs/home"));   // 새 홈은 이미 옛 홈 안으로 갔다
+        put("linuxfs.install-old/home/ubuntu/work.txt", "작업");
+        put("linuxfs.install-old/home/ubuntu/recovered-home/new.txt", "새것");
+        GuestInstall.recoverSwap(files.toFile(), true);
+        assertEquals("작업", text("linuxfs/home/ubuntu/work.txt"));
+        assertEquals("새것", text("linuxfs/home/ubuntu/recovered-home/new.txt"));
+    }
+
+    @Test void 표시가_비었는데_새_홈을_쓰고_있었으면_그_홈은_그대로다() throws IOException {
+        mark("");
+        put("linuxfs/home/ubuntu/work.txt", "쓰는 것");
+        put("linuxfs.install-old/home/ubuntu/work.txt", "지우다 남은 것");
+        assertEquals(GuestInstall.Recovered.HOME_KEPT, GuestInstall.recoverSwap(files.toFile(), true));
+        assertEquals("쓰는 것", text("linuxfs/home/ubuntu/work.txt"));
+        assertEquals("지우다 남은 것", text("linuxfs/home/ubuntu/recovered-home/work.txt"));
     }
 
     @Test void Backup_가져오기의_linuxfs_old_는_건드리지_않는다() throws IOException {
