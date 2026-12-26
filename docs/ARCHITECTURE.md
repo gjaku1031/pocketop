@@ -35,7 +35,7 @@
 ```
 
 - 게스트 GPU 는 zink → DD-Turnip → KGSL 이다. 컴포지터는 따로 adrenotools 로 올린 Turnip 을 쓴다 ([ADR-0006](adr/0006-guest-gpu-path.md)).
-- 컴포지터를 켤 때 `nativeSetFpsLimit(-1)`·`nativeSetZeroCopy(true)`·`nativeSetDisplayBufferDriver(true)` 를 빠뜨리면 안 된다.
+- 컴포지터는 DroidDeck 의 Vulkan Wayland 컴포지터(`cpp/waylandcomp`)를 가져와 쓴다 (옛 ADR-0005). JNI 때문에 클래스 이름 `com.droiddeck.launcher.wayland.WaylandCompositor` 는 바꿀 수 없다. 켤 때는 DroidDeck 이 초기화하는 순서를 그대로 따르고 `nativeSetFpsLimit(-1)`·`nativeSetZeroCopy(true)`·`nativeSetDisplayBufferDriver(true)` 를 빠뜨리면 안 된다: 첫째 하나로 데스크탑이 무너진 적이 있다 ([F-03](FINDINGS.md#f-03)).
 - 레이어는 위에서부터 모니터 창(평소 비어 합성에서 빠진다), 커서 레이어, 화면 레이어다. 셋이 다 보이면 GPU 합성으로 떨어져 느려진다 ([F-23](FINDINGS.md#f-23)).
 - 모니터 창에 그리는 것은 모니터 안내, 모니터 모달, 구석 알림뿐이고 모두 떠 있는 동안만 뷰가 있다. 늘 보이는 것을 모니터 창에 더하지 않는다.
 - 게스트의 `/run/pocketop` 은 앱의 `files/.wayland-rt` 다. 소켓과 파이프가 여기 있다.
@@ -196,9 +196,10 @@ Wine   2단계 끝에 함께 ─▶ pocketop-wine-install / 이미 데스크탑�
 ```
 
 - `GuestInstall` 은 일을 한 번에 하나씩 돌리는 엔진과 1·2단계다. 이미 깔린 우분투를 이 판에 맞추는 일은 `AfterInstall` 하나씩이다: `DriverAfterInstall`, `KwinAfterInstall`, `WineAfterInstall`, `VideoDecodeAfterInstall`. 앱이 뜰 때 이 차례로 보고(`GuestInstall.checksAfterStart`), 다른 일이 돌거나 데스크탑이 떠 있으면 저마다 미룬다. 무엇을 할지는 순수 클래스(`TurnipUpdate`·`KwinUpdate`·`WineFinish`)가 정한다. 안 되는 일은 앱의 판마다 세 번까지 해 본다 (KWin·Wine, `Tries`). 데스크탑을 붙잡는 일은 끝·실패·5분 한도 가운데 먼저 온 것이 푼다 (`DesktopHold`). 넷이 안드로이드에 묻는 것은 `InstallPort` 를 지나므로 이 차례를 폰 없이 시험한다 (`AfterInstallTest`).
+- 훅(`libddnatv-hook.so`)과 `libpocketopgpu.so` 는 게스트와 같은 우분투 26.04 의 gcc 로 빌드한다 (`tools/guest-bin/build.sh`, 옛 ADR-0033). 같은 판이면 arm64 에서 빌드하든 x64 에서 교차 컴파일하든 바이트까지 같다. 환경을 다시 만들어 빌드 끝 줄의 gcc 판이 바뀌었으면 실기로 확인한 뒤 쓴다. 동작 시험은 진짜 arm64 커널에서 한다 (`qemu-system-aarch64` 도 된다): 시험이 안드로이드의 앱 필터를 seccomp 로 흉내 내는데(`tools/hook-build/test/android-filter.c`) qemu-user 는 seccomp 를 지원하지 않는다.
 - 어디까지 됐는지는 rootfs 의 표시 파일 `var/lib/pocketop/*` 로 안다 (`GuestState`). 앱이 죽어도 이어서 한다.
 - Wine 은 데스크탑의 일부다 (PRD 결정 116·129, [ADR-0071](adr/0071-wine-one-prefix-and-wrapper.md)). 켜고 끄는 스위치는 없다. 데스크탑을 깔 때 Hangover 와 FEX 를 받아 깔고 `/usr/local/bin/wine` 을 감싸개 `/usr/local/lib/pocketop/wine/wine` 에 잇는다. 데스크탑만 있고 Wine 이 덜 깔린 폰(0.5.x 의 확장이 깐 폰 등)은 앱이 뜰 때 `guest/WineAfterInstall` 이 'Windows 프로그램 준비' 로 마저 깐다 (할지는 `WineFinish`). 그동안 데스크탑은 내린 채다(`DesktopGateOnScreen`). 사람이 `apt remove hangover-wine` 으로 지운 것은 다시 깔지 않는다. 그리기는 GPU(zink)가 기본이고 `POCKETOP_WINE_GPU=0` 이면 CPU 다 ([F-175](FINDINGS.md#f-175)). mimalloc-redirect 는 끈다 ([F-176](FINDINGS.md#f-176)). 윈도우 폴더는 `~/.wine` 하나, 폴더마다 도우미(`tray.py`) 하나. 창이 늦게 뜨는 동안 게스트가 `/run/pocketop/wine-opening/` 에 파일을 두면 앱이 폰 알림으로 보인다 (`wine/AndroidWineOpenings`). 깔렸다는 표시는 `var/lib/pocketop/wine-installed` 지만, 판정은 실제 상태(dpkg 의 Hangover, 감싸개, FEX 의 판)로 한다.
-- 처음 까는 사람에게는 **설치 가이드**(`GuideActivity`, 차례는 `setup/Guide`)가 기기 확인, 권한, 우분투 1단계, DeX 끄기, 자식 프로세스 한도(안드로이드 14 이상은 개발자 옵션의 스위치가 먼저), 무선 디버깅, 데스크탑을 묶어 보인다. 스스로 하는 일은 없고 있는 것을 부른다. 누구에게 뜨는지와 알림을 묻는 때는 [ADR-0043](adr/0043-setup-guide-chains-existing-parts.md), 무선 디버깅과 데스크탑의 순서는 [ADR-0044](adr/0044-setup-guide-wireless-before-desktop.md).
+- 처음 까는 사람에게는 **설치 가이드**(`GuideActivity`, 차례는 `setup/Guide`)가 기기 확인, 권한, 우분투 1단계, DeX 끄기, 자식 프로세스 한도(안드로이드 14 이상은 개발자 옵션의 스위치가 먼저), 무선 디버깅, 데스크탑을 묶어 보인다. 스스로 하는 일은 없고 있는 것을 부른다. 누구에게 뜨는지와 알림을 묻는 때는 [ADR-0043](adr/0043-setup-guide-chains-existing-parts.md), 무선 디버깅은 같은 글의 결정 6~8.
 - 까는 동안의 진행은 상시 알림에 보인다 (`session/SessionNotice`).
 - DD-Turnip 은 2단계에서만 함께 깔린다. 깔린 판(`usr/share/licenses/dd-turnip/linux/meta.json` 의 driverVersion)이 `GuestManifest.TURNIP` 과 다르면, 앱이 뜰 때(`guest/DriverAfterInstall`)와 '우분투 갱신' 끝에 드라이버 zip 만 받아 갈아 끼운다 (`TurnipUpdate`, 메인 결정 12-20). 데스크탑이 도는 동안에는 하지 않고, 안 되면 옛 드라이버로 뜨고 다음에 다시 한다.
 - KWin 도 비슷하다 (`guest/KwinAfterInstall`, [ADR-0084](adr/0084-fixed-kwin-package.md)): 깔린 KWin 이 화면 버퍼를 잃어버리는 팩의 판이면 고친 꾸러미를 받아 바꾼다. 데스크탑이 돌고 있으면 받아만 두고, 데스크탑을 다시 띄우기 직전이나 다음에 앱이 뜰 때 한다. 그동안 데스크탑은 내린 채다. 모르는 판(사람이 apt 로 올린 것, 더 새 팩)이 하나라도 있으면 손대지 않는다.
