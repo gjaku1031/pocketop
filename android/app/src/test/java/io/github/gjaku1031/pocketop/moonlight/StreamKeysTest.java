@@ -88,6 +88,27 @@ class StreamKeysTest {
     }
 
     @Test
+    void 숫자판의_키는_모두_PC_로_간다() {
+        assertEquals(0x60, vk(KeyEvent.KEYCODE_NUMPAD_0));
+        assertEquals(0x69, vk(KeyEvent.KEYCODE_NUMPAD_9));
+        assertEquals(0x6A, vk(KeyEvent.KEYCODE_NUMPAD_MULTIPLY));
+        assertEquals(0x6B, vk(KeyEvent.KEYCODE_NUMPAD_ADD));
+        assertEquals(0x6C, vk(KeyEvent.KEYCODE_NUMPAD_COMMA), "VK_SEPARATOR");
+        assertEquals(0x6D, vk(KeyEvent.KEYCODE_NUMPAD_SUBTRACT));
+        assertEquals(0x6E, vk(KeyEvent.KEYCODE_NUMPAD_DOT));
+        assertEquals(0x6F, vk(KeyEvent.KEYCODE_NUMPAD_DIVIDE));
+        assertEquals(0x90, vk(KeyEvent.KEYCODE_NUM_LOCK));
+        assertEquals(0x0D, vk(KeyEvent.KEYCODE_NUMPAD_ENTER), "VK_RETURN: Windows 에 숫자판 Enter 의 가상 키는 따로 없다");
+    }
+
+    @Test
+    void 숫자판_Enter_는_확장_키_표시로_Enter_와_갈린다() {
+        assertEquals(StreamKeys.MOD_EXTENDED, keys.modifiers(KeyEvent.KEYCODE_NUMPAD_ENTER, -1, 0));
+        assertEquals(StreamKeys.MOD_EXTENDED | StreamInput.MOD_ALT, keys.modifiers(KeyEvent.KEYCODE_NUMPAD_ENTER, -1, StreamInput.MOD_ALT));
+        assertEquals(0, keys.modifiers(KeyEvent.KEYCODE_ENTER, -1, 0));
+    }
+
+    @Test
     void 제조사_키보드가_아주_큰_키_번호를_알려도_표를_만든다() {
         // 본가 #1635·#1612: 덧붙인 키를 745 로 알리는 키보드가 붙어 있으면 스트림을 시작하다 죽었다
         int max = 340;

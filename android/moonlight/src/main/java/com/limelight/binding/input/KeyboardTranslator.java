@@ -289,6 +289,8 @@ public class KeyboardTranslator implements InputManager.InputDeviceListener {
                 break;
                 
             case KeyEvent.KEYCODE_ENTER:
+            // Pocketop: Windows 에서는 숫자판 Enter 도 VK_RETURN 이다. 확장 키 표시로 갈리고, 그 표시는 StreamKeys 가 붙인다
+            case KeyEvent.KEYCODE_NUMPAD_ENTER:
                 translated = 0x0d;
                 break;
 
@@ -438,6 +440,11 @@ public class KeyboardTranslator implements InputManager.InputDeviceListener {
 
             case KeyEvent.KEYCODE_NUMPAD_DOT:
                 translated = 0x6E;
+                break;
+
+            // Pocketop: VK_SEPARATOR. 본가 moonlight-qt·moonlight-ios 와 같은 값
+            case KeyEvent.KEYCODE_NUMPAD_COMMA:
+                translated = 0x6C;
                 break;
 
             // Pocketop: 본가 8974dcda
