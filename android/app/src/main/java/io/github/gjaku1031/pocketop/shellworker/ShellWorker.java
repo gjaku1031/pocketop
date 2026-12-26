@@ -216,8 +216,8 @@ public final class ShellWorker {
      */
     @NotShown("로그")
     static String refusal(boolean quitting, boolean use, boolean toRelease) {
-        if (quitting) return "맡기지 않음 (Pocketop 종료 중)";
-        if (!use && !toRelease) return "맡기지 않음 (무선 디버깅 쓰지 않음)";
+        if (quitting) return WorkerDoor.WITHHELD + " (Pocketop 종료 중)";
+        if (!use && !toRelease) return WorkerDoor.WITHHELD + " (무선 디버깅 쓰지 않음)";
         return null;
     }
 

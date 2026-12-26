@@ -166,6 +166,7 @@ public class PocketopApp extends Application implements io.github.gjaku1031.pock
                 io.github.gjaku1031.pocketop.pacesetter.WirelessDebugging.Failure why = io.github.gjaku1031.pocketop.pacesetter.WirelessDebugging.set(PocketopApp.this, use);
                 android.util.Log.i("Pocketop", "무선 디버깅 스위치 → " + (use ? "켬" : "끔") + (why == null ? "" : " (폰의 스위치는 바꾸지 못함: " + why + ")"));
                 if (use && why != null) io.github.gjaku1031.pocketop.pacesetter.MonitorPacesetter.of(PocketopApp.this).remindWireless();
+                io.github.gjaku1031.pocketop.pacesetter.WirelessAutoOff.of(PocketopApp.this).useChanged();   // 상주를 내리기 전에: 내린 것을 죽음으로 보지 않게
                 io.github.gjaku1031.pocketop.pacesetter.MonitorPacesetter.of(PocketopApp.this).useChanged();
                 io.github.gjaku1031.pocketop.connectrace.ConnectRace.of(PocketopApp.this).useChanged();
                 io.github.gjaku1031.pocketop.shellinput.ShellInput.of(PocketopApp.this).useChanged();

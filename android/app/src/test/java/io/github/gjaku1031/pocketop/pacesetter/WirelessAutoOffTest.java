@@ -8,7 +8,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import io.github.gjaku1031.pocketop.settings.CommandLocked;
 import io.github.gjaku1031.pocketop.settings.PocketopSettings;
 import io.github.gjaku1031.pocketop.settings.ServerLocked;
-import io.github.gjaku1031.pocketop.shellworker.WorkerDoor;
 import io.github.gjaku1031.pocketop.text.TestTexts;
 
 import org.junit.jupiter.api.Test;
@@ -94,13 +93,10 @@ class WirelessAutoOffTest {
         assertFalse(no.contains("끔."), no);
     }
 
-    @Test void 끈_뒤_바쁨은_산_것이고_닿지_못하면_죽음_키를_못_쓰면_모름() {
-        // 리뷰 R4: 바쁨을 죽음으로 보아 영구 표시하지 않는다
-        assertEquals(WirelessAutoOff.Seen.ALIVE, WirelessAutoOff.seen(new WorkerDoor.Reply(true, 0, "/a.apk", null)));
-        assertEquals(WirelessAutoOff.Seen.ALIVE, WirelessAutoOff.seen(new WorkerDoor.Reply(true, 0, "", WorkerDoor.BUSY)));
-        assertEquals(WirelessAutoOff.Seen.ALIVE, WirelessAutoOff.seen(new WorkerDoor.Reply(true, 0, "", WorkerDoor.LIMIT)));
-        assertEquals(WirelessAutoOff.Seen.DEAD, WirelessAutoOff.seen(new WorkerDoor.Reply(false, 0, "", "닿지 못함 (ConnectException)")));
-        assertEquals(WirelessAutoOff.Seen.UNKNOWN, WirelessAutoOff.seen(new WorkerDoor.Reply(false, 0, "", WorkerDoor.NO_KEY)), "앱 탓: 상주가 죽었는지 모른다");
+    @Test void 쓰지_않기로_했거나_끝나는_중이면_켜지_않는다() {
+        assertTrue(WirelessAutoOff.mayTurnOn(true, false));
+        assertFalse(WirelessAutoOff.mayTurnOn(false, false), "사람이 방금 끈 것을 되돌리지 않는다");
+        assertFalse(WirelessAutoOff.mayTurnOn(true, true), "종료 뒤에 켜진 채로 남는다");
     }
 
     @Test void 서버는_바꾸지_못하고_이_폰의_명령으로는_바꾼다() {

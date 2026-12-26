@@ -33,6 +33,8 @@ public final class WorkerDoor {
     static final String LEGACY_HELLO = "POCKETOPWORK1";
     /** 앱의 서명 키를 쓰지 못해 닿지 못했을 때의 까닭: 상주가 죽었는지 모른다 */
     public static final String NO_KEY = "앱의 서명 키를 쓰지 못함";
+    /** 앱이 상주에게 묻지도 않았을 때의 까닭의 앞말 ({@code ShellWorker.refusal}): 상주가 죽었다는 뜻이 아니다 */
+    static final String WITHHELD = "맡기지 않음";
     /** 횟수를 넘었을 때의 까닭 */
     public static final String LIMIT = "limit";
     /** 모르는 부탁이라는 답 */
@@ -85,6 +87,13 @@ public final class WorkerDoor {
          * @return 상주가 일을 했다
          */
         public boolean ok() { return reached && why == null; }
+
+        /**
+         * 앱이 상주를 쓰지 않는 중(무선 디버깅 쓰기 끔, Pocketop 종료 중)이라 묻지 않았는지. 상주가 살았는지는 말하지 않는다.
+         *
+         * @return 묻지 않았다
+         */
+        public boolean withheld() { return !reached && why != null && why.startsWith(WITHHELD); }
 
         /**
          * 상주가 횟수 상한({@link WorkerLimits})에 걸려 거절했는지. 부른 쪽은 셸 길로 가지 않고 기다린다.

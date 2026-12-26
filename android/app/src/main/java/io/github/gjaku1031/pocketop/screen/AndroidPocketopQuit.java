@@ -92,6 +92,8 @@ public final class AndroidPocketopQuit implements PocketopQuit.Device {
         switch (s) {
             case RACE:
                 return onMain(() -> {
+                    // 상주를 내리기 전에: 무선 디버깅 스스로 끄기가 내린 상주를 죽은 것으로 보고 다시 켜지 않게
+                    io.github.gjaku1031.pocketop.pacesetter.WirelessAutoOff.of(app).stopForQuit();
                     // 입력 상주(ADR-0037)도 셸 uid 라 앱을 내려도 남는다: 입력 문으로 끝내라고 한다 (셸을 거치지 않아 기다릴 것이 없다)
                     io.github.gjaku1031.pocketop.shellinput.ShellInput.of(app).stopForQuit();
                     return io.github.gjaku1031.pocketop.connectrace.ConnectRace.of(app).stopForQuit(RACE_MS);
