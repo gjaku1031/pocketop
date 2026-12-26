@@ -25,8 +25,8 @@ file 8085db5e2216636a6decf467cb36a2db886019b060bc0232c4837ae11e69108a https://gi
 file d91a769a4140e542cddbac4e67fcf279299614e8bfd53bd23b85e60c2861341c https://repo1.maven.org/maven2/com/squareup/okhttp3/okhttp/4.12.0/okhttp-4.12.0-sources.jar
 file 870a42a7b468af8fd24d67b7b62e5861aab398c56f15a80b10642e7001564e2f https://repo1.maven.org/maven2/com/squareup/okio/okio-jvm/3.6.0/okio-jvm-3.6.0-sources.jar
 file 4dad0d6fe62c142313e09e3b693c9dccc6bf9dc7a56a37c91be9edb7de0cf45b https://repo1.maven.org/maven2/org/jetbrains/kotlin/kotlin-stdlib/1.9.10/kotlin-stdlib-1.9.10-sources.jar
-file 3dcbf0b33ec135e1217d31eb182614e5c03b73f15dc4327573e1b7b1826ac720 https://repo1.maven.org/maven2/org/bouncycastle/bcprov-jdk18on/1.81/bcprov-jdk18on-1.81-sources.jar
-file 5c202e64971912e363d241b3c4f8ab7d56519d30553e4e0ab0ee6ceaead5eeb0 https://repo1.maven.org/maven2/org/bouncycastle/bcpkix-jdk18on/1.81/bcpkix-jdk18on-1.81-sources.jar
-file a964bb2b5c8a1ecae31832b82e748f139178747c1dbfbadc3e0aef6f92eb58d4 https://repo1.maven.org/maven2/org/bouncycastle/bcutil-jdk18on/1.81/bcutil-jdk18on-1.81-sources.jar
+file 80f01e81d834fef90f50d1c63d5f5cb9b0fc9d5a71b6e8b105e47c88349a15db https://repo1.maven.org/maven2/org/bouncycastle/bcprov-jdk18on/1.87/bcprov-jdk18on-1.87-sources.jar
+file 7fc110673a24b6b43565d723bc42f5b03a31049555493158e8a308b632a69477 https://repo1.maven.org/maven2/org/bouncycastle/bcpkix-jdk18on/1.87/bcpkix-jdk18on-1.87-sources.jar
+file 764043f9d808b5504abef712b252cd0edb27439a84a1372ffbca5cea6adfb563 https://repo1.maven.org/maven2/org/bouncycastle/bcutil-jdk18on/1.87/bcutil-jdk18on-1.87-sources.jar
 file 9945efa92e16b3fbe8eb8bf37f00be53fa0adb52d09ac978a0744ca2ef3697db https://repo1.maven.org/maven2/org/jcodec/jcodec/0.2.5/jcodec-0.2.5-sources.jar
 file c6ae897fbfb73ca09d4ae31a24bfff85c652097ad10644cdbb738488728cb39b https://dl.google.com/dl/android/maven2/androidx/annotation/annotation-jvm/1.9.1/annotation-jvm-1.9.1-sources.jar

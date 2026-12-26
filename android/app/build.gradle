@@ -164,7 +164,8 @@ android {
     packaging {
         jniLibs { useLegacyPackaging true }
         // BouncyCastle jar 들(:moonlight 의존)이 같은 이름의 파일을 갖는다 (상류 Artemis 와 같은 처리)
-        resources { pickFirsts += ['META-INF/versions/9/OSGI-INF/MANIFEST.MF'] }
+        // LICENSE.md 는 셋이 같은 글(Bouncy Castle 의 허가문)이라 하나를 남긴다 (1.87 부터 들어 있다)
+        resources { pickFirsts += ['META-INF/versions/9/OSGI-INF/MANIFEST.MF', 'META-INF/LICENSE.md'] }
     }
 }
 
