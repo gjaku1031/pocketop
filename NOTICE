@@ -51,8 +51,6 @@ moonlight-common-c (https://github.com/moonlight-stream/moonlight-common-c)
 
 libadrenotools and linkernsbypass - BSD-2-Clause
   Copyright (c) 2021, Billy Laws
-  The KGSL context priority hook that DroidDeck added to it (commit ef7b956a6)
-  carries no license header and is taken as GPL-3.0 with the rest of DroidDeck.
 
 libwayland-server 1.26.0 and Wayland protocols - MIT (licenses/wayland.txt; the
   protocol files carry their own notices)
