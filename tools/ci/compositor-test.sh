@@ -43,6 +43,12 @@ extract "$src/sc_layer.c" 'static void free_idle_pools(' "$out/free_idle_pools.b
 { grep '^#define POOL_IDLE_FREE_NS ' "$src/sc_layer.c"; cat "$out/free_idle_pools.body"; } > "$out/free_idle_pools.inc"
 run idle_pool "$tests/idle_pool_test.c"
 
+# 드라이버가 거절한 dma-buf 의 fd 를 두 번 닫지 않는다 (DroidDeck #4789)
+extract "$src/vk_linear_dmabuf.h" 'static inline int vkp_fds_name_same_file(' "$out/refused_import_fd.inc"
+extract "$src/vk_present.c" 'static void close_refused_import_fd(' "$out/close_refused.part"
+cat "$out/close_refused.part" >> "$out/refused_import_fd.inc"
+run refused_import_fd "$tests/refused_import_fd_test.c"
+
 # Pocketop 의 폰 출력 (폰 화면을 데스크탑의 둘째 출력으로): 그림 고르기·까닭·답, 그리고 창 넘겨받기의 경쟁
 grep '^enum pocketop_phone_state {' "$src/compositor.c" > "$out/phone_state.inc"
 extract "$src/compositor.c" 'static int pocketop_on_phone(const struct surface *s) {' "$out/on_phone.inc"

@@ -1,8 +1,18 @@
+// Pocketop 이 고친 파일 (modified for Pocketop, 2026-12). 고친 곳은 "Pocketop:" 주석, 목록은 docs/third-party.md
+// 원본: DroidDeck (https://github.com/Droid-Deck/DroidDeck), GPL-3.0
 #ifndef VK_LINEAR_DMABUF_H
 #define VK_LINEAR_DMABUF_H
 
 #include <stdint.h>
+#include <sys/stat.h>
 #include <vulkan/vulkan.h>
+
+/* Pocketop: DroidDeck ac27b583b (#4789) 를 옮김 */
+static inline int vkp_fds_name_same_file(int a, int b) {
+    struct stat first, second;
+    return fstat(a, &first) == 0 && fstat(b, &second) == 0 && first.st_dev == second.st_dev &&
+           first.st_ino == second.st_ino;
+}
 
 static inline int vkp_linear_dmabuf_through_buffer(int drm_modifiers, uint64_t modifier, int blit_dst) {
     return !drm_modifiers && modifier == 0 && !blit_dst;
