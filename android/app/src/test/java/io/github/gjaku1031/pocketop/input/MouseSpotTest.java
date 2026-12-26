@@ -149,6 +149,44 @@ class MouseSpotTest {
         assertEquals(List.of("110↓ 폰 600,10", "wheel 폰 600,10"), guest);
     }
 
+    @Test void 명령의_자리는_마우스가_폰_위에_있어도_모니터의_자리다() {
+        overPhone();
+        assertTrue(mouse.inject(300, 400));
+        mouse.press(MotionEvent.BUTTON_PRIMARY, true);
+        mouse.press(MotionEvent.BUTTON_PRIMARY, false);
+        assertEquals(List.of("move 300,400", "110↓ 300,400", "110↑ 300,400"), guest);
+        assertTrue(mouse.visible(), "커서도 모니터로 돌아온다");
+        assertFalse(phone.onPhone());
+    }
+
+    @Test void 명령의_자리가_폰으로_넘어가기_전_자리와_같아도_모니터를_누른다() {
+        overPhone();
+        mouse.inject(1000, 1070);
+        mouse.press(MotionEvent.BUTTON_PRIMARY, true);
+        assertEquals(List.of("move 1000,1070", "110↓ 1000,1070"), guest);
+    }
+
+    @Test void 명령의_자리는_모니터_밖으로_나가거나_폰으로_넘어가지_않는다() {
+        overPhone();
+        mouse.inject(1000, 1200);   // 배치로는 폰 출력 위다
+        assertEquals(List.of("move 1000,1079"), guest);
+    }
+
+    @Test void 명령의_자리는_감도와_상관없이_그대로다() {
+        mouse.sensitivity = 1.7f;
+        for (int x = 0; x < 1920; x += 7) {
+            mouse.inject(x, 1079 - x % 1080);
+            assertEquals(x + "," + (1079 - x % 1080), at);
+        }
+    }
+
+    @Test void 모니터_화면이_없으면_명령은_옮기지_않고_안_됐다고_답한다() {
+        width = height = 1;
+        assertFalse(mouse.inject(300, 400));
+        assertEquals(List.of(), guest);
+        assertEquals(200, mouse.x, 0);
+    }
+
     // ================= 모니터를 뽑고 꽂기 =================
     @Test void 모니터가_없거나_배치되기_전에_움직이면_커서는_그_자리에_있고_데스크탑에도_가지_않는다() {
         drag(300, 400);

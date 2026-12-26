@@ -222,17 +222,26 @@ public class MouseController {
     }
 
     /**
-     * 디버그 {@code mouse move}: 커서를 모니터 좌표 (tx, ty) 로 옮기는 상대 이동을 {@link #onCapturedEvent} 와 같은 길로
-     * 보낸다 (데스크탑이면 컴포지터의 커서 모양이 바뀐다). 버튼은 지금 상태 그대로. 메인 스레드에서 부른다
+     * 명령 {@code input click}·{@code input move}: 커서를 모니터의 그 자리에 놓고 데스크탑에 알린다. 이동량이 아니라 자리를 바로 찍는다:
+     * 마우스가 폰 출력 위에 있으면 모니터로 돌아오고, 감도의 소수 오차도 없다. 버튼은 지금 상태 그대로. 메인 스레드에서 부른다
      *
-     * @param tx 갈 자리 x (모니터 px)
-     * @param ty 갈 자리 y (모니터 px)
+     * @param tx 갈 자리 x (모니터 px, 화면 밖이면 가장자리)
+     * @param ty 갈 자리 y (모니터 px, 화면 밖이면 가장자리)
+     * @return 놓았으면 true. 모니터 화면이 없거나 아직 배치되지 않아 자리를 정할 수 없으면 아무것도 하지 않고 false
      */
-    public void inject(float tx, float ty) {
-        float k = gain();
-        // 이미 그 자리면 이동 0 (감도로 나눴다 곱한 소수 오차로 호버만 한 번 더 가지 않게)
-        float dx = Math.abs(tx - x) < 0.01f ? 0 : (tx - x) / k, dy = Math.abs(ty - y) < 0.01f ? 0 : (ty - y) / k;
-        captured(false, dx, dy, lastButtons | stale, 0, 0);   // 손이 누르고 있는 버튼 그대로 (없는 것으로 치는 것도 그대로 둔다)
+    public boolean inject(float tx, float ty) {
+        if (!sized()) return false;
+        stopCircle("명령");
+        io.github.gjaku1031.pocketop.phoneoutput.PhoneOutputPointer p = host.phoneOutput();
+        if (p != null) p.toMonitor();
+        x = tx;
+        y = ty;
+        keepInside(host.viewWidth(), host.viewHeight());
+        io.github.gjaku1031.pocketop.gui.GuiClient g = host.modal() == null && host.stream() == null ? host.gui() : null;
+        if (g != null) placePointer(g);
+        updateCursor();
+        host.cursorMoved();
+        return true;
     }
 
     /**

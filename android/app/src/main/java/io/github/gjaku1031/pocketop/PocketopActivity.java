@@ -1174,7 +1174,7 @@ public class PocketopActivity extends Activity implements Session.Ui, MouseContr
         if (capture.monitorModal()) return R.string.cmd_input_modal_open;
         if (session.apps().stream() != null) return R.string.cmd_input_no_stream;
         if (session.apps().gui() == null) return R.string.cmd_input_no_desktop;
-        mouse.inject(x, y);
+        if (!mouse.inject(x, y)) return R.string.cmd_input_no_desktop;   // 모니터 화면이 없다: 자리도 없다
         cursor.update();
         if (mask == 0) return 0;   // 옮기기만 (input move)
         mouse.press(mask, true);
