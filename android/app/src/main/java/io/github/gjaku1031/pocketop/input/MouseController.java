@@ -307,6 +307,13 @@ public class MouseController {
         y = Math.max(0, Math.min(host.viewHeight() - 1, y + dy * sensitivity));
     }
 
+    /** 안드로이드 버튼 → 데스크탑의 evdev 버튼. 이동마다 지나는 길이라 한 번만 만든다 */
+    private static final int[][] GUI_BUTTONS = {{MotionEvent.BUTTON_PRIMARY, io.github.gjaku1031.pocketop.gui.GuiClient.BTN_LEFT},
+            {MotionEvent.BUTTON_SECONDARY, io.github.gjaku1031.pocketop.gui.GuiClient.BTN_RIGHT},
+            {MotionEvent.BUTTON_TERTIARY, io.github.gjaku1031.pocketop.gui.GuiClient.BTN_MIDDLE},
+            {MotionEvent.BUTTON_BACK, io.github.gjaku1031.pocketop.gui.GuiClient.BTN_SIDE},
+            {MotionEvent.BUTTON_FORWARD, io.github.gjaku1031.pocketop.gui.GuiClient.BTN_EXTRA}};
+
     /** 우분투 GUI 앱: 커서 위치(모니터 픽셀)·버튼을 그대로 컴포지터로 */
     void guiMove(io.github.gjaku1031.pocketop.gui.GuiClient g, float dx, float dy, int buttons) {
         if (dx != 0 || dy != 0) {
@@ -327,13 +334,8 @@ public class MouseController {
             }
         }
         int changed = buttons ^ lastButtons;
-        int[][] map = {{MotionEvent.BUTTON_PRIMARY, io.github.gjaku1031.pocketop.gui.GuiClient.BTN_LEFT},
-                {MotionEvent.BUTTON_SECONDARY, io.github.gjaku1031.pocketop.gui.GuiClient.BTN_RIGHT},
-                {MotionEvent.BUTTON_TERTIARY, io.github.gjaku1031.pocketop.gui.GuiClient.BTN_MIDDLE},
-                {MotionEvent.BUTTON_BACK, io.github.gjaku1031.pocketop.gui.GuiClient.BTN_SIDE},
-                {MotionEvent.BUTTON_FORWARD, io.github.gjaku1031.pocketop.gui.GuiClient.BTN_EXTRA}};
         if ((changed & buttons) != 0) host.guiBeforeClick();
-        for (int[] mb : map) if ((changed & mb[0]) != 0) g.button(mb[1], (buttons & mb[0]) != 0);
+        for (int[] mb : GUI_BUTTONS) if ((changed & mb[0]) != 0) g.button(mb[1], (buttons & mb[0]) != 0);
         lastButtons = buttons;
     }
 
