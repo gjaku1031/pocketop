@@ -206,7 +206,10 @@ public final class CameraFeed {
                         h = c.height();
                         CameraProtocol.answer(out, CameraProtocol.size(w, h));
                     } else if (line.equals("on") && w > 0) {
+                        CameraSession had = session;
                         CameraProtocol.answer(out, on());
+                        // 답을 보낸 뒤에 시작한다: 카메라 스레드가 같은 소켓에 프레임을 쓴다. 프레임이 답보다 먼저 가면 훅이 켜기를 실패로 본다
+                        if (session != had) session.start();
                     } else if (line.equals("off")) {
                         off();
                         // 스트림 끝 머리: 크기 0 (훅이 여기까지 받고 STREAMOFF 를 마친다)
@@ -224,7 +227,7 @@ public final class CameraFeed {
             }
         }
 
-        /** STREAMON 의 답. ok 면 카메라를 켠 뒤다 (프레임은 그 뒤로) */
+        /** STREAMON 의 답. ok 면 세션을 만들어 둔 뒤다: 시작은 답을 보낸 뒤 {@link #run} 이 한다 */
         private String on() {
             if (session != null) return "ok";
             CameraChoice c = CameraChoice.read(app);
@@ -260,8 +263,7 @@ public final class CameraFeed {
             // 권한을 받은 뒤의 켜기: 앞서 거절된 연결이 켠 권한 없음은 더 맞지 않다 ('끄기' 로 켠 것이면 권한은 여전히 없다).
             // 권한 요청 결과 callback 으로만 풀면 모자란다: 사용자가 설정 앱에서 권한을 켜면 Pocketop 에는 callback 이 오지 않는다
             if (MediaPermission.granted(app, MediaInUse.Kind.CAMERA)) clearDenied(null);
-            // 머리줄 '카메라 사용 중 · chrome' 또는 '카메라 꺼짐 · chrome' 은 세션이 고른 것을 보고 적는다
-            s.start();
+            // 머리줄 '카메라 사용 중 · chrome' 또는 '카메라 꺼짐 · chrome' 은 시작한 세션이 고른 것을 보고 적는다
             return "ok";
         }
 
