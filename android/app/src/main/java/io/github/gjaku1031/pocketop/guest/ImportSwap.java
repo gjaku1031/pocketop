@@ -90,6 +90,14 @@ public final class ImportSwap {
     }
 
     /**
+     * 바꿔치기가 끝나지 않은 채 남아 있는지.
+     *
+     * @param files 앱의 files 폴더
+     * @return {@link #undo} 가 되돌릴 것이 있으면 true
+     */
+    static boolean pending(File files) { return exists(mark(files).toFile()) || exists(new File(files, OLD)); }
+
+    /**
      * 끊긴 가져오기가 남긴 것(수 GB)을 버릴 이름으로 바꾼다. 새 가져오기가 쓰는 이름과 겹치지 않아 지우는 동안 시작해도 된다.
      * {@link #undo} 뒤에 부른다.
      * @param files 앱의 files 폴더

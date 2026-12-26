@@ -233,9 +233,9 @@ final class GlibcPatch {
             }
         }
         if (marked) {
-            syncDir(new File(root, FILES[0]).getParentFile());
+            GuestFiles.syncDir(new File(root, FILES[0]).getParentFile());
             if (!mark.delete()) Log.w(LinuxRuntime.TAG, "glibc 짝 표시를 지우지 못함: " + mark);
-            syncDir(mark.getParentFile());
+            GuestFiles.syncDir(mark.getParentFile());
         }
         return moved;
     }
@@ -297,7 +297,7 @@ final class GlibcPatch {
             Files.setPosixFilePermissions(tmp.toPath(), PosixFilePermissions.fromString("rwxr-xr-x"));
         }
         File lib = new File(root, FILES[0]).getParentFile();
-        syncDir(lib);
+        GuestFiles.syncDir(lib);
         File mark = new File(root, SWAP_MARK), markTmp = new File(root, SWAP_MARK + ".new");
         if (!mark.getParentFile().isDirectory() && !mark.getParentFile().mkdirs()) throw new IOException("mkdir " + mark.getParentFile());
         try (FileOutputStream out = new FileOutputStream(markTmp)) {
@@ -305,22 +305,13 @@ final class GlibcPatch {
             out.getFD().sync();
         }
         Files.move(markTmp.toPath(), mark.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
-        syncDir(mark.getParentFile());
+        GuestFiles.syncDir(mark.getParentFile());
         for (String rel : pair.keySet()) {
             Files.move(new File(root, rel + PAIR).toPath(), new File(root, rel).toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
         }
-        syncDir(lib);
+        GuestFiles.syncDir(lib);
         if (!mark.delete()) throw new IOException("delete " + mark);
-        syncDir(mark.getParentFile());
-    }
-
-    /** 폴더의 이름 바꾸기를 디스크에 내린다. 폴더를 열 수 없는 파일 시스템이면 그냥 지나간다 (이름 바꾸기 자체는 이미 끝났다) */
-    private static void syncDir(File dir) {
-        try (FileChannel c = FileChannel.open(dir.toPath(), StandardOpenOption.READ)) {
-            c.force(true);
-        } catch (IOException | RuntimeException ignored) {
-            // 디스크에 늦게 내려갈 뿐 바꿔 넣기의 차례는 같다
-        }
+        GuestFiles.syncDir(mark.getParentFile());
     }
 
     /**

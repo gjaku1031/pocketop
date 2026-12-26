@@ -2,10 +2,13 @@ package io.github.gjaku1031.pocketop.guest;
 
 import java.io.ByteArrayOutputStream;
 import java.io.File;
+import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.channels.FileChannel;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.StandardOpenOption;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -137,6 +140,30 @@ public final class GuestFiles {
             throw new IOException("바꿔 넣지 못함: " + f.getName());
         }
         return true;
+    }
+
+    /**
+     * 파일을 쓰고 디스크에 닿은 뒤에 돌아온다. 이어서 이 파일에 기대어 이름을 바꾸거나 지울 때 쓴다:
+     * 내리지 않으면 바로 뒤에 전원이 나갔을 때 이름만 남고 속이 빌 수 있다.
+     *
+     * @param f    쓸 파일 (있으면 덮는다)
+     * @param data 속
+     * @throws IOException 쓰거나 내리지 못했다
+     */
+    static void writeSynced(File f, byte[] data) throws IOException {
+        try (FileOutputStream out = new FileOutputStream(f)) {
+            out.write(data);
+            out.getFD().sync();
+        }
+    }
+
+    /** 폴더의 이름 바꾸기를 디스크에 내린다. 폴더를 열 수 없는 파일 시스템이면 그냥 지나간다 (이름 바꾸기 자체는 이미 끝났다) */
+    static void syncDir(File dir) {
+        try (FileChannel c = FileChannel.open(dir.toPath(), StandardOpenOption.READ)) {
+            c.force(true);
+        } catch (IOException | RuntimeException ignored) {
+            // 디스크에 늦게 내려갈 뿐 바꿔 넣기의 차례는 같다
+        }
     }
 
     /**

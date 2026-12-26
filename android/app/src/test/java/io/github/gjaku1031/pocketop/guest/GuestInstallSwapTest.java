@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -92,5 +93,58 @@ class GuestInstallSwapTest {
         assertFalse(has("linuxfs.install-old"));
         assertTrue(has("linuxfs/usr/bin/bash"));
         assertFalse(has(GuestInstall.SWAP_MARK));
+    }
+
+    @Test void 표시가_비었거나_모르는_글이면_홈을_지우지_않고_옮긴다() throws IOException {
+        for (String lost : new String[] {"", "\0\0\0\0", "wip"}) {
+            mark(lost);
+            Files.createDirectories(files.resolve("linuxfs/home/ubuntu"));
+            put("linuxfs.install-old/home/ubuntu/work.txt", "작업");
+            assertEquals(GuestInstall.Recovered.HOME_MOVED, GuestInstall.recoverSwap(files.toFile(), true));
+            assertTrue(has("linuxfs/home/ubuntu/work.txt"));
+            assertFalse(has("linuxfs.install-old") || has(GuestInstall.SWAP_MARK));
+            Files.delete(files.resolve("linuxfs/home/ubuntu/work.txt"));
+        }
+    }
+
+    @Test void 표시를_잃었어도_우분투가_옛_것뿐이면_되돌린다() throws IOException {
+        put("linuxfs.install-old/home/ubuntu/work.txt", "작업");
+        assertEquals(GuestInstall.Recovered.RESTORED, GuestInstall.recoverSwap(files.toFile(), false));
+        assertTrue(has("linuxfs/home/ubuntu/work.txt"));
+        assertEquals(GuestInstall.Recovered.NONE, GuestInstall.recoverSwap(files.toFile(), true));
+        assertTrue(has("linuxfs/home/ubuntu/work.txt"));
+    }
+
+    @Test void 가져오기가_바꾸다_끊긴_자리는_가져오기_쪽에_맡긴다() throws IOException {
+        put("linuxfs.install-old/usr/bin/bash", "찌꺼기");
+        put(ImportSwap.OLD + "/home/ubuntu/work.txt", "작업");
+        put(ImportSwap.MARK, "had");
+        assertEquals(GuestInstall.Recovered.NONE, GuestInstall.recoverSwap(files.toFile(), false));
+        assertTrue(ImportSwap.undo(files.toFile()));
+        assertTrue(has("linuxfs/home/ubuntu/work.txt"));
+    }
+
+    /** '홈 유지' 의 단계마다 끊어 본다: 다시 뜬 앱과 다음 일을 지나면 홈은 늘 우분투 안에 있다 */
+    @Test void 홈_유지는_어느_단계에서_끊겨도_홈이_남는다() throws IOException {
+        java.util.List<String> cuts = java.util.List.of("표시만 씀", "옛 것을 비켜 둠", "새 것을 넣음", "새 홈을 지움", "홈을 옮김", "옛 것을 지움");
+        for (int cut = 0; cut < cuts.size(); cut++) for (String text : new String[] {GuestInstall.KEEP_HOME, ""}) {
+            Path dir = Files.createDirectory(files.resolve("앱" + cut + text));
+            File f = dir.toFile();
+            Files.createDirectories(dir.resolve("linuxfs/home/ubuntu"));
+            Files.writeString(dir.resolve("linuxfs/home/ubuntu/work.txt"), "작업");
+            Files.createDirectories(dir.resolve("linuxfs.new/home/ubuntu"));
+            Files.writeString(dir.resolve(GuestInstall.SWAP_MARK), text);
+            Path old = dir.resolve(GuestInstall.OLD), root = dir.resolve("linuxfs");
+            if (cut >= 1) Files.move(root, old);
+            if (cut >= 2) Files.move(dir.resolve("linuxfs.new"), root);
+            if (cut >= 3) Files.delete(root.resolve("home/ubuntu"));
+            if (cut >= 4) Files.move(old.resolve("home/ubuntu"), root.resolve("home/ubuntu"));
+            if (cut >= 5) Trees.removeTree(old.toFile());
+
+            GuestInstall.recoverSwap(f, false);   // 앱이 뜰 때
+            GuestInstall.recoverSwap(f, true);    // 다음 일
+            assertEquals("작업", Files.readString(root.resolve("home/ubuntu/work.txt")), cuts.get(cut));
+            assertFalse(Files.exists(old) || Files.exists(dir.resolve(GuestInstall.SWAP_MARK)), cuts.get(cut));
+        }
     }
 }

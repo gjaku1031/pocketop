@@ -763,7 +763,9 @@ public final class GuestInstall {
         try {
             if (hadOld) {
                 stopGuest(root);
-                Files.write(mark.toPath(), (keepHome ? KEEP_HOME : WIPE).getBytes(StandardCharsets.UTF_8));
+                // 이름 바꾸기보다 먼저 디스크에 닿아야 한다: 전원이 나가 표시가 비거나 없으면 무엇을 하던 중인지 모른다
+                GuestFiles.writeSynced(mark, (keepHome ? KEEP_HOME : WIPE).getBytes(StandardCharsets.UTF_8));
+                GuestFiles.syncDir(files);
                 if (!root.renameTo(old)) {
                     Files.delete(mark.toPath());
                     throw new ShownFailure(() -> Texts.get(R.string.install_move_old_failed));
@@ -828,18 +830,25 @@ public final class GuestInstall {
 
     /**
      * 바꿔 넣기(1단계의 '제자리에 넣는 중')가 끊긴 자리를 정리한다. 표시({@link #SWAP_MARK})가 없으면 아무것도 하지 않는다.
+     * 다만 우분투가 없고 옛 rootfs 만 남았으면 표시를 잃은 것으로 보고 되돌린다.
+     * 홈을 버리는 것은 표시에 {@link #WIPE} 가 또렷할 때뿐이다: 비었거나 모르는 글이면 '홈 유지' 로 본다.
      * <ul>
      * <li>새 rootfs 가 아직 제자리에 없다 → 옛 rootfs(linuxfs.install-old)를 linuxfs 로 되돌린다 ({@link Recovered#RESTORED}).</li>
-     * <li>새 rootfs 가 들어갔고 '홈 유지'였다 → 옛 홈을 새 rootfs 로 옮긴다. {@code finish} 면 옛 rootfs 를 지우고 표시도 지운다.</li>
+     * <li>새 rootfs 가 들어갔고 '초기화'가 아니었다 → 옛 홈을 새 rootfs 로 옮긴다. {@code finish} 면 옛 rootfs 를 지우고 표시도 지운다.</li>
      * </ul>
      * 이름 바꾸기는 같은 폴더(files/) 안이라 바로 끝난다. 지우기(수 GB)는 {@code finish} 일 때만 — 설치 스레드에서.
      */
     static Recovered recoverSwap(File files, boolean finish) throws IOException {
         File mark = new File(files, SWAP_MARK), root = new File(files, "linuxfs"), old = new File(files, OLD);
-        if (!mark.isFile()) return Recovered.NONE;
-        boolean keepHome = KEEP_HOME.equals(new String(Files.readAllBytes(mark.toPath()), StandardCharsets.UTF_8).trim());
-        boolean hasOld = Files.exists(old.toPath(), LinkOption.NOFOLLOW_LINKS);
-        if (!Files.exists(root.toPath(), LinkOption.NOFOLLOW_LINKS)) {
+        boolean hasOld = Files.exists(old.toPath(), LinkOption.NOFOLLOW_LINKS), hasRoot = Files.exists(root.toPath(), LinkOption.NOFOLLOW_LINKS);
+        if (!mark.isFile()) {
+            // 가져오기도 바꾸는 동안 잠깐 우분투를 비운다: 그때는 ImportSwap 이 제 것을 되돌린다
+            if (hasRoot || !hasOld || ImportSwap.pending(files)) return Recovered.NONE;
+            if (!old.renameTo(root)) throw new ShownFailure(() -> Texts.get(R.string.install_put_back_failed));
+            return Recovered.RESTORED;
+        }
+        boolean keepHome = !WIPE.equals(new String(Files.readAllBytes(mark.toPath()), StandardCharsets.UTF_8).trim());
+        if (!hasRoot) {
             if (hasOld && !old.renameTo(root)) throw new ShownFailure(() -> Texts.get(R.string.install_put_back_failed));
             Files.delete(mark.toPath());
             return hasOld ? Recovered.RESTORED : Recovered.FINISHED;
@@ -858,6 +867,9 @@ public final class GuestInstall {
         deleteTree(home);
         mkdirs(home.getParentFile());
         if (!oldHome.renameTo(home)) throw new ShownFailure(() -> Texts.get(R.string.install_move_home_failed));
+        // 부른 쪽이 곧 옛 rootfs 를 지운다: 옮긴 것이 먼저 디스크에 닿아야 전원이 나가도 홈이 어느 한쪽에는 있다
+        GuestFiles.syncDir(home.getParentFile());
+        GuestFiles.syncDir(oldHome.getParentFile());
         return true;
     }
 
