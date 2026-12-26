@@ -1,7 +1,7 @@
 # 겪은 문제와 원인
 
 증상이 다시 보이면 여기부터 찾는다. 항목은 증상 → 원인 → 대처 순이다.
-번호는 코드 주석이 가리키는 이전 번호 그대로다. 빠진 번호(15·18·25·27)는 없어진 기능의 것이고, 42 는 처음부터 없다.
+번호는 코드 주석이 가리키는 이전 번호 그대로다. 빠진 번호(15·18·25·27·48·100·140·144·152·157·160·163)는 없어진 기능의 것이고(48 부터는 [물러난 기록](history/README.md#물러난-문서와-실측)에서 찾는다), 42 는 처음부터 없다.
 수치는 따로 적지 않으면 Galaxy S24 Ultra(One UI 9, Android 17)와 QHD 모니터에서 잰 것이다. 다른 기기에서는 다를 수 있다.
 
 ## 화면과 주사율
@@ -93,6 +93,8 @@
 ### F-32. S24U 의 디코더는 표준 저지연 키만으로는 QHD 한 장에 9ms 를 쓴다
 - 원인: 상류는 디코더가 `FEATURE_LowLatency` 를 알리면 `low-latency=1` 만 넣는다. `operating-rate` 가 없으면 퀄컴 디코더는 스트림 fps 에 맞는 속도로만 돈다.
 - 대처: 상류의 초저지연 설정을 기본으로 켠다 (`operating-rate=32767` 과 제조사 키). 디코드 9 → 2ms.
+- 그 밖에 배운 것 (12-01 실측, QHD 60Hz, 5GHz 와이파이): 60Hz 에서 넣음 → 표시의 바닥은 29ms 다. 스트림이 모니터보다 조금 느려야 줄이 비어 13ms 가 준다. PC 의 처리는 연결마다 3.5~10.3ms 로 달라, 견줄 때는 여러 번 다시 붙어 잰다.
+- 효과가 없던 것: H.264 로 바꾸기(HEVC 와 같다), NVENC 2패스 끄기(전송량이 38% 늘어 번 것을 도로 쓴다), 비트레이트 20Mbps 상한(1ms), PC 의 캡처를 늦추기.
 - 모르는 것: 전력과 발열은 재지 않았다.
 
 <a id="f-34"></a>
@@ -266,11 +268,6 @@
 - 원인: 리눅스 Chrome 은 VA-API 로만 하드웨어에 닿는데 게스트에는 그 드라이버가 없었다. DroidDeck 의 가짜 V4L2 디코더는 Steam Remote Play 전용이다.
 - 대처: 0.7.0 부터 '우분투 영상 하드웨어 해독' 을 켜면 우리 드라이버로 푼다 ([ADR-0085](adr/0085-guest-video-decode.md)). 기본은 꺼져 있고 확인한 폰에서만 켜진다. 끈 폰에서는 전처럼 CPU 가 풀고 GPU 가 그린다.
 
-<a id="f-48"></a>
-### F-48. 데스크탑 알림이 안 뜨고 `notify-send` 가 25초 막힌다
-- 원인: Plasma 는 시스템 트레이 안의 알림 위젯이 뜰 때 알림 서버를 연다. 패널에 트레이가 없으면 서버도 없다.
-- 대처: KDE 의 기본 막대에는 트레이가 있다. 지웠으면 막대에 시스템 트레이 위젯을 다시 단다.
-
 <a id="f-58"></a>
 ### F-58. Firefox 창은 뜨는데 탭이 모두 바로 죽는다
 - 증상: 어떤 주소도 열리지 않는다. 탭 프로세스가 SIGSEGV 로 죽고 까닭은 `Shared memory PlatformHandle is not safe to map` 이다.
@@ -436,13 +433,6 @@
 - 이때의 종료 코드는 정해지지 않은 값이다. 0 이 나오면 띠 대신 창이 바로 닫힌다.
 - 대처: 훅이 ghostty 의 그 두 호출을 대신 답한다 (`tools/hook-build/pocketop/pidfd.c`). 셸이 정말 실패하면 띠가 그대로 나온다.
 
-<a id="f-144"></a>
-### F-144. 서버의 herdr 에 붙는 데 3~4초 걸린다, 뗄 때 ConnectionReset 한 줄이 남는다
-- 증상: 서버에 붙고 첫 화면까지 3.4~4.3초 (노트20, 왕복 42ms). herdr 에서 떼면 `Error: Os { code: 104, kind: ConnectionReset … }` 가 한 줄 나온다.
-- 원인 (시간): herdr 0.9.5 는 화면을 띄우기까지 ssh 를 다섯 번 차례로 부른다. 보통 리눅스에서는 `ControlMaster=auto` 로 연결 하나를 나눠 쓰는데 폰에서는 다섯 번 다 새로 맺는다 (컨테이너에서 1.43초 → 3.07초).
-- 나눠 쓰게 할 수는 없다: ssh 는 나눠 쓰는 소켓을 `link()` 로 제자리에 놓고, 안 되면 연결째 끝난다 (`link mux listener … No such device or address`). 폰에서 소켓의 `link` 가 안 되는 까닭은 [F-165](#f-165).
-- 원인 (한 줄): herdr 가 내는 글이다. 떼는 것은 잘 됐고 해가 없다.
-
 <a id="f-165"></a>
 ### F-165. 강제로 죽은 뒤 LibreOffice 가 아무 말 없이 열리지 않는다
 - 증상: LibreOffice 를 켜 둔 채 데스크탑을 끄거나 프로그램이 강제로 죽으면 다시 열리지 않는다. 데스크탑을 다시 켜도 같다 (v0.4.0 까지, 노트20).
@@ -545,7 +535,8 @@
 <a id="f-31"></a>
 - 원인: 안드로이드는 마우스 이동을 모아 다음 박자에 준다. 커서를 모니터 창에 그리면 한두 박자가 더 붙는다.
 - 대처: `requestUnbufferedDispatch` 로 오는 대로 받고, 커서는 레이어로 옮긴다.
-- **해 보고 버린 것**: 표시될 때의 자리를 내다보고 앞당겨 그리기. 지연은 줄지만 멈출 때 넘쳤다 돌아오고, 그 사이의 클릭이 보이는 곳이 아닌 데로 간다. 보이는 커서는 늘 실제 자리에 그린다.
+- **해 보고 버린 것**: 표시될 때의 자리를 내다보고 앞당겨 그리기. 지연은 줄지만 멈출 때 넘쳤다 돌아오고, 그 사이의 클릭이 보이는 곳이 아닌 데로 간다. 보이는 커서는 늘 실제 자리에 그린다. macOS·Windows·KWin·Mutter 도 커서의 자리를 만들어 내지 않는다.
+- 커서가 덜덜거리면 멈춤을 "한 박자" 와 "두 박자 넘게" 로 나눠 센다. 한 박자 멈춤은 마우스가 모니터보다 느리면 어디에나 있다 (125Hz 마우스와 144Hz 모니터에서 박자의 9~13%). **두 박자 넘는 멈춤은 메인 스레드가 3ms 넘게 막힌 것이라 앱의 몫이다** (12-06 기록의 10.8%, 전부).
 
 <a id="f-188"></a>
 ### F-188. 데스크탑에서 보이는 커서와 눌리는 자리가 어긋난다: 오른쪽 Ctrl 이 켜는 KWin 의 포인터 잠금
@@ -723,39 +714,15 @@
 - `WINE` 을 앞에 붙이는 까닭: Wine 은 유닉스 환경의 `QT_`·`VK_` 로 시작하는 변수 등을 Windows 쪽에 넘기지 않고(`dlls/ntdll/unix/env.c` 의 `is_ignored_env_var`), 이름 앞의 `WINE` 은 떼고 넘긴다. 그래서 앞선 조사에서 "해 보고 듣지 않은 것" 으로 적었던 `QT_D3D_NO_VBLANK_THREAD=1`·`QT_D3D_MAX_FRAME_LATENCY=0`·`QT_QUICK_BACKEND=software` 는 프로그램에 닿지 않은 시험이었다 (`WINEQT_QUICK_BACKEND=software` 로 주면 다시 그려진다). `HKCU\Environment` 레지스트리로 준 값은 걸러지지 않는다.
 - 상류: Wine MR 10246 "dxgi: Implement IDXGIOutput::WaitForVBlank()" (아직 합쳐지지 않음, 설명이 바로 Qt 6.9 의 갱신). 뺄 때: 그 MR 이 깔리는 Hangover 에 들어와 `WINEDEBUG=+dxgi` 에 `WaitForVBlank … stub` 이 없을 때.
 
-## 없앤 확장·테마에서 배운 것
+## 없앤 확장에서 배운 것
 
-확장 엔진과 테마는 0.6.0 에서 없앴다 ([ADR-0069](adr/0069-app-features-and-ubuntu-features.md)). KDE·apt·GitHub 에 그대로 남는 사실만 적는다. 그때의 대처와 시험은 [v0.6.0 의 이 문서](https://github.com/gjaku1031/pocketop/blob/v0.6.0/docs/FINDINGS.md#확장)에 있다.
+확장 엔진과 테마는 0.6.0 에서 없앴다 ([ADR-0069](adr/0069-app-features-and-ubuntu-features.md)). KWin 과 apt 에 그대로 남는 사실만 적는다. 그때의 대처와 시험은 [v0.6.0 의 이 문서](https://github.com/gjaku1031/pocketop/blob/v0.6.0/docs/FINDINGS.md#확장)에 있다.
 
 <a id="f-173"></a>
 ### F-173. 다시 띄운 KWin 스크립트가 떠 있다고 나오는데 아무 일도 하지 않는다
 - 원인: `Scripting.loadScript` 는 번호를 지금 떠 있는 스크립트의 수로 정한다. 가운데 것을 내리고 새로 띄우면 이미 쓰는 번호를 받아 D-Bus 의 자리(`/Scripting/Script<번호>`)에 오르지 못하고, 그 번호로 부른 `run` 은 남의 스크립트로 간다. `isScriptLoaded` 는 그래도 true 다. 게스트에는 `pocketop-menu` 가 늘 떠 있다.
 - 내리기만 해도 다음에 띄우는 스크립트가 겹친 번호를 받는다. 다음 로그인까지 그렇다.
 - 대처: 번호로 `run` 하지 않고 `Scripting.start` 를 부른다 (아직 돌지 않는 것을 모두 돌린다). 내리기만 할 때는 할 일 없는 스크립트를 하나 띄워 수를 맞춘다. 빈 파일은 KWin 이 치우므로 주석 한 줄을 넣는다.
-
-<a id="f-100"></a>
-### F-100. 확장이 연 터미널에서 띄운 Claude Code 가 Pocketop MCP 에 붙지 못한다
-- 확장과 MCP 를 모두 없애 더는 해당하지 않는다. 앱이 조상의 환경을 보고 일부러 거절하던 것이다.
-
-<a id="f-140"></a>
-### F-140. GitHub 에서 남의 저장소를 볼 때 태그의 번호가 커밋이 아니고, 한 시간에 60번뿐이다
-- 원인: 설명이 달린(annotated) 태그는 제 번호가 따로 있어, `git ls-remote` 나 `git/refs/tags` 의 번호로 고정하면 커밋이 아닌 것을 가리킬 수 있다. 토큰이 없는 요청은 주소(IP)마다 한 시간에 60번이다.
-- 대처: `GET /repos/<소유자>/<이름>/tags` 의 `commit.sha` 는 커밋으로 풀린 것이다. 기본 브랜치의 끝은 `/commits/HEAD` 가 준다. 이름이 바뀐 저장소는 301 을 따라간다.
-
-<a id="f-152"></a>
-### F-152. KDE 의 설정 파일을 되돌려도 떠 있는 데스크탑은 그대로다
-Plasma 6.6 에서 쟀다.
-- 색: `plasma-apply-colorscheme` 은 `kdeglobals` 말고도 `gtkrc`·`gtkrc-2.0`·`Trolltech.conf` 를 쓴다. 파일을 되돌린 뒤 `KGlobalSettings.notifyChange int32:0 int32:0` 신호를 보내면 앱과 막대가 다시 읽는다 (창 제목줄은 아니다: [F-163](#f-163)). 이 도구들은 화면에 붙지 못하면 죽으므로(코드 134) `QT_QPA_PLATFORM=offscreen` 으로 부른다.
-- 배경화면: 막대의 배치와 한 파일(`~/.config/plasma-org.kde.plasma.desktop-appletsrc`)에 있다. 파일을 되돌리면 plasmashell 을 다시 띄워야 바뀌고, 그 사이 막대에 더한 위젯도 사라진다.
-- 떠 있을 때 배경화면을 바꾸는 길은 D-Bus 의 `org.kde.PlasmaShell.evaluateScript` 다. 조심할 것 둘:
-  - 그림의 값을 빈 글로만 쓰면 보던 그림이 남는다. 종류(`wallpaperPlugin`)를 바꿨다가 돌려놓는다.
-  - 이미 단색인 바탕에 색을 `r,g,b` 로 다시 쓰면 **까맣게** 그린다. 설정값은 맞게 적혀 값만 보는 시험은 잡지 못한다. `#rrggbb` 로 쓴다.
-- `plasma-apply-wallpaperimage` 는 데스크탑이 꺼져 있으면 실패한다. 한 번도 뜨지 않은 데스크탑에는 배치 파일이 없다.
-
-<a id="f-163"></a>
-### F-163. KDE 의 색을 파일로 되돌려도 창 제목줄만 앞의 색으로 남는다
-- 원인: 제목줄의 색은 KWin 이 쥐고 있고, KConfig 의 알림(`/kdeglobals` 의 `org.kde.kconfig.notify.ConfigChanged`)이 올 때만 다시 읽는다. `KGlobalSettings.notifyChange` 는 KWin 이 듣지 않는다. 되돌린 `kdeglobals` 에 색이 전혀 없으면 다시 읽고도 다시 그리지 않는다.
-- 대처: 그 알림을 보내고 **이어서** `KWin.reconfigure` 를 부른다. 둘 다, 이 차례로 있어야 한다. `dbus-send` 는 적지 않으면 신호를 보내므로 `KWin.reconfigure` 에는 `--type=method_call` 을 준다.
 
 <a id="f-167"></a>
 ### F-167. 데스크탑 없는 우분투에서 dbus 를 쓰는 패키지가 설치되지 않고, 그 뒤의 apt 도 모두 실패한다
@@ -768,22 +735,3 @@ Plasma 6.6 에서 쟀다.
   - 데스크탑 설치는 kwin 과 Mesa 를 hold 로 묶는다. apt 3 은 hold 된 패키지가 기대는 것을 하나만 지울 이름에 넣어도 전체를 100 으로 끝낸다 ("Reached two conflicting assignments").
   - 팩은 이미 있던 패키지를 제 것으로 적지 않는다. 그래서 팩에 든 이름을 합칠 때 따로 적는다 (`/var/lib/pocketop/desktop-pack-names`). 그것을 적지 않던 앱이 깐 데스크탑을 위해 rc7 의 목록을 `/usr/local/share/pocketop/desktop-pack.list` 로 싣는다: 팩을 바꿔도 고치지 않는다.
 - 폰 없이 재현된다: 공식 base 를 풀고 훅과 게스트 파일을 얹어, 앱이 띄우는 방식(ld.so, `LD_PRELOAD`, `DDNATV_ROOT`, root 가 아닌 uid)으로 컨테이너에서 돌린다.
-
-<a id="f-160"></a>
-### F-160. 데스크탑을 껐다 켜면 KDE 가 색과 창틀의 설정 파일을 스스로 고친다
-Plasma 6.6 의 온 세션(`startplasma-wayland`)에서 쟀다. plasmashell 만 띄우는 시험에는 보이지 않는다.
-- 켜질 때마다 `gtkrc`·`gtkrc-2.0` 을 새로 쓰고 첫 줄에 때를 적는다 (그 줄은 데스크탑의 언어로 번역된다). `Trolltech.conf` 에도 지금 색을 쓴다.
-- `kdeglobals` 의 `ColorSchemeHash` 가 색 구성 파일의 sha1 과 다르면 색을 다시 입히고, 이름(`ColorScheme`)을 `~/.config/kdedefaults/kdeglobals` 로 옮긴다. `plasma-apply-colorscheme` 은 이 지문을 고치지 않는다.
-  세션 밖에서 부른 `plasma-apply-colorscheme` 은 그 층을 읽지 않아, 우리 기본값(`/etc/xdg`)의 BreezeDark 를 보고 이미 그 색이라며 끝날 수 있다. `XDG_CONFIG_DIRS` 앞에 `~/.config/kdedefaults` 를 두고 부른다.
-- KWin 은 `~/.config/kwinrc` 에 화면마다의 타일 나누기(`[Tiling]`)를 스스로 적는다. 통째로 되돌리면 그 사이의 것을 잃는다.
-  기본값 층 `~/.config/kdedefaults/kwinrc` 에 적으면 바로 먹고 (`KWin.reconfigure`), 사람이 고른 것이 이긴다. 이 층은 한 번도 뜨지 않은 데스크탑이 처음 뜰 때 KDE 가 새로 쓴다. `kdedefaults/package` 에 지금의 모양 묶음 이름이 있으면 쓰지 않는다.
-- **모든 창의 제목줄과 단추가 사라진다**: 창틀이 `library=org.kde.kwin.aurorae` 에 `theme=__aurorae__svg__…` 이면 KWin 이 켜질 때 새 부품으로 옮기며(`migrateAuroraeTheme`) 사람의 `~/.config/kwinrc` 에 `library=org.kde.kwin.aurorae.v2` 를 남긴다. 기본값 층의 `theme` 이 사라지면 이름 없는 그림 창틀이 된다.
-  - 대처: 처음부터 `.v2` 로 적는다. 이미 났으면 사람의 `kwinrc` 에서 이름 없는 그림 창틀의 `library` 와 `library[$d]` 를 지운다.
-  - `kwriteconfig6 --delete` 로 지우지 않는다. 기본값 층에 값이 있으면 `library[$d]`("기본값도 쓰지 않는다")를 남긴다.
-  - KDE 는 고른 값이 기본값 층과 같으면 적지 않는다.
-- GTK 앱: kded 가 `gtk-3.0`·`gtk-4.0` 의 `settings.ini` 로 옮기는데, KConfig 의 알림에 **항목 이름까지** 있어야 듣는다 (`General`/`ColorScheme`, `Icons`/`Theme`, `kwinrc` 의 `org.kde.kdecoration2`/`ButtonsOnLeft`).
-
-<a id="f-157"></a>
-### F-157. 막대의 위젯이 깨진 그림으로 남는다
-- 원인: 같은 ID 의 위젯이 홈과 `/usr/share` 두 곳에 있으면 홈의 것이 먼저다. plasmashell 이 뜨는 도중(2초쯤)에 홈의 것을 지우면, 이미 골라 둔 자리에 파일이 없어도 다른 자리를 찾지 않는다. 데스크탑을 껐다 켜면 돌아온다.
-- 대처: 지운 **뒤에** plasmashell 을 다시 띄운다.

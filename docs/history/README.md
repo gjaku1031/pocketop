@@ -57,3 +57,28 @@
 | 106 | Firefox 를 빼고 브라우저는 스타터가 까는 Chrome | 112 |
 
 32 와 80 은 처음부터 빈 번호다.
+
+## 물러난 문서와 실측
+
+0.7.2 에서 지웠다. 원문은 태그 `v0.7.1` 에 있다 (`git show v0.7.1:<경로>`). 지금도 쓰는 사실은 괄호 안의 문서로 옮겼다.
+
+| 문서 | 무엇 |
+|---|---|
+| `docs/research/cursor-smoothness-2026-12.md` | 마우스가 모니터보다 느릴 때의 커서. OS 견주기와 사이 채우기의 계산 ([F-29](../FINDINGS.md#f-29)) |
+| `docs/research/moonlight-latency-2026-12.md` | 게임 스트리밍 지연의 구간별 실측 ([F-32](../FINDINGS.md#f-32)) |
+| `docs/research/droiddeck-upstream-2026-11.md` | DroidDeck 과 다른 점 ([UPSTREAM](../UPSTREAM.md#컴포지터와-데스크탑-쪽-코드를-가져올-때)) |
+| `android/app/src/main/cpp/waylandcomp/ZERO_COPY_SPIKE.md` | DroidDeck 이 zero-copy 를 만들기 전에 쓴 조사 (영어) |
+| `docs/releases/0.5.1.md` ~ `0.5.5.md` | 비공개 때의 출시 글 |
+
+실측(F-번호)은 [v0.7.1 의 FINDINGS](https://github.com/gjaku1031/pocketop/blob/v0.7.1/docs/FINDINGS.md) 에서 그 번호로 찾는다.
+
+| 번호 | 무엇 |
+|---|---|
+| F-48 | KDE 막대에 시스템 트레이가 없으면 알림 서버도 없어 `notify-send` 가 25초 막힌다 |
+| F-100 | 확장이 연 터미널의 Claude Code 가 MCP 에 붙지 못함 |
+| F-140 | GitHub 태그의 번호가 커밋이 아닐 수 있고, 토큰 없는 요청은 한 시간에 60번 |
+| F-144 | 서버의 herdr 에 붙는 데 3~4초. 폰에서는 ssh 연결을 나눠 쓰지 못한다 (소켓의 `link`: [F-165](../FINDINGS.md#f-165)) |
+| F-152 | 떠 있는 데스크탑의 색과 배경화면을 밖에서 바꾸는 법 |
+| F-157 | 막대 위젯의 파일을 지운 뒤 깨진 그림이 남음 |
+| F-160 | KDE 가 켜질 때 스스로 고치는 설정 파일, Aurorae 창틀의 제목줄이 사라짐 |
+| F-163 | 색을 파일로 되돌린 뒤 창 제목줄까지 다시 그리게 하는 법 |

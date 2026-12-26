@@ -58,3 +58,11 @@
 
 - **정적 glibc·musl·Rust 프로그램의 경로**: Cortex 는 실행기가 메모리에 올리며 고친다 (1.30.7). DroidDeck 은 아직이다. 그때까지 이런 프로그램은 게스트 경로를 못 찾을 수 있다.
 - **고쳐 쓰지 못한 라이브러리를 seccomp 덫으로 받기**: 서버에서 지어 시험까지 했지만 넣지 않았다. 상류가 같은 방향으로 가면 그것을 받는다.
+
+## 컴포지터와 데스크탑 쪽 코드를 가져올 때
+
+DroidDeck 과 일부러 다르게 둔 것: 데스크탑의 한글은 앱에서 조합해 `pocketop-ime` 로 넣는다 ([ADR-0008](adr/0008-desktop-hangul-ime.md)). 박자는 폰이 아니라 모니터의 것이고 표시 예정 시각은 달지 않는다 ([ADR-0009](adr/0009-frames-to-monitor.md)). 프레임 제한은 끈다 (`nativeSetFpsLimit(-1)`): 켜면 중첩 KWin 의 버퍼 반납이 쌓인다.
+
+- 게스트의 `XDG_RUNTIME_DIR` 를 치우는 코드는 `droiddeck-display-buffers` 소켓을 남겨야 한다. 지우면 zero-copy 가 조용히 꺼진다.
+- KWin 이 제한된 프로토콜을 허락하는지는 `/proc/<pid>/exe` 로 정해진다. 훅을 바꾸면 이 값이 진짜 프로그램을 가리키는지 본다.
+- 번들 PipeWire 의 환경 변수를 Plasma 세션에 내보내면 plasmashell 이 죽는다.
