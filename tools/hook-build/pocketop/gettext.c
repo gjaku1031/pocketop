@@ -23,6 +23,10 @@ struct dgt_bound { struct dgt_bound *next; char *dir; char domain[]; };   // dir
 static struct dgt_bound *g_dgt_bound = NULL;
 static pthread_mutex_t g_dgt_lock = PTHREAD_MUTEX_INITIALIZER;
 
+// 다른 스레드가 잠금을 쥔 순간 fork 하면 자식에는 그것을 풀 스레드가 없다: 자식에서 새로 만든다.
+// fork 전에 잡아 두지는 않는다: 그 사이 할당기의 fork 처리가 먼저 잠겼으면 여기서 malloc 하는 스레드와 서로 기다린다
+static void dgt_after_fork(void) { pthread_mutex_init(&g_dgt_lock, NULL); }
+
 static char *(*dgt_real(void))(const char *, const char *) {
     static char *(*real)(const char *, const char *) = NULL;
     if (!real) real = (char *(*)(const char *, const char *))dlsym(RTLD_NEXT, "bindtextdomain");
@@ -142,6 +146,7 @@ __attribute__((constructor)) static void dgt_libc(void) {
     int found, saved = errno;
     init_ddnatv_hook();
     if (g_ddnatv_root[0] != '\0') {
+        pthread_atfork(NULL, NULL, dgt_after_fork);
         setenv("TEXTDOMAINDIR", DGT_DEFAULT, 0);
         const char *place = dgt_host("libc", DGT_DEFAULT, host, pack, &found);
         if (found && dgt_real()) dgt_real()("libc", place);

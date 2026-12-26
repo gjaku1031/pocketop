@@ -10,6 +10,7 @@ make_root
 mkdir -p "$root/usr/lib/locale"
 cp -r /usr/lib/locale/C.utf8 "$root/usr/lib/locale/ko_KR.utf8"
 gcc -O2 -o "$root/usr/bin/gettext-test" "$here/gettext-test.c"
+gcc -O2 -Wall -rdynamic -o "$root/usr/bin/hook-fork-test" "$here/hook-fork-test.c" -lpthread
 mo() { # mo <게스트 폴더> <domain> <원문> <번역>
   mkdir -p "$root$1/ko/LC_MESSAGES"
   "$root/usr/bin/gettext-test" mo "$root$1/ko/LC_MESSAGES/$2.mo" "$3" "$4"
@@ -35,6 +36,9 @@ check "폴더를 정하지 않고 textdomain 만" $K unbound - "안녕"
 check "상대 경로" $K bind locale "안녕"
 check "번역을 쓰지 않는 로캘이면 원문" C bind $main hello
 check "폴더를 번갈아 바꿔도 메모리가 늘지 않음" $K switch $main "안녕"
+got=$(guest $K hook-fork-test bindtextdomain $main) || true
+if [ "$got" = "ok 1" ]; then echo "ok   bindtextdomain 중의 fork: 자식도 폴더를 정한다"
+else echo "FAIL bindtextdomain 중의 fork: $got"; fail=1; fi
 # gettext 명령(셸 스크립트의 글): 폴더를 정하지 않고 dcgettext 만 부른다. 진짜 명령(gettext-base)은 이 기계에 있을 때만 더 돌린다
 check "gettext 명령이 하는 대로" $K command - "안녕"
 tool() { # tool <이름> <바라는 글> [변수=값]
