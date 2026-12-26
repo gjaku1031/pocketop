@@ -20,7 +20,6 @@ import com.limelight.LimeLog;
 import com.limelight.nvstream.av.video.VideoDecoderRenderer;
 import com.limelight.nvstream.jni.MoonBridge;
 import com.limelight.preferences.PreferenceConfiguration;
-import com.limelight.utils.TrafficStatsHelper;
 
 import android.annotation.SuppressLint;
 import android.util.LongSparseArray;
@@ -33,7 +32,6 @@ import android.media.MediaCodecInfo;
 import android.media.MediaFormat;
 import android.media.MediaCodec.BufferInfo;
 import android.media.MediaCodec.CodecException;
-import android.net.TrafficStats;
 import android.os.Build;
 import android.os.Handler;
 import android.os.HandlerThread;
@@ -215,9 +213,6 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
     private PreferenceConfiguration prefs;
 
     private float minDecodeTime = Float.MAX_VALUE;
-    private String minDecodeTimeFullLog = "";
-
-    private long lastNetDataNum;
     private LinkedBlockingQueue<Integer> outputBufferQueue = new LinkedBlockingQueue<>();
     private static final int OUTPUT_BUFFER_QUEUE_LIMIT = 2;
     private long lastRenderedFrameTimeNanos;
@@ -2368,39 +2363,15 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
 
                 float decodeTimeMs = (float)lastTwo.decoderTimeMs / lastTwo.totalFramesReceived;
                 long rttInfo = MoonBridge.getEstimatedRttInfo();
-                // Pocketop: 상류는 여기서 문자열 리소스(R.string.perf_overlay_*)와 Stereo3DRenderer 로 오버레이 글을 만든다.
-                // 둘 다 가져오지 않아, 같은 값을 코드로 한 줄에 적는다 (PocketopMoonlight 로그가 쓰고, #88 의 폰 화면 통계가 쓸 자리)
-                StringBuilder sb = new StringBuilder();
-                sb.append(initialWidth).append('x').append(initialHeight);
-                sb.append(String.format(java.util.Locale.US, " %.1ffps", fps.totalFps));
-                sb.append(" 디코더=").append(decoder);
-                sb.append(String.format(java.util.Locale.US, " 받음=%.1f 그림=%.1f", fps.receivedFps, fps.renderedFps));
-                sb.append(String.format(java.util.Locale.US, " 손실=%.2f%%",
-                        lastTwo.totalFrames > 0 ? (float)lastTwo.framesLost / lastTwo.totalFrames * 100 : 0f));
-                if(TrafficStatsHelper.getPackageRxBytes(Process.myUid()) != TrafficStats.UNSUPPORTED){
-                    long netData=TrafficStatsHelper.getPackageRxBytes(Process.myUid())+TrafficStatsHelper.getPackageTxBytes(Process.myUid());
-                    if(lastNetDataNum!=0){
-                        sb.append(String.format(java.util.Locale.US, " 망=%.2fM/s", (netData-lastNetDataNum)/1024f/1024f));
-                    }
-                    lastNetDataNum=netData;
-                }
-                sb.append(String.format(java.util.Locale.US, " rtt=%dms(편차 %d)", (int)(rttInfo >> 32), (int)rttInfo));
-                if (lastTwo.framesWithHostProcessingLatency > 0) {
-                    sb.append(String.format(java.util.Locale.US, " PC처리=%.1f/%.1f/%.1fms",
-                            (float)lastTwo.minHostProcessingLatency / 10,
-                            (float)lastTwo.maxHostProcessingLatency / 10,
-                            (float)lastTwo.totalHostProcessingLatency / 10 / lastTwo.framesWithHostProcessingLatency));
-                }
-                sb.append(String.format(java.util.Locale.US, " 디코드=%.2fms", decodeTimeMs));
-                String fullLog = sb.toString();
+                // Pocketop: 상류는 여기서 오버레이 글을 만들고 망 바이트를 시스템에 묻는다. 이 스레드가 그 일을 하면 그동안 이 프레임이 디코더에
+                // 늦게 들어간다 (F-33): 이 창의 수만 넘기고, 망 바이트와 글은 받는 쪽이 다른 스레드에서 만든다
                 if(prefs.enablePerfOverlay) {
-                    perfListener.onPerfUpdate(fullLog);
+                    perfListener.onPerfUpdate(PocketopPerf.of(initialWidth, initialHeight, decoder, lastTwo, fps, rttInfo));
                 }
                 // Best latency is only met at requested highest fps, rest can be ignored
                 Boolean targetFpsMatched = ((int) fps.totalFps == (int) prefs.fps);
                 if(minDecodeTime > decodeTimeMs && targetFpsMatched) {
                     minDecodeTime = decodeTimeMs;
-                    minDecodeTimeFullLog = fullLog;
                 }
             }
             globalVideoStats.add(activeWindowVideoStats);
@@ -2774,10 +2745,6 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
     @SuppressLint("DefaultLocale")
     public String getMinDecoderLatency() {
         return String.format("%1$.2f", minDecodeTime);
-    }
-
-    public String getMinDecoderLatencyFullLog() {
-        return minDecodeTimeFullLog;
     }
 
     static class DecoderHungException extends RuntimeException {

@@ -17,6 +17,7 @@ import android.net.LinkProperties;
 import android.net.Network;
 import android.net.NetworkCapabilities;
 import android.net.RouteInfo;
+import android.net.TrafficStats;
 import android.net.wifi.WifiInfo;
 import android.net.wifi.WifiManager;
 import android.os.Handler;
@@ -35,6 +36,7 @@ import com.limelight.binding.video.CrashListener;
 import com.limelight.binding.video.MediaCodecDecoderRenderer;
 import com.limelight.binding.video.MediaCodecHelper;
 import com.limelight.binding.video.PerfOverlayListener;
+import com.limelight.binding.video.PocketopPerf;
 import com.limelight.nvstream.NvConnection;
 import com.limelight.nvstream.NvConnectionListener;
 import com.limelight.nvstream.StreamConfiguration;
@@ -46,6 +48,7 @@ import com.limelight.nvstream.http.PairingManager;
 import com.limelight.nvstream.input.KeyboardPacket;
 import com.limelight.nvstream.jni.MoonBridge;
 import com.limelight.preferences.PreferenceConfiguration;
+import com.limelight.utils.TrafficStatsHelper;
 
 import java.io.ByteArrayInputStream;
 import java.io.File;
@@ -130,7 +133,7 @@ public final class AndroidStreamEngine implements MoonlightStream.Engine {
     });
 
     /**
-     * 10초마다의 통계 로그를 쓰는 스레드. 그 소식(onPerfUpdate)은 디코더의 입력 스레드에서 온다: 거기서 요약을 만들고
+     * 1초마다의 통계와 10초마다의 로그를 맡는 스레드. 그 소식(onPerfUpdate)은 디코더의 입력 스레드에서 온다: 거기서 망 바이트를 묻고 글을 만들고
      * 로그를 쓰면 그동안 받은 프레임이 디코더에 늦게 들어간다 (12-01 실기: 10.1초마다 한 장이 20~38ms 늦게 들어갔다, F-33)
      */
     private final ExecutorService statsLog = Executors.newSingleThreadExecutor(r -> {
@@ -545,17 +548,18 @@ public final class AndroidStreamEngine implements MoonlightStream.Engine {
         Link l = link;
         if (l == null) return "연결 없음" + (lastEnd.isEmpty() ? "" : " | 마지막 연결: " + names.clean(lastEnd));
         MediaCodecDecoderRenderer d = l.decoder;
-        return names.clean(l.summary("진행 중")) + " | 최근 1초: " + l.lastPerf
+        StreamPerf perf = l.lastPerf;
+        return names.clean(l.summary("진행 중")) + " | 최근 1초: " + (perf == null ? "" : perf.text())
                 + " | 저지연 키: " + (d == null ? "" : d.pocketopLowLatencySummary());
     }
 
-    /** 폰 사용량 패널: 디코더의 1초 성능 줄 + 최근 2초 받음→표시. 메인 스레드에서 2초마다 */
+    /** 폰 사용량 패널: 디코더의 1초 통계 + 최근 2초 받음→표시. 메인 스레드에서 2초마다 */
     @Override public StreamUsage usage() {
         Link l = link;
         if (l == null) return null;
-        StreamUsage.Perf p = StreamUsage.perf(l.lastPerf);
+        StreamPerf perf = l.lastPerf;
         float phone = (float) l.frames.recentPhoneMs(System.nanoTime(), USAGE_WINDOW_NS);
-        return new StreamUsage(p.fps(), p.lossPct(), p.rttMs(), p.hostMs(), phone);
+        return perf == null ? new StreamUsage(Float.NaN, Float.NaN, Float.NaN, Float.NaN, phone) : perf.usage(phone);
     }
 
     /** 사용량 패널의 '폰 안' 지연을 재는 창 */
@@ -795,8 +799,11 @@ public final class AndroidStreamEngine implements MoonlightStream.Engine {
         long connectedAt;
         /** 상류가 실패 직전에 알려 준 이유 */
         volatile String lastMessage = "";
-        volatile String lastPerf = "";
+        /** 마지막 1초 통계. 아직 없으면 null */
+        volatile StreamPerf lastPerf;
+        /** 온 통계의 수와, 마지막에 본 앱의 망 바이트 누계 (통계 스레드만) */
         private int perfCount;
+        private long netBefore;
         /** Surface 를 새로 붙인 시각. 그 뒤 첫 장을 그리면 0 으로 (0 이면 교체 중이 아니다) */
         volatile long swapAt;
         private volatile boolean firstFrameSeen;
@@ -1121,20 +1128,32 @@ public final class AndroidStreamEngine implements MoonlightStream.Engine {
         }
 
         // ----- PerfOverlayListener: 디코더의 입력 스레드에서 1초마다 -----
-        @Override public void onPerfUpdate(String text) {
-            lastPerf = text;
-            int n = ++perfCount;
-            boolean early = n <= EARLY_RATE_SECONDS, stats = n % STATS_EVERY == 0;
-            if (!early && !stats) return;
-            // 입력 스레드를 붙잡지 않는다: 요약과 로그는 통계 스레드가 쓴다
+        @Override public void onPerfUpdate(PocketopPerf perf) {
+            // 입력 스레드를 붙잡지 않는다: 망 바이트·글·로그는 모두 통계 스레드에서
             statsLog.execute(() -> {
                 try {
-                    if (early) checkStreamRateEarly(n == EARLY_RATE_SECONDS);
-                    if (stats) logStats(text);
+                    everySecond(new StreamPerf(perf, netBytes()));
                 } catch (RuntimeException e) {
                     error("통계 로그 중 오류", e);
                 }
             });
+        }
+
+        private void everySecond(StreamPerf perf) {
+            lastPerf = perf;
+            int n = ++perfCount;
+            if (n <= EARLY_RATE_SECONDS) checkStreamRateEarly(n == EARLY_RATE_SECONDS);
+            if (n % STATS_EVERY == 0) logStats(perf.text());
+        }
+
+        /** 지난번에 물은 뒤로 이 앱이 주고받은 바이트. 처음이거나 폰이 알려 주지 않으면 {@link StreamPerf#UNKNOWN} */
+        private long netBytes() {
+            int uid = android.os.Process.myUid();
+            long received = TrafficStatsHelper.getPackageRxBytes(uid);
+            if (received == TrafficStats.UNSUPPORTED) return StreamPerf.UNKNOWN;
+            long before = netBefore;
+            netBefore = received + TrafficStatsHelper.getPackageTxBytes(uid);
+            return before == 0 ? StreamPerf.UNKNOWN : netBefore - before;
         }
 
         /** 10초마다의 로그 줄들 (통계 스레드) */

@@ -56,7 +56,9 @@ Nightjar 와 다르게 한 것: 그 커밋이 바탕으로 둔 1초 감시(2초�
 | `binding/input/KeyboardTranslator.java` | **고침** (안드로이드 키 → Windows 가상 키): 본가 moonlight-android 의 고침을 옮겼다. PrtSc 를 0x2C 로 (열린 PR [#1618](https://github.com/moonlight-stream/moonlight-android/pull/1618), 상류의 154 는 Java AWT 의 값), F13~F24·PRINT·SCREENSHOT (`8974dcda`), 제조사 키보드가 큰 키 번호를 알릴 때의 배열 넘침 (열린 PR [#1651](https://github.com/moonlight-stream/moonlight-android/pull/1651). 표 만들기와 찾기를 `pocketopQwertyTable`·`pocketopQwertyKeyCode` 로 떼어 시험한다). 한/영·한자 키와 + 키의 Shift(본가 `b9c5eddd`, 본가는 `Game.java`)는 Pocketop 쪽 `StreamKeys` 가 더한다 |
 | `utils/KeyMapper.java` | 그대로 (#85: KeyboardTranslator 가 모르는 키를 리눅스 스캔코드로 찾는 표) |
 | `binding/video/MediaCodecDecoderRenderer.java` | **고침** (아래 "디코더에서 고친 것") |
-| `binding/video/MediaCodecHelper.java`, `VideoStats.java`, `PerfOverlayListener.java`, `CrashListener.java` | 그대로 |
+| `binding/video/MediaCodecHelper.java`, `VideoStats.java`, `CrashListener.java` | 그대로 |
+| `binding/video/PerfOverlayListener.java` | **고침**: 1초 통계를 글(String) 대신 수(`PocketopPerf`)로 준다 (아래 "디코더에서 고친 것" 의 1초 통계 줄) |
+| `binding/video/PocketopPerf.java` (상류에 없음) | Pocketop 이 씀: 1초 통계의 수를 담는 값 |
 | `binding/crypto/AndroidCryptoProvider.java` | **고침**: 인증서·키를 `files/moonlight/` 에 |
 | `binding/audio/AndroidAudioRenderer.java` | **고침** (#86): `track` 을 volatile 로, 만든 트랙을 내주는 `pocketopTrack()` — Pocketop 쪽 `StreamAudio` 가 메인 스레드에서 출력 장치(`setPreferredDevice`, 소리 페이지의 선택)를 바꾸고 underrun 을 읽는다. 상류는 장치를 고르지 않는다 (시스템 기본) |
 | `utils/TrafficStatsHelper.java` | 그대로 |
@@ -85,7 +87,8 @@ Nightjar 와 다르게 한 것: 그 커밋이 바탕으로 둔 1초 감시(2초�
 | 렌더 스레드 끝의 `WATCHDOG_C2_SLEEP` 블록을 지움 (#65) | 상류(갈래)는 "1.2초 동안 나온 것이 없으면 flush" 를 넣었는데, 루프 밖이라 스레드가 끝날 때만 돈다. 한 일이 없고 로그만 헷갈리게 했다 |
 | `setup()` 이 1000 넘는 주사율을 fps 로 반올림 | 소수 주사율(59.951Hz)은 상류가 1000배 한 정수로 넘기는데, 상류 디코더는 그 수를 그대로 fps 로 쓴다 (Surface 에 59951Hz 를 바란다고 알림). 소수 주사율은 Apollo 에 적용은 되나 폰 박자 기준으로는 효과가 보이지 않아 모니터 시계 단계까지 둔다 (`TODO(#173)`). 효과가 없으면 이 고침도 뺀다 |
 | `PocketopFrameTrace`·`pocketopSetFrameTrace()`, `pocketopFrameRendered(ptsUs)`, `pocketopPcFrameTimeMs()` | 프레임마다 디코더에 넣은 시각·화면으로 보낸 시각, 스트림 PC 가 찍은 시각과 보내기까지 쓴 시간을 Pocketop 쪽 프레임 흐름 기록에 넘긴다 (#135: 끊김이 PC·망·디코더 가운데 어디서 생기는지). 디코딩·표시 동작은 바꾸지 않는다 |
-| 통계 글을 리소스 없이 한 줄로, `pocketopTotals()`, `pocketopLowLatencySummary()` | `R.string`·`Stereo3DRenderer` 를 가져오지 않았고, 저지연 키 적용 여부와 누적 손실을 로그로 봐야 한다 |
+| 1초 통계에서 오버레이 글과 망 바이트를 빼고 수만 `PocketopPerf` 로 넘김 (`lastNetDataNum`·`minDecodeTimeFullLog`·`getMinDecoderLatencyFullLog()` 도 지움) | 이 자리는 디코더의 입력 스레드이고 Surface 잠금 안이다. 상류처럼 여기서 글을 만들고 `TrafficStats` 를 물으면 그동안 받은 프레임이 디코더에 늦게 들어간다 (F-33). 글과 망 바이트는 통계 스레드에서 `StreamPerf` 가 만든다 |
+| `pocketopTotals()`, `pocketopLowLatencySummary()` | 저지연 키 적용 여부와 누적 손실을 로그로 봐야 한다 |
 | `PocketopStallWatch`·`pocketopSetStallWatch()`, `pocketopFrameOut()`, `submitDecodeUnit` 의 멈춤 확인과 `pocketopStallGap`, `queueNextInputBuffer` 의 알림, 렌더 루프의 출력·빈 디코더 알림, `configureAndStartDecoder`·flush 뒤의 `reset()` | 디코더 멈춤 감시 (Nightjar `6c48bc70`, 위 "다른 갈래에서 들인 것"): 입력만 받고 출력이 멈추면 다음 P 프레임 대신 `DR_NEED_IDR` 로 키프레임을 요청하고, 그 IDR 까지 버려진 프레임은 망 손실로 세지 않는다 (새 디코더의 IDR 기다림과 같다). 감시를 붙이지 않으면 상류 동작 그대로다 |
 | `pocketopFrameOut()` 의 앞부분과 `CR_STABLE_FRAMES_TO_RESET`·`pocketopFramesSinceRecovery`, `handleDecoderException` 이 `initialException` 을 한 번만 읽음 | 복구한 뒤 60장이 잘 나오면 복구 횟수를 처음부터 센다 (본가의 열린 PR [#1650](https://github.com/moonlight-stream/moonlight-android/pull/1650)): 상류는 연결 내내 쌓아 드문드문 난 오류도 열 번이면 영상을 포기한다. 본가 PR 과 다른 것: 최저 지연의 꺼내는 길에서도 센다 |
 | `submitDecodeUnit` 의 시각 인자를 µs 로 (`receiveTimeUs`·`enqueueTimeUs`), 디코더 타임스탬프는 `enqueueTimeUs` 그대로 | common-c 가 µs 로 준다 (#363). 본가 moonlight-android 는 여기서 uptime 과의 차를 한 번 잡아 더하지만, Pocketop 은 `callbacks.c` 가 이미 System.nanoTime 의 시계로 옮겨 넘긴다 (자체 페이서·`frameAgeNs`·프레임 흐름 기록이 그 시계로 견준다) |
