@@ -180,5 +180,6 @@ dependencies {
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
     // 단위 테스트의 android.jar 에는 org.json 이 껍데기뿐이라 진짜 구현을 넣는다 (릴리스 JSON 해석 #6)
     testImplementation 'org.json:json:20240303'
+    testImplementation 'net.sf.kxml:kxml2:2.3.0'   // 안드로이드의 XmlPullParser 가 이것이다. 단위 시험의 android.jar 에는 껍데기만 있다 (PairingTest)
 }
 

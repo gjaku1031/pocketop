@@ -2,6 +2,7 @@ package io.github.gjaku1031.pocketop.command;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.gjaku1031.pocketop.R;
 import io.github.gjaku1031.pocketop.moonlight.StreamAnswer;
@@ -18,6 +19,7 @@ import java.util.Map;
 /** 게임 스트리밍은 늘 있는 앱 기능이다: 명령은 막는 것 없이 스트림에 닿는다 */
 class MoonlightCommandsTest {
     private final List<String> called = new ArrayList<>();
+    private boolean paired;
     private StreamAnswer answer = new StreamAnswer(StreamAnswer.Kind.DONE, () -> "됨");
 
     private final MoonlightCommands.Port port = (MoonlightCommands.Port) Proxy.newProxyInstance(getClass().getClassLoader(), new Class<?>[]{MoonlightCommands.Port.class}, (p, m, a) -> {
@@ -25,7 +27,7 @@ class MoonlightCommandsTest {
         Class<?> r = m.getReturnType();
         if (m.getName().equals("choose") && !"집PC".equals(a[0])) return null;
         if (r == StreamAnswer.class) return answer;
-        return r == String.class ? "집PC" : r == boolean.class ? (Object) false : r == Map.class ? Map.of() : null;
+        return r == String.class ? "집PC" : r == boolean.class ? (Object) (paired && m.getName().equals("paired")) : r == Map.class ? Map.of() : null;
     });
 
     private Reply run(Commands cs, String name) throws Exception {
@@ -53,6 +55,16 @@ class MoonlightCommandsTest {
             answer = new StreamAnswer(StreamAnswer.Kind.BAD_ADDRESS, () -> Texts.get(R.string.moon_no_pc));
             assertEquals(Exit.USAGE, run(cs, name).exit);
         }
+    }
+
+    @Test void 페어링은_됐을_때만_됨이고_안_됐으면_까닭과_함께_1_로_끝난다() throws Exception {
+        Commands cs = new Commands();
+        MoonlightCommands.add(cs, port);
+        Reply no = run(cs, "moonlight_pair");
+        assertEquals(Exit.FAILED, no.exit);
+        assertTrue(no.text.contains("집PC"), "상태 글이 까닭이다: " + no.text);
+        paired = true;
+        assertEquals(Exit.OK, run(cs, "moonlight_pair").exit);
     }
 
     @Test void PC_고르기는_고르기만_한다_모르는_PC_면_목록과_함께_안_된다() throws Exception {

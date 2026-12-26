@@ -1,3 +1,5 @@
+// Pocketop 이 고친 파일 (modified for Pocketop, 2026-12). 고친 곳은 "Pocketop:" 주석, 목록은 android/moonlight/UPSTREAM.md
+// 원본: Artemis (https://github.com/ClassicOldSong/moonlight-android), GPL-3.0
 package com.limelight.nvstream.http;
 
 import android.widget.Toast;
@@ -226,6 +228,14 @@ public class PairingManager {
             }
         }
         
+        // Pocketop: 그만뒀거나 끊긴 앞의 페어링이 PC 에 남아 있으면 이번 것이 거절된다. 먼저 버리게 한다.
+        // 서버가 거절해도(남은 것이 없음) 그대로 간다. 망 오류와 그만두기는 던져, PIN 을 기다리는 요청을 새로 띄우지 않는다
+        try {
+            http.pocketopDropPairing();
+        } catch (HostHttpResponseException | FileNotFoundException e) {
+            LimeLog.info("Pocketop: PC 가 앞의 페어링 치우기를 받지 않음: " + e.getClass().getSimpleName());
+        }
+
         // Send the salt and get the server cert. This doesn't have a read timeout
         // because the user must enter the PIN before the server responds
         String getCert = http.executePairingCommand(pairingArguments, false);

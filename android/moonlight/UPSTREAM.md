@@ -51,8 +51,9 @@ Nightjar 와 다르게 한 것: 그 커밋이 바탕으로 둔 1초 감시(2초�
 | `LimeLog.java` | 그대로 |
 | `nvstream/NvConnection.java` | **고침**: `stop()` 이 연결 시작과 겹쳐도 맞게 끝나게 (`pocketopStopRequested`·`pocketopHoldsPermit`), 연결 스레드의 잡히지 않는 예외를 연결 실패로 (`pocketopRun`), `stop()` 이 진행 중인 launch·resume 요청을 끊게 (`pocketopHttp`), `startApp` 이 실행 중인 PC 세션이 없어 launch 하기로 한 것을 알리게 (`pocketopSetOnNoSession`, #142: Pocketop 이 PC 커서 기억을 지운다), 정한 망에 HTTP 와 네이티브 소켓을 묶게 (`pocketopSetNetwork`, #64) |
 | `nvstream/StreamConfiguration.java`, `ConnectionContext.java`, `NvConnectionListener.java` | 그대로 |
-| `nvstream/http/NvHTTP.java` | **고침**: `verbose` 끔(rikey 가 logcat 에 남지 않게), `DeviceUtils.getModel()` 을 그 자리에 풀어 씀, 진행 중인 요청 끊기 (`pocketopCancelAll`: pair·launch·resume·cancel 은 읽기 시간 제한이 없다), 소켓을 만드는 공장 바꾸기 (`pocketopSetSocketFactory`, #64) |
-| `nvstream/http/PairingManager.java`, `ComputerDetails.java`, `NvApp.java`, `HostHttpResponseException.java`, `LimelightCryptoProvider.java` | 그대로 |
+| `nvstream/http/NvHTTP.java` | **고침**: `verbose` 끔(rikey 가 logcat 에 남지 않게), `DeviceUtils.getModel()` 을 그 자리에 풀어 씀, 진행 중인 요청 끊기 (`pocketopCancelAll`: pair·launch·resume·cancel 은 읽기 시간 제한이 없다), 소켓을 만드는 공장 바꾸기 (`pocketopSetSocketFactory`, #64), `unpair()` 가 예외를 던지지 않고 `/unpair` 가 없는 서버(Sunshine·Apollo)에서는 맺다 만 페어링을 `pocketopDropPairing()` 으로 버리게 함 (상류는 그 404 가 `PIN_WRONG` 을 가렸다) |
+| `nvstream/http/PairingManager.java` | **고침**: 페어링을 시작하기 전에 앞의 것을 버리게 한다 (`pocketopDropPairing`). 서버가 uniqueid 로 기억해, 남아 있으면 PIN 이 맞아도 거절한다 (Apollo [#1649](https://github.com/ClassicOldSong/Apollo/issues/1649), Sunshine 은 `c33f3b46` 에서 일부 고침) |
+| `nvstream/http/ComputerDetails.java`, `NvApp.java`, `HostHttpResponseException.java`, `LimelightCryptoProvider.java` | 그대로 |
 | `nvstream/jni/MoonBridge.java`, `nvstream/av/video/VideoDecoderRenderer.java` | **고침** (#363): `submitDecodeUnit` 의 시각 인자를 `receiveTimeUs`·`enqueueTimeUs` 로 (본가 moonlight-android `0dc4c4fe` 와 같은 줄). `MoonBridge` 에 `pocketopSetNetwork` 를 더함 (#64), 통계를 읽는 `pocketopVideoCounters`·`pocketopAudioCounters` 를 더함 |
 | `nvstream/av/audio/AudioRenderer.java` | 그대로 |
 | `nvstream/input/ControllerPacket.java`, `KeyboardPacket.java`, `MouseButtonPacket.java` | 그대로 |

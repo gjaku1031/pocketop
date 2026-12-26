@@ -824,8 +824,29 @@ public class NvHTTP {
                 "pair", "updateState=1&phrase=pairchallenge");
     }
 
-    public void unpair() throws IOException {
-        openHttpConnectionToString(httpClientLongConnectTimeout, baseUrlHttp, "unpair");
+    // Pocketop: 상류는 여기서 난 예외를 그대로 던져, PairingManager 가 이미 정한 까닭(PIN_WRONG 등)이 부른 쪽에 닿지 못했다.
+    // /unpair 는 GFE 에만 있다. Sunshine·Apollo 는 404 를 주므로 맺다 만 페어링을 다른 길로 버리게 한다
+    public void unpair() {
+        try {
+            try {
+                openHttpConnectionToString(httpClientLongConnectTimeout, baseUrlHttp, "unpair");
+            } catch (FileNotFoundException e) {
+                pocketopDropPairing();
+            }
+        } catch (IOException e) {
+            LimeLog.warning("Pocketop: 맺다 만 페어링을 PC 에서 치우지 못함: " + e.getClass().getSimpleName());
+        }
+    }
+
+    /**
+     * Pocketop: Sunshine·Apollo 에 남은 이 폰의 맺다 만 페어링을 버리게 한다. 서버는 페어링을 uniqueid 로 기억하고, 남아 있으면
+     * 다음 getservercert 를 PIN 이 맞아도 거절한다 (Apollo "Out of order call", Sunshine 409).
+     * 치우라는 요청은 따로 없어, 어느 단계에 있든 서버가 그 기억을 지우고 끝내는 요청을 보낸다: 0 으로 채운 마지막 단계의 답.
+     * 차례가 틀리면 그래서, 맞으면 서명이 틀려서 실패한다. 길이는 진짜와 같다 (비밀 16바이트 + RSA-2048 서명): 옛 Sunshine 은 짧은 답이면 지우지 않는다.
+     * 남은 것이 없으면 서버는 모르는 uniqueid 라고 답할 뿐이다.
+     */
+    void pocketopDropPairing() throws IOException {
+        executePairingCommand("clientpairingsecret=" + new String(new char[2 * (16 + 256)]).replace('\0', '0'), true);
     }
     
     public InputStream getBoxArt(NvApp app) throws IOException {
