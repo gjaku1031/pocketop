@@ -994,7 +994,8 @@ public final class AndroidStreamEngine implements MoonlightStream.Engine {
          * 주소로 간다 — 집에서는 사설 주소로 바로, 밖에서는 tailnet 주소로. VPN 이 켜져 있으면 사설 주소는 와이파이에 묶은 길을 먼저 본다
          * ({@link StreamWay}). 먼저 TCP 로 두드려 보고(답이 없으면 건너뜀),
          * 붙었는데 페어링한 PC 가 아니면(HTTPS 는 저장한 인증서만 믿는다: 다른 망의 같은 주소) 다음 길로 넘어간다.
-         * 마지막 길은 두드리지 않고 그대로 간다: 실패하면 그 글이 사용자에게 나간다
+         * 마지막 길은 두드리지 않고 그대로 간다: 실패하면 그 글이 사용자에게 나간다.
+         * 그 사이에 끊었으면({@link #dropped}) 남은 길을 두드리지 않고 바로 그만둔다: 다음 연결이 이 스레드를 기다린다
          */
         private java.util.List<NvApp> open(X509Certificate cert) throws Exception {
             List<StreamPc.Endpoint> routes = pc.routes();
@@ -1002,6 +1003,7 @@ public final class AndroidStreamEngine implements MoonlightStream.Engine {
             List<StreamWay> ways = StreamWay.of(routes, !aside.isEmpty());
             boolean denied = false;
             for (int i = 0; ; i++) {
+                stopIfDropped();
                 StreamWay way = ways.get(i);
                 StreamPc.Endpoint e = way.to;
                 boolean last = i == ways.size() - 1;
@@ -1018,6 +1020,7 @@ public final class AndroidStreamEngine implements MoonlightStream.Engine {
                     NvHTTP http = new NvHTTP(new ComputerDetails.AddressTuple(at.address, at.httpPort), at.httpsPort, uniqueId(), cert, crypto());
                     if (bound != null) http.pocketopSetSocketFactory(bound.getSocketFactory());
                     lookup = http;
+                    stopIfDropped();   // 끊는 쪽은 dropped 를 세운 뒤 lookup 을 끊는다: 그때 아직 null 이었으면 여기서 안다
                     java.util.List<NvApp> apps = http.getAppList();
                     if (ways.size() > 1) info("PC 주소 고름: " + e.spec() + ", " + way + " (주소 " + routes.size() + "개, 길 " + ways.size() + "개 가운데 가까운 것부터)");
                     pc = at;
@@ -1038,6 +1041,11 @@ public final class AndroidStreamEngine implements MoonlightStream.Engine {
                     warn("PC 주소 " + e.spec() + " (" + way + ") 는 페어링한 PC 가 아니거나 답하다 끊겼다 (" + ex.getClass().getSimpleName() + "): 다음 길로");
                 }
             }
+        }
+
+        /** 준비 중에 끊었으면 그만둔다. 끊은 연결이라 글은 어디에도 보이지 않는다 */
+        private void stopIfDropped() throws Refused {
+            if (dropped) throw new Refused("");
         }
 
         /** 디코더가 설정된 뒤 첫 장을 화면으로 보냈다 (보내는 스레드: 균형은 Choreographer 스레드, 최저 지연은 렌더 스레드). 지연을 재는 기준 시각들을 남긴다 */
