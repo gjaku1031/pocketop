@@ -36,7 +36,7 @@ Nightjar 와 다르게 한 것: 그 커밋이 바탕으로 둔 1초 감시(2초�
 
 ## 파일 대응
 
-상류 경로는 moonlight-android 저장소 기준, 여기 경로는 `android/moonlight/` 기준. **고침**인 파일과 Artemis 갈래의 변경을 합친 common-c 파일 넷은 첫 두 줄에 "Pocketop 이 고친 파일" 이라는 머리 주석이 있다 (GPL-3.0 5조). "상태"의 **그대로**는 상류와 바이트가 같다는 뜻이다 (줄 끝 CRLF 도 상류 그대로 — 고칠 때 줄 끝을 바꾸지 않는다).
+상류 경로는 moonlight-android 저장소 기준, 여기 경로는 `android/moonlight/` 기준. **고침**인 파일과 Artemis 갈래의 변경을 합친 common-c 파일 넷, `RtpAudioQueue.c` 는 첫 두 줄에 "Pocketop 이 고친 파일" 이라는 머리 주석이 있다 (GPL-3.0 5조). "상태"의 **그대로**는 상류와 바이트가 같다는 뜻이다 (줄 끝 CRLF 도 상류 그대로 — 고칠 때 줄 끝을 바꾸지 않는다).
 고치기 전 원본은 가져온 커밋(`git log --diff-filter=A -- android/moonlight/LICENSE.txt`)에 있어, `git diff <그 커밋> -- android/moonlight/src` 로 Pocketop 이 고친 것만 볼 수 있다. common-c 는 그 뒤 본가로 바꿔 상류 변경도 섞인다: Pocketop 이 고친 곳은 `Pocketop:` 주석으로 찾는다.
 
 ### Java (`app/src/main/java/com/limelight/` → `src/main/java/com/limelight/`)
@@ -50,7 +50,7 @@ Nightjar 와 다르게 한 것: 그 커밋이 바탕으로 둔 1초 감시(2초�
 | `nvstream/StreamConfiguration.java`, `ConnectionContext.java`, `NvConnectionListener.java` | 그대로 |
 | `nvstream/http/NvHTTP.java` | **고침**: `verbose` 끔(rikey 가 logcat 에 남지 않게), `DeviceUtils.getModel()` 을 그 자리에 풀어 씀, 진행 중인 요청 끊기 (`pocketopCancelAll`: pair·launch·resume·cancel 은 읽기 시간 제한이 없다), 소켓을 만드는 공장 바꾸기 (`pocketopSetSocketFactory`, #64) |
 | `nvstream/http/PairingManager.java`, `ComputerDetails.java`, `NvApp.java`, `HostHttpResponseException.java`, `LimelightCryptoProvider.java` | 그대로 |
-| `nvstream/jni/MoonBridge.java`, `nvstream/av/video/VideoDecoderRenderer.java` | **고침** (#363): `submitDecodeUnit` 의 시각 인자를 `receiveTimeUs`·`enqueueTimeUs` 로 (본가 moonlight-android `0dc4c4fe` 와 같은 줄). `MoonBridge` 에 `pocketopSetNetwork` 를 더함 (#64) |
+| `nvstream/jni/MoonBridge.java`, `nvstream/av/video/VideoDecoderRenderer.java` | **고침** (#363): `submitDecodeUnit` 의 시각 인자를 `receiveTimeUs`·`enqueueTimeUs` 로 (본가 moonlight-android `0dc4c4fe` 와 같은 줄). `MoonBridge` 에 `pocketopSetNetwork` 를 더함 (#64), 통계를 읽는 `pocketopVideoCounters`·`pocketopAudioCounters` 를 더함 |
 | `nvstream/av/audio/AudioRenderer.java` | 그대로 |
 | `nvstream/input/ControllerPacket.java`, `KeyboardPacket.java`, `MouseButtonPacket.java` | 그대로 |
 | `binding/input/KeyboardTranslator.java` | **고침** (안드로이드 키 → Windows 가상 키): 본가 moonlight-android 의 고침을 옮겼다. PrtSc 를 0x2C 로 (열린 PR [#1618](https://github.com/moonlight-stream/moonlight-android/pull/1618), 상류의 154 는 Java AWT 의 값), F13~F24·PRINT·SCREENSHOT (`8974dcda`), 제조사 키보드가 큰 키 번호를 알릴 때의 배열 넘침 (열린 PR [#1651](https://github.com/moonlight-stream/moonlight-android/pull/1651). 표 만들기와 찾기를 `pocketopQwertyTable`·`pocketopQwertyKeyCode` 로 떼어 시험한다). 한/영·한자 키와 + 키의 Shift(본가 `b9c5eddd`, 본가는 `Game.java`)는 Pocketop 쪽 `StreamKeys` 가 더한다 |
@@ -100,8 +100,8 @@ Nightjar 와 다르게 한 것: 그 커밋이 바탕으로 둔 1초 감시(2초�
 | (없음) | `pocketop_network.c` | Pocketop 이 씀 (#64): 스트림 소켓을 한 망에 묶는다. common-c·enet 의 `socket()` 을 링커의 `--wrap=socket` 으로 여기로 돌린다. 상류 파일은 고치지 않는다. 시험은 `src/test/native/pocketop_network_test.c` |
 | `simplejni.c`, `minisdl.c`, `minisdl.h`, `controller_type.h`, `controller_list.h`, `usb_ids.h`, `Build.txt` | 같음 | 그대로 |
 | `callbacks.c` | 같음 | **고침**: 스트림 PC 가 프레임에 찍은 시각(`decodeUnit->presentationTimeUs` 를 ms 로)을 `PocketopPcFrameTimeMs` 에 두고 `MediaCodecDecoderRenderer.pocketopPcFrameTimeMs()` 로 읽게 한다 (프레임 흐름 기록. 상류는 이 값을 Java 로 넘기지 않는다). common-c 의 `receiveTimeUs`·`enqueueTimeUs` 를 `CLOCK_MONOTONIC`(System.nanoTime 의 시계) µs 로 옮겨 넘긴다 (`PocketopMonotonicUs`: 자체 페이서·프레임 흐름 기록이 System.nanoTime 과 견준다. 본가 moonlight-android 는 Java 에서 uptime 과의 차를 한 번만 잡는다). 로그 콜백을 `LiSetLoggingCallback` 으로 (본가 common-c `ec96ea0` 을 따라, 본가 moonlight-android `d335c81e` 와 같은 줄) |
-| (없음) | `pocketop_stats.c` | Pocketop 이 씀 (#65): 키프레임 요청 수와 되살린 패킷 수를 Java 로 넘긴다 |
-| `moonlight-common-c/src/*.c`, `*.h` (`RecorderCallbacks.c` 제외: `LC_DEBUG_RECORD_MODE` 전용, 상류 빌드 목록에도 없음. `Pairing.c` 제외: 위 "어디서 왔나") | 같음 | 본가 그대로. `ControlStream.c`·`Input.h`·`Limelight-internal.h`·`Limelight.h` 는 본가 + Artemis 갈래 변경. `ControlStream.c` 에는 Pocketop 이 키프레임 요청을 세는 `PocketopIdrFrameRequests` 세 줄을 더했다 (#65) (위 "어디서 왔나") |
+| (없음) | `pocketop_stats.c` | Pocketop 이 씀 (#65): 키프레임 요청 수와 되살린 영상 패킷 수, 되살린 소리 패킷 수와 되살리지 못한 소리 블록 수를 Java 로 넘긴다 |
+| `moonlight-common-c/src/*.c`, `*.h` (`RecorderCallbacks.c` 제외: `LC_DEBUG_RECORD_MODE` 전용, 상류 빌드 목록에도 없음. `Pairing.c` 제외: 위 "어디서 왔나") | 같음 | 본가 그대로. `ControlStream.c`·`Input.h`·`Limelight-internal.h`·`Limelight.h` 는 본가 + Artemis 갈래 변경. `ControlStream.c` 에는 Pocketop 이 키프레임 요청을 세는 `PocketopIdrFrameRequests` 세 줄을 더했다 (#65) (위 "어디서 왔나"). `RtpAudioQueue.c` 는 **고침**: 순서가 바뀌어 온 소리 패킷을 잃은 것으로 치지 않게 갈래 [alantian/moonlight-common-c](https://github.com/alantian/moonlight-common-c) (GPL-3.0) 의 [`5fd607d`](https://github.com/alantian/moonlight-common-c/commit/5fd607d)·[`a484026`](https://github.com/alantian/moonlight-common-c/commit/a484026) (2026-12-18)을 옮겼다. 본가는 기다리는 시간의 ms 를 µs 에 그대로 더해 30ms 를 10ms 로 줄여 썼다. 같은 갈래의 `aa3d0aa` (기다림 10 → 20ms)는 소리가 더 늦어져 뺐다. 본가가 같은 것을 고치면 본가 것으로 되돌린다. 시험은 `src/test/native/rtp_audio_queue_test.c` |
 | `moonlight-common-c/nanors/rs.c`, `rs.h`, `LICENSE`, `nanors/deps/obl/oblas_common.*`, `oblas_lite.*`, `gf2_8_tables.h`, `gf2_8_affine_mat.h` | 같음 (본가 common-c 의 `nanors` 서브모듈 기준) | 그대로 (빌드하는 것만: 시험·벤치·16비트 변형은 뺐다). 본가가 지운 `reedsolomon/` 자리 |
 | `moonlight-common-c/enet/*.c`, `enet/include/enet/*.h`, `enet/LICENSE` | 같음 | 그대로 |
 | `moonlight-common-c/LICENSE.txt` | 같음 | 그대로 (본가) |

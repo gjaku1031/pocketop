@@ -18,6 +18,11 @@ native=$root/android/moonlight/src/test/native
   -I"$native/stub" -I"$common/src" -I"$common/enet/include" -Wl,--wrap=socket -pthread -o "$out/pocketop_network_test" \
   "$native/pocketop_network_test.c" "$moon/pocketop_network.c" "$common/src/PlatformSockets.c" "$common"/enet/{callbacks,compress,host,list,packet,peer,protocol,unix}.c
 "$out/pocketop_network_test"
+# 문라이트의 소리 패킷 줄 세우기: 순서만 바뀐 패킷을 잃은 것으로 치지 않는지. LC_FUZZING 은 상류의 LC_ASSERT 는 켜고 일부러 패킷을 버리는 검사는 끈다
+"${CC:-cc}" -std=gnu11 -O1 -g -Wall -Wno-unused-variable "-fsanitize=address,undefined" -fno-sanitize-recover=undefined -DLC_DEBUG -DLC_FUZZING \
+  -DHAS_SOCKLEN_T=1 -DHAVE_CLOCK_GETTIME=1 -I"$native/stub" -I"$common/src" -I"$common/enet/include" -I"$common/nanors" -I"$common/nanors/deps/obl" \
+  -o "$out/rtp_audio_queue_test" "$native/rtp_audio_queue_test.c" "$common/src/RtpAudioQueue.c" "$common"/nanors/{rs.c,deps/obl/oblas_common.c,deps/obl/oblas_lite.c}
+"$out/rtp_audio_queue_test" 2> /dev/null || { "$out/rtp_audio_queue_test"; exit 1; }
 
 "${CC:-cc}" "${flags[@]}" -o "$out/monitor_clock_test" "$src/monitor_clock.c" "$src/test/monitor_clock_test.c" -lm
 "$out/monitor_clock_test"

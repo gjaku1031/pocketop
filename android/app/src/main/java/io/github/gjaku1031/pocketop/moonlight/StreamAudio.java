@@ -128,7 +128,8 @@ final class StreamAudio implements AudioRenderer {
     String summary() {
         int u;
         synchronized (lock) { u = track == null ? lastUnderruns : underruns(track); }
-        return String.format(Locale.US, "소리 %s, 묶음 %d 버림 %d underrun %d", kind, played, dropped, u);
+        long[] net = MoonBridge.pocketopAudioCounters();
+        return String.format(Locale.US, "소리 %s, 묶음 %d 버림 %d underrun %d 되살림 %d 잃은블록 %d", kind, played, dropped, u, net[0], net[1]);
     }
 
     private static int underruns(AudioTrack t) {

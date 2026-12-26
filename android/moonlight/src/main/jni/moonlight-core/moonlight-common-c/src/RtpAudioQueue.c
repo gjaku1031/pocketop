@@ -1,3 +1,5 @@
+// Pocketop 이 고친 파일 (modified for Pocketop, 2026-12). 고친 곳은 "Pocketop:" 주석, 목록은 android/moonlight/UPSTREAM.md
+// 원본: moonlight-common-c (https://github.com/moonlight-stream/moonlight-common-c), GPL-3.0
 #include "Limelight-internal.h"
 
 #include <rs.h>
@@ -496,6 +498,15 @@ static bool queueHasPacketReady(PRTP_AUDIO_QUEUE queue) {
             || queue->blockHead->allowDiscontinuity);
 }
 
+// Pocketop: 갈래 alantian/moonlight-common-c 의 a484026 을 옮겼다 (이 함수와 handleMissingPackets 의 고침 둘).
+// 본가는 블록 길이를 ms 그대로 us 에 더해, 30ms 를 기다려야 할 자리에서 10ms 만 기다렸다
+// Returns true if we've waited long enough for OOS data, given the time at which
+// the data we're waiting for should have arrived on a network without reordering.
+// That time may still be in the future.
+static bool oosWaitExpired(uint64_t dueTimeUs) {
+    return PltGetMicroseconds() > dueTimeUs + RTPQ_OOS_WAIT_TIME_MS * 1000;
+}
+
 static void handleMissingPackets(PRTP_AUDIO_QUEUE queue) {
     // Nothing to do for an empty queue
     if (queue->blockHead == NULL) {
@@ -510,6 +521,13 @@ static void handleMissingPackets(PRTP_AUDIO_QUEUE queue) {
     // remaining packets from this block arrive, they will trigger the OOS detection and kick us out of fast
     // audio recovery mode.
     if (isBefore16(queue->nextRtpSequenceNumber, queue->blockHead->fecHeader.baseSequenceNumber)) {
+        // Pocketop: a484026
+        // If we've seen OOS data, the packet that created our earliest FEC block may just have overtaken
+        // the packets of the missing block(s). Wait a little while for them before skipping ahead.
+        if (queue->receivedOosData && !oosWaitExpired(queue->blockHead->queueTimeUs)) {
+            return;
+        }
+
         queue->nextRtpSequenceNumber = queue->blockHead->fecHeader.baseSequenceNumber;
         queue->oldestRtpBaseSequenceNumber = queue->blockHead->fecHeader.baseSequenceNumber;
         return;
@@ -526,7 +544,16 @@ static void handleMissingPackets(PRTP_AUDIO_QUEUE queue) {
     // At this point, we know we've got a second FEC block queued up waiting on the first one to complete.
     // If we've never seen OOS data from this host, we'll assume the first one is lost and skip forward.
     // If we have seen OOS data, we'll wait for a little while longer to see if OOS packets arrive before giving up.
-    if (!queue->receivedOosData || PltGetMicroseconds() - queue->blockHead->queueTimeUs > (uint64_t)(AudioPacketDuration * RTPA_DATA_SHARDS) + (RTPQ_OOS_WAIT_TIME_MS * 1000)) {
+    //
+    // Pocketop: a484026
+    // The first block should be complete one block duration after its first packet arrived, but that packet
+    // may have overtaken the others. It should also be complete when the next block begins, but that block's
+    // first packet may have overtaken the end of the first block. Wait from whichever is later.
+    uint64_t dueTimeUs = queue->blockHead->queueTimeUs + (uint64_t)(AudioPacketDuration * RTPA_DATA_SHARDS) * 1000;
+    if (queue->blockHead->next->queueTimeUs > dueTimeUs) {
+        dueTimeUs = queue->blockHead->next->queueTimeUs;
+    }
+    if (!queue->receivedOosData || oosWaitExpired(dueTimeUs)) {
         LC_ASSERT(!isBefore16(queue->nextRtpSequenceNumber, queue->blockHead->fecHeader.baseSequenceNumber));
 
         atomic_fetch_add_explicit(&queue->stats.packetCountFecFailed, 1, memory_order_relaxed);
@@ -583,7 +610,16 @@ int RtpaAddPacket(PRTP_AUDIO_QUEUE queue, PRTP_PACKET packet, uint16_t length) {
 
         // This is the common case - an in-order receive of the next data shard.
         // We handle this quickly by telling the caller to immediately consume it.
-        if (packet->sequenceNumber == queue->nextRtpSequenceNumber) {
+        //
+        // Pocketop: 갈래 alantian/moonlight-common-c 의 5fd607d 를 옮겼다
+        // If any later packet arrived before this one (a later shard of this FEC block
+        // or a packet of a later block), we take the slow path below instead. It returns
+        // those packets too as soon as they are next in sequence, and it tries FEC recovery,
+        // which this packet may now make possible. Otherwise the rest of the block could
+        // be given up as lost while we already have enough shards to recover it.
+        if (packet->sequenceNumber == queue->nextRtpSequenceNumber &&
+                fecBlock->dataShardsReceived == pos + 1 && fecBlock->fecShardsReceived == 0 &&
+                fecBlock->next == NULL) {
             queue->nextRtpSequenceNumber = packet->sequenceNumber + 1;
 
             // We are going to return this entry, so update the FEC block

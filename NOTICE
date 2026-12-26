@@ -48,6 +48,9 @@ moonlight-common-c (https://github.com/moonlight-stream/moonlight-common-c)
   Key code and decoder recovery fixes follow moonlight-android
   (https://github.com/moonlight-stream/moonlight-android, GPL-3.0), commits
   8974dcda and b9c5eddd and pull requests #1618, #1650 and #1651.
+  The audio packet reordering fixes (RtpAudioQueue.c) come from
+  alantian/moonlight-common-c (https://github.com/alantian/moonlight-common-c,
+  GPL-3.0), commits 5fd607d and a484026.
 
 libadrenotools and linkernsbypass - BSD-2-Clause
   Copyright (c) 2021, Billy Laws

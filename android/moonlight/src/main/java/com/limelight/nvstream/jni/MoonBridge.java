@@ -362,6 +362,9 @@ public class MoonBridge {
     /** Pocketop: 이 연결의 {키프레임 요청 수, 되살린 영상 패킷 수} (#65, pocketop_stats.c) */
     public static native long[] pocketopVideoCounters();
 
+    /** Pocketop: 이 연결의 {되살린 소리 패킷 수, 되살리지 못한 소리 블록 수} (pocketop_stats.c) */
+    public static native long[] pocketopAudioCounters();
+
     public static native void stopConnection();
 
     public static native void interruptConnection();
