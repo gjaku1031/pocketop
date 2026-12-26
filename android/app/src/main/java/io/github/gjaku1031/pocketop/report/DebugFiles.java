@@ -20,7 +20,7 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * 진단 도구가 읽는 로그를 adb 셸이 읽을 수 있는 자리에 복사한다 (디버그 {@code gui files}). 밖에 내는 release 종류에서는 run-as 가 안 된다.
+ * 진단 도구가 읽는 로그를 adb 셸이 읽을 수 있는 자리에 복사한다 ({@code pocketop "debug files"}). 밖에 내는 release 종류에서는 run-as 가 안 된다.
  * 자리는 앱 전용 바깥 저장소({@code Android/data/<패키지>/files/debug})다: adb 셸은 읽고, 안드로이드 11 부터 다른 앱은 읽지 못한다.
  * 앱의 파일은 주인만 읽는 600 이고 Files.copy 는 그 권한째 옮긴다. 안드로이드 17 은 그대로 지켜 셸도 막힌다: 복사본은 640 으로 둔다.
  * 그 자리의 그룹(ext_data_rw)에 셸이 들어 있고, 그 밖(다른 앱)에는 열지 않는다.

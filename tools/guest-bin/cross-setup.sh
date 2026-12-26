@@ -4,7 +4,7 @@
 # 만드는 것 (~/.cache/pocketop-guest-cross/<이 파일의 해시>/, 약 2 GB, 처음 한 번 2분쯤. 이 파일을 고치면 새로 만든다):
 #   root/      우분투 26.04 amd64: aarch64-linux-gnu-gcc 15.2 (게스트와 같은 판의 우분투 교차 컴파일러) + qemu-system-aarch64
 #   root/vm/   시험용 arm64 가상 머신: Image(우분투 arm64 커널), disk.img(우분투 26.04 arm64 + gcc)
-# 가상 머신인 까닭: 훅의 덫(#308)은 seccomp 필터로 걸리는데 qemu-user 는 seccomp 를 지원하지 않는다. 진짜 arm64 커널이어야 시험이 된다.
+# 가상 머신인 까닭: 훅의 시험들이 안드로이드의 seccomp 필터를 흉내 내 거는데(test/android-filter.c) qemu-user 는 seccomp 를 지원하지 않는다. 진짜 arm64 커널이어야 시험이 된다.
 # apt 패키지 판은 고정하지 않는다 (우분투는 옛 판을 지운다). 깔린 판은 root/versions.txt, build.sh 가 끝에 컴파일러 판을 찍는다.
 set -euo pipefail
 [ "$(uname -m)" = x86_64 ] || { echo "cross-setup.sh: x86_64 리눅스용이다 (aarch64 는 build.sh 가 그 기계의 gcc 를 쓴다)" >&2; exit 1; }
