@@ -7,7 +7,7 @@
 ## 결정
 **종류**
 1. **Release 에는 release 종류만 올린다.** debug 종류는 폰에 adb 로 붙은 누구나 `run-as` 로 키와 설정을 꺼낸다. debug 는 폰에서 시험할 때만 쓰고 CI 의 아티팩트(`app-debug`)로만 준다.
-2. **저장소가 공개되면 debug 를 release 키로 서명하지 않는다.** 공개 저장소의 아티팩트는 누구나 받는다. 같은 키의 debug APK 가 나가면 남의 폰의 정식판 위에 덮어 깔고 `run-as` 로 데이터를 꺼낼 수 있다. CI 가 저장소의 공개 여부를 보고 가른다 (`POCKETOP_RELEASE_SIGN_DEBUG`).
+2. **저장소가 공개되면 debug 를 release 키로 서명하지 않는다.** 공개 저장소의 아티팩트는 누구나 받는다. 같은 키의 debug APK 가 나가면 남의 폰의 정식판 위에 덮어 깔고 `run-as` 로 데이터를 꺼낼 수 있다. CI 가 저장소의 공개 여부를 보고 가른다 (`POCKETOP_RELEASE_SIGN_DEBUG`). 그래서 시험 폰에도 release 키로 서명한 debug 를 더 깔 수 없다: 직접 빌드한 것을 쓰고, 처음 한 번은 앱을 지우고 깐다.
 3. **코드 줄이기(R8)는 켜지 않는다.** 네이티브 코드와 리플렉션이 클래스를 이름으로 찾아서, 줄이면 빌드는 되고 폰에서 깨진다. APK 의 크기는 대부분 네이티브 라이브러리와 게스트 파일이라 얻는 것도 적다. CI 는 debug 와 release 의 APK 를 견주어 빠진 클래스·네이티브 함수·파일이 있으면 실패한다 (`tools/ci/release-apk-check.py`). 단위 시험도 두 종류로 돈다.
 
 **채널**
@@ -16,7 +16,7 @@
 6. **안정판의 versionCode 는 빌드 시각이 아니라 그 커밋의 시각이다.** 빌드 시각이면 며칠 된 커밋에 태그를 달았을 때 그 안정판의 번호가 더 새 코드의 개발판보다 커진다. 커밋 시각이면 개발판에서 안정판으로 바꾼 폰이 옛 코드로 내려가지 않고 다음 안정판부터 받는다.
 
 **디버그 인텐트**
-7. **개발자 옵션이 켜져 있을 때만 받는다.** debug 종류는 늘 받는다: adb 로 이미 모든 것을 할 수 있는 종류이고, 시험 때마다 사람이 본인 확인을 할 수는 없다. 런처 화면은 exported 라 켜 둔 동안 폰의 다른 앱도 보낼 수 있다. 설정 화면이 그 사실을 말하고, 위험한 명령은 그래도 본인 확인을 지난다.
+7. **개발자 옵션이 켜져 있을 때만 받는다.** 빌드 종류는 보지 않는다: debug 종류도 켜야 받는다 ([0070](0070-command-line-and-grades.md) 결정 6, `command/Gate`). 입구는 `.PocketopDebug` 하나이고 adb 셸만 가진 DUMP 권한을 걸어, 폰의 다른 앱은 보내지 못한다. 위험한 명령은 그래도 본인 확인을 지난다.
 8. **'생체 확인 건너뛰기' 는 debug 종류에만 있다.** 결정 87 의 "개발판" 은 개발판이 debug 이던 때의 말이다. 이제 개발판도 남에게 나가므로 뺀다.
 
 **업데이트 묻기**
@@ -28,15 +28,11 @@
 | 도구 | debug 종류 | release 종류 (개발자 옵션이 켜져 있어야 한다) |
 |---|---|---|
 | `tools/debug/gui.sh`, `desktop-count.sh`, `shot.sh` | 그대로 | 그대로 (`run-as` 를 쓰지 않는다. `gui.sh` 만 개발자 옵션이 필요하다) |
-| `tools/debug/logs.sh`, `moon-frames.sh`, `monitor-jank.sh` | `run-as` 로 읽는다 | 앱이 정해진 로그만 `Android/data/<패키지>/files/debug` 로 복사하고(`gui files`) 도구가 그것을 읽는다. 복사본은 640 이라 셸의 그룹까지만 읽는다 |
+| `tools/debug/logs.sh`, `moon-frames.sh`, `monitor-jank.sh` | `run-as` 로 읽는다 | 앱이 정해진 로그만 `Android/data/<패키지>/files/debug` 로 복사하고(`debug files`) 도구가 그것을 읽는다. 복사본은 640 이라 셸의 그룹까지만 읽는다 |
 | `tools/debug/sound-test.sh` | 그대로 | 우분투에 시험음을 넣지 못한다. 소리를 다른 데서 틀고 `--no-play` 나 `--any` 로 잰다 |
 | `tools/debug/key-count.sh` | 그대로 | 안 된다 (우분투에 기록하는 프로그램을 넣어야 한다) |
 | `vt.VtTestActivity`, 손으로 하는 `run-as … cat` | 된다 | 안 된다. debug 종류를 깐다 |
 | `tools/dev/deploy.sh` | `app-debug` 를 깐다 | 아티팩트가 없으면 개발판 Release 를 깐다. 번호가 낮은 빌드로는 되돌아가지 못한다 |
-
-## 공개하기 전에
-- debug 종류로 올라간 옛 `build-*` Release 와 release 키로 서명한 `app-debug` 아티팩트를 모두 지운다. 남아 있으면 2 의 길이 열린다.
-- 시험 폰에는 release 키로 서명한 debug 를 더 깔 수 없게 된다. 그때부터는 직접 빌드한 것을 쓰고, 처음 한 번은 앱을 지우고 깐다.
 
 ## 버린 것
 - debug APK 를 Release 에 같이 올리기: 위 2.

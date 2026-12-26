@@ -11,7 +11,7 @@ Only the latest release is supported.
 Pocketop holds more privileges than most apps. Problems in these places matter most:
 
 - Another app on the phone reaching the guest, the command socket, the clipboard door, or the adb shell that Pocketop opens
-- Debug commands working in a build that is not debuggable
+- Debug commands being accepted while Developer options in Pocketop is off, or from another app instead of adb
 - A risky command running without approval on the phone
 - Secrets in logs, backups or exported files
 
