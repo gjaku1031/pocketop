@@ -51,14 +51,18 @@ pocketop remote close
 
 | 명령 | 까닭 |
 |---|---|
-| 폰에서 허용이 필요한 명령 전부 (`settings reset-all`, `ubuntu replace`, `ubuntu desktop remove`, `backup export`·`backup import`, `remote open`, `camera on`·`mic on`, `favourite add`, `screen shot`) | 서버에서는 폰에 허용·입력 창을 띄우지 않는다. 폰 앞의 사람이 모르는 사이에 뜬 창을 습관처럼 누르게 하지 않으려고, 그리고 통로가 열린 동안 창을 쏟아 사람의 화면을 빼앗지 못하게 |
-| `settings export`·`settings import`, `tile icon` | 폰 우분투의 아무 파일을 쓰거나 읽는다 |
-| `log read`·`log export`, `notices list`·`notices clear`, `backup check` | 폰의 기록(경로·이름·앱 출력, 받은 요청)을 내보내거나 지운다 |
+| 폰에서 허용이 필요한 명령 전부 (`settings reset-all`, `ubuntu replace`, `ubuntu desktop remove`, `backup export`·`backup import`, `remote open`, `camera on`·`mic on`, `phone-files on`, `favourite add`, `screen shot`) | 서버에서는 폰에 허용·입력 창을 띄우지 않는다. 폰 앞의 사람이 모르는 사이에 뜬 창을 습관처럼 누르게 하지 않으려고, 그리고 통로가 열린 동안 창을 쏟아 사람의 화면을 빼앗지 못하게 |
+| `settings export`·`settings import`, `tile icon`, `appimage open` | 폰 우분투의 아무 파일을 쓰거나 읽거나 돌린다 |
+| `appimage list`·`appimage remove`, `phone-files status`·`phone-files off` | 폰에 있는 프로그램과 파일의 일이다: 목록은 사람이 연 프로그램을 드러내고, 제거와 끄기는 쓰던 것을 멈춘다 |
+| `log read`·`log export`, `notices list`·`notices clear`, `backup check`, `debug` | 폰의 기록(경로·이름·앱 출력, 받은 요청)을 내보내거나 지운다 |
 | `stream pair`·`stream address`, `pacesetter pair` | 서버가 고른 곳으로 폰이 밖에 붙거나 짝을 맺는다 |
 | `update check`·`update download`·`update install` | 업데이트·채널은 폰 앞의 사람이: 확인하면 업데이트 창이 뜰 수 있고, 받는 것은 설치로 이어진다 |
-| `ubuntu refresh`·`ubuntu desktop install`·`wine finish` | 오래 도는 설치·갱신이고 데스크톱을 닫을 수 있다 (일을 잃는다) |
+| `ubuntu refresh`·`ubuntu desktop install`·`wine finish`·`wine later` | 오래 도는 설치·갱신이고 데스크톱을 닫거나 연다 (닫으면 일을 잃는다) |
+| `video-decode status` | 켜고 끄는 설정(`videoDecode`)이 서버에서 안 된다: 폰 앞의 사람이 본다 |
 | `stream pc remove`·`stream session quit` | 사람이 맺은 짝을 지우거나 PC 의 게임 세션을 끝낸다 |
 | `stream pc select` | 사람이 고른 PC 를 바꾸고, 하던 스트림을 끊는다 |
+| `monitor retry`, `phone-screen on`·`phone-screen off`·`phone-screen status` | 모니터 모드를 다시 걸고, 잠기지 않은 폰의 화면을 켜고 끈다. 상태도 폰 앞에 사람이 있는지를 말한다 |
+| `input key`·`input combo`·`input click`·`input move` | 사람이 쓰는 데스크톱에 키와 마우스를 넣는다: 셸을 주는 것과 같다 |
 | `pacesetter wireless remind` | 폰에 무선 디버깅 알림을 띄운다 |
 | `desktop close`·`terminal open`·`second-screen on`·`capture mouse`·`capture keyboard`·`quit`·`tile press`·`open` | 사람의 화면·입력을 빼앗거나 저장 안 한 일을 잃게 한다. 명령 타일은 셸 명령을 돌리고, `open` 은 사람이 로그인한 브라우저에 서버가 고른 주소를 띄운다 |
 | `favourite remove`·`tile icon-reset` | 되돌릴 수 없이 사람이 만든 것을 지운다 |
@@ -68,8 +72,8 @@ pocketop remote close
 `settings set`·`settings reset` 은 서버에서 되지만, 열쇠에 따라 거절한다(끝 코드 8). 거르는 곳은 `settings.ServerLocked` 한 곳이다:
 
 - 명령으로 안 바뀌는 열쇠(`developer`, `wirelessDebugging`): 어디서나처럼 끝 6.
-- 켜려면 폰 허용이 필요한 열쇠(`shellInput`, `cameraFacing`, `micDevice`): 서버에서는 허용 창을 띄우지 않으므로 끄는 값도 받지 않는다. 끄는 것은 `camera off`·`mic off`.
-- 그 밖의 열쇠: `updateChannel`(개발판을 '업데이트' 로 보이게 한다), `autoStart`(폰을 켤 때의 동작으로 세션 밖까지 남는다), `language`(허용 창을 낯선 말로 읽게 한다), `pacesetter`(무선 디버깅을 쓰는 기능을 켜고 끈다), `monitorHz`(모니터 모드가 바뀌며 화면이 깜빡인다).
+- 켜려면 폰 허용이 필요한 열쇠(`shellInput`, `cameraFacing`, `micDevice`, `phoneFiles`): 서버에서는 허용 창을 띄우지 않으므로 끄는 값도 받지 않는다. 끄는 것은 `camera off`·`mic off`.
+- 그 밖의 열쇠: `updateChannel`(개발판을 '업데이트' 로 보이게 한다), `autoStart`(폰을 켤 때의 동작으로 세션 밖까지 남는다), `language`(허용 창을 낯선 말로 읽게 한다), `pacesetter`(무선 디버깅을 쓰는 기능을 켜고 끈다), `monitorHz`(모니터 모드가 바뀌며 화면이 깜빡인다), `wirelessAutoOff`(폰의 무선 디버깅을 끄고 켠다), `phoneScreenOff`(잠기지 않은 폰의 화면을 끄는 일이 세션 밖까지 남는다), `videoDecode`(켜면 폰이 부품을 받아 깔고 끄면 지운다).
 
 판단이 서지 않는 열쇠는 거절 쪽에 둔다. 글자 크기·커서·글꼴·색 같은 모양 열쇠는 된다.
 

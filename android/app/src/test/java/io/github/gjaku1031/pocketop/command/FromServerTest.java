@@ -5,6 +5,8 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import io.github.gjaku1031.pocketop.settings.ServerLocked;
+
 import org.junit.jupiter.api.Test;
 
 import java.util.Set;
@@ -36,6 +38,32 @@ class FromServerTest {
                 "pacesetter apply", "pacesetter status", "remote close", "remote status", "second-screen off", "second-screen status", "settings get", "settings list", "settings reset",
                 "settings set", "side", "status", "stream close", "stream open", "stream set", "stream status", "terminal close", "tile list",
                 "ubuntu replace stop", "ubuntu status", "update status", "wine status")), got);
+    }
+
+    /** 새 설정은 둘 가운데 하나에 적어야 지나간다: 서버가 바꿔도 되는지를 사람이 정한다 (docs/REMOTE.md 의 열쇠 목록과 함께) */
+    @Test void 서버에서_바꿀_수_있는_설정과_없는_설정의_목록() {
+        Set<String> open = new TreeSet<>(), closed = new TreeSet<>();
+        for (String k : SettingsCommands.keys()) (ServerLocked.locked(k) ? closed : open).add(k);
+        assertEquals(new TreeSet<>(Set.of("phoneTextSize", "cursorScale", "mouseSpeed", "termFont", "hangulToggle", "keepAwake", "cameraOrientation", "phoneColor", "termTheme")), open);
+        assertEquals(new TreeSet<>(Set.of("autoStart", "cameraFacing", "language", "micDevice", "monitorHz", "pacesetter", "phoneFiles", "phoneScreenOff",
+                "shellInput", "updateChannel", "videoDecode", "wirelessAutoOff", "wirelessDebugging")), closed);
+    }
+
+    @Test void 서버는_영상_해독을_바꾸지도_되돌리지도_못한다() {
+        TestCatalog t = new TestCatalog();
+        t.developer = true;
+        for (String[] argv : new String[][]{{"settings", "set", "videoDecode", "on"}, {"settings", "set", "videoDecode", "off"}, {"settings", "reset", "videoDecode"}})
+            assertEquals(Exit.NOT_FROM_SERVER, t.run(Entrance.REMOTE, argv).reply().exit, String.join(" ", argv));
+        assertTrue(t.touched.isEmpty(), t.touched.toString());
+    }
+
+    @Test void 문서의_거절_목록에_빠진_명령과_설정이_없다() throws java.io.IOException {
+        String doc = java.nio.file.Files.readString(new java.io.File("../../docs/REMOTE.md").toPath());
+        String refused = doc.substring(doc.indexOf("### 서버에서 안 되는 것과 까닭"), doc.indexOf("판단이 서지 않는 열쇠는"));
+        for (Command c : new TestCatalog().commands.all())
+            if (!c.isFromServer() && c.grade().onCommandLine()) assertTrue(refused.contains("`" + c.cli() + "`"), "docs/REMOTE.md 의 거절 표에 없음: " + c.cli());
+        for (String k : SettingsCommands.keys())
+            assertEquals(ServerLocked.locked(k), refused.contains("`" + k + "`"), "docs/REMOTE.md 의 열쇠 목록과 다름: " + k);
     }
 
     @Test void 표시가_없는_명령은_모두_서버에서_끝_8_이고_폰에_닿지_않는다() {

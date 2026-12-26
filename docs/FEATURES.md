@@ -191,7 +191,7 @@
 | 통로 끊김 알림 | 연결이 끊겨 통로가 닫히면 밀어 지울 수 있는 알림 하나를 남긴다. 저절로 다시 열지 않는다 | 폰 알림 | 없음: 화면에서만 뜻이 있음 — 폰에 보이는 알림. 상태는 remote status 에 | 명령 없음 |
 | 통로 상태 | 열린 서버·남은 시간 | 폰 알림 | `remote status` | 늘 |
 
-서버의 입구는 기본 거부다 ([REMOTE](REMOTE.md)): 허용 목록의 명령만 폰 우분투에서와 같은 등급으로 되고, 나머지는 끝 코드 8 로 거절한다. 폰에서 허용이 필요한 명령은 서버에서 늘 안 되고, `settings set`·`settings reset` 은 업데이트 채널·자동 시작·언어·기준 화면·주사율과 켜려면 허용이 필요한 열쇠를 거절한다.
+서버의 입구는 기본 거부다 ([REMOTE](REMOTE.md)): 허용 목록의 명령만 폰 우분투에서와 같은 등급으로 되고, 나머지는 끝 코드 8 로 거절한다. 폰에서 허용이 필요한 명령은 서버에서 늘 안 되고, `settings set`·`settings reset` 은 업데이트 채널·자동 시작·언어·기준 화면·주사율·무선 디버깅 스스로 끄기·폰 화면 저절로 끄기·영상 하드웨어 해독과 켜려면 허용이 필요한 열쇠를 거절한다.
 
 서버에서 되는 명령: `help` · `status` · `notify` · `settings list` · `settings get` · `settings set` · `settings reset` · `update status` · `ubuntu status` · `ubuntu replace stop` · `stream status` · `stream set` · `pacesetter status` · `pacesetter apply` · `developer off` · `remote close` · `remote status` · `desktop open` · `stream open` · `stream close` · `terminal close` · `second-screen off` · `second-screen status` · `capture status` · `tile list` · `monitor status` · `camera status` · `camera off` · `mic status` · `mic off` · `audio status` · `audio use` · `audio volume` · `side` · `job list` · `job stop` · `wine status`
 
