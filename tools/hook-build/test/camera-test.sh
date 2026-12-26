@@ -10,6 +10,8 @@
 #   - /dev/video0 은 stat·lstat·fstatat·statx·access·realpath·fstat 에 문자 장치(81, 0666)로 보인다 (Chromium 은 /dev 를 훑으며 stat 이 실패한 항목을 버린다)
 #   - Chrome 이 밟는 ioctl 순서(QUERYCAP … STREAMON·DQBUF … STREAMOFF)가 되고, 크기는 앱의 답(가로·세로) 하나다
 #   - 장치를 열 때 프로그램 이름이 가고, STREAMON 에서만 켜고(on), STREAMOFF 에 끈다(off)
+#   - 다른 스레드가 fstat 하는 중에 fork 해도 자식이 멈추지 않는다: 카메라를 열지 않은 프로그램의 fstat 은 카메라의 잠금을 잡지 않고
+#     (모든 우분투 프로그램이 여기를 지난다), 연 프로그램의 자식에서는 잠금이 새것이다
 #   - 두 번째 STREAMON 은 EBUSY, 권한이 없으면 EACCES, 앱이 끊으면 DQBUF 가 EIO, 앱이 없으면 open 이 ENODEV
 # usage: tools/hook-build/test/camera-test.sh <libddnatv-hook.so>   (aarch64 리눅스, gcc)
 set -euo pipefail
@@ -20,6 +22,7 @@ cleanup() { [ -z "$app_pid" ] || kill "$app_pid" 2>/dev/null; }
 make_root
 mkdir -p "$root/run/pocketop"
 gcc -O2 -o "$root/usr/bin/camera-client" "$here/camera-client.c"
+gcc -O2 -Wall -rdynamic -o "$root/usr/bin/hook-fork-test" "$here/hook-fork-test.c" -lpthread
 gcc -O2 -o "$t/camera-fake-app" "$here/camera-fake-app.c" -lpthread
 # 게스트 경로 /run/pocketop/camera.sock = rootfs 안 자리 (폰에서는 훅의 묶음이 앱 files/.wayland-rt 로 바꾼다)
 sock=/run/pocketop/camera.sock
@@ -38,6 +41,13 @@ client() {
   out=$(in_guest /usr/bin/camera-client "$@" 2>&1) || rc=$?
   if [ "$rc" = 0 ] && [[ $out == *"ok "* ]]; then echo "ok   $name: $(grep '^ok ' <<<"$out")"
   else echo "FAIL $name: 종료 $rc"; printf '%s\n' "$out" | sed 's/^/     | /'; fail=1; fi
+}
+
+# fork_fstat <이름> <바라는 답> [먼저 열어 둘 장치]
+fork_fstat() {
+  local got vars=(DDNATV_CAMERA_SOCKET="$sock")
+  got=$(in_guest /usr/bin/hook-fork-test fstat "${@:3}" 2>&1) || true
+  if [ "$got" = "$2" ]; then echo "ok   $1"; else echo "FAIL $1"; printf '%s\n' "$got" | sed 's/^/     | /'; fail=1; fi
 }
 
 stop_app() { [ -z "$app_pid" ] || { kill "$app_pid"; wait "$app_pid" 2>/dev/null || true; app_pid=; rm -f "$root$sock"; }; }
@@ -62,6 +72,10 @@ else
 fi
 camenv=()
 
+fork_fstat "카메라를 열지 않은 프로그램: fstat 중의 fork (쥔 잠금 0)" "ok 0"
+
+app_mode 1280 720 normal
+fork_fstat "카메라를 연 프로그램: fstat 중의 fork (쥔 잠금 1)" "ok 1" /dev/video0
 app_mode 1280 720 normal
 client "가로 1280x720" stream 1280 720 30
 expect_log "열 때 프로그램 이름" '^open camera-client$'

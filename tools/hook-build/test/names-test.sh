@@ -15,7 +15,7 @@ make_root
 mkdir -p "$root/etc" "$root/run/nscd"
 printf '%s\n' '127.0.0.1 localhost' '::1 localhost ip6-localhost' '192.0.2.7 printer.example.com printer # 시험' > "$root/etc/hosts"
 gcc -O2 -o "$root/usr/bin/names-test" "$here/names-test.c"
-gcc -O2 -Wall -rdynamic -o "$root/usr/bin/names-fork-test" "$here/names-fork-test.c" -lpthread
+gcc -O2 -Wall -rdynamic -o "$root/usr/bin/hook-fork-test" "$here/hook-fork-test.c" -lpthread
 sock=$root/run/nscd/socket; log=$t/asked
 
 prog=names-test
@@ -51,10 +51,10 @@ mv "$root/etc/hosts" "$t/hosts"
 expect "hosts 가 없어도 localhost" "ok 127.0.0.1 ::1" gai localhost
 mv "$t/hosts" "$root/etc/hosts"
 
-echo "-- 다른 스레드가 이름을 찾는 중에 fork (names-fork-test.c, UPSTREAM.md U-22)"
-prog=names-fork-test
-got=$(guest localhost) && rc=0 || rc=1; verdict "자식도 이름을 찾는다" "$rc" "$got"
-got=$(guest localhost files) && rc=0 || rc=1; verdict "프로그램이 hosts 의 차례를 덮어썼을 때도 (getent -s files)" "$rc" "$got"
+echo "-- 다른 스레드가 이름을 찾는 중에 fork (hook-fork-test.c, UPSTREAM.md U-22)"
+prog="hook-fork-test"
+got=$(guest name localhost) && rc=0 || rc=1; verdict "자식도 이름을 찾는다" "$rc" "$got"
+got=$(guest name localhost files) && rc=0 || rc=1; verdict "프로그램이 hosts 의 차례를 덮어썼을 때도 (getent -s files)" "$rc" "$got"
 prog=names-test
 
 echo "-- 소켓이 답할 때"

@@ -896,8 +896,10 @@ static int ddnatv_camera_stat(const char *path, struct stat *st) {
 }
 
 // 가짜 장치 fd 의 fstat (fd 는 memfd 라 그대로면 보통 파일로 보인다): 0 = 채움, -2 = 우리 fd 아님
+// 카메라를 열지 않은 프로그램에서는 잠그지 않는다. 모든 우분투 프로그램의 fstat 이 여기를 지나고, fork 에서 잠금을 푸는
+// dcam_register_fork 는 카메라를 열 때 등록된다: 여기서 잠그면 그 순간 다른 스레드가 fork 한 자식의 첫 fstat 이 영영 멈춘다
 static int ddnatv_camera_fstat(int fd, struct stat *st) {
-    if (fd < 0 || !st) return -2;
+    if (fd < 0 || !st || __atomic_load_n(&g_dcam_count, __ATOMIC_ACQUIRE) == 0) return -2;
     pthread_mutex_lock(&g_dcam_lock);
     struct dcam *c = dcam_find(fd);
     pthread_mutex_unlock(&g_dcam_lock);

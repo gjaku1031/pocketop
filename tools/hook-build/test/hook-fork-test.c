@@ -1,9 +1,14 @@
-// 여러 스레드가 이름을 찾는 중에 fork 해도 자식이 이름을 찾는지 (names-test.sh 가 훅 아래에서 돌린다, docs/UPSTREAM.md U-22).
+// 한 스레드가 훅의 함수를 부르는 중에 다른 스레드가 fork 해도 자식이 같은 함수를 부를 수 있는지 (훅 아래에서 돌린다).
 // 우연에 기대지 않는다: 이 프로그램의 pthread_mutex_lock 이 훅의 것보다 먼저 잡히므로, 물음을 맡은 스레드가 훅 안에서 잠금을 쥔 바로 그때 세워 두고
-// 다른 스레드가 fork 한다. 자식의 getaddrinfo 가 10초 안에 답하지 않으면 멈춘 것이다. 훅이 물음 하나에 쥐는 잠금을 차례로 하나씩 본다.
-// usage: names-fork-test <이름> [hosts 의 차례를 덮어쓸 글]   ("ok" 를 찍고 0, 멈추면 까닭과 1)
+// 다른 스레드가 fork 한다. 자식의 물음이 10초 안에 끝나지 않으면 멈춘 것이다. 훅이 물음 하나에 쥐는 잠금을 차례로 하나씩 본다.
+// usage: hook-fork-test name <이름> [hosts 의 차례를 덮어쓸 글]   getaddrinfo (names-test.sh, docs/UPSTREAM.md U-22)
+//        hook-fork-test fstat [먼저 열어 둘 장치]                 fstat (camera-test.sh, U-11)
+//        hook-fork-test bindtextdomain <폴더>                     bindtextdomain (gettext-test.sh, U-05)
+//   "ok <훅이 물음 하나에 쥔 잠금 수>" 를 찍고 0, 멈추면 까닭과 1
 #define _GNU_SOURCE
 #include <dlfcn.h>
+#include <fcntl.h>
+#include <libintl.h>
 #include <netdb.h>
 #include <nss.h>
 #include <pthread.h>
@@ -11,13 +16,14 @@
 #include <stdatomic.h>
 #include <stdio.h>
 #include <string.h>
+#include <sys/stat.h>
 #include <sys/wait.h>
 #include <time.h>
 #include <unistd.h>
 
 static _Thread_local int asking;                 // 물음을 맡은 스레드
 static atomic_int locks, stop_at, held, forked;  // 이번 물음에서 훅이 쥔 잠금의 수, 세울 차례, 세웠다, fork 했다
-static const char *name;
+static const char *how, *name;                  // 어느 함수, 그 인자
 
 static void nap(int ms) { nanosleep(&(struct timespec){ms / 1000, ms % 1000 * 1000000L}, NULL); }
 
@@ -34,6 +40,11 @@ int pthread_mutex_lock(pthread_mutex_t *m) {
 }
 
 static int ask(void) {
+    if (!strcmp(how, "fstat")) {
+        struct stat st;
+        return fstat(STDOUT_FILENO, &st);
+    }
+    if (!strcmp(how, "bindtextdomain")) return bindtextdomain("pocketoptest", name) ? 0 : -1;
     struct addrinfo *list = NULL;
     int rc = getaddrinfo(name, NULL, NULL, &list);
     if (rc == 0) freeaddrinfo(list);
@@ -48,9 +59,13 @@ static void *asker(void *arg) {
 
 int main(int argc, char **argv) {
     if (argc < 2) return 2;
-    name = argv[1];
-    if (argc > 2 && __nss_configure_lookup("hosts", argv[2]) != 0) { perror("__nss_configure_lookup"); return 2; }
-    if (ask() != 0) { printf("%s 를 찾지 못함\n", name); return 2; }  // 처음 한 번만 하는 준비를 끝낸다
+    how = argv[1];
+    name = argc > 2 ? argv[2] : NULL;
+    if (!strcmp(how, "fstat")) {
+        if (name && open(name, O_RDWR) < 0) { perror(name); return 2; }
+    } else if (!name || (strcmp(how, "name") && strcmp(how, "bindtextdomain"))) return 2;
+    if (argc > 3 && __nss_configure_lookup("hosts", argv[3]) != 0) { perror("__nss_configure_lookup"); return 2; }
+    if (ask() != 0) { printf("%s %s 이 안 됨\n", how, name ? name : ""); return 2; }  // 처음 한 번만 하는 준비를 끝낸다
     for (stop_at = 1;; stop_at++) {
         pthread_t t;
         int rc = -1, status = 0, done = 0;
@@ -58,8 +73,8 @@ int main(int argc, char **argv) {
         pthread_create(&t, NULL, asker, &rc);
         while (!held && pthread_tryjoin_np(t, NULL) != 0) nap(1);
         if (!held) {  // 훅이 쥐는 잠금이 더 없다
-            if (rc != 0) { printf("물음이 실패: %s\n", gai_strerror(rc)); return 1; }
-            printf("ok\n");
+            if (rc != 0) { printf("%s 이 실패: %d\n", how, rc); return 1; }
+            printf("ok %d\n", stop_at - 1);
             return 0;
         }
         pid_t child = fork();
@@ -70,9 +85,9 @@ int main(int argc, char **argv) {
         if (!done) {
             kill(child, SIGKILL);
             waitpid(child, NULL, 0);
-            printf("자식의 getaddrinfo 가 멈춤 (훅이 %d번째로 쥔 잠금)\n", (int)stop_at);
+            printf("자식의 %s 이 멈춤 (훅이 %d번째로 쥔 잠금)\n", how, (int)stop_at);
             return 1;
         }
-        if (status != 0) { printf("자식이 이름을 찾지 못함: 끝 %#x\n", status); return 1; }
+        if (status != 0) { printf("자식의 %s 이 실패: 끝 %#x\n", how, status); return 1; }
     }
 }
