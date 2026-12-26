@@ -120,7 +120,11 @@ public class GhosttyBackend implements TerminalBackend {
         Thread waiter = new Thread(() -> {
             int code = Pty.waitFor(myPid);
             Log.i(TAG, "shell exit " + code);
-            main.post(() -> { if (gen == generation) listener.onSessionEnded(code); });
+            main.post(() -> {
+                if (gen != generation) return;
+                pid = 0;   // 거둔 번호는 다른 프로그램이 받을 수 있다: 나중의 finish 가 그것에 신호를 보내지 않게
+                listener.onSessionEnded(code);
+            });
         }, "pocketop-pty-wait");
         waiter.setDaemon(true);
         waiter.start();
@@ -139,6 +143,8 @@ public class GhosttyBackend implements TerminalBackend {
         try { if (pfd != null) pfd.close(); } catch (IOException ignored) { }
         pfd = null; out = null; pid = 0; fd = -1;
     }
+
+    @Override public void notice(String text) { feed(("\r\n\033[0m[" + text + "]\r\n").getBytes(StandardCharsets.UTF_8)); }
 
     /**
      * 셸 출력을 엔진에 넣는다 (메인 스레드): 엔진의 답은 셸로 돌려보내고, OSC 52 클립보드는 listener 에 넘기고, 다시 그리게 한다.

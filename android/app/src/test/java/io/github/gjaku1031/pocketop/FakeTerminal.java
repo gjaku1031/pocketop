@@ -10,6 +10,8 @@ import io.github.gjaku1031.pocketop.terminal.TerminalBackend;
 public class FakeTerminal implements TerminalBackend {
     public int starts, restarts, finishes;
     public Listener listener;
+    /** Pocketop 이 화면에 찍은 말 */
+    public final java.util.List<String> notices = new java.util.ArrayList<>();
 
     /** 셸이 끝났다고 지금 듣는 쪽에 알린다 (exit) */
     public void shellExits() { listener.onSessionEnded(); }
@@ -18,6 +20,7 @@ public class FakeTerminal implements TerminalBackend {
     @Override public void start() { starts++; }
     @Override public void restart() { restarts++; }
     @Override public void finish() { finishes++; }
+    @Override public void notice(String text) { notices.add(text); }
 
     @Override public View createView(Context displayContext) { return null; }
     @Override public void releaseView(View v) { }

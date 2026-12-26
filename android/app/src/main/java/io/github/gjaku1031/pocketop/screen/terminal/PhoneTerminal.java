@@ -98,7 +98,9 @@ public final class PhoneTerminal {
     /** 로컬 셸을 연다. 이미 열려 있으면 그대로 */
     public void open() {
         TerminalBackend shell = act.session == null ? null : act.session.local();
-        if (shell == null || shown != null) return;
+        if (shell == null) return;
+        act.session.retryShell();   // 되풀이해 끝나 그만 띄운 셸이면 다시 해 본다
+        if (shown != null) return;
         act.phoneOutput.off();   // 폰 화면은 하나다: 둘째 화면으로 쓰고 있었으면 돌려받는다
         shown = shell;
         show(shell);
@@ -208,6 +210,8 @@ public final class PhoneTerminal {
         }
         TerminalBackend b = local();
         if (b == null) return true;
+        // 그만 띄운 셸이면 새로 누른 아무 키나 다시 띄우기다 (누르고 있어 되풀이되는 키는 아니다)
+        if (e.getAction() != KeyEvent.ACTION_UP && e.getRepeatCount() == 0 && !KeyEvent.isModifierKey(k) && act.session.retryShell()) return true;
         // Ctrl+Space 한/영, A–Z 조합, 조합 중 DEL. 먹지 않은 키는 조합 중 글자를 확정한 뒤 터미널로
         if (e.getAction() == KeyEvent.ACTION_MULTIPLE) comp.flush();   // 글자 묶음은 조합기를 안 거친다: 조합 중 글자 먼저
         HangulInput.Key hk = HangulKeys.of(e, ctrlLatched, false);
@@ -286,7 +290,7 @@ public final class PhoneTerminal {
         }
         comp.flush();
         TerminalBackend b = local();
-        if (b != null) b.write(s);
+        if (b != null && !act.session.retryShell()) b.write(s);
     }
 
     /** 키 이벤트로 바꿔 보낼 글인가: 출력 가능한 ASCII 와 줄바꿈만 (한글·이모지는 완성된 글자라 그대로 쓴다) */
@@ -465,6 +469,7 @@ public final class PhoneTerminal {
         /** 누르기 = 폰 키보드 띄우기, 하드웨어 키보드가 있으면 띄우지 않는다 (접근성 도구의 클릭도 같은 길) */
         @Override public boolean performClick() {
             super.performClick();
+            act.session.retryShell();
             if (!hardwareKeyboard()) setIme(true);
             return true;
         }

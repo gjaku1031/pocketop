@@ -3,12 +3,14 @@ package io.github.gjaku1031.pocketop.session;
 import android.content.Context;
 import android.util.Log;
 
+import io.github.gjaku1031.pocketop.R;
 import io.github.gjaku1031.pocketop.headline.PhoneHeadline;
 import io.github.gjaku1031.pocketop.monitorapp.MonitorApp;
 import io.github.gjaku1031.pocketop.monitorapp.MonitorApps;
 import io.github.gjaku1031.pocketop.monitorapp.MoonlightApp;
 import io.github.gjaku1031.pocketop.moonlight.MoonlightStream;
 import io.github.gjaku1031.pocketop.terminal.TerminalBackend;
+import io.github.gjaku1031.pocketop.text.Texts;
 
 /**
  * 세션: 로컬 터미널(폰 터미널의 셸), 모니터 앱, 문라이트 스트림, 게스트 브라우저에 주소 열기를
@@ -48,6 +50,8 @@ public final class Session {
         MoonlightStream newMoonlight();
         /** 메인 스레드에서 ms 뒤에 */
         void later(long ms, Runnable r);
+        /** 단조 시계 (ms). 폰이 잠든 동안은 세지 않는다 */
+        long now();
     }
 
     private final Platform platform;
@@ -67,6 +71,11 @@ public final class Session {
     private int guestGeneration = io.github.gjaku1031.pocketop.guest.LinuxRuntime.generation();
     /** {@link #stopGuest} 로 멈춘 채다: 다음 {@link #syncGuest} 가 다시 띄운다 */
     private boolean guestStopped;
+    /** 셸을 띄우거나 멈출 때마다 는다: 그 전에 예약한 다시 띄우기는 버린다 */
+    private int shellRun;
+    private final ShellRestarts restarts = new ShellRestarts();
+    /** 셸이 뜨자마자 끝나기를 되풀이해 그만 띄웠다: 다음 {@link #retryShell} 이나 {@link #syncGuest} 가 다시 띄운다 */
+    private boolean shellGivenUp;
 
     private static Session instance;
 
@@ -141,6 +150,7 @@ public final class Session {
         boolean reused = local != null;
         if (!reused) {
             local = ui.newLocalTerminal();
+            restarts.started(platform.now());
             local.start();
         }
         local.setListener(ui);
@@ -171,7 +181,8 @@ public final class Session {
         guestStopped = false;
         if (local != null) {
             Log.i(TAG, (replaced ? "게스트가 새로 깔림" : "게스트 멈춤 풀림") + ": 로컬 터미널 다시 시작");
-            local.restart();
+            restarts.reset();
+            restartShell();
         }
     }
 
@@ -181,6 +192,8 @@ public final class Session {
      */
     public void stopGuest() {
         guestStopped = true;
+        shellRun++;   // 셸이 막 끝나 예약해 둔 다시 띄우기가 있으면 버린다
+        shellGivenUp = false;
         if (local != null) local.finish();
         Log.i(TAG, "게스트 멈춤: 로컬 터미널");
     }
@@ -201,9 +214,47 @@ public final class Session {
 
     /** 붙은 쪽이 없을 때 로컬 터미널을 듣는다: 화면 갱신은 버리고, 셸이 끝나면 새 셸 */
     private final TerminalBackend.Listener detached = new TerminalBackend.Listener() {
-        @Override public void onSessionEnded() { platform.later(RESTART_DELAY_MS, () -> local.restart()); }
+        @Override public void onSessionEnded() { shellEnded(); }
         @Override public void onCopyRequested(String text) { }
     };
+
+    // ================= 셸 다시 띄우기 =================
+    /**
+     * 로컬 터미널의 셸이 스스로 끝났다: 조금 뒤 새 셸을 띄운다. 뜨자마자 끝나기를 되풀이하면({@link ShellRestarts}) 그만두고,
+     * 셸이 찍은 오류 글을 지우지 않은 채 다시 하는 법을 그 아래에 적는다. 그사이 게스트를 멈췄거나 셸을 새로 띄웠으면 아무것도 하지 않는다.
+     * 화면이 붙어 있을 때는 붙은 쪽이, 아니면 세션이 스스로 부른다
+     */
+    public void shellEnded() {
+        int run = shellRun;
+        boolean again = restarts.ended(platform.now());
+        platform.later(RESTART_DELAY_MS, () -> {
+            if (run != shellRun) return;
+            if (again) { restartShell(); return; }
+            shellGivenUp = true;
+            Log.w(TAG, "셸이 뜨자마자 " + ShellRestarts.MAX + "번 잇달아 끝나 다시 띄우지 않음");
+            local.notice(Texts.inTerminal(() -> Texts.get(R.string.pocketop_terminal_shell_ended, ShellRestarts.MAX)));
+        });
+    }
+
+    /**
+     * 그만 띄운 셸을 사람이 다시 해 본다 (폰 터미널을 열거나 누르거나 키를 누름).
+     *
+     * @return 그만둔 채여서 새로 띄웠으면 true, 셸이 살아 있거나 게스트를 멈춘 채면 false (할 일 없음)
+     */
+    public boolean retryShell() {
+        if (!shellGivenUp) return false;
+        Log.i(TAG, "그만 띄운 셸을 다시 띄움");
+        restarts.reset();
+        restartShell();
+        return true;
+    }
+
+    private void restartShell() {
+        shellRun++;
+        shellGivenUp = false;
+        restarts.started(platform.now());
+        local.restart();
+    }
 
     // ================= 세션이 쥔 것 =================
     /**

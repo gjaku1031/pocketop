@@ -44,6 +44,12 @@ public interface TerminalBackend {
     void restart();
     /** 셸에 SIGHUP 을 보내고 PTY 를 닫는다. 그 뒤에 오는 출력·종료 알림은 버린다. */
     void finish();
+    /**
+     * 셸이 아니라 Pocketop 이 하는 말 한 줄을 지금 화면의 글 아래에 찍는다. 셸에는 가지 않는다.
+     *
+     * @param text 찍을 글 (터미널 글이라 영어)
+     */
+    void notice(String text);
 
     // ---- 화면 ----
     /**

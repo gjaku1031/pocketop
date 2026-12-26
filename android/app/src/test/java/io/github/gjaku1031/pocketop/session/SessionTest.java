@@ -1,8 +1,10 @@
 package io.github.gjaku1031.pocketop.session;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.gjaku1031.pocketop.FakeTerminal;
 import io.github.gjaku1031.pocketop.monitorapp.MonitorApp;
@@ -40,7 +42,9 @@ class SessionTest {
         @Override public void showDesktop() { opened.add("desktop"); }
         @Override public void notice(io.github.gjaku1031.pocketop.web.BrowserOpen.Notice kind, String text) { opened.add("notice " + text); }
         @Override public void releasePresentation() { log.add(name + " releasePresentation"); }
-        @Override public void onSessionEnded() { log.add(name + " onSessionEnded"); }
+        /** 진짜 Activity 처럼 셸의 끝을 세션에 넘긴다 */
+        Runnable ended = () -> { };
+        @Override public void onSessionEnded() { log.add(name + " onSessionEnded"); ended.run(); }
         @Override public void onCopyRequested(String text) { copied.add(text); }
     }
 
@@ -56,6 +60,8 @@ class SessionTest {
         int moonlightsMade;
         @Override public MoonlightStream newMoonlight() { moonlightsMade++; return new MoonlightStream(stream, stream, stream.refresh.rate); }
         @Override public void later(long ms, Runnable r) { delays.add(ms); timers.add(r); }
+        long clock;
+        @Override public long now() { return clock; }
 
         void runTimers() { List<Runnable> now = new ArrayList<>(timers); timers.clear(); for (Runnable r : now) r.run(); }
     }
@@ -127,6 +133,105 @@ class SessionTest {
         assertEquals(List.of(300L), platform.delays);
         platform.runTimers();
         assertEquals(1, t.restarts);
+    }
+
+    /** 셸이 뜬 지 ms 만에 끝나고, 예약이 돈다 */
+    private void lives(FakeTerminal t, long ms) {
+        platform.clock += ms;
+        t.shellExits();
+        platform.clock += 300;
+        platform.runTimers();
+    }
+
+    @Test
+    void 뜨자마자_다섯_번_잇달아_끝나면_그만두고_영어로_알린_뒤_사람이_다시_할_때_뜬다() {
+        first.ended = session::shellEnded;
+        session.attach(first);
+        FakeTerminal t = first.made.get(0);
+
+        for (int i = 0; i < 4; i++) lives(t, 50);
+        assertEquals(4, t.restarts);
+        assertEquals(List.of(), t.notices);
+        assertFalse(session.retryShell(), "아직 스스로 다시 띄우는 중이면 할 일이 없다");
+        lives(t, 50);
+
+        assertEquals(4, t.restarts, "화면을 비우지 않아 셸의 오류 글이 남는다");
+        assertEquals(1, t.notices.size());
+        assertTrue(t.notices.get(0).startsWith("The shell exited right after starting 5 times"), t.notices.get(0));
+        assertEquals(0, platform.timers.size(), "더 예약하지 않는다");
+
+        assertTrue(session.retryShell());
+        assertEquals(5, t.restarts);
+        assertFalse(session.retryShell(), "한 번만");
+        lives(t, 50);
+        assertEquals(6, t.restarts, "처음부터 다시 센다");
+    }
+
+    @Test
+    void 화면이_떨어진_채로도_되풀이를_멈춘다() {
+        session.attach(first);
+        FakeTerminal t = first.made.get(0);
+        session.detach(first);
+        for (int i = 0; i < 20; i++) if (i < 5 || !platform.timers.isEmpty()) lives(t, 50);
+        assertEquals(4, t.restarts);
+        assertEquals(1, t.notices.size());
+    }
+
+    @Test
+    void 쓰다가_exit_로_끝낸_셸은_몇_번이든_300ms_뒤_다시_뜬다() {
+        session.attach(first);
+        FakeTerminal t = first.made.get(0);
+        session.detach(first);
+        for (int i = 0; i < 4; i++) lives(t, 50);
+        for (int i = 0; i < 10; i++) lives(t, ShellRestarts.SHORT_MS);
+        for (int i = 0; i < 4; i++) lives(t, 50);
+        assertEquals(18, t.restarts, "오래 산 셸이 끼면 잇달아가 아니다");
+        assertEquals(List.of(), t.notices);
+        assertTrue(platform.delays.stream().allMatch(ms -> ms == 300L));
+    }
+
+    @Test
+    void 셸이_막_끝난_때_게스트를_멈추면_예약된_다시_띄우기는_돌지_않는다() {
+        session.attach(first);
+        FakeTerminal t = first.made.get(0);
+        session.detach(first);
+
+        t.shellExits();
+        session.stopGuest();   // 300ms 안에 다시 설치를 시작했다
+        platform.runTimers();
+        assertEquals(0, t.restarts, "갈아 끼우는 동안 셸을 띄우지 않는다");
+
+        session.syncGuest();
+        assertEquals(1, t.restarts);
+    }
+
+    @Test
+    void 멈췄다_바로_풀려도_앞의_예약이_새_셸을_또_갈지_않는다() {
+        session.attach(first);
+        FakeTerminal t = first.made.get(0);
+        session.detach(first);
+
+        t.shellExits();
+        session.stopGuest();
+        session.syncGuest();
+        platform.runTimers();
+        assertEquals(1, t.restarts);
+    }
+
+    @Test
+    void 그만둔_셸도_게스트를_멈춘_동안은_누름으로_뜨지_않고_풀리면_뜬다() {
+        session.attach(first);
+        FakeTerminal t = first.made.get(0);
+        session.detach(first);
+        for (int i = 0; i < 5; i++) lives(t, 50);
+
+        session.stopGuest();
+        assertFalse(session.retryShell());
+        assertEquals(4, t.restarts);
+        session.syncGuest();
+        assertEquals(5, t.restarts);
+        lives(t, 50);
+        assertEquals(6, t.restarts, "새 우분투에서는 처음부터 센다");
     }
 
     @Test

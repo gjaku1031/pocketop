@@ -40,5 +40,6 @@ final class AndroidSessionPlatform implements Session.Platform {
     }
 
     @Override public void later(long ms, Runnable r) { main.postDelayed(r, ms); }
+    @Override public long now() { return android.os.SystemClock.uptimeMillis(); }
 
 }

@@ -1185,7 +1185,7 @@ public class PocketopActivity extends Activity implements Session.Ui, MouseContr
     }
 
     // ================= TerminalBackend.Listener =================
-    @Override public void onSessionEnded() { main.postDelayed(() -> session.local().restart(), 300); }
+    @Override public void onSessionEnded() { session.shellEnded(); }
     @Override public void onCopyRequested(String text) { copy(text); }
 
     // ================= MouseController.Host =================
