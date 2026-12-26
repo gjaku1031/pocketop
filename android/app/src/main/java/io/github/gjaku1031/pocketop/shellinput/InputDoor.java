@@ -19,7 +19,7 @@ import java.io.OutputStream;
 public final class InputDoor {
     /** 상주가 문의 포트를 적는 파일 (셸만 쓰는 폴더, 앱이 읽을 수 있게 0644) */
     public static final String PORT_FILE = "/data/local/tmp/pocketop-input.port";
-    /** 끝 숫자: 2 는 HMAC 토큰 → Keystore 서명, 3 은 문 증명을 상주의 제 키로 (ADR-0074). 끝내라고 할 수 있는 앞 판 문은 {@link #LEGACY_HELLO} */
+    /** 끝 숫자: 2 는 HMAC 토큰 → Keystore 서명, 3 은 문 증명을 상주의 제 키로 (ADR-0074). {@link #LEGACY_HELLO} 는 앞 판 상주를 끝낼 때만 ({@code LegacyResident}) */
     static final String HELLO = "POCKETOPINPUT3", LEGACY_HELLO = "POCKETOPINPUT1", BIND = "input";
 
     private InputDoor() { }
@@ -50,22 +50,5 @@ public final class InputDoor {
      */
     public static DoorAuth.Refusal join(InputStream in, OutputStream out, DoorAuth.App app, int port) throws IOException {
         return DoorAuth.join(in, out, app, HELLO, BIND, port);
-    }
-
-    /**
-     * 앱 쪽: 앞 판(HMAC 토큰)의 입력 상주에게 끝내라고 한다 (ADR-0074 올라오는 폰).
-     *
-     * @param token 앞 판의 토큰
-     * @param in  앞 판 문에 붙은 소켓에서 읽는 쪽
-     * @param out 앞 판 문에 붙은 소켓에 쓰는 쪽
-     * @return 보냈으면 null
-     * @throws IOException 읽거나 쓰지 못했다
-     */
-    public static DoorAuth.Refusal quitLegacy(InputStream in, OutputStream out, String token) throws IOException {
-        DoorAuth.Refusal no = DoorAuth.joinLegacy(in, out, token, LEGACY_HELLO, BIND);
-        if (no != null) return no;
-        out.write(InputWire.QUIT);
-        out.flush();
-        return null;
     }
 }

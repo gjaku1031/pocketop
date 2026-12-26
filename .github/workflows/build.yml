@@ -183,7 +183,7 @@ jobs:
         run: python3 tools/ci/error-text-check.py --selftest && python3 tools/ci/error-text-check.py
 
       # 한글 리터럴(#10): 앱 Java 코드의 주석·로그 밖에 새 한글 글을 박으면 실패 — 사용자 글은 res/values·values-ko 의 strings.xml 에.
-      # 아직 옮기지 않은 것은 허용 목록 tools/ci/hangul-allow.txt (줄기만 한다, #11). 자체 시험 포함, 1초
+      # 자체 시험 포함, 1초
       - name: 한글 리터럴 검사 (화면 글은 리소스로)
         run: python3 tools/ci/hangul-check.py --selftest && python3 tools/ci/hangul-check.py
 

@@ -8,19 +8,8 @@
         errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/AndroidManifest.xml"
-            line="20"
+            line="58"
             column="13"/>
-    </issue>
-
-    <issue
-        id="ChromeOsAbiSupport"
-        message="Missing x86_64 ABI support for ChromeOS"
-        errorLine1="        ndk { abiFilters &apos;arm64-v8a&apos; }"
-        errorLine2="                         ~~~~~~~~~~~">
-        <location
-            file="build.gradle"
-            line="16"
-            column="26"/>
     </issue>
 
     <issue
@@ -30,30 +19,8 @@
         errorLine2="                ~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/io/github/gjaku1031/pocketop/guest/GlibcPatch.java"
-            line="79"
+            line="104"
             column="17"/>
-    </issue>
-
-    <issue
-        id="DrawAllocation"
-        message="Avoid object allocations during draw/layout operations (preallocate and reuse instead)"
-        errorLine1="        c.drawText(new SimpleDateFormat(&quot;HH:mm&quot;, Locale.KOREA).format(new Date()), cx, cy + 40, big);"
-        errorLine2="                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/io/github/gjaku1031/pocketop/ui/IdleView.java"
-            line="38"
-            column="20"/>
-    </issue>
-
-    <issue
-        id="DrawAllocation"
-        message="Avoid object allocations during draw/layout operations (preallocate and reuse instead)"
-        errorLine1="        c.drawText(new SimpleDateFormat(&quot;HH:mm&quot;, Locale.KOREA).format(new Date()), cx, cy + 40, big);"
-        errorLine2="                                                                      ~~~~~~~~~~">
-        <location
-            file="src/main/java/io/github/gjaku1031/pocketop/ui/IdleView.java"
-            line="38"
-            column="71"/>
     </issue>
 
     <issue
@@ -63,7 +30,7 @@
         errorLine2="            ~~~~~~~~~~~~~~">
         <location
             file="src/main/java/io/github/gjaku1031/pocketop/PocketopService.java"
-            line="92"
+            line="257"
             column="13"/>
     </issue>
 
@@ -74,7 +41,7 @@
         errorLine2="            ~~~~~~">
         <location
             file="src/main/java/io/github/gjaku1031/pocketop/guest/LinuxRuntime.java"
-            line="30"
+            line="33"
             column="13"/>
     </issue>
 
@@ -85,7 +52,7 @@
         errorLine2="             ~~~~~~~~~~~">
         <location
             file="src/main/java/io/github/gjaku1031/pocketop/screen/terminal/GhosttyView.java"
-            line="15"
+            line="20"
             column="14"/>
     </issue>
 
@@ -96,19 +63,19 @@
         errorLine2="             ~~~~~~~~">
         <location
             file="src/main/java/io/github/gjaku1031/pocketop/ui/IdleView.java"
-            line="15"
+            line="16"
             column="14"/>
     </issue>
 
     <issue
         id="ViewConstructor"
         message="Custom view `OverlayView` is missing constructor used by tools: `(Context)` or `(Context,AttributeSet)` or `(Context,AttributeSet,int)`"
-        errorLine1="class OverlayView extends View {"
-        errorLine2="      ~~~~~~~~~~~">
+        errorLine1="public class OverlayView extends View implements PocketopCursor.Overlay {"
+        errorLine2="             ~~~~~~~~~~~">
         <location
             file="src/main/java/io/github/gjaku1031/pocketop/screen/monitor/OverlayView.java"
-            line="15"
-            column="7"/>
+            line="14"
+            column="14"/>
     </issue>
 
     <issue
@@ -118,32 +85,8 @@
         errorLine2="             ~~~~~~~~">
         <location
             file="src/main/java/io/github/gjaku1031/pocketop/ui/TileGrid.java"
-            line="16"
+            line="25"
             column="14"/>
-    </issue>
-
-
-
-    <issue
-        id="SetTextI18n"
-        message="String literal in `setText` can not be translated. Use Android resources instead."
-        errorLine1="            case HOME: title.setText(&quot;Pocketop&quot;); break;"
-        errorLine2="                                     ~~~~~~">
-        <location
-            file="src/main/java/io/github/gjaku1031/pocketop/screen/phone/PhoneScreen.java"
-            line="157"
-            column="38"/>
-    </issue>
-
-    <issue
-        id="SetTextI18n"
-        message="Do not concatenate text displayed with `setText`. Use resource string with placeholders."
-        errorLine1="            pct.setText(Math.round(v * 100f / max) + &quot;%&quot;);"
-        errorLine2="                        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/io/github/gjaku1031/pocketop/screen/phone/AudioPage.java"
-            line="84"
-            column="25"/>
     </issue>
 
 </issues>

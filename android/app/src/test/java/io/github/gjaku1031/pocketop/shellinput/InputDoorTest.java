@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
 import io.github.gjaku1031.pocketop.door.DoorAuth;
+import io.github.gjaku1031.pocketop.door.LegacyResident;
 import io.github.gjaku1031.pocketop.door.TestDoorKeys;
 
 import org.junit.jupiter.api.Test;
@@ -14,6 +15,9 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.io.PipedInputStream;
 import java.io.PipedOutputStream;
+import java.net.InetAddress;
+import java.net.ServerSocket;
+import java.net.Socket;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 
@@ -79,17 +83,18 @@ class InputDoorTest {
 
     @Test void 앞_판_입력_상주에게_옛_토큰으로_끝내라고_한다() throws Exception {
         String token = TestDoorKeys.legacyToken();
-        PipedInputStream doorIn = new PipedInputStream(), appIn = new PipedInputStream();
-        PipedOutputStream appOut = new PipedOutputStream(doorIn), doorOut = new PipedOutputStream(appIn);
-        CompletableFuture<Integer> old = CompletableFuture.supplyAsync(() -> {
-            try (doorOut) {
-                if (TestDoorKeys.serveLegacy(doorIn, doorOut, token, InputDoor.LEGACY_HELLO, InputDoor.BIND) != null) return -1;
-                return doorIn.read();
-            } catch (IOException e) { return -2; }
-        });
-        try (appOut) {
-            assertNull(InputDoor.quitLegacy(appIn, appOut, token));
+        try (ServerSocket ss = new ServerSocket(0, 1, InetAddress.getLoopbackAddress())) {
+            CompletableFuture<Integer> old = CompletableFuture.supplyAsync(() -> {
+                try (Socket c = ss.accept()) {
+                    c.setSoTimeout(3000);
+                    if (TestDoorKeys.serveLegacy(c.getInputStream(), c.getOutputStream(), token, InputDoor.LEGACY_HELLO, InputDoor.BIND) != null) return -1;
+                    return c.getInputStream().read();
+                } catch (IOException e) { return -2; }
+            });
+            // ShellInput 이 올라온 폰에서 부르는 그대로
+            assertEquals(LegacyResident.Outcome.QUIT, LegacyResident.retire(ss.getLocalPort(), token, InputDoor.LEGACY_HELLO, InputDoor.BIND,
+                    out -> out.write(InputWire.QUIT)));
+            assertEquals((int) InputWire.QUIT, old.get(5, TimeUnit.SECONDS));
         }
-        assertEquals((int) InputWire.QUIT, old.get(5, TimeUnit.SECONDS));
     }
 }

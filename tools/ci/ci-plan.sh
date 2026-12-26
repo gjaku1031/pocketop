@@ -5,7 +5,6 @@
 #                                                         full: 느린 층 전부(APK 묶기·훅·KWin). native: android job 이 네이티브(NDK·CMake)도 컴파일할지.
 #                                                         느린 층(손 실행)·릴리스 층(main·태그)은 워크플로가 모두 true 로 둔다.
 #                                                         바탕을 모르면(빈 값, 0000…, 저장소에 없음) 모두 true
-#        tools/ci/ci-plan.sh all                         모두 true (손으로 돌린 실행, 시험을 다 도는 태그)
 #        tools/ci/ci-plan.sh main-run <커밋>             태그 실행: 같은 커밋의 main push build 가 끝나기를 기다려 tests= 를 답한다.
 #                                                         초록이면 false(시험은 main 에서 돌았다), 실패·취소·없음·시간 초과면 true(태그에서 다 돈다).
 #                                                         필요한 env: GH_REPO·GH_TOKEN (actions: read). 기다리는 동안 self-hosted 기계를 잡지 않게
@@ -156,8 +155,7 @@ selftest() (
 
 case ${1:-} in
   paths) shift; paths "$@" ;;
-  all) all ;;
   main-run) shift; main_run "$@" ;;
   --selftest) selftest ;;
-  *) sed -n '3,9s/^# //p' "$0" >&2; exit 2 ;;
+  *) sed -n '4,12s/^# //p' "$0" >&2; exit 2 ;;
 esac

@@ -1,2 +1,0 @@
-# 아직 리소스로 옮기지 않은 한글 리터럴 (tools/ci/hangul-check.py). #11 이 비운다. 줄을 더하지 않는다.
-# <android/app/src/main/java 아래 경로><탭><리터럴>. 옮긴 뒤에는 tools/ci/hangul-check.py --update
