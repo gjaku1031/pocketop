@@ -902,6 +902,7 @@ public final class Backup {
             char type = (char) h[156];
             long size = parseNumber(h, 124, 12);
             if (size < 0 || size > Long.MAX_VALUE - 512) throw new ShownFailure(() -> Texts.get(R.string.backup_damaged_size));
+            readable(h);
             int mode = (int) parseNumber(h, 100, 8);
             String name = longName != null ? longName : cstr(h, 0, 100);
             String link = longLink != null ? longLink : cstr(h, 157, 100);
@@ -1017,12 +1018,34 @@ public final class Backup {
         byte[] field = java.util.Arrays.copyOf(to, 100);
         if (java.util.Arrays.equals(field, java.util.Arrays.copyOfRange(h, 157, 257))) return to;
         System.arraycopy(field, 0, h, 157, 100);
+        seal(h);
+        return to;
+    }
+
+    /** 크기 말고 수를 적는 칸 {자리, 길이}: 모드·uid·gid·시각·장치 번호 둘 */
+    private static final int[][] NUMBERS = {{100, 8}, {108, 8}, {116, 8}, {136, 12}, {329, 8}, {337, 8}};
+
+    /**
+     * 폰의 tar(toybox)가 읽지 못하는 수를 0 으로 바꾸고 검사합을 다시 쓴다. GNU tar 는 1970년보다 앞선 시각을 음수 이진수로 적는데,
+     * 안드로이드 13 부터의 toybox 는 그 머리에서 'bad header' 로 끝나 우분투가 통째로 안 풀린다. 읽을 수 있는 머리는 그대로다.
+     */
+    static void readable(byte[] h) {
+        boolean changed = false;
+        for (int[] n : NUMBERS) {
+            if (parseNumber(h, n[0], n[1]) >= 0) continue;
+            Writer.octal(h, n[0], n[1], 0);
+            changed = true;
+        }
+        if (changed) seal(h);
+    }
+
+    /** 머리의 검사합을 다시 쓴다 */
+    private static void seal(byte[] h) {
         java.util.Arrays.fill(h, 148, 156, (byte) ' ');
         long sum = 0;
         for (byte b : h) sum += b & 0xff;
         Writer.octal(h, 148, 7, sum);
         h[155] = ' ';
-        return to;
     }
 
     /** tar 이름 칸의 바이트 (NUL 앞까지) */

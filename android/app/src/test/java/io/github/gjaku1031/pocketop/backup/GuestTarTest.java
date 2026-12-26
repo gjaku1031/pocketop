@@ -219,6 +219,80 @@ public class GuestTarTest {
         assertEquals("after", Files.readString(stage.toPath().resolve("linuxfs/b.txt")));
     }
 
+    /** 넘긴 바이트를 그대로 담는 받는 쪽 */
+    private static final class Kept implements Backup.GuestSink {
+        final ByteArrayOutputStream out = new ByteArrayOutputStream();
+        @Override public java.io.OutputStream begin() { return out; }
+        @Override public void end() { }
+        @Override public void stop() { }
+    }
+
+    /** 폰의 tar(toybox lib 의 otoi)처럼 읽는다: 이진수는 첫 바이트를 버리고, 64비트를 넘치면 'bad header' */
+    private static long toybox(byte[] h, int off, int len) {
+        if ((h[off] & 0x80) == 0) return Long.parseLong(Backup.cstr(h, off, len).trim(), 8);
+        long v = 0;
+        for (int i = off + 1; i < off + len; i++) {
+            assertTrue(Long.compareUnsigned(v << 8, v) >= 0, "bad header");
+            v = v << 8 | h[i] & 0xff;
+        }
+        return v;
+    }
+
+    /** 넘긴 tar 의 항목마다 이름 → 시각. 수 칸은 모두 폰의 tar 가 읽을 수 있고 검사합이 맞아야 한다 */
+    private static java.util.Map<String, Long> times(byte[] tar) throws Exception {
+        java.util.Map<String, Long> out = new java.util.LinkedHashMap<>();
+        InputStream in = new ByteArrayInputStream(tar);
+        byte[] h = new byte[512];
+        while (Backup.readFully(in, h) && h[0] != 0) {
+            for (int[] n : new int[][] {{100, 8}, {108, 8}, {116, 8}}) assertTrue(toybox(h, n[0], n[1]) < 1L << 32);
+            long sum = 0;
+            for (int i = 0; i < 512; i++) sum += i >= 148 && i < 156 ? ' ' : h[i] & 0xff;
+            assertEquals(sum, Long.parseLong(Backup.cstr(h, 148, 8).trim(), 8), "검사합");
+            out.put(Backup.cstr(h, 0, 100) + (char) h[156], toybox(h, 136, 12));
+            long size = toybox(h, 124, 12);
+            Backup.skip(in, size + Backup.pad(size));
+        }
+        return out;
+    }
+
+    @Test
+    void 폰의_tar_가_못_읽는_시각은_0_으로_넘기고_나머지는_그대로_둔다() throws Exception {
+        String deep = "d".repeat(120);
+        sh(dir.toFile(), "mkdir -p src/linuxfs && cd src/linuxfs && for f in old far now big.img " + deep + "; do printf $f > $f; done && ln -s old link"
+                + " && touch -d @-32400 old " + deep + " && touch -h -d @-1 link && touch -d @10413792000 far && touch -d @1700000000 now && touch -d @-1 big.img");
+        byte[] tar = sh(dir.toFile(), "tar --format=gnu -cf - -C src linuxfs/old linuxfs/link linuxfs/big.img linuxfs/" + deep + " linuxfs/far linuxfs/now");
+        int big = 1024 + 512;   // old 의 머리와 내용, link 의 머리 다음
+        assertEquals("linuxfs/big.img", Backup.cstr(tar, big, 100));
+        binarySize(tar, big, 7);   // 8GiB 이상인 파일처럼 크기도 이진수
+        assertEquals(-1, Backup.parseNumber(tar, 136, 12), "시험의 머리가 음수 시각이어야 한다");
+        File stage = dir.resolve("import").toFile();
+        assertTrue(stage.mkdirs());
+
+        Kept kept = new Kept();
+        assertEquals(6, Backup.unpack(new ByteArrayInputStream(tar), stage, kept, t -> { }).count);
+        assertEquals(java.util.Map.of("linuxfs/old0", 0L, "linuxfs/link2", 0L, "linuxfs/big.img0", 0L, "././@LongLinkL", 0L,
+                ("linuxfs/" + deep).substring(0, 100) + "0", 0L, "linuxfs/far0", 10413792000L, "linuxfs/now0", 1700000000L), times(kept.out.toByteArray()));
+
+        Backup.unpack(new ByteArrayInputStream(tar), stage, GuestTar.extractor(stage, dir.resolve("x.log").toFile(), LOCAL), t -> { });
+        assertEquals("big.img", Files.readString(stage.toPath().resolve("linuxfs/big.img")));
+        assertEquals(deep, Files.readString(stage.toPath().resolve("linuxfs/" + deep)));
+        assertEquals("old", Files.readString(stage.toPath().resolve("linuxfs/link")));
+        assertEquals(1700000000L, new File(stage, "linuxfs/now").lastModified() / 1000);
+    }
+
+    @Test
+    void 머리의_다른_수_칸이_읽을_수_없어도_0_으로_넘긴다() throws Exception {
+        sh(dir.toFile(), "mkdir -p src/linuxfs && printf x > src/linuxfs/f && chmod 640 src/linuxfs/f");
+        byte[] h = java.util.Arrays.copyOf(sh(dir.toFile(), "tar --format=gnu --owner=:4000000000 --group=:4000000000 -cf - -C src linuxfs/f"), 512);
+        byte[] same = h.clone();
+        Backup.readable(h);
+        assertArrayEquals(same, h, "큰 uid 는 양수 이진수라 폰의 tar 도 읽는다");
+        for (int[] n : new int[][] {{108, 8}, {116, 8}, {329, 8}, {337, 8}}) java.util.Arrays.fill(h, n[0], n[0] + n[1], (byte) 0xff);
+        Backup.readable(h);
+        for (int[] n : new int[][] {{108, 8}, {116, 8}, {329, 8}, {337, 8}}) assertEquals(0, toybox(h, n[0], n[1]));
+        assertEquals(0640, toybox(h, 100, 8));
+    }
+
     @Test
     void 크기가_맞지_않는_머리는_손상으로_본다() throws Exception {
         sh(dir.toFile(), "mkdir -p src/linuxfs && printf x > src/linuxfs/f");
