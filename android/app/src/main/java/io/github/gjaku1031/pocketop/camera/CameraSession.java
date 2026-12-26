@@ -233,7 +233,7 @@ final class CameraSession {
                 }
                 @Override public void onDisconnected(CameraDevice d) {
                     d.close();
-                    if (d != device) return;
+                    if (!lostOurs(device, d, !closed && !off && opening.equals(id))) return;
                     device = null;
                     lostCamera(BlockReasons.Grade.DEVICE, ShownText.of(R.string.block_camera_taken));   // 끊김: 열지 못함 등급
                 }
@@ -251,6 +251,17 @@ final class CameraSession {
             block(BlockReasons.Grade.DEVICE, ShownText.of(R.string.block_camera_open));
         }
     }
+
+    /**
+     * 끊김 소식이 지금 카메라의 것인가. 안드로이드는 여는 중에 카메라가 빠지면 열림을 알리지 않고 바로 끊김을 알린다: 그때는 쥔 것이 없어도
+     * 우리 카메라다. 지나치면 검은 프레임만 이어지고 다시 열지 않는다.
+     *
+     * @param device 지금 쥔 카메라. 아직 열리지 않았으면 null
+     * @param gone   끊긴 카메라
+     * @param wanted 끊긴 것을 열 때 고른 카메라를 아직 쓰려는가
+     * @return 우리 카메라를 잃었으면 true, 앞서 바꾼 카메라의 늦은 소식이면 false
+     */
+    static boolean lostOurs(Object device, Object gone, boolean wanted) { return device == null ? wanted : device == gone; }
 
     /**
      * 카메라를 잃었다 (빠짐·다른 앱·오류): 고른 카메라가 빠진 것이면 다시 셈해 전면으로, 아니면 막힘 (그 카메라가 비면 다시 연다)
