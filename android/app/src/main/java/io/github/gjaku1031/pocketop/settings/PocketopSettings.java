@@ -116,6 +116,14 @@ public final class PocketopSettings {
         return null;
     }
 
+    /**
+     * 능력에 기대는 설정({@link #needs})을 끈 값.
+     *
+     * @param key 설정 키
+     * @return 그 기능을 쓰지 않는 값: 주사율은 "60" (꽂는 순간의 경주를 끈다), 나머지는 "off"
+     */
+    public static String offValue(String key) { return MONITOR_HZ.equals(key) ? String.valueOf(MONITOR_HZ_OFF) : "off"; }
+
     /** {@link #PHONE_COLOR} 에 들 수 있는 {@code #rrggbb} 꼴 (색으로 푸는 것은 {@link BackgroundColor#parse}) */
     public static final String HEX_COLOR = "#[0-9a-fA-F]{6}";
 

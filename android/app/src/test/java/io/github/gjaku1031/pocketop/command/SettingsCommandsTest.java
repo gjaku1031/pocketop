@@ -56,6 +56,30 @@ class SettingsCommandsTest {
         assertFalse(run("settings get monitorHz").text.contains("안 돼요"));
     }
 
+    /** 켜 봐야 아무 일도 하지 않는데 됐다고 답하지 않는다 */
+    @Test void 이_폰에서_안_되는_설정은_켜지_않고_끄기와_되돌리기는_받는다() {
+        for (String[] kv : new String[][]{{"videoDecode", "on", "off"}, {"pacesetter", "on", "off"}, {"monitorHz", "144", "60"}, {"monitorHz", "120", "60"}}) {
+            unsupported.clear();
+            assertEquals(Exit.OK, run("settings set " + kv[0] + " " + kv[1]).exit, "되거나 아직 모르면 받는다: " + kv[0]);
+            store.clear();
+            applied.clear();
+            unsupported.put(kv[0], "까닭");
+            Reply no = run("settings set " + kv[0] + " " + kv[1]);
+            assertEquals(Exit.FAILED, no.exit, kv[0]);
+            assertTrue(no.text.contains(kv[0]) && no.text.contains("까닭"), no.text);
+            assertTrue(store.isEmpty() && applied.isEmpty(), "저장도 반영도 하지 않는다");
+            assertEquals(Exit.USAGE, run("settings set " + kv[0] + " 이상한값").exit);
+            assertEquals(Exit.OK, run("settings set " + kv[0] + " " + kv[2]).exit);
+            assertEquals(Exit.OK, run("settings reset " + kv[0]).exit);
+        }
+    }
+
+    /** 능력에 기대는 설정을 더하면 끈 값도 맞아야 한다 */
+    @Test void 능력에_기대는_설정의_끈_값은_고를_수_있는_값이다() {
+        for (PocketopSettings.Item i : PocketopSettings.ITEMS)
+            if (PocketopSettings.needs(i.key) != null) assertEquals(PocketopSettings.offValue(i.key), ((PocketopSettings.Choice) i).pick(PocketopSettings.offValue(i.key)), i.key);
+    }
+
     @Test void 소수_슬라이더는_Float_로_저장한다() {
         assertFalse(run("settings set mouseSpeed 2.5").error);
         assertEquals(2.5f, store.get(PocketopSettings.MOUSE_SPEED));

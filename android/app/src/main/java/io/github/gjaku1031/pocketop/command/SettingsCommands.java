@@ -85,7 +85,10 @@ public final class SettingsCommands {
                 .desc(Texts.get(R.string.set_set_desc))
                 .str("key", Texts.get(R.string.set_set_key))
                 .str("value", Texts.get(R.string.set_set_value))
-                .check(SettingsCommands::serverKey)
+                .check(call -> {
+                    serverKey(call);
+                    return notHere(port, call);
+                })
                 .asksWhen(call -> turnsOn(port, call))
                 .warn(call -> Texts.get(R.string.set_ask_turn_on, call.str("key"), call.str("value")))
                 .inTurn()
@@ -152,6 +155,18 @@ public final class SettingsCommands {
         String k = known(call.str("key"));
         return AskToTurnOn.listed("pocketop", k) && AskToTurnOn.rule(k).onCommand() == null
                 && AskToTurnOn.turnsOn("pocketop", k, parse(port, k, call.str("value")));
+    }
+
+    /**
+     * 이 폰에서 안 되는 설정을 켜는가. 끄는 값과 되돌리기는 받는다: 다른 폰에서 옮겨 온 켜진 값을 끌 수 있게.
+     * 되는지 아직 모르면(셸이 답하기 전) 받는다.
+     *
+     * @return 켜지 못하는 까닭, 받아도 되면 null
+     */
+    private static String notHere(Port port, Call call) {
+        String k = known(call.str("key")), why = port.unsupported(k);
+        if (why == null || PocketopSettings.offValue(k).equals(String.valueOf(parse(port, k, call.str("value"))))) return null;
+        return k + ": " + Texts.get(R.string.capability_setting_unsupported, why);
     }
 
     /** 화면 밖에서 명령으로 바뀌지 않는 열쇠를 건드리면 저장소에 닿기 전에 거절한다 ({@link Exit#NOT_A_COMMAND}) */
