@@ -206,6 +206,8 @@ def write_atomic(path, text):
     tmp = path + ".pocketop-new"
     with open(tmp, "w", encoding="utf-8") as f:
         f.write(text)
+        f.flush()
+        os.fsync(f.fileno())   # 이름부터 바뀌고 전원이 나가면 dpkg 의 장부가 빈다
     os.replace(tmp, path)
 
 

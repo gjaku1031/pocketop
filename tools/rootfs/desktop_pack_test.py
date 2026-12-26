@@ -247,6 +247,18 @@ class MergeTest(Rootfs):
         finally:
             dp.write_atomic = write
 
+    def test_쓴_것을_디스크에_내린_뒤에_이름을_바꾼다(self):
+        did, sync, swap = [], os.fsync, os.replace
+        os.fsync = lambda fd: (did.append(("내림", os.readlink("/proc/self/fd/%d" % fd), os.fstat(fd).st_size > 0)), sync(fd))
+        os.replace = lambda a, b: (did.append(("바꿈", a)), swap(a, b))
+        try:
+            self.assertEqual(0, self.merge())
+        finally:
+            os.fsync, os.replace = sync, swap
+        status = os.path.join(os.path.realpath(self.root), "var/lib/dpkg/status.pocketop-new")
+        self.assertEqual(("내림", status, True), did[-2])
+        self.assertEqual([("내림", a, True) for kind, a, *_ in did if kind == "바꿈"], [d for d in did if d[0] == "내림"])
+
     def test_설치_스크립트는_합치기_전에_다른_apt_를_기다린다(self):
         with open(os.path.join(HERE, "../../guest/rootfs/usr/local/sbin/pocketop-desktop-install"), encoding="utf-8") as f:
             lines = [l.strip() for l in f]

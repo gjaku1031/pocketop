@@ -705,6 +705,7 @@ public final class Backup {
             else if (prefs != null) keptOff = applyPrefs(c, prefs, true, keepLocked);
             if (!keptOff.isEmpty()) p.on(Texts.get(R.string.set_kept_off, String.join(", ", keptOff)));
             if (guest) {
+                Trees.flush();   // 표시를 지우면 예전 우분투를 버린다: 새것이 먼저 디스크에 닿아야 한다
                 ImportSwap.commit(files);
                 LinuxRuntime.rootReplaced();
             }
