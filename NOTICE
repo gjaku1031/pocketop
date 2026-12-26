@@ -55,6 +55,8 @@ moonlight-common-c (https://github.com/moonlight-stream/moonlight-common-c)
   GPL-3.0), commits 5fd607d and a484026.
   The keypad Enter key follows moonlight-qt
   (https://github.com/moonlight-stream/moonlight-qt, GPL-3.0), commit c0f62ad6.
+  Stopping during decoder recovery follows Moonlight V+
+  (https://github.com/qiin2333/moonlight-vplus, GPL-3.0), commit 476a6a37.
 
 libadrenotools and linkernsbypass - BSD-2-Clause
   Copyright (c) 2021, Billy Laws

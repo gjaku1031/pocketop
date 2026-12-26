@@ -178,6 +178,9 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
     private static final int CR_RECOVERY_TYPE_FLUSH = 1;
     private static final int CR_RECOVERY_TYPE_RESTART = 2;
     private static final int CR_RECOVERY_TYPE_RESET = 3;
+    // Pocketop: 복구를 거는 것(NONE 에서 바꾸기)은 codecRecoveryMonitor 안에서 stopping 이 아닐 때만 한다. 멈추는 쪽은 stopping 을 먼저 올리고
+    // 같은 잠금 안에서 NONE 으로 돌리므로, 한번 멈추면 새 디코더를 만들 때까지 NONE 이다: 뒤늦게 걸린 복구를 기다리는 스레드가 없다.
+    // 잠그는 차례는 pocketopSurfaceLock → codecRecoveryMonitor 하나다. 거꾸로 잡지 않는다
     private AtomicInteger codecRecoveryType = new AtomicInteger(CR_RECOVERY_TYPE_NONE);
     private final Object codecRecoveryMonitor = new Object();
 
@@ -1220,6 +1223,7 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
     private boolean doCodecRecoveryIfRequired(int quiescenceFlag) {
         // NB: We cannot check 'stopping' here because we could end up bailing in a partially
         // quiesced state that will cause the quiesced threads to never wake up.
+        // Pocketop: 잠근 뒤에는 본다. 기다리는 쪽도 stopping 이면 나온다
         if (codecRecoveryType.get() == CR_RECOVERY_TYPE_NONE) {
             // Common case
             return false;
@@ -1227,6 +1231,11 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
 
         // We need some sort of recovery, so quiesce all threads before starting that
         synchronized (codecRecoveryMonitor) {
+            // Pocketop: 잠금을 기다리는 사이에 멈췄다. 사라질 Surface 에 디코더를 다시 만들지도, 오지 않을 스레드를 기다리지도 않는다
+            if (stopping) {
+                return true;
+            }
+
             if (choreographerHandlerThread == null) {
                 // If we have no choreographer thread, we can just mark that as quiesced right now.
                 codecRecoveryThreadQuiescedFlags |= CR_FLAG_CHOREOGRAPHER;
@@ -1347,7 +1356,7 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
             else {
                 // If we haven't quiesced all threads yet, wait to be signalled after recovery.
                 // The final thread to be quiesced will handle the codec recovery.
-                while (codecRecoveryType.get() != CR_RECOVERY_TYPE_NONE) {
+                while (!stopping && codecRecoveryType.get() != CR_RECOVERY_TYPE_NONE) {   // Pocketop: stopping
                     try {
                         LimeLog.info("Waiting to quiesce decoder threads: "+codecRecoveryThreadQuiescedFlags);
                         codecRecoveryMonitor.wait(1000);
@@ -1368,8 +1377,17 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
         return true;
     }
 
-    // Returns true if the exception is transient
+    // Pocketop: 상류의 handleDecoderException 본문은 아래 pocketopHandleDecoderException 으로 이름만 바꿨다. 상류는 잠그지 않아, stopping 을 본 뒤
+    // prepareForStop 이 끼어들면 멈춘 뒤에 복구를 걸었다. 다른 스레드는 이미 나가 그 복구를 기다리는 스레드가 영영 서고,
+    // 그것을 기다리는 메인 스레드(pocketopSetRenderTarget)도 섰다 (Moonlight V+ #1086 과 같은 고장)
     private boolean handleDecoderException(IllegalStateException e) {
+        synchronized (codecRecoveryMonitor) {
+            return pocketopHandleDecoderException(e);
+        }
+    }
+
+    // Returns true if the exception is transient
+    private boolean pocketopHandleDecoderException(IllegalStateException e) {
         // Eat decoder exceptions if we're in the process of stopping
         if (stopping) {
             return false;
@@ -2083,6 +2101,7 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
         // Stop any active codec recovery operations
         synchronized (codecRecoveryMonitor) {
             codecRecoveryType.set(CR_RECOVERY_TYPE_NONE);
+            codecRecoveryThreadQuiescedFlags = 0;   // Pocketop: pocketopDecoderFailed 와 같게
             codecRecoveryMonitor.notifyAll();
         }
 
@@ -2186,8 +2205,11 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
             codecRecoveryAttempts = 0;
 
             // Promote None/Flush to Restart and leave Reset alone
-            if (!codecRecoveryType.compareAndSet(CR_RECOVERY_TYPE_NONE, CR_RECOVERY_TYPE_RESTART)) {
-                codecRecoveryType.compareAndSet(CR_RECOVERY_TYPE_FLUSH, CR_RECOVERY_TYPE_RESTART);
+            // Pocketop: 멈춘 디코더에는 걸지 않는다 (codecRecoveryType). 새 디코더는 위에서 적어 둔 currentHdrMetadata 로 만들어진다
+            synchronized (codecRecoveryMonitor) {
+                if (!stopping && !codecRecoveryType.compareAndSet(CR_RECOVERY_TYPE_NONE, CR_RECOVERY_TYPE_RESTART)) {
+                    codecRecoveryType.compareAndSet(CR_RECOVERY_TYPE_FLUSH, CR_RECOVERY_TYPE_RESTART);
+                }
             }
         }
     }

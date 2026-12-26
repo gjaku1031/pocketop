@@ -84,6 +84,7 @@ Nightjar 와 다르게 한 것: 그 커밋이 바탕으로 둔 1초 감시(2초�
 | 렌더 스레드의 화면 주사율을 `pocketopDisplayHz` 에서 | 그리는 곳은 기본 화면(폰, 48Hz)이 아니라 모니터 |
 | 최저 지연 경로에서 `totalFramesRendered++` | 상류는 이 경로에서 그린 프레임을 세지 않는다 |
 | `pocketopDecoderFailed` 가 복구 유형을 지우고 깨움, `pocketopSetRenderTarget` 이 잠그기 전에 `prepareForStop()` | 코덱 복구가 실패하면 잠금을 쥔 입력 스레드가 복구를 영영 기다려 Surface 교체(메인 스레드)가 멈췄다 |
+| `handleDecoderException` 을 `codecRecoveryMonitor` 로 감싸고 본문은 `pocketopHandleDecoderException` 으로, `setHdrMode` 도 그 잠금 안에서 멈추지 않았을 때만 복구를 걺, `doCodecRecoveryIfRequired` 가 잠근 뒤와 기다리는 동안 `stopping` 을 봄, `prepareForStop` 이 모인 표시도 지움 | 상류는 `stopping` 을 본 뒤 잠그지 않고 복구를 건다. 그 사이에 멈추면 다른 스레드는 이미 나갔는데 복구가 걸려, 기다리는 스레드와 그것을 기다리는 메인 스레드가 영영 섰다. 고장과 고치는 방향은 Moonlight V+ [#1086](https://github.com/qiin2333/moonlight-vplus/pull/1086)(`476a6a37`)을 따랐다. 다르게 한 것: V+ 는 옛 디코더의 스레드를 기다리지 않고 새 디코더를 만들 수 있어 디코더마다 세대를 두지만, 우리는 옛 스레드가 모두 끝난 뒤에만 새로 만들어(`pocketopReleaseDecoder`) 세대를 두지 않았다. 시험은 앱의 `DecoderStopTest` |
 | `start()` 는 렌더 스레드가 이미 있으면 돌아감, `setup()`·`cleanup()` 의 예외를 밖으로 내보내지 않음 | setup 과 start 사이의 Surface 교체로 렌더 스레드가 둘 뜨던 것, JNI 다리가 예외를 든 채 이어 가던 것 |
 | `pocketopSetOnFirstFrame()` | 디코더를 설정한 뒤 첫 장을 그린 시각을 로그로 남긴다 (연결·Surface 교체 지연 확인) |
 | `doFrame` 을 감싸고 본문은 `pocketopDoFrame` 으로, `pocketopQueuedPts` | 균형 페이싱(#135, 지금은 견줘 볼 스위치)에서 코덱 복구 실패가 Choreographer 스레드의 잡히지 않은 예외로 프로세스를 죽이지 않게 하고, 줄에서 꺼내 보낸 프레임을 프레임 흐름 기록·첫 장 알림에 알린다 |
