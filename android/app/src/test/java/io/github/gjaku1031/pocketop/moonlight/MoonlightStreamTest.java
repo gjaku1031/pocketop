@@ -259,6 +259,19 @@ class MoonlightStreamTest {
     }
 
     @Test
+    void 모니터가_빠지면_사용량_패널에_옛_수를_보이지_않는다() {
+        assertNull(stream.usage(), "붙기 전");
+        streaming();
+        assertSame(engine.usage, stream.usage());
+
+        stream.surfaceGone(monitor);
+        assertNull(stream.usage(), "디코더가 쉬어 엔진에는 마지막 1초의 수만 남는다");
+
+        stream.surfaceReady("모니터B", null, 2560, 1440);
+        assertSame(engine.usage, stream.usage());
+    }
+
+    @Test
     void 같은_Surface_의_크기_알림이_또_와도_엔진에_다시_넘기지_않는다() {
         streaming();
 

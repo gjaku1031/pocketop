@@ -493,11 +493,12 @@ public final class MoonlightStream {
     public boolean onMonitor() { return state == State.STREAMING && surface != null; }
 
     /**
-     * 폰 사용량 패널에 보일 수. 영상이 오는 동안만, 아니면 null
+     * 폰 사용량 패널에 보일 수. 영상이 모니터에 보이는 동안만({@link #onMonitor}), 아니면 null: 모니터가 빠지면 디코더가 쉬어
+     * 엔진에는 마지막 1초의 수만 남는다
      *
      * @return 수, 또는 null
      */
-    public StreamUsage usage() { return state == State.STREAMING ? engine.usage() : null; }
+    public StreamUsage usage() { return onMonitor() ? engine.usage() : null; }
 
     /**
      * 스트림 PC 로 가는 키·마우스. 영상이 오는 동안에만 보낸다

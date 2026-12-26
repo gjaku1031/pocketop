@@ -64,6 +64,10 @@ public final class FakeStreamEngine implements MoonlightStream.Engine, Moonlight
 
     @Override public String stats() { return "가짜 통계"; }
 
+    /** 엔진에 남아 있는 마지막 1초의 수 */
+    public StreamUsage usage = new StreamUsage(60, 0, 4, 2.8f, 18);
+    @Override public StreamUsage usage() { return usage; }
+
     @Override public void sendClipboard(String text, Runnable delivered) { log.add("clipboard " + text); delivered.run(); }
 
     /** 마지막 pullClipboard 의 결과 받는 곳 (#394) */
