@@ -34,7 +34,11 @@ final class PulseWatch {
     static final String SUBSCRIBE = "p=; trap '[ -n \"$p\" ] && kill $p 2>/dev/null; exit 0' TERM INT HUP; "
             + "while :; do if pactl info >/dev/null 2>&1; then echo " + SYNC + "; pactl subscribe & p=$!; wait $p; p=; fi; sleep 1 & wait $!; done";
 
+    /** 감시 프로세스(게스트 bash)째 끝났을 때 다시 띄우기까지 쉬는 시간: 띄우지 못하는 동안 쉬지 않고 되풀이하지 않게 */
+    static final long AGAIN_MS = 5_000;
+
     private final Guest guest;
+    private final long againMs;
     private final Consumer<MicDemand.Users> demand;
     private final Consumer<Boolean> sink;
     private volatile boolean running;
@@ -45,7 +49,15 @@ final class PulseWatch {
      * @param demand 마이크를 쓰는 녹음 스트림을 다시 센 결과를 받는 쪽 (이 감시의 스레드에서 부른다)
      * @param sink   게스트 출력에 일이 생겼다 (이 감시의 스레드에서 부른다). 값이 true 면 막 붙었다: pulseaudio 가 새로 떴을 수 있다
      */
-    PulseWatch(Guest guest, Consumer<MicDemand.Users> demand, Consumer<Boolean> sink) { this.guest = guest; this.demand = demand; this.sink = sink; }
+    PulseWatch(Guest guest, Consumer<MicDemand.Users> demand, Consumer<Boolean> sink) { this(guest, demand, sink, AGAIN_MS); }
+
+    /** 시험용: 다시 띄우기까지 쉬는 시간(ms)도 정한다 */
+    PulseWatch(Guest guest, Consumer<MicDemand.Users> demand, Consumer<Boolean> sink, long againMs) {
+        this.guest = guest;
+        this.demand = demand;
+        this.sink = sink;
+        this.againMs = againMs;
+    }
 
     void start() {
         if (running) return;
@@ -79,7 +91,26 @@ final class PulseWatch {
         return (line.startsWith("Event 'change'") || line.startsWith("Event 'new'")) && line.contains("on sink #");
     }
 
+    /**
+     * {@link #stop} 할 때까지 감시 프로세스를 띄워 둔다. pactl 만 끝나면 {@link #SUBSCRIBE} 가 다시 붙지만 bash 가 죽으면(시스템이 자식
+     * 프로세스를 정리함, 게스트에서 죽임) 여기서 다시 띄운다: 그대로 두면 데스크탑을 다시 켤 때까지 마이크와 음량 맞춤이 멈춘다
+     */
     private void loop() {
+        while (running) {
+            watchOnce();
+            if (!running) return;
+            Log.w(TAG, "게스트 pulse 감시가 끝남: " + againMs + "ms 뒤 다시 띄운다");
+            try {
+                Thread.sleep(againMs);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                return;
+            }
+        }
+    }
+
+    /** 감시 프로세스 하나를 띄워 끝날 때까지 읽는다. 끝나면 마이크를 쓰는 쪽이 없다고 알린다 */
+    private void watchOnce() {
         try {
             Process p = guest.run(SUBSCRIBE);
             sub = p;
