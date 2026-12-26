@@ -2,6 +2,8 @@ package io.github.gjaku1031.pocketop.input;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import android.view.MotionEvent;
+
 import io.github.gjaku1031.pocketop.gui.GuiClient;
 
 import org.junit.jupiter.api.Test;
@@ -14,9 +16,20 @@ class MouseSpotTest {
     /** 데스크탑(컴포지터)이 받은 것 */
     final List<String> guest = new ArrayList<>();
     int width = 1920, height = 1080;
+    boolean modalUp;
+    /** 컴포지터가 아는 포인터 자리: 버튼과 휠은 여기에 들어간다. 새로 떠서 모르면 null */
+    String at;
 
     final GuiClient gui = new GuiClient(null) {
-        @Override public boolean move(int x, int y) { return guest.add("move " + x + "," + y); }
+        @Override public boolean move(int x, int y) { return go("move ", x + "," + y); }
+        @Override public boolean phoneTouch(int action, int x, int y) { return go("phone" + action + " ", "폰 " + x + "," + y); }
+        @Override public boolean pointerAt(boolean phone, int x, int y) { return ((phone ? "폰 " : "") + x + "," + y).equals(at); }
+        @Override public boolean button(int btn, boolean down) { return guest.add(Integer.toHexString(btn) + (down ? "↓ " : "↑ ") + at); }
+        @Override public boolean axis(int v, int h) { return guest.add("wheel " + at); }
+        private boolean go(String what, String to) {
+            at = to;
+            return guest.add(what + to);
+        }
     };
 
     final MouseController mouse = new MouseController(new MouseController.Host() {
@@ -24,12 +37,71 @@ class MouseSpotTest {
         @Override public int viewHeight() { return height; }
         @Override public void cursorMoved() { }
         @Override public GuiClient gui() { return gui; }
+        @Override public MouseController.Modal modal() { return modalUp ? (x, y, down) -> { } : null; }
     });
 
     { mouse.sensitivity = 1; }
 
     /** 진짜 마우스의 이동 (버튼 없음) */
     private void drag(float dx, float dy) { mouse.captured(false, dx, dy, 0, 0, 0); }
+
+    private void press() { mouse.captured(false, 0, 0, MotionEvent.BUTTON_PRIMARY, 0, 0); }
+    private void release() { mouse.captured(false, 0, 0, 0, 0, 0); }
+    private void wheel() { mouse.captured(true, 0, 0, 0, 1, 0); }
+
+    /** 모달이 뜨거나 닫힌다: 입력 잡기 module 이 하는 차례 그대로 */
+    private void modal(boolean up) {
+        mouse.retarget();
+        modalUp = up;
+        mouse.updateCursor();
+    }
+
+    // ================= 누름과 휠은 보이는 자리로 =================
+    @Test void 모달에서_옮긴_뒤_움직이지_않고_누르면_보이는_자리에_들어간다() {
+        drag(1, 0);
+        modal(true);
+        drag(700, 300);
+        press();
+        modal(false);
+        release();
+        guest.clear();
+        press();
+        release();
+        assertEquals(List.of("move 901,500", "110↓ 901,500", "110↑ 901,500"), guest);
+        guest.clear();
+        press();
+        release();
+        assertEquals(List.of("110↓ 901,500", "110↑ 901,500"), guest, "이미 그 자리면 이동을 더 보내지 않는다");
+    }
+
+    @Test void 모달에서_옮긴_뒤_휠도_보이는_자리에_들어간다() {
+        drag(1, 0);
+        modal(true);
+        drag(700, 300);
+        modal(false);
+        guest.clear();
+        wheel();
+        wheel();
+        assertEquals(List.of("move 901,500", "wheel 901,500", "wheel 901,500"), guest);
+    }
+
+    @Test void 해상도가_줄어_안으로_들인_커서로_누르면_들인_자리다() {
+        drag(1500, 700);
+        guest.clear();
+        width = 1280;
+        height = 720;
+        mouse.keepInside(width, height);
+        press();
+        assertEquals(List.of("move 1279,719", "110↓ 1279,719"), guest);
+    }
+
+    @Test void 컴포지터가_새로_떠_자리를_모르면_누르기_전에_알린다() {
+        drag(1, 0);
+        guest.clear();
+        at = null;
+        press();
+        assertEquals(List.of("move 201,200", "110↓ 201,200"), guest);
+    }
 
     // ================= 모니터를 뽑고 꽂기 =================
     @Test void 모니터가_없거나_배치되기_전에_움직이면_커서는_그_자리에_있고_데스크탑에도_가지_않는다() {

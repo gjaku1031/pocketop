@@ -53,6 +53,12 @@ final class GuiLink<S> {
     /** 데스크탑이 떠 있기를 바라나. 아니면 Surface 를 넘겨도 컴포지터만 뜬다 */
     private boolean desktopWanted = true;
 
+    /**
+     * 컴포지터가 마지막으로 받은 포인터 자리와 그 출력 ({@code T_MOVE} 모니터 · {@code T_PHONE_MOVE} 폰, 모르면 0). 원하는 상태가 아니라
+     * 보낸 사실이다: 새 연결은 새로 뜬 컴포지터라 잊고, 컴포지터가 뜨기 전에 보낸 것은 버려지므로 적지 않는다
+     */
+    private int pointerOn, pointerX, pointerY;
+
     /** 아직 못 보낸 일회성 명령, 온 순서대로 */
     private final ArrayDeque<Once> once = new ArrayDeque<>();
 
@@ -78,6 +84,7 @@ final class GuiLink<S> {
     void connected(Wire<S> to) {
         wire = to;
         surfaceSent = false;
+        pointerOn = 0;
         if (lost) {
             lost = false;
             // 죽은 컴포지터가 SurfaceView 에 붙여 둔 zero-copy 레이어(SurfaceControl 자식)는 SurfaceView 가 살아 있는 한
@@ -179,7 +186,19 @@ final class GuiLink<S> {
 
     /** 키·마우스: 연결이 없으면 버린다. 보냈으면 true */
     boolean input(int code, int a, int b) {
-        return wire != null && wire.ints(code, a, b, true);
+        boolean sent = wire != null && wire.ints(code, a, b, true);
+        boolean phone = code == GuiService.T_PHONE_DOWN || code == GuiService.T_PHONE_UP || code == GuiService.T_PHONE_MOVE;
+        if (phone || code == GuiService.T_MOVE) {
+            pointerOn = !sent || !surfaceSent ? 0 : phone ? GuiService.T_PHONE_MOVE : GuiService.T_MOVE;
+            pointerX = a;
+            pointerY = b;
+        }
+        return sent;
+    }
+
+    /** 컴포지터의 포인터가 그 출력(phone = 폰 출력)의 그 자리에 있다고 안다. 버튼과 휠은 자리 없이 가서 컴포지터가 아는 자리에 들어간다 */
+    boolean pointerAt(boolean phone, int x, int y) {
+        return pointerOn == (phone ? GuiService.T_PHONE_MOVE : GuiService.T_MOVE) && pointerX == x && pointerY == y;
     }
 
     /** 한글 글자: 입력과 같이 연결이 없으면 버린다 */

@@ -321,6 +321,17 @@ public class GuiClient implements GuiCommands {
     public boolean move(int x, int y) { return link.input(GuiService.T_MOVE, x, y); }
 
     /**
+     * 데스크탑의 포인터가 이미 그 자리에 있는지. 버튼과 휠({@link #button}·{@link #axis})에는 자리가 없어 포인터가 있는 곳에 들어간다:
+     * 보내기 전에 이것으로 보고, 아니면 먼저 옮긴다.
+     *
+     * @param phone true 면 폰 출력 안의 자리, false 면 모니터
+     * @param x     가로 픽셀
+     * @param y     세로 픽셀
+     * @return 지금 컴포지터에 마지막으로 보낸 자리가 그 자리면 true. 모르면(컴포지터가 새로 떴다) false
+     */
+    public boolean pointerAt(boolean phone, int x, int y) { return link.pointerAt(phone, x, y); }
+
+    /**
      * 마우스 버튼을 누르거나 뗀다. 연결이 없으면 버린다.
      * @param btn  버튼 ({@code BTN_LEFT}·{@code BTN_RIGHT} 같은 evdev 번호)
      * @param down 누르면 true, 떼면 false

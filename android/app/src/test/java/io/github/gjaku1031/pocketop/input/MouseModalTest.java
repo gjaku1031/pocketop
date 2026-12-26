@@ -21,7 +21,10 @@ class MouseModalTest {
     boolean modalUp;
 
     final GuiClient gui = new GuiClient(null) {
-        @Override public boolean move(int x, int y) { guest.add("move"); return true; }
+        /** 마지막으로 받은 자리. 처음 커서 자리는 이미 받은 것으로 친다 (누르는 자리는 MouseSpotTest) */
+        int atX = 200, atY = 200;
+        @Override public boolean move(int x, int y) { atX = x; atY = y; guest.add("move"); return true; }
+        @Override public boolean pointerAt(boolean phone, int x, int y) { return !phone && x == atX && y == atY; }
         @Override public boolean button(int btn, boolean down) { guest.add(Integer.toHexString(btn) + (down ? "↓" : "↑")); return true; }
         @Override public boolean axis(int v, int h) { guest.add("wheel"); return true; }
     };

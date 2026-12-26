@@ -208,6 +208,28 @@ class GuiLinkTest {
     }
 
     @Test
+    void 포인터가_어디_있는지는_지금_컴포지터가_받은_것만_안다() {
+        assertFalse(link.pointerAt(false, 0, 0), "아직 보낸 것이 없다");
+        FakeWire w = new FakeWire();
+        link.connected(w);
+        link.input(GuiService.T_MOVE, 10, 20);
+        assertFalse(link.pointerAt(false, 10, 20), "Surface 전에는 컴포지터가 떠 있지 않아 버린다");
+        link.setSurface("S1", 1, 1, 60f, 60f);
+        link.input(GuiService.T_MOVE, 10, 20);
+        link.input(GuiService.T_KEY, 30, 1);
+        assertTrue(link.pointerAt(false, 10, 20));
+        assertFalse(link.pointerAt(false, 10, 21));
+        assertFalse(link.pointerAt(true, 10, 20), "폰 출력의 같은 자리가 아니다");
+        link.input(GuiService.T_PHONE_DOWN, 3, 4);
+        assertTrue(link.pointerAt(true, 3, 4), "폰을 만지면 포인터도 그리 간다");
+        assertFalse(link.pointerAt(false, 10, 20));
+
+        link.disconnected();
+        link.connected(new FakeWire());
+        assertFalse(link.pointerAt(true, 3, 4), "새로 뜬 컴포지터는 자리를 모른다");
+    }
+
+    @Test
     void Surface_는_연결을_청하고_지운_Surface_는_다시_보내지_않는다() {
         link.setSurface("S1", 1, 1, 60f, 60f);
         assertEquals(1, binds);

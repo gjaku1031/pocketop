@@ -284,14 +284,14 @@ public class MouseController {
         StreamInput s = host.stream();
         if (s != null) { s.wheel(v, h); updateCursor(); host.cursorMoved(); return; }
         io.github.gjaku1031.pocketop.gui.GuiClient g = host.gui();
-        if (g != null) { g.axis(Math.round(-v * 120), Math.round(h * 120)); updateCursor(); host.cursorMoved(); return; }
+        if (g != null) { placePointer(g); g.axis(Math.round(-v * 120), Math.round(h * 120)); updateCursor(); host.cursorMoved(); return; }
         updateCursor();
         host.cursorMoved();
     }
 
     /**
      * Pocketop 커서를 w x h 안으로 들인다 (해상도가 줄었다, Pocketop 커서 module 이 부른다). 그러지 않으면 다음 이동까지 화면 밖에
-     * 있어 보이지 않는다. 데스크탑·PC 로는 보내지 않는다: 다음 이동이 들인 자리에서 간다
+     * 있어 보이지 않는다. 데스크탑·PC 로는 보내지 않는다: 다음 이동이나 누름·휠이 들인 자리에서 간다
      *
      * @param w 새 너비 (px)
      * @param h 새 높이 (px)
@@ -312,6 +312,19 @@ public class MouseController {
         if (!sized()) return;
         x = Math.max(0, Math.min(host.viewWidth() - 1, x + dx * sensitivity));
         y = Math.max(0, Math.min(host.viewHeight() - 1, y + dy * sensitivity));
+    }
+
+    /**
+     * 데스크탑의 포인터를 보이는 커서의 자리로 (누름과 휠의 바로 앞). 커서는 데스크탑에 알리지 않고도 옮겨진다: 모니터 모달 위에서 움직임,
+     * 해상도가 줄어 안으로 들임, 컴포지터가 새로 뜸. 그대로 누르면 보이는 곳이 아니라 앞서 보낸 자리에 들어간다
+     */
+    private void placePointer(io.github.gjaku1031.pocketop.gui.GuiClient g) {
+        io.github.gjaku1031.pocketop.phoneoutput.PhoneOutputPointer p = host.phoneOutput();
+        boolean phone = p != null && p.onPhone();
+        int px = (int) (phone ? p.phoneX() : x), py = (int) (phone ? p.phoneY() : y);
+        if (g.pointerAt(phone, px, py)) return;
+        if (phone) g.phoneTouch(2, px, py);
+        else g.move(px, py);
     }
 
     /** 안드로이드 버튼 → 데스크탑의 evdev 버튼. 이동마다 지나는 길이라 한 번만 만든다 */
@@ -341,7 +354,10 @@ public class MouseController {
             }
         }
         int changed = buttons ^ lastButtons;
-        if ((changed & buttons) != 0) host.guiBeforeClick();
+        if ((changed & buttons) != 0) {
+            host.guiBeforeClick();
+            placePointer(g);
+        }
         for (int[] mb : GUI_BUTTONS) if ((changed & mb[0]) != 0) g.button(mb[1], (buttons & mb[0]) != 0);
         lastButtons = buttons;
     }
