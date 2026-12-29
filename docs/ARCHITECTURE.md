@@ -227,7 +227,7 @@ Wine   2단계 끝에 함께 ─▶ pocketop-wine-install / 이미 데스크탑�
 
 사용자가 고칠 수 있는 자리는 `~/.config/pocketop/` 이다: `desktop-env`(환경 변수), `desktop-software`(KDE 를 소프트웨어로), `desktop-no-gpu`.
 
-**데스크탑** (`pocketop-desktop.sh`): KDE 환경을 맞추고 `startplasma-wayland` 를 띄운다. plasmashell 이나 클립보드 다리가 죽으면 `pocketop-plasmashell-keeper.sh` 가 다시 띄운다. KWin 이 죽으면 `pocketop-kwin.sh` 가 데스크탑째 끝낸다: 다시 띄울지는 앱의 `gui/DesktopOwner` 하나가 정한다 ([F-61](FINDINGS.md#f-61)). KWin 이 GPU 를 못 얻었을 때도 한 번 그렇게 한다 ([F-154](FINDINGS.md#f-154)). 시험은 `tools/rootfs/kwin-death-test.sh`. 새로 깐 데스크탑은 KDE 기본에 Breeze Dark, Konsole 이다. 브라우저는 깔지 않는다 (결정 112). 게스트에서 돌지 않는 것(Discover·snapd·파티션 관리자·bluedevil·태블릿 설정)은 넣지 않는다 (결정 104, 아래 '지운 앱').
+**데스크탑** (`pocketop-desktop.sh`): KDE 환경을 맞추고 `startplasma-wayland` 를 띄운다. plasmashell 이나 클립보드 다리, 화면 공유용 PipeWire(`pocketop-screen-share.sh`, [ADR-0007](adr/0007-audio-pipe.md))가 죽으면 `pocketop-plasmashell-keeper.sh` 가 다시 띄운다. KWin 이 죽으면 `pocketop-kwin.sh` 가 데스크탑째 끝낸다: 다시 띄울지는 앱의 `gui/DesktopOwner` 하나가 정한다 ([F-61](FINDINGS.md#f-61)). KWin 이 GPU 를 못 얻었을 때도 한 번 그렇게 한다 ([F-154](FINDINGS.md#f-154)). 시험은 `tools/rootfs/kwin-death-test.sh`. 새로 깐 데스크탑은 KDE 기본에 Breeze Dark, Konsole 이다. 브라우저는 깔지 않는다 (결정 112). 게스트에서 돌지 않는 것(Discover·snapd·파티션 관리자·bluedevil·태블릿 설정)은 넣지 않는다 (결정 104, 아래 '지운 앱').
 
 **웹**: 게스트가 연 주소는 `pocketop-open` → `@pocketop-open` 소켓 → `web/GuestOpen` → `web/BrowserOpen` 을 거쳐 데스크탑 기본 브라우저의 새 탭이 된다 (`pocketop-browser` → `xdg-open`). 앱은 데스크탑 세션 밖에 있어서, 지킴이가 세션 안에서 남긴 `/run/pocketop/pocketop-session-env` 를 읽고 연다.
 

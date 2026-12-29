@@ -38,6 +38,8 @@ public final class GuestScripts {
             new Script("pocketop-browser.sh", "usr/local/bin/pocketop-browser"),
             new Script("pocketop-toggle.sh", "usr/local/bin/pocketop-toggle"),
             new Script("pocketop-plasmashell-keeper.sh", "usr/local/bin/pocketop-plasmashell-keeper"),
+            // 화면 공유용 PipeWire: 지킴이가 띄운다. 소리는 pulseaudio 그대로 (ADR-0007)
+            new Script("pocketop-screen-share.sh", "usr/local/bin/pocketop-screen-share"),
             new Script("pocketop-keyboard-layout.sh", "usr/local/bin/pocketop-keyboard-layout"),
             new Script("pocketop-kwin.sh", "usr/local/bin/pocketop-kwin"),
             // 폰 출력 (폰 화면을 데스크탑의 둘째 출력으로): KWin 의 둘째 출력을 켜고 끄고 배치를 앱에 알린다

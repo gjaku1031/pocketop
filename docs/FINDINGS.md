@@ -657,6 +657,15 @@
 - 이런 HEVC 가 또 안 되면: Chrome 을 `TERMUX_VA_DISABLE_HEVC=1` 로 띄운다. WebRTC 의 코덱에서 H265 가 빠지고 상대가 다른 코덱을 고른다 (서버에서 확인). HEVC 파일은 재생하지 못하게 된다.
 - 시험: `tools/video-decode-test/link-test.sh` 의 "한 장씩" (arm64).
 
+<a id="f-190"></a>
+### F-190. 브라우저의 화면 공유에서 '창'·'전체 화면' 을 고를 수 없다: PipeWire 서버가 없다
+- 증상: 웹 회의에서 화면을 공유하려 하면 고르는 창의 공유 단추가 눌리지 않는다. KWin 의 로그에 `kwin_screencast: Failed to connect PipeWire context`.
+- 원인: Wayland 의 브라우저는 포털에 묻고, KWin 은 화면을 PipeWire 로만 내보낸다. 게스트에는 패키지만 있고 띄우는 것이 없었다. X11 로 띄운 브라우저도 같은 길을 쓴다.
+- 대처: 화면 공유용 PipeWire 를 데스크탑과 함께 띄운다 ([ADR-0007](adr/0007-audio-pipe.md)). 브라우저의 '탭' 공유는 PipeWire 없이도 된다.
+- 서버에서 본 것 (Plasma 6.6.7, Chrome 159, 훅 아래에서도): 전체 화면과 창 하나, 커서, 멈춘 화면에서는 장이 오지 않음. dmabuf 를 못 쓰면 메모리로 넘긴다.
+- 보지 못한 것: 폰의 GPU. 가짜 렌더 노드에는 syncobj 가 없어 덜 그려진 장이 보일 수 있다. `desktop-no-gpu` 에서는 KWin 이 화면을 내보내지 않아 되지 않는다.
+- 시험: `tools/rootfs/screen-share-test.sh`.
+
 ## Wine
 
 <a id="f-176"></a>

@@ -30,8 +30,8 @@ MESA=(
   "mesa-libgallium_26.2.4-1ubuntu1~26.04.1+droiddeck1_arm64.deb 29cd94cbf5f7a47099376f5160af4e2bb343d1437e5312e3e394179cac171737"
 )
 # 팩에는 없고(DroidDeck 런타임에만 있던 것) Pocketop 데스크탑이 실행할 때 부르는 것: 소리(pulseaudio → /run/pocketop/audio.fifo),
-# dbus-launch, xdg-open·xdg-settings, 그림 문자 글꼴
-EXTRA=(pulseaudio pulseaudio-utils dbus-x11 xdg-utils fonts-noto-color-emoji)
+# dbus-launch, xdg-open·xdg-settings, 그림 문자 글꼴. pipewire·wireplumber 는 화면 공유만 한다 (팩에 있지만 빠지지 않게 적는다)
+EXTRA=(pulseaudio pulseaudio-utils pipewire wireplumber dbus-x11 xdg-utils fonts-noto-color-emoji)
 # +droiddeck 판으로 묶어 둘 패키지: 우분투가 새 판을 내도 apt upgrade 가 패치 없는 것으로 바꾸지 않게
 HOLD=(kwin-common kwin-data kwin-wayland libkwin6 libegl-mesa0 libgbm1 libgl1-mesa-dri libglx-mesa0 mesa-libgallium)
 
