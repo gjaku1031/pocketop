@@ -22,6 +22,7 @@ import org.junit.jupiter.api.io.TempDir;
 
 import java.io.File;
 import java.io.IOException;
+import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -333,7 +334,7 @@ class AfterInstallTest {
         b.codes.put(WINE, 1);
         b.gi.debug("free 100000");
         b.driverZip(new File(files, "guest-dl"));
-        InstallBench.fill(Fetch.file(new File(files, "guest-dl"), GuestManifest.DESKTOP, ".tar.zst"), GuestManifest.DESKTOP.size);
+        b.desktopFiles();
         assertTrue(b.gi.start(Job.DESKTOP, false));
         b.drain();
         assertNull(b.gi.error());
@@ -341,6 +342,25 @@ class AfterInstallTest {
         assertTrue(b.gi.finishedOk());
         assertTrue(b.gi.wineFinishNeeded(), "'다시 시도' 가 남는다");
         assertNull(b.stored(WINE_STORE, TRIES), "함께 까는 것은 세지 않는다");
+    }
+
+    /** 받아 둔 드라이버가 없으므로, 바꾸려 들었으면 받기에서 실패한다 */
+    @Test void 드라이버_1_8_0_을_쓰던_폰은_앱이_뜰_때도_갱신해도_다시_깔아도_그대로다() throws IOException {
+        b.online = false;
+        b.driver("DD-Turnip-v1.8.0");
+        b.put(TurnipUpdate.LIB, "1.8.0 so");
+        check();
+        assertEquals(List.of(), b.take(), "앱이 뜰 때");
+        assertTrue(b.gi.start(Job.REFRESH, false));
+        b.drain();
+        assertNull(b.gi.error());
+        b.gi.debug("free 100000");
+        b.desktopFiles();
+        assertTrue(b.gi.start(Job.DESKTOP, false));
+        b.drain();
+        assertNull(b.gi.error());
+        assertEquals("DD-Turnip-v1.8.0", driver());
+        assertEquals("1.8.0 so", Files.readString(new File(b.root, TurnipUpdate.LIB).toPath()));
     }
 
     @Test void 끝에_함께_하는_KWin_이_안_돼도_갱신은_된_것이다() throws IOException {

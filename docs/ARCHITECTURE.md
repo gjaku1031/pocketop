@@ -190,7 +190,7 @@ PocketopActivity.dispatchKeyEvent ─▶ InputCapture ─▶ KeyRoute ─▶ 폰
 
 ```
 1단계  Ubuntu base 받기 ─▶ files/linuxfs.new 에 풀기 ─▶ glibc 패치 ─▶ files/linuxfs ─▶ pocketop-guest-setup
-2단계  데스크탑 팩·DD-Turnip 받기 ─▶ 풀기(있는 파일은 안 덮음) ─▶ pocketop-desktop-install
+2단계  데스크탑 팩·Mesa·DD-Turnip 받기 ─▶ 풀기(있는 파일은 안 덮음) ─▶ pocketop-desktop-install
 Wine   2단계 끝에 함께 ─▶ pocketop-wine-install / 이미 데스크탑이 있는 폰은 앱이 뜰 때 'Windows 프로그램 준비' (pocketop-wine-install --finish)
        데스크탑 지우기가 먼저 pocketop-wine-remove 를 부른다
 ```
@@ -201,7 +201,7 @@ Wine   2단계 끝에 함께 ─▶ pocketop-wine-install / 이미 데스크탑�
 - Wine 은 데스크탑의 일부다 (PRD 결정 116·129, [ADR-0071](adr/0071-wine-one-prefix-and-wrapper.md)). 켜고 끄는 스위치는 없다. 데스크탑을 깔 때 Hangover 와 FEX 를 받아 깔고 `/usr/local/bin/wine` 을 감싸개 `/usr/local/lib/pocketop/wine/wine` 에 잇는다. 데스크탑만 있고 Wine 이 덜 깔린 폰(0.5.x 의 확장이 깐 폰 등)은 앱이 뜰 때 `guest/WineAfterInstall` 이 'Windows 프로그램 준비' 로 마저 깐다 (할지는 `WineFinish`). 그동안 데스크탑은 내린 채다(`DesktopGateOnScreen`). 사람이 `apt remove hangover-wine` 으로 지운 것은 다시 깔지 않는다. 그리기는 GPU(zink)가 기본이고 `POCKETOP_WINE_GPU=0` 이면 CPU 다 ([F-175](FINDINGS.md#f-175)). mimalloc-redirect 는 끈다 ([F-176](FINDINGS.md#f-176)). 윈도우 폴더는 `~/.wine` 하나, 폴더마다 도우미(`tray.py`) 하나. 창이 늦게 뜨는 동안 게스트가 `/run/pocketop/wine-opening/` 에 파일을 두면 앱이 폰 알림으로 보인다 (`wine/AndroidWineOpenings`). 깔렸다는 표시는 `var/lib/pocketop/wine-installed` 지만, 판정은 실제 상태(dpkg 의 Hangover, 감싸개, FEX 의 판)로 한다.
 - 처음 까는 사람에게는 **설치 가이드**(`GuideActivity`, 차례는 `setup/Guide`)가 기기 확인, 권한, 우분투 1단계, DeX 끄기, 자식 프로세스 한도(안드로이드 14 이상은 개발자 옵션의 스위치가 먼저), 무선 디버깅, 데스크탑을 묶어 보인다. 스스로 하는 일은 없고 있는 것을 부른다. 누구에게 뜨는지와 알림을 묻는 때는 [ADR-0043](adr/0043-setup-guide-chains-existing-parts.md), 무선 디버깅은 같은 글의 결정 6~8.
 - 까는 동안의 진행은 상시 알림에 보인다 (`session/SessionNotice`).
-- DD-Turnip 은 2단계에서만 함께 깔린다. 깔린 판(`usr/share/licenses/dd-turnip/linux/meta.json` 의 driverVersion)이 `GuestManifest.TURNIP` 과 다르면, 앱이 뜰 때(`guest/DriverAfterInstall`)와 '우분투 갱신' 끝에 드라이버 zip 만 받아 갈아 끼운다 (`TurnipUpdate`, 메인 결정 12-20). 데스크탑이 도는 동안에는 하지 않고, 안 되면 옛 드라이버로 뜨고 다음에 다시 한다.
+- DD-Turnip 은 2단계에서만 함께 깔린다. 깔린 판(`usr/share/licenses/dd-turnip/linux/meta.json` 의 driverVersion)이 `GuestManifest.TURNIP` 과 다르고 그대로 두기로 한 판(`TurnipUpdate.KEPT`)도 아니면, 앱이 뜰 때(`guest/DriverAfterInstall`)와 '우분투 갱신' 끝에 드라이버 zip 만 받아 갈아 끼운다 (`TurnipUpdate`, 메인 결정 12-20). 데스크탑이 도는 동안에는 하지 않고, 안 되면 옛 드라이버로 뜨고 다음에 다시 한다.
 - KWin 도 비슷하다 (`guest/KwinAfterInstall`, [ADR-0084](adr/0084-fixed-kwin-package.md)): 깔린 KWin 이 화면 버퍼를 잃어버리는 팩의 판이면 고친 꾸러미를 받아 바꾼다. 데스크탑이 돌고 있으면 받아만 두고, 데스크탑을 다시 띄우기 직전이나 다음에 앱이 뜰 때 한다. 그동안 데스크탑은 내린 채다. 모르는 판(사람이 apt 로 올린 것, 더 새 팩)이 하나라도 있으면 손대지 않는다.
 - 영상 하드웨어 해독([ADR-0085](adr/0085-guest-video-decode.md), 기본 끔)은 스위치를 따라 `guest/VideoDecodeAfterInstall` 이 부품을 받아 판마다의 폴더에 놓거나 지운다. 데스크탑을 띄울 때 `:wayland` 가 드라이버의 환경 변수를 넣고 데몬을 띄워 지킨다 (`gui/DesktopVideo`).
 - 다시 설치는 옛 rootfs 를 옆으로 치우고 한다. 중간에 끊기면 다음에 `GuestInstall.recoverSwap` 이 되돌리거나 마무리한다.

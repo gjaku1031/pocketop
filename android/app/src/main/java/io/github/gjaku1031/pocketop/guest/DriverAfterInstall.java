@@ -15,6 +15,7 @@ import java.util.function.Supplier;
 
 /**
  * 깔린 DD-Turnip 이 앱에 박힌 판({@link GuestManifest#TURNIP})과 다르면 드라이버만 갈아 끼운다 (메인 결정 12-20). 할지는 {@link TurnipUpdate} 가 정한다.
+ * 그대로 두는 판({@link TurnipUpdate#KEPT})이면 하지 않는다.
  * 안 되면 옛 드라이버를 그대로 쓰고 이유를 로그와 상태에 남긴다. 다음에 앱이 뜰 때나 '우분투 갱신' 때 다시 한다
  */
 final class DriverAfterInstall implements AfterInstall {
@@ -66,7 +67,7 @@ final class DriverAfterInstall implements AfterInstall {
     private TurnipUpdate.Plan plan() {
         String have = TurnipUpdate.installed(LinuxRuntime.root()), want = GuestManifest.TURNIP.name;
         boolean desktop = GuestState.read().desktopUsable();
-        boolean running = desktop && !want.equals(have) && port.desktopRunning();
+        boolean running = desktop && !want.equals(have) && !TurnipUpdate.kept(have) && port.desktopRunning();
         TurnipUpdate.Plan plan = TurnipUpdate.plan(have, want, desktop, running);
         if (plan == TurnipUpdate.Plan.DESKTOP_RUNNING) {
             note = ShownText.of(R.string.driver_wait_desktop)::get;

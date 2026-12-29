@@ -157,6 +157,11 @@ final class InstallBench implements InstallPort, GuestInstall.DesktopGate {
         fill(zip, GuestManifest.TURNIP.size);
     }
 
+    /** 데스크톱 설치가 받는 큰 것 둘(팩과 Mesa 묶음)을 받아 두었다 */
+    void desktopFiles() throws IOException {
+        for (GuestManifest.Pin p : new GuestManifest.Pin[]{GuestManifest.DESKTOP, GuestManifest.DEBS}) fill(Fetch.file(new File(files, "guest-dl"), p, ".tar.zst"), p.size);
+    }
+
     /** 파일을 그 크기까지 빈 것으로 늘린다 (자리는 차지하지 않는다) */
     static void fill(File f, long size) throws IOException {
         Files.createDirectories(f.getParentFile().toPath());

@@ -121,21 +121,21 @@ Bannerlator 는 [The412Banner/Bannerlator](https://github.com/The412Banner/Banne
 
 ## 폰이 설치할 때 받는 것
 
-저장소와 APK 에는 없다. 폰이 만든 곳에서 바로 받으므로 우리가 나눠 주는 것은 아니지만, 사용자 화면에 나오는 것이라 같이 적는다. 주소와 해시는 `GuestManifest.java` 와 `pocketop-desktop-install` 에 있다.
+저장소와 APK 에는 없다. 폰이 만든 곳에서 바로 받으므로 우리가 나눠 주는 것은 아니지만, 사용자 화면에 나오는 것이라 같이 적는다. 주소와 해시는 `GuestManifest.java` 에 있다 (Mesa deb 하나하나의 해시는 `pocketop-desktop-install`). DroidDeck 은 12-28 에 GitHub 에서 [GitLab](https://gitlab.com/droiddeck) 으로 옮겼다. 옛 PR 번호는 GitLab 의 merge request 번호와 같다.
 
 | 무엇 | 출처 | 라이선스 | 판정 |
 |---|---|---|---|
 | Ubuntu base 26.04.1 과 apt 로 받는 패키지 | Canonical | 패키지마다 (`/usr/share/doc/*/copyright`) | 그대로 |
-| 데스크탑 팩 `ubuntu-r1-rc7` | Droid-Deck/DroidDeck-Components | 묶음은 GPL-3.0, 안의 패키지는 저마다 (아래) | 아래 표 |
-| 고친 KWin 과 Mesa (`+droiddeck1`) | 같은 릴리스. 소스는 우분투 소스 패키지와 DroidDeck `tools/ubuntu/patches/` | GPL-2.0-or-later, MIT 등 | 그대로 |
+| 데스크탑 팩 `ubuntu-r1-rc9` | [droiddeck/DroidDeck-Components](https://gitlab.com/droiddeck/DroidDeck-Components) | 묶음은 GPL-3.0, 안의 패키지는 저마다 (아래) | 아래 표 |
+| 고친 KWin 과 Mesa (`+droiddeck1`) | 같은 릴리스. KWin 은 팩에, Mesa 의 deb 는 런타임 묶음 `ubuntu-r1-rc9.tar.zst` 의 앞부분에 들어 있다. 소스는 우분투 소스 패키지와 DroidDeck `tools/ubuntu/patches/` | GPL-2.0-or-later, MIT 등 | 그대로 |
 | 우리가 고쳐 지은 `libkwin6` 6.6.7 (`+droiddeck1+pocketop1`) | 이 저장소의 Release `kwin-6.6.7-1`. 우분투 소스 패키지 + 위의 DroidDeck 패치 + KDE 의 커밋 5b20548dcb8e. 짓는 법은 `tools/kwin-build/build.sh`, 대응 소스(`.dsc`·`.orig.tar.xz`·`.debian.tar.xz`)는 같은 Release ([ADR-0084](adr/0084-fixed-kwin-package.md)) | GPL-2.0-or-later 등 (`/usr/share/doc/libkwin6/copyright`) | 고침 |
 | 영상 해독 부품 `video-decode-3` (VA-API 드라이버와 데몬) | 이 저장소의 Release `video-decode-3`. 우리가 고쳐 지은 것이다: Mesa [mesa-for-android-container](https://github.com/n2ray/mesa-for-android-container) `b84f02a4` + [xdesk](https://github.com/n2ray/xdesk) `722218a1` 의 `linux/hwvideo/mesa-patches` 33개, [termux-va](https://github.com/n2ray/termux-va) `faf10039`(원본은 [lfdevs](https://github.com/lfdevs/termux-va)). 짓는 법과 우리 고침은 `tools/video-decode-build/`, 대응 소스(`video-decode-source.tar.xz`)는 같은 Release ([ADR-0085](adr/0085-guest-video-decode.md)). 켠 사람만 받는다 | GPL-3.0-or-later (다리·데몬), GPL-3.0 (xdesk 의 고침), Mesa 는 MIT 등. zip 안 `LICENSES/`, `NOTICE` | 고침 |
-| DD-Turnip v1.8.0 | Droid-Deck/Drivers | GPL-3.0 과 Mesa 의 MIT 등 (zip 안 `LICENSES/`, `NOTICE`) | 그대로 |
+| DD-Turnip v1.9.0 (새로 까는 폰. v1.8.0 이 깔린 폰은 그대로) | [droiddeck/Drivers](https://gitlab.com/droiddeck/Drivers) | GPL-3.0 과 Mesa 의 MIT 등 (zip 안 `LICENSES/`, `NOTICE`) | 그대로 |
 | Hangover 11.16 과 FEX 2612.1 (데스크탑과 함께 까는 Wine) | Hangover 는 [AndreRH/hangover](https://github.com/AndreRH/hangover) 의 Release, FEX 는 Hangover 에 든 것 대신 [FEX 공식 PPA](https://launchpad.net/~fex-emu/+archive/ubuntu/fex) 의 `fex-emu-wine` deb 하나. 둘 다 sha256 고정 (`guest/rootfs/usr/local/sbin/pocketop-wine-install`). Hangover 는 폰에서 디버그 정보와 개발 파일만 빼고 다시 묶어 깐다. FEX 는 그대로. PPA 는 새 판이 오면 옛 deb 를 치우고 30일 뒤 지운다. 이 저장소의 Release 에는 올리지 않으므로, 그 뒤 PPA 에서 받지 못하면 Hangover 에 든 FEX 를 쓴다 | Wine·Hangover LGPL-2.1-or-later, FEX·Box64 MIT | 그대로 (우리가 싣지도 다시 나누지도 않음) |
 
 ### 데스크탑 팩의 자산
 
-팩을 받아 sha256 을 확인하고, 파일마다 주인 패키지를 찾아 그 패키지의 저작권 글을 읽었다. 패키지 1,982개 가운데 팩이 더한 것은 1,532개다. 저작권 글이 패키지 폴더에 없는 것은 열 개인데, 여덟은 다른 패키지의 글을 가리키는 링크이고 남은 둘은 `droiddeck-desktop`(글은 `/usr/share/licenses/droiddeck-desktop/NOTICE`)과 `firefox` 다.
+팩을 받아 sha256 을 확인하고, 파일마다 주인 패키지를 찾아 그 패키지의 저작권 글을 읽었다. rc9 의 패키지 1,989개 가운데 DroidDeck 런타임에 없던 것은 1,457개다. rc7 과는 이름이 열셋만 다르고(`adb`·`scrcpy` 와 그 라이브러리, `libllvm21` → `libllvm22`) 아래 표의 자산은 그대로다. 저작권 글이 패키지 폴더에 없는 것은 열 개인데, 여덟은 다른 패키지의 글을 가리키는 링크이고 남은 둘은 `droiddeck-desktop`(글은 `/usr/share/licenses/droiddeck-desktop/NOTICE`)과 `firefox` 다.
 라이선스가 여럿인 패키지는 저작권 글에 나온 것을 간추렸다.
 
 | 종류 | 경로 | 패키지 | 라이선스 | 판정 |

@@ -19,7 +19,7 @@ import java.util.function.Supplier;
 
 /**
  * 깔린 KWin 이 화면 버퍼를 잃어버리는 판이면 고친 꾸러미로 바꾼다 (ADR-0084, F-181). 할지는 {@link KwinUpdate} 가 정한다.
- * 받기(2.4 MB, 옛 팩으로 깐 폰은 11 MB)는 줄 밖에서 하고, 깔기만 데스크탑을 붙잡고 한다: 반쯤 바뀐 KWin 으로 뜨지 않게.
+ * 받기(2.4 MB)는 줄 밖에서 하고, 깔기만 데스크탑을 붙잡고 한다: 반쯤 바뀐 KWin 으로 뜨지 않게.
  * 데스크탑이 떠 있으면 닫지 않는다: 꺼 둔 데스크탑을 다시 띄울 때({@link #beforeDesktop})나 다음에 앱이 뜰 때 한다.
  * 안 되면 지금 KWin 을 그대로 쓰고 이유를 로그와 상태에 남긴다
  */
@@ -66,7 +66,7 @@ final class KwinAfterInstall implements AfterInstall {
         boolean cut = KwinUpdate.interrupted(LinuxRuntime.root());
         KwinUpdate.Plan plan = KwinUpdate.plan(have, GuestState.read().desktopUsable(), cut);
         if (!plan.todo()) {
-            if (plan == KwinUpdate.Plan.LEAVE) Log.i(TAG, "KWin 은 그대로 둠: 우리가 아는 판이 아님 " + have);
+            if (plan == KwinUpdate.Plan.LEAVE) Log.i(TAG, "KWin 은 그대로 둠: 우리가 아는 판이 아니거나 받을 곳이 없음 " + have);
             note = null;
             dropDebs();
             return;

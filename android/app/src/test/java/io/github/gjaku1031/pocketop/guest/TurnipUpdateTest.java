@@ -44,6 +44,11 @@ class TurnipUpdateTest {
         assertEquals(Plan.REPLACE, TurnipUpdate.plan("DD-Turnip-v9.9.9", NOW, true, false), "박힌 판이 더 옛것이어도 박힌 판으로");
     }
 
+    @Test void 그대로_두기로_한_판은_바꾸지_않는다() {
+        assertEquals(Plan.CURRENT, TurnipUpdate.plan("DD-Turnip-v1.8.0", NOW, true, false));
+        assertEquals(Plan.CURRENT, TurnipUpdate.plan("DD-Turnip-v1.8.0", NOW, true, true), "데스크톱을 내렸다 켜라는 말도 하지 않는다");
+    }
+
     @Test void 표시가_없으면_옛_판으로_본다() {
         assertEquals(Plan.REPLACE, TurnipUpdate.plan(null, NOW, true, false));
     }

@@ -6,7 +6,7 @@
 드러난다 — 여기서 CI 가 먼저 받는다.
 보는 것: 크기·sha256 이 고정값과 같다 · linux/libvulkan_freedreno.so 가 있다 · linux/meta.json 의 driverVersion 이
 고정값 이름과 같다 · manifest.json 의 drivers.linux.sha256 이 꺼낸 드라이버와 같다.
-받기 자체가 안 되면(네트워크·GitHub 잠깐 끊김) ::warning:: 만 찍고 0 — 바깥 사정으로 main·publish 가 막히지 않게.
+받기 자체가 안 되면(네트워크·GitLab 잠깐 끊김) ::warning:: 만 찍고 0 — 바깥 사정으로 main·publish 가 막히지 않게.
 받은 것이 고정값과 다를 때만 1. sha256 이 다르면 그 뒤(zip 안)는 보지 않는다: 다른 파일의 내용은 뜻이 없다.
 
 usage: tools/ci/turnip-pin-check.py [--zip 받아 둔 zip] [저장소 폴더 (기본 이 저장소)]   틀리면 1
@@ -25,16 +25,18 @@ import urllib.request
 import zipfile
 
 MANIFEST = "android/app/src/main/java/io/github/gjaku1031/pocketop/guest/GuestManifest.java"
-PIN = re.compile(r'TURNIP\s*=\s*new\s+Pin\(\s*"([^"]+)",\s*"([^"]+)",\s*"([0-9a-f]{64})",\s*(\d+)L\s*\)')
+PIN = re.compile(r'TURNIP\s*=\s*new\s+Pin\(\s*"([^"]+)",\s*from\("([^"]+)",\s*DRIVERS,\s*MIRROR\),\s*"([0-9a-f]{64})",\s*(\d+)L\s*\)')
+PLACE = re.compile(r'String DRIVERS = "([^"]+/)";')
 LIB = "linux/libvulkan_freedreno.so"
 
 
 def pin(root):
     with open(os.path.join(root, MANIFEST), encoding="utf-8") as f:
-        m = PIN.search(f.read())
-    if not m:
+        src = f.read()
+    m, place = PIN.search(src), PLACE.search(src)
+    if not m or not place:
         raise SystemExit(f"turnip-pin-check: {MANIFEST} 에서 TURNIP 고정값 줄을 못 찾음 (줄 모양이 바뀌었나)")
-    return m.group(1), m.group(2), m.group(3), int(m.group(4))
+    return m.group(1), place.group(1) + m.group(2), m.group(3), int(m.group(4))
 
 
 def fetch(url, size, to):
@@ -119,8 +121,8 @@ def selftest():
         def repo(sha, size):
             os.makedirs(os.path.join(t, os.path.dirname(MANIFEST)), exist_ok=True)
             with open(os.path.join(t, MANIFEST), "w", encoding="utf-8") as f:
-                f.write('    public static final Pin TURNIP = new Pin("DD-Turnip-v9.9.9",\n'
-                        '            "https://example.invalid/DD-Turnip-v9.9.9.zip",\n'
+                f.write('    private static final String DRIVERS = "https://example.invalid/";\n'
+                        '    public static final Pin TURNIP = new Pin("DD-Turnip-v9.9.9", from("DD-Turnip-v9.9.9.zip", DRIVERS, MIRROR),\n'
                         f'            "{sha}", {size}L);\n')
 
         def run(zip_path):
@@ -146,7 +148,7 @@ def selftest():
         with open(os.path.join(t, MANIFEST), encoding="utf-8") as f:
             src = f.read()
         with open(os.path.join(t, MANIFEST), "w", encoding="utf-8") as f:
-            f.write(src.replace("https://example.invalid/DD-Turnip-v9.9.9.zip", "file://" + os.path.join(t, "없음.zip")))
+            f.write(src.replace("https://example.invalid/", "file://" + os.path.join(t, "없음") + "/"))
         code, out = run(None)
         assert code == 0 and out.startswith("::warning::"), "받기 실패를 경고로 넘기지 않음:\n" + out
         for kind, args, want in (("드라이버 없음", {"with_lib": False}, LIB + " 가 없음"),

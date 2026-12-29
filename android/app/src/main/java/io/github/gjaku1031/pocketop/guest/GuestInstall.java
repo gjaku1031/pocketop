@@ -646,7 +646,7 @@ public final class GuestInstall {
             Recovered r = recoverSwap(app.getFilesDir(), true);
             if (r != Recovered.NONE) line("   " + Texts.get(R.string.install_recovered, r));
             if (r == Recovered.HOME_KEPT) line("   " + Texts.get(R.string.install_home_kept, KEPT));
-            List<String> stale = Fetch.prune(downloads(), GuestManifest.BASE, GuestManifest.DESKTOP, GuestManifest.TURNIP);
+            List<String> stale = Fetch.prune(downloads(), GuestManifest.BASE, GuestManifest.DESKTOP, GuestManifest.DEBS, GuestManifest.TURNIP);
             if (!stale.isEmpty()) line("   " + Texts.get(R.string.install_pruned, stale));
             if (r == Recovered.RESTORED) {
                 LinuxRuntime.rootReplaced();
@@ -939,8 +939,12 @@ public final class GuestInstall {
         if (!GuestState.read().stage1Done()) throw new ShownFailure(() -> Texts.get(R.string.install_need_stage1));
         File root = LinuxRuntime.root();
         File pack = Fetch.file(downloads(), GuestManifest.DESKTOP, ".tar.zst"), turnip = Fetch.file(downloads(), GuestManifest.TURNIP, ".zip");
+        File debs = Fetch.file(downloads(), GuestManifest.DEBS, ".tar.zst");
+        // 이미 깐 데스크탑을 다시 깔 때: 그대로 두는 판의 드라이버가 있으면 바꾸지 않는다
+        boolean keepDriver = TurnipUpdate.kept(TurnipUpdate.installed(root)) && new File(root, TurnipUpdate.LIB).isFile();
         needFree(desktopFree());
-        fetch(GuestManifest.TURNIP, turnip, ShownText.of(R.string.install_get_gpu));
+        if (!keepDriver) fetch(GuestManifest.TURNIP, turnip, ShownText.of(R.string.install_get_gpu));
+        fetch(GuestManifest.DEBS, debs, ShownText.of(R.string.install_get_mesa));
         fetch(GuestManifest.DESKTOP, pack, ShownText.of(R.string.install_get_desktop));
 
         // 깔린 데스크탑에서 사람이 손으로 지운 앱을 팩을 풀기 전에 적는다 (결정 104): 풀고 나면 비었던 자리가 다시 차서 알 수 없다
@@ -968,11 +972,13 @@ public final class GuestInstall {
         if (code != 0) throw new IOException("zstd 가 실패함 (" + code + ")");
         checkStop();
 
-        driver.put(turnip);
+        if (!keepDriver) driver.put(turnip);
 
         step(ShownText.of(R.string.install_finish_desktop));
-        guest("/usr/local/sbin/pocketop-desktop-install", GuestManifest.DESKTOP.name);
+        // 게스트는 files/ 를 같은 경로로 본다
+        guest("/usr/local/sbin/pocketop-desktop-install", GuestManifest.DESKTOP.name, debs.getPath());
         pack.delete();
+        debs.delete();
         turnip.delete();
     }
 

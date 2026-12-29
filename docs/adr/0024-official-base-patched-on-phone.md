@@ -11,6 +11,8 @@ APK 만으로 설치돼야 하고, 무엇을 어디서 받는지 분명해야 �
    - 앱의 tar 리더(`TarExtract`)로 풀고 `ld.so`·`libc` 를 패치한다 ([0004](0004-glibc-patch-on-apt.md)).
    - `files/linuxfs.new` 에 만들어 이름을 바꾼 뒤, 게스트에서 `pocketop-guest-setup` 을 돌린다. 여러 번 돌려도 된다.
 2. **2단계, 데스크탑** (`DesktopPack`)
+   - 받는 곳은 `GuestManifest` 한 곳에 적고, 파일마다 둘 이상의 주소를 차례로 해 본다. 어디서 받든 고정한 sha256 과 같아야 쓴다. 12-28 에 상류의 GitHub 조직이 통째로 없어져 새 설치가 막혔다. 지금은 상류가 옮겨 간 GitLab 하나이고, 둘째 자리(우리 Release)는 비어 있다.
+   - Mesa 의 deb 는 상류가 rc9 부터 따로 내지 않는다. 런타임 묶음(378MB) 안의 앞쪽에 들어 있어 앞 64MB 만 받아 꺼낸다 (`GuestManifest.DEBS`).
    - DroidDeck 의 데스크탑 팩을 판과 sha256 을 고정해 받는다. 이미 있는 파일은 덮지 않는다. dpkg 상태와 계정 파일은 `desktop_pack.py` 가 합친다.
    - 팩의 KWin·Mesa 는 `apt-mark hold` 로 묶는다.
    - Valve 의 테마·아이콘과 그것을 가리키는 설정은 풀지 않는다. 기본은 Breeze Dark 다.
@@ -25,7 +27,7 @@ APK 만으로 설치돼야 하고, 무엇을 어디서 받는지 분명해야 �
 | 게스트 스크립트·훅·libpocketopgpu | APK 를 올린 뒤 다음에 켤 때 |
 | 패키지나 설정이 바뀌는 갱신 | `guest-rev` 를 올리면 '우분투 갱신' 이 `pocketop-guest-setup` 을 다시 돌림 |
 | 우분투 패키지 | 사용자의 `apt upgrade` |
-| base·데스크탑 팩·DD-Turnip 의 새 판 | `GuestManifest` 를 고침. 새로 까는 사람만 |
+| base·데스크탑 팩·DD-Turnip 의 새 판 | `GuestManifest` 를 고침. 새로 까는 사람만. DD-Turnip 은 깔린 폰도 바꾸되 `TurnipUpdate.KEPT` 의 판(1.8.0)은 그대로 둔다 |
 
 ## 알아 둘 것
 - base 의 coreutils 는 uutils 다. 실행 파일 이름으로 명령을 가리는데 게스트는 모든 것을 `ld.so` 로 띄우므로 전부 죽는다. 그래서 첫 apt 로 GNU coreutils 를 깐다.

@@ -24,13 +24,16 @@
 팩에 든 이름 전부는 /var/lib/pocketop/desktop-pack-names 에 적는다: 지운 앱 걷기(removed_apps.py)가 먼저 있던 데스크탑의 것을 알아본다 (#167).
 
 사용법: desktop_pack.py merge [rootfs 폴더, 기본 /]
+        desktop_pack.py take <폴더> <파일 이름>...   표준 입력의 런타임 묶음(tar)에서 var/lib/droiddeck/apt/ 의 그 deb 들을 폴더에 꺼낸다.
+                                                     다 꺼내면 거기서 끝내고, 묶음이 도중에 잘려 있어도 된다 (앞부분만 받은 것, GuestManifest.DEBS)
 """
 import errno
 import fcntl
 import importlib.util
 import os
+import shutil
 import sys
-
+import tarfile
 
 
 # 글의 언어 (기획서 결정 128): 앱이 돌리면 앱이 넘기는 POCKETOP_LANG (출력이 폰 화면의 설치 로그 칸에 보인다), 터미널에서 돌리면 영어
@@ -311,7 +314,27 @@ def merge_locked(root, aside, dpkg, orig_status):
     return 0
 
 
+def take(stream, out, names):
+    """tar 흐름에서 deb 들을 꺼내고, 끝내 없던 이름들을 낸다. 내용이 온전한지는 부르는 쪽이 sha256 으로 본다.
+    게스트의 GNU tar 는 쓰지 않는다 (F-11)"""
+    want = {"./var/lib/droiddeck/apt/" + n for n in names}
+    try:
+        with tarfile.open(fileobj=stream, mode="r|") as tar:
+            for m in tar:
+                if m.name in want and m.isfile():
+                    with open(os.path.join(out, os.path.basename(m.name)), "wb") as f:
+                        shutil.copyfileobj(tar.extractfile(m), f)
+                    want.remove(m.name)
+                    if not want:
+                        break
+    except tarfile.TarError:
+        pass   # 잘린 끝
+    return sorted(os.path.basename(n) for n in want)
+
+
 def main(argv):
+    if len(argv) > 3 and argv[1] == "take":
+        return 1 if take(sys.stdin.buffer, argv[2], argv[3:]) else 0
     if len(argv) < 2 or argv[1] != "merge":
         print(__doc__, file=sys.stderr)
         return 2

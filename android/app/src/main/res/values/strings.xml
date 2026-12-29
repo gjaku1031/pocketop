@@ -939,6 +939,7 @@
     <string name="install_packages">Installing Ubuntu packages</string>
     <string name="install_need_stage1">Install Ubuntu (stage 1) first</string>
     <string name="install_get_gpu">Downloading the GPU driver</string>
+    <string name="install_get_mesa">Downloading graphics components</string>
     <string name="install_get_desktop">Downloading the desktop</string>
     <string name="install_unpack_desktop">Unpacking the desktop</string>
     <string name="install_unpack_desktop_n">Unpacking the desktop (%1$d files)</string>
@@ -1001,6 +1002,7 @@
     <string name="fetch_mismatch">The downloaded file is damaged (%1$s checksum mismatch). Try again to download it afresh</string>
     <string name="fetch_range">The download can’t be resumed, so it starts over</string>
     <string name="fetch_http">The server didn’t provide the file (HTTP %1$d). Try again later</string>
+    <string name="fetch_gone">The file is no longer on %1$s (HTTP %2$d). Its publisher moved or removed it, so trying again won’t help. Check for a Pocketop update</string>
     <string name="fetch_too_big">The file is larger than expected (it may be a different file)</string>
     <string name="fetch_dropped">Connection lost during the download</string>
 

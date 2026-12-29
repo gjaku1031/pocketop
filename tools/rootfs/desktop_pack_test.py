@@ -5,8 +5,10 @@ import hashlib
 import importlib.util
 import io
 import os
+import shutil
 import subprocess
 import sys
+import tarfile
 import tempfile
 import unittest
 
@@ -350,6 +352,40 @@ class LeftOutTest(Rootfs):
         self.assertTrue(self.has("etc/xdg/elisarc"), "설정은 dpkg 의 것이라 남긴다")
         self.assertEqual("/etc/xdg/elisarc\n", self.get("var/lib/dpkg/info/elisa.list"))
         self.assertIn("deinstall ok config-files", self.get("var/lib/dpkg/status"))
+
+
+class TakeTest(unittest.TestCase):
+    """런타임 묶음은 앞부분만 받는다: 필요한 deb 뒤는 잘려 있다"""
+    APT = "./var/lib/droiddeck/apt/"
+
+    def setUp(self):
+        self.out = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.out)
+        self.a, self.b, self.big = b"a" * 700, b"b" * 1500, b"c" * 50000
+        raw = io.BytesIO()
+        with tarfile.open(fileobj=raw, mode="w") as t:
+            for name, body in ((self.APT + "a.deb", self.a), ("./other/a.deb", b"x"), (self.APT + "b.deb", self.b), (self.APT + "big.deb", self.big)):
+                m = tarfile.TarInfo(name)
+                m.size = len(body)
+                t.addfile(m, io.BytesIO(body))
+        self.cut = raw.getvalue()[:20000]   # big.deb 의 가운데
+
+    def read(self, name):
+        with open(os.path.join(self.out, name), "rb") as f:
+            return f.read()
+
+    def test_잘린_묶음에서_앞의_것을_꺼낸다(self):
+        self.assertEqual([], dp.take(io.BytesIO(self.cut), self.out, ["a.deb", "b.deb"]))
+        self.assertEqual((self.a, self.b), (self.read("a.deb"), self.read("b.deb")))
+        self.assertEqual(["a.deb", "b.deb"], sorted(os.listdir(self.out)), "달라고 한 것만")
+
+    def test_잘린_것과_없는_것은_없다고_한다(self):
+        self.assertEqual(["big.deb", "none.deb"], dp.take(io.BytesIO(self.cut), self.out, ["none.deb", "big.deb", "a.deb"]))
+        self.assertEqual(self.a, self.read("a.deb"))
+
+    def test_묶음이_아니면_아무것도_꺼내지_않는다(self):
+        self.assertEqual(["a.deb"], dp.take(io.BytesIO(b"<html>" * 500), self.out, ["a.deb"]))
+        self.assertEqual(["a.deb"], dp.take(io.BytesIO(b""), self.out, ["a.deb"]))
 
 
 class PackListTest(unittest.TestCase):

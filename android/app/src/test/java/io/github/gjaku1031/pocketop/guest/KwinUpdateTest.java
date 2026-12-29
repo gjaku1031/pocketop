@@ -52,10 +52,11 @@ class KwinUpdateTest {
         assertEquals(List.of("libkwin6"), names(KwinUpdate.needed(h)));
     }
 
-    @Test void 옛_팩으로_깐_폰은_넷_다_바꾼다() throws IOException {
+    @Test void 옛_팩으로_깐_폰은_나머지_셋을_받을_곳이_생길_때까지_그대로_둔다() throws IOException {
         Map<String, DpkgStatus.Entry> h = have(OLD, OLD, OLD, OLD);
-        assertEquals(Plan.REPLACE, KwinUpdate.plan(h, true, false));
         assertEquals(4, KwinUpdate.needed(h).size());
+        boolean all = KwinUpdate.needed(h).stream().noneMatch(p -> p.urls.isEmpty());
+        assertEquals(all ? Plan.REPLACE : Plan.LEAVE, KwinUpdate.plan(h, true, false), "받지 못할 것을 앱이 뜰 때마다 해 보지 않는다");
     }
 
     @Test void 이미_고친_것이면_그대로() throws IOException {
@@ -86,10 +87,18 @@ class KwinUpdateTest {
         assertEquals(Plan.LEAVE, KwinUpdate.plan(have("deinstall ok config-files", PACK, PACK, PACK, PACK), true, false), "지우고 설정만 남은 것");
     }
 
+    /** libkwin6 을 깔다 끊긴 폰 */
+    private Map<String, DpkgStatus.Entry> cut() throws IOException {
+        have("install ok installed", FIXED, PACK, PACK, PACK);
+        Path p = root.resolve("var/lib/dpkg/status");
+        Files.writeString(p, Files.readString(p).replace("Package: libkwin6\nStatus: install ok installed", "Package: libkwin6\nStatus: install ok unpacked"));
+        return KwinUpdate.installed(root.toFile());
+    }
+
     @Test void 깔다_끊긴_것은_다시_깐다() throws IOException {
-        Map<String, DpkgStatus.Entry> h = have("install ok unpacked", FIXED, PACK, PACK, PACK);
+        Map<String, DpkgStatus.Entry> h = cut();
         assertEquals(Plan.REPLACE, KwinUpdate.plan(h, true, false));
-        assertEquals(4, KwinUpdate.needed(h).size());
+        assertEquals(List.of("libkwin6"), names(KwinUpdate.needed(h)));
     }
 
     @Test void 묶기_전에_끊긴_것은_묶기만_다시_한다() throws IOException {
@@ -99,7 +108,7 @@ class KwinUpdateTest {
         assertTrue(KwinUpdate.interrupted(root.toFile()));
         assertEquals(Plan.HOLD, KwinUpdate.plan(have("install ok installed", FIXED, PACK, PACK, PACK), true, true));
         assertTrue(Plan.HOLD.todo());
-        assertEquals(Plan.REPLACE, KwinUpdate.plan(have("install ok unpacked", FIXED, PACK, PACK, PACK), true, true), "덜 깔렸으면 깔기부터");
+        assertEquals(Plan.REPLACE, KwinUpdate.plan(cut(), true, true), "덜 깔렸으면 깔기부터");
         assertEquals(Plan.LEAVE, KwinUpdate.plan(have("4:6.6.8-0ubuntu0.1", PACK, PACK, PACK), true, true), "그새 사람이 올렸으면 그대로");
         assertEquals(Plan.CURRENT, KwinUpdate.plan(have("install ok installed", FIXED, PACK, PACK, PACK), true, false), "사람이 스스로 푼 것은 그대로");
     }
@@ -121,7 +130,8 @@ class KwinUpdateTest {
         String made = value(s, "UPSTREAM") + value(s, "SUFFIX");
         assertEquals(made, KwinUpdate.FIXED);
         assertEquals(FIXED, "4:" + made);
-        assertTrue(GuestManifest.KWIN[0].url.endsWith("/libkwin6_" + made.replace("+", "%2B") + "_arm64.deb"), GuestManifest.KWIN[0].url);
+        String url = GuestManifest.KWIN[0].urls.get(0);
+        assertTrue(url.endsWith("/libkwin6_" + made.replace("+", "%2B") + "_arm64.deb"), url);
         for (GuestManifest.Pin p : GuestManifest.KWIN) {
             assertTrue(p.sha256.matches("[0-9a-f]{64}") && p.size > 100_000, p.name);
             assertTrue(p.name.matches("[a-z0-9-]+_[0-9A-Za-z.+~-]+"), "apt 가 읽는 파일 이름: " + p.name);

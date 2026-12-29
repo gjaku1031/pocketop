@@ -19,7 +19,7 @@ final class KwinUpdate {
 
     /** 우분투의 KWin 꾸러미 판 앞에 늘 붙는 것. 파일 이름에는 넣지 않는다: 이름에 콜론이 있으면 apt 가 그 deb 를 말없이 건너뛴다 */
     private static final String EPOCH = "4:";
-    /** 지금 팩(ubuntu-r1-rc7)의 KWin ({@link #EPOCH} 를 뺀 것. 아래도 같다) */
+    /** rc7 부터 지금 팩(ubuntu-r1-rc9)까지의 KWin ({@link #EPOCH} 를 뺀 것. 아래도 같다) */
     static final String PACK = "6.6.7-0ubuntu0.1+droiddeck1";
     /** 상류의 고침을 얹은 libkwin6. tools/kwin-build/build.sh 의 판과 같다 (KwinUpdateTest 가 견준다) */
     static final String FIXED = PACK + "+pocketop1";
@@ -33,7 +33,7 @@ final class KwinUpdate {
         NO_DESKTOP,
         /** 이미 고친 것이다 */
         CURRENT,
-        /** 모르는 판이 섞였다 (사람이 올렸거나 팩이 바뀜): 손대지 않는다 */
+        /** 모르는 판이 섞였거나 (사람이 올렸거나 팩이 바뀜) 바꿀 것을 받을 곳이 없다: 손대지 않는다 */
         LEAVE,
         /** 바꾼다 */
         REPLACE,
@@ -76,7 +76,10 @@ final class KwinUpdate {
             DpkgStatus.Entry e = have.get(name(p));
             if (e == null || !known(e.version())) return Plan.LEAVE;
         }
-        if (!needed(have).isEmpty()) return Plan.REPLACE;
+        List<GuestManifest.Pin> needed = needed(have);
+        // 받을 곳이 없는 것(GuestManifest.KWIN)이 있으면 앱이 뜰 때마다 해 보고 실패를 알리지 않는다
+        for (GuestManifest.Pin p : needed) if (p.urls.isEmpty()) return Plan.LEAVE;
+        if (!needed.isEmpty()) return Plan.REPLACE;
         return cut ? Plan.HOLD : Plan.CURRENT;
     }
 

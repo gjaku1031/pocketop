@@ -46,12 +46,11 @@ guest-setup)
 desktop-install)
   for p in "${KWIN[@]}"; do deb "$p"; done; dpkg -i /debs/*.deb > /dev/null
   mapfile -t want < <(array EXTRA); for p in "${want[@]}"; do deb "$p"; done
-  # 받는 Mesa 는 같은 이름의 빈 꾸러미, 해시는 파일이 있으면 맞다고 한다
+  # 묶음에서 꺼내 둔 Mesa 는 같은 이름의 빈 꾸러미, 해시는 파일이 있으면 맞다고 한다 (꺼내기는 desktop_pack_test.py 가 본다)
   while IFS=_ read -r p v _; do deb "$p" "$v"; want+=("$p"); done < <(array MESA)
+  mkdir -p /var/cache/pocketop/debs; while read -r f _; do cp "/debs/$f" /var/cache/pocketop/debs/; done < <(array MESA)
   mkdir -p /fake /usr/local/share/pocketop/desktop-overlay; : > /usr/bin/startplasma-wayland
   # shellcheck disable=SC2016  # 가짜 명령의 글 그대로
-  printf '#!/bin/bash\nwhile [ "$1" != -o ]; do shift; done\ncp "/debs/${3##*/}" "$2"\n' > /fake/curl
-  # shellcheck disable=SC2016
   printf '#!/bin/bash\nread -r _ f; [ -e "$f" ]\n' > /fake/sha256sum
   printf '#!/bin/bash\n' | tee /usr/local/sbin/pocketop-removed-apps > /usr/local/sbin/pocketop-runpath-sync
   chmod +x /fake/* /usr/local/sbin/* ;;

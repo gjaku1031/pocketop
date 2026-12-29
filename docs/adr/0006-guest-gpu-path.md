@@ -11,5 +11,5 @@
 ## DD-Turnip 판
 - 판과 sha256 은 `GuestManifest.TURNIP` 한 곳에만 둔다. CI 의 `tools/ci/turnip-pin-check.py` 가 받아서 확인한다.
 - 드라이버는 판 이름 없는 `/usr/local/lib/dd-turnip/` 에 둔다. ICD 파일 이름 `ddturnip1_icd.json` 은 바꾸지 않는다. 못 찾으면 우분투의 freedreno 로 떨어진다.
-- 판을 올려도 이미 깐 게스트는 2단계(데스크탑)를 다시 돌려야 바뀐다.
+- 판을 올리면 이미 깐 게스트도 앱이 뜰 때 바꾼다 (`TurnipUpdate`). 그대로 두기로 한 판(`KEPT`, 지금은 1.8.0)이 깔려 있으면 2단계를 다시 돌려도 바꾸지 않는다. 1.9.0 은 새로 까는 폰만 받는다: 1.8.0 은 상류가 옮긴 곳에 파일이 없고, 1.9.0 은 아직 폰에서 재지 않았다.
 - 실제로 쓰는 판은 프로그램의 `/proc/<pid>/maps` 에서 `dd-turnip` 을 찾아 본다.

@@ -30,7 +30,7 @@ public final class GuestState {
     public final int wantedRev;
     /**
      * 데스크탑이 끝까지 설치됐으면 보여 줄 한 줄, 아니면 null. 이미 깐 게스트에 새 판 팩으로 다시 설치하면 KDE 는 처음 판에
-     * 머물고 Mesa 와 새 패키지만 바뀐다 (ADR-0024): 그때는 "ubuntu-r1-rc7-desktop (KDE ubuntu-r1-rc5-desktop 그대로, KWin …, Mesa …)".
+     * 머물고 Mesa 와 새 패키지만 바뀐다 (ADR-0024): 그때는 "ubuntu-r1-rc9-desktop (KDE ubuntu-r1-rc7-desktop 그대로, KWin …, Mesa …)".
      * 예전 표시(팩 이름 또는 날짜 한 줄)는 그대로
      */
     public final String desktop;

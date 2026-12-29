@@ -25,6 +25,8 @@ import java.util.List;
  * 고정값({@link GuestManifest.Pin})의 파일을 받는다: 이어받기 + sha256 확인.
  * 받는 중인 것은 "이름.part" 에 쌓고, 크기와 sha256 이 고정값과 같을 때만 제 이름으로 바꾼다 — 제 이름의 파일은 늘 확인된 것이다.
  * 끊기면 .part 뒤에 이어 받는다 (HTTP Range). 서버가 Range 를 무시하면(200) 처음부터 다시 받는다.
+ * 주소가 여럿이면 차례로 해 본다: 파일이 없다고 하면(404·410) 바로, 다른 실패와 다른 내용이면 할 만큼 해 보고 다음 것으로.
+ * 어느 주소든 내용이 같으므로 받던 .part 는 그대로 이어받는다.
  */
 public final class Fetch {
     private static final String TAG = "PocketopGuestInstall";
@@ -56,6 +58,11 @@ public final class Fetch {
     /** 다 받았는데 고정값과 다름: 받은 것은 지웠다. 글은 사용자 말 */
     public static final class Mismatch extends ShownFailure {
         Mismatch(String m) { super(m); }
+    }
+
+    /** 받는 곳에 그 파일이 없다: 다시 해도 같으므로 바로 다음 주소로 간다. 글은 사용자 말 */
+    static final class Gone extends ShownFailure {
+        Gone(String host, int code) { super(() -> Texts.get(R.string.fetch_gone, host, code)); }
     }
 
     /** 받기를 멈추라는 말이 왔는지 묻는 길 */
@@ -108,17 +115,36 @@ public final class Fetch {
         if (dir != null && !dir.isDirectory() && !dir.mkdirs()) throw new IOException("폴더를 만들지 못함: " + dir);
         File part = new File(dest.getPath() + PART);
         if (part.length() > pin.size) delete(part);   // 고정값보다 크면 다른 판의 찌꺼기다
+        if (pin.urls.isEmpty()) throw new IOException("받을 곳이 없음: " + pin.name);
+        for (int i = 0; ; i++) {
+            boolean last = i == pin.urls.size() - 1;
+            try {
+                from(pin, pin.urls.get(i), part, progress, stop, retryWaitMs);
+                break;
+            } catch (Cancelled | InterruptedIOException e) {
+                throw e;
+            } catch (IOException e) {
+                if (last) throw e;
+                Log.w(TAG, pin.name + ": " + (i + 1) + "번째 주소에서 받지 못해 다음 주소로", e);
+            }
+        }
+        if (!part.renameTo(dest)) throw new IOException("이름을 바꾸지 못함: " + dest);
+        if (progress != null) progress.at(pin.size, pin.size);
+    }
+
+    /** 한 주소에서 .part 를 끝까지 채우고 내용이 고정값과 같은지 본다 */
+    private static void from(GuestManifest.Pin pin, String url, File part, Progress progress, Stop stop, long retryWaitMs) throws IOException {
         int failures = 0;
         while (part.length() < pin.size) {
             if (stop != null && stop.stopped()) throw new Cancelled();
             long before = part.length();
             try {
-                once(pin, part, progress, stop);
+                once(pin, new URL(url), part, progress, stop);
             } catch (Cancelled e) {
                 throw e;
             } catch (IOException e) {
                 if (part.length() > before) failures = 0;
-                if (++failures > RETRIES) throw new ShownFailure(() -> Texts.get(R.string.fetch_failed, pin.name, FailureText.text(e)), e);
+                if (e instanceof Gone || ++failures > RETRIES) throw new ShownFailure(() -> Texts.get(R.string.fetch_failed, pin.name, FailureText.text(e)), e);
                 sleep(retryWaitMs * failures);
             }
         }
@@ -128,26 +154,26 @@ public final class Fetch {
             Log.w(TAG, "받은 파일이 고정값과 다름 (" + pin.name + "): sha256 " + got + ", 고정값 " + pin.sha256);
             throw new Mismatch(Texts.get(R.string.fetch_mismatch, pin.name));
         }
-        if (!part.renameTo(dest)) throw new IOException("이름을 바꾸지 못함: " + dest);
-        if (progress != null) progress.at(pin.size, pin.size);
     }
 
     /** 한 번 붙어서 받을 수 있는 만큼 .part 뒤에 붙인다 */
-    private static void once(GuestManifest.Pin pin, File part, Progress progress, Stop stop) throws IOException {
+    private static void once(GuestManifest.Pin pin, URL url, File part, Progress progress, Stop stop) throws IOException {
         long have = part.length();
-        HttpURLConnection c = (HttpURLConnection) new URL(pin.url).openConnection();
+        HttpURLConnection c = (HttpURLConnection) url.openConnection();
         try {
             c.setConnectTimeout(CONNECT_MS);
             c.setReadTimeout(READ_MS);
             c.setRequestProperty("User-Agent", "Pocketop");
             // gzip 으로 다시 싸서 주면 크기·Range 가 어긋난다
             c.setRequestProperty("Accept-Encoding", "identity");
-            if (have > 0) c.setRequestProperty("Range", "bytes=" + have + "-");
+            if (pin.head) c.setRequestProperty("Range", "bytes=" + have + "-" + (pin.size - 1));
+            else if (have > 0) c.setRequestProperty("Range", "bytes=" + have + "-");
             int code = c.getResponseCode();
             if (code == 416) {   // 범위가 맞지 않음: .part 가 서버 파일과 다르다
                 delete(part);
                 throw new ShownFailure(() -> Texts.get(R.string.fetch_range));
             }
+            if (code == 404 || code == 410) throw new Gone(url.getHost(), code);
             if (code != 200 && code != 206) throw new ShownFailure(() -> Texts.get(R.string.fetch_http, code));
             boolean append = code == 206;
             if (!append) have = 0;
@@ -155,8 +181,11 @@ public final class Fetch {
             long last = 0;
             try (InputStream in = c.getInputStream(); FileOutputStream out = new FileOutputStream(part, append)) {
                 int n;
-                while ((n = in.read(buf)) > 0) {
-                    if (have + n > pin.size) throw new ShownFailure(() -> Texts.get(R.string.fetch_too_big));
+                while (have < pin.size && (n = in.read(buf)) > 0) {
+                    if (have + n > pin.size) {
+                        if (!pin.head) throw new ShownFailure(() -> Texts.get(R.string.fetch_too_big));
+                        n = (int) (pin.size - have);   // Range 를 모르는 서버가 파일을 통째로 준다: 앞부분만 쓰고 끊는다
+                    }
                     out.write(buf, 0, n);
                     have += n;
                     long now = System.nanoTime();

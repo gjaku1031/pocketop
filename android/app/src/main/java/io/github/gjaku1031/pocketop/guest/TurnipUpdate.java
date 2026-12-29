@@ -16,6 +16,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.zip.ZipEntry;
@@ -25,6 +26,7 @@ import java.util.zip.ZipInputStream;
  * DD-Turnip 을 게스트에 넣는 일({@link #install}, 2단계와 갈아 끼우기가 같이 쓴다)과,
  * 이미 깔린 데스크톱의 것을 앱에 박힌 판({@link GuestManifest#TURNIP})으로 맞출지 정한다 (메인 결정 12-20).
  * 드라이버는 2단계에서만 깔려, 앱을 올려도 옛 판이 남는다. 판이 다르면 드라이버 zip(약 6 MB)만 받아 갈아 끼운다: 팩은 다시 받지 않는다.
+ * {@link #KEPT} 의 판이 깔려 있으면 판이 달라도 그대로 둔다.
  * 깔린 판은 설치가 라이선스 폴더에 함께 넣는 linux/meta.json 의 driverVersion 이다. 표시가 없으면 옛 판으로 본다.
  * 데스크톱이 도는 동안에는 갈아 끼우지 않는다 (다음에 앱이 뜰 때나 '우분투 갱신' 때 다시 본다).
  * 언제 받고 언제 넣는지는 {@link DriverAfterInstall} 이 한다. 여기는 폰 없이 시험한다 (TurnipUpdateTest, TurnipInstallTest)
@@ -41,13 +43,19 @@ final class TurnipUpdate {
     enum Plan {
         /** 데스크톱이 깔려 있지 않다: 드라이버는 2단계가 함께 넣는다 */
         NO_DESKTOP,
-        /** 깔린 판이 박힌 판과 같다 */
+        /** 깔린 판이 박힌 판과 같거나 그대로 두는 판이다 */
         CURRENT,
         /** 판이 다르지만 데스크톱이 돌고 있다: 다음에 */
         DESKTOP_RUNNING,
         /** 받아서 갈아 끼운다 */
         REPLACE
     }
+
+    /**
+     * 깔려 있으면 박힌 판으로 바꾸지 않는 판들. 1.9.0 은 새로 까는 폰만 받는다 (12-26 사용자가 미룸): 상류가 1.8.0 을 더는 주지 않아 박힌 판만 올랐다.
+     * 미룬 것을 풀 때 비운다
+     */
+    static final Set<String> KEPT = Set.of("DD-Turnip-v1.8.0");
 
     private static final Pattern VERSION = Pattern.compile("\"driverVersion\"\\s*:\\s*\"([^\"]+)\"");
 
@@ -75,9 +83,15 @@ final class TurnipUpdate {
      */
     static Plan plan(String installed, String wanted, boolean desktop, boolean running) {
         if (!desktop) return Plan.NO_DESKTOP;
-        if (wanted.equals(installed)) return Plan.CURRENT;
+        if (wanted.equals(installed) || kept(installed)) return Plan.CURRENT;
         return running ? Plan.DESKTOP_RUNNING : Plan.REPLACE;
     }
+
+    /**
+     * @param installed 깔린 판 ({@link #installed}), 모르면 null
+     * @return 박힌 판과 달라도 그대로 둔다
+     */
+    static boolean kept(String installed) { return installed != null && KEPT.contains(installed); }
 
     /** DD-Turnip 의 Vulkan ICD 파일: 원본은 저장소 guest/assets/turnip/ (assets 에 묶임), 게스트 안 자리는 아래 */
     static final String ICD_ASSET = "turnip/ddturnip1_icd.json", ICD = "usr/local/share/vulkan/icd.d/ddturnip1_icd.json";

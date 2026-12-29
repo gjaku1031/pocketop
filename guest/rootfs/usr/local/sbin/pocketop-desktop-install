@@ -1,5 +1,5 @@
 #!/bin/bash
-# Pocketop: 2단계 데스크탑(KDE Plasma) 마무리 (#230, ADR-0024). 앱이 데스크탑 팩(DroidDeck ubuntu-r1-rc7-desktop, GuestManifest.DESKTOP)을 받아
+# Pocketop: 2단계 데스크탑(KDE Plasma) 마무리 (#230, ADR-0024). 앱이 데스크탑 팩(DroidDeck ubuntu-r1-rc9-desktop, GuestManifest.DESKTOP)을 받아
 # rootfs 에 푼 뒤 이것을 돌린다. 여러 번 돌려도 된다 (끊겼으면 앱의 '데스크탑 설치'로 다시).
 # 앱이 푸는 규칙은 android 의 guest/DesktopPack.java: 이미 있는 파일은 덮지 않고, dpkg 상태·계정 파일은 /var/lib/pocketop/pack/ 에
 # 따로 꺼내 두며, Valve 자산은 풀지 않는다.
@@ -10,24 +10,24 @@ case ${POCKETOP_LANG:-} in ko*) ko=1 ;; *) ko='' ;; esac
 # 앱이 한국어로 돌리면 한 줄에 두 언어 (한국어 U+001F 영어): 앱이 폰의 설치 화면에는 한국어, 터미널(pocketop ubuntu …)에는 영어를 고른다 (GuestInstall.SEP)
 t() { if [ -n "$ko" ]; then printf '%s\037%s\n' "$1" "$2"; else printf '%s\n' "$2"; fi; }
 export DEBIAN_FRONTEND=noninteractive
-PACK_ID=${1:-unknown}
+PACK_ID=${1:-unknown} BUNDLE=${2:-}
 ASIDE=/var/lib/pocketop/pack
 DEBS=/var/cache/pocketop/debs
 say() { printf '== '; t "$@"; }
 # shellcheck source=/dev/null
 . "${0%/*}/../lib/pocketop/apt-wait.sh"   # WAIT, wait_apt
 
-# DroidDeck 이 다시 빌드한 Mesa (Droid-Deck/DroidDeck-Components 릴리스 ubuntu-r1-rc7 의 자산, 우분투 Mesa 26.0.8 + zink 수정).
-# 팩의 KWin·Chrome 이 zink 로 그릴 때 쓴다. Vulkan 드라이버는 따로 넣는 DD-Turnip 이라 mesa-vulkan-drivers 는 우분투 것 그대로.
-# rc6·rc7 판은 rc5 와 판 이름이 같지만 다시 빌드한 것: zink 가 쉬는 클라이언트가 놓은 메모리를 회수한다 (DroidDeck#3320 의
-# 0006 패치, libgallium 에 스레드 이름 zink_reclaim 이 있다, #17). rc6 과 rc7 의 Mesa deb 는 같은 파일이다.
-MESA_URL=https://github.com/Droid-Deck/DroidDeck-Components/releases/download/ubuntu-r1-rc7
+# DroidDeck 이 다시 빌드한 Mesa (우분투 Mesa 26.2.4 + zink 수정). 팩의 KWin·Chrome 이 zink 로 그릴 때 쓴다. Vulkan 드라이버는 따로 넣는
+# DD-Turnip 이라 mesa-vulkan-drivers 는 우분투 것 그대로. zink 수정: 쉬는 클라이언트가 놓은 메모리를 회수하고(DroidDeck#3320, libgallium 에
+# 스레드 이름 zink_reclaim 이 있다, #17) 몇 프레임마다 2 MB 씩 새던 것을 막는다(DroidDeck#3160).
+# rc9 부터 deb 를 따로 내지 않는다: 앱이 런타임 묶음의 앞부분(GuestManifest.DEBS)을 받아 둘째 인자로 주고, 여기서 var/lib/droiddeck/apt/ 의 것을 꺼낸다
+MESA_FROM=ubuntu-r1-rc9
 MESA=(
-  "libegl-mesa0_26.0.8-1ubuntu0.3+droiddeck1_arm64.deb 3dbb5907b6fccb8421a2d624ee8b54c6205e4daa71831702afac5ee0ffd4217f"
-  "libgbm1_26.0.8-1ubuntu0.3+droiddeck1_arm64.deb ea51c5c92b0c92c31ed505ddbf74fe14c60fe1d87ca3eec4b4d91ecede976560"
-  "libgl1-mesa-dri_26.0.8-1ubuntu0.3+droiddeck1_arm64.deb b0f0c142ad508e18d6615fe960dff99fcb9bbaa634b7cba5d8c1e398ca85e259"
-  "libglx-mesa0_26.0.8-1ubuntu0.3+droiddeck1_arm64.deb 96baf867d84c736d1cb9067e12ea473c6e8709d968fa464d0419dad5ed65ac57"
-  "mesa-libgallium_26.0.8-1ubuntu0.3+droiddeck1_arm64.deb 69ecdb8968bcc54aca93d175a79ae14e8155838527cff342154cc9a3185bafa5"
+  "libegl-mesa0_26.2.4-1ubuntu1~26.04.1+droiddeck1_arm64.deb 8c11aa0377d2894fde18000d32b8122b25effcc170eadfac7dc75cdf63447cd4"
+  "libgbm1_26.2.4-1ubuntu1~26.04.1+droiddeck1_arm64.deb 1cd281bca61935c4b9836df0330561a2d67626f03748219f19afa07ee0cf32d7"
+  "libgl1-mesa-dri_26.2.4-1ubuntu1~26.04.1+droiddeck1_arm64.deb 6763a3343fe9a247d827fd088268b946e02227c34d207cf64bfda04d149e5b7a"
+  "libglx-mesa0_26.2.4-1ubuntu1~26.04.1+droiddeck1_arm64.deb ece58220401521eb50210bc715905fb1108baf7b960b58d0c24f4a6da901db6a"
+  "mesa-libgallium_26.2.4-1ubuntu1~26.04.1+droiddeck1_arm64.deb 29cd94cbf5f7a47099376f5160af4e2bb343d1437e5312e3e394179cac171737"
 )
 # 팩에는 없고(DroidDeck 런타임에만 있던 것) Pocketop 데스크탑이 실행할 때 부르는 것: 소리(pulseaudio → /run/pocketop/audio.fifo),
 # dbus-launch, xdg-open·xdg-settings, 그림 문자 글꼴
@@ -96,16 +96,19 @@ fi
 say "2/6 Pocketop 기본 모양 (Breeze Dark)" "2/6 Pocketop default look (Breeze Dark)"
 cp -a /usr/local/share/pocketop/desktop-overlay/. /
 
-say "3/6 Mesa 받기" "3/6 Downloading Mesa"
+say "3/6 Mesa 꺼내기" "3/6 Unpacking Mesa"
 mkdir -p "$DEBS"
+# 묶음은 앞부분만 받은 것이라 zstd 는 끝에서 실패한다: 다 꺼냈는지는 아래 sha256 으로 본다
+if [ -n "$BUNDLE" ]; then
+  { zstd -dcq -- "$BUNDLE" || true; } 2>/dev/null | python3 /usr/local/lib/pocketop/desktop_pack.py take "$DEBS" "${MESA[@]%% *}" || true
+fi
 debs=()
 for entry in "${MESA[@]}"; do
   name=${entry%% *}; sha=${entry##* }
-  if ! echo "$sha  $DEBS/$name" | sha256sum -c - >/dev/null 2>&1; then
-    curl -fL --retry 5 --proto '=https' --proto-redir '=https' -o "$DEBS/$name.part" "$MESA_URL/$name"
-    echo "$sha  $DEBS/$name.part" | sha256sum -c - >/dev/null
-    mv "$DEBS/$name.part" "$DEBS/$name"
-  fi
+  echo "$sha  $DEBS/$name" | sha256sum -c - >/dev/null 2>&1 || {
+    t "Mesa 묶음에 파일이 없거나 다름: $name (앱의 ‘우분투 데스크톱 설치’로 다시 받기)" "Couldn’t get $name out of the Mesa bundle (run Install Ubuntu desktop in the app again)" >&2
+    exit 1
+  }
   debs+=("$DEBS/$name")
 done
 
@@ -120,8 +123,8 @@ update
 # apt 가 이제부터 까는 패키지의 한국어는 이 규칙으로 바로 남는다
 [ -z "$TRANSLATE" ] || printf '%s\n' 'path-include=/usr/share/locale/ko/LC_MESSAGES/*.mo' > "$LANG_RULE"
 # 먼저 깨진 의존성만 고친다 (apt 는 고칠 것이 남아 있으면 다른 패키지를 함께 받지 않는다). 그다음 Mesa 와 나머지.
-# 팩의 상태에는 런타임 패키지인 Mesa 가 없어, 여기서 우분투 저장소의 Mesa 가 먼저 깔린다. 우분투 판(resolute-updates 26.2.4)이
-# 우리 판(26.0.8+droiddeck1)보다 높으면 다음 줄은 내리기가 된다: --allow-downgrades 로 받은 deb 를 깐다.
+# 팩의 상태에는 런타임 패키지인 Mesa 가 없어, 여기서 우분투 저장소의 Mesa 가 먼저 깔린다. 우분투 판이 올라
+# 우리 판(26.2.4…+droiddeck1)보다 높으면 다음 줄은 내리기가 된다: --allow-downgrades 로 받은 deb 를 깐다.
 # hold 는 풀지 않고 --allow-change-held-packages 로 넘는다 (중간에 실패해도 hold 가 풀린 채 남지 않게)
 # 소리는 pulseaudio → /run/pocketop/audio.fifo 다. 팩은 PipeWire 소리 묶음(pipewire-audio·pipewire-alsa 는 pulseaudio 와 Conflicts,
 # pipewire-pulse 는 그 짝)을 깔린 것으로 적어 와서, 그대로 고치게 두면 apt 가 pipewire-pulse 를 채우고 pulseaudio 를 지운다
@@ -170,8 +173,8 @@ kde=$PACK_ID
 if [ -s "$MARK" ]; then
   if grep -q '^kde=' "$MARK"; then kde=$(sed -n 's/^kde=//p' "$MARK" | head -1); else kde=$(head -1 "$MARK"); fi
 fi
-printf 'pack=%s\nlook=ubuntu\nkde=%s\nkwin=%s\nmesa=%s\n' "$PACK_ID" "$kde" "$(dpkg-query -W -f='${Version}' kwin-wayland 2>/dev/null)" "${MESA_URL##*/}" > "$MARK.new"
+printf 'pack=%s\nlook=ubuntu\nkde=%s\nkwin=%s\nmesa=%s\n' "$PACK_ID" "$kde" "$(dpkg-query -W -f='${Version}' kwin-wayland 2>/dev/null)" "$MESA_FROM" > "$MARK.new"
 mv "$MARK.new" "$MARK"
 # 기본에 넣지 않은 것과 지운 앱을 적고 apt 가 다시 깔지 않게 막는다 (결정 104). 표시가 있어야 돈다
 /usr/local/sbin/pocketop-removed-apps sync
-say "끝: 데스크탑 $PACK_ID (KDE $kde, Mesa ${MESA_URL##*/})" "Done: desktop $PACK_ID (KDE $kde, Mesa ${MESA_URL##*/})"
+say "끝: 데스크탑 $PACK_ID (KDE $kde, Mesa $MESA_FROM)" "Done: desktop $PACK_ID (KDE $kde, Mesa $MESA_FROM)"
