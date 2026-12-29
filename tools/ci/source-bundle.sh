@@ -53,13 +53,14 @@ from_last_release() {   # <파일 이름> <놓을 파일>: 가장 새 안정판�
   tar -xzOf "$old" "$inside" > "$2"
 }
 
-get_git() {   # <이름[:폴더[,폴더…]]> <저장소> <commit> [얹을 commit…]
+get_git() {   # <이름[:폴더[,폴더…]]> <저장소> <commit> [얹을 commit…]. 저장소가 droiddeck 이면 주소는 fetch-droiddeck.sh 가 안다
   local dir=${1%%:*} sub='' url=$2 base=$3 c g=$work/git
   local -a subs=()
   case $1 in *:*) sub=${1#*:}; IFS=, read -ra subs <<< "$sub" ;; esac
   shift 3
-  rm -rf "$g"; git init -q "$g"
-  git -C "$g" fetch -q --depth 1 "$url" "$base"
+  rm -rf "$g"
+  if [ "$url" = droiddeck ]; then "$top/tools/guest-bin/fetch-droiddeck.sh" "$g" "$base"
+  else git init -q "$g"; git -C "$g" fetch -q --depth 1 "$url" "$base"; fi
   git -C "$g" checkout -q FETCH_HEAD
   for c in "$@"; do
     git -C "$g" fetch -q --depth 2 "$url" "$c"   # 부모까지 있어야 얹는다
@@ -87,7 +88,7 @@ bundle() {   # <commit> <출력>
     esac
   done < "$list"
   # 훅의 net.c·posix_shm.c 가 부르는 guest_dns.h·named_semaphores.h 도 (tools/hook-build/build-hook.sh)
-  get_git DroidDeck:tools/nativeguest,tools/linuxfs/preload/guest_dns.h,tools/linuxfs/preload/named_semaphores.h https://github.com/Droid-Deck/DroidDeck.git "$(cat "$top/tools/guest-bin/droiddeck-commit")"
+  get_git DroidDeck:tools/nativeguest,tools/linuxfs/preload/guest_dns.h,tools/linuxfs/preload/named_semaphores.h droiddeck "$(cat "$top/tools/guest-bin/droiddeck-commit")"
   cat > "$top/SOURCES.md" <<EOF
 # Pocketop 소스 묶음
 

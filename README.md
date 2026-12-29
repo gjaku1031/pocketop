@@ -141,7 +141,7 @@ Third-party code in this repository. Every file and asset, with versions and ope
 
 | Path | From | License |
 |---|---|---|
-| `android/app/src/main/cpp/waylandcomp/`, `android/app/src/main/cpp/shaders/`, `android/app/src/main/java/com/droiddeck/` | [DroidDeck](https://github.com/Droid-Deck/DroidDeck), modified | GPL-3.0. The shaders include code from AMD, NVIDIA (MIT) and Qualcomm (BSD-3-Clause), see `THIRD_PARTY_NOTICES.txt` in the folder |
+| `android/app/src/main/cpp/waylandcomp/`, `android/app/src/main/cpp/shaders/`, `android/app/src/main/java/com/droiddeck/` | [DroidDeck](https://gitlab.com/droiddeck/DroidDeck), modified | GPL-3.0. The shaders include code from AMD, NVIDIA (MIT) and Qualcomm (BSD-3-Clause), see `THIRD_PARTY_NOTICES.txt` in the folder |
 | `android/app/src/main/cpp/adrenotools/` | libadrenotools and linkernsbypass, via DroidDeck | BSD-2-Clause (`LICENSE` files in the folder) |
 | `android/app/src/main/jniLibs/`, `android/app/src/main/assets/graphics_driver/` | prebuilt libwayland-server, libffi and Turnip (Mesa), via DroidDeck | MIT (texts in [licenses/](licenses/)) |
 | `guest/libpocketopgpu/drm.c`, `guest/rootfs/etc/droiddeck/`, `guest/rootfs/usr/local/bin/sudo` and `pkexec`; `guest/assets/linux/pocketop-desktop.sh` is based on its desktop scripts | DroidDeck | GPL-3.0 |
@@ -153,6 +153,6 @@ Third-party code in this repository. Every file and asset, with versions and ope
 
 The app also packs OkHttp, Okio, Kotlin, AndroidX Annotation (Apache-2.0), Bouncy Castle (MIT-style) and JCodec (BSD-2-Clause).
 
-Downloaded by the phone during setup, not part of the APK: Ubuntu base (Canonical), the DroidDeck desktop pack with its Mesa build (Droid-Deck/DroidDeck-Components), and DD-Turnip (Droid-Deck/Drivers). URLs and checksums are in `GuestManifest.java` and `guest/rootfs/usr/local/sbin/pocketop-desktop-install`.
+Downloaded by the phone during setup, not part of the APK: Ubuntu base (Canonical), the DroidDeck desktop pack with its Mesa build ([droiddeck/DroidDeck-Components](https://gitlab.com/droiddeck/DroidDeck-Components)), and DD-Turnip ([droiddeck/Drivers](https://gitlab.com/droiddeck/Drivers)). URLs and checksums are in `GuestManifest.java`.
 
 Pocketop is not affiliated with DroidDeck or any of these projects, nor with Canonical, KDE, Google, Samsung, Anthropic or other companies named here. Their names belong to them. Thank you to everyone who made the parts it stands on.

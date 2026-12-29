@@ -2,7 +2,7 @@
 # 고친 libkwin6 deb 를 짓는다 (ADR-0084, UPSTREAM.md U-21): 우분투 KWin 소스 + DroidDeck 패치 + patches/ 의 상류 고침.
 # 우리 것은 patches/ 의 상류 커밋뿐이다 (KDE 저장소의 것 그대로. 저장소 규칙에 따라 머리에서 지은이의 메일 주소만 뺐다). 나머지는 데스크탑 팩에 든 KWin(+droiddeck1)을 지은 재료와 같다.
 #   우분투 소스     Launchpad 의 kwin 4:6.6.7-0ubuntu0.1 (.dsc 의 sha256 으로 고정하고, 나머지 둘의 해시는 .dsc 에 있다)
-#   DroidDeck 패치  팩 ubuntu-r1-rc7 을 지은 commit 의 tools/ubuntu/patches/kwin
+#   DroidDeck 패치  팩 ubuntu-r1-rc7 을 지은 commit 의 tools/ubuntu/patches/kwin (rc9 까지 같다)
 #   빌드 의존성     snapshot.ubuntu.com 의 그 팩이 지어진 때. 게스트의 Qt 와 어긋난 판에 묶이지 않게
 # 고친 코드는 libkwin.so 에만 들어가 libkwin6 만 내보낸다. 다른 KWin 꾸러미는 libkwin6 를 '이 판 이상' 으로만 기대므로 그대로 쓴다.
 # 소스 꾸러미(.dsc·.orig·.debian)도 같이 낸다: GPL 이 요구하는 대응 소스라 deb 와 같은 Release 에 올린다.
@@ -19,7 +19,7 @@ here=$(cd "$(dirname "$0")" && pwd)
 if [ "${1:-}" != --inside ]; then
   [ "$(uname -m)" = aarch64 ] || { echo "arm64 리눅스에서만 짓는다" >&2; exit 1; }
   out=$(realpath -m "${1:?출력 폴더}"); mkdir -p "$out"
-  exec docker run --rm --cpus "${JOBS:-2}" -e "JOBS=${JOBS:-2}" -e "OWNER=$(id -u):$(id -g)" -v "$here:/kwin-build:ro" -v "$out:/out" \
+  exec docker run --rm --cpus "${JOBS:-2}" -e "JOBS=${JOBS:-2}" -e "OWNER=$(id -u):$(id -g)" -v "$here:/kwin-build:ro" -v "$here/../guest-bin:/guest-bin:ro" -v "$out:/out" \
     "$IMAGE" nice -n 10 bash /kwin-build/build.sh --inside
 fi
 
@@ -48,8 +48,7 @@ for f in "kwin_${UPSTREAM%%-*}.orig.tar.xz" "kwin_$UPSTREAM.debian.tar.xz"; do
   awk -v f="$f" '/^Checksums-Sha256:/{on=1;next} /^[^ ]/{on=0} on && $3==f{print $1 "  " f}' "kwin_$UPSTREAM.dsc" | sha256sum -c -
 done
 dpkg-source --no-check -x "kwin_$UPSTREAM.dsc" kwin
-git init -q droiddeck
-git -C droiddeck fetch -q --depth 1 https://github.com/Droid-Deck/DroidDeck.git "$DROIDDECK"
+/guest-bin/fetch-droiddeck.sh droiddeck "$DROIDDECK"
 git -C droiddeck checkout -q FETCH_HEAD -- tools/ubuntu/patches/kwin
 
 cd kwin

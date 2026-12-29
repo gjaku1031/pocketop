@@ -1,5 +1,5 @@
 // Pocketop 이 고친 파일 (modified for Pocketop, 2026-11 ~ 2026-12). 고친 곳은 "Pocketop:" 주석, 목록은 docs/third-party.md
-// 원본: DroidDeck (https://github.com/Droid-Deck/DroidDeck), GPL-3.0
+// 원본: DroidDeck (https://gitlab.com/droiddeck/DroidDeck), GPL-3.0
 #define _POSIX_C_SOURCE 200809L
 #include "vk_present.h"
 #include "vk_loader.h"

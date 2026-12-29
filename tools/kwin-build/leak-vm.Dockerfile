@@ -2,11 +2,13 @@
 # 이미지 이름에 이 파일의 해시가 붙는다: 고치면 시험이 새로 만든다
 FROM ubuntu:26.04 AS guest
 ENV DEBIAN_FRONTEND=noninteractive
-# 데스크탑 팩(ubuntu-r1-rc7)과 같은 KWin. 재는 libkwin6 만 시험 때 갈아 끼운다
-ADD --checksum=sha256:e6256e044901978f485bb19b7b3389a0429dbd0b07e09636eef8e78123cb8fa5 https://github.com/Droid-Deck/DroidDeck-Components/releases/download/ubuntu-r1-rc7/kwin-common_6.6.7-0ubuntu0.1+droiddeck1_arm64.deb /debs/
-ADD --checksum=sha256:5c0664601c93ff75b4fa4696e4bca50681fdd577f2865a18c5f0ff5f7f2fdb55 https://github.com/Droid-Deck/DroidDeck-Components/releases/download/ubuntu-r1-rc7/kwin-data_6.6.7-0ubuntu0.1+droiddeck1_all.deb /debs/
-ADD --checksum=sha256:06f13f8cf1466d00411138d2995ae1974e2817d26d1cea3a3d3c5693c07df4e3 https://github.com/Droid-Deck/DroidDeck-Components/releases/download/ubuntu-r1-rc7/kwin-wayland_6.6.7-0ubuntu0.1+droiddeck1_arm64.deb /debs/
-ADD --checksum=sha256:9ce8312a619181ecede306a55388b270a647dcb79a350aa52a73b3cb919e753d https://github.com/Droid-Deck/DroidDeck-Components/releases/download/ubuntu-r1-rc7/libkwin6_6.6.7-0ubuntu0.1+droiddeck1_arm64.deb /debs/
+# 데스크탑 팩(ubuntu-r1-rc9)과 같은 KWin: DroidDeck 이 deb 를 따로 내지 않아 런타임 묶음의 앞부분에서 꺼낸다 (GuestManifest.DEBS 와 같은 것).
+# 앞부분뿐이라 zstd 는 끝에서 실패한다: 다 꺼냈는지는 ls 가 본다. 재는 libkwin6 만 시험 때 갈아 끼운다
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl zstd && mkdir /debs \
+ && curl -fsSL --retry 3 -r 0-67108863 -o /bundle https://gitlab.com/api/v4/projects/90847639/packages/generic/release-files/ubuntu-r1-rc9/ubuntu-r1-rc9.tar.zst \
+ && echo "124b7731a007334c5dbe51f2c8203d6cf0ea0c6819108393bccfd7bab747c762  /bundle" | sha256sum -c - \
+ && { zstd -dcq /bundle 2>/dev/null | tar -x -C /debs --strip-components=5 --wildcards './var/lib/droiddeck/apt/*kwin*' 2>/dev/null || true; } \
+ && rm /bundle /debs/kwin-dev_* && ls /debs/kwin-common_*.deb /debs/kwin-data_*.deb /debs/kwin-wayland_*.deb /debs/libkwin6_*.deb
 RUN apt-get update && apt-get install -y --no-install-recommends /debs/*.deb dbus-bin dbus-daemon python3 kmod mesa-libgallium libgl1-mesa-dri libegl-mesa0 \
       gcc libc6-dev pkgconf libwayland-dev libwayland-bin wayland-protocols libgbm-dev \
  && kernel=$(apt-cache depends linux-image-virtual | awk '/Depends: linux-image-[0-9]/ { print $2; exit }') \

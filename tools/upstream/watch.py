@@ -24,8 +24,16 @@ ROOT = os.path.normpath(os.path.join(HERE, "..", ".."))
 sys.path.insert(0, HERE)
 import ledger  # noqa: E402
 
+
+
+def droiddeck_url():
+    """DroidDeck 저장소의 첫째 주소 (tools/guest-bin/droiddeck-urls)"""
+    with open(os.path.join(ROOT, "tools/guest-bin/droiddeck-urls"), encoding="utf-8") as f:
+        return next(l.strip() for l in f if l.strip() and not l.startswith("#"))
+
+
 UPSTREAMS = {
-    "dd": {"name": "DroidDeck", "dir": "DroidDeck", "url": "https://github.com/Droid-Deck/DroidDeck.git",
+    "dd": {"name": "DroidDeck", "dir": "DroidDeck", "url": droiddeck_url(),
            "pin": "tools/guest-bin/droiddeck-commit", "prefix": "tools/nativeguest/",
            "scope": ["tools/nativeguest", "tools/linuxfs/preload/guest_dns.h", "tools/linuxfs/preload/named_semaphores.h"], "notes": None},
     "cortex": {"name": "Cortex", "dir": "cortex", "url": "https://github.com/ssfuisu/cortex.git",
@@ -53,6 +61,7 @@ def prepare(up, cache, fetch):
         os.makedirs(cache, exist_ok=True)
         subprocess.run(["git", "clone", "-q", "--filter=blob:none", "--no-checkout", up["url"], repo], check=True)
     elif fetch:
+        git(repo, "remote", "set-url", "origin", up["url"])   # 상류가 옮겨 갔으면 받아 둔 것의 주소도
         git(repo, "fetch", "-q", "origin")
     if git(repo, "cat-file", "-t", base, check=False).strip() != "commit":
         if fetch:

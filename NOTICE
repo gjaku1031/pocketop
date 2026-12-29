@@ -14,7 +14,7 @@ changed say so at the top of the file. The full list, with paths, versions and
 open questions, is in docs/third-party.md. License texts are next to the files
 or in licenses/.
 
-DroidDeck (https://github.com/Droid-Deck/DroidDeck) - GPL-3.0, modified
+DroidDeck (https://gitlab.com/droiddeck/DroidDeck) - GPL-3.0, modified
   The Wayland compositor, its Java bridge, the GPU helper for the guest, the
   child-process limit commands, the guest name service and some guest files. The guest hook built from
   DroidDeck's tools/nativeguest is under the Apache License 2.0 (licenses/Apache-2.0.txt); it also compiles

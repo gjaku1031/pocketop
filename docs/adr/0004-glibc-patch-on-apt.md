@@ -21,7 +21,7 @@
 apt 를 평소처럼 쓴다. 새 glibc 가 패치 규칙을 벗어나면 업그레이드가 멈추고 경고가 뜬다. 그때는 사람이 규칙을 고친다.
 
 ## 상류 방식과 견준 것 (2026-12-20)
-상류 DroidDeck 은 [#4030](https://github.com/Droid-Deck/DroidDeck/pull/4030)·#4034 에서 다른 길을 만들었다. 훅이 exec 마다 ld.so·libc 의 식별값(dev·ino·크기·mtime)을 `/etc/droiddeck/loader-patched` 와 견주고, 바뀌었으면 그 자리에서 다시 패치한다.
+상류 DroidDeck 은 [#4030](https://gitlab.com/droiddeck/DroidDeck/-/merge_requests/4030)·#4034 에서 다른 길을 만들었다. 훅이 exec 마다 ld.so·libc 의 식별값(dev·ino·크기·mtime)을 `/etc/droiddeck/loader-patched` 와 견주고, 바뀌었으면 그 자리에서 다시 패치한다.
 우리는 이것을 꺼 둔다(`tools/hook-build/patches/pocketop-glibc-repatch-off.patch`). 우분투 26.04 base 에서 libc6 를 apt 로 올리며 잰 것이다 (상류의 앱 필터 흉내 아래):
 - 보통 때는 차이가 없다. 두 패처가 만든 ld.so·libc 는 2.43-2ubuntu2.3·2.8 모두 바이트까지 같고, 두 길 다 올리기가 끝난다.
 - 규칙이 새 glibc 의 한 자리를 못 알아볼 때 갈린다. 상류에는 남은 자리 확인이 없다. 같은 뜻의 다른 명령어 하나로 그 경우를 흉내 냈다.

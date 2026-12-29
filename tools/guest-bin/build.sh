@@ -24,8 +24,7 @@ work=$(mktemp -d); trap 'rm -rf "$work"' EXIT
 dd=${1:-}
 if [ -z "$dd" ]; then
   dd=$work/DroidDeck
-  git init -q "$dd"
-  git -C "$dd" fetch -q --depth 1 https://github.com/Droid-Deck/DroidDeck.git "$commit"
+  "$here/fetch-droiddeck.sh" "$dd" "$commit"
   git -C "$dd" checkout -q FETCH_HEAD
 fi
 got=$(git -C "$dd" rev-parse HEAD)
