@@ -89,8 +89,9 @@ public final class MoonlightPage {
     public final FrameLayout view;
     /** 왼쪽 위의 서 있는 것 (상태 띠·PIN·'PC' 제목), 왼쪽의 PC 목록과 안내, 오른쪽 (화질·고른 PC 관리) */
     private final LinearLayout top, list, right;
-    /** 왼쪽 PC 목록만 굴리는 칸 (두 쪽일 때), 페이지 전체를 굴리는 칸 (한 쪽일 때), 오른쪽을 굴리는 칸 (두 쪽에서 넘칠 때만 굴러간다) */
-    private final ScrollView listScroll, whole, rightScroll;
+    /** 페이지 전체를 굴리는 칸 (한 쪽일 때) */
+    private final ScrollView whole;
+    private final Panes panes;
     /** 지금 두 쪽 배치인가 (null 이면 아직 놓지 않음) */
     private Boolean twoPanes;
     /** 스트림 상태가 바뀔 때 다시 그릴지 가르는 기억 (상태 + 글 + PIN + PC 수 + 고른 PC + 모니터 앱 + 화질 + 잡기) */
@@ -124,10 +125,12 @@ public final class MoonlightPage {
         top = SettingsView.column(act);
         list = SettingsView.column(act);
         right = SettingsView.column(act);
-        listScroll = scroller();
         whole = scroller();
-        rightScroll = scroller();
         view = new FrameLayout(act);
+        LinearLayout row = new LinearLayout(act), col = SettingsView.column(act);
+        row.setPadding(SIDE_PX, dp(4), SIDE_PX, dp(8));
+        col.setPadding(SIDE_PX, dp(4), SIDE_PX, dp(20));
+        panes = new Panes(view, row, SettingsView.column(act), scroller(), scroller(), whole, col, dp(PANE_GAP));
         // 너비가 두 쪽·한 쪽의 경계를 넘으면 배치를 갈아 끼운다 (잴 때 하면 안 되므로 다음 차례에)
         view.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
             if (r - l != or - ol) v.post(() -> arrange(v.getWidth()));
@@ -198,34 +201,77 @@ public final class MoonlightPage {
         boolean two = twoPanes(width, act.getResources().getDisplayMetrics().density);
         if (twoPanes != null && twoPanes == two) return;
         twoPanes = two;
-        for (View v : new View[]{top, list, right}) if (v.getParent() != null) ((android.view.ViewGroup) v.getParent()).removeView(v);
-        listScroll.removeAllViews();
-        whole.removeAllViews();
-        rightScroll.removeAllViews();
-        view.removeAllViews();
-        if (two) {
-            LinearLayout row = new LinearLayout(act);
-            row.setPadding(SIDE_PX, dp(4), SIDE_PX, dp(8));
-            LinearLayout leftPane = SettingsView.column(act);
-            leftPane.addView(top);
-            listScroll.addView(list);
-            leftPane.addView(listScroll, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
-            row.addView(leftPane, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f));
-            rightScroll.addView(right);
+        if (two) panes.two(top, list, right); else panes.one(top, list, right, wide(dp(12)));
+        if (shown != null) rebuild();   // 줄의 꼴(두 쪽은 한 줄 꼴)이 배치를 따른다
+    }
+
+    /**
+     * 두 배치의 칸. 칸은 한 번만 만들어 서로 붙여 두고, 배치가 바뀌면 내용(위·목록·오른쪽)만 옮긴다. 배치마다 바깥 칸을 새로 만들면
+     * 다시 쓰는 굴리는 칸이 버린 칸에 붙은 채 남아, 두 쪽으로 돌아올 때 "already has a parent" 로 앱이 죽었다
+     */
+    static final class Panes {
+        private final FrameLayout view;
+        private final LinearLayout row, left, col;
+        private final ScrollView listScroll, rightScroll, whole;
+
+        /**
+         * 칸들을 서로 붙인다. 페이지에는 아직 아무것도 놓지 않는다.
+         *
+         * @param view        페이지
+         * @param row         두 쪽을 나란히 놓는 칸
+         * @param left        왼쪽 쪽 (위는 서 있고 아래의 목록만 굴러간다)
+         * @param listScroll  왼쪽의 목록을 굴리는 칸
+         * @param rightScroll 오른쪽을 굴리는 칸 (넘칠 때만 굴러간다)
+         * @param whole       한 쪽일 때 페이지 전체를 굴리는 칸
+         * @param col         한 쪽일 때 셋을 위에서 아래로 놓는 칸
+         * @param gap         두 쪽 사이 (px)
+         */
+        Panes(FrameLayout view, LinearLayout row, LinearLayout left, ScrollView listScroll, ScrollView rightScroll, ScrollView whole, LinearLayout col, int gap) {
+            this.view = view;
+            this.row = row;
+            this.left = left;
+            this.listScroll = listScroll;
+            this.rightScroll = rightScroll;
+            this.whole = whole;
+            this.col = col;
+            left.addView(listScroll, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
+            row.addView(left, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f));
             LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f);
-            rp.setMarginStart(dp(PANE_GAP));
+            rp.setMarginStart(gap);
             row.addView(rightScroll, rp);
-            view.addView(row, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
-        } else {
-            LinearLayout col = SettingsView.column(act);
-            col.setPadding(SIDE_PX, dp(4), SIDE_PX, dp(20));
+            whole.addView(col);
+        }
+
+        /** 두 쪽: 왼쪽에 위와 목록, 오른쪽에 나머지 */
+        void two(View top, View list, View right) {
+            empty(top);
+            left.addView(top, 0);
+            listScroll.addView(list);
+            rightScroll.addView(right);
+            show(row);
+        }
+
+        /** 한 쪽: 위에서 아래로. rightAt 은 맨 아래 것의 자리 */
+        void one(View top, View list, View right, LinearLayout.LayoutParams rightAt) {
+            empty(top);
             col.addView(top);
             col.addView(list);
-            col.addView(right, wide(dp(12)));
-            whole.addView(col);
-            view.addView(whole, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+            col.addView(right, rightAt);
+            show(whole);
         }
-        if (shown != null) rebuild();   // 줄의 꼴(두 쪽은 한 줄 꼴)이 배치를 따른다
+
+        /** 내용만 뗀다. 칸끼리는 붙은 채로 둔다 */
+        private void empty(View top) {
+            left.removeView(top);
+            listScroll.removeAllViews();
+            rightScroll.removeAllViews();
+            col.removeAllViews();
+        }
+
+        private void show(View layout) {
+            view.removeAllViews();
+            view.addView(layout, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        }
     }
 
     private MoonlightStream stream() { return session.moonlight(); }
