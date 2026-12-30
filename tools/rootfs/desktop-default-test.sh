@@ -25,6 +25,8 @@ for c in kwriteconfig6 kreadconfig6 xdg-settings dbus-run-session xdg-open kstar
   printf '#!/bin/bash\necho "%s $*" >> "%s/calls"\n' "$c" "$t" > "$G/bin/$c"
 done
 printf '#!/bin/bash\nexit 0\n' > "$G/bin/ghostty"
+# 데스크탑의 프로그램이 물려받을 그리기 환경도 적는다
+echo "echo \"\$GALLIUM_DRIVER \${ZINK_DEBUG-없음}\" > '$t/drawing'" >> "$G/bin/dbus-run-session"
 chmod +x "$G/bin/"*
 UPD=$G/usr/share/plasma/shells/org.kde.plasma.desktop/contents/updates
 fresh() { # 깨끗한 게스트: 예전 앱이 남긴 갱신 스크립트 하나와 남의 스크립트 하나
@@ -61,6 +63,16 @@ eq "예전 손질 홈: 손질이 넣던 갱신 스크립트를 치우고 KDE 것
 fresh; printf 'pack=x\nkde=x\n' > "$G/var/lib/pocketop/desktop-installed"
 start "예전에 깐 데스크탑"
 eq "예전에 깐 데스크탑(표시에 look 이 없다)도 손질을 쓰지 않는다" 0 "$(tweaked)"
+
+# 그리기: zink 의 렌더 패스 추적을 끄고 (F-191, docs/UPSTREAM.md U-26), 사용자가 desktop-env 에 적은 값이 이긴다
+fresh; start "그리기"
+eq "zink 는 렌더 패스 추적 없이" "zink norp" "$(cat "$t/drawing")"
+mkdir -p "$t/home/.config/pocketop"; echo 'ZINK_DEBUG=rp' > "$t/home/.config/pocketop/desktop-env"
+start "desktop-env"
+eq "desktop-env 에 적은 값이 이긴다" "zink rp" "$(cat "$t/drawing")"
+fresh; mkdir -p "$t/home/.config/pocketop"; : > "$t/home/.config/pocketop/desktop-software"
+start "안전 모드"
+eq "안전 모드에는 주지 않는다" "llvmpipe 없음" "$(cat "$t/drawing")"
 
 # 바탕 터미널 치우기 (#188): 앱 0.5.0 까지가 설정에 남긴 것만 걷고 사람의 것은 둔다. 여기서만 kwriteconfig6 이 파일을 정말 고친다.
 # 지킴이·KWin 스크립트·자동 시작 파일은 앱이 pocketop-desktop 보다 먼저 치운다 (guest/assets/retired-files.list, RetiredFilesTest)

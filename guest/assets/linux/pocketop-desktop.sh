@@ -17,7 +17,8 @@ export VK_ICD_FILENAMES=$ICD MESA_DISK_CACHE_DATABASE=1
 for c in client client-rt; do mkdir -p /etc/pipewire/$c.conf.d && printf 'context.properties = {\n    module.rt = false\n}\n' > /etc/pipewire/$c.conf.d/droiddeck-rt.conf; done 2>/dev/null
 KWIN_GPU='export KWIN_COMPOSE=O2 MESA_LOADER_DRIVER_OVERRIDE=zink GALLIUM_DRIVER=zink LIBGL_KOPPER_DRI2=true KWIN_RENDER_NODES=/dev/dri/renderD128; unset LIBGL_ALWAYS_SOFTWARE QT_QUICK_BACKEND'
 if [ ! -e ~/.config/pocketop/desktop-software ]; then
-  export MESA_LOADER_DRIVER_OVERRIDE=zink GALLIUM_DRIVER=zink LIBGL_KOPPER_DRI2=true
+  # norp: Mesa 의 렌더 패스 추적이 어긋나 Chrome 의 아이콘이 흰 네모가 된다 (F-191, docs/UPSTREAM.md U-26). desktop-env 에 적은 값이 이긴다
+  export MESA_LOADER_DRIVER_OVERRIDE=zink GALLIUM_DRIVER=zink LIBGL_KOPPER_DRI2=true ZINK_DEBUG=norp
 else
   export QT_QUICK_BACKEND=software LIBGL_ALWAYS_SOFTWARE=1 GALLIUM_DRIVER=llvmpipe
 fi

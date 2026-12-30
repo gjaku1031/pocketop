@@ -121,7 +121,7 @@ import json, os, sys, time
 p, a = os.environ.get("WINEPREFIX", ""), sys.argv[1:]
 keys = ("WINEDEBUG", "WINEDLLOVERRIDES", "FEX_DISKCACHE", "FEX_DISKCACHEANONCACHING", "FEX_APP_CONFIG_LOCATION", "XDG_CURRENT_DESKTOP",
         "DISPLAY", "LC_ALL", "LIBGL_ALWAYS_SOFTWARE", "XKB_CONFIG_ROOT", "MIMALLOC_DISABLE_REDIRECT", "WINEQT_D3D_NO_VBLANK_THREAD", "GALLIUM_DRIVER",
-        "MESA_LOADER_DRIVER_OVERRIDE", "VK_ICD_FILENAMES")
+        "MESA_LOADER_DRIVER_OVERRIDE", "VK_ICD_FILENAMES", "ZINK_DEBUG")
 with open(os.environ["FAKE_LOG"], "a") as f:
     f.write(json.dumps({"args": a, "env": {k: os.environ.get(k) for k in keys}}) + "\n")
 if a[:1] == ["wineboot"]:
@@ -366,6 +366,12 @@ class Wrapper(unittest.TestCase):
         self.cpu("fp asimd sve")
         self.assertEqual(("1", "llvmpipe", None), self.drawing(LIBGL_ALWAYS_SOFTWARE="1", GALLIUM_DRIVER="llvmpipe"))
         self.assertEqual((None, "freedreno", "zink"), self.drawing(GALLIUM_DRIVER="freedreno"))
+
+    def test_zink_runs_without_renderpass_tracking_unless_told(self):
+        """zink 로 그리면 렌더 패스 추적을 끈다 (F-191). 폰 터미널에서 불러도 같고, 사람이나 데스크탑이 준 값은 그대로, CPU 로 그릴 때는 주지 않는다"""
+        for want, more in (("norp", {}), ("rp", {"ZINK_DEBUG": "rp"}), (None, {"LIBGL_ALWAYS_SOFTWARE": "1"})):
+            self.drawing(**more)
+            self.assertEqual(want, self.calls()[-1]["env"]["ZINK_DEBUG"], more)
 
     def test_cache_only_with_the_official_fex(self):
         """번역 캐시는 공식 FEX 일 때만 건다: Hangover 에 든 FEX(받지 못했을 때)나 표시가 없으면 걸지 않는다"""

@@ -121,6 +121,7 @@ def graphics(env):
         env.setdefault("MESA_LOADER_DRIVER_OVERRIDE", "zink")
         env.setdefault("GALLIUM_DRIVER", "zink")
         env.setdefault("LIBGL_KOPPER_DRI2", "true")
+        env.setdefault("ZINK_DEBUG", "norp")  # 렌더 패스 추적 끄기: 데스크탑과 같은 까닭 (F-191, docs/UPSTREAM.md U-26)
     if env.get("GALLIUM_DRIVER") == "llvmpipe" and not sve_usable():
         env["GALLIUM_DRIVER"] = "softpipe"
 
