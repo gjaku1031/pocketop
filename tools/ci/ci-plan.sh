@@ -17,10 +17,10 @@ set -euo pipefail
 
 # CI 의 세 층 (build.yml 머리): PR 은 빠른 층이라 APK 묶기·훅·KWin 시험을 돌지 않고, 손 실행(느린 층)과 main·태그(릴리스 층)가 돈다.
 
-# 네이티브를 컴파일해야 드러나는 것 (PR 의 android job 이 :app:mergeDebugNativeLibs 를 더한다): C/C++·JNI, 남의 코드, CMake 를 부르는 gradle 설정
+# 네이티브를 컴파일해야 드러나는 것 (PR 의 android job 이 :app:merge<판>DebugNativeLibs 를 더한다): C/C++·JNI, 남의 코드, CMake 를 부르는 gradle 설정
 native_path() {
   case $1 in
-    android/app/src/main/cpp/*|android/moonlight/src/main/jni/*|android/third_party/*) return 0 ;;
+    android/app/src/main/cpp/*|android/app/src/avf/cpp/*|android/moonlight/src/main/jni/*|android/third_party/*) return 0 ;;
     android/build.gradle|android/*/build.gradle|android/settings.gradle|android/gradle.properties|android/gradlew*|android/gradle/*) return 0 ;;
   esac
   return 1
@@ -115,6 +115,7 @@ selftest() (
   want "$(one $'tools/hook-build/patches/a.patch\ntools/guest-bin/build.sh\nguest/libpocketopgpu/drm.c')" 'full=false native=false ' '훅 (느린 층이 본다)'
   want "$(one $'guest/assets/linux/pocketop-kwin.sh\ntools/rootfs/plasma-container/Dockerfile')" 'full=false native=false ' 'KWin (느린 층이 본다)'
   want "$(one 'android/app/src/main/cpp/pocketoppace/clock.c')" 'full=false native=true ' '네이티브'
+  want "$(one 'android/app/src/avf/cpp/CMakeLists.txt')" 'full=false native=true ' 'avf 판의 네이티브'
   want "$(one 'android/app/src/main/cpp/CMakeLists.txt')" 'full=false native=true ' 'CMake'
   want "$(one 'android/moonlight/src/main/jni/moonlight-core/openssl/build.sh')" 'full=false native=true ' '문라이트 네이티브'
   want "$(one 'android/third_party/x/LICENSE')" 'full=false native=true ' '남의 코드'

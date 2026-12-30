@@ -10,12 +10,13 @@
 
 ```bash
 tools/guest-bin/build.sh                      # 게스트 훅 (리눅스)
-cd android && ./gradlew assembleDebug         # app/build/outputs/apk/debug/app-debug.apk
+cd android && ./gradlew assembleHookDebug     # app/build/outputs/apk/hook/debug/app-hook-debug.apk
 ```
 
 - 처음 빌드할 때 OpenSSL 의 소스(51 MB)를 받아 짓느라 몇 분이 더 걸린다. 이미 받은 파일이 있으면 `OPENSSL_TARBALL` 로 준다.
 - 게스트 훅을 먼저 만들지 않아도 APK 는 나온다. 다만 그 APK 로는 우분투를 설치할 수 없다.
-- 밖에 내는 것은 release 종류다. debug 와 다르게 도는 것이 있으면 `./gradlew assembleRelease` 로도 본다 ([ADR-0039](docs/adr/0039-two-channels-release-builds.md)).
+- 밖에 내는 것은 release 종류다. debug 와 다르게 도는 것이 있으면 `./gradlew assembleHookRelease` 로도 본다 ([ADR-0039](docs/adr/0039-two-channels-release-builds.md)).
+- 갈래가 둘이다: `Hook` 은 지금 내는 판, `Avf` 는 만드는 중인 판([설계](docs/avf/DESIGN.md)). avf 판은 `./gradlew assembleAvfDebug`, 단위 시험은 `tools/dev/unit-test.sh --avf`.
 - 직접 빌드한 APK 는 그 기계의 debug 키로 서명된다. 공식 빌드 위에 덮어 깔리지 않으니 먼저 지워야 하고, 지우면 우분투 데이터도 사라진다.
 
 ## 시험
@@ -23,7 +24,7 @@ cd android && ./gradlew assembleDebug         # app/build/outputs/apk/debug/app-
 ```bash
 tools/dev/unit-test.sh                        # 단위 시험 전체
 tools/dev/unit-test.sh --tests '*KeyRoute*'   # 일부만
-cd android && ./gradlew lint                  # lint-baseline.xml 밖의 경고가 있으면 실패
+cd android && ./gradlew lintHookDebug         # lint-baseline.xml 밖의 경고가 있으면 실패
 ```
 
 셸·파이썬·네이티브 검사의 명령은 [build.yml](.github/workflows/build.yml) 에 있는 그대로 돌리면 된다.
