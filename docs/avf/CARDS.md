@@ -1,0 +1,118 @@
+# AVF 판의 카드 표
+
+[설계](DESIGN.md)를 워커 여럿이 나눠 만드는 표다. 2026-12-31.
+
+## 규칙
+
+- 브랜치 `avf` 에서 카드마다 가지를 따고 `avf` 로 모은다. 지금 판의 고침(`main`, 판 브랜치)은 판이 나올 때마다 `avf` 로 머지한다. PR 로 `main` 에 들이는 것은 매일 쓸 수 있게 된 뒤다.
+- 표의 폴더는 그 카드만 고친다. 앱의 자바 파일 이름은 패키지부터 적었다(`src/avf` 면 그 아래 같은 패키지).
+- 여럿이 만질 수밖에 없는 파일은 이렇게 피한다.
+  - `EngineParts` 와 avf 의 빈 구현은 `avf-seam` 이 기능마다 파일 하나로 모두 만들어 둔다("아직 없음" 이라고 답한다). 뒤 카드는 자기 파일만 채운다. 명령도 카드마다 자기 파일에 선언한다.
+  - `android/app/build.gradle` 은 `avf-seam` 만 고친다. 산출물 자리(`src/avf/assets/vm`, `src/avf/jniLibs`, `src/avf/cpp`)를 미리 이어 둔다.
+  - `GuiService` 의 소리, 클립보드, 글자 코드는 `avf-screen` 이 빈 클래스 `DesktopSound`, `DesktopClip`, `DesktopText` 로 넘긴다.
+  - 화면 글은 `src/avf/res/values*/strings_<카드>.xml`. 게스트의 세션 쪽은 `vm/session/<기능>/` 폴더 하나씩이고, `avf-system` 이 있는 폴더를 모두 담는다.
+  - 커널 설정은 `avf-kit` 이 뒤 카드의 것(9P, uinput, v4l2loopback, TUN, 컨테이너)까지 한 번에 켠다.
+  - `docs/COMMANDS.md` 는 만드는 파일이라 머지할 때 다시 만든다. `docs/FEATURES.md`, `docs/third-party.md`, `NOTICE` 는 자기 줄만 더한다.
+- 크기는 새로 쓰거나 고치는 줄의 짐작이다: 작음 500 아래, 보통 1,500 아래, 큼 그 위.
+
+## 0.7.2 에 넣을 것 (avf 와 따로)
+
+| 카드 | 목표 | 고치는 곳 | 폰 없이 시험 | 크기 · effort |
+|---|---|---|---|---|
+| `backup-guest-json` | 백업에 우분투의 판과 직접 깐 패키지 목록을 더한다 | `backup/Backup.java`, `backup/BackupEntries.java` | 단위 시험: 새 백업을 옛 규칙으로 읽기 | 작음 · medium |
+
+## 물결 1: 서로 기대지 않는다
+
+| 카드 | 목표 | 고치는 곳 | 폰 없이 시험 | S26 에서 볼 것 | 크기 · effort |
+|---|---|---|---|---|---|
+| `avf-seam` | 한 저장소에서 두 판이 지어지고, 지금 판은 그대로 돈다 | `android/app/build.gradle`, `guest/` 와 그것을 부르는 곳, `gui/` 의 Binder 코드, `src/hook`·`src/avf` 새로, `src/main` 을 박은 검사 도구, `docs/layers.md`. `pacesetter/` 는 빼고 | 단위 시험, 지금 판의 CI 전부, avf 판이 지어지고 에뮬레이터에서 첫 화면이 뜸 | 없음 | 큼 · high |
+| `avf-relay` | 게스트의 데몬과 규약 문서, 앱이 쓸 자바 쪽 규약 | 새 폴더 `vm/relay/`, `docs/avf/PROTOCOL.md`, 새 패키지 `src/avf` 의 `relay/` | 리눅스에서 TCP 로 띄워 pty 크기·신호·끊김·동시 연결 64개. 자바 쪽은 같은 바이트 본보기로 | 없음 (뒤 카드에서) | 큼 · high |
+| `avf-kit` | 시제품의 커널, 모듈, Venus 를 이 저장소에서 다시 짓는다 | 새 폴더 `vm/kernel/`, `vm/module/`, `vm/venus/`, 짓는 워크플로 | `venus/test-qemu.sh`, HAFT 끔과 `wzr` 고침이 든 것을 산출물에서 검사 | 시제품과 같은 결과(실패 0, 빠르기) | 보통 · high |
+| `avf-adb` | 우분투 없이 앱이 스스로 무선 디버깅에 짝짓고 셸을 부른다 | `pacesetter/` 전체, 새 폴더 `tools/adb-build/`, ADR 한 장 | 단위 시험, 에뮬레이터의 adbd 에 붙기 | 짝짓기, `pm grant` 셋, 폰을 다시 켠 뒤 다시 붙기 | 보통 · medium |
+
+- `avf-adb` 를 먼저 머지한다. `GuestAdb.java` 를 `src/hook` 으로 옮기는 커밋 하나는 그 뒤에 `avf-seam` 이 한다. 두 카드가 만나는 곳은 이 파일뿐이다.
+- `backup-guest-json` 은 작으니 먼저 끝내 `avf` 로 머지한다. `avf-seam` 이 `backup/` 도 만지기 때문이다.
+- `avf-kit` 은 시제품 저장소가 조용해진 커밋에서 뜬다. 그 전에는 짓는 틀부터 만든다.
+
+## 물결 2: VM 이 켜지고 화면이 나온다
+
+| 카드 | 목표 | 고치는 곳 | 기대는 카드 | 폰 없이 시험 | S26 에서 볼 것 | 크기 · effort |
+|---|---|---|---|---|---|---|
+| `avf-vm` | `VmService` 와 `pocketop vm start·stop·status·log` | 새 패키지 `src/avf` 의 `vm/`, `src/avf/AndroidManifest.xml` | seam, relay, kit | 숨은 API 를 가짜로 갈아 켜기·끄기·죽음의 차례, 시험대의 TCP 구현 | 켜기, 정상 끄기, 네트워크, 코어 수, 앱을 죽인 뒤 | 큼 · high |
+| `avf-system` | 빈 디스크에서 데스크탑까지 스스로 깔리는 게스트 | 새 폴더 `vm/system/`(initrd, 설치, 유닛, 패키지 목록) | relay, kit | QEMU 에서 처음부터 끝까지, 가운데에 전원 끊기, 이어서 깔기 | 걸린 시간, 디스크 빠르기 | 큼 · high |
+| `avf-screen` | 모니터에 KDE 가 나오고 마우스·키보드가 된다 | `src/avf` 의 `gui/`, `src/avf/cpp/` | seam, kit, vm | 입력 기록의 단위 시험, QEMU 의 화면 시험 | 1440p 60 과 120Hz, 놓친 박자, 커서의 늦음, 렌더러만 죽이기 | 큼 · xhigh |
+| `avf-bench` | 폰 없는 시험대 | 새 폴더 `tools/avf-bench/`, 자기 워크플로 파일 하나 | seam, relay | 그 자체 | 없음 | 보통 · medium |
+
+- `avf-screen` 은 `avf-vm` 을 기다리지 않고 시제품의 VM 코드로 시작하고, 끝에 `VmService` 로 바꾼다.
+- `avf-bench` 는 보통 우분투 이미지에 relay 만 얹어 시작하고, `avf-system` 이 되면 그 이미지로 바꾼다.
+
+## 물결 3: 써 보기 시작
+
+모두 `avf-vm`, `avf-system` 에 기댄다. 서로는 기대지 않는다.
+
+| 카드 | 목표 | 고치는 곳 | 폰 없이 시험 | S26 에서 볼 것 | 크기 · effort |
+|---|---|---|---|---|---|
+| `avf-setup` | 가이드가 권한부터 데스크탑까지 이끈다 | `setup/`, `src/avf` 의 `guest/`(`UbuntuSetup`), `screen/settings/UbuntuInfo.java`. adb 에도 기댄다 | 걸음의 차례를 단위 시험으로, 시험대에서 설치 | 새 폰에서 처음부터, 권한을 거둔 뒤 | 보통 · medium |
+| `avf-terminal` | 터미널, 명령, 주소 열기, 즐겨찾기 | `terminal/`, `command/`, `web/`, `favourite/` | 시험대: `nvim`, `tmux`, 크기 바꾸기, `pocketop …` 을 게스트에서 | 글자를 칠 때 늦음 | 보통 · medium |
+| `avf-sound` | 소리, 마이크, 음량 | `media/`, `DesktopSound`, `vm/session/sound/` | 시험대: 사인파를 보내 끊김 세기 | 영상과 소리 맞음, 블루투스, 마이크 | 보통 · medium |
+| `avf-clip-ime` | 폰과 우분투의 클립보드(그림도), 한글, 자판 배열 | `clip/`, `shellinput/`, `DesktopClip`, `DesktopText`, `vm/session/clip/`, `vm/session/ime/` | QEMU 의 KWin 에서 글자 넣기, 규약 시험 | Chrome 과 터미널에서 한글, 하드웨어 자판 | 보통 · high |
+| `avf-files` | 폰의 파일이 `/mnt/phone` 에 보인다 | 새 패키지 `src/avf` 의 `ninep/`, `phonefiles/` | 리눅스 커널의 9P 로 붙여 복사, 이름 바꾸기, 큰 파일, 폴더 밖 나가기 막기 | 빠르기, 사진 폴더 | 보통 · high |
+| `avf-net` | 포트 넘기기, 원격 접속 | `remote/`, 새 패키지 `src/avf` 의 `net/` | 시험대: 폰 쪽 `localhost` 와 밖에서 `ssh` | 와이파이·모바일 바꿀 때, 폰의 VPN 이 걸리는지 | 보통 · medium |
+
+## 물결 4: 옮겨 와서 하루를 난다
+
+| 카드 | 목표 | 고치는 곳 | 기대는 카드 | 폰 없이 시험 | S26 에서 볼 것 | 크기 · effort |
+|---|---|---|---|---|---|---|
+| `avf-meet` | 화상회의: 카메라와 화면 공유 | `camera/`, `vm/session/camera/` | screen, sound | QEMU 에서 v4l2loopback 에 그림 넣기 | Chrome 회의 30분, 화면 공유, 열 | 보통 · medium |
+| `avf-import` | 지금 판의 백업에서 옮겨 오고, 새 백업을 뜬다 | `backup/`, `src/avf` 의 `backup/` | setup, terminal, `backup-guest-json` | 지어낸 백업으로 시험대에서 | 진짜 백업 하나, 걸린 시간 | 보통 · high |
+| `avf-keep` | 화면을 꺼도, 8시간, 갑자기 꺼진 뒤에도 | `session/`, `src/avf` 의 `vm/`(`avf-vm` 뒤에 넘겨받음) | vm, screen | 표시 파일, 재부팅 세기, 시계 맞추기의 단위 시험 | 화면 끄고 1시간, 하루, 강제로 끄기, 배터리 | 보통 · high |
+| `avf-only` | 데스크탑 전용 모드 | 새 패키지 `src/avf` 의 `only/`, 셸 지킴이 | adb, vm | 에뮬레이터에서 끄고, 앱을 죽이고, 되돌아오는지 | 되는 가장 큰 메모리, 다시 뜨는 앱, 되돌린 뒤 알림 | 보통 · high |
+| `avf-release` | 서명한 APK, 소스 묶음, 갱신 | `.github/workflows/`, `update/`, `docs/third-party.md` 정리 | kit, seam | 소스 묶음으로 커널을 다시 짓기 | 덮어 깔아도 우분투와 권한이 남는지 | 보통 · medium |
+
+게임 스트리밍은 우분투와 상관없는 앱 쪽 기능이라 카드가 없다. `avf-screen` 뒤에 S26 에서 한 번 본다.
+
+**━━━ 여기까지면 매일 쓸 수 있다 ━━━**
+
+끝의 기준: Chrome(탭 여럿, 영상, 화면 공유), 화상회의, 한글, 클립보드, 터미널·`nvim`·`ssh`, 폰 파일, 게임 스트리밍, 백업에서 옮겨 오기, 모니터와 마우스·키보드, 화면 끄기, 8시간, 갑자기 꺼진 뒤 다시 켜기, 명령줄을 S26 실물로 하나씩 확인한다.
+
+## 선 뒤
+
+| 카드 | 목표 | 크기 |
+|---|---|---|
+| `avf-small` | 사용량, 보고, 머리줄처럼 게스트를 조금씩 읽는 남은 화면 | 보통 |
+| `avf-cursor` | 커서를 따로 그려 마우스의 늦음을 줄인다. 1440p 120Hz 에서 커서가 무거우면 선 앞으로 당긴다 | 보통 |
+| `avf-late-mem` | VM 을 켠 채 메모리를 늘린다 | 보통 |
+| `avf-second-screen` | 폰 화면을 둘째 모니터로 | 보통 |
+| `avf-video` | 영상 하드웨어 해독 | 큼 |
+| USB, Wine | 따로 정한다 | |
+
+## 폰 없이 도는 시험대
+
+**된다. 화면만 빼고.** 안드로이드 에뮬레이터의 앱과 QEMU 의 게스트를 잇는다.
+
+- relay 는 시험용으로 TCP 에서도 듣는다(정식 initrd 에는 그 선택이 없다). QEMU 가 그 포트를 호스트에 열고, 앱은 에뮬레이터가 호스트를 뜻하는 주소로 건다. 앱에서 바뀌는 것은 `dial(포트)` 의 구현 하나다.
+- 볼 수 있는 것: 설치, 터미널, 명령, 파일, 클립보드, 한글, 소리의 바이트, 포트 넘기기, 백업, 갑자기 끊김.
+- 볼 수 없는 것:
+  - **GPU 와 화면**: 앱과 VM 이 같은 메모리를 나눠야 하는데 에뮬레이터와 QEMU 는 서로 다른 기계다. 게스트 쪽은 시제품처럼 QEMU 와 리눅스용 렌더러로 따로 본다.
+  - **AVF 호출**: 에뮬레이터에 우리가 쓸 비보호 VM 이 없다 [추론]. 가짜로 차례만 본다. Cuttlefish 는 비보호 VM 을 지원한다고 AOSP 문서에 있지만 AOSP 를 통째로 지어야 해서 하지 않는다.
+  - 메모리, 열, 잠자기, 빠르기, 삼성만의 동작.
+- 필요한 것: KVM 이 되는 x86 기계. 지금 쓰는 빌드 PC 에 KVM 과 vsock 장치가 있는 것을 확인했다. 에뮬레이터와 QEMU 는 깔아야 한다. 게스트는 x86 우분투로 돌려 빠르게 하고, arm64 는 `avf-kit` 의 QEMU 시험이 맡는다. 앱의 arm64 라이브러리는 에뮬레이터의 번역으로 돈다 [추론].
+
+## S26 에서 볼 것
+
+카드의 칸에 없는, 먼저 풀 것만 모았다. 위일수록 먼저다.
+
+| # | 볼 것 | 어디서 | 안 되면 |
+|---|---|---|---|
+| 1 | 게스트가 메모리를 3 → 4 → 6 → 8GB 만졌을 때 폰이 버티는지 | 메인이 정한 폰 (빈 메모리는 재는 중) | 되는 크기까지만 쓴다. 3GB 도 안 되면 멈추고 다시 본다 |
+| 2 | KWin 과 Plasma 가 폰 GPU 로 나오는지, Chrome 의 빠르기 | 빌린 폰, 시제품으로 | `avf-screen` 을 시작하기 전에 막힌 곳부터 |
+| 3 | 우리 앱의 VM 에 네트워크가 있는지, 폰의 VPN 이 걸리는지 | 빌린 폰 | 앱이 TCP·UDP 를 넘긴다. `avf-net` 이 커진다 |
+| 4 | `targetSdk` 28 로 지은 시제품도 VM 을 띄우는지 | 빌린 폰, 5분 | 36 으로 올리고 `avf-target36` 카드를 물결 2 에 더한다 |
+| 5 | 모니터 1440p 120Hz | **실물만** | 60Hz 로 쓰면서 푼다 |
+| 6 | 화면을 끈 채 VM 이 가는지, 하루의 배터리 | **실물만** | `avf-keep` 에서 깨워 두는 조건을 넓힌다 |
+| 7 | 메모리 한도가 켜진 채 팔리는지 | 실물 | 켤 때마다 adb 로 푼다 |
+
+## 사용자에게 물을 것
+
+1. **전용 모드에서 메신저를 꺼도 되는지.** 끄면 그동안 알림이 오지 않고, 되돌린 뒤에도 앱을 한 번 열어야 올 수 있다. 답이 없으면 처음 켤 때 고르게 하고, 메신저는 남기는 쪽으로 둔다.
+2. **S26 실물과 모니터를 언제 쓸 수 있는지.** 위 5와 6은 빌린 폰으로 볼 수 없다. `avf-screen` 이 끝나기 전이면 된다.
