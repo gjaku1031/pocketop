@@ -16,6 +16,8 @@ final class VmWire {
     static final int WINDOW = IBinder.FIRST_CALL_TRANSACTION + 3;
     /** 켜라는 말을 거절하기 시작하거나 그만둔다 (그럴지, 바란 쪽의 Binder). 바란 쪽이 죽으면 스스로 그만둔다 */
     static final int HOLD = IBinder.FIRST_CALL_TRANSACTION + 4;
+    /** 모니터가 없어도 폰을 깨워 둘지 (그럴지). 말하지 않으면 깨워 둔다 */
+    static final int AWAKE = IBinder.FIRST_CALL_TRANSACTION + 5;
     /** 듣는 쪽이 받는 것: 새 상태 */
     static final int CHANGED = IBinder.FIRST_CALL_TRANSACTION;
     /** 듣는 쪽이 받는 것: 우분투의 사건 (몇 번째로 켠 것인지, 이름, JSON). 같은 켜짐의 {@link #CHANGED} 뒤에 온다 */
@@ -44,8 +46,7 @@ final class VmWire {
 
     static void write(Parcel p, VmStatus s) {
         p.writeString(s.state().name());
-        p.writeString(s.why() == null ? null : s.why().kind().name());
-        p.writeStringArray(s.why() == null ? null : s.why().args());
+        write(p, s.why());
         p.writeInt(s.memMb());
         p.writeInt(s.cpus());
         p.writeInt(s.network() ? 1 : 0);
@@ -53,14 +54,24 @@ final class VmWire {
         p.writeInt(s.limitMb());
         p.writeLong(s.run());
         p.writeString(s.ubuntu().name());
+        write(p, s.before());
+        p.writeInt(s.lessMb());
+        p.writeString(s.disk().name());
+    }
+
+    private static void write(Parcel p, VmWhy why) {
+        p.writeString(why == null ? null : why.kind().name());
+        p.writeStringArray(why == null ? null : why.args());
+    }
+
+    private static VmWhy why(Parcel p) {
+        String kind = p.readString();
+        String[] args = p.createStringArray();
+        return kind == null ? null : new VmWhy(VmWhy.Kind.valueOf(kind), args);
     }
 
     static VmStatus read(Parcel p) {
-        VmClient.State state = VmClient.State.valueOf(p.readString());
-        String kind = p.readString();
-        String[] args = p.createStringArray();
-        VmWhy why = kind == null ? null : new VmWhy(VmWhy.Kind.valueOf(kind), args);
-        return new VmStatus(state, why, p.readInt(), p.readInt(), p.readInt() != 0, p.readInt() != 0, p.readInt(), p.readLong(),
-                VmClient.Ubuntu.valueOf(p.readString()));
+        return new VmStatus(VmClient.State.valueOf(p.readString()), why(p), p.readInt(), p.readInt(), p.readInt() != 0, p.readInt() != 0, p.readInt(), p.readLong(),
+                VmClient.Ubuntu.valueOf(p.readString()), why(p), p.readInt(), VmStatus.Disk.valueOf(p.readString()));
     }
 }

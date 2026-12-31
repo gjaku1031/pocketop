@@ -47,7 +47,7 @@ public class PocketopService extends Service {
 
     /** 사용자가 앱의 화면을 열었다 */
     static void opened(Context c) {
-        keepAwake(c).opened();
+        keepAwake(c, false).opened();
         start(c);
     }
 
@@ -72,7 +72,7 @@ public class PocketopService extends Service {
      * @param c 아무 Context
      */
     public static void refreshForeground(Context c) {
-        keepAwake(c).opened();
+        keepAwake(c, false).opened();
         mediaOpening(c);
     }
 
@@ -231,12 +231,11 @@ public class PocketopService extends Service {
         return t;
     }
 
-    private static KeepAwake keepAwake(Context c) {
+    /** @param setting 앱이 지킬 설정 ({@link KeepAwake.Port#setting}) */
+    private static KeepAwake keepAwake(Context c, boolean setting) {
         android.content.SharedPreferences opened = c.getSharedPreferences("pocketop-opened", Context.MODE_PRIVATE);
         return new KeepAwake(new KeepAwake.Port() {
-            @Override public boolean setting() {
-                return "on".equals(new io.github.gjaku1031.pocketop.settings.PocketopSettings(c).getString(io.github.gjaku1031.pocketop.settings.PocketopSettings.KEEP_AWAKE));
-            }
+            @Override public boolean setting() { return setting; }
             @Override public boolean busy() { return GuestWork.PROCESS.now() != null; }
             @Override public String life() {
                 try {
@@ -252,7 +251,8 @@ public class PocketopService extends Service {
     /** wake lock 을 지금 상태에 맞춘다. 메인 스레드 */
     private void applyAwake() {
         if (!running) return;
-        boolean on = keepAwake(this).wanted();
+        boolean setting = "on".equals(new io.github.gjaku1031.pocketop.settings.PocketopSettings(this).getString(io.github.gjaku1031.pocketop.settings.PocketopSettings.KEEP_AWAKE));
+        boolean on = keepAwake(this, EngineParts.keepAwake(getApplicationContext(), setting)).wanted();
         if (on && wake == null) {
             wake = getSystemService(PowerManager.class).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "pocketop:session");
             wake.acquire();

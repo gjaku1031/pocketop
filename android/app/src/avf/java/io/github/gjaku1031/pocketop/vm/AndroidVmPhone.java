@@ -54,6 +54,7 @@ final class AndroidVmPhone implements VmPhone {
         if (!app.getPackageManager().hasSystemFeature(FEATURE)) return VmWhy.of(VmWhy.Kind.UNSUPPORTED);
         for (String p : VmFacts.PERMISSIONS)
             if (app.checkSelfPermission(p) != PackageManager.PERMISSION_GRANTED) return VmWhy.of(VmWhy.Kind.PERMISSION);
+        if (OtherPocketop.on()) return VmWhy.of(VmWhy.Kind.OTHER_APP);
         try {
             return avf.supported() ? null : VmWhy.of(VmWhy.Kind.UNSUPPORTED);
         } catch (IOException e) {

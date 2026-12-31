@@ -150,7 +150,8 @@ public final class VmClient implements RelayDialer, VmDesk.Remote {
                 was = last;
             }
             Log.w(TAG, "가상 머신을 쥔 프로세스가 죽음");
-            if (was != null && was.live()) heard(new VmStatus(State.DIED, VmWhy.of(VmWhy.Kind.ABRUPT), 0, 0, false, false, was.limitMb(), was.run(), Ubuntu.ABSENT));
+            if (was != null && was.live()) heard(new VmStatus(State.DIED, VmWhy.of(VmWhy.Kind.ABRUPT), 0, 0, false, false, was.limitMb(), was.run(), Ubuntu.ABSENT,
+                    was.before(), was.lessMb(), VmStatus.Disk.FINE));
         }
     };
 
@@ -193,6 +194,9 @@ public final class VmClient implements RelayDialer, VmDesk.Remote {
      * @param l 들을 쪽. 메인 스레드에서 불린다
      */
     public void listenUbuntu(Consumer<Ubuntu> l) { watch(s -> main.post(() -> l.accept(s.ubuntu()))); }
+
+    /** @return 켜지 않은 까닭이 이 폰에서 켜져 있는 다른 Pocketop 이면 true. 마지막으로 들은 상태로 답한다 */
+    public synchronized boolean blockedByOther() { return last != null && last.why() != null && last.why().kind() == VmWhy.Kind.OTHER_APP; }
 
     /** 지금 것을 아직 모르면 붙은 뒤에 온다 */
     @Override public void watch(StatusListener l) {

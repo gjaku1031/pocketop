@@ -118,6 +118,16 @@ class MonitorNoticeTest {
     }
 
     @Test
+    void 다른_Pocketop_이_켜져_있으면_죽은_것이_아니라_그렇다고_말한다() {
+        MonitorNotice.State s = installed();
+        s.gaveUp = s.otherApp = true;
+        MonitorNotice n = MonitorNotice.of(s);
+        assertEquals(MonitorNotice.Kind.FAILED, n.kind, "타일이 다시 띄운다");
+        assertEquals("다른 Pocketop 이 켜져 있어 데스크톱을 켜지 않음", n.title);
+        assertTrue(n.message.contains("‘종료’"), n.message);
+    }
+
+    @Test
     void Pocketop_이_내린_동안은_그_까닭이_먼저() {
         MonitorNotice.State s = installed();
         s.desktopUp = true;

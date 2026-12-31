@@ -241,6 +241,13 @@ public class GuiClient implements GuiCommands {
     /** @return 잇달아 끝나 컴포지터가 다시 띄우기를 그만뒀나 */
     public boolean desktopGaveUp() { return desktop.gaveUp(); }
 
+    /**
+     * 이 폰에서 켜져 있는 다른 Pocketop 때문에 데스크탑을 띄우지 않았는지.
+     *
+     * @return 그러면 true. 이때 {@link #desktopGaveUp} 도 true 다
+     */
+    public boolean desktopOtherApp() { return desktop.otherApp(); }
+
     /** @return 떠 있던 데스크탑이 스스로 끝났고 아직 다시 뜨지 않았나 */
     public boolean desktopLost() { return desktop.lost(); }
 
@@ -295,9 +302,9 @@ public class GuiClient implements GuiCommands {
     }
 
     private void desktopState(int st) {
-        Log.i(TAG, "데스크탑 상태 " + (st == DesktopCodes.DESKTOP_UP ? "뜸" : st == DesktopCodes.DESKTOP_GAVE_UP ? "그만 띄움 (잇달아 끝남)" : "띄우는 중"));
+        Log.i(TAG, "데스크탑 상태 " + (st == DesktopCodes.DESKTOP_UP ? "뜸" : st == DesktopCodes.DESKTOP_GAVE_UP ? "그만 띄움 (잇달아 끝남)" : st == DesktopCodes.DESKTOP_OTHER_APP ? "띄우지 않음 (다른 Pocketop 이 켜져 있음)" : "띄우는 중"));
         if (st == DesktopCodes.DESKTOP_STARTING) { starting(); return; }
-        if (st == DesktopCodes.DESKTOP_UP) desktop.cameUp(); else desktop.stopped();
+        if (st == DesktopCodes.DESKTOP_UP) desktop.cameUp(); else desktop.stopped(st == DesktopCodes.DESKTOP_OTHER_APP);
         desktopChanged();
         if (st == DesktopCodes.DESKTOP_UP && phoneOutput != null) phoneOutput.desktopUp();
     }

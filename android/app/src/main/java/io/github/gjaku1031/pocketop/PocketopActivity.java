@@ -127,6 +127,7 @@ public class PocketopActivity extends Activity implements Session.Ui, MouseContr
             st.desktopInstalled = g.desktopUsable();
             st.desktopUp = gui.desktopUp();
             st.gaveUp = gui.desktopGaveUp();
+            st.otherApp = gui.desktopOtherApp();
             st.lost = gui.desktopLost();
             st.startingMs = gui.desktopStartingMs();
             st.browserStarting = gui.browserStarting();

@@ -552,8 +552,9 @@ class ScreenOwnerTest {
     @Test void 일부러_끈_가상_머신은_다시_켜지_않고_밖에서_켜면_다시_잇는다() throws Exception {
         upOn("a");
         owner.machine(STOPPING);
-        expect("hide", "close", "GAVE_UP");
+        quiet();   // 꺼지는 동안에도 우분투의 프로그램들은 화면을 쓴다
         owner.machine(OFF);
+        expect("hide", "close", "GAVE_UP");
         quiet();
         clock.addAndGet(ScreenOwner.AGAIN_MS);
         owner.machine(STARTING);
@@ -602,6 +603,29 @@ class ScreenOwnerTest {
         expect("session off", "hide", "close");
         thread.join(5000);
         assertFalse(thread.isAlive());
+    }
+
+    @Test void 우분투가_꺼지는_중에_끝내면_다_꺼진_뒤에_이음을_끝낸다() throws Exception {
+        upOn("a");
+        owner.machine(STOPPING);   // 앱의 종료가 우분투를 끈다. 세션은 그쪽이 내린다
+        owner.quit();
+        quiet();
+        assertTrue(thread.isAlive());
+        owner.machine(OFF);
+        expect("hide", "close");
+        thread.join(5000);
+        assertFalse(thread.isAlive());
+        quiet();
+    }
+
+    @Test void 꺼지는_중에_렌더러가_멈췄으면_기다리지_않는다() throws Exception {
+        upOn("a");
+        owner.machine(STOPPING);
+        owner.wanted(false);
+        quiet();
+        owner.stopped(link);
+        expect("hide", "close");
+        quiet();
     }
 
     // ================= 세션을 켜는 때 =================
