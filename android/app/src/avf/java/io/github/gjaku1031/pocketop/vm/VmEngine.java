@@ -54,6 +54,20 @@ final class VmEngine {
     /** AOSP 의 {@code STOP_REASON_}: 가상 머신을 돌리던 안드로이드의 프로세스가 죽었다. 가상 머신이 따라 끝났는지는 모른다 */
     private static final int SERVICE_DIED = -1;
 
+    /** 켜진 우분투에 무엇을 붙이는 쪽 */
+    interface Linked {
+        /**
+         * 켜졌고 제어가 이어졌다. 끊겼다 다시 이어질 때도 온다. 바로 돌아와야 한다.
+         *
+         * @param machine 켜진 가상 머신
+         * @param wire    제어 연결. 규약의 판이 같다
+         */
+        void on(Hypervisor.Machine machine, RelayControl wire);
+
+        /** 다 꺼졌다. 켜지 못했을 때도 온다. 둘 다 던져도 우분투는 그대로 돈다 */
+        void off();
+    }
+
     /** 기다리는 시간들 (ms). 시험은 줄여 쓴다 */
     static final class Times {
         /** 아직 듣지 않는 게스트에 다시 거는 틈 */
@@ -88,6 +102,7 @@ final class VmEngine {
     private final String appVersion;
     /** 바뀔 때마다 부른다. 이 객체의 잠금을 쥔 채이므로 맡기고 바로 돌아와야 한다 */
     private final Runnable changed;
+    private final Linked linked;
 
     private State state;
     private VmWhy why;
@@ -104,7 +119,7 @@ final class VmEngine {
     /** 켜라는 말을 거절하는 중 ({@link #hold}) */
     private boolean held;
 
-    VmEngine(VmFiles files, VmLog log, VmPhone phone, Hypervisor hypervisor, Times times, String appVersion, Runnable changed) {
+    VmEngine(VmFiles files, VmLog log, VmPhone phone, Hypervisor hypervisor, Times times, String appVersion, Runnable changed, Linked linked) {
         this.files = files;
         this.log = log;
         this.phone = phone;
@@ -112,6 +127,7 @@ final class VmEngine {
         this.times = times;
         this.appVersion = appVersion;
         this.changed = changed;
+        this.linked = linked;
         boolean cut = files.markedOn();
         why = cut ? VmWhy.of(VmWhy.Kind.ABRUPT) : files.lastCut();
         state = ended(why);
@@ -327,6 +343,7 @@ final class VmEngine {
         }
         log.say("off" + (because == null ? "" : ": " + because));
         log.close();
+        link(linked::off);
         synchronized (this) {
             run = null;
             Wish next = again;
@@ -542,6 +559,16 @@ final class VmEngine {
         setClock(r, c.wire);
         synchronized (this) {
             if (state == State.STARTING) set(State.UP, null);
+        }
+        if (c.wire.sameProtocol()) link(() -> linked.on(r.machine, c.wire));
+    }
+
+    /** 붙이는 쪽이 어떻게 되든 우분투는 그대로 돈다 */
+    private static void link(Runnable job) {
+        try {
+            job.run();
+        } catch (RuntimeException e) {
+            Log.e(TAG, "켜진 우분투에 붙이는 일이 잘못됨", e);
         }
     }
 

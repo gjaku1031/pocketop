@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.gjaku1031.pocketop.failure.ShownFailure;
+import io.github.gjaku1031.pocketop.relay.RelayControl;
 import io.github.gjaku1031.pocketop.text.TestTexts;
 import io.github.gjaku1031.pocketop.vm.VmClient.State;
 
@@ -41,6 +42,18 @@ class VmEngineTest {
     private final List<State> seen = new CopyOnWriteArrayList<>();
     private final ExecutorService main = Executors.newSingleThreadExecutor();
     private VmEngine engine;
+    private volatile boolean linksThrow;
+    /** 붙이는 쪽이 들은 것 */
+    private final List<String> links = new CopyOnWriteArrayList<>();
+    private final VmEngine.Linked linked = new VmEngine.Linked() {
+        @Override public void on(Hypervisor.Machine machine, RelayControl wire) { add(machine == vm.now ? "on" : "딴 것"); }
+        @Override public void off() { add("off"); }
+
+        private void add(String what) {
+            links.add(what);
+            if (linksThrow) throw new IllegalStateException("뜻밖");
+        }
+    };
 
     static final class Phone implements VmPhone {
         volatile long available = 9000, free = 50_000;
@@ -107,7 +120,7 @@ class VmEngineTest {
 
     private VmEngine make() {
         VmEngine[] e = new VmEngine[1];
-        return e[0] = new VmEngine(files("1"), new VmLog(dir), phone, vm, times, "t", () -> seen.add(e[0].status().state()));
+        return e[0] = new VmEngine(files("1"), new VmLog(dir), phone, vm, times, "t", () -> seen.add(e[0].status().state()), linked);
     }
 
     private static void await(String what, BooleanSupplier done) throws InterruptedException {
@@ -153,6 +166,19 @@ class VmEngineTest {
         assertEquals(List.of("system.img", "home.img"), spec.disks().stream().map(File::getName).toList());
         assertTrue(files("1").markedOn(), "켜져 있는 동안 표시가 남는다");
         assertTrue(log().contains("started: 2048 MB, 6 cores, network on"), log());
+    }
+
+    @Test void 붙이는_쪽이_던져도_우분투는_돈다() throws Exception {
+        linksThrow = true;
+        on();
+        await("붙이기", () -> links.equals(List.of("on")));
+        Thread.sleep(100);
+        assertEquals(State.UP, engine.status().state());
+        assertEquals(0, vm.kills);
+        engine.stop(false);
+        until(State.OFF);
+        assertEquals(0, vm.kills);
+        assertEquals(List.of("on", "off"), links);
     }
 
     @Test void 정상으로_끄면_우분투에_말하고_끊지_않는다() throws Exception {
@@ -269,6 +295,16 @@ class VmEngineTest {
         engine.stop(false);
         until(State.OFF);
         assertEquals(List.of(false), vm.powerOffs);
+    }
+
+    @Test void 제어가_이어질_때마다_붙이는_쪽에_알리고_꺼지면_한_번_알린다() throws Exception {
+        on();
+        await("이어짐", () -> links.equals(List.of("on")));
+        vm.now.drop();
+        await("다시 이어짐", () -> links.equals(List.of("on", "on")));
+        engine.stop(false);
+        until(State.OFF);
+        assertEquals(List.of("on", "on", "off"), links);
     }
 
     @Test void 부팅_한도_안에_답이_없으면_끊는다() throws Exception {
@@ -712,7 +748,7 @@ class VmEngineTest {
         engine = e[0] = new VmEngine(files("1"), new VmLog(dir), phone, vm, times, "t", () -> main.execute(() -> {
             VmStatus s = e[0].status();
             for (VmClient.StatusListener l : listeners) l.status(s);
-        }));
+        }), linked);
         return new VmDesk(() -> new VmDesk.Remote() {
             @Override public void watch(VmClient.StatusListener l) {
                 listeners.add(l);

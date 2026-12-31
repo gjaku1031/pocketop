@@ -80,14 +80,14 @@ public class GuiService extends Service {
         @Override void surface(Surface s, int w, int h, OutputRefresh hz) { attach(s, w, h, hz); }
         @Override void refresh(float activeHz) { guestRefresh(activeHz); }
         @Override void clear() { detach(); }
-        @Override void move(int x, int y) { if (started) WaylandCompositor.nativeSendSceneInput(SCENE_MOVE, x, y); }
-        @Override void button(int button, int down) { if (started) WaylandCompositor.nativeSendSceneInput(SCENE_BUTTON, button, down); }
-        @Override void axis(int vertical, int horizontal) { if (started) WaylandCompositor.nativeSendSceneInput(SCENE_AXIS, vertical, horizontal); }
-        @Override void key(int code, int down) { if (started) WaylandCompositor.nativeSendKey(code, down); }
+        @Override void move(int x, int y) { order.input(T_MOVE, x, y); }
+        @Override void button(int button, int down) { order.input(T_BUTTON, button, down); }
+        @Override void axis(int vertical, int horizontal) { order.input(T_AXIS, vertical, horizontal); }
+        @Override void key(int code, int down) { order.input(T_KEY, code, down); }
         // 한글은 데스크탑 안 pocketop-ime 로 (ADR-0008)
-        @Override void commit(String text) { imeSend('C', text); }
-        @Override void preedit(String text) { imeSend('P', text); }
-        @Override void awaitField() { imeSend('F', ""); }
+        @Override void commit(String text) { sendText('C', text); }
+        @Override void preedit(String text) { sendText('P', text); }
+        @Override void awaitField() { sendText('F', ""); }
         @Override void keyboardLayout(String xkb) { setKeyboardLayout(xkb); }
         @Override void clipboard(String text) { setClipboard(text); }
         @Override void audioTarget(String target) { audioTarget = target; AudioOut a = audio; if (a != null) a.setTarget(target); }
@@ -102,7 +102,7 @@ public class GuiService extends Service {
         @Override void pacesetter(boolean monitor) { WaylandCompositor.nativeSetPacesetterMonitor(monitor); }
         @Override void phoneSize(String spec) { setPhoneOutput(spec); }
         @Override void phoneSurface(Surface s) { WaylandCompositor.nativeSetPhoneSurface(s != null && s.isValid() ? s : null); }
-        @Override void phoneTouch(int action, int x, int y) { if (started) WaylandCompositor.nativeSendPhoneTouch(action, x, y); }
+        @Override void phoneTouch(int action, int x, int y) { order.input(action == 0 ? T_PHONE_DOWN : action == 1 ? T_PHONE_UP : T_PHONE_MOVE, x, y); }
 
         @Override void watch(IBinder main) {
             reports.to(main);
@@ -520,6 +520,7 @@ public class GuiService extends Service {
         synchronized (lock) {
             attached = false;
             desktop.surface(false);
+            order.reset();   // 뗌이 더 오지 않을 수 있다
             if (!started) return;
             WaylandCompositor.nativeSetSurface(null);
             // 박자를 하나 내 컴포지터가 Surface 를 놓게 깨운다 (다음 Choreographer 박자를 기다리지 않는다).
@@ -685,6 +686,7 @@ public class GuiService extends Service {
         @Override public void state(int state) { reports.desktop(state); }
 
         @Override public void running(boolean on) {
+            if (!on) order.reset();   // 끝난 데스크탑에 밀린 것이 다음 데스크탑에 들어가지 않게
             multicast(on);
             video.running(on);
         }
@@ -783,53 +785,39 @@ public class GuiService extends Service {
         }, "pocketop-gui-quit").start();
     }
 
-    // ---- 데스크탑 한글: Pocketop 이 조합한 글자를 게스트 pocketop-ime (KWin 입력기 자리) 로 ----
-    private android.net.LocalSocket ime;
-    private OutputStream imeOut;
-    private InputStream imeIn;
+    // ---- 데스크탑의 키·마우스와, Pocketop 이 조합해 게스트 pocketop-ime (KWin 입력기 자리) 로 보내는 글자 ----
+    private final InputOrder order = new InputOrder(this::sendInput, this::dialIme);
 
-    /** 'C' 의 답을 기다리는 시간. 그동안 뒤따르는 키는 Binder 줄에서 기다린다 */
-    private static final int IME_WAIT_MS = 150;
-    /** 'C' 를 보내고 아직 읽지 못한 답의 수. 기다리다 지나친 답은 다음 'C' 의 답보다 먼저 온다 */
-    private int imeOwed;
+    private void sendText(char kind, String text) { order.text(kind, text == null ? "" : text); }
 
-    /**
-     * 'P' 조합 중 글자, 'C' 완성 글자, 'F' 앱 메뉴의 검색칸 기다리기. 'C' 는 pocketop-ime 의 답(KWin 이 그 글자를 처리했다)을 기다린다: 뒤따르는 키보다 먼저 들어가게.
-     * 밀린 답부터 읽는다. 하나만 읽으면 지나친 답을 이번 답으로 알아, 그 뒤로는 기다리지 않고 지나간다
-     */
-    private synchronized void imeSend(char kind, String text) {
-        for (int attempt = 0; attempt < 2; attempt++) {
-            try {
-                if (ime == null) {
-                    File f = new File(getFilesDir(), ".wayland-rt/pocketop-ime.sock");
-                    android.net.LocalSocket s = new android.net.LocalSocket();
-                    s.connect(new android.net.LocalSocketAddress(f.getPath(), android.net.LocalSocketAddress.Namespace.FILESYSTEM));
-                    ime = s; imeOut = s.getOutputStream(); imeIn = s.getInputStream();
-                    imeOwed = 0;
-                }
-                imeOut.write((kind + (text == null ? "" : text.replace('\n', ' ')) + "\n").getBytes(java.nio.charset.StandardCharsets.UTF_8));
-                imeOut.flush();
-                if (kind == 'C') {
-                    imeOwed++;
-                    long until = android.os.SystemClock.elapsedRealtime() + IME_WAIT_MS;
-                    try {
-                        while (imeOwed > 0) {
-                            long left = until - android.os.SystemClock.elapsedRealtime();
-                            if (left <= 0) break;
-                            ime.setSoTimeout((int) left);
-                            int b = imeIn.read();
-                            if (b < 0) throw new java.io.IOException("pocketop-ime 가 연결을 닫음");
-                            if (b == '\n') imeOwed--;
-                        }
-                    } catch (java.net.SocketTimeoutException ignored) { }
-                }
-                return;
-            } catch (Exception e) {
-                try { if (ime != null) ime.close(); } catch (Exception ignored) { }
-                ime = null;
-                if (attempt == 1) Log.w(TAG, "pocketop-ime: " + e);
-            }
+    /** {@link InputOrder} 가 정한 차례에 컴포지터에 넣는다. 네이티브는 파이프에 쓰기만 해서 어느 스레드에서 불러도 된다 */
+    private void sendInput(int code, int a, int b) {
+        if (!started) return;
+        switch (code) {
+            case T_MOVE: WaylandCompositor.nativeSendSceneInput(SCENE_MOVE, a, b); break;
+            case T_BUTTON: WaylandCompositor.nativeSendSceneInput(SCENE_BUTTON, a, b); break;
+            case T_AXIS: WaylandCompositor.nativeSendSceneInput(SCENE_AXIS, a, b); break;
+            case T_KEY: WaylandCompositor.nativeSendKey(a, b); break;
+            case T_PHONE_DOWN: WaylandCompositor.nativeSendPhoneTouch(0, a, b); break;
+            case T_PHONE_UP: WaylandCompositor.nativeSendPhoneTouch(1, a, b); break;
+            case T_PHONE_MOVE: WaylandCompositor.nativeSendPhoneTouch(2, a, b); break;
+            default: throw new IllegalArgumentException("input " + code);
         }
+    }
+
+    private InputOrder.Ime dialIme() throws java.io.IOException {
+        android.net.LocalSocket s = new android.net.LocalSocket();
+        try {
+            s.connect(new android.net.LocalSocketAddress(new File(runtimeDir(), "pocketop-ime.sock").getPath(), android.net.LocalSocketAddress.Namespace.FILESYSTEM));
+        } catch (java.io.IOException e) {
+            s.close();
+            throw e;
+        }
+        return new InputOrder.Ime() {
+            @Override public InputStream input() throws java.io.IOException { return s.getInputStream(); }
+            @Override public OutputStream output() throws java.io.IOException { return s.getOutputStream(); }
+            @Override public void close() throws java.io.IOException { s.close(); }
+        };
     }
 
     private void copyAsset(String name, File to) {

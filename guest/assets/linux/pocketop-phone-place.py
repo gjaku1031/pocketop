@@ -7,6 +7,8 @@ usage: pocketop-phone-place.py   (환경 변수 POCKETOP_PHONE_PLACE = 보일 �
 - 사용자의 파일(~/.local/share/user-places.xbel)이라 우리 ID 가 든 책갈피 하나만 글로 넣고 뺀다. 나머지는 한 글자도 바꾸지 않는다.
 - 사용자가 지운 줄은 다시 넣지 않는다 (넣은 적이 있다는 표시 파일). 껐다 켜면 다시 넣는다.
 - 사용자가 스스로 /sdcard 를 넣어 두었으면 더하지 않고, 끌 때도 그것은 두지 우리 것만 뺀다.
+- KDE 의 줄은 bookmark: 같은 접두어를 쓰고 선언은 뿌리에 둔다. 새로 만드는 파일에는 그 선언을 적고, 선언이 빠진 파일은 읽는 사본에만 더한다
+  (예전에 만든 파일이 그렇다. KDE 는 그대로 읽으므로 파일의 뿌리는 고치지 않는다).
 - 읽지 못하는 꼴이면 건드리지 않는다.
 """
 import os
@@ -18,13 +20,29 @@ from xml.sax.saxutils import escape
 
 ID = "pocketop-phone-files"
 HREF = "file:///sdcard"
-EMPTY = '<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE xbel>\n<xbel>\n</xbel>\n'
+# KDE 가 새 파일의 뿌리에 적는 것 (kbookmarks 의 kbookmarkmanager.cpp, createXbelTopLevelElement)
+NAMESPACES = {"bookmark": "http://www.freedesktop.org/standards/desktop-bookmarks",
+              "kdepriv": "http://www.kde.org/kdepriv",
+              "mime": "http://www.freedesktop.org/standards/shared-mime-info"}
+EMPTY = ('<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE xbel>\n<xbel'
+         + "".join(f' xmlns:{p}="{u}"' for p, u in NAMESPACES.items()) + '>\n</xbel>\n')
+ROOT = re.compile(r"""<xbel(?=[\s/>])(?:"[^"]*"|'[^']*'|[^<>"'])*>""")
 OURS = re.compile(r"[ \t]*<bookmark\b(?:(?!</bookmark>).)*<ID>" + ID + r"</ID>(?:(?!</bookmark>).)*</bookmark>\n?", re.S)
+
+
+def declared(text):
+    """읽을 때만 쓰는 사본: 뿌리에 빠진 이름공간 선언을 더한다"""
+    root = ROOT.search(text)
+    if not root:
+        return text
+    missing = "".join(f' xmlns:{p}="{u}"' for p, u in NAMESPACES.items() if not re.search(rf"\sxmlns:{p}\s*=", root[0]))
+    at = root.start() + len("<xbel")
+    return text[:at] + missing + text[at:]
 
 
 def bookmarks(text):
     """책갈피마다 (주소, 우리 것인가). 깨진 글이면 ET.ParseError"""
-    return [(b.get("href", "").rstrip("/"), any(e.text == ID for e in b.iter("ID"))) for b in ET.fromstring(text.encode("utf-8")).iter("bookmark")]
+    return [(b.get("href", "").rstrip("/"), any(e.text == ID for e in b.iter("ID"))) for b in ET.fromstring(declared(text).encode("utf-8")).iter("bookmark")]
 
 
 def added(text, name):
