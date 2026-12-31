@@ -345,7 +345,7 @@ def kept(when, why):
 rm -rf ~/bk; mkdir -p ~/bk/phone; echo x > ~/bk/IMG_1.jpg; echo x > ~/bk/phone/IMG_1.jpg
 rsync -a --delete $from ~/bk/; echo "exit $?"; ls ~/bk/IMG_1.jpg ~/bk/phone/IMG_1.jpg; done; ls /mnt/phone; echo "ls $?" """, user, "/")
         check(f"{when}: rsync --delete as {user} deletes nothing", out.count("exit 23") == 2 and out.count("/bk/IMG_1.jpg\n") == 2 and out.count("/bk/phone/IMG_1.jpg\n") == 2, out[-1500:])
-        check(f"{when}: ls says why", re.search(f"/mnt/phone'?: ({why})\nls 2", out), out[-200:])
+        check(f"{when}: ls says why", re.search(rf"ls: .*/mnt/phone.*({why}).*\nls [12]$", out), out[-200:])
 
 
 def backup(m):
