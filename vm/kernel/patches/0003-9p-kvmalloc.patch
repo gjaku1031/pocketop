@@ -1,0 +1,140 @@
+상류의 고침을 그대로 옮긴 것 (Pocketop 이 쓴 코드는 없다).
+
+  커밋   e21d451a82f39e91b7635c4fc3ff5ac082873ec3 (torvalds/linux, 6.19-rc1)
+  제목   9p: Use kvmalloc for message buffers on supported transports
+  지은이 Pierre Barre, 2025-10-16
+  본 사람 Christian Schoenebeck, Dominique Martinet
+
+9P 의 한 덩어리(msize)를 담을 자리를 이어진 물리 메모리로만 얻으려 하면, 메모리가 조각났을 때
+빈 자리가 많아도 읽고 쓰기가 실패한다. 이어진 것이 없으면 흩어진 것으로 받게 한다.
+6.12.y 와 6.18.y 에는 없다 (2026-12-31 에 봄, 6.12.124 까지). 짝이 되는 폴더 읽기의 고침
+b4d71bea1445 는 6.12.y 에 이미 있다. 커널 줄기를 6.19 뒤로 올리면 이 파일을 지운다.
+
+diff --git a/include/net/9p/transport.h b/include/net/9p/transport.h
+index 766ec07c95999..f0981515148d6 100644
+--- a/include/net/9p/transport.h
++++ b/include/net/9p/transport.h
+@@ -24,6 +24,9 @@
+  *                   we're less flexible when choosing the response message
+  *                   size in this case
+  * @def: set if this transport should be considered the default
++ * @supports_vmalloc: set if this transport can work with vmalloc'd buffers
++ *                    (non-physically contiguous memory). Transports requiring
++ *                    DMA should leave this as false.
+  * @create: member function to create a new connection on this transport
+  * @close: member function to discard a connection on this transport
+  * @request: member function to issue a request to the transport
+@@ -44,6 +47,7 @@ struct p9_trans_module {
+ 	int maxsize;		/* max message size of transport */
+ 	bool pooled_rbuffers;
+ 	int def;		/* this transport should be default */
++	bool supports_vmalloc;	/* can work with vmalloc'd buffers */
+ 	struct module *owner;
+ 	int (*create)(struct p9_client *client,
+ 		      const char *devname, char *args);
+diff --git a/net/9p/client.c b/net/9p/client.c
+index 5c1ca57ccd285..2a4884c880c1f 100644
+--- a/net/9p/client.c
++++ b/net/9p/client.c
+@@ -229,8 +229,15 @@ static int p9_fcall_init(struct p9_client *c, struct p9_fcall *fc,
+ 	if (likely(c->fcall_cache) && alloc_msize == c->msize) {
+ 		fc->sdata = kmem_cache_alloc(c->fcall_cache, GFP_NOFS);
+ 		fc->cache = c->fcall_cache;
++		if (!fc->sdata && c->trans_mod->supports_vmalloc) {
++			fc->sdata = kvmalloc(alloc_msize, GFP_NOFS);
++			fc->cache = NULL;
++		}
+ 	} else {
+-		fc->sdata = kmalloc(alloc_msize, GFP_NOFS);
++		if (c->trans_mod->supports_vmalloc)
++			fc->sdata = kvmalloc(alloc_msize, GFP_NOFS);
++		else
++			fc->sdata = kmalloc(alloc_msize, GFP_NOFS);
+ 		fc->cache = NULL;
+ 	}
+ 	if (!fc->sdata)
+@@ -252,7 +259,7 @@ void p9_fcall_fini(struct p9_fcall *fc)
+ 	if (fc->cache)
+ 		kmem_cache_free(fc->cache, fc->sdata);
+ 	else
+-		kfree(fc->sdata);
++		kvfree(fc->sdata);
+ }
+ EXPORT_SYMBOL(p9_fcall_fini);
+ 
+diff --git a/net/9p/trans_fd.c b/net/9p/trans_fd.c
+index a516745f732f7..e7334033eba5a 100644
+--- a/net/9p/trans_fd.c
++++ b/net/9p/trans_fd.c
+@@ -1101,6 +1101,7 @@ static struct p9_trans_module p9_tcp_trans = {
+ 	.maxsize = MAX_SOCK_BUF,
+ 	.pooled_rbuffers = false,
+ 	.def = 0,
++	.supports_vmalloc = true,
+ 	.create = p9_fd_create_tcp,
+ 	.close = p9_fd_close,
+ 	.request = p9_fd_request,
+@@ -1115,6 +1116,7 @@ static struct p9_trans_module p9_unix_trans = {
+ 	.name = "unix",
+ 	.maxsize = MAX_SOCK_BUF,
+ 	.def = 0,
++	.supports_vmalloc = true,
+ 	.create = p9_fd_create_unix,
+ 	.close = p9_fd_close,
+ 	.request = p9_fd_request,
+@@ -1129,6 +1131,7 @@ static struct p9_trans_module p9_fd_trans = {
+ 	.name = "fd",
+ 	.maxsize = MAX_SOCK_BUF,
+ 	.def = 0,
++	.supports_vmalloc = true,
+ 	.create = p9_fd_create,
+ 	.close = p9_fd_close,
+ 	.request = p9_fd_request,
+diff --git a/net/9p/trans_rdma.c b/net/9p/trans_rdma.c
+index b84748baf9cbe..6c5ad232c1946 100644
+--- a/net/9p/trans_rdma.c
++++ b/net/9p/trans_rdma.c
+@@ -749,6 +749,7 @@ static struct p9_trans_module p9_rdma_trans = {
+ 	.maxsize = P9_RDMA_MAXSIZE,
+ 	.pooled_rbuffers = true,
+ 	.def = 0,
++	.supports_vmalloc = false,
+ 	.owner = THIS_MODULE,
+ 	.create = rdma_create_trans,
+ 	.close = rdma_close,
+diff --git a/net/9p/trans_usbg.c b/net/9p/trans_usbg.c
+index 468f7e8f0277b..2542ef0992333 100644
+--- a/net/9p/trans_usbg.c
++++ b/net/9p/trans_usbg.c
+@@ -514,6 +514,7 @@ static struct p9_trans_module p9_usbg_trans = {
+ 	.close = p9_usbg_close,
+ 	.request = p9_usbg_request,
+ 	.cancel = p9_usbg_cancel,
++	.supports_vmalloc = false,
+ 	.owner = THIS_MODULE,
+ };
+ 
+diff --git a/net/9p/trans_virtio.c b/net/9p/trans_virtio.c
+index 0b8086f58ad55..12806207f4f03 100644
+--- a/net/9p/trans_virtio.c
++++ b/net/9p/trans_virtio.c
+@@ -803,6 +803,7 @@ static struct p9_trans_module p9_virtio_trans = {
+ 	.maxsize = PAGE_SIZE * (VIRTQUEUE_NUM - 3),
+ 	.pooled_rbuffers = false,
+ 	.def = 1,
++	.supports_vmalloc = false,
+ 	.owner = THIS_MODULE,
+ };
+ 
+diff --git a/net/9p/trans_xen.c b/net/9p/trans_xen.c
+index b9ff69c7522a1..4b1cec0ab8297 100644
+--- a/net/9p/trans_xen.c
++++ b/net/9p/trans_xen.c
+@@ -258,6 +258,7 @@ static struct p9_trans_module p9_xen_trans = {
+ 	.maxsize = 1 << (XEN_9PFS_RING_ORDER + XEN_PAGE_SHIFT - 2),
+ 	.pooled_rbuffers = false,
+ 	.def = 1,
++	.supports_vmalloc = false,
+ 	.create = p9_xen_create,
+ 	.close = p9_xen_close,
+ 	.request = p9_xen_request,

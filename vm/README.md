@@ -4,7 +4,7 @@
 
 | 폴더 | 무엇 | 라이선스 |
 |---|---|---|
-| [`kernel/`](kernel/README.md) | 게스트 커널 6.12 LTS 의 설정, 우리 패치 둘, 산출물 검사 | GPL-2.0 |
+| [`kernel/`](kernel/README.md) | 게스트 커널 6.12 LTS 의 설정, 패치 셋, 산출물 검사 | GPL-2.0 |
 | `module/` | GPU 와 화면의 모듈 `pocketop_gpu.ko`, 카메라의 `v4l2loopback.ko` | GPL-2.0-only (v4l2loopback 은 GPL-2.0-or-later) |
 | [`venus/`](venus/README.md) | 게스트의 Vulkan 을 앱에서 실행하기: 앱 쪽 렌더러, 게스트의 Mesa, QEMU 시험 | MIT |
 | [`relay/`](relay/README.md) | 우분투와 앱을 잇는 데몬 | GPL-3.0 |
