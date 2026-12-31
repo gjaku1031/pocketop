@@ -21,7 +21,10 @@ public final class CapabilityTable {
 
     private CapabilityTable() { }
 
-    static CapabilityTable of(Readings r) {
+    static CapabilityTable of(Readings r) { return of(r, null); }
+
+    /** @param vm 가상 머신을 켤 수 있는지. 우분투가 가상 머신에서 돌지 않는 판이면 null */
+    static CapabilityTable of(Readings r, Verdict vm) {
         CapabilityTable t = new CapabilityTable();
         t.put(Capability.MONITOR_PACING, r.sfdo(), R.string.capability_why_sfdo, R.string.capability_why_no_sfdo);
         // HAL 은 퀄컴의 것이라 Adreno 가 아니면 셸에 묻지 않아도 안다
@@ -36,6 +39,12 @@ public final class CapabilityTable {
         // 사람이 폰 설정에서 다시 켤 수 있으니 '안 됨' 이 아니다
         t.rows.put(Capability.LOCAL_NETWORK, r.localNetwork() ? new Verdict(State.YES, R.string.capability_why_local_network)
                 : new Verdict(State.MAYBE, R.string.capability_why_no_local_network));
+        if (vm != null) {
+            // 이 둘은 폰의 드라이버를 게스트가 바로 쓰는 판의 일이다. 가상 머신은 렌더러를 거쳐 어느 폰의 GPU 나 쓴다
+            t.rows.remove(Capability.GPU);
+            t.rows.remove(Capability.VIDEO_DECODE);
+            t.rows.put(Capability.VIRTUAL_MACHINE, vm);
+        }
         return t;
     }
 

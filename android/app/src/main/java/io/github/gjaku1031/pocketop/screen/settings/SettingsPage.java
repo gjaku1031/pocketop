@@ -184,7 +184,7 @@ public final class SettingsPage {
                 break;
             case UBUNTU:
                 out.addAll(SettingsUbuntu.rows(v.ubuntu));
-                if (v.ubuntu.desktopDone()) out.add(videoDecode(v));
+                if (v.ubuntu.desktopDone() && !v.ubuntu.inVm()) out.add(videoDecode(v));
                 break;
             case MONITOR: monitor(out, v); break;
             case CONNECTION: connection(out, v); break;

@@ -68,6 +68,8 @@ public final class GuestCommands {
          * @return 허용 창에 보일 것
          */
         Plan plan(Job j, boolean keepHome);
+        /** @return 우분투를 깔기 전에 풀어야 할 것이나 이 폰에서 안 되는 까닭 ({@code UbuntuSetup.before}). 없으면 null */
+        String before();
         /** @return 우분투가 가상 머신에서 도는 판인가 */
         boolean inVm();
         /** @return 데스크탑(2단계)이 깔려 있는가 */
@@ -180,6 +182,7 @@ public final class GuestCommands {
     /** 할 수 있으면 지금 일어날 일을 적어 둔다: 허용 창과 실행이 같은 것을 본다 */
     private static String planned(Port port, Call call, Job j, boolean keepHome, boolean needsUbuntu) {
         String why = cannot(port, needsUbuntu);
+        if (why == null) why = port.before();   // 받아도 된다고 허락한 뒤에 안 된다고 하지 않게
         if (why == null) call.keep(port.plan(j, keepHome));
         return why;
     }

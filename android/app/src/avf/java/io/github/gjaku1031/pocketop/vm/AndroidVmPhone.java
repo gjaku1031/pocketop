@@ -29,10 +29,13 @@ final class AndroidVmPhone implements VmPhone {
     private final AvfHypervisor avf;
     private final int limitMb;
 
+    /** @return 칩 이름. 안드로이드 11 이면 null */
+    static String soc() { return Api.android12() ? Build.SOC_MODEL : null; }
+
     AndroidVmPhone(Context app, AvfHypervisor avf) {
         this.app = app;
         this.avf = avf;
-        String soc = Api.android12() ? Build.SOC_MODEL : null, hypervisor = property("ro.boot.hypervisor.version");
+        String soc = soc(), hypervisor = property("ro.boot.hypervisor.version");
         limitMb = Chip.limitMb(soc, hypervisor);
         Log.i(TAG, "칩 " + soc + ", 하이퍼바이저 " + hypervisor + ": 한도 " + limitMb + "MB");
     }
@@ -58,6 +61,8 @@ final class AndroidVmPhone implements VmPhone {
             return VmWhy.of(VmWhy.Kind.NO_API, e instanceof AvfHypervisor.Absent a ? a.name : "VirtualMachineManager");
         }
     }
+
+    @Override public Net net() { return Net.now(app); }
 
     @Override public int limitMb() { return limitMb; }
 

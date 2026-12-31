@@ -21,6 +21,20 @@ public final class Capabilities {
 
     @android.annotation.SuppressLint("StaticFieldLeak")   // 쥐고 있는 것은 앱 Context 다
     private static Capabilities instance;
+    private static volatile VmAbility vm;
+
+    /**
+     * 우분투가 가상 머신에서 도는 판이라고 알린다. {@link #of} 를 처음 부르기 전에 한 번.
+     *
+     * @param v 이 폰의 가상 머신을 아는 것
+     */
+    public static void use(VmAbility v) { vm = v; }
+
+    /** @return 가상 머신에 줄 수 있는 메모리 한 줄. 가상 머신을 켤 수 없거나 가상 머신에서 돌지 않는 판이면 null */
+    public static String vmMemory() {
+        VmAbility v = vm;
+        return v == null || v.verdict().no() ? null : v.memory();
+    }
 
     /**
      * 프로세스에 하나인 것을 꺼낸다. 처음 부를 때 앱이 읽을 수 있는 것을 검사하고, 간직한 셸 답이 있으면 더한다.
@@ -48,7 +62,7 @@ public final class Capabilities {
         shellDone = saved != null;
         Readings read = AndroidReadings.read(app);
         readings = saved == null ? read : read.with(ShellAnswer.parse(saved));
-        table = CapabilityTable.of(readings);
+        table = CapabilityTable.of(readings, vm == null ? null : vm.verdict());
         Log.i(TAG, "능력표: " + table + "\n" + report());
     }
 
@@ -65,7 +79,7 @@ public final class Capabilities {
 
     private synchronized void read(Readings r) {
         readings = r;
-        table = CapabilityTable.of(r);
+        table = CapabilityTable.of(r, vm == null ? null : vm.verdict());
     }
 
     /**
@@ -76,6 +90,7 @@ public final class Capabilities {
      */
     public String unsupported(Capability c) {
         Verdict v = c == null ? null : table().get(c);
+        if (c != null && v == null) return Texts.get(R.string.capability_why_in_vm);
         return v != null && v.no() ? v.why() : null;
     }
 
@@ -131,7 +146,9 @@ public final class Capabilities {
         if (ui != null) sb.append(" · One UI ").append(ui);
         if (Api.android12()) sb.append(" · SoC ").append(Build.SOC_MANUFACTURER).append(' ').append(Build.SOC_MODEL);
         sb.append(" · ").append(Texts.get(confirmed() ? R.string.capability_confirmed : R.string.capability_unconfirmed));
-        return sb.append('\n').append(table().text()).toString();
+        sb.append('\n').append(table().text());
+        String memory = vmMemory();
+        return memory == null ? sb.toString() : sb.append(memory).append('\n').toString();
     }
 
     /** 삼성이 {@code Build.VERSION} 에 더한 값: 140100 = 5.1 */
@@ -145,11 +162,11 @@ public final class Capabilities {
     }
 
     /**
-     * 실기로 확인한 기기인지 (PRD 13장의 지원 표 '확인됨').
+     * 실기로 확인한 기기인지 (PRD 13장의 지원 표 '확인됨'). 가상 머신 판으로 확인한 기기는 아직 없다.
      *
      * @return 모델 번호가 확인한 목록에 있으면 true
      */
-    public static boolean confirmed() { return CapabilityTable.confirmed(Build.MODEL); }
+    public static boolean confirmed() { return vm == null && CapabilityTable.confirmed(Build.MODEL); }
 
     /**
      * 확인 안 된 기기라고 알릴 차례인지. 한 번만 그렇다 (결정 6): true 를 돌려주며 이 모델을 알렸다고 적는다.
