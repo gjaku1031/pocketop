@@ -58,13 +58,12 @@ class VmSpecTest {
         assertEquals(256L << 20, of(512).windowBytes());
     }
 
-    /** 앞의 값은 시제품으로 S26 에서 켜 본 것이다 */
     @Test void 스왑의_자리는_창의_끝에서_떼고_커널에_따로_알린다() {
-        VmSpec s = of(1792, 4096);
-        assertEquals("pocketop_window=0xd7e00000,0x18000000,0x200000", s.params().get(0));
+        VmSpec s = of(2048, 4096);
+        assertEquals("pocketop_window=0xd7e00000,0x28000000,0x200000", s.params().get(0));
         assertTrue(s.params().contains("pocketop.swap"));
-        assertEquals(384L << 20, s.sharedBytes());
-        assertEquals(382L << 20, s.windowBytes(), "그래픽이 스왑의 자리를 쓰면 안 된다");
+        assertEquals(640L << 20, s.sharedBytes());
+        assertEquals(638L << 20, s.windowBytes(), "그래픽이 스왑의 자리를 쓰면 안 된다");
         assertEquals(4096, s.offline().swapMb());
         assertTrue(of(2048).params().stream().noneMatch(p -> p.equals("pocketop.swap")));
     }
@@ -79,12 +78,12 @@ class VmSpecTest {
 
     @Test void 담는_한도는_폰에_남길_메모리와_앱의_한도를_넘지_않는다() {
         int none = Integer.MAX_VALUE;
-        assertEquals(3000, SwapPlan.allowMb(4096, 0, 5048, 1792, none));
-        assertEquals(1500, SwapPlan.allowMb(4096, 1000, 2548, 1792, none), "이미 담은 것에 남은 것만큼 더");
-        assertEquals(1000, SwapPlan.allowMb(4096, 1000, 1700, 1792, none), "모자라면 지금에서 멈춘다");
-        assertEquals(4096, SwapPlan.allowMb(4096, 0, 20_000, 1792, none));
-        assertEquals(1382, SwapPlan.allowMb(4096, 0, 20_000, 1792, SwapPlan.APP_MB));
-        assertEquals(1382, SwapPlan.allowMb(4096, 3000, 20_000, 1792, SwapPlan.APP_MB));
+        assertEquals(3000, SwapPlan.allowMb(4096, 0, 5048, 2048, none));
+        assertEquals(1500, SwapPlan.allowMb(4096, 1000, 2548, 2048, none), "이미 담은 것에 남은 것만큼 더");
+        assertEquals(1000, SwapPlan.allowMb(4096, 1000, 1700, 2048, none), "모자라면 지금에서 멈춘다");
+        assertEquals(4096, SwapPlan.allowMb(4096, 0, 20_000, 2048, none));
+        assertEquals(1126, SwapPlan.allowMb(4096, 0, 20_000, 2048, SwapPlan.APP_MB));
+        assertEquals(1126, SwapPlan.allowMb(4096, 3000, 20_000, 2048, SwapPlan.APP_MB));
         assertTrue(SwapPlan.STOP_MB > VmEngine.LOW_MB);
     }
 

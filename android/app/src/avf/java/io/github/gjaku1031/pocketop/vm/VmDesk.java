@@ -118,7 +118,7 @@ final class VmDesk implements VmPort {
         }
         b.append('\n').append(Texts.get(R.string.vm_limit, s.limitMb()));
         b.append('\n').append(text(s.swap(), s.memMb() > 0));
-        if (s.lessMb() != 0) b.append('\n').append(Texts.get(R.string.vm_less, s.lessMb(), s.swap().mb() == 0 ? VmEngine.DEFAULT_MB : SwapPlan.MEMORY_MB));
+        if (s.lessMb() != 0) b.append('\n').append(Texts.get(R.string.vm_less, s.lessMb(), VmEngine.DEFAULT_MB));
         if (s.before() != null && !s.before().equals(s.why())) b.append('\n').append(Texts.get(R.string.vm_before, s.before().text()));
         switch (s.disk()) {
             case CHECKING -> b.append('\n').append(Texts.get(R.string.vm_disk_checking));

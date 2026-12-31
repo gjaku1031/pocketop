@@ -18,13 +18,13 @@ import java.util.function.Supplier;
 
 /**
  * 메인 프로세스만 아는 것을 가상 머신을 쥔 프로세스에 전한다: 설정 '화면 꺼져도 세션 유지' ({@link VmAwake}) 와, 안드로이드가 앱의 메모리에 한도를
- * 거는지 ({@link SwapPlan#allowMb}. 셸만 읽을 수 있다). 그 프로세스가 떠 있을 때만 붙는다: 전하려고 띄우지 않는다.
+ * 거는지 ({@link SwapPlan#allowMb}. 셸만 읽을 수 있고, 셸이 없으면 {@link AndroidVmPhone#appLimitMb} 가 스스로 정한다). 그 프로세스가 떠 있을 때만 붙는다: 전하려고 띄우지 않는다.
  * 메인 프로세스의 메인 스레드에서만 부른다.
  */
 public final class VmHints {
     /** 한도를 묻지 못했을 때 다시 묻는 틈 (ms) 과 횟수: 셸 권한의 일꾼은 앱보다 늦게 뜬다 */
     private static final long ASK_MS = 60_000;
-    private static final int ASK_TRIES = 10;
+    private static final int ASK_TRIES = 3;
 
     private final Context app;
     private IBinder service;
@@ -33,8 +33,8 @@ public final class VmHints {
     private final Handler main = new Handler(Looper.getMainLooper());
     /** 셸에 묻는 길. 막히고, 닿지 못하면 null 을 준다 */
     private final Supplier<String> limiter;
-    /** 앱의 메모리에 한도가 없다고 들었다. 폰을 다시 켤 때까지 바뀌지 않는다고 친다 */
-    private boolean unlimited;
+    /** 앱의 메모리에 한도가 있는지. 셸에서 듣지 못했으면 null. 폰을 다시 켤 때까지 바뀌지 않는다고 친다 */
+    private Boolean limited;
     private boolean asking;
 
     private final ServiceConnection connection = new ServiceConnection() {
@@ -82,7 +82,7 @@ public final class VmHints {
     private void send() {
         if (service == null) return;
         if (keep != null) send(VmWire.AWAKE, keep);
-        if (unlimited) send(VmWire.UNLIMITED, true);
+        if (limited != null) send(VmWire.LIMITED, limited);
     }
 
     private void send(int code, boolean on) {
@@ -99,16 +99,17 @@ public final class VmHints {
 
     /** 한도가 있는지 묻는다. 한도가 없는 판이거나, 폰의 램을 스왑으로 쓰지 않는 폰이면 물을 것이 없다 */
     private void ask(int left) {
-        if (!Api.android17() || AndroidVmPhone.limit() > Chip.SAFE_MB || unlimited || asking || service == null || left == 0) return;
+        if (!Api.android17() || AndroidVmPhone.limit() > Chip.SAFE_MB || limited != null || asking || service == null || left == 0) return;
         asking = true;
         new Thread(() -> {
             String out = limiter.get();
-            Log.i("PocketopVm", "앱의 메모리 한도: " + (out == null ? "묻지 못함" : out.trim().replace('\n', ' ')));
+            if (out != null || left == 1) Log.i("PocketopVm", "앱의 메모리 한도: " + (out == null ? "셸이 없어 묻지 못함" : out.trim().replace('\n', ' ')));
             main.post(() -> {
                 asking = false;
-                unlimited = none(out);
-                if (unlimited) send();
-                else if (out == null) main.postDelayed(() -> ask(left - 1), ASK_MS);
+                if (out != null) {
+                    limited = !none(out);
+                    send();
+                } else main.postDelayed(() -> ask(left - 1), ASK_MS);
             });
         }, "vm-limiter").start();
     }

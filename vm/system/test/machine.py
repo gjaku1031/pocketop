@@ -63,8 +63,7 @@ class Machine:
         self.lock, self.answers, self.closing, self.up = threading.Condition(), {}, False, 0
         self.console, self.qmp, self.work = f"{work}/{name}.console", f"{work}/{name}.qmp", work
         self.start, self.disks = time.time(), disks
-        window = (384 if swap else 512) * MB
-        mem = 1792 if swap else mem
+        window = (640 if swap else 512) * MB
         area = 2 * MB if swap else 0   # 창의 끝
         ram = mem * MB
         off = ram - 2 * MB - window

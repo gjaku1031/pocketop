@@ -2,6 +2,7 @@ package io.github.gjaku1031.pocketop.vm;
 
 import android.annotation.SuppressLint;
 import android.app.ActivityManager;
+import android.app.ApplicationExitInfo;
 import android.content.Context;
 import android.content.pm.PackageManager;
 import android.os.Build;
@@ -31,7 +32,10 @@ final class AndroidVmPhone implements VmPhone {
     private final AvfHypervisor avf;
     private final int limitMb;
     private final boolean halla;
-    private volatile boolean unlimited;
+    /** {@code ApplicationExitInfo.REASON_MEMORY_LIMITER}. 안드로이드 17 의 처음 두 판은 까닭 대신 설명 글에 적는다 */
+    private static final int MEMORY_LIMITER = 17;
+    /** 안드로이드가 앱의 메모리에 한도를 건다 */
+    private volatile boolean limited;
 
     /** @return 이 폰의 가상 머신의 한도 (MB) */
     static int limit() { return Chip.limitMb(soc(), property("ro.boot.hypervisor.version")); }
@@ -45,6 +49,7 @@ final class AndroidVmPhone implements VmPhone {
         String soc = soc(), hypervisor = property("ro.boot.hypervisor.version");
         limitMb = Chip.limitMb(soc, hypervisor);
         halla = Chip.halla(soc, hypervisor);
+        limited = wasLimited(app);
         Log.i(TAG, "칩 " + soc + ", 하이퍼바이저 " + hypervisor + ": 한도 " + limitMb + "MB");
     }
 
@@ -71,12 +76,32 @@ final class AndroidVmPhone implements VmPhone {
         }
     }
 
-    /** 메인 프로세스가 셸로 읽어, 안드로이드가 앱의 메모리에 한도를 걸지 않는다고 알려 왔다 */
-    void unlimited() { unlimited = true; }
+    /**
+     * 메인 프로세스가 셸로 읽어, 안드로이드가 앱의 메모리에 한도를 거는지 알려 왔다.
+     *
+     * @param on 거는지
+     */
+    void limited(boolean on) { limited = on; }
 
-    /** 한도가 있는지 모르면 있다고 본다 */
-    @Override public int appLimitMb() {
-        return !Api.android17() || unlimited ? Integer.MAX_VALUE : SwapPlan.APP_MB;
+    /**
+     * 셸이 말하지 않았으면, 이 앱이 그 한도 때문에 끝난 적이 있을 때만 있다고 본다. 한도를 켜고 파는 폰을 아직 보지 못했고(플립7, S26 모두 꺼짐), 있다고 보면
+     * 스왑이 1GB 남짓으로 준다.
+     */
+    @Override public int appLimitMb() { return Api.android17() && limited ? SwapPlan.APP_MB : Integer.MAX_VALUE; }
+
+    private static boolean wasLimited(Context app) {
+        if (!Api.android17()) return false;
+        try {
+            for (ApplicationExitInfo i : app.getSystemService(ActivityManager.class).getHistoricalProcessExitReasons(null, 0, 0)) {
+                String said = i.getDescription();
+                if (i.getReason() != MEMORY_LIMITER && (said == null || !said.contains("MemoryLimiter"))) continue;
+                Log.w(TAG, "앱이 메모리 한도 때문에 끝난 적이 있음: 스왑을 적게 담음");
+                return true;
+            }
+        } catch (RuntimeException e) {
+            Log.w(TAG, "앱이 끝난 까닭들을 읽지 못함", e);
+        }
+        return false;
     }
 
     @Override public int pageBytes() { return (int) Os.sysconf(OsConstants._SC_PAGESIZE); }

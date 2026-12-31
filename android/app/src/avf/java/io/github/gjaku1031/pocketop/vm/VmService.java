@@ -322,7 +322,7 @@ public final class VmService extends Service {
                     boolean keep = data.readInt() != 0;
                     main.post(() -> awake.setting(keep));
                 }
-                case VmWire.UNLIMITED -> phone.unlimited();
+                case VmWire.LIMITED -> phone.limited(data.readInt() != 0);
                 case VmWire.SWAP -> {
                     String failed = null;
                     try {

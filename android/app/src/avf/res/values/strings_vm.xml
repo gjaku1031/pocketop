@@ -72,7 +72,7 @@
     <string name="cmd_vm_status_desc">Whether the virtual machine that runs Ubuntu is on, why it stopped, its memory, cores and network, the memory limit on this phone, and how much phone memory is used as swap.</string>
     <string name="cmd_vm_start_title">Start virtual machine</string>
     <string name="cmd_vm_start_desc">Start the virtual machine and wait until Ubuntu responds. Does nothing if it is already on.</string>
-    <string name="cmd_vm_start_memory_arg">memory in MB, up to the limit on this phone (default 2048, or 1792 when phone memory is used as swap)</string>
+    <string name="cmd_vm_start_memory_arg">memory in MB, up to the limit on this phone (default 2048)</string>
     <string name="cmd_vm_stop_title">Stop virtual machine</string>
     <string name="cmd_vm_stop_desc">Shut down Ubuntu and wait until the virtual machine is off. If Ubuntu doesn’t shut down in 30 seconds, the power is cut.</string>
     <string name="cmd_vm_stop_force_arg">cut the power without shutting down Ubuntu: files being written can be damaged</string>

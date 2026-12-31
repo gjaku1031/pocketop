@@ -4,10 +4,8 @@ package io.github.gjaku1031.pocketop.vm;
  * 폰의 램을 우분투의 스왑으로 쓸 때의 값과 물러서는 선 (vm/swap/README.md, docs/avf/DESIGN.md "폰의 램을 스왑으로"). 폰에서 잰 뒤 고칠 것은 모두 여기 있다.
  */
 final class SwapPlan {
-    /** 스왑을 쓸 때 바라는 크기를 말하지 않으면 주는 메모리 (MB): 한도 2048 까지 여유를 둔다 */
-    static final int MEMORY_MB = 1792;
-    /** 스왑을 쓸 때의 공유 창 (MB). 끝의 {@link #AREA_MB} 는 스왑이 쓴다 */
-    static final int WINDOW_MB = 384;
+    /** 스왑을 쓸 때의 공유 창 (MB). 끝의 {@link #AREA_MB} 는 스왑이 쓴다. 창이 384 일 때 큰 화면에서 창 여럿을 열자 꽉 차 KWin 이 죽었다 */
+    static final int WINDOW_MB = 640;
     /** 창의 끝에서 스왑이 쓰는 자리 (MB). 규약은 1MB 남짓을 쓰고, 창은 2MB 단위다 */
     static final int AREA_MB = 2;
     /** 스왑의 크기 (MB). 폰의 메모리는 우분투가 맡긴 만큼만 든다 */
@@ -15,7 +13,7 @@ final class SwapPlan {
 
     /** 폰에 남은 메모리가 여기까지 줄면 더 담지 않는다 (MB). {@link VmEngine#LOW_MB} 보다 위라야 끄기 전에 멈춘다 */
     static final int STOP_MB = 2048;
-    /** 폰이 고정한 메모리가 가상 머신의 크기보다 이만큼 넘게 는 채로 있으면 끈다 (MB). 시험에서 지킨 선이다: 1792MB 일 때 2250MB */
+    /** 폰이 고정한 메모리가 가상 머신의 크기보다 이만큼 넘게 는 채로 있으면 끈다 (MB). 시험에서 지킨 선이다: 2048MB 일 때 2506MB */
     static final int PINNED_OVER_MB = 458;
     /** 잇달아 이만큼 봐야 끈다. 1초에 한 번 본다: 폰 전체의 값이라 다른 앱이 잠깐 붙잡은 것도 든다 */
     static final int PINNED_LOOKS = 5;
@@ -23,7 +21,7 @@ final class SwapPlan {
     static final int PAGE_BYTES = 4096;
 
     /**
-     * 안드로이드 17 의 앱 메모리 한도 (MB). 메모리가 12GB 인 폰에서 앱이 보이지 않을 때의 값이다. 보일 때는 두 배지만 늘 이것으로 셈한다: 담은 것은
+     * 안드로이드 17 의 앱 메모리 한도 (MB). 메모리가 12GB 이고 한도를 켜 둔 폰에서 앱이 보이지 않을 때의 값이다. 보일 때는 두 배지만 늘 이것으로 셈한다: 담은 것은
      * 줄일 수 없어, 보일 때 많이 담고 뒤로 가면 안드로이드가 가상 머신을 끝낸다.
      */
     static final int APP_MB = 4096;

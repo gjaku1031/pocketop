@@ -18,8 +18,8 @@ final class VmWire {
     static final int HOLD = IBinder.FIRST_CALL_TRANSACTION + 4;
     /** 모니터가 없어도 폰을 깨워 둘지 (그럴지). 말하지 않으면 깨워 둔다 */
     static final int AWAKE = IBinder.FIRST_CALL_TRANSACTION + 5;
-    /** 안드로이드가 앱의 메모리에 한도를 걸지 않는다 ({@link VmHints}). 말하지 않으면 건다고 본다 */
-    static final int UNLIMITED = IBinder.FIRST_CALL_TRANSACTION + 6;
+    /** 안드로이드가 앱의 메모리에 한도를 거는지 ({@link VmHints}). 셸이 알 때만 온다 */
+    static final int LIMITED = IBinder.FIRST_CALL_TRANSACTION + 6;
     /** 폰의 램을 스왑으로 쓸지 고른다 ({@link SwapPlan.Choice} 의 이름). 답은 안 된 까닭(로그용), 됐으면 null */
     static final int SWAP = IBinder.FIRST_CALL_TRANSACTION + 7;
     /** 듣는 쪽이 받는 것: 새 상태 */

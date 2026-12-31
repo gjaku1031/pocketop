@@ -1025,9 +1025,9 @@ class VmEngineTest {
         phone.limit = 2048;
         assertTrue(desk().status().contains("Phone memory as swap: up to 4096 MB when on"), desk().status());
         onWithSwap();
-        assertEquals(1792, memory());
+        assertEquals(2048, memory());
         assertEquals(4096, vm.started.get(0).swapMb());
-        assertEquals(382L << 20, swaps.at);
+        assertEquals(638L << 20, swaps.at);
         assertEquals(4096, swaps.size);
         await("한도", () -> swaps.limit == 4096);
         phone.available = 3000;
@@ -1056,7 +1056,7 @@ class VmEngineTest {
         phone.available = 6000;
         await("다시", () -> swap() == VmStatus.Swap.Now.ON);
         phone.appLimit = SwapPlan.APP_MB;
-        await("앱의 한도", () -> swaps.limit == 1382);
+        await("앱의 한도", () -> swaps.limit == 1126);
     }
 
     @Test void 붙은_스왑이_끊기면_까닭을_말하며_끈다() throws Exception {
@@ -1132,15 +1132,15 @@ class VmEngineTest {
         phone.pinned = 300;
         onWithSwap();
         assertTrue(log().contains("pinned memory before the start: 300 MB"), log());
-        phone.pinned = 300 + 1792 + SwapPlan.PINNED_OVER_MB + 1;
-        await("한 번 넘음", () -> { try { return log().contains("pinned memory: 2251 MB more"); } catch (IOException e) { return false; } });
+        phone.pinned = 300 + 2048 + SwapPlan.PINNED_OVER_MB + 1;
+        await("한 번 넘음", () -> { try { return log().contains("pinned memory: 2507 MB more"); } catch (IOException e) { return false; } });
         phone.pinned--;   // 다른 앱이 잠깐 붙잡았다 놓았다
         Thread.sleep(400);
         assertEquals(State.UP, engine.status().state());
         phone.pinned++;
         until(State.DIED);
         assertEquals(List.of(true), vm.powerOffs, "디스크를 맞추고, 서비스는 기다리지 않는다");
-        assertEquals(VmWhy.of(VmWhy.Kind.PINNED, 2251).text(), engine.status().why().text());
+        assertEquals(VmWhy.of(VmWhy.Kind.PINNED, 2507).text(), engine.status().why().text());
         assertEquals(0, vm.kills);
     }
 
@@ -1171,7 +1171,7 @@ class VmEngineTest {
         engine.stop(false);
         until(State.OFF);
         on();
-        assertEquals(1792, memory());
+        assertEquals(2048, memory());
         phone.limit = 5120;
         engine.stop(false);
         until(State.OFF);

@@ -504,7 +504,7 @@ def stage_swap():
     e = vm.wait(of("swap"), 300)
     check("swap/on", e and e.get("state") == "on" and str(e.get("mb")) == "1024", e)
     check("swap/only-this-one", vm.sh("swapon --noheadings --show=NAME,PRIO")[1].split() == ["/dev/pswap0", "50"], vm.sh("cat /proc/swaps")[1])
-    check("swap/window-is-smaller", int(vm.sh("cat /sys/class/misc/pocketop-window/size")[1], 0) == 382 * MB, vm.sh("cat /sys/class/misc/pocketop-window/size")[1])
+    check("swap/window", int(vm.sh("cat /sys/class/misc/pocketop-window/size")[1], 0) == 638 * MB, vm.sh("cat /sys/class/misc/pocketop-window/size")[1])
     vm.put("/run/swap_race", open(f"{WORK}/swap_race", "rb").read())
     code, out = vm.sh("""swapoff /dev/pswap0; cd /dev/shm; for i in 0 1 2 3; do head -c 48M /dev/urandom > r$i; done
         for i in 0 1 2 3; do (dd if=r$i of=/dev/pswap0 bs=1M seek=$((i * 200)) conv=fsync status=none; blockdev --flushbufs /dev/pswap0

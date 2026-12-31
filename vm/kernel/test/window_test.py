@@ -148,7 +148,7 @@ def rejects():
             check(f"{vm.name}", done and "|none" in vm.text() and line and why in line[0], line[:1])
 
 
-for args in ((512, 64, 1), (1024, 256, 4), (2048, 512, 4), (1792, 384, 4, 2)):
+for args in ((512, 64, 1), (1024, 256, 4), (2048, 512, 4), (2048, 640, 4, 2)):
     window(*args)
 control()
 rejects()

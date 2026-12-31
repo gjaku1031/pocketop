@@ -72,7 +72,7 @@
     <string name="cmd_vm_status_desc">우분투가 도는 가상 머신이 켜져 있는지, 꺼진 이유, 메모리·코어·네트워크, 이 폰의 메모리 한도, 스왑으로 쓰는 폰 메모리.</string>
     <string name="cmd_vm_start_title">가상 머신 켜기</string>
     <string name="cmd_vm_start_desc">가상 머신을 켜고 우분투가 응답할 때까지 기다린다. 이미 켜져 있으면 아무 일도 하지 않는다.</string>
-    <string name="cmd_vm_start_memory_arg">메모리(MB), 이 폰의 한도까지 (기본 2048, 폰 메모리를 스왑으로 쓰면 1792)</string>
+    <string name="cmd_vm_start_memory_arg">메모리(MB), 이 폰의 한도까지 (기본 2048)</string>
     <string name="cmd_vm_stop_title">가상 머신 끄기</string>
     <string name="cmd_vm_stop_desc">우분투를 종료하고 가상 머신이 꺼질 때까지 기다린다. 30초 안에 종료되지 않으면 강제로 끈다.</string>
     <string name="cmd_vm_stop_force_arg">우분투를 종료하지 않고 강제로 끔: 쓰던 파일이 손상될 수 있음</string>

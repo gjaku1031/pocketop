@@ -368,8 +368,7 @@ final class VmEngine {
 
     /** 고르지 않았을 때의 크기. 도는 중에 폰이 잇달아 다시 켜졌으면 줄여 둔 것이다 */
     private int usualMb() {
-        int mb = SwapPlan.swapMb(phone.limitMb(), files.swap(), phone.pageBytes()) == 0 ? DEFAULT_MB : SwapPlan.MEMORY_MB;
-        return lessMb == 0 ? mb : Math.min(mb, lessMb);
+        return lessMb == 0 ? DEFAULT_MB : Math.min(DEFAULT_MB, lessMb);
     }
 
     /**
