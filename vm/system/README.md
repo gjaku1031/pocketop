@@ -42,12 +42,13 @@ vm/system/test.sh       # QEMU 시험. 단계는 파일 머리에
 | `time` 요청 | 처음 깔 때 기다린다. 1분 뒤 `error=clock` 을 알리고, 오면 이어 간다 |
 | 커널 인자 `pocketop.lang=ko_KR.UTF-8` | `en_US.UTF-8`. 처음 깔 때만 본다 |
 | 커널 인자 `pocketop.tz=Asia/Seoul` | UTC. 켤 때마다 본다 |
+| 커널 인자 `pocketop.swap` (창에 스왑 자리를 줄 때만) | 폰의 램을 스왑으로 쓰지 않고 메모리를 압축해서 버틴다 |
 
 두 디스크에 저마다 적는다. 우분투만 다시 깔 때는 `system.img` 만 새로 만들고 `home.img` 는 그대로 둔다: 홈의 파일과 설정이 남는다. 새 디스크는 앱이 `O_EXCL` 로 새로 연 바로 그 fd 에서 길이를 늘리고, 글을 적고, `fsync` 한 뒤 `system.img`, `home.img` 로 이름을 바꾼다. 있는 파일에는 어떤 길로도 적지 않는다. 게스트는 포맷이 끝나면 처음 붙이기 전에 이 글을 지운다. 그 전에 끊기면 남아 있으므로 다음에 다시 포맷하고, 포맷이 이미 끝나 있으면 글만 지운다. 크기가 디스크와 다르면 만든 뒤에 늘거나 잘린 것이라 새것으로 치지 않는다.
 
 ## 앱에 알리는 것
 
-[사건](../../docs/avf/PROTOCOL.md#사건) 셋. 모르는 `what` 과 `error` 가 올 수 있다: 이름 그대로 보여 주거나 넘긴다.
+[사건](../../docs/avf/PROTOCOL.md#사건) 넷. 모르는 `what` 과 `error` 가 올 수 있다: 이름 그대로 보여 주거나 넘긴다.
 
 `boot`: 디스크를 살핀 결과
 
@@ -73,3 +74,5 @@ vm/system/test.sh       # QEMU 시험. 단계는 파일 머리에
 - 멈추기와 다시 하기는 요청이 따로 없다. 멈추려면 언제든 `poweroff`, 다시 하려면 끄고 켠다. 남은 걸음부터 한다. `retrying` 과 `error=clock` 은 켜 둔 채로도 스스로 이어진다.
 
 `desktop`: `state` 가 `starting`, `up`(plasmashell 이 바탕 화면을 불러온 뒤에 KWin 이 새 장을 넘겼다), `failed`, `stopping`, `off`. `failed` 의 `error` 는 `no-picture`(KWin 이 한 장도 그리지 못했다), `no-shell`(화면은 있는데 바탕 화면이 나오지 않는다. plasmashell 을 한 번 다시 띄운 뒤에도 그렇다), `no-screen`(앱의 화면이 2분 안에 이어지지 않았다), `not-installed`(아직 다 깔리지 않았다. 다 깔리면 스스로 뜬다), `session`(본체가 갑자기 끝났다), `unit`(systemd 가 띄우지 못했다). 어느 것이든 뒤에도 기다리거나 2초에서 30초 사이로 늦추며 다시 띄우므로 늦게 `up` 이 올 수 있다. `systemctl start --no-block` 의 답이 0 이어도 뜬 것은 아니다: `up` 이나 `failed` 를 기다린다. 까닭은 `journalctl -u pocketop-desktop`.
+
+`swap`: `pocketop.swap` 을 준 때만 온다. `state` 가 `on`(`mb` 는 크기)이거나 `failed`. `failed` 의 `error` 는 `not-attached`(앱이 120초 안에 7006 에 잇지 않았다), `swapon`(켜지 못했다). `failed` 여도 우분투는 압축 스왑으로 돈다. 자세한 것은 [vm/swap](../swap/README.md).

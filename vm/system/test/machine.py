@@ -56,13 +56,16 @@ class Link:
 class Machine:
     """켜진 가상 머신. 제어 연결을 쥐고, 끊기면 앱처럼 다시 건다. 사건은 이름마다 마지막 것과 온 차례 모두를 남긴다."""
 
-    def __init__(self, work, name, disks, initrd=None, kernel_args="", mem=2048, clock=True, screen=None):
+    def __init__(self, work, name, disks, initrd=None, kernel_args="", mem=2048, clock=True, screen=None, swap=0, attach=True):
+        """swap: 폰의 램을 이만큼(MB) 스왑으로 준다. 메모리와 창은 S26 의 값(앱의 vm/SwapPlan.java)이 된다. attach=False 면 자리만 주고 잇지 않는다"""
         self.name, self.cid = name, 10000 + int.from_bytes(os.urandom(2), "little")
         self.clock, self.last, self.events, self.control = clock, {}, [], None
         self.lock, self.answers, self.closing, self.up = threading.Condition(), {}, False, 0
         self.console, self.qmp, self.work = f"{work}/{name}.console", f"{work}/{name}.qmp", work
         self.start, self.disks = time.time(), disks
-        window = 512 * MB
+        window = (384 if swap else 512) * MB
+        mem = 1792 if swap else mem
+        area = 2 * MB if swap else 0   # 창의 끝
         ram = mem * MB
         off = ram - 2 * MB - window
         self.mem_file = f"/dev/shm/{name}-ram"
@@ -79,17 +82,27 @@ class Machine:
         for i, disk in enumerate(disks):
             cmd += ["-drive", f"file={disk},format=raw,if=none,id=d{i},discard=unmap", "-device", f"virtio-blk-pci,drive=d{i}"]
         cmd += ["-kernel", f"{VM}/kernel/out/Image", "-initrd", initrd or f"{VM}/system/out/initrd", "-append",
-                f"console=ttyAMA0 loglevel=4 panic=0 pocketop_window={RAM_BASE + off:#x},{window:#x} {kernel_args}"]
+                f"console=ttyAMA0 loglevel=4 panic=0 pocketop_window={RAM_BASE + off:#x},{window:#x}{f',{area:#x} pocketop.swap' if swap else ''} {kernel_args}"]
         self.qemu = subprocess.Popen(cmd, stderr=open(f"{work}/{name}.qemu", "wb"))
-        self.host = None
+        self.host = self.swap = None
+        while self.qemu.poll() is None and (not os.path.exists(self.mem_file) or os.path.getsize(self.mem_file) != ram):
+            time.sleep(0.1)
+        if swap:
+            self.swap_log = f"{work}/{name}.swap"
+            self.swap_args = [f"{work}/swap-host", self.mem_file, str(off + window - area), str(self.cid), str(swap)]
+            if attach:
+                self.start_swap()
         if screen:
-            while not os.path.exists(self.mem_file) or os.path.getsize(self.mem_file) != ram:
-                time.sleep(0.1)
-            self.host_args = [f"{VM}/venus/out/linux/venus-host", self.mem_file, str(off), str(window), str(self.cid), screen, work]
+            self.host_args = [f"{VM}/venus/out/linux/venus-host", self.mem_file, str(off), str(window - area), str(self.cid), screen, work]
             self.host_log = f"{work}/{name}.host"
             self.start_screen()
             threading.Thread(target=self._keep_screen, daemon=True).start()
         threading.Thread(target=self._talk, daemon=True).start()
+
+    def start_swap(self):
+        """앱의 vm/SwapHost.java 노릇. 게스트의 모듈이 들을 때까지 스스로 다시 건다"""
+        with open(self.swap_log, "wb") as log:
+            self.swap = subprocess.Popen(self.swap_args, stdout=log, stderr=subprocess.STDOUT)
 
     def start_screen(self):
         env = dict(os.environ, VK_DRIVER_FILES="/usr/share/vulkan/icd.d/lvp_icd.json", MALLOC_ARENA_MAX="1")
@@ -191,6 +204,14 @@ class Machine:
                 link.close()
                 return struct.unpack("<iB", body)[0], out.decode(errors="replace").strip()
 
+    def put(self, path, data, mode="0755"):
+        link = Link(self.cid, OPEN, 120)
+        link.say(open="file", do="put", path=path, size=len(data), mode=mode, parents=True, user="root")
+        assert link.line()["ok"]
+        link.s.sendall(data)
+        assert link.line()["ok"]
+        link.close()
+
     # ---- 바깥에서 하는 것 ----
 
     def monitor(self, *commands):
@@ -287,5 +308,11 @@ class Machine:
             except subprocess.TimeoutExpired:
                 host.kill()
                 host.wait()
+        if self.swap:
+            try:
+                self.swap.wait(20)   # 게스트가 끊으면 스스로 끝난다
+            except subprocess.TimeoutExpired:
+                self.swap.kill()
+                self.swap.wait()
         if os.path.exists(self.mem_file):
             os.unlink(self.mem_file)

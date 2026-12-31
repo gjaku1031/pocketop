@@ -10,7 +10,7 @@
 #   assets/vm/Image                              커널
 #   assets/vm/{initrd,system.json}               우분투를 깔고 켜는 것, 처음에 받을 양 (vm/system)
 #   jniLibs/arm64-v8a/libpocketop_venus.so       앱 쪽 렌더러
-#   guest/{pocketop_gpu.ko,v4l2loopback.ko}      initrd 에 담을 모듈
+#   guest/{pocketop_gpu,pocketop_swap,v4l2loopback}.ko    initrd 에 담을 모듈
 #   guest/mesa/                                  게스트의 Venus 드라이버
 #   kit.json                                     판과 파일마다의 sha256. "venus_proto" 는 앱과 모듈이 말하는 통로의 판
 set -euo pipefail
