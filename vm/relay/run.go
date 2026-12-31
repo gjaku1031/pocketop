@@ -6,6 +6,7 @@ import (
 	"encoding/binary"
 	"io"
 	"log"
+	"net"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -404,7 +405,9 @@ func startUserSystemd(a *account) {
 	if a.uid < 1000 || os.Geteuid() != 0 || isDir("/run/systemd/system") != nil {
 		return
 	}
-	if _, err := os.Stat(a.runtimeDir() + "/bus"); err == nil {
+	// 소켓 파일만으로는 모른다: 사용자의 systemd 가 내려가도 남아 있을 수 있다
+	if c, err := net.Dial("unix", a.runtimeDir()+"/bus"); err == nil {
+		c.Close()
 		return
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), userSystemdWait)

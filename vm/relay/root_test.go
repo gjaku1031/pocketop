@@ -67,15 +67,29 @@ func TestRootTerminalHasTheLoginEnvironment(t *testing.T) {
 		t.Fatalf("run 은 띄우지 않는다: %q", r.out)
 	}
 	env["open"] = "pty"
-	for range 2 {
+	open := func(why string, times int) {
+		t.Helper()
 		if r := b.opened(env).finish(); r.out != "/run/user/1000 unix:path=/run/user/1000/bus\r\n" {
-			t.Fatalf("%q", r.out)
+			t.Fatalf("%s: %q", why, r.out)
+		}
+		if got, _ := os.ReadFile(asked); string(got) != strings.Repeat("start user@1000.service\n", times) {
+			t.Fatalf("%s: %q", why, got)
 		}
 	}
+	open("없으면 띄운다", 1)
+	os.Remove("/run/user/1000/bus")
+	bus, err := net.ListenUnix("unix", &net.UnixAddr{Name: "/run/user/1000/bus", Net: "unix"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	open("떠 있으면 그대로 연다", 1)
+	bus.SetUnlinkOnClose(false)
+	bus.Close()
+	open("소켓 파일만 남았으면 다시 띄운다", 2)
 	env["user"] = "root"
 	b.opened(env).finish()
-	if got, _ := os.ReadFile(asked); string(got) != "start user@1000.service\n" {
-		t.Fatalf("한 번만 띄운다: %q", got)
+	if got, _ := os.ReadFile(asked); strings.Count(string(got), "\n") != 2 {
+		t.Fatalf("root 의 것은 띄우지 않는다: %q", got)
 	}
 }
 

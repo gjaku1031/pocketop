@@ -36,7 +36,8 @@ drawn() {
 # 사용자의 systemd 와, startplasma 가 바로 띄워 세션의 scope 에 남은 것까지
 end_session() {
     local s
-    systemctl stop user@$uid.service
+    # 폴더(/run/user)도 비운다. linger 가 있으면 저절로 비워지지 않아 앞 세션의 소켓과 표시가 다음 세션에 남는다
+    systemctl stop user@$uid.service user-runtime-dir@$uid.service
     for s in $(loginctl show-seat seat0 -P Sessions 2> /dev/null); do loginctl terminate-session "$s" 2> /dev/null; done
 }
 
