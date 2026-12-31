@@ -41,6 +41,7 @@ final class AndroidOutgoing implements Outgoing.Phone {
 
     private final ConnectivityManager networks;
     private final Relay relay;
+    private final Outgoing outgoing = new Outgoing(this);
     private final RelayCalls calls;
     private final Handler h;
     private final Runnable push = this::push;
@@ -65,7 +66,7 @@ final class AndroidOutgoing implements Outgoing.Phone {
     AndroidOutgoing(Context app, VmClient machine) {
         networks = app.getSystemService(ConnectivityManager.class);
         relay = new Relay(machine::dial);
-        calls = new RelayCalls(machine::dial, Map.of(Outgoing.NAME, new Outgoing(this)), SPARE, true);
+        calls = new RelayCalls(machine::dial, Map.of(Outgoing.NAME, outgoing), SPARE, true);
         HandlerThread t = new HandlerThread("pocketop-way");
         t.start();
         h = new Handler(t.getLooper());
@@ -73,6 +74,7 @@ final class AndroidOutgoing implements Outgoing.Phone {
         networks.registerDefaultNetworkCallback(new ConnectivityManager.NetworkCallback() {
             // 네트워크가 하나도 없게 되면(onLost) 있던 길을 둔다: 다시 붙을 때 VPN 보다 먼저 나가지 않게
             @Override public void onAvailable(Network n) {
+                outgoing.cut();   // TCP 는 안드로이드도 끊지만 UDP 는 남는다
                 can = null;
                 link = null;
                 blocked = null;

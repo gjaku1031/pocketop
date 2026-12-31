@@ -314,7 +314,7 @@ print(bool(a[2] & 2), a[3] & 15, len(a), time.monotonic() - t)
 
 
 def test_vpn(app):
-    """폰에 VPN 이 켜진 동안 우분투가 거는 TCP 와 이름 찾기가 앱을 거쳐 VPN 으로 가고, 나머지는 새지 않고 막힌다"""
+    """폰에 VPN 이 켜진 동안 우분투가 거는 것이 앱을 거쳐 VPN 으로 가고, 나머지는 새지 않고 막힌다"""
     global RELAY
     run("ip", "addr", "replace", "198.51.100.66/27", "dev", "eth0", ns="guest")
     run("ip", "route", "replace", "default", "via", "198.51.100.65", ns="guest")
@@ -353,6 +353,57 @@ def test_vpn(app):
     run("sh", "-c", "mount -o remount,rw /proc/sys && echo 1 > /proc/sys/net/ipv4/ip_forward", ns="guest")
     run("nft", "add table ip nat; add chain ip nat post { type nat hook postrouting priority 100; }; add rule ip nat post ip saddr 203.0.113.64/27 oifname eth0 masquerade", ns="guest")
 
+    run("nft", "add chain ip nat out { type nat hook output priority -100; }", ns="guest")   # 도커가 두는 것. 규칙을 지워도 NAT 가 남는다
+    echo = start("python3", "-c", """
+import select, socket
+all = [socket.socket(socket.AF_INET, socket.SOCK_DGRAM) for _ in range(2)]
+for s, a in zip(all, ('%s', '192.0.2.2')): s.bind((a, 5000))
+while True:
+    for s in select.select(all, [], [])[0]:
+        b, a = s.recvfrom(65535)
+        s.sendto(b, a)
+""" % FAR, ns="laptop", log="/tmp/echo.log")
+    # 말 하나를 한 곳에 보내고 돌아온 것과 온 곳을 말한다. 소켓은 끝까지 하나다
+    talker = start("python3", "-uc", """
+import socket, sys
+s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+s.settimeout(2)
+for line in sys.stdin:
+    to, size = line.split()
+    b = to.encode() + b'x' * int(size)
+    try:
+        s.sendto(b, (to, 5000))
+        while True:
+            got, at = s.recvfrom(65535)
+            if got == b: break
+        print(at[0] + ':' + str(at[1]))
+    except OSError as e:
+        print('no')
+""", ns="guest", log="/tmp/talk.log", stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, bufsize=1)
+
+    def talk(to, size=10):
+        talker.stdin.write(f"{to} {size}\n")
+        return talker.stdout.readline().strip() == f"{to}:5000"
+
+    def hold(host):
+        """이어 두는 연결. 끊기면 끝난다"""
+        p = start("python3", "-uc", f"""
+import socket
+s = socket.create_connection(({host!r}, 2200), 5)
+s.recv(100)
+print('open')
+try:
+    print('ended' if s.recv(1) == b'' else 'data')
+except OSError as e:
+    print(type(e).__name__)
+""", ns="guest", log="/tmp/hold.log", stdout=subprocess.PIPE, text=True)
+        assert p.stdout.readline() == "open\n"
+        return p
+
+    daemon = sshd(2200, "PasswordAuthentication=no", ns="laptop")
+    assert talk("192.0.2.2") and not talk(FAR)
+    before = hold("192.0.2.2")
+
     # 바로 나가는 길: 와이파이에는 닿고 VPN 안에는 닿지 않는다
     assert get("192.0.2.2", 3201)[0] == 0 and whole()
     assert get("192.0.2.2", 3201, ns="box")[0] == 0
@@ -361,6 +412,8 @@ def test_vpn(app):
 
     # 부팅 때: 앱이 말할 때까지 아무 데도
     run(os.environ["RELAY"], "hold", ns="guest")
+    before.stdout.close()
+    before.kill()   # 막힌 뒤에 끊겼는지는 아래에서 다른 것으로 본다
     for ns in ("guest", "box"):
         code, took = get("192.0.2.2", 3201, ns=ns)
         assert code == 7 and took < 1, f"{ns}: 막힌 것을 바로 안다 ({code}, {took:.1f}초)"
@@ -375,10 +428,8 @@ def test_vpn(app):
     assert truncated and size <= 512, "UDP 에 들어가지 않는 답"
     truncated, _, size, _ = ask_name("big.example.com", 16, tcp=True)
     assert not truncated and size > 1200
-    daemon = sshd(2200, "PasswordAuthentication=no", ns="laptop")
     sent = subprocess.run(["ip", "netns", "exec", "guest", "ssh", *SSH, "-p", "2200", f"ubuntu@{FAR}", "cat"], input=big, capture_output=True, timeout=60)
     assert sent.stdout == big, "5MB 가 갔다 온다"
-    stop(daemon)
     for host, port in ((FAR, 3999), ("192.0.2.2", 3999)):
         code, took = get(host, port)
         assert code in (7, 56) and took < 1, f"없는 서버는 바로 안 된다고 한다 ({code}, {took:.1f}초)"
@@ -386,8 +437,14 @@ def test_vpn(app):
     run("ip", "-6", "route", "add", "default", "via", "2001:db8::1", ns="guest")
     code, took = get("[2001:db8:1::1]", 80)
     assert code == 7 and took < 1, f"VPN 에 없는 IPv6 는 바로 안 된다고 한다 ({code}, {took:.1f}초)"
-    udp = "import socket; s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM); s.connect(('192.0.2.2', 9999)); s.send(b'x')"
-    run("python3", "-c", udp, ns="guest", check=False)
+    # UDP: 길이 바뀌기 전부터 쓰던 소켓 하나로 두 곳에
+    for size in (10, 0, 1400, 9000):
+        assert talk(FAR, size) and talk("192.0.2.2", size), f"UDP {size}바이트"
+    assert not talk(WIFI), "폰 자신"
+    ntp = "import socket; s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM); s.settimeout(5); s.connect(('%s', 5000)); s.send(b'box'); assert s.recv(9) == b'box'" % FAR
+    run("python3", "-c", ntp, ns="box")
+    six = "import socket; s = socket.socket(socket.AF_INET6, socket.SOCK_DGRAM); s.settimeout(3); s.connect(('2001:db8:1::1', 5000)); s.send(b'x'); s.recv(9)"
+    assert "timed out" not in (said := run("python3", "-c", six, ns="guest", check=False).stderr) and "Error" in said, f"바로 안 된다고 한다: {said}"
     run("ping", "-c", "1", "-W", "1", "192.0.2.2", ns="guest", check=False)
     assert run("ping", "-t", "1", "-c", "1", "-W", "2", "198.51.100.65", ns="guest"), "pocketop-net-check 의 ping"
     # 폰 자신
@@ -411,8 +468,23 @@ def test_vpn(app):
     assert app.say("way app 4") == "ok"
     assert get("vpn.example.com", 3200)[0] == 0
 
-    # VPN 을 끈다
+    # VPN 을 끈다. 그 길로 이어 둔 것은 끊긴 줄 바로 알고, 쓰던 UDP 소켓은 새 길로 간다
+    assert talk(FAR)
+    held = hold(FAR)
     assert app.say("way direct -") == "ok"
+    assert held.communicate(timeout=5)[0] == "ConnectionResetError\n"
+    assert talk("192.0.2.2") and not talk(FAR)
+    # 다시 켠다. 바로 나가던 것은 끊긴다
+    held = hold("192.0.2.2")
+    leaked()
+    assert app.say("way app 4") == "ok"
+    assert talk(FAR) and talk("192.0.2.2")
+    assert leaked() == 0
+    held.kill()
+    assert app.say("way direct -") == "ok"
+    stop(daemon)
+    stop(echo)
+    talker.kill()
     assert get("192.0.2.2", 3201)[0] == 0 and whole() and leaked() > 5
     for p in (far, near, own, names):
         stop(p)

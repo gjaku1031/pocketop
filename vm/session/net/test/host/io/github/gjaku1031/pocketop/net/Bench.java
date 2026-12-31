@@ -47,7 +47,7 @@ public final class Bench {
         t.setDaemon(true);
         t.start();
         Relay relay = new Relay(guest);
-        RelayCalls calls = new RelayCalls(guest, Map.of(Outgoing.NAME, new Outgoing(new Outgoing.Phone() {
+        Outgoing outgoing = new Outgoing(new Outgoing.Phone() {
             /** 안드로이드의 해석기 대신: VPN 의 이름 서버에 TCP 로 묻는다 */
             @Override public byte[] resolve(byte[] query) throws IOException {
                 try (Socket s = new Socket(args[2], 53)) {
@@ -62,7 +62,8 @@ public final class Bench {
             }
 
             @Override public boolean mine(InetAddress a) throws IOException { return NetworkInterface.getByInetAddress(a) != null; }
-        })), 16, true);
+        });
+        RelayCalls calls = new RelayCalls(guest, Map.of(Outgoing.NAME, outgoing), 16, true);
         BufferedReader in = new BufferedReader(new InputStreamReader(System.in));
         for (String line; (line = in.readLine()) != null && !line.equals("quit"); ) {
             String[] w = line.split(" ");
@@ -74,6 +75,7 @@ public final class Bench {
                     }
                     case "way" -> {
                         Way way = new Way(w[1], w[2].contains("4"), w[2].contains("6"));
+                        outgoing.cut();   // 폰의 네트워크가 바뀌었다
                         if (way.byApp()) calls.start();
                         relay.outgoing(way.via(), way.v4(), way.v6());
                         System.out.println("ok");

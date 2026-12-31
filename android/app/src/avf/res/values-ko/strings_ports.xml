@@ -38,7 +38,7 @@
     <string name="port_notice_text">%1$s 포트, Wi-Fi·핫스팟·VPN</string>
     <string name="port_notice_password">%1$s 포트, Wi-Fi·핫스팟·VPN. 비밀번호 로그인 허용됨</string>
     <string name="port_notice_close">닫기</string>
-    <string name="port_way_vpn">우분투에서 나가는 연결: 이 폰의 VPN을 거침 (TCP와 이름 찾기만, UDP는 막힘)</string>
+    <string name="port_way_vpn">우분투에서 나가는 연결: 이 폰의 VPN을 거침 (ping은 막힘)</string>
     <string name="port_way_blocked">우분투에서 나가는 연결: 막힘. 이 폰의 VPN 설정이 VPN 없는 연결을 막고 있음</string>
     <string name="port_way_direct">우분투에서 나가는 연결: 바로 연결. Pocketop에 적용된 VPN 없음</string>
 </resources>

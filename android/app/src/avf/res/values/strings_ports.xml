@@ -38,7 +38,7 @@
     <string name="port_notice_text">Port %1$s on Wi-Fi, hotspot and VPN</string>
     <string name="port_notice_password">Port %1$s on Wi-Fi, hotspot and VPN. Accepts passwords</string>
     <string name="port_notice_close">Close</string>
-    <string name="port_way_vpn">Outgoing connections from Ubuntu: through this phone\'s VPN (TCP and name lookups only, UDP is blocked)</string>
+    <string name="port_way_vpn">Outgoing connections from Ubuntu: through this phone\'s VPN (ping is blocked)</string>
     <string name="port_way_blocked">Outgoing connections from Ubuntu: blocked. This phone\'s VPN settings block connections without VPN</string>
     <string name="port_way_direct">Outgoing connections from Ubuntu: direct. No VPN applies to Pocketop</string>
 </resources>

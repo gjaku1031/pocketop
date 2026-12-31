@@ -8,13 +8,20 @@ import io.github.gjaku1031.pocketop.relay.RelayLink;
 import org.json.JSONException;
 import org.json.JSONObject;
 
+import java.io.BufferedInputStream;
 import java.io.ByteArrayOutputStream;
+import java.io.Closeable;
 import java.io.DataInputStream;
 import java.io.IOException;
+import java.net.DatagramPacket;
+import java.net.DatagramSocket;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
+import java.net.PortUnreachableException;
 import java.net.Socket;
 import java.nio.charset.StandardCharsets;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Pattern;
 
 /**
@@ -51,7 +58,10 @@ final class Outgoing implements RelayCalls.Handler {
         boolean mine(InetAddress a) throws IOException;
     }
 
+    private static final byte[] OK = "{\"ok\":true}\n".getBytes(StandardCharsets.US_ASCII);
+
     private final Phone phone;
+    private final Set<Closeable> open = ConcurrentHashMap.newKeySet();
 
     Outgoing(Phone phone) { this.phone = phone; }
 
@@ -71,26 +81,97 @@ final class Outgoing implements RelayCalls.Handler {
             link.output().close();
             return;
         }
-        Socket s = new Socket();
-        try {
-            s.setTcpNoDelay(true);
-            s.connect(new InetSocketAddress(target(want.optString("to")), want.optInt("port")), CONNECT_MS);
-        } catch (IOException | IllegalArgumentException e) {
-            Pipe.shut(s);
-            Log.i(PhonePorts.TAG, "우분투 대신 걸지 못함: " + e.getClass().getSimpleName());   // 어디로 거는지는 적지 않는다
-            link.output().write("{\"ok\":false,\"error\":\"unreachable\"}\n".getBytes(StandardCharsets.US_ASCII));
-            link.output().close();
-            return;
-        }
-        link.output().write("{\"ok\":true}\n".getBytes(StandardCharsets.US_ASCII));
-        Pipe.join(s, link, new byte[0]);
+        if (want.optBoolean("udp")) udp(link, want);
+        else tcp(link, want);
     }
 
-    private InetAddress target(String to) throws IOException {
+    private void tcp(RelayLink link, JSONObject want) throws IOException {
+        Socket s = new Socket();
+        open.add(s);
+        try {
+            try {
+                s.setTcpNoDelay(true);
+                s.connect(target(want), CONNECT_MS);
+            } catch (IOException | IllegalArgumentException e) {
+                refuse(link, e);
+                return;
+            }
+            link.output().write(OK);
+            Pipe.join(s, link, new byte[0]);
+        } finally {
+            Pipe.shut(s);
+            open.remove(s);
+        }
+    }
+
+    /** UDP 의 짝 하나. 묶음마다 앞에 길이 2바이트를 붙여 주고받는다 */
+    private void udp(RelayLink link, JSONObject want) throws IOException {
+        try (DatagramSocket s = new DatagramSocket()) {
+            open.add(s);
+            try {
+                s.connect(target(want));
+            } catch (IOException | IllegalArgumentException e) {
+                refuse(link, e);
+                return;
+            }
+            link.output().write(OK);
+            Thread down = new Thread(() -> receive(s, link), "pocketop-net-udp");
+            down.setDaemon(true);
+            down.start();
+            DataInputStream in = new DataInputStream(new BufferedInputStream(link.input(), MAX_QUERY + 2));
+            byte[] b = new byte[MAX_QUERY];
+            while (true) {
+                int n = in.readUnsignedShort();
+                in.readFully(b, 0, n);
+                try {
+                    s.send(new DatagramPacket(b, n));
+                } catch (IOException e) {
+                    if (s.isClosed()) return;   // 그 밖의 것은 이 묶음을 잃은 것뿐이다: 받는 이가 없음, 너무 큼
+                }
+            }
+        } finally {
+            open.removeIf(c -> c instanceof DatagramSocket && ((DatagramSocket) c).isClosed());
+        }
+    }
+
+    private static void receive(DatagramSocket s, RelayLink link) {
+        byte[] b = new byte[2 + MAX_QUERY];
+        while (true) {
+            DatagramPacket p = new DatagramPacket(b, 2, MAX_QUERY);
+            try {
+                s.receive(p);
+            } catch (PortUnreachableException e) {
+                continue;
+            } catch (IOException e) {
+                break;
+            }
+            b[0] = (byte) (p.getLength() >> 8);
+            b[1] = (byte) p.getLength();
+            try {
+                link.output().write(b, 0, 2 + p.getLength());
+            } catch (IOException e) {
+                break;
+            }
+        }
+        s.close();
+        Pipe.shut(link);
+    }
+
+    /** 열려 있는 것을 모두 끊는다. 우리 앱의 네트워크가 바뀌었다: 옛 네트워크의 소켓은 옛 주소로 남아, 보내는 것이 엉뚱한 데로 가거나 사라진다 */
+    void cut() { for (Closeable c : open) Pipe.shut(c); }
+
+    private static void refuse(RelayLink link, Exception e) throws IOException {
+        Log.i(PhonePorts.TAG, "우분투 대신 걸지 못함: " + e.getClass().getSimpleName());   // 어디로 거는지는 적지 않는다
+        link.output().write("{\"ok\":false,\"error\":\"unreachable\"}\n".getBytes(StandardCharsets.US_ASCII));
+        link.output().close();
+    }
+
+    private InetSocketAddress target(JSONObject want) throws IOException {
+        String to = want.optString("to");
         if (!ADDRESS.matcher(to).matches()) throw new IOException("not an address");
         InetAddress a = InetAddress.getByName(to);
         if (a.isLoopbackAddress() || a.isAnyLocalAddress() || a.isMulticastAddress() || phone.mine(a)) throw new IOException("the phone itself");
-        return a;
+        return new InetSocketAddress(a, want.optInt("port"));
     }
 
     private static String line(RelayLink link) throws IOException {

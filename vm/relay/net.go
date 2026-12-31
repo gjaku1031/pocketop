@@ -60,11 +60,12 @@ func (m netMode) rules() (string, error) {
 	}{{"ipv4", m.V4}, {"ipv6", m.V6}} {
 		if f.ok {
 			fmt.Fprintf(&turn, "\t\tmeta nfproto %s meta l4proto tcp redirect to :%d\n", f.name, netPort)
+			fmt.Fprintf(&turn, "\t\tmeta nfproto %s meta l4proto udp redirect to :%d\n", f.name, udpPort)
 		}
 	}
 	names := ""
 	if m.Via == "app" {
-		names = fmt.Sprintf("\t\tudp dport 53 redirect to :%d\n\t\ttcp dport 53 redirect to :%d\n", netPort, netPort)
+		names = "\t\tudp dport { 67, 547 } return comment \"DHCP\"\n\t\tfib daddr type { broadcast, multicast } return\n" + fmt.Sprintf("\t\tudp dport 53 redirect to :%d\n\t\ttcp dport 53 redirect to :%d\n", netPort, netPort)
 	}
 	return clear + table + ` {
 	chain turn {
@@ -169,6 +170,7 @@ func (o *outward) set(m netMode) error {
 	if err := o.nft(rules); err != nil {
 		return err
 	}
+	forgetAll()
 	go exec.Command("resolvectl", "flush-caches").Run() // 앞의 길에서 푼 이름은 이 길의 답과 다를 수 있다
 	log.Printf("outgoing connections: %s (IPv4 %v, IPv6 %v)", m.Via, m.V4, m.V6)
 	return nil
@@ -180,17 +182,20 @@ func (o *outward) listen() error {
 	if err != nil {
 		return err
 	}
-	var names []*net.UDPConn
-	for _, family := range []string{"udp4", "udp6"} {
-		u, err := listenNames(family)
+	var turned []*net.UDPConn
+	for _, at := range []struct {
+		family string
+		port   int
+	}{{"udp4", netPort}, {"udp6", netPort}, {"udp4", udpPort}, {"udp6", udpPort}} {
+		u, err := listenTurned(at.family, at.port)
 		if err != nil {
 			t.Close()
-			for _, u := range names {
+			for _, u := range turned {
 				u.Close()
 			}
 			return err
 		}
-		names = append(names, u)
+		turned = append(turned, u)
 	}
 	go func() {
 		for {
@@ -204,15 +209,24 @@ func (o *outward) listen() error {
 		}
 	}()
 	busy := make(chan struct{}, dnsMost)
-	for _, u := range names {
+	for _, u := range turned[:2] {
 		go o.serveUDP(u, busy)
+	}
+	for _, u := range turned[2:] {
+		go o.serveFlows(u)
+	}
+	// 짝을 우리가 먼저 놓아야 한다. 커널이 먼저 잊으면 같은 자리에서 온 것이 다른 곳으로 가려던 것일 수 있다
+	for _, name := range []string{"nf_conntrack_udp_timeout", "nf_conntrack_udp_timeout_stream"} {
+		if err := os.WriteFile("/proc/sys/net/netfilter/"+name, []byte("180"), 0); err != nil {
+			log.Printf("net: %v", err)
+		}
 	}
 	return nil
 }
 
-// listenNames 는 돌려 받은 DNS 를 듣는다. 물음이 온 주소로 답해야 커널이 제 짝으로 알아보므로 그 주소를 함께 받는다 (IP_PKTINFO).
-func listenNames(family string) (*net.UDPConn, error) {
-	u, err := net.ListenUDP(family, &net.UDPAddr{Port: netPort})
+// listenTurned 는 돌려 받은 UDP 를 듣는다. 보낸 것이 온 주소로 답해야 커널이 제 짝으로 알아보므로 그 주소를 함께 받는다 (IP_PKTINFO).
+func listenTurned(family string, port int) (*net.UDPConn, error) {
+	u, err := net.ListenUDP(family, &net.UDPAddr{Port: port})
 	if err != nil {
 		return nil, err
 	}
@@ -281,9 +295,7 @@ func (o *outward) serveTCP(g *net.TCPConn) {
 	broken := true
 	err = o.ask(map[string]any{"to": to.IP.String(), "port": to.Port}, nil, func(app *conn) {
 		in := newConn(framedStream{app, newFrameBody(app)})
-		line, err := in.readLine(maxHead)
-		var reply okLine
-		if err != nil || json.Unmarshal(line, &reply) != nil || !reply.OK {
+		if !agreed(in) {
 			return
 		}
 		sent := make(chan struct{})
@@ -306,6 +318,13 @@ func (o *outward) serveTCP(g *net.TCPConn) {
 	if broken {
 		g.SetLinger(0) // 거절되거나 끊긴 것이 다 받은 것으로 보이지 않게
 	}
+}
+
+// agreed 는 앱이 걸었다고 답했는지다.
+func agreed(app *conn) bool {
+	line, err := app.readLine(maxHead)
+	var reply okLine
+	return err == nil && json.Unmarshal(line, &reply) == nil && reply.OK
 }
 
 // framedStream 은 틀을 풀어 읽는 연결이다. 줄을 읽은 뒤의 바이트까지 한 번에 다루려고 둔다.
