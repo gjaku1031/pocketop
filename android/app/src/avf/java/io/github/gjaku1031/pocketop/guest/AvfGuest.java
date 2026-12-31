@@ -2,22 +2,31 @@ package io.github.gjaku1031.pocketop.guest;
 
 import android.content.Context;
 
+import io.github.gjaku1031.pocketop.vm.VmPort;
 import io.github.gjaku1031.pocketop.vm.VmService;
 
-/** avf 판의 {@link Guest}: 가상 머신에서 도는 우분투. 아직 깔렸는지만 답하고, 프로그램을 돌리는 것은 모두 우분투가 없다며 던진다 */
+import java.io.IOException;
+
+/** avf 판의 {@link Guest}: 가상 머신에서 도는 우분투. 깔렸는지 답하고 끄기만 한다. 프로그램을 돌리는 것은 아직 모두 우분투가 없다며 던진다 */
 public final class AvfGuest extends NoGuest {
     /** 다 깔린 우분투. 판을 묻는 것은 우분투를 켜야 알 수 있어 비워 둔다 */
     private static final GuestState INSTALLED = new GuestState(true, null, 0, 0, "KDE Plasma", true, false, false, null);
 
     private final Context app;
+    private final VmPort vm;
 
     /**
      * 가상 머신의 우분투를 만든다. 앱의 모든 프로세스에서 불린다: 여기서 가상 머신을 켜지 않는다.
      *
      * @param app 앱
      */
-    public AvfGuest(Context app) { this.app = app; }
+    public AvfGuest(Context app) {
+        this.app = app;
+        vm = VmPort.of(app);
+    }
 
     /** 디스크만 본다. 가상 머신이 꺼져 있어도 답한다 */
     @Override public GuestState state() { return VmService.installed(app) ? INSTALLED : GuestState.NONE; }
+
+    @Override public String powerOff() throws IOException { return vm.powerOff(); }
 }

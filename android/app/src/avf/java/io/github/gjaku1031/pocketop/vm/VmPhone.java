@@ -25,11 +25,28 @@ interface VmPhone {
     long freeMb(File dir);
 
     /**
+     * 폰의 시각과, 폰이 깨어 있던 시간의 차이 (ms). 폰의 시각을 바꾸거나 폰이 자고 나면 달라지고, 그 밖에는 그대로다.
+     *
+     * @return 차이. 크기에는 뜻이 없다
+     */
+    default long clock() { return System.currentTimeMillis() - System.nanoTime() / 1_000_000; }
+
+    /**
      * 다른 프로세스가 이 파일을 쓰려고 열어 두었는지. 안드로이드는 디스크를 잠그지 않고 가상 머신에 주므로, 죽은 앞 가상 머신이 다 끝나기 전에
      * 새로 켜면 둘이 한 디스크에 쓴다.
      *
      * @param disk 디스크 이미지
-     * @return 열려 있으면 true. 알 수 없으면 false
+     * @return 열려 있는지. 물어볼 수 없으면 {@link Held#UNKNOWN}
      */
-    boolean inUse(File disk);
+    Held held(File disk);
+
+    /** {@link #held} 의 답 */
+    enum Held { NO, YES, UNKNOWN }
+
+    /**
+     * 폰이 지금까지 켜진 횟수. 가상 머신은 폰이 다시 켜지면 남지 못하므로, 켰을 때와 다르면 앞의 것은 없다.
+     *
+     * @return 횟수. 알 수 없으면 -1
+     */
+    int boots();
 }

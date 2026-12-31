@@ -6,6 +6,7 @@ import io.github.gjaku1031.pocketop.text.Texts;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
 import java.util.function.Consumer;
 
@@ -15,7 +16,7 @@ import java.util.function.Consumer;
  * <li>꺼둠 표시 ({@link PocketopOff}): 도중에 프로세스가 죽어도 감시 작업·재부팅·업데이트가 다시 띄우지 않게 맨 먼저.</li>
  * <li>연결 순간 경주 상주(셸 uid, ADR-0030) 내리기 → SF 기준 화면 풀기. 문라이트 끊기와 PC 세션 끝내기는 adb 가 필요 없어 이 둘과
  *     함께 돌고, 데스크탑을 끄기 전에 합친다 (PC 가 꺼져 답을 기다려도 전체가 늦지 않게).</li>
- * <li>데스크탑(:wayland) 정상 종료와 로컬 터미널 셸 멈춤 → 게스트 프로세스 SIGTERM → {@value #GUEST_GRACE_MS}ms 안에 안 끝나면 SIGKILL.</li>
+ * <li>데스크탑(:wayland) 정상 종료와 로컬 터미널 셸 멈춤 → 우분투가 가상 머신인 판이면 그것을 끄고 기다림({@link Device#guestOff}) → 게스트 프로세스 SIGTERM → {@value #GUEST_GRACE_MS}ms 안에 안 끝나면 SIGKILL.</li>
  * <li>무선 디버깅 끄기 (시험용 디버그 인텐트는 건너뜀: VM 의 adb 가 끊기지 않게).</li>
  * <li>Pocketop 알림 지우기 → 감시 작업 취소 → '나중에(종료 때)' 로 미룬 업데이트의 설치 확인 창 (화면이 있어야 뜬다) → 화면 닫기(finishAndRemoveTask) → 프로세스 내리기.</li>
  * </ol>
@@ -65,6 +66,14 @@ public final class PocketopQuit {
          * @throws Exception 그 단계가 안 됐다. 부르는 쪽은 {@link #failed} 로 남기고 다음 단계로 간다
          */
         String run(Step s) throws Exception;
+        /**
+         * 앱의 프로세스들에 시그널을 보내기 전에 우분투를 끄고 기다린다. 가상 머신을 쥔 프로세스도 같은 uid 라 그 시그널을 받는다: 먼저 끄지 않으면
+         * 전원이 끊긴다. 한도는 끄는 쪽이 둔다.
+         *
+         * @return 로그 한 줄. 따로 끌 것이 없는 판이면 null (로그도 남기지 않는다)
+         * @throws Exception 꺼진 것을 보지 못했다. {@link #failed} 로 남기고 다음 단계로 간다
+         */
+        default String guestOff() throws Exception { return null; }
         /**
          * 게스트 프로세스가 끝나기를 기다린다 ({@link PocketopQuit#awaited}).
          *
@@ -232,6 +241,7 @@ public final class PocketopQuit {
         for (Step s : steps(wireless)) {
             if (s == Step.MOONLIGHT) continue;
             if (s == Step.DESKTOP) awaitMoonlight(moonlight);
+            if (s == Step.GUEST_TERM) log("우분투 끄기", pressed, device::guestOff);
             step(s, pressed);
         }
     }
@@ -247,16 +257,23 @@ public final class PocketopQuit {
 
     /** 한 단계를 하고 결과와 걸린 시간(그 단계, 누른 뒤)을 로그에. 실패해도 다음으로: 실기 때 단계별 상한을 정하는 근거 */
     private void step(Step s, long pressed) {
+        log(s.text, pressed, () -> {
+            if (s == Step.GUEST_KILL) device.awaitGuestExit(GUEST_GRACE_MS);
+            return device.run(s);
+        });
+    }
+
+    /** 일이 null 을 내면 한 일이 없다: 적지 않는다 */
+    private void log(@NotShown("로그") String what, long pressed, Callable<String> work) {
         long start = System.nanoTime();
         try {
-            if (s == Step.GUEST_KILL) device.awaitGuestExit(GUEST_GRACE_MS);
-            String r = device.run(s);
-            device.log("종료 " + s.text + " → " + r + took(start, pressed));
+            String r = work.call();
+            if (r != null) device.log("종료 " + what + " → " + r + took(start, pressed));
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-            device.log("종료 " + s.text + " → 끊김, 다음 단계로" + took(start, pressed));
+            device.log("종료 " + what + " → 끊김, 다음 단계로" + took(start, pressed));
         } catch (Exception e) {
-            device.failed("종료 " + s.text + " → 실패, 다음 단계로" + took(start, pressed), e);
+            device.failed("종료 " + what + " → 실패, 다음 단계로" + took(start, pressed), e);
         }
     }
 

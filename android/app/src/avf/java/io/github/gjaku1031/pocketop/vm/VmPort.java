@@ -14,7 +14,7 @@ public interface VmPort {
      * @param c 아무 Context
      * @return 가상 머신의 서비스에 묶어 일하는 것
      */
-    static VmPort of(Context c) { return new VmDesk(() -> new VmClient(c), new VmLog(VmService.dir(c))); }
+    static VmPort of(Context c) { return new VmDesk(() -> new VmClient(c), new VmLog(VmService.dir(c)), VmDesk.QUIT_MS); }
 
     /**
      * 지금의 상태.
@@ -43,6 +43,14 @@ public interface VmPort {
      * @throws IOException 끄지 못함
      */
     String stop(boolean force, Consumer<String> progress) throws IOException;
+
+    /**
+     * 앱의 프로세스를 내리기 전에 끈다. {@link #stop} 과 같되 한도가 짧다: 우분투가 꺼지는 30초에 끊는 시간을 더해 40초. 이미 꺼져 있으면 바로 돌아온다.
+     *
+     * @return 꺼진 뒤의 상태 (로그)
+     * @throws IOException 한도 안에 꺼진 것을 보지 못함. 켜져 있다는 표시가 남아, 다음에 갑자기 꺼졌다고 말한다
+     */
+    String powerOff() throws IOException;
 
     /**
      * 콘솔 기록의 끝.

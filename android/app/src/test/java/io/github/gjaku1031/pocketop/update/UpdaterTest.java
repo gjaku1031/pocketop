@@ -4,9 +4,13 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import android.content.pm.PackageInstaller;
 
+import io.github.gjaku1031.pocketop.guest.Guest;
+import io.github.gjaku1031.pocketop.guest.NoGuest;
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -193,6 +197,27 @@ class UpdaterTest {
         updater.check();
         runner.settle();
         assertEquals(calls + 1, source.latestCalls);
+    }
+
+    @Test
+    void 설치하기_전에_우분투를_끄고_안_꺼져도_설치한다() {
+        List<Integer> sessionsWhenOff = new ArrayList<>();
+        Guest was = Guest.get();
+        Guest.use(new NoGuest() {
+            @Override public String powerOff() throws IOException {
+                sessionsWhenOff.add(installer.sessions.size());
+                throw new IOException("꺼지지 않음");
+            }
+        });
+        try {
+            toReady();
+            updater.install();
+            runner.settle();
+        } finally { Guest.use(was); }
+
+        assertEquals(List.of(0), sessionsWhenOff, "세션보다 먼저");
+        assertEquals(1, installer.sessions.size());
+        assertEquals(UpdateState.Phase.INSTALLING, updater.state().phase);
     }
 
     @Test

@@ -4,6 +4,8 @@ import android.os.ParcelFileDescriptor;
 import android.util.Log;
 
 import io.github.gjaku1031.pocketop.relay.RelayControl;
+import io.github.gjaku1031.pocketop.relay.RelayException;
+import io.github.gjaku1031.pocketop.text.GuestLanguage;
 import io.github.gjaku1031.pocketop.vm.VmClient.State;
 
 import org.json.JSONObject;
@@ -11,6 +13,7 @@ import org.json.JSONObject;
 import java.io.File;
 import java.io.IOException;
 import java.util.List;
+import java.util.TimeZone;
 
 /**
  * 가상 머신 하나를 켜고, 우분투가 답하기를 기다리고, 끈다. 안드로이드를 부르지 않는다: 기기의 일은 {@link Hypervisor} 와 {@link VmPhone} 뒤에 있다.
@@ -19,7 +22,7 @@ import java.util.List;
  * 까닭은 앞의 것이 답 없는 게스트를 기다리는 동안에도 끊을 수 있어야 해서다. 밖에서 온 것(끄기, 멈춤, 패닉)은 표시만 남기고 둘을 깨운다.
  * <p>
  * 켜라고 한 것이 멈춘 것을 보기 전에는 어느 길로도 새것을 켜지 않는다: 둘이 한 디스크에 쓰면 디스크가 상하고, 메모리가 겹치면 폰이 멎을 수 있다.
- * 이것을 지키는 상태는 {@link VmFiles#markedOn} 하나다. 켜는 곳은 {@link #boot} 뿐이고 표시가 있으면 디스크를 놓은 것을 봐야 지나간다. 이
+ * 이것을 지키는 상태는 {@link VmFiles#markedOn} 하나다. 켜는 곳은 {@link #boot} 뿐이고 표시가 있으면 디스크를 놓은 것을 봐야 지나간다. 물어볼 수 없으면 켜지 않는다: 폰이 다시 켜지면 풀린다. 이
  * 프로세스가 켠 것은 끊은 뒤에도 멈춤이 올 때까지 {@link State#STOPPING} 에 머문다.
  * <p>
  * 우분투가 답하지 않는다고 켜진 뒤에 끄지는 않는다. 바쁘면 그럴 수 있고, 끄면 하던 일을 잃는다. 다시 붙기만 되풀이한다.
@@ -39,6 +42,8 @@ final class VmEngine {
     static final int WORST_MB = 1280;
     /** 디스크는 빈 데를 두고 만든 파일이라 게스트가 쓰면 폰의 자리가 준다. 이보다 적으면 켜지 않는다 (MB) */
     static final int STORAGE_MB = 1024;
+    /** 폰의 시각이 이만큼 움직였으면 우분투에 다시 보낸다 (ms). 우분투는 50 안쪽이면 두고, 재는 두 시계 사이에도 몇 밀리초가 낀다 */
+    private static final int CLOCK_MS = 200;
     /** AOSP 의 {@code STOP_REASON_}: 게스트가 전원을 껐거나 다시 켜려 했다 */
     private static final int SHUTDOWN = 3, REBOOT = 5;
     /** AOSP 의 {@code STOP_REASON_}: 가상 머신을 돌리던 안드로이드의 프로세스가 죽었다. 가상 머신이 따라 끝났는지는 모른다 */
@@ -56,6 +61,8 @@ final class VmEngine {
         long powerOff = 30_000;
         /** 끄라는 말의 답 */
         long powerOffAnswer = 5000;
+        /** 시계를 맞추라는 말의 답 */
+        long clockAnswer = 2000;
         /** 폰의 메모리를 보는 틈 */
         long guard = 1000;
         /** 메모리가 모자라 끄는 동안 보는 틈 */
@@ -99,8 +106,17 @@ final class VmEngine {
         this.appVersion = appVersion;
         this.changed = changed;
         boolean cut = files.markedOn();
-        state = cut ? State.DIED : State.OFF;
-        why = cut ? VmWhy.of(VmWhy.Kind.ABRUPT) : null;
+        why = cut ? VmWhy.of(VmWhy.Kind.ABRUPT) : files.lastCut();
+        state = ended(why);
+    }
+
+    /** @return 이 까닭으로 멈춘 것이 꺼진 것인지 죽은 것인지 */
+    private static State ended(VmWhy why) {
+        if (why == null) return State.OFF;
+        return switch (why.kind()) {
+            case FORCED, GUEST_OFF, START -> State.OFF;
+            default -> State.DIED;
+        };
     }
 
     /** 켜진 가상 머신 하나와 거기서 온 표시들. 칸은 모두 {@link VmEngine} 의 잠금으로 지킨다 */
@@ -112,6 +128,12 @@ final class VmEngine {
         boolean stopped, panic, late, powerOffSent, low, kill, unusable;
         int reason;
         long lowMb;
+        /** 우분투에 마지막으로 보낸 때의 {@link VmPhone#clock} */
+        long clock;
+        /** 시계를 보내는 중 */
+        boolean clocking;
+        /** 보낸 시계의 답을 듣지 못했다 */
+        boolean clockDue;
         /** 이때까지 꺼지지 않으면 끊는다. 끄는 중이 아니면 0 */
         long offBy;
 
@@ -239,7 +261,9 @@ final class VmEngine {
                 because = null;
             } else {
                 because = untilStopped(r);
-                end = ended(because);
+                synchronized (this) {
+                    end = stopAsked ? State.OFF : ended(because);
+                }
             }
         } catch (VmWhy.Refused e) {
             Log.w(TAG, "켜지 않음", e);
@@ -261,10 +285,6 @@ final class VmEngine {
         }
     }
 
-    private synchronized State ended(VmWhy because) {
-        return stopAsked || because == null || because.kind() == VmWhy.Kind.GUEST_OFF || because.kind() == VmWhy.Kind.START ? State.OFF : State.DIED;
-    }
-
     /** 켜도 되는지 살피고 파일을 갖춘다 */
     private VmSpec prepare(int memMb) throws IOException {
         VmWhy no = phone.refusal();
@@ -276,17 +296,24 @@ final class VmEngine {
         long free = phone.freeMb(files.dir());
         if (free < STORAGE_MB) throw VmWhy.of(VmWhy.Kind.STORAGE, free, STORAGE_MB).refused();
         files.unpack();
-        return new VmSpec(files.kernel(), files.initrd(), files.disks(), memMb, Math.max(1, Math.min(DEFAULT_CPUS, phone.cores())), true);
+        return new VmSpec(files.kernel(), files.initrd(), files.disks(), memMb, Math.max(1, Math.min(DEFAULT_CPUS, phone.cores())), true, GuestLanguage.lang(), TimeZone.getDefault().getID());
     }
 
-    /** 앞 가상 머신이 멈춘 것을 보지 못했다: 디스크를 놓을 때까지 기다린다. 끄라고 하면 놓지 않았어도 돌아온다 */
-    private void waitForDisks() throws IOException {
+    /**
+     * 앞 가상 머신이 멈춘 것을 보지 못했다: 디스크를 놓을 때까지 기다린다. 끄라고 하면 놓지 않았어도 돌아온다.
+     *
+     * @param over 도는 것이 없다고 이미 들었다. 디스크를 물어볼 수 없는 폰이면 그 말을 믿는다
+     */
+    private void waitForDisks(boolean over) throws IOException {
+        int then = files.markedBoot(), boots = phone.boots();
+        if (then >= 0 && boots >= 0 && then != boots) return;   // 폰이 다시 켜졌다: 앞의 것은 남아 있을 수 없다
         long by = now() + times.disk;
         for (File disk : files.disks()) {
-            while (phone.inUse(disk)) {
+            for (VmPhone.Held held; (held = phone.held(disk)) != VmPhone.Held.NO; ) {
+                if (over && held == VmPhone.Held.UNKNOWN) break;
                 synchronized (this) {
                     if (stopAsked) return;
-                    if (now() > by) throw VmWhy.of(VmWhy.Kind.DISK_BUSY).refused();
+                    if (now() > by) throw VmWhy.of(held == VmPhone.Held.YES ? VmWhy.Kind.DISK_BUSY : VmWhy.Kind.DISK_UNSURE).refused();
                     pause(times.dial);
                 }
             }
@@ -298,7 +325,7 @@ final class VmEngine {
         log.begin();
         Run r;
         try {
-            r = boot(spec);
+            r = boot(spec, false);
         } catch (VmWhy.Refused e) {
             throw e;
         } catch (IOException e) {
@@ -306,7 +333,7 @@ final class VmEngine {
             Log.w(TAG, "네트워크를 달고 켜지 못해 없이 켬", e);
             log.say("could not start with a network, trying without: " + e);
             try {
-                r = boot(spec.offline());
+                r = boot(spec.offline(), true);
             } catch (IOException | RuntimeException failed) {
                 forget();
                 throw failed;
@@ -326,24 +353,25 @@ final class VmEngine {
         return r;
     }
 
-    /** 켜지지 않은 채 끝났다: 디스크를 쥔 것이 없으면 켰다는 표시를 지운다 */
+    /** 도는 것이 없다고 들은 채 끝났다: 디스크를 쥔 것이 없으면 켰다는 표시를 지운다 */
     private void forget() throws IOException {
-        if (files.disks().stream().noneMatch(phone::inUse)) files.mark(false, 0);
+        if (files.disks().stream().noneMatch(d -> phone.held(d) == VmPhone.Held.YES)) files.markOff(null);
     }
 
     /**
      * 켠다. {@link Hypervisor#start} 를 부르는 곳은 여기 하나다. 앞의 것이 멈춘 것을 보지 못했으면 디스크를 놓은 것을 본 뒤에만 켠다.
      *
+     * @param over {@link #waitForDisks}
      * @return 켜진 것. 켜기 전에 끄라고 했으면 null 이고 표시는 있던 대로다
      */
-    private Run boot(VmSpec spec) throws IOException {
-        if (files.markedOn()) waitForDisks();
+    private Run boot(VmSpec spec, boolean over) throws IOException {
+        if (files.markedOn()) waitForDisks(over);
         long available = phone.availableMb();
         if (available < spec.memMb() + SPARE_MB) throw VmWhy.of(VmWhy.Kind.MEMORY, available, spec.memMb() + SPARE_MB).refused();
         synchronized (this) {
             if (stopAsked) return null;
         }
-        files.mark(true, spec.memMb());
+        files.markOn(spec.memMb(), phone.boots());
         Run r = new Run(spec);
         try {
             r.machine = hypervisor.start(spec, r);
@@ -383,15 +411,16 @@ final class VmEngine {
                 }
             }
         }
+        VmWhy why = because(r);
         try {
             if (r.control != null) r.control.wire.close();
             r.machine.release();
             // 물어볼 곳이 없어졌으면 표시를 남긴다: 다음에 켤 때 디스크를 놓았는지 먼저 본다
-            if (r.reason != SERVICE_DIED) files.mark(false, 0);
+            if (r.reason != SERVICE_DIED) files.markOff(why);
         } catch (IOException e) {
             Log.w(TAG, "꺼진 뒤를 치우지 못함", e);
         }
-        return because(r);
+        return why;
     }
 
     private void powerOff(Run r) {
@@ -445,8 +474,36 @@ final class VmEngine {
         synchronized (this) {
             if (c.gone) return;   // 붙자마자 끊겼다
             r.control = c;
+            r.clocking = true;
+            changed.run();
+        }
+        // 가상 머신에는 시계가 없어 부팅한 우분투의 날짜는 엉뚱하다. 켜졌다고 하기 전에 맞춘다: 켜지자마자 도는 apt 와 https 가 날짜를 본다
+        setClock(r, c.wire);
+        synchronized (this) {
             if (state == State.STARTING) set(State.UP, null);
-            else changed.run();
+        }
+    }
+
+    /**
+     * 우분투의 시계를 폰에 맞춘다. {@link Run#clocking} 을 켠 뒤에 부른다. 답을 듣지 못했으면 다음 차례에 또 보낸다: 막 깨어난
+     * 우분투는 늦게 답할 수 있다. 안 된다고 답했으면 다시 보내도 같으므로 적어 두기만 한다.
+     */
+    private void setClock(Run r, RelayControl wire) {
+        long clock = phone.clock();
+        boolean due = false;
+        try {
+            if (wire.sameProtocol()) {
+                long off = wire.setClock(times.clockAnswer);
+                if (Math.abs(off) >= 1000) log.say("the clock in Ubuntu was off by " + off / 1000 + " s, set");
+            }
+        } catch (IOException e) {
+            Log.w(TAG, "시계를 맞추지 못함", e);
+            due = !(e instanceof RelayException);
+        }
+        synchronized (this) {
+            r.clock = clock;
+            r.clockDue = due;
+            r.clocking = false;
         }
     }
 
@@ -485,6 +542,12 @@ final class VmEngine {
                     if (state != State.STOPPING) set(State.STOPPING, VmWhy.of(VmWhy.Kind.LOW_MEMORY, available));
                     if (r.powerOffSent && r.control != null) hurry(r.control.wire);
                     notifyAll();
+                }
+                // 폰의 시각을 바꿨거나, 폰이 자는 동안 우분투의 시계가 서 있었다. 방송을 듣지 않고 여기서 보면 둘을 한꺼번에 안다
+                if (r.control != null && !r.clocking && (r.clockDue || Math.abs(phone.clock() - r.clock) > CLOCK_MS)) {
+                    r.clocking = true;
+                    RelayControl wire = r.control.wire;
+                    new Thread(() -> setClock(r, wire), "vm-clock").start();
                 }
                 r.late = state == State.STARTING && now() > r.bootBy;
                 // 메모리가 모자란데 말할 길이 없으면 기다려도 얻는 것이 없다

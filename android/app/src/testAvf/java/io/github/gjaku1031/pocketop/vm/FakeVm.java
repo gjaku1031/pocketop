@@ -23,6 +23,10 @@ final class FakeVm implements Hypervisor {
     final List<VmSpec> started = new CopyOnWriteArrayList<>();
     /** 게스트가 받은 끄라는 말의 {@code force} */
     final List<Boolean> powerOffs = new CopyOnWriteArrayList<>();
+    /** 게스트가 받은 시계 (폰의 ms) */
+    final List<Long> clocks = new CopyOnWriteArrayList<>();
+    /** 시계를 맞추라는 말에 이만큼은 답하지 않는다 */
+    volatile int muteClocks;
     volatile int kills, releases;
     /** 네트워크를 달면 켜지지 않는다 */
     volatile boolean refuseNetwork;
@@ -82,6 +86,10 @@ final class FakeVm implements Hypervisor {
                 say(s, "{\"event\":\"boot\",\"step\":\"done\"}");
                 for (String line; (line = in.readLine()) != null; ) {
                     JSONObject q = new JSONObject(line);
+                    if ("time".equals(q.getString("do"))) {
+                        clocks.add(q.getLong("ms"));
+                        if (clocks.size() > muteClocks) say(s, "{\"id\":" + q.getLong("id") + ",\"ok\":true,\"offset_ms\":-5000,\"set\":true}");
+                    }
                     if (!"poweroff".equals(q.getString("do"))) continue;
                     powerOffs.add(q.optBoolean("force"));
                     say(s, "{\"id\":" + q.getLong("id") + ",\"ok\":true}");
