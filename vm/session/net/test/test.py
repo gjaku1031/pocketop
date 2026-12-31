@@ -210,12 +210,12 @@ def test_again(app):
     ssh("true")
     echo("sshd 가 다시 뜸")
 
-    run("ip", "addr", "add", f"{WIFI2}/24", "dev", "wlan0", ns="phone")
+    # 먼저 지운다: 첫 주소를 지울 때 나머지도 함께 지우는 커널이 있다 (promote_secondaries)
     run("ip", "addr", "del", f"{WIFI}/24", "dev", "wlan0", ns="phone")
-    until("새 주소", lambda: run("ip", "-4", "addr", "show", "wlan0", ns="phone").stdout.count("inet ") == 1)
+    run("ip", "addr", "add", f"{WIFI2}/24", "dev", "wlan0", ns="phone")
     ssh("true", host=WIFI2)
-    run("ip", "addr", "add", f"{WIFI}/24", "dev", "wlan0", ns="phone")
     run("ip", "addr", "del", f"{WIFI2}/24", "dev", "wlan0", ns="phone")
+    run("ip", "addr", "add", f"{WIFI}/24", "dev", "wlan0", ns="phone")
     shell.kill()
 
     RELAY.kill()

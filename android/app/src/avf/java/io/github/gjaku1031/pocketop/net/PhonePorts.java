@@ -30,6 +30,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.stream.Collectors;
 
 /**
  * 우분투가 듣는 포트를 폰에서 연다. 안드로이드를 부르지 않는다: 알림과 저장은 {@link Phone} 뒤에 있다.
@@ -227,7 +228,7 @@ public final class PhonePorts implements Closeable {
             }
         });
         if (!taken.isEmpty() || chosen.values().stream().anyMatch(c -> c.login != null && !c.sound())) retryLater();
-        List<Outside> open = outside().stream().filter(o -> o.state == State.OPEN).toList();
+        List<Outside> open = outside().stream().filter(o -> o.state == State.OPEN).collect(Collectors.toList());
         if (open.equals(told)) return;
         told = open;
         phone.shown(open);
@@ -363,12 +364,12 @@ public final class PhonePorts implements Closeable {
      * @return 닫은 것들의 우분투 포트
      */
     public synchronized List<Integer> shut(int guest) {
-        List<Choice> gone = chosen.values().stream().filter(c -> guest == 0 || c.guest == guest).toList();
+        List<Choice> gone = chosen.values().stream().filter(c -> guest == 0 || c.guest == guest).collect(Collectors.toList());
         for (Choice c : gone) chosen.remove(c.guest);
         settle();
         for (Choice c : gone) cut(c);
         if (!gone.isEmpty()) keep();
-        return gone.stream().map(c -> c.guest).toList();
+        return gone.stream().map(c -> c.guest).collect(Collectors.toList());
     }
 
     private void keep() {

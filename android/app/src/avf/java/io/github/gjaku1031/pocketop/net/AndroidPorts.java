@@ -161,7 +161,7 @@ public final class AndroidPorts implements PhonePorts.Phone {
             NetworkCapabilities can = networks.getNetworkCapabilities(n);
             LinkProperties link = networks.getLinkProperties(n);
             if (can == null || link == null) continue;
-            l.add(new Reach.Net(link.getLinkAddresses().stream().map(LinkAddress::getAddress).toList(),
+            l.add(new Reach.Net(link.getLinkAddresses().stream().map(LinkAddress::getAddress).collect(Collectors.toList()),
                     can.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR), can.hasTransport(NetworkCapabilities.TRANSPORT_VPN)));
         }
         return l;
