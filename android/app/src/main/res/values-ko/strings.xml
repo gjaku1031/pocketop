@@ -1197,6 +1197,7 @@
     <string name="backup_interrupted">지난 백업·복원 중 Pocketop이 종료되어 끝나지 않았습니다. 다시 시도하십시오</string>
     <string name="backup_no_picker">이 폰에 파일 선택 화면 없음</string>
     <string name="backup_saved_to">백업 저장됨: %1$s. 비밀번호 없이는 열 수 없음</string>
+    <string name="backup_export_warn" />
     <string name="backup_import_warn">가져올 백업: %1$s\n\n삭제: 지금 폰의 우분투(홈 포함)와 앱 설정. 백업의 것으로 바뀜\n유지: Pocketop 밖의 파일\n마지막 백업: %2$s\n\n백업을 끝까지 확인한 뒤에 바꿈</string>
     <string name="install_removing_desktop">데스크톱 삭제 중</string>
     <string name="install_gave_up">여러 번 끊겨 중지됨. 다시 시작하십시오</string>

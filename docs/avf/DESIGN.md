@@ -61,7 +61,7 @@ GPU 드라이버를 만지는 코드가 가장 잘 죽으므로 VM 과 갈랐다
 | **`UbuntuSetup`** (새 인터페이스) | `guest/GuestInstall.java`, `guest/GuestState.java` 를 설정·가이드·머리줄이 부른다 | 그대로 | VM 안의 설치를 지켜본다 |
 | **데스크탑 서비스** | `gui/DesktopCodes.java` 의 Binder 코드(`T_…`). 메인 쪽은 `gui/GuiClient.java`, `gui/GuiLink.java`, `monitorapp/DesktopApp.java` | 그대로 | 같은 코드에 답하는 다른 `GuiService`. 메인 쪽은 거의 그대로 |
 | **adb** | `pacesetter/PhoneLink.java` 의 `Adb`. 구현은 `pacesetter/GuestAdb.java` 하나인데 `PhoneLinkFeed`, `PhoneShell`, `MonitorPacesetter` 가 그 형을 바로 쓴다 | `GuestAdb` | `AppAdb` |
-| **백업의 우분투 쪽** | `backup/Backup.java` 가 rootfs 를 바로 담고 바꾸던 부분. 이제 `backup/GuestBackup` | `HookGuestBackup` | `AvfGuestBackup` (아직 설정과 앱 파일만) |
+| **백업의 우분투 쪽** | `backup/Backup.java` 가 rootfs 를 바로 담고 바꾸던 부분. 이제 `backup/GuestBackup` | `HookGuestBackup` | `AvfGuestBackup`: 홈과 목록만 ([아래](#지금-판의-백업에서-옮겨-오기)) |
 | **판 전용 명령** | `command/GuestCommands.java` 가 부르는 `EngineCommands` | Wine, 영상 해독 | `VmCommands` 의 `pocketop vm …` |
 
 `Guest` 의 동사는 넷이다. 그 밖에 데스크탑이 떴는지, 시간대 맞추기, 마이크를 넣는 곳처럼 두 판이 다르게 하는 작은 것이 몇 개 더 있다.
@@ -336,8 +336,35 @@ VM 의 네트워크는 안드로이드의 테더링이다(`TETHERING_VIRTUAL`). 
 
 ## 지금 판의 백업에서 옮겨 오기
 
-지금 백업에는 소유자와 권한이 온전히 없어서 우분투를 통째로 옮기지 않는다. 새 우분투를 깔고 홈과 앱 설정을 넣은 뒤 `pocketop/packages.txt` 의 패키지를 다시 깐다. 훅과 GPU 에 맞춘 설정(`~/.config/pocketop/desktop-…`)은 옮기지 않는다.
-`packages.txt` 와 `guest.json` 은 **0.7.2 에 넣기를 권한다**: 옮기기 전의 폰에서 새 백업을 떠야 쓸모가 있으므로 이를수록 좋고, 작고, 옛 앱은 모르는 이름을 건너뛴다.
+지금 판의 우분투는 훅과 폰의 GPU 에 맞춰 고친 것이고 소유자와 권한도 온전하지 않다. 그래서 우분투를 통째로 옮기지 않는다. 새로 깐 우분투에 홈과 앱 설정을 넣고, 직접 깐 꾸러미는 다시 받아 깐다.
+
+| 백업에 든 것 | 새 우분투에서 |
+|---|---|
+| 홈의 파일, 숨은 설정, `~/.ssh`, KDE 배치 | 옮긴다. 주인은 `ubuntu`, setuid 는 뗀다. 링크에 남은 앱의 폴더 경로는 되돌린다 |
+| `~/.cache`, `~/.config/pocketop`(자판 배열만 남긴다), 우리 자동 시작, `kwinoutputconfig.json`, 소켓, Chrome 의 `Singleton*` | 버린다: 훅에 맞춘 것이거나, 다시 생기거나, 죽은 프로그램의 잠금이다 |
+| `~/.wine`, AppImage, `--no-sandbox` 가 적힌 실행 항목 | 그대로 옮기고 사람에게 말한다 |
+| 직접 깐 꾸러미 (`pocketop/packages.txt`, 0.7.2 부터) | 다시 깐다. 함께 깔려 있던 것 가운데 `git` 과 `rsync` 는 스스로, 나머지는 까는 명령 한 줄을 보인다 |
+| 더한 apt 저장소와 키 | 주소를 모두 보이고 허락받은 것만. 저마다 제 키로만 믿는다(`Signed-By`). 비밀번호 없는 옛 백업의 것과 키가 없는 것은 넣지 않는다 |
+| 홈 밖에서 사람이 두거나 고친 것 (`/etc`, `/usr/local`, `/opt`, `/root`, `/srv`, cron) | 제자리에 넣지 않고 `~/from-old-ubuntu/` 에 모은다. 꾸러미의 것과 같은 파일, 꾸러미가 만들어 놓는 파일, 우리 것은 뺀다. `hosts`, `fstab`, `environment` 는 사람이 더한 줄이 있을 때만 |
+| 우분투가 스스로 만들고 고치는 `/etc` 의 것 (계정, 암호, 언어, 로그인 방식) | 버린다. 사람이 고친 줄도 가릴 수 없으므로 결과에서 그렇다고 말한다. `/etc` 의 링크도 같다: 거의 다 까는 스크립트의 것이라, 이 판의 백업에서 함께 담은 파일을 가리키는 것만 옮긴다 |
+| 나머지 우분투 (훅, 드라이버, 고친 꾸러미, 데이터베이스 같은 `/var`) | 버린다 |
+| 앱의 설정과 파일 | [ADR-0023](../adr/0023-pocketop-backup-encrypted.md) 의 "다른 앱의 백업" |
+
+차례 (`backup/HomeImport`, 우분투 쪽은 `vm/session/import` 의 `pocketop-home`):
+
+1. 백업을 끝까지 읽기만 한다. 비밀번호, 잘림, 밖을 가리키는 이름, 옮길 크기를 여기서 안다. 폰과 `/home` 의 자리가 모자라면 여기서 그만둔다.
+2. `/home/.pocketop-import/new` 에 새 홈을 만든다. 30초치마다 디스크에 닿은 것을 보고 어디까지인지 옆의 `state.json` 에 적는다. 끊기면 같은 파일로 다시 가져올 때 이어서 한다. 이레 동안 잇지 않으면 켤 때 치운다. 비밀번호는 적어 두지 않으므로 다시 묻는다.
+3. `ubuntu` 의 프로그램을 닫고 두 폴더의 이름을 한 번에 맞바꾼다(`RENAME_EXCHANGE`). 그 앞에서 끊기면 쓰던 홈이 그대로다. 쓰던 홈은 새 홈의 `recovered-home`(있으면 `-2` …)에 남는다. 막 깐 그대로면 남기지 않는다. 맞바꾼 바로 뒤에 끊기면 다음에 켤 때(`pocketop-home.service`)나 다시 가져올 때 마저 한다.
+4. 결과를 적고, 앱의 설정을 넣고, 앱을 다시 띄운다. 설정을 넣지 못하면 홈은 이미 바뀌었다는 것과 쓰던 홈의 자리를 말한다. 옮긴 것, 옮기지 않은 것, 할 일을 한 화면(`ImportResultActivity`)과 `~/from-old-ubuntu/README.txt` 로 말한다. 꾸러미는 그 화면의 단추나 `pocketop backup packages` 로 깐다. 백업 파일은 지우지 않는다.
+
+홈 아래에는 root 로 쓰지 않는다. 백업을 푸는 `tar` 는 `ubuntu` 로, 새 홈 말고는 모두 읽기 전용인 자리에서 돈다: 링크를 만든 뒤 그 링크를 지나 쓰는 백업이 있어도 밖에 닿지 않는다. 앱은 그런 백업을 1에서 이미 거절한다.
+
+적어 둔 것(`state.json`)은 새 홈과 같은 디스크에 있다: 우분투만 다시 깔아도 함께 남는다. 적기 전의 폴더는 `new` 라고 부르지 않으므로, 적힌 것과 다른 `new` 는 언제나 쓰던 홈이고 지우지 않는다. 앱이 죽어도 우분투 쪽은 하던 것을 끝내므로 홈을 만지는 낱말은 잠금 하나를 잡고, 어느 백업의 것인지를 받아 맞는지 본다.
+
+### 이 판의 백업
+
+홈, 직접 깐 꾸러미의 이름, 저장소, 홈 밖에서 사람이 두거나 고친 것, 앱의 설정을 담는다. 지금 판의 까는 스크립트가 쓰던 자리(유닛, PipeWire, `ld.so.conf.d` 등)도 여기서는 사람의 것이다. 우리가 놓은 파일은 이름이 아니라 놓은 본(`/var/lib/pocketop/placed`)과 견줘 그대로인 것만 뺀다. 되돌리는 길은 위와 같다. 형식 판은 4 다: 지금 판의 앱은 "더 새로운 Pocketop 의 백업" 이라며 거절한다.
+도는 우분투에서 앞뒤가 맞게 뜨려고 `ubuntu` 의 프로그램을 모두 닫고 `/home` 을 읽기 전용으로 돌려 놓고 읽는다. 쓰고 있는 것이 남았으면 커널이 돌려 주지 않으므로 그때는 뜨지 않는다. 닫지 않고 뜨려면 스냅숏이 있어야 하고 지금 커널에는 device-mapper 가 없다 ([CARDS](CARDS.md)).
 
 ## 내보내기
 

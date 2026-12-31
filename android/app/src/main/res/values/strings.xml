@@ -1197,6 +1197,7 @@
     <string name="backup_interrupted">The last backup or restore didn’t finish. Start it again</string>
     <string name="backup_no_picker">This phone has no file picker</string>
     <string name="backup_saved_to">Backup saved: %1$s. It can’t be opened without the password</string>
+    <string name="backup_export_warn" />
     <string name="backup_import_warn">Restoring from: %1$s\n\nErased: this phone’s Ubuntu (home included) and app settings\nKept: files outside Pocketop\nLast backup: %2$s\n\nNothing is replaced until the whole backup is checked</string>
     <string name="install_removing_desktop">Removing the desktop</string>
     <string name="install_gave_up">Cut off several times and stopped. Start it again</string>

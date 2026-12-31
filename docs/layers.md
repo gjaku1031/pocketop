@@ -106,7 +106,7 @@
 
 | 클래스 | 층 | 까닭 |
 |---|---|---|
-| `PocketopActivity`, `GuideActivity` | 화면 | 폰 화면과 설치 가이드의 뿌리 Activity. 맨 위 패키지에 있는 것은 매니페스트 이름 때문이다 |
+| `PocketopActivity`, `GuideActivity`, `ImportResultActivity` | 화면 | 폰 화면과 설치 가이드, avf 판의 가져오기 결과 화면의 뿌리 Activity. 맨 위 패키지에 있는 것은 매니페스트 이름 때문이다 |
 | `PocketopDebugWords` | 화면 | 디버그 낱말을 폰 화면(`PocketopActivity`)의 일에 잇는다 |
 | `setup.SetupActivity`, `vt.VtTestActivity` | 화면 | 매니페스트의 진입점이면서 화면 (권한 단계, 터미널 시험 화면) |
 | `capability.DexWatch` | 기능 | DeX 가 모니터를 가져가면 Pocketop 알림을 세우는 지킴이 (알림·모니터·일꾼 상주를 쓴다). 같은 패키지의 DeX 읽기(`SamsungDex`·`DexSigns`·`Readings.Found`)가 패키지 안에서만 보여서 패키지는 그대로 둔다: 옮기면 기반의 읽기 열한 곳을 공개해야 한다 |
