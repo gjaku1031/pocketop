@@ -106,7 +106,7 @@ class ScreenOwnerTest {
         }
         @Override public void state(int state) {
             if (state == DesktopCodes.DESKTOP_STARTING) life.starting(clock.get());
-            log.add(state == DesktopCodes.DESKTOP_UP ? "UP" : state == DesktopCodes.DESKTOP_GAVE_UP ? "GAVE_UP" : "STARTING");
+            log.add(state == DesktopCodes.DESKTOP_UP ? "UP" : state == DesktopCodes.DESKTOP_GAVE_UP ? "GAVE_UP" : state == DesktopCodes.DESKTOP_STARTING ? "STARTING" : "OFF");
         }
         @Override public void fit(ScreenFit fit) { }
         @Override public long now() { return clock.get(); }
@@ -554,12 +554,56 @@ class ScreenOwnerTest {
         owner.machine(STOPPING);
         quiet();   // 꺼지는 동안에도 우분투의 프로그램들은 화면을 쓴다
         owner.machine(OFF);
-        expect("hide", "close", "GAVE_UP");
+        expect("hide", "close", "OFF");
         quiet();
         clock.addAndGet(ScreenOwner.AGAIN_MS);
         owner.machine(STARTING);
+        expect("STARTING");
         owner.machine(UP);
         expect("STARTING", "open 1920x1080 60.0", "show a x1.0 60.0", "refresh 60.0", "start", "session");
+    }
+
+    @Test void 우분투_안에서_끄면_그만둔_것이_아니라_꺼졌다고_한다() throws Exception {
+        upOn("a");
+        owner.machine(OFF);   // 끄는 중을 거치지 않는다: 앱은 다 꺼진 뒤에야 안다
+        expect("hide", "close", "OFF");
+        quiet();
+    }
+
+    @Test void 렌더러가_먼저_끊기고_꺼졌다는_말이_나중에_와도_꺼졌다고_한다() throws Exception {
+        upOn("a");
+        owner.stopped(link);
+        expect("hide", "close", "STARTING");
+        owner.machine(OFF);
+        expect("OFF");
+        quiet();
+    }
+
+    @Test void 렌더러를_그만둔_뒤에_꺼져도_꺼졌다고_한다() throws Exception {
+        upOn("a");
+        owner.stopped(link);
+        expect("hide", "close", "STARTING");
+        clock.addAndGet(ScreenOwner.AGAIN_MS);
+        owner.machine(UP);
+        linked("a");
+        owner.stopped(link);
+        expect("hide", "close", "GAVE_UP");
+        owner.machine(OFF);
+        expect("OFF");
+        quiet();
+    }
+
+    @Test void 우분투를_다시_시작하면_다시_켜지는_중이라고_하고_렌더러를_처음부터_센다() throws Exception {
+        upOn("a");
+        for (int i = 0; i < 3; i++) {
+            owner.stopped(link);
+            expect("hide", "close", "STARTING");
+            owner.machine(STARTING);
+            quiet();
+            clock.addAndGet(ScreenOwner.AGAIN_MS);
+            owner.machine(UP);
+            linked("a");
+        }
     }
 
     @Test void 데스크탑을_끄면_세션을_먼저_내리고_한_번만_내린다() throws Exception {

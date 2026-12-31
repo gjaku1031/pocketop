@@ -285,6 +285,37 @@ class VmEngineTest {
         assertEquals(VmWhy.Kind.GUEST_OFF, why());
     }
 
+    @Test void 우분투가_다시_시작하면_꺼졌다고_하지_않고_같은_크기로_다시_켠다() throws Exception {
+        vm.ubuntu = true;
+        engine.start(3072);
+        until(State.UP);
+        long run = engine.status().run();
+        vm.now.end(5);
+        await("다시 켜짐", () -> engine.status().run() != run && engine.status().state() == State.UP);
+        assertEquals(2, vm.started.size());
+        assertEquals(3072, vm.started.get(1).memMb());
+        assertEquals(1, vm.releases);
+        assertFalse(seen.contains(State.OFF), seen.toString());
+    }
+
+    @Test void 디스크의_우분투가_답하기_전에_다시_시작하면_되풀이하지_않는다() throws Exception {
+        on();
+        vm.now.end(5);
+        until(State.OFF);
+        assertEquals(VmWhy.Kind.GUEST_OFF, why());
+        assertEquals(1, vm.started.size());
+    }
+
+    @Test void 끄라고_한_뒤에_우분투가_다시_시작하면_켜지_않는다() throws Exception {
+        vm.ubuntu = vm.deaf = true;
+        on();
+        engine.stop(false);
+        await("끄라는 말", () -> !vm.powerOffs.isEmpty());
+        vm.now.end(5);
+        until(State.OFF);
+        assertEquals(1, vm.started.size());
+    }
+
     @Test void 제어가_끊겨도_끄지_않고_다시_붙는다() throws Exception {
         on();
         vm.booted = false;
