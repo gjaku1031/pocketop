@@ -1,6 +1,5 @@
 package io.github.gjaku1031.pocketop.setup;
 
-import android.app.Activity;
 import android.content.Context;
 import android.content.Intent;
 import android.os.Bundle;
@@ -17,7 +16,7 @@ import io.github.gjaku1031.pocketop.ui.Theme;
  * 권한 화면 (알림·배터리 최적화 제외·앱 설치·카메라와 마이크). 폰 화면에만 뜬다. 설치 가이드를 마친 뒤(또는 이미 쓰던 사람) 권한이 하나라도
  * 빠져 있으면 PocketopActivity 가 켤 때 띄우고, 설정에서도 연다. 처음 까는 사람은 설치 가이드의 권한 단계에서 같은 줄을 본다 ({@link PermissionRows})
  */
-public class SetupActivity extends Activity {
+public class SetupActivity extends io.github.gjaku1031.pocketop.screen.PhoneActivity {
     /**
      * 이 화면을 여는 Intent.
      *

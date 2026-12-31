@@ -18,7 +18,7 @@
 ### F-200. 모니터를 꽂아도 데스크탑이 뜨지 않는다: 안드로이드 17 은 포커스를 쥔 앱의 모니터 창만 받는다
 - 증상: One UI 9 의 S26 에서 모니터를 꽂은 뒤 `Presentation 실패: InvalidDisplayException … the specified display can not be found` 가 되풀이되고, 폰을 한 번 누르면 바로 뜬다. DeX 의 홈에서 앱을 열어도 같은 글이 나온다.
 - 원인: 디스플레이는 있다. 안드로이드가 거절할 때도 같은 글을 낸다. 안드로이드 17 의 규칙(`PresentationController.canPresent`, QPR2 소스)은 둘이다. 창을 띄우는 앱의 태스크가 그 모니터에 있으면 거절하고, 앱을 띄울 수 있는 모니터(DeX)이면 그 태스크가 모든 화면을 통틀어 포커스를 쥐고 있어야 한다. DeX 는 꽂히는 순간 포커스를 가져간다. 이미 떠 있는 창은 포커스를 잃어도 남는다.
-- 대처: 띄우기 전에 폰 화면을 `setLaunchDisplayId(0)` 으로 다시 불러 포커스를 되찾는다. 거절되면 횟수로 멈추지 않고 폰 화면이 맨 앞이 될 때(`onTopResumedActivityChanged`) 띄운다. 모니터 쪽에서 열린 앱은 닫고 폰에 새로 연다: 있는 화면을 옮기면 `Activity.getDisplay()` 가 옛 화면을 답하는 채로 남았다(37.2 에뮬레이터. 창에 묻는 `View.getDisplay()` 는 맞다). 폰과 DeX 가 서로 빼앗지 않게 횟수를 센다 (`PhoneSide`). 폰에서 다른 앱을 쓰는 중이면 되찾지 않고, Pocketop 으로 돌아올 때 띄운다.
+- 대처: 띄우기 전에 폰 화면을 `setLaunchDisplayId(0)` 으로 다시 불러 포커스를 되찾는다. 거절되면 횟수로 멈추지 않고 폰 화면이 맨 앞이 될 때(`onTopResumedActivityChanged`) 띄운다. 모니터 쪽에서 열린 앱은 닫고 폰에 새로 연다: 있는 화면을 옮기면 `Activity.getDisplay()` 가 옛 화면을 답하는 채로 남았다(37.2 에뮬레이터. 창에 묻는 `View.getDisplay()` 는 맞다). 폰과 DeX 가 서로 빼앗지 않게 횟수를 센다 (`PhoneSide`). 포커스는 태스크의 것이라 권한 화면이나 가이드가 위에 떠 있어도 우리 것으로 세고, 그때는 위의 화면이 닫히지 않게 `AppTask.moveToFront()` 로 되찾는다 (`PhoneFront`). 폰에서 다른 앱을 쓰는 중이면 되찾지 않고, Pocketop 으로 돌아올 때 띄운다.
 
 <a id="f-201"></a>
 ### F-201. 모니터 아래에 DeX 작업 표시줄이 남아 데스크탑이 작게 뜬다

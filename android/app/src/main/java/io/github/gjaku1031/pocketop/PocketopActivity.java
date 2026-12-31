@@ -1,6 +1,5 @@
 package io.github.gjaku1031.pocketop;
 
-import android.app.Activity;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.graphics.Typeface;
@@ -52,7 +51,7 @@ import io.github.gjaku1031.pocketop.ui.Fonts;
  * 폰 화면 = 조종판(폰 화면·키보드·마우스 입력), 외부 모니터 = Presentation (데스크탑·문라이트, ADR-0031).
  * 폰 터미널의 셸·모니터 앱·알림은 {@link Session} 이 쥐고, 이 Activity 는 onCreate 에 붙고 onDestroy 에 떨어진다.
  */
-public class PocketopActivity extends Activity implements Session.Ui, MouseController.Host {
+public class PocketopActivity extends io.github.gjaku1031.pocketop.screen.PhoneActivity implements Session.Ui, MouseController.Host {
     public static final String TAG = "Pocketop";
     /** 키가 어디로 갔는지 (Cmd 조합·F2, 폰 관문이 읽는다) */
     static final String KEY_TAG = "PocketopKeys";
@@ -208,9 +207,7 @@ public class PocketopActivity extends Activity implements Session.Ui, MouseContr
     private int showRetries;
     /** 이 화면이 앞에 있다 (onResume 부터 onPause 까지) */
     private boolean resumed;
-    /** 이 화면이 모든 화면을 통틀어 맨 앞이다. DeX 가 모니터에서 포커스를 가져가면 폰에 보이는 채로 false 가 된다 */
-    private boolean topResumed;
-    /** 안드로이드가 포커스 때문에 모니터 창을 거절했다: 횟수로 다시 하지 않고 이 화면이 맨 앞이 되면 띄운다 */
+    /** 안드로이드가 포커스 때문에 모니터 창을 거절했다: 횟수로 다시 하지 않고 우리 화면이 맨 앞이 되면 띄운다 */
     private boolean waitsForFocus;
     /** 모니터 화면을 띄운 시각 (uptime ms) */
     private long shownAt;
@@ -378,6 +375,7 @@ public class PocketopActivity extends Activity implements Session.Ui, MouseContr
                 io.github.gjaku1031.pocketop.shellinput.ShellInput.of(this)::layoutChanged);
         keyboardLayouts.start();
         monitor.monitor().listen(monitorObserver);
+        FRONT.watch(frontWatcher);
         show.seen(monitor.monitor());
         // 입력을 셸에서 읽는 길 (ADR-0037): 모니터 화면을 띄우기 전에 잇는다. 무엇을 쥘지는 입력 잡기 module 이 정한다
         shellInput = io.github.gjaku1031.pocketop.shellinput.ShellInput.of(this);
@@ -481,6 +479,7 @@ public class PocketopActivity extends Activity implements Session.Ui, MouseContr
         pocketop.detachDebug(debug);   // 이미 미뤄 둔 명령이 사라진 폰 화면을 부르지 않게 ('폰 화면 없음')
         show.cancel();
         monitor.monitor().unlisten(monitorObserver);
+        FRONT.unwatch(frontWatcher);
         getSystemService(android.hardware.input.InputManager.class).unregisterInputDeviceListener(inputDevices);
         keyboardLayouts.stop();
         io.github.gjaku1031.pocketop.pacesetter.ActualRefreshFeed.of(this).unlisten(refreshObserver);
@@ -1271,7 +1270,7 @@ public class PocketopActivity extends Activity implements Session.Ui, MouseContr
             return;
         }
         // 앞에 있는데 포커스는 모니터의 DeX 에 있다: 이대로 띄우면 거절된다. 먼저 되찾는다
-        if (io.github.gjaku1031.pocketop.capability.Api.android17() && resumed && !topResumed && claimFocus("모니터 화면을 띄우려고")) {
+        if (io.github.gjaku1031.pocketop.capability.Api.android17() && FRONT.lost() && claimFocus("모니터 화면을 띄우려고")) {
             waitsForFocus = true;
             tellMonitorProblem(R.string.monitor_retrying);
             show.later(MonitorShow.RETRY_MS);
@@ -1292,7 +1291,7 @@ public class PocketopActivity extends Activity implements Session.Ui, MouseContr
         } catch (Exception ex) {
             presentation = null;
             Log.w(TAG, "Presentation 실패 (" + showRetries + "): " + ex);
-            if (io.github.gjaku1031.pocketop.capability.Api.android17() && !topResumed && ex instanceof WindowManager.InvalidDisplayException) {
+            if (io.github.gjaku1031.pocketop.capability.Api.android17() && !FRONT.top() && ex instanceof WindowManager.InvalidDisplayException) {
                 waitsForFocus = true;
                 problem = R.string.monitor_needs_phone;
             } else if (showRetries++ < 6) {
@@ -1384,7 +1383,7 @@ public class PocketopActivity extends Activity implements Session.Ui, MouseContr
     private boolean toFront() { return startOnPhone(new Intent(ACTION_FRONT).setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_ANIMATION)); }
 
     /**
-     * 포커스를 모니터의 DeX 에서 폰의 이 화면으로 되찾는다. 앞에 보일 때만 부른다: 폰에서 다른 앱을 쓰는 중이면 그 앱의 것이다.
+     * 포커스를 모니터의 DeX 에서 폰의 우리 화면으로 되찾는다. 권한 화면이나 가이드가 위에 떠 있으면 그대로 둔 채 부른다. 우리 화면이 앞에 보일 때만 부른다: 폰에서 다른 앱을 쓰는 중이면 그 앱의 것이다.
      *
      * @param why 까닭 (로그)
      * @return 불렀으면 true. 요즘 너무 자주 불렀거나 안드로이드가 거절했으면 false
@@ -1392,22 +1391,24 @@ public class PocketopActivity extends Activity implements Session.Ui, MouseContr
     private boolean claimFocus(@NotShown("로그") String why) {
         if (!SIDE.claim(android.os.SystemClock.uptimeMillis())) return false;
         Log.i(TAG, "포커스를 폰 화면으로 되찾음 (" + why + ")");
-        return toFront();
+        return ourFront();
     }
+
+    /** 앞에 있는 우리 화면을 포커스와 함께 앞으로. 이 화면을 부르면 위에 뜬 것이 닫히므로 그때는 태스크를 부른다 */
+    private boolean ourFront() { return resumed ? toFront() : taskToFront(); }
 
     /**
      * 모니터를 꽂으면 One UI 9 의 DeX 가 포커스를 가져간다. 그러면 모니터 창이 거절되고(F-200), 이미 떠 있는 창은 남지만 키보드와 마우스가 폰 화면에
      * 오지 않는다. 되찾는 것은 모니터 화면을 띄운 지 {@value #SETTLE_MS}ms 안에 잃었을 때뿐이다: 그 뒤에 잃은 것은 사람이 DeX 를 쓰는 것이다
      */
-    @Override
-    public void onTopResumedActivityChanged(boolean top) {
-        super.onTopResumedActivityChanged(top);
-        topResumed = top;
+    private final java.util.function.Consumer<Boolean> frontWatcher = this::frontChanged;
+
+    private void frontChanged(boolean top) {
         if (top) {
             if (waitsForFocus && presentation == null) main.post(() -> { if (waitsForFocus && presentation == null) showOnExternal(); });
         } else if (io.github.gjaku1031.pocketop.capability.Api.android17()) {
             main.postDelayed(() -> {
-                if (resumed && !topResumed && presentation != null && android.os.SystemClock.uptimeMillis() - shownAt < SETTLE_MS)
+                if (FRONT.lost() && presentation != null && android.os.SystemClock.uptimeMillis() - shownAt < SETTLE_MS)
                     claimFocus("모니터를 꽂은 직후 잃음");
             }, TOUCH_LOOK_MS);
         }
@@ -1416,7 +1417,8 @@ public class PocketopActivity extends Activity implements Session.Ui, MouseContr
     /** 모니터 화면을 손가락이나 마우스로 눌렀다: 키가 가는 화면이 모니터로 옮겨 갔으면 되돌린다. 폰에서 다른 앱을 쓰는 중이면 두고 본다 */
     public void monitorTouched() {
         main.postDelayed(() -> {
-            if (resumed && !hasWindowFocus() && !onMonitor()) toFront();
+            io.github.gjaku1031.pocketop.screen.PhoneActivity ours = FRONT.resumed();
+            if (ours != null && !ours.hasWindowFocus() && !onMonitor()) ourFront();
         }, TOUCH_LOOK_MS);
     }
 
