@@ -20,7 +20,7 @@ vm/kit.sh build      # 커널, 모듈, Venus → vm/out/ (4코어에서 10~20분
 vm/kit.sh test       # QEMU 시험 15분쯤. /dev/vhost-vsock 과 /dev/udmabuf 가 있어야 한다
 ```
 
-`vm/out/` 은 앱에 넣을 자리 그대로다. 무엇이 어디에 가는지는 `kit.sh` 의 머리에 있다. 산출물은 저장소에 넣지 않는다. CI(`.github/workflows/vm-kit.yml`)는 이 폴더들이 바뀔 때만 돌고, 바뀌지 않은 조각은 캐시에서 꺼낸다. 지은 것으로 QEMU 시험도 돌린다(우분투의 옛 Mesa 를 보는 `gl-ubuntu` 만 빼고).
+`vm/out/` 은 앱에 넣을 자리 그대로다. 무엇이 어디에 가는지는 `kit.sh` 의 머리에 있다. 산출물은 저장소에 넣지 않는다. `build.yml` 의 `apk-avf` 가 avf 판의 APK 에 담고 `tools/ci/avf-vm-check.py` 가 지은 그대로인지 본다. 손으로 앱을 지을 때는 `cp -R vm/out/assets vm/out/jniLibs android/app/src/avf/`. CI(`.github/workflows/vm-kit.yml`)는 이 폴더들이 바뀔 때만 돌고, 바뀌지 않은 조각은 캐시에서 꺼낸다. 지은 것으로 QEMU 시험도 돌린다(우분투의 옛 Mesa 를 보는 `gl-ubuntu` 만 빼고).
 
 `vm/out/kit.json` 에 판과 해시가 있다. `venus_proto` 는 앱의 렌더러와 게스트의 모듈이 말하는 통로의 판이고, 둘이 다르면 `kit.sh` 가 실패한다. 판을 올릴 때는 `venus/include/pocketop_venus_proto.h` 의 `PV_VERSION`.
 

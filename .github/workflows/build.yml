@@ -14,7 +14,7 @@
 #   - 느린 층 = 손으로 (workflow_dispatch, 예: tools/gh workflow run build.yml --ref 060): 빠른 층의 검사 + apk job(debug·release 묶기, 단위 시험
 #     debug·release, lint, APK 검사) + apk-avf(만드는 중인 avf 판의 debug APK 와 거기 담는 adb) + guest-bin(훅 빌드·arm64 흉내 시험·libc6 진짜 apt 시험) + kwin-death.
 #   - 릴리스 층 = main push·태그: 느린 층 전부 + 서명·개발판/안정판 publish.
-#   - avf 판에 담는 adb 는 tools/adb-build 가 같으면 캐시한 것을 쓴다
+#   - avf 판에 담는 adb 는 tools/adb-build 가, 가상 머신의 커널과 렌더러는 vm/ 의 그 폴더들이 같으면 캐시한 것을 쓴다
 #   - 게스트 훅(guest-bin)은 입력(tools/guest-bin·tools/hook-build·guest/libpocketopgpu)이 같으면 캐시한 결과물을 쓰고 빌드·arm64 흉내 시험을 건너뛴다
 #   - 태그: 같은 커밋의 main build 가 끝나기를 GitHub 호스트 runner 에서 기다린다 (그동안 self-hosted 기계를 뺏지 않는다).
 #     main 에서 초록이었으면 시험을 건너뛰고 release APK 짓기·검사·Release 만, 아니면 모두 돈다
@@ -169,6 +169,10 @@ jobs:
       # avf 판의 APK 에 담긴 adb 가 지은 그대로인지 보는 검사 (apk-avf job): 지어낸 작은 APK 로, 1초
       - name: tools/ci/avf-adb-check.py 자체 시험
         run: python3 tools/ci/avf-adb-check.py --selftest
+
+      # 같은 APK 에 담긴 가상 머신의 커널과 렌더러도 같은 식으로 본다, 1초
+      - name: tools/ci/avf-vm-check.py 자체 시험
+        run: python3 tools/ci/avf-vm-check.py --selftest
 
       # 릴리스 목록 jq 식(#261): jq 가 거절하는 escape("\.")로 publish 가 늘 실패한 적이 있다. 가짜 목록으로, 1초
       - name: tools/ci/release.sh 자체 시험
@@ -761,10 +765,18 @@ jobs:
           if-no-files-found: error
           retention-days: 3
 
+  # avf 판의 가상 머신에 드는 커널과 렌더러. arm64 러너에서 짓는다. vm/ 이 그대로면 캐시에서 꺼내 1분, QEMU 시험은 vm-kit.yml 이 따로 돈다
+  vm-kit:
+    needs: preflight
+    if: needs.preflight.outputs.full != 'false' && needs.preflight.outputs.tests != 'false'
+    uses: ./.github/workflows/vm-kit.yml
+    with:
+      build_only: true
+
   # avf 판(만드는 중, Release 로 내지 않는다)의 debug APK. 지금 판의 apk job 과 갈라 둔다: 여기서 늦거나 깨져도 지금 판의 APK 와 릴리스를 막지 않는다.
   # 느린 층(손 실행)·main 에서. main 에서 이미 초록인 태그는 건너뛴다
   apk-avf:
-    needs: preflight
+    needs: [preflight, vm-kit]
     if: needs.preflight.outputs.full != 'false' && needs.preflight.outputs.tests != 'false'
     runs-on: ${{ github.event.repository.private && fromJSON('["self-hosted","linux","x64"]') || 'ubuntu-latest' }}
     timeout-minutes: 60   # adb 를 새로 지으면 10분 남짓이 더 든다
@@ -802,6 +814,14 @@ jobs:
           install -D -m 755 build/adb/arm64-v8a/libpocketop_adb.so android/app/src/avf/jniLibs/arm64-v8a/libpocketop_adb.so
           sha256sum build/adb/arm64-v8a/libpocketop_adb.so
 
+      - uses: actions/download-artifact@v4
+        with:
+          name: vm-kit
+          path: build/vm-kit
+
+      - name: 커널과 렌더러를 avf 판의 자리에
+        run: cp -R build/vm-kit/assets build/vm-kit/jniLibs android/app/src/avf/
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -829,10 +849,11 @@ jobs:
         working-directory: android
         run: ../tools/ci/gradle-retry.sh :app:assembleAvfDebug :app:testAvfDebugUnitTest :app:lintAvfDebug --continue --no-daemon
 
-      - name: APK 검사 (담긴 adb, 라이선스, .so 의 16KB 정렬)
+      - name: APK 검사 (담긴 adb·커널·렌더러, 라이선스, .so 의 16KB 정렬)
         run: |
           apk=android/app/build/outputs/apk/avf/debug/app-avf-debug.apk
           python3 tools/ci/avf-adb-check.py "$apk" build/adb
+          python3 tools/ci/avf-vm-check.py "$apk" build/vm-kit
           python3 tools/ci/legal-check.py "$apk"
           python3 tools/ci/apk-align-check.py "$apk"
 
