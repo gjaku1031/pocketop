@@ -33,7 +33,7 @@ class GuestCommandsTest {
     private final Fakes.FakePhone phone = new Fakes.FakePhone();
     private final Commands cs = new Commands();
     boolean installed = true, replaces = true, stoppable, desktop = true, removable = true;
-    private String busy;
+    private String busy, before;
     /** 시킨 일의 끝: 시작하지 못한 까닭, 안 된 까닭 (null 이면 됨) */
     Supplier<String> refused, failure;
     boolean wineHolding;
@@ -60,6 +60,7 @@ class GuestCommandsTest {
             @Override public Plan plan(Job j, boolean keepHome) {
                 return new Plan(j != Job.BASE || !replaces ? Loss.NONE : keepHome ? Loss.SYSTEM : Loss.HOME, 0);
             }
+            @Override public String before() { return before; }
             @Override public boolean inVm() { return false; }
             @Override public boolean stopReplace() { return stoppable; }
             @Override public boolean hasDesktop() { return desktop; }
@@ -88,6 +89,14 @@ class GuestCommandsTest {
             assertTrue(r.error && r.text.contains("Pocketop 백업 내보내기"), c + ": " + r.text);
         }
         assertTrue(run("ubuntu_replace", Map.of("keep_home", true)).error);
+        assertEquals(List.of(), phone.asked);
+        assertEquals(List.of(), did);
+    }
+
+    @Test void 이_폰에서_안_되면_허용을_묻지_않고_거절한다() {
+        before = "이 폰에서는 안 됨";
+        for (boolean keep : new boolean[] {true, false}) assertEquals("이 폰에서는 안 됨", run("ubuntu_replace", Map.of("keep_home", keep)).text);
+        assertEquals("이 폰에서는 안 됨", run("ubuntu_desktop_install", Map.of()).text);
         assertEquals(List.of(), phone.asked);
         assertEquals(List.of(), did);
     }
