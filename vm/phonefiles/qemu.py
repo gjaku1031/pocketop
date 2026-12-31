@@ -508,7 +508,8 @@ def speed(m):
 
 
 # 파이프에 든 쪽은 커널이 옮기지 못한다. 두 파이프에 번갈아 한 쪽씩 넣고 하나를 닫으면 빈 자리가 한 쪽짜리로 흩어진다.
-# 그래도 남거나 새로 생기는 큰 덩어리(128KB 의 버퍼는 이어진 256KB 를 달라고 한다)는 패킷 소켓의 고리가 끝까지 집어 간다
+# 그래도 남은 큰 덩어리(128KB 의 버퍼는 이어진 256KB 를 달라고 한다)는 패킷 소켓의 고리로 집어 간다. 커널은 다른 프로그램의 쪽을 옮겨서도
+# 만들어 내므로, 옮기라고 시켜도 더 나오지 않을 때까지 한다
 CRUMBS = """
 import fcntl, os, resource, socket, struct, time
 def left(): return int(next(l for l in open("/proc/meminfo") if l.startswith("MemFree")).split()[1]) >> 10
@@ -527,13 +528,14 @@ while left() > 60:
         os.write(a[1], page); os.write(b[1], page)
 for r, w in drop:
     os.close(r); os.close(w)
-rings, taken, ready = [], 0, False
+rings, taken, none = [], 0, 0
 while True:
     joined = [int(n) for n in open("/proc/buddyinfo").readline().split()[4:]]
     big = [(k, n) for k, n in enumerate(joined) if k > 5 and n]
-    if not big and not ready:
-        ready = True
-        print("ready", len(keep), "MB kept,", taken, "MB of big blocks taken", flush=True)
+    if none < 20:
+        none = 0 if big else none + 1
+        if not big: open("/proc/sys/vm/compact_memory", "w").write("1")
+        if none == 20: print("ready", len(keep), "MB kept,", taken, "MB of big blocks taken", flush=True)
     for k, n in big:
         if taken > 250: break
         s = socket.socket(socket.AF_PACKET, socket.SOCK_RAW, 0)
@@ -574,7 +576,7 @@ echo "$r $w $(((b-a)/1000000)) $(((c-b)/1000000)) ${h%% *}" """
     print("      ", hog.out.decode().strip())
     print("      ", sh("grep MemFree /proc/meminfo; cat /proc/buddyinfo", "root", "/")[1].replace("\n", "\n       "))
     both("memory in crumbs")
-    print("      ", sh("cat /proc/buddyinfo", "root", "/")[1].replace("\n", "\n       "))
+    print("      ", sh("cat /proc/buddyinfo; grep -E '^compact_(stall|fail|success)' /proc/vmstat; grep 9p /proc/slabinfo", "root", "/")[1].replace("\n", "\n       "))
     failures = sh("dmesg | grep -c 'page allocation failure'", "root", "/")[1]
     check("the kernel really ran out of joined memory", failures != "0", f"{failures} reports")
     del hog
