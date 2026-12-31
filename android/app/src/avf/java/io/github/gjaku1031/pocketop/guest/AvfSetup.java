@@ -55,6 +55,16 @@ public final class AvfSetup extends NoSetup {
         void get() throws IOException;
     }
 
+    /** 지금의 네트워크 */
+    enum Net {
+        /** 없다. 우분투가 스스로 기다린다 */
+        NONE,
+        /** 마음껏 쓴다 */
+        FREE,
+        /** 쓰는 만큼 돈이나 한도가 든다: 허락 없이 받지 않는다 */
+        METERED
+    }
+
     /** 폰에 묻고 시키는 일 */
     interface Phone {
         /** 끝날 때까지 프로세스가 죽지 않게 한다 */
@@ -63,8 +73,8 @@ public final class AvfSetup extends NoSetup {
         /** 메인 스레드에서 한다 */
         void main(Runnable r);
 
-        /** @return 지금 네트워크가 쓰는 만큼 돈이나 한도가 드는 것이면 true */
-        boolean metered();
+        /** @return 지금의 네트워크 */
+        Net net();
 
         /** @return 폰에 남은 자리 (바이트) */
         long free();
@@ -156,7 +166,7 @@ public final class AvfSetup extends NoSetup {
 
     @Override public boolean finishedOk() { return finishedOk; }
 
-    /** 깔다 만 것은 다시 깔아도 잃을 것이 없다. 홈만 남아 있는 것도 마찬가지다: 홈은 그대로 쓴다 */
+    /** 쓰던 우분투가 온전히 있는지. 무엇이 지워지는지는 {@link #plan} 이 답한다: 깔다 만 것의 홈에도 사람의 파일이 있다 */
     @Override public boolean replaces() {
         Setup s = disks.setup();
         return s == null ? disks.installed() : s.untouched();
@@ -205,15 +215,38 @@ public final class AvfSetup extends NoSetup {
         return r != null && r.refused() == null;
     }
 
-    @Override public GuestRun begin(Job j, boolean keepHome) {
+    /** 바로 시작한다. 지워지는 것과 모바일 데이터는 부르는 쪽이 이미 물었다 */
+    @Override public GuestRun begin(Job j, boolean keepHome) { return begin(j, keepHome, plan(j, keepHome)); }
+
+    @Override public Plan plan(Job j, boolean keepHome) {
+        Setup s = wanted(j, keepHome, false);
+        if (s == null) return new Plan(Loss.NONE, 0);
+        Loss loss = disks.losesHome(s.fresh()) ? Loss.HOME : disks.losesSystem(s.fresh()) ? Loss.SYSTEM : Loss.NONE;
+        return new Plan(loss, phone.net() == Net.METERED ? baseDownload() : 0);
+    }
+
+    @Override public synchronized GuestRun begin(Job j, boolean keepHome, Plan agreed) {
+        if (active) return null;
+        if (j != Job.BASE && j != Job.REFRESH && j != Job.DESKTOP) return GuestRun.refused(() -> Texts.get(R.string.setup_not_here));
+        Setup s = wanted(j, keepHome, agreed.metered() > 0);
+        if (s == null) return GuestRun.refused(() -> Texts.get(R.string.setup_already));
+        Plan now = plan(j, keepHome);
+        if (!agreed.covers(now)) {
+            Log.w(TAG, "허락한 것과 달라 시작하지 않음: " + agreed + " → " + now);
+            return GuestRun.refused(() -> Texts.get(R.string.ubuntu_plan_changed));
+        }
+        return launch(s);
+    }
+
+    /**
+     * @param metered 모바일 데이터로 받아도 된다고 사람이 답했다
+     * @return 그 일이 하려는 것. 할 것이 없으면 null
+     */
+    private Setup wanted(Job j, boolean keepHome, boolean metered) {
+        if (j == Job.BASE) return new Setup(keepHome ? Fresh.SYSTEM : Fresh.ALL, metered, 0, false, replaces());
         Setup cut = disks.setup();
-        return switch (j) {
-            case BASE -> launch(new Setup(keepHome ? Fresh.SYSTEM : Fresh.ALL, phone.metered(), 0, false, replaces()));
-            case REFRESH, DESKTOP -> cut != null ? launch(new Setup(cut.fresh(), cut.metered() || phone.metered(), 0, false, cut.old()))
-                    : disks.installed() ? GuestRun.refused(() -> Texts.get(R.string.setup_already))
-                    : launch(new Setup(Fresh.SYSTEM, phone.metered(), 0, false, false));
-            default -> GuestRun.refused(() -> Texts.get(R.string.setup_not_here));
-        };
+        if (cut != null) return new Setup(cut.keepingHome().fresh(), cut.metered() || metered, 0, false, cut.old());
+        return disks.installed() ? null : new Setup(Fresh.SYSTEM, metered, 0, false, false);
     }
 
     @Override public GuestRun lastRun(Job j) { return last; }
@@ -226,29 +259,57 @@ public final class AvfSetup extends NoSetup {
 
     @Override public String resume() {
         Setup cut = disks.setup();
-        if (cut == null || cut.paused() || active) return null;
-        if (cut.untouched()) return giveUp(cut, R.string.install_cut_before_swap);
-        if (cut.tries() >= MAX_TRIES) return giveUp(cut, R.string.install_gave_up);
-        if (phone.metered() && !cut.metered()) return giveUp(cut, R.string.setup_metered);
+        if (cut == null || cut.paused()) return null;
+        if (whyNot(cut) != 0) {
+            if (!claim()) return null;
+            // 앱만 죽었으면 가상 머신은 아직 깔고 있다. 멈췄다고 하기 전에 끈다. 끈 뒤에는 디스크도 더 바뀌지 않는다
+            String gaveUp = giveUp();
+            if (gaveUp != null) return gaveUp;
+            cut = disks.setup();
+            if (cut == null) return null;
+        }
         Log.i(TAG, "끊긴 설치를 이어서: " + cut);
         launch(new Setup(cut.fresh(), cut.metered(), cut.tries() + 1, false, false));
         return null;
     }
 
-    private String giveUp(Setup cut, int why) {
-        error = () -> Texts.get(why);
-        end(cut);
-        work.fail(Job.BASE.title(), error());
-        Log.w(TAG, "끊긴 설치를 잇지 않음: " + cut);
+    /** @return 끊긴 설치를 스스로 잇지 않을 까닭의 글. 이어도 되면 0 */
+    private int whyNot(Setup cut) {
+        if (cut.untouched()) return R.string.install_cut_before_swap;
+        if (disks.losesHome(cut.fresh())) return R.string.setup_wipe_again;
+        if (cut.tries() >= MAX_TRIES) return R.string.install_gave_up;
+        return phone.net() == Net.METERED && !cut.metered() ? R.string.setup_metered : 0;
+    }
+
+    /** 자리를 잡은 채로 부른다. @return 잇지 않은 까닭. 끄는 사이 이어도 되게 됐으면 null */
+    private String giveUp() {
+        said(() -> Texts.get(R.string.vm_stopping), 0, 0);
+        Supplier<String> text = null;
+        try {
+            vm.powerOff();
+            Setup cut = disks.setup();
+            int why = cut == null ? 0 : whyNot(cut);
+            if (why != 0) {
+                end(cut);
+                text = () -> Texts.get(why);
+                Log.w(TAG, "끊긴 설치를 잇지 않음: " + cut);
+            }
+        } catch (IOException | RuntimeException e) {
+            // 표시는 그대로 둔다: 다음에 앱이 뜰 때 다시 끈다
+            Log.e(TAG, "끊긴 설치의 가상 머신을 끄지 못함", e);
+            text = () -> Texts.get(R.string.setup_still_on);
+        }
+        error = text;
+        release(text == null ? null : text.get());
         changed();
-        return Job.BASE.title() + ": " + error();
+        return text == null ? null : Job.BASE.title() + ": " + text.get();
     }
 
     /** 안 된 채로 끝낸다. 쓰던 우분투를 아직 바꾸지 않았으면 그것을 그대로 쓴다 */
     private void end(Setup s) {
         try {
             if (s.untouched()) disks.done();
-            else disks.write(s.stopped());
+            else disks.write(s.keepingHome().stopped());
         } catch (IOException e) {
             Log.e(TAG, "끝난 설치를 적지 못함", e);
         }
@@ -264,14 +325,29 @@ public final class AvfSetup extends NoSetup {
         }
     }
 
-    /** @return 시작한 일. 다른 일이 돌고 있으면 null */
-    private synchronized GuestRun launch(Setup s) {
-        if (active) return null;
+    /** @return 자리를 잡았으면 true. 다른 일이 돌고 있으면 false */
+    private synchronized boolean claim() {
+        if (active) return false;
         phone.keepAlive();
-        if (!work.take(Job.BASE.title)) return null;
+        if (!work.take(Job.BASE.title)) return false;
         active = true;
         cancelled = finishedOk = false;
         error = null;
+        return true;
+    }
+
+    /** @param failed 안 된 까닭. 됐거나 사람이 멈췄으면 null */
+    private void release(String failed) {
+        step = () -> "";
+        done = total = 0;
+        active = false;
+        if (failed != null) work.fail(Job.BASE.title(), failed);
+        work.free();
+    }
+
+    /** @return 시작한 일. 다른 일이 돌고 있으면 null */
+    private synchronized GuestRun launch(Setup s) {
+        if (!claim()) return null;
         said(() -> Texts.get(R.string.setup_preparing), 0, 0);
         GuestRun mine = last = new GuestRun();
         changes.incrementAndGet();
@@ -287,7 +363,7 @@ public final class AvfSetup extends NoSetup {
     }
 
     private void run(Setup s, GuestRun mine) {
-        boolean stopped = false;
+        boolean stopped = false, stillOn = false;
         try {
             long need = baseFree(), free = freeBytes();
             if (free < need) throw new ShownFailure(() -> Texts.get(R.string.setup_space, (need - free + (1L << 20) - 1) >> 20));
@@ -306,12 +382,15 @@ public final class AvfSetup extends NoSetup {
                 @Override public void said(InstallStep i) { AvfSetup.this.said(i::text, i.done(), i.all()); }
 
                 @Override public IOException stop(InstallStep i) { return enough(s, i); }
+
+                @Override public void joined() { AvfSetup.this.joined(s); }
             });
             disks.done();
             finishedOk = true;
         } catch (IOException | RuntimeException e) {
             Log.e(TAG, "우분투를 깔지 못함", e);
             error = () -> FailureText.text(e);
+            stillOn = e instanceof VmInstall.StillOn;
             Setup left = disks.setup();   // 켜는 쪽이 디스크를 만들었으면 바뀌어 있다
             if (left != null) end(left);
         }
@@ -319,14 +398,21 @@ public final class AvfSetup extends NoSetup {
         if (stopped) users(GuestUsers::resume);
         if (finishedOk) users(GuestUsers::installed);
         Supplier<String> why = error;
-        if (cancelled) error = null;   // 사람이 멈춘 것은 안 된 것이 아니다: 화면은 이어서 하기만 보인다
-        step = () -> "";
-        done = total = 0;
-        active = false;
-        if (error != null) work.fail(Job.BASE.title(), why.get());
-        work.free();
+        if (cancelled && !stillOn) error = null;   // 사람이 멈춘 것은 안 된 것이 아니다: 화면은 이어서 하기만 보인다
+        release(error == null ? null : why.get());
         mine.end(why, List.of());   // 자리를 비운 뒤에: 기다리던 명령이 다음 일을 바로 할 수 있게
         changed();
+    }
+
+    /** 켜지 않고 돌던 것에 붙은 것은 잇는 횟수로 세지 않는다: 폰을 멎게 하는 것은 켜는 일이다 */
+    private void joined(Setup s) {
+        Setup now = disks.setup();
+        if (now == null || s.tries() == 0) return;
+        try {
+            disks.write(new Setup(now.fresh(), now.metered(), s.tries() - 1, now.paused(), now.old()));
+        } catch (IOException e) {
+            Log.w(TAG, "잇는 횟수를 되돌리지 못함", e);
+        }
     }
 
     private void checkStop() throws IOException {
@@ -337,7 +423,7 @@ public final class AvfSetup extends NoSetup {
     private IOException enough(Setup s, InstallStep i) {
         if (cancelled) return new ShownFailure(() -> Texts.get(R.string.install_stopped));
         // 와이파이로 시작했는데 끊겨 모바일 데이터로 바뀌었다: 사람이 허락한 적이 없다
-        return i.downloads() && !s.metered() && phone.metered() ? new ShownFailure(() -> Texts.get(R.string.setup_metered)) : null;
+        return i.downloads() && !s.metered() && phone.net() == Net.METERED ? new ShownFailure(() -> Texts.get(R.string.setup_metered)) : null;
     }
 
     /** 게스트를 쓰는 화면에 알리고 다 할 때까지 기다린다. 메인 스레드가 답하지 않으면 5초 뒤에 이어 간다 */

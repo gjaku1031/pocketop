@@ -1213,6 +1213,8 @@
     <string name="ubuntu_replace_warn_none">Downloads about 100 MB and installs Ubuntu. Nothing is erased</string>
     <string name="ubuntu_replace_warn_keep">Erased: installed packages, the desktop and system settings\nKept: your home (files, ssh keys, program settings) and app settings\nLast backup: %1$s</string>
     <string name="ubuntu_replace_warn_wipe">Erased: all of Ubuntu, including your home (files, ssh keys, program settings). Can’t be undone\nKept: app settings only\nLast backup: %1$s</string>
+    <string name="ubuntu_warn_metered">Downloads up to about %1$d MB over mobile data or metered Wi-Fi</string>
+    <string name="ubuntu_plan_changed">Not started. What would be erased, or the network, changed after you were asked. Choose it again</string>
     <string name="ubuntu_replace_stop_title">Stop reinstalling Ubuntu</string>
     <string name="ubuntu_replace_stop_desc">Stop a running Ubuntu reinstall (pocketop ubuntu replace). Works only while the new Ubuntu is being downloaded and unpacked; the current Ubuntu is kept. Once swapping has started it cannot be stopped.</string>
     <string name="ubuntu_replace_stopping">Stopped. Nothing was erased</string>

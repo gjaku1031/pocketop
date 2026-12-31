@@ -23,6 +23,7 @@ class VmInstallTest {
     private final List<String> said = new CopyOnWriteArrayList<>();
     private final VmInstall.Times times = new VmInstall.Times();
     private volatile IOException enough;
+    private int joined;
 
     /** 켜라고 하면 정해 둔 말들을 차례로 하는 가상 머신 */
     private static final class Remote implements VmDesk.Remote {
@@ -30,6 +31,7 @@ class VmInstallTest {
         VmStatus now = status(State.OFF, null, 5);
         final List<Runnable> script = new ArrayList<>();
         int stops;
+        boolean early, stuck;
 
         static VmStatus status(State s, VmWhy why, long run) { return new VmStatus(s, why, 0, 0, true, true, 2048, run); }
 
@@ -39,6 +41,7 @@ class VmInstallTest {
 
         @Override public void watch(VmClient.StatusListener l) {
             to = l;
+            if (early) event("install", "{'state':'running','what':'desktop'}");
             l.status(now);
         }
 
@@ -46,7 +49,7 @@ class VmInstallTest {
 
         @Override public void stop(boolean force) {
             stops++;
-            if (now.live()) say(State.OFF, null, now.run());
+            if (now.live() && !stuck) say(State.OFF, null, now.run());
         }
 
         @Override public void hold() { }
@@ -68,6 +71,8 @@ class VmInstallTest {
             @Override public void said(InstallStep s) { said.add(s.text()); }
 
             @Override public IOException stop(InstallStep s) { return enough; }
+
+            @Override public void joined() { joined++; }
         }, times).run();
     }
 
@@ -162,5 +167,30 @@ class VmInstallTest {
         assertTrue(InstallStep.of(new JSONObject("{\"what\":\"desktop\",\"percent\":3}")).downloads());
         assertFalse(InstallStep.of(new JSONObject("{\"what\":\"desktop-setup\",\"percent\":3}")).downloads());
         assertEquals(700L << 20, VmFacts.size("{\"ubuntu\": \"x\", \"download_mb\": 700, \"disk_mb\": 3000}").download());
+    }
+
+    @Test void 듣기_시작할_때_사건이_상태보다_먼저_와도_이어_듣는다() throws Exception {
+        remote.now = Remote.status(State.UP, null, 6);
+        remote.script.clear();
+        remote.early = true;
+        hear("install", "{'state':'done'}");
+        install();
+        assertEquals(1, joined);
+    }
+
+    @Test void 시계를_기다리는_것은_끄지_않는다() throws Exception {
+        hear("install", "{'state':'failed','step':1,'of':7,'what':'clock','error':'clock'}");
+        hear("install", "{'state':'running','step':2,'of':7,'what':'ubuntu'}");
+        hear("install", "{'state':'done'}");
+        install();
+        assertEquals("1/7 · 시계 맞추는 중 · 시각을 기다리는 중", said.get(1));
+        assertEquals(0, remote.stops + joined);
+    }
+
+    @Test void 끄지_못했으면_멈췄다고_하지_않는다() {
+        times.off = 30;
+        remote.stuck = true;
+        enough = new ShownFailure("그만");
+        assertTrue(assertThrows(VmInstall.StillOn.class, this::install).text().contains("끌 수 없습니다"));
     }
 }

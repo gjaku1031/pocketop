@@ -29,6 +29,8 @@
     <string name="setup_vm_off">The virtual machine stopped: %1$s</string>
     <string name="setup_space">Not enough storage. %1$d MB more needed</string>
     <string name="setup_metered">Stopped before using mobile data. Continue the install to allow it</string>
+    <string name="setup_wipe_again">Reinstalling was cut off. Continue installing keeps your home. To erase it too, choose Reinstall Ubuntu again</string>
+    <string name="setup_still_on">Can’t turn off the virtual machine. Ubuntu may still be downloading, so restart the phone</string>
     <string name="setup_pair_first">Pair wireless debugging first: Android gives permission to start virtual machines only that way</string>
     <string name="setup_grant_failed">Couldn’t get permission to start virtual machines. %1$s</string>
     <string name="setup_grant_later">Try again in a minute</string>

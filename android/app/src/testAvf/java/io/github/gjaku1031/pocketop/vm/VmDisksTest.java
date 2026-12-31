@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.gjaku1031.pocketop.vm.VmDisks.Fresh;
@@ -106,5 +107,35 @@ class VmDisksTest {
     @Test void 표시가_없으면_아무것도_만들지_않는다() throws Exception {
         disks.renew();
         assertEquals(0, dir.list().length);
+    }
+
+    /** 표시를 쓰지 못하면 아무것도 바꾸지 않고, 바꾸다 끊기면 쓰던 것이 그대로라고 하지 않는다 */
+    @Test void 디스크를_하나라도_바꿨으면_쓰던_것이_그대로라고_하지_않는다() throws Exception {
+        byte[] system = used(disks.system()), home = used(disks.home());
+        disks.write(new Setup(Fresh.ALL, false, 0, false, true));
+        File part = new File(dir, "installing.part");
+        assertTrue(part.mkdir());
+        assertThrows(IOException.class, disks::renew);
+        assertArrayEquals(system, Files.readAllBytes(disks.system().toPath()));
+        assertArrayEquals(home, Files.readAllBytes(disks.home().toPath()));
+        assertTrue(disks.setup().untouched());
+
+        assertTrue(part.delete());
+        File block = new File(dir, "system.img.new");
+        assertTrue(block.mkdir() && new File(block, "x").createNewFile());   // 시스템 디스크를 만들지 못한다
+        assertThrows(IOException.class, disks::renew);
+        assertNew(disks.home(), HOME);
+        assertFalse(disks.setup().untouched(), "홈은 이미 새것이다");
+    }
+
+    @Test void 없어지는_것은_표시가_아니라_있는_파일로_답한다() throws Exception {
+        for (Fresh f : Fresh.values()) assertFalse(disks.losesHome(f) || disks.losesSystem(f));
+        used(disks.home());
+        disks.write(wants(Fresh.MISSING));
+        assertTrue(disks.losesHome(Fresh.ALL));
+        assertFalse(disks.losesHome(Fresh.SYSTEM) || disks.losesSystem(Fresh.SYSTEM));
+        used(disks.system());
+        assertTrue(disks.losesSystem(Fresh.SYSTEM));
+        assertFalse(disks.losesSystem(Fresh.MISSING) || disks.losesHome(Fresh.MISSING));
     }
 }

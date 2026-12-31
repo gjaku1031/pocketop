@@ -579,7 +579,10 @@ public final class PocketopCommands {
         @Override public String status() { return gi().debug("status"); }
 
         private GuestRun start(UbuntuSetup.Job j, boolean keepHome) {
-            GuestRun run = gi().begin(j, keepHome);
+            return started(gi().begin(j, keepHome));
+        }
+
+        private GuestRun started(GuestRun run) {
             return run != null ? run : GuestRun.refused(() -> Texts.get(R.string.ubuntu_busy, status()));
         }
 
@@ -587,8 +590,12 @@ public final class PocketopCommands {
             return installed() ? start(j, false) : GuestRun.refused(() -> Texts.get(R.string.install_need_ubuntu));
         }
 
-        @Override public GuestRun startRefresh() { return start(UbuntuSetup.Job.REFRESH); }
-        @Override public GuestRun startDesktop() { return start(UbuntuSetup.Job.DESKTOP); }
+        private GuestRun start(UbuntuSetup.Job j, UbuntuSetup.Plan agreed) {
+            return installed() ? started(gi().begin(j, false, agreed)) : GuestRun.refused(() -> Texts.get(R.string.install_need_ubuntu));
+        }
+
+        @Override public GuestRun startRefresh(UbuntuSetup.Plan agreed) { return start(UbuntuSetup.Job.REFRESH, agreed); }
+        @Override public GuestRun startDesktop(UbuntuSetup.Plan agreed) { return start(UbuntuSetup.Job.DESKTOP, agreed); }
         @Override public GuestRun startDesktopRemove() { return start(UbuntuSetup.Job.DESKTOP_REMOVE); }
         @Override public GuestRun startWineFinish() {
             String why = gi().wineFinishRetry();
@@ -603,17 +610,18 @@ public final class PocketopCommands {
         }
         /** 가상 머신에서 도는 판은 우분투가 덜 깔렸어도 일을 받는다: 이어서 할지 거절할지는 까는 쪽이 정한다 */
         @Override public boolean installed() { return gi().inVm() || Guest.get().available(); }
-        @Override public boolean replaces() { return gi().replaces(); }
+        @Override public UbuntuSetup.Plan plan(UbuntuSetup.Job j, boolean keepHome) { return gi().plan(j, keepHome); }
+        @Override public boolean inVm() { return gi().inVm(); }
         @Override public boolean stopReplace() { return gi().cancelReplace(); }
         @Override public boolean hasDesktop() { return io.github.gjaku1031.pocketop.guest.GuestState.read().desktopUsable(); }
         @Override public boolean desktopRemovable() { return io.github.gjaku1031.pocketop.guest.GuestState.read().desktopRemovable; }
         @Override public String size() { return gi().size().text(); }
         @Override public String step() { return gi().progress(); }
 
-        @Override public GuestRun startReplace(boolean keepHome) {
+        @Override public GuestRun startReplace(boolean keepHome, UbuntuSetup.Plan agreed) {
             // 쓰던 rootfs 를 갈아 끼우기 전에 게스트 프로그램(데스크탑·로컬 셸)을 멈추는 것은 화면이 단 GuestUsers 다
             if (onMain(() -> !phoneScreen.open())) return GuestRun.refused(() -> Texts.get(R.string.backup_needs_screen));   // 우분투 교체도 데스크탑을 끄는 길이 화면에 있다 (백업과 같은 글)
-            return start(UbuntuSetup.Job.BASE, keepHome);
+            return started(gi().begin(UbuntuSetup.Job.BASE, keepHome, agreed));
         }
     }
 

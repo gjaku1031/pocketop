@@ -29,6 +29,8 @@
     <string name="setup_vm_off">가상 머신이 꺼졌습니다. %1$s</string>
     <string name="setup_space">저장 공간이 부족합니다. %1$dMB 더 필요</string>
     <string name="setup_metered">모바일 데이터를 쓰기 전에 멈춤. 이어서 설치를 누르면 모바일 데이터 사용</string>
+    <string name="setup_wipe_again">다시 설치가 끊김. 이어서 설치하면 홈은 유지. 홈도 삭제하려면 우분투 다시 설치를 다시 선택하십시오</string>
+    <string name="setup_still_on">가상 머신을 끌 수 없습니다. 우분투가 계속 받을 수 있으니 폰을 다시 시작하십시오</string>
     <string name="setup_pair_first">무선 디버깅 페어링 필요. 가상 머신을 켤 권한은 이 방법으로만 받을 수 있음</string>
     <string name="setup_grant_failed">가상 머신 권한을 받을 수 없습니다. %1$s</string>
     <string name="setup_grant_later">1분 뒤 다시 시도하십시오</string>

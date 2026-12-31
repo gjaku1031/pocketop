@@ -4,12 +4,17 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.gjaku1031.pocketop.failure.ShownFailure;
+import io.github.gjaku1031.pocketop.guest.AvfSetup.Net;
 import io.github.gjaku1031.pocketop.guest.UbuntuSetup.Job;
+import io.github.gjaku1031.pocketop.guest.UbuntuSetup.Loss;
+import io.github.gjaku1031.pocketop.guest.UbuntuSetup.Plan;
 import io.github.gjaku1031.pocketop.text.Texts;
 import io.github.gjaku1031.pocketop.vm.InstallStep;
+import io.github.gjaku1031.pocketop.vm.DisksForTest;
 import io.github.gjaku1031.pocketop.vm.VmDisks;
 import io.github.gjaku1031.pocketop.vm.VmDisks.Fresh;
 import io.github.gjaku1031.pocketop.vm.VmDisks.Setup;
@@ -38,7 +43,9 @@ class AvfSetupTest {
     private final List<String> did = new ArrayList<>();
     private final List<Runnable> waiting = new ArrayList<>();
     private final GuestWork work = new GuestWork();
-    private boolean metered, granted = true, paired = true, alone;
+    private boolean granted = true, paired = true, alone;
+    private Net net = Net.FREE;
+    private IOException stuck;
     private String unable;
     private long free = 10_000 * MB, used;
     private VmDisks disks;
@@ -53,7 +60,7 @@ class AvfSetupTest {
     private final class Phone implements AvfSetup.Phone {
         @Override public void keepAlive() { did.add("붙잡기"); }
         @Override public void main(Runnable r) { r.run(); }
-        @Override public boolean metered() { return metered; }
+        @Override public Net net() { return net; }
         @Override public long free() { return free; }
         @Override public long used(File f) { return used; }
         @Override public VmFacts.Size size() { return new VmFacts.Size(700 * MB, 3000 * MB); }
@@ -67,7 +74,11 @@ class AvfSetupTest {
         @Override public String stop(boolean force, Consumer<String> progress) { throw new AssertionError(); }
         @Override public Closeable hold() { throw new AssertionError(); }
         @Override public List<String> log(boolean previous, int lines) { throw new AssertionError(); }
-        @Override public String powerOff() { did.add("끄기"); return "OFF"; }
+        @Override public String powerOff() throws IOException {
+            did.add("끄기");
+            if (stuck != null) throw stuck;
+            return "OFF";
+        }
 
         @Override public void install(VmInstall.Watch w) throws IOException {
             Setup s = disks.setup();
@@ -87,7 +98,7 @@ class AvfSetupTest {
     }
 
     @BeforeEach void make() {
-        disks = new VmDisks(dir);
+        disks = DisksForTest.small(dir);
         setup = new AvfSetup(new Phone(), disks, new Vm(), new Grants(), work, waiting::add);
         setup.setGuestUsers(new UbuntuSetup.GuestUsers() {
             @Override public void stop() { did.add("화면 멈춤"); }
@@ -192,16 +203,16 @@ class AvfSetupTest {
     @Test void 허락하지_않은_모바일_데이터로_바뀌면_받는_걸음에서만_멈춘다() {
         inside = w -> {
             made();
-            metered = true;
+            net = Net.METERED;
             assertNull(w.stop(new InstallStep("desktop-setup", 7, 7, 3, 0, 0, 0, "")));
             assertNotNull(w.stop(DOWNLOADING));
-            metered = false;
+            net = Net.FREE;
         };
         setup.begin(Job.BASE, true);
         go();
         assertTrue(setup.finishedOk());
 
-        metered = true;   // 켜 둔 채로 시작했으면 화면이 이미 물은 것이다
+        net = Net.METERED;   // 켜 둔 채로 시작했으면 화면이 이미 물은 것이다
         inside = w -> assertNull(w.stop(DOWNLOADING));
         setup.begin(Job.BASE, true);
         go();
@@ -225,7 +236,7 @@ class AvfSetupTest {
     @Test void 와이파이에서_시작한_것을_모바일_데이터에서_스스로_잇지_않는다() throws Exception {
         have();
         disks.write(new Setup(Fresh.MISSING, false, 0, false, false));
-        metered = true;
+        net = Net.METERED;
         assertTrue(setup.resume().contains("모바일 데이터"));
         assertTrue(waiting.isEmpty());
         disks.write(new Setup(Fresh.MISSING, true, 0, false, false));
@@ -288,5 +299,134 @@ class AvfSetupTest {
         setup.begin(Job.BASE, true);
         go();
         assertTrue(read[0] >= 1 && read[0] <= 3, "진행마다 디스크를 읽지 않는다: " + read[0]);
+    }
+
+    // ================= 리뷰 (#436) =================
+
+    /** 앱이나 폰이 그 자리에서 죽었다 */
+    private static final class Killed extends Error { }
+
+    @Test void 디스크를_바꾸다_죽으면_어디서_죽었든_덜_깔린_것이다() throws Exception {
+        for (Fresh f : List.of(Fresh.SYSTEM, Fresh.ALL)) for (int at = 0; at < 3; at++) {
+            have();
+            disks.write(new Setup(f, false, 0, false, true));
+            assertThrows(Killed.class, renewUntil(at));
+            byte[] system = Files.readAllBytes(disks.system().toPath());
+            String said = setup.resume();
+            if (system.length != 1) assertFalse(disks.installed(), "빈 디스크를 다 깔린 우분투로 본다: " + f + " " + at);
+            if (said != null) assertFalse(said.contains("삭제된 것 없음"), f + " " + at);
+            waiting.clear();
+            work.free();
+            make();
+        }
+    }
+
+    private org.junit.jupiter.api.function.Executable renewUntil(int at) {
+        int[] left = {at};
+        return () -> DisksForTest.renew(disks, () -> { if (left[0]-- == 0) throw new Killed(); });
+    }
+
+    @Test void 홈에_파일이_있으면_덜_깔렸어도_홈까지_지운다고_말한다() throws Exception {
+        have();
+        disks.write(new Setup(Fresh.MISSING, false, 0, true, false));   // 홈은 두고 다시 깔다 멈췄다
+        Plan says = setup.plan(Job.BASE, false);
+        inside = w -> assertEquals(Fresh.ALL, disks.setup().fresh());
+        setup.begin(Job.BASE, false, says);
+        go();
+        assertNull(setup.error());
+        assertEquals(Loss.HOME, says.loss());
+        assertEquals(Loss.SYSTEM, setup.plan(Job.BASE, true).loss());
+    }
+
+    @Test void 허락한_것과_지금_일어날_일이_다르면_시작하지_않는다() throws Exception {
+        Plan nothing = setup.plan(Job.BASE, false);
+        assertFalse(nothing.asks());
+        have();
+        assertNotNull(setup.begin(Job.BASE, false, nothing).refused(), "그 사이 홈이 생겼다");
+        Plan free = setup.plan(Job.BASE, true);
+        net = Net.METERED;
+        assertNotNull(setup.begin(Job.BASE, true, free).refused(), "그 사이 모바일 데이터가 됐다");
+        assertTrue(waiting.isEmpty() && did.isEmpty());
+        assertNull(setup.begin(Job.BASE, true, setup.plan(Job.BASE, true)).refused());
+    }
+
+    @Test void 홈까지_지우려다_끊긴_것은_스스로_잇지_않고_홈을_둔다() throws Exception {
+        have();
+        disks.write(new Setup(Fresh.ALL, false, 0, false, false));
+        assertTrue(setup.resume().contains("홈은 유지"));
+        assertEquals(Fresh.SYSTEM, disks.setup().fresh());
+        assertTrue(disks.setup().paused() && waiting.isEmpty());
+    }
+
+    @Test void 앱만_죽은_사이_모바일_데이터가_됐으면_돌던_가상_머신을_끄고_말한다() throws Exception {
+        have();
+        disks.write(new Setup(Fresh.MISSING, false, 0, false, false));
+        net = Net.METERED;
+        assertTrue(setup.resume().contains("모바일 데이터"));
+        assertEquals(List.of("붙잡기", "끄기"), did);
+        assertTrue(!setup.running() && work.now() == null && disks.setup().paused());
+    }
+
+    @Test void 끄지_못했으면_멈췄다고_하지_않고_다음에_다시_끈다() throws Exception {
+        have();
+        disks.write(new Setup(Fresh.MISSING, false, 0, false, false));
+        net = Net.METERED;
+        stuck = new IOException("끄지 못함");
+        String said = setup.resume();
+        assertTrue(said.contains("끌 수 없습니다") && !said.contains("멈춤"), said);
+        assertEquals(setup.error(), work.failed().why());
+        assertFalse(disks.setup().paused());
+        stuck = null;
+        assertTrue(setup.resume().contains("모바일 데이터"));
+    }
+
+    @Test void 사람이_멈췄는데_끄지_못했으면_그렇게_말한다() {
+        inside = w -> {
+            made();
+            setup.cancelReplace();
+            throw new VmInstall.StillOn(w.stop(DOWNLOADING));
+        };
+        setup.begin(Job.BASE, true);
+        go();
+        assertTrue(setup.error().contains("끌 수 없습니다"));
+    }
+
+    @Test void 네트워크가_없는_동안은_기다리고_모바일_데이터가_되면_멈춘다() {
+        inside = w -> {
+            made();
+            net = Net.NONE;
+            assertNull(w.stop(new InstallStep("desktop", 6, 7, 40, 0, 0, 30, "network")));
+            assertNull(w.stop(DOWNLOADING));
+        };
+        setup.begin(Job.BASE, true);
+        go();
+        assertNull(setup.error());
+
+        // 네트워크가 없을 때 시작한 것은 모바일 데이터를 허락한 것이 아니다
+        assertEquals(0, setup.plan(Job.BASE, true).metered());
+        inside = w -> {
+            made();
+            net = Net.METERED;
+            assertNotNull(w.stop(DOWNLOADING));
+        };
+        setup.begin(Job.BASE, true);
+        go();
+        assertTrue(setup.finishedOk());
+    }
+
+    @Test void 돌던_설치에_붙은_것은_잇는_횟수로_세지_않는다() throws Exception {
+        have();
+        for (int i = 0; i < 5; i++) {
+            disks.write(new Setup(Fresh.MISSING, false, disks.setup() == null ? 1 : disks.setup().tries(), false, false));
+            inside = w -> {
+                w.joined();
+                throw new Killed();
+            };
+            assertNull(setup.resume());
+            assertThrows(Killed.class, this::go);
+            assertEquals(1, disks.setup().tries());
+            make();
+            work.free();
+        }
     }
 }

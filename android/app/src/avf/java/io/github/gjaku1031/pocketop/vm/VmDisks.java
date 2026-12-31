@@ -57,10 +57,19 @@ public final class VmDisks {
 
         /** @return 스스로 잇지 않는 것으로 바꾼 것 */
         public Setup stopped() { return new Setup(fresh, metered, tries, true, old); }
+
+        /**
+         * 홈을 지우는 것은 사람이 그렇게 허락한 바로 그 한 번에서만 한다: 끊긴 것을 잇거나 안 된 채로 끝낼 때는 이것으로 바꾼다.
+         *
+         * @return 홈은 두는 것으로 바꾼 것
+         */
+        public Setup keepingHome() { return fresh == Fresh.ALL ? new Setup(Fresh.SYSTEM, metered, tries, paused, old) : this; }
     }
 
     private final File dir, system, home, mark;
     private final long systemBytes, homeBytes;
+    /** 디스크를 바꾸는 걸음 사이마다. 시험은 여기서 끊는다 */
+    Runnable between = () -> { };
 
     /**
      * 아무것도 만들지 않는다.
@@ -92,6 +101,22 @@ public final class VmDisks {
 
     /** @return 디스크가 다 있고 덜 끝난 설치가 없으면 true */
     public boolean installed() { return all().stream().allMatch(VmDisks::holds) && !mark.exists(); }
+
+    /**
+     * 그렇게 새로 만들면 있던 홈이 없어지는지. 표시가 아니라 지금 있는 파일로 답한다: 덜 깔린 것이라고 적혀 있어도 홈에는 사람의 파일이 있을 수 있다.
+     *
+     * @param f 새로 만들 디스크
+     * @return 있던 {@code home.img} 가 갈리면 언제나 true
+     */
+    public boolean losesHome(Fresh f) { return f == Fresh.ALL && home.exists(); }
+
+    /**
+     * 그렇게 새로 만들면 있던 우분투가 없어지는지. {@link #losesHome} 처럼 지금 있는 파일로 답한다.
+     *
+     * @param f 새로 만들 디스크
+     * @return 있던 {@code system.img} 가 갈리면 true
+     */
+    public boolean losesSystem(Fresh f) { return f != Fresh.MISSING && holds(system); }
 
     /** @return 덜 끝난 설치. 없으면 null */
     public Setup setup() {
@@ -143,9 +168,13 @@ public final class VmDisks {
     void renew() throws IOException {
         Setup s = setup();
         if (s == null) return;
-        // 홈이 먼저다: 이 사이에 끊기면 표시가 남아 둘 다 다시 만든다. 아직 한 번도 켜지 않은 디스크라 잃을 것이 없다
+        // 바꾸기 전에 적는다: 뒤에 적으면 그 사이에 끊겼을 때 빈 디스크를 쓰던 우분투로 안다
+        if (s.fresh != Fresh.MISSING && s.old) write(new Setup(s.fresh, s.metered, s.tries, s.paused, false));
+        between.run();
         if (s.fresh == Fresh.ALL || !holds(home)) make(home, homeBytes);
+        between.run();
         if (s.fresh != Fresh.MISSING || !holds(system)) make(system, systemBytes);
+        between.run();
         if (s.fresh != Fresh.MISSING) write(new Setup(Fresh.MISSING, s.metered, s.tries, s.paused, false));
     }
 

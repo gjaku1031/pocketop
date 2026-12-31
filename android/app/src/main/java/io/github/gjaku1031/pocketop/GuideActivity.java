@@ -315,7 +315,7 @@ public class GuideActivity extends Activity {
 
     private void start(UbuntuSetup.Job job) {
         // 끊긴 마무리도 패키지를 받는다
-        if (!guide.meteredAgreed(now) && getSystemService(ConnectivityManager.class).isActiveNetworkMetered()) {
+        if (!guide.meteredAgreed(now) && (installer.inVm() ? installer.plan(job, true).metered() > 0 : getSystemService(ConnectivityManager.class).isActiveNetworkMetered())) {
             askingMetered = true;
             draw();
             return;

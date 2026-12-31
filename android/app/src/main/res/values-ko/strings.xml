@@ -1213,6 +1213,8 @@
     <string name="ubuntu_replace_warn_none">약 100MB를 받아 우분투 설치. 삭제되는 것 없음</string>
     <string name="ubuntu_replace_warn_keep">삭제: 설치한 패키지, 데스크톱, 시스템 설정\n유지: 홈(파일·ssh 키·프로그램 설정)과 앱 설정\n마지막 백업: %1$s</string>
     <string name="ubuntu_replace_warn_wipe">삭제: 우분투 전부, 홈(파일·ssh 키·프로그램 설정) 포함. 되돌릴 수 없음\n유지: 앱 설정만\n마지막 백업: %1$s</string>
+    <string name="ubuntu_warn_metered">모바일 데이터 또는 데이터 제한 Wi-Fi로 최대 약 %1$dMB 받음</string>
+    <string name="ubuntu_plan_changed">시작하지 않음. 확인하는 동안 삭제할 것이나 네트워크가 바뀌었습니다. 다시 선택하십시오</string>
     <string name="ubuntu_replace_stop_title">우분투 다시 설치 멈추기</string>
     <string name="ubuntu_replace_stop_desc">도는 우분투 다시 설치(pocketop ubuntu replace)를 멈춘다. 새 우분투를 받고 푸는 동안만 되고, 쓰던 우분투는 그대로 남는다. 바꿔 넣기 시작한 뒤에는 멈출 수 없다.</string>
     <string name="ubuntu_replace_stopping">중지됨. 삭제된 것 없음</string>

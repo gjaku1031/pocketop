@@ -37,6 +37,19 @@ public final class VmInstall {
          * @return 그만두고 던질 것. 이어 가면 null
          */
         IOException stop(InstallStep s);
+
+        /** 켜지 않고, 이미 돌던 설치에 붙었다 */
+        default void joined() { }
+    }
+
+    /** 그만뒀는데 가상 머신을 끄지 못했다: 우분투는 계속 깔고 있을 수 있다 */
+    public static final class StillOn extends ShownFailure {
+        /**
+         * 만든다.
+         *
+         * @param why 그만둔 까닭 (로그)
+         */
+        public StillOn(Throwable why) { super(() -> Texts.get(R.string.setup_still_on), why); }
     }
 
     /** 기다리는 시간들 (ms). 시험은 줄여 쓴다 */
@@ -107,14 +120,19 @@ public final class VmInstall {
 
             @Override public void event(long run, String name, String json) { put(new News(null, run, name, json)); }
         });
-        News first = next(times.bind);
-        if (first == null || first.status == null) throw new ShownFailure(() -> Texts.get(R.string.vm_no_reply));
+        News first;
+        // 첫 상태보다 사건이 먼저 올 수 있다. 버려도 된다: 첫 상태에는 그때까지의 사건이 모두 뒤따른다
+        for (long by = clock() + times.bind; ; ) {
+            first = next(Math.max(0, by - clock()));
+            if (first == null) throw new ShownFailure(() -> Texts.get(R.string.vm_no_reply));
+            if (first.status != null) break;
+        }
         now = first.status;
         watch.said(step);
         try {
             follow();
         } catch (IOException | RuntimeException e) {
-            off();
+            if (!off()) throw new StillOn(e);
             throw e;
         }
     }
@@ -122,7 +140,8 @@ public final class VmInstall {
     private void follow() throws IOException {
         // 앱만 죽었다 다시 떴으면 가상 머신은 깔던 채로 돌고 있다: 켜라는 말은 아무 일도 하지 않고 지금 것을 듣는다
         boolean joined = now.state() == VmClient.State.STARTING || now.state() == VmClient.State.UP;
-        if (!joined) before = now.run();
+        if (joined) watch.joined();
+        else before = now.run();
         remote.start(0);
         long acceptBy = clock() + times.accept, quietBy = 0;
         boolean heard = false;
@@ -163,7 +182,8 @@ public final class VmInstall {
         }
         String state = e.optString("state"), error = e.optString("error");
         if (n.name.equals("boot") || n.name.equals("install")) {
-            if (state.equals("failed")) {
+            // 시계를 기다리는 것만은 켜 둔 채로 스스로 이어진다 (vm/system/README.md)
+            if (state.equals("failed") && !error.equals("clock")) {
                 Log.w("PocketopVm", "우분투가 설치를 그만둠: " + n.json);
                 throw new ShownFailure(() -> InstallStep.failure(error));
             }
@@ -177,23 +197,25 @@ public final class VmInstall {
         return false;
     }
 
-    /** 끄고 꺼진 것을 본다. 안 된 까닭은 이미 있으므로 끄지 못한 것은 적기만 한다 */
-    private void off() {
+    /** 끄고 꺼진 것을 본다. @return 꺼졌으면 true */
+    private boolean off() {
         try {
             // 켜라고 하자마자 그만뒀으면 켜지기 시작한 것을 본 뒤에 끈다: 먼저 끄면 뒤늦게 켜진다
             for (long by = clock() + times.accept; now.run() == before && clock() < by; ) {
                 News n = next(times.tick);
                 if (n != null && n.status != null) now = n.status;
             }
-            if (!now.live()) return;
+            if (!now.live()) return true;
             remote.stop(false);
             for (long by = clock() + times.off; now.live(); ) {
                 News n = next(Math.max(0, by - clock()));
                 if (n == null) throw new IOException("the virtual machine is still running");
                 if (n.status != null) now = n.status;
             }
+            return true;
         } catch (IOException e) {
             Log.w("PocketopVm", "그만둔 설치의 가상 머신을 끄지 못함", e);
+            return false;
         }
     }
 }

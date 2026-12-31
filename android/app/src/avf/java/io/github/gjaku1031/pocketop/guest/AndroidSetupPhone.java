@@ -3,6 +3,7 @@ package io.github.gjaku1031.pocketop.guest;
 import android.annotation.SuppressLint;
 import android.content.Context;
 import android.net.ConnectivityManager;
+import android.net.NetworkCapabilities;
 import android.os.Handler;
 import android.os.Looper;
 import android.system.ErrnoException;
@@ -23,7 +24,12 @@ final class AndroidSetupPhone implements AvfSetup.Phone {
 
     @Override public void main(Runnable r) { new Handler(Looper.getMainLooper()).post(r); }
 
-    @Override public boolean metered() { return app.getSystemService(ConnectivityManager.class).isActiveNetworkMetered(); }
+    /** {@code isActiveNetworkMetered} 를 쓰지 않는다: 네트워크가 아예 없을 때도 true 라 끊긴 것을 모바일 데이터로 안다 */
+    @Override public AvfSetup.Net net() {
+        ConnectivityManager m = app.getSystemService(ConnectivityManager.class);
+        NetworkCapabilities c = m.getNetworkCapabilities(m.getActiveNetwork());
+        return c == null ? AvfSetup.Net.NONE : c.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED) ? AvfSetup.Net.FREE : AvfSetup.Net.METERED;
+    }
 
     /** 디스크를 늘려 쓰는 것은 앱이 아니라 가상 머신이라, 다른 앱의 캐시를 비워 주는 {@code allocateBytes} 를 거치지 않는다 */
     @SuppressLint("UsableSpace")
