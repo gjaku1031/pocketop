@@ -904,7 +904,7 @@ final class VmEngine {
                     if (r.powerOffSent && r.control != null) hurry(r.control.wire);
                     notifyAll();
                 }
-                r.pinnedLooks = pinned > r.spec.memMb() + (r.spec.sharedBytes() >> 20) + SwapPlan.PINNED_OVER_MB ? r.pinnedLooks + 1 : 0;
+                r.pinnedLooks = pinned > SwapPlan.pinnedMostMb(r.spec.memMb(), r.spec.sharedBytes() >> 20) + SwapPlan.PINNED_OVER_MB ? r.pinnedLooks + 1 : 0;
                 if (r.pinnedLooks >= SwapPlan.PINNED_LOOKS && !r.urgent()) {
                     r.pinnedMb = pinned;
                     r.offBy = now() + times.low;

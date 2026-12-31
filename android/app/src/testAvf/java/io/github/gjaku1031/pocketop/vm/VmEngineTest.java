@@ -1132,8 +1132,8 @@ class VmEngineTest {
         phone.pinned = 300;
         onWithSwap();
         assertTrue(log().contains("pinned memory before the start: 300 MB"), log());
-        phone.pinned = 300 + 2048 + 640;   // 가상 머신의 메모리를 다 만지고 창도 가득 쓴다: 창은 두 번 세어진다
-        await("늘어난 것을 적음", () -> { try { return log().contains("pinned memory: 2688 MB more"); } catch (IOException e) { return false; } });
+        phone.pinned = 300 + 2048 + 640 + GpuRoom.MOST_MB;   // 가상 머신의 메모리를 다 만지고 창(두 번 세어진다)과 창 밖의 그림도 가득 쓴다
+        await("늘어난 것을 적음", () -> { try { return log().contains("pinned memory: 3712 MB more"); } catch (IOException e) { return false; } });
         Thread.sleep(400);
         assertEquals(State.UP, engine.status().state());
         phone.pinned += SwapPlan.PINNED_OVER_MB + 1;
@@ -1144,7 +1144,7 @@ class VmEngineTest {
         phone.pinned++;
         until(State.DIED);
         assertEquals(List.of(true), vm.powerOffs, "디스크를 맞추고, 서비스는 기다리지 않는다");
-        assertEquals(VmWhy.of(VmWhy.Kind.PINNED, 2789).text(), engine.status().why().text());
+        assertEquals(VmWhy.of(VmWhy.Kind.PINNED, 3813).text(), engine.status().why().text());
         assertEquals(0, vm.kills);
     }
 
