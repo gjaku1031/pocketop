@@ -63,10 +63,12 @@ class VmEngineTest {
         volatile long up = 6000;
         volatile int limit = 5120;
         volatile long clock = 1000;
+        volatile Net net = Net.FREE;
 
         @Override public VmWhy refusal() { return refusal; }
         @Override public int limitMb() { return limit; }
         @Override public int cores() { return 8; }
+        @Override public Net net() { return net; }
         @Override public long clock() { return clock; }
         @Override public long availableMb() { return available; }
         @Override public long freeMb(File dir) { return free; }
@@ -901,5 +903,60 @@ class VmEngineTest {
         assertEquals("line 49", log.tail(true, 1).get(0));
         log.console("새 것\n".getBytes(StandardCharsets.UTF_8), 8);
         assertEquals(List.of("새 것"), log.tail(false, 10));
+    }
+
+    private static final String GETTING = "{\"event\":\"install\",\"state\":\"running\",\"what\":\"desktop\"}";
+
+    /** 까는 중으로 켠다 */
+    private void installing(boolean agreed) throws Exception {
+        new VmDisks(dir, 1 << 20, 2 << 20).write(new VmDisks.Setup(agreed, 0, false, false, false));
+        engine.install(() -> VmDisks.Fresh.MISSING);
+        until(State.UP);
+    }
+
+    private void tell(String event) throws Exception {
+        vm.now.tell(event);
+        await("사건", () -> engine.events().containsKey("install") && engine.events().get("install").contains(event.contains("done") ? "done" : event.contains("setup") ? "setup" : "desktop"));
+    }
+
+    @Test void 까는_동안_허락받지_않은_모바일_데이터가_되면_끄고_까닭을_남긴다() throws Exception {
+        installing(false);
+        tell(GETTING);
+        phone.net = Net.NONE;
+        Thread.sleep(100);
+        assertEquals(State.UP, engine.status().state(), "네트워크가 없는 것은 우분투가 기다린다");
+        phone.net = Net.METERED;
+        until(State.OFF);
+        assertEquals(VmWhy.Kind.METERED, why());
+        assertEquals(List.of(false), vm.powerOffs);
+        assertEquals(0, vm.kills);
+    }
+
+    @Test void 허락의_표시를_읽지_못하면_허락이_없는_것이다() throws Exception {
+        installing(true);
+        Files.write(new File(dir, VmDisks.INSTALLING).toPath(), new byte[] {'{'});
+        tell(GETTING);
+        phone.net = Net.METERED;
+        until(State.OFF);
+        assertEquals(VmWhy.Kind.METERED, why());
+    }
+
+    @Test void 허락했거나_받지_않는_걸음이거나_다_깔렸으면_끄지_않는다() throws Exception {
+        phone.net = Net.METERED;
+        installing(true);
+        tell(GETTING);
+        Thread.sleep(100);
+        assertEquals(State.UP, engine.status().state(), "허락했다");
+        installing(false);
+        tell("{\"event\":\"install\",\"state\":\"running\",\"what\":\"desktop-setup\"}");
+        Thread.sleep(100);
+        assertEquals(State.UP, engine.status().state(), "받지 않는 걸음이다");
+        tell("{\"event\":\"install\",\"state\":\"done\",\"what\":\"desktop\"}");
+        Thread.sleep(100);
+        assertEquals(State.UP, engine.status().state(), "다 깔렸다고 우분투가 말했다. 표시는 화면 쪽이 지운다");
+        new VmDisks(dir, 1 << 20, 2 << 20).done();
+        tell(GETTING);
+        Thread.sleep(100);
+        assertEquals(State.UP, engine.status().state(), "쓰는 중에는 보지 않는다");
     }
 }

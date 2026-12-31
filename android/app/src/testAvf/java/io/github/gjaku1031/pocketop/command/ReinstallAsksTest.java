@@ -132,6 +132,7 @@ class ReinstallAsksTest {
         @Override public String busy() { return setup.running() ? "설치" : null; }
         @Override public boolean installed() { return true; }
         @Override public Plan plan(Job j, boolean keepHome) { return setup.plan(j, keepHome); }
+        @Override public String before() { return setup.before() == null ? null : setup.before().text(); }
         @Override public boolean inVm() { return setup.inVm(); }
         @Override public boolean hasDesktop() { return true; }
         @Override public boolean desktopRemovable() { return false; }

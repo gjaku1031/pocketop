@@ -51,10 +51,21 @@ class CapabilityTableTest {
         assertEquals(State.YES, state(off, Capability.MONITOR_PACING));
     }
 
+    @Test void 가상_머신_판은_드라이버와_해독을_빼고_가상_머신을_맨_앞에_말한다() {
+        Verdict no = new Verdict(State.NO, io.github.gjaku1031.pocketop.R.string.capability_why_no_wifi);
+        CapabilityTable t = CapabilityTable.of(NOTE20, no);
+        assertNull(t.get(Capability.GPU));
+        assertNull(t.get(Capability.VIDEO_DECODE));
+        assertEquals(Capability.VIRTUAL_MACHINE, t.rows().keySet().iterator().next());
+        assertTrue(t.get(Capability.VIRTUAL_MACHINE).no());
+        assertEquals(State.YES, t.get(Capability.WIRELESS_DEBUGGING).state());
+    }
+
     @Test void 능력마다_판정과_까닭이_한_줄씩_있다() {
         CapabilityTable t = CapabilityTable.of(NOTE20);
-        assertEquals(Capability.values().length, t.rows().size());
-        assertEquals(Capability.values().length, t.text().split("\n").length);
+        assertEquals(Capability.values().length - 1, t.rows().size(), "가상 머신은 다른 판의 표에만 있다");
+        assertNull(t.get(Capability.VIRTUAL_MACHINE));
+        assertEquals(t.rows().size(), t.text().split("\n").length);
         assertTrue(t.text().startsWith("기준 화면을 모니터로: 안 됨 — 이 폰에 sfdo 없음"), t.text());
     }
 

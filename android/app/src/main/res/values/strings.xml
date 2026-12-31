@@ -806,7 +806,7 @@
     <string name="setup_install_why">For installing new versions of Pocketop</string>
     <string name="setup_media">Camera and microphone</string>
     <string name="setup_media_why">Lets video calls on the Ubuntu desktop use the phone’s camera and microphone, only while in use</string>
-    <string name="setup_phone_files_why">Every program in Ubuntu can read, change and delete the files on your phone (downloads, photos, documents). Turning this permission off later also shuts down Ubuntu</string>
+    <string name="setup_phone_files_why">Every program in Ubuntu can read, change and delete the files on your phone (downloads, photos, documents). To turn it off, use Pocketop settings: turning it off in Android settings also shuts down Ubuntu</string>
     <string name="setup_local_network">Local network (Nearby devices)</string>
     <string name="setup_local_network_why">For wireless debugging pairing and game streaming at home. On by default (app info &gt; Permissions &gt; Nearby devices)</string>
     <string name="setup_granted">"%1$s  ✓ Allowed"</string>
@@ -1148,6 +1148,8 @@
     <string name="capability_yes">yes</string>
     <string name="capability_no">no</string>
     <string name="capability_maybe">maybe</string>
+    <string name="capability_vm">Virtual machine for Ubuntu</string>
+    <string name="capability_why_in_vm">Ubuntu runs in a virtual machine</string>
     <string name="capability_monitor_pacing">Monitor as pacing display</string>
     <string name="capability_plug_hz">High refresh rate on plug-in</string>
     <string name="capability_key_grab">Meta and Alt+Tab key capture</string>
@@ -1265,6 +1267,7 @@
     <string name="guide_device">This phone</string>
     <string name="guide_intro">Pocketop installs Ubuntu on your phone so you can use a monitor like a computer. This guide covers permissions, Ubuntu and the desktop.</string>
     <string name="guide_unsupported">Not available on this phone: %1$s (%2$s)</string>
+    <string name="guide_vm_impossible">Ubuntu can’t run on this phone. %1$s. You can still stream games.</string>
     <string name="guide_start">Start</string>
     <string name="guide_next">Next</string>
     <string name="guide_back">Back</string>
