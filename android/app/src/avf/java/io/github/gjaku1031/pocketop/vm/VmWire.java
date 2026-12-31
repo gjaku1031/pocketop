@@ -52,6 +52,7 @@ final class VmWire {
         p.writeInt(s.answers() ? 1 : 0);
         p.writeInt(s.limitMb());
         p.writeLong(s.run());
+        p.writeString(s.ubuntu().name());
     }
 
     static VmStatus read(Parcel p) {
@@ -59,6 +60,7 @@ final class VmWire {
         String kind = p.readString();
         String[] args = p.createStringArray();
         VmWhy why = kind == null ? null : new VmWhy(VmWhy.Kind.valueOf(kind), args);
-        return new VmStatus(state, why, p.readInt(), p.readInt(), p.readInt() != 0, p.readInt() != 0, p.readInt(), p.readLong());
+        return new VmStatus(state, why, p.readInt(), p.readInt(), p.readInt() != 0, p.readInt() != 0, p.readInt(), p.readLong(),
+                VmClient.Ubuntu.valueOf(p.readString()));
     }
 }

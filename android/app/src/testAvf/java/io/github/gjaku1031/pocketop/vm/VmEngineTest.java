@@ -708,6 +708,27 @@ class VmEngineTest {
         assertTrue(engine.events().isEmpty());
     }
 
+    @Test void 켜졌어도_디스크의_우분투가_답하고_다_깔렸다고_할_때까지는_그렇게_말하지_않는다() throws Exception {
+        on();
+        assertEquals(VmClient.Ubuntu.ABSENT, engine.status().ubuntu(), "까는 중의 initrd");
+        vm.now.tell("{\"event\":\"install\",\"state\":\"running\",\"step\":5}");
+        vm.booted = false;   // 우분투로 넘어가며 제어가 한 번 끊긴다
+        vm.now.drop();
+        await("끊김", () -> !engine.status().answers());
+        assertEquals(VmClient.Ubuntu.ABSENT, engine.status().ubuntu());
+        vm.ubuntu = vm.booted = true;
+        await("우분투", () -> engine.status().ubuntu() == VmClient.Ubuntu.RUNNING);
+        vm.now.tell("{\"event\":\"install\",\"state\":\"done\"}");
+        await("다 깔림", () -> engine.status().ubuntu() == VmClient.Ubuntu.INSTALLED);
+        vm.booted = false;
+        vm.now.drop();
+        await("또 끊김", () -> !engine.status().answers());
+        assertEquals(VmClient.Ubuntu.INSTALLED, engine.status().ubuntu(), "연결만 끊긴 것이다");
+        engine.stop(true);
+        until(State.OFF);
+        assertEquals(VmClient.Ubuntu.ABSENT, engine.status().ubuntu());
+    }
+
     @Test void 권한이나_자리가_없으면_켜지_않는다() throws Exception {
         phone.refusal = VmWhy.of(VmWhy.Kind.PERMISSION);
         engine.start(0);

@@ -7,6 +7,7 @@ import io.github.gjaku1031.pocketop.relay.RelayControl;
 import io.github.gjaku1031.pocketop.relay.RelayException;
 import io.github.gjaku1031.pocketop.text.GuestLanguage;
 import io.github.gjaku1031.pocketop.vm.VmClient.State;
+import io.github.gjaku1031.pocketop.vm.VmClient.Ubuntu;
 
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -170,6 +171,8 @@ final class VmEngine {
         long offBy;
         /** 앱이 보는 사건({@link #SHOWN})의 마지막 것 */
         final Map<String, String> events = new LinkedHashMap<>();
+        /** 디스크의 우분투가 답한 적이 있다. 제어가 끊겨도 남는다: 우분투는 꺼지기 전에 initrd 로 돌아가지 않는다 */
+        boolean ubuntu;
 
         Run(VmSpec spec) { this.spec = spec; }
 
@@ -225,7 +228,22 @@ final class VmEngine {
     synchronized VmStatus status() {
         VmSpec s = run == null ? null : run.spec;
         return new VmStatus(state, why, s == null ? 0 : s.memMb(), s == null ? 0 : s.cpus(), s != null && s.network(),
-                run != null && run.control != null, phone.limitMb(), runs);
+                run != null && run.control != null, phone.limitMb(), runs, ubuntu());
+    }
+
+    private Ubuntu ubuntu() {
+        if (run == null || !run.ubuntu) return Ubuntu.ABSENT;
+        return installed(run.events.get("install")) ? Ubuntu.INSTALLED : Ubuntu.RUNNING;
+    }
+
+    /** 우분투가 켤 때마다 한 번 하는 말이다 (vm/system/README.md 의 {@code install}) */
+    private static boolean installed(String install) {
+        if (install == null) return false;
+        try {
+            return new JSONObject(install).optString("state").equals("done");
+        } catch (JSONException e) {
+            return false;
+        }
     }
 
     /** @return 도는 우분투가 알린 것: 사건의 이름과 그 JSON. 연결이 잠깐 끊겨도 남고, 꺼지면 빈다 */
@@ -553,6 +571,7 @@ final class VmEngine {
         synchronized (this) {
             if (c.gone) return;   // 붙자마자 끊겼다
             r.control = c;
+            r.ubuntu |= c.wire.inUbuntu();
             r.clocking = true;
             changed.run();
         }
@@ -672,10 +691,9 @@ final class VmEngine {
         synchronized (this) {
             install = r.events.get("install");
         }
-        if (install == null) return false;
+        if (install == null || installed(install)) return false;
         try {
-            JSONObject e = new JSONObject(install);
-            if (e.optString("state").equals("done") || !InstallStep.of(e).downloads()) return false;
+            if (!InstallStep.of(new JSONObject(install)).downloads()) return false;
         } catch (JSONException e) {
             return false;
         }
