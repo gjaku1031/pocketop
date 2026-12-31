@@ -519,6 +519,9 @@ def stage_desktop():
         info("desktop/memory", f"켜기 전 {before}MB, 켠 뒤 {used_mb(vm)}MB, 게스트의 RAM {vm.sh('free -m')[1]}")
         code, out = vm.sh(KDE)
         info("desktop/processes", re.sub(r"\s+", " ", out))
+        # 폰 파일: 붙지 않았을 때도 빈 폴더로 바로 열린다
+        code, out = vm.sh("readlink /sdcard; time -p ls /sdcard/; grep -c 'file:///sdcard' ~/.local/share/user-places.xbel; grep -o '폰 파일' ~/.local/share/user-places.xbel", user="ubuntu")
+        check("desktop/phone-files-place", out.startswith("mnt/phone") and "\n1\n폰 파일" in out, out)
         code, out = vm.sh("for p in $(pgrep -x kwin_wayland); do grep -oE '[^/ ]*libvulkan_[^ ]*' /proc/$p/maps | sort -u; done")
         check("desktop/kwin-uses-our-driver", out.split() == ["libvulkan_virtio.so"], out)
         # 울타리 설정: KWin 에만 걸리고, 어느 프로그램의 환경에도 없다

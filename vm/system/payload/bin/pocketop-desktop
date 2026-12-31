@@ -1,6 +1,7 @@
 #!/bin/bash
 # 데스크탑을 켜고 끄는 데 드는 일. pocketop-desktop.service 가 root 로 부른다.
 #   prepare   화면이 이어질 때까지 기다린다
+#   place     파일 관리자의 옆 목록에 폰 폴더를 넣는다. 사람이 지웠으면 다시 넣지 않는다 (사용자의 것이라 ubuntu 로 부른다)
 #   ready     KWin 이 그리고 plasmashell 이 뜨면 앱에 알린다
 #   stop      사용자의 systemd 아래에서 도는 KWin, Plasma, 거기서 연 프로그램까지 끝낸다. 안 그러면 메모리가 돌아오지 않는다
 #   stopped   앱에 알린다
@@ -22,6 +23,10 @@ case ${1:-} in
         done
         echo "no screen from the app"
         exit 1 ;;
+    place)
+        # 지금 판과 같은 이름 (android 의 phone_files_place)
+        name="Phone files"; ! grep -q '^LANG="\?ko_' /etc/default/locale || name="폰 파일"
+        POCKETOP_PHONE_PLACE=$name exec python3 "${0%/*}/pocketop-phone-place.py" ;;
     ready)
         before=$(flips)
         until pgrep -u $user -x kwin_wayland > /dev/null && [ "$(flips)" -gt "${before:-0}" ] && shell_up; do sleep 0.5; done
@@ -34,5 +39,5 @@ case ${1:-} in
         [ -z "$session" ] || loginctl terminate-session "$session" 2> /dev/null
         exit 0 ;;
     stopped) tell state=off ;;
-    *) sed -n '3,7p' "$0"; exit 2 ;;
+    *) sed -n '3,8p' "$0"; exit 2 ;;
 esac

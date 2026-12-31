@@ -318,6 +318,10 @@ place_files
 [ -e $STATE/system ] || install_system
 rm -rf $W
 
+# 폰의 저장소는 앱이 켜진 뒤 /mnt/phone 에 붙인다. 지금 판에서 쓰던 이름으로도 닿게 한다. 사람이 둔 것이 있으면 그대로 둔다
+mkdir -p $S/mnt/phone
+[ -e $S/sdcard ] || [ -L $S/sdcard ] || ln -s mnt/phone $S/sdcard
+
 # 사람의 홈. 우분투만 다시 깔았으면 이미 있고, home.img 만 새것이면 여기서 만든다
 if [ ! -d $S/home/ubuntu ]; then
     rm -rf $S/home/.ubuntu-new

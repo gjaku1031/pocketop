@@ -19,6 +19,7 @@ UtmpIdentifier=tty1
 UtmpMode=user
 EnvironmentFile=/run/pocketop/session.env
 ExecStartPre=+/run/pocketop/bin/pocketop-desktop prepare
+ExecStartPre=-/run/pocketop/bin/pocketop-desktop place
 ExecStart=/usr/bin/startplasma-wayland
 # KWin 과 Plasma 는 이 서비스가 아니라 사용자의 systemd 아래에서 돈다
 ExecStop=+/run/pocketop/bin/pocketop-desktop stop
