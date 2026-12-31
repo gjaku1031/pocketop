@@ -65,19 +65,27 @@ public final class VmService extends Service {
      */
     static File dir(Context c) { return new File(c.getFilesDir(), "vm"); }
 
+    /**
+     * 우분투가 다 깔렸는지. 파일만 보고 가상 머신이나 {@code :vm} 프로세스를 부르지 않는다.
+     *
+     * @param c 아무 Context
+     * @return 디스크 둘이 있고 설치가 덜 끝났다는 표시({@code files/vm/installing})가 없으면 true
+     */
+    public static boolean installed(Context c) { return VmFiles.installed(dir(c)); }
+
     @Override public void onCreate() {
         super.onCreate();
         File dir = dir(this);
         dir.mkdirs();
         AvfHypervisor avf = new AvfHypervisor(getApplicationContext());
-        VmFiles files = new VmFiles(dir, name -> getAssets().open("vm/" + name), installed());
+        VmFiles files = new VmFiles(dir, name -> getAssets().open("vm/" + name), build());
         engine = new VmEngine(files, new VmLog(dir), new AndroidVmPhone(getApplicationContext(), avf), avf, new VmEngine.Times(),
                 BuildConfig.VERSION_NAME, () -> main.post(this::changed));
         Log.i(TAG, "서비스 뜸: " + engine.status());
     }
 
     /** @return 깔린 앱의 이름표. 개발 중에는 판 번호가 같은 채로 내용이 바뀌므로 깐 때도 넣는다 */
-    private String installed() {
+    private String build() {
         try {
             return BuildConfig.VERSION_CODE + ":" + getPackageManager().getPackageInfo(getPackageName(), 0).lastUpdateTime;
         } catch (PackageManager.NameNotFoundException e) { throw new IllegalStateException(e); }   // 저 자신이다

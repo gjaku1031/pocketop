@@ -23,6 +23,11 @@ import java.util.List;
 final class VmFiles {
     private static final String TAG = "PocketopVm";
     private static final String KERNEL = "Image", INITRD = "initrd", SYSTEM = "system.img", HOME = "home.img";
+    /**
+     * 설치가 덜 끝났다는 표시. 설치가 디스크를 만들기 전에 두고 데스크탑까지 다 깔면 지운다. 설치도 가상 머신을 켜서 하므로 켜기({@link #missing})는
+     * 이것을 보지 않는다
+     */
+    static final String INSTALLING = "installing";
     /** ARM64 Image 의 56 번째 바이트에 있는 표시 */
     private static final byte[] ARM64_MAGIC = {'A', 'R', 'M', 0x64};
     private static final int ARM64_MAGIC_AT = 56;
@@ -59,7 +64,9 @@ final class VmFiles {
     File dir() { return dir; }
 
     /** @return 디스크. {@code /dev/vda} 부터의 차례 */
-    List<File> disks() { return List.of(new File(dir, SYSTEM), new File(dir, HOME)); }
+    List<File> disks() { return disks(dir); }
+
+    private static List<File> disks(File dir) { return List.of(new File(dir, SYSTEM), new File(dir, HOME)); }
 
     File kernel() { return new File(dir, KERNEL); }
 
@@ -75,9 +82,19 @@ final class VmFiles {
                 gone.add(name);
             }
         }
-        for (File disk : disks()) if (!disk.isFile() || disk.length() == 0) gone.add(disk.getName());
+        for (File disk : disks()) if (!holds(disk)) gone.add(disk.getName());
         return gone;
     }
+
+    private static boolean holds(File disk) { return disk.isFile() && disk.length() > 0; }
+
+    /**
+     * 우분투가 다 깔렸는지. 디스크 폴더만 본다.
+     *
+     * @param dir {@code files/vm}
+     * @return 디스크가 다 있고 설치가 덜 끝났다는 표시가 없으면 true
+     */
+    static boolean installed(File dir) { return disks(dir).stream().allMatch(VmFiles::holds) && !new File(dir, INSTALLING).exists(); }
 
     /**
      * 커널과 initrd 를 푼다. 이 앱의 것이 이미 풀려 있으면 그대로 둔다.

@@ -416,6 +416,17 @@ class VmEngineTest {
         assertEquals(0, vm.started.size());
     }
 
+    @Test void 설치가_덜_끝났으면_깔린_것이_아니지만_켤_수는_있다() throws Exception {
+        assertTrue(VmFiles.installed(dir));
+        File mark = new File(dir, "installing");
+        assertTrue(mark.createNewFile());
+        assertFalse(VmFiles.installed(dir));
+        on();
+        assertTrue(mark.delete());
+        Files.write(new File(dir, "home.img").toPath(), new byte[0]);
+        assertFalse(VmFiles.installed(dir));
+    }
+
     @Test void 권한이나_자리가_없으면_켜지_않는다() throws Exception {
         phone.refusal = VmWhy.of(VmWhy.Kind.PERMISSION, "app");
         engine.start(0);
