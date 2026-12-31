@@ -35,6 +35,20 @@ KDE = """<?xml version="1.0" encoding="UTF-8"?>
  </bookmark>
 </xbel>
 """
+# KDE 가 새 파일의 뿌리에 적는 선언 (kbookmarks 의 createXbelTopLevelElement)
+ROOT = {p: f'xmlns:{p}="{u}"' for p, u in (("bookmark", "http://www.freedesktop.org/standards/desktop-bookmarks"),
+                                           ("kdepriv", "http://www.kde.org/kdepriv"), ("mime", "http://www.freedesktop.org/standards/shared-mime-info"))}
+# KDE 가 남의 파일에 더하는 줄. 접두어는 뿌리의 선언에 기댄다
+KDE_LINE = """ <bookmark href="trash:/">
+  <title>Trash</title>
+  <info>
+   <metadata owner="http://freedesktop.org">
+    <bookmark:icon name="user-trash"/>
+    <mime:mime-type type="inode/directory"/>
+   </metadata>
+  </info>
+ </bookmark>
+"""
 
 
 class PlaceTest(unittest.TestCase):
@@ -85,6 +99,26 @@ class PlaceTest(unittest.TestCase):
         self.run_it("")
         self.assertEqual([], self.titles())
 
+    def test_새로_만든_파일에_KDE_가_줄을_더해도_끌_수_있다(self):
+        self.run_it("Phone files")
+        root = self.text().split("<xbel", 1)[1].split(">", 1)[0]
+        self.put(self.text().replace("</xbel>", KDE_LINE + "</xbel>"))
+        self.run_it("")
+        self.assertEqual(["Trash"], self.titles())
+        for declared in ROOT.values():
+            self.assertIn(declared, root)
+
+    def test_선언이_빠진_채_KDE_의_줄이_든_파일도_넣고_뺀다(self):
+        # 앞선 판이 만든 파일(<xbel> 에 선언 없음)에 KDE 가 줄을 더한 꼴. 접두어 하나만 선언된 파일도
+        for root in ("<xbel>", f"<xbel {ROOT['mime']}>"):
+            bare = '<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE xbel>\n' + root + "\n" + KDE_LINE + ' <bookmark href="tags:/">\n  <info><kdepriv:x/></info>\n </bookmark>\n</xbel>\n'
+            self.put(bare)
+            self.run_it("Phone files")
+            self.assertIn("<title>Phone files</title>", self.text())
+            self.assertIn(root, self.text())
+            self.run_it("")
+            self.assertEqual(bare, self.text())
+
     def test_꺼져_있으면_아무것도_만들지_않는다(self):
         self.run_it("")
         self.assertFalse(os.path.exists(self.places))
@@ -108,7 +142,7 @@ class PlaceTest(unittest.TestCase):
         self.assertEqual(mine, self.text())
 
     def test_깨진_파일은_건드리지_않는다(self):
-        for broken in ("<xbel><bookmark", "<xbel/>"):
+        for broken in ("<xbel><bookmark", "<xbel/>", "<xbel><bookmark:icon></xbel>", "<xbel><other:x/></xbel>"):
             self.put(broken)
             self.run_it("Phone files", ok=False)
             self.assertEqual(broken, self.text())
