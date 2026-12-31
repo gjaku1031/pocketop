@@ -3,6 +3,7 @@ package io.github.gjaku1031.pocketop.pacesetter;
 import android.content.Context;
 
 import io.github.gjaku1031.pocketop.R;
+import io.github.gjaku1031.pocketop.text.ShownText;
 import io.github.gjaku1031.pocketop.text.Texts;
 
 import java.io.File;
@@ -44,9 +45,14 @@ public final class AppAdb extends LocalAdb {
     /** 깔 것이 없다: APK 에 없으면 앱을 잘못 지은 것이다 */
     @Override String install() { return PROGRAM; }
 
+    @Override ShownText notInstalled(String out) { return ShownText.of(R.string.pacer_app_adb_run); }
+
     @Override String serverFailed() { return Texts.get(R.string.pacer_app_adb_run); }
 
     @Override String commandFailed() { return serverFailed(); }
+
+    /** 안드로이드에서 바로 도는 adb 는 서버가 없으면 명령이 제 손으로 띄운다: 앱이 띄운 서버가 죽었어도 내려야 한다 */
+    @Override public boolean mayLeaveServer() { return serverStarted(); }
 
     @Override ProcessBuilder adb(List<String> args) {
         List<String> a = new ArrayList<>(List.of(program.getPath()));

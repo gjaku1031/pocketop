@@ -5,6 +5,7 @@ import android.util.Log;
 
 import io.github.gjaku1031.pocketop.R;
 import io.github.gjaku1031.pocketop.failure.ShownFailure;
+import io.github.gjaku1031.pocketop.text.ShownText;
 import io.github.gjaku1031.pocketop.text.Texts;
 
 import java.io.ByteArrayOutputStream;
@@ -59,6 +60,9 @@ abstract class LocalAdb implements PhoneLink.Adb {
      */
     abstract String install();
 
+    /** {@link #install} 뒤에도 adb 가 없을 때의 사용자 글. out = 그 마지막 출력 */
+    ShownText notInstalled(String out) { return ShownText.of(R.string.pacer_no_adb, out); }
+
     /** adb 를 이 인자로 띄울 준비. HOME 은 {@link #home}, 표준 오류는 표준 출력에 합친다 */
     abstract ProcessBuilder adb(List<String> args);
 
@@ -109,6 +113,9 @@ abstract class LocalAdb implements PhoneLink.Adb {
     }
 
     @Override public boolean serverUp() { return server != null && server.isAlive(); }
+
+    /** 서버를 띄우고 아직 내리지 않았다 (그 사이 죽었어도 참) */
+    final boolean serverStarted() { return server != null; }
 
     @Override public Process spawn(List<String> args) throws IOException { return adb(args).start(); }
 

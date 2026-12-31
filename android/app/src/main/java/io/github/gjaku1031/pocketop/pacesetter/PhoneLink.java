@@ -50,6 +50,8 @@ final class PhoneLink {
         void startServer() throws IOException;
         /** 띄운 서버가 아직 살아 있다 */
         boolean serverUp();
+        /** 다 쓴 뒤 내릴 서버가 있을 수 있다. 띄운 서버가 죽은 뒤에 부른 명령이 새 서버를 스스로 띄우는 adb 는 죽은 뒤에도 참이다 */
+        default boolean mayLeaveServer() { return serverUp(); }
         Run run(List<String> args, long timeoutMs);
         /** 오래 도는 명령 하나: 출력은 부르는 쪽이 읽고, 끝낼 때 프로세스를 죽인다 */
         Process spawn(List<String> args) throws IOException;
@@ -210,7 +212,7 @@ final class PhoneLink {
             synchronized (state) { if (users > 0 || n != closing) return; }
             int was = port;
             port = 0;
-            if (!adb.serverUp()) return;
+            if (!adb.mayLeaveServer()) return;
             adb.stopServer();
             if (was > 0) host.log("무선 디버깅 연결을 닫음 (포트 " + was + ")");
         }

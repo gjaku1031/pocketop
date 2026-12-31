@@ -698,7 +698,7 @@ public final class MonitorPacesetter {
                 afterWork();   // 설치하는 사이 모니터를 뺐으면
                 if (adb.installed()) { askCode(); return; }
                 record.pairingEnded(false);
-                set(PacesetterStatus.FAILED, ShownText.of(R.string.pacer_no_adb, out));
+                set(PacesetterStatus.FAILED, adb.notInstalled(out));
             });
         });
     }

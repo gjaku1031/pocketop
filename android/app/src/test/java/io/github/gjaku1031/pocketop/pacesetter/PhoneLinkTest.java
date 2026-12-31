@@ -26,6 +26,8 @@ class PhoneLinkTest {
         boolean serverUp, serverFails, wireless = true, knowsKey = true;
         /** 이 서버가 폰에 붙어 있다 */
         boolean attached;
+        /** 서버가 죽으면 명령이 제 손으로 띄우는 adb */
+        boolean leavesServer;
         int starts, stops, connects, notices;
         final List<String> shells = new ArrayList<>();
         /** connect 가 답하기 전에 (다른 스레드가 기다리게) */
@@ -38,6 +40,7 @@ class PhoneLinkTest {
             serverUp = true;
         }
         @Override public boolean serverUp() { return serverUp; }
+        @Override public boolean mayLeaveServer() { return serverUp || leavesServer; }
         @Override public void stopServer() { stops++; serverUp = attached = false; }
         @Override public void pause(long ms) { }
         @Override public String serverLog() { return ""; }
@@ -213,6 +216,20 @@ class PhoneLinkTest {
         phone.serverUp = phone.attached = false;
         assertTrue(job("am kill-all").ready());
         assertEquals(2, phone.connects);
+    }
+
+    @Test
+    void 쓰는_사이에_서버가_죽었으면_남길_수_있는_adb_만_내린다() throws IOException {
+        for (boolean leaves : new boolean[]{false, true}) {
+            phone.leavesServer = leaves;
+            phone.stops = 0;
+            try (PhoneLink.Use u = link.use()) {
+                assertTrue(u.connect(new ArrayList<>()).ready());
+                phone.serverUp = phone.attached = false;
+            }
+            clock.pass(PhoneLink.LINGER_MS);
+            assertEquals(leaves ? 1 : 0, phone.stops);
+        }
     }
 
     @Test
