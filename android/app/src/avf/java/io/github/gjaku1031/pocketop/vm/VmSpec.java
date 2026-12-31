@@ -1,8 +1,10 @@
 package io.github.gjaku1031.pocketop.vm;
 
 import java.io.File;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.regex.Pattern;
 
 /**
  * 켤 가상 머신 하나의 모양.
@@ -13,8 +15,12 @@ import java.util.Locale;
  * @param memMb   메모리 (MB). 공유 창이 이 안에 든다
  * @param cpus    코어 수
  * @param network 네트워크를 달지
+ * @param lang    우분투를 깔 때 정할 언어 ({@code ko_KR.UTF-8})
+ * @param zone    우분투를 깔 때 정할 시간대 ({@code Asia/Seoul})
  */
-record VmSpec(File kernel, File initrd, List<File> disks, int memMb, int cpus, boolean network) {
+record VmSpec(File kernel, File initrd, List<File> disks, int memMb, int cpus, boolean network, String lang, String zone) {
+    /** 커널 인자의 값으로 넣어도 되는 글. 빈칸이나 따옴표가 있으면 다른 인자가 끼어들 수 있다 */
+    private static final Pattern SAFE = Pattern.compile("[A-Za-z0-9_./+-]+");
     /** 게스트의 RAM 이 시작하는 자리. crosvm 의 aarch64 배치에서 고정이다 */
     private static final long RAM_START = 0x8000_0000L;
     private static final long MB = 1 << 20;
@@ -31,14 +37,19 @@ record VmSpec(File kernel, File initrd, List<File> disks, int memMb, int cpus, b
     /**
      * 커널 인자. {@code arm64.nompam} 은 삼성 칩에서 부팅을 멈추는 MPAM 레지스터를 건드리지 않게 하고, 콘솔 둘은 드라이버가 오르기 전과 뒤의 글을
      * 모두 받는다. {@code panic=0} 이라 커널이 죽으면 그 자리에 서 있고, 앱이 콘솔의 글을 보고 끈다.
+     * 언어와 시간대는 우분투를 까는 쪽이 읽는다. 쓸 수 없는 값이면 넣지 않는다: 고쳐 넣으면 다른 이름이 된다.
      *
      * @return 빈칸으로 나눈 인자들
      */
     List<String> params() {
-        return List.of(String.format(Locale.ROOT, "pocketop_window=0x%x,0x%x", windowStart(), windowBytes()),
-                "arm64.nompam", "earlycon", "keep_bootcon", "console=ttyS0", "console=hvc0", "panic=0");
+        List<String> all = new ArrayList<>(List.of(String.format(Locale.ROOT, "pocketop_window=0x%x,0x%x", windowStart(), windowBytes()),
+                "arm64.nompam", "earlycon", "keep_bootcon", "console=ttyS0", "console=hvc0", "panic=0"));
+        if (SAFE.matcher(lang).matches()) all.add("pocketop.lang=" + lang);
+        // 게스트는 /usr/share/zoneinfo 아래의 파일로 찾는다
+        if (SAFE.matcher(zone).matches() && !zone.startsWith("/") && !zone.contains("..")) all.add("pocketop.tz=" + zone);
+        return all;
     }
 
     /** @return 네트워크만 뺀 같은 것 */
-    VmSpec offline() { return new VmSpec(kernel, initrd, disks, memMb, cpus, false); }
+    VmSpec offline() { return new VmSpec(kernel, initrd, disks, memMb, cpus, false, lang, zone); }
 }

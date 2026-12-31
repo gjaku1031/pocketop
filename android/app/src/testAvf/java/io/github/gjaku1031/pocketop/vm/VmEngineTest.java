@@ -48,10 +48,12 @@ class VmEngineTest {
         volatile Held held = Held.NO;
         volatile int boots = 7;
         volatile int limit = 5120;
+        volatile long clock = 1000;
 
         @Override public VmWhy refusal() { return refusal; }
         @Override public int limitMb() { return limit; }
         @Override public int cores() { return 8; }
+        @Override public long clock() { return clock; }
         @Override public long availableMb() { return available; }
         @Override public long freeMb(File dir) { return free; }
         @Override public Held held(File disk) { return held; }
@@ -285,6 +287,40 @@ class VmEngineTest {
         until(State.DIED);
         assertEquals(VmWhy.Kind.PANIC, why());
         assertEquals(1, vm.kills);
+    }
+
+    // ================= 시계 =================
+
+    @Test void 붙을_때마다_켜졌다고_하기_전에_시계를_맞춘다() throws Exception {
+        long before = System.currentTimeMillis();
+        on();
+        assertEquals(1, vm.clocks.size(), "켜졌다고 할 때는 이미 맞춰져 있다");
+        assertTrue(vm.clocks.get(0) >= before && vm.clocks.get(0) <= System.currentTimeMillis());
+        assertTrue(log().contains("the clock in Ubuntu was off by -5 s"), log());
+        vm.now.drop();
+        await("다시 붙어 맞춤", () -> vm.clocks.size() == 2);
+    }
+
+    @Test void 폰의_시각이_바뀌거나_자고_나면_다시_맞춘다() throws Exception {
+        on();
+        phone.clock += 150;
+        Thread.sleep(60);
+        assertEquals(1, vm.clocks.size(), "재는 틈은 넘어간다");
+        phone.clock += 3_600_000;
+        await("앞으로", () -> vm.clocks.size() == 2);
+        phone.clock -= 86_400_000;
+        await("뒤로", () -> vm.clocks.size() == 3);
+        Thread.sleep(60);
+        assertEquals(3, vm.clocks.size(), "한 번에 한 번만");
+    }
+
+    @Test void 시계의_답을_듣지_못하면_켜졌다고_하고_또_보낸다() throws Exception {
+        times.clockAnswer = 100;
+        vm.muteClocks = 2;
+        on();
+        await("답할 때까지", () -> vm.clocks.size() == 3);
+        Thread.sleep(150);
+        assertEquals(3, vm.clocks.size(), "답을 들었으면 그만");
     }
 
     // ================= 앱이 죽었다 살아남 =================
