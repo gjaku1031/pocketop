@@ -121,6 +121,22 @@ class VolumeSyncTest {
         assertEquals(Boolean.FALSE, a.guestMute);
     }
 
+    @Test void 데스크탑에서_음소거한_것은_우분투를_다시_켜도_음소거다() {
+        VolumeSync s = synced(15, 7, 0);
+        assertEquals(Boolean.TRUE, s.guest(s.rawOf(7), true, true, 5000).phoneMute);
+        s.guestLost();
+        VolumeSync.Act a = s.guest(VolumeSync.NORM, false, true, 60_000);
+        assertEquals(Boolean.TRUE, a.guestMute, "새로 뜬 데스크탑이 소리를 켜 놓아도 폰의 음소거를 비춘다");
+        assertNull(a.phoneMute, "폰의 음소거를 풀지 않는다");
+        // 앱까지 새로 뜬 때: 음소거된 폰은 단계를 0 으로 알린다
+        s = new VolumeSync(15);
+        s.phone(0, true, 0);
+        a = s.guest(s.rawOf(7), true, true, 10);
+        assertNull(a.guestMute, "이미 음소거다");
+        assertNull(a.phoneMute);
+        assertNull(a.phoneIndex);
+    }
+
     @Test void 백퍼센트_넘은_데스크탑은_폰_가장_큰_단계이고_맞추면_백퍼센트() {
         VolumeSync s = synced(15, 14, 0);
         assertEquals(Integer.valueOf(15), s.guest(VolumeSync.NORM * 3 / 2, false, true, 5000).phoneIndex);
