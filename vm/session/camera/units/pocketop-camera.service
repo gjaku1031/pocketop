@@ -1,0 +1,11 @@
+# 폰의 카메라를 우분투의 카메라로 (vm/session/camera/README.md). 모듈은 두 번째부터 이미 들어 있어 insmod 가 실패한다
+[Unit]
+Description=Pocketop: the phone camera as /dev/video0
+[Service]
+User=ubuntu
+SupplementaryGroups=video
+ExecStartPre=-+/usr/sbin/insmod /run/pocketop/modules/v4l2loopback.ko devices=1 video_nr=0 exclusive_caps=1 max_buffers=4 "card_label=\"Pocketop Camera\""
+ExecStartPre=+/usr/bin/udevadm wait --timeout=20 /dev/video0
+ExecStart=/run/pocketop/bin/pocketop-camera
+Restart=on-failure
+RestartSec=1

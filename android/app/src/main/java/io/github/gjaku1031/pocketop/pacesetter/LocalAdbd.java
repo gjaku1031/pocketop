@@ -20,6 +20,7 @@ import java.util.List;
  *   프로그램에 닿지도 않는다.</li>
  * <li>쓰는 포트에만 붙어 adb 인사(CNXN)를 보낸다. 무선 디버깅의 adbd 는 키를 보기 전에 STLS 로 답한다: 페어링과 상관없이 알아보고,
  *   폰에 '연결됨' 알림도 뜨지 않는다.</li>
+ * <li>앱이 우분투 대신 연 포트의 답은 믿지 않는다 ({@link OwnPorts}).</li>
  * </ul>
  * 안드로이드 API 를 쓰지 않는다 (단위 시험). 막히며 돈다.
  */
@@ -96,7 +97,7 @@ final class LocalAdbd {
                 n += got;
             }
             ByteBuffer b = ByteBuffer.wrap(head).order(ByteOrder.LITTLE_ENDIAN);
-            return b.getInt(0) == STLS && b.getInt(20) == ~STLS;
+            return b.getInt(0) == STLS && b.getInt(20) == ~STLS && OwnPorts.INSTANCE.adbd(port);
         } catch (IOException e) {
             return false;
         }

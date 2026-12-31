@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="guest_off">Ubuntu is off</string>
+    <string name="guest_checking">Ubuntu’s disk is still being checked</string>
+    <string name="relay_not_found">Not found in Ubuntu</string>
+    <string name="relay_denied">Permission denied in Ubuntu</string>
+    <string name="relay_no_user">The user account is missing in Ubuntu</string>
+    <string name="relay_no_space">Ubuntu is out of storage</string>
+    <string name="relay_failed">Ubuntu reported an error (%1$s)</string>
+    <string name="terminal_starting">Starting Ubuntu…</string>
+    <string name="terminal_checking">Checking Ubuntu’s disk, this can take a few minutes…</string>
+    <string name="terminal_off">Ubuntu is off: press any key to start it</string>
+    <string name="terminal_failed">Couldn’t open the terminal (%1$s): press any key to try again</string>
+</resources>

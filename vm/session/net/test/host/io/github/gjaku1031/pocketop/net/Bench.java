@@ -1,6 +1,7 @@
 package io.github.gjaku1031.pocketop.net;
 
 import io.github.gjaku1031.pocketop.failure.ShownFailure;
+import io.github.gjaku1031.pocketop.pacesetter.Scan;
 import io.github.gjaku1031.pocketop.relay.Relay;
 import io.github.gjaku1031.pocketop.relay.RelayCalls;
 import io.github.gjaku1031.pocketop.relay.RelayControl;
@@ -23,15 +24,16 @@ import java.util.concurrent.CountDownLatch;
 
 /**
  * 시험대의 앱: 진짜 {@link PhonePorts} 를 진짜 relay 에 붙인다. 표준 입력의 한 줄이 명령 하나고 답도 한 줄이다.
- * <pre>open 22 8022 [password] · close · status · way app|direct|none 4|6|46|- · gone (앱이 답하지 않음) · quit</pre>
+ * <pre>open 22 8022 [password] · close · status · notices on|off · adbd (폰의 adbd 로 꼽은 포트들) · way app|direct|none 4|6|46|- · gone (앱이 답하지 않음) · quit</pre>
  */
 public final class Bench {
     private Bench() { }
 
     public static void main(String[] args) throws Exception {
         RelayDialer guest = TcpLink.dialer(args[0], Integer.parseInt(args[1]));
+        boolean[] shows = {true};
         PhonePorts ports = new PhonePorts(guest, new PhonePorts.Phone() {
-            @Override public boolean canShow() { return true; }
+            @Override public boolean canShow() { return shows[0]; }
             @Override public void shown(List<PhonePorts.Outside> open) { System.err.println("shown " + open); }
             @Override public boolean lets(InetAddress mine) {
                 try {
@@ -41,7 +43,7 @@ public final class Bench {
                 }
             }
             @Override public List<String> addresses() { return List.of(); }
-            @Override public void keep(Map<Integer, Integer> chosen) { }
+            @Override public void keep(Map<Integer, PhonePorts.Allowed> chosen) { }
         }, Map.of(), 500);
         Thread t = new Thread(() -> follow(guest, ports));
         t.setDaemon(true);
@@ -63,7 +65,7 @@ public final class Bench {
 
             @Override public boolean mine(InetAddress a) throws IOException { return NetworkInterface.getByInetAddress(a) != null; }
         });
-        RelayCalls calls = new RelayCalls(guest, Map.of(Outgoing.NAME, outgoing), 16, true);
+        RelayCalls calls = new RelayCalls(guest, Map.of(Outgoing.NAME, outgoing), 16, 768, true);
         BufferedReader in = new BufferedReader(new InputStreamReader(System.in));
         for (String line; (line = in.readLine()) != null && !line.equals("quit"); ) {
             String[] w = line.split(" ");
@@ -84,6 +86,12 @@ public final class Bench {
                         calls.stop();
                         System.out.println("ok");
                     }
+                    case "notices" -> {
+                        shows[0] = w[1].equals("on");
+                        ports.showAgain();
+                        System.out.println("ok");
+                    }
+                    case "adbd" -> System.out.println(Scan.now());
                     case "close" -> System.out.println(ports.shut(0));
                     default -> System.out.println(ports.inside() + " " + ports.outside());
                 }

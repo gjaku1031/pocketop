@@ -80,8 +80,8 @@ class Cli(unittest.TestCase):
         self.addCleanup(a.close)
         return a
 
-    def run_cli(self, *args, lang="en"):
-        env = {"PATH": os.environ["PATH"], "POCKETOP_LANG": lang, "POCKETOP_SOCKET": str(self.dir / "pocketop.sock"), "POCKETOP_WAIT": "0"}
+    def run_cli(self, *args, lang="en", **more):
+        env = {"PATH": os.environ["PATH"], "POCKETOP_LANG": lang, "POCKETOP_SOCKET": str(self.dir / "pocketop.sock"), "POCKETOP_WAIT": "0", **more}
         return subprocess.run([sys.executable, SCRIPT, *args], capture_output=True, timeout=30, env=env, text=True)
 
     def test_낱말을_그대로_넘기고_답은_표준_출력(self):
@@ -177,6 +177,69 @@ class Cli(unittest.TestCase):
     def test_끝_줄_없이_끊기면_5(self):
         self.app(lambda argv: [{"progress": "x"}])
         self.assertEqual(5, self.run_cli("status").returncode)
+
+    # ---- 가상 머신의 우분투: 소켓을 앱이 아니라 pocketop-relay 가 연다 ----
+    def relayed(self, serve):
+        """처음부터 살아 있는 소켓. serve(몇 번째, 연결) 이 맡는다"""
+        srv = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        srv.bind(str(self.dir / "pocketop.sock"))
+        srv.listen(4)
+        self.addCleanup(srv.close)
+
+        def loop():
+            n = 0
+            while True:
+                try:
+                    c, _ = srv.accept()
+                except OSError:
+                    return
+                with c:
+                    serve(n, c)
+                n += 1
+        threading.Thread(target=loop, daemon=True).start()
+        return {"POCKETOP_RELAY": str(SCRIPT), "POCKETOP_WAIT": "5"}   # 있기만 하면 되는 파일
+
+    def answer(self, c, token):
+        ok = read_line(c) == "pocketop 1 " + token
+        read_line(c)
+        c.sendall(b'ok\n{"ok":true,"exit":0,"text":"done"}\n' if ok else b'{"ok":false,"exit":2,"command":null,"text":"bad token"}\n')
+
+    def test_앱이_아직이라_답_없이_끊기면_한도까지_다시_붙는다(self):
+        env = self.relayed(lambda n, c: self.answer(c, TOKEN) if n >= 2 else None)
+        r = self.run_cli("status", **env)
+        self.assertEqual((0, "done\n", ""), (r.returncode, r.stdout, r.stderr))
+
+    def test_끝까지_답이_없으면_5(self):
+        r = self.run_cli("status", **{**self.relayed(lambda n, c: None), "POCKETOP_WAIT": "0.5"})
+        self.assertEqual(5, r.returncode)
+        self.assertIn("the app closed the connection", r.stderr)
+
+    def test_앱이_다시_떠_토큰이_바뀌었으면_새_토큰으로_다시(self):
+        def serve(n, c):
+            if n == 0:   # 옛 토큰을 보낸 뒤에 새 토큰이 놓였다
+                read_line(c)
+                (self.dir / "pocketop.token").write_text("new\n")
+                c.sendall(b'{"ok":false,"exit":2,"command":null,"text":"bad token"}\n')
+            else:
+                self.answer(c, "new")
+        r = self.run_cli("status", **self.relayed(serve))
+        self.assertEqual((0, "done\n"), (r.returncode, r.stdout), r.stderr)
+
+    def test_토큰이_그대로인데_거절되면_다시_하지_않는다(self):
+        seen = []
+        r = self.run_cli("status", **self.relayed(lambda n, c: (seen.append(n), self.answer(c, "other"))))
+        self.assertEqual((2, [0]), (r.returncode, seen))
+
+    def test_명령이_돌기_시작한_뒤_끊기면_다시_하지_않는다(self):
+        seen = []
+
+        def serve(n, c):
+            seen.append(n)
+            read_line(c)
+            read_line(c)
+            c.sendall(b'ok\n{"progress":"x"}\n')
+        r = self.run_cli("status", **self.relayed(serve))
+        self.assertEqual((5, [0]), (r.returncode, seen))
 
 
 if __name__ == "__main__":

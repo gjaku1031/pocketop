@@ -1,0 +1,23 @@
+# 창 애니메이션, 흐림, 투명 효과는 GPU 와 메모리를 쓴다 (지금 판의 pocketop-desktop-light 와 같은 목록)
+[Plugins]
+blurEnabled=false
+contrastEnabled=false
+backgroundcontrastEnabled=false
+slidingpopupsEnabled=false
+windowapertureEnabled=false
+translucencyEnabled=false
+slideEnabled=false
+squashEnabled=false
+scaleEnabled=false
+maximizeEnabled=false
+fullscreenEnabled=false
+frozenappEnabled=false
+fadingpopupsEnabled=false
+dimscreenEnabled=false
+dialogparentEnabled=false
+wobblywindowsEnabled=false
+loginEnabled=false
+logoutEnabled=false
+blendchangesEnabled=false
+startupfeedbackEnabled=false
+screentransformEnabled=false

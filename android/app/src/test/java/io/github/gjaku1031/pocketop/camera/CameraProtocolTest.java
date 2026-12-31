@@ -42,6 +42,21 @@ class CameraProtocolTest {
         assertNull(CameraProtocol.openProgram("opener x"));
     }
 
+    @Test void 믿을_수_없는_이름은_보여도_되는_글자만_짧게() {
+        assertEquals("chrome", CameraProtocol.openProgram("open chr\u202eome\u0007\n"), "방향을 뒤집는 글자와 제어 문자");
+        assertEquals("a".repeat(24), CameraProtocol.openProgram("open " + "a".repeat(100)));
+        assertEquals("?", CameraProtocol.openProgram("open \u202e\u2066"));
+        assertEquals("화상 회의", CameraProtocol.openProgram("open 화상 회의"));
+    }
+
+    @Test void 데몬의_찍기_요청() {
+        assertEquals(new CameraProtocol.Stream(1280, 720, "chrome"), CameraProtocol.stream("stream 1280 720 chrome"));
+        assertEquals(new CameraProtocol.Stream(720, 1280, "Web Content"), CameraProtocol.stream("stream 720 1280 Web Content"));
+        assertEquals(new CameraProtocol.Stream(1280, 720, "?"), CameraProtocol.stream("stream 1280 720"));
+        for (String bad : new String[] {"stream", "stream ", "stream 1280", "stream 1280 720p x", "stream 99999 99999 x", "stream -1280 720 x", "streams 1280 720 x", "open x"})
+            assertNull(CameraProtocol.stream(bad), bad);
+    }
+
     @Test void 답_줄() throws IOException {
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         CameraProtocol.answer(out, CameraProtocol.size(1280, 720));

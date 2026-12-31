@@ -1,7 +1,8 @@
 /* 컴포지터 wl_clipboard.c 의 읽기 시험. DroidDeck tools/tests/test_wl_clipboard.py (b328b13ac #4811) 의 프로그램을 옮겼다 (GPL-3.0).
  * 프로그램이 복사한 글을 읽는 도중 새 복사가 오면: 앞의 파이프를 닫지 않고 끝까지 읽어 버리고(쓰던 쪽이 EPIPE 를 받지 않는다),
  * 새 글만 폰에 가며, 한 번에 읽는 양·기한·화면 끝내기에서 fd 와 타이머가 남지 않는다.
- * 고친 곳: droiddeck_on_clipboard_text 의 인자(비밀 표시). 가짜 Wayland 는 stub/ 의 두 헤더 (같은 파일에서 옮김) */
+ * 고친 곳: droiddeck_on_clipboard_text·clipboard_host_text 의 인자(비밀 표시), 맨 아래의 phone_secret 시험과 그것이 보는 기록(g_offer·g_offered·g_logged).
+ * 가짜 Wayland 는 stub/ 의 두 헤더 (같은 파일에서 옮김) */
 #define _GNU_SOURCE 1
 #include <errno.h>
 #include <fcntl.h>
@@ -67,7 +68,15 @@ static int g_display_stub;
 static int g_loop_stub;
 static int g_client_stub;
 
-void droiddeck_log(const char *tag, const char *fmt, ...) { (void)tag; (void)fmt; }
+static char g_logged[8192];
+void droiddeck_log(const char *tag, const char *fmt, ...) {
+    (void)tag;
+    size_t n = strlen(g_logged);
+    va_list a;
+    va_start(a, fmt);
+    vsnprintf(g_logged + n, sizeof(g_logged) - n, fmt, a);
+    va_end(a);
+}
 const char *droiddeck_client_name(struct wl_client *client) { (void)client; return "gamescope"; }
 
 void droiddeck_on_clipboard_text(const char *utf8, int len, int secret) {
@@ -168,9 +177,20 @@ void wl_data_device_send_selection(struct wl_resource *r, struct wl_resource *o)
 void wl_data_offer_send_offer(struct wl_resource *r, const char *m) { (void)r; (void)m; }
 void zwlr_data_control_source_v1_send_send(struct wl_resource *r, const char *m, int32_t fd) { (void)r; (void)m; capture_send_fd(fd); }
 void zwlr_data_control_source_v1_send_cancelled(struct wl_resource *r) { (void)r; }
-void zwlr_data_control_device_v1_send_data_offer(struct wl_resource *r, struct wl_resource *o) { (void)r; (void)o; }
-void zwlr_data_control_device_v1_send_selection(struct wl_resource *r, struct wl_resource *o) { (void)r; (void)o; }
-void zwlr_data_control_offer_v1_send_offer(struct wl_resource *r, const char *m) { (void)r; (void)m; }
+/* data-control 에 붙은 다리가 지금 보는 선택: 없으면 g_offer 가 NULL */
+static struct wl_resource *g_offer;
+static char g_offered[512];
+void zwlr_data_control_device_v1_send_data_offer(struct wl_resource *r, struct wl_resource *o) { (void)r; (void)o; g_offered[0] = 0; }
+void zwlr_data_control_device_v1_send_selection(struct wl_resource *r, struct wl_resource *o) {
+    (void)r;
+    if (g_offer) wl_resource_destroy(g_offer);
+    g_offer = o;
+}
+void zwlr_data_control_offer_v1_send_offer(struct wl_resource *r, const char *m) {
+    (void)r;
+    strncat(g_offered, m, sizeof(g_offered) - strlen(g_offered) - 2);
+    strcat(g_offered, "\n");
+}
 
 static int pump_fd_sources(void) {
     int ran = 0;
@@ -221,7 +241,7 @@ static int test_host_text_race_does_not_epipe(void) {
     int wfd = take_send_fd();
     CHECK(wfd >= 0);
 
-    clipboard_host_text(strdup("123456"), 6);
+    clipboard_host_text(strdup("123456"), 6, 0);
     CHECK(g_reader == NULL);
     CHECK(g_active_fd_sources == 1);
 
@@ -341,7 +361,7 @@ static int test_drain_yields_after_budget_and_timer_failure_aborts_reader(void) 
     set_selection(c, src);
     int wfd = take_send_fd();
     CHECK(wfd >= 0);
-    clipboard_host_text(strdup("budget"), 6);
+    clipboard_host_text(strdup("budget"), 6, 0);
     CHECK(g_active_fd_sources == 1);
 
     g_fixture_bytes = CLIP_DRAIN_BUDGET + 4096;
@@ -364,7 +384,7 @@ static int test_silent_discarded_reader_cleans_up_on_timeout_and_display_destroy
     int wfd = take_send_fd();
     CHECK(wfd >= 0);
 
-    clipboard_host_text(strdup("timeout-test"), 12);
+    clipboard_host_text(strdup("timeout-test"), 12, 0);
     CHECK(g_active_fd_sources == 1);
     CHECK(fire_all_timers() == 1);
     CHECK(g_active_fd_sources == 0);
@@ -375,13 +395,87 @@ static int test_silent_discarded_reader_cleans_up_on_timeout_and_display_destroy
     src = make_text_source();
     set_selection(c, src);
     wfd = take_send_fd();
-    clipboard_host_text(strdup("destroy-test"), 12);
+    clipboard_host_text(strdup("destroy-test"), 12, 0);
     CHECK(g_active_fd_sources == 1);
     CHECK(g_destroy_listener != NULL);
     g_destroy_listener->notify(g_destroy_listener, &g_display_stub);
     CHECK(g_active_fd_sources == 0);
     CHECK(g_active_timer_sources == 0);
     close(wfd);
+    wl_resource_destroy(src);
+    return 0;
+}
+
+/* 다리가 지금 선택에서 그 MIME 을 읽은 것. 없으면 빈 글 */
+static const char *pasted(const char *mime) {
+    static char got[64];
+    int p[2];
+    got[0] = 0;
+    if (!g_offer || pipe(p) != 0) return got;
+    offer_receive((struct wl_client *)&g_client_stub, g_offer, mime, p[1]);
+    ssize_t n = read(p[0], got, sizeof(got) - 1);
+    got[n > 0 ? n : 0] = 0;
+    close(p[0]);
+    return got;
+}
+
+static struct wl_resource *attach_bridge(void) {
+    create_device((struct wl_client *)&g_client_stub, 1, 1, 1);
+    return wl_container_of(g_devices.next, (struct device *)NULL, link)->res;
+}
+
+static void phone(const char *text, int secret) { clipboard_host_text(strdup(text), strlen(text), secret); }
+
+static int test_phone_secret_is_marked(void) {
+    static const char *const PW = "correct-horse-key", *const TEXT = "text/plain;charset=utf-8";   /* 열일곱 글자 */
+    struct wl_client *c = (struct wl_client *)&g_client_stub;
+    struct wl_resource *bridge = attach_bridge();
+    g_logged[0] = 0;
+
+    phone(PW, 1);
+    CHECK(strstr(g_offered, SECRET_MIME) && strstr(g_offered, TEXT));
+    CHECK(!strcmp(pasted(TEXT), PW));
+    CHECK(!strcmp(pasted(SECRET_MIME), "secret"));
+    uint32_t gen = g_gen;
+    phone(PW, 1);   /* 폰에서 다시 복사했다: 데스크탑은 앞의 것을 지웠을 수 있다 */
+    CHECK(g_gen == gen + 1 && !strcmp(pasted(TEXT), PW));
+
+    /* 데스크탑에서 복사한 비밀을 폰에서 다시 복사해도 들어간다 */
+    struct wl_resource *src = make_text_source();
+    source_offer(c, src, SECRET_MIME);
+    set_selection(c, src);
+    int wfd = take_send_fd();
+    CHECK(write(wfd, PW, strlen(PW)) == (ssize_t)strlen(PW));
+    close(wfd);
+    while (pump_fd_sources() > 0) {}
+    CHECK(g_cb_count == 1 && !strcmp(g_cb_text, PW));
+    phone(PW, 1);
+    CHECK(g_owner == OWNER_HOST && !strcmp(pasted(TEXT), PW));
+    CHECK(!strstr(g_logged, "horse") && !strstr(g_logged, "17"));
+
+    /* 같은 글이 이제 비밀이 아니면 표시가 사라진다. 여느 글은 전처럼 같은 글을 거르고 크기를 적는다 */
+    phone(PW, 0);
+    CHECK(!strstr(g_offered, SECRET_MIME) && !strcmp(pasted(TEXT), PW) && !*pasted(SECRET_MIME));
+    CHECK(strstr(g_logged, "17 bytes"));
+    gen = g_gen;
+    phone(PW, 0);
+    CHECK(g_gen == gen);
+
+    /* 데스크탑이 꺼진 동안 복사했거나 다시 켰다: 새로 붙은 다리도 표시와 함께 받는다 */
+    wl_resource_destroy(bridge);
+    phone("hunter2", 1);
+    bridge = attach_bridge();
+    CHECK(strstr(g_offered, SECRET_MIME) && !strcmp(pasted(TEXT), "hunter2") && !strcmp(pasted(SECRET_MIME), "secret"));
+
+    /* 데스크탑에서 여느 글을 복사하면 폰의 비밀과 표시를 함께 버린다 */
+    set_selection(c, src);
+    CHECK(!g_host_secret && !g_host_text);
+    close(take_send_fd());
+    while (pump_fd_sources() > 0) {}
+
+    wl_resource_destroy(bridge);
+    if (g_offer) wl_resource_destroy(g_offer);
+    g_offer = NULL;
     wl_resource_destroy(src);
     return 0;
 }
@@ -400,6 +494,8 @@ int main(void) {
     if (test_silent_discarded_reader_cleans_up_on_timeout_and_display_destroy()) return 1;
     g_cb_count = 0;
     if (test_drain_yields_after_budget_and_timer_failure_aborts_reader()) return 1;
+    g_cb_count = 0;
+    if (test_phone_secret_is_marked()) return 1;
     puts("clipboard_drain: ok");
     return 0;
 }

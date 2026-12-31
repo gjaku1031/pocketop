@@ -69,7 +69,7 @@ public final class AndroidFavouritePort implements FavouriteRuns.Port {
         return runs;
     }
 
-    private static final String TAG = "PocketopFavourite", SCRIPT = "/usr/local/lib/pocketop/pocketop-favourite.py";
+    private static final String TAG = "PocketopFavourite", SCRIPT = "pocketop-favourite.py";
     /** 돌린 명령과 그것이 낳은 프로세스의 표시 ({@link io.github.gjaku1031.pocketop.guest.Guest#endMarked}) */
     private static final String MARK = "POCKETOP_FAVOURITE";
     /** 까닭을 찾을 만큼만 남기는 출력의 끝 */
@@ -182,7 +182,10 @@ public final class AndroidFavouritePort implements FavouriteRuns.Port {
         if (busy != null) return Texts.get(R.string.ubuntu_work_busy, busy);
         GuestState g = GuestState.read();
         if (!g.stage1Done()) return Texts.get(R.string.favourite_no_ubuntu);
-        if (!desktop) return null;
+        if (!desktop) {
+            ubuntu().ready();   // 꺼져 있으면 켠다. 켜지 못한 까닭은 띄울 때 난다
+            return null;
+        }
         if (!g.desktopUsable()) return Texts.get(R.string.favourite_desktop_missing);
         return ubuntu().desktopUp() ? null : Texts.get(R.string.favourite_no_desktop);
     }
@@ -192,10 +195,10 @@ public final class AndroidFavouritePort implements FavouriteRuns.Port {
 
     private static GuestCommand builder(List<String> args, String mark) {
         List<String> all = new ArrayList<>(args);
-        all.add(0, SCRIPT);
+        all.add(0, ubuntu().script(SCRIPT));
         GuestCommand c = new GuestCommand("/usr/bin/python3", all.toArray(new String[0])).noInput()
                 .showPhoneFiles()   // 사용자가 정한 앱·명령이다: 터미널에서 돌린 것과 같게
-                .env("LANG", GuestLanguage.lang()).env("XDG_RUNTIME_DIR", io.github.gjaku1031.pocketop.guest.Guest.RUN)
+                .session().env("LANG", GuestLanguage.lang())
                 .env("POCKETOP_DESKTOP_UP", ubuntu().desktopUp() ? "1" : "0");
         return mark.isEmpty() ? c : c.env(MARK, mark);
     }

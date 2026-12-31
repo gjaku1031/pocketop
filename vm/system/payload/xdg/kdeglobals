@@ -1,0 +1,22 @@
+# Pocketop 의 기본 모양 (지금 판의 desktop-overlay 와 같다). 사람이 시스템 설정에서 바꾼 것이 이긴다
+[KDE]
+LookAndFeelPackage=org.kde.breezedark.desktop
+SingleClick=false
+widgetStyle=Breeze
+AnimationDurationFactor=0
+
+[General]
+ColorScheme=BreezeDark
+font=Noto Sans,11,-1,5,50,0,0,0,0,0
+menuFont=Noto Sans,11,-1,5,50,0,0,0,0,0
+smallestReadableFont=Noto Sans,9,-1,5,50,0,0,0,0,0
+toolBarFont=Noto Sans,11,-1,5,50,0,0,0,0,0
+fixed=Noto Sans Mono,11,-1,5,50,0,0,0,0,0
+
+[Icons]
+Theme=breeze-dark
+
+[KDE Action Restrictions][$i]
+action/switch_user=false
+action/start_new_session=false
+action/lock_screen=false

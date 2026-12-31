@@ -37,8 +37,9 @@ import java.util.stream.Collectors;
  * <ul>
  * <li><b>폰 안</b>: 우분투의 {@code localhost} 에 닿는 포트를 저절로 폰의 {@code 127.0.0.1} 의 같은 번호로 연다. 폰의 브라우저에서
  *     {@code localhost:3000} 이 그대로 되게. 1024 아래는 안드로이드의 앱이 열 수 없다.</li>
- * <li><b>바깥</b>: 사람이 폰에서 허용한 것만, SSH 로 인사하는 서버만 연다. 인사는 연결마다 다시 본다: 허용한 뒤 그 번호를 다른 프로그램이 쓰면
- *     막는다. 로그인 없이 들이는 서버도, 어떻게 로그인하는지 알아내지 못한 서버도 열지 않는다.</li>
+ * <li><b>바깥</b>: 사람이 폰에서 허용한 것만, SSH 로 인사하는 서버만 연다. 로그인 없이 들이는 서버도, 어떻게 로그인하는지 알아내지 못한 서버도 열지
+ *     않는다. 밖에서 연결이 올 때마다 다시 본다: 우분투의 {@code ssh.socket} 은 sshd 가 다른 설정으로 다시 떠도 포트를 쥐고 있어, 바뀐 것이 여기서는
+ *     보이지 않는다. 허용한 것보다 약해졌으면 닫고 폰에 말한다.</li>
  * </ul>
  * 칸은 모두 이 객체의 잠금으로 지킨다. 오래 걸리는 것(우분투에 묻기, 연결을 넘기기)은 잠금 밖에서 한다.
  */
@@ -54,6 +55,10 @@ public final class PhonePorts implements Closeable {
     private static final int MAX_LINKS = 512;
     /** 그 가운데 바깥에서 온 것의 한도 */
     private static final int MAX_OUTSIDE = 64;
+    /** 바깥의 기계 하나가 쥘 수 있는 것의 한도 */
+    static final int MAX_MACHINE = 16;
+    /** 열 수 없는 서버를 다시 보는 틈이 길어지는 끝 (retryMs 의 배수) */
+    private static final int MAX_REST = 32;
 
     /** 이 폰에서 하는 일. 잠금을 쥔 채 부르므로 바로 돌아와야 한다 */
     interface Phone {
@@ -61,11 +66,11 @@ public final class PhonePorts implements Closeable {
         boolean canShow();
 
         /**
-         * 바깥에 열린 것이 바뀌었다.
+         * 폰에 보일 것이 바뀌었다.
          *
-         * @param open 지금 열린 것들. 비었으면 없다
+         * @param now 지금 열린 것들과, 허용한 뒤 위험해져 닫은 것들. 비었으면 없다
          */
-        void shown(List<Outside> open);
+        void shown(List<Outside> now);
 
         /**
          * 밖에서 온 연결을 받을지. 잠금 밖에서 부른다.
@@ -81,10 +86,18 @@ public final class PhonePorts implements Closeable {
         /**
          * 허용한 것을 적어 둔다.
          *
-         * @param chosen 우분투의 포트마다 폰의 포트
+         * @param chosen 우분투의 포트마다 허용한 것
          */
-        void keep(Map<Integer, Integer> chosen);
+        void keep(Map<Integer, Allowed> chosen);
     }
+
+    /**
+     * 사람이 허용한 것.
+     *
+     * @param phone    폰의 포트
+     * @param password 비밀번호 로그인을 받아도 된다
+     */
+    record Allowed(int phone, boolean password) { }
 
     /** 바깥에 열기로 한 포트의 지금 */
     public enum State {
@@ -98,8 +111,17 @@ public final class PhonePorts implements Closeable {
         TAKEN,
         /** 열어도 되는 서버인지 확인되지 않았다 */
         REFUSED,
+        /** 키만 받는 서버로 허용했는데 비밀번호도 받는다. 다시 허용해야 연다 */
+        CHANGED,
+        /** 묻지 않고 들이는 계정이 있다 */
+        ANYONE,
+        /** 우분투의 방화벽이 없다 */
+        NO_FIREWALL,
         /** 알림이 꺼져 있다 */
-        HIDDEN
+        HIDDEN;
+
+        /** @return 폰에 보여야 하는지 */
+        boolean isTold() { return this == OPEN || this == CHANGED || this == ANYONE || this == NO_FIREWALL; }
     }
 
     /**
@@ -115,18 +137,31 @@ public final class PhonePorts implements Closeable {
     /** 바깥에 열기로 한 포트 하나 */
     private static final class Choice {
         final int guest, phone;
-        /** 아직 묻지 않았으면 null */
+        final Fresh<SshCheck.Look> look;
+        /** 비밀번호 로그인을 받아도 된다고 허용했다 */
+        boolean password;
+        /** 마지막으로 본 것. 아직 묻지 않았으면 null */
         SshCheck.Login login;
         boolean checking;
+        /** 열 수 없어 다시 볼 때까지 남은 차례와, 그 다음에 쉴 차례 */
+        int rest, nextRest = 1;
         /** 이 문으로 들어온 연결들 */
         final Set<Socket> links = ConcurrentHashMap.newKeySet();
 
-        Choice(int guest, int phone) {
+        Choice(int guest, Allowed to, Fresh<SshCheck.Look> look) {
             this.guest = guest;
-            this.phone = phone;
+            phone = to.phone;
+            password = to.password;
+            this.look = look;
         }
 
-        boolean sound() { return login == SshCheck.Login.KEY || login == SshCheck.Login.PASSWORD; }
+        /** 열어도 되는가 */
+        boolean sound() { return login == SshCheck.Login.KEY || login == SshCheck.Login.PASSWORD && password; }
+
+        /** 허용했을 때보다 위험해졌는가: 들어와 있던 연결도 끊는다 */
+        boolean worse() {
+            return login == SshCheck.Login.PASSWORD && !password || login == SshCheck.Login.NONE || login == SshCheck.Login.NO_FIREWALL;
+        }
     }
 
     private final Relay relay;
@@ -144,6 +179,8 @@ public final class PhonePorts implements Closeable {
         return t;
     });
     private final AtomicInteger linked = new AtomicInteger(), outsiders = new AtomicInteger();
+    /** 바깥의 기계마다 쥔 연결의 수 */
+    private final Map<InetAddress, Integer> machines = new ConcurrentHashMap<>();
 
     /** 우분투의 {@code localhost} 에서 듣는 포트들 */
     private Set<Integer> listening = Set.of();
@@ -161,15 +198,17 @@ public final class PhonePorts implements Closeable {
      *
      * @param guest   우분투에 닿는 길
      * @param phone   이 폰
-     * @param kept    전에 바깥에 열기로 한 것: 우분투의 포트마다 폰의 포트
+     * @param kept    전에 바깥에 열기로 한 것. 열쇠는 우분투의 포트
      * @param retryMs 열지 못한 것을 다시 해 보는 틈 (ms)
      */
-    PhonePorts(RelayDialer guest, Phone phone, Map<Integer, Integer> kept, long retryMs) {
+    PhonePorts(RelayDialer guest, Phone phone, Map<Integer, Allowed> kept, long retryMs) {
         relay = new Relay(guest);
         this.phone = phone;
         this.retryMs = retryMs;
-        kept.forEach((g, p) -> chosen.put(g, new Choice(g, p)));
+        kept.forEach((g, to) -> chosen.put(g, choice(g, to)));
     }
+
+    private Choice choice(int guest, Allowed to) { return new Choice(guest, to, new Fresh<>(() -> ask(guest))); }
 
     /**
      * 우분투가 듣는 포트가 바뀌었다.
@@ -201,8 +240,10 @@ public final class PhonePorts implements Closeable {
     private void settle() {
         if (closed) return;
         for (Choice c : chosen.values()) {
-            if (!listening.contains(c.guest)) c.login = null;   // 다시 뜨면 설정이 바뀌었을 수 있다
-            else if (c.login == null && !c.checking) check(c);
+            if (!listening.contains(c.guest)) {
+                c.login = null;   // 다시 뜨면 설정이 바뀌었을 수 있다
+                c.nextRest = 1;
+            } else if (c.login == null && !c.checking) check(c);
         }
         boolean shows = phone.canShow();
         Map<Integer, Choice> outside = new HashMap<>();
@@ -228,10 +269,11 @@ public final class PhonePorts implements Closeable {
             }
         });
         if (!taken.isEmpty() || chosen.values().stream().anyMatch(c -> c.login != null && !c.sound())) retryLater();
-        List<Outside> open = outside().stream().filter(o -> o.state == State.OPEN).collect(Collectors.toList());
-        if (open.equals(told)) return;
-        told = open;
-        phone.shown(open);
+        for (Choice c : chosen.values()) if (!shows || c.worse()) cut(c);
+        List<Outside> now = outside().stream().filter(o -> o.state.isTold()).collect(Collectors.toList());
+        if (now.equals(told)) return;
+        told = now;
+        phone.shown(now);
     }
 
     private void retryLater() {
@@ -240,7 +282,7 @@ public final class PhonePorts implements Closeable {
         clock.schedule(() -> {
             synchronized (this) {
                 retrying = false;
-                for (Choice c : chosen.values()) if (!c.sound()) c.login = null;
+                for (Choice c : chosen.values()) if (c.login != null && !c.sound() && !c.checking && --c.rest <= 0) check(c);
                 settle();
             }
         }, retryMs, TimeUnit.MILLISECONDS);
@@ -249,23 +291,33 @@ public final class PhonePorts implements Closeable {
     private void check(Choice c) {
         c.checking = true;
         links.execute(() -> {
-            SshCheck.Login l = ask(c.guest);
+            SshCheck.Login l = c.look.get().login();
             synchronized (this) {
                 c.checking = false;
                 if (chosen.get(c.guest) != c || !listening.contains(c.guest)) return;
-                c.login = l;
-                if (!c.sound()) Log.w(TAG, "바깥에 열지 않음: 우분투의 " + c.guest + ", " + l);
-                settle();
+                looked(c, l);
             }
         });
     }
 
-    private SshCheck.Login ask(int port) {
+    /** 서버를 새로 봤다. this 를 쥐고 부른다 */
+    private void looked(Choice c, SshCheck.Login l) {
+        if (c.login != l) Log.i(TAG, "우분투의 " + c.guest + ": " + l + (c.password ? " (비밀번호까지 허용)" : " (키만 허용)"));
+        c.login = l;
+        if (c.sound()) c.nextRest = 1;
+        else {
+            c.rest = c.nextRest;
+            c.nextRest = Math.min(MAX_REST, c.nextRest * 2);
+        }
+        settle();
+    }
+
+    private SshCheck.Look ask(int port) {
         try {
-            return SshCheck.login(relay, port);
-        } catch (IOException e) {
+            return SshCheck.look(relay, port);
+        } catch (IOException | RuntimeException e) {
             Log.w(TAG, "우분투의 " + port + " 에 물어보지 못함", e);
-            return SshCheck.Login.UNKNOWN;
+            return new SshCheck.Look(SshCheck.Login.UNKNOWN, null);
         }
     }
 
@@ -286,11 +338,20 @@ public final class PhonePorts implements Closeable {
         List<Outside> l = new ArrayList<>();
         for (Choice c : chosen.values()) {
             Door d = doors.get(c.phone);
-            State s = d != null && d.outside ? State.OPEN : !listening.contains(c.guest) ? State.WAITING : c.login == null ? State.CHECKING
-                    : !c.sound() ? State.REFUSED : !phone.canShow() ? State.HIDDEN : State.TAKEN;
+            State s = d != null && d.outside ? State.OPEN : !listening.contains(c.guest) ? State.WAITING : c.login == null ? State.CHECKING : closed(c);
             l.add(new Outside(c.guest, c.phone, s, c.login == SshCheck.Login.PASSWORD));
         }
         return l;
+    }
+
+    /** 서버를 봤는데도 닫혀 있는 까닭 */
+    private State closed(Choice c) {
+        return switch (c.login) {
+            case NONE -> State.ANYONE;
+            case NO_FIREWALL -> State.NO_FIREWALL;
+            case NOT_SSH, UNKNOWN -> State.REFUSED;
+            case KEY, PASSWORD -> !c.sound() ? State.CHANGED : !phone.canShow() ? State.HIDDEN : State.TAKEN;
+        };
     }
 
     /**
@@ -317,11 +378,12 @@ public final class PhonePorts implements Closeable {
             if (promised || d != null && d.guest != guest || d == null && taken.contains(port)) throw new ShownFailure(() -> Texts.get(R.string.port_number_taken, port));
         }
         if (!phone.canShow()) throw new ShownFailure(() -> Texts.get(R.string.port_cannot_show));
-        return switch (ask(guest)) {
+        return switch (ask(guest).login()) {
             case KEY -> false;
             case PASSWORD -> true;
             case NOT_SSH -> throw new ShownFailure(() -> Texts.get(R.string.port_not_ssh, guest));
             case NONE -> throw new ShownFailure(() -> Texts.get(R.string.port_no_login, guest));
+            case NO_FIREWALL -> throw new ShownFailure(() -> Texts.get(R.string.port_no_firewall));
             case UNKNOWN -> throw new ShownFailure(() -> Texts.get(R.string.port_unknown_login, guest));
         };
     }
@@ -338,16 +400,15 @@ public final class PhonePorts implements Closeable {
         boolean password = look(guest, port);   // 허용을 기다리는 사이 서버가 바뀌었을 수 있다
         if (password && !allowed) throw new ShownFailure(() -> Texts.get(R.string.port_now_password, guest));
         synchronized (this) {
-            Choice was = chosen.get(guest), c = new Choice(guest, port);
+            Choice was = chosen.get(guest), c = was != null && was.phone == port ? was : choice(guest, new Allowed(port, password));
+            boolean before = c.password;
+            c.password = password;   // 지금 받는 것까지만 허용한 것이다
             c.login = password ? SshCheck.Login.PASSWORD : SshCheck.Login.KEY;
-            if (was != null && was.phone == port) {
-                was.login = c.login;
-                c = was;
-            }
             chosen.put(guest, c);
             settle();
             Door d = doors.get(port);
             if (d == null || !d.outside || d.guest != guest) {
+                c.password = before;
                 if (was == null) chosen.remove(guest); else chosen.put(guest, was);
                 settle();
                 throw new ShownFailure(() -> Texts.get(R.string.port_number_taken, port));
@@ -373,8 +434,8 @@ public final class PhonePorts implements Closeable {
     }
 
     private void keep() {
-        Map<Integer, Integer> m = new TreeMap<>();
-        for (Choice c : chosen.values()) m.put(c.guest, c.phone);
+        Map<Integer, Allowed> m = new TreeMap<>();
+        for (Choice c : chosen.values()) m.put(c.guest, new Allowed(c.phone, c.password));
         phone.keep(m);
     }
 
@@ -406,30 +467,52 @@ public final class PhonePorts implements Closeable {
     // ================= 연결 =================
 
     /** 폰 안에서 온 연결 */
-    private void pass(Socket s, int guest) { pass(s, linked, MAX_LINKS, () -> Pipe.join(s, relay.tcpFramed(guest), new byte[0])); }
+    private void pass(Socket s, int guest) { pass(s, linked, MAX_LINKS, () -> { }, () -> Pipe.join(s, relay.tcpFramed(guest), new byte[0])); }
 
     /** 바깥에도 연 문으로 온 연결 */
     private void passOutside(Socket s, Choice c) {
-        pass(s, outsiders, MAX_OUTSIDE, () -> {
+        InetAddress machine = s.getInetAddress();
+        if (machines.merge(machine, 1, Integer::sum) > MAX_MACHINE) {
+            leave(machine);
+            Pipe.shut(s);
+            return;
+        }
+        pass(s, outsiders, MAX_OUTSIDE, () -> leave(machine), () -> {
             if (!phone.lets(s.getLocalAddress())) return;
             c.links.add(s);
             try {
                 synchronized (this) {
-                    if (chosen.get(c.guest) != c) return;   // 그사이 닫았다
+                    if (chosen.get(c.guest) != c || !c.sound()) return;   // 그사이 닫았다
                 }
                 s.setKeepAlive(true);   // 말없이 사라진 기계의 연결을 언젠가는 놓는다
-                RelayLink guest = relay.tcpFramed(c.guest, stand(s.getInetAddress()));
-                byte[] greeting = SshCheck.greeting(guest);
-                if (greeting == null) {
-                    guest.close();
+                SshCheck.Greeted g = SshCheck.greet(relay, c.guest, stand(machine));
+                if (g == null) {
                     Log.w(TAG, "바깥에서 온 연결을 끊음: 우분투의 " + c.guest + " 가 SSH 로 인사하지 않음");
                     return;
                 }
-                Pipe.join(s, guest, greeting);
+                try (RelayLink guest = g.link()) {
+                    if (stillSound(c, g.host())) Pipe.join(s, guest, g.read());
+                }
             } finally {
                 c.links.remove(s);
             }
         });
+    }
+
+    private void leave(InetAddress machine) { machines.computeIfPresent(machine, (m, n) -> n == 1 ? null : n - 1); }
+
+    /** 서버에 이은 뒤에, 그 서버가 지금도 허용한 대로인지 다시 본다. 약해졌으면 문을 닫는다. 알아내지 못했으면 이 연결만 잇지 않는다 */
+    private boolean stillSound(Choice c, String host) {
+        SshCheck.Look l = c.look.get();
+        synchronized (this) {
+            if (closed || chosen.get(c.guest) != c || !listening.contains(c.guest)) return false;
+            if (l.login() == SshCheck.Login.UNKNOWN || l.login() == SshCheck.Login.NOT_SSH) {
+                Log.w(TAG, "바깥에서 온 연결을 끊음: 우분투의 " + c.guest + " 가 로그인을 어떻게 받는지 알아내지 못함 (" + l.login() + ")");
+                return false;
+            }
+            if (c.login != l.login()) looked(c, l.login());
+            return c.sound() && host.equals(l.host());
+        }
     }
 
     /** 연결 하나의 일 */
@@ -437,9 +520,10 @@ public final class PhonePorts implements Closeable {
         void run() throws IOException;
     }
 
-    private void pass(Socket s, AtomicInteger count, int max, Job job) {
+    private void pass(Socket s, AtomicInteger count, int max, Runnable end, Job job) {
         if (count.incrementAndGet() > max) {
             count.decrementAndGet();
+            end.run();
             Pipe.shut(s);
             return;
         }
@@ -452,11 +536,13 @@ public final class PhonePorts implements Closeable {
                     Log.i(TAG, "연결을 넘기지 못함: " + e);
                 } finally {
                     count.decrementAndGet();
+                    end.run();
                     Pipe.shut(s);
                 }
             });
         } catch (java.util.concurrent.RejectedExecutionException e) {   // 닫는 중
             count.decrementAndGet();
+            end.run();
             Pipe.shut(s);
         }
     }
@@ -468,32 +554,30 @@ public final class PhonePorts implements Closeable {
      */
     static String stand(InetAddress from) {
         if (from.isLoopbackAddress()) return null;
-        byte[] a = from.getAddress();
-        // IPv6 는 한 기계가 뒤의 64비트를 마음대로 바꾼다
-        int h = java.util.Arrays.hashCode(a.length == 16 ? java.util.Arrays.copyOf(a, 8) : a) * 0x9E3779B1;
+        int h = java.util.Arrays.hashCode(from.getAddress()) * 0x9E3779B1;
         return "127." + (1 + (h >>> 24) % 254) + "." + (h >>> 16 & 255) + "." + (1 + (h >>> 8 & 255) % 254);
     }
 
     /**
      * 적어 둔 꼴로.
      *
-     * @param chosen 우분투의 포트마다 폰의 포트
-     * @return {@code 22:8022,2222:2222}
+     * @param chosen 우분투의 포트마다 허용한 것
+     * @return {@code 22:8022,2222:2222:password}
      */
-    static String write(Map<Integer, Integer> chosen) {
+    static String write(Map<Integer, Allowed> chosen) {
         List<String> l = new ArrayList<>();
-        chosen.forEach((g, p) -> l.add(g + ":" + p));
+        chosen.forEach((g, to) -> l.add(g + ":" + to.phone + (to.password ? ":password" : "")));
         return String.join(",", l);
     }
 
     /** {@link #write} 의 거꾸로. 읽을 수 없는 것은 넘긴다 */
-    static Map<Integer, Integer> read(String kept) {
-        Map<Integer, Integer> m = new TreeMap<>();
+    static Map<Integer, Allowed> read(String kept) {
+        Map<Integer, Allowed> m = new TreeMap<>();
         for (String one : kept.split(",")) {
-            String[] pair = one.split(":");
+            String[] w = one.split(":");
             try {
-                int guest = Integer.parseInt(pair[0]), port = Integer.parseInt(pair[1]);
-                if (valid(guest, port)) m.put(guest, port);
+                int guest = Integer.parseInt(w[0]), port = Integer.parseInt(w[1]);
+                if (valid(guest, port)) m.put(guest, new Allowed(port, w.length > 2 && w[2].equals("password")));
             } catch (NumberFormatException | ArrayIndexOutOfBoundsException e) {
                 if (!one.isEmpty()) Log.w(TAG, "적어 둔 포트를 읽지 못함: " + one);
             }

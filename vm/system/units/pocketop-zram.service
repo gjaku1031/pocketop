@@ -1,0 +1,10 @@
+[Unit]
+Description=Pocketop: compressed memory as swap
+DefaultDependencies=no
+After=systemd-udevd.service
+Before=swap.target shutdown.target
+Conflicts=shutdown.target
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/run/pocketop/bin/pocketop-zram

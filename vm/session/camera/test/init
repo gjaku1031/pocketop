@@ -1,0 +1,14 @@
+#!/bin/bash
+# 시험 게스트의 첫 프로그램 (run.sh 가 /pt 에 붙인 디스크). 유닛이 하는 일을 systemd 없이 하고 test.py 를 돌린 뒤 끈다
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin HOME=/run PYTHONDONTWRITEBYTECODE=1
+mount -t proc proc /proc; mount -t sysfs sysfs /sys; mount -t tmpfs tmpfs /run; mount -t tmpfs tmpfs /tmp
+exec < /dev/null > /dev/ttyAMA0 2>&1
+mkdir -p /run/pocketop
+cp -R /pt/modules /pt/bin /run/pocketop/
+# 유닛에 적힌 그대로 넣는다. 따옴표는 유닛의 것이라 셸이 푼다
+eval "$(sed -n 's/^ExecStartPre=-+//p' /pt/pocketop-camera.service)"
+chmod 666 /dev/video0
+# shellcheck disable=SC2046
+python3 -u /pt/test.py $(sed -n 's/.*pt\.tests=\([^ ]*\).*/\1/p' /proc/cmdline | tr , ' ')
+echo "PT|done|$?"
+echo o > /proc/sysrq-trigger; sleep 60

@@ -1,0 +1,8 @@
+#!/bin/sh
+# 메모리의 반을 압축한 스왑으로. 폰의 디스크에는 스왑을 두지 않는다
+set -e
+grep -q '^/dev/zram0 ' /proc/swaps && exit 0
+total=$(sed -n 's/^MemTotal: *\([0-9]*\) kB/\1/p' /proc/meminfo)
+echo $((total / 2))K > /sys/block/zram0/disksize
+mkswap -q /dev/zram0
+swapon -p 100 /dev/zram0

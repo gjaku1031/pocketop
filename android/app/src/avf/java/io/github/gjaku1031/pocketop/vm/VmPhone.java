@@ -4,7 +4,7 @@ import java.io.File;
 
 /** 가상 머신을 켜기 전과 도는 동안 살피는 폰의 사정. 폰에서는 {@link AndroidVmPhone} */
 interface VmPhone {
-    /** @return 이 폰이나 이 프로세스에서 켤 수 없는 까닭. 켤 수 있으면 null */
+    /** @return 이 폰이나 이 프로세스에서 지금 켤 수 없는 까닭. 켤 수 있으면 null */
     VmWhy refusal();
 
     /** @return 줄 수 있는 가장 큰 메모리 (MB, {@link Chip}) */

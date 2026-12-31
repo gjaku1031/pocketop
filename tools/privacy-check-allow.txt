@@ -35,6 +35,8 @@ tailnet \bfd7a:115c:a1e0::(?![0-9a-fA-F])
 # 문서용 주소 (RFC 5737, RFC 3849)와 이름 (RFC 2606)
 ipv4 \b(?:192\.0\.2|198\.51\.100|203\.0\.113)\.\d+\b
 ipv6 \b2001:db8:[0-9a-fA-F:]*
+# 링크 로컬에는 문서용 주소가 없다. 시험이 지어낸 한 글자짜리만: 진짜는 뒤가 64비트의 무작위 값이나 MAC 에서 온다
+ipv6 \bfe80::[abc](?![0-9a-fA-F:])
 email [\w.+%-]+@(?:[\w-]+\.)*example\.(?:com|net|org)\b
 
 # 주소가 아니라 HEVC 규격의 절 번호. 상류의 주석이고, 우리 patch 가 그 줄을 지우느라 그대로 들어 있다 (video-decode-build/patches/mesa.patch)
@@ -74,6 +76,8 @@ file 개인값 74de1f99e0261f0817b5dab6dcb8f5fe343519ed9f2dfc79ba9232c691bf855e 
 file email fc03f6535d16b3fe9beece45b84214a37e6ca4b6550c03cadaed7e1b951fb294 licenses/xkeyboard-config.txt
 # uucode 의 라이선스 글 그대로 (#45): 안에 든 UTF-8 풀기 코드의 저작권 줄에 저작자의 이메일이 하나 있다
 file email 29f8d557fc91bc165ea93712c4478a5d0517e291bf8351d98e69fdca89a62431 licenses/uucode.txt
+# initrd 에 담는 우분투 꾸러미들의 copyright 를 그대로 모은 것: 상류 저자들이 저작권 고지에 적은 주소 (licenses/initrd.txt)
+file email 08edc373900a15cf8fbb08a389918230542f2485abe726f529fad355f5c2a859 licenses/initrd.txt
 
 # 상류 파일에 든 것. 저작권 표시는 남겨야 하고 나머지는 만든 사람이 넣은 글이라 글자 그대로만 적는다.
 # 저작자와 배포 키의 이메일: 글꼴(Nerd Fonts 아이콘, Iosevka), SDL, OpenSSL 1.1.1(이력에만 남음), 우분투 이미지 서명 키

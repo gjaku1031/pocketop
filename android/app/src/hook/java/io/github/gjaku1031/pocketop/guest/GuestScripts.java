@@ -22,7 +22,7 @@ public final class GuestScripts {
             // 앱의 모든 기능에 닿는 명령줄 (ADR-0070, docs/COMMANDS.md): 앱의 command/CommandSocket 에 묻는다
             new Script("pocketop", "usr/local/bin/pocketop"),
             // 원격 통로 (docs/REMOTE.md): 사람이 pocketop remote open 으로 열 때 앱이 띄운다 (remote/AndroidRemote). 서버에는 위의 pocketop 을 놓는다
-            new Script("pocketop-remote", "usr/local/bin/pocketop-remote"),
+            new Script("pocketop-remote", "usr/local/lib/pocketop/pocketop-remote"),
             // 즐겨찾기 타일의 앱 목록·앱 열기·명령 (favourite/AndroidFavouritePort)
             new Script("pocketop-favourite.py", "usr/local/lib/pocketop/pocketop-favourite.py"),
             // AppImage 열기·목록·지우기 (ADR-0077, GuestAppImages). 데스크탑에서는 아래의 .desktop 이 부른다

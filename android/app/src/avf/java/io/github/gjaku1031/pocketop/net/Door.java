@@ -2,6 +2,8 @@ package io.github.gjaku1031.pocketop.net;
 
 import android.util.Log;
 
+import io.github.gjaku1031.pocketop.pacesetter.OwnPorts;
+
 import java.io.Closeable;
 import java.io.IOException;
 import java.net.InetAddress;
@@ -17,6 +19,7 @@ final class Door implements Closeable {
 
     private static final int CLOSE_MS = 1_000;
 
+    private final int phone;
     /** 우분투의 포트 */
     final int guest;
     /** 바깥에서도 받는다 */
@@ -31,15 +34,17 @@ final class Door implements Closeable {
      * @param guest   우분투의 포트
      * @param outside 바깥에서도 받을지. 거짓이면 {@code 127.0.0.1} 에서만 듣는다
      * @param to      받은 연결을 넘길 곳. 바로 돌아와야 한다
-     * @throws IOException 이미 쓰는 포트
+     * @throws IOException 이미 쓰는 포트이거나, 폰의 무선 디버깅이 쓰던 번호
      */
     Door(int phone, int guest, boolean outside, Consumer<Socket> to) throws IOException {
+        this.phone = phone;
         this.guest = guest;
         this.outside = outside;
         server = new ServerSocket();
         try {
             server.setReuseAddress(true);   // 막 닫은 문의 연결이 남아 있어도 다시 연다
             server.bind(outside ? new InetSocketAddress(phone) : new InetSocketAddress(InetAddress.getByAddress(new byte[] {127, 0, 0, 1}), phone));
+            if (!OwnPorts.INSTANCE.open(phone)) throw new IOException("무선 디버깅이 쓰던 번호: " + phone);
         } catch (IOException e) {
             server.close();
             throw e;
@@ -74,6 +79,8 @@ final class Door implements Closeable {
             Thread.currentThread().interrupt();
         } catch (IOException e) {
             Log.w(PhonePorts.TAG, "포트를 닫지 못함", e);
+        } finally {
+            OwnPorts.INSTANCE.close(phone);
         }
     }
 }

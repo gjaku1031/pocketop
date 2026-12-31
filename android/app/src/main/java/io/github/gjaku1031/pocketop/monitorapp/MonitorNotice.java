@@ -45,6 +45,8 @@ public final class MonitorNotice {
         public boolean desktopUp;
         /** 컴포지터가 다시 띄우기를 그만뒀다 (잇달아 끝남) */
         public boolean gaveUp;
+        /** 그만둔 까닭이 이 폰에서 켜져 있는 다른 Pocketop 이다 */
+        public boolean otherApp;
         /** 떠 있던 데스크탑이 스스로 끝났다: 열려 있던 프로그램이 닫혔다 */
         public boolean lost;
         /** 띄우기 시작한 뒤 흐른 시간 (ms) */
@@ -83,6 +85,8 @@ public final class MonitorNotice {
         if (s.noUbuntu) return new MonitorNotice(Kind.NO_UBUNTU, Texts.get(R.string.notice_no_ubuntu), Texts.get(UBUNTU_HINT));
         if (s.ubuntuInterrupted) return new MonitorNotice(Kind.NO_UBUNTU, Texts.get(R.string.notice_interrupted), Texts.get(UBUNTU_HINT));
         if (!s.desktopInstalled) return new MonitorNotice(Kind.NO_DESKTOP, Texts.get(R.string.notice_no_desktop), Texts.get(DESKTOP_HINT));
+        if (!s.desktopUp && s.otherApp)
+            return new MonitorNotice(Kind.FAILED, Texts.get(R.string.notice_other_app), Texts.get(R.string.notice_other_app_hint), Texts.get(R.string.notice_other_app));
         if (!s.desktopUp && (s.gaveUp || s.startingMs > STARTING_LIMIT_MS))
             return new MonitorNotice(Kind.FAILED, Texts.get(s.gaveUp ? R.string.notice_stopped : R.string.notice_failed),
                     (s.lost ? Texts.get(LOST_HINT) + "\n" : "") + Texts.get(s.gaveUp ? FAILED_CRASH_HINT : FAILED_SLOW_HINT),

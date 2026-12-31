@@ -1,0 +1,16 @@
+# 처음 받는 우분투. build.sh 가 initrd 의 /etc/pocketop/source 로 담고 init 이 읽는다.
+# 지금 판(guest/GuestManifest 의 BASE)과 같은 파일이다. 올릴 때는 tools/rootfs/verify-base.sh 로 서명을 확인한다.
+BASE_DIR=http://cdimage.ubuntu.com/ubuntu-base/releases/26.04/release
+BASE_FILE=ubuntu-base-26.04.1-base-arm64.tar.gz
+BASE_SHA256=5a1906794ced63a71a8119c3f211ef5f0bbe0a243001b4bbd41fdf80c5b219fd
+BASE_SIZE=35092106
+# 위 파일이 없어졌을 때 SHA256SUMS 에서 고를 이름과, 그 목록에 서명하는 열쇠
+# (Ubuntu CD Image Automatic Signing Key. ubuntu-keyring 꾸러미의 ubuntu-archive-keyring.gpg 에 있다)
+BASE_PATTERN='ubuntu-base-26\.04(\.[0-9]+)?-base-arm64\.tar\.gz'
+BASE_SIGNER=843938DF228D22F7B3742BC0D94AA3F0EFE21092
+# 폰의 시계가 온 것으로 보는 때(이 파일을 고친 날). 이보다 앞이면 아직 오지 않은 것이다: 커널에 시계가 없어 1970년에서 시작한다
+CLOCK_MIN=2026-12-30
+# 처음 깔 때 받는 양과 디스크에 있어야 하는 자리(MB). 앱이 받기 전에 묻는 데 쓴다. test/run.py 가 잰 값과 견준다.
+# 2026-12-31 에 잰 값: 받은 것 654, 깔린 뒤 2241. 까는 동안에는 받은 꾸러미 553 이 함께 있다
+DOWNLOAD_MB=700
+DISK_MB=3000

@@ -209,7 +209,8 @@ public final class WaylandCompositor {
         return s == null ? new byte[0] : s.getBytes(java.nio.charset.StandardCharsets.UTF_8);
     }
 
-    public static void setClipboardText(String text) { nativeSetClipboardText(utf8(text)); }
+    // Pocketop: secret = 폰에서 비밀로 표시된 글. 데스크탑에도 비밀로 표시해 내놓는다
+    public static void setClipboardText(String text, boolean secret) { nativeSetClipboardText(utf8(text), secret); }
 
     public static void textInputCommit(String text) { if (text != null && !text.isEmpty()) nativeTextInputCommit(utf8(text)); }
 
@@ -217,7 +218,7 @@ public final class WaylandCompositor {
 
     public static void textInputDelete(int before, int after) { nativeTextInputDelete(before, after); }
 
-    private static native void nativeSetClipboardText(byte[] utf8);
+    private static native void nativeSetClipboardText(byte[] utf8, boolean secret);
     private static native void nativeTextInputCommit(byte[] utf8);
     private static native void nativeTextInputPreedit(byte[] utf8, int cursorBegin, int cursorEnd);
     private static native void nativeTextInputDelete(int before, int after);

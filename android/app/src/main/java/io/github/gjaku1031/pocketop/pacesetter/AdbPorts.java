@@ -105,7 +105,7 @@ final class AdbPorts implements PhoneLink.Ports {
             ServiceSearch.Result r;
             try (Browser browser = new Browser(type)) {
                 r = ServiceSearch.search(browser, limitMs, SystemClock::elapsedRealtime, s -> {
-                    boolean own = isOwn(s.host()), live = own && (!type.equals(CONNECT) || answers(s.port()));
+                    boolean own = isOwn(s.host()), live = own && (type.equals(CONNECT) ? answers(s.port()) : OwnPorts.INSTANCE.adbd(s.port()));
                     seen.add(io.github.gjaku1031.pocketop.log.Masked.of(s.name()) + " → " + s.host() + ":" + s.port() + (live ? " (이 폰)" : own ? " (이 폰, 답이 없음)" : s.host() == null ? " (주소를 못 풂)" : " (다른 기기, 건너뜀)"));
                     return live;
                 });

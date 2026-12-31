@@ -2,8 +2,10 @@
 # 폰의 네트워크가 바뀐 뒤 앱이 부른다 (net/AndroidPorts). 게이트웨이(폰)가 답하지 않으면 주소를 새로 받는다.
 # 안드로이드는 새로 붙은 와이파이의 주소가 가상 머신에 준 것과 겹치면 가상 머신의 네트워크를 다른 주소로 다시 만든다. 가상 머신에는 선이 뽑혔다
 # 꽂힌 것이 보이지 않아, 그냥 두면 받아 둔 주소의 기한(한 시간)이 될 때까지 인터넷이 끊긴다. 답하면 아무것도 하지 않는다: 이어진 연결이 끊기지 않게.
+# 방화벽이 사라졌으면 다시 세운다.
 # usage: pocketop-net-check     root 로. 고친 것이 있을 때만 한 줄 찍는다
 set -eu
+"$(dirname "$0")/pocketop-firewall-check" || echo "firewall: not up"
 for d in /sys/class/net/en* /sys/class/net/eth*; do
     [ -e "$d" ] || continue
     dev=${d##*/}

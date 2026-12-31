@@ -35,6 +35,8 @@ import java.util.concurrent.TimeoutException;
 final class AndroidOutgoing implements Outgoing.Phone {
     /** 걸어 둘 빈 연결. 브라우저는 페이지 하나에 이만큼을 한꺼번에 연다 */
     private static final int SPARE = 16;
+    /** 앱이 한꺼번에 대신 여는 것. 하나마다 스레드가 둘이다. UDP 의 짝(256)을 넣은 수 */
+    private static final int MOST = 768;
     /** 안드로이드의 해석기는 이름 서버마다 5초를 기다린다 */
     private static final int DNS_S = 11;
     private static final long RETRY_MS = 3_000, RETRY_MOST_MS = 30_000;
@@ -66,7 +68,7 @@ final class AndroidOutgoing implements Outgoing.Phone {
     AndroidOutgoing(Context app, VmClient machine) {
         networks = app.getSystemService(ConnectivityManager.class);
         relay = new Relay(machine::dial);
-        calls = new RelayCalls(machine::dial, Map.of(Outgoing.NAME, outgoing), SPARE, true);
+        calls = new RelayCalls(machine::dial, Map.of(Outgoing.NAME, outgoing), SPARE, MOST, true);
         HandlerThread t = new HandlerThread("pocketop-way");
         t.start();
         h = new Handler(t.getLooper());

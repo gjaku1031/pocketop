@@ -16,6 +16,8 @@ import zipfile
 # vm/out 의 자리 → APK 의 자리. guest/ 의 것은 initrd 에 담기므로 여기서 보지 않는다
 PLACES = {
     "assets/vm/Image": "assets/vm/Image",
+    "assets/vm/initrd": "assets/vm/initrd",
+    "assets/vm/system.json": "assets/vm/system.json",
     "jniLibs/arm64-v8a/libpocketop_venus.so": "lib/arm64-v8a/libpocketop_venus.so",
 }
 
@@ -63,4 +65,4 @@ if __name__ == "__main__":
     elif wrong := check(sys.argv[1], sys.argv[2]):
         sys.exit("\n".join("::error::" + w for w in wrong))
     else:
-        print("avf-vm-check: APK 의 커널과 렌더러가 지은 것과 같음")
+        print("avf-vm-check: APK 의 커널, initrd, 렌더러가 지은 것과 같음")

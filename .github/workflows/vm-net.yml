@@ -1,4 +1,4 @@
-# avf 판에서 우분투의 포트를 폰에서 여는 것을 진짜 relay 와 sshd 로 시험한다 (vm/session/net/README.md). 1분쯤 걸리고 이 폴더들이 바뀔 때만 돌면 된다.
+# avf 판에서 우분투의 포트를 폰에서 여는 것을 진짜 relay 와 sshd 로 시험한다 (vm/session/net/README.md). 2분쯤 걸리고 이 폴더들이 바뀔 때만 돌면 된다.
 name: vm-net
 
 permissions:
@@ -11,6 +11,8 @@ on:
       - 'vm/relay/**'
       - 'android/app/src/avf/java/io/github/gjaku1031/pocketop/net/**'
       - 'android/app/src/avf/java/io/github/gjaku1031/pocketop/relay/**'
+      - 'android/app/src/main/java/io/github/gjaku1031/pocketop/pacesetter/*Ports.java'
+      - 'android/app/src/main/java/io/github/gjaku1031/pocketop/pacesetter/LocalAdbd.java'
       - '.github/workflows/vm-net.yml'
   push:
     branches: [avf, main]
@@ -35,7 +37,7 @@ jobs:
           cache: false # 바깥 모듈이 없다
 
       - name: shellcheck
-        run: shellcheck vm/session/net/test/*.sh vm/session/net/payload/bin/pocketop-net-check
+        run: shellcheck vm/session/net/test/*.sh vm/session/net/payload/bin/*
 
       - name: 폰의 localhost, 밖에서 ssh, 다시 붙기, 방화벽
         run: vm/session/net/test/run.sh

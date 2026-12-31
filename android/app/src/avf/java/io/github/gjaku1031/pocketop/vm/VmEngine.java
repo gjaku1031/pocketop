@@ -94,6 +94,8 @@ final class VmEngine {
         long disk = 10_000;
         /** 끊은 뒤 멈췄다는 말까지. 지나면 멈춘 것을 보지 못했다고 하고 다시 끊는다 */
         long killed = 5000;
+        /** 폰이 꺼질 때 우분투의 서비스가 끝나기를 기다리는 동안. 안드로이드는 폰을 끄기 전에 앱을 10초까지만 기다린다 */
+        long phoneOff = 5000;
     }
 
     private final VmFiles files;
@@ -120,6 +122,12 @@ final class VmEngine {
     private Wish again;
     /** 켜라는 말을 거절하는 중 ({@link #hold}) */
     private boolean held;
+    /** 앞에 돌던 것이 제대로 꺼지지 못한 까닭 */
+    private VmWhy before;
+    /** {@link VmFiles#lessMb} */
+    private int lessMb;
+    /** 폰이 꺼진다: 이때까지 꺼지지 않은 우분투는 서비스를 기다리지 않게 한다. 아니면 0 */
+    private long hurryAt;
 
     VmEngine(VmFiles files, VmLog log, VmPhone phone, Hypervisor hypervisor, Times times, String appVersion, Runnable changed, Linked linked) {
         this.files = files;
@@ -130,8 +138,20 @@ final class VmEngine {
         this.appVersion = appVersion;
         this.changed = changed;
         this.linked = linked;
-        boolean cut = files.markedOn();
-        why = cut ? VmWhy.of(VmWhy.Kind.ABRUPT) : files.lastCut();
+        if (!files.markedOn()) {
+            why = files.lastCut();
+        } else if (files.rebooted(phone.boots(), phone.upMs())) {
+            why = VmWhy.of(VmWhy.Kind.PHONE_OFF);
+            try {
+                files.markRebooted(MIN_MB);
+            } catch (IOException e) {
+                Log.w(TAG, "폰이 다시 켜진 것을 적지 못함", e);
+            }
+        } else {
+            why = VmWhy.of(VmWhy.Kind.ABRUPT);
+        }
+        before = why;
+        lessMb = files.lessMb();
         state = ended(why);
     }
 
@@ -139,9 +159,10 @@ final class VmEngine {
      * 켜라는 말.
      *
      * @param memMb  메모리 (MB)
+     * @param chosen 메모리를 사람이 골랐다
      * @param permit 디스크를 만들어도 된다는 허락. 설치가 아니면 null 이고, 그러면 다 깔린 우분투만 켜고 디스크를 바꾸는 코드에 닿지 않는다
      */
-    private record Wish(int memMb, VmDisks.Permit permit) { }
+    private record Wish(int memMb, boolean chosen, VmDisks.Permit permit) { }
 
     /** @return 이 까닭으로 멈춘 것이 꺼진 것인지 죽은 것인지 */
     private static State ended(VmWhy why) {
@@ -207,6 +228,7 @@ final class VmEngine {
             if (!SHOWN.contains(name)) return;
             synchronized (VmEngine.this) {
                 if (event.toString().equals(run.events.put(name, event.toString()))) return;
+                if (name.equals("boot")) sayDisk(event);
                 changed.run();
             }
         }
@@ -228,7 +250,28 @@ final class VmEngine {
     synchronized VmStatus status() {
         VmSpec s = run == null ? null : run.spec;
         return new VmStatus(state, why, s == null ? 0 : s.memMb(), s == null ? 0 : s.cpus(), s != null && s.network(),
-                run != null && run.control != null, phone.limitMb(), runs, ubuntu());
+                run != null && run.control != null, phone.limitMb(), runs, ubuntu(), before, lessMb, disk());
+    }
+
+    private VmStatus.Disk disk() {
+        String boot = run == null ? null : run.events.get("boot");
+        if (boot == null) return VmStatus.Disk.FINE;
+        try {
+            JSONObject o = new JSONObject(boot);
+            return switch (o.optString("state")) {
+                case "checking", "repairing" -> VmStatus.Disk.CHECKING;
+                case "failed" -> VmStatus.Disk.BROKEN;
+                default -> "repaired".equals(o.optString("system")) || "repaired".equals(o.optString("home")) ? VmStatus.Disk.REPAIRED : VmStatus.Disk.FINE;
+            };
+        } catch (JSONException e) {
+            return VmStatus.Disk.FINE;
+        }
+    }
+
+    private void sayDisk(JSONObject boot) {
+        StringBuilder b = new StringBuilder("disk check:");
+        for (String k : new String[] {"state", "disk", "system", "home", "error"}) if (boot.has(k)) b.append(' ').append(k).append('=').append(boot.optString(k));
+        log.say(b.toString());
     }
 
     private Ubuntu ubuntu() {
@@ -258,18 +301,21 @@ final class VmEngine {
     /**
      * 켠다. 이미 켜져 있거나 켜는 중이면 아무 일 없고, 끄는 중이면 다 꺼진 뒤에 켠다. 안 되면 상태와 까닭으로 알린다.
      *
-     * @param memMb 메모리 (MB). 0 이면 {@link #DEFAULT_MB}
+     * @param memMb 메모리 (MB). 0 이면 {@link #usualMb}
      */
-    void start(int memMb) { start(new Wish(memMb == 0 ? DEFAULT_MB : memMb, null)); }
+    synchronized void start(int memMb) { start(new Wish(memMb == 0 ? usualMb() : memMb, memMb != 0, null)); }
+
+    /** 고르지 않았을 때의 크기. 도는 중에 폰이 잇달아 다시 켜졌으면 줄여 둔 것이다 */
+    private int usualMb() { return lessMb == 0 ? DEFAULT_MB : Math.min(DEFAULT_MB, lessMb); }
 
     /**
      * 우분투를 깔려고 켠다. {@link #start(int)} 와 같되, 켜기 바로 전에 허락받은 디스크를 만든다. 이미 켜져 있으면 허락은 쓰이지 않는다.
      *
      * @param p 이 설치의 허락
      */
-    void install(VmDisks.Permit p) { start(new Wish(DEFAULT_MB, p)); }
+    synchronized void install(VmDisks.Permit p) { start(new Wish(usualMb(), false, p)); }
 
-    private synchronized void start(Wish w) {
+    private void start(Wish w) {
         if (state == State.STOPPING) {
             if (again == null || w.permit != null) again = w;   // 기다리는 설치를 보통의 켜기가 밀어내지 않는다
         } else if (state == State.OFF || state == State.DIED) begin(w);
@@ -277,6 +323,7 @@ final class VmEngine {
 
     private void begin(Wish w) {
         stopAsked = forceAsked = false;
+        hurryAt = 0;
         again = null;
         runs++;
         VmWhy no = held ? VmWhy.of(VmWhy.Kind.UPDATING) : w.permit == null && !files.installed() ? VmWhy.of(VmWhy.Kind.UNFINISHED) : null;
@@ -314,6 +361,22 @@ final class VmEngine {
         notifyAll();
     }
 
+    /**
+     * 폰이 꺼지거나 다시 켜진다. 우분투를 끄되 {@link Times#phoneOff} 안에 꺼지지 않으면 서비스를 기다리지 말고 디스크만 맞추게 한다. 기다리지 않고
+     * 돌아온다.
+     */
+    synchronized void phoneOff() {
+        if (state == State.OFF || state == State.DIED) return;
+        try {
+            files.markPhoneOff();
+        } catch (IOException e) {
+            Log.w(TAG, "폰이 꺼지는 것을 적지 못함", e);
+        }
+        log.say("the phone is turning off");
+        hurryAt = now() + times.phoneOff;
+        stop(false);
+    }
+
     private synchronized Hypervisor.Machine machine() throws IOException {
         if (run == null || run.machine == null || run.stopped) throw new IOException("the virtual machine is not running");
         return run.machine;
@@ -340,13 +403,14 @@ final class VmEngine {
         State end;
         VmWhy because;
         try {
-            Run r = launch(prepare(w.memMb), w.permit);
+            Run r = launch(prepare(w.memMb), w);
             if (r == null) {
                 end = State.OFF;
                 because = null;
             } else {
                 because = untilStopped(r);
                 synchronized (this) {
+                    before = because != null && because.kind().cut ? because : null;
                     end = stopAsked ? State.OFF : ended(because);
                 }
             }
@@ -379,6 +443,7 @@ final class VmEngine {
         if (memMb < MIN_MB || memMb > limit) throw VmWhy.of(VmWhy.Kind.SIZE, memMb, MIN_MB, limit).refused();
         List<String> missing = files.missing();
         if (!missing.isEmpty()) throw VmWhy.of(VmWhy.Kind.MISSING, String.join(", ", missing)).refused();
+        if (files.crashingAgain(phone.upMs())) throw VmWhy.of(VmWhy.Kind.CRASHING, VmFiles.AGAIN_WINDOW_MS / 60_000).refused();
         long free = phone.freeMb(files.dir());
         if (free < STORAGE_MB) throw VmWhy.of(VmWhy.Kind.STORAGE, free, STORAGE_MB).refused();
         files.unpack();
@@ -391,9 +456,7 @@ final class VmEngine {
      * @param over 도는 것이 없다고 이미 들었다. 디스크를 물어볼 수 없는 폰이면 그 말을 믿는다
      */
     private void waitForDisks(boolean over) throws IOException {
-        int then = files.markedBoot(), boots = phone.boots();
-        // 폰이 다시 켜졌다: 앞의 것은 남아 있을 수 없다. 횟수를 읽지 못하는 폰이면 켜진 뒤 흐른 시간이 줄어든 것으로 안다
-        if (then >= 0 && boots >= 0 && then != boots || phone.upMs() < files.markedUp()) return;
+        if (files.rebooted(phone.boots(), phone.upMs())) return;
         long by = now() + times.disk;
         for (File disk : files.disks()) {
             if (!disk.exists()) continue;   // 설치가 아직 만들지 않았다
@@ -409,11 +472,13 @@ final class VmEngine {
     }
 
     /** @return 켜진 것. 켜기 전에 끄라고 했으면 null */
-    private Run launch(VmSpec spec, VmDisks.Permit permit) throws IOException {
+    private Run launch(VmSpec spec, Wish w) throws IOException {
         log.begin();
+        VmWhy cut = before;
+        if (cut != null) log.say("the last run did not shut down properly: " + cut);
         Run r;
         try {
-            r = boot(spec, false, permit);
+            r = boot(spec, false, w.chosen, w.permit);
         } catch (VmWhy.Refused e) {
             throw e;
         } catch (IOException e) {
@@ -421,7 +486,7 @@ final class VmEngine {
             Log.w(TAG, "네트워크를 달고 켜지 못해 없이 켬", e);
             log.say("could not start with a network, trying without: " + e);
             try {
-                r = boot(spec.offline(), true, null);   // 디스크는 앞에서 이미 만들었다
+                r = boot(spec.offline(), true, w.chosen, null);   // 디스크는 앞에서 이미 만들었다
             } catch (IOException | RuntimeException failed) {
                 forget();
                 throw failed;
@@ -443,17 +508,18 @@ final class VmEngine {
 
     /** 도는 것이 없다고 들은 채 끝났다: 디스크를 쥔 것이 없으면 켰다는 표시를 지운다 */
     private void forget() throws IOException {
-        if (files.disks().stream().noneMatch(d -> phone.held(d) == VmPhone.Held.YES)) files.markOff(null);
+        if (files.disks().stream().noneMatch(d -> phone.held(d) == VmPhone.Held.YES)) files.unmark();
     }
 
     /**
      * 켠다. {@link Hypervisor#start} 를 부르는 곳은 여기 하나다. 앞의 것이 멈춘 것을 보지 못했으면 디스크를 놓은 것을 본 뒤에만 켠다.
      *
      * @param over   {@link #waitForDisks}
+     * @param chosen {@link Wish#chosen}
      * @param permit 디스크를 만들 허락. 만들지 않으면 null
      * @return 켜진 것. 켜기 전에 끄라고 했으면 null 이고 표시는 있던 대로다
      */
-    private Run boot(VmSpec spec, boolean over, VmDisks.Permit permit) throws IOException {
+    private Run boot(VmSpec spec, boolean over, boolean chosen, VmDisks.Permit permit) throws IOException {
         if (files.markedOn()) waitForDisks(over);
         long available = phone.availableMb();
         if (available < spec.memMb() + SPARE_MB) throw VmWhy.of(VmWhy.Kind.MEMORY, available, spec.memMb() + SPARE_MB).refused();
@@ -468,7 +534,10 @@ final class VmEngine {
         } catch (IOException e) {
             throw new VmWhy.Refused(VmWhy.of(VmWhy.Kind.DISK_NEW), e);   // 네트워크 탓이 아니다: 네트워크 없이 다시 켜 볼 일이 아니다
         }
-        files.markOn(spec.memMb(), phone.boots(), phone.upMs());
+        files.markOn(spec.memMb(), chosen, !over, phone.boots(), phone.upMs());
+        if (chosen) synchronized (this) {
+            lessMb = 0;
+        }
         Run r = new Run(spec);
         try {
             r.machine = hypervisor.start(spec, r);
@@ -660,6 +729,10 @@ final class VmEngine {
                     log.say("the phone switched to a metered network while installing, powering off");
                     set(State.STOPPING, VmWhy.of(VmWhy.Kind.METERED));
                     notifyAll();
+                }
+                if (hurryAt != 0 && now() > hurryAt && r.powerOffSent && r.control != null) {
+                    hurryAt = 0;
+                    hurry(r.control.wire);
                 }
                 // 폰의 시각을 바꿨거나, 폰이 자는 동안 우분투의 시계가 서 있었다. 방송을 듣지 않고 여기서 보면 둘을 한꺼번에 안다
                 if (r.control != null && !r.clocking && (r.clockDue || Math.abs(phone.clock() - r.clock) > CLOCK_MS)) {

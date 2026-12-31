@@ -14,6 +14,7 @@ static struct source *g_src;
 static struct reader *g_reader;
 static char *g_host_text, *g_last_guest_text;
 static size_t g_host_len, g_last_guest_len;
+static int g_host_secret;
 static int broadcasts, cancelled;
 static void source_send_cancelled(struct source *s) { cancelled++; }
 static void reader_discard(struct reader *r) { g_reader = NULL; }
@@ -22,7 +23,7 @@ static void droiddeck_log(const char *tag, const char *fmt, ...) { }
 
 #include "clipboard_host_text.inc"
 
-static void phone(const char *t) { clipboard_host_text(strdup(t), strlen(t)); }
+static void phone(const char *t) { clipboard_host_text(strdup(t), strlen(t), 0); }
 
 /* set_selection 과 reader_finish 가 남기는 것: 데스크탑의 프로그램이 t 를 복사했다 */
 static struct source desktop_source;

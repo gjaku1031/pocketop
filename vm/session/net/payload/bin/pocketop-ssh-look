@@ -1,0 +1,67 @@
+#!/bin/sh
+# 이 포트의 SSH 서버가 어떻게 로그인을 받는지 본다. 앱이 밖에 열어도 되는지 정할 때 부른다 (net/SshCheck).
+# 설정 파일을 읽지 않고 아무 자격 없이 로그인해 본다: 도는 서버가 지금 파일의 설정으로 떴는지 알 수 없다. 사람마다 다를 수 있으므로(sshd_config 의
+# Match) ubuntu 와, 비밀번호가 있거나 빈 계정마다 해 본다.
+# usage: pocketop-ssh-look <port> <127.0.0.1|::1>     root 로. 한 낱말을 찍는다
+#   KEY          키로만
+#   PASSWORD     비밀번호로도 되는 계정이 있다
+#   NONE         묻지 않고 들이는 계정이 있다
+#   NO_FIREWALL  우분투의 방화벽이 없다. 서버는 보지 않았다
+#   UNKNOWN      알아내지 못했다. 이 우분투의 OpenSSH 서버가 아닐 때도 그렇다: 컨테이너의 계정은 여기서 볼 수 없다
+set -eu
+port=$1 host=$2
+most=20   # 계정이 이보다 많으면 다 보지 못한다
+answer() { echo "$1"; exit 0; }
+
+"$(dirname "$0")/pocketop-firewall-check" || answer NO_FIREWALL
+
+shadow=$(stat -Lc %d:%i /etc/shadow)
+ours() {   # <듣는 소켓을 쥔 프로세스>: root 로 도는 이 우분투의 sshd 인가
+    [ "$(stat -c %u "/proc/$1" 2> /dev/null)" = 0 ] || return 1
+    case $(readlink "/proc/$1/exe") in /usr/sbin/sshd | "/usr/sbin/sshd (deleted)") ;; *) return 1 ;; esac
+    [ "$(stat -Lc %d:%i "/proc/$1/root/etc/shadow" 2> /dev/null)" = "$shadow" ]
+}
+listeners=$(ss -Hltnp "sport = :$port")
+[ -n "$listeners" ] || answer UNKNOWN
+while read -r line; do
+    found=
+    # ssh.socket 으로 뜬 것은 systemd 와 sshd 가 함께 쥔다
+    for pid in $(printf '%s\n' "$line" | grep -o 'pid=[0-9]*' | cut -d= -f2); do ours "$pid" && found=1; done
+    [ -n "$found" ] || answer UNKNOWN
+done << END
+$listeners
+END
+
+users=$(getent shadow | awk -F: '$1 != "ubuntu" && $2 !~ /^[!*]/ { print $1 }')
+# shellcheck disable=SC2086 # 이름마다 한 낱말
+set -- ubuntu $users
+[ $# -le $most ] || answer UNKNOWN
+# sshd 는 로그인하지 않고 끊는 주소를 한동안 막는다 (PerSourcePenalties). 볼 때마다 다른 주소로 붙는다
+from=
+[ "$host" = ::1 ] || from="-b 127.$(shuf -i 1-254 -n 1).$(shuf -i 0-255 -n 1).$(shuf -i 1-254 -n 1)"
+got=KEY
+for user; do
+    for try in 1 2 3; do
+        code=0
+        # shellcheck disable=SC2086 # 선택 둘
+        said=$(LC_ALL=C timeout -k 1 10 ssh -F none $from -o BatchMode=yes -o PreferredAuthentications=none -o StrictHostKeyChecking=no \
+            -o UserKnownHostsFile=/dev/null -o GlobalKnownHostsFile=/dev/null -o LogLevel=ERROR -o ConnectTimeout=5 -p "$port" -l "$user" "$host" true \
+            2>&1 < /dev/null) || code=$?
+        case $code in
+            255) ;;
+            12[4-7] | 137) answer UNKNOWN ;;   # timeout 과 셸의 것
+            *) answer NONE ;;                   # 들어갔다. 끝 코드는 그 계정의 셸이 낸 것이다
+        esac
+        case $said in
+            # 비밀번호를 묻는 PAM 은 keyboard-interactive 로 온다
+            *"Permission denied ("*password* | *"Permission denied ("*keyboard-interactive*) got=PASSWORD ;;
+            *"Permission denied ("*) ;;
+            # 로그인하지 않은 연결이 많으면 sshd 가 새 연결을 말없이 끊기도 한다 (MaxStartups)
+            *)
+                [ $try -lt 3 ] || answer UNKNOWN
+                continue ;;
+        esac
+        break
+    done
+done
+answer $got

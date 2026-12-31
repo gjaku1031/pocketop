@@ -1,0 +1,2 @@
+# 앱과 나눠 쓰는 창은 커널 모듈만 만진다
+KERNEL=="pocketop-window", MODE="0600"

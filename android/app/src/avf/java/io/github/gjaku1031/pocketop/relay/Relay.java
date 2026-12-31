@@ -84,21 +84,22 @@ public final class Relay {
      * @throws RelayException 듣는 것이 없음
      * @throws IOException    게스트에 붙지 못함
      */
-    public RelayLink tcpFramed(int port) throws IOException { return tcpFramed(port, null); }
+    public RelayLink tcpFramed(int port) throws IOException { return tcpFramed(port, null, null); }
 
     /**
-     * {@link #tcpFramed(int)} 과 같되, 받는 프로그램에 보일 주소를 고른다. 밖에서 온 연결이 모두 {@code 127.0.0.1} 로 보이면 sshd 는 비밀번호를
+     * {@link #tcpFramed(int)} 과 같되, 어느 주소에 붙을지와 받는 프로그램에 보일 주소를 고른다. 밖에서 온 연결이 모두 {@code 127.0.0.1} 로 보이면 sshd 는 비밀번호를
      * 틀린 기계 하나 때문에 모두를 한동안 막는다.
      *
      * @param port TCP 포트
+     * @param host 붙을 주소. null 이면 {@code 127.0.0.1}, 안 되면 {@code ::1}
      * @param from {@code 127.0.0.0/8} 의 주소. null 이면 {@code 127.0.0.1}. IPv6 로만 받는 프로그램에는 쓰이지 않는다
      * @return 이어진 연결
      * @throws RelayException 듣는 것이 없음
      * @throws IOException    게스트에 붙지 못함
      */
-    public RelayLink tcpFramed(int port, String from) throws IOException {
+    public RelayLink tcpFramed(int port, String host, String from) throws IOException {
         RelayLink link = dialer.dial(OPEN);
-        ask(link, Lines.object("open", "tcp", "port", port, "from", from, "framed", true));
+        ask(link, Lines.object("open", "tcp", "port", port, "host", host, "from", from, "framed", true));
         return new FramedLink(link);
     }
 

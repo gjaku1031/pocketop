@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log"
 	"net"
@@ -9,6 +10,7 @@ import (
 	"path/filepath"
 	"strings"
 	"syscall"
+	"time"
 	"unsafe"
 )
 
@@ -43,14 +45,20 @@ func peerCred(c *net.UnixConn) (ucred, error) {
 func (r *relay) serveLocal(l net.Listener) {
 	for {
 		g, err := l.Accept()
-		if err != nil {
-			log.Printf("relay.sock: %v", err)
+		if errors.Is(err, net.ErrClosed) {
 			return
+		}
+		if err != nil {
+			// fd 가 모자란 것. 여기서 그만두면 스크립트들은 받는 이 없는 소켓에 붙어 기다린다
+			log.Printf("relay.sock: %v", err)
+			time.Sleep(100 * time.Millisecond)
+			continue
 		}
 		go func() {
 			c := newConn(g.(stream))
 			defer c.Close()
-			if cred, err := peerCred(g.(*net.UnixConn)); err != nil || !r.allowed(cred.Uid) {
+			cred, err := peerCred(g.(*net.UnixConn))
+			if err != nil || !r.allowed(cred.Uid) {
 				c.writeLine(failure(0, failf("denied", "uid %d", cred.Uid)))
 				return
 			}
@@ -59,7 +67,7 @@ func (r *relay) serveLocal(l net.Listener) {
 				if err != nil {
 					return
 				}
-				if err := r.events.publish(line); err != nil {
+				if err := r.events.publish(line, cred.Uid); err != nil {
 					c.writeLine(failure(0, err))
 				} else {
 					c.writeLine(okLine{true})
@@ -68,6 +76,9 @@ func (r *relay) serveLocal(l net.Listener) {
 		}()
 	}
 }
+
+// eventWait 는 스크립트가 relay 를 기다리는 한도다. relay 가 멎었다고 부팅과 설치까지 멎으면 안 된다: 못 알린 사건은 못 알린 채로 둔다.
+var eventWait = 5 * time.Second
 
 // sendEvent 는 명령 `pocketop-relay event <이름> [칸=값 …]` 이다. 값은 JSON 으로 읽히면 그 형으로, 아니면 글로 보낸다.
 func sendEvent(dir string, args []string) error {
@@ -86,10 +97,11 @@ func sendEvent(dir string, args []string) error {
 		}
 	}
 	fields["event"] = args[0]
-	g, err := net.Dial("unix", filepath.Join(dir, localSocket+".sock"))
+	g, err := net.DialTimeout("unix", filepath.Join(dir, localSocket+".sock"), eventWait)
 	if err != nil {
 		return err
 	}
+	g.SetDeadline(time.Now().Add(eventWait))
 	c := newConn(g.(stream))
 	defer c.Close()
 	if err := c.writeLine(fields); err != nil {

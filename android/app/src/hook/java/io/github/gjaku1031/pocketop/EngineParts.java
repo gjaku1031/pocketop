@@ -49,6 +49,15 @@ final class EngineParts {
     }
 
     /**
+     * 설정 '화면 꺼져도 세션 유지' 를 지킬 쪽에 전한다. 메인 스레드.
+     *
+     * @param app     앱
+     * @param setting 설정이 켜져 있는지
+     * @return 앱의 서비스가 깨워 둘지. 우분투가 이 앱 안에서 돌므로 설정 그대로다
+     */
+    static boolean keepAwake(Context app, boolean setting) { return setting; }
+
+    /**
      * 앞 프로세스가 하다 죽은 일을 다 이은 뒤. 뒷 스레드.
      *
      * @param app 앱

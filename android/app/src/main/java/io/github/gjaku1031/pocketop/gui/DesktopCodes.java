@@ -25,6 +25,8 @@ public final class DesktopCodes {
      * 잇달아 끝나 그만 띄움 ({@link DesktopRestarts}). 모니터 안내(MonitorNotice)가 읽는다
      */
     public static final int DESKTOP_UP = 1, DESKTOP_STARTING = 0, DESKTOP_GAVE_UP = 2;
+    /** 지금 판의 Pocketop 이 이 폰에서 켜져 있어 띄우지 않았다 (avf 판만 보낸다) */
+    public static final int DESKTOP_OTHER_APP = 3;
 
     private DesktopCodes() { }
 }

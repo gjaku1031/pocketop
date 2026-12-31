@@ -33,6 +33,8 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.TimeUnit;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
 /** {@link PhonePorts} 의 폰 쪽: 우분투의 포트를 듣고, 바깥에 연 동안 알림을 두고, 폰의 네트워크가 바뀌면 우분투의 것을 살핀다 */
@@ -41,14 +43,22 @@ public final class AndroidPorts implements PhonePorts.Phone {
     public static final String TAG = PhonePorts.TAG;
     /** 알림의 '닫기' 가 보내는 동작 */
     public static final String ACTION_CLOSE = "io.github.gjaku1031.pocketop.PORT_CLOSE";
+    /** 위험해져 닫았다는 알림의 '다시 열기' 가 보내는 동작. {@link #GUEST} 와 {@link #PHONE} 을 싣는다 */
+    public static final String ACTION_ALLOW = "io.github.gjaku1031.pocketop.PORT_ALLOW";
+    /** 우분투의 포트 */
+    public static final String GUEST = "guest";
+    /** 폰의 포트 */
+    public static final String PHONE = "phone";
     /** 알림을 밀어 지우면 오는 동작 */
     public static final String ACTION_SWIPED = "io.github.gjaku1031.pocketop.PORT_NOTICE_SWIPED";
     private static final String CHANNEL = "pocketop-ports";
-    private static final int NOTICE = 0x7e50;
+    private static final int NOTICE = 0x7e50, NOTICE_SHUT = 0x7e51;
     private static final String KEPT = "outside";
     private static final long RETRY_MS = 10_000;
     /** 네트워크가 바뀐 뒤 우분투의 것을 살피는 때 (ms). 안드로이드가 가상 머신의 네트워크를 새로 만드는 데 몇 초가 걸릴 수 있다 */
     private static final int[] LOOK_MS = {3_000, 20_000};
+    /** 살피기의 한도 (초). 넘으면 우분투가 답하지 않는 것이라 다음 번에 다시 본다 */
+    private static final int LOOK_S = 60;
 
     private static PhonePorts ports;
     private static AndroidOutgoing outgoing;
@@ -74,7 +84,7 @@ public final class AndroidPorts implements PhonePorts.Phone {
     public static synchronized PhonePorts start(Context c) {
         if (ports != null) return ports;
         AndroidPorts phone = new AndroidPorts(c.getApplicationContext());
-        phone.notices.cancel(NOTICE);   // 앞 프로세스가 남긴 것. 그 문은 함께 닫혔다
+        phone.shown(List.of());   // 앞 프로세스가 남긴 것. 그 문은 함께 닫혔다
         VmClient machine = new VmClient(phone.app);   // 이 프로세스가 사는 동안 쥔다
         ports = new PhonePorts(machine::dial, phone, PhonePorts.read(phone.prefs.getString(KEPT, "")), RETRY_MS);
         machine.listenPorts(ports::heard);
@@ -109,13 +119,34 @@ public final class AndroidPorts implements PhonePorts.Phone {
         notices.createNotificationChannel(new NotificationChannel(CHANNEL, Texts.onPhone(() -> Texts.get(R.string.port_channel)), NotificationManager.IMPORTANCE_LOW));
     }
 
-    @Override public void shown(List<PhonePorts.Outside> open) {
-        if (open.isEmpty()) {
-            notices.cancel(NOTICE);
-            return;
-        }
+    @Override public void shown(List<PhonePorts.Outside> now) {
         channel();
-        notices.notify(NOTICE, Texts.onPhone(() -> notice(open)));
+        show(NOTICE, now.stream().filter(o -> o.state() == PhonePorts.State.OPEN).collect(Collectors.toList()), this::notice);
+        show(NOTICE_SHUT, now.stream().filter(o -> o.state() != PhonePorts.State.OPEN).collect(Collectors.toList()), this::shut);
+    }
+
+    private void show(int id, List<PhonePorts.Outside> which, Function<List<PhonePorts.Outside>, Notification> notice) {
+        if (which.isEmpty()) notices.cancel(id);
+        else notices.notify(id, Texts.onPhone(() -> notice.apply(which)));
+    }
+
+    /** 허용한 뒤 위험해져 닫은 것. 지워도 닫힌 채라 다시 띄우지 않는다 */
+    private Notification shut(List<PhonePorts.Outside> shut) {
+        String text = shut.stream().map(o -> Texts.get(switch (o.state()) {
+            case ANYONE -> R.string.port_no_login;
+            case NO_FIREWALL -> R.string.port_no_firewall;
+            default -> R.string.port_now_password;
+        }, o.guest())).collect(Collectors.joining("\n"));
+        Notification.Builder b = new Notification.Builder(app, CHANNEL)
+                .setSmallIcon(android.R.drawable.stat_notify_error)
+                .setContentTitle(Texts.get(R.string.port_shut_title))
+                .setContentText(text)
+                .setStyle(new Notification.BigTextStyle().bigText(text))
+                .setCategory(Notification.CATEGORY_STATUS);
+        shut.stream().filter(o -> o.state() == PhonePorts.State.CHANGED).limit(3).forEach(o -> b.addAction(new Notification.Action.Builder(null,
+                Texts.get(R.string.port_shut_allow, o.phone()), PendingIntent.getBroadcast(app, o.guest(), intent(ACTION_ALLOW).putExtra(GUEST, o.guest()).putExtra(PHONE, o.phone()),
+                        PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT)).build()));
+        return b.build();
     }
 
     private Notification notice(List<PhonePorts.Outside> open) {
@@ -135,11 +166,12 @@ public final class AndroidPorts implements PhonePorts.Phone {
     }
 
     private PendingIntent tell(String action) {
-        return PendingIntent.getBroadcast(app, 0, new Intent(action).setClassName(app, "io.github.gjaku1031.pocketop.PortNoticeReceiver"),
-                PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+        return PendingIntent.getBroadcast(app, 0, intent(action), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
     }
 
-    @Override public void keep(Map<Integer, Integer> chosen) { prefs.edit().putString(KEPT, PhonePorts.write(chosen)).apply(); }
+    private Intent intent(String action) { return new Intent(action).setClassName(app, "io.github.gjaku1031.pocketop.PortNoticeReceiver"); }
+
+    @Override public void keep(Map<Integer, PhonePorts.Allowed> chosen) { prefs.edit().putString(KEPT, PhonePorts.write(chosen)).apply(); }
 
     @Override public boolean lets(InetAddress mine) {
         String name = null;
@@ -208,10 +240,17 @@ public final class AndroidPorts implements PhonePorts.Phone {
         try {
             RelayProcess p = relay.start(new RelayCommand("/run/pocketop/bin/pocketop-net-check").user("root").mergeErrors());
             p.getOutputStream().close();
+            if (!p.waitFor(LOOK_S, TimeUnit.SECONDS)) {
+                p.destroy();
+                Log.w(TAG, "우분투의 네트워크를 살피다 그만둠: " + LOOK_S + "초 안에 끝나지 않음");
+                return;
+            }
             StringBuilder said = new StringBuilder();
             byte[] b = new byte[1024];
             for (int n; (n = p.getInputStream().read(b)) > 0; ) said.append(new String(b, 0, n, java.nio.charset.StandardCharsets.UTF_8));
             if (said.length() > 0) Log.i(TAG, "우분투의 네트워크: " + said.toString().trim());
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
         } catch (IOException e) {
             Log.i(TAG, "우분투의 네트워크를 살피지 않음: " + e.getMessage());   // 꺼져 있다
         }
