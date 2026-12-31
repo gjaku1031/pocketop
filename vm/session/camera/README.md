@@ -29,7 +29,7 @@
 vm/session/camera/test/run.sh        # 우리 커널이 든 QEMU, 6분. 먼저 vm/kernel/build.sh 와 vm/module/build.sh
 ```
 
-`test/desktop.py` 는 진짜 KDE 와 Chrome 에서 `getUserMedia` 와 화면 공유를 본다. 데스크탑이 1280x800 으로 떠 있고 Chrome 이 깔린 가상 머신(`vm/system/test` 의 `Machine`)이 있어야 하고 30분쯤 걸려 CI 에서는 돌리지 않는다.
+`test/desktop.py` 는 진짜 KDE 와 Chrome 에서 `getUserMedia` 와 화면 공유를 본다. 데스크탑이 1280x800 으로 떠 있고 Chrome 이 깔린 가상 머신(`vm/system/test` 의 `Machine`)이 있어야 하고 30분쯤 걸려 CI 에서는 돌리지 않는다. 데스크탑은 `run.py` 의 `stage_desktop` 처럼 `D3D_ALWAYS_SOFTWARE=1` 로 띄운다: 없으면 KDE 가 GPU 의 길 대신 CPU 로 그려, 창을 닫을 때의 죽음([F-202](../../../docs/FINDINGS.md#f-202)) 같은 것을 못 본다.
 
 ## 화면 공유
 
