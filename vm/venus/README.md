@@ -13,7 +13,7 @@
 
 ## 짓기와 시험
 
-`vm/kit.sh build` 가 모두 짓는다. 하나씩은 `build.sh` 의 머리에. 시험은 `test-qemu.sh`(모든 단계 40분쯤), 고른 것만은 `test-qemu.sh vulkan kms`.
+`vm/kit.sh build` 가 모두 짓는다. 하나씩은 `build.sh` 의 머리에. 시험은 `test-qemu.sh`(모든 단계 12분쯤), 고른 것만은 `test-qemu.sh vulkan kms`.
 
 앱에는 `out/android/libpocketop_venus.so` 만 들어간다. 폰에서 죽은 자리는 `libpocketop_venus.debug.so` 로 푼다(빌드 번호가 같다). 안드로이드용은 NDK 의 머리 파일·라이브러리와 우분투의 clang 으로 짓는다: NDK 의 컴파일러는 x64 에서만 돌고, 나머지를 모두 짓는 기계는 arm64 다.
 

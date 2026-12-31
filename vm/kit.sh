@@ -1,7 +1,7 @@
 #!/bin/bash
 # 가상 머신에 드는 것을 처음부터 짓고, 앱에 넣을 자리대로 vm/out/ 에 모은다. docker 가 있는 arm64 리눅스에서 돈다.
 #
-#   vm/kit.sh build     커널 → 모듈 → Venus → 모으기 (4코어에서 30분쯤, 바뀐 것만 다시 짓는다)
+#   vm/kit.sh build     커널 → 모듈 → Venus → 모으기 (4코어에서 10~20분, 바뀐 것만 다시 짓는다)
 #   vm/kit.sh collect   지어 둔 것을 모으기만
 #   vm/kit.sh test      지은 것으로 QEMU 시험 모두 (/dev/vhost-vsock, /dev/udmabuf 가 있어야 한다)
 #   vm/kit.sh fetch     상류 소스를 vm/dl/ 에 받아 해시만 본다. 배포할 때 함께 낼 소스가 이 폴더다

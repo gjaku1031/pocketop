@@ -1,5 +1,5 @@
 #!/bin/bash
-# 게스트 커널을 도커 안에서 짓는다 (arm64 리눅스, 10분쯤).
+# 게스트 커널을 도커 안에서 짓는다 (arm64 리눅스, 6~15분).
 #
 #   vm/kernel/build.sh            소스 확인 → 설정 → 커널 → 산출물 검사
 #   vm/kernel/build.sh config     pocketop.fragment 를 고친 뒤: config 만 다시 만든다. 조각과 함께 커밋한다

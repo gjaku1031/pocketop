@@ -1,6 +1,6 @@
 #!/bin/bash
 # QEMU 게스트의 우분투 Mesa 가 낸 Vulkan 을 이 기계의 렌더러(lavapipe)가 창 하나로 받아 실행하는지 본다.
-#   vm/venus/test-qemu.sh                         모든 단계 (40분쯤)
+#   vm/venus/test-qemu.sh                         모든 단계 (12분쯤)
 #   vm/venus/test-qemu.sh vulkan multi            고른 단계만 (kernel vulkan multi fill churn restart kms kms-gl gl-ubuntu gl direct beat phone)
 #   kernel 은 GPU 가 아니라 커널 설정을 본다: 컨테이너의 네트워크, 방화벽, TUN, WireGuard, 카메라
 #   direct 는 게스트가 화면의 버퍼에 바로 그리는 길의 kms-gl 이다. 화면의 설정이 달라 따로 띄운다.

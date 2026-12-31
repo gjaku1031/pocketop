@@ -16,13 +16,22 @@
 docker 가 있는 arm64 리눅스에서 한 줄이면 된다. 컴파일러, 상류 소스, NDK 는 모두 판과 해시로 고정되어 있다.
 
 ```sh
-vm/kit.sh build      # 커널, 모듈, Venus → vm/out/ (4코어에서 30분쯤, 다음부터는 바뀐 것만)
-vm/kit.sh test       # QEMU 시험. /dev/vhost-vsock 과 /dev/udmabuf 가 있어야 한다
+vm/kit.sh build      # 커널, 모듈, Venus → vm/out/ (4코어에서 10~20분, 다음부터는 바뀐 것만)
+vm/kit.sh test       # QEMU 시험 15분쯤. /dev/vhost-vsock 과 /dev/udmabuf 가 있어야 한다
 ```
 
-`vm/out/` 은 앱에 넣을 자리 그대로다. 무엇이 어디에 가는지는 `kit.sh` 의 머리에 있다. 산출물은 저장소에 넣지 않는다. CI(`.github/workflows/vm-kit.yml`)는 이 폴더들이 바뀔 때만 짓고, 바뀌지 않았으면 캐시에서 꺼낸다.
+`vm/out/` 은 앱에 넣을 자리 그대로다. 무엇이 어디에 가는지는 `kit.sh` 의 머리에 있다. 산출물은 저장소에 넣지 않는다. CI(`.github/workflows/vm-kit.yml`)는 이 폴더들이 바뀔 때만 돌고, 바뀌지 않은 조각은 캐시에서 꺼낸다. 지은 것으로 QEMU 시험도 돌린다(우분투의 옛 Mesa 를 보는 `gl-ubuntu` 만 빼고).
 
 `vm/out/kit.json` 에 판과 해시가 있다. `venus_proto` 는 앱의 렌더러와 게스트의 모듈이 말하는 통로의 판이고, 둘이 다르면 `kit.sh` 가 실패한다. 판을 올릴 때는 `venus/include/pocketop_venus_proto.h` 의 `PV_VERSION`.
+
+## 다시 지으면 같은가
+
+같다. 다른 두 기계(이 저장소의 CI 와 4코어 arm64 서버)에서 처음부터 지은 것이 산출물, 커널의 `headers.tar.zst`, `test-initrd`, 시험 프로그램까지 바이트가 같았다 (2026-12-31). 그래서 받은 APK 에 든 것이 이 소스에서 나왔는지는 `kit.json` 의 해시로 견줄 수 있다. 이것을 지키는 것:
+
+- 컴파일러와 라이브러리는 `Dockerfile` 의 이미지 digest 와 snapshot 날짜로 고정한다.
+- 저장소는 늘 컨테이너의 `/pocketop` 에 끼운다. 지은 경로가 산출물에 남아도 같다.
+- 커널에 적히는 때와 기계는 `kernel/SOURCE` 의 `KERNEL_DATE` 와 정해 둔 이름이다.
+- 묶음(cpio, tar)은 이름 순서로 담고 시각과 주인을 지운다.
 
 ## 판 올리기
 
