@@ -253,7 +253,7 @@ public final class SettingsPage {
     private static String shellInputUnable(Values v, boolean on) {
         Connection c = v.connection;
         if (!toggle(PocketopSettings.WIRELESS_USE, v).on) return Texts.get(R.string.shell_not_used);
-        if (!v.ubuntu.installed()) return Texts.get(R.string.pacer_todo_guest);
+        if (!v.ubuntu.installed() && !v.ubuntu.inVm()) return Texts.get(R.string.pacer_todo_guest);
         if (c.pairing != Pairing.PAIRED) return Texts.get(R.string.pacer_todo_pair);
         if (c.wireless == Known.OFF && !c.keptOff) return Texts.get(R.string.pacer_todo_wireless);
         return on ? c.inputFailure : null;

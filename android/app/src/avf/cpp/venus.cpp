@@ -2,6 +2,7 @@
 
 #include <dlfcn.h>
 
+#include <cerrno>
 #include <type_traits>
 #include <utility>
 
@@ -39,7 +40,8 @@ const Library& library() {
 
 const std::string& Venus::problem() { return library().problem; }
 
-std::unique_ptr<Venus> Venus::start(void* window, size_t size, int fd, Display display, void (*log)(const char*), std::string& why) {
+std::unique_ptr<Venus> Venus::start(void* window, size_t size, int fd, Display display, void (*log)(const char*), std::string& why, bool& late) {
+    late = false;
     const Library& l = library();
     if (!l.problem.empty()) {
         why = l.problem;
@@ -71,6 +73,7 @@ std::unique_ptr<Venus> Venus::start(void* window, size_t size, int fd, Display d
     c.user = v.get();
     c.display = &d;
     pocketop_venus* started = l.start(&c);
+    late = !started && errno == ETIMEDOUT;
     std::lock_guard lock(v->mutex_);
     v->venus_ = started;
     if (started) return v;
@@ -78,9 +81,7 @@ std::unique_ptr<Venus> Venus::start(void* window, size_t size, int fd, Display d
     return nullptr;
 }
 
-Venus::~Venus() {
-    if (venus_) library().stop(venus_);
-}
+bool Venus::stop() { return library().stop(venus_); }
 
 void Venus::released(uint32_t buffer, int fd) { library().released(venus_, buffer, fd); }
 void Venus::latched(uint64_t frame, uint64_t ns) { library().latched(venus_, frame, ns); }

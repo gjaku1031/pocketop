@@ -183,17 +183,24 @@
     VKR_CMD_CALL(CmdBeginRenderPass, args, args->pRenderPassBegin, args->contents);
  }
  
-@@ -522,6 +602,9 @@
- vkr_dispatch_vkCmdExecuteCommands(UNUSED struct vn_dispatch_context *dispatch,
+@@ -519,9 +599,15 @@
+ }
+ 
+ static void
+-vkr_dispatch_vkCmdExecuteCommands(UNUSED struct vn_dispatch_context *dispatch,
++vkr_dispatch_vkCmdExecuteCommands(struct vn_dispatch_context *dispatch,
                                    struct vn_command_vkCmdExecuteCommands *args)
  {
-+   for (uint32_t i = 0; i < args->commandBufferCount; i++)
-+      vkr_cmd_writes(args->commandBuffer,
-+                     vkr_command_buffer_from_handle(args->pCommandBuffers[i])->scanouts);
++   uint32_t scanouts = 0;
++   for (uint32_t i = 0; i < args->commandBufferCount; i++) {
++      if (!vkr_cmd_scanouts(dispatch, args->pCommandBuffers[i], &scanouts))
++         return;
++   }
++   vkr_cmd_writes(args->commandBuffer, scanouts);
     VKR_CMD_CALL(CmdExecuteCommands, args, args->commandBufferCount,
                  args->pCommandBuffers);
  }
-@@ -546,6 +629,7 @@
+@@ -546,6 +632,7 @@
  vkr_dispatch_vkCmdBeginRenderPass2(UNUSED struct vn_dispatch_context *dispatch,
                                     struct vn_command_vkCmdBeginRenderPass2 *args)
  {
@@ -201,7 +208,7 @@
     VKR_CMD_CALL(CmdBeginRenderPass2, args, args->pRenderPassBegin,
                  args->pSubpassBeginInfo);
  }
-@@ -797,6 +881,11 @@
+@@ -797,6 +884,11 @@
  vkr_dispatch_vkCmdBeginRendering(UNUSED struct vn_dispatch_context *ctx,
                                   struct vn_command_vkCmdBeginRendering *args)
  {
@@ -213,7 +220,7 @@
     VKR_CMD_CALL(CmdBeginRendering, args, args->pRenderingInfo);
  }
  
-@@ -811,6 +900,12 @@
+@@ -811,6 +903,12 @@
  vkr_dispatch_vkCmdPipelineBarrier2(UNUSED struct vn_dispatch_context *ctx,
                                     struct vn_command_vkCmdPipelineBarrier2 *args)
  {
@@ -237,7 +244,7 @@
   */
  
  #ifndef VKR_COMMAND_BUFFER_H
-@@ -21,6 +23,9 @@
+@@ -21,9 +23,28 @@
     struct vkr_object base;
  
     struct vkr_device *device;
@@ -246,6 +253,25 @@
 +   uint32_t scanouts;
  };
  VKR_DEFINE_OBJECT_CAST(command_buffer, VK_OBJECT_TYPE_COMMAND_BUFFER, VkCommandBuffer)
+ 
++/* 이 명령 버퍼가 쓰는 화면 버퍼를 더한다. 없는(0번) 명령 버퍼면 거짓이고 컨텍스트를 멈춘다: 규약은 배열 안의 0번을
++ * 거르지 않고, 드라이버는 그것을 읽다 죽는다. 그러면 다른 프로그램의 화면까지 꺼진다.
++ */
++static inline bool
++vkr_cmd_scanouts(struct vn_dispatch_context *dispatch, VkCommandBuffer handle, uint32_t *scanouts)
++{
++   const struct vkr_command_buffer *cmd = vkr_command_buffer_from_handle(handle);
++   if (!cmd) {
++      vkr_log("submitted a null command buffer");
++      vkr_context_set_fatal(dispatch->data);
++      return false;
++   }
++   *scanouts |= cmd->scanouts;
++   return true;
++}
++
+ void
+ vkr_context_init_command_pool_dispatch(struct vkr_context *ctx);
  
 --- a/src/venus/vkr_host_range.h
 +++ b/src/venus/vkr_host_range.h
@@ -290,10 +316,11 @@
  #include "vkr_image_gen.h"
  #include "vkr_physical_device.h"
  
-@@ -99,12 +102,22 @@
+@@ -98,6 +101,15 @@
+                                          args->pSparseMemoryRequirements);
  }
  
- static void
++static void
 +vkr_image_set_memory(VkImage image, VkDeviceMemory memory)
 +{
 +   const struct vkr_device_memory *mem = vkr_device_memory_from_handle(memory);
@@ -302,10 +329,10 @@
 +      vkr_image_from_handle(image)->scanout = mem->range->scanout;
 +}
 +
-+static void
+ static void
  vkr_dispatch_vkBindImageMemory(UNUSED struct vn_dispatch_context *dispatch,
                                 struct vn_command_vkBindImageMemory *args)
- {
+@@ -105,6 +117,7 @@
     struct vkr_device *dev = vkr_device_from_handle(args->device);
     struct vn_device_proc_table *vk = &dev->proc_table;
  
@@ -388,15 +415,25 @@
  static struct vkr_queue_sync *
  vkr_device_alloc_queue_sync(struct vkr_device *dev,
                              uint32_t fence_flags,
-@@ -367,6 +373,15 @@
+@@ -360,13 +366,24 @@
+ }
+ 
+ static void
+-vkr_dispatch_vkQueueSubmit(UNUSED struct vn_dispatch_context *dispatch,
++vkr_dispatch_vkQueueSubmit(struct vn_dispatch_context *dispatch,
+                            struct vn_command_vkQueueSubmit *args)
+ {
+    TRACE_FUNC();
     struct vkr_queue *queue = vkr_queue_from_handle(args->queue);
     struct vn_device_proc_table *vk = &queue->device->proc_table;
  
 +   uint32_t scanouts = 0;
 +   for (uint32_t i = 0; i < args->submitCount; i++) {
 +      const VkSubmitInfo *s = &args->pSubmits[i];
-+      for (uint32_t j = 0; j < s->commandBufferCount; j++)
-+         scanouts |= vkr_command_buffer_from_handle(s->pCommandBuffers[j])->scanouts;
++      for (uint32_t j = 0; j < s->commandBufferCount; j++) {
++         if (!vkr_cmd_scanouts(dispatch, s->pCommandBuffers[j], &scanouts))
++            return;
++      }
 +   }
 +   if (scanouts)
 +      vkr_wait_scanouts(vkr_wait_scanouts_data, scanouts);
@@ -404,16 +441,25 @@
     vn_replace_vkQueueSubmit_args_handle(args);
  
     mtx_lock(&queue->vk_mutex);
-@@ -408,6 +423,16 @@
+@@ -401,13 +418,24 @@
+ }
+ 
+ static void
+-vkr_dispatch_vkQueueSubmit2(UNUSED struct vn_dispatch_context *dispatch,
++vkr_dispatch_vkQueueSubmit2(struct vn_dispatch_context *dispatch,
+                             struct vn_command_vkQueueSubmit2 *args)
+ {
+    TRACE_FUNC();
     struct vkr_queue *queue = vkr_queue_from_handle(args->queue);
     struct vn_device_proc_table *vk = &queue->device->proc_table;
  
 +   uint32_t scanouts = 0;
 +   for (uint32_t i = 0; i < args->submitCount; i++) {
 +      const VkSubmitInfo2 *s = &args->pSubmits[i];
-+      for (uint32_t j = 0; j < s->commandBufferInfoCount; j++)
-+         scanouts |=
-+            vkr_command_buffer_from_handle(s->pCommandBufferInfos[j].commandBuffer)->scanouts;
++      for (uint32_t j = 0; j < s->commandBufferInfoCount; j++) {
++         if (!vkr_cmd_scanouts(dispatch, s->pCommandBufferInfos[j].commandBuffer, &scanouts))
++            return;
++      }
 +   }
 +   if (scanouts)
 +      vkr_wait_scanouts(vkr_wait_scanouts_data, scanouts);

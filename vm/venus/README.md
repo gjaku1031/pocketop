@@ -13,7 +13,10 @@
 
 ## 짓기와 시험
 
-`vm/kit.sh build` 가 모두 짓는다. 하나씩은 `build.sh` 의 머리에. 시험은 `test-qemu.sh`(모든 단계 12분쯤), 고른 것만은 `test-qemu.sh vulkan kms`.
+`vm/kit.sh build` 가 모두 짓는다. 하나씩은 `build.sh` 의 머리에. 시험은 둘이다.
+
+- `test-qemu.sh`: 진짜 게스트로 모든 단계(12분쯤). 고른 것만은 `test-qemu.sh vulkan kms`.
+- `test-host.sh`: VM 없이, 게스트의 커널인 척하며 진짜 Mesa 는 보내지 않는 것을 보낸다(1분쯤). 메모리 검사(ASan)를 켠 렌더러로 돈다. 프로그램 하나가 무엇을 해도 그 프로그램만 죽어야 한다.
 
 앱에는 `out/android/libpocketop_venus.so` 만 들어간다. 폰에서 죽은 자리는 `libpocketop_venus.debug.so` 로 푼다(빌드 번호가 같다). 안드로이드용은 NDK 의 머리 파일·라이브러리와 우분투의 clang 으로 짓는다: NDK 의 컴파일러는 x64 에서만 돌고, 나머지를 모두 짓는 기계는 arm64 다.
 
@@ -57,7 +60,7 @@ GPU 만 볼 때는 우리 커널에 `out/test-initrd` 를 준다. 디스크 없�
 KWin 은 울타리가 끝난 뒤에 커밋하므로 KWin 이나 GPU 가 늦은 것도 `missed_idle` 에 든다. 그 안은 KWin 을 `KWIN_LOG_PERFORMANCE_DATA=1` 로 띄워 얻은 기록을 `test/kwin-beats.py` 로 가른다.
 창이 모자란지는 같은 파일의 `window_peak`(한때 가장 많이 잡힌 양), `window_reach`(여태 건드린 데까지, 폰의 메모리를 실제로 쓴 양), `alloc_fails`(자리가 없어 못 준 횟수)로 본다.
 
-이 기계에서 화면만 보기: `test-qemu.sh kms kms-gl direct beat late late-copy`. `beat` 는 진짜 화면처럼 놓임이 한두 박자 늦어도, `late` 는 렌더러가 복사를 거는 데 오래 걸려도 박자마다 한 장이 나오는지 본다. `late-copy` 는 복사가 두 박자 넘게 늦게 읽어도 게스트가 그 그림을 먼저 다시 그리지 않는지, 복사가 실패해도 멈추지 않는지 본다. 앱과 SurfaceFlinger 는 `host/fake-screen.c` 가 흉내 내고, 장마다 모든 픽셀을 견준다. 보인 그림은 `vm/build/test-venus/*.png`.
+이 기계에서 화면만 보기: `test-qemu.sh kms kms-gl direct beat late late-copy`. `beat` 는 진짜 화면처럼 놓임이 한두 박자 늦어도, `late` 는 렌더러가 복사를 거는 데 오래 걸려도 박자마다 한 장이 나오는지 본다. `stall` 은 앱이 멎었을 때 이음이 끊기는지, `kms-off` 는 화면을 끄고 켜는 커밋이 바로 돌아오는지 본다. `late-copy` 는 복사가 두 박자 넘게 늦게 읽어도 게스트가 그 그림을 먼저 다시 그리지 않는지, 복사가 실패해도 멈추지 않는지 본다. 앱과 SurfaceFlinger 는 `host/fake-screen.c` 가 흉내 내고, 장마다 모든 픽셀을 견준다. 보인 그림은 `vm/build/test-venus/*.png`.
 
 ### `VK|` 줄 읽기
 
@@ -81,5 +84,6 @@ KWin 은 울타리가 끝난 뒤에 커밋하므로 KWin 이나 GPU 가 늦은 �
 - **잃은 렌더러는 오류로 알린다**: Mesa 는 오류로 끝난 울타리도 성공으로 받는다. 그대로 두면 틀린 그림이 나온다. 모듈이 잃은 컨텍스트의 기다림을 `-EIO` 로 돌려준다.
 - **`-z nodelete`**: 드라이버가 내려간 뒤 스레드가 끝나면 사라진 코드의 소멸자가 불린다.
 - **가져갔다는 표시는 복사를 걸기 전에 적는다**: 플립7 에서 복사를 GPU 에 거는 CPU 시간이 켤 때마다 0.3ms 이거나 1.0ms 로 갈렸다. 건 뒤에 적으면 느린 판에서 게스트의 vblank 를 넘겨 119fps 대신 110~112fps 였다. 갈리는 까닭은 모른다. 그때 풀리는 것은 앞 장의 그림뿐이라, 앞 장의 복사가 끝난 뒤(`finish_copy`)이기만 하면 된다. 시험은 `test-qemu.sh late late-copy`.
+- **멈추기에 3초의 한도가 있다**: 오지 않을 신호를 기다리는 일을 GPU 에 남기고 죽은 프로그램이 있으면 드라이버의 `vkDeviceWaitIdle` 이 돌아오지 않고, 그것을 풀 방법이 Vulkan 에 없다. `pocketop_venus_stop` 은 3초 뒤 거짓을 돌려주고 앱이 그 프로세스를 끝낸다. 그 전까지는 `stats.stuck_contexts` 에 보인다. 폰의 드라이버도 그런지는 보지 않았다(lavapipe 에서 재현). 컨텍스트와 링이 서로 기다리는 것은 우리가 깨울 수 있어 1초 뒤에 깨운다.
 - **커서 플레인이 없다**: KWin 이 그림 안에 그린다. 이름에 `virtio` 가 든 드라이버라 KWin 이 `DRIVER_CURSOR_HOTSPOT` 을 요구해 켜 두었다.
 - **KWin 이 우리 드라이버를 쓰게 하기**: 우분투의 `kwin_wayland` 에는 `cap_sys_nice` 가 붙어 있어 Vulkan 로더가 `VK_DRIVER_FILES` 를 무시한다. 드라이버의 json 을 `/usr/share/vulkan/icd.d` 에 놓아야 한다.

@@ -102,7 +102,9 @@ def window(ram, win, cpus):
               "" if ok else vm.text()[-1500:])
         if not ok:
             return
-        check(f"{vm.name}/untouched", "T|hog|0" in vm.text() and np.array_equal(vm.window, vm.seal), "부팅과 메모리를 다 쓰는 일 뒤에")
+        room = re.findall(r"T\|room\|(-?\d+)\|(\d+)", vm.text()) or [("?", "?")]
+        check(f"{vm.name}/untouched", "T|hog|0" in vm.text() and np.array_equal(vm.window, vm.seal),
+              "부팅과 메모리를 다 쓰는 일 뒤에. 메모리 부족까지 남은 것 %s KB, CPU 묶음에 든 것 %s KB" % room[0])
         words = vm.window.view(np.uint32)
         words[0] = GO
         vm.wait("T|done")

@@ -49,6 +49,12 @@ hang_report() {
     tr '\n' ' ' < $stats; echo
 }
 
+# 앱의 렌더러가 새로 떠서 다시 이어질 때까지. 인자는 앞의 이음의 번호
+wait_new_link() {
+    local i
+    for i in $(seq 300); do [ "$(stat link)" = 1 ] && [ "$(stat gen)" != "$1" ] && break; sleep 0.1; done
+}
+
 stage_link() {
     # pt.module=flip_on_release=0,wait_spin_us=5000: 모듈 인자
     # shellcheck disable=SC2046
@@ -183,10 +189,22 @@ stage_restart() {
     else
         say restart-victim FAIL "끝난 값 $ret: $said"
     fi
-    local i
-    for i in $(seq 300); do [ "$(stat link)" = 1 ] && [ "$(stat gen)" != "$gen" ] && break; sleep 0.1; done
+    wait_new_link "$gen"
     run restart 120 /pt/vktest triangle 3
     check_empty restart-clean
+}
+
+# 앱이 죽지는 않고 멎는다. 놓으라는 말을 앱에 못 전한 메모리를 다른 프로그램에 다시 나눠 주면 안 되므로 이음을 끊어야 한다
+stage_stall() {
+    local gen; gen=$(stat gen)
+    say stall ASK "stop-host"; sleep 1.2
+    run stall 90 /pt/kmstest clog
+    sleep 1
+    say stall-link "$([ "$(stat link)" = 0 ] && echo PASS || echo FAIL)" "멎은 앱과의 이음: $(tr '\n' ' ' < $stats)"
+    say stall ASK "restart-host"
+    wait_new_link "$gen"
+    run stall-again 120 /pt/vktest triangle 3
+    check_empty stall-clean
 }
 
 # 화면 장치: CPU 로 그린 무늬를 내고, 앱 쪽에서 장마다 견준다
@@ -205,6 +223,13 @@ stage_kms() {
     run kms-again 60 /pt/kmstest flip 20
     stat_line kms
     check_empty kms-clean
+}
+
+# 화면을 끄고 켠다. 끝에서 보는 커널 경고도 이 단계의 판정이다: 남은 알림은 커널의 참조 수를 깨뜨린다
+stage_kms-off() {
+    run kms-off 200 /pt/kmstest off
+    run kms-off-again 60 /pt/kmstest flip 20
+    check_empty kms-off-clean
 }
 
 # KWin 과 같은 길: Zink 이 그린 GBM 버퍼(dmabuf)를 울타리와 함께 낸다
@@ -303,42 +328,58 @@ gl_session() {
 }
 
 # 두 프로그램이 오래 함께 돈다: 죽지 않고, 메모리가 늘지 않아야 한다. glmark2 는 뒤에 남겨 둔다.
+# 메모리는 초가 아니라 장면으로 센다. glmark2 의 것은 장면이 바뀔 때 2MB 씩 오르다 열 장면쯤 뒤에 멎고, 그 뒤로는 2MB 를 오르내린다.
+# 그래서 마지막으로 오른 뒤 PT_SCENES 장면을 그리는 동안 그 값을 1MB 넘게 넘지 않으면 된 것이다. 그 세 배를 그리고도 오르면 새는 것이다.
 gl_long() {
-    local name=$1 w=$2 secs=${PT_SECONDS:-60} t0; t0=$(date +%s)
-    glmark2-es2-wayland -s 256x256 --run-forever -b build:duration=5 -b texture:duration=5 \
-        -b shading:duration=5:shading=phong > /tmp/glmark 2>&1 & local g=$!
+    local name=$1 w=$2 frames=nframes=150:duration=120 n=0 seen=0 since=$SECONDS t0=$SECONDS said=
+    glmark2-es2-wayland -s 256x256 --run-forever -b build:$frames -b texture:$frames \
+        -b shading:$frames:shading=phong > /tmp/glmark 2>&1 & local g=$!
     say "$name" ASK "mark $name"
-    while [ $(($(date +%s) - t0)) -lt "$secs" ] && kill -0 $g 2>/dev/null; do
-        sleep 5
-        echo "$(stat window_bytes) $(stat resources) $(ps -o rss= -p $g) $(ps -o rss= -p "$w")" >> /tmp/mem
+    while [ -z "$said" ] && kill -0 $g 2>/dev/null; do
+        sleep 1
+        n=$(grep -c FPS: /tmp/glmark)
+        [ "$n" = "$seen" ] || { seen=$n since=$SECONDS; }
+        [ $((SECONDS - since)) -lt 120 ] || break
+        echo "$n $(stat window_bytes) $(stat resources) $(ps -o rss= -p $g) $(ps -o rss= -p "$w")" >> /tmp/mem
+        said=$(awk -v quiet="$PT_SCENES" 'BEGIN { room[4] = room[5] = 1024 }
+            NF == 5 { n = $1; for (i = 2; i <= 5; i++) { if ($i > top[i] + room[i]) { top[i] = $i; rose = n } last[i] = $i } }
+            END { if (n - rose >= quiet) ok = "PASS"; else if (n >= quiet * 3) ok = "FAIL"; else exit
+                  printf "%s|%d번째 장면까지 오르고 %d번째까지 그대로: 창 %d 바이트, 자원 %d, glmark2 %d KB (끝 %d), weston %d KB (끝 %d)",
+                      ok, rose, n, top[2], top[3], top[4], last[4], top[5], last[5] }' /tmp/mem)
     done
     say "$name" ASK "mark $name-end"
-    sed "s/^/$name-mem(창 자원 glmark2 weston) /" /tmp/mem
+    awk -v name="$name" '$1 != n { n = $1; print name "-mem(장면 창 자원 glmark2 weston) " $0 }' /tmp/mem
     if ! kill -0 $g 2>/dev/null; then
-        say "$name-glmark2" FAIL "$(($(date +%s) - t0))초에 죽음: $(tail -3 /tmp/glmark | tr '\n' ' ')"; return
+        say "$name-glmark2" FAIL "$((SECONDS - t0))초에 죽음: $(tail -3 /tmp/glmark | tr '\n' ' ')"; return
+    elif [ -z "$said" ]; then
+        say "$name-glmark2" FAIL "$n번째 장면에서 120초 넘게 멎음"; return
     elif ! grep -q 'GL_RENDERER:.*zink.*Venus' /tmp/glmark; then
         say "$name-glmark2" FAIL "$(grep GL_RENDERER /tmp/glmark)"; return
     fi
-    say "$name-glmark2" PASS "$(($(date +%s) - t0))초 동안 살아 있음, $(grep -c FPS: /tmp/glmark) 장면"
-    # 장면이 한 바퀴 돈 뒤의 가장 큰 값과 끝쪽의 가장 큰 값을 견준다
-    awk '{ for (i = 1; i <= 4; i++) { if (NR > n / 4 && NR <= n / 2 && $i > a[i]) a[i] = $i; if (NR > n * 3 / 4 && $i > b[i]) b[i] = $i } }
-        END { s = sprintf("창 %d → %d 바이트, 자원 %d → %d, glmark2 %d → %d KB, weston %d → %d KB", a[1], b[1], a[2], b[2], a[3], b[3], a[4], b[4])
-              ok = NR >= 8 && a[3] > 0 && b[1] <= a[1] && b[2] <= a[2] && b[3] <= a[3] + 2048 && b[4] <= a[4] + 2048
-              print "PT|" name "-leak|" (ok ? "PASS" : "FAIL") "|" s }' n="$(wc -l < /tmp/mem)" name="$name" /tmp/mem
+    say "$name-glmark2" PASS "$((SECONDS - t0))초 동안 살아 있음, $n 장면"
+    say "$name-leak" "${said%%|*}" "${said#*|}"
     stat_line "$name"
 }
 
-# 장면마다 정해진 자리의 색을 견주는 glmark2 의 검사
+# 장면마다 정해진 자리의 색을 견주는 glmark2 의 검사. 모두 도는 데 QEMU 에서 40~50초이고 기계가 바쁘면 더 든다. 그래서 전체의
+# 시간이 아니라 한 장면이 60초 넘게 끝나지 않는 것을 멈춘 것으로 본다(가장 긴 refract 가 13초다).
 gl_validate() {
-    local name=$1 v watch ret said
-    timeout -k 5 60 stdbuf -oL glmark2-es2-wayland -s 800x600 --validate > /tmp/validate 2>&1 & v=$!
-    ( sleep 50; [ "$name" = gl-ubuntu ] || hang_report glmark2-es2-way weston ) & watch=$!
+    local name=$1 v ret said seen=0 slow=0 t0=$SECONDS last=$SECONDS
+    stdbuf -oL glmark2-es2-wayland -s 800x600 --validate > /tmp/validate 2>&1 & v=$!
+    while kill -0 $v 2>/dev/null; do
+        sleep 1
+        [ $((SECONDS - last)) -le $slow ] || slow=$((SECONDS - last))
+        [ "$(wc -l < /tmp/validate)" = $seen ] || { seen=$(wc -l < /tmp/validate); last=$SECONDS; }
+        [ $((SECONDS - last)) -ge 60 ] || continue
+        [ "$name" = gl-ubuntu ] || hang_report glmark2-es2-way weston
+        # TERM 을 받으면 glmark2 는 아직 그리지 않은 장면까지 검사해 "틀림" 으로 적고 끝난다
+        kill -KILL $v; break
+    done
     wait $v; ret=$?
-    kill $watch 2>/dev/null
-    said="$(grep -c 'Validation: Success' /tmp/validate)개 장면이 맞음, 틀림 $(grep -c 'Validation: Failure' /tmp/validate), 색을 정해 두지 않은 장면 $(grep -c 'Validation: Unknown' /tmp/validate)"
+    said="$(grep -c 'Validation: Success' /tmp/validate)개 장면이 맞음, 틀림 $(grep -c 'Validation: Failure' /tmp/validate), 색을 정해 두지 않은 장면 $(grep -c 'Validation: Unknown' /tmp/validate), $((SECONDS - t0))초(가장 긴 장면 ${slow}초)"
     if [ $ret = 0 ] && ! grep -q 'Validation: Failure' /tmp/validate && grep -q 'Validation: Success' /tmp/validate; then
         say "$name-validate" PASS "$said"
-    elif { [ $ret = 124 ] || [ $ret = 137 ]; } && [ "$name" = gl-ubuntu ]; then
+    elif [ $ret = 137 ] && [ "$name" = gl-ubuntu ]; then
         # 우분투의 26.2.4 는 큰 명령에서 스스로 멈춘다(상류 26.2.6 에서 고침). 우분투가 판을 올리면 PASS 로 바뀐다.
         say "$name-validate" INFO "알려진 Mesa 결함으로 멈춤: $said, 멈춘 자리 $(grep Validation /tmp/validate | tail -1)"
     else
@@ -348,12 +389,12 @@ gl_validate() {
 }
 
 IFS=, read -ra stages <<< "$(sed -n 's/.*pt.stages=\([^ ]*\).*/\1/p' /proc/cmdline)"
-PT_SECONDS=$(sed -n 's/.*pt.seconds=\([0-9]*\).*/\1/p' /proc/cmdline)
+PT_SCENES=$(sed -n 's/.*pt.scenes=\([0-9]*\).*/\1/p' /proc/cmdline)
 for s in link "${stages[@]}"; do
     echo "== $s"
     "stage_$s"
 done
 stat_line end
-if dmesg | grep -E 'WARNING:|BUG:|Oops|refcount|Unable to handle' ; then say kernel FAIL "커널 경고"; else say kernel PASS "커널 경고 없음"; fi
+if dmesg | grep -E 'WARNING:|BUG:|Oops|refcount|Unable to handle|flip_done timed out' ; then say kernel FAIL "커널 경고"; else say kernel PASS "커널 경고 없음"; fi
 say "done" INFO "끝"
 /pt/vktest poweroff

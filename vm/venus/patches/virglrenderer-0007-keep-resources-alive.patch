@@ -1,0 +1,326 @@
+링 스레드가 쓰는 동안 자원을 놓지 않는다.
+
+상류의 vkr_context_get_resource 는 자원표의 잠금을 푼 뒤 맨 포인터를 돌려준다. 링 스레드가 그것으로 답을 적을 자리를 정하거나 명령을
+베끼는 동안 컨텍스트 스레드가 같은 자원을 떼면(GEM_CLOSE) 놓은 메모리를 읽고 쓴다. Mesa 는 링이 지나간 뒤에 떼므로 닿지 않지만, 프로그램
+하나가 규약을 직접 말하면 앱이 깨지고 우분투의 화면이 모두 꺼진다. 자원에 참조 수를 두고 찾는 쪽이 하나를 쥔다.
+
+--- a/src/venus/vkr_context.c
++++ b/src/venus/vkr_context.c
+@@ -188,10 +188,9 @@ vkr_context_submit_cmd(struct vkr_context *ctx, const void *buffer, size_t size)
+    return true;
+ }
+ 
+-static inline void
+-vkr_context_free_resource(struct hash_entry *entry)
++void
++vkr_resource_free(struct vkr_resource *res)
+ {
+-   struct vkr_resource *res = entry->data;
+    if (res->range)
+       res->range->unref(res->range);
+    else if (res->ahb)
+@@ -203,6 +202,12 @@ vkr_context_free_resource(struct hash_entry *entry)
+    free(res);
+ }
+ 
++static inline void
++vkr_context_free_resource(struct hash_entry *entry)
++{
++   vkr_resource_unref(entry->data);
++}
++
+ static inline bool
+ vkr_context_add_resource(struct vkr_context *ctx, struct vkr_resource *res)
+ {
+@@ -243,6 +248,7 @@ vkr_context_import_resource_internal(struct vkr_context *ctx,
+       return false;
+ 
+    res->res_id = res_id;
++   atomic_init(&res->refs, 1);
+    res->fd_type = fd_type;
+    res->range = NULL;
+    res->size = blob_size;
+@@ -271,15 +277,27 @@ vkr_context_import_host_range(struct vkr_context *ctx,
+                               uint32_t res_id,
+                               struct vkr_host_range *range)
+ {
+-   if (vkr_context_get_resource(ctx, res_id))
++   VKR_RESOURCE_SCOPED struct vkr_resource *old = vkr_context_get_resource(ctx, res_id);
++   if (old)
+       return false;
+ 
+-   if (!vkr_context_import_resource_internal(ctx, res_id, range->size,
+-                                             VIRGL_RESOURCE_FD_SHM, -1, range->ptr, NULL))
++   struct vkr_resource *res = calloc(1, sizeof(*res));
++   if (!res)
+       return false;
+ 
++   res->res_id = res_id;
++   atomic_init(&res->refs, 1);
++   res->fd_type = VIRGL_RESOURCE_FD_SHM;
++   res->u.data = range->ptr;
++   res->size = range->size;
++   res->range = range;
+    range->ref(range);
+-   vkr_context_get_resource(ctx, res_id)->range = range;
++
++   /* complete by now: a ring thread can find it as soon as it is in the table */
++   if (!vkr_context_add_resource(ctx, res)) {
++      vkr_resource_unref(res);
++      return false;
++   }
+    return true;
+ }
+ 
+@@ -456,7 +474,7 @@ vkr_context_import_resource(struct vkr_context *ctx,
+ void
+ vkr_context_destroy_resource(struct vkr_context *ctx, uint32_t res_id)
+ {
+-   struct vkr_resource *res = vkr_context_get_resource(ctx, res_id);
++   VKR_RESOURCE_SCOPED struct vkr_resource *res = vkr_context_get_resource(ctx, res_id);
+    if (!res)
+       return;
+ 
+--- a/src/venus/vkr_context.h
++++ b/src/venus/vkr_context.h
+@@ -25,6 +25,12 @@
+ struct vkr_resource {
+    uint32_t res_id;
+ 
++   /* Pocketop: held by the resource table, by a ring that lives in the resource, by the
++    * reply stream and by a command stream that is being executed. A ring thread looks a
++    * resource up while the context thread may be destroying it.
++    */
++   atomic_uint refs;
++
+    enum virgl_resource_fd_type fd_type;
+ 
+    /* This tells whether u.fd or u.data is valid, which cannot be implied by fd_type.
+@@ -48,6 +54,31 @@ struct vkr_resource {
+    size_t size;
+ };
+ 
++void
++vkr_resource_free(struct vkr_resource *res);
++
++static inline void
++vkr_resource_ref(const struct vkr_resource *res)
++{
++   atomic_fetch_add(&((struct vkr_resource *)res)->refs, 1);
++}
++
++static inline void
++vkr_resource_unref(const struct vkr_resource *res)
++{
++   if (res && atomic_fetch_sub(&((struct vkr_resource *)res)->refs, 1) == 1)
++      vkr_resource_free((struct vkr_resource *)res);
++}
++
++static inline void
++vkr_resource_scope_end(struct vkr_resource **res)
++{
++   vkr_resource_unref(*res);
++}
++
++/* drops the reference of vkr_context_get_resource at the end of the scope */
++#define VKR_RESOURCE_SCOPED __attribute__((cleanup(vkr_resource_scope_end)))
++
+ static inline bool
+ vkr_resource_is_mapped(const struct vkr_resource *res)
+ {
+@@ -171,14 +202,18 @@ vkr_context_import_resource(struct vkr_context *ctx,
+ void
+ vkr_context_destroy_resource(struct vkr_context *ctx, uint32_t res_id);
+ 
++/* Pocketop: returns a reference, to be dropped with vkr_resource_unref */
+ static inline struct vkr_resource *
+ vkr_context_get_resource(struct vkr_context *ctx, uint32_t res_id)
+ {
+    mtx_lock(&ctx->resource_mutex);
+    const struct hash_entry *entry = _mesa_hash_table_search(ctx->resource_table, &res_id);
++   struct vkr_resource *res = likely(entry) ? entry->data : NULL;
++   if (likely(res))
++      vkr_resource_ref(res);
+    mtx_unlock(&ctx->resource_mutex);
+ 
+-   return likely(entry) ? entry->data : NULL;
++   return res;
+ }
+ 
+ static inline void
+--- a/src/venus/vkr_cs.c
++++ b/src/venus/vkr_cs.c
+@@ -16,6 +16,7 @@ vkr_cs_encoder_set_stream_locked(struct vkr_cs_encoder *enc,
+                                  size_t size)
+ {
+    if (!res) {
++      vkr_resource_unref(enc->stream.resource);
+       memset(&enc->stream, 0, sizeof(enc->stream));
+       enc->cur = NULL;
+       enc->end = NULL;
+@@ -30,6 +31,8 @@ vkr_cs_encoder_set_stream_locked(struct vkr_cs_encoder *enc,
+       return;
+    }
+ 
++   vkr_resource_ref(res);
++   vkr_resource_unref(enc->stream.resource);
+    enc->stream.resource = res;
+    enc->stream.offset = offset;
+    enc->stream.size = size;
+@@ -51,6 +54,13 @@ vkr_cs_encoder_seek_stream_locked(struct vkr_cs_encoder *enc, size_t pos)
+    enc->cur = enc->stream.resource->u.data + enc->stream.offset + pos;
+ }
+ 
++void
++vkr_cs_encoder_fini(struct vkr_cs_encoder *enc)
++{
++   vkr_cs_encoder_set_stream_locked(enc, NULL, 0, 0);
++   mtx_destroy(&enc->mutex);
++}
++
+ int
+ vkr_cs_decoder_init(struct vkr_cs_decoder *dec, struct vkr_context *ctx)
+ {
+@@ -61,9 +71,18 @@ vkr_cs_decoder_init(struct vkr_cs_decoder *dec, struct vkr_context *ctx)
+    return mtx_init(&dec->resource_mutex, mtx_plain);
+ }
+ 
++static void
++vkr_cs_decoder_drop_resource(struct vkr_cs_decoder *dec)
++{
++   vkr_resource_unref(dec->resource);
++   dec->resource = NULL;
++}
++
+ void
+ vkr_cs_decoder_fini(struct vkr_cs_decoder *dec)
+ {
++   vkr_cs_decoder_drop_resource(dec);
++
+    struct vkr_cs_decoder_temp_pool *pool = &dec->temp_pool;
+    for (uint32_t i = 0; i < pool->buffer_count; i++)
+       free(pool->buffers[i]);
+@@ -81,8 +100,8 @@ vkr_cs_decoder_set_resource_stream(struct vkr_cs_decoder *dec,
+                                    size_t offset,
+                                    size_t size)
+ {
++   VKR_RESOURCE_SCOPED struct vkr_resource *res = vkr_context_get_resource(ctx, res_id);
+    mtx_lock(&dec->resource_mutex);
+-   struct vkr_resource *res = vkr_context_get_resource(ctx, res_id);
+    if (unlikely(!res || !vkr_resource_is_mapped(res) || size > res->size ||
+                 offset > res->size - size)) {
+       mtx_unlock(&dec->resource_mutex);
+@@ -100,6 +119,8 @@ vkr_cs_decoder_set_resource_stream(struct vkr_cs_decoder *dec,
+    }
+    memcpy(dec->stream_copy, res->u.data + offset, size);
+ 
++   vkr_resource_ref(res);
++   vkr_cs_decoder_drop_resource(dec);
+    dec->resource = res;
+    dec->cur = dec->stream_copy;
+    dec->end = dec->cur + size;
+@@ -157,7 +178,7 @@ vkr_cs_decoder_reset(struct vkr_cs_decoder *dec)
+ 
+    dec->saved_state_valid = false;
+    /* no need to lock decoder here */
+-   dec->resource = NULL;
++   vkr_cs_decoder_drop_resource(dec);
+    dec->cur = NULL;
+    dec->end = NULL;
+ }
+@@ -188,7 +209,7 @@ vkr_cs_decoder_restore_state(struct vkr_cs_decoder *dec)
+    dec->saved_state_valid = false;
+ 
+    /* no need to lock decoder here */
+-   dec->resource = NULL;
++   vkr_cs_decoder_drop_resource(dec);
+ 
+    const struct vkr_cs_decoder_saved_state *saved = &dec->saved_state;
+    dec->cur = saved->cur;
+--- a/src/venus/vkr_cs.h
++++ b/src/venus/vkr_cs.h
+@@ -97,11 +97,8 @@ vkr_cs_encoder_init(struct vkr_cs_encoder *enc, bool *fatal_error)
+    return mtx_init(&enc->mutex, mtx_plain);
+ }
+ 
+-static inline void
+-vkr_cs_encoder_fini(struct vkr_cs_encoder *enc)
+-{
+-   mtx_destroy(&enc->mutex);
+-}
++void
++vkr_cs_encoder_fini(struct vkr_cs_encoder *enc);
+ 
+ static inline void
+ vkr_cs_encoder_set_fatal(const struct vkr_cs_encoder *enc)
+--- a/src/venus/vkr_device_memory.c
++++ b/src/venus/vkr_device_memory.c
+@@ -556,7 +556,8 @@ vkr_fix_import_info(struct vkr_context *ctx,
+ {
+    const struct vkr_physical_device *physical_dev = dev->physical_device;
+    const VkImportMemoryResourceInfoMESA *res_info = vkr_pnext_get_next(prev_of_res_info);
+-   struct vkr_resource *res = vkr_context_get_resource(ctx, res_info->resourceId);
++   VKR_RESOURCE_SCOPED struct vkr_resource *res =
++      vkr_context_get_resource(ctx, res_info->resourceId);
+    if (!res) {
+       vkr_log("failed to import resource: invalid res_id %u", res_info->resourceId);
+       vkr_context_set_fatal(ctx);
+@@ -896,7 +897,8 @@ vkr_dispatch_vkGetMemoryResourcePropertiesMESA(
+    struct vkr_device *dev = vkr_device_from_handle(args->device);
+    struct vn_device_proc_table *vk = &dev->proc_table;
+ 
+-   struct vkr_resource *res = vkr_context_get_resource(ctx, args->resourceId);
++   VKR_RESOURCE_SCOPED struct vkr_resource *res =
++      vkr_context_get_resource(ctx, args->resourceId);
+    if (!res) {
+       vkr_log("failed to query resource props: invalid res_id %u", args->resourceId);
+       vkr_context_set_fatal(ctx);
+--- a/src/venus/vkr_ring.c
++++ b/src/venus/vkr_ring.c
+@@ -153,6 +153,7 @@ vkr_ring_create(const struct vkr_ring_layout *layout,
+    if (cnd_init(&ring->cond) != thrd_success)
+       goto err_cond_init;
+ 
++   vkr_resource_ref(ring->resource);
+    return ring;
+ 
+ err_cond_init:
+@@ -180,6 +181,7 @@ vkr_ring_destroy(struct vkr_ring *ring)
+    mtx_destroy(&ring->mutex);
+    cnd_destroy(&ring->cond);
+    free(ring->cmd);
++   vkr_resource_unref(ring->resource);
+    free(ring);
+ }
+ 
+--- a/src/venus/vkr_transport.c
++++ b/src/venus/vkr_transport.c
+@@ -1,6 +1,8 @@
+ /*
+  * Copyright 2020 Google LLC
+  * SPDX-License-Identifier: MIT
++ *
++ * Pocketop 이 고친 파일
+  */
+ 
+ #include "vkr_transport.h"
+@@ -17,7 +19,8 @@ vkr_dispatch_vkSetReplyCommandStreamMESA(
+    struct vn_command_vkSetReplyCommandStreamMESA *args)
+ {
+    struct vkr_context *ctx = dispatch->data;
+-   struct vkr_resource *res = vkr_context_get_resource(ctx, args->pStream->resourceId);
++   VKR_RESOURCE_SCOPED struct vkr_resource *res =
++      vkr_context_get_resource(ctx, args->pStream->resourceId);
+    if (!res || !vkr_resource_is_mapped(res)) {
+       vkr_log("failed to set reply stream: invalid res_id %u", args->pStream->resourceId);
+       vkr_context_set_fatal(ctx);
+@@ -197,7 +200,8 @@ vkr_dispatch_vkCreateRingMESA(struct vn_dispatch_context *dispatch,
+       return;
+    }
+ 
+-   const struct vkr_resource *res = vkr_context_get_resource(ctx, info->resourceId);
++   VKR_RESOURCE_SCOPED struct vkr_resource *res =
++      vkr_context_get_resource(ctx, info->resourceId);
+    if (!res || !vkr_resource_is_mapped(res)) {
+       vkr_context_set_fatal(ctx);
+       return;
