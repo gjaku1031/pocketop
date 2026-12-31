@@ -429,12 +429,17 @@ jobs:
 
   # 빠른 층(PR)의 앱 검사: Java 컴파일(debug·release), 리소스·매니페스트(R 을 만드는 aapt2 링크), 단위 시험 debug, :app lint, 게스트 assets.
   # 네이티브(C/JNI·CMake·gradle, tools/ci/ci-plan.sh 의 native_path)를 고친 PR 은 debug 네이티브도 컴파일한다 (app·moonlight, 40초쯤).
+  # 두 판(app/build.gradle 의 productFlavors)을 따로 본다: hook = 밖에 내는 지금 판, avf = 만드는 중인 판.
   # APK 묶기·APK 검사는 하지 않으므로 guest-bin 을 기다리지 않는다. preflight 의 답이 비거나 이상하면 이 job 대신 느린 층이 돈다 ('false' 일 때만 여기)
   android:
     needs: preflight
     if: needs.preflight.outputs.full == 'false'
     runs-on: ${{ github.event.repository.private && fromJSON('["self-hosted","linux","x64"]') || 'ubuntu-latest' }}
     timeout-minutes: 30
+    strategy:
+      fail-fast: false # 한 판이 깨져도 다른 판이 되는지 본다
+      matrix:
+        engine: [hook, avf]
     env:
       ORG_GRADLE_PROJECT_pocketopBranch: ${{ github.head_ref || github.ref_name }}
     steps:
@@ -466,24 +471,27 @@ jobs:
 
       # gradle 을 한 번만 띄운다 (--no-daemon 은 띄울 때마다 설정에 20초쯤). release 는 컴파일만: debug 에만 있는 것을 main 코드가 부르면 여기서 깨진다.
       # release 종류의 단위 시험(testRelease)은 느린 층·릴리스 층의 apk job 에서. :moonlight 의 lint 는 관문이 아니라 뺀다.
-      # :app:mergeDebugNativeLibs 는 app 과 moonlight 의 CMake 빌드를 부른다 (preflight 의 native).
+      # :app:merge<판>DebugNativeLibs 는 app 과 moonlight 의 CMake 빌드를 부른다 (preflight 의 native).
       # :app:guestAssets 는 게스트 파일을 assets 꼴로 모으며 이름 규칙(. 이나 _ 로 시작하면 aapt 가 뺌)을 본다. 훅은 없어도 된다 (apk job 만 요구)
       - name: 컴파일 · 단위 시험 · lint · 게스트 assets
         id: check
         working-directory: android
         env:
           NATIVE: ${{ needs.preflight.outputs.native }}
+          ENGINE: ${{ matrix.engine }}
         run: |
-          extra=()
-          if [ "$NATIVE" != false ]; then extra=(:app:mergeDebugNativeLibs); echo "네이티브도 컴파일한다"; fi
+          e=${ENGINE^}; tasks=(":app:test${e}DebugUnitTest" ":app:compile${e}ReleaseJavaWithJavac" ":app:lint${e}Debug")
+          # 판과 상관없는 것은 한쪽에서만. 작업 이름에 모듈을 적는다: 맨 이름은 그 작업이 있는 모듈만 돌고 없는 모듈을 조용히 건너뛴다
+          if [ "$ENGINE" = hook ]; then tasks+=(:moonlight:testDebugUnitTest :app:guestAssets); fi
+          if [ "$NATIVE" != false ]; then tasks+=(":app:merge${e}DebugNativeLibs"); echo "네이티브도 컴파일한다"; fi
           # gradle-retry.sh: 의존성 받기가 429 면 물러서며 다시 (다른 실패는 그대로)
-          ../tools/ci/gradle-retry.sh testDebugUnitTest :app:compileReleaseJavaWithJavac :app:lint :app:guestAssets "${extra[@]}" --continue --no-daemon
+          ../tools/ci/gradle-retry.sh "${tasks[@]}" --continue --no-daemon
 
       - name: 단위 시험·lint 보고서 (실패할 때만)
         if: failure() && steps.check.outcome == 'failure'
         uses: actions/upload-artifact@v4
         with:
-          name: android-check-report
+          name: android-check-report-${{ matrix.engine }}
           path: |
             android/app/build/reports/tests
             android/app/build/reports/lint-results-*
@@ -620,7 +628,8 @@ jobs:
           echo "release=true" >> "$GITHUB_OUTPUT"
           echo "릴리스 키로 서명 ($(wc -c < "$f") 바이트)"
 
-      # 밖에 내는 것은 release 다. debug 는 폰에서 시험할 때 쓴다 (run-as, 자체 시험 화면). 시험을 건너뛰는 태그는 release 만
+      # 밖에 내는 것은 지금 판(hook)의 release 다. debug 는 폰에서 시험할 때 쓴다 (run-as, 자체 시험 화면). 시험을 건너뛰는 태그는 release 만.
+      # avf 판은 debug 만 지어 아티팩트로 둔다 (만드는 중이라 Release 로 내지 않는다)
       - name: assemble (debug · release)
         working-directory: android
         env:
@@ -635,8 +644,8 @@ jobs:
           TESTS: ${{ needs.preflight.outputs.tests }}
         run: |
           # gradle-retry.sh: 의존성 받기가 429 면 물러서며 다시 (다른 실패는 그대로)
-          if [ "$TESTS" = false ]; then ../tools/ci/gradle-retry.sh :app:assembleRelease --no-daemon
-          else ../tools/ci/gradle-retry.sh :app:assembleDebug :app:assembleRelease --no-daemon; fi
+          if [ "$TESTS" = false ]; then ../tools/ci/gradle-retry.sh :app:assembleHookRelease --no-daemon
+          else ../tools/ci/gradle-retry.sh :app:assembleHookDebug :app:assembleHookRelease :app:assembleAvfDebug --no-daemon; fi
 
       - name: 릴리스 키 지우기
         if: always()
@@ -644,12 +653,12 @@ jobs:
 
       # 앱 안의 '라이선스와 고지' 에 빠진 것이 없는지 (#15)
       - name: 라이선스 검사
-        run: python3 tools/ci/legal-check.py --selftest && python3 tools/ci/legal-check.py android/app/build/outputs/apk/release/app-release.apk
+        run: python3 tools/ci/legal-check.py --selftest && python3 tools/ci/legal-check.py android/app/build/outputs/apk/hook/release/app-hook-release.apk
 
       # release 에서만 빠지거나 열리는 것 (#28): debuggable·시험 화면이 없는지, 클래스·네이티브 함수·assets 가 debug 와 같은지
       - name: release APK 검사
         if: needs.preflight.outputs.tests != 'false'
-        run: python3 tools/ci/release-apk-check.py android/app/build/outputs/apk/debug/app-debug.apk android/app/build/outputs/apk/release/app-release.apk
+        run: python3 tools/ci/release-apk-check.py android/app/build/outputs/apk/hook/debug/app-hook-debug.apk android/app/build/outputs/apk/hook/release/app-hook-release.apk
 
       # 단위 테스트 (ADR-0012 관문 3, #25). 실패하면 보고서를 아티팩트로 남긴다
       - name: 단위 시험 (debug · release)
@@ -657,7 +666,7 @@ jobs:
         if: needs.preflight.outputs.tests != 'false'
         working-directory: android
         # 밖에 내는 release 도 시험 전체를 돌린다 (#28). 한쪽이 실패해도 다른 쪽까지 본다
-        run: ../tools/ci/gradle-retry.sh testDebugUnitTest :app:testReleaseUnitTest --continue --no-daemon
+        run: ../tools/ci/gradle-retry.sh :moonlight:testDebugUnitTest :app:testHookDebugUnitTest :app:testHookReleaseUnitTest :app:testAvfDebugUnitTest --continue --no-daemon
 
       - name: 단위 테스트 보고서 (테스트 단계가 실패할 때만)
         if: failure() && steps.unit-test.outcome == 'failure'
@@ -673,7 +682,7 @@ jobs:
         # 단위 테스트가 실패해도 돌려, 한 번의 CI 로 두 관문의 실패를 함께 본다
         if: (success() || steps.unit-test.outcome == 'failure') && needs.preflight.outputs.tests != 'false'
         working-directory: android
-        run: ../tools/ci/gradle-retry.sh lint --no-daemon
+        run: ../tools/ci/gradle-retry.sh :moonlight:lint :app:lintHookDebug :app:lintAvfDebug --continue --no-daemon
 
       - name: lint 보고서 (lint 단계가 실패할 때만)
         if: failure() && steps.lint.outcome == 'failure'
@@ -684,11 +693,11 @@ jobs:
           retention-days: 7
 
       - name: 서명 인증서 (폰에 깔린 Pocketop 과 SHA-256 비교용)
-        run: '"$ANDROID_HOME"/build-tools/37.0.0/apksigner verify --print-certs android/app/build/outputs/apk/release/app-release.apk'
+        run: '"$ANDROID_HOME"/build-tools/37.0.0/apksigner verify --print-certs android/app/build/outputs/apk/hook/release/app-hook-release.apk'
 
       # 16KB 쪽 기기 (#9): OpenSSL 처럼 우리가 짓는 정적 라이브러리를 바꿔도 .so 의 정렬이 그대로인지
       - name: .so 의 16KB 정렬 검사
-        run: python3 tools/ci/apk-align-check.py --selftest && python3 tools/ci/apk-align-check.py android/app/build/outputs/apk/release/app-release.apk
+        run: python3 tools/ci/apk-align-check.py --selftest && python3 tools/ci/apk-align-check.py android/app/build/outputs/apk/hook/release/app-hook-release.apk
 
       # publish 잡에 APK 를 넘긴다: 아티팩트가 아니라 actions/cache 로 (#261). 아티팩트는 계정 저장 한도(다른 저장소 포함)가 차면
       # 올리기가 실패하는데 아래 단계는 그래도 초록이라, publish 가 'Artifact not found' 로 깨졌다 (11-30 main 3번 연달아, build-559 뒤 Release 없음).
@@ -699,7 +708,7 @@ jobs:
         if: (github.event_name == 'push' && steps.key.outputs.release == 'true') || (github.event_name == 'workflow_dispatch' && inputs.release_tag != '')
         uses: actions/cache/save@v4
         with:
-          path: android/app/build/outputs/apk/release/app-release.apk
+          path: android/app/build/outputs/apk/hook/release/app-hook-release.apk
           key: apk-${{ github.run_id }}-${{ steps.version.outputs.code }}
 
       # 폰에 깔아 볼 아티팩트 (tools/dev/deploy.sh 가 app-debug 를 받는다). 계정 전체 아티팩트 저장 한도(무료 500MB, 다른 저장소 포함)가 차도 빌드·시험·lint 결과는 살린다 (11-30).
@@ -709,14 +718,22 @@ jobs:
         continue-on-error: true
         with:
           name: app-debug
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          path: android/app/build/outputs/apk/hook/debug/app-hook-debug.apk
+          if-no-files-found: error
+          retention-days: 3
+      - uses: actions/upload-artifact@v4
+        if: needs.preflight.outputs.tests != 'false'
+        continue-on-error: true
+        with:
+          name: app-avf-debug
+          path: android/app/build/outputs/apk/avf/debug/app-avf-debug.apk
           if-no-files-found: error
           retention-days: 3
       - uses: actions/upload-artifact@v4
         continue-on-error: true
         with:
           name: app-release
-          path: android/app/build/outputs/apk/release/app-release.apk
+          path: android/app/build/outputs/apk/hook/release/app-hook-release.apk
           if-no-files-found: error
           retention-days: 3
 
@@ -749,7 +766,7 @@ jobs:
       - name: apk 잡의 APK 받기 (actions/cache)
         uses: actions/cache/restore@v4
         with:
-          path: android/app/build/outputs/apk/release/app-release.apk
+          path: android/app/build/outputs/apk/hook/release/app-hook-release.apk
           key: apk-${{ github.run_id }}-${{ needs.apk.outputs.version_code }}
           fail-on-cache-miss: true
 
@@ -773,7 +790,7 @@ jobs:
           CODE: ${{ needs.apk.outputs.version_code }}
           NAME: ${{ needs.apk.outputs.version_name }}
           STABLE_TAG: ${{ github.event_name == 'push' && github.ref_type == 'tag' && github.ref_name || '' }}
-        run: tools/ci/release.sh publish android/app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/source.tar.gz"
+        run: tools/ci/release.sh publish android/app/build/outputs/apk/hook/release/app-hook-release.apk "$RUNNER_TEMP/source.tar.gz"
 
       - name: 오래된 build-* 릴리스 정리
         if: inputs.release_tag == '' && github.ref_type != 'tag'

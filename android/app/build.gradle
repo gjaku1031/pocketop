@@ -82,7 +82,8 @@ androidComponents {
     // 밖에 내는 release 도 단위 시험을 돌린다. 종류에 따라 다른 것은 src/testDebug·src/testRelease (#28). AGP 는 debug 의 단위 시험만 켜 둔다
     beforeVariants(selector().withBuildType('release')) { it.hostTests['UnitTest'].enable = true }
     onVariants(selector().all()) { variant ->
-        variant.sources.assets.addGeneratedSourceDirectory(guestAssets, { it.outputDir })
+        // 훅으로 도는 우분투에 넣는 파일이라 지금 판만 담는다. avf 판이 게스트에 넣는 것은 src/avf/assets/vm 에 있다
+        if (variant.flavorName == 'hook') variant.sources.assets.addGeneratedSourceDirectory(guestAssets, { it.outputDir })
         variant.sources.assets.addGeneratedSourceDirectory(legalAssets, { it.outputDir })
     }
 }
@@ -107,6 +108,20 @@ android {
         buildConfigField 'String', 'POCKETOP_BRANCH', '"' + (project.findProperty('pocketopBranch') ?: '').toString().replaceAll('[^A-Za-z0-9._/-]', '') + '"'
         ndk { abiFilters 'arm64-v8a' }
         externalNativeBuild { cmake { arguments '-DANDROID_STL=c++_static' } }
+    }
+    // 두 판 (docs/avf/DESIGN.md "앱 안의 이음새"): 우분투를 앱의 프로세스로 돌리는 지금 판(hook)과 가상 머신에서 돌리는 판(avf).
+    // 둘이 쓰는 코드는 src/main, 한쪽 것은 src/hook·src/avf, 단위 시험도 src/test·src/testHook·src/testAvf 로 가른다.
+    // 갈래가 있으면 작업과 산출물 이름에 갈래가 든다: testHookDebugUnitTest, outputs/apk/hook/debug/app-hook-debug.apk
+    flavorDimensions = ['engine']
+    productFlavors {
+        // 밖에 내는 판. 앱 ID·판 번호·서명은 가르기 전과 같다: 쓰던 폰에 덮어 깔린다
+        hook { dimension = 'engine'; isDefault = true }
+        // 만드는 중이고 밖에 내지 않는다. 앱 ID 가 달라 지금 판과 한 폰에 같이 깔린다. 네이티브는 src/main/cpp/CMakeLists.txt 가 src/avf/cpp 를 더한다
+        avf {
+            dimension = 'engine'
+            applicationId = 'io.github.gjaku1031.pocketop.avf'
+            externalNativeBuild { cmake { arguments '-DPOCKETOP_ENGINE=avf' } }
+        }
     }
     ndkVersion '27.1.12297006'
     externalNativeBuild {
@@ -159,8 +174,8 @@ android {
     //   위험: Log 말고 다른 안드로이드 API(Handler, Base64 등)도 예외 없이 0·null·false 를 돌려줘, 테스트가
     //   그 API 에 기대는 경로를 지나도 실패하지 않고 가짜 값으로 계속 간다. 시험할 코드는 안드로이드 API 를 seam(Session.Platform 등) 뒤로 빼 둔다.
     testOptions { unitTests.all { useJUnitPlatform() }; unitTests.returnDefaultValues = true }
-    // 앱이 게스트 우분투에 깔아 주는 파일(pocketop-ime 등)은 저장소 guest/assets 에 두고 assets 로 묶는다
-    sourceSets { main { assets.srcDirs += ['../../guest/assets'] } }
+    // 앱이 게스트 우분투에 깔아 주는 파일(pocketop-ime 등)은 저장소 guest/assets 에 두고 assets 로 묶는다 (훅으로 도는 지금 판만)
+    sourceSets { hook { assets.srcDirs += ['../../guest/assets'] } }
     packaging {
         jniLibs { useLegacyPackaging true }
         // BouncyCastle jar 들(:moonlight 의존)이 같은 이름의 파일을 갖는다 (상류 Artemis 와 같은 처리)

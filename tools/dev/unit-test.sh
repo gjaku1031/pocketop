@@ -1,6 +1,7 @@
 #!/bin/bash
-# 앱 단위 시험(:app:testDebugUnitTest)을 돌린다. 아무 worktree 에서나.
-# usage: tools/dev/unit-test.sh [gradle 인자…]
+# 앱 단위 시험을 돌린다. 아무 worktree 에서나.
+# usage: tools/dev/unit-test.sh [--avf] [gradle 인자…]
+#   --avf → avf 판(:app:testAvfDebugUnitTest). 없으면 지금 판(:app:testHookDebugUnitTest). src/main 을 고쳤으면 둘 다 돌린다.
 #   인자 없음 → 단위 시험 전체. 있으면 그대로 붙인다 (예: --tests 'io.github.gjaku1031.pocketop.FooTest' · --tests '*Bar*' --info).
 # 어디서: 저장소 밖 설정 파일 ~/.config/pocketop/build-host 가 있으면 그 빌드 PC(Windows 의 WSL, x64)로 보내 돌리고, 없으면 이 기계에서 돌린다.
 #   이 기계에서 돌리려면 JDK 21 과 ANDROID_HOME(또는 android/local.properties)이 있어야 한다. aarch64 리눅스는 공식 SDK 가 없어 빌드 PC 가 필요하다.
@@ -14,11 +15,13 @@
 set -euo pipefail
 die() { echo "unit-test.sh: $*" >&2; exit 1; }
 root=$(cd "$(dirname "$0")/../.." && pwd)
+task=testHookDebugUnitTest
+if [ "${1:-}" = --avf ]; then task=testAvfDebugUnitTest; shift; fi
 conf=${POCKETOP_BUILD_HOST_FILE:-$HOME/.config/pocketop/build-host}
 if [ ! -e "$conf" ]; then
   echo "unit-test.sh: $conf 이 없어 이 기계에서 돌린다" >&2
   cd "$root/android"
-  exec ./gradlew :app:testDebugUnitTest "$@"
+  exec ./gradlew ":app:$task" "$@"
 fi
 BUILD_HOST='' BUILD_DISTRO=Ubuntu-24.04 BUILD_USER=runner
 # shellcheck source=/dev/null
@@ -64,8 +67,8 @@ JAVA_HOME=\$(ls -d ~/actions-runner*/_work/_tool/Java_Temurin-Hotspot_jdk/21*/x6
 export JAVA_HOME ANDROID_HOME=/opt/android-sdk ANDROID_SDK_ROOT=/opt/android-sdk
 cd "\$d/android"
 # --build-cache: 컴파일은 지난 결과를 다시 쓰되, --rerun 으로 시험은 늘 새로 돌린다
-rc=0; ./gradlew :app:testDebugUnitTest --rerun$args --no-daemon --build-cache --console=plain || rc=\$?
-[ \$rc = 0 ] || python3 -I ../tools/dev/junit-failures.py app/build/test-results/testDebugUnitTest
+rc=0; ./gradlew :app:$task --rerun$args --no-daemon --build-cache --console=plain || rc=\$?
+[ \$rc = 0 ] || python3 -I ../tools/dev/junit-failures.py app/build/test-results/$task
 exit \$rc
 EOF
 echo "unit-test.sh: $BUILD_HOST 에서 시험 ($root 의 지금 파일 그대로)" >&2
