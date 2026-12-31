@@ -4,7 +4,8 @@
  *
  * Qt 가 창을 닫는 차례다: eglSwapBuffers, eglDestroySurface, wl_surface.destroy. 그 뒤에 드라이버가 그 표면에 말하면 컴포지터가
  * 연결을 끊고 프로그램이 통째로 죽는다. 구멍이 둘 있었다 (docs/UPSTREAM.md U-30, U-31): 미뤄 둔 그림을 뒤늦게 내는 것과, 새 창의
- * 그림을 옛 표면에 내는 것. 뒤의 것은 새 wl_surface 가 옛 것과 같은 주소를 받아야 나므로 그런 창을 센다.
+ * 그림을 옛 표면에 내는 것. 뒤의 것은 새 wl_surface 가 옛 것과 같은 주소를 받아야 나므로, 창 둘에 하나는 그 주소가 나올 때까지
+ * 표면을 만들어 고른다.
  * 끝난 값: 0 다 닫았다, 2 컴포지터가 끊었다, 1 시험을 못 했다.
  */
 #include <errno.h>
@@ -18,7 +19,7 @@
 #include <EGL/eglext.h>
 #include <GLES2/gl2.h>
 
-enum { WIDTH = 600, HEIGHT = 400, FRAMES = 3 };
+enum { WIDTH = 600, HEIGHT = 400, FRAMES = 3, TRIES = 64 };
 
 static struct wl_compositor *compositor;
 
@@ -57,6 +58,20 @@ static GLuint shader(GLenum type, const char *text)
 	return s;
 }
 
+/* 새 표면. old 를 주면 그 주소의 것을 찾는다. 찾는 동안 만든 나머지는 없앤다 */
+static struct wl_surface *new_surface(uintptr_t old)
+{
+	struct wl_surface *made[TRIES];
+	int n = 0;
+
+	made[0] = wl_compositor_create_surface(compositor);
+	while (old && (uintptr_t)made[n] != old && n + 1 < TRIES)
+		made[++n] = wl_compositor_create_surface(compositor);
+	for (int i = 0; i < n; i++)
+		wl_surface_destroy(made[i]);
+	return made[n];
+}
+
 int main(int argc, char **argv)
 {
 	static const struct wl_registry_listener listener = { global, global_remove };
@@ -92,7 +107,7 @@ int main(int argc, char **argv)
 	need(context != EGL_NO_CONTEXT, "GL 컨텍스트");
 
 	for (int n = 0; n < total; n++) {
-		struct wl_surface *surface = wl_compositor_create_surface(compositor);
+		struct wl_surface *surface = new_surface(n % 2 ? last : 0);
 		struct wl_egl_window *window = wl_egl_window_create(surface, WIDTH, HEIGHT);
 		const EGLSurface target = eglCreatePlatformWindowSurface(egl, config, window, NULL);
 
@@ -135,11 +150,10 @@ int main(int argc, char **argv)
 		if (wl_display_roundtrip(display) < 0) {
 			const struct wl_interface *interface = NULL;
 			uint32_t id = 0;
-			const int code = wl_display_get_error(display) == EPROTO
-				? (int)wl_display_get_protocol_error(display, &interface, &id) : 0;
+			const int code = (int)wl_display_get_protocol_error(display, &interface, &id);
 
 			printf("창 %d개 가운데 %d번째에서 끊김: %s#%u, 값 %d (%s)\n", total, n + 1, interface ? interface->name : "?",
-			       id, code, strerror(errno));
+			       id, code, strerror(wl_display_get_error(display)));
 			return 2;
 		}
 	}
