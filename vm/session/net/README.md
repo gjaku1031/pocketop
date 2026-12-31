@@ -5,7 +5,7 @@
 | 파일 | 무엇 |
 |---|---|
 | `payload/net/firewall.nft`, `units/` | 우분투의 주소로 바로 들어오는 연결을 막는다. 들어오는 길은 앱의 `pocketop port` 하나다 |
-| `payload/bin/pocketop-firewall-check` | 그 규칙이 서 있는지 보고, 사라졌으면 다시 세운다 |
+| `payload/bin/pocketop-firewall-check` | 그 규칙이 서 있는지 보고, 사라졌으면 다시 세운다. 우분투의 `nftables.service` 가 비우는 것은 `units/nftables.service.d` 가 바로 메운다 |
 | `payload/bin/pocketop-ssh-look` | 바깥에 열 SSH 서버가 어떻게 로그인을 받는지. 열 때와, 밖에서 연결이 올 때마다 앱이 부른다 |
 | `../../relay/{net,udp,conntrack}.go` | 폰에 VPN 이 켜진 동안 나가는 연결을 돌려 앱에 넘긴다 |
 | `units/pocketop-net-hold.service` | 부팅 때 앱이 길을 정해 줄 때까지 밖으로 나가는 것을 막는다. 커널 인자 `pocketop.net=held` 가 있을 때만. 규칙은 `vm/relay/net.go` |

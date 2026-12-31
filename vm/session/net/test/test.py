@@ -326,6 +326,24 @@ def test_other_server(app):
     run("userdel", "-r", "guest1", check=False)
 
 
+def test_many_accounts(app):
+    """비밀번호가 있는 계정이 많아도 들어온다. 다 볼 수 없게 많으면 열지 않는다"""
+    def accounts(last):
+        run("sh", "-c", f"for i in $(seq 1 {last}); do id many$i > /dev/null 2>&1 || useradd many$i; echo many$i:not-a-secret; done | chpasswd")
+
+    daemon = sshd(22, *KEY_ONLY)
+    accounts(19)
+    until("22", lambda: app.say("open 22 8022") == "ok", 40)
+    for _ in range(3):
+        ssh("true")
+    accounts(20)
+    assert ssh("true", check=False).returncode != 0
+    app.say("close")
+    assert app.say("open 22 8022") != "ok"
+    run("sh", "-c", "for i in $(seq 1 20); do userdel many$i; done")
+    stop(daemon)
+
+
 def test_revoked(app):
     """알림을 끄면 들어와 있던 셸도 끊긴다. 한 기계가 자리를 다 쥐지 못한다"""
     daemon = sshd(22, *KEY_ONLY, "MaxStartups=500:1:500")
