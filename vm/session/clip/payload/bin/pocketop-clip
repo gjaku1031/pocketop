@@ -1,13 +1,14 @@
 #!/usr/bin/python3
 """폰과 데스크탑의 클립보드를 잇는다. KWin 에는 data-control 로 붙고, 앱은 $XDG_RUNTIME_DIR/pocketop-clip.sock 에 붙는다.
 
-앱과 주고받는 꼴은 docs/avf/PROTOCOL.md "세션의 데몬". 글만 나른다. 무엇을 복사했는지는 로그에 남기지 않는다 (길이만).
+앱과 주고받는 꼴은 docs/avf/PROTOCOL.md "세션의 데몬". 글만 나른다. 무엇을 복사했는지는 로그에 남기지 않는다 (길이만, 비밀은 길이도).
 
 - 앱이 넣은 것에는 표지 MIME(MARK)을 붙여, 그 선택이 돌아와도 다시 보내지 않는다.
-- 비밀번호로 표시된 것과 글이 아닌 것(그림, 파일)은 읽지도 않는다. 앱에는 "넘기지 않는 것이 들어섰다" 고만 알린다: 앱이 옛 글로 덮지 않는다.
+- 비밀로 표시된 글은 그 표시와 함께 나른다: 폰의 비밀번호도 우분투에 붙일 수 있고, Klipper 의 기록에는 남지 않는다. 데스크탑이 비면 잊는다.
+- 글이 아닌 것(그림, 파일)은 읽지도 않는다. 앱에는 "넘기지 않는 것이 들어섰다" 고만 알린다: 앱이 옛 글로 덮지 않는다.
 - Klipper 가 스스로 내놓는 것은 사람이 복사한 것이 아니다: 데스크탑이 뜰 때 되살리는 옛 글(F-172)과, 복사한 프로그램이 끝나 빈 자리를 메우는 글.
   앱에 보내지 않고, 두 쪽이 함께 들던 것이 있으면 그것을 도로 넣는다.
-- 데몬이 다시 뜨면 앱이 인사의 run 을 보고 폰의 것을 다시 넣는다: 넣어 둔 선택은 데몬과 함께 사라진다.
+- 데몬이 다시 뜨면 앱이 인사의 run 을 보고 폰의 것을 다시 넣는다: 넣어 둔 선택은 데몬과 함께 사라진다. 비밀은 다시 넣지 않는다.
 """
 import hashlib
 import os
@@ -19,11 +20,12 @@ import sys
 import threading
 import time
 import urllib.parse
+from typing import NamedTuple
 
 MARK = "application/x-pocketop-clip"
-SECRET = "x-kde-passwordManagerHint"       # KeePassXC 와 Chrome 의 비밀번호 복사
+HINT = "x-kde-passwordManagerHint"         # KeePassXC 와 Chrome 의 비밀번호 복사. 값이 "secret" 이면 Klipper 가 기록하지 않는다
 REFILL = "application/x-kde-onlyReplaceEmpty"
-TEXT, NONE = "text/plain", "none"          # 앱과 주고받는 종류
+TEXT, SECRET, NONE = "text/plain", "secret", "none"    # 앱과 주고받는 종류
 # 데스크탑에서 고르는 차례. 그림도 함께 내는 것(표의 칸)은 글로 본다. 앱이 넣은 글도 이 이름들로 낸다
 TEXTS = ("text/plain;charset=utf-8", "UTF8_STRING", TEXT, "TEXT", "STRING")
 LIMIT = 1 << 20      # 넘기는 가장 큰 글
@@ -37,6 +39,16 @@ KLIPPER_AGAIN = 2    # 되살릴 때는 몇 ms 사이에 같은 글을 여러 �
 
 def log(msg):
     print("pocketop-clip: " + msg, file=sys.stderr, flush=True)
+
+
+class Copied(NamedTuple):
+    """복사한 글"""
+    text: bytes
+    secret: bool = False
+
+    def size(self):
+        """로그에 적을 것"""
+        return "a secret" if self.secret else "%d bytes" % len(self.text)
 
 
 def wl_string(value):
@@ -56,7 +68,7 @@ class Desktop:
         self.globals = {}
         self.offers = {}      # KWin 이 만든 offer → MIME 목록
         self.selection = 0
-        self.sources = {}     # 우리가 낸 source → 낸 바이트. 물러난 것은 None 으로 남긴다: 뒤늦은 send 의 fd 도 받아 닫아야 한다
+        self.sources = {}     # 우리가 낸 source → 낸 글. 물러난 것은 None 으로 남긴다: 뒤늦은 send 의 fd 도 받아 닫아야 한다
         registry = self.new()
         self.send(1, 1, struct.pack("<I", registry))
         self.on = {1: self.display, registry: self.registry}
@@ -157,30 +169,29 @@ class Desktop:
                     out += part
         return None
 
-    def put(self, data):
+    def put(self, copied):
         source = self.new()
         self.send(self.manager, 0, struct.pack("<I", source))
-        for mime in TEXTS + (MARK,):
+        for mime in TEXTS + (MARK,) + ((HINT,) if copied.secret else ()):
             self.send(source, 0, wl_string(mime))
-        self.sources[source] = data
+        self.sources[source] = copied
         self.send(self.device, 0, struct.pack("<I", source))
 
     def source_event(self, source, opcode, payload):
-        data = self.sources[source]
+        copied = self.sources[source]
         if opcode == 1:
             # cancelled. KWin 은 같은 source 에 두 번 보내는데, destroy 를 두 번 보내면 연결을 끊는다 (F-170)
-            if data is not None:
+            if copied is not None:
                 self.sources[source] = None
                 self.send(source, 1)
             return
-        fd = self.fds.pop(0)
-        if payload[4:].startswith(MARK.encode()):
-            data = b""
+        fd, mime = self.fds.pop(0), payload[4:3 + struct.unpack_from("<I", payload)[0]].decode(errors="replace")
+        data = {MARK: b"", HINT: b"secret"}.get(mime, copied.text if copied else b"")
 
         def write():
             try:
                 with open(fd, "wb") as f:
-                    f.write(data or b"")
+                    f.write(data)
             except OSError:
                 pass    # 받는 쪽이 먼저 닫았다
 
@@ -271,38 +282,51 @@ class Clip:
     def __init__(self, app, old):
         self.app, self.old, self.until = app, old, time.monotonic() + KLIPPER_WAIT
         self.desktop = None
+        # 아래 셋은 모두 Copied. 없으면 None
         self.shared = None    # 두 쪽이 지금 함께 든 글
-        self.back = None      # Klipper 가 끼어들면 도로 넣을 글. 데스크탑이 비어도 잊지 않는다
+        self.back = None      # Klipper 가 끼어들면 도로 넣을 글. 데스크탑이 비어도 잊지 않는다 (비밀은 잊는다)
         self.unsent = None    # 앱이 없는 동안 복사한 글
 
     def from_app(self, kind, data):
-        if kind != TEXT or not data or len(data) > LIMIT:
-            log("app → desktop: skipped %s, %d bytes" % (kind if kind == TEXT else "unknown type", len(data)))
+        copied = Copied(data, kind == SECRET)
+        if kind not in (TEXT, SECRET) or not data or len(data) > LIMIT:
+            log("app → desktop: skipped %s" % (copied.size() if kind in (TEXT, SECRET) else "an unknown type"))
             return
-        if data == self.shared:
+        if copied == self.shared:
             return
-        log("app → desktop: %d bytes" % len(data))
-        self.keep(data)
-        self.desktop.put(data)
+        log("app → desktop: " + copied.size())
+        self.keep(copied)
+        self.desktop.put(copied)
+
+    def emptied(self):
+        """데스크탑이 비었다. 비밀번호 관리자는 몇 초 뒤 스스로 지운다: 지운 비밀은 도로 넣지도, 늦게 보내지도 않는다"""
+        self.shared = None
+        if self.back and self.back.secret:
+            self.back = None
+        if self.unsent and self.unsent.secret:
+            self.unsent = None
 
     def from_desktop(self, mimes):
         if mimes is None:
-            self.shared = None
+            self.emptied()
             return
         if MARK in mimes:
             return
-        mime = None if SECRET in mimes else next((m for m in TEXTS if m in mimes), None)
-        text = mime and self.desktop.read(mime) or None
-        if text and text == self.shared:
+        mime = next((m for m in TEXTS if m in mimes), None)
+        text = mime and self.desktop.read(mime)
+        copied = Copied(text, HINT in mimes) if text else None
+        if copied and copied == self.shared:
             return
-        if REFILL in mimes or text and self.klipper(text):
-            if self.back and self.back != text:
+        if REFILL in mimes:
+            self.emptied()    # 빈 자리를 메운 것이다
+        if REFILL in mimes or copied and self.klipper(copied.text):
+            if self.back and self.back != copied:
                 log("Klipper put back an old text: the shared one again")
                 self.desktop.put(self.back)
             self.shared = self.back
             return
-        self.keep(text)
-        self.tell(text)
+        self.keep(copied)
+        self.tell(copied)
 
     def klipper(self, text):
         now = time.monotonic()
@@ -311,15 +335,16 @@ class Clip:
         self.until = min(self.until, now + KLIPPER_AGAIN)
         return True
 
-    def keep(self, text):
-        self.shared = self.back = text
+    def keep(self, copied):
+        self.shared = self.back = copied
         self.unsent = None
 
-    def tell(self, text):
-        """앱에 보낸다. 넘기지 않는 것(비밀, 그림, 파일, 너무 큰 글)이면 그런 것이 들어섰다고만 알린다"""
-        done = self.app.write("%s %d" % (TEXT if text else NONE, len(text or b"")), text or b"")
-        log("desktop → app: %s%s" % ("%d bytes" % len(text) if text else "something we do not pass on", "" if done else " (no app yet)"))
-        self.unsent = None if done else text
+    def tell(self, copied):
+        """앱에 보낸다. 넘기지 않는 것(그림, 파일, 너무 큰 글)이면 그런 것이 들어섰다고만 알린다"""
+        kind, text = (SECRET if copied.secret else TEXT, copied.text) if copied else (NONE, b"")
+        done = self.app.write("%s %d" % (kind, len(text)), text)
+        log("desktop → app: %s%s" % (copied.size() if copied else "something we do not pass on", "" if done else " (no app yet)"))
+        self.unsent = None if done else copied
 
     def app_came(self):
         if self.unsent:

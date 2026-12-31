@@ -36,7 +36,7 @@ class GpuRestartTest {
     private final class Process {
         final GuestInput input = new GuestInput(guest.dialer);
         final DesktopClip clip = new DesktopClip(guest.dialer, new DesktopClip.Phone() {
-            @Override public void text(String s) { }
+            @Override public void text(String s, boolean secret) { }
             @Override public void movedOn() { }
         });
         final BlockingQueue<Integer> heard = new LinkedBlockingQueue<>();
@@ -61,7 +61,7 @@ class GpuRestartTest {
         void start() throws IOException {
             input.machine(true);
             layout.set("de");
-            clip.phoneCopied("폰의 글");
+            clip.phoneCopied("폰의 글", false);
             sound.up(true);
             clip.up(true);
             marks.up(true);

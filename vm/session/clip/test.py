@@ -170,16 +170,60 @@ class ClipTest(unittest.TestCase):
         self.kwin.set_text(b"1\t2", ("image/png", "text/html", "text/plain"))
         self.assertEqual(a.got(), ("text/plain", b"1\t2"))
 
-    def test_비밀번호는_읽지도_넘기지도_않고_로그에도_없다(self):
+    def test_폰의_비밀은_표시와_함께_들어가고_로그에는_길이도_없다(self):
+        a = self.app()
+        a.put("secret", b"hunter2-secret")
+        self.desktop_has(b"hunter2-secret")
+        self.assertIn(SECRET, self.kwin.read()[1])
+        self.assertEqual(self.kwin.read(SECRET)[0], b"secret", "Klipper 는 표시의 값을 보고 기록하지 않는다")
+        self.assertIsNone(a.quiet())
+        a.put("text/plain", b"in the open")
+        self.desktop_has(b"in the open")
+        self.assertNotIn(SECRET, self.kwin.read()[1])
+        a.put("secret", b"in the open")    # 같은 글이라도 표시가 달라지면 다시 낸다
+        self.assertTrue(B.until(lambda: SECRET in self.kwin.read()[1], 5))
+        for word in ("hunter2", "open", "14 bytes"):
+            self.assertNotIn(word, self.logged())
+
+    def test_데스크탑의_비밀은_비밀로_폰에_가고_로그에는_길이도_없다(self):
         a = self.app()
         self.kwin.set_text(b"hunter2-secret", ("text/plain", SECRET))
-        self.assertEqual(a.got(), NOTHING)
+        self.assertEqual(a.got(), ("secret", b"hunter2-secret"))
+        a.put("secret", b"hunter2-secret")    # 폰의 되돌림
+        time.sleep(0.2)
+        self.assertFalse(self.kwin.owner_is_bridge())
         self.kwin.set_text(b"in the open")
         self.assertEqual(a.got(), ("text/plain", b"in the open"))
-        a.put("text/plain", b"from the phone")
-        self.desktop_has(b"from the phone")
-        for word in ("hunter2", "open", "phone"):
+        for word in ("hunter2", "open", "14 bytes"):
             self.assertNotIn(word, self.logged())
+
+    def test_지운_비밀을_도로_넣지_않는다(self):
+        a = self.app()
+        self.kwin.set_text(b"hunter2", ("text/plain", SECRET))
+        self.assertEqual(a.got(), ("secret", b"hunter2"))
+        self.kwin.clear()    # 비밀번호 관리자는 몇 초 뒤 지운다
+        self.kwin.set_text(b"older text", ("text/plain", REFILL))
+        self.assertIsNone(a.quiet())
+        self.assertFalse(self.kwin.owner_is_bridge(), "지운 비밀을 되살렸다")
+        a.put("secret", b"hunter2")
+        self.desktop_has(b"hunter2")    # 폰에서 다시 복사하면 들어간다
+
+    def test_앱이_없는_동안_지운_비밀은_늦게_보내지_않는다(self):
+        self.kwin.set_text(b"hunter2", ("text/plain", SECRET))
+        self.assertTrue(B.until(lambda: "no app yet" in self.logged()))
+        self.kwin.clear()
+        time.sleep(0.2)
+        self.assertIsNone(self.app().quiet())
+
+    def test_데몬이_다시_뜨면_비밀은_남지_않는다(self):
+        self.app().put("secret", b"hunter2")
+        self.desktop_has(b"hunter2")
+        self.daemon.kill()
+        self.daemon.wait()
+        os.unlink(self.dir.name + "/pocketop-clip.sock")
+        self.start()
+        self.assertIsNone(self.app().quiet())
+        self.assertFalse(self.kwin.owner_is_bridge())
 
     def test_넘기지_않는_것을_복사한_뒤에는_앞의_글을_다시_받아들인다(self):
         a = self.app()
@@ -279,14 +323,21 @@ class KlipperTest(ClipTest):
     """Klipper 의 기록에 옛 글이 있을 때 (F-172). 위의 시험도 다시 돈다"""
     old = "앞 데스크탑의 글".encode()
 
-    def test_되살린_옛_글이_폰의_글을_덮지_않는다(self):
+    def restored(self, kind):
         a = self.app()
-        a.put("text/plain", b"phone")
+        a.put(kind, b"phone")
         self.desktop_has(b"phone")
         for _ in range(2):    # 몇 ms 사이에 여러 번 내놓기도 한다
             self.kwin.set_text(self.old)
             self.desktop_has(b"phone")
+        self.assertEqual(SECRET in self.kwin.read()[1], kind == "secret")
         self.assertIsNone(a.quiet())
+
+    def test_되살린_옛_글이_폰의_글을_덮지_않는다(self):
+        self.restored("text/plain")
+
+    def test_되살린_옛_글이_폰의_비밀을_덮지_않는다(self):
+        self.restored("secret")
 
     def test_폰이_비었으면_되살린_글을_두고_폰에는_보내지_않는다(self):
         a = self.app()
