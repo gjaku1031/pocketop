@@ -25,7 +25,8 @@ step() { now=$1 what=$2; tell running "${@:3}"; }
 # apt 가 받은 목록을 믿지 못한 것이면 네트워크 탓이 아니다. 시계가 조금 늦어도 목록이 "아직 유효하지 않다" 고 한다. 깔지 않고 다시 해 보는 것은 같다
 blame() {
     if grep -q 'is not valid yet' /tmp/pocketop-apt; then echo clock
-    elif grep -qE 'GPG error|NO_PUBKEY|BADSIG|not signed|signature|Splitting up .*InRelease' /tmp/pocketop-apt; then echo signature
+    elif grep -q NOSPLIT /tmp/pocketop-apt; then echo network # 와이파이의 로그인 화면이 대신 답했다
+    elif grep -qE 'NO_PUBKEY|BADSIG|signatures (were|could)|is not signed' /tmp/pocketop-apt; then echo signature
     else echo network; fi
 }
 again() { tell retrying error="$1" retry_s="$2" detail="$3"; sleep "$2"; }

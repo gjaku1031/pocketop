@@ -65,7 +65,7 @@ chmod -R u+rwX,go+rX,go-w "$root"
 chmod a+x "$root"/payload/bin/*
 chmod 440 "$root"/disk/etc/sudoers.d/*
 # 유닛이 읽거나 돌리는 우리 파일이 모두 담겼는지. 하나라도 없으면 systemd 는 그 유닛을 말없이 띄우지 않는다
-sed -nE 's/^(EnvironmentFile|Exec[A-Za-z]+)=[-+!:@]*([^ ]+).*/\2/p' $(find "$root/units" "$root/user-units" -type f) | sort -u | while read -r f; do
+find "$root/units" "$root/user-units" -type f -exec sed -nE 's/^(EnvironmentFile|Exec[A-Za-z]+)=[-+!:@]*([^ ]+).*/\2/p' {} + | sort -u | while read -r f; do
     case $f in /run/pocketop/*) [ -s "$root/payload/${f#/run/pocketop/}" ] || die "유닛이 쓰는 파일이 없다: $f" ;; esac
 done
 mkdir -p "$here/out"
