@@ -78,12 +78,12 @@ static void print_stats(struct pocketop_venus *venus)
 
 	pocketop_venus_get_stats(venus, &s);
 	printf("STATS requests=%llu submits=%llu copied_bytes=%llu fences=%llu sleeps=%llu "
-	       "wakes_received=%llu wakes_sent=%llu dead=%llu contexts=%u resources=%u resource_bytes=%llu",
+	       "wakes_received=%llu wakes_sent=%llu dead=%llu contexts=%u stuck=%u resources=%u resource_bytes=%llu",
 	       (unsigned long long)s.requests, (unsigned long long)s.submits,
 	       (unsigned long long)s.copied_bytes, (unsigned long long)s.fences,
 	       (unsigned long long)s.sleeps, (unsigned long long)s.wakes_received,
 	       (unsigned long long)s.wakes_sent, (unsigned long long)s.dead_contexts, s.contexts,
-	       s.resources, (unsigned long long)s.resource_bytes);
+	       s.stuck_contexts, s.resources, (unsigned long long)s.resource_bytes);
 	print_process();
 	fake_screen_print();
 	fflush(stdout);
@@ -173,6 +173,8 @@ int main(int argc, char **argv)
 			print_stats(venus);
 	} while (sig < 0 || sig == SIGUSR1 || sig == SIGUSR2);
 	fake_screen_stop();
-	pocketop_venus_stop(venus);
+	/* 앱은 여기서 프로세스를 끝낸다. 시험에서는 실패다. */
+	if (!pocketop_venus_stop(venus))
+		_exit(3);
 	return 0;
 }

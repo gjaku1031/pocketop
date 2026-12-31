@@ -9,6 +9,7 @@
 #ifndef POCKETOP_VENUS_H
 #define POCKETOP_VENUS_H
 
+#include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
 
@@ -56,7 +57,7 @@ struct pocketop_venus_display {
 	 *   ready_fd 다 그려지면 끝나는 sync_fd. 앱이 가져가 닫는다. -1 이면 이미 다 그려졌다.
 	 *   flip_ns  게스트의 요청을 읽은 때(CLOCK_MONOTONIC).
 	 * 오래 막지 않는다. 이 안에서 released, latched, vsync 를 불러도 되고 stop 은 안 된다.
-	 * stop 이 돌아온 뒤에는 불리지 않는다.
+	 * stop 이 돌아온 뒤에는 불리지 않는다(못 멈췄다고 답한 때도).
 	 */
 	void (*present)(void *user, uint32_t buffer, int ready_fd, uint64_t frame, uint64_t flip_ns);
 	/*
@@ -76,7 +77,10 @@ struct pocketop_venus_config {
 	int fd;
 	/* NULL 이면 stderr. 여러 스레드에서 불린다. 줄바꿈은 없다. */
 	void (*log)(void *user, const char *line);
-	/* 게스트가 끊겼거나 약속을 어겨 렌더러가 스스로 멈췄을 때 한 번. 이 안에서 stop 을 부르지 않는다. */
+	/*
+	 * 게스트가 끊겼거나 약속을 어겨 렌더러가 스스로 멈출 때 한 번. 정리는 이 뒤에 이어지므로 다른 스레드에서 stop 을
+	 * 부른다. 이 안에서는 부르지 않고, stop 을 부르는 스레드가 쥔 잠금도 기다리지 않는다. stop 이 돌아온 뒤에는 오지 않는다.
+	 */
 	void (*stopped)(void *user, const char *reason);
 	void *user;
 	/* NULL 이면 화면이 없다: 게스트의 모니터가 끊긴 것으로 보인다. 시작할 때 베끼므로 부른 뒤 없애도 된다. */
@@ -99,7 +103,7 @@ struct pocketop_venus_config {
 	int32_t ring_idle_us;
 };
 
-/* 모두 시작한 뒤로 쌓인 수. 뒤의 셋은 지금 값. */
+/* 모두 시작한 뒤로 쌓인 수. 뒤의 넷은 지금 값. */
 struct pocketop_venus_stats {
 	uint64_t requests;	   /* 요청 링에서 읽은 요청 */
 	uint64_t submits;	   /* 그 가운데 Venus 명령 */
@@ -108,21 +112,35 @@ struct pocketop_venus_stats {
 	uint64_t sleeps;	   /* 배차 스레드가 잔 횟수 */
 	uint64_t wakes_received;   /* 게스트가 깨운 횟수 */
 	uint64_t wakes_sent;	   /* 게스트를 깨운 횟수 */
-	uint64_t dead_contexts;	   /* 틀린 명령으로 멈춘 컨텍스트 */
+	uint64_t dead_contexts;	   /* 틀린 명령이나 모자란 메모리로 멈춘 컨텍스트 */
 	uint32_t contexts;
+	/*
+	 * 프로그램은 끝났는데 2초가 넘도록 없애지 못한 컨텍스트. 다른 프로그램은 그대로 돌지만 그 메모리와 칸은 돌아오지
+	 * 않고, stop 은 못 멈춘다고 답한다.
+	 */
+	uint32_t stuck_contexts;
 	uint32_t resources;
 	uint64_t resource_bytes;
 };
 
 /*
- * 게스트와 인사하고 돌기 시작한다. 5초까지 막힌다. 안 되면 NULL 이고 까닭은 log 로 나간다.
+ * 게스트와 인사하고 돌기 시작한다. 안 되면 NULL 이고 까닭은 log 로 나간다. errno 가 ETIMEDOUT 이면 게스트가 5초 동안 답이
+ * 없던 것이다: 바쁘거나 앞의 이음을 치우는 중일 수 있으니 기다렸다 다시 부른다. 그 밖은 다시 불러도 같다(게스트가 거절함
+ * ECONNREFUSED, 드라이버가 모자람 ENOTSUP, 이미 돌고 있음 EBUSY …).
  * 드라이버에 VK_EXT_external_memory_host 가 없으면 시작하지 않는다.
  */
 POCKETOP_VENUS_API struct pocketop_venus *
 pocketop_venus_start(const struct pocketop_venus_config *config);
 
-/* 도는 것을 모두 끝내고 GPU 를 기다린 뒤 돌아온다. 돌아온 뒤에는 창을 없애도 된다. */
-POCKETOP_VENUS_API void pocketop_venus_stop(struct pocketop_venus *venus);
+/*
+ * 도는 것을 모두 끝내고 GPU 를 기다린 뒤 돌아온다. 3초 안에 끝나지 않으면 거짓이다. 게스트와의 이음은 어느 쪽이든 끊는다.
+ *
+ *   참    다 끝났다. 창을 없애도 되고 새로 시작해도 된다.
+ *   거짓  GPU 나 드라이버가 돌아오지 않는다: 오지 않을 신호를 기다리는 일을 남기고 죽은 프로그램이 이렇게 만들 수 있다. 창,
+ *         화면의 버퍼, 콜백을 스레드들이 아직 쥐고 있으니 아무것도 풀지 말고 이 프로세스를 끝낸다. 이 프로세스에서는 다시
+ *         시작할 수 없다. present 와 stopped 는 더 오지 않고 log 는 올 수 있다.
+ */
+POCKETOP_VENUS_API bool pocketop_venus_stop(struct pocketop_venus *venus);
 
 POCKETOP_VENUS_API void
 pocketop_venus_get_stats(struct pocketop_venus *venus, struct pocketop_venus_stats *stats);

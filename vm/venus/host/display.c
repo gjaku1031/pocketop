@@ -996,7 +996,6 @@ static bool take_release(struct pv_display *d, struct image *img, int fd)
 	return false;
 }
 
-/* 복사를 건다. 다 되면 끝나는 울타리를 *ready_fd 에. 안 되면 거짓이고 아무것도 걸리지 않았다. */
 #ifndef __ANDROID__
 /*
  * 시험용: 이 기계에서 안 나오는 폰의 꼴을 흉내 낸다 (test-qemu.sh 의 late, late-copy).
@@ -1058,6 +1057,7 @@ static bool test_submit(struct pv_display *d, struct image *img, int *ready_fd, 
 }
 #endif
 
+/* 복사를 건다. 다 되면 끝나는 울타리를 *ready_fd 에. 안 되면 거짓이고 아무것도 걸리지 않았다. */
 static bool submit_copy(struct pv_display *d, struct image *img, int release_fd, int *ready_fd)
 {
 	const VkPipelineStageFlags stage = VK_PIPELINE_STAGE_TRANSFER_BIT;
@@ -1097,6 +1097,15 @@ static void next_frame(struct pv_display *d, const struct flip *flip)
 	pthread_mutex_lock(&d->clock_mutex);
 	d->guest_frames[d->frame % 32] = flip->guest_frame;
 	pthread_mutex_unlock(&d->clock_mutex);
+}
+
+/* 장을 앱에 넘긴다. stop 이 불린 뒤에는 앱을 부르지 않는다: 못 멈춘 채 돌아가면 앱은 콜백의 것을 치우고 있다. */
+static void give(struct pv_display *d, uint32_t index, int ready_fd, uint64_t flip_ns)
+{
+	if (!atomic_load(&d->host->stopping))
+		d->config.present(d->host->config.user, index, ready_fd, d->frame, flip_ns);
+	else if (ready_fd >= 0)
+		close(ready_fd);
 }
 
 /* 게스트가 앱의 버퍼에 바로 그린 장: 번호만 넘긴다 */
@@ -1139,7 +1148,7 @@ static void show_direct(struct pv_display *d, struct flip *flip)
 	}
 	__atomic_store_n(&d->shared->taken, flip->guest_frame, __ATOMIC_RELEASE);
 	if (good && !again) {
-		d->config.present(d->host->config.user, (uint32_t)index, -1, d->frame, flip->read_ns);
+		give(d, (uint32_t)index, -1, flip->read_ns);
 	} else {
 		__atomic_store_n(&d->shared->latched, flip->guest_frame, __ATOMIC_RELEASE);
 		pv_notify_guest(d->host, false);
@@ -1196,7 +1205,7 @@ static void show(struct pv_display *d, struct flip *flip, uint32_t index, int re
 		};
 	}
 	if (ok)
-		d->config.present(d->host->config.user, index, ready_fd, d->frame, flip->read_ns);
+		give(d, index, ready_fd, flip->read_ns);
 }
 
 /* mutex 를 쥔 채로 부른다. 먼저 돌려받은 것부터: 앞선 쓰임이 끝났을 가능성이 크다 */
