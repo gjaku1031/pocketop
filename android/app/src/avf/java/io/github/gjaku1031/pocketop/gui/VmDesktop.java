@@ -100,7 +100,7 @@ final class VmDesktop extends DesktopStub implements ScreenOwner.Port<Surface> {
     @Override void keyboardLayout(String xkb) { text.layout(xkb); }
     @Override void clipboard(String s) { clip.phoneCopied(s); }
     @Override void audioTarget(String target) { speaker.setTarget(target); }
-    @Override void guestVolume(int raw) { speaker.guestVolume(raw); }
+    @Override void guestVolume(int raw) { sound.volume(raw); }
 
     /** 게스트의 브라우저를 여는 길이 아직 없다: 메인이 안내를 걷게 못 했다고 답한다 */
     @Override void openBrowser(String url) { reports.browserShown(false); }

@@ -3,6 +3,7 @@ package io.github.gjaku1031.pocketop.gui;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import io.github.gjaku1031.pocketop.media.VolumeSync;
 import io.github.gjaku1031.pocketop.relay.RelayDialer;
 import io.github.gjaku1031.pocketop.relay.TcpLink;
 
@@ -19,6 +20,7 @@ import java.net.Socket;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
@@ -28,8 +30,10 @@ import java.util.concurrent.TimeUnit;
 class DesktopSoundTest implements DesktopSound.Speaker {
     private ServerSocket guest;
     private DesktopSound sound;
-    /** 낸 표본들. 새로 떴다는 말은 NaN */
+    /** 낸 표본들 */
     private final BlockingQueue<Float> heard = new LinkedBlockingQueue<>();
+
+    private final BlockingQueue<Integer> volumes = new LinkedBlockingQueue<>();
 
     @BeforeEach void open() throws IOException {
         guest = new ServerSocket(0, 5, InetAddress.getLoopbackAddress());
@@ -44,7 +48,7 @@ class DesktopSoundTest implements DesktopSound.Speaker {
 
     @Override public void play(float[] samples, int n) { for (int i = 0; i < n; i++) heard.add(samples[i]); }
     @Override public int pending() { return 2000; }
-    @Override public void fresh() { heard.add(Float.NaN); }
+    @Override public void volume(int raw) { volumes.add(raw); }
 
     private Socket accept(String run) throws IOException {
         Socket s = guest.accept();
@@ -74,7 +78,6 @@ class DesktopSoundTest implements DesktopSound.Speaker {
             OutputStream out = s.getOutputStream();
             byte[] b = frames(1, 500);
             for (int at = 0, n = 1; at < b.length; at += n, n = n % 61 + 7) out.write(b, at, Math.min(n, b.length - at));
-            assertEquals(Float.NaN, next());
             for (int i = 1; i <= 500; i++) {
                 assertEquals(i, next());
                 assertEquals(-i, next());
@@ -82,16 +85,35 @@ class DesktopSoundTest implements DesktopSound.Speaker {
         }
     }
 
+    /** 인사 뒤 한 프레임을 보내 그것이 날 때까지: 인사까지는 다 다뤘다 */
+    private void sing(Socket s) throws Exception {
+        s.getOutputStream().write(frames(7, 1));
+        assertEquals(7, next());
+        assertEquals(-7, next());
+    }
+
     @Test void 끊기면_다시_붙고_소리_서버가_새로_떴을_때만_음량을_잊는다() throws Exception {
         sound.up(true);
-        accept("a").close();
-        assertEquals(Float.NaN, next());
         try (Socket s = accept("a")) {
-            s.getOutputStream().write(frames(7, 1));
-            assertEquals(7, next());
-            assertEquals(-7, next());
+            sing(s);
+            volumes.clear();
+            sound.volume(20_000);
         }
-        try (Socket s = accept("b")) { assertEquals(Float.NaN, next()); }
+        try (Socket s = accept("a")) { sing(s); }
+        assertEquals(List.of(20_000), List.copyOf(volumes), "데몬이나 relay 만 다시 떴다: 메인은 다시 알리지 않는다");
+        try (Socket s = accept("b")) { sing(s); }
+        assertEquals(List.of(20_000, VolumeSync.NORM), List.copyOf(volumes));
+    }
+
+    /** :gpu 가 새로 뜨면 메인이 알린 뒤에 소리가 붙는다. 메인은 값이 바뀌지 않으면 다시 알리지 않는다 */
+    @Test void 붙기_전에_들은_음량을_지킨다() throws Exception {
+        sound.volume(20_000);
+        sound.up(true);
+        try (Socket s = accept("a")) { sing(s); }
+        Thread.sleep(200);   // 끊긴 것을 알 때까지. 다시 걸기는 0.5초 뒤다
+        sound.volume(30_000);   // 새로 뜬 소리 서버의 음량이 먼저 왔다
+        try (Socket s = accept("b")) { sing(s); }
+        assertEquals(List.of(20_000, 30_000), List.copyOf(volumes));
     }
 
     @Test void 데스크탑이_내려가면_끊고_다시_뜨면_붙는다() throws Exception {

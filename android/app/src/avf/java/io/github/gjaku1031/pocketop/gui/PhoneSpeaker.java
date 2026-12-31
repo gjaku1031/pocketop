@@ -2,8 +2,6 @@ package io.github.gjaku1031.pocketop.gui;
 
 import android.content.Context;
 
-import io.github.gjaku1031.pocketop.media.VolumeSync;
-
 /** 폰의 스피커({@link AudioOut})에 내는 {@link DesktopSound.Speaker}. 소리가 처음 올 때 연다: 소리를 쓰지 않으면 폰의 소리 장치도 건드리지 않는다 */
 final class PhoneSpeaker extends AudioOut implements DesktopSound.Speaker {
     /** 폰에 쌓을 수 있는 양 (ms): {@link SoundPace} 가 이보다 앞에서 버리므로 쓰다가 기다리지 않는다 */
@@ -28,6 +26,5 @@ final class PhoneSpeaker extends AudioOut implements DesktopSound.Speaker {
 
     @Override public int pending() { return opened ? pendingFrames() : 0; }
 
-    /** 앞의 음량으로 되돌리면 새 출력(100%)의 소리가 커진다. 메인이 새로 읽어 다시 알린다 */
-    @Override public void fresh() { guestVolume(VolumeSync.NORM); }
+    @Override public void volume(int raw) { guestVolume(raw); }
 }

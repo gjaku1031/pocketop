@@ -94,6 +94,11 @@ def start_pipewire():
     return until(lambda: "pocketop_mic" in sh("pactl info; pactl list short sources"), 20)
 
 
+def start_sound():
+    start("pocketop-sound", "python3", "/sound/payload/bin/pocketop-sound")
+    until(lambda: os.path.exists(RUNTIME + "/pocketop-mic.sock"))
+
+
 def stop_pipewire():
     for name in ("pipewire", "wireplumber", "pipewire-pulse"):
         daemons[name].kill()
@@ -391,16 +396,56 @@ def test_mic_again():
     check("이어진 마이크가 녹음에 들어간다", until(lambda: r.marks, 3))
     b.close()
     time.sleep(1)
+    c, hello = attach("pocketop-mic.sock")
+    Phone(c, 30)
+    c.settimeout(3)
+    daemons["pocketop-sound"].kill()   # 마이크만 쥔 데몬이 죽었다. 앱이 보내는 것은 relay 가 계속 받는다
+    try:
+        got = c.recv(1)
+    except OSError as e:
+        got = e
+    check("데몬이 죽으면 앱이 읽는 쪽의 끝으로 안다 (media/MicIn 의 gone)", got == b"", got)
+    check("데몬이 갑자기 죽어도 자식이 남지 않는다", until(lambda: not sh("pgrep -x pw-cat").strip(), 2))
+    start_sound()
+    r.marks.clear()
+    d, hello = reattach("pocketop-mic.sock")
+    Phone(d, 30)
+    check("다시 뜬 데몬에 이으면 녹음에 들어간다", until(lambda: r.marks, 5))
+    d.close()
+    time.sleep(1)
     check("폰이 끊으면 넣던 것도 끝난다", not until(lambda: False, 1) and not sh("pgrep -x pw-cat").strip())
     r.stop()
+
+
+def test_mic_first():
+    """새로 뜬 PipeWire 의 첫 녹음은 소스에 뒤늦게 이어진다. 앱은 번호 4294967295 를 보면 다시 센다 (media/MicDemand)"""
+    late, never = 0, []
+    for i in range(8):
+        stop_pipewire()
+        start_pipewire()
+        time.sleep(i % 3)
+        mic = re.search(r"(\d+)\tpocketop_mic", sh("pactl list short sources")).group(1)
+        r = Recorder()
+        seen = set()
+        def linked():
+            m = re.search(r"Source: (\d+)", sh("LC_ALL=C pactl list source-outputs"))
+            seen.add(m and m.group(1))
+            return m and m.group(1) == mic
+        if not until(linked, 5):
+            never.append(sorted(map(str, seen)))
+        late += "4294967295" in seen
+        odd = seen - {None, mic, "4294967295"}
+        r.stop()
+        if odd:
+            never.append(sorted(map(str, odd)))
+    check("첫 녹음은 우리 마이크로 이어지고, 그 앞에는 번호가 4294967295 뿐이다", not never, f"뒤늦은 것 {late}/8 {never}")
 
 
 os.chmod(RUNTIME, 0o700)
 sh(f"dbus-daemon --session --address=unix:path={RUNTIME}/bus --fork")
 relay = subprocess.Popen(["/relay/pocketop-relay", "-tcp", "127.0.0.1"], stderr=open("/tmp/relay.log", "ab"))
 check("PipeWire 가 뜬다", start_pipewire())
-start("pocketop-sound", "python3", "/sound/payload/bin/pocketop-sound")
-until(lambda: os.path.exists(RUNTIME + "/pocketop-mic.sock"))
+start_sound()
 wanted = sys.argv[1:] or [n[5:] for n in list(globals()) if n.startswith("test_")]
 for name in wanted:
     print(f"== {name}", flush=True)

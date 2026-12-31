@@ -26,11 +26,15 @@ FIFO = RUN + "/pocketop-sound.fifo"
 CHUNK = 960                   # 마이크 10ms
 # 파이프에 남겨 둘 양. 아래로 내려가면 채우고 위로 올라가면 뺀다. PipeWire 는 한 번에 1024 표본(21ms)까지 가져간다
 LOW, HIGH = 2400, 5760
-FEED = "pocketop_mic_feed"
-# stdbuf 가 없으면 pw-cat 이 4096바이트(43ms)씩 모아 읽어 그만큼 늦고, 모자랄 때 멎는다
-PLAYER = ["stdbuf", "-i0", "pw-cat", "--playback", "--raw", "--rate=48000", "--channels=1", "--format=s16", "--latency=512", "--properties",
-          json.dumps({"node.name": FEED, "node.description": "Pocketop mic feed", "node.autoconnect": False,
-                      "media.class": "Stream/Output/Audio/Internal"}), "-"]
+# 이 데몬이 갑자기 죽어도 자식이 남지 않게: 남은 cat 은 새 데몬의 소리를 나눠 가져가고, 남은 pw-cat 은 끝나지 않는다
+OURS = ["setpriv", "--pdeathsig", "KILL"]
+
+
+def player(name):
+    # stdbuf 가 없으면 pw-cat 이 4096바이트(43ms)씩 모아 읽어 그만큼 늦고, 모자랄 때 멎는다
+    return [*OURS, "stdbuf", "-i0", "pw-cat", "--playback", "--raw", "--rate=48000", "--channels=1", "--format=s16", "--latency=512", "--properties",
+            json.dumps({"node.name": name, "node.description": "Pocketop mic feed", "node.autoconnect": False,
+                        "media.class": "Stream/Output/Audio/Internal"}), "-"]
 
 
 def log(msg):
@@ -80,7 +84,7 @@ class Sound:
                 pass
             greet(conn, run)
             os.set_blocking(pipe, True)
-            self.child = subprocess.Popen(["cat"], stdin=pipe, stdout=conn)
+            self.child = subprocess.Popen([*OURS, "cat"], stdin=pipe, stdout=conn)
             self.ended = os.pidfd_open(self.child.pid)
         finally:
             os.close(pipe)
@@ -107,7 +111,9 @@ class Mic:
         if not run:
             raise OSError("PipeWire is not running")
         greet(conn, run)
-        self.child = subprocess.Popen(PLAYER, stdin=subprocess.PIPE)
+        # 이름으로 잇는다. 죽은 데몬이 남긴 것이나 막 끝낸 것이 PipeWire 에 아직 있을 수 있어 이음마다 다르게
+        self.name = f"pocketop_mic_feed_{os.getpid()}_{time.monotonic_ns()}"
+        self.child = subprocess.Popen(player(self.name), stdin=subprocess.PIPE)
         self.ended = os.pidfd_open(self.child.pid)
         self.pipe = self.child.stdin.fileno()
         os.set_blocking(self.pipe, False)
@@ -117,7 +123,10 @@ class Mic:
 
     def link(self):
         """세션 관리자는 재생을 소스에 잇지 않으므로 손수 잇는다"""
-        self.linked = subprocess.run(["pw-link", FEED + ":output_MONO", "pocketop_mic:input_MONO"], stderr=subprocess.DEVNULL).returncode == 0
+        try:
+            self.linked = subprocess.run(["pw-link", self.name + ":output_MONO", "pocketop_mic:input_MONO"], stderr=subprocess.DEVNULL, timeout=2).returncode == 0
+        except subprocess.TimeoutExpired:
+            pass   # PipeWire 가 멎었다. 아래의 한도가 끊는다
         if self.linked:
             log(f"mic on after {time.monotonic() - self.started:.2f}s")
         elif time.monotonic() - self.started > 5:
@@ -207,7 +216,7 @@ def main():
                     if s in ready and not link.ready():
                         drop(kind, "by the app")
                     elif link.child.poll() is not None:
-                        drop(kind, f"{link.child.args[0]} ended ({link.child.returncode})")
+                        drop(kind, f"child ended ({link.child.returncode})")
                     elif kind is Mic:
                         link.tick()
                 except OSError as e:

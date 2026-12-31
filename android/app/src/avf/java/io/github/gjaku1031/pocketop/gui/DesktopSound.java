@@ -2,6 +2,7 @@ package io.github.gjaku1031.pocketop.gui;
 
 import android.util.Log;
 
+import io.github.gjaku1031.pocketop.media.VolumeSync;
 import io.github.gjaku1031.pocketop.relay.RelayDialer;
 
 import java.io.EOFException;
@@ -29,8 +30,12 @@ final class DesktopSound implements SessionLink.Daemon, AutoCloseable {
         /** @return 받고 아직 내지 않은 프레임 */
         int pending();
 
-        /** 게스트의 소리 서버가 새로 떴다: 출력의 음량을 모른다 */
-        void fresh();
+        /**
+         * 게스트가 출력의 음량만큼 깎아 보낸다. 다른 스레드에서도 부른다.
+         *
+         * @param raw 출력의 음량 (pulseaudio 의 날값)
+         */
+        void volume(int raw);
     }
 
     /** 이보다 오래 조용했으면 쉬다가 새로 시작한 소리로 친다 (ms). 게스트는 소리가 나는 동안 21ms 마다 보낸다 */
@@ -39,6 +44,8 @@ final class DesktopSound implements SessionLink.Daemon, AutoCloseable {
 
     private final SessionLink link;
     private final Speaker speaker;
+    /** 이 연결이 (또는 앞의 것이 끊긴 뒤로) 음량을 들었다. this 를 쥐고 */
+    private boolean told;
     // 아래는 받는 스레드만
     private String run;
     private volatile SoundPace pace = new SoundPace();
@@ -60,8 +67,7 @@ final class DesktopSound implements SessionLink.Daemon, AutoCloseable {
     @Override public void talk(InputStream in) throws IOException {
         String hello = SessionLink.line(in);
         if (!hello.startsWith(GREETING)) throw new IOException("not the sound of the desktop");
-        if (!hello.equals(run)) speaker.fresh();
-        run = hello;
+        greeted(hello);
         pace = new SoundPace();
         byte[] bytes = new byte[SoundPace.MAX * AudioOut.FRAME];
         float[] samples = new float[SoundPace.MAX * 2];
@@ -84,7 +90,26 @@ final class DesktopSound implements SessionLink.Daemon, AutoCloseable {
         throw new EOFException("the sound ended");
     }
 
-    @Override public void lost() { Log.i(AudioOut.TAG, "소리의 연결이 끊김: " + pace); }
+    /**
+     * 게스트의 출력의 음량. 메인이 바뀔 때만 알리므로, 소리에 붙기 전에 온 것도 쓴다.
+     *
+     * @param raw pulseaudio 의 날값
+     */
+    synchronized void volume(int raw) {
+        told = true;
+        speaker.volume(raw);
+    }
+
+    /** 소리 서버가 새로 떴으면 앞의 음량은 틀리다: 그것으로 되돌리면 소리가 커진다. 새 음량을 이미 들었으면 그것이 맞다 */
+    private synchronized void greeted(String hello) {
+        if (!hello.equals(run) && !told) speaker.volume(VolumeSync.NORM);
+        run = hello;
+    }
+
+    @Override public void lost() {
+        synchronized (this) { told = false; }
+        Log.i(AudioOut.TAG, "소리의 연결이 끊김: " + pace);
+    }
 
     @Override public void close() { link.close(); }
 
