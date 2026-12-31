@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pacer_app_adb_run">Couldn’t run the adb in the app. Reinstall the app</string>
+</resources>

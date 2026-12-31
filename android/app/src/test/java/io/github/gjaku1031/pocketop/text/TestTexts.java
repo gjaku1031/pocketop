@@ -1,5 +1,6 @@
 package io.github.gjaku1031.pocketop.text;
 
+import io.github.gjaku1031.pocketop.BuildConfig;
 import io.github.gjaku1031.pocketop.R;
 
 import org.junit.jupiter.api.extension.BeforeEachCallback;
@@ -46,7 +47,14 @@ public final class TestTexts implements BeforeAllCallback, BeforeEachCallback {
 
     /** 그 언어의 이름 → 글 */
     static synchronized Map<String, String> all(String language) {
-        return LOADED.computeIfAbsent(language, l -> read(new File("src/main/res/" + (l.equals("en") ? "values" : "values-" + l) + "/strings.xml")));
+        return LOADED.computeIfAbsent(language, l -> {
+            String values = "/res/" + (l.equals("en") ? "values" : "values-" + l);
+            Map<String, String> out = read(new File("src/main" + values + "/strings.xml"));
+            // 한 판에만 있는 글은 카드마다 파일 하나다: src/avf/res/values*/strings_*.xml
+            File[] own = new File("src/" + BuildConfig.FLAVOR + values).listFiles((d, name) -> name.startsWith("strings"));
+            if (own != null) for (File f : own) out.putAll(read(f));
+            return out;
+        });
     }
 
     private static Map<String, String> read(File f) {
