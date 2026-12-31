@@ -11,8 +11,8 @@
 #   것이 없는지 본다. 한 번은 복사 걸기를 열 번에 한 번 실패시킨다.
 #   phone 은 디스크 없이 out/test-initrd 로 띄운다. 폰에서 GPU 만 볼 때도 이 커널과 이 initrd 다.
 # 먼저: vm/kit.sh build. 필요한 것: docker, /dev/vhost-vsock, /dev/udmabuf.
-# 기록: vm/build/test-venus/{console,host,qemu}.log 와 phone-*.log, 화면은 *.png. GL_SECONDS 로 GL 을 도는 초를 바꾼다(기본 120:
-# glmark2 의 메모리는 셰이더를 다 번역할 때까지 45초쯤 늘다가 멈춘다. 더 짧으면 그것을 새는 것으로 본다).
+# 기록: vm/build/test-venus/{console,host,qemu}.log 와 phone-*.log, 화면은 *.png. GL_SCENES 는 GL 의 메모리가 더
+# 늘지 않는 것을 보는 장면의 수다(기본 20. 장면 하나는 150장).
 # PT_DRIVER, PT_ARGS 는 커널 인자(test/phone-tests.sh. 나머지 단계는 pt.module=<모듈 인자,…>), PV_* 는 렌더러의 설정(host/venus-host.c).
 # 화면: 앱의 AHardwareBuffer 대신 보통 Vulkan 그림에 옮긴다(host/fake-screen.c). SCREEN 으로 크기와 박자를 바꾼다.
 # 에뮬레이션이라 빠르기는 뜻이 없다. 깨우기와 베낀 바이트를 대신 센다.
@@ -41,7 +41,7 @@ if [ -z "${POCKETOP_IN_DOCKER:-}" ]; then
     in_docker build --security-opt seccomp=unconfined --security-opt apparmor=unconfined --shm-size 3g \
         --device /dev/vhost-vsock --group-add "$(stat -c %g /dev/vhost-vsock)" \
         --device /dev/udmabuf --group-add "$(stat -c %g /dev/udmabuf)" \
-        --env GL_SECONDS="${GL_SECONDS:-120}" --env HOST_WRAP="${HOST_WRAP:-}" --env SCREEN="${SCREEN:-check:800x600@60:4:10}" \
+        --env GL_SCENES="${GL_SCENES:-20}" --env HOST_WRAP="${HOST_WRAP:-}" --env SCREEN="${SCREEN:-check:800x600@60:4:10}" \
         --env PT_DRIVER --env PT_ARGS --env WINDOW_MB --env BEATS --env SCREEN_DIRECT --env SCREEN_BEAT --env SCREEN_LATE --env PV_SPIN_US --env PV_RING_IDLE_US --env PV_LEAD_US \
         -- venus/test-qemu.sh "$@"
     exit
@@ -153,7 +153,7 @@ disk_boot() {
     install -m 755 "$here/test/guest-init.sh" "$work/disk/init"
     rm -f "$work/pt.ext4"
     mke2fs -q -t ext4 -d "$work/disk" "$work/pt.ext4" 64M
-    boot "$prefix" "root=/dev/vda ro pt.stages=$(IFS=,; echo "$*") pt.seconds=$GL_SECONDS ${PT_ARGS:-} \
+    boot "$prefix" "root=/dev/vda ro pt.stages=$(IFS=,; echo "$*") pt.scenes=$GL_SCENES ${PT_ARGS:-} \
 init=/bin/sh -- -c \"mount /dev/vdb /pt && exec /pt/init\"" \
         -drive "file=$rootfs,format=raw,if=none,id=root,snapshot=on" -device virtio-blk-pci,drive=root \
         -drive "file=$work/pt.ext4,format=raw,if=none,id=pt,snapshot=on" -device virtio-blk-pci,drive=pt

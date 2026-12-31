@@ -328,28 +328,36 @@ gl_session() {
 }
 
 # 두 프로그램이 오래 함께 돈다: 죽지 않고, 메모리가 늘지 않아야 한다. glmark2 는 뒤에 남겨 둔다.
+# 메모리는 초가 아니라 장면으로 센다. glmark2 의 것은 장면이 바뀔 때 2MB 씩 오르다 열 장면쯤 뒤에 멎고, 그 뒤로는 2MB 를 오르내린다.
+# 그래서 마지막으로 오른 뒤 PT_SCENES 장면을 그리는 동안 그 값을 1MB 넘게 넘지 않으면 된 것이다. 그 세 배를 그리고도 오르면 새는 것이다.
 gl_long() {
-    local name=$1 w=$2 secs=${PT_SECONDS:-60} t0; t0=$(date +%s)
-    glmark2-es2-wayland -s 256x256 --run-forever -b build:duration=5 -b texture:duration=5 \
-        -b shading:duration=5:shading=phong > /tmp/glmark 2>&1 & local g=$!
+    local name=$1 w=$2 frames=nframes=150:duration=120 n=0 seen=0 since=$SECONDS t0=$SECONDS said=
+    glmark2-es2-wayland -s 256x256 --run-forever -b build:$frames -b texture:$frames \
+        -b shading:$frames:shading=phong > /tmp/glmark 2>&1 & local g=$!
     say "$name" ASK "mark $name"
-    while [ $(($(date +%s) - t0)) -lt "$secs" ] && kill -0 $g 2>/dev/null; do
-        sleep 5
-        echo "$(stat window_bytes) $(stat resources) $(ps -o rss= -p $g) $(ps -o rss= -p "$w")" >> /tmp/mem
+    while [ -z "$said" ] && kill -0 $g 2>/dev/null; do
+        sleep 1
+        n=$(grep -c FPS: /tmp/glmark)
+        [ "$n" = "$seen" ] || { seen=$n since=$SECONDS; }
+        [ $((SECONDS - since)) -lt 120 ] || break
+        echo "$n $(stat window_bytes) $(stat resources) $(ps -o rss= -p $g) $(ps -o rss= -p "$w")" >> /tmp/mem
+        said=$(awk -v quiet="$PT_SCENES" 'BEGIN { room[4] = room[5] = 1024 }
+            NF == 5 { n = $1; for (i = 2; i <= 5; i++) { if ($i > top[i] + room[i]) { top[i] = $i; rose = n } last[i] = $i } }
+            END { if (n - rose >= quiet) ok = "PASS"; else if (n >= quiet * 3) ok = "FAIL"; else exit
+                  printf "%s|%d번째 장면까지 오르고 %d번째까지 그대로: 창 %d 바이트, 자원 %d, glmark2 %d KB (끝 %d), weston %d KB (끝 %d)",
+                      ok, rose, n, top[2], top[3], top[4], last[4], top[5], last[5] }' /tmp/mem)
     done
     say "$name" ASK "mark $name-end"
-    sed "s/^/$name-mem(창 자원 glmark2 weston) /" /tmp/mem
+    awk -v name="$name" '$1 != n { n = $1; print name "-mem(장면 창 자원 glmark2 weston) " $0 }' /tmp/mem
     if ! kill -0 $g 2>/dev/null; then
-        say "$name-glmark2" FAIL "$(($(date +%s) - t0))초에 죽음: $(tail -3 /tmp/glmark | tr '\n' ' ')"; return
+        say "$name-glmark2" FAIL "$((SECONDS - t0))초에 죽음: $(tail -3 /tmp/glmark | tr '\n' ' ')"; return
+    elif [ -z "$said" ]; then
+        say "$name-glmark2" FAIL "$n번째 장면에서 120초 넘게 멎음"; return
     elif ! grep -q 'GL_RENDERER:.*zink.*Venus' /tmp/glmark; then
         say "$name-glmark2" FAIL "$(grep GL_RENDERER /tmp/glmark)"; return
     fi
-    say "$name-glmark2" PASS "$(($(date +%s) - t0))초 동안 살아 있음, $(grep -c FPS: /tmp/glmark) 장면"
-    # 장면이 한 바퀴 돈 뒤의 가장 큰 값과 끝쪽의 가장 큰 값을 견준다
-    awk '{ for (i = 1; i <= 4; i++) { if (NR > n / 4 && NR <= n / 2 && $i > a[i]) a[i] = $i; if (NR > n * 3 / 4 && $i > b[i]) b[i] = $i } }
-        END { s = sprintf("창 %d → %d 바이트, 자원 %d → %d, glmark2 %d → %d KB, weston %d → %d KB", a[1], b[1], a[2], b[2], a[3], b[3], a[4], b[4])
-              ok = NR >= 8 && a[3] > 0 && b[1] <= a[1] && b[2] <= a[2] && b[3] <= a[3] + 2048 && b[4] <= a[4] + 2048
-              print "PT|" name "-leak|" (ok ? "PASS" : "FAIL") "|" s }' n="$(wc -l < /tmp/mem)" name="$name" /tmp/mem
+    say "$name-glmark2" PASS "$((SECONDS - t0))초 동안 살아 있음, $n 장면"
+    say "$name-leak" "${said%%|*}" "${said#*|}"
     stat_line "$name"
 }
 
@@ -381,7 +389,7 @@ gl_validate() {
 }
 
 IFS=, read -ra stages <<< "$(sed -n 's/.*pt.stages=\([^ ]*\).*/\1/p' /proc/cmdline)"
-PT_SECONDS=$(sed -n 's/.*pt.seconds=\([0-9]*\).*/\1/p' /proc/cmdline)
+PT_SCENES=$(sed -n 's/.*pt.scenes=\([0-9]*\).*/\1/p' /proc/cmdline)
 for s in link "${stages[@]}"; do
     echo "== $s"
     "stage_$s"
