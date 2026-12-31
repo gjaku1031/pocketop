@@ -446,6 +446,10 @@ def names(d):
         vm.wait(BEGUN, 900)
         code, out = vm.sh("date +%Z; readlink /etc/localtime; . /etc/default/locale; echo $LANG")
         check(f"names/tz-{tz or 'missing'}", out.split()[0] == want and "passwd" not in out and "ko_KR.UTF-8" in out, out)
+        # 폰을 붙이기 전의 폴더는 닫혀 있다. 먼저 깔린 디스크에 열린 채로 있던 것도: 앞에서 켠 것이 끝에 열어 두었다
+        code, out = vm.sh("stat -c %a /mnt/phone; ls /mnt/phone > /dev/null 2>&1; echo $?", user="ubuntu")
+        check(f"phone/closed-before-the-mount-{tz or 'missing'}", out == "0\n2", out)
+        vm.sh("chmod 755 /mnt/phone; sync")
         vm.cut()
 
 
@@ -587,11 +591,15 @@ def stage_desktop():
         if not check(f"desktop/{label}-up", e, e or vm.sh("journalctl -b --no-pager | tail -60")[1]):
             return False
         # 화면을 찍은 것만으로는 모른다: 검은 바탕에 커서뿐일 수 있다. up 이라고 했으면 곧 그려져 있어야 한다
-        seen, end, began = 0, time.time() + 900, time.time()
-        while seen < 50 and time.time() < end:
+        colours, panel, began, drawn = 0, 0, time.time(), 0
+        while (colours < 50 or panel < 0.5) and time.time() < began + 900:
             time.sleep(10)
-            seen = vm.colours(f"desktop-{label}") if vm.shoot(f"desktop-{label}") else 0
-        check(f"desktop/{label}-picture", seen >= 50, f"색 {seen}가지, up 뒤 {time.time() - began:.0f}초" + ("" if seen >= 50 else vm.sh("journalctl -b --no-pager | grep -iE 'plasmashell|kwin' | tail -30")[1]))
+            if vm.shoot(f"desktop-{label}"):
+                colours, panel = vm.look(f"desktop-{label}")
+                drawn = drawn or (colours >= 50 and time.time() - began)
+        why = "" if colours >= 50 and panel >= 0.5 else vm.sh("journalctl -b --no-pager | grep -iE 'plasmashell|kwin' | tail -30")[1]
+        check(f"desktop/{label}-picture", colours >= 50, f"색 {colours}가지, up 뒤 {drawn:.0f}초" + why)
+        check(f"desktop/{label}-panel", panel >= 0.5, f"패널 자리의 한 색 {panel:.0%}, up 뒤 {time.time() - began:.0f}초" + why)
         return True
 
     vm = boot("desktop", d, screen="1280x800@60")
@@ -613,9 +621,9 @@ def stage_desktop():
         code, out = vm.sh(f"setpriv --reuid=65534 --clear-groups sh -c '{zone.format('Europe/Paris')}'")
         check("desktop/polkit-stops-others", out.endswith("Asia/Tokyo"), out)
         info("desktop/polkit", vm.sh("systemctl is-active polkit; pgrep -l polkit")[1].replace("\n", " "))
-        # 폰 파일: 붙지 않았을 때도 빈 폴더로 바로 열린다
-        code, out = vm.sh("readlink /sdcard; time -p ls /sdcard/; grep -c 'file:///sdcard' ~/.local/share/user-places.xbel; grep -o '폰 파일' ~/.local/share/user-places.xbel", user="ubuntu")
-        check("desktop/phone-files-place", out.startswith("mnt/phone") and "\n1\n폰 파일" in out, out)
+        # 폰 파일: 붙지 않았을 때는 기다리지 않고 바로 거절된다. 빈 폴더로 보이면 안 된다
+        code, out = vm.sh("readlink /sdcard; grep -c 'file:///sdcard' ~/.local/share/user-places.xbel; grep -o '폰 파일' ~/.local/share/user-places.xbel; timeout 10 ls /sdcard/ 2>&1; echo $?", user="ubuntu")
+        check("desktop/phone-files-place", out.startswith("mnt/phone\n1\n폰 파일\n") and out.endswith("\n2"), out)
         code, out = vm.sh("for p in $(pgrep -x kwin_wayland); do grep -oE '[^/ ]*libvulkan_[^ ]*' /proc/$p/maps | sort -u; done")
         check("desktop/kwin-uses-our-driver", out.split() == ["libvulkan_virtio.so"], out)
         # 울타리 설정: KWin 에만 걸리고, 어느 프로그램의 환경에도 없다
@@ -630,6 +638,8 @@ def stage_desktop():
         check("desktop/stop-leaves-nothing", out == "", out)
         after = used_mb(vm)
         check("desktop/stop-gives-memory-back", after < before + 60, f"{before}MB → {after}MB")
+        code, out = vm.sh(zone.format("Europe/Paris"), user="ubuntu")
+        check("desktop/polkit-stops-the-user-without-a-desktop", out.endswith("Asia/Tokyo"), out)
         check("desktop/off-is-told", vm.last["desktop"]["state"] == "off", vm.last["desktop"])
     if start(vm, "again"):
         # 데스크탑이 켜진 채 앱이 끄라고 한다

@@ -371,8 +371,11 @@ place_files
 [ -e $STATE/system ] || install_system
 wipe $W
 
-# 폰의 저장소는 앱이 켜진 뒤 /mnt/phone 에 붙인다. 지금 판에서 쓰던 이름으로도 닿게 한다. 사람이 둔 것이 있으면 그대로 둔다
-mkdir -p $S/mnt/phone
+# 폰의 저장소는 앱이 켜진 뒤 /mnt/phone 에 붙인다. 지금 판에서 쓰던 이름으로도 닿게 한다. 사람이 둔 것이 있으면 그대로 둔다.
+# 붙기 전의 폴더는 보통 사용자가 열지 못한다: 빈 폴더로 읽히면 백업 프로그램이 폰의 파일이 지워진 것으로 안다. 먼저 깔린 디스크의 것도 맞춘다
+mkdir -p $S/mnt
+[ -e $S/mnt/phone ] || [ -L $S/mnt/phone ] || mkdir -m 0 $S/mnt/phone
+if [ -d $S/mnt/phone ] && [ ! -L $S/mnt/phone ]; then nothing_mounted_in $S/mnt/phone; chmod 0 $S/mnt/phone; fi
 [ -e $S/sdcard ] || [ -L $S/sdcard ] || ln -s mnt/phone $S/sdcard
 
 # 사람의 홈. 우분투만 다시 깔았으면 이미 있고, home.img 만 새것이면 여기서 만든다
