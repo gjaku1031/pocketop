@@ -37,13 +37,13 @@ ndk() { get "$NDK_SHA256" "$NDK_URL"; }
 # 상류에 고침을 얹은 트리. 판이나 고침이 바뀌면 새로 편다
 virgl() {
     src=$work/virglrenderer
-    local want p; want=$(cat "$here/SOURCE" "$here"/patches/*.patch | sha256sum)
+    local want p; want=$(cat "$here/SOURCE" "$here"/patches/virglrenderer-*.patch | sha256sum)
     [ "$(cat "$src/.pocketop-stamp" 2> /dev/null)" != "$want" ] || return 0
     fetch
     rm -rf "$src" "$work"/meson-virgl-*
     put_git virglrenderer "$VIRGL_COMMIT" "$src"
     put_git venus-protocol "$VENUS_PROTOCOL_COMMIT" "$src/subprojects/venus-protocol-1.1.3"
-    for p in "$here"/patches/*.patch; do patch -d "$src" -p1 --no-backup-if-mismatch -s < "$p"; done
+    for p in "$here"/patches/virglrenderer-*.patch; do patch -d "$src" -p1 --no-backup-if-mismatch -s < "$p"; done
     echo "$want" > "$src/.pocketop-stamp"
 }
 
@@ -126,9 +126,14 @@ EOF
 
 mesa_src() {
     mesa=$work/mesa-$MESA_VERSION
+    local want p; want=$(cat "$here/SOURCE" "$here"/patches/mesa-*.patch | sha256sum)
+    [ "$(cat "$mesa/.pocketop-stamp" 2> /dev/null)" != "$want" ] || return 0
     get "$MESA_SHA256" "$MESA_URL"
     mkdir -p "$work"
-    [ -d "$mesa" ] || { rm -rf "$work/meson-mesa"; tar -C "$work" -xf "$dl/${MESA_URL##*/}"; }
+    rm -rf "$mesa" "$work/meson-mesa"
+    tar -C "$work" -xf "$dl/${MESA_URL##*/}"
+    for p in "$here"/patches/mesa-*.patch; do patch -d "$mesa" -p1 --no-backup-if-mismatch -s < "$p"; done
+    echo "$want" > "$mesa/.pocketop-stamp"
 }
 
 mesa() {
@@ -157,6 +162,7 @@ tests() {
     "${c[@]}" "$here/test/vktest.c" -o "$out/vktest" -lvulkan
     "${c[@]}" "$here/test/kmstest.c" -o "$out/kmstest" -ldrm
     "${c[@]}" -DWITH_GL "$here/test/kmstest.c" "$here/test/gl-paint.c" -o "$out/kmstest-gl" -ldrm -lgbm -lEGL -lGLESv2
+    "${c[@]}" "$here/test/wl-close.c" -o "$out/wl-close" -lwayland-client -lwayland-egl -lEGL -lGLESv2
 }
 
 # 모듈, 우분투의 Vulkan 로더와 Venus 드라이버, 상류의 드라이버, 시험 프로그램
