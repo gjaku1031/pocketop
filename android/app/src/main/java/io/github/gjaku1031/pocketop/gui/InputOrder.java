@@ -39,7 +39,7 @@ final class InputOrder {
     static final int RECENT_MS = 10_000;
     /** 줄에 두는 가장 많은 수. 넘으면 모두 버리고 눌린 것을 뗀다. 한도만큼 막힌 동안 쉬지 않고 쳐도 차지 않는다 (움직임은 하나로 줄인다) */
     static final int LIMIT = 4096;
-    /** 멎은 입력기에 답 없이 더 보내는 줄의 수. 소켓이 차면 쓰는 것이 막혀 키보드도 막힌다. 넘은 글자는 버린다 */
+    /** 멎은 입력기에 답 없이 더 보내는 줄의 수. 소켓이 차면 쓰는 것이 막혀 키보드도 막힌다. 넘은 글자는 버리고, 넘은 물음은 다음 글자가 묻는다 */
     static final int UNREAD = 100;
 
     /** 줄에 모아 두는 휠의 한도 (한 칸 = 120) */
@@ -294,7 +294,8 @@ final class InputOrder {
 
     /** 앞의 누름이 KWin 을 지났는지 묻는다. 답은 글자를 보낼 때 기다린다: 이어지는 키끼리는 기다릴 것이 없다 */
     private void ask() {
-        unasked = false;
+        unasked = owed >= UNREAD;
+        if (unasked) return;
         if (stuck || !say("C\n")) return;
         owed++;
         confirming = true;

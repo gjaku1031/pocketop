@@ -8,6 +8,7 @@ import static io.github.gjaku1031.pocketop.gui.GuiService.T_PHONE_DOWN;
 import static io.github.gjaku1031.pocketop.gui.GuiService.T_PHONE_MOVE;
 import static io.github.gjaku1031.pocketop.gui.GuiService.T_PHONE_UP;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.ByteArrayOutputStream;
@@ -59,8 +60,13 @@ class InputOrderTest {
     private final class FakeIme implements InputOrder.Ime {
         final LinkedBlockingQueue<Integer> answers = new LinkedBlockingQueue<>();
         volatile boolean closed;
+        /** 읽지 않는 입력기의 소켓에 더 들어가는 줄의 수. 차면 쓰는 쪽이 막힌다 */
+        volatile int room = Integer.MAX_VALUE;
         private final OutputStream output = new ByteArrayOutputStream() {
-            @Override public void flush() {
+            @Override public void flush() throws IOException {
+                if (--room < 0) {
+                    try { new java.util.concurrent.CountDownLatch(1).await(); } catch (InterruptedException e) { throw new IOException(e); }
+                }
                 for (String l : toString(StandardCharsets.UTF_8).split("\n")) add(l.equals("C") ? "?" : l);
                 reset();
             }
@@ -255,6 +261,23 @@ class InputOrderTest {
         press(A);
         synchronized (got) { while (!got.contains("30↓")) got.wait(5000); }
         assertTrue(got.stream().filter("C가"::equals).count() <= InputOrder.UNREAD + 1, "소켓이 차면 키보드도 막힌다");
+    }
+
+    @Test void 멎은_입력기에_영문만_이어_쳐도_키보드가_막히지_않고_차례도_남는다() throws Exception {
+        order.text('C', "가");
+        expect("C가");
+        answer();
+        expect("C가");
+        imes.get(0).room = 277;   // 리뷰에서 진짜 소켓이 찬 수
+        assertTimeoutPreemptively(java.time.Duration.ofSeconds(5), () -> { for (int i = 0; i < 400; i++) { press(A); release(A); } });
+        assertEquals(400, got.stream().filter("30↓"::equals).count());
+        assertEquals(InputOrder.UNREAD, got.stream().filter("?"::equals).count());
+        got.clear();
+        order.text('P', "ㄴ");
+        for (int i = 0; i < InputOrder.UNREAD; i++) answer();
+        expect("?");   // 묻지 못한 누름을 다시 묻는다
+        answer();
+        expect("?", "Pㄴ");
     }
 
     @Test void 입력기가_죽으면_바로_놓고_새것에_다시_붙는다() throws Exception {
