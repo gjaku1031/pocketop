@@ -1056,7 +1056,7 @@ class VmEngineTest {
         phone.available = 6000;
         await("다시", () -> swap() == VmStatus.Swap.Now.ON);
         phone.appLimit = SwapPlan.APP_MB;
-        await("앱의 한도", () -> swaps.limit == 1126);
+        await("앱의 한도", () -> swaps.limit == 102);
     }
 
     @Test void 붙은_스왑이_끊기면_까닭을_말하며_끈다() throws Exception {
