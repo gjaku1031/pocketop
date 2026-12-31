@@ -5,6 +5,7 @@ import android.app.ActivityManager;
 import android.content.Context;
 import android.content.pm.PackageManager;
 import android.os.Build;
+import android.os.SystemClock;
 import android.provider.Settings;
 import android.system.ErrnoException;
 import android.system.Os;
@@ -61,6 +62,8 @@ final class AndroidVmPhone implements VmPhone {
     @Override public int limitMb() { return limitMb; }
 
     @Override public int boots() { return Settings.Global.getInt(app.getContentResolver(), Settings.Global.BOOT_COUNT, -1); }
+
+    @Override public long upMs() { return SystemClock.elapsedRealtime(); }
 
     @Override public int cores() { return Runtime.getRuntime().availableProcessors(); }
 

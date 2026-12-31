@@ -6,7 +6,6 @@ import android.util.Log;
 import io.github.gjaku1031.pocketop.guest.Guest;
 import io.github.gjaku1031.pocketop.settings.PocketopSettings;
 
-import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
@@ -32,6 +31,26 @@ public final class Updater {
     static final long INSTALL_TIMEOUT_MS = 10 * 60 * 1000L;
 
     private static Updater instance;
+
+    /** 설치하는 동안 우분투가 다시 켜지지 않게 붙잡는 쪽. 우분투가 앱의 프로세스와 함께 내려가는 가상 머신인 판만 단다 */
+    public interface Hold {
+        /** 붙잡는다. 뒷 스레드에서 불리고 막혀도 된다. 안 되면 로그만 남긴다: 설치는 그대로 간다 */
+        void on();
+        /** 놓는다: 취소했거나, 안 됐거나, 시스템의 답이 오지 않는다. 메인 스레드. 붙잡지 못했어도 불린다 */
+        void off();
+    }
+
+    private static Hold hold = new Hold() {
+        @Override public void on() { }
+        @Override public void off() { }
+    };
+
+    /**
+     * 붙잡는 쪽을 단다. 달지 않으면 아무것도 붙잡지 않는다.
+     *
+     * @param h 붙잡는 쪽
+     */
+    public static void hold(Hold h) { hold = h; }
 
     /**
      * 프로세스에 하나인 것을 꺼낸다. 처음 부를 때 GitHub·PackageInstaller·메인 Handler 로 만든다.
@@ -262,6 +281,7 @@ public final class Updater {
         installSession = -1;
         installConfirm = null;
         busy = false;
+        hold.off();
     }
 
     /** 받아 둔 APK 를 설치 세션으로 설치한다. targetSdk 28 이라 시스템 설치 확인 창이 늘 한 번 뜬다 */
@@ -274,9 +294,10 @@ public final class Updater {
         runner.background("pocketop-update-install", () -> {
             // 설치가 끝나며 안드로이드가 앱의 프로세스를 모두 내린다. 끄지 못해도 설치한다: 우분투가 답하지 않는다고 업데이트를 막지 않는다
             try {
+                hold.on();   // 끄기 전에: 끈 뒤에 잡으면 그 사이 다시 켜질 수 있다
                 String off = Guest.get().powerOff();
                 if (off != null) Log.i(TAG, "설치 전에 우분투를 끔: " + off);
-            } catch (IOException e) {
+            } catch (Exception e) {
                 Log.w(TAG, "설치 전에 우분투가 꺼진 것을 보지 못함", e);
             }
             try {

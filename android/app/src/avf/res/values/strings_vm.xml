@@ -26,6 +26,7 @@
     <string name="vm_why_memory">Not enough free memory: %1$s MB free, %2$s MB needed</string>
     <string name="vm_why_disk_busy">The disk is still in use by the previous virtual machine</string>
     <string name="vm_why_disk_unsure">Can’t tell if the previous virtual machine has stopped. Restart the phone, then start it again</string>
+    <string name="vm_why_updating">Pocketop is being updated. Finish or cancel the install first</string>
     <string name="vm_why_start">Android couldn’t start it</string>
     <string name="vm_why_no_answer">Ubuntu didn’t respond within %1$s minutes</string>
     <string name="vm_why_panic">The Linux kernel crashed</string>
@@ -35,6 +36,7 @@
     <string name="vm_why_guest_off">Shut down from Ubuntu</string>
     <string name="vm_why_died">Android stop reason %1$s</string>
     <string name="vm_why_abrupt">The app process holding it ended</string>
+    <string name="notice_updating">Installing the Pocketop update</string>
     <string name="cmd_vm_none">No virtual machine here</string>
     <string name="cmd_vm_status_title">Virtual machine status</string>
     <string name="cmd_vm_status_desc">Whether the virtual machine that runs Ubuntu is on, why it stopped, its memory, cores and network, and the memory limit on this phone.</string>

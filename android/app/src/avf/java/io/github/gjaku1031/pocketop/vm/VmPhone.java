@@ -49,4 +49,7 @@ interface VmPhone {
      * @return 횟수. 알 수 없으면 -1
      */
     int boots();
+
+    /** @return 폰이 켜진 뒤 흐른 시간 (ms). 폰이 자는 동안도 센다 */
+    long upMs();
 }
