@@ -7,6 +7,7 @@ import io.github.gjaku1031.pocketop.failure.FailureText;
 import io.github.gjaku1031.pocketop.failure.ShownFailure;
 import io.github.gjaku1031.pocketop.text.Texts;
 import io.github.gjaku1031.pocketop.vm.InstallStep;
+import io.github.gjaku1031.pocketop.vm.Net;
 import io.github.gjaku1031.pocketop.vm.VmDisks;
 import io.github.gjaku1031.pocketop.vm.VmDisks.Fresh;
 import io.github.gjaku1031.pocketop.vm.VmDisks.Setup;
@@ -55,16 +56,6 @@ public final class AvfSetup extends NoSetup {
         void get() throws IOException;
     }
 
-    /** 지금의 네트워크 */
-    enum Net {
-        /** 없다. 우분투가 스스로 기다린다 */
-        NONE,
-        /** 마음껏 쓴다 */
-        FREE,
-        /** 쓰는 만큼 돈이나 한도가 든다: 허락 없이 받지 않는다 */
-        METERED
-    }
-
     /** 폰에 묻고 시키는 일 */
     interface Phone {
         /** 끝날 때까지 프로세스가 죽지 않게 한다 */
@@ -75,6 +66,9 @@ public final class AvfSetup extends NoSetup {
 
         /** @return 지금의 네트워크 */
         Net net();
+
+        /** 가상 머신 쪽이 까닭을 알림으로 남겼으면 거둔다: 이제부터는 이쪽이 말한다 */
+        void clearNotice();
 
         /** @return 폰에 남은 자리 (바이트) */
         long free();
@@ -375,6 +369,7 @@ public final class AvfSetup extends NoSetup {
         done = total = 0;
         active = false;
         if (failed != null) work.fail(Job.BASE.title(), failed);
+        phone.clearNotice();
         work.free();
     }
 

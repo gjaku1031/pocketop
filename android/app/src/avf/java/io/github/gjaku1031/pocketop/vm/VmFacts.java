@@ -72,6 +72,13 @@ public final class VmFacts {
         };
     }
 
+    /**
+     * 까는 것을 멈춘 까닭을 {@code :vm} 이 알림으로 남겼으면 거둔다.
+     *
+     * @param c 아무 Context
+     */
+    public static void clearNotice(Context c) { c.getSystemService(android.app.NotificationManager.class).cancel(VmService.STOPPED); }
+
     /** @return 다른 가상 머신을 같이 켜면 폰이 멎을 수 있는 하이퍼바이저면 true (docs/avf/DESIGN.md "기준 폰과 메모리") */
     public static boolean alone() { return !Chip.kvm(AndroidVmPhone.property("ro.boot.hypervisor.version")); }
 

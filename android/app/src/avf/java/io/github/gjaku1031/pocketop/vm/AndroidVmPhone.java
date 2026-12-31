@@ -62,6 +62,8 @@ final class AndroidVmPhone implements VmPhone {
         }
     }
 
+    @Override public Net net() { return Net.now(app); }
+
     @Override public int limitMb() { return limitMb; }
 
     @Override public int boots() { return Settings.Global.getInt(app.getContentResolver(), Settings.Global.BOOT_COUNT, -1); }

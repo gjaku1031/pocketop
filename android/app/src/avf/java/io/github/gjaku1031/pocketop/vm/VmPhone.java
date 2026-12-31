@@ -10,6 +10,9 @@ interface VmPhone {
     /** @return 줄 수 있는 가장 큰 메모리 (MB, {@link Chip}) */
     int limitMb();
 
+    /** @return 폰이 지금 쓰는 네트워크 */
+    Net net();
+
     /** @return 폰의 코어 수 */
     int cores();
 

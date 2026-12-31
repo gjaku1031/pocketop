@@ -8,12 +8,12 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.gjaku1031.pocketop.failure.ShownFailure;
-import io.github.gjaku1031.pocketop.guest.AvfSetup.Net;
 import io.github.gjaku1031.pocketop.guest.UbuntuSetup.Job;
 import io.github.gjaku1031.pocketop.guest.UbuntuSetup.Loss;
 import io.github.gjaku1031.pocketop.guest.UbuntuSetup.Plan;
 import io.github.gjaku1031.pocketop.text.Texts;
 import io.github.gjaku1031.pocketop.vm.InstallStep;
+import io.github.gjaku1031.pocketop.vm.Net;
 import io.github.gjaku1031.pocketop.vm.DisksForTest;
 import io.github.gjaku1031.pocketop.vm.VmDisks;
 import io.github.gjaku1031.pocketop.vm.VmDisks.Fresh;
@@ -65,6 +65,7 @@ class AvfSetupTest {
         @Override public void keepAlive() { did.add("붙잡기"); }
         @Override public void main(Runnable r) { r.run(); }
         @Override public Net net() { return net; }
+        @Override public void clearNotice() { }
         @Override public long free() { return free; }
         @Override public long used(File f) { return used; }
         @Override public VmFacts.Size size() { return new VmFacts.Size(700 * MB, 3000 * MB); }
