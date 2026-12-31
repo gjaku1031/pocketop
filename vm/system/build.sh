@@ -42,7 +42,7 @@ for from in "$here" "$vm"/session/*/; do
     for part in payload units user-units disk udev network conf; do
         [ ! -d "$from/$part" ] || cp -RL "$from/$part/." "$root/$part/"
     done
-    [ "$from" = "$here" ] || [ ! -f "$from/packages/desktop.list" ] || cat "$from/packages/desktop.list" >> "$root/payload/packages/desktop.list"
+    [ "$from" = "$here" ] || [ ! -f "$from/packages/desktop.list" ] || sed '$a\' "$from/packages/desktop.list" >> "$root/payload/packages/desktop.list"
 done
 
 wants() { mkdir -p "$root/units/$1.wants"; local u; for u in "${@:2}"; do ln -s "$u" "$root/units/$1.wants/${u##*/}"; done; }
@@ -54,6 +54,7 @@ for u in getty@.service serial-getty@.service console-getty.service systemd-netw
     apt-daily.timer apt-daily-upgrade.timer motd-news.timer e2scrub_all.timer dpkg-db-backup.timer; do ln -s /dev/null "$root/units/$u"; done
 
 chmod -R u+rwX,go+rX,go-w "$root"
+chmod a+x "$root"/payload/bin/*
 chmod 440 "$root"/disk/etc/sudoers.d/*
 mkdir -p "$here/out"
 pack "$root" > "$here/out/initrd.part" && mv "$here/out/initrd.part" "$here/out/initrd"
