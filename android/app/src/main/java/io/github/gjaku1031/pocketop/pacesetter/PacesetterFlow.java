@@ -45,6 +45,7 @@ final class PacesetterFlow {
 
     /**
      * 걸 수 있는지 보는 것들 (운영은 MonitorPacesetter 가 기기에서 읽는다).
+     * guest = adb 가 놓일 자리가 있다 ({@link LocalAdb#available}: 우분투가 깔려 있거나, 앱에 담긴 adb 다).
      * wireless = 무선 디버깅에 붙어 볼 만하다 ({@link DebugFlags#mayReach}).
      * worker = 일꾼 상주가 살아 있다고 본다 (ADR-0073): 그러면 adb·페어링·무선 디버깅 없이 상주에게 맡긴다
      */
@@ -402,7 +403,7 @@ final class PacesetterFlow {
         try (PhoneLink.Use u = link.use()) {
             return job.run(u, t);
         } catch (IOException e) {
-            return done(t, PacesetterStatus.FAILED, ShownText.of(R.string.pacer_server_failed, FailureText.text(e)));   // 원문은 GuestAdb 가 로그에
+            return done(t, PacesetterStatus.FAILED, ShownText.of(R.string.pacer_server_failed, FailureText.text(e)));   // 원문은 LocalAdb 가 로그에
         }
     }
 

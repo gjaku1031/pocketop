@@ -7,7 +7,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * 게스트 adb(Debian 34.0.5)에 넘길 인자와 그 출력 읽기 (ADR-0025). 안드로이드 API 를 쓰지 않는다.
+ * adb 에 넘길 인자와 그 출력 읽기 (ADR-0025). 우분투의 것(Debian 34.0.5)과 앱에 담긴 것(37.0.1, ADR-0086)이 같은 글을 낸다. 안드로이드 API 를 쓰지 않는다.
  * <p>
  * 모든 명령은 {@code -L localfilesystem:<소켓>} 의 adb 서버를 쓴다. 기본 서버 자리(TCP 127.0.0.1:5037)는
  * 폰의 다른 앱도 붙을 수 있어, 서버가 도는 동안 그 앱이 이 폰의 셸 권한을 얻는다. 소켓 파일은 앱 전용 폴더에 둔다.
@@ -19,7 +19,7 @@ final class AdbCommands {
 
     private final String server;
 
-    /** @param socketPath 게스트가 보는 adb 서버 소켓 경로 (앱 files 폴더는 게스트에서도 같은 경로다) */
+    /** @param socketPath adb 서버 소켓 경로 (앱 files 폴더는 게스트에서도 같은 경로다) */
     AdbCommands(String socketPath) { server = "localfilesystem:" + socketPath; }
 
     static String serial(int port) { return HOST + ":" + port; }

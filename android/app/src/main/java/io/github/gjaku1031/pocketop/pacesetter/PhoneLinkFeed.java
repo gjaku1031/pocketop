@@ -14,12 +14,24 @@ import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 
 /**
- * 무선 디버깅 연결 하나({@link PhoneLink})의 기기 쪽: 게스트 adb 와 포트 찾기를 쥐고, 모니터가 꽂혔는지와 무선 디버깅이 꺼지는 것을 전한다.
+ * 무선 디버깅 연결 하나({@link PhoneLink})의 기기 쪽: adb 와 포트 찾기를 쥐고, 모니터가 꽂혔는지와 무선 디버깅이 꺼지는 것을 전한다.
  * 프로세스에 하나이고 메인 프로세스에서만 쓴다: 다른 프로세스가 제 것을 만들면 같은 소켓 파일을 두고 서로의 서버를 지운다
  */
 public final class PhoneLinkFeed {
     @android.annotation.SuppressLint("StaticFieldLeak")   // 쥐고 있는 것은 앱 Context 다
     private static PhoneLinkFeed instance;
+
+    /** 어느 adb 를 쓰는지 정하는 곳은 여기 하나다 (ADR-0086). 꽂지 않으면 우분투 안의 것 */
+    private static LocalAdb.Factory engine = c -> new GuestAdb(home(c));
+
+    /** {@link #of} 를 처음 부르기 전에 */
+    static synchronized void plug(LocalAdb.Factory f) {
+        if (instance != null) throw new IllegalStateException("adb 를 이미 쓰고 있다");
+        engine = f;
+    }
+
+    /** adb 의 HOME: 페어링 키가 여기에만 있다 */
+    static File home(Context c) { return new File(c.getFilesDir(), "pacesetter-adb"); }
 
     /**
      * 프로세스에 하나인 것. 처음 부를 때 만든다.
@@ -33,7 +45,7 @@ public final class PhoneLinkFeed {
     }
 
     private final Context app;
-    final GuestAdb adb;
+    final LocalAdb adb;
     final AdbPorts ports;
     final PhoneLink link;
     private final ScheduledExecutorService worker = Executors.newSingleThreadScheduledExecutor(r -> {
@@ -47,9 +59,9 @@ public final class PhoneLinkFeed {
     private PhoneLinkFeed(Context app) {
         this.app = app;
         SharedPreferences prefs = app.getSharedPreferences(MonitorPacesetter.PREFS, Context.MODE_PRIVATE);
-        adb = new GuestAdb(new File(app.getFilesDir(), "pacesetter-adb"));
+        adb = engine.create(app);
         ports = new AdbPorts(app.getSystemService(NsdManager.class), prefs);
-        link = new PhoneLink(adb.commands(), adb, ports, new PhoneLink.Host() {
+        link = new PhoneLink(adb.cmd, adb, ports, new PhoneLink.Host() {
             @Override public void later(long ms, Runnable r) { worker.schedule(r, ms, TimeUnit.MILLISECONDS); }
             @Override public void log(@NotShown("로그") String line) { Log.i(MonitorPacesetter.TAG, line); }
             @Override public boolean mayTry() { return DebugFlags.of(app).mayTry(); }

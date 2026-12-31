@@ -14,7 +14,7 @@ import java.util.ArrayList;
 
 /**
  * Pocketop 의 셸 권한으로 폰에서 오래 도는 명령 하나를 띄워 출력을 줄마다 넘긴다 (예: 폰 사용량 패널).
- * 길은 기준 화면 걸기와 같다 (ADR-0025): 게스트 우분투의 adb 가 이 폰의 무선 디버깅에 127.0.0.1 로 붙는다.
+ * 길은 기준 화면 걸기와 같다 (ADR-0025): adb({@link LocalAdb})가 이 폰의 무선 디버깅에 127.0.0.1 로 붙는다.
  * <ul>
  * <li>연결은 다른 일과 하나를 나눠 쓴다 ({@link PhoneLink}).</li>
  * <li>{@link #start}·{@link #stop} 사이에만 돈다 (폰 화면이 보이는 동안). 멈추면 셸을 죽이고 연결을 놓는다.</li>
@@ -151,13 +151,13 @@ public final class PhoneShell {
     }
 
     /** 붙어 볼 수 없는 까닭 (null = 붙어 본다). 한 번 돌리는 셸({@link PhoneCommand})도 같다 */
-    static String blocked(Context app, PairingRecord record, GuestAdb adb) {
+    static String blocked(Context app, PairingRecord record, LocalAdb adb) {
         return PocketopSettings.wirelessUse(app) ? unable(app, record, adb) : Texts.get(R.string.shell_not_used);
     }
 
     /** 쓰기로 했어도 붙어 볼 수 없는 까닭 (null = 붙어 본다). 켜졌는지 모르면 상주에게 묻느라 막힐 수 있다: 뒷 스레드에서만 */
-    static String unable(Context app, PairingRecord record, GuestAdb adb) {
-        if (!GuestAdb.guest()) return Texts.get(R.string.shell_no_guest);
+    static String unable(Context app, PairingRecord record, LocalAdb adb) {
+        if (!adb.available()) return Texts.get(R.string.shell_no_guest);
         if (!adb.installed() || !record.paired())
             return Texts.get(R.string.shell_not_paired);
         DebugFlags flags = DebugFlags.of(app);

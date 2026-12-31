@@ -37,7 +37,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * 기준 화면을 모니터로 (ADR-0025): 모니터를 꽂을 때마다 Pocketop 이 이 폰의 무선 디버깅에 게스트 adb 로 붙어
+ * 기준 화면을 모니터로 (ADR-0025): 모니터를 꽂을 때마다 Pocketop 이 이 폰의 무선 디버깅에 adb({@link LocalAdb})로 붙어
  * {@code sfdo force-pacesetter <모니터>} 를 건다. SurfaceFlinger 와 앱의 Choreographer 가 모니터 vsync 로 돌아,
  * 모니터로 가는 합성이 폰 박자에 줄을 서던 것(F-28, 맥놀이)이 없어진다 (11-30 실측: 마우스 사건→표시 40.7 → 27.7ms).
  * <p>
@@ -83,7 +83,7 @@ public final class MonitorPacesetter {
     private final NotificationManager nm;
     private final Notices notices;
     private final Capabilities capabilities;
-    private final GuestAdb adb;
+    private final LocalAdb adb;
     private final AdbPorts ports;
     private final PacesetterFlow flow;
     /** 일꾼 상주 (ADR-0073): 살아 있으면 걸기·풀기를 맡긴다 */
@@ -268,8 +268,7 @@ public final class MonitorPacesetter {
     private PacesetterFlow.Conditions conditions() { return conditions(DebugFlags.of(app).mayReach()); }
 
     private PacesetterFlow.Conditions conditions(boolean wireless) {
-        boolean guest = GuestAdb.guest();
-        return new PacesetterFlow.Conditions(guest, guest && adb.installed(), record.paired(), monitor(), wireless, shellWorker.alive());
+        return new PacesetterFlow.Conditions(adb.available(), adb.installed(), record.paired(), monitor(), wireless, shellWorker.alive());
     }
 
     // ================= 듣기 =================
@@ -287,7 +286,7 @@ public final class MonitorPacesetter {
         // 우분투가 깔리면: 듣지 않으면 모니터를 다시 꽂을 때까지 '우분투가 있어야 해요' 가 남는다
         io.github.gjaku1031.pocketop.guest.GuestInstall install = io.github.gjaku1031.pocketop.guest.GuestInstall.get(app);
         install.addListener(install.onGuestChanged(() -> main.post(() -> {
-            if (PacesetterFlow.guestArrived(status, GuestAdb.guest())) apply(ShownText.of(R.string.pacer_why_guest));
+            if (PacesetterFlow.guestArrived(status, adb.available())) apply(ShownText.of(R.string.pacer_why_guest));
         })));
         schedule(ShownText.of(R.string.pacer_why_start), SETTLE_MS);
         // 앞 프로세스가 건 강제 지정이 모니터를 뺀 뒤에도 남았을 수 있다: 모니터가 없으면 SF 를 보고 푼다
@@ -681,7 +680,7 @@ public final class MonitorPacesetter {
     public void startPairing() {
         pairedOk = false;
         if (!use()) { set(PacesetterStatus.NOT_USED, null); return; }
-        if (!GuestAdb.guest()) { set(PacesetterStatus.NO_GUEST, null); return; }
+        if (!adb.available()) { set(PacesetterStatus.NO_GUEST, null); return; }
         if (busy) { set(status, ShownText.of(R.string.pacer_wait_other)); return; }
         notices.withdraw(ASK_PAIR);
         // 페어링하려고 무선 디버깅을 켠다: 그동안과 조금 뒤까지 스스로 끄지 않는다
