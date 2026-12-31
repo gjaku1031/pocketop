@@ -47,6 +47,7 @@ class VmEngineTest {
         volatile VmWhy refusal;
         volatile Held held = Held.NO;
         volatile int boots = 7;
+        volatile long up = 6000;
         volatile int limit = 5120;
         volatile long clock = 1000;
 
@@ -58,6 +59,7 @@ class VmEngineTest {
         @Override public long freeMb(File dir) { return free; }
         @Override public Held held(File disk) { return held; }
         @Override public int boots() { return boots; }
+        @Override public long upMs() { return up; }
     }
 
     @BeforeEach void setUp() throws IOException {
@@ -326,7 +328,7 @@ class VmEngineTest {
     // ================= 앱이 죽었다 살아남 =================
 
     @Test void 켜진_채_앱이_죽었으면_다시_떠서_갑자기_꺼졌다고_말한다() throws Exception {
-        files("1").markOn(2048, 7);
+        files("1").markOn(2048, 7, 5000);
         engine = make();
         assertEquals(State.DIED, engine.status().state());
         assertEquals(VmWhy.Kind.ABRUPT, why());
@@ -335,7 +337,7 @@ class VmEngineTest {
 
     @Test void 앞_가상_머신이_디스크를_놓을_때까지_기다렸다_켠다() throws Exception {
         times.disk = 5000;
-        files("1").markOn(2048, 7);
+        files("1").markOn(2048, 7, 5000);
         phone.held = VmPhone.Held.YES;
         engine = make();
         engine.start(0);
@@ -346,7 +348,7 @@ class VmEngineTest {
     }
 
     @Test void 디스크를_놓지_않으면_켜지_않고_표시도_남긴다() throws Exception {
-        files("1").markOn(2048, 7);
+        files("1").markOn(2048, 7, 5000);
         phone.held = VmPhone.Held.YES;
         engine = make();
         engine.start(0);
@@ -356,7 +358,7 @@ class VmEngineTest {
     }
 
     @Test void 디스크를_물어볼_수_없으면_켜지_않고_폰이_다시_켜지면_켠다() throws Exception {
-        files("1").markOn(2048, 7);
+        files("1").markOn(2048, 7, 5000);
         phone.held = VmPhone.Held.UNKNOWN;
         engine = make();
         engine.start(0);
@@ -372,6 +374,18 @@ class VmEngineTest {
         engine.stop(false);
         until(State.OFF);
         on();   // 멈춘 것을 보았으면 물어볼 것도 없다
+    }
+
+    @Test void 켜진_횟수를_모르는_폰도_다시_시작하면_켠다() throws Exception {
+        files("1").markOn(2048, -1, 5000);
+        phone.held = VmPhone.Held.UNKNOWN;
+        phone.boots = -1;
+        engine = make();
+        engine.start(0);
+        await("까닭", () -> why() == VmWhy.Kind.DISK_UNSURE);
+        assertEquals(0, vm.started.size());
+        phone.up = 4000;   // 켜진 뒤 흐른 시간이 줄었다
+        on();
     }
 
     @Test void 디스크를_물어볼_수_없는_폰도_네트워크_없이_다시_켠다() throws Exception {
@@ -600,7 +614,12 @@ class VmEngineTest {
             }
             @Override public void start(int memMb) { engine.start(memMb); }
             @Override public void stop(boolean force) { engine.stop(force); }
-            @Override public void close() { listeners.clear(); }
+            private boolean holds;
+            @Override public void hold() { engine.hold(holds = true); }
+            @Override public void close() {
+                listeners.clear();
+                if (holds) engine.hold(false);
+            }
         }, new VmLog(dir), quitMs);
     }
 
@@ -653,6 +672,39 @@ class VmEngineTest {
         assertEquals("Couldn’t start" + why, assertThrows(ShownFailure.class, () -> desk.start(0, p -> { })).text());
         assertEquals("Couldn’t stop" + why, assertThrows(ShownFailure.class, () -> desk.stop(false, p -> { })).text());
         assertEquals(1, vm.started.size());
+    }
+
+    @Test void 업데이트하는_동안에는_누가_켜도_거절하고_놓으면_켜진다() throws Exception {
+        TestTexts.use("en");
+        VmDesk desk = desk();
+        on();
+        java.io.Closeable held = desk.hold();
+        assertEquals(State.UP, engine.status().state(), "켜져 있는 것은 그대로");
+        assertEquals("OFF", desk.powerOff());
+        for (int i = 0; i < 2; i++) {
+            ShownFailure f = assertThrows(ShownFailure.class, () -> desk.start(0, p -> { }));
+            assertEquals("Couldn’t start the virtual machine: Pocketop is being updated. Finish or cancel the install first", f.text());
+        }
+        engine.start(0);   // 명령을 지나지 않는 쪽
+        assertEquals(State.OFF, engine.status().state());
+        assertEquals(1, vm.started.size());
+        held.close();
+        assertNull(engine.status().why(), "놓은 뒤에는 까닭도 지난 것이다");
+        assertTrue(desk.start(0, p -> { }).startsWith("Virtual machine on"));
+    }
+
+    @Test void 끄는_중에_켜라고_해_둔_것도_업데이트가_붙잡으면_켜지_않는다() throws Exception {
+        vm.deaf = true;
+        times.powerOff = 200;
+        on();
+        engine.stop(false);
+        engine.start(0);
+        engine.hold(true);
+        await("까닭", () -> why() == VmWhy.Kind.UPDATING);
+        assertEquals(State.OFF, engine.status().state());
+        assertEquals(1, vm.started.size());
+        engine.hold(false);
+        assertEquals(VmWhy.Kind.FORCED, why(), "앞에서 끊긴 까닭은 남는다");
     }
 
     @Test void 앱이_내려가기_전에_정상으로_끄고_꺼진_것을_본다() throws Exception {

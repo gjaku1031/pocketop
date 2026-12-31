@@ -149,6 +149,9 @@ final class VmFiles {
     /** @return 표시를 남길 때 폰이 켜진 횟수. 모르면 -1 */
     int markedBoot() { return read().optInt("boot", -1); }
 
+    /** @return 표시를 남길 때 폰이 켜져 있던 시간 (ms). 모르면 0 */
+    long markedUp() { return read().optLong("up_ms"); }
+
     /** @return 앞의 것이 제대로 꺼지지 못한 까닭. 제대로 꺼졌거나 모르면 null */
     VmWhy lastCut() {
         JSONObject o = read().optJSONObject("cut");
@@ -169,11 +172,12 @@ final class VmFiles {
      *
      * @param memMb 켠 메모리 (MB)
      * @param boots 폰이 켜진 횟수 ({@link VmPhone#boots})
+     * @param upMs  폰이 켜진 뒤 흐른 시간 ({@link VmPhone#upMs})
      * @throws IOException 쓰지 못함
      */
-    void markOn(int memMb, int boots) throws IOException {
+    void markOn(int memMb, int boots, long upMs) throws IOException {
         try {
-            JSONObject o = read().put("on", true).put("mem_mb", memMb).put("boot", boots);
+            JSONObject o = read().put("on", true).put("mem_mb", memMb).put("boot", boots).put("up_ms", upMs);
             o.remove("cut");
             write(o);
         } catch (JSONException e) {
@@ -200,8 +204,8 @@ final class VmFiles {
     private void write(JSONObject o) throws IOException {
         File part = new File(dir, "data.json.part");
         try (FileOutputStream out = new FileOutputStream(part)) {
-                out.write(o.toString().getBytes(StandardCharsets.UTF_8));
-                out.getFD().sync();   // 폰이 갑자기 꺼져도 표시는 남아야 한다
+            out.write(o.toString().getBytes(StandardCharsets.UTF_8));
+            out.getFD().sync();   // 폰이 갑자기 꺼져도 표시는 남아야 한다
         }
         Files.move(part.toPath(), data().toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
     }

@@ -5,6 +5,7 @@ import io.github.gjaku1031.pocketop.failure.ShownFailure;
 import io.github.gjaku1031.pocketop.log.LogRedact;
 import io.github.gjaku1031.pocketop.text.Texts;
 
+import java.io.Closeable;
 import java.io.IOException;
 import java.io.InterruptedIOException;
 import java.util.ArrayList;
@@ -22,6 +23,9 @@ final class VmDesk implements VmPort {
         void start(int memMb);
 
         void stop(boolean force) throws IOException;
+
+        /** 닫을 때까지 켜라는 말을 모두 거절하게 한다 */
+        void hold() throws IOException;
 
         void close();
     }
@@ -162,6 +166,18 @@ final class VmDesk implements VmPort {
                 s = seen.until(x -> !x.live() || stuck(x) || x.run() != run, by - System.nanoTime() / 1_000_000, p -> { });
             }
             return s.state() + (s.why() == null ? "" : " " + s.why());
+        }
+    }
+
+    @Override public Closeable hold() throws IOException {
+        Seen seen = new Seen(remote.get());
+        try {
+            seen.until(s -> true, BIND_MS, p -> { });
+            seen.remote.hold();
+            return seen::close;
+        } catch (IOException e) {
+            seen.close();
+            throw e;
         }
     }
 

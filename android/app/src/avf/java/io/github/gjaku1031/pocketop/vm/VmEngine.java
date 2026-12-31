@@ -96,6 +96,8 @@ final class VmEngine {
     private long runs = System.currentTimeMillis();
     /** 끄는 동안 다시 켜라고 했으면 그 메모리. 아니면 0 */
     private int again;
+    /** 켜라는 말을 거절하는 중 ({@link #hold}) */
+    private boolean held;
 
     VmEngine(VmFiles files, VmLog log, VmPhone phone, Hypervisor hypervisor, Times times, String appVersion, Runnable changed) {
         this.files = files;
@@ -209,9 +211,23 @@ final class VmEngine {
         stopAsked = forceAsked = false;
         again = 0;
         runs++;
+        if (held) {
+            set(State.OFF, VmWhy.of(VmWhy.Kind.UPDATING));
+            return;
+        }
         set(State.STARTING, null);
         Thread t = new Thread(() -> life(memMb), "vm-life");
         t.start();
+    }
+
+    /**
+     * 켜라는 말을 거절하기 시작하거나 그만둔다. 켜는 길이 모두 여기를 지나므로 누가 켜든 막힌다. 켜져 있는 것은 그대로 둔다.
+     *
+     * @param on 거절할지
+     */
+    synchronized void hold(boolean on) {
+        held = on;
+        if (!on && why != null && why.kind() == VmWhy.Kind.UPDATING) set(state, files.lastCut());
     }
 
     /**
@@ -306,7 +322,8 @@ final class VmEngine {
      */
     private void waitForDisks(boolean over) throws IOException {
         int then = files.markedBoot(), boots = phone.boots();
-        if (then >= 0 && boots >= 0 && then != boots) return;   // 폰이 다시 켜졌다: 앞의 것은 남아 있을 수 없다
+        // 폰이 다시 켜졌다: 앞의 것은 남아 있을 수 없다. 횟수를 읽지 못하는 폰이면 켜진 뒤 흐른 시간이 줄어든 것으로 안다
+        if (then >= 0 && boots >= 0 && then != boots || phone.upMs() < files.markedUp()) return;
         long by = now() + times.disk;
         for (File disk : files.disks()) {
             for (VmPhone.Held held; (held = phone.held(disk)) != VmPhone.Held.NO; ) {
@@ -371,7 +388,7 @@ final class VmEngine {
         synchronized (this) {
             if (stopAsked) return null;
         }
-        files.markOn(spec.memMb(), phone.boots());
+        files.markOn(spec.memMb(), phone.boots(), phone.upMs());
         Run r = new Run(spec);
         try {
             r.machine = hypervisor.start(spec, r);

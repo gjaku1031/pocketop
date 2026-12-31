@@ -25,6 +25,7 @@ class VmCommandsTest {
             @Override public String start(int memMb, Consumer<String> progress) { did.add("start " + memMb); return "on"; }
             @Override public String stop(boolean force, Consumer<String> progress) { did.add("stop " + force); return "off"; }
             @Override public String powerOff() { throw new AssertionError(); }
+            @Override public java.io.Closeable hold() { throw new AssertionError(); }
             @Override public List<String> log(boolean previous, int lines) { did.add("log " + previous + " " + lines); return List.of(); }
         });
     }

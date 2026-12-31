@@ -34,6 +34,8 @@ record VmWhy(Kind kind, String... args) {
         DISK_BUSY(R.string.vm_why_disk_busy),
         /** 앞 가상 머신이 디스크를 쥐고 있는지 알 길이 없다. 폰을 다시 켜면 풀린다 */
         DISK_UNSURE(R.string.vm_why_disk_unsure),
+        /** 앱을 업데이트하는 중이다: 설치하는 순간 앱의 프로세스가 모두 내려간다 */
+        UPDATING(R.string.vm_why_updating),
         /** 안드로이드가 켜지 못했다 */
         START(R.string.vm_why_start),
         /** 부팅 한도 안에 우분투가 답하지 않았다 (분) */

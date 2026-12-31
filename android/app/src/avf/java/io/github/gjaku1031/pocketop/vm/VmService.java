@@ -43,6 +43,7 @@ public final class VmService extends Service {
     private VmEngine engine;
     private int lastStart;
     private boolean foreground;
+    private VmHolder holder;
 
     /** 듣는 쪽 하나. {@link RemoteCallbackList} 가 죽은 것을 스스로 뺀다 */
     private record Watcher(IBinder binder) implements android.os.IInterface {
@@ -81,6 +82,7 @@ public final class VmService extends Service {
         VmFiles files = new VmFiles(dir, name -> getAssets().open("vm/" + name), build());
         engine = new VmEngine(files, new VmLog(dir), new AndroidVmPhone(getApplicationContext(), avf), avf, new VmEngine.Times(),
                 BuildConfig.VERSION_NAME, () -> main.post(this::changed));
+        holder = new VmHolder(engine::hold);
         Log.i(TAG, "서비스 뜸: " + engine.status());
     }
 
@@ -158,6 +160,7 @@ public final class VmService extends Service {
                     main.post(() -> tell(w, engine.status()));   // 바뀐 것을 알리는 스레드에서: 늦게 간 옛 상태가 새 상태를 덮지 않게
                 }
                 case VmWire.STOP -> engine.stop(data.readInt() != 0);
+                case VmWire.HOLD -> holder.hold(data.readInt() != 0, data.readStrongBinder());
                 case VmWire.DIAL -> {
                     int port = data.readInt();
                     answer(reply, () -> engine.socket(port), true);

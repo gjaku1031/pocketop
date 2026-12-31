@@ -220,6 +220,57 @@ class UpdaterTest {
         assertEquals(UpdateState.Phase.INSTALLING, updater.state().phase);
     }
 
+    /** 붙잡고 끄고 놓는 차례를 적는다 */
+    private List<String> traced(Runnable body) {
+        List<String> did = new ArrayList<>();
+        Guest was = Guest.get();
+        Guest.use(new NoGuest() {
+            @Override public String powerOff() {
+                did.add("끔");
+                throw new SecurityException("예상 밖");
+            }
+        });
+        Updater.hold(new Updater.Hold() {
+            @Override public void on() { did.add("붙잡음"); }
+            @Override public void off() { did.add("놓음, 세션 버림 " + installer.abandoned.size()); }
+        });
+        try {
+            toReady();
+            updater.install();
+            runner.settle();
+            body.run();
+        } finally {
+            Guest.use(was);
+            Updater.hold(new Updater.Hold() {
+                @Override public void on() { }
+                @Override public void off() { }
+            });
+        }
+        return did;
+    }
+
+    @Test
+    void 우분투를_끄기_전에_붙잡고_예상_밖_예외여도_설치한다() {
+        assertEquals(List.of("붙잡음", "끔"), traced(() -> assertEquals(1, installer.sessions.size())));
+    }
+
+    @Test
+    void 설치를_취소하면_우분투를_놓는다() {
+        assertEquals(List.of("붙잡음", "끔", "놓음, 세션 버림 1"),
+                traced(() -> updater.onInstallResult(null, new InstallResult(installer.last(), PackageInstaller.STATUS_FAILURE_ABORTED, null, null))));
+    }
+
+    @Test
+    void 설치_창에_답이_없으면_세션을_버리고_놓는다() {
+        assertEquals(List.of("붙잡음", "끔", "놓음, 세션 버림 1"), traced(() -> runner.advance(Updater.INSTALL_TIMEOUT_MS)));
+    }
+
+    @Test
+    void 설치_세션을_만들지_못해도_놓는다() {
+        installer.fail = new java.io.IOException("디스크 가득");
+        assertEquals(List.of("붙잡음", "끔", "놓음, 세션 버림 0"), traced(() -> assertEquals(UpdateState.Phase.FAILED, updater.state().phase)));
+    }
+
     @Test
     void 설치_중에_다시_눌러도_세션은_하나() {
         toReady();

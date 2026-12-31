@@ -2,6 +2,7 @@ package io.github.gjaku1031.pocketop.vm;
 
 import android.content.Context;
 
+import java.io.Closeable;
 import java.io.IOException;
 import java.util.List;
 import java.util.function.Consumer;
@@ -51,6 +52,14 @@ public interface VmPort {
      * @throws IOException 한도 안에 꺼진 것을 보지 못함. 켜져 있다는 표시가 남아, 다음에 갑자기 꺼졌다고 말한다
      */
     String powerOff() throws IOException;
+
+    /**
+     * 켜라는 말을 모두 거절하게 한다: 앱을 업데이트하는 동안 켜면 설치하는 순간 전원이 끊긴다. 켜져 있는 것을 끄지는 않는다.
+     *
+     * @return 닫으면 다시 켤 수 있다. 닫지 않고 이 프로세스가 죽어도 풀린다
+     * @throws IOException 가상 머신의 서비스가 답하지 않음
+     */
+    Closeable hold() throws IOException;
 
     /**
      * 콘솔 기록의 끝.

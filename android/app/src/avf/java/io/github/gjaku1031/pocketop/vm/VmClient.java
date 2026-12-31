@@ -75,6 +75,8 @@ public final class VmClient implements RelayDialer, VmDesk.Remote {
     private final CopyOnWriteArrayList<StatusListener> listeners = new CopyOnWriteArrayList<>();
     private IBinder service;
     private VmStatus last;
+    /** {@link #hold} 를 닫지 않았다 */
+    private boolean holding;
 
     private final Binder watcher = new Binder() {
         @Override protected boolean onTransact(int code, Parcel data, Parcel reply, int flags) throws RemoteException {
@@ -89,6 +91,11 @@ public final class VmClient implements RelayDialer, VmDesk.Remote {
             synchronized (VmClient.this) {
                 service = b;
                 VmClient.this.notifyAll();
+            }
+            try {
+                if (holding()) sendHold(true);   // 거절하던 프로세스가 죽고 새로 떴다
+            } catch (IOException e) {
+                Log.w(TAG, "붙자마자 끊김", e);
             }
             Parcel data = Parcel.obtain();
             try {
@@ -171,6 +178,23 @@ public final class VmClient implements RelayDialer, VmDesk.Remote {
         }
     }
 
+    private synchronized boolean holding() { return holding; }
+
+    private void sendHold(boolean on) throws IOException {
+        try (Call c = new Call()) {
+            c.data.writeInt(on ? 1 : 0);
+            c.data.writeStrongBinder(watcher);
+            c.send(VmWire.HOLD);
+        }
+    }
+
+    @Override public void hold() throws IOException {
+        synchronized (this) {
+            holding = true;
+        }
+        sendHold(true);
+    }
+
     /**
      * 게스트의 포트에 붙는다. 듣는 쪽이 아직 없으면 기다리지 않고 던진다. 메인 스레드에서 부르지 않는다.
      *
@@ -204,6 +228,16 @@ public final class VmClient implements RelayDialer, VmDesk.Remote {
     /** 묶음을 푼다. 가상 머신은 그대로다 */
     @Override public void close() {
         listeners.clear();
+        boolean held;
+        synchronized (this) {
+            held = holding;
+            holding = false;
+        }
+        try {
+            if (held) sendHold(false);
+        } catch (IOException e) {
+            Log.i(TAG, "거절하던 프로세스가 이미 없음");
+        }
         app.unbindService(connection);
     }
 

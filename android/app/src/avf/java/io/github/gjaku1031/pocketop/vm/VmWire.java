@@ -13,6 +13,8 @@ final class VmWire {
     static final int DIAL = IBinder.FIRST_CALL_TRANSACTION + 2;
     /** 공유 창을 준다 */
     static final int WINDOW = IBinder.FIRST_CALL_TRANSACTION + 3;
+    /** 켜라는 말을 거절하기 시작하거나 그만둔다 (그럴지, 바란 쪽의 Binder). 바란 쪽이 죽으면 스스로 그만둔다 */
+    static final int HOLD = IBinder.FIRST_CALL_TRANSACTION + 4;
     /** 듣는 쪽이 받는 것: 새 상태 */
     static final int CHANGED = IBinder.FIRST_CALL_TRANSACTION;
 
