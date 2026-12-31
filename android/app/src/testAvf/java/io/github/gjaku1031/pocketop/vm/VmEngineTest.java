@@ -322,6 +322,26 @@ class VmEngineTest {
         assertEquals(1, vm.started.size());
     }
 
+    @Test void 안드로이드의_서비스가_죽었으면_디스크를_놓았는지_모른다() throws Exception {
+        on();
+        vm.now.end(-1);
+        until(State.DIED);
+        assertTrue(files("1").markedOn());
+        on();
+        vm.now.end(6);
+        until(State.DIED);
+        assertFalse(files("1").markedOn());
+    }
+
+    @Test void 네트워크_없이_다시_켜기_전에도_디스크를_살핀다() throws Exception {
+        vm.refuseNetwork = true;
+        phone.inUse = true;
+        engine.start(0);
+        await("까닭", () -> why() == VmWhy.Kind.DISK_BUSY);
+        assertEquals(1, vm.started.size());
+        assertTrue(files("1").markedOn());
+    }
+
     // ================= 메모리 =================
 
     @Test void 켜고_나서_남을_메모리가_모자라면_켜지_않는다() throws Exception {

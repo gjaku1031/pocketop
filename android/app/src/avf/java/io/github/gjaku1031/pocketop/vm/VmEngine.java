@@ -37,6 +37,8 @@ final class VmEngine {
     static final int STORAGE_MB = 1024;
     /** AOSP 의 {@code STOP_REASON_}: 게스트가 전원을 껐거나 다시 켜려 했다 */
     private static final int SHUTDOWN = 3, REBOOT = 5;
+    /** AOSP 의 {@code STOP_REASON_}: 가상 머신을 돌리던 안드로이드의 프로세스가 죽었다. 가상 머신이 따라 끝났는지는 모른다 */
+    private static final int SERVICE_DIED = -1;
     /** 끊었는데 멈췄다는 말이 오지 않았다 */
     private static final int UNCONFIRMED = -100;
 
@@ -302,12 +304,13 @@ final class VmEngine {
             // 네트워크는 안드로이드의 다른 서비스가 만들어 주는 것이라 그것만 안 될 수 있다. 우분투는 네트워크 없이도 쓴다
             Log.w(TAG, "네트워크를 달고 켜지 못해 없이 켬", e);
             log.say("could not start with a network, trying without: " + e);
-            r = new Run(spec.offline());
             try {
+                waitForDisks();   // 켜졌다가 실패로 친 것이 아직 디스크를 쥐고 있을 수 있다
+                r = new Run(spec.offline());
                 r.machine = hypervisor.start(r.spec, r);
-            } catch (IOException | RuntimeException again) {
-                files.mark(false, 0);
-                throw again;
+            } catch (IOException | RuntimeException failed) {
+                if (files.disks().stream().noneMatch(phone::inUse)) files.mark(false, 0);
+                throw failed;
             }
         }
         VmSpec s = r.spec;
@@ -342,7 +345,7 @@ final class VmEngine {
             if (r.control != null) r.control.wire.close();
             r.machine.release();
             // 멈춘 것을 보지 못했으면 표시를 남긴다: 다음에 켤 때 디스크를 놓았는지 먼저 본다
-            if (r.reason != UNCONFIRMED) files.mark(false, 0);
+            if (r.reason != UNCONFIRMED && r.reason != SERVICE_DIED) files.mark(false, 0);
         } catch (IOException e) {
             Log.w(TAG, "꺼진 뒤를 치우지 못함", e);
         }
