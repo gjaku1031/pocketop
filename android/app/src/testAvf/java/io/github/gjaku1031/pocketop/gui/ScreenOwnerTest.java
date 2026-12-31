@@ -96,10 +96,13 @@ class ScreenOwnerTest {
             return link = new FakeLink();
         }
         @Override public void session(boolean on) throws IOException {
-            log.add(on ? "session" : "session off");
-            if (!systemctl) throw new IOException("systemctl: not found");
-            if (on && desktop && !running) launches++;
-            running = on && desktop;
+            boolean heard = systemctl;
+            if (heard) {
+                if (on && desktop && !running) launches++;
+                running = on && desktop;
+            }
+            log.add(on ? "session" : "session off");   // 다 한 뒤에: 이것을 본 시험이 곧바로 게스트를 바꾼다
+            if (!heard) throw new IOException("systemctl: not found");
         }
         @Override public void state(int state) {
             if (state == DesktopCodes.DESKTOP_STARTING) life.starting(clock.get());
@@ -608,6 +611,12 @@ class ScreenOwnerTest {
         expect("STARTING", "open 1920x1080 60.0", "show a x1.0 60.0", "refresh 60.0", "start");
     }
 
+    /** 켜라고 해 봤다가 안 돼 쉬고 있다. 그 전에 시계를 돌리면 쉬는 때가 돌린 시계부터 잡힌다 */
+    private void refused() throws InterruptedException {
+        expect("session");
+        while (thread.getState() != Thread.State.TIMED_WAITING) Thread.sleep(1);
+    }
+
     /** 우분투로 넘어가고, 데스크탑이 깔리고, 다 깔렸다고 우분투와 메인이 저마다 말한다 */
     private void finishInstall() throws InterruptedException {
         owner.ubuntu(RUNNING);
@@ -725,15 +734,16 @@ class ScreenOwnerTest {
         systemctl = false;
         owner.machine(UP);
         plugged();
-        expect("session");
+        refused();
         quiet();   // 바로 되풀이하지 않는다
         assertTrue(owner.describe().contains("systemctl: not found"), owner.describe());
         clock.addAndGet(ScreenOwner.AGAIN_MS);
-        expect("session");
+        refused();
         assertEquals(0, launches);
         systemctl = true;
         clock.addAndGet(ScreenOwner.AGAIN_MS);
         expect("session");
+        quiet();
         assertEquals(1, launches);
         assertFalse(owner.describe().contains("systemctl"), owner.describe());
         clock.addAndGet(ScreenOwner.AGAIN_MS);
@@ -745,7 +755,7 @@ class ScreenOwnerTest {
         owner.machine(UP);
         plugged();
         for (int i = 0; i < 2; i++) {
-            expect("session");
+            refused();
             clock.addAndGet(50_000);
         }
         assertTrue(life.startingMs(clock.get()) > io.github.gjaku1031.pocketop.monitorapp.MonitorNotice.STARTING_LIMIT_MS, "모니터가 시작되지 않는다고 말한다");
