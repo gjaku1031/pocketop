@@ -193,6 +193,8 @@ rm -f $state/doing-$stage
 if [ "$stage" = desktop ]; then
     # 받은 꾸러미가 차지했던 자리를 폰에 돌려준다
     fstrim / >&4 2>&1
+    # 까는 가운데 뜬 서비스가 아직 덜 깔린 것(polkit 의 계정 등)을 불러 실패해 있을 수 있다. 다시 켜지 않고 바로 데스크탑으로 가므로 여기서 맞춘다
+    { systemctl daemon-reload; systemctl reload dbus.service; systemctl reset-failed; systemctl start --no-block multi-user.target; } >&4 2>&1
     now=7 what='done'
     tell 'done' percent=100
 fi

@@ -595,6 +595,8 @@ def stage_desktop():
     before = used_mb(vm)
     if start(vm, "first"):
         info("desktop/memory", f"켜기 전 {before}MB, 켠 뒤 {used_mb(vm)}MB, 게스트의 RAM {vm.sh('free -m')[1]}")
+        code, out = vm.sh("systemctl --failed --no-legend --plain; systemctl --user --machine=ubuntu@ --failed --no-legend --plain")
+        check("desktop/no-failed-units", out == "", (out, vm.sh("journalctl -b -p warning --no-pager | tail -40")[1] if out else ""))
         code, out = vm.sh(KDE)
         info("desktop/processes", re.sub(r"\s+", " ", out))
         # 폰 파일: 붙지 않았을 때도 빈 폴더로 바로 열린다
