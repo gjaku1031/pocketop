@@ -112,12 +112,15 @@ language_pack() {
     [ "$pack" = language-pack-en ] || ! apt-cache show "$pack" > /dev/null 2>&1 || extra=$pack
 }
 
-# 전원이 끊긴 적이 있으면 깔린 파일을 꾸러미의 장부와 견준다. 사람이 고치는 설정 파일과, 일부러 깔지 않은 파일은 뺀다
+# 전원이 끊긴 적이 있으면 깔린 파일을 꾸러미의 장부와 견준다. 사람이 고치는 설정 파일과, 일부러 깔지 않은 파일은 뺀다.
+# 비켜 놓은 파일(dpkg-divert)이면 dpkg -S 는 꾸러미 대신 원래 이름을 답한다. 그 이름으로 다시 물어야 주인이 나온다
 damaged() {
     dpkg --verify 2> /dev/null | awk '$2 != "c" { print $NF }' |
-        grep -vE '^/usr/share/(man|doc|info|lintian|locale|vulkan/icd\.d)/|/libvulkan_[^/]*$' | tr '\n' '\0' |
-        xargs -0 -r dpkg -S 2> /dev/null | sed 's/: .*//' | tr -d ' ' | tr , '\n' | cut -d: -f1 | sort -u
+        grep -vE '^/usr/share/(man|doc|info|lintian|locale|vulkan/icd\.d)/|/libvulkan_[^/]*$' > "$work/bad"
+    { cat "$work/bad"; owners < "$work/bad" | sed -nE 's/^(diversion by .*|local diversion) from: //p'; } | sort -u | owners |
+        sed -E '/^(diversion by|local diversion) /d; s/: .*//' | tr -d ' ' | tr , '\n' | cut -d: -f1 | sort -u
 }
+owners() { xargs -d '\n' -r dpkg -S 2> /dev/null; }
 
 # 받을 바이트 수
 to_download() { apt --print-uris -qq "$@" 2> /tmp/pocketop-apt | awk '/^\x27/ { n += $3 } END { printf "%d", n }'; }
@@ -190,10 +193,12 @@ while :; do
             note "damaged: ${redo[*]}"
             # 여기서도 받는다. 앱은 받는 걸음에서만 모바일 데이터를 살피므로 걸음을 되돌려 알린다
             step "${at[@]}"
-            download "$(to_download install --reinstall "${redo[@]}")" install --reinstall "${redo[@]}" || continue
+            total=$(to_download install --reinstall "${redo[@]}") || { cat /tmp/pocketop-apt >&4; give_up packages "$(why)"; }
+            download "$total" install --reinstall "${redo[@]}" || continue
             step $((at[0] + 1)) "${at[1]}-setup"
             shown 0 --no-download install --reinstall "${redo[@]}"
-            bad=$(damaged)
+            # 뒤처리만 실패하면 파일은 온전해도 덜 깔린 것이다
+            bad=$(dpkg --audit 2>&1; not_installed; damaged)
         fi
     fi
     [ -n "$bad" ] || break

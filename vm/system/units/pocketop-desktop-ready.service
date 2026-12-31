@@ -1,10 +1,10 @@
 [Unit]
 Description=Pocketop: tell the app when the desktop is up
 After=pocketop-desktop.service
-BindsTo=pocketop-desktop.service
+# BindsTo 나 Requires 로 묶지 않는다: 본 유닛이 뜨지 못할 때마다 그것이 다시 켜기를 불러 RestartSec 없이 헛돈다
+PartOf=pocketop-desktop.service
 StartLimitIntervalSec=0
 [Service]
 Type=oneshot
-RemainAfterExit=yes
 TimeoutStartSec=infinity
 ExecStart=/run/pocketop/bin/pocketop-desktop ready

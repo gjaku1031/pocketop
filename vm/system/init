@@ -376,6 +376,7 @@ place_files
 [ -e $STATE/system ] || install_system
 wipe $W
 if [ -d $SPARE ]; then
+    rm -f $SPARE/home-check.img
     for f in $SPARE/*; do [ ! -e "$f" ] || mv "$f" $STATE/; done
     rmdir $SPARE
 fi

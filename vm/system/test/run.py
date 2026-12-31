@@ -91,12 +91,13 @@ def digest(path):
 
 
 def make_fs(path, label, files):
+    """files: 이름 → 글이나 바이트"""
     root = f"{WORK}/root"
     shutil.rmtree(root, ignore_errors=True)
     for name, text in files.items():
         os.makedirs(os.path.dirname(f"{root}/{name}"), exist_ok=True)
-        with open(f"{root}/{name}", "w") as f:
-            f.write(text)
+        with open(f"{root}/{name}", "wb") as f:
+            f.write(text if isinstance(text, bytes) else text.encode())
     subprocess.run(["mke2fs", "-q", "-F", "-t", "ext4", "-b", "4096", "-L", label, "-d", root, path], check=True)
 
 
@@ -245,10 +246,17 @@ def changed(before, path):
     return [at for at in before.keys() | after.keys() if before.get(at) != after.get(at)]
 
 
+def names_in(path, folder):
+    """전원을 끊은 디스크의 폴더에 든 이름들. 이름은 아직 저널에만 있을 수 있다"""
+    subprocess.run(["e2fsck", "-p", path], capture_output=True)
+    return subprocess.run(["debugfs", "-R", f"ls -p {folder}", path], capture_output=True, text=True).stdout
+
+
 def stage_repair():
     """상한 홈을 고친다. 사람의 파일이 남고, 고친 것을 되돌릴 수 있고, 어떤 표시가 있어도 포맷하지 않는다"""
     system = disks("repair")[0]
-    make_fs(system, "pocketop-system", {"etc/x": "system"})
+    # 다 깔렸다고 적혔지만 /sbin/init 이 없는 우분투: 끝까지 가서 no-init 을 말한다
+    make_fs(system, "pocketop-system", {"etc/x": "system", "var/lib/pocketop/system": "x"})
     home = blank("home.img", 4, new=False)
     make_fs(home, "pocketop-home", {"ubuntu/a": "mine"})
     write_at(home, 0, bytes(MB))
@@ -271,8 +279,8 @@ def stage_repair():
     # 앞 1MB 를 잃은 홈: 사본으로 고친다
     e, made, text = look("home-lost-its-head", [system, home])
     check("disks/home-lost-its-head", "/dev/vdb" not in made and read_file(home, "/ubuntu/a") == "mine", (e, made))
-    subprocess.run(["e2fsck", "-p", system], capture_output=True)  # 전원을 끊었으니 이름은 아직 저널에만 있을 수 있다
-    kept = subprocess.run(["debugfs", "-R", "ls -p /var/lib/pocketop", system], capture_output=True, text=True).stdout
+    check("disks/no-init-is-told", e.get("error") == "no-init", e)
+    kept = names_in(system, "/var/lib/pocketop")
     check("disks/repair-can-be-undone", "home-before-repair-" in kept, kept)
     check("disks/repair-is-told", re.search(r"boot state=repairing disk=home", text))
     # 새것이라고 적혔지만 무엇이 든 홈. 앞이 멀쩡할 때와 잃었을 때
@@ -283,6 +291,17 @@ def stage_repair():
     write_at(home, 0, bytes(MB))
     e, made, text = look("home-marked-new-and-lost-its-head", [system, home])
     check("disks/home-marked-new-and-lost-its-head", "/dev/vdb" not in made and read_file(home, "/ubuntu/a") == "mine", (e, made))
+    # 두 디스크가 함께 상해 우분투는 새로 까는 때: 홈을 고치며 남긴 것이 우분투를 푸는 것을 막지 않고, 푼 뒤에도 남는다
+    write_at(home, 0, bytes(MB))
+    system = blank("repair-system.img", SYSTEM_GB)
+    vm = boot("reinstall-with-a-broken-home", [system, home])
+    e = vm.wait(lambda e: e.get("state") == "failed" or of("install", what="system")(e), 900) or {}
+    told = re.search(r"boot state=repairing disk=home", vm.text())
+    time.sleep(8)  # 저널이 디스크에 닿게
+    vm.cut()
+    check("disks/reinstall-with-a-broken-home", told and e.get("what") == "system" and read_file(home, "/ubuntu/a") == "mine", e)
+    kept = names_in(system, "/.pocketop-repair")
+    check("disks/reinstall-keeps-the-undo", "home-before-repair-" in kept, kept)
 
 
 def stage_source():
@@ -307,6 +326,21 @@ def stage_source():
     used = re.search(r"using (\S+) from the signed list", vm.text())
     check("source/newer-from-the-signed-list", e.get("what") == "unpack" and used and used[1] == base, (e, used and used[0]))
     vm.cut()
+
+    # 그렇게 고른 것(크기를 모른다)을 다 받은 뒤에 끊겼다: 다시 받지도, 네트워크 탓이라며 되풀이하지도 않는다.
+    # 저장소의 것보다 긴 엉뚱한 파일이 있으면(서버의 답은 416) 처음부터 받는다
+    whole_base = open(f"/cache/cdimage.ubuntu.com/ubuntu-base/releases/26.04/release/{base}", "rb").read()
+    picked = f"BASE_FILE={base}\nBASE_SHA256={hashlib.sha256(whole_base).hexdigest()}\nBASE_SIZE=\n"
+    for name, held in (("cut-after-the-download", whole_base), ("longer-than-the-real-one", bytes(MB) + whole_base)):
+        d = disks("source")
+        make_fs(d[0], "pocketop-system", {".pocketop/picked": picked, f".pocketop/{base}": held})
+        net.asked.clear()
+        vm = boot(name, d, initrd=with_source(BASE_FILE=old, BASE_SHA256="0" * 64))
+        e = vm.wait(lambda e: failed(e) or of("install", what="unpack")(e), 600) or {}
+        retried, asked = len(re.findall("install state=retrying", vm.text())), sum(a.endswith(base) for a in net.asked)
+        want = (0, 0) if held is whole_base else (1, 2)
+        check(f"source/{name}", e.get("what") == "unpack" and (retried, asked) == want, (e, retried, asked))
+        vm.cut()
 
     def refused(name, faults, want, **kw):
         net.faults = faults
@@ -628,6 +662,11 @@ def stage_desktop():
     vm = boot("desktop", d, screen="1280x800@60")
     vm.wait(of("install", state="done"), 900)
     vm.sh(session)
+    # 유닛이 스크립트를 부르지도 못했다: 켜기의 답은 0 이지만 앱이 안다. 기다림 없이 헛돌지 않는다
+    vm.sh("mv /run/pocketop/session.conf /run/; systemctl start --no-block pocketop-desktop.service; sleep 12")
+    code, out = vm.sh("systemctl show -P NRestarts pocketop-desktop.service; systemctl stop pocketop-desktop.service; systemctl reset-failed; mv /run/session.conf /run/pocketop/")
+    told = vm.last.get("desktop", {})
+    check("desktop/no-unit-is-told", told.get("error") == "unit" and int(out.split()[0]) < 10, (told, out))
     before = used_mb(vm)
     if start(vm, "first"):
         info("desktop/memory", f"켜기 전 {before}MB, 켠 뒤 {used_mb(vm)}MB, 게스트의 RAM {vm.sh('free -m')[1]}")
@@ -664,6 +703,14 @@ def stage_desktop():
         # 울타리 설정: KWin 에만 걸리고, 어느 프로그램의 환경에도 없다
         code, out = vm.sh("grep -lz '^venus_implicit_fencing=' /proc/[0-9]*/environ 2>/dev/null; echo end")
         check("desktop/fencing-is-in-no-environment", out == "end", out)
+        # 세션이 갑자기 죽는다: 앱에 알리고, 남은 것을 내린 뒤 스스로 다시 뜬다. KWin 이 둘이 되지 않는다
+        vm.events.clear()
+        old = vm.sh("pgrep -x kwin_wayland; kill -KILL $(systemctl show -P MainPID pocketop-desktop.service)")[1]
+        e = vm.wait(of("desktop", state="failed"), 300)
+        check("desktop/dead-session-is-told", e and e.get("error") == "session", e)
+        e = vm.wait(up, 3000)
+        now = vm.sh("pgrep -x kwin_wayland")[1]
+        check("desktop/dead-session-comes-back", e and len(now.split()) == 1 and now != old, (e, old, now))
         vm.sh("systemd-run --user --machine=ubuntu@ konsole || true")
         began = time.time()
         code, out = vm.sh("time systemctl stop pocketop-desktop.service")

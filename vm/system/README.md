@@ -20,7 +20,7 @@ vm/system/test.sh       # QEMU 시험. 단계는 파일 머리에
 
 ## 켤 때마다
 
-1. 디스크 둘을 살핀다. 저널을 되감고, 안 되면 고친다. 홈은 되돌리기 파일 `/var/lib/pocketop/home-before-repair-*.e2undo` 를 남기면서만 고친다. 먼저 메타데이터의 사본에서 고쳐 보고, 그것이 안 되거나 되돌리기를 적을 자리가 모자라면 홈에는 아무것도 쓰지 않고 `disk-unreadable` 로 말한다. `e2fsck -z` 는 자리가 모자라면 고친 것을 되돌리지 못하기 때문이다.
+1. 디스크 둘을 살핀다. 저널을 되감고, 안 되면 고친다. 홈은 되돌리기 파일 `/var/lib/pocketop/home-before-repair-*.e2undo` 를 남기면서만 고친다. 우분투를 아직 풀지 않았을 수 있어 `/.pocketop-repair` 에 적고, 다 깔린 뒤 옮긴다. 먼저 메타데이터의 사본에서 고쳐 보고, 그것이 안 되거나 되돌리기를 적을 자리가 모자라면 홈에는 아무것도 쓰지 않고 `disk-unreadable` 로 말한다. `e2fsck -z` 는 자리가 모자라면 고친 것을 되돌리지 못하기 때문이다.
 2. 우분투가 없으면 깐다.
 3. 우리 것을 `/run` 에 놓고 systemd 로 넘어간다. `pocketop-install.service` 가 데스크탑의 덜 깔린 것을 마저 깐다. 다 깔려 있으면 바로 끝난다.
 4. 데스크탑은 앱이 `systemctl start pocketop-desktop.service` 로 켠다.
@@ -66,10 +66,10 @@ vm/system/test.sh       # QEMU 시험. 단계는 파일 머리에
 | `percent` | 4~7 의 그 걸음에서 |
 | `bytes`, `total` | 2, 4, 6 의 받은 양과 전체 |
 | `download_mb`, `disk_mb` | 처음부터 끝까지 받을 양과 디스크에 차지할 자리. 켜기 전에는 `assets/vm/system.json` 에서 읽는다 |
-| `error`, `detail` | `clock`, `network`, `signature`(해시나 서명이 틀림), `space`, `disk-write`, `packages`. `detail` 은 로그에만 |
+| `error`, `detail` | `clock`, `network`, `signature`(해시나 서명이 틀림. 4 와 6 에서는 `retrying` 으로 온다: 깔지 않고 다시 받아 본다), `space`, `disk-write`, `packages`. `detail` 은 로그에만 |
 
 - `percent` 는 1% 가 바뀔 때마다, `bytes` 는 2 에서 1초마다 온다. 다시 이어지면 relay 가 마지막 것을 바로 한 번 보낸다.
 - 5 와 6 사이에 제어 연결이 한 번 끊긴다: initrd 의 relay 가 내려가고 우분투의 relay 가 뜬다. 가상 머신은 꺼지지 않는다. `done` 뒤에도 스스로 꺼지거나 다시 켜지지 않는다.
 - 멈추기와 다시 하기는 요청이 따로 없다. 멈추려면 언제든 `poweroff`, 다시 하려면 끄고 켠다. 남은 걸음부터 한다. `retrying` 과 `error=clock` 은 켜 둔 채로도 스스로 이어진다.
 
-`desktop`: `state` 가 `starting`, `up`(plasmashell 이 바탕 화면을 불러온 뒤에 KWin 이 새 장을 넘겼다), `failed`, `stopping`, `off`. `failed` 의 `error` 는 `no-picture`(KWin 이 한 장도 그리지 못했다), `no-shell`(화면은 있는데 바탕 화면이 나오지 않는다. plasmashell 을 한 번 다시 띄운 뒤에도 그렇다). `failed` 뒤에도 계속 기다리므로 늦게 `up` 이 올 수 있다. 까닭은 `journalctl -u pocketop-desktop`.
+`desktop`: `state` 가 `starting`, `up`(plasmashell 이 바탕 화면을 불러온 뒤에 KWin 이 새 장을 넘겼다), `failed`, `stopping`, `off`. `failed` 의 `error` 는 `no-picture`(KWin 이 한 장도 그리지 못했다), `no-shell`(화면은 있는데 바탕 화면이 나오지 않는다. plasmashell 을 한 번 다시 띄운 뒤에도 그렇다), `no-screen`(앱의 화면이 2분 안에 이어지지 않았다), `not-installed`(아직 다 깔리지 않았다. 다 깔리면 스스로 뜬다), `session`(본체가 갑자기 끝났다), `unit`(systemd 가 띄우지 못했다). 어느 것이든 뒤에도 기다리거나 2초에서 30초 사이로 늦추며 다시 띄우므로 늦게 `up` 이 올 수 있다. `systemctl start --no-block` 의 답이 0 이어도 뜬 것은 아니다: `up` 이나 `failed` 를 기다린다. 까닭은 `journalctl -u pocketop-desktop`.

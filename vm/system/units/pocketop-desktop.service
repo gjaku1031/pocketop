@@ -2,8 +2,10 @@
 # logind 가 seat0 의 VT 1 에 세션을 열어 주어야 KWin 이 화면과 입력을 받는다.
 [Unit]
 Description=Pocketop: Plasma desktop
-# 앱은 껐다 켜기를 잇달아 할 수 있다. 기본(10초에 다섯 번)이면 systemd 가 말없이 거절한다
-StartLimitIntervalSec=0
+# 앱은 껐다 켜기를 잇달아 할 수 있어 기본(10초에 다섯 번)보다 넉넉히 둔다. 없애지는 않는다: 헛도는 것을 막는 마지막 줄이다.
+# 넘으면 systemd 가 더 띄우지 않고 OnFailure 가 앱에 알린다
+StartLimitIntervalSec=10
+StartLimitBurst=20
 OnFailure=pocketop-desktop-failed.service
 After=systemd-user-sessions.service systemd-logind.service pocketop-relay.service pocketop-zram.service
 Wants=systemd-logind.service pocketop-desktop-ready.service

@@ -17,16 +17,18 @@ shell_up() {
     as_user busctl --user --no-pager --auto-start=no --timeout=20 call org.kde.plasmashell /PlasmaShell \
         org.kde.PlasmaShell evaluateScript s 'print(desktops().length)' 2> /dev/null | grep -q '^s "[1-9]'
 }
+# 본체가 끝났으면 기다릴 것이 없다. 다시 뜨면 systemd 가 ready 를 새로 부른다
+nap() { [ -d "/proc/$main" ] || exit 0; sleep "$1"; }
 # 바탕 화면을 불러올 때까지, 그리고 그것이 그려질 때까지. <초> 안에 불러오지 못하면 1.
 # 새 장은 불러온 뒤의 것으로 센다: 불러오는 동안 넘어간 장은 아직 검다. 답을 듣기 전에 이미 다 그렸으면 새 장이 한참 없을 수 있어 조금만 기다린다
 drawn() {
     local end=$((SECONDS + $1)) loaded
     until shell_up; do
         [ $SECONDS -lt $end ] || return 1
-        sleep 0.5
+        nap 0.5
     done
     loaded=$(flips) end=$((SECONDS + ${POCKETOP_DESKTOP_WAIT:-60} / 6))
-    until [ "$(flips)" -gt "${loaded:-0}" ] || [ $SECONDS -ge $end ]; do sleep 0.2; done
+    until [ "$(flips)" -gt "${loaded:-0}" ] || [ $SECONDS -ge $end ]; do nap 0.2; done
 }
 # 사용자의 systemd 와, startplasma 가 바로 띄워 세션의 scope 에 남은 것까지
 end_session() {
@@ -37,6 +39,8 @@ end_session() {
 
 case ${1:-} in
     prepare)
+        # 기다리는 동안 끄라고 하면 실패가 아니라 끈 것이다
+        trap 'exit 0' TERM
         rm -f $why $asked
         tell state=starting
         if [ ! -e /var/lib/pocketop/desktop ]; then
@@ -55,15 +59,17 @@ case ${1:-} in
         name="Phone files"; ! grep -q '^LANG="\?ko_' /etc/default/locale || name="폰 파일"
         POCKETOP_PHONE_PLACE=$name exec python3 "${0%/*}/pocketop-phone-place.py" ;;
     ready)
+        main=$(systemctl show -P MainPID pocketop-desktop.service)
+        [ "${main:-0}" != 0 ] || exit 0
         # 그 안에 되지 않으면 고쳐 보는 초. 시험만 늘린다(에뮬레이션)
         wait=${POCKETOP_DESKTOP_WAIT:-60} before=$(flips) end=$((SECONDS + ${POCKETOP_DESKTOP_WAIT:-60} * 2)) told=''
         until pgrep -u $user -x kwin_wayland > /dev/null && [ "$(flips)" -gt "${before:-0}" ]; do
             [ -n "$told" ] || [ $SECONDS -lt $end ] || { tell state=failed error=no-picture; told=1; }
-            sleep 0.5
+            nap 0.5
         done
         until as_user busctl --user --no-pager --auto-start=no status org.kde.plasmashell > /dev/null 2>&1; do
             [ -n "$told" ] || [ $SECONDS -lt $end ] || { tell state=failed error=no-shell; told=1; }
-            sleep 0.5
+            nap 0.5
         done
         if ! drawn "$wait"; then
             echo "plasmashell is up but drew no desktop in ${wait}s: restarting it"
