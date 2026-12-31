@@ -21,7 +21,7 @@ final class DesktopOwner implements Runnable {
         Process start() throws Exception;
         /** 띄운 것을 주인이 쥔 뒤에: 받기 시작하는지 지켜보다 {@link #cameUp} 을 부른다 */
         void started(Process p);
-        /** 메인 프로세스에 알린다 ({@code GuiService.DESKTOP_*}) */
+        /** 메인 프로세스에 알린다 ({@code DesktopCodes.DESKTOP_*}) */
         void state(int state);
         /**
          * 데스크탑이 돌기 시작했다·끝났다. 도는 동안 Wi-Fi 의 멀티캐스트를 받게 한다 (ADR-0071): 게스트의 프로그램(Wine 의 메신저 등)이
@@ -100,11 +100,11 @@ final class DesktopOwner implements Runnable {
         try {
             while (awaitWanted()) {
                 if (!port.usable()) {
-                    Log.i(GuiService.TAG, "데스크탑이 깔려 있지 않음: 설치가 끝나면 띄운다");
+                    Log.i(DesktopCodes.TAG, "데스크탑이 깔려 있지 않음: 설치가 끝나면 띄운다");
                     continue;
                 }
                 synchronized (this) { missing = false; }
-                port.state(GuiService.DESKTOP_STARTING);
+                port.state(DesktopCodes.DESKTOP_STARTING);
                 port.sweep();
                 int code = -1;   // 띄우지 못했다
                 try {
@@ -119,11 +119,11 @@ final class DesktopOwner implements Runnable {
                     } finally {
                         port.running(false);
                     }
-                    Log.i(GuiService.TAG, "데스크탑 종료 " + code);
+                    Log.i(DesktopCodes.TAG, "데스크탑 종료 " + code);
                 } catch (InterruptedException e) {
                     throw e;
                 } catch (Exception e) {
-                    Log.e(GuiService.TAG, "데스크탑 실행 실패", e);
+                    Log.e(DesktopCodes.TAG, "데스크탑 실행 실패", e);
                 }
                 ended(code);
             }
@@ -160,11 +160,11 @@ final class DesktopOwner implements Runnable {
             gaveUp = !again;
         }
         if (!again) {
-            Log.w(GuiService.TAG, "데스크탑이 " + DesktopRestarts.WINDOW_MS / 1000 + "초 안에 " + DesktopRestarts.MAX + "번 끝나 다시 띄우지 않음 (files/gui/app.log)");
-            port.state(GuiService.DESKTOP_GAVE_UP);
+            Log.w(DesktopCodes.TAG, "데스크탑이 " + DesktopRestarts.WINDOW_MS / 1000 + "초 안에 " + DesktopRestarts.MAX + "번 끝나 다시 띄우지 않음 (files/gui/app.log)");
+            port.state(DesktopCodes.DESKTOP_GAVE_UP);
             return;
         }
-        port.state(GuiService.DESKTOP_STARTING);
+        port.state(DesktopCodes.DESKTOP_STARTING);
         synchronized (this) {
             long until = System.nanoTime() + relaunchDelayMs * 1_000_000;
             for (long left; !quitting && (left = until - System.nanoTime()) > 0; ) wait(left / 1_000_000 + 1);

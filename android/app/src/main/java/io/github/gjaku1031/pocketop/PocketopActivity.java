@@ -123,7 +123,7 @@ public class PocketopActivity extends Activity implements Session.Ui, MouseContr
             io.github.gjaku1031.pocketop.guest.GuestState g = io.github.gjaku1031.pocketop.guest.GuestState.read();
             st.noUbuntu = !g.installed;
             st.ubuntuInterrupted = g.stage1Interrupted();
-            st.installing = io.github.gjaku1031.pocketop.guest.GuestInstall.get(PocketopActivity.this).running();
+            st.installing = io.github.gjaku1031.pocketop.guest.UbuntuSetup.get(PocketopActivity.this).running();
             st.desktopInstalled = g.desktopUsable();
             st.desktopUp = gui.desktopUp();
             st.gaveUp = gui.desktopGaveUp();
@@ -389,14 +389,14 @@ public class PocketopActivity extends Activity implements Session.Ui, MouseContr
         // 처음이면 설치 가이드, 마쳤는데 권한이 빠졌으면 권한 화면을 위에 띄운다
         if (b == null && !openGuide() && io.github.gjaku1031.pocketop.setup.SetupActivity.shouldOpenOnStart(this))
             startActivity(io.github.gjaku1031.pocketop.setup.SetupActivity.intent(this));
-        io.github.gjaku1031.pocketop.guest.GuestInstall.get(this).setGuestUsers(guestUsers);
+        io.github.gjaku1031.pocketop.guest.UbuntuSetup.get(this).setGuestUsers(guestUsers);
     }
 
     /**
      * 설치 화면의 다시 설치·초기화가 쓰던 rootfs 를 갈아 끼우기 전후: 데스크탑을 내리고(모니터 안내 '우분투 다시 까는 중')
      * 세션의 게스트 프로그램을 멈췄다가 새 rootfs 에서 다시. 데스크탑도 다시 띄운다 (ADR-0031 결정 3)
      */
-    private final io.github.gjaku1031.pocketop.guest.GuestInstall.GuestUsers guestUsers = new io.github.gjaku1031.pocketop.guest.GuestInstall.GuestUsers() {
+    private final io.github.gjaku1031.pocketop.guest.UbuntuSetup.GuestUsers guestUsers = new io.github.gjaku1031.pocketop.guest.UbuntuSetup.GuestUsers() {
         @Override public void stop() {
             holdDesktop(REINSTALL_HOLD);
             session.stopGuest();
@@ -473,7 +473,7 @@ public class PocketopActivity extends Activity implements Session.Ui, MouseContr
         session.detach(this);
         io.github.gjaku1031.pocketop.screen.ScreenFeatures.get(this).detach(this);
         io.github.gjaku1031.pocketop.settings.SettingEffects.of(this).detach(settingScreen);
-        io.github.gjaku1031.pocketop.guest.GuestInstall.get(this).clearGuestUsers(guestUsers);
+        io.github.gjaku1031.pocketop.guest.UbuntuSetup.get(this).clearGuestUsers(guestUsers);
         super.onDestroy();
     }
 

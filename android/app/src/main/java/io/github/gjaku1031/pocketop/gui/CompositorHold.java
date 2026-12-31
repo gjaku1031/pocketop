@@ -45,7 +45,7 @@ public final class CompositorHold {
     public void holdIfRunning() {
         if (held || !port.running()) return;
         held = true;
-        Log.i(GuiService.TAG, "돌고 있는 컴포지터를 세션 서비스가 묶음 (메인 프로세스만 다시 뜸)");
+        Log.i(DesktopCodes.TAG, "돌고 있는 컴포지터를 세션 서비스가 묶음 (메인 프로세스만 다시 뜸)");
         port.bind(this::release);
     }
 

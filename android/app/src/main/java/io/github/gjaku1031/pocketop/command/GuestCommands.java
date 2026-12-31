@@ -8,11 +8,11 @@ import java.io.IOException;
 
 /**
  * 우분투(게스트) 명령: 갱신은 오래 걸리는 명령, 다시 설치(교체)는 예약 + 폰 허용.
- * 실제 일은 {@code guest.GuestInstall} 이 한다 (프로세스에 하나, 한 번에 한 가지). 처음 설치는 여기 없다: 우분투가 없으면
+ * 실제 일은 {@code guest.UbuntuSetup} 이 한다 (프로세스에 하나, 한 번에 한 가지). 처음 설치는 여기 없다: 우분투가 없으면
  * 명령을 부를 게스트도 없다 — 디버그 인텐트 {@code debug guest base} 로 한다.
  */
 public final class GuestCommands {
-    /** 우분투 설치 일꾼. 운영은 guest.GuestInstall */
+    /** 우분투 설치 일꾼. 운영은 guest.UbuntuSetup */
     public interface Port {
         /** @return 한 줄 상태: 우분투 판·게스트 판·데스크탑·도는 일 */
         String status();

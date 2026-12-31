@@ -8,7 +8,10 @@ import java.io.InputStream;
 import java.nio.channels.FileChannel;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
+import java.nio.file.attribute.PosixFilePermissions;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -181,6 +184,44 @@ public final class GuestFiles {
         File f = new File(root, path);
         if (!f.getCanonicalPath().equals(new File(root.getCanonicalFile(), path).getPath())) throw new IOException("링크: " + path);
         return f;
+    }
+
+    /**
+     * 게스트 경로의 폰 쪽 자리. 마지막 두 마디(파일과 그 폴더)의 링크는 우분투의 뿌리에서 따라간다: 설정을 다른 폴더에 두고 잇는 사람이 많다.
+     *
+     * @param root rootfs 최상단
+     * @param path 게스트의 절대 경로
+     * @return 그 파일의 폰 쪽 자리 (없을 수 있다)
+     * @throws IOException 링크를 읽지 못했다
+     */
+    static File linked(File root, String path) throws IOException {
+        File f = new File(root, path);
+        return follow(root, follow(root, f.getParentFile().toPath()).resolve(f.getName())).toFile();
+    }
+
+    private static Path follow(File root, Path p) throws IOException {
+        for (int n = 0; n < 8 && Files.isSymbolicLink(p); n++) {
+            Path to = Files.readSymbolicLink(p);
+            p = to.isAbsolute() ? new File(root, to.toString()).toPath() : p.resolveSibling(to);
+        }
+        return p;
+    }
+
+    /**
+     * 앱의 uid 만 읽는 파일로 쓴다. 폴더가 없으면 만들고, 있던 파일은 한 번에 바꾼다.
+     *
+     * @param file 쓸 파일
+     * @param data 내용
+     * @throws IOException 쓰지 못했다
+     */
+    static void putSecret(File file, byte[] data) throws IOException {
+        File dir = file.getParentFile();
+        if (dir != null) dir.mkdirs();
+        Path tmp = new File(file.getPath() + ".new").toPath();
+        Files.deleteIfExists(tmp);
+        Files.createFile(tmp, PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------")));
+        Files.write(tmp, data);
+        Files.move(tmp, file.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
     }
 
     /**

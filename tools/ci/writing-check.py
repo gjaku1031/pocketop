@@ -116,11 +116,18 @@ def xml_text(el):
     return t.replace("\\'", "'").replace('\\"', '"').replace("\\n", "\n").replace("\\@", "@").replace("\\?", "?")
 
 
+LANGUAGES = (("en", "values"), ("ko", "values-ko"))
+
+
 def from_strings(root):
     """(파일, 줄, 키, 언어, 종류, 글, 허용)"""
     out = []
-    for lang, d in (("en", "values"), ("ko", "values-ko")):
-        rel = f"android/app/src/main/res/{d}/strings.xml"
+    # 두 판이 쓰는 글과, 한쪽 판의 글 (src/avf 는 카드마다 strings_<카드>.xml)
+    files = [(lang, f"android/app/src/main/res/{d}/strings.xml") for lang, d in LANGUAGES]
+    for lang, d in LANGUAGES:
+        for engine in ("hook", "avf"):
+            files += [(lang, os.path.relpath(f, root)) for f in sorted(glob.glob(os.path.join(root, f"android/app/src/{engine}/res/{d}/strings*.xml")))]
+    for lang, rel in files:
         path = os.path.join(root, rel)
         if not os.path.exists(path):
             continue

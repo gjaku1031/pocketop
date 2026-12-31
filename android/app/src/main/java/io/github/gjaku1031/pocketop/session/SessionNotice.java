@@ -1,7 +1,7 @@
 package io.github.gjaku1031.pocketop.session;
 
 import io.github.gjaku1031.pocketop.R;
-import io.github.gjaku1031.pocketop.guest.GuestInstall;
+import io.github.gjaku1031.pocketop.guest.UbuntuSetup;
 import io.github.gjaku1031.pocketop.guest.GuestWork;
 import io.github.gjaku1031.pocketop.text.Texts;
 
@@ -39,8 +39,8 @@ public record SessionNotice(String title, String text, int percent) {
      * @param input 키보드·마우스가 가는 곳. 입력을 셸에서 읽지 않으면 null
      * @return 알림에 쓸 글
      */
-    public static SessionNotice of(GuestInstall g, boolean seen, String input) {
-        GuestInstall.Job j = g.job();
+    public static SessionNotice of(UbuntuSetup g, boolean seen, String input) {
+        UbuntuSetup.Job j = g.job();
         return of(g.running() && j != null, j == null ? null : j.title(), g.step(), g.done(), g.total(), GuestWork.PROCESS.failed(), g.finishedOk(), seen, input);
     }
 }

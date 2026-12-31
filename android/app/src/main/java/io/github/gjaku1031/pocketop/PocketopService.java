@@ -14,7 +14,7 @@ import android.os.PowerManager;
 import android.util.Log;
 
 import io.github.gjaku1031.pocketop.command.PocketopCommands;
-import io.github.gjaku1031.pocketop.guest.GuestInstall;
+import io.github.gjaku1031.pocketop.guest.UbuntuSetup;
 import io.github.gjaku1031.pocketop.guest.GuestWork;
 import io.github.gjaku1031.pocketop.session.KeepAwake;
 import io.github.gjaku1031.pocketop.session.SessionNotice;
@@ -124,7 +124,7 @@ public class PocketopService extends Service {
         io.github.gjaku1031.pocketop.report.AndroidReport.keepLog(app);
         // 앞 프로세스가 하다 죽은 일을 차례로 잇는다. 우분투 일이 먼저다
         new Thread(() -> {
-            GuestInstall.get(app);   // 끊긴 다시 설치나 가져오기가 바꾸다 만 우분투를 먼저 제자리로 돌린다
+            UbuntuSetup.get(app);   // 끊긴 다시 설치나 가져오기가 바꾸다 만 우분투를 먼저 제자리로 돌린다
             PocketopCommands.get(app).resumeCut();
         }, "pocketop-resume-cut").start();
         // 게스트 웹캠: 게스트 /dev/video0 이 붙는 /run/pocketop/camera.sock. 카메라는 게스트가 스트림을 켤 때만 연다
@@ -133,18 +133,18 @@ public class PocketopService extends Service {
         // 윈도우 프로그램을 여는 동안 폰에 '여는 중' (ADR-0071): 게스트의 Wine 감싸개가 /run/pocketop/wine-opening 에 둔다
         io.github.gjaku1031.pocketop.wine.AndroidWineOpenings.of(app).start();
         // 우분투를 까는 동안의 진행을 상시 알림에
-        GuestInstall.get(app).addListener(jobListener);
+        UbuntuSetup.get(app).addListener(jobListener);
         GuestWork.PROCESS.addObserver(workListener);
         workListener.run();   // 이 서비스를 띄운 일은 이미 시작됐을 수 있다 (keepAlive)
         // 켜 둔 우분투 셸도 폰의 시간대를 따르게
-        zoneOff = TimeZoneWatch.on(app, () -> new Thread(io.github.gjaku1031.pocketop.guest.LinuxRuntime::syncTimeZone, "pocketop-timezone").start());
+        zoneOff = TimeZoneWatch.on(app, () -> new Thread(io.github.gjaku1031.pocketop.guest.Guest.get()::syncTimeZone, "pocketop-timezone").start());
     }
 
     /** 받는 바이트마다 불린다: 1초에 한 번만 알림을 고친다 */
     private static final long NOTICE_MS = 1000;
     private final Handler main = new Handler(Looper.getMainLooper());
     private final java.util.concurrent.atomic.AtomicBoolean noticeDue = new java.util.concurrent.atomic.AtomicBoolean();
-    private final GuestInstall.Listener jobListener = () -> { if (noticeDue.compareAndSet(false, true)) main.postDelayed(this::updateNotice, NOTICE_MS); };
+    private final UbuntuSetup.Listener jobListener = () -> { if (noticeDue.compareAndSet(false, true)) main.postDelayed(this::updateNotice, NOTICE_MS); };
     /** 설치나 백업이 시작되고 끝남. 시작할 때 바로 적는다: 알림을 고칠 때(1초 뒤) 보면 곧바로 실패한 일은 이미 끝나 있다 */
     private final Runnable workListener = () -> {
         if (GuestWork.PROCESS.now() != null) seen = false;
@@ -165,7 +165,7 @@ public class PocketopService extends Service {
         if (!now.equals(shown)) getSystemService(NotificationManager.class).notify(NOTICE, build(now));
     }
 
-    private SessionNotice now() { return SessionNotice.of(GuestInstall.get(this), seen, io.github.gjaku1031.pocketop.shellinput.ShellInput.of(this).notice()); }
+    private SessionNotice now() { return SessionNotice.of(UbuntuSetup.get(this), seen, io.github.gjaku1031.pocketop.shellinput.ShellInput.of(this).notice()); }
 
     private Notification build(SessionNotice s) {
         shown = s;
@@ -180,7 +180,7 @@ public class PocketopService extends Service {
                 .setOngoing(true);
         if (s.percent() != SessionNotice.NONE) b.setProgress(100, Math.max(0, s.percent()), s.percent() == SessionNotice.UNKNOWN);
         // Windows 프로그램 준비: 도는 동안은 '나중에'(데스크톱을 바로 연다), 안 됐으면 '다시 시도'
-        GuestInstall g = GuestInstall.get(this);
+        UbuntuSetup g = UbuntuSetup.get(this);
         if (g.wineFinishHolding()) b.addAction(wineAction(ACTION_WINE_LATER, R.string.wine_finish_later));
         else if (g.wineFinishNeeded()) b.addAction(wineAction(ACTION_WINE_RETRY, R.string.wine_finish_retry));
         return b.build();
@@ -194,7 +194,7 @@ public class PocketopService extends Service {
 
     /** 알림 단추를 눌렀다 */
     private void wineButton(String action) {
-        GuestInstall g = GuestInstall.get(this);
+        UbuntuSetup g = UbuntuSetup.get(this);
         if (ACTION_WINE_LATER.equals(action)) {
             if (g.wineFinishLater()) Log.i(TAG, "Windows 프로그램 준비: 알림의 '나중에'");
         } else if (ACTION_WINE_RETRY.equals(action)) {
@@ -273,7 +273,7 @@ public class PocketopService extends Service {
         running = false;
         compositor.release();
         io.github.gjaku1031.pocketop.shellinput.ShellInput.of(this).unwatchNotice(noticeChanged);
-        GuestInstall.get(this).removeListener(jobListener);
+        UbuntuSetup.get(this).removeListener(jobListener);
         GuestWork.PROCESS.removeObserver(workListener);
         main.removeCallbacksAndMessages(null);
         if (zoneOff != null) { zoneOff.run(); zoneOff = null; }

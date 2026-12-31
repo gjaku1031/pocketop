@@ -9,9 +9,9 @@ import android.util.Log;
 import io.github.gjaku1031.pocketop.BuildConfig;
 import io.github.gjaku1031.pocketop.R;
 import io.github.gjaku1031.pocketop.failure.ShownFailure;
-import io.github.gjaku1031.pocketop.guest.GuestInstall;
+import io.github.gjaku1031.pocketop.guest.Guest;
+import io.github.gjaku1031.pocketop.guest.UbuntuSetup;
 import io.github.gjaku1031.pocketop.guest.GuestRun;
-import io.github.gjaku1031.pocketop.guest.LinuxRuntime;
 import io.github.gjaku1031.pocketop.log.LogRedact;
 import io.github.gjaku1031.pocketop.remote.AndroidRemote;
 import io.github.gjaku1031.pocketop.moonlight.MoonlightStream;
@@ -131,8 +131,7 @@ public final class PocketopCommands {
         commands = new Commands(this::fill, new io.github.gjaku1031.pocketop.command.Gate(from -> settings().developer()));
         adb = new io.github.gjaku1031.pocketop.command.Exchange(commands, phone, io.github.gjaku1031.pocketop.command.Entrance.ADB);
         commandSocket = new io.github.gjaku1031.pocketop.command.CommandSocket(
-                new io.github.gjaku1031.pocketop.command.Exchange(commands, phone, io.github.gjaku1031.pocketop.command.Entrance.GUEST),
-                new File(app.getFilesDir(), ".wayland-rt/pocketop.sock"));
+                new io.github.gjaku1031.pocketop.command.Exchange(commands, phone, io.github.gjaku1031.pocketop.command.Entrance.GUEST));
         // 통로 토큰으로 온 첫 줄은 그 서버의 부름이다: 같은 명령 코어와 문(등급·폰 허용), 허용 창의 머리글은 "서버 <Host>에서"
         commandSocket.remote(first -> {
             io.github.gjaku1031.pocketop.remote.RemoteTunnel.Peer peer = remote.peer(first);
@@ -228,11 +227,11 @@ public final class PocketopCommands {
         if (done != null) announceLater(done);
         // 앞 프로세스가 하다 죽은 우분투 일: 설치는 이어서 하고, 백업과 아직 바꾸기 전이던 다시 설치는 안 됐다고 알린다
         if (io.github.gjaku1031.pocketop.backup.LastBackup.interrupted(app)) io.github.gjaku1031.pocketop.backup.AndroidBackupPort.runner(app).interrupted();
-        String cut = GuestInstall.get(app).resume();
+        String cut = UbuntuSetup.get(app).resume();
         if (cut != null) announceLater(cut);
-        String home = GuestInstall.get(app).keptHome();
+        String home = UbuntuSetup.get(app).keptHome();
         if (home != null) announceLater(cut == null ? home : cut + "\n" + home);
-        GuestInstall.get(app).checksAfterStart();   // 앱을 올렸으면 깔린 우분투를 이 판에 맞춘다
+        UbuntuSetup.get(app).checksAfterStart();   // 앱을 올렸으면 깔린 우분투를 이 판에 맞춘다
         // 옛 판이 우분투의 Claude Code 설정에 넣은 MCP 서버 항목을 치운다 (ADR-0070: MCP 를 없앰). 앱이 쓴 꼴 그대로인 것만
         io.github.gjaku1031.pocketop.guest.OldMcpEntries.sweep(app);
     }
@@ -358,7 +357,7 @@ public final class PocketopCommands {
 
     /** pocketop_status 의 글 */
     private String status() {
-        String ubuntu = GuestInstall.get(app).debug("status");
+        String ubuntu = UbuntuSetup.get(app).debug("status");
         io.github.gjaku1031.pocketop.pacesetter.DebugFlags flags = io.github.gjaku1031.pocketop.pacesetter.DebugFlags.of(app);
         flags.refresh();   // 상주에게 묻는 것은 막히므로 메인 스레드에 가기 전에
         return onMainText(() -> {
@@ -418,7 +417,7 @@ public final class PocketopCommands {
     // ================= 파일로 주고받는 설정 =================
     private final class FilePort implements FileCommands.Port {
         @Override public byte[] read(String guestPath, int max) throws IOException {
-            android.net.Uri from = PhoneStorage.readable(app, GuestPath.hostFile(guestPath));
+            android.net.Uri from = GuestPath.readable(app, guestPath);
             if (from == null) throw new ShownFailure(Texts.get(R.string.pocketop_file_missing, guestPath));
             java.io.ByteArrayOutputStream all = new java.io.ByteArrayOutputStream();
             try (java.io.InputStream in = app.getContentResolver().openInputStream(from)) {
@@ -434,6 +433,7 @@ public final class PocketopCommands {
 
         @Override public void write(String guestPath, byte[] data) throws IOException {
             File f = GuestPath.hostFile(guestPath);
+            if (f == null) { Guest.get().write(GuestPath.guest(Guest.HOME, guestPath), data); return; }
             PhoneStorage.checkWrite(app, f);
             File dir = f.getParentFile();
             if (dir != null && !dir.isDirectory() && !dir.mkdirs()) throw new ShownFailure(Texts.get(R.string.pocketop_folder_failed, guestPath));
@@ -576,25 +576,25 @@ public final class PocketopCommands {
     };
 
     private final class GuestPort implements GuestCommands.Port {
-        private GuestInstall gi() { return GuestInstall.get(app); }
+        private UbuntuSetup gi() { return UbuntuSetup.get(app); }
 
         @Override public String status() { return gi().debug("status"); }
 
-        private GuestRun start(GuestInstall.Job j, boolean keepHome) {
+        private GuestRun start(UbuntuSetup.Job j, boolean keepHome) {
             GuestRun run = gi().begin(j, keepHome);
             return run != null ? run : GuestRun.refused(() -> Texts.get(R.string.ubuntu_busy, status()));
         }
 
-        private GuestRun start(GuestInstall.Job j) {
-            return LinuxRuntime.available() ? start(j, false) : GuestRun.refused(() -> Texts.get(R.string.install_need_ubuntu));
+        private GuestRun start(UbuntuSetup.Job j) {
+            return Guest.get().available() ? start(j, false) : GuestRun.refused(() -> Texts.get(R.string.install_need_ubuntu));
         }
 
-        @Override public GuestRun startRefresh() { return start(GuestInstall.Job.REFRESH); }
-        @Override public GuestRun startDesktop() { return start(GuestInstall.Job.DESKTOP); }
-        @Override public GuestRun startDesktopRemove() { return start(GuestInstall.Job.DESKTOP_REMOVE); }
+        @Override public GuestRun startRefresh() { return start(UbuntuSetup.Job.REFRESH); }
+        @Override public GuestRun startDesktop() { return start(UbuntuSetup.Job.DESKTOP); }
+        @Override public GuestRun startDesktopRemove() { return start(UbuntuSetup.Job.DESKTOP_REMOVE); }
         @Override public GuestRun startWineFinish() {
             String why = gi().wineFinishRetry();
-            return why == null ? gi().lastRun(GuestInstall.Job.WINE_FINISH) : GuestRun.refused(() -> why);
+            return why == null ? gi().lastRun(UbuntuSetup.Job.WINE_FINISH) : GuestRun.refused(() -> why);
         }
         @Override public String videoDecode() { return gi().videoDecode(); }
         @Override public boolean wineLater() { return gi().wineFinishLater(); }
@@ -603,18 +603,18 @@ public final class PocketopCommands {
         @Override public String busy() {
             return io.github.gjaku1031.pocketop.guest.GuestWork.PROCESS.now();
         }
-        @Override public boolean installed() { return LinuxRuntime.available(); }
+        @Override public boolean installed() { return Guest.get().available(); }
         @Override public boolean replaces() { return gi().replaces(); }
         @Override public boolean stopReplace() { return gi().cancelReplace(); }
         @Override public boolean hasDesktop() { return io.github.gjaku1031.pocketop.guest.GuestState.read().desktopUsable(); }
         @Override public boolean desktopRemovable() { return io.github.gjaku1031.pocketop.guest.GuestState.read().desktopRemovable; }
-        @Override public String size() { return io.github.gjaku1031.pocketop.guest.GuestSize.measure(LinuxRuntime.root(), gi().freeBytes()).text(); }
+        @Override public String size() { return gi().size().text(); }
         @Override public String step() { return gi().progress(); }
 
         @Override public GuestRun startReplace(boolean keepHome) {
             // 쓰던 rootfs 를 갈아 끼우기 전에 게스트 프로그램(데스크탑·로컬 셸)을 멈추는 것은 화면이 단 GuestUsers 다
             if (onMain(() -> !phoneScreen.open())) return GuestRun.refused(() -> Texts.get(R.string.backup_needs_screen));   // 우분투 교체도 데스크탑을 끄는 길이 화면에 있다 (백업과 같은 글)
-            return start(GuestInstall.Job.BASE, keepHome);
+            return start(UbuntuSetup.Job.BASE, keepHome);
         }
     }
 

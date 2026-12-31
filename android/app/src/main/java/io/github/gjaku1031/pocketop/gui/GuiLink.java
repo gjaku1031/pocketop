@@ -92,16 +92,16 @@ final class GuiLink<S> {
             surface = null;
             if (onRestarted != null) onRestarted.run();
         }
-        to.text(GuiService.T_AUDIO, audio);
+        to.text(DesktopCodes.T_AUDIO, audio);
         // Surface 보다 먼저: 데스크탑이 뜰 때 이 배열을 들고 뜬다
-        if (keyboardLayout != null) to.text(GuiService.T_KEYBOARD_LAYOUT, keyboardLayout);
-        if (!desktopWanted) to.ints(GuiService.T_DESKTOP, 0, 0, false);
+        if (keyboardLayout != null) to.text(DesktopCodes.T_KEYBOARD_LAYOUT, keyboardLayout);
+        if (!desktopWanted) to.ints(DesktopCodes.T_DESKTOP, 0, 0, false);
         // Surface 가 먼저: 동기라 이것이 돌아오면 컴포지터가 떠 있다 (박자 원시 기록은 떠 있어야 받는다)
         if (surface != null) surfaceSent = to.surface(surface, w, h, wantedHz, activeHz);
-        if (pace != null) to.text(GuiService.T_PACE, pace);
-        if (pacesetterMonitor != null) to.ints(GuiService.T_PACESETTER, pacesetterMonitor ? 1 : 0, 0, true);
+        if (pace != null) to.text(DesktopCodes.T_PACE, pace);
+        if (pacesetterMonitor != null) to.ints(DesktopCodes.T_PACESETTER, pacesetterMonitor ? 1 : 0, 0, true);
         // 새로 뜬 컴포지터의 클립보드는 비어 있다: 마지막 글을 다시 넣는다 (컴포지터가 아직 안 떴으면 GuiService 가 뜰 때 넣는다)
-        if (clipboard != null) to.text(GuiService.T_CLIPBOARD, clipboard);
+        if (clipboard != null) to.text(DesktopCodes.T_CLIPBOARD, clipboard);
         flush();
     }
 
@@ -129,16 +129,16 @@ final class GuiLink<S> {
     void clearSurface() {
         surface = null;
         surfaceSent = false;
-        if (wire != null) wire.ints(GuiService.T_CLEAR, 0, 0, false);
+        if (wire != null) wire.ints(DesktopCodes.T_CLEAR, 0, 0, false);
     }
 
     /** 설치 일이 끝났다. 연결이 없으면 버린다: 새 연결은 Surface 를 받을 때 깔렸는지 스스로 본다 */
-    void desktopInstalled() { if (wire != null) wire.ints(GuiService.T_INSTALLED, 0, 0, true); }
+    void desktopInstalled() { if (wire != null) wire.ints(DesktopCodes.T_INSTALLED, 0, 0, true); }
 
     /** 기준 화면이 모니터로 걸렸는지. 연결될 때마다 다시 보낸다: 컴포지터 프로세스가 새로 뜨면 0 에서 시작한다 */
     void pacesetter(boolean monitor) {
         pacesetterMonitor = monitor;
-        if (wire != null) wire.ints(GuiService.T_PACESETTER, monitor ? 1 : 0, 0, true);
+        if (wire != null) wire.ints(DesktopCodes.T_PACESETTER, monitor ? 1 : 0, 0, true);
     }
 
     /**
@@ -148,7 +148,7 @@ final class GuiLink<S> {
      */
     boolean clipboard(String text) {
         clipboard = text;
-        return wire != null && wire.text(GuiService.T_CLIPBOARD, text);
+        return wire != null && wire.text(DesktopCodes.T_CLIPBOARD, text);
     }
 
     /** 데스크탑에서 복사한 글: 데스크탑이 이미 가졌으니 보내지 않고, 다시 연결될 때 넣을 글만 바꾼다 */
@@ -158,19 +158,19 @@ final class GuiLink<S> {
     void keyboardLayout(String xkb) {
         if (xkb.equals(keyboardLayout)) return;
         keyboardLayout = xkb;
-        if (wire != null) wire.text(GuiService.T_KEYBOARD_LAYOUT, xkb);
+        if (wire != null) wire.text(DesktopCodes.T_KEYBOARD_LAYOUT, xkb);
     }
 
     /** 데스크탑을 바라나. 동기: 뒤따르는 Surface 가 앞질러 데스크탑을 띄우지 않게 */
     void desktopWanted(boolean on) {
         if (on == desktopWanted) return;
         desktopWanted = on;
-        if (wire != null) wire.ints(GuiService.T_DESKTOP, on ? 1 : 0, 0, false);
+        if (wire != null) wire.ints(DesktopCodes.T_DESKTOP, on ? 1 : 0, 0, false);
     }
 
     void audio(String target) {
         audio = target;
-        if (wire != null) wire.text(GuiService.T_AUDIO, target);
+        if (wire != null) wire.text(DesktopCodes.T_AUDIO, target);
     }
 
     /**
@@ -181,15 +181,15 @@ final class GuiLink<S> {
      * @param raw pulseaudio 날값 (100% = {@code VolumeSync.NORM})
      */
     void guestVolume(int raw) {
-        if (wire != null) wire.ints(GuiService.T_GUEST_VOLUME, raw, 0, true);
+        if (wire != null) wire.ints(DesktopCodes.T_GUEST_VOLUME, raw, 0, true);
     }
 
     /** 키·마우스: 연결이 없으면 버린다. 보냈으면 true */
     boolean input(int code, int a, int b) {
         boolean sent = wire != null && wire.ints(code, a, b, true);
-        boolean phone = code == GuiService.T_PHONE_DOWN || code == GuiService.T_PHONE_UP || code == GuiService.T_PHONE_MOVE;
-        if (phone || code == GuiService.T_MOVE) {
-            pointerOn = !sent || !surfaceSent ? 0 : phone ? GuiService.T_PHONE_MOVE : GuiService.T_MOVE;
+        boolean phone = code == DesktopCodes.T_PHONE_DOWN || code == DesktopCodes.T_PHONE_UP || code == DesktopCodes.T_PHONE_MOVE;
+        if (phone || code == DesktopCodes.T_MOVE) {
+            pointerOn = !sent || !surfaceSent ? 0 : phone ? DesktopCodes.T_PHONE_MOVE : DesktopCodes.T_MOVE;
             pointerX = a;
             pointerY = b;
         }
@@ -198,7 +198,7 @@ final class GuiLink<S> {
 
     /** 컴포지터의 포인터가 그 출력(phone = 폰 출력)의 그 자리에 있다고 안다. 버튼과 휠은 자리 없이 가서 컴포지터가 아는 자리에 들어간다 */
     boolean pointerAt(boolean phone, int x, int y) {
-        return pointerOn == (phone ? GuiService.T_PHONE_MOVE : GuiService.T_MOVE) && pointerX == x && pointerY == y;
+        return pointerOn == (phone ? DesktopCodes.T_PHONE_MOVE : DesktopCodes.T_MOVE) && pointerX == x && pointerY == y;
     }
 
     /** 한글 글자: 입력과 같이 연결이 없으면 버린다 */
@@ -239,13 +239,13 @@ final class GuiLink<S> {
         if (PaceSetting.Raw.is(t)) {
             PaceSetting.Raw r = PaceSetting.Raw.parse(t);
             if (r == null) return "모르는 값: " + t + " (raw [초 1~" + PaceSetting.Raw.MAX_SECONDS + "] [기다림초 0~" + PaceSetting.Raw.MAX_WAIT + "])";
-            boolean sent = once(new Once(GuiService.T_PACE, r.toString(), true));
+            boolean sent = once(new Once(DesktopCodes.T_PACE, r.toString(), true));
             return (sent ? "보냄: " : wire == null ? "연결되면 보냄: " : "모니터 Surface 가 생기면 보냄 (데스크탑을 띄우면): ") + r;
         }
         PaceSetting p = PaceSetting.parse(t);
         if (p == null) return "모르는 값: " + t + " (off | on [오프셋us] | commit [오프셋us] | raw [초] [기다림초])";
         pace = p.toString();
-        if (wire != null && wire.text(GuiService.T_PACE, pace)) return "보냄: " + pace;
+        if (wire != null && wire.text(DesktopCodes.T_PACE, pace)) return "보냄: " + pace;
         // 설정은 :wayland 프로세스가 저장한다: 연결해서 넘긴다 (데스크탑이 떠 있지 않아도 저장돼 뜰 때 적용된다)
         if (wire == null) bind.run();
         return "연결되면 보냄: " + pace;
@@ -255,11 +255,11 @@ final class GuiLink<S> {
      * 컴포지터 프로세스를 새로 띄우려고 끝낸다. 길은 그대로 둔다: 프로세스가 내려가면 {@link #disconnected}, 안드로이드가 다시 띄우면
      * {@link #connected} 가 원하는 상태를 다시 보낸다. 보냈으면 true (연결이 없거나 이미 죽었으면 false)
      */
-    boolean restart() { return wire != null && wire.ints(GuiService.T_QUIT, 0, 0, true); }
+    boolean restart() { return wire != null && wire.ints(DesktopCodes.T_QUIT, 0, 0, true); }
 
     /** 데스크탑과 컴포지터 프로세스를 끝낸다. 줄 선 일회성 명령은 버린다 (끝낸 프로세스를 다시 띄우지 않게) */
     void quit() {
-        if (wire != null) wire.ints(GuiService.T_QUIT, 0, 0, true);
+        if (wire != null) wire.ints(DesktopCodes.T_QUIT, 0, 0, true);
         once.clear();
         wire = null;
     }

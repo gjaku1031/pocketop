@@ -48,7 +48,7 @@ public class GuiClient implements GuiCommands {
      */
     private final Binder cursorWatcher = new Binder() {
         @Override protected boolean onTransact(int code, Parcel data, Parcel reply, int flags) {
-            if (code == GuiService.T_GUEST_CLIPBOARD) {
+            if (code == DesktopCodes.T_GUEST_CLIPBOARD) {
                 byte[] utf8 = data.createByteArray();
                 if (utf8 == null) return true;
                 String text = new String(utf8, java.nio.charset.StandardCharsets.UTF_8);
@@ -59,22 +59,22 @@ public class GuiClient implements GuiCommands {
                 });
                 return true;
             }
-            if (code == GuiService.T_BROWSER_SHOWN) {
+            if (code == DesktopCodes.T_BROWSER_SHOWN) {
                 boolean ok = data.readInt() != 0;
                 main.post(() -> browserShown(ok));
                 return true;
             }
-            if (code == GuiService.T_DESKTOP_STATE) {
+            if (code == DesktopCodes.T_DESKTOP_STATE) {
                 int st = data.readInt();
                 main.post(() -> desktopState(st));
                 return true;
             }
-            if (code == GuiService.T_PHONE_STATE) {
+            if (code == DesktopCodes.T_PHONE_STATE) {
                 int st = data.readInt();
                 main.post(() -> phoneState(st));
                 return true;
             }
-            if (code != GuiService.T_GUEST_CURSOR) return false;
+            if (code != DesktopCodes.T_GUEST_CURSOR) return false;
             int[] snap = data.createIntArray();
             GuestCursor g = snap == null ? null : GuestCursor.parse(snap, snap.length);
             main.post(() -> setCursor(g));
@@ -100,7 +100,7 @@ public class GuiClient implements GuiCommands {
             link.disconnected();
             wire = null;
             Log.w(TAG, "서비스 끊김");
-            phoneState(GuiService.PHONE_ABSENT);
+            phoneState(DesktopCodes.PHONE_ABSENT);
             micGone();
             setCursor(null);   // 죽은 컴포지터의 그림을 쥐고 있지 않는다: 다시 뜬 데스크탑이 정할 때까지 Pocketop 화살표
             browserUp = false;
@@ -186,9 +186,9 @@ public class GuiClient implements GuiCommands {
     /** 폰 출력의 크기 "너비 높이". 이 프로세스에서 켠 적 없으면 null: 아무것도 보내지 않는다 */
     private String phoneSpec;
     private Surface phoneSurface;
-    private int phoneState = GuiService.PHONE_ABSENT;
+    private int phoneState = DesktopCodes.PHONE_ABSENT;
 
-    /** @return 폰 출력의 상태 ({@code GuiService.PHONE_*}) */
+    /** @return 폰 출력의 상태 ({@code DesktopCodes.PHONE_*}) */
     public int phoneState() { return phoneState; }
 
     private void phoneState(int st) {
@@ -229,7 +229,7 @@ public class GuiClient implements GuiCommands {
      * @return 보냈으면 true
      */
     public boolean phoneTouch(int action, int x, int y) {
-        return link.input(action == 0 ? GuiService.T_PHONE_DOWN : action == 1 ? GuiService.T_PHONE_UP : GuiService.T_PHONE_MOVE, x, y);
+        return link.input(action == 0 ? DesktopCodes.T_PHONE_DOWN : action == 1 ? DesktopCodes.T_PHONE_UP : DesktopCodes.T_PHONE_MOVE, x, y);
     }
 
     /** @return 데스크탑이 떠서 받고 있나 (컴포지터가 알림) */
@@ -292,11 +292,11 @@ public class GuiClient implements GuiCommands {
     }
 
     private void desktopState(int st) {
-        Log.i(TAG, "데스크탑 상태 " + (st == GuiService.DESKTOP_UP ? "뜸" : st == GuiService.DESKTOP_GAVE_UP ? "그만 띄움 (잇달아 끝남)" : "띄우는 중"));
-        if (st == GuiService.DESKTOP_STARTING) { starting(); return; }
-        if (st == GuiService.DESKTOP_UP) desktop.cameUp(); else desktop.stopped();
+        Log.i(TAG, "데스크탑 상태 " + (st == DesktopCodes.DESKTOP_UP ? "뜸" : st == DesktopCodes.DESKTOP_GAVE_UP ? "그만 띄움 (잇달아 끝남)" : "띄우는 중"));
+        if (st == DesktopCodes.DESKTOP_STARTING) { starting(); return; }
+        if (st == DesktopCodes.DESKTOP_UP) desktop.cameUp(); else desktop.stopped();
         desktopChanged();
-        if (st == GuiService.DESKTOP_UP && phoneOutput != null) phoneOutput.desktopUp();
+        if (st == DesktopCodes.DESKTOP_UP && phoneOutput != null) phoneOutput.desktopUp();
     }
 
     /**
@@ -318,7 +318,7 @@ public class GuiClient implements GuiCommands {
      * @param y 모니터 세로 픽셀
      * @return 보냈으면 true
      */
-    public boolean move(int x, int y) { return link.input(GuiService.T_MOVE, x, y); }
+    public boolean move(int x, int y) { return link.input(DesktopCodes.T_MOVE, x, y); }
 
     /**
      * 데스크탑의 포인터가 이미 그 자리에 있는지. 버튼과 휠({@link #button}·{@link #axis})에는 자리가 없어 포인터가 있는 곳에 들어간다:
@@ -337,7 +337,7 @@ public class GuiClient implements GuiCommands {
      * @param down 누르면 true, 떼면 false
      * @return 보냈으면 true
      */
-    public boolean button(int btn, boolean down) { return link.input(GuiService.T_BUTTON, btn, down ? 1 : 0); }
+    public boolean button(int btn, boolean down) { return link.input(DesktopCodes.T_BUTTON, btn, down ? 1 : 0); }
     /**
      * 휠을 굴린다. 연결이 없으면 버린다.
      *
@@ -345,14 +345,14 @@ public class GuiClient implements GuiCommands {
      * @param h120 가로 굴림 (value120 단위, 양수 = 오른쪽)
      * @return 보냈으면 true
      */
-    public boolean axis(int v120, int h120) { return link.input(GuiService.T_AXIS, v120, h120); }
+    public boolean axis(int v120, int h120) { return link.input(DesktopCodes.T_AXIS, v120, h120); }
     /**
      * 키를 누르거나 뗀다. 연결이 없으면 버린다.
      * @param evdev 리눅스 evdev 키 번호
      * @param down  누르면 true, 떼면 false
      * @return 보냈으면 true
      */
-    public boolean key(int evdev, boolean down) { return link.input(GuiService.T_KEY, evdev, down ? 1 : 0); }
+    public boolean key(int evdev, boolean down) { return link.input(DesktopCodes.T_KEY, evdev, down ? 1 : 0); }
 
     /**
      * 데스크탑 클립보드에 넣는다. 연결될 때마다 다시 넣는다. 이것 때문에 컴포지터 프로세스를 띄우지는 않는다.
@@ -384,7 +384,7 @@ public class GuiClient implements GuiCommands {
     public void pacesetterMonitor(boolean on) { link.pacesetter(on); }
 
     /** 디버그: 게스트 명령 (결과는 :wayland 프로세스의 files/gui/cmd.log). 연결 전이면 연결되면 보낸다. 바로 보냈으면 true */
-    @Override public boolean cmd(String c) { return link.once(GuiService.T_CMD, c); }
+    @Override public boolean cmd(String c) { return link.once(DesktopCodes.T_CMD, c); }
 
     /** 브라우저를 한 번이라도 앞으로 가져왔다 (이 컴포지터 연결에서). 아니면 다음 요청 동안 "띄우는 중" */
     private boolean browserUp;
@@ -401,7 +401,7 @@ public class GuiClient implements GuiCommands {
      */
     public void showBrowser(String url) {
         if (!browserUp) browserStarting = true;
-        link.once(GuiService.T_OPEN, url == null ? "" : url);
+        link.once(DesktopCodes.T_OPEN, url == null ? "" : url);
     }
 
     /** @return 데스크탑·브라우저를 띄우는 중인가 (모니터가 데스크탑 위에 안내를 덮는다) */
@@ -422,22 +422,22 @@ public class GuiClient implements GuiCommands {
      *
      * @param text 확정된 글자 (null·빈 글은 보내지 않는다)
      */
-    public void commit(String text) { if (text != null && !text.isEmpty()) link.text(GuiService.T_COMMIT, text); }
+    public void commit(String text) { if (text != null && !text.isEmpty()) link.text(DesktopCodes.T_COMMIT, text); }
     /**
      * 한글: 조합 중인 글자를 데스크탑에 보인다.
      *
      * @param text 조합 중인 글자 (빈 글·null = 조합 끝)
      */
-    public void preedit(String text) { link.text(GuiService.T_PREEDIT, text == null ? "" : text); }
+    public void preedit(String text) { link.text(DesktopCodes.T_PREEDIT, text == null ? "" : text); }
 
     /** 앱 메뉴의 검색칸이 포커스를 받을 때까지 뒤의 글자를 쥐게 한다 (pocketop-ime 의 'F', F-171) */
-    public void awaitField() { link.text(GuiService.T_AWAIT_FIELD, ""); }
+    public void awaitField() { link.text(DesktopCodes.T_AWAIT_FIELD, ""); }
 
     /** 데스크탑과 컴포지터 프로세스를 끝낸다 */
     public void quit() {
         link.quit();
         wire = null;
-        phoneState(GuiService.PHONE_ABSENT);
+        phoneState(DesktopCodes.PHONE_ABSENT);
         micGone();
         setCursor(null);
         browserUp = false;
@@ -457,7 +457,7 @@ public class GuiClient implements GuiCommands {
             Parcel d = Parcel.obtain();
             try {
                 d.writeStrongBinder(to);
-                b.transact(GuiService.T_CURSOR_WATCH, d, null, IBinder.FLAG_ONEWAY);
+                b.transact(DesktopCodes.T_CURSOR_WATCH, d, null, IBinder.FLAG_ONEWAY);
             } catch (Exception e) {
                 Log.w(TAG, "watchCursor", e);
             } finally { d.recycle(); }
@@ -469,7 +469,7 @@ public class GuiClient implements GuiCommands {
                 d.writeInt(1);
                 s.writeToParcel(d, 0);
                 d.writeInt(w); d.writeInt(h); d.writeFloat(wantedHz); d.writeFloat(activeHz);
-                return b.transact(GuiService.T_SURFACE, d, null, 0);
+                return b.transact(DesktopCodes.T_SURFACE, d, null, 0);
             } catch (Exception e) {
                 Log.w(TAG, "setSurface", e);
                 return false;
@@ -481,7 +481,7 @@ public class GuiClient implements GuiCommands {
             Parcel d = Parcel.obtain();
             try {
                 d.writeString(spec);
-                b.transact(GuiService.T_PHONE_OUTPUT, d, null, 0);
+                b.transact(DesktopCodes.T_PHONE_OUTPUT, d, null, 0);
             } catch (Exception e) {
                 Log.w(TAG, "phoneSize", e);
             } finally { d.recycle(); }
@@ -493,7 +493,7 @@ public class GuiClient implements GuiCommands {
             try {
                 d.writeInt(s != null ? 1 : 0);
                 if (s != null) s.writeToParcel(d, 0);
-                b.transact(GuiService.T_PHONE_SURFACE, d, null, 0);
+                b.transact(DesktopCodes.T_PHONE_SURFACE, d, null, 0);
             } catch (Exception e) {
                 Log.w(TAG, "phoneSurface", e);
             } finally { d.recycle(); }
@@ -504,7 +504,7 @@ public class GuiClient implements GuiCommands {
             try {
                 d.writeFloat(activeHz);
                 // 동기: oneway 로 보내면 뒤따르는 동기 T_SURFACE 가 앞질러, 늦게 닿은 옛 주사율이 새 값을 덮을 수 있다
-                return b.transact(GuiService.T_REFRESH, d, null, 0);
+                return b.transact(DesktopCodes.T_REFRESH, d, null, 0);
             } catch (Exception e) {
                 Log.w(TAG, "monitorRefresh", e);
                 return false;

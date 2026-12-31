@@ -5,7 +5,6 @@ import io.github.gjaku1031.pocketop.failure.ShownFailure;
 import io.github.gjaku1031.pocketop.text.GuestLanguage;
 import io.github.gjaku1031.pocketop.text.Texts;
 
-import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
@@ -34,11 +33,8 @@ public final class GuestAppImages {
         String[] all = new String[args.length + 1];
         all[0] = SCRIPT;
         System.arraycopy(args, 0, all, 1, args.length);
-        ProcessBuilder pb = LinuxRuntime.process("/usr/bin/python3", all);
-        pb.environment().put("XDG_RUNTIME_DIR", "/run/pocketop");
-        pb.environment().remove(GuestLanguage.VARIABLE);   // ask 가 띄우는 창과 그 프로그램은 데스크탑의 언어를 따른다
-        pb.redirectInput(new File("/dev/null")).redirectError(new File("/dev/null"));
-        Process p = pb.start();
+        Process p = Guest.get().start(new GuestCommand("/usr/bin/python3", all).noInput().dropError().env("XDG_RUNTIME_DIR", Guest.RUN)
+                .without(GuestLanguage.VARIABLE));   // ask 가 띄우는 창과 그 프로그램은 데스크탑의 언어를 따른다
         String text;
         try (InputStream in = p.getInputStream()) { text = new String(GuestFiles.readAll(in), StandardCharsets.UTF_8).trim(); }
         int code = p.waitFor();

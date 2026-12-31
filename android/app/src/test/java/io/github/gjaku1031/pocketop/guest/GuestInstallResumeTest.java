@@ -10,7 +10,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import android.content.Context;
 import android.content.ContextWrapper;
 
-import io.github.gjaku1031.pocketop.guest.GuestInstall.Job;
+import io.github.gjaku1031.pocketop.guest.UbuntuSetup.Job;
 import io.github.gjaku1031.pocketop.setup.UbuntuStep;
 import io.github.gjaku1031.pocketop.text.Texts;
 

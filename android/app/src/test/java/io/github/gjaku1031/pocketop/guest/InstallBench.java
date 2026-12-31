@@ -5,7 +5,7 @@ import android.content.ContextWrapper;
 import android.content.SharedPreferences;
 
 import io.github.gjaku1031.pocketop.BuildConfig;
-import io.github.gjaku1031.pocketop.guest.GuestInstall.Job;
+import io.github.gjaku1031.pocketop.guest.UbuntuSetup.Job;
 
 import java.io.ByteArrayInputStream;
 import java.io.File;
@@ -83,7 +83,7 @@ final class InstallBench implements InstallPort, GuestInstall.DesktopGate {
         driver(GuestManifest.TURNIP.name);
         dpkg();
         wineDone();
-        LinuxRuntime.init(app);
+        Guest.use(new HookGuest(app));
         GuestInstall.desktopGate(this);
         restart();
     }
@@ -106,7 +106,9 @@ final class InstallBench implements InstallPort, GuestInstall.DesktopGate {
             @Override public void open(Job why) { }
             @Override public void deferToDesktop() { }
         });
-        LinuxRuntime.init(new ContextWrapper(null));   // 앱 Context 가 없는 처음 상태로
+        // 우분투가 없는 처음 상태로
+        LinuxRuntime.init(new ContextWrapper(null));
+        Guest.use(new NoGuest());
     }
 
     private String jobNow() {

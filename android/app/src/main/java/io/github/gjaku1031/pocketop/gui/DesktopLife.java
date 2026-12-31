@@ -2,7 +2,7 @@ package io.github.gjaku1031.pocketop.gui;
 
 /**
  * 메인 프로세스가 아는 데스크탑의 지금: 떴는지, 띄운 지 얼마인지, 그만뒀는지, 스스로 끝났는지.
- * 컴포지터가 알리는 상태({@code GuiService.DESKTOP_*})와 이쪽에서 한 일(끄기, Surface 넘기기)을 받아 {@link GuiClient} 가 모니터 안내에 준다.
+ * 컴포지터가 알리는 상태({@code DesktopCodes.DESKTOP_*})와 이쪽에서 한 일(끄기, Surface 넘기기)을 받아 {@link GuiClient} 가 모니터 안내에 준다.
  * <p>
  * 스스로 끝났는지는 여기서만 안다: 떠 있던 데스크탑이 끄기({@link #quit}) 없이 '띄우는 중' 이나 '그만둠' 이 되면 죽은 것이다.
  * 컴포지터 프로세스째 죽어도 같다 (그쪽의 기억은 함께 사라진다). 시각은 부르는 쪽이 준다 (단위 시험)

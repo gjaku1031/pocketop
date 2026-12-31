@@ -57,13 +57,14 @@ class PhoneBindTest {
                 String name = p.getFileName().toString();
                 int n = 0;
                 for (String line : Files.readAllLines(p)) {
-                    if (line.matches(".*\\bbindPhoneFiles\\(.*;.*")) n++;
+                    // LinuxRuntime 의 bindPhoneFiles 는 showPhoneFiles 를 받은 것에만 부른다
+                    if (line.contains(".showPhoneFiles()") || !name.equals("LinuxRuntime.java") && line.contains("bindPhoneFiles(")) n++;
                     if (line.contains("PhoneBind.add(")) assertEquals("LinuxRuntime.java", name, "묶기는 bindPhoneFiles 로만");
                     assertFalse(line.contains(":/sdcard\"") , name + ": 폰 폴더를 직접 묶지 않는다");
                 }
                 if (n > 0) found.put(name, n);
             }
         }
-        assertEquals(Map.of("LinuxRuntime.java", 1, "GuiService.java", 1, "AndroidFavouritePort.java", 1), found);
+        assertEquals(Map.of("GhosttyBackend.java", 1, "GuiService.java", 1, "AndroidFavouritePort.java", 1), found);
     }
 }
