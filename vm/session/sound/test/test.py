@@ -5,6 +5,7 @@ import json
 import os
 import re
 import select
+import signal
 import socket
 import subprocess
 import sys
@@ -410,7 +411,7 @@ def test_mic_again():
         got = c.recv(1)
     except OSError as e:
         got = e
-    check("데몬이 죽으면 앱이 읽는 쪽의 끝으로 안다 (media/MicIn 의 gone)", got == b"", got)
+    check("데몬이 죽으면 앱이 읽는 쪽의 끝으로 안다 (media/MicPipe)", got == b"", got)
     check("데몬이 갑자기 죽어도 자식이 남지 않는다", until(lambda: not sh("pgrep -x pw-cat").strip(), 2))
     start_sound()
     r.marks.clear()
@@ -420,6 +421,39 @@ def test_mic_again():
     d.close()
     time.sleep(1)
     check("폰이 끊으면 넣던 것도 끝난다", not until(lambda: False, 1) and not sh("pgrep -x pw-cat").strip())
+    r.stop()
+
+
+def test_mic_hang():
+    """게스트가 멎었다 깬다. 앱은 찬 통로로 멎은 것을 알고, 자리가 나는 것으로 깬 것을 안다 (media/MicPipe)"""
+    r = Recorder()
+    time.sleep(0.5)
+    s, hello = attach("pocketop-mic.sock")
+    p = Phone(s, 3)
+    p.join()
+    s.setblocking(False)
+    sound = daemons["pocketop-sound"]
+    sound.send_signal(signal.SIGSTOP)
+    sent, refused, began = 0, 0, time.monotonic()
+    while refused < 100 and sent < 64 << 20:   # 빨리 채운다. 1초 내내 받지 않으면 찬 것이다
+        try:
+            sent += s.send(bytes(960))
+        except BlockingIOError:
+            refused += 1
+            time.sleep(0.01)
+    check("멎은 게스트의 통로는 찬다", refused == 100, f"{sent >> 10}KB = {sent / 96000:.1f}초치")
+    room = lambda ms: select.select([s], [s], [], ms)[:2]
+    check("멎어 있는 동안은 자리가 나지 않는다", room(3) == ([], []))
+    sound.send_signal(signal.SIGCONT)
+    began = time.monotonic()
+    got = room(5)
+    check("깨어나면 앱이 보내지 않아도 자리가 난다", got == ([], [s]), f"{(time.monotonic() - began) * 1000:.0f}ms 뒤")
+    r.marks.clear()
+    s.setblocking(True)
+    s.sendall(bytes(sent % 2))   # 반쪽만 간 표본을 채운다. 앱은 이때 통로를 새로 연다
+    Phone(s, 30)
+    check("같은 통로로 다시 녹음에 들어간다", until(lambda: r.marks, 5), f"{time.monotonic() - began:.1f}초 만에")
+    s.close()
     r.stop()
 
 
