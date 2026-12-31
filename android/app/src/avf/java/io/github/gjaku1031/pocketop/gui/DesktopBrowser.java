@@ -10,6 +10,8 @@ import io.github.gjaku1031.pocketop.web.WebUrls;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.function.Consumer;
@@ -71,12 +73,14 @@ final class DesktopBrowser {
         }
     }
 
-    /** 세션의 유닛으로 돌린다: 데스크탑의 환경을 받고, 앱과의 연결이 끊겨도 끝까지 간다. 스크립트마다 제 한도가 있어 여기서는 끝나기만 기다린다 */
+    /**
+     * 세션의 유닛으로 돌린다: 데스크탑의 환경을 받고, 앱과의 연결이 끊겨도 끝까지 간다. {@code KillMode}: 스크립트가 뒤로 띄운 브라우저는 유닛이 끝나도
+     * 남는다. 스크립트마다 제 한도가 있어 여기서는 끝나기만 기다린다
+     */
     private boolean run(String script, String... args) throws IOException, InterruptedException {
-        String[] all = new String[args.length + 7];
-        System.arraycopy(new String[] {"--user", "--quiet", "--collect", "--wait", "--pipe", "--", guest.script(script)}, 0, all, 0, 7);
-        System.arraycopy(args, 0, all, 7, args.length);
-        Process p = guest.start(new GuestCommand("/usr/bin/systemd-run", all).session().noInput().mergeError());
+        List<String> all = new ArrayList<>(List.of("--user", "--quiet", "--collect", "--wait", "--pipe", "--property=KillMode=process", "--", guest.script(script)));
+        all.addAll(List.of(args));
+        Process p = guest.start(new GuestCommand("/usr/bin/systemd-run", all.toArray(new String[0])).session().noInput().mergeError());
         String said = new String(Guest.readAll(p.getInputStream()), StandardCharsets.UTF_8).trim();
         int code = p.waitFor();
         if (code != 0) Log.w(DesktopCodes.TAG, script + ": 끝 코드 " + code + (said.isEmpty() ? "" : ", " + io.github.gjaku1031.pocketop.log.LogRedact.redact(said)));

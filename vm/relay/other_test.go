@@ -114,7 +114,7 @@ func TestSampleLines(t *testing.T) {
 		"ok":      okLine{true},
 		"started": object{"ok": true, "pid": 812},
 		"failure": failure(0, failf("not-found", "nope: command not found")),
-		"call":    callLine{"command", 1000, 4321},
+		"call":    callLine{"pocketop", 1000, 4321},
 	}
 	for _, r := range w.Replies {
 		sameJSON(t, r.Name, replies[r.Name], r.Line)

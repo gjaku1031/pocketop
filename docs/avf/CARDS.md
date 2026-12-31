@@ -80,7 +80,7 @@
 | `avf-net` | 포트 넘기기, 원격 접속 | `remote/`, 새 패키지 `src/avf` 의 `net/` | 시험대: 폰 쪽 `localhost` 와 밖에서 `ssh` | 와이파이·모바일 바꿀 때, 폰의 VPN 이 걸리는지 | 보통 · medium |
 
 - `avf-setup`: 차례와 정한 것은 [DESIGN](DESIGN.md#처음-깔-때)에 있다. 폰에서 볼 것: `pm grant` 가 앱을 통째로 내리는지, 내린 뒤 스스로 이어지는지.
-- `avf-terminal`: 게스트가 부르는 것을 동시에 맡는 수에 한도를 둔다 (`RelayCalls`). 지금은 부름마다 스레드가 하나씩 는다. 프로그램 돌리기가 채워질 때까지는 데스크탑이 떠 있어도 즐겨찾기와 게스트 명령이 "우분투가 필요하다" 고 말한다 (`guest/AvfGuest`).
+- `avf-terminal`: 프로그램 돌리기, 터미널, 부름, 파일을 `guest/RelayGuest` 가 채운다. 켤 때마다 놓는 스크립트는 `vm/session/terminal/`. 하지 않은 것: AppImage 열기, 카메라(`camera` 라는 이름은 받지 않는다. `avf-meet`), 원격 통로와 문제 보고가 우분투에서 읽는 것을 폰에서 보는 일.
 - `avf-clip-ime`: 입력의 연결이 끊긴 것을 써 보아야 안다 (`gui/GuestInput`). relay 만 다시 떴으면 그 뒤 첫 키나 클릭이 사라진다. 읽는 쪽도 지켜보다 끊기면 바로 다시 붙게 한다.
 
 ## 물결 4: 옮겨 와서 하루를 난다

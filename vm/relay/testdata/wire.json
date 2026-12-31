@@ -35,14 +35,14 @@
     {"name": "put framed", "line": {"open": "file", "do": "put", "path": "~/b"}},
     {"name": "stat", "line": {"open": "file", "do": "stat", "path": "/"}},
     {"name": "list", "line": {"open": "file", "do": "list", "path": "/home"}},
-    {"name": "serve", "line": {"serve": ["command", "open"]}},
-    {"name": "serve framed", "line": {"serve": ["command"], "framed": true}}
+    {"name": "serve", "line": {"serve": ["pocketop", "open"]}},
+    {"name": "serve framed", "line": {"serve": ["pocketop"], "framed": true}}
   ],
   "replies": [
     {"name": "ok", "line": {"ok": true}},
     {"name": "started", "line": {"ok": true, "pid": 812}},
     {"name": "failure", "line": {"ok": false, "error": "not-found", "message": "nope: command not found"}},
-    {"name": "call", "line": {"name": "command", "uid": 1000, "pid": 4321}}
+    {"name": "call", "line": {"name": "pocketop", "uid": 1000, "pid": 4321}}
   ],
   "control": {
     "relay_hello": {"hello": {"proto": 1, "relay": "abc1234", "kernel": "6.12.0", "boot": "00000000-0000-0000-0000-000000000000"}},
