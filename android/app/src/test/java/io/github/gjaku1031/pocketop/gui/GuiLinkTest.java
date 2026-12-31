@@ -25,6 +25,7 @@ class GuiLinkTest {
         @Override public boolean refresh(float activeHz) { return add("refresh " + activeHz); }
         @Override public boolean ints(int code, int a, int b, boolean oneway) { return add(name(code) + " " + a + " " + b); }
         @Override public boolean text(int code, String text) { return add(name(code) + " " + text); }
+        @Override public boolean clipboard(String text, boolean secret) { return add("clipboard " + text + (secret ? " (비밀)" : "")); }
         private boolean add(String what) { if (dead) return false; sent.add(what); return true; }
 
         static String name(int code) {
@@ -38,7 +39,6 @@ class GuiLinkTest {
                 case GuiService.T_CMD: return "cmd";
                 case GuiService.T_PACE: return "pace";
                 case GuiService.T_PACESETTER: return "pacesetter";
-                case GuiService.T_CLIPBOARD: return "clipboard";
                 case GuiService.T_KEYBOARD_LAYOUT: return "keyboard";
                 case GuiService.T_DESKTOP: return "desktop";
                 default: return "code" + code;
@@ -127,7 +127,7 @@ class GuiLinkTest {
 
     @Test
     void 클립보드는_연결을_청하지_않고_다시_연결될_때_마지막_글을_넣는다() {
-        assertFalse(link.clipboard("폰 글"), "연결이 없으면 보내지 못했다 (#371)");
+        assertFalse(link.clipboard("폰 글", false), "연결이 없으면 보내지 못했다 (#371)");
         assertEquals(0, binds, "클립보드 때문에 컴포지터 프로세스를 띄우지 않는다");
         FakeWire w = new FakeWire();
         link.connected(w);
@@ -138,6 +138,36 @@ class GuiLinkTest {
         FakeWire w2 = new FakeWire();
         link.connected(w2);
         assertEquals(List.of("audio auto", "clipboard 데스크탑 글"), w2.sent);
+        link.guestCopied(null);   // 비밀이나 그림을 복사했다: 쥔 글을 다시 넣으면 그것을 덮는다
+        link.disconnected();
+        FakeWire w3 = new FakeWire();
+        link.connected(w3);
+        assertEquals(List.of("audio auto"), w3.sent);
+        link.clipboard("새 글", false);
+        assertEquals("clipboard 새 글", w3.sent.get(1));
+    }
+
+    @Test
+    void 비밀은_한_번_닿으면_다시_연결돼도_넣지_않는다() {
+        link.clipboard("앞 글", false);
+        assertFalse(link.clipboard("비밀번호", true));
+        FakeWire dead = new FakeWire();
+        dead.dead = true;
+        link.connected(dead);   // 아직 닿지 않았다
+        link.disconnected();
+        FakeWire w = new FakeWire();
+        link.connected(w);
+        assertEquals(List.of("audio auto", "clipboard 비밀번호 (비밀)"), w.sent);
+        link.disconnected();
+        FakeWire w2 = new FakeWire();
+        link.connected(w2);
+        assertEquals(List.of("audio auto"), w2.sent, "지웠을 비밀번호를 되살리지 않고, 그 앞의 글도 다시 넣지 않는다");
+        assertTrue(link.clipboard("비밀번호", true));
+        link.clipboard("뒤 글", false);
+        link.disconnected();
+        FakeWire w3 = new FakeWire();
+        link.connected(w3);
+        assertEquals(List.of("audio auto", "clipboard 뒤 글"), w3.sent);
     }
 
     @Test
@@ -381,8 +411,8 @@ class GuiLinkTest {
     void 클립보드는_지금_연결로_보냈을_때만_true() {
         FakeWire w = new FakeWire();
         link.connected(w);
-        assertTrue(link.clipboard("글"));
+        assertTrue(link.clipboard("글", false));
         w.dead = true;                             // 보내다 실패 (Binder 한도·죽은 프로세스, #371)
-        assertFalse(link.clipboard("큰 글"));
+        assertFalse(link.clipboard("큰 글", false));
     }
 }

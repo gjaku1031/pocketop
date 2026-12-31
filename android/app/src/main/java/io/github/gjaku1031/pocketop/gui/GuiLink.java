@@ -25,6 +25,8 @@ final class GuiLink<S> {
         boolean ints(int code, int a, int b, boolean oneway);
         /** oneway */
         boolean text(int code, String text);
+        /** oneway. secret = 복사한 앱이 비밀로 표시했다 */
+        boolean clipboard(String text, boolean secret);
     }
 
     /** 연결을 맺으라는 요청 (진짜는 bindService). 이미 맺는 중이어도 불러도 된다 */
@@ -47,8 +49,9 @@ final class GuiLink<S> {
     private String pace;
     /** 기준 화면이 모니터로 걸렸나. 이 프로세스에서 알린 적 없으면 null */
     private Boolean pacesetterMonitor;
-    /** 데스크탑 클립보드에 있어야 할 글. 폰에서 넣었거나 데스크탑에서 복사한 마지막 것. 모르면 null */
+    /** 데스크탑 클립보드에 있어야 할 글. 폰에서 넣었거나 데스크탑에서 복사한 마지막 것. 모르면 null. 비밀은 보낼 때까지만 쥔다 ({@link #sendClipboard}) */
     private String clipboard;
+    private boolean clipboardSecret;
 
     /** 데스크탑이 떠 있기를 바라나. 아니면 Surface 를 넘겨도 컴포지터만 뜬다 */
     private boolean desktopWanted = true;
@@ -101,7 +104,7 @@ final class GuiLink<S> {
         if (pace != null) to.text(GuiService.T_PACE, pace);
         if (pacesetterMonitor != null) to.ints(GuiService.T_PACESETTER, pacesetterMonitor ? 1 : 0, 0, true);
         // 새로 뜬 컴포지터의 클립보드는 비어 있다: 마지막 글을 다시 넣는다 (컴포지터가 아직 안 떴으면 GuiService 가 뜰 때 넣는다)
-        if (clipboard != null) to.text(GuiService.T_CLIPBOARD, clipboard);
+        if (clipboard != null) sendClipboard();
         flush();
     }
 
@@ -145,14 +148,27 @@ final class GuiLink<S> {
      * 데스크탑 클립보드에 넣는다. 원하는 상태라 연결될 때마다 다시 보낸다. 연결을 청하지는 않는다
      * (클립보드 때문에 컴포지터 프로세스를 띄우지 않는다: 데스크탑을 열 때 같이 간다).
      * 지금 연결로 보냈으면 true. 연결이 없거나 보내다 실패하면(너무 큰 글이 Binder oneway 한도에 걸림 등) false
+     *
+     * @param secret 복사한 앱이 비밀로 표시했다
      */
-    boolean clipboard(String text) {
+    boolean clipboard(String text, boolean secret) {
         clipboard = text;
-        return wire != null && wire.text(GuiService.T_CLIPBOARD, text);
+        clipboardSecret = secret;
+        return wire != null && sendClipboard();
     }
 
-    /** 데스크탑에서 복사한 글: 데스크탑이 이미 가졌으니 보내지 않고, 다시 연결될 때 넣을 글만 바꾼다 */
-    void guestCopied(String text) { clipboard = text; }
+    /** 쥔 글을 보낸다. 보낸 비밀은 잊는다: 컴포지터 프로세스가 새로 떴을 때, 사용자가 그사이 지웠을 비밀번호를 되살리지 않는다 */
+    private boolean sendClipboard() {
+        boolean sent = wire.clipboard(clipboard, clipboardSecret);
+        if (sent && clipboardSecret) clipboard = null;
+        return sent;
+    }
+
+    /** 데스크탑에서 복사한 글 (비밀이거나 넘기지 않는 것이면 null): 데스크탑이 이미 가졌으니 보내지 않고, 다시 연결될 때 넣을 글만 바꾼다 */
+    void guestCopied(String text) {
+        clipboard = text;
+        clipboardSecret = false;
+    }
 
     /** 데스크탑이 키를 풀 XKB 배열. 원하는 상태라 연결될 때마다 다시 보낸다. 연결을 청하지는 않는다 (데스크탑을 열 때 같이 간다) */
     void keyboardLayout(String xkb) {

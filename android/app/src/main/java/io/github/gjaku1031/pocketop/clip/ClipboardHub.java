@@ -36,7 +36,7 @@ import java.util.concurrent.Executors;
  * 안드로이드 10 부터 클립보드는 포커스를 가진 앱만 읽는다: Pocketop 이 뒤에 있는 동안 다른 앱에서 복사한 것은 바뀜 알림이 오지 않는다.
  * 그래서 Pocketop 이 포커스를 다시 얻을 때({@link #focused}) 한 번 읽어 퍼뜨린다. '다른 앱을 열어도 모니터로' 를 켜 두면 포커스가 돌아오지
  * 않은 채 데스크탑에 붙일 수 있으므로, 그동안은 셸의 상주가 대신 듣고 알린다 ({@link #away}, {@link ClipAway}, ADR-0079).
- * 글 내용은 로그에 쓰지 않는다 (길이만). Activity 하나에 하나, 메인 스레드.
+ * 글 내용은 로그에 쓰지 않는다 (길이만, 비밀은 길이도). Activity 하나에 하나, 메인 스레드.
  */
 public final class ClipboardHub {
     static final String TAG = "PocketopClip";
@@ -76,8 +76,8 @@ public final class ClipboardHub {
         ConnectRace race = ConnectRace.of(ctx);
         this.shellClip = new ShellClip(race::clipSide);
         this.relay = new ClipRelay(new ClipRelay.Out() {
-            @Override public void send(ClipRelay.Side to, String text, Runnable delivered) {
-                if (to == ClipRelay.Side.DESKTOP) { if (gui.clipboard(text)) delivered.run(); }
+            @Override public void send(ClipRelay.Side to, String text, boolean secret, Runnable delivered) {
+                if (to == ClipRelay.Side.DESKTOP) { if (gui.clipboard(text, secret)) delivered.run(); }
                 else stream.sendClipboard(text, delivered);
             }
             @Override public void toPhone(String text, boolean secret) { put(text, secret, "넣기"); }
@@ -178,9 +178,9 @@ public final class ClipboardHub {
                 String why = shellClip.put(text, secret);
                 main.post(() -> {
                     boolean ok = true;
-                    if (why == null) Log.i(TAG, what + " " + text.length() + "자: 셸 이름으로 넣음");
+                    if (why == null) Log.i(TAG, what + " " + ClipRelay.size(text, secret) + ": 셸 이름으로 넣음");
                     else {
-                        Log.i(TAG, what + " " + text.length() + "자: 셸 길 실패 (" + why + ") → 앱 이름으로 넣음 (팝업이 뜬다)");
+                        Log.i(TAG, what + " " + ClipRelay.size(text, secret) + ": 셸 길 실패 (" + why + ") → 앱 이름으로 넣음 (팝업이 뜬다)");
                         ok = appPut(text, secret);
                     }
                     done(text, ok);
@@ -209,26 +209,26 @@ public final class ClipboardHub {
             cm.setPrimaryClip(clip);
             return true;
         } catch (RuntimeException e) {
-            Log.w(TAG, "폰 클립보드에 넣지 못함 (" + text.length() + "자): " + e.getClass().getSimpleName());
+            Log.w(TAG, "폰 클립보드에 넣지 못함: " + e.getClass().getSimpleName());
             return false;
         }
     }
 
     /** 지금 폰 클립보드를 읽어 퍼뜨린다. 못 읽으면(포커스 없음·글 아님) 아무 일도 없다. 마지막으로 본 것과 다른 새 글이었으면 true */
     private boolean sync() {
-        String t = read();
-        return t != null && relay.phoneChanged(t);
+        return relay.phoneChanged(read());
     }
 
     /** 폰 클립보드의 글. 글이 아니거나(그림·파일) 못 읽으면 null */
-    private String read() {
+    private ClipRelay.Copied read() {
         try {
             ClipData c = cm.getPrimaryClip();   // 포커스가 없으면 안드로이드 10+ 은 null 을 준다
             if (c == null || c.getItemCount() == 0) return null;
             ClipDescription d = c.getDescription();
-            if (d != null && !d.hasMimeType("text/*")) return null;   // 텍스트만
+            if (d == null || !d.hasMimeType("text/*")) return null;   // 텍스트만
             CharSequence t = c.getItemAt(0).coerceToText(ctx);
-            return t == null ? null : t.toString();
+            PersistableBundle extras = d.getExtras();
+            return t == null ? null : new ClipRelay.Copied(t.toString(), extras != null && extras.getBoolean(ClipDoor.SENSITIVE), d.getTimestamp());
         } catch (RuntimeException e) {
             Log.w(TAG, "폰 클립보드 읽기 실패: " + e.getClass().getSimpleName());
             return null;

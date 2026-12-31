@@ -54,7 +54,7 @@ public class GuiClient implements GuiCommands {
                 String text = new String(utf8, java.nio.charset.StandardCharsets.UTF_8);
                 boolean secret = data.readInt() != 0;
                 main.post(() -> {
-                    link.guestCopied(text);
+                    link.guestCopied(secret ? null : text);
                     if (onGuestClipboard != null) onGuestClipboard.accept(text, secret);
                 });
                 return true;
@@ -355,12 +355,13 @@ public class GuiClient implements GuiCommands {
     public boolean key(int evdev, boolean down) { return link.input(GuiService.T_KEY, evdev, down ? 1 : 0); }
 
     /**
-     * 데스크탑 클립보드에 넣는다. 연결될 때마다 다시 넣는다. 이것 때문에 컴포지터 프로세스를 띄우지는 않는다.
+     * 데스크탑 클립보드에 넣는다. 연결될 때마다 다시 넣는다 (비밀은 한 번만). 이것 때문에 컴포지터 프로세스를 띄우지는 않는다.
      *
-     * @param text 넣을 글
+     * @param text   넣을 글
+     * @param secret 복사한 앱이 비밀로 표시했다
      * @return 지금 연결로 보냈으면 true (연결이 없거나 너무 커서 못 보냈으면 false)
      */
-    public boolean clipboard(String text) { return link.clipboard(text); }
+    public boolean clipboard(String text, boolean secret) { return link.clipboard(text, secret); }
 
     /**
      * 소리 출력을 정한다. 연결될 때마다 다시 보낸다.
@@ -529,6 +530,18 @@ public class GuiClient implements GuiCommands {
                 return b.transact(code, d, null, IBinder.FLAG_ONEWAY);
             } catch (Exception e) {
                 Log.w(TAG, "text " + code, e);
+                return false;
+            } finally { d.recycle(); }
+        }
+
+        @Override public boolean clipboard(String text, boolean secret) {
+            Parcel d = Parcel.obtain();
+            try {
+                d.writeString(text);
+                d.writeInt(secret ? 1 : 0);
+                return b.transact(GuiService.T_CLIPBOARD, d, null, IBinder.FLAG_ONEWAY);
+            } catch (Exception e) {
+                Log.w(TAG, "clipboard", e);
                 return false;
             } finally { d.recycle(); }
         }
