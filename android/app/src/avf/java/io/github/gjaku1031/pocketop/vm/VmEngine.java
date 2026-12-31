@@ -619,8 +619,12 @@ final class VmEngine {
             }
         }
         VmWhy why = because(r);
+        Control last;
+        synchronized (this) {
+            last = r.control;   // 멈추면 연결도 끊겨 듣는 스레드가 이 칸을 비운다: 살핀 것을 닫는다
+        }
         try {
-            if (r.control != null) r.control.wire.close();
+            if (last != null) last.wire.close();
             r.machine.release();
             // 물어볼 곳이 없어졌으면 표시를 남긴다: 다음에 켤 때 디스크를 놓았는지 먼저 본다
             if (r.reason != SERVICE_DIED) files.markOff(why, restarts(r, why));
