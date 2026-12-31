@@ -13,7 +13,7 @@ out.mkdir(parents=True, exist_ok=True)
 names = collections.defaultdict(set)
 for root in sys.argv[2:]:
     for f in pathlib.Path(root).rglob("*.java"):
-        for kind, name in re.findall(r"(?<![\w.])R\.(\w+)\.(\w+)", f.read_text(encoding="utf-8")):
+        for kind, name in re.findall(r"\bR\.(\w+)\.(\w+)", f.read_text(encoding="utf-8")):
             names[kind].add(name)
 number = 0
 with open(out / "R.java", "w", encoding="utf-8") as r:

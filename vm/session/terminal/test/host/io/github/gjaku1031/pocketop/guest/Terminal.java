@@ -70,9 +70,9 @@ public final class Terminal {
         Screen(Guest g, GuestCommand c, int cols, int rows) throws IOException {
             pty = g.pty(c, cols, rows, 0, 0);
             Thread t = new Thread(() -> {
-                byte[] b = new byte[65536];
-                try {
-                    for (int n; (n = pty.getInputStream().read(b)) >= 0; ) put(new String(b, 0, n, StandardCharsets.UTF_8));
+                char[] b = new char[65536];   // 글자의 가운데서 끊겨 올 수 있다
+                try (java.io.Reader in = new java.io.InputStreamReader(pty.getInputStream(), StandardCharsets.UTF_8)) {
+                    for (int n; (n = in.read(b)) >= 0; ) put(new String(b, 0, n));
                 } catch (IOException e) {
                     put("<<" + e + ">>");
                 }
@@ -99,7 +99,9 @@ public final class Terminal {
             return true;
         }
 
-        synchronized int length() { return seen.length(); }
+        void prompt() throws InterruptedException { if (!shows("%ready% ", 20)) check("셸이 다시 받는다", tail(), "%ready%"); }
+
+        private synchronized String tail() { return seen.substring(Math.max(0, seen.length() - 300)).replace("\033", "ESC"); }
     }
 
     private static String run(Guest g, GuestCommand c) throws Exception {
@@ -132,38 +134,47 @@ public final class Terminal {
         check("크기", s.shows("40 120\r\n", 10), true);
         check("로그인 셸과 환경", s.shows("-bash xterm-256color truecolor " + io.github.gjaku1031.pocketop.text.GuestLanguage.FIXED + " ubuntu /home/ubuntu 한글\r\n", 10), true);
 
+        // nvim 과 tmux 는 나고 들 때 쌓인 입력을 버린다. 사람처럼 화면을 보고 친다
+        s.type("PS1='%ready% '\n");
+        s.prompt();
         s.type("nvim -u NONE /tmp/n.txt\n");
-        check("nvim 이 뜬다", s.shows("[New]", 20), true);
+        check("nvim 이 뜬다", s.shows("\033[?1049h", 20) && s.shows("n.txt", 20), true);
         s.type("i안녕 nvim\033");
         s.type(":call writefile([&columns.'x'.&lines], '/tmp/size1')\r");
         check("nvim 의 크기", file("/tmp/size1", 10), "120x40");
         s.pty.resize(200, 55, 0, 0);
+        Thread.sleep(500);
         s.type(":call writefile([&columns.'x'.&lines], '/tmp/size2')\r");
         check("크기를 바꾼 nvim", file("/tmp/size2", 10), "200x55");
         s.type(":wq\r");
+        s.prompt();
         check("nvim 이 적은 글", file("/tmp/n.txt", 10), "안녕 nvim");
 
         s.type("tmux -f /dev/null new-session -s t\n");
+        check("tmux 가 뜬다", s.shows("[t]", 20), true);
         s.type("tmux display -p '#{client_width}x#{client_height}' > /tmp/size3\n");
         check("tmux 의 크기", file("/tmp/size3", 20), "200x55");
         s.pty.resize(100, 30, 0, 0);
+        Thread.sleep(500);
         s.type("tmux display -p '#{client_width}x#{client_height}' > /tmp/size4; stty size > /tmp/size5\n");
         check("크기를 바꾼 tmux", file("/tmp/size4", 10), "100x30");
         check("tmux 안의 셸", file("/tmp/size5", 10), "29 100");
         s.type("tmux detach\n");
         check("tmux 에서 나온다", s.shows("[detached", 10), true);
+        s.prompt();
 
         s.type("sleep 1000\n");
         Thread.sleep(500);
-        s.type("\003echo int=$?\n");
+        s.type("\003");
+        s.prompt();
+        s.type("echo int=$?\n");
         check("Ctrl+C", s.shows("int=130", 10), true);
+        s.prompt();
 
-        s.type("PS1=; stty -echo; echo 준비\n");
-        s.shows("준비\r\n", 10);
+        s.type("stty -echo\n");
+        s.prompt();
         s.type("cat\n");
-        Thread.sleep(300);
-        s.type("stty\n");
-        s.shows("stty", 5);
+        Thread.sleep(500);
         long[] took = new long[300];
         for (int i = 0; i < took.length; i++) {
             long t = System.nanoTime();
@@ -174,6 +185,7 @@ public final class Terminal {
         java.util.Arrays.sort(took);
         System.out.printf("     글자가 돌아오기까지: 가운데 %.2fms, 99%% %.2fms%n", took[took.length / 2] / 1e6, took[took.length * 99 / 100] / 1e6);
         s.type("\004");
+        s.prompt();
 
         long t = System.nanoTime();
         s.type("seq 1 400000; echo 다됨\n");
@@ -182,6 +194,7 @@ public final class Terminal {
 
         // 창을 닫으면
         s.type("sleep 1111 & disown -h; nohup sleep 2222 > /dev/null 2>&1 &\n");
+        s.prompt();
         s.type("sleep 3333\n");
         for (int i = 0; i < 100 && !sh(g, "pgrep -xc sleep").startsWith("3"); i++) Thread.sleep(100);
         s.pty.destroy();
@@ -244,7 +257,7 @@ public final class Terminal {
         Machine last = new Machine(next.to);
         long at = System.nanoTime();
         String none = sh(new Ubuntu(last), "POCKETOP_WAIT=2 pocketop status");
-        check("앱이 없으면", none, "|pocketop: Couldn’t reach Pocketop|5");
+        check("앱이 없으면", none, "|pocketop: Couldn’t reach Pocketop (the app closed the connection): check that Pocketop is running on the phone\n|5");
         System.out.printf("     그 답까지 %.1f초%n", (System.nanoTime() - at) / 1e9);
         last.die();
     }
