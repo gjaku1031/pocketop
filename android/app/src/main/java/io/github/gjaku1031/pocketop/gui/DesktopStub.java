@@ -56,8 +56,8 @@ abstract class DesktopStub extends Binder {
 
     abstract void keyboardLayout(String xkb);
 
-    /** 폰 클립보드의 글 */
-    abstract void clipboard(String text);
+    /** 폰 클립보드의 글. secret = 복사한 앱이 비밀로 표시했다 */
+    abstract void clipboard(String text, boolean secret);
 
     /** 소리를 낼 곳 */
     abstract void audioTarget(String target);
@@ -126,7 +126,7 @@ abstract class DesktopStub extends Binder {
             case T_PREEDIT: { String t = data.readString(); preedit(t == null ? "" : t); return true; }
             case T_AWAIT_FIELD: awaitField(); return true;
             case T_KEYBOARD_LAYOUT: keyboardLayout(data.readString()); return true;
-            case T_CLIPBOARD: clipboard(data.readString()); return true;
+            case T_CLIPBOARD: clipboard(data.readString(), data.readInt() != 0); return true;
             case T_AUDIO: audioTarget(data.readString()); return true;
             case T_GUEST_VOLUME: guestVolume(data.readInt()); return true;
             case T_OPEN: openBrowser(data.readString()); return true;
