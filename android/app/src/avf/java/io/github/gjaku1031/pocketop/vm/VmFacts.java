@@ -4,6 +4,8 @@ import android.content.Context;
 import android.util.Log;
 
 import io.github.gjaku1031.pocketop.R;
+import io.github.gjaku1031.pocketop.capability.Verdict;
+import io.github.gjaku1031.pocketop.capability.VmAbility;
 import io.github.gjaku1031.pocketop.text.Texts;
 
 import org.json.JSONException;
@@ -35,13 +37,39 @@ public final class VmFacts {
     private VmFacts() { }
 
     /**
-     * 이 폰에서 아예 안 되는지. 권한이 있어야 알 수 있는 것은 켤 때 말한다.
+     * 이 폰에서 아예 안 되는지. 권한 없이도 안다: 안드로이드의 {@code getCapabilities} 도 앱 안에서 이 속성을 읽어 답한다.
      *
      * @param c 아무 Context
      * @return 까닭 (부른 스레드의 언어). 되는지 모르거나 되면 null
      */
     public static String unable(Context c) {
-        return c.getPackageManager().hasSystemFeature(AndroidVmPhone.FEATURE) ? null : Texts.get(R.string.vm_why_unsupported);
+        return able(c.getPackageManager().hasSystemFeature(AndroidVmPhone.FEATURE), AndroidVmPhone.property("ro.boot.hypervisor.vm.supported"))
+                ? null : Texts.get(R.string.vm_why_unsupported);
+    }
+
+    /**
+     * @param feature   안드로이드에 가상 머신 기능이 있다
+     * @param supported 하이퍼바이저가 보호되지 않는 가상 머신을 켤 수 있다고 적은 것. 우리 커널은 보호된 가상 머신에서 뜨지 않는다
+     */
+    static boolean able(boolean feature, String supported) { return feature && supported != null && (supported.equals("1") || supported.equals("true")); }
+
+    /**
+     * 능력표에 꽂을 것.
+     *
+     * @param c 앱
+     * @return 이 폰의 가상 머신을 아는 것
+     */
+    public static VmAbility ability(Context c) {
+        return new VmAbility() {
+            @Override public Verdict verdict() {
+                return unable(c) == null ? new Verdict(Verdict.State.YES, R.string.vm_why_able) : new Verdict(Verdict.State.NO, R.string.vm_why_unsupported);
+            }
+
+            @Override public String memory() {
+                String soc = AndroidVmPhone.soc(), hypervisor = AndroidVmPhone.property("ro.boot.hypervisor.version");
+                return Texts.get(R.string.vm_limit_line, Chip.limitMb(soc, hypervisor), Texts.get(Chip.why(soc, hypervisor)));
+            }
+        };
     }
 
     /** @return 다른 가상 머신을 같이 켜면 폰이 멎을 수 있는 하이퍼바이저면 true (docs/avf/DESIGN.md "기준 폰과 메모리") */

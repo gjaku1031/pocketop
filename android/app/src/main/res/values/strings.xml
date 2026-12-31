@@ -1148,6 +1148,8 @@
     <string name="capability_yes">yes</string>
     <string name="capability_no">no</string>
     <string name="capability_maybe">maybe</string>
+    <string name="capability_vm">Virtual machine for Ubuntu</string>
+    <string name="capability_why_in_vm">Ubuntu runs in a virtual machine</string>
     <string name="capability_monitor_pacing">Monitor as pacing display</string>
     <string name="capability_plug_hz">High refresh rate on plug-in</string>
     <string name="capability_key_grab">Meta and Alt+Tab key capture</string>
@@ -1265,6 +1267,7 @@
     <string name="guide_device">This phone</string>
     <string name="guide_intro">Pocketop installs Ubuntu on your phone so you can use a monitor like a computer. This guide covers permissions, Ubuntu and the desktop.</string>
     <string name="guide_unsupported">Not available on this phone: %1$s (%2$s)</string>
+    <string name="guide_vm_impossible">Ubuntu can’t run on this phone. %1$s. You can still stream games.</string>
     <string name="guide_start">Start</string>
     <string name="guide_next">Next</string>
     <string name="guide_back">Back</string>

@@ -280,6 +280,8 @@ class AvfSetupTest {
         assertNull(setup.before(), "짝지었으면 설치가 스스로 받는다");
         unable = "안 됨";
         assertEquals("안 됨", setup.before().text());
+        assertEquals("안 됨", setup.begin(Job.BASE, true).refused().get());
+        assertTrue(waiting.isEmpty() && did.isEmpty(), "명령으로 시켜도 권한조차 받지 않는다");
         assertFalse(setup.before().wireless());
         assertNull(setup.caution());
         alone = true;

@@ -227,6 +227,7 @@ public final class AvfSetup extends NoSetup {
 
     @Override public synchronized GuestRun begin(Job j, boolean keepHome, Plan agreed) {
         if (active) return null;
+        if (phone.unable() != null) return GuestRun.refused(phone::unable);
         if (j != Job.BASE && j != Job.REFRESH && j != Job.DESKTOP) return GuestRun.refused(() -> Texts.get(R.string.setup_not_here));
         Setup cut = disks.setup();
         Fresh f = wanted(j, keepHome);

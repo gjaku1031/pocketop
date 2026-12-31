@@ -1148,6 +1148,8 @@
     <string name="capability_yes">됨</string>
     <string name="capability_no">안 됨</string>
     <string name="capability_maybe">모름</string>
+    <string name="capability_vm">우분투용 가상 머신</string>
+    <string name="capability_why_in_vm">우분투가 가상 머신에서 실행됨</string>
     <string name="capability_monitor_pacing">기준 화면을 모니터로</string>
     <string name="capability_plug_hz">꽂는 순간 고주사율</string>
     <string name="capability_key_grab">키 잡기 (⌘·Alt+Tab)</string>
@@ -1265,6 +1267,7 @@
     <string name="guide_device">이 폰</string>
     <string name="guide_intro">Pocketop은 폰 안에 우분투를 설치해 모니터를 컴퓨터처럼 쓰게 합니다. 권한, 우분투, 데스크톱 순서로 진행합니다.</string>
     <string name="guide_unsupported">이 폰에서 안 되는 것: %1$s (%2$s)</string>
+    <string name="guide_vm_impossible">이 폰에서는 우분투를 실행할 수 없습니다. %1$s. 게임 스트리밍은 사용 가능.</string>
     <string name="guide_start">시작</string>
     <string name="guide_next">다음</string>
     <string name="guide_back">뒤로</string>
