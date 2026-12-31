@@ -190,6 +190,34 @@ class RelayPtyTest {
         accept(machine.guest.next());
     }
 
+    /** 살피는 중인 것을 보고 켜라고 하는 사이에 다 살폈다 */
+    @Test void aCheckThatEndsAsTheTerminalJoinsIsSeen() throws Exception {
+        GuestLine line = machine(VmClient.State.UP);
+        line.up();
+        machine.turn(VmClient.State.OFF);
+        machine.slow = true;
+        machine.turningOn = () -> machine.turn(VmClient.State.UP);
+        open(line);
+        waitSaid(R.string.terminal_off);
+        machine.turnInitrd();
+        accept(machine.guest.next());
+    }
+
+    /** 우분투 안에서 껐다. 꺼지는 동안 붙지 못해 키를 기다리던 터미널이 가상 머신을 되살리지 않는다 */
+    @Test void aMachineTurnedOffFromInsideIsNotRevived() throws Exception {
+        open(machine(VmClient.State.UP));
+        RelayLink g = machine.guest.next();
+        FakeGuest.line(g);
+        FakeGuest.say(g, "ok", false, "error", "failed", "message", "shutting down");
+        waitText("press any key to try again");
+        machine.turn(VmClient.State.OFF);
+        Thread.sleep(300);
+        assertEquals(0, machine.starts.get());
+        type(" ");
+        accept(machine.guest.next());
+        assertEquals(1, machine.starts.get());
+    }
+
     /** 살피다 꺼지면 오래 기다리지 않는다 */
     @Test void aMachineThatDiesWhileCheckingIsToldAtOnce() throws Exception {
         GuestLine line = machine(VmClient.State.OFF);
