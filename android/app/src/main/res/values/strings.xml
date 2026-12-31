@@ -297,6 +297,8 @@
     <string name="update_offer_title">Update to Pocketop %1$s</string>
     <string name="update_offer_text">Downloads the new version and opens the Android install prompt. Installing restarts Pocketop and ends terminal sessions.</string>
     <string name="update_closes_programs">Programs open on the monitor will close.</string>
+    <string name="update_strands">This version can’t use the current Ubuntu. After updating, you’ll have to reinstall Ubuntu and may lose files. Export a backup in Settings first.</string>
+    <string name="update_strands_phone">To update anyway, run pocketop update check and answer on the phone</string>
     <string name="update_later_quit">Later (when I close Pocketop)</string>
 
     <!-- 백업 명령의 설명과 답 (command/BackupCommands) -->

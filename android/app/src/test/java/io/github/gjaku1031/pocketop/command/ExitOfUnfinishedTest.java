@@ -36,6 +36,7 @@ class ExitOfUnfinishedTest {
         @Override public String phase() { return phase; }
         @Override public int percent() { return 0; }
         @Override public int newVersion() { return 42; }
+        @Override public boolean strands() { return false; }
         @Override public void download() { }
         @Override public String longWork() { return work; }
         @Override public void install() { phase = "ready"; }

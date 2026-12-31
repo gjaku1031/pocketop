@@ -1,0 +1,50 @@
+# initrd 에 담는 우분투 프로그램의 소스 꾸러미. vm/system/sources.sh update 가 쓴다: 손으로 고치지 않는다
+# busybox 1:1.37.0-7ubuntu1
+5b97c2c2e4f259cccb57f5613d7261e8a0e2b94c4c3e55e2a907bb4cc1186915 https://snapshot.ubuntu.com/ubuntu/20261230T000000Z/pool/main/b/busybox/busybox_1.37.0-7ubuntu1.debian.tar.xz
+125ebeae728a614d5c93687307d342037baade55599c10bc8c2e927e70d1ffab https://snapshot.ubuntu.com/ubuntu/20261230T000000Z/pool/main/b/busybox/busybox_1.37.0-7ubuntu1.dsc
+3311dff32e746499f4df0d5df04d7eb396382d7e108bb9250e7b519b837043a4 https://snapshot.ubuntu.com/ubuntu/20261230T000000Z/pool/main/b/busybox/busybox_1.37.0.orig.tar.bz2
+771f2b06609b670e9c7f864832ece85a661dc7e5e6505a8e82436940fea5c7f8 https://snapshot.ubuntu.com/ubuntu/20261230T000000Z/pool/main/b/busybox/busybox_1.37.0.orig.tar.bz2.asc
+# bzip2 1.0.8-6ubuntu0.1
+8d19f16fb4ab1d9b8214729a5a91c4cef8d08579449e80cc1d3a3d9cc78e24d8 https://snapshot.ubuntu.com/ubuntu/20261230T000000Z/pool/main/b/bzip2/bzip2_1.0.8-6ubuntu0.1.debian.tar.bz2
+d894b5cb07c6d0fa559fbd474f140e876f7f99e5084a1bc657278ba0404b9c37 https://snapshot.ubuntu.com/ubuntu/20261230T000000Z/pool/main/b/bzip2/bzip2_1.0.8-6ubuntu0.1.dsc
+ab5a03176ee106d3f0fa90e381da478ddae405918153cca248e682cd0c4a2269 https://snapshot.ubuntu.com/ubuntu/20261230T000000Z/pool/main/b/bzip2/bzip2_1.0.8.orig.tar.gz
+# e2fsprogs 1.47.2-3ubuntu4
+6cdbd4f59b979c6e1a75c186b5b0d02b33d35c0410ceb329fc77aba9a313d9c6 https://snapshot.ubuntu.com/ubuntu/20261230T000000Z/pool/main/e/e2fsprogs/e2fsprogs_1.47.2-3ubuntu4.debian.tar.xz
+56bd049f448bc211a3a875a4baf35cf2a1eb082f13709426367d5a433166621c https://snapshot.ubuntu.com/ubuntu/20261230T000000Z/pool/main/e/e2fsprogs/e2fsprogs_1.47.2-3ubuntu4.dsc
+6dcd67ff9d8b13274ba3f088e4318be4f5b71412cd863524423fc49d39a6371f https://snapshot.ubuntu.com/ubuntu/20261230T000000Z/pool/main/e/e2fsprogs/e2fsprogs_1.47.2.orig.tar.gz
+2063f62a198dd3df21f789c990c2cf9b4a5de24ed55f0b78d86e97e98daffc9d https://snapshot.ubuntu.com/ubuntu/20261230T000000Z/pool/main/e/e2fsprogs/e2fsprogs_1.47.2.orig.tar.gz.asc
+# glibc 2.42-2ubuntu4
+b25933939f1b7dac78e6abe42f46ea956ba7abb236d8a397a819c87a446c0934 https://launchpad.net/ubuntu/+archive/primary/+sourcefiles/glibc/2.42-2ubuntu4/glibc_2.42-2ubuntu4.debian.tar.xz
+c67dfb65cc64ac44930bcb4b35853c683c76832e6dc59a7d86bbd24130a5c92f https://launchpad.net/ubuntu/+archive/primary/+sourcefiles/glibc/2.42-2ubuntu4/glibc_2.42-2ubuntu4.dsc
+d1775e32e4628e64ef930f435b67bb63af7599acb6be2b335b9f19f16509f17f https://launchpad.net/ubuntu/+archive/primary/+sourcefiles/glibc/2.42-2ubuntu4/glibc_2.42.orig.tar.xz
+c25297a7fadb2249fc0e562f7ff141f160f023b2f7e63db58fd142cd500de89d https://launchpad.net/ubuntu/+archive/primary/+sourcefiles/glibc/2.42-2ubuntu4/glibc_2.42.orig.tar.xz.asc
+# glibc 2.43-2ubuntu2.9
+527606cbb3554357616563798dd2c5ee90c63a88c443b2a8e159bd88befe0963 https://snapshot.ubuntu.com/ubuntu/20261230T000000Z/pool/main/g/glibc/glibc_2.43-2ubuntu2.9.debian.tar.xz
+8aba6e16af8ccfdf52bbbbe6304f1a31020e9d3587933a4935ffe88c884723f5 https://snapshot.ubuntu.com/ubuntu/20261230T000000Z/pool/main/g/glibc/glibc_2.43-2ubuntu2.9.dsc
+d9c86c6b5dbddb43a3e08270c5844fc5177d19442cf5b8df4be7c07cd5fa3831 https://snapshot.ubuntu.com/ubuntu/20261230T000000Z/pool/main/g/glibc/glibc_2.43.orig.tar.xz
+0a725eb20ceb526abf52d3129f03e0399afa0d97ffa1dd779bed42958ab23326 https://snapshot.ubuntu.com/ubuntu/20261230T000000Z/pool/main/g/glibc/glibc_2.43.orig.tar.xz.asc
+# gnupg2 2.4.8-4ubuntu3.2
+ef64b143fd0ead13aafbda9e9d15a5fa25f82261ebb289f3aaeba406925776d0 https://snapshot.ubuntu.com/ubuntu/20261230T000000Z/pool/main/g/gnupg2/gnupg2_2.4.8-4ubuntu3.2.debian.tar.xz
+761728fb6165213160c9ca45205449365a85018650857deda2b64f7e92d52e83 https://snapshot.ubuntu.com/ubuntu/20261230T000000Z/pool/main/g/gnupg2/gnupg2_2.4.8-4ubuntu3.2.dsc
+b58c80d79b04d3243ff49c1c3fc6b5f83138eb3784689563bcdd060595318616 https://snapshot.ubuntu.com/ubuntu/20261230T000000Z/pool/main/g/gnupg2/gnupg2_2.4.8.orig.tar.bz2
+# libgcrypt20 1.12.0-2ubuntu1.1
+3a69f515107c3fbe1f17bf3d3c1cad308f6b20586ba9320a19f349f3fdbee75a https://snapshot.ubuntu.com/ubuntu/20261230T000000Z/pool/main/libg/libgcrypt20/libgcrypt20_1.12.0-2ubuntu1.1.debian.tar.xz
+c12d5542fecbc5033228146ce622e207646705163efa4ca94f5113cf14ba291b https://snapshot.ubuntu.com/ubuntu/20261230T000000Z/pool/main/libg/libgcrypt20/libgcrypt20_1.12.0-2ubuntu1.1.dsc
+0311454e678189bad62a7e9402a9dd793025efff6e7449898616e2fc75e0f4f5 https://snapshot.ubuntu.com/ubuntu/20261230T000000Z/pool/main/libg/libgcrypt20/libgcrypt20_1.12.0.orig.tar.bz2
+effaf2dc9a1a2ccfc7eeb5091d7a7dd5af64436ceb4ee781e0678ae58e5d61d0 https://snapshot.ubuntu.com/ubuntu/20261230T000000Z/pool/main/libg/libgcrypt20/libgcrypt20_1.12.0.orig.tar.bz2.asc
+# libgpg-error 1.58-2
+2e4f501ba6b2375ce23492d65192bfaf4658b68daa9c03965720bb1bc3a52cac https://snapshot.ubuntu.com/ubuntu/20261230T000000Z/pool/main/libg/libgpg-error/libgpg-error_1.58-2.debian.tar.xz
+076b92cc3a6c7a8815a7772220544581e6cc79ecfd13573512403d8417f7e9b9 https://snapshot.ubuntu.com/ubuntu/20261230T000000Z/pool/main/libg/libgpg-error/libgpg-error_1.58-2.dsc
+f943aea9a830a8bd938e5124b579efaece24a3225ff4c3d27611a80ce1260c27 https://snapshot.ubuntu.com/ubuntu/20261230T000000Z/pool/main/libg/libgpg-error/libgpg-error_1.58.orig.tar.bz2
+400e445b7c6c52555033805f45b11a76fe4995675fdd4b0ff41ee7799cec1c3b https://snapshot.ubuntu.com/ubuntu/20261230T000000Z/pool/main/libg/libgpg-error/libgpg-error_1.58.orig.tar.bz2.asc
+# ubuntu-keyring 2023.11.28.1build1
+eb90085feabf493676a7d42900581691ab179f048c746b38e940dd6f0f27b29b https://snapshot.ubuntu.com/ubuntu/20261230T000000Z/pool/main/u/ubuntu-keyring/ubuntu-keyring_2023.11.28.1build1.dsc
+8b65bbb2a7aeb35c7fa6db11bf814ae42873cc6ee6f28e468885c0f8596ad6fb https://snapshot.ubuntu.com/ubuntu/20261230T000000Z/pool/main/u/ubuntu-keyring/ubuntu-keyring_2023.11.28.1build1.tar.xz
+# util-linux 2.41.3-3ubuntu2.2
+e8f366168a1483616c1baf06420e341789340dcd2a98b9d8423f076d6cffa043 https://launchpad.net/ubuntu/+archive/primary/+sourcefiles/util-linux/2.41.3-3ubuntu2.2/util-linux_2.41.3-3ubuntu2.2.debian.tar.xz
+b9eacaa3492855d3260d45cabbc82aa8313718bf60ec86f12cd2c74095c2de2b https://launchpad.net/ubuntu/+archive/primary/+sourcefiles/util-linux/2.41.3-3ubuntu2.2/util-linux_2.41.3-3ubuntu2.2.dsc
+3330d873f0fceb5560b89a7dc14e4f3288bbd880e96903ed9b50ec2b5799e58b https://launchpad.net/ubuntu/+archive/primary/+sourcefiles/util-linux/2.41.3-3ubuntu2.2/util-linux_2.41.3.orig.tar.xz
+# zlib 1:1.3.dfsg+really1.3.1-1ubuntu3.2
+e7012a36c8353c8699caccde7e7dcd9fd6524cb572ecd075b1065e867f681213 https://snapshot.ubuntu.com/ubuntu/20261230T000000Z/pool/main/z/zlib/zlib_1.3.dfsg+really1.3.1-1ubuntu3.2.dsc
+df40cd680516e9c2fd77f944b76fba57df120dfe48e00c01dc6c088fb561b2b3 https://snapshot.ubuntu.com/ubuntu/20261230T000000Z/pool/main/z/zlib/zlib_1.3.dfsg+really1.3.1-1ubuntu3.2.debian.tar.xz
+60dd315c07f616887caa029408308a018ace66e3d142726a97db164b3b8f69fb https://snapshot.ubuntu.com/ubuntu/20261230T000000Z/pool/main/z/zlib/zlib_1.3.dfsg+really1.3.1.orig.tar.gz

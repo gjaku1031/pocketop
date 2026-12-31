@@ -19,10 +19,13 @@ import io.github.gjaku1031.pocketop.net.AndroidPorts;
 import io.github.gjaku1031.pocketop.only.OnlyPort;
 import io.github.gjaku1031.pocketop.pacesetter.AppAdb;
 import io.github.gjaku1031.pocketop.session.Session;
+import io.github.gjaku1031.pocketop.update.Channel;
 import io.github.gjaku1031.pocketop.update.Updater;
+import io.github.gjaku1031.pocketop.vm.VmDisks;
 import io.github.gjaku1031.pocketop.vm.VmFacts;
 import io.github.gjaku1031.pocketop.vm.VmKeepAwake;
 import io.github.gjaku1031.pocketop.vm.VmPort;
+import io.github.gjaku1031.pocketop.vm.VmService;
 
 /** avf 판의 부품을 꽂는다: 우분투가 가상 머신에서 돈다. 지금 판의 짝은 {@code src/hook} 에 있다 */
 final class EngineParts {
@@ -50,6 +53,8 @@ final class EngineParts {
         only = OnlyPort.of(app);
         OnlyCommands.use(only);
         DesktopOnly.use(only);
+        VmDisks disks = VmService.disks(app);
+        Updater.only(Channel.AVF, disks::olderThan);
         Updater.hold(new UpdateHold(vm, () -> {
             Session s = Session.ifMade();
             return s == null ? null : s.apps();

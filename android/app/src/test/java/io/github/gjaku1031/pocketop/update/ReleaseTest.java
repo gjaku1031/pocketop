@@ -102,7 +102,7 @@ class ReleaseTest {
 
     @Test
     void 개발판은_build_에서만_가장_큰_번호() throws UpdateFailure {
-        Release r = Release.pick(LIST);
+        Release r = Release.pick(LIST, Channel.DEV);
 
         assertEquals(482300, r.versionCode, "초안·시험(test-*)·안정판(v*) 은 고르지 않는다");
     }
@@ -112,23 +112,23 @@ class ReleaseTest {
         // release/X.Y 에서 급히 고친 안정판은 개발판보다 옛 코드다
         String list = "[" + item("v0.2.0", 482500, false, false, true) + "," + item("build-482300", 482300, false, true, true) + "]";
 
-        assertEquals(482300, Release.pick(list).versionCode);
+        assertEquals(482300, Release.pick(list, Channel.DEV).versionCode);
     }
 
     @Test
     void APK_가_없거나_모양이_다른_릴리스는_건너뛰고_다음을_본다() throws UpdateFailure {
         String list = "[" + item("build-490000", 490000, false, false, false) + "," + item("build-489000", 489000, false, false, true) + "]";
 
-        assertEquals(489000, Release.pick(list).versionCode);
+        assertEquals(489000, Release.pick(list, Channel.DEV).versionCode);
     }
 
     @Test
     void 개발판이_없으면_릴리스_없음() {
         String onlyStable = "[" + item("v0.1.0", 482300, false, false, true) + "]";
-        UpdateFailure f = assertThrows(UpdateFailure.class, () -> Release.pick(onlyStable));
+        UpdateFailure f = assertThrows(UpdateFailure.class, () -> Release.pick(onlyStable, Channel.DEV));
 
         assertEquals(UpdateFailure.Reason.NO_RELEASE, f.reason);
-        assertTrue(f.getMessage().contains("개발판"), f.getMessage());
+        assertTrue(f.getMessage().contains("DEV"), f.getMessage());
     }
 
     // ---- 안정판 (#28) ----
@@ -163,5 +163,36 @@ class ReleaseTest {
         assertEquals(Channel.DEV, Channel.of("dev"));
         assertEquals(Channel.STABLE, Channel.of("stable"));
         assertEquals(Channel.STABLE, Channel.of(null));
+    }
+
+    // ---- avf 판 ----
+
+    /** tools/ci/release.sh 가 avf 의 태그에서 올리는 모양 */
+    private static String avf(int n, int code, String body) {
+        return "{\"tag_name\":\"avf-" + n + "\",\"draft\":false,\"prerelease\":true,\"body\":" + org.json.JSONObject.quote("versionCode: " + code + "\n" + body)
+                + ",\"assets\":[" + apk("pocketop-avf-" + n + ".apk", ASSET_URL, 7) + "]}";
+    }
+
+    private static String avf(int n, int code) { return avf(n, code, "versionName: 0.7.2-avf." + n + "\noldestDisk: 3\n"); }
+
+    @Test
+    void 지금_판과_avf_판은_서로의_릴리스를_고르지_않는다() throws UpdateFailure {
+        String both = "[" + avf(2, 520000) + "," + item("build-510000", 510000, false, true, true) + "," + avf(1, 500000) + "," + item("v0.7.1", 530000, false, false, true) + "]";
+
+        assertEquals(510000, Release.pick(both, Channel.DEV).versionCode, "번호가 더 커도 avf 의 것은 아니다");
+        Release r = Release.pick(both, Channel.AVF);
+        assertEquals(520000, r.versionCode);
+        assertEquals("0.7.2-avf.2", r.label());
+        assertEquals(3, r.oldestDisk);
+        assertThrows(UpdateFailure.class, () -> Release.parse(avf(2, 520000), Channel.STABLE));
+        assertThrows(UpdateFailure.class, () -> Release.pick("[" + avf(2, 520000) + "]", Channel.DEV));
+        assertThrows(UpdateFailure.class, () -> Release.pick("[" + item("build-510000", 510000, false, true, true) + "," + item("v0.7.1", 530000, false, false, true) + "]", Channel.AVF));
+    }
+
+    @Test
+    void 이어_쓰는_디스크의_꼴이_적히지_않은_avf_판은_건너뛴다() throws UpdateFailure {
+        String list = "[" + avf(3, 530000, "versionName: 0.7.2-avf.3\n") + "," + avf(2, 520000) + "]";
+
+        assertEquals(520000, Release.pick(list, Channel.AVF).versionCode);
     }
 }

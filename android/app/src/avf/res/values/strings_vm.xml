@@ -38,6 +38,8 @@
     <string name="vm_why_disk_busy">The disk is still in use by the previous virtual machine</string>
     <string name="vm_why_disk_unsure">Can’t tell if the previous virtual machine has stopped. Restart the phone, then start it again</string>
     <string name="vm_why_disk_new">Couldn’t create the disk for Ubuntu. Check the phone’s storage</string>
+    <string name="vm_why_disk_newer">A newer Pocketop used this Ubuntu. Update Pocketop, then turn it on</string>
+    <string name="vm_why_disk_older">This version can’t use the old Ubuntu. Reinstall it in Settings › Ubuntu</string>
     <string name="vm_why_other_app">Another Pocketop app is on. Quit it, then start again</string>
     <string name="vm_why_crashing">It stopped unexpectedly several times in %1$s minutes, so it wasn’t started. Start it once more to try again</string>
     <string name="vm_why_updating">Pocketop is being updated. Finish or cancel the install first</string>
