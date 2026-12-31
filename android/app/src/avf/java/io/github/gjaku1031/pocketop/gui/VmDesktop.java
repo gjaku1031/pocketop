@@ -1,6 +1,7 @@
 package io.github.gjaku1031.pocketop.gui;
 
 import android.content.Context;
+import android.content.pm.PackageManager;
 import android.os.IBinder;
 import android.os.Process;
 import android.os.SystemClock;
@@ -47,14 +48,24 @@ final class VmDesktop extends DesktopStub implements ScreenOwner.Port<Surface> {
     VmDesktop(Context c) {
         machine = new VmClient(c);
         input = new GuestInput(machine);
-        int boot = Settings.Global.getInt(c.getContentResolver(), Settings.Global.BOOT_COUNT, 0);
-        screen = new ScreenOwner<>(this, new LinkEnds(new File(c.getFilesDir(), "link-ends"), boot, now()));
+        screen = new ScreenOwner<>(this, new LinkEnds(new File(c.getFilesDir(), "link-ends"), era(c), now()));
         screenThread = new Thread(screen, "pocketop-screen");
         screenThread.start();
         machine.listen((now, why) -> {
             input.machine(now == VmClient.State.UP);
             screen.machine(now);
         });
+    }
+
+    /** 폰이 켜진 번째와 앱을 깐 때 ({@link LinkEnds}) */
+    private static String era(Context c) {
+        long installed = 0;
+        try {
+            installed = c.getPackageManager().getPackageInfo(c.getPackageName(), 0).lastUpdateTime;
+        } catch (PackageManager.NameNotFoundException e) {
+            Log.w(DesktopCodes.TAG, "앱을 깐 때를 모름", e);
+        }
+        return Settings.Global.getInt(c.getContentResolver(), Settings.Global.BOOT_COUNT, 0) + "/" + installed;
     }
 
     /** 폰에서 보는 것 (dumpsys, docs/DEBUGGING.md) */
