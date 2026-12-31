@@ -47,4 +47,12 @@ public final class InputRecord {
         Frames.putInt(to, at + 4, x);
         Frames.putInt(to, at + 8, y);
     }
+
+    /**
+     * 받은 기록의 첫 값.
+     *
+     * @param record {@link #SIZE} 바이트
+     * @return {@code x}
+     */
+    public static int x(byte[] record) { return Frames.getInt(record, 4); }
 }

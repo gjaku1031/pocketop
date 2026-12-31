@@ -247,7 +247,7 @@
 ### F-06. 중첩 KWin 은 입력기에 키를 넘기지 않는다
 - 증상: fcitx5 가 포커스는 받는데 키를 하나도 못 받는다.
 - 원인: KWin 은 환경 변수 `KWIN_DEVICE_SKIPS_INPUT_METHOD` 에 이름이 있는 자판의 키를 입력기에 주지 않는다. 변수가 없으면 빈 글 하나가 든 목록과 견주는데, 중첩 KWin 의 자판은 이름이 빈 글이라 늘 걸린다 (KWin 6.6.7 의 `src/input.cpp`, `src/backends/wayland/wayland_backend.cpp`).
-- **이 변수를 넣지 않는다.** 다른 값이 들어가면 KWin 이 키의 누름과 뗌마다(Shift 도) 조합 중인 글자를 확정한다. 컨테이너의 중첩 KWin 에서 Chrome 159 의 `있` 이 `이있있` 이 됐다. 없으면 Chrome·Kate·Konsole 모두 맞다.
+- **지금 판에는 이 변수를 넣지 않는다** (가상 머신은 자판에 이름이 있어 거꾸로 넣어야 한다, [F-193](#f-193)). 다른 값이 들어가면 KWin 이 키의 누름과 뗌마다(Shift 도) 조합 중인 글자를 확정한다. 컨테이너의 중첩 KWin 에서 Chrome 159 의 `있` 이 `이있있` 이 됐다. 없으면 Chrome·Kate·Konsole 모두 맞다.
 - 대처: 앱이 한글을 조합하고 `pocketop-ime` 가 글자만 넣는다 ([ADR-0008](adr/0008-desktop-hangul-ime.md)). 그래서 일본어·중국어 입력기는 쓸 수 없다.
 
 <a id="f-16"></a>
@@ -507,6 +507,28 @@
 - 증상: "한글" 뒤에 스페이스를 치면 "한글글" 이 된다. Kate 와 Konsole 은 괜찮다. 실제 KWin 6.6.7 과 Chrome 159 를 서버의 컨테이너에서 돌려 봤다 (12-31). 지금 판의 중첩된 KWin 에서는 스페이스로는 나지 않고, **조합하다 마우스로 다른 곳을 누를 때** 난다. 드물다: 입력기가 답한 바로 뒤에 바빠야 한다. 그 순간을 만들면 네 번에 네 번이다.
 - 원인: `pocketop-ime` 는 조합 중인 글자를 `preedit_string` 의 `commit` 값에도 넣어 맡긴다. 포커스가 떠나면 그 자리에 확정되게 하려는 것이다. KWin 은 `commit_string` 을 받아도 맡은 값을 지우지 않고, 키가 오거나 마우스를 누르면 그 앞에서 맡은 값을 확정한다 (중첩된 KWin 은 마우스만이다, [F-06](#f-06)). 앱은 완성된 글자, 빈 조합, 키를 차례로 보내지만 답을 기다리는 것은 완성된 글자뿐이라, 키가 빈 조합보다 먼저 KWin 에 닿으면 같은 글자가 한 번 더 들어간다.
 - 대처: `pocketop-ime` 가 `commit_string` 바로 뒤에 빈 `preedit_string` 을 보내 맡긴 값을 비우고, KWin 이 거기까지 처리한 뒤에 답한다. 시험은 `tools/ci/pocketop-ime-test.py`.
+
+<a id="f-193"></a>
+### F-193. 가상 머신의 Chrome 에서 조합 중에 다른 키가 섞이면 글자가 두 번 들어간다
+- 증상: "있" 을 치면 "이있" 이 된다. 겹자음에 Shift 를 누를 때, 빈칸을 떼기 전에 다음 자모를 칠 때, 조합 중에 Ctrl 을 누를 때 난다. Kate 와 Konsole 은 괜찮다. 실제 KWin 6.6.7 과 Chrome 159 를 서버의 컨테이너에서 돌려 봤다 (12-31).
+- 원인: KWin 은 키 사건마다(누름, 뗌, 수식키) 입력기가 맡긴 조합 중인 글자를 확정한다 (`InputEventFilter::passToInputMethod` → `InputMethod::commitPendingText`). text-input v3 를 쓰는 프로그램(Chrome)만 해당한다. Qt 는 v2 라 맡겨 두지 않는다.
+- 지금 판은 키로는 걸리지 않는다: 중첩된 KWin 은 이름이 빈 자판의 키를 입력기에 주지 않는다 ([F-06](#f-06)). 가상 머신의 자판에는 이름이 있어 걸린다. 마우스로 다른 곳을 누를 때 나는 것은 [F-192](#f-192) 다.
+- 대처: 가상 머신에서는 `KWIN_DEVICE_SKIPS_INPUT_METHOD` 에 우리 자판의 이름을 적는다 (`vm/session/ime/user-units/`). 키를 받아 조합하는 fcitx5 같은 입력기는 지금 판처럼 쓸 수 없다. 이름이 relay 의 것과 같은지는 `tools/ci/pocketop-ime-test.py`, 섞어 친 글은 실제 KWin 과 Chrome 에서 `vm/session/test/run.py` 의 `chrome` 이 본다 (F-192 도).
+- **안 되는 다른 길**: 조합 중인 글자를 KWin 에 맡기지 않기. 포커스가 떠날 때 Konsole 은 그 글자를 잃고 Chrome 은 두 번 넣는다.
+
+<a id="f-194"></a>
+### F-194. 키 바로 뒤의 한글이 그 키보다 먼저 들어간다: Qt 는 키를 줄에 세우고 입력기의 글자는 바로 넣는다
+- 증상: Kate 와 Konsole 에서 빈칸과 다음 글자를 틈 없이 보내면 " 가" 가 "가 " 로 된다. Chrome 은 틈이 없어도 맞다.
+- 수치 (서버의 컨테이너, KWin 6.6.7, Qt 6.10.2, 세 번씩): Kate 는 틈 2ms 까지 모두 틀리고 5ms 부터 모두 맞다. Konsole 은 10ms 부터 모두 맞다.
+- 대처: 누름이 KWin 을 지났다는 답을 받고 30ms 를 둔 뒤 글자를 보낸다 (`gui/InputOrder`, 두 판이 함께 쓴다, [F-55](#f-55)). 가상 머신에서는 KWin 에 묻기 전에 그 누름이 게스트의 커널에 들어갔다는 답부터 받는다 (`gui/ImeLine`). 밀린 것을 몰아 보낼 때만 기다리게 된다.
+- **남은 것**: 프로그램 자체가 멎었다 풀리면 그사이에 친 빈칸이 글자 뒤로 밀린다. 한 타에 70ms 로 치며 Kate 와 Konsole 을 0.3초 멈추니 났다. 프로그램이 키를 처리했는지 KWin 이 알려 주지 않아 앱이 기다릴 것이 없다.
+
+<a id="f-195"></a>
+### F-195. 자판 배열을 바꿔도 가끔 그대로다: kwriteconfig6 의 알림이 사라진다
+- 증상: `kxkbrc` 는 `us` 인데 KWin 은 앞의 배열(`de`)로 키를 푼다. 다시 바꾸거나 데스크탑을 껐다 켤 때까지 그대로다.
+- 원인: KWin 은 `kwriteconfig6 --notify` 가 세션 D-Bus 로 보내는 알림(`org.kde.kconfig.notify`)을 듣고 다시 읽는다. `kwriteconfig6` 은 알림을 보내는 줄에 세우고 바로 끝나서, 바쁠 때는 줄이 비기 전에 연결이 닫힌다.
+- 수치 (12-31): QEMU 에서 8번에 1번. CPU 를 0.4 개로 묶은 컨테이너에서 30번에 1번, 아래의 대처를 넣으면 30번에 0번.
+- 대처: `pocketop-keyboard-layout --live` 가 같은 알림을 `busctl` 로 한 번 더 보낸다 (두 판). `busctl` 은 다 보내고 끝난다.
 
 <a id="f-29"></a>
 ### F-29. 커서가 손보다 늦고, 앞당겨 그리면 클릭이 빗나간다 (F-31 을 합침)

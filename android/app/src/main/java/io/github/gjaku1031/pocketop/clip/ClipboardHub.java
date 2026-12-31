@@ -220,13 +220,13 @@ public final class ClipboardHub {
         return t != null && relay.phoneChanged(t);
     }
 
-    /** 폰 클립보드의 글. 글이 아니거나(그림·파일) 못 읽으면 null */
+    /** 폰 클립보드의 글. 글이 아니거나(그림·파일) 넘기지 않는 것이거나({@link PhoneSecrets}) 못 읽으면 null */
     private String read() {
         try {
             ClipData c = cm.getPrimaryClip();   // 포커스가 없으면 안드로이드 10+ 은 null 을 준다
             if (c == null || c.getItemCount() == 0) return null;
             ClipDescription d = c.getDescription();
-            if (d != null && !d.hasMimeType("text/*")) return null;   // 텍스트만
+            if (d != null && (!d.hasMimeType("text/*") || PhoneSecrets.stays(d))) return null;   // 텍스트만
             CharSequence t = c.getItemAt(0).coerceToText(ctx);
             return t == null ? null : t.toString();
         } catch (RuntimeException e) {
