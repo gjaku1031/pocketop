@@ -2,9 +2,8 @@
 Description=Pocketop: block connections to Ubuntu that bypass the phone app
 DefaultDependencies=no
 Before=network-pre.target shutdown.target
-# 우분투의 nftables.service 는 규칙을 모두 비우고 시작한다. 그 뒤에 서고, 그것이 다시 뜨면 함께 다시 선다
+# 우분투의 nftables.service 는 규칙을 모두 비우고 시작한다. 그것이 도는 중에 켜지고 꺼지는 것은 nftables.service.d 가 본다
 After=nftables.service
-PartOf=nftables.service
 Wants=network-pre.target
 Conflicts=shutdown.target
 ConditionPathExists=/usr/sbin/nft

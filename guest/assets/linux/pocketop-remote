@@ -32,7 +32,9 @@ HOME = os.path.expanduser("~")
 # 시험만 바꾼다 (ssh 는 $HOME 이 아니라 계정의 홈에서 ~/.ssh/config 를 읽으므로 -F 로 준다). 운영은 -F 를 주지 않는다: /etc/ssh/ssh_config 도 읽게
 SSH_CONFIG = os.environ.get("POCKETOP_SSH_CONFIG") or os.path.join(HOME, ".ssh/config")
 APP_SOCKET = os.environ.get("POCKETOP_SOCKET", "/run/pocketop/pocketop.sock")
-CLIENT = os.environ.get("POCKETOP_CLIENT", "/usr/local/bin/pocketop")
+# 가상 머신 판에서는 옆에 있고, /usr/local/bin 의 것은 그것을 부르는 한 줄이라 서버에 놓을 수 없다
+BESIDE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "pocketop")
+CLIENT = os.environ.get("POCKETOP_CLIENT") or (BESIDE if os.path.exists(BESIDE) else "/usr/local/bin/pocketop")
 SSH = os.environ.get("POCKETOP_SSH", "ssh")
 # 셸에 그대로 쳐도 되고 ssh 의 옵션(-)·토큰(%)으로 읽히지 않는 이름. 앱의 remote.RemoteHost 와 같다
 HOST = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_.-]{0,63}")

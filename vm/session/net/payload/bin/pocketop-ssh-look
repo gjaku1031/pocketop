@@ -36,11 +36,11 @@ users=$(getent shadow | awk -F: '$1 != "ubuntu" && $2 !~ /^[!*]/ { print $1 }')
 # shellcheck disable=SC2086 # 이름마다 한 낱말
 set -- ubuntu $users
 [ $# -le $most ] || answer UNKNOWN
-# sshd 는 로그인하지 않고 끊는 주소를 한동안 막는다 (PerSourcePenalties). 볼 때마다 다른 주소로 붙는다
-from=
-[ "$host" = ::1 ] || from="-b 127.$(shuf -i 1-254 -n 1).$(shuf -i 0-255 -n 1).$(shuf -i 1-254 -n 1)"
 got=KEY
 for user; do
+    # sshd 는 로그인하지 않고 끊는 주소를 한동안 막는다 (PerSourcePenalties). 계정마다 다른 주소로 붙는다. ::1 에는 고를 주소가 없다
+    from=
+    [ "$host" = ::1 ] || from="-b 127.$(shuf -i 1-254 -n 1).$(shuf -i 0-255 -n 1).$(shuf -i 1-254 -n 1)"
     for try in 1 2 3; do
         code=0
         # shellcheck disable=SC2086 # 선택 둘
