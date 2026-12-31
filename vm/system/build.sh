@@ -45,6 +45,9 @@ for from in "$here" "$vm"/session/*/; do
     [ "$from" = "$here" ] || [ ! -f "$from/packages/desktop.list" ] || sed '$a\' "$from/packages/desktop.list" >> "$root/payload/packages/desktop.list"
 done
 
+# 우리 데스크탑에 쓸 데 없는 것(xdg/ksplashrc, 접근성 단축키). 자동 시작이 아니라 유닛으로 떠서 xdg/autostart 로는 막히지 않는다
+for unit in plasma-ksplash plasma-kaccess; do ln -s /dev/null "$root/user-units/$unit.service"; done
+
 wants() { mkdir -p "$root/units/$1.wants"; local u; for u in "${@:2}"; do ln -s "$u" "$root/units/$1.wants/${u##*/}"; done; }
 wants sysinit.target ../pocketop-relay.service ../pocketop-zram.service
 wants multi-user.target ../pocketop-install.service /usr/lib/systemd/system/systemd-{networkd,resolved}.service

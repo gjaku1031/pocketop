@@ -489,11 +489,12 @@ def stage_system_cuts(cuts=None):
         # 우분투만 다시 까는 때: 새 system.img 에 쓰던 home.img
         used = cut == "unpacking"
         if used:
-            make_fs(blank(os.path.basename(saved(cut)[1]), HOME_GB, new=False), "pocketop-home", {"ubuntu/mine": "kept"})
+            make_fs(blank(os.path.basename(saved(cut)[1]), HOME_GB, new=False), "pocketop-home", {"ubuntu/mine": "kept\n"})
         vm = resume(cut, BEGUN, 1800, **({} if args is None else {"kernel_args": args}))
         whole(vm, "system")
         if used:
-            check("cut/used-home-is-kept", vm.sh("cat /home/ubuntu/mine; ls -A /home/ubuntu")[1].split() == ["kept", "mine"], vm.last.get("boot"))
+            out = vm.sh("cat /home/ubuntu/mine; ls -A /home/ubuntu")[1]
+            check("cut/used-home-is-kept", out.split() == ["kept", "mine"], (out, vm.last.get("boot")))
         if args is not None:
             code, out = vm.sh(". /etc/default/locale; echo $LANG; date +%Z; locale 2>&1 | grep -c Cannot; cat /etc/dpkg/dpkg.cfg.d/pocketop-lang")
             check(f"names/lang '{args}'", out.split()[:3] == ["en_US.UTF-8", "UTC", "0"] and "passwd" not in out, out)
@@ -585,8 +586,12 @@ def stage_desktop():
         e = vm.wait(up, 3000)
         if not check(f"desktop/{label}-up", e, e or vm.sh("journalctl -b --no-pager | tail -60")[1]):
             return False
-        time.sleep(60)
-        check(f"desktop/{label}-picture", vm.shoot(f"desktop-{label}"))
+        # 화면을 찍은 것만으로는 모른다: 검은 바탕에 커서뿐일 수 있다. up 이라고 했으면 곧 그려져 있어야 한다
+        seen, end, began = 0, time.time() + 900, time.time()
+        while seen < 50 and time.time() < end:
+            time.sleep(10)
+            seen = vm.colours(f"desktop-{label}") if vm.shoot(f"desktop-{label}") else 0
+        check(f"desktop/{label}-picture", seen >= 50, f"색 {seen}가지, up 뒤 {time.time() - began:.0f}초" + ("" if seen >= 50 else vm.sh("journalctl -b --no-pager | grep -iE 'plasmashell|kwin' | tail -30")[1]))
         return True
 
     vm = boot("desktop", d, screen="1280x800@60")
@@ -599,6 +604,8 @@ def stage_desktop():
         check("desktop/no-failed-units", out == "", (out, vm.sh("journalctl -b -p warning --no-pager | tail -40")[1] if out else ""))
         code, out = vm.sh(KDE)
         info("desktop/processes", re.sub(r"\s+", " ", out))
+        code, out = vm.sh("pgrep -l 'geoclue|kaccess|ksplash|baloo'")
+        check("desktop/hidden-things-do-not-run", out == "", out)
         # 폰 파일: 붙지 않았을 때도 빈 폴더로 바로 열린다
         code, out = vm.sh("readlink /sdcard; time -p ls /sdcard/; grep -c 'file:///sdcard' ~/.local/share/user-places.xbel; grep -o '폰 파일' ~/.local/share/user-places.xbel", user="ubuntu")
         check("desktop/phone-files-place", out.startswith("mnt/phone") and "\n1\n폰 파일" in out, out)

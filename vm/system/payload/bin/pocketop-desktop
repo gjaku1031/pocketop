@@ -2,16 +2,18 @@
 # 데스크탑을 켜고 끄는 데 드는 일. pocketop-desktop.service 가 root 로 부른다.
 #   prepare   화면이 이어질 때까지 기다린다
 #   place     파일 관리자의 옆 목록에 폰 폴더를 넣는다. 사람이 지웠으면 다시 넣지 않는다 (사용자의 것이라 ubuntu 로 부른다)
-#   ready     KWin 이 그리고 plasmashell 이 뜨면 앱에 알린다
+#   ready     KWin 이 그리고 plasmashell 이 바탕 화면을 불러오면 앱에 알린다
 #   stop      사용자의 systemd 아래에서 도는 KWin, Plasma, 거기서 연 프로그램까지 끝낸다. 안 그러면 메모리가 돌아오지 않는다
 #   stopped   앱에 알린다
 set -u
 user=ubuntu uid=1000
 tell() { echo "desktop $*"; /run/pocketop/bin/pocketop-relay event desktop "$@" || true; }
 flips() { sed -n 's/.*\bflips=\([0-9]*\).*/\1/p' /sys/devices/platform/pocketop-gpu/stats 2> /dev/null | head -1; }
+# plasmashell 이 바탕 화면을 불러왔는가. 버스에 이름만 올린 때는 화면이 아직 검다
 shell_up() {
     setpriv --reuid=$uid --regid=$uid --init-groups env XDG_RUNTIME_DIR=/run/user/$uid DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$uid/bus \
-        busctl --user --no-pager status org.kde.plasmashell > /dev/null 2>&1
+        busctl --user --no-pager --auto-start=no call org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell evaluateScript s 'print(desktops().length)' 2> /dev/null |
+        grep -q '^s "[1-9]'
 }
 
 case ${1:-} in

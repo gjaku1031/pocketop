@@ -9,6 +9,7 @@ import struct
 import subprocess
 import threading
 import time
+import zlib
 
 VM = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 MB = 1 << 20
@@ -199,6 +200,15 @@ class Machine:
                 os.replace(new.pop(), f"{self.work}/{name}.png")
                 return True
         return False
+
+    def colours(self, name):
+        """그 장에 있는 색의 수(드문드문 센다). 검은 바탕에 커서뿐이면 두셋이다. fake-screen.c 가 쓰는 꼴(RGB, 거르개 0)만 안다"""
+        with open(f"{self.work}/{name}.png", "rb") as f:
+            png = f.read()
+        width, size = struct.unpack(">I", png[16:20])[0], struct.unpack(">I", png[33:37])[0]
+        raw = zlib.decompress(png[41:41 + size])
+        row = 1 + width * 3
+        return len({raw[y + 1 + x * 3:y + 4 + x * 3] for y in range(0, len(raw), row * 4) for x in range(0, width, 4)})
 
     # ---- 콘솔 ----
 
