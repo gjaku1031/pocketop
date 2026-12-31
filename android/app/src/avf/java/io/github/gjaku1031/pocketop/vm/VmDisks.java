@@ -24,6 +24,9 @@ import java.util.List;
  * 적어 두면 끊긴 뒤에 다른 것이 켜면서 사람의 홈을 지운다.
  * <p>
  * 가상 머신은 "새것" 이라고 적힌 디스크를 포맷한다. 그 글은 방금 새로 만든 파일에만 적고, 있던 파일에는 어떤 길로도 적지 않는다.
+ * <p>
+ * 디스크마다 꼴의 번호가 있다. 앱이 바뀌며 전의 우분투를 그대로 켤 수 없게 되면 {@link #FORMAT} 을 올리고, 스스로 옮겨 주지 못하는 꼴까지
+ * {@link #OLDEST} 를 올린다. 옆에 적힌 번호({@value #FORMATS})가 이 둘의 밖이면 켜지 않는다: 더 새 앱이 쓰던 디스크에도 손대지 않는다.
  */
 public final class VmDisks {
     private static final String TAG = "PocketopVm";
@@ -32,6 +35,13 @@ public final class VmDisks {
     /** 새 디스크의 끝에 적는 글의 앞. 뒤에 디스크의 크기가 붙는다. 읽는 쪽은 {@code vm/system/init} 이다 */
     private static final String NEW_DISK = "pocketop: new disk ";
     private static final int NEW_DISK_BYTES = 4096;
+
+    /** 이 앱이 만드는 디스크의 꼴이고, 아는 가장 새 꼴 */
+    static final int FORMAT = 1;
+    /** 이 앱이 이어 쓸 수 있는 가장 옛 꼴. avf 판의 매니페스트에도 같은 값이 있어 깔기 전에 견준다 (update/GitHubSource) */
+    public static final int OLDEST = 1;
+    /** 디스크의 이름마다 꼴의 번호. 없는 것은 1 이다 */
+    private static final String FORMATS = "format.json";
 
     /** 디스크를 만들어도 된다는 한 번의 허락. 도는 설치({@link VmInstall}) 하나만 쥐고, 그 설치가 끝나거나 그 프로세스가 죽으면 없다. 어디에도 적지 않는다 */
     interface Permit {
@@ -95,6 +105,44 @@ public final class VmDisks {
     List<File> all() { return List.of(system, home); }
 
     static boolean holds(File disk) { return disk.isFile() && disk.length() > 0; }
+
+    private JSONObject formats() throws IOException, JSONException {
+        File f = new File(dir, FORMATS);
+        return f.exists() ? new JSONObject(new String(Files.readAllBytes(f.toPath()), StandardCharsets.UTF_8)) : new JSONObject();
+    }
+
+    /** 옆에 적힌 꼴의 번호. 읽지 못하면 아는 어떤 것보다 크다 */
+    int format(File disk) {
+        try {
+            return formats().optInt(disk.getName(), 1);
+        } catch (IOException | JSONException e) {
+            Log.w(TAG, "디스크의 꼴을 읽지 못함", e);
+            return Integer.MAX_VALUE;   // 모르는 디스크에는 손대지 않는다
+        }
+    }
+
+    /**
+     * 이어 쓸 수 있는 가장 옛 꼴이 이것인 앱으로 바꾸면 지금 우분투를 쓰지 못하는지.
+     *
+     * @param oldest 그 앱의 {@link #OLDEST}
+     * @return 있는 디스크 가운데 하나라도 더 옛것이면 true. 디스크가 없으면 false
+     */
+    public boolean olderThan(int oldest) { return all().stream().anyMatch(d -> holds(d) && format(d) < oldest); }
+
+    /**
+     * 이 앱이 쓰지 못하는 꼴의 디스크가 있으면 켜지 않는다.
+     *
+     * @param f 켜기 전에 새로 만들 것. 만들지 않으면 null
+     * @throws VmWhy.Refused 새로 만들고도 남는 디스크의 꼴을 이 앱이 모르거나 버렸다
+     */
+    void fits(Fresh f) throws VmWhy.Refused {
+        for (File d : all()) {
+            if (!holds(d) || f == Fresh.ALL || f == Fresh.SYSTEM && d.equals(system)) continue;
+            int was = format(d);
+            if (was > FORMAT) throw VmWhy.of(VmWhy.Kind.DISK_NEWER).refused();
+            if (was < OLDEST) throw VmWhy.of(VmWhy.Kind.DISK_OLDER).refused();
+        }
+    }
 
     /** @return 디스크가 다 있고 덜 끝난 설치가 없으면 true */
     public boolean installed() { return all().stream().allMatch(VmDisks::holds) && !mark.exists(); }
@@ -160,12 +208,13 @@ public final class VmDisks {
      * 허락받은 대로 디스크를 새로 만든다. 아무도 디스크를 쥐지 않은 것을 본 뒤에만 부른다.
      *
      * @param p 도는 설치가 쥔 허락. 여기서 쓰고 나면 없다
-     * @throws IOException 허락이 없거나({@link VmWhy.Kind#UNFINISHED}. 아무것도 바꾸지 않았다) 만들지 못함
+     * @throws IOException 허락이 없거나({@link VmWhy.Kind#UNFINISHED}) 남을 디스크를 쓰지 못하거나({@link #fits}. 둘 다 아무것도 바꾸지 않았다) 만들지 못함
      */
     void renew(Permit p) throws IOException {
         Setup s = setup();
         Fresh f = s == null ? null : p.take();
         if (f == null) throw VmWhy.of(VmWhy.Kind.UNFINISHED).refused();
+        fits(f);
         // 바꾸기 전에 적는다: 뒤에 적으면 그 사이에 끊겼을 때 빈 디스크를 쓰던 우분투로 안다
         if (f != Fresh.MISSING && s.old) write(new Setup(s.metered, s.tries, s.paused, false, s.replacing));
         between.run();
@@ -189,8 +238,27 @@ public final class VmDisks {
             for (long at = bytes - NEW_DISK_BYTES; end.hasRemaining(); ) at += c.write(end, at);
             c.force(true);
         }
+        if (format(disk) != FORMAT) relabel(disk);
         move(fresh, disk);
         Log.i(TAG, "새 디스크: " + disk.getName() + ", " + (bytes >> 20) + "MB 까지");
+    }
+
+    /** 번호는 그 이름의 디스크가 없는 동안에만 바꾼다: 어디서 끊겨도 있는 디스크의 번호가 틀리지 않는다. 지우는 것은 바로 갈릴 디스크다 */
+    private void relabel(File disk) throws IOException {
+        File part = new File(dir, FORMATS + ".part");
+        try (FileOutputStream out = new FileOutputStream(part)) {
+            JSONObject o = new JSONObject();
+            for (File d : all()) o.put(d.getName(), format(d));   // 읽지 못하던 것이면 남는 디스크는 계속 모르는 것이다
+            out.write(o.put(disk.getName(), FORMAT).toString().getBytes(StandardCharsets.UTF_8));
+            out.getFD().sync();
+        } catch (JSONException e) {
+            throw new IOException(e);
+        }
+        Files.deleteIfExists(disk.toPath());
+        syncDir();
+        between.run();
+        move(part, new File(dir, FORMATS));
+        between.run();
     }
 
     private void move(File from, File to) throws IOException {

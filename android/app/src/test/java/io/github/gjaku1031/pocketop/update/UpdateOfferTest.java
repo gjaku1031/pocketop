@@ -10,11 +10,13 @@ import android.content.pm.PackageInstaller;
 import io.github.gjaku1031.pocketop.notice.PocketopRequest;
 import io.github.gjaku1031.pocketop.notice.Outcome;
 
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import java.util.function.Consumer;
 
 /** 새 버전을 묻는 규칙 (#28, 결정 71). 진짜 Updater 에 가짜 GitHub·설치기를 붙인다 */
@@ -248,11 +250,11 @@ class UpdateOfferTest {
     @Test
     void 개발판_채널은_새_build_N_을_묻고_깐_뒤에는_조용하다() throws UpdateFailure {
         String before = listed("v0.2.0", 48) + "," + listed("build-41", 41);
-        source.latest = Release.pick("[" + before + "]");
+        source.latest = Release.pick("[" + before + "]", Channel.DEV);
         check();
         assertEquals(0, port.asked.size(), "깔린 것이 가장 새 개발판이다. 번호가 더 큰 안정판은 다른 채널의 것이다");
 
-        source.latest = Release.pick("[" + listed("build-52", 52) + "," + before + "]");
+        source.latest = Release.pick("[" + listed("build-52", 52) + "," + before + "]", Channel.DEV);
         check();   // 다음 주기 확인
         assertEquals(1, port.asked.size());
         answer(Outcome.ALLOWED);
@@ -266,5 +268,51 @@ class UpdateOfferTest {
         check();
         assertEquals(1, port.asked.size());
         assertEquals(UpdateState.Phase.LATEST, updater.state().phase);
+    }
+
+    // ---- 깔면 지금 우분투를 쓰지 못하는 판 ----
+
+    /** 디스크의 꼴이 3 인 우분투를 쓰는 avf 판 */
+    private void oldDisk(int oldestOfNew) throws UpdateFailure {
+        Updater.only(Channel.AVF, oldest -> 3 < oldest);
+        source.latest = Release.parse(listed("avf-7", 42).replace("versionCode: 42", "versionCode: 42\\noldestDisk: " + oldestOfNew).replace("pocketop-42", "pocketop-avf-7"), Channel.AVF);
+    }
+
+    @AfterEach
+    void back() { Updater.only(null, oldest -> false); }
+
+    @Test
+    void 우분투를_쓰지_못하게_되는_판은_백업부터_말하고_종료_때_깔지_않는다() throws UpdateFailure {
+        oldDisk(4);
+        port.open = true;
+        check();
+
+        assertTrue(port.asked.get(0).body().startsWith("이 버전은 지금 우분투를 사용할 수 없습니다"), port.asked.get(0).body());
+        assertTrue(port.asked.get(0).body().contains("백업"));
+        assertNull(port.asked.get(0).no(), "'나중에(종료 때)' 가 아니다");
+        answer(Outcome.DENIED);
+        assertFalse(offer.readyAtQuit());
+        assertEquals(Set.of(), source.apks, "사람이 고르기 전에는 받지도 않는다");
+        assertEquals(UpdateState.Phase.AVAILABLE, updater.state().phase);
+    }
+
+    @Test
+    void 알고_고르면_깔린다() throws UpdateFailure {
+        oldDisk(4);
+        check();
+        answer(Outcome.ALLOWED);
+
+        assertEquals(1, installer.sessions.size());
+    }
+
+    @Test
+    void 디스크를_이어_쓰는_판은_여느_업데이트와_같다() throws UpdateFailure {
+        oldDisk(3);
+        port.open = true;
+        check();
+
+        assertFalse(port.asked.get(0).body().contains("백업"));
+        answer(Outcome.DENIED);
+        assertTrue(offer.readyAtQuit());
     }
 }

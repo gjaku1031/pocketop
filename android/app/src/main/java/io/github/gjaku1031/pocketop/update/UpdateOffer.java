@@ -17,6 +17,7 @@ import java.util.function.Consumer;
  * 확인을 눌렀을 때만 묻는다 ({@link Installed#devBuild}).
  * <p>
  * 우분투 설치나 백업이 도는 동안에는 깔지 않는다: 깔리면 안드로이드가 앱을 내려 하던 일이 끊긴다. 설치를 눌렀으면 받아만 두고, 그 일이 끝나면 다시 묻는다.
+ * 깔면 지금 우분투를 쓰지 못하는 판은 그것을 먼저 말하고, 사람이 고르기 전에는 받지도 종료 때 깔지도 않는다 ({@link Updater#strands}).
  * 저절로 깔지 않는 까닭은 시스템 확인 창이 Pocketop 이 앞에 있을 때만 뜨고, 그 사이 모니터에 프로그램이 떴을 수 있어서다.
  * 메인 스레드 전용, 안드로이드 API 를 쓰지 않는다.
  */
@@ -161,11 +162,13 @@ public final class UpdateOffer {
 
     /** @param byHand 사람이 방금 누른 일에 이어 묻는다: 창으로 띄운다 */
     private void ask(Release r, boolean byHand) {
-        boolean open = port.monitorOpen();
+        boolean open = port.monitorOpen(), strands = Updater.strands(r);
         asked = r.versionCode;
         String text = Texts.get(R.string.update_offer_text);
+        if (strands) text = Texts.get(R.string.update_strands) + "\n\n" + text;
         if (open) text += "\n\n" + Texts.get(R.string.update_closes_programs);
-        String title = Texts.get(R.string.update_offer_title, r.label()), yes = Texts.get(R.string.notice_install_yes), no = open ? Texts.get(R.string.update_later_quit) : null;
+        String title = Texts.get(R.string.update_offer_title, r.label()), yes = Texts.get(R.string.notice_install_yes);
+        String no = open && !strands ? Texts.get(R.string.update_later_quit) : null;
         port.ask(byHand ? PocketopRequest.act(KEY, title, text, yes, no) : PocketopRequest.offer(KEY, title, text, yes, no), o -> answered(r, open, o));
     }
 
@@ -176,7 +179,7 @@ public final class UpdateOffer {
         if (s.release == null || s.release.versionCode != r.versionCode) return;   // 그새 다른 판이나 채널이 됐다
         if (o == Outcome.DENIED) {
             later = r.versionCode;
-            atQuit = warned ? r.versionCode : 0;
+            atQuit = warned && !Updater.strands(r) ? r.versionCode : 0;
             changed();
             return;
         }

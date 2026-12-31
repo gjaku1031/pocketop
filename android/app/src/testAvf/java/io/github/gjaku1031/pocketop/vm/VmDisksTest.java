@@ -147,4 +147,77 @@ class VmDisksTest {
         assertTrue(disks.losesSystem(Fresh.SYSTEM));
         assertFalse(disks.losesSystem(Fresh.MISSING) || disks.losesHome(Fresh.MISSING));
     }
+
+    // ================= 디스크의 꼴 =================
+
+    private void formats(String json) throws IOException { Files.writeString(new File(dir, "format.json").toPath(), json); }
+
+    private VmWhy.Kind unfit(Fresh f) {
+        try {
+            disks.fits(f);
+            return null;
+        } catch (VmWhy.Refused e) {
+            return e.why.kind();
+        }
+    }
+
+    @Test void 번호가_없는_디스크는_1_이고_디스크가_없으면_잃을_것도_없다() throws Exception {
+        assertFalse(disks.olderThan(2));
+        used(disks.home());
+        assertTrue(disks.olderThan(2));
+        assertFalse(disks.olderThan(1));
+        assertNull(unfit(null));
+    }
+
+    @Test void 더_새_앱의_디스크나_읽지_못하는_번호면_쓰지_않는다() throws Exception {
+        used(disks.system());
+        used(disks.home());
+        formats("{\"home.img\": " + (VmDisks.FORMAT + 1) + "}");
+        assertEquals(VmWhy.Kind.DISK_NEWER, unfit(null));
+        assertEquals(VmWhy.Kind.DISK_NEWER, unfit(Fresh.MISSING));
+        assertEquals(VmWhy.Kind.DISK_NEWER, unfit(Fresh.SYSTEM), "홈은 그대로 남는다");
+        assertNull(unfit(Fresh.ALL));
+        formats("{\"home.img\": " + (VmDisks.OLDEST - 1) + "}");
+        assertEquals(VmWhy.Kind.DISK_OLDER, unfit(null));
+        formats("{");
+        assertEquals(VmWhy.Kind.DISK_NEWER, unfit(null));
+    }
+
+    @Test void 남을_홈을_쓰지_못하면_아무것도_새로_만들지_않는다() throws Exception {
+        byte[] system = used(disks.system()), home = used(disks.home());
+        formats("{\"system.img\": 9, \"home.img\": 9}");
+        assertThrows(VmWhy.Refused.class, () -> renew(Fresh.SYSTEM));
+        assertArrayEquals(system, Files.readAllBytes(disks.system().toPath()));
+        assertArrayEquals(home, Files.readAllBytes(disks.home().toPath()));
+    }
+
+    /** 어디서 끊겨도 있는 디스크의 번호는 맞다: 옛 디스크를 새것으로 적거나 새 디스크를 옛것으로 적지 않는다 */
+    @Test void 새로_만든_디스크의_번호는_어디서_끊겨도_맞다() throws Exception {
+        for (String was : new String[] {"{\"system.img\": 9, \"home.img\": 9}", "{"}) for (int cut = 0; ; cut++) {
+            used(disks.system());
+            used(disks.home());
+            formats(was);
+            int[] left = {cut};
+            disks.between = () -> { if (left[0]-- == 0) throw new IllegalStateException("끊김"); };
+            boolean done = true;
+            try {
+                renew(Fresh.ALL);
+            } catch (IllegalStateException e) {
+                done = false;
+            }
+            disks.between = () -> { };
+            String at = was + " " + cut;
+            for (File d : disks.all()) if (d.exists()) assertEquals(Files.readAllBytes(d.toPath())[0] == 7, disks.format(d) != VmDisks.FORMAT, at + ": " + d.getName());
+            if (!done) renew(Fresh.ALL);
+            assertNull(unfit(null), at);
+            disks.done();
+            if (done) break;
+        }
+    }
+
+    /** 앱은 깔기 전에 매니페스트의 값을 읽고, 켤 때는 코드의 값을 본다 */
+    @Test void 매니페스트에_적은_가장_옛_꼴이_코드와_같다() throws Exception {
+        String manifest = Files.readString(new File("src/avf/AndroidManifest.xml").toPath());
+        assertTrue(manifest.contains("android:name=\"io.github.gjaku1031.pocketop.OLDEST_DISK\" android:value=\"" + VmDisks.OLDEST + "\""));
+    }
 }

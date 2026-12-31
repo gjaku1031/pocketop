@@ -1130,4 +1130,19 @@ class VmEngineTest {
         Thread.sleep(100);
         assertEquals(State.UP, engine.status().state(), "쓰는 중에는 보지 않는다");
     }
+
+    @Test void 더_새_앱이_쓰던_디스크면_까닭을_말하고_아무것도_쓰지_않는다() throws Exception {
+        Files.writeString(new File(dir, "format.json").toPath(), "{\"system.img\": 9}");
+        engine.start(0);
+        await("까닭", () -> why() == VmWhy.Kind.DISK_NEWER);
+        until(State.OFF);
+        assertEquals(0, vm.started.size());
+        assertEquals(1, new File(dir, "system.img").length());
+        assertEquals(1, new File(dir, "home.img").length());
+        assertFalse(new File(dir, "Image").exists(), "커널을 풀지도 않는다");
+        assertFalse(files("1").markedOn());
+
+        assertTrue(new File(dir, "format.json").delete());   // 앱을 다시 새것으로
+        on();
+    }
 }

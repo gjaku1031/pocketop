@@ -12,8 +12,9 @@ import java.util.regex.Pattern;
 
 /**
  * GitHub Release 하나. tools/ci/release.sh 가 만드는 모양을 읽는다:
- * 개발판은 태그 build-N 과 자산 pocketop-N.apk, 안정판은 태그 vX.Y.Z 와 자산 pocketop-X.Y.Z.apk ({@link Channel}).
- * 본문 첫 줄 "versionCode: N", 둘째 줄 "versionName: 이름", 이어서 "- 커밋 제목 (해시)" 목록.
+ * 개발판은 태그 build-N 과 자산 pocketop-N.apk, 안정판은 태그 vX.Y.Z 와 자산 pocketop-X.Y.Z.apk, avf 판은 태그 avf-N 과 자산
+ * pocketop-avf-N.apk ({@link Channel}). 본문 첫 줄 "versionCode: N", 둘째 줄 "versionName: 이름", avf 판은 그다음 줄 "oldestDisk: N",
+ * 이어서 "- 커밋 제목 (해시)" 목록.
  */
 public final class Release {
     public final int versionCode;
@@ -23,9 +24,13 @@ public final class Release {
     public final long apkSize;
     /** 이전 릴리스 이후 커밋 제목 (새 것이 앞) */
     public final List<String> commits;
-    private Release(int versionCode, String versionName, String apkUrl, long apkSize, List<String> commits) {
+    /** 이 판이 이어 쓸 수 있는 가장 옛 디스크의 꼴 ({@link Updater#only}). 우분투의 디스크가 없는 지금 판은 0 */
+    public final int oldestDisk;
+
+    private Release(int versionCode, String versionName, int oldestDisk, String apkUrl, long apkSize, List<String> commits) {
         this.versionCode = versionCode;
         this.versionName = versionName;
+        this.oldestDisk = oldestDisk;
         this.apkUrl = apkUrl;
         this.apkSize = apkSize;
         this.commits = Collections.unmodifiableList(commits);
@@ -33,6 +38,7 @@ public final class Release {
 
     private static final Pattern CODE_LINE = Pattern.compile("(?m)^versionCode:\\s*(\\d+)\\s*$");
     private static final Pattern NAME_LINE = Pattern.compile("(?m)^versionName:\\s*(\\S+)\\s*$");
+    private static final Pattern DISK_LINE = Pattern.compile("(?m)^oldestDisk:\\s*(\\d+)\\s*$");
     private static final Pattern COMMIT_LINE = Pattern.compile("(?m)^- (.+) \\([0-9a-f]{7,40}\\)\\s*$");
 
     /**
@@ -61,14 +67,15 @@ public final class Release {
     }
 
     /**
-     * releases 목록 응답에서 개발판의 가장 큰 번호 ({@link GitHubReleases#latest}). 초안·시험 릴리스(test-*)·안정판·
+     * releases 목록 응답에서 그 채널의 가장 큰 번호 ({@link GitHubReleases#latest}). 초안·시험 릴리스(test-*)·다른 채널·
      * 모양이 다른 릴리스는 건너뛴다.
      *
      * @param listJson GitHub releases 목록 응답
-     * @return 개발판 가운데 versionCode 가 가장 큰 것
-     * @throws UpdateFailure 목록을 읽지 못했거나 개발판이 하나도 없다 ({@link UpdateFailure.Reason#NO_RELEASE})
+     * @param channel  목록에서 고르는 채널
+     * @return 그 채널에서 versionCode 가 가장 큰 것
+     * @throws UpdateFailure 목록을 읽지 못했거나 그 채널의 것이 하나도 없다 ({@link UpdateFailure.Reason#NO_RELEASE})
      */
-    public static Release pick(String listJson) throws UpdateFailure {
+    public static Release pick(String listJson, Channel channel) throws UpdateFailure {
         JSONArray list;
         try {
             list = new JSONArray(listJson);
@@ -81,11 +88,11 @@ public final class Release {
             JSONObject o = list.optJSONObject(i);
             if (o == null || o.optBoolean("draft")) continue;
             Release r;
-            try { r = parse(o, Channel.DEV); } catch (UpdateFailure f) { skipped++; continue; }
+            try { r = parse(o, channel); } catch (UpdateFailure f) { skipped++; continue; }
             if (best == null || r.versionCode > best.versionCode) best = r;
         }
         if (best == null) throw new UpdateFailure(UpdateFailure.Reason.NO_RELEASE,
-                "개발판 릴리스가 없음" + (skipped > 0 ? " (읽지 못한 릴리스 " + skipped + "개)" : ""));
+                channel + " 의 릴리스가 없음" + (skipped > 0 ? " (읽지 못한 릴리스 " + skipped + "개)" : ""));
         return best;
     }
 
@@ -95,31 +102,34 @@ public final class Release {
             String body = o.optString("body", "");
             if (!channel.tag.matcher(tagName).matches()) throw new UpdateFailure(UpdateFailure.Reason.NO_RELEASE, channel + " 의 태그가 아님: " + tagName);
             boolean stable = channel == Channel.STABLE;
-            int code;
-            if (stable) {
-                Matcher line = CODE_LINE.matcher(body);
-                if (!line.find()) throw new UpdateFailure(UpdateFailure.Reason.NO_RELEASE, tagName + " 의 본문에 versionCode 가 없음");
-                code = Integer.parseInt(line.group(1));
-            } else code = Integer.parseInt(tagName.substring("build-".length()));
+            int code = channel == Channel.DEV ? Integer.parseInt(tagName.substring("build-".length())) : number(CODE_LINE, body, tagName);
+            // 적히지 않은 avf 판은 받지 않는다: 깔면 우분투를 잃는지 물을 수 없다
+            int oldestDisk = channel == Channel.AVF ? number(DISK_LINE, body, tagName) : 0;
             Matcher name = NAME_LINE.matcher(body);
             String versionName = stable ? tagName.substring(1) : name.find() ? name.group(1) : "";
             List<String> commits = new ArrayList<>();
             Matcher c = COMMIT_LINE.matcher(body);
             while (c.find()) commits.add(c.group(1));
             JSONArray assets = o.getJSONArray("assets");
-            String want = stable ? "pocketop-" + versionName + ".apk" : "pocketop-" + code + ".apk";
+            String want = "pocketop-" + (stable ? versionName : channel == Channel.AVF ? tagName : String.valueOf(code)) + ".apk";
             for (int i = 0; i < assets.length(); i++) {
                 JSONObject a = assets.getJSONObject(i);
                 if (!want.equals(a.optString("name"))) continue;
                 // REST 의 자산 주소(url)가 아니라 공개 자산 주소: 인증 없는 시간당 한도에 들지 않는다 (결정 132)
                 String url = a.getString("browser_download_url");
                 if (!publicAsset(url)) throw new UpdateFailure(UpdateFailure.Reason.NO_RELEASE, "자산 주소가 GitHub 의 releases/download 가 아님");
-                return new Release(code, versionName, url, a.getLong("size"), commits);
+                return new Release(code, versionName, oldestDisk, url, a.getLong("size"), commits);
             }
             throw new UpdateFailure(UpdateFailure.Reason.NO_RELEASE, "릴리스에 " + want + " 이 없음");
         } catch (JSONException | NumberFormatException e) {
             throw new UpdateFailure(UpdateFailure.Reason.NO_RELEASE, "릴리스 응답을 읽지 못함", e);
         }
+    }
+
+    private static int number(Pattern line, String body, String tagName) throws UpdateFailure {
+        Matcher m = line.matcher(body);
+        if (!m.find()) throw new UpdateFailure(UpdateFailure.Reason.NO_RELEASE, tagName + " 의 본문에 줄이 없음: " + line);
+        return Integer.parseInt(m.group(1));
     }
 
     /**
