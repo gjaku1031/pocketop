@@ -3,6 +3,7 @@
 import fcntl
 import mmap
 import os
+import random
 import select
 import signal
 import socket
@@ -133,6 +134,8 @@ def ioctl(fd, way, nr, data):
 class Program:
     """카메라를 쓰는 프로그램. Chrome 처럼 버퍼 넷을 mmap 으로 받는다"""
 
+    left = []       # 닫지 않은 것. 떨어진 시험이 남긴 것이 다음 시험의 카메라를 쥐지 않게 tearDown 이 닫는다
+
     def __init__(self, start=True):
         self.fd = os.open(DEVICE, os.O_RDWR | os.O_NONBLOCK)
         try:
@@ -141,6 +144,7 @@ class Program:
             os.close(self.fd)
             raise
         self.size, self.maps = self.format[:2], []
+        Program.left.append(self)
         if start:
             self.start()
 
@@ -168,11 +172,18 @@ class Program:
         """받은 장 하나. 시간이 다 되면 None"""
         if not select.select([self.fd], [], [], limit)[0]:
             return None
+        return self.take()[0]
+
+    def take(self, hold=0):
+        """기다리는 장을 꺼내 hold 초 쥐었다가 읽는다: 장, 데몬이 낸 뒤로 읽기를 마칠 때까지 걸린 초"""
         b = ioctl(self.fd, 3, 17, self.buffer(0))
         i, _, used = struct.unpack_from("<3I", b)
+        time.sleep(hold)
         data = self.maps[i][:used]
+        shown = struct.unpack_from("<2q", b, 24)
+        late = time.monotonic() - shown[0] - shown[1] / 1e6
         ioctl(self.fd, 3, 15, self.buffer(i))
-        return data
+        return data, late
 
     def real(self, limit=30):
         """검지 않은 장이 올 때까지"""
@@ -180,6 +191,7 @@ class Program:
         return until(lambda: (f := self.frame()) is not None and f != dark and f, limit)
 
     def close(self):
+        Program.left.remove(self)
         for m in self.maps:
             m.close()
         os.close(self.fd)
@@ -197,6 +209,8 @@ class CameraTest(unittest.TestCase):
         self.daemon = subprocess.Popen([sys.executable, "-u", DAEMON], env=dict(os.environ, PYTHONDONTWRITEBYTECODE="1"))
 
     def tearDown(self):
+        for p in Program.left[:]:
+            p.close()
         self.app.close()
         self.assertIsNone(self.daemon.poll(), "데몬이 죽었다")
         self.daemon.send_signal(signal.SIGTERM)
@@ -351,6 +365,29 @@ class CameraTest(unittest.TestCase):
         p.close()
         until(lambda: self.app.said[-1] == "off")
         until(lambda: self.size() == TALL)
+
+    def test_slow_program(self):
+        """우분투가 바빠 프로그램이 몇 장씩 밀려도 반쯤 바뀐 장을 받지 않는다"""
+        rnd, dark = random.Random(1), black(WIDE)
+        p = Program()
+        p.real()
+        total, torn, lates = 0, [], []
+        end = time.monotonic() + 30
+        while time.monotonic() < end:
+            time.sleep(rnd.uniform(0, 0.3))
+            got = []
+            while select.select([p.fd], [], [], 0)[0] and len(got) < 6:
+                got.append(p.take(rnd.choice((0, 0, 0, 0.03))))
+            for data, late in got:
+                if data == dark:
+                    continue
+                total += 1
+                lates.append(late)
+                if data != picture(WIDE, struct.unpack_from("<I", data)[0]):
+                    torn.append(round(late * 1000))
+        print(f"장 {total}, 섞임 {len(torn)}, 가장 늦게 읽은 것 {max(lates) * 1000:.0f}ms")
+        self.assertGreater(max(lates), 3 / self.app.fps, "밀린 적이 없어 보지 못했다")
+        self.assertEqual(torn, [], "섞인 장을 읽기까지 걸린 ms")
 
     def test_again_and_again(self):
         """빠르게 켜고 꺼도 앱에 가는 말의 짝이 맞고 끝은 꺼짐이다"""
