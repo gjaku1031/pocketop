@@ -1,0 +1,279 @@
+#!/usr/bin/python3
+"""폰의 카메라를 우분투의 보통 카메라 /dev/video0 으로 보인다. 앱은 relay 의 부름 camera 로 닿는다 (docs/avf/PROTOCOL.md "카메라").
+
+커널의 v4l2loopback 이 가짜 카메라이고 이 프로그램이 그 쓰는 쪽이다. 쓰는 쪽이 켜져 있는 동안만 카메라로 보이므로 늘 켜 둔다.
+프로그램이 찍기 시작하고 그만두는 것은 모듈이 사건으로 알린다. 그때만 앱에 찍어 달라고 하므로, 목록을 보거나 열어 보는 것으로는 폰의 카메라가 켜지지 않는다.
+앱이 없거나 끊기면 검은 장을 잇는다: Chrome 은 1초 동안 장이 없는 것이 열 번이면 카메라가 고장 난 것으로 치고 그만둔다.
+"""
+import errno
+import fcntl
+import mmap
+import os
+import select
+import signal
+import socket
+import struct
+import sys
+import time
+
+DEVICE = "/dev/video0"
+APP = "/run/pocketop/camera.sock"
+HEAD = struct.Struct("<4sIII")      # DCAM, 가로, 세로, 바이트 수 (0 이면 그림 없이 크기만)
+BLACK_S = 0.1                       # 앱이 없을 때 검은 장의 틈
+LINGER_S = 1                        # 그만 쓴 뒤 앱에 끄라고 하기까지. Chrome 은 장이 1초 없으면(우분투가 잠깐 멎었을 때) 스스로 껐다 켠다: 그때마다 폰의 카메라를 다시 열지 않는다
+QUIET_S = 2                         # 앱이 이만큼 말이 없으면 검은 장을 하나 끼운다. 어두운 곳에서 카메라가 느려진 것보다는 길다
+
+OUTPUT, MMAP, FIELD_NONE = 2, 1, 1
+I420 = int.from_bytes(b"YU12", "little")
+# 앱이 주는 그림의 색: BT.601, 밝기 16~235. priv 의 값이 있어야 커널이 뒤의 색 칸들을 지우지 않는다
+PRIV, SMPTE170M, YCBCR_601, LIMITED, REC709 = 0xFEEDCAFE, 1, 1, 2, 1
+CLIENT_USAGE = 0x08000000 + 0x08E00000 + 1     # v4l2loopback 의 사건: 찍는 프로그램이 있나
+
+
+def number(way, nr, size):
+    return way << 30 | size << 16 | ord("V") << 8 | nr
+
+
+S_FMT, REQBUFS, QUERYBUF, QBUF = number(3, 5, 208), number(3, 8, 20), number(3, 9, 88), number(3, 15, 88)
+STREAMON, STREAMOFF, S_PARM = number(1, 18, 4), number(1, 19, 4), number(3, 22, 204)
+DQEVENT, SUBSCRIBE = number(2, 89, 136), number(1, 90, 32)
+PIX = struct.Struct("<II12I")       # v4l2_format 의 앞: 종류, 빈칸, v4l2_pix_format
+
+
+def log(msg):
+    print(msg, flush=True)
+
+
+class Camera:
+    """가짜 카메라의 쓰는 쪽. 버퍼를 돌려 쓰고 마지막 하나는 늘 검다. 버퍼는 찍는 프로그램과 같은 메모리라 여기에 바로 받으면 복사가 없다"""
+
+    def __init__(self):
+        self.fd = os.open(DEVICE, os.O_RDWR | os.O_NONBLOCK | os.O_CLOEXEC)
+        fcntl.ioctl(self.fd, SUBSCRIBE, struct.pack("<III20x", CLIENT_USAGE, 0, 1))    # 1 = 지금 것부터 알려 달라
+        self.maps, self.size = [], None
+
+    def shape(self, w, h):
+        """크기를 정하고 켠다. 이미 쥔 프로그램이 있으면 그 크기 그대로다. 바꾸는 몇 ms 동안 모듈은 장치를 카메라로 보이지 않는다(그때 연 프로그램은 EINVAL 을 받는다)"""
+        if self.maps:
+            fcntl.ioctl(self.fd, STREAMOFF, struct.pack("<i", OUTPUT))
+            for m in self.maps:
+                m.close()
+            self.maps = []
+            fcntl.ioctl(self.fd, REQBUFS, struct.pack("<5I", 0, OUTPUT, MMAP, 0, 0))
+        want = PIX.pack(OUTPUT, 0, w, h, I420, FIELD_NONE, w, w * h * 3 // 2, SMPTE170M, PRIV, 0, YCBCR_601, LIMITED, REC709)
+        got = PIX.unpack_from(fcntl.ioctl(self.fd, S_FMT, want.ljust(208, b"\0")))
+        if got[4] != I420:
+            raise OSError(errno.EBUSY, "another writer holds the camera")
+        self.size, self.bytes = got[2:4], got[7]
+        fcntl.ioctl(self.fd, S_PARM, struct.pack("<5I", OUTPUT, 0, 0, 1, 30).ljust(204, b"\0"))
+        count = struct.unpack_from("<I", fcntl.ioctl(self.fd, REQBUFS, struct.pack("<5I", 4, OUTPUT, MMAP, 0, 0)))[0]
+        for i in range(count):
+            b = fcntl.ioctl(self.fd, QUERYBUF, struct.pack("<2I", i, OUTPUT).ljust(60, b"\0") + struct.pack("<I", MMAP).ljust(28, b"\0"))
+            self.maps.append(mmap.mmap(self.fd, self.bytes, offset=struct.unpack_from("<I", b, 64)[0]))
+        self.black = count - 1
+        self.wipe()
+        fcntl.ioctl(self.fd, STREAMON, struct.pack("<i", OUTPUT))
+        self.show(self.black)
+
+    def wipe(self):
+        """남은 그림을 지운다: 다음 프로그램은 앞사람의 마지막 장부터 받는다"""
+        w, h = self.size
+        empty = b"\x10" * (w * h) + b"\x80" * (self.bytes - w * h)
+        for m in self.maps:
+            m[:] = empty
+        self.next = 0
+
+    def show(self, i):
+        fcntl.ioctl(self.fd, QBUF, struct.pack("<4I", i, OUTPUT, self.bytes, 0).ljust(60, b"\0") + struct.pack("<I", MMAP).ljust(28, b"\0"))
+
+    def room(self):
+        """다음 장을 받을 자리"""
+        return self.maps[self.next]
+
+    def shown(self):
+        """room 에 다 받았다. 모듈은 쓴 차례만 보므로 DQBUF 로 돌려받지 않고 차례로 쓴다"""
+        self.show(self.next)
+        self.next = (self.next + 1) % self.black
+
+    def used(self):
+        """사건 하나: 찍는 프로그램이 있나"""
+        return struct.unpack_from("<I", fcntl.ioctl(self.fd, DQEVENT, bytes(136)), 8)[0] > 0
+
+    def changes(self, ms):
+        """그 안에 사건이 또 오나"""
+        poll = select.poll()
+        poll.register(self.fd, select.POLLPRI)
+        return bool(poll.poll(ms))
+
+
+def holds(pid):
+    for n in os.listdir(f"/proc/{pid}/fd"):
+        try:
+            if os.readlink(f"/proc/{pid}/fd/{n}") == DEVICE:
+                return True
+        except OSError:
+            pass        # 보는 사이에 닫힌 다른 파일
+    return False
+
+
+def program():
+    """카메라를 연 프로그램. 폰의 머리줄에 보이는 글일 뿐이다"""
+    for pid in filter(str.isdigit, os.listdir("/proc")):
+        try:
+            if int(pid) != os.getpid() and holds(pid):
+                with open(f"/proc/{pid}/comm") as f:
+                    return f.read().strip()
+        except OSError:
+            pass
+    return "?"
+
+
+class Feed:
+    def __init__(self):
+        self.camera = Camera()
+        self.want = (1280, 720)      # 앱이 말해 준 크기. 쓰는 이가 없을 때 이것으로 바꾼다
+        self.wanted, self.left, self.app = False, None, None     # 앱에 찍어 달라고 할 것인가, 그만 쓴 때(다시 쓰는지 기다리는 중)
+        self.again = self.last = 0
+        self.camera.shape(*self.want)
+
+    # ---- 앱 ----
+
+    def call(self):
+        self.again = time.monotonic() + 1
+        s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        try:
+            s.connect(APP)
+            # 장 하나를 되도록 한 번에 읽되(MSG_WAITALL), 앱이 멎어도 그만두라는 사건을 늦게 보지 않게
+            s.setsockopt(socket.SOL_SOCKET, socket.SO_RCVTIMEO, struct.pack("<2q", 0, 200_000))
+            s.sendall(b"sizes\n")
+        except OSError:
+            s.close()
+            return
+        self.app, self.stopping, self.into = s, False, None
+        self.head, self.got = bytearray(HEAD.size), 0
+        if self.wanted:
+            self.ask()
+
+    def ask(self):
+        w, h = self.camera.size
+        log(f"{self.name} started the camera ({w}x{h})")
+        self.say(f"stream {w} {h} {self.name}")
+
+    def say(self, line):
+        try:
+            self.app.sendall(line.encode(errors="replace") + b"\n")
+        except OSError as e:
+            self.hang_up(e)
+
+    def hang_up(self, why):
+        log(f"the app is gone: {why}")
+        self.app.close()
+        self.app = None
+        self.ended()
+
+    def ended(self):
+        """앱에서 더 올 그림이 없다"""
+        self.stopping, self.into = False, None
+        if not self.wanted:
+            self.camera.wipe()
+            self.camera.show(self.camera.black)
+            if self.camera.size != self.want:
+                self.camera.shape(*self.want)
+
+    def hear(self):
+        """온 만큼 받는다. 머리와 그림이 번갈아 온다"""
+        to = self.head if self.into is None else self.into
+        n = self.app.recv_into(memoryview(to)[self.got:], 0, socket.MSG_WAITALL)
+        if not n:
+            raise EOFError("closed")
+        self.got += n
+        if self.got < len(to):
+            return
+        self.got = 0
+        if self.into is not None:
+            self.into = None
+            if not self.stopping:
+                self.camera.shown()
+                self.last = time.monotonic()
+            return
+        mark, w, h, size = HEAD.unpack(self.head)
+        if mark != b"DCAM" or size not in (0, self.camera.bytes) or size and (w, h) != self.camera.size:
+            raise ValueError(f"unexpected head {bytes(self.head)}")
+        if size and not self.wanted and not self.stopping:
+            raise ValueError("a picture that was not asked for")
+        if size:
+            self.into = self.camera.room()
+        else:
+            self.want = (w, h)
+            self.ended()
+
+    # ---- 우분투 ----
+
+    def usage(self):
+        if not self.camera.used():
+            self.left = time.monotonic() if self.wanted else None
+            return
+        name = program()
+        if name == "?":     # 이름을 찾는 사이에 그만뒀거나(그 사건이 이어서 온다), 닫고 바로 다시 열었다
+            if self.camera.changes(100):
+                return
+            name = program()
+        if not self.wanted:
+            self.start(name)
+        elif self.left:
+            self.left = None
+            if name in ("?", self.name):
+                return
+            if self.app:
+                self.stop()
+                self.start(name)
+            else:
+                self.name = name
+
+    def start(self, name):
+        self.wanted, self.last, self.name = True, 0, name
+        if self.app:
+            self.ask()
+
+    def stop(self):
+        self.wanted, self.left = False, None
+        log("the camera is no longer used")
+        if self.app:
+            self.stopping = True
+            self.say("off")
+        else:
+            self.ended()
+
+    def run(self):
+        while True:
+            now = time.monotonic()
+            if not self.app and now >= self.again:
+                self.call()
+            if self.left and now >= self.left + LINGER_S:
+                self.stop()
+            if self.wanted and now >= self.last + (QUIET_S if self.app else BLACK_S):
+                self.camera.show(self.camera.black)
+                self.last = now
+            waits = [self.again - now] if not self.app else []
+            if self.left:
+                waits.append(self.left + LINGER_S - now)
+            if self.wanted:
+                waits.append(self.last + (QUIET_S if self.app else BLACK_S) - now)
+            poll = select.poll()
+            poll.register(self.camera.fd, select.POLLPRI)
+            if self.app:
+                poll.register(self.app, select.POLLIN)
+            ready = dict(poll.poll(max(0, min(waits)) * 1000 if waits else None))
+            if self.camera.fd in ready:
+                self.usage()
+            if self.app and self.app.fileno() in ready:
+                try:
+                    self.hear()
+                except (OSError, EOFError, ValueError) as e:
+                    if not isinstance(e, BlockingIOError):
+                        self.hang_up(e)
+
+
+if __name__ == "__main__":
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
+    Feed().run()

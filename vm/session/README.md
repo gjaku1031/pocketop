@@ -5,6 +5,7 @@
 | 폴더 | 무엇 | 앱 쪽 |
 |---|---|---|
 | `clip/` | 클립보드 데몬 `pocketop-clip` | `gui/DesktopClip` |
+| [`camera/`](camera/README.md) | 폰의 카메라를 `/dev/video0` 으로 보이는 데몬 `pocketop-camera` | `camera/` |
 | `ime/` | 한글 입력기, 앱 메뉴를 알리는 KWin 스크립트, 자판 배열 넣기. 지금 판과 같은 파일이라 `guest/assets/linux/` 를 가리키는 링크다. `user-units/` 의 것은 가상 머신에만 있다: KWin 이 우리 자판의 키를 입력기에 주지 않게 한다 (F-193) | `gui/ImeLine`, `gui/DesktopMarks`, `gui/DesktopLayout` |
 
 앱과 주고받는 바이트는 [PROTOCOL.md](../../docs/avf/PROTOCOL.md) 의 "세션의 데몬".

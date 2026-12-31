@@ -123,7 +123,6 @@ class RelayGuestTest {
             s.out().write(s.in().read());
             s.endOutput();
         });
-        ubuntu.listen("Test", "camera", s -> { });
         Thread.sleep(300);
         assertEquals(0, machine.starts.get());
         for (int boot = 0; boot < 2; boot++) {
@@ -149,6 +148,24 @@ class RelayGuestTest {
             machine.turn(VmClient.State.OFF);
             Thread.sleep(300);
         }
+    }
+
+    /** 카메라의 장은 네이티브가 소켓에 바로 쓴다: 바이트가 틀 없이 그대로 오간다 */
+    @Test void theCameraIsNotFramed() throws Exception {
+        machine(VmClient.State.UP);
+        ubuntu.listen("Test", "camera", s -> {
+            s.out().write(s.in().read());
+            s.in().read();
+        });
+        RelayLink a = machine.guest.next(), b = machine.guest.next();
+        for (RelayLink l : new RelayLink[] {a, b}) {
+            JSONObject serve = FakeGuest.line(l);
+            assertEquals("[\"camera\"]", serve.getJSONArray("serve").toString());
+            assertFalse(serve.has("framed"));
+        }
+        FakeGuest.say(a, "name", "camera", "uid", 0, "pid", 3);
+        a.output().write('q');
+        assertEquals('q', a.input().read());
     }
 
     @Test void aMissingFileIsNull() throws Exception {
