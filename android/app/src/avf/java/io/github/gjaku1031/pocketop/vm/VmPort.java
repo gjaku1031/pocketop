@@ -46,6 +46,15 @@ public interface VmPort {
     String stop(boolean force, Consumer<String> progress) throws IOException;
 
     /**
+     * 폰의 램을 우분투의 스왑으로 쓸지 고른다. 다음에 켤 때부터 듣는다.
+     *
+     * @param choice {@code auto}, {@code on}, {@code off}. null 이면 그대로 둔다
+     * @return 스왑의 지금 모습
+     * @throws IOException 가상 머신의 서비스가 답하지 않거나 적지 못함
+     */
+    String swap(String choice) throws IOException;
+
+    /**
      * 앱의 프로세스를 내리기 전에 끈다. {@link #stop} 과 같되 한도가 짧다: 우분투가 꺼지는 30초에 끊는 시간을 더해 40초. 이미 꺼져 있으면 바로 돌아온다.
      *
      * @return 꺼진 뒤의 상태 (로그)

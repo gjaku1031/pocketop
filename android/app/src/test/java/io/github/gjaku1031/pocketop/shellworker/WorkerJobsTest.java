@@ -100,6 +100,11 @@ class WorkerJobsTest {
         assertEquals(null, WorkerRequest.parse("grant-vm io.other.app"), "패키지 이름은 문으로 받지 않는다");
     }
 
+    @Test void 앱의_메모리_한도는_읽기만_한다() {
+        jobs.run(WorkerRequest.of(WorkerVerb.MEMORY_LIMITER));
+        assertEquals(List.of(List.of("/system/bin/am", "memory-limiter", "status")), ran);
+    }
+
     @Test void 능력표는_셸_길과_같은_꼴() {
         assertEquals("pocketop-capability sfdo=yes\npocketop-capability hal=yes\n", jobs.run(WorkerRequest.of(WorkerVerb.CAPABILITY)).out());
         assertEquals(List.of(List.of("/system/bin/service", "check", WorkerOutputs.HAL)), ran);

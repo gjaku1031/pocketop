@@ -78,6 +78,7 @@ class AvfSetupTest {
         @Override public String start(int memMb, Consumer<String> progress) { throw new AssertionError(); }
         @Override public String stop(boolean force, Consumer<String> progress) { throw new AssertionError(); }
         @Override public Closeable hold() { throw new AssertionError(); }
+        @Override public String swap(String choice) { throw new AssertionError(); }
         @Override public List<String> log(boolean previous, int lines) { throw new AssertionError(); }
         @Override public String powerOff() throws IOException {
             did.add("끄기");
