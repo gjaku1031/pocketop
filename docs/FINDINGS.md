@@ -509,6 +509,13 @@
 - 원인: `pocketop-ime` 는 조합 중인 글자를 `preedit_string` 의 `commit` 값에도 넣어 맡긴다. 포커스가 떠나면 그 자리에 확정되게 하려는 것이다. KWin 은 `commit_string` 을 받아도 맡은 값을 지우지 않고, 키가 오거나 마우스를 누르면 그 앞에서 맡은 값을 확정한다 (중첩된 KWin 은 마우스만이다, [F-06](#f-06)). 앱은 완성된 글자, 빈 조합, 키를 차례로 보내지만 답을 기다리는 것은 완성된 글자뿐이라, 키가 빈 조합보다 먼저 KWin 에 닿으면 같은 글자가 한 번 더 들어간다.
 - 대처: `pocketop-ime` 가 `commit_string` 바로 뒤에 빈 `preedit_string` 을 보내 맡긴 값을 비우고, KWin 이 거기까지 처리한 뒤에 답한다. 시험은 `tools/ci/pocketop-ime-test.py`.
 
+<a id="f-195"></a>
+### F-195. 자판 배열을 바꿔도 가끔 그대로다: kwriteconfig6 의 알림이 사라진다
+- 증상: `kxkbrc` 는 `us` 인데 KWin 은 앞의 배열(`de`)로 키를 푼다. 다시 바꾸거나 데스크탑을 껐다 켤 때까지 그대로다.
+- 원인: KWin 은 `kwriteconfig6 --notify` 가 세션 D-Bus 로 보내는 알림(`org.kde.kconfig.notify`)을 듣고 다시 읽는다. `kwriteconfig6` 은 알림을 보내는 줄에 세우고 바로 끝나서, 바쁠 때는 줄이 비기 전에 연결이 닫힌다.
+- 수치 (12-31): QEMU 에서 8번에 1번. CPU 를 0.4 개로 묶은 컨테이너에서 30번에 1번, 아래의 대처를 넣으면 30번에 0번.
+- 대처: `pocketop-keyboard-layout --live` 가 같은 알림을 `busctl` 로 한 번 더 보낸다 (두 판). `busctl` 은 다 보내고 끝난다.
+
 <a id="f-29"></a>
 ### F-29. 커서가 손보다 늦고, 앞당겨 그리면 클릭이 빗나간다 (F-31 을 합침)
 <a id="f-31"></a>
