@@ -2,7 +2,9 @@ package io.github.gjaku1031.pocketop.gui;
 
 import android.content.Context;
 import android.os.IBinder;
+import android.os.Process;
 import android.os.SystemClock;
+import android.provider.Settings;
 import android.util.Log;
 import android.view.Surface;
 
@@ -13,6 +15,7 @@ import io.github.gjaku1031.pocketop.text.NotShown;
 import io.github.gjaku1031.pocketop.vm.VmClient;
 
 import java.io.BufferedReader;
+import java.io.File;
 import java.io.IOException;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
@@ -32,8 +35,8 @@ final class VmDesktop extends DesktopStub implements ScreenOwner.Port<Surface> {
 
     private final VmClient machine;
     private final MainReports reports = new MainReports();
-    private final ScreenOwner<Surface> screen = new ScreenOwner<>(this);
-    private final Thread screenThread = new Thread(screen, "pocketop-screen");
+    private final ScreenOwner<Surface> screen;
+    private final Thread screenThread;
     private final GuestInput input;
     private final DesktopSound sound = new DesktopSound();
     private final DesktopClip clip = new DesktopClip();
@@ -44,6 +47,9 @@ final class VmDesktop extends DesktopStub implements ScreenOwner.Port<Surface> {
     VmDesktop(Context c) {
         machine = new VmClient(c);
         input = new GuestInput(machine);
+        int boot = Settings.Global.getInt(c.getContentResolver(), Settings.Global.BOOT_COUNT, 0);
+        screen = new ScreenOwner<>(this, new LinkEnds(new File(c.getFilesDir(), "link-ends"), boot, now()));
+        screenThread = new Thread(screen, "pocketop-screen");
         screenThread.start();
         machine.listen((now, why) -> {
             input.machine(now == VmClient.State.UP);
@@ -104,12 +110,13 @@ final class VmDesktop extends DesktopStub implements ScreenOwner.Port<Surface> {
             } catch (InterruptedException ignored) {
                 // 어차피 아래에서 프로세스째 끝낸다
             }
-            android.os.Process.killProcess(android.os.Process.myPid());
+            die();
         }, "pocketop-quit").start();
     }
 
     // ================= 화면의 주인이 시키는 것 =================
     @Override public void startMachine() { machine.start(); }
+    @Override public void die() { Process.killProcess(Process.myPid()); }
 
     @Override public ScreenOwner.Link<Surface> open(int w, int h, float hz) throws IOException { return link = new RendererLink(machine, screen, w, h, hz); }
 

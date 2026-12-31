@@ -28,10 +28,13 @@ public:
     // 라이브러리를 쓸 수 있으면 "", 아니면 까닭.
     static const std::string& problem();
 
-    // 게스트와 인사하고 돌린다 (5초까지 막힘). 안 되면 null 이고 까닭은 why 에.
-    // window 는 이 객체가 없어질 때까지 살아 있어야 한다. fd 는 부른 쪽이 닫는다. log 는 여러 스레드에서 온다.
-    static std::unique_ptr<Venus> start(void* window, size_t size, int fd, Display display, void (*log)(const char*), std::string& why);
-    ~Venus();
+    // 게스트와 인사하고 돌린다 (5초까지 막힘). 안 되면 null 이고 까닭은 why 에. late 는 게스트가 제때 답하지 않은 것뿐이라 다시 해 볼 만한지.
+    // window 는 stop 이 참을 줄 때까지 살아 있어야 한다. fd 는 부른 쪽이 닫는다. log 는 여러 스레드에서 온다.
+    static std::unique_ptr<Venus> start(void* window, size_t size, int fd, Display display, void (*log)(const char*), std::string& why, bool& late);
+
+    // 없애기 전에 부른다. 거짓이면 렌더러가 멈추지 않는다: 그 스레드들이 창과 버퍼와 이 객체를 아직 쥐고 있으니 아무것도 없애지 말고
+    // 프로세스를 끝낸다.
+    [[nodiscard]] bool stop();
 
     void released(uint32_t buffer, int fd);
     void latched(uint64_t frame, uint64_t ns);

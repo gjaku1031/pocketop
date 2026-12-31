@@ -13,8 +13,11 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
+import org.junit.jupiter.api.io.TempDir;
 
+import java.io.File;
 import java.io.IOException;
+import java.nio.file.Files;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
@@ -30,11 +33,18 @@ class ScreenOwnerTest {
     /** 잇기가 던질 것. null 이면 이어진다 */
     private volatile IOException refuse;
     private volatile boolean cannot;
+    /** 렌더러가 멈추지 않는다 */
+    private volatile boolean stuck;
     /** 있으면 렌더러를 끝내기 시작했다고 알리고 허락을 기다린다 */
     private volatile CountDownLatch closing, closeMay;
     /** 메인이 재는 것 (모니터의 "오래 걸려요" 안내) */
     private final DesktopLife life = new DesktopLife();
+    @TempDir File dir;
+    private ScreenOwner<String> owner;
     private Thread thread;
+
+    /** 진짜는 프로세스가 끝나 돌아오지 않는다 */
+    private static final class Dead extends RuntimeException { }
 
     private final class FakeLink implements ScreenOwner.Link<String> {
         @Override public void start() throws IOException {
@@ -44,7 +54,7 @@ class ScreenOwnerTest {
         @Override public void show(String s, ScreenFit fit, float wantedHz) { log.add("show " + s + " x" + fit.scale + " " + wantedHz); }
         @Override public void hide() { log.add("hide"); }
         @Override public void refresh(float hz) { log.add("refresh " + hz); }
-        @Override public void close() {
+        @Override public boolean close() {
             if (closing != null) {
                 closing.countDown();
                 try {
@@ -54,11 +64,16 @@ class ScreenOwnerTest {
                 }
             }
             log.add("close");
+            return !stuck;
         }
     }
 
-    private final ScreenOwner<String> owner = new ScreenOwner<>(new ScreenOwner.Port<>() {
+    private final ScreenOwner.Port<String> port = new ScreenOwner.Port<>() {
         @Override public void startMachine() { log.add("machine"); }
+        @Override public void die() {
+            log.add("die");
+            throw new Dead();
+        }
         @Override public ScreenOwner.Link<String> open(int w, int h, float hz) throws IOException {
             log.add("open " + w + "x" + h + " " + hz);
             if (cannot) throw new IOException("no renderer");
@@ -71,16 +86,35 @@ class ScreenOwnerTest {
         }
         @Override public void fit(ScreenFit fit) { }
         @Override public long now() { return clock.get(); }
-    });
+    };
 
     @BeforeEach void run() {
-        thread = new Thread(owner, "owner");
-        thread.start();
+        spawn(ends());
     }
 
     @AfterEach void quit() throws InterruptedException {
         owner.quit();
         thread.join();
+    }
+
+    private void spawn(LinkEnds ends) {
+        owner = new ScreenOwner<>(port, ends);
+        thread = new Thread(owner, "owner");
+        thread.setUncaughtExceptionHandler((t, e) -> { if (!(e instanceof Dead)) log.add(e.toString()); });
+        thread.start();
+    }
+
+    private LinkEnds ends() { return new LinkEnds(new File(dir, "link-ends"), 7, clock.get()); }
+
+    /** 프로세스가 죽고 메인이 새로 띄운다. 가상 머신은 돌고 있고 메인은 같은 모니터의 새 창을 준다 */
+    private void reborn(String surface) throws InterruptedException {
+        LinkEnds left = ends();   // 살아 있으면 아래에서 끝내며 또 적는다: 그 전의 파일을 읽는다
+        quit();
+        log.clear();
+        stuck = false;
+        spawn(left);
+        owner.machine(UP);
+        owner.surface(surface, 1920, 1080, HZ60);
     }
 
     private void expect(String... events) throws InterruptedException {
@@ -285,9 +319,86 @@ class ScreenOwnerTest {
         owner.machine(UP);
         expect("STARTING", "open 1920x1080 60.0", "show a x1.0 60.0", "refresh 60.0", "start", "session");
         owner.stopped(link);
+        expect("hide", "close");
+        owner.machine(DIED);
+        expect("GAVE_UP");
+        quiet();
+    }
+
+    @Test void 렌더러가_멈춘_적이_있어도_죽은_가상_머신은_다시_켠다() throws Exception {
+        upOn("a");
+        owner.stopped(link);
+        expect("hide", "close", "STARTING");
+        clock.addAndGet(ScreenOwner.AGAIN_MS);
+        owner.machine(UP);
+        expect("STARTING", "open 1920x1080 60.0", "show a x1.0 60.0", "refresh 60.0", "start", "session");
+        owner.painted(link);
+        expect("UP");
+        owner.stopped(link);   // 가상 머신이 죽어서 끊겼지만 아직 모른다
         expect("hide", "close", "GAVE_UP");
         owner.machine(DIED);
+        expect("STARTING", "machine");
+        owner.machine(STARTING);
+        clock.addAndGet(ScreenOwner.AGAIN_MS);
+        owner.machine(UP);
+        expect("STARTING", "open 1920x1080 60.0", "show a x1.0 60.0", "refresh 60.0", "start", "session");
+        owner.painted(link);
+        expect("UP");
+        owner.stopped(link);   // 새 게스트에서는 처음부터 센다
+        expect("hide", "close", "STARTING");
+    }
+
+    @Test void 렌더러를_끝내지_못하면_프로세스를_끝내고_새_프로세스가_이어_센다() throws Exception {
+        upOn("a");
+        stuck = true;
+        owner.stopped(link);
+        expect("hide", "close", "die");
+        reborn("b");
+        expect("STARTING", "open 1920x1080 60.0", "show b x1.0 60.0", "refresh 60.0", "start", "session");
+        owner.painted(link);
+        expect("UP");
+        stuck = true;
+        owner.stopped(link);
+        expect("hide", "close", "die");
+        reborn("c");
+        expect("GAVE_UP");   // 10분에 두 번째다
         quiet();
+        owner.surface("d", 1920, 1080, HZ60);   // 모니터를 다시 꽂았다
+        expect("STARTING", "open 1920x1080 60.0", "show d x1.0 60.0", "refresh 60.0", "start", "session");
+    }
+
+    @Test void 드라이버가_프로세스를_죽여도_센다() throws Exception {
+        upOn("a");
+        reborn("b");
+        expect("STARTING", "open 1920x1080 60.0", "show b x1.0 60.0", "refresh 60.0", "start", "session");
+        owner.stopped(link);
+        expect("hide", "close", "GAVE_UP");
+    }
+
+    @Test void 끄다가_못_멈춘_것과_모니터가_없을_때_죽은_것은_세지_않는다() throws Exception {
+        upOn("a");
+        stuck = true;
+        owner.wanted(false);
+        expect("session off", "hide", "close", "die");
+        assertFalse(ends().takeDied());
+        reborn("b");
+        expect("STARTING", "open 1920x1080 60.0", "show b x1.0 60.0", "refresh 60.0", "start", "session");
+        owner.clear();
+        assertFalse(ends().takeDied());
+    }
+
+    @Test void 끝난_때는_부팅마다_새로_세고_틀린_파일은_버린다() throws Exception {
+        File f = new File(dir, "other");
+        new LinkEnds(f, 7, 0).shown(true);
+        assertTrue(new LinkEnds(f, 7, 1000).takeDied());
+        new LinkEnds(f, 7, 0).shown(true);
+        assertFalse(new LinkEnds(f, 8, 1000).takeDied());
+        Files.write(f.toPath(), new byte[] {'7', ' '});
+        LinkEnds e = new LinkEnds(f, 7, 1000);
+        assertFalse(e.takeDied() || e.tooMany());
+        assertTrue(e.ended(1000));
+        assertFalse(new LinkEnds(f, 7, 1000).ended(2000));
+        assertTrue(new LinkEnds(f, 7, 1000).ended(2000 + DesktopRestarts.WINDOW_MS + 1));
     }
 
     @Test void 잇는_사이에_죽은_가상_머신도_한_번만_다시_켠다() throws Exception {
