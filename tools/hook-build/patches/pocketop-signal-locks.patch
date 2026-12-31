@@ -3,16 +3,19 @@ Pocketop: 상류의 게스트 훅에 없는 고침. 시그널 처리기에서 �
 코드와 까닭은 tools/hook-build/pocketop/signal-locks.c 에 있고 build-hook.sh 가 hook/pocketop/signal-locks.c 로 넣는다. 이 패치는 넣는 줄을 달고:
 - paths.c: 묶은 폴더의 표를 시그널을 막고, malloc 없이 만든다.
 - setup.c, hardlinks.c: /proc/<번호>/root 를 연 fd 의 표와 흉내 낸 하드 링크의 표의 자물쇠를 psl_lock 으로 쥔다.
+- ddnatv-hook.c: 처리기에서 불러도 되는 함수의 진짜 것을 미리 찾는 pocketop/real-names.c 를 맨 먼저 넣는다.
 - kept.c: 한 번만 하는 등록을 시그널을 막은 뒤로 옮긴다.
 시험은 test/signal-locks-test.sh.
 
 diff --git a/tools/nativeguest/ddnatv-hook.c b/tools/nativeguest/ddnatv-hook.c
-index 3721e45..7d8e6a1 100644
+index 3721e45..554645d 100644
 --- a/tools/nativeguest/ddnatv-hook.c
 +++ b/tools/nativeguest/ddnatv-hook.c
-@@ -71,6 +71,7 @@ _Static_assert(GOSYS_BLOB_SIZE <= 10240, "Pocketop: the larger it is, the more G
+@@ -70,7 +70,9 @@ _Static_assert(GOSYS_BLOB_SIZE <= 10240, "Pocketop: the larger it is, the more G
+ 
  // The hook is one translation unit split into parts by topic, in this order (later parts use
  // the static functions of earlier ones).
++#include "hook/pocketop/real-names.c" // Pocketop: 처리기에서 불러도 되는 함수의 진짜 것을 미리 찾는다. 이 뒤의 dlsym 은 모두 이것을 지난다
  #include "hook/syscalls.c"
 +#include "hook/pocketop/signal-locks.c" // Pocketop: 자물쇠를 쥔 채 시그널 처리기로 들어가 스스로 기다리지 않게
  #include "hook/paths.c"

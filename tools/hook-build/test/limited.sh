@@ -29,9 +29,27 @@ where() { # where <세션>
     case $(cat "/proc/$p/comm" 2>/dev/null) in bash|sh|sleep|"") continue ;; esac
     if command -v gdb > /dev/null; then
       root gdb -p "$p" -batch -ex 'thread apply all bt 25' < /dev/null 2>/dev/null | grep -E '^(#|Thread)' | cut -c1-200 | sed 's/^/     /'
-    else   # 시스템 콜 줄의 끝 둘이 스택과 명령의 주소다: 어느 라이브러리인지는 이것으로 가른다
-      root grep -E 'r-xp' "/proc/$p/maps" 2>/dev/null | sed 's/^/     /'
     fi
+    # gdb 가 없거나 기호가 없어도 가를 수 있게: 모든 구간과, 스택에 남은 것 가운데 명령을 가리키는 값 (파일+자리. 돌아갈 곳의 후보다)
+    root cat "/proc/$p/maps" 2>/dev/null | sed 's/^/     /'
+    root python3 - "$p" <<'PY' 2>/dev/null
+import re, struct, sys
+pid = sys.argv[1]
+maps = []
+for line in open(f"/proc/{pid}/maps"):
+    m = re.match(r"(\w+)-(\w+) (\S+) (\w+) \S+ \S+ *(.*)", line)
+    maps.append((int(m[1], 16), int(m[2], 16), m[3], int(m[4], 16), m[5]))
+sp, pc = (int(x, 16) for x in open(f"/proc/{pid}/syscall").read().split()[-2:])
+def name(at):
+    for a, b, mode, off, path in maps:
+        if a <= at < b and "x" in mode: return f"{path.rsplit('/', 1)[-1]}+{at - a + off:#x}"
+end = next(b for a, b, *_ in maps if a <= sp < b)
+mem = open(f"/proc/{pid}/mem", "rb", 0); mem.seek(sp)
+data = mem.read(min(end - sp, 65536))
+print("     명령:", name(pc))
+found = [name(v) for (v,) in struct.iter_unpack("<Q", data[:len(data) // 8 * 8])]
+print("     스택:", " ".join([f for f in found if f][:40]))
+PY
   done
 }
 

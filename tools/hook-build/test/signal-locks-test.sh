@@ -25,4 +25,11 @@ locks "/proc/<번호>/root 를 연 프로그램의 dup2·close" proc-root 1
 wrap=("$t/android-filter")   # 하드 링크를 막아야 훅이 흉내 낸다 (폰의 SELinux)
 locks "흉내 낸 하드 링크 만들기" link 1
 locks "흉내 낸 하드 링크 지우기" unlink 1
+# 처리기에서 불러도 되는 함수는 처음 불릴 때도 dlsym 을 지나지 않는다: 진짜 함수는 훅이 올라올 때 찾아 둔다 (pocketop/real-names.c)
+gcc -O2 -Wall -shared -fPIC -DNAMES_LIB -o "$lib/libnames.so" "$here/first-call-test.c"
+gcc -O2 -Wall -Wl,--no-as-needed -o "$root/usr/bin/first-call-test" "$here/first-call-test.c" "$lib/libnames.so"
+got=$(in_guest /usr/bin/first-call-test 2>&1) || true
+if [[ $got =~ ^ok\ [1-9] ]]; then echo "ok   첫 부름에 dlsym 을 하지 않는다 (함수 ${got#ok })"
+else echo "FAIL 첫 부름에 dlsym 을 하지 않는다"; printf '%s\n' "$got" | sed 's/^/     | /'; fail=1; fi
+
 finish
