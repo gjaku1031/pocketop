@@ -270,7 +270,7 @@ final class AvfHypervisor implements Hypervisor {
             Object file = make(RAW + "CustomMemoryBackingFile");
             put(file, "file", window);
             put(file, "rangeStart", spec.windowStart());
-            put(file, "size", spec.windowBytes());
+            put(file, "size", spec.sharedBytes());
             Object files = Array.newInstance(file.getClass(), 1);
             Array.set(files, 0, file);
             put(raw, "customMemoryBackingFiles", files);
@@ -315,7 +315,7 @@ final class AvfHypervisor implements Hypervisor {
     @Override public synchronized Machine start(VmSpec spec, Events events) throws IOException {
         Object manager = manager();
         sweep(manager);
-        ParcelFileDescriptor window = window(spec.windowBytes());
+        ParcelFileDescriptor window = window(spec.sharedBytes());
         // 이름은 켤 때마다 다르게: 같은 이름이면 앞 것의 늦은 "멈춤" 이 새 것에 온다
         String name = NAME + System.currentTimeMillis();
         AvfMachine m = null;

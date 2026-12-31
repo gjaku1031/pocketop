@@ -39,9 +39,9 @@ vm/kernel/test-qemu.sh       # 공유 창의 시험
 
 ## 공유 창 (패치 0001)
 
-앱은 VM 을 만들 때 자기 메모리의 한 조각을 게스트 RAM 의 끝 쪽에 놓고, 커널 인자 `pocketop_window=<물리 주소>,<크기>` 로 알린다. 커널은 그 자리를 처음부터 비워 두고 `/dev/pocketop-window` 와 `/sys/class/misc/pocketop-window/{start,size}` 를 낸다. GPU 모듈은 `pocketop_window_get()` 으로 받는다.
+앱은 VM 을 만들 때 자기 메모리의 한 조각을 게스트 RAM 의 끝 쪽에 놓고, 커널 인자 `pocketop_window=<물리 주소>,<크기>[,<스왑 자리>]` 로 알린다. 커널은 그 자리를 처음부터 비워 두고 `/dev/pocketop-window` 와 `/sys/class/misc/pocketop-window/{start,size}` 를 낸다. GPU 모듈은 `pocketop_window_get()` 으로 받는다. 스왑 자리를 주면 크기의 끝에서 그만큼은 창에서 빠지고, 스왑 모듈([vm/swap](../swap/README.md))이 `pocketop_window_swap_get()` 으로 받는다.
 
-- 주소와 크기는 2MB 의 배수. RAM 밖이거나 커널·initrd·장치 표와 겹치면 받지 않고 `pocketop_window: REJECTED <까닭>` 을 적은 뒤 창 없이 뜬다.
+- 주소와 크기, 스왑 자리는 2MB 의 배수. 스왑 자리는 크기보다 작다. RAM 밖이거나 커널·initrd·장치 표와 겹치면 받지 않고 `pocketop_window: REJECTED <까닭>` 을 적은 뒤 창 없이 뜬다.
 - 장치 표는 RAM 의 마지막 2MB 에 온다. 그래서 창은 `RAM 끝 - 2MB - 크기` 부터다.
 - 매핑은 보통 캐시 메모리다.
 

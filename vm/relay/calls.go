@@ -35,8 +35,8 @@ type calls struct {
 type idleConn struct {
 	*conn
 	names  []string
-	framed bool        // 부름의 바이트를 틀에 싼다
-	guest  chan stream // 이을 게스트. nil 이면 잇지 못한 것
+	framed bool                 // 부름의 바이트를 틀에 싼다
+	then   chan func(app *conn) // 꺼내 간 쪽이 이 연결로 할 일. nil 이면 쓰지 못한 것
 }
 
 // caller 는 게스트에서 붙은 프로그램이다.
@@ -71,7 +71,7 @@ func (s *calls) park(c *conn) {
 		finish(c)
 		return
 	}
-	ic := &idleConn{c, h.Serve, h.Framed, make(chan stream, 1)}
+	ic := &idleConn{c, h.Serve, h.Framed, make(chan func(*conn), 1)}
 	s.offer(ic)
 	// 부름이 오기 전에 앱은 아무것도 보내지 않는다. 그러니 부름 없이 읽기가 끝나면 앱이 사라진 것이다.
 	// 부름이 온 뒤에는 앱의 첫 바이트가 여기서 읽힌다 (br 이 쥐고 있어 아래에서 다시 읽힌다)
@@ -83,9 +83,8 @@ func (s *calls) park(c *conn) {
 		c.Close()
 		return
 	}
-	if guest := <-ic.guest; guest != nil {
-		_, down := ways(ic.framed)
-		down(c, guest)
+	if then := <-ic.then; then != nil {
+		then(c)
 	}
 	c.Close()
 }
@@ -233,12 +232,12 @@ func (s *calls) call(name string, guest *net.UnixConn) {
 			return
 		}
 		if app.writeLine(callLine{name, cred.Uid, cred.Pid}) != nil {
-			app.guest <- nil // 막 죽은 연결이었다. 다음 것으로
+			app.then <- nil // 막 죽은 연결이었다. 다음 것으로
 			continue
 		}
-		up, _ := ways(app.framed)
+		up, down := ways(app.framed)
 		go up(app.conn, guest)
-		app.guest <- guest // 앱 → 게스트 쪽은 park 가 잇는다
+		app.then <- func(c *conn) { down(c, guest) }
 		return
 	}
 }

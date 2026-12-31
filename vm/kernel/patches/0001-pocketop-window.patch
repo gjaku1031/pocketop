@@ -80,13 +80,14 @@
 +obj-$(CONFIG_POCKETOP_WINDOW)	+= pocketop_window.o
 --- /dev/null
 +++ b/drivers/misc/pocketop_window.c
-@@ -0,0 +1,170 @@
+@@ -0,0 +1,194 @@
 +// SPDX-License-Identifier: GPL-2.0-only
 +/*
 + * Pocketop 공유 창
 + *
-+ * 커널 인자 pocketop_window=<물리 주소>,<크기> 의 구간을 부팅 이른 때에
-+ * 할당기에서 빼고 /dev/pocketop-window 로 내준다.
++ * 커널 인자 pocketop_window=<물리 주소>,<크기>[,<스왑 자리>] 의 구간을 부팅 이른 때에
++ * 할당기에서 빼고 /dev/pocketop-window 로 내준다. 스왑 자리를 주면 창의 끝에서 그만큼은
++ * 창으로 내주지 않고 스왑 모듈(vm/module/swap.c)만 쓴다.
 + *
 + * nomap 이 아니라 memblock_reserve 를 쓰는 까닭: 창은 양쪽 모두 보통 RAM 이라
 + * 선형 매핑과 사용자 매핑의 속성(쓰기 되돌림 캐시)이 같다. struct page 가
@@ -110,11 +111,13 @@
 +
 +static phys_addr_t req_start __initdata;
 +static phys_addr_t req_size __initdata;
++static phys_addr_t req_swap __initdata;
 +static bool req_given __initdata;
 +static bool req_malformed __initdata;
 +
 +static phys_addr_t window_start __ro_after_init;
 +static phys_addr_t window_size __ro_after_init;
++static phys_addr_t swap_size __ro_after_init;
 +
 +static int __init pocketop_window_param(char *arg)
 +{
@@ -130,7 +133,15 @@
 +		return 0;
 +	arg = p + 1;
 +	req_size = memparse(arg, &p);
-+	if (p == arg || *p)
++	if (p == arg)
++		return 0;
++	if (*p == ',') {
++		arg = p + 1;
++		req_swap = memparse(arg, &p);
++		if (p == arg)
++			return 0;
++	}
++	if (*p)
 +		return 0;
 +	req_malformed = false;
 +	return 0;
@@ -146,6 +157,8 @@
 +		return "size is zero";
 +	if (!IS_ALIGNED(start, SZ_2M) || !IS_ALIGNED(size, SZ_2M))
 +		return "not 2MB aligned";
++	if (!IS_ALIGNED(req_swap, SZ_2M) || req_swap >= size)
++		return "bad swap area";
 +	if (start + size < start)
 +		return "address overflow";
 +	if (!memblock_is_region_memory(start, size))
@@ -173,7 +186,8 @@
 +	}
 +
 +	window_start = start;
-+	window_size = size;
++	window_size = size - req_swap;
++	swap_size = req_swap;
 +	pr_info("reserved %pa..%pa, write-back cached\n", &start,
 +		&(phys_addr_t){ start + size - 1 });
 +}
@@ -187,6 +201,16 @@
 +	return 0;
 +}
 +EXPORT_SYMBOL_GPL(pocketop_window_get);
++
++int pocketop_window_swap_get(phys_addr_t *start, size_t *size)
++{
++	if (!swap_size)
++		return -ENODEV;
++	*start = window_start + window_size;
++	*size = swap_size;
++	return 0;
++}
++EXPORT_SYMBOL_GPL(pocketop_window_swap_get);
 +
 +static int pocketop_window_mmap(struct file *file, struct vm_area_struct *vma)
 +{
@@ -253,7 +277,7 @@
 +device_initcall(pocketop_window_init);
 --- /dev/null
 +++ b/include/linux/pocketop_window.h
-@@ -0,0 +1,30 @@
+@@ -0,0 +1,34 @@
 +/* SPDX-License-Identifier: GPL-2.0-only */
 +/*
 + * Pocketop 공유 창: 앱이 RAM 의 한 구간에 끼워 넣은 메모리.
@@ -275,6 +299,10 @@
 + * 커널 주소는 phys_to_virt(start) 이고 쓰기 되돌림 캐시다.
 + */
 +int pocketop_window_get(phys_addr_t *start, size_t *size);
++
++/* 창 바로 뒤의 스왑 자리. 없으면 -ENODEV. 성질은 창과 같다. */
++#define POCKETOP_WINDOW_HAS_SWAP 1
++int pocketop_window_swap_get(phys_addr_t *start, size_t *size);
 +#else
 +static inline void pocketop_window_reserve(void) { }
 +static inline int pocketop_window_get(phys_addr_t *start, size_t *size)

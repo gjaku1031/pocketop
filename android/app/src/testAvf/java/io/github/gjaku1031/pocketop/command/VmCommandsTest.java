@@ -24,6 +24,7 @@ class VmCommandsTest {
             @Override public String status() { return "off"; }
             @Override public String start(int memMb, Consumer<String> progress) { did.add("start " + memMb); return "on"; }
             @Override public String stop(boolean force, Consumer<String> progress) { did.add("stop " + force); return "off"; }
+            @Override public String swap(String choice) { did.add("swap " + choice); return "auto"; }
             @Override public String powerOff() { throw new AssertionError(); }
             @Override public java.io.Closeable hold() { throw new AssertionError(); }
             @Override public void install(io.github.gjaku1031.pocketop.vm.VmDisks.Fresh fresh, io.github.gjaku1031.pocketop.vm.VmInstall.Watch w) { throw new AssertionError(); }
@@ -41,15 +42,18 @@ class VmCommandsTest {
         run("vm", "start", "memory=4096");
         run("vm", "stop");
         run("vm", "stop", "--force");
+        run("vm", "swap");
+        run("vm", "swap", "off");
+        assertTrue(run("vm", "swap", "maybe").error);
         run("vm", "log", "5", "--previous");
-        assertEquals(List.of("start 0", "start 3072", "start 4096", "stop false", "stop true", "log true 5"), did);
+        assertEquals(List.of("start 0", "start 3072", "start 4096", "stop false", "stop true", "swap null", "swap off", "log true 5"), did);
         assertEquals("No console output", run("vm", "log").text);
     }
 
     @Test void 개발자_옵션이_없으면_상태만_본다() {
         t.developer = false;
         assertEquals("off", run("vm", "status").text);
-        for (String c : new String[] {"start", "stop", "log"}) assertTrue(run("vm", c).error, c);
+        for (String c : new String[] {"start", "stop", "swap", "log"}) assertTrue(run("vm", c).error, c);
         assertEquals(List.of(), did);
     }
 

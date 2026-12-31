@@ -1,5 +1,6 @@
 package io.github.gjaku1031.pocketop.gui;
 
+import android.app.ActivityManager;
 import android.content.Context;
 import android.content.pm.PackageManager;
 import android.os.IBinder;
@@ -37,6 +38,7 @@ final class VmDesktop extends DesktopStub implements ScreenOwner.Port<Surface> {
      */
     private static final long QUIT_MS = 45_000;
 
+    private final ActivityManager phone;
     private final VmClient machine;
     private final MainReports reports = new MainReports();
     private final ScreenOwner<Surface> screen;
@@ -53,6 +55,7 @@ final class VmDesktop extends DesktopStub implements ScreenOwner.Port<Surface> {
     private volatile RendererLink link;
 
     VmDesktop(Context c) {
+        phone = c.getSystemService(ActivityManager.class);
         machine = new VmClient(c);
         input = new GuestInput(machine);
         clip = new DesktopClip(machine, new DesktopClip.Phone() {
@@ -62,7 +65,7 @@ final class VmDesktop extends DesktopStub implements ScreenOwner.Port<Surface> {
         marks = new DesktopMarks(machine, new File(c.getFilesDir(), ".wayland-rt"));
         layout = new DesktopLayout(machine);
         order = new InputOrder(input::input, () -> new ImeLine(machine, input));
-        screen = new ScreenOwner<>(this, new LinkEnds(new File(c.getFilesDir(), "link-ends"), era(c), now()));
+        screen = new ScreenOwner<>(this, new LinkEnds(new File(c.getFilesDir(), "link-ends"), era(c), now()), ScreenOwner.AGAIN_MS);
         screenThread = new Thread(screen, "pocketop-screen");
         speaker = new PhoneSpeaker(c);
         sound = new DesktopSound(machine, speaker);
@@ -145,7 +148,7 @@ final class VmDesktop extends DesktopStub implements ScreenOwner.Port<Surface> {
     @Override public void startMachine() { machine.start(); }
     @Override public void die() { Process.killProcess(Process.myPid()); }
 
-    @Override public ScreenOwner.Link<Surface> open(int w, int h, float hz) throws IOException { return link = new RendererLink(machine, screen, w, h, hz); }
+    @Override public ScreenOwner.Link<Surface> open(int w, int h, float hz) throws IOException { return link = new RendererLink(phone, machine, screen, w, h, hz); }
 
     @Override public void session(boolean on) throws IOException {
         RelayProcess p = new Relay(machine).start(new RelayCommand("systemctl", on ? "start" : "stop", on ? "--no-block" : "--quiet", SESSION).user("root").mergeErrors());
@@ -166,7 +169,7 @@ final class VmDesktop extends DesktopStub implements ScreenOwner.Port<Surface> {
         clip.up(up);
         marks.up(up);
         layout.up(up);
-        reports.desktop(state == DesktopCodes.DESKTOP_GAVE_UP && machine.blockedByOther() ? DesktopCodes.DESKTOP_OTHER_APP : state);
+        reports.desktop(!up && state != DesktopCodes.DESKTOP_STARTING && machine.blockedByOther() ? DesktopCodes.DESKTOP_OTHER_APP : state);
         // 이 판의 커서는 게스트의 그림 안에 있다: 떠 있는 동안 메인이 제 화살표를 겹쳐 그리지 않게 숨긴 것으로 알린다. 아니면 모르는 그림이라 화살표로 돌아간다
         reports.cursor(new int[] {1, up ? 1 : 0, 0, 0, 0, 0}, GuestCursor.HEADER);
     }

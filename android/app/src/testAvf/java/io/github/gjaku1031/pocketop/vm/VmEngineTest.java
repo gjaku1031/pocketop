@@ -37,6 +37,7 @@ class VmEngineTest {
     @TempDir File dir;
     private final FakeVm vm = new FakeVm();
     private final Phone phone = new Phone();
+    private final FakeSwap swaps = new FakeSwap();
     private final Map<String, byte[]> packed = new HashMap<>();
     private final VmEngine.Times times = new VmEngine.Times();
     private final List<State> seen = new CopyOnWriteArrayList<>();
@@ -64,9 +65,15 @@ class VmEngineTest {
         volatile int limit = 5120;
         volatile long clock = 1000;
         volatile Net net = Net.FREE;
+        volatile int appLimit = Integer.MAX_VALUE;
+        volatile long pinned = -1;
+        volatile int page = 4096;
 
         @Override public VmWhy refusal() { return refusal; }
         @Override public int limitMb() { return limit; }
+        @Override public int appLimitMb() { return appLimit; }
+        @Override public long pinnedMb() { return pinned; }
+        @Override public int pageBytes() { return page; }
         @Override public int cores() { return 8; }
         @Override public Net net() { return net; }
         @Override public long clock() { return clock; }
@@ -122,7 +129,7 @@ class VmEngineTest {
 
     private VmEngine make() {
         VmEngine[] e = new VmEngine[1];
-        return e[0] = new VmEngine(files("1"), new VmLog(dir), phone, vm, times, "t", () -> seen.add(e[0].status().state()), linked);
+        return e[0] = new VmEngine(files("1"), new VmLog(dir), phone, vm, times, "t", () -> seen.add(e[0].status().state()), linked, swaps);
     }
 
     private static void await(String what, BooleanSupplier done) throws InterruptedException {
@@ -283,6 +290,142 @@ class VmEngineTest {
         vm.now.end(3);
         until(State.OFF);
         assertEquals(VmWhy.Kind.GUEST_OFF, why());
+    }
+
+    /** 우분투가 다시 시작해 앱이 다시 켠다 */
+    private void restarts() throws InterruptedException {
+        vm.ubuntu = true;
+        await("디스크의 우분투", () -> engine.status().ubuntu() != VmClient.Ubuntu.ABSENT);
+        long run = engine.status().run();
+        vm.now.end(5);
+        await("다시 켜짐", () -> engine.status().run() != run && engine.status().state() == State.UP);
+    }
+
+    @Test void 우분투가_다시_시작하면_꺼졌다고_하지_않고_같은_크기로_다시_켠다() throws Exception {
+        vm.ubuntu = true;
+        engine.start(3072);
+        until(State.UP);
+        restarts();
+        assertEquals(2, vm.started.size());
+        assertEquals(3072, vm.started.get(1).memMb());
+        assertEquals(1, vm.releases);
+        assertFalse(seen.contains(State.OFF), seen.toString());
+    }
+
+    @Test void 켜지자마자_다시_시작하기를_되풀이하면_세_번째에는_켜지_않고_사람이_켜면_처음부터_센다() throws Exception {
+        vm.ubuntu = vm.restless = true;
+        engine.start(0);
+        await("까닭", () -> why() == VmWhy.Kind.RESTARTING);
+        assertEquals(State.OFF, engine.status().state());
+        assertEquals(1 + VmFiles.RESTARTS_MAX, vm.started.size());
+        assertTrue(log().contains("off: RESTARTING"), log());
+        vm.restless = false;
+        on();
+        restarts();
+        restarts();
+    }
+
+    @Test void 드물게_다시_시작하는_것은_되풀이가_아니다() throws Exception {
+        vm.ubuntu = true;
+        on();
+        for (int i = 0; i < 5; i++) {
+            restarts();
+            phone.up += VmFiles.AGAIN_WINDOW_MS / 2;
+        }
+    }
+
+    @Test void 사람이_껐다_켜면_다시_시작한_수를_잊는다() throws Exception {
+        vm.ubuntu = true;
+        for (int i = 0; i < 2; i++) {
+            on();
+            restarts();
+            restarts();
+            engine.stop(false);
+            until(State.OFF);
+        }
+    }
+
+    @Test void 사이에_다시_시작해도_갑자기_꺼진_수를_잊지_않는다() throws Exception {
+        vm.ubuntu = true;
+        on();
+        for (int i = 0; i < 2; i++) {
+            vm.now.end(6);
+            until(State.DIED);
+            on();
+            restarts();
+        }
+        vm.now.end(6);
+        until(State.DIED);
+        int tried = vm.started.size();
+        engine.start(0);
+        await("까닭", () -> why() == VmWhy.Kind.CRASHING);
+        assertEquals(tried, vm.started.size());
+        on();
+    }
+
+    @Test void 사이에_다시_시작해도_폰이_다시_켜진_수를_잊지_않는다() throws Exception {
+        vm.ubuntu = true;
+        on();
+        phoneRestarts();
+        on();
+        restarts();
+        phoneRestarts();
+        assertEquals(1536, engine.status().lessMb());
+    }
+
+    @Test void 다시_시작할_때는_앞의_것이_쓰던_메모리가_돌아오기를_기다린다() throws Exception {
+        vm.ubuntu = true;
+        on();
+        phone.available = 3900;
+        vm.now.end(5);
+        until(State.STARTING);
+        Thread.sleep(100);
+        assertEquals(1, vm.started.size(), "모자란 채 켜지 않는다");
+        assertEquals(State.STARTING, engine.status().state());
+        phone.available = 4096;
+        until(State.UP);
+        assertEquals(2, vm.started.size());
+    }
+
+    @Test void 다시_시작해도_메모리가_돌아오지_않으면_켜지_않는다() throws Exception {
+        times.room = 50;
+        vm.ubuntu = true;
+        on();
+        phone.available = 4095;
+        vm.now.end(5);
+        await("까닭", () -> why() == VmWhy.Kind.MEMORY);
+        assertEquals(State.OFF, engine.status().state());
+        assertEquals(1, vm.started.size());
+    }
+
+    @Test void 메모리를_기다리는_동안_끄라고_하면_바로_그만둔다() throws Exception {
+        vm.ubuntu = true;
+        on();
+        phone.available = 3900;
+        vm.now.end(5);
+        until(State.STARTING);
+        engine.stop(false);
+        until(State.OFF);
+        assertEquals(null, why());
+        assertEquals(1, vm.started.size());
+    }
+
+    @Test void 디스크의_우분투가_답하기_전에_다시_시작하면_되풀이하지_않는다() throws Exception {
+        on();
+        vm.now.end(5);
+        until(State.OFF);
+        assertEquals(VmWhy.Kind.GUEST_OFF, why());
+        assertEquals(1, vm.started.size());
+    }
+
+    @Test void 끄라고_한_뒤에_우분투가_다시_시작하면_켜지_않는다() throws Exception {
+        vm.ubuntu = vm.deaf = true;
+        on();
+        engine.stop(false);
+        await("끄라는 말", () -> !vm.powerOffs.isEmpty());
+        vm.now.end(5);
+        until(State.OFF);
+        assertEquals(1, vm.started.size());
     }
 
     @Test void 제어가_끊겨도_끄지_않고_다시_붙는다() throws Exception {
@@ -773,7 +916,7 @@ class VmEngineTest {
         engine = e[0] = new VmEngine(files("1"), new VmLog(dir), phone, vm, times, "t", () -> main.execute(() -> {
             VmStatus s = e[0].status();
             for (VmClient.StatusListener l : listeners) l.status(s);
-        }), linked);
+        }), linked, swaps);
         return new VmDesk(() -> new VmDesk.Remote() {
             @Override public void watch(VmClient.StatusListener l) {
                 listeners.add(l);
@@ -782,6 +925,7 @@ class VmEngineTest {
             @Override public void start(int memMb) { engine.start(memMb); }
             @Override public void install(VmDisks.Permit p) { engine.install(p); }
             @Override public void stop(boolean force) { engine.stop(force); }
+            @Override public void swap(SwapPlan.Choice choice) throws IOException { engine.swap(choice); }
             private boolean holds;
             @Override public void hold() { engine.hold(holds = true); }
             @Override public void close() {
@@ -996,6 +1140,182 @@ class VmEngineTest {
         on();
         assertEquals(2048, memory(), "사람이 고르면 그것이다");
         assertEquals(0, engine.status().lessMb());
+    }
+
+    // ================= 폰의 램을 스왑으로 =================
+
+    /** 가상 머신에 2048MB 까지만 줄 수 있는 폰에서 켜고, 우분투가 스왑을 켰다고 할 때까지 */
+    private void onWithSwap() throws Exception {
+        phone.limit = 2048;
+        vm.ubuntu = true;
+        on();
+        await("붙음", () -> swaps.limit >= 0);
+        vm.now.tell("{\"event\":\"swap\",\"state\":\"on\",\"mb\":4096}");
+        await("켜짐", () -> swap() == VmStatus.Swap.Now.ON);
+    }
+
+    private VmStatus.Swap.Now swap() { return engine.status().swap().now(); }
+
+    @Test void 메모리를_적게_줄_수_있는_폰에서는_폰의_램을_스왑으로_준다() throws Exception {
+        TestTexts.use("en");
+        phone.limit = 2048;
+        assertTrue(desk().status().contains("Phone memory as swap: up to 4096 MB when on"), desk().status());
+        onWithSwap();
+        assertEquals(2048, memory());
+        assertEquals(4096, vm.started.get(0).swapMb());
+        assertEquals(638L << 20, swaps.at);
+        assertEquals(4096, swaps.size);
+        await("한도", () -> swaps.limit == 4096);
+        phone.available = 3000;
+        swaps.held = 700;
+        await("남은 것만큼", () -> swaps.limit == 700 + 3000 - SwapPlan.STOP_MB);
+        engine.stop(false);
+        until(State.OFF);
+        assertNull(why(), "우분투가 꺼지며 끊은 것은 잃은 것이 아니다");
+        swaps.end(null);
+        await("닫음", () -> swaps.closed == 1);
+        assertNull(why());
+    }
+
+    @Test void 폰의_메모리가_모자라면_더_담지_않고_말하고_돌아오면_다시_담는다() throws Exception {
+        TestTexts.use("en");
+        onWithSwap();
+        VmDesk desk = desk();   // 새 엔진이다
+        onWithSwap();
+        swaps.held = 900;
+        phone.available = 1800;
+        await("멈춤", () -> swap() == VmStatus.Swap.Now.FULL);
+        assertEquals(900, swaps.limit);
+        assertTrue(desk.status().contains("up to 4096 MB, 900 MB now. Not growing because the phone is low on memory"), desk.status());
+        assertEquals(State.UP, engine.status().state());
+        await("기록", () -> { try { return log().contains("holding no more memory for Ubuntu: 900 MB held, 1800 MB left"); } catch (IOException e) { return false; } });
+        phone.available = 6000;
+        await("다시", () -> swap() == VmStatus.Swap.Now.ON);
+        phone.appLimit = SwapPlan.APP_MB;
+        await("앱의 한도", () -> swaps.limit == 102);
+    }
+
+    @Test void 붙은_스왑이_끊기면_까닭을_말하며_끈다() throws Exception {
+        onWithSwap();
+        swaps.end("모르는 부탁");
+        until(State.DIED);
+        assertEquals(VmWhy.Kind.SWAP_LOST, why());
+        assertEquals(1, vm.kills);
+        assertEquals(VmWhy.Kind.SWAP_LOST, files("1").lastCut().kind());
+        on();
+        await("다시 붙음", () -> swaps.opened == 2);
+        swaps.end(null);   // 우분투 쪽이 끊었는데 가상 머신이 멈추지 않는다
+        until(State.DIED);
+        assertEquals(VmWhy.Kind.SWAP_LOST, why());
+    }
+
+    @Test void 스왑이_붙지_않아도_우분투는_돈다() throws Exception {
+        TestTexts.use("en");
+        phone.limit = 2048;
+        vm.ubuntu = true;
+        swaps.refuse = true;
+        VmDesk desk = desk();
+        on();
+        await("안 됨", () -> swap() == VmStatus.Swap.Now.FAILED);
+        assertTrue(desk.status().contains("Phone memory as swap: couldn’t connect"), desk.status());
+        assertTrue(log().contains("no swap on the phone's memory"), log());
+        engine.stop(false);
+        until(State.OFF);
+        swaps.refuse = false;
+        swaps.silent = true;
+        times.swapRedial = 10;
+        times.swapBy = 50;
+        on();
+        await("인사 없음", () -> swap() == VmStatus.Swap.Now.FAILED && swaps.closed == 1);
+        assertEquals(State.UP, engine.status().state());
+        assertEquals(0, vm.kills);
+    }
+
+    @Test void 우분투가_스왑을_켜지_못했다고_하면_그렇게_말한다() throws Exception {
+        phone.limit = 2048;
+        vm.ubuntu = true;
+        on();
+        vm.now.tell("{\"event\":\"swap\",\"state\":\"failed\",\"error\":\"swapon\"}");
+        await("안 됨", () -> swap() == VmStatus.Swap.Now.FAILED);
+        assertEquals(State.UP, engine.status().state());
+    }
+
+    @Test void 디스크의_우분투가_답하기_전에는_스왑을_붙이지_않는다() throws Exception {
+        phone.limit = 2048;
+        on();   // initrd 가 답했다
+        assertEquals(0, swaps.opened);
+        assertEquals(VmStatus.Swap.Now.WAITING, swap());
+        vm.ubuntu = true;
+        vm.now.drop();
+        await("붙음", () -> swaps.opened == 1);
+        vm.now.drop();
+        await("다시 이어짐", () -> engine.status().answers());
+        Thread.sleep(50);
+        assertEquals(1, swaps.opened, "제어가 다시 이어져도 스왑은 하나다");
+    }
+
+    @Test void 한_번에_붙지_않으면_다시_건다() throws Exception {
+        times.swapRedial = 10;
+        swaps.deafTimes = 2;
+        onWithSwap();
+        assertEquals(3, swaps.dialed);
+        assertEquals(1, swaps.opened);
+        assertEquals(State.UP, engine.status().state());
+    }
+
+    @Test void 붙잡힌_메모리가_선을_넘은_채로_있으면_디스크를_맞추고_끈다() throws Exception {
+        times.guard = 40;
+        phone.pinned = 300;
+        onWithSwap();
+        assertTrue(log().contains("pinned memory before the start: 300 MB"), log());
+        phone.pinned = 300 + 2048 + 640 + GpuRoom.MOST_MB;   // 가상 머신의 메모리를 다 만지고 창(두 번 세어진다)과 창 밖의 그림도 가득 쓴다
+        await("늘어난 것을 적음", () -> { try { return log().contains("pinned memory: 3712 MB more"); } catch (IOException e) { return false; } });
+        Thread.sleep(400);
+        assertEquals(State.UP, engine.status().state());
+        phone.pinned += SwapPlan.PINNED_OVER_MB + 1;
+        Thread.sleep(60);
+        phone.pinned--;   // 다른 앱이 잠깐 붙잡았다 놓았다
+        Thread.sleep(400);
+        assertEquals(State.UP, engine.status().state());
+        phone.pinned++;
+        until(State.DIED);
+        assertEquals(List.of(true), vm.powerOffs, "디스크를 맞추고, 서비스는 기다리지 않는다");
+        assertEquals(VmWhy.of(VmWhy.Kind.PINNED, 3813).text(), engine.status().why().text());
+        assertEquals(0, vm.kills);
+    }
+
+    @Test void 메모리_쪽이_4KB_가_아닌_폰에서는_스왑_없이_켜고_까닭을_말한다() throws Exception {
+        TestTexts.use("en");
+        phone.limit = 2048;
+        phone.page = 16384;
+        VmDesk desk = desk();
+        assertTrue(desk.status().contains("not available, this phone’s memory pages aren’t 4 KB"), desk.status());
+        desk.swap("on");
+        on();
+        assertEquals(2048, memory());
+        assertEquals(0, vm.started.get(0).swapMb());
+        assertTrue(desk.status().contains("not available"), desk.status());
+    }
+
+    @Test void 스왑을_끄면_다음에_켤_때부터_예전처럼_켠다() throws Exception {
+        TestTexts.use("en");
+        phone.limit = 2048;
+        VmDesk desk = desk();
+        assertEquals("Set to off", desk.swap("off"));
+        assertEquals("Phone memory as swap: off. To turn it on: pocketop vm swap auto", desk.swap(null));
+        on();
+        assertEquals(2048, memory());
+        assertEquals(0, vm.started.get(0).swapMb());
+        assertTrue(desk.swap("auto").contains("next time"));
+        assertEquals(0, swaps.opened);
+        engine.stop(false);
+        until(State.OFF);
+        on();
+        assertEquals(2048, memory());
+        phone.limit = 5120;
+        engine.stop(false);
+        until(State.OFF);
+        assertTrue(desk.status().contains("not used, this phone can give Ubuntu more memory directly"), desk.status());
     }
 
     @Test void 줄여도_데스크탑이_뜨는_크기까지다() throws Exception {

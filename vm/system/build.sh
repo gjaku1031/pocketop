@@ -60,7 +60,7 @@ done
 for unit in plasma-ksplash plasma-kaccess; do ln -s /dev/null "$root/user-units/$unit.service"; done
 
 wants() { mkdir -p "$root/units/$1.wants"; local u; for u in "${@:2}"; do ln -s "$u" "$root/units/$1.wants/${u##*/}"; done; }
-wants sysinit.target ../pocketop-relay.service ../pocketop-zram.service
+wants sysinit.target ../pocketop-relay.service ../pocketop-{zram,swap}.service
 wants multi-user.target ../pocketop-install.service /usr/lib/systemd/system/systemd-{networkd,resolved}.service
 ln -s /usr/lib/systemd/system/multi-user.target "$root/units/default.target"
 # 로그인 창은 앱의 터미널이 대신하고, 우분투를 언제 올릴지는 사람이 정한다
