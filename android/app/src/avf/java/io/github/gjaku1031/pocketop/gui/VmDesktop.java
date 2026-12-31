@@ -39,7 +39,8 @@ final class VmDesktop extends DesktopStub implements ScreenOwner.Port<Surface> {
     private final ScreenOwner<Surface> screen;
     private final Thread screenThread;
     private final GuestInput input;
-    private final DesktopSound sound = new DesktopSound();
+    private final PhoneSpeaker speaker;
+    private final DesktopSound sound;
     private final DesktopClip clip = new DesktopClip();
     private final DesktopText text = new DesktopText();
     /** 지금 이음. dump 만 본다 */
@@ -50,6 +51,8 @@ final class VmDesktop extends DesktopStub implements ScreenOwner.Port<Surface> {
         input = new GuestInput(machine);
         screen = new ScreenOwner<>(this, new LinkEnds(new File(c.getFilesDir(), "link-ends"), era(c), now()));
         screenThread = new Thread(screen, "pocketop-screen");
+        speaker = new PhoneSpeaker(c);
+        sound = new DesktopSound(machine, speaker);
         screenThread.start();
         machine.listen((now, why) -> {
             input.machine(now == VmClient.State.UP);
@@ -72,7 +75,7 @@ final class VmDesktop extends DesktopStub implements ScreenOwner.Port<Surface> {
     @NotShown("dumpsys 의 답")
     String describe() {
         RendererLink l = link;
-        return screen.describe() + (l == null ? "" : "\n지난번에 물은 뒤: " + l.stats());
+        return screen.describe() + "\n" + sound + (l == null ? "" : "\n지난번에 물은 뒤: " + l.stats());
     }
 
     // ================= 메인이 보내는 것 =================
@@ -96,8 +99,8 @@ final class VmDesktop extends DesktopStub implements ScreenOwner.Port<Surface> {
     @Override void awaitField() { text.awaitField(); }
     @Override void keyboardLayout(String xkb) { text.layout(xkb); }
     @Override void clipboard(String s) { clip.phoneCopied(s); }
-    @Override void audioTarget(String target) { sound.target(target); }
-    @Override void guestVolume(int raw) { sound.volume(raw); }
+    @Override void audioTarget(String target) { speaker.setTarget(target); }
+    @Override void guestVolume(int raw) { speaker.guestVolume(raw); }
 
     /** 게스트의 브라우저를 여는 길이 아직 없다: 메인이 안내를 걷게 못 했다고 답한다 */
     @Override void openBrowser(String url) { reports.browserShown(false); }
@@ -144,6 +147,7 @@ final class VmDesktop extends DesktopStub implements ScreenOwner.Port<Surface> {
     }
 
     @Override public void state(int state) {
+        sound.up(state == DesktopCodes.DESKTOP_UP);
         reports.desktop(state);
         // 이 판의 커서는 게스트의 그림 안에 있다: 떠 있는 동안 메인이 제 화살표를 겹쳐 그리지 않게 숨긴 것으로 알린다. 아니면 모르는 그림이라 화살표로 돌아간다
         reports.cursor(new int[] {1, state == DesktopCodes.DESKTOP_UP ? 1 : 0, 0, 0, 0, 0}, GuestCursor.HEADER);

@@ -642,7 +642,7 @@ public class GuiService extends Service {
             guestVolume = io.github.gjaku1031.pocketop.media.VolumeSync.NORM;
             if (audio != null) audio.guestVolume(guestVolume);
             if (audio == null) {
-                AudioOut a = new AudioOut(this, new File(runtimeDir(), "audio.fifo"), audioTarget);
+                PipeSound a = new PipeSound(this, new File(runtimeDir(), "audio.fifo"), audioTarget);
                 audio = a;
                 a.setTarget(audioTarget);   // 만드는 사이에 바뀐 출력
                 a.guestVolume(guestVolume);

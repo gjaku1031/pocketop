@@ -198,6 +198,18 @@ relay 는 64KB 쯤 모아 돌려주므로 글자를 칠 때는 `창` 이 오지 
 이미 붙어 있으면 떼고 새로 붙인다. 폰이 붙기 전의 `/mnt/phone` 은 relay 가 막아 둔다: 비어 보이지 않고 오류가 난다([까닭](FILES.md#지키는-것)). 커널에 9P 가 없으면 `failed`.
 **initrd 에는 붙이지 않는다.** initrd 는 뿌리의 파일을 모두 지우며 우분투로 넘어가고(`switch_root`), 설치도 폴더를 통째로 지운다. 거기에 폰의 사진이 붙어 있으면 안 되므로 세 겹으로 막는다: 앱은 `hello` 의 `ubuntu` 가 참인 relay 에만 부르고, relay 는 뿌리가 우리 디스크(`/dev/` 의 ext4)일 때만 받고, initrd 는 제가 붙이지 않은 것이 있으면 넘어가지 않는다.
 
+## 소리와 마이크
+
+게스트의 PipeWire 에 우리 출력 `pocketop` 과 마이크 `pocketop_mic` 이 있고, `ubuntu` 의 데몬 `pocketop-sound`([`vm/session/sound/`](../../vm/session/sound/README.md))가 앱과 잇는다. 앱은 `socket` 으로 `/run/user/1000` 의 소켓 둘에 붙는다. 저마다 앱은 하나이고, 새로 붙으면 앞의 것은 끊긴다.
+붙으면 데몬이 먼저 `run <글>\n` 을 보낸다. PipeWire 가 새로 뜨면 글이 달라진다: 출력의 음량이 처음으로 돌아갔다는 뜻이다.
+
+| 소켓 | 인사 뒤에 |
+|---|---|
+| `pocketop-sound.sock` | → 앱. 48kHz float32 스테레오. 소리를 내는 프로그램이 없으면 한 바이트도 오지 않는다. 게스트의 박자로 오므로 폰의 박자에 맞추는 것은 앱이 한다 (`gui/SoundPace`) |
+| `pocketop-mic.sock` | 앱 →. 48kHz 16비트 모노. 게스트의 박자에 맞추는 것은 데몬이 한다. 앱은 우분투의 프로그램이 녹음을 연 동안만 붙는다 |
+
+음량과, 마이크를 쓰는 프로그램이 있는지는 두 판이 같은 코드로 `pactl` 을 돌려 안다 (`media/GuestVolume`, `media/PulseWatch`).
+
 ## 새 기능을 얹는 법
 
 규약과 relay 를 고치지 않고 되는 길부터 고른다.

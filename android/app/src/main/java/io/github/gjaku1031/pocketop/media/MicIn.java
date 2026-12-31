@@ -56,6 +56,10 @@ final class MicIn {
     static final int CHUNK = RATE * FRAME / 100;
     /** AudioRecord 를 못 열었을 때 다시 해 보는 간격 (그동안은 무음을 보낸다) */
     static final long REOPEN_MS = 1000;
+    /** 게스트로 가는 통로가 끊기면 {@link #REOPEN_MS} 마다 다시 여는 횟수. 이만큼 안 되면 장치가 없다고 말한다 */
+    static final int PIPE_TRIES = 5;
+    /** 이만큼 이어졌던 통로는 멀쩡했던 것으로 친다 (ms) */
+    static final long PIPE_GOOD_MS = 10_000;
 
     /** ON = 폰 마이크를 열어 보냄, MUTED = 게스트는 쓰는 중이지만 '무음' 을 골라 0 을 보냄 */
     enum State { OFF, ON, MUTED, NO_PERMISSION }
@@ -201,6 +205,7 @@ final class MicIn {
     }
 
     private void loop() {
+        int broken = 0;
         try {
             while (true) {
                 int seen;
@@ -209,12 +214,24 @@ final class MicIn {
                     seen = pokes;
                 }
                 // 권한 없음은 같은 값이면 다시 알리지 않는다: 거절한 뒤 권한 창이 되풀이해 뜨지 않게 (게스트가 다시 열 때 한 번 더 묻는다)
-                if (record()) report(State.NO_PERMISSION);
-                else report(State.OFF);
-                // 그만 쓰거나, 못 열었으면(권한 없음·파이프 없음) 게스트가 다시 열거나 권한 답이 올 때까지 기다린다: 시간으로 다시 해 보지 않는다
+                long began = SystemClock.uptimeMillis();
+                Ended how = record();
+                report(how == Ended.NO_PERMISSION ? State.NO_PERMISSION : State.OFF);
+                // 통로가 끊겼거나 아직 없다(게스트의 소리 프로그램이 다시 뜨는 중): 게스트의 녹음은 그대로 열려 있으므로 다시 잇는다
+                if (how == Ended.PIPE && wanted()) {
+                    if (SystemClock.uptimeMillis() - began > PIPE_GOOD_MS) broken = 0;
+                    if (++broken <= PIPE_TRIES) {
+                        synchronized (lock) { if (want) lock.wait(REOPEN_MS); }
+                        continue;
+                    }
+                    block(ShownText.of(R.string.block_mic_source));
+                }
+                broken = 0;
+                // 그만 쓰거나, 못 열었으면(권한 없음·끝내 통로 없음) 게스트가 다시 열거나 권한 답이 올 때까지 기다린다: 시간으로 다시 해 보지 않는다
                 synchronized (lock) {
                     while (want && pokes == seen) lock.wait();
                 }
+                block(null);
                 if (!wanted()) report(State.OFF);
             }
         } catch (InterruptedException e) {
@@ -239,20 +256,20 @@ final class MicIn {
         listener.onFallback(f);
     }
 
-    /**
-     * 게스트가 쓰는 동안 받아서(또는 '무음' 이면 0 을) 파이프에 쓴다. 그만 쓰거나 파이프를 못 열면 돌아온다.
-     * 마이크를 열어야 하는데 권한이 없으면 true (부르는 쪽이 권한 없음으로 알리고 기다린다)
-     */
-    private boolean record() {
+    /** {@link #record} 가 돌아온 까닭: 그만 씀 · 마이크를 열어야 하는데 권한이 없음 · 통로를 못 열었거나 끊김 */
+    private enum Ended { UNWANTED, NO_PERMISSION, PIPE }
+
+    /** 게스트가 쓰는 동안 받아서(또는 '무음' 이면 0 을) 파이프에 쓴다. 그만 쓰거나 더 쓸 수 없으면 돌아온다 */
+    private Ended record() {
         int gen = routeGen;
         MicChoice.Pick pick = pick();
-        if (!pick.mute && !permitted()) return true;
+        if (!pick.mute && !permitted()) return Ended.NO_PERMISSION;
         FileDescriptor fd;
         try {
             fd = pipe.open();
         } catch (IOException e) {
             Log.w(TAG, "마이크 통로 열기: " + e + (e.getCause() == null ? "" : " (" + e.getCause() + ")"));
-            return false;
+            return Ended.PIPE;
         }
         AudioDeviceInfo want = preferred(pick);
         boolean sco = pick.bluetooth() && Sco.acquire(am, want);
@@ -260,7 +277,7 @@ final class MicIn {
         long chunks = 0, dropped = 0, filled = 0, nextOpen = 0;
         byte[] buf = new byte[CHUNK];
         byte[] silence = new byte[CHUNK];
-        boolean needPermission = false;
+        Ended how = Ended.UNWANTED;
         fallback(pick.fallback);
         report(pick.mute ? State.MUTED : State.ON);
         if (pick.mute) device = MUTED;
@@ -277,7 +294,7 @@ final class MicIn {
                         if (rec != null) { rec.close(); rec = null; }
                         if (sco) { Sco.release(am); sco = false; }
                         pick = np;
-                        if (!pick.mute && !permitted()) { needPermission = true; break; }
+                        if (!pick.mute && !permitted()) { how = Ended.NO_PERMISSION; break; }
                         want = preferred(pick);
                         sco = pick.bluetooth() && Sco.acquire(am, want);
                         nextOpen = 0;
@@ -330,10 +347,15 @@ final class MicIn {
                 }
                 chunks++;
                 try {
-                    Os.write(fd, out, 0, n - n % FRAME);
+                    int w = Os.write(fd, out, 0, n - n % FRAME);
+                    if (w % FRAME != 0) {   // 반 프레임만 갔다: 이어 쓰면 뒤가 모두 어긋난다. 새로 연다
+                        how = Ended.PIPE;
+                        break;
+                    }
                 } catch (ErrnoException e) {
                     if (e.errno == OsConstants.EAGAIN) { dropped++; continue; }   // pulse 가 아직 읽지 않음: 이 묶음은 버린다
                     Log.w(TAG, "파이프 쓰기: " + e);
+                    how = Ended.PIPE;
                     break;
                 } catch (java.io.InterruptedIOException e) {
                     break;
@@ -347,7 +369,7 @@ final class MicIn {
             fallback(false);
             Log.i(TAG, "마이크 끔: 묶음 " + chunks + ", 버림 " + dropped + ", 채운 무음 " + filled);
         }
-        return needPermission;
+        return how;
     }
 
     /** 우리 녹음이 무음 처리됐나 (다른 앱이 마이크를 가져감, 통화 중). 메인 스레드 또는 녹음 스레드 */

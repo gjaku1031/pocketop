@@ -9,21 +9,16 @@ import android.media.AudioManager;
 import android.media.AudioTrack;
 import android.os.Handler;
 import android.os.Looper;
-import android.system.Os;
 import android.util.Log;
 
 import io.github.gjaku1031.pocketop.R;
 import io.github.gjaku1031.pocketop.text.Texts;
 
-import java.io.File;
-import java.io.FileInputStream;
-import java.io.InputStream;
-
 /**
- * 게스트 소리 재생: 우분투 안 PulseAudio 의 module-pipe-sink 가 쓰는 파이프(48kHz float32le 스테레오)를 읽어
- * AudioTrack 으로 내보낸다. 출력 장치는 고를 수 있다 (기본: 외장 모니터 HDMI → 없으면 폰).
+ * 게스트 소리 재생: 우분투의 소리(48kHz float32 스테레오)를 AudioTrack 으로 내보낸다. 받아 오는 길은 판마다 다르다
+ * (지금 판은 파이프 {@code PipeSound}, avf 판은 가상 머신과의 연결 {@code DesktopSound}). 출력 장치는 고를 수 있다 (기본: 외장 모니터 HDMI → 없으면 폰).
  * 게스트 출력 음량만큼 깎인 소리는 되돌린다 ({@link GuestGain}): 음량은 폰 미디어 음량 하나다 ({@code media.VolumeSync}).
- * 파이프가 float 인 까닭이 이것이다: 16비트로 깎았다 되돌리면 작은 음량에서 잡음이 커진다.
+ * 소리를 float 로 받는 까닭이 이것이다: 16비트로 깎았다 되돌리면 작은 음량에서 잡음이 커진다.
  */
 public class AudioOut {
     static final String TAG = "PocketopAudio";
@@ -34,22 +29,20 @@ public class AudioOut {
     /** 표본율과 한 프레임의 바이트 (float 2채널) */
     static final int RATE = 48000, FRAME = 8;
 
-    private final File fifo;
     private final AudioManager am;
     private volatile String target = AUTO;
     private volatile AudioTrack track;
-    private volatile boolean running;
+    /** 쓴 프레임. {@link #open} 한 스레드만 */
+    private int written;
     private final GuestGain gain = new GuestGain();
 
     /**
-     * 게스트 소리를 재생할 출력을 만든다. 장치가 붙고 빠질 때마다 출력 장치를 다시 고른다. 재생은 {@link #start} 부터.
+     * 게스트 소리를 재생할 출력을 만든다. 장치가 붙고 빠질 때마다 출력 장치를 다시 고른다. 재생은 {@link #open} 부터.
      *
      * @param ctx    아무 Context
-     * @param fifo   게스트 pulseaudio 가 쓰는 fifo (48kHz 16비트 스테레오)
      * @param target 출력 선택 ({@link #AUTO} 또는 {@link #key} 의 값), null 이면 자동
      */
-    public AudioOut(Context ctx, File fifo, String target) {
-        this.fifo = fifo;
+    public AudioOut(Context ctx, String target) {
         this.target = target == null ? AUTO : target;
         am = (AudioManager) ctx.getSystemService(Context.AUDIO_SERVICE);
         am.registerAudioDeviceCallback(new AudioDeviceCallback() {
@@ -169,14 +162,13 @@ public class AudioOut {
         Log.i(TAG, "출력: " + (want == null ? "시스템 기본" : io.github.gjaku1031.pocketop.log.Masked.of(label(want) + " [" + key(want) + "]")) + " (선택 " + io.github.gjaku1031.pocketop.log.Masked.of(target) + ")");
     }
 
-    /** 재생 스레드를 띄운다 (fifo 를 읽어 재생). 이미 돌면 그대로 */
-    public void start() {
-        if (running) return;
-        running = true;
-        new Thread(this::loop, "pocketop-audio").start();
-    }
-
-    private void loop() {
+    /**
+     * 재생을 연다. 소리를 받는 스레드에서 한 번.
+     *
+     * @param bufferMs 폰 쪽에 쌓아 둘 수 있는 양 (ms). 다 차면 {@link #write} 가 기다린다
+     * @param startMs  이만큼 쌓이면 내기 시작한다 (ms). 0 이면 다 찰 때
+     */
+    final void open(int bufferMs, int startMs) {
         int min = AudioTrack.getMinBufferSize(RATE, AudioFormat.CHANNEL_OUT_STEREO, AudioFormat.ENCODING_PCM_FLOAT);
         AudioTrack t = new AudioTrack.Builder()
                 .setAudioAttributes(new AudioAttributes.Builder()
@@ -185,43 +177,28 @@ public class AudioOut {
                 .setAudioFormat(new AudioFormat.Builder().setSampleRate(RATE)
                         .setEncoding(AudioFormat.ENCODING_PCM_FLOAT)
                         .setChannelMask(AudioFormat.CHANNEL_OUT_STEREO).build())
-                .setBufferSizeInBytes(Math.max(min, RATE * FRAME / 20))   // 50ms
+                .setBufferSizeInBytes(Math.max(min, RATE * FRAME / 1000 * bufferMs))
                 .setPerformanceMode(AudioTrack.PERFORMANCE_MODE_LOW_LATENCY)
                 .setTransferMode(AudioTrack.MODE_STREAM)
                 .build();
+        if (startMs > 0 && io.github.gjaku1031.pocketop.capability.Api.android12()) t.setStartThresholdInFrames(RATE / 1000 * startMs);
         track = t;
         route();
         t.play();
-        byte[] buf = new byte[RATE * FRAME / 100];   // 10ms
-        float[] out = new float[buf.length / 4];
-        java.nio.FloatBuffer floats = java.nio.ByteBuffer.wrap(buf).order(java.nio.ByteOrder.LITTLE_ENDIAN).asFloatBuffer();
-        while (running) {
-            for (int i = 0; i < 100 && !fifo.exists(); i++) {
-                try { Thread.sleep(100); } catch (InterruptedException e) { return; }
-            }
-            try (InputStream in = new FileInputStream(fifo)) {
-                // 파이프 버퍼를 줄여 지연을 낮춘다 (기본 64KB = 170ms). 16KB = 약 40ms
-                try { Os.fcntlInt(((FileInputStream) in).getFD(), 1031 /* F_SETPIPE_SZ */, 16384); } catch (Exception ignored) { }
-                Log.i(TAG, "파이프 연결");
-                int have = 0, n;
-                while (running && (n = in.read(buf, have, buf.length - have)) > 0) {
-                    have += n;
-                    int whole = have - have % FRAME;
-                    if (whole == 0) continue;
-                    int samples = whole / 4;
-                    floats.rewind();
-                    floats.get(out, 0, samples);
-                    float f = gain.factor(android.os.SystemClock.elapsedRealtime());
-                    if (f != 1f) for (int i = 0; i < samples; i++) out[i] *= f;
-                    t.write(out, 0, samples, AudioTrack.WRITE_BLOCKING);
-                    // 프레임을 다 못 채운 나머지는 앞으로 당겨 다음 읽기에 잇는다 (채널이 뒤바뀌지 않게)
-                    have -= whole;
-                    if (have > 0) System.arraycopy(buf, whole, buf, 0, have);
-                }
-            } catch (Exception e) {
-                Log.w(TAG, "파이프: " + e);
-            }
-            try { Thread.sleep(500); } catch (InterruptedException e) { return; }
-        }
     }
+
+    /**
+     * 받은 소리를 낸다: 게스트의 음량만큼 깎인 것을 되돌려 쓴다. {@link #open} 한 스레드에서.
+     *
+     * @param samples 소리 (왼쪽과 오른쪽이 번갈아). 이 안에서 고친다
+     * @param n       낼 표본의 수 (채널을 더해)
+     */
+    final void write(float[] samples, int n) {
+        float f = gain.factor(android.os.SystemClock.elapsedRealtime());
+        if (f != 1f) for (int i = 0; i < n; i++) samples[i] *= f;
+        written += Math.max(0, track.write(samples, 0, n, AudioTrack.WRITE_BLOCKING)) / 2;
+    }
+
+    /** @return 써 넣고 아직 나지 않은 소리 (프레임). {@link #open} 한 스레드에서 */
+    final int pendingFrames() { return written - track.getPlaybackHeadPosition(); }   // 둘 다 int 를 넘어 돌아도 차이는 맞다
 }

@@ -1,0 +1,221 @@
+#!/usr/bin/python3
+"""우분투의 소리를 앱에, 앱이 보내는 마이크를 우분투에 잇는다. 앱은 $XDG_RUNTIME_DIR 의 소켓 둘에 붙는다 (docs/avf/PROTOCOL.md "소리와 마이크").
+
+pocketop-sound.sock  인사 한 줄 뒤에 소리(48kHz float 스테레오). 소리를 내는 프로그램이 없으면 한 바이트도 가지 않는다.
+                     PipeWire 의 출력 'pocketop' 이 파이프에 쓴 것을 cat 이 나른다: 이 프로그램은 소리가 나는 동안에도 잔다.
+pocketop-mic.sock    인사 뒤에 앱이 보내는 마이크(48kHz 16비트 모노)를 소스 'pocketop_mic' 에 넣는다.
+                     폰과 우분투의 시계가 달라 남거나 모자라므로, pw-cat 앞의 파이프에 남은 양을 보며 한 묶음씩 빼거나 채운다.
+
+둘 다 새로 붙으면 앞의 연결은 끊는다. 인사의 run 은 PipeWire 가 새로 뜨면 바뀐다: 그때 출력의 음량도 처음으로 돌아간다.
+"""
+import array
+import fcntl
+import json
+import os
+import select
+import signal
+import socket
+import struct
+import subprocess
+import sys
+import termios
+import time
+
+RUN = os.environ["XDG_RUNTIME_DIR"]
+FIFO = RUN + "/pocketop-sound.fifo"
+CHUNK = 960                   # 마이크 10ms
+# 파이프에 남겨 둘 양. 아래로 내려가면 채우고 위로 올라가면 뺀다. PipeWire 는 한 번에 1024 표본(21ms)까지 가져간다
+LOW, HIGH = 2400, 5760
+FEED = "pocketop_mic_feed"
+# stdbuf 가 없으면 pw-cat 이 4096바이트(43ms)씩 모아 읽어 그만큼 늦고, 모자랄 때 멎는다
+PLAYER = ["stdbuf", "-i0", "pw-cat", "--playback", "--raw", "--rate=48000", "--channels=1", "--format=s16", "--latency=512", "--properties",
+          json.dumps({"node.name": FEED, "node.description": "Pocketop mic feed", "node.autoconnect": False,
+                      "media.class": "Stream/Output/Audio/Internal"}), "-"]
+
+
+def log(msg):
+    print("pocketop-sound: " + msg, file=sys.stderr, flush=True)
+
+
+def pipewire():
+    """소리의 파이프를 쥔 PipeWire. 없으면 None"""
+    for pid in filter(str.isdigit, os.listdir("/proc")):
+        try:
+            with open(f"/proc/{pid}/stat") as f:
+                name, rest = f.read().split("(", 1)[1].rsplit(")", 1)
+            if name == "pipewire" and any(os.readlink(f"/proc/{pid}/fd/{n}") == FIFO for n in os.listdir(f"/proc/{pid}/fd")):
+                return f"{pid}-{rest.split()[19]}"   # 번호는 다시 쓰이므로 뜬 때와 함께
+        except OSError:
+            pass
+    return None
+
+
+def greet(conn, run):
+    conn.sendall(f"run {run}\n".encode())
+
+
+def end(link):
+    link.child.kill()
+    link.child.wait()
+    os.close(link.ended)
+    link.conn.close()
+
+
+class Sound:
+    """우분투 → 앱"""
+    timeout = None
+
+    def __init__(self, conn):
+        self.conn = conn
+        pipe = os.open(FIFO, os.O_RDONLY | os.O_NONBLOCK)
+        try:
+            # 연 뒤에 본다: 그 사이에 PipeWire 가 죽으면 쓰는 쪽이 없어 cat 이 바로 끝난다
+            run = pipewire()
+            if not run:
+                raise OSError("PipeWire is not running")
+            try:
+                while os.read(pipe, 1 << 16):   # 붙기 전에 밀린 것
+                    pass
+            except BlockingIOError:
+                pass
+            greet(conn, run)
+            os.set_blocking(pipe, True)
+            self.child = subprocess.Popen(["cat"], stdin=pipe, stdout=conn)
+            self.ended = os.pidfd_open(self.child.pid)
+        finally:
+            os.close(pipe)
+
+    def ready(self):
+        """앱은 보내는 것이 없다: 읽히면 끊긴 것이다"""
+        return bool(self.conn.recv(4096))
+
+    def close(self):
+        end(self)
+
+
+class Mic:
+    """앱 → 우분투"""
+    timeout = 0.01
+
+    def __init__(self, conn):
+        self.conn = conn
+        self.rest, self.last = b"", bytes(CHUNK)
+        self.skipped = None        # 뺀 묶음: 다음 묶음의 앞을 여기서부터 겹친다
+        self.linked, self.started = False, time.monotonic()
+        self.trimmed = self.filled = 0
+        run = pipewire()
+        if not run:
+            raise OSError("PipeWire is not running")
+        greet(conn, run)
+        self.child = subprocess.Popen(PLAYER, stdin=subprocess.PIPE)
+        self.ended = os.pidfd_open(self.child.pid)
+        self.pipe = self.child.stdin.fileno()
+        os.set_blocking(self.pipe, False)
+
+    def level(self):
+        return struct.unpack("i", fcntl.ioctl(self.pipe, termios.FIONREAD, b"\0" * 4))[0]
+
+    def link(self):
+        """세션 관리자는 재생을 소스에 잇지 않으므로 손수 잇는다"""
+        self.linked = subprocess.run(["pw-link", FEED + ":output_MONO", "pocketop_mic:input_MONO"], stderr=subprocess.DEVNULL).returncode == 0
+        if self.linked:
+            log(f"mic on after {time.monotonic() - self.started:.2f}s")
+        elif time.monotonic() - self.started > 5:
+            raise OSError("cannot reach the pocketop_mic source")
+
+    def ready(self):
+        data = self.conn.recv(1 << 16)
+        if not data:
+            return False
+        self.rest += data
+        while len(self.rest) >= CHUNK:
+            chunk, self.rest = self.rest[:CHUNK], self.rest[CHUNK:]
+            if self.level() > HIGH:
+                self.skipped = self.skipped or chunk
+                self.trimmed += self.linked
+                continue
+            if self.skipped:
+                chunk, self.skipped = fade(self.skipped, chunk), None
+            os.write(self.pipe, chunk)
+            self.last = chunk
+        return True
+
+    def tick(self):
+        if not self.linked:
+            self.link()
+        elif self.level() < LOW:
+            # 폰의 것이 늦는다. 앞 소리를 줄이며 한 번 잇고, 그래도 안 오면 무음
+            os.write(self.pipe, fade(self.last, bytes(CHUNK)))
+            self.last = bytes(CHUNK)
+            self.filled += 1
+
+    def close(self):
+        log(f"mic off: {self.trimmed} chunks trimmed, {self.filled} filled")
+        end(self)
+
+
+def fade(old, new):
+    """old 로 시작해 new 로 끝나는 한 묶음: 빼거나 채운 자리에서 튀지 않게"""
+    a, b = array.array("h", old), array.array("h", new)
+    n = len(b)
+    return array.array("h", ((x * (n - i) + y * i) // n for i, (x, y) in enumerate(zip(a, b)))).tobytes()
+
+
+def listen(name):
+    path = f"{RUN}/{name}"
+    try:
+        os.unlink(path)
+    except FileNotFoundError:
+        pass
+    s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    old = os.umask(0o177)
+    s.bind(path)
+    os.umask(old)
+    s.listen()
+    return s
+
+
+def main():
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
+    doors = {listen("pocketop-sound.sock"): Sound, listen("pocketop-mic.sock"): Mic}
+    on = {}   # Sound, Mic → 지금 이음
+
+    def drop(kind, why):
+        if kind in on:
+            log(f"{kind.__name__.lower()} link closed: {why}")
+            on.pop(kind).close()
+
+    try:
+        while True:
+            waits = [link.timeout for link in on.values() if link.timeout]
+            links = {link.conn: kind for kind, link in on.items()}
+            ready = select.select([*doors, *links, *(link.ended for link in on.values())], [], [], min(waits, default=None))[0]
+            for s in ready:
+                if s in doors:
+                    kind, conn = doors[s], s.accept()[0]
+                    drop(kind, "replaced")
+                    try:
+                        on[kind] = kind(conn)
+                    except OSError as e:
+                        log(f"{kind.__name__.lower()}: {e}")
+                        conn.close()
+            for s, kind in links.items():
+                link = on.get(kind)
+                if not link or link.conn is not s:
+                    continue
+                try:
+                    if s in ready and not link.ready():
+                        drop(kind, "by the app")
+                    elif link.child.poll() is not None:
+                        drop(kind, f"{link.child.args[0]} ended ({link.child.returncode})")
+                    elif kind is Mic:
+                        link.tick()
+                except OSError as e:
+                    drop(kind, e)
+    finally:
+        for kind in list(on):
+            drop(kind, "stopping")
+
+
+if __name__ == "__main__":
+    main()

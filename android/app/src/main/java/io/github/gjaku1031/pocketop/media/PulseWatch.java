@@ -21,7 +21,7 @@ import java.util.function.Consumer;
 final class PulseWatch {
     static final String TAG = "PocketopMic";
 
-    /** 게스트 bash 명령을 띄운다 (진짜는 {@link GuestPulse#guest}: 우분투 + PULSE_SERVER 환경, stderr 는 stdout 에 섞는다) */
+    /** 게스트 bash 명령을 띄운다 (진짜는 {@code Guest#soundCommand}: 우분투 + PULSE_SERVER 환경, stderr 는 stdout 에 섞는다) */
     interface Guest { Process run(String bash) throws IOException; }
 
     /**
@@ -43,6 +43,8 @@ final class PulseWatch {
     private final Consumer<Boolean> sink;
     private volatile boolean running;
     private volatile Process sub;
+    /** 앞서도 띄우지 못했다. 우분투가 꺼져 있는 동안 같은 줄을 되풀이하지 않는다. 감시 스레드만 */
+    private boolean failing;
 
     /**
      * @param guest  게스트 bash 를 띄우는 길
@@ -99,7 +101,7 @@ final class PulseWatch {
         while (running) {
             watchOnce();
             if (!running) return;
-            Log.w(TAG, "게스트 pulse 감시가 끝남: " + againMs + "ms 뒤 다시 띄운다");
+            if (!failing) Log.w(TAG, "게스트 pulse 감시가 끝남: " + againMs + "ms 뒤 다시 띄운다");
             try {
                 Thread.sleep(againMs);
             } catch (InterruptedException e) {
@@ -114,6 +116,7 @@ final class PulseWatch {
         try {
             Process p = guest.run(SUBSCRIBE);
             sub = p;
+            failing = false;
             if (!running) { p.destroy(); return; }
             try (BufferedReader r = new BufferedReader(new InputStreamReader(p.getInputStream(), StandardCharsets.UTF_8))) {
                 String line;
@@ -124,7 +127,8 @@ final class PulseWatch {
                 }
             }
         } catch (IOException e) {
-            if (running) Log.w(TAG, "pactl subscribe", e);
+            if (running && !failing) Log.w(TAG, "pactl subscribe: " + againMs + "ms 마다 다시 띄운다", e);
+            failing = true;
         }
         demand.accept(new MicDemand.Users(0, java.util.Collections.emptyList()));
     }
