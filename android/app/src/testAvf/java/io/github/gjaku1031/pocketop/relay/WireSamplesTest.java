@@ -3,9 +3,9 @@ package io.github.gjaku1031.pocketop.relay;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.json.JSONArray;
+import org.json.JSONException;
 import org.json.JSONObject;
 import org.junit.jupiter.api.Test;
 
@@ -13,17 +13,21 @@ import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.HexFormat;
+import java.util.Iterator;
+import java.util.List;
 import java.util.Map;
+import java.util.TreeMap;
 
 /** 게스트의 시험과 같은 바이트 본보기({@code vm/relay/testdata/wire.json})를 앱 쪽이 똑같이 쓰고 읽는지. */
 class WireSamplesTest {
     private static final HexFormat HEX = HexFormat.of();
     private final JSONObject wire = new JSONObject(Files.readString(Path.of("../../vm/relay/testdata/wire.json")));
 
-    WireSamplesTest() throws IOException { }
+    WireSamplesTest() throws Exception { }
 
-    @Test void framesAreTheSameBytes() throws IOException {
+    @Test void framesAreTheSameBytes() throws Exception {
         JSONArray all = wire.getJSONArray("frames");
         for (int i = 0; i < all.length(); i++) {
             JSONObject s = all.getJSONObject(i);
@@ -38,12 +42,12 @@ class WireSamplesTest {
         assertArrayEquals(HEX.parseHex("03080000007800280080073804"), Frames.size(120, 40, 1920, 1080));
     }
 
-    @Test void brokenFramesAreRefused() {
+    @Test void brokenFramesAreRefused() throws Exception {
         assertThrows(IOException.class, () -> new Frames.Reader(new ByteArrayInputStream(new byte[] {0, -1, -1, -1, 127})).next());
         assertThrows(IOException.class, () -> new Frames.Reader(new ByteArrayInputStream(new byte[] {0, 5, 0, 0, 0, 1})).next());
     }
 
-    @Test void inputRecordsAreTheSameBytes() {
+    @Test void inputRecordsAreTheSameBytes() throws Exception {
         JSONArray all = wire.getJSONArray("input");
         for (int i = 0; i < all.length(); i++) {
             JSONObject s = all.getJSONObject(i);
@@ -81,14 +85,32 @@ class WireSamplesTest {
                 g.close();
                 t.join(5000);
                 JSONObject want = all.getJSONObject(i).getJSONObject("line");
-                assertTrue(want.similar(got), got + " ≠ " + want);
+                assertEquals(sorted(want), sorted(got));
                 assertEquals(Relay.OPEN, guest.lastPort);
             }
         }
         assertEquals(acts.size(), seen, "본보기에서 이름이 사라졌다");
     }
 
-    @Test void failuresCarryTheCode() throws IOException {
+    /** 칸의 차례에 상관없이 견줄 수 있는 꼴 */
+    private static Object sorted(Object v) throws JSONException {
+        if (v instanceof JSONObject o) {
+            TreeMap<String, Object> m = new TreeMap<>();
+            for (Iterator<String> i = o.keys(); i.hasNext(); ) {
+                String k = i.next();
+                m.put(k, sorted(o.get(k)));
+            }
+            return m;
+        }
+        if (v instanceof JSONArray a) {
+            List<Object> l = new ArrayList<>();
+            for (int i = 0; i < a.length(); i++) l.add(sorted(a.get(i)));
+            return l;
+        }
+        return String.valueOf(v);
+    }
+
+    @Test void failuresCarryTheCode() throws Exception {
         JSONArray all = wire.getJSONArray("replies");
         for (int i = 0; i < all.length(); i++) {
             JSONObject line = all.getJSONObject(i).getJSONObject("line");

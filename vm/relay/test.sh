@@ -40,7 +40,7 @@ case ${1:-} in
     base=$((20000 + RANDOM % 20000))
     "out/$host-bench/pocketop-relay" -tcp 127.0.0.1 -tcp-base "$base" -run-dir "$work/run" -user "$(id -un)" 2> "$work/log" &
     relay=$!
-    for _ in $(seq 100); do grep -q 'protocol' "$work/log" && break; sleep 0.1; done
+    for _ in $(seq 100); do grep -qs 'protocol' "$work/log" && break; sleep 0.1; done
     java -cp "$work/classes:$ORG_JSON" Interop 127.0.0.1 "$base" "$work/run" "out/$host-bench/pocketop-relay" ||
       { cat "$work/log"; exit 1; }
     ;;

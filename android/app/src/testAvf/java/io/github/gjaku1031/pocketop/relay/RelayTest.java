@@ -18,7 +18,6 @@ import java.io.OutputStream;
 import java.net.SocketTimeoutException;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
-import java.util.List;
 import java.util.Map;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.CompletableFuture;
@@ -207,7 +206,7 @@ class RelayTest {
         calls.start();
         RelayLink a = guest.next();
         RelayLink b = guest.next();
-        assertEquals(List.of("command"), FakeGuest.line(a).getJSONArray("serve").toList());
+        assertEquals("[\"command\"]", FakeGuest.line(a).getJSONArray("serve").toString());
         FakeGuest.line(b);
         FakeGuest.say(a, "name", "command", "uid", 1000, "pid", 5);
         assertEquals("command 1000", got.poll(5, TimeUnit.SECONDS));
