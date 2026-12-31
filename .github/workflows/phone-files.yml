@@ -1,0 +1,65 @@
+# 우분투의 /mnt/phone 을 진짜 리눅스의 9P 로 시험한다 (vm/phonefiles/test.sh, docs/avf/FILES.md). 앱의 진짜 서버 코드를 폰 없이 돈다.
+# build.yml 과 따로 둔 까닭: arm64 의 vsock 이 있어야 하고, 이 폴더들이 바뀔 때만 돌면 된다. 커널은 vm-kit.yml 과 같은 캐시에서 꺼낸다.
+name: phone-files
+
+permissions:
+  contents: read
+
+on:
+  pull_request:
+    paths: &paths
+      - 'vm/phonefiles/**'
+      - 'vm/relay/**'
+      - 'vm/kernel/**'
+      - 'android/app/src/avf/java/io/github/gjaku1031/pocketop/ninep/**'
+      - 'android/app/src/avf/java/io/github/gjaku1031/pocketop/phonefiles/**'
+      - 'android/app/src/avf/java/io/github/gjaku1031/pocketop/relay/FdLink.java'
+      - '.github/workflows/phone-files.yml'
+  push:
+    branches: [avf, main]
+    paths: *paths
+  workflow_dispatch:
+
+concurrency:
+  group: phone-files-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  JOBS: 4
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 스크립트 검사
+        run: shellcheck vm/phonefiles/*.sh && python3 -m py_compile vm/phonefiles/qemu.py
+
+      - name: 진짜 파일로 (폴더 밖으로 나가는 길, 스위치)
+        run: vm/phonefiles/test.sh disk
+
+      # 열쇠는 vm-kit.yml 의 것과 글자까지 같아야 한다
+      - name: 커널 캐시
+        id: kernel
+        uses: actions/cache@v4
+        with:
+          path: vm/kernel/out
+          key: vm-kernel-${{ hashFiles('vm/Dockerfile', 'vm/common.sh', 'vm/kernel/SOURCE', 'vm/kernel/config', 'vm/kernel/pocketop.fragment', 'vm/kernel/patches/**', 'vm/kernel/build.sh') }}
+
+      - name: 커널
+        if: steps.kernel.outputs.cache-hit != 'true'
+        run: vm/kernel/build.sh
+
+      # build.yml 의 relay 와 같은 판
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.27.5'
+          cache: false
+
+      - name: 진짜 커널의 9P 로 (QEMU)
+        run: |
+          sudo modprobe vhost_vsock
+          sudo chmod 666 /dev/vhost-vsock
+          KERNEL=vm/kernel/out/Image vm/phonefiles/test.sh qemu

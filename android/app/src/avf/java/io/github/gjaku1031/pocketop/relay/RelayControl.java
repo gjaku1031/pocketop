@@ -93,6 +93,13 @@ public final class RelayControl implements Closeable {
     public boolean sameProtocol() { return hello.optInt("proto") == PROTOCOL; }
 
     /**
+     * 답하는 것이 디스크의 우분투인지. 깔거나 디스크를 살피는 동안에는 initrd 가 답하고, 그것은 곧 제 파일을 모두 지우며 우분투로 넘어간다.
+     *
+     * @return 우분투가 스스로 그렇다고 했을 때만 true
+     */
+    public boolean inUbuntu() { return Boolean.TRUE.equals(hello.opt("ubuntu")); }
+
+    /**
      * 이번 부팅의 이름. 게스트가 다시 켜졌는지 견준다.
      *
      * @return 리눅스의 boot id

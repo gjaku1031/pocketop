@@ -30,6 +30,15 @@ func (p phoneFiles) serve(c *conn) {
 // mount 요청과 7005 의 연결은 서로 다른 길로 와서 차례가 바뀔 수 있다
 const phoneFilesWait = 5 * time.Second
 
+// inUbuntu 는 뿌리가 디스크의 우분투인지 답한다. 아직 initrd 면 폰의 파일을 붙이지 않는다: 쓰는 프로그램이 없고, initrd 는 뿌리의 파일을
+// 모두 지우며 우분투로 넘어간다(switch_root). 우리가 아는 우분투의 뿌리만 맞다고 한다. 모르거나 읽지 못하면 아니다.
+func inUbuntu() bool {
+	m, err := mountAt("/")
+	return err == nil && ubuntuRoot(m)
+}
+
+func ubuntuRoot(m mounted) bool { return m.kind == "ext4" && strings.HasPrefix(m.source, "/dev/") }
+
 const phoneFilesPath = "/mnt/phone"
 
 // mountPhone 은 앱이 7005 에 건 연결을 커널의 9P 에 넘겨 폴더로 붙인다. 뒤의 9P 말은 커널과 앱이 바로 한다.
@@ -40,6 +49,10 @@ func (r *relay) mountPhone(q *request) (map[string]any, after, error) {
 	}
 	if !filepath.IsAbs(h.Path) {
 		return nil, nil, failf("bad-request", "path must be absolute")
+	}
+	// 앱도 우분투라고 답한 relay 에만 붙이지만 여기서 한 번 더 막는다. 폰의 사진이 걸려 있다
+	if !inUbuntu() {
+		return nil, nil, failf("failed", "Ubuntu has not started yet")
 	}
 	var s stream
 	select {

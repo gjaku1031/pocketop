@@ -122,6 +122,7 @@ func TestSampleLines(t *testing.T) {
 	sameJSON(t, "failure", failure(8, failf("unknown", "do %q", "dance")), w.Control["failure"])
 	var hello helloLine
 	hello.Hello.Proto, hello.Hello.Relay, hello.Hello.Kernel, hello.Hello.Boot = protocol, "abc1234", "6.12.0", "00000000-0000-0000-0000-000000000000"
+	hello.Hello.Ubuntu = true
 	sameJSON(t, "hello", hello, w.Control["relay_hello"])
 }
 
@@ -510,6 +511,15 @@ func TestControl(t *testing.T) {
 	}
 	if r = a.ask(object{"id": 4, "do": "mount", "path": "x"}); r["error"] != "bad-request" {
 		t.Fatal(r)
+	}
+	// 시험이 도는 곳의 뿌리가 진짜 디스크일 수 있어 붙여 보지는 않는다
+	for m, want := range map[mounted]bool{
+		{"ext4", "/dev/root"}: true, {"ext4", "/dev/vda"}: true, {"rootfs", "rootfs"}: false, {"rootfs", "none"}: false,
+		{"tmpfs", "tmpfs"}: false, {"overlay", "overlay"}: false, {"9p", "phone"}: false, {}: false,
+	} {
+		if ubuntuRoot(m) != want {
+			t.Errorf("%v: %v", m, !want)
+		}
 	}
 	if r = a.ask(object{"id": 5, "do": "unmount", "path": "/"}); r["error"] != "bad-request" {
 		t.Fatal(r)

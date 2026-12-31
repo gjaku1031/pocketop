@@ -21,10 +21,11 @@ import java.util.Map;
 /**
  * 폰의 파일을 우분투의 {@code /mnt/phone} 에 붙인다. 가상 머신을 쥔 프로세스에서 돌고, 폰의 파일은 여기서 하나도 열지 않는다({@link FilesService}).
  * <p>
- * 붙이는 때는 둘이다: 우분투의 제어가 이어질 때마다, 그리고 {@code :files} 가 새로 떴을 때. 이미 붙어 있는지 따지지 않고 새로 붙인다. 까는 동안에는 답하던
- * 우분투가 바뀌면서 붙인 것이 없어지고, 새로 붙여도 옛 폴더에서 열어 둔 파일은 옛 연결로 계속 쓰인다.
+ * 붙이는 때는 둘이다: 우분투의 제어가 이어질 때마다, 그리고 {@code :files} 가 새로 떴을 때. 이미 붙어 있는지 따지지 않고 새로 붙인다. 새로 붙여도 옛 폴더에서 열어 둔 파일은 옛 연결로 계속 쓰인다.
  */
 public final class PhoneMount {
+    /** 우분투에서 폰의 파일이 보이는 자리. relay 의 기본값이다 */
+    public static final String PATH = "/mnt/phone";
     private static final String TAG = "PocketopPhoneFiles";
     /** 붙이라는 말의 답 (ms). 우분투는 연결을 5초까지 기다리고, 붙이는 동안 우리에게 몇 번 물어본다 */
     private static final int ANSWER_MS = 15_000;
@@ -90,15 +91,18 @@ public final class PhoneMount {
     public PhoneMount(Context c) { this(new ServiceBinding(c.getApplicationContext())); }
 
     /**
-     * 우분투의 제어가 이어졌다. 바로 돌아온다.
+     * 게스트의 제어가 이어졌다. 바로 돌아온다. <b>우분투가 아니면 아무것도 붙이지 않는다</b>: 까는 중의 initrd 는 제 파일을 모두 지우며 우분투로 넘어간다.
+     * 거기에 폰의 파일이 붙어 있으면 그것까지 지울 수 있다. relay 도 거절하지만 부르지도 않는다.
      *
      * @param guest 게스트의 포트에 붙는 길
      * @param wire  제어 연결
      */
     public void on(Guest guest, RelayControl wire) {
         synchronized (this) {
-            this.guest = guest;
-            this.wire = wire;
+            boolean ubuntu = wire.inUbuntu();
+            this.guest = ubuntu ? guest : null;
+            this.wire = ubuntu ? wire : null;
+            if (!ubuntu) return;
             if (bound) {
                 again();
                 return;
@@ -161,7 +165,7 @@ public final class PhoneMount {
                 w.ask("mount", new JSONObject(Map.of("options", OPTIONS)), ANSWER_MS);
                 Log.i(TAG, "우분투의 /mnt/phone 에 붙임");
             } catch (IOException e) {
-                // 끊긴 것이면 다시 이어질 때 또 온다. 까는 중의 우분투는 붙이지 못한다고 답할 수 있다
+                // 끊긴 것이면 다시 이어질 때 또 온다
                 Log.w(TAG, "우분투에 폰의 파일을 붙이지 못함", e);
             }
         }
