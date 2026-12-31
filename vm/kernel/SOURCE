@@ -1,0 +1,8 @@
+# 커널 소스. build.sh 가 읽는다.
+KERNEL_VERSION=6.12.124
+KERNEL_URL=https://cdn.kernel.org/pub/linux/kernel/v6.x/linux-6.12.124.tar.xz
+KERNEL_SHA256=9340ed5ac6412fe91d735c62b09b202cd74bc6e430b5eabbfd3fd931fc707174
+# 서명한 사람: Greg Kroah-Hartman. 열쇠는 gregkh.asc (kernel.org 의 WKD 에서 받음)
+KERNEL_SIGNER=647F28654894E3BD457199BE38DBBDC86092693E
+# 커널에 적히는 지은 때. 판을 올릴 때 함께 올린다
+KERNEL_DATE=2026-12-30

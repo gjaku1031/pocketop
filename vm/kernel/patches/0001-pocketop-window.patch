@@ -1,0 +1,286 @@
+--- a/arch/arm64/mm/init.c
++++ b/arch/arm64/mm/init.c
+@@ -4,6 +4,8 @@
+  *
+  * Copyright (C) 1995-2005 Russell King
+  * Copyright (C) 2012 ARM Ltd.
++ *
++ * Pocketop 이 고친 파일 (2026-12-30): pocketop_window_reserve() 를 부른다
+  */
+ 
+ #include <linux/kernel.h>
+@@ -21,6 +23,7 @@
+ #include <linux/sort.h>
+ #include <linux/of.h>
+ #include <linux/of_fdt.h>
++#include <linux/pocketop_window.h>
+ #include <linux/dma-direct.h>
+ #include <linux/dma-map-ops.h>
+ #include <linux/efi.h>
+@@ -307,6 +310,9 @@
+ 		initrd_end = initrd_start + phys_initrd_size;
+ 	}
+ 
++	/* 동적으로 자리를 잡는 것들(아래)보다 먼저 창을 빼 둔다 */
++	pocketop_window_reserve();
++
+ 	early_init_fdt_scan_reserved_mem();
+ 
+ 	high_memory = __va(memblock_end_of_DRAM() - 1) + 1;
+--- a/drivers/misc/Kconfig
++++ b/drivers/misc/Kconfig
+@@ -2,6 +2,8 @@
+ #
+ # Misc strange devices
+ #
++# Pocketop 이 고친 파일 (2026-12-30): 끝에 POCKETOP_WINDOW, POCKETOP_DRM_BASE 를 더했다
++#
+ 
+ menu "Misc devices"
+ 
+@@ -628,4 +630,23 @@
+ source "drivers/misc/pvpanic/Kconfig"
+ source "drivers/misc/mchp_pci1xxxx/Kconfig"
+ source "drivers/misc/keba/Kconfig"
++
++config POCKETOP_WINDOW
++	bool "Pocketop shared memory window"
++	depends on ARM64
++	help
++	  Keeps the RAM range given by pocketop_window=<addr>,<size> out of the
++	  page allocator and exposes it as /dev/pocketop-window with a
++	  write-back cached mapping.
++
++config POCKETOP_DRM_BASE
++	bool "DRM helpers for out-of-tree Pocketop modules"
++	depends on DRM=y
++	select DRM_GEM_SHMEM_HELPER
++	select DRM_KMS_HELPER
++	select SYNC_FILE
++	help
++	  DRM_GEM_SHMEM_HELPER and DRM_KMS_HELPER have no prompt, so something in the tree has to
++	  select them before an out-of-tree module can use them.
++
+ endmenu
+--- a/drivers/misc/Makefile
++++ b/drivers/misc/Makefile
+@@ -2,6 +2,8 @@
+ #
+ # Makefile for misc devices that really don't fit anywhere else.
+ #
++# Pocketop 이 고친 파일 (2026-12-30): 끝에 pocketop_window.o 를 더했다
++#
+ 
+ obj-$(CONFIG_IBM_ASM)		+= ibmasm/
+ obj-$(CONFIG_IBMVMC)		+= ibmvmc.o
+@@ -72,3 +74,4 @@
+ obj-$(CONFIG_NSM)		+= nsm.o
+ obj-$(CONFIG_MARVELL_CN10K_DPI)	+= mrvl_cn10k_dpi.o
+ obj-y				+= keba/
++obj-$(CONFIG_POCKETOP_WINDOW)	+= pocketop_window.o
+--- /dev/null
++++ b/drivers/misc/pocketop_window.c
+@@ -0,0 +1,170 @@
++// SPDX-License-Identifier: GPL-2.0-only
++/*
++ * Pocketop 공유 창
++ *
++ * 커널 인자 pocketop_window=<물리 주소>,<크기> 의 구간을 부팅 이른 때에
++ * 할당기에서 빼고 /dev/pocketop-window 로 내준다.
++ *
++ * nomap 이 아니라 memblock_reserve 를 쓰는 까닭: 창은 양쪽 모두 보통 RAM 이라
++ * 선형 매핑과 사용자 매핑의 속성(쓰기 되돌림 캐시)이 같다. struct page 가
++ * 남아 있어 나중에 DRM 모듈이 조각을 dmabuf 로 내보낼 수 있다.
++ */
++#define pr_fmt(fmt) "pocketop_window: " fmt
++
++#include <linux/device.h>
++#include <linux/fs.h>
++#include <linux/init.h>
++#include <linux/kernel.h>
++#include <linux/memblock.h>
++#include <linux/miscdevice.h>
++#include <linux/mm.h>
++#include <linux/module.h>
++#include <linux/pocketop_window.h>
++#include <linux/sizes.h>
++#include <linux/sysfs.h>
++#include <asm/cputype.h>
++#include <asm/sysreg.h>
++
++static phys_addr_t req_start __initdata;
++static phys_addr_t req_size __initdata;
++static bool req_given __initdata;
++static bool req_malformed __initdata;
++
++static phys_addr_t window_start __ro_after_init;
++static phys_addr_t window_size __ro_after_init;
++
++static int __init pocketop_window_param(char *arg)
++{
++	char *p = arg;
++
++	req_given = true;
++	req_malformed = true;
++	if (!arg)
++		return 0;
++
++	req_start = memparse(arg, &p);
++	if (p == arg || *p != ',')
++		return 0;
++	arg = p + 1;
++	req_size = memparse(arg, &p);
++	if (p == arg || *p)
++		return 0;
++	req_malformed = false;
++	return 0;
++}
++early_param("pocketop_window", pocketop_window_param);
++
++static const char * __init pocketop_window_check(phys_addr_t start,
++						 phys_addr_t size)
++{
++	if (req_malformed)
++		return "malformed, want 0x<addr>,0x<size>";
++	if (!size)
++		return "size is zero";
++	if (!IS_ALIGNED(start, SZ_2M) || !IS_ALIGNED(size, SZ_2M))
++		return "not 2MB aligned";
++	if (start + size < start)
++		return "address overflow";
++	if (!memblock_is_region_memory(start, size))
++		return "outside RAM";
++	/* 커널, initrd, 장치 표(RAM 의 끝 2MB)가 여기에 걸린다 */
++	if (memblock_is_region_reserved(start, size))
++		return "overlaps kernel, initrd or device tree";
++	return NULL;
++}
++
++void __init pocketop_window_reserve(void)
++{
++	phys_addr_t start = req_start, size = req_size;
++	const char *why;
++
++	if (!req_given)
++		return;
++
++	why = pocketop_window_check(start, size);
++	if (!why && memblock_reserve(start, size))
++		why = "memblock_reserve failed";
++	if (why) {
++		pr_err("REJECTED start=%pa size=%pa: %s\n", &start, &size, why);
++		return;
++	}
++
++	window_start = start;
++	window_size = size;
++	pr_info("reserved %pa..%pa, write-back cached\n", &start,
++		&(phys_addr_t){ start + size - 1 });
++}
++
++int pocketop_window_get(phys_addr_t *start, size_t *size)
++{
++	if (!window_size)
++		return -ENODEV;
++	*start = window_start;
++	*size = window_size;
++	return 0;
++}
++EXPORT_SYMBOL_GPL(pocketop_window_get);
++
++static int pocketop_window_mmap(struct file *file, struct vm_area_struct *vma)
++{
++	/* 사적인 사본은 창이 아니므로 받지 않는다 */
++	if (!(vma->vm_flags & VM_SHARED))
++		return -EINVAL;
++
++	/* 범위를 넘으면 -EINVAL. vm_page_prot 는 손대지 않는다 = 보통 메모리, 쓰기 되돌림 */
++	return vm_iomap_memory(vma, window_start, window_size);
++}
++
++static const struct file_operations pocketop_window_fops = {
++	.owner = THIS_MODULE,
++	.mmap = pocketop_window_mmap,
++	.llseek = noop_llseek,
++};
++
++static ssize_t start_show(struct device *dev, struct device_attribute *attr,
++			  char *buf)
++{
++	return sysfs_emit(buf, "%pa\n", &window_start);
++}
++static DEVICE_ATTR_RO(start);
++
++static ssize_t size_show(struct device *dev, struct device_attribute *attr,
++			 char *buf)
++{
++	return sysfs_emit(buf, "%pa\n", &window_size);
++}
++static DEVICE_ATTR_RO(size);
++
++static struct attribute *pocketop_window_attrs[] = {
++	&dev_attr_start.attr,
++	&dev_attr_size.attr,
++	NULL
++};
++ATTRIBUTE_GROUPS(pocketop_window);
++
++static struct miscdevice pocketop_window_dev = {
++	.minor = MISC_DYNAMIC_MINOR,
++	.name = "pocketop-window",
++	.fops = &pocketop_window_fops,
++	.groups = pocketop_window_groups,
++	.mode = 0600,
++};
++
++static int __init pocketop_window_init(void)
++{
++	u64 pfr0 = read_cpuid(ID_AA64PFR0_EL1);
++	u64 mmfr1 = read_cpuid(ID_AA64MMFR1_EL1);
++
++	/*
++	 * 하이퍼바이저가 VM 에 알리는 날것의 값. 사용자 공간에는 가려져 보인다.
++	 * hafdbs 3 이상이면 HAFT 를 알리는 것이고(이 커널은 쓰지 않는다),
++	 * mpam 이 0 이 아니면 새 커널에서 arm64.nompam 이 필요하다.
++	 */
++	pr_info("cpu midr=%08x pfr0=%016llx mmfr1=%016llx hafdbs=%llu mpam=%llu\n",
++		read_cpuid_id(), pfr0, mmfr1, mmfr1 & 0xf, (pfr0 >> 40) & 0xf);
++
++	if (!window_size)
++		return 0;
++	return misc_register(&pocketop_window_dev);
++}
++device_initcall(pocketop_window_init);
+--- /dev/null
++++ b/include/linux/pocketop_window.h
+@@ -0,0 +1,30 @@
++/* SPDX-License-Identifier: GPL-2.0-only */
++/*
++ * Pocketop 공유 창: 앱이 RAM 의 한 구간에 끼워 넣은 메모리.
++ * 이 파일은 커널의 일부다(GPL-2.0-only).
++ */
++#ifndef _LINUX_POCKETOP_WINDOW_H
++#define _LINUX_POCKETOP_WINDOW_H
++
++#include <linux/errno.h>
++#include <linux/types.h>
++
++#ifdef CONFIG_POCKETOP_WINDOW
++/* 부팅 때 한 번. 커널·initrd·장치 표가 memblock 에 적힌 뒤, 새로 나눠 주기 전에 부른다. */
++void __init pocketop_window_reserve(void);
++
++/*
++ * 창의 자리. 창이 없거나 거절됐으면 -ENODEV.
++ * 창은 System RAM 이고 struct page 가 있다(PG_reserved). 할당기에는 절대 들어가지 않는다.
++ * 커널 주소는 phys_to_virt(start) 이고 쓰기 되돌림 캐시다.
++ */
++int pocketop_window_get(phys_addr_t *start, size_t *size);
++#else
++static inline void pocketop_window_reserve(void) { }
++static inline int pocketop_window_get(phys_addr_t *start, size_t *size)
++{
++	return -ENODEV;
++}
++#endif
++
++#endif

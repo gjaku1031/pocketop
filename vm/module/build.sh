@@ -1,0 +1,32 @@
+#!/bin/bash
+# 우리 커널에 붙는 모듈 둘을 짓는다. vm/kernel/build.sh 를 먼저 돌린다 (그 out/headers.tar.zst 만 있으면 된다).
+#
+# 나오는 것 (vm/module/out/):
+#   pocketop_gpu.ko   GPU 와 화면. 소스는 이 폴더 (GPL-2.0-only)
+#   v4l2loopback.ko   카메라. 고치지 않은 상류 (GPL-2.0-or-later, 판은 SOURCE)
+set -euo pipefail
+# shellcheck source=vm/common.sh
+. "$(dirname -- "${BASH_SOURCE[0]}")/../common.sh"
+[ -n "${POCKETOP_IN_DOCKER:-}" ] || { in_docker build -- module/build.sh "$@"; exit; }
+
+here=$vm/module out=$vm/module/out work=$vm/build/module headers=$vm/kernel/out/headers.tar.zst
+. "$here/SOURCE"
+get "$V4L2LOOPBACK_SHA256" "$V4L2LOOPBACK_URL"
+[ "${1:-}" != fetch ] || exit 0
+[ -f "$headers" ] || die "커널이 없다. vm/kernel/build.sh 를 먼저 돌린다"
+rm -rf "$work" "$out"; mkdir -p "$work/gpu" "$work/v4l2loopback" "$work/venus" "$out"
+tar -C "$work" -xf "$headers"
+# 짓는 찌꺼기가 소스 폴더에 남지 않게 사본에서 짓는다
+cp "$here"/Kbuild "$here"/*.[ch] "$work/gpu/"
+cp -R "$vm/venus/include" "$work/venus/"
+tar -C "$work/v4l2loopback" --strip-components=1 -xf "$dl/${V4L2LOOPBACK_URL##*/}"
+
+mk() { make -C "$work/linux" -s ARCH=arm64 -j"$jobs" M="$1" modules; }
+mk "$work/gpu"
+mk "$work/v4l2loopback"
+for ko in "$work/gpu/pocketop_gpu.ko" "$work/v4l2loopback/v4l2loopback.ko"; do
+    strip --strip-debug -o "$out/${ko##*/}" "$ko"
+    echo "${ko##*/}: $(modinfo -F license "$out/${ko##*/}"), $(modinfo -F vermagic "$out/${ko##*/}")"
+done
+echo "통로 판 $(modinfo -F pocketop_venus_proto "$out/pocketop_gpu.ko")"
+(cd "$out" && sha256sum -- *)

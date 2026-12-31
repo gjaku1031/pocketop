@@ -1,0 +1,206 @@
+/* SPDX-License-Identifier: MIT */
+/*
+ * 앱 안의 Venus 렌더러. 앱이 부르는 것은 이 파일뿐이다.
+ *
+ *   게스트의 Mesa → 게스트 모듈 → 창(공유 메모리) → 이 라이브러리 → virglrenderer → 폰의 Vulkan
+ *
+ * 한 프로세스에 하나만 돌 수 있다(virglrenderer 의 울타리 콜백에 부른 쪽을 가리키는 값이 없다).
+ */
+#ifndef POCKETOP_VENUS_H
+#define POCKETOP_VENUS_H
+
+#include <stddef.h>
+#include <stdint.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+#define POCKETOP_VENUS_API __attribute__((visibility("default")))
+
+/* 게스트 모듈이 듣는 vsock 포트. 앱은 여기에 이은 소켓을 넘긴다. */
+#define POCKETOP_VENUS_VSOCK_PORT 7001
+
+struct pocketop_venus;
+struct AHardwareBuffer;
+
+/*
+ * 화면 한 장. 게스트에는 모니터 하나로 보이고, 크기와 주사율은 도는 동안 바뀌지 않는다.
+ *
+ * 버퍼의 한 바퀴:
+ *   앱이 쥠 --released--> 라이브러리가 그림 --present--> 앱이 쥠(SurfaceFlinger 에 올림) --released--> ...
+ * 처음에는 모두 라이브러리의 것이다(released 를 부르지 않아도 된다).
+ *
+ * 앱이 present 를 받으면 할 일:
+ *   1. ASurfaceTransaction 에 그 버퍼와 ready_fd 를 넣어 올린다.
+ *   2. setOnCommit 에서 pocketop_venus_latched(frame): 게스트의 flip 이 이때 끝난다.
+ *   3. 그 버퍼의 놓임 울타리가 오면 pocketop_venus_released(buffer, fd): 다시 그려도 되는 때.
+ * 2 가 없어도 게스트는 제 시계로 넘어간다(앱이 가려진 때). 3 이 없으면 그 버퍼는 돌아오지 않고,
+ * 남은 것이 없으면 새 장을 내지 않는다. 화면에 못 올린 장도 released 는 불러야 한다.
+ */
+struct pocketop_venus_display {
+	uint32_t width, height;
+	uint32_t refresh_mhz; /* 60Hz = 60000 */
+	/*
+	 * 앱이 만든 AHardwareBuffer 들. 3~8장, 기본 4장. 모두 width x height, 1겹,
+	 * AHARDWAREBUFFER_FORMAT_R8G8B8A8_UNORM, 용도는 적어도
+	 *   GPU_COLOR_OUTPUT | GPU_SAMPLED_IMAGE | COMPOSER_OVERLAY.
+	 * CPU 용도는 direct 일 때만 넣는다(배치가 한 줄씩으로 바뀐다). 라이브러리가 참조를 하나씩 더 쥔다.
+	 * 알파는 뜻이 없다: 불투명으로 올린다(setBufferTransparency OPAQUE).
+	 */
+	uint32_t buffer_count;
+	struct AHardwareBuffer *const *buffers;
+	/*
+	 * 새 장이 나왔다. 라이브러리의 한 스레드에서만, frame 이 커지는 순서로 불린다(1 부터, 건너뛰지 않는다).
+	 *   buffer   buffers 안의 번호. released 를 부를 때까지 앱의 것.
+	 *   ready_fd 다 그려지면 끝나는 sync_fd. 앱이 가져가 닫는다. -1 이면 이미 다 그려졌다.
+	 *   flip_ns  게스트의 요청을 읽은 때(CLOCK_MONOTONIC).
+	 * 오래 막지 않는다. 이 안에서 released, latched, vsync 를 불러도 되고 stop 은 안 된다.
+	 * stop 이 돌아온 뒤에는 불리지 않는다.
+	 */
+	void (*present)(void *user, uint32_t buffer, int ready_fd, uint64_t frame, uint64_t flip_ns);
+	/*
+	 * 1 이면 컴포지터가 그리는 그림에 앱의 버퍼를 앞세워 복사를 없앤다. 버퍼의 용도에 CPU_READ_OFTEN 을 더해 한
+	 * 줄씩 놓이게 만들어야 하고, buffer_count - 2 장까지 빌려준다(KWin 은 2~3장을 쓴다: 6장을 권한다).
+	 * 배치가 맞지 않거나 빌려줄 것이 없으면 까닭을 로그에 남기고 그 그림은 복사한다. 앱이 할 일은 같다.
+	 * 한 버퍼가 화면에 있는 동안은 게스트가 거기에 그리지 못하게 붙잡는다: released 의 release_fd 를 꼭 넘긴다.
+	 */
+	int32_t direct;
+};
+
+struct pocketop_venus_config {
+	/* 창 전체(게스트의 물리 메모리와 같은 쪽). 쪽 경계에서 시작하고, stop 이 끝날 때까지 살아 있어야 한다. */
+	void *window;
+	size_t window_size;
+	/* 게스트의 7001 에 이은 스트림 소켓. 안에서 복제하므로 부른 쪽의 fd 는 부른 쪽이 닫는다. */
+	int fd;
+	/* NULL 이면 stderr. 여러 스레드에서 불린다. 줄바꿈은 없다. */
+	void (*log)(void *user, const char *line);
+	/* 게스트가 끊겼거나 약속을 어겨 렌더러가 스스로 멈췄을 때 한 번. 이 안에서 stop 을 부르지 않는다. */
+	void (*stopped)(void *user, const char *reason);
+	void *user;
+	/* NULL 이면 화면이 없다: 게스트의 모니터가 끊긴 것으로 보인다. 시작할 때 베끼므로 부른 뒤 없애도 된다. */
+	const struct pocketop_venus_display *display;
+	/*
+	 * 일이 떨어진 뒤 자기 전에 링을 지켜보는 시간. 0 이면 기본(200us), 음수면 지켜보지 않고 바로 잔다.
+	 * 길면 다음 요청을 빨리 받고 CPU 를 더 쓴다.
+	 */
+	int32_t spin_us;
+	/*
+	 * 게스트의 vblank 를 화면이 장을 집는 때(latched)보다 이만큼 앞에 둔다: KWin 이 낸 그림이 복사되고 화면에
+	 * 넘어갈 시간이다. 모자라면 한 박자씩 늦고, 남으면 그만큼 지연이 는다. 0 이면 기본(1000us), 음수면 0.
+	 */
+	int32_t vblank_lead_us;
+	/*
+	 * 프로그램마다의 Venus 링을 읽는 스레드가 할 일 없이 깨어 있는 가장 짧은 시간. 0 이면 Mesa 가 정한 1ms.
+	 * 한 박자보다 길게(60Hz 면 20000) 하면 장마다 링을 깨우는 일이 없어지고, 대신 그 스레드가 0.1ms 쯤마다
+	 * 깨어 링을 본다.
+	 */
+	int32_t ring_idle_us;
+};
+
+/* 모두 시작한 뒤로 쌓인 수. 뒤의 셋은 지금 값. */
+struct pocketop_venus_stats {
+	uint64_t requests;	   /* 요청 링에서 읽은 요청 */
+	uint64_t submits;	   /* 그 가운데 Venus 명령 */
+	uint64_t copied_bytes;	   /* 창에서 앱으로 베낀 바이트(요청뿐. 그림과 버퍼는 베끼지 않는다) */
+	uint64_t fences;	   /* 끝낸 울타리 */
+	uint64_t sleeps;	   /* 배차 스레드가 잔 횟수 */
+	uint64_t wakes_received;   /* 게스트가 깨운 횟수 */
+	uint64_t wakes_sent;	   /* 게스트를 깨운 횟수 */
+	uint64_t dead_contexts;	   /* 틀린 명령으로 멈춘 컨텍스트 */
+	uint32_t contexts;
+	uint32_t resources;
+	uint64_t resource_bytes;
+};
+
+/*
+ * 게스트와 인사하고 돌기 시작한다. 5초까지 막힌다. 안 되면 NULL 이고 까닭은 log 로 나간다.
+ * 드라이버에 VK_EXT_external_memory_host 가 없으면 시작하지 않는다.
+ */
+POCKETOP_VENUS_API struct pocketop_venus *
+pocketop_venus_start(const struct pocketop_venus_config *config);
+
+/* 도는 것을 모두 끝내고 GPU 를 기다린 뒤 돌아온다. 돌아온 뒤에는 창을 없애도 된다. */
+POCKETOP_VENUS_API void pocketop_venus_stop(struct pocketop_venus *venus);
+
+POCKETOP_VENUS_API void
+pocketop_venus_get_stats(struct pocketop_venus *venus, struct pocketop_venus_stats *stats);
+
+/* GPU 울타리 하나의 시간 */
+struct pocketop_venus_frame {
+	uint32_t queued_us; /* 요청을 읽은 때 → GPU 큐에 건 때. Mesa 의 링을 따라잡는 시간이 들어간다 */
+	/*
+	 * 건 때 → 끝난 때. 울타리는 그리기 제출의 바로 뒤에 걸려 GPU 가 이미 시작했을 수 있다:
+	 * GPU 가 일한 시간의 아래쪽 어림이다.
+	 */
+	uint32_t gpu_us;
+};
+
+/*
+ * 지난번 부른 뒤 끝난 GPU 울타리들을 꺼낸다. 돌려주는 값은 꺼낸 수. 안의 자리(4096)가 넘치면 오래된 것부터
+ * 버린다. CPU 타임라인(0번)의 울타리는 넣지 않는다.
+ */
+POCKETOP_VENUS_API uint32_t
+pocketop_venus_take_frames(struct pocketop_venus *venus, struct pocketop_venus_frame *out, uint32_t max);
+
+/*
+ * 화면의 셋. display 를 준 때만 뜻이 있다. 아무 스레드에서나 부르고, 막히지 않는다.
+ */
+
+/*
+ * 앱이 버퍼를 돌려준다. release_fd 는 앞선 쓰임이 끝나면 끝나는 sync_fd 이고 라이브러리가 가져가 닫는다.
+ * -1 이면 이미 끝났다. 앱의 것이 아닌 번호면 로그만 남기고 fd 를 닫는다.
+ */
+POCKETOP_VENUS_API void
+pocketop_venus_released(struct pocketop_venus *venus, uint32_t buffer, int release_fd);
+
+/*
+ * SurfaceFlinger 가 그 장을 집었다(화면에 나타난 때가 아니다). time_ns 는 CLOCK_MONOTONIC.
+ * 번호가 더 큰 것을 알리면 그 앞의 장도 끝난 것으로 본다.
+ */
+POCKETOP_VENUS_API void
+pocketop_venus_latched(struct pocketop_venus *venus, uint64_t frame, uint64_t time_ns);
+
+/*
+ * 화면의 박자. 게스트의 vblank 를 여기에 맞춘다. 게스트가 제 시계로 이어 가므로 매번 부를 필요는 없다:
+ * 1초에 몇 번이면 되고, 주기가 바뀌면 바로 부른다. time_ns 는 CLOCK_MONOTONIC(Choreographer 의
+ * frameTimeNanos 와 같은 시계), period_ns 는 한 박자의 길이.
+ */
+POCKETOP_VENUS_API void
+pocketop_venus_vsync(struct pocketop_venus *venus, uint64_t time_ns, uint64_t period_ns);
+
+/* 화면에 낸 한 장의 시간. 때는 모두 CLOCK_MONOTONIC 의 ns. */
+struct pocketop_venus_display_frame {
+	uint64_t frame;	    /* present 의 frame */
+	uint64_t flip_ns;   /* 게스트의 요청을 읽은 때 */
+	uint64_t render_ns; /* 게스트의 그리기가 GPU 에서 끝난 때 */
+	uint64_t ready_ns;  /* 그 장이 버퍼에 다 들어간 때(복사하지 않는 길이면 render_ns 와 같다) */
+	uint32_t copy_us;   /* GPU 가 복사에 쓴 시간. GPU 의 시계로 잰다. 0 이면 복사하지 않았다 */
+	uint32_t wait_us;   /* 빈 버퍼를 기다린 시간. 바로 그린 장이면 화면이 그 버퍼를 놓을 때까지 그리기를 붙잡은 시간 */
+};
+
+/* 지난번 부른 뒤 ready_ns 까지 정해진 장들을 꺼낸다. 자리는 1024. 넘치면 오래된 것부터 버린다. */
+POCKETOP_VENUS_API uint32_t
+pocketop_venus_take_display_frames(struct pocketop_venus *venus,
+				   struct pocketop_venus_display_frame *out, uint32_t max);
+
+/*
+ * 앱이 쥔 버퍼(present 를 받고 released 를 부르기 전)의 그림을 R8G8B8A8, 한 줄 width*4 바이트로 옮긴다.
+ * 사진과 시험용이다. GPU 를 기다리며 막힌다. 됐으면 0.
+ */
+POCKETOP_VENUS_API int
+pocketop_venus_read_buffer(struct pocketop_venus *venus, uint32_t buffer, void *rgba);
+
+/*
+ * 그리기에 드는 스레드의 번호(tid). ADPF(APerformanceHint_createSession)에 넘기라고 준다. 돌려주는 값은
+ * 적은 수. 프로그램이 뜨고 꺼지면 바뀌므로 1초에 한 번쯤 다시 묻는다.
+ */
+POCKETOP_VENUS_API uint32_t
+pocketop_venus_get_threads(struct pocketop_venus *venus, int32_t *tids, uint32_t max);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif

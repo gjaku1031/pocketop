@@ -1,0 +1,374 @@
+/* SPDX-License-Identifier: MIT */
+/*
+ * 게스트의 화면 장치 시험. PT|<이름>|PASS·FAIL·INFO 줄을 낸다. 이름은 환경 변수 PT_STEP.
+ *
+ *   kmstest info              모니터·모드·형식과, KWin 이 보는 기능들
+ *   kmstest flip <장> [버퍼]  무늬를 CPU 로 그려 원자 커밋으로 내고, flip 의 때를 본다
+ *   kmstest gl <장> [버퍼] [박자]
+ *                             같은 무늬를 KWin 의 길로: GBM 버퍼에 GL 로 그리고 IN_FENCE 를 단다 (kmstest-gl 에만).
+ *                             박자를 주면 간격의 중앙값이 그보다 길 때 실패한다
+ *   kmstest reject            받으면 안 되는 것들을 거절하는지
+ *   kmstest hold <초>         flip 하나를 내고 멈춰 있다 (앱이 답하지 않을 때의 시험은 밖에서 앱을 멈춘다)
+ *
+ * 무늬: 픽셀(x, y) = (x + n, y + 3n, n). n 은 장마다 하나씩 는다. 앱 쪽의 host/fake-screen.c 가 견준다.
+ */
+#include <errno.h>
+#include <fcntl.h>
+#include <poll.h>
+#include <stdbool.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/mman.h>
+#include <time.h>
+#include <unistd.h>
+#include <drm_fourcc.h>
+#include <xf86drm.h>
+#include <xf86drmMode.h>
+
+#ifdef WITH_GL
+#include "gl-paint.h"
+#endif
+
+#define MAX_BUFFERS 8
+
+static const char *step = "kms";
+static int fd;
+static uint32_t conn_id, crtc_id, plane_id, mode_blob;
+static drmModeModeInfo mode;
+
+struct buffer {
+	uint32_t handle, fb, pitch;
+	uint64_t size;
+	uint8_t *map;
+#ifdef WITH_GL
+	struct gl_buffer gl;
+#endif
+};
+
+static void die(const char *what)
+{
+	printf("PT|%s|FAIL|%s: %s\n", step, what, strerror(errno));
+	exit(1);
+}
+
+static double now(void)
+{
+	struct timespec ts;
+
+	clock_gettime(CLOCK_MONOTONIC, &ts);
+	return ts.tv_sec + ts.tv_nsec / 1e9;
+}
+
+static uint32_t prop(uint32_t object, uint32_t type, const char *name, uint64_t *value)
+{
+	drmModeObjectProperties *props = drmModeObjectGetProperties(fd, object, type);
+	uint32_t id = 0;
+
+	for (uint32_t i = 0; props && i < props->count_props; i++) {
+		drmModePropertyRes *p = drmModeGetProperty(fd, props->props[i]);
+
+		if (p && !strcmp(p->name, name)) {
+			id = p->prop_id;
+			if (value)
+				*value = props->prop_values[i];
+		}
+		drmModeFreeProperty(p);
+	}
+	drmModeFreeObjectProperties(props);
+	return id;
+}
+
+static void open_card(void)
+{
+	for (int i = 0; i < 8; i++) {
+		char path[32];
+
+		snprintf(path, sizeof(path), "/dev/dri/card%d", i);
+		fd = open(path, O_RDWR | O_CLOEXEC);
+		if (fd >= 0)
+			break;
+	}
+	if (fd < 0)
+		die("card 노드 열기");
+	if (drmSetClientCap(fd, DRM_CLIENT_CAP_UNIVERSAL_PLANES, 1) || drmSetClientCap(fd, DRM_CLIENT_CAP_ATOMIC, 1))
+		die("원자 커밋 켜기");
+
+	drmModeRes *res = drmModeGetResources(fd);
+	drmModePlaneRes *planes = drmModeGetPlaneResources(fd);
+	if (!res || !planes || res->count_connectors != 1 || res->count_crtcs != 1 || planes->count_planes != 1)
+		die("커넥터·CRTC·플레인이 하나씩");
+	conn_id = res->connectors[0];
+	crtc_id = res->crtcs[0];
+	plane_id = planes->planes[0];
+	drmModeConnector *conn = drmModeGetConnector(fd, conn_id);
+	if (!conn || conn->connection != DRM_MODE_CONNECTED || conn->count_modes != 1) {
+		errno = ENODEV;
+		die("모니터가 이어져 있고 모드가 하나");
+	}
+	mode = conn->modes[0];
+	if (drmModeCreatePropertyBlob(fd, &mode, sizeof(mode), &mode_blob))
+		die("모드");
+}
+
+static struct buffer make_buffer(uint32_t w, uint32_t h, uint32_t format, bool must)
+{
+	struct buffer b = { 0 };
+	uint32_t handles[4] = { 0 }, pitches[4] = { 0 }, offsets[4] = { 0 };
+	uint64_t offset, modifiers[4] = { DRM_FORMAT_MOD_LINEAR };
+
+	if (drmModeCreateDumbBuffer(fd, w, h, 32, 0, &b.handle, &b.pitch, &b.size) ||
+	    drmModeMapDumbBuffer(fd, b.handle, &offset))
+		die("버퍼 만들기");
+	b.map = mmap(NULL, b.size, PROT_READ | PROT_WRITE, MAP_SHARED, fd, (off_t)offset);
+	if (b.map == MAP_FAILED)
+		die("버퍼 매핑");
+	handles[0] = b.handle;
+	pitches[0] = b.pitch;
+	if (drmModeAddFB2WithModifiers(fd, w, h, format, handles, pitches, offsets, modifiers, &b.fb,
+				       DRM_MODE_FB_MODIFIERS) && must)
+		die("그림으로 올리기");
+	return b;
+}
+
+#ifdef WITH_GL
+static struct buffer make_gl_buffer(void)
+{
+	struct buffer b = { .gl = gl_buffer_create(mode.hdisplay, mode.vdisplay, DRM_FORMAT_XBGR8888) };
+	const uint32_t handles[4] = { b.gl.handle }, pitches[4] = { b.gl.stride }, offsets[4] = { b.gl.offset };
+	const uint64_t modifiers[4] = { b.gl.modifier };
+
+	if (drmModeAddFB2WithModifiers(fd, mode.hdisplay, mode.vdisplay, DRM_FORMAT_XBGR8888, handles, pitches, offsets,
+				       modifiers, &b.fb, DRM_MODE_FB_MODIFIERS))
+		die("GL 의 그림으로 올리기");
+	return b;
+}
+#endif
+
+/* 그리고, 다 그려지면 끝나는 울타리를 돌려준다. -1 이면 이미 다 그렸다 */
+static int paint(const struct buffer *b, uint8_t n)
+{
+#ifdef WITH_GL
+	if (!b->map)
+		return gl_paint(&b->gl, mode.hdisplay, mode.vdisplay, n);
+#endif
+	for (uint32_t y = 0; y < mode.vdisplay; y++) {
+		uint32_t *row = (uint32_t *)(b->map + (size_t)y * b->pitch);
+		const uint32_t rest = (uint32_t)(uint8_t)(y + 3 * n) << 8 | (uint32_t)n << 16;
+
+		for (uint32_t x = 0; x < mode.hdisplay; x++)
+			row[x] = (uint8_t)(x + n) | rest;
+	}
+	return -1;
+}
+
+/* modeset 이면 모니터를 켠다. test 면 묻기만 한다. */
+static int commit(uint32_t fb, uint32_t w, uint32_t h, bool modeset, uint32_t flags, int fence)
+{
+	drmModeAtomicReq *req = drmModeAtomicAlloc();
+	const struct {
+		const char *name;
+		uint64_t value;
+	} values[] = {
+		{ "FB_ID", fb }, { "CRTC_ID", crtc_id }, { "SRC_X", 0 }, { "SRC_Y", 0 },
+		{ "SRC_W", (uint64_t)w << 16 }, { "SRC_H", (uint64_t)h << 16 }, { "CRTC_X", 0 }, { "CRTC_Y", 0 },
+		{ "CRTC_W", w }, { "CRTC_H", h }, { "IN_FENCE_FD", (uint64_t)(int64_t)fence },
+	};
+	static uint32_t ids[11];
+	int ret;
+
+	for (uint32_t i = 0; i < 11; i++) {
+		if (!ids[i])
+			ids[i] = prop(plane_id, DRM_MODE_OBJECT_PLANE, values[i].name, NULL);
+		drmModeAtomicAddProperty(req, plane_id, ids[i], values[i].value);
+	}
+	if (modeset) {
+		drmModeAtomicAddProperty(req, conn_id, prop(conn_id, DRM_MODE_OBJECT_CONNECTOR, "CRTC_ID", NULL), crtc_id);
+		drmModeAtomicAddProperty(req, crtc_id, prop(crtc_id, DRM_MODE_OBJECT_CRTC, "MODE_ID", NULL), mode_blob);
+		drmModeAtomicAddProperty(req, crtc_id, prop(crtc_id, DRM_MODE_OBJECT_CRTC, "ACTIVE", NULL), 1);
+		flags |= DRM_MODE_ATOMIC_ALLOW_MODESET;
+	}
+	ret = drmModeAtomicCommit(fd, req, flags, NULL);
+	drmModeAtomicFree(req);
+	return ret;
+}
+
+static void info(void)
+{
+	uint64_t hotspot, modifiers, clock;
+	drmModePlane *plane = drmModeGetPlane(fd, plane_id);
+	char formats[64] = "";
+
+	for (uint32_t i = 0; plane && i < plane->count_formats && i < 8; i++)
+		snprintf(formats + strlen(formats), sizeof(formats) - strlen(formats), " %.4s", (char *)&plane->formats[i]);
+	hotspot = drmSetClientCap(fd, DRM_CLIENT_CAP_CURSOR_PLANE_HOTSPOT, 1) == 0;
+	drmGetCap(fd, DRM_CAP_ADDFB2_MODIFIERS, &modifiers);
+	drmGetCap(fd, DRM_CAP_TIMESTAMP_MONOTONIC, &clock);
+	printf("PT|%s|%s|모드 %s, %.3fHz, 형식%s, 수정자 %d, 커서 기준점 %d, IN_FENCE_FD %d\n", step,
+	       hotspot && modifiers && clock ? "PASS" : "FAIL", mode.name,
+	       mode.clock * 1000.0 / mode.htotal / mode.vtotal, formats, (int)modifiers, (int)hotspot,
+	       prop(plane_id, DRM_MODE_OBJECT_PLANE, "IN_FENCE_FD", NULL) != 0);
+}
+
+/* ---- flip ---- */
+
+static unsigned got_seq;
+static double got_time;
+static bool flipped;
+
+static void on_flip(int card, unsigned seq, unsigned sec, unsigned usec, unsigned crtc, void *data)
+{
+	(void)card;
+	(void)crtc;
+	(void)data;
+	got_seq = seq;
+	got_time = sec + usec / 1e6;
+	flipped = true;
+}
+
+static void wait_flip(void)
+{
+	drmEventContext ctx = { .version = 3, .page_flip_handler2 = on_flip };
+	struct pollfd pfd = { .fd = fd, .events = POLLIN };
+
+	while (!flipped) {
+		if (poll(&pfd, 1, 5000) != 1) {
+			errno = ETIMEDOUT;
+			die("flip 이 5초 안에 끝나지 않음");
+		}
+		drmHandleEvent(fd, &ctx);
+	}
+	flipped = false;
+}
+
+static int by_value(const void *a, const void *b)
+{
+	const double x = *(const double *)a, y = *(const double *)b;
+
+	return x < y ? -1 : x > y;
+}
+
+/* most_beats: 간격의 중앙값이 이보다 길면 실패. 0 이면 묻지 않는다 */
+static void flip(uint32_t frames, uint32_t count, bool gl, double most_beats)
+{
+	const double period = (double)mode.htotal * mode.vtotal / (mode.clock * 1000.0);
+	struct buffer buffers[MAX_BUFFERS];
+	double *gaps = calloc(frames, sizeof(*gaps)), last = 0, t0;
+	double *paints = calloc(frames, sizeof(*paints)), *draws = calloc(frames, sizeof(*draws));
+	unsigned last_seq = 0, backwards = 0, wrong_seq = 0;
+
+	for (uint32_t i = 0; i < count; i++)
+#ifdef WITH_GL
+		buffers[i] = gl ? make_gl_buffer() : make_buffer(mode.hdisplay, mode.vdisplay, DRM_FORMAT_XBGR8888, true);
+#else
+		buffers[i] = make_buffer(mode.hdisplay, mode.vdisplay, DRM_FORMAT_XBGR8888, true);
+	(void)gl;
+#endif
+	t0 = now();
+	for (uint32_t n = 0; n < frames; n++) {
+		const struct buffer *b = &buffers[n % count];
+
+		const double start = now();
+		const int fence = paint(b, (uint8_t)n);
+		struct pollfd drawn = { .fd = fence, .events = POLLIN };
+
+		paints[n] = now() - start;
+		if (fence >= 0)
+			poll(&drawn, 1, 1000);
+		draws[n] = now() - start;
+		if (commit(b->fb, mode.hdisplay, mode.vdisplay, n == 0, DRM_MODE_PAGE_FLIP_EVENT | DRM_MODE_ATOMIC_NONBLOCK,
+			   fence))
+			die("커밋");
+		if (fence >= 0)
+			close(fence);
+		wait_flip();
+		if (n) {
+			const double gap = got_time - last, beats = gap / period;
+
+			gaps[n - 1] = gap;
+			if (gap <= 0 && !backwards++)
+				printf("PT|%s|INFO|%u번째 장의 때가 앞 장보다 %.3fms 늦지 않음, 번호는 %u → %u\n", step, n, -gap * 1000,
+				       last_seq, got_seq);
+			/* 번호도 지난 박자만큼 늘어야 한다 */
+			wrong_seq += got_seq - last_seq != (unsigned)(beats + 0.5);
+		}
+		last = got_time;
+		last_seq = got_seq;
+	}
+	qsort(gaps, frames - 1, sizeof(*gaps), by_value);
+	qsort(paints, frames, sizeof(*paints), by_value);
+	qsort(draws, frames, sizeof(*draws), by_value);
+	printf("PT|%s|INFO|그리라고 하기 %.2fms, 다 그려지기까지 %.2fms (중앙값)\n", step, paints[frames / 2] * 1000,
+	       draws[frames / 2] * 1000);
+	const bool ok = !backwards && wrong_seq * 20 <= frames &&
+			(!most_beats || gaps[(frames - 1) / 2] <= period * most_beats);
+	printf("PT|%s|%s|%u장, 초당 %.1f장, 간격 중앙값 %.2fms (한 박자 %.2fms), 뒤로 간 것 %u, 번호가 안 맞는 것 %u\n", step,
+	       ok ? "PASS" : "FAIL", frames, frames / (now() - t0), gaps[(frames - 1) / 2] * 1000, period * 1000, backwards,
+	       wrong_seq);
+	free(gaps);
+	free(paints);
+	free(draws);
+	exit(!ok);
+}
+
+static void expect(bool refused, const char *what)
+{
+	if (!refused) {
+		printf("PT|%s|FAIL|%s 를 받음\n", step, what);
+		exit(1);
+	}
+}
+
+static void reject(void)
+{
+	const uint32_t w = mode.hdisplay, h = mode.vdisplay, test = DRM_MODE_ATOMIC_TEST_ONLY;
+	struct buffer good = make_buffer(w, h, DRM_FORMAT_XBGR8888, true);
+	struct buffer small = make_buffer(w / 2, h / 2, DRM_FORMAT_XBGR8888, true);
+
+	expect(make_buffer(w, h, DRM_FORMAT_XRGB8888, false).fb == 0, "XRGB8888 (안드로이드 버퍼와 바이트 순서가 다름)");
+	expect(make_buffer(w, h, DRM_FORMAT_ARGB2101010, false).fb == 0, "10비트 형식");
+	if (commit(good.fb, w, h, true, test, -1))
+		die("맞는 커밋");
+	expect(commit(small.fb, w / 2, h / 2, true, test, -1) != 0, "화면보다 작은 그림");
+	expect(commit(small.fb, w, h, true, test, -1) != 0, "그림 밖까지 읽는 커밋");
+	mode.hdisplay -= 8;
+	drmModeCreatePropertyBlob(fd, &mode, sizeof(mode), &mode_blob);
+	expect(commit(good.fb, w - 8, h, true, test, -1) != 0, "모니터와 다른 크기의 모드");
+	printf("PT|%s|PASS|틀린 커밋을 모두 거절함\n", step);
+}
+
+int main(int argc, char **argv)
+{
+	const char *what = argc > 1 ? argv[1] : "info";
+
+	setvbuf(stdout, NULL, _IOLBF, 0);
+	if (getenv("PT_STEP"))
+		step = getenv("PT_STEP");
+	open_card();
+	if (!strcmp(what, "info"))
+		info();
+	else if (!strcmp(what, "flip"))
+		flip(argc > 2 ? (uint32_t)atoi(argv[2]) : 60, argc > 3 ? (uint32_t)atoi(argv[3]) : 3, false, 0);
+#ifdef WITH_GL
+	else if (!strcmp(what, "gl")) {
+		gl_open(fd);
+		flip(argc > 2 ? (uint32_t)atoi(argv[2]) : 60, argc > 3 ? (uint32_t)atoi(argv[3]) : 3, true,
+		     argc > 4 ? atof(argv[4]) : 0);
+	}
+#endif
+	else if (!strcmp(what, "reject"))
+		reject();
+	else if (!strcmp(what, "hold")) {
+		struct buffer b = make_buffer(mode.hdisplay, mode.vdisplay, DRM_FORMAT_XBGR8888, true);
+
+		paint(&b, 7);
+		if (commit(b.fb, mode.hdisplay, mode.vdisplay, true, DRM_MODE_PAGE_FLIP_EVENT, -1))
+			die("커밋");
+		wait_flip();
+		sleep(argc > 2 ? (unsigned)atoi(argv[2]) : 5);
+	} else {
+		return 2;
+	}
+	return 0;
+}

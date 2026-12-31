@@ -1,0 +1,100 @@
+# AVF 판의 가상 머신에 드는 것(커널, 모듈, Venus)을 짓고 QEMU 에서 시험한다 (vm/README.md).
+# 앱의 build.yml 과 따로 둔 까닭: 짓고 시험하는 데 20분쯤 걸리고, vm/ 의 이 폴더들이 바뀔 때만 돌면 된다.
+# 산출물은 폴더의 해시로 캐시한다. 바뀌지 않은 조각은 꺼내 쓰고, 처음부터 지은 것을 원하면 손으로 돌리며 scratch 를 켠다.
+name: vm-kit
+
+permissions:
+  contents: read
+
+on:
+  pull_request:
+    paths: &paths ['vm/kernel/**', 'vm/module/**', 'vm/venus/**', 'vm/*', '.github/workflows/vm-kit.yml']
+  push:
+    branches: [avf, main]
+    paths: *paths
+  workflow_dispatch:
+    inputs:
+      scratch:
+        description: '캐시를 쓰지 않고 처음부터 짓는다'
+        type: boolean
+        default: false
+
+concurrency:
+  group: vm-kit-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  JOBS: 4
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 스크립트 검사
+        run: shellcheck -S warning vm/*.sh vm/kernel/*.sh vm/module/*.sh vm/venus/*.sh vm/venus/host/*.sh vm/venus/test/*.sh
+
+      # 짓는 데 드는 파일만 센다: 시험과 문서를 고쳤다고 커널을 다시 짓지 않는다
+      - name: 커널 캐시
+        id: kernel
+        if: ${{ !inputs.scratch }}
+        uses: actions/cache@v4
+        with:
+          path: vm/kernel/out
+          key: vm-kernel-${{ hashFiles('vm/Dockerfile', 'vm/common.sh', 'vm/kernel/SOURCE', 'vm/kernel/config', 'vm/kernel/pocketop.fragment', 'vm/kernel/patches/**', 'vm/kernel/build.sh') }}
+
+      - name: 커널
+        if: steps.kernel.outputs.cache-hit != 'true'
+        run: vm/kernel/build.sh
+
+      - name: 커널 산출물 검사
+        run: python3 vm/kernel/check.py vm/kernel/out && python3 vm/kernel/check.py --selftest vm/kernel/out
+
+      - name: Venus 캐시
+        id: venus
+        if: ${{ !inputs.scratch }}
+        uses: actions/cache@v4
+        with:
+          path: |
+            vm/module/out
+            vm/venus/out
+          key: vm-venus-${{ hashFiles('vm/Dockerfile', 'vm/common.sh', 'vm/kernel/SOURCE', 'vm/kernel/config', 'vm/kernel/patches/**', 'vm/kernel/build.sh', 'vm/module/**', 'vm/venus/SOURCE', 'vm/venus/build.sh', 'vm/venus/host/**', 'vm/venus/include/**', 'vm/venus/patches/**', 'vm/venus/test/**') }}
+
+      - name: 모듈과 Venus
+        if: steps.venus.outputs.cache-hit != 'true'
+        run: vm/module/build.sh && vm/venus/build.sh
+
+      - name: 모으기
+        run: vm/kit.sh collect
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: vm-kit
+          path: vm/out
+          retention-days: 7
+
+      # GPU 의 통로는 진짜 vsock 과 udmabuf 로 본다. 러너의 커널에 모듈이 있다
+      - name: QEMU 시험의 준비
+        run: |
+          sudo modprobe vhost_vsock
+          sudo modprobe udmabuf || true
+          ls -l /dev/vhost-vsock /dev/udmabuf
+
+      - name: QEMU 시험 (커널)
+        run: vm/kernel/test-qemu.sh
+
+      # gl-ubuntu 만 뺀다: 우분투의 옛 Mesa 를 보는 단계라 알려진 결함으로 멈추고 우리 것의 시험이 아니다
+      - name: QEMU 시험 (커널 설정, Vulkan, 화면, GL)
+        run: vm/venus/test-qemu.sh kernel vulkan multi fill churn restart kms kms-gl gl direct beat phone
+
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: vm-kit-test-logs
+          path: |
+            vm/build/test-kernel/*/console
+            vm/build/test-venus/*.log
+          if-no-files-found: ignore
+          retention-days: 3

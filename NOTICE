@@ -97,6 +97,25 @@ adb (Android Open Source Project) 37.0.1 - Apache-2.0, modified
   Protocol Buffers, Brotli, LZ4 with xxHash, Zstandard and {fmt}
   (BSD and MIT licenses, texts in licenses/adb.txt).
 
+Packed only in the avf edition of the app, for its virtual machine (vm/)
+  Linux kernel 6.12.124, GPL-2.0-only WITH Linux-syscall-note, modified
+                      Copyright (C) Linus Torvalds and the Linux kernel authors
+                      (licenses/GPL-2.0.txt). The changes are in
+                      vm/kernel/patches.
+  pocketop_gpu.ko     the Pocketop project, GPL-2.0-only (vm/module)
+  v4l2loopback 0.15.4 GPL-2.0-or-later
+                      Copyright (C) 2005-2009 Vasily Levin,
+                      2010-2023 IOhannes m zmoelnig, 2011 Stefan Diewald,
+                      2012 Anton Novikov
+  virglrenderer, MIT, modified (licenses/virglrenderer.txt, with the notices
+                      of venus-protocol, xxHash and the C11 threads emulation).
+                      The changes are in vm/venus/patches.
+  Mesa 26.2.8, Venus Vulkan driver, MIT
+                      Copyright 2019-2026 Google LLC and the Mesa authors
+                      (licenses/mesa-MIT.txt)
+  They run as separate programs in the virtual machine, except virglrenderer,
+  which is linked into libpocketop_venus.so of the app.
+
 scrcpy (https://github.com/Genymobile/scrcpy) - Apache-2.0, modified
   Copyright (C) 2018 Genymobile
   Copyright (C) 2018-2026 Romain Vimont
