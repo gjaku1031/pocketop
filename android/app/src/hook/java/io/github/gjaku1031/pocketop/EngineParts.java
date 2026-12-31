@@ -9,6 +9,7 @@ import io.github.gjaku1031.pocketop.guest.GuestInstall;
 import io.github.gjaku1031.pocketop.guest.HookGuest;
 import io.github.gjaku1031.pocketop.guest.OldMcpEntries;
 import io.github.gjaku1031.pocketop.guest.UbuntuSetup;
+import io.github.gjaku1031.pocketop.pacesetter.GuestAdb;
 import io.github.gjaku1031.pocketop.wine.AndroidWineOpenings;
 
 /**
@@ -19,7 +20,7 @@ final class EngineParts {
     private EngineParts() { }
 
     /**
-     * 우분투를 돌리는 것, 까는 것, 백업하는 것을 꽂는다. 앱의 모든 프로세스에서, 우분투를 쓰는 다른 것보다 먼저.
+     * 우분투를 돌리는 것, 까는 것, 백업하는 것과 무선 디버깅에 붙는 adb 를 꽂는다. 앱의 모든 프로세스에서, 우분투를 쓰는 다른 것보다 먼저.
      *
      * @param app 앱
      */
@@ -27,6 +28,7 @@ final class EngineParts {
         Guest.use(new HookGuest(app));
         UbuntuSetup.use(GuestInstall::get);
         GuestBackup.use(HookGuestBackup::new);
+        GuestAdb.plugIn();
     }
 
     /**

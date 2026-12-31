@@ -18,7 +18,7 @@
         errorLine1="                tmp.setReadable(true, false);"
         errorLine2="                ~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/io/github/gjaku1031/pocketop/guest/GlibcPatch.java"
+            file="src/hook/java/io/github/gjaku1031/pocketop/guest/GlibcPatch.java"
             line="104"
             column="17"/>
     </issue>
@@ -40,7 +40,7 @@
         errorLine1="    private static Context app;"
         errorLine2="            ~~~~~~">
         <location
-            file="src/main/java/io/github/gjaku1031/pocketop/guest/LinuxRuntime.java"
+            file="src/hook/java/io/github/gjaku1031/pocketop/guest/LinuxRuntime.java"
             line="33"
             column="13"/>
     </issue>

@@ -62,4 +62,17 @@ class DesktopPackTest {
         String first = Files.readAllLines(Path.of("../../guest/rootfs/usr/local/share/pocketop/desktop-apps.list")).get(0);
         assertEquals("# " + GuestManifest.DESKTOP.name, first);
     }
+
+    @Test void 데스크탑_팩_규칙은_상태_파일을_꺼내고_Valve_자산을_뺀다() {
+        assertEquals("var/lib/pocketop/pack/status", DesktopPack.RULE.map("var/lib/dpkg/status", false));
+        assertEquals("var/lib/pocketop/pack/passwd", DesktopPack.RULE.map("etc/passwd", false));
+        assertEquals("var/lib/pocketop/pack/orig-status", DesktopPack.RULE.map("usr/share/droiddeck/desktop/originals/var/lib/dpkg/status", false));
+        assertEquals(null, DesktopPack.RULE.map("usr/share/plasma/look-and-feel/com.valve.vapor.desktop", true));
+        assertEquals(null, DesktopPack.RULE.map("usr/share/plasma/look-and-feel/com.valve.vapor.desktop/contents/defaults", false));
+        assertEquals(null, DesktopPack.RULE.map("usr/share/color-schemes/Vapor.colors", false));
+        assertEquals(null, DesktopPack.RULE.map("etc/xdg/kdeglobals", false));
+        assertEquals("etc/xdg/kwinrc", DesktopPack.RULE.map("etc/xdg/kwinrc", false));
+        assertEquals("usr/share/plasma/look-and-feel/org.kde.breezedark.desktop/metadata.json",
+                DesktopPack.RULE.map("usr/share/plasma/look-and-feel/org.kde.breezedark.desktop/metadata.json", false));
+    }
 }

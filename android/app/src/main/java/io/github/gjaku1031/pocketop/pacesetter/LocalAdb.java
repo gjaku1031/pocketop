@@ -17,7 +17,7 @@ import java.util.concurrent.TimeUnit;
 
 /**
  * 폰에서 adb 프로그램을 띄우는 운영 adapter 의 공통 부분 (ADR-0025). 어느 adb 를 어떻게 띄우는지만 둘로 갈린다:
- * 우분투 안의 것({@link GuestAdb})과 앱에 담긴 것({@code AppAdb}, avf 판, ADR-0086). 뒷 스레드에서만 부른다.
+ * 우분투 안의 것({@code GuestAdb}, 지금 판)과 앱에 담긴 것({@code AppAdb}, avf 판, ADR-0086). 뒷 스레드에서만 부른다.
  * <ul>
  * <li>adb 의 HOME 은 {@code files/pacesetter-adb}: 페어링 키({@code .android/adbkey})가 앱 전용 저장소에만 있고, Pocketop 백업의 앱 파일 담는 목록에
  *   없어 백업에 들어가지 않는다 (ADR-0023).</li>

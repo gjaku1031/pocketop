@@ -218,5 +218,5 @@ eq "pocketop-browser: 기본이 Chrome 이면 Chrome 을 띄운다" "google-chro
 eq "pocketop-browser: 기본 브라우저가 없으면 띄우지 않고 kstart 도 남지 않는다" "" "$(opens '')"
 eq "pocketop-browser: 없는 프로그램이어도 kstart 가 남지 않는다" "" "$(opens gone.desktop)"
 eq "pocketop-browser 가 기다리는 파일을 지킴이가 남긴다" 1 "$(grep -c '^E=${XDG_RUNTIME_DIR:-/run/pocketop}/pocketop-session-env$' "$A/pocketop-plasmashell-keeper.sh")"
-eq "앱이 넣는 스크립트에 pocketop-browser 가 있고 손질은 없다 (#187)" 1 "$(grep -cE 'new Script\("(pocketop-browser|pocketop-desktop-tweaks)\.sh", "usr/local/bin/\1"\)' "$root/android/app/src/main/java/io/github/gjaku1031/pocketop/guest/GuestScripts.java")"
+eq "앱이 넣는 스크립트에 pocketop-browser 가 있고 손질은 없다 (#187)" 1 "$(grep -cE 'new Script\("(pocketop-browser|pocketop-desktop-tweaks)\.sh", "usr/local/bin/\1"\)' "$root/android/app/src/hook/java/io/github/gjaku1031/pocketop/guest/GuestScripts.java")"
 exit $fail
