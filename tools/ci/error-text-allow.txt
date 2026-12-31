@@ -30,9 +30,9 @@ android/app/src/main/java/io/github/gjaku1031/pocketop/connectrace/ShellClipboar
 # 죽은 자리 기록 (#23): 폰의 파일에만 적고, 문제 보고로 나가기 전에 report.Redactor 가 예외의 글을 지운다
 android/app/src/main/java/io/github/gjaku1031/pocketop/report/CrashText.java: sb.append(head(t.getClass().getName(), t.getMessage())).append('\n');
 # 이름 찾기 (GuestNames): 안드로이드의 해석 실패 글에서 오류 이름만 읽어 "없음/다시" 를 가른다. 화면에도 로그에도 내지 않는다
-android/app/src/main/java/io/github/gjaku1031/pocketop/guest/GuestNameProtocol.java: String m = cause.getMessage();
+android/app/src/hook/java/io/github/gjaku1031/pocketop/guest/GuestNameProtocol.java: String m = cause.getMessage();
 # 위와 같다
-android/app/src/main/java/io/github/gjaku1031/pocketop/guest/GuestNameProtocol.java: String m = error.getMessage();
+android/app/src/hook/java/io/github/gjaku1031/pocketop/guest/GuestNameProtocol.java: String m = error.getMessage();
 # 일꾼 상주의 답의 까닭: 로그로만 간다 (사용량 패널은 이 글 대신 shell_ended 를 보인다, ADR-0073)
 android/app/src/main/java/io/github/gjaku1031/pocketop/shellworker/WorkerDoor.java: return new Reply(true, 0, "", "답이 끊김 (" + e.getClass().getSimpleName() + ")");
 # 같은 까닭: 닿지 못한 까닭은 셸 길로 갈 때 로그로만

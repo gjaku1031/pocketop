@@ -27,8 +27,8 @@ ln -s $run /run/pocketop; ln -s "$root/usr/local/lib/pocketop-video" /usr/local/
 cd /src; git init -q .; git fetch -q --depth 1 https://github.com/n2ray/termux-va.git "$TERMUX_VA"; git checkout -q FETCH_HEAD; git apply $build/patches/termux-va.patch
 gcc -O1 -std=gnu11 -w -I $here/fake-ndk -I common -o "$root$parts/termux-va" daemon/termux-va.c $here/fake-mediandk.c -lpthread -ldl
 if [ -n "$arm" ]; then
-  url=$(grep -o 'https://[^"]*/video-decode-[0-9]*\.zip' /repo/android/app/src/main/java/io/github/gjaku1031/pocketop/guest/GuestManifest.java)
-  sum=$(grep -A2 -F "$url" /repo/android/app/src/main/java/io/github/gjaku1031/pocketop/guest/GuestManifest.java | grep -oE '[0-9a-f]{64}')
+  url=$(grep -o 'https://[^"]*/video-decode-[0-9]*\.zip' /repo/android/app/src/hook/java/io/github/gjaku1031/pocketop/guest/GuestManifest.java)
+  sum=$(grep -A2 -F "$url" /repo/android/app/src/hook/java/io/github/gjaku1031/pocketop/guest/GuestManifest.java | grep -oE '[0-9a-f]{64}')
   curl -fsSL --retry 3 -o v.zip "$url"; echo "$sum  v.zip" | sha256sum -c --quiet; unzip -q v.zip termuxva_drv_video.so -d "$root$parts"
   gcc -shared -fPIC -O2 -o /gpu.so /repo/guest/libpocketopgpu/pocketopgpu.c -ldl
   read -ra lav <<< "$(pkg-config --cflags --libs libavformat libavcodec libavutil)"

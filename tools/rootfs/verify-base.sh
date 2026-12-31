@@ -7,7 +7,7 @@
 # usage: tools/rootfs/verify-base.sh [--download]
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
-manifest=$here/../../android/app/src/main/java/io/github/gjaku1031/pocketop/guest/GuestManifest.java
+manifest=$here/../../android/app/src/hook/java/io/github/gjaku1031/pocketop/guest/GuestManifest.java
 # Ubuntu CD Image Automatic Signing Key (2012) <cdimage@ubuntu.com>
 KEY=843938DF228D22F7B3742BC0D94AA3F0EFE21092
 KEYRING=/usr/share/keyrings/ubuntu-archive-keyring.gpg

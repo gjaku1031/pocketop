@@ -24,7 +24,7 @@ import urllib.error
 import urllib.request
 import zipfile
 
-MANIFEST = "android/app/src/main/java/io/github/gjaku1031/pocketop/guest/GuestManifest.java"
+MANIFEST = "android/app/src/hook/java/io/github/gjaku1031/pocketop/guest/GuestManifest.java"
 PIN = re.compile(r'TURNIP\s*=\s*new\s+Pin\(\s*"([^"]+)",\s*from\("([^"]+)",\s*DRIVERS,\s*MIRROR\),\s*"([0-9a-f]{64})",\s*(\d+)L\s*\)')
 PLACE = re.compile(r'String DRIVERS = "([^"]+/)";')
 LIB = "linux/libvulkan_freedreno.so"
