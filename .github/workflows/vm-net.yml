@@ -1,0 +1,43 @@
+# avf 판에서 우분투의 포트를 폰에서 여는 것을 진짜 relay 와 sshd 로 시험한다 (vm/session/net/README.md). 2분쯤 걸리고 이 폴더들이 바뀔 때만 돌면 된다.
+name: vm-net
+
+permissions:
+  contents: read
+
+on:
+  pull_request:
+    paths: &paths
+      - 'vm/session/net/**'
+      - 'vm/relay/**'
+      - 'android/app/src/avf/java/io/github/gjaku1031/pocketop/net/**'
+      - 'android/app/src/avf/java/io/github/gjaku1031/pocketop/relay/**'
+      - 'android/app/src/main/java/io/github/gjaku1031/pocketop/pacesetter/*Ports.java'
+      - 'android/app/src/main/java/io/github/gjaku1031/pocketop/pacesetter/LocalAdbd.java'
+      - '.github/workflows/vm-net.yml'
+  push:
+    branches: [avf, main]
+    paths: *paths
+  workflow_dispatch:
+
+concurrency:
+  group: vm-net-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      # build.yml 의 relay 와 같은 판
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.27.5'
+          cache: false # 바깥 모듈이 없다
+
+      - name: shellcheck
+        run: shellcheck vm/session/net/test/*.sh vm/session/net/payload/bin/*
+
+      - name: 폰의 localhost, 밖에서 ssh, 다시 붙기, 방화벽
+        run: vm/session/net/test/run.sh

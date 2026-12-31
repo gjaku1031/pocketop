@@ -220,6 +220,41 @@ func TestSocketLetsGo(t *testing.T) {
 	eventually(t, "no jobs left", func() bool { return b.jobs.Load() == 0 })
 }
 
+// 밖의 기계마다 다른 주소로 보인다. IPv6 로만 듣는 서버에도 닿고, 이 기계 밖의 주소는 받지 않는다.
+func TestTCPFrom(t *testing.T) {
+	b := newBench(t)
+	l, _ := net.Listen("tcp4", "127.0.0.1:0")
+	defer l.Close()
+	seen := func(l net.Listener) string {
+		c, err := l.Accept()
+		if err != nil {
+			return err.Error()
+		}
+		defer c.Close()
+		return c.RemoteAddr().(*net.TCPAddr).IP.String()
+	}
+	head := object{"open": "tcp", "port": l.Addr().(*net.TCPAddr).Port, "from": "127.4.5.6"}
+	b.opened(head)
+	if got := seen(l); got != "127.4.5.6" {
+		t.Errorf("seen as %s", got)
+	}
+	for _, from := range []string{"192.0.2.1", "::1", "localhost"} {
+		head["from"] = from
+		if _, r := b.open(head); r["error"] != "bad-request" {
+			t.Errorf("from %s: %v", from, r)
+		}
+	}
+	six, _ := net.Listen("tcp6", "[::1]:0")
+	if six == nil {
+		t.Skip("IPv6 가 없다")
+	}
+	defer six.Close()
+	b.opened(object{"open": "tcp", "port": six.Addr().(*net.TCPAddr).Port, "from": "127.4.5.6"})
+	if got := seen(six); got != "::1" {
+		t.Errorf("over IPv6 seen as %s", got)
+	}
+}
+
 // 요청을 다 읽지 않고 답부터 주고 닫는 서버의 답이 앱에 닿는다.
 func TestAnswerBeforeReadingAll(t *testing.T) {
 	b := newBench(t)

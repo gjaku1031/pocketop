@@ -31,6 +31,8 @@ import io.github.gjaku1031.pocketop.phonefiles.PhoneMount;
 import io.github.gjaku1031.pocketop.relay.RelayControl;
 import io.github.gjaku1031.pocketop.text.Texts;
 
+import org.json.JSONObject;
+
 import java.io.File;
 import java.io.IOException;
 import java.util.LinkedHashMap;
@@ -48,6 +50,9 @@ public final class VmService extends Service {
     private static final int NOTICE = 0x7e40;
     /** 까는 것을 멈춘 까닭. 앱의 화면 쪽이 죽어 있으면 이것만이 말한다 */
     static final int STOPPED = 0x7e41;
+    /** 포트를 지켜보라는 말의 답 (ms) */
+    private static final int PORTS_MS = 10_000;
+    private static final int PORTS_TRIES = 10;
     private static final String MEMORY = "memory";
     private static final String PERMIT = "permit";
     /** 가상 머신이 꺼진 뒤 더 깨워 두는 동안 (ms) */
@@ -138,6 +143,22 @@ public final class VmService extends Service {
         Log.i(TAG, "서비스 뜸: " + engine.status());
     }
 
+    /** 우분투가 듣는 포트를 알리게 한다. 끊겼다 다시 이어질 때마다 새로 시켜야 한다. 까는 중의 initrd 에는 열 것이 없다 */
+    private static void watchPorts(RelayControl wire) {
+        if (!wire.inUbuntu()) return;
+        new Thread(() -> {
+            for (int left = PORTS_TRIES; left > 0; left--) {
+                try {
+                    wire.ask("ports", new JSONObject(Map.of("watch", true)), PORTS_MS);
+                    return;
+                } catch (IOException e) {   // 끊긴 것이면 남은 차례도 바로 실패하고, 다시 이어지면 새로 시킨다
+                    Log.w(TAG, "우분투의 포트를 지켜보지 못함: " + e);
+                }
+                android.os.SystemClock.sleep(PORTS_MS);
+            }
+        }, "vm-ports").start();
+    }
+
     private final DisplayManager.DisplayListener monitors = new DisplayManager.DisplayListener() {
         @Override public void onDisplayAdded(int id) { onDisplayChanged(id); }
         @Override public void onDisplayRemoved(int id) { onDisplayChanged(id); }
@@ -168,7 +189,10 @@ public final class VmService extends Service {
     private VmEngine.Linked phoneFiles() {
         PhoneMount mount = new PhoneMount(this);
         return new VmEngine.Linked() {
-            @Override public void on(Hypervisor.Machine machine, RelayControl wire) { mount.on(machine::socket, wire); }
+            @Override public void on(Hypervisor.Machine machine, RelayControl wire) {
+                mount.on(machine::socket, wire);
+                watchPorts(wire);
+            }
 
             @Override public void off() { mount.off(); }
         };

@@ -195,6 +195,23 @@ public final class VmClient implements RelayDialer, VmDesk.Remote {
      */
     public void listenUbuntu(Consumer<Ubuntu> l) { watch(s -> main.post(() -> l.accept(s.ubuntu()))); }
 
+    /**
+     * 우분투가 듣는 TCP 포트를 듣는다. 이것을 닫을 때까지 듣는다.
+     *
+     * @param l 들을 쪽. 사건 {@code ports} 의 JSON 이 오고, 가상 머신이 꺼지면 null 이 온다. 아무 스레드에서나 불리므로 오래 붙잡지 않는다
+     */
+    public void listenPorts(Consumer<String> l) {
+        watch(new StatusListener() {
+            @Override public void status(VmStatus s) {
+                if (!s.live()) l.accept(null);
+            }
+
+            @Override public void event(long run, String name, String json) {
+                if (name.equals("ports")) l.accept(json);
+            }
+        });
+    }
+
     /** @return 켜지 않은 까닭이 이 폰에서 켜져 있는 다른 Pocketop 이면 true. 마지막으로 들은 상태로 답한다 */
     public synchronized boolean blockedByOther() { return last != null && last.why() != null && last.why().kind() == VmWhy.Kind.OTHER_APP; }
 

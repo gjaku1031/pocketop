@@ -30,6 +30,7 @@
     {"name": "socket", "line": {"open": "socket", "path": "/run/user/1000/pipewire-0"}},
     {"name": "socket framed", "line": {"open": "socket", "path": "/run/x.sock", "user": "root", "framed": true}},
     {"name": "tcp", "line": {"open": "tcp", "port": 3000}},
+    {"name": "tcp from", "line": {"open": "tcp", "port": 22, "from": "127.4.5.6", "framed": true}},
     {"name": "get", "line": {"open": "file", "do": "get", "path": "~/a.txt", "offset": 10, "length": 5}},
     {"name": "put", "line": {"open": "file", "do": "put", "path": "/etc/x", "user": "root", "size": 3, "mode": "0600", "parents": true}},
     {"name": "put framed", "line": {"open": "file", "do": "put", "path": "~/b"}},

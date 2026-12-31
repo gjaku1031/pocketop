@@ -345,6 +345,27 @@ func TestLargeOutput(t *testing.T) {
 	t.Logf("run: %.0f MB/s", 64/time.Since(start).Seconds())
 }
 
+// woven 은 out 이 one 두 벌을 저마다의 차례대로 섞은 것인지다.
+func woven(out, one string) bool {
+	if len(out) != 2*len(one) {
+		return false
+	}
+	ways := map[int]bool{0: true} // 첫 벌에서 쓴 바이트의 수로 될 수 있는 것
+	for k := range len(out) {
+		next := map[int]bool{}
+		for n := range ways {
+			if n < len(one) && one[n] == out[k] {
+				next[n+1] = true
+			}
+			if m := k - n; m < len(one) && one[m] == out[k] {
+				next[n] = true
+			}
+		}
+		ways = next
+	}
+	return len(ways) > 0
+}
+
 // 동시에 64개. 저마다 제 pty 와 제 크기를 가지고, 서로 섞이지 않는다.
 func TestSixtyFourAtOnce(t *testing.T) {
 	b := newBench(t)
@@ -367,12 +388,9 @@ func TestSixtyFourAtOnce(t *testing.T) {
 			for n := range 50 {
 				fmt.Fprintf(&want, "%d:%d\r\n", i, n)
 			}
-			// 메아리와 cat 의 출력이 섞여 온다. 두 번씩 있어야 한다
-			for n := range 50 {
-				if c := strings.Count(r.out, fmt.Sprintf("%d:%d\r\n", i, n)); c < 2 {
-					t.Errorf("terminal %d: line %d came %d times", i, n, c)
-					return
-				}
+			// 메아리와 cat 의 출력이 섞여 온다. 커널은 메아리를 cat 이 쓰는 줄의 글과 줄바꿈 사이에도 끼운다
+			if !woven(r.out, want.String()) {
+				t.Errorf("terminal %d: %d bytes, not two copies of %d: %q", i, len(r.out), want.Len(), r.out)
 			}
 		})
 	}

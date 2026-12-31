@@ -16,6 +16,13 @@
         </service>
         <!-- 폰의 파일을 우분투에 내는 프로세스. 안드로이드는 저장소를 뗄 때 그 파일을 연 프로세스를 죽이므로 :vm 과 가른다 (phonefiles/FilesService) -->
         <service android:name=".phonefiles.FilesService" android:process=":files" android:exported="false" />
+        <!-- 바깥에 연 SSH 의 알림 (net/AndroidPorts): 닫기, 지웠을 때 다시 보이기. 안드로이드가 알리는 둘은 알림을 껐을 때 문도 닫으려고 듣는다 -->
+        <receiver android:name=".PortNoticeReceiver" android:exported="false">
+            <intent-filter>
+                <action android:name="android.app.action.APP_BLOCK_STATE_CHANGED" />
+                <action android:name="android.app.action.NOTIFICATION_CHANNEL_BLOCK_STATE_CHANGED" />
+            </intent-filter>
+        </receiver>
         <!-- 컴포지터가 없고 가상 머신의 GPU 를 도는 프로세스다. 두 판의 로그를 가려 보게 이름도 다르게 한다 -->
         <service android:name=".gui.GuiService" android:process=":gpu" tools:replace="android:process" />
     </application>
