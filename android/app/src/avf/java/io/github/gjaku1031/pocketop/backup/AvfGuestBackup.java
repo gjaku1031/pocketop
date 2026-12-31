@@ -71,7 +71,11 @@ public final class AvfGuestBackup implements GuestBackup {
         }
         String kept = null;
         HomeTool ubuntu = plan.guest ? ubuntu(p::on) : null;
-        if (ubuntu != null) kept = new HomeImport(ubuntu, this::freeBytes, SystemClock::elapsedRealtime, p).run(from, plan);
+        HomeImport home = ubuntu == null ? null : new HomeImport(ubuntu, this::freeBytes, SystemClock::elapsedRealtime, p);
+        if (home != null) {
+            kept = home.run(from, plan);
+            home.trim(plan);
+        }
         if (plan.appFiles) Backup.moveInto(new File(stage, BackupEntries.APP_FILES), files);
         List<String> off = Backup.applyPrefs(c, same ? prefs : table.kept, same && plan.prefs != null, keepLocked);
         if (!off.isEmpty()) p.on(Texts.get(R.string.set_kept_off, String.join(", ", off)));
@@ -79,8 +83,8 @@ public final class AvfGuestBackup implements GuestBackup {
         ImportReport report = ImportReport.of(plan, kept, table == null ? new ArrayList<>() : table.left);
         ImportResults results = new ImportResults(c);
         results.save(report, true);
-        if (ubuntu != null) {
-            new HomeImport(ubuntu, this::freeBytes, SystemClock::elapsedRealtime, p).basics(plan.basics);
+        if (home != null) {
+            home.basics(plan.basics);
             ImportResults.writeNote(report);
         }
         return () -> Texts.get(R.string.import_see_result);

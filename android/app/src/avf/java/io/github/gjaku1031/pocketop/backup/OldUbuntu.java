@@ -33,9 +33,9 @@ final class OldUbuntu {
 
     /** 까는 동안이나 켤 때 저절로 생기는 /etc 의 것과, 새 우분투가 제 것을 가진 것 */
     private static final Set<String> MADE_ETC = Set.of("passwd", "passwd-", "group", "group-", "shadow", "shadow-", "gshadow", "gshadow-", "subuid", "subuid-",
-            "subgid", "subgid-", ".pwd.lock", "machine-id", "hostname", "hosts", "resolv.conf", "timezone", "localtime", "mtab", "fstab", "adjtime",
+            "subgid", "subgid-", ".pwd.lock", ".updated", "machine-id", "hostname", "hosts", "resolv.conf", "timezone", "localtime", "mtab", "fstab", "adjtime",
             "ld.so.cache", "locale.gen", "locale.conf", "default/locale", "environment", "ca-certificates.conf", "ca-certificates.conf.dpkg-old", "bash.bashrc",
-            "nsswitch.conf", "papersize", "shells", "mailcap", "vconsole.conf", "xdg/plasmarc", "xdg/kwinrulesrc", "xdg/konsolerc", "xdg/kdeglobals", "xdg/kded5rc",
+            "nsswitch.conf", "papersize", "shells", "mailcap", "vconsole.conf", "xdg/plasmarc", "xdg/kwinrc", "xdg/kwinrulesrc", "xdg/konsolerc", "xdg/kdeglobals", "xdg/kded5rc",
             "profile.d/im-config_wayland.sh", "cups/subscriptions.conf", "cups/subscriptions.conf.O", "udev/hwdb.bin", "aliases.db", "printcap",
             "security/opasswd", "cloud/build.info", "modules", "gprofng.rc", "update-motd.d/60-unminimize", "default/google-chrome");
     private static final List<String> MADE_ETC_DIRS = List.of("apt/", "alternatives/", "ssl/certs/", "dpkg/", "systemd/system/", "systemd/user/", "rc0.d/", "rc1.d/", "rc2.d/",

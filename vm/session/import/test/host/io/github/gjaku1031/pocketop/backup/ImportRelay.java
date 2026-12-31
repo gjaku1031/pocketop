@@ -176,6 +176,9 @@ public final class ImportRelay {
 
     private static void packages() throws Exception {
         ImportPlan plan = ImportReader.read(old().open(), null, (n, b) -> { });
+        plan.packages.add("keepme");
+        new HomeImport(tool(), () -> 0, () -> 0, t -> { }).trim(plan);
+        check("이미 깔린 것은 깔 것에 없다", plan.packages.contains("editor") + " " + plan.packages.contains("keepme") + " " + plan.basics, "true false [git, rsync]");
         ImportReport r = ImportReport.of(plan, "recovered-home", List.of());
         check("더할 저장소", r.addresses(), List.of("http://127.0.0.1:8000/forged", "http://127.0.0.1:8000/theirs"));
         ImportReport none = r.installed(tool().install(r.want(r.addresses()), null), r.addresses());

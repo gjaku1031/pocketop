@@ -59,6 +59,17 @@ class ImportReportTest {
         assertEquals(3, p.keyless.size());
     }
 
+    @Test void 갓_깐_우분투에는_담을_것이_없다() {
+        // 진짜 가상 머신에서 다 깐 우분투의 pocketop-home candidates (vm/session/import/desktop-test.sh). apt 의 것은 옮기는 쪽이 읽고 고른다
+        String made = "gshadow- hostname shells fstab machine-id locale.conf gshadow environment subuid group .pwd.lock group- nsswitch.conf modules shadow shadow- subgid passwd subgid- "
+                + "locale.gen hosts ld.so.cache .updated subuid- ca-certificates.conf passwd- python3/debian_config xml/xml-core.xml.old xml/xml-core.xml xml/catalog xml/polkitd.xml "
+                + "pam.d/common-auth pam.d/common-session ssl/certs/ca-certificates.crt dpkg/dpkg.cfg.d/pocketop-lang dpkg/dpkg.cfg.d/excludes dpkg/dpkg.cfg.d/pocketop security/opasswd "
+                + "sudoers.d/90-pocketop apparmor.d/local/usr.libexec.geoclue cloud/build.info update-motd.d/60-unminimize pipewire/pipewire.conf.d/50-pocketop.conf xdg/kwinrc apt/apt.conf.d/50pocketop";
+        for (String p : made.split(" ")) assertFalse(OldUbuntu.backsUp("/etc/" + p), p);
+        for (String p : List.of("man", "bin/pocketop", "share/kwin/scripts/pocketop-menu/metadata.json", "share/applications/pocketop-ime.desktop")) assertFalse(OldUbuntu.backsUp("/usr/local/" + p), p);
+        assertTrue(OldUbuntu.backsUp("/etc/profile"), "고친 것만 후보에 온다");
+    }
+
     @Test void 새_백업에_담을_것() {
         for (String p : List.of("/etc/apt/sources.list.d/a.list", "/usr/share/keyrings/a.gpg", "/etc/systemd/system/mine.service", "/usr/local/bin/x", "/opt/x/y")) assertTrue(OldUbuntu.backsUp(p), p);
         for (String p : List.of("/etc/passwd", "/etc/sudoers.d/90-pocketop", "/etc/apt/apt.conf.d/50pocketop", "/usr/share/doc/x", "/etc/ssl/certs/x.pem")) assertFalse(OldUbuntu.backsUp(p), p);

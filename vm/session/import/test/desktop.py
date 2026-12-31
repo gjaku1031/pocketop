@@ -110,7 +110,9 @@ def main():
     code, out = vm.sh(f"{TOOL} candidates | tr '\\0' '\\n'")
     check("사람이 두거나 고친 것을 안다", code == 0 and {"/etc/my.conf", "/etc/profile"} <= set(out.splitlines()), out)
     print("     홈 밖의 것 (앱이 backup/OldUbuntu 로 더 가린다):\n" + out, flush=True)
-    print("     직접 깐 꾸러미:\n" + vm.sh(f"{TOOL} packages")[1], flush=True)
+    # 목록에는 우분투의 뼈대도 있다. 새 우분투에도 있으므로 깔 것에서 빠져야 한다
+    code, out = vm.sh(f"{TOOL} packages | cut -d' ' -f1 | {TOOL} absent")
+    check("뼈대의 꾸러미는 깔 것이 아니다", (code, out) == (0, ""), out)
     code, out = vm.sh(f"echo '{{\"packages\":[\"git\",\"rsync\"],\"sources\":[]}}' | {TOOL} install", timeout=3000)
     check("우분투의 저장소에서 git 과 rsync 를 깐다", answer(out).get("done") and vm.sh("git --version && rsync --version")[0] == 0, out[-1500:])
     code, out = vm.sh(f"{TOOL} packages")

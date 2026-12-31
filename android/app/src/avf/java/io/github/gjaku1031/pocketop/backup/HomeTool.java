@@ -161,6 +161,13 @@ final class HomeTool implements HomeSender.Target {
         }
     }
 
+    /** 이 꾸러미들 가운데 우분투에 없는 것. 사람이 직접 깐 것의 목록에는 우분투의 뼈대도 섞여 있다 */
+    List<String> absent(List<String> names) throws IOException {
+        List<String> out = new ArrayList<>();
+        for (String n : new String(read("absent", String.join("\n", names).getBytes(StandardCharsets.UTF_8)), StandardCharsets.UTF_8).split("\n")) if (!n.isEmpty()) out.add(n);
+        return out;
+    }
+
     /**
      * 저장소를 더하고 꾸러미를 깐다.
      *
@@ -179,9 +186,13 @@ final class HomeTool implements HomeSender.Target {
 
     // ================= 내보내기 =================
     /** 답이 글이나 이름들인 것 ({@code packages}, {@code candidates}) */
-    byte[] read(String what) throws IOException {
+    byte[] read(String what) throws IOException { return read(what, new byte[0]); }
+
+    private byte[] read(String what, byte[] input) throws IOException {
         try (Run r = new Run(what)) {
-            r.p.getOutputStream().close();
+            try (OutputStream in = r.p.getOutputStream()) {
+                in.write(input);
+            }
             ByteArrayOutputStream out = new ByteArrayOutputStream();
             rest(r.p.getInputStream(), out);
             if (!r.ended()) throw failed(r);

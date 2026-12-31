@@ -7,6 +7,7 @@
   mark N           푼 것이 디스크에 닿은 뒤 N 까지 왔다고 적는다
   swap             ubuntu 의 프로그램을 닫고 홈을 바꾼다. {"kept": 쓰던 홈을 둔 폴더 이름이나 null}
   forget           끝났거나 그만둔다: 만들던 것과 적은 것을 지운다
+  absent           표준 입력의 꾸러미 이름(한 줄에 하나) 가운데 깔려 있지 않은 것
   install          표준 입력의 JSON 대로 저장소를 더하고 꾸러미를 깐다. 줄마다 JSON 으로 진행을, 마지막 줄에 결과를 낸다
 내보내기:
   about            {"ubuntu": 판, "homeBytes": 홈의 크기}
@@ -240,7 +241,8 @@ def put_away():
 def untouched(home):
     """막 깐 우분투의 홈 그대로인가 (vm/system/init 이 /etc/skel 로 만든다)"""
     skel = "/etc/skel"
-    names = os.listdir(home)
+    # sudo 가 처음 쓰일 때 만드는 빈 표시
+    names = [n for n in os.listdir(home) if n != ".sudo_as_admin_successful"]
     if sorted(names) != sorted(os.listdir(skel)): return False
     for n in names:
         a, b = os.path.join(home, n), os.path.join(skel, n)
@@ -252,9 +254,12 @@ def untouched(home):
 
 def forget():
     # 안의 폴더에 쓰기 권한이 없어도 root 는 지운다. rmtree 는 링크를 따라가지 않는다
-    if os.path.lexists(SPOT): shutil.rmtree(SPOT)
+    if os.path.lexists(SPOT):
+        shutil.rmtree(SPOT)
+        sync_dir("/home")
     try: os.remove(STATE)
-    except FileNotFoundError: pass
+    except FileNotFoundError: return
+    sync_dir(STATE_DIR)
 
 
 # ---------------- 꾸러미 ----------------
@@ -272,6 +277,12 @@ def installed():
         full, status = l.rsplit(" ", 1)
         if status == "installed": names |= {full, full.split(":")[0]}
     return names
+
+
+def absent():
+    have = installed()
+    for n in sys.stdin.read().split():
+        if n not in have: print(n)
 
 
 def add_source(s):
@@ -446,7 +457,7 @@ def main():
     c, a = sys.argv[1], sys.argv[2:]
     try:
         if c in ("start", "write"): heal()
-        {"start": lambda: start(a[0], int(a[1])), "take": take, "mark": lambda: mark(int(a[0])), "swap": swap, "forget": lambda: (forget(), say(ok=True)), "install": install,
+        {"start": lambda: start(a[0], int(a[1])), "take": take, "mark": lambda: mark(int(a[0])), "swap": swap, "forget": lambda: (forget(), say(ok=True)), "install": install, "absent": absent,
          "about": about, "packages": packages, "candidates": candidates, "write": write}[c]()
     except (Fail, OSError, subprocess.SubprocessError) as e:
         why = e.why if isinstance(e, Fail) else "space" if isinstance(e, OSError) and e.errno == 28 else "failed"

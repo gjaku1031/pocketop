@@ -94,6 +94,17 @@ final class HomeImport {
         return kept.isEmpty() || kept.equals("null") ? null : kept;
     }
 
+    /** 이미 깔려 있는 꾸러미를 목록에서 뺀다: 결과와 허용 창에는 정말 깔 것만 보인다. 알아내지 못하면 그대로 둔다 (까는 쪽이 지나간다) */
+    void trim(ImportPlan plan) {
+        try {
+            if (plan.packages != null) plan.packages = ubuntu.absent(plan.packages);
+            plan.basics.retainAll(ubuntu.absent(plan.basics));
+            plan.bundled.retainAll(ubuntu.absent(plan.bundled));
+        } catch (IOException e) {
+            Log.w(Backup.TAG, "깔려 있는 꾸러미를 알아내지 못함", e);
+        }
+    }
+
     /** 없으면 홈의 저장소와 스크립트가 바로 멎는 것만 바로 깐다. 우분투의 저장소에 있는 작은 것이라 묻지 않는다. 못 깔아도 가져오기는 됐다 */
     void basics(List<String> names) {
         if (names.isEmpty()) return;
