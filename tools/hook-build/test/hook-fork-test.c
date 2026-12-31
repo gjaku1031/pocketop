@@ -43,14 +43,13 @@ int pthread_mutex_lock(pthread_mutex_t *m) {
     return r;
 }
 
-// 스레드와 자식마다 다른 이름으로. 링크의 수는 다투는 쪽이 없을 때만 본다: 여럿이 바쁘게 쓰는 표를 읽는 훅은 잠깐 기다리다 "링크가 없다" 고
-// 답하기도 한다 (hl_read 의 64번. fork 와는 상관없다)
-static int ask_link(int count) {
+// 스레드와 자식마다 다른 이름으로
+static int ask_link(void) {
     char copy[64];
     struct stat st;
     snprintf(copy, sizeof(copy), "/w/copy%d", (int)gettid());
     if (link("/w/f", copy) != 0) return -1;
-    int wrong = stat(copy, &st) != 0 || (count && st.st_nlink < 2);
+    int wrong = stat(copy, &st) != 0 || st.st_nlink < 2;
     return unlink(copy) != 0 || wrong ? -1 : 0;
 }
 
@@ -64,7 +63,7 @@ static int ask_proc_root(void) {
 }
 
 static int ask(void) {
-    if (!strcmp(how, "link")) return ask_link(1);
+    if (!strcmp(how, "link")) return ask_link();
     if (!strcmp(how, "proc-root")) return ask_proc_root();
     if (!strcmp(how, "fstat")) {
         struct stat st;
@@ -86,19 +85,19 @@ static void *asker(void *arg) {
 static atomic_int over;
 static void *linking(void *arg) {
     while (!over)
-        if (ask_link(0) != 0) *(int *)arg = 1;
+        if (ask_link() != 0) *(int *)arg = 1;
     return NULL;
 }
 
 static int storm(int times) {
     pthread_t t;
     int bad = 0, wrong = 0, stuck = 0;
-    if (ask_link(0) != 0) { perror("link"); return 2; }
+    if (ask_link() != 0) { perror("link"); return 2; }
     pthread_create(&t, NULL, linking, &bad);
     for (int i = 0; i < times && !stuck; i++) {
         int status = 0, done = 0;
         pid_t child = fork();
-        if (child == 0) _exit(ask_link(0) == 0 ? 0 : 3);
+        if (child == 0) _exit(ask_link() == 0 ? 0 : 3);
         for (int k = 0; k < 10000 && !(done = waitpid(child, &status, WNOHANG) == child); k++) nap(1);
         if (!done) {
             kill(child, SIGKILL);
