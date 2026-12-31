@@ -1,0 +1,490 @@
+package io.github.gjaku1031.pocketop.vm;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import io.github.gjaku1031.pocketop.failure.ShownFailure;
+import io.github.gjaku1031.pocketop.text.TestTexts;
+import io.github.gjaku1031.pocketop.vm.VmClient.State;
+
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import java.io.ByteArrayInputStream;
+import java.io.File;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.function.BooleanSupplier;
+
+/** 가상 머신을 켜고 끄는 차례: 안드로이드 대신 {@link FakeVm} 을 켠다 */
+class VmEngineTest {
+    @TempDir File dir;
+    private final FakeVm vm = new FakeVm();
+    private final Phone phone = new Phone();
+    private final Map<String, byte[]> packed = new HashMap<>();
+    private final VmEngine.Times times = new VmEngine.Times();
+    private final List<State> seen = new CopyOnWriteArrayList<>();
+    private VmEngine engine;
+
+    private static final class Phone implements VmPhone {
+        volatile long available = 9000, free = 50_000;
+        volatile VmWhy refusal;
+        volatile boolean inUse;
+        volatile int limit = 5120;
+
+        @Override public VmWhy refusal() { return refusal; }
+        @Override public int limitMb() { return limit; }
+        @Override public int cores() { return 8; }
+        @Override public long availableMb() { return available; }
+        @Override public long freeMb(File dir) { return free; }
+        @Override public boolean inUse(File disk) { return inUse; }
+    }
+
+    @BeforeEach void setUp() throws IOException {
+        packed.put("Image", kernel(1));
+        packed.put("initrd", new byte[] {1, 2, 3});
+        Files.write(new File(dir, "system.img").toPath(), new byte[] {1});
+        Files.write(new File(dir, "home.img").toPath(), new byte[] {1});
+        times.dial = 5;
+        times.relink = 10;
+        times.guard = 10;
+        times.guardLow = 5;
+        times.powerOff = 5000;
+        times.low = 5000;
+        times.disk = 100;
+        times.killed = 100;
+        times.boot = 10_000;
+        engine = make();
+    }
+
+    /** 다 꺼질 때까지 기다린다: 도는 스레드가 남으면 지우는 폴더에 기록을 쓴다 */
+    @AfterEach void tearDown() throws Exception {
+        engine.stop(true);
+        await("꺼짐", () -> !engine.status().live());
+    }
+
+    private static byte[] kernel(int filler) {
+        byte[] b = new byte[200];
+        b[0] = (byte) filler;
+        b[56] = 'A';
+        b[57] = 'R';
+        b[58] = 'M';
+        b[59] = 0x64;
+        return b;
+    }
+
+    private VmFiles files(String build) {
+        return new VmFiles(dir, name -> {
+            byte[] b = packed.get(name);
+            if (b == null) throw new IOException(name);
+            return new ByteArrayInputStream(b);
+        }, build);
+    }
+
+    private VmEngine make() {
+        VmEngine[] e = new VmEngine[1];
+        return e[0] = new VmEngine(files("1"), new VmLog(dir), phone, vm, times, "t", () -> seen.add(e[0].status().state()));
+    }
+
+    private static void await(String what, BooleanSupplier done) throws InterruptedException {
+        long by = System.nanoTime() + 5_000_000_000L;
+        while (!done.getAsBoolean()) {
+            if (System.nanoTime() > by) throw new AssertionError("오지 않음: " + what);
+            Thread.sleep(2);
+        }
+    }
+
+    private void until(State s) throws InterruptedException {
+        try {
+            await(s.name(), () -> engine.status().state() == s);
+        } catch (AssertionError e) {
+            throw new AssertionError(e.getMessage() + ", 지금 " + engine.status());
+        }
+    }
+
+    private void on() throws InterruptedException {
+        engine.start(0);
+        until(State.UP);
+    }
+
+    private VmWhy.Kind why() { return engine.status().why() == null ? null : engine.status().why().kind(); }
+
+    private String log() throws IOException { return String.join("\n", new VmLog(dir).tail(false, 1000)); }
+
+    // ================= 켜기와 끄기 =================
+
+    @Test void 켜면_우분투가_답할_때까지_켜는_중이다() throws Exception {
+        vm.booted = false;
+        engine.start(0);
+        await("켜라는 말", () -> vm.now != null);
+        Thread.sleep(50);
+        assertEquals(State.STARTING, engine.status().state());
+        vm.booted = true;
+        until(State.UP);
+        VmStatus s = engine.status();
+        assertEquals(2048, s.memMb());
+        assertEquals(6, s.cpus());
+        assertTrue(s.network() && s.answers());
+        VmSpec spec = vm.started.get(0);
+        assertEquals(List.of("system.img", "home.img"), spec.disks().stream().map(File::getName).toList());
+        assertTrue(files("1").markedOn(), "켜져 있는 동안 표시가 남는다");
+        assertTrue(log().contains("started: 2048 MB, 6 cores, network on"), log());
+    }
+
+    @Test void 정상으로_끄면_우분투에_말하고_끊지_않는다() throws Exception {
+        on();
+        engine.stop(false);
+        until(State.OFF);
+        assertNull(why());
+        assertEquals(List.of(false), vm.powerOffs);
+        assertEquals(0, vm.kills);
+        assertEquals(1, vm.releases);
+        assertFalse(files("1").markedOn());
+        assertEquals(List.of(State.STARTING, State.UP, State.STOPPING, State.OFF), seen.stream().distinct().toList());
+    }
+
+    @Test void 끄라는_말에_답하고도_꺼지지_않으면_한도_뒤에_끊는다() throws Exception {
+        times.powerOff = 400;
+        vm.deaf = true;
+        on();
+        long t = System.nanoTime();
+        engine.stop(false);
+        until(State.OFF);
+        assertTrue(System.nanoTime() - t >= 380_000_000L, "한도까지 기다린다");
+        assertEquals(1, vm.kills);
+        assertEquals(VmWhy.Kind.FORCED, why());
+    }
+
+    @Test void 바로_끄기는_말하지_않고_끊는다() throws Exception {
+        on();
+        engine.stop(true);
+        until(State.OFF);
+        assertEquals(List.of(), vm.powerOffs);
+        assertEquals(1, vm.kills);
+        assertNull(why());
+    }
+
+    @Test void 켜는_중에_끄면_답할_때까지_걸어_정상으로_끈다() throws Exception {
+        vm.booted = false;
+        engine.start(0);
+        await("켜라는 말", () -> vm.now != null);
+        engine.stop(false);
+        vm.booted = true;
+        until(State.OFF);
+        assertEquals(List.of(false), vm.powerOffs);
+        assertEquals(0, vm.kills);
+        assertFalse(seen.contains(State.UP));
+    }
+
+    @Test void 끄는_중에_켜라고_하면_꺼진_뒤에_켠다() throws Exception {
+        times.powerOff = 100;
+        vm.deaf = true;
+        on();
+        engine.stop(false);
+        vm.deaf = false;
+        engine.start(3072);
+        await("다시 켜기", () -> vm.started.size() == 2);
+        until(State.UP);
+        assertEquals(3072, engine.status().memMb());
+    }
+
+    @Test void 두_번_켜라고_해도_하나다() throws Exception {
+        engine.start(0);
+        engine.start(0);
+        until(State.UP);
+        engine.start(3072);
+        Thread.sleep(30);
+        assertEquals(1, vm.started.size());
+    }
+
+    @Test void 네트워크를_달고_안_되면_없이_켠다() throws Exception {
+        vm.refuseNetwork = true;
+        on();
+        assertFalse(engine.status().network());
+        assertEquals(2, vm.started.size());
+        assertEquals(vm.started.get(0).offline(), vm.started.get(1));
+    }
+
+    @Test void 안드로이드가_켜지_못하면_꺼짐이고_표시가_남지_않는다() throws Exception {
+        vm.refuse = true;
+        engine.start(0);
+        await("까닭", () -> why() == VmWhy.Kind.START);
+        assertEquals(State.OFF, engine.status().state());
+        assertFalse(files("1").markedOn());
+    }
+
+    // ================= 스스로 멈춤과 답 없음 =================
+
+    @Test void 스스로_죽으면_죽음과_까닭을_말한다() throws Exception {
+        on();
+        vm.now.end(6);
+        until(State.DIED);
+        assertEquals(VmWhy.of(VmWhy.Kind.DIED, 6).toString(), engine.status().why().toString());
+        assertEquals(1, vm.releases);
+        assertThrows(IOException.class, () -> engine.socket(7001));
+        assertThrows(IOException.class, () -> engine.window());
+        on();
+    }
+
+    @Test void 우분투가_스스로_끄면_죽음이_아니다() throws Exception {
+        on();
+        vm.now.end(3);
+        until(State.OFF);
+        assertEquals(VmWhy.Kind.GUEST_OFF, why());
+    }
+
+    @Test void 제어가_끊겨도_끄지_않고_다시_붙는다() throws Exception {
+        on();
+        vm.booted = false;
+        vm.now.drop();
+        await("끊김", () -> !engine.status().answers());
+        assertEquals(State.UP, engine.status().state());
+        vm.booted = true;
+        await("다시 붙음", () -> engine.status().answers());
+        assertEquals(0, vm.kills);
+        engine.stop(false);
+        until(State.OFF);
+        assertEquals(List.of(false), vm.powerOffs);
+    }
+
+    @Test void 부팅_한도_안에_답이_없으면_끊는다() throws Exception {
+        times.boot = 100;
+        vm.booted = false;
+        engine.start(0);
+        until(State.DIED);
+        assertEquals(VmWhy.Kind.NO_ANSWER, why());
+        assertEquals(1, vm.kills);
+    }
+
+    @Test void 커널이_죽은_줄이_콘솔에_나오면_끊는다() throws Exception {
+        on();
+        vm.now.console("[    1.0] Kernel panic - not sync");
+        Thread.sleep(30);
+        assertEquals(State.UP, engine.status().state());
+        vm.now.console("ing: Attempted to kill init!\n");
+        until(State.DIED);
+        assertEquals(VmWhy.Kind.PANIC, why());
+        assertEquals(1, vm.kills);
+    }
+
+    // ================= 앱이 죽었다 살아남 =================
+
+    @Test void 켜진_채_앱이_죽었으면_다시_떠서_갑자기_꺼졌다고_말한다() throws Exception {
+        files("1").mark(true, 2048);
+        engine = make();
+        assertEquals(State.DIED, engine.status().state());
+        assertEquals(VmWhy.Kind.ABRUPT, why());
+        on();
+    }
+
+    @Test void 앞_가상_머신이_디스크를_놓을_때까지_기다렸다_켠다() throws Exception {
+        times.disk = 5000;
+        files("1").mark(true, 2048);
+        phone.inUse = true;
+        engine = make();
+        engine.start(0);
+        Thread.sleep(60);
+        assertEquals(0, vm.started.size(), "놓기 전에는 켜지 않는다");
+        phone.inUse = false;
+        until(State.UP);
+    }
+
+    @Test void 디스크를_놓지_않으면_켜지_않고_표시도_남긴다() throws Exception {
+        files("1").mark(true, 2048);
+        phone.inUse = true;
+        engine = make();
+        engine.start(0);
+        await("까닭", () -> why() == VmWhy.Kind.DISK_BUSY);
+        assertEquals(0, vm.started.size());
+        assertTrue(files("1").markedOn());
+    }
+
+    @Test void 끊었는데_멈췄다는_말이_없으면_다음에_디스크를_살핀다() throws Exception {
+        vm.silentDeath = true;
+        on();
+        engine.stop(true);
+        until(State.OFF);
+        assertTrue(files("1").markedOn());
+        phone.inUse = true;
+        engine.start(0);
+        await("까닭", () -> why() == VmWhy.Kind.DISK_BUSY);
+        assertEquals(1, vm.started.size());
+    }
+
+    // ================= 메모리 =================
+
+    @Test void 켜고_나서_남을_메모리가_모자라면_켜지_않는다() throws Exception {
+        phone.available = 2048 + 2048 - 1;
+        engine.start(0);
+        await("까닭", () -> why() == VmWhy.Kind.MEMORY);
+        assertEquals(0, vm.started.size());
+        phone.available++;
+        on();
+    }
+
+    @Test void 도는_동안_선_아래로_가면_디스크를_맞추고_끈다() throws Exception {
+        on();
+        phone.available = 1535;
+        until(State.DIED);
+        assertEquals(VmWhy.Kind.LOW_MEMORY, why());
+        assertEquals(List.of(true), vm.powerOffs, "서비스를 기다리지 않는 끄기");
+        assertEquals(0, vm.kills);
+    }
+
+    @Test void 메모리가_모자란데_꺼지지_않으면_곧_끊는다() throws Exception {
+        vm.deaf = true;
+        times.powerOff = 60_000;
+        times.low = 100;
+        on();
+        phone.available = 1535;
+        until(State.DIED);
+        assertEquals(List.of(true), vm.powerOffs);
+        assertEquals(1, vm.kills);
+        assertEquals(VmWhy.Kind.LOW_MEMORY, why());
+    }
+
+    @Test void 메모리가_아주_모자라면_기다리지_않고_끊는다() throws Exception {
+        vm.deaf = true;
+        times.low = times.powerOff = 60_000;
+        on();
+        phone.available = 1279;
+        until(State.DIED);
+        assertEquals(1, vm.kills);
+    }
+
+    @Test void 답_없는_동안_메모리가_모자라면_바로_끊는다() throws Exception {
+        times.low = 60_000;
+        vm.booted = false;
+        engine.start(0);
+        await("켜라는 말", () -> vm.now != null);
+        phone.available = 1500;
+        until(State.DIED);
+        assertEquals(VmWhy.Kind.LOW_MEMORY, why());
+        assertEquals(1, vm.kills);
+    }
+
+    @Test void 칩의_한도를_넘기거나_너무_작으면_켜지_않는다() throws Exception {
+        for (int mb : new int[] {5121, 1023}) {
+            engine.start(mb);
+            await("까닭", () -> engine.status().why() != null && engine.status().why().args()[0].equals("" + mb));
+            assertEquals(VmWhy.Kind.SIZE, why());
+        }
+        assertEquals(0, vm.started.size());
+        engine.start(5120);
+        until(State.UP);
+    }
+
+    // ================= 갖출 것 =================
+
+    @Test void 없는_파일을_이름으로_말하고_켜지_않는다() throws Exception {
+        packed.remove("initrd");
+        assertTrue(new File(dir, "home.img").delete());
+        engine.start(0);
+        await("까닭", () -> why() == VmWhy.Kind.MISSING);
+        assertEquals("initrd, home.img", engine.status().why().args()[0]);
+        assertEquals(0, vm.started.size());
+    }
+
+    @Test void 권한이나_자리가_없으면_켜지_않는다() throws Exception {
+        phone.refusal = VmWhy.of(VmWhy.Kind.PERMISSION, "app");
+        engine.start(0);
+        await("까닭", () -> why() == VmWhy.Kind.PERMISSION);
+        phone.refusal = null;
+        phone.free = 1023;
+        engine.start(0);
+        await("까닭", () -> why() == VmWhy.Kind.STORAGE);
+        assertEquals(0, vm.started.size());
+    }
+
+    @Test void 압축된_커널은_켜지_않는다() throws Exception {
+        packed.put("Image", new byte[] {0x1f, (byte) 0x8b, 8});
+        engine.start(0);
+        await("까닭", () -> why() == VmWhy.Kind.BROKEN);
+        assertEquals(0, vm.started.size());
+        engine.start(0);
+        Thread.sleep(50);
+        assertEquals(VmWhy.Kind.BROKEN, why(), "두 번째에도 풀린 것으로 치지 않는다");
+    }
+
+    @Test void 앱이_바뀌면_커널을_다시_푼다() throws Exception {
+        files("1").unpack();
+        packed.put("Image", kernel(2));
+        files("1").unpack();
+        assertEquals(1, Files.readAllBytes(new File(dir, "Image").toPath())[0]);
+        files("2").unpack();
+        assertEquals(2, Files.readAllBytes(new File(dir, "Image").toPath())[0]);
+    }
+
+    // ================= 명령 쪽 =================
+
+    /** 엔진에 바로 붙은 {@link VmDesk}. Binder 처럼 상태를 다른 스레드에서 듣는다 */
+    private VmDesk desk() {
+        List<VmClient.StatusListener> listeners = new CopyOnWriteArrayList<>();
+        VmEngine[] e = new VmEngine[1];
+        engine = e[0] = new VmEngine(files("1"), new VmLog(dir), phone, vm, times, "t", () -> {
+            VmStatus s = e[0].status();
+            for (VmClient.StatusListener l : listeners) l.status(s);
+        });
+        return new VmDesk(() -> new VmDesk.Remote() {
+            @Override public void watch(VmClient.StatusListener l) {
+                listeners.add(l);
+                l.status(engine.status());
+            }
+            @Override public void start(int memMb) { engine.start(memMb); }
+            @Override public void stop(boolean force) { engine.stop(force); }
+            @Override public void close() { listeners.clear(); }
+        }, new VmLog(dir));
+    }
+
+    @Test void 명령은_켜지고_꺼질_때까지_기다린다() throws Exception {
+        TestTexts.use("en");
+        VmDesk desk = desk();
+        List<String> progress = new ArrayList<>();
+        assertTrue(desk.status().startsWith("Virtual machine off\n"), desk.status());
+        String on = desk.start(3072, progress::add);
+        assertTrue(on.contains("Virtual machine on") && on.contains("Memory: 3072 MB") && on.contains("limit on this phone: 5120 MB"), on);
+        assertEquals(List.of("Virtual machine starting"), progress);
+        assertEquals(on, desk.start(0, progress::add), "켜져 있으면 그대로");
+        assertTrue(desk.stop(false, progress::add).startsWith("Virtual machine off\n"));
+        assertEquals(List.of("Virtual machine starting", "Virtual machine shutting down"), progress);
+        assertTrue(desk.log(false, 1).get(0).contains("off"), "" + desk.log(false, 1));
+    }
+
+    @Test void 켜지_못하면_명령이_까닭으로_실패하고_또_하면_또_말한다() throws Exception {
+        TestTexts.use("en");
+        VmDesk desk = desk();
+        phone.available = 3000;
+        for (int i = 0; i < 2; i++) {
+            ShownFailure f = assertThrows(ShownFailure.class, () -> desk.start(0, p -> { }));
+            assertEquals("Couldn’t start the virtual machine: Not enough free memory: 3000 MB free, 4096 MB needed", f.text());
+        }
+    }
+
+    // ================= 콘솔 기록 =================
+
+    @Test void 기록은_이번_것과_앞_것만_두고_차면_앞쪽을_버린다() throws Exception {
+        VmLog log = new VmLog(dir, 100);
+        log.begin();
+        for (int i = 0; i < 50; i++) log.console(("line " + i + "\n").getBytes(StandardCharsets.UTF_8), i < 10 ? 7 : 8);
+        List<String> l = log.tail(false, 1000);
+        assertEquals("line 49", l.get(l.size() - 1));
+        assertTrue(l.size() > 12 && l.size() <= 25, "" + l.size());
+        assertEquals(List.of("line 48", "line 49"), log.tail(false, 2));
+        log.begin();
+        assertEquals(List.of(), log.tail(false, 10));
+        assertEquals("line 49", log.tail(true, 1).get(0));
+        log.console("새 것\n".getBytes(StandardCharsets.UTF_8), 8);
+        assertEquals(List.of("새 것"), log.tail(false, 10));
+    }
+}

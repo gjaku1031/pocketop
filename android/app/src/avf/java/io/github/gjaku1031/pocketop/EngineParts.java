@@ -4,11 +4,13 @@ import android.content.Context;
 
 import io.github.gjaku1031.pocketop.backup.GuestBackup;
 import io.github.gjaku1031.pocketop.backup.AvfGuestBackup;
+import io.github.gjaku1031.pocketop.command.VmCommands;
 import io.github.gjaku1031.pocketop.guest.AvfGuest;
 import io.github.gjaku1031.pocketop.guest.AvfSetup;
 import io.github.gjaku1031.pocketop.guest.Guest;
 import io.github.gjaku1031.pocketop.guest.UbuntuSetup;
 import io.github.gjaku1031.pocketop.pacesetter.AppAdb;
+import io.github.gjaku1031.pocketop.vm.VmPort;
 
 /** avf 판의 부품을 꽂는다: 우분투가 가상 머신에서 돈다. 지금 판의 짝은 {@code src/hook} 에 있다 */
 final class EngineParts {
@@ -25,6 +27,7 @@ final class EngineParts {
         UbuntuSetup.use(c -> setup);
         GuestBackup.use(AvfGuestBackup::new);
         AppAdb.plugIn();
+        VmCommands.use(VmPort.of(app));   // 꽂기만 한다. 켜는 것은 부를 때다
     }
 
     /**

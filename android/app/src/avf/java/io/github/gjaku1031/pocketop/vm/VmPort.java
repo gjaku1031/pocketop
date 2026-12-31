@@ -1,0 +1,56 @@
+package io.github.gjaku1031.pocketop.vm;
+
+import android.content.Context;
+
+import java.io.IOException;
+import java.util.List;
+import java.util.function.Consumer;
+
+/** 명령 {@code pocketop vm …} 이 가상 머신에 시키는 일. 글은 모두 부른 스레드의 언어다 */
+public interface VmPort {
+    /**
+     * 이 폰의 것을 만든다. 부르기 전에는 {@code :vm} 프로세스를 띄우지 않는다.
+     *
+     * @param c 아무 Context
+     * @return 가상 머신의 서비스에 묶어 일하는 것
+     */
+    static VmPort of(Context c) { return new VmDesk(() -> new VmClient(c), new VmLog(VmService.dir(c))); }
+
+    /**
+     * 지금의 상태.
+     *
+     * @return 여러 줄의 글
+     * @throws IOException 가상 머신의 서비스가 답하지 않음
+     */
+    String status() throws IOException;
+
+    /**
+     * 켜고 우분투가 답할 때까지 기다린다. 이미 켜져 있으면 바로 돌아온다.
+     *
+     * @param memMb    메모리 (MB). 0 이면 정해진 크기
+     * @param progress 바뀐 상태를 한 줄씩 들을 쪽
+     * @return 켜진 뒤의 상태 글
+     * @throws IOException 켜지 못함. 까닭은 {@code ShownFailure} 의 글
+     */
+    String start(int memMb, Consumer<String> progress) throws IOException;
+
+    /**
+     * 끄고 다 꺼질 때까지 기다린다. 이미 꺼져 있으면 바로 돌아온다.
+     *
+     * @param force    우분투에 묻지 않고 바로 끊을지
+     * @param progress 바뀐 상태를 한 줄씩 들을 쪽
+     * @return 꺼진 뒤의 상태 글
+     * @throws IOException 끄지 못함
+     */
+    String stop(boolean force, Consumer<String> progress) throws IOException;
+
+    /**
+     * 콘솔 기록의 끝.
+     *
+     * @param previous 바로 앞에 켰던 것인지
+     * @param lines    가장 많이 받을 줄 수
+     * @return 줄들. 없으면 빈 목록
+     * @throws IOException 읽지 못함
+     */
+    List<String> log(boolean previous, int lines) throws IOException;
+}

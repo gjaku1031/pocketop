@@ -1,0 +1,138 @@
+package io.github.gjaku1031.pocketop.vm;
+
+import io.github.gjaku1031.pocketop.R;
+import io.github.gjaku1031.pocketop.failure.ShownFailure;
+import io.github.gjaku1031.pocketop.log.LogRedact;
+import io.github.gjaku1031.pocketop.text.Texts;
+
+import java.io.IOException;
+import java.io.InterruptedIOException;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Consumer;
+import java.util.function.Predicate;
+import java.util.function.Supplier;
+
+/** {@link VmPort} 의 구현: 상태를 들으며 끝날 때까지 기다린다. 부를 때마다 묶었다 풀어 {@code :vm} 프로세스를 붙잡아 두지 않는다 */
+final class VmDesk implements VmPort {
+    /** 가상 머신에 닿는 길. 폰에서는 {@link VmClient} */
+    interface Remote {
+        void watch(VmClient.StatusListener l);
+
+        void start(int memMb);
+
+        void stop(boolean force) throws IOException;
+
+        void close();
+    }
+
+    /** {@code :vm} 프로세스가 뜨고 첫 상태가 오기까지 (ms) */
+    private static final long BIND_MS = 20_000;
+    /** 켜고 끄는 일의 한도는 {@link VmEngine.Times} 가 쥔다. 이것은 그것들이 다 지나고도 말이 없을 때다 (ms) */
+    private static final long LONGEST_MS = 400_000;
+
+    private final Supplier<Remote> remote;
+    private final VmLog log;
+
+    VmDesk(Supplier<Remote> remote, VmLog log) {
+        this.remote = remote;
+        this.log = log;
+    }
+
+    /** 한 번의 부름 동안 받은 상태들 */
+    private static final class Seen implements AutoCloseable {
+        final Remote remote;
+        private final List<VmStatus> queue = new ArrayList<>();
+
+        Seen(Remote remote) {
+            this.remote = remote;
+            remote.watch(s -> {
+                synchronized (queue) {
+                    queue.add(s);
+                    queue.notifyAll();
+                }
+            });
+        }
+
+        VmStatus until(Predicate<VmStatus> done, long ms, Consumer<String> progress) throws IOException {
+            long by = System.nanoTime() / 1_000_000 + ms;
+            VmClient.State said = null;
+            while (true) {
+                VmStatus s;
+                synchronized (queue) {
+                    while (queue.isEmpty()) {
+                        long left = by - System.nanoTime() / 1_000_000;
+                        if (left <= 0) throw new ShownFailure(() -> Texts.get(R.string.vm_no_reply));
+                        try {
+                            queue.wait(left);
+                        } catch (InterruptedException e) {
+                            Thread.currentThread().interrupt();
+                            throw new InterruptedIOException();
+                        }
+                    }
+                    s = queue.remove(0);
+                }
+                if (done.test(s)) return s;
+                if (s.live() && s.state() != said) progress.accept(name(s.state()));
+                said = s.state();
+            }
+        }
+
+        @Override public void close() { remote.close(); }
+    }
+
+    private static String name(VmClient.State s) {
+        return Texts.get(switch (s) {
+            case OFF -> R.string.vm_off;
+            case STARTING -> R.string.vm_starting;
+            case UP -> R.string.vm_on;
+            case STOPPING -> R.string.vm_stopping;
+            case DIED -> R.string.vm_died;
+        });
+    }
+
+    private static String text(VmStatus s) {
+        StringBuilder b = new StringBuilder(name(s.state()));
+        if (s.why() != null) b.append(": ").append(s.why().text());
+        if (s.memMb() > 0) {
+            b.append('\n').append(Texts.get(R.string.vm_memory, s.memMb())).append('\n').append(Texts.get(R.string.vm_cores, s.cpus()))
+                    .append('\n').append(Texts.get(s.network() ? R.string.vm_network_on : R.string.vm_network_off))
+                    .append('\n').append(Texts.get(s.answers() ? R.string.vm_answers : R.string.vm_silent));
+        }
+        return b.append('\n').append(Texts.get(R.string.vm_limit, s.limitMb())).toString();
+    }
+
+    @Override public String status() throws IOException {
+        try (Seen seen = new Seen(remote.get())) {
+            return text(seen.until(s -> true, BIND_MS, p -> { }));
+        }
+    }
+
+    @Override public String start(int memMb, Consumer<String> progress) throws IOException {
+        try (Seen seen = new Seen(remote.get())) {
+            VmStatus was = seen.until(s -> true, BIND_MS, progress);
+            if (was.state() == VmClient.State.UP) return text(was);
+            seen.remote.start(memMb);
+            // 켜는 중이던 것이면 그것을, 아니면 새로 켠 것을 기다린다
+            boolean joined = was.state() == VmClient.State.STARTING;
+            VmStatus end = seen.until(s -> (joined || s.run() != was.run()) && (s.state() == VmClient.State.UP || !s.live()), LONGEST_MS, progress);
+            if (end.state() != VmClient.State.UP) throw new ShownFailure(() -> Texts.get(R.string.vm_start_failed, end.why() == null ? name(end.state()) : end.why().text()));
+            return text(end);
+        }
+    }
+
+    @Override public String stop(boolean force, Consumer<String> progress) throws IOException {
+        try (Seen seen = new Seen(remote.get())) {
+            VmStatus was = seen.until(s -> true, BIND_MS, progress);
+            if (!was.live()) return text(was);
+            seen.remote.stop(force);
+            return text(seen.until(s -> !s.live(), LONGEST_MS, progress));
+        }
+    }
+
+    @Override public List<String> log(boolean previous, int lines) throws IOException {
+        List<String> out = new ArrayList<>();
+        for (String l : log.tail(previous, lines)) out.add(LogRedact.redact(l));
+        return out;
+    }
+}

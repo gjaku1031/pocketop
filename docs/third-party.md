@@ -84,6 +84,7 @@ D2Coding 과 Pretendard 는 글꼴 이름을 예약해 두었다(Reserved Font N
 | OpenSSL 3.5.10 (`.../moonlight-core/openssl/build.sh`) | 저장소에는 없다. 빌드할 때 [공식 릴리스](https://github.com/openssl/openssl/releases/tag/openssl-3.5.10)의 소스를 받아 sha256 을 확인하고 libcrypto 만 짓는다. 서명도 확인했다 (2026-12-12) | Apache-2.0 (`LICENSE.txt`) | 그대로 |
 | adb 37.0.1 (`tools/adb-build/build.sh`, avf 판만) | 저장소에는 없다. 지을 때 [nmeum/android-tools](https://github.com/nmeum/android-tools) `37.0.1` (AOSP `android-17.0.0_r2` 의 adb 와 BoringSSL `825a42ab`, {fmt} 12)와 Protocol Buffers 3.21.12, Brotli 1.2.0, LZ4 1.10.0, Zstandard 1.5.7 의 공식 소스를 받아 sha256 을 확인하고 한 파일로 짓는다. 우리 고침은 `patches/android-host.patch` 와 USB 를 뺀 `stubs.cpp` ([ADR-0086](adr/0086-adb-inside-the-app.md)) | Apache-2.0 (adb, BoringSSL. `licenses/Apache-2.0.txt`), BSD-3-Clause·BSD-2-Clause(AOSP 의 `libcutils/sockets.cpp` 와 xxHash 도)·MIT (`licenses/adb.txt`) | 고침 |
 | OkHttp 4.12.0, Okio 3.6.0, Kotlin 표준 라이브러리, AndroidX Annotation 1.9.1 | Maven | Apache-2.0 | 그대로 |
+| AndroidHiddenApiBypass 6.1 (avf 판만) | Maven `org.lsposed.hiddenapibypass:hiddenapibypass`, [LSPosed/AndroidHiddenApiBypass](https://github.com/LSPosed/AndroidHiddenApiBypass). 가상 머신의 숨은 API 를 부르게 한다 (`vm/AvfHypervisor.java`) | Apache-2.0 (`licenses/Apache-2.0.txt`) | 그대로 |
 | Bouncy Castle 1.87 | Maven | MIT 계열 (`licenses/bouncycastle.txt`) | 그대로 |
 | JCodec 0.2.5 | Maven | BSD-2-Clause (`licenses/jcodec.txt`) | 그대로 |
 | `android/gradle/wrapper/`, `gradlew*` | Gradle. 빌드 도구라 앱에 들어가지 않는다 | Apache-2.0 | 그대로 |

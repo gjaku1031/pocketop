@@ -1,0 +1,184 @@
+package io.github.gjaku1031.pocketop.vm;
+
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.app.Service;
+import android.content.Context;
+import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.content.pm.ServiceInfo;
+import android.os.Binder;
+import android.os.Handler;
+import android.os.IBinder;
+import android.os.Looper;
+import android.os.Parcel;
+import android.os.ParcelFileDescriptor;
+import android.os.RemoteCallbackList;
+import android.os.RemoteException;
+import android.util.Log;
+
+import io.github.gjaku1031.pocketop.BuildConfig;
+import io.github.gjaku1031.pocketop.R;
+import io.github.gjaku1031.pocketop.capability.Api;
+import io.github.gjaku1031.pocketop.text.Texts;
+
+import java.io.File;
+import java.io.IOException;
+
+/**
+ * 가상 머신을 쥔 프로세스({@code :vm})의 포그라운드 서비스. AVF 는 켠 프로세스가 죽으면 가상 머신도 끊으므로 다른 일을 두지 않는다.
+ * 켜라는 말은 {@code startForegroundService} 로 받아 켜져 있는 동안 남고, 나머지는 묶인 쪽이 Binder 로 부른다 ({@link VmWire}).
+ * 묶인 쪽이 모두 죽어도 가상 머신은 돈다.
+ */
+public final class VmService extends Service {
+    private static final String TAG = "PocketopVm";
+    private static final String CHANNEL = "pocketop-vm";
+    private static final int NOTICE = 0x7e40;
+    private static final String MEMORY = "memory";
+
+    private final Handler main = new Handler(Looper.getMainLooper());
+    private final RemoteCallbackList<Watcher> watchers = new RemoteCallbackList<>();
+    private VmEngine engine;
+    private int lastStart;
+    private boolean foreground;
+
+    /** 듣는 쪽 하나. {@link RemoteCallbackList} 가 죽은 것을 스스로 뺀다 */
+    private record Watcher(IBinder binder) implements android.os.IInterface {
+        @Override public IBinder asBinder() { return binder; }
+    }
+
+    /**
+     * 켜라고 한다. 이미 켜져 있으면 아무 일 없다.
+     *
+     * @param c     아무 Context
+     * @param memMb 메모리 (MB). 0 이면 정해진 크기
+     */
+    static void start(Context c, int memMb) { c.startForegroundService(new Intent(c, VmService.class).putExtra(MEMORY, memMb)); }
+
+    /**
+     * 가상 머신이 쓰는 폴더.
+     *
+     * @param c 아무 Context
+     * @return {@code files/vm}
+     */
+    static File dir(Context c) { return new File(c.getFilesDir(), "vm"); }
+
+    @Override public void onCreate() {
+        super.onCreate();
+        File dir = dir(this);
+        dir.mkdirs();
+        AvfHypervisor avf = new AvfHypervisor(getApplicationContext());
+        VmFiles files = new VmFiles(dir, name -> getAssets().open("vm/" + name), installed());
+        engine = new VmEngine(files, new VmLog(dir), new AndroidVmPhone(getApplicationContext(), avf), avf, new VmEngine.Times(),
+                BuildConfig.VERSION_NAME, () -> main.post(this::changed));
+        Log.i(TAG, "서비스 뜸: " + engine.status());
+    }
+
+    /** @return 깔린 앱의 이름표. 개발 중에는 판 번호가 같은 채로 내용이 바뀌므로 깐 때도 넣는다 */
+    private String installed() {
+        try {
+            return BuildConfig.VERSION_CODE + ":" + getPackageManager().getPackageInfo(getPackageName(), 0).lastUpdateTime;
+        } catch (PackageManager.NameNotFoundException e) { throw new IllegalStateException(e); }   // 저 자신이다
+    }
+
+    @Override public int onStartCommand(Intent intent, int flags, int startId) {
+        lastStart = startId;
+        getSystemService(NotificationManager.class)
+                .createNotificationChannel(new NotificationChannel(CHANNEL, Texts.get(R.string.vm_channel), NotificationManager.IMPORTANCE_LOW));
+        if (intent != null) engine.start(intent.getIntExtra(MEMORY, 0));
+        Notification n = notice(engine.status());
+        if (Api.android14()) startForeground(NOTICE, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);
+        else startForeground(NOTICE, n);
+        foreground = true;
+        // 죽은 뒤 안드로이드가 되살려도 켜지 않는다. 갑자기 꺼진 것을 다시 켤지는 여기서 정할 일이 아니다
+        return START_NOT_STICKY;
+    }
+
+    @Override public IBinder onBind(Intent intent) { return binder; }
+
+    /** 메인 스레드. 상태가 바뀔 때마다 */
+    private void changed() {
+        VmStatus s = engine.status();
+        Log.i(TAG, "상태: " + s);
+        for (int i = watchers.beginBroadcast() - 1; i >= 0; i--) tell(watchers.getBroadcastItem(i).binder(), s);
+        watchers.finishBroadcast();
+        if (!foreground) return;
+        if (s.live()) {
+            getSystemService(NotificationManager.class).notify(NOTICE, notice(s));
+            return;
+        }
+        foreground = false;
+        stopForeground(STOP_FOREGROUND_REMOVE);
+        stopSelf(lastStart);   // 그 사이 새로 켜라고 했으면 남는다
+    }
+
+    private static void tell(IBinder watcher, VmStatus s) {
+        Parcel p = Parcel.obtain();
+        try {
+            VmWire.write(p, s);
+            watcher.transact(VmWire.CHANGED, p, null, IBinder.FLAG_ONEWAY);
+        } catch (RemoteException e) {
+            Log.i(TAG, "듣던 쪽이 없어짐");
+        } finally {
+            p.recycle();
+        }
+    }
+
+    private Notification notice(VmStatus s) {
+        Intent open = getPackageManager().getLaunchIntentForPackage(getPackageName());
+        return new Notification.Builder(this, CHANNEL)
+                .setSmallIcon(android.R.drawable.ic_menu_manage)
+                .setContentTitle(Texts.get(switch (s.state()) {
+                    case UP -> R.string.vm_on;
+                    case STOPPING -> R.string.vm_stopping;
+                    default -> R.string.vm_starting;
+                }))
+                .setContentIntent(open == null ? null : PendingIntent.getActivity(this, 0, open, PendingIntent.FLAG_IMMUTABLE))
+                .setOnlyAlertOnce(true)
+                .setOngoing(true)
+                .build();
+    }
+
+    private final Binder binder = new Binder() {
+        @Override protected boolean onTransact(int code, Parcel data, Parcel reply, int flags) throws RemoteException {
+            switch (code) {
+                case VmWire.WATCH -> {
+                    IBinder w = data.readStrongBinder();
+                    watchers.register(new Watcher(w));
+                    tell(w, engine.status());
+                }
+                case VmWire.STOP -> engine.stop(data.readInt() != 0);
+                case VmWire.DIAL -> {
+                    int port = data.readInt();
+                    answer(reply, () -> engine.socket(port), true);
+                }
+                case VmWire.WINDOW -> {
+                    answer(reply, engine::window, false);
+                    reply.writeLong(engine.windowBytes());
+                }
+                default -> { return super.onTransact(code, data, reply, flags); }
+            }
+            return true;
+        }
+    };
+
+    /** fd 하나를 내는 일 */
+    private interface Opening {
+        ParcelFileDescriptor open() throws IOException;
+    }
+
+    /** 답은 안 된 까닭(로그용 원문, 됐으면 null)과 fd 다 */
+    private static void answer(Parcel reply, Opening o, boolean ours) {
+        ParcelFileDescriptor fd = null;
+        String failed = null;
+        try {
+            fd = o.open();
+        } catch (IOException | RuntimeException e) {
+            failed = String.valueOf(e.getMessage());
+        }
+        reply.writeString(failed);
+        reply.writeTypedObject(fd, ours ? android.os.Parcelable.PARCELABLE_WRITE_RETURN_VALUE : 0);   // 앞의 것이면 적고 나서 닫는다
+    }
+}
