@@ -1,0 +1,5 @@
+// Pocketop: 번역 목록은 받지 않는다 (apt update 가 받는 양이 4분의 1 준다)
+Acquire::Languages "none";
+// 저장소의 서버 하나가 답하지 않는 일이 잦다
+Acquire::Retries "3";
+Acquire::http::Timeout "30";

@@ -1,0 +1,30 @@
+# 로그인 화면 없이 Plasma. 앱이 화면을 이을 때 start, 데스크탑을 끌 때 stop 을 부른다.
+# logind 가 seat0 의 VT 1 에 세션을 열어 주어야 KWin 이 화면과 입력을 받는다.
+[Unit]
+Description=Pocketop: Plasma desktop
+ConditionPathExists=/var/lib/pocketop/desktop
+After=systemd-user-sessions.service systemd-logind.service pocketop-relay.service pocketop-zram.service
+Wants=systemd-logind.service pocketop-desktop-ready.service
+[Service]
+User=ubuntu
+PAMName=login
+WorkingDirectory=/home/ubuntu
+TTYPath=/dev/tty1
+TTYReset=yes
+TTYVHangup=yes
+StandardInput=tty-fail
+StandardOutput=journal
+StandardError=journal
+UtmpIdentifier=tty1
+UtmpMode=user
+EnvironmentFile=/run/pocketop/session.env
+ExecStartPre=+/run/pocketop/bin/pocketop-desktop prepare
+ExecStart=/usr/bin/startplasma-wayland
+# KWin 과 Plasma 는 이 서비스가 아니라 사용자의 systemd 아래에서 돈다
+ExecStop=+/run/pocketop/bin/pocketop-desktop stop
+ExecStopPost=+/run/pocketop/bin/pocketop-desktop stopped
+TimeoutStartSec=150
+# 앱은 끄라고 한 뒤 30초를 기다리고 전원을 끊는다. 그 안에 디스크까지 떼야 한다 (conf/ 의 한도도 같은 까닭)
+TimeoutStopSec=15
+Restart=on-failure
+RestartSec=2

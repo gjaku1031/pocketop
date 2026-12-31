@@ -1,0 +1,346 @@
+#!/bin/busybox sh
+# initrd 의 첫 프로그램. 디스크 둘을 살피고(빈 것이면 만들고), 우분투가 없으면 받아 깔고, 우리 것을 /run 에 놓은 뒤 systemd 로 넘어간다.
+#   /dev/vda  우분투 (이름표 pocketop-system)      /dev/vdb  /home (pocketop-home)
+# 폰의 전원은 어느 줄에서든 끊긴다. 그래서 끝난 걸음은 디스크에 다 적힌 뒤에 표시하고, 다음에 켜면 표시가 없는 걸음부터 다시 한다.
+# 앱에 알리는 사건(boot, install)과 까닭의 이름은 README.md 에 있다.
+/bin/busybox mkdir -p /proc /sys /dev /run /tmp /root
+/bin/busybox --install -s /bin
+export PATH=/usr/sbin:/bin HOME=/root     # busybox 에도 mke2fs 와 e2fsck 가 있다. 진짜가 앞이다
+mount -t proc proc /proc
+mount -t sysfs sysfs /sys
+mount -t devtmpfs -o mode=755,nosuid dev /dev
+mkdir -p /dev/pts /dev/shm
+mount -t devpts -o gid=5,mode=620,ptmxmode=666 devpts /dev/pts
+mount -t tmpfs -o mode=755,nosuid,nodev run /run
+
+S=/system                       # 우분투의 뿌리를 붙이는 자리
+W=$S/.pocketop                  # 받고 푸는 자리. 다 깔면 없앤다
+STATE=$S/var/lib/pocketop
+MB=1048576
+. /etc/pocketop/source
+
+mkdir -p /run/pocketop/events $S
+cp -R /payload/. /run/pocketop/
+relay=/run/pocketop/bin/pocketop-relay
+
+say() { echo "pocketop: $*" > /dev/console; }
+arg() { tr ' ' '\n' < /proc/cmdline | sed -n "s/^$1=//p" | tail -1; }
+
+# ---- 앱에 알리기 ----
+
+relay_pid=
+# 앱은 relay 가 답하지 않으면 5분 뒤에 끈다. 오래 걸리는 일이 있을 때만 여기서 띄운다: 보통 때는 systemd 가 띄운 것이 곧 답한다
+relay_on() {
+    [ -z "$relay_pid" ] || return 0
+    ip link set lo up
+    $relay 2> /dev/console &
+    relay_pid=$!
+    local i=0
+    while [ ! -S /run/pocketop/relay.sock ] && [ $i -lt 100 ]; do i=$((i + 1)); sleep 0.1; done
+}
+relay_off() { [ -z "$relay_pid" ] || { kill "$relay_pid"; wait "$relay_pid"; relay_pid=; }; }
+
+# tell <사건> <칸=값…>
+tell() { say "$@"; $relay event "$@" 2> /dev/null; }
+
+# 더 갈 수 없다. 앱이 까닭을 읽고 끌 때까지 켜져 있는다
+stuck() {
+    relay_on
+    tell "$@"
+    sync
+    while :; do sleep 3600; done
+}
+
+# ---- 디스크 ----
+
+disk_bytes() { blockdev --getsize64 "$1"; }
+
+# zeros <장치> <몇 MB 자리> : 그 1MB 가 모두 0 이면 0, 무엇이 있거나 읽지 못하면 1
+zeros() {
+    dd if="$1" of=/tmp/piece bs=$MB skip="$2" count=1 2> /dev/null || return 1
+    [ "$(stat -c %s /tmp/piece)" = $MB ] && cmp -s /tmp/piece /tmp/zero
+}
+
+# 빈 디스크인지. 앱이 막 만든 파일은 처음부터 끝까지 0 이다. 다 읽으면 오래 걸리므로 무엇이든 들었으면 반드시 차 있을 자리를 본다:
+# 처음 4MB, ext4 가 제 정보의 사본을 두는 자리(128MB 의 1, 3, 5, 7 의 거듭제곱 배), 고르게 고른 64곳, 끝.
+blank() {
+    local dev=$1 mb i at step
+    mb=$(($(disk_bytes "$dev") / MB))
+    [ "$mb" -ge 64 ] || return 1
+    dd if=/dev/zero of=/tmp/zero bs=$MB count=1 2> /dev/null
+    step=$((mb / 64))
+    for at in 0 1 2 3 128 384 640 896 1152 3200 3456 6272 10368 15488 16000 31104 $((mb - 2)) $((mb - 1)); do
+        [ "$at" -ge "$mb" ] || zeros "$dev" "$at" || return 1
+    done
+    i=1
+    while [ $i -lt 64 ]; do zeros "$dev" $((i * step)) || return 1; i=$((i + 1)); done
+}
+
+# 포맷하는 동안의 표시. 디스크의 마지막 4KB 에 적고, 파일 시스템은 그 앞의 1MB 를 남기고 만든다. 표시는 빈 것을 확인한 디스크에만 적고
+# 디스크를 처음 쓰기 전에 지우므로, 표시가 있는 디스크에는 사람의 것이 든 적이 없다.
+NOTE="pocketop: formatting"
+note() { dd if="$1" bs=4096 skip=$(($(disk_bytes "$1") / 4096 - 1)) count=1 2> /dev/null | tr -d '\0'; }
+write_note() {
+    { printf %s "$2"; dd if=/dev/zero bs=4096 count=1 2> /dev/null; } | dd of=/tmp/note bs=4096 count=1 iflag=fullblock 2> /dev/null
+    dd if=/tmp/note of="$1" bs=4096 seek=$(($(disk_bytes "$1") / 4096 - 1)) conv=notrunc,fsync 2> /dev/null &&
+        blockdev --flushbufs "$1" && [ "$(note "$1")" = "$2" ]
+}
+
+label() { e2label "$1" 2> /dev/null; }
+
+# format <장치> <이름표> [mke2fs 의 -E 에 더할 것]
+format() {
+    local dev=$1
+    say "formatting $dev as $2"
+    write_note "$dev" "$NOTE" &&
+        mke2fs -q -F -t ext4 -b 4096 -m 1 -L "$2" -J size=128 -E "lazy_itable_init=1,lazy_journal_init=1$3" \
+            "$dev" $((($(disk_bytes "$dev") - MB) / 4096)) > /tmp/mke2fs 2>&1 &&
+        sync && blockdev --flushbufs "$dev" && write_note "$dev" "" && return
+    stuck boot state=failed error=disk-write disk="$4" "detail=$(tail -1 /tmp/mke2fs)"
+}
+
+# 이름표가 맞는 파일 시스템인데 포맷하던 표시가 남아 있으면, 표시를 지우기 바로 앞에서 끊긴 것이다. 그때도 무엇이 들었으면 포맷하지 않는다
+holds_files() { debugfs -R 'ls -p /' "$1" 2> /dev/null | awk -F/ '$6 != "" && $6 != "." && $6 != ".." && $6 != "lost+found" { found = 1 } END { exit !found }'; }
+
+# ready <장치> <이름표> <이름> : 디스크를 붙일 수 있게 한다. 한 일을 $did 에 남긴다: new, clean, repaired
+# 포맷하는 것은 빈 디스크와, 빈 디스크를 포맷하다 끊긴 것뿐이다. 모르는 것이 든 디스크는 그대로 두고 앱에 말한다.
+ready() {
+    local dev=$1 want=$2 name=$3 i=0 have r
+    while [ ! -b "$dev" ] && [ $i -lt 100 ]; do i=$((i + 1)); sleep 0.1; done
+    [ -b "$dev" ] || stuck boot state=failed error=disk-missing disk="$name"
+    did=clean
+    if [ "$(note "$dev")" = "$NOTE" ]; then
+        if [ "$(label "$dev")" = "$want" ] && holds_files "$dev"; then
+            write_note "$dev" "" || stuck boot state=failed error=disk-write disk="$name"
+        else
+            format "$dev" "$want" "" "$name"
+            did=new
+        fi
+    elif [ -z "$(label "$dev")" ] && blank "$dev"; then
+        format "$dev" "$want" ,assume_storage_prezeroed=1 "$name"
+        did=new
+    fi
+    [ $did = new ] && return
+
+    # 갑자기 꺼진 디스크: 저널을 되감는다(-p, 바로 끝난다). 그것으로 안 되면 고친다. 고치면서 바꾼 것은 되돌릴 수 있게 우분투 쪽에 남긴다
+    e2fsck -p "$dev" > /tmp/fsck 2>&1; r=$?
+    if [ $r -gt 1 ]; then
+        say "e2fsck -p $dev = $r: $(tail -2 /tmp/fsck | tr '\n' ' ')"
+        relay_on
+        tell boot state=repairing disk="$name"
+        set --
+        if [ "$name" = home ]; then
+            mkdir -p $STATE
+            set -- -z "$STATE/home-before-repair-$(cat /proc/sys/kernel/random/boot_id).e2undo"
+        fi
+        e2fsck -y "$@" "$dev" > /tmp/fsck 2>&1; r=$?
+        did=repaired
+    elif [ $r = 1 ]; then
+        did=repaired
+    fi
+    have=$(label "$dev")
+    [ $r -le 1 ] && [ -n "$have" ] || stuck boot state=failed error=disk-unreadable disk="$name" "detail=e2fsck $r: $(tail -1 /tmp/fsck)"
+    [ "$have" = "$want" ] || stuck boot state=failed error=disk-unknown disk="$name" "detail=labelled $have"
+}
+
+mount_disk() { mount -t ext4 -o "noatime,errors=remount-ro$3" "$1" "$2" || stuck boot state=failed error=disk-unreadable disk="$4" "detail=$(dmesg | tail -1)"; }
+
+# ---- 우분투 받기 ----
+
+STEPS=7
+# step <번호> <이름> [칸=값…] : 하는 중. 번호와 이름은 pocketop-install 과 함께 쓴다
+step() {
+    now=$1 what=$2; shift 2
+    tell install state=running step="$now" of=$STEPS what="$what" download_mb="$DOWNLOAD_MB" disk_mb="$DISK_MB" "$@"
+}
+# again <까닭> <초> [자세히] : 잠시 뒤 스스로 다시 해 본다
+again() {
+    tell install state=retrying step="$now" of=$STEPS what="$what" download_mb="$DOWNLOAD_MB" disk_mb="$DISK_MB" error="$1" retry_s="$2" "detail=$3"
+    sleep "$2"
+}
+# 다시 해도 같을 일. 앱이 껐다 켜면 처음부터 다시 본다
+give_up() { stuck install state=failed step="$now" of=$STEPS what="$what" error="$1" "detail=$2"; }
+
+wait_clock() {
+    local i=0 min; min=$(date -d "$CLOCK_MIN 00:00:00" +%s)
+    step 1 clock
+    while [ "$(date +%s)" -lt "$min" ]; do
+        i=$((i + 1))
+        # 서명을 확인하지 않고 가는 길은 없다. 말해 두고, 늦게라도 오면 이어서 한다
+        [ $i != 60 ] || tell install state=failed step=1 of=$STEPS what=clock error=clock "detail=the app has not sent the time"
+        sleep 1
+    done
+}
+
+network() {
+    ip link set eth0 up 2> /dev/null
+    udhcpc -i eth0 -f -q -n -t 5 -T 2 -s /etc/pocketop/dhcp > /tmp/dhcp 2>&1
+}
+
+# get <주소> <파일> [크기] : 이어서 받는다. 0 받음, 1 네트워크, 2 그런 파일이 없음
+get() {
+    local pid size last=
+    [ -z "$3" ] || [ ! -f "$2" ] || [ "$(stat -c %s "$2")" -lt "$3" ] || return 0
+    wget -c -q -T 20 -O "$2" "$1" 2> /tmp/wget &
+    pid=$!
+    while kill -0 $pid 2> /dev/null; do
+        size=$(stat -c %s "$2" 2> /dev/null)
+        [ -z "$3" ] || [ "$size" = "$last" ] || step "$now" "$what" bytes="${size:-0}" total="$3"
+        last=$size
+        sleep 1
+    done
+    wait $pid && return 0
+    grep -q ' 404 ' /tmp/wget && return 2
+    return 1
+}
+
+# 정해 둔 파일이 저장소에서 없어졌거나 내용이 다르다: 우분투가 서명한 목록에서 지금 있는 것을 고른다
+pick_signed() {
+    local r f
+    for f in SHA256SUMS SHA256SUMS.gpg; do
+        rm -f "/tmp/$f"
+        get "$BASE_DIR/$f" "/tmp/$f"; r=$?
+        [ $r = 0 ] || return 1
+    done
+    gpgv --homedir /tmp --keyring /etc/pocketop/ubuntu.gpg --status-fd 3 /tmp/SHA256SUMS.gpg /tmp/SHA256SUMS 3> /tmp/gpg 2> /tmp/gpgv ||
+        give_up signature "SHA256SUMS: $(tail -1 /tmp/gpgv)"
+    grep -q "^\[GNUPG:\] VALIDSIG .*$BASE_SIGNER" /tmp/gpg || give_up signature "SHA256SUMS is signed by another key"
+    # shellcheck disable=SC2046  # 이름과 해시 두 낱말로 가른다
+    set -- $(sed -n -E "s/^([0-9a-f]{64}) [ *]($BASE_PATTERN)\$/\2 \1/p" /tmp/SHA256SUMS | sort -V | tail -1)
+    [ $# = 2 ] || give_up signature "no Ubuntu base in SHA256SUMS"
+    BASE_FILE=$1 BASE_SHA256=$2 BASE_SIZE=
+    printf 'BASE_FILE=%s\nBASE_SHA256=%s\nBASE_SIZE=\n' "$1" "$2" > $W/picked
+    say "using $1 from the signed list"
+}
+
+fetch_base() {
+    local wait=5 wrong=0 r file why had
+    mkdir -p $W
+    [ ! -s $W/picked ] || . $W/picked
+    step 2 ubuntu bytes=0 total="${BASE_SIZE:-0}"
+    while :; do
+        file=$W/$BASE_FILE
+        if ! network; then
+            why="no address from the phone"
+        else
+            get "$BASE_DIR/$BASE_FILE" "$file" "$BASE_SIZE"; r=$?
+            if [ $r = 0 ]; then
+                if echo "$BASE_SHA256  $file" | sha256sum -c -s; then base=$file; return; fi
+                rm -f "$file"
+                wrong=$((wrong + 1))
+                # 받다가 깨진 것이면 다시 받으면 된다. 서명된 목록에서 고른 것까지 다르면 믿을 것이 없다
+                [ $wrong -lt 3 ] || give_up signature "$BASE_FILE does not match its checksum"
+            fi
+            why=$(tail -1 /tmp/wget)
+            if [ $r = 2 ] || [ $wrong = 2 ]; then
+                had=$BASE_FILE$BASE_SHA256
+                pick_signed && [ "$BASE_FILE$BASE_SHA256" != "$had" ] && continue
+            fi
+        fi
+        again network $wait "$why"
+        [ $wait -ge 60 ] || wait=$((wait * 2))
+    done
+}
+
+# 옆에 풀고, 다 풀었으면 표시한 뒤 제자리로 옮긴다. 옮기다 끊기면 남은 것만 옮긴다
+unpack_base() {
+    step 3 unpack
+    if [ ! -e $W/unpacked ]; then
+        rm -rf $W/new
+        mkdir -p $W/new
+        tar -xzf "$base" -C $W/new 2> /tmp/tar || give_up disk-write "$(tail -1 /tmp/tar)"
+        sync
+        : > $W/unpacked
+        sync
+    fi
+    local e
+    for e in $W/new/* $W/new/.[!.]*; do
+        [ -e "$e" ] || [ -L "$e" ] || continue
+        mv "$e" $S/ || give_up disk-write "mv ${e##*/}"
+    done
+    sync
+    : > $W/base
+    sync
+    rm -rf "$base" $W/new $W/picked
+}
+
+# 이 initrd 의 파일(disk/)을 우분투에 놓는다. 사람이 고친 것은 우리 것이 바뀔 때까지 그대로 둔다
+place_files() {
+    local f
+    (cd /disk && find . -type f) | while read -r f; do
+        cmp -s "/disk/$f" "$STATE/placed/$f" && continue
+        mkdir -p "$S/${f%/*}" "$STATE/placed/${f%/*}"
+        cp -p "/disk/$f" "$S/$f.pocketop-new" && mv "$S/$f.pocketop-new" "$S/$f" && cp -p "/disk/$f" "$STATE/placed/$f"
+    done
+}
+
+# 켜는 데 필요한 꾸러미. systemd 가 아직 없으므로 chroot 안에서 깐다
+install_system() {
+    local d
+    while ! network; do step 4 system; again network 5 "no address from the phone"; done
+    # 우분투의 /etc/resolv.conf 는 처음부터 systemd-resolved 의 자리를 가리킨다. 그것이 뜨기 전에는 여기서 받은 이름 서버를 거기 둔다
+    mkdir -p /run/systemd/resolve
+    cp /etc/resolv.conf /run/systemd/resolve/stub-resolv.conf
+    ln -sfn ../run/systemd/resolve/stub-resolv.conf $S/etc/resolv.conf
+    for d in proc sys dev run; do mount --rbind /$d $S/$d; done
+    chroot $S /run/pocketop/bin/pocketop-install system || stuck_install=1
+    for d in run dev sys proc; do umount -l $S/$d; done
+    rm -rf /run/systemd
+    [ -z "$stuck_install" ] || stuck_as_told
+    sync
+}
+# 까닭은 pocketop-install 이 이미 알렸다
+stuck_as_told() { sync; while :; do sleep 3600; done; }
+
+# ---- 차례 ----
+
+# 커널 모듈: 화면은 앱의 창이 있을 때만 오른다. 카메라의 것은 쓸 때 넣는다
+insmod /run/pocketop/modules/pocketop_gpu.ko || say "no display module"
+
+ready /dev/vda pocketop-system system; system=$did
+# 까는 동안에는 늦게 자리 잡기(delalloc)를 끈다: 파일의 크기와 이름이 디스크에 적힐 때 내용도 이미 적혀 있다.
+# 켜 두면 전원이 끊긴 뒤 꾸러미의 장부에는 깔렸다고 적혔는데 파일은 빈 것이 생길 수 있다
+mount -t ext4 -o ro /dev/vda $S 2> /dev/null && { [ -e $STATE/desktop ] && slow= || slow=,nodelalloc; umount $S; }
+mount_disk /dev/vda $S "${slow=,nodelalloc}" system
+ready /dev/vdb pocketop-home home; home=$did
+
+if [ ! -e $STATE/system ]; then
+    relay_on
+    wait_clock
+    [ -e $W/base ] || { fetch_base; unpack_base; }
+fi
+mkdir -p $S/home $STATE
+mount_disk /dev/vdb $S/home "" home
+place_files
+[ -e $STATE/system ] || install_system
+rm -rf $W
+
+# 사람의 홈. 우분투만 다시 깔았으면 이미 있고, home.img 만 새것이면 여기서 만든다
+if [ ! -d $S/home/ubuntu ]; then
+    rm -rf $S/home/.ubuntu-new
+    cp -R $S/etc/skel $S/home/.ubuntu-new
+    chown -R 1000:1000 $S/home/.ubuntu-new
+    chmod 750 $S/home/.ubuntu-new
+    mv $S/home/.ubuntu-new $S/home/ubuntu
+fi
+
+# 폰의 시간대를 따른다. 앱이 준 글이라도 그대로 믿지 않는다
+tz=$(arg pocketop.tz)
+if echo "$tz" | grep -qE '^[A-Za-z0-9_+-]+(/[A-Za-z0-9_+-]+){0,2}$' && [ -f "$S/usr/share/zoneinfo/$tz" ]; then
+    ln -sfn "/usr/share/zoneinfo/$tz" $S/etc/localtime
+fi
+
+relay_off
+ip link set eth0 down 2> /dev/null
+ip addr flush dev eth0 2> /dev/null
+mkdir -p /run/systemd/system /run/systemd/user /run/systemd/network /run/udev/rules.d
+cp -R /units/. /run/systemd/system/
+cp -R /user-units/. /run/systemd/user/
+cp /network/* /run/systemd/network/
+cp -R /conf/. /run/systemd/
+cp /udev/* /run/udev/rules.d/
+# relay 는 뜰 때 이 폴더를 읽는다
+echo "{\"event\":\"boot\",\"state\":\"ok\",\"system\":\"$system\",\"home\":\"$home\"}" > /run/pocketop/events/boot
+for d in proc sys dev run; do mount --move /$d $S/$d; done
+[ -x $S/sbin/init ] || { mount -t devtmpfs dev /dev; mount -t proc proc /proc; stuck boot state=failed error=no-init; }
+exec switch_root $S /sbin/init

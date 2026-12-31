@@ -1,0 +1,446 @@
+#!/usr/bin/env python3
+"""빈 디스크에서 데스크탑까지. vm/system/test.sh 가 도커 안에서 부른다. 단계와 쓰는 법은 거기에 있다."""
+import gzip
+import hashlib
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import time
+
+import mirror
+from machine import MB, VM, Machine
+
+WORK = f"{VM}/build/test-system"
+DONE = f"{WORK}/done"           # full 이 다 깐 디스크. desktop 이 쓴다
+SYSTEM_GB, HOME_GB = 32, 64     # docs/avf/DESIGN.md "디스크"
+results = []
+net = None
+
+
+def check(name, ok, detail=""):
+    results.append(bool(ok))
+    print(f"{'PASS' if ok else 'FAIL'} {name}{' | ' + str(detail) if detail != '' else ''}", flush=True)
+    return ok
+
+
+def info(name, detail):
+    print(f"INFO {name} | {detail}", flush=True)
+
+
+# ---- 디스크와 initrd ----
+
+def blank(name, gb):
+    path = f"{WORK}/{name}"
+    if os.path.exists(path):
+        os.unlink(path)
+    with open(path, "wb") as f:
+        f.truncate(gb << 30)
+    return path
+
+
+def disks(name, system=SYSTEM_GB, home=HOME_GB):
+    return [blank(f"{name}-system.img", system), blank(f"{name}-home.img", home)]
+
+
+def stored_mb(path):
+    return os.stat(path).st_blocks * 512 // MB
+
+
+def digest(path):
+    """드문 파일의 든 곳만 읽어 해시를 낸다"""
+    h, size = hashlib.sha256(), os.path.getsize(path)
+    with open(path, "rb") as f:
+        at = 0
+        while at < size:
+            try:
+                at = os.lseek(f.fileno(), at, os.SEEK_DATA)
+            except OSError:
+                break
+            end = os.lseek(f.fileno(), at, os.SEEK_HOLE)
+            f.seek(at)
+            while at < end:
+                piece = f.read(min(MB, end - at))
+                if piece.strip(b"\0"):
+                    h.update(str(at).encode() + piece)
+                at += len(piece)
+    return h.hexdigest()
+
+
+def make_fs(path, label, files):
+    root = f"{WORK}/root"
+    shutil.rmtree(root, ignore_errors=True)
+    for name, text in files.items():
+        os.makedirs(os.path.dirname(f"{root}/{name}"), exist_ok=True)
+        with open(f"{root}/{name}", "w") as f:
+            f.write(text)
+    subprocess.run(["mke2fs", "-q", "-F", "-t", "ext4", "-b", "4096", "-L", label, "-d", root, path], check=True)
+
+
+def read_file(path, name):
+    return subprocess.run(["debugfs", "-R", f"cat {name}", path], capture_output=True, text=True).stdout
+
+
+def write_at(path, at, data):
+    with open(path, "r+b") as f:
+        f.seek(at)
+        f.write(data)
+
+
+def with_source(**change):
+    """SOURCE 의 값만 바꾼 initrd: 뒤에 이어 붙인 것이 앞의 파일을 덮는다"""
+    root, out = f"{WORK}/overlay", f"{WORK}/initrd-changed"
+    shutil.rmtree(root, ignore_errors=True)
+    os.makedirs(f"{root}/etc/pocketop")
+    text = open(f"{VM}/system/SOURCE").read()
+    for k, v in change.items():
+        text = re.sub(f"(?m)^{k}=.*$", f"{k}={v}", text)
+    with open(f"{root}/etc/pocketop/source", "w") as f:
+        f.write(text)
+    cpio = subprocess.run("find . | cpio -o -H newc --quiet --owner=0:0", shell=True, cwd=root, check=True, capture_output=True).stdout
+    with open(out, "wb") as f:
+        f.write(open(f"{VM}/system/out/initrd", "rb").read() + gzip.compress(cpio))
+    return out
+
+
+def boot(name, drives, **kw):
+    kw.setdefault("kernel_args", "pocketop.lang=ko_KR.UTF-8 pocketop.tz=Asia/Seoul")
+    return Machine(WORK, name, drives, **kw)
+
+
+def of(event, **want):
+    return lambda e: e["event"] == event and all(e.get(k) == v for k, v in want.items())
+
+
+def settled(e):
+    """디스크를 다 살펴 다음 걸음으로 갔거나, 못 간다고 말했다"""
+    return e["event"] == "install" or e["event"] == "boot" and e["state"] in ("ok", "failed")
+
+
+# ---- 단계 ----
+
+def stage_disks():
+    """포맷하는 것은 빈 디스크뿐이다. 시계를 주지 않아 모두 우분투를 받기 전에 멈춘다"""
+    def look(name, drives, **kw):
+        vm = boot(name, drives, clock=False, **kw)
+        e = vm.wait(settled, 240) or {}
+        time.sleep(1)
+        text = vm.text()
+        vm.cut()
+        return e, re.findall(r"formatting (/dev/vd.)", text), text
+
+    d = disks("blank")
+    e, made, text = look("blank", d)
+    check("disks/blank", e.get("what") == "clock" and made == ["/dev/vda", "/dev/vdb"], (e, made))
+    info("disks/blank", f"막 만든 디스크가 폰에서 차지하는 자리: {[stored_mb(p) for p in d]}MB")
+    e, made, text = look("again", d)
+    check("disks/made-once", e.get("what") == "clock" and not made, (e, made))
+
+    # 포맷하는 가운데에 전원이 끊긴다
+    for target, name in (("/dev/vda", "system"), ("/dev/vdb", "home")):
+        for delay in (0, 0.3, 1.0):
+            d = disks("cut")
+            vm = boot("cut", d, clock=False)
+            vm.printed(f"formatting {target}", 240)
+            time.sleep(delay)
+            vm.cut()
+            e, made, text = look("cut-again", d)
+            check(f"disks/cut-while-formatting-{name}-{delay}", e.get("what") == "clock", (e, made))
+
+    system = disks("kept")[0]
+    make_fs(system, "pocketop-system", {"etc/x": "system"})
+    home = blank("home.img", 4)
+
+    def untouched(name, want, drives=None, same=True, **kw):
+        before = digest(home)
+        e, made, text = look(name, drives or [system, home], **kw)
+        ok = e.get("event") == "boot" and e.get("error") == want and "/dev/vdb" not in made and (not same or digest(home) == before)
+        check(f"disks/{name}", ok, e)
+
+    write_at(home, 5 * MB, b"photos" * 1000)
+    untouched("home-holds-something-unknown", "disk-unreadable")
+    home = blank("home.img", 4)
+    make_fs(home, "photos", {"ubuntu/a": "mine"})
+    untouched("home-of-someone-else", "disk-unknown")
+    home = blank("home.img", 4)
+    make_fs(home, "pocketop-home", {"ubuntu/a": "mine"})
+    untouched("disks-swapped", "disk-unknown", [home, system])
+    untouched("no-home-disk", "disk-missing", [system])
+    # 읽을 때마다 오류가 나는 디스크. 빈 것으로 보면 안 된다
+    with open(f"{WORK}/errors", "w") as f:
+        f.write('[inject-error]\nevent = "read_aio"\nerrno = "5"\n')
+    before = digest(home)
+    e, made, text = look("home-cannot-be-read", [system, f"blkdebug:{WORK}/errors:{home}"])
+    check("disks/home-cannot-be-read", e.get("error") == "disk-unreadable" and "/dev/vdb" not in made and digest(home) == before, e)
+
+    # 앞 1MB 를 잃은 홈: 사본으로 고치고, 사람의 파일이 남는다
+    write_at(home, 0, bytes(MB))
+    e, made, text = look("home-lost-its-head", [system, home])
+    check("disks/home-lost-its-head", "/dev/vdb" not in made and read_file(home, "/ubuntu/a") == "mine", (e, made))
+    kept = subprocess.run(["debugfs", "-R", "ls -p /var/lib/pocketop", system], capture_output=True, text=True).stdout
+    check("disks/repair-can-be-undone", "home-before-repair-" in kept, kept)
+    # 표시가 남았지만 무엇이 든 홈
+    write_at(home, os.path.getsize(home) - 4096, b"pocketop: formatting")
+    e, made, text = look("home-noted-but-used", [system, home])
+    check("disks/home-noted-but-used", "/dev/vdb" not in made and read_file(home, "/ubuntu/a") == "mine", (e, made))
+
+
+def stage_source():
+    """처음 받는 우분투를 믿는 두 길과, 믿지 않는 때"""
+    listed = "SHA256SUMS"
+    base = re.search(r"(?m)^BASE_FILE=(.*)$", open(f"{VM}/system/SOURCE").read())[1]
+    failed = of("install", state="failed")
+
+    vm = boot("no-clock", disks("source"), clock=False)
+    e = vm.wait(failed, 400) or {}
+    check("source/no-clock", e.get("error") == "clock" and base not in str(net.asked), e)
+    vm.clock = True
+    vm.ask(do="time", ms=int(time.time() * 1000))
+    e = vm.wait(of("install", what="unpack"), 600)
+    check("source/clock-came-late", e and any(a.endswith(base) for a in net.asked) and not any(a.endswith(listed) for a in net.asked), e)
+    vm.cut()
+
+    # 박아 둔 파일이 저장소에서 사라졌다: 우분투가 서명한 목록에서 고른다
+    old = "ubuntu-base-26.04.0-base-arm64.tar.gz"
+    vm = boot("newer", disks("source"), initrd=with_source(BASE_FILE=old, BASE_SHA256="0" * 64))
+    e = vm.wait(lambda e: failed(e) or of("install", what="unpack")(e), 600) or {}
+    used = re.search(r"using (\S+) from the signed list", vm.text())
+    check("source/newer-from-the-signed-list", e.get("what") == "unpack" and used and used[1] == base, (e, used and used[0]))
+    vm.cut()
+
+    def refused(name, faults, want, **kw):
+        net.faults = faults
+        vm = boot(name, disks("source"), **kw)
+        e = vm.wait(lambda e: failed(e) or of("install", what="unpack")(e), 900) or {}
+        vm.cut()
+        net.faults = {}
+        check(f"source/{name}", e.get("state") == "failed" and e.get("error") == want, e)
+
+    refused("list-was-changed", {listed: "corrupt"}, "signature", initrd=with_source(BASE_FILE=old))
+    refused("list-signed-by-another-key", {}, "signature", initrd=with_source(BASE_FILE=old, BASE_SIGNER="0" * 40))
+    refused("base-was-changed", {".tar.gz": "corrupt"}, "signature")
+
+    net.faults = {".tar.gz": 404}
+    net.asked.clear()
+    vm = boot("base-is-gone", disks("source"))
+    e = vm.wait(of("install", state="retrying"), 400) or {}
+    time.sleep(20)
+    check("source/base-is-gone", e.get("error") == "network" and e.get("retry_s") and len(net.asked) < 20, (e, len(net.asked)))
+    net.faults = {}
+    e = vm.wait(of("install", what="unpack"), 400)
+    check("source/base-came-back", e, e)
+    vm.cut()
+
+
+def at(what, percent=None, share=None, after=0):
+    """install 의 그 걸음에서 그만큼 갔을 때"""
+    def when(e):
+        if e["event"] != "install" or e.get("what") != what or e["state"] != "running":
+            return False
+        if share is not None:
+            return e.get("total") and e.get("bytes", 0) >= e["total"] * share
+        return percent is None or e.get("percent", -1) >= percent
+    when.label = f"{what} {percent if percent is not None else share or ''}+{after}s"
+    when.after = after
+    return when
+
+
+SYSTEM_CUTS = [at("ubuntu", share=0.3), at("unpack", after=2), at("unpack", after=8), at("system", percent=40),
+               at("system-setup", percent=15), at("system-setup", percent=60), at("system-setup", percent=90, after=3)]
+DESKTOP_CUTS = [at("desktop", percent=30), at("desktop", percent=95), at("desktop-setup", percent=5), at("desktop-setup", percent=25),
+                at("desktop-setup", percent=45), at("desktop-setup", percent=60), at("desktop-setup", percent=75),
+                at("desktop-setup", percent=88), at("desktop-setup", percent=97), at("desktop-check")]
+
+
+def install(name, drives, cuts, until, limit):
+    """cuts 마다 전원을 끊으며 until 까지 간다. 끊긴 뒤마다 다시 켜서 잇는다. 마지막 가상 머신은 켜진 채로 준다"""
+    for i, cut in enumerate(cuts):
+        vm = boot(f"{name}-{i}", drives)
+        e = vm.wait(lambda e: cut(e) or until(e) or e["state"] == "failed", limit)
+        if not e or not cut(e):
+            check(f"{name}/reach {cut.label}", False, (e, vm.last))
+            if e and until(e):
+                return vm
+            vm.cut()
+            continue
+        time.sleep(cut.after)
+        vm.cut()
+        info(f"{name}/cut", f"{cut.label}: {vm.last['install']}")
+    vm = boot(f"{name}-end", drives)
+    e = vm.wait(lambda e: until(e) or e["state"] == "failed", limit)
+    check(f"{name}/finished", e and until(e), e or vm.last or vm.text()[-2000:])
+    return vm
+
+
+def whole(vm, stage):
+    """깔린 것이 온전한지 게스트 안에서 처음부터 센다. 설치 스크립트의 셈을 쓰지 않는다"""
+    code, out = vm.sh("dpkg --audit; dpkg-query -W -f='${db:Status-Status} ${Package}\\n' | grep -v '^installed ' | grep -v '^config-files '")
+    check(f"{stage}/no-half-installed-packages", out == "", out[:500])
+    names = [n for n in re.sub("#.*", "", open(f"{VM}/system/packages/{stage}.list").read()).split()]
+    code, out = vm.sh(f"for p in {' '.join(names)}; do dpkg-query -W -f='${{db:Status-Status}}' $p | grep -qx installed || echo $p; done")
+    check(f"{stage}/all-listed-packages", out == "", out[:500])
+    # 깔린 모든 파일의 md5. 일부러 뺀 자리와 설정 파일 말고는 하나도 달라서는 안 된다
+    code, out = vm.sh("dpkg --verify | awk '$2 != \"c\"' | grep -vE '/usr/share/(man|doc|info|lintian|locale|vulkan/icd\\.d)/|/libvulkan_[^/]*$'", timeout=3600)
+    check(f"{stage}/files-match-the-packages", out == "", out[:500])
+    code, out = vm.sh("find /etc /usr /var/lib/dpkg -xdev -type f -size 0 -newer /etc/hostname -printf '%p\\n' | head -40")
+    info(f"{stage}/empty-files", out.replace("\n", " "))
+
+
+def system_ok(vm):
+    whole(vm, "system")
+    code, out = vm.sh("id; echo $HOME; pwd; sudo -n id -u; ls -ld $HOME; ls -A $HOME; locale; date +%Z", user="ubuntu")
+    want = ["uid=1000(ubuntu)", "/home/ubuntu", "\n0\n", ".bashrc", "LANG=ko_KR.UTF-8", "KST"]
+    check("system/user", all(w in out for w in want) and "Cannot" not in out, out)
+    code, out = vm.sh("findmnt -no SOURCE,OPTIONS / /home; findmnt -no SOURCE,OPTIONS /home; awk -F: '$2 !~ /^[!*]/' /etc/shadow; cat /etc/machine-id")
+    check("system/disks", "/dev/vda" in out and "/dev/vdb" in out and re.search(r"(?m)^[0-9a-f]{32}$", out), out)
+    code, out = vm.sh("systemctl is-system-running --wait; systemctl --failed --no-legend --plain; resolvectl query archive.ubuntu.com | head -1", timeout=900)
+    check("system/running", "running" in out.split()[0] and "192.0.2.2" in out, out)
+    code, out = vm.sh("cat /proc/swaps; ss -lnt 2>/dev/null || cat /proc/net/tcp")
+    check("system/zram", "zram0" in out, out)
+
+
+def stage_system():
+    """우분투의 뼈대까지: 끊기며 깔고, 켜지고, 터미널로 쓸 수 있고, 30초 안에 꺼진다"""
+    d, start = disks("system"), time.time()
+    begun = lambda e: e["event"] == "install" and e.get("what", "").startswith("desktop")
+    cuts = SYSTEM_CUTS if not os.environ.get("FEW_CUTS") else SYSTEM_CUTS[1::2]
+    vm = install("system", d, cuts, begun, 1800)
+    info("system/time", f"{time.time() - start:.0f}초(에뮬레이션), 디스크 {[stored_mb(p) for p in d]}MB")
+    system_ok(vm)
+    took = vm.power_off()
+    check("system/power-off", took is not None, f"{took}초")
+
+
+def stage_full():
+    """데스크탑까지. CUTS=0 이면 끊지 않는다: 걸린 시간과 받은 양을 재는 것은 그쪽이다"""
+    plain = os.environ.get("CUTS") == "0"
+    d, start = disks("full"), time.time()
+    done = of("install", state="done")
+    net.sent = 0
+    vm = install("full", d, [] if plain else SYSTEM_CUTS[1::3] + DESKTOP_CUTS, done, 4 * 3600)
+    info("full/time", f"{time.time() - start:.0f}초(에뮬레이션)")
+    info("full/received", f"{net.sent / 1e6:.0f}MB")
+    if plain:
+        seen = {}
+        for e in vm.events:
+            if e["event"] == "install":
+                seen.setdefault(e["what"], e["at"])
+        info("full/steps", {k: round(v) for k, v in seen.items()})
+        source = dict(re.findall(r"(?m)^(\w+)=(\d+)$", open(f"{VM}/system/SOURCE").read()))
+        check("full/said-download", net.sent / 1e6 <= int(source["DOWNLOAD_MB"]) <= net.sent / 1e6 * 1.3, (net.sent / 1e6, source["DOWNLOAD_MB"]))
+        check("full/said-disk", stored_mb(d[0]) <= int(source["DISK_MB"]), (stored_mb(d[0]), source["DISK_MB"]))
+    whole(vm, "desktop")
+    system_ok(vm)
+    code, out = vm.sh("cat /var/lib/pocketop/desktop; ls /var/lib/pocketop; ls /var/cache/apt/archives | wc -l; df -m / /home; systemctl status fstrim.timer | head -5; fstrim -v --listed-in /etc/fstab:/proc/self/mountinfo")
+    info("full/state", out)
+    # 다 깐 뒤에는 다시 받지 않는다
+    vm.power_off()
+    net.asked.clear()
+    vm = boot("full-second", d)
+    start = time.time()
+    e = vm.wait(done, 900)
+    check("full/second-boot-has-nothing-to-do", e and not net.asked, (e, net.asked[:5]))
+    e = vm.last.get("boot")
+    check("full/second-boot-disks", e == dict(e, state="ok", system="clean", home="clean"), e)
+    took = vm.power_off()
+    check("full/power-off", took is not None, f"{took}초")
+    info("full/disks", f"{[stored_mb(p) for p in d]}MB")
+    os.makedirs(DONE, exist_ok=True)
+    for path, name in zip(d, ("system.img", "home.img")):
+        os.replace(path, f"{DONE}/{name}")
+
+
+KDE = "ps -eo user:12,comm --no-headers | awk '$1 == \"ubuntu\"' | sort | uniq -c"
+
+
+def used_mb(vm):
+    vm.sh("sync; echo 3 > /proc/sys/vm/drop_caches; sleep 2")
+    return int(vm.sh("awk '/MemTotal/ { t = $2 } /MemAvailable/ { print int((t - $2) / 1024) }' /proc/meminfo; ")[1])
+
+
+def stage_desktop():
+    """full 이 남긴 디스크로 데스크탑을 켜고, 끄고, 전원을 끊는다. 디스크의 사본에서 한다"""
+    d = [f"{WORK}/desktop-{n}" for n in ("system.img", "home.img")]
+    for path, name in zip(d, ("system.img", "home.img")):
+        subprocess.run(["cp", "--sparse=always", f"{DONE}/{name}", path], check=True)
+    # lavapipe 는 CPU 장치라 Zink 이 거절한다. 이 변수는 그 검사만 푼다. 폰에서는 필요 없다 (vm/venus/test/guest-init.sh)
+    session = "mkdir -p /run/systemd/system/pocketop-desktop.service.d; printf '[Service]\\nEnvironment=D3D_ALWAYS_SOFTWARE=1\\n' > /run/systemd/system/pocketop-desktop.service.d/test.conf; systemctl daemon-reload"
+    up = of("desktop", state="up")
+
+    def start(vm, label):
+        vm.events.clear()
+        check(f"desktop/{label}-start", vm.sh("systemctl start --no-block pocketop-desktop.service")[0] == 0)
+        e = vm.wait(up, 3000)
+        if not check(f"desktop/{label}-up", e, e or vm.sh("journalctl -b --no-pager | tail -60")[1]):
+            return False
+        time.sleep(60)
+        return True
+
+    vm = boot("desktop", d, screen="1280x800@60")
+    vm.wait(of("install", state="done"), 900)
+    vm.sh(session)
+    before = used_mb(vm)
+    if start(vm, "first"):
+        info("desktop/memory", f"켜기 전 {before}MB, 켠 뒤 {used_mb(vm)}MB, 게스트의 RAM {vm.sh('free -m')[1]}")
+        code, out = vm.sh(KDE)
+        info("desktop/processes", re.sub(r"\s+", " ", out))
+        code, out = vm.sh("for p in $(pgrep -x kwin_wayland); do grep -oE '[^/ ]*libvulkan_[^ ]*' /proc/$p/maps | sort -u; done")
+        check("desktop/kwin-uses-our-driver", out.split() == ["libvulkan_virtio.so"], out)
+        # 울타리 설정: KWin 에만 걸리고, 어느 프로그램의 환경에도 없다
+        code, out = vm.sh("grep -lz '^venus_implicit_fencing=' /proc/[0-9]*/environ 2>/dev/null; echo end")
+        check("desktop/fencing-is-in-no-environment", out == "end", out)
+        ask = ("cp /run/pocketop/bin/probe /tmp/kwin_wayland; cp /run/pocketop/bin/probe /tmp/other; chmod 755 /tmp/kwin_wayland /tmp/other;")
+        info("desktop/dconf", vm.sh("cat /usr/share/drirc.d/10-pocketop.conf | grep -c kwin_wayland")[1])
+        vm.sh("systemd-run --user --machine=ubuntu@ konsole || true")
+        began = time.time()
+        code, out = vm.sh("time systemctl stop pocketop-desktop.service")
+        check("desktop/stop", code == 0 and time.time() - began < 60, out)
+        time.sleep(5)
+        code, out = vm.sh(KDE)
+        check("desktop/stop-leaves-nothing", out == "", out)
+        after = used_mb(vm)
+        check("desktop/stop-gives-memory-back", after < before + 60, f"{before}MB → {after}MB")
+        check("desktop/off-is-told", vm.last["desktop"]["state"] == "off", vm.last["desktop"])
+    if start(vm, "again"):
+        # 데스크탑이 켜진 채 앱이 끄라고 한다
+        vm.sh("echo kept > ~/kept; sync -f ~/kept", user="ubuntu")
+        took = vm.power_off(60)
+        check("desktop/power-off-while-up", took is not None and took < 30 * float(os.environ.get("SLOW", 1)), f"{took}초")
+    else:
+        vm.cut()
+    # 데스크탑이 켜진 채 전원이 끊긴다
+    vm = boot("desktop-cut", d, screen="1280x800@60")
+    vm.wait(of("install", state="done"), 900)
+    check("desktop/clean-after-power-off", vm.last.get("boot", {}).get("home") == "clean", vm.last.get("boot"))
+    vm.sh(session)
+    if start(vm, "before-cut"):
+        vm.sh("echo precious > ~/fsynced; sync -f ~/fsynced; (while :; do dd if=/dev/urandom of=~/busy bs=1M count=20; done) > /dev/null 2>&1 & sleep 5", user="ubuntu")
+    vm.cut()
+    vm = boot("desktop-after-cut", d, screen="1280x800@60")
+    vm.wait(of("install", state="done"), 900)
+    info("desktop/after-cut", vm.last.get("boot"))
+    check("desktop/file-survives-the-cut", vm.sh("cat ~/fsynced ~/kept", user="ubuntu")[1] == "precious\nkept")
+    vm.sh(session)
+    start(vm, "after-cut")
+    vm.power_off(60)
+
+
+def main():
+    global net
+    stages = sys.argv[1:] or ["disks", "source", "system"]
+    os.makedirs(WORK, exist_ok=True)
+    upstream = {h: a.split(",") for h, _, a in (x.partition("=") for x in os.environ["UPSTREAM"].split())}
+    net = mirror.Mirror("/cache", "192.0.2.2", upstream)
+    for s in stages:
+        print(f"==== {s}", flush=True)
+        began = time.time()
+        globals()[f"stage_{s}"]()
+        info(f"{s}/took", f"{time.time() - began:.0f}초")
+    bad = results.count(False)
+    print(f"{'SYSTEM PASS' if not bad else 'SYSTEM FAIL'} {len(results) - bad}/{len(results)}")
+    sys.exit(bad > 0)
+
+
+main()

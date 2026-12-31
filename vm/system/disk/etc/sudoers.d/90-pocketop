@@ -1,0 +1,2 @@
+# Pocketop: ubuntu 의 암호는 잠겨 있다. 이 가상 머신에 들어올 수 있는 것은 폰의 앱뿐이다
+ubuntu ALL=(ALL) NOPASSWD: ALL

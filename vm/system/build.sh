@@ -1,0 +1,58 @@
+#!/bin/bash
+# 가상 머신의 initrd 를 짓는다: 디스크를 살피고 우분투를 까는 것, 커널 모듈, Venus 드라이버, relay, 우리 유닛과 설정.
+#   vm/system/build.sh                 → vm/system/out/initrd (몇 초)
+# 먼저: vm/kit.sh build (모듈과 드라이버). 필요한 것: docker, Go (PATH 나 GO=<go 의 경로>, vm/relay/build.sh 가 쓴다)
+# 뒤 카드가 세션에 더하는 것은 vm/session/<기능>/ 에 이 폴더와 같은 이름으로 둔다: payload, units, user-units, disk, udev, packages/desktop.list
+set -euo pipefail
+# shellcheck source=vm/common.sh
+. "$(dirname -- "${BASH_SOURCE[0]}")/../common.sh"
+here=$vm/system
+if [ -z "${POCKETOP_IN_DOCKER:-}" ]; then
+    [ -f "$vm/out/guest/pocketop_gpu.ko" ] || die "vm/out/guest 가 없다. vm/kit.sh build 를 먼저 돌린다"
+    "$vm/relay/build.sh" arm64
+    in_docker build -- system/build.sh
+    exit
+fi
+
+root=$(mktemp -d); trap 'rm -rf "$root"' EXIT
+mkdir -p "$root"/{bin,usr/bin,usr/sbin,etc/pocketop,payload/{mesa,modules,packages},units,user-units,network,udev,disk,conf}
+
+# 켜질 때 쓰는 도구. busybox 는 정적이고 나머지는 기대는 라이브러리와 함께 담는다
+cp /usr/bin/busybox "$root/bin/"
+tools=(/usr/bin/gpgv /usr/sbin/{e2fsck,mke2fs,e2label,debugfs})
+cp "${tools[@]}" "$root/usr/sbin/"
+ldd "${tools[@]}" | grep -oE '/[^ ]+\.so[^ ]*' | sort -u | while read -r so; do install -D "$so" "$root$so"; done
+cp /etc/mke2fs.conf "$root/etc/"
+cp /usr/share/keyrings/ubuntu-archive-keyring.gpg "$root/etc/pocketop/ubuntu.gpg"
+install -m 755 "$here/init" "$root/init"
+install -m 755 "$here/dhcp" "$root/etc/pocketop/dhcp"
+cp "$here/SOURCE" "$root/etc/pocketop/source"
+printf 'root:x:0:0:root:/root:/bin/sh\n' > "$root/etc/passwd"
+printf 'root:x:0:\n' > "$root/etc/group"
+
+# /run/pocketop 이 될 것
+cp "$here/SOURCE" "$root/payload/source"
+cp "$vm/out/guest/mesa/libvulkan_virtio.so" "$root/payload/mesa/"
+cp "$vm"/out/guest/*.ko "$root/payload/modules/"
+cp "$here"/packages/*.list "$root/payload/packages/"
+install -D -m 755 "$vm/relay/out/arm64/pocketop-relay" "$root/payload/bin/pocketop-relay"
+for from in "$here" "$vm"/session/*/; do
+    for part in payload units user-units disk udev network conf; do
+        [ ! -d "$from/$part" ] || cp -R "$from/$part/." "$root/$part/"
+    done
+    [ "$from" = "$here" ] || [ ! -f "$from/packages/desktop.list" ] || cat "$from/packages/desktop.list" >> "$root/payload/packages/desktop.list"
+done
+
+wants() { mkdir -p "$root/units/$1.wants"; local u; for u in "${@:2}"; do ln -s "$u" "$root/units/$1.wants/${u##*/}"; done; }
+wants sysinit.target ../pocketop-relay.service ../pocketop-zram.service
+wants multi-user.target ../pocketop-install.service /usr/lib/systemd/system/systemd-{networkd,resolved}.service
+ln -s /usr/lib/systemd/system/multi-user.target "$root/units/default.target"
+# 로그인 창은 앱의 터미널이 대신하고, 우분투를 언제 올릴지는 사람이 정한다
+for u in getty@.service serial-getty@.service console-getty.service systemd-networkd-wait-online.service systemd-firstboot.service \
+    apt-daily.timer apt-daily-upgrade.timer motd-news.timer e2scrub_all.timer dpkg-db-backup.timer; do ln -s /dev/null "$root/units/$u"; done
+
+chmod -R u+rwX,go+rX,go-w "$root"
+chmod 440 "$root"/disk/etc/sudoers.d/*
+mkdir -p "$here/out"
+pack "$root" > "$here/out/initrd.part" && mv "$here/out/initrd.part" "$here/out/initrd"
+ls -l "$here/out/initrd"

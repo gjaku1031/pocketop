@@ -1,0 +1,9 @@
+[Unit]
+Description=Pocketop: tell the app when the desktop is up
+After=pocketop-desktop.service
+BindsTo=pocketop-desktop.service
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+TimeoutStartSec=infinity
+ExecStart=/run/pocketop/bin/pocketop-desktop ready

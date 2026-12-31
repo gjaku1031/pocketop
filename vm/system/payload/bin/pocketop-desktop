@@ -1,0 +1,38 @@
+#!/bin/bash
+# 데스크탑을 켜고 끄는 데 드는 일. pocketop-desktop.service 가 root 로 부른다.
+#   prepare   화면이 이어질 때까지 기다린다
+#   ready     KWin 이 그리고 plasmashell 이 뜨면 앱에 알린다
+#   stop      사용자의 systemd 아래에서 도는 KWin, Plasma, 거기서 연 프로그램까지 끝낸다. 안 그러면 메모리가 돌아오지 않는다
+#   stopped   앱에 알린다
+set -u
+user=ubuntu uid=1000
+tell() { echo "desktop $*"; /run/pocketop/bin/pocketop-relay event desktop "$@" || true; }
+flips() { sed -n 's/.*\bflips=\([0-9]*\).*/\1/p' /sys/devices/platform/pocketop-gpu/stats 2> /dev/null | head -1; }
+shell_up() {
+    setpriv --reuid=$uid --regid=$uid --init-groups env XDG_RUNTIME_DIR=/run/user/$uid DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$uid/bus \
+        busctl --user --no-pager status org.kde.plasmashell > /dev/null 2>&1
+}
+
+case ${1:-} in
+    prepare)
+        tell state=starting
+        for _ in $(seq 600); do
+            grep -qx connected /sys/class/drm/card*-*/status 2> /dev/null && exit 0
+            sleep 0.2
+        done
+        echo "no screen from the app"
+        exit 1 ;;
+    ready)
+        before=$(flips)
+        until pgrep -u $user -x kwin_wayland > /dev/null && [ "$(flips)" -gt "${before:-0}" ] && shell_up; do sleep 0.5; done
+        tell state=up up_ms="$(awk '{ print int($1 * 1000) }' /proc/uptime)" ;;
+    stop)
+        tell state=stopping
+        session=$(tr '\0' '\n' < "/proc/${MAINPID:-0}/environ" 2> /dev/null | sed -n 's/^XDG_SESSION_ID=//p')
+        systemctl stop user@$uid.service
+        # startplasma 가 바로 띄운 것은 세션의 scope 에 남는다
+        [ -z "$session" ] || loginctl terminate-session "$session" 2> /dev/null
+        exit 0 ;;
+    stopped) tell state=off ;;
+    *) sed -n '3,7p' "$0"; exit 2 ;;
+esac

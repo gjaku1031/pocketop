@@ -1,0 +1,186 @@
+#!/bin/bash
+# 우분투에 꾸러미를 깐다. initrd 가 chroot 안에서 system 을, 켜진 우분투의 pocketop-install.service 가 desktop 을 부른다.
+#   pocketop-install system|desktop
+# 어디서 끊겨도 다시 부르면 이어서 끝낸다. 다 깔렸다는 표시(/var/lib/pocketop/<이름>)는 모두 살피고 디스크에 다 적은 뒤에만 남긴다.
+# 앱에 알리는 사건 install 의 칸은 vm/system/README.md 에 있다.
+set -uo pipefail
+stage=${1:?usage: pocketop-install system|desktop}
+ours=/run/pocketop state=/var/lib/pocketop log=/var/log/pocketop-install.log
+export DEBIAN_FRONTEND=noninteractive LC_ALL=C.UTF-8 PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+# shellcheck source=/dev/null
+. $ours/source   # DOWNLOAD_MB, DISK_MB, CLOCK_MIN
+mkdir -p $state
+exec 4>> $log
+note() { echo "$(date +%T) $*" >&4; echo "pocketop: $*" > /dev/console 2> /dev/null; }
+
+# ---- 앱에 알리기 (init 의 step, again, give_up 과 같은 칸) ----
+now=0 what=''
+tell() {
+    local s=$1; shift
+    note "install $s $what $*"
+    $ours/bin/pocketop-relay event install state="$s" step=$now of=7 what="$what" download_mb="$DOWNLOAD_MB" disk_mb="$DISK_MB" "$@" 2>&4
+}
+step() { now=$1 what=$2; tell running "${@:3}"; }
+again() { tell retrying error="$1" retry_s="$2" detail="$3"; sleep "$2"; }
+give_up() { tell failed error="$1" detail="$2"; sync; exit 1; }
+
+# apt 가 --status-fd 로 내는 줄을 진행으로. 한 자리 수가 바뀔 때만 알린다
+progress() {
+    local kind pct last='' total=$1
+    while IFS=: read -r kind _ pct _; do
+        case $kind in dlstatus|pmstatus) ;; *) continue ;; esac
+        pct=${pct%%.*}
+        [ "$pct" != "$last" ] || continue
+        last=$pct
+        if [ "$total" -gt 0 ]; then tell running percent="$pct" bytes=$((total / 100 * pct)) total="$total"; else tell running percent="$pct"; fi
+    done
+}
+apt() { apt-get -q -y -o DPkg::Lock::Timeout=600 -o Dpkg::Use-Pty=0 -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold "$@"; }
+# shown <받을 바이트 수, 깔기면 0> <apt 의 인자…>
+shown() {
+    local r total=$1; shift
+    { apt -o APT::Status-Fd=3 "$@" 3>&1 >&4 2> >(tee /tmp/pocketop-apt >&4) | progress "$total"; } ; r=${PIPESTATUS[0]}
+    return "$r"
+}
+# 마지막 실패의 까닭 한 줄
+why() { grep -m1 -E '^(E|W|dpkg):' /tmp/pocketop-apt | cut -c1-300; }
+full() { grep -q 'No space left' /tmp/pocketop-apt || [ "$(df --output=avail -k / | tail -1)" -lt 51200 ]; }
+broken_disk() { ! { : > $state/.write; } 2> /dev/null || grep -q 'Read-only file system\|Input/output error' /tmp/pocketop-apt; }
+
+wait_clock() {
+    local i=0 min; min=$(date -d "$CLOCK_MIN" +%s)
+    while [ "$(date +%s)" -lt "$min" ]; do
+        i=$((i + 1))
+        [ $i != 60 ] || tell failed error=clock detail="the app has not sent the time"
+        sleep 1
+    done
+}
+
+wanted() { sed 's/#.*//' "$ours/packages/$stage.list" | xargs -n1 | sort -u; }
+installed() { dpkg-query -W -f='${Package} ${db:Status-Status} ${db:Status-Eflag}\n' 2> /dev/null | awk '$2 == "installed" && $3 == "ok" { print $1 }' | sort -u; }
+
+# 목록에서 아직 준 적이 없는 것. 한 번 깐 것을 사람이 지웠으면 다시 깔지 않는다 (결정 104)
+todo() { comm -23 <(wanted) <(sort -u $state/given-$stage 2> /dev/null); }
+
+# 다른 언어의 번역은 우분투 base 의 excludes 가 뺀다. 고른 언어의 것은 데스크탑을 깔기 전에 남기게 해 둔다
+language() {
+    local want
+    want=$(tr ' ' '\n' < /proc/cmdline | sed -n 's/^pocketop.lang=//p' | tail -1)
+    [[ $want =~ ^[a-z]{2,3}_[A-Z]{2}\.UTF-8$ ]] && grep -qx "$want UTF-8" /usr/share/i18n/SUPPORTED || want=en_US.UTF-8
+    echo "$want"
+}
+
+finish_system() {
+    local lang; lang=$(language)
+    # 두 언어는 늘, 폰의 언어가 다르면 그것도
+    printf '%s UTF-8\n' en_US.UTF-8 ko_KR.UTF-8 "$lang" | sort -u > /etc/locale.gen
+    locale-gen >&4 2>&1 || give_up packages "locale-gen"
+    update-locale LANG="$lang" || give_up packages "update-locale"
+    printf 'path-include=/usr/share/locale/%s/LC_MESSAGES/*.mo\n' "${lang%_*}" "${lang%.*}" > /etc/dpkg/dpkg.cfg.d/pocketop-lang
+
+    echo pocketop > /etc/hostname
+    printf '127.0.0.1 localhost pocketop\n::1 localhost ip6-localhost ip6-loopback\n' > /etc/hosts
+    printf '# initrd 가 / 와 /home 을 붙인다 (vm/system/init)\n' > /etc/fstab
+    # 암호는 잠긴 채다. 홈은 initrd 가 만든다
+    id ubuntu > /dev/null 2>&1 || useradd -M -u 1000 -U -s /bin/bash ubuntu || give_up packages "useradd"
+    usermod -aG adm,sudo,video,render,input,audio ubuntu || give_up packages "usermod"
+}
+
+language_pack() {
+    # 언어 꾸러미는 큰 것(LibreOffice 등)을 빼고 우분투의 기본 것만
+    local pack; pack=$(sed -n 's/^LANG=//p' /etc/default/locale | tr -d '"'); pack=language-pack-${pack%%_*}
+    [ "$pack" = language-pack-en ] || ! apt-cache show "$pack" > /dev/null 2>&1 || extra=$pack
+}
+
+# 전원이 끊긴 적이 있으면 깔린 파일을 꾸러미의 장부와 견준다. 사람이 고치는 설정 파일과, 일부러 깔지 않은 파일은 뺀다
+damaged() {
+    dpkg --verify 2> /dev/null | awk '$2 != "c" { print $NF }' |
+        grep -vE '^/usr/share/(man|doc|info|lintian|locale|vulkan/icd\.d)/|/libvulkan_[^/]*$' | tr '\n' '\0' |
+        xargs -0 -r dpkg -S 2> /dev/null | sed 's/: .*//' | tr -d ' ' | tr , '\n' | cut -d: -f1 | sort -u
+}
+
+case $stage in
+    system) at=(4 system) ;;
+    desktop) at=(6 desktop) ;;
+    *) echo "pocketop-install: $stage?" >&2; exit 2 ;;
+esac
+cut=''
+# 두 자리에 나눠 적는다: 여기서 꺼지면 다음에는 이어서 하는 것이다
+[ ! -e $state/doing-$stage ] || cut=1
+
+mapfile -t list < <(todo)
+if [ ${#list[@]} = 0 ] && [ -e $state/$stage ]; then
+    now=7 what='done'
+    [ "$stage" != desktop ] || tell 'done' percent=100
+    exit 0
+fi
+: > $state/doing-$stage; sync
+
+step "${at[@]}"
+wait_clock
+extra=''
+wait=5 tries=0
+while :; do
+    # 받기. 네트워크는 끝없이 다시 해 본다
+    step "${at[@]}"
+    # 지난번에 깔다 끊겼으면 먼저 마무리한다. 기대는 것이 아직 없는 꾸러미는 아래의 apt 가 고친다
+    dpkg --configure -a >&4 2>&1
+    if ! apt -o APT::Update::Error-Mode=any update >&4 2> /tmp/pocketop-apt; then
+        cat /tmp/pocketop-apt >&4
+        full && give_up space "$(why)"
+        broken_disk && give_up disk-write "$(why)"
+        again network $wait "$(why)"; [ $wait -ge 60 ] || wait=$((wait * 2)); continue
+    fi
+    [ "$stage" != desktop ] || language_pack
+    # 반쯤 풀려 다시 풀어야 하는 것
+    mapfile -t redo < <(dpkg-query -W -f='${db:Status-Eflag} ${Package}\n' | sed -n 's/^reinst-required //p')
+    [ ${#redo[@]} = 0 ] || dpkg --remove --force-remove-reinstreq --force-depends "${redo[@]}" >&4 2>&1
+    install=(install --no-install-recommends --fix-broken "${list[@]}" "${redo[@]}" ${extra:+"$extra"})
+    total=$(apt --print-uris -qq "${install[@]}" 2> /tmp/pocketop-apt | awk '/^\x27/ { n += $3 } END { printf "%d", n }') || {
+        # 받기 전에 셈부터 안 된다: 목록의 이름이 저장소에 없거나 기대는 것이 어긋났다
+        cat /tmp/pocketop-apt >&4; give_up packages "$(why)"; }
+    if ! shown "$total" --download-only "${install[@]}"; then
+        full && give_up space "$(why)"
+        broken_disk && give_up disk-write "$(why)"
+        again network $wait "$(why)"; [ $wait -ge 60 ] || wait=$((wait * 2)); continue
+    fi
+    wait=5
+
+    step $((at[0] + 1)) "${at[1]}-setup"
+    if ! shown 0 --no-download "${install[@]}"; then
+        full && give_up space "$(why)"
+        broken_disk && give_up disk-write "$(why)"
+        tries=$((tries + 1)); [ $tries -lt 3 ] || give_up packages "$(why)"
+        again packages 5 "$(why)"; continue
+    fi
+
+    # 다 깔렸는지: 장부가 모두 온전하고, 목록이 모두 깔렸고, 끊긴 적이 있으면 파일의 내용까지
+    bad=$(dpkg --audit 2>&1; comm -23 <(printf '%s\n' "${list[@]}") <(installed))
+    if [ -z "$bad" ] && [ -n "$cut" ]; then
+        step $((at[0] + 1)) "${at[1]}-check"
+        mapfile -t redo < <(damaged)
+        if [ ${#redo[@]} != 0 ]; then
+            note "damaged: ${redo[*]}"
+            apt install --reinstall "${redo[@]}" >&4 2> /tmp/pocketop-apt
+            bad=$(damaged)
+        fi
+    fi
+    [ -n "$bad" ] || break
+    note "not complete: $bad"
+    tries=$((tries + 1)); [ $tries -lt 3 ] || give_up packages "$(tr '\n' ' ' <<< "$bad" | cut -c1-300)"
+done
+
+[ "$stage" != system ] || finish_system
+apt-get clean
+sync
+printf '%s\n' "${list[@]}" >> $state/given-$stage
+date -u +%FT%TZ > $state/$stage
+sync
+rm -f $state/doing-$stage
+if [ "$stage" = desktop ]; then
+    # 받은 꾸러미가 차지했던 자리를 폰에 돌려준다
+    fstrim / >&4 2>&1
+    now=7 what='done'
+    tell 'done' percent=100
+fi
+exit 0

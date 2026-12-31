@@ -1,0 +1,13 @@
+# 데스크탑을 깐다. 다 깔렸으면 그렇다고 알리고 끝난다. 끊기면 다음에 켤 때 이어서 한다
+[Unit]
+Description=Pocketop: install the desktop
+After=pocketop-relay.service systemd-networkd.service systemd-resolved.service dbus.service
+Wants=pocketop-relay.service
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/run/pocketop/bin/pocketop-install desktop
+# 까는 동안에도 터미널은 쓴다
+Nice=5
+IOSchedulingClass=idle
+StandardOutput=journal

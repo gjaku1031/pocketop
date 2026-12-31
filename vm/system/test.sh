@@ -1,0 +1,31 @@
+#!/bin/bash
+# 빈 디스크에서 데스크탑까지를 QEMU 에서 시험한다. 게스트의 메모리는 S26 과 같다: 2048MB 가운데 창이 512MB.
+#   vm/system/test.sh                    disks source system (CI 가 도는 것)
+#   vm/system/test.sh disks              빈 디스크만 포맷하는지. 모르는 것이 든 디스크, 못 읽는 디스크, 포맷하다 끊긴 디스크
+#   vm/system/test.sh source             처음 받는 우분투의 해시와 서명, 시계가 오지 않을 때, 저장소의 파일이 없어졌을 때
+#   vm/system/test.sh system             우분투의 뼈대까지 끊어 가며. FEW_CUTS=1 이면 셋만 끊는다
+#   vm/system/test.sh full               데스크탑까지 열 몇 번 끊어 가며 (4코어 arm64 에서 몇 시간). CUTS=0 이면 끊지 않고 시간과 양을 잰다
+#   vm/system/test.sh desktop            full 이 다 깐 디스크로 KDE 를 켜고 끄고, 켜진 채 전원을 끊는다
+# 먼저: vm/kit.sh build, vm/system/build.sh. 필요한 것: docker, /dev/vhost-vsock, /dev/udmabuf(desktop).
+# 기록은 vm/build/test-system/. 우분투에서 받은 것은 APT_CACHE(기본 ~/.cache/pocketop/apt-cache)에 두고 다시 쓴다.
+# 에뮬레이션이라 빠르기는 폰과 다르다. 받은 양과 디스크의 크기는 같다.
+set -euo pipefail
+# shellcheck source=vm/common.sh
+. "$(dirname -- "${BASH_SOURCE[0]}")/../common.sh"
+if [ -z "${POCKETOP_IN_DOCKER:-}" ]; then
+    cache=${APT_CACHE:-$HOME/.cache/pocketop/apt-cache}; work=$vm/build/test-system
+    mkdir -p "$cache" "$work"
+    echo 'nameserver 127.0.0.1' > "$work/resolv.conf"
+    upstream=''
+    for h in archive.ubuntu.com security.ubuntu.com cdimage.ubuntu.com; do
+        upstream+="$h=$(getent ahostsv4 $h | awk '{ print $1 }' | sort -u | paste -sd,) "
+    done
+    udmabuf=(); [ ! -c /dev/udmabuf ] || udmabuf=(--device /dev/udmabuf --group-add "$(stat -c %g /dev/udmabuf)")
+    # seccomp·apparmor: 도커의 기본 틀은 둘 다 AF_VSOCK 을 막는다. 이름 서버는 시험의 mirror.py 다
+    in_docker build --security-opt seccomp=unconfined --security-opt apparmor=unconfined --shm-size 5g \
+        --device /dev/vhost-vsock --group-add "$(stat -c %g /dev/vhost-vsock)" "${udmabuf[@]}" \
+        --volume "$cache:/cache" --volume "$work/resolv.conf:/etc/resolv.conf:ro" \
+        --env UPSTREAM="$upstream" --env CUTS --env FEW_CUTS --env SLOW -- system/test.sh "$@"
+    exit
+fi
+exec python3 -Bu "$vm/system/test/run.py" "$@"

@@ -1,0 +1,8 @@
+# Pocketop: 우분투 base 의 excludes 다음에 읽힌다. 고른 언어의 것은 pocketop-install 이 pocketop-lang 에 더한다
+path-include=/usr/share/locale/ko/LC_MESSAGES/*.mo
+path-exclude=/usr/share/info/*
+path-exclude=/usr/share/lintian/*
+# Vulkan 드라이버는 앱에 든 것 하나만 쓴다 (/usr/share/vulkan/icd.d/pocketop_icd.json). 다른 것이 보이면 KWin 이 CPU 로 그리는
+# lavapipe 를 고를 수 있다
+path-exclude=/usr/share/vulkan/icd.d/*
+path-exclude=/usr/lib/aarch64-linux-gnu/libvulkan_*
