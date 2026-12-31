@@ -332,7 +332,8 @@ final class VmEngine {
             synchronized (this) {
                 if (r.stopped) break;
                 powerOff = (stopAsked || r.low) && r.control != null && !r.powerOffSent;
-                if (r.kill || !powerOff && (r.control != null || r.powerOffSent)) {
+                // 바로 끊으라고 했으면 지킴이가 끊기를 기다린다: 여기가 먼저 깨어도 우분투에 말하지 않는다
+                if (r.kill || forceAsked || !powerOff && (r.control != null || r.powerOffSent)) {
                     pause(times.guard);
                     continue;
                 }
