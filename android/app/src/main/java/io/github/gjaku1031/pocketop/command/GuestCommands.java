@@ -2,6 +2,8 @@ package io.github.gjaku1031.pocketop.command;
 
 import io.github.gjaku1031.pocketop.R;
 import io.github.gjaku1031.pocketop.guest.GuestRun;
+import io.github.gjaku1031.pocketop.guest.UbuntuSetup.Job;
+import io.github.gjaku1031.pocketop.guest.UbuntuSetup.Plan;
 import io.github.gjaku1031.pocketop.text.Texts;
 
 import java.io.IOException;
@@ -19,15 +21,17 @@ public final class GuestCommands {
         /**
          * 갱신(pocketop-guest-setup 다시)을 시작한다. 일은 뒤에서 돈다.
          *
+         * @param agreed 사람이 허락한 것 ({@link #plan})
          * @return 시작한 일, 또는 시작하지 못한 까닭이 든 것
          */
-        GuestRun startRefresh();
+        GuestRun startRefresh(Plan agreed);
         /**
          * 데스크탑 설치(2단계)를 시작한다.
          *
+         * @param agreed 사람이 허락한 것 ({@link #plan})
          * @return 시작한 일, 또는 시작하지 못한 까닭이 든 것
          */
-        GuestRun startDesktop();
+        GuestRun startDesktop(Plan agreed);
         /**
          * 데스크탑 지우기를 시작한다.
          *
@@ -56,8 +60,16 @@ public final class GuestCommands {
         String busy();
         /** @return 우분투가 깔려 있어 게스트 프로그램을 띄울 수 있는가 */
         boolean installed();
-        /** @return 다시 설치하면 지워지는 우분투가 있는가. 망가져서 installed 가 아닌 것도 (지우는 쪽과 같은 기준) */
-        boolean replaces();
+        /**
+         * 지금 시작하면 무엇이 지워지고 무엇으로 받는가. 망가져서 installed 가 아닌 것도 본다 (지우는 쪽과 같은 기준).
+         *
+         * @param j        할 일
+         * @param keepHome 다시 설치에서 홈을 남기는지
+         * @return 허용 창에 보일 것
+         */
+        Plan plan(Job j, boolean keepHome);
+        /** @return 우분투가 가상 머신에서 도는 판인가 */
+        boolean inVm();
         /** @return 데스크탑(2단계)이 깔려 있는가 */
         boolean hasDesktop();
         /** @return 데스크탑을 깔 때 적은 패키지 목록이 있어 지울 수 있는가 */
@@ -70,9 +82,10 @@ public final class GuestCommands {
          * 우분투를 새 base 로 갈아 끼우기 시작한다 (1단계 다시). 게스트 프로그램(이 명령을 부른 쪽 포함)은 모두 멈춘다.
          *
          * @param keepHome true 면 /home/ubuntu 를 새 우분투로 옮기고, false 면 전부 지운다
+         * @param agreed   사람이 허락한 것 ({@link #plan})
          * @return 시작한 일, 또는 시작하지 못한 까닭이 든 것
          */
-        GuestRun startReplace(boolean keepHome);
+        GuestRun startReplace(boolean keepHome, Plan agreed);
         /**
          * 다시 설치를 멈춘다.
          *
@@ -99,18 +112,22 @@ public final class GuestCommands {
                 .desc(Texts.get(R.string.ubuntu_refresh_desc))
                 .optBool("close_desktop", Texts.get(R.string.ubuntu_refresh_arg))
                 .task()
-                .check(call -> cannot(port, true))
+                .check(call -> planned(port, call, Job.REFRESH, true, true))
+                .asksWhen(call -> plan(call).asks())
+                .warn(call -> warning(plan(call), facts))
                 .body(call -> {
                     boolean close = call.bool("close_desktop", false);
                     if (close) port.closeDesktop();
-                    try { return wait(port, call, port.startRefresh(), Texts.get(R.string.ubuntu_refresh_title)); }
+                    try { return wait(port, call, port.startRefresh(plan(call)), Texts.get(R.string.ubuntu_refresh_title)); }
                     finally { if (close) port.reopenDesktop(); }
                 }));
         cs.add(Command.of("ubuntu_desktop_install", Texts.get(R.string.ubuntu_desktop_title)).grade(Grade.DEVELOPER)
                 .desc(Texts.get(R.string.ubuntu_desktop_desc))
                 .task()
-                .check(call -> cannot(port, true))
-                .body(call -> wait(port, call, port.startDesktop(), Texts.get(R.string.ubuntu_desktop_title))));
+                .check(call -> planned(port, call, Job.DESKTOP, true, true))
+                .asksWhen(call -> plan(call).asks())
+                .warn(call -> warning(plan(call), facts))
+                .body(call -> wait(port, call, port.startDesktop(plan(call)), Texts.get(R.string.ubuntu_desktop_title))));
         cs.add(Command.of("ubuntu_desktop_remove", Texts.get(R.string.ubuntu_desktop_remove_title))
                 .desc(Texts.get(R.string.ubuntu_desktop_remove_desc))
                 .dangerous()
@@ -133,13 +150,20 @@ public final class GuestCommands {
                 .bool("keep_home", Texts.get(R.string.ubuntu_replace_arg))
                 .dangerous()
                 .scheduled()
-                .check(call -> cannot(port, false))
-                .warn(call -> !port.replaces() ? Texts.get(R.string.ubuntu_replace_warn_none)
-                        : Texts.get(call.bool("keep_home", true) ? R.string.ubuntu_replace_warn_keep : R.string.ubuntu_replace_warn_wipe, facts.lastBackup()) + closes(facts))
+                .check(call -> planned(port, call, Job.BASE, call.bool("keep_home", true), false))
+                .warn(call -> warning(plan(call), facts))
                 .body(call -> {
                     boolean keep = call.bool("keep_home", true);
-                    return jobs.schedule(() -> keep ? Texts.get(R.string.ubuntu_reinstall) : Texts.get(R.string.ubuntu_reset),
-                            job -> finish(port, job, port.startReplace(keep)));
+                    Plan agreed = plan(call);
+                    // 예약한 뒤의 실패는 알림으로만 닿는다: 허락을 기다리는 동안 이미 바뀌었으면 지금 답한다
+                    Plan now = port.plan(Job.BASE, keep);
+                    if (port.inVm() && !agreed.covers(now)) {
+                        android.util.Log.w(Commands.TAG, "허락한 것과 달라 시작하지 않음: " + agreed + " → " + now);
+                        return Reply.fail(Texts.get(R.string.ubuntu_plan_changed));
+                    }
+                    Reply r = jobs.schedule(() -> keep ? Texts.get(R.string.ubuntu_reinstall) : Texts.get(R.string.ubuntu_reset),
+                            job -> finish(port, job, port.startReplace(keep, agreed)));
+                    return r.error || !port.inVm() ? r : Reply.ok(r.text + "\n" + warning(agreed, facts));
                 }));
         cs.add(Command.of("ubuntu_replace_stop", Texts.get(R.string.ubuntu_replace_stop_title)).fromServer().grade(Grade.DEVELOPER)
                 .desc(Texts.get(R.string.ubuntu_replace_stop_desc))
@@ -151,6 +175,25 @@ public final class GuestCommands {
         if (needsUbuntu && !port.installed()) return Texts.get(R.string.install_need_ubuntu);
         String busy = port.busy();
         return busy == null ? null : Texts.get(R.string.ubuntu_work_busy, busy);
+    }
+
+    /** 할 수 있으면 지금 일어날 일을 적어 둔다: 허용 창과 실행이 같은 것을 본다 */
+    private static String planned(Port port, Call call, Job j, boolean keepHome, boolean needsUbuntu) {
+        String why = cannot(port, needsUbuntu);
+        if (why == null) call.keep(port.plan(j, keepHome));
+        return why;
+    }
+
+    private static Plan plan(Call call) { return (Plan) call.kept(); }
+
+    /** 허용 창의 글: 지워지는 것과, 모바일 데이터로 받는 것 */
+    private static String warning(Plan p, UbuntuFacts facts) {
+        String text = switch (p.loss()) {
+            case NONE -> Texts.get(R.string.ubuntu_replace_warn_none);
+            case SYSTEM -> Texts.get(R.string.ubuntu_replace_warn_keep, facts.lastBackup()) + closes(facts);
+            case HOME -> Texts.get(R.string.ubuntu_replace_warn_wipe, facts.lastBackup()) + closes(facts);
+        };
+        return p.metered() > 0 ? text + "\n" + Texts.get(R.string.ubuntu_warn_metered, p.metered() >> 20) : text;
     }
 
     private static String closes(UbuntuFacts facts) { return facts.monitorOpen() ? "\n" + Texts.get(R.string.ubuntu_closes) : ""; }

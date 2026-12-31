@@ -15,7 +15,7 @@ import java.util.function.BooleanSupplier;
  * 우분투가 있으면 이미 쓰는 사람이다: 가이드가 저절로 뜨지 않는다. 그 우분투를 가이드가 깔던 중이면 끝까지 이어서 보인다.
  */
 public final class Guide {
-    /** 보이는 차례대로 */
+    /** 지금 판에서 보이는 차례대로. 폰과 판마다의 차례는 {@link #steps} */
     public enum Step {
         DEVICE,
         PERMISSIONS,
@@ -40,15 +40,18 @@ public final class Guide {
 
     private final Store store;
     private final BooleanSupplier ubuntu, dex;
+    private final boolean inVm;
 
     /**
      * @param ubuntu 폰에 우분투가 있다. 망가져 띄울 수 없는 것도 있는 것이다 ({@link UbuntuSetup#replaces})
      * @param dex 이 폰에 삼성 DeX 가 있다
+     * @param inVm 우분투가 가상 머신에서 도는 판이다 ({@link UbuntuSetup#inVm})
      */
-    Guide(Store store, BooleanSupplier ubuntu, BooleanSupplier dex) {
+    Guide(Store store, BooleanSupplier ubuntu, BooleanSupplier dex, boolean inVm) {
         this.store = store;
         this.ubuntu = ubuntu;
         this.dex = dex;
+        this.inVm = inVm;
     }
 
     /**
@@ -62,7 +65,7 @@ public final class Guide {
         return new Guide(new Store() {
             @Override public String get(String key) { return p.getString(key, null); }
             @Override public void put(String key, String value) { p.edit().putString(key, value).apply(); }
-        }, () -> UbuntuSetup.get(c).replaces(), () -> DexWatch.present(c));
+        }, () -> UbuntuSetup.get(c).replaces(), () -> DexWatch.present(c), UbuntuSetup.get(c).inVm());
     }
 
     /**
@@ -87,11 +90,12 @@ public final class Guide {
     /**
      * 이 폰에서 보일 단계.
      *
-     * @return 보이는 차례대로. DeX 가 없는 폰에서는 {@link Step#DEX} 를 뺀다 (비지 않음)
+     * @return 보이는 차례대로. DeX 가 없는 폰에서는 {@link Step#DEX} 를 뺀다 (비지 않음). 우분투가 가상 머신에서 도는 판은 켤 권한을 무선 디버깅으로
+     *         받으므로 우분투가 맨 뒤이고, 데스크탑까지 한 번에 깔므로 {@link Step#DESKTOP} 이 없다
      */
     public List<Step> steps() {
-        List<Step> out = new ArrayList<>();
-        for (Step s : Step.values()) if (s != Step.DEX || dex.getAsBoolean()) out.add(s);
+        List<Step> out = new ArrayList<>(inVm ? List.of(Step.DEVICE, Step.PERMISSIONS, Step.DEX, Step.WIRELESS, Step.UBUNTU, Step.EXTRAS) : List.of(Step.values()));
+        if (!dex.getAsBoolean()) out.remove(Step.DEX);
         return out;
     }
 

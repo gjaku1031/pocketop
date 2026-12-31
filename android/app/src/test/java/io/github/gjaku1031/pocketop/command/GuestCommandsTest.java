@@ -8,6 +8,9 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import io.github.gjaku1031.pocketop.R;
 import io.github.gjaku1031.pocketop.guest.GuestRun;
 import io.github.gjaku1031.pocketop.guest.GuestRunsForTest;
+import io.github.gjaku1031.pocketop.guest.UbuntuSetup.Job;
+import io.github.gjaku1031.pocketop.guest.UbuntuSetup.Loss;
+import io.github.gjaku1031.pocketop.guest.UbuntuSetup.Plan;
 import io.github.gjaku1031.pocketop.text.Texts;
 
 import org.json.JSONObject;
@@ -43,9 +46,9 @@ class GuestCommandsTest {
                 return GuestRunsForTest.ended(failure, List.of("앞 줄", "끝 줄"));
             }
             @Override public String status() { return "상태"; }
-            @Override public GuestRun startRefresh() { return start("refresh"); }
-            @Override public GuestRun startDesktop() { return start("desktop"); }
-            @Override public GuestRun startReplace(boolean keepHome) { return start("replace " + keepHome); }
+            @Override public GuestRun startRefresh(Plan agreed) { return start("refresh"); }
+            @Override public GuestRun startDesktop(Plan agreed) { return start("desktop"); }
+            @Override public GuestRun startReplace(boolean keepHome, Plan agreed) { return start("replace " + keepHome); }
             @Override public GuestRun startDesktopRemove() { return start("remove"); }
             @Override public GuestRun startWineFinish() { return start("wine finish"); }
             @Override public boolean wineLater() { did.add("wine later"); return wineHolding; }
@@ -54,7 +57,10 @@ class GuestCommandsTest {
             @Override public void reopenDesktop() { did.add("reopen"); }
             @Override public String busy() { return busy; }
             @Override public boolean installed() { return installed; }
-            @Override public boolean replaces() { return replaces; }
+            @Override public Plan plan(Job j, boolean keepHome) {
+                return new Plan(j != Job.BASE || !replaces ? Loss.NONE : keepHome ? Loss.SYSTEM : Loss.HOME, 0);
+            }
+            @Override public boolean inVm() { return false; }
             @Override public boolean stopReplace() { return stoppable; }
             @Override public boolean hasDesktop() { return desktop; }
             @Override public boolean desktopRemovable() { return removable; }
@@ -123,7 +129,7 @@ class GuestCommandsTest {
 
     @Test void 패키지_목록이_없는_데스크탑은_다시_설치를_알려_준다() {
         removable = false;
-        assertTrue(run("ubuntu_desktop_remove", Map.of()).text.contains("홈을 유지하고 우분투를 다시 설치"));
+        assertTrue(run("ubuntu_desktop_remove", Map.of()).text.contains(Texts.get(R.string.ubuntu_desktop_old)));
         desktop = false;
         assertTrue(run("ubuntu_desktop_remove", Map.of()).text.contains("데스크톱 미설치"));
         assertEquals(List.of(), phone.asked);

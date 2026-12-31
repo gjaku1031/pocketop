@@ -17,7 +17,16 @@
 /* 한 컨텍스트가 쌓아 둘 수 있는 명령. 넘으면 그 컨텍스트만 멈춘다. */
 #define PV_CTX_QUEUE_MAX (16u << 20)
 
+/*
+ * 컨텍스트를 없애는 데 드는 시간의 한도. 보통은 1초도 걸리지 않는다. 넘으면 먼저 서로 기다리는 것을 깨우고(ABORT), 그래도
+ * 안 끝나면 GPU 나 드라이버가 돌아오지 않는 것이라 드러낸다(STUCK). STOP 은 앱이 기다리는 모두의 한도다.
+ */
+#define PV_ABORT_AFTER_NS 1000000000ull
+#define PV_STUCK_AFTER_NS 2000000000ull
+#define PV_STOP_LIMIT_NS 3000000000ull
+
 struct pv_host;
+struct vkr_context;
 
 /* 창의 한 조각. 자원표, 대기 중인 일, 컨텍스트의 자원, VkDeviceMemory 가 저마다 참조를 쥔다. */
 struct pv_res {
@@ -63,11 +72,17 @@ struct pv_ctx {
 	struct pv_job *first, **last;
 	size_t queued_bytes;
 	bool overflow;
+	struct pv_job *destroy;	 /* 없애는 일. 메모리가 모자라도 없앨 수 있게 미리 만들어 둔다 */
+	struct vkr_context *vkr; /* 다른 스레드가 멈추게 할 수 있는 동안만. 일꾼은 제 것을 쓴다 */
+	bool abandoned;		 /* 남은 일을 버린다 */
 
 	pthread_mutex_t time_mutex;
 	struct pv_fence_time times[PV_TIMES];
 
-	bool closing;	       /* 배차 스레드만 본다 */
+	/* 배차 스레드만 본다 */
+	bool closing, reported;
+	uint64_t closing_ns;
+
 	atomic_bool finished; /* 일꾼이 virglrenderer 를 다 정리했다 */
 	atomic_bool dead;
 	_Atomic uint64_t done[PV_CTX_RINGS]; /* 원본. 창의 done 은 보여 주기만 한다 */
@@ -91,7 +106,13 @@ struct pv_host {
 	/* 배차 스레드만 만진다 (ctx 는 일꾼이 자기 것이 사는 동안 읽는다) */
 	struct pv_res *res[PV_RES_MAX];
 	_Atomic(struct pv_ctx *) ctx[PV_CTX_MAX];
+	bool failed[PV_CTX_MAX]; /* 만들지 못한 컨텍스트. 게스트가 없앨 때까지 그 번호의 요청을 버린다 */
 	uint32_t destroyed[PV_CTX_MAX];
+	uint32_t closing; /* 없애는 중이고 아직 안 끝난 수 */
+
+	pthread_mutex_t ended_mutex;
+	pthread_cond_t ended_cond;
+	bool ended; /* 배차 스레드가 모두 놓았다 */
 
 	pthread_mutex_t freed_mutex;
 	uint32_t freed_tail;
@@ -102,7 +123,7 @@ struct pv_host {
 
 	_Atomic uint64_t requests, submits, copied_bytes, fences, sleeps;
 	_Atomic uint64_t wakes_received, wakes_sent, dead_contexts, resource_bytes;
-	atomic_uint live_ctx, live_res;
+	atomic_uint live_ctx, live_res, stuck_ctx;
 };
 
 void pv_log(struct pv_host *host, const char *fmt, ...) __attribute__((format(printf, 2, 3)));
@@ -118,7 +139,14 @@ void pv_res_unref(struct pv_res *res);
 /* ctx.c: 컨텍스트마다 스레드 하나가 virglrenderer 를 부른다 */
 struct pv_ctx *pv_ctx_start(struct pv_host *host, uint32_t id, const char *name, uint32_t name_len);
 void pv_ctx_push(struct pv_ctx *ctx, struct pv_job *job); /* job 을 가져간다 */
-void pv_ctx_join(struct pv_ctx *ctx);			  /* DESTROY 를 넣은 뒤에만 */
+void pv_ctx_close(struct pv_ctx *ctx);			  /* 없애기 시작한다. 한 번만 */
+void pv_ctx_join(struct pv_ctx *ctx);			  /* pv_ctx_close 뒤에만 */
+/* 이 프로그램만 멈춘다: 게스트에게 알리고, 남은 일을 버리고, 링 스레드와 일꾼이 서로 기다리던 것을 깨운다. */
+void pv_ctx_kill(struct pv_ctx *ctx, const char *why);
+void pv_ctx_abandon(struct pv_ctx *ctx); /* 알리지 않고 남은 일만 버린다. 없애는 중에 쓴다 */
+/* 만들지 못한 컨텍스트를 게스트에게 죽은 것으로 알린다. 그 없애기에도 답해야 번호를 다시 쓴다 */
+void pv_ctx_never_started(struct pv_host *host, uint32_t id);
+void pv_ctx_destroyed(struct pv_host *host, uint32_t id);
 struct pv_job *pv_job_new(enum pv_job_type type, uint32_t cmd_size);
 void pv_ctx_retire(struct pv_ctx *ctx, uint32_t ring, uint64_t fence);
 uint64_t pv_ctx_fence_done_ns(struct pv_ctx *ctx, uint64_t fence); /* 잊었거나 안 끝났으면 0 */

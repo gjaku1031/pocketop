@@ -26,6 +26,7 @@ class VmCommandsTest {
             @Override public String stop(boolean force, Consumer<String> progress) { did.add("stop " + force); return "off"; }
             @Override public String powerOff() { throw new AssertionError(); }
             @Override public java.io.Closeable hold() { throw new AssertionError(); }
+            @Override public void install(io.github.gjaku1031.pocketop.vm.VmDisks.Fresh fresh, io.github.gjaku1031.pocketop.vm.VmInstall.Watch w) { throw new AssertionError(); }
             @Override public List<String> log(boolean previous, int lines) { did.add("log " + previous + " " + lines); return List.of(); }
         });
     }

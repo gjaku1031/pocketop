@@ -22,7 +22,8 @@ final class Chip {
      * @return 가상 머신에 줄 수 있는 가장 큰 메모리 (MB)
      */
     static int limitMb(String soc, String hypervisor) {
-        boolean kvm = hypervisor != null && hypervisor.trim().toLowerCase(Locale.ROOT).startsWith("kvm");
-        return kvm && soc != null && soc.trim().equalsIgnoreCase("s5e9955") ? S5E9955_KVM_MB : SAFE_MB;
+        return kvm(hypervisor) && soc != null && soc.trim().equalsIgnoreCase("s5e9955") ? S5E9955_KVM_MB : SAFE_MB;
     }
+
+    static boolean kvm(String hypervisor) { return hypervisor != null && hypervisor.trim().toLowerCase(Locale.ROOT).startsWith("kvm"); }
 }

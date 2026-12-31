@@ -104,6 +104,9 @@ final class FakeVm implements Hypervisor {
             s.getOutputStream().write((line + "\n").getBytes(StandardCharsets.UTF_8));
         }
 
+        /** 우분투가 알린다 */
+        void tell(String event) throws IOException { for (Socket s : open) say(s, event); }
+
         /** 제어 연결만 끊는다. 다시 걸면 받는다 */
         void drop() throws IOException {
             for (Socket s : open) s.close();
