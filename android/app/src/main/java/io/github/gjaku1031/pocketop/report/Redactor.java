@@ -66,7 +66,7 @@ public final class Redactor {
     private static final Set<String> PUBLIC = Set.of("ports.ubuntu.com", "archive.ubuntu.com", "cdimage.ubuntu.com", "dl.google.com", "github.com", "api.github.com");
 
     /** 홈과 저장소 아래의 파일은 이름부터 개인 것이다. 이름에 빈칸이 들 수 있어 따옴표나 줄 끝까지 지운다 */
-    private static final Pattern USER_FILE = Pattern.compile("((?:/home/[^/\\s\"']+|/root|/storage/emulated/\\d+|/storage/[\\w-]+|/sdcard|/mnt/media_rw|(?<![\\w/])~)/)[^\"'\\n]+");
+    private static final Pattern USER_FILE = Pattern.compile("((?:/home/[^/\\s\"']+|/root|/storage/emulated/\\d+|/storage/[\\w-]+|/sdcard|/mnt/media_rw|/mnt/phone|(?<![\\w/])~)/)[^\"'\\n]+");
     private static final Pattern KEY = Pattern.compile("KEYCODE_\\w+|(?i:(?:key|scan)[ _]?code|keysym)\\s*[=: ]\\s*\\w+");
 
     /** 예외의 글에는 읽던 값이 그대로 들 수 있다. 종류와 errno 만 남긴다 */

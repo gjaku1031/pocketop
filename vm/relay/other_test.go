@@ -123,6 +123,7 @@ func TestSampleLines(t *testing.T) {
 	sameJSON(t, "failure", failure(8, failf("unknown", "do %q", "dance")), w.Control["failure"])
 	var hello helloLine
 	hello.Hello.Proto, hello.Hello.Relay, hello.Hello.Kernel, hello.Hello.Boot = protocol, "abc1234", "6.12.0", "00000000-0000-0000-0000-000000000000"
+	hello.Hello.Ubuntu = true
 	sameJSON(t, "hello", hello, w.Control["relay_hello"])
 }
 
@@ -512,6 +513,15 @@ func TestControl(t *testing.T) {
 	if r = a.ask(object{"id": 4, "do": "mount", "path": "x"}); r["error"] != "bad-request" {
 		t.Fatal(r)
 	}
+	// 시험이 도는 곳의 뿌리가 진짜 디스크일 수 있어 붙여 보지는 않는다
+	for m, want := range map[mounted]bool{
+		{"ext4", "/dev/root"}: true, {"ext4", "/dev/vda"}: true, {"rootfs", "rootfs"}: false, {"rootfs", "none"}: false,
+		{"tmpfs", "tmpfs"}: false, {"overlay", "overlay"}: false, {"9p", "phone"}: false, {}: false,
+	} {
+		if ubuntuRoot(m) != want {
+			t.Errorf("%v: %v", m, !want)
+		}
+	}
 	if r = a.ask(object{"id": 5, "do": "unmount", "path": "/"}); r["error"] != "bad-request" {
 		t.Fatal(r)
 	}
@@ -532,6 +542,48 @@ func TestControl(t *testing.T) {
 	}
 	if force := <-b.off; force {
 		t.Fatal("forced")
+	}
+}
+
+// 폰이 붙기 전에 막아 두는 것의 답. 커널이 받는지는 vm/phonefiles 의 QEMU 시험이 본다.
+func TestAnswerMount(t *testing.T) {
+	ours, kernels, err := socketPair()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer kernels.Close()
+	// 답도 끊김도 없으면 진짜에서는 mount 가 끝나지 않는다. 여기서는 EOF 가 아닌 오류로 끝난다
+	if err := syscall.SetsockoptTimeval(int(kernels.Fd()), syscall.SOL_SOCKET, syscall.SO_RCVTIMEO, &syscall.Timeval{Sec: 5}); err != nil {
+		t.Fatal(err)
+	}
+	go answerMount(ours)
+	for _, q := range []struct{ kind, body, size int }{{100, 14, 7 + 14}, {104, 20, 7 + 13}, {24, 12, 7 + 153}} {
+		kernels.Write(append([]byte{byte(7 + q.body), 0, 0, 0, byte(q.kind), 9, 1}, make([]byte, q.body)...))
+		b := make([]byte, q.size)
+		if _, err := io.ReadFull(kernels, b); err != nil || int(b[0]) != q.size || int(b[4]) != q.kind+1 || b[5] != 9 || b[6] != 1 {
+			t.Fatal(q, b, err)
+		}
+	}
+	kernels.Write([]byte{11, 0, 0, 0, 30, 1, 0, 0, 0, 0, 0}) // Txattrwalk: 우리가 모르는 물음
+	if n, err := kernels.Read(make([]byte, 1)); err != io.EOF {
+		t.Fatal(n, err)
+	}
+}
+
+// 사람이 /mnt/phone 을 링크로 바꿔 두었으면 가리키는 폴더를 건드리지 않는다.
+func TestClosePhoneLeavesALinkAlone(t *testing.T) {
+	theirs, link := t.TempDir(), filepath.Join(t.TempDir(), "phone")
+	if err := os.Chmod(theirs, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(theirs, link); err != nil {
+		t.Fatal(err)
+	}
+	if err := closePhone(link); err == nil {
+		t.Error("closed a link")
+	}
+	if i, err := os.Stat(theirs); err != nil || i.Mode().Perm() != 0o755 {
+		t.Error(i.Mode(), err)
 	}
 }
 

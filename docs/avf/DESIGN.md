@@ -11,9 +11,11 @@
 flowchart LR
   subgraph app["안드로이드 앱 (avf 판)"]
     main["메인: 폰 화면, 입력, 명령, 백업,<br>스트리밍, 카메라, 마이크, adb"]
-    vm[":vm VmService: VM 을 쥔다,<br>켜고 끔, 디스크, 폰 파일 서버"]
+    vm[":vm VmService: VM 을 쥔다,<br>켜고 끔, 디스크"]
     gpu[":gpu GuiService: Venus 렌더러,<br>화면 내기, 입력, 소리"]
+    files[":files FilesService:<br>폰 파일 서버"]
     main <-- Binder --> vm
+    vm -- "연결(fd)" --> files
     main <-- Binder --> gpu
     vm -- "연결과 창(fd)" --> gpu
   end
@@ -24,21 +26,26 @@ flowchart LR
     apps --> drm
     apps <--> relay
   end
-  vm <-- "7000 제어, 7005 폰 파일" --> relay
+  vm <-- "7000 제어" --> relay
+  files <-- "7005 폰 파일 (9P)" --> relay
   main <-- "7003 열기, 7004 부름" --> relay
   gpu -- "7002 입력, 7003 소리" --> relay
   gpu <-- "7001 GPU, 공유 창 512MB" --> drm
 ```
 
-## 프로세스 셋
+## 프로세스 넷
 
 | 프로세스 | 맡는 것 | 죽으면 |
 |---|---|---|
 | 메인 | 지금과 같다. 폰 화면, 입력 받기, 명령, 스트리밍, 카메라, 마이크, 앱 안의 adb | VM 과 화면은 산다. 다시 뜨면 `:vm` 에 붙는다 |
-| `:vm` | `VmService`: VM, 공유 창, 제어 연결, 디스크, 9P 서버. 포그라운드 서비스 | VM 이 곧바로 끝난다. 그래서 할 일을 가장 적게 준다 |
+| `:vm` | `VmService`: VM, 공유 창, 제어 연결, 디스크. 포그라운드 서비스 | VM 이 곧바로 끝난다. 그래서 할 일을 가장 적게 준다 |
 | `:gpu` | avf 판의 `gui.GuiService`: Venus 렌더러와 `ASurfaceTransaction`, 입력, 소리 | 게스트의 KWin 과 Plasma 가 다시 뜨고 데스크탑에 열어 둔 창은 닫힌다. 우분투와 Pocketop 터미널의 명령은 산다 |
+| `:files` | `phonefiles.FilesService`: 폰의 저장소를 9P 로 낸다. `:vm` 이 VM 이 켜진 동안만 묶어 둔다 | `/mnt/phone` 에 열어 둔 파일만 오류가 난다. `:vm` 이 다시 묶이는 대로 새로 붙인다 |
 
 GPU 드라이버를 만지는 코드가 가장 잘 죽으므로 VM 과 갈랐다. 공유 창과 vsock 연결은 fd 라서 Binder 로 넘어간다. 시제품은 한 프로세스라, 가른 뒤에도 같은 빠르기인지는 `avf-screen` 이 본다 [추론].
+
+`:files` 를 가른 까닭: 안드로이드는 저장소를 떼기 전에 그 안의 파일을 연 프로세스를 모두 죽인다(AOSP `system/vold` 의 `EmulatedVolume::doUnmount` → `KillProcessesUsingPath`). 저장소 서비스가 다시 뜰 때도 그렇다. 폰의 파일을 `:vm` 이 열면 그때 VM 의 전원이 끊긴다. 프로세스 하나를 더 두는 값이 그보다 싸다. 폰 파일의 나머지는 [FILES.md](FILES.md).
+저장소 권한은 다르다: 안드로이드 설정에서 **거두면** 앱의 uid 를 통째로 죽인다(AOSP `frameworks/base` 의 `PermissionService.kt` `onStateMutated` → `killUid`). 가르는 것으로 막을 수 없어, 끄는 스위치를 앱에 두고 그 글에 적는다. **주는 것**은 죽이지 않는다: 저장소 권한에 gid 가 붙어 있지 않다(`data/etc/platform.xml`). 소스로 본 것이고 폰에서는 아직 [추론].
 
 `:vm` 이 다른 프로세스에 주는 것은 넷이다: `start(크기)`, `stop()`, `dial(포트)` → fd, `window()` → fd. 상태는 사건으로 알린다.
 
