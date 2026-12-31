@@ -112,6 +112,18 @@ damaged() {
         xargs -0 -r dpkg -S 2> /dev/null | sed 's/: .*//' | tr -d ' ' | tr , '\n' | cut -d: -f1 | sort -u
 }
 
+# 받을 바이트 수
+to_download() { apt --print-uris -qq "$@" 2> /tmp/pocketop-apt | awk '/^\x27/ { n += $3 } END { printf "%d", n }'; }
+# download <받을 바이트 수> <apt 의 인자…>. 안 되면 기다렸다가 1: 부른 쪽이 처음부터 다시 한다. 네트워크는 끝없이 다시 해 본다
+wait=5
+download() {
+    if shown "${1:-0}" --download-only "${@:2}"; then wait=5; return 0; fi
+    full && give_up space "$(why)"
+    broken_disk && give_up disk-write "$(why)"
+    again network $wait "$(why)"; [ $wait -ge 60 ] || wait=$((wait * 2))
+    return 1
+}
+
 case $stage in
     system) at=(4 system) ;;
     desktop) at=(6 desktop) ;;
@@ -132,7 +144,7 @@ fi
 step "${at[@]}"
 wait_clock
 extra=''
-wait=5 tries=0
+tries=0
 while :; do
     # 받기. 네트워크는 끝없이 다시 해 본다
     step "${at[@]}"
@@ -149,15 +161,10 @@ while :; do
     mapfile -t redo < <(dpkg-query -W -f='${db:Status-Eflag} ${Package}\n' | sed -n 's/^reinst-required //p')
     [ ${#redo[@]} = 0 ] || dpkg --remove --force-remove-reinstreq --force-depends "${redo[@]}" >&4 2>&1
     install=(install --no-install-recommends --fix-broken "${list[@]}" "${redo[@]}" ${extra:+"$extra"})
-    total=$(apt --print-uris -qq "${install[@]}" 2> /tmp/pocketop-apt | awk '/^\x27/ { n += $3 } END { printf "%d", n }') || {
+    total=$(to_download "${install[@]}") || {
         # 받기 전에 셈부터 안 된다: 목록의 이름이 저장소에 없거나 기대는 것이 어긋났다
         cat /tmp/pocketop-apt >&4; give_up packages "$(why)"; }
-    if ! shown "$total" --download-only "${install[@]}"; then
-        full && give_up space "$(why)"
-        broken_disk && give_up disk-write "$(why)"
-        again network $wait "$(why)"; [ $wait -ge 60 ] || wait=$((wait * 2)); continue
-    fi
-    wait=5
+    download "$total" "${install[@]}" || continue
 
     step $((at[0] + 1)) "${at[1]}-setup"
     if ! shown 0 --no-download "${install[@]}"; then
@@ -174,7 +181,11 @@ while :; do
         mapfile -t redo < <(damaged)
         if [ ${#redo[@]} != 0 ]; then
             note "damaged: ${redo[*]}"
-            apt install --reinstall "${redo[@]}" >&4 2> /tmp/pocketop-apt
+            # 여기서도 받는다. 앱은 받는 걸음에서만 모바일 데이터를 살피므로 걸음을 되돌려 알린다
+            step "${at[@]}"
+            download "$(to_download install --reinstall "${redo[@]}")" install --reinstall "${redo[@]}" || continue
+            step $((at[0] + 1)) "${at[1]}-setup"
+            shown 0 --no-download install --reinstall "${redo[@]}"
             bad=$(damaged)
         fi
     fi

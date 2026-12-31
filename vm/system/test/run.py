@@ -435,6 +435,7 @@ def stage_system():
     took = vm.power_off()
     check("system/power-off", took is not None, f"{took}초")
     names(d)
+    broken_file(d)
     phone(d)
     stage_system_cuts(cuts)
 
@@ -453,6 +454,26 @@ def names(d):
         check(f"phone/closed-before-the-mount-{tz or 'missing'}", out.count("Input/output error") == 2 and out.endswith("\n0"), out)
         vm.sh("chmod 755 /run/under/mnt/phone; sync")
         vm.cut()
+
+
+def broken_file(d):
+    """깔다 끊겨 파일 하나가 비었는데 장부는 온전한 디스크. 그 꾸러미를 다시 받아 고친다. 앱은 받는 걸음에서만 모바일 데이터를 살피므로,
+    받는 동안의 걸음은 system 이어야 한다. 네트워크가 없으면 포기하지 않고 기다린다"""
+    vm = boot("broken-file", d)
+    vm.wait(BEGUN, 900)
+    vm.sh("cd /var/lib/pocketop; rm system given-system; : > doing-system; f=$(dpkg -L iproute2 | grep -m1 bin/bridge); : > $f; echo $f > /root/broken; sync")
+    vm.cut()
+    net.faults = {".deb": 404}
+    vm = boot("broken-file", d)
+    e = vm.wait(of("install", state="retrying", retry_s=20), 900)
+    check("system/broken-file-waits-for-the-network", e and e["error"] == "network" and e["what"] == "system", e or vm.last)
+    net.faults = {}
+    e = vm.wait(lambda e: BEGUN(e) or of("install", state="failed")(e), 900)
+    got = [e for e in vm.events if e.get("total") and e.get("bytes")]
+    check("system/broken-file-is-downloaded-in-a-download-step", got and {e["what"] for e in got} == {"system"}, got[-3:])
+    code, out = vm.sh("f=$(cat /root/broken); echo $f; test -s $f && dpkg --verify iproute2 | grep -v ' c ' | grep $f")
+    check("system/broken-file-is-repaired", BEGUN(e or {"event": ""}) and out.count("\n") == 0 and out.startswith("/"), (e, out))
+    vm.cut()
 
 
 def phone(d):

@@ -62,7 +62,7 @@ vm/system/test.sh       # QEMU 시험. 단계는 파일 머리에
 | 칸 | 뜻 |
 |---|---|
 | `state` | `running`, `retrying`(`retry_s` 초 뒤 스스로 다시 함), `failed`(껐다 켜면 이어서 다시 함), `done` |
-| `step`, `of`, `what` | 1 `clock` 시계를 기다림, 2 `ubuntu` 받기, 3 `unpack` 풀기, 4 `system` 뼈대 받기, 5 `system-setup` 뼈대 깔기, 6 `desktop` 데스크탑 받기, 7 `desktop-setup` 깔기. 끊긴 적이 있으면 `system-check` 와 `desktop-check` 가 뒤따른다. 5 다음부터 터미널을 쓸 수 있다 |
+| `step`, `of`, `what` | 1 `clock` 시계를 기다림, 2 `ubuntu` 받기, 3 `unpack` 풀기, 4 `system` 뼈대 받기, 5 `system-setup` 뼈대 깔기, 6 `desktop` 데스크탑 받기, 7 `desktop-setup` 깔기. 끊긴 적이 있으면 `system-check` 와 `desktop-check` 가 뒤따른다. 거기서 상한 꾸러미가 나오면 4 나 6 으로 돌아가 다시 받는다: 네트워크로 받는 것은 늘 2, 4, 6 이다. 5 다음부터 터미널을 쓸 수 있다 |
 | `percent` | 4~7 의 그 걸음에서 |
 | `bytes`, `total` | 2, 4, 6 의 받은 양과 전체 |
 | `download_mb`, `disk_mb` | 처음부터 끝까지 받을 양과 디스크에 차지할 자리. 켜기 전에는 `assets/vm/system.json` 에서 읽는다 |
