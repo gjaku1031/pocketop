@@ -8,13 +8,15 @@ public final class DesktopCodes {
     static final String TAG = "PocketopGui";
     public static final int T_SURFACE = 1, T_CLEAR = 2, T_MOVE = 3, T_BUTTON = 4, T_AXIS = 5, T_KEY = 6, T_QUIT = 7, T_COMMIT = 8, T_PREEDIT = 9, T_AUDIO = 10, T_CMD = 11, T_PACE = 13, T_REFRESH = 14, T_OPEN = 15, T_CURSOR_WATCH = 16, T_PACESETTER = 17, T_CLIPBOARD = 18, T_INSTALLED = 20, T_KEYBOARD_LAYOUT = 21, T_DESKTOP = 23, T_AWAIT_FIELD = 24, T_GUEST_VOLUME = 25,
             /** 폰 출력 (폰 화면을 데스크탑의 둘째 출력으로): 크기·배치 글, Surface, 터치와 폰 위의 마우스 이동(0 누름·1 뗌·2 움직임) */
-            T_PHONE_OUTPUT = 26, T_PHONE_SURFACE = 27, T_PHONE_DOWN = 28, T_PHONE_UP = 29, T_PHONE_MOVE = 30;   // 12 는 없앤 T_APP(브라우저/데스크탑 고르기), 22 는 없앤 T_FRONT(확장의 모니터 앱)
+            T_PHONE_OUTPUT = 26, T_PHONE_SURFACE = 27, T_PHONE_DOWN = 28, T_PHONE_UP = 29, T_PHONE_MOVE = 30,
+            /** 폰 클립보드의 그림: 앱 폴더에 둔 PNG 파일의 경로 */
+            T_CLIPBOARD_IMAGE = 31;   // 12 는 없앤 T_APP(브라우저/데스크탑 고르기), 22 는 없앤 T_FRONT(확장의 모니터 앱)
     /**
      * 메인 프로세스의 받는 쪽 Binder({@link GuiClient}) 에 보내는 것: 게스트 커서 그림,
      * 데스크탑에서 복사한 글 (UTF-8 바이트), 브라우저 앞으로 끝남, 데스크탑 상태 ({@link #DESKTOP_UP} 등),
-     * 폰 출력의 상태 ({@link #PHONE_ABSENT} 등)
+     * 폰 출력의 상태 ({@link #PHONE_ABSENT} 등), 데스크탑에서 복사한 그림 (앱 폴더의 파일 경로)
      */
-    public static final int T_GUEST_CURSOR = 1, T_GUEST_CLIPBOARD = 2, T_BROWSER_SHOWN = 3, T_DESKTOP_STATE = 4, T_PHONE_STATE = 6;   // 5 는 없앤 T_FRONT_SHOWN
+    public static final int T_GUEST_CURSOR = 1, T_GUEST_CLIPBOARD = 2, T_BROWSER_SHOWN = 3, T_DESKTOP_STATE = 4, T_PHONE_STATE = 6, T_GUEST_IMAGE = 7;   // 5 는 없앤 T_FRONT_SHOWN
     /**
      * 폰 출력의 상태 (T_PHONE_STATE). 이 판의 데스크탑에는 둘째 출력을 만드는 길이 없음 / 지금 데스크탑에 둘째 출력이 없음(다시 띄우면 생긴다) /
      * 그림을 기다림 / 폰 화면에 보임 / 올릴 수 없음 (까닭은 wayland.log). 뒤의 셋은 컴포지터의 {@code enum pocketop_phone_state} 와 같은 수

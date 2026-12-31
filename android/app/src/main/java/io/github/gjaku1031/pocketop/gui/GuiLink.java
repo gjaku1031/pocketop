@@ -49,6 +49,8 @@ final class GuiLink<S> {
     private Boolean pacesetterMonitor;
     /** 데스크탑 클립보드에 있어야 할 글. 폰에서 넣었거나 데스크탑에서 복사한 마지막 것. 모르면 null */
     private String clipboard;
+    /** 글 대신 있어야 할 폰의 그림 (앱 폴더의 파일). 글이나 데스크탑에서 복사한 것이 더 새것이면 null */
+    private String image;
 
     /** 데스크탑이 떠 있기를 바라나. 아니면 Surface 를 넘겨도 컴포지터만 뜬다 */
     private boolean desktopWanted = true;
@@ -102,6 +104,7 @@ final class GuiLink<S> {
         if (pacesetterMonitor != null) to.ints(DesktopCodes.T_PACESETTER, pacesetterMonitor ? 1 : 0, 0, true);
         // 새로 뜬 컴포지터의 클립보드는 비어 있다: 마지막 글을 다시 넣는다 (컴포지터가 아직 안 떴으면 GuiService 가 뜰 때 넣는다)
         if (clipboard != null) to.text(DesktopCodes.T_CLIPBOARD, clipboard);
+        if (image != null) to.text(DesktopCodes.T_CLIPBOARD_IMAGE, image);
         flush();
     }
 
@@ -148,11 +151,22 @@ final class GuiLink<S> {
      */
     boolean clipboard(String text) {
         clipboard = text;
+        image = null;
         return wire != null && wire.text(DesktopCodes.T_CLIPBOARD, text);
     }
 
-    /** 데스크탑에서 복사한 글: 데스크탑이 이미 가졌으니 보내지 않고, 다시 연결될 때 넣을 글만 바꾼다 */
-    void guestCopied(String text) { clipboard = text; }
+    /** 폰의 그림을 데스크탑 클립보드에 넣는다. {@link #clipboard} 와 같은 자리다: 나중에 온 것 하나만 남는다 */
+    void clipboardImage(String path) {
+        clipboard = null;
+        image = path;
+        if (wire != null) wire.text(DesktopCodes.T_CLIPBOARD_IMAGE, path);
+    }
+
+    /** 데스크탑에서 복사한 글 (그림이면 null): 데스크탑이 이미 가졌으니 보내지 않고, 다시 연결될 때 넣을 글만 바꾼다 */
+    void guestCopied(String text) {
+        clipboard = text;
+        image = null;
+    }
 
     /** 데스크탑이 키를 풀 XKB 배열. 원하는 상태라 연결될 때마다 다시 보낸다. 연결을 청하지는 않는다 (데스크탑을 열 때 같이 간다) */
     void keyboardLayout(String xkb) {

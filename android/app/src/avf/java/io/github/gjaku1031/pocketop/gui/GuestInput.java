@@ -9,28 +9,34 @@ import io.github.gjaku1031.pocketop.relay.RelayLink;
 
 import java.io.DataInputStream;
 import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * 마우스와 키보드를 게스트에 보낸다 (docs/avf/PROTOCOL.md "입력", 7002). 부르는 쪽은 줄에 넣기만 하고 막히지 않는다. 보내는 스레드는 하나다.
  * <p>
  * 게스트가 늦으면 이어진 움직임은 마지막 자리 하나로 줄인다. 그래도 줄이 차면 모두 버리고 "눌린 것을 모두 뗌" 하나만 보낸다: 뗀 것만 잃어
- * 키가 눌린 채 남는 것보다 낫다. 붙어 있지 않을 때 온 것도 버린다. 늦게 들어가면 엉뚱한 곳을 누른다
+ * 키가 눌린 채 남는 것보다 낫다. 붙어 있지 않을 때 온 것도 버린다. 늦게 들어가면 엉뚱한 곳을 누른다. 끊긴 것은 읽는 스레드가 바로 안다:
+ * 써 보고서야 알면 relay 만 다시 뜬 뒤의 첫 키나 클릭이 사라진다
  */
 final class GuestInput implements AutoCloseable {
     /** 줄에 두는 가장 많은 수. 사람의 손으로는 게스트가 몇 초를 멎어야 찬다 */
     static final int LIMIT = 512;
-    /** 붙지 못했을 때 다시 걸기까지 (ms) */
-    private static final int AGAIN_MS = 500;
+    /** 붙지 못했거나 끊긴 뒤 다시 걸기까지 (ms). 그동안 친 것은 사라지므로 짧게 */
+    private static final int AGAIN_MS = 200;
     /** 붙은 뒤 게스트의 첫 기록을 기다리는 한도 (ms) */
     private static final int GREET_MS = 5000;
 
     private final RelayDialer dialer;
     private final Thread thread;
 
-    // 아래는 모두 this 를 쥐고. 줄의 한 칸은 {op, code, x, y}
+    // 아래는 모두 this 를 쥐고. 줄의 한 칸은 {op, code, x, y} 이거나, 앞의 것을 다 보낸 뒤에 할 일이다
     private final int[][] queue = new int[LIMIT][4];
+    private final Runnable[] tasks = new Runnable[LIMIT];
     private int queued;
-    private boolean up, linked, closed;
+    private boolean up, closed;
+    /** 지금 이음. 없거나 끊겼으면 null */
+    private RelayLink link;
     /** 게스트가 마지막으로 알아야 할 마우스의 자리. 모르면 null: 새로 붙은 게스트의 마우스는 딴 데 있어 버튼보다 먼저 옮긴다 */
     private int[] pointer;
     private ScreenFit fit;
@@ -55,7 +61,7 @@ final class GuestInput implements AutoCloseable {
     synchronized void move(int px, int py) {
         if (fit == null) return;
         pointer = new int[] {fit.x(px), fit.y(py)};
-        if (queued > 0 && queue[queued - 1][0] == InputRecord.MOVE) queued--;
+        if (queued > 0 && tasks[queued - 1] == null && queue[queued - 1][0] == InputRecord.MOVE) queued--;
         put(InputRecord.MOVE, 0, pointer[0], pointer[1]);
     }
 
@@ -71,19 +77,37 @@ final class GuestInput implements AutoCloseable {
     /** 눌린 것을 모두 뗀다: 모니터가 없어지면 떼는 것이 오지 않을 수 있다 */
     void release() { put(InputRecord.RESET, 0, 0, 0); }
 
+    /**
+     * 앞의 것을 다 보낸 뒤에 할 일을 줄에 넣는다. 보내는 스레드가 하고, 끝날 때까지 뒤의 것은 기다린다.
+     *
+     * @param task 다른 길로 보내는 것 ({@link DesktopText})
+     */
+    synchronized void after(Runnable task) {
+        if (!room()) return;
+        tasks[queued++] = task;
+        notifyAll();
+    }
+
     private synchronized void put(int op, int code, int x, int y) {
-        if (!linked) return;
+        if (!room()) return;
+        add(op, code, x, y);
+        notifyAll();
+    }
+
+    /** 한 칸을 비운다. 붙어 있지 않으면 거짓 */
+    private boolean room() {
+        if (link == null) return false;
         if (queued == LIMIT) {
             Log.w(DesktopCodes.TAG, "게스트가 입력을 받지 않아 밀린 " + queued + "개를 버림");
             queued = 0;
             add(InputRecord.RESET, 0, 0, 0);
             if (pointer != null) add(InputRecord.MOVE, 0, pointer[0], pointer[1]);
         }
-        add(op, code, x, y);
-        notifyAll();
+        return true;
     }
 
     private void add(int op, int code, int x, int y) {
+        tasks[queued] = null;
         int[] e = queue[queued++];
         e[0] = op;
         e[1] = code;
@@ -97,7 +121,7 @@ final class GuestInput implements AutoCloseable {
     }
 
     private void run() {
-        boolean told = false;   // 게스트가 뜨는 동안 0.5초마다 같은 줄을 남기지 않는다
+        boolean told = false;   // 게스트가 뜨는 동안 같은 줄을 거듭 남기지 않는다
         while (awaitUp()) {
             try (RelayLink l = dialer.dial(Relay.INPUT)) {
                 greet(l);
@@ -122,33 +146,74 @@ final class GuestInput implements AutoCloseable {
 
     /** 끊기거나 멈출 때까지 보낸다 */
     private void send(RelayLink l) throws IOException {
-        byte[] out = new byte[LIMIT * 2 * InputRecord.SIZE];
+        l.readTimeout(0);
         synchronized (this) {
             queued = 0;
-            linked = true;
+            link = l;
             if (pointer != null) add(InputRecord.MOVE, 0, pointer[0], pointer[1]);
         }
+        Thread watch = new Thread(() -> watch(l), "pocketop-in-end");
+        watch.setDaemon(true);
+        watch.start();
+        byte[] out = new byte[LIMIT * 2 * InputRecord.SIZE];
+        List<Runnable> then = new ArrayList<>();
         try {
-            for (int n; (n = take(out)) > 0; ) l.output().write(out, 0, n);
+            for (int n; (n = take(l, out, then)) >= 0; then.clear()) {
+                l.output().write(out, 0, n);
+                for (Runnable r : then) r.run();
+            }
         } finally {
-            synchronized (this) { linked = false; }
+            gone(l);
         }
     }
 
-    /** 줄에 있는 것을 모두 꺼낸다. 하나마다 묶음의 끝을 붙인다: 게스트는 그때 데스크탑에 넘긴다. 그만 보낼 때면 0 */
-    private synchronized int take(byte[] out) {
+    /** 끊길 때까지 읽는다. 게스트는 첫 기록 뒤로 보내는 것이 없다 */
+    private void watch(RelayLink l) {
         try {
-            while (up && !closed && queued == 0) wait();
-        } catch (InterruptedException e) {
-            return 0;
+            byte[] b = new byte[InputRecord.SIZE];
+            while (l.input().read(b) >= 0) { }
+            Log.w(DesktopCodes.TAG, "게스트가 입력을 끊음");
+        } catch (IOException e) {
+            // 우리가 닫았거나 끊겼다. 끊긴 까닭은 보내는 쪽이 남긴다
         }
-        if (!up || closed) return 0;
-        int at = 0;
-        for (int i = 0; i < queued; i++, at += 2 * InputRecord.SIZE) {
+        gone(l);
+    }
+
+    private synchronized void gone(RelayLink l) {
+        if (link == l) link = null;
+        notifyAll();
+    }
+
+    /**
+     * 줄에 있는 것을 다음 할 일까지 꺼낸다. 하나마다 묶음의 끝을 붙인다: 게스트는 그때 데스크탑에 넘긴다.
+     *
+     * @param out  보낼 바이트
+     * @param then 그것을 보낸 뒤에 할 일
+     * @return 바이트의 수. 그만 보낼 때면 -1
+     */
+    private synchronized int take(RelayLink l, byte[] out, List<Runnable> then) {
+        try {
+            while (up && !closed && link == l && queued == 0) wait();
+        } catch (InterruptedException e) {
+            return -1;
+        }
+        if (!up || closed || link != l) return -1;
+        int at = 0, i = 0;
+        for (; i < queued && then.isEmpty(); i++) {
+            if (tasks[i] != null) {
+                then.add(tasks[i]);
+                continue;
+            }
             InputRecord.put(out, at, queue[i][0], 0, queue[i][1], queue[i][2], queue[i][3]);
             InputRecord.put(out, at + InputRecord.SIZE, InputRecord.SYN, 0, 0, 0, 0);
+            at += 2 * InputRecord.SIZE;
         }
-        queued = 0;
+        // 남은 것을 앞으로
+        queued -= i;
+        for (int to = 0; to < queued; to++) {
+            tasks[to] = tasks[to + i];
+            System.arraycopy(queue[to + i], 0, queue[to], 0, 4);
+        }
         return at;
     }
 

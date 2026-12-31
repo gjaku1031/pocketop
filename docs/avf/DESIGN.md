@@ -55,6 +55,7 @@ GPU 드라이버를 만지는 코드가 가장 잘 죽으므로 VM 과 갈랐다
 | **데스크탑 서비스** | `gui/DesktopCodes.java` 의 Binder 코드(`T_…`). 메인 쪽은 `gui/GuiClient.java`, `gui/GuiLink.java`, `monitorapp/DesktopApp.java` | 그대로 | 같은 코드에 답하는 다른 `GuiService`. 메인 쪽은 거의 그대로 |
 | **adb** | `pacesetter/PhoneLink.java` 의 `Adb`. 구현은 `pacesetter/GuestAdb.java` 하나인데 `PhoneLinkFeed`, `PhoneShell`, `MonitorPacesetter` 가 그 형을 바로 쓴다 | `GuestAdb` | `AppAdb` |
 | **백업의 우분투 쪽** | `backup/Backup.java` 가 rootfs 를 바로 담고 바꾸던 부분. 이제 `backup/GuestBackup` | `HookGuestBackup` | `AvfGuestBackup` (아직 설정과 앱 파일만) |
+| **글이 아닌 클립보드** | `clip/ClipboardHub.java` 가 묻는 `ClipImages` | 글만 잇는다 | 그림을 주고받고, 비밀로 표시된 것은 넘기지 않는다 |
 | **판 전용 명령** | `command/GuestCommands.java` 가 부르는 `EngineCommands` | Wine, 영상 해독 | `VmCommands` 의 `pocketop vm …` |
 
 `Guest` 의 동사는 넷이다. 그 밖에 데스크탑이 떴는지, 시간대 맞추기, 마이크를 넣는 곳처럼 두 판이 다르게 하는 작은 것이 몇 개 더 있다.
@@ -110,9 +111,13 @@ Go 로 쓴 정적 실행 파일 하나다. 고른 까닭: 연결 수십 개를 �
 
 ### 부름 (7004)
 
-앱이 빈 연결 넷을 걸어 둔다. 게스트 프로그램이 `/run/pocketop/<이름>.sock` 에 붙으면 relay 가 빈 연결 하나에 `{"name":"command"}` 를 쓰고 둘을 잇는다. 앱은 쓰인 만큼 다시 채운다. 이름은 `command`(명령 `pocketop …`), `open`(주소 열기), `camera`, `clip`, `ime` 이고 그 위의 말은 지금의 규약 그대로다.
+앱이 빈 연결 넷을 걸어 둔다. 게스트 프로그램이 `/run/pocketop/<이름>.sock` 에 붙으면 relay 가 빈 연결 하나에 `{"name":"command"}` 를 쓰고 둘을 잇는다. 앱은 쓰인 만큼 다시 채운다. 이름은 `command`(명령 `pocketop …`), `open`(주소 열기), `camera` 이고 그 위의 말은 지금의 규약 그대로다.
 
-소리와 마이크, 음량은 7003 으로 게스트의 PipeWire 에 붙는다. 세션의 일(클립보드, 한글)은 사용자 systemd 유닛이 하고 relay 는 바이트만 잇는다.
+소리와 마이크, 음량은 7003 으로 게스트의 PipeWire 에 붙는다. 클립보드와 한글은 세션에서 도는 데몬이 하고, 앱이 7003 으로 그 소켓에 붙는다. relay 는 바이트만 잇는다.
+
+- **한글**: 조합은 지금처럼 앱이 한다 (`input/HangulInput`). 데몬은 KWin 의 입력기 자리에 앉아 조합 중인 글자와 완성된 글자를 입력란에 넣는다. KWin 이 띄우므로 유닛이 없고, 두 판이 같은 파일을 쓴다. 시스템 설정의 가상 키보드에서 다른 입력기를 고르면 그것이 이긴다.
+- **클립보드**: 글과 그림. 데몬이 KWin 의 클립보드를 보고 있다가 넘긴다. 비밀번호로 표시된 것은 어느 쪽에서도 넘기지 않는다 (KDE 의 `x-kde-passwordManagerHint`, 안드로이드의 `IS_SENSITIVE`). 데스크탑의 그림은 앱의 캐시에 두고 붙이는 앱에만 읽게 해 준다.
+- **자판 배열**: 앱의 설정을 데스크탑이 뜰 때와 바뀔 때 KWin 에 넣는다. 한글은 앱이 조합하므로 늘 영문 배열 가운데 하나다.
 
 ## VM 의 생명
 

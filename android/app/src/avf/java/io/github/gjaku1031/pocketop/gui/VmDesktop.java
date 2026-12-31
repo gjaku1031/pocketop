@@ -13,6 +13,7 @@ import io.github.gjaku1031.pocketop.text.NotShown;
 import io.github.gjaku1031.pocketop.vm.VmClient;
 
 import java.io.BufferedReader;
+import java.io.File;
 import java.io.IOException;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
@@ -36,14 +37,19 @@ final class VmDesktop extends DesktopStub implements ScreenOwner.Port<Surface> {
     private final Thread screenThread = new Thread(screen, "pocketop-screen");
     private final GuestInput input;
     private final DesktopSound sound = new DesktopSound();
-    private final DesktopClip clip = new DesktopClip();
-    private final DesktopText text = new DesktopText();
+    private final DesktopClip clip;
+    private final DesktopText text;
     /** 지금 이음. dump 만 본다 */
     private volatile RendererLink link;
 
     VmDesktop(Context c) {
         machine = new VmClient(c);
         input = new GuestInput(machine);
+        clip = new DesktopClip(machine, new File(c.getCacheDir(), "clip"), new DesktopClip.Phone() {   // 폴더는 clip.ClipImages 와 같다
+            @Override public void text(String s) { reports.clipboard(s, false); }
+            @Override public void image(File f) { reports.image(f.getPath()); }
+        });
+        text = new DesktopText(machine, input, new File(c.getFilesDir(), ".wayland-rt"));
         screenThread.start();
         machine.listen((now, why) -> {
             input.machine(now == VmClient.State.UP);
@@ -79,6 +85,7 @@ final class VmDesktop extends DesktopStub implements ScreenOwner.Port<Surface> {
     @Override void awaitField() { text.awaitField(); }
     @Override void keyboardLayout(String xkb) { text.layout(xkb); }
     @Override void clipboard(String s) { clip.phoneCopied(s); }
+    @Override void clipboardImage(String path) { clip.phoneCopied(new File(path)); }
     @Override void audioTarget(String target) { sound.target(target); }
     @Override void guestVolume(int raw) { sound.volume(raw); }
 
@@ -126,6 +133,8 @@ final class VmDesktop extends DesktopStub implements ScreenOwner.Port<Surface> {
     }
 
     @Override public void state(int state) {
+        clip.up(state == DesktopCodes.DESKTOP_UP);
+        text.up(state == DesktopCodes.DESKTOP_UP);
         reports.desktop(state);
         // 이 판의 커서는 게스트의 그림 안에 있다: 떠 있는 동안 메인이 제 화살표를 겹쳐 그리지 않게 숨긴 것으로 알린다. 아니면 모르는 그림이라 화살표로 돌아간다
         reports.cursor(new int[] {1, state == DesktopCodes.DESKTOP_UP ? 1 : 0, 0, 0, 0, 0}, GuestCursor.HEADER);

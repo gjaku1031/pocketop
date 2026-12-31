@@ -14,6 +14,8 @@
         <service android:name=".vm.VmService" android:process=":vm" android:exported="false" android:foregroundServiceType="specialUse">
             <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="Runs the user's Ubuntu virtual machine" />
         </service>
+        <!-- 데스크탑에서 복사한 그림을 붙이는 앱에 내준다 (clip/ClipImageProvider). 안드로이드가 붙이는 앱에게만 읽게 해 준다 -->
+        <provider android:name=".clip.ClipImageProvider" android:authorities="${applicationId}.clip" android:exported="false" android:grantUriPermissions="true" />
         <!-- 컴포지터가 없고 가상 머신의 GPU 를 도는 프로세스다. 두 판의 로그를 가려 보게 이름도 다르게 한다 -->
         <service android:name=".gui.GuiService" android:process=":gpu" tools:replace="android:process" />
     </application>

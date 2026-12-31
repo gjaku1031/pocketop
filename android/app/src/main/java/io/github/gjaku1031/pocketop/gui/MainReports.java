@@ -63,6 +63,19 @@ final class MainReports {
         } finally { d.recycle(); }
     }
 
+    /** 데스크탑에서 복사한 그림: 앱 폴더의 파일 */
+    void image(String path) {
+        IBinder to = main;
+        if (to == null) { Log.w(TAG, "데스크탑 복사: 받을 메인 프로세스가 없어 버림"); return; }
+        Parcel d = Parcel.obtain();
+        try {
+            d.writeString(path);
+            to.transact(T_GUEST_IMAGE, d, null, IBinder.FLAG_ONEWAY);
+        } catch (Exception e) {
+            Log.w(TAG, "데스크탑에서 복사한 그림을 메인 프로세스에 넘기지 못함", e);
+        } finally { d.recycle(); }
+    }
+
     /** 게스트가 정한 커서 그림. 꼴은 {@link GuestCursor}, n 은 채운 칸 수 */
     void cursor(int[] snapshot, int n) {
         IBinder to = main;
