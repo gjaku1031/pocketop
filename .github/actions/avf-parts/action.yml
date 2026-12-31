@@ -1,0 +1,55 @@
+# avf 판의 APK 를 짓기 전의 준비: 담을 adb 와 가상 머신에 드는 것을 제자리에 놓고 Java 와 SDK 를 갖춘다.
+# 같은 실행에서 vm-kit.yml 이 끝나 있어야 한다. build.yml 의 apk-avf 와 avf-release.yml 이 함께 쓴다.
+# setup-gradle 은 부르는 워크플로에 둔다: 캐시를 쓰는 조건을 tools/ci/workflow-check.py 가 거기서 본다.
+name: avf 판의 부품
+description: adb, 커널, 렌더러를 android/app/src/avf 에 놓고 Java 와 SDK 를 갖춘다
+
+runs:
+  using: composite
+  steps:
+    # 앱에 담을 adb (ADR-0086). 받는 소스·NDK·이미지는 build.sh 가 해시로 고정하므로 이 폴더가 같으면 다시 짓지 않는다
+    - name: adb 캐시
+      id: adb
+      uses: actions/cache@v4
+      with:
+        path: build/adb
+        key: avf-adb-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('tools/adb-build/**') }}
+
+    - name: adb 짓기 (tools/adb-build/build.sh)
+      if: steps.adb.outputs.cache-hit != 'true'
+      shell: bash
+      run: JOBS=$(nproc) tools/adb-build/build.sh build/adb
+
+    - name: adb 를 avf 판의 자리에
+      shell: bash
+      run: |
+        install -D -m 755 build/adb/arm64-v8a/libpocketop_adb.so android/app/src/avf/jniLibs/arm64-v8a/libpocketop_adb.so
+        sha256sum build/adb/arm64-v8a/libpocketop_adb.so
+
+    - uses: actions/download-artifact@v4
+      with:
+        name: vm-kit
+        path: build/vm-kit
+
+    - name: 커널과 렌더러를 avf 판의 자리에
+      shell: bash
+      run: cp -R build/vm-kit/assets build/vm-kit/jniLibs android/app/src/avf/
+
+    - uses: actions/setup-java@v4
+      with:
+        distribution: temurin
+        java-version: '21'
+
+    - name: Android SDK 패키지 (러너에 없는 것만 받는다)
+      shell: bash
+      run: |
+        need=()
+        for p in "platforms;android-37.0" "build-tools;37.0.0" "ndk;27.1.12297006" "cmake;3.31.6"; do
+          [ -d "$ANDROID_HOME/${p//;//}" ] || need+=("$p")
+        done
+        echo "설치할 것: ${need[*]:-없음}"
+        if [ ${#need[@]} -gt 0 ]; then
+          sdk="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          (yes || true) | "$sdk" --licenses > /dev/null
+          "$sdk" --install "${need[@]}"
+        fi

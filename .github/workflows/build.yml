@@ -781,7 +781,7 @@ jobs:
     with:
       build_only: true
 
-  # avf 판(만드는 중, Release 로 내지 않는다)의 debug APK. 지금 판의 apk job 과 갈라 둔다: 여기서 늦거나 깨져도 지금 판의 APK 와 릴리스를 막지 않는다.
+  # avf 판의 debug APK. 밖에 내는 것은 avf-release.yml 이 짓는다. 지금 판의 apk job 과 갈라 둔다: 여기서 늦거나 깨져도 지금 판의 APK 와 릴리스를 막지 않는다.
   # 느린 층(손 실행)·main 에서. main 에서 이미 초록인 태그는 건너뛴다
   apk-avf:
     needs: [preflight, vm-kit]
@@ -805,48 +805,8 @@ jobs:
             echo "ORG_GRADLE_PROJECT_pocketopVersionName=$name"
           } >> "$GITHUB_ENV"
 
-      # 앱에 담을 adb (ADR-0086). 받는 소스·NDK·이미지는 build.sh 가 해시로 고정하므로 이 폴더가 같으면 다시 짓지 않는다
-      - name: adb 캐시
-        id: adb
-        uses: actions/cache@v4
-        with:
-          path: build/adb
-          key: avf-adb-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('tools/adb-build/**') }}
-
-      - name: adb 짓기 (tools/adb-build/build.sh)
-        if: steps.adb.outputs.cache-hit != 'true'
-        run: JOBS=$(nproc) tools/adb-build/build.sh build/adb
-
-      - name: adb 를 avf 판의 자리에
-        run: |
-          install -D -m 755 build/adb/arm64-v8a/libpocketop_adb.so android/app/src/avf/jniLibs/arm64-v8a/libpocketop_adb.so
-          sha256sum build/adb/arm64-v8a/libpocketop_adb.so
-
-      - uses: actions/download-artifact@v4
-        with:
-          name: vm-kit
-          path: build/vm-kit
-
-      - name: 커널과 렌더러를 avf 판의 자리에
-        run: cp -R build/vm-kit/assets build/vm-kit/jniLibs android/app/src/avf/
-
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '21'
-
-      - name: Android SDK 패키지 (러너에 없는 것만 받는다)
-        run: |
-          need=()
-          for p in "platforms;android-37.0" "build-tools;37.0.0" "ndk;27.1.12297006" "cmake;3.31.6"; do
-            [ -d "$ANDROID_HOME/${p//;//}" ] || need+=("$p")
-          done
-          echo "설치할 것: ${need[*]:-없음}"
-          if [ ${#need[@]} -gt 0 ]; then
-            sdk="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
-            (yes || true) | "$sdk" --licenses > /dev/null
-            "$sdk" --install "${need[@]}"
-          fi
+      - name: 담을 adb·커널·렌더러, Java 와 SDK
+        uses: ./.github/actions/avf-parts
 
       - uses: gradle/actions/setup-gradle@v4
         with:
