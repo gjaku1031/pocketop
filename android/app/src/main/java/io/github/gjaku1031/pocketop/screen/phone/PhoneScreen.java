@@ -690,6 +690,7 @@ public class PhoneScreen implements TileGrid.Listener {
             case SIDE: widgets.showSide(!r.on()); break;
             case GUIDE: act.showGuide(); break;
             case RATES: showRates(); break;
+            case ONLY: new DesktopOnlyApps(act, this, (name, args, then) -> command(name, () -> args, null, then != null, then)).open(); break;
             case CABLE_HELP: showCableHelp(); break;
             case REFRESH: nowOrLater(r, SettingsUbuntu.REFRESH, null); break;
             case BACKUP: if (free()) act.pickBackup(false); break;

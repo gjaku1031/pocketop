@@ -5,6 +5,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.util.Log;
 
+import io.github.gjaku1031.pocketop.appstop.DesktopOnly;
 import io.github.gjaku1031.pocketop.session.PocketopOff;
 
 /**
@@ -20,7 +21,10 @@ public class AutoStartReceiver extends BroadcastReceiver {
         // 설정에서 자동 시작을 껐거나 종료 타일로 껐으면 Pocketop 을 열 때만 돈다
         boolean auto = io.github.gjaku1031.pocketop.settings.PocketopSettings.autoStart(c), off = PocketopOff.isOff(c);
         if (!Watchdog.startOnBroadcast(a, auto, off)) {
-            if (Watchdog.BOOT.equals(a) || Watchdog.UPDATE.equals(a)) Log.i(PocketopService.TAG, "자동 시작 안 함 (" + (off ? "종료 타일로 꺼 둠" : "자동 시작 꺼짐") + "): " + a);
+            if (Watchdog.BOOT.equals(a) || Watchdog.UPDATE.equals(a)) {
+                Log.i(PocketopService.TAG, "자동 시작 안 함 (" + (off ? "종료 타일로 꺼 둠" : "자동 시작 꺼짐") + "): " + a);
+                giveAppsBack();
+            }
             return;
         }
         Log.i(PocketopService.TAG, "자동 시작: " + a);
@@ -29,5 +33,13 @@ public class AutoStartReceiver extends BroadcastReceiver {
         WatchdogJob.schedule(c);
         // 업데이트 땐 설치 마무리가 방금 띄운 프로세스를 한 번 더 죽일 수 있다: 몇 초 뒤 다시 확인
         if (Watchdog.recheckAfter(a)) WatchdogJob.scheduleRecheck(c);
+    }
+
+    /** 데스크탑 전용 모드가 막아 둔 앱은 Pocketop 을 띄우지 않기로 했어도 되돌리거나 알린다: 두면 그 앱의 알림이 계속 오지 않는다 */
+    private void giveAppsBack() {
+        DesktopOnly only = DesktopOnly.get();
+        if (only == null) return;
+        PendingResult wait = goAsync();
+        if (!only.giveBack(wait::finish)) wait.finish();
     }
 }

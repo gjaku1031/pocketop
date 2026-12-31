@@ -1,6 +1,7 @@
 package io.github.gjaku1031.pocketop.screen.settings;
 
 import io.github.gjaku1031.pocketop.R;
+import io.github.gjaku1031.pocketop.appstop.DesktopOnly;
 import io.github.gjaku1031.pocketop.screen.settings.SettingsPage.Kind;
 import io.github.gjaku1031.pocketop.screen.settings.SettingsPage.Option;
 import io.github.gjaku1031.pocketop.screen.settings.SettingsPage.Press;
@@ -31,13 +32,20 @@ public final class SettingsUbuntu {
      * @param videoDecode 이 폰에서 영상 하드웨어 해독을 확인했다: 아니면 스위치 대신 그렇다는 줄만
      * @param videoNote   켰지만 아직 쓰지 못하는 이유나 진행 (없으면 null)
      * @param inVm        우분투가 가상 머신에서 도는 판 ({@link UbuntuSetup#inVm}): 데스크탑을 따로 깔거나 지우지 않고, 덜 깔린 것은 마저 깐다
+     * @param only        데스크톱 전용 모드. 이 판에 없으면 null
      */
     public record Ubuntu(boolean installed, String version, int rev, boolean old, boolean desktop, boolean desktopDone, boolean desktopRemovable,
                   String doing, boolean stoppable, String failed, GuestSize size, String lastBackup, String later,
-                  boolean videoDecode, UbuntuSetup.Note videoNote, boolean inVm) {
+                  boolean videoDecode, UbuntuSetup.Note videoNote, boolean inVm, DesktopOnly.Look only) {
         Ubuntu(boolean installed, String version, int rev, boolean old, boolean desktop, boolean desktopDone, boolean desktopRemovable,
                String doing, boolean stoppable, String failed, GuestSize size, String lastBackup, String later) {
             this(installed, version, rev, old, desktop, desktopDone, desktopRemovable, doing, stoppable, failed, size, lastBackup, later, false, null, false);
+        }
+
+        Ubuntu(boolean installed, String version, int rev, boolean old, boolean desktop, boolean desktopDone, boolean desktopRemovable,
+               String doing, boolean stoppable, String failed, GuestSize size, String lastBackup, String later,
+               boolean videoDecode, UbuntuSetup.Note videoNote, boolean inVm) {
+            this(installed, version, rev, old, desktop, desktopDone, desktopRemovable, doing, stoppable, failed, size, lastBackup, later, videoDecode, videoNote, inVm, null);
         }
 
         public static final Ubuntu NONE = new Ubuntu(false, "", 0, false, false, false, false, null, false, null, null, "", null);
@@ -46,7 +54,7 @@ public final class SettingsUbuntu {
     public static final String REFRESH = "ubuntu_refresh", RESTORE = "backup_import";
     private static final String DOING = "ubuntu_doing", FAILED = "ubuntu_failed", STATE = "ubuntu_state", DESKTOP = "ubuntu_desktop_install",
             DESKTOP_REMOVE = "ubuntu_desktop_remove", BACKUP = "backup_export", REPLACE = "ubuntu_replace",
-            STOP = "ubuntu_replace_stop", INSTALL = "ubuntu_install", SIZE = "ubuntu_size";
+            STOP = "ubuntu_replace_stop", INSTALL = "ubuntu_install", SIZE = "ubuntu_size", ONLY = "desktop_only", ONLY_APPS = "desktop_only_apps";
 
     static List<Row> rows(Ubuntu u) {
         List<Row> out = new ArrayList<>();
@@ -70,6 +78,9 @@ public final class SettingsUbuntu {
             if (u.desktopDone || u.desktopRemovable)
                 out.add(new Row(DESKTOP_REMOVE, Kind.RUN, Texts.get(R.string.ubuntu_desktop_remove_title), null, null, false).explain(Texts.get(R.string.settings_ubuntu_desktop_remove_sub)));
         }
+        // 켤 때는 끌 앱을 먼저 보인다: 꺼진 스위치도 줄과 같이 창을 연다
+        if (u.only != null) out.add(new Row(ONLY, Kind.SWITCH, Texts.get(R.string.only_title), null, u.only.sub() == null ? Texts.get(R.string.only_sub) : u.only.sub(), u.only.on(),
+                Texts.get(R.string.only_info), null, ONLY_APPS));
         out.add(new Row(BACKUP, Kind.RUN, Texts.get(R.string.settings_ubuntu_backup), Texts.get(R.string.ubuntu_last_backup, u.lastBackup), null, false).explain(Texts.get(R.string.settings_ubuntu_backup_sub)));
         out.add(new Row(RESTORE, Kind.RUN, Texts.get(R.string.settings_ubuntu_restore), later(u, RESTORE, null), Texts.get(R.string.settings_ubuntu_restore_sub), false));
         if (u.installed) out.add(new Row(REPLACE, Kind.PICK, Texts.get(R.string.settings_ubuntu_replace), null, Texts.get(R.string.settings_ubuntu_replace_sub), false));
@@ -82,7 +93,9 @@ public final class SettingsUbuntu {
 
     /** 이 묶음의 줄이 아니면 null */
     static Press press(Row r) {
+        if (ONLY_APPS.equals(r.tap())) return Press.of(Press.What.ONLY);
         switch (r.id()) {
+            case ONLY: return Press.command("only_off", Map.of());
             case REFRESH: return Press.of(Press.What.REFRESH);
             case BACKUP: return Press.of(Press.What.BACKUP);
             case RESTORE: return Press.of(Press.What.RESTORE);

@@ -399,7 +399,7 @@ public final class SettingsPage {
         public Press(What what, String command, Map<String, String> args) { this(what, command, args, null); }
 
         /** 누름이 하는 일의 꼴. {@code COMMAND} 만 명령을 부르고 나머지는 화면이 한다. */
-        public enum What { NONE, /** 개발자 옵션의 무선 디버깅 줄을 연다 */ WIRELESS_SETTINGS, COMMAND, OPTIONS, LICENSES, REPORT, SKIP, GUIDE, /** 주사율 창 */ RATES, /** 케이블 안내 */ CABLE_HELP, REFRESH, BACKUP, RESTORE,
+        public enum What { NONE, /** 개발자 옵션의 무선 디버깅 줄을 연다 */ WIRELESS_SETTINGS, COMMAND, OPTIONS, LICENSES, REPORT, SKIP, GUIDE, /** 데스크톱 전용 모드가 끌 앱을 보이는 창 */ ONLY, /** 주사율 창 */ RATES, /** 케이블 안내 */ CABLE_HELP, REFRESH, BACKUP, RESTORE,
             /** 오른쪽 칸을 열거나 닫는다 */ SIDE }
 
         static Press of(What w) { return new Press(w, null, Map.of()); }
