@@ -5,7 +5,12 @@
 # 앱에 알리는 사건(boot, install)과 까닭의 이름은 README.md 에 있다.
 /bin/busybox mkdir -p /proc /sys /dev /run /tmp /root
 /bin/busybox --install -s /bin
-export PATH=/usr/sbin:/bin HOME=/root     # busybox 에도 mke2fs 와 e2fsck 가 있다. 진짜가 앞이다
+export PATH=/bin:/usr/sbin:/usr/bin HOME=/root
+# busybox 의 셸은 PATH 보다 제 안의 같은 이름을 먼저 쓴다. ext4 를 모르는 그것 대신 진짜를 부른다
+mke2fs() { /usr/sbin/mke2fs "$@"; }
+e2fsck() { /usr/sbin/e2fsck "$@"; }
+e2label() { /usr/sbin/e2label "$@"; }
+debugfs() { /usr/sbin/debugfs "$@"; }
 mount -t proc proc /proc
 mount -t sysfs sysfs /sys
 mount -t devtmpfs -o mode=755,nosuid dev /dev
@@ -324,11 +329,10 @@ if [ ! -d $S/home/ubuntu ]; then
     mv $S/home/.ubuntu-new $S/home/ubuntu
 fi
 
-# 폰의 시간대를 따른다. 앱이 준 글이라도 그대로 믿지 않는다
+# 폰의 시간대를 따른다. 앱이 준 글이라도 그대로 믿지 않는다: 없거나 모르는 이름이면 UTC
 tz=$(arg pocketop.tz)
-if echo "$tz" | grep -qE '^[A-Za-z0-9_+-]+(/[A-Za-z0-9_+-]+){0,2}$' && [ -f "$S/usr/share/zoneinfo/$tz" ]; then
-    ln -sfn "/usr/share/zoneinfo/$tz" $S/etc/localtime
-fi
+echo "$tz" | grep -qE '^[A-Za-z0-9_+-]+(/[A-Za-z0-9_+-]+){0,2}$' && [ -f "$S/usr/share/zoneinfo/$tz" ] || tz=Etc/UTC
+ln -sfn "/usr/share/zoneinfo/$tz" $S/etc/localtime
 
 relay_off
 ip link set eth0 down 2> /dev/null
