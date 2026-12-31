@@ -11,6 +11,7 @@ import sqlite3
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import unittest
 
@@ -87,8 +88,8 @@ class ClipTest(unittest.TestCase):
         self.log, self.starts = open(rt + "/log", "w+"), 0
         self.start()
 
-    def start(self):
-        env = dict(os.environ, XDG_RUNTIME_DIR=self.dir.name, XDG_DATA_HOME=self.dir.name)
+    def start(self, **env):
+        env = dict(os.environ, XDG_RUNTIME_DIR=self.dir.name, XDG_DATA_HOME=self.dir.name, **env)
         env.pop("WAYLAND_DISPLAY", None)
         self.daemon = subprocess.Popen([sys.executable, CLIP], env=env, stderr=self.log)
         self.addCleanup(self.daemon.wait)
@@ -173,6 +174,30 @@ class ClipTest(unittest.TestCase):
         a.put("text/plain", b"y" * ((1 << 20) + 1))
         a.put("text/plain", b"small")
         self.desktop_has(b"small")
+
+    def test_조금씩만_주는_프로그램에_붙잡히지_않는다(self):
+        self.daemon.kill()
+        self.daemon.wait()
+        self.start(POCKETOP_CLIP_READ_LIMIT="1")
+        a, serve = self.app(), self.kwin.serve
+
+        def drip(mime, fd):
+            def write():
+                with open(fd, "wb", buffering=0) as f:
+                    for _ in range(100):
+                        try:
+                            f.write(b"x")
+                        except BrokenPipeError:
+                            return
+                        time.sleep(0.1)
+            threading.Thread(target=write, daemon=True).start()
+
+        self.kwin.serve = drip
+        self.kwin.set_text(b"dripping")
+        self.assertEqual(a.got(), NOTHING)
+        self.kwin.serve = serve
+        self.kwin.set_text(b"next")
+        self.assertEqual(a.got(), ("text/plain", b"next"))
 
     def test_앱이_없는_동안_복사한_것은_붙으면_간다(self):
         self.kwin.set_text(b"alone")

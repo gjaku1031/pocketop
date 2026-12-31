@@ -28,7 +28,7 @@ final class DesktopClip implements SessionLink.Daemon, AutoCloseable {
     interface Phone {
         void text(String text);
 
-        /** 그림. 파일은 다음 그림이 올 때까지 둔다: 폰의 클립보드가 이 파일을 가리킨다 */
+        /** 그림. 파일은 폰의 클립보드가 가리키는 동안 있어야 한다: 메인이 지우고, 다음 그림이 오면 여기서도 지운다 */
         void image(File file);
     }
 

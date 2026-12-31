@@ -18,8 +18,8 @@ RUNTIME = "/run/user/1000"
 KEYS = dict(zip("1234567890", range(2, 12))) | {c: 16 + i for i, c in enumerate("qwertyuiop")} | {c: 30 + i for i, c in enumerate("asdfghjkl")} \
     | {c: 44 + i for i, c in enumerate("zxcvbnm")} | {"ctrl": 29, "alt": 56, "shift": 42, "enter": 28, "space": 57, "esc": 1, "f1": 59, "end": 107, "tab": 15, ".": 52}
 SLOW = float(os.environ.get("SLOW", "1"))
-# 누름이 KWin 을 지난 뒤 글자를 넣기까지: gui/DesktopText.GAP_MS
-GAP = 0.03 * SLOW
+# 누름이 KWin 을 지난 뒤 글자를 넣기까지: gui/DesktopText.GAP_MS. 에뮬레이션의 Kate 는 키 하나를 받는 데 더 걸려 크게 준다
+GAP = float(os.environ.get("GAP", 0.03 * SLOW))
 results = []
 
 
@@ -382,10 +382,12 @@ def menu(vm, keys, ime):
     keys.press("alt", "f1")
     if not check("menu/opens", until(lambda: ime.marks["m"], 60), ime.marks):
         return
+    if vm.host:
+        time.sleep(2 * SLOW)   # 에뮬레이션에서는 표시가 온 뒤에도 메뉴가 포커스를 받기까지 걸린다
     ime.say("F")
     keys.press("ctrl", "f")
     ime.word("ㅋ 코 콘")
-    check("menu/search-has-the-focus", ime.marks["a"] not in ("", before), ime.marks)
+    check("menu/search-has-the-focus", until(lambda: ime.marks["a"] not in ("", before), 5), ime.marks)
     time.sleep(5 * SLOW)
     if vm.host:
         vm.shoot("session-menu")
@@ -438,7 +440,7 @@ def clipboard(vm, keys, ime):
     desk_copy(vm, "text/plain", b"correct horse", "x-kde-passwordManagerHint")
     got = clip.next()
     check("clip/password-stays", got == ("none", b""), got and got[0])
-    log = vm.sh("journalctl --user -b --no-pager -u pocketop-clip", user="ubuntu")[1]
+    log = vm.sh("journalctl -b --no-pager --user-unit pocketop-clip")[1]   # 사용자의 기록은 root 만 읽을 수 있다
     check("clip/log-has-no-content", "bytes" in log and "horse" not in log and "폰의" not in log, log[-1500:])
     clip.put("text/plain", b"last thing before the restart")
     check("clip/after-the-password", until(lambda: desk_read(vm) == "last thing before the restart", 20))
@@ -457,7 +459,7 @@ def restart(vm):
     check("restart/phone-text-wins", desk_read(vm) == "copied on the phone meanwhile", desk_read(vm))
     got = clip.next(2)
     check("restart/old-text-is-not-sent", got is None, got)
-    info("데몬의 로그", vm.sh("journalctl --user -b --no-pager -o cat -u pocketop-clip | tail -12", user="ubuntu")[1])
+    info("데몬의 로그", vm.sh("journalctl -b --no-pager -o cat --user-unit pocketop-clip | tail -12")[1])
 
 
 def session(vm):

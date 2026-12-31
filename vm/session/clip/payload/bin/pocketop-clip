@@ -29,6 +29,7 @@ TEXTS = ("text/plain;charset=utf-8", "UTF8_STRING", TEXT, "TEXT", "STRING")
 IMAGES = ("image/png", "image/jpeg")
 LIMITS = {TEXT: 1 << 20, **dict.fromkeys(IMAGES, 32 << 20)}
 STALL = 5.0          # 복사한 프로그램이 이만큼 한 바이트도 주지 않으면 그만둔다 (초). 큰 그림은 이때 비로소 PNG 로 만든다
+READ_LIMIT = float(os.environ.get("POCKETOP_CLIP_READ_LIMIT", 20))    # 조금씩만 주는 프로그램에 붙잡히지 않게 전체에도 한도를 둔다 (초)
 APP_STALL = 10.0     # 앱이 이만큼 받지 않으면 끊는다 (초). 다시 붙으면 그때 보낸다
 KLIPPER_WAIT = 120   # 데스크탑이 뜬 뒤 Klipper 가 옛 글을 되살리기를 기다리는 시간 (초)
 KLIPPER_AGAIN = 2    # 되살릴 때는 몇 ms 사이에 같은 글을 여러 번 내놓기도 한다 (초)
@@ -146,9 +147,9 @@ class Desktop:
             self.send(self.selection, 0, wl_string(mime), w)
         finally:
             os.close(w)
-        out = bytearray()
+        out, until = bytearray(), time.monotonic() + READ_LIMIT
         with open(r, "rb", buffering=0) as f:
-            while select.select([f], [], [], STALL)[0]:
+            while (left := until - time.monotonic()) > 0 and select.select([f], [], [], min(STALL, left))[0]:
                 part = f.read(1 << 16)
                 if not part:
                     return bytes(out) if len(out) <= limit else None

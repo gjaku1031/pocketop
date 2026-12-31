@@ -59,6 +59,10 @@ final class ClipImages {
     private final ExecutorService worker = Executors.newSingleThreadExecutor(r -> new Thread(r, "pocketop-clip-im"));
     /** 마지막으로 본 그림: 주소와 복사한 때. 포커스를 얻을 때마다 읽으므로 같은 것을 다시 보내지 않는다 */
     private String last = "";
+    /** 폰의 클립보드에 넣은 데스크탑의 그림. 없으면 null */
+    private File shared;
+    /** 이보다 먼저 적힌 파일은 앞의 프로세스가 남긴 것이다 */
+    private final long born = System.currentTimeMillis();
 
     ClipImages(Context ctx, GuiClient gui, ClipRelay relay) {
         this.ctx = ctx;
@@ -77,19 +81,20 @@ final class ClipImages {
     /** 폰의 클립보드를 글로 읽기 전에 본다. 새 그림이면 데스크탑에 보내기 시작한다 */
     Seen see(ClipData c) {
         ClipDescription d = c.getDescription();
-        if (d == null) return Seen.TEXT;
-        if (d.getExtras() != null && d.getExtras().getBoolean(ClipDoor.SENSITIVE)) {
-            Log.i(ClipboardHub.TAG, "폰 클립보드: 비밀로 표시되어 넘기지 않음");
-            return Seen.KNOWN;
-        }
         Uri uri = c.getItemAt(0).getUri();
-        if (uri == null || !d.hasMimeType("image/*")) {
+        boolean ours = uri != null && ClipImageProvider.ours(ctx, uri);
+        leave(folder, ours ? uri.getLastPathSegment() : "", shared, born);
+        if (!ours) shared = null;
+        if (d == null) return Seen.TEXT;
+        boolean secret = d.getExtras() != null && d.getExtras().getBoolean(ClipDoor.SENSITIVE), image = uri != null && d.hasMimeType("image/*");
+        if (secret || !image || ours) {
             if (!last.isEmpty()) forget("phone-", null);
             last = "";
-            return Seen.TEXT;
+            if (secret) Log.i(ClipboardHub.TAG, "폰 클립보드: 비밀로 표시되어 넘기지 않음");
+            return secret || image ? Seen.KNOWN : Seen.TEXT;
         }
         String now = uri + " " + d.getTimestamp();
-        if (now.equals(last) || ClipImageProvider.ours(ctx, uri)) return Seen.KNOWN;
+        if (now.equals(last)) return Seen.KNOWN;
         last = now;
         relay.imageShared();
         worker.execute(() -> send(uri, now));
@@ -102,7 +107,11 @@ final class ClipImages {
             Files.createDirectories(folder.toPath());
             toPng(uri, f);
             long size = f.length();
-            if (size > MAX) throw new IOException("too big: " + size + " bytes");
+            if (size > MAX) {
+                f.delete();
+                Log.w(ClipboardHub.TAG, "폰의 그림 " + size + "바이트: 커서 데스크탑에 넘기지 않음");
+                return;
+            }
             main.post(() -> {
                 if (!which.equals(last)) {   // 바꾸는 사이에 다른 것을 복사했다
                     f.delete();
@@ -112,9 +121,9 @@ final class ClipImages {
                 gui.clipboardImage(f);
                 forget("phone-", f);
             });
-        } catch (IOException | RuntimeException e) {
+        } catch (IOException | RuntimeException | OutOfMemoryError e) {
             f.delete();
-            Log.w(ClipboardHub.TAG, "폰의 그림을 데스크탑에 넘기지 못함", e);
+            Log.w(ClipboardHub.TAG, "폰의 그림을 데스크탑에 넘기지 못함: " + e.getClass().getSimpleName());   // 예외의 글에는 사진의 이름이 든다
         }
     }
 
@@ -153,9 +162,23 @@ final class ClipImages {
             return;
         }
         last = "";
+        shared = image;
         relay.imageShared();
         forget("phone-", null);
         Log.i(ClipboardHub.TAG, "데스크탑의 그림 → 폰 클립보드 " + image.length() + "바이트");
+    }
+
+    /**
+     * 폰의 클립보드가 더는 가리키지 않는 데스크탑의 그림과, 앞의 프로세스가 남긴 것을 지운다. 방금 {@code :gpu} 가 적었고 아직 클립보드에 넣지 않은
+     * 것은 둔다.
+     *
+     * @param onPhone 폰의 클립보드가 가리키는 파일의 이름. 우리 것이 아니면 빈 글
+     * @param shared  우리가 마지막으로 넣은 것. 없으면 null
+     * @param born    이 프로세스가 시작한 때
+     */
+    static void leave(File folder, String onPhone, File shared, long born) {
+        File[] old = folder.listFiles(f -> !f.getName().equals(onPhone) && (f.equals(shared) || f.lastModified() < born));
+        if (old != null) for (File o : old) o.delete();
     }
 
     /** 이제 쓰지 않는 그림을 지운다 */
