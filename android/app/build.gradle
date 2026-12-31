@@ -200,6 +200,8 @@ dependencies {
     implementation project(':moonlight')
     // @RequiresApi: 안드로이드 13 부터인 것(박자 재기 ActualRefreshFeed.Burst, 레이어 ui/BufferLayer)을 lint 가 부르는 쪽까지 확인하게 한다 (:moonlight 와 같은 버전)
     implementation 'androidx.annotation:annotation:1.9.1'
+    // avf 판만: 가상 머신의 숨은 API(android.system.virtualmachine)를 부르게 한다 (vm/AvfHypervisor)
+    avfImplementation 'org.lsposed.hiddenapibypass:hiddenapibypass:6.1'
     testImplementation platform('org.junit:junit-bom:6.0.3')   // JUnit 묶음의 버전을 여기 한 곳에서 맞춘다
     testImplementation 'org.junit.jupiter:junit-jupiter'
     // Gradle 이 JUnit Platform 으로 테스트를 띄울 때 쓰는 launcher. Gradle 9 부터 자동으로 넣어 주지 않아 직접 둔다

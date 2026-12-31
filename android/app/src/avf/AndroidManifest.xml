@@ -2,6 +2,17 @@
 <!-- avf 판에만 더하는 것 (docs/avf/DESIGN.md). 두 판이 쓰는 것은 src/main/AndroidManifest.xml 에 있다 -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
+    <!-- 가상 머신을 만들고(앞) 구글이 서명하지 않은 우리 커널을 켜는(뒤) 권한. 설치로는 받지 못하고 adb 의 pm grant 로만 받는다 -->
+    <uses-permission android:name="android.permission.MANAGE_VIRTUAL_MACHINE" />
+    <uses-permission android:name="android.permission.USE_CUSTOM_VIRTUAL_MACHINE" tools:ignore="ProtectedPermissions" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <!-- 없는 폰에도 깔린다: 켤 때 말한다 -->
+    <uses-feature android:name="android.software.virtualization_framework" android:required="false" />
     <!-- 이름을 다르게: 지금 판과 한 폰에 같이 깔렸을 때 앱 목록에서 가려 보게 -->
-    <application android:label="Pocketop AVF" tools:replace="android:label" />
+    <application android:label="Pocketop AVF" tools:replace="android:label">
+        <!-- 가상 머신을 쥔 프로세스 (vm/VmService). 이 프로세스가 죽으면 가상 머신도 끊기므로 다른 것을 두지 않는다 -->
+        <service android:name=".vm.VmService" android:process=":vm" android:exported="false" android:foregroundServiceType="specialUse">
+            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="Runs the user's Ubuntu virtual machine" />
+        </service>
+    </application>
 </manifest>

@@ -144,6 +144,8 @@ Java libraries packed in the app
                       Apache-2.0 (licenses/Apache-2.0.txt)
   Bouncy Castle       MIT-style (licenses/bouncycastle.txt)
   JCodec              BSD-2-Clause (licenses/jcodec.txt)
+  AndroidHiddenApiBypass (AVF edition only)
+                      LSPosed, Apache-2.0 (licenses/Apache-2.0.txt)
 
 Linked into pocketop-relay, the daemon the AVF edition runs in Ubuntu (vm/relay)
   Go runtime and standard library

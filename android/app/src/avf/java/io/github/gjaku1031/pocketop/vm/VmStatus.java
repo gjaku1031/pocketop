@@ -1,0 +1,18 @@
+package io.github.gjaku1031.pocketop.vm;
+
+/**
+ * 가상 머신의 한때.
+ *
+ * @param state    켜짐
+ * @param why      꺼져 있거나 꺼지는 까닭. 없으면 null
+ * @param memMb    도는 것의 메모리 (MB). 꺼졌으면 0
+ * @param cpus     도는 것의 코어 수. 꺼졌으면 0
+ * @param network  도는 것에 네트워크가 달렸는지
+ * @param answers  우분투가 지금 제어 연결에 답하는지
+ * @param limitMb  이 폰의 한도 (MB)
+ * @param run      몇 번째로 켠 것인지. 켤 때마다 다르다: 켜라는 말이 받아들여졌는지 가린다
+ */
+record VmStatus(VmClient.State state, VmWhy why, int memMb, int cpus, boolean network, boolean answers, int limitMb, long run) {
+    /** @return 켜져 있거나 켜고 끄는 중이면 true */
+    boolean live() { return state != VmClient.State.OFF && state != VmClient.State.DIED; }
+}

@@ -23,7 +23,11 @@ public final class RelayControl implements Closeable {
     /** 이 앱이 아는 규약의 판. 게스트의 {@code vm/relay/control.go} 와 같이 올린다 */
     public static final int PROTOCOL = 1;
 
-    /** 게스트가 알리는 것을 듣는 쪽. 제어 연결의 읽는 스레드에서 불리므로 오래 붙잡지 않는다 */
+    /**
+     * 게스트가 알리는 것을 듣는 쪽. 제어 연결의 읽는 스레드에서 불리므로 오래 붙잡지 않는다.
+     * <b>여기서 {@link #ask}·{@link #powerOff}·{@link #setClock} 을 부르지 않는다</b>: 답을 읽을 스레드가 바로 이 스레드라 한도까지 멎는다.
+     * 물을 것이 있으면 다른 스레드에 맡긴다.
+     */
     public interface Listener {
         /**
          * 게스트의 상태가 바뀌었다. 이름마다 마지막 것이 지금의 상태다: 붙자마자 지금까지의 것을 한 번씩 받고, 바쁜 사이의 것은 합쳐진다.

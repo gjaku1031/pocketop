@@ -89,6 +89,7 @@ D2Coding 과 Pretendard 는 글꼴 이름을 예약해 두었다(Reserved Font N
 | virglrenderer `605ec0aa`, venus-protocol `ca19b635` (`vm/venus/`, avf 판만) | 저장소에는 패치 여섯만 있다. 지을 때 [virgl/virglrenderer](https://gitlab.freedesktop.org/virgl/virglrenderer) 와 [virgl/venus-protocol](https://gitlab.freedesktop.org/virgl/venus-protocol) 의 그 커밋을 받아 `libpocketop_venus.so` 에 묶는다 | MIT, 안에 든 xxHash 는 BSD-2-Clause, C11 스레드 흉내는 BSL-1.0 (`licenses/virglrenderer.txt`) | 고침 |
 | Mesa 26.2.8 의 Venus 드라이버 (`vm/venus/SOURCE`, avf 판만) | 저장소에는 없다. 지을 때 [archive.mesa3d.org](https://archive.mesa3d.org/) 의 소스를 받아 sha256 을 확인하고 고치지 않고 짓는다. 게스트에서 돈다 | MIT (`licenses/mesa-MIT.txt`) | 그대로 |
 | OkHttp 4.12.0, Okio 3.6.0, Kotlin 표준 라이브러리, AndroidX Annotation 1.9.1 | Maven | Apache-2.0 | 그대로 |
+| AndroidHiddenApiBypass 6.1 (avf 판만) | Maven `org.lsposed.hiddenapibypass:hiddenapibypass`, [LSPosed/AndroidHiddenApiBypass](https://github.com/LSPosed/AndroidHiddenApiBypass). 가상 머신의 숨은 API 를 부르게 한다 (`vm/AvfHypervisor.java`) | Apache-2.0 (`licenses/Apache-2.0.txt`) | 그대로 |
 | Bouncy Castle 1.87 | Maven | MIT 계열 (`licenses/bouncycastle.txt`) | 그대로 |
 | JCodec 0.2.5 | Maven | BSD-2-Clause (`licenses/jcodec.txt`) | 그대로 |
 | `android/gradle/wrapper/`, `gradlew*` | Gradle. 빌드 도구라 앱에 들어가지 않는다 | Apache-2.0 | 그대로 |

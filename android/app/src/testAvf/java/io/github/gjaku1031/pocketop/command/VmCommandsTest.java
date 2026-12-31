@@ -1,0 +1,57 @@
+package io.github.gjaku1031.pocketop.command;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import io.github.gjaku1031.pocketop.vm.VmPort;
+
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Consumer;
+
+/** {@code pocketop vm …}: 인자가 그대로 가는지, 등급, 꽂힌 것이 없을 때의 답 */
+class VmCommandsTest {
+    private final List<String> did = new ArrayList<>();
+    private final TestCatalog t = new TestCatalog();
+
+    @BeforeEach void plug() {
+        t.developer = true;
+        VmCommands.use(new VmPort() {
+            @Override public String status() { return "off"; }
+            @Override public String start(int memMb, Consumer<String> progress) { did.add("start " + memMb); return "on"; }
+            @Override public String stop(boolean force, Consumer<String> progress) { did.add("stop " + force); return "off"; }
+            @Override public List<String> log(boolean previous, int lines) { did.add("log " + previous + " " + lines); return List.of(); }
+        });
+    }
+
+    @AfterEach void unplug() { VmCommands.use(null); }
+
+    private Reply run(String... argv) { return t.run(Entrance.GUEST, argv).reply(); }
+
+    @Test void 인자가_그대로_간다() {
+        run("vm", "start");
+        run("vm", "start", "3072");
+        run("vm", "start", "memory=4096");
+        run("vm", "stop");
+        run("vm", "stop", "--force");
+        run("vm", "log", "5", "--previous");
+        assertEquals(List.of("start 0", "start 3072", "start 4096", "stop false", "stop true", "log true 5"), did);
+        assertEquals("No console output", run("vm", "log").text);
+    }
+
+    @Test void 개발자_옵션이_없으면_상태만_본다() {
+        t.developer = false;
+        assertEquals("off", run("vm", "status").text);
+        for (String c : new String[] {"start", "stop", "log"}) assertTrue(run("vm", c).error, c);
+        assertEquals(List.of(), did);
+    }
+
+    @Test void 꽂힌_것이_없으면_없다고_답한다() {
+        VmCommands.use(null);
+        assertEquals("No virtual machine here", run("vm", "status").text);
+    }
+}

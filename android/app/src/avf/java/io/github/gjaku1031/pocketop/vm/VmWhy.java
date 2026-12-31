@@ -1,0 +1,89 @@
+package io.github.gjaku1031.pocketop.vm;
+
+import io.github.gjaku1031.pocketop.R;
+import io.github.gjaku1031.pocketop.text.Texts;
+
+import java.io.IOException;
+
+/**
+ * 가상 머신을 켜지 못했거나 꺼진 까닭. 프로세스를 넘어 폰의 화면(폰의 언어)과 터미널(영어)이 같이 보므로 글이 아니라 종류와 값으로 나른다.
+ *
+ * @param kind 종류
+ * @param args 글에 끼울 값
+ */
+record VmWhy(Kind kind, String... args) {
+    /** 종류와 그 글 */
+    enum Kind {
+        /** 이 폰의 안드로이드가 앱에게 우리 커널의 가상 머신을 허락하지 않는다 */
+        UNSUPPORTED(R.string.vm_why_unsupported),
+        /** 이 안드로이드 판에 쓸 것이 없거나 막혀 있다 (이름) */
+        NO_API(R.string.vm_why_no_api),
+        /** adb 로 주는 권한이 없다 */
+        PERMISSION(R.string.vm_why_permission),
+        /** 있어야 할 파일이 없다 (이름들) */
+        MISSING(R.string.vm_why_missing),
+        /** 파일이 있으나 쓸 수 없는 꼴 (이름) */
+        BROKEN(R.string.vm_why_broken),
+        /** 바란 메모리가 범위 밖 (바란 것, 최소, 한도) */
+        SIZE(R.string.vm_why_size),
+        /** 폰의 저장 공간이 모자란다 (남은 것, 있어야 할 것) */
+        STORAGE(R.string.vm_why_storage),
+        /** 켜기에는 폰의 메모리가 모자란다 (남은 것, 있어야 할 것) */
+        MEMORY(R.string.vm_why_memory),
+        /** 앞 가상 머신이 디스크를 아직 쥐고 있다 */
+        DISK_BUSY(R.string.vm_why_disk_busy),
+        /** 안드로이드가 켜지 못했다 */
+        START(R.string.vm_why_start),
+        /** 부팅 한도 안에 우분투가 답하지 않았다 (분) */
+        NO_ANSWER(R.string.vm_why_no_answer),
+        /** 게스트의 커널이 죽었다 */
+        PANIC(R.string.vm_why_panic),
+        /** 도는 동안 폰의 메모리가 선 아래로 갔다 (남은 것) */
+        LOW_MEMORY(R.string.vm_why_low_memory),
+        /** 끄라고 했으나 답이 없어 바로 껐다 (초) */
+        FORCED(R.string.vm_why_forced),
+        /** 끊었는데 멈춘 것을 보지 못했다. 아직 돌고 있을 수 있다 */
+        STUCK(R.string.vm_why_stuck),
+        /** 우분투가 스스로 껐다 */
+        GUEST_OFF(R.string.vm_why_guest_off),
+        /** 스스로 죽었다 (AOSP 의 멈춘 까닭 번호) */
+        DIED(R.string.vm_why_died),
+        /** 가상 머신을 쥔 프로세스가 죽었다 */
+        ABRUPT(R.string.vm_why_abrupt);
+
+        final int text;
+
+        Kind(int text) { this.text = text; }
+    }
+
+    /** 이 까닭으로 켜지 못했다 */
+    static final class Refused extends IOException {
+        final transient VmWhy why;
+
+        Refused(VmWhy why, Throwable cause) {
+            super(why.toString(), cause);
+            this.why = why;
+        }
+    }
+
+    /**
+     * 값을 끼워 만든다.
+     *
+     * @param kind 종류
+     * @param args 글에 끼울 값
+     * @return 까닭
+     */
+    static VmWhy of(Kind kind, Object... args) {
+        String[] s = new String[args.length];
+        for (int i = 0; i < s.length; i++) s[i] = String.valueOf(args[i]);
+        return new VmWhy(kind, s);
+    }
+
+    /** @return 이 까닭으로 켜지 못했다는 예외 */
+    Refused refused() { return new Refused(this, null); }
+
+    /** @return 사람이 읽을 글. 부른 스레드의 언어 ({@link Texts#inTerminal}) */
+    String text() { return Texts.get(kind.text, (Object[]) args); }
+
+    @Override public String toString() { return kind + java.util.Arrays.toString(args); }
+}
