@@ -75,6 +75,19 @@ class ResidentsTest {
         assertEquals(List.of(310), p.kill());
     }
 
+    /** 지금 판과 avf 판은 진입 클래스가 같다: 가르지 않으면 나중에 켠 쪽이 먼저 켠 쪽의 상주를 내린다 */
+    @Test void 다른_판의_상주는_세지_않는다() {
+        String hook = "io.github.gjaku1031.pocketop", avf = hook + ".avf";
+        List<String> theirs = List.of("run", "/data/app/~~a==/" + avf + "-b==/base.apk", avf, "10321"),
+                mine = List.of("run", "/data/app/~~a==/" + hook + "-b==/base.apk", hook, "10320");
+        assertTrue(Residents.ours(mine, hook));
+        assertFalse(Residents.ours(theirs, hook));
+        assertTrue(Residents.ours(theirs, avf));
+        assertFalse(Residents.ours(mine, avf));
+        // 앱 ID 를 적지 않던 옛 판의 상주는 덮어 깐 뒤에 내려야 한다
+        assertTrue(Residents.ours(A, hook));
+    }
+
     static byte[] cmdline(String... args) { return (String.join("\0", args) + "\0").getBytes(StandardCharsets.UTF_8); }
 
     @Test void 명령_줄에서_클래스_이름_뒤의_인자() {
