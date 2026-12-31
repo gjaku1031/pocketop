@@ -191,7 +191,8 @@ public final class SettingsPage {
             case ABOUT:
                 out.add(new Row(VERSION, Kind.INFO, Texts.get(R.string.settings_version), v.version, null, false));
                 out.add(new Row(UPDATE, Kind.RUN, Texts.get(R.string.settings_update), v.update, null, false).explain(Texts.get(R.string.settings_update_sub)));
-                out.add(pick(PocketopSettings.UPDATE_CHANNEL, null, v).explain(Texts.get(R.string.settings_channel_sub)));
+                // 가상 머신의 판은 채널이 하나다 (update/Channel)
+                if (!v.ubuntu.inVm()) out.add(pick(PocketopSettings.UPDATE_CHANNEL, null, v).explain(Texts.get(R.string.settings_channel_sub)));
                 out.add(new Row(REPORT, Kind.OPEN, Texts.get(R.string.settings_report), null, null, false).explain(Texts.get(R.string.settings_report_sub)));
                 out.add(new Row(LICENSES, Kind.OPEN, Texts.get(R.string.settings_licenses), null, null, false));
                 out.add(new Row(PocketopSettings.DEVELOPER, Kind.SWITCH, Texts.get(R.string.settings_developer), null, null, v.developer()).explain(Texts.get(R.string.settings_developer_sub)));
