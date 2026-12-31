@@ -104,6 +104,12 @@ class VmSpecTest {
         return new VmSpec(new File("k"), new File("i"), List.of(), 2048, 0, 6, true, lang, zone).offline().params().stream().filter(p -> p.startsWith("pocketop.")).toList();
     }
 
+    @Test void 네트워크를_단_우분투는_앱이_길을_정해_줄_때까지_나가지_않는다() {
+        VmSpec s = new VmSpec(new File("k"), new File("i"), List.of(), 2048, 0, 6, true, "", "");
+        assertEquals(1, s.params().stream().filter("pocketop.net=held"::equals).count());
+        assertEquals(0, s.offline().params().stream().filter(p -> p.startsWith("pocketop.net")).count());
+    }
+
     @Test void 언어와_시간대를_커널_인자로_넘기고_끼어들_수_있는_값은_버린다() {
         assertEquals(List.of("pocketop.lang=ko_KR.UTF-8", "pocketop.tz=Asia/Seoul"), guest("ko_KR.UTF-8", "Asia/Seoul"));
         assertEquals(List.of("pocketop.lang=en_US.UTF-8", "pocketop.tz=Etc/GMT+9"), guest("en_US.UTF-8", "Etc/GMT+9"));

@@ -1,0 +1,15 @@
+[Unit]
+Description=Pocketop: hold outgoing connections until the phone app says which way they go
+DefaultDependencies=no
+# 우분투의 nftables.service 는 규칙을 모두 비우고 시작한다
+After=nftables.service
+Before=network-pre.target pocketop-relay.service shutdown.target
+Wants=network-pre.target
+Conflicts=shutdown.target
+ConditionPathExists=/usr/sbin/nft
+ConditionKernelCommandLine=pocketop.net=held
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/run/pocketop/bin/pocketop-relay hold

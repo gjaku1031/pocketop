@@ -13,6 +13,7 @@ var openers = map[string]func(r *relay, c *conn, head []byte) error{
 	"socket": openSocket,
 	"tcp":    openTCP,
 	"file":   openFile,
+	"net":    openNet,
 }
 
 type okLine struct {
