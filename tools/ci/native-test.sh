@@ -32,6 +32,14 @@ native=$root/android/moonlight/src/test/native
 "${CC:-cc}" "${flags[@]}" -D_GNU_SOURCE -o "$out/masked_title_test" "$src/masked_title.c" "$src/test/masked_title_test.c"
 "$out/masked_title_test"
 
+# 카메라의 장을 게스트로 보내기: 막힌·끊긴·반만 받는 게스트. 두 판의 소켓 꼴 모두
+"${CC:-cc}" "${flags[@]}" -D_GNU_SOURCE -pthread -o "$out/camera_send_test" "$root/android/app/src/main/cpp/test/camera_send_test.c"
+"$out/camera_send_test"
+
+# 카메라의 색 범위
+"${CC:-cc}" "${flags[@]}" -o "$out/camera_range_test" "$root/android/app/src/main/cpp/test/camera_range_test.c"
+"$out/camera_range_test"
+
 # 폰 터미널의 휠이 프로그램에 가는 바이트 (android/app/src/main/cpp/vt_wheel.h). 엔진은 앱에 묶는 arm64-v8a .a 를 그대로 링크하는데,
 # 그 .a 는 aarch64 리눅스에서만 링크된다: 다른 기계(CI 의 x64)에서는 건너뛴다. 엔진은 남의 코드라 SYSTEM 헤더로 둔다
 vt=$root/android/third_party/ghostty-vt
