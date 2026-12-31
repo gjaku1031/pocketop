@@ -75,8 +75,11 @@ func (r *relay) mountPhone(q *request) (map[string]any, after, error) {
 	if m, err := mountAt(h.Path); err == nil && m == phoneMount {
 		syscall.Unmount(h.Path, syscall.MNT_DETACH)
 	}
-	if err := os.MkdirAll(h.Path, 0o755); err != nil {
-		return nil, nil, err
+	// 막아 둔 것이 붙어 있으면 폴더는 있다. 그 자리는 무엇을 물어도 오류라 있는지 볼 수 없다
+	if m, err := mountAt(h.Path); err != nil || m != noPhoneMount {
+		if err := os.MkdirAll(h.Path, 0o755); err != nil {
+			return nil, nil, err
+		}
 	}
 	var failed error
 	err = rc.Control(func(fd uintptr) { failed = mount9p(phoneMount.source, h.Path, fd, h.Options) })
