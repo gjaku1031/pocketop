@@ -22,8 +22,8 @@ import io.github.gjaku1031.pocketop.R;
 import io.github.gjaku1031.pocketop.text.NotShown;
 import io.github.gjaku1031.pocketop.text.ShownText;
 
-import java.io.File;
 import java.io.FileDescriptor;
+import java.io.IOException;
 import java.util.List;
 
 /**
@@ -60,6 +60,12 @@ final class MicIn {
     /** ON = 폰 마이크를 열어 보냄, MUTED = 게스트는 쓰는 중이지만 '무음' 을 골라 0 을 보냄 */
     enum State { OFF, ON, MUTED, NO_PERMISSION }
 
+    /** 게스트의 소리 서버가 읽는 통로 ({@code Guest#microphone}) */
+    interface Pipe {
+        /** @return 막히지 않게 연 쓰는 쪽. 읽는 쪽이 없으면 던진다 */
+        FileDescriptor open() throws IOException;
+    }
+
     interface Listener {
         void onState(State s);
         /** 막힌 까닭 (null = 풀림). 막힌 동안에도 상태는 ON 이다 (무음을 보낸다) */
@@ -69,7 +75,7 @@ final class MicIn {
     }
 
     private final Context ctx;
-    private final File fifo;
+    private final Pipe pipe;
     private final Listener listener;
     private final AudioManager am;
     private final Object lock = new Object();
@@ -104,9 +110,9 @@ final class MicIn {
     private volatile int routeGen;
     private volatile boolean fallback;
 
-    MicIn(Context ctx, File fifo, Listener listener) {
+    MicIn(Context ctx, Pipe pipe, Listener listener) {
         this.ctx = ctx;
-        this.fifo = fifo;
+        this.pipe = pipe;
         this.listener = listener;
         am = ctx.getSystemService(AudioManager.class);
         // 다른 앱(통화 등)이 마이크를 가져가면 안드로이드는 우리 녹음을 '무음 처리(silenced)'로 바꾼다: 그 바뀜을 듣는다
@@ -243,10 +249,9 @@ final class MicIn {
         if (!pick.mute && !permitted()) return true;
         FileDescriptor fd;
         try {
-            // 막히지 않게 연다: 읽는 쪽(pulse)이 없으면 ENXIO 로 바로 실패한다 (기다리다 멈추지 않게)
-            fd = Os.open(fifo.getPath(), OsConstants.O_WRONLY | OsConstants.O_NONBLOCK | OsConstants.O_CLOEXEC, 0);
-        } catch (ErrnoException e) {
-            Log.w(TAG, "파이프 열기 " + fifo.getName() + ": " + e);
+            fd = pipe.open();
+        } catch (IOException e) {
+            Log.w(TAG, "마이크 통로 열기: " + e + (e.getCause() == null ? "" : " (" + e.getCause() + ")"));
             return false;
         }
         AudioDeviceInfo want = preferred(pick);

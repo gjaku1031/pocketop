@@ -52,16 +52,16 @@ GPU 드라이버를 만지는 코드가 가장 잘 죽으므로 VM 과 갈랐다
 |---|---|---|---|
 | **`Guest`** (새 인터페이스) | `guest/LinuxRuntime.java` 의 정적 함수를 `guest/` 밖의 파일 24개가 부른다 | 그것을 감싼다 | 7003, 7004 로 잇는다 |
 | **`UbuntuSetup`** (새 인터페이스) | `guest/GuestInstall.java`, `guest/GuestState.java` 를 설정·가이드·머리줄이 부른다 | 그대로 | VM 안의 설치를 지켜본다 |
-| **데스크탑 서비스** | `gui/GuiService.java` 의 Binder 코드(`T_…`). 메인 쪽은 `gui/GuiClient.java`, `gui/GuiLink.java`, `monitorapp/DesktopApp.java` | 그대로 | 같은 코드에 답하는 다른 `GuiService`. 메인 쪽은 거의 그대로 |
+| **데스크탑 서비스** | `gui/DesktopCodes.java` 의 Binder 코드(`T_…`). 메인 쪽은 `gui/GuiClient.java`, `gui/GuiLink.java`, `monitorapp/DesktopApp.java` | 그대로 | 같은 코드에 답하는 다른 `GuiService`. 메인 쪽은 거의 그대로 |
 | **adb** | `pacesetter/PhoneLink.java` 의 `Adb`. 구현은 `pacesetter/GuestAdb.java` 하나인데 `PhoneLinkFeed`, `PhoneShell`, `MonitorPacesetter` 가 그 형을 바로 쓴다 | `GuestAdb` | `AppAdb` |
 | **판 전용 명령** | `command/CommandCatalog.java` 의 `fill` | 훅, Wine 부품 | `pocketop vm …` |
 
-`Guest` 의 동사는 넷이다.
+`Guest` 의 동사는 넷이다. 그 밖에 데스크탑이 떴는지, 시간대 맞추기, 마이크를 넣는 곳처럼 두 판이 다르게 하는 작은 것이 몇 개 더 있다.
 
 - **돌리기**: 명령, 환경, 폴더, pty 크기 → `java.lang.Process` (크기 바꾸기와 신호가 더 있다). 지금 `ProcessBuilder` 를 쓰는 곳이 거의 그대로 남는다.
-- **붙기**: 게스트의 유닉스 소켓이나 TCP 포트 → 읽고 쓰는 흐름.
+- **붙기**: 게스트의 유닉스 소켓이나 TCP 포트 → 읽고 쓰는 흐름. 두 판이 함께 쓰는 코드에는 부르는 곳이 없어 `Guest` 에 넣지 않았다. avf 판의 코드가 통로를 바로 쓴다.
 - **받기**: 이름을 걸어 두면 게스트가 그 이름을 부를 때 흐름이 온다. 지금 `guest/GuestSocket.java` 를 쓰는 곳(명령, 카메라, 주소 열기)이 이것으로 바뀐다.
-- **파일**: 읽기, 쓰기, 목록. 지금 rootfs 폴더를 `File` 로 바로 여는 곳을 바꾼다.
+- **파일**: 읽기, 쓰기(목록은 부르는 곳이 없어 넣지 않았다). 지금 rootfs 폴더를 `File` 로 바로 여는 곳을 바꾼다.
 
 지금 판의 동작은 바뀌지 않아야 한다. 파일을 옮기는 커밋과 내용을 고치는 커밋을 가른다.
 `src/main` 경로를 박아 둔 도구와 워크플로가 28개 있고, 층 표([layers.md](../layers.md))도 함께 고친다.

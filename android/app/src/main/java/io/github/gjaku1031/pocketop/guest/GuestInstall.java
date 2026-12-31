@@ -53,42 +53,12 @@ import java.util.zip.GZIPInputStream;
  * 앱이 죽으면 다음에 뜬 앱이 {@link #resume} 으로 이어서 한다 ({@link JobRecord}): 받던 파일은 이어받고, 스크립트는 다시 돌려도 된다.
  * 쓰던 우분투를 아직 바꾸지 않은 다시 설치만은 이어서 하지 않는다: 지우는 일을 옛 허락으로 다시 시작하지 않는다.
  */
-public final class GuestInstall {
+public final class GuestInstall implements UbuntuSetup {
     private static final String TAG = "PocketopGuestInstall";
     /** 화면에 보여 줄 로그 줄 수 (전체는 files/guest-install.log) */
     private static final int LOG_LINES = 400;
 
-    /** 설치 일의 종류 (위 목록). 이름은 머리줄·알림에 보인다 */
-    public enum Job {
-        BASE(R.string.job_name_base), REFRESH(R.string.ubuntu_refresh_title), DESKTOP(R.string.ubuntu_desktop_title),
-        DESKTOP_REMOVE(R.string.ubuntu_desktop_remove_title),
-        DRIVER(R.string.job_name_driver), WINE_FINISH(R.string.job_name_wine_finish),
-        KWIN(R.string.job_name_kwin), VIDEO_DECODE(R.string.job_name_video_decode);
-
-        private final int title;
-        Job(int title) { this.title = title; }
-        /**
-         * 일의 이름을 앱의 언어로.
-         *
-         * @return 머리줄·알림·설정 화면에 보일 이름 (예: '우분투 설치')
-         */
-        public String title() { return Texts.get(title); }
-    }
-
-    /** 설치 상태를 듣는 쪽 (설정 화면·설치 가이드·폰 화면) */
-    public interface Listener {
-        /** 상태가 바뀌었다 (받는 바이트·로그 줄마다 올 수 있다). 아무 스레드에서나 불린다 */
-        void onChanged();
-    }
-
-    /**
-     * 우분투가 있는지·온전한지가 바뀌었을 수 있을 때만 부르는 Listener: rootfs 가 새로 들어갔을 때와 일이 시작되고 끝날 때.
-     * {@link Listener#onChanged} 는 받는 바이트와 로그 줄마다 오므로, 파일로 상태를 읽는 쪽은 이것으로 거른다
-     *
-     * @param r 바뀌었을 수 있을 때 부를 일 (부른 스레드에서)
-     * @return {@link #addListener} 에 달 Listener
-     */
-    public Listener onGuestChanged(Runnable r) {
+    @Override public Listener onGuestChanged(Runnable r) {
         java.util.concurrent.atomic.AtomicLong seen = new java.util.concurrent.atomic.AtomicLong(guestMark());
         return () -> {
             long now = guestMark();
@@ -97,30 +67,6 @@ public final class GuestInstall {
     }
 
     private long guestMark() { return LinuxRuntime.generation() * 2L + (active ? 1 : 0); }
-
-    /**
-     * 게스트 프로그램을 띄워 쓰는 쪽 (데스크탑·로컬 셸). 1단계가 쓰던 rootfs 를 갈아 끼우기 직전에 멈추고, 끝나면(실패해도) 다시 띄운다.
-     * 모두 메인 스레드에서 불린다. PocketopActivity 가 단다
-     */
-    public interface GuestUsers {
-        /** 게스트 프로그램(데스크탑·로컬 셸)을 멈춘다: rootfs 를 갈아 끼우기 직전 */
-        void stop();
-        /** 멈춘 것을 다시 띄운다: 갈아 끼우기가 끝났거나 실패한 뒤 */
-        void resume();
-        /** 설치 일 하나가 끝까지 됐다 (1단계·갱신·2단계): 깔리기를 기다리던 것을 띄운다 */
-        void installed();
-    }
-
-    /**
-     * 설치 일이 앱에 부탁하는 일. 서비스는 위 층(조립)의 것이라 이 패키지는 모른다: 앱({@code PocketopApp})이 구현한다 (docs/layers.md 꼴 3)
-     */
-    public interface Host {
-        /** 긴 일을 시작한다: 끝날 때까지 프로세스가 죽지 않게 포그라운드 서비스를 띄운다 */
-        void keepAlive();
-
-        /** 우분투의 프로그램이 모두 끝났다 (기준 화면의 폰 연결이 다음에 우분투가 새로 켜진 것으로 안다). 게스트는 기준 화면을 모른다 */
-        void ubuntuOff();
-    }
 
     @android.annotation.SuppressLint("StaticFieldLeak")   // 쥐고 있는 것은 앱 Context 다 (get 이 getApplicationContext 로 바꿔 넣는다)
     private static GuestInstall instance;
@@ -231,12 +177,7 @@ public final class GuestInstall {
     /** 앱이 뜨며 {@link #recoverInterruptedSwap} 이 홈 하나를 {@link #KEPT} 에 두었다 */
     private boolean homeKept;
 
-    /**
-     * 앱이 뜨며 제자리를 잃은 홈을 지금 홈 안에 비켜 두었으면, 그것을 알릴 글.
-     *
-     * @return 사용자 글, 그런 일이 없으면 null
-     */
-    public String keptHome() { return homeKept ? Texts.get(R.string.install_home_kept, KEPT) : null; }
+    @Override public String keptHome() { return homeKept ? Texts.get(R.string.install_home_kept, KEPT) : null; }
 
     private void recoverInterruptedSwap() {
         // 지난번 '다시 설치'가 rootfs 를 바꿔 넣다 끊겼으면, 화면이 상태를 읽기 전에 옛 rootfs·홈을 제자리로 (이름 바꾸기만, 지우기는 다음 일에서)
@@ -251,12 +192,7 @@ public final class GuestInstall {
     }
 
     // ================= 화면이 읽는 것 =================
-    /**
-     * 설치 일이 도는지.
-     *
-     * @return 돌고 있으면 true
-     */
-    public boolean running() { return active; }
+    @Override public boolean running() { return active; }
     /**
      * 지금 멈출 수 있는가. 받기·풀기는 멈췄다 이어서 할 수 있지만, 게스트 스크립트는 멈추면 bash 만 죽고 그 밑의 apt·dpkg 가
      * 남아 돌면서 다음 실행과 잠금을 다툰다 — 끝까지 두게 한다
@@ -264,57 +200,17 @@ public final class GuestInstall {
      * @return 일이 돌고 있고 아직 되돌릴 수 없는 곳을 넘지 않았으면 true
      */
     public boolean cancellable() { return active && !committed; }
-    /**
-     * 우분투를 (다시) 까는 중이고 아직 쓰던 것을 바꾸지 않아 멈출 수 있는지.
-     *
-     * @return 1단계가 멈출 수 있는 곳에 있으면 true
-     */
-    public boolean replaceStoppable() { return job == Job.BASE && cancellable(); }
-    /**
-     * 돌고 있거나 마지막으로 돈 일.
-     *
-     * @return 그 일. 한 번도 안 돌았으면 null
-     */
-    public Job job() { return job; }
-    /**
-     * 지금 하는 단계.
-     *
-     * @return 사람이 읽는 글 (앱의 언어 또는 게스트 스크립트가 준 글). 단계가 없으면 빈 글
-     */
-    public String step() { return step.get(); }
-    /**
-     * 지금 단계에서 한 양 ({@link #total} 과 같은 단위, 받기면 바이트).
-     *
-     * @return 한 양. 진행률을 모르는 단계면 0
-     */
-    public long done() { return done; }
-    /**
-     * 지금 단계의 전체 양.
-     *
-     * @return 전체 양. 진행률을 모르는 단계면 0
-     */
-    public long total() { return total; }
-    /**
-     * 지금 단계와 몇 % 인지 한 줄.
-     *
-     * @return "단계 42%" 꼴 (진행률을 모르면 단계만)
-     */
-    public String progress() {
+    @Override public boolean replaceStoppable() { return job == Job.BASE && cancellable(); }
+    @Override public Job job() { return job; }
+    @Override public String step() { return step.get(); }
+    @Override public long done() { return done; }
+    @Override public long total() { return total; }
+    @Override public String progress() {
         long all = total;
         return step() + (all > 0 ? " " + done * 100 / all + "%" : "");
     }
-    /**
-     * 마지막 일이 실패한 까닭.
-     *
-     * @return 사용자 글 (앱의 언어). 실패하지 않았으면 null
-     */
-    public String error() { Supplier<String> e = error; return e == null ? null : e.get(); }
-    /**
-     * 마지막 일이 끝까지 됐는지.
-     *
-     * @return 됐으면 true (돌고 있거나 실패했으면 false)
-     */
-    public boolean finishedOk() { return finishedOk; }
+    @Override public String error() { Supplier<String> e = error; return e == null ? null : e.get(); }
+    @Override public boolean finishedOk() { return finishedOk; }
 
     /** @return 로그 칸의 줄. 두 언어 줄({@link #SEP})은 부른 스레드의 쪽으로 (폰 화면은 폰의 언어, 터미널은 영어) */
     public synchronized List<String> logLines() {
@@ -349,92 +245,41 @@ public final class GuestInstall {
      */
     public File logFile() { return new File(app.getFilesDir(), "guest-install.log"); }
 
-    /**
-     * 상태를 듣는 쪽을 단다 (같은 것을 두 번 달지 않는다).
-     *
-     * @param l 아무 스레드에서나 불린다
-     */
-    public void addListener(Listener l) { listeners.addIfAbsent(l); }
-    /**
-     * 게스트 프로그램을 띄워 쓰는 쪽을 단다 (하나만, 갈아 끼운다). PocketopActivity 가 단다.
-     *
-     * @param u 메인 스레드에서 불린다
-     */
-    public void setGuestUsers(GuestUsers u) { users = u; }
-    /**
-     * u 가 지금 달린 것일 때만 뗀다 (Activity 가 새로 만들어지며 먼저 단 뒤 옛 것이 떼는 순서 대비).
-     *
-     * @param u 떼려는 것
-     */
-    public void clearGuestUsers(GuestUsers u) { if (users == u) users = null; }
-    /**
-     * {@link #addListener} 로 단 것을 뗀다.
-     *
-     * @param l 단 것과 같은 객체
-     */
-    public void removeListener(Listener l) { listeners.remove(l); }
+    @Override public void addListener(Listener l) { listeners.addIfAbsent(l); }
+    @Override public void setGuestUsers(GuestUsers u) { users = u; }
+    @Override public void clearGuestUsers(GuestUsers u) { if (users == u) users = null; }
+    @Override public void removeListener(Listener l) { listeners.remove(l); }
 
     /** 받은 파일을 두는 곳. 캐시 폴더가 아니다: 0.9 GB 를 받는 중에 시스템이 지우면 안 된다 */
     File downloads() { return new File(app.getFilesDir(), "guest-dl"); }
 
-    /**
-     * 앱 폴더가 있는 저장소의 남은 자리 (디버그 {@code guest free} 로 흉내 냈으면 그 값).
-     *
-     * @return 바이트
-     */
-    public long freeBytes() {
+    @Override public long freeBytes() {
         long pretend = pretendFree;
         return pretend >= 0 ? pretend : new StatFs(app.getFilesDir().getPath()).getAvailableBytes();
     }
 
-    /**
-     * 데스크탑 설치를 시작하는 데 필요한 빈자리. 이미 받아 둔 만큼은 뺀다 (끊겼다 다시 할 때).
-     *
-     * @return 바이트 (적어도 1 GiB)
-     */
-    public long desktopFree() {
+    @Override public long desktopFree() {
         File pack = Fetch.file(downloads(), GuestManifest.DESKTOP, ".tar.zst");
         long have = pack.isFile() ? pack.length() : new File(pack.getPath() + ".part").length();
         return Math.max(GuestManifest.STAGE2_FREE - have, 1L << 30);
     }
 
+    @Override public long baseFree() { return GuestManifest.STAGE1_FREE; }
+    @Override public long baseDownload() { return GuestManifest.STAGE1_DOWNLOAD; }
+    @Override public long desktopDownload(String language) { return GuestManifest.desktopDownload(language); }
+    @Override public GuestSize size() { return GuestSize.measure(LinuxRuntime.root(), freeBytes()); }
+
     /** 디버그 {@code guest free <MB>}: 폰을 채우지 않고 자리가 모자란 때를 본다. 음수면 진짜 값. 앱이 다시 뜨면 없어진다 */
     private volatile long pretendFree = -1;
 
     // ================= 시작 · 멈춤 =================
-    /**
-     * 설치 일을 뒷 스레드에서 시작한다. 시작하면 포그라운드 서비스를 띄워 프로세스를 붙잡는다.
-     *
-     * @param j        할 일
-     * @param keepHome BASE 에서만: 이미 있는 rootfs 를 갈아 끼울 때 /home/ubuntu 를 새 rootfs 로 옮긴다 ('다시 설치'). 거짓이면 전부 지운다 ('초기화')
-     * @return 시작했으면 true. 이미 다른 일(백업 포함, {@link GuestWork})이 돌고 있으면 false
-     */
-    public boolean start(Job j, boolean keepHome) { return start(new JobRecord(j, keepHome, 1)); }
+    @Override public boolean start(Job j, boolean keepHome) { return start(new JobRecord(j, keepHome, 1)); }
 
-    /**
-     * {@link #start(Job, boolean)} 과 같되, 시킨 그 일의 끝을 볼 것을 준다.
-     *
-     * @param j        할 일
-     * @param keepHome {@link #start(Job, boolean)} 의 것
-     * @return 시작한 일. 이미 다른 일이 돌고 있으면 null
-     */
-    public synchronized GuestRun begin(Job j, boolean keepHome) { return start(j, keepHome) ? runs.get(j) : null; }
+    @Override public synchronized GuestRun begin(Job j, boolean keepHome) { return start(j, keepHome) ? runs.get(j) : null; }
 
-    /**
-     * 그 일 가운데 마지막으로 시작한 것 (다른 길로 시작한 일의 끝을 볼 때).
-     *
-     * @param j 일
-     * @return 도는 중이거나 끝난 일, 이 프로세스에서 시작한 적이 없으면 null
-     */
-    public synchronized GuestRun lastRun(Job j) { return runs.get(j); }
+    @Override public synchronized GuestRun lastRun(Job j) { return runs.get(j); }
 
-    /**
-     * 일하다 프로세스가 죽어 남은 일이 있으면 이어서 한다. 앱이 뜰 때 한 번.
-     * 쓰던 우분투가 있는 다시 설치는 바꿔 넣기가 시작된 뒤에만 이어서 한다 (남은 것은 옛것 치우기와 패키지뿐이다). 그 전이면 쓰던 우분투가
-     * 그대로이니, 다시 하려면 사람이 다시 골라야 한다
-     * @return 이어서 하지 않은 까닭 (사람에게 알릴 글). 이어서 하거나 남은 일이 없으면 null
-     */
-    public String resume() {
+    @Override public String resume() {
         File files = app.getFilesDir();
         JobRecord left = JobRecord.read(files);
         if (left == null || active) return null;
@@ -449,53 +294,36 @@ public final class GuestInstall {
         return null;
     }
 
-    /**
-     * 앱을 올린 뒤 깔린 우분투를 이 판에 맞춘다. 앱이 뜰 때 한 번, 뒷 스레드에서, 끊긴 일을 이은({@link #resume}) 다음에.
-     * GPU 드라이버가 옛 판이면 그것만 갈아 끼우고, KWin 이 화면 버퍼를 잃어버리는 판이면 고친 것으로 바꾸고 (ADR-0084),
-     * Wine 에 새 판의 몫(감싸개·FEX·글꼴)을 마저 깐다 (ADR-0071). 한 번에 하나만 돌므로 겹치면 뒤의 것이 저마다 미룬다
-     */
-    public void checksAfterStart() {
+    @Override public void checksAfterStart() {
         for (AfterInstall a : fits) a.check();
     }
 
-    /** 설정의 영상 하드웨어 해독이 바뀌었다: 부품을 받아 놓거나 지운다. 메인 스레드에서 불러도 된다 */
-    public void videoDecodeChanged() { port.thread(video::check, "pocketop-video-check"); }
+    @Override public void videoDecodeChanged() { port.thread(video::check, "pocketop-video-check"); }
 
-    /**
-     * 설정 화면에 붙일 영상 하드웨어 해독의 형편. 기다리지 않으므로 메인 스레드에서 불러도 된다: 데몬에 이어지는지는 뒤에서 확인하고,
-     * 답이 오면 {@link Listener} 로 알린다.
-     *
-     * @return 켰지만 지금 하드웨어로 풀지 못하는 이유나 진행. 없으면 null
-     */
-    public VideoDecode.Note videoDecodeNote() { return videoDecodeNote(false); }
+    @Override public Note videoDecodeNote() { return videoDecodeNote(false); }
 
     /** @param wait 데몬에 이어지는지 지금 확인하고 답한다 (뒷 스레드에서). 거짓이면 아는 답만 쓰고, 모르면 확인하는 중이라고 한다 */
-    VideoDecode.Note videoDecodeNote(boolean wait) {
+    Note videoDecodeNote(boolean wait) {
         if (!port.videoDecode()) return null;
         String note = video.note();
-        if (note != null) return new VideoDecode.Note(note, false);
+        if (note != null) return new Note(note, false);
         if (!GuestState.read().desktopUsable()) return null;
-        if (!VideoDecode.installed(LinuxRuntime.root())) return new VideoDecode.Note(Texts.get(R.string.video_decode_missing), false);
+        if (!VideoDecode.installed(LinuxRuntime.root())) return new Note(Texts.get(R.string.video_decode_missing), false);
         File files = app.getFilesDir();
         String state = VideoDecode.desktopState(files);
         if (state == null) return null;
         Boolean linked = wait ? (Boolean) videoLink.ask() : videoLink.last(VideoDecode.desktopStateAt(files));
         if (Boolean.TRUE.equals(linked)) return null;
-        if (!state.equals(VideoDecode.IN_USE)) return new VideoDecode.Note(Texts.get(R.string.video_decode_failing, state), false);
-        return linked == null ? new VideoDecode.Note(Texts.get(R.string.video_decode_checking), true)
-                : new VideoDecode.Note(Texts.get(R.string.video_decode_no_answer), false);
+        if (!state.equals(VideoDecode.IN_USE)) return new Note(Texts.get(R.string.video_decode_failing, state), false);
+        return linked == null ? new Note(Texts.get(R.string.video_decode_checking), true)
+                : new Note(Texts.get(R.string.video_decode_no_answer), false);
     }
 
-    /**
-     * 영상 하드웨어 해독의 지금 (명령 {@code video-decode status}). 데몬에 이어지는지 확인하느라 1초까지 기다릴 수 있다: 뒷 스레드에서.
-     *
-     * @return 한 줄, 부른 스레드의 언어로
-     */
-    public String videoDecode() {
+    @Override public String videoDecode() {
         String why = io.github.gjaku1031.pocketop.capability.Capabilities.of(app).unsupported(io.github.gjaku1031.pocketop.capability.Capability.VIDEO_DECODE);
         if (why != null) return Texts.get(R.string.capability_setting_unsupported, why);
         if (!VideoDecode.on(app)) return Texts.get(R.string.video_decode_off);
-        VideoDecode.Note note = videoDecodeNote(true);
+        Note note = videoDecodeNote(true);
         if (note != null) return note.text();
         if (!GuestState.read().desktopUsable()) return Texts.get(R.string.video_decode_no_desktop);
         // 데스크톱이 부품을 쓰고 있다고 적혀 있으면 위에서 이미 이어 보았다
@@ -515,12 +343,7 @@ public final class GuestInstall {
     /** 다시 설치가 치울 rootfs 가 있다. 망가져 띄울 수 없는 것({@link LinuxRuntime#available})도 홈이 들어 있으니 있는 것이다 */
     static boolean hasRootfs(File files) { return new File(files, "linuxfs").exists(); }
 
-    /**
-     * 다시 설치하면 지워지는 우분투가 있는지 (허용 모달의 글). 지우는 쪽과 같은 기준이다.
-     *
-     * @return files/linuxfs 가 있으면 true (망가져 띄울 수 없는 것도)
-     */
-    public boolean replaces() { return hasRootfs(app.getFilesDir()); }
+    @Override public boolean replaces() { return hasRootfs(app.getFilesDir()); }
 
     /**
      * 일을 줄에 세우고 일꾼에서 돌린다. 한 번에 하나만.
@@ -557,7 +380,7 @@ public final class GuestInstall {
      * @return 답 한 줄 (로그로 나가고 화면에는 보이지 않는다)
      */
     @NotShown("디버그 인텐트 gui guest 의 답. status 의 글은 따로 옮긴다")
-    public String debug(String command) {
+    @Override public String debug(String command) {
         String[] w = command.trim().split("\\s+");
         String sub = w[0];
         switch (sub) {
@@ -624,12 +447,7 @@ public final class GuestInstall {
         return true;
     }
 
-    /**
-     * 다시 설치를 멈춘다: 쓰던 우분투는 그대로다.
-     *
-     * @return 멈췄으면 true. 이미 바꿔 넣기 시작했거나 다른 일이 돌면 false
-     */
-    public synchronized boolean cancelReplace() { return replaceStoppable() && cancel(); }
+    @Override public synchronized boolean cancelReplace() { return replaceStoppable() && cancel(); }
 
     /** 여기부터는 멈추지 않는다. 멈추라는 말이 먼저 왔으면 던진다: 받아들인 멈춤 뒤에 바꿔 넣는 일이 없게 한 잠금 안에서 */
     synchronized void noReturn() throws IOException {
@@ -983,26 +801,6 @@ public final class GuestInstall {
     }
 
     // ================= 깔린 뒤 맞추기 (AfterInstall) =================
-    /**
-     * Windows 프로그램 준비({@link Job#WINE_FINISH})와 KWin 바꾸기({@link Job#KWIN}) 동안 데스크탑을 붙잡는 쪽 (조립이 단다: 모니터 앱 module 의 hold·release).
-     * 까닭: 마무리가 apt 로 패키지를 깔고 감싸개를 잇는 동안 사람의 apt·Wine 프로그램과 겹치지 않게, KWin 은 반쯤 바뀐 채로 뜨지 않게
-     */
-    public interface DesktopGate {
-        /**
-         * 데스크탑을 내린 채 둔다. 아무 스레드
-         *
-         * @param why 붙잡는 일 ({@link Job#WINE_FINISH} 나 {@link Job#KWIN}). 모니터의 안내가 이것을 따른다
-         */
-        void close(Job why);
-        /**
-         * 그 일이 붙잡은 것만 푼다. 아무 스레드, 여러 번 불려도 된다
-         *
-         * @param why {@link #close} 에 준 일
-         */
-        void open(Job why);
-        /** 데스크톱이 떠 있어 미뤘다: 꺼 둔 데스크톱을 다시 띄우기 직전에 {@link #beforeDesktop} 을 불러 달라. 아무 스레드 */
-        void deferToDesktop();
-    }
 
     private static volatile DesktopGate gate = new DesktopGate() {
         @Override public void close(Job why) { }
@@ -1023,46 +821,26 @@ public final class GuestInstall {
     /** 데스크톱이 떠 있어 미뤘다: 다시 띄우기 직전에 {@link #beforeDesktop} 을 불러 달라고 한다 */
     static void deferToDesktop() { gate.deferToDesktop(); }
 
-    /**
-     * 사람이 '다시 시도' 를 눌렀다 (상시 알림·명령 {@code wine finish}): 이 판의 횟수와 '나중에' 를 따지지 않는다
-     * @return 시작하지 못한 까닭 (사람에게 보일 글), 시작했으면 null
-     */
-    public String wineFinishRetry() { return wine.retry(); }
+    @Override public Wine wine() {
+        // 지금 깔린 것으로 답한다 (dpkg 상태). 앱이 깐 뒤 사람이 apt remove 로 지웠으면 '지워짐': 앱은 다시 깔지 않는다 (리뷰 12-20)
+        if (GuestState.hangoverInstalled(LinuxRuntime.root())) return Wine.ON;
+        return WineFinish.removed(GuestState.read().wine, false) ? Wine.REMOVED : Wine.OFF;
+    }
 
-    /**
-     * 꺼 둔 데스크탑을 다시 띄우기 직전 (모니터 앱 module 의 open, 메인 스레드): 미뤄 둔 KWin 바꾸기나 마무리가 있으면 지금 시작해 데스크탑을 붙잡는다.
-     * 둘 다 있으면 KWin 이 먼저다 (받아 두어 짧다). 남은 하나는 다음에 띄울 때 한다.
-     * 데스크탑은 방금 꺼졌으므로 떠 있는지는 다시 보지 않는다 (메인 스레드에서 /proc 을 훑지 않는다)
-     * @return 시작했다 (데스크탑은 끝난 뒤 열린다)
-     */
-    public boolean beforeDesktop() {
+    @Override public String wineFinishRetry() { return wine.retry(); }
+
+    @Override public boolean beforeDesktop() {
         for (AfterInstall a : fits) if (a.beforeDesktop()) return true;
         return false;
     }
 
-    /**
-     * '나중에' (상시 알림·명령 {@code wine later}): 데스크탑을 바로 연다. 도는 스크립트는 끊지 않고 끝까지 간다
-     * (apt·dpkg 를 중간에 끊으면 잠금과 반쯤 깐 패키지가 사람의 apt 에 남는다: 우분투 갱신·데스크톱 설치를 화면에서 멈추지 않는 것과 같은 까닭).
-     * @return 붙잡고 있던 데스크탑을 열었다
-     */
-    public boolean wineFinishLater() { return wine.later(); }
+    @Override public boolean wineFinishLater() { return wine.later(); }
 
-    /** @return Windows 프로그램 준비가 돌며 데스크탑을 붙잡고 있다 ('나중에' 를 누를 수 있다) */
-    public boolean wineFinishHolding() { return wine.holding(); }
+    @Override public boolean wineFinishHolding() { return wine.holding(); }
 
-    /**
-     * Windows 프로그램 준비가 지금 도는지.
-     *
-     * @return {@link Job#WINE_FINISH} 가 돌고 있으면 true
-     */
-    public boolean wineFinishing() { return wine.finishing(); }
+    @Override public boolean wineFinishing() { return wine.finishing(); }
 
-    /**
-     * Wine 이 깔렸는데 Windows 프로그램 준비가 안 됐고 지금 돌지도 않는지: 그러면 '다시 시도' 를 권한다 (안 됨·망 없음·이 판에서 그만둠).
-     *
-     * @return 권할 때면 true
-     */
-    public boolean wineFinishNeeded() { return wine.needed(); }
+    @Override public boolean wineFinishNeeded() { return wine.needed(); }
 
     // ================= 도구 =================
     private interface UsersCall { void call(GuestUsers u); }

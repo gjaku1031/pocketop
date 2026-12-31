@@ -21,7 +21,7 @@ import java.util.function.Consumer;
 final class PulseWatch {
     static final String TAG = "PocketopMic";
 
-    /** 게스트 bash 명령을 띄운다 (진짜는 {@link GuestPulse#guest}: LinuxRuntime + PULSE_SERVER 환경, stderr 는 stdout 에 섞는다) */
+    /** 게스트 bash 명령을 띄운다 (진짜는 {@link GuestPulse#guest}: 우분투 + PULSE_SERVER 환경, stderr 는 stdout 에 섞는다) */
     interface Guest { Process run(String bash) throws IOException; }
 
     /**

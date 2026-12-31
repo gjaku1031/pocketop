@@ -1,7 +1,7 @@
 #!/usr/bin/python3
 """Javadoc 검사: 공부하며 읽는 코드. 기준은 CODING_STANDARDS.md "주석".
 
-1) 빠진 Javadoc — 실패. android/app/src/main/java 의 .java 에서 public·protected (인터페이스 안의 것은 적지 않아도 public) 인
+1) 빠진 Javadoc — 실패. android/app/src/{main,hook,avf}/java 의 .java 에서 public·protected (인터페이스 안의 것은 적지 않아도 public) 인
    메서드·생성자·클래스·인터페이스·enum·record 에 Javadoc(/** */)이 있어야 한다. 메서드·생성자의 Javadoc 에는
    설명 한 줄, 인자마다 같은 이름의 @param (모자라도 남아도 실패), void 가 아니면 @return (void 에 @return 이 있어도 실패).
    지나가는 것:
@@ -9,7 +9,7 @@
      메서드 몸 안(익명 클래스·람다·지역 클래스), 필드 초기값 안의 익명 클래스, enum 상수의 몸, private 타입 안
      인자의 애너테이션(@NotShown("…") 등)과 final 은 이름이 아니다. Javadoc 안의 /* 글은 주석을 열지 않는다.
    @throws 와 타입 인자(@param <T>)는 보지 않는다 (사람이 리뷰에서 본다).
-2) 옛 이슈 번호 — 실패. android/app/src/main/java 의 .java 주석에 `#숫자` 가 있으면 실패.
+2) 옛 이슈 번호 — 실패. 같은 파일의 주석에 `#숫자` 가 있으면 실패.
    이전 비공개 저장소의 이슈 번호라 이 저장소에서 찾을 수 없다: 까닭을 문장으로 쓴다 (AGENTS.md).
    지나가는 것: `TODO(#N)`·`FIXME(#N)` (stopgap-check.py 가 요구한다), 상류 이름이 바로 앞에 붙은 번호
    (`DroidDeck #4013`, `Nightjar PR #291`, `owner/repo#12`), 어셈블리 즉값 (`#0x2a`, `mov x8,#99`, `lsl #16`).
@@ -28,6 +28,7 @@ import tempfile
 from collections import Counter
 
 MAIN = "android/app/src/main/java"
+SOURCES = (MAIN, "android/app/src/hook/java", "android/app/src/avf/java")   # 두 판이 쓰는 것과 한쪽 판의 것
 ALLOW = "tools/ci/javadoc-allow.txt"
 UPSTREAM_DIRS = ("android/app/src/main/java/com/droiddeck/",)
 
@@ -437,7 +438,7 @@ def scan(root):
     def upstream(rel):
         return rel in allow or rel.startswith(UPSTREAM_DIRS)
 
-    for rel in java_files(root, MAIN):
+    for rel in (f for base in SOURCES for f in java_files(root, base)):
         if upstream(rel):
             continue
         with open(os.path.join(root, rel), encoding="utf-8", errors="replace") as f:
@@ -460,7 +461,7 @@ def main(argv):
     root = argv[0] if argv else os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
     missing, issues, gone = scan(root)
     if count:
-        c = Counter(os.path.dirname(p)[len(MAIN) + 1:] for p, *_ in missing)
+        c = Counter(os.path.dirname(p)[len("android/app/src/"):] for p, *_ in missing)
         ci = Counter(os.path.dirname(p) for p, *_ in issues)
         for k, v in sorted(c.items()):
             print("%5d  %s" % (v, k))

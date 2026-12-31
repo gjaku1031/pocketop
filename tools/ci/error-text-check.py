@@ -4,7 +4,7 @@
 예외 원문(클래스 이름·영어 메시지, 예: 'java.lang.IllegalArgumentException: unexpected host: zㅋ? ?')은 로그(앱 로그 타일)에만
 남기고, 사용자에게는 FailureText(io.github.gjaku1031.pocketop.failure)가 만든 원인별 한국어 한 줄을 보인다.
 
-보는 파일: android/app/src/main/java 의 .java. 실패 문구 분류기(FailureText·문라이트 StreamFailure)는 뺀다:
+보는 파일: 앱의 .java (두 판이 쓰는 것과 한쪽 판의 것, java_source.py). 실패 문구 분류기(FailureText·문라이트 StreamFailure)는 뺀다:
 예외 글을 까닭을 고르는 데만 읽는 곳이고, 사슬·일반 표는 FailureText 한 벌이다.
 예외 변수: catch 매개변수(타입 상관없이), 그리고 타입이 *Exception·*Error·*Throwable·*Failure 인 매개변수·지역 변수.
 그 범위 안에서 다음을 쓰면 위반이다 (Log.v/d/i/w/e/wtf(...) 안은 괜찮다, 주석·문자열 안은 보지 않는다):
@@ -23,13 +23,17 @@ usage: tools/ci/error-text-check.py [저장소 폴더 (기본 이 저장소)]   
        tools/ci/error-text-check.py --selftest                      위반 예시 파일에서 실패하는지 (임시 폴더)
 """
 import contextlib
+import glob
 import io
 import os
 import re
 import sys
 import tempfile
 
-SRC = "android/app/src/main/java"
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.dont_write_bytecode = True
+from java_source import SRC, java_files  # noqa: E402
+
 ALLOW = "tools/ci/error-text-allow.txt"
 TEXTS = ("android/app/src/main/res/values/strings.xml", "android/app/src/main/res/values-ko/strings.xml")
 GUEST = "guest"
@@ -256,12 +260,7 @@ def check(root):
     used = set()
     bad = []
     lost = []
-    files = []
-    for dp, _, fn in os.walk(os.path.join(root, SRC)):
-        for f in fn:
-            if f.endswith(".java"):
-                files.append(os.path.relpath(os.path.join(dp, f), root))
-    files.sort()
+    files = [os.path.relpath(f, root) for f in java_files(root)]
     for f in files:
         src = open(os.path.join(root, f), encoding="utf-8").read()
         for n, t in no_screens(src):
@@ -276,7 +275,8 @@ def check(root):
                 used.add(key)
             else:
                 bad.append("  %s:%d: %s" % (f, n, t))
-    for texts in TEXTS:
+    engines = [os.path.relpath(f, root) for f in sorted(glob.glob(os.path.join(root, "android/app/src/*/res/values*/strings_*.xml")))]   # 한쪽 판의 글
+    for texts in (*TEXTS, *engines):
         if os.path.exists(os.path.join(root, texts)):
             xml = open(os.path.join(root, texts), encoding="utf-8").read()
             lost += ["  %s:%d: \"%s\"" % (texts, n, t) for n, t in no_screens_xml(xml)]

@@ -72,7 +72,7 @@ public final class AndroidPocketopQuit implements PocketopQuit.Device {
 
     /** 메인 스레드에서 불린다 ({@link PocketopQuit#press}) */
     @Override public String longWork() {
-        if (io.github.gjaku1031.pocketop.guest.GuestInstall.get(app).running()) return Texts.get(R.string.pocketop_quit_ubuntu);
+        if (io.github.gjaku1031.pocketop.guest.UbuntuSetup.get(app).running()) return Texts.get(R.string.pocketop_quit_ubuntu);
         String job = PocketopCommands.get(app).runningJob();
         if (job != null) return job;
         if (io.github.gjaku1031.pocketop.backup.AndroidBackupPort.runner(app).busy()) return Texts.get(R.string.pocketop_quit_backup);   // 백업 진행 module: 내보내기·가져오기·시험 풀기

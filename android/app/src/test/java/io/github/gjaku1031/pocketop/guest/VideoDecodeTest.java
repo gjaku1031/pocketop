@@ -7,7 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.gjaku1031.pocketop.R;
-import io.github.gjaku1031.pocketop.guest.GuestInstall.Job;
+import io.github.gjaku1031.pocketop.guest.UbuntuSetup.Job;
 import io.github.gjaku1031.pocketop.text.Texts;
 
 import org.junit.jupiter.api.AfterEach;
@@ -57,7 +57,7 @@ class VideoDecodeTest {
 
     /** 뒤에서 확인할 것까지 마친 글 */
     private String note() {
-        VideoDecode.Note n = b.gi.videoDecodeNote(true);
+        UbuntuSetup.Note n = b.gi.videoDecodeNote(true);
         return n == null ? null : n.text();
     }
 
@@ -320,7 +320,7 @@ class VideoDecodeTest {
         b.gi.videoDecodeNote();
         b.threads.poll().run();
         assertEquals(2, told[0]);
-        assertEquals(new VideoDecode.Note(Texts.get(R.string.video_decode_no_answer), false), b.gi.videoDecodeNote());
+        assertEquals(new UbuntuSetup.Note(Texts.get(R.string.video_decode_no_answer), false), b.gi.videoDecodeNote());
         assertTrue(state.setLastModified(2_000_000));
         assertTrue(b.gi.videoDecodeNote().checking(), "새로 뜬 데스크톱에 앞의 답을 쓰지 않는다");
     }

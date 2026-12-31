@@ -22,8 +22,7 @@ import io.github.gjaku1031.pocketop.capability.DexWatch;
 import io.github.gjaku1031.pocketop.childlimit.ChildProcessLimit;
 import io.github.gjaku1031.pocketop.childlimit.ChildProcessLimitKeeper;
 import io.github.gjaku1031.pocketop.command.PocketopCommands;
-import io.github.gjaku1031.pocketop.guest.GuestInstall;
-import io.github.gjaku1031.pocketop.guest.GuestManifest;
+import io.github.gjaku1031.pocketop.guest.UbuntuSetup;
 import io.github.gjaku1031.pocketop.guest.GuestState;
 import io.github.gjaku1031.pocketop.guest.GuestWork;
 import io.github.gjaku1031.pocketop.media.MediaPermission;
@@ -56,7 +55,7 @@ import java.util.function.Consumer;
 
 /**
  * 설치 가이드의 화면 (ADR-0043·0044). 차례는 {@link Guide} 가 정하고, 단계마다의 일은 있던 것을 부른다: 권한은 {@link PermissionRows},
- * 우분투와 데스크탑은 {@link GuestInstall}, 페어링은 {@link MonitorPacesetter}, 복원은 폰 화면. 나가도 설치는 이어지고, 앱을 다시 열면 하던 단계에서 뜬다.
+ * 우분투와 데스크탑은 {@link UbuntuSetup}, 페어링은 {@link MonitorPacesetter}, 복원은 폰 화면. 나가도 설치는 이어지고, 앱을 다시 열면 하던 단계에서 뜬다.
  */
 public class GuideActivity extends Activity {
     /** '백업에서 가져오기' 를 골랐다: 파일 창과 비밀번호 창이 있는 {@link PocketopActivity} 가 이어서 한다 */
@@ -67,7 +66,7 @@ public class GuideActivity extends Activity {
     private static final long LOOK_MS = 1000;
 
     private Guide guide;
-    private GuestInstall installer;
+    private UbuntuSetup installer;
     private GuideViews views;
     private GuideViews.Page page;
     private Guide.Step now;
@@ -91,7 +90,7 @@ public class GuideActivity extends Activity {
 
     private final Handler main = new Handler(Looper.getMainLooper());
     private final Runnable redraw = this::progressed;
-    private final GuestInstall.Listener installing = () -> {
+    private final UbuntuSetup.Listener installing = () -> {
         if (!main.hasCallbacks(redraw)) main.postDelayed(redraw, REDRAW_MS);
     };
     /** 달라졌을 때만 그린다: 통째로 다시 그리면 누르던 단추가 사라진다 */
@@ -101,7 +100,7 @@ public class GuideActivity extends Activity {
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
         guide = Guide.of(this);
-        installer = GuestInstall.get(this);
+        installer = UbuntuSetup.get(this);
         views = new GuideViews(this);
         page = GuideViews.page(this);
         again = !guide.pending();
@@ -246,8 +245,8 @@ public class GuideActivity extends Activity {
     private UbuntuStep look() {
         GuestState g = GuestState.read();
         // 데스크탑은 다음 단계의 일이다: 까는 동안 돌아와도 우분투는 다 된 것으로 보인다
-        boolean desktop = installer.running() && installer.job() == GuestInstall.Job.DESKTOP;
-        return UbuntuStep.of(GuestWork.PROCESS.now() != null && !desktop, installer.replaces(), g.stage1Done(), g.stage1Interrupted(), installer.freeBytes(), GuestManifest.STAGE1_FREE);
+        boolean desktop = installer.running() && installer.job() == UbuntuSetup.Job.DESKTOP;
+        return UbuntuStep.of(GuestWork.PROCESS.now() != null && !desktop, installer.replaces(), g.stage1Done(), g.stage1Interrupted(), installer.freeBytes(), installer.baseFree());
     }
 
     private void ubuntu() {
@@ -266,28 +265,28 @@ public class GuideActivity extends Activity {
         }
         String failed = installer.error() != null ? installer.error() : io.github.gjaku1031.pocketop.backup.AndroidBackupPort.runner(this).failed();
         if (failed != null) warn(Texts.get(R.string.guide_ubuntu_failed, failed));
-        GuestInstall.Job job = look == UbuntuStep.CONTINUE ? GuestInstall.Job.REFRESH : GuestInstall.Job.BASE;
-        if (askingMetered && look != UbuntuStep.SHORT) { askMetered(GuestManifest.STAGE1_DOWNLOAD, job); return; }
+        UbuntuSetup.Job job = look == UbuntuStep.CONTINUE ? UbuntuSetup.Job.REFRESH : UbuntuSetup.Job.BASE;
+        if (askingMetered && look != UbuntuStep.SHORT) { askMetered(installer.baseDownload(), job); return; }
         if (look == UbuntuStep.CONTINUE) {
             para(Texts.get(R.string.guide_ubuntu_cut));
             pill(R.string.guide_ubuntu_continue, true, () -> start(job));
             return;
         }
-        para(Texts.get(R.string.guide_ubuntu_space, size(GuestManifest.STAGE1_FREE), size(installer.freeBytes()), size(GuestManifest.STAGE1_DOWNLOAD)));
+        para(Texts.get(R.string.guide_ubuntu_space, size(installer.baseFree()), size(installer.freeBytes()), size(installer.baseDownload())));
         if (look == UbuntuStep.SHORT)
-            warn(Texts.get(R.string.guide_ubuntu_short, size(UbuntuStep.more(GuestManifest.STAGE1_FREE, installer.freeBytes()))));
+            warn(Texts.get(R.string.guide_ubuntu_short, size(UbuntuStep.more(installer.baseFree(), installer.freeBytes()))));
         pill(R.string.job_name_base, true, look == UbuntuStep.SHORT ? null : () -> start(job));
         para(Texts.get(R.string.guide_restore_text));
         pill(R.string.guide_restore, false, this::restore);
     }
 
-    private void askMetered(long download, GuestInstall.Job job) {
+    private void askMetered(long download, UbuntuSetup.Job job) {
         para(Texts.get(R.string.guide_metered, size(download)));
         pill(R.string.guide_metered_yes, true, () -> { guide.agreeMetered(now); start(job); });
         pill(R.string.guide_metered_no, false, () -> { askingMetered = false; draw(); });
     }
 
-    private void start(GuestInstall.Job job) {
+    private void start(UbuntuSetup.Job job) {
         // 끊긴 마무리도 패키지를 받는다
         if (!guide.meteredAgreed(now) && getSystemService(ConnectivityManager.class).isActiveNetworkMetered()) {
             askingMetered = true;
@@ -295,7 +294,7 @@ public class GuideActivity extends Activity {
             return;
         }
         askingMetered = false;
-        if (job == GuestInstall.Job.BASE) guide.installing();
+        if (job == UbuntuSetup.Job.BASE) guide.installing();
         // 이 화면은 우분투가 없을 때만 까니 남길 홈도 없지만, 있다면 남기는 쪽으로
         if (!installer.start(job, true)) Log.w(PocketopActivity.TAG, "설치 가이드: 다른 우분투 일이 돌고 있어 시작하지 못함");
         draw();
@@ -505,13 +504,13 @@ public class GuideActivity extends Activity {
     private void openDeveloperOptions() { open(new Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS)); }
 
     private void installDesktop(DesktopStep look) {
-        if (installer.error() != null && installer.job() == GuestInstall.Job.DESKTOP) warn(Texts.get(R.string.guide_ubuntu_failed, installer.error()));
-        if (askingMetered && look != DesktopStep.SHORT) { askMetered(GuestManifest.desktopDownload(GuestLanguage.code()), GuestInstall.Job.DESKTOP); return; }
+        if (installer.error() != null && installer.job() == UbuntuSetup.Job.DESKTOP) warn(Texts.get(R.string.guide_ubuntu_failed, installer.error()));
+        if (askingMetered && look != DesktopStep.SHORT) { askMetered(installer.desktopDownload(GuestLanguage.code()), UbuntuSetup.Job.DESKTOP); return; }
         long need = installer.desktopFree(), free = installer.freeBytes();
-        para(Texts.get(R.string.guide_ubuntu_space, size(need), size(free), size(GuestManifest.desktopDownload(GuestLanguage.code()))));
+        para(Texts.get(R.string.guide_ubuntu_space, size(need), size(free), size(installer.desktopDownload(GuestLanguage.code()))));
         if (look == DesktopStep.SHORT) warn(Texts.get(R.string.guide_ubuntu_short, size(UbuntuStep.more(need, free))));
         pill(look == DesktopStep.CONTINUE ? R.string.guide_ubuntu_continue : R.string.ubuntu_desktop_title, true,
-                look == DesktopStep.SHORT ? null : () -> start(GuestInstall.Job.DESKTOP));
+                look == DesktopStep.SHORT ? null : () -> start(UbuntuSetup.Job.DESKTOP));
     }
 
     /** 안내만 한다: 여기서 켜고 끄는 것은 없다 */

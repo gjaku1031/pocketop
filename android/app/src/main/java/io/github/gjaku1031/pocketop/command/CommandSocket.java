@@ -1,12 +1,11 @@
 package io.github.gjaku1031.pocketop.command;
 
-import android.net.LocalSocket;
 import android.util.Log;
 
-import io.github.gjaku1031.pocketop.guest.GuestSocket;
+import io.github.gjaku1031.pocketop.guest.Guest;
+import io.github.gjaku1031.pocketop.guest.GuestStream;
 
 import java.io.BufferedReader;
-import java.io.File;
 import java.io.IOException;
 import java.io.InputStreamReader;
 import java.io.OutputStream;
@@ -14,7 +13,7 @@ import java.nio.charset.StandardCharsets;
 
 /**
  * 게스트 명령 {@code pocketop} 의 문: 유닉스 소켓 {@code files/.wayland-rt/pocketop.sock} = 게스트의 {@code /run/pocketop/pocketop.sock}.
- * 파일 소켓이고 폴더가 앱 전용(0700)이라 Pocketop 의 uid(앱과 게스트 프로그램)만 붙는다 ({@link GuestSocket}).
+ * 파일 소켓이고 폴더가 앱 전용(0700)이라 Pocketop 의 uid(앱과 게스트 프로그램)만 붙는다 ({@link Guest#listen}).
  * 연결 하나에 명령 하나: 첫 줄 토큰({@link CommandToken}) → 요청 한 줄 → 진행 몇 줄과 끝 한 줄 ({@link Exchange}) → 닫음.
  * 연결마다 읽는 스레드 하나이고 명령도 그 스레드에서 돈다 (사람의 '허용' 을 몇 분 기다릴 수 있다).
  * 화면(Activity)을 붙잡지 않는다: 세션 서비스가 사는 동안 연다.
@@ -41,22 +40,15 @@ public final class CommandSocket {
 
     private final Exchange exchange;
     private volatile RemoteDoor remote;
-    private final File token;
     private final CommandToken auth = new CommandToken();
-    private final GuestSocket socket;
     private boolean started;
 
     /**
      * 게스트 명령의 소켓을 만든다. 여는 것은 {@link #start}.
      *
      * @param exchange 게스트 입구의 주고받기
-     * @param path     소켓 파일. 토큰 파일은 같은 폴더의 {@code pocketop.token}
      */
-    public CommandSocket(Exchange exchange, File path) {
-        this.exchange = exchange;
-        token = new File(path.getParentFile(), "pocketop.token");
-        socket = new GuestSocket(TAG, path, this::connection);
-    }
+    public CommandSocket(Exchange exchange) { this.exchange = exchange; }
 
     /**
      * 원격 통로의 문을 단다. 통로는 서버에서 이 소켓으로 ssh 포워딩을 건다: 서버에는 게스트의 토큰이 없고 통로 토큰만 있다.
@@ -69,19 +61,17 @@ public final class CommandSocket {
         if (started) return;
         started = true;
         try {
-            File dir = token.getParentFile();
-            if (dir != null) dir.mkdirs();
-            auth.write(token);
+            Guest.get().secret("pocketop.token", auth.file());
         } catch (IOException e) {
             Log.w(TAG, "토큰을 쓰지 못함: 게스트 명령이 붙지 못한다", e);
         }
-        socket.start();
+        Guest.get().listen(TAG, "pocketop", this::connection);
     }
 
-    private void connection(LocalSocket s) throws IOException {
-        OutputStream out = s.getOutputStream();
-        BufferedReader in = new BufferedReader(new InputStreamReader(s.getInputStream(), StandardCharsets.UTF_8), 65536);
-        s.setSoTimeout(REQUEST_MS);
+    private void connection(GuestStream s) throws IOException {
+        OutputStream out = s.out();
+        BufferedReader in = new BufferedReader(new InputStreamReader(s.in(), StandardCharsets.UTF_8), 65536);
+        s.readTimeout(REQUEST_MS);
         String first = readLine(in, MAX_TOKEN_LINE);
         RemoteDoor door = remote;
         Exchange ex = auth.check(first) ? exchange : first == null || door == null ? null : door.open(first);
@@ -95,7 +85,7 @@ public final class CommandSocket {
         send(out, CommandToken.OK);
         String request = readLine(in, MAX_LINE);
         if (request == null) return;
-        s.setSoTimeout(0);
+        s.readTimeout(0);
         ex.handle(request, json -> send(out, json));
     }
 
@@ -103,10 +93,10 @@ public final class CommandSocket {
      * 거절 답을 쓴 뒤 닫기 전에: 쓰기 쪽을 닫아(half-close) 답의 끝을 알리고, 아직 읽지 않은 입력(요청 줄)을 조금 비운다.
      * 읽지 않은 입력을 남긴 채 닫으면 상대가 답을 읽기 전에 RST(ECONNRESET)를 받아 끝 코드가 2 대신 5가 될 수 있다.
      */
-    private static void drainAfterRefusal(LocalSocket s, BufferedReader in) {
+    private static void drainAfterRefusal(GuestStream s, BufferedReader in) {
         try {
-            s.shutdownOutput();
-            s.setSoTimeout(DRAIN_MS);
+            s.endOutput();
+            s.readTimeout(DRAIN_MS);
             char[] buf = new char[4096];
             for (int n, total = 0; total < MAX_LINE && (n = in.read(buf)) >= 0; ) total += n;
         } catch (IOException e) {

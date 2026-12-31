@@ -1,12 +1,6 @@
 package io.github.gjaku1031.pocketop.command;
 
-import java.io.File;
-import java.io.IOException;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
-import java.nio.file.attribute.PosixFilePermissions;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
 
@@ -32,17 +26,11 @@ final class CommandToken {
     }
 
     /**
-     * 앱의 uid 만 읽는 파일로 쓴다. 소켓을 열기 전에 부른다: 붙은 쪽은 늘 이 프로세스의 토큰을 읽는다.
-     * @param file 토큰 파일 (게스트의 {@code /run/pocketop/pocketop.token})
-     * @throws IOException 쓰지 못함
+     * 우분투의 명령이 읽을 토큰 파일 ({@code /run/pocketop/pocketop.token}). 소켓을 열기 전에 둔다: 붙은 쪽은 늘 이 프로세스의 토큰을 읽는다.
+     *
+     * @return 파일의 내용
      */
-    void write(File file) throws IOException {
-        Path tmp = new File(file.getPath() + ".new").toPath();
-        Files.deleteIfExists(tmp);
-        Files.createFile(tmp, PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------")));
-        Files.write(tmp, (token + "\n").getBytes(StandardCharsets.US_ASCII));
-        Files.move(tmp, file.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
-    }
+    byte[] file() { return (token + "\n").getBytes(StandardCharsets.US_ASCII); }
 
     /**
      * @param first 붙은 쪽이 보낸 첫 줄 (끝 줄바꿈 없음). null 이면 아무것도 안 보냄

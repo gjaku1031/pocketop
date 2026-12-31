@@ -1,7 +1,6 @@
 package io.github.gjaku1031.pocketop.camera;
 
 import android.content.Context;
-import android.net.LocalSocket;
 import android.os.ParcelFileDescriptor;
 import android.system.ErrnoException;
 import android.system.Os;
@@ -9,8 +8,8 @@ import android.system.OsConstants;
 import android.system.StructTimeval;
 import android.util.Log;
 
-import io.github.gjaku1031.pocketop.guest.GuestSocket;
-import io.github.gjaku1031.pocketop.guest.LinuxRuntime;
+import io.github.gjaku1031.pocketop.guest.Guest;
+import io.github.gjaku1031.pocketop.guest.GuestStream;
 import io.github.gjaku1031.pocketop.media.MediaInUse;
 import io.github.gjaku1031.pocketop.media.BlockReasons;
 import io.github.gjaku1031.pocketop.media.MediaPermission;
@@ -32,12 +31,12 @@ import java.util.List;
  * <li>{@code off} → 카메라를 끄고 끝 머리(크기 0). 연결이 끊겨도 끈다.</li>
  * </ul>
  * 메인 프로세스({@code PocketopService})에서 돈다: '사용 중'({@link MediaInUse})이 메인 프로세스 값이다.
- * 소켓을 열고 붙은 쪽의 uid 를 보는 것은 {@link GuestSocket} 이다 ({@code command.CommandSocket} 과 같다).
+ * 소켓을 열고 붙은 쪽의 uid 를 보는 것은 {@link Guest#listen} 이다 ({@code command.CommandSocket} 과 같다).
  */
 public final class CameraFeed {
     static final String TAG = "PocketopCamera";
-    /** 앱 files/.wayland-rt 안 이름 */
-    static final String SOCKET = "camera.sock";
+    /** 게스트가 부르는 이름 ({@link Guest#listen}) */
+    private static final String NAME = "camera";
 
     @android.annotation.SuppressLint("StaticFieldLeak")   // 쥐고 있는 것은 앱 Context 다 (get 이 getApplicationContext 로 바꿔 넣는다)
     private static CameraFeed instance;
@@ -54,7 +53,7 @@ public final class CameraFeed {
     }
 
     private final Context app;
-    private GuestSocket socket;
+    private boolean listening;
     /** 지금 찍는 연결 (한 번에 하나) */
     private Conn owner;
     private String lastDenied;
@@ -101,10 +100,10 @@ public final class CameraFeed {
      * 열지 못하면({@link #TAG} 의 "소켓을 열지 못함") 게스트의 웹캠 장치 {@code /dev/video0} 이 열리지 않는다.
      */
     public synchronized void start() {
-        if (socket != null) return;
+        if (listening) return;
         // 게스트 /run/pocketop 이 묶이는 앱 폴더 (마이크 mic.fifo 와 같은 자리)
-        socket = new GuestSocket(TAG, LinuxRuntime.guestRun(SOCKET), s -> new Conn(s).run());
-        socket.start();
+        listening = true;
+        Guest.get().listen(TAG, NAME, s -> new Conn(s).run());
     }
 
     /** 찍을 차례를 잡는다. 다른 연결이 찍는 중이면 false */
@@ -183,19 +182,19 @@ public final class CameraFeed {
 
     /** 게스트 장치 하나 (열 때부터 닫을 때까지 연결 하나) */
     private final class Conn {
-        final LocalSocket socket;
+        final GuestStream socket;
         String prog = "?";
         int w, h;
         volatile CameraSession session;
         ParcelFileDescriptor fd;
 
-        Conn(LocalSocket socket) { this.socket = socket; }
+        Conn(GuestStream socket) { this.socket = socket; }
 
         void run() {
-            // 여기서 닫는다: 카메라를 끄기(off) 전에 (GuestSocket 이 또 닫아도 된다)
-            try (LocalSocket s = socket) {
-                InputStream in = s.getInputStream();
-                OutputStream out = s.getOutputStream();
+            // 여기서 닫는다: 카메라를 끄기(off) 전에 (받는 쪽이 또 닫아도 된다)
+            try (GuestStream s = socket) {
+                InputStream in = s.in();
+                OutputStream out = s.out();
                 String line;
                 while ((line = CameraProtocol.readLine(in)) != null) {
                     String program = CameraProtocol.openProgram(line);
@@ -220,7 +219,7 @@ public final class CameraFeed {
                     }
                 }
             } catch (IOException e) {
-                // 게스트가 닫음·끊김·onGone 의 shutdownInput: 아래에서 정리
+                // 게스트가 닫음·끊김·gone 의 endInput: 아래에서 정리
             } finally {
                 off();
                 clearDenied(this);
@@ -243,7 +242,7 @@ public final class CameraFeed {
                 return "busy";
             }
             try {
-                fd = ParcelFileDescriptor.dup(socket.getFileDescriptor());
+                fd = socket.duplicate();
             } catch (IOException e) {
                 Log.w(TAG, "게스트 소켓을 쓸 수 없음", e);
                 release(this);
@@ -285,7 +284,7 @@ public final class CameraFeed {
 
         /** 게스트로 보내기가 끊겼다 (카메라 스레드에서): 읽기를 끊어 run 이 정리하게 한다 */
         private void gone() {
-            try { socket.shutdownInput(); } catch (IOException e) { Log.w(TAG, "게스트 소켓 끊기 실패", e); }
+            try { socket.endInput(); } catch (IOException e) { Log.w(TAG, "게스트 소켓 끊기 실패", e); }
         }
     }
 }

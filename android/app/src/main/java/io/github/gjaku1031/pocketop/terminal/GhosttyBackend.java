@@ -4,18 +4,21 @@ import android.content.Context;
 import android.graphics.Typeface;
 import android.os.Handler;
 import android.os.Looper;
-import android.os.ParcelFileDescriptor;
 import android.util.Log;
 import android.view.KeyEvent;
 import android.view.View;
 
+import io.github.gjaku1031.pocketop.guest.Guest;
+import io.github.gjaku1031.pocketop.guest.GuestCommand;
 import io.github.gjaku1031.pocketop.screen.terminal.GhosttyView;
+import io.github.gjaku1031.pocketop.text.GuestLanguage;
 import io.github.gjaku1031.pocketop.vt.GhosttyVt;
-import io.github.gjaku1031.pocketop.vt.Pty;
+import io.github.gjaku1031.pocketop.vt.LocalPty;
+import io.github.gjaku1031.pocketop.vt.PtyProcess;
 
-import java.io.FileInputStream;
-import java.io.FileOutputStream;
 import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -62,9 +65,8 @@ public class GhosttyBackend implements TerminalBackend {
     }
     public int cols = 80, rows = 24, cellW = 10, cellH = 20;
 
-    private int fd = -1, pid;
-    private ParcelFileDescriptor pfd;
-    private FileOutputStream out;
+    private PtyProcess shell;
+    private OutputStream out;
     private int generation;
 
     /**
@@ -93,22 +95,17 @@ public class GhosttyBackend implements TerminalBackend {
             vt.resize(cols, rows, cellW, cellH);   // 칸의 픽셀 크기도: 크기 물음의 답에 들어간다
         }
         final int gen = ++generation;
-        int[] pidOut = new int[1];
-        boolean inGuest = io.github.gjaku1031.pocketop.guest.LinuxRuntime.available();
-        if (inGuest) {
-            // 내장 우분투의 bash (로그인 셸)
-            String[] argv = io.github.gjaku1031.pocketop.guest.LinuxRuntime.argv("/usr/bin/bash", "-bash");
-            fd = Pty.create(argv[0], io.github.gjaku1031.pocketop.guest.LinuxRuntime.hostHome(), argv,
-                    io.github.gjaku1031.pocketop.guest.LinuxRuntime.env("/usr/bin/bash"), pidOut, rows, cols, cellW, cellH);
-        } else {
-            // 우분투 런타임이 아직 없으면 Android 기본 셸
-            fd = Pty.create("/system/bin/sh", "/", new String[]{"sh"},
-                    new String[]{"TERM=xterm-256color", "PATH=/system/bin", "HOME=/"}, pidOut, rows, cols, cellW, cellH);
+        final PtyProcess p;
+        try {
+            p = shell();
+        } catch (IOException e) {
+            Log.e(TAG, "셸을 띄우지 못함", e);
+            main.post(() -> { if (gen == generation) listener.onSessionEnded(-1); });
+            return;
         }
-        pid = pidOut[0];
-        pfd = ParcelFileDescriptor.adoptFd(fd);
-        out = new FileOutputStream(pfd.getFileDescriptor());
-        final FileInputStream in = new FileInputStream(pfd.getFileDescriptor());
+        shell = p;
+        out = p.getOutputStream();
+        final InputStream in = p.getInputStream();
         final Backlog backlog = new Backlog(main::post);
         Thread reader = new Thread(() -> {
             byte[] buf = new byte[16384];
@@ -119,18 +116,25 @@ public class GhosttyBackend implements TerminalBackend {
         }, "pocketop-pty-read");
         reader.setDaemon(true);
         reader.start();
-        final int myPid = pid;
         Thread waiter = new Thread(() -> {
-            int code = Pty.waitFor(myPid);
+            int code;
+            try { code = p.waitFor(); } catch (InterruptedException e) { return; }
             Log.i(TAG, "shell exit " + code);
-            main.post(() -> {
-                if (gen != generation) return;
-                pid = 0;   // 거둔 번호는 다른 프로그램이 받을 수 있다: 나중의 finish 가 그것에 신호를 보내지 않게
-                listener.onSessionEnded(code);
-            });
+            main.post(() -> { if (gen == generation) listener.onSessionEnded(code); });
         }, "pocketop-pty-wait");
         waiter.setDaemon(true);
         waiter.start();
+    }
+
+    private PtyProcess shell() throws IOException {
+        Guest g = Guest.get();
+        // 우분투가 아직 없으면 Android 기본 셸
+        if (!g.available())
+            return LocalPty.start("/", new String[]{"/system/bin/sh"}, "sh", new String[]{"TERM=xterm-256color", "PATH=/system/bin", "HOME=/"},
+                    cols, rows, cols * cellW, rows * cellH);
+        // 내장 우분투의 bash (로그인 셸). 사람이 보는 것이라 기기 언어이고, 여기서 돌린 Pocketop 스크립트는 영어로 찍는다 (결정 128)
+        return g.pty(new GuestCommand("/usr/bin/bash").named("-bash").showPhoneFiles().env("LANG", GuestLanguage.lang()).without(GuestLanguage.VARIABLE),
+                cols, rows, cols * cellW, rows * cellH);
     }
 
     @Override public void restart() {
@@ -142,9 +146,8 @@ public class GhosttyBackend implements TerminalBackend {
 
     @Override public void finish() {
         generation++;
-        if (pid > 0) { try { android.os.Process.sendSignal(pid, 1); } catch (Exception ignored) { } }
-        try { if (pfd != null) pfd.close(); } catch (IOException ignored) { }
-        pfd = null; out = null; pid = 0; fd = -1;
+        if (shell != null) shell.destroy();
+        shell = null; out = null;
     }
 
     @Override public void notice(String text) { feed(("\r\n\033[0m[" + text + "]\r\n").getBytes(StandardCharsets.UTF_8)); }
@@ -179,7 +182,7 @@ public class GhosttyBackend implements TerminalBackend {
      * @param b 보낼 바이트 (null 이나 빈 배열이면 아무것도 하지 않는다)
      */
     protected void writeBytes(byte[] b) {
-        final FileOutputStream o = out;
+        final OutputStream o = out;
         if (o == null || b == null || b.length == 0) return;
         writer.execute(() -> { try { o.write(b); } catch (IOException e) { Log.w(TAG, "pty write", e); } });
     }
@@ -209,7 +212,7 @@ public class GhosttyBackend implements TerminalBackend {
      * @param ch 칸 높이 (픽셀)
      */
     protected void transportResize(int c, int r, int cw, int ch) {
-        if (fd >= 0) Pty.resize(fd, r, c, cw, ch);
+        if (shell != null) shell.resize(c, r, c * cw, r * ch);
     }
 
     // ---- 화면 ----

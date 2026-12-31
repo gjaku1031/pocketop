@@ -17,13 +17,14 @@
 | 게스트 | `files/linuxfs` 의 우분투 프로그램들. 앱과 같은 uid 로 돈다 |
 
 - `PocketopService`(포그라운드)가 메인 프로세스와 **세션**을 붙잡는다. 화면(`PocketopActivity`)을 닫아도 세션은 이어진다. 화면은 세션에 붙고 떨어질 뿐이다.
-- 메인과 `:wayland` 는 Binder 로 말한다 (`GuiClient` → `GuiService`, 코드는 `GuiService` 의 `T_*`).
+- 메인과 `:wayland` 는 Binder 로 말한다 (`GuiClient` → `GuiService`, 코드는 `DesktopCodes` 의 `T_*`).
 - **`:wayland` 에서 `session/Session.get()` 같은 "프로세스마다 하나" 접근자를 부르면 빈 객체가 새로 생긴다.** 컴파일도 시험도 통과하고 폰에서만 아무 일이 안 난다. `tools/ci/process-check.py` 가 막는다. 메인의 상태는 Binder 로 넘긴다.
 
 ## 패키지
 
 층은 조립 → 화면 → 명령 → 기능 → 기반의 한 방향이다 ([ADR-0072](adr/0072-screen-command-feature-and-comments.md)). 패키지마다의 층과 맡은 일은 [층과 패키지](layers.md)에 있고, `tools/ci/layer-check.py` 가 거스르는 부름을 센다.
 
+- 판이 둘이다: `src/hook`(지금 판)과 `src/avf`(가상 머신, 만드는 중, [avf/DESIGN.md](avf/DESIGN.md)). 둘이 쓰는 코드(`src/main`)는 어느 판인지 묻지 않고 `guest/Guest`(우분투의 프로그램·파일·소켓)와 `guest/UbuntuSetup`(까는 것)만 부른다. 판의 것을 꽂는 곳은 판마다 하나인 `EngineParts` 다.
 - 이름이 박힌 것은 층과 달라도 자리를 옮기지 않는다: 매니페스트의 진입점(`gui/GuiService`, `setup/SetupActivity`, 리시버, `.PocketopDebug` 별칭), JNI 가 이름으로 찾는 클래스(`vt/GhosttyVt`·`vt/Pty`, `camera/FrameSender`, `com.droiddeck`), `getName()` 으로 띄우는 셸 상주(`connectrace/ConnectRaceMain`, `shellinput/ShellInputMain`, `shellworker/ShellWorkerMain`).
 - 방향 어긋남, 서로 물린 기능 패키지, 셋 이상이 도는 고리는 0 이고, CI 가 `layer-check.py --strict` 로 막는다. 남겨 둔 부름 다섯 줄은 [층과 패키지](layers.md#허용)의 허용 표에 까닭과 함께 있다. 고치는 꼴(인터페이스를 아래에 두고 위가 구현하기 등)은 같은 문서의 '경계를 지키는 법'.
 

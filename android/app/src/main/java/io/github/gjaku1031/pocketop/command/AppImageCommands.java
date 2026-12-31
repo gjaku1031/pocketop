@@ -1,7 +1,7 @@
 package io.github.gjaku1031.pocketop.command;
 
 import io.github.gjaku1031.pocketop.R;
-import io.github.gjaku1031.pocketop.guest.LinuxRuntime;
+import io.github.gjaku1031.pocketop.guest.Guest;
 import io.github.gjaku1031.pocketop.text.Texts;
 
 /**
@@ -38,7 +38,7 @@ public final class AppImageCommands {
         cs.add(Command.of("appimage_open", Texts.get(R.string.cmd_appimage_open_title)).grade(Grade.DEVELOPER).takesScreen()
                 .desc(Texts.get(R.string.cmd_appimage_open_desc))
                 .path("path", Texts.get(R.string.cmd_appimage_open_path))
-                .body(call -> Reply.ok(port.run("ask", GuestPath.guest("/home/" + LinuxRuntime.USER, call.str("path"))))));
+                .body(call -> Reply.ok(port.run("ask", GuestPath.guest(Guest.HOME, call.str("path"))))));
         cs.add(Command.of("appimage_list", Texts.get(R.string.cmd_appimage_list_title)).grade(Grade.ALWAYS)
                 .desc(Texts.get(R.string.cmd_appimage_list_desc))
                 .body(call -> Reply.ok(port.run("list"))));

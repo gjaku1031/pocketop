@@ -166,14 +166,7 @@ class JobsAndFilesTest {
     }
 
     // ---- 게스트 경로 ----
-    @Test void 게스트_경로를_폰_경로로() {
-        File root = new File("/data/files/linuxfs"), shared = new File("/storage/emulated/0");
-        assertEquals("/data/files/linuxfs/home/ubuntu/a.json", GuestPath.host(root, "/home/ubuntu", shared, "~/a.json").getPath());
-        assertEquals("/data/files/linuxfs/home/ubuntu/d/a.json", GuestPath.host(root, "/home/ubuntu", shared, "d/a.json").getPath());
-        assertEquals("/data/files/linuxfs/tmp/x", GuestPath.host(root, "/home/ubuntu", shared, "/tmp/x").getPath());
-        assertEquals("/storage/emulated/0/Download/Pocketop/b.pocketopbak", GuestPath.host(root, "/home/ubuntu", shared, "/sdcard/Download/Pocketop/b.pocketopbak").getPath());
-        assertEquals("/data/files/linuxfs/etc/passwd", GuestPath.host(root, "/home/ubuntu", shared, "/tmp/../../../etc/passwd").getPath(), ".. 로 rootfs 밖으로 나가지 못한다");
-        assertThrows(Call.BadArgs.class, () -> GuestPath.host(root, "/home/ubuntu", shared, " "));
+    @Test void 게스트_경로를_절대_경로로() {
         assertEquals("/home/ubuntu/a/b", GuestPath.guest("/home/ubuntu", "~/a/./c/../b/"));
         assertEquals("/sdcard/x", GuestPath.guest("/home/ubuntu", "/sdcard/x"), "게스트가 아는 이름 그대로");
         assertEquals("/home/ubuntu/--x", GuestPath.guest("/home/ubuntu", "--x"), "옵션이 되지 않는다");

@@ -12,7 +12,7 @@ import static io.github.gjaku1031.pocketop.guest.InstallBench.TRIES;
 import static io.github.gjaku1031.pocketop.guest.InstallBench.WINE;
 
 import io.github.gjaku1031.pocketop.R;
-import io.github.gjaku1031.pocketop.guest.GuestInstall.Job;
+import io.github.gjaku1031.pocketop.guest.UbuntuSetup.Job;
 import io.github.gjaku1031.pocketop.text.Texts;
 
 import org.junit.jupiter.api.AfterEach;

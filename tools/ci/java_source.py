@@ -4,7 +4,9 @@
 import os
 import re
 
+# 두 판이 쓰는 것과 한쪽 판의 것 (docs/avf/DESIGN.md). SRC 는 검사의 자체 시험이 예시를 놓는 자리로도 쓴다
 SRC = "android/app/src/main/java"
+SOURCES = (SRC, "android/app/src/hook/java", "android/app/src/avf/java")
 
 
 def strip(src):
@@ -29,9 +31,10 @@ def strip(src):
 
 
 def java_files(root):
-    """저장소 root 의 앱 자바 파일 (main 만, 이름 차례)"""
-    for dp, dn, fn in os.walk(os.path.join(root, SRC)):
-        dn.sort()
-        for f in sorted(fn):
-            if f.endswith(".java"):
-                yield os.path.join(dp, f)
+    """저장소 root 의 앱 자바 파일 (시험은 빼고, 갈래마다 이름 차례)"""
+    for src in SOURCES:
+        for dp, dn, fn in os.walk(os.path.join(root, src)):
+            dn.sort()
+            for f in sorted(fn):
+                if f.endswith(".java"):
+                    yield os.path.join(dp, f)

@@ -18,15 +18,12 @@ import android.view.InputDevice;
 
 import io.github.gjaku1031.pocketop.capability.Api;
 import io.github.gjaku1031.pocketop.gui.AudioOut;
-import io.github.gjaku1031.pocketop.guest.LinuxRuntime;
+import io.github.gjaku1031.pocketop.guest.Guest;
 import io.github.gjaku1031.pocketop.moonlight.StreamPc;
 import io.github.gjaku1031.pocketop.settings.PocketopSettings;
 
-import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -132,30 +129,19 @@ final class AndroidNames {
     }
 
     private static void machines(Collection<String> to) throws IOException {
-        File root = LinuxRuntime.root();
-        for (String l : lines(root, new File(LinuxRuntime.hostHome(), ".ssh/config"))) {
+        for (String l : lines(Guest.HOME + "/.ssh/config")) {
             Matcher m = SSH_VALUE.matcher(l);
             if (m.matches()) for (String w : m.group(1).split("[\\s,\"]+")) if (!w.matches(".*[*?!].*")) to.add(w);
         }
-        to.addAll(lines(root, new File(root, "etc/hostname")));
+        to.addAll(lines("/etc/hostname"));
     }
 
     /**
      * 우분투의 파일. 없으면 빈 목록, 있는데 읽지 못하면 던진다. 링크는 우분투의 뿌리에서 따라간다(설정을 다른 폴더에 두고 잇는 사람이 많다):
      * 여기서 읽은 글은 보고에 실리지 않고 지울 이름으로만 쓴다
      */
-    static List<String> lines(File root, File f) throws IOException {
-        Path at = guest(root, guest(root, f.getParentFile().toPath()).resolve(f.getName()));
-        if (!Files.isRegularFile(at)) return List.of();
-        if (Files.size(at) > MOST_BYTES) throw new IOException("너무 큼");
-        return List.of(new String(Files.readAllBytes(at), StandardCharsets.UTF_8).split("[\r\n]+"));
-    }
-
-    private static Path guest(File root, Path p) throws IOException {
-        for (int n = 0; n < 8 && Files.isSymbolicLink(p); n++) {
-            Path to = Files.readSymbolicLink(p);
-            p = to.isAbsolute() ? new File(root, to.toString()).toPath() : p.resolveSibling(to);
-        }
-        return p;
+    private static List<String> lines(String path) throws IOException {
+        byte[] file = Guest.get().read(path, MOST_BYTES, true);
+        return file == null ? List.of() : List.of(new String(file, StandardCharsets.UTF_8).split("[\r\n]+"));
     }
 }

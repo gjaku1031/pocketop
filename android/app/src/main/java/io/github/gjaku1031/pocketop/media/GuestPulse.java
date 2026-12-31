@@ -4,7 +4,8 @@ import android.content.Context;
 import android.os.Handler;
 import android.os.Looper;
 
-import io.github.gjaku1031.pocketop.guest.LinuxRuntime;
+import io.github.gjaku1031.pocketop.guest.Guest;
+import io.github.gjaku1031.pocketop.guest.GuestCommand;
 
 import java.io.IOException;
 import java.util.function.IntConsumer;
@@ -67,10 +68,7 @@ public final class GuestPulse {
      * @return 띄운 프로세스
      */
     static Process guest(String bash) throws IOException {
-        ProcessBuilder pb = LinuxRuntime.process("/usr/bin/bash", "-c", bash);
-        pb.environment().put("XDG_RUNTIME_DIR", "/run/pocketop");
-        pb.environment().put("PULSE_SERVER", "unix:/run/pocketop/pulse-native");
-        pb.redirectErrorStream(true);
-        return pb.start();
+        return Guest.get().start(new GuestCommand("/usr/bin/bash", "-c", bash).mergeError()
+                .env("XDG_RUNTIME_DIR", Guest.RUN).env("PULSE_SERVER", "unix:" + Guest.RUN + "/pulse-native"));
     }
 }
