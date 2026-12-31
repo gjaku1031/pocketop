@@ -114,13 +114,18 @@ answer() {
 }
 
 # 렌더러의 메모리: 표시 둘 사이에서 앞쪽(4분의 1 뒤)과 끝쪽의 가장 큰 값. JIT 가 달아오르는 만큼은 봐준다.
+# 표본은 시간이 아니라 장면마다 하나다: 게스트가 장면이 끝날 때마다 남기는 표시(<앞 표시>@<장면>) 뒤의 첫 STATS. 그래서 표본의 수와
+# 앞쪽·끝쪽이 가리키는 곳이 기계의 빠르기를 타지 않는다. 5초마다 찍히는 STATS 는 세지 않는다.
 leak() {
     grep -aq "^MARK $2$" "$work/$log"host.log || return 0
-    sed -n "/^MARK $1$/,/^MARK $2$/p" "$work/$log"host.log | sed -n 's/^STATS.*rss_kb=//p' | awk -v what="$1" -v slack="$3" '{ v[NR] = $1 } END {
+    sed -n "/^MARK $1$/,/^MARK $2$/p" "$work/$log"host.log |
+        awk -v mark="MARK $1@" 'index($0, mark) == 1 { want = 1 } want && /^STATS.*rss_kb=/ { sub(/.*rss_kb=/, ""); print $0 + 0; want = 0 }' |
+        awk -v what="$1" -v slack="$3" '{ v[NR] = $1 } END {
+        if (NR < 8) { print "PT|host-leak-" what "|FAIL|못 쟀음: 장면의 표본이 " NR + 0 "개 (8개 이상이어야 함)"; exit 1 }
         for (i = int(NR / 4) + 1; i <= NR / 2; i++) if (v[i] > a) a = v[i]
         for (i = int(NR * 3 / 4) + 1; i <= NR; i++) if (v[i] > b) b = v[i]
-        ok = NR >= 8 && b <= a + slack
-        print "PT|host-leak-" what "|" (ok ? "PASS" : "FAIL") "|렌더러의 메모리 " a " → " b " KB (" NR "번 잼)"; exit !ok }' || bad=1
+        ok = b <= a + slack
+        print "PT|host-leak-" what "|" (ok ? "PASS" : "FAIL") "|렌더러의 메모리 " a " → " b " KB (장면 " NR "곳에서 잼)"; exit !ok }' || bad=1
 }
 
 # 프로그램을 띄우고 끄기를 되풀이한 뒤 비어 있는 렌더러: 할당량·매핑·파일·스레드가 늘면 새는 것이다
