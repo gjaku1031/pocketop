@@ -26,6 +26,14 @@ class SwapSenderTest {
         assertEquals(SwapPlan.SEND_MS, s.afterMs(1000, 600, 5020, 9000, 32_000));
     }
 
+    @Test void 남은_메모리가_적으면_쉬는_것도_짧다() {
+        s.afterMs(1000, 0, 4000, 9000, 0);
+        s.afterMs(1000, 300, 3500, 9000, 1000);
+        assertEquals(SwapSender.OFF, s.afterMs(1000, 600, 3100, 9000, 2000), "다른 앱이 먹어도 헛일로 보인다");
+        assertEquals(SwapSender.OFF, s.afterMs(1000, 600, 2900, 9000, 4999));
+        assertEquals(SwapPlan.SEND_HURRY_MS, s.afterMs(1000, 600, 2900, 9000, 5000), "쉬는 사이에 급해져도 곧 다시 한다");
+    }
+
     @Test void 그_사이_새로_담은_만큼은_줄어도_된다() {
         s.afterMs(1000, 0, 5000, 9000, 0);
         // 600MB 를 더 담고 300MB 를 보내 200MB 를 얻었다

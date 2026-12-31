@@ -12,11 +12,11 @@ final class SwapSender {
     private static final int LOOK_MB = 256;
     /** 나간 것의 이만큼도 (분모) 남은 메모리로 돌아오지 않으면 헛일이다. 다른 앱이 그 사이 썼을 수도 있어 잇달아 {@link #POOR_LOOKS} 번 봐야 그만둔다 */
     private static final int POOR_PART = 8, POOR_LOOKS = 2;
-    /** 헛일이면 이만큼 쉬고 다시 해 본다 (ms) */
-    private static final long REST_MS = 30_000;
+    /** 헛일이면 이만큼 쉬고 다시 해 본다 (ms). 남은 메모리가 적으면 짧게: 다른 앱이 먹어 늘지 않은 것일 수 있고, 그때가 가장 급하다 */
+    private static final long REST_MS = 30_000, REST_HURRY_MS = 3_000;
 
     private int heldBefore, outBefore = -1, poor;
-    private long availableBefore, restUntil = Long.MIN_VALUE;
+    private long availableBefore, restFrom = Long.MIN_VALUE / 2;
 
     /**
      * @param heldMb      담은 것. {@code outMb} 도 든다
@@ -33,12 +33,13 @@ final class SwapSender {
             poor = gained < (outMb - outBefore) / POOR_PART ? poor + 1 : 0;
             if (poor >= POOR_LOOKS) {
                 poor = 0;
-                restUntil = now + REST_MS;
+                restFrom = now;
             }
             mark(heldMb, outMb, availableMb);
         }
-        if (now < restUntil || zramFreeMb >= 0 && zramFreeMb < SwapPlan.ZRAM_LEFT_MB) return OFF;
-        return availableMb < SwapPlan.HURRY_MB ? SwapPlan.SEND_HURRY_MS : SwapPlan.SEND_MS;
+        boolean hurry = availableMb < SwapPlan.HURRY_MB;
+        if (now - restFrom < (hurry ? REST_HURRY_MS : REST_MS) || zramFreeMb >= 0 && zramFreeMb < SwapPlan.ZRAM_LEFT_MB) return OFF;
+        return hurry ? SwapPlan.SEND_HURRY_MS : SwapPlan.SEND_MS;
     }
 
     private void mark(int heldMb, int outMb, long availableMb) {

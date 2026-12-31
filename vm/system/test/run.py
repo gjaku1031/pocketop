@@ -502,6 +502,10 @@ def stage_swap():
         got = dict(re.findall(r"(\w+)=(\d+)", r.stdout))
         check(f"swap/host-only-{after}ms", r.returncode == 0 and (int(got["out_mb"]) >= 64 or not after), r.stdout + r.stderr)
         info(f"swap/host-only-{after}ms", r.stdout)
+    # 폰의 남은 메모리가 선 언저리에서 출렁일 때: 조금 풀렸다 곧 다시 차도 게스트를 끝없이 세워 두지 않는다
+    for step in ["0"], ["10"], ["12", "0"]:
+        r = subprocess.run([f"{WORK}/host_test", "flutter", *step], capture_output=True, text=True)
+        check(f"swap/flutter-{'-'.join(step)}", r.returncode == 0, r.stdout + r.stderr)
     d = disks("swap")
     vm, _ = through("swap", d, {}, BEGUN, 1800, swap=1024)
     host = lambda key: int(re.findall(rf" {key}=(\d+)", open(vm.swap_log).read())[-1])
@@ -555,14 +559,14 @@ def stage_swap():
     for delay, least in (0, 0), (10, 0), (1000, 100):
         got = racing(before=f"echo {delay} > /sys/module/pocketop_swap/parameters/free_delay_ms")
         check(f"swap/race-{delay}ms", race(least, got), got)
-    # 받았다 말았다 하는 동안에도. 짧게 막히면(3초까지) 기다리기만 하고 하나도 돌려보내지 않는다: 돌려보낸 쪽은 자리를 쥔다. 오래 막히면 돌려보낸다
+    # 받았다 말았다 하는 동안에도. 어쩌다 짧게 막히면(3초까지) 기다리기만 하고 하나도 돌려보내지 않는다: 돌려보낸 쪽은 자리를 쥔다. 오래 막히면 돌려보낸다
     vm.sh("echo 10 > /sys/module/pocketop_swap/parameters/free_delay_ms")
 
-    def flipping(shut):
+    def flipping(shut, open_):
         done = threading.Event()
 
         def flip():
-            while not done.wait(0.7):
+            while not done.wait(open_):
                 vm.swap.send_signal(signal.SIGHUP)   # 비워 둔 메모리가 남아 있어도 받지 않는다
                 time.sleep(shut)
                 vm.swap.send_signal(signal.SIGUSR2)
@@ -572,9 +576,9 @@ def stage_swap():
         done.set()
         t.join()
         return got
-    got = flipping(0.7)
+    got = flipping(0.7, 3.5)   # 3초 넘게 풀려 있어야 다시 0 부터 센다
     check("swap/race-while-shortly-full", race(0, got) and got[1]["held"] > 0 and got[1]["refused"] == 0, got)
-    got = flipping(5)
+    got = flipping(5, 0.7)
     check("swap/race-while-full-comes-and-goes", race(0, got) and got[1]["refused"] > 0, got)
     out = max(int(k) for k in re.findall(r" out_kb=(\d+)", open(vm.swap_log).read()))
     check("swap/held-goes-to-the-host-swap", out > 16 * 1024, f"{out // 1024}MB")

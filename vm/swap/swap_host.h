@@ -18,7 +18,7 @@ struct ps_stats {
 
 struct ps_opts {
     int spin_us;      /* 마지막 부탁 뒤 돌면서 지켜보는 시간 */
-    int full_wait_ms; /* 더 담지 못할 때 게스트의 쓰기를 이만큼까지 세워 두고, 그 뒤로는 돌려보낸다 */
+    int full_wait_ms; /* 더 담지 못할 때 게스트의 쓰기를 모두 합쳐 이만큼까지 세워 두고, 그 뒤로는 돌려보낸다. 이만큼 내리 풀려 있으면 다시 센다 */
     int delay_ns;     /* 시험에서 부탁마다 더 늦추는 시간 */
 };
 

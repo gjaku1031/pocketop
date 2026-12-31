@@ -2,7 +2,8 @@
 /*
  * host_test <초> <보내기까지 ms>: 앱 쪽(swap_host.c)만 이 기계의 빠르기로 몰아붙인다. 게스트의 모듈 노릇은 스레드 넷이 한다.
  * 담은 것이 스왑(폰에서는 zram)으로 나가는 사이에 덮어쓰고, 읽고, 버리고, 버려진 칸을 되쓰며 값을 본다. 한 번은 가득이 되었다 풀린다.
- * 이 기계에 스왑이 있어야 뜻이 있다: 끝에 내보낸 양(out_mb)을 적는다.
+ * host_test flutter <한 번에 나는 MB>…: 폰의 남은 메모리가 선 언저리에서 출렁일 때. 한도를 0.2초마다 조금씩 올리며 쉬지 않고 쓰고, 세워 둔 시간을 잰다.
+ * 앞의 것은 이 기계에 스왑이 있어야 뜻이 있다: 끝에 내보낸 양(out_mb)을 적는다.
  */
 #define _GNU_SOURCE
 #include <pthread.h>
@@ -22,6 +23,7 @@
 #define EACH (64u * 256u) /* 스레드마다 64MB */
 #define PAGES (THREADS * EACH)
 #define WORDS (PS_PAGE / 8)
+#define FULL_WAIT_MS 500
 
 static struct ps_area *area;
 static struct ps_stats stats;
@@ -104,7 +106,7 @@ static void *run(void *arg)
 
 static void *serve(void *why)
 {
-    const struct ps_opts opts = { .spin_us = 200, .full_wait_ms = 500 };
+    const struct ps_opts opts = { .spin_us = 200, .full_wait_ms = FULL_WAIT_MS };
     *(const char **)why = ps_host_run(host, area, PAGES, &opts, &stats);
     return NULL;
 }
@@ -119,25 +121,78 @@ static long out_kb(void)
     return kb;
 }
 
+static bool begin(pthread_t *h, const char **why)
+{
+    struct ps_hello hello;
+    int fds[2];
+
+    area = mmap(NULL, PS_AREA_MIN, PROT_READ | PROT_WRITE, MAP_SHARED | MAP_ANONYMOUS, -1, 0);
+    if (area == MAP_FAILED || socketpair(AF_UNIX, SOCK_STREAM, 0, fds)) { perror("준비"); return false; }
+    host = fds[0]; guest = fds[1];
+    for (uint32_t i = 0; i < PS_SLOTS; i++) area->slot[i].seq = i;
+    pthread_create(h, NULL, serve, why);
+    return recv(guest, &hello, sizeof hello, MSG_WAITALL) == sizeof hello && send(guest, &hello, sizeof hello, 0) == sizeof hello;
+}
+
+static bool stop;
+static void *pour(void *unused)
+{
+    static char page[PS_PAGE];
+    (void)unused;
+    for (uint32_t p = 0; p < PAGES && !__atomic_load_n(&stop, __ATOMIC_RELAXED);) {
+        if (!may_write()) { __atomic_add_fetch(&refused, 1, __ATOMIC_RELAXED); usleep(100); continue; }
+        submit(PS_WRITE, p++, 1, page);
+        __atomic_add_fetch(&writes, 1, __ATOMIC_RELAXED);
+    }
+    return NULL;
+}
+
+#define TICKS 6000 /* 1ms 씩 */
+#define WINDOW (2 * FULL_WAIT_MS)
+static int flutter(int steps, char **step)
+{
+    pthread_t h, t;
+    const char *why = NULL;
+    static bool shut[TICKS];
+    int now = 0, most = 0, total = 0;
+    struct timespec tick;
+
+    stats.limit_pages = 16 * 256;
+    if (!begin(&h, &why)) return 2;
+    pthread_create(&t, NULL, pour, NULL);
+    clock_gettime(CLOCK_MONOTONIC, &tick);
+    for (int i = 0; i < TICKS; i++) {
+        if (i % 200 == 199) /* 앱이 1초마다 하는 것처럼: 담은 것 + 그때 난 여유 */
+            __atomic_store_n(&stats.limit_pages, __atomic_load_n(&stats.touched_pages, __ATOMIC_RELAXED) + (uint64_t)atoi(step[i / 200 % steps]) * 256, __ATOMIC_RELAXED);
+        shut[i] = __atomic_load_n(&area->host_full, __ATOMIC_ACQUIRE) == PS_HOLD;
+        total += shut[i];
+        now += shut[i] - (i >= WINDOW && shut[i - WINDOW]);
+        if (now > most) most = now;
+        tick.tv_nsec += 1000000;
+        if (tick.tv_nsec >= 1000000000) { tick.tv_nsec -= 1000000000; tick.tv_sec++; }
+        clock_nanosleep(CLOCK_MONOTONIC, TIMER_ABSTIME, &tick, NULL);
+    }
+    __atomic_store_n(&stop, true, __ATOMIC_RELAXED);
+    pthread_join(t, NULL);
+    close(guest);
+    pthread_join(h, NULL);
+    printf("writes=%lu refused=%lu held_ms=%d most_held_ms=%d of_ms=%d why=%s\n", writes, refused, total, most, WINDOW, why ? why : "-");
+    return why || !refused || !total || most > FULL_WAIT_MS * 12 / 10;
+}
+
 int main(int argc, char **argv)
 {
     pthread_t t[THREADS], h;
     const char *why = NULL;
-    struct ps_hello hello;
-    int fds[2];
     long out = 0;
     uint64_t most = 0;
 
+    if (argc > 2 && !strcmp(argv[1], "flutter")) return flutter(argc - 2, argv + 2);
     if (argc != 3) return 2;
     secs = atoi(argv[1]);
     stats.send_after_ms = (uint64_t)atoi(argv[2]);
     stats.limit_pages = PAGES;
-    area = mmap(NULL, PS_AREA_MIN, PROT_READ | PROT_WRITE, MAP_SHARED | MAP_ANONYMOUS, -1, 0);
-    if (area == MAP_FAILED || socketpair(AF_UNIX, SOCK_STREAM, 0, fds)) { perror("준비"); return 2; }
-    host = fds[0]; guest = fds[1];
-    for (uint32_t i = 0; i < PS_SLOTS; i++) area->slot[i].seq = i;
-    pthread_create(&h, NULL, serve, &why);
-    if (recv(guest, &hello, sizeof hello, MSG_WAITALL) != sizeof hello || send(guest, &hello, sizeof hello, 0) != sizeof hello) return 2;
+    if (!begin(&h, &why)) return 2;
     for (uintptr_t i = 0; i < THREADS; i++) pthread_create(&t[i], NULL, run, (void *)i);
     for (int i = 0; i < secs * 10; i++) {
         usleep(100000);

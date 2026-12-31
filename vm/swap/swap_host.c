@@ -132,17 +132,33 @@ static void discard(struct store *b, uint32_t page, uint32_t count, uint64_t *re
     count_up(resident, (uint64_t)b->fresh - b->colds - __atomic_load_n(resident, __ATOMIC_RELAXED));
 }
 
-/* 메모리를 limit_pages 넘게 새로 쓰지 않도록 게스트에 말한다. 처음에는 기다리게 하고, wait_ms 가 지나면 돌려보내게 한다 */
-static void tell_full(struct ps_area *area, const struct store *b, struct ps_stats *stats, int wait_ms, uint64_t *since)
+/* 게스트의 쓰기를 세워 둔 시간. 잠깐 풀렸다 다시 차면 이어서 센다: 0 부터 세면 남은 메모리가 선 언저리에서 출렁일 때 끝없이 세워 두게 된다 */
+struct hold {
+    uint64_t turned; /* 마지막으로 차거나 풀린 때 */
+    uint64_t spent;  /* 앞서 세워 둔 시간의 합 */
+};
+
+/*
+ * 메모리를 limit_pages 넘게 새로 쓰지 않도록 게스트에 말한다. 처음에는 기다리게 하고, 기다린 시간이 모두 wait_ms 가 되면 돌려보내게 한다.
+ * wait_ms 동안 내리 풀려 있어야 다시 0 부터 센다. 그래서 어느 때를 잘라 봐도 세워 둔 시간은 반을 넘지 않는다(wait_ms 의 두 배를 볼 때).
+ */
+static void tell_full(struct ps_area *area, const struct store *b, struct ps_stats *stats, int wait_ms, struct hold *h)
 {
-    const uint64_t limit = __atomic_load_n(&stats->limit_pages, __ATOMIC_RELAXED);
+    const uint64_t limit = __atomic_load_n(&stats->limit_pages, __ATOMIC_RELAXED), wait = (uint64_t)wait_ms * 1000000u;
     const uint64_t room = b->warms + (limit > stats->touched_pages ? limit - stats->touched_pages : 0);
-    uint32_t full = 0;
-    if (!limit || room < (stats->full ? FULL_HIGH : FULL_LOW)) {
-        if (!stats->full) *since = now_ns();
-        full = stats->full == PS_REFUSE || now_ns() - *since >= (uint64_t)wait_ms * 1000000u ? PS_REFUSE : PS_HOLD;
+    const uint32_t was = (uint32_t)stats->full, closed = !limit || room < (was ? FULL_HIGH : FULL_LOW);
+    if (!closed && !was) return;
+    const uint64_t now = now_ns();
+    if (!was) {
+        if (now - h->turned >= wait) h->spent = 0;
+        h->turned = now;
+    } else if (!closed) {
+        if (was == PS_HOLD) h->spent += now - h->turned;
+        h->turned = now;
     }
-    if (full == stats->full) return;
+    const uint32_t full = !closed ? 0 : was == PS_REFUSE || h->spent + now - h->turned >= wait ? PS_REFUSE : PS_HOLD;
+    if (full == was) return;
+    if (full == PS_REFUSE) h->spent = wait;
     __atomic_store_n(&stats->full, full, __ATOMIC_RELAXED);
     __atomic_store_n(&area->host_full, full, __ATOMIC_RELEASE);
 }
@@ -175,11 +191,12 @@ const char *ps_host_run(int fd, void *map, uint32_t pages, const struct ps_opts 
     }
     __atomic_store_n(&stats->joined, 1, __ATOMIC_RELAXED);
     sending = !pthread_create(&thread, NULL, send_out, &sender); /* 못 만들면 보내지 않을 뿐이다 */
-    uint64_t last = now_ns(), full_since = 0;
+    uint64_t last = now_ns();
+    struct hold hold = { 0, 0 };
     int nap_ms = 1;
     for (uint32_t t = 0;;) {
         struct ps_slot *s = &area->slot[t % PS_SLOTS];
-        tell_full(area, &b, stats, opts->full_wait_ms, &full_since);
+        tell_full(area, &b, stats, opts->full_wait_ms, &hold);
         if (__atomic_load_n(&s->seq, __ATOMIC_ACQUIRE) != t + 1) {
             if (now_ns() - last < (uint64_t)opts->spin_us * 1000) { relax(); continue; }
             __atomic_store_n(&area->host_waiting, 1, __ATOMIC_SEQ_CST);

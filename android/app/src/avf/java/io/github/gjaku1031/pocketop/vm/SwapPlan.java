@@ -13,7 +13,7 @@ final class SwapPlan {
 
     /** 폰에 남은 메모리가 여기까지 줄면 더 담지 않는다 (MB). {@link VmEngine#LOW_MB} 보다 위라야 끄기 전에 멈춘다 */
     static final int STOP_MB = 2048;
-    /** 그때 우분투의 쓰기를 이만큼까지 세워 두고 (ms), 그래도 자리가 나지 않으면 돌려보낸다. 바로 돌려보내면 몇 초 만에 스왑의 자리가 바닥나 프로그램이 죽었다 */
+    /** 그때 우분투의 쓰기를 모두 합쳐 이만큼까지 세워 두고 (ms, 이만큼 내리 풀려 있으면 다시 센다), 그래도 자리가 나지 않으면 돌려보낸다. 바로 돌려보내면 몇 초 만에 스왑의 자리가 바닥나 프로그램이 죽었다 */
     static final int FULL_WAIT_MS = 5000;
 
     /** 담은 지 이만큼 지난 것을 폰의 zram 으로 보낸다 (ms). 금방 되찾거나 버리는 것은 보내지 않으려는 틈이다 */
@@ -22,8 +22,8 @@ final class SwapPlan {
     static final int SEND_HURRY_MS = 100;
     /** S26 은 1초에 1.1GB 를 보낸다. {@link #STOP_MB} 까지 1GB 를 남기고 서두른다 (MB) */
     static final int HURRY_MB = STOP_MB + 1024;
-    /** 폰의 zram 에 자리가 이만큼 (MB) 남지 않으면 보내지 않는다: 폰의 다른 앱이 쓸 것이다 */
-    static final int ZRAM_LEFT_MB = 1024;
+    /** 폰의 zram 에 자리가 이만큼 (MB) 남지 않으면 보내지 않는다: 폰의 다른 앱이 쓸 것이다. 1초에 한 번 보는데 그 사이에 1GB 남짓이 나간다 */
+    static final int ZRAM_LEFT_MB = 2048;
     /**
      * 켠 뒤로 폰이 붙잡은 메모리가 멀쩡할 때의 가장 큰 값({@link #pinnedMostMb})보다 이만큼 넘게 는 채로 있으면 끈다 (MB).
      */

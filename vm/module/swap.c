@@ -189,7 +189,7 @@ static void ps_slot_free_notify(struct block_device *bdev, unsigned long page)
 /*
  * 앱이 더 담지 않으면 풀릴 때까지 기다린다. 얼마나 기다릴지는 앱이 정한다(PS_HOLD 를 PS_REFUSE 로 바꾼다). 앱이 끊겨도 끝난다.
  * 바로 돌려보내면 커널은 다른 쪽을 또 보내고, 돌려보낸 쪽마다 자리를 쥐어 몇 초 만에 스왑의 자리가 바닥난다.
- * 읽기는 다른 프로그램이 하므로 그동안에도 된다.
+ * 읽기의 부탁은 그동안에도 된다. 다만 읽을 쪽을 새로 얻지 못할 만큼 램이 바닥이면 읽는 프로그램도 여기서 함께 선다.
  */
 static bool may_write(void)
 {
