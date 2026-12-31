@@ -17,6 +17,11 @@
     <string name="vm_start_failed">Couldn’t start the virtual machine: %1$s</string>
     <string name="vm_stop_failed">Couldn’t stop the virtual machine: %1$s</string>
     <string name="vm_why_unsupported">This phone doesn’t support custom virtual machines</string>
+    <string name="vm_why_able">supported</string>
+    <string name="vm_limit_line">Memory for Ubuntu: up to %1$d MB. %2$s</string>
+    <string name="vm_limit_tested">Largest size tested on this chip</string>
+    <string name="vm_limit_freezes">This phone can freeze if given more</string>
+    <string name="vm_limit_untested">Kept low because this chip hasn’t been tested</string>
     <string name="vm_why_no_api">An Android feature the app needs isn’t available: %1$s</string>
     <string name="vm_why_permission">Permission to start virtual machines is missing. Get it in the setup guide</string>
     <string name="vm_why_missing">Missing files: %1$s</string>

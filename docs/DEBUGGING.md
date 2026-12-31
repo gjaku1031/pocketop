@@ -17,6 +17,7 @@
 | `tools/debug/moon-frames.sh [초]` | [게임 스트리밍](#게임-스트리밍)의 끊김이 난 자리 |
 | `tools/debug/sound-test.sh app\|mic` | 시험음을 틀고 녹음해 소리가 나는지, 언제 얼마나 끊겼는지 잰다. 영상 소리는 `app --any` |
 | `tools/debug/zink-desync.sh [Mesa 판]` | 폰 없이, 그 판의 zink 가 렌더 패스 정보를 밀려서 주는지 본다 (F-191). `ZINK_DEBUG=norp` 를 걷어도 되는지 정할 때 쓴다 |
+| `tools/debug/hardlink-check.py` | 우분투 안에서 돌린다: `ssh <폰> python3 -B - < tools/debug/hardlink-check.py`. 서로의 하드 링크로 보이지만 내용이나 크기가 다른 묶음의 수를 센다 ([U-28](UPSTREAM.md)). 읽기만 하고, 파일의 이름과 내용은 찍지 않는다 |
 | `tools/debug/key-count.sh latin\|hangul\|mixed\|stuck [몇 번]` | 가상 USB 키보드로 데스크탑에 사람이 치듯 넣고, 터미널이 받은 것을 기대 글과 견줘 빠짐·더 들어감·자리 바뀜을 센다 (F-54·F-55). 터미널 대신 Qt 입력란은 `--qt`, Chrome 의 입력란은 `--chrome` |
 
 **어느 폰인지 먼저 정한다.** 정하지 않으면 하나만 붙어 있어도 멈춘다.

@@ -6,6 +6,8 @@ import io.github.gjaku1031.pocketop.R;
 
 /** 기기마다 다른 것 하나. 로그와 보고에 이름으로 남는다: 이름을 바꾸지 않는다 */
 public enum Capability {
+    /** 우분투를 돌릴 가상 머신. 우분투가 가상 머신에서 도는 판의 표에만 있다 ({@link VmAbility}) */
+    VIRTUAL_MACHINE(R.string.capability_vm),
     /** 기준 화면을 모니터로 (ADR-0025) */
     MONITOR_PACING(R.string.capability_monitor_pacing),
     /** 꽂는 순간 고주사율 (ADR-0030) */

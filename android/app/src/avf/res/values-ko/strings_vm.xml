@@ -17,6 +17,11 @@
     <string name="vm_start_failed">가상 머신을 켤 수 없습니다. %1$s</string>
     <string name="vm_stop_failed">가상 머신을 끄지 못함: %1$s</string>
     <string name="vm_why_unsupported">이 폰은 사용자 가상 머신을 지원하지 않음</string>
+    <string name="vm_why_able">지원함</string>
+    <string name="vm_limit_line">우분투 메모리: 최대 %1$dMB. %2$s</string>
+    <string name="vm_limit_tested">이 칩에서 시험한 가장 큰 값</string>
+    <string name="vm_limit_freezes">더 주면 폰이 멈출 수 있음</string>
+    <string name="vm_limit_untested">시험하지 않은 칩이라 낮게 제한</string>
     <string name="vm_why_no_api">앱에 필요한 안드로이드 기능을 쓸 수 없음: %1$s</string>
     <string name="vm_why_permission">가상 머신을 켤 권한이 없습니다. 설치 가이드에서 받으십시오</string>
     <string name="vm_why_missing">없는 파일: %1$s</string>

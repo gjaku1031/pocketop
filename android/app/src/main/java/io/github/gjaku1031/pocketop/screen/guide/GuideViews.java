@@ -2,7 +2,10 @@ package io.github.gjaku1031.pocketop.screen.guide;
 
 import android.app.Activity;
 import android.content.Context;
+import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.LayerDrawable;
+import android.graphics.drawable.StateListDrawable;
 import android.view.Gravity;
 import android.view.WindowManager;
 import android.widget.LinearLayout;
@@ -41,6 +44,7 @@ public final class GuideViews {
         TextView title = v.text("", 24, Theme.TEXT, true);
         root.addView(title);
         ScrollView scroll = new ScrollView(act);
+        scroll.setDefaultFocusHighlightEnabled(false);   // 키보드로 짚으면 기본 강조가 글 전체를 회색으로 덮는다. 초점은 둔다: 화살표로 굴린다
         LinearLayout body = new LinearLayout(act);
         body.setOrientation(LinearLayout.VERTICAL);
         body.setPadding(0, 18, 0, 18);
@@ -137,6 +141,14 @@ public final class GuideViews {
         return d;
     }
 
+    /** 짚은 단추: 밝은 고리와 단추 사이에 틈을 둔다. 바로 붙은 테두리는 파란 단추에서 보이지 않는다 */
+    private static LayerDrawable ring(int bg) {
+        LayerDrawable d = new LayerDrawable(new Drawable[] {box(Theme.TEXT, 0), box(Theme.CRUST, 0), box(bg, 0)});
+        d.setLayerInset(1, 5, 5, 5, 5);
+        d.setLayerInset(2, 10, 10, 10, 10);
+        return d;
+    }
+
     /**
      * 둥근 단추를 만든다.
      *
@@ -149,7 +161,10 @@ public final class GuideViews {
     public TextView pill(String label, int bg, int fg, Runnable press) {
         TextView t = text(label, 16, fg, true);
         t.setPadding(44, 22, 44, 22);
-        t.setBackground(box(bg, 0));
+        StateListDrawable back = new StateListDrawable();   // 키보드로 짚은 단추
+        back.addState(new int[] {android.R.attr.state_focused}, ring(bg));
+        back.addState(new int[0], box(bg, 0));
+        t.setBackground(back);
         t.setEnabled(press != null);
         if (press == null) t.setAlpha(0.4f);
         else t.setOnClickListener(v -> press.run());
