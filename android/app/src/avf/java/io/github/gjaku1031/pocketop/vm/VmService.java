@@ -63,6 +63,7 @@ public final class VmService extends Service {
     private final Handler main = new Handler(Looper.getMainLooper());
     private final RemoteCallbackList<Watcher> watchers = new RemoteCallbackList<>();
     private VmEngine engine;
+    private AndroidVmPhone phone;
     private int lastStart;
     private boolean foreground;
     private VmHolder holder;
@@ -119,8 +120,9 @@ public final class VmService extends Service {
         dir.mkdirs();
         AvfHypervisor avf = new AvfHypervisor(getApplicationContext());
         VmFiles files = new VmFiles(dir, disks(this), name -> getAssets().open("vm/" + name), build());
-        engine = new VmEngine(files, new VmLog(dir), new AndroidVmPhone(getApplicationContext(), avf), avf, new VmEngine.Times(),
-                BuildConfig.VERSION_NAME, () -> main.post(this::changed), phoneFiles());
+        phone = new AndroidVmPhone(getApplicationContext(), avf);
+        engine = new VmEngine(files, new VmLog(dir), phone, avf, new VmEngine.Times(),
+                BuildConfig.VERSION_NAME, () -> main.post(this::changed), phoneFiles(), new PhoneSwap());
         holder = new VmHolder(engine::hold);
         PowerManager.WakeLock wake = getSystemService(PowerManager.class).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "pocketop:ubuntu");
         wake.setReferenceCounted(false);
@@ -319,6 +321,16 @@ public final class VmService extends Service {
                 case VmWire.AWAKE -> {
                     boolean keep = data.readInt() != 0;
                     main.post(() -> awake.setting(keep));
+                }
+                case VmWire.UNLIMITED -> phone.unlimited();
+                case VmWire.SWAP -> {
+                    String failed = null;
+                    try {
+                        engine.swap(SwapPlan.Choice.valueOf(data.readString()));
+                    } catch (IOException | IllegalArgumentException e) {
+                        failed = String.valueOf(e);
+                    }
+                    reply.writeString(failed);
                 }
                 case VmWire.HOLD -> holder.hold(data.readInt() != 0, data.readStrongBinder());
                 case VmWire.DIAL -> {

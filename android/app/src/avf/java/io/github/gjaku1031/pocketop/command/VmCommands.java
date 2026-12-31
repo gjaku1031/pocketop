@@ -9,6 +9,7 @@ import java.util.List;
 /** 가상 머신의 명령 {@code pocketop vm …}. 켜고 끄기를 화면 없이 확인하는 길이라 일꾼과 개발자가 쓴다 */
 public final class VmCommands {
     private static final int LOG_LINES = 100;
+    private static final String[] SWAP_USES = {"auto", "on", "off"};
 
     private static volatile VmPort port;
 
@@ -46,6 +47,14 @@ public final class VmCommands {
                 .task()
                 .check(VmCommands::missing)
                 .body(call -> Reply.ok(port.stop(call.bool("force", false), call::progress))));
+        cs.add(Command.of("vm_swap", Texts.get(R.string.cmd_vm_swap_title)).grade(Grade.DEVELOPER)
+                .desc(Texts.get(R.string.cmd_vm_swap_desc))
+                .choice("use", Texts.get(R.string.cmd_vm_swap_use_arg), false, SWAP_USES)
+                .check(call -> {
+                    String no = missing(call), use = call.str("use");
+                    return no != null || use.isEmpty() || List.of(SWAP_USES).contains(use) ? no : Texts.get(R.string.cmd_vm_swap_bad, use);
+                })
+                .body(call -> Reply.ok(port.swap(call.str("use").isEmpty() ? null : call.str("use")))));
         cs.add(Command.of("vm_log", Texts.get(R.string.cmd_vm_log_title)).grade(Grade.DEVELOPER)
                 .desc(Texts.get(R.string.cmd_vm_log_desc))
                 .optInt("lines", Texts.get(R.string.cmd_vm_log_lines_arg))

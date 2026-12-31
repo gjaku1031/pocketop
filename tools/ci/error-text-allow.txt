@@ -59,6 +59,10 @@ android/app/src/avf/java/io/github/gjaku1031/pocketop/vm/VmEngine.java: log.say(
 android/app/src/avf/java/io/github/gjaku1031/pocketop/vm/VmEngine.java: log.say("internal error, cutting the power: " + e);
 # :vm 에서 부른 프로세스로 건너가는 예외의 원문: 받는 쪽(VmClient)이 IOException 으로 다시 던진다
 android/app/src/avf/java/io/github/gjaku1031/pocketop/vm/VmService.java: failed = String.valueOf(e.getMessage());
+# 위와 같다: 스왑 고르기를 적지 못한 까닭
+android/app/src/avf/java/io/github/gjaku1031/pocketop/vm/VmService.java: failed = String.valueOf(e);
+# vm log 가 읽는 기록 파일에만 간다: 스왑이 왜 붙지 않았는지. 상태에는 '연결하지 못함' 만 보인다
+android/app/src/avf/java/io/github/gjaku1031/pocketop/vm/VmEngine.java: why = String.valueOf(e);
 # 데스크탑 서비스의 dump(dumpsys)와 로그에만 가는 상태 한 줄이다: 렌더러가 왜 이어지지 않는지는 원문이 있어야 안다
 android/app/src/avf/java/io/github/gjaku1031/pocketop/gui/ScreenOwner.java: + (trouble == null ? "" : ", 잇지 못함: " + trouble)
 # 위와 같다

@@ -151,7 +151,7 @@ public final class VmClient implements RelayDialer, VmDesk.Remote {
             }
             Log.w(TAG, "가상 머신을 쥔 프로세스가 죽음");
             if (was != null && was.live()) heard(new VmStatus(State.DIED, VmWhy.of(VmWhy.Kind.ABRUPT), 0, 0, false, false, was.limitMb(), was.run(), Ubuntu.ABSENT,
-                    was.before(), was.lessMb(), VmStatus.Disk.FINE));
+                    was.before(), was.lessMb(), VmStatus.Disk.FINE, VmStatus.Swap.NONE));
         }
     };
 
@@ -260,6 +260,15 @@ public final class VmClient implements RelayDialer, VmDesk.Remote {
         try (Call c = new Call()) {
             c.data.writeInt(force ? 1 : 0);
             c.send(VmWire.STOP);
+        }
+    }
+
+    @Override public void swap(SwapPlan.Choice choice) throws IOException {
+        try (Call c = new Call()) {
+            c.data.writeString(choice.name());
+            c.send(VmWire.SWAP);
+            String failed = c.reply.readString();
+            if (failed != null) throw new IOException(failed);
         }
     }
 

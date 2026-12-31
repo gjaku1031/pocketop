@@ -102,6 +102,7 @@ final class WorkerJobs implements WorkerDoor.Jobs {
                 return new WorkerDoor.Done(0, "");
             case GRANT_SECURE: return phone.exec(WorkerOutputs.grantSecure(pkg));
             case GRANT_VM: return inOrder(WorkerOutputs.grantVm(pkg));
+            case MEMORY_LIMITER: return phone.exec(WorkerOutputs.memoryLimiter());
             case CAPABILITY:
                 return new WorkerDoor.Done(0, WorkerOutputs.capabilityBlock(phone.exists(SFDO), phone.exec(WorkerOutputs.halCheck()).out()));
             case CHILD_LIMIT: return inOrder(WorkerOutputs.childLimitOff(sdk));

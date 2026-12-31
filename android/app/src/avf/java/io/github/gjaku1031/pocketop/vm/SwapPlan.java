@@ -1,0 +1,72 @@
+package io.github.gjaku1031.pocketop.vm;
+
+/**
+ * 폰의 램을 우분투의 스왑으로 쓸 때의 값과 물러서는 선 (vm/swap/README.md, docs/avf/DESIGN.md "폰의 램을 스왑으로"). 폰에서 잰 뒤 고칠 것은 모두 여기 있다.
+ */
+final class SwapPlan {
+    /** 스왑을 쓸 때 바라는 크기를 말하지 않으면 주는 메모리 (MB): 한도 2048 까지 여유를 둔다 */
+    static final int MEMORY_MB = 1792;
+    /** 스왑을 쓸 때의 공유 창 (MB). 끝의 {@link #AREA_MB} 는 스왑이 쓴다 */
+    static final int WINDOW_MB = 384;
+    /** 창의 끝에서 스왑이 쓰는 자리 (MB). 규약은 1MB 남짓을 쓰고, 창은 2MB 단위다 */
+    static final int AREA_MB = 2;
+    /** 스왑의 크기 (MB). 폰의 메모리는 우분투가 맡긴 만큼만 든다 */
+    static final int SWAP_MB = 4096;
+
+    /** 폰에 남은 메모리가 여기까지 줄면 더 담지 않는다 (MB). {@link VmEngine#LOW_MB} 보다 위라야 끄기 전에 멈춘다 */
+    static final int STOP_MB = 2048;
+    /** 폰이 고정한 메모리가 가상 머신의 크기보다 이만큼 넘게 늘면 바로 끊는다 (MB). 시험에서 지킨 선이다: 1792MB 일 때 2250MB */
+    static final int PINNED_OVER_MB = 458;
+
+    /** 안드로이드 17 의 앱 메모리 한도: 앱이 보일 때와 보이지 않을 때 (MB). 메모리가 12GB 인 폰의 값 */
+    static final int SEEN_MB = 8192, UNSEEN_MB = 4096;
+    /** 그 한도의 이만큼까지만 쓴다 (%): 90 부터 안드로이드가 앱을 늦춘다 */
+    private static final int APP_PERCENT = 90;
+    /** 그 한도에 드는 앱의 나머지: 가상 머신을 돌리는 프로세스의 몫과 앱의 화면, 렌더러 (MB) */
+    private static final int APP_OWN_MB = 512;
+
+    /** 게스트의 모듈이 듣는 포트 (docs/avf/PROTOCOL.md) */
+    static final int PORT = 7006;
+    /** 마지막 부탁 뒤 자지 않고 지켜보는 시간 (us) */
+    static final int SPIN_US = 1000;
+
+    private SwapPlan() { }
+
+    /** 사람이 고른 것 ({@code pocketop vm swap}) */
+    enum Choice {
+        /** 가상 머신에 메모리를 {@link Chip#SAFE_MB} 까지만 줄 수 있는 폰이면 쓴다 */
+        AUTO, ON, OFF
+    }
+
+    /**
+     * 켤 때 스왑을 얼마나 줄지.
+     *
+     * @param limitMb 이 폰의 가상 머신의 한도 (MB)
+     * @param choice  사람이 고른 것
+     * @return 크기 (MB). 쓰지 않으면 0
+     */
+    static int swapMb(int limitMb, Choice choice) {
+        return switch (choice) {
+            case AUTO -> limitMb <= Chip.SAFE_MB ? SWAP_MB : 0;
+            case ON -> SWAP_MB;
+            case OFF -> 0;
+        };
+    }
+
+    /**
+     * 지금 폰의 메모리를 얼마까지 써도 되는지. 1초마다 다시 정한다: 그 사이 우분투가 아무리 빨리 맡겨도 {@link #STOP_MB} 를 넘지 않는다.
+     * 이미 담은 것은 줄일 수 없으므로 답이 그보다 작으면 더 담지 않을 뿐이다.
+     *
+     * @param swapMb      스왑의 크기
+     * @param heldMb      지금 담은 것
+     * @param availableMb 폰에 남은 메모리
+     * @param memMb       가상 머신의 메모리
+     * @param appMb       안드로이드가 앱에 건 한도. 없으면 {@link Integer#MAX_VALUE}
+     * @return 한도 (MB)
+     */
+    static int allowMb(int swapMb, int heldMb, long availableMb, int memMb, int appMb) {
+        long phone = heldMb + Math.max(0, availableMb - STOP_MB);
+        long app = appMb == Integer.MAX_VALUE ? appMb : Math.max(0, (long) appMb * APP_PERCENT / 100 - memMb - APP_OWN_MB);
+        return (int) Math.min(swapMb, Math.min(phone, app));
+    }
+}

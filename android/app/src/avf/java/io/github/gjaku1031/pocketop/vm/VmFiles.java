@@ -289,6 +289,29 @@ final class VmFiles {
     /** @return 폰이 잇달아 다시 켜져 줄여 둔 메모리 (MB). 줄이지 않았으면 0 */
     int lessMb() { return read().optInt("less_mb"); }
 
+    /** @return 폰의 램을 스왑으로 쓸지 사람이 고른 것. 고르지 않았으면 {@link SwapPlan.Choice#AUTO} */
+    SwapPlan.Choice swap() {
+        try {
+            return SwapPlan.Choice.valueOf(read().optString("swap", SwapPlan.Choice.AUTO.name()));
+        } catch (IllegalArgumentException e) {
+            return SwapPlan.Choice.AUTO;
+        }
+    }
+
+    /**
+     * 폰의 램을 스왑으로 쓸지 적는다. 다음에 켤 때부터 듣는다.
+     *
+     * @param c 고른 것
+     * @throws IOException 쓰지 못함
+     */
+    synchronized void swap(SwapPlan.Choice c) throws IOException {
+        try {
+            write(read().put("swap", c.name()));
+        } catch (JSONException e) {
+            throw new IOException(e);
+        }
+    }
+
     /** 앞의 것이 갑자기 꺼졌고 폰이나 사람이 끈 것이 아니다 */
     private static boolean crashed(JSONObject o) {
         VmWhy cut = cut(o);

@@ -12,3 +12,10 @@ target_compile_features(pocketopscreen PRIVATE cxx_std_20)
 target_compile_options(pocketopscreen PRIVATE --target=aarch64-linux-android35 -O2 -Wall -Wextra -Werror -Wno-missing-field-initializers -fvisibility=hidden)
 target_link_options(pocketopscreen PRIVATE --target=aarch64-linux-android35 "-Wl,-z,max-page-size=16384")
 target_link_libraries(pocketopscreen PRIVATE android nativewindow log dl)
+
+# 우분투의 스왑을 폰의 메모리에 (vm.PhoneSwap). :vm 프로세스가 여는 것이라 화면의 것과 나눈다
+set(swap_dir ${CMAKE_CURRENT_SOURCE_DIR}/../../../../../vm/swap)
+add_library(pocketopswap SHARED swap_jni.c ${swap_dir}/swap_host.c)
+target_include_directories(pocketopswap PRIVATE ${swap_dir} ${CMAKE_SOURCE_DIR})
+target_compile_options(pocketopswap PRIVATE -O2 -Wall -Wextra -Werror -fvisibility=hidden)
+target_link_options(pocketopswap PRIVATE "-Wl,-z,max-page-size=16384")

@@ -18,6 +18,10 @@ final class VmWire {
     static final int HOLD = IBinder.FIRST_CALL_TRANSACTION + 4;
     /** 모니터가 없어도 폰을 깨워 둘지 (그럴지). 말하지 않으면 깨워 둔다 */
     static final int AWAKE = IBinder.FIRST_CALL_TRANSACTION + 5;
+    /** 안드로이드가 앱의 메모리에 한도를 걸지 않는다 ({@link VmHints}). 말하지 않으면 건다고 본다 */
+    static final int UNLIMITED = IBinder.FIRST_CALL_TRANSACTION + 6;
+    /** 폰의 램을 스왑으로 쓸지 고른다 ({@link SwapPlan.Choice} 의 이름). 답은 안 된 까닭(로그용), 됐으면 null */
+    static final int SWAP = IBinder.FIRST_CALL_TRANSACTION + 7;
     /** 듣는 쪽이 받는 것: 새 상태 */
     static final int CHANGED = IBinder.FIRST_CALL_TRANSACTION;
     /** 듣는 쪽이 받는 것: 우분투의 사건 (몇 번째로 켠 것인지, 이름, JSON). 같은 켜짐의 {@link #CHANGED} 뒤에 온다 */
@@ -57,6 +61,9 @@ final class VmWire {
         write(p, s.before());
         p.writeInt(s.lessMb());
         p.writeString(s.disk().name());
+        p.writeString(s.swap().now().name());
+        p.writeInt(s.swap().mb());
+        p.writeInt(s.swap().heldMb());
     }
 
     private static void write(Parcel p, VmWhy why) {
@@ -72,6 +79,7 @@ final class VmWire {
 
     static VmStatus read(Parcel p) {
         return new VmStatus(VmClient.State.valueOf(p.readString()), why(p), p.readInt(), p.readInt(), p.readInt() != 0, p.readInt() != 0, p.readInt(), p.readLong(),
-                VmClient.Ubuntu.valueOf(p.readString()), why(p), p.readInt(), VmStatus.Disk.valueOf(p.readString()));
+                VmClient.Ubuntu.valueOf(p.readString()), why(p), p.readInt(), VmStatus.Disk.valueOf(p.readString()),
+                new VmStatus.Swap(VmStatus.Swap.Now.valueOf(p.readString()), p.readInt(), p.readInt()));
     }
 }

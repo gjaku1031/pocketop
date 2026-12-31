@@ -29,6 +29,8 @@ public enum WorkerVerb {
     GRANT_SECURE(5),
     /** 앱에게 가상 머신을 켤 권한 둘을 준다. avf 판만 쓰고, 다른 판은 매니페스트에 없는 권한이라 {@code pm} 이 거절한다 */
     GRANT_VM(5),
+    /** 안드로이드가 앱의 메모리에 한도를 거는지 읽는다 ({@code am memory-limiter status}). avf 판만 쓰고, 읽기만 한다 */
+    MEMORY_LIMITER(5),
     /** 능력표의 셸 칸: {@code sfdo} 가 있나, QTI 디스플레이 HAL 이 있나 */
     CAPABILITY(10),
     /** 자식 프로세스 한도를 푼다 (안드로이드 판에 따른 고정 명령, 풀었는지 읽어 낸다) */

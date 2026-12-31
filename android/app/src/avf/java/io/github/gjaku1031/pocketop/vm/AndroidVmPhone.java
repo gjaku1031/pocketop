@@ -14,9 +14,12 @@ import android.util.Log;
 
 import io.github.gjaku1031.pocketop.capability.Api;
 
+import java.io.BufferedReader;
 import java.io.File;
 import java.io.FileDescriptor;
+import java.io.FileReader;
 import java.io.IOException;
+import java.util.List;
 
 /** {@link VmPhone} 을 이 폰에서 읽는다 */
 final class AndroidVmPhone implements VmPhone {
@@ -28,6 +31,11 @@ final class AndroidVmPhone implements VmPhone {
     private final Context app;
     private final AvfHypervisor avf;
     private final int limitMb;
+    private final boolean halla;
+    private volatile boolean unlimited;
+
+    /** @return 이 폰의 가상 머신의 한도 (MB) */
+    static int limit() { return Chip.limitMb(soc(), property("ro.boot.hypervisor.version")); }
 
     /** @return 칩 이름. 안드로이드 11 이면 null */
     static String soc() { return Api.android12() ? Build.SOC_MODEL : null; }
@@ -37,6 +45,7 @@ final class AndroidVmPhone implements VmPhone {
         this.avf = avf;
         String soc = soc(), hypervisor = property("ro.boot.hypervisor.version");
         limitMb = Chip.limitMb(soc, hypervisor);
+        halla = Chip.halla(soc, hypervisor);
         Log.i(TAG, "칩 " + soc + ", 하이퍼바이저 " + hypervisor + ": 한도 " + limitMb + "MB");
     }
 
@@ -61,6 +70,35 @@ final class AndroidVmPhone implements VmPhone {
             Log.w(TAG, "AVF 에 묻지 못함", e);
             return VmWhy.of(VmWhy.Kind.NO_API, e instanceof AvfHypervisor.Absent a ? a.name : "VirtualMachineManager");
         }
+    }
+
+    /** 메인 프로세스가 셸로 읽어, 안드로이드가 앱의 메모리에 한도를 걸지 않는다고 알려 왔다 */
+    void unlimited() { unlimited = true; }
+
+    /** 한도가 있는지 모르면 있다고 본다. 앱이 맨 앞이 아니면 작은 쪽이다: 모니터에만 창이 있을 때를 안드로이드가 어떻게 치는지 모른다 */
+    @Override public int appLimitMb() {
+        if (!Api.android17() || unlimited) return Integer.MAX_VALUE;
+        List<ActivityManager.RunningAppProcessInfo> ours = app.getSystemService(ActivityManager.class).getRunningAppProcesses();
+        boolean seen = ours != null && ours.stream().anyMatch(p -> p.importance <= ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND);
+        return seen ? SwapPlan.SEEN_MB : SwapPlan.UNSEEN_MB;
+    }
+
+    /** Halla 의 것만 본다: 하이퍼바이저의 자리가 넘쳐 폰이 멎는 칩이다. 안드로이드가 앱에게 이 파일을 가려 두었으면 -1 */
+    @Override public long pinnedMb() {
+        if (!halla) return -1;
+        long pages = 0;
+        int found = 0;
+        try (BufferedReader in = new BufferedReader(new FileReader("/proc/vmstat"))) {
+            for (String l; (l = in.readLine()) != null; ) {
+                int sign = l.startsWith("nr_foll_pin_acquired ") ? 1 : l.startsWith("nr_foll_pin_released ") ? -1 : 0;
+                if (sign == 0) continue;
+                pages += sign * Long.parseLong(l.substring(l.indexOf(' ') + 1).trim());
+                found++;
+            }
+        } catch (IOException | NumberFormatException e) {
+            return -1;
+        }
+        return found == 2 ? pages * Os.sysconf(OsConstants._SC_PAGESIZE) >> 20 : -1;
     }
 
     @Override public Net net() { return Net.now(app); }
