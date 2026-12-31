@@ -13,6 +13,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
+import java.util.Arrays;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -201,9 +202,17 @@ class VmInstallTest {
     }
 
     @Test void 허락은_한_번만_주고_그만두면_없다() throws Exception {
+        List<VmDisks.Fresh> taken = new ArrayList<>();
+        for (int i = 0; i < 2; i++) remote.script.add(() -> taken.add(remote.permit.take()));
         hear("install", "{'state':'done'}");
         install();
-        assertEquals(VmDisks.Fresh.ALL, remote.permit.take());
+        assertEquals(Arrays.asList(VmDisks.Fresh.ALL, null), taken);
+
+        // 돌던 것에 붙어 아무도 가져가지 않았어도 끝나면 없다
+        remote = new Remote();
+        quick();
+        hear("install", "{'state':'done'}");
+        install();
         assertEquals(null, remote.permit.take());
 
         remote = new Remote();
@@ -254,5 +263,41 @@ class VmInstallTest {
         }).start());
         install();
         assertEquals(0, remote.stops);
+    }
+
+    /** 다시 받을 때 우분투가 정말 내는 꼴: 이미 받은 꾸러미는 total 에서 빠지고 bytes 는 0 부터다 */
+    @Test void 끊긴_뒤_남은_것을_받는_동안에는_끊지_않는다() throws Exception {
+        times.waiting = 300;
+        remote.script.add(() -> new Thread(() -> {
+            try {
+                remote.event("install", "{'state':'running','step':6,'of':7,'what':'desktop','bytes':400,'total':600}");
+                remote.event("install", "{'state':'retrying','step':6,'of':7,'what':'desktop','error':'network','retry_s':5}");
+                remote.event("install", "{'state':'running','step':6,'of':7,'what':'desktop'}");
+                for (int i = 1; i <= 10; i++) {
+                    Thread.sleep(60);
+                    remote.event("install", "{'state':'running','step':6,'of':7,'what':'desktop','bytes':" + i * 20 + ",'total':200}");
+                }
+            } catch (InterruptedException e) { throw new AssertionError(e); }
+            remote.event("install", "{'state':'done'}");
+        }).start());
+        install();
+        assertEquals(0, remote.stops);
+    }
+
+    @Test void 전체가_되풀이해_바뀌기만_하면_나아간_것이_아니다() {
+        times.waiting = 300;
+        remote.script.add(() -> new Thread(() -> {
+            try {
+                for (int i = 0; i < 40 && remote.stops == 0; i++) {
+                    int bytes = i % 3 * 50, total = 600 - i;   // 받은 양이 큰 채로 와도 전체와 함께 바뀐 것이면 세지 않는다
+                    remote.event("install", "{'state':'running','step':6,'of':7,'what':'desktop','bytes':" + bytes + ",'total':" + total + "}");
+                    remote.event("install", "{'state':'retrying','step':6,'of':7,'what':'desktop','error':'network','retry_s':1}");
+                    Thread.sleep(50);
+                }
+                if (remote.stops == 0) remote.event("install", "{'state':'done'}");
+            } catch (InterruptedException e) { throw new AssertionError(e); }
+        }).start());
+        assertTrue(fails().contains("네트워크에 연결할 수 없습니다"));
+        assertEquals(1, remote.stops);
     }
 }

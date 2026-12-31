@@ -228,25 +228,55 @@ public final class AvfSetup extends NoSetup {
     @Override public synchronized GuestRun begin(Job j, boolean keepHome, Plan agreed) {
         if (active) return null;
         if (j != Job.BASE && j != Job.REFRESH && j != Job.DESKTOP) return GuestRun.refused(() -> Texts.get(R.string.setup_not_here));
+        Setup cut = disks.setup();
         Fresh f = wanted(j, keepHome);
-        if (f == null) return GuestRun.refused(() -> Texts.get(R.string.setup_already));
+        if (f == null && cut == null) return GuestRun.refused(() -> Texts.get(R.string.setup_already));
         Plan now = plan(j, keepHome);
         if (!agreed.covers(now)) {
             Log.w(TAG, "허락한 것과 달라 시작하지 않음: " + agreed + " → " + now);
             return GuestRun.refused(() -> Texts.get(R.string.ubuntu_plan_changed));
         }
-        Setup cut = disks.setup();
+        if (f == null) return keepOld();
         boolean metered = agreed.metered() > 0 || j != Job.BASE && cut != null && cut.metered();
         return launch(f, new Setup(metered, 0, false, replaces(), now.loss() != Loss.NONE));
     }
 
-    /** @return 그 일이 새로 만들 디스크. 할 것이 없으면 null */
+    /** @return 그 일이 새로 만들 디스크. 새로 깔 것이 없으면 null: 다 깔렸거나, 표시만 지우면 쓰던 우분투가 그대로 있다 */
     private Fresh wanted(Job j, boolean keepHome) {
         if (j == Job.BASE) return keepHome ? Fresh.SYSTEM : Fresh.ALL;
         Setup cut = disks.setup();
         if (cut == null) return disks.installed() ? null : Fresh.SYSTEM;
+        if (cut.old()) return null;
         // 다시 깔다 끊긴 것을 마저 한다. 홈을 지우는 것은 사람이 그렇게 고른 바로 그 한 번에서만 한다
         return cut.replacing() ? Fresh.SYSTEM : Fresh.MISSING;
+    }
+
+    /** 디스크를 바꾸기 전에 끊긴 채로 남은 것: 가상 머신을 끄고 표시만 지운다. 받지도 지우지도 않는다 */
+    private GuestRun keepOld() {
+        if (!claim()) return null;
+        said(() -> Texts.get(R.string.vm_stopping), 0, 0);
+        GuestRun mine = last = new GuestRun();
+        changes.incrementAndGet();
+        worker.execute(() -> {
+            try {
+                vm.powerOff();
+                Setup cut = disks.setup();
+                // 끄는 사이 켜는 쪽이 디스크를 바꾸기 시작했으면 쓰던 것이 아니다
+                if (cut != null && !cut.old()) throw new ShownFailure(() -> Texts.get(R.string.ubuntu_plan_changed));
+                disks.done();
+                finishedOk = true;
+            } catch (IOException | RuntimeException e) {
+                Log.e(TAG, "쓰던 우분투로 돌아가지 못함", e);
+                error = e instanceof ShownFailure ? () -> FailureText.text(e) : () -> Texts.get(R.string.setup_still_on);
+            }
+            changes.incrementAndGet();
+            if (finishedOk) users(GuestUsers::installed);
+            Supplier<String> why = error;
+            release(why == null ? null : why.get());
+            mine.end(why, List.of());
+            changed();
+        });
+        return mine;
     }
 
     @Override public GuestRun lastRun(Job j) { return last; }
@@ -300,6 +330,7 @@ public final class AvfSetup extends NoSetup {
             Log.e(TAG, "끊긴 설치의 가상 머신을 끄지 못함", e);
             text = () -> Texts.get(R.string.setup_still_on);
         }
+        if (disks.installed()) users(GuestUsers::installed);   // 그사이 켜려다 거절된 데스크탑이 다시 해 보게
         error = text;
         release(text == null ? null : text.get());
         changed();

@@ -85,6 +85,8 @@ public final class VmInstall {
     /** 가장 멀리 간 걸음과 그 걸음에서 한 양 */
     private int farStep;
     private long farDone;
+    /** {@link #farDone} 을 잴 때의 전체. 다시 받을 때는 이미 받은 것이 빠져 줄고 양도 0 부터다 */
+    private long farTotal;
     /** 거기서 더 나아가지 못하고 기다리기 시작한 때. 기다리지 않으면 0 */
     private long waitingFrom;
     /** 무엇을 기다리는지 ({@link InstallStep#error}) */
@@ -144,6 +146,7 @@ public final class VmInstall {
         watch.said(step);
         try {
             follow();
+            permit.set(null);   // 돌던 것에 붙었으면 아무도 가져가지 않았다
         } catch (IOException | RuntimeException e) {
             permit.set(null);   // 켜라는 말이 뒤늦게 닿아도 디스크를 바꾸지 못한다
             if (!off()) throw new StillOn(e);
@@ -215,10 +218,15 @@ public final class VmInstall {
         if (n.name.equals("install")) {
             if (state.equals("done")) return true;
             step = InstallStep.of(e);
+            if (step.step() == farStep && step.total() > 0 && step.total() != farTotal) {
+                farTotal = step.total();
+                farDone = step.done();   // 견줄 자리만 옮긴다. 전체가 바뀐 것은 나아간 것이 아니라 시간은 그대로 간다
+            }
             boolean further = step.step() > farStep || step.step() == farStep && step.done() > farDone;
             if (further) {
                 farStep = step.step();
                 farDone = step.done();
+                if (step.total() > 0) farTotal = step.total();
                 waitingFrom = 0;
             }
             if (!error.isEmpty()) {

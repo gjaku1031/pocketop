@@ -460,4 +460,36 @@ class AvfSetupTest {
         assertNull(setup.resume());
         assertTrue(waiting.isEmpty() && disks.setup().paused() && !setup.running());
     }
+
+    @Test void 끄지_못해_남은_다시_깔기를_이어서_하면_끄고_쓰던_우분투를_그대로_쓴다() throws Exception {
+        have();
+        disks.write(new Setup(false, 0, false, true, true));
+        net = Net.METERED;
+        stuck = new IOException("끄지 못함");
+        assertTrue(setup.resume().contains("끌 수 없습니다"));
+        assertFalse(setup.plan(Job.DESKTOP, false).asks(), "지우지도 받지도 않는다");
+
+        GuestRun run = setup.begin(Job.DESKTOP, false);
+        go();
+        assertTrue(run.failure().get().contains("끌 수 없습니다"));
+        assertTrue(disks.setup().old(), "못 껐으면 표시를 둔다");
+
+        stuck = null;
+        inside = w -> { throw new AssertionError("깔지 않는다"); };
+        did.clear();
+        setup.begin(Job.DESKTOP, false);
+        go();
+        assertTrue(disks.installed() && setup.finishedOk());
+        assertNull(setup.error());
+        assertTrue(did.contains("깔림"), "거절됐던 데스크탑이 다시 해 본다: " + did);
+        assertFalse(setup.running());
+    }
+
+    @Test void 앱이_뜨며_쓰던_우분투를_되살리면_데스크탑에_알린다() throws Exception {
+        have();
+        disks.write(new Setup(false, 0, false, true, true));
+        setup.resume();
+        assertTrue(disks.installed());
+        assertTrue(did.contains("깔림"), did.toString());
+    }
 }
