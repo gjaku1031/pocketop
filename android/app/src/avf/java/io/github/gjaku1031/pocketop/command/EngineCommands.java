@@ -14,5 +14,6 @@ final class EngineCommands {
         VmCommands.add(cs);
         PortCommands.add(cs);
         OnlyCommands.add(cs);
+        ImportCommands.add(cs);
     }
 }
