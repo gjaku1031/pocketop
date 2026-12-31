@@ -14,6 +14,8 @@
         <service android:name=".vm.VmService" android:process=":vm" android:exported="false" android:foregroundServiceType="specialUse">
             <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="Runs the user's Ubuntu virtual machine" />
         </service>
+        <!-- 폰의 파일을 우분투에 내는 프로세스. 안드로이드는 저장소를 뗄 때 그 파일을 연 프로세스를 죽이므로 :vm 과 가른다 (phonefiles/FilesService) -->
+        <service android:name=".phonefiles.FilesService" android:process=":files" android:exported="false" />
         <!-- 컴포지터가 없고 가상 머신의 GPU 를 도는 프로세스다. 두 판의 로그를 가려 보게 이름도 다르게 한다 -->
         <service android:name=".gui.GuiService" android:process=":gpu" tools:replace="android:process" />
     </application>

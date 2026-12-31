@@ -195,6 +195,7 @@ public final class VmInstall {
 
     private static ShownFailure ended(VmStatus s) {
         VmWhy why = s.why();
+        if (why != null && why.kind() == VmWhy.Kind.METERED) return new ShownFailure(why::text);
         return new ShownFailure(() -> Texts.get(R.string.setup_vm_off, why == null ? Texts.get(R.string.vm_off) : why.text()));
     }
 

@@ -26,6 +26,21 @@ class VmSpecTest {
         assertEquals(2048, Chip.limitMb("", null));
     }
 
+    @Test void 한도의_까닭을_칩과_하이퍼바이저로_가른다() {
+        assertEquals(io.github.gjaku1031.pocketop.R.string.vm_limit_tested, Chip.why("s5e9955", "kvm.arm-protected"));
+        assertEquals(io.github.gjaku1031.pocketop.R.string.vm_limit_freezes, Chip.why("s5e8865", "halla"));
+        assertEquals(io.github.gjaku1031.pocketop.R.string.vm_limit_freezes, Chip.why("s5e9965", null));
+        assertEquals(io.github.gjaku1031.pocketop.R.string.vm_limit_untested, Chip.why("Tensor G5", "kvm.arm-protected"));
+        assertEquals(io.github.gjaku1031.pocketop.R.string.vm_limit_untested, Chip.why(null, null));
+    }
+
+    @Test void 보호되지_않는_가상_머신을_켤_수_있다고_적힌_폰에서만_된다() {
+        assertEquals(true, VmFacts.able(true, "1"));
+        assertEquals(true, VmFacts.able(true, "true"));
+        for (String no : new String[] {"0", "false", "", null}) assertEquals(false, VmFacts.able(true, no));
+        assertEquals(false, VmFacts.able(false, "1"));
+    }
+
     /** 앞의 값은 시제품으로 두 폰에서 켜 본 것이다 */
     @Test void 창은_램의_끝에_2MB_를_남기고_선다() {
         assertEquals("pocketop_window=0xdfe00000,0x20000000", of(2048).params().get(0));

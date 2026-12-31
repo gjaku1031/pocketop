@@ -8,6 +8,7 @@ import io.github.gjaku1031.pocketop.relay.RelayException;
 import io.github.gjaku1031.pocketop.text.GuestLanguage;
 import io.github.gjaku1031.pocketop.vm.VmClient.State;
 
+import org.json.JSONException;
 import org.json.JSONObject;
 
 import java.io.File;
@@ -54,6 +55,20 @@ final class VmEngine {
     /** AOSP 의 {@code STOP_REASON_}: 가상 머신을 돌리던 안드로이드의 프로세스가 죽었다. 가상 머신이 따라 끝났는지는 모른다 */
     private static final int SERVICE_DIED = -1;
 
+    /** 켜진 우분투에 무엇을 붙이는 쪽 */
+    interface Linked {
+        /**
+         * 켜졌고 제어가 이어졌다. 끊겼다 다시 이어질 때도 온다. 바로 돌아와야 한다.
+         *
+         * @param machine 켜진 가상 머신
+         * @param wire    제어 연결. 규약의 판이 같다
+         */
+        void on(Hypervisor.Machine machine, RelayControl wire);
+
+        /** 다 꺼졌다. 켜지 못했을 때도 온다. 둘 다 던져도 우분투는 그대로 돈다 */
+        void off();
+    }
+
     /** 기다리는 시간들 (ms). 시험은 줄여 쓴다 */
     static final class Times {
         /** 아직 듣지 않는 게스트에 다시 거는 틈 */
@@ -88,6 +103,7 @@ final class VmEngine {
     private final String appVersion;
     /** 바뀔 때마다 부른다. 이 객체의 잠금을 쥔 채이므로 맡기고 바로 돌아와야 한다 */
     private final Runnable changed;
+    private final Linked linked;
 
     private State state;
     private VmWhy why;
@@ -104,7 +120,7 @@ final class VmEngine {
     /** 켜라는 말을 거절하는 중 ({@link #hold}) */
     private boolean held;
 
-    VmEngine(VmFiles files, VmLog log, VmPhone phone, Hypervisor hypervisor, Times times, String appVersion, Runnable changed) {
+    VmEngine(VmFiles files, VmLog log, VmPhone phone, Hypervisor hypervisor, Times times, String appVersion, Runnable changed, Linked linked) {
         this.files = files;
         this.log = log;
         this.phone = phone;
@@ -112,6 +128,7 @@ final class VmEngine {
         this.times = times;
         this.appVersion = appVersion;
         this.changed = changed;
+        this.linked = linked;
         boolean cut = files.markedOn();
         why = cut ? VmWhy.of(VmWhy.Kind.ABRUPT) : files.lastCut();
         state = ended(why);
@@ -129,7 +146,7 @@ final class VmEngine {
     private static State ended(VmWhy why) {
         if (why == null) return State.OFF;
         return switch (why.kind()) {
-            case FORCED, GUEST_OFF, START -> State.OFF;
+            case FORCED, GUEST_OFF, START, METERED -> State.OFF;
             default -> State.DIED;
         };
     }
@@ -140,7 +157,7 @@ final class VmEngine {
         final long bootBy = now() + times.boot;
         Hypervisor.Machine machine;
         Control control;
-        boolean stopped, panic, late, powerOffSent, low, kill, unusable;
+        boolean stopped, panic, late, powerOffSent, low, unpaid, kill, unusable;
         int reason;
         long lowMb;
         /** 우분투에 마지막으로 보낸 때의 {@link VmPhone#clock} */
@@ -327,6 +344,7 @@ final class VmEngine {
         }
         log.say("off" + (because == null ? "" : ": " + because));
         log.close();
+        link(linked::off);
         synchronized (this) {
             run = null;
             Wish next = again;
@@ -451,7 +469,7 @@ final class VmEngine {
             boolean powerOff;
             synchronized (this) {
                 if (r.stopped) break;
-                powerOff = (stopAsked || r.low) && r.control != null && !r.powerOffSent;
+                powerOff = (stopAsked || r.low || r.unpaid) && r.control != null && !r.powerOffSent;
                 // 바로 끊으라고 했으면 지킴이가 끊기를 기다린다: 여기가 먼저 깨어도 우분투에 말하지 않는다
                 if (r.kill || forceAsked || !powerOff && (r.control != null || r.powerOffSent)) {
                     pause(times.guard);
@@ -543,6 +561,16 @@ final class VmEngine {
         synchronized (this) {
             if (state == State.STARTING) set(State.UP, null);
         }
+        if (c.wire.sameProtocol()) link(() -> linked.on(r.machine, c.wire));
+    }
+
+    /** 붙이는 쪽이 어떻게 되든 우분투는 그대로 돈다 */
+    private static void link(Runnable job) {
+        try {
+            job.run();
+        } catch (RuntimeException e) {
+            Log.e(TAG, "켜진 우분투에 붙이는 일이 잘못됨", e);
+        }
     }
 
     /**
@@ -574,6 +602,7 @@ final class VmEngine {
             if (r.unusable) return VmWhy.of(VmWhy.Kind.START);
             if (r.panic) return VmWhy.of(VmWhy.Kind.PANIC);
             if (r.low) return VmWhy.of(VmWhy.Kind.LOW_MEMORY, r.lowMb);
+            if (r.unpaid) return VmWhy.of(VmWhy.Kind.METERED);
             if (stopAsked) return r.kill && !forceAsked ? VmWhy.of(VmWhy.Kind.FORCED, times.powerOff / 1000) : null;
             if (r.late) return VmWhy.of(VmWhy.Kind.NO_ANSWER, times.boot / 60_000);
             return r.reason == SHUTDOWN || r.reason == REBOOT ? VmWhy.of(VmWhy.Kind.GUEST_OFF) : VmWhy.of(VmWhy.Kind.DIED, r.reason);
@@ -591,6 +620,7 @@ final class VmEngine {
     private void guard(Run r) {
         while (true) {
             long available = phone.availableMb();
+            boolean unpaid = unpaid(r);
             synchronized (this) {
                 if (r.stopped) return;
                 if (stopAsked && r.offBy == 0) r.offBy = now() + times.powerOff;   // 켜는 사이에 끄라고 했다
@@ -602,6 +632,14 @@ final class VmEngine {
                     log.say("the phone has only " + available + " MB of memory left, powering off");
                     if (state != State.STOPPING) set(State.STOPPING, VmWhy.of(VmWhy.Kind.LOW_MEMORY, available));
                     if (r.powerOffSent && r.control != null) hurry(r.control.wire);
+                    notifyAll();
+                }
+                if (unpaid && !r.unpaid && !r.low && !stopAsked) {
+                    r.unpaid = true;
+                    r.offBy = now() + times.powerOff;
+                    Log.w(TAG, "까는 동안 허락받지 않은 모바일 데이터로 바뀌어 끔");
+                    log.say("the phone switched to a metered network while installing, powering off");
+                    set(State.STOPPING, VmWhy.of(VmWhy.Kind.METERED));
                     notifyAll();
                 }
                 // 폰의 시각을 바꿨거나, 폰이 자는 동안 우분투의 시계가 서 있었다. 방송을 듣지 않고 여기서 보면 둘을 한꺼번에 안다
@@ -623,6 +661,25 @@ final class VmEngine {
         }
         log.say("cutting the power");
         cut(r);
+    }
+
+    /**
+     * 까는 동안 우분투가 받는 것이 허락 없이 돈이나 한도를 쓰는지. 앱의 화면 쪽 프로세스도 같은 것을 보지만({@code guest.AvfSetup}) 그쪽은 죽어 있을 수 있다.
+     * AVF 에는 켜진 가상 머신의 네트워크만 막는 길이 없어 끈다. 다 깔린 뒤에는 보지 않는다: 무엇으로 쓰든 사람의 자유다.
+     */
+    private boolean unpaid(Run r) {
+        String install;
+        synchronized (this) {
+            install = r.events.get("install");
+        }
+        if (install == null) return false;
+        try {
+            JSONObject e = new JSONObject(install);
+            if (e.optString("state").equals("done") || !InstallStep.of(e).downloads()) return false;
+        } catch (JSONException e) {
+            return false;
+        }
+        return files.mustNotPay() && phone.net() == Net.METERED;
     }
 
     /** 멈춤을 볼 때까지 끊는다. 끊는 부름은 다 꺼질 때까지 돌아오지 않을 수 있어 스레드를 따로 쓴다 */

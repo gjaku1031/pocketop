@@ -44,6 +44,7 @@ type helloLine struct {
 		Relay  string `json:"relay"`
 		Kernel string `json:"kernel"`
 		Boot   string `json:"boot"`
+		Ubuntu bool   `json:"ubuntu"`
 	} `json:"hello"`
 }
 
@@ -52,6 +53,7 @@ func (r *relay) serveControl(c *conn) {
 	defer c.Close()
 	var hello helloLine
 	hello.Hello.Proto, hello.Hello.Relay, hello.Hello.Kernel, hello.Hello.Boot = protocol, version, kernelRelease(), bootID()
+	hello.Hello.Ubuntu = inUbuntu()
 	if c.writeLine(hello) != nil {
 		return
 	}

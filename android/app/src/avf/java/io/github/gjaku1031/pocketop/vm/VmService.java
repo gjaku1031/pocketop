@@ -23,6 +23,8 @@ import android.util.Log;
 import io.github.gjaku1031.pocketop.BuildConfig;
 import io.github.gjaku1031.pocketop.R;
 import io.github.gjaku1031.pocketop.capability.Api;
+import io.github.gjaku1031.pocketop.phonefiles.PhoneMount;
+import io.github.gjaku1031.pocketop.relay.RelayControl;
 import io.github.gjaku1031.pocketop.text.Texts;
 
 import java.io.File;
@@ -40,6 +42,8 @@ public final class VmService extends Service {
     private static final String TAG = "PocketopVm";
     private static final String CHANNEL = "pocketop-vm";
     private static final int NOTICE = 0x7e40;
+    /** 까는 것을 멈춘 까닭. 앱의 화면 쪽이 죽어 있으면 이것만이 말한다 */
+    static final int STOPPED = 0x7e41;
     private static final String MEMORY = "memory";
     private static final String PERMIT = "permit";
 
@@ -101,9 +105,19 @@ public final class VmService extends Service {
         AvfHypervisor avf = new AvfHypervisor(getApplicationContext());
         VmFiles files = new VmFiles(dir, disks(this), name -> getAssets().open("vm/" + name), build());
         engine = new VmEngine(files, new VmLog(dir), new AndroidVmPhone(getApplicationContext(), avf), avf, new VmEngine.Times(),
-                BuildConfig.VERSION_NAME, () -> main.post(this::changed));
+                BuildConfig.VERSION_NAME, () -> main.post(this::changed), phoneFiles());
         holder = new VmHolder(engine::hold);
         Log.i(TAG, "서비스 뜸: " + engine.status());
+    }
+
+    /** 폰의 파일을 우분투에 붙인다. 여는 것은 다른 프로세스다 */
+    private VmEngine.Linked phoneFiles() {
+        PhoneMount mount = new PhoneMount(this);
+        return new VmEngine.Linked() {
+            @Override public void on(Hypervisor.Machine machine, RelayControl wire) { mount.on(machine::socket, wire); }
+
+            @Override public void off() { mount.off(); }
+        };
     }
 
     /** @return 깔린 앱의 이름표. 개발 중에는 판 번호가 같은 채로 내용이 바뀌므로 깐 때도 넣는다 */
@@ -142,6 +156,10 @@ public final class VmService extends Service {
         toldStatus = s;
         toldEvents = events;
         if (!same) Log.i(TAG, "상태: " + s);
+        // 듣는 쪽에 알리기 전에: 살아 있는 화면 쪽은 꺼진 것을 듣고 이 알림을 거둔 뒤 제가 말한다
+        if (!same && !s.live() && s.why() != null && s.why().kind() == VmWhy.Kind.METERED)
+            getSystemService(NotificationManager.class).notify(STOPPED, stopped(s.why().text()));
+        else if (!same && s.live()) VmFacts.clearNotice(this);
         for (int i = watchers.beginBroadcast() - 1; i >= 0; i--) tell(watchers.getBroadcastItem(i).binder(), same ? null : s, s.run(), news);
         watchers.finishBroadcast();
         if (same || !foreground) return;
@@ -179,8 +197,23 @@ public final class VmService extends Service {
         }
     }
 
-    private Notification notice(VmStatus s) {
+    private PendingIntent open() {
         Intent open = getPackageManager().getLaunchIntentForPackage(getPackageName());
+        return open == null ? null : PendingIntent.getActivity(this, 0, open, PendingIntent.FLAG_IMMUTABLE);
+    }
+
+    private Notification stopped(String why) {
+        return new Notification.Builder(this, CHANNEL)
+                .setSmallIcon(android.R.drawable.ic_menu_manage)
+                .setContentTitle(Texts.get(R.string.job_name_base))
+                .setContentText(why)
+                .setStyle(new Notification.BigTextStyle().bigText(why))
+                .setContentIntent(open())
+                .setAutoCancel(true)
+                .build();
+    }
+
+    private Notification notice(VmStatus s) {
         return new Notification.Builder(this, CHANNEL)
                 .setSmallIcon(android.R.drawable.ic_menu_manage)
                 .setContentTitle(Texts.get(switch (s.state()) {
@@ -188,7 +221,7 @@ public final class VmService extends Service {
                     case STOPPING -> R.string.vm_stopping;
                     default -> R.string.vm_starting;
                 }))
-                .setContentIntent(open == null ? null : PendingIntent.getActivity(this, 0, open, PendingIntent.FLAG_IMMUTABLE))
+                .setContentIntent(open())
                 .setOnlyAlertOnce(true)
                 .setOngoing(true)
                 .build();

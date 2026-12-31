@@ -179,8 +179,9 @@ public class PocketopService extends Service {
                 .setOnlyAlertOnce(true)
                 .setOngoing(true);
         if (s.percent() != SessionNotice.NONE) b.setProgress(100, Math.max(0, s.percent()), s.percent() == SessionNotice.UNKNOWN);
-        // Windows 프로그램 준비: 도는 동안은 '나중에'(데스크톱을 바로 연다), 안 됐으면 '다시 시도'
         UbuntuSetup g = UbuntuSetup.get(this);
+        if (g.inVm()) b.setStyle(new Notification.BigTextStyle().bigText(s.text()));   // 까는 것이 안 된 까닭과 할 일은 두 줄을 넘는다
+        // Windows 프로그램 준비: 도는 동안은 '나중에'(데스크톱을 바로 연다), 안 됐으면 '다시 시도'
         if (g.wineFinishHolding()) b.addAction(wineAction(ACTION_WINE_LATER, R.string.wine_finish_later));
         else if (g.wineFinishNeeded()) b.addAction(wineAction(ACTION_WINE_RETRY, R.string.wine_finish_retry));
         return b.build();

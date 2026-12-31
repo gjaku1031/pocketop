@@ -1,5 +1,6 @@
 package io.github.gjaku1031.pocketop.guest;
 
+import io.github.gjaku1031.pocketop.vm.Net;
 import io.github.gjaku1031.pocketop.vm.VmDisks;
 import io.github.gjaku1031.pocketop.vm.VmFacts;
 import io.github.gjaku1031.pocketop.vm.VmPort;
@@ -16,7 +17,8 @@ public final class SetupForTest {
         return new AvfSetup(new AvfSetup.Phone() {
             @Override public void keepAlive() { }
             @Override public void main(Runnable r) { r.run(); }
-            @Override public AvfSetup.Net net() { return metered ? AvfSetup.Net.METERED : AvfSetup.Net.FREE; }
+            @Override public Net net() { return metered ? Net.METERED : Net.FREE; }
+            @Override public void clearNotice() { }
             @Override public long free() { return 1L << 40; }
             @Override public long used(File f) { return 0; }
             @Override public VmFacts.Size size() { return new VmFacts.Size(700 << 20, 1L << 31); }
