@@ -12,7 +12,10 @@ import org.json.JSONObject;
 
 import java.io.File;
 import java.io.IOException;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.TimeZone;
 
 /**
@@ -46,6 +49,8 @@ final class VmEngine {
     private static final int CLOCK_MS = 200;
     /** AOSP 의 {@code STOP_REASON_}: 게스트가 전원을 껐거나 다시 켜려 했다 */
     private static final int SHUTDOWN = 3, REBOOT = 5;
+    /** 앱의 다른 프로세스에 넘기는 사건. 꼴은 vm/system/README.md 의 "앱에 알리는 것" */
+    private static final Set<String> SHOWN = Set.of("boot", "install", "desktop");
     /** AOSP 의 {@code STOP_REASON_}: 가상 머신을 돌리던 안드로이드의 프로세스가 죽었다. 가상 머신이 따라 끝났는지는 모른다 */
     private static final int SERVICE_DIED = -1;
 
@@ -138,6 +143,8 @@ final class VmEngine {
         boolean clockDue;
         /** 이때까지 꺼지지 않으면 끊는다. 끄는 중이 아니면 0 */
         long offBy;
+        /** 앱이 보는 사건({@link #SHOWN})의 마지막 것 */
+        final Map<String, String> events = new LinkedHashMap<>();
 
         Run(VmSpec spec) { this.spec = spec; }
 
@@ -168,7 +175,13 @@ final class VmEngine {
         Control(Run run) { this.run = run; }
 
         // 읽는 스레드다. 여기서 RelayControl.ask 를 부르면 그 답을 읽을 스레드가 없어 한도까지 멎는다
-        @Override public void event(String name, JSONObject event) { Log.i(TAG, "게스트의 사건: " + name); }
+        @Override public void event(String name, JSONObject event) {
+            if (!SHOWN.contains(name)) return;
+            synchronized (VmEngine.this) {
+                if (event.toString().equals(run.events.put(name, event.toString()))) return;
+                changed.run();
+            }
+        }
 
         @Override public void closed() {
             synchronized (VmEngine.this) {
@@ -189,6 +202,9 @@ final class VmEngine {
         return new VmStatus(state, why, s == null ? 0 : s.memMb(), s == null ? 0 : s.cpus(), s != null && s.network(),
                 run != null && run.control != null, phone.limitMb(), runs);
     }
+
+    /** @return 도는 우분투가 알린 것: 사건의 이름과 그 JSON. 연결이 잠깐 끊겨도 남고, 꺼지면 빈다 */
+    synchronized Map<String, String> events() { return run == null ? Map.of() : new LinkedHashMap<>(run.events); }
 
     private void set(State now, VmWhy because) {
         state = now;
@@ -326,6 +342,7 @@ final class VmEngine {
         if (then >= 0 && boots >= 0 && then != boots || phone.upMs() < files.markedUp()) return;
         long by = now() + times.disk;
         for (File disk : files.disks()) {
+            if (!disk.exists()) continue;   // 설치가 아직 만들지 않았다
             for (VmPhone.Held held; (held = phone.held(disk)) != VmPhone.Held.NO; ) {
                 if (over && held == VmPhone.Held.UNKNOWN) break;
                 synchronized (this) {
@@ -388,6 +405,8 @@ final class VmEngine {
         synchronized (this) {
             if (stopAsked) return null;
         }
+        // 디스크를 쥔 것이 없다고 본 바로 뒤이고, 켜지 못할 까닭도 다 본 뒤다: 여기까지 오지 못하면 쓰던 우분투는 그대로다
+        files.renewDisks();
         files.markOn(spec.memMb(), phone.boots(), phone.upMs());
         Run r = new Run(spec);
         try {

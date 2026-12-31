@@ -26,6 +26,9 @@ import io.github.gjaku1031.pocketop.text.Texts;
 
 import java.io.File;
 import java.io.IOException;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.function.Consumer;
 
 /**
  * 가상 머신을 쥔 프로세스({@code :vm})의 포그라운드 서비스. AVF 는 켠 프로세스가 죽으면 가상 머신도 끊으므로 다른 일을 두지 않는다.
@@ -44,6 +47,9 @@ public final class VmService extends Service {
     private int lastStart;
     private boolean foreground;
     private VmHolder holder;
+    /** 듣는 쪽에 마지막으로 알린 것. 메인 스레드에서만 */
+    private VmStatus toldStatus;
+    private Map<String, String> toldEvents = Map.of();
 
     /** 듣는 쪽 하나. {@link RemoteCallbackList} 가 죽은 것을 스스로 뺀다 */
     private record Watcher(IBinder binder) implements android.os.IInterface {
@@ -67,19 +73,19 @@ public final class VmService extends Service {
     static File dir(Context c) { return new File(c.getFilesDir(), "vm"); }
 
     /**
-     * 우분투가 다 깔렸는지. 파일만 보고 가상 머신이나 {@code :vm} 프로세스를 부르지 않는다.
+     * 우분투의 디스크. 파일만 보고 가상 머신이나 {@code :vm} 프로세스를 부르지 않는다.
      *
      * @param c 아무 Context
-     * @return 디스크 둘이 있고 설치가 덜 끝났다는 표시({@code files/vm/installing})가 없으면 true
+     * @return {@link #dir} 의 디스크
      */
-    public static boolean installed(Context c) { return VmFiles.installed(dir(c)); }
+    public static VmDisks disks(Context c) { return new VmDisks(dir(c)); }
 
     @Override public void onCreate() {
         super.onCreate();
         File dir = dir(this);
         dir.mkdirs();
         AvfHypervisor avf = new AvfHypervisor(getApplicationContext());
-        VmFiles files = new VmFiles(dir, name -> getAssets().open("vm/" + name), build());
+        VmFiles files = new VmFiles(dir, disks(this), name -> getAssets().open("vm/" + name), build());
         engine = new VmEngine(files, new VmLog(dir), new AndroidVmPhone(getApplicationContext(), avf), avf, new VmEngine.Times(),
                 BuildConfig.VERSION_NAME, () -> main.post(this::changed));
         holder = new VmHolder(engine::hold);
@@ -111,10 +117,16 @@ public final class VmService extends Service {
     /** 메인 스레드. 상태가 바뀔 때마다 */
     private void changed() {
         VmStatus s = engine.status();
-        Log.i(TAG, "상태: " + s);
-        for (int i = watchers.beginBroadcast() - 1; i >= 0; i--) tell(watchers.getBroadcastItem(i).binder(), s);
+        Map<String, String> events = engine.events();
+        boolean same = s.equals(toldStatus);
+        Map<String, String> news = new LinkedHashMap<>(events);
+        if (toldStatus != null && toldStatus.run() == s.run()) news.entrySet().removeAll(toldEvents.entrySet());
+        toldStatus = s;
+        toldEvents = events;
+        if (!same) Log.i(TAG, "상태: " + s);
+        for (int i = watchers.beginBroadcast() - 1; i >= 0; i--) tell(watchers.getBroadcastItem(i).binder(), same ? null : s, s.run(), news);
         watchers.finishBroadcast();
-        if (!foreground) return;
+        if (same || !foreground) return;
         if (s.live()) {
             getSystemService(NotificationManager.class).notify(NOTICE, notice(s));
             return;
@@ -124,13 +136,26 @@ public final class VmService extends Service {
         stopSelf(lastStart);   // 그 사이 새로 켜라고 했으면 남는다
     }
 
-    private static void tell(IBinder watcher, VmStatus s) {
-        Parcel p = Parcel.obtain();
+    /** @param s 알릴 상태. 그대로면 null */
+    private static void tell(IBinder watcher, VmStatus s, long run, Map<String, String> events) {
         try {
-            VmWire.write(p, s);
-            watcher.transact(VmWire.CHANGED, p, null, IBinder.FLAG_ONEWAY);
+            if (s != null) send(watcher, VmWire.CHANGED, p -> VmWire.write(p, s));
+            for (Map.Entry<String, String> e : events.entrySet())
+                send(watcher, VmWire.EVENT, p -> {
+                    p.writeLong(run);
+                    p.writeString(e.getKey());
+                    p.writeString(e.getValue());
+                });
         } catch (RemoteException e) {
             Log.i(TAG, "듣던 쪽이 없어짐");
+        }
+    }
+
+    private static void send(IBinder watcher, int code, Consumer<Parcel> fill) throws RemoteException {
+        Parcel p = Parcel.obtain();
+        try {
+            fill.accept(p);
+            watcher.transact(code, p, null, IBinder.FLAG_ONEWAY);
         } finally {
             p.recycle();
         }
@@ -157,7 +182,7 @@ public final class VmService extends Service {
                 case VmWire.WATCH -> {
                     IBinder w = data.readStrongBinder();
                     watchers.register(new Watcher(w));
-                    main.post(() -> tell(w, engine.status()));   // 바뀐 것을 알리는 스레드에서: 늦게 간 옛 상태가 새 상태를 덮지 않게
+                    main.post(() -> tell(w, engine.status(), engine.status().run(), engine.events()));   // 바뀐 것을 알리는 스레드에서: 늦게 간 옛 상태가 새 상태를 덮지 않게
                 }
                 case VmWire.STOP -> engine.stop(data.readInt() != 0);
                 case VmWire.HOLD -> holder.hold(data.readInt() != 0, data.readStrongBinder());

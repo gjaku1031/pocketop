@@ -30,13 +30,14 @@ public final class SettingsUbuntu {
      * @param later       종료할 때 하기로 한 명령 (없으면 null)
      * @param videoDecode 이 폰에서 영상 하드웨어 해독을 확인했다: 아니면 스위치 대신 그렇다는 줄만
      * @param videoNote   켰지만 아직 쓰지 못하는 이유나 진행 (없으면 null)
+     * @param inVm        우분투가 가상 머신에서 도는 판 ({@link UbuntuSetup#inVm}): 데스크탑을 따로 깔거나 지우지 않고, 덜 깔린 것은 마저 깐다
      */
     public record Ubuntu(boolean installed, String version, int rev, boolean old, boolean desktop, boolean desktopDone, boolean desktopRemovable,
                   String doing, boolean stoppable, String failed, GuestSize size, String lastBackup, String later,
-                  boolean videoDecode, UbuntuSetup.Note videoNote) {
+                  boolean videoDecode, UbuntuSetup.Note videoNote, boolean inVm) {
         Ubuntu(boolean installed, String version, int rev, boolean old, boolean desktop, boolean desktopDone, boolean desktopRemovable,
                String doing, boolean stoppable, String failed, GuestSize size, String lastBackup, String later) {
-            this(installed, version, rev, old, desktop, desktopDone, desktopRemovable, doing, stoppable, failed, size, lastBackup, later, false, null);
+            this(installed, version, rev, old, desktop, desktopDone, desktopRemovable, doing, stoppable, failed, size, lastBackup, later, false, null, false);
         }
 
         public static final Ubuntu NONE = new Ubuntu(false, "", 0, false, false, false, false, null, false, null, null, "", null);
@@ -53,9 +54,13 @@ public final class SettingsUbuntu {
         if (u.doing != null && u.stoppable)
             out.add(new Row(STOP, Kind.RUN, Texts.get(R.string.settings_ubuntu_stop), null, u.installed ? Texts.get(R.string.settings_ubuntu_stop_sub) : null, false));
         if (u.doing == null && u.failed != null) out.add(new Row(FAILED, Kind.INFO, Texts.get(R.string.settings_ubuntu_failed), u.failed, null, false));
-        out.add(new Row(STATE, Kind.INFO, Texts.get(R.string.settings_group_ubuntu), u.installed ? ("Ubuntu " + u.version).trim() : Texts.get(R.string.install_missing),
-                u.installed ? Texts.get(R.string.settings_ubuntu_rev, u.rev) : null, false));
-        if (u.installed) {
+        boolean cut = u.inVm && u.old;
+        out.add(new Row(STATE, Kind.INFO, Texts.get(R.string.settings_group_ubuntu),
+                !u.installed ? Texts.get(R.string.install_missing) : cut ? Texts.get(R.string.install_interrupted) : ("Ubuntu " + u.version).trim(),
+                u.installed && !u.inVm ? Texts.get(R.string.settings_ubuntu_rev, u.rev) : null, false));
+        if (u.inVm) {
+            if (cut && u.doing == null) out.add(new Row(DESKTOP, Kind.RUN, Texts.get(R.string.guide_ubuntu_continue), null, Texts.get(R.string.settings_ubuntu_desktop_sub), false));
+        } else if (u.installed) {
             out.add(new Row(REFRESH, Kind.RUN, Texts.get(R.string.ubuntu_refresh_title), later(u, REFRESH, Texts.get(u.old ? R.string.settings_ubuntu_old : R.string.settings_ubuntu_fresh)),
                     null, false).explain(Texts.get(R.string.settings_ubuntu_refresh_sub)));
             if (!u.desktopDone)

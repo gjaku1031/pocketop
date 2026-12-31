@@ -194,6 +194,36 @@ public interface UbuntuSetup {
      */
     String keptHome();
 
+    /**
+     * 우분투가 가상 머신에서 도는 판인지. 그 판은 데스크탑까지 한 번에 깔고, 가상 머신을 켤 권한을 adb 로 받아야 해서 무선 디버깅 짝짓기가
+     * 우분투보다 먼저다 (adb 는 앱의 것이라 우분투가 없어도 된다).
+     *
+     * @return 그런 판이면 true
+     */
+    default boolean inVm() { return false; }
+
+    /**
+     * 우분투를 깔거나 켜기 전에 풀어야 할 것.
+     *
+     * @param text     사용자 글
+     * @param wireless 무선 디버깅에 짝지으면 풀린다. 거짓이면 이 폰에서는 안 된다
+     */
+    record Before(String text, boolean wireless) { }
+
+    /**
+     * 우분투를 깔거나 켜기 전에 풀어야 할 것이 있는지.
+     *
+     * @return 풀 것. 없으면 null
+     */
+    default Before before() { return null; }
+
+    /**
+     * 우분투를 쓰는 동안 이 폰에서 조심할 것.
+     *
+     * @return 사용자 글. 없으면 null
+     */
+    default String caution() { return null; }
+
     // ================= 듣기 =================
     /**
      * 상태를 듣는 쪽을 단다 (같은 것을 두 번 달지 않는다).

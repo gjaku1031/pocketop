@@ -98,7 +98,7 @@ class VmEngineTest {
     }
 
     private VmFiles files(String build) {
-        return new VmFiles(dir, name -> {
+        return new VmFiles(dir, new VmDisks(dir, 1 << 20, 2 << 20), name -> {
             byte[] b = packed.get(name);
             if (b == null) throw new IOException(name);
             return new ByteArrayInputStream(b);
@@ -554,18 +554,66 @@ class VmEngineTest {
     }
 
     @Test void 설치가_덜_끝났으면_깔린_것이_아니지만_켤_수는_있다() throws Exception {
-        assertTrue(VmFiles.installed(dir));
+        assertTrue(new VmDisks(dir).installed());
         File mark = new File(dir, "installing");
         assertTrue(mark.createNewFile());
-        assertFalse(VmFiles.installed(dir));
+        assertFalse(new VmDisks(dir).installed());
         on();
         assertTrue(mark.delete());
         Files.write(new File(dir, "home.img").toPath(), new byte[0]);
-        assertFalse(VmFiles.installed(dir));
+        assertFalse(new VmDisks(dir).installed());
+    }
+
+    @Test void 새_디스크는_켤_수_있을_때만_만들고_쥔_것이_있으면_기다린다() throws Exception {
+        VmDisks disks = new VmDisks(dir, 1 << 20, 2 << 20);
+        disks.write(new VmDisks.Setup(VmDisks.Fresh.SYSTEM, false, 0, false, true));
+        phone.available = 3000;
+        engine.start(0);
+        await("까닭", () -> why() == VmWhy.Kind.MEMORY);
+        assertEquals(1, disks.system().length(), "켜지 못했으면 쓰던 우분투는 그대로다");
+        assertTrue(disks.setup().untouched());
+
+        phone.available = 9000;
+        files("1").markOn(2048, 7, 5000);
+        phone.held = VmPhone.Held.YES;
+        engine.start(0);
+        await("까닭", () -> why() == VmWhy.Kind.DISK_BUSY);
+        assertEquals(1, disks.system().length(), "앞 가상 머신이 쥔 디스크를 바꾸지 않는다");
+
+        phone.held = VmPhone.Held.NO;
+        on();
+        assertEquals(1 << 20, disks.system().length());
+        assertEquals(1, disks.home().length(), "홈은 그대로다");
+        assertFalse(disks.setup().untouched());
+    }
+
+    @Test void 디스크가_아직_없어도_설치면_만들어_켠다() throws Exception {
+        assertTrue(new File(dir, "system.img").delete());
+        assertTrue(new File(dir, "home.img").delete());
+        new VmDisks(dir).write(new VmDisks.Setup(VmDisks.Fresh.SYSTEM, false, 0, false, false));
+        files("1").markOn(2048, 7, 5000);
+        phone.held = VmPhone.Held.UNKNOWN;   // 없는 파일은 물어볼 수 없다
+        on();
+        assertEquals(2 << 20, new File(dir, "home.img").length());
+    }
+
+    @Test void 우분투가_알린_것의_마지막을_꺼질_때까지_쥔다() throws Exception {
+        on();
+        await("사건", () -> engine.events().containsKey("boot"));
+        vm.now.tell("{\"event\":\"install\",\"step\":3}");
+        vm.now.tell("{\"event\":\"install\",\"step\":4}");
+        vm.now.tell("{\"event\":\"ports\",\"ports\":[]}");
+        await("걸음", () -> engine.events().getOrDefault("install", "").contains("4"));
+        assertFalse(engine.events().containsKey("ports"));
+        vm.now.drop();
+        assertTrue(engine.events().containsKey("install"), "까는 도중 연결이 한 번 끊긴다");
+        engine.stop(true);
+        until(State.OFF);
+        assertTrue(engine.events().isEmpty());
     }
 
     @Test void 권한이나_자리가_없으면_켜지_않는다() throws Exception {
-        phone.refusal = VmWhy.of(VmWhy.Kind.PERMISSION, "app");
+        phone.refusal = VmWhy.of(VmWhy.Kind.PERMISSION);
         engine.start(0);
         await("까닭", () -> why() == VmWhy.Kind.PERMISSION);
         phone.refusal = null;

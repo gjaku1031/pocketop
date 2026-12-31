@@ -1,0 +1,48 @@
+package io.github.gjaku1031.pocketop.guest;
+
+import android.annotation.SuppressLint;
+import android.content.Context;
+import android.net.ConnectivityManager;
+import android.os.Handler;
+import android.os.Looper;
+import android.system.ErrnoException;
+import android.system.Os;
+
+import io.github.gjaku1031.pocketop.vm.VmFacts;
+
+import java.io.File;
+
+/** {@link AvfSetup.Phone} 을 이 폰에서 한다 */
+final class AndroidSetupPhone implements AvfSetup.Phone {
+    private final Context app;
+    private VmFacts.Size size;
+
+    AndroidSetupPhone(Context app) { this.app = app; }
+
+    @Override public void keepAlive() { ((UbuntuSetup.Host) app.getApplicationContext()).keepAlive(); }
+
+    @Override public void main(Runnable r) { new Handler(Looper.getMainLooper()).post(r); }
+
+    @Override public boolean metered() { return app.getSystemService(ConnectivityManager.class).isActiveNetworkMetered(); }
+
+    /** 디스크를 늘려 쓰는 것은 앱이 아니라 가상 머신이라, 다른 앱의 캐시를 비워 주는 {@code allocateBytes} 를 거치지 않는다 */
+    @SuppressLint("UsableSpace")
+    @Override public long free() { return app.getFilesDir().getUsableSpace(); }
+
+    @Override public long used(File f) {
+        try {
+            return Os.stat(f.getPath()).st_blocks * 512;
+        } catch (ErrnoException e) {
+            return 0;
+        }
+    }
+
+    @Override public synchronized VmFacts.Size size() {
+        if (size == null) size = VmFacts.size(app);
+        return size;
+    }
+
+    @Override public String unable() { return VmFacts.unable(app); }
+
+    @Override public boolean alone() { return VmFacts.alone(); }
+}

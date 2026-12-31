@@ -18,7 +18,7 @@
     <string name="vm_stop_failed">Couldn’t stop the virtual machine: %1$s</string>
     <string name="vm_why_unsupported">This phone doesn’t support custom virtual machines</string>
     <string name="vm_why_no_api">An Android feature the app needs isn’t available: %1$s</string>
-    <string name="vm_why_permission">Permission needed: run adb shell pm grant %1$s for android.permission.MANAGE_VIRTUAL_MACHINE and android.permission.USE_CUSTOM_VIRTUAL_MACHINE, then restart the app</string>
+    <string name="vm_why_permission">Permission to start virtual machines is missing. Get it in the setup guide</string>
     <string name="vm_why_missing">Missing files: %1$s</string>
     <string name="vm_why_broken">Unusable file: %1$s</string>
     <string name="vm_why_size">%1$s MB of memory isn’t allowed: %2$s to %3$s MB on this phone</string>

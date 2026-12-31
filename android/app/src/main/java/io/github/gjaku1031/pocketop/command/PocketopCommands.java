@@ -584,7 +584,7 @@ public final class PocketopCommands {
         }
 
         private GuestRun start(UbuntuSetup.Job j) {
-            return Guest.get().available() ? start(j, false) : GuestRun.refused(() -> Texts.get(R.string.install_need_ubuntu));
+            return installed() ? start(j, false) : GuestRun.refused(() -> Texts.get(R.string.install_need_ubuntu));
         }
 
         @Override public GuestRun startRefresh() { return start(UbuntuSetup.Job.REFRESH); }
@@ -601,7 +601,8 @@ public final class PocketopCommands {
         @Override public String busy() {
             return io.github.gjaku1031.pocketop.guest.GuestWork.PROCESS.now();
         }
-        @Override public boolean installed() { return Guest.get().available(); }
+        /** 가상 머신에서 도는 판은 우분투가 덜 깔렸어도 일을 받는다: 이어서 할지 거절할지는 까는 쪽이 정한다 */
+        @Override public boolean installed() { return gi().inVm() || Guest.get().available(); }
         @Override public boolean replaces() { return gi().replaces(); }
         @Override public boolean stopReplace() { return gi().cancelReplace(); }
         @Override public boolean hasDesktop() { return io.github.gjaku1031.pocketop.guest.GuestState.read().desktopUsable(); }

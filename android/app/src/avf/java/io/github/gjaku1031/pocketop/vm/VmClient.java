@@ -18,6 +18,9 @@ import io.github.gjaku1031.pocketop.relay.RelayDialer;
 import io.github.gjaku1031.pocketop.relay.RelayLink;
 
 import java.io.IOException;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
@@ -68,20 +71,37 @@ public final class VmClient implements RelayDialer, VmDesk.Remote {
     /** 상태를 통째로 듣는 쪽. 아무 스레드에서나 불린다 */
     interface StatusListener {
         void status(VmStatus s);
+
+        /**
+         * 우분투가 알렸다. 듣기 시작하면 도는 우분투의 지금 것들이 상태 다음에 한 번씩 온다.
+         *
+         * @param run  몇 번째로 켠 것인지 ({@link VmStatus#run})
+         * @param name 사건의 이름
+         * @param json 사건의 모든 칸
+         */
+        default void event(long run, String name, String json) { }
     }
+
+    /** 우분투가 알린 것 하나 */
+    private record Told(long run, String name, String json) { }
 
     private final Context app;
     private final Handler main = new Handler(Looper.getMainLooper());
     private final CopyOnWriteArrayList<StatusListener> listeners = new CopyOnWriteArrayList<>();
     private IBinder service;
     private VmStatus last;
+    /** 도는 우분투가 알린 것의 마지막 것들 */
+    private final Map<String, Told> told = new LinkedHashMap<>();
     /** {@link #hold} 를 닫지 않았다 */
     private boolean holding;
 
     private final Binder watcher = new Binder() {
         @Override protected boolean onTransact(int code, Parcel data, Parcel reply, int flags) throws RemoteException {
-            if (code != VmWire.CHANGED) return super.onTransact(code, data, reply, flags);
-            heard(VmWire.read(data));
+            switch (code) {
+                case VmWire.CHANGED -> heard(VmWire.read(data));
+                case VmWire.EVENT -> heard(new Told(data.readLong(), data.readString(), data.readString()));
+                default -> { return super.onTransact(code, data, reply, flags); }
+            }
             return true;
         }
     };
@@ -133,9 +153,17 @@ public final class VmClient implements RelayDialer, VmDesk.Remote {
     private void heard(VmStatus s) {
         synchronized (this) {
             last = s;
+            told.values().removeIf(t -> t.run != s.run());
             notifyAll();
         }
         for (StatusListener l : listeners) l.status(s);
+    }
+
+    private void heard(Told t) {
+        synchronized (this) {
+            told.put(t.name, t);
+        }
+        for (StatusListener l : listeners) l.event(t.run, t.name, t.json);
     }
 
     /**
@@ -149,10 +177,13 @@ public final class VmClient implements RelayDialer, VmDesk.Remote {
     @Override public void watch(StatusListener l) {
         listeners.add(l);
         VmStatus now;
+        List<Told> events;
         synchronized (this) {
             now = last;
+            events = List.copyOf(told.values());
         }
         if (now != null) l.status(now);
+        for (Told t : events) l.event(t.run, t.name, t.json);
     }
 
     /** 정해진 크기로 켜라고 한다. 이미 켜져 있거나 켜는 중이면 아무 일 없다. 됐는지는 {@link Listener} 로 온다 */

@@ -169,6 +169,15 @@ final class VmDesk implements VmPort {
         }
     }
 
+    @Override public void install(VmInstall.Watch w) throws IOException {
+        Remote r = remote.get();
+        try {
+            new VmInstall(r, w).run();
+        } finally {
+            r.close();
+        }
+    }
+
     @Override public Closeable hold() throws IOException {
         Seen seen = new Seen(remote.get());
         try {

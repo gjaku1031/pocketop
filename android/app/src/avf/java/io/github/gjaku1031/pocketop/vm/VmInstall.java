@@ -1,0 +1,199 @@
+package io.github.gjaku1031.pocketop.vm;
+
+import android.util.Log;
+
+import io.github.gjaku1031.pocketop.R;
+import io.github.gjaku1031.pocketop.failure.ShownFailure;
+import io.github.gjaku1031.pocketop.text.Texts;
+
+import org.json.JSONException;
+import org.json.JSONObject;
+
+import java.io.IOException;
+import java.io.InterruptedIOException;
+import java.util.ArrayDeque;
+import java.util.Deque;
+
+/**
+ * 우분투를 까는 한 번. 까는 것은 가상 머신 안의 우분투가 스스로 하고, 여기는 켜고 듣고 언제 그만둘지 정한다.
+ * <p>
+ * 우분투가 안 된다고 하면 끈다: 우분투는 껐다 켜야 남은 걸음부터 다시 한다. 스스로 다시 해 보는 동안({@link InstallStep#retryS})은 끄지 않고 기다린다.
+ * 설치 도중 우분투의 연결이 한 번 끊겼다 이어지는데 가상 머신은 그대로이므로 상태만 본다.
+ */
+public final class VmInstall {
+    /** 진행을 듣고 그만둘 때를 정하는 쪽. 설치를 부른 스레드에서 불린다 */
+    public interface Watch {
+        /**
+         * 진행이 바뀌었다.
+         *
+         * @param s 지금
+         */
+        void said(InstallStep s);
+
+        /**
+         * 그만둘 까닭이 생겼는지. 1초쯤마다 묻는다.
+         *
+         * @param s 지금
+         * @return 그만두고 던질 것. 이어 가면 null
+         */
+        IOException stop(InstallStep s);
+    }
+
+    /** 기다리는 시간들 (ms). 시험은 줄여 쓴다 */
+    static final class Times {
+        /** {@code :vm} 프로세스가 뜨고 첫 상태가 오기까지 */
+        long bind = 20_000;
+        /** 그만둘지 묻는 틈 */
+        long tick = 1000;
+        /** 켜라고 한 뒤 켜기 시작하기까지 */
+        long accept = 20_000;
+        /** 켜진 우분투가 처음 무엇이든 알리기까지. 켜는 한도는 {@link VmEngine.Times#boot} 가 따로 잰다 */
+        long quiet = 180_000;
+        /** 끄라고 하고 다 꺼지기까지. {@link VmDesk#QUIT_MS} 와 같은 셈이다 */
+        long off = VmDesk.QUIT_MS;
+    }
+
+    /** 온 것 하나. 상태이거나 사건이다 */
+    private record News(VmStatus status, long run, String name, String json) { }
+
+    private final VmDesk.Remote remote;
+    private final Watch watch;
+    private final Times times;
+    private final Deque<News> queue = new ArrayDeque<>();
+    private VmStatus now;
+    /** 켜라고 하기 전의 {@link VmStatus#run}. 이미 돌고 있었으면 -1. 지금 것이 이것과 같으면 켜라는 말이 아직 닿지 않았다 */
+    private long before = -1;
+    private InstallStep step = InstallStep.STARTING;
+
+    VmInstall(VmDesk.Remote remote, Watch watch) { this(remote, watch, new Times()); }
+
+    VmInstall(VmDesk.Remote remote, Watch watch, Times times) {
+        this.remote = remote;
+        this.watch = watch;
+        this.times = times;
+    }
+
+    private static long clock() { return System.nanoTime() / 1_000_000; }
+
+    private void put(News n) {
+        synchronized (queue) {
+            queue.add(n);
+            queue.notifyAll();
+        }
+    }
+
+    /** @return 온 것. 그 안에 오지 않았으면 null */
+    private News next(long ms) throws IOException {
+        long by = clock() + ms;
+        synchronized (queue) {
+            while (queue.isEmpty()) {
+                long left = by - clock();
+                if (left <= 0) return null;
+                try {
+                    queue.wait(left);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    throw new InterruptedIOException();
+                }
+            }
+            return queue.remove();
+        }
+    }
+
+    /** 다 될 때까지 돌아오지 않는다. 안 되면 끈 뒤에 던진다 */
+    void run() throws IOException {
+        remote.watch(new VmClient.StatusListener() {
+            @Override public void status(VmStatus s) { put(new News(s, s.run(), null, null)); }
+
+            @Override public void event(long run, String name, String json) { put(new News(null, run, name, json)); }
+        });
+        News first = next(times.bind);
+        if (first == null || first.status == null) throw new ShownFailure(() -> Texts.get(R.string.vm_no_reply));
+        now = first.status;
+        watch.said(step);
+        try {
+            follow();
+        } catch (IOException | RuntimeException e) {
+            off();
+            throw e;
+        }
+    }
+
+    private void follow() throws IOException {
+        // 앱만 죽었다 다시 떴으면 가상 머신은 깔던 채로 돌고 있다: 켜라는 말은 아무 일도 하지 않고 지금 것을 듣는다
+        boolean joined = now.state() == VmClient.State.STARTING || now.state() == VmClient.State.UP;
+        if (!joined) before = now.run();
+        remote.start(0);
+        long acceptBy = clock() + times.accept, quietBy = 0;
+        boolean heard = false;
+        while (true) {
+            News n = next(times.tick);
+            IOException enough = watch.stop(step);
+            if (enough != null) throw enough;
+            if (n != null && n.status != null) {
+                now = n.status;
+                if (now.run() != before && !now.live()) throw ended(now);
+            }
+            if (now.run() == before) {
+                if (clock() > acceptBy) throw new ShownFailure(() -> Texts.get(R.string.vm_no_reply));
+                continue;
+            }
+            if (n != null && n.name != null && n.run == now.run()) {
+                heard = true;
+                if (done(n)) return;
+            }
+            if (heard || now.state() != VmClient.State.UP) continue;
+            if (quietBy == 0) quietBy = clock() + times.quiet;
+            else if (clock() > quietBy) throw new ShownFailure(() -> Texts.get(R.string.setup_failed_quiet));
+        }
+    }
+
+    private static ShownFailure ended(VmStatus s) {
+        VmWhy why = s.why();
+        return new ShownFailure(() -> Texts.get(R.string.setup_vm_off, why == null ? Texts.get(R.string.vm_off) : why.text()));
+    }
+
+    /** @return 다 깔렸으면 true */
+    private boolean done(News n) throws IOException {
+        JSONObject e;
+        try {
+            e = new JSONObject(n.json);
+        } catch (JSONException bad) {
+            throw new IOException(bad);
+        }
+        String state = e.optString("state"), error = e.optString("error");
+        if (n.name.equals("boot") || n.name.equals("install")) {
+            if (state.equals("failed")) {
+                Log.w("PocketopVm", "우분투가 설치를 그만둠: " + n.json);
+                throw new ShownFailure(() -> InstallStep.failure(error));
+            }
+        }
+        InstallStep was = step;
+        if (n.name.equals("install")) {
+            if (state.equals("done")) return true;
+            step = InstallStep.of(e);
+        } else if (n.name.equals("boot") && (state.equals("checking") || state.equals("repairing"))) step = InstallStep.CHECKING;
+        if (!step.equals(was)) watch.said(step);
+        return false;
+    }
+
+    /** 끄고 꺼진 것을 본다. 안 된 까닭은 이미 있으므로 끄지 못한 것은 적기만 한다 */
+    private void off() {
+        try {
+            // 켜라고 하자마자 그만뒀으면 켜지기 시작한 것을 본 뒤에 끈다: 먼저 끄면 뒤늦게 켜진다
+            for (long by = clock() + times.accept; now.run() == before && clock() < by; ) {
+                News n = next(times.tick);
+                if (n != null && n.status != null) now = n.status;
+            }
+            if (!now.live()) return;
+            remote.stop(false);
+            for (long by = clock() + times.off; now.live(); ) {
+                News n = next(Math.max(0, by - clock()));
+                if (n == null) throw new IOException("the virtual machine is still running");
+                if (n.status != null) now = n.status;
+            }
+        } catch (IOException e) {
+            Log.w("PocketopVm", "그만둔 설치의 가상 머신을 끄지 못함", e);
+        }
+    }
+}

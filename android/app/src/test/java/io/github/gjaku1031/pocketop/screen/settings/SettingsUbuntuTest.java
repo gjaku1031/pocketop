@@ -85,6 +85,18 @@ class SettingsUbuntuTest {
         assertNull(row("ubuntu_replace_stop", full(true, null, null, null)));
     }
 
+    @Test void 가상_머신에서_도는_판은_통째로_깔고_마저_깐다() {
+        for (boolean cut : new boolean[]{false, true}) {
+            Ubuntu u = new Ubuntu(true, "", 0, cut, !cut, !cut, false, null, false, null, SIZE, "오늘", null, false, null, true);
+            assertNull(row("ubuntu_refresh", u));
+            assertNull(row("ubuntu_desktop_remove", u));
+            assertEquals(cut ? "끊김" : "Ubuntu", row("ubuntu_state", u).value());
+            assertNull(row("ubuntu_state", u).sub());
+            assertEquals(cut, row("ubuntu_desktop_install", u) != null);
+            assertEquals(Press.What.OPTIONS, SettingsPage.press(row("ubuntu_replace", u)).what());
+        }
+    }
+
     @Test void 다시_설치는_홈만_남기기와_전부_지우기를_고른다() {
         assertEquals(Press.What.OPTIONS, SettingsPage.press(row("ubuntu_replace", full(true, null, null, null))).what());
         assertEquals(List.of("홈만 남기기", "전부 지우기"), SettingsUbuntu.options().stream().map(SettingsPage.Option::label).toList());

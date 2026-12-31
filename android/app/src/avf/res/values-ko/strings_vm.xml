@@ -18,7 +18,7 @@
     <string name="vm_stop_failed">가상 머신을 끄지 못함: %1$s</string>
     <string name="vm_why_unsupported">이 폰은 사용자 가상 머신을 지원하지 않음</string>
     <string name="vm_why_no_api">앱에 필요한 안드로이드 기능을 쓸 수 없음: %1$s</string>
-    <string name="vm_why_permission">권한 필요: adb shell pm grant %1$s 명령으로 android.permission.MANAGE_VIRTUAL_MACHINE, android.permission.USE_CUSTOM_VIRTUAL_MACHINE 허용 후 앱 다시 시작</string>
+    <string name="vm_why_permission">가상 머신을 켤 권한이 없습니다. 설치 가이드에서 받으십시오</string>
     <string name="vm_why_missing">없는 파일: %1$s</string>
     <string name="vm_why_broken">사용할 수 없는 파일: %1$s</string>
     <string name="vm_why_size">메모리 %1$sMB 사용 불가, 이 폰은 %2$s~%3$sMB</string>

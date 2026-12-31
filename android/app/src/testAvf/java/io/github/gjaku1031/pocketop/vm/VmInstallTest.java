@@ -1,0 +1,162 @@
+package io.github.gjaku1031.pocketop.vm;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import io.github.gjaku1031.pocketop.failure.ShownFailure;
+import io.github.gjaku1031.pocketop.vm.VmClient.State;
+
+import org.json.JSONObject;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
+
+/** 우분투가 알리는 것을 흉내 내어 까는 한 번을 끝까지 본다. 사건의 꼴은 vm/system/README.md 의 "앱에 알리는 것" */
+class VmInstallTest {
+    private final Remote remote = new Remote();
+    private final List<String> said = new CopyOnWriteArrayList<>();
+    private final VmInstall.Times times = new VmInstall.Times();
+    private volatile IOException enough;
+
+    /** 켜라고 하면 정해 둔 말들을 차례로 하는 가상 머신 */
+    private static final class Remote implements VmDesk.Remote {
+        VmClient.StatusListener to;
+        VmStatus now = status(State.OFF, null, 5);
+        final List<Runnable> script = new ArrayList<>();
+        int stops;
+
+        static VmStatus status(State s, VmWhy why, long run) { return new VmStatus(s, why, 0, 0, true, true, 2048, run); }
+
+        void say(State s, VmWhy why, long run) { to.status(now = status(s, why, run)); }
+
+        void event(String name, String json) { to.event(now.run(), name, json.replace('\'', '"')); }
+
+        @Override public void watch(VmClient.StatusListener l) {
+            to = l;
+            l.status(now);
+        }
+
+        @Override public void start(int memMb) { for (Runnable r : script) r.run(); }
+
+        @Override public void stop(boolean force) {
+            stops++;
+            if (now.live()) say(State.OFF, null, now.run());
+        }
+
+        @Override public void hold() { }
+
+        @Override public void close() { }
+    }
+
+    @BeforeEach void quick() {
+        times.tick = 5;
+        times.accept = 100;
+        times.quiet = 60;
+        times.off = 500;
+        remote.script.add(() -> remote.say(State.STARTING, null, 6));
+        remote.script.add(() -> remote.say(State.UP, null, 6));
+    }
+
+    private void install() throws IOException {
+        new VmInstall(remote, new VmInstall.Watch() {
+            @Override public void said(InstallStep s) { said.add(s.text()); }
+
+            @Override public IOException stop(InstallStep s) { return enough; }
+        }, times).run();
+    }
+
+    private String fails() { return assertThrows(ShownFailure.class, this::install).text(); }
+
+    private void hear(String name, String json) { remote.script.add(() -> remote.event(name, json)); }
+
+    @Test void 걸음마다_말하고_다_되면_켜_둔다() throws Exception {
+        hear("boot", "{'state':'checking','disk':'home'}");
+        hear("install", "{'state':'running','step':2,'of':7,'what':'ubuntu','bytes':10485760,'total':31457280}");
+        hear("install", "{'state':'retrying','step':6,'of':7,'what':'desktop','percent':40,'error':'network','retry_s':30}");
+        remote.script.add(() -> remote.to.status(new VmStatus(State.UP, null, 0, 0, true, false, 2048, 6)));   // 우분투의 relay 로 바뀌는 사이
+        hear("install", "{'state':'running','step':8,'of':9,'what':'polishing'}");
+        hear("install", "{'state':'done'}");
+        install();
+        assertEquals(List.of("가상 머신 켜는 중", "갑자기 꺼진 디스크 확인 중", "2/7 · 우분투 받는 중 · 10 MB / 30 MB",
+                "6/7 · 데스크톱 받는 중 · 네트워크 연결 안 됨 · 30초 뒤 다시 시도", "8/9 · polishing"), said);
+        assertEquals(0, remote.stops);
+    }
+
+    @Test void 우분투가_안_된다고_하면_끄고_할_일을_말한다() {
+        hear("install", "{'state':'failed','error':'packages','detail':'E: x'}");
+        assertTrue(fails().startsWith("우분투 패키지를 설치할 수 없습니다"));
+        assertEquals(1, remote.stops);
+        assertFalse(remote.now.live());
+    }
+
+    @Test void 모르는_디스크는_다시_설치로_보낸다() {
+        hear("boot", "{'state':'failed','disk':'system','error':'disk-unknown'}");
+        assertEquals("우분투 디스크를 쓸 수 없습니다(disk-unknown). 설정 › 우분투에서 다시 설치하십시오", fails());
+    }
+
+    @Test void 모르는_까닭도_이름을_보인다() {
+        hear("install", "{'state':'failed','error':'moon'}");
+        assertTrue(fails().contains("moon"));
+    }
+
+    @Test void 가상_머신이_꺼지면_그_까닭을_말한다() {
+        remote.script.add(() -> remote.say(State.DIED, VmWhy.of(VmWhy.Kind.LOW_MEMORY, 900), 6));
+        assertTrue(fails().contains("900"));
+        assertEquals(0, remote.stops);
+    }
+
+    @Test void 켜지_않는다고_하면_앞에_꺼진_까닭과_헷갈리지_않는다() {
+        remote.now = Remote.status(State.DIED, VmWhy.of(VmWhy.Kind.PANIC), 5);
+        remote.script.clear();
+        remote.script.add(() -> remote.say(State.OFF, VmWhy.of(VmWhy.Kind.MEMORY, 3000, 4096), 6));
+        assertTrue(fails().contains("4096"));
+    }
+
+    @Test void 앱만_죽었다_뜨면_돌던_설치를_이어_듣는다() throws Exception {
+        remote.now = Remote.status(State.UP, null, 6);
+        remote.script.clear();
+        hear("install", "{'state':'running','step':7,'of':7,'what':'desktop-setup','percent':90}");
+        hear("install", "{'state':'done'}");
+        install();
+        assertEquals("7/7 · 데스크톱 설치 중", said.get(1));
+    }
+
+    @Test void 앞에_켠_것의_사건은_듣지_않는다() {
+        remote.script.add(() -> remote.to.event(5, "install", "{\"state\":\"done\"}"));
+        assertEquals("우분투가 켜졌지만 응답이 없습니다. 이어서 설치를 눌러 다시 시도하십시오", fails());
+        assertEquals(1, remote.stops);
+    }
+
+    @Test void 그만두라고_하면_끈다() {
+        hear("install", "{'state':'running','what':'desktop'}");
+        enough = new ShownFailure("그만");
+        assertEquals("그만", fails());
+        assertEquals(1, remote.stops);
+    }
+
+    @Test void 켜지기도_전에_그만두면_켜진_것을_보고_끈다() {
+        remote.script.clear();
+        remote.script.add(() -> new Thread(() -> {
+            try {
+                Thread.sleep(30);
+            } catch (InterruptedException e) { throw new AssertionError(e); }
+            remote.say(State.STARTING, null, 6);
+        }).start());
+        enough = new ShownFailure("그만");
+        assertEquals("그만", fails());
+        assertEquals(1, remote.stops);
+        assertFalse(remote.now.live());
+    }
+
+    @Test void 받는_걸음을_안다() throws Exception {
+        assertTrue(InstallStep.of(new JSONObject("{\"what\":\"desktop\",\"percent\":3}")).downloads());
+        assertFalse(InstallStep.of(new JSONObject("{\"what\":\"desktop-setup\",\"percent\":3}")).downloads());
+        assertEquals(700L << 20, VmFacts.size("{\"ubuntu\": \"x\", \"download_mb\": 700, \"disk_mb\": 3000}").download());
+    }
+}
