@@ -15,7 +15,7 @@ import java.util.concurrent.TimeUnit;
 /** 종료 타일 (#496): 끄는 순서(문라이트는 adb 일과 동시에), 단계별 시간 로그, 긴 일이 돌면 막기, 두 번 눌러도 한 번 */
 class PocketopQuitTest {
     /** 한 일을 차례대로 적는 가짜 기기 (문라이트는 다른 스레드에서 돌 수 있어 목록은 동기화) */
-    static final class FakeDevice implements PocketopQuit.Device {
+    static class FakeDevice implements PocketopQuit.Device {
         final List<String> did = java.util.Collections.synchronizedList(new ArrayList<>());
         final List<String> logs = java.util.Collections.synchronizedList(new ArrayList<>());
         String longWork;
@@ -55,6 +55,41 @@ class PocketopQuitTest {
         // 문라이트는 경주·기준 화면과 함께 돌기 시작하고(여기선 바로 돈다), 데스크탑을 끄기 전에 합친다
         assertEquals(List.of("markOff", "MOONLIGHT", "RACE", "PACESETTER", "DESKTOP", "GUEST_TERM", "wait 3000", "GUEST_KILL",
                 "WIRELESS_OFF", "NOTIFICATIONS", "WATCHDOG", "UPDATE", "TASK", "PROCESS"), device.did);
+    }
+
+    /** 우분투가 가상 머신인 판 */
+    private static final class MachineDevice extends FakeDevice {
+        boolean stuck;
+
+        @Override public String guestOff() throws Exception {
+            did.add("guestOff");
+            if (stuck) throw new java.io.IOException("꺼지지 않음");
+            return "OFF";
+        }
+    }
+
+    @Test
+    void 우분투가_가상_머신이면_앱의_프로세스에_시그널을_보내기_전에_끈다() {
+        MachineDevice machine = new MachineDevice();
+        new PocketopQuit(machine, Runnable::run).press(true);
+        assertEquals(List.of("markOff", "MOONLIGHT", "RACE", "PACESETTER", "DESKTOP", "guestOff", "GUEST_TERM", "wait 3000", "GUEST_KILL",
+                "WIRELESS_OFF", "NOTIFICATIONS", "WATCHDOG", "UPDATE", "TASK", "PROCESS"), machine.did);
+        assertTrue(machine.logs.stream().anyMatch(l -> l.matches("종료 우분투 끄기 → OFF \\(\\d+ms, 누른 뒤 \\d+ms\\)")), "" + machine.logs);
+    }
+
+    @Test
+    void 가상_머신이_꺼지지_않아도_남기고_끝까지_끈다() {
+        MachineDevice machine = new MachineDevice();
+        machine.stuck = true;
+        new PocketopQuit(machine, Runnable::run).press(true);
+        assertEquals(List.of("guestOff", "failed 꺼지지 않음", "GUEST_TERM"), machine.did.subList(5, 8));
+        assertEquals("PROCESS", machine.did.get(machine.did.size() - 1));
+    }
+
+    @Test
+    void 따로_끌_것이_없는_판은_로그도_남기지_않는다() {
+        quit.press(true);
+        assertTrue(device.logs.stream().noneMatch(l -> l.contains("우분투 끄기")), "" + device.logs);
     }
 
     @Test

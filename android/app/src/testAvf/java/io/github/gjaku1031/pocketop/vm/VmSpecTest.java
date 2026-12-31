@@ -1,7 +1,6 @@
 package io.github.gjaku1031.pocketop.vm;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
@@ -41,8 +40,8 @@ class VmSpecTest {
     }
 
     @Test void 안드로이드에_없는_것을_이름으로_말한다() {
-        assertNull(AvfHypervisor.absent(new String[][] {{"java.util.ArrayList", "add", "size"}, {"java.util.Map$Entry", "getKey"}}));
-        assertEquals("ArrayList.gone", AvfHypervisor.absent(new String[][] {{"java.util.ArrayList", "add", "gone"}}));
-        assertEquals("Gone$Builder", AvfHypervisor.absent(new String[][] {{"java.util.Gone$Builder", "add"}}));
+        assertEquals(List.of(), AvfHypervisor.absent(new String[][] {{"java.util.ArrayList", "add", "size"}, {"java.util.Map$Entry", "getKey"}}));
+        assertEquals(List.of("ArrayList.gone", "Gone$Builder", "ArrayList.lost"), AvfHypervisor.absent(
+                new String[][] {{"java.util.ArrayList", "add", "gone"}, {"java.util.Gone$Builder", "add"}, {"java.util.ArrayList", "lost"}}));
     }
 }

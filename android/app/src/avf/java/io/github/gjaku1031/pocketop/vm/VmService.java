@@ -155,7 +155,7 @@ public final class VmService extends Service {
                 case VmWire.WATCH -> {
                     IBinder w = data.readStrongBinder();
                     watchers.register(new Watcher(w));
-                    tell(w, engine.status());
+                    main.post(() -> tell(w, engine.status()));   // 바뀐 것을 알리는 스레드에서: 늦게 간 옛 상태가 새 상태를 덮지 않게
                 }
                 case VmWire.STOP -> engine.stop(data.readInt() != 0);
                 case VmWire.DIAL -> {

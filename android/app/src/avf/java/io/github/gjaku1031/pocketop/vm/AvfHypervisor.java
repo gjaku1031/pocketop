@@ -25,7 +25,9 @@ import java.lang.reflect.InvocationHandler;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
+import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 import java.util.concurrent.Executor;
 
@@ -142,19 +144,18 @@ final class AvfHypervisor implements Hypervisor {
         return m;
     }
 
-    /** 쓰는 것들: 클래스, 그 안에서 쓰는 이름들. 안드로이드가 바뀌면 여기서 먼저 걸린다 */
-    private static final String[][] USED = {
-        {VM + "VirtualMachineManager", "getCapabilities", "isFeatureEnabled", "create", "delete"},
+    /** 없으면 켜거나 끌 수 없는 것들: 클래스, 그 안에서 쓰는 이름들. 안드로이드가 바뀌면 여기서 먼저 걸린다 */
+    private static final String[][] NEEDED = {
+        {VM + "VirtualMachineManager", "getCapabilities", "create"},
         {VM + "VirtualizationService", "getInstance", "mBinder"},
-        {VM + "VirtualMachineCustomImageConfig$Builder", "setName", "setKernelPath", "setInitrdPath", "addParam", "addDisk", "useNetwork", "build"},
+        {VM + "VirtualMachineCustomImageConfig$Builder", "setName", "setKernelPath", "setInitrdPath", "addParam", "addDisk", "build"},
         {VM + "VirtualMachineCustomImageConfig$Disk", "RWDisk"},
         {VM + "VirtualMachineConfig$Builder", "setProtectedVm", "setMemoryBytes", "setCpuTopology", "setDebugLevel", "setVmOutputCaptured",
             "setCustomImageConfig", "build"},
-        {VM + "VirtualMachine", "setCallback", "run", "stop", "getStatus", "getConsoleOutput", "connectVsock"},
+        {VM + "VirtualMachine", "setCallback", "run", "getConsoleOutput", "connectVsock"},
         {VM + "VirtualMachineCallback", "onStopped"},
         {RAW + "IVirtualizationService", "createVm"},
-        {RAW + "IVirtualMachine", "stop", "getState"},
-        {RAW + "VirtualMachineState", "NOT_STARTED", "DEAD"},
+        {RAW + "IVirtualMachine", "stop"},
         {RAW + "VirtualMachineConfig", "getRawConfig"},
         {RAW + "VirtualMachineRawConfig", "kernel", "initrd", "disks", "customMemoryBackingFiles", "cpuOptions"},
         {RAW + "DiskImage", "image"},
@@ -163,13 +164,23 @@ final class AvfHypervisor implements Hypervisor {
         {RAW + "CpuOptions$CpuTopology", "cpuCount"},
     };
 
+    /** 없어도 켜지는 것들: 네트워크, 앞 폴더 치우기, 끊지 못했을 때 정말 도는지 묻기 */
+    private static final String[][] WANTED = {
+        {VM + "VirtualMachineManager", "isFeatureEnabled", "delete"},
+        {VM + "VirtualMachineCustomImageConfig$Builder", "useNetwork"},
+        {VM + "VirtualMachine", "stop", "getStatus"},
+        {RAW + "IVirtualMachine", "getState"},
+        {RAW + "VirtualMachineState", "NOT_STARTED", "DEAD"},
+    };
+
     /**
-     * 없는 것 하나를 찾는다. 이름만 본다.
+     * 없는 것을 찾는다. 이름만 본다.
      *
      * @param used 클래스와 그 안에서 쓰는 이름들
-     * @return 처음으로 없는 것의 이름. 다 있으면 null
+     * @return 없는 것들의 이름. 클래스가 없으면 그 이름 하나로
      */
-    static String absent(String[][] used) {
+    static List<String> absent(String[][] used) {
+        List<String> gone = new ArrayList<>();
         for (String[] u : used) {
             String shortName = u[0].substring(u[0].lastIndexOf('.') + 1);
             Set<String> has = new HashSet<>();
@@ -178,11 +189,12 @@ final class AvfHypervisor implements Hypervisor {
                 for (Method m : c.getDeclaredMethods()) has.add(m.getName());
                 for (Field f : c.getDeclaredFields()) has.add(f.getName());
             } catch (ClassNotFoundException | LinkageError e) {
-                return shortName;
+                gone.add(shortName);
+                continue;
             }
-            for (int i = 1; i < u.length; i++) if (!has.contains(u[i])) return shortName + "." + u[i];
+            for (int i = 1; i < u.length; i++) if (!has.contains(u[i])) gone.add(shortName + "." + u[i]);
         }
-        return null;
+        return gone;
     }
 
     /**
@@ -194,8 +206,9 @@ final class AvfHypervisor implements Hypervisor {
      */
     boolean supported() throws IOException {
         Object manager = manager();
-        String absent = absent(USED);
-        if (absent != null) throw new Absent(absent, null);
+        List<String> wanted = absent(WANTED), needed = absent(NEEDED);
+        if (!wanted.isEmpty()) Log.w(TAG, "이 안드로이드에 없음, 없어도 켬: " + wanted);
+        if (!needed.isEmpty()) throw new Absent(String.join(", ", needed), null);
         return ((int) call(manager, "getCapabilities") & NON_PROTECTED) != 0;
     }
 
@@ -433,7 +446,8 @@ final class AvfHypervisor implements Hypervisor {
         }
 
         /**
-         * 끊는다. 프레임워크의 {@code stop} 은 {@code connectVsock} 과 같은 잠금을 쥐어 답 없는 게스트를 기다리므로 Binder 에 바로 말한다.
+         * 끊는다. 프레임워크의 {@code stop} 은 {@code connectVsock} 과 같은 잠금을 써서 줄 선 부름을 다 기다리므로 Binder 에 바로
+         * 말한다. 그래도 virtmgr 와의 연결이 하나뿐이라, 지금 답 없는 게스트에 거는 부름 하나는 기다린다: 커널의 한도로 2초쯤.
          *
          * @return 돌고 있지 않은 것을 보았으면 true. AOSP 의 {@code stop} 은 crosvm 이 끝난 뒤에 돌아온다
          */
