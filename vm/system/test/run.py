@@ -584,8 +584,15 @@ def stage_swap():
     check("swap/host-ends-with-the-guest", vm.swap.returncode == 0, open(vm.swap_log).read().splitlines()[-1])
     # 앱이 끊기면 기다리는 프로그램은 오류를 받는다: 틀린 값을 받지 않는다
     vm = boot("swap-lost", d, swap=1024)
-    vm.wait(of("swap", state="on"), 900)
+    e = vm.wait(of("swap"), 300)
+    if not check("swap/on-again", e and e.get("state") == "on", f"{e} | {open(vm.swap_log).read()[-300:]}"):   # 붙지 않았으면 아래는 뜻이 없다: 자료가 램에 있다
+        print(vm.sh("cat /proc/swaps; dmesg | tail -30; journalctl -b --no-pager -u pocketop-swap -u pocketop-relay | tail -30")[1], flush=True)
+        vm.cut()
+        raise Stop
     vm.sh(fill)
+    time.sleep(3)
+    lost = held()
+    check("swap/lost-was-out", lost > 120, f"앱 {lost}MB")   # 정말 앱에만 있을 때 끊는다
     vm.swap.kill()
     code, out = vm.sh("sha256sum -c /run/sum; echo rc=$?")
     check("swap/lost-is-an-error-not-a-wrong-value", "rc=0" not in out and ("error" in out.lower() or "rc=135" in out), out)
