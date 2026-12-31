@@ -6,13 +6,10 @@ import android.util.Log;
 
 import io.github.gjaku1031.pocketop.R;
 import io.github.gjaku1031.pocketop.failure.ShownFailure;
-import io.github.gjaku1031.pocketop.guest.GuestState;
+import io.github.gjaku1031.pocketop.guest.AvfGuest;
+import io.github.gjaku1031.pocketop.guest.Guest;
 import io.github.gjaku1031.pocketop.guest.UbuntuSetup;
-import io.github.gjaku1031.pocketop.relay.Relay;
-import io.github.gjaku1031.pocketop.relay.RelayCommand;
 import io.github.gjaku1031.pocketop.text.Texts;
-import io.github.gjaku1031.pocketop.vm.VmClient;
-import io.github.gjaku1031.pocketop.vm.VmPort;
 
 import java.io.File;
 import java.io.IOException;
@@ -27,8 +24,6 @@ import java.util.function.Supplier;
  * 지금 판의 백업도 같은 길로 가져온다.
  */
 public final class AvfGuestBackup implements GuestBackup {
-    private static VmClient machine;
-
     private final Context c;
 
     /**
@@ -38,24 +33,20 @@ public final class AvfGuestBackup implements GuestBackup {
      */
     public AvfGuestBackup(Context c) { this.c = c.getApplicationContext(); }
 
-    /** 우분투를 켜고 (켜져 있으면 바로) 그 안의 도구에 닿는다 */
-    static HomeTool ubuntu(Context c, Consumer<String> progress) throws IOException {
-        if (!GuestState.read().stage1Done()) throw new ShownFailure(() -> Texts.get(R.string.install_need_ubuntu));
-        VmPort.of(c).start(0, progress);
-        Relay relay = new Relay(machine(c));
-        return new HomeTool((user, argv) -> relay.start(new RelayCommand(argv).user(user)));
-    }
-
-    private static synchronized VmClient machine(Context c) {
-        if (machine == null) machine = new VmClient(c.getApplicationContext());
-        return machine;
+    /** 우분투를 켜고 (켜져 있으면 바로) 그 안의 도구에 닿는다. 켜지 못했으면 처음 부를 때 까닭이 난다 */
+    static HomeTool ubuntu(Consumer<String> progress) throws IOException {
+        AvfGuest guest = (AvfGuest) Guest.get();   // 이 판에는 이것뿐이다 (EngineParts)
+        if (!guest.available()) throw new ShownFailure(() -> Texts.get(R.string.install_need_ubuntu));
+        progress.accept(Texts.get(R.string.terminal_starting));
+        guest.ready();
+        return new HomeTool(guest::startAsRoot, guest.script("pocketop-home"));
     }
 
     @Override public int format() { return Backup.VM_FORMAT; }
 
     @Override public void write(Backup.Writer w, long now, Backup.Progress p) throws IOException {
-        if (!GuestState.read().installed) return;
-        HomeTool ubuntu = ubuntu(c, p::on);
+        if (!Guest.get().state().installed) return;
+        HomeTool ubuntu = ubuntu(p::on);
         p.on(Texts.get(R.string.export_adding_home));
         new HomeExport(ubuntu).write(w, now);
     }
@@ -79,7 +70,7 @@ public final class AvfGuestBackup implements GuestBackup {
             return null;
         }
         String kept = null;
-        HomeTool ubuntu = plan.guest ? ubuntu(c, p::on) : null;
+        HomeTool ubuntu = plan.guest ? ubuntu(p::on) : null;
         if (ubuntu != null) kept = new HomeImport(ubuntu, this::freeBytes, SystemClock::elapsedRealtime, p).run(from, plan);
         if (plan.appFiles) Backup.moveInto(new File(stage, BackupEntries.APP_FILES), files);
         List<String> off = Backup.applyPrefs(c, same ? prefs : table.kept, same && plan.prefs != null, keepLocked);
@@ -90,7 +81,7 @@ public final class AvfGuestBackup implements GuestBackup {
         results.save(report, true);
         if (ubuntu != null) {
             new HomeImport(ubuntu, this::freeBytes, SystemClock::elapsedRealtime, p).basics(plan.basics);
-            ImportResults.writeNote(ubuntu, report);
+            ImportResults.writeNote(report);
         }
         return () -> Texts.get(R.string.import_see_result);
     }

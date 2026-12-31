@@ -424,9 +424,14 @@ def write():
     """
     paths = [p for p in sys.stdin.buffer.read().split(b"\0") if p.startswith(b"/")]
     for sig in (signal.SIGHUP, signal.SIGTERM, signal.SIGINT): signal.signal(sig, lambda *_: sys.exit(1))
-    close_programs()
-    sync_home()
-    home_mount("ro")
+    for left in (2, 1, 0):
+        close_programs()
+        sync_home()
+        try:
+            home_mount("ro")
+            break
+        except Fail:
+            if not left: raise   # 닫은 바로 뒤에 앱이 또 띄운 것이면 다시 닫으면 된다. 그래도 안 되면 root 의 것이 쓰고 있다
     try:
         tar = ["tar", "--create", "--file=-", "--format=gnu", "--numeric-owner", "--one-file-system", "--directory=/", "--transform=flags=rh;s,^,linuxfs/,",
                "--warning=no-file-ignored", "--anchored", "--no-wildcards", "--exclude=" + HOME[1:] + "/.cache", "--null", "--verbatim-files-from", "--files-from=-"]

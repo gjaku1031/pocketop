@@ -26,6 +26,7 @@
 python3 vm/session/clip/test.py          # 가짜 KWin 과 가짜 앱. 40초, CI 도 돈다
 python3 tools/ci/pocketop-ime-test.py    # 입력기
 vm/session/import/test.sh                # 지어낸 백업을 진짜 relay 로 옮기고, 뜨고, 되돌린다. docker, 3분
+vm/session/import/desktop-test.sh        # 같은 것을 QEMU 의 KDE 와 ext4 에서, 전원도 끊어 본다. 러너에서는 vm-system.yml 의 home
 ```
 
 진짜 KWin 과 Plasma 에서 보는 것은 `test/run.py` 의 `session(vm)` 이다. 데스크탑이 떠 있는 QEMU 의 가상 머신에서 앱 노릇을 한다: Kate 와 Konsole 에 한글과 키를 번갈아, 섞어, 입력기가 멎은 사이에 치고, 앱 메뉴의 검색칸, 자판 배열, 클립보드(글, 비밀번호와 Klipper 의 기록, 넘기지 않는 그림), 데스크탑을 껐다 켤 때를 본다.

@@ -3,11 +3,12 @@
 set -euo pipefail
 src=/pocketop/android/app/src p=io/github/gjaku1031/pocketop here=/pocketop/vm/session/import
 grep -q '^tmpfs /home tmpfs ' /proc/mounts || { echo "/home 이 tmpfs 가 아니다: 돌리지 않는다"; exit 1; }
-python3 $here/test/names.py /tmp/gen $src/main/java $src/avf/java
+stand=/pocketop/vm/session/terminal/test   # 안드로이드의 껍데기와 글의 이름은 터미널의 시험대와 함께 쓴다
+python3 $stand/names.py /tmp/gen $src/main/java $src/avf/java
 mkdir -p /tmp/classes
 javac -encoding UTF-8 -proc:none -nowarn -XDignore.symbol.file -d /tmp/classes -cp /jar/android.jar:/jar/annotation.jar:/jar/json.jar \
-  -sourcepath $here/test/host:/tmp/gen:$src/main/java:$src/avf/java:$src/testAvf/java:/pocketop/android/moonlight/src/main/java -implicit:class \
-  $here/test/host/$p/backup/ImportRelay.java $here/test/host/android/*/*.java 2> /tmp/javac.log || { grep -A3 "error:" /tmp/javac.log; exit 1; }
+  -sourcepath $here/test/host:$stand/host:/tmp/gen:$src/main/java:$src/avf/java:$src/testAvf/java:/pocketop/android/moonlight/src/main/java -implicit:class \
+  $here/test/host/$p/backup/ImportRelay.java $stand/host/android/*/*.java 2> /tmp/javac.log || { grep -A3 "error:" /tmp/javac.log; exit 1; }
 
 # 막 깐 홈과, 앱이 깐 꾸러미의 이름
 install -d -o ubuntu -g ubuntu -m 750 /home/ubuntu

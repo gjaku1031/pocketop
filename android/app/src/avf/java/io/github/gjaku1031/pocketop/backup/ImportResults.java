@@ -5,6 +5,7 @@ import android.util.Log;
 
 import io.github.gjaku1031.pocketop.R;
 import io.github.gjaku1031.pocketop.failure.ShownFailure;
+import io.github.gjaku1031.pocketop.guest.Guest;
 import io.github.gjaku1031.pocketop.guest.GuestWork;
 import io.github.gjaku1031.pocketop.text.Texts;
 
@@ -78,7 +79,7 @@ public final class ImportResults {
         if (!GuestWork.PROCESS.take(R.string.cmd_import_packages_title)) throw new ShownFailure(() -> Texts.get(R.string.ubuntu_work_busy, GuestWork.PROCESS.now()));
         android.os.PowerManager.WakeLock awake = Backup.awake(c, "packages");
         try {
-            HomeTool ubuntu = AvfGuestBackup.ubuntu(c, progress);
+            HomeTool ubuntu = AvfGuestBackup.ubuntu(progress);
             JSONObject done = ubuntu.install(r.want(skip), step -> {
                 String at = step.optString("step");
                 if (at.equals("sources")) progress.accept(Texts.get(R.string.import_step_sources));
@@ -86,7 +87,7 @@ public final class ImportResults {
             });
             ImportReport now = r.installed(done, skip);
             save(now, false);
-            writeNote(ubuntu, now);
+            writeNote(now);
             return now;
         } finally {
             awake.release();
@@ -95,9 +96,9 @@ public final class ImportResults {
     }
 
     /** 같은 글을 홈에도 둔다. 못 둬도 화면과 명령에는 있다 */
-    static void writeNote(HomeTool ubuntu, ImportReport r) {
+    static void writeNote(ImportReport r) {
         try {
-            ubuntu.note(r.folder(), ImportReport.FILE, r.text(true));
+            Guest.get().write("/home/ubuntu/" + r.folder() + "/" + ImportReport.FILE, r.text(true).getBytes(StandardCharsets.UTF_8));   // ubuntu 로 쓴다
         } catch (IOException e) {
             Log.w(Backup.TAG, "결과를 홈에 적지 못함", e);
         }

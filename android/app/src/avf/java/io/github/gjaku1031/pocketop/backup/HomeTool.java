@@ -22,22 +22,26 @@ import java.util.function.Consumer;
 
 /** 우분투의 {@code pocketop-home} (vm/session/import) 을 부른다. 낱말과 답의 꼴은 그 파일의 머리에 있다 */
 final class HomeTool implements HomeSender.Target {
-    /** 우분투에서 프로그램을 띄운다. 운영은 relay, 시험은 컨테이너의 relay */
+    /** 우분투에서 프로그램을 root 로 띄운다. 운영은 relay, 시험은 컨테이너의 relay */
     interface Programs {
         /**
-         * @param user 누구로 도나 ({@code root}, {@code ubuntu})
          * @param argv 프로그램과 인자
          */
-        Process start(String user, List<String> argv) throws IOException;
+        Process start(List<String> argv) throws IOException;
     }
 
-    private static final String TAG = Backup.TAG, PATH = "/run/pocketop/bin/pocketop-home";
+    private static final String TAG = Backup.TAG;
 
     private final Programs programs;
+    private final String path;
     /** 지금 받고 있는 도막 */
     private Run now;
 
-    HomeTool(Programs programs) { this.programs = programs; }
+    /** @param path 우분투에서 pocketop-home 이 있는 자리 */
+    HomeTool(Programs programs, String path) {
+        this.programs = programs;
+        this.path = path;
+    }
 
     /** 띄운다. 오류 출력은 로그로 가고 마지막 줄을 남긴다 */
     private final class Run implements AutoCloseable {
@@ -46,9 +50,9 @@ final class HomeTool implements HomeSender.Target {
         private volatile String lastError = "";
 
         Run(String... args) throws IOException {
-            List<String> argv = new ArrayList<>(List.of(PATH));
+            List<String> argv = new ArrayList<>(List.of(path));
             argv.addAll(List.of(args));
-            p = programs.start("root", argv);
+            p = programs.start(argv);
             errors = new Thread(() -> {
                 try (BufferedReader r = new BufferedReader(new InputStreamReader(p.getErrorStream(), StandardCharsets.UTF_8))) {
                     for (String l; (l = r.readLine()) != null; ) {
@@ -216,22 +220,5 @@ final class HomeTool implements HomeSender.Target {
     private static IOException failed(Run r) {
         JSONObject o = r.lastError.startsWith("{") ? json(r.lastError) : null;
         return o != null && o.has("error") ? failure(o) : new ShownFailure(() -> Texts.get(R.string.import_ubuntu_failed));
-    }
-
-    // ================= 글 =================
-    /** 새 홈 안의 파일에 글을 쓴다. ubuntu 로: 홈 아래에는 root 로 쓰지 않는다 (링크를 따라간다) */
-    void note(String folder, String name, String text) throws IOException {
-        Process p = programs.start("ubuntu", List.of("sh", "-c", "cd && mkdir -p -- \"$1\" && cat > \"$1/$2\"", "sh", folder, name));
-        try {
-            try (OutputStream in = p.getOutputStream()) {
-                in.write(text.getBytes(StandardCharsets.UTF_8));
-            }
-            if (p.waitFor() != 0) throw new IOException("글을 쓰지 못함: " + name);
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            throw new java.io.InterruptedIOException();
-        } finally {
-            p.destroy();
-        }
     }
 }

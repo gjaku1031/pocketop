@@ -3,6 +3,7 @@ package io.github.gjaku1031.pocketop.backup;
 import io.github.gjaku1031.pocketop.R;
 import io.github.gjaku1031.pocketop.relay.Relay;
 import io.github.gjaku1031.pocketop.relay.RelayCommand;
+import io.github.gjaku1031.pocketop.relay.RelayFiles;
 import io.github.gjaku1031.pocketop.relay.TcpLink;
 import io.github.gjaku1031.pocketop.text.Texts;
 
@@ -47,14 +48,14 @@ public final class ImportRelay {
         return out;
     }
 
-    private static Process start(String user, List<String> argv) throws IOException {
+    private static Process start(List<String> argv) throws IOException {
         String word = argv.size() > 1 ? argv.get(1) : "";
         if (word.equals(cutAt) && cutAfter-- == 0) throw new IOException("끊김: " + word);
         calls.add(word);
-        return relay.start(new RelayCommand(argv).user(user));
+        return relay.start(new RelayCommand(argv).user("root"));
     }
 
-    private static HomeTool tool() { return new HomeTool(ImportRelay::start); }
+    private static HomeTool tool() { return new HomeTool(ImportRelay::start, "/run/pocketop/bin/pocketop-home"); }
 
     private interface Stream { InputStream open() throws IOException; }
 
@@ -130,7 +131,11 @@ public final class ImportRelay {
                 "옛 글a700 ubuntu\n555 ubuntu\n755 ubuntu\n700 ubuntu\n600 ubuntu\n/etc\n하드\n1");
         check("홈 밖의 것은 모아 두고 제자리에는 없다", sh("cat /home/ubuntu/from-old-ubuntu/etc/my.conf; ls /etc/my.conf 2>&1 | grep -c 'No such'"), "내 것1");
         check("만들던 자리는 치웠다", sh("ls -A /home; ls -A /var/lib/pocketop/import"), "ubuntu");
-        tool().note("from-old-ubuntu", "README.txt", "글");
+        // 앱은 Guest.write 로 쓴다 (guest/RelayGuest)
+        try (RelayFiles.Upload out = relay.files().write("/home/ubuntu/from-old-ubuntu/README.txt", null, null, true)) {
+            out.write("글".getBytes(StandardCharsets.UTF_8));
+            out.commit();
+        }
         check("결과를 ubuntu 로 적는다", sh("cat /home/ubuntu/from-old-ubuntu/README.txt; stat -c %U /home/ubuntu/from-old-ubuntu/README.txt"), "글ubuntu");
         sh("rm /home/ubuntu/etc");   // 뒤에서 홈을 견줄 때 헷갈리지 않게
     }
