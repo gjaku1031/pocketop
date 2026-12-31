@@ -394,8 +394,14 @@ def stage_system_cuts(cuts=None):
     wrong = iter(("pocketop.lang=xx_YY.UTF-8", "pocketop.lang=../../etc/passwd pocketop.tz=/etc/passwd", ""))
     for cut in cuts or SYSTEM_CUTS:
         args = next(wrong, None)
+        # 우분투만 다시 까는 때: 새 system.img 에 쓰던 home.img
+        used = cut == "unpacking"
+        if used:
+            make_fs(blank(os.path.basename(saved(cut)[1]), HOME_GB, new=False), "pocketop-home", {"ubuntu/mine": "kept"})
         vm = resume(cut, BEGUN, 1800, **({} if args is None else {"kernel_args": args}))
         whole(vm, "system")
+        if used:
+            check("cut/used-home-is-kept", vm.sh("cat /home/ubuntu/mine; ls -A /home/ubuntu")[1].split() == ["kept", "mine"], vm.last.get("boot"))
         if args is not None:
             code, out = vm.sh(". /etc/default/locale; echo $LANG; date +%Z; locale 2>&1 | grep -c Cannot; cat /etc/dpkg/dpkg.cfg.d/pocketop-lang")
             check(f"names/lang '{args}'", out.split()[:3] == ["en_US.UTF-8", "UTC", "0"] and "passwd" not in out, out)

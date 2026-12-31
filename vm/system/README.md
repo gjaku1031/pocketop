@@ -37,12 +37,12 @@ vm/system/test.sh       # QEMU 시험. 단계는 파일 머리에
 
 | 무엇 | 없거나 틀리면 |
 |---|---|
-| 새 디스크의 마지막 4096바이트에 `pocketop: new disk <디스크의 바이트 크기>`, 나머지는 0. 보기: `pocketop: new disk 68719476736` | 포맷하지 않는다. `disk-unknown` |
+| 새 디스크의 마지막 4096바이트에 `pocketop: new disk <디스크의 바이트 크기>`, 나머지는 0. 보기: `pocketop: new disk 68719476736`. 줄바꿈은 없고, 크기는 4096 의 배수 | 포맷하지 않는다. `disk-unknown` |
 | `time` 요청 | 처음 깔 때 기다린다. 1분 뒤 `error=clock` 을 알리고, 오면 이어 간다 |
 | 커널 인자 `pocketop.lang=ko_KR.UTF-8` | `en_US.UTF-8`. 처음 깔 때만 본다 |
 | 커널 인자 `pocketop.tz=Asia/Seoul` | UTC. 켤 때마다 본다 |
 
-새 디스크는 앱이 `O_EXCL` 로 새로 연 바로 그 fd 에서 길이를 늘리고, 글을 적고, `fsync` 한 뒤 `system.img`, `home.img` 로 이름을 바꾼다. 있는 파일에는 어떤 길로도 적지 않는다. 게스트는 포맷이 끝나면 처음 붙이기 전에 이 글을 지운다. 그 전에 끊기면 남아 있으므로 다음에 다시 포맷하고, 포맷이 이미 끝나 있으면 글만 지운다. 크기가 디스크와 다르면 만든 뒤에 늘거나 잘린 것이라 새것으로 치지 않는다.
+두 디스크에 저마다 적는다. 우분투만 다시 깔 때는 `system.img` 만 새로 만들고 `home.img` 는 그대로 둔다: 홈의 파일과 설정이 남는다. 새 디스크는 앱이 `O_EXCL` 로 새로 연 바로 그 fd 에서 길이를 늘리고, 글을 적고, `fsync` 한 뒤 `system.img`, `home.img` 로 이름을 바꾼다. 있는 파일에는 어떤 길로도 적지 않는다. 게스트는 포맷이 끝나면 처음 붙이기 전에 이 글을 지운다. 그 전에 끊기면 남아 있으므로 다음에 다시 포맷하고, 포맷이 이미 끝나 있으면 글만 지운다. 크기가 디스크와 다르면 만든 뒤에 늘거나 잘린 것이라 새것으로 치지 않는다.
 
 ## 앱에 알리는 것
 
@@ -66,5 +66,9 @@ vm/system/test.sh       # QEMU 시험. 단계는 파일 머리에
 | `bytes`, `total` | 2, 4, 6 의 받은 양과 전체 |
 | `download_mb`, `disk_mb` | 처음부터 끝까지 받을 양과 디스크에 차지할 자리. 켜기 전에는 `assets/vm/system.json` 에서 읽는다 |
 | `error`, `detail` | `clock`, `network`, `signature`(해시나 서명이 틀림), `space`, `disk-write`, `packages`. `detail` 은 로그에만 |
+
+- `percent` 는 1% 가 바뀔 때마다, `bytes` 는 2 에서 1초마다 온다. 다시 이어지면 relay 가 마지막 것을 바로 한 번 보낸다.
+- 5 와 6 사이에 제어 연결이 한 번 끊긴다: initrd 의 relay 가 내려가고 우분투의 relay 가 뜬다. 가상 머신은 꺼지지 않는다. `done` 뒤에도 스스로 꺼지거나 다시 켜지지 않는다.
+- 멈추기와 다시 하기는 요청이 따로 없다. 멈추려면 언제든 `poweroff`, 다시 하려면 끄고 켠다. 남은 걸음부터 한다. `retrying` 과 `error=clock` 은 켜 둔 채로도 스스로 이어진다.
 
 `desktop`: `state` 가 `starting`, `up`(KWin 이 그렸고 plasmashell 이 떴다), `stopping`, `off`. 까닭은 `journalctl -u pocketop-desktop`.
