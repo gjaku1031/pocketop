@@ -1801,4 +1801,13 @@
     <string name="phone_dark_unconfirmed">켜는 중 (켜졌는지 확인 안 됨)</string>
     <string name="settings_phone_screen_usb_off">USB 디버깅 꺼짐 — 어둡게만</string>
     <string name="settings_phone_screen_usb_unknown">USB 디버깅 확인 안 됨 — 어둡게만</string>
+    <string name="only_title">데스크톱 전용 모드</string>
+    <string name="only_sub">데스크톱을 쓰는 동안 다른 앱 끄기</string>
+    <string name="only_info">모니터에서 데스크톱을 쓰는 동안 다른 앱을 끄고, 다시 켜진 앱도 끔. 전화·문자·알람·키보드·VPN 앱은 남김. 메신저도 꺼지므로 알림이 오지 않음. 통화나 녹음 중인 앱은 끝난 뒤에 끔. 모니터를 뽑거나 우분투가 꺼지고 1분이 지나면 앱이 다시 동작함</string>
+    <string name="only_reading">앱 확인 중</string>
+    <string name="only_turn_on">켜기</string>
+    <string name="only_stop_head">꺼지는 앱 %1$d개</string>
+    <string name="only_keep_head">남는 앱 %1$d개</string>
+    <string name="only_tap_keep">앱을 누르면 남김</string>
+    <string name="only_in_use">사용 중, 끝나면 꺼짐</string>
 </resources>

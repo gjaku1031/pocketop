@@ -51,6 +51,7 @@
 | `screen` | 화면 | 화면: `screen.phone`(폰 화면)·`screen.settings`·`screen.monitor`(모니터 창·커서)·`screen.moonlight`·`screen.terminal`·`screen.notice`(모달의 뷰)·`screen.guide`(설치 가이드의 뷰) |
 | `ui` | 화면 | 그리기 부품: 타일 격자, 색·글꼴, 커서 그림, 배터리·사용량 뷰 |
 | `command` | 명령 | 명령 코어와 입구, 명령의 포트 |
+| `appstop` | 기능 | 셸 uid 쪽에서 다른 앱을 끄고 되돌리기: 끌 앱 정하기, 되풀이의 한도, 막아 둔 앱의 기록. 데스크탑 전용 모드의 화면이 읽는 것 |
 | `camera` | 기능 | 폰 카메라 → 게스트의 가짜 웹캠 |
 | `childlimit` | 기능 | 자식 프로세스 32 개 한도 풀기 |
 | `clip` | 기능 | 클립보드 허브 (폰 ↔ 데스크탑 ↔ 스트림 PC) |
@@ -71,6 +72,7 @@
 | `panel` | 기능 | 셸 uid 쪽에서 폰 패널만 끄고 되살리기: 지킴이 프로세스, 전원을 바꾸는 짧은 프로세스, 상주 안의 자리 |
 | `phonescreen` | 기능 | 모니터로 일하는 동안 폰 화면을 끄거나 어둡게: 메인 쪽 규칙 |
 | `vm` | 기능 | avf 판만: 가상 머신을 켜고 끄기, 그것을 쥔 `:vm` 프로세스와 거기 닿는 길 (docs/avf/DESIGN.md) |
+| `only` | 기능 | avf 판만: 데스크탑 전용 모드. 언제 다른 앱을 끄고 되돌리는지 (docs/avf/DESIGN.md) |
 | `ninep` | 기능 | avf 판만: 우분투의 커널이 폴더로 붙이는 9P 서버. 무엇을 보일지는 `phonefiles` 가 정한다 |
 | `net` | 기능 | avf 판만: 우분투의 포트를 폰의 `localhost` 와, 허용한 SSH 는 바깥에 연다. 폰의 네트워크가 바뀌면 우분투의 것을 살핀다 |
 | `relay` | 기능 | avf 판만: 가상 머신의 우분투와 앱을 잇는 통로 하나 (docs/avf/DESIGN.md) |

@@ -1801,4 +1801,13 @@
     <string name="phone_dark_unconfirmed">Turning on (can’t confirm it’s on)</string>
     <string name="settings_phone_screen_usb_off">USB debugging is off: dims only</string>
     <string name="settings_phone_screen_usb_unknown">Can’t tell if USB debugging is on: dims only</string>
+    <string name="only_title">Desktop-only mode</string>
+    <string name="only_sub">Turns off other apps while the desktop is in use</string>
+    <string name="only_info">Turns off other apps while the desktop is on the monitor, and stops them again if they come back. Phone, messages, alarms, the keyboard and VPN apps stay on. Messengers are turned off too, so their notifications don’t arrive. An app that is in a call or recording is turned off after it finishes. Apps can run again one minute after the monitor is unplugged or Ubuntu is off.</string>
+    <string name="only_reading">Checking apps</string>
+    <string name="only_turn_on">Turn on</string>
+    <string name="only_stop_head">Apps to turn off: %1$d</string>
+    <string name="only_keep_head">Apps to keep: %1$d</string>
+    <string name="only_tap_keep">Tap an app to keep it on</string>
+    <string name="only_in_use">In use, turned off when finished</string>
 </resources>

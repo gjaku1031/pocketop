@@ -4,16 +4,19 @@ import android.content.Context;
 import android.os.Handler;
 import android.os.Looper;
 
+import io.github.gjaku1031.pocketop.appstop.DesktopOnly;
 import io.github.gjaku1031.pocketop.backup.GuestBackup;
 import io.github.gjaku1031.pocketop.backup.AvfGuestBackup;
 import io.github.gjaku1031.pocketop.capability.Capabilities;
 import io.github.gjaku1031.pocketop.command.PortCommands;
+import io.github.gjaku1031.pocketop.command.OnlyCommands;
 import io.github.gjaku1031.pocketop.command.VmCommands;
 import io.github.gjaku1031.pocketop.guest.AvfGuest;
 import io.github.gjaku1031.pocketop.guest.AvfSetup;
 import io.github.gjaku1031.pocketop.guest.Guest;
 import io.github.gjaku1031.pocketop.guest.UbuntuSetup;
 import io.github.gjaku1031.pocketop.net.AndroidPorts;
+import io.github.gjaku1031.pocketop.only.OnlyPort;
 import io.github.gjaku1031.pocketop.pacesetter.AppAdb;
 import io.github.gjaku1031.pocketop.session.Session;
 import io.github.gjaku1031.pocketop.update.Updater;
@@ -25,6 +28,8 @@ import io.github.gjaku1031.pocketop.vm.VmPort;
 final class EngineParts {
     @android.annotation.SuppressLint("StaticFieldLeak")   // 쥐고 있는 것은 앱 Context 다
     private static VmKeepAwake awake;
+    /** 데스크탑 전용 모드 */
+    private static OnlyPort only;
 
     private EngineParts() { }
 
@@ -42,6 +47,9 @@ final class EngineParts {
         AppAdb.plugIn();
         Capabilities.use(VmFacts.ability(app));
         VmCommands.use(vm);
+        only = OnlyPort.of(app);
+        OnlyCommands.use(only);
+        DesktopOnly.use(only);
         Updater.hold(new UpdateHold(vm, () -> {
             Session s = Session.ifMade();
             return s == null ? null : s.apps();
@@ -60,7 +68,10 @@ final class EngineParts {
      *
      * @param app 앱
      */
-    static void serviceStarted(Context app) { PortCommands.use(AndroidPorts.start(app)); }
+    static void serviceStarted(Context app) {
+        PortCommands.use(AndroidPorts.start(app));
+        only.start();
+    }
 
     /**
      * 설정 '화면 꺼져도 세션 유지' 를 지킬 쪽에 전한다. 메인 스레드.
