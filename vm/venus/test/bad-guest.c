@@ -497,8 +497,26 @@ static void wait_for_each_other(void)
 	others_live("서로 기다리는 프로그램을 없앰");
 }
 
-/* 오지 않을 신호를 기다리는 일을 GPU 에 걸어 놓고 끝난다. 드라이버가 돌아오지 않으면 없앨 수 없다: 드러내고, 앱은 붙잡지 않는다 */
-static void never_signaled(void)
+/* 링의 스레드만 막아 놓고 끝난다 */
+static void ring_only(void)
+{
+	ENCODER(on_ring);
+
+	begin();
+	resource_create(1, 0, 1 << 20);
+	context_create(1);
+	attach(1, 1);
+	ring_create(1, 1, 0);
+	vn_encode_vkWaitVirtqueueSeqnoMESA(&on_ring, 0, 99);
+	ring_put(&on_ring);
+	usleep(200 * 1000);
+	if (!context_destroy(1, 10))
+		result(false, "링만 막힌 프로그램을 10초가 지나도 없애지 못함");
+	others_live("링만 막힌 프로그램을 없앰");
+}
+
+/* 오지 않을 신호를 기다리는 일을 GPU 에 걸어 놓고 끝난다. 드라이버가 그 일을 버려 없앨 수 있으면 false */
+static bool stuck_forever(void)
 {
 	const VkSemaphoreTypeCreateInfo type = {
 		.sType = VK_STRUCTURE_TYPE_SEMAPHORE_TYPE_CREATE_INFO, .semaphoreType = VK_SEMAPHORE_TYPE_TIMELINE,
@@ -514,9 +532,6 @@ static void never_signaled(void)
 		.sType = VK_STRUCTURE_TYPE_SUBMIT_INFO, .pNext = &values, .waitSemaphoreCount = 1, .pWaitSemaphores = &semaphore,
 		.pWaitDstStageMask = &stage,
 	};
-	struct pocketop_venus_stats stats;
-	double took;
-	char byte;
 	ENCODER(enc);
 
 	begin();
@@ -526,7 +541,17 @@ static void never_signaled(void)
 	vn_encode_vkQueueSubmit(&enc, 0, queue, 1, &work, VK_NULL_HANDLE);
 	submit(1, &enc);
 	usleep(200 * 1000);
-	if (context_destroy(1, 4))
+	return !context_destroy(1, 4);
+}
+
+/* 드라이버가 돌아오지 않으면 없앨 수 없다: 드러내고, 앱은 붙잡지 않는다 */
+static void never_signaled(void)
+{
+	struct pocketop_venus_stats stats;
+	double took;
+	char byte;
+
+	if (!stuck_forever())
 		others_live("이 드라이버는 오지 않을 신호를 기다리는 일도 버림");
 
 	pocketop_venus_get_stats(venus, &stats);
@@ -542,6 +567,27 @@ static void never_signaled(void)
 		;
 	result(took < 3.5 && !got, "없애지 못한 것을 드러내고, 다른 프로그램은 돌고, 멈추기는 %.2f초에 못 멈췄다고 답함%s", took,
 	       got ? ". 게스트와의 이음을 끊지 않음" : "");
+}
+
+/* 못 멈췄다고 답한 뒤에는 프로세스를 끝내는 길뿐이다: 다시 시작하기와 멈추기도 죽거나 붙잡지 않고 같은 답을 한다 */
+static void after_false(void)
+{
+	struct pocketop_venus *again;
+	double took;
+	int error;
+
+	if (!stuck_forever())
+		others_live("이 드라이버는 오지 않을 신호를 기다리는 일도 버림");
+	if (stop(&took))
+		result(false, "막힌 채로 다 멈췄다고 답함");
+	again = pocketop_venus_start(&(struct pocketop_venus_config){
+		.window = win, .window_size = WINDOW, .fd = sock[0], .log = on_log, .stopped = on_stopped });
+	error = errno;
+	if (again || error != EBUSY)
+		result(false, "못 멈춘 렌더러 위에 다시 시작한 답이 EBUSY 가 아님 (%s)", again ? "시작함" : strerror(error));
+	if (stop(&took))
+		result(false, "다시 물으니 다 멈췄다고 답함");
+	result(took < 3.5, "다시 시작은 EBUSY, 다시 멈추기는 %.2f초에 또 못 멈췄다고 답함", took);
 }
 
 /* 링 스레드가 자원을 찾아 쓰는 동안 그 자원을 뗀다 */
@@ -620,7 +666,9 @@ static const struct {
 	{ "null-submit2", null_submit2 },
 	{ "null-execute", null_execute },
 	{ "wait-for-each-other", wait_for_each_other },
+	{ "ring-only", ring_only },
 	{ "never-signaled", never_signaled },
+	{ "after-false", after_false },
 	{ "detach-while-used", detach_while_used },
 	{ "no-room", no_room },
 };

@@ -35,11 +35,12 @@ struct pocketop_venus *pocketop_venus_start(const struct pocketop_venus_config *
 	return v;
 }
 
-void pocketop_venus_stop(struct pocketop_venus *v)
+bool pocketop_venus_stop(struct pocketop_venus *v)
 {
 	v->config.log(v->config.user, "멈춤");
 	note(v, "stop", 0, 0);
 	free(v);
+	return true;
 }
 
 void pocketop_venus_released(struct pocketop_venus *v, uint32_t buffer, int fd) { note(v, "released", buffer, fd); }
