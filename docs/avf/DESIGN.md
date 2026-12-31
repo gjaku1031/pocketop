@@ -62,7 +62,6 @@ GPU 드라이버를 만지는 코드가 가장 잘 죽으므로 VM 과 갈랐다
 | **데스크탑 서비스** | `gui/DesktopCodes.java` 의 Binder 코드(`T_…`). 메인 쪽은 `gui/GuiClient.java`, `gui/GuiLink.java`, `monitorapp/DesktopApp.java` | 그대로 | 같은 코드에 답하는 다른 `GuiService`. 메인 쪽은 거의 그대로 |
 | **adb** | `pacesetter/PhoneLink.java` 의 `Adb`. 구현은 `pacesetter/GuestAdb.java` 하나인데 `PhoneLinkFeed`, `PhoneShell`, `MonitorPacesetter` 가 그 형을 바로 쓴다 | `GuestAdb` | `AppAdb` |
 | **백업의 우분투 쪽** | `backup/Backup.java` 가 rootfs 를 바로 담고 바꾸던 부분. 이제 `backup/GuestBackup` | `HookGuestBackup` | `AvfGuestBackup` (아직 설정과 앱 파일만) |
-| **비밀로 표시된 폰의 글** | `clip/ClipboardHub.java` 가 묻는 `PhoneSecrets` | 넘긴다 | 넘기지 않는다 |
 | **판 전용 명령** | `command/GuestCommands.java` 가 부르는 `EngineCommands` | Wine, 영상 해독 | `VmCommands` 의 `pocketop vm …` |
 
 `Guest` 의 동사는 넷이다. 그 밖에 데스크탑이 떴는지, 시간대 맞추기, 마이크를 넣는 곳처럼 두 판이 다르게 하는 작은 것이 몇 개 더 있다.
@@ -123,7 +122,7 @@ Go 로 쓴 정적 실행 파일 하나다. 고른 까닭: 연결 수십 개를 �
 소리와 마이크는 7003 으로 게스트의 PipeWire 앞에 선 데몬에 붙고, 음량은 지금 판처럼 `pactl` 로 잇는다 ([ADR-0007](../adr/0007-audio-pipe.md) 의 "avf 판"). 클립보드와 한글도 세션에서 도는 데몬이 하고, 앱이 7003 으로 그 소켓에 붙는다. relay 는 바이트만 잇는다.
 
 - **한글**: 조합은 지금처럼 앱이 한다 (`input/HangulInput`). 데몬은 KWin 의 입력기 자리에 앉아 조합 중인 글자와 완성된 글자를 입력란에 넣는다. KWin 이 띄우므로 유닛이 없고, 두 판이 같은 파일을 쓴다. 시스템 설정의 가상 키보드에서 다른 입력기를 고르면 그것이 이기지만, KWin 이 우리 자판의 키를 입력기에 주지 않게 해 두어 (F-193) 키를 받아 조합하는 입력기는 지금 판처럼 쓸 수 없다. 글자와 키의 차례는 시간이 아니라 답으로 지킨다 ([PROTOCOL](PROTOCOL.md) 의 "한글").
-- **클립보드**: 지금 판처럼 글만 잇는다. 데몬이 KWin 의 클립보드를 보고 있다가 넘긴다. 비밀번호로 표시된 것은 어느 쪽에서도 넘기지 않는다 (KDE 의 `x-kde-passwordManagerHint`, 안드로이드의 `IS_SENSITIVE`). 데스크탑에서 그림이나 비밀을 복사하면 앱은 쥐고 있던 옛 글을 잊어, 그것을 덮지 않는다.
+- **클립보드**: 지금 판처럼 글만 잇는다. 데몬이 KWin 의 클립보드를 보고 있다가 넘긴다. 비밀로 표시된 글도 그 표시와 함께 양쪽으로 넘긴다 (KDE 의 `x-kde-passwordManagerHint`, 안드로이드의 `IS_SENSITIVE`): 폰의 비밀번호 앱에서 복사해 우분투에 붙일 수 있고, Klipper 의 기록에는 남지 않는다. 데몬이나 `:gpu` 가 다시 떠도 앱이 비밀을 되살리지 않고, 로그에는 길이도 적지 않는다. 데스크탑에서 그림을 복사하면 앱은 쥐고 있던 옛 글을 잊어, 그것을 덮지 않는다.
 - **자판 배열**: 앱의 설정을 데스크탑이 뜰 때와 바뀔 때 KWin 에 넣는다. 한글은 앱이 조합하므로 늘 영문 배열 가운데 하나다.
 
 ## VM 의 생명

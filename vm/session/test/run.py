@@ -193,6 +193,7 @@ def field(ime, before=""):
     return until(lambda: ime.marks["a"] not in ("", before) and ime.marks["a"], 180)
 
 
+HINT = "x-kde-passwordManagerHint"
 # 데스크탑의 다른 프로그램 노릇: 데몬의 KWin 쪽 코드를 빌려 선택을 읽고 낸다
 DESK = '''
 import importlib.machinery, importlib.util, sys, time
@@ -201,11 +202,11 @@ clip = importlib.util.module_from_spec(importlib.util.spec_from_loader("clip", l
 what = sys.argv[1]
 d = clip.Desktop("%s/wayland-0", lambda mimes: None)
 if what == "read":
-    mime = clip.TEXTS[0]
+    mime = sys.argv[2]
     sys.stdout.buffer.write(d.read(mime) if d.selection and mime in d.offers[d.selection] else b"none")
 else:
     clip.TEXTS, clip.MARK = tuple(sys.argv[2:]), "x-test/none"
-    d.put(open("/tmp/desk", "rb").read())
+    d.put(clip.Copied(open("/tmp/desk", "rb").read()))
     d.roundtrip()
     while True: d.pump()
 ''' % RUNTIME
@@ -217,8 +218,13 @@ def desk_copy(vm, data, *mimes):
     program(vm, "copy", "python3", "/tmp/desk.py", "copy", *mimes)
 
 
-def desk_read(vm):
-    return vm.sh("python3 /tmp/desk.py read", user="ubuntu")[1]
+def desk_read(vm, mime="text/plain;charset=utf-8"):
+    return vm.sh(f"python3 /tmp/desk.py read '{mime}'", user="ubuntu")[1]
+
+
+def klipper(vm, text):
+    """Klipper 가 이 글을 기록했나"""
+    return vm.sh(f"grep -rqF '{text}' ~/.local/share/klipper", user="ubuntu")[0] == 0
 
 
 def save(vm, keys, path):
@@ -430,13 +436,29 @@ def clipboard(vm, keys, ime):
     check("clip/picture-is-not-replaced", clip.next(3) is None and desk_read(vm) == "none", desk_read(vm))
     clip.put("text/plain", b"text after the picture")
     check("clip/text-after-the-picture", until(lambda: desk_read(vm) == "text after the picture", 20), desk_read(vm))
-    desk_copy(vm, b"correct horse", "text/plain", "x-kde-passwordManagerHint")
+    clip.put("secret", b"hunter2 of the phone")
+    check("clip/phone-secret-on-the-desktop", until(lambda: desk_read(vm) == "hunter2 of the phone", 20))
+    check("clip/phone-secret-is-marked", desk_read(vm, HINT) == "secret", desk_read(vm, HINT))
+    keys.press("ctrl", "a")
+    keys.press("ctrl", "v")
+    time.sleep(2 * SLOW)
+    check("clip/phone-secret-pasted-into-kate", save(vm, keys, "/home/ubuntu/t.txt") == "hunter2 of the phone")
+    desk_copy(vm, b"correct horse", "text/plain", HINT)
     got = clip.next()
-    check("clip/password-stays", got == ("none", b""), got and got[0])
-    log = vm.sh("journalctl -b --no-pager --user-unit pocketop-clip")[1]   # 사용자의 기록은 root 만 읽을 수 있다
-    check("clip/log-has-no-content", "bytes" in log and "horse" not in log and "폰의" not in log, log[-1500:])
+    check("clip/desktop-secret-to-the-phone", got == ("secret", b"correct horse"), got and got[0])
+    clip.put("text/plain", b"text after the secrets")
+    check("clip/klipper-keeps-the-text", until(lambda: klipper(vm, "text after the secrets"), 20))
+    check("clip/klipper-has-no-secret", not klipper(vm, "hunter2") and not klipper(vm, "horse"))
+    clip.put("secret", b"hunter2 of the phone")
+    check("clip/phone-secret-again", until(lambda: desk_read(vm) == "hunter2 of the phone", 20))
+    vm.sh("systemctl --user restart pocketop-clip", user="ubuntu")
+    old, clip = clip.run, Clip(vm)
+    check("clip/daemon-restarts", clip.run != old)
+    check("clip/secret-is-gone-with-the-daemon", clip.next(5) is None and "hunter2" not in desk_read(vm))
+    log = vm.sh("journalctl -b --no-pager _SYSTEMD_USER_UNIT=pocketop-clip.service")[1]   # --user-unit 은 부른 이(root)의 것만 찾는다
+    check("clip/log-has-no-content", "bytes" in log and "a secret" in log and not any(x in log for x in ("horse", "hunter2", " 20 bytes", " 13 bytes", "폰의")), log[-1500:])
     clip.put("text/plain", b"last thing before the restart")
-    check("clip/after-the-password", until(lambda: desk_read(vm) == "last thing before the restart", 20))
+    check("clip/after-the-secrets", until(lambda: desk_read(vm) == "last thing before the restart", 20))
 
 
 def restart(vm):
@@ -452,7 +474,7 @@ def restart(vm):
     check("restart/phone-text-wins", desk_read(vm) == "copied on the phone meanwhile", desk_read(vm))
     got = clip.next(2)
     check("restart/old-text-is-not-sent", got is None, got)
-    info("데몬의 로그", vm.sh("journalctl -b --no-pager -o cat --user-unit pocketop-clip | tail -12")[1])
+    info("데몬의 로그", vm.sh("journalctl -b --no-pager -o cat _SYSTEMD_USER_UNIT=pocketop-clip.service | tail -12")[1])
 
 
 def session(vm):

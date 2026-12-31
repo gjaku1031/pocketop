@@ -1,0 +1,244 @@
+Pocketop: 상류의 게스트 훅에 없는 고침. 시그널 처리기에서 프로그램을 띄우거나 파일을 여는 프로그램이 훅 안의 malloc 과 자물쇠에 걸려 멎거나 죽던 것.
+목록: docs/UPSTREAM.md U-29 (왜 있고 상류의 무엇이 바뀌면 지우는지).
+코드와 까닭은 tools/hook-build/pocketop/signal-room.c 에 있고 build-hook.sh 가 hook/pocketop/signal-room.c 로 넣는다. 이 패치는 넣는 줄을 달고:
+- ddnatv-hook.c: 프로그램을 띄우는 다섯 파일에서만 malloc 을 자리로 바꾼다 (signal-room-on.c, signal-room-off.c).
+- exec.c: execve·posix_spawn·fork 의 예행연습이 부름마다의 자리를 연다. 예행연습 동안은 시그널을 미룬다. execl 류의 인자는 glibc 처럼 스택에 둔다.
+- paths.c, hardlinks.c: 묶은 폴더를 처음 지날 때 읽는 마운트 표와, 하드 링크의 표를 정리할 때의 사본을 커널에서 바로 받는다.
+- net.c: DNS 로 돌린 소켓의 표를 쥐는 동안 시그널을 막는다.
+pocketop/signal-locks.c 의 함수를 쓰므로 pocketop-signal-locks.patch 다음에 얹는다 (이름의 차례가 그렇다). 시험은 test/exec-signal-test.sh.
+
+diff --git a/tools/nativeguest/ddnatv-hook.c b/tools/nativeguest/ddnatv-hook.c
+--- a/tools/nativeguest/ddnatv-hook.c
++++ b/tools/nativeguest/ddnatv-hook.c
+@@ -91,16 +91,26 @@ _Static_assert(GOSYS_BLOB_SIZE <= 10240, "Pocketop: the larger it is, the more G
+ #include "hook/identity.c"
+ #include "hook/kept.c"
+ #include "hook/privileged.c"
++#include "hook/pocketop/signal-room.c" // Pocketop: 프로그램을 띄우는 코드가 malloc 대신 쓰는 자리. on 과 off 사이의 파일만 쓴다
++#include "hook/pocketop/signal-room-on.c"
+ #include "hook/env.c"
++#include "hook/pocketop/signal-room-off.c"
+ #include "hook/loader_patch.c"
+ #include "hook/pocketop/pidfd.c" // Pocketop: 옛 커널에서 ghostty 의 pidfd 호출을 대신 답한다 (#59)
++#include "hook/pocketop/signal-room-on.c"
+ #include "hook/exec_probe.c"
++#include "hook/pocketop/signal-room-off.c"
+ #include "hook/pocketop/ghostty-pool.c" // Pocketop: ghostty 의 쓰기 칸을 늘리는 셈을 바로잡는다
++#include "hook/pocketop/signal-room-on.c"
+ #include "hook/static_programs.c"
++#include "hook/pocketop/signal-room-off.c"
+ #include "hook/pocketop/gettext.c" // Pocketop: gettext 가 번역을 게스트에서 찾게
++#include "hook/pocketop/signal-room-on.c"
+ #include "hook/go_programs.c"
++#include "hook/pocketop/signal-room-off.c"
+ #include "hook/handoff.c"
+ #include "hook/pocketop/sysusers.c" // Pocketop: 패키지가 청하는 시스템 계정을 만든다
++#include "hook/pocketop/signal-room-on.c"
+ #include "hook/exec.c"
+ #include "hook/net.c"
+ #include "hook/pocketop/uevent.c" // Pocketop: 안드로이드가 막은 uevent 소켓 대신 조용한 감시를 준다 (F-186)
+diff --git a/tools/nativeguest/hook/exec.c b/tools/nativeguest/hook/exec.c
+--- a/tools/nativeguest/hook/exec.c
++++ b/tools/nativeguest/hook/exec.c
+@@ -590,7 +590,10 @@ static int ddnatv_execve(const char *filename, char *const argv[], char *const e
+ }
+ 
+ int execve(const char *filename, char *const argv[], char *const envp[]) {
+-    return ddnatv_execve(filename, argv, envp, 0);
++    struct psl_room room, *outer = psl_room_open(&room); // Pocketop: 인자와 환경을 malloc 없이 만든다 (U-29)
++    int ret = ddnatv_execve(filename, argv, envp, 0);
++    psl_room_close(outer);
++    return ret;
+ }
+ 
+ // ---- fork() ---------------------------------------------------------------------------------
+@@ -618,10 +621,15 @@ static void rehearse_exec(void) {
+     if (!probe.is_elf || !probe.is_dynamic) return;
+     extern char **environ;
+     char *rehearsal_argv[] = { (char *)"true", NULL };
++    // Pocketop: 도중에 온 시그널의 처리기가 execve 를 부르면 그것까지 연습으로 여겨 띄우지 않고 0 을 돌려주었다. 끝날 때까지 미룬다 (U-29)
++    psl_block();
+     g_exec_rehearsal_thread = pthread_self();
+     __atomic_store_n(&g_exec_rehearsal, 1, __ATOMIC_RELEASE);
++    struct psl_room room, *outer = psl_room_open(&room); // Pocketop
+     ddnatv_execve(rehearsal_target, rehearsal_argv, environ, 0);
++    psl_room_close(outer);
+     __atomic_store_n(&g_exec_rehearsal, 0, __ATOMIC_RELEASE);
++    psl_unblock(); // Pocketop
+ }
+ 
+ static void prepare_exec_in_parent(int level) {
+@@ -719,11 +727,7 @@ int execl(const char *path, const char *arg0, ...) {
+     }
+     va_end(args);
+ 
+-    char **argv = (char **)calloc(count + 1, sizeof(char *));
+-    if (!argv) {
+-        errno = ENOMEM;
+-        return -1;
+-    }
++    char *argv[count + 1]; // Pocketop: malloc 없이, glibc 처럼 스택에 (U-29)
+     if (count > 0) {
+         argv[0] = (char *)arg0;
+         va_start(args, arg0);
+@@ -733,9 +737,7 @@ int execl(const char *path, const char *arg0, ...) {
+         va_end(args);
+     }
+     argv[count] = NULL;
+-    int ret = execv(path, argv);
+-    free(argv);
+-    return ret;
++    return execv(path, argv);
+ }
+ 
+ int execlp(const char *file, const char *arg0, ...) {
+@@ -749,11 +751,7 @@ int execlp(const char *file, const char *arg0, ...) {
+     }
+     va_end(args);
+ 
+-    char **argv = (char **)calloc(count + 1, sizeof(char *));
+-    if (!argv) {
+-        errno = ENOMEM;
+-        return -1;
+-    }
++    char *argv[count + 1]; // Pocketop: malloc 없이, glibc 처럼 스택에 (U-29)
+     if (count > 0) {
+         argv[0] = (char *)arg0;
+         va_start(args, arg0);
+@@ -763,9 +761,7 @@ int execlp(const char *file, const char *arg0, ...) {
+         va_end(args);
+     }
+     argv[count] = NULL;
+-    int ret = execvp(file, argv);
+-    free(argv);
+-    return ret;
++    return execvp(file, argv);
+ }
+ 
+ int execle(const char *path, const char *arg0, ...) {
+@@ -780,11 +776,7 @@ int execle(const char *path, const char *arg0, ...) {
+     char *const *envp = va_arg(args, char *const *);
+     va_end(args);
+ 
+-    char **argv = (char **)calloc(count + 1, sizeof(char *));
+-    if (!argv) {
+-        errno = ENOMEM;
+-        return -1;
+-    }
++    char *argv[count + 1]; // Pocketop: malloc 없이, glibc 처럼 스택에 (U-29)
+     if (count > 0) {
+         argv[0] = (char *)arg0;
+         va_start(args, arg0);
+@@ -794,9 +786,7 @@ int execle(const char *path, const char *arg0, ...) {
+         va_end(args);
+     }
+     argv[count] = NULL;
+-    int ret = execve(path, argv, (char *const *)envp);
+-    free(argv);
+-    return ret;
++    return execve(path, argv, (char *const *)envp);
+ }
+ 
+ static int exec_or_script(const char *path, char *const argv[], char *const envp[]) {
+@@ -804,20 +794,13 @@ static int exec_or_script(const char *path, char *const argv[], char *const envp
+     if (errno != ENOEXEC) return -1;
+     int argc = 0;
+     while (argv && argv[argc]) argc++;
+-    char **script = (char **)malloc(sizeof(char *) * (size_t)(argc + 3));
+-    if (!script) {
+-        errno = ENOMEM;
+-        return -1;
+-    }
++    char *script[argc + 3]; // Pocketop: malloc 없이, glibc 처럼 스택에 (U-29)
+     script[0] = (char *)"/bin/sh";
+     script[1] = (char *)path;
+     int n = 2;
+     for (int i = 1; i < argc; i++) script[n++] = argv[i];
+     script[n] = NULL;
+     execve(script[0], script, envp);
+-    int saved_errno = errno;
+-    free(script);
+-    errno = saved_errno;
+     return -1;
+ }
+ 
+@@ -1510,7 +1493,9 @@ int posix_spawn(pid_t *pid, const char *path,
+         if (ret != -1) return ret;
+     }
+     pid_t child = 0;
++    struct psl_room room, *outer = psl_room_open(&room); // Pocketop
+     int ret = ddnatv_posix_spawn(&child, path, file_actions, attr, argv, envp, 0);
++    psl_room_close(outer);
+     if (ret == 0) {
+         ddh_child_created(child, 0);
+         if (pid) *pid = child;
+@@ -1564,6 +1549,8 @@ int posix_spawnp(pid_t *pid, const char *file,
+     return ENOENT;
+ }
+ 
++#include "pocketop/signal-room-off.c" // Pocketop: popen() 이 적어 두는 것은 부름이 끝난 뒤에도 남는다
++
+ // ---- system(), popen() and pclose() ---------------------------------------------------------
+ // glibc starts the shell of system() and popen() from inside the C library (its own posix_spawn and
+ // execve), where the hook's execve() is not called: the kernel ran the machine's /bin/sh, which on
+diff --git a/tools/nativeguest/hook/hardlinks.c b/tools/nativeguest/hook/hardlinks.c
+--- a/tools/nativeguest/hook/hardlinks.c
++++ b/tools/nativeguest/hook/hardlinks.c
+@@ -277,7 +277,7 @@ static void hl_write_end(ddnatv_hl_table_t *t, int fd) {
+ 
+ // Rebuilds the table without the slots of removed copies, which make every lookup longer.
+ static void hl_compact_locked(ddnatv_hl_table_t *t) {
+-    ddnatv_hl_slot_t *keep = (ddnatv_hl_slot_t *)malloc(sizeof(ddnatv_hl_slot_t) * DDNATV_HL_MAX_USED);
++    ddnatv_hl_slot_t *keep = psl_pages(sizeof(ddnatv_hl_slot_t) * DDNATV_HL_MAX_USED); // Pocketop: 처리기의 link 도 여기를 지난다 (U-29)
+     if (!keep) return;
+     uint32_t n = 0;
+     for (uint32_t i = 0; i < DDNATV_HL_SLOTS && n < DDNATV_HL_MAX_USED; i++) {
+@@ -291,7 +291,7 @@ static void hl_compact_locked(ddnatv_hl_table_t *t) {
+     }
+     t->used = n;
+     t->deleted = 0;
+-    free(keep);
++    psl_pages_free(keep, sizeof(ddnatv_hl_slot_t) * DDNATV_HL_MAX_USED);
+ }
+ 
+ static int hl_put_locked(ddnatv_hl_table_t *t, const struct stat *st, uint64_t group_dev, uint64_t group_ino) {
+diff --git a/tools/nativeguest/hook/net.c b/tools/nativeguest/hook/net.c
+--- a/tools/nativeguest/hook/net.c
++++ b/tools/nativeguest/hook/net.c
+@@ -387,11 +387,12 @@ static int g_dns_redirect_count = 0;
+ static uint64_t g_dns_redirect_clock = 0;
+ static pthread_mutex_t g_dns_mutex = PTHREAD_MUTEX_INITIALIZER;
+ 
+-static void dns_fork_hold(void) { pthread_mutex_lock(&g_dns_mutex); }
+-static void dns_unlock(void) { pthread_mutex_unlock(&g_dns_mutex); }
++// Pocketop: 쥔 동안 시그널을 막는다. 처리기의 recvfrom·getpeername·fork 도 이것을 쥔다 (U-29)
++static void dns_fork_hold(void) { psl_lock(&g_dns_mutex); }
++static void dns_unlock(void) { psl_unlock(&g_dns_mutex); }
+ __attribute__((constructor(101))) static void dns_register_fork(void) { pthread_atfork(dns_fork_hold, dns_unlock, dns_unlock); }
+ 
+-static void dns_lock(void) { pthread_mutex_lock(&g_dns_mutex); }
++static void dns_lock(void) { psl_lock(&g_dns_mutex); }
+ 
+ static socklen_t endpoint_length(sa_family_t family) {
+     return family == AF_INET ? sizeof(struct sockaddr_in) : sizeof(struct sockaddr_in6);
+diff --git a/tools/nativeguest/hook/paths.c b/tools/nativeguest/hook/paths.c
+--- a/tools/nativeguest/hook/paths.c
++++ b/tools/nativeguest/hook/paths.c
+@@ -631,7 +631,7 @@ static int mount_holds_no_links(const char *src, size_t src_len) {
+     if (src_len == 0 || src_len >= PATH_MAX || strpbrk(src, " \t\n\\")) return 0;
+     long fd = raw_open_read(g_mount_table);
+     if (fd < 0) return 0;
+-    struct mount_scan *scan = calloc(1, sizeof(*scan));
++    struct mount_scan *scan = psl_pages(sizeof(*scan)); // Pocketop: 처리기의 첫 open 도 여기를 지난다 (U-29)
+     if (!scan) { raw_close_fd(fd); return 0; }
+     scan->src = src;
+     scan->src_len = src_len;
+@@ -665,7 +665,7 @@ static int mount_holds_no_links(const char *src, size_t src_len) {
+         else if (scan->best_fuse && scan->best_name[0])
+             for (int i = 0; i < scan->lower_count && !none; i++) none = strcmp(scan->lower[i], scan->best_name) == 0;
+     }
+-    free(scan);
++    psl_pages_free(scan, sizeof(*scan));
+     return none;
+ }
+ 

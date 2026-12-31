@@ -101,7 +101,7 @@ public final class ClipDoor {
         byte[] b = readExactly(in, n);
         String why = setter.set(new String(b, StandardCharsets.UTF_8), secret);
         DoorAuth.writeLine(out, why == null ? "ok" : "err " + why.replace('\n', ' '));
-        return why == null ? "넣음 " + n + "바이트" : "넣지 못함 (" + why + ")";
+        return why == null ? "넣음 " + (secret ? "(비밀)" : n + "바이트") : "넣지 못함 (" + why + ")";
     }
 
     /**

@@ -39,7 +39,7 @@ class ClipAwayTest {
 
     private final List<String> desktop = new ArrayList<>(), logs = new ArrayList<>();
     private final ClipRelay relay = new ClipRelay(new ClipRelay.Out() {
-        @Override public void send(ClipRelay.Side to, String text, Runnable delivered) {
+        @Override public void send(ClipRelay.Side to, String text, boolean secret, Runnable delivered) {
             if (to != ClipRelay.Side.DESKTOP) return;
             desktop.add(text);
             delivered.run();
