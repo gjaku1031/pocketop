@@ -191,6 +191,8 @@ public final class PhoneHeadline {
     public enum Guest {
         /** 없음 (설치 전) */
         MISSING,
+        /** 이 폰에서는 우분투를 켤 수 없다. 할 수 있는 일이 없어 머리줄에는 적지 않는다. 까닭은 설치 가이드가 말한다 */
+        IMPOSSIBLE,
         /** 지금 까는 중: 디스크의 표시만 보면 없거나 끊긴 것과 같다. 진행은 시스템 알림과 설정 › 우분투에 있어 머리줄에는 적지 않는다 */
         INSTALLING,
         /** 1단계를 하다 끊김 */
@@ -204,11 +206,12 @@ public final class PhoneHeadline {
          *
          * @param g          디스크의 게스트 상태
          * @param installing 설치 일이 돌고 있다 ({@code GuestInstall.running})
+         * @param impossible 이 폰에서는 우분투를 켤 수 없다 ({@code UbuntuSetup.impossible})
          * @return 단계
          */
-        public static Guest of(GuestState g, boolean installing) {
+        public static Guest of(GuestState g, boolean installing, boolean impossible) {
             if (installing && !g.stage1Done()) return INSTALLING;
-            if (!g.installed) return MISSING;
+            if (!g.installed) return impossible ? IMPOSSIBLE : MISSING;
             if (g.stage1Interrupted()) return INTERRUPTED;
             if (g.refreshNeeded()) return REFRESH;
             return OK;
@@ -217,9 +220,9 @@ public final class PhoneHeadline {
         /**
          * 터미널·데스크탑을 띄울 우분투가 없다: 그 타일은 부제만 바꾸고 눌러도 아무 일 없다.
          *
-         * @return 없음·설치 중·설치가 끊김이면 true
+         * @return 없음·켤 수 없는 폰·설치 중·설치가 끊김이면 true
          */
-        public boolean unusable() { return this == MISSING || this == INSTALLING || this == INTERRUPTED; }
+        public boolean unusable() { return this == MISSING || this == IMPOSSIBLE || this == INSTALLING || this == INTERRUPTED; }
     }
 
     /** 머리줄이 읽는 값 한 벌 (디버그 {@code debug headline …} 가 가짜로 바꿔 끼운다) */
