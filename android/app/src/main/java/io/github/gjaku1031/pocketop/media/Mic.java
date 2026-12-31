@@ -58,6 +58,8 @@ public final class Mic {
     static final ShownText NO_SOURCE = ShownText.of(R.string.block_mic_source);
     /** 장치 없음을 머리줄에 걸어 두었나 (메인 스레드) */
     private boolean sourceMissing;
+    /** 곧 끈다: 쓰는 이가 없어 {@link #off} 를 걸어 두었다. 메인 스레드 */
+    private boolean leaving;
 
     private Mic(Context app) {
         this.app = app;
@@ -89,7 +91,7 @@ public final class Mic {
     void stop() {
         source(null);
         h.removeCallbacks(off);
-        in.want(false);
+        off();
     }
 
     /** 게스트가 Pocketop 마이크를 쓰는 녹음 스트림 수가 바뀜 (메인 스레드) */
@@ -97,19 +99,23 @@ public final class Mic {
         source(u.source);
         if (u.count > 0) {
             h.removeCallbacks(off);
+            leaving = false;
             user = u.app();
             // 연 프로그램이 바뀌었을 수 있다
             if (in.state() == MicIn.State.ON) MediaInUse.set(MediaInUse.Kind.MIC, true, user);
             else if (in.state() == MicIn.State.MUTED) MediaInUse.muted(MediaInUse.Kind.MIC, user);
             else MediaHost.opening(app);
             in.want(true);
-        } else {
-            h.removeCallbacks(off);
+        } else if (!leaving) {   // 0 을 되풀이해 들어도 끄는 때를 미루지 않는다
+            leaving = true;
             h.postDelayed(off, OFF_DELAY_MS);
         }
     }
 
-    private void off() { in.want(false); }
+    private void off() {
+        leaving = false;
+        in.want(false);
+    }
 
     /** 게스트에 'Pocketop 마이크' 소스가 있나 (null = 모름: 지운다). 없으면 앱 로그와 머리줄 막힘에 남긴다. 메인 스레드 */
     private void source(Boolean present) {

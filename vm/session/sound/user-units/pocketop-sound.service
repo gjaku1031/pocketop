@@ -1,0 +1,9 @@
+[Unit]
+Description=Pocketop: sound and microphone of the phone
+Wants=pipewire.service pipewire-pulse.service wireplumber.service
+After=pipewire.service
+StartLimitIntervalSec=0
+[Service]
+ExecStart=/run/pocketop/bin/pocketop-sound
+Restart=always
+RestartSec=1
