@@ -1,5 +1,6 @@
 // Pocketop: 상류에 없는 Pocketop 의 고침 (이전 저장소 #420). 게스트 프로그램(Chrome 등)이 폰 카메라를 웹캠으로 보게 하는 가짜 V4L2 캡처 장치.
 // 목록: docs/UPSTREAM.md U-11 (왜 있고 상류의 무엇이 바뀌면 지우는지)
+// 자물쇠를 쥔 동안 시그널을 막는 것은 docs/UPSTREAM.md U-27 (pocketop/signal-locks.c)
 // build-hook.sh 가 상류 사본의 hook/pocketop/ 에 넣고, patches/pocketop-420-camera.patch 가 부르는 줄을 단다. 상류 vdec.c(가짜 V4L2 디코더)와 같은 방식.
 //
 // 게스트 프로그램이 /dev/video0 을 열면 커널 장치 대신 memfd 를 주고, 그 fd 의 V4L2 ioctl·poll 을 여기서 답한다. 프레임 버퍼는 그 memfd
@@ -61,6 +62,7 @@ struct dcam {
 
 static struct dcam g_dcam[DCAM_MAX];
 static int g_dcam_count;
+// psl_lock 으로만 쥔다 (signal-locks.c, U-27). 시그널을 막은 채 만드는 프레임 스레드는 프로그램의 시그널을 받지 않는다
 static pthread_mutex_t g_dcam_lock = PTHREAD_MUTEX_INITIALIZER;
 static DIR *g_dcam_dirs[DCAM_DIRS];
 static int g_dcam_dir_kind[DCAM_DIRS], g_dcam_dir_given[DCAM_DIRS];
@@ -202,9 +204,11 @@ static void dcam_paths_init(void) {
     if (y && y[0] == '/' && strlen(y) < sizeof(g_dcam_sys)) ddnatv_copy_cstr(g_dcam_sys, sizeof(g_dcam_sys), y);
 }
 
+// 처음 여는 도중에 시그널 처리기가 또 열어도 스스로 기다리지 않게 (signal-locks.c, U-27)
 static void dcam_paths(void) {
     static pthread_once_t once = PTHREAD_ONCE_INIT;
-    pthread_once(&once, dcam_paths_init);
+    static int ready;
+    psl_once(&once, &ready, dcam_paths_init);
 }
 
 // 가릴 진짜 V4L2 자리 (#420 T2): 장치 폴더의 video*(가짜 장치 밖)·v4l, sys 폴더 전부
@@ -254,12 +258,12 @@ static int ddnatv_camera_open(const char *path, int flags) {
         errno = e;
         return -1;
     }
-    pthread_mutex_lock(&g_dcam_lock);
+    psl_lock(&g_dcam_lock);
     struct dcam *c = NULL;
     for (int i = 0; i < DCAM_MAX && !c; i++)
         if (!g_dcam[i].used) c = &g_dcam[i];
     if (!c) {
-        pthread_mutex_unlock(&g_dcam_lock);
+        psl_unlock(&g_dcam_lock);
         dcam_close_fd(fd);
         dcam_close_fd(efd);
         dcam_close_fd(sock);
@@ -278,7 +282,7 @@ static int ddnatv_camera_open(const char *path, int flags) {
     // 버퍼 하나를 쪽(16 KB 쪽 커널 포함)에 맞춘다: 프로그램이 m.offset 으로 mmap 한다
     c->bufsize = (c->size + 0xffffu) & ~0xffffu;
     __atomic_add_fetch(&g_dcam_count, 1, __ATOMIC_RELEASE);
-    pthread_mutex_unlock(&g_dcam_lock);
+    psl_unlock(&g_dcam_lock);
     return fd;
 }
 
@@ -322,17 +326,17 @@ static void *dcam_run(void *arg) {
             break;
         }
         if (head.width != c->w || head.height != c->h || head.size != c->size) break;
-        pthread_mutex_lock(&g_dcam_lock);
+        psl_lock(&g_dcam_lock);
         int idx = dcam_take_queued(c);
-        pthread_mutex_unlock(&g_dcam_lock);
+        psl_unlock(&g_dcam_lock);
         // 넣어 둔 버퍼가 없으면(프로그램이 늦음) 이 프레임은 버린다
         if (idx < 0 && !scratch) scratch = malloc(c->size);
         uint8_t *dst = idx >= 0 ? c->map + (size_t)idx * c->bufsize : scratch;
         int ok = dst && dcam_recv_all(c->sock, dst, c->size);
-        pthread_mutex_lock(&g_dcam_lock);
+        psl_lock(&g_dcam_lock);
         if (ok && idx >= 0) dcam_finish(c, idx);
         else if (idx >= 0 && c->state[idx] == DCAM_FILLING) c->state[idx] = DCAM_QUEUED;
-        pthread_mutex_unlock(&g_dcam_lock);
+        psl_unlock(&g_dcam_lock);
         if (!ok) break;
         frames++;
     }
@@ -340,11 +344,11 @@ static void *dcam_run(void *arg) {
     if (!ended) {
         // 앱이 사라졌다(Pocketop 이 다시 뜸 등): 기다리는 쪽을 깨워 DQBUF 가 EIO 를 받게 한다
         dcam_log("앱과의 연결이 끊김 (%u 프레임 뒤): DQBUF 는 EIO", frames);
-        pthread_mutex_lock(&g_dcam_lock);
+        psl_lock(&g_dcam_lock);
         c->broken = 1;
         uint64_t one = 1;
         syscall(SYS_write, c->efd, &one, sizeof(one));
-        pthread_mutex_unlock(&g_dcam_lock);
+        psl_unlock(&g_dcam_lock);
     } else {
         dcam_log("끔 (%u 프레임)", frames);
     }
@@ -366,44 +370,44 @@ static void dcam_reset_buffers(struct dcam *c) {
 
 // STREAMOFF: 앱에 끄기를 보내고 스트림 끝까지 받는다. 자물쇠 밖에서 부른다: 스레드가 자물쇠를 잡는다
 static void dcam_stream_off(struct dcam *c, int closing) {
-    pthread_mutex_lock(&g_dcam_lock);
+    psl_lock(&g_dcam_lock);
     int had = c->thread_on;
     pthread_t th = c->thread;
     c->thread_on = 0;
-    pthread_mutex_unlock(&g_dcam_lock);
+    psl_unlock(&g_dcam_lock);
     if (had) {
         // 닫을 때는 연결째 끊는다 (앱이 카메라를 끈다). 아니면 "off" 를 보내고 끝 머리를 기다린다
         if (closing || !dcam_send_all(c->sock, "off\n", 4)) shutdown(c->sock, SHUT_RDWR);
         pthread_join(th, NULL);
     }
-    pthread_mutex_lock(&g_dcam_lock);
+    psl_lock(&g_dcam_lock);
     c->streaming = 0;
     dcam_reset_buffers(c);
-    pthread_mutex_unlock(&g_dcam_lock);
+    psl_unlock(&g_dcam_lock);
 }
 
 // 훅의 close 래퍼가 진짜 close 전에 부른다
 static void ddnatv_camera_closed(int fd) {
     if (fd < 0 || __atomic_load_n(&g_dcam_count, __ATOMIC_ACQUIRE) == 0) return;
-    pthread_mutex_lock(&g_dcam_lock);
+    psl_lock(&g_dcam_lock);
     struct dcam *c = dcam_find(fd);
     // STREAMON 의 앱 왕복 중이면 연결을 끊어 왕복을 끝내고 기다린다 (그 스레드가 아직 c 를 쓴다)
     if (c && c->starting) shutdown(c->sock, SHUT_RDWR);
     while (c && c->starting) {
-        pthread_mutex_unlock(&g_dcam_lock);
+        psl_unlock(&g_dcam_lock);
         usleep(1000);
-        pthread_mutex_lock(&g_dcam_lock);
+        psl_lock(&g_dcam_lock);
     }
-    pthread_mutex_unlock(&g_dcam_lock);
+    psl_unlock(&g_dcam_lock);
     if (!c) return;
     dcam_stream_off(c, 1);
-    pthread_mutex_lock(&g_dcam_lock);
+    psl_lock(&g_dcam_lock);
     if (c->map) munmap(c->map, c->maplen);
     dcam_close_fd(c->efd);
     dcam_close_fd(c->sock);
     memset(c, 0, sizeof(*c));
     __atomic_sub_fetch(&g_dcam_count, 1, __ATOMIC_RELEASE);
-    pthread_mutex_unlock(&g_dcam_lock);
+    psl_unlock(&g_dcam_lock);
 }
 
 // STREAMON: 앱에 켜기를 묻는다. 왕복(앱이 카메라를 켜는 동안, 길면 몇 초)은 자물쇠 밖에서 한다: 다른 장치·다른 스레드의 ioctl·poll 이
@@ -411,7 +415,7 @@ static void ddnatv_camera_closed(int fd) {
 static int dcam_stream_on(struct dcam *c) {
     char line[32];
     int ok = dcam_send_all(c->sock, "on\n", 3) && dcam_recv_line(c->sock, line, sizeof(line));
-    pthread_mutex_lock(&g_dcam_lock);
+    psl_lock(&g_dcam_lock);
     int r = 0;
     if (!ok) {
         c->broken = 1;
@@ -437,7 +441,7 @@ static int dcam_stream_on(struct dcam *c) {
         }
     }
     c->starting = 0;
-    pthread_mutex_unlock(&g_dcam_lock);
+    psl_unlock(&g_dcam_lock);
     if (r == 0) dcam_log("켬 %ux%u", c->w, c->h);
     return r;
 }
@@ -624,14 +628,14 @@ static int dcam_ioctl_locked(struct dcam *c, unsigned long req, void *arg, int *
 // 가짜 장치의 ioctl 이면 1 을 돌려주고 *rc 에 답
 static int dcam_ioctl(int fd, unsigned long req, void *arg, int *rc) {
     if (__atomic_load_n(&g_dcam_count, __ATOMIC_ACQUIRE) == 0) return 0;
-    pthread_mutex_lock(&g_dcam_lock);
+    psl_lock(&g_dcam_lock);
     struct dcam *c = dcam_find(fd);
     if (!c) {
-        pthread_mutex_unlock(&g_dcam_lock);
+        psl_unlock(&g_dcam_lock);
         return 0;
     }
     if (!arg) {
-        pthread_mutex_unlock(&g_dcam_lock);
+        psl_unlock(&g_dcam_lock);
         errno = EFAULT;
         *rc = -1;
         return 1;
@@ -639,11 +643,11 @@ static int dcam_ioctl(int fd, unsigned long req, void *arg, int *rc) {
     for (;;) {
         // 다른 스레드가 이 장치의 STREAMON 왕복 중이면 끝나기를 기다린다 (그동안 장치 상태가 반쯤이다)
         while (c->starting) {
-            pthread_mutex_unlock(&g_dcam_lock);
+            psl_unlock(&g_dcam_lock);
             usleep(1000);
-            pthread_mutex_lock(&g_dcam_lock);
+            psl_lock(&g_dcam_lock);
             if (dcam_find(fd) != c) {
-                pthread_mutex_unlock(&g_dcam_lock);
+                psl_unlock(&g_dcam_lock);
                 errno = EBADF;
                 *rc = -1;
                 return 1;
@@ -652,7 +656,7 @@ static int dcam_ioctl(int fd, unsigned long req, void *arg, int *rc) {
         int off = 0, on = 0;
         int r = dcam_ioctl_locked(c, req, arg, &off, &on);
         if (on) {
-            pthread_mutex_unlock(&g_dcam_lock);
+            psl_unlock(&g_dcam_lock);
             r = dcam_stream_on(c);
             if (r < 0) {
                 errno = -r;
@@ -663,7 +667,7 @@ static int dcam_ioctl(int fd, unsigned long req, void *arg, int *rc) {
             return 1;
         }
         if (off) {
-            pthread_mutex_unlock(&g_dcam_lock);
+            psl_unlock(&g_dcam_lock);
             dcam_stream_off(c, 0);
             *rc = 0;
             return 1;
@@ -671,19 +675,19 @@ static int dcam_ioctl(int fd, unsigned long req, void *arg, int *rc) {
         // 막는 fd 의 DQBUF: 프레임(또는 끊김)이 올 때까지 기다린다
         if (r == -EAGAIN && req == VIDIOC_DQBUF && !c->nonblock) {
             int efd = c->efd;
-            pthread_mutex_unlock(&g_dcam_lock);
+            psl_unlock(&g_dcam_lock);
             struct pollfd p = { .fd = efd, .events = POLLIN };
             dcam_real_poll()(&p, 1, 1000);
-            pthread_mutex_lock(&g_dcam_lock);
+            psl_lock(&g_dcam_lock);
             if (dcam_find(fd) != c) {
-                pthread_mutex_unlock(&g_dcam_lock);
+                psl_unlock(&g_dcam_lock);
                 errno = EBADF;
                 *rc = -1;
                 return 1;
             }
             continue;
         }
-        pthread_mutex_unlock(&g_dcam_lock);
+        psl_unlock(&g_dcam_lock);
         if (r < 0) {
             errno = -r;
             *rc = -1;
@@ -720,7 +724,7 @@ int poll(struct pollfd *fds, nfds_t n, int timeout) {
     if (__atomic_load_n(&g_dcam_count, __ATOMIC_ACQUIRE) == 0 || !fds || n == 0) return real(fds, n, timeout);
     struct pollfd local[16], *p = NULL;
     int ours = 0, idle = 0;
-    pthread_mutex_lock(&g_dcam_lock);
+    psl_lock(&g_dcam_lock);
     for (nfds_t i = 0; i < n; i++) {
         struct dcam *c = dcam_find(fds[i].fd);
         if (!c) continue;
@@ -734,7 +738,7 @@ int poll(struct pollfd *fds, nfds_t n, int timeout) {
         if (c->streaming) p[i].fd = c->efd, p[i].events = POLLIN;
         else p[i].fd = -1, idle = 1;
     }
-    pthread_mutex_unlock(&g_dcam_lock);
+    psl_unlock(&g_dcam_lock);
     if (!ours) {
         if (p && p != local) free(p);
         return real(fds, n, timeout);
@@ -742,7 +746,7 @@ int poll(struct pollfd *fds, nfds_t n, int timeout) {
     int r = real(p, n, idle ? 0 : timeout);
     if (r >= 0) {
         r = 0;
-        pthread_mutex_lock(&g_dcam_lock);
+        psl_lock(&g_dcam_lock);
         for (nfds_t i = 0; i < n; i++) {
             if (p[i].fd != fds[i].fd) {
                 struct dcam *c = dcam_find(fds[i].fd);
@@ -757,7 +761,7 @@ int poll(struct pollfd *fds, nfds_t n, int timeout) {
             }
             if (fds[i].revents) r++;
         }
-        pthread_mutex_unlock(&g_dcam_lock);
+        psl_unlock(&g_dcam_lock);
     }
     if (p != local) free(p);
     return r;
@@ -791,7 +795,7 @@ static DIR *ddnatv_camera_dir_fallback(const char *name, DIR *(*open_dir)(const 
 static void ddnatv_camera_dir_opened(const char *name, DIR *d) {
     int kind = dcam_dir_kind_of(name);
     if (!d || !kind) return;
-    pthread_mutex_lock(&g_dcam_lock);
+    psl_lock(&g_dcam_lock);
     for (int i = 0; i < DCAM_DIRS; i++) {
         if (!g_dcam_dirs[i]) {
             g_dcam_dirs[i] = d;
@@ -801,7 +805,7 @@ static void ddnatv_camera_dir_opened(const char *name, DIR *d) {
             break;
         }
     }
-    pthread_mutex_unlock(&g_dcam_lock);
+    psl_unlock(&g_dcam_lock);
 }
 
 // 기억한 DIR 이면 그 종류, 아니면 0. at_end 면 video0 을 끼워 넣을 차례인지(*give). forget 이면 잊는다
@@ -809,7 +813,7 @@ static int dcam_dir_lookup(DIR *d, int at_end, int forget, int *give) {
     if (give) *give = 0;
     if (__atomic_load_n(&g_dcam_ndirs, __ATOMIC_ACQUIRE) == 0) return 0;
     int kind = 0;
-    pthread_mutex_lock(&g_dcam_lock);
+    psl_lock(&g_dcam_lock);
     for (int i = 0; i < DCAM_DIRS; i++) {
         if (g_dcam_dirs[i] != d) continue;
         kind = g_dcam_dir_kind[i];
@@ -822,7 +826,7 @@ static int dcam_dir_lookup(DIR *d, int at_end, int forget, int *give) {
         }
         break;
     }
-    pthread_mutex_unlock(&g_dcam_lock);
+    psl_unlock(&g_dcam_lock);
     return kind;
 }
 
@@ -900,9 +904,9 @@ static int ddnatv_camera_stat(const char *path, struct stat *st) {
 // dcam_register_fork 는 카메라를 열 때 등록된다: 여기서 잠그면 그 순간 다른 스레드가 fork 한 자식의 첫 fstat 이 영영 멈춘다
 static int ddnatv_camera_fstat(int fd, struct stat *st) {
     if (fd < 0 || !st || __atomic_load_n(&g_dcam_count, __ATOMIC_ACQUIRE) == 0) return -2;
-    pthread_mutex_lock(&g_dcam_lock);
+    psl_lock(&g_dcam_lock);
     struct dcam *c = dcam_find(fd);
-    pthread_mutex_unlock(&g_dcam_lock);
+    psl_unlock(&g_dcam_lock);
     if (!c) return -2;
     dcam_fill_stat(st);
     return 0;
