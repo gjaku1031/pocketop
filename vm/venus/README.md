@@ -1,6 +1,6 @@
 # Venus: 게스트의 Vulkan 을 앱에서 실행하기
 
-게스트의 Mesa Venus 드라이버가 낸 Vulkan 을, 공유 창과 vsock 하나로 앱 안의 virglrenderer 가 받아 폰의 드라이버로 돌린다. virtio-gpu 장치는 쓰지 않는다. 통로의 약속은 [PROTOCOL.md](PROTOCOL.md).
+게스트의 Mesa Venus 드라이버(상류의 안정판에 고침 셋: 창을 닫을 때의 둘, 창 밖의 메모리 하나)가 낸 Vulkan 을, 공유 창과 vsock 하나로 앱 안의 virglrenderer 가 받아 폰의 드라이버로 돌린다. virtio-gpu 장치는 쓰지 않는다. 통로의 약속은 [PROTOCOL.md](PROTOCOL.md).
 
 | 자리 | 무엇 |
 |---|---|
@@ -8,7 +8,7 @@
 | `include/pocketop_venus_proto.h` | 창과 소켓의 형식 (커널 모듈과 앱이 같이 씀) |
 | `host/` | 앱 쪽 라이브러리. `venus-host.c` 와 `fake-screen.c` 는 앱과 화면을 흉내 내는 시험 프로그램 |
 | `../module/` | 6.12 용 DRM 모듈. Mesa 에는 virtio-gpu 의 렌더 노드로 보인다. `gpu.c` = 렌더 노드와 이음, `display.c` = 모니터 하나(KMS) |
-| `patches/` | virglrenderer 와 Mesa 를 고친 것. 판과 해시는 `SOURCE` |
+| `patches/` | 고친 것. `virglrenderer-*` 는 앱의 렌더러, `mesa-*` 는 게스트의 드라이버에 얹는다. 판과 해시는 `SOURCE` |
 | `test/` | 시험 프로그램과 게스트에서 도는 단계 |
 
 ## 짓기와 시험
@@ -83,6 +83,7 @@ KWin 은 울타리가 끝난 뒤에 커밋하므로 KWin 이나 GPU 가 늦은 �
 - **앱의 메모리를 GPU 에 들인다**: 삼성의 하이퍼바이저 드라이버는 GPU 가 준 버퍼를 VM 에 붙이지 못한다. 그래서 방향을 뒤집어, VM 과 나눠 쓰는 앱의 메모리(창)를 `VK_EXT_external_memory_host` 로 드라이버에 준다. 자리는 게스트가 정한다. Mesa 는 기능 묶음의 `use_guest_vram` 만으로 그렇게 한다.
 - **창에서 온 명령은 베낀 뒤 해석한다**: 게스트는 검사가 끝난 값을 바꿀 수 있다.
 - **Mesa 를 따로 싣는다**: 우분투 26.04 의 26.2.4 는 큰 명령에서 스스로를 기다리며 멈춘다. 상류가 26.2.6 에서 고쳤다. 우분투의 판이 올라오면 `gl-ubuntu` 단계의 `validate` 가 PASS 로 바뀌고, 그때 우리 것을 뺀다.
+- **창을 닫아도 죽지 않게 한다(Mesa 패치 0001, 0002)**: Venus 는 그림 내기를 스레드로 미루고, zink 은 창을 주소로 기억한다. 그래서 창을 닫거나 숨긴 Qt 프로그램이 없어진 표면에 그림을 내다 컴포지터에게 끊겼다 ([F-202](../../docs/FINDINGS.md#f-202)). 시험은 `test-qemu.sh close`.
 - **놓친 깨우기(패치 0003)**: 상류의 Mesa 와 virglrenderer 는 알림을 서로 한 번씩 건너뛰어 프로그램이 영원히 멈출 수 있다. QEMU 에서 프로그램 50~60번에 한 번이었다.
 - **잃은 렌더러는 오류로 알린다**: Mesa 는 오류로 끝난 울타리도 성공으로 받는다. 그대로 두면 틀린 그림이 나온다. 모듈이 잃은 컨텍스트의 기다림을 `-EIO` 로 돌려준다.
 - **`-z nodelete`**: 드라이버가 내려간 뒤 스레드가 끝나면 사라진 코드의 소멸자가 불린다.

@@ -722,6 +722,19 @@
 - 서버에서 잰 것 (QEMU, lavapipe, 공유 창 192MB): 4K 그림 8장에 공유 창은 0KB, 창 밖은 253MB 늘었다. 한 프로그램이 둘을 다 채운 뒤에 뜬 컴포지터가 120장을 모두 맞게 냈다. 프로그램 하나의 고정 몫은 공유 창 9~10MB 이고 8MB 가 Mesa 의 명령 자리다.
 - 시험: `vm/venus/test-qemu.sh crowd`.
 
+<a id="f-202"></a>
+### F-202. 가상 머신에서 창을 닫거나 숨기면 Qt 프로그램이 통째로 죽는다: 드라이버가 없어진 창에 그림을 낸다
+- 증상: 화면 공유를 고르는 순간 고르는 창이 죽고 공유가 되지 않는다 (12-31 S26, 여섯 번에 네 번). 그 창만의 일이 아니다. 그림이 움직이는 QtQuick 창을 닫거나 숨기는 프로그램이면 같다. 끊긴 프로그램에는 `The Wayland connection experienced a fatal error` 가 남고, 앞줄은 `invalid object`, `invalid method 1`, `xdg_surface must not have a buffer at creation` 처럼 때마다 다르다.
+- 원인은 둘이고 따로 난다. OpenGL 창은 zink 이 Vulkan 으로 바꾸고 게스트의 Venus 드라이버가 컴포지터에 낸다.
+  - Venus 는 Mesa 26.0 부터 그림 내기를 스레드로 미룬다. 스레드는 GPU 가 다 그리기를 기다렸다가 낸다. 그사이 Qt 가 창을 없애거나 숨기면 뒤늦은 그림이 규약을 어겨 KWin 이 연결을 끊는다.
+  - zink 은 창을 `wl_surface` 의 메모리 주소로 기억하고, 닫은 뒤에도 한동안 쥐고 있다. 새 창이 같은 주소를 받으면 그 그림을 없어진 옛 표면에 낸다 (상류에 열려 있는 [mesa#17092](https://gitlab.freedesktop.org/mesa/mesa/-/issues/17092)).
+- 대처: 게스트의 Venus 에 패치 둘 (`vm/venus/patches/mesa-0001`, `mesa-0002`, 걷는 조건은 [UPSTREAM](UPSTREAM.md) 의 U-30, U-31). zink 이 낸 Wayland 창은 미루지 않고, 표면이 바뀌었으면 스왑체인을 새로 만들게 한다. Vulkan 을 바로 쓰는 프로그램은 그대로 미룬다.
+- **안 되는 다른 길**: `ZINK_DEBUG=flushsync`. zink 의 스레드만 끄고 Venus 의 것은 남는다 (S26 열 번에 아홉 번 죽음). `VN_PERF=no_async_present` 는 첫째만 막는다 (S26 공유 열 번에 0번 죽음). 같은 창을 닫았다 다시 열면 그래도 죽는다.
+- 서버에서 본 것 (컨테이너, weston, 진짜 Qt 6.10.2 와 zink 26.2.4, GPU 는 lavapipe, 한 가지에 150번): 고치기 전에는 숨기기, 팝업 숨기기, 닫았다 열기, 새로 만들기가 모두 20번 안에 죽는다. 환경 값만 주면 닫았다 열기가 죽는다. 고친 뒤에는 넷 다 끝까지 간다.
+- 닿지 않는 것: flatpak 과 snap 은 제 Mesa 를 들고 온다. 그 안의 zink 프로그램은 그대로다.
+- 둘째 원인은 Venus 가 없어도 난다: 서버에서 zink 을 lavapipe 에 바로 이어도 닫았다 다시 연 창이 죽는다. 지금 판의 데스크탑도 zink 를 쓰지만 폰에서 보지 않았다.
+- 시험: `vm/venus/test-qemu.sh close`. 창 200개를 닫고, 그 절반은 앞 창과 같은 주소로 만든다. 고치지 않은 우분투의 드라이버가 끊기는 것까지 본다.
+
 <a id="f-196"></a>
 ### F-196. 데스크탑이 켜진 직후 작업 표시줄의 소리 아이콘이 음소거로 보인다: KDE 가 아직 소리 서버의 답을 읽지 않았다
 - 증상: 출력은 `pocketop`, 음소거 아님, 100% 인데 아이콘에는 빨간 줄이 있다. 손대지 않아도 몇 초 뒤 소리 남으로 바뀐다. 두 판이 같다.

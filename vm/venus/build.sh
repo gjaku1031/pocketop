@@ -162,6 +162,7 @@ tests() {
     "${c[@]}" "$here/test/vktest.c" -o "$out/vktest" -lvulkan
     "${c[@]}" "$here/test/kmstest.c" -o "$out/kmstest" -ldrm
     "${c[@]}" -DWITH_GL "$here/test/kmstest.c" "$here/test/gl-paint.c" -o "$out/kmstest-gl" -ldrm -lgbm -lEGL -lGLESv2
+    "${c[@]}" "$here/test/wl-close.c" -o "$out/wl-close" -lwayland-client -lwayland-egl -lEGL -lGLESv2
 }
 
 # 모듈, 우분투의 Vulkan 로더와 Venus 드라이버, 상류의 드라이버, 시험 프로그램
