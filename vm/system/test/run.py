@@ -496,7 +496,8 @@ def broken_file(d):
     받는 동안의 걸음은 system 이어야 한다. 네트워크가 없으면 포기하지 않고 기다린다"""
     vm = boot("broken-file", d)
     vm.wait(BEGUN, 900)
-    vm.sh("cd /var/lib/pocketop; rm system given-system; : > doing-system; f=$(dpkg -L iproute2 | grep -m1 bin/bridge); : > $f; echo $f > /root/broken; sync")
+    # 뼈대를 다 깔기 전에는 우분투를 다 풀었다는 표시(.pocketop/base)가 늘 남아 있다
+    vm.sh("mkdir -p /.pocketop; : > /.pocketop/base; cd /var/lib/pocketop; rm system given-system; : > doing-system; f=$(dpkg -L iproute2 | grep -m1 bin/bridge); : > $f; echo $f > /root/broken; sync")
     vm.cut()
     net.faults = {".deb": 404}
     vm = boot("broken-file", d)
