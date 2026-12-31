@@ -18,6 +18,8 @@ final class FakeMachine implements GuestLine.Machine, AutoCloseable {
     private java.util.function.Consumer<VmClient.Ubuntu> ubuntu;
     /** 켜면 먼저 initrd 가 답한다. 디스크의 우분투는 {@link #turn} 으로 */
     volatile boolean slow;
+    /** 켜라는 말이 닿기 바로 전에 일어나는 일 */
+    volatile Runnable turningOn = () -> { };
 
     FakeMachine(VmClient.State now) throws IOException { this.now = now; }
 
@@ -45,8 +47,12 @@ final class FakeMachine implements GuestLine.Machine, AutoCloseable {
 
     @Override public void turnOn() throws IOException {
         starts.incrementAndGet();
+        turningOn.run();
         if (broken != null) throw broken;
-        if (slow) turnInitrd(); else turn(VmClient.State.UP);
+        synchronized (this) {
+            // 진짜처럼 켜져 있으면 아무 일도 없다. 다 살핀 것을 살피는 중으로 되돌리지 않는다
+            if (now != VmClient.State.UP) turn(VmClient.State.UP, !slow);
+        }
     }
 
     @Override public RelayLink dial(int port) throws IOException { return guest.dial(port); }

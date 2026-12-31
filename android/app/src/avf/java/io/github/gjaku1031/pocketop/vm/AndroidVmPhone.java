@@ -89,6 +89,7 @@ final class AndroidVmPhone implements VmPhone {
      */
     @Override public int appLimitMb() { return Api.android17() && limited ? SwapPlan.APP_MB : Integer.MAX_VALUE; }
 
+    @SuppressLint("WrongConstant")   // MEMORY_LIMITER 는 짓는 SDK 에 아직 없는 값이다
     private static boolean wasLimited(Context app) {
         if (!Api.android17()) return false;
         try {
