@@ -319,10 +319,11 @@ public final class AvfSetup extends NoSetup {
         if (stopped) users(GuestUsers::resume);
         if (finishedOk) users(GuestUsers::installed);
         Supplier<String> why = error;
+        if (cancelled) error = null;   // 사람이 멈춘 것은 안 된 것이 아니다: 화면은 이어서 하기만 보인다
         step = () -> "";
         done = total = 0;
         active = false;
-        if (why != null) work.fail(Job.BASE.title(), why.get());
+        if (error != null) work.fail(Job.BASE.title(), why.get());
         work.free();
         mine.end(why, List.of());   // 자리를 비운 뒤에: 기다리던 명령이 다음 일을 바로 할 수 있게
         changed();

@@ -180,9 +180,11 @@ class AvfSetupTest {
             assertFalse(setup.replaceStoppable());
             throw w.stop(DOWNLOADING);
         };
-        setup.begin(Job.BASE, true);
+        GuestRun run = setup.begin(Job.BASE, true);
         go();
-        assertEquals("멈춤", setup.error());
+        assertEquals("멈춤", run.failure().get());
+        assertNull(setup.error(), "사람이 멈춘 것을 실패라고 하지 않는다");
+        assertNull(work.failed());
         assertTrue(disks.setup().paused());
         assertFalse(setup.cancelReplace());
     }
