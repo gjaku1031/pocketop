@@ -6,6 +6,7 @@
 #   vm/venus/build.sh linux       이 기계에서 시험할 렌더러와 앱을 흉내 내는 프로그램 → out/linux/
 #   vm/venus/build.sh mesa        게스트의 드라이버 → out/mesa/
 #   vm/venus/build.sh tests       게스트에서 돌 시험 프로그램 → out/tests/
+#   vm/venus/build.sh asan        메모리 잘못을 잡는 렌더러와 나쁜 프로그램 시험 → out/asan/ (test-host.sh 가 돌린다)
 #   vm/venus/build.sh initrd      디스크 없이 GPU 만 시험하는 initrd → out/test-initrd (vm/module/build.sh 가 먼저)
 #   vm/venus/build.sh fetch       상류를 받아 해시만 본다
 set -euo pipefail
@@ -58,6 +59,24 @@ linux() {
         -o "$out/venus-host" -L"$out" -lpocketop_venus -lz -Wl,-rpath,'$ORIGIN' -Wl,--no-as-needed -lm
 }
 
+# 게스트가 보내는 것으로 렌더러의 메모리가 깨지는지 본다. 시험이 명령을 만드는 머리 파일은 Mesa 의 것이다
+asan() {
+    virgl
+    mesa_src
+    local b=$work/meson-virgl-asan out=$here/out/asan san=("-fsanitize=address,undefined" -fno-omit-frame-pointer)
+    # shift: 규약의 만들어진 코드가 1 << 31 을 쓴다. 뜻대로 된다
+    [ -f "$b/build.ninja" ] || meson setup "$b" "$src" --buildtype=debugoptimized -Db_ndebug=true -Db_sanitize=address,undefined \
+        -Db_lundef=false "-Dc_args=-Wno-maybe-uninitialized -fno-sanitize=shift" "${virgl_options[@]}" > "$b.log" || { tail -30 "$b.log"; exit 1; }
+    ninja -C "$b" -j"$jobs" --quiet src/libvirglrenderer.a src/mesa/libmesa.a
+    rm -rf "$out"; mkdir -p "$out"
+    # 검사 함수들은 실행 파일이 준다. 경고는 검사를 켜면 헛것이 섞이므로 linux() 에서만 오류로 본다
+    LINK_ARGS="-lm -ldl ${san[*]} -Wl,-z,undefs" "$here/host/link.sh" "$src" "$b" "$out" cc "${san[@]}" -Wno-error
+    # shellcheck disable=SC2016
+    cc -O1 -g -Wall -Wextra -Werror -std=gnu11 -D_GNU_SOURCE "${san[@]}" -I"$here/test/driver-shim" -isystem "$mesa/src/virtio/venus-protocol" \
+        -isystem "$mesa/include" -I"$here/include" "$here/test/bad-guest.c" -o "$out/bad-guest" -L"$out" -lpocketop_venus \
+        -Wl,-rpath,'$ORIGIN' -Wl,--no-as-needed -lm
+}
+
 # NDK 의 컴파일러는 x64 전용이라, 머리 파일·라이브러리만 꺼내 우분투의 clang 으로 짓는다 (tools/adb-build 와 같은 방식)
 android() {
     virgl
@@ -104,11 +123,17 @@ EOF
     echo "안드로이드용: $(stat -c %s "$lib") 바이트"
 }
 
-mesa() {
-    local src=$work/mesa-$MESA_VERSION b=$work/meson-mesa out=$here/out/mesa
+mesa_src() {
+    mesa=$work/mesa-$MESA_VERSION
     get "$MESA_SHA256" "$MESA_URL"
-    rm -rf "$out"; mkdir -p "$work" "$out"
-    [ -d "$src" ] || { rm -rf "$b"; tar -C "$work" -xf "$dl/${MESA_URL##*/}"; }
+    mkdir -p "$work"
+    [ -d "$mesa" ] || { rm -rf "$work/meson-mesa"; tar -C "$work" -xf "$dl/${MESA_URL##*/}"; }
+}
+
+mesa() {
+    mesa_src
+    local src=$mesa b=$work/meson-mesa out=$here/out/mesa
+    rm -rf "$out"; mkdir -p "$out"
     # x11: 없으면 Xwayland 위의 GL 이 죽는다. Zink 는 vkCreateXcbSurfaceKHR 가 있는지 보지 않고 부른다.
     [ -f "$b/build.ninja" ] || meson setup "$b" "$src" --prefix=/usr --libdir=lib/aarch64-linux-gnu --buildtype=release \
         -Dvulkan-drivers=virtio -Dgallium-drivers= -Dplatforms=wayland,x11 -Dxlib-lease=disabled -Dopengl=false -Dgles1=disabled -Dgles2=disabled \
@@ -150,8 +175,8 @@ initrd() {
 }
 
 case ${1:-all} in
-    all) linux; android; mesa; tests ;;
-    android|linux|mesa|tests|initrd|fetch) "$1" ;;
-    *) sed -n '2,11p' "$0"; exit 2 ;;
+    all) linux; android; mesa; tests; asan ;;
+    android|linux|mesa|tests|asan|initrd|fetch) "$1" ;;
+    *) sed -n '2,12p' "$0"; exit 2 ;;
 esac
 [ ! -d "$here/out" ] || (cd "$here/out" && find . -type f -printf '%P\n' | LC_ALL=C sort | xargs -r sha256sum)

@@ -413,7 +413,16 @@ static void pv_crtc_enable(struct drm_crtc *crtc, struct drm_atomic_state *state
 
 static void pv_crtc_disable(struct drm_crtc *crtc, struct drm_atomic_state *state)
 {
+	struct drm_pending_vblank_event *event = crtc->state->event;
+
 	drm_crtc_vblank_off(crtc);
+	/* 꺼지는 커밋에는 flush 도 vblank 도 없다. 여기서 끝내지 않으면 커널이 10초를 기다리다 포기한다. */
+	if (!event || crtc->state->active)
+		return;
+	crtc->state->event = NULL;
+	spin_lock_irq(&crtc->dev->event_lock);
+	drm_crtc_send_vblank_event(crtc, event);
+	spin_unlock_irq(&crtc->dev->event_lock);
 }
 
 static void pv_crtc_begin(struct drm_crtc *crtc, struct drm_atomic_state *state)

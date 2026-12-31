@@ -157,14 +157,20 @@ static const char *create_context(struct pv_host *host, const struct pv_req *req
 
 	if (!req->ctx_id || req->ctx_id >= PV_CTX_MAX || req->arg0 != PV_CAPSET_VENUS)
 		return "컨텍스트 번호가 틀림";
+	if (host->failed[req->ctx_id])
+		return "쓰고 있는 컨텍스트 번호";
 	old = atomic_load(&host->ctx[req->ctx_id]);
 	if (old) {
 		if (!old->closing || !atomic_load(&old->finished))
 			return "쓰고 있는 컨텍스트 번호";
 		pv_ctx_join(old);
 	}
-	return pv_ctx_start(host, req->ctx_id, (const char *)body, req->body_len) ?
-		       NULL : "스레드를 만들지 못함";
+	/* 프로그램 하나를 못 띄웠다고 다른 프로그램의 화면까지 끄지 않는다 */
+	if (!pv_ctx_start(host, req->ctx_id, (const char *)body, req->body_len)) {
+		host->failed[req->ctx_id] = true;
+		pv_ctx_never_started(host, req->ctx_id);
+	}
+	return NULL;
 }
 
 static const char *flip(struct pv_host *host, const struct pv_req *req, const uint8_t *body)
@@ -208,31 +214,36 @@ static const char *handle_request(struct pv_host *host, const struct pv_req *req
 		return flip(host, req, body);
 	}
 
-	if (req->ctx_id && req->ctx_id < PV_CTX_MAX)
+	if (req->ctx_id && req->ctx_id < PV_CTX_MAX) {
+		if (host->failed[req->ctx_id]) {
+			if (req->type == PV_REQ_CTX_DESTROY) {
+				host->failed[req->ctx_id] = false;
+				pv_ctx_destroyed(host, req->ctx_id);
+			}
+			return NULL;
+		}
 		ctx = atomic_load(&host->ctx[req->ctx_id]);
+	}
 	if (!ctx || ctx->closing)
 		return "없는 컨텍스트";
 
 	switch (req->type) {
 	case PV_REQ_CTX_DESTROY:
-		job = pv_job_new(PV_JOB_DESTROY, 0);
-		if (!job)
-			return "메모리가 모자람";
-		ctx->closing = true;
-		break;
+		pv_ctx_close(ctx);
+		return NULL;
 	case PV_REQ_RES_ATTACH:
 		if (!req->res_id || req->res_id >= PV_RES_MAX || !host->res[req->res_id])
 			return "없는 자원을 붙임";
 		job = pv_job_new(PV_JOB_ATTACH, 0);
 		if (!job)
-			return "메모리가 모자람";
+			break;
 		job->res = host->res[req->res_id];
 		pv_res_ref(job->res);
 		break;
 	case PV_REQ_RES_DETACH:
 		job = pv_job_new(PV_JOB_DETACH, 0);
 		if (!job)
-			return "메모리가 모자람";
+			break;
 		job->res_id = req->res_id;
 		break;
 	case PV_REQ_SUBMIT:
@@ -240,7 +251,7 @@ static const char *handle_request(struct pv_host *host, const struct pv_req *req
 			return "타임라인 번호가 틀림";
 		job = pv_job_new(PV_JOB_SUBMIT, req->body_len);
 		if (!job)
-			return "메모리가 모자람";
+			break;
 		memcpy(job->cmd, body, req->body_len);
 		job->has_fence = req->flags & PV_REQ_F_FENCE;
 		job->fence = req->arg0;
@@ -251,7 +262,10 @@ static const char *handle_request(struct pv_host *host, const struct pv_req *req
 	default:
 		return "모르는 요청";
 	}
-	pv_ctx_push(ctx, job);
+	if (job)
+		pv_ctx_push(ctx, job);
+	else
+		pv_ctx_kill(ctx, "메모리가 모자람");
 	return NULL;
 }
 
@@ -302,6 +316,31 @@ static uint32_t load_tail(struct pv_host *host)
 	return __atomic_load_n(&host->ctrl->req_tail, __ATOMIC_ACQUIRE);
 }
 
+/* 없애기가 오래 걸리는 컨텍스트를 깨우고, 그래도 안 끝나면 드러낸다 */
+static void watch_closing(struct pv_host *host)
+{
+	const uint64_t now = pv_now_ns();
+	uint32_t left = 0, stuck = 0;
+
+	for (uint32_t i = 1; i < PV_CTX_MAX && left < host->closing; i++) {
+		struct pv_ctx *ctx = atomic_load(&host->ctx[i]);
+
+		if (!ctx || !ctx->closing || atomic_load(&ctx->finished))
+			continue;
+		left++;
+		if (now - ctx->closing_ns >= PV_ABORT_AFTER_NS)
+			pv_ctx_abandon(ctx);
+		if (now - ctx->closing_ns < PV_STUCK_AFTER_NS)
+			continue;
+		stuck++;
+		if (!ctx->reported)
+			pv_log(host, "컨텍스트 %u (%s) 를 2초가 넘도록 없애지 못함: 걸어 둔 GPU 일이 끝나지 않는다", i, ctx->name);
+		ctx->reported = true;
+	}
+	host->closing = left;
+	atomic_store(&host->stuck_ctx, stuck);
+}
+
 /* 새 요청이 올 때까지 잔다. 끊겼으면 까닭을 돌려준다. */
 static const char *sleep_until_kicked(struct pv_host *host)
 {
@@ -311,6 +350,8 @@ static const char *sleep_until_kicked(struct pv_host *host)
 	};
 	uint8_t buf[64];
 
+	if (host->closing)
+		watch_closing(host);
 	__atomic_store_n(&host->ctrl->host_waiting, 1, __ATOMIC_RELAXED);
 	__atomic_thread_fence(__ATOMIC_SEQ_CST);
 	if (load_tail(host) != host->req_head) {
@@ -318,7 +359,7 @@ static const char *sleep_until_kicked(struct pv_host *host)
 		return NULL;
 	}
 	atomic_fetch_add(&host->sleeps, 1);
-	if (poll(fds, 2, -1) < 0 && errno != EINTR)
+	if (poll(fds, 2, host->closing ? 500 : -1) < 0 && errno != EINTR)
 		return strerror(errno);
 	if (fds[0].revents) {
 		const ssize_t n = recv(host->fd, buf, sizeof(buf), MSG_DONTWAIT);
@@ -338,15 +379,11 @@ static void close_contexts(struct pv_host *host)
 	for (uint32_t i = 1; i < PV_CTX_MAX; i++) {
 		struct pv_ctx *ctx = atomic_load(&host->ctx[i]);
 
-		if (ctx && !ctx->closing) {
-			struct pv_job *job;
-
-			while (!(job = pv_job_new(PV_JOB_DESTROY, 0)))
-				usleep(1000);
-			ctx->closing = true;
-			pv_ctx_push(ctx, job);
-		}
+		if (ctx && !ctx->closing)
+			pv_ctx_close(ctx);
 	}
+	for (watch_closing(host); host->closing; watch_closing(host))
+		usleep(1000);
 	for (uint32_t i = 1; i < PV_CTX_MAX; i++)
 		if (atomic_load(&host->ctx[i]))
 			pv_ctx_join(atomic_load(&host->ctx[i]));
@@ -355,6 +392,15 @@ static void close_contexts(struct pv_host *host)
 			pv_res_unref(host->res[i]);
 		host->res[i] = NULL;
 	}
+}
+
+/* 앱이 stop 을 부를 때까지 기다린다. 그 앞에는 vsync, latched, released 가 언제든 온다 */
+static void wait_for_stop(struct pv_host *host)
+{
+	struct pollfd pfd = { .fd = host->stop_fd, .events = POLLIN };
+
+	while (!atomic_load(&host->stopping))
+		poll(&pfd, 1, -1);
 }
 
 static void *dispatch_thread(void *arg)
@@ -381,22 +427,34 @@ static void *dispatch_thread(void *arg)
 		}
 	}
 
+	/* 앱이 멈추는 중이면 소켓도 앱이 끊은 것이다 */
+	if (atomic_load(&host->stopping))
+		reason = NULL;
 	if (reason)
 		pv_log(host, "렌더러를 멈춤: %s", reason);
 	shutdown(host->fd, SHUT_RDWR);
+	/* 아래의 정리가 막혀도 앱은 알고 다시 띄워야 한다 */
+	if (reason && host->config.stopped)
+		host->config.stopped(host->config.user, reason);
 	if (host->display)
 		pv_display_stop(host->display);
 	close_contexts(host);
 	if (atomic_load(&host->live_res))
 		pv_log(host, "자원 %u개를 놓지 못함", atomic_load(&host->live_res));
 	free(body);
-	if (reason && host->config.stopped)
-		host->config.stopped(host->config.user, reason);
+	wait_for_stop(host);
+	if (host->display)
+		pv_display_destroy(host->display);
+	pthread_mutex_lock(&host->ended_mutex);
+	host->ended = true;
+	pthread_cond_signal(&host->ended_cond);
+	pthread_mutex_unlock(&host->ended_mutex);
 	return NULL;
 }
 
 /* ---- 시작과 끝 ---- */
 
+/* 안 되면 errno. 게스트가 늦는 것만 ETIMEDOUT 이다 */
 static bool wait_fd(int fd, short events)
 {
 	struct pollfd pfd = { .fd = fd, .events = events };
@@ -405,6 +463,8 @@ static bool wait_fd(int fd, short events)
 	do
 		ret = poll(&pfd, 1, HELLO_TIMEOUT_MS);
 	while (ret < 0 && errno == EINTR);
+	if (!ret)
+		errno = ETIMEDOUT;
 	return ret > 0;
 }
 
@@ -418,6 +478,8 @@ static bool transfer(int fd, void *buf, size_t len, bool out)
 		if (!wait_fd(fd, out ? POLLOUT : POLLIN))
 			return false;
 		n = out ? send(fd, at, len, MSG_DONTWAIT | MSG_NOSIGNAL) : recv(fd, at, len, MSG_DONTWAIT);
+		if (n == 0)
+			errno = ECONNREFUSED;
 		if (n == 0 || (n < 0 && errno != EAGAIN && errno != EINTR))
 			return false;
 		if (n > 0) {
@@ -428,7 +490,8 @@ static bool transfer(int fd, void *buf, size_t len, bool out)
 	return true;
 }
 
-static bool say_hello(struct pv_host *host)
+/* 0 이거나 errno */
+static int say_hello(struct pv_host *host)
 {
 	uint8_t capset[PV_CAPSET_MAX];
 	const size_t capset_size = vkr_get_capset(NULL, 0);
@@ -443,7 +506,7 @@ static bool say_hello(struct pv_host *host)
 	struct pv_hello_reply reply;
 
 	if (capset_size > sizeof(capset))
-		return false;
+		return ENOTSUP;
 	if (display) {
 		hello.width = display->width;
 		hello.height = display->height;
@@ -455,14 +518,30 @@ static bool say_hello(struct pv_host *host)
 	if (!transfer(host->fd, &hello, sizeof(hello), true) ||
 	    !transfer(host->fd, capset, capset_size, true) ||
 	    !transfer(host->fd, &reply, sizeof(reply), false)) {
-		pv_log(host, "게스트가 인사에 답하지 않음");
-		return false;
+		const int error = errno;
+
+		pv_log(host, "게스트가 인사에 답하지 않음: %s", error == ECONNREFUSED ? "이음을 끊음" : strerror(error));
+		return error;
 	}
 	if (reply.magic != PV_MAGIC || reply.version != PV_VERSION || reply.error) {
 		pv_log(host, "게스트가 거절함: 판 %u, 오류 %u", reply.version, reply.error);
-		return false;
+		return ECONNREFUSED;
 	}
-	return true;
+	return 0;
+}
+
+static void free_host(struct pv_host *host)
+{
+	atomic_store(&g_log_host, NULL);
+	if (host->fd >= 0)
+		close(host->fd);
+	if (host->stop_fd >= 0)
+		close(host->stop_fd);
+	pthread_mutex_destroy(&host->freed_mutex);
+	pthread_mutex_destroy(&host->frame_mutex);
+	pthread_mutex_destroy(&host->ended_mutex);
+	pthread_cond_destroy(&host->ended_cond);
+	free(host);
 }
 
 static bool init_renderer(void)
@@ -478,10 +557,13 @@ static bool init_renderer(void)
 
 struct pocketop_venus *pocketop_venus_start(const struct pocketop_venus_config *config)
 {
+	pthread_condattr_t monotonic;
 	struct pv_host *host;
+	int error = ENOTSUP;
 
 	if (atomic_flag_test_and_set(&g_running)) {
 		pv_log(NULL, "이미 도는 렌더러가 있음");
+		errno = EBUSY;
 		return NULL;
 	}
 	host = calloc(1, sizeof(*host));
@@ -494,6 +576,11 @@ struct pocketop_venus *pocketop_venus_start(const struct pocketop_venus_config *
 	host->slots = (struct pv_ctx_slot *)(host->win + PV_OFF_CTX);
 	pthread_mutex_init(&host->freed_mutex, NULL);
 	pthread_mutex_init(&host->frame_mutex, NULL);
+	pthread_mutex_init(&host->ended_mutex, NULL);
+	pthread_condattr_init(&monotonic);
+	pthread_condattr_setclock(&monotonic, CLOCK_MONOTONIC);
+	pthread_cond_init(&host->ended_cond, &monotonic);
+	pthread_condattr_destroy(&monotonic);
 	host->stop_fd = eventfd(0, EFD_CLOEXEC);
 	host->fd = fcntl(config->fd, F_DUPFD_CLOEXEC, 0);
 	atomic_store(&g_log_host, host);
@@ -516,7 +603,11 @@ struct pocketop_venus *pocketop_venus_start(const struct pocketop_venus_config *
 		goto err_host;
 	vkr_wait_scanouts = pv_display_wait_writable;
 	vkr_wait_scanouts_data = host->display;
-	if (!say_hello(host) || (host->display && !pv_display_start(host->display)))
+	error = say_hello(host);
+	if (error)
+		goto err_host;
+	error = EAGAIN;
+	if (host->display && !pv_display_start(host->display))
 		goto err_host;
 	host->config.display = NULL; /* 앱의 것은 이 함수가 돌아간 뒤 없어질 수 있다 */
 	if (pthread_create(&host->thread, NULL, dispatch_thread, host))
@@ -527,39 +618,50 @@ struct pocketop_venus *pocketop_venus_start(const struct pocketop_venus_config *
 err_host:
 	if (host->display)
 		pv_display_destroy(host->display);
-	atomic_store(&g_log_host, NULL);
-	if (host->fd >= 0)
-		close(host->fd);
-	if (host->stop_fd >= 0)
-		close(host->stop_fd);
-	pthread_mutex_destroy(&host->freed_mutex);
-	pthread_mutex_destroy(&host->frame_mutex);
-	free(host);
+	free_host(host);
 err_running:
 	atomic_flag_clear(&g_running);
+	errno = error;
 	return NULL;
 }
 
-void pocketop_venus_stop(struct pocketop_venus *venus)
+/* 배차 스레드가 모두 놓을 때까지 기다린다. 한도 안에 끝났으면 참 */
+static bool wait_ended(struct pv_host *host)
+{
+	const uint64_t until = pv_now_ns() + PV_STOP_LIMIT_NS;
+	const struct timespec at = { .tv_sec = (time_t)(until / 1000000000), .tv_nsec = (long)(until % 1000000000) };
+	int ret = 0;
+
+	pthread_mutex_lock(&host->ended_mutex);
+	while (!host->ended && ret != ETIMEDOUT)
+		ret = pthread_cond_timedwait(&host->ended_cond, &host->ended_mutex, &at);
+	const bool ended = host->ended;
+	pthread_mutex_unlock(&host->ended_mutex);
+	return ended;
+}
+
+bool pocketop_venus_stop(struct pocketop_venus *venus)
 {
 	struct pv_host *host = (struct pv_host *)venus;
 	const uint64_t one = 1;
 
 	if (!host)
-		return;
+		return true;
 	atomic_store(&host->stopping, true);
 	if (write(host->stop_fd, &one, sizeof(one)) < 0)
 		pv_log(host, "멈춤 알림 실패: %s", strerror(errno));
+	/* 배차 스레드가 이미 막혀 있어도 게스트는 끊긴 것을 바로 안다 */
+	shutdown(host->fd, SHUT_RDWR);
+	if (!wait_ended(host)) {
+		/* 스레드들이 아직 창과 host 를 쓴다. 그대로 두고, g_running 도 남겨 다시 시작하지 못하게 한다. */
+		pv_log(host, "3초 안에 멈추지 못함: 없애지 못한 컨텍스트 %u개, 이 프로세스를 끝내야 한다",
+		       atomic_load(&host->live_ctx));
+		return false;
+	}
 	pthread_join(host->thread, NULL);
-	if (host->display)
-		pv_display_destroy(host->display);
-	atomic_store(&g_log_host, NULL);
-	close(host->fd);
-	close(host->stop_fd);
-	pthread_mutex_destroy(&host->freed_mutex);
-	pthread_mutex_destroy(&host->frame_mutex);
-	free(host);
+	free_host(host);
 	atomic_flag_clear(&g_running);
+	return true;
 }
 
 void pocketop_venus_get_stats(struct pocketop_venus *venus, struct pocketop_venus_stats *stats)
@@ -576,6 +678,7 @@ void pocketop_venus_get_stats(struct pocketop_venus *venus, struct pocketop_venu
 		.wakes_sent = atomic_load(&host->wakes_sent),
 		.dead_contexts = atomic_load(&host->dead_contexts),
 		.contexts = atomic_load(&host->live_ctx),
+		.stuck_contexts = atomic_load(&host->stuck_ctx),
 		.resources = atomic_load(&host->live_res),
 		.resource_bytes = atomic_load(&host->resource_bytes),
 	};

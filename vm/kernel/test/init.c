@@ -2,7 +2,9 @@
  * 창 시험의 PID 1 (vm/kernel/test-qemu.sh). 커널에게 받은 창의 자리를 적고, 남은 메모리를 거의 다 써서
  * 할당기가 창의 페이지를 내줄 기회를 만든 뒤, 호스트와 창으로 한 번씩 주고받고 끈다.
  */
+#define _GNU_SOURCE
 #include <fcntl.h>
+#include <sched.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
@@ -26,7 +28,31 @@ static unsigned long long number(const char *path)
 	return v;
 }
 
-/* 남은 메모리에서 24MB 만 두고 모두 쓰고 되읽는다. 됐으면 0 */
+/* 커널이 메모리 부족을 부르기까지 남은 것과, CPU 마다의 묶음에 있어 거기에 들지 않는 빈 페이지 (KB) */
+static void room(void)
+{
+	char line[256];
+	long v, left = 0, held = 0;
+	FILE *f = fopen("/proc/zoneinfo", "r");
+
+	while (f && fgets(line, sizeof(line), f)) {
+		if (sscanf(line, " pages free %ld", &v) == 1)
+			left += v;
+		else if (sscanf(line, " min %ld", &v) == 1)
+			left -= v;
+		else if (sscanf(line, " count: %ld", &v) == 1)
+			held += v;
+	}
+	if (f)
+		fclose(f);
+	printf("T|room|%ld|%ld\n", left * 4, held * 4);
+}
+
+/*
+ * 남은 메모리에서 24MB 만 두고 모두 쓰고 되읽는다. 됐으면 0.
+ * CPU 하나에 묶고 쓴다: 옮겨 다니면 떠난 CPU 의 묶음에 빈 페이지가 수십 MB 까지 남는데, 커널은 그것을 거두지 않고
+ * 메모리 부족으로 멈춘다.
+ */
 static int hog(void)
 {
 	char line[128];
@@ -38,12 +64,18 @@ static int hog(void)
 			break;
 	if (kb < 65536)
 		return 1;
+	cpu_set_t one;
+	CPU_ZERO(&one);
+	CPU_SET(0, &one);
+	if (sched_setaffinity(0, sizeof(one), &one))
+		return 4;
 	uint64_t n = (kb - 24576) / 4 * 4096 / 8;
 	uint64_t *p = mmap(NULL, n * 8, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
 	if (p == MAP_FAILED)
 		return 2;
 	for (uint64_t i = 0; i < n; i += 8)
 		p[i] = i ^ 0x5AFE5AFE5AFE5AFEull;
+	room();
 	for (uint64_t i = 0; i < n; i += 8)
 		if (p[i] != (i ^ 0x5AFE5AFE5AFE5AFEull))
 			return 3;
