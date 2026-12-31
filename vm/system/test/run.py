@@ -763,8 +763,9 @@ def stage_desktop():
         code, out = vm.sh("time systemctl stop pocketop-desktop.service")
         check("desktop/stop", code == 0 and time.time() - began < 60, out)
         time.sleep(5)
-        code, out = vm.sh(KDE)
-        check("desktop/stop-leaves-nothing", out == "", out)
+        # 카메라의 데몬은 데스크탑의 것이 아니다: 늘 떠 있다 (vm/session/camera/README.md)
+        left = [line for line in vm.sh(KDE)[1].splitlines() if line.split()[-1] != "pocketop-camera"]
+        check("desktop/stop-leaves-nothing", not left, left)
         after = used_mb(vm)
         check("desktop/stop-gives-memory-back", after < before + 60, f"{before}MB → {after}MB")
         code, out = vm.sh(zone.format("Europe/Paris"), user="ubuntu")
