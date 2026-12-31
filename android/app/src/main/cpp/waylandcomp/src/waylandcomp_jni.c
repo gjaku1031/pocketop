@@ -860,10 +860,10 @@ Java_com_droiddeck_launcher_wayland_WaylandCompositor_nativeWaitSurface(
 }
 
 JNIEXPORT void JNICALL
-Java_com_droiddeck_launcher_wayland_WaylandCompositor_nativeSetClipboardText(JNIEnv *env, jclass clazz, jbyteArray utf8) {
+Java_com_droiddeck_launcher_wayland_WaylandCompositor_nativeSetClipboardText(JNIEnv *env, jclass clazz, jbyteArray utf8, jboolean secret) { /* Pocketop: 비밀 표시 */
     int len;
     char *buf = dup_bytes(env, utf8, &len);
-    droiddeck_host_clipboard_text(buf ? buf : "", len);
+    droiddeck_host_clipboard_text(buf ? buf : "", len, secret);
     free(buf);
 }
 

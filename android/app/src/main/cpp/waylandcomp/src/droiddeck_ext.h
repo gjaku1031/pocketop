@@ -21,7 +21,7 @@ void droiddeck_on_clipboard_text(const char *utf8, int len, int secret); /* Pock
 void droiddeck_on_text_input(int enabled, const char *program, int x, int y, int w, int h);
 
 
-void droiddeck_host_clipboard_text(const char *utf8, int len);
+void droiddeck_host_clipboard_text(const char *utf8, int len, int secret); /* Pocketop: secret = 폰에서 비밀로 표시된 글 */
 void droiddeck_host_text_commit(const char *utf8, int len);
 void droiddeck_host_text_preedit(const char *utf8, int len, int cursor_begin, int cursor_end);
 void droiddeck_host_text_delete(int before, int after);
@@ -29,7 +29,7 @@ void droiddeck_host_zero_copy(int on, int live);
 void droiddeck_host_hdr_output(int on);
 
 void clipboard_init(struct wl_display *display);
-void clipboard_host_text(char *utf8, size_t len);
+void clipboard_host_text(char *utf8, size_t len, int secret); /* Pocketop: 비밀 표시 */
 void text_input_init(struct wl_display *display);
 void text_input_host_commit(const char *utf8, size_t len);
 void text_input_host_preedit(const char *utf8, size_t len, int cursor_begin, int cursor_end);

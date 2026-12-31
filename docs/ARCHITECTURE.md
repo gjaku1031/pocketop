@@ -106,12 +106,13 @@ PocketopActivity.dispatchKeyEvent ─▶ InputCapture ─▶ KeyRoute ─▶ 폰
 음량     폰 STREAM_MUSIC ◀─▶ media/GuestVolume ◀─▶ 게스트 pactl (출력 pocketop)
 마이크   media/MicIn ─▶ /run/pocketop/mic.fifo ─▶ 게스트 소스 pocketop_mic
 카메라   camera/CameraFeed ─▶ /run/pocketop/camera.sock ─▶ 훅의 가짜 /dev/video0
+  (avf)  camera/CameraFeed ─▶ relay 7004 ─▶ pocketop-camera ─▶ 커널의 v4l2loopback /dev/video0
 ```
 
-- 마이크와 카메라는 게스트 프로그램이 쓰는 동안만 연다. 막히면(통화, 다른 앱) 무음이나 검은 화면을 이어 보내고, 풀리면 다시 붙는다. 회의 프로그램이 끊기지 않는다. 우분투가 멎어 10초 동안 하나도 읽지 않으면 마이크를 닫고, 같은 통로에 자리가 나면 다시 연다 (`media/MicPipe`).
+- 마이크와 카메라는 게스트 프로그램이 쓰는 동안만 연다. 막히면(통화, 다른 앱) 무음이나 검은 화면을 이어 보내고, 풀리면 다시 붙는다. 회의 프로그램이 끊기지 않는다. 우분투가 멎어 10초 동안 하나도 읽지 않으면 마이크를 닫고, 같은 통로에 자리가 나면 다시 연다 (`media/MicPipe`). 카메라는 avf 판이 같은 10초이고 데몬이 깨어나 다시 부른다. 지금 판은 2초다 (`camera/FramePipe`).
 - 쓰는 중이라는 표시와 막힌 까닭은 폰 머리줄에 보인다 (`media/MediaInUse`).
 - 화면이 꺼져도 마이크와 카메라가 살려면, 앱이 보일 때 `startForeground` 를 부른 서비스여야 한다. 그래서 `onResume` 과 장치를 열 때 다시 부른다.
-- 가짜 카메라의 원본은 `tools/hook-build/pocketop/camera.c` 다.
+- 가짜 카메라의 원본은 `tools/hook-build/pocketop/camera.c` 다. avf 판의 것은 `vm/session/camera/` 다.
 - 스트리밍 소리는 메인 프로세스에서 따로 낸다. 출력 장치는 같은 설정을 따른다.
 - 음량은 하나다: 진짜 값은 폰 미디어 음량(`STREAM_MUSIC`)이고, 게스트 출력 `pocketop` 의 음량(KDE 소리 위젯)은 그것을 비춘다. 메인 프로세스의 `media/GuestVolume` 이 폰 음량 방송과 게스트 `pactl subscribe`(마이크와 나눠 쓰는 하나, `media/PulseWatch`)를 듣고, 무엇을 바꿀지는 `media/VolumeSync` 가 정한다 (메아리·반올림 흔들림 없음). 바깥 키보드의 볼륨 키는 데스크탑이 앞이어도 안드로이드로 가므로 폰 음량을 바꾼다.
 - 두 번 깎이지 않게 pulseaudio 가 출력 음량만큼 줄인 소리를 `gui/AudioOut` 이 되돌린다 (`gui/GuestGain`, 파이프가 float 인 까닭). 읽은 게스트 음량은 `GuiLink.guestVolume` 으로 :wayland 에 간다. 바뀌는 사이에 소리가 커지지 않게 올림은 바로, 내림은 조금 뒤에 따른다.
@@ -237,7 +238,7 @@ Wine   2단계 끝에 함께 ─▶ pocketop-wine-install / 이미 데스크탑�
 
 **폰 파일** (`phonefiles`, `guest/PhoneBind`, [ADR-0078](adr/0078-phone-files-in-ubuntu.md), 기본 끔): 우분투의 `/sdcard` 를 폰의 저장소로 연다. 게스트에는 늘 가려 두고, 켰을 때 데스크탑·폰 터미널·즐겨찾기에만 보인다. 백업과 설치 스크립트에는 켜져 있어도 가린다. 끄면 앱이 안드로이드의 권한을 내려놓는다. 게스트를 띄우는 자리를 더하면 `PhoneBindTest` 가 묻는다.
 
-**클립보드** (`clip/ClipboardHub`): 폰 클립보드를 가운데 두고 데스크탑과 스트림 PC 를 잇는다. 데스크탑 쪽은 게스트의 클립보드 다리(`pocketop-clip-bridge.py`)가 Pocketop 의 컴포지터와 KWin 사이를 잇고, 지킴이가 띄우고 되살린다 ([F-170](FINDINGS.md#f-170)). 안드로이드는 앞에 있는 앱에게만 클립보드를 읽히므로, 다른 앱이 앞인 채 모니터에서 일하는 동안은 셸의 경주 상주가 듣고 알린다 (`ClipAway`, [ADR-0079](adr/0079-clipboard-watch-while-behind.md)). PC 의 글은 바뀜을 알려 주지 않아, 스트리밍을 떠날 때와 앱이 포커스를 다시 얻을 때 가져온다. 데스크탑의 암호 관리자가 비밀로 표시한 글은 표시째 폰까지 나른다. 클립보드의 글을 로그·파일·보고에 적는 길을 만들지 않는다.
+**클립보드** (`clip/ClipboardHub`): 폰 클립보드를 가운데 두고 데스크탑과 스트림 PC 를 잇는다. 데스크탑 쪽은 게스트의 클립보드 다리(`pocketop-clip-bridge.py`)가 Pocketop 의 컴포지터와 KWin 사이를 잇고, 지킴이가 띄우고 되살린다 ([F-170](FINDINGS.md#f-170)). 안드로이드는 앞에 있는 앱에게만 클립보드를 읽히므로, 다른 앱이 앞인 채 모니터에서 일하는 동안은 셸의 경주 상주가 듣고 알린다 (`ClipAway`, [ADR-0079](adr/0079-clipboard-watch-while-behind.md)). PC 의 글은 바뀜을 알려 주지 않아, 스트리밍을 떠날 때와 앱이 포커스를 다시 얻을 때 가져온다. 비밀로 표시된 글은 어느 쪽에서 복사했든 표시째 나른다: 폰에서 온 것은 컴포지터가 `x-kde-passwordManagerHint` 를 붙여 내놓아 Klipper 가 기록하지 않는다. 앱은 보낸 비밀을 잊어, 컴포지터가 다시 떠도 도로 넣지 않는다 (`GuiLink`). 클립보드의 글을 로그·파일·보고에 적는 길을 만들지 않는다.
 
 **위젯** (`widget/`, [ADR-0045](adr/0045-widgets-engine-parts-and-layout.md), [ADR-0069](adr/0069-app-features-and-ubuntu-features.md)): 폰 화면 오른쪽 칸과 머리줄 끝의 값. 무엇을 어떤 차례로 보일지는 앱이 정해 둔 구성이다 (`BuiltinWidgets.SIDE`). 설정에서는 오른쪽 칸을 열고 닫기만 한다(`PocketopSettings.SIDE_COLUMN`). 닫으면 그 칸의 위젯은 엔진에 넘어가지 않고, 머리줄에 시계와 배터리가 나오며(`BuiltinWidgets.WITHOUT_SIDE`), 타일 격자가 화면 전체를 쓴다(`TileLayout`, 자리는 `HomeSlots.Area` 의 다른 열쇠).
 

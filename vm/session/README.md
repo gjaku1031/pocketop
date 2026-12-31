@@ -5,6 +5,7 @@
 | 폴더 | 무엇 | 앱 쪽 |
 |---|---|---|
 | `clip/` | 클립보드 데몬 `pocketop-clip` | `gui/DesktopClip` |
+| [`camera/`](camera/README.md) | 폰의 카메라를 `/dev/video0` 으로 보이는 데몬 `pocketop-camera` | `camera/` |
 | `ime/` | 한글 입력기, 앱 메뉴를 알리는 KWin 스크립트, 자판 배열 넣기. 지금 판과 같은 파일이라 `guest/assets/linux/` 를 가리키는 링크다. `user-units/` 의 것은 가상 머신에만 있다: KWin 이 우리 자판의 키를 입력기에 주지 않게 한다 (F-193) | `gui/ImeLine`, `gui/DesktopMarks`, `gui/DesktopLayout` |
 | `net/` | 우분투의 주소로 바로 들어오는 연결을 막는 방화벽, 폰의 네트워크가 바뀐 뒤 살피기 ([README](net/README.md)) | `net/` |
 

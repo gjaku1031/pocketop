@@ -1,0 +1,10 @@
+#!/bin/busybox sh
+# shellcheck disable=SC2154  # 변수는 udhcpc 가 준다
+# udhcpc 가 부른다. 까는 동안의 주소, 길, 이름 서버
+case $1 in
+    deconfig) ip addr flush dev "$interface" ;;
+    bound | renew)
+        ip addr replace "$ip/${mask:-24}" dev "$interface"
+        for r in $router; do ip route replace default via "$r" dev "$interface"; break; done
+        for d in $dns; do echo "nameserver $d"; done > /etc/resolv.conf ;;
+esac

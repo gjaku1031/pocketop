@@ -10,12 +10,12 @@ import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 
 /** 시험에서 relay 노릇을 한다: 앱이 건 연결을 차례로 내준다. */
-final class FakeGuest implements RelayDialer, AutoCloseable {
+public final class FakeGuest implements RelayDialer, AutoCloseable {
     private final ServerSocket server;
     private final BlockingQueue<RelayLink> accepted = new LinkedBlockingQueue<>();
     volatile int lastPort;
 
-    FakeGuest() throws IOException {
+    public FakeGuest() throws IOException {
         server = new ServerSocket(0, 50, InetAddress.getLoopbackAddress());
     }
 
@@ -37,15 +37,15 @@ final class FakeGuest implements RelayDialer, AutoCloseable {
     }
 
     /** 앱이 건 다음 연결의 게스트 쪽 끝 */
-    RelayLink next() throws InterruptedException {
+    public RelayLink next() throws InterruptedException {
         RelayLink l = accepted.poll(10, TimeUnit.SECONDS);
         if (l == null) throw new AssertionError("앱이 걸지 않았다");
         return l;
     }
 
-    static JSONObject line(RelayLink guest) throws IOException { return Lines.read(guest.input()); }
+    public static JSONObject line(RelayLink guest) throws IOException { return Lines.read(guest.input()); }
 
-    static void say(RelayLink guest, Object... pairs) throws IOException { Lines.write(guest.output(), Lines.object(pairs)); }
+    public static void say(RelayLink guest, Object... pairs) throws IOException { Lines.write(guest.output(), Lines.object(pairs)); }
 
     @Override public void close() throws IOException { server.close(); }
 }

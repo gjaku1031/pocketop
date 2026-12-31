@@ -1,0 +1,3 @@
+# 첫 실행의 Welcome Center 를 띄우지 않는다. kded6 도 이 이름에서 읽는다
+[Module-kded_plasma_welcome]
+autoload=false

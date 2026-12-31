@@ -1,0 +1,14 @@
+# 앱과 잇는 데몬 (vm/relay/README.md). 앱은 이것이 답하면 켜진 것으로 본다: 다른 것을 기다리지 않는다
+[Unit]
+Description=Pocketop: link to the Android app
+DefaultDependencies=no
+After=systemd-tmpfiles-setup-dev.service
+Before=shutdown.target
+Conflicts=shutdown.target
+[Service]
+ExecStart=/run/pocketop/bin/pocketop-relay
+Restart=always
+RestartSec=1
+KillMode=process
+OOMPolicy=continue
+TasksMax=infinity

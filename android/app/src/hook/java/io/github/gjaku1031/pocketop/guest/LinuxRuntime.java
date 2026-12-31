@@ -498,6 +498,7 @@ public final class LinuxRuntime {
         env.clear();
         env.putAll(envMap(c.program));
         if (c.phoneFiles) bindPhoneFiles(env);
+        if (c.session) env.put("XDG_RUNTIME_DIR", Guest.RUN);
         c.env.forEach((k, v) -> { if (v == null) env.remove(k); else env.put(k, v); });
         if (c.noInput) pb.redirectInput(NOTHING);
         if (c.dropError) pb.redirectError(NOTHING);

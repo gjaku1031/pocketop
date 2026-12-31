@@ -130,7 +130,7 @@ public final class Interop {
             link.output().write(("you said " + line).getBytes(StandardCharsets.UTF_8));
             link.output().close();
             link.input().readAllBytes();   // 앱의 말은 끝났어도 게스트가 닫을 때까지 듣는다
-        }), 4, true);
+        }), 4, 32, true);
         calls.start();
         for (int i = 0; i < 100 && control.ask("status", null, 5000).optJSONObject("calls").optInt("command") < 4; i++) Thread.sleep(20);
         List<Thread> callers = new ArrayList<>();
