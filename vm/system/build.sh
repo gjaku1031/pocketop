@@ -21,7 +21,7 @@ mkdir -p "$root"/{bin,usr/bin,usr/sbin,etc/pocketop,payload/{mesa,modules,packag
 
 # 켜질 때 쓰는 도구. busybox 는 정적이고 나머지는 기대는 라이브러리와 함께 담는다
 cp /usr/bin/busybox "$root/bin/"
-tools=(/usr/bin/gpgv /usr/sbin/{e2fsck,mke2fs,e2label,debugfs})
+tools=(/usr/bin/gpgv /usr/sbin/{e2fsck,e2undo,mke2fs,e2label,debugfs})
 cp "${tools[@]}" "$root/usr/sbin/"
 ldd "${tools[@]}" | grep -oE '/[^ ]+\.so[^ ]*' | sort -u | while read -r so; do install -D "$so" "$root$so"; done
 cp /etc/mke2fs.conf "$root/etc/"

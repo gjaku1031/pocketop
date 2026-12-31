@@ -199,9 +199,8 @@ def stage_disks():
     def untouched(name, want, drives=None, **kw):
         before = digest(home)
         e, made, text = look(name, drives or [system, home], **kw)
-        after = digest(home)
-        changed = [at for at in before.keys() | after.keys() if before.get(at) != after.get(at)]
-        check(f"disks/{name}", e.get("event") == "boot" and e.get("error") == want and "/dev/vdb" not in made and not changed, (e, changed[:9]))
+        wrote = changed(before, home)
+        check(f"disks/{name}", e.get("event") == "boot" and e.get("error") == want and "/dev/vdb" not in made and not wrote, (e, wrote[:9]))
 
     untouched("home-looks-empty", "disk-unknown")
     # 새것이라고 적은 뒤에 늘거나 잘린 디스크
@@ -235,16 +234,36 @@ def stage_disks():
     check("disks/home-cannot-be-read", e.get("error") == "disk-unreadable" and "/dev/vdb" not in made and digest(home) == before, e)
 
 
+def changed(before, path):
+    after = digest(path)
+    return [at for at in before.keys() | after.keys() if before.get(at) != after.get(at)]
+
+
 def stage_repair():
     """상한 홈을 고친다. 사람의 파일이 남고, 고친 것을 되돌릴 수 있고, 어떤 표시가 있어도 포맷하지 않는다"""
     system = disks("repair")[0]
     make_fs(system, "pocketop-system", {"etc/x": "system"})
     home = blank("home.img", 4, new=False)
     make_fs(home, "pocketop-home", {"ubuntu/a": "mine"})
-    # 앞 1MB 를 잃은 홈: 사본으로 고친다
     write_at(home, 0, bytes(MB))
+    # 되돌리기를 적을 자리가 없으면 고치지 않는다. 적다가 모자라면 고치기 전으로 돌아간다
+    for name, free in (("no-room-to-undo", 0), ("room-runs-out", 600 << 10)):
+        full = f"{WORK}/full-system.img"
+        with open(full, "wb") as f:
+            f.truncate(64 * MB)
+        make_fs(full, "pocketop-system", {"etc/x": "system"})
+        left = int(re.search(r"Free blocks:\s+(\d+)", subprocess.run(["dumpe2fs", "-h", full], capture_output=True, text=True).stdout)[1]) * 4096
+        with open(f"{WORK}/filler", "wb") as f:
+            f.write(os.urandom(left - free - (300 << 10)))
+        subprocess.run(["debugfs", "-w", "-R", f"write {WORK}/filler filler", full], capture_output=True, check=True)
+        before = digest(home)
+        e, made, text = look(name, [full, home])
+        wrote = changed(before, home)
+        check(f"disks/{name}", e.get("error") == "disk-unreadable" and not made and not wrote, (e, wrote[:9]))
+    # 앞 1MB 를 잃은 홈: 사본으로 고친다
     e, made, text = look("home-lost-its-head", [system, home])
     check("disks/home-lost-its-head", "/dev/vdb" not in made and read_file(home, "/ubuntu/a") == "mine", (e, made))
+    subprocess.run(["e2fsck", "-p", system], capture_output=True)  # 전원을 끊었으니 이름은 아직 저널에만 있을 수 있다
     kept = subprocess.run(["debugfs", "-R", "ls -p /var/lib/pocketop", system], capture_output=True, text=True).stdout
     check("disks/repair-can-be-undone", "home-before-repair-" in kept, kept)
     check("disks/repair-is-told", re.search(r"boot state=repairing disk=home", text))

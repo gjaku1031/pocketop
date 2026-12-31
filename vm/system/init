@@ -126,7 +126,7 @@ format() {
 # ready <장치> <이름표> <이름> : 디스크를 붙일 수 있게 한다. 한 일을 $did 에 남긴다: new, clean, repaired
 # 모르는 디스크에는 한 글자도 쓰지 않고 앱에 말한다.
 ready() {
-    local dev=$1 want=$2 name=$3 i=0 have r pid at
+    local dev=$1 want=$2 name=$3 i=0 have r pid at undo
     while [ ! -b "$dev" ] && [ $i -lt 100 ]; do i=$((i + 1)); sleep 0.1; done
     [ -b "$dev" ] || stuck boot state=failed error=disk-missing disk="$name"
     did=clean
@@ -154,14 +154,23 @@ ready() {
         say "e2fsck -p $dev = $r: $(tail -2 /tmp/fsck | tr '\n' ' ')"
         relay_on
         tell boot state=repairing disk="$name"
-        # -z(되돌리기)를 주면 e2fsck 가 사본을 스스로 찾지 않는다
-        at=$(backup "$dev")
+        # 홈은 되돌릴 길을 남기면서만 고친다. 그 길을 만들지 못하거나 다 고치지 못하면 고치기 전으로 되돌리고 앱에 말한다
+        # -z(되돌리기)를 주면 e2fsck 가 사본을 스스로 찾지 않으므로 자리를 준다
+        at=$(backup "$dev") undo=
         set -- ${at:+-B 4096 -b $at}
         if [ "$name" = home ]; then
             mkdir -p $STATE
-            set -- "$@" -z "$STATE/home-before-repair-$(cat /proc/sys/kernel/random/boot_id).e2undo"
+            undo=$STATE/home-before-repair-$(cat /proc/sys/kernel/random/boot_id).e2undo
+            # 고치기 전의 내용이 고친 것보다 먼저 디스크에 닿게
+            mount -o remount,sync $S || stuck boot state=failed error=disk-unreadable disk=home "detail=no way back"
+            set -- "$@" -z "$undo"
         fi
         e2fsck -y "$@" "$dev" > /tmp/fsck 2>&1; r=$?
+        if [ -n "$undo" ]; then
+            if [ $r -gt 1 ] && [ -s "$undo" ]; then /usr/sbin/e2undo -f "$undo" "$dev" > /tmp/undo 2>&1 || say "e2undo: $(tail -1 /tmp/undo)"; fi
+            blockdev --flushbufs "$dev"
+            mount -o remount,async $S
+        fi
         did=repaired
     elif [ $r = 1 ]; then
         did=repaired
