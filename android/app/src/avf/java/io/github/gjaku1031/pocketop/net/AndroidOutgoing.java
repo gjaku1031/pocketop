@@ -45,7 +45,7 @@ final class AndroidOutgoing implements Outgoing.Phone {
     private final Handler h;
     private final Runnable push = this::push;
 
-    // 우리 앱의 기본 네트워크에 대해 들은 것. 둘이 다 와야 길을 정한다. h 의 스레드에서만 만진다
+    // 우리 앱의 기본 네트워크에 대해 들은 것. h 의 스레드에서만 만진다
     private NetworkCapabilities can;
     private Boolean blocked;
 
@@ -79,11 +79,6 @@ final class AndroidOutgoing implements Outgoing.Phone {
 
             @Override public void onCapabilitiesChanged(Network n, NetworkCapabilities c) {
                 can = c;
-                // 나머지를 듣고 밑의 네트워크들을 묻는 사이에 바로 나가지 않게 먼저 돌려 둔다
-                if (vpn() && (way == null || way.equals(Way.DIRECT))) {
-                    way = Way.SOON;
-                    again();
-                }
                 look();
             }
 
@@ -117,12 +112,11 @@ final class AndroidOutgoing implements Outgoing.Phone {
         else calls.stop();
     }
 
-    private boolean vpn() { return can.hasTransport(NetworkCapabilities.TRANSPORT_VPN); }
-
     private void look() {
-        if (can == null || blocked == null) return;
-        boolean vpn = vpn();
-        way = Way.of(vpn, blocked, vpn && Outgoing.reaches(Outgoing.ANY_V4), vpn && Outgoing.reaches(Outgoing.ANY_V6));
+        // VPN 이면 막혔는지 듣기 전에 돌려 둔다: 그사이에 바로 나가지 않는다. 막혔으면 앱이 여는 것도 안드로이드가 막는다
+        boolean vpn = can != null && can.hasTransport(NetworkCapabilities.TRANSPORT_VPN);
+        if (can == null || blocked == null && !vpn) return;
+        way = Way.of(vpn, blocked != null && blocked, vpn && Outgoing.reaches(Outgoing.ANY_V4), vpn && Outgoing.reaches(Outgoing.ANY_V6));
         again();
     }
 
