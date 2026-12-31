@@ -59,7 +59,8 @@ def main():
 
     # ---- 데스크탑이 없을 때 ----
     code, out = user(f"{FAVOURITE} apps")
-    check("앱 목록", code == 0 and any(re.match(r"org\.kde\.konsole\t[^\t]+\t/", x) for x in out.splitlines()), (code, out[:600]))
+    # 그림은 PNG 가 있는 앱만 준다
+    check("앱 목록", code == 0 and any(re.match(r"org\.kde\.konsole\tKonsole\t", x) for x in out.splitlines()) and re.search(r"\t/usr/share/icons/.+\.png$", out, re.M), (code, out[:600]))
     check("명령", user(f"POCKETOP_DESKTOP_UP=0 {FAVOURITE} command 'echo \"$HOME ${{WAYLAND_DISPLAY:-none}}\"; exit 7'") == (7, "/home/ubuntu none"))
     check("데스크탑이 없으면 앱을 열지 못한다고 한다", user(f"POCKETOP_SESSION_WAIT=1 {FAVOURITE} open org.kde.konsole")[0] == 6)
     check("명령은 토큰이 없으면 까닭을 말한다", user("POCKETOP_WAIT=0 pocketop status")[0] == 5)
@@ -73,6 +74,15 @@ def main():
 printf '#!/bin/sh\necho "$@" >> ~/opened\nexec konsole --desktopfile test.fakeweb -e sleep 3000\n' > ~/fakeweb; chmod +x ~/fakeweb
 printf '[Desktop Entry]\nType=Application\nName=Fake Web\nExec=/home/ubuntu/fakeweb %%u\nMimeType=x-scheme-handler/https;x-scheme-handler/http;text/html;\n' > ~/.local/share/applications/test.fakeweb.desktop
 printf '[Default Applications]\nx-scheme-handler/https=test.fakeweb.desktop\nx-scheme-handler/http=test.fakeweb.desktop\ntext/html=test.fakeweb.desktop\n' > ~/.config/mimeapps.list""")
+    # 켜지는 동안 게스트가 바쁘면 첫 인사가 시간을 넘겨 화면이 붙지 않는다. 앱은 다시 잇는다 (gui/ScreenOwner). 시험용 화면은 한 번만 붙으므로 여기서 한다
+    for _ in range(5):
+        if vm.sh("grep -qx connected /sys/class/drm/card*-*/status")[0] == 0:
+            break
+        vm.host.kill()
+        vm.host.wait()
+        vm.start_screen()
+        time.sleep(20)
+    check("화면이 이어진다", vm.sh("grep -qx connected /sys/class/drm/card*-*/status")[0] == 0)
     vm.sh("systemctl start --no-block pocketop-desktop.service")
     up = vm.wait(lambda e: e["event"] == "desktop" and e.get("state") == "up", 3000)
     check("데스크탑이 뜬다", up, vm.last.get("desktop"))
