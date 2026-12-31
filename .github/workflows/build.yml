@@ -150,6 +150,10 @@ jobs:
       - name: tools/dev/unit-test.sh 시험
         run: bash tools/dev/unit-test-test.sh
 
+      # 훅 시험의 시간 한도: 멎은 것을 찍고 모두 죽이는지. 훅 시험은 느린 층의 guest-bin 에서 돈다
+      - name: 훅 시험의 한도 (tools/hook-build/test/limited.sh)
+        run: tools/hook-build/test/limited.sh --selftest
+
       # 폰에 붙는 도구(설치·잠금·로그·화면·재기): 가짜 adb·gh 로 폰 없이, 10초 안쪽
       - name: 폰 도구 시험 (tools/dev, tools/debug)
         run: bash tools/dev/phone-tools-test.sh

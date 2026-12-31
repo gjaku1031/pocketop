@@ -1,0 +1,705 @@
+Pocketop: 상류의 게스트 훅에 없는 고침. 흉내 낸 하드 링크의 표가 틀려, 상관없는 두 파일이 서로의 링크로 보이던 것.
+목록: docs/UPSTREAM.md U-28 (왜 있고 상류의 무엇이 바뀌면 지우는지).
+- hardlinks.c (읽는 쪽): 표가 바빠 64번 다시 읽어도 안 되면 "링크가 없다" 고 답하지 않고, 쓰는 쪽과 같은 잠금을 읽기로 쥐고 읽는다. 쓰다 죽은 쪽이 남긴
+  표는 짝수로 돌려놓는다.
+- hardlinks.c, fileops.c (지우는 쪽): 이름을 지우거나 덮는 일과 그 칸을 치우는 일을 표를 잠근 채 한 번에 한다. 링크를 적을 때는 두 파일이 아직 있는지 본다.
+- hardlinks.c, fileops.c, files.c (칸의 값): 칸의 빈자리에 파일의 ctime 을 적고, 다르면 링크로 보지 않는다. 이름 바꾸기·chmod·utimes 뒤에는 고쳐 적는다.
+  표의 꼴과 판은 그대로라 전 판의 훅과 함께 쓴다.
+시험은 test/stale-links-test.sh.
+
+diff --git a/tools/nativeguest/hook/fileops.c b/tools/nativeguest/hook/fileops.c
+index 0a70cb9..c9dffbd 100644
+--- a/tools/nativeguest/hook/fileops.c
++++ b/tools/nativeguest/hook/fileops.c
+@@ -61,10 +61,13 @@ int chmod(const char *pathname, mode_t mode) {
+     if (!orig_chmod) return -1;
+     char buf[PATH_MAX];
+     const char *target = rewrite_path_follow(pathname, buf, sizeof(buf));
++    hl_change_t hl; // Pocketop: 바뀐 ctime 을 칸에도 (hardlinks.c, U-28)
++    hl_change_begin(&hl, -1, NULL, AT_FDCWD, target, 0);
+     int ret = orig_chmod(target, mode);
+     if (ret != 0 && ((mode & 06000) != 0 || errno == EPERM || errno == EACCES || errno == ENOSYS)) {
+         ret = orig_chmod(target, mode & 01777);
+     }
++    hl_change_end(&hl, 1, AT_FDCWD, target, 0); // Pocketop
+     if (ret != 0 && (errno == EPERM || errno == EACCES)) {
+         errno = 0;
+         return 0;
+@@ -77,10 +80,13 @@ int fchmod(int fd, mode_t mode) {
+     static int (*orig_fchmod)(int, mode_t) = NULL;
+     if (!orig_fchmod) orig_fchmod = (int (*)(int, mode_t))dlsym(RTLD_NEXT, "fchmod");
+     if (!orig_fchmod) return -1;
++    hl_change_t hl; // Pocketop: 바뀐 ctime 을 칸에도 (hardlinks.c, U-28)
++    hl_change_begin(&hl, -1, NULL, fd, "", AT_EMPTY_PATH);
+     int ret = orig_fchmod(fd, mode);
+     if (ret != 0 && ((mode & 06000) != 0 || errno == EPERM || errno == EACCES || errno == ENOSYS)) {
+         ret = orig_fchmod(fd, mode & 01777);
+     }
++    hl_change_end(&hl, 1, fd, "", AT_EMPTY_PATH); // Pocketop
+     if (ret != 0 && (errno == EPERM || errno == EACCES)) {
+         errno = 0;
+         return 0;
+@@ -96,10 +102,13 @@ int fchmodat(int dirfd, const char *pathname, mode_t mode, int flags) {
+     DDNATV_AT_REMAP(dirfd, pathname);
+     char buf[PATH_MAX];
+     const char *target = (pathname && pathname[0] == '/') ? rewrite_path(pathname, buf, sizeof(buf)) : pathname;
++    hl_change_t hl; // Pocketop: 바뀐 ctime 을 칸에도 (hardlinks.c, U-28)
++    hl_change_begin(&hl, -1, NULL, dirfd, target, flags & AT_SYMLINK_NOFOLLOW);
+     int ret = orig_fchmodat(dirfd, target, mode, flags);
+     if (ret != 0 && ((mode & 06000) != 0 || errno == EPERM || errno == EACCES || errno == ENOSYS)) {
+         ret = orig_fchmodat(dirfd, target, mode & 01777, flags);
+     }
++    hl_change_end(&hl, 1, dirfd, target, flags & AT_SYMLINK_NOFOLLOW); // Pocketop
+     if (ret != 0 && (errno == EPERM || errno == EACCES)) {
+         errno = 0;
+         return 0;
+@@ -116,16 +125,16 @@ int unlink(const char *pathname) {
+     int alias = pathname && ctx_sock_stable_path(pathname, stable, sizeof(stable));
+     const char *target = alias ? stable : rewrite_path(pathname, buf, sizeof(buf));
+     dsock_unlink_named(target); // Pocketop: 긴 유닉스 소켓 이름
+-    dev_t hl_dev = 0;
+-    ino_t hl_ino = 0;
+-    int hardlinked = lookup_emulated_hardlink_at(AT_FDCWD, target, &hl_dev, &hl_ino);
++    hl_change_t hl; // Pocketop: 지우기와 칸 치우기를 한 번에 (hardlinks.c, U-28)
++    hl_change_begin(&hl, AT_FDCWD, target, -1, NULL, 0);
+     int ret = orig_unlink(target);
++    hl_change_end(&hl, ret == 0, -1, NULL, 0);
+     if (ret != 0 && refused_in_repaired_dir(AT_FDCWD, target)) {
+         // The name could not be looked up while its directory was closed
+-        hardlinked = lookup_emulated_hardlink_at(AT_FDCWD, target, &hl_dev, &hl_ino);
++        hl_change_begin(&hl, AT_FDCWD, target, -1, NULL, 0); // Pocketop
+         ret = orig_unlink(target);
++        hl_change_end(&hl, ret == 0, -1, NULL, 0); // Pocketop
+     }
+-    if (ret == 0 && hardlinked) unregister_emulated_hardlink(hl_dev, hl_ino);
+     return dsock_unlinked(target, ret); // Pocketop: 긴 유닉스 소켓 이름
+ }
+ 
+@@ -139,19 +148,16 @@ int unlinkat(int dirfd, const char *pathname, int flags) {
+     int alias = pathname && ctx_sock_stable_path(pathname, stable, sizeof(stable));
+     const char *target = alias ? stable : ((pathname && pathname[0] == '/') ? rewrite_path(pathname, buf, sizeof(buf)) : pathname);
+     if (alias) dirfd = AT_FDCWD;
+-    dev_t hl_dev = 0;
+-    ino_t hl_ino = 0;
+-    int hardlinked = 0;
+-    if (target) {
+-        if (!(flags & AT_REMOVEDIR)) dsock_unlink_named(target); // Pocketop: 긴 유닉스 소켓 이름
+-        hardlinked = lookup_emulated_hardlink_at(dirfd, target, &hl_dev, &hl_ino);
+-    }
++    if (target && !(flags & AT_REMOVEDIR)) dsock_unlink_named(target); // Pocketop: 긴 유닉스 소켓 이름
++    hl_change_t hl; // Pocketop: 지우기와 칸 치우기를 한 번에 (hardlinks.c, U-28)
++    hl_change_begin(&hl, dirfd, target, -1, NULL, 0);
+     int ret = orig_unlinkat ? orig_unlinkat(dirfd, target, flags) : -1;
++    hl_change_end(&hl, ret == 0, -1, NULL, 0);
+     if (ret != 0 && orig_unlinkat && refused_in_repaired_dir(dirfd, target)) {
+-        hardlinked = target ? lookup_emulated_hardlink_at(dirfd, target, &hl_dev, &hl_ino) : 0;
++        hl_change_begin(&hl, dirfd, target, -1, NULL, 0); // Pocketop
+         ret = orig_unlinkat(dirfd, target, flags);
++        hl_change_end(&hl, ret == 0, -1, NULL, 0); // Pocketop
+     }
+-    if (ret == 0 && hardlinked) unregister_emulated_hardlink(hl_dev, hl_ino);
+     return flags & AT_REMOVEDIR ? ret : dsock_unlinked(target, ret); // Pocketop: 긴 유닉스 소켓 이름
+ }
+ 
+@@ -359,10 +365,10 @@ int rename(const char *oldpath, const char *newpath) {
+     char buf2[PATH_MAX];
+     const char *target_old = rewrite_path(oldpath, buf1, sizeof(buf1));
+     const char *target_new = rewrite_path(newpath, buf2, sizeof(buf2));
+-    dev_t hl_dev = 0;
+-    ino_t hl_ino = 0;
+-    int hardlinked = lookup_emulated_hardlink_at(AT_FDCWD, target_new, &hl_dev, &hl_ino);
++    hl_change_t hl; // Pocketop: 덮기와 칸 치우기를 한 번에 (hardlinks.c, U-28)
++    hl_change_begin(&hl, AT_FDCWD, target_new, AT_FDCWD, target_old, AT_SYMLINK_NOFOLLOW);
+     int ret = orig_rename(target_old, target_new);
++    hl_change_end(&hl, ret == 0, AT_FDCWD, target_new, AT_SYMLINK_NOFOLLOW);
+     if (ret != 0 && errno == EACCES) {
+         // Both directories: the old name is taken out of one, the new put in the other
+         int refused = errno;
+@@ -370,11 +376,11 @@ int rename(const char *oldpath, const char *newpath) {
+         errno = refused;
+         int fixed_new = refused_in_repaired_dir(AT_FDCWD, target_new);
+         if (fixed_old || fixed_new) {
+-            hardlinked = lookup_emulated_hardlink_at(AT_FDCWD, target_new, &hl_dev, &hl_ino);
++            hl_change_begin(&hl, AT_FDCWD, target_new, AT_FDCWD, target_old, AT_SYMLINK_NOFOLLOW); // Pocketop
+             ret = orig_rename(target_old, target_new);
++            hl_change_end(&hl, ret == 0, AT_FDCWD, target_new, AT_SYMLINK_NOFOLLOW); // Pocketop
+         }
+     }
+-    if (ret == 0 && hardlinked) unregister_emulated_hardlink(hl_dev, hl_ino);
+     return ret;
+ }
+ 
+@@ -388,21 +394,21 @@ int renameat(int olddirfd, const char *oldpath, int newdirfd, const char *newpat
+     char buf2[PATH_MAX];
+     const char *target_old = (oldpath && oldpath[0] == '/') ? rewrite_path(oldpath, buf1, sizeof(buf1)) : oldpath;
+     const char *target_new = (newpath && newpath[0] == '/') ? rewrite_path(newpath, buf2, sizeof(buf2)) : newpath;
+-    dev_t hl_dev = 0;
+-    ino_t hl_ino = 0;
+-    int hardlinked = lookup_emulated_hardlink_at(newdirfd, target_new, &hl_dev, &hl_ino);
++    hl_change_t hl; // Pocketop: 덮기와 칸 치우기를 한 번에 (hardlinks.c, U-28)
++    hl_change_begin(&hl, newdirfd, target_new, olddirfd, target_old, AT_SYMLINK_NOFOLLOW);
+     int ret = orig_renameat(olddirfd, target_old, newdirfd, target_new);
++    hl_change_end(&hl, ret == 0, newdirfd, target_new, AT_SYMLINK_NOFOLLOW);
+     if (ret != 0 && errno == EACCES) {
+         int refused = errno;
+         int fixed_old = refused_in_repaired_dir(olddirfd, target_old);
+         errno = refused;
+         int fixed_new = refused_in_repaired_dir(newdirfd, target_new);
+         if (fixed_old || fixed_new) {
+-            hardlinked = lookup_emulated_hardlink_at(newdirfd, target_new, &hl_dev, &hl_ino);
++            hl_change_begin(&hl, newdirfd, target_new, olddirfd, target_old, AT_SYMLINK_NOFOLLOW); // Pocketop
+             ret = orig_renameat(olddirfd, target_old, newdirfd, target_new);
++            hl_change_end(&hl, ret == 0, newdirfd, target_new, AT_SYMLINK_NOFOLLOW); // Pocketop
+         }
+     }
+-    if (ret == 0 && hardlinked) unregister_emulated_hardlink(hl_dev, hl_ino);
+     return ret;
+ }
+ 
+@@ -419,22 +425,22 @@ int renameat2(int olddirfd, const char *oldpath, int newdirfd, const char *newpa
+     char buf2[PATH_MAX];
+     const char *target_old = (oldpath && oldpath[0] == '/') ? rewrite_path(oldpath, buf1, sizeof(buf1)) : oldpath;
+     const char *target_new = (newpath && newpath[0] == '/') ? rewrite_path(newpath, buf2, sizeof(buf2)) : newpath;
+-    dev_t hl_dev = 0;
+-    ino_t hl_ino = 0;
++    hl_change_t hl; // Pocketop: 덮기와 칸 치우기를 한 번에 (hardlinks.c, U-28)
+     // RENAME_EXCHANGE keeps both files, so nothing is replaced.
+-    int hardlinked = !(flags & RENAME_EXCHANGE) && lookup_emulated_hardlink_at(newdirfd, target_new, &hl_dev, &hl_ino);
++    hl_change_begin(&hl, newdirfd, (flags & RENAME_EXCHANGE) ? NULL : target_new, olddirfd, target_old, AT_SYMLINK_NOFOLLOW);
+     int ret = orig_renameat2(olddirfd, target_old, newdirfd, target_new, flags);
++    hl_change_end(&hl, ret == 0, newdirfd, target_new, AT_SYMLINK_NOFOLLOW);
+     if (ret != 0 && errno == EACCES) {
+         int refused = errno;
+         int fixed_old = refused_in_repaired_dir(olddirfd, target_old);
+         errno = refused;
+         int fixed_new = refused_in_repaired_dir(newdirfd, target_new);
+         if (fixed_old || fixed_new) {
+-            hardlinked = !(flags & RENAME_EXCHANGE) && lookup_emulated_hardlink_at(newdirfd, target_new, &hl_dev, &hl_ino);
++            hl_change_begin(&hl, newdirfd, (flags & RENAME_EXCHANGE) ? NULL : target_new, olddirfd, target_old, AT_SYMLINK_NOFOLLOW); // Pocketop
+             ret = orig_renameat2(olddirfd, target_old, newdirfd, target_new, flags);
++            hl_change_end(&hl, ret == 0, newdirfd, target_new, AT_SYMLINK_NOFOLLOW); // Pocketop
+         }
+     }
+-    if (ret == 0 && hardlinked) unregister_emulated_hardlink(hl_dev, hl_ino);
+     return ret;
+ }
+ 
+@@ -673,12 +679,17 @@ int link(const char *oldpath, const char *newpath) {
+ }
+ 
+ // Hook utime / utimes / lutimes / futimesat / utimensat
++// Pocketop: dpkg 는 링크를 푼 뒤 원본과 같은 시각을 매긴다 (utimes). mtime 은 그대로고 ctime 만 바뀐다
+ int utime(const char *filename, const struct utimbuf *times) {
+     static int (*orig_utime)(const char *, const struct utimbuf *) = NULL;
+     if (!orig_utime) orig_utime = (int (*)(const char *, const struct utimbuf *))dlsym(RTLD_NEXT, "utime");
+     char buf[PATH_MAX];
+     const char *target = rewrite_path_follow(filename, buf, sizeof(buf));
+-    return orig_utime ? orig_utime(target, times) : -1;
++    hl_change_t hl; // Pocketop: 바뀐 ctime 을 칸에도 (hardlinks.c, U-28)
++    hl_change_begin(&hl, -1, NULL, AT_FDCWD, target, 0);
++    int ret = orig_utime ? orig_utime(target, times) : -1;
++    hl_change_end(&hl, 1, AT_FDCWD, target, 0);
++    return ret;
+ }
+ 
+ int utimes(const char *filename, const struct timeval times[2]) {
+@@ -686,7 +697,11 @@ int utimes(const char *filename, const struct timeval times[2]) {
+     if (!orig_utimes) orig_utimes = (int (*)(const char *, const struct timeval[2]))dlsym(RTLD_NEXT, "utimes");
+     char buf[PATH_MAX];
+     const char *target = rewrite_path_follow(filename, buf, sizeof(buf));
+-    return orig_utimes ? orig_utimes(target, times) : -1;
++    hl_change_t hl; // Pocketop: 바뀐 ctime 을 칸에도 (hardlinks.c, U-28)
++    hl_change_begin(&hl, -1, NULL, AT_FDCWD, target, 0);
++    int ret = orig_utimes ? orig_utimes(target, times) : -1;
++    hl_change_end(&hl, 1, AT_FDCWD, target, 0);
++    return ret;
+ }
+ 
+ int lutimes(const char *filename, const struct timeval times[2]) {
+@@ -694,7 +709,11 @@ int lutimes(const char *filename, const struct timeval times[2]) {
+     if (!orig_lutimes) orig_lutimes = (int (*)(const char *, const struct timeval[2]))dlsym(RTLD_NEXT, "lutimes");
+     char buf[PATH_MAX];
+     const char *target = rewrite_path(filename, buf, sizeof(buf));
+-    return orig_lutimes ? orig_lutimes(target, times) : -1;
++    hl_change_t hl; // Pocketop: 바뀐 ctime 을 칸에도 (hardlinks.c, U-28)
++    hl_change_begin(&hl, -1, NULL, AT_FDCWD, target, AT_SYMLINK_NOFOLLOW);
++    int ret = orig_lutimes ? orig_lutimes(target, times) : -1;
++    hl_change_end(&hl, 1, AT_FDCWD, target, AT_SYMLINK_NOFOLLOW);
++    return ret;
+ }
+ 
+ int futimesat(int dirfd, const char *pathname, const struct timeval times[2]) {
+@@ -702,7 +721,11 @@ int futimesat(int dirfd, const char *pathname, const struct timeval times[2]) {
+     if (!orig_futimesat) orig_futimesat = (int (*)(int, const char *, const struct timeval[2]))dlsym(RTLD_NEXT, "futimesat");
+     char buf[PATH_MAX];
+     const char *target = (pathname && pathname[0] == '/') ? rewrite_path(pathname, buf, sizeof(buf)) : pathname;
+-    return orig_futimesat ? orig_futimesat(dirfd, target, times) : -1;
++    hl_change_t hl; // Pocketop: 바뀐 ctime 을 칸에도 (hardlinks.c, U-28)
++    hl_change_begin(&hl, -1, NULL, dirfd, target, 0);
++    int ret = orig_futimesat ? orig_futimesat(dirfd, target, times) : -1;
++    hl_change_end(&hl, 1, dirfd, target, 0);
++    return ret;
+ }
+ 
+ int utimensat(int dirfd, const char *pathname, const struct timespec times[2], int flags) {
+@@ -711,7 +734,14 @@ int utimensat(int dirfd, const char *pathname, const struct timespec times[2], i
+     DDNATV_AT_REMAP(dirfd, pathname);
+     char buf[PATH_MAX];
+     const char *target = (pathname && pathname[0] == '/') ? rewrite_path(pathname, buf, sizeof(buf)) : pathname;
+-    return orig_utimensat ? orig_utimensat(dirfd, target, times, flags) : -1;
++    // Pocketop: 바뀐 ctime 을 칸에도 (hardlinks.c, U-28). 이름이 없으면 dirfd 가 그 파일이다
++    const char *named = target ? target : "";
++    int look = (flags & AT_SYMLINK_NOFOLLOW) | (target ? 0 : AT_EMPTY_PATH);
++    hl_change_t hl;
++    hl_change_begin(&hl, -1, NULL, dirfd, named, look);
++    int ret = orig_utimensat ? orig_utimensat(dirfd, target, times, flags) : -1;
++    hl_change_end(&hl, 1, dirfd, named, look);
++    return ret;
+ }
+ 
+ // Hook truncate
+diff --git a/tools/nativeguest/hook/files.c b/tools/nativeguest/hook/files.c
+index 49b3afd..c307ca1 100644
+--- a/tools/nativeguest/hook/files.c
++++ b/tools/nativeguest/hook/files.c
+@@ -967,7 +967,7 @@ int statx(int dirfd, const char *pathname, int flags, unsigned int mask, struct
+     const char *target = (pathname && pathname[0] == '/') ? ((flags & AT_SYMLINK_NOFOLLOW) ? rewrite_path : rewrite_path_follow)(pathname, buf, sizeof(buf)) : pathname;
+     int ret = orig_statx ? orig_statx(dirfd, target, flags, mask, statxbuf) : -1;
+     if (ret == 0 && statxbuf && hardlinks_maybe_any()) {
+-        const unsigned int needed = STATX_INO | STATX_NLINK | STATX_MTIME;
++        const unsigned int needed = STATX_INO | STATX_NLINK | STATX_MTIME | STATX_CTIME; // Pocketop: ctime 도 견준다 (U-28)
+         struct statx full;
+         const struct statx *sx = statxbuf;
+         if ((statxbuf->stx_mask & needed) != needed) {
+@@ -985,6 +985,8 @@ int statx(int dirfd, const char *pathname, int flags, unsigned int mask, struct
+             st.st_nlink = sx->stx_nlink;
+             st.st_mtim.tv_sec = sx->stx_mtime.tv_sec;
+             st.st_mtim.tv_nsec = sx->stx_mtime.tv_nsec;
++            st.st_ctim.tv_sec = sx->stx_ctime.tv_sec;   // Pocketop
++            st.st_ctim.tv_nsec = sx->stx_ctime.tv_nsec; // Pocketop
+             apply_emulated_hardlink(&st);
+             if (st.st_ino != sx->stx_ino || st.st_nlink != sx->stx_nlink) {
+                 statxbuf->stx_ino = st.st_ino;
+diff --git a/tools/nativeguest/hook/hardlinks.c b/tools/nativeguest/hook/hardlinks.c
+index 3453434..81221a1 100644
+--- a/tools/nativeguest/hook/hardlinks.c
++++ b/tools/nativeguest/hook/hardlinks.c
+@@ -38,7 +38,9 @@ typedef struct {
+     uint64_t group_dev, group_ino; // the original, whose inode number every copy reports
+     uint32_t state;
+     uint32_t nlink;                // copies in the group
+-    uint32_t pad[2];
++    // Pocketop: 상류가 비워 둔 자리에 그 파일의 ctime 을 적는다 (U-28). 자리와 크기는 그대로라 전 판의 훅과 표를 함께 쓴다.
++    // ctime_nsec 의 맨 윗비트는 "적었다" 는 표시, 전 판의 훅이 적은 칸은 둘 다 0 이다
++    uint32_t ctime_sec, ctime_nsec;
+ } ddnatv_hl_slot_t;
+ 
+ typedef struct {
+@@ -56,6 +58,7 @@ static ddnatv_hl_table_t *g_hl_table = NULL; // set once, then never changed (un
+ static int g_hl_shared = 0;                  // mapped from the rootfs' file
+ static long g_hl_next_try = 0;               // when to look for the file again (monotonic seconds)
+ static pthread_mutex_t g_hardlinks_lock = PTHREAD_MUTEX_INITIALIZER; // Pocketop: psl_lock 으로만 쥔다 (pocketop/signal-locks.c)
++static __thread int t_hl_held; // Pocketop: 이 스레드가 g_hardlinks_lock 을 쥐고 있다 (U-28)
+ 
+ #ifndef DDNATV_HOST_TEST
+ static void init_ddnatv_hook(void);
+@@ -86,18 +89,31 @@ static int hl_open_file(const char *path, int create) {
+     return (int)syscall(SYS_openat, AT_FDCWD, path, O_RDWR | O_CLOEXEC | (create ? O_CREAT : 0), 0600);
+ }
+ 
++// Pocketop: fcntl 의 잠금을 기다려 쥔다. 커널은 주인을 프로세스로 보므로, 다른 스레드가 다른 파일의 잠금을 기다리고 있으면 서로 기다리지
++// 않는데도 EDEADLK 로 거절할 수 있다. 표의 잠금을 쥔 쪽은 다른 잠금을 기다리지 않으니 곧 놓는다: 조금 뒤 다시 한다 (U-28)
++static int hl_wait_lock(int fd, short type) {
++    struct flock fl;
++    memset(&fl, 0, sizeof(fl));
++    fl.l_type = type;
++    fl.l_whence = SEEK_SET;
++    while (fcntl(fd, F_SETLKW, &fl) != 0) {
++        if (errno == EDEADLK) nanosleep(&(struct timespec){0, 1000000}, NULL);
++        else if (errno != EINTR) return -1;
++    }
++    return 0;
++}
++
+ // Takes the writers' lock on the table's file (blocking); -1 when there is no file to lock.
+-static int hl_lock_file(void) {
++// Pocketop: 읽는 쪽은 F_RDLCK 로 쥔다
++static int hl_lock_file(short type) {
+     if (!g_hl_shared) return -1;
+     char path[PATH_MAX];
+     if (!hl_table_path(path, sizeof(path))) return -1;
+     int fd = hl_open_file(path, 0);
+     if (fd < 0) return -1;
+-    struct flock fl;
+-    memset(&fl, 0, sizeof(fl));
+-    fl.l_type = F_WRLCK;
+-    fl.l_whence = SEEK_SET;
+-    while (fcntl(fd, F_SETLKW, &fl) != 0 && errno == EINTR) {
++    if (hl_wait_lock(fd, type) != 0) { // Pocketop: 잠그지 못했으면 잠근 척하지 않는다
++        syscall(SYS_close, fd);
++        return -1;
+     }
+     return fd;
+ }
+@@ -127,12 +143,11 @@ static ddnatv_hl_table_t *hl_table(int create) {
+     if (t) return t;
+     if (!create && __atomic_load_n(&g_hl_next_try, __ATOMIC_RELAXED) > hl_now_seconds()) return NULL;
+     int saved_errno = errno;
+-    if (create) {
+-        psl_lock(&g_hardlinks_lock);
+-    } else if (psl_trylock(&g_hardlinks_lock) != 0) {
+-        errno = saved_errno;
+-        return NULL;
+-    }
++    // Pocketop: 다른 스레드가 쥐고 있으면 기다린다. 전에는 표가 없다고 답해, 그때 지운 링크의 칸이 남았다. 기다리면 안 되는 것은 자기가 쥔
++    // 때뿐이다 (아래의 hl_table_path 가 훅의 stat 을 부를 수 있다). 시그널 처리기와 fork 한 자식은 signal-locks.c 가 맡는다 (U-28)
++    if (t_hl_held) return NULL;
++    psl_lock(&g_hardlinks_lock);
++    t_hl_held = 1;
+     t = g_hl_table;
+     if (!t) {
+         char path[PATH_MAX];
+@@ -153,12 +168,7 @@ static ddnatv_hl_table_t *hl_table(int create) {
+                 // New (or an older, shorter format): made by a writer, under the lock
+                 ok = 0;
+                 if (create) {
+-                    struct flock fl;
+-                    memset(&fl, 0, sizeof(fl));
+-                    fl.l_type = F_WRLCK;
+-                    fl.l_whence = SEEK_SET;
+-                    while (fcntl(fd, F_SETLKW, &fl) != 0 && errno == EINTR) {
+-                    }
++                    hl_wait_lock(fd, F_WRLCK); // Pocketop
+                     size = hl_file_size(fd);
+                     ok = size >= 0 &&
+                          ((size_t)size >= DDNATV_HL_MAP_SIZE || ftruncate(fd, DDNATV_HL_MAP_SIZE) == 0);
+@@ -171,12 +181,7 @@ static ddnatv_hl_table_t *hl_table(int create) {
+                     if (t->magic != DDNATV_HL_MAGIC || t->version != DDNATV_HL_VERSION) {
+                         if (create) {
+                             // Still under the lock taken above when the file was new; otherwise take it
+-                            struct flock fl;
+-                            memset(&fl, 0, sizeof(fl));
+-                            fl.l_type = F_WRLCK;
+-                            fl.l_whence = SEEK_SET;
+-                            while (fcntl(fd, F_SETLKW, &fl) != 0 && errno == EINTR) {
+-                            }
++                            hl_wait_lock(fd, F_WRLCK); // Pocketop
+                             if (t->magic != DDNATV_HL_MAGIC || t->version != DDNATV_HL_VERSION) hl_init_header(t);
+                         } else {
+                             munmap(m, DDNATV_HL_MAP_SIZE);
+@@ -204,6 +209,7 @@ static ddnatv_hl_table_t *hl_table(int create) {
+             __atomic_store_n(&g_hl_next_try, hl_now_seconds() + 1, __ATOMIC_RELAXED);
+         }
+     }
++    t_hl_held = 0; // Pocketop
+     psl_unlock(&g_hardlinks_lock);
+     errno = saved_errno;
+     return t;
+@@ -231,10 +237,29 @@ static long hl_find_locked(ddnatv_hl_table_t *t, uint64_t dev, uint64_t ino) {
+     return -1;
+ }
+ 
++// Pocketop: 칸이 정말 이 파일의 것인가 (U-28). 훅 밖에서(정적 Go 프로그램, 앱) 지운 파일의 칸은 남고, 커널은 그 inode 번호를 새 파일에 다시
++// 준다. 전에는 mtime 을 초까지만 견주어, 새 파일의 mtime 이 같은 초이면 상관없는 두 파일이 서로의 링크로 보였다: tar 와 rsync -H 가 새 파일
++// 대신 옛 파일을 적는다. ctime 은 프로그램이 정할 수 없고 새 파일이면 새로 매겨진다. 훅을 거친 이름 바꾸기와 chmod 뒤에는 고쳐 적는다
++// (hl_change_end). 틀리면 링크가 아닌 것으로 답한다: 사본은 원래 저마다 파일이라 잃는 것은 링크의 수뿐이다.
++// 전 판의 훅이 적은 칸에는 ctime 이 없다. mtime 을 나노초까지 견주되, 나노초가 0 이면 믿지 않는다: 패키지와 tar 가 푼 파일은 mtime 이 초
++// 단위로 맞춰져 있어 서로 다른 파일도 흔히 같다
++#define HL_CTIME_SET 0x80000000u
++static int hl_same_file(const ddnatv_hl_slot_t *s, const struct stat *st) {
++    if (s->mtime_sec != (int64_t)st->st_mtim.tv_sec || s->mtime_nsec != (int64_t)st->st_mtim.tv_nsec) return 0;
++    if (!(s->ctime_nsec & HL_CTIME_SET)) return s->mtime_nsec != 0;
++    return s->ctime_sec == (uint32_t)st->st_ctim.tv_sec && s->ctime_nsec == ((uint32_t)st->st_ctim.tv_nsec | HL_CTIME_SET);
++}
++
++static void hl_set_ctime(ddnatv_hl_slot_t *s, const struct stat *st) {
++    s->ctime_sec = (uint32_t)st->st_ctim.tv_sec;
++    s->ctime_nsec = (uint32_t)st->st_ctim.tv_nsec | HL_CTIME_SET;
++}
++
+ // Writers: the process' mutex, the file's lock, then the sequence number made odd.
+ static int hl_write_begin(ddnatv_hl_table_t *t) {
+     psl_lock(&g_hardlinks_lock);
+-    int fd = hl_lock_file();
++    t_hl_held = 1; // Pocketop
++    int fd = hl_lock_file(F_WRLCK);
+     uint32_t seq = __atomic_load_n(&t->seq, __ATOMIC_RELAXED);
+     // An odd number left by a writer that died: the lock was given up with it
+     if (!(seq & 1)) seq++;
+@@ -246,6 +271,7 @@ static int hl_write_begin(ddnatv_hl_table_t *t) {
+ static void hl_write_end(ddnatv_hl_table_t *t, int fd) {
+     __atomic_store_n(&t->seq, __atomic_load_n(&t->seq, __ATOMIC_RELAXED) + 1, __ATOMIC_RELEASE);
+     hl_unlock_file(fd);
++    t_hl_held = 0; // Pocketop
+     psl_unlock(&g_hardlinks_lock);
+ }
+ 
+@@ -287,12 +313,14 @@ static int hl_put_locked(ddnatv_hl_table_t *t, const struct stat *st, uint64_t g
+     s->group_dev = group_dev;
+     s->group_ino = group_ino;
+     s->nlink = 1;
++    hl_set_ctime(s, st); // Pocketop
+     s->state = DDNATV_HL_USED;
+     return 0;
+ }
+ 
+ static void hl_remove_locked(ddnatv_hl_table_t *t, long i) {
+     t->slots[i].state = DDNATV_HL_DELETED;
++    t->slots[i].ctime_sec = t->slots[i].ctime_nsec = 0; // Pocketop: 전 판의 훅이 이 칸을 다시 쓸 때 남의 ctime 이 남지 않게
+     t->used--;
+     t->deleted++;
+ }
+@@ -347,15 +375,28 @@ static void hl_remove_copy_locked(ddnatv_hl_table_t *t, long i) {
+     hl_update_group_locked(t, group_dev, group_ino);
+ }
+ 
++static int real_fstatat(int dirfd, const char *path, struct stat *st, int flags); // Pocketop
++
+ // Records that the file [copy] is an emulated hard link of [old].
+-static void register_emulated_hardlink(const struct stat *old, const struct stat *copy) {
++// Pocketop: 두 파일을 연 fd 를 받아 잠근 뒤에 다시 본다 (U-28). 복사하는 동안 지워졌으면 적지 않는다: 그 번호는 곧 다른 파일의 것이 된다.
++// 원본에 누가 썼으면 사본과 내용이 다르므로 역시 적지 않는다
++static void register_emulated_hardlink(const struct stat *read_from, int fd_old, int fd_copy) {
+     ddnatv_hl_table_t *t = hl_table(1);
+     if (!t) return;
+     int saved_errno = errno;
+     int fd = hl_write_begin(t);
++    struct stat old_now, copy_now, *old = &old_now, *copy = &copy_now;
++    if (real_fstatat(fd_old, "", old, AT_EMPTY_PATH) != 0 || real_fstatat(fd_copy, "", copy, AT_EMPTY_PATH) != 0 ||
++        old->st_nlink == 0 || copy->st_nlink == 0 || old->st_ino != read_from->st_ino || old->st_dev != read_from->st_dev ||
++        old->st_mtim.tv_sec != read_from->st_mtim.tv_sec || old->st_mtim.tv_nsec != read_from->st_mtim.tv_nsec) {
++        hl_write_end(t, fd);
++        errno = saved_errno;
++        return;
++    }
+     uint64_t group_dev = old->st_dev, group_ino = old->st_ino;
+     long i = hl_find_locked(t, old->st_dev, old->st_ino);
+-    if (i >= 0 && t->slots[i].mtime_sec == old->st_mtim.tv_sec) {
++    if (i >= 0 && hl_same_file(&t->slots[i], old)) { // Pocketop
++        hl_set_ctime(&t->slots[i], old);             // Pocketop: 전 판이 적은 칸이면 여기서 채운다
+         // Linking a copy again: the new copy joins the same group
+         group_dev = t->slots[i].group_dev;
+         group_ino = t->slots[i].group_ino;
+@@ -371,42 +412,64 @@ static void register_emulated_hardlink(const struct stat *old, const struct stat
+     errno = saved_errno;
+ }
+ 
+-// Forgets a copy whose name was removed; the last copy of a group goes back to a plain file.
+-static void unregister_emulated_hardlink(dev_t dev, ino_t ino) {
+-    ddnatv_hl_table_t *t = hl_table(0);
+-    if (!t || __atomic_load_n(&t->used, __ATOMIC_RELAXED) == 0) return;
+-    int saved_errno = errno;
+-    int fd = hl_write_begin(t);
+-    long i = hl_find_locked(t, dev, ino);
+-    if (i >= 0) hl_remove_copy_locked(t, i);
+-    hl_write_end(t, fd);
++// Pocketop: 표에서 칸을 찾아 out 에 담는다. 그 사이 쓴 쪽이 없었는지는 부른 쪽이 본다
++static int hl_scan(ddnatv_hl_table_t *t, uint64_t dev, uint64_t ino, ddnatv_hl_slot_t *out) {
++    uint32_t i = hl_hash(dev, ino);
++    for (uint32_t n = 0; n < DDNATV_HL_SLOTS; n++, i = (i + 1) & (DDNATV_HL_SLOTS - 1)) {
++        const volatile ddnatv_hl_slot_t *s = &t->slots[i];
++        uint32_t state = s->state;
++        if (state == DDNATV_HL_EMPTY) break;
++        if (state == DDNATV_HL_USED && s->ino == ino && s->dev == dev) {
++            memcpy(out, (const void *)s, sizeof(*out));
++            return 1;
++        }
++    }
++    return 0;
++}
++
++// Pocketop: 잠그지 않고 한 번 읽는다. 읽는 사이 쓴 쪽이 있었으면 0
++static int hl_try_read(ddnatv_hl_table_t *t, uint64_t dev, uint64_t ino, ddnatv_hl_slot_t *out, int *found) {
++    uint32_t seq = __atomic_load_n(&t->seq, __ATOMIC_ACQUIRE);
++    if (seq & 1) return 0;
++    *found = hl_scan(t, dev, ino, out);
++    __atomic_thread_fence(__ATOMIC_ACQUIRE);
++    return __atomic_load_n(&t->seq, __ATOMIC_RELAXED) == seq;
++}
++
++// Pocketop: 쓰는 쪽을 멈춰 세우고 읽는다 (U-28). 프로세스의 자물쇠를 먼저 쥐는 까닭은 fcntl 의 잠금이 프로세스의 것이어서다: 여기서 파일을
++// 닫으면 같은 프로세스의 다른 스레드가 쓰는 중에 쥔 잠금까지 풀린다
++static int hl_read_locked(ddnatv_hl_table_t *t, uint64_t dev, uint64_t ino, ddnatv_hl_slot_t *out) {
++    int found = 0, died = 0, saved_errno = errno;
++    psl_lock(&g_hardlinks_lock);
++    t_hl_held = 1;
++    int fd = hl_lock_file(F_RDLCK);
++    if (fd >= 0) {
++        // 잠금을 쥐었는데 홀수면 쓰다 죽은 쪽이 남긴 것이다
++        died = __atomic_load_n(&t->seq, __ATOMIC_ACQUIRE) & 1;
++        found = hl_scan(t, dev, ino, out);
++    } else {
++        // 잠글 파일이 없거나 열 fd 가 모자라다: 1초까지 틈을 기다리고, 그래도 없으면 있는 대로 읽는다
++        int ok = 0;
++        for (int i = 0; i < 1000 && !(ok = hl_try_read(t, dev, ino, out, &found)); i++) nanosleep(&(struct timespec){0, 1000000}, NULL);
++        if (!ok) found = hl_scan(t, dev, ino, out);
++    }
++    hl_unlock_file(fd);
++    t_hl_held = 0;
++    psl_unlock(&g_hardlinks_lock);
++    if (died) hl_write_end(t, hl_write_begin(t)); // 짝수로 돌려놓는다: 두면 다음 링크를 만들 때까지 모든 stat 이 여기로 온다
+     errno = saved_errno;
++    return found;
+ }
+ 
+ // Reads the slot of a copy without a lock: 1 and [out] when there is one.
+ static int hl_read(ddnatv_hl_table_t *t, uint64_t dev, uint64_t ino, ddnatv_hl_slot_t *out) {
++    if (t_hl_held) return hl_scan(t, dev, ino, out); // Pocketop: 쓰는 쪽이 자기다
++    int found = 0;
+     for (int tries = 0; tries < 64; tries++) {
+-        uint32_t seq = __atomic_load_n(&t->seq, __ATOMIC_ACQUIRE);
+-        if (seq & 1) {
+-            sched_yield();
+-            continue;
+-        }
+-        int found = 0;
+-        uint32_t i = hl_hash(dev, ino);
+-        for (uint32_t n = 0; n < DDNATV_HL_SLOTS; n++, i = (i + 1) & (DDNATV_HL_SLOTS - 1)) {
+-            const volatile ddnatv_hl_slot_t *s = &t->slots[i];
+-            uint32_t state = s->state;
+-            if (state == DDNATV_HL_EMPTY) break;
+-            if (state == DDNATV_HL_USED && s->ino == ino && s->dev == dev) {
+-                memcpy(out, (const void *)s, sizeof(*out));
+-                found = 1;
+-                break;
+-            }
+-        }
+-        __atomic_thread_fence(__ATOMIC_ACQUIRE);
+-        if (__atomic_load_n(&t->seq, __ATOMIC_RELAXED) == seq) return found;
++        if (hl_try_read(t, dev, ino, out, &found)) return found;
++        sched_yield();
+     }
+-    return 0; // a writer that does not finish: as if there were no links
++    return hl_read_locked(t, dev, ino, out); // Pocketop: 전에는 링크가 없다고 답했다
+ }
+ 
+ // Makes a stat() result of an emulated hard link look like a real one: the inode number of the
+@@ -415,7 +478,7 @@ static void apply_emulated_hardlink(struct stat *st) {
+     if (!st || !hardlinks_maybe_any()) return;
+     ddnatv_hl_slot_t s;
+     if (!hl_read(g_hl_table, st->st_dev, st->st_ino, &s)) return;
+-    if (s.mtime_sec != (int64_t)st->st_mtim.tv_sec) return;
++    if (!hl_same_file(&s, st)) return; // Pocketop
+     if (s.nlink > (uint32_t)st->st_nlink) st->st_nlink = (nlink_t)s.nlink;
+     st->st_ino = (ino_t)s.group_ino;
+ }
+@@ -522,21 +585,62 @@ static int real_fstatat(int dirfd, const char *path, struct stat *st, int flags)
+ #endif
+ }
+ 
+-// Before a name is removed or replaced (unlink, rename over it): whether it is an emulated hard
+-// link, and which. Costs nothing until the process has made one.
+-static int lookup_emulated_hardlink_at(int dirfd, const char *path, dev_t *dev, ino_t *ino) {
+-    if (!path || !hardlinks_maybe_any()) return 0;
++// Pocketop: 이름을 지우거나 덮는 일(unlink, rename)과 그 칸을 치우는 일을 표를 잠근 채 한 번에 한다 (U-28). 전에는 지운 뒤에 치웠는데, 그 틈에
++// 커널이 같은 inode 번호를 새 파일에 주면 새 파일이 옛 링크로 보이거나, 새 파일이 적은 칸을 이쪽이 치웠다. 링크가 아닌 파일은 잠그지 않는다
++// 남는 파일(이름을 바꾸는 파일, chmod 하는 파일)은 ctime 이 바뀌므로 칸에 새로 적는다
++typedef struct {
++    dev_t dev;
++    ino_t ino; // 0: 칸이 없다
++} hl_file_t;
++
++typedef struct {
++    ddnatv_hl_table_t *t;  // NULL: 표와 상관없는 이름이라 잠그지 않았다
++    int fd;
++    hl_file_t gone, kept;
++} hl_change_t;
++
++// 이 이름의 파일에 칸이 있나. 잠그기 전에도(hl_read) 잠근 뒤에도(hl_scan) 부른다
++static int hl_name_slot(int dirfd, const char *path, int flags, struct stat *st, ddnatv_hl_slot_t *s) {
++    return path && real_fstatat(dirfd, path, st, flags) == 0 && hl_read(g_hl_table, st->st_dev, st->st_ino, s);
++}
++
++// gone: 없어질 이름, kept: 남는 파일. 없으면 NULL
++static void hl_change_begin(hl_change_t *c, int gone_dirfd, const char *gone, int kept_dirfd, const char *kept, int kept_flags) {
++    c->t = NULL;
++    if (t_hl_held || !hardlinks_maybe_any()) return;
+     int saved_errno = errno;
+     struct stat st;
+-    int found = 0;
+-    if (real_fstatat(dirfd, path, &st, AT_SYMLINK_NOFOLLOW) == 0) {
+-        ddnatv_hl_slot_t s;
+-        found = hl_read(g_hl_table, st.st_dev, st.st_ino, &s);
+-        *dev = st.st_dev;
+-        *ino = st.st_ino;
++    ddnatv_hl_slot_t s;
++    if (hl_name_slot(gone_dirfd, gone, AT_SYMLINK_NOFOLLOW, &st, &s) || hl_name_slot(kept_dirfd, kept, kept_flags, &st, &s)) {
++        c->t = g_hl_table;
++        c->fd = hl_write_begin(c->t);
++        // 기다리는 사이 이름이 다른 파일의 것이 됐을 수 있다: 다시 본다
++        c->gone.ino = c->kept.ino = 0;
++        if (hl_name_slot(kept_dirfd, kept, kept_flags, &st, &s)) {
++            if (hl_same_file(&s, &st)) c->kept = (hl_file_t){st.st_dev, st.st_ino};
++            else hl_remove_copy_locked(c->t, hl_find_locked(c->t, st.st_dev, st.st_ino)); // 번호만 같은 옛 파일의 칸이거나 그 뒤에 쓴 파일
++        }
++        if (hl_name_slot(gone_dirfd, gone, AT_SYMLINK_NOFOLLOW, &st, &s)) c->gone = (hl_file_t){st.st_dev, st.st_ino};
++        if (c->gone.ino == c->kept.ino && c->gone.dev == c->kept.dev) c->gone.ino = 0; // rename(a, a)
+     }
+     errno = saved_errno;
+-    return found;
++}
++
++// done: 일이 됐다. now: 남는 파일의 지금 이름
++static void hl_change_end(hl_change_t *c, int done, int now_dirfd, const char *now, int now_flags) {
++    if (!c->t) return;
++    int saved_errno = errno;
++    long i = done && c->gone.ino ? hl_find_locked(c->t, c->gone.dev, c->gone.ino) : -1;
++    if (i >= 0) hl_remove_copy_locked(c->t, i);
++    struct stat st;
++    // 지우기로 묶음에 하나만 남았으면 남는 파일의 칸도 없어졌을 수 있다
++    if (done && c->kept.ino && (i = hl_find_locked(c->t, c->kept.dev, c->kept.ino)) >= 0 &&
++        real_fstatat(now_dirfd, now, &st, now_flags) == 0 && st.st_dev == c->kept.dev && st.st_ino == c->kept.ino) {
++        hl_set_ctime(&c->t->slots[i], &st);
++    }
++    hl_write_end(c->t, c->fd);
++    c->t = NULL;
++    errno = saved_errno;
+ }
+ 
+ static int ddnatv_emulate_hardlinkat(int olddirfd, const char *rold, int newdirfd, const char *rnew) {
+@@ -650,17 +754,7 @@ static int ddnatv_emulate_hardlinkat(int olddirfd, const char *rold, int newdirf
+     // A hard link shares the times of the original (tar, dpkg and make compare them).
+     const struct timespec times[2] = { st.st_atim, st.st_mtim };
+     futimens(fd_new, times);
+-    struct stat st_new;
+-    memset(&st_new, 0, sizeof(st_new));
+-#ifndef DDNATV_HOST_TEST
+-    static int (*orig_fstat)(int, struct stat *) = NULL;
+-    if (!orig_fstat) orig_fstat = (int (*)(int, struct stat *))dlsym(RTLD_NEXT, "fstat");
+-    if (orig_fstat) orig_fstat(fd_new, &st_new);
+-    else fstat(fd_new, &st_new);
+-#else
+-    fstat(fd_new, &st_new);
+-#endif
+-
++    if (!copy_failed) register_emulated_hardlink(&st, fd_old, fd_new); // Pocketop: 닫기 전에
+     close(fd_old);
+     close(fd_new);
+ 
+@@ -670,7 +764,6 @@ static int ddnatv_emulate_hardlinkat(int olddirfd, const char *rold, int newdirf
+         return -1;
+     }
+ 
+-    register_emulated_hardlink(&st, &st_new);
+     return 0;
+ }
+ 
+diff --git a/tools/nativeguest/hook/identity.c b/tools/nativeguest/hook/identity.c
+index f862f76..ece418a 100644
+--- a/tools/nativeguest/hook/identity.c
++++ b/tools/nativeguest/hook/identity.c
+@@ -142,11 +142,10 @@ int hook_stat(const char *path, struct stat *st) {
+ }
+ 
+ int hook_unlink(const char *path) {
+-    dev_t hl_dev = 0;
+-    ino_t hl_ino = 0;
+-    int hardlinked = lookup_emulated_hardlink_at(AT_FDCWD, path, &hl_dev, &hl_ino);
++    hl_change_t hl; // Pocketop
++    hl_change_begin(&hl, AT_FDCWD, path, -1, NULL, 0);
+     int ret = unlink(path);
+-    if (ret == 0 && hardlinked) unregister_emulated_hardlink(hl_dev, hl_ino);
++    hl_change_end(&hl, ret == 0, -1, NULL, 0);
+     return ret;
+ }
+ #else

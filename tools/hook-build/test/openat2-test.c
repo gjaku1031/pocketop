@@ -3,6 +3,7 @@
 // 쓰기: openat2-test same|odd|race|signal|mount
 #define _GNU_SOURCE
 #include <dirent.h>
+#include <dlfcn.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <linux/filter.h>
@@ -292,6 +293,16 @@ static int in_signal(const char *top) {
     sigaltstack(&st, NULL);
     struct sigaction sa = { .sa_handler = on_alarm, .sa_flags = SA_ONSTACK | SA_RESTART };
     sigaction(SIGALRM, &sa, NULL);
+    // libc 에 openat2 가 없으면(2.43 전) 훅이 부를 때마다 dlsym 으로 다시 찾던 것: 못 찾은 dlsym 은 dlerror 에 글을 남긴다.
+    // 처리기 안의 dlsym 은 ld.so 의 자물쇠나 malloc 에 걸린다
+    struct how first = { O_RDONLY, 0, BENEATH };
+    for (int i = 0; i < 2; i++) {
+        dlerror();
+        int fd = hook_openat2(AT_FDCWD, "d/f", &first, sizeof(first));
+        if (fd >= 0) close(fd);
+    }
+    const char *looked = dlerror();
+    CHECK(!looked, "두 번째에도 dlsym 으로 찾는다: %s", looked);
     // 흉내 낸 CPU 에서는 한 번 여는 데 1ms 가까이 걸린다: 더 촘촘하면 처리기만 돌고 나아가지 못한다
     struct itimerval it = { { 0, 5000 }, { 0, 5000 } };
     setitimer(ITIMER_REAL, &it, NULL);
