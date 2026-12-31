@@ -201,7 +201,7 @@ class RelayTest {
         RelayCalls calls = new RelayCalls(guest, Map.of("command", (link, uid) -> {
             got.add("command " + uid);
             link.output().write('k');
-        }), 2, false);
+        }), 2, 8, false);
         calls.start();
         calls.start();
         RelayLink a = guest.next();
@@ -227,7 +227,7 @@ class RelayTest {
         for (int slow : new int[] {300, 0}) {
             BentDialer bent = new BentDialer(guest);
             bent.slowMs = slow;
-            RelayCalls calls = new RelayCalls(bent, Map.of("command", (link, uid) -> { }), 4, false);
+            RelayCalls calls = new RelayCalls(bent, Map.of("command", (link, uid) -> { }), 4, 8, false);
             calls.start();
             for (int i = 0; i < 5; i++) {
                 Thread.sleep(50);

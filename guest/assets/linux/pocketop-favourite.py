@@ -7,8 +7,10 @@ usage: pocketop-favourite.py apps               메뉴에 나오는 앱: 한 줄
 open 의 끝 코드: 0 됐다, 3 그 앱이 없다, 4 띄우지 못했다, 5 띄웠지만 창이 뜨지 않았다, 6 데스크탑 세션이 없다
 
 앱은 데스크탑 세션 밖에서 부른다: 세션의 환경은 지킴이가 남긴 파일(pocketop-session-env)에서 읽는다.
+가상 머신의 우분투(avf 판)에서는 systemd 가 세션을 맡으므로 거기에 묻고, 띄우는 앱도 세션의 것으로 만든다.
 창을 찾고 앞뒤를 바꾸는 법은 옛 런처 확장(0.6.0 에서 없앰)과 같다.
 """
+import json
 import os
 import re
 import signal
@@ -25,6 +27,8 @@ NOT_FOUND, NOT_STARTED, NO_WINDOW, NO_SESSION = 3, 4, 5, 6
 SESSION_WAIT = float(os.environ.get("POCKETOP_SESSION_WAIT", "20"))
 WINDOW_WAIT = float(os.environ.get("POCKETOP_WINDOW_WAIT", "30"))
 MAX_ICON = 512   # 앱이 그려 주는 크기 (GuestPictures)
+# 가상 머신의 우분투인가. 우분투가 앱의 프로세스로 도는 판에는 systemd 가 없다
+VM = os.path.exists(os.environ.get("POCKETOP_RELAY", "/run/pocketop/bin/pocketop-relay"))
 
 PRESS = """(function () {
     const is = (w) => names.indexOf((w.desktopFileName || "").toLowerCase()) >= 0 || names.indexOf((w.resourceClass || "").toLowerCase()) >= 0;
@@ -171,16 +175,37 @@ def run_in_kwin(text):
 
 
 # ---- 세션 ----
+def kept_env():
+    """지킴이가 남긴 파일의 환경. 아직 없으면 빈 목록"""
+    if not os.access(SESSION, os.R_OK):
+        return []
+    out = subprocess.run(["bash", "-c", '. "$1" && exec env -0', "sh", SESSION], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, check=False).stdout
+    return out.decode("utf-8", "surrogateescape").split("\0")
+
+
+def manager_env():
+    """사용자의 systemd 가 든 환경. Plasma 가 뜨며 제 것을 넘긴다. 데스크탑이 없으면 빈 목록"""
+    os.environ["XDG_RUNTIME_DIR"] = run = "/run/user/%d" % os.getuid()   # 데스크탑이 뜨기 전에 불렸으면 없다
+    os.environ["DBUS_SESSION_BUS_ADDRESS"] = "unix:path=%s/bus" % run
+    out = subprocess.run(["busctl", "--user", "--json=short", "get-property", "org.freedesktop.systemd1", "/org/freedesktop/systemd1",
+                          "org.freedesktop.systemd1.Manager", "Environment"],
+                         stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, check=False).stdout
+    pairs = json.loads(out)["data"] if out else []
+    if not any(p.startswith("WAYLAND_DISPLAY=") for p in pairs):
+        return []
+    os.environ.pop("BROWSER", None)   # 세션 안에서는 주소를 앱에 보내지 않고 KDE 의 기본 브라우저로 연다
+    return pairs
+
+
 def session(wait):
     """데스크탑 세션의 환경을 입는다. 앱이 준 표시(POCKETOP_*)는 지킨다. 입었으면 참"""
     end = time.monotonic() + wait
-    while not os.access(SESSION, os.R_OK):
+    while not (pairs := manager_env() if VM else kept_env()):
         if time.monotonic() >= end:
             return False
         time.sleep(0.25)
     ours = {k: v for k, v in os.environ.items() if k.startswith("POCKETOP_")}
-    out = subprocess.run(["bash", "-c", '. "$1" && exec env -0', "sh", SESSION], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, check=False).stdout
-    for pair in out.decode("utf-8", "surrogateescape").split("\0"):
+    for pair in pairs:
         k, eq, v = pair.partition("=")
         if eq:
             os.environ[k] = v
@@ -202,7 +227,9 @@ def open_app(want, front):
         press(names, front)
         return 0
     # 세션의 프로그램으로 띄운다. gio 는 실행 항목의 Exec 과 DBusActivatable 을 풀어 준다
-    started = subprocess.run(["gio", "launch", path], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True, check=False)
+    # systemd 가 있으면 세션의 묶음(scope)에 넣는다: 앱과의 연결이 끊겨도 돌고, 데스크탑을 끄면 같이 끝난다
+    scope = ["systemd-run", "--user", "--scope", "--quiet", "--collect", "--slice=app.slice"] if VM else []
+    started = subprocess.run([*scope, "gio", "launch", path], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True, check=False)
     if started.returncode != 0:
         return NOT_STARTED
     end = time.monotonic() + WINDOW_WAIT
@@ -217,7 +244,31 @@ def command(text):
     if os.environ.get("POCKETOP_DESKTOP_UP") == "1":
         session(0)
     os.environ.pop("POCKETOP_DESKTOP_UP", None)
-    os.execvp("bash", ["bash", "-lc", text])
+    run = ["bash", "-lc", text]
+    if VM:
+        return command_with_reader(run)
+    os.execvp("bash", run)
+    return 127
+
+
+def command_with_reader(run):
+    """relay 는 명령이 끝나면 출력을 닫는다. 명령이 뒤에 남긴 프로그램이 그 뒤에 글을 찍다가 죽지 않게, 따로 도는 것이 끝까지 읽어 준다"""
+    rd, wr = os.pipe()
+    if os.fork() == 0:
+        os.setsid()
+        os.close(wr)
+        signal.signal(signal.SIGHUP, signal.SIG_IGN)
+        listening = True
+        while data := os.read(rd, 65536):
+            try:
+                if listening:
+                    os.write(1, data)
+            except OSError:
+                listening = False
+        os._exit(0)
+    os.close(rd)
+    code = subprocess.run(run, stdout=wr, stderr=wr, check=False).returncode
+    return 128 - code if code < 0 else code
 
 
 def main(args):

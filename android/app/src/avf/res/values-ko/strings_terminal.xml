@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="guest_off">우분투 꺼짐</string>
+    <string name="terminal_starting">우분투 켜는 중…</string>
+    <string name="terminal_off">우분투 꺼짐: 아무 키나 누르면 켜짐</string>
+    <string name="terminal_failed">터미널을 열 수 없습니다 (%1$s). 아무 키나 누르면 다시 시도</string>
+</resources>

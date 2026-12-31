@@ -28,8 +28,6 @@ public final class HookGuest implements Guest {
     /** 주소 열기의 abstract 소켓. 게스트의 pocketop-open 이 이 이름에 붙는다 */
     public static final String OPEN = "pocketop-open";
     private static final int ANSWER_MS = 2_000;
-    /** {@code wl_display.sync}: 물체 1, opcode 0 과 길이 12, 새 콜백 2 (리틀 엔디언). 컴포지터가 처리하면 콜백의 답이 온다 */
-    private static final byte[] WL_SYNC = {1, 0, 0, 0, 0, 0, 12, 0, 2, 0, 0, 0};
 
     /**
      * 런타임에 앱을 넘기고 만든다. 앱이 뜰 때, 우분투를 쓰는 다른 것보다 먼저.
@@ -43,18 +41,14 @@ public final class HookGuest implements Guest {
     @Override public int generation() { return LinuxRuntime.generation(); }
     @Override public GuestState state() { return GuestState.read(LinuxRuntime.root(), LinuxRuntime.available()); }
 
-    /**
-     * 중첩 KWin 이 wayland-1 에서 답하는지. 연결만 해 보면 안 된다: wayland-1 을 여는 것은 kwin_wayland_wrapper 라
-     * KWin 이 뜨기 전이나 멈춘 뒤에도 연결은 된다
-     */
+    /** 중첩 KWin 이 wayland-1 에서 답하는지 */
     @Override public boolean desktopUp() {
         File sock = LinuxRuntime.guestRun("wayland-1");
         if (!sock.exists()) return false;
         try (LocalSocket s = new LocalSocket()) {
             s.connect(new LocalSocketAddress(sock.getPath(), LocalSocketAddress.Namespace.FILESYSTEM));
             s.setSoTimeout(ANSWER_MS);
-            s.getOutputStream().write(WL_SYNC);
-            return s.getInputStream().read() >= 0;
+            return WaylandPing.answers(s.getInputStream(), s.getOutputStream());
         } catch (IOException e) {
             return false;
         }
@@ -67,6 +61,8 @@ public final class HookGuest implements Guest {
         String[] env = pb.environment().entrySet().stream().map(e -> e.getKey() + "=" + e.getValue()).toArray(String[]::new);
         return LocalPty.start(pb.directory().getPath(), pb.command().toArray(new String[0]), null, env, cols, rows, xpixel, ypixel);
     }
+
+    @Override public String script(String name) { return "/usr/local/lib/pocketop/" + name; }
 
     @Override public void endMarked(String variable, String value) {
         MarkedProcesses.end(new MarkedProcesses.Phone() {

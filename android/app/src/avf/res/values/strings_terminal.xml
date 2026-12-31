@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="guest_off">Ubuntu is off</string>
+    <string name="terminal_starting">Starting Ubuntu…</string>
+    <string name="terminal_off">Ubuntu is off: press any key to start it</string>
+    <string name="terminal_failed">Couldn’t open the terminal (%1$s): press any key to try again</string>
+</resources>

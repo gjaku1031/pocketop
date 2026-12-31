@@ -7,8 +7,8 @@ import io.github.gjaku1031.pocketop.vm.VmService;
 
 import java.io.IOException;
 
-/** avf 판의 {@link Guest}: 가상 머신에서 도는 우분투. 깔렸는지 답하고 끄기만 한다. 프로그램을 돌리는 것은 아직 모두 우분투가 없다며 던진다 */
-public final class AvfGuest extends NoGuest {
+/** avf 판의 {@link Guest}: 가상 머신에서 도는 우분투. 깔렸는지 답하고 끄기만 한다. 프로그램을 돌리고 받는 것은 {@link RelayGuest} */
+public final class AvfGuest extends RelayGuest {
     /** 다 깔린 우분투. 판을 묻는 것은 우분투를 켜야 알 수 있어 비워 둔다 */
     private static final GuestState INSTALLED = new GuestState(true, null, 0, 0, "KDE Plasma", true, false, false, null);
 
@@ -20,9 +20,12 @@ public final class AvfGuest extends NoGuest {
      *
      * @param app 앱
      */
-    public AvfGuest(Context app) {
+    public AvfGuest(Context app) { this(app, VmPort.of(app)); }
+
+    private AvfGuest(Context app, VmPort vm) {
+        super(GuestLine.of(app, vm));
         this.app = app;
-        vm = VmPort.of(app);
+        this.vm = vm;
     }
 
     /** 디스크만 본다. 가상 머신이 꺼져 있어도 답한다 */

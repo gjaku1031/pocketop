@@ -93,6 +93,14 @@ public interface Guest {
     PtyProcess pty(GuestCommand c, int cols, int rows, int xpixel, int ypixel) throws IOException;
 
     /**
+     * 우리가 우분투에 두는 스크립트의 자리.
+     *
+     * @param name 파일 이름
+     * @return 우분투의 절대 경로. 그 우분투에 있는지는 보지 않는다
+     */
+    String script(String name);
+
+    /**
      * 환경 변수에 이 값을 가진 프로그램과 그것이 낳은 것을 모두 끝낸다. 부모가 먼저 끝나 떨어져 나온 것도 찾는다. 몇 초 걸릴 수 있다: 뒷 스레드에서.
      *
      * @param variable 표시로 쓴 환경 변수

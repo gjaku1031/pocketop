@@ -16,7 +16,7 @@ public final class GuestCommand {
     String name;
     /** 더하거나 덮을 환경. 값이 null 이면 뺀다 */
     final Map<String, String> env = new LinkedHashMap<>();
-    boolean phoneFiles, noInput, mergeError, dropError;
+    boolean phoneFiles, session, noInput, mergeError, dropError;
 
     /**
      * 띄울 것을 정한다.
@@ -62,6 +62,13 @@ public final class GuestCommand {
      * @return this
      */
     public GuestCommand showPhoneFiles() { phoneFiles = true; return this; }
+
+    /**
+     * 데스크탑 세션의 폴더({@code XDG_RUNTIME_DIR})를 알려 준다: 세션이 남긴 것을 읽거나 세션에 말을 거는 프로그램에.
+     *
+     * @return this
+     */
+    public GuestCommand session() { session = true; return this; }
 
     /**
      * 표준 입력을 바로 끝난 것으로 준다.
