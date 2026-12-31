@@ -36,6 +36,7 @@ type relay struct {
 	events *events
 	calls  *calls
 	phone  phoneFiles
+	folder sync.Mutex // 폰의 폴더를 붙이고 떼는 일은 하나씩
 	jobs   atomic.Int64
 
 	mu        sync.Mutex
@@ -146,6 +147,11 @@ func main() {
 	}
 	if os.Geteuid() == 0 {
 		protectFromOOM()
+	}
+	if inUbuntu() {
+		if err := closePhone(phoneFilesPath); err != nil {
+			log.Printf("%s looks empty until the phone is there: %v", phoneFilesPath, err)
+		}
 	}
 	if err := newRelay(*runDir, *user).start(listenOn); err != nil {
 		log.Fatal(err)

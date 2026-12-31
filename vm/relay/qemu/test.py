@@ -317,16 +317,12 @@ def test():
     check("keys reach the kernel and are let go", events == [(1, 30, 1), (0, 0, 0), (1, 30, 0), (0, 0, 0)], events)
     reader.close()
 
-    # 9P 의 서버는 avf-files 카드가 만든다. 여기서는 연결이 커널까지 넘어가고, 서버가 아니면 실패로 답하는지만
+    # 여기는 initrd 라 폰의 파일을 받지 않는다. 우분투에 붙는 것은 vm/phonefiles/test.sh 가 본다
+    check("this is not Ubuntu yet", hello["ubuntu"] is False)
     l = Link(PHONE)
-    if b"9p" in sh("cat /proc/filesystems")[0]:
-        l.close()
-        r = ask(c, do="mount")
-        check("mount without a 9P server fails", not r["ok"], r)
-    else:
-        r = ask(c, do="mount")
-        check("mount is refused by a kernel without 9P", r["error"] == "failed", r)
-        l.close()
+    r = ask(c, do="mount")
+    check("an initrd does not take the phone's files", r.get("error") == "failed" and "not started" in r["message"], r)
+    l.close()
 
     # 새 제어 연결이 앞의 것을 밀어낸다
     d, _ = control()

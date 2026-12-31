@@ -17,8 +17,10 @@ import java.io.IOException;
  * <li>이음의 크기는 이을 때의 창으로 정해지고 도중에 바뀌지 않는다. 다른 크기의 창이 오면 그림을 맞춰 늘린다({@link ScreenFit}): 다시 이으면
  *     게스트의 GPU 를 쓰던 프로그램이 모두 죽는다. 새 크기로 잇는 것은 데스크탑을 껐다 켤 때다.</li>
  * <li>주사율은 이음에는 모니터가 낼 수 있는 가장 높은 것을 알리고, 박자는 지금 도는 것을 바로 따른다.</li>
- * <li>렌더러만 멈추면 우분투는 두고 다시 잇는다. 잇달아 멈추면 그만둔다 ({@link DesktopRestarts}). 새 창은 새 기회다.</li>
- * <li>돌던 가상 머신이 스스로 죽으면 한 번 다시 켠다. 렌더러가 먼저 알든 나중에 알든 같다. 일부러 끈 것은 켜지 않는다.</li>
+ * <li>렌더러만 멈추면 우분투는 두고 다시 잇는다. 잇달아 멈추면 그만둔다 ({@link LinkEnds}). 새 창은 새 기회다.</li>
+ * <li>렌더러를 끝내지 못하면 이 프로세스를 끝낸다: 메인이 새로 띄우고, 가상 머신은 {@code :vm} 에서 그대로 돈다. 새 프로세스는 이것도 렌더러가
+ *     한 번 끝난 것으로 센다.</li>
+ * <li>돌던 가상 머신이 스스로 죽으면 한 번 다시 켠다. 렌더러가 먼저 알든 나중에 알든, 그 사이 이 프로세스가 새로 떴든 같다. 일부러 끈 것은 켜지 않는다.</li>
  * <li>게스트에 걸리지 않으면 걸릴 때까지 다시 하고, 걸렸는데 렌더러가 거절하면({@link Refused}) 몇 번 만에 그만둔다.</li>
  * </ul>
  */
@@ -47,13 +49,20 @@ final class ScreenOwner<S> implements Runnable {
         /** 모니터가 지금 도는 주사율 */
         void refresh(float hz);
 
-        /** 렌더러를 끝낸다. 돌아온 뒤에는 {@link ScreenOwner#painted}·{@link ScreenOwner#stopped} 를 부르지 않는다 */
-        void close();
+        /**
+         * 렌더러를 끝낸다. 돌아온 뒤에는 {@link ScreenOwner#painted}·{@link ScreenOwner#stopped} 를 부르지 않는다
+         *
+         * @return false 면 렌더러가 멈추지 않아 아무것도 놓지 못했다: 이 프로세스에서는 다시 이을 수 없다
+         */
+        boolean close();
     }
 
     /** 주인 스레드에서 부른다 ({@link #state}·{@link #fit} 만 다른 스레드에서도, 자물쇠를 쥔 채로) */
     interface Port<S> {
         void startMachine();
+
+        /** 이 프로세스를 끝낸다. 메인이 새로 띄운다 */
+        void die();
 
         /**
          * 이 크기의 화면을 만든다. 아직 돌지 않는다
@@ -76,16 +85,15 @@ final class ScreenOwner<S> implements Runnable {
 
     /** 이음이 안 됐거나 끊긴 뒤 다시 잇기까지 (ms) */
     static final long AGAIN_MS = 1_000;
-    /** 잇따라 이만큼 거절당하면 그만둔다. 한 번이 아닌 것은 바쁜 게스트가 인사에 늦은 것도 거절로 보여서다 */
+    /** 잇따라 이만큼 거절당하면 그만둔다. 한 번이 아닌 것은 인사하는 사이 게스트가 끊긴 것도 거절로 보여서다 */
     static final int REFUSALS = 3;
 
     private enum Step { START, OPEN, CLOSE, STOP_SESSION, QUIT }
 
     private final Port<S> port;
-    /** 이음이 끊긴 것과 가상 머신이 죽은 것을 따로 센다: 한 번 죽으면 이음도 끊긴다 */
-    private final DesktopRestarts restarts = new DesktopRestarts(), deaths = new DesktopRestarts();
 
     // 아래는 모두 this 를 쥐고
+    private final LinkEnds ends;
     private S surface;
     private int w, h;
     private OutputRefresh hz;
@@ -111,7 +119,10 @@ final class ScreenOwner<S> implements Runnable {
     /** 마지막으로 잇지 못한 까닭 (로그와 dumpsys 만 본다). 이어지면 null */
     private IOException trouble;
 
-    ScreenOwner(Port<S> port) { this.port = port; }
+    ScreenOwner(Port<S> port, LinkEnds ends) {
+        this.port = port;
+        this.ends = ends;
+    }
 
     // ================= 밖에서 =================
     /** 모니터의 창을 받았다. 이미 이어져 있으면 돌아왔을 때 올라가 있다 */
@@ -120,7 +131,13 @@ final class ScreenOwner<S> implements Runnable {
         this.w = w;
         this.h = h;
         this.hz = hz;
-        again();
+        if (ends.takeDied()) {   // 죽은 프로세스를 이어받아 메인이 다시 준 창이다: 새로 꽂은 것이 아니니 세던 것을 잇는다
+            mayStart = machine != VmClient.State.UP && !ends.machinesTooMany();
+            if (ends.linksTooMany()) giveUp();
+            notifyAll();
+        } else {
+            again();
+        }
         if (link != null) showLink();
     }
 
@@ -128,6 +145,7 @@ final class ScreenOwner<S> implements Runnable {
     synchronized void clear() {
         surface = null;
         if (link != null) link.hide();
+        ends.shown(false);
     }
 
     synchronized void refresh(float activeHz) {
@@ -148,9 +166,11 @@ final class ScreenOwner<S> implements Runnable {
         switch (machine) {
             case STARTING:
                 gaveUp = false;   // 밖에서 켰다 (명령, 터미널)
+                if (before == VmClient.State.OFF) ends.forgetLinks();   // 일부러 껐다 켠 게스트에서는 처음부터다
                 break;
             case UP:
-                gaveUp = mayStart = false;
+                if (before != null) gaveUp = false;   // 처음 듣는 것이면 이 프로세스보다 먼저 켜져 있던 것이다: 새 기회가 아니다
+                mayStart = false;
                 misses = refusals = 0;
                 break;
             case STOPPING:
@@ -158,7 +178,12 @@ final class ScreenOwner<S> implements Runnable {
                 break;
             case DIED:
                 // 끄는 중을 거친 것은 일부러 끈 것이다. 이음은 이것보다 먼저 끊기기도 해서 여기서 정한다
-                if (before == VmClient.State.UP && deaths.ended(port.now())) mayStart = true;
+                if (before == VmClient.State.UP && ends.machineDied(port.now())) {
+                    mayStart = true;
+                    gaveUp = false;   // 이음이 먼저 끊겨 렌더러를 그만둔 뒤일 수 있다
+                }
+                // 이음이 끊긴 것은 렌더러 탓이 아니었고, 새로 켠 게스트에서는 처음부터다. 처음 듣는 것이면 앞 프로세스의 일이라 모른다
+                if (before != null) ends.forgetLinks();
                 break;
             default:
         }
@@ -181,8 +206,7 @@ final class ScreenOwner<S> implements Runnable {
     private void again() {
         mayStart = machine != VmClient.State.UP;
         if (!up) {
-            restarts.reset();
-            deaths.reset();
+            ends.reset();
             gaveUp = false;
             misses = refusals = 0;
         }
@@ -286,6 +310,7 @@ final class ScreenOwner<S> implements Runnable {
             up = false;
             // 다시 해 볼 때마다 알리면 메인이 재는 시간(MonitorNotice 90초)이 처음으로 돌아가 오래 걸린다는 안내가 나오지 않는다
             if (misses == 0) port.state(DesktopCodes.DESKTOP_STARTING);
+            if (surface != null) ends.shown(true);   // 만들다가 드라이버가 프로세스를 죽이는 것도 센다
         }
         Link<S> l;
         try {
@@ -294,6 +319,7 @@ final class ScreenOwner<S> implements Runnable {
             Log.e(DesktopCodes.TAG, "화면을 만들지 못함", e);
             synchronized (this) {
                 trouble = e;
+                ends.shown(false);
                 giveUp();
             }
             return;
@@ -335,6 +361,7 @@ final class ScreenOwner<S> implements Runnable {
     private void showLink() {
         ScreenFit fit = new ScreenFit(linkW, linkH, w, h);
         port.fit(fit);
+        ends.shown(true);
         link.show(surface, fit, hz.wantedHz);
         link.refresh(hz.guestHz);
     }
@@ -346,9 +373,9 @@ final class ScreenOwner<S> implements Runnable {
             boolean lost = up;
             up = false;
             if (!wanted || surface == null) return;   // 볼 화면이 없다: 실패로 세지 않고 다음 창을 기다린다
-            // 가상 머신을 일부러 껐으면(STOPPING·OFF) 바로 그만둔다. 죽은 것을 다시 켤지는 changed 가 정한다
+            // 가상 머신을 일부러 껐으면(STOPPING·OFF) 바로 그만둔다. 죽은 것을 다시 켤지는 changed 가 정한다: 렌더러가 끝난 것으로 세지 않는다
             boolean off = machine == VmClient.State.STOPPING || machine == VmClient.State.OFF;
-            if (!off && restarts.ended(port.now())) {
+            if (!off && (machine != VmClient.State.UP || ends.linkEnded(port.now()))) {
                 if (lost) port.state(DesktopCodes.DESKTOP_STARTING);
                 return;
             }
@@ -368,6 +395,7 @@ final class ScreenOwner<S> implements Runnable {
         boolean down;
         synchronized (this) { down = sessionDown || machine != VmClient.State.UP; }
         if (!down) session(false);
+        synchronized (this) { ends.shown(false); }   // 끄다가 못 멈춘 것은 세지 않는다: 다시 열 때 그만두지 않게
         close(0);
         synchronized (this) {
             sessionDown = true;
@@ -396,6 +424,17 @@ final class ScreenOwner<S> implements Runnable {
             if (l != null) l.hide();
             link = null;
         }
-        if (l != null) l.close();
+        if (l == null) return;
+        if (!l.close()) {
+            Log.w(DesktopCodes.TAG, "렌더러가 멈추지 않음: 프로세스를 끝내고 새로 뜬다");
+            synchronized (this) {
+                up = false;
+                // 드라이버가 커널에서 막혔으면 프로세스가 남아 메인이 끊긴 줄 모른다: 시계라도 가야 오래 걸린다는 안내가 나온다
+                if (wanted && surface != null) port.state(DesktopCodes.DESKTOP_STARTING);
+            }
+            port.die();
+            return;
+        }
+        synchronized (this) { ends.shown(false); }
     }
 }

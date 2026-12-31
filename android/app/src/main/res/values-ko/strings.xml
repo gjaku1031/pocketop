@@ -806,6 +806,7 @@
     <string name="setup_install_why">새 Pocketop 버전 설치에 사용</string>
     <string name="setup_media">카메라·마이크</string>
     <string name="setup_media_why">우분투 데스크톱의 화상회의가 폰 카메라·마이크를 웹캠으로 쓸 때 사용. 게스트 앱이 쓰는 동안만 켜짐</string>
+    <string name="setup_phone_files_why">우분투의 모든 프로그램이 폰의 파일(다운로드·사진·문서)을 읽고 바꾸고 지울 수 있음. 나중에 이 권한을 끄면 우분투도 꺼짐</string>
     <string name="setup_local_network">로컬 네트워크 (근처 기기)</string>
     <string name="setup_local_network_why">무선 디버깅 페어링과 집 안 PC의 게임 스트리밍에 사용. 기본으로 켜져 있음 (폰 설정 &gt; 앱 정보 &gt; 권한 &gt; 근처 기기)</string>
     <string name="setup_granted">"%1$s  ✓ 허용됨"</string>
@@ -1212,6 +1213,8 @@
     <string name="ubuntu_replace_warn_none">약 100MB를 받아 우분투 설치. 삭제되는 것 없음</string>
     <string name="ubuntu_replace_warn_keep">삭제: 설치한 패키지, 데스크톱, 시스템 설정\n유지: 홈(파일·ssh 키·프로그램 설정)과 앱 설정\n마지막 백업: %1$s</string>
     <string name="ubuntu_replace_warn_wipe">삭제: 우분투 전부, 홈(파일·ssh 키·프로그램 설정) 포함. 되돌릴 수 없음\n유지: 앱 설정만\n마지막 백업: %1$s</string>
+    <string name="ubuntu_warn_metered">모바일 데이터 또는 데이터 제한 Wi-Fi로 최대 약 %1$dMB 받음</string>
+    <string name="ubuntu_plan_changed">시작하지 않음. 확인하는 동안 삭제할 것이나 네트워크가 바뀌었습니다. 다시 선택하십시오</string>
     <string name="ubuntu_replace_stop_title">우분투 다시 설치 멈추기</string>
     <string name="ubuntu_replace_stop_desc">도는 우분투 다시 설치(pocketop ubuntu replace)를 멈춘다. 새 우분투를 받고 푸는 동안만 되고, 쓰던 우분투는 그대로 남는다. 바꿔 넣기 시작한 뒤에는 멈출 수 없다.</string>
     <string name="ubuntu_replace_stopping">중지됨. 삭제된 것 없음</string>

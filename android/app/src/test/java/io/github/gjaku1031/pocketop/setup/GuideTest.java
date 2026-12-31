@@ -16,6 +16,7 @@ import java.util.Map;
 /** 설치 가이드가 누구에게 뜨고 어디서 이어지는지 (#24) */
 class GuideTest {
     private final Map<String, String> saved = new HashMap<>();
+    private boolean inVm;
     private boolean ubuntu, dex = true;
 
     /** 앱이 다시 뜬 것처럼 적어 둔 것만으로 새로 만든다 */
@@ -23,7 +24,7 @@ class GuideTest {
         return new Guide(new Guide.Store() {
             @Override public String get(String key) { return saved.get(key); }
             @Override public void put(String key, String value) { if (value == null) saved.remove(key); else saved.put(key, value); }
-        }, () -> ubuntu, () -> dex);
+        }, () -> ubuntu, () -> dex, inVm);
     }
 
     @Test void 처음이면_첫_단계부터_뜬다() {
@@ -65,6 +66,14 @@ class GuideTest {
         guide().releaseNotices();
         assertFalse(guide().holdsNotices());
         assertTrue(guide().pending(), "가이드는 그대로 이어진다");
+    }
+
+    @Test void 가상_머신에서_도는_판은_무선_디버깅이_먼저이고_데스크탑_단계가_없다() {
+        inVm = true;
+        assertEquals(List.of(Step.DEVICE, Step.PERMISSIONS, Step.DEX, Step.WIRELESS, Step.UBUNTU, Step.EXTRAS), guide().steps());
+        dex = false;
+        assertEquals(Step.WIRELESS, guide().after(Step.PERMISSIONS));
+        assertEquals(Step.EXTRAS, guide().after(Step.UBUNTU));
     }
 
     @Test void 우분투는_권한_다음이다() {

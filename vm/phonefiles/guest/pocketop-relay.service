@@ -1,0 +1,15 @@
+# 시험 우분투의 것. 진짜는 vm/system 이 만든다. 값의 까닭은 vm/relay/README.md
+[Unit]
+Description=relay
+DefaultDependencies=no
+Conflicts=shutdown.target
+Before=shutdown.target
+[Service]
+ExecStart=/usr/bin/pocketop-relay
+Restart=always
+RestartSec=1
+KillMode=process
+OOMPolicy=continue
+TasksMax=infinity
+[Install]
+WantedBy=multi-user.target

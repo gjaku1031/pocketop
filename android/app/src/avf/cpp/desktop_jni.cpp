@@ -30,7 +30,7 @@ struct ToVenus : Screen::Sink {
     void vsync(uint64_t ns, uint64_t period) override { venus->vsync(ns, period); }
 };
 
-// 자바가 쥐는 것. 없애는 차례가 뜻이 있다: 렌더러 → 화면 → 공유 메모리
+// 자바가 쥐는 것. 없애는 차례가 뜻이 있다: 렌더러(stop) → 화면 → 공유 메모리
 struct Link {
     uint32_t width, height, refreshMhz;
     std::unique_ptr<Screen> screen;
@@ -45,13 +45,18 @@ struct Link {
     std::string stopped;  // 렌더러가 스스로 멈춘 까닭
 
     ~Link() {
-        if (venus) screen->attach(nullptr);
-        venus.reset();
         screen.reset();
         if (window) munmap(window, size);
     }
 
-    std::string start(int windowFd, size_t bytes, int socket) {
+    // 거짓이면 렌더러가 멈추지 않는다: 이 객체를 없애지 않는다
+    bool stop() {
+        if (!venus) return true;
+        screen->attach(nullptr);
+        return venus->stop();
+    }
+
+    std::string start(int windowFd, size_t bytes, int socket, bool& late) {
         void* p = mmap(nullptr, bytes, PROT_READ | PROT_WRITE, MAP_SHARED, windowFd, 0);
         if (p == MAP_FAILED) return std::string("공유 메모리를 붙이지 못함: ") + strerror(errno);
         window = p;
@@ -63,7 +68,7 @@ struct Link {
         };
         d.stopped = [this](const char* reason) { set([&] { stopped = *reason ? reason : "까닭을 말하지 않음"; }); };
         std::string why;
-        venus = Venus::start(window, size, socket, std::move(d), log, why);
+        venus = Venus::start(window, size, socket, std::move(d), log, why, late);
         if (!venus) return why;
         sink.venus = venus.get();
         screen->attach(&sink);
@@ -104,8 +109,11 @@ JNI(jlong, nativeOpen)(JNIEnv* env, jclass, jint width, jint height, jfloat hz, 
     return 0;
 }
 
-JNI(jbyteArray, nativeStart)(JNIEnv* env, jclass, jlong handle, jint windowFd, jlong size, jint socket) {
-    const std::string why = link(handle)->start(windowFd, static_cast<size_t>(size), socket);
+JNI(jbyteArray, nativeStart)(JNIEnv* env, jclass, jlong handle, jint windowFd, jlong size, jint socket, jbooleanArray outLate) {
+    bool late = false;
+    const std::string why = link(handle)->start(windowFd, static_cast<size_t>(size), socket, late);
+    const jboolean l = late;
+    env->SetBooleanArrayRegion(outLate, 0, 1, &l);
     return why.empty() ? nullptr : bytes(env, why);
 }
 
@@ -142,9 +150,15 @@ JNI(jbyteArray, nativeStats)(JNIEnv* env, jclass, jlong handle) {
     std::string s = l->screen->shown();
     if (l->venus) {
         const auto v = l->venus->stats();
-        s += ", 프로그램 " + std::to_string(v.contexts) + ", GPU 메모리 " + std::to_string(v.resource_bytes >> 20) + "MB, 멈춘 프로그램 " + std::to_string(v.dead_contexts);
+        s += ", 프로그램 " + std::to_string(v.contexts) + ", GPU 메모리 " + std::to_string(v.resource_bytes >> 20) + "MB, 멈춘 프로그램 " + std::to_string(v.dead_contexts) +
+             ", 치우지 못한 프로그램 " + std::to_string(v.stuck_contexts);
     }
     return bytes(env, s);
 }
 
-JNI(void, nativeClose)(JNIEnv*, jclass, jlong handle) { delete link(handle); }
+// 거짓이면 아무것도 없애지 않았다: 렌더러가 멈추지 않으니 프로세스를 끝낸다
+JNI(jboolean, nativeClose)(JNIEnv*, jclass, jlong handle) {
+    if (!link(handle)->stop()) return false;
+    delete link(handle);
+    return true;
+}

@@ -12,7 +12,10 @@ import org.json.JSONObject;
 
 import java.io.File;
 import java.io.IOException;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.TimeZone;
 
 /**
@@ -46,8 +49,24 @@ final class VmEngine {
     private static final int CLOCK_MS = 200;
     /** AOSP 의 {@code STOP_REASON_}: 게스트가 전원을 껐거나 다시 켜려 했다 */
     private static final int SHUTDOWN = 3, REBOOT = 5;
+    /** 앱의 다른 프로세스에 넘기는 사건. 꼴은 vm/system/README.md 의 "앱에 알리는 것" */
+    private static final Set<String> SHOWN = Set.of("boot", "install", "desktop");
     /** AOSP 의 {@code STOP_REASON_}: 가상 머신을 돌리던 안드로이드의 프로세스가 죽었다. 가상 머신이 따라 끝났는지는 모른다 */
     private static final int SERVICE_DIED = -1;
+
+    /** 켜진 우분투에 무엇을 붙이는 쪽 */
+    interface Linked {
+        /**
+         * 켜졌고 제어가 이어졌다. 끊겼다 다시 이어질 때도 온다. 바로 돌아와야 한다.
+         *
+         * @param machine 켜진 가상 머신
+         * @param wire    제어 연결. 규약의 판이 같다
+         */
+        void on(Hypervisor.Machine machine, RelayControl wire);
+
+        /** 다 꺼졌다. 켜지 못했을 때도 온다. 둘 다 던져도 우분투는 그대로 돈다 */
+        void off();
+    }
 
     /** 기다리는 시간들 (ms). 시험은 줄여 쓴다 */
     static final class Times {
@@ -83,6 +102,7 @@ final class VmEngine {
     private final String appVersion;
     /** 바뀔 때마다 부른다. 이 객체의 잠금을 쥔 채이므로 맡기고 바로 돌아와야 한다 */
     private final Runnable changed;
+    private final Linked linked;
 
     private State state;
     private VmWhy why;
@@ -94,12 +114,12 @@ final class VmEngine {
     private boolean forceAsked;
     /** 켤 때마다 하나씩 는다. 프로세스가 다시 떠도 겹치지 않게 시각에서 시작한다 */
     private long runs = System.currentTimeMillis();
-    /** 끄는 동안 다시 켜라고 했으면 그 메모리. 아니면 0 */
-    private int again;
+    /** 끄는 동안 다시 켜라고 했으면 그것. 아니면 null */
+    private Wish again;
     /** 켜라는 말을 거절하는 중 ({@link #hold}) */
     private boolean held;
 
-    VmEngine(VmFiles files, VmLog log, VmPhone phone, Hypervisor hypervisor, Times times, String appVersion, Runnable changed) {
+    VmEngine(VmFiles files, VmLog log, VmPhone phone, Hypervisor hypervisor, Times times, String appVersion, Runnable changed, Linked linked) {
         this.files = files;
         this.log = log;
         this.phone = phone;
@@ -107,10 +127,19 @@ final class VmEngine {
         this.times = times;
         this.appVersion = appVersion;
         this.changed = changed;
+        this.linked = linked;
         boolean cut = files.markedOn();
         why = cut ? VmWhy.of(VmWhy.Kind.ABRUPT) : files.lastCut();
         state = ended(why);
     }
+
+    /**
+     * 켜라는 말.
+     *
+     * @param memMb  메모리 (MB)
+     * @param permit 디스크를 만들어도 된다는 허락. 설치가 아니면 null 이고, 그러면 다 깔린 우분투만 켜고 디스크를 바꾸는 코드에 닿지 않는다
+     */
+    private record Wish(int memMb, VmDisks.Permit permit) { }
 
     /** @return 이 까닭으로 멈춘 것이 꺼진 것인지 죽은 것인지 */
     private static State ended(VmWhy why) {
@@ -138,6 +167,8 @@ final class VmEngine {
         boolean clockDue;
         /** 이때까지 꺼지지 않으면 끊는다. 끄는 중이 아니면 0 */
         long offBy;
+        /** 앱이 보는 사건({@link #SHOWN})의 마지막 것 */
+        final Map<String, String> events = new LinkedHashMap<>();
 
         Run(VmSpec spec) { this.spec = spec; }
 
@@ -168,7 +199,13 @@ final class VmEngine {
         Control(Run run) { this.run = run; }
 
         // 읽는 스레드다. 여기서 RelayControl.ask 를 부르면 그 답을 읽을 스레드가 없어 한도까지 멎는다
-        @Override public void event(String name, JSONObject event) { Log.i(TAG, "게스트의 사건: " + name); }
+        @Override public void event(String name, JSONObject event) {
+            if (!SHOWN.contains(name)) return;
+            synchronized (VmEngine.this) {
+                if (event.toString().equals(run.events.put(name, event.toString()))) return;
+                changed.run();
+            }
+        }
 
         @Override public void closed() {
             synchronized (VmEngine.this) {
@@ -190,6 +227,9 @@ final class VmEngine {
                 run != null && run.control != null, phone.limitMb(), runs);
     }
 
+    /** @return 도는 우분투가 알린 것: 사건의 이름과 그 JSON. 연결이 잠깐 끊겨도 남고, 꺼지면 빈다 */
+    synchronized Map<String, String> events() { return run == null ? Map.of() : new LinkedHashMap<>(run.events); }
+
     private void set(State now, VmWhy because) {
         state = now;
         why = because;
@@ -201,22 +241,32 @@ final class VmEngine {
      *
      * @param memMb 메모리 (MB). 0 이면 {@link #DEFAULT_MB}
      */
-    synchronized void start(int memMb) {
-        int mb = memMb == 0 ? DEFAULT_MB : memMb;
-        if (state == State.STOPPING) again = mb;
-        else if (state == State.OFF || state == State.DIED) begin(mb);
+    void start(int memMb) { start(new Wish(memMb == 0 ? DEFAULT_MB : memMb, null)); }
+
+    /**
+     * 우분투를 깔려고 켠다. {@link #start(int)} 와 같되, 켜기 바로 전에 허락받은 디스크를 만든다. 이미 켜져 있으면 허락은 쓰이지 않는다.
+     *
+     * @param p 이 설치의 허락
+     */
+    void install(VmDisks.Permit p) { start(new Wish(DEFAULT_MB, p)); }
+
+    private synchronized void start(Wish w) {
+        if (state == State.STOPPING) {
+            if (again == null || w.permit != null) again = w;   // 기다리는 설치를 보통의 켜기가 밀어내지 않는다
+        } else if (state == State.OFF || state == State.DIED) begin(w);
     }
 
-    private void begin(int memMb) {
+    private void begin(Wish w) {
         stopAsked = forceAsked = false;
-        again = 0;
+        again = null;
         runs++;
-        if (held) {
-            set(State.OFF, VmWhy.of(VmWhy.Kind.UPDATING));
+        VmWhy no = held ? VmWhy.of(VmWhy.Kind.UPDATING) : w.permit == null && !files.installed() ? VmWhy.of(VmWhy.Kind.UNFINISHED) : null;
+        if (no != null) {
+            set(State.OFF, no);
             return;
         }
         set(State.STARTING, null);
-        Thread t = new Thread(() -> life(memMb), "vm-life");
+        Thread t = new Thread(() -> life(w), "vm-life");
         t.start();
     }
 
@@ -236,7 +286,7 @@ final class VmEngine {
      * @param force 묻지 않고 바로 끊을지. 쓰던 파일이 상할 수 있다
      */
     synchronized void stop(boolean force) {
-        again = 0;
+        again = null;
         if (state == State.OFF || state == State.DIED) return;
         stopAsked = true;
         forceAsked |= force;
@@ -267,11 +317,11 @@ final class VmEngine {
 
     // ================= 차례 (vm-life) =================
 
-    private void life(int memMb) {
+    private void life(Wish w) {
         State end;
         VmWhy because;
         try {
-            Run r = launch(prepare(memMb));
+            Run r = launch(prepare(w.memMb), w.permit);
             if (r == null) {
                 end = State.OFF;
                 because = null;
@@ -293,11 +343,12 @@ final class VmEngine {
         }
         log.say("off" + (because == null ? "" : ": " + because));
         log.close();
+        link(linked::off);
         synchronized (this) {
             run = null;
-            int next = again;
+            Wish next = again;
             set(end, because);
-            if (next != 0) begin(next);
+            if (next != null) begin(next);
         }
     }
 
@@ -326,6 +377,7 @@ final class VmEngine {
         if (then >= 0 && boots >= 0 && then != boots || phone.upMs() < files.markedUp()) return;
         long by = now() + times.disk;
         for (File disk : files.disks()) {
+            if (!disk.exists()) continue;   // 설치가 아직 만들지 않았다
             for (VmPhone.Held held; (held = phone.held(disk)) != VmPhone.Held.NO; ) {
                 if (over && held == VmPhone.Held.UNKNOWN) break;
                 synchronized (this) {
@@ -338,11 +390,11 @@ final class VmEngine {
     }
 
     /** @return 켜진 것. 켜기 전에 끄라고 했으면 null */
-    private Run launch(VmSpec spec) throws IOException {
+    private Run launch(VmSpec spec, VmDisks.Permit permit) throws IOException {
         log.begin();
         Run r;
         try {
-            r = boot(spec, false);
+            r = boot(spec, false, permit);
         } catch (VmWhy.Refused e) {
             throw e;
         } catch (IOException e) {
@@ -350,7 +402,7 @@ final class VmEngine {
             Log.w(TAG, "네트워크를 달고 켜지 못해 없이 켬", e);
             log.say("could not start with a network, trying without: " + e);
             try {
-                r = boot(spec.offline(), true);
+                r = boot(spec.offline(), true, null);   // 디스크는 앞에서 이미 만들었다
             } catch (IOException | RuntimeException failed) {
                 forget();
                 throw failed;
@@ -378,15 +430,24 @@ final class VmEngine {
     /**
      * 켠다. {@link Hypervisor#start} 를 부르는 곳은 여기 하나다. 앞의 것이 멈춘 것을 보지 못했으면 디스크를 놓은 것을 본 뒤에만 켠다.
      *
-     * @param over {@link #waitForDisks}
+     * @param over   {@link #waitForDisks}
+     * @param permit 디스크를 만들 허락. 만들지 않으면 null
      * @return 켜진 것. 켜기 전에 끄라고 했으면 null 이고 표시는 있던 대로다
      */
-    private Run boot(VmSpec spec, boolean over) throws IOException {
+    private Run boot(VmSpec spec, boolean over, VmDisks.Permit permit) throws IOException {
         if (files.markedOn()) waitForDisks(over);
         long available = phone.availableMb();
         if (available < spec.memMb() + SPARE_MB) throw VmWhy.of(VmWhy.Kind.MEMORY, available, spec.memMb() + SPARE_MB).refused();
         synchronized (this) {
             if (stopAsked) return null;
+        }
+        // 디스크를 쥔 것이 없다고 본 바로 뒤이고, 켜지 못할 까닭도 다 본 뒤다: 여기까지 오지 못하면 쓰던 우분투는 그대로다
+        if (permit != null) try {
+            files.renewDisks(permit);
+        } catch (VmWhy.Refused e) {
+            throw e;
+        } catch (IOException e) {
+            throw new VmWhy.Refused(VmWhy.of(VmWhy.Kind.DISK_NEW), e);   // 네트워크 탓이 아니다: 네트워크 없이 다시 켜 볼 일이 아니다
         }
         files.markOn(spec.memMb(), phone.boots(), phone.upMs());
         Run r = new Run(spec);
@@ -498,6 +559,16 @@ final class VmEngine {
         setClock(r, c.wire);
         synchronized (this) {
             if (state == State.STARTING) set(State.UP, null);
+        }
+        if (c.wire.sameProtocol()) link(() -> linked.on(r.machine, c.wire));
+    }
+
+    /** 붙이는 쪽이 어떻게 되든 우분투는 그대로 돈다 */
+    private static void link(Runnable job) {
+        try {
+            job.run();
+        } catch (RuntimeException e) {
+            Log.e(TAG, "켜진 우분투에 붙이는 일이 잘못됨", e);
         }
     }
 

@@ -194,6 +194,76 @@ public interface UbuntuSetup {
      */
     String keptHome();
 
+    /**
+     * 우분투가 가상 머신에서 도는 판인지. 그 판은 데스크탑까지 한 번에 깔고, 가상 머신을 켤 권한을 adb 로 받아야 해서 무선 디버깅 짝짓기가
+     * 우분투보다 먼저다 (adb 는 앱의 것이라 우분투가 없어도 된다).
+     *
+     * @return 그런 판이면 true
+     */
+    default boolean inVm() { return false; }
+
+    /**
+     * 우분투를 깔거나 켜기 전에 풀어야 할 것.
+     *
+     * @param text     사용자 글
+     * @param wireless 무선 디버깅에 짝지으면 풀린다. 거짓이면 이 폰에서는 안 된다
+     */
+    record Before(String text, boolean wireless) { }
+
+    /**
+     * 우분투를 깔거나 켜기 전에 풀어야 할 것이 있는지.
+     *
+     * @return 풀 것. 없으면 null
+     */
+    default Before before() { return null; }
+
+    /**
+     * 우분투를 쓰는 동안 이 폰에서 조심할 것.
+     *
+     * @return 사용자 글. 없으면 null
+     */
+    default String caution() { return null; }
+
+    /** 일을 시작하면 지워지는 사람의 것 */
+    enum Loss {
+        /** 없다 */
+        NONE,
+        /** 우분투의 시스템. 홈은 남는다 */
+        SYSTEM,
+        /** 홈까지 */
+        HOME
+    }
+
+    /**
+     * 일을 지금 시작하면 일어나는 일 가운데 사람에게 먼저 물어야 하는 것. 확인 창의 글과 실행이 같은 것을 본다.
+     *
+     * @param loss    지워지는 것
+     * @param metered 모바일 데이터나 데이터 제한 Wi-Fi 로 받을 양 (바이트, 어림). 그런 네트워크가 아니면 0
+     */
+    record Plan(Loss loss, long metered) {
+        /** @return 물을 것이 있으면 true */
+        public boolean asks() { return loss != Loss.NONE || metered > 0; }
+
+        /**
+         * 이것에 허락한 사람이 지금 일어날 일에도 허락한 것인지.
+         *
+         * @param now 지금 시작하면 일어나는 일
+         * @return 그러면 true
+         */
+        public boolean covers(Plan now) { return loss == now.loss && (metered > 0 || now.metered == 0); }
+    }
+
+    /**
+     * 일을 지금 시작하면 무엇이 지워지고 무엇으로 받는지.
+     *
+     * @param j        할 일
+     * @param keepHome {@link #start(Job, boolean)} 의 것
+     * @return 사람에게 물을 것
+     */
+    default Plan plan(Job j, boolean keepHome) {
+        return new Plan(j != Job.BASE || !replaces() ? Loss.NONE : keepHome ? Loss.SYSTEM : Loss.HOME, 0);
+    }
+
     // ================= 듣기 =================
     /**
      * 상태를 듣는 쪽을 단다 (같은 것을 두 번 달지 않는다).
@@ -294,6 +364,16 @@ public interface UbuntuSetup {
      * @return 시작한 일. 이미 다른 일이 돌고 있으면 null
      */
     GuestRun begin(Job j, boolean keepHome);
+
+    /**
+     * {@link #begin(Job, boolean)} 과 같되, 사람이 허락한 것과 지금 일어날 일이 다르면 시작하지 않는다. 허락을 기다리는 동안 바뀔 수 있다.
+     *
+     * @param j        할 일
+     * @param keepHome {@link #start(Job, boolean)} 의 것
+     * @param agreed   사람에게 보이고 허락받은 {@link #plan}
+     * @return 시작한 일이나 시작하지 못한 까닭이 든 것. 이미 다른 일이 돌고 있으면 null
+     */
+    default GuestRun begin(Job j, boolean keepHome, Plan agreed) { return begin(j, keepHome); }
 
     /**
      * 그 일 가운데 마지막으로 시작한 것 (다른 길로 시작한 일의 끝을 볼 때).

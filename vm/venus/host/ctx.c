@@ -31,9 +31,18 @@ struct pv_job *pv_job_new(enum pv_job_type type, uint32_t cmd_size)
 	return job;
 }
 
+/* 창에는 큰 쪽만 남긴다. 게스트가 망가뜨려도 게스트의 울타리만 틀린다. */
+static void write_done(struct pv_ctx_slot *slot, uint32_t ring, uint64_t fence)
+{
+	__u64 seen = __atomic_load_n(&slot->done[ring], __ATOMIC_RELAXED);
+	while (seen < fence &&
+	       !__atomic_compare_exchange_n(&slot->done[ring], &seen, fence, true,
+					    __ATOMIC_RELEASE, __ATOMIC_RELAXED))
+		;
+}
+
 static void publish_done(struct pv_ctx *ctx, uint32_t ring, uint64_t fence)
 {
-	struct pv_ctx_slot *slot = &ctx->host->slots[ctx->id];
 	uint64_t old = atomic_load(&ctx->done[ring]);
 
 	/* 끝난 순서가 뒤바뀌어 불려도 번호가 뒤로 가지 않게 한다 */
@@ -41,13 +50,7 @@ static void publish_done(struct pv_ctx *ctx, uint32_t ring, uint64_t fence)
 		if (old >= fence)
 			return;
 	} while (!atomic_compare_exchange_weak(&ctx->done[ring], &old, fence));
-
-	/* 창에도 큰 쪽만 남긴다. 게스트가 망가뜨려도 게스트의 울타리만 틀린다. */
-	__u64 seen = __atomic_load_n(&slot->done[ring], __ATOMIC_RELAXED);
-	while (seen < fence &&
-	       !__atomic_compare_exchange_n(&slot->done[ring], &seen, fence, true,
-					    __ATOMIC_RELEASE, __ATOMIC_RELAXED))
-		;
+	write_done(&ctx->host->slots[ctx->id], ring, fence);
 }
 
 static void remember_time(struct pv_ctx *ctx, const struct pv_job *job)
@@ -108,8 +111,17 @@ static void release_all_fences(struct pv_ctx *ctx)
 		publish_done(ctx, i, UINT64_MAX);
 }
 
-/* 더 실행하지 않는다. 상태를 먼저 적어야 게스트가 남은 울타리를 오류로 끝낸다. */
-static void mark_dead(struct pv_ctx *ctx, const char *why)
+void pv_ctx_abandon(struct pv_ctx *ctx)
+{
+	pthread_mutex_lock(&ctx->mutex);
+	ctx->abandoned = true;
+	if (ctx->vkr)
+		vkr_context_on_ring_fatal(ctx->vkr);
+	pthread_mutex_unlock(&ctx->mutex);
+}
+
+/* 상태를 먼저 적어야 게스트가 남은 울타리를 오류로 끝낸다. */
+void pv_ctx_kill(struct pv_ctx *ctx, const char *why)
 {
 	if (atomic_exchange(&ctx->dead, true))
 		return;
@@ -118,9 +130,29 @@ static void mark_dead(struct pv_ctx *ctx, const char *why)
 	__atomic_store_n(&ctx->host->slots[ctx->id].state, PV_CTX_DEAD, __ATOMIC_RELEASE);
 	release_all_fences(ctx);
 	pv_notify_guest(ctx->host, true);
+	pv_ctx_abandon(ctx);
 }
 
-static struct pv_job *take_job(struct pv_ctx *ctx, bool *overflow)
+void pv_ctx_never_started(struct pv_host *host, uint32_t id)
+{
+	struct pv_ctx_slot *slot = &host->slots[id];
+
+	pv_log(host, "컨텍스트 %u 를 만들지 못함: 스레드나 메모리가 모자람", id);
+	atomic_fetch_add(&host->dead_contexts, 1);
+	__atomic_store_n(&slot->state, PV_CTX_DEAD, __ATOMIC_RELEASE);
+	for (uint32_t i = 0; i < PV_CTX_RINGS; i++)
+		write_done(slot, i, UINT64_MAX);
+	pv_notify_guest(host, true);
+}
+
+/* 게스트가 이 숫자를 보면 번호를 다시 쓴다 */
+void pv_ctx_destroyed(struct pv_host *host, uint32_t id)
+{
+	__atomic_store_n(&host->slots[id].destroyed, ++host->destroyed[id], __ATOMIC_RELEASE);
+	pv_notify_guest(host, false);
+}
+
+static struct pv_job *take_job(struct pv_ctx *ctx, bool *overflow, bool *abandoned)
 {
 	struct pv_job *job;
 
@@ -133,8 +165,27 @@ static struct pv_job *take_job(struct pv_ctx *ctx, bool *overflow)
 		ctx->last = &ctx->first;
 	ctx->queued_bytes -= job->size;
 	*overflow = ctx->overflow;
+	*abandoned = ctx->abandoned;
 	pthread_mutex_unlock(&ctx->mutex);
 	return job;
+}
+
+/* 멈추게 하는 쪽이 놓은 것을 만지지 않게, 사는 동안만 보인다 */
+static void show_vkr(struct pv_ctx *ctx, struct vkr_context *vkr)
+{
+	pthread_mutex_lock(&ctx->mutex);
+	ctx->vkr = vkr;
+	pthread_mutex_unlock(&ctx->mutex);
+}
+
+/* 없애는 중에 버린 것은 프로그램의 잘못이 아니다 */
+static void job_failed(struct pv_ctx *ctx, const char *why)
+{
+	pthread_mutex_lock(&ctx->mutex);
+	const bool abandoned = ctx->abandoned;
+	pthread_mutex_unlock(&ctx->mutex);
+	if (!abandoned)
+		pv_ctx_kill(ctx, why);
 }
 
 static void run_job(struct pv_ctx *ctx, struct vkr_context *vkr, struct pv_job *job)
@@ -142,16 +193,16 @@ static void run_job(struct pv_ctx *ctx, struct vkr_context *vkr, struct pv_job *
 	switch (job->type) {
 	case PV_JOB_SUBMIT:
 		if (job->size && !vkr_context_submit_cmd(vkr, job->cmd, job->size)) {
-			mark_dead(ctx, "Venus 명령이 틀림");
+			job_failed(ctx, "Venus 명령이 틀림");
 		} else if (job->has_fence) {
 			remember_time(ctx, job);
 			if (!vkr_context_submit_fence(vkr, 0, job->ring, job->fence))
-				mark_dead(ctx, "울타리를 달 타임라인이 없음");
+				job_failed(ctx, "울타리를 달 타임라인이 없음");
 		}
 		break;
 	case PV_JOB_ATTACH:
 		if (!vkr_context_import_host_range(vkr, job->res->id, &job->res->range))
-			mark_dead(ctx, "자원을 붙이지 못함");
+			job_failed(ctx, "자원을 붙이지 못함");
 		break;
 	case PV_JOB_DETACH:
 		vkr_context_destroy_resource(vkr, job->res_id);
@@ -165,7 +216,6 @@ static void *ctx_thread(void *arg)
 {
 	struct pv_ctx *ctx = arg;
 	struct pv_host *host = ctx->host;
-	struct pv_ctx_slot *slot = &host->slots[ctx->id];
 	struct vkr_context *vkr;
 	bool destroy = false;
 	char thread_name[16];
@@ -174,35 +224,37 @@ static void *ctx_thread(void *arg)
 	pthread_setname_np(pthread_self(), thread_name);
 
 	vkr = vkr_context_create(ctx->id, retire_fence, strlen(ctx->name), ctx->name);
-	if (!vkr)
-		mark_dead(ctx, "렌더러 컨텍스트를 만들지 못함");
+	if (vkr)
+		show_vkr(ctx, vkr);
+	else
+		pv_ctx_kill(ctx, "렌더러 컨텍스트를 만들지 못함");
 
 	while (!destroy) {
-		bool overflow;
-		struct pv_job *job = take_job(ctx, &overflow);
+		bool overflow, abandoned;
+		struct pv_job *job = take_job(ctx, &overflow, &abandoned);
 
 		if (overflow)
-			mark_dead(ctx, "밀린 명령이 너무 많음");
+			pv_ctx_kill(ctx, "밀린 명령이 너무 많음");
 		destroy = job->type == PV_JOB_DESTROY;
-		if (!atomic_load(&ctx->dead))
+		if (!abandoned && !atomic_load(&ctx->dead))
 			run_job(ctx, vkr, job);
 		if (job->res)
 			pv_res_unref(job->res);
 		free(job);
 	}
 
-	/* 여기서 GPU 를 기다리고, 들인 메모리를 모두 놓는다 */
+	/* 여기서 GPU 를 기다리고, 들인 메모리를 모두 놓는다. 걸어 둔 일이 끝나지 않으면 돌아오지 않는다 */
+	show_vkr(ctx, NULL);
 	if (vkr)
 		vkr_context_destroy(vkr);
 	release_all_fences(ctx);
 	pv_log(host, "컨텍스트 %u (%s) 끝", ctx->id, ctx->name);
 	atomic_fetch_sub(&host->live_ctx, 1);
 
-	/* 게스트가 이 숫자를 보면 번호를 다시 쓴다. 그때 배차가 finished 를 볼 수 있어야 한다. */
-	const uint32_t destroyed = ++host->destroyed[ctx->id];
+	/* 게스트가 번호를 다시 쓸 때 배차가 볼 수 있어야 한다. 이 뒤로 ctx 는 배차의 것이다. */
+	const uint32_t id = ctx->id;
 	atomic_store(&ctx->finished, true);
-	__atomic_store_n(&slot->destroyed, destroyed, __ATOMIC_RELEASE);
-	pv_notify_guest(host, false);
+	pv_ctx_destroyed(host, id);
 	return NULL;
 }
 
@@ -215,6 +267,11 @@ struct pv_ctx *pv_ctx_start(struct pv_host *host, uint32_t id, const char *name,
 	ctx->host = host;
 	ctx->id = id;
 	ctx->last = &ctx->first;
+	ctx->destroy = pv_job_new(PV_JOB_DESTROY, 0);
+	if (!ctx->destroy) {
+		free(ctx);
+		return NULL;
+	}
 	for (uint32_t i = 0; i < name_len && i < PV_NAME_MAX; i++)
 		ctx->name[i] = name[i] >= 0x20 && name[i] < 0x7f ? name[i] : '?';
 	pthread_mutex_init(&ctx->mutex, NULL);
@@ -227,6 +284,7 @@ struct pv_ctx *pv_ctx_start(struct pv_host *host, uint32_t id, const char *name,
 	if (pthread_create(&ctx->thread, NULL, ctx_thread, ctx)) {
 		atomic_store(&host->ctx[id], NULL);
 		atomic_fetch_sub(&host->live_ctx, 1);
+		free(ctx->destroy);
 		free(ctx);
 		return NULL;
 	}
@@ -249,6 +307,14 @@ void pv_ctx_push(struct pv_ctx *ctx, struct pv_job *job)
 	ctx->last = &job->next;
 	pthread_cond_signal(&ctx->cond);
 	pthread_mutex_unlock(&ctx->mutex);
+}
+
+void pv_ctx_close(struct pv_ctx *ctx)
+{
+	ctx->closing = true;
+	ctx->closing_ns = pv_now_ns();
+	ctx->host->closing++;
+	pv_ctx_push(ctx, ctx->destroy);
 }
 
 void pv_ctx_join(struct pv_ctx *ctx)
