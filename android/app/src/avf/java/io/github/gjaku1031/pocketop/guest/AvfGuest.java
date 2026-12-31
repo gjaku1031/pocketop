@@ -2,10 +2,13 @@ package io.github.gjaku1031.pocketop.guest;
 
 import android.content.Context;
 
+import io.github.gjaku1031.pocketop.phonefiles.PhoneMount;
+import io.github.gjaku1031.pocketop.phonefiles.PhoneStorage;
 import io.github.gjaku1031.pocketop.vm.VmDisks;
 import io.github.gjaku1031.pocketop.vm.VmPort;
 import io.github.gjaku1031.pocketop.vm.VmService;
 
+import java.io.File;
 import java.io.IOException;
 
 /** avf 판의 {@link Guest}: 가상 머신에서 도는 우분투. 깔렸는지 답하고 끄기만 한다. 프로그램을 돌리는 것은 아직 모두 우분투가 없다며 던진다 */
@@ -32,6 +35,17 @@ public final class AvfGuest extends NoGuest {
     @Override public GuestState state() { return state(disks); }
 
     static GuestState state(VmDisks disks) { return disks.installed() ? INSTALLED : disks.setup() != null ? CUT : GuestState.NONE; }
+
+    /** 우분투의 디스크는 폰에서 열 수 없고, 폰의 파일({@code /mnt/phone}, 그것을 가리키는 {@code /sdcard})만 그 자리의 폰 파일이다 */
+    @Override public File onPhone(String path) { return phoneFile(path); }
+
+    @android.annotation.SuppressLint("SdCardPath")   // 게스트 안의 이름이다
+    static File phoneFile(String path) {
+        for (String top : new String[] {PhoneMount.PATH, "/sdcard"}) {
+            if (path.equals(top) || path.startsWith(top + "/")) return new File(PhoneStorage.SHARED, path.substring(top.length()));
+        }
+        return null;
+    }
 
     @Override public String powerOff() throws IOException { return vm.powerOff(); }
 }

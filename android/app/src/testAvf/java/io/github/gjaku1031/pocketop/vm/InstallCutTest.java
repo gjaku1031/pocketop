@@ -9,6 +9,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import io.github.gjaku1031.pocketop.guest.AvfSetup;
 import io.github.gjaku1031.pocketop.guest.SetupForTest;
 import io.github.gjaku1031.pocketop.guest.UbuntuSetup.Job;
+import io.github.gjaku1031.pocketop.relay.RelayControl;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -29,6 +30,12 @@ import java.util.function.Consumer;
  * 어느 차례로 불러도 디스크가 그대로인지. 설치 일꾼, 켜고 끄는 차례, 디스크는 진짜이고 AVF 와 프로세스 사이의 Binder 만 가짜다.
  */
 class InstallCutTest {
+    /** 폰의 파일은 이 시험과 상관없다 */
+    private static final VmEngine.Linked NOTHING_LINKED = new VmEngine.Linked() {
+        @Override public void on(Hypervisor.Machine machine, RelayControl wire) { }
+        @Override public void off() { }
+    };
+
     /** 끊는 자리 */
     private enum Cut { GRANT, POWER_OFF, ASKED, BEFORE, SYSTEM_MADE, HOME_MADE, INSTALLING }
 
@@ -84,7 +91,8 @@ class InstallCutTest {
             VmEngine.Times t = new VmEngine.Times();
             t.dial = t.relink = t.guard = 2;
             t.killed = 100;
-            engine = e[0] = new VmEngine(files, new VmLog(dir), new VmEngineTest.Phone(), fake, t, "t", () -> { if (engine == e[0]) tell(e[0]); });
+            engine = e[0] = new VmEngine(files, new VmLog(dir), new VmEngineTest.Phone(), fake, t, "t",
+                    () -> { if (engine == e[0]) tell(e[0]); }, NOTHING_LINKED);
         }
 
         private void tell(VmEngine e) { for (VmClient.StatusListener l : watchers) tell(l, e); }

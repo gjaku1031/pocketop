@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 여기부터는 src/main 의 글을 이 판에 맞게 덮는다: 폴더의 이름과, 켜고 끄는 것이 바로 되는 것이 다르다 -->
+    <string name="settings_phone_files_sub">켜면 우분투의 모든 프로그램이 폰의 파일(다운로드·사진·문서)을 읽고 바꾸고 지울 수 있음. 자리는 /mnt/phone. 켜고 끄는 것은 열려 있는 프로그램에도 바로 반영\n\n안드로이드 설정에서 파일 권한을 끄면 Pocketop이 닫히면서 우분투도 전원이 끊기듯 꺼짐: 여기서 끄기</string>
+    <string name="phone_files_is_on">켜짐: 우분투의 /mnt/phone에 폰 파일이 보임</string>
+    <string name="phone_files_turned_on">폰 파일 켜짐. 우분투의 /mnt/phone에 보임</string>
+    <string name="phone_files_is_ending">꺼짐: 우분투에서 폰 파일을 열 수 없음. 안드로이드의 파일 권한은 Pocketop을 종료하면 거둬짐</string>
+    <string name="settings_phone_files_ending">권한은 Pocketop을 종료하면 거둬짐</string>
+    <string name="phone_files_is_allowed">꺼짐: 우분투에서 폰 파일을 열 수 없음. 안드로이드의 파일 권한은 남아 있음</string>
+    <string name="settings_phone_files_allowed">안드로이드의 파일 권한은 남아 있음</string>
+    <string name="cmd_phone_files_on_desc">설정의 스위치처럼 폰의 다운로드·사진·문서를 우분투의 /mnt/phone으로 보인다. 그 뒤 우분투의 모든 프로그램이 읽고 바꾸고 지울 수 있다. 그때마다 폰에서 허용하고, 안드로이드도 파일 권한을 묻는다.</string>
+    <string name="cmd_phone_files_off_desc">우분투에서 폰의 파일을 바로 막고 안드로이드의 파일 권한을 내려놓는다. 권한은 Pocketop이 종료되면 거둬진다.</string>
+</resources>

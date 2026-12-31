@@ -23,6 +23,8 @@ import android.util.Log;
 import io.github.gjaku1031.pocketop.BuildConfig;
 import io.github.gjaku1031.pocketop.R;
 import io.github.gjaku1031.pocketop.capability.Api;
+import io.github.gjaku1031.pocketop.phonefiles.PhoneMount;
+import io.github.gjaku1031.pocketop.relay.RelayControl;
 import io.github.gjaku1031.pocketop.text.Texts;
 
 import java.io.File;
@@ -101,9 +103,19 @@ public final class VmService extends Service {
         AvfHypervisor avf = new AvfHypervisor(getApplicationContext());
         VmFiles files = new VmFiles(dir, disks(this), name -> getAssets().open("vm/" + name), build());
         engine = new VmEngine(files, new VmLog(dir), new AndroidVmPhone(getApplicationContext(), avf), avf, new VmEngine.Times(),
-                BuildConfig.VERSION_NAME, () -> main.post(this::changed));
+                BuildConfig.VERSION_NAME, () -> main.post(this::changed), phoneFiles());
         holder = new VmHolder(engine::hold);
         Log.i(TAG, "서비스 뜸: " + engine.status());
+    }
+
+    /** 폰의 파일을 우분투에 붙인다. 여는 것은 다른 프로세스다 */
+    private VmEngine.Linked phoneFiles() {
+        PhoneMount mount = new PhoneMount(this);
+        return new VmEngine.Linked() {
+            @Override public void on(Hypervisor.Machine machine, RelayControl wire) { mount.on(machine::socket, wire); }
+
+            @Override public void off() { mount.off(); }
+        };
     }
 
     /** @return 깔린 앱의 이름표. 개발 중에는 판 번호가 같은 채로 내용이 바뀌므로 깐 때도 넣는다 */

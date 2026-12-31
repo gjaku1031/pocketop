@@ -60,6 +60,7 @@ class RedactorTest {
             "블루투스 Buds of Nobody 연결 | Nobody",
             "열지 못함 /home/ubuntu/문서/지어낸 계약서.pdf | 계약서",
             "open '/storage/emulated/0/Download/지어낸 사진.jpg' | 사진",
+            "open '/mnt/phone/Download/지어낸 사진.jpg' | 사진",
             "cat ~/secret notes.txt | notes",
             "키 받음 KEYCODE_A | KEYCODE_A",
             "keyCode 29, scanCode 30 | 29",
