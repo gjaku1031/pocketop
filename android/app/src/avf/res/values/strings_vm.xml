@@ -15,7 +15,9 @@
     <string name="vm_limit">Memory limit on this phone: %1$d MB</string>
     <string name="vm_no_reply">The virtual machine service didn’t respond</string>
     <string name="vm_start_failed">Couldn’t start the virtual machine: %1$s</string>
+    <string name="vm_stop_failed">Couldn’t stop the virtual machine: %1$s</string>
     <string name="vm_why_unsupported">This phone doesn’t support custom virtual machines</string>
+    <string name="vm_why_no_api">An Android feature the app needs isn’t available: %1$s</string>
     <string name="vm_why_permission">Permission needed: run adb shell pm grant %1$s for android.permission.MANAGE_VIRTUAL_MACHINE and android.permission.USE_CUSTOM_VIRTUAL_MACHINE, then restart the app</string>
     <string name="vm_why_missing">Missing files: %1$s</string>
     <string name="vm_why_broken">Unusable file: %1$s</string>
@@ -28,6 +30,7 @@
     <string name="vm_why_panic">The Linux kernel crashed</string>
     <string name="vm_why_low_memory">The phone was running out of memory (%1$s MB left)</string>
     <string name="vm_why_forced">Ubuntu didn’t shut down within %1$s seconds, so it was powered off</string>
+    <string name="vm_why_stuck">Android hasn’t confirmed that it stopped, so it may still be running</string>
     <string name="vm_why_guest_off">Shut down from Ubuntu</string>
     <string name="vm_why_died">Android stop reason %1$s</string>
     <string name="vm_why_abrupt">The app process holding it ended</string>

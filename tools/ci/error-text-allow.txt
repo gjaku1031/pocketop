@@ -53,5 +53,9 @@ android/app/src/main/java/io/github/gjaku1031/pocketop/panel/PanelPowerMain.java
 android/app/src/avf/java/io/github/gjaku1031/pocketop/vm/VmEngine.java: log.say("could not start: " + e);
 # 위와 같다
 android/app/src/avf/java/io/github/gjaku1031/pocketop/vm/VmEngine.java: log.say("could not start with a network, trying without: " + e);
+# 위와 같다
+android/app/src/avf/java/io/github/gjaku1031/pocketop/vm/VmEngine.java: log.say("started but unusable: " + e);
+# 위와 같다
+android/app/src/avf/java/io/github/gjaku1031/pocketop/vm/VmEngine.java: log.say("internal error, cutting the power: " + e);
 # :vm 에서 부른 프로세스로 건너가는 예외의 원문: 받는 쪽(VmClient)이 IOException 으로 다시 던진다
 android/app/src/avf/java/io/github/gjaku1031/pocketop/vm/VmService.java: failed = String.valueOf(e.getMessage());

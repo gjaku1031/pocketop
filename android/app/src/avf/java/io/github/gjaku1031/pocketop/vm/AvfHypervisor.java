@@ -25,6 +25,8 @@ import java.lang.reflect.InvocationHandler;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.concurrent.Executor;
 
 /**
@@ -48,6 +50,10 @@ final class AvfHypervisor implements Hypervisor {
     private static final int ONE_CPU = 0;
     /** {@code DEBUG_LEVEL_FULL}: 이것이라야 콘솔을 받는다 */
     private static final int DEBUG_FULL = 1;
+    /** {@code VirtualMachineCallback.STOP_REASON_KILLED} */
+    private static final int KILLED = 1;
+    /** {@code VirtualMachine.STATUS_RUNNING} */
+    private static final int RUNNING = 1;
     /** 콘솔의 파이프는 쓰는 쪽이 이 프로세스에도 열려 있어 끝이 오지 않는다. 이만큼 조용하면 멈췄는지 본다 (ms) */
     private static final int CONSOLE_POLL_MS = 500;
 
@@ -57,8 +63,21 @@ final class AvfHypervisor implements Hypervisor {
     private Object service;
     /** 다음 {@code createVm} 에 채울 것. 채우면 null 이 된다 */
     private RawEdit edit;
+    /** 채워서 만든 가상 머신의 Binder ({@code IVirtualMachine}) */
+    private Object made;
 
     AvfHypervisor(Context app) { this.app = app; }
+
+    /** 이 안드로이드에 쓸 것이 없거나 막혀 있다 */
+    static final class Absent extends IOException {
+        /** 없는 것의 이름. 안드로이드의 이름이라 화면에 그대로 보인다 */
+        final String name;
+
+        Absent(String name, Throwable cause) {
+            super(name, cause);
+            this.name = name;
+        }
+    }
 
     /** 원래 설정({@code VirtualMachineRawConfig})을 고치는 일 */
     private interface RawEdit {
@@ -111,21 +130,74 @@ final class AvfHypervisor implements Hypervisor {
 
     private synchronized Object manager() throws IOException {
         if (!open) {
-            open = HiddenApiBypass.addHiddenApiExemptions("Landroid/system/virtualmachine/", "Landroid/system/virtualizationservice/");
-            if (!open) throw new IOException("the hidden API of AVF is closed");
+            try {
+                open = HiddenApiBypass.addHiddenApiExemptions("Landroid/system/virtualmachine/", "Landroid/system/virtualizationservice/");
+            } catch (LinkageError | AssertionError e) {
+                throw new Absent(VM + "*", e);   // 안드로이드의 속이 달라지면 예외가 아니라 이것을 던진다
+            }
+            if (!open) throw new Absent(VM + "*", null);
         }
         Object m = app.getSystemService(type(VM + "VirtualMachineManager"));
-        if (m == null) throw new IOException("no VirtualMachineManager");
+        if (m == null) throw new Absent("VirtualMachineManager", null);
         return m;
     }
 
+    /** 쓰는 것들: 클래스, 그 안에서 쓰는 이름들. 안드로이드가 바뀌면 여기서 먼저 걸린다 */
+    private static final String[][] USED = {
+        {VM + "VirtualMachineManager", "getCapabilities", "isFeatureEnabled", "create", "delete"},
+        {VM + "VirtualizationService", "getInstance", "mBinder"},
+        {VM + "VirtualMachineCustomImageConfig$Builder", "setName", "setKernelPath", "setInitrdPath", "addParam", "addDisk", "useNetwork", "build"},
+        {VM + "VirtualMachineCustomImageConfig$Disk", "RWDisk"},
+        {VM + "VirtualMachineConfig$Builder", "setProtectedVm", "setMemoryBytes", "setCpuTopology", "setDebugLevel", "setVmOutputCaptured",
+            "setCustomImageConfig", "build"},
+        {VM + "VirtualMachine", "setCallback", "run", "stop", "getStatus", "getConsoleOutput", "connectVsock"},
+        {VM + "VirtualMachineCallback", "onStopped"},
+        {RAW + "IVirtualizationService", "createVm"},
+        {RAW + "IVirtualMachine", "stop", "getState"},
+        {RAW + "VirtualMachineState", "NOT_STARTED", "DEAD"},
+        {RAW + "VirtualMachineConfig", "getRawConfig"},
+        {RAW + "VirtualMachineRawConfig", "kernel", "initrd", "disks", "customMemoryBackingFiles", "cpuOptions"},
+        {RAW + "DiskImage", "image"},
+        {RAW + "CustomMemoryBackingFile", "file", "rangeStart", "size"},
+        {RAW + "CpuOptions", "cpuTopology"},
+        {RAW + "CpuOptions$CpuTopology", "cpuCount"},
+    };
+
     /**
-     * 우리 커널을 켤 수 있는 폰인지 묻는다. 보호된 것만 되는 폰은 구글이 서명한 것만 켠다.
+     * 없는 것 하나를 찾는다. 이름만 본다.
+     *
+     * @param used 클래스와 그 안에서 쓰는 이름들
+     * @return 처음으로 없는 것의 이름. 다 있으면 null
+     */
+    static String absent(String[][] used) {
+        for (String[] u : used) {
+            String shortName = u[0].substring(u[0].lastIndexOf('.') + 1);
+            Set<String> has = new HashSet<>();
+            try {
+                Class<?> c = Class.forName(u[0]);
+                for (Method m : c.getDeclaredMethods()) has.add(m.getName());
+                for (Field f : c.getDeclaredFields()) has.add(f.getName());
+            } catch (ClassNotFoundException | LinkageError e) {
+                return shortName;
+            }
+            for (int i = 1; i < u.length; i++) if (!has.contains(u[i])) return shortName + "." + u[i];
+        }
+        return null;
+    }
+
+    /**
+     * 우리 커널을 켤 수 있는 폰인지 묻는다. 쓸 것이 이 안드로이드에 다 있는지도 본다. 보호된 것만 되는 폰은 구글이 서명한 것만 켠다.
      *
      * @return 켤 수 있으면 true
+     * @throws Absent      쓸 것이 없음
      * @throws IOException 물어보지 못함
      */
-    boolean supported() throws IOException { return ((int) call(manager(), "getCapabilities") & NON_PROTECTED) != 0; }
+    boolean supported() throws IOException {
+        Object manager = manager();
+        String absent = absent(USED);
+        if (absent != null) throw new Absent(absent, null);
+        return ((int) call(manager, "getCapabilities") & NON_PROTECTED) != 0;
+    }
 
     /** 서비스의 Binder 자리에 대신할 것을 넣는다. 이미 넣은 서비스가 그대로면 아무 일 없다 */
     private void hook() throws IOException {
@@ -136,13 +208,10 @@ final class AvfHypervisor implements Hypervisor {
             Object binder = take(now, "mBinder");
             Class<?> shape = Class.forName(RAW + "IVirtualizationService");
             InvocationHandler h = (proxy, method, args) -> {
-                Object raw = "createVm".equals(method.getName()) ? edited(args[0]) : null;
                 try {
-                    return method.invoke(binder, args);
+                    return "createVm".equals(method.getName()) ? create(binder, method, args) : method.invoke(binder, args);
                 } catch (InvocationTargetException e) {
                     throw e.getCause();
-                } finally {
-                    if (raw != null) closeFiles(raw);
                 }
             };
             put(now, "mBinder", Proxy.newProxyInstance(shape.getClassLoader(), new Class<?>[] {shape}, h));
@@ -152,13 +221,16 @@ final class AvfHypervisor implements Hypervisor {
         }
     }
 
-    /** @return 고친 원래 설정. 고칠 것이 없으면 null */
-    private synchronized Object edited(Object config) throws ReflectiveOperationException {
-        if (edit == null) return null;
-        Object raw = config.getClass().getMethod("getRawConfig").invoke(config);
-        edit.apply(raw);
-        edit = null;
-        return raw;
+    private synchronized Object create(Object binder, Method createVm, Object[] args) throws ReflectiveOperationException {
+        if (edit == null) return createVm.invoke(binder, args);
+        Object raw = args[0].getClass().getMethod("getRawConfig").invoke(args[0]);
+        try {
+            edit.apply(raw);
+            edit = null;
+            return made = createVm.invoke(binder, args);
+        } finally {
+            closeFiles(raw);
+        }
     }
 
     /** 프레임워크는 넘기고 난 커널과 디스크의 fd 를 닫지 않는다. 남아 있으면 꺼진 디스크가 아직 열린 것으로 보인다 */
@@ -236,21 +308,24 @@ final class AvfHypervisor implements Hypervisor {
         AvfMachine m = null;
         try {
             hook();
+            made = null;
             edit = edit(spec, window);
             Object vm = call(manager, manager.getClass(), "create", new Class<?>[] {String.class, type(VM + "VirtualMachineConfig")}, name, config(manager, spec));
             m = new AvfMachine(vm, window, events);
             m.listen();
-            call(vm, "run");
+            try {
+                call(vm, "run");
+            } finally {
+                m.made = made;
+            }
             if (edit != null) throw new IOException("the window was not given to the virtual machine");
             m.readConsole();
             return m;
         } catch (IOException | RuntimeException e) {
             edit = null;
             if (m == null) window.close();
-            else {
-                m.kill();
-                m.release();
-            }
+            else if (m.halt()) m.release();
+            else throw new Left(m, e);
             throw e instanceof IOException io ? io : new IOException(e);
         }
     }
@@ -291,6 +366,8 @@ final class AvfHypervisor implements Hypervisor {
         private final Object vm;
         private final ParcelFileDescriptor window;
         private final Events events;
+        /** 만든 것의 Binder. 끼어든 자리를 거치지 않고 만들어졌으면 null */
+        private volatile Object made;
         private volatile boolean over;
 
         AvfMachine(Object vm, ParcelFileDescriptor window, Events events) {
@@ -350,10 +427,33 @@ final class AvfHypervisor implements Hypervisor {
         @Override public ParcelFileDescriptor window() { return window; }
 
         @Override public void kill() {
+            if (!halt()) return;
+            over = true;
+            events.stopped(KILLED);   // 콜백이 먼저 왔으면 아무 일 없다
+        }
+
+        /**
+         * 끊는다. 프레임워크의 {@code stop} 은 {@code connectVsock} 과 같은 잠금을 쥐어 답 없는 게스트를 기다리므로 Binder 에 바로 말한다.
+         *
+         * @return 돌고 있지 않은 것을 보았으면 true. AOSP 의 {@code stop} 은 crosvm 이 끝난 뒤에 돌아온다
+         */
+        boolean halt() {
+            Object raw = made;
             try {
-                call(vm, "stop");
+                if (raw == null) call(vm, "stop");
+                else call(raw, type(RAW + "IVirtualMachine"), "stop", new Class<?>[0]);
+                return true;
             } catch (IOException e) {
-                Log.i(TAG, "끊을 것이 없음: " + e.getMessage());
+                Log.i(TAG, "끊지 못했거나 끊을 것이 없음: " + e.getMessage());
+            }
+            try {
+                if (raw == null) return (int) call(vm, "getStatus") != RUNNING;
+                int now = (int) call(raw, type(RAW + "IVirtualMachine"), "getState", new Class<?>[0]);
+                Class<?> states = type(RAW + "VirtualMachineState");
+                return now == states.getField("DEAD").getInt(null) || now == states.getField("NOT_STARTED").getInt(null);
+            } catch (IOException | ReflectiveOperationException e) {
+                Log.w(TAG, "멈췄는지 물어보지 못함", e);
+                return false;
             }
         }
 

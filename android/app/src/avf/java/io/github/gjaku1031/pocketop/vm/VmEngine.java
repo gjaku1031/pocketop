@@ -18,6 +18,10 @@ import java.util.List;
  * 스레드는 가상 머신마다 둘이다. {@code vm-life} 가 차례를 처음부터 끝까지 몰고, {@code vm-guard} 는 폰의 메모리를 보다가 끊는다. 끊는 일을 따로 둔
  * 까닭은 앞의 것이 답 없는 게스트를 기다리는 동안에도 끊을 수 있어야 해서다. 밖에서 온 것(끄기, 멈춤, 패닉)은 표시만 남기고 둘을 깨운다.
  * <p>
+ * 켜라고 한 것이 멈춘 것을 보기 전에는 어느 길로도 새것을 켜지 않는다: 둘이 한 디스크에 쓰면 디스크가 상하고, 메모리가 겹치면 폰이 멎을 수 있다.
+ * 이것을 지키는 상태는 {@link VmFiles#markedOn} 하나다. 켜는 곳은 {@link #boot} 뿐이고 표시가 있으면 디스크를 놓은 것을 봐야 지나간다. 이
+ * 프로세스가 켠 것은 끊은 뒤에도 멈춤이 올 때까지 {@link State#STOPPING} 에 머문다.
+ * <p>
  * 우분투가 답하지 않는다고 켜진 뒤에 끄지는 않는다. 바쁘면 그럴 수 있고, 끄면 하던 일을 잃는다. 다시 붙기만 되풀이한다.
  */
 final class VmEngine {
@@ -39,8 +43,6 @@ final class VmEngine {
     private static final int SHUTDOWN = 3, REBOOT = 5;
     /** AOSP 의 {@code STOP_REASON_}: 가상 머신을 돌리던 안드로이드의 프로세스가 죽었다. 가상 머신이 따라 끝났는지는 모른다 */
     private static final int SERVICE_DIED = -1;
-    /** 끊었는데 멈췄다는 말이 오지 않았다 */
-    private static final int UNCONFIRMED = -100;
 
     /** 기다리는 시간들 (ms). 시험은 줄여 쓴다 */
     static final class Times {
@@ -62,7 +64,7 @@ final class VmEngine {
         long low = 3000;
         /** 앞 가상 머신이 디스크를 놓기까지 */
         long disk = 10_000;
-        /** 끊은 뒤 멈췄다는 말까지 */
+        /** 끊은 뒤 멈췄다는 말까지. 지나면 멈춘 것을 보지 못했다고 하고 다시 끊는다 */
         long killed = 5000;
     }
 
@@ -107,7 +109,7 @@ final class VmEngine {
         final long bootBy = now() + times.boot;
         Hypervisor.Machine machine;
         Control control;
-        boolean stopped, panic, late, powerOffSent, low, kill;
+        boolean stopped, panic, late, powerOffSent, low, kill, unusable;
         int reason;
         long lowMb;
         /** 이때까지 꺼지지 않으면 끊는다. 끄는 중이 아니면 0 */
@@ -237,7 +239,7 @@ final class VmEngine {
                 because = null;
             } else {
                 because = untilStopped(r);
-                end = because == null || because.kind() == VmWhy.Kind.FORCED || because.kind() == VmWhy.Kind.GUEST_OFF ? State.OFF : State.DIED;
+                end = ended(because);
             }
         } catch (VmWhy.Refused e) {
             Log.w(TAG, "켜지 않음", e);
@@ -259,6 +261,10 @@ final class VmEngine {
         }
     }
 
+    private synchronized State ended(VmWhy because) {
+        return stopAsked || because == null || because.kind() == VmWhy.Kind.GUEST_OFF || because.kind() == VmWhy.Kind.START ? State.OFF : State.DIED;
+    }
+
     /** 켜도 되는지 살피고 파일을 갖춘다 */
     private VmSpec prepare(int memMb) throws IOException {
         VmWhy no = phone.refusal();
@@ -270,13 +276,10 @@ final class VmEngine {
         long free = phone.freeMb(files.dir());
         if (free < STORAGE_MB) throw VmWhy.of(VmWhy.Kind.STORAGE, free, STORAGE_MB).refused();
         files.unpack();
-        if (files.markedOn()) waitForDisks();
-        long available = phone.availableMb();
-        if (available < memMb + SPARE_MB) throw VmWhy.of(VmWhy.Kind.MEMORY, available, memMb + SPARE_MB).refused();
         return new VmSpec(files.kernel(), files.initrd(), files.disks(), memMb, Math.max(1, Math.min(DEFAULT_CPUS, phone.cores())), true);
     }
 
-    /** 앞 가상 머신이 멈춘 것을 보지 못했다: 디스크를 놓을 때까지 기다린다 */
+    /** 앞 가상 머신이 멈춘 것을 보지 못했다: 디스크를 놓을 때까지 기다린다. 끄라고 하면 놓지 않았어도 돌아온다 */
     private void waitForDisks() throws IOException {
         long by = now() + times.disk;
         for (File disk : files.disks()) {
@@ -292,27 +295,25 @@ final class VmEngine {
 
     /** @return 켜진 것. 켜기 전에 끄라고 했으면 null */
     private Run launch(VmSpec spec) throws IOException {
-        synchronized (this) {
-            if (stopAsked) return null;
-        }
         log.begin();
-        files.mark(true, spec.memMb());
-        Run r = new Run(spec);
+        Run r;
         try {
-            r.machine = hypervisor.start(spec, r);
+            r = boot(spec);
+        } catch (VmWhy.Refused e) {
+            throw e;
         } catch (IOException e) {
             // 네트워크는 안드로이드의 다른 서비스가 만들어 주는 것이라 그것만 안 될 수 있다. 우분투는 네트워크 없이도 쓴다
             Log.w(TAG, "네트워크를 달고 켜지 못해 없이 켬", e);
             log.say("could not start with a network, trying without: " + e);
             try {
-                waitForDisks();   // 켜졌다가 실패로 친 것이 아직 디스크를 쥐고 있을 수 있다
-                r = new Run(spec.offline());
-                r.machine = hypervisor.start(r.spec, r);
+                r = boot(spec.offline());
             } catch (IOException | RuntimeException failed) {
-                if (files.disks().stream().noneMatch(phone::inUse)) files.mark(false, 0);
+                forget();
                 throw failed;
             }
+            if (r == null) forget();
         }
+        if (r == null) return null;
         VmSpec s = r.spec;
         Log.i(TAG, "켬: " + s.memMb() + "MB, 코어 " + s.cpus() + ", 네트워크 " + s.network());
         log.say("started: " + s.memMb() + " MB, " + s.cpus() + " cores, network " + (s.network() ? "on" : "off") + ", " + String.join(" ", s.params()));
@@ -322,6 +323,36 @@ final class VmEngine {
         }
         Run guarded = r;
         new Thread(() -> guard(guarded), "vm-guard").start();
+        return r;
+    }
+
+    /** 켜지지 않은 채 끝났다: 디스크를 쥔 것이 없으면 켰다는 표시를 지운다 */
+    private void forget() throws IOException {
+        if (files.disks().stream().noneMatch(phone::inUse)) files.mark(false, 0);
+    }
+
+    /**
+     * 켠다. {@link Hypervisor#start} 를 부르는 곳은 여기 하나다. 앞의 것이 멈춘 것을 보지 못했으면 디스크를 놓은 것을 본 뒤에만 켠다.
+     *
+     * @return 켜진 것. 켜기 전에 끄라고 했으면 null 이고 표시는 있던 대로다
+     */
+    private Run boot(VmSpec spec) throws IOException {
+        if (files.markedOn()) waitForDisks();
+        long available = phone.availableMb();
+        if (available < spec.memMb() + SPARE_MB) throw VmWhy.of(VmWhy.Kind.MEMORY, available, spec.memMb() + SPARE_MB).refused();
+        synchronized (this) {
+            if (stopAsked) return null;
+        }
+        files.mark(true, spec.memMb());
+        Run r = new Run(spec);
+        try {
+            r.machine = hypervisor.start(spec, r);
+        } catch (Hypervisor.Left e) {
+            Log.e(TAG, "켜다 만 것이 남음", e);
+            log.say("started but unusable: " + e);
+            r.machine = e.machine;
+            r.kill = r.unusable = true;
+        }
         return r;
     }
 
@@ -339,14 +370,24 @@ final class VmEngine {
                 }
                 if (powerOff) r.powerOffSent = true;
             }
-            if (powerOff) powerOff(r);
-            else dial(r);
+            try {
+                if (powerOff) powerOff(r);
+                else dial(r);
+            } catch (RuntimeException e) {
+                // 뜻밖의 것이라 까닭을 모른다. 도는 것을 두고 이 스레드가 끝나면 아무도 끄지 못한다
+                Log.e(TAG, "뜻밖의 예외: 끊음", e);
+                log.say("internal error, cutting the power: " + e);
+                synchronized (this) {
+                    r.kill = true;
+                    notifyAll();
+                }
+            }
         }
         try {
             if (r.control != null) r.control.wire.close();
             r.machine.release();
-            // 멈춘 것을 보지 못했으면 표시를 남긴다: 다음에 켤 때 디스크를 놓았는지 먼저 본다
-            if (r.reason != UNCONFIRMED && r.reason != SERVICE_DIED) files.mark(false, 0);
+            // 물어볼 곳이 없어졌으면 표시를 남긴다: 다음에 켤 때 디스크를 놓았는지 먼저 본다
+            if (r.reason != SERVICE_DIED) files.mark(false, 0);
         } catch (IOException e) {
             Log.w(TAG, "꺼진 뒤를 치우지 못함", e);
         }
@@ -355,7 +396,9 @@ final class VmEngine {
 
     private void powerOff(Run r) {
         RelayControl wire;
+        boolean force;
         synchronized (this) {
+            force = r.low;
             if (r.control == null) {
                 r.powerOffSent = false;
                 return;
@@ -364,7 +407,7 @@ final class VmEngine {
         }
         try {
             log.say("asking Ubuntu to power off");
-            wire.powerOff(r.low, times.powerOffAnswer);
+            wire.powerOff(force, times.powerOffAnswer);
         } catch (IOException e) {
             // 끊겼으면 다시 걸어 한 번 더 말한다. 답이 늦을 뿐이면 두 번 말해도 하나로 친다
             Log.w(TAG, "끄라는 말에 답이 없음", e);
@@ -373,6 +416,18 @@ final class VmEngine {
                 pause(times.dial);
             }
         }
+    }
+
+    /** 정상 끄기를 이미 시켰는데 메모리가 모자라다: 서비스를 기다리지 말고 디스크만 맞추고 끄라고 다시 말한다. 앞 말의 답을 기다리는 스레드와 따로 */
+    private void hurry(RelayControl wire) {
+        new Thread(() -> {
+            try {
+                log.say("asking Ubuntu to power off without waiting for services");
+                wire.powerOff(true, times.low);
+            } catch (IOException e) {
+                Log.w(TAG, "서둘러 끄라는 말에 답이 없음", e);
+            }
+        }, "vm-hurry").start();
     }
 
     private void dial(Run r) {
@@ -398,6 +453,7 @@ final class VmEngine {
     private VmWhy because(Run r) {
         synchronized (this) {
             Log.i(TAG, "꺼짐: 까닭 " + r.reason + ", 끊음 " + r.kill);
+            if (r.unusable) return VmWhy.of(VmWhy.Kind.START);
             if (r.panic) return VmWhy.of(VmWhy.Kind.PANIC);
             if (r.low) return VmWhy.of(VmWhy.Kind.LOW_MEMORY, r.lowMb);
             if (stopAsked) return r.kill && !forceAsked ? VmWhy.of(VmWhy.Kind.FORCED, times.powerOff / 1000) : null;
@@ -427,6 +483,7 @@ final class VmEngine {
                     Log.w(TAG, "폰의 메모리가 " + available + "MB 라 끔");
                     log.say("the phone has only " + available + " MB of memory left, powering off");
                     if (state != State.STOPPING) set(State.STOPPING, VmWhy.of(VmWhy.Kind.LOW_MEMORY, available));
+                    if (r.powerOffSent && r.control != null) hurry(r.control.wire);
                     notifyAll();
                 }
                 r.late = state == State.STARTING && now() > r.bootBy;
@@ -441,12 +498,28 @@ final class VmEngine {
             break;
         }
         log.say("cutting the power");
-        r.machine.kill();
-        synchronized (this) {
-            long by = now() + times.killed;
-            while (!r.stopped && now() < by) pause(times.dial);
+        cut(r);
+    }
+
+    /** 멈춤을 볼 때까지 끊는다. 끊는 부름은 다 꺼질 때까지 돌아오지 않을 수 있어 스레드를 따로 쓴다 */
+    private void cut(Run r) {
+        Thread kill = null;
+        while (true) {
+            if (kill == null || !kill.isAlive()) {
+                kill = new Thread(r.machine::kill, "vm-kill");
+                kill.start();
+            }
+            synchronized (this) {
+                long by = now() + times.killed;
+                while (!r.stopped && now() < by) pause(times.dial);
+                if (r.stopped) return;
+                if (why == null || why.kind() != VmWhy.Kind.STUCK) {
+                    Log.e(TAG, "끊었는데 멈춘 것을 보지 못함");
+                    log.say("cut the power, but the virtual machine has not stopped");
+                    set(State.STOPPING, VmWhy.of(VmWhy.Kind.STUCK));
+                }
+            }
         }
-        r.stopped(UNCONFIRMED);   // 이미 멈췄으면 아무 일 없다
     }
 
     /** 잠금을 쥔 채 부른다. 깨우면 바로 돌아온다 */

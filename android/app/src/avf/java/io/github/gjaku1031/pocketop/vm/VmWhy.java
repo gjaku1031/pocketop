@@ -16,6 +16,8 @@ record VmWhy(Kind kind, String... args) {
     enum Kind {
         /** 이 폰의 안드로이드가 앱에게 우리 커널의 가상 머신을 허락하지 않는다 */
         UNSUPPORTED(R.string.vm_why_unsupported),
+        /** 이 안드로이드 판에 쓸 것이 없거나 막혀 있다 (이름) */
+        NO_API(R.string.vm_why_no_api),
         /** adb 로 주는 권한이 없다 */
         PERMISSION(R.string.vm_why_permission),
         /** 있어야 할 파일이 없다 (이름들) */
@@ -40,6 +42,8 @@ record VmWhy(Kind kind, String... args) {
         LOW_MEMORY(R.string.vm_why_low_memory),
         /** 끄라고 했으나 답이 없어 바로 껐다 (초) */
         FORCED(R.string.vm_why_forced),
+        /** 끊었는데 멈춘 것을 보지 못했다. 아직 돌고 있을 수 있다 */
+        STUCK(R.string.vm_why_stuck),
         /** 우분투가 스스로 껐다 */
         GUEST_OFF(R.string.vm_why_guest_off),
         /** 스스로 죽었다 (AOSP 의 멈춘 까닭 번호) */

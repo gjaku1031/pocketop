@@ -53,7 +53,7 @@ final class AndroidVmPhone implements VmPhone {
             return avf.supported() ? null : VmWhy.of(VmWhy.Kind.UNSUPPORTED);
         } catch (IOException e) {
             Log.w(TAG, "AVF 에 묻지 못함", e);
-            return VmWhy.of(VmWhy.Kind.UNSUPPORTED);
+            return VmWhy.of(VmWhy.Kind.NO_API, e instanceof AvfHypervisor.Absent a ? a.name : "VirtualMachineManager");
         }
     }
 

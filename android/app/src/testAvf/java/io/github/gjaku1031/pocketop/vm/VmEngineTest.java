@@ -25,6 +25,10 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import java.util.function.BooleanSupplier;
 
 /** 가상 머신을 켜고 끄는 차례: 안드로이드 대신 {@link FakeVm} 을 켠다 */
@@ -35,6 +39,7 @@ class VmEngineTest {
     private final Map<String, byte[]> packed = new HashMap<>();
     private final VmEngine.Times times = new VmEngine.Times();
     private final List<State> seen = new CopyOnWriteArrayList<>();
+    private final ExecutorService main = Executors.newSingleThreadExecutor();
     private VmEngine engine;
 
     private static final class Phone implements VmPhone {
@@ -70,8 +75,10 @@ class VmEngineTest {
 
     /** 다 꺼질 때까지 기다린다: 도는 스레드가 남으면 지우는 폴더에 기록을 쓴다 */
     @AfterEach void tearDown() throws Exception {
+        vm.silentDeath = false;
         engine.stop(true);
         await("꺼짐", () -> !engine.status().live());
+        main.shutdown();
     }
 
     private static byte[] kernel(int filler) {
@@ -310,16 +317,54 @@ class VmEngineTest {
         assertTrue(files("1").markedOn());
     }
 
-    @Test void 끊었는데_멈췄다는_말이_없으면_다음에_디스크를_살핀다() throws Exception {
+    @Test void 끊었는데_멈춘_것을_보지_못하면_그렇게_말하고_새로_켜지_않는다() throws Exception {
         vm.silentDeath = true;
         on();
         engine.stop(true);
-        until(State.OFF);
+        await("까닭", () -> why() == VmWhy.Kind.STUCK);
+        assertEquals(State.STOPPING, engine.status().state());
         assertTrue(files("1").markedOn());
-        phone.inUse = true;
+        engine.start(3072);
+        await("다시 끊기", () -> vm.kills >= 2);
+        assertEquals(1, vm.started.size(), "멈춘 것을 보기 전에는 켜지 않는다");
+        vm.silentDeath = false;
+        until(State.UP);
+        assertEquals(2, vm.started.size());
+        assertEquals(3072, engine.status().memMb());
+    }
+
+    @Test void 네트워크를_달고_켜다_만_것이_디스크를_쥔_사이에_끄면_둘째를_켜지_않는다() throws Exception {
+        times.disk = 5000;
+        vm.refuseNetwork = phone.inUse = true;
         engine.start(0);
-        await("까닭", () -> why() == VmWhy.Kind.DISK_BUSY);
+        await("첫 켜기", () -> vm.started.size() == 1);
+        Thread.sleep(50);
+        engine.stop(false);
+        until(State.OFF);
         assertEquals(1, vm.started.size());
+        assertTrue(files("1").markedOn(), "디스크가 쥐여 있으므로 다음에도 살핀다");
+        phone.inUse = false;
+        vm.refuseNetwork = false;
+        on();
+    }
+
+    @Test void 켜다_만_것이_남았으면_끊고_멈춘_뒤에야_끝난다() throws Exception {
+        vm.halfStarted = vm.silentDeath = true;
+        engine.start(0);
+        await("까닭", () -> why() == VmWhy.Kind.STUCK);
+        assertEquals(1, vm.started.size(), "네트워크 없이 다시 켜지도 않는다");
+        vm.silentDeath = false;
+        until(State.OFF);
+        assertEquals(VmWhy.Kind.START, why());
+        assertFalse(files("1").markedOn());
+    }
+
+    @Test void 뜻밖의_예외가_나면_도는_것을_두지_않고_끊는다() throws Exception {
+        vm.broken = true;
+        engine.start(0);
+        until(State.DIED);
+        assertEquals(1, vm.kills);
+        assertEquals(1, vm.releases);
     }
 
     @Test void 안드로이드의_서비스가_죽었으면_디스크를_놓았는지_모른다() throws Exception {
@@ -370,6 +415,19 @@ class VmEngineTest {
         phone.available = 1535;
         until(State.DIED);
         assertEquals(List.of(true), vm.powerOffs);
+        assertEquals(1, vm.kills);
+        assertEquals(VmWhy.Kind.LOW_MEMORY, why());
+    }
+
+    @Test void 끄는_중에_메모리가_모자라면_서비스를_기다리지_말라고_다시_말한다() throws Exception {
+        vm.deaf = true;
+        times.low = 300;
+        on();
+        engine.stop(false);
+        await("끄라는 말", () -> vm.powerOffs.size() == 1);
+        phone.available = 1400;
+        until(State.OFF);
+        assertEquals(List.of(false, true), vm.powerOffs);
         assertEquals(1, vm.kills);
         assertEquals(VmWhy.Kind.LOW_MEMORY, why());
     }
@@ -463,10 +521,11 @@ class VmEngineTest {
     private VmDesk desk() {
         List<VmClient.StatusListener> listeners = new CopyOnWriteArrayList<>();
         VmEngine[] e = new VmEngine[1];
-        engine = e[0] = new VmEngine(files("1"), new VmLog(dir), phone, vm, times, "t", () -> {
+        // 서비스처럼 나중에, 그때의 상태를 읽어 알린다
+        engine = e[0] = new VmEngine(files("1"), new VmLog(dir), phone, vm, times, "t", () -> main.execute(() -> {
             VmStatus s = e[0].status();
             for (VmClient.StatusListener l : listeners) l.status(s);
-        });
+        }));
         return new VmDesk(() -> new VmDesk.Remote() {
             @Override public void watch(VmClient.StatusListener l) {
                 listeners.add(l);
@@ -500,6 +559,33 @@ class VmEngineTest {
             ShownFailure f = assertThrows(ShownFailure.class, () -> desk.start(0, p -> { }));
             assertEquals("Couldn’t start the virtual machine: Not enough free memory: 3000 MB free, 4096 MB needed", f.text());
         }
+    }
+
+    @Test void 끄는_중에_다른_쪽이_켜도_끄기_명령은_돌아온다() throws Exception {
+        TestTexts.use("en");
+        vm.deaf = true;
+        times.powerOff = 200;
+        VmDesk desk = desk();
+        on();
+        ExecutorService other = Executors.newSingleThreadExecutor();
+        Future<String> stop = other.submit(() -> desk.stop(false, p -> { }));
+        other.shutdown();
+        until(State.STOPPING);
+        engine.start(0);
+        await("다시 켜기", () -> vm.started.size() == 2);
+        stop.get(3, TimeUnit.SECONDS);
+    }
+
+    @Test void 끊지_못했으면_끄기와_켜기_명령이_까닭으로_실패한다() throws Exception {
+        TestTexts.use("en");
+        vm.silentDeath = true;
+        VmDesk desk = desk();
+        on();
+        String why = " the virtual machine: Android hasn’t confirmed that it stopped, so it may still be running";
+        assertEquals("Couldn’t stop" + why, assertThrows(ShownFailure.class, () -> desk.stop(true, p -> { })).text());
+        assertEquals("Couldn’t start" + why, assertThrows(ShownFailure.class, () -> desk.start(0, p -> { })).text());
+        assertEquals("Couldn’t stop" + why, assertThrows(ShownFailure.class, () -> desk.stop(false, p -> { })).text());
+        assertEquals(1, vm.started.size());
     }
 
     // ================= 콘솔 기록 =================

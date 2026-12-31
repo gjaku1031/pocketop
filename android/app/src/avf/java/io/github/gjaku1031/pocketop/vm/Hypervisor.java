@@ -14,9 +14,20 @@ interface Hypervisor {
      * @param spec   모양
      * @param events 이 가상 머신의 일을 들을 쪽. 돌려주기 전에도 불릴 수 있다
      * @return 켜진 가상 머신
-     * @throws IOException 만들거나 켜지 못함. 남은 것은 없다
+     * @throws Left        쓸 수 없게 켜졌고, 끊었는데 멈춘 것을 보지 못함
+     * @throws IOException 만들거나 켜지 못함. 도는 것은 없다. 디스크는 잠깐 더 열려 있을 수 있다
      */
     Machine start(VmSpec spec, Events events) throws IOException;
+
+    /** 켜다 말았는데 아직 돌고 있을 수 있다 */
+    final class Left extends IOException {
+        final transient Machine machine;
+
+        Left(Machine machine, Throwable cause) {
+            super(cause);
+            this.machine = machine;
+        }
+    }
 
     /** 켜진 가상 머신 하나 */
     interface Machine extends RelayDialer {
@@ -36,7 +47,10 @@ interface Hypervisor {
          */
         ParcelFileDescriptor window();
 
-        /** 전원을 뽑듯 바로 끈다. 꺼지면 {@link Events#stopped} 가 온다. 이미 꺼졌으면 아무 일 없다 */
+        /**
+         * 전원을 뽑듯 바로 끈다. 꺼지면 {@link Events#stopped} 가 온다. 이미 꺼졌으면 아무 일 없다. 다 꺼질 때까지 돌아오지 않을 수 있고, 다른 부름이
+         * 게스트를 기다리는 동안에도 기다리지 않고 끊는다.
+         */
         void kill();
 
         /** 꺼진 뒤 쥔 것을 놓는다 */

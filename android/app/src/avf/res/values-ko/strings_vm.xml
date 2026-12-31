@@ -15,7 +15,9 @@
     <string name="vm_limit">이 폰의 메모리 한도: %1$dMB</string>
     <string name="vm_no_reply">가상 머신 서비스 응답 없음</string>
     <string name="vm_start_failed">가상 머신을 켤 수 없습니다. %1$s</string>
+    <string name="vm_stop_failed">가상 머신을 끄지 못함: %1$s</string>
     <string name="vm_why_unsupported">이 폰은 사용자 가상 머신을 지원하지 않음</string>
+    <string name="vm_why_no_api">앱에 필요한 안드로이드 기능을 쓸 수 없음: %1$s</string>
     <string name="vm_why_permission">권한 필요: adb shell pm grant %1$s 명령으로 android.permission.MANAGE_VIRTUAL_MACHINE, android.permission.USE_CUSTOM_VIRTUAL_MACHINE 허용 후 앱 다시 시작</string>
     <string name="vm_why_missing">없는 파일: %1$s</string>
     <string name="vm_why_broken">사용할 수 없는 파일: %1$s</string>
@@ -28,6 +30,7 @@
     <string name="vm_why_panic">리눅스 커널 오류</string>
     <string name="vm_why_low_memory">폰 메모리 부족 (%1$sMB 남음)</string>
     <string name="vm_why_forced">%1$s초 안에 종료되지 않아 강제로 끔</string>
+    <string name="vm_why_stuck">멈춘 것을 확인하지 못함. 아직 돌고 있을 수 있음</string>
     <string name="vm_why_guest_off">우분투에서 종료함</string>
     <string name="vm_why_died">안드로이드 종료 코드 %1$s</string>
     <string name="vm_why_abrupt">가상 머신을 실행하던 앱 프로세스 종료됨</string>

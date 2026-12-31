@@ -102,6 +102,13 @@ final class VmDesk implements VmPort {
         return b.append('\n').append(Texts.get(R.string.vm_limit, s.limitMb())).toString();
     }
 
+    /** 끊었는데 멈추지 않는다: 더 기다려도 끝난다는 약속이 없다 */
+    private static boolean stuck(VmStatus s) { return s.why() != null && s.why().kind() == VmWhy.Kind.STUCK; }
+
+    private static ShownFailure failed(int text, VmStatus s) {
+        return new ShownFailure(() -> Texts.get(text, s.why() == null ? name(s.state()) : s.why().text()));
+    }
+
     @Override public String status() throws IOException {
         try (Seen seen = new Seen(remote.get())) {
             return text(seen.until(s -> true, BIND_MS, p -> { }));
@@ -112,11 +119,12 @@ final class VmDesk implements VmPort {
         try (Seen seen = new Seen(remote.get())) {
             VmStatus was = seen.until(s -> true, BIND_MS, progress);
             if (was.state() == VmClient.State.UP) return text(was);
+            if (stuck(was)) throw failed(R.string.vm_start_failed, was);
             seen.remote.start(memMb);
             // 켜는 중이던 것이면 그것을, 아니면 새로 켠 것을 기다린다
             boolean joined = was.state() == VmClient.State.STARTING;
-            VmStatus end = seen.until(s -> (joined || s.run() != was.run()) && (s.state() == VmClient.State.UP || !s.live()), LONGEST_MS, progress);
-            if (end.state() != VmClient.State.UP) throw new ShownFailure(() -> Texts.get(R.string.vm_start_failed, end.why() == null ? name(end.state()) : end.why().text()));
+            VmStatus end = seen.until(s -> stuck(s) || (joined || s.run() != was.run()) && (s.state() == VmClient.State.UP || !s.live()), LONGEST_MS, progress);
+            if (end.state() != VmClient.State.UP) throw failed(R.string.vm_start_failed, end);
             return text(end);
         }
     }
@@ -126,7 +134,11 @@ final class VmDesk implements VmPort {
             VmStatus was = seen.until(s -> true, BIND_MS, progress);
             if (!was.live()) return text(was);
             seen.remote.stop(force);
-            return text(seen.until(s -> !s.live(), LONGEST_MS, progress));
+            if (stuck(was)) throw failed(R.string.vm_stop_failed, was);
+            // 꺼지자마자 다른 쪽이 켰으면 꺼진 상태는 지나가 버리고 새로 켠 것만 온다
+            VmStatus end = seen.until(s -> !s.live() || stuck(s) || s.run() != was.run(), LONGEST_MS, progress);
+            if (stuck(end)) throw failed(R.string.vm_stop_failed, end);
+            return text(end);
         }
     }
 

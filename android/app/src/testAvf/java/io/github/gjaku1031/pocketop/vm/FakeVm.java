@@ -28,6 +28,10 @@ final class FakeVm implements Hypervisor {
     volatile boolean refuseNetwork;
     /** 켜지지 않는다 */
     volatile boolean refuse;
+    /** 켜지지만 쓸 수 없고, 끊어도 멈춘 것을 보지 못한다 */
+    volatile boolean halfStarted;
+    /** 제어 포트에 걸면 뜻밖의 예외가 난다 */
+    volatile boolean broken;
     /** 제어 포트가 듣기 시작했다 */
     volatile boolean booted = true;
     /** 끄라는 말을 듣고도 꺼지지 않는다 */
@@ -39,7 +43,9 @@ final class FakeVm implements Hypervisor {
     @Override public Machine start(VmSpec spec, Events events) throws IOException {
         started.add(spec);
         if (refuse || refuseNetwork && spec.network()) throw new IOException("거절");
-        return now = new Running(events);
+        now = new Running(events);
+        if (halfStarted) throw new Left(now, new IOException("창을 받지 않음"));
+        return now;
     }
 
     final class Running implements Machine {
@@ -111,6 +117,7 @@ final class FakeVm implements Hypervisor {
         }
 
         @Override public RelayLink dial(int port) throws IOException {
+            if (broken) throw new IllegalStateException("뜻밖");
             if (!booted) throw new IOException("듣지 않음");
             return TcpLink.dialer(server.getInetAddress().getHostAddress(), server.getLocalPort()).dial(port);
         }
