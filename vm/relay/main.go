@@ -121,7 +121,7 @@ func main() {
 	runDir := flag.String("run-dir", "/run/pocketop", "directory of the sockets for guest programs")
 	user := flag.String("user", "ubuntu", "account for jobs that name no user")
 	flag.Usage = func() {
-		fmt.Fprintln(os.Stderr, "usage: pocketop-relay [flags]\n       pocketop-relay event <name> [key=value ...]\n       pocketop-relay version")
+		fmt.Fprintln(os.Stderr, "usage: pocketop-relay [flags]\n       pocketop-relay event <name> [key=value ...]\n       pocketop-relay call <name>\n       pocketop-relay version")
 		flag.PrintDefaults()
 	}
 	flag.Parse()
@@ -130,8 +130,12 @@ func main() {
 	case "version":
 		fmt.Printf("%s protocol=%d %s\n", version, protocol, runtime.GOARCH)
 		return
-	case "event":
-		if err := sendEvent(*runDir, flag.Args()[1:]); err != nil {
+	case "event", "call":
+		fn := sendEvent
+		if flag.Arg(0) == "call" {
+			fn = callApp
+		}
+		if err := fn(*runDir, flag.Args()[1:]); err != nil {
 			fmt.Fprintln(os.Stderr, "pocketop-relay:", err)
 			os.Exit(1)
 		}

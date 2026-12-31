@@ -1,0 +1,14 @@
+#!/bin/busybox sh
+# 시험 게스트의 PID 1: 우분투 없이 relay 가 기대는 것만 놓는다. relay 가 죽으면 끈다.
+/bin/busybox mkdir -p /proc /sys /dev /run /tmp /root /home/ubuntu
+/bin/busybox --install -s /bin
+mount -t proc proc /proc
+mount -t sysfs sysfs /sys
+mount -t devtmpfs dev /dev
+mkdir -p /dev/pts
+mount -t devpts -o gid=5,mode=620,ptmxmode=666 devpts /dev/pts
+chown 1000:1000 /home/ubuntu
+chmod 1777 /tmp
+/bin/pocketop-relay
+echo "RELAY EXIT $?"
+poweroff -f

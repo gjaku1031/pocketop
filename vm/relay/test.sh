@@ -3,7 +3,7 @@
 # usage: vm/relay/test.sh          gofmt·vet, Go 시험(TCP 로), 두 아키텍처로 짓기
 #        vm/relay/test.sh root     root 로만 되는 것: 사용자 바꾸기, 새 파일의 주인, OOM 점수. docker 의 우분투 안에서 돈다
 #        vm/relay/test.sh interop  앱의 진짜 자바 코드를 진짜 relay 에 붙인다. JDK 17 이상과 ORG_JSON=<org.json 의 jar>
-#        vm/relay/test.sh qemu     진짜 커널에서 vsock·uinput·끄기 (qemu/test.py 의 머리)
+#        vm/relay/test.sh qemu     진짜 커널에서 vsock·uinput·끄기. KERNEL=<arm64 Image>, docker 와 /dev/vhost-vsock
 # 필요한 것: Go (PATH 나 GO=<go 의 경로>)
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -44,6 +44,16 @@ case ${1:-} in
     java -cp "$work/classes:$ORG_JSON" Interop 127.0.0.1 "$base" "$work/run" "out/$host-bench/pocketop-relay" ||
       { cat "$work/log"; exit 1; }
     ;;
-  qemu) exec python3 qemu/test.py ;;
+  qemu)
+    : "${KERNEL:?KERNEL 에 arm64 커널 Image 의 경로를 준다}"
+    ./build.sh arm64
+    image=${QEMU_IMAGE:-pocketop-relay-qemu:1}
+    [ -n "${QEMU_IMAGE:-}" ] || docker build -q -t "$image" qemu
+    # 도커의 기본 seccomp 와 AppArmor 틀은 AF_VSOCK 을 막는다. 이 컨테이너에서만 풀고 보통 사용자로 돈다
+    docker run --rm --init --user "$(id -u):$(id -g)" --group-add "$(stat -c %g /dev/vhost-vsock)" --device /dev/vhost-vsock \
+      --security-opt seccomp=unconfined --security-opt apparmor=unconfined \
+      -v "$PWD:/relay:ro" -v "$(realpath "$KERNEL"):/Image:ro" -e KERNEL=/Image -e RELAY=/relay/out/arm64/pocketop-relay \
+      "$image" nice -n 10 python3 -B /relay/qemu/test.py
+    ;;
   *) sed -n '2,8p' "$0"; exit 2 ;;
 esac

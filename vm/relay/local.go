@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log"
 	"net"
+	"os"
 	"path/filepath"
 	"strings"
 	"syscall"
@@ -106,4 +107,25 @@ func sendEvent(dir string, args []string) error {
 		return fmt.Errorf("%s", reply.Msg)
 	}
 	return nil
+}
+
+// callApp 은 명령 `pocketop-relay call <이름>` 이다: 표준 입력을 앱에 보내고 앱의 답을 표준 출력에 낸다. 소켓을 다루지 못하는 스크립트용.
+func callApp(dir string, args []string) error {
+	if len(args) != 1 {
+		return fmt.Errorf("usage: pocketop-relay call <name>")
+	}
+	g, err := net.Dial("unix", filepath.Join(dir, args[0]+".sock"))
+	if err != nil {
+		return err
+	}
+	defer g.Close()
+	go func() {
+		copyBytes(g, os.Stdin)
+		g.(stream).CloseWrite()
+	}()
+	n, err := copyBytes(os.Stdout, g)
+	if err == nil && n == 0 {
+		return fmt.Errorf("the app is not answering")
+	}
+	return err
 }
