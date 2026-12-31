@@ -24,6 +24,8 @@ import java.util.Queue;
 /**
  * 가상 머신의 터미널에서 도는 프로그램. 만들면 바로 돌아오고, 붙는 것은 제 스레드가 한다: 가상 머신이 꺼져 있으면 켜며, 그동안 하는 말을 터미널에 찍는다.
  * <p>
+ * 앱은 뜨자마자 터미널을 하나 만들어 둔다. 설정만 보러 앱을 연 사람에게 가상 머신을 켜지 않게, 켜는 것은 터미널이 화면에 놓여 크기를 받은 때다.
+ * <p>
  * 이 앱이 도는 동안 켜져 있던 가상 머신이 꺼졌으면 스스로 켜지 않고 아무 키나 기다린다. 가상 머신이 꺼지면 셸도 끝나고 앱은 끝난 셸을 곧 다시
  * 띄우므로({@code Session.shellEnded}), 그러지 않으면 사람이 끈 가상 머신이 곧바로 다시 켜진다. 다른 길로 켜지면 키 없이 붙는다.
  */
@@ -96,13 +98,10 @@ final class RelayPty extends PtyProcess {
     private RelayProcess open() throws InterruptedException {
         boolean asked = false;
         while (true) {
-            synchronized (this) {
-                if (gone) return null;
-                answered = false;
-            }
+            if (closed()) return null;
             boolean up = line.up();
-            if (!up && line.boots() > 0 && !asked) {
-                if (!ask(Texts.get(R.string.terminal_off))) return null;
+            if (!up && !asked) {
+                if (!ask(Texts.get(R.string.terminal_off), line.boots() == 0)) return null;
                 asked = true;
                 up = line.up();
             }
@@ -116,7 +115,8 @@ final class RelayPty extends PtyProcess {
                 return p;
             } catch (IOException e) {
                 Log.w(TAG, "터미널을 열지 못함", e);
-                if (!ask(Texts.get(R.string.terminal_failed, FailureText.text(e)))) return null;
+                synchronized (this) { answered = false; }   // 켜는 동안 켜졌다고 들은 것은 이 물음의 답이 아니다
+                if (!ask(Texts.get(R.string.terminal_failed, FailureText.text(e)), false)) return null;
                 asked = true;
             }
         }
@@ -150,12 +150,14 @@ final class RelayPty extends PtyProcess {
         notifyAll();
     }
 
-    /** 말하고 아무 키나 기다린다. 그 키는 프로그램에 가지 않는다. 그사이 터미널을 닫았으면 false */
-    private synchronized boolean ask(String text) throws InterruptedException {
+    /** 말하고 아무 키나(orSized 면 화면에 놓이기도) 기다린다. 그 키는 프로그램에 가지 않는다. 그사이 터미널을 닫았으면 false */
+    private synchronized boolean ask(String text, boolean orSized) throws InterruptedException {
+        if (orSized && resized) return !gone;
         say(text);
         asking = true;
-        while (!answered && !gone) wait();
+        while (!answered && !gone && !(orSized && resized)) wait();
         asking = false;
+        answered = false;   // 이 물음의 답이다. 부른 쪽은 이 뒤에 켜졌는지를 다시 본다
         return !gone;
     }
 

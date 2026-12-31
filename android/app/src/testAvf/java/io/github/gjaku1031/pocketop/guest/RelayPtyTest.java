@@ -91,12 +91,18 @@ class RelayPtyTest {
 
     private void type(String s) throws IOException { pty.getOutputStream().write(s.getBytes(StandardCharsets.UTF_8)); }
 
-    @Test void theFirstTerminalTurnsTheMachineOn() throws Exception {
+    @Test void theMachineIsTurnedOnWhenTheTerminalIsFirstShown() throws Exception {
         open(machine(VmClient.State.OFF));
+        waitSaid(R.string.terminal_off);
+        Thread.sleep(300);
+        assertEquals(0, machine.starts.get());   // 앱이 만들어 두기만 했다
+        pty.resize(100, 30, 800, 600);
         RelayLink g = machine.guest.next();
         waitSaid(R.string.terminal_starting);
         type("ls\n");              // 켜지는 동안 친 것
-        assertEquals("pty", accept(g).getString("open"));
+        JSONObject head = accept(g);
+        assertEquals("pty", head.getString("open"));
+        assertEquals(100, head.getJSONArray("size").getInt(0));
         assertEquals("ls\n", new String(take(g, STDIN), StandardCharsets.UTF_8));
         frame(g, STDOUT, (byte) '$');
         waitText("$");
@@ -117,6 +123,7 @@ class RelayPtyTest {
 
         open(line);                // 앱이 끝난 셸을 다시 띄운다
         waitSaid(R.string.terminal_off);
+        pty.resize(90, 20, 0, 0);  // 폰을 돌린 것으로는 켜지 않는다
         Thread.sleep(300);
         assertEquals(0, machine.starts.get());
         type("x");
@@ -144,6 +151,8 @@ class RelayPtyTest {
         GuestLine line = machine(VmClient.State.OFF);
         machine.broken = new ShownFailure("no room");
         open(line);
+        waitSaid(R.string.terminal_off);
+        type(" ");
         waitText("no room");
         machine.broken = null;
         type(" ");
