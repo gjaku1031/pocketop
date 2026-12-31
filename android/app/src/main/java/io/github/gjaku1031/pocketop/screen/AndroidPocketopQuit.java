@@ -54,7 +54,7 @@ public final class AndroidPocketopQuit implements PocketopQuit.Device {
     private final Context app;
     private final Handler main = new Handler(Looper.getMainLooper());
     private final int self = android.os.Process.myPid(), uid = android.os.Process.myUid();
-    /** 컴포지터 프로세스의 이름 (매니페스트 android:process=":wayland") */
+    /** 컴포지터 프로세스의 이름 */
     private final String wayland;
     /** 기준 화면 단계가 남긴 뒷 일: 프로세스를 내리기 전에 마저 기다린다 */
     private QuitWait pacer;
@@ -67,7 +67,7 @@ public final class AndroidPocketopQuit implements PocketopQuit.Device {
     public AndroidPocketopQuit(PocketopActivity act) {
         this.act = act;
         this.app = act.getApplicationContext();
-        this.wayland = app.getPackageName() + ":wayland";
+        this.wayland = io.github.gjaku1031.pocketop.gui.DesktopProcess.name(app);
     }
 
     /** 메인 스레드에서 불린다 ({@link PocketopQuit#press}) */

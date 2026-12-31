@@ -4,11 +4,9 @@ import static io.github.gjaku1031.pocketop.gui.DesktopCodes.*;
 
 import android.app.Service;
 import android.content.Intent;
-import android.os.Binder;
 import android.os.Handler;
 import android.os.HandlerThread;
 import android.os.IBinder;
-import android.os.Parcel;
 import android.system.Os;
 import android.util.Log;
 import android.view.Choreographer;
@@ -68,8 +66,8 @@ public class GuiService extends Service {
     private float outHz;
     private static final String PACE_PREFS = "gui-pace", PACE_KEY = "pace";
 
-    /** 게스트 커서 그림과 데스크탑 복사를 받을 메인 프로세스의 Binder. 연결마다 GuiClient 가 새로 준다 */
-    private volatile IBinder cursorWatcher;
+    /** 메인 프로세스로 보내는 길 */
+    private final MainReports reports = new MainReports();
     /** 받는 쪽이 바뀌었다: 지금 그림을 serial 과 상관없이 한 번 보낸다 */
     private volatile boolean cursorResend;
     /** 데스크탑 클립보드에 넣을 폰 클립보드 글. 컴포지터가 뜨기 전에 오면 뜰 때 넣는다. lock */
@@ -78,63 +76,42 @@ public class GuiService extends Service {
     private int cursorSent;
     private int[] cursorSnap;
 
-    private final Binder binder = new Binder() {
-        @Override protected boolean onTransact(int code, Parcel data, Parcel reply, int flags) {
-            try {
-                switch (code) {
-                    case T_SURFACE: {
-                        Surface s = data.readInt() != 0 ? Surface.CREATOR.createFromParcel(data) : null;
-                        int w = data.readInt(), h = data.readInt();
-                        float wantedHz = data.readFloat(), activeHz = data.readFloat();
-                        attach(s, w, h, new OutputRefresh(wantedHz, activeHz));
-                        return true;
-                    }
-                    case T_REFRESH: guestRefresh(data.readFloat()); return true;
-                    case T_PHONE_OUTPUT: setPhoneOutput(data.readString()); return true;
-                    case T_PHONE_SURFACE: {
-                        Surface ps = data.readInt() != 0 ? Surface.CREATOR.createFromParcel(data) : null;
-                        WaylandCompositor.nativeSetPhoneSurface(ps != null && ps.isValid() ? ps : null);
-                        return true;
-                    }
-                    case T_PHONE_DOWN: if (started) WaylandCompositor.nativeSendPhoneTouch(0, data.readInt(), data.readInt()); return true;
-                    case T_PHONE_UP: if (started) WaylandCompositor.nativeSendPhoneTouch(1, data.readInt(), data.readInt()); return true;
-                    case T_PHONE_MOVE: if (started) WaylandCompositor.nativeSendPhoneTouch(2, data.readInt(), data.readInt()); return true;
-                    case T_CLEAR: detach(); return true;
-                    case T_MOVE: if (started) WaylandCompositor.nativeSendSceneInput(SCENE_MOVE, data.readInt(), data.readInt()); return true;
-                    case T_BUTTON: if (started) WaylandCompositor.nativeSendSceneInput(SCENE_BUTTON, data.readInt(), data.readInt()); return true;
-                    case T_AXIS: if (started) WaylandCompositor.nativeSendSceneInput(SCENE_AXIS, data.readInt(), data.readInt()); return true;
-                    case T_KEY: if (started) WaylandCompositor.nativeSendKey(data.readInt(), data.readInt()); return true;
-                    case T_QUIT: quit(); return true;
-                    case T_CMD: runCmd(data.readString()); return true;
-                    case T_OPEN: openBrowser(data.readString()); return true;
-                    case T_CURSOR_WATCH: {
-                        cursorWatcher = data.readStrongBinder();
-                        cursorResend = true;
-                        // 새로 붙은 메인은 데스크탑을 바란다고 안다. 다르면 이 뒤에 오는 원하는 상태가 바꾼다 (GuiLink)
-                        setDesktopWanted(true);
-                        sendPhoneState(true);   // 데스크탑이 떴다는 말보다 먼저: 메인이 그 말을 듣고 둘째 출력이 있는지 본다
-                        // 메인 프로세스가 새로 붙었다 (다시 떴을 수 있다): 이미 뜬 데스크탑이면 알린다. 안 뜬 것은 뜰 때 알린다
-                        if (desktop.up()) sendDesktopState(DESKTOP_UP);
-                        return true;
-                    }
-                    case T_PACE: setPace(data.readString()); return true;
-                    // 기준 화면이 모니터로 걸렸는지: 상태는 메인 프로세스의 MonitorPacesetter 만 안다 (이 서비스는 :wayland)
-                    case T_PACESETTER: WaylandCompositor.nativeSetPacesetterMonitor(data.readInt() != 0); return true;
-                    case T_INSTALLED: desktop.installed(); return true;
-                    case T_CLIPBOARD: setClipboard(data.readString()); return true;
-                    case T_KEYBOARD_LAYOUT: setKeyboardLayout(data.readString()); return true;
-                    case T_AUDIO: { String t = data.readString(); audioTarget = t; AudioOut a = audio; if (a != null) a.setTarget(t); return true; }
-                    case T_GUEST_VOLUME: { int v = data.readInt(); guestVolume = v; AudioOut a = audio; if (a != null) a.guestVolume(v); return true; }
-                    case T_DESKTOP: setDesktopWanted(data.readInt() != 0); return true;
-                    // 한글은 데스크탑 안 pocketop-ime 로 (ADR-0008)
-                    case T_COMMIT: imeSend('C', data.readString()); return true;
-                    case T_PREEDIT: { String t = data.readString(); imeSend('P', t == null ? "" : t); return true; }
-                    case T_AWAIT_FIELD: imeSend('F', ""); return true;
-                }
-            } catch (Throwable t) {
-                Log.e(TAG, "transact " + code, t);
-            }
-            try { return super.onTransact(code, data, reply, flags); } catch (android.os.RemoteException e) { return false; }
+    private final IBinder binder = new DesktopStub() {
+        @Override void surface(Surface s, int w, int h, OutputRefresh hz) { attach(s, w, h, hz); }
+        @Override void refresh(float activeHz) { guestRefresh(activeHz); }
+        @Override void clear() { detach(); }
+        @Override void move(int x, int y) { if (started) WaylandCompositor.nativeSendSceneInput(SCENE_MOVE, x, y); }
+        @Override void button(int button, int down) { if (started) WaylandCompositor.nativeSendSceneInput(SCENE_BUTTON, button, down); }
+        @Override void axis(int vertical, int horizontal) { if (started) WaylandCompositor.nativeSendSceneInput(SCENE_AXIS, vertical, horizontal); }
+        @Override void key(int code, int down) { if (started) WaylandCompositor.nativeSendKey(code, down); }
+        // 한글은 데스크탑 안 pocketop-ime 로 (ADR-0008)
+        @Override void commit(String text) { imeSend('C', text); }
+        @Override void preedit(String text) { imeSend('P', text); }
+        @Override void awaitField() { imeSend('F', ""); }
+        @Override void keyboardLayout(String xkb) { setKeyboardLayout(xkb); }
+        @Override void clipboard(String text) { setClipboard(text); }
+        @Override void audioTarget(String target) { audioTarget = target; AudioOut a = audio; if (a != null) a.setTarget(target); }
+        @Override void guestVolume(int raw) { guestVolume = raw; AudioOut a = audio; if (a != null) a.guestVolume(raw); }
+        @Override void openBrowser(String url) { GuiService.this.openBrowser(url); }
+        @Override void desktopWanted(boolean on) { setDesktopWanted(on); }
+        @Override void installed() { desktop.installed(); }
+        @Override void quit() { GuiService.this.quit(); }
+        @Override void command(String cmd) { runCmd(cmd); }
+        @Override void pace(String setting) { setPace(setting); }
+        // 기준 화면이 모니터로 걸렸는지: 상태는 메인 프로세스의 MonitorPacesetter 만 안다 (이 서비스는 :wayland)
+        @Override void pacesetter(boolean monitor) { WaylandCompositor.nativeSetPacesetterMonitor(monitor); }
+        @Override void phoneSize(String spec) { setPhoneOutput(spec); }
+        @Override void phoneSurface(Surface s) { WaylandCompositor.nativeSetPhoneSurface(s != null && s.isValid() ? s : null); }
+        @Override void phoneTouch(int action, int x, int y) { if (started) WaylandCompositor.nativeSendPhoneTouch(action, x, y); }
+
+        @Override void watch(IBinder main) {
+            reports.to(main);
+            cursorResend = true;
+            // 새로 붙은 메인은 데스크탑을 바란다고 안다. 다르면 이 뒤에 오는 원하는 상태가 바꾼다 (GuiLink)
+            setDesktopWanted(true);
+            sendPhoneState(true);   // 데스크탑이 떴다는 말보다 먼저: 메인이 그 말을 듣고 둘째 출력이 있는지 본다
+            // 메인 프로세스가 새로 붙었다 (다시 떴을 수 있다): 이미 뜬 데스크탑이면 알린다. 안 뜬 것은 뜰 때 알린다
+            if (desktop.up()) reports.desktop(DESKTOP_UP);
         }
     };
 
@@ -214,16 +191,7 @@ public class GuiService extends Service {
         if (fresh) phoneTold = PHONE_ABSENT;
         int state = phoneDesk ? WaylandCompositor.nativePhoneState() : PHONE_ABSENT;
         if (state == phoneTold) return;
-        IBinder to = cursorWatcher;
-        if (to == null) return;
-        Parcel d = Parcel.obtain();
-        try {
-            d.writeInt(state);
-            if (to.transact(T_PHONE_STATE, d, null, IBinder.FLAG_ONEWAY)) phoneTold = state;
-        } catch (Exception e) {   // 메인 프로세스가 죽었다: 새로 붙을 때 다시 알린다
-            Log.w(TAG, "폰 출력 상태 알림 실패", e);
-            if (cursorWatcher == to) cursorWatcher = null;
-        } finally { d.recycle(); }
+        if (reports.phone(state)) phoneTold = state;
     }
 
     private void attach(Surface s, int w, int h, OutputRefresh hz) {
@@ -260,7 +228,7 @@ public class GuiService extends Service {
                 outW = w; outH = h;
                 started = true;
                 // 데스크탑 복사 → 메인 프로세스의 ClipboardHub 가 폰 클립보드에 넣는다
-                WaylandCompositor.setClipboardListener(this::sendGuestClipboard);
+                WaylandCompositor.setClipboardListener(reports::clipboard);
                 if (clipboard != null) WaylandCompositor.setClipboardText(clipboard);
                 // 모니터 주사율을 SurfaceFlinger 에 요청 (DroidDeck CompositorHost.pace 와 같음).
                 // 안 하면 120Hz 모니터도 '원하는 화면이 없다'며 60Hz 로 돌고, 박자는 폰 화면 것이라 1초에 한 번꼴로 프레임이 밀렸다
@@ -315,24 +283,6 @@ public class GuiService extends Service {
             clipboard = text;
             if (started && text != null) WaylandCompositor.setClipboardText(text);
         }
-    }
-
-    /**
-     * 데스크탑에서 복사한 글을 메인 프로세스로. 컴포지터 스레드에서 불린다. 받는 곳은 커서 그림과 같은 Binder (연결마다 새로).
-     * 글 내용은 로그에 쓰지 않는다
-     */
-    private void sendGuestClipboard(String text, boolean secret) {
-        IBinder to = cursorWatcher;
-        if (to == null || text == null) { Log.w(TAG, "데스크탑 복사: 받을 메인 프로세스가 없어 버림"); return; }
-        byte[] utf8 = text.getBytes(java.nio.charset.StandardCharsets.UTF_8);
-        Parcel d = Parcel.obtain();
-        try {
-            d.writeByteArray(utf8);
-            d.writeInt(secret ? 1 : 0);
-            to.transact(T_GUEST_CLIPBOARD, d, null, IBinder.FLAG_ONEWAY);
-        } catch (Exception e) {   // 큰 글이면 TransactionTooLargeException (oneway 버퍼 한도)
-            Log.w(TAG, "데스크탑 복사 " + utf8.length + "바이트를 메인 프로세스에 넘기지 못함: " + e.getClass().getSimpleName());
-        } finally { d.recycle(); }
     }
 
     /**
@@ -473,7 +423,7 @@ public class GuiService extends Service {
             if (!logged) { Log.i(TAG, "브라우저: 데스크탑이 뜨면 연다"); logged = true; }
             if (android.os.SystemClock.elapsedRealtime() > until) {
                 synchronized (lock) { Log.w(TAG, "데스크탑이 뜨지 않아 브라우저 주소 " + browserUrls.size() + "개를 버림"); browserUrls.clear(); browserWaiting = false; }
-                sendBrowserShown(false);
+                reports.browserShown(false);
                 return;
             }
             try { Thread.sleep(250); } catch (InterruptedException e) { return; }
@@ -494,7 +444,7 @@ public class GuiService extends Service {
             } catch (InterruptedException e) { return; }
             if (p != null && p.isAlive()) p.destroy();
             Log.i(TAG, "브라우저 앞으로: " + (ok ? "됨" : "못 함 (files/gui/browser.log)"));
-            sendBrowserShown(ok);
+            reports.browserShown(ok);
             synchronized (lock) {
                 if (browserRequests == seen && browserUrls.isEmpty()) { browserWaiting = false; return; }
             }
@@ -514,19 +464,6 @@ public class GuiService extends Service {
             Log.w(TAG, "게스트 브라우저 명령 실패: " + cmd[0], e);
             return null;
         }
-    }
-
-    /** 메인 프로세스에 브라우저 앞으로가 끝났음을. 받는 쪽이 없으면(연결 전) 그만 */
-    private void sendBrowserShown(boolean ok) {
-        IBinder to = cursorWatcher;
-        if (to == null) return;
-        Parcel d = Parcel.obtain();
-        try {
-            d.writeInt(ok ? 1 : 0);
-            to.transact(T_BROWSER_SHOWN, d, null, IBinder.FLAG_ONEWAY);
-        } catch (Exception e) {
-            Log.w(TAG, "브라우저 앞으로 알림 실패", e);
-        } finally { d.recycle(); }
     }
 
     /** 게스트 GUI 앱 환경 (Wayland, 소리, 한글) */
@@ -634,8 +571,7 @@ public class GuiService extends Service {
      * 늦어도 한 박자다. serial 0 (게스트가 아직 아무것도 정하지 않음)은 보내지 않는다 — 메인은 Pocketop 화살표를 그대로 쓴다
      */
     private void sendGuestCursor() {
-        IBinder to = cursorWatcher;
-        if (to == null) return;
+        if (!reports.listening()) return;
         int serial = WaylandCompositor.nativeCursorSerial();
         boolean resend = cursorResend;
         if (serial == 0 || (serial == cursorSent && !resend)) return;
@@ -650,16 +586,7 @@ public class GuiService extends Service {
             cursorSnap[2] = cursorSnap[3] = 0;
             n = GuestCursor.HEADER;
         }
-        Parcel d = Parcel.obtain();
-        try {
-            d.writeIntArray(java.util.Arrays.copyOf(cursorSnap, n));
-            to.transact(T_GUEST_CURSOR, d, null, IBinder.FLAG_ONEWAY);
-        } catch (android.os.DeadObjectException e) {
-            // 메인 프로세스가 죽음: 새로 연결되면 새 받는 쪽을 준다
-            if (cursorWatcher == to) cursorWatcher = null;
-        } catch (Exception e) {
-            Log.w(TAG, "게스트 커서 그림 보내기", e);
-        } finally { d.recycle(); }
+        reports.cursor(cursorSnap, n);
     }
 
     /** 남은 pulseaudio pid 파일 가운데 그 번호가 pulseaudio 가 아닌 것을 지우는 bash 조각 */
@@ -755,7 +682,7 @@ public class GuiService extends Service {
 
         @Override public void started(Process p) { watchDesktopUp(p); }
 
-        @Override public void state(int state) { sendDesktopState(state); }
+        @Override public void state(int state) { reports.desktop(state); }
 
         @Override public void running(boolean on) {
             multicast(on);
@@ -833,25 +760,12 @@ public class GuiService extends Service {
                 if (Guest.get().desktopUp()) {
                     if (!desktop.cameUp(p)) return;
                     Log.i(TAG, "데스크탑 뜸 (wayland-1 받음)");
-                    sendDesktopState(DESKTOP_UP);
+                    reports.desktop(DESKTOP_UP);
                     return;
                 }
                 try { Thread.sleep(250); } catch (InterruptedException e) { return; }
             }
         }, "pocketop-gui-desktop-up").start();
-    }
-
-    /** 메인 프로세스에 데스크탑 상태를. 받는 쪽이 없으면(연결 전) 그만: 붙을 때 T_CURSOR_WATCH 에서 다시 알린다 */
-    private void sendDesktopState(int state) {
-        IBinder to = cursorWatcher;
-        if (to == null) return;
-        Parcel d = Parcel.obtain();
-        try {
-            d.writeInt(state);
-            to.transact(T_DESKTOP_STATE, d, null, IBinder.FLAG_ONEWAY);
-        } catch (Exception e) {
-            Log.w(TAG, "데스크탑 상태 알림 실패", e);
-        } finally { d.recycle(); }
     }
 
     /** 데스크탑을 먼저 정상 종료시키고(자식 프로세스까지 정리되게) 이 프로세스를 내린다 */

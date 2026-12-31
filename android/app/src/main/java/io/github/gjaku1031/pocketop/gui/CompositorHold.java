@@ -62,11 +62,12 @@ public final class CompositorHold {
 
         AndroidPort(Context app) { this.app = app; }
 
-        /** 매니페스트의 GuiService 의 android:process. 안드로이드는 제 uid 의 프로세스만 알려 준다 */
+        /** 안드로이드는 제 uid 의 프로세스만 알려 준다 */
         @Override public boolean running() {
+            String name = DesktopProcess.name(app);
             java.util.List<ActivityManager.RunningAppProcessInfo> all = app.getSystemService(ActivityManager.class).getRunningAppProcesses();
             if (all != null) for (ActivityManager.RunningAppProcessInfo p : all)
-                if (p.uid == Process.myUid() && p.processName.equals(app.getPackageName() + ":wayland")) return true;
+                if (p.uid == Process.myUid() && p.processName.equals(name)) return true;
             return false;
         }
 
