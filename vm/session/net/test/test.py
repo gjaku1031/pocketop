@@ -403,6 +403,7 @@ def test_firewall(app):
     ip = "198.51.100.66"
     run("ip", "addr", "replace", f"{ip}/27", "dev", "eth0", ns="guest")
     page = web(app, 3000)
+    run("nft", "flush", "ruleset", ns="guest")   # 앞의 시험에서 앱이 세웠다
     run("curl", "-sSf", "-m", "10", "-o", "/dev/null", f"http://{ip}:3000/", ns="phone")   # 막기 전에는 닿는다
     nft = ("nft", "-f", f"{HERE}/payload/net/firewall.nft")
     run(*nft, ns="guest")
