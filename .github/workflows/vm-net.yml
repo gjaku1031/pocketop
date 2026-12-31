@@ -37,7 +37,7 @@ jobs:
           cache: false # 바깥 모듈이 없다
 
       - name: shellcheck
-        run: shellcheck vm/session/net/test/*.sh vm/session/net/payload/bin/*
+        run: shellcheck vm/session/net/test/*.sh $(grep -lE '^#!.*sh$' vm/session/net/payload/bin/*)   # pocketop-remote 는 파이썬이다
 
       - name: 폰의 localhost, 밖에서 ssh, 다시 붙기, 방화벽
         run: vm/session/net/test/run.sh

@@ -1,6 +1,7 @@
 package io.github.gjaku1031.pocketop.guest;
 
 import io.github.gjaku1031.pocketop.command.CommandSocket;
+import io.github.gjaku1031.pocketop.command.Entrance;
 import io.github.gjaku1031.pocketop.command.TestExchange;
 import io.github.gjaku1031.pocketop.relay.RelayDialer;
 import io.github.gjaku1031.pocketop.relay.RelayLink;
@@ -271,6 +272,29 @@ public final class Terminal {
         check("열지 않았다", opened.size(), 0);
     }
 
+    /** 원격 통로: 우분투의 프로그램이 서버(이 컨테이너의 sshd)에 붙고, 서버에서 부른 명령이 통로를 거꾸로 타고 앱에 닿는다 */
+    private static void remote(Guest g, CommandSocket commands) throws Exception {
+        String token = "ab".repeat(32);
+        commands.remote(first -> first.equals("pocketop-remote 1 " + token) ? TestExchange.of(Entrance.REMOTE, false) : null);
+        sh0("mkdir -p /run/sshd && ssh-keygen -q -t ed25519 -N '' -f /tmp/hostkey && /usr/sbin/sshd -f /dev/null -h /tmp/hostkey -p 2222 -o UsePAM=yes -o ListenAddress=127.0.0.1 -o PidFile=/tmp/sshd.pid");
+        sh(g, "mkdir -m 700 ~/.ssh && cd ~/.ssh && ssh-keygen -q -t ed25519 -N '' -f id_ed25519 && cp id_ed25519.pub authorized_keys"
+                + " && ssh-keyscan -p 2222 127.0.0.1 > known_hosts 2> /dev/null && printf 'Host box\\n Hostname 127.0.0.1\\n Port 2222\\n' > config");
+        String program = g.script("pocketop-remote"), to = "ubuntu@127.0.0.1:2222";
+        check("통로가 닿을 곳", run(g, new GuestCommand("/usr/bin/python3", program, "--resolve", "box")), "@dest " + to + "\n||0");
+        Process p = g.start(new GuestCommand("/usr/bin/python3", program, "box", "0", to).mergeError());
+        try (java.io.OutputStream in = p.getOutputStream()) {
+            in.write((token + "\n").getBytes(StandardCharsets.US_ASCII));
+        }
+        java.io.BufferedReader out = new java.io.BufferedReader(new java.io.InputStreamReader(p.getInputStream(), StandardCharsets.UTF_8));
+        check("통로가 열린다", out.readLine(), "@ready");
+        check("서버에서 부른 명령", sh(g, "~/.pocketop/pocketop status").endsWith("||0"), true);
+        check("서버에 막은 명령", sh(g, "~/.pocketop/pocketop settings reset-all").endsWith("||0"), false);
+        p.destroy();
+        check("닫으면 끝난다", p.waitFor(10, TimeUnit.SECONDS), true);
+        check("닫은 뒤", sh(g, "ls ~/.pocketop; pgrep -x ssh"), "pocketop\n||1");
+        sh0("kill $(cat /tmp/sshd.pid)");
+    }
+
     private static void rest(Guest g) throws Exception {
         g.write("/home/ubuntu/new/folder/a.txt", "가나다".getBytes(StandardCharsets.UTF_8));
         check("쓴 파일", sh(g, "cat ~/new/folder/a.txt; stat -c ' %U' ~/new/folder/a.txt"), "가나다 ubuntu\n||0");
@@ -309,13 +333,15 @@ public final class Terminal {
         Machine machine = new Machine(to);
         Guest g = new Ubuntu(machine);
         Guest.use(g);
-        new CommandSocket(TestExchange.guest(false)).start();
+        CommandSocket commands = new CommandSocket(TestExchange.guest(false));
+        commands.start();
         new GuestOpen(opened::add).start();
         for (int i = 0; i < 100 && !Files.exists(Path.of("/run/pocketop/open.sock")); i++) Thread.sleep(100);
 
         terminal(g);
         commands(g, direct);
         open(g, opened, direct);
+        remote(g, commands);
         rest(g);
         Machine next = new Machine(to);
         restart(machine, g, next, () -> {
