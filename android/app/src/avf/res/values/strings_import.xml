@@ -25,7 +25,7 @@ Nothing is replaced until everything is copied. The backup file isn’t deleted<
     <string name="import_disk_full">Low on Ubuntu storage</string>
     <string name="import_busy">Couldn’t close a program that is using the Ubuntu home</string>
     <string name="import_running">An earlier backup or import is still finishing in Ubuntu</string>
-    <string name="import_swap_cut">The connection to Ubuntu was lost while replacing the home. If the home was replaced, the previous one is in its recovered-home folder</string>
+    <string name="import_swap_cut">The connection to Ubuntu was lost while replacing the home. If the home was replaced, the previous one is in its recovered-home folder after you restart Ubuntu</string>
     <string name="import_app_failed">The home was replaced with the one in the backup, but the app settings couldn’t be imported. %1$s</string>
     <string name="import_app_failed_kept">The home was replaced with the one in the backup, and the previous one is in %1$s. The app settings couldn’t be imported. %2$s</string>
     <string name="import_no_network">Couldn’t download packages. Check the internet connection</string>
@@ -57,8 +57,8 @@ Nothing is replaced until everything is copied. The backup file isn’t deleted<
     <string name="import_r_outside">%1$d files added or changed outside the home. Collected in %2$s, not put in place: %3$s</string>
     <string name="import_r_prefs">Pocketop settings</string>
     <string name="import_r_installed">%1$d packages installed</string>
-    <string name="import_r_system">Ubuntu system files and data in /var (databases and so on). Wine and the graphics drivers of the previous Ubuntu aren’t used here either. Files in /etc that Ubuntu makes itself (accounts, passwords, language, sign-in) are left out even if you edited them</string>
-    <string name="import_r_system_again">Ubuntu system files and data in /var (databases and so on). Files in /etc that Ubuntu makes itself (accounts, passwords, language, sign-in) are left out even if you edited them</string>
+    <string name="import_r_system">Ubuntu system files and data in /var (databases and so on). Wine and the graphics drivers of the previous Ubuntu aren’t used here either. Files in /etc that Ubuntu makes itself (accounts, passwords, language, sign-in) are left out even if you edited them. So are links in /etc</string>
+    <string name="import_r_system_again">Ubuntu system files and data in /var (databases and so on). Files in /etc that Ubuntu makes itself (accounts, passwords, language, sign-in) are left out even if you edited them. So are links in /etc, unless they point to a file that was imported too</string>
     <string name="import_r_app_left">Pocketop settings and app files</string>
     <string name="import_r_keyless">Repositories left out because their signing key can’t be trusted: %1$s</string>
     <string name="import_r_missing">Packages not in any repository: %1$s</string>
