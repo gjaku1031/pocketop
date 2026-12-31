@@ -39,7 +39,7 @@ class DesktopLifeTest {
     @Test void 다시_띄우다_멈춰도_죽은_것으로_남는다() {
         up();
         life.starting(10_000);
-        life.stopped(false);
+        life.stopped(DesktopCodes.DESKTOP_GAVE_UP);
         assertTrue(life.gaveUp() && life.lost());
         assertEquals(0, life.startingMs(99_000));
         assertTrue(life.surface(100_000), "새 화면이면 컴포지터가 다시 띄운다");
@@ -54,9 +54,22 @@ class DesktopLifeTest {
         assertFalse(life.lost());
     }
 
+    @Test void 우분투가_꺼진_것은_죽은_것이_아니다() {
+        up();
+        life.starting(1_000);   // 화면이 먼저 끊겼다
+        life.stopped(DesktopCodes.DESKTOP_UBUNTU_OFF);
+        assertTrue(life.gaveUp() && life.ubuntuOff());
+        assertFalse(life.lost() || life.failed() || life.otherApp());
+        life.starting(2_000);
+        assertFalse(life.ubuntuOff() || life.lost(), "다시 켜면 처음 띄우는 것과 같다");
+        life.stopped(DesktopCodes.DESKTOP_FAILED);
+        assertTrue(life.gaveUp() && life.failed());
+        assertFalse(life.ubuntuOff());
+    }
+
     @Test void 한_번도_뜨지_못하고_멈추면_닫힌_프로그램이_없다() {
         life.surface(0);
-        life.stopped(false);
+        life.stopped(DesktopCodes.DESKTOP_GAVE_UP);
         assertTrue(life.gaveUp());
         assertFalse(life.lost());
     }
@@ -83,11 +96,11 @@ class DesktopLifeTest {
     @Test
     void 다른_Pocketop_때문에_그만둔_것은_다시_띄우면_잊는다() {
         life.starting(0);
-        life.stopped(true);
+        life.stopped(DesktopCodes.DESKTOP_OTHER_APP);
         assertTrue(life.gaveUp() && life.otherApp());
         life.starting(1);
         assertFalse(life.otherApp());
-        life.stopped(false);
+        life.stopped(DesktopCodes.DESKTOP_GAVE_UP);
         assertFalse(life.otherApp());
     }
 }

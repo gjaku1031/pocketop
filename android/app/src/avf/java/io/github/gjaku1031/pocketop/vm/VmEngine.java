@@ -410,6 +410,7 @@ final class VmEngine {
     private void life(Wish w) {
         State end;
         VmWhy because;
+        Wish reboot = null;
         try {
             if (w.permit == null) files.fits();   // 설치는 무엇을 새로 만드는지 아는 renew 가 본다
             Run r = launch(prepare(w.memMb), w);
@@ -421,6 +422,8 @@ final class VmEngine {
                 synchronized (this) {
                     before = because != null && because.kind().cut ? because : null;
                     end = stopAsked ? State.OFF : ended(because);
+                    // 우분투가 다시 시작하라고 했다. 켜자마자 다시 시작하는 게스트를 끝없이 켜지 않게, 디스크의 우분투가 답한 것만
+                    if (r.reason == REBOOT && r.ubuntu && because != null && because.kind() == VmWhy.Kind.GUEST_OFF) reboot = new Wish(w.memMb, w.chosen, null);
                 }
             }
         } catch (VmWhy.Refused e) {
@@ -433,12 +436,16 @@ final class VmEngine {
             end = State.OFF;
             because = VmWhy.of(VmWhy.Kind.START);
         }
-        log.say("off" + (because == null ? "" : ": " + because));
+        log.say(reboot != null ? "Ubuntu is restarting" : "off" + (because == null ? "" : ": " + because));
         log.close();
         link(linked::off);
         synchronized (this) {
             run = null;
             Wish next = again;
+            if (reboot != null && !stopAsked) {   // 그새 끄라고 했으면 켜지 않는다
+                begin(reboot);   // 꺼졌다고 알리지 않는다: 듣는 쪽이 켜는 중으로 바로 넘어간다
+                return;
+            }
             set(end, because);
             if (next != null) begin(next);
         }

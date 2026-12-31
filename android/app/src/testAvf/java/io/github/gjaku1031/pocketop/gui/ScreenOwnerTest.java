@@ -56,6 +56,8 @@ class ScreenOwnerTest {
     private final DesktopLife life = new DesktopLife();
     @TempDir File dir;
     private ScreenOwner<String> owner;
+    /** 이음이 끝난 뒤 가상 머신의 말을 기다리는 한도. 시계가 가짜라 0 이 아니면 말이 오거나 시계를 돌릴 때까지 기다린다 */
+    private long settle;
     private Thread thread;
 
     /** 진짜는 프로세스가 끝나 돌아오지 않는다 */
@@ -106,7 +108,14 @@ class ScreenOwnerTest {
         }
         @Override public void state(int state) {
             if (state == DesktopCodes.DESKTOP_STARTING) life.starting(clock.get());
-            log.add(state == DesktopCodes.DESKTOP_UP ? "UP" : state == DesktopCodes.DESKTOP_GAVE_UP ? "GAVE_UP" : state == DesktopCodes.DESKTOP_STARTING ? "STARTING" : "OFF");
+            log.add(switch (state) {
+                case DesktopCodes.DESKTOP_UP -> "UP";
+                case DesktopCodes.DESKTOP_STARTING -> "STARTING";
+                case DesktopCodes.DESKTOP_GAVE_UP -> "GAVE_UP";
+                case DesktopCodes.DESKTOP_UBUNTU_OFF -> "OFF";
+                case DesktopCodes.DESKTOP_FAILED -> "FAILED";
+                default -> "state " + state;
+            });
         }
         @Override public void fit(ScreenFit fit) { }
         @Override public long now() { return clock.get(); }
@@ -122,7 +131,7 @@ class ScreenOwnerTest {
     }
 
     private void spawn(LinkEnds ends) {
-        owner = new ScreenOwner<>(port, ends);
+        owner = new ScreenOwner<>(port, ends, settle);
         thread = new Thread(owner, "owner");
         thread.setUncaughtExceptionHandler((t, e) -> { if (!(e instanceof Dead)) log.add(e.toString()); });
         thread.start();
@@ -190,7 +199,7 @@ class ScreenOwnerTest {
         owner.surface("a", 1920, 1080, HZ60);
         expect("STARTING", "machine");
         owner.machine(OFF);
-        expect("GAVE_UP");
+        expect("FAILED");
         quiet();
         owner.surface("b", 1920, 1080, HZ60);   // 모니터를 다시 꽂았다: 새 기회
         expect("STARTING", "machine");
@@ -277,7 +286,7 @@ class ScreenOwnerTest {
             if (i < ScreenOwner.REFUSALS - 1) clock.addAndGet(ScreenOwner.AGAIN_MS);
             owner.machine(UP);
         }
-        expect("GAVE_UP");
+        expect("FAILED");
         assertTrue(owner.describe().contains("version 3, not 4"));
         clock.addAndGet(ScreenOwner.AGAIN_MS);
         owner.machine(UP);   // 같은 상태를 다시 들은 것은 새 기회가 아니다
@@ -328,7 +337,7 @@ class ScreenOwnerTest {
         cannot = true;
         owner.machine(UP);
         owner.surface("a", 1920, 1080, HZ60);
-        expect("STARTING", "open 1920x1080 60.0", "GAVE_UP");
+        expect("STARTING", "open 1920x1080 60.0", "FAILED");
         quiet();
     }
 
@@ -487,8 +496,10 @@ class ScreenOwnerTest {
         expect("hide", "close", "GAVE_UP");
         owner.machine(STOPPING);
         owner.machine(OFF);
+        expect("OFF");
         clock.addAndGet(ScreenOwner.AGAIN_MS);
         owner.machine(STARTING);
+        expect("STARTING");
         owner.machine(UP);
         linked("a");
         owner.stopped(link);
@@ -545,7 +556,7 @@ class ScreenOwnerTest {
         expect("hide", "close", "STARTING");
         owner.machine(STOPPING);   // 폰의 메모리가 모자라 서비스가 껐다
         owner.machine(DIED);
-        expect("GAVE_UP");
+        expect("OFF");
         quiet();
     }
 
@@ -590,6 +601,37 @@ class ScreenOwnerTest {
         expect("hide", "close", "GAVE_UP");
         owner.machine(OFF);
         expect("OFF");
+        quiet();
+    }
+
+    @ParameterizedTest @ValueSource(booleans = {true, false})
+    void 렌더러가_먼저_끊겨도_꺼졌다는_말이_곧_오면_다시_시작_중이라고_하지_않는다(boolean second) throws Exception {
+        quit();
+        settle = 500;
+        spawn(ends("7/1"));
+        upOn("a");
+        if (second) {   // 앞서 한 번 멈춘 렌더러가 있으면 이번 것까지 세어 그만둘 차례다
+            owner.stopped(link);
+            expect("hide", "close");
+            quiet();   // 아직 정하지 않는다
+            clock.addAndGet(ScreenOwner.AGAIN_MS);
+            owner.machine(UP);
+            expect("STARTING");
+            linked("a");
+        }
+        owner.stopped(link);
+        expect("hide", "close");
+        owner.machine(OFF);
+        expect("OFF");
+        quiet();
+    }
+
+    @Test void 켜다가_죽은_가상_머신은_되풀이해_죽었다고_하지_않는다() throws Exception {
+        owner.machine(OFF);
+        owner.surface("a", 1920, 1080, HZ60);
+        expect("STARTING", "machine");
+        owner.machine(DIED);
+        expect("FAILED");
         quiet();
     }
 
@@ -708,8 +750,9 @@ class ScreenOwnerTest {
         owner.surface("a", 1920, 1080, HZ60);
         expect("STARTING", "machine");
         owner.machine(OFF);   // 깔린 것이 없어 켜지지 않는다
-        expect("GAVE_UP");
+        expect("FAILED");
         owner.machine(STARTING);   // 설치가 켰다
+        expect("STARTING");
         owner.machine(UP);
         expect("STARTING", "open 1920x1080 60.0", "show a x1.0 60.0", "refresh 60.0", "start");
         quiet();   // initrd 에는 켜라고 하지 않는다
