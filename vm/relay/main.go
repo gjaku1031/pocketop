@@ -147,6 +147,11 @@ func main() {
 	if os.Geteuid() == 0 {
 		protectFromOOM()
 	}
+	if inUbuntu() {
+		if err := closePhone(phoneFilesPath); err != nil {
+			log.Printf("%s looks empty until the phone is there: %v", phoneFilesPath, err)
+		}
+	}
 	if err := newRelay(*runDir, *user).start(listenOn); err != nil {
 		log.Fatal(err)
 	}

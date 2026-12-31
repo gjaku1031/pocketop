@@ -81,6 +81,8 @@ final class MemoryTree implements Tree {
             }
         }
 
+        @Override public void enter() { }
+
         @Override public List<String> names(int most) throws IOException {
             synchronized (MemoryTree.this) {
                 if (item.in.size() > most) throw new NineError(NineError.ENOMEM);

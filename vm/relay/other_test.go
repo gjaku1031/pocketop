@@ -521,6 +521,24 @@ func TestControl(t *testing.T) {
 			t.Errorf("%v: %v", m, !want)
 		}
 	}
+	// 폰이 붙기 전에 막아 두는 것의 답. 커널이 받는지는 vm/phonefiles 의 QEMU 시험이 본다
+	ours, kernels, err := socketPair()
+	if err != nil {
+		t.Fatal(err)
+	}
+	go func() { answerMount(ours); ours.Close() }()
+	for _, q := range []struct{ kind, body, size int }{{100, 14, 7 + 14}, {104, 20, 7 + 13}, {24, 12, 7 + 153}} {
+		kernels.Write(append([]byte{byte(7 + q.body), 0, 0, 0, byte(q.kind), 9, 1}, make([]byte, q.body)...))
+		b := make([]byte, q.size)
+		if _, err := io.ReadFull(kernels, b); err != nil || int(b[0]) != q.size || int(b[4]) != q.kind+1 || b[5] != 9 || b[6] != 1 {
+			t.Fatal(q, b, err)
+		}
+	}
+	kernels.Write([]byte{11, 0, 0, 0, 12, 1, 0, 0, 0, 0, 0})
+	if n, err := kernels.Read(make([]byte, 1)); err != io.EOF {
+		t.Fatal(n, err)
+	}
+	kernels.Close()
 	if r = a.ask(object{"id": 5, "do": "unmount", "path": "/"}); r["error"] != "bad-request" {
 		t.Fatal(r)
 	}

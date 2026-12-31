@@ -3,6 +3,7 @@
 
 앱의 진짜 서버를 프로세스 하나로 띄운다(:files 노릇). 이 파일은 :vm 노릇이다: vsock 을 걸어 fd 만 넘기고, 제어로 붙이라고 한다.
 단계 (없으면 모두):
+  backup    폰의 파일을 볼 수 없을 때 rsync --delete 가 백업을 지우지 않는지: 붙기 전, 뗀 뒤, 꺼짐, 서버가 죽음. root 로도
   initrd    우분투로 넘어가기 전의 relay 가 거절하는지. 억지로 붙었을 때는 vm/system/test 가 본다
   files     이름, 복사, 이름 바꾸기, 큰 파일, 밖으로 나가기, 폰 쪽에서 바뀐 것
   programs  git, rsync, tar, zip, sqlite, vim 이 그대로 되는지
@@ -337,13 +338,45 @@ P""")
     check("killed in the middle six times, the document is whole", not broken, broken)
 
 
+def kept(when, why):
+    """볼 수 없는 폰을 비었다고 보이면 여기서 백업이 지워진다. 한 칸 위에서 백업할 때도 본다"""
+    for user in ("ubuntu", "root"):
+        code, out = sh("""for from in /mnt/phone/ /mnt/; do
+rm -rf ~/bk; mkdir -p ~/bk/phone; echo x > ~/bk/IMG_1.jpg; echo x > ~/bk/phone/IMG_1.jpg
+rsync -a --delete $from ~/bk/; echo "exit $?"; ls ~/bk/IMG_1.jpg ~/bk/phone/IMG_1.jpg; done; ls /mnt/phone; echo "ls $?" """, user, "/")
+        check(f"{when}: rsync --delete as {user} deletes nothing", out.count("exit 23") == 2 and out.count("/bk/IMG_1.jpg\n") == 2 and out.count("/bk/phone/IMG_1.jpg\n") == 2, out[-1500:])
+        check(f"{when}: ls says why", re.search(f"/mnt/phone'?: ({why})\nls 2", out), out[-200:])
+
+
+def backup(m):
+    """m 에는 아직 폰이 붙지 않았다"""
+    good("the test can see a deletion", "mkdir -p ~/none ~/bk; echo x > ~/bk/a; rsync -a --delete ~/none/ ~/bk/; ls ~/bk", "", cwd="/")
+    kept("before the phone is there", "Permission denied|Input/output error")
+    m.server = m.mount()
+    good("the phone goes on top", "ls -d /mnt/phone && touch here && rm here", "/mnt/phone")
+    os.remove(ON)
+    time.sleep(0.5)
+    kept("switched off", "Permission denied")
+    open(ON, "w").close()
+    time.sleep(0.5)
+    m.server.kill()
+    kept("the server is dead", "Permission denied|Input/output error")
+    m.server = m.mount()
+    good("and it comes back", "touch here && rm here", "")
+    m.ask(do="unmount")
+    m.server.p.wait(30)
+    kept("let go", "Permission denied|Input/output error")
+    good("only the closed folder is left", "grep -c ' /mnt/phone ' /proc/self/mountinfo", "1", cwd="/")
+
+
 def switch(m):
     put("s", b"seen")
     os.remove(ON)
     time.sleep(0.5)
-    good("off: the folder says why", "ls; cat *", "PHONE-FILES-ARE-OFF.txt\noff")
+    code, out = sh("ls")
+    check("off: the folder does not open", code != 0 and "Permission denied" in out, out)
     code, out = sh("echo x > new; cp /etc/hostname .")
-    check("off: saving fails", code != 0 and "Read-only file system" in out, out)
+    check("off: saving fails", code != 0 and "Permission denied" in out, out)
     open(ON, "w").close()
     time.sleep(0.5)
     good("on: back without mounting again", "cat s", "seen")
@@ -477,7 +510,7 @@ def poweroff(m):
 
 
 def main():
-    stages = [initrd, files, programs, save, switch, full, kill, speed, poweroff]
+    stages = [initrd, backup, files, programs, save, switch, full, kill, speed, poweroff]
     wanted = sys.argv[1:] or [s.__name__ for s in stages]
     open(ON, "w").close()
     if initrd.__name__ in wanted:
@@ -488,10 +521,13 @@ def main():
     m = Machine("first")
     check("Ubuntu says it is Ubuntu", m.hello["ubuntu"] is True)
     print("     kernel", sh("uname -r", cwd="/")[1], "options", OPTIONS)
-    m.server = m.mount()
     try:
+        if "backup" in wanted:
+            print("---- backup", flush=True)
+            backup(m)
+        m.server = m.mount()
         for s in stages:
-            if s.__name__ in wanted and s is not initrd:
+            if s.__name__ in wanted and s not in (initrd, backup):
                 print(f"---- {s.__name__}", flush=True)
                 s(m)
     finally:

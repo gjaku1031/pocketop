@@ -36,7 +36,7 @@ public final class DiskTest {
     private static final Map<Path, PhoneFolder> FOLDERS = new HashMap<>();
 
     private static NineClient open(Path dir) throws IOException {
-        return new NineClient(FOLDERS.computeIfAbsent(dir, d -> new PhoneFolder(d.toString(), () -> on, () -> "off", () -> "broken", e -> System.out.println("     not opened: " + e.getMessage())))).hello();
+        return new NineClient(FOLDERS.computeIfAbsent(dir, d -> new PhoneFolder(d.toString(), () -> on, e -> System.out.println("     not opened: " + e.getMessage())))).hello();
     }
 
     private static byte[] read(NineClient c, int fid) throws IOException {
@@ -205,8 +205,10 @@ public final class DiskTest {
         on = false;
         Thread.sleep(400);
         check("off: an open file is cut", c.ask(116, 1, 0L, 10).errno() == EACCES && c.ask(118, 1, 0L, 1, new byte[1]).errno() == EACCES, null);
-        check("off: the folder says why", list(c).equals(List.of(".", "..", PhoneFolder.NOTE)), list(c));
-        check("off: nothing can be saved", c.ask(72, 0, "x", 0755, 0).errno() == 30, null);
+        c.walk(2);
+        check("off: the folder does not open, instead of looking empty", c.ask(12, 2, 0).errno() == EACCES, null);
+        c.ask(120, 2);
+        check("off: nothing can be saved", c.ask(72, 0, "x", 0755, 0).errno() == EACCES, null);
         on = true;
         Thread.sleep(400);
         check("on again: the same open file goes on", "plain".equals(new String(read(c, 1))) && list(c).contains("real"), null);
@@ -230,7 +232,7 @@ public final class DiskTest {
             on = false;
             Thread.sleep(400);
         });
-        check("so is the top folder when the switch goes off in the middle", off == 5, off);
+        check("so is the top folder when the switch goes off in the middle", off == EACCES, off);
         on = true;
         Thread.sleep(400);
         for (int i = 0; i < 2000; i++) Files.delete(phone.resolve("IMG_" + i));
@@ -244,9 +246,10 @@ public final class DiskTest {
     /** 폴더를 읽다가(또는 읽기 전에) 망가뜨린다. @return 그 오류, 오류 없이 끝났으면 0 */
     private static int cut(NineClient c, boolean first, Harm harm, String... path) throws Exception {
         c.walk(50, path);
-        c.ask(12, 50, 0);
+        if (first) harm.now();
         try {
-            if (first) harm.now();
+            int errno = c.ask(12, 50, 0).errno();
+            if (errno != 0) return errno;
             for (long at = 0; ; ) {
                 Reply r = c.ask(40, 50, at, 30_000);
                 if (r.errno() != 0) return r.errno();
@@ -328,10 +331,8 @@ public final class DiskTest {
 
     private static void broken(Path phone) throws IOException {
         try (NineClient c = open(phone.resolve("none"))) {
-            check("storage that cannot be opened says why", list(c).equals(List.of(".", "..", PhoneFolder.NOTE)), null);
-            c.walk(1, PhoneFolder.NOTE);
-            c.ask(12, 1, 0);
-            check("with its own reason", "broken".equals(new String(read(c, 1))), null);
+            c.walk(1);
+            check("storage that cannot be opened is an error, not an empty folder", c.ask(12, 1, 0).errno() == 5, null);
         }
     }
 

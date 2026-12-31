@@ -1,7 +1,9 @@
 package main
 
 import (
+	"encoding/binary"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -69,28 +71,97 @@ func (r *relay) mountPhone(q *request) (map[string]any, after, error) {
 	if err != nil {
 		return nil, nil, err
 	}
-	// 앱이 다시 떠서 거는 것이면 끊긴 옛 폴더가 남아 있다
-	if m, err := mountAt(h.Path); err == nil && m.kind == "9p" {
+	// 앱이 다시 떠서 거는 것이면 끊긴 옛 폴더가 남아 있다. closePhone 이 붙인 것은 밑에 남긴다
+	if m, err := mountAt(h.Path); err == nil && m == phoneMount {
 		syscall.Unmount(h.Path, syscall.MNT_DETACH)
 	}
 	if err := os.MkdirAll(h.Path, 0o755); err != nil {
 		return nil, nil, err
 	}
 	var failed error
-	err = rc.Control(func(fd uintptr) {
-		opts := []string{"trans=fd", fmt.Sprintf("rfdno=%d", fd), fmt.Sprintf("wfdno=%d", fd), "version=9p2000.L"}
-		if h.Options != "" {
-			opts = append(opts, h.Options)
-		}
-		failed = syscall.Mount("phone", h.Path, "9p", syscall.MS_NOSUID|syscall.MS_NODEV, strings.Join(opts, ","))
-	})
+	err = rc.Control(func(fd uintptr) { failed = mount9p(phoneMount.source, h.Path, fd, h.Options) })
 	if err == nil {
 		err = failed
 	}
-	if err != nil {
-		return nil, nil, fmt.Errorf("mount 9p: %w", err)
+	return nil, nil, err
+}
+
+// 붙어 있는 것을 source 로 가른다: 폰의 폴더와, 폰이 붙기 전에 막아 두는 것
+var phoneMount, noPhoneMount = mounted{"9p", "phone"}, mounted{"9p", "no-phone"}
+
+func mount9p(source, path string, fd uintptr, options string) error {
+	opts := fmt.Sprintf("trans=fd,rfdno=%d,wfdno=%d,version=9p2000.L", fd, fd)
+	if options != "" {
+		opts += "," + options
 	}
-	return nil, nil, nil
+	if err := syscall.Mount(source, path, "9p", syscall.MS_NOSUID|syscall.MS_NODEV, opts); err != nil {
+		return fmt.Errorf("mount 9p: %w", err)
+	}
+	return nil
+}
+
+// closePhone 은 폰이 붙기 전의 폴더를 막는다. 빈 폴더로 두면 rsync --delete 가 폰의 파일이 모두 지워진 줄 알고 백업을 비운다.
+// 권한으로는 root 를 막지 못하므로, 붙일 때 묻는 것에만 답하고 끊은 9P 를 붙여 둔다: 그 뒤로는 누가 무엇을 해도 입출력 오류다.
+// 폰의 폴더는 이 위에 붙는다.
+func closePhone(path string) error {
+	if m, err := mountAt(path); err == nil && m.kind == "9p" {
+		return nil // relay 만 다시 떴다
+	}
+	if err := os.MkdirAll(path, 0o755); err != nil {
+		return err
+	}
+	// 다음에 켤 때 이 데몬이 뜨기 전까지는 이것이 보통 사용자를 막는다
+	if err := os.Chmod(path, 0); err != nil {
+		return err
+	}
+	ours, kernels, err := socketPair()
+	if err != nil {
+		return err
+	}
+	defer kernels.Close()
+	go answerMount(ours)
+	defer ours.Close() // 붙기 전에 끊으면 커널이 답을 읽지 않고 그만둔다
+	return mount9p(noPhoneMount.source, path, kernels.Fd(), "msize=4096")
+}
+
+func socketPair() (*os.File, *os.File, error) {
+	p, err := syscall.Socketpair(syscall.AF_UNIX, syscall.SOCK_STREAM|syscall.SOCK_CLOEXEC, 0)
+	if err != nil {
+		return nil, nil, err
+	}
+	return os.NewFile(uintptr(p[0]), "9p"), os.NewFile(uintptr(p[1]), "9p"), nil
+}
+
+// answerMount 는 9P 를 붙이는 커널의 세 물음(version, attach, getattr)에 '아무도 못 여는 빈 폴더' 라고 답한다. 다른 것을 물으면 그만둔다.
+func answerMount(c io.ReadWriter) {
+	le := binary.LittleEndian
+	qid := append([]byte{0x80}, make([]byte, 12)...)
+	for {
+		var head [7]byte
+		if _, err := io.ReadFull(c, head[:]); err != nil {
+			return
+		}
+		body := make([]byte, max(int(le.Uint32(head[:]))-len(head), 0)&0xffff)
+		if _, err := io.ReadFull(c, body); err != nil {
+			return
+		}
+		var a []byte
+		switch head[4] {
+		case 100: // Tversion: 크기와 판을 그대로 돌려준다
+			a = body
+		case 104: // Tattach
+			a = qid
+		case 24: // Tgetattr: 물은 것, qid, 폴더인데 권한이 없음, 나머지는 0
+			a = append(le.AppendUint64(nil, 0x7ff), qid...)
+			a = append(le.AppendUint32(a, syscall.S_IFDIR), make([]byte, 153-25)...)
+		default:
+			return
+		}
+		m := append(le.AppendUint32(nil, uint32(len(head)+len(a))), head[4]+1, head[5], head[6])
+		if _, err := c.Write(append(m, a...)); err != nil {
+			return
+		}
+	}
 }
 
 func (r *relay) unmountPhone(q *request) (map[string]any, after, error) {
@@ -102,7 +173,7 @@ func (r *relay) unmountPhone(q *request) (map[string]any, after, error) {
 	if err != nil {
 		return nil, nil, err
 	}
-	if m.kind != "9p" {
+	if m.kind != "9p" || m == noPhoneMount {
 		return nil, nil, failf("bad-request", "%s is %s, not 9p", h.Path, m.kind)
 	}
 	return nil, nil, syscall.Unmount(h.Path, syscall.MNT_DETACH)

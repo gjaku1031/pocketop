@@ -222,6 +222,11 @@ final class PhoneDisk implements Tree {
             return s == null ? null : PhoneDisk.attr(s);
         }
 
+        @Override public void enter() throws IOException {
+            gate.check();
+            shut(openAt(at(fd), OsConstants.O_RDONLY));
+        }
+
         @Override public List<String> names(int most) throws IOException {
             gate.check();
             List<String> names = new ArrayList<>();

@@ -1,8 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- 폰의 파일이 보이지 않을 때 우분투의 /mnt/phone 에 놓이는 글 (phonefiles/PhoneFolder) -->
-    <string name="phone_files_note_off">Pocketop의 ‘우분투에서 폰 파일 쓰기’가 꺼져 있어 폰의 파일이 보이지 않음.\n폰의 Pocketop 설정에서 켜거나 터미널에서 pocketop phone-files on 실행. 켜면 바로 보임.</string>
-    <string name="phone_files_note_broken">‘우분투에서 폰 파일 쓰기’는 켜져 있지만 폰의 저장소를 열 수 없음.\n안드로이드가 저장소를 준비하는 중일 수 있음: 잠시 뒤 다시 열기. 계속 이러면 폰을 다시 시작.</string>
     <!-- 여기부터는 src/main 의 글을 이 판에 맞게 덮는다: 폴더의 이름과, 켜고 끄는 것이 바로 되는 것이 다르다 -->
     <string name="settings_phone_files_sub">켜면 우분투의 모든 프로그램이 폰의 파일(다운로드·사진·문서)을 읽고 바꾸고 지울 수 있음. 자리는 /mnt/phone. 켜고 끄는 것은 열려 있는 프로그램에도 바로 반영\n\n안드로이드 설정에서 파일 권한을 끄면 Pocketop이 닫히면서 우분투도 전원이 끊기듯 꺼짐: 여기서 끄기</string>
     <string name="phone_files_is_on">켜짐: 우분투의 /mnt/phone에 폰 파일이 보임</string>

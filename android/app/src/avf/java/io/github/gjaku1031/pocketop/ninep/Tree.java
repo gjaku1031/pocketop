@@ -110,6 +110,13 @@ public interface Tree {
         Attr look(String name) throws IOException;
 
         /**
+         * 이 폴더를 읽을 수 있는지 본다. 열 때 부른다: 읽다가 난 오류는 넘겨 버리고 빈 폴더로 보이는 프로그램이 있다.
+         *
+         * @throws IOException 읽을 수 없다
+         */
+        void enter() throws IOException;
+
+        /**
          * 이 폴더 안의 이름들. {@code .} 과 {@code ..} 은 뺀다.
          *
          * @param most 이보다 많으면 던진다

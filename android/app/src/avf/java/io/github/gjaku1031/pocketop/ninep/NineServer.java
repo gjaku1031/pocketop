@@ -559,6 +559,7 @@ public final class NineServer {
             switch (f.node.kind()) {
                 case DIR -> {
                     if (write) throw new NineError(NineError.EISDIR);
+                    f.node.enter();
                     opened(f, null, false, false);
                 }
                 case FILE -> opened(f, f.node.open(reads(flags), write, (flags & O_TRUNC) != 0), write, (flags & SYNCS) != 0);
