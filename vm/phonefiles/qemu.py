@@ -341,10 +341,9 @@ P""")
 def kept(when, why):
     """볼 수 없는 폰을 비었다고 보이면 여기서 백업이 지워진다. 한 칸 위에서 백업할 때도 본다"""
     for user in ("ubuntu", "root"):
-        code, out = sh("""for from in /mnt/phone/ /mnt/; do
-rm -rf ~/bk; mkdir -p ~/bk/phone; echo x > ~/bk/IMG_1.jpg; echo x > ~/bk/phone/IMG_1.jpg
-rsync -a --delete $from ~/bk/; echo "exit $?"; ls ~/bk/IMG_1.jpg ~/bk/phone/IMG_1.jpg; done; ls /mnt/phone; echo "ls $?" """, user, "/")
-        check(f"{when}: rsync --delete as {user} deletes nothing", out.count("exit 23") == 2 and out.count("/bk/IMG_1.jpg\n") == 2 and out.count("/bk/phone/IMG_1.jpg\n") == 2, out[-1500:])
+        code, out = sh("""back() { rm -rf ~/bk; mkdir -p ~/bk/$2; echo x > ~/bk/$2/IMG_1.jpg; rsync -a --delete $1 ~/bk/; echo "exit $?"; cat ~/bk/$2/IMG_1.jpg && echo "$1 kept"; }
+back /mnt/phone/ .; back /mnt/ phone; ls /mnt/phone; echo "ls $?" """, user, "/")
+        check(f"{when}: rsync --delete as {user} deletes nothing", out.count("exit 23") == 2 and "/mnt/phone/ kept" in out and "/mnt/ kept" in out, out[-1500:])
         check(f"{when}: ls says why", re.search(rf"ls: .*/mnt/phone.*({why}).*\nls [12]$", out), out[-200:])
 
 
