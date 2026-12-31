@@ -1,0 +1,178 @@
+/* SPDX-License-Identifier: MIT */
+/*
+ * 시험용: QEMU 게스트의 RAM 파일에서 창을 열고, 앱 대신 렌더러를 돌린다.
+ *   venus-host <RAM 파일> <창의 파일 안 자리> <창의 크기> <게스트 CID> [화면 [PNG 폴더]]
+ * 화면은 1280x800@60 꼴이다(자세히는 fake-screen.h). 앞에 check: 를 붙이면 보이는 장마다 test/kmstest.c 의 무늬인지 본다.
+ * 환경 변수 PV_SPIN_US, PV_RING_IDLE_US, PV_LEAD_US 는 pocketop_venus_config 의 같은 이름의 값이다.
+ * 5초마다, 그리고 끝날 때 통계 한 줄(화면이 있으면 SCREEN 줄도)을 낸다. SIGUSR1 이면 바로 낸다. SIGUSR2 이면
+ * 지금 보이는 장을 <PNG 폴더>/screen-<장>.png 로 뜬다. SIGTERM 이면 멈추고 끝내며 마지막 장을 last.png 로 남긴다.
+ */
+#include <errno.h>
+#include <fcntl.h>
+#include <dirent.h>
+#include <malloc.h>
+#include <signal.h>
+#include <stdbool.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/mman.h>
+#include <sys/prctl.h>
+#include <sys/socket.h>
+#include <time.h>
+#include <unistd.h>
+#include <linux/vm_sockets.h>
+
+#include "fake-screen.h"
+#include "pocketop_venus.h"
+
+static void on_log(void *user, const char *line)
+{
+	(void)user;
+	fprintf(stderr, "[venus] %s\n", line);
+}
+
+static void on_stopped(void *user, const char *reason)
+{
+	(void)user;
+	fprintf(stderr, "[venus] stopped: %s\n", reason);
+	kill(getpid(), SIGTERM);
+}
+
+static int entries(const char *dir)
+{
+	DIR *d = opendir(dir);
+	int n = -2; /* . 과 .. */
+
+	while (d && readdir(d))
+		n++;
+	if (d)
+		closedir(d);
+	return n;
+}
+
+/* 새는 것을 보려고: heap 은 지금 할당돼 있는 양(MALLOC_ARENA_MAX=1 로 돌릴 때 모두), maps 는 매핑 수 */
+static void print_process(void)
+{
+	const struct mallinfo2 heap = mallinfo2();
+	FILE *f = fopen("/proc/self/maps", "r");
+	long maps = 0, total = 0, rss = 0;
+
+	for (int c; f && (c = getc(f)) != EOF;)
+		maps += c == '\n';
+	if (f)
+		fclose(f);
+	f = fopen("/proc/self/statm", "r");
+	if (f) {
+		if (fscanf(f, "%ld %ld", &total, &rss) != 2)
+			rss = 0;
+		fclose(f);
+	}
+	printf(" heap_kb=%zu maps=%ld fds=%d threads=%d rss_kb=%ld\n", (heap.uordblks + heap.hblkhd) / 1024, maps,
+	       entries("/proc/self/fd"), entries("/proc/self/task"), rss * (sysconf(_SC_PAGESIZE) / 1024));
+}
+
+static void print_stats(struct pocketop_venus *venus)
+{
+	struct pocketop_venus_stats s;
+
+	pocketop_venus_get_stats(venus, &s);
+	printf("STATS requests=%llu submits=%llu copied_bytes=%llu fences=%llu sleeps=%llu "
+	       "wakes_received=%llu wakes_sent=%llu dead=%llu contexts=%u resources=%u resource_bytes=%llu",
+	       (unsigned long long)s.requests, (unsigned long long)s.submits,
+	       (unsigned long long)s.copied_bytes, (unsigned long long)s.fences,
+	       (unsigned long long)s.sleeps, (unsigned long long)s.wakes_received,
+	       (unsigned long long)s.wakes_sent, (unsigned long long)s.dead_contexts, s.contexts,
+	       s.resources, (unsigned long long)s.resource_bytes);
+	print_process();
+	fake_screen_print();
+	fflush(stdout);
+}
+
+static int32_t env_number(const char *name)
+{
+	const char *value = getenv(name);
+
+	return value ? atoi(value) : 0;
+}
+
+static int connect_guest(unsigned cid)
+{
+	const struct sockaddr_vm addr = {
+		.svm_family = AF_VSOCK, .svm_cid = cid, .svm_port = POCKETOP_VENUS_VSOCK_PORT,
+	};
+
+	/* 게스트가 아직 부팅 중일 수 있다 */
+	for (int i = 0; i < 1200; i++) {
+		int fd = socket(AF_VSOCK, SOCK_STREAM | SOCK_CLOEXEC, 0);
+
+		if (fd < 0)
+			return -1;
+		if (!connect(fd, (const struct sockaddr *)&addr, sizeof(addr)))
+			return fd;
+		close(fd);
+		usleep(100 * 1000);
+	}
+	return -1;
+}
+
+int main(int argc, char **argv)
+{
+	struct pocketop_venus_config config = { .log = on_log, .stopped = on_stopped };
+	struct pocketop_venus *venus;
+	sigset_t set;
+	int ram, sig;
+
+	const bool check = argc > 5 && !strncmp(argv[5], "check:", 6);
+	if (argc < 5 || (argc > 5 && !fake_screen_parse(argv[5] + (check ? 6 : 0), argc > 6 ? argv[6] : NULL, check))) {
+		fprintf(stderr, "usage: %s <ram-file> <window-offset> <window-size> <guest-cid> [[check:][direct:]WxH@Hz[:buffers[:lag-ms]] [png-dir]]\n",
+			argv[0]);
+		return 2;
+	}
+	config.display = fake_screen_config();
+	config.spin_us = env_number("PV_SPIN_US");
+	config.ring_idle_us = env_number("PV_RING_IDLE_US");
+	config.vblank_lead_us = env_number("PV_LEAD_US");
+	/* 멈췄을 때 시험 스크립트가 gdb 로 들여다본다 */
+	prctl(PR_SET_PTRACER, PR_SET_PTRACER_ANY, 0, 0, 0);
+	sigemptyset(&set);
+	sigaddset(&set, SIGTERM);
+	sigaddset(&set, SIGINT);
+	sigaddset(&set, SIGUSR1);
+	sigaddset(&set, SIGUSR2);
+	pthread_sigmask(SIG_BLOCK, &set, NULL);
+
+	config.window_size = strtoull(argv[3], NULL, 0);
+	ram = open(argv[1], O_RDWR | O_CLOEXEC);
+	config.window = mmap(NULL, config.window_size, PROT_READ | PROT_WRITE, MAP_SHARED, ram,
+			     (off_t)strtoull(argv[2], NULL, 0));
+	if (ram < 0 || config.window == MAP_FAILED) {
+		perror(argv[1]);
+		return 1;
+	}
+	config.fd = connect_guest((unsigned)strtoul(argv[4], NULL, 0));
+	if (config.fd < 0) {
+		perror("vsock");
+		return 1;
+	}
+	venus = pocketop_venus_start(&config);
+	close(config.fd);
+	if (!venus)
+		return 1;
+	fake_screen_start(venus);
+	printf("READY\n");
+	fflush(stdout);
+
+	do {
+		const struct timespec period = { .tv_sec = 5 };
+
+		sig = sigtimedwait(&set, NULL, &period);
+		if (sig == SIGUSR2)
+			fake_screen_shoot();
+		else
+			print_stats(venus);
+	} while (sig < 0 || sig == SIGUSR1 || sig == SIGUSR2);
+	fake_screen_stop();
+	pocketop_venus_stop(venus);
+	return 0;
+}

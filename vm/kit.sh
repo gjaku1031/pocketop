@@ -1,0 +1,47 @@
+#!/bin/bash
+# 가상 머신에 드는 것을 처음부터 짓고, 앱에 넣을 자리대로 vm/out/ 에 모은다. docker 가 있는 arm64 리눅스에서 돈다.
+#
+#   vm/kit.sh build     커널 → 모듈 → Venus → 모으기 (4코어에서 30분쯤, 바뀐 것만 다시 짓는다)
+#   vm/kit.sh collect   지어 둔 것을 모으기만
+#   vm/kit.sh test      지은 것으로 QEMU 시험 모두 (/dev/vhost-vsock, /dev/udmabuf 가 있어야 한다)
+#   vm/kit.sh fetch     상류 소스를 vm/dl/ 에 받아 해시만 본다. 배포할 때 함께 낼 소스가 이 폴더다
+#
+# 나오는 것 (vm/out/). assets 와 jniLibs 는 android/app/src/avf/ 아래의 자리 그대로다:
+#   assets/vm/Image                              커널
+#   jniLibs/arm64-v8a/libpocketop_venus.so       앱 쪽 렌더러
+#   guest/{pocketop_gpu.ko,v4l2loopback.ko}      initrd 에 담을 모듈
+#   guest/mesa/                                  게스트의 Venus 드라이버
+#   kit.json                                     판과 파일마다의 sha256. "venus_proto" 는 앱과 모듈이 말하는 통로의 판
+set -euo pipefail
+# shellcheck source=vm/common.sh
+. "$(dirname -- "${BASH_SOURCE[0]}")/common.sh"
+
+collect() {
+    local out=$vm/out lib mod
+    rm -rf "$out"; mkdir -p "$out/assets/vm" "$out/jniLibs/arm64-v8a" "$out/guest/mesa"
+    cp "$vm/kernel/out/Image" "$out/assets/vm/"
+    cp "$vm/venus/out/android/libpocketop_venus.so" "$out/jniLibs/arm64-v8a/"
+    cp "$vm"/module/out/*.ko "$out/guest/"
+    cp "$vm"/venus/out/mesa/* "$out/guest/mesa/"
+    # 통로의 두 끝이 같은 판을 말하는지 산출물에서 읽는다. 둘 다 "pocketop_venus_proto=3" 이라는 글을 품고 있다
+    proto() { grep -aom1 'pocketop_venus_proto=[0-9]*' "$1" | cut -d= -f2; }
+    lib=$(proto "$out/jniLibs/arm64-v8a/libpocketop_venus.so") mod=$(proto "$out/guest/pocketop_gpu.ko")
+    [ -n "$lib" ] && [ "$lib" = "$mod" ] || die "통로의 판이 다르다: 앱 쪽 ${lib:-없음}, 모듈 ${mod:-없음}"
+    (
+        . "$vm/kernel/SOURCE"; . "$vm/module/SOURCE"; . "$vm/venus/SOURCE"
+        cd "$out"
+        printf '{\n  "venus_proto": %s,\n  "kernel": "%s",\n  "v4l2loopback": "%s",\n  "mesa": "%s",\n  "virglrenderer": "%s",\n  "sha256": {\n' \
+            "$lib" "$KERNEL_VERSION" "$V4L2LOOPBACK_VERSION" "$MESA_VERSION" "$VIRGL_COMMIT"
+        find . -type f ! -name kit.json -printf '%P\n' | LC_ALL=C sort | xargs sha256sum | sed 's/\(.*\)  \(.*\)/    "\2": "\1",/; $s/,$//'
+        printf '  }\n}\n'
+    ) > "$out/kit.json"
+    cat "$out/kit.json"
+}
+
+case ${1:-} in
+    build) "$vm/kernel/build.sh"; "$vm/module/build.sh"; "$vm/venus/build.sh"; collect ;;
+    test) "$vm/kernel/test-qemu.sh"; "$vm/venus/test-qemu.sh" ;;
+    collect) collect ;;
+    fetch) "$vm/kernel/build.sh" fetch; "$vm/module/build.sh" fetch; "$vm/venus/build.sh" fetch ;;
+    *) sed -n '2,16p' "$0"; exit 2 ;;
+esac

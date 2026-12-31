@@ -1,0 +1,324 @@
+#!/bin/bash
+# 시험 게스트의 첫 프로그램. 단계를 차례로 돌고 PT| 줄을 콘솔에 낸 뒤 끈다.
+# 단계는 커널 인자 pt.stages=kernel,vulkan,… 로 받는다. vm/venus/test-qemu.sh 가 부른다.
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin HOME=/run XDG_RUNTIME_DIR=/run/user
+export VK_DRIVER_FILES=/usr/share/vulkan/icd.d/virtio_icd.json
+mount -t proc proc /proc
+mount -t sysfs sysfs /sys
+mount -t tmpfs tmpfs /run
+mount -t tmpfs tmpfs /tmp
+mkdir -p /dev/shm /dev/pts /run/user && chmod 700 /run/user
+mount -t tmpfs tmpfs /dev/shm
+mount -t devpts devpts /dev/pts
+exec </dev/null >/dev/ttyAMA0 2>&1
+
+stats=/sys/devices/platform/pocketop-gpu/stats
+say() { echo "PT|$1|$2|$3"; }
+stat() { cat $stats | tr ' ' '\n' | sed -n "s/^$1=//p"; }
+stat_line() { say "$1" INFO "$(tr '\n' ' ' < $stats)"; }
+
+# 프로그램이 다 끝난 뒤 창에 남은 것이 없는지
+check_empty() {
+    local i
+    for i in $(seq 50); do
+        [ "$(stat contexts) $(stat resources) $(stat dying)" = "0 0 0" ] && { say "$1" PASS "남은 컨텍스트·자원 없음"; return; }
+        sleep 0.2
+    done
+    say "$1" FAIL "남은 것: $(tr '\n' ' ' < $stats)"
+}
+
+# run <단계> <제한 초> <명령…>: 끝난 값이 0 이 아니면 FAIL
+run() {
+    local name=$1 limit=$2; shift 2
+    PT_STEP=$name timeout "$limit" "$@"
+    local ret=$?
+    [ $ret = 0 ] || say "$name" FAIL "끝난 값 $ret"
+    return $ret
+}
+
+# 멈춘 프로그램이 커널의 어디서 기다리는지 (시험이 멈췄을 때 까닭을 남긴다)
+hang_report() {
+    local name pid t
+    for name; do
+        for pid in $(pgrep -x "$name"); do
+            for t in /proc/"$pid"/task/*; do
+                echo "HANG $name $(cat "$t/comm") $(cat "$t/wchan" 2>/dev/null) syscall $(cat "$t/syscall" 2>/dev/null)"
+            done
+        done
+    done
+    tr '\n' ' ' < $stats; echo
+}
+
+stage_link() {
+    # pt.module=flip_on_release=0,wait_spin_us=5000: 모듈 인자
+    # shellcheck disable=SC2046
+    insmod /pt/pocketop_gpu.ko $(sed -n 's/.*pt\.module=\([^ ]*\).*/\1/p' /proc/cmdline | tr , ' ') || { say link FAIL "모듈을 넣지 못함"; return; }
+    local i
+    for i in $(seq 300); do [ "$(stat link)" = 1 ] && break; sleep 0.1; done
+    if [ "$(stat link)" = 1 ] && [ -c "/dev/dri/$(basename /sys/devices/platform/pocketop-gpu/drm/renderD*)" ]; then
+        say link PASS "창과 vsock 으로 앱의 렌더러와 이어짐"
+    else
+        say link FAIL "$(cat $stats)"
+    fi
+}
+
+# 커널 설정(vm/kernel/pocketop.fragment)이 말한 일을 정말 하는지. GPU 와는 상관없다
+stage_kernel() {
+    local t=/tmp/kernel; mkdir -p $t/{low,up,work,merged,cgroup}
+    # try <이름> <말> <명령…>: 명령이 되면 PASS
+    try() { local n=$1 said=$2 out; shift 2; if out=$("$@" 2>&1); then say "kernel-$n" PASS "$said"; else say "kernel-$n" FAIL "$(tail -2 <<< "$out" | tr '\n' ' ')"; fi; }
+    overlay() {
+        echo low > $t/low/a
+        mount -t overlay overlay -o lowerdir=$t/low,upperdir=$t/up,workdir=$t/work $t/merged && echo up > $t/merged/a &&
+            [ "$(cat $t/low/a $t/up/a | tr '\n' ' ')" = "low up " ]
+    }
+    # 컨테이너가 바깥으로 나가는 길 그대로: 네임스페이스 — veth — 브리지 — NAT — 바깥. 바깥은 다른 네임스페이스다
+    network() {
+        set -e
+        ip link set lo up; echo 1 > /proc/sys/net/ipv4/ip_forward
+        ip link add br0 type bridge; ip addr add 198.51.100.1/24 dev br0; ip link set br0 up
+        local n; for n in box out; do ip netns add $n; ip link add $n type veth peer name eth0 netns $n; ip link set $n up; ip -n $n link set eth0 up; done
+        ip link set box master br0
+        ip -n box addr add 198.51.100.2/24 dev eth0; ip -n box route add default via 198.51.100.1
+        ip addr add 192.0.2.1/24 dev out; ip -n out addr add 192.0.2.2/24 dev eth0
+        # 바깥은 198.51.100.0/24 로 가는 길을 모른다. 답이 오면 NAT 이 된 것이다
+        if ip netns exec box busybox ping -c 1 -W 2 192.0.2.2 > /dev/null; then echo "NAT 없이도 답이 옴"; return 1; fi
+        "$@"
+        ip netns exec box busybox ping -c 2 -W 10 192.0.2.2
+    }
+    nat_nft() { nft -f - <<< 'table ip nat { chain post { type nat hook postrouting priority 100; oifname "out" ct state new counter masquerade; }; }'; }
+    nat_iptables() { "$1" -t nat -A POSTROUTING -s 198.51.100.0/24 ! -o br0 -m comment --comment pt -j MASQUERADE; }
+    unnet() { ip netns del box; ip netns del out; ip link del br0; nft flush ruleset; iptables-legacy -t nat -F; ip addr flush dev out; } 2> /dev/null
+    published() {
+        "$1" -t nat -A OUTPUT -p tcp -m addrtype --dst-type LOCAL -m multiport --dports 80,81 -j DNAT --to-destination 198.51.100.2:80 &&
+            "$1" -A FORWARD -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT && "$1" -A INPUT -m limit --limit 5/s -j LOG && "$1" -A INPUT -p tcp --dport 9 -j REJECT
+    }
+    camera() {
+        insmod /pt/v4l2loopback.ko devices=1 card_label=Pocketop exclusive_caps=1 && sleep 1
+        v4l2-ctl -d /dev/video0 --set-fmt-video-out=width=320,height=240,pixelformat=YUYV &&
+            head -c $((320 * 240 * 2 * 20)) /dev/zero | tr '\0' 'P' > /tmp/frames
+        v4l2-ctl -d /dev/video0 --stream-out-mmap --stream-from=/tmp/frames --stream-loop --stream-count=600 > /tmp/writer 2>&1 & local w=$!
+        sleep 3
+        timeout 60 v4l2-ctl -d /dev/video0 --stream-mmap --stream-count=5 --stream-to=/tmp/read; local ret=$?
+        kill $w 2> /dev/null; wait $w 2> /dev/null
+        [ $ret = 0 ] && [ "$(stat -c %s /tmp/read)" = $((320 * 240 * 2 * 5)) ] && [ -z "$(tr -d P < /tmp/read | head -c 1)" ]
+    }
+    filesystems() { local f; for f in 9p overlay squashfs binfmt_misc fuse cgroup2; do grep -qw $f /proc/filesystems || { echo "$f 없음"; return 1; }; done; }
+    cgroups() { mount -t cgroup2 cgroup2 $t/cgroup; local c; for c in cpuset cpu io memory pids; do grep -qw $c $t/cgroup/cgroup.controllers || { echo "$c 없음"; return 1; }; done; }
+    nodes() { local n; for n in /dev/uinput /dev/net/tun /dev/loop-control /dev/fuse; do [ -c $n ] || { echo "$n 없음"; return 1; }; done; }
+    vpn() { ip tuntap add dev tun0 mode tun && ip link add wg0 type wireguard && ip rule add from 192.0.2.9 table 52 && ip -6 rule add from 2001:db8::9 table 52; }
+    try filesystems "9p overlay squashfs binfmt_misc fuse cgroup2" filesystems
+    try nodes "uinput tun loop fuse" nodes
+    try cgroups "cpuset cpu io memory pids" cgroups
+    try overlay "덮어쓴 것이 위층에만 남음" overlay
+    try nat-nft "네임스페이스에서 브리지와 nftables NAT 을 지나 바깥까지" network nat_nft; unnet
+    try nat-iptables "같은 길을 iptables(nft) 로" network nat_iptables iptables-nft; unnet
+    try nat-legacy "같은 길을 iptables(legacy) 로" network nat_iptables iptables-legacy; unnet
+    try rules "컨테이너가 포트를 열 때의 규칙" published iptables-nft
+    try rules-ipv6 "IPv6 방화벽" ip6tables-nft -A INPUT -p tcp --dport 9 -j REJECT
+    try vpn "TUN, WireGuard, 정책 라우팅" vpn
+    try qdisc "systemd 의 기본 큐 fq_codel" sh -c 'echo fq_codel > /proc/sys/net/core/default_qdisc && ip link add d0 type dummy && ip link set d0 up'
+    try camera "v4l2loopback 에 쓴 그림이 그대로 읽힘" camera
+}
+
+stage_vulkan() {
+    vulkaninfo --summary > /tmp/vk 2>&1 || true
+    sed -n '/^GPU/,$p' /tmp/vk
+    if grep -q 'driverName.*= venus' /tmp/vk; then
+        say vulkaninfo PASS "$(sed -n 's/.*deviceName *= *//p' /tmp/vk | head -1)"
+    else
+        say vulkaninfo FAIL "$(tail -3 /tmp/vk | tr '\n' ' ')"
+    fi
+    run compute 120 /pt/vktest compute 5
+    local s0 k0 w0 b0; s0=$(stat submits) k0=$(stat kicks_sent) w0=$(stat wakes) b0=$(stat submit_bytes)
+    run triangle 240 /pt/vktest triangle 300
+    say triangle INFO "두 자리에 300장씩: 통로 명령 $(($(stat submits) - s0))개($(($(stat submit_bytes) - b0)) 바이트), 앱을 깨움 $(($(stat kicks_sent) - k0)), 깨워짐 $(($(stat wakes) - w0))"
+    check_empty vulkan-clean
+}
+
+stage_multi() {
+    run two-a 240 /pt/vktest loop 15 & local a=$!
+    run two-b 240 /pt/vktest loop 15 & local b=$!
+    sleep 5
+    say two INFO "동시에 도는 컨텍스트 $(stat contexts)개"
+    wait $a $b
+    run share 240 /pt/vktest share
+    check_empty multi-clean
+}
+
+stage_fill() {
+    run fill 240 /pt/vktest fill
+    stat_line fill
+    check_empty fill-clean
+}
+
+# 프로그램을 띄우고 끄기를 되풀이한다. 렌더러의 메모리는 밖에서 표시마다 잰다.
+stage_churn() {
+    local i out
+    for i in $(seq 0 60); do
+        # 비어 있을 때의 렌더러를 견준다. 앞의 12번은 캐시가 차는 동안이라 세지 않는다
+        if [ $((i % 12)) = 0 ] && [ "$i" -gt 0 ]; then
+            for _ in $(seq 50); do [ "$(stat contexts) $(stat dying)" = "0 0" ] && break; sleep 0.1; done
+            sleep 0.5; say churn ASK "mark churn-$i"; sleep 1.2
+        fi
+        out=$(run churn 60 /pt/vktest triangle 3) || { echo "$out"; return; }
+    done
+    say churn PASS "프로그램을 $((i + 1))번 띄우고 끔"
+    check_empty churn-clean
+}
+
+# 앱의 렌더러가 죽었다 다시 뜬다. 돌던 프로그램은 오류로 끝나고 새 프로그램은 되어야 한다.
+stage_restart() {
+    local gen; gen=$(stat gen)
+    PT_STEP=victim timeout 60 /pt/vktest loop 50 > /tmp/victim 2>&1 & local v=$!
+    sleep 5
+    say restart ASK "restart-host"
+    wait $v; local ret=$?
+    # 틀린 그림을 성공으로 받으면 안 된다: Vulkan 의 오류(= -4 …)거나 Mesa 가 스스로 멈춘 것이어야 한다
+    local said; said=$(tr '\n|' '  ' < /tmp/victim | head -c 300)
+    if grep -qE ' = -[0-9]+$' /tmp/victim || { [ $ret = 134 ] && grep -q abort /tmp/victim; }; then
+        say restart-victim PASS "돌던 프로그램이 오류를 받고 끝남($ret): $said"
+    else
+        say restart-victim FAIL "끝난 값 $ret: $said"
+    fi
+    local i
+    for i in $(seq 300); do [ "$(stat link)" = 1 ] && [ "$(stat gen)" != "$gen" ] && break; sleep 0.1; done
+    run restart 120 /pt/vktest triangle 3
+    check_empty restart-clean
+}
+
+# 화면 장치: CPU 로 그린 무늬를 내고, 앱 쪽에서 장마다 견준다
+stage_kms() {
+    run kms-info 30 /pt/kmstest info || return
+    run kms-reject 30 /pt/kmstest reject
+    say kms ASK "mark kms"; sleep 1.2
+    run kms-flip 240 /pt/kmstest flip 120
+    sleep 0.5; say kms ASK "mark kms-end"; sleep 1.2
+    # 앱이 멈춰 있어도 flip 은 우리 시계로 끝나야 한다 (KWin 은 1초를 기다리고 드라이버 탓을 한다)
+    local t0; t0=$(stat flip_timeouts)
+    say kms ASK "stop-host"; sleep 1.2
+    run kms-stopped 60 /pt/kmstest flip 20
+    say kms ASK "cont-host"; sleep 1.2
+    say kms-timeouts "$([ $(($(stat flip_timeouts) - t0)) -ge 10 ] && echo PASS || echo FAIL)" "앱이 멈춘 동안 스스로 끝낸 flip $(($(stat flip_timeouts) - t0))개"
+    run kms-again 60 /pt/kmstest flip 20
+    stat_line kms
+    check_empty kms-clean
+}
+
+# KWin 과 같은 길: Zink 이 그린 GBM 버퍼(dmabuf)를 울타리와 함께 낸다
+stage_kms-gl() {
+    local -x VK_DRIVER_FILES=/pt/mesa/virtio_icd.json MESA_LOADER_DRIVER_OVERRIDE=zink D3D_ALWAYS_SOFTWARE=1
+    say kms ASK "mark kms"; sleep 1.2
+    run kms-gl 240 /pt/kmstest-gl gl 120 2  # 두 장이면 방금 물러난 그림에 바로 다시 그린다
+    sleep 0.5; say kms ASK "mark kms-end"; sleep 1.2
+    say kms ASK shoot; sleep 1
+    check_empty kms-gl-clean
+}
+
+# 진짜 화면은 물러난 버퍼를 한 박자쯤 더 읽는다. 그동안에도 박자마다 한 장이 나와야 한다 (폰에서 바로 그리는 길이 반으로
+# 묶이던 것). 세 장이면 놓임을 기다릴 틈이 있고, 놓임이 두 박자면 네 장이 있어야 한다.
+stage_kms-beat() {
+    local -x VK_DRIVER_FILES=/pt/mesa/virtio_icd.json MESA_LOADER_DRIVER_OVERRIDE=zink D3D_ALWAYS_SOFTWARE=1
+    say kms ASK "mark kms"; sleep 1.2
+    run kms-beat 240 /pt/kmstest-gl gl 120 "$(sed -n 's/.*pt\.buffers=\([0-9]*\).*/\1/p' /proc/cmdline)" 1.2
+    sleep 0.5; say kms ASK "mark kms-end"; sleep 1.2
+    stat_line kms-beat
+    check_empty kms-beat-clean
+}
+
+# 우분투의 드라이버와 상류 안정판의 드라이버로 같은 것을 한다
+stage_gl-ubuntu() { gl_session gl-ubuntu /usr/share/vulkan/icd.d/virtio_icd.json; }
+stage_gl() { gl_session gl /pt/mesa/virtio_icd.json; }
+
+gl_session() {
+    local name=$1; local -x VK_DRIVER_FILES=$2 MESA_LOADER_DRIVER_OVERRIDE=zink WAYLAND_DISPLAY=pt
+    # 시험에서만: 여기 앱 쪽 Vulkan 은 lavapipe 라 CPU 장치로 보이고 Zink 은 그런 장치를 거절한다.
+    # 이 변수는 Zink 의 그 검사만 푼다(EGL 은 하드웨어 길 그대로). 폰에서는 필요 없다.
+    local -x D3D_ALWAYS_SOFTWARE=1
+    rm -f /tmp/*
+
+    timeout 120 eglinfo -B -p surfaceless > /tmp/egl 2>&1
+    if grep -q 'renderer.*zink.*Venus' /tmp/egl; then
+        say "$name-eglinfo" PASS "$(sed -n 's/.*renderer: *//p' /tmp/egl | head -1), $(sed -n 's/.*core profile version: *//p' /tmp/egl | head -1)"
+    else
+        say "$name-eglinfo" FAIL "$(tail -3 /tmp/egl | tr '\n' ' ')"; return
+    fi
+
+    # 컴포지터(프로그램 하나)와 glmark2(또 하나)가 dmabuf 로 그림을 주고받는다
+    weston --debug --backend=headless --renderer=gl --socket=pt --width=800 --height=600 --idle-time=0 \
+        --log=/tmp/weston.log > /tmp/weston.out 2>&1 & local w=$!
+    local i; for i in $(seq 300); do [ -S /run/user/pt ] && break; sleep 0.2; done
+    if grep -q 'GL renderer:.*zink.*Venus' /tmp/weston.log && [ -S /run/user/pt ]; then
+        say "$name-weston" PASS "GL 렌더러가 Zink 위의 Venus"
+    else
+        say "$name-weston" FAIL "$(tail -3 /tmp/weston.log | tr '\n' ' ')"; kill $w; return
+    fi
+
+    gl_long "$name" "$w"
+    # weston 이 합성한 화면. 밖에서 그림으로 푼다
+    (cd /tmp && timeout 60 weston-screenshooter 2>&1 | head -3)
+    [ -s "$(ls /tmp/wayland-screenshot-*.png 2>/dev/null)" ] &&
+        { echo "PNG-BEGIN $name"; base64 /tmp/wayland-screenshot-*.png; echo "PNG-END"; }
+    pkill -x glmark2-es2-way; sleep 1
+    gl_validate "$name"
+
+    pkill -9 -x glmark2-es2-way
+    kill $w; wait $w 2>/dev/null
+    check_empty "$name-clean"
+}
+
+# 두 프로그램이 오래 함께 돈다: 죽지 않고, 메모리가 늘지 않아야 한다. glmark2 는 뒤에 남겨 둔다.
+gl_long() {
+    local name=$1 w=$2 secs=${PT_SECONDS:-60} t0; t0=$(date +%s)
+    glmark2-es2-wayland -s 256x256 --run-forever -b build:duration=5 -b texture:duration=5 \
+        -b shading:duration=5:shading=phong > /tmp/glmark 2>&1 & local g=$!
+    say "$name" ASK "mark $name"
+    while [ $(($(date +%s) - t0)) -lt "$secs" ] && kill -0 $g 2>/dev/null; do
+        sleep 5
+        echo "$(stat window_bytes) $(stat resources) $(ps -o rss= -p $g) $(ps -o rss= -p "$w")" >> /tmp/mem
+    done
+    say "$name" ASK "mark $name-end"
+    sed "s/^/$name-mem(창 자원 glmark2 weston) /" /tmp/mem
+    if ! kill -0 $g 2>/dev/null; then
+        say "$name-glmark2" FAIL "$(($(date +%s) - t0))초에 죽음: $(tail -3 /tmp/glmark | tr '\n' ' ')"; return
+    elif ! grep -q 'GL_RENDERER:.*zink.*Venus' /tmp/glmark; then
+        say "$name-glmark2" FAIL "$(grep GL_RENDERER /tmp/glmark)"; return
+    fi
+    say "$name-glmark2" PASS "$(($(date +%s) - t0))초 동안 살아 있음, $(grep -c FPS: /tmp/glmark) 장면"
+    # 장면이 한 바퀴 돈 뒤의 가장 큰 값과 끝쪽의 가장 큰 값을 견준다
+    awk '{ for (i = 1; i <= 4; i++) { if (NR > n / 4 && NR <= n / 2 && $i > a[i]) a[i] = $i; if (NR > n * 3 / 4 && $i > b[i]) b[i] = $i } }
+        END { s = sprintf("창 %d → %d 바이트, 자원 %d → %d, glmark2 %d → %d KB, weston %d → %d KB", a[1], b[1], a[2], b[2], a[3], b[3], a[4], b[4])
+              ok = NR >= 8 && a[3] > 0 && b[1] <= a[1] && b[2] <= a[2] && b[3] <= a[3] + 2048 && b[4] <= a[4] + 2048
+              print "PT|" name "-leak|" (ok ? "PASS" : "FAIL") "|" s }' n="$(wc -l < /tmp/mem)" name="$name" /tmp/mem
+    stat_line "$name"
+}
+
+# 장면마다 정해진 자리의 색을 견주는 glmark2 의 검사
+gl_validate() {
+    local name=$1 v watch ret said
+    timeout -k 5 60 stdbuf -oL glmark2-es2-wayland -s 800x600 --validate > /tmp/validate 2>&1 & v=$!
+    ( sleep 50; [ "$name" = gl-ubuntu ] || hang_report glmark2-es2-way weston ) & watch=$!
+    wait $v; ret=$?
+    kill $watch 2>/dev/null
+    said="$(grep -c 'Validation: Success' /tmp/validate)개 장면이 맞음, 틀림 $(grep -c 'Validation: Failure' /tmp/validate), 색을 정해 두지 않은 장면 $(grep -c 'Validation: Unknown' /tmp/validate)"
+    if [ $ret = 0 ] && ! grep -q 'Validation: Failure' /tmp/validate && grep -q 'Validation: Success' /tmp/validate; then
+        say "$name-validate" PASS "$said"
+    elif { [ $ret = 124 ] || [ $ret = 137 ]; } && [ "$name" = gl-ubuntu ]; then
+        # 우분투의 26.2.4 는 큰 명령에서 스스로 멈춘다(상류 26.2.6 에서 고침). 우분투가 판을 올리면 PASS 로 바뀐다.
+        say "$name-validate" INFO "알려진 Mesa 결함으로 멈춤: $said, 멈춘 자리 $(grep Validation /tmp/validate | tail -1)"
+    else
+        grep -v Success /tmp/validate | tail -20
+        say "$name-validate" FAIL "끝난 값 $ret: $said, 마지막 $(tail -1 /tmp/validate)"
+    fi
+}
+
+IFS=, read -ra stages <<< "$(sed -n 's/.*pt.stages=\([^ ]*\).*/\1/p' /proc/cmdline)"
+PT_SECONDS=$(sed -n 's/.*pt.seconds=\([0-9]*\).*/\1/p' /proc/cmdline)
+for s in link "${stages[@]}"; do
+    echo "== $s"
+    "stage_$s"
+done
+stat_line end
+if dmesg | grep -E 'WARNING:|BUG:|Oops|refcount|Unable to handle' ; then say kernel FAIL "커널 경고"; else say kernel PASS "커널 경고 없음"; fi
+say "done" INFO "끝"
+/pt/vktest poweroff

@@ -1,0 +1,63 @@
+--- a/src/venus/vkr_device_memory.c
++++ b/src/venus/vkr_device_memory.c
+@@ -451,6 +451,37 @@
+    return VK_SUCCESS;
+ }
+ 
++/* 화면의 버퍼를 앞세운 조각: 게스트의 그림이 그 버퍼에 바로 그려진다. */
++static bool
++vkr_fix_import_info_with_range_dmabuf(struct vkr_device *dev,
++                                      VkMemoryAllocateInfo *alloc_info,
++                                      void *prev_of_res_info,
++                                      struct vkr_host_range *range,
++                                      struct vkr_blob_mem_info *local_info)
++{
++   if (!dev->physical_device->EXT_external_memory_dma_buf ||
++       alloc_info->allocationSize > range->size ||
++       vkr_select_dma_buf_mem_type_index(dev, range->dmabuf_fd, alloc_info) != VK_SUCCESS)
++      return false;
++
++   const int fd = os_dupfd_cloexec(range->dmabuf_fd);
++   if (fd < 0)
++      return false;
++
++   const VkImportMemoryResourceInfoMESA *res_info = vkr_pnext_get_next(prev_of_res_info);
++   local_info->fd = (VkImportMemoryFdInfoKHR){
++      .sType = VK_STRUCTURE_TYPE_IMPORT_MEMORY_FD_INFO_KHR,
++      .pNext = res_info->pNext,
++      .fd = fd,
++      .handleType = VK_EXTERNAL_MEMORY_HANDLE_TYPE_DMA_BUF_BIT_EXT,
++   };
++   vkr_pnext_set_next(prev_of_res_info, &local_info->fd);
++
++   range->ref(range);
++   local_info->range = range;
++   return true;
++}
++
+ /* 부르는 쪽 메모리의 조각을 새로 만들지 않고 그 자리 그대로 들인다. */
+ static bool
+ vkr_fix_import_info_with_host_range(struct vkr_device *dev,
+@@ -532,6 +563,9 @@
+       return false;
+    }
+ 
++   if (res->range && res->range->dmabuf_fd >= 0)
++      return vkr_fix_import_info_with_range_dmabuf(dev, alloc_info, prev_of_res_info,
++                                                   res->range, local_info);
+    if (res->range)
+       return vkr_fix_import_info_with_host_range(dev, alloc_info, prev_of_res_info,
+                                                  res->range, local_info);
+--- a/src/venus/vkr_host_range.h
++++ b/src/venus/vkr_host_range.h
+@@ -13,6 +13,10 @@
+ struct vkr_host_range {
+    void *ptr;
+    size_t size;
++   /* 0 이상이면 VkDeviceMemory 는 ptr 이 아니라 이 dma-buf 를 들인다. ptr 은 그대로 자원의 CPU 쪽이다.
++    * range 가 사는 동안 살아 있어야 한다.
++    */
++   int dmabuf_fd;
+    void (*ref)(struct vkr_host_range *range);
+    void (*unref)(struct vkr_host_range *range);
+ };

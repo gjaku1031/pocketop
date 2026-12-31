@@ -1,0 +1,215 @@
+#!/bin/bash
+# QEMU 게스트의 우분투 Mesa 가 낸 Vulkan 을 이 기계의 렌더러(lavapipe)가 창 하나로 받아 실행하는지 본다.
+#   vm/venus/test-qemu.sh                         모든 단계 (40분쯤)
+#   vm/venus/test-qemu.sh vulkan multi            고른 단계만 (kernel vulkan multi fill churn restart kms kms-gl gl-ubuntu gl direct beat phone)
+#   kernel 은 GPU 가 아니라 커널 설정을 본다: 컨테이너의 네트워크, 방화벽, TUN, WireGuard, 카메라
+#   direct 는 게스트가 화면의 버퍼에 바로 그리는 길의 kms-gl 이다. 화면의 설정이 달라 따로 띄운다.
+#   beat 는 화면이 물러난 버퍼를 한 박자, 두 박자 더 쥐어도 박자마다 한 장이 나오는지 본다. 그리기가 박자 안에 들게 15Hz 이다.
+#   phone 은 디스크 없이 out/test-initrd 로 띄운다. 폰에서 GPU 만 볼 때도 이 커널과 이 initrd 다.
+# 먼저: vm/kit.sh build. 필요한 것: docker, /dev/vhost-vsock, /dev/udmabuf.
+# 기록: vm/build/test-venus/{console,host,qemu}.log 와 phone-*.log, 화면은 *.png. GL_SECONDS 로 GL 을 도는 초를 바꾼다(기본 120:
+# glmark2 의 메모리는 셰이더를 다 번역할 때까지 45초쯤 늘다가 멈춘다. 더 짧으면 그것을 새는 것으로 본다).
+# PT_DRIVER, PT_ARGS 는 커널 인자(test/phone-tests.sh. 나머지 단계는 pt.module=<모듈 인자,…>), PV_* 는 렌더러의 설정(host/venus-host.c).
+# 화면: 앱의 AHardwareBuffer 대신 보통 Vulkan 그림에 옮긴다(host/fake-screen.c). SCREEN 으로 크기와 박자를 바꾼다.
+# 에뮬레이션이라 빠르기는 뜻이 없다. 깨우기와 베낀 바이트를 대신 센다.
+set -euo pipefail
+# shellcheck source=vm/common.sh
+. "$(dirname -- "${BASH_SOURCE[0]}")/../common.sh"
+here=$vm/venus work=$vm/build/test-venus rootfs=$vm/build/guest.ext4
+MB=$((1024 * 1024))
+ram=$((1024 * MB)) window=$((${WINDOW_MB:-256} * MB)) ram_base=$((0x40000000))
+window_off=$((ram - 2 * MB - window))
+all_stages=(kernel vulkan multi fill churn restart kms kms-gl gl-ubuntu gl direct beat phone)
+
+if [ -z "${POCKETOP_IN_DOCKER:-}" ]; then
+    for f in /dev/vhost-vsock /dev/udmabuf; do [ -r $f ] && [ -w $f ] || die "$f 를 쓸 수 없다"; done
+    guest=$(image guest) build=$(image build)
+    if [ "$(cat "$rootfs.id" 2> /dev/null)" != "$guest" ]; then
+        # 파일의 주인을 지키려고 컨테이너 안의 root 로 푼다
+        mkdir -p "$vm/build"
+        c=$(docker create "$guest")
+        docker export "$c" | docker run --rm -i --volume "$vm/build:/b" "$build" sh -c \
+            'mkdir /r && tar -C /r -xf - && rm -f /b/guest.ext4 && mke2fs -q -t ext4 -d /r /b/guest.ext4 1600M && chmod 644 /b/guest.ext4'
+        docker rm "$c" > /dev/null
+        echo "$guest" > "$rootfs.id"
+    fi
+    # seccomp·apparmor: 도커의 기본 틀은 둘 다 AF_VSOCK 을 막는다. udmabuf: lavapipe 가 dmabuf 확장을 내는 데 쓴다.
+    in_docker build --security-opt seccomp=unconfined --security-opt apparmor=unconfined --shm-size 3g \
+        --device /dev/vhost-vsock --group-add "$(stat -c %g /dev/vhost-vsock)" \
+        --device /dev/udmabuf --group-add "$(stat -c %g /dev/udmabuf)" \
+        --env GL_SECONDS="${GL_SECONDS:-120}" --env HOST_WRAP="${HOST_WRAP:-}" --env SCREEN="${SCREEN:-check:800x600@60:4:10}" \
+        --env PT_DRIVER --env PT_ARGS --env WINDOW_MB --env BEATS --env SCREEN_DIRECT --env SCREEN_BEAT --env PV_SPIN_US --env PV_RING_IDLE_US --env PV_LEAD_US \
+        -- venus/test-qemu.sh "$@"
+    exit
+fi
+
+stages=("${@:-${all_stages[@]}}")
+[ $# -gt 0 ] || stages=("${all_stages[@]}")
+phone='' direct='' beat='' rest=()
+for s in "${stages[@]}"; do case $s in phone) phone=1 ;; direct) direct=1 ;; beat) beat=1 ;; *) rest+=("$s") ;; esac; done
+rm -rf "$work"; mkdir -p "$work/disk"
+
+mem=/dev/shm/guest-ram bad=0 qemu_pid='' host_pid=''
+export VK_DRIVER_FILES=/usr/share/vulkan/icd.d/lvp_icd.json
+# shellcheck disable=SC2086
+cleanup() { kill $qemu_pid $host_pid 2>/dev/null || true; }
+trap cleanup EXIT
+
+start_host() {
+    # shellcheck disable=SC2086
+    MALLOC_ARENA_MAX=1 $HOST_WRAP "$here/out/linux/venus-host" "$mem" $window_off $window $cid ${screen:+$screen "$work"} >> "$work/$log"host.log 2>&1 &
+    host_pid=$!
+}
+
+# boot 의 host 는 $screen 을 화면으로 준다. 비어 있으면 화면이 없다.
+# boot <기록의 앞이름> <커널 인자> [QEMU 인자]
+boot() {
+    log=$1 cid=$((RANDOM + 10000))
+    local args=$2; shift 2
+    rm -f $mem
+    qemu-system-aarch64 -M virt,gic-version=3,memory-backend=ram -cpu max,pauth-impdef=on -accel tcg,thread=multi -smp 3 \
+        -m 1024M -object memory-backend-file,id=ram,mem-path=$mem,size=$ram,share=on \
+        -display none -monitor none -nodefaults -no-reboot -serial "file:$work/$log"console.log \
+        -device vhost-vsock-pci,disable-legacy=on,guest-cid=$cid -kernel "$vm/kernel/out/Image" "$@" \
+        -append "console=ttyAMA0 loglevel=5 panic=-1 pocketop_window=$(printf '0x%x,0x%x' $((ram_base + window_off)) $window) $args" \
+        > "$work/$log"qemu.log 2>&1 &
+    qemu_pid=$!
+    until [ "$(stat -c %s $mem 2>/dev/null)" = $ram ]; do kill -0 $qemu_pid; sleep 0.1; done
+    start_host
+}
+
+# 렌더러가 끝나기를 기다리고, 모두 놓았는지 본다
+host_result() {
+    local ret=0
+    wait $host_pid || ret=$?
+    echo "PT|${log}host|INFO|$(grep -a '^STATS' "$work/$log"host.log | tail -1)"
+    if grep -aq '놓지 못함' "$work/$log"host.log || [ $ret -gt 0 ]; then
+        echo "PT|${log}host|FAIL|렌더러가 $ret 로 끝남 또는 남은 자원"; bad=1
+    else
+        echo "PT|${log}host|PASS|렌더러가 자원을 모두 놓고 끝남"
+    fi
+}
+
+# 게스트가 부탁하는 일: PT|<이름>|ASK|restart-host, PT|<이름>|ASK|mark <표시>, PT|<이름>|ASK|dump (멈춘 자리 보기)
+asked=0
+answer() {
+    local n ask; n=$(grep -ac '|ASK|' "$work/$log"console.log 2>/dev/null || true)
+    while [ "$asked" -lt "${n:-0}" ]; do
+        asked=$((asked + 1))
+        ask=$(grep -a '|ASK|' "$work/$log"console.log | sed -n "${asked}p" | tr -d '\r' | cut -d'|' -f4)
+        case $ask in
+            dump) gdb -q -batch -p $host_pid -x "$here/test/rings.py" 2>/dev/null | grep -E '^(THREAD|RING)' | tee -a "$work/$log"host.log ;;
+            # 표시 뒤의 첫 STATS 가 그때의 값이다
+            restart-host) kill -KILL $host_pid; wait $host_pid 2>/dev/null || true; start_host ;;
+            shoot) kill -USR2 $host_pid ;;
+            stop-host) kill -STOP $host_pid ;;
+            cont-host) kill -CONT $host_pid ;;
+            mark\ *) echo "MARK ${ask#mark }" >> "$work/$log"host.log; kill -USR1 $host_pid ;;
+        esac
+    done
+}
+
+# 렌더러의 메모리: 표시 둘 사이에서 앞쪽(4분의 1 뒤)과 끝쪽의 가장 큰 값. JIT 가 달아오르는 만큼은 봐준다.
+leak() {
+    grep -aq "^MARK $2$" "$work/$log"host.log || return 0
+    sed -n "/^MARK $1$/,/^MARK $2$/p" "$work/$log"host.log | sed -n 's/^STATS.*rss_kb=//p' | awk -v what="$1" -v slack="$3" '{ v[NR] = $1 } END {
+        for (i = int(NR / 4) + 1; i <= NR / 2; i++) if (v[i] > a) a = v[i]
+        for (i = int(NR * 3 / 4) + 1; i <= NR; i++) if (v[i] > b) b = v[i]
+        ok = NR >= 8 && b <= a + slack
+        print "PT|host-leak-" what "|" (ok ? "PASS" : "FAIL") "|렌더러의 메모리 " a " → " b " KB (" NR "번 잼)"; exit !ok }' || bad=1
+}
+
+# 프로그램을 띄우고 끄기를 되풀이한 뒤 비어 있는 렌더러: 할당량·매핑·파일·스레드가 늘면 새는 것이다
+churn_leak() {
+    grep -aq "^MARK churn-12$" "$work/$log"host.log || return 0
+    grep -a -A1 "^MARK churn-" "$work/$log"host.log | sed -n 's/^STATS.*contexts=\([0-9]*\).* heap_kb=\([0-9]*\) maps=\([0-9]*\) fds=\([0-9]*\) threads=\([0-9]*\).*/\1 \2 \3 \4 \5/p' |
+        awk '{ if ($1) busy = 1; if (NR == 1) { h = $2; m = $3; f = $4; t = $5 } all = all " " $2 "/" $3 "/" $4 "/" $5 } END {
+        ok = NR == 5 && !busy && $2 <= h + 256 && $3 <= m + 8 && $4 <= f && $5 <= t
+        print "PT|host-leak-churn|" (ok ? "PASS" : "FAIL") "|비었을 때의 할당 KB/매핑/파일/스레드, 12번마다:" all; exit !ok }' || bad=1
+}
+
+# screen_check [direct]. 표시 둘 사이에 앱의 화면에 보인 장: 모두 게스트가 그린 무늬 그대로여야 한다
+screen_check() {
+    grep -aq "^MARK kms-end$" "$work/$log"host.log || return 0
+    sed -n '/^MARK kms$/,$p' "$work/$log"host.log | grep -a -A3 '^MARK kms' | sed -n 's/^SCREEN.*latched=\([0-9]*\) .*out_of_order=\([0-9]*\) good=\([0-9]*\) bad=\([0-9]*\) torn=\([0-9]*\) direct=\([0-9]*\).*/\1 \2 \3 \4 \5 \6/p' |
+        awk -v log_name="$log" -v direct="$1" 'NR % 2 { l = $1; o = $2; g = $3; b = $4; t = $5; d = $6; next } {
+        ok = $1 - l >= 60 && $2 == o && $3 - g == $1 - l && $4 == b && $5 == t && (direct ? $6 - d >= $1 - l : $6 == d)
+        fail = fail || !ok
+        print "PT|" log_name "host-screen|" (ok ? "PASS" : "FAIL") "|화면이 집은 장 " $1 - l ", 무늬가 맞는 장 " $3 - g ", 틀린 장 " $4 - b ", 순서가 틀린 장 " $2 - o ", 보이는 동안 바뀐 장 " $5 - t ", 복사 없이 낸 장 " $6 - d }
+        END { exit fail || !NR || NR % 2 }' || bad=1
+}
+
+# disk_boot <기록의 앞이름> <단계>...  우분투 디스크로 띄워 단계들을 돌리고 끝나기를 기다린다
+disk_boot() {
+    local prefix=$1; shift
+    asked=0
+    rm -rf "$work/disk"; mkdir -p "$work/disk"
+    cp "$vm"/module/out/*.ko "$here"/out/tests/* "$work/disk/"
+    cp -R "$here/out/mesa" "$work/disk/mesa"
+    install -m 755 "$here/test/guest-init.sh" "$work/disk/init"
+    rm -f "$work/pt.ext4"
+    mke2fs -q -t ext4 -d "$work/disk" "$work/pt.ext4" 64M
+    boot "$prefix" "root=/dev/vda ro pt.stages=$(IFS=,; echo "$*") pt.seconds=$GL_SECONDS ${PT_ARGS:-} \
+init=/bin/sh -- -c \"mount /dev/vdb /pt && exec /pt/init\"" \
+        -drive "file=$rootfs,format=raw,if=none,id=root,snapshot=on" -device virtio-blk-pci,drive=root \
+        -drive "file=$work/pt.ext4,format=raw,if=none,id=pt,snapshot=on" -device virtio-blk-pci,drive=pt
+    while kill -0 $qemu_pid 2>/dev/null; do
+        answer
+        kill -0 $host_pid 2>/dev/null || { echo "호스트 프로그램이 먼저 끝남"; tail -5 "$work/$log"host.log; break; }
+        sleep 0.5
+    done
+    grep -a '^PT|' "$work/$log"console.log | tr -d '\r' | sed "s/^PT|/PT|$log/" || true
+    grep -aq '^PT|[^|]*|FAIL|' "$work/$log"console.log && bad=1
+    grep -aq '^PT|done' "$work/$log"console.log || { echo "PT|${log}guest|FAIL|끝까지 가지 못함"; bad=1; }
+    for name in gl-ubuntu gl; do
+        grep -aq "^PNG-BEGIN $name" "$work/$log"console.log || continue
+        sed -n "/^PNG-BEGIN $name\r*\$/,/^PNG-END/{//!p}" "$work/$log"console.log | tr -d '\r' | base64 -d > "$work/$name.png"
+    done
+    leak gl-ubuntu gl-ubuntu-end 4096
+    leak gl gl-end 4096
+    churn_leak
+}
+
+if [ ${#rest[@]} -gt 0 ]; then
+    screen=$SCREEN
+    disk_boot '' "${rest[@]}"
+    screen_check ''
+    host_result
+fi
+
+if [ -n "$direct" ]; then
+    # 놓임이 10ms 늦는 화면: 그 전에 게스트가 다시 그리면 드러난다
+    screen=${SCREEN_DIRECT:-check:direct:800x600@60:6:10}
+    disk_boot direct- kms-gl
+    screen_check direct
+    host_result
+fi
+
+if [ -n "$beat" ]; then
+    # <버퍼>/<물러난 뒤 화면이 더 쥐는 ms>. 한 박자는 66.7ms
+    for b in ${BEATS:-3/66 4/133}; do
+        screen=${SCREEN_BEAT:-check:direct:320x240@15:6}:${b#*/}
+        PT_ARGS="${PT_ARGS:-} pt.buffers=${b%/*}" disk_boot "beat${b/\//-}-" kms-beat
+        screen_check direct
+        host_result
+    done
+fi
+
+if [ -n "$phone" ]; then
+    screen=''   # 폰의 venus 단계에는 화면이 없다
+    boot phone- "pt.seconds=3 pt.driver=${PT_DRIVER:-} ${PT_ARGS:-}" -initrd "$here/out/test-initrd"
+    # 앱의 한도는 5분. 에뮬레이션이라 두 배를 준다
+    for ((i = 0; i < 1200; i++)); do
+        grep -aq '^PT|done|' "$work/phone-console.log" 2>/dev/null && break
+        kill -0 $qemu_pid 2>/dev/null && kill -0 $host_pid 2>/dev/null || break
+        sleep 0.5
+    done
+    grep -a '^PT|' "$work/phone-console.log" | tr -d '\r' | sed 's/^PT|/PT|phone-/'
+    grep -aq '^PT|[^|]*|FAIL|' "$work/phone-console.log" && bad=1
+    grep -aq '^PT|done|PASS|venus' "$work/phone-console.log" || { echo "PT|phone|FAIL|끝까지 가지 못함 ($((i / 2))초)"; bad=1; }
+    # 앱과 같은 순서: 렌더러를 먼저 멈추고 VM 을 끈다
+    kill -TERM $host_pid 2>/dev/null || true
+    host_result
+    kill $qemu_pid 2>/dev/null || true
+fi
+exit $bad

@@ -1,0 +1,4 @@
+# SPDX-License-Identifier: GPL-2.0-only
+obj-m := pocketop_gpu.o
+pocketop_gpu-y := gpu.o display.o
+ccflags-y := -I$(src)/../venus/include -I$(src) -Wall -Werror

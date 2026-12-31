@@ -1,0 +1,31 @@
+컨텍스트를 없앨 때 링 감시 스레드를 먼저 멈춘다.
+
+상류는 링을 놓고 ring_mutex 를 없앤 뒤에 감시 스레드를 멈춘다. 그 사이 감시 스레드가 깨면(기본 3초마다) 놓은 링을 읽고 없앤 잠금을
+잡는다. Bionic 은 없앤 잠금을 잡으면 프로세스를 끝내므로 앱이 죽는다.
+
+--- a/src/venus/vkr_context.c
++++ b/src/venus/vkr_context.c
+@@ -682,6 +682,13 @@
+    /* TODO Move the entire teardown process to a separate thread so that the main thread
+     * cannot get blocked by the vkDeviceWaitIdle upon device destruction.
+     */
++
++   /* Pocketop: the monitor walks ctx->rings under ring_mutex, so it has to stop before
++    * the rings are freed and the mutex is destroyed. Bionic aborts on a destroyed mutex.
++    */
++   if (ctx->ring_monitor.started)
++      vkr_context_ring_monitor_fini(ctx);
++
+    list_for_each_entry_safe (struct vkr_ring, ring, &ctx->rings, head) {
+       vkr_ring_stop(ring);
+       vkr_ring_destroy(ring);
+@@ -690,9 +697,6 @@
+ 
+    vkr_context_wait_ring_fini(ctx);
+ 
+-   if (ctx->ring_monitor.started)
+-      vkr_context_ring_monitor_fini(ctx);
+-
+    if (ctx->instance) {
+       vkr_log("destroying context %d (%s) with a valid instance", ctx->ctx_id,
+               vkr_context_get_name(ctx));

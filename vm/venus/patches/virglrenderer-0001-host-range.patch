@@ -1,0 +1,387 @@
+diff --git a/src/venus/vkr_context.c b/src/venus/vkr_context.c
+index 6eb2e6e..0d837e6 100644
+--- a/src/venus/vkr_context.c
++++ b/src/venus/vkr_context.c
+@@ -1,6 +1,8 @@
+ /*
+  * Copyright 2020 Google LLC
+  * SPDX-License-Identifier: MIT
++ *
++ * Pocketop 이 고친 파일
+  */
+ 
+ #include "vkr_context.h"
+@@ -190,7 +192,9 @@ static inline void
+ vkr_context_free_resource(struct hash_entry *entry)
+ {
+    struct vkr_resource *res = entry->data;
+-   if (res->ahb)
++   if (res->range)
++      res->range->unref(res->range);
++   else if (res->ahb)
+       vkr_ahb_release(res->ahb);
+    else if (res->fd_valid)
+       close(res->u.fd);
+@@ -240,6 +244,7 @@ vkr_context_import_resource_internal(struct vkr_context *ctx,
+ 
+    res->res_id = res_id;
+    res->fd_type = fd_type;
++   res->range = NULL;
+    res->size = blob_size;
+ 
+    /* fd and mmap_ptr cannot be valid at the same time, but allowed to be -1 and NULL */
+@@ -261,6 +266,23 @@ vkr_context_import_resource_internal(struct vkr_context *ctx,
+    return true;
+ }
+ 
++bool
++vkr_context_import_host_range(struct vkr_context *ctx,
++                              uint32_t res_id,
++                              struct vkr_host_range *range)
++{
++   if (vkr_context_get_resource(ctx, res_id))
++      return false;
++
++   if (!vkr_context_import_resource_internal(ctx, res_id, range->size,
++                                             VIRGL_RESOURCE_FD_SHM, -1, range->ptr, NULL))
++      return false;
++
++   range->ref(range);
++   vkr_context_get_resource(ctx, res_id)->range = range;
++   return true;
++}
++
+ static bool
+ vkr_context_import_resource_from_shm(struct vkr_context *ctx,
+                                      uint32_t res_id,
+diff --git a/src/venus/vkr_context.h b/src/venus/vkr_context.h
+index 092c987..75fdf06 100644
+--- a/src/venus/vkr_context.h
++++ b/src/venus/vkr_context.h
+@@ -1,6 +1,8 @@
+ /*
+  * Copyright 2020 Google LLC
+  * SPDX-License-Identifier: MIT
++ *
++ * Pocketop 이 고친 파일
+  */
+ 
+ #ifndef VKR_CONTEXT_H
+@@ -14,6 +16,7 @@
+ #include "virgl_resource.h"
+ 
+ #include "vkr_cs.h"
++#include "vkr_host_range.h"
+ 
+ /*
+  * When vkr_context_create_resource or vkr_context_import_resource is called, a
+@@ -39,6 +42,9 @@ struct vkr_resource {
+    /* Non-NULL AHB: fd_type is INVALID, fd_valid is false and data is NULL */
+    struct AHardwareBuffer *ahb;
+ 
++   /* 부르는 쪽 메모리의 조각이면 NULL 이 아니다: fd_valid 는 false, u.data 는 range->ptr */
++   struct vkr_host_range *range;
++
+    size_t size;
+ };
+ 
+@@ -128,6 +134,12 @@ vkr_context_create(uint32_t ctx_id,
+ void
+ vkr_context_destroy(struct vkr_context *ctx);
+ 
++/* 부르는 쪽 메모리의 조각을 자원으로 들인다. 성공하면 참조 하나를 더 쥔다. */
++bool
++vkr_context_import_host_range(struct vkr_context *ctx,
++                              uint32_t res_id,
++                              struct vkr_host_range *range);
++
+ bool
+ vkr_context_ring_monitor_init(struct vkr_context *ctx, uint32_t report_period_us);
+ 
+diff --git a/src/venus/vkr_cs.c b/src/venus/vkr_cs.c
+index ef3d16e..d99d2d6 100644
+--- a/src/venus/vkr_cs.c
++++ b/src/venus/vkr_cs.c
+@@ -1,6 +1,8 @@
+ /*
+  * Copyright 2021 Google LLC
+  * SPDX-License-Identifier: MIT
++ *
++ * Pocketop 이 고친 파일
+  */
+ 
+ #include "vkr_cs.h"
+@@ -67,6 +69,7 @@ vkr_cs_decoder_fini(struct vkr_cs_decoder *dec)
+       free(pool->buffers[i]);
+    if (pool->buffers)
+       free(pool->buffers);
++   free(dec->stream_copy);
+ 
+    mtx_destroy(&dec->resource_mutex);
+ }
+@@ -86,8 +89,19 @@ vkr_cs_decoder_set_resource_stream(struct vkr_cs_decoder *dec,
+       return false;
+    }
+ 
++   if (size > dec->stream_copy_size) {
++      uint8_t *copy = realloc(dec->stream_copy, size);
++      if (!copy) {
++         mtx_unlock(&dec->resource_mutex);
++         return false;
++      }
++      dec->stream_copy = copy;
++      dec->stream_copy_size = size;
++   }
++   memcpy(dec->stream_copy, res->u.data + offset, size);
++
+    dec->resource = res;
+-   dec->cur = res->u.data + offset;
++   dec->cur = dec->stream_copy;
+    dec->end = dec->cur + size;
+    mtx_unlock(&dec->resource_mutex);
+    return true;
+diff --git a/src/venus/vkr_cs.h b/src/venus/vkr_cs.h
+index 5e7d4b1..9b7b915 100644
+--- a/src/venus/vkr_cs.h
++++ b/src/venus/vkr_cs.h
+@@ -1,6 +1,8 @@
+ /*
+  * Copyright 2021 Google LLC
+  * SPDX-License-Identifier: MIT
++ *
++ * Pocketop 이 고친 파일
+  */
+ 
+ #ifndef VKR_CS_H
+@@ -80,6 +82,10 @@ struct vkr_cs_decoder {
+ 
+    const uint8_t *cur;
+    const uint8_t *end;
++
++   /* 게스트와 나눠 가진 메모리의 명령은 여기에 베낀 뒤 읽는다. 읽는 동안 바뀌면 검사가 헛일이 된다. */
++   uint8_t *stream_copy;
++   size_t stream_copy_size;
+ };
+ 
+ static inline int
+diff --git a/src/venus/vkr_device_memory.c b/src/venus/vkr_device_memory.c
+index 162255e..3bec209 100644
+--- a/src/venus/vkr_device_memory.c
++++ b/src/venus/vkr_device_memory.c
+@@ -1,6 +1,8 @@
+ /*
+  * Copyright 2020 Google LLC
+  * SPDX-License-Identifier: MIT
++ *
++ * Pocketop 이 고친 파일
+  */
+ 
+ #include "vkr_device_memory.h"
+@@ -30,6 +32,7 @@ struct vkr_blob_mem_info {
+ 
+    VkImportMemoryHostPointerInfoEXT host_ptr;
+    struct vkr_shm *shm;
++   struct vkr_host_range *range;
+ 
+    VkImportAndroidHardwareBufferInfoANDROID ahb;
+ 
+@@ -448,6 +451,71 @@ vkr_fix_alloc_info_with_host_ptr_import(struct vkr_device *dev,
+    return VK_SUCCESS;
+ }
+ 
++/* 부르는 쪽 메모리의 조각을 새로 만들지 않고 그 자리 그대로 들인다. */
++static bool
++vkr_fix_import_info_with_host_range(struct vkr_device *dev,
++                                    VkMemoryAllocateInfo *alloc_info,
++                                    void *prev_of_res_info,
++                                    struct vkr_host_range *range,
++                                    struct vkr_blob_mem_info *local_info)
++{
++   const struct vkr_physical_device *physical_dev = dev->physical_device;
++   if (!physical_dev->EXT_external_memory_host)
++      return false;
++
++   const VkDeviceSize alignment =
++      physical_dev->host_ptr_props.minImportedHostPointerAlignment;
++   if (((uintptr_t)range->ptr | range->size) & (alignment - 1)) {
++      vkr_log("host range import: ptr or size is not aligned to %" PRIu64,
++              (uint64_t)alignment);
++      return false;
++   }
++   if (alloc_info->allocationSize > range->size)
++      return false;
++
++   VkMemoryHostPointerPropertiesEXT host_props = {
++      .sType = VK_STRUCTURE_TYPE_MEMORY_HOST_POINTER_PROPERTIES_EXT,
++   };
++   if (dev->GetMemoryHostPointerPropertiesEXT(
++          dev->base.handle.device, VK_EXTERNAL_MEMORY_HANDLE_TYPE_HOST_ALLOCATION_BIT_EXT,
++          range->ptr, &host_props) != VK_SUCCESS ||
++       !host_props.memoryTypeBits)
++      return false;
++   vkr_physical_device_mem_type_spoof(physical_dev, &host_props.memoryTypeBits);
++
++   /* 게스트가 고른 종류를 드라이버가 못 받으면, 게스트가 믿는 성질(COHERENT)을 먼저 지킨다 */
++   const VkMemoryType *types = physical_dev->memory_properties.memoryTypes;
++   const uint32_t wanted = alloc_info->memoryTypeIndex;
++   const uint32_t chosen =
++      vkr_select_mem_type_index(physical_dev, host_props.memoryTypeBits, wanted,
++                                VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT |
++                                   VK_MEMORY_PROPERTY_HOST_COHERENT_BIT);
++   if (types[wanted].propertyFlags & ~types[chosen].propertyFlags &
++       VK_MEMORY_PROPERTY_HOST_COHERENT_BIT)
++      vkr_log("host range import: type %u is coherent but %u is not (bits 0x%x)", wanted,
++              chosen, host_props.memoryTypeBits);
++   static atomic_uint logged;
++   if (chosen != wanted && !(atomic_fetch_or(&logged, 1u << wanted) & (1u << wanted)))
++      vkr_log("host range import: type %u is imported as %u (bits 0x%x)", wanted, chosen,
++              host_props.memoryTypeBits);
++   alloc_info->memoryTypeIndex = chosen;
++
++   const VkImportMemoryResourceInfoMESA *res_info = vkr_pnext_get_next(prev_of_res_info);
++   local_info->host_ptr = (VkImportMemoryHostPointerInfoEXT){
++      .sType = VK_STRUCTURE_TYPE_IMPORT_MEMORY_HOST_POINTER_INFO_EXT,
++      .pNext = res_info->pNext,
++      .handleType = VK_EXTERNAL_MEMORY_HANDLE_TYPE_HOST_ALLOCATION_BIT_EXT,
++      .pHostPointer = range->ptr,
++   };
++   vkr_pnext_set_next(prev_of_res_info, &local_info->host_ptr);
++   alloc_info->allocationSize = range->size;
++   vkr_sanitize_forced_import_info(alloc_info);
++
++   range->ref(range);
++   local_info->range = range;
++   return true;
++}
++
+ static bool
+ vkr_fix_import_info(struct vkr_context *ctx,
+                     struct vkr_device *dev,
+@@ -464,6 +532,10 @@ vkr_fix_import_info(struct vkr_context *ctx,
+       return false;
+    }
+ 
++   if (res->range)
++      return vkr_fix_import_info_with_host_range(dev, alloc_info, prev_of_res_info,
++                                                 res->range, local_info);
++
+    if (!res->fd_valid && !res->ahb)
+       return false;
+ 
+@@ -717,6 +789,8 @@ vkr_dispatch_vkAllocateMemory(struct vn_dispatch_context *dispatch,
+       if (blob_info.udmabuf_fd >= 0)
+          close(blob_info.udmabuf_fd);
+       vkr_shm_destroy(blob_info.shm);
++      if (blob_info.range)
++         blob_info.range->unref(blob_info.range);
+       if (blob_info.ahb.buffer)
+          vkr_ahb_release(blob_info.ahb.buffer);
+       return;
+@@ -729,6 +803,7 @@ vkr_dispatch_vkAllocateMemory(struct vn_dispatch_context *dispatch,
+    mem->udmabuf_fd = blob_info.udmabuf_fd;
+    mem->gbm_bo = blob_info.gbm_bo;
+    mem->shm = blob_info.shm;
++   mem->range = blob_info.range;
+    mem->ahb = blob_info.ahb.buffer;
+    mem->allocation_size = alloc_info->allocationSize;
+    mem->memory_type_index = alloc_info->memoryTypeIndex;
+@@ -794,13 +869,32 @@ vkr_dispatch_vkGetMemoryResourcePropertiesMESA(
+       return;
+    }
+ 
+-   if (!res->fd_valid && !res->ahb) {
++   if (!res->fd_valid && !res->ahb && !res->range) {
+       args->ret = VK_ERROR_INVALID_EXTERNAL_HANDLE;
+       return;
+    }
+ 
+    vn_replace_vkGetMemoryResourcePropertiesMESA_args_handle(args);
+ 
++   if (res->range) {
++      if (!dev->physical_device->EXT_external_memory_host) {
++         args->ret = VK_ERROR_INVALID_EXTERNAL_HANDLE;
++         return;
++      }
++
++      VkMemoryHostPointerPropertiesEXT range_props = {
++         .sType = VK_STRUCTURE_TYPE_MEMORY_HOST_POINTER_PROPERTIES_EXT,
++      };
++      args->ret = dev->GetMemoryHostPointerPropertiesEXT(
++         args->device, VK_EXTERNAL_MEMORY_HANDLE_TYPE_HOST_ALLOCATION_BIT_EXT,
++         res->range->ptr, &range_props);
++      if (args->ret != VK_SUCCESS)
++         return;
++
++      args->pMemoryResourceProperties->memoryTypeBits = range_props.memoryTypeBits;
++      goto out;
++   }
++
+    switch (res->fd_type) {
+    case VIRGL_RESOURCE_FD_DMABUF: {
+       VkMemoryFdPropertiesKHR mem_fd_props = {
+@@ -863,6 +957,7 @@ vkr_dispatch_vkGetMemoryResourcePropertiesMESA(
+       return;
+    }
+ 
++out:
+    vkr_physical_device_mem_type_spoof(dev->physical_device,
+                                       &args->pMemoryResourceProperties->memoryTypeBits);
+ 
+@@ -899,6 +994,8 @@ vkr_device_memory_release(struct vkr_device_memory *mem)
+    if (mem->ahb)
+       vkr_ahb_release(mem->ahb);
+    vkr_shm_destroy(mem->shm);
++   if (mem->range)
++      mem->range->unref(mem->range);
+    if (mem->gbm_bo)
+       vkr_gbm_bo_destroy(mem->gbm_bo);
+    if (mem->udmabuf_fd >= 0)
+diff --git a/src/venus/vkr_device_memory.h b/src/venus/vkr_device_memory.h
+index f791a19..f913ef9 100644
+--- a/src/venus/vkr_device_memory.h
++++ b/src/venus/vkr_device_memory.h
+@@ -1,6 +1,8 @@
+ /*
+  * Copyright 2020 Google LLC
+  * SPDX-License-Identifier: MIT
++ *
++ * Pocketop 이 고친 파일
+  */
+ 
+ #ifndef VKR_DEVICE_MEMORY_H
+@@ -30,6 +32,9 @@ struct vkr_device_memory {
+    /* shm imported as host memory when the host cannot export an fd */
+    struct vkr_shm *shm;
+ 
++   /* 부르는 쪽 메모리의 조각을 들인 것 */
++   struct vkr_host_range *range;
++
+    /* Android AHB backing unmappable WSI shared memory */
+    struct AHardwareBuffer *ahb;
+ 
+diff --git a/src/venus/vkr_host_range.h b/src/venus/vkr_host_range.h
+new file mode 100644
+index 0000000..48d01b0
+--- /dev/null
++++ b/src/venus/vkr_host_range.h
+@@ -0,0 +1,20 @@
++/*
++ * Pocketop 이 더한 파일 (virglrenderer 의 일부, SPDX-License-Identifier: MIT)
++ *
++ * 부르는 쪽이 가진 메모리의 한 조각. 자원과 VkDeviceMemory 가 저마다 참조를 쥔다.
++ * 마지막 참조가 풀려야 게스트가 그 자리를 다시 쓸 수 있다.
++ */
++
++#ifndef VKR_HOST_RANGE_H
++#define VKR_HOST_RANGE_H
++
++#include <stddef.h>
++
++struct vkr_host_range {
++   void *ptr;
++   size_t size;
++   void (*ref)(struct vkr_host_range *range);
++   void (*unref)(struct vkr_host_range *range);
++};
++
++#endif /* VKR_HOST_RANGE_H */

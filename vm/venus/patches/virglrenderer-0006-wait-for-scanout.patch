@@ -1,0 +1,482 @@
+--- a/src/venus/vkr_command_buffer.c
++++ b/src/venus/vkr_command_buffer.c
+@@ -1,11 +1,15 @@
+ /*
+  * Copyright 2020 Google LLC
+  * SPDX-License-Identifier: MIT
++ *
++ * Pocketop 이 고친 파일
+  */
+ 
+ #include "vkr_command_buffer.h"
+ 
+ #include "vkr_command_buffer_gen.h"
++#include "vkr_image.h"
++#include "vkr_render_pass.h"
+ 
+ #ifdef __clang__
+ #pragma clang diagnostic ignored "-Wgnu-zero-variadic-macro-arguments"
+@@ -21,6 +25,65 @@
+       _vk->cmd_name(args->commandBuffer, ##__VA_ARGS__);                                 \
+    } while (0)
+ 
++/* ---- 화면이 읽는 버퍼에 쓰는 명령 찾기 ----
++ *
++ * 그림에 쓰려면 붙이거나(render pass, dynamic rendering), 옮겨 담는 자리로 주거나, 쓰는 쪽으로 배리어를 쳐야 한다.
++ * 셰이더가 쓰는 그림은 디스크립터를 보지 않고 배리어로 안다. 이름을 드라이버의 것으로 바꾸기 전에 부른다.
++ */
++static inline void
++vkr_cmd_writes(VkCommandBuffer cmd, uint32_t scanouts)
++{
++   vkr_command_buffer_from_handle(cmd)->scanouts |= scanouts;
++}
++
++static inline uint32_t
++vkr_image_scanout(VkImage handle)
++{
++   const struct vkr_image *image = vkr_image_from_handle(handle);
++   return image ? image->scanout : 0;
++}
++
++static inline uint32_t
++vkr_view_scanout(VkImageView handle)
++{
++   const struct vkr_image_view *view = vkr_image_view_from_handle(handle);
++   return view ? view->scanout : 0;
++}
++
++/* 다른 큐로 넘기는 배리어(그리기를 마친 뒤의 것)는 쓰기가 아니다 */
++static uint32_t
++vkr_barrier_scanout(VkImage image,
++                    VkAccessFlags2 access,
++                    VkImageLayout old_layout,
++                    uint32_t dst_queue_family)
++{
++   static const VkAccessFlags2 writes =
++      VK_ACCESS_2_SHADER_WRITE_BIT | VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT |
++      VK_ACCESS_2_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT | VK_ACCESS_2_TRANSFER_WRITE_BIT |
++      VK_ACCESS_2_HOST_WRITE_BIT | VK_ACCESS_2_MEMORY_WRITE_BIT |
++      VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT;
++
++   if (dst_queue_family == VK_QUEUE_FAMILY_FOREIGN_EXT ||
++       dst_queue_family == VK_QUEUE_FAMILY_EXTERNAL)
++      return 0;
++   if (!(access & writes) && old_layout != VK_IMAGE_LAYOUT_UNDEFINED)
++      return 0;
++   return vkr_image_scanout(image);
++}
++
++static uint32_t
++vkr_render_pass_scanouts(const VkRenderPassBeginInfo *info)
++{
++   const struct vkr_framebuffer *fb = vkr_framebuffer_from_handle(info->framebuffer);
++   const VkRenderPassAttachmentBeginInfo *imageless =
++      vkr_find_struct(info->pNext, VK_STRUCTURE_TYPE_RENDER_PASS_ATTACHMENT_BEGIN_INFO);
++   uint32_t scanouts = fb ? fb->scanouts : 0;
++
++   for (uint32_t i = 0; imageless && i < imageless->attachmentCount; i++)
++      scanouts |= vkr_view_scanout(imageless->pAttachments[i]);
++   return scanouts;
++}
++
+ static void
+ vkr_dispatch_vkCreateCommandPool(struct vn_dispatch_context *dispatch,
+                                  struct vn_command_vkCreateCommandPool *args)
+@@ -125,6 +188,7 @@
+    struct vkr_command_buffer *cmd = vkr_command_buffer_from_handle(args->commandBuffer);
+    struct vn_device_proc_table *vk = &cmd->device->proc_table;
+ 
++   cmd->scanouts = 0;
+    vn_replace_vkBeginCommandBuffer_args_handle(args);
+    args->ret = vk->BeginCommandBuffer(args->commandBuffer, args->pBeginInfo);
+ }
+@@ -304,6 +368,7 @@
+ vkr_dispatch_vkCmdCopyImage(UNUSED struct vn_dispatch_context *dispatch,
+                             struct vn_command_vkCmdCopyImage *args)
+ {
++   vkr_cmd_writes(args->commandBuffer, vkr_image_scanout(args->dstImage));
+    VKR_CMD_CALL(CmdCopyImage, args, args->srcImage, args->srcImageLayout, args->dstImage,
+                 args->dstImageLayout, args->regionCount, args->pRegions);
+ }
+@@ -312,6 +377,7 @@
+ vkr_dispatch_vkCmdCopyImage2(UNUSED struct vn_dispatch_context *dispatch,
+                              struct vn_command_vkCmdCopyImage2 *args)
+ {
++   vkr_cmd_writes(args->commandBuffer, vkr_image_scanout(args->pCopyImageInfo->dstImage));
+    VKR_CMD_CALL(CmdCopyImage2, args, args->pCopyImageInfo);
+ }
+ 
+@@ -319,6 +385,7 @@
+ vkr_dispatch_vkCmdBlitImage(UNUSED struct vn_dispatch_context *dispatch,
+                             struct vn_command_vkCmdBlitImage *args)
+ {
++   vkr_cmd_writes(args->commandBuffer, vkr_image_scanout(args->dstImage));
+    VKR_CMD_CALL(CmdBlitImage, args, args->srcImage, args->srcImageLayout, args->dstImage,
+                 args->dstImageLayout, args->regionCount, args->pRegions, args->filter);
+ }
+@@ -327,6 +394,7 @@
+ vkr_dispatch_vkCmdBlitImage2(UNUSED struct vn_dispatch_context *dispatch,
+                              struct vn_command_vkCmdBlitImage2 *args)
+ {
++   vkr_cmd_writes(args->commandBuffer, vkr_image_scanout(args->pBlitImageInfo->dstImage));
+    VKR_CMD_CALL(CmdBlitImage2, args, args->pBlitImageInfo);
+ }
+ 
+@@ -334,6 +402,7 @@
+ vkr_dispatch_vkCmdCopyBufferToImage(UNUSED struct vn_dispatch_context *dispatch,
+                                     struct vn_command_vkCmdCopyBufferToImage *args)
+ {
++   vkr_cmd_writes(args->commandBuffer, vkr_image_scanout(args->dstImage));
+    VKR_CMD_CALL(CmdCopyBufferToImage, args, args->srcBuffer, args->dstImage,
+                 args->dstImageLayout, args->regionCount, args->pRegions);
+ }
+@@ -342,6 +411,7 @@
+ vkr_dispatch_vkCmdCopyBufferToImage2(UNUSED struct vn_dispatch_context *dispatch,
+                                      struct vn_command_vkCmdCopyBufferToImage2 *args)
+ {
++   vkr_cmd_writes(args->commandBuffer, vkr_image_scanout(args->pCopyBufferToImageInfo->dstImage));
+    VKR_CMD_CALL(CmdCopyBufferToImage2, args, args->pCopyBufferToImageInfo);
+ }
+ 
+@@ -380,6 +450,7 @@
+ vkr_dispatch_vkCmdClearColorImage(UNUSED struct vn_dispatch_context *dispatch,
+                                   struct vn_command_vkCmdClearColorImage *args)
+ {
++   vkr_cmd_writes(args->commandBuffer, vkr_image_scanout(args->image));
+    VKR_CMD_CALL(CmdClearColorImage, args, args->image, args->imageLayout, args->pColor,
+                 args->rangeCount, args->pRanges);
+ }
+@@ -405,6 +476,7 @@
+ vkr_dispatch_vkCmdResolveImage(UNUSED struct vn_dispatch_context *dispatch,
+                                struct vn_command_vkCmdResolveImage *args)
+ {
++   vkr_cmd_writes(args->commandBuffer, vkr_image_scanout(args->dstImage));
+    VKR_CMD_CALL(CmdResolveImage, args, args->srcImage, args->srcImageLayout,
+                 args->dstImage, args->dstImageLayout, args->regionCount, args->pRegions);
+ }
+@@ -413,6 +485,7 @@
+ vkr_dispatch_vkCmdResolveImage2(UNUSED struct vn_dispatch_context *dispatch,
+                                 struct vn_command_vkCmdResolveImage2 *args)
+ {
++   vkr_cmd_writes(args->commandBuffer, vkr_image_scanout(args->pResolveImageInfo->dstImage));
+    VKR_CMD_CALL(CmdResolveImage2, args, args->pResolveImageInfo);
+ }
+ 
+@@ -444,6 +517,12 @@
+ vkr_dispatch_vkCmdPipelineBarrier(UNUSED struct vn_dispatch_context *dispatch,
+                                   struct vn_command_vkCmdPipelineBarrier *args)
+ {
++   for (uint32_t i = 0; i < args->imageMemoryBarrierCount; i++) {
++      const VkImageMemoryBarrier *b = &args->pImageMemoryBarriers[i];
++      vkr_cmd_writes(args->commandBuffer,
++                     vkr_barrier_scanout(b->image, b->dstAccessMask, b->oldLayout,
++                                         b->dstQueueFamilyIndex));
++   }
+    VKR_CMD_CALL(CmdPipelineBarrier, args, args->srcStageMask, args->dstStageMask,
+                 args->dependencyFlags, args->memoryBarrierCount, args->pMemoryBarriers,
+                 args->bufferMemoryBarrierCount, args->pBufferMemoryBarriers,
+@@ -501,6 +580,7 @@
+ vkr_dispatch_vkCmdBeginRenderPass(UNUSED struct vn_dispatch_context *dispatch,
+                                   struct vn_command_vkCmdBeginRenderPass *args)
+ {
++   vkr_cmd_writes(args->commandBuffer, vkr_render_pass_scanouts(args->pRenderPassBegin));
+    VKR_CMD_CALL(CmdBeginRenderPass, args, args->pRenderPassBegin, args->contents);
+ }
+ 
+@@ -522,6 +602,9 @@
+ vkr_dispatch_vkCmdExecuteCommands(UNUSED struct vn_dispatch_context *dispatch,
+                                   struct vn_command_vkCmdExecuteCommands *args)
+ {
++   for (uint32_t i = 0; i < args->commandBufferCount; i++)
++      vkr_cmd_writes(args->commandBuffer,
++                     vkr_command_buffer_from_handle(args->pCommandBuffers[i])->scanouts);
+    VKR_CMD_CALL(CmdExecuteCommands, args, args->commandBufferCount,
+                 args->pCommandBuffers);
+ }
+@@ -546,6 +629,7 @@
+ vkr_dispatch_vkCmdBeginRenderPass2(UNUSED struct vn_dispatch_context *dispatch,
+                                    struct vn_command_vkCmdBeginRenderPass2 *args)
+ {
++   vkr_cmd_writes(args->commandBuffer, vkr_render_pass_scanouts(args->pRenderPassBegin));
+    VKR_CMD_CALL(CmdBeginRenderPass2, args, args->pRenderPassBegin,
+                 args->pSubpassBeginInfo);
+ }
+@@ -797,6 +881,11 @@
+ vkr_dispatch_vkCmdBeginRendering(UNUSED struct vn_dispatch_context *ctx,
+                                  struct vn_command_vkCmdBeginRendering *args)
+ {
++   for (uint32_t i = 0; i < args->pRenderingInfo->colorAttachmentCount; i++) {
++      const VkRenderingAttachmentInfo *a = &args->pRenderingInfo->pColorAttachments[i];
++      vkr_cmd_writes(args->commandBuffer,
++                     vkr_view_scanout(a->imageView) | vkr_view_scanout(a->resolveImageView));
++   }
+    VKR_CMD_CALL(CmdBeginRendering, args, args->pRenderingInfo);
+ }
+ 
+@@ -811,6 +900,12 @@
+ vkr_dispatch_vkCmdPipelineBarrier2(UNUSED struct vn_dispatch_context *ctx,
+                                    struct vn_command_vkCmdPipelineBarrier2 *args)
+ {
++   for (uint32_t i = 0; i < args->pDependencyInfo->imageMemoryBarrierCount; i++) {
++      const VkImageMemoryBarrier2 *b = &args->pDependencyInfo->pImageMemoryBarriers[i];
++      vkr_cmd_writes(args->commandBuffer,
++                     vkr_barrier_scanout(b->image, b->dstAccessMask, b->oldLayout,
++                                         b->dstQueueFamilyIndex));
++   }
+    VKR_CMD_CALL(CmdPipelineBarrier2, args, args->pDependencyInfo);
+ }
+ 
+--- a/src/venus/vkr_command_buffer.h
++++ b/src/venus/vkr_command_buffer.h
+@@ -1,6 +1,8 @@
+ /*
+  * Copyright 2020 Google LLC
+  * SPDX-License-Identifier: MIT
++ *
++ * Pocketop 이 고친 파일
+  */
+ 
+ #ifndef VKR_COMMAND_BUFFER_H
+@@ -21,6 +23,9 @@
+    struct vkr_object base;
+ 
+    struct vkr_device *device;
++
++   /* 이 명령들이 쓰는 화면 버퍼의 비트. 기록을 새로 시작하면 0 이 된다 */
++   uint32_t scanouts;
+ };
+ VKR_DEFINE_OBJECT_CAST(command_buffer, VK_OBJECT_TYPE_COMMAND_BUFFER, VkCommandBuffer)
+ 
+--- a/src/venus/vkr_host_range.h
++++ b/src/venus/vkr_host_range.h
+@@ -9,6 +9,7 @@
+ #define VKR_HOST_RANGE_H
+ 
+ #include <stddef.h>
++#include <stdint.h>
+ 
+ struct vkr_host_range {
+    void *ptr;
+@@ -17,8 +18,16 @@
+     * range 가 사는 동안 살아 있어야 한다.
+     */
+    int dmabuf_fd;
++   /* 화면이 읽는 버퍼면 그 버퍼의 비트 하나. 아니면 0 */
++   uint32_t scanout;
+    void (*ref)(struct vkr_host_range *range);
+    void (*unref)(struct vkr_host_range *range);
+ };
+ 
++/* 화면이 읽는 버퍼에 쓰는 제출을 큐에 걸기 전에 부른다: 다 읽을 때까지 돌아오지 않으면 된다. scanouts 는 그 제출이
++ * 쓰는 버퍼들의 비트. 링 스레드에서 불리고, 그동안 그 링의 뒤 명령도 기다린다. 컨텍스트를 만들기 전에 적는다.
++ */
++extern void (*vkr_wait_scanouts)(void *data, uint32_t scanouts);
++extern void *vkr_wait_scanouts_data;
++
+ #endif /* VKR_HOST_RANGE_H */
+--- a/src/venus/vkr_image.c
++++ b/src/venus/vkr_image.c
+@@ -1,10 +1,13 @@
+ /*
+  * Copyright 2020 Google LLC
+  * SPDX-License-Identifier: MIT
++ *
++ * Pocketop 이 고친 파일
+  */
+ 
+ #include "vkr_image.h"
+ 
++#include "vkr_device_memory.h"
+ #include "vkr_image_gen.h"
+ #include "vkr_physical_device.h"
+ 
+@@ -99,12 +102,22 @@
+ }
+ 
+ static void
++vkr_image_set_memory(VkImage image, VkDeviceMemory memory)
++{
++   const struct vkr_device_memory *mem = vkr_device_memory_from_handle(memory);
++
++   if (image && mem && mem->range)
++      vkr_image_from_handle(image)->scanout = mem->range->scanout;
++}
++
++static void
+ vkr_dispatch_vkBindImageMemory(UNUSED struct vn_dispatch_context *dispatch,
+                                struct vn_command_vkBindImageMemory *args)
+ {
+    struct vkr_device *dev = vkr_device_from_handle(args->device);
+    struct vn_device_proc_table *vk = &dev->proc_table;
+ 
++   vkr_image_set_memory(args->image, args->memory);
+    vn_replace_vkBindImageMemory_args_handle(args);
+    args->ret =
+       vk->BindImageMemory(args->device, args->image, args->memory, args->memoryOffset);
+@@ -117,6 +130,8 @@
+    struct vkr_device *dev = vkr_device_from_handle(args->device);
+    struct vn_device_proc_table *vk = &dev->proc_table;
+ 
++   for (uint32_t i = 0; i < args->bindInfoCount; i++)
++      vkr_image_set_memory(args->pBindInfos[i].image, args->pBindInfos[i].memory);
+    vn_replace_vkBindImageMemory2_args_handle(args);
+    args->ret = vk->BindImageMemory2(args->device, args->bindInfoCount, args->pBindInfos);
+ }
+@@ -176,7 +191,11 @@
+ vkr_dispatch_vkCreateImageView(struct vn_dispatch_context *dispatch,
+                                struct vn_command_vkCreateImageView *args)
+ {
+-   vkr_image_view_create_and_add(dispatch->data, args);
++   const struct vkr_image *image = vkr_image_from_handle(args->pCreateInfo->image);
++   const uint32_t scanout = image ? image->scanout : 0;
++   struct vkr_image_view *view = vkr_image_view_create_and_add(dispatch->data, args);
++   if (view)
++      view->scanout = scanout;
+ }
+ 
+ static void
+--- a/src/venus/vkr_image.h
++++ b/src/venus/vkr_image.h
+@@ -1,6 +1,8 @@
+ /*
+  * Copyright 2020 Google LLC
+  * SPDX-License-Identifier: MIT
++ *
++ * Pocketop 이 고친 파일
+  */
+ 
+ #ifndef VKR_IMAGE_H
+@@ -10,11 +12,16 @@
+ 
+ struct vkr_image {
+    struct vkr_object base;
++
++   /* 묶인 메모리의 vkr_host_range.scanout */
++   uint32_t scanout;
+ };
+ VKR_DEFINE_OBJECT_CAST(image, VK_OBJECT_TYPE_IMAGE, VkImage)
+ 
+ struct vkr_image_view {
+    struct vkr_object base;
++
++   uint32_t scanout;
+ };
+ VKR_DEFINE_OBJECT_CAST(image_view, VK_OBJECT_TYPE_IMAGE_VIEW, VkImageView)
+ 
+--- a/src/venus/vkr_queue.c
++++ b/src/venus/vkr_queue.c
+@@ -1,16 +1,22 @@
+ /*
+  * Copyright 2020 Google LLC
+  * SPDX-License-Identifier: MIT
++ *
++ * Pocketop 이 고친 파일
+  */
+ 
+ #include "vkr_queue.h"
+ 
+ #include "vn_protocol_renderer_queue.h"
+ 
++#include "vkr_command_buffer.h"
+ #include "vkr_context.h"
+ #include "vkr_physical_device.h"
+ #include "vkr_queue_gen.h"
+ 
++void (*vkr_wait_scanouts)(void *data, uint32_t scanouts);
++void *vkr_wait_scanouts_data;
++
+ static struct vkr_queue_sync *
+ vkr_device_alloc_queue_sync(struct vkr_device *dev,
+                             uint32_t fence_flags,
+@@ -367,6 +373,15 @@
+    struct vkr_queue *queue = vkr_queue_from_handle(args->queue);
+    struct vn_device_proc_table *vk = &queue->device->proc_table;
+ 
++   uint32_t scanouts = 0;
++   for (uint32_t i = 0; i < args->submitCount; i++) {
++      const VkSubmitInfo *s = &args->pSubmits[i];
++      for (uint32_t j = 0; j < s->commandBufferCount; j++)
++         scanouts |= vkr_command_buffer_from_handle(s->pCommandBuffers[j])->scanouts;
++   }
++   if (scanouts)
++      vkr_wait_scanouts(vkr_wait_scanouts_data, scanouts);
++
+    vn_replace_vkQueueSubmit_args_handle(args);
+ 
+    mtx_lock(&queue->vk_mutex);
+@@ -408,6 +423,16 @@
+    struct vkr_queue *queue = vkr_queue_from_handle(args->queue);
+    struct vn_device_proc_table *vk = &queue->device->proc_table;
+ 
++   uint32_t scanouts = 0;
++   for (uint32_t i = 0; i < args->submitCount; i++) {
++      const VkSubmitInfo2 *s = &args->pSubmits[i];
++      for (uint32_t j = 0; j < s->commandBufferInfoCount; j++)
++         scanouts |=
++            vkr_command_buffer_from_handle(s->pCommandBufferInfos[j].commandBuffer)->scanouts;
++   }
++   if (scanouts)
++      vkr_wait_scanouts(vkr_wait_scanouts_data, scanouts);
++
+    vn_replace_vkQueueSubmit2_args_handle(args);
+ 
+    mtx_lock(&queue->vk_mutex);
+--- a/src/venus/vkr_render_pass.c
++++ b/src/venus/vkr_render_pass.c
+@@ -1,10 +1,13 @@
+ /*
+  * Copyright 2020 Google LLC
+  * SPDX-License-Identifier: MIT
++ *
++ * Pocketop 이 고친 파일
+  */
+ 
+ #include "vkr_render_pass.h"
+ 
++#include "vkr_image.h"
+ #include "vkr_render_pass_gen.h"
+ 
+ static void
+@@ -75,7 +78,20 @@
+ vkr_dispatch_vkCreateFramebuffer(struct vn_dispatch_context *dispatch,
+                                  struct vn_command_vkCreateFramebuffer *args)
+ {
+-   vkr_framebuffer_create_and_add(dispatch->data, args);
++   const VkFramebufferCreateInfo *info = args->pCreateInfo;
++   uint32_t scanouts = 0;
++
++   if (!(info->flags & VK_FRAMEBUFFER_CREATE_IMAGELESS_BIT)) {
++      for (uint32_t i = 0; i < info->attachmentCount; i++) {
++         const struct vkr_image_view *view =
++            vkr_image_view_from_handle(info->pAttachments[i]);
++         scanouts |= view ? view->scanout : 0;
++      }
++   }
++
++   struct vkr_framebuffer *fb = vkr_framebuffer_create_and_add(dispatch->data, args);
++   if (fb)
++      fb->scanouts = scanouts;
+ }
+ 
+ static void
+--- a/src/venus/vkr_render_pass.h
++++ b/src/venus/vkr_render_pass.h
+@@ -1,6 +1,8 @@
+ /*
+  * Copyright 2020 Google LLC
+  * SPDX-License-Identifier: MIT
++ *
++ * Pocketop 이 고친 파일
+  */
+ 
+ #ifndef VKR_RENDER_PASS_H
+@@ -15,6 +17,9 @@
+ 
+ struct vkr_framebuffer {
+    struct vkr_object base;
++
++   /* 붙은 그림들의 vkr_image.scanout */
++   uint32_t scanouts;
+ };
+ VKR_DEFINE_OBJECT_CAST(framebuffer, VK_OBJECT_TYPE_FRAMEBUFFER, VkFramebuffer)
+ 

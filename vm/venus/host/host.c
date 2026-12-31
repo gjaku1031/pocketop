@@ -1,0 +1,661 @@
+/* SPDX-License-Identifier: MIT */
+/*
+ * 앱 안의 Venus 렌더러: 요청 링을 읽어 컨텍스트마다의 일꾼에게 나눈다.
+ *
+ * 스레드
+ *   배차 하나  링을 읽고 검사한다. 자원표와 컨텍스트표를 혼자 만진다.
+ *   일꾼 여럿  컨텍스트마다 하나 (ctx.c). virglrenderer 의 큐·링 스레드가 그 아래 더 있다.
+ *   화면 하나  화면을 준 때만 (display.c)
+ *
+ * 창은 믿지 않는다. 게스트가 쓴 값은 한 번 베껴 와서 검사하고, 앱이 쓰는 값은 되읽지 않는다.
+ * 형식과 순서: vm/venus/PROTOCOL.md
+ */
+#include <dirent.h>
+#include <errno.h>
+#include <fcntl.h>
+#include <poll.h>
+#include <stdarg.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/eventfd.h>
+#include <sys/socket.h>
+#include <time.h>
+#include <unistd.h>
+
+#include "host.h"
+#include "vkr_renderer.h"
+#include "vkr_ring.h"
+
+#define DEFAULT_SPIN_US 200
+#define HELLO_TIMEOUT_MS 5000
+
+/* 산출물에서 통로의 판을 읽는 글 (vm/kit.sh). 모듈의 modinfo 와 같은 꼴이다 */
+__attribute__((used)) static const char g_proto_version[] = "pocketop_venus_proto=" PV_VERSION_TEXT;
+
+static atomic_flag g_running = ATOMIC_FLAG_INIT;
+static struct pv_host *_Atomic g_log_host;
+
+void pv_log(struct pv_host *host, const char *fmt, ...)
+{
+	char line[512];
+	va_list ap;
+
+	va_start(ap, fmt);
+	vsnprintf(line, sizeof(line), fmt, ap);
+	va_end(ap);
+	line[strcspn(line, "\n")] = '\0';
+	if (host && host->config.log)
+		host->config.log(host->config.user, line);
+	else
+		fprintf(stderr, "pocketop-venus: %s\n", line);
+}
+
+uint64_t pv_now_ns(void)
+{
+	struct timespec ts;
+
+	clock_gettime(CLOCK_MONOTONIC, &ts);
+	return ts.tv_sec * 1000000000ull + ts.tv_nsec;
+}
+
+static void virgl_log(enum virgl_log_level_flags level, const char *message, void *user)
+{
+	(void)level;
+	(void)user;
+	pv_log(atomic_load(&g_log_host), "virgl: %s", message);
+}
+
+/* ---- 깨우기 ---- */
+
+void pv_notify_guest(struct pv_host *host, bool force)
+{
+	const uint8_t byte = 1;
+
+	__atomic_thread_fence(__ATOMIC_SEQ_CST);
+	if (!force) {
+		if (!__atomic_load_n(&host->ctrl->guest_waiting, __ATOMIC_RELAXED) ||
+		    !__atomic_exchange_n(&host->ctrl->guest_waiting, 0, __ATOMIC_SEQ_CST))
+			return;
+	}
+	/* 버퍼가 차 있으면 앞서 보낸 바이트가 깨운다 */
+	send(host->fd, &byte, 1, MSG_DONTWAIT | MSG_NOSIGNAL);
+	atomic_fetch_add(&host->wakes_sent, 1);
+}
+
+/* ---- 자원 ---- */
+
+void pv_res_ref(struct pv_res *res)
+{
+	atomic_fetch_add(&res->refs, 1);
+}
+
+/* 마지막 참조가 풀리면 게스트에게 자리를 돌려준다 */
+void pv_res_unref(struct pv_res *res)
+{
+	struct pv_host *host = res->host;
+	uint32_t *ring = (uint32_t *)(host->win + PV_OFF_FREED);
+
+	if (atomic_fetch_sub(&res->refs, 1) != 1)
+		return;
+	if (res->lent >= 0)
+		pv_display_take_back(host->display, res->lent);
+	pthread_mutex_lock(&host->freed_mutex);
+	__atomic_store_n(&ring[host->freed_tail++ % PV_RES_MAX], res->id, __ATOMIC_RELAXED);
+	__atomic_store_n(&host->ctrl->freed_tail, host->freed_tail, __ATOMIC_RELEASE);
+	pthread_mutex_unlock(&host->freed_mutex);
+	atomic_fetch_sub(&host->live_res, 1);
+	atomic_fetch_sub(&host->resource_bytes, res->range.size);
+	free(res);
+}
+
+static void range_ref(struct vkr_host_range *range)
+{
+	pv_res_ref((struct pv_res *)range);
+}
+
+static void range_unref(struct vkr_host_range *range)
+{
+	pv_res_unref((struct pv_res *)range);
+}
+
+static const char *create_resource(struct pv_host *host, const struct pv_req *req)
+{
+	const uint64_t offset = req->arg0, size = req->arg1;
+
+	if (!req->res_id || req->res_id >= PV_RES_MAX || host->res[req->res_id])
+		return "자원 번호가 틀림";
+	if (offset < PV_OFF_DATA || offset > host->config.window_size || !size ||
+	    size > host->config.window_size - offset || ((offset | size) & (host->align - 1)))
+		return "자원의 자리가 틀림";
+
+	struct pv_res *res = calloc(1, sizeof(*res));
+	if (!res)
+		return "메모리가 모자람";
+	res->range = (struct vkr_host_range){
+		.ptr = host->win + offset, .size = size, .dmabuf_fd = -1, .ref = range_ref, .unref = range_unref,
+	};
+	res->lent = -1;
+	if ((req->flags & PV_REQ_F_SCANOUT) && host->display)
+		res->lent = pv_display_lend(host->display, size, &res->range.dmabuf_fd);
+	if (res->lent >= 0)
+		res->range.scanout = 1u << res->lent;
+	res->host = host;
+	res->id = req->res_id;
+	atomic_init(&res->refs, 1);
+	host->res[req->res_id] = res;
+	atomic_fetch_add(&host->live_res, 1);
+	atomic_fetch_add(&host->resource_bytes, size);
+	return NULL;
+}
+
+/* ---- 요청 ---- */
+
+static const char *create_context(struct pv_host *host, const struct pv_req *req, const uint8_t *body)
+{
+	struct pv_ctx *old;
+
+	if (!req->ctx_id || req->ctx_id >= PV_CTX_MAX || req->arg0 != PV_CAPSET_VENUS)
+		return "컨텍스트 번호가 틀림";
+	old = atomic_load(&host->ctx[req->ctx_id]);
+	if (old) {
+		if (!old->closing || !atomic_load(&old->finished))
+			return "쓰고 있는 컨텍스트 번호";
+		pv_ctx_join(old);
+	}
+	return pv_ctx_start(host, req->ctx_id, (const char *)body, req->body_len) ?
+		       NULL : "스레드를 만들지 못함";
+}
+
+static const char *flip(struct pv_host *host, const struct pv_req *req, const uint8_t *body)
+{
+	struct pv_flip info;
+	struct pv_ctx *ctx = NULL;
+
+	if (!host->display)
+		return "화면이 없는데 그림을 냄";
+	if (!req->res_id || req->res_id >= PV_RES_MAX || !host->res[req->res_id])
+		return "없는 자원을 화면에 냄";
+	if (req->body_len != sizeof(info))
+		return "화면 요청의 크기가 틀림";
+	memcpy(&info, body, sizeof(info));
+	if (info.fence && info.fence_ctx && info.fence_ctx < PV_CTX_MAX)
+		ctx = atomic_load(&host->ctx[info.fence_ctx]);
+	return pv_display_flip(host->display, host->res[req->res_id], &info, req->arg0,
+			       ctx ? pv_ctx_fence_done_ns(ctx, info.fence) : 0);
+}
+
+/* 틀리면 까닭을 돌려준다. 그러면 소켓을 끊는다: 우리 게스트 모듈은 이런 것을 보내지 않는다. */
+static const char *handle_request(struct pv_host *host, const struct pv_req *req, const uint8_t *body)
+{
+	struct pv_ctx *ctx = NULL;
+	struct pv_job *job;
+
+	switch (req->type) {
+	case PV_REQ_CTX_CREATE:
+		return create_context(host, req, body);
+	case PV_REQ_RES_CREATE:
+		return create_resource(host, req);
+	case PV_REQ_RES_DESTROY:
+		if (!req->res_id || req->res_id >= PV_RES_MAX || !host->res[req->res_id])
+			return "없는 자원을 없앰";
+		if (host->display)
+			pv_display_forget(host->display, host->res[req->res_id]);
+		pv_res_unref(host->res[req->res_id]);
+		host->res[req->res_id] = NULL;
+		return NULL;
+	case PV_REQ_FLIP:
+		return flip(host, req, body);
+	}
+
+	if (req->ctx_id && req->ctx_id < PV_CTX_MAX)
+		ctx = atomic_load(&host->ctx[req->ctx_id]);
+	if (!ctx || ctx->closing)
+		return "없는 컨텍스트";
+
+	switch (req->type) {
+	case PV_REQ_CTX_DESTROY:
+		job = pv_job_new(PV_JOB_DESTROY, 0);
+		if (!job)
+			return "메모리가 모자람";
+		ctx->closing = true;
+		break;
+	case PV_REQ_RES_ATTACH:
+		if (!req->res_id || req->res_id >= PV_RES_MAX || !host->res[req->res_id])
+			return "없는 자원을 붙임";
+		job = pv_job_new(PV_JOB_ATTACH, 0);
+		if (!job)
+			return "메모리가 모자람";
+		job->res = host->res[req->res_id];
+		pv_res_ref(job->res);
+		break;
+	case PV_REQ_RES_DETACH:
+		job = pv_job_new(PV_JOB_DETACH, 0);
+		if (!job)
+			return "메모리가 모자람";
+		job->res_id = req->res_id;
+		break;
+	case PV_REQ_SUBMIT:
+		if (req->arg1 >= PV_CTX_RINGS)
+			return "타임라인 번호가 틀림";
+		job = pv_job_new(PV_JOB_SUBMIT, req->body_len);
+		if (!job)
+			return "메모리가 모자람";
+		memcpy(job->cmd, body, req->body_len);
+		job->has_fence = req->flags & PV_REQ_F_FENCE;
+		job->fence = req->arg0;
+		job->ring = (uint32_t)req->arg1;
+		job->read_ns = pv_now_ns();
+		atomic_fetch_add(&host->submits, 1);
+		break;
+	default:
+		return "모르는 요청";
+	}
+	pv_ctx_push(ctx, job);
+	return NULL;
+}
+
+static void ring_read(struct pv_host *host, uint32_t pos, void *dst, uint32_t len)
+{
+	const uint8_t *ring = host->win + PV_OFF_REQ;
+	const uint32_t at = pos % PV_REQ_SIZE;
+	const uint32_t first = len < PV_REQ_SIZE - at ? len : PV_REQ_SIZE - at;
+
+	memcpy(dst, ring + at, first);
+	memcpy((uint8_t *)dst + first, ring, len - first);
+}
+
+/* tail 까지 읽는다. tail 은 부르는 쪽이 한 번 읽어 온 값이다. */
+static const char *drain_ring(struct pv_host *host, uint32_t tail, uint8_t *body)
+{
+	if (tail - host->req_head > PV_REQ_SIZE)
+		return "요청 링의 위치가 틀림";
+
+	while (host->req_head != tail) {
+		const uint32_t avail = tail - host->req_head;
+		struct pv_req req;
+
+		if (avail < sizeof(req))
+			return "잘린 요청";
+		ring_read(host, host->req_head, &req, sizeof(req));
+		if (req.size < sizeof(req) || req.size > PV_REQ_MAX || req.size % 8 ||
+		    req.size > avail || req.body_len > req.size - sizeof(req))
+			return "요청의 크기가 틀림";
+		ring_read(host, host->req_head + sizeof(req), body, req.body_len);
+
+		host->req_head += req.size;
+		__atomic_store_n(&host->ctrl->req_head, host->req_head, __ATOMIC_RELEASE);
+		atomic_fetch_add(&host->requests, 1);
+		atomic_fetch_add(&host->copied_bytes, sizeof(req) + req.body_len);
+
+		const char *error = handle_request(host, &req, body);
+		if (error)
+			return error;
+	}
+	return NULL;
+}
+
+/* ---- 배차 ---- */
+
+static uint32_t load_tail(struct pv_host *host)
+{
+	return __atomic_load_n(&host->ctrl->req_tail, __ATOMIC_ACQUIRE);
+}
+
+/* 새 요청이 올 때까지 잔다. 끊겼으면 까닭을 돌려준다. */
+static const char *sleep_until_kicked(struct pv_host *host)
+{
+	struct pollfd fds[2] = {
+		{ .fd = host->fd, .events = POLLIN },
+		{ .fd = host->stop_fd, .events = POLLIN },
+	};
+	uint8_t buf[64];
+
+	__atomic_store_n(&host->ctrl->host_waiting, 1, __ATOMIC_RELAXED);
+	__atomic_thread_fence(__ATOMIC_SEQ_CST);
+	if (load_tail(host) != host->req_head) {
+		__atomic_store_n(&host->ctrl->host_waiting, 0, __ATOMIC_RELAXED);
+		return NULL;
+	}
+	atomic_fetch_add(&host->sleeps, 1);
+	if (poll(fds, 2, -1) < 0 && errno != EINTR)
+		return strerror(errno);
+	if (fds[0].revents) {
+		const ssize_t n = recv(host->fd, buf, sizeof(buf), MSG_DONTWAIT);
+
+		if (n == 0)
+			return "게스트가 끊김";
+		if (n < 0 && errno != EAGAIN && errno != EINTR)
+			return strerror(errno);
+		if (n > 0)
+			atomic_fetch_add(&host->wakes_received, (uint64_t)n);
+	}
+	return NULL;
+}
+
+static void close_contexts(struct pv_host *host)
+{
+	for (uint32_t i = 1; i < PV_CTX_MAX; i++) {
+		struct pv_ctx *ctx = atomic_load(&host->ctx[i]);
+
+		if (ctx && !ctx->closing) {
+			struct pv_job *job;
+
+			while (!(job = pv_job_new(PV_JOB_DESTROY, 0)))
+				usleep(1000);
+			ctx->closing = true;
+			pv_ctx_push(ctx, job);
+		}
+	}
+	for (uint32_t i = 1; i < PV_CTX_MAX; i++)
+		if (atomic_load(&host->ctx[i]))
+			pv_ctx_join(atomic_load(&host->ctx[i]));
+	for (uint32_t i = 1; i < PV_RES_MAX; i++) {
+		if (host->res[i])
+			pv_res_unref(host->res[i]);
+		host->res[i] = NULL;
+	}
+}
+
+static void *dispatch_thread(void *arg)
+{
+	struct pv_host *host = arg;
+	uint8_t *body = malloc(PV_REQ_MAX);
+	const char *reason = body ? NULL : "메모리가 모자람";
+	uint64_t last = pv_now_ns();
+
+	pthread_setname_np(pthread_self(), "pv-dispatch");
+	while (!reason && !atomic_load(&host->stopping)) {
+		const uint32_t tail = load_tail(host);
+
+		if (tail != host->req_head) {
+			reason = drain_ring(host, tail, body);
+			last = pv_now_ns();
+		} else if (pv_now_ns() - last < host->spin_ns) {
+#if defined(__aarch64__)
+			__asm__ volatile("yield");
+#endif
+		} else {
+			reason = sleep_until_kicked(host);
+			last = pv_now_ns();
+		}
+	}
+
+	if (reason)
+		pv_log(host, "렌더러를 멈춤: %s", reason);
+	shutdown(host->fd, SHUT_RDWR);
+	if (host->display)
+		pv_display_stop(host->display);
+	close_contexts(host);
+	if (atomic_load(&host->live_res))
+		pv_log(host, "자원 %u개를 놓지 못함", atomic_load(&host->live_res));
+	free(body);
+	if (reason && host->config.stopped)
+		host->config.stopped(host->config.user, reason);
+	return NULL;
+}
+
+/* ---- 시작과 끝 ---- */
+
+static bool wait_fd(int fd, short events)
+{
+	struct pollfd pfd = { .fd = fd, .events = events };
+	int ret;
+
+	do
+		ret = poll(&pfd, 1, HELLO_TIMEOUT_MS);
+	while (ret < 0 && errno == EINTR);
+	return ret > 0;
+}
+
+static bool transfer(int fd, void *buf, size_t len, bool out)
+{
+	uint8_t *at = buf;
+
+	while (len) {
+		ssize_t n;
+
+		if (!wait_fd(fd, out ? POLLOUT : POLLIN))
+			return false;
+		n = out ? send(fd, at, len, MSG_DONTWAIT | MSG_NOSIGNAL) : recv(fd, at, len, MSG_DONTWAIT);
+		if (n == 0 || (n < 0 && errno != EAGAIN && errno != EINTR))
+			return false;
+		if (n > 0) {
+			at += n;
+			len -= (size_t)n;
+		}
+	}
+	return true;
+}
+
+static bool say_hello(struct pv_host *host)
+{
+	uint8_t capset[PV_CAPSET_MAX];
+	const size_t capset_size = vkr_get_capset(NULL, 0);
+	struct pv_hello hello = {
+		.magic = PV_MAGIC,
+		.version = PV_VERSION,
+		.window_size = host->config.window_size,
+		.align = host->align,
+		.capset_size = (uint32_t)capset_size,
+	};
+	const struct pocketop_venus_display *display = host->config.display;
+	struct pv_hello_reply reply;
+
+	if (capset_size > sizeof(capset))
+		return false;
+	if (display) {
+		hello.width = display->width;
+		hello.height = display->height;
+		hello.refresh_mhz = display->refresh_mhz;
+		hello.flags = pv_display_direct(host->display) ? PV_HELLO_F_DIRECT : 0;
+	}
+	/* 메모리는 늘 게스트가 창에서 나누고 앱은 그 자리를 들인다 */
+	vkr_get_capset(capset, VIRGL_RENDERER_USE_GUEST_VRAM);
+	if (!transfer(host->fd, &hello, sizeof(hello), true) ||
+	    !transfer(host->fd, capset, capset_size, true) ||
+	    !transfer(host->fd, &reply, sizeof(reply), false)) {
+		pv_log(host, "게스트가 인사에 답하지 않음");
+		return false;
+	}
+	if (reply.magic != PV_MAGIC || reply.version != PV_VERSION || reply.error) {
+		pv_log(host, "게스트가 거절함: 판 %u, 오류 %u", reply.version, reply.error);
+		return false;
+	}
+	return true;
+}
+
+static bool init_renderer(void)
+{
+	static const struct vkr_renderer_callbacks callbacks = { .debug_logger = virgl_log };
+	static bool done;
+
+	/* 프로세스에 한 번. g_running 을 쥔 채로만 온다. */
+	if (!done)
+		done = vkr_renderer_init(VKR_RENDERER_THREAD_SYNC | VKR_RENDERER_ASYNC_FENCE_CB, &callbacks);
+	return done;
+}
+
+struct pocketop_venus *pocketop_venus_start(const struct pocketop_venus_config *config)
+{
+	struct pv_host *host;
+
+	if (atomic_flag_test_and_set(&g_running)) {
+		pv_log(NULL, "이미 도는 렌더러가 있음");
+		return NULL;
+	}
+	host = calloc(1, sizeof(*host));
+	if (!host)
+		goto err_running;
+	host->config = *config;
+	host->spin_ns = config->spin_us < 0 ? 0 : (config->spin_us ? config->spin_us : DEFAULT_SPIN_US) * 1000ull;
+	host->win = config->window;
+	host->ctrl = (struct pv_ctrl *)(host->win + PV_OFF_CTRL);
+	host->slots = (struct pv_ctx_slot *)(host->win + PV_OFF_CTX);
+	pthread_mutex_init(&host->freed_mutex, NULL);
+	pthread_mutex_init(&host->frame_mutex, NULL);
+	host->stop_fd = eventfd(0, EFD_CLOEXEC);
+	host->fd = fcntl(config->fd, F_DUPFD_CLOEXEC, 0);
+	atomic_store(&g_log_host, host);
+
+	if (host->fd < 0 || host->stop_fd < 0) {
+		pv_log(host, "fd 를 복제하지 못함: %s", strerror(errno));
+		goto err_host;
+	}
+	host->align = pv_probe_alignment(host);
+	if (!host->align || !init_renderer())
+		goto err_host;
+	vkr_ring_min_idle_timeout = config->ring_idle_us > 0 ? config->ring_idle_us * 1000ull : 0;
+	if ((uintptr_t)host->win % host->align || config->window_size <= PV_OFF_DATA ||
+	    config->window_size % host->align) {
+		pv_log(host, "창 %p, %zu 바이트가 정렬 %u 에 맞지 않음", config->window,
+		       config->window_size, host->align);
+		goto err_host;
+	}
+	if (config->display && !(host->display = pv_display_create(host)))
+		goto err_host;
+	vkr_wait_scanouts = pv_display_wait_writable;
+	vkr_wait_scanouts_data = host->display;
+	if (!say_hello(host) || (host->display && !pv_display_start(host->display)))
+		goto err_host;
+	host->config.display = NULL; /* 앱의 것은 이 함수가 돌아간 뒤 없어질 수 있다 */
+	if (pthread_create(&host->thread, NULL, dispatch_thread, host))
+		goto err_host;
+	pv_log(host, "게스트와 이어짐: 창 %zu MB", config->window_size >> 20);
+	return (struct pocketop_venus *)host;
+
+err_host:
+	if (host->display)
+		pv_display_destroy(host->display);
+	atomic_store(&g_log_host, NULL);
+	if (host->fd >= 0)
+		close(host->fd);
+	if (host->stop_fd >= 0)
+		close(host->stop_fd);
+	pthread_mutex_destroy(&host->freed_mutex);
+	pthread_mutex_destroy(&host->frame_mutex);
+	free(host);
+err_running:
+	atomic_flag_clear(&g_running);
+	return NULL;
+}
+
+void pocketop_venus_stop(struct pocketop_venus *venus)
+{
+	struct pv_host *host = (struct pv_host *)venus;
+	const uint64_t one = 1;
+
+	if (!host)
+		return;
+	atomic_store(&host->stopping, true);
+	if (write(host->stop_fd, &one, sizeof(one)) < 0)
+		pv_log(host, "멈춤 알림 실패: %s", strerror(errno));
+	pthread_join(host->thread, NULL);
+	if (host->display)
+		pv_display_destroy(host->display);
+	atomic_store(&g_log_host, NULL);
+	close(host->fd);
+	close(host->stop_fd);
+	pthread_mutex_destroy(&host->freed_mutex);
+	pthread_mutex_destroy(&host->frame_mutex);
+	free(host);
+	atomic_flag_clear(&g_running);
+}
+
+void pocketop_venus_get_stats(struct pocketop_venus *venus, struct pocketop_venus_stats *stats)
+{
+	struct pv_host *host = (struct pv_host *)venus;
+
+	*stats = (struct pocketop_venus_stats){
+		.requests = atomic_load(&host->requests),
+		.submits = atomic_load(&host->submits),
+		.copied_bytes = atomic_load(&host->copied_bytes),
+		.fences = atomic_load(&host->fences),
+		.sleeps = atomic_load(&host->sleeps),
+		.wakes_received = atomic_load(&host->wakes_received),
+		.wakes_sent = atomic_load(&host->wakes_sent),
+		.dead_contexts = atomic_load(&host->dead_contexts),
+		.contexts = atomic_load(&host->live_ctx),
+		.resources = atomic_load(&host->live_res),
+		.resource_bytes = atomic_load(&host->resource_bytes),
+	};
+}
+
+uint32_t pocketop_venus_take_frames(struct pocketop_venus *venus, struct pocketop_venus_frame *out,
+				    uint32_t max)
+{
+	struct pv_host *host = (struct pv_host *)venus;
+	uint32_t n = 0;
+
+	pthread_mutex_lock(&host->frame_mutex);
+	while (n < max && host->frame_head != host->frame_tail)
+		out[n++] = host->frames[host->frame_head++ % PV_FRAMES];
+	pthread_mutex_unlock(&host->frame_mutex);
+	return n;
+}
+
+/* ---- 화면 ---- */
+
+static struct pv_display *display_of(struct pocketop_venus *venus)
+{
+	return ((struct pv_host *)venus)->display;
+}
+
+void pocketop_venus_released(struct pocketop_venus *venus, uint32_t buffer, int release_fd)
+{
+	if (display_of(venus))
+		pv_display_released(display_of(venus), buffer, release_fd);
+	else if (release_fd >= 0)
+		close(release_fd);
+}
+
+void pocketop_venus_latched(struct pocketop_venus *venus, uint64_t frame, uint64_t time_ns)
+{
+	if (display_of(venus))
+		pv_display_latched(display_of(venus), frame, time_ns);
+}
+
+void pocketop_venus_vsync(struct pocketop_venus *venus, uint64_t time_ns, uint64_t period_ns)
+{
+	if (display_of(venus))
+		pv_display_vsync(display_of(venus), time_ns, period_ns);
+}
+
+uint32_t pocketop_venus_take_display_frames(struct pocketop_venus *venus, struct pocketop_venus_display_frame *out,
+					    uint32_t max)
+{
+	return display_of(venus) ? pv_display_take_frames(display_of(venus), out, max) : 0;
+}
+
+int pocketop_venus_read_buffer(struct pocketop_venus *venus, uint32_t buffer, void *rgba)
+{
+	return display_of(venus) && pv_display_read(display_of(venus), buffer, rgba) ? 0 : -1;
+}
+
+/* 우리 스레드와 virglrenderer 의 스레드는 이름으로 안다: 뒤의 것은 우리가 만들지 않는다 */
+uint32_t pocketop_venus_get_threads(struct pocketop_venus *venus, int32_t *tids, uint32_t max)
+{
+	DIR *dir = opendir("/proc/self/task");
+	struct dirent *entry;
+	uint32_t n = 0;
+
+	(void)venus;
+	while (dir && n < max && (entry = readdir(dir))) {
+		char path[64], name[32] = "";
+		FILE *f;
+
+		if (entry->d_name[0] == '.')
+			continue;
+		snprintf(path, sizeof(path), "/proc/self/task/%.16s/comm", entry->d_name);
+		f = fopen(path, "re");
+		if (!f)
+			continue;
+		if (fgets(name, sizeof(name), f) && (!strncmp(name, "pv-", 3) || !strncmp(name, "vkr-ring-", 9) ||
+						   !strncmp(name, "vkr-queue", 9)))
+			tids[n++] = atoi(entry->d_name);
+		fclose(f);
+	}
+	if (dir)
+		closedir(dir);
+	return n;
+}
