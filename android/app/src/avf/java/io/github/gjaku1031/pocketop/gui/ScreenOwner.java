@@ -110,8 +110,8 @@ final class ScreenOwner<S> implements Runnable {
     private boolean sessionDown;
     private VmClient.Ubuntu ubuntu = VmClient.Ubuntu.ABSENT;
     /**
-     * 세션을 켜라고 해야 한다. 켜라는 말이 됐다고 세션이 켜진 것은 아니다: 데스크탑이 아직 깔리지 않은 우분투도 됐다고 답하고 아무것도 켜지 않는다.
-     * 그래서 켜질 수 있게 될 때마다 다시 말한다. 이미 떠 있는 세션에는 아무 일도 없다
+     * 세션을 켜라고 해야 한다. 켜라는 말이 됐다고 세션이 켜진 것은 아니다: 데스크탑이 아직 깔리지 않은 우분투도 됐다고 답한다.
+     * 그래서 켜질 수 있게 될 때마다 다시 말한다. 떠 있거나 뜨는 중인 세션에는 아무 일도 없다
      */
     private boolean sessionDue;
     /** 이보다 먼저 세션을 켜 보지 않는다 */
