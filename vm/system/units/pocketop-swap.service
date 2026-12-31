@@ -1,0 +1,13 @@
+[Unit]
+Description=Pocketop: phone memory as swap
+DefaultDependencies=no
+# 앱이 창의 끝에 스왑 자리를 주었을 때만 (앱의 vm/VmSpec.java)
+ConditionKernelCommandLine=pocketop.swap
+After=systemd-udevd.service pocketop-relay.service
+Before=shutdown.target
+Conflicts=shutdown.target
+[Service]
+# 붙기를 기다리느라 부팅을 세우지 않는다
+Type=exec
+RemainAfterExit=yes
+ExecStart=/run/pocketop/bin/pocketop-swap

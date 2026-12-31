@@ -1,8 +1,9 @@
 #!/bin/bash
-# 우리 커널에 붙는 모듈 둘을 짓는다. vm/kernel/build.sh 를 먼저 돌린다 (그 out/headers.tar.zst 만 있으면 된다).
+# 우리 커널에 붙는 모듈 셋을 짓는다. vm/kernel/build.sh 를 먼저 돌린다 (그 out/headers.tar.zst 만 있으면 된다).
 #
 # 나오는 것 (vm/module/out/):
 #   pocketop_gpu.ko   GPU 와 화면. 소스는 이 폴더 (GPL-2.0-only)
+#   pocketop_swap.ko  폰의 램을 스왑으로. 소스는 이 폴더의 swap.c 와 ../swap/pocketop_swap_proto.h (GPL-2.0-only)
 #   v4l2loopback.ko   카메라. 고치지 않은 상류 (GPL-2.0-or-later, 판은 SOURCE)
 set -euo pipefail
 # shellcheck source=vm/common.sh
@@ -19,12 +20,13 @@ tar -C "$work" -xf "$headers"
 # 짓는 찌꺼기가 소스 폴더에 남지 않게 사본에서 짓는다
 cp "$here"/Kbuild "$here"/*.[ch] "$work/gpu/"
 cp -R "$vm/venus/include" "$work/venus/"
+cp -R "$vm/swap" "$work/"
 tar -C "$work/v4l2loopback" --strip-components=1 -xf "$dl/${V4L2LOOPBACK_URL##*/}"
 
 mk() { make -C "$work/linux" -s ARCH=arm64 -j"$jobs" M="$1" modules; }
 mk "$work/gpu"
 mk "$work/v4l2loopback"
-for ko in "$work/gpu/pocketop_gpu.ko" "$work/v4l2loopback/v4l2loopback.ko"; do
+for ko in "$work"/gpu/pocketop_{gpu,swap}.ko "$work/v4l2loopback/v4l2loopback.ko"; do
     strip --strip-debug -o "$out/${ko##*/}" "$ko"
     echo "${ko##*/}: $(modinfo -F license "$out/${ko##*/}"), $(modinfo -F vermagic "$out/${ko##*/}")"
 done

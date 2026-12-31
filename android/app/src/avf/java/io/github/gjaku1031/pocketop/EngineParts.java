@@ -18,19 +18,25 @@ import io.github.gjaku1031.pocketop.guest.UbuntuSetup;
 import io.github.gjaku1031.pocketop.net.AndroidPorts;
 import io.github.gjaku1031.pocketop.only.OnlyPort;
 import io.github.gjaku1031.pocketop.pacesetter.AppAdb;
+import io.github.gjaku1031.pocketop.pacesetter.PhoneCommand;
 import io.github.gjaku1031.pocketop.session.Session;
+import io.github.gjaku1031.pocketop.shellworker.ShellWorker;
+import io.github.gjaku1031.pocketop.shellworker.WorkerOutputs;
+import io.github.gjaku1031.pocketop.shellworker.WorkerVerb;
 import io.github.gjaku1031.pocketop.update.Channel;
 import io.github.gjaku1031.pocketop.update.Updater;
 import io.github.gjaku1031.pocketop.vm.VmDisks;
 import io.github.gjaku1031.pocketop.vm.VmFacts;
-import io.github.gjaku1031.pocketop.vm.VmKeepAwake;
+import io.github.gjaku1031.pocketop.vm.VmHints;
 import io.github.gjaku1031.pocketop.vm.VmPort;
 import io.github.gjaku1031.pocketop.vm.VmService;
 
 /** avf 판의 부품을 꽂는다: 우분투가 가상 머신에서 돈다. 지금 판의 짝은 {@code src/hook} 에 있다 */
 final class EngineParts {
     @android.annotation.SuppressLint("StaticFieldLeak")   // 쥐고 있는 것은 앱 Context 다
-    private static VmKeepAwake awake;
+    private static VmHints hints;
+    /** 앱의 메모리 한도를 셸에 묻는 한도 (ms) */
+    private static final long LIMITER_MS = 20_000;
     /** 데스크탑 전용 모드 */
     private static OnlyPort only;
 
@@ -86,8 +92,11 @@ final class EngineParts {
      * @return 앱의 서비스가 깨워 둘지. 이 판에서는 우분투가 도는 동안 가상 머신을 쥔 프로세스가 깨워 두므로 늘 false
      */
     static boolean keepAwake(Context app, boolean setting) {
-        if (awake == null) awake = new VmKeepAwake(app);
-        awake.set(setting);
+        if (hints == null) hints = new VmHints(app, () -> {
+            PhoneCommand.Result r = ShellWorker.of(app).orShell(WorkerVerb.MEMORY_LIMITER, String.join(" ", WorkerOutputs.memoryLimiter()), LIMITER_MS);
+            return r.ran() ? r.out() : null;
+        });
+        hints.keepAwake(setting);
         return false;
     }
 

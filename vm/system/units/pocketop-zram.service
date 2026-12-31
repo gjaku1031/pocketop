@@ -1,6 +1,8 @@
 [Unit]
 Description=Pocketop: compressed memory as swap
 DefaultDependencies=no
+# 폰의 램을 스왑으로 쓰면 켜지 않는다 (pocketop-swap.service)
+ConditionKernelCommandLine=!pocketop.swap
 After=systemd-udevd.service
 Before=swap.target shutdown.target
 Conflicts=shutdown.target
