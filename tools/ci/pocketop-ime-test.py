@@ -126,12 +126,18 @@ class PocketopImeTest(unittest.TestCase):
         except socket.timeout:
             return None
 
+    def cleared(self):
+        """KWin 에 맡긴 commit 값이 비었다. 남으면 다음 키 앞에서 KWin 이 같은 글자를 한 번 더 넣는다 (F-192)"""
+        obj, opcode, payload = self.kwin.request()
+        self.assertEqual((obj, opcode, payload[4:]), (CONTEXT, 2, wl_string("") * 2), "빈 preedit_string")
+
     def commit(self, text):
         """'C' 를 보내고 KWin 이 받은 commit_string 과 sync 의 콜백 번호를 돌려준다"""
         self.ctrl.sendall(("C" + text + "\n").encode())
         obj, opcode, payload = self.kwin.request()
         self.assertEqual((obj, opcode), (CONTEXT, 1), "commit_string")
         self.assertEqual(payload[4:], wl_string(text))
+        self.cleared()
         sync = self.kwin.request(0.5)
         self.assertIsNotNone(sync, "wl_display.sync 가 없다: KWin 이 글자를 처리했는지 모르고 답한다")
         self.assertEqual(sync[:2], (1, 0), "wl_display.sync")
@@ -254,6 +260,7 @@ class MenuTest(PocketopImeTest):
         self.assertIsNone(self.kwin.request(0.1), "KWin 이 새 입력란의 상태를 알린 뒤에 넣는다")
         self.kwin.event(CONTEXT, 4, struct.pack("<I", 3))
         self.assertEqual([self.kwin.request()[1] for _ in range(3)], [4, 2, 1], "preedit_cursor, preedit_string, commit_string")
+        self.cleared()
         self.kwin.done(struct.unpack("<I", self.kwin.request()[2])[0])
         self.assertEqual(self.reply(2), b"k\n")
 
