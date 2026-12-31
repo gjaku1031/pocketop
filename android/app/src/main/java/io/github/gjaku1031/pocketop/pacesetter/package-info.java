@@ -13,7 +13,7 @@
  *     {@link io.github.gjaku1031.pocketop.pacesetter.AndroidKeyExpiry}.</li>
  * <li>{@link io.github.gjaku1031.pocketop.pacesetter.AdbCommands}·{@link io.github.gjaku1031.pocketop.pacesetter.SfDump}: adb 인자·출력, dumpsys SurfaceFlinger 읽기.</li>
  * <li>{@link io.github.gjaku1031.pocketop.pacesetter.LocalAdb}: adb 실행 (유닉스 소켓 서버, 키는 files/pacesetter-adb). 우분투 안의 adb 는
- *     {@link io.github.gjaku1031.pocketop.pacesetter.GuestAdb}, 앱에 담긴 adb 는 {@code AppAdb} (avf 판, docs/adr/0086).</li>
+ *     {@code GuestAdb} (지금 판), 앱에 담긴 adb 는 {@code AppAdb} (avf 판, docs/adr/0086).</li>
  * <li>{@link io.github.gjaku1031.pocketop.pacesetter.AdbPorts}: 무선 디버깅 포트 찾기. NsdManager 로 듣고
  *     ({@link io.github.gjaku1031.pocketop.pacesetter.ServiceSearch}), 들리지 않으면 127.0.0.1 을 훑는다
  *     ({@link io.github.gjaku1031.pocketop.pacesetter.LocalAdbd}).</li>

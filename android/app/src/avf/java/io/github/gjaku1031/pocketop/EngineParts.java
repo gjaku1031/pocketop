@@ -8,13 +8,14 @@ import io.github.gjaku1031.pocketop.guest.AvfGuest;
 import io.github.gjaku1031.pocketop.guest.AvfSetup;
 import io.github.gjaku1031.pocketop.guest.Guest;
 import io.github.gjaku1031.pocketop.guest.UbuntuSetup;
+import io.github.gjaku1031.pocketop.pacesetter.AppAdb;
 
 /** avf 판의 부품을 꽂는다: 우분투가 가상 머신에서 돈다. 지금 판의 짝은 {@code src/hook} 에 있다 */
 final class EngineParts {
     private EngineParts() { }
 
     /**
-     * 우분투를 돌리는 것, 까는 것, 백업하는 것을 꽂는다. 앱의 모든 프로세스에서, 우분투를 쓰는 다른 것보다 먼저.
+     * 우분투를 돌리는 것, 까는 것, 백업하는 것과 무선 디버깅에 붙는 adb 를 꽂는다. 앱의 모든 프로세스에서, 우분투를 쓰는 다른 것보다 먼저.
      *
      * @param app 앱
      */
@@ -23,6 +24,7 @@ final class EngineParts {
         UbuntuSetup setup = new AvfSetup(app);
         UbuntuSetup.use(c -> setup);
         GuestBackup.use(AvfGuestBackup::new);
+        AppAdb.plugIn();
     }
 
     /**

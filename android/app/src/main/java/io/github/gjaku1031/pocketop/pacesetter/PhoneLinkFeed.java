@@ -21,8 +21,8 @@ public final class PhoneLinkFeed {
     @android.annotation.SuppressLint("StaticFieldLeak")   // 쥐고 있는 것은 앱 Context 다
     private static PhoneLinkFeed instance;
 
-    /** 어느 adb 를 쓰는지 정하는 곳은 여기 하나다 (ADR-0086). 꽂지 않으면 우분투 안의 것 */
-    private static LocalAdb.Factory engine = c -> new GuestAdb(home(c));
+    /** 어느 adb 를 쓰는지 정하는 곳은 여기 하나다 (ADR-0086). 앱이 뜰 때 {@code EngineParts} 가 꽂는다 */
+    private static LocalAdb.Factory engine;
 
     /** {@link #of} 를 처음 부르기 전에 */
     static synchronized void plug(LocalAdb.Factory f) {

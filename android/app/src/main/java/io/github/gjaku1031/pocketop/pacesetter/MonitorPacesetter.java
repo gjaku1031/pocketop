@@ -284,7 +284,7 @@ public final class MonitorPacesetter {
             if (shellWorker.alive() && monitor() && status.waitsForShell()) apply(ShownText.of(R.string.pacer_why_worker));
         });
         // 우분투가 깔리면: 듣지 않으면 모니터를 다시 꽂을 때까지 '우분투가 있어야 해요' 가 남는다
-        io.github.gjaku1031.pocketop.guest.GuestInstall install = io.github.gjaku1031.pocketop.guest.GuestInstall.get(app);
+        io.github.gjaku1031.pocketop.guest.UbuntuSetup install = io.github.gjaku1031.pocketop.guest.UbuntuSetup.get(app);
         install.addListener(install.onGuestChanged(() -> main.post(() -> {
             if (PacesetterFlow.guestArrived(status, adb.available())) apply(ShownText.of(R.string.pacer_why_guest));
         })));
