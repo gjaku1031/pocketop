@@ -14,6 +14,7 @@ import android.widget.TextView;
 import io.github.gjaku1031.pocketop.R;
 import io.github.gjaku1031.pocketop.capability.LocalNetwork;
 import io.github.gjaku1031.pocketop.media.MediaPermission;
+import io.github.gjaku1031.pocketop.phonefiles.PhoneFiles;
 import io.github.gjaku1031.pocketop.text.Texts;
 import io.github.gjaku1031.pocketop.ui.Theme;
 
@@ -71,17 +72,28 @@ public final class PermissionRows {
         row(body, R.string.setup_install, R.string.setup_install_why, act.getPackageManager().canRequestPackageInstalls(),
                 () -> open(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, self)));
         // 카메라·마이크 (ADR-0026 결정 5 개정): 런타임 권한이라 안드로이드 권한 창으로 묻는다. 한 번 거절해 창이 더 뜨지 않으면 앱 정보 화면으로
-        row(body, R.string.setup_media, R.string.setup_media_why, mediaGranted(act), () -> {
-            String[] miss = MediaPermission.missing(act);
-            boolean ask = false;
-            for (String m : miss) ask |= !asked(m) || act.shouldShowRequestPermissionRationale(m);
-            if (ask) { for (String m : miss) markAsked(m); act.requestPermissions(miss, MediaPermission.REQUEST); }
-            else open(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, self));
-        });
+        row(body, R.string.setup_media, R.string.setup_media_why, mediaGranted(act), () -> ask(MediaPermission.missing(act), MediaPermission.REQUEST));
         // 저절로 받는 권한이라 권한 창으로 묻지 않는다 (F-57). 끈 사람에게 이 화면을 스스로 띄우지도 않는다
         if (LocalNetwork.canTurnOff())
             row(body, R.string.setup_local_network, R.string.setup_local_network_why, LocalNetwork.allowed(act),
                     () -> open(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, self)));
+    }
+
+    /**
+     * 우분투에서 폰 파일 쓰기의 줄을 몸통에 더한다. 허용하면 Activity 가 {@link PhoneFiles#REQUEST} 의 답을 받는다.
+     *
+     * @param body 줄을 더할 곳
+     */
+    public void addPhoneFiles(LinearLayout body) {
+        row(body, R.string.setting_phone_files, R.string.setup_phone_files_why, PhoneFiles.on(act), () -> ask(PhoneFiles.permissions(), PhoneFiles.REQUEST));
+    }
+
+    /** 안드로이드의 권한 창으로 묻는다. 전에 거절해 창이 더 뜨지 않으면 앱 정보 화면으로 */
+    private void ask(String[] permissions, int request) {
+        boolean ask = false;
+        for (String m : permissions) ask |= !asked(m) || act.shouldShowRequestPermissionRationale(m);
+        if (ask) { for (String m : permissions) markAsked(m); act.requestPermissions(permissions, request); }
+        else open(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + act.getPackageName())));
     }
 
     /** 이 권한을 권한 창으로 물은 적 있나: 거절 뒤 '다시 묻지 않음'이면 창이 뜨지 않아 설정 화면으로 보낸다 */

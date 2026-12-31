@@ -27,6 +27,8 @@ public enum WorkerVerb {
     QUIT(10),
     /** 앱에게 {@code WRITE_SECURE_SETTINGS} 를 준다 ({@code pm grant}, 패키지 이름은 상주가 띄워질 때 받은 것) */
     GRANT_SECURE(5),
+    /** 앱에게 가상 머신을 켤 권한 둘을 준다. avf 판만 쓰고, 다른 판은 매니페스트에 없는 권한이라 {@code pm} 이 거절한다 */
+    GRANT_VM(5),
     /** 능력표의 셸 칸: {@code sfdo} 가 있나, QTI 디스플레이 HAL 이 있나 */
     CAPABILITY(10),
     /** 자식 프로세스 한도를 푼다 (안드로이드 판에 따른 고정 명령, 풀었는지 읽어 낸다) */

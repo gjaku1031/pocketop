@@ -66,7 +66,7 @@
 | `avf-files` | 폰의 파일이 `/mnt/phone` 에 보인다 | 새 패키지 `src/avf` 의 `ninep/`, `phonefiles/` | 리눅스 커널의 9P 로 붙여 복사, 이름 바꾸기, 큰 파일, 폴더 밖 나가기 막기 | 빠르기, 사진 폴더 | 보통 · high |
 | `avf-net` | 포트 넘기기, 원격 접속 | `remote/`, 새 패키지 `src/avf` 의 `net/` | 시험대: 폰 쪽 `localhost` 와 밖에서 `ssh` | 와이파이·모바일 바꿀 때, 폰의 VPN 이 걸리는지 | 보통 · medium |
 
-- `avf-setup`: 디스크를 만들기 전에 `files/vm/installing` 을 만들고, 데스크탑까지 다 깔리면 지운다. 이 파일이 있거나 디스크가 비어 있으면 앱은 우분투가 없다고 본다 (`guest/AvfGuest`). 터미널만 먼저 여는 것처럼 더 잘게 가르는 것은 이 카드의 몫이다.
+- `avf-setup`: 차례와 정한 것은 [DESIGN](DESIGN.md#처음-깔-때)에 있다. 폰에서 볼 것: `pm grant` 가 앱을 통째로 내리는지, 내린 뒤 스스로 이어지는지.
 - `avf-terminal`: 게스트가 부르는 것을 동시에 맡는 수에 한도를 둔다 (`RelayCalls`). 지금은 부름마다 스레드가 하나씩 는다. 프로그램 돌리기가 채워질 때까지는 데스크탑이 떠 있어도 즐겨찾기와 게스트 명령이 "우분투가 필요하다" 고 말한다 (`guest/AvfGuest`).
 - `avf-clip-ime`: 입력의 연결이 끊긴 것을 써 보아야 안다 (`gui/GuestInput`). relay 만 다시 떴으면 그 뒤 첫 키나 클릭이 사라진다. 읽는 쪽도 지켜보다 끊기면 바로 다시 붙게 한다.
 
@@ -80,6 +80,7 @@
 | `avf-only` | 데스크탑 전용 모드 | 새 패키지 `src/avf` 의 `only/`, 셸 지킴이 | adb, vm | 에뮬레이터에서 끄고, 앱을 죽이고, 되돌아오는지 | 앱을 끄면 5120MB 보다 큰 VM 이 켜지는지, 다시 뜨는 앱, 되돌린 뒤 알림 | 보통 · high |
 | `avf-release` | 서명한 APK, 소스 묶음, 갱신 | `.github/workflows/`, `update/`, `docs/third-party.md` 정리 | kit, seam | 소스 묶음으로 커널을 다시 짓기 | 덮어 깔아도 우분투와 권한이 남는지 | 보통 · medium |
 
+- `avf-import`: 가이드의 "백업에서 가져오기" 는 할 수 있게 되면 다시 보인다 (`GuideActivity.ubuntu` 가 가상 머신 판에서 숨긴다).
 - `avf-import`: 홈 아래에는 root 로 `put` 하지 않는다. 링크를 따라가므로 우분투의 프로그램이 다른 파일을 바꾸게 할 수 있다. 규약에도 한 줄 적는다.
 - `avf-keep`: 모니터의 "멈췄어요" 에 까닭을 붙인다. 메모리가 모자라 끔, 명령으로 끔, 렌더러가 맞지 않음이 지금은 모두 같은 말이다. 까닭은 `VmClient.Listener` 의 `why` 와 `gui/ScreenOwner` 가 안다.
 - `avf-keep`: 종료의 유예(3초)가 데스크탑 세션 내리기(15초까지)보다 짧아 그 사이 `:gpu` 가 끊긴다. 종료가 우분투를 제대로 끄면 잃는 것은 없다. 종료의 차례를 고칠 때 함께 본다.

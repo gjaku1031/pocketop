@@ -27,11 +27,11 @@ final class EngineParts {
      */
     static void plug(Context app) {
         Guest.use(new AvfGuest(app));
-        UbuntuSetup setup = new AvfSetup(app);
+        VmPort vm = VmPort.of(app);   // 꽂기만 한다. 켜는 것은 부를 때다
+        UbuntuSetup setup = new AvfSetup(app, vm, new VmGrants(app));
         UbuntuSetup.use(c -> setup);
         GuestBackup.use(AvfGuestBackup::new);
         AppAdb.plugIn();
-        VmPort vm = VmPort.of(app);   // 꽂기만 한다. 켜는 것은 부를 때다
         VmCommands.use(vm);
         Updater.hold(new UpdateHold(vm, () -> {
             Session s = Session.ifMade();

@@ -42,7 +42,7 @@ class VmEngineTest {
     private final ExecutorService main = Executors.newSingleThreadExecutor();
     private VmEngine engine;
 
-    private static final class Phone implements VmPhone {
+    static final class Phone implements VmPhone {
         volatile long available = 9000, free = 50_000;
         volatile VmWhy refusal;
         volatile Held held = Held.NO;
@@ -87,7 +87,7 @@ class VmEngineTest {
         main.shutdown();
     }
 
-    private static byte[] kernel(int filler) {
+    static byte[] kernel(int filler) {
         byte[] b = new byte[200];
         b[0] = (byte) filler;
         b[56] = 'A';
@@ -98,7 +98,7 @@ class VmEngineTest {
     }
 
     private VmFiles files(String build) {
-        return new VmFiles(dir, name -> {
+        return new VmFiles(dir, new VmDisks(dir, 1 << 20, 2 << 20), name -> {
             byte[] b = packed.get(name);
             if (b == null) throw new IOException(name);
             return new ByteArrayInputStream(b);
@@ -546,26 +546,132 @@ class VmEngineTest {
 
     @Test void 없는_파일을_이름으로_말하고_켜지_않는다() throws Exception {
         packed.remove("initrd");
-        assertTrue(new File(dir, "home.img").delete());
         engine.start(0);
         await("까닭", () -> why() == VmWhy.Kind.MISSING);
-        assertEquals("initrd, home.img", engine.status().why().args()[0]);
+        assertEquals("initrd", engine.status().why().args()[0]);
         assertEquals(0, vm.started.size());
     }
 
-    @Test void 설치가_덜_끝났으면_깔린_것이_아니지만_켤_수는_있다() throws Exception {
-        assertTrue(VmFiles.installed(dir));
+    /** 켜려다 덜 깔렸다고 거절된다 */
+    private void unfinished() throws Exception {
+        engine.start(0);
+        assertEquals(State.OFF, engine.status().state());
+        assertEquals(VmWhy.Kind.UNFINISHED, why());
+        assertEquals(0, vm.started.size());
+    }
+
+    @Test void 설치가_덜_끝났거나_디스크가_없으면_설치만_켤_수_있다() throws Exception {
+        VmDisks disks = new VmDisks(dir, 1 << 20, 2 << 20);
+        assertTrue(disks.installed());
         File mark = new File(dir, "installing");
-        assertTrue(mark.createNewFile());
-        assertFalse(VmFiles.installed(dir));
+        assertTrue(mark.createNewFile());   // 읽지 못하는 표시도 표시다
+        unfinished();
+        for (boolean old : new boolean[] {true, false}) {
+            disks.write(new VmDisks.Setup(true, 0, false, old, true));
+            unfinished();
+            assertEquals(1, disks.home().length(), "사람의 홈이 그대로다");
+            assertEquals(1, disks.system().length());
+        }
+        disks.done();
+        assertTrue(disks.home().delete());
+        unfinished();
+        assertFalse(disks.home().exists(), "보통의 켜기는 디스크를 만들지 않는다");
+    }
+
+    @Test void 거절된_켜기의_바로_앞뒤에_설치가_켜도_된다() throws Exception {
+        VmDisks disks = new VmDisks(dir, 1 << 20, 2 << 20);
+        disks.write(new VmDisks.Setup(false, 0, false, false, true));
+        engine.start(0);
+        engine.install(() -> VmDisks.Fresh.SYSTEM);
+        engine.start(0);
+        until(State.UP);
+        assertEquals(1 << 20, disks.system().length());
+        assertEquals(1, disks.home().length());
+    }
+
+    @Test void 끄는_중에_온_설치를_보통의_켜기가_밀어내지_않는다() throws Exception {
         on();
-        assertTrue(mark.delete());
-        Files.write(new File(dir, "home.img").toPath(), new byte[0]);
-        assertFalse(VmFiles.installed(dir));
+        new VmDisks(dir, 1 << 20, 2 << 20).write(new VmDisks.Setup(false, 0, false, true, true));
+        synchronized (engine) {
+            engine.stop(false);
+            engine.install(() -> VmDisks.Fresh.SYSTEM);
+            engine.start(0);
+        }
+        await("다시 켜짐", () -> vm.started.size() == 2 && engine.status().state() == State.UP);
+        assertEquals(1 << 20, new File(dir, "system.img").length());
+    }
+
+    @Test void 디스크를_만들지_못하면_네트워크를_탓하지_않고_그렇게_말한다() throws Exception {
+        new VmDisks(dir, 1 << 20, 2 << 20).write(new VmDisks.Setup(false, 0, false, true, true));
+        File block = new File(dir, "system.img.new");
+        assertTrue(block.mkdir() && new File(block, "x").createNewFile());
+        engine.install(() -> VmDisks.Fresh.SYSTEM);
+        await("까닭", () -> why() == VmWhy.Kind.DISK_NEW);
+        assertEquals(0, vm.started.size());
+    }
+
+    @Test void 네트워크_없이_다시_켤_때_디스크를_또_만들지_않는다() throws Exception {
+        new VmDisks(dir, 1 << 20, 2 << 20).write(new VmDisks.Setup(false, 0, false, false, true));
+        vm.refuseNetwork = true;
+        int[] taken = {0};
+        engine.install(() -> taken[0]++ == 0 ? VmDisks.Fresh.ALL : null);
+        until(State.UP);
+        assertEquals(1, taken[0]);
+        assertEquals(2, vm.started.size());
+    }
+
+    @Test void 새_디스크는_켤_수_있을_때만_만들고_쥔_것이_있으면_기다린다() throws Exception {
+        VmDisks disks = new VmDisks(dir, 1 << 20, 2 << 20);
+        disks.write(new VmDisks.Setup(false, 0, false, true, true));
+        phone.available = 3000;
+        engine.install(() -> VmDisks.Fresh.SYSTEM);
+        await("까닭", () -> why() == VmWhy.Kind.MEMORY);
+        assertEquals(1, disks.system().length(), "켜지 못했으면 쓰던 우분투는 그대로다");
+        assertTrue(disks.setup().old());
+
+        phone.available = 9000;
+        files("1").markOn(2048, 7, 5000);
+        phone.held = VmPhone.Held.YES;
+        engine.install(() -> VmDisks.Fresh.SYSTEM);
+        await("까닭", () -> why() == VmWhy.Kind.DISK_BUSY);
+        assertEquals(1, disks.system().length(), "앞 가상 머신이 쥔 디스크를 바꾸지 않는다");
+
+        phone.held = VmPhone.Held.NO;
+        engine.install(() -> VmDisks.Fresh.SYSTEM);
+        until(State.UP);
+        assertEquals(1 << 20, disks.system().length());
+        assertEquals(1, disks.home().length(), "홈은 그대로다");
+        assertFalse(disks.setup().old());
+    }
+
+    @Test void 디스크가_아직_없어도_설치면_만들어_켠다() throws Exception {
+        assertTrue(new File(dir, "system.img").delete());
+        assertTrue(new File(dir, "home.img").delete());
+        new VmDisks(dir).write(new VmDisks.Setup(false, 0, false, false, false));
+        files("1").markOn(2048, 7, 5000);
+        phone.held = VmPhone.Held.UNKNOWN;   // 없는 파일은 물어볼 수 없다
+        engine.install(() -> VmDisks.Fresh.SYSTEM);
+        until(State.UP);
+        assertEquals(2 << 20, new File(dir, "home.img").length());
+    }
+
+    @Test void 우분투가_알린_것의_마지막을_꺼질_때까지_쥔다() throws Exception {
+        on();
+        await("사건", () -> engine.events().containsKey("boot"));
+        vm.now.tell("{\"event\":\"install\",\"step\":3}");
+        vm.now.tell("{\"event\":\"install\",\"step\":4}");
+        vm.now.tell("{\"event\":\"ports\",\"ports\":[]}");
+        await("걸음", () -> engine.events().getOrDefault("install", "").contains("4"));
+        assertFalse(engine.events().containsKey("ports"));
+        vm.now.drop();
+        assertTrue(engine.events().containsKey("install"), "까는 도중 연결이 한 번 끊긴다");
+        engine.stop(true);
+        until(State.OFF);
+        assertTrue(engine.events().isEmpty());
     }
 
     @Test void 권한이나_자리가_없으면_켜지_않는다() throws Exception {
-        phone.refusal = VmWhy.of(VmWhy.Kind.PERMISSION, "app");
+        phone.refusal = VmWhy.of(VmWhy.Kind.PERMISSION);
         engine.start(0);
         await("까닭", () -> why() == VmWhy.Kind.PERMISSION);
         phone.refusal = null;
@@ -613,6 +719,7 @@ class VmEngineTest {
                 l.status(engine.status());
             }
             @Override public void start(int memMb) { engine.start(memMb); }
+            @Override public void install(VmDisks.Permit p) { engine.install(p); }
             @Override public void stop(boolean force) { engine.stop(force); }
             private boolean holds;
             @Override public void hold() { engine.hold(holds = true); }
