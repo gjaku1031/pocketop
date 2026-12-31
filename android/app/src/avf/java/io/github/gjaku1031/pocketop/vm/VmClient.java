@@ -22,6 +22,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.function.Consumer;
 
 /**
  * 가상 머신에 닿는 길. 앱의 어느 프로세스에서나 하나 만들어 쓴다. 가상 머신은 {@code :vm} 프로세스의 {@link VmService} 가 쥐고 있어,
@@ -42,6 +43,19 @@ public final class VmClient implements RelayDialer, VmDesk.Remote {
         STOPPING,
         /** 끄라고 하지 않았는데 꺼졌다 */
         DIED
+    }
+
+    /**
+     * 켜진 가상 머신 안의 우분투. {@link State#UP} 은 안에서 누가 답한다는 것뿐이다: 까는 동안과 디스크를 오래 살피는 부팅에서는 initrd 가 답하고,
+     * 거기에는 systemd 도 데스크탑도 없다. 한 번 켠 동안에는 뒤로 가지 않는다
+     */
+    public enum Ubuntu {
+        /** 아직 디스크의 우분투가 아니다. 꺼져 있을 때도 이것이다 */
+        ABSENT,
+        /** 디스크의 우분투가 켜졌다. 처음 까는 중이면 데스크탑은 아직 없을 수 있다 */
+        RUNNING,
+        /** 깔 것이 다 깔렸다고 우분투가 말했다 */
+        INSTALLED
     }
 
     /** 상태를 듣는 쪽. 메인 스레드에서 불린다 */
@@ -136,7 +150,7 @@ public final class VmClient implements RelayDialer, VmDesk.Remote {
                 was = last;
             }
             Log.w(TAG, "가상 머신을 쥔 프로세스가 죽음");
-            if (was != null && was.live()) heard(new VmStatus(State.DIED, VmWhy.of(VmWhy.Kind.ABRUPT), 0, 0, false, false, was.limitMb(), was.run()));
+            if (was != null && was.live()) heard(new VmStatus(State.DIED, VmWhy.of(VmWhy.Kind.ABRUPT), 0, 0, false, false, was.limitMb(), was.run(), Ubuntu.ABSENT));
         }
     };
 
@@ -172,6 +186,13 @@ public final class VmClient implements RelayDialer, VmDesk.Remote {
      * @param l 들을 쪽
      */
     public void listen(Listener l) { watch(s -> main.post(() -> l.vm(s.state(), s.why() == null ? null : s.why().text()))); }
+
+    /**
+     * 안의 우분투가 어디까지 됐는지 듣는다. 듣기 시작하면 지금의 것이 바로 한 번 오고, 같은 것이 되풀이해 오기도 한다. 이것을 닫을 때까지 듣는다.
+     *
+     * @param l 들을 쪽. 메인 스레드에서 불린다
+     */
+    public void listenUbuntu(Consumer<Ubuntu> l) { watch(s -> main.post(() -> l.accept(s.ubuntu()))); }
 
     /** 지금 것을 아직 모르면 붙은 뒤에 온다 */
     @Override public void watch(StatusListener l) {

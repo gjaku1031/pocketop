@@ -42,6 +42,8 @@ final class FakeVm implements Hypervisor {
     volatile boolean deaf;
     /** 끊어도 멈췄다고 하지 않는다 */
     volatile boolean silentDeath;
+    /** 답하는 것이 initrd 가 아니라 디스크의 우분투다 */
+    volatile boolean ubuntu;
     volatile Running now;
 
     @Override public Machine start(VmSpec spec, Events events) throws IOException {
@@ -82,7 +84,7 @@ final class FakeVm implements Hypervisor {
             try {
                 BufferedReader in = new BufferedReader(new InputStreamReader(s.getInputStream(), StandardCharsets.UTF_8));
                 in.readLine();
-                say(s, "{\"hello\":{\"proto\":1,\"relay\":\"t\",\"kernel\":\"t\",\"boot\":\"b\"}}");
+                say(s, "{\"hello\":{\"proto\":1,\"relay\":\"t\",\"kernel\":\"t\",\"boot\":\"b\",\"ubuntu\":" + ubuntu + "}}");
                 say(s, "{\"event\":\"boot\",\"step\":\"done\"}");
                 for (String line; (line = in.readLine()) != null; ) {
                     JSONObject q = new JSONObject(line);

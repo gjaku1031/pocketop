@@ -218,6 +218,16 @@ public interface UbuntuSetup {
     default Before before() { return null; }
 
     /**
+     * 이 폰에서는 무엇을 해도 우분투를 켤 수 없는지. 그러면 깔라고 권하지 않는다.
+     *
+     * @return 켤 수 없으면 true
+     */
+    default boolean impossible() {
+        Before b = before();
+        return b != null && !b.wireless();
+    }
+
+    /**
      * 우분투를 쓰는 동안 이 폰에서 조심할 것.
      *
      * @return 사용자 글. 없으면 null

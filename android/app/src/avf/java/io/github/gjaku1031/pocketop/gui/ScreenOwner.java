@@ -21,6 +21,8 @@ import java.io.IOException;
  * <li>렌더러를 끝내지 못하면 이 프로세스를 끝낸다: 메인이 새로 띄우고, 가상 머신은 {@code :vm} 에서 그대로 돈다. 새 프로세스는 이것도 렌더러가
  *     한 번 끝난 것으로 센다.</li>
  * <li>돌던 가상 머신이 스스로 죽으면 한 번 다시 켠다. 렌더러가 먼저 알든 나중에 알든, 그 사이 이 프로세스가 새로 떴든 같다. 일부러 끈 것은 켜지 않는다.</li>
+ * <li>세션은 이음이 있고 디스크의 우분투가 답할 때 켠다 ({@link #ubuntu}). 가상 머신이 켜진 것만으로는 모자라다: 까는 동안에는 initrd 가 답하고
+ *     거기에는 켤 것이 없다. 켜지 못하면 켜질 때까지 다시 하고, 오래면 모니터가 말한다.</li>
  * <li>게스트에 걸리지 않으면 걸릴 때까지 다시 하고, 걸렸는데 렌더러가 거절하면({@link Refused}) 몇 번 만에 그만둔다.</li>
  * </ul>
  */
@@ -83,12 +85,12 @@ final class ScreenOwner<S> implements Runnable {
         long now();
     }
 
-    /** 이음이 안 됐거나 끊긴 뒤 다시 잇기까지 (ms) */
+    /** 이음이 안 됐거나 끊긴 뒤 다시 잇기까지, 세션을 켜지 못한 뒤 다시 켜기까지 (ms) */
     static final long AGAIN_MS = 1_000;
     /** 잇따라 이만큼 거절당하면 그만둔다. 한 번이 아닌 것은 인사하는 사이 게스트가 끊긴 것도 거절로 보여서다 */
     static final int REFUSALS = 3;
 
-    private enum Step { START, OPEN, CLOSE, STOP_SESSION, QUIT }
+    private enum Step { START, OPEN, CLOSE, START_SESSION, STOP_SESSION, QUIT }
 
     private final Port<S> port;
 
@@ -106,6 +108,16 @@ final class ScreenOwner<S> implements Runnable {
     private boolean stopSession;
     /** 이 이음의 세션을 이미 내렸다: 끄기 뒤에 오는 끝내기가 또 내리지 않는다 */
     private boolean sessionDown;
+    private VmClient.Ubuntu ubuntu = VmClient.Ubuntu.ABSENT;
+    /**
+     * 세션을 켜라고 해야 한다. 켜라는 말이 됐다고 세션이 켜진 것은 아니다: 데스크탑이 아직 깔리지 않은 우분투도 됐다고 답하고 아무것도 켜지 않는다.
+     * 그래서 켜질 수 있게 될 때마다 다시 말한다. 이미 떠 있는 세션에는 아무 일도 없다
+     */
+    private boolean sessionDue;
+    /** 이보다 먼저 세션을 켜 보지 않는다 */
+    private long sessionNotBefore;
+    /** 마지막으로 세션을 켜지 못한 까닭. 켜지면 null */
+    private IOException sessionTrouble;
     private boolean gaveUp, up;
     private Link<S> link;
     /** 이음의 크기 */
@@ -189,6 +201,20 @@ final class ScreenOwner<S> implements Runnable {
         }
     }
 
+    /** 안의 우분투가 어디까지 됐는지. 나아갈 때마다 세션이 켜질 수 있게 됐을 수 있다 */
+    synchronized void ubuntu(VmClient.Ubuntu now) {
+        if (now.compareTo(ubuntu) > 0) startSession();
+        ubuntu = now;
+        notifyAll();
+    }
+
+    /** 세션을 켜라고 해 둔다. this 를 쥐고 */
+    private void startSession() {
+        sessionDue = true;
+        sessionNotBefore = port.now();
+        sessionTrouble = null;
+    }
+
     synchronized void wanted(boolean on) {
         if (on == wanted) return;
         wanted = on;
@@ -209,6 +235,7 @@ final class ScreenOwner<S> implements Runnable {
             ends.reset();
             gaveUp = false;
             misses = refusals = 0;
+            startSession();   // 이음은 멀쩡한데 세션이 뜨지 못한 것일 수 있다
         }
         notifyAll();
     }
@@ -240,7 +267,8 @@ final class ScreenOwner<S> implements Runnable {
     synchronized String describe() {
         return "가상 머신 " + machine + ", 창 " + (surface == null ? "없음" : w + "x" + h + " " + hz) + ", 이음 "
                 + (link == null ? "없음" : linkW + "x" + linkH + (linkDead ? " (멈춤)" : "")) + (up ? ", 뜸" : "") + (gaveUp ? ", 그만둠" : "") + (wanted ? "" : ", 끔")
-                + (trouble == null ? "" : ", 잇지 못함: " + trouble);
+                + ", 우분투 " + ubuntu + (trouble == null ? "" : ", 잇지 못함: " + trouble)
+                + (sessionTrouble == null ? "" : ", 세션을 켜지 못함: " + sessionTrouble);
     }
 
     // ================= 주인 스레드 =================
@@ -248,11 +276,12 @@ final class ScreenOwner<S> implements Runnable {
         try {
             for (Step s; ; ) {
                 s = next();
-                if (s != Step.OPEN || !missing()) Log.i(DesktopCodes.TAG, "화면: " + s + " — " + describe());
+                if (!repeated(s)) Log.i(DesktopCodes.TAG, "화면: " + s + " — " + describe());
                 switch (s) {
                     case START: start(); break;
                     case OPEN: open(); break;
                     case CLOSE: ended(); break;
+                    case START_SESSION: openSession(); break;
                     case STOP_SESSION: stopSession(); break;
                     case QUIT:
                         stopSession();
@@ -264,8 +293,8 @@ final class ScreenOwner<S> implements Runnable {
         }
     }
 
-    /** 잇따라 잇지 못하는 동안이다: 1초마다 같은 말을 되풀이하지 않는다 */
-    private synchronized boolean missing() { return misses > 0; }
+    /** 잇따라 안 되는 일을 또 해 보는 것이다: 1초마다 같은 말을 되풀이하지 않는다 */
+    private synchronized boolean repeated(Step s) { return s == Step.OPEN && misses > 0 || s == Step.START_SESSION && sessionTrouble != null; }
 
     /** 할 일이 생길 때까지 기다린다 */
     private synchronized Step next() throws InterruptedException {
@@ -274,6 +303,10 @@ final class ScreenOwner<S> implements Runnable {
             if (stopSession) return Step.STOP_SESSION;
             if (link != null && (linkDead || machine != VmClient.State.UP)) return Step.CLOSE;
             long wait = 0;
+            if (link != null && sessionDue && surface != null && ubuntu != VmClient.Ubuntu.ABSENT) {
+                wait = sessionNotBefore - port.now();
+                if (wait <= 0) return Step.START_SESSION;
+            }
             if (link == null && wanted && surface != null && !gaveUp && machine != null) {
                 switch (machine) {
                     case OFF: case DIED:
@@ -340,8 +373,26 @@ final class ScreenOwner<S> implements Runnable {
         synchronized (this) {
             misses = refusals = 0;
             trouble = null;
+            startSession();
         }
-        session(true);
+    }
+
+    private void openSession() {
+        synchronized (this) { sessionDue = false; }   // 부르기 전에: 부르는 사이 우분투가 나아갔으면 또 켜 본다
+        IOException why = null;
+        try {
+            port.session(true);
+        } catch (IOException e) {
+            why = e;
+        }
+        synchronized (this) {
+            if (why != null) {
+                if (sessionTrouble == null) Log.w(DesktopCodes.TAG, "게스트의 데스크탑 세션을 켜지 못함: 다시 해 봄", why);
+                sessionDue = true;
+                sessionNotBefore = port.now() + AGAIN_MS;
+            }
+            sessionTrouble = why;
+        }
     }
 
     /** 잇지 못했다. 게스트가 덜 떴으면 될 때까지 다시 하고, 너무 오래면 모니터 안내가 말한다 (MonitorNotice 90초) */
@@ -393,21 +444,19 @@ final class ScreenOwner<S> implements Runnable {
 
     private void stopSession() {
         boolean down;
-        synchronized (this) { down = sessionDown || machine != VmClient.State.UP; }
-        if (!down) session(false);
+        synchronized (this) { down = sessionDown || machine != VmClient.State.UP || ubuntu == VmClient.Ubuntu.ABSENT; }
+        if (!down) {
+            try {
+                port.session(false);
+            } catch (IOException e) {
+                Log.w(DesktopCodes.TAG, "게스트의 데스크탑 세션을 내리지 못함", e);
+            }
+        }
         synchronized (this) { ends.shown(false); }   // 끄다가 못 멈춘 것은 세지 않는다: 다시 열 때 그만두지 않게
         close(0);
         synchronized (this) {
             sessionDown = true;
             stopSession = false;
-        }
-    }
-
-    private void session(boolean on) {
-        try {
-            port.session(on);
-        } catch (IOException e) {
-            Log.w(DesktopCodes.TAG, "게스트의 데스크탑 세션을 " + (on ? "띄우지" : "내리지") + " 못함", e);
         }
     }
 

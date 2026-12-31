@@ -5,6 +5,9 @@ import static io.github.gjaku1031.pocketop.vm.VmClient.State.OFF;
 import static io.github.gjaku1031.pocketop.vm.VmClient.State.STARTING;
 import static io.github.gjaku1031.pocketop.vm.VmClient.State.STOPPING;
 import static io.github.gjaku1031.pocketop.vm.VmClient.State.UP;
+import static io.github.gjaku1031.pocketop.vm.VmClient.Ubuntu.ABSENT;
+import static io.github.gjaku1031.pocketop.vm.VmClient.Ubuntu.INSTALLED;
+import static io.github.gjaku1031.pocketop.vm.VmClient.Ubuntu.RUNNING;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -41,6 +44,14 @@ class ScreenOwnerTest {
     private volatile boolean stuck;
     /** 있으면 렌더러를 끝내기 시작했다고 알리고 허락을 기다린다 */
     private volatile CountDownLatch closing, closeMay;
+    /** 게스트의 systemctl 이 듣는다 */
+    private volatile boolean systemctl = true;
+    /** 게스트에 데스크탑이 깔렸다. 아니면 켜라는 말이 됐다고만 하고 아무것도 켜지 않는다 */
+    private volatile boolean desktop = true;
+    /** 게스트의 세션이 떠 있다 */
+    private volatile boolean running;
+    /** 세션이 정말로 뜬 수 */
+    private volatile int launches;
     /** 메인이 재는 것 (모니터의 "오래 걸려요" 안내) */
     private final DesktopLife life = new DesktopLife();
     @TempDir File dir;
@@ -84,7 +95,12 @@ class ScreenOwnerTest {
             if (crash) throw new Dead();
             return link = new FakeLink();
         }
-        @Override public void session(boolean on) { log.add(on ? "session" : "session off"); }
+        @Override public void session(boolean on) throws IOException {
+            log.add(on ? "session" : "session off");
+            if (!systemctl) throw new IOException("systemctl: not found");
+            if (on && desktop && !running) launches++;
+            running = on && desktop;
+        }
         @Override public void state(int state) {
             if (state == DesktopCodes.DESKTOP_STARTING) life.starting(clock.get());
             log.add(state == DesktopCodes.DESKTOP_UP ? "UP" : state == DesktopCodes.DESKTOP_GAVE_UP ? "GAVE_UP" : "STARTING");
@@ -107,6 +123,7 @@ class ScreenOwnerTest {
         thread = new Thread(owner, "owner");
         thread.setUncaughtExceptionHandler((t, e) -> { if (!(e instanceof Dead)) log.add(e.toString()); });
         thread.start();
+        owner.ubuntu(INSTALLED);
     }
 
     private LinkEnds ends(String era) { return new LinkEnds(new File(dir, "link-ends"), era, clock.get()); }
@@ -582,5 +599,179 @@ class ScreenOwnerTest {
         expect("session off", "hide", "close");
         thread.join(5000);
         assertFalse(thread.isAlive());
+    }
+
+    // ================= 세션을 켜는 때 =================
+    /** 1080p 모니터를 꽂아 이어졌다. 세션은 아직이다 */
+    private void plugged() throws InterruptedException {
+        owner.surface("a", 1920, 1080, HZ60);
+        expect("STARTING", "open 1920x1080 60.0", "show a x1.0 60.0", "refresh 60.0", "start");
+    }
+
+    /** 우분투로 넘어가고, 데스크탑이 깔리고, 다 깔렸다고 우분투와 메인이 저마다 말한다 */
+    private void finishInstall() throws InterruptedException {
+        owner.ubuntu(RUNNING);
+        expect("session");
+        assertEquals(0, launches, "데스크탑이 아직 깔리지 않았다");
+        desktop = true;
+        owner.ubuntu(INSTALLED);
+        expect("session");
+        owner.installed();
+        expect("session");
+        assertEquals(1, launches);
+        owner.painted(link);
+        expect("UP");
+        quiet();
+    }
+
+    @Test void 모니터를_꽂은_채_처음_깔면_다_깔린_뒤_한_번_켜진다() throws Exception {
+        desktop = systemctl = false;
+        owner.ubuntu(ABSENT);
+        owner.machine(OFF);
+        owner.surface("a", 1920, 1080, HZ60);
+        expect("STARTING", "machine");
+        owner.machine(OFF);   // 깔린 것이 없어 켜지지 않는다
+        expect("GAVE_UP");
+        owner.machine(STARTING);   // 설치가 켰다
+        owner.machine(UP);
+        expect("STARTING", "open 1920x1080 60.0", "show a x1.0 60.0", "refresh 60.0", "start");
+        quiet();   // initrd 에는 켜라고 하지 않는다
+        systemctl = true;
+        finishInstall();
+    }
+
+    @Test void 까는_동안_꽂아도_다_깔린_뒤_한_번_켜진다() throws Exception {
+        desktop = false;
+        owner.ubuntu(ABSENT);
+        owner.machine(STARTING);
+        owner.machine(UP);
+        quiet();
+        plugged();
+        quiet();
+        finishInstall();
+    }
+
+    @Test void 우분투로_넘어간_뒤에_꽂아도_다_깔린_뒤_한_번_켜진다() throws Exception {
+        desktop = false;
+        owner.ubuntu(ABSENT);
+        owner.machine(UP);
+        owner.ubuntu(RUNNING);
+        plugged();
+        expect("session");
+        desktop = true;
+        owner.ubuntu(INSTALLED);
+        expect("session");
+        assertEquals(1, launches);
+        quiet();
+    }
+
+    @Test void 다_깔린_뒤에_꽂으면_한_번_켜진다() throws Exception {
+        owner.machine(UP);
+        plugged();
+        expect("session");
+        owner.ubuntu(INSTALLED);   // 같은 말이 되풀이해 온다
+        quiet();
+        assertEquals(1, launches);
+    }
+
+    @Test void 디스크를_오래_살피는_부팅에서는_우분투가_답할_때_한_번_켜진다() throws Exception {
+        systemctl = false;
+        owner.ubuntu(ABSENT);
+        owner.machine(STARTING);
+        owner.machine(UP);
+        plugged();
+        quiet();
+        systemctl = true;
+        owner.ubuntu(RUNNING);
+        expect("session");
+        owner.painted(link);
+        expect("UP");
+        owner.ubuntu(INSTALLED);   // 우분투는 켤 때마다 다 깔렸다고 한 번 말한다
+        expect("session");
+        quiet();
+        assertEquals(1, launches);
+    }
+
+    @Test void 뜨지_못한_데스크탑은_다시_꽂거나_껐다_켜면_다시_켜진다() throws Exception {
+        owner.machine(UP);
+        plugged();
+        expect("session");
+        running = false;   // 첫 장을 내기 전에 죽었다
+        owner.clear();
+        expect("hide");
+        quiet();
+        owner.surface("b", 1920, 1080, HZ60);
+        expect("show b x1.0 60.0", "refresh 60.0", "session");
+        assertEquals(2, launches);
+        running = false;
+        owner.wanted(false);
+        expect("session off", "hide", "close");
+        owner.wanted(true);
+        expect("STARTING", "open 1920x1080 60.0", "show b x1.0 60.0", "refresh 60.0", "start", "session");
+        assertEquals(3, launches);
+        quiet();
+    }
+
+    @Test void 떠_있는_데스크탑은_다시_꽂아도_세션을_건드리지_않는다() throws Exception {
+        upOn("a");
+        owner.clear();
+        expect("hide");
+        owner.surface("b", 1920, 1080, HZ60);
+        expect("show b x1.0 60.0", "refresh 60.0");
+        quiet();
+    }
+
+    @Test void 켜라는_말이_안_되면_될_때까지_다시_하고_까닭을_쥔다() throws Exception {
+        systemctl = false;
+        owner.machine(UP);
+        plugged();
+        expect("session");
+        quiet();   // 바로 되풀이하지 않는다
+        assertTrue(owner.describe().contains("systemctl: not found"), owner.describe());
+        clock.addAndGet(ScreenOwner.AGAIN_MS);
+        expect("session");
+        assertEquals(0, launches);
+        systemctl = true;
+        clock.addAndGet(ScreenOwner.AGAIN_MS);
+        expect("session");
+        assertEquals(1, launches);
+        assertFalse(owner.describe().contains("systemctl"), owner.describe());
+        clock.addAndGet(ScreenOwner.AGAIN_MS);
+        quiet();
+    }
+
+    @Test void 켜지_못하는_동안_메인의_시계는_처음으로_돌아가지_않는다() throws Exception {
+        systemctl = false;
+        owner.machine(UP);
+        plugged();
+        for (int i = 0; i < 2; i++) {
+            expect("session");
+            clock.addAndGet(50_000);
+        }
+        assertTrue(life.startingMs(clock.get()) > io.github.gjaku1031.pocketop.monitorapp.MonitorNotice.STARTING_LIMIT_MS, "모니터가 시작되지 않는다고 말한다");
+    }
+
+    @Test void 뽑혀_있는_동안_다_깔리면_꽂을_때_켜진다() throws Exception {
+        owner.ubuntu(ABSENT);
+        owner.machine(UP);
+        plugged();
+        owner.clear();
+        expect("hide");
+        owner.ubuntu(INSTALLED);
+        quiet();
+        owner.surface("a", 1920, 1080, HZ60);
+        expect("show a x1.0 60.0", "refresh 60.0", "session");
+        assertEquals(1, launches);
+    }
+
+    @Test void 끈_데스크탑은_다_깔려도_켜지_않는다() throws Exception {
+        owner.ubuntu(ABSENT);
+        owner.machine(UP);
+        plugged();
+        owner.wanted(false);
+        expect("hide", "close");   // initrd 에는 내리라고도 하지 않는다
+        owner.ubuntu(INSTALLED);
+        quiet();
+        assertEquals(0, launches);
     }
 }
