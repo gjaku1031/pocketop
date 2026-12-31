@@ -28,6 +28,9 @@ final class VmDesk implements VmPort {
 
         void stop(boolean force) throws IOException;
 
+        /** 폰의 램을 스왑으로 쓸지 고른다 */
+        void swap(SwapPlan.Choice choice) throws IOException;
+
         /** 닫을 때까지 켜라는 말을 모두 거절하게 한다 */
         void hold() throws IOException;
 
@@ -114,7 +117,8 @@ final class VmDesk implements VmPort {
                     .append('\n').append(Texts.get(s.answers() ? R.string.vm_answers : R.string.vm_silent));
         }
         b.append('\n').append(Texts.get(R.string.vm_limit, s.limitMb()));
-        if (s.lessMb() != 0) b.append('\n').append(Texts.get(R.string.vm_less, s.lessMb()));
+        b.append('\n').append(text(s.swap(), s.memMb() > 0));
+        if (s.lessMb() != 0) b.append('\n').append(Texts.get(R.string.vm_less, s.lessMb(), VmEngine.DEFAULT_MB));
         if (s.before() != null && !s.before().equals(s.why())) b.append('\n').append(Texts.get(R.string.vm_before, s.before().text()));
         switch (s.disk()) {
             case CHECKING -> b.append('\n').append(Texts.get(R.string.vm_disk_checking));
@@ -123,6 +127,27 @@ final class VmDesk implements VmPort {
             case FINE -> { }
         }
         return b.toString();
+    }
+
+    private static String text(VmStatus.Swap s, boolean on) {
+        return Texts.get(R.string.vm_swap, switch (s.now()) {
+            case NEEDLESS -> Texts.get(R.string.vm_swap_needless);
+            case UNABLE -> Texts.get(R.string.vm_swap_unable);
+            case OFF -> Texts.get(R.string.vm_swap_off);
+            case WAITING -> on ? Texts.get(R.string.vm_swap_waiting) : Texts.get(R.string.vm_swap_ready, s.mb());
+            case ON -> Texts.get(R.string.vm_swap_on, s.mb(), s.heldMb());
+            case FULL -> Texts.get(R.string.vm_swap_full, s.mb(), s.heldMb());
+            case FAILED -> Texts.get(R.string.vm_swap_failed);
+        });
+    }
+
+    @Override public String swap(String choice) throws IOException {
+        try (Seen seen = new Seen(remote.get())) {
+            VmStatus s = seen.until(x -> true, BIND_MS, p -> { });
+            if (choice == null) return text(s.swap(), s.memMb() > 0);
+            seen.remote.swap(SwapPlan.Choice.valueOf(choice.toUpperCase(java.util.Locale.ROOT)));
+            return Texts.get(s.live() ? R.string.vm_swap_next : R.string.vm_swap_set, choice);
+        }
     }
 
     /** 끊었는데 멈추지 않는다: 더 기다려도 끝난다는 약속이 없다 */

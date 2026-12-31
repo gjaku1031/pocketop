@@ -10,7 +10,9 @@ import java.util.List;
 
 /** 칩의 한도와 창의 자리: 틀리면 폰이 멎거나 게스트가 뜨지 않는다 */
 class VmSpecTest {
-    private static VmSpec of(int memMb) { return new VmSpec(new File("k"), new File("i"), List.of(), memMb, 6, true, "ko_KR.UTF-8", "Asia/Seoul"); }
+    private static VmSpec of(int memMb) { return of(memMb, 0); }
+
+    private static VmSpec of(int memMb, int swapMb) { return new VmSpec(new File("k"), new File("i"), List.of(), memMb, swapMb, 6, true, "ko_KR.UTF-8", "Asia/Seoul"); }
 
     @Test void 잰_칩만_2048_보다_많이_받는다() {
         assertEquals(5120, Chip.limitMb("s5e9955", "kvm.arm-protected"));
@@ -24,6 +26,8 @@ class VmSpecTest {
         assertEquals(2048, Chip.limitMb("Tensor G5", "kvm.arm-protected"));
         assertEquals(2048, Chip.limitMb(null, "kvm.arm-protected"));
         assertEquals(2048, Chip.limitMb("", null));
+        assertTrue(Chip.halla("s5e8865", "halla") && Chip.halla("s5e9965", null));
+        assertEquals(false, Chip.halla("s5e9955", "kvm.arm-protected") || Chip.halla(null, null));
     }
 
     @Test void 한도의_까닭을_칩과_하이퍼바이저로_가른다() {
@@ -54,6 +58,41 @@ class VmSpecTest {
         assertEquals(256L << 20, of(512).windowBytes());
     }
 
+    @Test void 스왑의_자리는_창의_끝에서_떼고_커널에_따로_알린다() {
+        VmSpec s = of(2048, 4096);
+        assertEquals("pocketop_window=0xd7e00000,0x28000000,0x200000", s.params().get(0));
+        assertTrue(s.params().contains("pocketop.swap"));
+        assertEquals(640L << 20, s.sharedBytes());
+        assertEquals(638L << 20, s.windowBytes(), "그래픽이 스왑의 자리를 쓰면 안 된다");
+        assertEquals(4096, s.offline().swapMb());
+        assertTrue(of(2048).params().stream().noneMatch(p -> p.equals("pocketop.swap")));
+    }
+
+    @Test void 메모리를_더_줄_수_있는_폰에서는_고르지_않으면_스왑을_쓰지_않는다() {
+        assertEquals(4096, SwapPlan.swapMb(2048, SwapPlan.Choice.AUTO, 4096));
+        assertEquals(0, SwapPlan.swapMb(5120, SwapPlan.Choice.AUTO, 4096));
+        assertEquals(4096, SwapPlan.swapMb(5120, SwapPlan.Choice.ON, 4096));
+        assertEquals(0, SwapPlan.swapMb(2048, SwapPlan.Choice.OFF, 4096));
+        for (SwapPlan.Choice c : SwapPlan.Choice.values()) assertEquals(0, SwapPlan.swapMb(2048, c, 16384), "쪽이 16KB 면 옆의 것까지 지워진다");
+    }
+
+    @Test void 담는_한도는_폰에_남길_메모리와_앱의_한도를_넘지_않는다() {
+        int none = Integer.MAX_VALUE;
+        assertEquals(3000, SwapPlan.allowMb(4096, 0, 5048, 2048, none));
+        assertEquals(1500, SwapPlan.allowMb(4096, 1000, 2548, 2048, none), "이미 담은 것에 남은 것만큼 더");
+        assertEquals(1000, SwapPlan.allowMb(4096, 1000, 1700, 2048, none), "모자라면 지금에서 멈춘다");
+        assertEquals(4096, SwapPlan.allowMb(4096, 0, 20_000, 2048, none));
+        assertEquals(1126, SwapPlan.allowMb(4096, 0, 20_000, 2048, SwapPlan.APP_MB));
+        assertEquals(1126, SwapPlan.allowMb(4096, 3000, 20_000, 2048, SwapPlan.APP_MB));
+        assertTrue(SwapPlan.STOP_MB > VmEngine.LOW_MB);
+    }
+
+    @Test void 앱의_메모리_한도가_없다고_분명히_말할_때만_없는_것이다() {
+        assertTrue(VmHints.none("Memory limiter\n  disabled\n"));
+        assertTrue(VmHints.none("Unknown command: memory-limiter"));
+        for (String on : new String[] {null, "", "Memory limiter\n  enabled", "Error"}) assertEquals(false, VmHints.none(on));
+    }
+
     @Test void 안드로이드에_없는_것을_이름으로_말한다() {
         assertEquals(List.of(), AvfHypervisor.absent(new String[][] {{"java.util.ArrayList", "add", "size"}, {"java.util.Map$Entry", "getKey"}}));
         assertEquals(List.of("ArrayList.gone", "Gone$Builder", "ArrayList.lost"), AvfHypervisor.absent(
@@ -61,11 +100,11 @@ class VmSpecTest {
     }
 
     private static List<String> guest(String lang, String zone) {
-        return new VmSpec(new File("k"), new File("i"), List.of(), 2048, 6, true, lang, zone).offline().params().stream().filter(p -> p.startsWith("pocketop.")).toList();
+        return new VmSpec(new File("k"), new File("i"), List.of(), 2048, 0, 6, true, lang, zone).offline().params().stream().filter(p -> p.startsWith("pocketop.")).toList();
     }
 
     @Test void 네트워크를_단_우분투는_앱이_길을_정해_줄_때까지_나가지_않는다() {
-        VmSpec s = new VmSpec(new File("k"), new File("i"), List.of(), 2048, 6, true, "", "");
+        VmSpec s = new VmSpec(new File("k"), new File("i"), List.of(), 2048, 0, 6, true, "", "");
         assertEquals(1, s.params().stream().filter("pocketop.net=held"::equals).count());
         assertEquals(0, s.offline().params().stream().filter(p -> p.startsWith("pocketop.net")).count());
     }

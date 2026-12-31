@@ -357,6 +357,8 @@ stuck_as_told() { sync; while :; do sleep 3600; done; }
 
 # 커널 모듈: 화면은 앱의 창이 있을 때만 오른다. 카메라의 것은 쓸 때 넣는다
 insmod /run/pocketop/modules/pocketop_gpu.ko || say "no display module"
+# 폰의 램을 스왑으로: 창에 스왑 자리가 있을 때만 앱을 기다린다. 우분투가 답할 때는 이미 듣고 있어야 한다
+insmod /run/pocketop/modules/pocketop_swap.ko || say "no swap module"
 
 ready /dev/vda pocketop-system system; system=$did
 # 까는 동안에는 늦게 자리 잡기(delalloc)를 끈다: 파일의 크기와 이름이 디스크에 적힐 때 내용도 이미 적혀 있다.

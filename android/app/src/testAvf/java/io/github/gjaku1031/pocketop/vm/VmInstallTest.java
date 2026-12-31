@@ -34,7 +34,7 @@ class VmInstallTest {
         int stops;
         boolean early, stuck;
 
-        static VmStatus status(State s, VmWhy why, long run) { return new VmStatus(s, why, 0, 0, true, true, 2048, run, VmClient.Ubuntu.ABSENT, null, 0, VmStatus.Disk.FINE); }
+        static VmStatus status(State s, VmWhy why, long run) { return new VmStatus(s, why, 0, 0, true, true, 2048, run, VmClient.Ubuntu.ABSENT, null, 0, VmStatus.Disk.FINE, VmStatus.Swap.NONE); }
 
         void say(State s, VmWhy why, long run) { to.status(now = status(s, why, run)); }
 
@@ -59,6 +59,7 @@ class VmInstallTest {
             if (now.live() && !stuck) say(State.OFF, null, now.run());
         }
 
+        @Override public void swap(SwapPlan.Choice choice) { }
         @Override public void hold() { }
 
         @Override public void close() { }
@@ -91,7 +92,7 @@ class VmInstallTest {
         hear("boot", "{'state':'checking','disk':'home'}");
         hear("install", "{'state':'running','step':2,'of':7,'what':'ubuntu','bytes':10485760,'total':31457280}");
         hear("install", "{'state':'retrying','step':6,'of':7,'what':'desktop','percent':40,'error':'network','retry_s':30}");
-        remote.script.add(() -> remote.to.status(new VmStatus(State.UP, null, 0, 0, true, false, 2048, 6, VmClient.Ubuntu.ABSENT, null, 0, VmStatus.Disk.FINE)));   // 우분투의 relay 로 바뀌는 사이
+        remote.script.add(() -> remote.to.status(new VmStatus(State.UP, null, 0, 0, true, false, 2048, 6, VmClient.Ubuntu.ABSENT, null, 0, VmStatus.Disk.FINE, VmStatus.Swap.NONE)));   // 우분투의 relay 로 바뀌는 사이
         hear("install", "{'state':'running','step':8,'of':9,'what':'polishing'}");
         hear("install", "{'state':'done'}");
         install();

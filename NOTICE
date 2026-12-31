@@ -102,7 +102,8 @@ Packed only in the avf edition of the app, for its virtual machine (vm/)
                       Copyright (C) Linus Torvalds and the Linux kernel authors
                       (licenses/GPL-2.0.txt). The changes are in
                       vm/kernel/patches.
-  pocketop_gpu.ko     the Pocketop project, GPL-2.0-only (vm/module)
+  pocketop_gpu.ko, pocketop_swap.ko
+                      the Pocketop project, GPL-2.0-only (vm/module)
   v4l2loopback 0.15.4 GPL-2.0-or-later
                       Copyright (C) 2005-2009 Vasily Levin,
                       2010-2023 IOhannes m zmoelnig, 2011 Stefan Diewald,
@@ -110,9 +111,10 @@ Packed only in the avf edition of the app, for its virtual machine (vm/)
   virglrenderer, MIT, modified (licenses/virglrenderer.txt, with the notices
                       of venus-protocol, xxHash and the C11 threads emulation).
                       The changes are in vm/venus/patches.
-  Mesa 26.2.8, Venus Vulkan driver, MIT
+  Mesa 26.2.8, Venus Vulkan driver, MIT, modified
                       Copyright 2019-2026 Google LLC and the Mesa authors
-                      (licenses/mesa-MIT.txt)
+                      (licenses/mesa-MIT.txt). The changes are in
+                      vm/venus/patches.
   Ubuntu 26.04 programs in the initrd (vm/system), not modified: busybox
                       (GPL-2.0), e2fsprogs (GPL-2.0, LGPL-2.0), gpgv
                       (GPL-3.0-or-later), glibc, libgcrypt, libgpg-error

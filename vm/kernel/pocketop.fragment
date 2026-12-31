@@ -138,6 +138,8 @@ CONFIG_ZSMALLOC=y
 CONFIG_ZRAM=y
 CONFIG_ZRAM_BACKEND_LZ4=y
 CONFIG_ZRAM_DEF_COMP_LZ4=y
+# 여러 세대로 나눠 회수(MGLRU). 꺼진 채 든다: 폰의 램을 스왑으로 쓸 때만 pocketop-swap 이 켠다
+CONFIG_LRU_GEN=y
 
 # --- 데스크탑: 화면과 입력. logind 의 자리(seat0)가 VT 를 쓴다
 CONFIG_VT=y

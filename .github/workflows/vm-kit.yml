@@ -8,7 +8,7 @@ permissions:
 
 on:
   pull_request:
-    paths: &paths ['vm/kernel/**', 'vm/module/**', 'vm/venus/**', 'vm/relay/**', 'vm/system/**', 'vm/session/**', 'vm/*', 'guest/assets/linux/pocketop-phone-place.py', '.github/workflows/vm-kit.yml']
+    paths: &paths ['vm/kernel/**', 'vm/module/**', 'vm/venus/**', 'vm/relay/**', 'vm/swap/**', 'vm/system/**', 'vm/session/**', 'vm/*', 'guest/assets/linux/pocketop-phone-place.py', '.github/workflows/vm-kit.yml']
   push:
     branches: [avf, main]
     paths: *paths
@@ -67,7 +67,7 @@ jobs:
           path: |
             vm/module/out
             vm/venus/out
-          key: vm-venus-${{ hashFiles('vm/Dockerfile', 'vm/common.sh', 'vm/kernel/SOURCE', 'vm/kernel/config', 'vm/kernel/patches/**', 'vm/kernel/build.sh', 'vm/module/**', 'vm/venus/SOURCE', 'vm/venus/build.sh', 'vm/venus/host/**', 'vm/venus/include/**', 'vm/venus/patches/**', 'vm/venus/test/**') }}
+          key: vm-venus-${{ hashFiles('vm/Dockerfile', 'vm/common.sh', 'vm/kernel/SOURCE', 'vm/kernel/config', 'vm/kernel/patches/**', 'vm/kernel/build.sh', 'vm/module/**', 'vm/swap/pocketop_swap_proto.h', 'vm/venus/SOURCE', 'vm/venus/build.sh', 'vm/venus/host/**', 'vm/venus/include/**', 'vm/venus/patches/**', 'vm/venus/test/**') }}
 
       - name: 모듈과 Venus
         if: steps.venus.outputs.cache-hit != 'true'
@@ -109,7 +109,7 @@ jobs:
       # gl-ubuntu 만 뺀다: 우분투의 옛 Mesa 를 보는 단계라 알려진 결함으로 멈추고 우리 것의 시험이 아니다
       - name: QEMU 시험 (커널 설정, Vulkan, 화면, GL)
         if: ${{ !inputs.build_only }}
-        run: vm/venus/test-qemu.sh kernel vulkan multi fill churn restart stall kms kms-off kms-gl kms-drirc gl direct beat late late-copy phone
+        run: vm/venus/test-qemu.sh kernel vulkan multi fill churn restart stall kms kms-off kms-gl kms-drirc gl close direct beat late late-copy phone
 
       - uses: actions/upload-artifact@v4
         if: failure()
@@ -131,7 +131,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        stages: ['disks repair source', 'system', 'installed']
+        stages: ['disks repair source', 'system', 'installed', 'swap']
     steps:
       - uses: actions/checkout@v4
 
