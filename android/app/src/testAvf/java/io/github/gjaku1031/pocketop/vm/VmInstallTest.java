@@ -154,6 +154,10 @@ class VmInstallTest {
         assertFalse(remote.now.live());
     }
 
+    @Test void 일꾼_상주가_주는_권한이_켤_때_보는_권한과_같다() {
+        assertEquals(VmFacts.PERMISSIONS, io.github.gjaku1031.pocketop.shellworker.WorkerOutputs.grantVm("io.example.app").stream().map(a -> a.get(3)).toList());
+    }
+
     @Test void 받는_걸음을_안다() throws Exception {
         assertTrue(InstallStep.of(new JSONObject("{\"what\":\"desktop\",\"percent\":3}")).downloads());
         assertFalse(InstallStep.of(new JSONObject("{\"what\":\"desktop-setup\",\"percent\":3}")).downloads());

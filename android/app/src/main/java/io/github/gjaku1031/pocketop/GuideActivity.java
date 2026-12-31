@@ -299,6 +299,7 @@ public class GuideActivity extends Activity {
         if (look == UbuntuStep.SHORT)
             warn(Texts.get(R.string.guide_ubuntu_short, size(UbuntuStep.more(installer.baseFree(), installer.freeBytes()))));
         pill(R.string.job_name_base, true, look == UbuntuStep.SHORT ? null : () -> start(job));
+        if (installer.inVm()) return;   // 가상 머신의 우분투를 백업에서 가져오는 것은 아직 없다 (backup.AvfGuestBackup)
         para(Texts.get(R.string.guide_restore_text));
         pill(R.string.guide_restore, false, this::restore);
     }

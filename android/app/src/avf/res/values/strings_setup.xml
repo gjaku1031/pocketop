@@ -31,6 +31,7 @@
     <string name="setup_metered">Stopped before using mobile data. Continue the install to allow it</string>
     <string name="setup_pair_first">Pair wireless debugging first: Android gives permission to start virtual machines only that way</string>
     <string name="setup_grant_failed">Couldn’t get permission to start virtual machines. %1$s</string>
+    <string name="setup_grant_later">Try again in a minute</string>
     <string name="setup_alone">Don’t run other virtual machines, such as the Linux terminal, along with Pocketop: this phone can freeze</string>
     <string name="setup_already">Ubuntu is already installed</string>
     <string name="setup_not_here">Not available here: Ubuntu runs in a virtual machine</string>

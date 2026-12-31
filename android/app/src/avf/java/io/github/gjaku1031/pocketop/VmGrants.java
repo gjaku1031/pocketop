@@ -11,6 +11,11 @@ import io.github.gjaku1031.pocketop.guest.AvfSetup;
 import io.github.gjaku1031.pocketop.pacesetter.MonitorPacesetter;
 import io.github.gjaku1031.pocketop.pacesetter.PhoneCommand;
 import io.github.gjaku1031.pocketop.settings.PocketopSettings;
+import io.github.gjaku1031.pocketop.shellworker.ShellWorker;
+import io.github.gjaku1031.pocketop.shellworker.WorkerDoor;
+import io.github.gjaku1031.pocketop.shellworker.WorkerOutputs;
+import io.github.gjaku1031.pocketop.shellworker.WorkerRequest;
+import io.github.gjaku1031.pocketop.shellworker.WorkerVerb;
 import io.github.gjaku1031.pocketop.text.Texts;
 import io.github.gjaku1031.pocketop.vm.VmFacts;
 
@@ -31,10 +36,12 @@ final class VmGrants implements AvfSetup.Grants {
     @Override public boolean reachable() { return PocketopSettings.wirelessUse(app) && MonitorPacesetter.of(app).pairing() == MonitorPacesetter.Pairing.PAIRED; }
 
     @Override public void get() throws IOException {
-        String grants = VmFacts.PERMISSIONS.stream().map(p -> "pm grant " + app.getPackageName() + " " + p).collect(Collectors.joining("; "));
-        PhoneCommand.Result r = PhoneCommand.run(app, grants, SHELL_MS);
+        // 짝짓기 뒤에는 앱이 무선 디버깅을 스스로 끈다: 그때도 살아 있는 일꾼 상주에게 먼저 맡긴다
+        WorkerDoor.Reply w = ShellWorker.of(app).call(WorkerRequest.of(WorkerVerb.GRANT_VM));
+        PhoneCommand.Result r = w.reached() ? new PhoneCommand.Result(w.out(), w.ok() ? null : Texts.get(R.string.setup_grant_later))
+                : PhoneCommand.run(app, WorkerOutputs.grantVm(app.getPackageName()).stream().map(a -> String.join(" ", a)).collect(Collectors.joining("; ")), SHELL_MS);
         if (missing()) {
-            Log.w("Pocketop", "가상 머신의 권한을 받지 못함: " + r);
+            Log.w("Pocketop", "가상 머신의 권한을 받지 못함: " + r + ", 일꾼 상주: " + w.why());
             throw new ShownFailure(() -> Texts.get(R.string.setup_grant_failed, r.ran() ? r.tail(2) : r.why()));
         }
         freshVmProcess();

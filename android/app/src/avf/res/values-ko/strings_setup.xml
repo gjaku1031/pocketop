@@ -31,6 +31,7 @@
     <string name="setup_metered">모바일 데이터를 쓰기 전에 멈춤. 이어서 설치를 누르면 모바일 데이터 사용</string>
     <string name="setup_pair_first">무선 디버깅 페어링 필요. 가상 머신을 켤 권한은 이 방법으로만 받을 수 있음</string>
     <string name="setup_grant_failed">가상 머신 권한을 받을 수 없습니다. %1$s</string>
+    <string name="setup_grant_later">1분 뒤 다시 시도하십시오</string>
     <string name="setup_alone">리눅스 터미널 등 다른 가상 머신을 같이 켜면 폰이 멈출 수 있음</string>
     <string name="setup_already">우분투가 이미 설치되어 있음</string>
     <string name="setup_not_here">우분투가 가상 머신에서 실행되는 버전에는 없음</string>

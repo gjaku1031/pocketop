@@ -101,9 +101,10 @@ final class WorkerJobs implements WorkerDoor.Jobs {
                 quit.run();
                 return new WorkerDoor.Done(0, "");
             case GRANT_SECURE: return phone.exec(WorkerOutputs.grantSecure(pkg));
+            case GRANT_VM: return inOrder(WorkerOutputs.grantVm(pkg));
             case CAPABILITY:
                 return new WorkerDoor.Done(0, WorkerOutputs.capabilityBlock(phone.exists(SFDO), phone.exec(WorkerOutputs.halCheck()).out()));
-            case CHILD_LIMIT: return childLimit();
+            case CHILD_LIMIT: return inOrder(WorkerOutputs.childLimitOff(sdk));
             case DEX: return phone.exec(WorkerOutputs.dex());
             case DEBUG_FLAGS: return debugFlags();
             case DISPLAY_LOG: return new WorkerDoor.Done(0, DisplayLog.collect(phone));
@@ -121,10 +122,10 @@ final class WorkerJobs implements WorkerDoor.Jobs {
     private static WorkerDoor.Done panel(PanelDesk.Answer a) { return new WorkerDoor.Done(a.ok() ? 0 : 1, a.text()); }
 
     /** 셸 길의 {@code a; b; c} 처럼 차례대로 돌려 출력을 잇는다. 종료 값은 마지막 것 */
-    private WorkerDoor.Done childLimit() {
+    private WorkerDoor.Done inOrder(List<List<String>> commands) {
         StringBuilder b = new StringBuilder();
         int exit = 0;
-        for (List<String> argv : WorkerOutputs.childLimitOff(sdk)) {
+        for (List<String> argv : commands) {
             WorkerDoor.Done d = phone.exec(argv);
             b.append(d.out());
             if (!d.out().isEmpty() && !d.out().endsWith("\n")) b.append('\n');
