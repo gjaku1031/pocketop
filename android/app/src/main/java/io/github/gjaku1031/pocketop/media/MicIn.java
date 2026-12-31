@@ -48,7 +48,7 @@ import java.util.List;
  *     무음을 이어 보낸다. 까닭은 {@link Listener#onBlocked} 로 (머리줄 '통화 중 — 마이크 꺼짐'). 풀리면 저절로 다시 붙는다.</li>
  * </ul>
  * 파이프는 pulse 가 읽고 쓰기 둘 다로 열어 두므로 (module-pipe-source.c: pa_open_cloexec(filename, O_RDWR, 0)) 쓰는 쪽이 없어도 pulse 는 멈추지 않는다. 이쪽은 막히지 않게 열고 써서,
- * pulse 가 읽지 않으면 그 10ms 묶음을 버린다.
+ * pulse 가 읽지 않으면 그 10ms 묶음을 버린다. 오래 읽지 않으면 마이크를 닫고 다시 읽을 때 연다 ({@link MicPipe}).
  */
 final class MicIn {
     static final String TAG = "PocketopMic";
@@ -235,6 +235,7 @@ final class MicIn {
         byte[] buf = new byte[CHUNK];
         byte[] silence = new byte[CHUNK];
         MicLoop.Ended how = MicLoop.Ended.UNWANTED;
+        MicPipe to = new MicPipe(end(fd), SystemClock::uptimeMillis);
         fallback(pick.fallback);
         report(pick.mute ? State.MUTED : State.ON);
         block(null);   // 통로가 없다고 말해 두었을 수 있다
@@ -304,26 +305,32 @@ final class MicIn {
                     if (!pick.mute) filled++;
                 }
                 chunks++;
-                try {
-                    if (gone(fd)) {
-                        Log.w(TAG, "마이크 통로의 받는 쪽이 끝남");
-                        how = MicLoop.Ended.PIPE;
-                        break;
-                    }
-                    int w = Os.write(fd, out, 0, n - n % FRAME);
-                    if (w % FRAME != 0) {   // 반 프레임만 갔다: 이어 쓰면 뒤가 모두 어긋난다. 새로 연다
-                        how = MicLoop.Ended.PIPE;
-                        break;
-                    }
-                } catch (ErrnoException e) {
-                    if (e.errno == OsConstants.EAGAIN || e.errno == OsConstants.EINTR) { dropped++; continue; }   // pulse 가 아직 읽지 않음: 이 묶음은 버린다
-                    Log.w(TAG, "파이프 쓰기: " + e);
-                    how = MicLoop.Ended.PIPE;
-                    break;
-                } catch (java.io.InterruptedIOException e) {
-                    break;
-                }
+                MicPipe.Put put = to.put(out, n - n % FRAME);
+                if (put == MicPipe.Put.GONE) { how = MicLoop.Ended.PIPE; break; }
+                if (put == MicPipe.Put.SENT) continue;
+                dropped++;   // 게스트가 아직 읽지 않음: 이 묶음은 버린다
+                if (put == MicPipe.Put.DROPPED) continue;
+                Log.w(TAG, "우분투가 마이크를 읽지 않음: 다시 읽을 때까지 닫는다");
+                synchronized (sessionLock) { forget(); block(null); device = "-"; }
+                if (rec != null) { rec.close(); rec = null; }
+                if (sco) { Sco.release(am); sco = false; }
+                report(State.OFF);
+                if (!to.awaitReader(loop::wanted)) break;
+                Log.i(TAG, "우분투가 마이크를 다시 읽음");
+                // 그사이 장치나 권한이 바뀌었을 수 있다
+                gen = routeGen;
+                pick = pick();
+                fallback(pick.fallback);
+                if (!pick.mute && !permitted()) { how = MicLoop.Ended.NO_PERMISSION; break; }
+                want = preferred(pick);
+                sco = pick.bluetooth() && Sco.acquire(am, want);
+                nextOpen = 0;
+                if (pick.mute) device = MUTED;
+                report(pick.mute ? State.MUTED : State.ON);
             }
+        } catch (IOException e) {
+            Log.w(TAG, "마이크 통로가 끊김: " + e);
+            how = MicLoop.Ended.PIPE;
         } finally {
             synchronized (sessionLock) { forget(); block(null); device = "-"; }
             if (rec != null) rec.close();
@@ -352,14 +359,34 @@ final class MicIn {
     }
 
     /**
-     * 받는 쪽이 끝났나. avf 판에서는 게스트의 데몬이 죽어도 relay 가 앱이 보내는 것을 받아 버려 쓰기가 실패하지 않는다. 통로로 오는 것은 없으므로
+     * 통로의 이쪽 끝. avf 판에서는 게스트의 데몬이 죽어도 relay 가 앱이 보내는 것을 받아 버려 쓰기가 실패하지 않는다. 통로로 오는 것은 없으므로
      * 읽을 것이 있으면 끝난 것이다. 지금 판의 파이프는 읽는 쪽이 없어지면 여기서도 알려진다 (POLLERR)
      */
-    private static boolean gone(FileDescriptor fd) throws ErrnoException {
+    private static MicPipe.End end(FileDescriptor fd) {
         StructPollfd p = new StructPollfd();
         p.fd = fd;
-        p.events = (short) OsConstants.POLLIN;
-        return Os.poll(new StructPollfd[] {p}, 0) > 0;
+        return new MicPipe.End() {
+            @Override public int write(byte[] b, int n) throws IOException {
+                try {
+                    return Os.write(fd, b, 0, n);
+                } catch (ErrnoException e) {
+                    if (e.errno == OsConstants.EAGAIN || e.errno == OsConstants.EINTR) return -1;
+                    throw new IOException(e);
+                }
+            }
+
+            @Override public boolean room(int ms) throws IOException {
+                p.events = (short) (ms == 0 ? OsConstants.POLLIN : OsConstants.POLLIN | OsConstants.POLLOUT);
+                try {
+                    if (Os.poll(new StructPollfd[] {p}, ms) == 0) return false;
+                } catch (ErrnoException e) {
+                    if (e.errno == OsConstants.EINTR) return false;
+                    throw new IOException(e);
+                }
+                if ((p.revents & ~OsConstants.POLLOUT) != 0) throw new IOException("the reader is gone");
+                return true;
+            }
+        };
     }
 
     /**
