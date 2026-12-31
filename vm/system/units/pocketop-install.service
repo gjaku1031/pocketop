@@ -4,7 +4,8 @@ Description=Pocketop: install the desktop
 After=pocketop-relay.service systemd-networkd.service systemd-resolved.service dbus.service
 Wants=pocketop-relay.service
 [Service]
-Type=oneshot
+# oneshot 이면 데스크탑을 다 깔 때까지 systemd 가 켜지는 중으로 친다
+Type=exec
 RemainAfterExit=yes
 ExecStart=/run/pocketop/bin/pocketop-install desktop
 # 까는 동안에도 터미널은 쓴다
