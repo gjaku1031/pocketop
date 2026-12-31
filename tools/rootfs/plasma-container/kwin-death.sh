@@ -49,6 +49,8 @@ until_ 20 on_screen $hung; until_ 20 on_screen $app
 sleep 3; echo "app_before=$(kill -0 $app 2>/dev/null && echo yes || echo no)"
 echo "screen_rule=$(for p in $app $hung $job; do on_screen "$p" && echo -n 'yes ' || echo -n 'no '; done)"
 kill -STOP $hung
+# 코어 덤프를 받는 커널(CI)에서는 덤프하는 동안 KWin 이 끝나지 않는다. 아래의 1초가 그 기계의 속도에 걸리지 않게 pocketop-kwin 이 끈다
+echo "core_limit=$(awk '/^Max core file size/{print $5}' "/proc/$(inner)/limits")"
 kill -SEGV "$(inner)"
 ended crash_end 10
 echo "crash_log=$(grep -c 'KWin 이 끝나' /tmp/first.log)"

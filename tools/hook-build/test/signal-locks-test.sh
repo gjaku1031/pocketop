@@ -29,6 +29,8 @@ forks() {
   if [[ $got =~ ^ok\ ([0-9]+)$ ]] && [ "${BASH_REMATCH[1]}" -ge "$3" ]; then echo "ok   fork: $1 (${BASH_REMATCH[1]})"
   else echo "FAIL fork: $1"; printf '%s\n' "$got" | sed 's/^/     | /'; fail=1; fi
 }
+# 표가 아직 없을 때 해야 한다: 아래의 link 가 표를 만든다
+forks "하드 링크의 표를 찾는 fstat 중에" fstat-search 1
 forks "/proc/<번호>/root 를 여닫는 중에" proc-root 1
 wrap=("$t/android-filter")   # 하드 링크를 막아야 훅이 흉내 낸다 (폰의 SELinux)
 locks "흉내 낸 하드 링크 만들기" link 1

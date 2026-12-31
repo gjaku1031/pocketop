@@ -57,7 +57,9 @@ class ClipDoorTest {
 
     @Test void 비밀이라는_표시도_간다() throws Exception {
         TestDoorKeys k = TestDoorKeys.make();
-        assertNull(exchange(k, k, "암호", true, setter)[0]);
+        String[] r = exchange(k, k, "암호", true, setter);
+        assertNull(r[0]);
+        assertEquals("넣음 (비밀)", r[1], "상주의 로그에는 길이도 남지 않는다");
         assertEquals(List.of("암호 (비밀)"), put);
     }
 
