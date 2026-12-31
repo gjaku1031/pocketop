@@ -53,6 +53,7 @@
     <string name="vm_why_disk_older">이 버전에서 쓸 수 없는 이전 우분투. 설정 › 우분투에서 다시 설치 필요</string>
     <string name="vm_why_other_app">다른 Pocketop이 켜져 있음. 그 앱에서 종료한 뒤 켜기</string>
     <string name="vm_why_crashing">%1$s분 안에 여러 번 비정상 종료되어 켜지 않음. 한 번 더 켜면 켜짐</string>
+    <string name="vm_why_restarting">%1$s분 안에 우분투가 여러 번 다시 시작되어 꺼 둠. 켜면 다시 사용 가능</string>
     <string name="vm_why_updating">Pocketop 업데이트 중. 설치를 끝내거나 취소한 뒤 켜기</string>
     <string name="vm_why_start">안드로이드가 켜지 못함</string>
     <string name="vm_why_no_answer">%1$s분 동안 우분투 응답 없음</string>

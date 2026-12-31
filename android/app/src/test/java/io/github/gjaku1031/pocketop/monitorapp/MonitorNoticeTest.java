@@ -118,6 +118,27 @@ class MonitorNoticeTest {
     }
 
     @Test
+    void 우분투를_껐으면_죽었다고_하지_않고_켜는_법을_말한다() {
+        MonitorNotice.State s = installed();
+        s.gaveUp = s.ubuntuOff = true;
+        MonitorNotice n = MonitorNotice.of(s);
+        assertEquals(MonitorNotice.Kind.FAILED, n.kind, "타일이 다시 켠다");
+        assertEquals("우분투 꺼짐", n.title);
+        assertEquals("폰의 우분투 데스크톱 타일로 다시 시작", n.message);
+        assertEquals(null, n.phone, "사용자가 끈 것은 알리지 않는다");
+    }
+
+    @Test
+    void 켜지_못한_것은_되풀이해_죽은_것과_다르게_말한다() {
+        MonitorNotice.State s = installed();
+        s.gaveUp = s.failed = true;
+        MonitorNotice n = MonitorNotice.of(s);
+        assertEquals(MonitorNotice.Kind.FAILED, n.kind);
+        assertEquals("데스크톱이 시작되지 않음", n.title);
+        assertTrue(n.message.startsWith("폰의 우분투 데스크톱 타일로 다시 시작"), n.message);
+    }
+
+    @Test
     void 다른_Pocketop_이_켜져_있으면_죽은_것이_아니라_그렇다고_말한다() {
         MonitorNotice.State s = installed();
         s.gaveUp = s.otherApp = true;
