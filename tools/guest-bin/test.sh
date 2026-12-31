@@ -7,8 +7,8 @@ set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd); repo=$(cd "$here/../.." && pwd)
 hook=guest/build/rootfs/usr/lib/libddnatv-hook.so
 [ -f "$repo/$hook" ] || { echo "test.sh: $hook 이 없음 — tools/guest-bin/build.sh 먼저" >&2; exit 1; }
-# 시험 하나의 한도(초): 멎으면 어디서 섰는지 남기고 다음 시험으로 간다. 이 기계에서 바로 돌면 모두 합쳐 1분쯤이다
-if [ "$(uname -m)" = aarch64 ]; then limit=180; else limit=600; fi
+# 시험 하나의 한도(초): 멎으면 어디서 섰는지 남기고 다음 시험으로 간다. 이 기계에서 바로 돌면 모두 합쳐 1분쯤이고, 흉내 낸 CPU 에서는 rawsys 하나가 5분을 넘기도 한다
+if [ "$(uname -m)" = aarch64 ]; then limit=180; else limit=900; fi
 run="rc=0; for t in rawsys readlink camera pidfd ghostty-pool qt-vfork qt-focus gettext long-sock gosys-sock gosys-far getcwd sysusers openat2 ifaddrs uevent webrtc names signal-locks phone-files crash drm-node; do echo \"== \$t\"; bash tools/hook-build/test/limited.sh $limit bash tools/hook-build/test/\$t-test.sh $hook || rc=1; done; exit \$rc"
 if [ "$(uname -m)" = aarch64 ]; then cd "$repo"; exec bash -c "$run"; fi
 
