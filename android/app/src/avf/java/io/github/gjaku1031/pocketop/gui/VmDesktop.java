@@ -41,7 +41,9 @@ final class VmDesktop extends DesktopStub implements ScreenOwner.Port<Surface> {
     private final GuestInput input;
     private final DesktopSound sound = new DesktopSound();
     private final DesktopClip clip;
-    private final DesktopText text;
+    private final DesktopMarks marks;
+    private final DesktopLayout layout;
+    private final InputOrder order;
     /** 지금 이음. dump 만 본다 */
     private volatile RendererLink link;
 
@@ -52,7 +54,9 @@ final class VmDesktop extends DesktopStub implements ScreenOwner.Port<Surface> {
             @Override public void text(String s) { reports.clipboard(s, false); }
             @Override public void image(File f) { reports.image(f.getPath()); }
         });
-        text = new DesktopText(machine, input, new File(c.getFilesDir(), ".wayland-rt"));
+        marks = new DesktopMarks(machine, new File(c.getFilesDir(), ".wayland-rt"));
+        layout = new DesktopLayout(machine);
+        order = new InputOrder(input::input, () -> new ImeLine(machine, input));
         screen = new ScreenOwner<>(this, new LinkEnds(new File(c.getFilesDir(), "link-ends"), era(c), now()));
         screenThread = new Thread(screen, "pocketop-screen");
         screenThread.start();
@@ -89,23 +93,17 @@ final class VmDesktop extends DesktopStub implements ScreenOwner.Port<Surface> {
 
     @Override void clear() {
         screen.clear();
-        input.release();
+        order.reset();   // 뗌이 더 오지 않을 수 있다
     }
 
-    @Override void move(int x, int y) { input.move(x, y); }
-    @Override void button(int button, int down) {
-        input.button(button, down);
-        if (down == 1) text.pressed();
-    }
-    @Override void axis(int vertical, int horizontal) { input.axis(vertical, horizontal); }
-    @Override void key(int code, int down) {
-        input.key(code, down);
-        if (down == 1 && !GuestInput.modifier(code)) text.pressed();
-    }
-    @Override void commit(String s) { text.commit(s); }
-    @Override void preedit(String s) { text.preedit(s); }
-    @Override void awaitField() { text.awaitField(); }
-    @Override void keyboardLayout(String xkb) { text.layout(xkb); }
+    @Override void move(int x, int y) { order.input(DesktopCodes.T_MOVE, x, y); }
+    @Override void button(int button, int down) { order.input(DesktopCodes.T_BUTTON, button, down); }
+    @Override void axis(int vertical, int horizontal) { order.input(DesktopCodes.T_AXIS, vertical, horizontal); }
+    @Override void key(int code, int down) { order.input(DesktopCodes.T_KEY, code, down); }
+    @Override void commit(String s) { order.text('C', s == null ? "" : s); }
+    @Override void preedit(String s) { order.text('P', s); }
+    @Override void awaitField() { order.text('F', ""); }
+    @Override void keyboardLayout(String xkb) { layout.set(xkb); }
     @Override void clipboard(String s) { clip.phoneCopied(s); }
     @Override void clipboardImage(String path) { clip.phoneCopied(new File(path)); }
     @Override void audioTarget(String target) { sound.target(target); }
@@ -156,11 +154,14 @@ final class VmDesktop extends DesktopStub implements ScreenOwner.Port<Surface> {
     }
 
     @Override public void state(int state) {
-        clip.up(state == DesktopCodes.DESKTOP_UP);
-        text.up(state == DesktopCodes.DESKTOP_UP);
+        boolean up = state == DesktopCodes.DESKTOP_UP;
+        if (!up) order.reset();   // 끝난 데스크탑에 밀린 것이 다음 데스크탑에 들어가지 않게
+        clip.up(up);
+        marks.up(up);
+        layout.up(up);
         reports.desktop(state);
         // 이 판의 커서는 게스트의 그림 안에 있다: 떠 있는 동안 메인이 제 화살표를 겹쳐 그리지 않게 숨긴 것으로 알린다. 아니면 모르는 그림이라 화살표로 돌아간다
-        reports.cursor(new int[] {1, state == DesktopCodes.DESKTOP_UP ? 1 : 0, 0, 0, 0, 0}, GuestCursor.HEADER);
+        reports.cursor(new int[] {1, up ? 1 : 0, 0, 0, 0, 0}, GuestCursor.HEADER);
     }
 
     @Override public void fit(ScreenFit fit) {

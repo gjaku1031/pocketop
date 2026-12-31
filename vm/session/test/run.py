@@ -18,7 +18,7 @@ RUNTIME = "/run/user/1000"
 KEYS = dict(zip("1234567890", range(2, 12))) | {c: 16 + i for i, c in enumerate("qwertyuiop")} | {c: 30 + i for i, c in enumerate("asdfghjkl")} \
     | {c: 44 + i for i, c in enumerate("zxcvbnm")} | {"ctrl": 29, "alt": 56, "shift": 42, "enter": 28, "space": 57, "esc": 1, "f1": 59, "end": 107, "tab": 15, ".": 52}
 SLOW = float(os.environ.get("SLOW", "1"))
-# 누름이 KWin 을 지난 뒤 글자를 넣기까지: gui/DesktopText.GAP_MS. 에뮬레이션의 Kate 는 키 하나를 받는 데 더 걸려 크게 준다
+# 누름이 KWin 을 지난 뒤 글자를 넣기까지: gui/InputOrder.GAP_MS. 에뮬레이션의 Kate 는 키 하나를 받는 데 더 걸려 크게 준다
 GAP = float(os.environ.get("GAP", 0.03 * SLOW))
 results = []
 
@@ -97,7 +97,7 @@ def attach(vm, name, seconds=120):
 
 
 class Ime:
-    """gui/DesktopText 노릇. marks 는 메인이 읽는 표시"""
+    """gui/InputOrder 와 gui/DesktopMarks 노릇. marks 는 메인이 읽는 표시"""
 
     def __init__(self, vm, keys):
         self.keys = keys

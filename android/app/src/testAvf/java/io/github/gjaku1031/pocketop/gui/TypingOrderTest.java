@@ -1,5 +1,8 @@
 package io.github.gjaku1031.pocketop.gui;
 
+import static io.github.gjaku1031.pocketop.gui.DesktopCodes.T_BUTTON;
+import static io.github.gjaku1031.pocketop.gui.DesktopCodes.T_KEY;
+import static io.github.gjaku1031.pocketop.gui.DesktopCodes.T_MOVE;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -9,11 +12,9 @@ import io.github.gjaku1031.pocketop.relay.InputRecord;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
-import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
-import java.io.File;
 import java.io.IOException;
 import java.net.Socket;
 import java.nio.ByteBuffer;
@@ -41,8 +42,7 @@ class TypingOrderTest {
 
     private final SessionGuest guest = new SessionGuest();
     private final GuestInput input = new GuestInput(guest.dialer);
-    @TempDir File marks;
-    private DesktopText text;
+    private InputOrder order;
     private Socket keys, ime;
     private HangulInput.Composition hangul;
 
@@ -71,25 +71,20 @@ class TypingOrderTest {
      * @param answerMs 넣은 뒤 답하기까지
      */
     private void start(int keyMs, int commitMs, int answerMs, int stuckMs) throws Exception {
-        text = new DesktopText(guest.dialer, input, marks, stuckMs);
+        order = new InputOrder(input::input, () -> new ImeLine(guest.dialer, input), stuckMs, InputOrder.GAP_MS);
         input.fit(new ScreenFit(100, 100, 100, 100));
         input.machine(true);
         keys = guest.input();
-        text.up(true);
-        ime = guest.opened("/run/user/1000/pocketop-ime.sock");
-        assertEquals("W", SessionGuest.line(ime));
         keys.setSoTimeout(0);
-        ime.setSoTimeout(0);
         CountDownLatch linked = new CountDownLatch(1);
         run(() -> takeKeys(keyMs, linked));
         run(() -> takeText(commitMs, answerMs));
-        while (!linked.await(20, TimeUnit.MILLISECONDS)) input.key(1, 0);   // 붙은 것은 보내는 스레드만 안다
+        while (!linked.await(20, TimeUnit.MILLISECONDS)) input.input(T_KEY, 1, 0);   // 붙은 것은 보내는 스레드만 안다
         hangul = new HangulInput(on -> { }).open(new HangulInput.Output() {
-            @Override public void commit(String s) { if (!s.isEmpty()) text.commit(s); }
-            @Override public void preedit(String s) { text.preedit(s); }
+            @Override public void commit(String s) { if (!s.isEmpty()) order.text('C', s); }
+            @Override public void preedit(String s) { order.text('P', s); }
         });
         press(HangulInput.Key.LANG, 0);
-        SessionGuest.say(ime, "a1\n");
     }
 
     private interface Body { void run() throws Exception; }
@@ -109,7 +104,6 @@ class TypingOrderTest {
     }
 
     @AfterEach void close() throws IOException {
-        text.close();
         input.close();
         guest.close();
         program.shutdownNow();
@@ -155,6 +149,8 @@ class TypingOrderTest {
     }
 
     private void takeText(int commitMs, int answerMs) throws Exception {
+        ime = guest.opened(ImeLine.SOCKET);   // 앱은 첫 글자에서 붙는다
+        ime.setSoTimeout(0);
         while (true) {
             String line = SessionGuest.line(ime);
             String s = line.substring(1);
@@ -177,13 +173,12 @@ class TypingOrderTest {
     /** PocketopActivity 가 하는 대로: 한글이 먹지 않은 키만 그대로 간다 */
     private void press(HangulInput.Key key, int code) {
         if (!hangul.key(key)) down(code);
-        if (!hangul.key(key.up())) input.key(code, 0);
+        if (!hangul.key(key.up())) order.input(T_KEY, code, 0);
     }
 
     /** VmDesktop 이 하는 대로 */
     private void down(int code) {
-        input.key(code, 1);
-        if (!GuestInput.modifier(code)) text.pressed();
+        order.input(T_KEY, code, 1);
     }
 
     private void type(String s) {
@@ -193,21 +188,20 @@ class TypingOrderTest {
                 case '_':   // 빈칸을 떼기 전에 다음 자모를 친다 ('-' 에서 뗀다)
                     if (!hangul.key(HangulInput.Key.SPACE)) down(SPACE);
                     break;
-                case '-': input.key(SPACE, 0); break;
+                case '-': order.input(T_KEY, SPACE, 0); break;
                 case '\n': press(HangulInput.Key.OTHER, ENTER); break;
                 case '<': press(HangulInput.Key.DEL, BACKSPACE); break;
                 case '←': press(HangulInput.Key.OTHER, LEFT); break;
                 case '^':   // Ctrl+A
                     down(CTRL);
                     press(HangulInput.Key.letter('a').ctrl(), A);
-                    input.key(CTRL, 0);
+                    order.input(T_KEY, CTRL, 0);
                     break;
                 case '|':   // 마우스: 누르기 앞에 조합을 끝낸다 (guiBeforeClick)
                     hangul.flush();
-                    input.move(1, 1);
-                    input.button(LEFT_BUTTON, 1);
-                    text.pressed();
-                    input.button(LEFT_BUTTON, 0);
+                    order.input(T_MOVE, 1, 1);
+                    order.input(T_BUTTON, LEFT_BUTTON, 1);
+                    order.input(T_BUTTON, LEFT_BUTTON, 0);
                     break;
                 default:
                     char key = KEYS.get(c);
@@ -215,55 +209,53 @@ class TypingOrderTest {
                     if (shift) down(SHIFT);
                     HangulInput.Key k = HangulInput.Key.letter(Character.toLowerCase(key));
                     press(shift ? k.shift() : k, A);
-                    if (shift) input.key(SHIFT, 0);
+                    if (shift) order.input(T_KEY, SHIFT, 0);
             }
         }
     }
 
     private String result() throws Exception {
         hangul.flush();
-        text.commit(END);
+        order.text('C', END);
         done.await(40, TimeUnit.SECONDS);
         assertEquals(null, broken);
         Thread.sleep(3 * QUEUED_MS);
         synchronized (this) { return field.toString(); }
     }
 
-    /** 키가 늦을 때, 글자가 늦을 때, 답만 늦을 때, 모두 늦을 때 */
-    @ParameterizedTest @CsvSource({"0,0,0", "500,0,0", "0,500,0", "0,0,500", "2000,0,0", "0,2000,0", "0,0,2000", "200,150,160"})
+    /** 키가 늦을 때, 글자가 늦을 때, 답만 늦을 때, 모두 늦을 때. 된소리는 Shift 까지 두 번 늦는다 */
+    @ParameterizedTest @CsvSource({"0,0,0", "500,0,0", "0,500,0", "0,0,500", "1200,0,0", "0,2000,0", "0,0,2000", "200,150,160"})
     void 게스트가_늦어도_빠르게_친_글이_그대로_나온다(int keyMs, int commitMs, int answerMs) throws Exception {
-        start(keyMs, commitMs, answerMs, GuestInput.STUCK_MS);
+        start(keyMs, commitMs, answerMs, InputOrder.STUCK_MS);
         type("ㅎㅏㄴ ㅇㅣㅆ\n");
         assertEquals("한 있\n" + END, result());
     }
 
     @Test void 조합을_끝내는_키는_모두_글자_뒤에_들어간다() throws Exception {
-        start(20, 30, 200, GuestInput.STUCK_MS);
+        start(20, 30, 200, InputOrder.STUCK_MS);
         type("ㄱㅏ ㄴㅏ\nㄷㅏ←ㄹㅏ^ㅁㅏ|ㅂㅏ<<<ㅅㅏ");
         // '바' 를 지우는 셋째는 조합이 아니라 앞에 넣은 것을 지운다
         assertEquals("가 나\n라^마사" + END + "다", result());
     }
 
     @Test void 입력기가_멎어도_먼저_누른_빈칸이_되풀이되지_않는다() throws Exception {
-        start(0, 0, 1000, GuestInput.STUCK_MS);
+        start(0, 0, 1000, InputOrder.STUCK_MS);
         type("ㄱㅏ_ㄴ-ㅏ");
         assertEquals("가 나" + END, result());
     }
 
     @Test void 조합하다_지운_글자는_바로_뒤의_키에_되살아나지_않는다() throws Exception {
-        start(0, 100, 100, GuestInput.STUCK_MS);
+        start(0, 100, 100, InputOrder.STUCK_MS);
         type("ㄱㅏ ㄴ<<ㄷㅏ");
         assertEquals("가다" + END, result());
     }
 
     @Test void 입력기가_죽어도_키는_차례대로_가고_다시_붙은_뒤의_글자도_들어간다() throws Exception {
         start(0, 0, 60_000, 300);
-        type("ㄱㅏ ㄴㅏ\n");   // '가' 는 들어갔지만 답이 없다. 버린 데몬에 갈 '나' 는 사라진다
+        type("ㄱㅏ ㄴㅏ\n");   // '가' 는 들어갔지만 답이 없다. 멎은 데몬에 간 '나' 는 데몬과 함께 사라진다
         for (int i = 0; i < 200 && !now().endsWith("\n"); i++) Thread.sleep(20);
         assertEquals("가 \n", now());
-        ime = guest.opened("/run/user/1000/pocketop-ime.sock");
-        assertEquals("W", SessionGuest.line(ime));
-        ime.setSoTimeout(0);
+        ime.close();
         run(() -> takeText(0, 0));
         for (int i = 0; i < 100 && !now().contains("다"); i++) {   // 붙은 것은 읽는 스레드만 안다
             type("ㄷㅏ ");

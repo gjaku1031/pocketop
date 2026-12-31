@@ -39,7 +39,7 @@ final class SessionLink implements AutoCloseable {
     /** 붙지 못했거나 끊긴 뒤 다시 걸기까지 (ms) */
     private static final int AGAIN_MS = 500;
     /** 게스트의 데스크탑 사용자(uid 1000)의 XDG_RUNTIME_DIR */
-    private static final String RUNTIME = "/run/user/1000/";
+    static final String RUNTIME = "/run/user/1000/";
     /** 데몬이 보내는 한 줄의 상한. 넘으면 다른 것이 붙은 것이다 */
     private static final int LINE = 256;
 
@@ -119,8 +119,7 @@ final class SessionLink implements AutoCloseable {
         drop();
     }
 
-    /** 지금 이음을 버린다. 데스크탑이 떠 있으면 곧 다시 붙는다 */
-    void drop() {
+    private void drop() {
         RelayLink l;
         synchronized (this) { l = link; }
         if (l != null) close(l);

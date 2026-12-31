@@ -49,13 +49,22 @@ final class SessionGuest implements AutoCloseable {
         return s;
     }
 
-    /** 앱이 건 다음 열기를 받아 된다고 답한다. want 는 머리에 있어야 할 글 */
-    Socket opened(String want) throws IOException, JSONException {
+    /** 받은 열기 하나와 그 머리 */
+    record Opened(String head, Socket socket) { }
+
+    /** 앱이 건 다음 열기를 받아 된다고 답한다 */
+    Opened opened() throws IOException, JSONException {
         Socket s = accept(open);
-        String head = line(s);
-        assertEquals(true, head.replace("\\/", "/").contains(want), head);
+        String head = line(s).replace("\\/", "/");
         s.getOutputStream().write((new JSONObject().put("ok", true).put("pid", 7) + "\n").getBytes(StandardCharsets.UTF_8));
-        return s;
+        return new Opened(head, s);
+    }
+
+    /** 앱이 건 다음 열기를 받는다. want 는 머리에 있어야 할 글 */
+    Socket opened(String want) throws IOException, JSONException {
+        Opened o = opened();
+        assertEquals(true, o.head().contains(want), o.head());
+        return o.socket();
     }
 
     /** 앱이 건 다음 열기의 머리. 받고 끊는다 */
