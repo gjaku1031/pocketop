@@ -10,7 +10,7 @@ import java.util.List;
 
 /** 칩의 한도와 창의 자리: 틀리면 폰이 멎거나 게스트가 뜨지 않는다 */
 class VmSpecTest {
-    private static VmSpec of(int memMb) { return new VmSpec(new File("k"), new File("i"), List.of(), memMb, 6, true); }
+    private static VmSpec of(int memMb) { return new VmSpec(new File("k"), new File("i"), List.of(), memMb, 6, true, "ko_KR.UTF-8", "Asia/Seoul"); }
 
     @Test void 잰_칩만_2048_보다_많이_받는다() {
         assertEquals(5120, Chip.limitMb("s5e9955", "kvm.arm-protected"));
@@ -43,5 +43,16 @@ class VmSpecTest {
         assertEquals(List.of(), AvfHypervisor.absent(new String[][] {{"java.util.ArrayList", "add", "size"}, {"java.util.Map$Entry", "getKey"}}));
         assertEquals(List.of("ArrayList.gone", "Gone$Builder", "ArrayList.lost"), AvfHypervisor.absent(
                 new String[][] {{"java.util.ArrayList", "add", "gone"}, {"java.util.Gone$Builder", "add"}, {"java.util.ArrayList", "lost"}}));
+    }
+
+    private static List<String> guest(String lang, String zone) {
+        return new VmSpec(new File("k"), new File("i"), List.of(), 2048, 6, true, lang, zone).offline().params().stream().filter(p -> p.startsWith("pocketop.")).toList();
+    }
+
+    @Test void 언어와_시간대를_커널_인자로_넘기고_끼어들_수_있는_값은_버린다() {
+        assertEquals(List.of("pocketop.lang=ko_KR.UTF-8", "pocketop.tz=Asia/Seoul"), guest("ko_KR.UTF-8", "Asia/Seoul"));
+        assertEquals(List.of("pocketop.lang=en_US.UTF-8", "pocketop.tz=Etc/GMT+9"), guest("en_US.UTF-8", "Etc/GMT+9"));
+        for (String bad : new String[] {"", "a b", "a init=/bin/sh", "a\nb", "\"a", "GMT+09:00", "한국", "a=b"}) assertEquals(List.of(), guest(bad, bad), bad);
+        for (String path : new String[] {"/etc/passwd", "../../etc/passwd", "Asia/../../x"}) assertEquals(List.of("pocketop.lang=x"), guest("x", path), path);
     }
 }

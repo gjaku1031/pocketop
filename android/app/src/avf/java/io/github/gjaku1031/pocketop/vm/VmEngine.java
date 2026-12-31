@@ -4,6 +4,8 @@ import android.os.ParcelFileDescriptor;
 import android.util.Log;
 
 import io.github.gjaku1031.pocketop.relay.RelayControl;
+import io.github.gjaku1031.pocketop.relay.RelayException;
+import io.github.gjaku1031.pocketop.text.GuestLanguage;
 import io.github.gjaku1031.pocketop.vm.VmClient.State;
 
 import org.json.JSONObject;
@@ -11,6 +13,7 @@ import org.json.JSONObject;
 import java.io.File;
 import java.io.IOException;
 import java.util.List;
+import java.util.TimeZone;
 
 /**
  * 가상 머신 하나를 켜고, 우분투가 답하기를 기다리고, 끈다. 안드로이드를 부르지 않는다: 기기의 일은 {@link Hypervisor} 와 {@link VmPhone} 뒤에 있다.
@@ -39,6 +42,8 @@ final class VmEngine {
     static final int WORST_MB = 1280;
     /** 디스크는 빈 데를 두고 만든 파일이라 게스트가 쓰면 폰의 자리가 준다. 이보다 적으면 켜지 않는다 (MB) */
     static final int STORAGE_MB = 1024;
+    /** 폰의 시각이 이만큼 움직였으면 우분투에 다시 보낸다 (ms). 우분투는 50 안쪽이면 두고, 재는 두 시계 사이에도 몇 밀리초가 낀다 */
+    private static final int CLOCK_MS = 200;
     /** AOSP 의 {@code STOP_REASON_}: 게스트가 전원을 껐거나 다시 켜려 했다 */
     private static final int SHUTDOWN = 3, REBOOT = 5;
     /** AOSP 의 {@code STOP_REASON_}: 가상 머신을 돌리던 안드로이드의 프로세스가 죽었다. 가상 머신이 따라 끝났는지는 모른다 */
@@ -56,6 +61,8 @@ final class VmEngine {
         long powerOff = 30_000;
         /** 끄라는 말의 답 */
         long powerOffAnswer = 5000;
+        /** 시계를 맞추라는 말의 답 */
+        long clockAnswer = 2000;
         /** 폰의 메모리를 보는 틈 */
         long guard = 1000;
         /** 메모리가 모자라 끄는 동안 보는 틈 */
@@ -121,6 +128,12 @@ final class VmEngine {
         boolean stopped, panic, late, powerOffSent, low, kill, unusable;
         int reason;
         long lowMb;
+        /** 우분투에 마지막으로 보낸 때의 {@link VmPhone#clock} */
+        long clock;
+        /** 시계를 보내는 중 */
+        boolean clocking;
+        /** 보낸 시계의 답을 듣지 못했다 */
+        boolean clockDue;
         /** 이때까지 꺼지지 않으면 끊는다. 끄는 중이 아니면 0 */
         long offBy;
 
@@ -283,7 +296,7 @@ final class VmEngine {
         long free = phone.freeMb(files.dir());
         if (free < STORAGE_MB) throw VmWhy.of(VmWhy.Kind.STORAGE, free, STORAGE_MB).refused();
         files.unpack();
-        return new VmSpec(files.kernel(), files.initrd(), files.disks(), memMb, Math.max(1, Math.min(DEFAULT_CPUS, phone.cores())), true);
+        return new VmSpec(files.kernel(), files.initrd(), files.disks(), memMb, Math.max(1, Math.min(DEFAULT_CPUS, phone.cores())), true, GuestLanguage.lang(), TimeZone.getDefault().getID());
     }
 
     /**
@@ -461,8 +474,36 @@ final class VmEngine {
         synchronized (this) {
             if (c.gone) return;   // 붙자마자 끊겼다
             r.control = c;
+            r.clocking = true;
+            changed.run();
+        }
+        // 가상 머신에는 시계가 없어 부팅한 우분투의 날짜는 엉뚱하다. 켜졌다고 하기 전에 맞춘다: 켜지자마자 도는 apt 와 https 가 날짜를 본다
+        setClock(r, c.wire);
+        synchronized (this) {
             if (state == State.STARTING) set(State.UP, null);
-            else changed.run();
+        }
+    }
+
+    /**
+     * 우분투의 시계를 폰에 맞춘다. {@link Run#clocking} 을 켠 뒤에 부른다. 답을 듣지 못했으면 다음 차례에 또 보낸다: 막 깨어난
+     * 우분투는 늦게 답할 수 있다. 안 된다고 답했으면 다시 보내도 같으므로 적어 두기만 한다.
+     */
+    private void setClock(Run r, RelayControl wire) {
+        long clock = phone.clock();
+        boolean due = false;
+        try {
+            if (wire.sameProtocol()) {
+                long off = wire.setClock(times.clockAnswer);
+                if (Math.abs(off) >= 1000) log.say("the clock in Ubuntu was off by " + off / 1000 + " s, set");
+            }
+        } catch (IOException e) {
+            Log.w(TAG, "시계를 맞추지 못함", e);
+            due = !(e instanceof RelayException);
+        }
+        synchronized (this) {
+            r.clock = clock;
+            r.clockDue = due;
+            r.clocking = false;
         }
     }
 
@@ -501,6 +542,12 @@ final class VmEngine {
                     if (state != State.STOPPING) set(State.STOPPING, VmWhy.of(VmWhy.Kind.LOW_MEMORY, available));
                     if (r.powerOffSent && r.control != null) hurry(r.control.wire);
                     notifyAll();
+                }
+                // 폰의 시각을 바꿨거나, 폰이 자는 동안 우분투의 시계가 서 있었다. 방송을 듣지 않고 여기서 보면 둘을 한꺼번에 안다
+                if (r.control != null && !r.clocking && (r.clockDue || Math.abs(phone.clock() - r.clock) > CLOCK_MS)) {
+                    r.clocking = true;
+                    RelayControl wire = r.control.wire;
+                    new Thread(() -> setClock(r, wire), "vm-clock").start();
                 }
                 r.late = state == State.STARTING && now() > r.bootBy;
                 // 메모리가 모자란데 말할 길이 없으면 기다려도 얻는 것이 없다
