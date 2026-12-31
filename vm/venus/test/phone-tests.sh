@@ -1,4 +1,5 @@
 #!/pt/venus/busybox sh
+# shellcheck shell=dash
 # 디스크 없는 게스트에서 도는 Venus 시험. initrd-init.sh 가 부른다. 하나라도 틀리면 1 로 끝난다.
 #   커널 인자 pt.stages=vulkan,bench,multi,share,fill (기본은 모두)  pt.seconds=<재기 하나의 초, 기본 5>
 #             pt.wait_spin_us=<게스트가 자기 전에 울타리를 지켜보는 시간, 기본 0>
