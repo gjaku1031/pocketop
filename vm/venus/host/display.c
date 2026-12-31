@@ -1002,6 +1002,11 @@ static bool submit_copy(struct pv_display *d, struct image *img, int release_fd,
 		.sType = VK_STRUCTURE_TYPE_SEMAPHORE_GET_FD_INFO_KHR, .semaphore = img->ready, .handleType = SYNC_FD,
 	};
 
+#ifndef __ANDROID__
+	/* 시험용: 제출이 오래 걸리는 폰을 흉내 낸다 (test-qemu.sh 의 late) */
+	if (getenv("PV_SLOW_SUBMIT_US"))
+		usleep((useconds_t)atoi(getenv("PV_SLOW_SUBMIT_US")));
+#endif
 	pthread_mutex_lock(&d->queue_mutex);
 	const VkResult ret = d->vk.QueueSubmit(d->queue, 1, &submit, img->fence);
 	pthread_mutex_unlock(&d->queue_mutex);
@@ -1071,6 +1076,19 @@ static void show_direct(struct pv_display *d, struct flip *flip)
 	}
 }
 
+/*
+ * 게스트에게 이 장을 가져갔다고 알린다. 앞 장의 복사가 끝난 뒤에 부른다: 이것을 보고 컴포지터가 앞 장의 그림을 다시 쓴다.
+ * 이 장의 복사를 GPU 에 걸기 전에 알려야 한다. 폰에서 복사를 거는 데 드는 시간은 켤 때마다 0.3ms 이거나 1.0ms 인데(그 판 내내
+ * 같다), 게스트의 vblank 는 낸 지 1.4ms 뒤에 오므로 걸고 나서 알리면 vblank 를 자주 놓친다.
+ */
+static void take(struct pv_display *d, const struct flip *flip)
+{
+	pthread_mutex_lock(&d->mutex);
+	d->last_guest = flip->guest_frame;
+	pthread_mutex_unlock(&d->mutex);
+	__atomic_store_n(&d->shared->taken, flip->guest_frame, __ATOMIC_RELEASE);
+}
+
 static void show(struct pv_display *d, struct flip *flip, uint32_t index, int release_fd)
 {
 	struct image *img = &d->images[index];
@@ -1079,6 +1097,7 @@ static void show(struct pv_display *d, struct flip *flip, uint32_t index, int re
 	const uint32_t wait_us = (uint32_t)((pv_now_ns() - flip->read_ns) / 1000);
 
 	finish_copy(d);
+	take(d, flip); /* 못 내는 장이라도 알린다. 아니면 게스트가 멈춘다 */
 	src = find_source(d, flip->res);
 	bool ok = src && record_copy(d, img, src, &flip->info);
 	if (ok)
@@ -1105,11 +1124,6 @@ static void show(struct pv_display *d, struct flip *flip, uint32_t index, int re
 			.ready_ns = signaled(ready_fd) ? pv_now_ns() : 0,
 		};
 	}
-	pthread_mutex_lock(&d->mutex);
-	d->last_guest = flip->guest_frame;
-	pthread_mutex_unlock(&d->mutex);
-	/* 앞 장의 복사는 finish_copy 에서 끝났다. 못 낸 장도 넘긴 것으로 해야 게스트가 멈추지 않는다. */
-	__atomic_store_n(&d->shared->taken, flip->guest_frame, __ATOMIC_RELEASE);
 	if (ok)
 		d->config.present(d->host->config.user, index, ready_fd, d->frame, flip->read_ns);
 }

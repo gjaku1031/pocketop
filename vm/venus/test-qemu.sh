@@ -1,10 +1,11 @@
 #!/bin/bash
 # QEMU 게스트의 우분투 Mesa 가 낸 Vulkan 을 이 기계의 렌더러(lavapipe)가 창 하나로 받아 실행하는지 본다.
 #   vm/venus/test-qemu.sh                         모든 단계 (12분쯤)
-#   vm/venus/test-qemu.sh vulkan multi            고른 단계만 (kernel vulkan multi fill churn restart kms kms-gl gl-ubuntu gl direct beat phone)
+#   vm/venus/test-qemu.sh vulkan multi            고른 단계만 (kernel vulkan multi fill churn restart kms kms-gl kms-drirc gl-ubuntu gl direct beat late phone)
 #   kernel 은 GPU 가 아니라 커널 설정을 본다: 컨테이너의 네트워크, 방화벽, TUN, WireGuard, 카메라
 #   direct 는 게스트가 화면의 버퍼에 바로 그리는 길의 kms-gl 이다. 화면의 설정이 달라 따로 띄운다.
 #   beat 는 화면이 물러난 버퍼를 한 박자, 두 박자 더 쥐어도 박자마다 한 장이 나오는지 본다. 그리기가 박자 안에 들게 15Hz 이다.
+#   late 는 렌더러가 복사를 거는 데 오래 걸려도 박자마다 한 장이 나오는지 본다.
 #   phone 은 디스크 없이 out/test-initrd 로 띄운다. 폰에서 GPU 만 볼 때도 이 커널과 이 initrd 다.
 # 먼저: vm/kit.sh build. 필요한 것: docker, /dev/vhost-vsock, /dev/udmabuf.
 # 기록: vm/build/test-venus/{console,host,qemu}.log 와 phone-*.log, 화면은 *.png. GL_SECONDS 로 GL 을 도는 초를 바꾼다(기본 120:
@@ -19,7 +20,7 @@ here=$vm/venus work=$vm/build/test-venus rootfs=$vm/build/guest.ext4
 MB=$((1024 * 1024))
 ram=$((1024 * MB)) window=$((${WINDOW_MB:-256} * MB)) ram_base=$((0x40000000))
 window_off=$((ram - 2 * MB - window))
-all_stages=(kernel vulkan multi fill churn restart kms kms-gl gl-ubuntu gl direct beat phone)
+all_stages=(kernel vulkan multi fill churn restart kms kms-gl kms-drirc gl-ubuntu gl direct beat late phone)
 
 if [ -z "${POCKETOP_IN_DOCKER:-}" ]; then
     for f in /dev/vhost-vsock /dev/udmabuf; do [ -c $f ] || die "$f 가 없다"; done
@@ -38,15 +39,15 @@ if [ -z "${POCKETOP_IN_DOCKER:-}" ]; then
         --device /dev/vhost-vsock --group-add "$(stat -c %g /dev/vhost-vsock)" \
         --device /dev/udmabuf --group-add "$(stat -c %g /dev/udmabuf)" \
         --env GL_SECONDS="${GL_SECONDS:-120}" --env HOST_WRAP="${HOST_WRAP:-}" --env SCREEN="${SCREEN:-check:800x600@60:4:10}" \
-        --env PT_DRIVER --env PT_ARGS --env WINDOW_MB --env BEATS --env SCREEN_DIRECT --env SCREEN_BEAT --env PV_SPIN_US --env PV_RING_IDLE_US --env PV_LEAD_US \
+        --env PT_DRIVER --env PT_ARGS --env WINDOW_MB --env BEATS --env SCREEN_DIRECT --env SCREEN_BEAT --env SCREEN_LATE --env PV_SPIN_US --env PV_RING_IDLE_US --env PV_LEAD_US \
         -- venus/test-qemu.sh "$@"
     exit
 fi
 
 stages=("${@:-${all_stages[@]}}")
 [ $# -gt 0 ] || stages=("${all_stages[@]}")
-phone='' direct='' beat='' rest=()
-for s in "${stages[@]}"; do case $s in phone) phone=1 ;; direct) direct=1 ;; beat) beat=1 ;; *) rest+=("$s") ;; esac; done
+phone='' direct='' beat='' late='' rest=()
+for s in "${stages[@]}"; do case $s in phone) phone=1 ;; direct) direct=1 ;; beat) beat=1 ;; late) late=1 ;; *) rest+=("$s") ;; esac; done
 rm -rf "$work"; mkdir -p "$work/disk"
 
 mem=/dev/shm/guest-ram bad=0 qemu_pid='' host_pid=''
@@ -193,6 +194,15 @@ if [ -n "$beat" ]; then
         screen_check direct
         host_result
     done
+fi
+
+if [ -n "$late" ]; then
+    # 한 박자 66.7ms. 게스트의 vblank 는 화면이 집기의 20ms 앞이고, 게스트는 그 10ms 앞에 낸다. 복사를 거는 데 15ms 가 걸리니
+    # 그 뒤에 가져갔다고 알리면 vblank 를 놓친다. 복사는 집기 앞에 끝난다.
+    screen=${SCREEN_LATE:-check:320x240@15:4}
+    PV_LEAD_US=${PV_LEAD_US:-20000} PV_SLOW_SUBMIT_US=15000 disk_boot late- kms-late
+    screen_check ''
+    host_result
 fi
 
 if [ -n "$phone" ]; then
