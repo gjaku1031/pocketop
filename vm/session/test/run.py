@@ -8,7 +8,6 @@ import struct
 import sys
 import threading
 import time
-import zlib
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.environ.get("SYSTEM_TEST") or os.path.join(HERE, "../../system/test"))
@@ -199,32 +198,26 @@ DESK = '''
 import importlib.machinery, importlib.util, sys, time
 load = importlib.machinery.SourceFileLoader("clip", "/run/pocketop/bin/pocketop-clip")
 clip = importlib.util.module_from_spec(importlib.util.spec_from_loader("clip", load)); load.exec_module(clip)
-what, extra = sys.argv[1], sys.argv[2:]
+what = sys.argv[1]
 d = clip.Desktop("%s/wayland-0", lambda mimes: None)
 if what == "read":
-    data = d.read(extra[0], 1 << 26) if d.selection and extra[0] in d.offers[d.selection] else None
-    sys.stdout.buffer.write(b"none" if data is None else data[:4000].hex().encode() if extra[0].startswith("image") else data)
+    mime = clip.TEXTS[0]
+    sys.stdout.buffer.write(d.read(mime) if d.selection and mime in d.offers[d.selection] else b"none")
 else:
-    clip.MARK, clip.TEXTS = extra[0], (extra[1],) if len(extra) > 1 else ("text/plain;charset=utf-8", "text/plain")
-    d.put(what, open("/tmp/desk", "rb").read())
+    clip.TEXTS, clip.MARK = tuple(sys.argv[2:]), "x-test/none"
+    d.put(open("/tmp/desk", "rb").read())
     d.roundtrip()
     while True: d.pump()
 ''' % RUNTIME
 
 
-def desk_copy(vm, kind, data, *mimes):
+def desk_copy(vm, data, *mimes):
     vm.sh(f"python3 -c \"open('/tmp/desk','wb').write(bytes.fromhex('{data.hex()}'))\"", user="ubuntu")
-    program(vm, "copy", "python3", "/tmp/desk.py", kind, *(mimes or ("x-test/none",)))
+    program(vm, "copy", "python3", "/tmp/desk.py", "copy", *mimes)
 
 
-def desk_read(vm, mime="text/plain;charset=utf-8"):
-    return vm.sh(f"python3 /tmp/desk.py read '{mime}'", user="ubuntu")[1]
-
-
-def png(width, height):
-    rows = b"".join(b"\0" + bytes((x * y + x) & 255 for x in range(width * 3)) for y in range(height))
-    part = lambda name, data: struct.pack(">I", len(data)) + name + data + struct.pack(">I", zlib.crc32(name + data))
-    return b"\x89PNG\r\n\x1a\n" + part(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0)) + part(b"IDAT", zlib.compress(rows)) + part(b"IEND", b"")
+def desk_read(vm):
+    return vm.sh("python3 /tmp/desk.py read", user="ubuntu")[1]
 
 
 def save(vm, keys, path):
@@ -430,14 +423,13 @@ def clipboard(vm, keys, ime):
     got = clip.next()
     check("clip/copied-in-kate", got == ("text/plain", b"x"), got)
     check("clip/nothing-comes-back", clip.next(3) is None)
-    big = png(900, 700)
-    clip.put("image/png", big)
-    check("clip/phone-picture-on-the-desktop", until(lambda: desk_read(vm, "image/png") == big[:4000].hex(), 20), f"{len(big)}바이트")
-    small = png(60, 40)
-    desk_copy(vm, "image/png", small)
+    desk_copy(vm, b"\x89PNG picture", "image/png")
     got = clip.next()
-    check("clip/desktop-picture-on-the-phone", got == ("image/png", small), got and (got[0], len(got[1])))
-    desk_copy(vm, "text/plain", b"correct horse", "x-kde-passwordManagerHint")
+    check("clip/picture-stays", got == ("none", b""), got and got[0])
+    check("clip/picture-is-not-replaced", clip.next(3) is None and desk_read(vm) == "none", desk_read(vm))
+    clip.put("text/plain", b"text after the picture")
+    check("clip/text-after-the-picture", until(lambda: desk_read(vm) == "text after the picture", 20), desk_read(vm))
+    desk_copy(vm, b"correct horse", "text/plain;charset=utf-8", "text/plain", "x-kde-passwordManagerHint")
     got = clip.next()
     check("clip/password-stays", got == ("none", b""), got and got[0])
     log = vm.sh("journalctl -b --no-pager --user-unit pocketop-clip")[1]   # 사용자의 기록은 root 만 읽을 수 있다

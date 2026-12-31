@@ -23,7 +23,7 @@ B = importlib.util.module_from_spec(importlib.util.spec_from_loader("bridge_test
 loader.exec_module(B)
 
 MARK, SECRET, REFILL = "application/x-pocketop-clip", "x-kde-passwordManagerHint", "application/x-kde-onlyReplaceEmpty"
-PNG = b"\x89PNG\r\n\x1a\n" + bytes(range(256)) * 1200    # 파이프와 소켓의 버퍼보다 크다
+LONG = "긴 글 ".encode() * 40_000    # 파이프와 소켓의 버퍼보다 크다
 NOTHING = ("none", b"")
 
 
@@ -111,8 +111,8 @@ class ClipTest(unittest.TestCase):
         self.addCleanup(a.s.close)
         return a
 
-    def desktop_has(self, data, mime="text/plain;charset=utf-8"):
-        self.assertTrue(B.until(lambda: self.kwin.read(mime)[0] == data, 5), "데스크탑에 들어가지 않음\n" + self.logged())
+    def desktop_has(self, data):
+        self.assertTrue(B.until(lambda: self.kwin.read()[0] == data, 5), "데스크탑에 들어가지 않음\n" + self.logged())
 
     def test_폰의_글이_데스크탑에_들어가고_되돌아오지_않는다(self):
         a = self.app()
@@ -131,16 +131,39 @@ class ClipTest(unittest.TestCase):
         time.sleep(0.2)
         self.assertFalse(self.kwin.owner_is_bridge(), "데스크탑이 이미 든 것을 다시 넣어 복사한 프로그램의 것을 밀어냈다")
 
-    def test_그림이_양쪽으로_간다(self):
+    def test_긴_글도_양쪽으로_간다(self):
         a = self.app()
-        a.put("image/png", PNG)
-        self.desktop_has(PNG, "image/png")
-        self.assertEqual(self.kwin.read("image/png")[1], ["image/png", MARK])
-        other = PNG + b"more"
-        self.kwin.set_text(other, ("text/html", "image/jpeg", "image/png"))
-        self.assertEqual(a.got(), ("image/png", other), "PNG 를 먼저 고른다")
-        self.kwin.set_text(b"\xff\xd8jpeg", ("image/jpeg",))
-        self.assertEqual(a.got(), ("image/jpeg", b"\xff\xd8jpeg"))
+        a.put("text/plain", LONG)
+        self.desktop_has(LONG)
+        self.kwin.set_text(LONG + b"more")
+        self.assertEqual(a.got(), ("text/plain", LONG + b"more"))
+
+    def test_그림을_복사하면_넘기지_않고_앞의_글로_덮지도_않는다(self):
+        a, reads = self.app(), []
+        a.put("text/plain", b"before")
+        self.desktop_has(b"before")
+        serve, self.kwin.serve = self.kwin.serve, lambda mime, fd: (reads.append(mime), os.close(fd))
+        self.kwin.set_text(b"\x89PNG", ("image/png", "image/jpeg"))
+        self.assertEqual(a.got(), NOTHING)
+        self.assertIsNone(a.quiet(), "한 번만 알린다")
+        a.s.close()
+        a = self.app()    # 앱의 프로세스만 다시 떴다
+        self.assertIsNone(a.quiet())
+        self.assertFalse(self.kwin.owner_is_bridge(), "그림이 그대로 있다")
+        self.assertEqual(reads, [], "읽지도 않는다")
+        self.kwin.serve = serve
+        self.kwin.set_text(b"after")
+        self.assertEqual(a.got(), ("text/plain", b"after"))
+
+    def test_앱이_글이_아닌_것을_보내면_버린다(self):
+        a = self.app()
+        self.kwin.set_text(b"mine")
+        self.assertEqual(a.got(), ("text/plain", b"mine"))
+        a.put("image/png", b"\x89PNG")
+        time.sleep(0.2)
+        self.assertFalse(self.kwin.owner_is_bridge())
+        a.put("text/plain", b"fine")
+        self.desktop_has(b"fine")
 
     def test_글과_그림을_함께_내면_글이다(self):
         a = self.app()
@@ -236,11 +259,19 @@ class ClipTest(unittest.TestCase):
 
     def test_복사한_프로그램이_끝나_Klipper_가_메운_글은_폰에_보내지_않는다(self):
         a = self.app()
-        self.kwin.set_text(PNG, ("image/png",))
-        self.assertEqual(a.got(), ("image/png", PNG))
+        self.kwin.set_text(b"mine")
+        self.assertEqual(a.got(), ("text/plain", b"mine"))
         self.kwin.clear()
         self.kwin.set_text(b"older text", ("text/plain", REFILL))
-        self.desktop_has(PNG, "image/png")
+        self.desktop_has(b"mine")
+        self.assertIsNone(a.quiet())
+
+    def test_그림_뒤에_Klipper_가_메운_글도_폰에_보내지_않는다(self):
+        a = self.app()
+        self.kwin.set_text(b"\x89PNG", ("image/png",))
+        self.assertEqual(a.got(), NOTHING)
+        self.kwin.clear()
+        self.kwin.set_text(b"older text", ("text/plain", REFILL))
         self.assertIsNone(a.quiet())
 
 

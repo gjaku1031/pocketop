@@ -4,7 +4,7 @@
 
 | 폴더 | 무엇 | 앱 쪽 |
 |---|---|---|
-| `clip/` | 클립보드 데몬 `pocketop-clip` | `gui/DesktopClip`, `clip/ClipImages` |
+| `clip/` | 클립보드 데몬 `pocketop-clip` | `gui/DesktopClip`, `clip/PhoneSecrets` |
 | `ime/` | 한글 입력기, 앱 메뉴를 알리는 KWin 스크립트, 자판 배열 넣기. 지금 판과 같은 파일이라 `guest/assets/linux/` 를 가리키는 링크다. `user-units/` 의 것은 가상 머신에만 있다: KWin 이 우리 자판의 키를 입력기에 주지 않게 한다 (F-193) | `gui/ImeLine`, `gui/DesktopMarks`, `gui/DesktopLayout` |
 
 앱과 주고받는 바이트는 [PROTOCOL.md](../../docs/avf/PROTOCOL.md) 의 "세션의 데몬".
@@ -24,4 +24,4 @@ python3 vm/session/clip/test.py          # 가짜 KWin 과 가짜 앱. 20초, CI
 python3 tools/ci/pocketop-ime-test.py    # 입력기
 ```
 
-진짜 KWin 과 Plasma 에서 보는 것은 `test/run.py` 의 `session(vm)` 이다. 데스크탑이 떠 있는 QEMU 의 가상 머신에서 앱 노릇을 한다: Kate 와 Konsole 에 한글과 키를 번갈아, 섞어, 입력기가 멎은 사이에 치고, 앱 메뉴의 검색칸, 자판 배열, 글·그림·비밀번호의 클립보드, 데스크탑을 껐다 켤 때를 본다.
+진짜 KWin 과 Plasma 에서 보는 것은 `test/run.py` 의 `session(vm)` 이다. 데스크탑이 떠 있는 QEMU 의 가상 머신에서 앱 노릇을 한다: Kate 와 Konsole 에 한글과 키를 번갈아, 섞어, 입력기가 멎은 사이에 치고, 앱 메뉴의 검색칸, 자판 배열, 클립보드(글, 넘기지 않는 그림과 비밀번호), 데스크탑을 껐다 켤 때를 본다.

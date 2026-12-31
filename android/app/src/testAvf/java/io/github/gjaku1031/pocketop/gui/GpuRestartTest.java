@@ -10,7 +10,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.io.TempDir;
 
-import java.io.File;
 import java.io.IOException;
 import java.net.Socket;
 import java.nio.charset.StandardCharsets;
@@ -32,9 +31,9 @@ class GpuRestartTest {
     /** 한 프로세스가 쥔 것. {@code VmDesktop} 이 만드는 대로 */
     private final class Process {
         final GuestInput input = new GuestInput(guest.dialer);
-        final DesktopClip clip = new DesktopClip(guest.dialer, dir.resolve("clip").toFile(), new DesktopClip.Phone() {
+        final DesktopClip clip = new DesktopClip(guest.dialer, new DesktopClip.Phone() {
             @Override public void text(String s) { }
-            @Override public void image(File f) { }
+            @Override public void movedOn() { }
         });
         final DesktopMarks marks = new DesktopMarks(guest.dialer, dir.toFile());
         final DesktopLayout layout = new DesktopLayout(guest.dialer);

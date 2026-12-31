@@ -50,29 +50,22 @@ final class MainReports {
 
     /** 데스크탑에서 복사한 글과, 복사한 앱이 비밀로 표시했는지. 글 내용은 로그에 쓰지 않는다 */
     void clipboard(String text, boolean secret) {
+        if (text != null) clipboard(text.getBytes(StandardCharsets.UTF_8), secret);
+    }
+
+    /** 데스크탑에서 넘기지 않는 것(비밀, 그림, 파일)을 복사했다: 메인이 다시 넣으려고 쥔 앞의 글은 이제 옛것이다 */
+    void clipboardMovedOn() { clipboard((byte[]) null, false); }
+
+    private void clipboard(byte[] utf8, boolean secret) {
         IBinder to = main;
-        if (to == null || text == null) { Log.w(TAG, "데스크탑 복사: 받을 메인 프로세스가 없어 버림"); return; }
-        byte[] utf8 = text.getBytes(StandardCharsets.UTF_8);
+        if (to == null) { Log.w(TAG, "데스크탑 복사: 받을 메인 프로세스가 없어 버림"); return; }
         Parcel d = Parcel.obtain();
         try {
             d.writeByteArray(utf8);
             d.writeInt(secret ? 1 : 0);
             to.transact(T_GUEST_CLIPBOARD, d, null, IBinder.FLAG_ONEWAY);
         } catch (Exception e) {   // 큰 글이면 TransactionTooLargeException (oneway 버퍼 한도)
-            Log.w(TAG, "데스크탑 복사 " + utf8.length + "바이트를 메인 프로세스에 넘기지 못함: " + e.getClass().getSimpleName());
-        } finally { d.recycle(); }
-    }
-
-    /** 데스크탑에서 복사한 그림: 앱 폴더의 파일 */
-    void image(String path) {
-        IBinder to = main;
-        if (to == null) { Log.w(TAG, "데스크탑 복사: 받을 메인 프로세스가 없어 버림"); return; }
-        Parcel d = Parcel.obtain();
-        try {
-            d.writeString(path);
-            to.transact(T_GUEST_IMAGE, d, null, IBinder.FLAG_ONEWAY);
-        } catch (Exception e) {
-            Log.w(TAG, "데스크탑에서 복사한 그림을 메인 프로세스에 넘기지 못함", e);
+            Log.w(TAG, "데스크탑 복사 " + (utf8 == null ? 0 : utf8.length) + "바이트를 메인 프로세스에 넘기지 못함: " + e.getClass().getSimpleName());
         } finally { d.recycle(); }
     }
 

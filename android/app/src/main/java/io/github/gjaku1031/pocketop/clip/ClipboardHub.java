@@ -20,7 +20,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * 폰 클립보드(ClipboardManager)를 가운데 두고 Ubuntu 데스크탑·문라이트 PC 와 텍스트 클립보드를 잇는다. 글이 아닌 것은 판마다의 {@link ClipImages} 가 맡는다.
+ * 폰 클립보드(ClipboardManager)를 가운데 두고 Ubuntu 데스크탑·문라이트 PC 와 텍스트 클립보드를 잇는다.
  * 무엇을 어디로 보낼지는 {@link ClipRelay} 가 정하고, 여기는 안드로이드·컴포지터·스트림에 나르기만 한다.
  * <ul>
  * <li>폰 → 데스크탑: {@link GuiClient#clipboard} (컴포지터 wl_clipboard.c 가 게스트에 내놓는다).</li>
@@ -46,7 +46,6 @@ public final class ClipboardHub {
     private final GuiClient gui;
     private final MoonlightStream stream;
     private final ClipRelay relay;
-    private final ClipImages images;
     /** 상주에게 넘기는 길. 상주와 소켓으로 이야기해 뒷 스레드 하나에서 줄 서서 */
     private final ShellClip shellClip;
     private final ExecutorService putter = Executors.newSingleThreadExecutor(r -> new Thread(r, "pocketop-clip-put"));
@@ -84,7 +83,6 @@ public final class ClipboardHub {
             @Override public void toPhone(String text, boolean secret) { put(text, secret, "넣기"); }
             @Override public void log(String line) { Log.i(TAG, line); }
         });
-        this.images = new ClipImages(ctx, gui, relay);
         this.away = new ClipAway(events -> new ShellClipWatch(race::clipSide, main::post, events).start(), new ClipAway.Out() {
             @Override public void text(String text) { relay.phoneChanged(text); }
             @Override public boolean expectsText() { return relay.phone() != null && !ctx.getSystemService(KeyguardManager.class).isDeviceLocked(); }
@@ -106,7 +104,6 @@ public final class ClipboardHub {
     public void start() {
         cm.addPrimaryClipChangedListener(changed);
         gui.onGuestClipboard = relay::fromDesktop;
-        images.start();
         stream.setOnStarted(streamStarted);
         stream.setPcClipboard(fromPc);
         sync();
@@ -118,7 +115,6 @@ public final class ClipboardHub {
         away.want(false);
         cm.removePrimaryClipChangedListener(changed);
         gui.onGuestClipboard = null;
-        images.stop();
         stream.clearOnStarted(streamStarted);
         stream.clearPcClipboard(fromPc);
         putter.shutdown();   // 줄 선 넣기는 끝까지 간다
@@ -218,37 +214,19 @@ public final class ClipboardHub {
         }
     }
 
-    /** 지금 폰 클립보드를 읽어 퍼뜨린다. 못 읽으면(포커스 없음) 아무 일도 없다. 마지막으로 본 것과 다른 새것이었으면 true */
+    /** 지금 폰 클립보드를 읽어 퍼뜨린다. 못 읽으면(포커스 없음·글 아님) 아무 일도 없다. 마지막으로 본 것과 다른 새 글이었으면 true */
     private boolean sync() {
-        ClipData c = primary();
-        ClipImages.Seen seen = c == null ? ClipImages.Seen.KNOWN : images.see(c);
-        if (seen != ClipImages.Seen.TEXT) return seen == ClipImages.Seen.FRESH;
-        String t = text(c);
+        String t = read();
         return t != null && relay.phoneChanged(t);
     }
 
-    /** 폰 클립보드의 글. 글이 아니거나 (그림·파일, 판마다 넘기지 않는 것) 못 읽으면 null */
+    /** 폰 클립보드의 글. 글이 아니거나(그림·파일) 넘기지 않는 것이거나({@link PhoneSecrets}) 못 읽으면 null */
     private String read() {
-        ClipData c = primary();
-        return c == null || images.see(c) != ClipImages.Seen.TEXT ? null : text(c);
-    }
-
-    /** 폰 클립보드에 든 것. 비었거나 못 읽으면 null */
-    private ClipData primary() {
         try {
             ClipData c = cm.getPrimaryClip();   // 포커스가 없으면 안드로이드 10+ 은 null 을 준다
-            return c == null || c.getItemCount() == 0 ? null : c;
-        } catch (RuntimeException e) {
-            Log.w(TAG, "폰 클립보드 읽기 실패: " + e.getClass().getSimpleName());
-            return null;
-        }
-    }
-
-    /** 그 글. 글이 아니거나(그림·파일) 못 읽으면 null */
-    private String text(ClipData c) {
-        try {
+            if (c == null || c.getItemCount() == 0) return null;
             ClipDescription d = c.getDescription();
-            if (d != null && !d.hasMimeType("text/*")) return null;   // 텍스트만
+            if (d != null && (!d.hasMimeType("text/*") || PhoneSecrets.stays(d))) return null;   // 텍스트만
             CharSequence t = c.getItemAt(0).coerceToText(ctx);
             return t == null ? null : t.toString();
         } catch (RuntimeException e) {

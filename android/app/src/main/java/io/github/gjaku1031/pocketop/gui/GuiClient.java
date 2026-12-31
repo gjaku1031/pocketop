@@ -18,7 +18,7 @@ import io.github.gjaku1031.pocketop.media.GuestPulse;
  * 메인 프로세스 쪽: GuiService(:wayland) 에 모니터 Surface 와 입력을 넘긴다.
  * 연결 전·끊긴 동안 무엇을 쥐고 무엇을 버리는지는 {@link GuiLink} 가 정한다 (F-14): 부르는 쪽은 연결을 확인하지 않는다.
  * 이 클래스는 bindService 와 Binder transact(Parcel) 만 한다. 거꾸로 컴포지터가 보내는 것은 게스트 커서 그림({@link #cursor}),
- * 데스크탑에서 복사한 글과 그림({@link #onGuestClipboard}, {@link #onGuestImage}), 브라우저 앞으로 끝남({@link #browserStarting})이다.
+ * 데스크탑에서 복사한 글({@link #onGuestClipboard}), 브라우저 앞으로 끝남({@link #browserStarting})이다.
  * 붙어 있는 동안 메인 프로세스의 게스트 pulseaudio 감시({@link GuestPulse}: 마이크·음량 맞춤)를 켜 둔다.
  */
 public class GuiClient implements GuiCommands {
@@ -40,8 +40,6 @@ public class GuiClient implements GuiCommands {
     public Runnable onCursor;
     /** 데스크탑에서 복사한 글과, 복사한 앱이 비밀로 표시했는지 (메인 스레드). 없으면 버린다 */
     public java.util.function.BiConsumer<String, Boolean> onGuestClipboard;
-    /** 데스크탑에서 복사한 그림의 파일 (메인 스레드). 다음 그림이 올 때까지 남아 있다. 없으면 버린다 */
-    public java.util.function.Consumer<java.io.File> onGuestImage;
     private final Handler main = new Handler(Looper.getMainLooper());
 
     /**
@@ -52,21 +50,15 @@ public class GuiClient implements GuiCommands {
         @Override protected boolean onTransact(int code, Parcel data, Parcel reply, int flags) {
             if (code == DesktopCodes.T_GUEST_CLIPBOARD) {
                 byte[] utf8 = data.createByteArray();
-                if (utf8 == null) return true;
+                if (utf8 == null) {
+                    main.post(() -> link.guestCopied(null));
+                    return true;
+                }
                 String text = new String(utf8, java.nio.charset.StandardCharsets.UTF_8);
                 boolean secret = data.readInt() != 0;
                 main.post(() -> {
                     link.guestCopied(text);
                     if (onGuestClipboard != null) onGuestClipboard.accept(text, secret);
-                });
-                return true;
-            }
-            if (code == DesktopCodes.T_GUEST_IMAGE) {
-                String path = data.readString();
-                if (path == null) return true;
-                main.post(() -> {
-                    link.guestCopied(null);
-                    if (onGuestImage != null) onGuestImage.accept(new java.io.File(path));
                 });
                 return true;
             }
@@ -372,13 +364,6 @@ public class GuiClient implements GuiCommands {
      * @return 지금 연결로 보냈으면 true (연결이 없거나 너무 커서 못 보냈으면 false)
      */
     public boolean clipboard(String text) { return link.clipboard(text); }
-
-    /**
-     * 폰의 그림을 데스크탑 클립보드에 넣는다. {@link #clipboard} 처럼 연결될 때마다 다시 넣고, 나중에 온 것 하나만 남는다.
-     *
-     * @param png 앱 폴더의 PNG 파일. 다른 것을 넣을 때까지 지우지 않는다
-     */
-    public void clipboardImage(java.io.File png) { link.clipboardImage(png.getPath()); }
 
     /**
      * 소리 출력을 정한다. 연결될 때마다 다시 보낸다.

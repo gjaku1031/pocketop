@@ -75,7 +75,7 @@
 | `avf-setup` | 가이드가 권한부터 데스크탑까지 이끈다 | `setup/`, `src/avf` 의 `guest/`(`UbuntuSetup`), `screen/settings/UbuntuInfo.java`, 짝짓기 전에 우분투를 요구하는 두 곳(`setup/WirelessStep.java`, `screen/settings/SettingsPage.java`). adb 에도 기댄다 | 걸음의 차례를 단위 시험으로, 시험대에서 설치 | 새 폰에서 처음부터, 권한을 거둔 뒤 | 보통 · medium |
 | `avf-terminal` | 터미널, 명령, 주소 열기, 즐겨찾기 | `terminal/`, `command/`, `web/`, `favourite/` | 시험대: `nvim`, `tmux`, 크기 바꾸기, `pocketop …` 을 게스트에서 | 글자를 칠 때 늦음 | 보통 · medium |
 | `avf-sound` | 소리, 마이크, 음량 | `media/`, `DesktopSound`, `vm/session/sound/` | 시험대: 사인파를 보내 끊김 세기 | 영상과 소리 맞음, 블루투스, 마이크 | 보통 · medium |
-| `avf-clip-ime` | 폰과 우분투의 클립보드(그림도), 한글, 자판 배열 | `clip/`, `shellinput/`, `DesktopClip`, `ImeLine`, `DesktopMarks`, `DesktopLayout`, `vm/session/clip/`, `vm/session/ime/` | QEMU 의 KWin 에서 글자 넣기, 규약 시험 | Chrome 과 터미널에서 한글, 하드웨어 자판 | 보통 · high |
+| `avf-clip-ime` | 폰과 우분투의 클립보드(글), 한글, 자판 배열 | `clip/`, `shellinput/`, `DesktopClip`, `ImeLine`, `DesktopMarks`, `DesktopLayout`, `vm/session/clip/`, `vm/session/ime/` | QEMU 의 KWin 에서 글자 넣기, 규약 시험 | Chrome 과 터미널에서 한글, 하드웨어 자판 | 보통 · high |
 | `avf-files` | 폰의 파일이 `/mnt/phone` 에 보인다 | 새 패키지 `src/avf` 의 `ninep/`, `phonefiles/` | 리눅스 커널의 9P 로 붙여 복사, 이름 바꾸기, 큰 파일, 폴더 밖 나가기 막기 | 빠르기, 사진 폴더 | 보통 · high |
 | `avf-net` | 포트 넘기기, 원격 접속 | `remote/`, 새 패키지 `src/avf` 의 `net/` | 시험대: 폰 쪽 `localhost` 와 밖에서 `ssh` | 와이파이·모바일 바꿀 때, 폰의 VPN 이 걸리는지 | 보통 · medium |
 

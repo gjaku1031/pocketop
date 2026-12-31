@@ -39,7 +39,6 @@ class GuiLinkTest {
                 case DesktopCodes.T_PACE: return "pace";
                 case DesktopCodes.T_PACESETTER: return "pacesetter";
                 case DesktopCodes.T_CLIPBOARD: return "clipboard";
-                case DesktopCodes.T_CLIPBOARD_IMAGE: return "image";
                 case DesktopCodes.T_KEYBOARD_LAYOUT: return "keyboard";
                 case DesktopCodes.T_DESKTOP: return "desktop";
                 default: return "code" + code;
@@ -139,24 +138,13 @@ class GuiLinkTest {
         FakeWire w2 = new FakeWire();
         link.connected(w2);
         assertEquals(List.of("audio auto", "clipboard 데스크탑 글"), w2.sent);
-    }
-
-    @Test
-    void 클립보드의_글과_그림은_나중에_온_것_하나만_다시_넣는다() {
-        link.clipboard("글");
-        link.clipboardImage("/a.png");
-        FakeWire w = new FakeWire();
-        link.connected(w);
-        assertEquals(List.of("audio auto", "image /a.png"), w.sent);
-        link.clipboard("새 글");
-        assertEquals("clipboard 새 글", w.sent.get(2));
-        link.clipboardImage("/b.png");
-        assertEquals("image /b.png", w.sent.get(3));
+        link.guestCopied(null);   // 비밀이나 그림을 복사했다: 쥔 글을 다시 넣으면 그것을 덮는다
         link.disconnected();
-        link.guestCopied(null);   // 데스크탑에서 그림을 복사했다
-        FakeWire w2 = new FakeWire();
-        link.connected(w2);
-        assertEquals(List.of("audio auto"), w2.sent);
+        FakeWire w3 = new FakeWire();
+        link.connected(w3);
+        assertEquals(List.of("audio auto"), w3.sent);
+        link.clipboard("새 글");
+        assertEquals("clipboard 새 글", w3.sent.get(1));
     }
 
     @Test

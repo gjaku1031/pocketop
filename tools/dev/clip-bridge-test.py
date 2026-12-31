@@ -183,7 +183,7 @@ class FakeComp:
             self.sel = None
             self.broadcast()
 
-    def read(self, mime="text/plain;charset=utf-8"):
+    def read(self):
         """지금 선택의 (글, MIME 목록). 주인이 다리면 다리에게 send 를 시켜 읽는다."""
         with self.lock:
             if not self.sel:
@@ -192,7 +192,7 @@ class FakeComp:
             if owner is None:
                 return data, mimes
             r, w = os.pipe()
-            owner.send(sid, 0, "sh", mime, fds=(w,))
+            owner.send(sid, 0, "sh", "text/plain;charset=utf-8", fds=(w,))
             os.close(w)
         out = b""
         while select.select([r], [], [], 3)[0]:

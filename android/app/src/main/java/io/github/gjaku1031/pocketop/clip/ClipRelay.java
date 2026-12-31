@@ -70,8 +70,6 @@ public final class ClipRelay {
     private final EnumMap<Side, Integer> epoch = new EnumMap<>(Side.class);
     /** 마지막으로 본(또는 넣은) 폰 클립보드 글. 모르면 null */
     private String phone;
-    /** 폰과 데스크탑이 글 대신 그림을 들고 있다 ({@link #imageShared}) */
-    private boolean image;
     /** 폰에 넣으라고 했는데 아직 끝나지 않은 글 ({@link #phonePut} 전), 넣으라고 한 차례대로. 마지막이 지금 넣으려는 글 */
     private final ArrayDeque<String> putting = new ArrayDeque<>();
     /** 마지막으로 가져온 PC 클립보드 글 (줄바꿈을 LF 로 바꾼 것). 모르면 null */
@@ -109,7 +107,7 @@ public final class ClipRelay {
         if (tooBig(text, "폰 클립보드")) return false;
         boolean fresh = !text.equals(phone);
         if (fresh) pcSeen = false;
-        now(text);
+        phone = text;
         for (Side s : Side.values()) offer(s, text);
         return fresh;
     }
@@ -132,7 +130,7 @@ public final class ClipRelay {
         if (tooBig(text, "데스크탑 복사")) return;
         known.put(Side.DESKTOP, text);
         if (text.equals(phone)) { out.log("데스크탑 복사 " + text.length() + "자: 폰 클립보드와 같아 넣지 않음"); return; }
-        now(text);
+        phone = text;
         pcSeen = false;
         out.log("데스크탑 → 폰 클립보드 " + text.length() + "자" + (secret ? " (비밀로 표시됨)" : ""));
         toPhone(text, secret);
@@ -153,34 +151,17 @@ public final class ClipRelay {
         String text = raw.replace("\r\n", "\n");
         if (tooBig(text, "PC 클립보드")) return;
         boolean same = text.equals(lastFromPc);
-        String had = known.get(Side.PC);
-        boolean unsure = !pcSeen && (image ? had == null || had.equals(text) : phone != null && !phone.equals(had));
+        boolean unsure = phone != null && !phone.equals(known.get(Side.PC)) && !pcSeen;
         lastFromPc = text;
         pcSeen = true;
         known.put(Side.PC, text);
         if (same && !text.equals(phone)) { out.log("PC 클립보드 " + text.length() + "자: 지난번 가져온 뒤로 그대로라 넣지 않음"); return; }
         if (text.equals(phone)) { out.log("PC 클립보드 " + text.length() + "자: 폰 클립보드와 같아 넣지 않음"); return; }
-        if (unsure) { out.log("PC 클립보드 " + text.length() + "자: PC 가 폰 글을 받지 못해 어느 쪽이 새것인지 몰라 넣지 않음"); return; }
-        now(text);
+        if (unsure) { out.log("PC 클립보드 " + text.length() + "자: PC 가 폰 글을 받지 못해 어느 쪽이 새 글인지 몰라 넣지 않음"); return; }
+        phone = text;
         out.log("PC → 폰 클립보드 " + text.length() + "자");
         toPhone(text, false);
         offer(Side.DESKTOP, text);
-    }
-
-    /**
-     * 폰 클립보드와 데스크탑이 함께 그림을 들었다 (그림은 이 클래스가 나르지 않는다): 앞의 글은 이제 어느 쪽에도 없다. 같은 글을 다시 복사하면
-     * 다시 보내게 잊는다. 문라이트 PC 에는 그림이 가지 않아 PC 가 든 것은 그대로다
-     */
-    public void imageShared() {
-        phone = null;
-        image = true;
-        pcSeen = false;
-        known.remove(Side.DESKTOP);
-    }
-
-    private void now(String text) {
-        phone = text;
-        image = false;
     }
 
     /**

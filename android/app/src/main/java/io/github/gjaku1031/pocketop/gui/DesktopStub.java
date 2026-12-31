@@ -59,9 +59,6 @@ abstract class DesktopStub extends Binder {
     /** 폰 클립보드의 글 */
     abstract void clipboard(String text);
 
-    /** 폰 클립보드의 그림: 앱 폴더의 PNG 파일 */
-    void clipboardImage(String path) { }
-
     /** 소리를 낼 곳 */
     abstract void audioTarget(String target);
 
@@ -130,7 +127,6 @@ abstract class DesktopStub extends Binder {
             case T_AWAIT_FIELD: awaitField(); return true;
             case T_KEYBOARD_LAYOUT: keyboardLayout(data.readString()); return true;
             case T_CLIPBOARD: clipboard(data.readString()); return true;
-            case T_CLIPBOARD_IMAGE: clipboardImage(data.readString()); return true;
             case T_AUDIO: audioTarget(data.readString()); return true;
             case T_GUEST_VOLUME: guestVolume(data.readInt()); return true;
             case T_OPEN: openBrowser(data.readString()); return true;

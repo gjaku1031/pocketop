@@ -76,28 +76,6 @@ class ClipRelayTest {
         assertEquals(List.of("DESKTOP a", "PC a"), out.sent);
     }
 
-    @Test void 그림이_끼어든_뒤에는_같은_글도_데스크탑에_다시_간다() {
-        out.streaming = true;
-        relay.phoneChanged("a");
-        relay.imageShared();
-        relay.phoneChanged("a");
-        assertEquals(List.of("DESKTOP a", "PC a", "DESKTOP a"), out.sent, "PC 에는 그림이 가지 않아 그 글을 그대로 들고 있다");
-        relay.imageShared();
-        relay.fromPc("a");
-        relay.fromPc("a");
-        assertEquals(3, out.sent.size(), "PC 에서 새로 복사한 것이 없으면 그림을 덮지 않는다");
-        relay.fromPc("b");
-        assertEquals(List.of("PHONE b", "DESKTOP b"), out.sent.subList(3, 5));
-    }
-
-    @Test void PC_가_무엇을_들었는지_모르면_처음_본_글로_그림을_덮지_않는다() {
-        relay.imageShared();
-        relay.fromPc("언제 것인지 모름");
-        assertEquals(List.of(), out.sent);
-        relay.fromPc("새로 복사함");
-        assertEquals(List.of("PHONE 새로 복사함", "DESKTOP 새로 복사함"), out.sent);
-    }
-
     @Test void 스트림이_아닐때_못보낸_글은_시작할때_간다() {
         relay.phoneChanged("x");
         relay.phoneChanged("y");
