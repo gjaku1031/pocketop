@@ -35,25 +35,32 @@ record VmWhy(Kind kind, String... args) {
         /** 안드로이드가 켜지 못했다 */
         START(R.string.vm_why_start),
         /** 부팅 한도 안에 우분투가 답하지 않았다 (분) */
-        NO_ANSWER(R.string.vm_why_no_answer),
+        NO_ANSWER(R.string.vm_why_no_answer, true),
         /** 게스트의 커널이 죽었다 */
-        PANIC(R.string.vm_why_panic),
+        PANIC(R.string.vm_why_panic, true),
         /** 도는 동안 폰의 메모리가 선 아래로 갔다 (남은 것) */
-        LOW_MEMORY(R.string.vm_why_low_memory),
+        LOW_MEMORY(R.string.vm_why_low_memory, true),
         /** 끄라고 했으나 답이 없어 바로 껐다 (초) */
-        FORCED(R.string.vm_why_forced),
+        FORCED(R.string.vm_why_forced, true),
         /** 끊었는데 멈춘 것을 보지 못했다. 아직 돌고 있을 수 있다 */
         STUCK(R.string.vm_why_stuck),
         /** 우분투가 스스로 껐다 */
         GUEST_OFF(R.string.vm_why_guest_off),
         /** 스스로 죽었다 (AOSP 의 멈춘 까닭 번호) */
-        DIED(R.string.vm_why_died),
+        DIED(R.string.vm_why_died, true),
         /** 가상 머신을 쥔 프로세스가 죽었다 */
-        ABRUPT(R.string.vm_why_abrupt);
+        ABRUPT(R.string.vm_why_abrupt, true);
 
         final int text;
+        /** 우분투가 제대로 꺼지지 못했다. 앱이 다시 떠도 남긴다 */
+        final boolean cut;
 
-        Kind(int text) { this.text = text; }
+        Kind(int text) { this(text, false); }
+
+        Kind(int text, boolean cut) {
+            this.text = text;
+            this.cut = cut;
+        }
     }
 
     /** 이 까닭으로 켜지 못했다 */

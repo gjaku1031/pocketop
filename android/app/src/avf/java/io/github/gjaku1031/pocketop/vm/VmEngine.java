@@ -99,8 +99,17 @@ final class VmEngine {
         this.appVersion = appVersion;
         this.changed = changed;
         boolean cut = files.markedOn();
-        state = cut ? State.DIED : State.OFF;
-        why = cut ? VmWhy.of(VmWhy.Kind.ABRUPT) : null;
+        why = cut ? VmWhy.of(VmWhy.Kind.ABRUPT) : files.lastCut();
+        state = ended(why);
+    }
+
+    /** @return 이 까닭으로 멈춘 것이 꺼진 것인지 죽은 것인지 */
+    private static State ended(VmWhy why) {
+        if (why == null) return State.OFF;
+        return switch (why.kind()) {
+            case FORCED, GUEST_OFF, START -> State.OFF;
+            default -> State.DIED;
+        };
     }
 
     /** 켜진 가상 머신 하나와 거기서 온 표시들. 칸은 모두 {@link VmEngine} 의 잠금으로 지킨다 */
@@ -239,7 +248,9 @@ final class VmEngine {
                 because = null;
             } else {
                 because = untilStopped(r);
-                end = ended(because);
+                synchronized (this) {
+                    end = stopAsked ? State.OFF : ended(because);
+                }
             }
         } catch (VmWhy.Refused e) {
             Log.w(TAG, "켜지 않음", e);
@@ -259,10 +270,6 @@ final class VmEngine {
             set(end, because);
             if (next != 0) begin(next);
         }
-    }
-
-    private synchronized State ended(VmWhy because) {
-        return stopAsked || because == null || because.kind() == VmWhy.Kind.GUEST_OFF || because.kind() == VmWhy.Kind.START ? State.OFF : State.DIED;
     }
 
     /** 켜도 되는지 살피고 파일을 갖춘다 */
@@ -328,7 +335,7 @@ final class VmEngine {
 
     /** 켜지지 않은 채 끝났다: 디스크를 쥔 것이 없으면 켰다는 표시를 지운다 */
     private void forget() throws IOException {
-        if (files.disks().stream().noneMatch(phone::inUse)) files.mark(false, 0);
+        if (files.disks().stream().noneMatch(phone::inUse)) files.markOff(null);
     }
 
     /**
@@ -343,7 +350,7 @@ final class VmEngine {
         synchronized (this) {
             if (stopAsked) return null;
         }
-        files.mark(true, spec.memMb());
+        files.markOn(spec.memMb());
         Run r = new Run(spec);
         try {
             r.machine = hypervisor.start(spec, r);
@@ -383,15 +390,16 @@ final class VmEngine {
                 }
             }
         }
+        VmWhy why = because(r);
         try {
             if (r.control != null) r.control.wire.close();
             r.machine.release();
             // 물어볼 곳이 없어졌으면 표시를 남긴다: 다음에 켤 때 디스크를 놓았는지 먼저 본다
-            if (r.reason != SERVICE_DIED) files.mark(false, 0);
+            if (r.reason != SERVICE_DIED) files.markOff(why);
         } catch (IOException e) {
             Log.w(TAG, "꺼진 뒤를 치우지 못함", e);
         }
-        return because(r);
+        return why;
     }
 
     private void powerOff(Run r) {

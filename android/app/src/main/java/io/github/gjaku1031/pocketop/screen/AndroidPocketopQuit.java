@@ -12,6 +12,7 @@ import io.github.gjaku1031.pocketop.PocketopService;
 import io.github.gjaku1031.pocketop.R;
 import io.github.gjaku1031.pocketop.RestartActivity;
 import io.github.gjaku1031.pocketop.WatchdogJob;
+import io.github.gjaku1031.pocketop.guest.Guest;
 import io.github.gjaku1031.pocketop.session.PocketopOff;
 import io.github.gjaku1031.pocketop.session.PocketopQuit;
 import io.github.gjaku1031.pocketop.text.NotShown;
@@ -191,6 +192,8 @@ public final class AndroidPocketopQuit implements PocketopQuit.Device {
         }
         return why == io.github.gjaku1031.pocketop.pacesetter.WirelessDebugging.Failure.NO_PERMISSION ? "건너뜀 (권한 없음: WRITE_SECURE_SETTINGS)" : "실패 (설정에 쓰지 못함)";
     }
+
+    @Override public String guestOff() throws IOException { return Guest.get().powerOff(); }
 
     @Override public void awaitGuestExit(long ms) throws InterruptedException {
         long until = System.currentTimeMillis() + ms;

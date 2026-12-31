@@ -288,7 +288,7 @@ class VmEngineTest {
     // ================= 앱이 죽었다 살아남 =================
 
     @Test void 켜진_채_앱이_죽었으면_다시_떠서_갑자기_꺼졌다고_말한다() throws Exception {
-        files("1").mark(true, 2048);
+        files("1").markOn(2048);
         engine = make();
         assertEquals(State.DIED, engine.status().state());
         assertEquals(VmWhy.Kind.ABRUPT, why());
@@ -297,7 +297,7 @@ class VmEngineTest {
 
     @Test void 앞_가상_머신이_디스크를_놓을_때까지_기다렸다_켠다() throws Exception {
         times.disk = 5000;
-        files("1").mark(true, 2048);
+        files("1").markOn(2048);
         phone.inUse = true;
         engine = make();
         engine.start(0);
@@ -308,7 +308,7 @@ class VmEngineTest {
     }
 
     @Test void 디스크를_놓지_않으면_켜지_않고_표시도_남긴다() throws Exception {
-        files("1").mark(true, 2048);
+        files("1").markOn(2048);
         phone.inUse = true;
         engine = make();
         engine.start(0);
@@ -518,7 +518,9 @@ class VmEngineTest {
     // ================= 명령 쪽 =================
 
     /** 엔진에 바로 붙은 {@link VmDesk}. Binder 처럼 상태를 다른 스레드에서 듣는다 */
-    private VmDesk desk() {
+    private VmDesk desk() { return desk(5000); }
+
+    private VmDesk desk(long quitMs) {
         List<VmClient.StatusListener> listeners = new CopyOnWriteArrayList<>();
         VmEngine[] e = new VmEngine[1];
         // 서비스처럼 나중에, 그때의 상태를 읽어 알린다
@@ -534,7 +536,7 @@ class VmEngineTest {
             @Override public void start(int memMb) { engine.start(memMb); }
             @Override public void stop(boolean force) { engine.stop(force); }
             @Override public void close() { listeners.clear(); }
-        }, new VmLog(dir));
+        }, new VmLog(dir), quitMs);
     }
 
     @Test void 명령은_켜지고_꺼질_때까지_기다린다() throws Exception {
@@ -586,6 +588,42 @@ class VmEngineTest {
         assertEquals("Couldn’t start" + why, assertThrows(ShownFailure.class, () -> desk.start(0, p -> { })).text());
         assertEquals("Couldn’t stop" + why, assertThrows(ShownFailure.class, () -> desk.stop(false, p -> { })).text());
         assertEquals(1, vm.started.size());
+    }
+
+    @Test void 앱이_내려가기_전에_정상으로_끄고_꺼진_것을_본다() throws Exception {
+        VmDesk desk = desk();
+        assertEquals("OFF", desk.powerOff(), "꺼져 있으면 바로");
+        on();
+        assertEquals("OFF", desk.powerOff());
+        assertEquals(List.of(false), vm.powerOffs);
+        assertEquals(0, vm.kills);
+        assertFalse(engine.status().live());
+    }
+
+    @Test void 앱이_내려가기_전에_끊었으면_다시_떠서_말하고_한_번_켜면_잊는다() throws Exception {
+        TestTexts.use("en");
+        times.powerOff = 100;
+        vm.deaf = true;
+        VmDesk desk = desk();
+        on();
+        assertEquals("OFF FORCED[0]", desk.powerOff());
+        desk = desk();   // 앱이 내려갔다 다시 떴다
+        String cut = "Virtual machine off: Ubuntu didn’t shut down within 0 seconds, so it was powered off";
+        assertTrue(desk.status().startsWith(cut + "\n"), desk.status());
+        List<String> progress = new ArrayList<>();
+        desk.start(0, progress::add);
+        assertEquals(List.of(cut, "Virtual machine starting"), progress);
+        vm.deaf = false;
+        desk.stop(false, p -> { });
+        assertTrue(desk().status().startsWith("Virtual machine off\n"));
+    }
+
+    @Test void 앱이_내려가기_전의_한도를_넘기면_던지고_표시가_남는다() throws Exception {
+        vm.deaf = true;
+        VmDesk desk = desk(100);
+        on();
+        assertThrows(IOException.class, desk::powerOff);
+        assertTrue(files("1").markedOn(), "이대로 앱이 내려가면 다음에 갑자기 꺼졌다고 말한다");
     }
 
     // ================= 콘솔 기록 =================

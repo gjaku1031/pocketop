@@ -31,10 +31,15 @@ final class VmDesk implements VmPort {
     /** 켜고 끄는 일의 한도는 {@link VmEngine.Times} 가 쥔다. 이것은 그것들이 다 지나고도 말이 없을 때다 (ms) */
     private static final long LONGEST_MS = 400_000;
 
+    /** 앱이 내려가기 전에 끄는 한도: {@link VmEngine.Times#powerOff} 에 끊고 멈췄다는 말을 듣는 {@link VmEngine.Times#killed} 를 더하고 여유 (ms) */
+    static final long QUIT_MS = 40_000;
+
     private final Supplier<Remote> remote;
     private final VmLog log;
+    private final long quitMs;
 
-    VmDesk(Supplier<Remote> remote, VmLog log) {
+    VmDesk(Supplier<Remote> remote, VmLog log, long quitMs) {
+        this.quitMs = quitMs;
         this.remote = remote;
         this.log = log;
     }
@@ -91,9 +96,10 @@ final class VmDesk implements VmPort {
         });
     }
 
+    private static String headline(VmStatus s) { return name(s.state()) + (s.why() == null ? "" : ": " + s.why().text()); }
+
     private static String text(VmStatus s) {
-        StringBuilder b = new StringBuilder(name(s.state()));
-        if (s.why() != null) b.append(": ").append(s.why().text());
+        StringBuilder b = new StringBuilder(headline(s));
         if (s.memMb() > 0) {
             b.append('\n').append(Texts.get(R.string.vm_memory, s.memMb())).append('\n').append(Texts.get(R.string.vm_cores, s.cpus()))
                     .append('\n').append(Texts.get(s.network() ? R.string.vm_network_on : R.string.vm_network_off))
@@ -120,6 +126,8 @@ final class VmDesk implements VmPort {
             VmStatus was = seen.until(s -> true, BIND_MS, progress);
             if (was.state() == VmClient.State.UP) return text(was);
             if (stuck(was)) throw failed(R.string.vm_start_failed, was);
+            // 앞의 것이 제대로 꺼지지 못했으면 켜는 사람이 알아야 한다: 쓰던 파일이 상했을 수 있다
+            if (!was.live() && was.why() != null && was.why().kind().cut) progress.accept(headline(was));
             seen.remote.start(memMb);
             // 켜는 중이던 것이면 그것을, 아니면 새로 켠 것을 기다린다
             boolean joined = was.state() == VmClient.State.STARTING;
@@ -139,6 +147,21 @@ final class VmDesk implements VmPort {
             VmStatus end = seen.until(s -> !s.live() || stuck(s) || s.run() != was.run(), LONGEST_MS, progress);
             if (stuck(end)) throw failed(R.string.vm_stop_failed, end);
             return text(end);
+        }
+    }
+
+    @Override public String powerOff() throws IOException {
+        long by = System.nanoTime() / 1_000_000 + quitMs;
+        try (Seen seen = new Seen(remote.get())) {
+            VmStatus s = seen.until(x -> true, quitMs, p -> { });
+            while (s.live()) {
+                if (stuck(s)) throw failed(R.string.vm_stop_failed, s);
+                long run = s.run();
+                seen.remote.stop(false);
+                // 꺼지자마자 다른 쪽이 켰으면 그것도 끈다
+                s = seen.until(x -> !x.live() || stuck(x) || x.run() != run, by - System.nanoTime() / 1_000_000, p -> { });
+            }
+            return s.state() + (s.why() == null ? "" : " " + s.why());
         }
     }
 

@@ -3,8 +3,10 @@ package io.github.gjaku1031.pocketop.update;
 import android.content.Context;
 import android.util.Log;
 
+import io.github.gjaku1031.pocketop.guest.Guest;
 import io.github.gjaku1031.pocketop.settings.PocketopSettings;
 
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
@@ -270,6 +272,13 @@ public final class Updater {
         set(UpdateState.installing(r));
         runner.postDelayed(installTimeout, INSTALL_TIMEOUT_MS);
         runner.background("pocketop-update-install", () -> {
+            // 설치가 끝나며 안드로이드가 앱의 프로세스를 모두 내린다. 끄지 못해도 설치한다: 우분투가 답하지 않는다고 업데이트를 막지 않는다
+            try {
+                String off = Guest.get().powerOff();
+                if (off != null) Log.i(TAG, "설치 전에 우분투를 끔: " + off);
+            } catch (IOException e) {
+                Log.w(TAG, "설치 전에 우분투가 꺼진 것을 보지 못함", e);
+            }
             try {
                 // 결과가 commit 직후에 올 수 있으니 세션 번호를 먼저 적는다
                 installer.install(r, id -> {

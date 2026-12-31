@@ -2,6 +2,7 @@ package io.github.gjaku1031.pocketop.vm;
 
 import android.util.Log;
 
+import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
@@ -145,24 +146,58 @@ final class VmFiles {
     /** @return 켰다는 표시가 남아 있는지. 가상 머신이 없는데 true 면 멈춘 것을 보지 못한 채 앱이 끝난 것이다 */
     boolean markedOn() { return read().optBoolean("on"); }
 
+    /** @return 앞의 것이 제대로 꺼지지 못한 까닭. 제대로 꺼졌거나 모르면 null */
+    VmWhy lastCut() {
+        JSONObject o = read().optJSONObject("cut");
+        if (o == null) return null;
+        try {
+            JSONArray a = o.getJSONArray("args");
+            Object[] args = new Object[a.length()];
+            for (int i = 0; i < args.length; i++) args[i] = a.getString(i);
+            return VmWhy.of(VmWhy.Kind.valueOf(o.getString("kind")), args);
+        } catch (JSONException | IllegalArgumentException e) {
+            Log.w(TAG, "앞의 까닭을 읽지 못함", e);
+            return null;
+        }
+    }
+
     /**
-     * 켜져 있다는 표시를 남기거나 지운다. 다른 칸은 그대로 둔다.
+     * 켜져 있다는 표시를 남긴다. 다른 칸은 그대로 둔다.
      *
-     * @param on    켜짐
-     * @param memMb 켠 메모리 (MB). 지울 때는 보지 않는다
+     * @param memMb 켠 메모리 (MB)
      * @throws IOException 쓰지 못함
      */
-    void mark(boolean on, int memMb) throws IOException {
-        File part = new File(dir, "data.json.part");
+    void markOn(int memMb) throws IOException {
         try {
-            JSONObject o = read().put("on", on);
-            if (on) o.put("mem_mb", memMb);
-            try (FileOutputStream out = new FileOutputStream(part)) {
-                out.write(o.toString().getBytes(StandardCharsets.UTF_8));
-                out.getFD().sync();   // 폰이 갑자기 꺼져도 표시는 남아야 한다
-            }
+            JSONObject o = read().put("on", true).put("mem_mb", memMb);
+            o.remove("cut");
+            write(o);
         } catch (JSONException e) {
             throw new IOException(e);
+        }
+    }
+
+    /**
+     * 켜져 있다는 표시를 지운다. 다른 칸은 그대로 둔다.
+     *
+     * @param why 꺼진 까닭. 제대로 꺼지지 못한 것이면 남긴다. 없으면 null
+     * @throws IOException 쓰지 못함
+     */
+    void markOff(VmWhy why) throws IOException {
+        try {
+            JSONObject o = read().put("on", false);
+            if (why != null && why.kind().cut) o.put("cut", new JSONObject().put("kind", why.kind().name()).put("args", new JSONArray(List.of(why.args()))));
+            write(o);
+        } catch (JSONException e) {
+            throw new IOException(e);
+        }
+    }
+
+    private void write(JSONObject o) throws IOException {
+        File part = new File(dir, "data.json.part");
+        try (FileOutputStream out = new FileOutputStream(part)) {
+                out.write(o.toString().getBytes(StandardCharsets.UTF_8));
+                out.getFD().sync();   // 폰이 갑자기 꺼져도 표시는 남아야 한다
         }
         Files.move(part.toPath(), data().toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
     }
