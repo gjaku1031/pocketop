@@ -19,3 +19,6 @@ tools/rootfs/mcp-unlink-test.py	"deck"|/usr/local/bin/deck-mcp|--scope user deck
 # 이름을 바꾸기 전(0.5.3 이하)의 업데이트 토큰 Keystore 열쇠: 남은 폰에서 지우려면 그 이름을 알아야 한다
 android/app/src/main/java/io/github/gjaku1031/pocketop/update/RetiredUpdateToken.java	"deck-update-token"	옛 Keystore 열쇠를 알아보고 지운다
 android/app/src/test/java/io/github/gjaku1031/pocketop/update/RetiredUpdateTokenTest.java	"deck-update-token"	옛 Keystore 열쇠 지우기를 시험한다
+
+# 앞선 앱이 우분투에 남긴 파일을 알아보고 새 우분투로 옮기지 않는다
+android/app/src/avf/java/io/github/gjaku1031/pocketop/backup/OldUbuntu.java	droiddeck|/deck-	앞선 앱의 파일 이름을 알아본다

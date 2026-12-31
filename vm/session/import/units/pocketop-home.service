@@ -1,0 +1,8 @@
+# 홈을 바꾸다 끊긴 것을 마저 한다: 쓰던 홈을 새 홈의 recovered-home 에 둔다. 만들다 오래 둔 새 홈은 치운다 (payload/bin/pocketop-home 의 settle).
+# 옮기던 것이 없으면 아무 일도 하지 않는다
+[Unit]
+Description=Pocketop: finish an interrupted home import
+ConditionPathExists=/home/.pocketop-import
+[Service]
+Type=oneshot
+ExecStart=/run/pocketop/bin/pocketop-home settle

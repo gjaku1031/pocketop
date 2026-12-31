@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <!-- 백업에서 옮겨 오기와 이 판의 백업. 앞의 일곱은 src/main 의 글을 이 판에 맞게 덮는다: 우분투를 통째로 담거나 바꾸지 않는다 -->
+    <string name="backup_export_desc">Export settings, app files (game streaming pairing keys and so on), the Ubuntu home, the list of packages you installed and your apt repositories as one password-encrypted file in Download/Pocketop on the phone. The rest of Ubuntu isn’t included: a new install has it. Closes every program running in Ubuntu, this terminal too. Never pass the password as an argument: the user enters it twice in a window in Pocketop on the phone.</string>
+    <string name="backup_export_warn">Closes: the Ubuntu desktop and every program running in Ubuntu. Jobs running in a terminal stop too
+
+Unsaved work is lost. The Ubuntu home is read-only during the backup</string>
+    <string name="backup_import_desc">Import settings, app files and the Ubuntu home from a Pocketop backup file (.pocketopbak). The current home stays in the recovered-home folder of the new one, and pocketop backup packages installs your packages afterwards. Closes every program running in Ubuntu and restarts Pocketop. Nothing is replaced until everything has been copied, so a failure before that leaves everything as it was, and running it again with the same file continues. If it fails later, the message says that the home was replaced and where the previous one is. The backup file isn’t deleted. The user enters the password in a window in Pocketop on the phone.</string>
+    <string name="backup_import_warn">Importing from: %1$s
+
+Replaced: the Ubuntu home and app settings. The current home stays in the recovered-home folder of the new one
+Closes: every program running in Ubuntu
+Last backup: %2$s
+
+Nothing is replaced until everything is copied. The backup file isn’t deleted</string>
+    <string name="settings_ubuntu_backup_sub">The Ubuntu home, app settings and the list of installed packages in one encrypted file. Every Ubuntu program closes meanwhile</string>
+    <string name="settings_ubuntu_restore_sub">Replaces the home and settings with a backup</string>
+    <string name="guide_restore_text">Have a Pocketop backup? Import its home, settings and packages into this Ubuntu</string>
+    <string name="import_looking">Checking the backup: %1$,d items · %2$s</string>
+    <string name="import_moving">Copying: %1$d%% · %2$,d items</string>
+    <string name="import_swapping">Replacing the home…</string>
+    <string name="import_basics">Installing %1$s…</string>
+    <string name="export_adding_home">Adding the Ubuntu home…</string>
+    <string name="import_home_full">Low on Ubuntu storage: at least %1$d MB needed, %2$d MB free</string>
+    <string name="import_disk_full">Low on Ubuntu storage</string>
+    <string name="import_busy">Couldn’t close a program that is using the Ubuntu home</string>
+    <string name="import_running">An earlier backup or import is still finishing in Ubuntu</string>
+    <string name="import_swap_cut">The connection to Ubuntu was lost while replacing the home. If the home was replaced, the previous one is in its recovered-home folder after you restart Ubuntu</string>
+    <string name="import_app_failed">The home was replaced with the one in the backup, but the app settings couldn’t be imported. %1$s</string>
+    <string name="import_app_failed_kept">The home was replaced with the one in the backup, and the previous one is in %1$s. The app settings couldn’t be imported. %2$s</string>
+    <string name="import_no_network">Couldn’t download packages. Check the internet connection</string>
+    <string name="import_packages_failed">Couldn’t install the packages</string>
+    <string name="import_ubuntu_failed">Couldn’t run the backup work in Ubuntu</string>
+    <string name="import_nothing">No imported packages to install</string>
+    <string name="import_no_such_source">No such repository in the imported backup: %1$s</string>
+    <string name="import_see_result">See pocketop backup result for what’s left to do</string>
+    <string name="import_step_sources">Downloading package lists…</string>
+    <string name="import_step_download">Downloading packages: %1$d%%</string>
+    <string name="import_step_install">Installing packages: %1$d%%</string>
+    <string name="cmd_import_result_title">Import result</string>
+    <string name="cmd_import_result_desc">Show the result of the last import from a backup: what was imported, what wasn’t, and what’s left to do. The same text is in from-old-ubuntu/README.txt in the imported home.</string>
+    <string name="cmd_import_packages_title">Install packages from the backup</string>
+    <string name="cmd_import_packages_desc">Install the packages listed in the imported backup and add the apt repositories it had, with their keys. Packages from a repository are installed with administrator rights: the window on the phone shows every address. Skips what is already installed, so it can be run again after a failure.</string>
+    <string name="cmd_import_packages_skip">Addresses of repositories to leave out (quote several, separated by spaces)</string>
+    <string name="import_packages_warn">Packages to install (%1$d): %2$s</string>
+    <string name="import_sources_warn">Repositories to add. Their packages are installed with administrator rights, and later updates come from them too
+%1$s</string>
+    <string name="import_install">Install packages</string>
+    <string name="import_installing">Installing…</string>
+    <string name="import_sources_title">Repositories to add</string>
+    <string name="import_sources_sub">Their packages are installed with administrator rights. Packages of a repository left out aren’t installed</string>
+    <string name="import_r_moved">Imported</string>
+    <string name="import_r_not">Not imported</string>
+    <string name="import_r_todo">To do</string>
+    <string name="import_r_home">Files and settings in the home: %1$,d items, %2$s</string>
+    <string name="import_r_kept">The home this Ubuntu had: %1$s</string>
+    <string name="import_r_outside">%1$d files added or changed outside the home. Collected in %2$s, not put in place: %3$s</string>
+    <string name="import_r_prefs">Pocketop settings</string>
+    <string name="import_r_installed">%1$d packages installed</string>
+    <string name="import_r_system">Ubuntu system files and data in /var (databases and so on). Wine and the graphics drivers of the previous Ubuntu aren’t used here either. Files in /etc that Ubuntu makes itself (accounts, passwords, language, sign-in) are left out even if you edited them. So are links in /etc</string>
+    <string name="import_r_system_again">Ubuntu system files and data in /var (databases and so on). Files in /etc that Ubuntu makes itself (accounts, passwords, language, sign-in) are left out even if you edited them. So are links in /etc, unless they point to a file that was imported too</string>
+    <string name="import_r_app_left">Pocketop settings and app files</string>
+    <string name="import_r_keyless">Repositories left out because their signing key can’t be trusted: %1$s</string>
+    <string name="import_r_missing">Packages not in any repository: %1$s</string>
+    <string name="import_r_conflict">Packages that conflict with this Ubuntu: %1$s</string>
+    <string name="import_r_bad_sources">Repositories left out because they didn’t open or their signature didn’t match: %1$s</string>
+    <string name="import_r_links">%1$d hard links whose target isn’t in the backup</string>
+    <string name="import_r_install">Install %1$d packages (pocketop backup packages): %2$s</string>
+    <string name="import_r_no_list">This backup has no list of installed packages (Pocketop 0.7.1 or earlier). Update the previous app to 0.7.2 and back up again to include it</string>
+    <string name="import_r_bundled">For the programs that came with the previous desktop: %1$s</string>
+    <string name="import_r_wine">Windows programs and AppImages: only the files were imported. They don’t open in this Ubuntu yet</string>
+    <string name="import_r_no_sandbox" tools:ignore="TypographyDashes">Launchers that run with --no-sandbox. This Ubuntu doesn’t need it, and it’s safer without: %1$s</string>
+    <string name="import_r_old_paths">%1$d files mention the previous app’s folder. Edit them if a program can’t find its folder: %2$s</string>
+    <string name="import_r_phone">Set up wireless debugging pairing and Android permissions again in this app</string>
+    <string name="import_r_more">%1$s and %2$d more</string>
+</resources>

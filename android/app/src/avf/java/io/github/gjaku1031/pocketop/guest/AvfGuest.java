@@ -16,6 +16,7 @@ import io.github.gjaku1031.pocketop.vm.VmService;
 import java.io.File;
 import java.io.FileDescriptor;
 import java.io.IOException;
+import java.util.List;
 
 /** avf 판의 {@link Guest}: 가상 머신에서 도는 우분투. 깔렸는지 답하고, 끄고, 소리를 잇는다. 프로그램을 돌리고 받는 것은 {@link RelayGuest} */
 public final class AvfGuest extends RelayGuest {
@@ -73,6 +74,15 @@ public final class AvfGuest extends RelayGuest {
             throw new IOException(e);
         }
     }
+
+    /**
+     * 우분투에서 root 로 돌린다: 홈을 통째로 다루는 백업과 가져오기만 쓴다. 꺼져 있으면 던진다 ({@link #ready} 가 켠다).
+     *
+     * @param argv 프로그램의 절대 경로와 인자
+     * @return 도는 프로그램. {@code destroy} 하면 게스트에서도 끊긴다
+     * @throws IOException 닿지 못했다. 켜지 못했으면 그 까닭
+     */
+    public Process startAsRoot(List<String> argv) throws IOException { return relay.start(new RelayCommand(argv).user("root")); }
 
     @Override public String powerOff() throws IOException { return vm.powerOff(); }
 }
