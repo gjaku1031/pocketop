@@ -24,7 +24,7 @@ vm/system/sources.sh    # initrd 에 담는 우분투 프로그램의 소스 꾸
 1. 디스크 둘을 살핀다. 저널을 되감고, 안 되면 고친다. 홈은 되돌리기 파일 `/var/lib/pocketop/home-before-repair-*.e2undo` 를 남기면서만 고친다. 우분투를 아직 풀지 않았을 수 있어 `/.pocketop-repair` 에 적고, 다 깔린 뒤 옮긴다. 먼저 메타데이터의 사본에서 고쳐 보고, 그것이 안 되거나 되돌리기를 적을 자리가 모자라면 홈에는 아무것도 쓰지 않고 `disk-unreadable` 로 말한다. `e2fsck -z` 는 자리가 모자라면 고친 것을 되돌리지 못하기 때문이다.
 2. 우분투가 없으면 깐다.
 3. 우리 것을 `/run` 에 놓고 systemd 로 넘어간다. `pocketop-install.service` 가 데스크탑의 덜 깔린 것을 마저 깐다. 다 깔려 있으면 바로 끝난다.
-4. 데스크탑은 앱이 `systemctl start pocketop-desktop.service` 로 켠다.
+4. 데스크탑은 앱이 `systemctl start pocketop-desktop.service` 로 켠다. 뜬 뒤로는 `pocketop-desktop-watch.service` 가 KWin 이 답하는지 본다. 30~60초 동안 답이 없으면 KWin 만 죽이고, KDE 의 `kwin_wayland_wrapper` 가 다시 띄운다: Plasma 와 Qt 프로그램은 다시 붙고, 그러지 못하는 프로그램은 닫힌다. 10분에 세 번이면 세션을 새로 띄운다. KWin 이 스스로 하는 감시(`WatchdogSec`)를 켜지 않은 까닭: systemd 는 그때 KWin 만이 아니라 유닛을 통째로 내린다.
 
 ## 지키는 것
 

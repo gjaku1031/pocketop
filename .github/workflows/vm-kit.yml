@@ -109,7 +109,7 @@ jobs:
       # gl-ubuntu 만 뺀다: 우분투의 옛 Mesa 를 보는 단계라 알려진 결함으로 멈추고 우리 것의 시험이 아니다
       - name: QEMU 시험 (커널 설정, Vulkan, 화면, GL)
         if: ${{ !inputs.build_only }}
-        run: vm/venus/test-qemu.sh kernel vulkan multi fill churn restart stall kms kms-off kms-gl kms-drirc gl close direct beat late late-copy phone
+        run: vm/venus/test-qemu.sh kernel vulkan multi fill churn restart stall kms kms-off kms-gl kms-drirc gl close direct beat late late-copy crowd phone
 
       - uses: actions/upload-artifact@v4
         if: failure()

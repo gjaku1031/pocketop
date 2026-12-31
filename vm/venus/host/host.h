@@ -28,7 +28,7 @@
 struct pv_host;
 struct vkr_context;
 
-/* 창의 한 조각. 자원표, 대기 중인 일, 컨텍스트의 자원, VkDeviceMemory 가 저마다 참조를 쥔다. */
+/* 창의 한 조각이거나 창 밖에 잡아 준 것(range.outside). 자원표, 대기 중인 일, 컨텍스트의 자원, VkDeviceMemory 가 저마다 참조를 쥔다. */
 struct pv_res {
 	struct vkr_host_range range; /* 맨 앞: 콜백이 이 주소로 되돌아온다 */
 	struct pv_host *host;
@@ -36,6 +36,10 @@ struct pv_res {
 	atomic_uint refs;
 	atomic_bool gone; /* 게스트가 없앴다. 화면만 본다 */
 	int lent;	  /* 이 자원에 앞세운 화면의 버퍼. -1 이면 없다 */
+	/* live_mutex: 아직 놓이지 않은 자원의 줄, 처음 붙인 프로그램. 무엇이 얼마를 쓰는지 보이는 데만 쓴다 */
+	struct pv_res *next, **link;
+	uint32_t owner;
+	char owner_name[PV_NAME_MAX + 1];
 };
 
 enum pv_job_type { PV_JOB_SUBMIT, PV_JOB_ATTACH, PV_JOB_DETACH, PV_JOB_DESTROY };
@@ -117,12 +121,15 @@ struct pv_host {
 	pthread_mutex_t freed_mutex;
 	uint32_t freed_tail;
 
+	pthread_mutex_t live_mutex;
+	struct pv_res *live;
+
 	pthread_mutex_t frame_mutex;
 	struct pocketop_venus_frame frames[PV_FRAMES];
 	uint32_t frame_head, frame_tail; /* 계속 늘어난다 */
 
 	_Atomic uint64_t requests, submits, copied_bytes, fences, sleeps;
-	_Atomic uint64_t wakes_received, wakes_sent, dead_contexts, resource_bytes;
+	_Atomic uint64_t wakes_received, wakes_sent, dead_contexts, resource_bytes, outside_bytes;
 	atomic_uint live_ctx, live_res, stuck_ctx;
 };
 

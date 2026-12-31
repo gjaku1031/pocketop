@@ -101,6 +101,11 @@ struct pocketop_venus_config {
 	 * 깨어 링을 본다.
 	 */
 	int32_t ring_idle_us;
+	/*
+	 * 창 밖에 잡아 줄 GPU 메모리의 한도(바이트). 0 이면 기본(1GB). 게스트의 CPU 가 보지 않는 버퍼(컴포지터의 그림, 창마다의
+	 * 버퍼)가 여기 든다. 이 프로세스의 메모리이고, 넘으면 창에 자리를 잡는다.
+	 */
+	uint64_t outside_max;
 };
 
 /* 모두 시작한 뒤로 쌓인 수. 뒤의 넷은 지금 값. */
@@ -120,7 +125,8 @@ struct pocketop_venus_stats {
 	 */
 	uint32_t stuck_contexts;
 	uint32_t resources;
-	uint64_t resource_bytes;
+	uint64_t resource_bytes; /* 창 안과 밖을 더한 것 */
+	uint64_t outside_bytes, outside_max;
 };
 
 /*
@@ -144,6 +150,20 @@ POCKETOP_VENUS_API bool pocketop_venus_stop(struct pocketop_venus *venus);
 
 POCKETOP_VENUS_API void
 pocketop_venus_get_stats(struct pocketop_venus *venus, struct pocketop_venus_stats *stats);
+
+/*
+ * 창 밖에 지금보다 얼마나 더 잡아도 되는지(바이트). 폰의 남은 메모리를 보고 1초에 한 번쯤 부른다. 부르지 않으면 outside_max 까지다.
+ * 이미 잡은 것을 놓게 하지는 않는다.
+ */
+POCKETOP_VENUS_API void
+pocketop_venus_set_spare(struct pocketop_venus *venus, uint64_t bytes);
+
+/*
+ * 무엇이 GPU 메모리를 얼마나 쓰는지 사람이 읽는 글로: 창의 쓴 양과 가장 큰 빈 자리, 창 밖의 양, 그 아래 프로그램마다 한 줄
+ * (많이 쓰는 것부터). 자원을 모두 훑으므로 자주 부르지 않는다.
+ */
+POCKETOP_VENUS_API void
+pocketop_venus_describe(struct pocketop_venus *venus, char *out, size_t size);
 
 /* GPU 울타리 하나의 시간 */
 struct pocketop_venus_frame {

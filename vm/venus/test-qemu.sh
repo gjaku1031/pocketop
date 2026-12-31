@@ -1,7 +1,7 @@
 #!/bin/bash
 # QEMU 게스트의 우분투 Mesa 가 낸 Vulkan 을 이 기계의 렌더러(lavapipe)가 창 하나로 받아 실행하는지 본다.
 #   vm/venus/test-qemu.sh                         모든 단계 (12분쯤)
-#   vm/venus/test-qemu.sh vulkan multi            고른 단계만 (kernel vulkan multi fill churn restart stall kms kms-off kms-gl kms-drirc gl-ubuntu gl close direct beat late late-copy phone)
+#   vm/venus/test-qemu.sh vulkan multi            고른 단계만 (kernel vulkan multi fill churn restart stall kms kms-off kms-gl kms-drirc gl-ubuntu gl close direct beat late late-copy crowd phone)
 #   kernel 은 GPU 가 아니라 커널 설정을 본다: 컨테이너의 네트워크, 방화벽, TUN, WireGuard, 카메라
 #   stall 은 앱이 죽지 않고 멎었을 때 커널이 이음을 끊는지, kms-off 는 화면을 끄고 켜는 커밋이 바로 끝나는지 본다.
 #   close 는 창을 닫을 때 프로그램이 컴포지터에게 끊기지 않는지 본다.
@@ -10,6 +10,8 @@
 #   late 는 렌더러가 복사를 거는 데 오래 걸려도 박자마다 한 장이 나오는지 본다.
 #   late-copy 는 화면의 복사가 두 박자 넘게 늦게 읽어도, 게스트가 버퍼 두 장으로 쉬지 않고 다시 그려도 섞이거나 뒤의 장으로 바뀐
 #   것이 없는지 본다. 한 번은 복사 걸기를 열 번에 한 번 실패시킨다.
+#   crowd 는 창을 192MB 로 줄이고 4K 그림 여럿을 잡는다. 그것이 창의 자리를 쓰지 않는지, 한 프로그램이 다 가져가도 컴포지터가
+#   뜨고 그리는지 본다.
 #   phone 은 디스크 없이 out/test-initrd 로 띄운다. 폰에서 GPU 만 볼 때도 이 커널과 이 initrd 다.
 # 먼저: vm/kit.sh build. 필요한 것: docker, /dev/vhost-vsock, /dev/udmabuf.
 # 기록: vm/build/test-venus/{console,host,qemu}.log 와 phone-*.log, 화면은 *.png. GL_SCENES 는 GL 의 메모리가 더
@@ -24,7 +26,7 @@ here=$vm/venus work=$vm/build/test-venus rootfs=$vm/build/guest.ext4
 MB=$((1024 * 1024))
 ram=$((1024 * MB)) window=$((${WINDOW_MB:-256} * MB)) ram_base=$((0x40000000))
 window_off=$((ram - 2 * MB - window))
-all_stages=(kernel vulkan multi fill churn restart stall kms kms-off kms-gl kms-drirc gl-ubuntu gl close direct beat late late-copy phone)
+all_stages=(kernel vulkan multi fill churn restart stall kms kms-off kms-gl kms-drirc gl-ubuntu gl close direct beat late late-copy crowd phone)
 
 if [ -z "${POCKETOP_IN_DOCKER:-}" ]; then
     for f in /dev/vhost-vsock /dev/udmabuf; do [ -c $f ] || die "$f 가 없다"; done
@@ -50,8 +52,8 @@ fi
 
 stages=("${@:-${all_stages[@]}}")
 [ $# -gt 0 ] || stages=("${all_stages[@]}")
-phone='' direct='' beat='' late='' late_copy='' rest=()
-for s in "${stages[@]}"; do case $s in phone) phone=1 ;; direct) direct=1 ;; beat) beat=1 ;; late) late=1 ;; late-copy) late_copy=1 ;; *) rest+=("$s") ;; esac; done
+phone='' direct='' beat='' late='' late_copy='' crowd='' rest=()
+for s in "${stages[@]}"; do case $s in phone) phone=1 ;; direct) direct=1 ;; beat) beat=1 ;; late) late=1 ;; late-copy) late_copy=1 ;; crowd) crowd=1 ;; *) rest+=("$s") ;; esac; done
 rm -rf "$work"; mkdir -p "$work/disk"
 
 mem=/dev/shm/guest-ram bad=0 qemu_pid='' host_pid=''
@@ -224,6 +226,15 @@ if [ -n "$late_copy" ]; then
         screen_check '' $((fail ? 120 / fail : 0))
         host_result
     done
+fi
+
+if [ -n "$crowd" ]; then
+    whole=$window
+    window=$((192 * MB)) window_off=$((ram - 2 * MB - 192 * MB)) screen=$SCREEN
+    PV_OUTSIDE_MB=512 disk_boot crowd- crowd crowd-full
+    screen_check ''
+    host_result
+    window=$whole window_off=$((ram - 2 * MB - whole))
 fi
 
 if [ -n "$phone" ]; then

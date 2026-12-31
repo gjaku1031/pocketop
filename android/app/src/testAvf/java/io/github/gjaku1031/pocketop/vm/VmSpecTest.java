@@ -82,8 +82,9 @@ class VmSpecTest {
         assertEquals(1500, SwapPlan.allowMb(4096, 1000, 2548, 2048, none), "이미 담은 것에 남은 것만큼 더");
         assertEquals(1000, SwapPlan.allowMb(4096, 1000, 1700, 2048, none), "모자라면 지금에서 멈춘다");
         assertEquals(4096, SwapPlan.allowMb(4096, 0, 20_000, 2048, none));
-        assertEquals(1126, SwapPlan.allowMb(4096, 0, 20_000, 2048, SwapPlan.APP_MB));
-        assertEquals(1126, SwapPlan.allowMb(4096, 3000, 20_000, 2048, SwapPlan.APP_MB));
+        assertEquals(102, SwapPlan.allowMb(4096, 0, 20_000, 2048, SwapPlan.APP_MB));
+        assertEquals(102, SwapPlan.allowMb(4096, 3000, 20_000, 2048, SwapPlan.APP_MB));
+        assertTrue(2048 + 512 + GpuRoom.MOST_MB + 102 <= SwapPlan.APP_MB * 90 / 100, "그림을 가득 써도 앱의 한도 안이다");
         assertTrue(SwapPlan.STOP_MB > VmEngine.LOW_MB);
     }
 

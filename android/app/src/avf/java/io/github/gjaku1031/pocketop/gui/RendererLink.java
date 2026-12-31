@@ -1,10 +1,12 @@
 package io.github.gjaku1031.pocketop.gui;
 
+import android.app.ActivityManager;
 import android.os.ParcelFileDescriptor;
 import android.util.Log;
 import android.view.Surface;
 
 import io.github.gjaku1031.pocketop.relay.Relay;
+import io.github.gjaku1031.pocketop.vm.GpuRoom;
 import io.github.gjaku1031.pocketop.vm.VmClient;
 
 import java.io.IOException;
@@ -16,8 +18,9 @@ import java.nio.charset.StandardCharsets;
  */
 final class RendererLink implements ScreenOwner.Link<Surface> {
     /** {@link #nativeNext} 의 답 */
-    private static final int LEFT = 0, PAINTED = 1;
+    private static final int LEFT = 0, PAINTED = 1, IDLE = 3;
 
+    private final ActivityManager phone;
     private final VmClient machine;
     private final ScreenOwner<Surface> owner;
     /** 네이티브의 것. 0 이면 끝났다. this */
@@ -29,6 +32,7 @@ final class RendererLink implements ScreenOwner.Link<Surface> {
     /**
      * 화면을 만든다. 아직 게스트와 말하지 않는다.
      *
+     * @param phone   폰에 남은 메모리를 물을 곳
      * @param machine 게스트에 거는 길
      * @param owner   첫 장과 멈춤을 알릴 곳
      * @param w       게스트 화면의 너비 (px)
@@ -36,7 +40,8 @@ final class RendererLink implements ScreenOwner.Link<Surface> {
      * @param hz      게스트에 알릴 주사율
      * @throws IOException 이 폰에서는 안 된다
      */
-    RendererLink(VmClient machine, ScreenOwner<Surface> owner, int w, int h, float hz) throws IOException {
+    RendererLink(ActivityManager phone, VmClient machine, ScreenOwner<Surface> owner, int w, int h, float hz) throws IOException {
+        this.phone = phone;
         this.machine = machine;
         this.owner = owner;
         byte[][] why = new byte[1][];
@@ -53,16 +58,28 @@ final class RendererLink implements ScreenOwner.Link<Surface> {
         VmClient.Window window = machine.window();
         try (ParcelFileDescriptor memory = window.fd; ParcelFileDescriptor socket = machine.dialFd(Relay.GPU)) {
             boolean[] late = new boolean[1];
-            byte[] why = nativeStart(handle, memory.getFd(), window.size, socket.getFd(), late);
+            byte[] why = nativeStart(handle, memory.getFd(), window.size, (long) GpuRoom.MOST_MB << 20, socket.getFd(), late);
             if (why != null) throw late[0] ? new IOException(text(why)) : new ScreenOwner.Refused(text(why));
         }
+        lend();
         running = true;
         watcher = new Thread(this::watch, "pocketop-link");
         watcher.start();
     }
 
+    /** 렌더러가 우분투의 그림에 폰의 메모리를 얼마나 더 써도 되는지 알린다 */
+    private void lend() {
+        ActivityManager.MemoryInfo m = new ActivityManager.MemoryInfo();
+        phone.getMemoryInfo(m);
+        nativeSpare(handle, GpuRoom.spareBytes(m.availMem));
+    }
+
     private void watch() {
         for (int what; (what = nativeNext(handle)) != LEFT; ) {
+            if (what == IDLE) {
+                lend();
+                continue;
+            }
             if (what == PAINTED) {
                 owner.painted(this);
                 continue;
@@ -113,9 +130,10 @@ final class RendererLink implements ScreenOwner.Link<Surface> {
     private static String text(byte[] utf8) { return new String(utf8, StandardCharsets.UTF_8); }
 
     private static native long nativeOpen(int w, int h, float hz, byte[][] why);
-    private static native byte[] nativeStart(long handle, int windowFd, long size, int socket, boolean[] outLate);
+    private static native byte[] nativeStart(long handle, int windowFd, long size, long mostOutside, int socket, boolean[] outLate);
     private static native void nativeShow(long handle, Surface surface, int left, int top, float scale, float wantedHz);
     private static native void nativeRefresh(long handle, float hz);
+    private static native void nativeSpare(long handle, long bytes);
     private static native int nativeNext(long handle);
     private static native byte[] nativeStopped(long handle);
     private static native void nativeLeave(long handle);

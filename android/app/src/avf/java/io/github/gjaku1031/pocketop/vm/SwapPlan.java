@@ -14,8 +14,7 @@ final class SwapPlan {
     /** 폰에 남은 메모리가 여기까지 줄면 더 담지 않는다 (MB). {@link VmEngine#LOW_MB} 보다 위라야 끄기 전에 멈춘다 */
     static final int STOP_MB = 2048;
     /**
-     * 켠 뒤로 폰이 붙잡은 메모리가 가상 머신의 메모리와 공유 창을 더한 것보다 이만큼 넘게 는 채로 있으면 끈다 (MB). 창은 두 번 세어진다: 게스트의
-     * 메모리로 한 번, 폰의 GPU 가 가져다 쓸 때 또 한 번. 그래서 창을 가득 써도 여기에는 닿지 않는다.
+     * 켠 뒤로 폰이 붙잡은 메모리가 멀쩡할 때의 가장 큰 값({@link #pinnedMostMb})보다 이만큼 넘게 는 채로 있으면 끈다 (MB).
      */
     static final int PINNED_OVER_MB = 100;
     /** 잇달아 이만큼 봐야 끈다. 1초에 한 번 본다: 폰 전체의 값이라 다른 앱이 잠깐 붙잡은 것도 든다 */
@@ -30,7 +29,7 @@ final class SwapPlan {
     static final int APP_MB = 4096;
     /** 그 한도의 이만큼까지만 쓴다 (%): 90 부터 안드로이드가 앱을 늦춘다 */
     private static final int APP_PERCENT = 90;
-    /** 그 한도에 드는 앱의 나머지: 가상 머신을 돌리는 프로세스의 몫과 앱의 화면, 렌더러 (MB) */
+    /** 그 한도에 드는 앱의 나머지: 가상 머신을 돌리는 프로세스의 몫과 앱의 화면, 렌더러 (MB). 그림은 따로다 ({@link GpuRoom#MOST_MB}) */
     private static final int APP_OWN_MB = 512;
 
     /** 게스트의 모듈이 듣는 포트 (docs/avf/PROTOCOL.md) */
@@ -64,6 +63,17 @@ final class SwapPlan {
     }
 
     /**
+     * 우분투가 다 써도 폰이 붙잡는 메모리는 여기까지다. 창은 두 번 세어진다: 게스트의 메모리로 한 번, 폰의 GPU 가 가져다 쓸 때 또 한 번. 창 밖의 그림도 GPU 가
+     * 가져다 쓴다. 그림은 지금 쓰는 양이 아니라 천장으로 셈한다: 그 양은 {@code :gpu} 프로세스가 알고, 그것이 멎거나 다시 뜨는 동안의 낡은 값으로 멀쩡한
+     * 가상 머신을 끄면 안 된다.
+     *
+     * @param memMb    가상 머신의 메모리
+     * @param windowMb 공유 창
+     * @return 크기 (MB)
+     */
+    static long pinnedMostMb(int memMb, long windowMb) { return memMb + windowMb + GpuRoom.MOST_MB; }
+
+    /**
      * 지금 폰의 메모리를 얼마까지 써도 되는지. 1초마다 다시 정한다: 우분투가 아무리 빨리 맡겨도 그것만으로 {@link #STOP_MB} 아래로
      * 내려가지는 않는다. 그 사이 다른 앱이 쓴 만큼은 내려간다.
      * 이미 담은 것은 줄일 수 없으므로 답이 그보다 작으면 더 담지 않을 뿐이다.
@@ -77,7 +87,7 @@ final class SwapPlan {
      */
     static int allowMb(int swapMb, int heldMb, long availableMb, int memMb, int appMb) {
         long phone = heldMb + Math.max(0, availableMb - STOP_MB);
-        long app = appMb == Integer.MAX_VALUE ? appMb : Math.max(0, (long) appMb * APP_PERCENT / 100 - memMb - APP_OWN_MB);
+        long app = appMb == Integer.MAX_VALUE ? appMb : Math.max(0, (long) appMb * APP_PERCENT / 100 - memMb - APP_OWN_MB - GpuRoom.MOST_MB);
         return (int) Math.min(swapMb, Math.min(phone, app));
     }
 }

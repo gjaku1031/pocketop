@@ -30,7 +30,8 @@ public:
 
     // 게스트와 인사하고 돌린다 (5초까지 막힘). 안 되면 null 이고 까닭은 why 에. late 는 게스트가 제때 답하지 않은 것뿐이라 다시 해 볼 만한지.
     // window 는 stop 이 참을 줄 때까지 살아 있어야 한다. fd 는 부른 쪽이 닫는다. log 는 여러 스레드에서 온다.
-    static std::unique_ptr<Venus> start(void* window, size_t size, int fd, Display display, void (*log)(const char*), std::string& why, bool& late);
+    // mostOutside 는 공유 창 밖에 잡아 줄 메모리의 천장(바이트). 0 이면 렌더러의 기본.
+    static std::unique_ptr<Venus> start(void* window, size_t size, uint64_t mostOutside, int fd, Display display, void (*log)(const char*), std::string& why, bool& late);
 
     // 없애기 전에 부른다. 거짓이면 렌더러가 멈추지 않는다: 그 스레드들이 창과 버퍼와 이 객체를 아직 쥐고 있으니 아무것도 없애지 말고
     // 프로세스를 끝낸다.
@@ -40,6 +41,10 @@ public:
     void latched(uint64_t frame, uint64_t ns);
     void vsync(uint64_t ns, uint64_t period);
     pocketop_venus_stats stats();
+    // 공유 창 밖에 지금보다 더 잡아도 되는 메모리
+    void spare(uint64_t bytes);
+    // GPU 메모리를 무엇이 얼마나 쓰는지. 여러 줄
+    std::string describe();
 
 private:
     Venus() = default;
