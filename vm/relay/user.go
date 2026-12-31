@@ -57,6 +57,9 @@ func loginShell(name string) string {
 	return "/bin/sh"
 }
 
+// runtimeDir 은 로그인한 사용자의 XDG_RUNTIME_DIR 이다. 로그인하지 않았으면 없다.
+func (a *account) runtimeDir() string { return "/run/user/" + strconv.Itoa(int(a.uid)) }
+
 // isSelf 면 사용자를 바꿀 것이 없다. root 가 아닌 시험이 이 길로 돈다.
 func (a *account) isSelf() bool { return int(a.uid) == os.Geteuid() }
 

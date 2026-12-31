@@ -49,6 +49,36 @@ func TestRootTerminalBelongsToTheUser(t *testing.T) {
 	}
 }
 
+// 데스크탑보다 먼저 연 터미널에도 로그인한 환경이 있다: 사용자의 systemd 를 띄우고 기다린 뒤 연다. 가짜 systemctl 이 부른 것을 적는다.
+func TestRootTerminalHasTheLoginEnvironment(t *testing.T) {
+	b := rootBench(t)
+	bin, asked := t.TempDir(), t.TempDir()+"/asked"
+	fake := "#!/bin/sh\necho \"$@\" >> " + asked + "\nmkdir -p /run/user/1000 && : > /run/user/1000/bus\n"
+	if err := os.WriteFile(bin+"/systemctl", []byte(fake), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll("/run/systemd/system", 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { os.RemoveAll("/run/systemd/system"); os.RemoveAll("/run/user/1000") })
+	t.Setenv("PATH", bin+":"+os.Getenv("PATH"))
+	env := object{"open": "run", "argv": sh(`echo "$XDG_RUNTIME_DIR $DBUS_SESSION_BUS_ADDRESS"`)}
+	if r := b.opened(env).finish(); r.out != " \n" {
+		t.Fatalf("run 은 띄우지 않는다: %q", r.out)
+	}
+	env["open"] = "pty"
+	for range 2 {
+		if r := b.opened(env).finish(); r.out != "/run/user/1000 unix:path=/run/user/1000/bus\r\n" {
+			t.Fatalf("%q", r.out)
+		}
+	}
+	env["user"] = "root"
+	b.opened(env).finish()
+	if got, _ := os.ReadFile(asked); string(got) != "start user@1000.service\n" {
+		t.Fatalf("한 번만 띄운다: %q", got)
+	}
+}
+
 func TestRootFilesBelongToTheUser(t *testing.T) {
 	b := rootBench(t)
 	owner := func(path string) uint32 {
