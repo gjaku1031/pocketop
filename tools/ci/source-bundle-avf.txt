@@ -1,0 +1,12 @@
+# avf 판의 소스 묶음에 더 넣는 남의 소스 (tools/ci/source-bundle.sh --avf). 줄의 꼴은 source-bundle.txt 와 같다.
+# 가상 머신에 드는 것(커널, 모듈, 렌더러, Mesa, initrd 의 우분투 프로그램)은 여기 적지 않는다: vm/kit.sh fetch 가 짓는 데 쓰는 값 그대로 받는다.
+
+# 앱에 담는 adb. tools/adb-build/build.sh 의 해시와 같아야 한다 (source-bundle.sh --check 가 견준다)
+file bf9647dd9cdfebf9540765c075c002b4a562bae911d226ef47be4db38a37cc03 https://github.com/nmeum/android-tools/releases/download/37.0.1/android-tools-37.0.1.tar.xz
+file 4eab9b524aa5913c6fffb20b2a8abf5ef7f95a80bc0701f3a6dbb4c607f73460 https://github.com/protocolbuffers/protobuf/releases/download/v21.12/protobuf-cpp-3.21.12.tar.gz
+file 816c96e8e8f193b40151dad7e8ff37b1221d019dbcb9c35cd3fadbfe6477dfec https://github.com/google/brotli/archive/refs/tags/v1.2.0.tar.gz
+file 537512904744b35e232912055ccf8ec66d768639ff3abe5788d90d792ec5f48b https://github.com/lz4/lz4/releases/download/v1.10.0/lz4-1.10.0.tar.gz
+file eb33e51f49a15e023950cd7825ca74a4a2b43db8354825ac24fc1b7ee09e6fa3 https://github.com/facebook/zstd/releases/download/v1.5.7/zstd-1.5.7.tar.gz
+
+# build.gradle 의 avfImplementation
+file 3da76de7a8a84f2b078461770e9804681c2e25e3a2c482ed84f819530340a801 https://repo1.maven.org/maven2/org/lsposed/hiddenapibypass/hiddenapibypass/6.1/hiddenapibypass-6.1-sources.jar
