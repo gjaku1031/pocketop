@@ -7,7 +7,7 @@ import java.util.function.LongSupplier;
  * 안드로이드 클래스를 쓰지 않는다 (단위 시험).
  */
 final class MicLoop {
-    /** 게스트로 가는 통로가 끊기면 쉬었다 다시 여는 횟수. 이만큼 안 되면 장치가 없다고 말한다 */
+    /** 게스트로 가는 통로가 끊기면 쉬었다 다시 여는 횟수. 이만큼 안 되면 장치가 없다고 말하고, 그 뒤로는 드물게 해 본다 */
     static final int PIPE_TRIES = 5;
     /** 이만큼 이어졌던 통로는 멀쩡했던 것으로 친다 (ms) */
     static final long PIPE_GOOD_MS = 10_000;
@@ -29,7 +29,7 @@ final class MicLoop {
 
     private final Work work;
     private final LongSupplier clock;
-    private final long againMs;
+    private final long againMs, slowMs;
     private final Object lock = new Object();
     /** 게스트가 소스를 쓴다. lock */
     private boolean want;
@@ -40,11 +40,13 @@ final class MicLoop {
      * @param work    녹음
      * @param clock   지금 (ms)
      * @param againMs 끊긴 통로를 다시 열기까지 (ms)
+     * @param slowMs  장치가 없다고 말한 뒤로 다시 열기까지 (ms)
      */
-    MicLoop(Work work, LongSupplier clock, long againMs) {
+    MicLoop(Work work, LongSupplier clock, long againMs, long slowMs) {
         this.work = work;
         this.clock = clock;
         this.againMs = againMs;
+        this.slowMs = slowMs;
     }
 
     /** 게스트가 Pocketop 마이크 소스를 쓰기 시작(true)·그만(false) */
@@ -77,21 +79,20 @@ final class MicLoop {
                 Ended how = work.record();
                 work.ended(how);
                 // 통로가 끊겼거나 아직 없다(게스트의 소리 프로그램이 다시 뜨는 중): 게스트의 녹음은 그대로 열려 있으므로 다시 잇는다
-                boolean lost = how == Ended.PIPE && wanted();
-                if (lost) {
+                if (how == Ended.PIPE && wanted()) {
                     if (clock.getAsLong() - began > PIPE_GOOD_MS) broken = 0;
-                    if (++broken <= PIPE_TRIES) {
-                        synchronized (lock) { if (want) lock.wait(againMs); }
-                        continue;
+                    boolean none = ++broken > PIPE_TRIES;
+                    if (none) work.noPipe(true);
+                    synchronized (lock) { if (want && pokes == seen) lock.wait(none ? slowMs : againMs); }
+                    if (wanted()) continue;
+                    if (none) work.noPipe(false);
+                } else {
+                    // 그만 쓰거나 권한이 없으면 게스트가 다시 열거나 권한 답이 올 때까지 기다린다: 시간으로 다시 해 보지 않는다
+                    synchronized (lock) {
+                        while (want && pokes == seen) lock.wait();
                     }
-                    work.noPipe(true);
                 }
                 broken = 0;
-                // 그만 쓰거나, 못 열었으면(권한 없음·끝내 통로 없음) 게스트가 다시 열거나 권한 답이 올 때까지 기다린다: 시간으로 다시 해 보지 않는다
-                synchronized (lock) {
-                    while (want && pokes == seen) lock.wait();
-                }
-                if (lost) work.noPipe(false);
                 if (!wanted()) work.ended(null);
             }
         } catch (InterruptedException e) {

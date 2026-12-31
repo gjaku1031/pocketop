@@ -103,6 +103,10 @@ def stop_pipewire():
     for name in ("pipewire", "wireplumber", "pipewire-pulse"):
         daemons[name].kill()
         daemons[name].wait()
+    # 남은 소켓을 보고 start_pipewire 가 WirePlumber 를 너무 일찍 띄우면 그냥 끝난다 (게스트에서는 systemd 가 소켓을 쥔다)
+    for name in ("pipewire-0", "pipewire-0-manager"):
+        if os.path.exists(RUNTIME + "/" + name):
+            os.unlink(RUNTIME + "/" + name)
 
 
 def ticks():

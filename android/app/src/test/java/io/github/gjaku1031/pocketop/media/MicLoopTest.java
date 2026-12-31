@@ -18,7 +18,7 @@ class MicLoopTest implements MicLoop.Work {
     private final BlockingQueue<String> said = new LinkedBlockingQueue<>();
     private final BlockingQueue<MicLoop.Ended> ends = new LinkedBlockingQueue<>();
     private volatile long now;
-    private final MicLoop loop = new MicLoop(this, () -> now, 1);
+    private final MicLoop loop = new MicLoop(this, () -> now, 1, 300);
     private final Thread thread = new Thread(loop::run);
 
     @BeforeEach void start() { thread.start(); }
@@ -59,7 +59,7 @@ class MicLoopTest implements MicLoop.Work {
         }
     }
 
-    @Test void 다섯_번_다시_열어도_없으면_말하고_기다린다() throws InterruptedException {
+    @Test void 다섯_번_다시_열어도_없으면_말하고_드물게_해_본다() throws InterruptedException {
         loop.want(true);
         for (int i = 0; i <= MicLoop.PIPE_TRIES; i++) {
             ends.add(MicLoop.Ended.PIPE);
@@ -67,6 +67,8 @@ class MicLoopTest implements MicLoop.Work {
         }
         expect("통로 없음");
         quiet();
+        ends.add(MicLoop.Ended.PIPE);
+        expect("녹음", "PIPE", "통로 없음");   // 녹음이 열려 있는 동안 소리 프로그램이 돌아올 수 있다
         loop.want(false);
         expect("통로 없음이 지나감", "null");
         loop.want(true);

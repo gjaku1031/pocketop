@@ -1,5 +1,5 @@
 #!/bin/bash
-# 소리의 시험: 진짜 PipeWire 와 pocketop-sound 를 띄우고, 앱 노릇을 하며 진짜 relay 의 7003 으로 붙는다. 폰도 가상 머신도 필요 없다. 3분.
+# 소리의 시험: 진짜 PipeWire 와 pocketop-sound 를 띄우고, 앱 노릇을 하며 진짜 relay 의 7003 으로 붙는다. 폰도 가상 머신도 필요 없다. 5분.
 # usage: vm/session/sound/test/run.sh [시험 이름…]     이름은 test.py 의 test_ 뒤. SLOW=<배수> 로 한도를 늘린다
 # 필요한 것: docker, Go (PATH 나 GO=<go 의 경로>)
 set -euo pipefail

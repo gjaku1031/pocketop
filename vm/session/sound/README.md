@@ -8,7 +8,7 @@
 | `packages/desktop.list` | `pactl`, `pw-cat`, `pw-link` |
 
 ```sh
-vm/session/sound/test/run.sh          # 진짜 PipeWire 와 relay, 3분. docker 와 Go
+vm/session/sound/test/run.sh          # 진짜 PipeWire 와 relay, 5분. docker 와 Go
 ```
 
 앱 쪽은 `gui/DesktopSound`, `gui/SoundPace`, `guest/AvfGuest` 의 `microphone`. 왜 이 길인지는 [ADR-0007](../../../docs/adr/0007-audio-pipe.md).

@@ -79,7 +79,7 @@ final class MicIn {
     private final Pipe pipe;
     private final Listener listener;
     private final AudioManager am;
-    private final MicLoop loop = new MicLoop(new Work(), SystemClock::uptimeMillis, REOPEN_MS);
+    private final MicLoop loop = new MicLoop(new Work(), SystemClock::uptimeMillis, REOPEN_MS, 5 * REOPEN_MS);
     private boolean started;
     private volatile State state = State.OFF;
     private volatile ShownText blocked;
@@ -237,6 +237,7 @@ final class MicIn {
         MicLoop.Ended how = MicLoop.Ended.UNWANTED;
         fallback(pick.fallback);
         report(pick.mute ? State.MUTED : State.ON);
+        block(null);   // 통로가 없다고 말해 두었을 수 있다
         if (pick.mute) device = MUTED;
         try {
             while (loop.wanted()) {
