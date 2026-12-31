@@ -19,6 +19,7 @@ import java.nio.file.DirectoryIteratorException;
 import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.nio.file.attribute.BasicFileAttributeView;
 import java.nio.file.attribute.FileTime;
 import java.util.ArrayList;
@@ -219,7 +220,7 @@ final class PhoneDisk implements Tree {
         @Override public List<String> names(int most) throws IOException {
             gate.check();
             List<String> names = new ArrayList<>();
-            try (DirectoryStream<Path> all = Files.newDirectoryStream(Path.of(at(fd)))) {
+            try (DirectoryStream<Path> all = Files.newDirectoryStream(Paths.get(at(fd)))) {
                 for (Path p : all) {
                     String name = p.getFileName().toString();
                     if (place == Place.ANDROID && !name.equals(MEDIA)) continue;
@@ -303,7 +304,7 @@ final class PhoneDisk implements Tree {
             gate.check();
             if (kind == Kind.LINK || kind == Kind.OTHER) throw new NineError(NineError.EOPNOTSUPP);
             try {
-                Files.getFileAttributeView(Path.of(at(fd)), BasicFileAttributeView.class).setTimes(fileTime(mtime), fileTime(atime), null);
+                Files.getFileAttributeView(Paths.get(at(fd)), BasicFileAttributeView.class).setTimes(fileTime(mtime), fileTime(atime), null);
             } catch (IOException e) {
                 throw error(e);
             }

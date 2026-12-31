@@ -12,6 +12,7 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.BufferUnderflowException;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -226,7 +227,7 @@ public final class NineServer {
     private void reset() {
         List<Fid> all;
         synchronized (state) {
-            all = List.copyOf(fids.values());
+            all = new ArrayList<>(fids.values());
             fids.clear();
             for (Fid f : all) f.forget();
         }

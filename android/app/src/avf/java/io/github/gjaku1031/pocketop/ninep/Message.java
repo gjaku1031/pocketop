@@ -58,7 +58,7 @@ final class Message {
     /** @return 폴더 안의 이름 하나. 다른 폴더로 갈 수 있는 것은 여기서 막는다 */
     String name() throws NineError {
         int n = u16();
-        ByteBuffer raw = b.slice(data(n), n);
+        ByteBuffer raw = ByteBuffer.wrap(bytes, data(n), n);
         if (n > NAME_MAX) throw new NineError(NineError.ENAMETOOLONG);
         String s;
         try {

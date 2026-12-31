@@ -277,7 +277,7 @@ def files(m):
 import mmap, os
 f = open('map', 'w+b'); f.write(b'x' * 8192); f.flush()
 m = mmap.mmap(f.fileno(), 8192, mmap.MAP_PRIVATE); assert m[0] == 120
-m = mmap.mmap(open('map', 'rb').fileno(), 8192, prot=mmap.PROT_READ); assert m[1] == 120
+r = open('map', 'rb'); m = mmap.mmap(r.fileno(), 8192, prot=mmap.PROT_READ); assert m[1] == 120
 try: mmap.mmap(f.fileno(), 8192)
 except OSError as e: print(e.errno)
 os.remove('map')
