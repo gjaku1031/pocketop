@@ -1,0 +1,139 @@
+package io.github.gjaku1031.pocketop.gui;
+
+import android.content.Context;
+import android.os.IBinder;
+import android.os.SystemClock;
+import android.util.Log;
+import android.view.Surface;
+
+import io.github.gjaku1031.pocketop.relay.Relay;
+import io.github.gjaku1031.pocketop.relay.RelayCommand;
+import io.github.gjaku1031.pocketop.relay.RelayProcess;
+import io.github.gjaku1031.pocketop.text.NotShown;
+import io.github.gjaku1031.pocketop.vm.VmClient;
+
+import java.io.BufferedReader;
+import java.io.IOException;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
+import java.util.concurrent.TimeUnit;
+
+/**
+ * 가상 머신의 데스크탑 하나: 메인 프로세스가 보내는 것({@link DesktopStub})을 화면({@link ScreenOwner})·입력({@link GuestInput})·소리·클립보드·글자에
+ * 나눠 주고, 데스크탑의 상태를 메인에 알린다. {@code :gpu} 프로세스에 하나다 ({@link GuiService})
+ */
+final class VmDesktop extends DesktopStub implements ScreenOwner.Port<Surface> {
+    /** 게스트의 KDE 세션 (vm/system) */
+    private static final String SESSION = "pocketop-desktop.service";
+    /** 세션을 띄우거나 내리기를 기다리는 한도 (초). 내릴 때 프로그램들이 저장하고 끝날 틈 */
+    private static final int SESSION_SECONDS = 15;
+    /** 끝내기를 기다리는 한도 (ms): 세션 내리기와 렌더러 끝내기 */
+    private static final long QUIT_MS = 20_000;
+
+    private final VmClient machine;
+    private final MainReports reports = new MainReports();
+    private final ScreenOwner<Surface> screen = new ScreenOwner<>(this);
+    private final Thread screenThread = new Thread(screen, "pocketop-screen");
+    private final GuestInput input;
+    private final DesktopSound sound = new DesktopSound();
+    private final DesktopClip clip = new DesktopClip();
+    private final DesktopText text = new DesktopText();
+    /** 지금 이음. dump 만 본다 */
+    private volatile RendererLink link;
+
+    VmDesktop(Context c) {
+        machine = new VmClient(c);
+        input = new GuestInput(machine);
+        screenThread.start();
+        machine.listen((now, why) -> {
+            input.machine(now == VmClient.State.UP);
+            screen.machine(now);
+        });
+    }
+
+    /** 폰에서 보는 것 (dumpsys, docs/DEBUGGING.md) */
+    @NotShown("dumpsys 의 답")
+    String describe() {
+        RendererLink l = link;
+        return screen.describe() + (l == null ? "" : "\n지난번에 물은 뒤: " + l.stats());
+    }
+
+    // ================= 메인이 보내는 것 =================
+    @Override void surface(Surface s, int w, int h, OutputRefresh hz) {
+        if (s != null && s.isValid()) screen.surface(s, w, h, hz);
+    }
+
+    @Override void refresh(float activeHz) { screen.refresh(activeHz); }
+
+    @Override void clear() {
+        screen.clear();
+        input.release();
+    }
+
+    @Override void move(int x, int y) { input.move(x, y); }
+    @Override void button(int button, int down) { input.button(button, down); }
+    @Override void axis(int vertical, int horizontal) { input.axis(vertical, horizontal); }
+    @Override void key(int code, int down) { input.key(code, down); }
+    @Override void commit(String s) { text.commit(s); }
+    @Override void preedit(String s) { text.preedit(s); }
+    @Override void awaitField() { text.awaitField(); }
+    @Override void keyboardLayout(String xkb) { text.layout(xkb); }
+    @Override void clipboard(String s) { clip.phoneCopied(s); }
+    @Override void audioTarget(String target) { sound.target(target); }
+    @Override void guestVolume(int raw) { sound.volume(raw); }
+
+    /** 게스트의 브라우저를 여는 길이 아직 없다: 메인이 안내를 걷게 못 했다고 답한다 */
+    @Override void openBrowser(String url) { reports.browserShown(false); }
+
+    @Override void watch(IBinder main) {
+        reports.to(main);
+        screen.wanted(true);   // 새로 붙은 메인은 데스크탑을 바란다고 안다. 다르면 이 뒤에 오는 원하는 상태가 바꾼다 (GuiLink)
+        if (screen.up()) state(DesktopCodes.DESKTOP_UP);
+    }
+
+    @Override void desktopWanted(boolean on) { screen.wanted(on); }
+    @Override void installed() { screen.installed(); }
+
+    @Override void quit() {
+        Log.i(DesktopCodes.TAG, "종료");
+        screen.quit();
+        new Thread(() -> {
+            try {
+                screenThread.join(QUIT_MS);
+            } catch (InterruptedException ignored) {
+                // 어차피 아래에서 프로세스째 끝낸다
+            }
+            android.os.Process.killProcess(android.os.Process.myPid());
+        }, "pocketop-quit").start();
+    }
+
+    // ================= 화면의 주인이 시키는 것 =================
+    @Override public void startMachine() { machine.start(); }
+
+    @Override public ScreenOwner.Link<Surface> open(int w, int h, float hz) throws IOException { return link = new RendererLink(machine, screen, w, h, hz); }
+
+    @Override public void session(boolean on) throws IOException {
+        RelayProcess p = new Relay(machine).start(new RelayCommand("systemctl", on ? "start" : "stop", on ? "--no-block" : "--quiet", SESSION).user("root").mergeErrors());
+        try {
+            if (!p.waitFor(SESSION_SECONDS, TimeUnit.SECONDS)) throw new IOException("systemctl is still running");
+            if (p.exitValue() != 0) throw new IOException(new BufferedReader(new InputStreamReader(p.getInputStream(), StandardCharsets.UTF_8)).readLine());
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        } finally {
+            p.destroy();
+        }
+    }
+
+    @Override public void state(int state) {
+        reports.desktop(state);
+        // 이 판의 커서는 게스트의 그림 안에 있다: 떠 있는 동안 메인이 제 화살표를 겹쳐 그리지 않게 숨긴 것으로 알린다. 아니면 모르는 그림이라 화살표로 돌아간다
+        reports.cursor(new int[] {1, state == DesktopCodes.DESKTOP_UP ? 1 : 0, 0, 0, 0, 0}, GuestCursor.HEADER);
+    }
+
+    @Override public void fit(ScreenFit fit) {
+        Log.i(DesktopCodes.TAG, "게스트의 화면 " + fit);
+        input.fit(fit);
+    }
+
+    @Override public long now() { return SystemClock.elapsedRealtime(); }
+}

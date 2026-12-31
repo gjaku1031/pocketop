@@ -1,0 +1,123 @@
+package io.github.gjaku1031.pocketop.gui;
+
+import android.os.ParcelFileDescriptor;
+import android.util.Log;
+import android.view.Surface;
+
+import io.github.gjaku1031.pocketop.relay.Relay;
+import io.github.gjaku1031.pocketop.vm.VmClient;
+
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+
+/**
+ * 렌더러(libpocketop_venus.so) 하나와 그것이 그리는 화면. 네이티브는 {@code src/avf/cpp/desktop_jni.cpp} 다.
+ * 게스트의 KWin 이 낸 장을 렌더러가 {@code AHardwareBuffer} 에 옮기고, 네이티브가 그 버퍼를 모니터 창에 올린다. 장마다 자바를 거치지 않는다
+ */
+final class RendererLink implements ScreenOwner.Link<Surface> {
+    /** {@link #nativeNext} 의 답 */
+    private static final int LEFT = 0, PAINTED = 1;
+
+    private final VmClient machine;
+    private final ScreenOwner<Surface> owner;
+    /** 네이티브의 것. 0 이면 끝났다. this */
+    private long handle;
+    private Thread watcher;
+    /** 네이티브가 다 만들어졌다 */
+    private volatile boolean running;
+
+    /**
+     * 화면을 만든다. 아직 게스트와 말하지 않는다.
+     *
+     * @param machine 게스트에 거는 길
+     * @param owner   첫 장과 멈춤을 알릴 곳
+     * @param w       게스트 화면의 너비 (px)
+     * @param h       높이
+     * @param hz      게스트에 알릴 주사율
+     * @throws IOException 이 폰에서는 안 된다
+     */
+    RendererLink(VmClient machine, ScreenOwner<Surface> owner, int w, int h, float hz) throws IOException {
+        this.machine = machine;
+        this.owner = owner;
+        byte[][] why = new byte[1][];
+        try {
+            System.loadLibrary("pocketopscreen");
+            handle = nativeOpen(w, h, hz, why);
+        } catch (UnsatisfiedLinkError e) {
+            throw new IOException(e);
+        }
+        if (handle == 0) throw new IOException(text(why[0]));
+    }
+
+    @Override public void start() throws IOException {
+        VmClient.Window window = machine.window();
+        try (ParcelFileDescriptor memory = window.fd; ParcelFileDescriptor socket = machine.dialFd(Relay.GPU)) {
+            byte[] why = nativeStart(handle, memory.getFd(), window.size, socket.getFd());
+            if (why != null) throw new IOException(text(why));
+        }
+        running = true;
+        watcher = new Thread(this::watch, "pocketop-link");
+        watcher.start();
+    }
+
+    private void watch() {
+        for (int what; (what = nativeNext(handle)) != LEFT; ) {
+            if (what == PAINTED) {
+                owner.painted(this);
+                continue;
+            }
+            Log.w(DesktopCodes.TAG, "렌더러가 멈춤: " + text(nativeStopped(handle)));
+            owner.stopped(this);
+            return;
+        }
+    }
+
+    @Override public synchronized void show(Surface surface, ScreenFit fit, float wantedHz) {
+        if (handle != 0) nativeShow(handle, surface, fit.left, fit.top, fit.scale, wantedHz);
+    }
+
+    @Override public synchronized void hide() {
+        if (handle != 0) nativeShow(handle, null, 0, 0, 1, 0);
+    }
+
+    @Override public synchronized void refresh(float hz) {
+        if (handle != 0) nativeRefresh(handle, hz);
+    }
+
+    /** 지난번에 물은 뒤 낸 장들과 렌더러의 지금 */
+    synchronized String stats() { return !running || handle == 0 ? "" : text(nativeStats(handle)); }
+
+    @Override public void close() {
+        if (watcher != null) {
+            nativeLeave(handle);
+            boolean interrupted = false;
+            while (true) {
+                try {
+                    watcher.join();
+                    break;
+                } catch (InterruptedException e) {
+                    interrupted = true;   // 살아 있는 watcher 밑에서 네이티브를 없앨 수 없다
+                }
+            }
+            if (interrupted) Thread.currentThread().interrupt();
+        }
+        long h;
+        synchronized (this) {
+            h = handle;
+            handle = 0;
+        }
+        nativeClose(h);
+    }
+
+    private static String text(byte[] utf8) { return new String(utf8, StandardCharsets.UTF_8); }
+
+    private static native long nativeOpen(int w, int h, float hz, byte[][] why);
+    private static native byte[] nativeStart(long handle, int windowFd, long size, int socket);
+    private static native void nativeShow(long handle, Surface surface, int left, int top, float scale, float wantedHz);
+    private static native void nativeRefresh(long handle, float hz);
+    private static native int nativeNext(long handle);
+    private static native byte[] nativeStopped(long handle);
+    private static native void nativeLeave(long handle);
+    private static native byte[] nativeStats(long handle);
+    private static native void nativeClose(long handle);
+}
