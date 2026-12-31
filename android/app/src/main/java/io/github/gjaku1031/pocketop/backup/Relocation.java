@@ -13,7 +13,7 @@ import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-import io.github.gjaku1031.pocketop.guest.LinuxRuntime;
+import io.github.gjaku1031.pocketop.guest.Guest;
 import io.github.gjaku1031.pocketop.guest.TarExtract;
 
 /**
@@ -27,7 +27,7 @@ import io.github.gjaku1031.pocketop.guest.TarExtract;
  * 이름은 UTF-8 이 아닐 수 있어 바이트로 다룬다 (글은 ISO-8859-1 로 오간다, F-30).
  */
 final class Relocation {
-    /** 게스트 경로 {@code /run/pocketop} 이 묶인 폰 쪽 폴더 ({@link LinuxRuntime#binds}) */
+    /** 게스트 경로 {@code /run/pocketop} 이 묶인 폰 쪽 폴더 ({@code guest.LinuxRuntime.binds}) */
     private static final String RUN = "/run/pocketop", RUN_DIR = "/.wayland-rt";
     private static final Pattern PACKAGE = Pattern.compile("[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z][A-Za-z0-9_]*)+");
     /** 앱 데이터 폴더를 부르는 이름들: /data/data, 사용자마다의 /data/user/N, 옮긴 저장소 */
@@ -101,7 +101,7 @@ final class Relocation {
      */
     boolean renameWidget(File root) throws IOException {
         if (!moved()) return false;
-        File home = new File(root, "home/" + LinuxRuntime.USER), f = new File(home, LAYOUT);
+        File home = new File(root, "home/" + Guest.USER), f = new File(home, LAYOUT);
         if (!Files.isRegularFile(f.toPath(), LinkOption.NOFOLLOW_LINKS) || !new Backup.SafeDirs(root).safe(f.getParentFile())) return false;
         String old = new String(Files.readAllBytes(f.toPath()), StandardCharsets.ISO_8859_1);
         String now = old.replaceAll("(?<![A-Za-z0-9_.-])" + Pattern.quote(from + ".bar") + "(?![A-Za-z0-9_.-])", Matcher.quoteReplacement(to + ".bar"));

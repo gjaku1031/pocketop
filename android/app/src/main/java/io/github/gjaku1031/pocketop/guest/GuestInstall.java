@@ -212,30 +212,17 @@ public final class GuestInstall implements UbuntuSetup {
     @Override public String error() { Supplier<String> e = error; return e == null ? null : e.get(); }
     @Override public boolean finishedOk() { return finishedOk; }
 
-    /** @return 로그 칸의 줄. 두 언어 줄({@link #SEP})은 부른 스레드의 쪽으로 (폰 화면은 폰의 언어, 터미널은 영어) */
+    /** @return 로그 칸의 줄. 두 언어 줄({@link GuestRun#SEP})은 부른 스레드의 쪽으로 (폰 화면은 폰의 언어, 터미널은 영어) */
     public synchronized List<String> logLines() {
         List<String> out = new ArrayList<>(log.size());
-        for (String l : log) out.add(shown(l));
+        for (String l : log) out.add(GuestRun.shown(l));
         return out;
-    }
-
-    /**
-     * 두 언어 줄의 가름 (U+001F). 설치 스크립트는 앱이 돌릴 때 {@code 폰의 언어 SEP 영어} 한 줄로 낸다 (guest 의 t·say).
-     * 같은 일이라도 터미널로 나가는 줄은 영어, 폰의 설치 화면에 보이는 줄은 폰의 언어 (기획서 결정 128)
-     */
-    static final char SEP = '\u001f';
-
-    /** @return 두 언어 줄에서 지금 스레드가 볼 쪽. 가름이 없으면 그대로 */
-    static String shown(String line) {
-        int i = line.indexOf(SEP);
-        if (i < 0) return line;
-        return Texts.terminal() ? line.substring(i + 1) : line.substring(0, i);
     }
 
     /** @return 폰의 언어 글과 영어 글을 한 줄로 (같으면 하나) */
     private static String both(Supplier<String> s) {
         String phone = Texts.onPhone(s::get), english = Texts.inTerminal(s::get);
-        return phone.equals(english) ? phone : phone + SEP + english;
+        return phone.equals(english) ? phone : phone + GuestRun.SEP + english;
     }
 
     /**
@@ -962,10 +949,10 @@ public final class GuestInstall implements UbuntuSetup {
 
     /** @param s 설치 스크립트가 낸 단계 줄 ({@code == } 뒤). 두 언어 줄이면 꺼내는 스레드가 고른다 */
     private void stepLine(String s) {
-        step = () -> shown(s);
+        step = () -> GuestRun.shown(s);
         done = total = 0;
-        Log.i(TAG, s.replace(SEP, '|'));
-        line("== " + s.replace(String.valueOf(SEP), SEP + "== "));
+        Log.i(TAG, s.replace(GuestRun.SEP, '|'));
+        line("== " + s.replace(String.valueOf(GuestRun.SEP), GuestRun.SEP + "== "));
     }
 
     private void step(Supplier<String> s) {
@@ -981,12 +968,12 @@ public final class GuestInstall implements UbuntuSetup {
         changed();
     }
 
-    /** @param l 로그 칸의 한 줄. 두 언어 줄({@link #SEP})이면 그대로 쥐고, 파일에는 폰의 언어 쪽만 쓴다 */
+    /** @param l 로그 칸의 한 줄. 두 언어 줄({@link GuestRun#SEP})이면 그대로 쥐고, 파일에는 폰의 언어 쪽만 쓴다 */
     synchronized void line(String l) {
         log.addLast(l);
         while (log.size() > LOG_LINES) log.removeFirst();
         PrintWriter w = logFile;
-        if (w != null) w.println(Texts.onPhone(() -> shown(l)));
+        if (w != null) w.println(Texts.onPhone(() -> GuestRun.shown(l)));
         changed();
     }
 

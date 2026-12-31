@@ -112,7 +112,8 @@ public final class AndroidBackupPort implements BackupRunner.Port {
             return source(u, Texts.get(R.string.backup_newest));
         }
         File f = io.github.gjaku1031.pocketop.command.GuestPath.hostFile(guestPath);
-        Uri u = io.github.gjaku1031.pocketop.phonefiles.PhoneStorage.readable(app, f);
+        // 폰에서 바로 열 수 없는 자리(avf 판의 우분투 안)면 없는 것으로 친다
+        Uri u = f == null ? null : io.github.gjaku1031.pocketop.phonefiles.PhoneStorage.readable(app, f);
         if (u == null) throw new ShownFailure(() -> Texts.get(R.string.backup_no_file, guestPath));
         return source(u, guestPath);
     }

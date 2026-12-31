@@ -232,8 +232,6 @@ public final class PocketopCommands {
         String home = UbuntuSetup.get(app).keptHome();
         if (home != null) announceLater(cut == null ? home : cut + "\n" + home);
         UbuntuSetup.get(app).checksAfterStart();   // 앱을 올렸으면 깔린 우분투를 이 판에 맞춘다
-        // 옛 판이 우분투의 Claude Code 설정에 넣은 MCP 서버 항목을 치운다 (ADR-0070: MCP 를 없앰). 앱이 쓴 꼴 그대로인 것만
-        io.github.gjaku1031.pocketop.guest.OldMcpEntries.sweep(app);
     }
 
     /** @return 등급의 문 (명령 밖의 길이 같은 한도를 탈 때, {@code AndroidSessionPlatform}) */

@@ -33,12 +33,6 @@ import java.util.zip.GZIPOutputStream;
 
 import io.github.gjaku1031.pocketop.R;
 import io.github.gjaku1031.pocketop.failure.ShownFailure;
-import io.github.gjaku1031.pocketop.guest.GuestFiles;
-import io.github.gjaku1031.pocketop.guest.GuestInstall;
-import io.github.gjaku1031.pocketop.guest.GuestNotes;
-import io.github.gjaku1031.pocketop.guest.GuestSize;
-import io.github.gjaku1031.pocketop.guest.ImportSwap;
-import io.github.gjaku1031.pocketop.guest.LinuxRuntime;
 import io.github.gjaku1031.pocketop.guest.OneGzip;
 import io.github.gjaku1031.pocketop.guest.Trees;
 import io.github.gjaku1031.pocketop.text.NotShown;
@@ -64,6 +58,8 @@ public final class Backup {
         void on(String text);
     }
 
+    /** 가져온 것을 풀어 두는 폴더 (filesDir 아래) */
+    static final String STAGE = "import";
     /** 이 형식의 판. 가져올 때 이보다 크면 거절 (더 새 Pocketop 이 만든 백업). 3: 머리와 안의 이름을 pocketop 으로 (앱 이름을 바꾸며, 2 도 읽는다) */
     static final int FORMAT = 3;
     /** 머리표·설정 JSON 의 상한 (tar 의 크기 칸은 남이 쓴 값이라 그대로 메모리를 잡지 않는다) */
@@ -225,9 +221,7 @@ public final class Backup {
             w.bytes(BackupEntries.PREFS, BackupPrefs.toJson(readPrefs(c)).getBytes(StandardCharsets.UTF_8), now);
             File files = c.getFilesDir();
             addAppFiles(w, files);
-            File f = new File(files, BackupEntries.GUEST_DIR);
-            // 우분투는 게스트 tar 로 (이름을 바이트 그대로, GuestTar)
-            if (f.exists()) { p.on(Texts.get(R.string.backup_adding_ubuntu)); addGuestNotes(w, f, now); GuestTar.create(w, files, GuestTar.GUEST, new File(c.getCacheDir(), "backup-tar-c.log")); }
+            GuestBackup.of(c).write(w, now, p);
             w.close();   // 마지막 암호 조각까지 쓰고 raw 도 닫는다
         } finally {
             beat.shutdownNow();
@@ -367,16 +361,10 @@ public final class Backup {
     }
 
     /** 쪽지 하나의 글을 만드는 일 */
-    private interface Note { String text() throws IOException; }
-
-    /** 우분투의 쪽지 둘 ({@link GuestNotes}). 게스트 tar 가 tar 끝 표시까지 쓰므로 그보다 먼저 담는다 */
-    static void addGuestNotes(Writer w, File root, long now) throws IOException {
-        note(w, BackupEntries.GUEST_ABOUT, now, () -> GuestNotes.about(root, GuestSize.measure(root, 0)));
-        note(w, BackupEntries.GUEST_PACKAGES, now, () -> GuestNotes.packages(root));
-    }
+    interface Note { String text() throws IOException; }
 
     /** 글을 만들지 못하면 그 쪽지만 빼고 간다: 없어도 되돌릴 수 있는 백업이다. 담다가 난 실패는 백업의 실패다 */
-    private static void note(Writer w, String name, long now, Note n) throws IOException {
+    static void note(Writer w, String name, long now, Note n) throws IOException {
         w.at(name);
         byte[] data;
         try {
@@ -492,7 +480,7 @@ public final class Backup {
 
         /**
          * 앱 파일 칸: root 와 그 아래를 "files/" + (base 기준 경로) 로 쓴다. {@link BackupEntries#appFile} 규칙,
-         * 정규 파일·폴더만 (심볼릭 링크·소켓·파이프·장치는 열지 않고 건너뛰며 센다). 우분투는 여기로 오지 않는다 ({@link GuestTar}, F-30).
+         * 정규 파일·폴더만 (심볼릭 링크·소켓·파이프·장치는 열지 않고 건너뛰며 센다). 우분투는 여기로 오지 않는다 ({@code GuestTar}, F-30).
          * 재귀 대신 스택으로 돌고, 같은 폴더(장치·inode)를 두 번 만나면 건너뛴다.
          */
         void add(File base, File root) throws IOException {
@@ -655,18 +643,18 @@ public final class Backup {
     public static java.util.function.Supplier<String> restore(Context c, Uri src, char[] password, Progress p, boolean swap, boolean keepLocked) throws IOException {
         File files = c.getFilesDir();
         // 앞 가져오기가 끊긴 것을 먼저 정리한다: 여기서 처음 부르면 아래에서 풀어 놓는 것까지 치우게 된다
-        GuestInstall install = GuestInstall.get(c);
+        GuestBackup guest = GuestBackup.of(c);
         Relocation move = new Relocation(c.getPackageName(), files.getCanonicalPath());
-        File stage = new File(files, "import");
+        File stage = new File(files, STAGE);
         // 앞 시험이 풀어 둔 우분투가 남아 있을 수 있다: 셸로 지운다 (Java 로 돌면 UTF-8 아닌 이름에서 abort, F-30)
         Trees.removeTree(stage);
-        needRoom(c, src);
-        return orClear(files, () -> unpackAndSwap(c, src, password, p, swap, keepLocked, install, move, stage));
+        needRoom(c, src, guest);
+        return orClear(stage, guest::trash, () -> unpackAndSwap(c, src, password, p, swap, keepLocked, guest, move, stage));
     }
 
     /** {@link #restore} 의 본체: stage 에 풀고 바꾼다. 안 됐을 때 stage 를 치우는 것은 부른 쪽({@link #orClear})이다 */
     private static java.util.function.Supplier<String> unpackAndSwap(Context c, Uri src, char[] password, Progress p, boolean swap, boolean keepLocked,
-            GuestInstall install, Relocation move, File stage) throws IOException {
+            GuestBackup ubuntu, Relocation move, File stage) throws IOException {
         File files = c.getFilesDir();
         if (!stage.mkdirs()) throw new ShownFailure(() -> Texts.get(R.string.backup_no_stage));
         Unpacked u = new Unpacked();
@@ -695,7 +683,7 @@ public final class Backup {
             } else {
                 plain = peek;   // 예전 우분투 백업 (암호화 없는 tar.gz)
             }
-            unzip(plain, in -> unpack(in, stage, GuestTar.extractor(stage, new File(c.getCacheDir(), "backup-tar-x.log"), install::freeBytes), p, u, move));
+            unzip(plain, in -> unpack(in, stage, ubuntu.sink(stage), p, u, move));
         } finally {
             beat.shutdownNow();
             if (password != null) java.util.Arrays.fill(password, '\0');
@@ -706,8 +694,7 @@ public final class Backup {
         boolean guest = u.guest, appFiles = u.appFiles;
         String prefsJson = u.prefsJson;
         long count = u.count, bytes = u.bytes;
-        if (guest && !new File(stage, "linuxfs/usr/bin/bash").isFile()) throw new ShownFailure(() -> Texts.get(R.string.backup_ubuntu_incomplete));
-        if (guest) lockDir(new File(stage, BackupEntries.GUEST_DIR));
+        if (guest) ubuntu.check(stage);
         if (!guest && !appFiles && prefsJson == null) throw new ShownFailure(() -> Texts.get(R.string.backup_not_backup));
         Map<String, Map<String, Object>> prefs = prefsJson == null ? null : BackupPrefs.fromJson(prefsJson);
         String what = (guest ? Texts.get(R.string.backup_part_ubuntu) : "") + (prefs != null ? Texts.get(R.string.backup_part_prefs, prefs.size()) : "")
@@ -719,34 +706,24 @@ public final class Backup {
             return null;
         }
         ImportPrefs table = move.moved() && prefs != null ? new ImportPrefs(prefs) : null;
-        java.util.function.Supplier<String> note = move.moved() ? adopt(c, new File(stage, BackupEntries.GUEST_DIR), guest, move, table) : null;
+        java.util.function.Supplier<String> note = move.moved() ? adopt(stage, guest ? ubuntu : null, move, table) : null;
         boolean done = false;
         try {
-            if (guest) ImportSwap.swap(files, stage, install::stopGuest);
+            if (guest) ubuntu.swap(stage);
             if (appFiles) moveInto(new File(stage, BackupEntries.APP_FILES), files);
             List<String> keptOff = new ArrayList<>();
             if (table != null) keptOff = applyPrefs(c, table.kept, false, keepLocked);
             else if (prefs != null) keptOff = applyPrefs(c, prefs, true, keepLocked);
             if (!keptOff.isEmpty()) p.on(Texts.get(R.string.set_kept_off, String.join(", ", keptOff)));
-            if (guest) {
-                Trees.flush();   // 표시를 지우면 예전 우분투를 버린다: 새것이 먼저 디스크에 닿아야 한다
-                ImportSwap.commit(files);
-                LinuxRuntime.rootReplaced();
-            }
+            if (guest) ubuntu.commit();
             done = true;
         } finally {
-            if (guest && !done) {
-                try {
-                    if (ImportSwap.undo(files)) LinuxRuntime.rootReplaced();
-                } finally {
-                    install.resumeGuest();
-                }
-            }
+            if (guest && !done) ubuntu.back();
         }
         // 여기부터는 치우기다: 못 치워도 가져오기는 됐다 (deleteTree 는 실패를 로그에만 남긴다)
         deleteTree(stage);
         p.on(Texts.get(R.string.backup_imported_line, what, count, mb(bytes)));
-        deleteTree(new File(files, ImportSwap.OLD));
+        ubuntu.clear();
         return note;
     }
 
@@ -754,10 +731,12 @@ public final class Backup {
     interface Import { java.util.function.Supplier<String> run() throws IOException; }
 
     /**
-     * 가져오기를 돌리고, 던지면 풀던 것과 되돌리며 치워 둔 우분투를 지운다. 예전 우분투({@link ImportSwap#OLD})는 건드리지 않는다:
-     * 되돌리지 못한 때면 그것이 하나뿐인 사용자의 우분투다.
+     * 가져오기를 돌리고, 던지면 풀던 것과 되돌리며 치워 둔 우분투를 지운다.
+     *
+     * @param stage 풀던 폴더
+     * @param trash 더 지울 것들 ({@link GuestBackup#trash})
      */
-    static java.util.function.Supplier<String> orClear(File files, Import work) throws IOException {
+    static java.util.function.Supplier<String> orClear(File stage, java.util.function.Supplier<List<File>> trash, Import work) throws IOException {
         boolean done = false;
         try {
             java.util.function.Supplier<String> note = work.run();
@@ -765,8 +744,8 @@ public final class Backup {
             return note;
         } finally {
             if (!done) {
-                deleteTree(new File(files, ImportSwap.STAGE));
-                for (File f : ImportSwap.trash(files)) deleteTree(f);
+                deleteTree(stage);
+                for (File f : trash.get()) deleteTree(f);
             }
         }
     }
@@ -780,15 +759,17 @@ public final class Backup {
      * @param src 백업 파일의 URI
      * @throws ShownFailure 자리가 모자란다 (그 까닭이 사용자 글)
      */
-    static void needRoom(Context c, Uri src) throws ShownFailure {
-        if (ImportSwap.leftovers(c.getFilesDir())) return;
+    static void needRoom(Context c, Uri src) throws ShownFailure { needRoom(c, src, GuestBackup.of(c)); }
+
+    private static void needRoom(Context c, Uri src, GuestBackup guest) throws ShownFailure {
+        if (guest.leftovers()) return;
         long size = -1;
         try (android.os.ParcelFileDescriptor f = c.getContentResolver().openFileDescriptor(src, "r")) {
             if (f != null) size = f.getStatSize();
         } catch (IOException | RuntimeException e) {
             Log.w(TAG, "백업 파일의 크기를 모름: 자리를 미리 보지 않는다", e);
         }
-        needRoom(size, GuestInstall.get(c).freeBytes());
+        needRoom(size, guest.freeBytes());
     }
 
     /**
@@ -822,47 +803,18 @@ public final class Backup {
         drain(plain, buf);
     }
 
-    /** /var/lock 이 가리키는 폴더. /run 안은 백업에 담지 않고, 부팅이 없는 우분투라 만들어 주는 것도 없다 */
-    static void lockDir(File root) throws IOException {
-        File lock = new File(root, "run/lock");
-        if (new SafeDirs(root).safe(lock)) Files.createDirectories(lock.toPath());
-    }
-
-    /** 우분투 안에서 본 알림 파일 (옮기지 못한 설정과, 이전 앱의 경로가 든 파일) */
-    private static final String REPORT = "/var/lib/pocketop/import-report.txt";
-
     /**
-     * 다른 앱의 우분투를 이 앱의 것으로 만든다 (바꿔 넣기 전, 풀어 놓은 자리에서): 우리 게스트 파일을 이 앱의 것으로 맞추고
-     * (위젯 이름이 바뀌므로 데스크탑이 뜨기 전에 새 위젯이 있어야 한다), 배치 파일의 위젯 이름을 바꾸고, 옮기지 못한 것을 적어 둔다.
+     * 다른 앱의 백업에서 옮기지 못한 것을 모은다. 우분투가 들었으면 그것도 이 앱의 것으로 만든다 ({@link GuestBackup#adopt}).
+     * @param guest 백업에 우분투가 없으면 null
      * @return 사용자에게 알릴 한 줄을 꺼내는 것. 옮기지 못한 것이 없으면 null
      */
-    private static java.util.function.Supplier<String> adopt(Context c, File root, boolean guest, Relocation move, ImportPrefs table) throws IOException {
+    private static java.util.function.Supplier<String> adopt(File stage, GuestBackup guest, Relocation move, ImportPrefs table) throws IOException {
         List<String> left = table == null ? java.util.Collections.emptyList() : table.left;
         Log.i(TAG, "다른 앱의 백업: 이전 경로가 든 파일 " + move.staleCount() + "개, 옮기지 못한 설정 " + left);
-        if (guest) {
-            try {
-                GuestFiles.Source apk = path -> c.getAssets().open(path);
-                SafeDirs dirs = new SafeDirs(root);
-                // 백업의 폴더가 링크면 지금 쓰는 우분투에 쓰게 된다: 그때는 바꿔 넣은 뒤의 맞추기(LinuxRuntime)에 맡긴다
-                boolean plain = true;
-                for (GuestFiles.Entry e : GuestFiles.index(apk)) plain &= dirs.safe(new File(root, e.path).getParentFile());
-                if (plain) GuestFiles.sync(apk, root, null);
-                else Log.w(TAG, "게스트 파일 자리가 링크라 지금 맞추지 않음");
-            } catch (FileNotFoundException e) {
-                Log.w(TAG, "게스트 파일이 안 든 APK (로컬 빌드): 백업의 것을 쓴다", e);
-            }
-            if (move.renameWidget(root)) Log.i(TAG, "상단바 위젯 이름을 이 앱의 것으로 바꿈");
-            StringBuilder head = new StringBuilder(Texts.get(R.string.import_report_again)).append('\n');
-            if (!left.isEmpty()) head.append('\n').append(Texts.get(R.string.import_report_settings)).append('\n').append(String.join("\n", left)).append('\n');
-            File f = new File(root, REPORT.substring(1));
-            if (!new SafeDirs(root).safe(f.getParentFile())) throw new ShownFailure(() -> Texts.get(R.string.backup_ubuntu_incomplete));
-            Files.createDirectories(f.getParentFile().toPath());
-            Files.deleteIfExists(f.toPath());
-            Files.write(f.toPath(), move.report(head.toString(), Texts.get(R.string.import_report_files)));
-        }
+        String report = guest == null ? null : guest.adopt(stage, move, left);
         if (left.isEmpty() && move.staleCount() == 0) return null;
         int files = move.staleCount();
-        return guest ? () -> Texts.get(R.string.import_left, left.size(), files, REPORT) : () -> Texts.get(R.string.import_left_settings, String.join(", ", left));
+        return report != null ? () -> Texts.get(R.string.import_left, left.size(), files, report) : () -> Texts.get(R.string.import_left_settings, String.join(", ", left));
     }
 
     /** 풀어 본 결과 */

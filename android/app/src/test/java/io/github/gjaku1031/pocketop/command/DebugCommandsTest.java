@@ -459,15 +459,12 @@ class DebugCommandsTest {
         Command c = new TestCatalog().commands.find("debug");
         assertTrue(c != null && c.grade() == Grade.DEVELOPER && c.isAdbOnly() && !c.isFromServer());
         // 등록표에서 낱말을 돌리는 길은 ask(명령 debug 의 몸통)와 answer(그 안)뿐이다: 운영 코드에서 answer·ask 를 부르는 곳을 센다
-        java.nio.file.Path src = java.nio.file.Path.of("src/main/java/io/github/gjaku1031/pocketop");
         List<String> callers = new ArrayList<>();
-        try (java.util.stream.Stream<java.nio.file.Path> files = java.nio.file.Files.walk(src)) {
-            for (java.nio.file.Path f : (Iterable<java.nio.file.Path>) files.filter(x -> x.toString().endsWith(".java"))::iterator) {
-                String t = java.nio.file.Files.readString(f);
-                if (t.contains("debug.ask(") || t.contains(".debugAsk(") || t.contains("debug.answer(")) callers.add(src.relativize(f).toString());
-            }
+        for (java.nio.file.Path f : io.github.gjaku1031.pocketop.Sources.java()) {
+            String t = java.nio.file.Files.readString(f);
+            if (t.contains("debug.ask(") || t.contains(".debugAsk(") || t.contains("debug.answer(")) callers.add(f.getFileName().toString());
         }
-        assertEquals(java.util.Set.of("PocketopActivity.java", "screen/ScreenFeatures.java"), new java.util.HashSet<>(callers),
+        assertEquals(java.util.Set.of("PocketopActivity.java", "ScreenFeatures.java"), new java.util.HashSet<>(callers),
                 "낱말을 돌리는 길은 명령 debug 의 포트(ScreenFeatures.ask → PocketopActivity.debugAsk) 하나");
     }
 

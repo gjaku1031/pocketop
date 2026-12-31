@@ -23,17 +23,17 @@ import java.util.function.Supplier;
 /** 우분투 명령 (#17): 할 수 없으면 묻기 전에 알리고, 지우기 전에 무엇이 지워지는지 보인다 */
 class GuestCommandsTest {
     @TempDir File dir;
-    private final List<String> did = new ArrayList<>();
+    final List<String> did = new ArrayList<>();
     private final List<Runnable> later = new ArrayList<>();
     /** 예약한 일이 안 됐다고 사람에게 알린 글 */
     final List<String> told = new ArrayList<>();
     private final Fakes.FakePhone phone = new Fakes.FakePhone();
     private final Commands cs = new Commands();
-    private boolean installed = true, replaces = true, stoppable, desktop = true, removable = true;
+    boolean installed = true, replaces = true, stoppable, desktop = true, removable = true;
     private String busy;
     /** 시킨 일의 끝: 시작하지 못한 까닭, 안 된 까닭 (null 이면 됨) */
-    private Supplier<String> refused, failure;
-    private boolean wineHolding;
+    Supplier<String> refused, failure;
+    boolean wineHolding;
     {
         GuestCommands.add(cs, new GuestCommands.Port() {
             /** 제 끝을 쥔 일 */
@@ -63,7 +63,7 @@ class GuestCommandsTest {
         }, new Jobs(dir, later::add, told::add), Fakes.FACTS);
     }
 
-    private Reply run(String name, Map<String, ?> args) { return cs.run(new Call(cs.find(name), new JSONObject(args), Commands.phoneIo(phone, t -> { }))); }
+    Reply run(String name, Map<String, ?> args) { return cs.run(new Call(cs.find(name), new JSONObject(args), Commands.phoneIo(phone, t -> { }))); }
 
     @Test void 다시_설치의_모달은_지워지는_것과_남는_것과_마지막_백업을_보인다() {
         assertTrue(run("ubuntu_replace", Map.of("keep_home", true)).error);
@@ -101,23 +101,9 @@ class GuestCommandsTest {
         assertTrue(CommandStatus.lastJob().contains("망이 끊김"), CommandStatus.lastJob());
     }
 
-    /** 상시 알림의 '다시 시도' 와 같은 일: 시작하지 못하면 까닭을 그대로 */
-    @Test void Windows_프로그램_다시_준비는_못_한_까닭을_알린다() {
-        refused = () -> "네트워크 없음";
-        Reply r = run("ubuntu_wine_finish", Map.of());
-        assertTrue(r.error);
-        assertTrue(r.text.contains("네트워크 없음"), r.text);
-        refused = null;
-        assertFalse(run("ubuntu_wine_finish", Map.of()).error);
-        assertEquals(List.of("wine finish", "wine finish"), did);
-        installed = false;
-        assertTrue(run("ubuntu_wine_finish", Map.of()).error, "우분투가 없으면 부르지 않는다");
-        assertEquals(2, did.size());
-    }
-
     @Test void 시킨_일이_안_됐으면_까닭과_그_일의_로그로_끝난다() {
         failure = () -> Texts.get(R.string.fail_no_host);
-        for (String c : List.of("ubuntu_refresh", "ubuntu_desktop_install", "ubuntu_wine_finish")) {
+        for (String c : List.of("ubuntu_refresh", "ubuntu_desktop_install")) {
             Reply r = Texts.inTerminal(() -> run(c, Map.of()));
             assertEquals(Exit.FAILED, r.exit, c);
             assertTrue(r.text.contains(Texts.inTerminal(() -> Texts.get(R.string.fail_no_host))) && r.text.endsWith("앞 줄\n끝 줄"), r.text);
@@ -133,14 +119,6 @@ class GuestCommandsTest {
         String terminal = Texts.inTerminal(CommandStatus::lastJob);
         assertFalse(terminal.matches("(?s).*[가-힣].*"), terminal);
         assertTrue(CommandStatus.lastJob().contains(Texts.get(R.string.backup_needs_screen)), CommandStatus.lastJob());
-    }
-
-    /** 상시 알림의 '나중에' 와 같은 일 */
-    @Test void 나중에는_붙잡은_데스크톱이_있을_때만_된다() {
-        assertTrue(run("ubuntu_wine_later", Map.of()).error);
-        wineHolding = true;
-        assertFalse(run("ubuntu_wine_later", Map.of()).error);
-        assertEquals(List.of("wine later", "wine later"), did);
     }
 
     @Test void 패키지_목록이_없는_데스크탑은_다시_설치를_알려_준다() {

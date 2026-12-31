@@ -16,7 +16,6 @@ import java.util.Set;
 import java.util.TreeSet;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
-import java.util.stream.Stream;
 
 /** 이 폰의 값 목록: 앱이 쓰는 저장소는 모두 이 폰의 것이나 옮기는 것으로 나뉘고, 이 폰의 것은 백업에 담기지도 넣어지지도 않는다 (리뷰 B1) */
 class DeviceValuesTest {
@@ -28,13 +27,11 @@ class DeviceValuesTest {
     /** @return 소스에 나오는 저장소 이름 전부 */
     private static Set<String> storesInSource() throws IOException {
         Set<String> out = new TreeSet<>();
-        try (Stream<Path> files = Files.walk(SRC)) {
-            for (Path p : (Iterable<Path>) files.filter(f -> f.toString().endsWith(".java"))::iterator) {
-                String s = Files.readString(p);
-                for (Pattern pat : new Pattern[]{LITERAL, CONSTANT}) {
-                    Matcher m = pat.matcher(s);
-                    while (m.find()) if (!m.group(1).contains("/")) out.add(m.group(1));   // BackupEntries 의 백업 안 경로는 저장소가 아니다
-                }
+        for (Path p : io.github.gjaku1031.pocketop.Sources.java()) {
+            String s = Files.readString(p);
+            for (Pattern pat : new Pattern[]{LITERAL, CONSTANT}) {
+                Matcher m = pat.matcher(s);
+                while (m.find()) if (!m.group(1).contains("/")) out.add(m.group(1));   // BackupEntries 의 백업 안 경로는 저장소가 아니다
             }
         }
         return out;

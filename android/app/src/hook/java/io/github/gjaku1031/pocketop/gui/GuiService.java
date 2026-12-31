@@ -568,7 +568,7 @@ public class GuiService extends Service {
                     ProcessBuilder pb = LinuxRuntime.process("/usr/bin/bash", "/usr/local/bin/pocketop-keyboard-layout", "--live", layout);
                     guestEnv(pb);
                     Process p = pb.redirectErrorStream(true).start();
-                    String out = new String(GuestFiles.readAll(p.getInputStream()), StandardCharsets.UTF_8).trim();
+                    String out = new String(Guest.readAll(p.getInputStream()), StandardCharsets.UTF_8).trim();
                     int code = p.waitFor();
                     if (code == 0) Log.i(TAG, "키보드 배열을 데스크탑에 넣음: " + layout);
                     else Log.w(TAG, "키보드 배열을 데스크탑에 넣지 못함: " + layout + " (종료 값 " + code + ") " + out);

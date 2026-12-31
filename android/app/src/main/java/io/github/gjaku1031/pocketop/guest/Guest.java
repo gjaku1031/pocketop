@@ -2,9 +2,11 @@ package io.github.gjaku1031.pocketop.guest;
 
 import io.github.gjaku1031.pocketop.vt.PtyProcess;
 
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileDescriptor;
 import java.io.IOException;
+import java.io.InputStream;
 
 /**
  * 우분투에 시키는 일 (docs/avf/DESIGN.md "앱 안의 이음새"). 우분투를 돌리는 방식은 판마다 다르고(지금 판은 앱의 프로세스, avf 판은 가상 머신),
@@ -164,4 +166,19 @@ public interface Guest {
      * @throws IOException 받는 쪽이 없거나 열지 못했다
      */
     FileDescriptor microphone() throws IOException;
+
+    /**
+     * 돌린 프로그램의 출력 같은 흐름을 끝까지 읽는다. {@code InputStream.readAllBytes} 는 안드로이드 13 부터다. 닫지 않는다.
+     *
+     * @param in 읽을 흐름
+     * @return 읽은 바이트 모두
+     * @throws IOException 읽지 못했다
+     */
+    static byte[] readAll(InputStream in) throws IOException {
+        ByteArrayOutputStream b = new ByteArrayOutputStream();
+        byte[] buf = new byte[8192];
+        int n;
+        while ((n = in.read(buf)) > 0) b.write(buf, 0, n);
+        return b.toByteArray();
+    }
 }

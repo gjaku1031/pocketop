@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.gjaku1031.pocketop.command.GuestPath;
 
@@ -66,5 +67,10 @@ class HookGuestTest {
             assertEquals("rw-------", PosixFilePermissions.toString(Files.getPosixFilePermissions(f.toPath())));
         }
         assertEquals(1, f.getParentFile().list().length, "임시 파일이 남지 않는다");
+    }
+
+    @Test void 주소를_여는_스크립트가_이_이름의_소켓에_붙는다() throws IOException {
+        assertTrue(HookGuest.OPEN.startsWith("pocketop-"), "폰 전체에 하나인 이름이다");
+        assertTrue(Files.readString(Path.of("../../guest/assets/linux/pocketop-open")).contains("\"\\0" + HookGuest.OPEN + "\""));
     }
 }

@@ -57,8 +57,9 @@ def other_process_files(root):
         cls = name.group(1)
         if cls.startswith("."):
             cls = PKG + cls
-        out.append((proc.group(1), next((f for f in (os.path.join(s, cls.replace(".", "/") + ".java") for s in SOURCES) if os.path.exists(os.path.join(root, f))),
-                                        os.path.join(SRC, cls.replace(".", "/") + ".java"))))
+        at = [os.path.join(src, cls.replace(".", "/") + ".java") for src in SOURCES]
+        # 판마다 하나씩 있는 구성 요소는 둘 다 본다. 아무 데도 없으면 없다고 알리게 첫 자리를 준다
+        out += [(proc.group(1), f) for f in at if os.path.exists(os.path.join(root, f))] or [(proc.group(1), at[0])]
     return out
 
 

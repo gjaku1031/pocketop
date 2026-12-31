@@ -126,12 +126,12 @@ public class PocketopService extends Service {
         new Thread(() -> {
             UbuntuSetup.get(app);   // 끊긴 다시 설치나 가져오기가 바꾸다 만 우분투를 먼저 제자리로 돌린다
             PocketopCommands.get(app).resumeCut();
+            EngineParts.resumed(app);
         }, "pocketop-resume-cut").start();
         // 게스트 웹캠: 게스트 /dev/video0 이 붙는 /run/pocketop/camera.sock. 카메라는 게스트가 스트림을 켤 때만 연다
         io.github.gjaku1031.pocketop.camera.CameraFeed.get(app).start();
         io.github.gjaku1031.pocketop.capability.DexWatch.start(app);   // DeX 가 모니터를 가져가면 Pocketop 알림
-        // 윈도우 프로그램을 여는 동안 폰에 '여는 중' (ADR-0071): 게스트의 Wine 감싸개가 /run/pocketop/wine-opening 에 둔다
-        io.github.gjaku1031.pocketop.wine.AndroidWineOpenings.of(app).start();
+        EngineParts.serviceStarted(app);
         // 우분투를 까는 동안의 진행을 상시 알림에
         UbuntuSetup.get(app).addListener(jobListener);
         GuestWork.PROCESS.addObserver(workListener);

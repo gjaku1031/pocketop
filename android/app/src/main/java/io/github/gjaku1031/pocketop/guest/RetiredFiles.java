@@ -55,7 +55,7 @@ public final class RetiredFiles {
     static Retired read(GuestFiles.Source src) throws IOException {
         String text;
         try (InputStream in = src.open(LIST)) {
-            text = new String(GuestFiles.readAll(in), StandardCharsets.UTF_8);
+            text = new String(Guest.readAll(in), StandardCharsets.UTF_8);
         }
         Map<String, Set<String>> files = new LinkedHashMap<>();
         List<String> dirs = new ArrayList<>();

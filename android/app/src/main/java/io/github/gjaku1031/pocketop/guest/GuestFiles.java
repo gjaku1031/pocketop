@@ -1,6 +1,5 @@
 package io.github.gjaku1031.pocketop.guest;
 
-import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
@@ -69,7 +68,7 @@ public final class GuestFiles {
         List<Entry> out = new ArrayList<>();
         String text;
         try (InputStream in = src.open(INDEX)) {
-            text = new String(readAll(in), StandardCharsets.UTF_8);
+            text = new String(Guest.readAll(in), StandardCharsets.UTF_8);
         }
         for (String line : text.split("\n")) {
             int sp = line.indexOf(' ');
@@ -96,7 +95,7 @@ public final class GuestFiles {
         for (Entry e : index(src)) {
             byte[] want;
             try (InputStream in = src.open(PREFIX + e.path)) {
-                want = readAll(in);
+                want = Guest.readAll(in);
             }
             File f = new File(root, e.path);
             boolean exec = (e.mode & 0111) != 0;
@@ -222,20 +221,5 @@ public final class GuestFiles {
         Files.createFile(tmp, PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------")));
         Files.write(tmp, data);
         Files.move(tmp, file.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
-    }
-
-    /**
-     * 흐름을 끝까지 읽는다. {@code InputStream.readAllBytes} 는 안드로이드 13 부터다. 닫지 않는다.
-     *
-     * @param in 읽을 흐름
-     * @return 읽은 바이트 모두
-     * @throws IOException 읽지 못했다
-     */
-    public static byte[] readAll(InputStream in) throws IOException {
-        ByteArrayOutputStream b = new ByteArrayOutputStream();
-        byte[] buf = new byte[8192];
-        int n;
-        while ((n = in.read(buf)) > 0) b.write(buf, 0, n);
-        return b.toByteArray();
     }
 }

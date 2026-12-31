@@ -30,7 +30,7 @@ from collections import Counter
 MAIN = "android/app/src/main/java"
 SOURCES = (MAIN, "android/app/src/hook/java", "android/app/src/avf/java")   # 두 판이 쓰는 것과 한쪽 판의 것
 ALLOW = "tools/ci/javadoc-allow.txt"
-UPSTREAM_DIRS = ("android/app/src/main/java/com/droiddeck/",)
+UPSTREAM_DIRS = ("android/app/src/hook/java/com/droiddeck/",)
 
 TYPE_WORDS = {"class", "interface", "enum", "record"}
 MODIFIERS = {"public", "protected", "private", "static", "final", "abstract", "synchronized", "native", "transient",
@@ -624,13 +624,13 @@ def selftest():
           [(1, "#7", "// Nightjar #291, Nightjar PR #3, foo/bar#12, (#7)")])
     with tempfile.TemporaryDirectory() as d:
         os.makedirs(os.path.join(d, MAIN, "x"))
-        os.makedirs(os.path.join(d, MAIN, "com/droiddeck"))
+        os.makedirs(os.path.join(d, SOURCES[1], "com/droiddeck"))
         os.makedirs(os.path.join(d, "tools/ci"))
         with open(os.path.join(d, MAIN, "x/A.java"), "w") as f:
             f.write("package x;\npublic class A { public void f() { } }\n")
         with open(os.path.join(d, MAIN, "x/Up.java"), "w") as f:
             f.write("package x;\npublic class Up { public void f() { } } // #5\n")
-        with open(os.path.join(d, MAIN, "com/droiddeck/W.java"), "w") as f:
+        with open(os.path.join(d, SOURCES[1], "com/droiddeck/W.java"), "w") as f:
             f.write("package com.droiddeck;\npublic class W { public void f() { } }\n")
         with open(os.path.join(d, ALLOW), "w") as f:
             f.write("# 상류\n%s/x/Up.java\n%s/x/Gone.java\n" % (MAIN, MAIN))

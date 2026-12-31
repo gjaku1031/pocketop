@@ -36,7 +36,7 @@ public final class GuestAppImages {
         Process p = Guest.get().start(new GuestCommand("/usr/bin/python3", all).noInput().dropError().env("XDG_RUNTIME_DIR", Guest.RUN)
                 .without(GuestLanguage.VARIABLE));   // ask 가 띄우는 창과 그 프로그램은 데스크탑의 언어를 따른다
         String text;
-        try (InputStream in = p.getInputStream()) { text = new String(GuestFiles.readAll(in), StandardCharsets.UTF_8).trim(); }
+        try (InputStream in = p.getInputStream()) { text = new String(Guest.readAll(in), StandardCharsets.UTF_8).trim(); }
         int code = p.waitFor();
         if (code == 0) return text;
         if (code == 1 && !text.isEmpty()) throw new ShownFailure(text);
