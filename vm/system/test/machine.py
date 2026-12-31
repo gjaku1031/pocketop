@@ -88,11 +88,33 @@ class Machine:
             self.host_args = [f"{VM}/venus/out/linux/venus-host", self.mem_file, str(off), str(window), str(self.cid), screen, work]
             self.host_log = f"{work}/{name}.host"
             self.start_screen()
+            threading.Thread(target=self._keep_screen, daemon=True).start()
         threading.Thread(target=self._talk, daemon=True).start()
 
     def start_screen(self):
         env = dict(os.environ, VK_DRIVER_FILES="/usr/share/vulkan/icd.d/lvp_icd.json", MALLOC_ARENA_MAX="1")
-        self.host = subprocess.Popen(self.host_args, stdout=open(self.host_log, "ab"), stderr=subprocess.STDOUT, env=env)
+        with open(self.host_log, "ab") as log:
+            self.host_said = log.tell()
+            self.host = subprocess.Popen(self.host_args, stdout=log, stderr=subprocess.STDOUT, env=env)
+
+    def _keep_screen(self):
+        """켜지는 동안 게스트가 바쁘면 첫 인사가 한도를 넘겨 venus-host 가 끝난다. 앱처럼(gui/ScreenOwner) 1초 뒤 다시 잇는다.
+        한 번 붙은(READY) 뒤에 끝난 것은 렌더러의 잘못이니 그대로 둔다"""
+        while True:
+            host = self.host
+            host.wait()
+            time.sleep(1)
+            with self.lock:
+                if self.closing:
+                    return
+                if self.host is not host:   # 시험이 스스로 다시 이었다
+                    continue
+                with open(self.host_log, "rb") as f:
+                    f.seek(self.host_said)
+                    if b"READY\n" in f.read():
+                        return
+                print(f"INFO {self.name}: 화면이 이어지지 않아 다시 잇는다", flush=True)
+                self.start_screen()
 
     # ---- 제어 ----
 
@@ -256,12 +278,14 @@ class Machine:
 
     def _gone(self):
         self.qemu.wait()
-        if self.host:
-            self.host.terminate()
+        with self.lock:   # closing 을 적은 뒤다: 여기서부터 _keep_screen 이 바꾸지 않는다
+            host = self.host
+        if host:
+            host.terminate()
             try:
-                self.host.wait(20)
+                host.wait(20)
             except subprocess.TimeoutExpired:
-                self.host.kill()
-                self.host.wait()
+                host.kill()
+                host.wait()
         if os.path.exists(self.mem_file):
             os.unlink(self.mem_file)
