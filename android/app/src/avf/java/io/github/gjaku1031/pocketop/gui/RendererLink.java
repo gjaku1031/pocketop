@@ -58,7 +58,7 @@ final class RendererLink implements ScreenOwner.Link<Surface> {
         VmClient.Window window = machine.window();
         try (ParcelFileDescriptor memory = window.fd; ParcelFileDescriptor socket = machine.dialFd(Relay.GPU)) {
             boolean[] late = new boolean[1];
-            byte[] why = nativeStart(handle, memory.getFd(), window.size, socket.getFd(), late);
+            byte[] why = nativeStart(handle, memory.getFd(), window.size, (long) GpuRoom.MOST_MB << 20, socket.getFd(), late);
             if (why != null) throw late[0] ? new IOException(text(why)) : new ScreenOwner.Refused(text(why));
         }
         lend();
@@ -130,7 +130,7 @@ final class RendererLink implements ScreenOwner.Link<Surface> {
     private static String text(byte[] utf8) { return new String(utf8, StandardCharsets.UTF_8); }
 
     private static native long nativeOpen(int w, int h, float hz, byte[][] why);
-    private static native byte[] nativeStart(long handle, int windowFd, long size, int socket, boolean[] outLate);
+    private static native byte[] nativeStart(long handle, int windowFd, long size, long mostOutside, int socket, boolean[] outLate);
     private static native void nativeShow(long handle, Surface surface, int left, int top, float scale, float wantedHz);
     private static native void nativeRefresh(long handle, float hz);
     private static native void nativeSpare(long handle, long bytes);

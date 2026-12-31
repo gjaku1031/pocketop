@@ -1,3 +1,4 @@
+# 멎은 KWin 을 되살린다 (UPSTREAM.md U-33)
 [Unit]
 Description=Pocketop: restart KWin when it hangs
 # ready 는 바탕 화면이 그려져야 끝난다. 뜨는 동안의 느린 KWin 은 보지 않는다

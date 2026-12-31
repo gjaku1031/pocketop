@@ -5,7 +5,7 @@ VENUS_PROTOCOL_URL=https://gitlab.freedesktop.org/virgl/venus-protocol.git
 VENUS_PROTOCOL_COMMIT=ca19b6358d7cc491bc3e4de76f04c6700876a8fa
 
 # 게스트의 Venus 드라이버. 우분투 26.04 의 26.2.4 는 큰 명령에서 스스로 멈춘다. 상류가 26.2.6 에서 고쳤다
-# (5c1c1d82f256 "venus: avoid deadlock in cs upload for guest vram"). 우리 고침은 patches/mesa-*.patch.
+# (5c1c1d82f256 "venus: avoid deadlock in cs upload for guest vram"). 상류의 안정판에 patches/mesa-*.patch 를 얹는다.
 MESA_VERSION=26.2.8
 MESA_URL=https://archive.mesa3d.org/mesa-26.2.8.tar.xz
 MESA_SHA256=58878dbad3a4bf7ec29639f5db8e2905631a52169729282a2f2614adf3cecbcf

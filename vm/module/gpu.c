@@ -1317,9 +1317,9 @@ static ssize_t stats_show(struct device *dev, struct device_attribute *attr, cha
 		"allocs=%lld alloc_bytes=%lld alloc_waits=%lld alloc_fails=%llu window_peak=%llu window_reach=%llu\n"
 		"flips=%lld late_vblanks=%lld flip_timeouts=%lld missed_idle=%lld missed_fence=%lld missed_app=%lld\n",
 		pv->up, pv->gen, ctxs ? ctxs - 1 : 0, total - pv->dying, pv->dying, bytes, pv->win_size - PV_OFF_DATA,
-		hole, pv_window_kept(pv), out, out_peak, pv_outside_room(pv, true), out_fails,
 		atomic64_read(&s->requests), atomic64_read(&s->kicks_sent), atomic64_read(&s->wakes),
 		atomic64_read(&s->submits), atomic64_read(&s->submit_bytes), atomic64_read(&s->fences),
+		hole, pv_window_kept(pv), out, out_peak, pv_outside_room(pv, true), out_fails,
 		atomic64_read(&s->allocs), atomic64_read(&s->alloc_bytes), atomic64_read(&s->waits),
 		alloc_fails, peak, reach,
 		atomic64_read(&s->flips), atomic64_read(&s->late_vblanks), atomic64_read(&s->flip_timeouts),

@@ -57,7 +57,7 @@ struct Link {
         return venus->stop();
     }
 
-    std::string start(int windowFd, size_t bytes, int socket, bool& late) {
+    std::string start(int windowFd, size_t bytes, uint64_t mostOutside, int socket, bool& late) {
         void* p = mmap(nullptr, bytes, PROT_READ | PROT_WRITE, MAP_SHARED, windowFd, 0);
         if (p == MAP_FAILED) return std::string("공유 메모리를 붙이지 못함: ") + strerror(errno);
         window = p;
@@ -69,7 +69,7 @@ struct Link {
         };
         d.stopped = [this](const char* reason) { set([&] { stopped = *reason ? reason : "까닭을 말하지 않음"; }); };
         std::string why;
-        venus = Venus::start(window, size, socket, std::move(d), log, why, late);
+        venus = Venus::start(window, size, mostOutside, socket, std::move(d), log, why, late);
         if (!venus) return why;
         sink.venus = venus.get();
         screen->attach(&sink);
@@ -110,9 +110,9 @@ JNI(jlong, nativeOpen)(JNIEnv* env, jclass, jint width, jint height, jfloat hz, 
     return 0;
 }
 
-JNI(jbyteArray, nativeStart)(JNIEnv* env, jclass, jlong handle, jint windowFd, jlong size, jint socket, jbooleanArray outLate) {
+JNI(jbyteArray, nativeStart)(JNIEnv* env, jclass, jlong handle, jint windowFd, jlong size, jlong mostOutside, jint socket, jbooleanArray outLate) {
     bool late = false;
-    const std::string why = link(handle)->start(windowFd, static_cast<size_t>(size), socket, late);
+    const std::string why = link(handle)->start(windowFd, static_cast<size_t>(size), static_cast<uint64_t>(mostOutside), socket, late);
     const jboolean l = late;
     env->SetBooleanArrayRegion(outLate, 0, 1, &l);
     return why.empty() ? nullptr : bytes(env, why);

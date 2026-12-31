@@ -332,12 +332,12 @@ static void 렌더러() {
     const auto log = [](const char* line) { logged += std::string(line) + "|"; };
     same(Venus::problem(), "", "라이브러리를 연다");
     window[0] = 1;
-    expect(!Venus::start(window, sizeof window, 5, display(), log, why, late) && !late, "거절하면 null");
+    expect(!Venus::start(window, sizeof window, 0, 5, display(), log, why, late) && !late, "거절하면 null");
     same(why, "드라이버 / 들이지 못함", "거절한 까닭은 시작하는 동안의 글이다");
     window[0] = 2;
-    expect(!Venus::start(window, sizeof window, 5, display(), log, why, late) && late, "게스트가 늦은 것은 거절과 가른다");
+    expect(!Venus::start(window, sizeof window, 0, 5, display(), log, why, late) && late, "게스트가 늦은 것은 거절과 가른다");
     window[0] = 0;
-    auto v = Venus::start(window, sizeof window, 5, display(), log, why, late);
+    auto v = Venus::start(window, sizeof window, 0, 5, display(), log, why, late);
     expect(v && !late, "이어진다");
     same(order, "2 -1 1 1000|", "돌아오기 전에 낸 장도 온다");
     v->released(3, 4);

@@ -126,10 +126,14 @@ EOF
 
 mesa_src() {
     mesa=$work/mesa-$MESA_VERSION
+    local want p; want=$(cat "$here/SOURCE" "$here"/patches/mesa-*.patch | sha256sum)
+    [ "$(cat "$mesa/.pocketop-stamp" 2> /dev/null)" != "$want" ] || return 0
     get "$MESA_SHA256" "$MESA_URL"
     mkdir -p "$work"
-    [ -d "$mesa" ] || { rm -rf "$work/meson-mesa"; tar -C "$work" -xf "$dl/${MESA_URL##*/}"
-        for p in "$here"/patches/mesa-*.patch; do patch -d "$mesa" -p1 --no-backup-if-mismatch -s < "$p"; done; }
+    rm -rf "$mesa" "$work/meson-mesa"
+    tar -C "$work" -xf "$dl/${MESA_URL##*/}"
+    for p in "$here"/patches/mesa-*.patch; do patch -d "$mesa" -p1 --no-backup-if-mismatch -s < "$p"; done
+    echo "$want" > "$mesa/.pocketop-stamp"
 }
 
 mesa() {

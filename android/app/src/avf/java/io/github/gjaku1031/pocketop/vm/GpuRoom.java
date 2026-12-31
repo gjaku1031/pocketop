@@ -5,6 +5,11 @@ package io.github.gjaku1031.pocketop.vm;
  * 많이 쥔 프로그램 하나가 {@link VmEngine#LOW_MB} 를 건드려 우분투가 통째로 꺼진다 (vm/venus/PROTOCOL.md "창 밖의 자원").
  */
 public final class GpuRoom {
+    /**
+     * 아무리 남아도 이만큼까지다 (MB). 폰의 GPU 는 이것을 앱의 메모리에서 바로 읽고 쓰므로, 폰이 고정한 메모리({@code nr_foll_pin_*})와 앱의 메모리 한도에도
+     * 이만큼까지 더 셀 수 있다. 셈은 docs/avf/DESIGN.md "기준 폰과 메모리"
+     */
+    public static final int MOST_MB = 1024;
     /** 폰에 남은 메모리가 여기까지 줄면 더 쓰지 않는다 (MB) */
     static final int STOP_MB = VmEngine.LOW_MB + 256;
 

@@ -43,7 +43,7 @@ const Library& library() {
 
 const std::string& Venus::problem() { return library().problem; }
 
-std::unique_ptr<Venus> Venus::start(void* window, size_t size, int fd, Display display, void (*log)(const char*), std::string& why, bool& late) {
+std::unique_ptr<Venus> Venus::start(void* window, size_t size, uint64_t mostOutside, int fd, Display display, void (*log)(const char*), std::string& why, bool& late) {
     late = false;
     const Library& l = library();
     if (!l.problem.empty()) {
@@ -65,6 +65,7 @@ std::unique_ptr<Venus> Venus::start(void* window, size_t size, int fd, Display d
     pocketop_venus_config c{};
     c.window = window;
     c.window_size = size;
+    c.outside_max = mostOutside;
     c.fd = fd;
     c.log = [](void* self, const char* line) {
         auto* v = static_cast<Venus*>(self);
